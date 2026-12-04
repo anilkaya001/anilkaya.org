@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "451";
+export const ASSET_VERSION = "453";
 
 import { RELEASE } from "./flows-release.js";
 import { GLOSSARY, GLOSSARY_PAGES } from "./flows-glossary.js";
@@ -1244,7 +1244,7 @@ export function flows2Page({ username = "" } = {}) {
       <section class="f2-pane" data-a="sig" aria-labelledby="f2sigT"><div class="f2-ph"><h2 id="f2sigT">Alerts</h2><span class="f2-ps" id="f2sigS">An alert is a short window of trading the feed flagged as unusual</span></div><div class="f2-pb" id="f2sig"></div></section>
       <section class="f2-pane" data-a="mov" aria-labelledby="f2movT"><div class="f2-ph"><h2 id="f2movT">Movers</h2><span class="f2-ps" id="f2movS">Largest price changes among screened names</span></div><div class="f2-pb" id="f2mov"></div></section>
       <section class="f2-pane" data-a="brief" aria-labelledby="f2briefT"><div class="f2-ph"><h2 id="f2briefT">Brief</h2><span class="f2-ps" id="f2briefS">What the session measured</span></div><div class="f2-pb" id="f2brief"></div></section>
-      <section class="f2-pane" data-a="news" aria-labelledby="f2newsT"><div class="f2-ph"><h2 id="f2newsT">News</h2><span class="f2-ps" id="f2newsS">Latest headlines</span></div><div class="f2-pb" id="f2news"></div></section>
+      <section class="f2-pane" data-a="news" aria-labelledby="f2newsT"><div class="f2-ph"><h2 id="f2newsT">Ideas</h2><span class="f2-ps" id="f2newsS">The engine's lead structure by name</span><span class="f2-tabs" id="f2NewsTabs" role="group" aria-label="Ideas or news"><button type="button" data-p="ideas" aria-pressed="true">Ideas</button><button type="button" data-p="news" aria-pressed="false">News</button></span></div><div class="f2-pb" id="f2ideas"></div><div class="f2-pb" id="f2news" hidden></div></section>
       <section class="f2-pane" data-a="next" aria-labelledby="f2nextT"><div class="f2-ph"><h2 id="f2nextT">Reporting next</h2><span class="f2-ps" id="f2nextS">Earnings ahead</span></div><div class="f2-pb" id="f2next"></div></section>
     </div>
   </div>
