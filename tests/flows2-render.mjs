@@ -134,11 +134,12 @@ async function audit(page, E, label) {
   const by = E.regime.volCurve.byIndex;
   const SAID = { contango: "Rising", backwardation: "Inverted", flat: "Flat" };
   const wantV = ["SPY", "QQQ", "IWM"].filter((k) => by[k] && by[k].status === "ok").map((k) => [k, F.pct(by[k].iv[by[k].tenors.indexOf(30)], 1), F.pct(by[k].rv20, 1), SAID[by[k].shape] || DASH]);
+  assert.ok(await page.evaluate(() => { const b = document.querySelector("#f2vol .f2-rows"); return !b || b.hidden || [...b.children].some((r) => !r.hidden && !r.classList.contains("f2-rh")); }), `${label}: the index table is never a header with no row under it`);
   if (vr.length) assert.deepEqual(vr.map((r) => r.cells), wantV.slice(0, vr.length), `${label}: each index row is its own 30-day implied, 20-day realised and term shape`);
   assert.ok(wantV.length >= 2, `${label}: the fixture carries index curves to check`);
   const ic = E.regime.impliedCorrelation.byIndex;
   assert.ok(vol.includes("Implied correlation SPY " + F.px(ic.SPY.rho, 2)), `${label}: the implied correlation is the stored figure`);
-  checks += 21;
+  checks += 22;
 }
 
 {

@@ -470,7 +470,14 @@ export function candidates({ unusual, smart, whales, insiders }) {
 
 export function matchOdds(calendarRows, cands) {
   const taken = new Set();
-  const rows = (Array.isArray(calendarRows) ? calendarRows : []).filter((r) => r && r.tag && ODDS_TAGS[r.tag]);
+  const seen = new Set();
+  const rows = (Array.isArray(calendarRows) ? calendarRows : []).filter((r) => {
+    if (!r || !r.tag || !ODDS_TAGS[r.tag]) return false;
+    const key = r.at + "|" + r.event;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   const claim = new Map();
   for (const c of cands) {
     let best = null;

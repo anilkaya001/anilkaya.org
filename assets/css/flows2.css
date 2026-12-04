@@ -65,6 +65,7 @@ a.f2-row:hover { background: var(--fill-4); }
 .f2-tabs button[aria-pressed="true"] { background: var(--glass-knob); color: var(--label-1); box-shadow: var(--glass-knob-edge); }
 .f2-tabs button:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
 .f2-pb[hidden] { display: none; }
+.f2-rows[hidden] { display: none; }
 @media (pointer: coarse) { .f2-tabs button { min-height: 32px; padding: 2px 12px; } }
 .f2-row.c2 { grid-template-columns: minmax(0, 1fr) auto; }
 .f2-row.c4 { grid-template-columns: 62px minmax(0, 1fr) 70px 64px; }

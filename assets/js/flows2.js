@@ -71,16 +71,21 @@
   function fit() {
     for (const box of document.querySelectorAll("#f2Grid .f2-rows")) {
       const rows = [...box.children];
+      box.hidden = false;
       rows.forEach((r) => { r.hidden = false; });
       const more = box.parentElement.querySelector(":scope > .f2-more");
       if (more) more.remove();
       if (box.offsetParent === null) continue;
+      const head = rows[0] && rows[0].classList.contains("f2-rh") ? 1 : 0;
+      const all = rows.length - head;
       let shown = rows.length;
       while (shown > 1 && box.scrollHeight > box.clientHeight + 1) rows[--shown].hidden = true;
+      if (head && shown <= head) { box.hidden = true; continue; }
       if (shown < rows.length) {
-        const note = el("div", "f2-note f2-more", `Showing ${shown} of ${rows.length}`);
+        const note = el("div", "f2-note f2-more", `Showing ${shown - head} of ${all}`);
         box.after(note);
-        while (shown > 1 && box.scrollHeight > box.clientHeight + 1) { rows[--shown].hidden = true; note.textContent = `Showing ${shown} of ${rows.length}`; }
+        while (shown > 1 && box.scrollHeight > box.clientHeight + 1) { rows[--shown].hidden = true; note.textContent = `Showing ${shown - head} of ${all}`; }
+        if (head && shown <= head) { box.hidden = true; note.remove(); }
       }
     }
   }
