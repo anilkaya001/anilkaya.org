@@ -2,7 +2,7 @@
 
 From an eligible ticker dossier, open **Price response** in the chart switch. `/flows/research/?t=<symbol>` redirects to `/flows/ticker/?t=<symbol>&chart=response`. In Wrangler, `FLOWS_RESEARCH=owner` grants access to owners, `on` grants access to signed-in members, and `off` removes the tab.
 
-The panel reads a local normalized JSON recording. It computes the scenario grid in the browser and leaves the file on the device. The repository ships the model and UI without upstream captures. Rebuild the browser model after changing the tape or model module with `node scripts/build-flows-research-bundle.mjs` after installing the test dependencies.
+The panel reads a local normalized JSON recording. It computes the scenario grid in the browser and leaves the file on the device. The repository ships the model and UI without upstream captures. Rebuild the browser model after changing the prints or model module with `node scripts/build-flows-research-bundle.mjs` after installing the test dependencies.
 
 ## Snapshot contract
 
@@ -12,14 +12,14 @@ All timestamps use ISO 8601 with an offset, or Unix milliseconds. Close prices a
 | --- | --- |
 | `schemaVersion`, `source`, `symbol` | `1`, the authorized recording’s source label, and the exact ticker in its canonical uppercase form. The ticker must match the dossier. |
 | `asOf`, `sessionEndsAt` | Research cutoff and verified exchange session close. A price replay can omit the close. |
-| `captureMode`, `capturedAt` | `point-in-time` for a capture with actual local receipt times, `historical-export` for an observation-only replay, or `historical-reconstruction` for retrospective tape with event and quote chronology and the independently retained download timestamp. |
+| `captureMode`, `capturedAt` | `point-in-time` for a capture with actual local receipt times, `historical-export` for an observation-only replay, or `historical-reconstruction` for retrospective prints with event and quote chronology and the independently retained download timestamp. |
 | `bars` | Rows with `time`, `close`, and `volume`. Use the time the bar completed. A price-only replay may leave volume absent and set `priceBasis` to `spot-marks`. |
 | `contracts` | Rows with `id` in OCC format, `strike`, `expiresAt`, `type` (`call` or `put`), `iv`, `openInterest`, `multiplier`, `quoteAt`, and `openInterestAsOf`. Use standard 100-share equity contracts. Compact and space-padded OCC identifiers are accepted. Dates, call/put flags, strikes, and the normalized OCC root must reconcile. Adjusted contracts and alternate roots require an explicit contract-mapping extension. |
 | `trades` | Raw trade rows with `id`, `option_chain_id` or `option_symbol`, `executed_at`, collector `received_at`, `price`, `size`, `nbbo_bid`, `nbbo_ask`, and any condition codes, tags, cancels and corrections present. |
-| `tapeSummary` | Optional replay receipt with `counts`, reconciled `byContract` pairs and `archiveSha256`. Created from the same raw adapter and used when the research file should omit print-level data. |
+| `printSummary` | Optional replay receipt with `counts`, reconciled `byContract` pairs and `archiveSha256`. Created from the same raw adapter and used when the research file should omit print-level data. |
 | `litQuoteSummary` | Optional same-cutoff descriptive lit sample with `asOf`, `prints`, `bidShares` and `askShares` as medians of displayed shares at trade. |
 | `quoteMode` | `timestamped` requires separately verified pre-trade bid and ask timestamps. `vendor-at-trade` allows the provider’s reported trade-time NBBO and tracks that evidence separately. |
-| `coverage` | `chainComplete` and `tapeComplete` describe independently checked coverage for the selected series and window. |
+| `coverage` | `chainComplete` and `printsComplete` describe independently checked coverage for the selected series and window. |
 | `rate`, `dividendYield` | Optional continuously compounded decimals. If absent, the research scenario uses zero. |
 
 Missing or stale required fields withhold the risk map. Recorded underlying observations still render. Historical reconstruction bounds exchange events and attached quotes at the chart cutoff while retaining the later actual receipt time. It cannot establish what a collector knew at that earlier time and is excluded from point-in-time backtesting. Coverage applies to the declared window and contract strip.

@@ -76,14 +76,14 @@ eq(table.rows.filter((r) => r.path.length > "/flows/".length && !r.path.endsWith
     nbbo_bid_at: at - 5_100, nbbo_ask_at: at - 5_100 };
   const input = {
     schemaVersion: 1, source: '=Recording, "lab"', symbol: "TEST", captureMode: "point-in-time",
-    asOf: at, sessionEndsAt: at + 90 * minute, coverage: { chainComplete: true, tapeComplete: true },
+    asOf: at, sessionEndsAt: at + 90 * minute, coverage: { chainComplete: true, printsComplete: true },
     contracts, trades: [trade],
     bars: Array.from({ length: 46 }, (_, i) => ({ time: at - (45 - i) * minute, close: 100 + .05 * (i % 2), volume: 800 })),
   };
   const research = loadResearch(input, { symbol: "TEST" });
   const result = research.evaluate();
   eq([research.meta.symbol, result.contractCount, result.coverage.signedPrints, result.rows.length], ["TEST", 5, 1, 77],
-    "a provider-neutral ticker takes both compact tape and padded chain identifiers and produces all grid nodes");
+    "a provider-neutral ticker takes both compact print and padded chain identifiers and produces all grid nodes");
   ok(research.csv(result).split("\n")[1].startsWith('"\'=Recording, ""lab"""'),
     "the recorded provider label is quoted and formula-safe in CSV");
   assert.throws(() => loadResearch(input, { symbol: "AAPL" }), /recording is for TEST/);
@@ -528,7 +528,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     const pageOf = { overview: () => FLOWS_PAGES.overviewPage({ username: "m" }), long: () => FLOWS_PAGES.sidePage({ username: "m", side: "long" }), short: () => FLOWS_PAGES.sidePage({ username: "m", side: "short" }), watch: () => FLOWS_PAGES.watchPage({ username: "m" }),
       market: () => FLOWS_PAGES.marketPage({ username: "m" }), moves: () => FLOWS_PAGES.movesPage({ username: "m" }), rotation: () => FLOWS_PAGES.rotationPage({ username: "m" }), unusual: () => FLOWS_PAGES.unusualPage({ username: "m" }), flowlab: () => FLOWS_PAGES.flowlabPage({ username: "m" }), ledger: () => FLOWS_PAGES.ledgerPage({ username: "m" }), macro: () => FLOWS_PAGES.macroPage({ username: "m" }),
       events: () => FLOWS_PAGES.eventsPage({ username: "m" }), political: () => FLOWS_PAGES.politicalPage({ username: "m" }), positioning: () => FLOWS_PAGES.positioningPage({ username: "m" }),
-      fire: () => FLOWS_PAGES.firePage({ username: "m" }), strategy: () => FLOWS_PAGES.strategyPage({ username: "m" }), desk: () => FLOWS_PAGES.deskPage({ username: "m" }), atlas: () => FLOWS_PAGES.atlasPage({ username: "m" }) };
+      fire: () => FLOWS_PAGES.firePage({ username: "m" }), strategy: () => FLOWS_PAGES.strategyPage({ username: "m" }), desk: () => FLOWS_PAGES.deskPage({ username: "m" }) };
     eq(Object.keys(pageOf).sort(), FLOWS_NAV.flatMap((g) => g.items.map((i) => i.key)).sort(), "every sidebar entry has a page to draw here");
     for (const [key, draw] of Object.entries(pageOf)) {
       const want = FLOWS_TABS.filter((t) => t.keys.includes(key)).map((t) => t.href);

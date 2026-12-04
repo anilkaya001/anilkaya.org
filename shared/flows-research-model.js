@@ -1,10 +1,11 @@
-import { summarizeTape } from "./flows-research-tape.js";
+import { summarizePrints } from "./flows-research-prints.js";
+import { normCdf } from "./flows-quant-bs.js";
 
 const paths = 256;
 const minutesPerYear = 365 * 24 * 60;
 const threshold = Object.freeze({ amplify: 1.10, dampen: 0.93, volatile: 1.10, support: 0.60 });
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
-const round = (x, digits = 2) => Number(x.toFixed(digits));
+const round = (x, digits = 2) => { const k = 10 ** digits; return Math.round(x * k) / k; };
 
 function seeded(seed) {
   return function () {
@@ -15,13 +16,6 @@ function seeded(seed) {
 
 function gaussian(random) {
   return Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
-}
-
-function normalCdf(x) {
-  const t = 1 / (1 + 0.2316419 * Math.abs(x));
-  const tail = Math.exp(-x * x / 2) * t / Math.sqrt(2 * Math.PI)
-    * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
-  return x >= 0 ? 1 - tail : tail;
 }
 
 const settings = [
@@ -48,7 +42,7 @@ function hedgeAt(spot, elapsed, positions, leverage, market) {
     const iv = clamp(option.iv + leverage * option.skew * Math.log(market.spot / spot), 0.05, 4);
     const width = iv * Math.sqrt(time);
     const d1 = (Math.log(spot / option.strike) + (market.rate - market.dividendYield + 0.5 * iv * iv) * time) / width;
-    const optionDelta = Math.exp(-market.dividendYield * time) * (normalCdf(d1) - (option.kind === "put" ? 1 : 0));
+    const optionDelta = Math.exp(-market.dividendYield * time) * (normCdf(d1) - (option.kind === "put" ? 1 : 0));
     hedge -= option.multiplier * positions[j] * optionDelta;
   }
   return hedge;
@@ -218,6 +212,7 @@ function csvCell(value) {
 
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,9}$/;
 const OSI = /^([A-Z0-9]{1,6})( *)(\d{6})([CP])(\d{8})$/;
+const OSI_MAX = 6 + 15;
 const MAX_SERIES = 220;
 
 function labelText(value, size) {
@@ -227,7 +222,7 @@ function labelText(value, size) {
 }
 
 function optionId(value, root) {
-  if (typeof value !== "string" || value.length > 21) return null;
+  if (typeof value !== "string" || value.length > OSI_MAX) return null;
   const parts = OSI.exec(value);
   if (!parts || parts[1] !== root || (parts[2] && parts[1].length + parts[2].length !== 6)) return null;
   const [, , , end, side, strike] = parts;
@@ -274,7 +269,7 @@ function statistic(bars) {
   };
 }
 
-function optionRows(contracts, cutoff, spot, horizon, tape, root) {
+function optionRows(contracts, cutoff, spot, horizon, prints, root) {
   const selected = new Map();
   for (const row of contracts) {
     const contract = optionId(row?.id, root);
@@ -291,7 +286,7 @@ function optionRows(contracts, cutoff, spot, horizon, tape, root) {
     const { id, kind, strike, end } = contract;
     if (kind !== row.type || strike !== row.strike || end !== expiryCode(expiryAt) || selected.get(id)?.quoteAt >= quoteAt) continue;
     selected.set(id, { id, strike, quoteAt, expiry, kind, iv: row.iv, multiplier: row.multiplier,
-      openInterest: row.openInterest, flow: tape.byContract.get(id)?.signedContracts ?? 0 });
+      openInterest: row.openInterest, flow: prints.byContract.get(id)?.signedContracts ?? 0 });
   }
   return [...selected.values()].sort((a, b) => Math.abs(Math.log(a.strike / spot)) - Math.abs(Math.log(b.strike / spot)));
 }
@@ -367,17 +362,17 @@ function liquidityEvidence(input, cutoff) {
   };
 }
 
-function tapeEvidence(input, trades, cutoff, capturedAt, root) {
-  const packet = input.tapeSummary;
+function printEvidence(input, trades, cutoff, capturedAt, root) {
+  const packet = input.printSummary;
   if (!packet || trades.length) {
     const normalized = trades.map((trade) => {
       const rawId = trade?.option_symbol ?? trade?.option_chain_id;
       if (rawId == null) return trade;
       const series = optionId(rawId, root);
-      if (!series) throw new Error("The option tape contains a contract outside this ticker or in an unsupported format.");
+      if (!series) throw new Error("The option prints contain a contract outside this ticker or in an unsupported format.");
       return { ...trade, option_symbol: series.id };
     });
-    return summarizeTape(normalized, {
+    return summarizePrints(normalized, {
       cutoffMs: cutoff, receiptCutoffMs: capturedAt,
       quoteMode: input.quoteMode === "vendor-at-trade" ? "vendor-at-trade" : "require-timestamps",
     });
@@ -420,9 +415,9 @@ export function load(input, { symbol: expectedSymbol } = {}) {
   if (!Number.isFinite(capturedAt) || capturedAt < cutoff || capturedAt > Date.now() + MINUTE) {
     throw new Error("A historical reconstruction needs its actual capture timestamp.");
   }
-  const tape = tapeEvidence(input, trades, cutoff, capturedAt, root);
+  const prints = printEvidence(input, trades, cutoff, capturedAt, root);
   const spot = bars.at(-1).price;
-  const options = optionRows(contracts, cutoff, spot, 15, tape, root);
+  const options = optionRows(contracts, cutoff, spot, 15, prints, root);
   if (options.length <= MAX_SERIES) skewByExpiry(options);
   const depth = liquidityEvidence(input, cutoff);
   const { sigmaPerMinute, volume5 } = statistic(bars);
@@ -439,16 +434,16 @@ export function load(input, { symbol: expectedSymbol } = {}) {
   const minutes = [15, 30, 60].filter((horizon) => !Number.isFinite(sessionClose) || cutoff + horizon * MINUTE <= sessionClose);
   if (minutes.length === 0) reasons.push("fewer than 15 minutes remain in the selected session");
   if (input.coverage?.chainComplete !== true) reasons.push("chain coverage is unverified");
-  if (input.coverage?.tapeComplete !== true) reasons.push("raw tape coverage is unverified");
+  if (input.coverage?.printsComplete !== true) reasons.push("raw print coverage is unverified");
   const rate = Number.isFinite(input.rate) ? clamp(input.rate, -0.1, 0.25) : 0;
   const dividendYield = Number.isFinite(input.dividendYield) ? clamp(input.dividendYield, 0, 0.25) : 0;
-  const coverage = { ...tape.counts, contracts: options.length, reportedOptions: contracts.length,
-    bars: bars.length, chainComplete: input.coverage?.chainComplete === true, tapeComplete: input.coverage?.tapeComplete === true,
+  const coverage = { ...prints.counts, contracts: options.length, reportedOptions: contracts.length,
+    bars: bars.length, chainComplete: input.coverage?.chainComplete === true, printsComplete: input.coverage?.printsComplete === true,
     quoteMode: input.quoteMode ?? "timestamped", volume5,
     listedContracts: Number.isSafeInteger(input.coverage?.listedContracts) ? input.coverage.listedContracts : null,
     scope: typeof input.coverage?.scope === "string" ? input.coverage.scope.slice(0, 180) : null,
     paginationWindows: Number.isSafeInteger(input.coverage?.paginationWindows) ? input.coverage.paginationWindows : null,
-    archiveSha256: tape.archiveSha256 ?? null, depth };
+    archiveSha256: prints.archiveSha256 ?? null, depth };
   const meta = Object.freeze({
     symbol, name: labelText(input.name, 100) || symbol, spot, source, version: "2.0.1-research",
     asOf: new Date(cutoff).toISOString(), asOfLabel: timeFormat.format(cutoff) + " TRT",
@@ -456,7 +451,7 @@ export function load(input, { symbol: expectedSymbol } = {}) {
     sessionLabel: dateFormat.format(cutoff) + " · Ankara time", captureMode: input.captureMode,
     priceBasis: input.priceBasis === "spot-marks" ? "spot-marks" : "completed-bars",
     seriesLabel: input.priceBasis === "spot-marks" ? "Underlying spot marks" : "Completed price bars",
-    provenance: source + (input.priceBasis === "spot-marks" ? " · recorded spot marks" : " · recorded price bars and options tape"),
+    provenance: source + (input.priceBasis === "spot-marks" ? " · recorded spot marks" : " · recorded price bars and option prints"),
     minutes: Object.freeze(minutes.length ? minutes : [15, 30, 60]),
     liquidity: Object.freeze(["normal", "thin"]), inventory: Object.freeze(["ensemble", "short", "long"]),
     modelReady: reasons.length === 0, withheld: reasons.join(" · "),

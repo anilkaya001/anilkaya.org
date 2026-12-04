@@ -37,7 +37,7 @@
 }
 
 .fv2-destination {
-  background: #0c0f15;
+  background: var(--surface-1);
   border: 1px solid var(--sep-strong);
   border-radius: 12px;
   display: grid;
@@ -73,12 +73,12 @@
 }
 
 .fv2-destination-links a:hover {
-  background: #18202c;
+  background: var(--surface-3);
   text-decoration: underline;
 }
 
 .fv2-destination-links a:focus-visible {
-  outline: 2px solid #69a9ff;
+  outline: 2px solid var(--accent-ink);
   outline-offset: -2px;
 }
 

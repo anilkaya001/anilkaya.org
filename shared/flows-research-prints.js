@@ -114,7 +114,7 @@ function quoteSide(row, codes, executedAt, cutoffMs, maxQuoteAgeMs, quoteMode) {
   return { quoteWeight, reason: null, quoteSource: quote.source };
 }
 
-function tapeRow(event, cutoffMs, maxQuoteAgeMs, quoteMode) {
+function printRow(event, cutoffMs, maxQuoteAgeMs, quoteMode) {
   const { row, codes, executedAt } = event;
   const contract = identifier(row.option_symbol ?? row.option_chain_id);
   const size = quantity(row.size);
@@ -137,16 +137,16 @@ function contractTotals() {
   };
 }
 
-export function summarizeTape(records, {
+export function summarizePrints(records, {
   cutoffMs, windowMs = 120 * 60_000, decayMs = 55 * 60_000, maxQuoteAgeMs = 2_000,
   quoteMode = "require-timestamps", receiptCutoffMs = cutoffMs,
 } = {}) {
   if (!Number.isFinite(cutoffMs) || !Number.isFinite(receiptCutoffMs) || receiptCutoffMs < cutoffMs
     || ![windowMs, decayMs, maxQuoteAgeMs].every((ms) => Number.isFinite(ms) && ms > 0)) {
-    throw new RangeError("Tape replay requires a finite cutoff and positive window, decay and quote age");
+    throw new RangeError("Print replay requires a finite cutoff and positive window, decay and quote age");
   }
-  if (!Array.isArray(records)) throw new TypeError("Tape records must be an array");
-  if (!["require-timestamps", "vendor-at-trade"].includes(quoteMode)) throw new RangeError("Invalid tape quote mode");
+  if (!Array.isArray(records)) throw new TypeError("Print records must be an array");
+  if (!["require-timestamps", "vendor-at-trade"].includes(quoteMode)) throw new RangeError("Invalid quote mode");
 
   const counts = {
     records: records.length, afterCutoff: 0, malformed: 0, missingId: 0, aggregate: 0, nonExecution: 0,
@@ -181,7 +181,7 @@ export function summarizeTape(records, {
       continue;
     }
 
-    const trade = tapeRow(event, receiptCutoffMs, maxQuoteAgeMs, quoteMode);
+    const trade = printRow(event, receiptCutoffMs, maxQuoteAgeMs, quoteMode);
     if (!trade) {
       counts.malformed++;
       if (action === "correct" && previous?.trade && !previous.canceled) {

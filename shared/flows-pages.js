@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "448";
+export const ASSET_VERSION = "450";
 
 import { GLOSSARY, GLOSSARY_PAGES } from "./flows-glossary.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -171,7 +171,6 @@ export const FLOWS_NAV = [
     { key: "fire", href: "/flows/fire/", label: "Fire", glyph: "fire", switched: true },
     { key: "strategy", href: "/flows/strategy/", label: "Strategy", glyph: "flask" },
     { key: "desk", href: "/flows/desk/", label: "Premium desk", glyph: "layers" },
-    { key: "atlas", href: "/flows/atlas/", label: "All pages", glyph: "quad" },
   ] },
 ];
 
@@ -249,7 +248,7 @@ const sidebar = (active, username) => {
       <a href="/">Home</a><a href="/articles/">Articles</a><a href="/lab/">Lab</a><a href="/flows/" aria-current="true">Flows</a>
     </nav>
     <nav class="fx-site" aria-label="About Flows">
-      <a href="/flows/2/">Flows 2</a><a href="/flows/about/">About</a><a href="/flows/glossary/">Glossary</a>
+      <a href="/flows/atlas/">All pages</a><a href="/flows/2/">Flows 2</a><a href="/flows/about/">About</a><a href="/flows/glossary/">Glossary</a>
     </nav>
     ${brandMark(active === "status" ? BRAND_OWNER : BRAND_MEMBER)}
     <div class="fx-who">
@@ -270,7 +269,6 @@ const toolbar = (title, active, hero) => `
           aria-expanded="false" aria-label="Sidebar">${glyph("sidebar")}</button>
   <span class="fx-bar-t" id="fxBarT" aria-hidden="true">${title}</span>
   <span class="fx-bar-sp"></span>
-  <a class="fx-iconbtn fx-atlas-link" href="/flows/atlas/" aria-label="All pages"${active === "atlas" ? ' aria-current="page"' : ""}>${glyph("quad")}</a>
   <a class="fx-search" id="fxSearch" href="/flows/ticker/" aria-haspopup="dialog" aria-label="Search"
      aria-keyshortcuts="Meta+K Control+K">${glyph("search")}<span class="fx-search-l">Search</span><kbd>&#8984;K</kbd></a>${dockTab(active)}
   <button type="button" class="ui-fresh" id="fxFresh" data-state="pending"
@@ -534,7 +532,7 @@ export function aboutPage({ positioning = false } = {}) {
   <section aria-labelledby="aAccess">
     <h2 id="aAccess">Access</h2>
     <p>Access is by assigned credential. To ask for one, use the contact links on the <a href="/">home page</a>.</p>
-    <p class="fx-doc-actions"><a class="flows-submit" href="/flows/login/">Sign in</a><a href="/flows/glossary/">Glossary</a><a href="/flows/research/">NVDA price-response research</a></p>
+    <p class="fx-doc-actions"><a class="flows-submit" href="/flows/login/">Sign in</a><a href="/flows/glossary/">Glossary</a></p>
   </section>`);
 }
 
@@ -1467,7 +1465,7 @@ export function tickerPage({ username = "", scenes = false, xcheck = false, priv
   <i hidden data-defer="movelab" data-src="${v("/assets/js/flows-ticker-movelab.js")}" id="ftMoveLab"></i>
   <i hidden data-defer="network" data-src="${v("/assets/js/flows-ticker-network.js")}" data-css="${v("/assets/css/flows-ticker-network.css")}" id="ftNetwork"></i>
   <i hidden data-defer="live" data-src="${v("/assets/js/flows-ticker-live.js")}" id="ftLive"></i>${research ? `
-  <i hidden data-defer="response" data-src="${v("/assets/js/flows-research-model.bundle.js")}"></i>
+  <i hidden data-defer="response" data-src="${v("/assets/js/flows-research-model.bundle.js")}" data-css="${v("/assets/css/flows-ticker-response.css")}"></i>
   <i hidden data-defer="response" data-src="${v("/assets/js/flows-ticker-response.js")}" id="ftResponse"></i>` : ""}${privateLens ? `
   <i hidden data-defer="private" data-src="${v("/assets/js/flows-ticker-private.js")}" data-css="${v("/assets/css/flows-ticker-private.css")}" id="ftPrivate"></i>` : ""}${scenes ? `
   <i hidden data-defer="surface" data-src="${v("/assets/js/flows-ticker-surface.js")}" id="ftSurface"${xcheck ? ' data-xcheck="1"' : ""}></i>${xcheck ? `

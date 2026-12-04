@@ -1,7 +1,7 @@
 const GROUPS = [
   {
     id: "now", title: "Now", detail: "Market direction, unusual activity and the current session.",
-    links: [["Market overview", "/flows/"], ["Flagged now", "/flows/now/"]],
+    links: [["Market overview", "/flows/"], ["Flagged now", "/flows/now/"], ["Flows 2", "/flows/2/", "hasFlows2"]],
   },
   {
     id: "flow", title: "Flow", detail: "Follow unusual options activity and relationships between names.",

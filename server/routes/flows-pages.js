@@ -42,6 +42,7 @@ const atlasAccess = (env, owner, macroOn) => ({
   hasFlowLab: flowlabMode(env, owner) === "on",
   hasMoves: pageGateOpen(gateWord(env, "FLOWS_MOVES"), owner),
   hasRotation: pageGateOpen(gateWord(env, "FLOWS_ROTATION"), owner),
+  hasFlows2: pageGateOpen(gateWord(env, "FLOWS_2"), owner),
   hasLedger: pageGateOpen(gateWord(env, "FLOWS_LEDGER"), owner),
   hasPositioning: pageGateOpen(gateWord(env, "FLOWS_POSITIONING"), owner),
   hasFire: ffPageOpen(env, "fire"),

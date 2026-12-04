@@ -151,7 +151,7 @@ var FlowsResearchModel = (() => {
     if (Math.abs(quoteWeight) <= 1e-8) return { quoteWeight: 0, reason: "midpoint" };
     return { quoteWeight, reason: null, quoteSource: quote.source };
   }
-  function tapeRow(event, cutoffMs, maxQuoteAgeMs, quoteMode) {
+  function printRow(event, cutoffMs, maxQuoteAgeMs, quoteMode) {
     const { row, codes, executedAt } = event;
     const contract = identifier(row.option_symbol ?? row.option_chain_id);
     const size = quantity(row.size);
@@ -191,7 +191,7 @@ var FlowsResearchModel = (() => {
       vendorSignedVolume: 0
     };
   }
-  function summarizeTape(records, {
+  function summarizePrints(records, {
     cutoffMs,
     windowMs = 120 * 6e4,
     decayMs = 55 * 6e4,
@@ -200,10 +200,10 @@ var FlowsResearchModel = (() => {
     receiptCutoffMs = cutoffMs
   } = {}) {
     if (!Number.isFinite(cutoffMs) || !Number.isFinite(receiptCutoffMs) || receiptCutoffMs < cutoffMs || ![windowMs, decayMs, maxQuoteAgeMs].every((ms) => Number.isFinite(ms) && ms > 0)) {
-      throw new RangeError("Tape replay requires a finite cutoff and positive window, decay and quote age");
+      throw new RangeError("Print replay requires a finite cutoff and positive window, decay and quote age");
     }
-    if (!Array.isArray(records)) throw new TypeError("Tape records must be an array");
-    if (!["require-timestamps", "vendor-at-trade"].includes(quoteMode)) throw new RangeError("Invalid tape quote mode");
+    if (!Array.isArray(records)) throw new TypeError("Print records must be an array");
+    if (!["require-timestamps", "vendor-at-trade"].includes(quoteMode)) throw new RangeError("Invalid quote mode");
     const counts = {
       records: records.length,
       afterCutoff: 0,
@@ -263,7 +263,7 @@ var FlowsResearchModel = (() => {
         entries.set(key, { canceled: true });
         continue;
       }
-      const trade = tapeRow(event, receiptCutoffMs, maxQuoteAgeMs, quoteMode);
+      const trade = printRow(event, receiptCutoffMs, maxQuoteAgeMs, quoteMode);
       if (!trade) {
         counts.malformed++;
         if (action === "correct" && previous?.trade && !previous.canceled) {
@@ -323,11 +323,92 @@ var FlowsResearchModel = (() => {
     return { byContract, counts };
   }
 
+  var ERF_A = [3.1611237438705655, 113.86415415105016, 377.485237685302, 3209.3775891384694, 0.18577770618460315];
+  var ERF_B = [23.601290952344122, 244.02463793444417, 1282.6165260773723, 2844.236833439171];
+  var ERF_C = [
+    0.5641884969886701,
+    8.883149794388377,
+    66.11919063714163,
+    298.6351381974001,
+    881.952221241769,
+    1712.0476126340707,
+    2051.0783778260716,
+    1230.3393547979972,
+    21531153547440383e-24
+  ];
+  var ERF_D = [
+    15.744926110709835,
+    117.6939508913125,
+    537.1811018620099,
+    1621.3895745666903,
+    3290.7992357334597,
+    4362.619090143247,
+    3439.3676741437216,
+    1230.3393548037495
+  ];
+  var ERF_P = [
+    0.30532663496123236,
+    0.36034489994980445,
+    0.12578172611122926,
+    0.016083785148742275,
+    6587491615298378e-19,
+    0.016315387137302097
+  ];
+  var ERF_Q = [2.568520192289822, 1.872952849923467, 0.5279051029514285, 0.06051834131244132, 0.0023352049762686918];
+  var INV_SQRT_PI = 0.5641895835477563;
+  var SQRT2 = Math.SQRT2;
+  var THRESH = 0.46875;
+  function erfSmall(y) {
+    const ysq = y * y;
+    let xnum = ERF_A[4] * ysq, xden = ysq;
+    for (let i = 0; i < 3; i++) {
+      xnum = (xnum + ERF_A[i]) * ysq;
+      xden = (xden + ERF_B[i]) * ysq;
+    }
+    return y * (xnum + ERF_A[3]) / (xden + ERF_B[3]);
+  }
+  function erfcRational(y) {
+    if (y <= 4) {
+      let xnum2 = ERF_C[8] * y, xden2 = y;
+      for (let i = 0; i < 7; i++) {
+        xnum2 = (xnum2 + ERF_C[i]) * y;
+        xden2 = (xden2 + ERF_D[i]) * y;
+      }
+      return (xnum2 + ERF_C[7]) / (xden2 + ERF_D[7]);
+    }
+    const ysq = 1 / (y * y);
+    let xnum = ERF_P[5] * ysq, xden = ysq;
+    for (let i = 0; i < 4; i++) {
+      xnum = (xnum + ERF_P[i]) * ysq;
+      xden = (xden + ERF_Q[i]) * ysq;
+    }
+    const r = ysq * (xnum + ERF_P[4]) / (xden + ERF_Q[4]);
+    return (INV_SQRT_PI - r) / y;
+  }
+  function expNegHalfSq(x) {
+    const ax = Math.abs(x);
+    const xs = Math.trunc(ax * 16) / 16;
+    return Math.exp(-xs * xs / 2) * Math.exp(-(ax - xs) * (ax + xs) / 2);
+  }
+  function normCdf(x) {
+    if (Number.isNaN(x)) return NaN;
+    if (x === Infinity) return 1;
+    if (x === -Infinity) return 0;
+    const y = Math.abs(x) / SQRT2;
+    if (y <= THRESH) return 0.5 + 0.5 * erfSmall(x / SQRT2);
+    if (y >= 26.6) return x < 0 ? 0 : 1;
+    const tail = 0.5 * expNegHalfSq(x) * erfcRational(y);
+    return x < 0 ? tail : 1 - tail;
+  }
+
   var paths = 256;
   var minutesPerYear = 365 * 24 * 60;
   var threshold = Object.freeze({ amplify: 1.1, dampen: 0.93, volatile: 1.1, support: 0.6 });
   var clamp = (x, low, high) => Math.min(high, Math.max(low, x));
-  var round = (x, digits = 2) => Number(x.toFixed(digits));
+  var round = (x, digits = 2) => {
+    const k = 10 ** digits;
+    return Math.round(x * k) / k;
+  };
   function seeded(seed) {
     return function() {
       seed = seed * 1664525 + 1013904223 >>> 0;
@@ -336,11 +417,6 @@ var FlowsResearchModel = (() => {
   }
   function gaussian(random) {
     return Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
-  }
-  function normalCdf(x) {
-    const t = 1 / (1 + 0.2316419 * Math.abs(x));
-    const tail = Math.exp(-x * x / 2) * t / Math.sqrt(2 * Math.PI) * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
-    return x >= 0 ? 1 - tail : tail;
   }
   var settings = [
     [-0.018, 0.32, 1.1, 0.3, 0.8],
@@ -363,7 +439,7 @@ var FlowsResearchModel = (() => {
       const iv = clamp(option.iv + leverage * option.skew * Math.log(market.spot / spot), 0.05, 4);
       const width = iv * Math.sqrt(time);
       const d1 = (Math.log(spot / option.strike) + (market.rate - market.dividendYield + 0.5 * iv * iv) * time) / width;
-      const optionDelta = Math.exp(-market.dividendYield * time) * (normalCdf(d1) - (option.kind === "put" ? 1 : 0));
+      const optionDelta = Math.exp(-market.dividendYield * time) * (normCdf(d1) - (option.kind === "put" ? 1 : 0));
       hedge -= option.multiplier * positions[j] * optionDelta;
     }
     return hedge;
@@ -575,6 +651,7 @@ var FlowsResearchModel = (() => {
   }
   var SYMBOL = /^[A-Z][A-Z0-9.-]{0,9}$/;
   var OSI = /^([A-Z0-9]{1,6})( *)(\d{6})([CP])(\d{8})$/;
+  var OSI_MAX = 6 + 15;
   var MAX_SERIES = 220;
   function labelText(value, size) {
     if (typeof value !== "string" || /[\p{Cc}\p{Cf}]/u.test(value)) return "";
@@ -582,7 +659,7 @@ var FlowsResearchModel = (() => {
     return label.length <= size ? label : "";
   }
   function optionId(value, root) {
-    if (typeof value !== "string" || value.length > 21) return null;
+    if (typeof value !== "string" || value.length > OSI_MAX) return null;
     const parts = OSI.exec(value);
     if (!parts || parts[1] !== root || parts[2] && parts[1].length + parts[2].length !== 6) return null;
     const [, , , end, side, strike] = parts;
@@ -632,7 +709,7 @@ var FlowsResearchModel = (() => {
       volume5: volumes.length >= returns.length * 0.8 ? quantile(volumes, 0.5) : null
     };
   }
-  function optionRows(contracts, cutoff, spot, horizon, tape, root) {
+  function optionRows(contracts, cutoff, spot, horizon, prints, root) {
     const selected = new Map();
     for (const row of contracts) {
       const contract = optionId(row?.id, root);
@@ -655,7 +732,7 @@ var FlowsResearchModel = (() => {
         iv: row.iv,
         multiplier: row.multiplier,
         openInterest: row.openInterest,
-        flow: tape.byContract.get(id)?.signedContracts ?? 0
+        flow: prints.byContract.get(id)?.signedContracts ?? 0
       });
     }
     return [...selected.values()].sort((a, b) => Math.abs(Math.log(a.strike / spot)) - Math.abs(Math.log(b.strike / spot)));
@@ -729,17 +806,17 @@ var FlowsResearchModel = (() => {
       ratio: clamp(Math.sqrt(sample.askShares / sample.bidShares), 0.65, 1.55)
     };
   }
-  function tapeEvidence(input, trades, cutoff, capturedAt, root) {
-    const packet = input.tapeSummary;
+  function printEvidence(input, trades, cutoff, capturedAt, root) {
+    const packet = input.printSummary;
     if (!packet || trades.length) {
       const normalized = trades.map((trade) => {
         const rawId = trade?.option_symbol ?? trade?.option_chain_id;
         if (rawId == null) return trade;
         const series = optionId(rawId, root);
-        if (!series) throw new Error("The option tape contains a contract outside this ticker or in an unsupported format.");
+        if (!series) throw new Error("The option prints contain a contract outside this ticker or in an unsupported format.");
         return { ...trade, option_symbol: series.id };
       });
-      return summarizeTape(normalized, {
+      return summarizePrints(normalized, {
         cutoffMs: cutoff,
         receiptCutoffMs: capturedAt,
         quoteMode: input.quoteMode === "vendor-at-trade" ? "vendor-at-trade" : "require-timestamps"
@@ -775,9 +852,9 @@ var FlowsResearchModel = (() => {
     if (!Number.isFinite(capturedAt) || capturedAt < cutoff || capturedAt > Date.now() + MINUTE) {
       throw new Error("A historical reconstruction needs its actual capture timestamp.");
     }
-    const tape = tapeEvidence(input, trades, cutoff, capturedAt, root);
+    const prints = printEvidence(input, trades, cutoff, capturedAt, root);
     const spot = bars.at(-1).price;
-    const options = optionRows(contracts, cutoff, spot, 15, tape, root);
+    const options = optionRows(contracts, cutoff, spot, 15, prints, root);
     if (options.length <= MAX_SERIES) skewByExpiry(options);
     const depth = liquidityEvidence(input, cutoff);
     const { sigmaPerMinute, volume5 } = statistic(bars);
@@ -794,22 +871,22 @@ var FlowsResearchModel = (() => {
     const minutes = [15, 30, 60].filter((horizon) => !Number.isFinite(sessionClose) || cutoff + horizon * MINUTE <= sessionClose);
     if (minutes.length === 0) reasons.push("fewer than 15 minutes remain in the selected session");
     if (input.coverage?.chainComplete !== true) reasons.push("chain coverage is unverified");
-    if (input.coverage?.tapeComplete !== true) reasons.push("raw tape coverage is unverified");
+    if (input.coverage?.printsComplete !== true) reasons.push("raw print coverage is unverified");
     const rate = Number.isFinite(input.rate) ? clamp(input.rate, -0.1, 0.25) : 0;
     const dividendYield = Number.isFinite(input.dividendYield) ? clamp(input.dividendYield, 0, 0.25) : 0;
     const coverage = {
-      ...tape.counts,
+      ...prints.counts,
       contracts: options.length,
       reportedOptions: contracts.length,
       bars: bars.length,
       chainComplete: input.coverage?.chainComplete === true,
-      tapeComplete: input.coverage?.tapeComplete === true,
+      printsComplete: input.coverage?.printsComplete === true,
       quoteMode: input.quoteMode ?? "timestamped",
       volume5,
       listedContracts: Number.isSafeInteger(input.coverage?.listedContracts) ? input.coverage.listedContracts : null,
       scope: typeof input.coverage?.scope === "string" ? input.coverage.scope.slice(0, 180) : null,
       paginationWindows: Number.isSafeInteger(input.coverage?.paginationWindows) ? input.coverage.paginationWindows : null,
-      archiveSha256: tape.archiveSha256 ?? null,
+      archiveSha256: prints.archiveSha256 ?? null,
       depth
     };
     const meta = Object.freeze({
@@ -825,7 +902,7 @@ var FlowsResearchModel = (() => {
       captureMode: input.captureMode,
       priceBasis: input.priceBasis === "spot-marks" ? "spot-marks" : "completed-bars",
       seriesLabel: input.priceBasis === "spot-marks" ? "Underlying spot marks" : "Completed price bars",
-      provenance: source + (input.priceBasis === "spot-marks" ? " · recorded spot marks" : " · recorded price bars and options tape"),
+      provenance: source + (input.priceBasis === "spot-marks" ? " · recorded spot marks" : " · recorded price bars and option prints"),
       minutes: Object.freeze(minutes.length ? minutes : [15, 30, 60]),
       liquidity: Object.freeze(["normal", "thin"]),
       inventory: Object.freeze(["ensemble", "short", "long"]),

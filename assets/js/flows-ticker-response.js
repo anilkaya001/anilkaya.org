@@ -8,16 +8,15 @@
   const MODES = { "point-in-time": "Point-in-time capture", "historical-reconstruction": "Historical reconstruction", "historical-export": "Historical export" };
   const SHOCK = { normal: "Normal", thin: "Thin", ensemble: "Ensemble", short: "Short gamma", long: "Long gamma" };
   const CLOCK = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const DOLLAR = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-  const INTEGER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-  const price = (n) => Number.isFinite(n) ? DOLLAR.format(n) : DASH;
-  const count = (n) => Number.isFinite(n) ? INTEGER.format(n) : DASH;
-  const ratio = (n) => Number.isFinite(n) ? n.toFixed(3) + "×" : DASH;
-  const percent = (n, dp = 1) => Number.isFinite(n) ? (n * 100).toFixed(dp) + "%" : DASH;
+  const F = UI.F;
+  const price = (n) => Number.isFinite(n) ? "$" + F.px(n, 2) : DASH;
+  const count = (n) => F.int(n);
+  const ratio = (n) => Number.isFinite(n) ? F.px(n, 3) + "×" : DASH;
+  const percent = (n, dp = 1) => F.pct(n, dp);
   const midpoint = (rows, spot) => rows.reduce((best, row, i) => Math.abs(row.price - spot) < Math.abs(rows[best].price - spot) ? i : best, 0);
   const drawLine = (svg, x1, x2, y1, y2, cls) => s("line", { x1, x2, y1, y2, class: cls }, svg);
   const drawText = (svg, text, x, y, align) => s("text", { x, y, "text-anchor": align || "start", text }, svg);
-  const path = (items, x, y) => items.map((item, index) => (index ? "L" : "M") + x(item, index).toFixed(2) + " " + y(item, index).toFixed(2)).join(" ");
+  const path = (items, x, y) => items.map((item, index) => (index ? "L" : "M") + UI.chart.fx1(x(item, index)) + " " + UI.chart.fx1(y(item, index))).join(" ");
 
   function chart(svg, width, history, result, index, shown) {
     const rows = result.rows, zones = result.zones;
@@ -41,7 +40,7 @@
     for (let i = 0; i < 5; i++) {
       const p = lo + (hi - lo) * i / 4, yy = y(p);
       drawLine(lineLayer, left, right, yy, yy, "ft-r-grid");
-      drawText(lineLayer, Number(p.toFixed(2)).toString(), left - 6, yy + 4, "end");
+      drawText(lineLayer, F.px(p, 2), left - 6, yy + 4, "end");
     }
     s("path", { d: path(history, historyX, (item) => y(item.price)), class: "ft-r-history" }, svg);
     if (!rows.length) return null;
@@ -72,7 +71,7 @@
     const status = h("p", { class: "ft-r-status", role: "status", hidden: true });
     const empty = h("div", { class: "ft-r-empty" }, h("b", null, "Awaiting market-data snapshot"), h("p", null, "An authorized JSON recording stays in this browser."),
       h("details", { class: "ft-r-method" }, h("summary", null, "Snapshot format"), h("p", null,
-        "Use a normalized schema version 1 recording for this ticker. Include the source, capture mode, as-of timestamp, and completed price bars. Model responses also require timestamps, option chain and tape coverage, underlying volume, and the exchange session close.")));
+        "Use a normalized schema version 1 recording for this ticker. Include the source, capture mode, as-of timestamp, and completed price bars. Model responses also require timestamps, option chain and print coverage, underlying volume, and the exchange session close.")));
     const controls = h("div", { class: "ft-r-controls", hidden: true });
     const select = (label) => {
       const n = h("select", { "aria-label": label, onchange: evaluate });
