@@ -2728,9 +2728,9 @@ job that was already running when the Worker was promoted logs two `invalid_key`
 
 #### 10.5i.1 Cloudflare ownership of Tier 2
 
-`FLOWS_LIVE_MODE=actions` remains the production setting. The existing
-five-minute regular-session Cloudflare cron can own Tier 2 when set to
-`worker`. It runs the same pass as the Actions job through a local D1 adapter,
+`FLOWS_LIVE_MODE=worker` is the production setting since release 2.1.2: the
+existing five-minute regular-session Cloudflare cron owns Tier 2. `actions`
+is the rollback, one word and a deploy. It runs the same pass as the Actions job through a local D1 adapter,
 claims the scheduled slot once through the existing clock row, and publishes
 only the Tier 2 keys. Its heartbeats have source `worker` and writer
 `worker@tier2`. Five-minute slots older than two minutes are discarded.
