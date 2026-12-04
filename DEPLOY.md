@@ -2810,8 +2810,8 @@ against the isolated staging ingest. An operator enables this profile on the
 private controller with `NIGHTLY_STAGING_ENABLED=on` and separate
 `NIGHTLY_STAGING_UW_KEY` and `NIGHTLY_STAGING_INGEST_TOKEN` secret
 bindings. The ingest token must match the staging Worker's ingest token.
-Set `NIGHTLY_STAGING_UW_PLAN` to the staging feed's actual entitlement if
-known. The destination is fixed in code to the staging Worker's
+The staging run records no feed plan, so it paces itself on the strictest
+line of every plan. The destination is fixed in code to the staging Worker's
 `/api/flows/ingest`. The private controller passes the selected feed key and
 ingest token only into the container process. Workflow input accepts just
 `profile` and the ISO session date. For example, a staging replay for
