@@ -64,6 +64,19 @@ eq(detect(R), null, "THE CORRECT BUILD PASSES EVERY CHECK OF THE DETECTOR");
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
+{
+  const { gate } = await import("../scripts/deploy.mjs");
+  const green = [{ name: "fast", status: "completed", conclusion: "success" }, { name: "reuse", status: "completed", conclusion: "skipped" }, { name: "test", status: "completed", conclusion: "success" }];
+  eq(gate({ dirty: false, head: "a", main: "a", checks: green }), null, "DEPLOY: a clean checkout of main with every check passed may go live");
+  ok(/not committed/.test(gate({ dirty: true, head: "a", main: "a", checks: green })), "uncommitted changes are refused");
+  ok(/not origin\/main/.test(gate({ dirty: false, head: "b", main: "a", checks: green })), "a commit that is not main is refused");
+  ok(/no check/.test(gate({ dirty: false, head: "a", main: "a", checks: [] })), "a commit no check ran on is refused");
+  ok(/still running/.test(gate({ dirty: false, head: "a", main: "a", checks: [...green, { name: "shard (2)", status: "in_progress", conclusion: null }] })), "a commit whose checks are still running is refused");
+  ok(/did not pass/.test(gate({ dirty: false, head: "a", main: "a", checks: [...green, { name: "shard (9)", status: "completed", conclusion: "failure" }] })), "a failed check is refused");
+  ok(/did not pass/.test(gate({ dirty: false, head: "a", main: "a", checks: [...green, { name: "shard (9)", status: "completed", conclusion: "cancelled" }] })), "a cancelled check is refused");
+  ok(/test check/.test(gate({ dirty: false, head: "a", main: "a", checks: green.slice(0, 2) })), "passing checks without the final test check are refused");
+}
+
 const MUTANTS = [
   ["feature-keeps-last-number", [["return `${v.major}.${v.minor + 1}.0`;", "return `${v.major}.${v.minor + 1}.${v.patch}`;"]], /RESET/],
   ["performance-raises-middle", [["return `${v.major}.${v.minor}.${v.patch + 1}`;", "return `${v.major}.${v.minor + 1}.${v.patch}`;"]], /PERFORMANCE/],
