@@ -5,5 +5,6 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.1.1 · 2026-12-04 · performance · The intraday pass can run on Cloudflare, staged behind its switch
 ## 2.1.0 · 2026-12-04 · feature · Price response on the ticker for the owner, and an All pages directory
 ## 2.0.0 · 2026-12-04 · start · Numbering starts: Rotation, the Flows 2 Now view and the funds description fix are live
