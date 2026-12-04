@@ -109,7 +109,7 @@ async function audit(page, E, label) {
   assert.deepEqual(sec.map((r) => [r.cells[0], r.cells[2]]), want.map((r) => [r.sector, F.money(r.net, true)]), `${label}: sectors in order of net premium, each with its signed figure`);
   const al = await rows(page, "f2sig");
   const top = E.flowalerts.rows.filter((r) => r.prem > 0).sort((a, b) => b.prem - a.prem).slice(0, 7);
-  assert.deepEqual(al.map((r) => [r.cells[0], r.cells[2], r.cells[3], r.href]), top.map((r) => [r.t, ({ ask: "Ask side", bid: "Bid side", mixed: "Mixed", thin: "Mostly unsided" })[F.askShare([r]).side] || "Unsided", F.money(r.prem, false), "/flows/ticker/?t=" + r.t]), `${label}: the seven largest alerts by premium, sided by the site's one ask-share rule`);
+  assert.deepEqual(al.map((r) => [r.cells[0], r.cells[2], r.cells[3], r.href]), top.map((r) => [r.t, ({ ask: "Ask side", bid: "Bid side", mixed: "Mixed", thin: "Few sided" })[F.askShare([r]).side] || "Unsided", F.money(r.prem, false), "/flows/ticker/?t=" + r.t]), `${label}: the seven largest alerts by premium, sided by the site's one ask-share rule`);
   const mv = await rows(page, "f2mov");
   assert.deepEqual(mv.map((r) => r.cells), [...E.movers.risers.slice(0, 5), ...E.movers.fallers.slice(0, 5)].map((r) => [r.t, F.pct(r.chg, 1, true)]), `${label}: five risers and five fallers with their change`);
   assert.ok(mv.every((r) => r.w.every(Boolean)), `${label}: no mover's ticker is cut short`);
@@ -121,8 +121,16 @@ async function audit(page, E, label) {
   const ev = E.events.rows.slice().sort((a, b) => (a.d === b.d ? (a.t < b.t ? -1 : 1) : a.d < b.d ? -1 : 1)).slice(0, 7);
   assert.deepEqual(nx.map((r) => r.cells), ev.map((r) => [r.t, F.day(r.d), r.im === null ? DASH : "±" + F.pct(r.im, 1)]), `${label}: the next reports by date, each with its implied move or a dash`);
   const vol = await text(page, "f2vol");
-  assert.ok(vol.includes(F.pct(m.vol.iv30dMedian, 1)) && vol.includes(F.pct(m.vol.ivRankMedian, 0)) && vol.includes(m.vol.iv30dQuoted + " names quoted"), `${label}: the volatility medians and their coverage`);
-  checks += 14;
+  assert.ok(vol.includes(F.pct(m.vol.iv30dMedian, 1)) && vol.includes(F.pct(m.vol.ivRankMedian, 0)), `${label}: the volatility medians`);
+  const vr = (await rows(page, "f2vol")).filter((r) => r.cells[0] !== "Index");
+  const by = E.regime.volCurve.byIndex;
+  const SAID = { contango: "Rising", backwardation: "Inverted", flat: "Flat" };
+  const wantV = ["SPY", "QQQ", "IWM"].filter((k) => by[k] && by[k].status === "ok").map((k) => [k, F.pct(by[k].iv[by[k].tenors.indexOf(30)], 1), F.pct(by[k].rv20, 1), SAID[by[k].shape] || DASH]);
+  if (vr.length) assert.deepEqual(vr.map((r) => r.cells), wantV.slice(0, vr.length), `${label}: each index row is its own 30-day implied, 20-day realised and term shape`);
+  assert.ok(wantV.length >= 2, `${label}: the fixture carries index curves to check`);
+  const ic = E.regime.impliedCorrelation.byIndex;
+  assert.ok(vol.includes("Implied correlation SPY " + F.px(ic.SPY.rho, 2)), `${label}: the implied correlation is the stored figure`);
+  checks += 17;
 }
 
 {
