@@ -1,0 +1,8 @@
+# Flows releases
+
+Written by `node scripts/release.mjs <feature|performance> "<title>"`, newest first. The
+middle number counts visual, feature and interface updates; the last number counts
+performance, latency, throughput and data-correctness updates since the last of those.
+`tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
+
+## 2.0.0 · 2026-12-04 · start · Numbering starts: Rotation, the Flows 2 Now view and the funds description fix are live
