@@ -452,6 +452,7 @@ full generated index, and `docs/map-2026-10-05.md` is the frozen system map
 | `shared/flows-v2-atlas.js`, `assets/css/flows-v2-atlas.css` | The authenticated All pages view maps the preview’s destinations to currently available Flows tools. It shares the route table’s owner and feature gates, uses the native shell and has no new client requests. |
 | `shared/flows-rotation.js`, `server/routes/flows-rotation.js`, `assets/js/flows-rotation.js`, `assets/css/flows-rotation.css`, `tests/flows-rotation.mjs`, `tests/flows-rotation-render.mjs`, `tests/lib/rotation-fixture.mjs` | The Rotation page (`/flows/rotation/`, switch `FLOWS_ROTATION`, shipped `on`; `owner` when unset or misspelt, `off` a 404): twelve funds (SPY, QQQ, IWM, GLD, IAU, GDX, GDXJ, SLV, SIL, SILJ, CPER, COPX) placed by price alone from the daily closes their stored cards hold. `shared/flows-rotation.js` is the pure leaf and the oracle: each fund's log close is centred on the mean of the funds drawn (a session's coordinates sum to zero), across is 100 times the gap of that coordinate from its own norm (a bias-corrected exponentially weighted mean of earlier sessions only), up is the change of the gap per five sessions; six window conventions are registered (norm half-life 126 or 63 sessions, change over 10, 5 or 21) and a state is named only when all six agree, otherwise the fund is window-dependent and drawn hollow. Points start after 126 sessions, the path is the last eight week-ends five sessions apart, a fund with under 200 closes, no card, or missing a session most funds have is set aside with its reason and never drawn, and under three funds there is no plane. `GET /api/flows/rotation` reads the twelve cards in one primary-key statement (ceiling twelve rows), answers the plane rounded to four places and is held 900 s in the Cache API. The page draws the plane as SVG with decluttered labels, a list ordered by gap, a detail card, norm, change and week controls, and a Flows lens that is disabled with the reason that no flow history is stored; it makes one request, no feed call and no model call. `tests/flows-rotation.mjs` recomputes every point by a direct weighted sum and fails eleven planted wrong builds of the leaf; `tests/flows-rotation-render.mjs` (Chromium, `page.route`, no server) holds every dot to the ticks' own scale, rows, card, keyboard, the absent, unavailable, off and failed states and no scroll or clipping at 1440x820, 1024x768, 390x844 and 320x640, and fails nine planted wrong builds of the page. |
 | `assets/js/flows2.js`, `assets/css/flows2.css`, `tests/flows2-render.mjs` | Flows 2, first view: the Now page at `/flows/2/` (switch `FLOWS_2`, shipped `on`; `owner` when unset or misspelt, `off` a 404; sidebar entry Flows 2 in the Today group). Nine panes on one screen with no page scroll at 1440x820, 1024x768, 390x844 and 320x640, each read from a route that already exists and nothing else: Session premium (the market payload's whole-session total, with calls and puts as the stock and fund parts added, net premium, breadth and put to call) and Volatility (its median 30-day implied volatility and IV rank with their coverage), Tide (the pulse payload's readings drawn as the feed publishes them, a running net of calls less puts that is never summed again, stamped in TRT), Sectors (the regime payload's sector net premium, largest first, a bar from the midline), Alerts (the seven largest flagged windows by premium, sided by the one shared ask-share rule `FlowsUI.F.askShare`, each a link to the ticker page), Movers (five risers and five fallers), Brief (the stored sentences), News (five headlines, written as text) and Reporting next (the next dated reports with the move the options imply). A payload that is pending says so, a failed read marks its own pane and offers Retry while the others draw, an absent figure is a dash and never a zero. Under 900 px the panes are three switchable groups; a fitter hides trailing rows that do not fit and says how many are shown. Figures go through `FlowsUI.F`; it makes eight requests, no feed call, no model call and adds no payload, route or global. `tests/flows2-render.mjs` (Chromium, `page.route` over the dry-run emit, no server) holds every printed figure, the tide's geometry, order, links, the absent, pending and failed states and the fit at four sizes to independent computations, and fails eight planted wrong builds, a twice-summed tide among them. |
+| `shared/flows-release.js`, `scripts/release.mjs`, `scripts/deploy.mjs`, `docs/releases.md`, `tests/flows-release.mjs` | Release numbers and the deploy command. `shared/flows-release.js` is a leaf holding the site's number (`RELEASE`, started at 2.0.0 on 2026-12-04) and its rule: a `feature` update (visual, feature or interface) raises the middle number by one and returns the last to zero; a `performance` update (performance, latency, throughput, or a data-correctness fix with nothing new to see) raises the last by one (`nextRelease`, `parseRelease`, which refuses anything but three plain numbers). `docs/releases.md` is the log, newest first, one line per release (`parseLog`, `logProblems`: the newest entry is the site's number, every entry follows the one before it by its own kind, dates never run backwards). `node scripts/release.mjs feature "<title>"` (or `performance`) writes both; `--check` reads them. The About page prints the number. `node scripts/deploy.mjs` is how a merge goes live now that Cloudflare's automatic build no longer follows GitHub: it refuses unless the working tree is clean, `HEAD` is `origin/main` and every check run on that commit has passed (`--dry-run` stops before publishing), then runs `wrangler deploy` with the commit and release in its message and reads `/assets/version.txt` and `/api/health` back from the live site. `tests/flows-release.mjs` holds the rule, the log, the script on a scratch copy and the deploy script's refusals, and fails eight planted wrong builds of the rule. |
 <!-- /gen:filemap -->
 
 ## Curriculum and stage contracts
@@ -1605,7 +1606,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 309 suites: 247 that need only Node (N), 47 that also
+`tests/suites/` registers 310 suites: 248 that need only Node (N), 47 that also
 need Playwright's Chromium (C) and 15 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1658,24 +1659,24 @@ flows-private-render      flows-probe               flows-public              fl
 flows-quant               flows-quant-audit         flows-quant-card          flows-read-failures
 flows-readers             flows-reading             flows-reading-terminal    flows-reading-worker
 flows-reads               flows-ready               flows-record              flows-registry-contract
-flows-relations-render    flows-reports             flows-rotation            flows-rotation-render
-flows-round               flows-rt                  flows-scores              flows-sfc
-flows-sfc-render          flows-sfc-route           flows-sfc-view            flows-sides
-flows-sign                flows-skyline-render      flows-starts              flows-stats
-flows-stock               flows-tape-stats          flows-targets             flows-time
-flows-transport           flows-truth               flows-universe            flows-variation
-flows-vendor-budget       flows-vendor-extras       flows-verdict             flows-vol
-flows-voldesk             flows-voldesk-render      flows-warnings            flows-weight
-flows-write-batch         flows-ws-probe            flows-xcheck-render       flows2-render
-lab-write                 launch-readiness          markets                   mastery
-math-browser              math-darkpool             math-dealer               math-duplicates
-math-flow                 math-format               math-print                math-short
-math-sigma                math-site                 math-time                 math-units
-math-vol                  pipeline                  route-matrix              server-ai
-server-desk               server-desk-sc            server-ff                 server-flowlab
-server-ingest             server-kernel             server-log                server-macro
-server-ops                server-oracle             server-pages              server-router
-server-rt                 server-voldesk            staging
+flows-relations-render    flows-release             flows-reports             flows-rotation
+flows-rotation-render     flows-round               flows-rt                  flows-scores
+flows-sfc                 flows-sfc-render          flows-sfc-route           flows-sfc-view
+flows-sides               flows-sign                flows-skyline-render      flows-starts
+flows-stats               flows-stock               flows-tape-stats          flows-targets
+flows-time                flows-transport           flows-truth               flows-universe
+flows-variation           flows-vendor-budget       flows-vendor-extras       flows-verdict
+flows-vol                 flows-voldesk             flows-voldesk-render      flows-warnings
+flows-weight              flows-write-batch         flows-ws-probe            flows-xcheck-render
+flows2-render             lab-write                 launch-readiness          markets
+mastery                   math-browser              math-darkpool             math-dealer
+math-duplicates           math-flow                 math-format               math-print
+math-short                math-sigma                math-site                 math-time
+math-units                math-vol                  pipeline                  route-matrix
+server-ai                 server-desk               server-desk-sc            server-ff
+server-flowlab            server-ingest             server-kernel             server-log
+server-macro              server-ops                server-oracle             server-pages
+server-router             server-rt                 server-voldesk            staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

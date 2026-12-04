@@ -1,5 +1,6 @@
 export const ASSET_VERSION = "450";
 
+import { RELEASE } from "./flows-release.js";
 import { GLOSSARY, GLOSSARY_PAGES } from "./flows-glossary.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
 import { RESET_SAID } from "./flows-ai.js";
@@ -466,6 +467,7 @@ export function aboutPage({ positioning = false } = {}) {
     <span class="fx-mark" aria-hidden="true">&#949;</span>
     <h1>Flows</h1>
     ${brandMark(null)}
+    <p class="fx-doc-release" id="fxRelease"><strong>Release ${RELEASE}.</strong> The middle number counts visual and feature updates; the last counts performance and data updates.</p>
     <p class="fx-doc-lede">Options-flow research for US equities. Flows reads what the options market did, writes down what it found, and shows how old each figure is and how it was measured.</p>
   </header>
   <section aria-labelledby="aFilm">
