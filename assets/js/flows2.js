@@ -14,11 +14,6 @@
     return out.sort((a, b) => a.at - b.at);
   };
   const topAlerts = (rows, n) => (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.t === "string" && num(r.prem) !== null && r.prem > 0).slice().sort((a, b) => b.prem - a.prem).slice(0, n);
-  const sideOf = (r) => {
-    const a = num(r.askPrem), b = num(r.bidPrem);
-    if (a === null || b === null || a === b) return "Unsided";
-    return a > b ? "Ask side" : "Bid side";
-  };
   const sectorRows = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.sector === "string" && r.status === "ok" && num(r.net) !== null).slice().sort((a, b) => b.net - a.net);
   const nextEvents = (rows, n) => (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.t === "string" && /^\d{4}-\d{2}-\d{2}$/.test(String(r.d))).slice().sort((a, b) => (a.d === b.d ? (a.t < b.t ? -1 : 1) : a.d < b.d ? -1 : 1)).slice(0, n);
 
@@ -29,6 +24,8 @@
   const money = (v, signed) => (num(v) === null ? DASH : F.money(v, Boolean(signed)));
   const pct = (v, dp, signed) => (num(v) === null ? DASH : F.pct(v, dp, Boolean(signed)));
   const tone = (v) => (num(v) === null || v === 0 ? "" : v > 0 ? " f2-up" : " f2-down");
+  const SIDE_SAID = { ask: "Ask side", bid: "Bid side", mixed: "Mixed", thin: "Mostly unsided" };
+  const sideOf = (r) => SIDE_SAID[F.askShare([r]).side] || "Unsided";
   const tickerHref = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
 
   const state = { done: 0, failed: 0 };

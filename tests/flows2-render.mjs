@@ -109,7 +109,7 @@ async function audit(page, E, label) {
   assert.deepEqual(sec.map((r) => [r.cells[0], r.cells[2]]), want.map((r) => [r.sector, F.money(r.net, true)]), `${label}: sectors in order of net premium, each with its signed figure`);
   const al = await rows(page, "f2sig");
   const top = E.flowalerts.rows.filter((r) => r.prem > 0).sort((a, b) => b.prem - a.prem).slice(0, 7);
-  assert.deepEqual(al.map((r) => [r.cells[0], r.cells[2], r.cells[3], r.href]), top.map((r) => [r.t, r.askPrem === null || r.bidPrem === null || r.askPrem === r.bidPrem ? "Unsided" : r.askPrem > r.bidPrem ? "Ask side" : "Bid side", F.money(r.prem, false), "/flows/ticker/?t=" + r.t]), `${label}: the seven largest alerts by premium, sided only where one side is larger`);
+  assert.deepEqual(al.map((r) => [r.cells[0], r.cells[2], r.cells[3], r.href]), top.map((r) => [r.t, ({ ask: "Ask side", bid: "Bid side", mixed: "Mixed", thin: "Mostly unsided" })[F.askShare([r]).side] || "Unsided", F.money(r.prem, false), "/flows/ticker/?t=" + r.t]), `${label}: the seven largest alerts by premium, sided by the site's one ask-share rule`);
   const mv = await rows(page, "f2mov");
   assert.deepEqual(mv.map((r) => r.cells), [...E.movers.risers.slice(0, 5), ...E.movers.fallers.slice(0, 5)].map((r) => [r.t, F.pct(r.chg, 1, true)]), `${label}: five risers and five fallers with their change`);
   assert.ok(mv.every((r) => r.w.every(Boolean)), `${label}: no mover's ticker is cut short`);
@@ -170,7 +170,7 @@ const MUTANTS = [
   ["stocks-only-headline-parts", [["const calls = fu ? sumOr(st.calls, fu.calls) : num(st.calls)", "const calls = num(st.calls)"]]],
   ["sectors-unsorted", [[".slice().sort((a, b) => b.net - a.net);", ";"]]],
   ["alerts-by-arrival", [[".slice().sort((a, b) => b.prem - a.prem).slice(0, n);", ".slice(0, n);"]]],
-  ["equal-sides-called-ask", [["if (a === null || b === null || a === b) return \"Unsided\";", "if (a === null || b === null) return \"Unsided\";"]]],
+  ["sides-swapped", [['ask: "Ask side", bid: "Bid side"', 'ask: "Bid side", bid: "Ask side"']]],
   ["sign-dropped", [["num(v) === null ? DASH : F.money(v, Boolean(signed))", "num(v) === null ? DASH : F.money(v, false)"]]],
   ["events-by-ticker", [["(a.d === b.d ? (a.t < b.t ? -1 : 1) : a.d < b.d ? -1 : 1)", "(a.t < b.t ? -1 : 1)"]]],
 ];
