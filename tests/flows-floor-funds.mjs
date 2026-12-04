@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import * as L from "../shared/flows-floor-funds.js";
 import { LIVE_KEYS } from "../shared/flows-live.js";
 import { shapeFunds } from "../shared/flows-floor-funds-live.js";
@@ -168,27 +168,58 @@ const asked = (cases) => {
 }
 
 {
+  const C = L.rotationCandidates();
+  eq(C.list.length, 66, "ROTATION: sixty-six funds are described; the six index roots have no fund description");
+  same(C.root, ["SPX", "NDX", "RUT", "VIX", "XSP", "DJX"], "and the roots are named, never read");
+  same(L.rotationCandidates({ absent: ["TBT", "SPX"] }).unlisted, ["TBT"], "a fund the directory lacks is skipped as unlisted");
   const plan = L.rotationPlan({ prior: {}, today: S });
-  eq(plan.length, 12, "ROTATION: a cold start reads twelve funds");
+  eq(plan.length, 12, "a cold start reads twelve funds");
+  ok(plan.every((t) => C.list.includes(t)), "and no index root among them");
+  const list = C.list;
   const prior = {};
-  for (const t of L.readList().slice(0, 40)) prior[t] = { at: "2026-09-27T20:00:00Z" };
-  for (const t of L.readList().slice(40, 50)) prior[t] = { at: "2026-09-01T20:00:00Z" };
+  for (const t of list.slice(0, 40)) prior[t] = { at: "2026-09-27T20:00:00Z" };
+  for (const t of list.slice(40, 50)) prior[t] = { at: "2026-09-01T20:00:00Z" };
   const never = L.rotationPlan({ prior, today: S });
-  same(never, L.readList().slice(50).sort().slice(0, 12), "a fund never described is read before any that is only old");
-  for (const t of L.readList().slice(50)) prior[t] = { at: "2026-09-28T20:00:00Z" };
+  same(never, list.slice(50).sort().slice(0, 12), "a fund never described is read before any that is only old");
+  for (const t of list.slice(50)) prior[t] = { at: "2026-09-28T20:00:00Z" };
   const next = L.rotationPlan({ prior, today: S });
-  same(next.slice(0, 10).sort(), L.readList().slice(40, 50).sort(), "the oldest descriptions are read first");
-  ok(next.length === 10 && !next.some((t) => L.readList().indexOf(t) < 40), "and a fresh one is not read again");
+  same(next.slice(0, 10).sort(), list.slice(40, 50).sort(), "the oldest descriptions are read first");
+  ok(next.length === 10 && !next.some((t) => list.indexOf(t) < 40), "and a fresh one is not read again");
+  const heldOne = L.rotationPlan({ prior, today: S, backoff: { [list[40]]: { k: 2, next: "2026-10-30", why: "empty" } } });
+  ok(!heldOne.includes(list[40]) && heldOne.length === 9, "a fund in back-off is not asked");
   const carry = L.carryMeta(prior, S);
-  eq(carry.size, 62, "a description under fourteen days old is carried and the ten older ones are dropped");
-  const days = new Set();
+  eq(carry.size, 56, "a description under fourteen days old is carried and the ten older ones are dropped");
   const sim = {};
   for (let d = 0; d < 14; d++) {
     const day = new Date(Date.parse(S + "T00:00:00Z") + d * 86400000).toISOString().slice(0, 10);
     for (const t of L.rotationPlan({ prior: sim, today: day })) sim[t] = { at: day + "T20:00:00Z" };
-    days.add(day);
   }
-  eq(Object.keys(sim).length, 72, "a fortnight of nights reaches every fund");
+  eq(Object.keys(sim).length, 66, "a fortnight of nights reaches every described fund");
+}
+
+{
+  same([1, 2, 3, 4, 5, 6, 7].map(L.backoffDays), [1, 2, 4, 8, 16, 28, 28], "BACK-OFF: 1, 2, 4, 8, 16, then 28 calendar days at most");
+  same(L.noteMiss(null, S, "empty"), { k: 1, next: "2026-09-30", why: "empty" }, "a first empty miss waits one day");
+  same(L.noteMiss({ k: 3 }, S, "refused"), { k: 4, next: "2026-10-07", why: "refused" }, "a fourth miss waits eight");
+  same(L.noteMiss({ k: 5 }, S, "failed"), { k: 1, next: "2026-09-30", why: "failed" }, "a transient failure never escalates");
+  eq(L.noteMiss({ k: 5 }, S, "limited").k, 1, "nor a rate limit");
+  eq(L.noteMiss({ k: 99 }, S, "empty").k, 99, "the count stops at ninety-nine");
+  ok(L.heldBy({ next: "2026-09-30" }, S) && !L.heldBy({ next: S }, S) && !L.heldBy(null, S), "a fund is held only while its next day is later than today");
+  same(L.carryBackoff({ TLT: { k: 2, next: "2026-10-01", why: "empty" }, SPX: { k: 1, next: "2026-10-01", why: "empty" }, GLD: { k: 0, next: "x", why: "empty" }, SLV: { k: 1, next: "2026-10-01", why: "huh" } }, ["TLT", "GLD", "SLV"]),
+    { TLT: { k: 2, next: "2026-10-01", why: "empty" } }, "only valid entries for listed funds are carried");
+  const T = [[{ ok: true }, true, "ok"], [{ ok: true }, false, "empty"], [{ status: 429 }, false, "limited"], [{ status: 404 }, false, "refused"], [{ status: 403 }, false, "refused"], [{ status: 422 }, false, "refused"], [{ status: 503 }, false, "failed"], [{ status: null }, false, "failed"]];
+  for (const [r, u, want] of T) eq(L.readOutcome(r, u), want, `OUTCOME: ${JSON.stringify(r)} usable ${u} is ${want}`);
+  eq(L.missOf({ info: "refused", weights: "ok", flow: "empty" }), null, "one usable read is no miss");
+  eq(L.missOf({ info: "refused", weights: "empty", flow: "failed" }), "failed", "a failure is named before an empty answer");
+  eq(L.missOf({ info: "refused", weights: "limited", flow: "empty" }), "limited", "a rate limit before an empty answer");
+  eq(L.missOf({ info: "refused", weights: "empty", flow: "refused" }), "empty", "an empty answer before a refusal");
+  eq(L.missOf({ info: "refused", weights: "refused", flow: "refused" }), "refused", "refused only when every read was refused");
+  const t = L.tallyOutcomes([{ info: "ok", weights: "empty", flow: "ok" }, { info: "refused", weights: "ok", flow: "failed" }]);
+  same(t.info, { ok: 1, empty: 0, refused: 1, limited: 0, failed: 0 }, "the tally counts every read of every fund");
+  same(t.weights, { ok: 1, empty: 1, refused: 0, limited: 0, failed: 0 }, "the weights read too");
+}
+
+{
   const small = L.metaFrom({ at: S, info: { data: { name: "A Fund", etf_company: "Co", aum: "1", holdings_count: 5, expense_ratio: "0.1" } } });
   same(Object.keys(small).sort(), ["at", "issuer", "n", "name"], "the description keeps the name, issuer and holdings, and withholds the amount whose unit is not stated");
   const full = L.metaFrom({ at: S, weights: { sector: [{ sector: "Tech", weight: "0.5" }, { sector: "Other", weight: "0.4" }, { sector: "Energy", weight: "0.1" }], country: [{ country: "US", weight: "0.9" }] }, flow: { data: [{ date: "2026-09-26", change: -5 }, { date: "2026-09-27", change: 12 }] } });
@@ -337,6 +368,189 @@ const asked = (cases) => {
   const ops = fs.readFileSync(path.join(ROOT, "server/ops.js"), "utf8");
   ok(ops.includes('"FLOWS_FLOOR_FUNDS"'), "and the Status page lists it");
   ok(!/vendor|\btape\b|unusual whales/i.test(PAGE.replace(/\/\/.*$/gm, "")), "THE SERVED FLOOR NEVER NAMES THE PROVIDER, ITS VENDOR OR THE TAPE");
+}
+
+
+{
+  const client = (b, o) => (o && o.envelope ? b : Array.isArray(b) ? b : (b && b.data) || []);
+  const world = ({ dead = [], down = [], refuse = [], limit = [], gone = [], mixed = [] } = {}) => {
+    const asked = [];
+    const uw = async (p, q, o = {}) => {
+      const m = /^\/api\/etfs\/([^/]+)\/(info|weights|in-outflow)$/.exec(p);
+      if (m) {
+        const t = decodeURIComponent(m[1]);
+        asked.push(t + ":" + m[2]);
+        if (down.includes(t)) throw Object.assign(new Error(p + " -> HTTP 503"), { status: 503 });
+        if (refuse.includes(t)) throw Object.assign(new Error(p + " -> HTTP 404"), { status: 404 });
+        if (limit.includes(t)) throw Object.assign(new Error(p + " -> HTTP 429"), { status: 429 });
+        if (mixed.includes(t) && m[2] === "info") throw Object.assign(new Error(p + " -> HTTP 404"), { status: 404 });
+        if (dead.includes(t) || mixed.includes(t)) return client(m[2] === "weights" ? { sector: [], country: [] } : m[2] === "info" ? { data: {} } : { data: [] }, o);
+      }
+      const body = fakeFundsRead(p, q, S);
+      if (p === "/api/stock-directory/ticker-exchanges" && gone.length) return client({ data: body.data.filter((r) => !gone.includes(r.ticker)) }, o);
+      return client(body, o);
+    };
+    return { uw, asked };
+  };
+  const night = async (w, day, prior, leg = runFundsLeg) => leg({ session: day, readAt: day + "T21:00:00Z", uw: w.uw, prior });
+  const dayAfter = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+  const weekdays = (from, n) => { const out = []; for (let d = from; out.length < n; d = dayAfter(d, 1)) if (new Date(d + "T00:00:00Z").getUTCDay() % 6) out.push(d); return out; };
+
+  const detectLeg = async (leg, L2 = L) => {
+    const roots = L2.rotationCandidates().root;
+    const w0 = world();
+    const first = await night(w0, S, null, leg);
+    const fundsAsked = [...new Set(w0.asked.map((a) => a.split(":")[0]))];
+    if (fundsAsked.some((t) => roots.includes(t))) return "ROOTS: an index root was asked for a fund description";
+    if (fundsAsked.length !== 12) return "ROTATION: a cold night did not ask twelve funds";
+    const some = first.meta[fundsAsked[0]];
+    if (!some || !Array.isArray(some.sec) || !some.sec.length || !Array.isArray(some.ctry)) return "WEIGHTS: a fund's sector and country weights were lost on the way from the feed";
+    if (!first.reads || first.reads.asked !== 12 || first.reads.found !== 12 || first.reads.missed !== 0) return "READS: twelve good funds are not counted as twelve found";
+    if (first.reads.weights.ok !== 12 || first.reads.info.ok !== 12 || first.reads.flow.ok !== 12) return "TALLY: the per-read outcomes do not count every read of every fund";
+    if (first.reads.root !== roots.length) return "READS: the skipped roots are not counted";
+    if (Object.keys(first.backoff).length) return "BACK-OFF: a fund that was described was put in back-off";
+
+    const victim = fundsAsked[0];
+    const wd = world({ dead: [victim] });
+    const d1 = await night(wd, S, null, leg);
+    if (!d1.backoff[victim] || d1.backoff[victim].k !== 1 || d1.backoff[victim].why !== "empty" || d1.backoff[victim].next !== dayAfter(S, 1)) return "MISS: a fund whose reads gave nothing usable is not noted with a one-day wait";
+    if (d1.reads.missed !== 1 || d1.reads.found !== 11 || d1.reads.weights.empty !== 1) return "MISS: the empty fund is not counted as missed";
+    const wd2 = world({ dead: [victim] });
+    const d2 = await night(wd2, dayAfter(S, 1), d1, leg);
+    if (!wd2.asked.some((a) => a.startsWith(victim + ":"))) return "BACK-OFF: a fund whose wait has ended is not asked again";
+    if (!d2.backoff[victim] || d2.backoff[victim].k !== 2 || d2.backoff[victim].next !== dayAfter(S, 3)) return "BACK-OFF: a second empty night does not double the wait";
+    const wd3 = world({ dead: [victim] });
+    const d3 = await night(wd3, dayAfter(S, 2), d2, leg);
+    if (wd3.asked.some((a) => a.startsWith(victim + ":"))) return "BACK-OFF: a fund inside its wait was asked again";
+    if (d3.reads.held !== 1) return "BACK-OFF: the held fund is not counted";
+    if (!d3.backoff[victim] || d3.backoff[victim].k !== 2) return "BACK-OFF: the wait was not carried to the next night";
+    const wh = world();
+    const healed = await night(wh, dayAfter(S, 3), d3, leg);
+    if (!wh.asked.some((a) => a.startsWith(victim + ":")) || healed.backoff[victim] || !healed.meta[victim] || !healed.meta[victim].name) return "HEAL: a fund that answers again is not described and released";
+
+    const wf = world({ down: [victim] });
+    const f1 = await night(wf, S, { backoff: { [victim]: { k: 4, next: S, why: "empty" } } }, leg);
+    if (!f1.backoff[victim] || f1.backoff[victim].k !== 1 || f1.backoff[victim].why !== "failed") return "TRANSIENT: a failed read escalated the wait instead of asking again tomorrow";
+    const wl = world({ limit: [victim] });
+    const l1 = await night(wl, S, null, leg);
+    if (!l1.backoff[victim] || l1.backoff[victim].why !== "limited" || l1.reads.info.limited !== 1) return "TRANSIENT: a rate-limited fund is not noted as limited";
+    const wr = world({ refuse: [victim] });
+    const r1 = await night(wr, S, null, leg);
+    if (!r1.backoff[victim] || r1.backoff[victim].why !== "refused" || r1.reads.flow.refused !== 1) return "REFUSED: a fund the feed refuses is not noted as refused";
+
+    const wm = world({ mixed: [victim] });
+    const m1 = await night(wm, S, null, leg);
+    if (!m1.backoff[victim] || m1.backoff[victim].why !== "empty") return "REASON: a fund with one refused read and two empty ones is not noted as empty";
+    const wu = world();
+    await night(wu, S, { dir: { at: S, absent: ["TBT", "SPX"] } }, leg);
+    const sims = { ...first, meta: {} };
+    let prior = { dir: { at: S, absent: ["TBT"] } };
+    const seen = new Set();
+    for (const day of weekdays(S, 8)) {
+      const w = world({ gone: ["TBT"] });
+      prior = await night(w, day, prior, leg);
+      for (const a of w.asked) seen.add(a.split(":")[0]);
+      if (prior.reads.unlisted !== 1) return "UNLISTED: a fund the directory lacks is not counted as skipped";
+    }
+    if (seen.has("TBT")) return "UNLISTED: a fund the directory lacks was asked for a description";
+    if (seen.size !== 65) return "ROTATION: eight nights did not reach every described fund once (" + seen.size + ")";
+    void sims;
+    return null;
+  };
+  eq(await detectLeg(runFundsLeg), null, "THE LEG: THE CORRECT BUILD PASSES EVERY CHECK OF THE LEG DETECTOR");
+
+  {
+    const days = weekdays(S, 72);
+    const dead = "VXX";
+    let prior = null, worst = 0;
+    const tries = [];
+    let gapAfter6 = 0, rootAsked = 0;
+    for (let i = 0; i < days.length; i++) {
+      const w = world({ dead: [dead] });
+      prior = await night(w, days[i], prior);
+      const funds = new Set(w.asked.map((a) => a.split(":")[0]));
+      worst = Math.max(worst, w.asked.length);
+      if (funds.has(dead)) tries.push(days[i]);
+      for (const t of funds) if (L.rotationCandidates().root.includes(t)) rootAsked++;
+      if (i >= 6) for (const t of L.rotationCandidates().list) if (t !== dead && !prior.meta[t]) gapAfter6++;
+    }
+    eq(rootAsked, 0, "SEVENTY-TWO WEEKDAYS: no index root is ever asked");
+    eq(gapAfter6, 0, "after the sixth night every live fund keeps a description, with no gap");
+    ok(worst <= 36, `no night makes more than thirty-six description calls (${worst})`);
+    ok(tries.length >= 4 && tries.length <= 8, `the dead fund is asked ${tries.length} times in seventy-two weekdays, not seventy-two`);
+    let want = tries[0], k = 0;
+    for (const day of tries) {
+      ok(day >= want, `the dead fund is not asked before its wait ends (${day} against ${want})`);
+      k++;
+      want = dayAfter(day, L.backoffDays(k));
+    }
+    ok(prior.backoff[dead] && prior.backoff[dead].k === tries.length && L.BACKOFF_WHY[prior.backoff[dead].why], "and its entry says how many times and why");
+    ok(Buffer.byteLength(JSON.stringify(prior)) <= L.FUNDS_BLOCK_BYTES, "the block stays inside its budget");
+  }
+
+  {
+    const big = nightlyFunds();
+    const meta = {};
+    L.rotationCandidates().list.forEach((t, i) => { meta[t] = { at: "2026-09-" + String(1 + (i % 28)).padStart(2, "0") + "T20:00:00Z", name: "N".repeat(80), issuer: "I".repeat(40), n: 500, sec: [["Sector " + "s".repeat(30), 0.5], ["B".repeat(38), 0.3], ["C".repeat(38), 0.2]], ctry: [["Country " + "c".repeat(30), 0.9], ["D".repeat(38), 0.05], ["E".repeat(38), 0.05]], flow: { d: "2026-09-28", sh: 123456 } }; });
+    const full = { ...big, meta };
+    const size = Buffer.byteLength(JSON.stringify(full));
+    const fitTo = (n) => L.fitFunds(JSON.parse(JSON.stringify(full)), n);
+    const a = fitTo(size - 200);
+    eq(Object.keys(a.meta).length, 66, "TRIM: a block a little over its budget loses no description");
+    ok(Object.values(a.meta).some((m) => !m.ctry) && Object.values(a.meta).every((m) => m.sec && m.name), "it sheds country weights first");
+    const oldest = Object.keys(meta).sort((x, y) => (meta[x].at === meta[y].at ? (x < y ? -1 : 1) : meta[x].at < meta[y].at ? -1 : 1))[0];
+    ok(!a.meta[oldest].ctry, "from the oldest description");
+    const b = fitTo(Math.round(size * 0.45));
+    ok(Object.keys(b.meta).length === 66 && Object.values(b.meta).every((m) => typeof m.at === "string"), "a harder squeeze keeps every fund's read time");
+    same(fitTo(size - 200), a, "and the same block trims the same way twice");
+    eq(Object.keys(fitTo(3000).rows).length, 77, "no budget ever sheds a row");
+  }
+
+  const LEAF = [
+    ["roots-left-in", [["  return { list: list.filter((t) => !skip.has(t) && !gone.has(t)), root, unlisted };", "  return { list: list.filter((t) => !gone.has(t)), root, unlisted };"]], /ROOTS|ROTATION/],
+    ["backoff-ignored", [["&& !heldBy(backoff[t], today));", ");"]], /BACK-OFF/],
+    ["wait-flat", [["Math.min(FUNDS_BACKOFF_MAX_DAYS, 2 ** (Math.max(1, k) - 1))", "1"]], /BACK-OFF/],
+    ["empty-counts-ok", [["if (result && result.ok) return usable ? \"ok\" : \"empty\";", "if (result && result.ok) return \"ok\";"]], /MISS/],
+    ["transient-grows", [["const k = why === \"failed\" || why === \"limited\" ? 1 : ", "const k = "]], /TRANSIENT/],
+    ["held-one-day-long", [["entry.next > today);", "entry.next >= today);"]], /BACK-OFF/],
+    ["refused-reason-first", [["for (const w of [\"failed\", \"limited\", \"empty\"]) if (list.includes(w)) return w;\n  return \"refused\";", "if (list.includes(\"refused\")) return \"refused\";\n  for (const w of [\"failed\", \"limited\", \"empty\"]) if (list.includes(w)) return w;\n  return \"refused\";"]], /REASON/],
+    ["unlisted-asked", [["const gone = new Set(Array.isArray(absent) ? absent : []);", "const gone = new Set();"]], /UNLISTED/],
+  ];
+  const legSource = fs.readFileSync(path.join(ROOT, "scripts/flows-legs/funds.mjs"), "utf8");
+  const loadLeg = async (transforms, leafTransforms = []) => {
+    let src = legSource;
+    for (const [a, b] of transforms) { assert.equal(src.split(a).length, 2, "leg mutant applies once: " + a.slice(0, 50)); src = src.replace(a, () => b); }
+    const abs = (rel) => pathToFileURL(path.join(ROOT, rel)).href;
+    src = src.replace('"./common.mjs"', JSON.stringify(abs("scripts/flows-legs/common.mjs"))).replace('"../../shared/flows-vendor-ops.js"', JSON.stringify(abs("shared/flows-vendor-ops.js"))).replace('"../../shared/flows-live.js"', JSON.stringify(abs("shared/flows-live.js")));
+    let leafUrl = abs("shared/flows-floor-funds.js");
+    if (leafTransforms.length) {
+      let leaf = fs.readFileSync(path.join(ROOT, "shared/flows-floor-funds.js"), "utf8");
+      for (const [a, b] of leafTransforms) { assert.equal(leaf.split(a).length, 2, "leaf mutant applies once: " + a.slice(0, 50)); leaf = leaf.replace(a, () => b); }
+      leafUrl = "data:text/javascript;base64," + Buffer.from(leaf).toString("base64");
+    }
+    src = src.replace('"../../shared/flows-floor-funds.js"', JSON.stringify(leafUrl));
+    return (await import("data:text/javascript;base64," + Buffer.from(src).toString("base64"))).runFundsLeg;
+  };
+  for (const [name, transforms, expect] of LEAF) {
+    const why = await detectLeg(await loadLeg([], transforms)).catch((e) => "THREW " + e.message);
+    console.log(`  planted ${name}: ${why || "NOT CAUGHT"}`);
+    ok(why !== null && expect.test(why), `THE PLANTED WRONG BUILD "${name}" FAILS ITS NAMED CHECK`);
+  }
+  const LEG = [
+    ["weights-unwrapped", [["read(uw, pathFor(\"etf-weights\", { ticker: t }), {}, { envelope: true })", "read(uw, pathFor(\"etf-weights\", { ticker: t }), {})"]], /WEIGHTS/],
+    ["backoff-not-carried", [["const backoff = carryBackoff(prior && prior.backoff, cand.list);", "const backoff = {};"]], /BACK-OFF/],
+    ["miss-not-noted", [["if (miss) backoff[t] = noteMiss(backoff[t], session, miss);", "if (miss) void 0;"]], /MISS/],
+    ["never-released", [["      else delete backoff[t];\n", ""]], /HEAL/],
+    ["directory-ignored", [["absent: dir && Array.isArray(dir.absent) ? dir.absent : []", "absent: []"]], /UNLISTED/],
+    ["tally-first-only", [["const tally = tallyOutcomes(perFund);", "const tally = tallyOutcomes(perFund.slice(0, 1));"]], /TALLY/],
+    ["found-missed-swapped", [["found, missed: due.length - found,", "found: due.length - found, missed: found,"]], /READS/],
+    ["held-not-counted", [["const held = cand.list.filter((t) => heldBy(backoff[t], session)).length;", "const held = 0;"]], /BACK-OFF/],
+  ];
+  for (const [name, transforms, expect] of LEG) {
+    const why = await detectLeg(await loadLeg(transforms)).catch((e) => "THREW " + e.message);
+    console.log(`  planted ${name}: ${why || "NOT CAUGHT"}`);
+    ok(why !== null && expect.test(why), `THE PLANTED WRONG BUILD "${name}" FAILS ITS NAMED CHECK`);
+  }
 }
 
 console.log(`flows-floor-funds: ${checks} checks passed`);
