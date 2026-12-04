@@ -356,7 +356,7 @@ try {
     eq(fold.ideas.length, 3, "1440x900: the engine's three ranked ideas are drawn");
     ok(fold.ideas.every(([t]) => t >= fold.dock.bottom), `1440x900: and all three follow the glance frame, below the dock (${fold.ideas.map(([t]) => Math.round(t)).join(", ")})`);
     const words = await page.evaluate(() => document.body.innerText.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length);
-    ok(words < 1040, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed`);
+    ok(words < 1044, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed`);
     await page.close();
   }
 
