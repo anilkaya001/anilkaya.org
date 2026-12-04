@@ -1,7 +1,7 @@
 {
  "provenance": {
   "nature": "sha256 of every page render of origin/main at a pinned clock, version tokens and the declared renames normalised",
-  "base": "62f9bd3388255f191b87f061126f30078ab0808c"
+  "base": "2682fc701e2db00f0cc6c21a4e1c27b93d09810e"
  },
  "pages": {
   "loginPage:member": "cca2f1f4bd622f8737c3130d5464234ec7d9c5a3747a6ae55774a9d1d72e01cf",
