@@ -24,7 +24,7 @@
   const money = (v, signed) => (num(v) === null ? DASH : F.money(v, Boolean(signed)));
   const pct = (v, dp, signed) => (num(v) === null ? DASH : F.pct(v, dp, Boolean(signed)));
   const tone = (v) => (num(v) === null || v === 0 ? "" : v > 0 ? " f2-up" : " f2-down");
-  const SIDE_SAID = { ask: "Ask side", bid: "Bid side", mixed: "Mixed", thin: "Mostly unsided" };
+  const SIDE_SAID = { ask: "Ask side", bid: "Bid side", mixed: "Mixed", thin: "Few sided" };
   const sideOf = (r) => SIDE_SAID[F.askShare([r]).side] || "Unsided";
   const tickerHref = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
 
@@ -103,11 +103,42 @@
     hero.append(dl);
     hero.append(el("div", "f2-note", fu ? `${st.n} screened names and ${fu.n} of ${fu.of} funds and index options` : `${num(st.n) === null ? DASH : st.n} screened names; funds not read`));
     if (typeof m.sessionDate === "string") { const b = document.createElement("b"); b.textContent = F.day(m.sessionDate); $("f2Stamp").replaceChildren("Session ", b, m.generatedAt ? " · written " + F.time(m.generatedAt) : ""); }
-    vol.replaceChildren();
-    const v = m.vol || {};
+    VOL.market = m.vol || {};
+    paintVol(vol);
+  }
+
+  const VOL = { market: null, regime: null };
+  const SHAPE_SAID = { contango: "Rising", backwardation: "Inverted", flat: "Flat" };
+  function paintVol(host) {
+    if (!host || !VOL.market) return;
+    const v = VOL.market;
+    host.replaceChildren();
+    const top = el("div", "f2-vtop");
     const a = el("div", "f2-big", pct(v.iv30dMedian, 1)); a.append(el("small", "", "median 30-day implied"));
     const b = el("div", "f2-big", pct(v.ivRankMedian, 0)); b.append(el("small", "", "median IV rank"));
-    vol.append(a, b, el("div", "f2-note", num(v.iv30dQuoted) === null ? DASH + " names quoted" : `${v.iv30dQuoted} names quoted`));
+    top.append(a, b);
+    host.append(top);
+    const r = VOL.regime;
+    const by = r && r.volCurve && r.volCurve.byIndex ? r.volCurve.byIndex : null;
+    const rows = by ? ["SPY", "QQQ", "IWM"].filter((k) => by[k] && by[k].status === "ok" && Array.isArray(by[k].iv) && Array.isArray(by[k].tenors)) : [];
+    if (rows.length) {
+      const box = el("div", "f2-rows");
+      const head = el("div", "f2-row c4v f2-rh");
+      head.append(el("span", "", "Index"), el("span", "n", "IV 30d"), el("span", "n", "RV 20d"), el("span", "n", "Term"));
+      box.append(head);
+      for (const k of rows) {
+        const x = by[k], i = x.tenors.indexOf(30);
+        const row = el("div", "f2-row c4v");
+        const name = el("b", "", k);
+        row.append(name, el("span", "n", pct(i < 0 ? null : x.iv[i], 1)), el("span", "n", pct(x.rv20, 1)), el("span", "n m", SHAPE_SAID[x.shape] || DASH));
+        box.append(row);
+      }
+      host.append(box);
+    }
+    const ic = r && r.impliedCorrelation && r.impliedCorrelation.byIndex ? r.impliedCorrelation.byIndex : {};
+    const rho = ["SPY", "QQQ"].filter((k) => ic[k] && ic[k].status === "ok" && num(ic[k].rho) !== null).map((k) => `${k} ${F.px(ic[k].rho, 2)}`);
+    const quoted = num(v.iv30dQuoted) === null ? DASH + " names quoted" : `${v.iv30dQuoted} names quoted`;
+    host.append(el("div", "f2-note", rho.length ? `Implied correlation ${rho.join(" · ")}` : quoted));
   }
 
   function drawTide(p, [host]) {
@@ -138,6 +169,8 @@
   }
 
   function drawSectors(r, [host]) {
+    VOL.regime = r;
+    paintVol($("f2vol"));
     const rows = r.sectors && r.sectors.status === "ok" ? sectorRows(r.sectors.rows) : [];
     if (!rows.length) return say(host, "Sector premium was not published for this session.");
     const max = Math.max(...rows.map((x) => Math.abs(x.net))) || 1;
@@ -192,6 +225,34 @@
     host.replaceChildren(box);
   }
 
+  const DIR_SAID = { bull: ["Bullish", " f2-up"], bear: ["Bearish", " f2-down"], neutral: ["Neutral", ""] };
+  function drawIdeas(body, [host]) {
+    const rows = (body.status === "ok" && Array.isArray(body.rows) ? body.rows : [])
+      .filter((r) => r && typeof r.t === "string" && typeof r.structure === "string")
+      .map((r, i) => ({ r, i })).sort((a, b) => (num(b.r.grade) ?? -1) - (num(a.r.grade) ?? -1) || a.i - b.i).slice(0, 8).map((x) => x.r);
+    if (!rows.length) return say(host, "The engine cleared no structure for this session.");
+    const box = el("div", "f2-rows");
+    for (const r of rows) {
+      const row = el("a", "f2-row c4i");
+      row.href = tickerHref(r.t);
+      const d = DIR_SAID[r.dir] || [DASH, ""];
+      row.append(el("b", "", r.t), el("span", "", r.structure), el("span", "m" + d[1], d[0]), el("span", "n m", num(r.grade) === null ? DASH : "Grade " + r.grade));
+      box.append(row);
+    }
+    host.replaceChildren(box);
+  }
+
+  const NEWS_TABS = { ideas: ["Ideas", "The engine's lead structure by name"], news: ["News", "Latest headlines"] };
+  for (const b of $("f2NewsTabs").querySelectorAll("button")) b.addEventListener("click", () => {
+    const p = b.dataset.p;
+    for (const x of $("f2NewsTabs").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+    $("f2ideas").hidden = p !== "ideas";
+    $("f2news").hidden = p !== "news";
+    $("f2newsT").textContent = NEWS_TABS[p][0];
+    $("f2newsS").textContent = NEWS_TABS[p][1];
+    fit();
+  });
+
   function drawNews(n, [host]) {
     const rows = (Array.isArray(n.rows) ? n.rows : []).filter((r) => r && typeof r.headline === "string" && r.headline).slice(0, 5);
     if (!rows.length) return say(host, "No headline has been published.");
@@ -233,5 +294,6 @@
   pane(["mov"], "/api/flows/movers", drawMovers);
   pane(["brief"], "/api/flows/brief", (b, [host]) => drawText(((b.today && b.today.facts) || []).map((f) => f && f.say).filter((x) => typeof x === "string" && x).slice(0, 5), host, "The brief holds no fact for this session."));
   pane(["news"], "/api/flows/news", drawNews);
+  pane(["ideas"], "/api/flows/ideas", drawIdeas);
   pane(["next"], "/api/flows/events", drawNext);
 })();

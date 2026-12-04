@@ -1217,9 +1217,9 @@
     const why = gated ? "Not on this card: " + (em.why.gamma || em.why.smile || "no expiries") + (em.why.gamma && em.why.smile ? " " + em.why.smile : "") : null;
     SURF.gated = gated;
     if (gated && SURF.view === "surface") setView("price");
-    const views = [{ key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: "Price & levels" }];
-    if (surface) views.push({ key: "surface", tab: "ftTabSurface", panel: "ftGSurf", label: "Surface & terrain", disabled: gated, title: why });
-    if (response) views.push({ key: "response", tab: "ftTabResponse", panel: "ftGResponse", label: "Price response" });
+    const views = [{ key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: response ? "Price" : "Price & levels" }];
+    if (surface) views.push({ key: "surface", tab: "ftTabSurface", panel: "ftGSurf", label: response ? "Surface" : "Surface & terrain", disabled: gated, title: why });
+    if (response) views.push({ key: "response", tab: "ftTabResponse", panel: "ftGResponse", label: "Response" });
     const linked = response && linkedResponse();
     const start = Math.max(0, views.findIndex((it) => it.key === (linked ? "response" : SURF.view)));
     const seg = UI.segmented("Chart view", views, (i) => setView(views[i].key), start);
