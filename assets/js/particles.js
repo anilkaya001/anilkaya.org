@@ -751,7 +751,16 @@
 
     if (DEBUG) startDebug();
     ready = true;
-    if (calm) return still();
+    const settled = document.fonts && document.fonts.ready;
+    if (calm) {
+      let drawn = false;
+      const first = () => { if (drawn) return; drawn = true; measureZone(); still(); };
+      if (!settled) return first();
+      settled.then(first, first);
+      setTimeout(first, 600);
+      return;
+    }
+    if (settled) settled.then(measureZone, () => {});
 
     let seenFrames = -1;
     setInterval(() => {
