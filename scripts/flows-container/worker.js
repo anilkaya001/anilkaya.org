@@ -1,5 +1,6 @@
 import { DurableObject, WorkflowEntrypoint } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
+import { PLAN_ENV } from "../../shared/flows-plan-facts.js";
 
 const STAGING_INGEST = "https://anilkaya-staging.tqwh48fck7.workers.dev/api/flows/ingest";
 const FIXTURE_SESSION = "2026-08-24";
@@ -27,7 +28,7 @@ function launchOptions(spec, env) {
       UW_API_KEY: env.NIGHTLY_STAGING_UW_KEY, FLOWS_INGEST_TOKEN: env.NIGHTLY_STAGING_INGEST_TOKEN,
       FLOWS_INGEST_URL: STAGING_INGEST, FLOWS_EXPECTED_SESSION: spec.session,
       FLOWS_FLOWLAB_ANALYTICS: "on", FLOWS_EVENTRISK_NIGHTLY: "on",
-      ...(env.NIGHTLY_STAGING_UW_PLAN ? { FLOWS_UW_PLAN: env.NIGHTLY_STAGING_UW_PLAN } : {}),
+      ...(env.NIGHTLY_STAGING_UW_PLAN ? { [PLAN_ENV.uw]: env.NIGHTLY_STAGING_UW_PLAN } : {}),
     },
   };
 }
