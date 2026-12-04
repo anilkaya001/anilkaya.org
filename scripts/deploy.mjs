@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { RELEASE } from "../shared/flows-release.js";
+import { DEFAULT_HEALTH_PATH } from "./ops-probe.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = "anilkaya001/anilkaya.org";
@@ -42,7 +43,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const want = fs.readFileSync(path.join(ROOT, "assets/version.txt"), "utf8").trim();
   for (let i = 0; i < 12; i++) {
     const got = await fetch(SITE + "/assets/version.txt", { cache: "no-store" }).then((r) => r.text()).catch(() => "");
-    const health = await fetch(SITE + "/api/health").then((r) => r.json()).catch(() => null);
+    const health = await fetch(SITE + DEFAULT_HEALTH_PATH).then((r) => r.json()).catch(() => null);
     if (got.trim() === want && health && health.ok === true) { console.log(`deploy: live, assets ${want}, health ok`); process.exit(0); }
     await new Promise((r) => setTimeout(r, 5000));
   }
