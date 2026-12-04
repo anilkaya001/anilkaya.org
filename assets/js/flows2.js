@@ -225,6 +225,34 @@
     host.replaceChildren(box);
   }
 
+  const DIR_SAID = { bull: ["Bullish", " f2-up"], bear: ["Bearish", " f2-down"], neutral: ["Neutral", ""] };
+  function drawIdeas(body, [host]) {
+    const rows = (body.status === "ok" && Array.isArray(body.rows) ? body.rows : [])
+      .filter((r) => r && typeof r.t === "string" && typeof r.structure === "string")
+      .map((r, i) => ({ r, i })).sort((a, b) => (num(b.r.grade) ?? -1) - (num(a.r.grade) ?? -1) || a.i - b.i).slice(0, 8).map((x) => x.r);
+    if (!rows.length) return say(host, "The engine cleared no structure for this session.");
+    const box = el("div", "f2-rows");
+    for (const r of rows) {
+      const row = el("a", "f2-row c4i");
+      row.href = tickerHref(r.t);
+      const d = DIR_SAID[r.dir] || [DASH, ""];
+      row.append(el("b", "", r.t), el("span", "", r.structure), el("span", "m" + d[1], d[0]), el("span", "n m", num(r.grade) === null ? DASH : "Grade " + r.grade));
+      box.append(row);
+    }
+    host.replaceChildren(box);
+  }
+
+  const NEWS_TABS = { ideas: ["Ideas", "The engine's lead structure by name"], news: ["News", "Latest headlines"] };
+  for (const b of $("f2NewsTabs").querySelectorAll("button")) b.addEventListener("click", () => {
+    const p = b.dataset.p;
+    for (const x of $("f2NewsTabs").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+    $("f2ideas").hidden = p !== "ideas";
+    $("f2news").hidden = p !== "news";
+    $("f2newsT").textContent = NEWS_TABS[p][0];
+    $("f2newsS").textContent = NEWS_TABS[p][1];
+    fit();
+  });
+
   function drawNews(n, [host]) {
     const rows = (Array.isArray(n.rows) ? n.rows : []).filter((r) => r && typeof r.headline === "string" && r.headline).slice(0, 5);
     if (!rows.length) return say(host, "No headline has been published.");
@@ -266,5 +294,6 @@
   pane(["mov"], "/api/flows/movers", drawMovers);
   pane(["brief"], "/api/flows/brief", (b, [host]) => drawText(((b.today && b.today.facts) || []).map((f) => f && f.say).filter((x) => typeof x === "string" && x).slice(0, 5), host, "The brief holds no fact for this session."));
   pane(["news"], "/api/flows/news", drawNews);
+  pane(["ideas"], "/api/flows/ideas", drawIdeas);
   pane(["next"], "/api/flows/events", drawNext);
 })();

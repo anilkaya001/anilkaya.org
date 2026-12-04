@@ -17,7 +17,7 @@ const HTML = PAGES.FLOWS_PAGES.flows2Page({ username: "test" });
 const JS = fs.readFileSync(path.join(ROOT, "assets/js/flows2.js"), "utf8");
 const CSS = fs.readFileSync(path.join(ROOT, "assets/css/flows2.css"), "utf8");
 const DASH = "—";
-const KEYS = ["market", "pulse", "regime", "flowalerts", "movers", "brief", "news", "events"];
+const KEYS = ["market", "pulse", "regime", "flowalerts", "movers", "brief", "news", "events", "ideas"];
 const F = bootUI().F;
 const dir = nightlyEmit();
 const EMIT = Object.fromEntries(KEYS.map((k) => [k, emitRead(dir, k)]));
@@ -115,6 +115,14 @@ async function audit(page, E, label) {
   assert.ok(mv.every((r) => r.w.every(Boolean)), `${label}: no mover's ticker is cut short`);
   const br = await rows(page, "f2brief");
   assert.deepEqual(br.map((r) => r.cells[0]), E.brief.today.facts.slice(0, 5).map((f) => f.say), `${label}: the brief's sentences are the stored ones`);
+  const id = await rows(page, "f2ideas");
+  const wantI = E.ideas.rows.map((r, i) => ({ r, i })).sort((a, b) => b.r.grade - a.r.grade || a.i - b.i).map((x) => x.r);
+  const SAY = { bull: "Bullish", bear: "Bearish", neutral: "Neutral" };
+  assert.ok(id.length >= 1, `${label}: the ideas pane shows rows first`);
+  assert.deepEqual(id.map((r) => [...r.cells, r.href]), wantI.slice(0, id.length).map((r) => [r.t, r.structure, SAY[r.dir], "Grade " + r.grade, "/flows/ticker/?t=" + r.t]), `${label}: ideas by grade, each with its structure, direction and a link to its name`);
+  assert.equal(await page.evaluate(() => document.getElementById("f2news").hidden), true, `${label}: headlines wait behind the switch`);
+  await page.evaluate(() => document.querySelector('#f2NewsTabs button[data-p="news"]').click());
+  assert.deepEqual(await page.evaluate(() => [document.getElementById("f2ideas").hidden, document.getElementById("f2newsT").textContent, document.querySelector('#f2NewsTabs button[data-p="news"]').getAttribute("aria-pressed")]), [true, "News", "true"], `${label}: the switch shows headlines and says so`);
   const nw = await rows(page, "f2news");
   assert.deepEqual(nw.map((r) => r.cells[0]), E.news.rows.slice(0, 5).map((r) => r.headline), `${label}: the first five headlines`);
   const nx = await rows(page, "f2next");
@@ -130,7 +138,7 @@ async function audit(page, E, label) {
   assert.ok(wantV.length >= 2, `${label}: the fixture carries index curves to check`);
   const ic = E.regime.impliedCorrelation.byIndex;
   assert.ok(vol.includes("Implied correlation SPY " + F.px(ic.SPY.rho, 2)), `${label}: the implied correlation is the stored figure`);
-  checks += 17;
+  checks += 21;
 }
 
 {
