@@ -1754,7 +1754,7 @@ try {
     const issuer = await oidcIssuer();
     const github = await startStubGithub({ jwks: issuer.jwks });
     const LIVE_TOKEN = "test-live-token-abcdefghijklmnopqrstuv";
-    const live = await startWorker({ extraVars: [
+    const live = await startWorker({ extraVars: ["FLOWS_LIVE_MODE:actions",
       `FLOWS_INGEST_TOKEN:${INGEST_TOKEN}`, `FLOWS_LIVE_TOKEN:${LIVE_TOKEN}`, "UW_API_KEY:stub-uw-key",
       `UW_BASE:${vendor.base}`, "GITHUB_DISPATCH_TOKEN:stub-dispatch-token", `GITHUB_API_BASE:${github.base}`,
       `GITHUB_OIDC_JWKS:${github.base}/.well-known/jwks`,

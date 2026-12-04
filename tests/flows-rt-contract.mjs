@@ -2419,7 +2419,7 @@ const seqOk = (ws) => {
   ok(!/\bhead_sampling_rate\s*=\s*0\b/.test(toml), "observability is unchanged");
   const cron = /crons\s*=\s*\[([^\]]*)\]/.exec(toml)[1];
   ok(cron.includes("1-59/5 13-21") && cron.includes("3-58/5 13-21") && cron.includes("*/30 * * * *") && cron.includes("15,45 * * * *"), "the four crons are untouched: Tier 1 stays the fallback");
-  eq(read("wrangler.toml").includes("FLOWS_LIVE_MODE = \"actions\""), true, "and so is the live mode");
+  eq(read("wrangler.toml").includes("FLOWS_LIVE_MODE = \"worker\""), true, "and the live mode is the Worker's own pass");
 }
 
 {
