@@ -237,7 +237,7 @@
       const col = h("section", { class: "fe-col", "aria-label": weekday(d) + " " + F.day(d), "data-day": d });
       col.append(h("div", { class: "fe-dh" }, h("b", null, weekday(d)), h("span", null, F.day(d)), d === mark ? h("i", { class: "fe-next" }, d === nowDay ? "Today" : "Next") : null));
       const mac = macroSt.state === "ok" ? (payload.macro.rows || []).filter((m) => m && m.day === d).sort((a, b) => String(a.at).localeCompare(String(b.at))) : [];
-      col.append(h("div", { class: "fe-cell fe-c-macro", "data-lane": "Macro" }, mac.length ? mac.map(macroPill) : macroSt.state === "ok" ? h("span", { class: "fe-none", title: "No scheduled economic print for this day in the feed calendar" }, "No print") : null));
+      col.append(h("div", { class: "fe-cell fe-c-macro", "data-lane": "Macro" }, mac.length ? mac.map((m) => macroPill(m, mac.filter((x) => x.tag && x.tag === m.tag && x.at === m.at).length > 1)) : macroSt.state === "ok" ? h("span", { class: "fe-none", title: "No scheduled economic print for this day in the feed calendar" }, "No print") : null));
       const earn = rows.filter((r) => r && r.d === d).map((r) => ({ r, c: cal.get(r.t) || null }))
         .sort((a, b) => laneRank(a.r) - laneRank(b.r) || (n(b.c && b.c.mcap) ?? -1) - (n(a.c && a.c.mcap) ?? -1) || String(a.r.t).localeCompare(String(b.r.t)));
       const cell = h("div", { class: "fe-cell fe-c-earn", "data-lane": "Earnings" });
@@ -303,9 +303,9 @@
     return chip;
   }
 
-  function macroPill(m) {
+  function macroPill(m, own) {
     const tag = TAGS[m.tag] || null;
-    const name = tag ? tag[0] : String(m.event || DASH).replace(/\s*\((MoM|YoY|QoQ)\)/, "");
+    const name = tag && own !== true ? tag[0] : String(m.event || DASH).replace(/\s*\((MoM|YoY|QoQ)\)/, "");
     return h("button", {
       class: "fe-pill fe-macro" + (tag ? " is-tag" : ""), type: "button", "data-tag": m.tag || null,
       "aria-haspopup": "dialog", "aria-controls": "fxPop",

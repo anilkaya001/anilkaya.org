@@ -131,7 +131,7 @@ export function briefToday(store) {
 
       const returned = num(sec.returned);
       facts.push(fact("sectors",
-        "Sector premium leans most bullish in " + hi.t + " and most bearish in " + lo.t +
+        "Sector fund options lean most bullish in " + hi.t + " and most bearish in " + lo.t + " by net over gross premium" +
         (returned !== null && returned !== scored2.length
           ? ", across the " + scored2.length + " of " + returned + " returned " +
             plural(returned, "basket", "baskets") + " that had a readable lean."

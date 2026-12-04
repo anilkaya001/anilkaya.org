@@ -201,7 +201,11 @@
     srcSet("cr", S.live.board ? srcLive(S.live.board) : srcNightly());
   }
 
-  function eventsOf() { return S.macro && S.macro.odds && Array.isArray(S.macro.odds.events) ? S.macro.odds.events : []; }
+  function eventsOf() {
+    const rows = S.macro && S.macro.odds && Array.isArray(S.macro.odds.events) ? S.macro.odds.events : [];
+    const seen = new Set();
+    return rows.filter((r) => { const k = r && r.at + "|" + r.event; if (!r || seen.has(k)) return false; seen.add(k); return true; });
+  }
   const priceOf = (mk) => `<span class="mc-chip${mk.thin ? " warn" : ""}" title="${esc(say("odds.price", { p: F.pct(mk.price, 0) }) + (mk.thin ? " " + say("odds.thin") : ""))}">${mk.resolved ? "Resolved " : ""}${F.pct(mk.price, 0)}${mk.thin ? " ○" : ""}</span>`;
   const evWhen = (e) => `${F.day(F.trtDay(e.at))} ${F.time(e.at)}`;
 

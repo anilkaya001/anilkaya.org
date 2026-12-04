@@ -270,6 +270,8 @@ eq(M.cryptoCheck({ status: "ok", points: [["2026-10-01", 1]] }, { data: [{ start
   eq(M.matchOdds(cal, [cand("a", iso(at - 864e5 - 1000))]).events[0].markets.length, 0, "a second earlier does not");
   eq(M.matchOdds(cal, [cand("a", iso(at + 7 * 864e5))]).events[0].markets.length, 1, "exactly seven days after matches");
   eq(M.matchOdds(cal, [cand("a", iso(at + 7 * 864e5 + 1000))]).events[0].markets.length, 0, "a second later does not");
+  eq(M.matchOdds([...cal, ...cal], [cand("a", iso(at))]).events.length, M.matchOdds(cal, [cand("a", iso(at))]).events.length, "a release the calendar lists twice at one instant is one event");
+  eq(M.matchOdds([...cal, ...cal], [cand("a", iso(at))]).events[0].markets.length, 1, "and it keeps its market");
   const two = [{ at: "2026-10-29T18:00:00Z", event: "FOMC", tag: "fomc" }, { at: "2026-10-30T18:00:00Z", event: "FOMC", tag: "fomc" }];
   const m = M.matchOdds(two, [cand("a", "2026-10-29T20:00:00Z")]);
   eq(m.events.flatMap((e) => e.markets).length, 1, "one candidate matches one calendar row"); eq(m.events[0].markets.length, 1, "the nearest");
