@@ -2,7 +2,7 @@ import { LIMITS, METRICS, PAYLOADS, SWITCHES } from "../shared/ff-contract.js";
 import { ENGINE_VERSION, evaluateSafe } from "../shared/ff-engine.js";
 import { compileWire } from "../shared/ff-grammar.js";
 import { compileHouse, HOUSE_WIRES, houseRows } from "../shared/ff-house.js";
-import { unscaled } from "../shared/ff-stats.js";
+import { scaledInt, unscaled } from "../shared/ff-stats.js";
 import { isSession, marketPhase, nightlyDeadline, nightlyFinal, prevSession, sessionOf } from "../shared/ff-session.js";
 
 export const EVAL_VERSION = "ff-eval/1";
@@ -16,16 +16,52 @@ export const EVAL_LIMITS = Object.freeze({
   attempts: 3,
   liveRows: 180,
   gapWires: LIMITS.armedMemberWiresGlobal + 64,
+  recordHits: 200000,
+  confirmHits: 4000,
+  confirmShare: 0.7,
+  tailMargin: 8,
+  confirmTailSessions: 4,
+});
+
+export const HOUSE_SESSION_CAP = HOUSE_WIRES.reduce((n, w) => n + LIMITS.hitsPerHouseWirePerSession[w.body.cadence] + (w.catchup === true ? LIMITS.hitsPerHouseWirePerSession.nightly : 0), 0);
+
+export const hitTails = (sessions = 1) => Object.freeze({
+  house: HOUSE_SESSION_CAP * sessions + EVAL_LIMITS.tailMargin,
+  member: LIMITS.hitsPerMemberPerSession * sessions + EVAL_LIMITS.tailMargin,
 });
 
 export const EVAL_SQL = Object.freeze({
   armed: "SELECT w.id, w.member_id, w.title, w.current_version AS version, v.template, v.cadence, v.ast_json, v.sentence, v.effective_session " +
     "FROM ff_wire w JOIN ff_wire_version v ON v.wire_id = w.id AND v.version = w.current_version " +
     `WHERE w.layer = 'member' AND w.status = 'armed' AND v.cadence = ? ORDER BY w.id LIMIT ${EVAL_LIMITS.wires}`,
-  states: "SELECT wire_id, subject, version, phase, cnt, last_session, cool_until, detector_json FROM ff_state " +
-    `ORDER BY wire_id, subject LIMIT ${EVAL_LIMITS.states}`,
-  hits: `SELECT wire_id, member_id, dedupe_key FROM ff_hit WHERE session = ? LIMIT ${EVAL_LIMITS.hits}`,
-  firstLooks: `SELECT wire_id, version, MIN(session) AS session FROM ff_receipt WHERE status = 'evaluated' GROUP BY wire_id, version LIMIT ${EVAL_LIMITS.firstLooks}`,
+  states: "SELECT s.wire_id, s.subject, s.version, s.phase, s.cnt, s.last_session, s.cool_until, s.detector_json " +
+    "FROM ff_wire w CROSS JOIN ff_wire_version v ON v.wire_id = w.id AND v.version = w.current_version CROSS JOIN ff_state s ON s.wire_id = w.id " +
+    `WHERE w.status = 'armed' AND (v.cadence = ?1 OR ?1 = 'nightly') ORDER BY s.wire_id, s.subject LIMIT ${EVAL_LIMITS.states}`,
+  hits: "SELECT h.wire_id, h.member_id, h.dedupe_key FROM ff_hit h " +
+    "WHERE h.stream = 'house' AND h.seq > (SELECT COALESCE(MAX(seq), 0) FROM ff_hit WHERE stream = 'house') - ?3 AND h.session = ?1 " +
+    "UNION ALL SELECT h.wire_id, h.member_id, h.dedupe_key FROM (SELECT DISTINCT w.member_id FROM ff_wire w JOIN ff_wire_version v ON v.wire_id = w.id AND v.version = w.current_version " +
+    "WHERE w.layer = 'member' AND w.status = 'armed' AND (v.cadence = ?2 OR ?2 = 'nightly')) m " +
+    "CROSS JOIN ff_hit h ON h.stream = m.member_id AND h.seq > (SELECT COALESCE(MAX(seq), 0) FROM ff_hit WHERE stream = m.member_id) - ?4 " +
+    `WHERE h.session = ?1 LIMIT ${EVAL_LIMITS.hits}`,
+  firstLooks: "SELECT w.id AS wire_id, w.current_version AS version, " +
+    "(SELECT MIN(r.session) FROM ff_receipt r WHERE r.wire_id = w.id AND r.version = w.current_version AND r.status = 'evaluated') AS session " +
+    "FROM ff_wire w JOIN ff_wire_version v ON v.wire_id = w.id AND v.version = w.current_version " +
+    `WHERE w.status = 'armed' AND (v.cadence = ?1 OR ?1 = 'nightly') LIMIT ${EVAL_LIMITS.firstLooks}`,
+  recordReceipts: "SELECT w.id AS wire_id, w.current_version AS version, v.cadence, v.ast_json, " +
+    "COALESCE(SUM(r.hits_capped), 0) AS capped, COALESCE(SUM(r.status = 'evaluated'), 0) AS sessions, " +
+    "COALESCE(SUM(CASE WHEN r.status = 'evaluated' THEN r.names_evaluated END), 0) AS names_evaluated, " +
+    "COALESCE(SUM(CASE WHEN r.status = 'evaluated' THEN r.names_absent END), 0) AS names_absent " +
+    "FROM ff_wire w JOIN ff_wire_version v ON v.wire_id = w.id AND v.version = w.current_version " +
+    "LEFT JOIN ff_receipt r ON r.wire_id = w.id AND r.version = w.current_version " +
+    `WHERE w.status = 'armed' GROUP BY w.id ORDER BY w.id LIMIT ${EVAL_LIMITS.wires}`,
+  recordHits: `SELECT wire_id, wire_version AS version, fired_at - data_as_of AS lat_ms FROM ff_hit WHERE withdrawn_at IS NULL LIMIT ${EVAL_LIMITS.recordHits}`,
+  recordConfirms: "SELECT h.wire_id, h.wire_version AS version, COALESCE(SUM(c.status = 'confirmed'), 0) AS confirmed, COALESCE(SUM(c.status = 'not_confirmed'), 0) AS refuted " +
+    `FROM ff_confirm c JOIN ff_hit h ON h.hit_id = c.hit_id GROUP BY h.wire_id, h.wire_version LIMIT ${EVAL_LIMITS.wires}`,
+  windowHits: "SELECT h.hit_id, h.subject, h.session FROM ff_hit h " +
+    "WHERE h.stream = 'house' AND h.seq > (SELECT COALESCE(MAX(seq), 0) FROM ff_hit WHERE stream = 'house') - ?2 AND h.session = ?1 AND h.subject LIKE 'c:%' AND h.withdrawn_at IS NULL " +
+    "UNION ALL SELECT h.hit_id, h.subject, h.session FROM (SELECT DISTINCT member_id FROM ff_wire WHERE layer = 'member') m " +
+    "CROSS JOIN ff_hit h ON h.stream = m.member_id AND h.seq > (SELECT COALESCE(MAX(seq), 0) FROM ff_hit WHERE stream = m.member_id) - ?3 " +
+    `WHERE h.session = ?1 AND h.subject LIKE 'c:%' AND h.withdrawn_at IS NULL LIMIT ${EVAL_LIMITS.confirmHits}`,
   memberSwitches: "SELECT scope, target, state, reason FROM ff_switches WHERE scope = 'member' AND state <> 'on' LIMIT 500",
   houseWire: "INSERT OR IGNORE INTO ff_wire (id, layer, member_id, title, status, status_at, current_version, origin, created_at) VALUES (?, 'house', NULL, ?, 'armed', ?, ?, NULL, ?)",
   houseVersion: "INSERT OR IGNORE INTO ff_wire_version (wire_id, version, template, cadence, scope_kind, control, exp_week, clause_hash, ast_json, ast_hash, sentence, registry_version, effective_session, created_at) " +
@@ -46,6 +82,137 @@ const parseJson = (text) => {
     return null;
   }
 };
+
+const metaOf = (result, key) => {
+  const n = result && result.meta ? Number(result.meta[key]) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+export function meterDb(db) {
+  const tally = { read: 0, written: 0, trips: 0 };
+  const note = (result) => {
+    tally.read += metaOf(result, "rows_read");
+    tally.written += metaOf(result, "rows_written");
+    return result;
+  };
+  const wrap = (statement) => Object.freeze({
+    raw: statement,
+    bind: (...values) => wrap(statement.bind(...values)),
+    async all() {
+      tally.trips++;
+      return note(await statement.all());
+    },
+    async run() {
+      tally.trips++;
+      return note(await statement.run());
+    },
+    async first(column) {
+      tally.trips++;
+      const result = note(await statement.all());
+      const row = result && Array.isArray(result.results) && result.results.length ? result.results[0] : null;
+      if (column === undefined) return row;
+      return row && Object.hasOwn(row, column) ? row[column] : null;
+    },
+  });
+  const metered = Object.freeze({
+    prepare: (sql) => wrap(db.prepare(sql)),
+    async batch(statements) {
+      tally.trips++;
+      const results = await db.batch(statements.map((st) => (st && st.raw ? st.raw : st)));
+      for (const result of results) note(result);
+      return results;
+    },
+  });
+  return { db: metered, tally };
+}
+
+export function quantileOf(sorted, q) {
+  if (!sorted.length) return null;
+  const at = (sorted.length - 1) * q;
+  const lo = Math.floor(at);
+  const hi = Math.ceil(at);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (at - lo);
+}
+
+const subjectKindOfBody = (astJson) => {
+  const body = parseJson(astJson);
+  const all = body && Array.isArray(body.all) ? body.all.map((c) => METRICS.find((m) => m.id === (c && c.m))) : [];
+  if (!all.length || all.some((m) => !m)) return null;
+  return all.some((m) => m.subject === "window") ? "window" : all.some((m) => m.subject === "sector") ? "sector" : "ticker";
+};
+
+export function recordsOf({ wires, hits, confirms, calibration = null, at }) {
+  const key = (r) => r.wire_id + "@" + r.version;
+  const lats = new Map();
+  for (const h of hits) {
+    const list = lats.get(key(h)) || [];
+    if (finite(h.lat_ms) && h.lat_ms >= 0) list.push(h.lat_ms / 1000);
+    else list.push(null);
+    lats.set(key(h), list);
+  }
+  const conf = new Map(confirms.map((c) => [key(c), c]));
+  const out = [];
+  for (const w of wires) {
+    const reasons = {};
+    const fired = lats.get(key(w)) || [];
+    const timed = fired.filter((x) => x !== null).sort((a, b) => a - b);
+    const subjects = w.names_evaluated + w.names_absent;
+    const coverage = subjects > 0 ? Math.round((w.names_evaluated / subjects) * 10000) / 10000 : null;
+    if (coverage === null) reasons.coverage = "no_names";
+    const p50 = quantileOf(timed, 0.5);
+    const p95 = quantileOf(timed, 0.95);
+    if (p50 === null) reasons.lat_p50_s = reasons.lat_p95_s = "no_firings";
+    const c = conf.get(key(w));
+    const judged = c ? c.confirmed + c.refuted : 0;
+    let confirmation = null;
+    let confirmN = null;
+    if (subjectKindOfBody(w.ast_json) !== "window") reasons.confirmation = "not_window_wire";
+    else if (!judged) reasons.confirmation = "no_confirmations";
+    else {
+      confirmation = Math.round((c.confirmed / judged) * 10000) / 10000;
+      confirmN = judged;
+    }
+    const cal = calibration && calibration[key(w)] ? calibration[key(w)] : null;
+    if (!cal) reasons.budget = reasons.placebo = "no_calibration";
+    out.push({
+      wire_id: w.wire_id, version: w.version, period: "all", firings: fired.length + w.capped, sessions: w.sessions,
+      budget: cal && finite(cal.budget) ? cal.budget : null, placebo: cal && finite(cal.placebo) ? cal.placebo : null,
+      placebo_n: cal && Number.isInteger(cal.placeboN) ? cal.placeboN : null, confirmation, confirm_n: confirmN,
+      lat_p50_s: p50 === null ? null : Math.round(p50), lat_p95_s: p95 === null ? null : Math.round(p95), coverage,
+      null_reasons: Object.keys(reasons).length ? JSON.stringify(reasons) : null, updated_at: at,
+    });
+  }
+  return out;
+}
+
+export function confirmRowsOf({ carry, hits, session, at }) {
+  const from = carry && isDay(carry.from) ? carry.from : null;
+  if (!from) return [];
+  const bar = scaledInt(EVAL_LIMITS.confirmShare, "ratio");
+  const windows = new Map();
+  const n = Number.isInteger(carry.n) ? carry.n : 0;
+  const cell = (field, i) => (Array.isArray(carry[field]) ? carry[field][i] : undefined);
+  for (let i = 0; i < n; i++) {
+    const t = cell("t", i);
+    const oc = cell("oc", i);
+    if (typeof t !== "string" || typeof oc !== "string") continue;
+    const oic = cell("oic", i);
+    const size = cell("size", i);
+    windows.set("c:" + t + ":" + oc, { oic: Number.isInteger(oic) ? oic : null, size: finite(size) && size >= 0 ? Math.round(size) : null });
+  }
+  const out = [];
+  const seen = new Set();
+  for (const h of hits) {
+    if (!h || typeof h.hit_id !== "string" || seen.has(h.hit_id)) continue;
+    if (!(h.session === from || (h.session === session && h.carried === true))) continue;
+    seen.add(h.hit_id);
+    const w = windows.get(h.subject);
+    if (!w) out.push({ hit_id: h.hit_id, status: "unobservable", share: null, n: null, reason: "not_carried", filled_at: at });
+    else if (w.oic === null) out.push({ hit_id: h.hit_id, status: "unobservable", share: null, n: w.size, reason: "not_in_largest_changes", filled_at: at });
+    else out.push({ hit_id: h.hit_id, status: w.oic >= bar ? "confirmed" : "not_confirmed", share: unscaled(w.oic, "ratio"), n: w.size, reason: null, filled_at: at });
+  }
+  return out;
+}
 
 export function expandRuns(list, length) {
   const out = [];
@@ -196,7 +363,7 @@ export function nightlySnapshot({ session, now, metrics, flowalerts }) {
   return {
     v: 1, kind: "nightly", session, asOf: undefined, now, look: 0, evaluator: "nightly", evaluatorVersion: ENGINE_VERSION,
     sources, symbols: fresh ? metrics.t : [], sector, cols: m.cols, n: m.n, floored: m.floored, why: m.why,
-    windows: nightlyWindows(flowalerts, carry, session), sectors: fresh ? decodeSectors(metrics) : null, truncated: {},
+    windows: nightlyWindows(flowalerts, carry, session), sectors: fresh ? decodeSectors(metrics) : null, truncated: {}, carry,
   };
 }
 
@@ -263,7 +430,7 @@ export function capUsedOf(rows) {
 
 export function firstLooksOf(rows) {
   const m = new Map();
-  for (const r of rows) m.set(r.wire_id + "@" + r.version, r.session);
+  for (const r of rows) if (isDay(r.session)) m.set(r.wire_id + "@" + r.version, r.session);
   return m;
 }
 
@@ -315,13 +482,32 @@ export function createEvaluator({ store, flowsStore, now = Date.now, mode = (env
     const D1 = env.DB;
     const [armed, states, hits, looks, members] = await D1.batch([
       D1.prepare(EVAL_SQL.armed).bind(cadence),
-      D1.prepare(EVAL_SQL.states),
-      D1.prepare(EVAL_SQL.hits).bind(session),
-      D1.prepare(EVAL_SQL.firstLooks),
+      D1.prepare(EVAL_SQL.states).bind(cadence),
+      D1.prepare(EVAL_SQL.hits).bind(session, cadence, hitTails().house, hitTails().member),
+      D1.prepare(EVAL_SQL.firstLooks).bind(cadence),
       D1.prepare(EVAL_SQL.memberSwitches),
     ]);
     const sw = await store.switches(env);
     return { armed: rowsOf(armed), states: rowsOf(states), hits: rowsOf(hits), looks: rowsOf(looks), switches: { ...sw, rows: [...sw.rows, ...rowsOf(members)] } };
+  }
+
+  async function settle(env, { session, snapshot, result, at, run }) {
+    const D1 = env.DB;
+    const carry = snapshot.carry || null;
+    const fence = { id: run.id, token: run.token };
+    const out = { confirms: 0, records: 0 };
+    if (carry && isDay(carry.from)) {
+      const tails = hitTails(EVAL_LIMITS.confirmTailSessions);
+      const prior = rowsOf(await D1.prepare(EVAL_SQL.windowHits).bind(carry.from, tails.house, tails.member).all());
+      const tonight = result.hits.filter((h) => typeof h.evidence_json === "string" && h.evidence_json.includes("\"contract.oi_confirm\""))
+        .map((h) => ({ hit_id: h.hit_id, subject: h.subject, session: h.session, carried: true }));
+      const rows = confirmRowsOf({ carry, hits: [...prior, ...tonight], session, at });
+      if (rows.length) out.confirms = (await store.writeConfirms(env, rows, fence)) || 0;
+    }
+    const [wires, hits, confirms] = await D1.batch([D1.prepare(EVAL_SQL.recordReceipts), D1.prepare(EVAL_SQL.recordHits), D1.prepare(EVAL_SQL.recordConfirms)]);
+    const records = recordsOf({ wires: rowsOf(wires), hits: rowsOf(hits), confirms: rowsOf(confirms), calibration: snapshot.calibration || null, at });
+    if (records.length) out.records = (await store.writeRecords(env, records, fence)) || 0;
+    return out;
   }
 
   async function runWith(env, { cadence, session, snapshot, at, run }) {
@@ -346,9 +532,10 @@ export function createEvaluator({ store, flowsStore, now = Date.now, mode = (env
     const receipts = settleHits(result, written, wires).map((r) => ({ ...r, run_id: run ? run.id : null, evaluated_at: r.status === "evaluated" ? at : null, looks_expected: cadence === "nightly" ? 1 : r.looks_expected }));
     const cutoff = cadence === "nightly" ? nightlyFinal(session) : at + DAY_MS;
     if (receipts.length) await store.writeReceipts(env, receipts, { cutoff, fence });
+    const settled = run ? await settle(env, { session, snapshot, result, at, run }) : { confirms: 0, records: 0 };
     return {
       status: "done", result, wires: wires.length, hitsWritten: written.filter(Boolean).length, receipts: receipts.length, errors: result.errors, unknown: result.stats.unknown,
-      names: snapshot.symbols.length,
+      names: snapshot.symbols.length, confirms: settled.confirms, records: settled.records,
     };
   }
 
@@ -363,9 +550,12 @@ export function createEvaluator({ store, flowsStore, now = Date.now, mode = (env
       const claim = await store.claimRun(env, { id, kind: "nightly", session, slot: "n", leaseUntil: at + EVAL_LIMITS.leaseMs, now: at, version: EVAL_VERSION, attemptsMax: EVAL_LIMITS.attempts });
       if (!claim || !claim.claimed) return { status: "not_claimed", run: claim ? claim.row : null };
       const run = { id, token: claim.token };
+      const meter = meterDb(env.DB);
+      const bare = env;
+      env = { ...bare, DB: meter.db };
       try {
         await ensureHouse(env, at);
-        const stored = await flowsStore.readMany(env, [PAYLOADS.metrics.key, keys.flowalerts || "flowalerts"]);
+        const stored = await flowsStore.readMany(bare, [PAYLOADS.metrics.key, keys.flowalerts || "flowalerts"]);
         const pick = (k) => {
           const e = stored.get(k);
           return e && e.payload ? (typeof e.payload === "string" ? parseJson(e.payload) : e.payload) : null;
@@ -373,14 +563,16 @@ export function createEvaluator({ store, flowsStore, now = Date.now, mode = (env
         const snapshot = nightlySnapshot({ session, now: at, metrics: pick(PAYLOADS.metrics.key), flowalerts: pick(keys.flowalerts || "flowalerts") });
         const out = await runWith(env, { cadence: "nightly", session, snapshot, at, run });
         if (out.status !== "done") {
-          await store.finishRun(env, id, { token: run.token, error: out.error || out.reason || out.status });
+          await store.finishRun(bare, id, { token: run.token, error: out.error || out.reason || out.status });
           return out;
         }
-        await store.finishRun(env, id, { token: run.token, now: at, wires: out.wires, names: out.names, unknown: out.unknown, rowsRead: 0, rowsWritten: 0 });
-        return out;
+        await store.finishRun(bare, id, {
+          token: run.token, now: Math.max(at, now()), wires: out.wires, names: out.names, unknown: out.unknown, rowsRead: Math.round(meter.tally.read), rowsWritten: Math.round(meter.tally.written),
+        });
+        return { ...out, rowsRead: Math.round(meter.tally.read), rowsWritten: Math.round(meter.tally.written) };
       } catch (error) {
         const text = error && error.message ? String(error.message) : String(error);
-        await store.finishRun(env, id, { token: run.token, error: text }).catch(() => null);
+        await store.finishRun(bare, id, { token: run.token, error: text }).catch(() => null);
         return { status: "failed", error: text.slice(0, 240) };
       }
     },
@@ -396,17 +588,21 @@ export function createEvaluator({ store, flowsStore, now = Date.now, mode = (env
         return e && e.payload ? (typeof e.payload === "string" ? parseJson(e.payload) : e.payload) : null;
       })());
       const snapshot = liveSnapshot({ session, now: at, alerts: source, look });
+      const meter = meterDb(env.DB);
+      const bare = env;
+      env = { ...bare, DB: meter.db };
       try {
         const out = await runWith(env, { cadence: "live", session, snapshot, at, run: null });
         if (out.status === "done") {
-          await store.tickRun(env, {
-            id: "live:" + session, session, slot, slots: null, now: at, wires: out.wires, names: out.names, hits: out.hitsWritten, unknown: out.unknown, rowsRead: 0, rowsWritten: 0, version: EVAL_VERSION,
+          await store.tickRun(bare, {
+            id: "live:" + session, session, slot, slots: null, now: at, finished: Math.max(at, now()), wires: out.wires, names: out.names, hits: out.hitsWritten, unknown: out.unknown,
+            rowsRead: Math.round(meter.tally.read), rowsWritten: Math.round(meter.tally.written), version: EVAL_VERSION,
           });
         }
         return out;
       } catch (error) {
         const text = error && error.message ? String(error.message) : String(error);
-        await store.tickRun(env, { id: "live:" + session, session, slot, slots: null, now: at, error: text, wires: 0, names: 0, hits: 0, unknown: 0, rowsRead: 0, rowsWritten: 0, version: EVAL_VERSION }).catch(() => null);
+        await store.tickRun(bare, { id: "live:" + session, session, slot, slots: null, now: at, error: text, wires: 0, names: 0, hits: 0, unknown: 0, rowsRead: 0, rowsWritten: 0, version: EVAL_VERSION }).catch(() => null);
         return { status: "failed", error: text.slice(0, 240) };
       }
     },

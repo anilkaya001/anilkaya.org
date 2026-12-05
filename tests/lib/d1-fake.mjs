@@ -78,12 +78,13 @@ export function fakeD1({ schema = SCHEMA, latencyMs = 1 } = {}) {
     const st = db.prepare(sql);
     if (reads.test(sql)) {
       const results = st.all(...args);
-      if (current && /^\s*(SELECT|WITH)/i.test(sql)) current.rows += scanned(sql, args, results.length);
-      return { results, meta: {} };
+      const read = current && /^\s*(SELECT|WITH)/i.test(sql) ? scanned(sql, args, results.length) : 0;
+      if (current) current.rows += read;
+      return { results, meta: { rows_read: read } };
     }
     const info = st.run(...args);
     if (current) current.written += Number(info.changes) || 0;
-    return { results: [], meta: { changes: info.changes } };
+    return { results: [], meta: { changes: info.changes, rows_written: Number(info.changes) || 0 } };
   };
   const exec = (sql, args) => {
     const started = performance.now();

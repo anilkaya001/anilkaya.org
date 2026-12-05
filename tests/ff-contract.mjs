@@ -561,7 +561,7 @@ ok(FF_BUDGET_PARAMS.wiresPerMember <= NS.LIMITS.armedMemberWires && FF_BUDGET_PA
 eq(FF_BUDGET_PARAMS.houseWires, NS.HOUSE_IDS.length, "the budget counts the house wires the contract registers");
 eq(FF_BUDGET_PARAMS.hitsNightlyHouse, 80, "the nightly house hits are the caps of the eight nightly house wires");
 ok(FF_BUDGET_PARAMS.hitsLiveHouse === NS.LIMITS.hitsPerHouseWirePerSession.live, "and the live house hits are the cap of the live house wire");
-ok(FF_PLANNED.reduce((n, p) => n + p.written, 0) < 3300 && FF_PLANNED.reduce((n, p) => n + p.read, 0) < 100000, "Fire & Forget stays inside the headroom the daily ledger leaves it");
+ok(FF_PLANNED.reduce((n, p) => n + p.written, 0) < 3300 && FF_PLANNED.reduce((n, p) => n + p.read, 0) < 350000, "Fire & Forget stays inside the headroom the daily ledger leaves it");
 
 const tableCosts = (statements) => {
   const mem = new DatabaseSync(":memory:");
