@@ -2,17 +2,46 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-05, with release 2.5.0.
+Last written: 2026-12-05, with release 2.6.0.
+
+## The owner's direction, 2026-12-05
+
+These replace anything older that disagrees with them.
+
+1. **Fire & Forget is not a wires product.** It is one standard pipeline per asset: every name goes through the same steps and comes out as the same standard record, and a gate withholds any value, curve or series that fails its checks, so a page never shows a confounding figure, a broken plot or a silent gap. Fast, automatic, the same result for every name. The wires pages, the "Arm a wire" chip and the Inbox were a misreading and are switched off.
+2. **Delete** the Unusual page and everything only it uses, and the Glossary. The flow network stays.
+3. **A snowy, animated ground, in Flows only.** The warm ground is gone.
+4. **One shape in the top bar**, no hard edge beside the sidebar.
+5. **Less text.** No stacked warnings, no flag that does not change what the reader does.
+6. **Speed**, of the site and of the path from a change to production.
+7. **Use the feed in full**: every category the plan includes, every name.
+8. **Relations** must work on production data.
+9. Then use the site as a professional quantitative analyst would, grade it and refine it. Do not ask; decide, record the decision, ship.
 
 ## Live
 
 | Release | What a reader gets |
 |---|---|
-| 2.5.0 | Flows design 2 for the owner: `FLOWS_DESIGN = "owner"` in `wrangler.toml`. An owner sees every listed page in the Flows 2 language; a member keeps the current design. |
-| 2.4.1 | Fire & Forget keeps an intraday archive (`ff_arch`). |
-| 2.4.0 | Fire & Forget measures each house wire against its false-alarm budget; the nightly writes a calibration. |
+| 2.6.0 | For the owner's design: the freshness pill, Search and Ask share one height and corner; the strip beside the sidebar fades in; the ground is cold. For everyone: the flow network waits for sectors and no longer slides nodes into place after a refresh. The wires product is off (`FF_MODE = "off"`, `FF_NIGHTLY` off): its pages are the unknown-page 404 and no page carries its mark or panel. |
+| 2.5.0 | Flows design 2 for the owner: `FLOWS_DESIGN = "owner"` in `wrangler.toml`. A member keeps the current design. |
 
-Fire & Forget runs in shadow (`FF_MODE = "shadow"`): hits are evaluated and stored as held, none is delivered. The live passes run on the Worker (`FLOWS_LIVE_MODE = "worker"`); rolling back is that one word set to `actions` and a deploy.
+The live passes run on the Worker (`FLOWS_LIVE_MODE = "worker"`); rolling back is that one word set to `actions` and a deploy.
+
+## Order of work
+
+Each line is its own pull request and its own release, so something reaches production every time.
+
+| # | Work | State |
+|---|---|---|
+| 1 | Animated snow for design 2: one canvas behind the page, drawn in a worker from typed arrays, about 30 frames a second, paused in a hidden tab, absent under reduced motion, reduced transparency, high contrast and forced colours, with a control that stops it. | Next. The canvas rules (`.fx-snow`, `is-live`) are already in `assets/css/flows-d2.css`. |
+| 2 | Deletions: the Unusual page, its scripts, sheet, route and suites; the Glossary; the wires pages, scripts, routes, tables' readers and suites. `/flows/unusual/` redirects to the network. | Not started. Cuts about 45 minutes of suite time from every CI run. |
+| 3 | A faster path to production: suites run two at a time inside a shard, the slowest suites split, the browser and the dry-run emit cached, one command that waits for green, merges, deploys and verifies. Target: under 8 minutes from push to green. | Measured: the last full run took 19 minutes, the longest shard 1,133 s. |
+| 4 | Fire & Forget as the per-asset pipeline and gate: a standard record with fixed sections, a gate with named checks, the same code path for every name, a refill on demand when a record is thin or old, one plain state line per page. | Design in `docs/programme-2026-12.md`. |
+| 5 | The feed in full: every operation in the specification held against what the nightly and the live passes read, a deep record for every name every night, the unused categories. | Audit not started. |
+| 6 | Relations on production data. | Not started. |
+| 7 | Site speed: the performance lab registered, every page measured, the top costs removed. | Lab built on `claude/wip/perf`. |
+| 8 | Copy: less text and fewer warnings on every page. | Not started. |
+| 9 | The analyst's review: use every page, grade it, refine, repeat. | After 1 to 8. |
 
 ## In flight
 
@@ -20,24 +49,19 @@ Every branch below is on the remote. A `claude/wip/<branch>` ref is a snapshot o
 
 | Work | Branch | State | Next step |
 |---|---|---|---|
-| Fire & Forget pages show what was measured (calibration line, held mark, next-day open interest, the scale of a z, the archive on Status) | `claude/ff-show`, pull request 358 | Built and checked; three plant shards timed out in CI because the new checks sat in the two longest Inbox scenarios. The checks are being moved into small scenarios of their own. | Push the split, take main, cut the release again, land on green. |
-| Data backbone: one complete write a night of each name's detail payload, Oracle rows retired with their names, the brief measured in bytes | `claude/wip/backbone` | Built; pipeline contract, simulator, kill matrix and golden emit pass locally. | Take main, write the programme record, cut a performance release, land before the nightly of Monday 2026-12-07. Proof: the door's ring holds no `regression` finding the night after. |
-| A planted build that no longer applies fails its suite | `claude/wip/plant-guard` | The shared loader refuses a stale plant; 78 suites that load plants through it pass with the guard on. | Audit the suites that plant builds by their own means, then open a tests-only pull request. |
-| Performance lab: the real Worker served over loopback to a throttled Chromium, D1 round trips counted per page | `claude/wip/perf` | The world builds and serves every page (575 of 575 emitted keys ingested through the Worker's own door). | Write the browser driver and the report, measure every page, fix the top costs (the wires health read is the first: seven store round trips cold). |
-| Design 2, further passes: the last four surfaces (Strategy, Premium desk, the Flows 404, a refused sign-in), G2 corners everywhere, glass by Snell and Fresnel, a ground composed in linear light | `claude/flows-design`, draft pull request 356, snapshot `claude/wip/flows-design` | One agent in repeated passes; pass 1 is what release 2.5.0 shipped. | Review each pass, land it as its own release, then set `FLOWS_DESIGN = "2"` for every member. The suites that boot the local Worker sign in as an owner and are pinned to the current design (`FLOWS_DESIGN:1` in `tests/worker-server.mjs`); move them to the new design in the change that sets `2`. |
+| Data backbone: one complete write a night of each name's detail payload, Oracle rows retired with their names, the brief measured in bytes | `claude/wip/backbone` | Built; pipeline contract, simulator, kill matrix and golden emit pass locally. | Take main, cut a performance release, land before the nightly of Monday 2026-12-07. Proof: the door's ring holds no `regression` finding the night after. |
+| A planted build that no longer applies fails its suite; `scripts/keep-work.mjs` snapshots every working tree; `scripts/dev-clean.mjs` removes test leftovers that no live process holds | `claude/wip/plant-guard` | Built and checked. The suites that plant builds by their own means (about 113 files) are not audited. | Open a tests-only pull request. |
+| Performance lab: the real Worker served over loopback HTTP/2 to a throttled Chromium, D1 round trips counted per page | `claude/wip/perf` | The world builds, the driver and the report run. | Register it, measure every page, fix the top costs. |
+| Design 2, further passes: the last four surfaces, G2 corners, glass by Snell and Fresnel | `claude/flows-design`, draft pull request 356, snapshot `claude/wip/flows-design` | One agent in repeated passes. Its notes carry the owner's direction above. | Review each pass, land it as its own release, then set `FLOWS_DESIGN = "2"` for every member and move the suites that boot the local Worker (pinned to design 1 in `tests/worker-server.mjs`) to the new design. |
 
-## Not started
-
-- Fire & Forget acceptance suite (the fifteen checks the contract lists), then `FF_MODE = "on"` once a calibration is live and inside its budget.
-- The ingest door's enforce mode, built and tested; the shipped value stays `warn` until the ring is clean.
-- The final report: a status table of every deliverable, the decisions, the limits with their causes, the commands that reproduce each check, and the next three changes.
+Closed: pull request 358 (the wires pages showing what was measured), withdrawn by the owner's direction.
 
 ## Checks that must be made at a set time
 
 | When (UTC) | What | If it fails |
 |---|---|---|
-| Monday 2026-12-07, 14:40 | The first live passes run by the Worker write their keys, and the first `ff_arch` rows appear. | After twenty minutes of failed passes set `FLOWS_LIVE_MODE = "actions"` and deploy. |
-| Monday 2026-12-07, 23:30 | The first nightly after the cutover landed, wrote a calibration and left no `regression` finding in the door's ring. | If no run started, dispatch `flows-pipeline.yml` once. |
+| Monday 2026-12-07, 14:40 | The first live passes run by the Worker write their keys. | After twenty minutes of failed passes set `FLOWS_LIVE_MODE = "actions"` and deploy. |
+| Monday 2026-12-07, 23:30 | The first nightly after the cutover landed and left no `regression` finding in the door's ring. | If no run started, dispatch `flows-pipeline.yml` once. |
 
 ## How work is kept
 

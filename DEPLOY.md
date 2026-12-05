@@ -3873,7 +3873,7 @@ list, so the file is what the next deploy runs):
 
 | Variable | Shipped | Meaning |
 |---|---|---|
-| `FF_MODE` | `shadow` | `on` delivers, `shadow` evaluates and holds every hit, anything else is off |
+| `FF_MODE` | `off` | `on` delivers, `shadow` evaluates and holds every hit, anything else is off. Shipped `off` since 2026-12-05: the owner retired the wires product, and the nightly skips its stage (`FF_NIGHTLY` is `off` in the workflow) |
 | `FF_ROUTE_FIRE` | `on` | the Fire page, its sidebar entry and the compose routes |
 | `FF_ROUTE_WIRES` | `on` | the Wires page, the wire routes and the sidebar mark |
 | `FF_ROUTE_INBOX` | `on` | the Inbox and Digest pages, their routes and the name panel |
