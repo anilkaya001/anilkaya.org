@@ -67,6 +67,34 @@ const PLANTS = [
   P("a member's stored hits not read", "WHERE w.layer = 'member' AND w.status = 'armed' AND (v.cadence = ?2 OR ?2 = 'nightly')) m \" +", "WHERE w.layer = 'member' AND w.status = 'armed' AND (v.cadence = ?2 AND ?2 = 'never')) m \" +"),
   P("another session's tail taken for today's", "WHERE h.session = ?1 LIMIT ${EVAL_LIMITS.hits}", "WHERE h.session <> '' AND ?1 <> '' LIMIT ${EVAL_LIMITS.hits}"),
   P("stale source accepted", "sources[\"live:alerts\"] = { session: day, asOf: readAt,", "sources[\"live:alerts\"] = { session: day, asOf: at0(),"),
+  P("a wire outside its budget delivered", "if (calibration.verdict === \"outside\") return \"calibration_outside\";", "if (calibration.verdict === \"outside\") return null;", ["calibration"]),
+  P("an unmeasured wire delivered", "own.sessions < EVAL_LIMITS.recordMinSessions || !Number.isInteger(own.firings)) return \"calibration_warming\";", "own.sessions < EVAL_LIMITS.recordMinSessions || !Number.isInteger(own.firings)) return null;", ["calibration"]),
+  P("a fact wire held for want of a budget", "if (wire.layer !== \"house\" || wire.control !== \"bh\") return null;", "if (wire.layer !== \"house\") return null;", ["calibration"]),
+  P("a member wire held by a house calibration", "if (wire.layer !== \"house\" || wire.control !== \"bh\") return null;", "if (wire.control !== \"bh\") return null;", ["calibration"]),
+  P("a stale calibration used", "age > EVAL_LIMITS.calibrationMaxAge) return none(\"stale\"", "age > 500) return none(\"stale\"", ["calibration"]),
+  P("a calibration from the future used", "if (age === null || age < 0 || age >", "if (age === null || age >", ["calibration"]),
+  P("another registry's calibration used", "if (payload.registryVersion !== REGISTRY_VERSION) return none(\"registry\", payload.sessionDate);", "", ["calibration"]),
+  P("the hold never applied", "return compileHouse(entry, { switch: state === \"on\" && held ? \"hold\" : state });", "return compileHouse(entry, { switch: state });", ["calibration"]),
+  P("a hold reopens a switched-off wire", "switch: state === \"on\" && held ? \"hold\" : state", "switch: held ? \"hold\" : state", ["calibration"]),
+  P("a hold keyed by wire only", "holds.has(entry.id + \"@\" + entry.version)", "[...holds.keys()].some((k) => k.startsWith(entry.id + \"@\"))", ["calibration"]),
+  P("house versions never advanced", "      statements.push(D1.prepare(EVAL_SQL.houseAdvance).bind(wire.id, wire.current_version, at));\n", "", ["calibration"]),
+  P("a house wire stamped every night", "AND layer = 'house' AND current_version < ?2\"", "AND layer = 'house' AND current_version <= ?2\"", ["calibration"]),
+  P("the record keeps no reason for a hold", "    if (cal && HOLD_REASONS.includes(cal.delivery)) reasons.delivery = cal.delivery;\n", "", ["calibration"]),
+  P("another version's record vouches", "record.wire_id === wire.id && record.version === wire.version ? record : null", "record.wire_id === wire.id ? record : null", ["calibration"]),
+  P("the record rule on one session", "own.sessions < EVAL_LIMITS.recordMinSessions ||", "own.sessions < 1 ||", ["calibration"]),
+  P("a record outside its budget delivered", ".suspended ? \"record_outside\" : null;", ".suspended ? null : null;", ["calibration"]),
+  P("the record rule at one in twenty", "placebo: own.firings }, EVAL_LIMITS.calibrationAlpha)", "placebo: own.firings }, 0.05)", ["calibration"]),
+  P("a warming entry's verdict trusted", "const measured = entry !== null && entry.status === \"ok\" && finite(entry.rate)", "const measured = entry !== null && finite(entry.rate)", ["calibration"]),
+  P("an entry with no nights taken as measured", "&& Number.isInteger(entry.nights) && entry.nights > 0;", ";", ["calibration"]),
+  P("any verdict but outside delivers", "out.verdict = entry.verdict === \"inside\" ? \"inside\" : \"outside\";", "out.verdict = entry.verdict === \"outside\" ? \"outside\" : \"inside\";", ["calibration"]),
+  P("a fact wire given a budget", "if (wire.control !== \"bh\") out.reasons.budget = \"fact_wire\";\n  else if", "if (false) out.reasons.budget = \"fact_wire\";\n  else if", ["calibration"]),
+  P("the budget of an unmeasured wire left out", "else if (perNight !== null) out.budget = perWeek(perNight);", "", ["calibration"]),
+  P("a nightly budget stored as weekly", "const perWeek = (perNight) => Number((SESSIONS_PER_WEEK * perNight).toFixed(4));", "const perWeek = (perNight) => Number(perNight.toFixed(4));", ["calibration"]),
+  P("a sector wire sized by the names", "if (wire.subjectKind === \"s\") return snapshot.sectors", "if (wire.subjectKind === \"never\") return snapshot.sectors", ["calibration"]),
+  P("the calibration never read", "keys.flowalerts || \"flowalerts\", PAYLOADS.calibration.key]);", "keys.flowalerts || \"flowalerts\"]);", ["calibration"]),
+  P("the house records never read", "const house = houseCalibration({ payload: pick(PAYLOADS.calibration.key), session, snapshot, records });", "const house = houseCalibration({ payload: pick(PAYLOADS.calibration.key), session, snapshot, records: [] });", ["calibration"]),
+  P("shadow blames the calibration", "snapshot.calibration = house.calibration;", "snapshot.calibration = Object.fromEntries(Object.entries(house.calibration).map(([k, v]) => [k, { ...v, delivery: v.delivery || \"calibration_warming\" }]));", ["calibration"]),
+  P("the reason for a missing placebo lost", "typeof why.placebo === \"string\" ? why.placebo : \"no_calibration\"", "\"no_calibration\"", ["calibration"]),
 ];
 
 const real = await run(null);
@@ -128,8 +156,9 @@ if (/\btape\b|UW_API_KEY/i.test(text)) {
   bad++;
 }
 const writes = [...text.matchAll(/"(INSERT|UPDATE|DELETE)[^"]*"/g)].map((m) => m[0]);
-if (writes.some((w) => !/INSERT OR IGNORE INTO ff_wire/.test(w))) {
-  console.error("  FAIL the evaluator writes through the store, its own SQL writes only the house seed");
+const HOUSE_ADVANCE = "\"UPDATE ff_wire SET current_version = ?2, status_at = ?3 WHERE id = ?1 AND layer = 'house' AND current_version < ?2\"";
+if (writes.some((w) => !/INSERT OR IGNORE INTO ff_wire/.test(w) && w !== HOUSE_ADVANCE) || writes.filter((w) => w === HOUSE_ADVANCE).length !== 1) {
+  console.error("  FAIL the evaluator writes through the store, its own SQL writes only the house seed and the house version advance");
   bad++;
 }
 if (/import\s[^;]*from\s+"\.\.\/(worker|scripts)/.test(text) || /cloudflare:/.test(text)) {

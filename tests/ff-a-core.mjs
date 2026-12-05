@@ -250,7 +250,9 @@ function sentenceVectors(M, R) {
   const a = N.renderHit(ev({}));
   R.eq(a.sentence, "SYA101 net premium z crossed above 3.42σ (≥ 3.00σ) · 16:42 TRT · open+12m", "the hit sentence");
   R.eq([a.clock, a.label, a.latencyS, a.session], ["16:42 TRT", "open+12m", 12, "2026-03-09"], "clock, label and the latency apart");
-  R.eq(a.rows[0], { m: "flow.net_premium.z20", label: "net premium z", value: "3.42σ", op: "≥", threshold: "3.00σ", ok: true, floored: false, baseline: null }, "the clause table row");
+  R.eq(a.rows[0], { m: "flow.net_premium.z20", label: "net premium z", value: "3.42σ", op: "≥", threshold: "3.00σ", ok: true, floored: false, space: null, baseline: null }, "the clause table row");
+  const spaced = (space) => N.renderHit(ev({ clauses: [{ ...ev({}).clauses[0], space }] })).rows[0].space;
+  R.eq([spaced("slog"), spaced("log"), spaced("linear"), spaced("LOG"), spaced(1)], ["slog", "log", null, null, null], "a row names its z space only when the z was taken in a log space");
   const old = N.renderHit(ev({ wireSentence: "When net premium z ≥ 3.00σ.", clauses: [{ m: "flow.net_premium.z20", label: "net premium z", unit: "sigma", subject: "ticker", op: ">=", x: 3, value: 3.42, ok: true }] }));
   const adjusted = N.renderHit(ev({ version: 2, wireSentence: "When net premium z ≥ 4.00σ.", clauses: [{ m: "flow.net_premium.z20", label: "net premium z", unit: "sigma", subject: "ticker", op: ">=", x: 4, value: 4.1, ok: true }] }));
   R.ok(old.sentence.includes("(≥ 3.00σ)") && old.wireSentence.includes("3.00σ"), "H12 an old hit renders the threshold it fired on");

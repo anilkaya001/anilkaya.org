@@ -284,7 +284,10 @@ export function pageChecks() {
   ok(body.includes('data-ff-page="fire"'), "the page carries data-ff-page=fire");
   ok((body.match(/data-template="/g) || []).length === reg.templates.length, "one row per template");
   ok(reg.templates.every((t) => ["ready", "limited"].includes(t.status)), "only ready and limited templates are listed");
-  ok(!reg.templates.some((t) => ["T04", "T09", "T10"].includes(t.key)), "warming and hidden templates are not offered");
+  ok(!reg.templates.some((t) => ["T09", "T10"].includes(t.key)), "hidden templates are not offered");
+  eq(reg.templates.slice(1).map((t) => t.key), ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08"], "one row per template, the hedge-demand template among them now that its history is stored");
+  const t07 = reg.templates.find((t) => t.key === "T07");
+  eq([t07.title, t07.house, t07.ast.all[0]], ["Implied move vs history", ["h-t07a", "h-t07b"], { m: "earn.implied_ratio", op: ">=", x: 1.5 }], "the two implied-move house wires share one row, which starts from the above form");
   const usable = METRICS.filter((m) => m.status === "ready" || m.status === "limited").map((m) => m.id).sort();
   eq(metricRows().map((m) => m.id).sort(), usable, "the registry lists exactly the usable metrics");
   eq(templateRows().map((t) => t.id), reg.templates.slice(1).map((t) => t.id), "template rows are the contract's");

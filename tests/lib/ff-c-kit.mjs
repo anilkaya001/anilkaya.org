@@ -47,6 +47,10 @@ export const unpack = (p) => (p && Array.isArray(p.x) ? p.x.map((q) => (q === nu
 
 export const dateAdd = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
 
+export const unlog = (p) => (p && Array.isArray(p.x) ? p.x.map((q) => (Number.isInteger(q) && q >= 0 ? (q === 0 ? 0 : Math.pow(10, q / 1000)) : null)) : []);
+
+export const milliLog = (list) => ({ x: list.map((v) => (typeof v !== "number" || !(v >= 0) ? null : v === 0 ? 0 : Math.max(1, Math.round(1000 * Math.log10(v))))) });
+
 export function histSeries(h) {
   const base = h.d0;
   const days = h.dd.map((o) => dateAdd(base, o));
@@ -55,7 +59,15 @@ export function histSeries(h) {
     const values = unpack(h.volume[key]);
     out[key] = new Map(days.map((d, i) => [d, values[i]]).filter(([, v]) => typeof v === "number"));
   }
+  for (const [key, from] of [["cp", "lcp"], ["pp", "lpp"]]) {
+    const values = unlog(h.volume[from]);
+    out[key] = new Map(days.map((d, i) => [d, values[i]]).filter(([, v]) => typeof v === "number"));
+  }
   return out;
+}
+
+export function withPremium(hist, cp, pp) {
+  return { ...hist, volume: { ...hist.volume, lcp: milliLog(cp), lpp: milliLog(pp) } };
 }
 
 export function makeHist(session, days, np, vol = null, pc = null, over = {}) {
@@ -69,12 +81,21 @@ export function makeHist(session, days, np, vol = null, pc = null, over = {}) {
 
 export const priorDays = (session, k) => Array.from({ length: k }, (_, i) => addSessions(session, -(k - i)));
 
-export function zOracle(x, series, session, spec) {
-  const days = priorDays(session, 20);
+export function zOracle(x, series, session, spec, days = priorDays(session, 20)) {
   const log = spec.zSpace === "log";
-  const vals = days.map((d) => series.get(d)).filter((v) => typeof v === "number" && (!log || v > 0)).map((v) => (log ? Math.log(v) : v));
-  if (vals.length < 15) return { reason: "warming", n: vals.length };
-  const xv = log ? Math.log(x) : x;
+  const slog = spec.zSpace === "slog";
+  const raw = days.map((d) => series.get(d)).filter((v) => typeof v === "number" && (!log || v > 0));
+  if (raw.length < 15) return { reason: "warming", n: raw.length };
+  if (log && !(x > 0)) return { reason: "out_of_range", n: raw.length };
+  const unit = slog ? Math.max(spec.floor.scale || 0, median(raw.map(Math.abs))) : null;
+  if (slog && !(unit > 0)) return { reason: "thin", n: raw.length };
+  const signedLog = (v) => {
+    const a = Math.abs(v) / unit;
+    return Math.sign(v) * Math.log(a + Math.sqrt(a * a + 1));
+  };
+  const f = log ? Math.log : slog ? signedLog : (v) => v;
+  const vals = raw.map(f);
+  const xv = f(x);
   const med = median(vals);
   const mad = median(vals.map((v) => Math.abs(v - med)));
   const spread = 1.4826 * mad;

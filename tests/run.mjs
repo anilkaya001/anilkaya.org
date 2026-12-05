@@ -30,7 +30,7 @@ const GROUPS = new Set(["fast", "shard"]);
 export class UsageError extends Error {}
 
 export function parseArgs(argv) {
-  const opts = { dir: DEFAULT_DIR, bail: false, only: null, timeoutScale: 1, shard: null, group: null, needsBrowser: false, repin: false, affected: null, affectedList: false };
+  const opts = { dir: DEFAULT_DIR, bail: false, only: null, timeoutScale: 1, shard: null, group: null, needsBrowser: false, repin: false, affected: null, affectedList: false, affectedReach: false };
   for (let i = 0; i < argv.length; i++) {
     const raw = argv[i];
     const eqAt = raw.indexOf("=");
@@ -63,9 +63,11 @@ export function parseArgs(argv) {
       if (!v || v.startsWith("-")) throw new UsageError(`--affected needs a base ref, not ${JSON.stringify(v)}`);
       opts.affected = v;
     } else if (flag === "--affected-list") opts.affectedList = true;
+    else if (flag === "--affected-reach") opts.affectedReach = true;
     else throw new UsageError(`unknown argument ${raw}`);
   }
   if (opts.affectedList && !opts.affected) throw new UsageError("--affected-list needs --affected <base-ref>");
+  if (opts.affectedReach && !opts.affectedList) throw new UsageError("--affected-reach widens what --affected-list prints, so it needs --affected-list");
   if (opts.affected && (opts.only || opts.repin)) throw new UsageError("--affected selects suites itself, so it takes no --only and no --repin");
   if (opts.repin && (opts.only || opts.shard || opts.group || opts.needsBrowser)) throw new UsageError("--repin rewrites the pins and takes no other selection");
   if (opts.only && (opts.shard || opts.group)) throw new UsageError("--only names its suites itself, so it takes no --shard or --group");
@@ -482,7 +484,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     const all = loadManifest(opts.dir);
     let affected = null;
     if (opts.affected) {
-      const sel = selectAffected({ root: rootOf(opts.dir), suites: all, changed: changedFiles(rootOf(opts.dir), opts.affected) });
+      const sel = selectAffected({ root: rootOf(opts.dir), suites: all, changed: changedFiles(rootOf(opts.dir), opts.affected), ...(opts.affectedReach ? { fanOut: 1 } : {}) });
       if (opts.affectedList) {
         io.stdout.write(describeSelection(sel, all).join("\n") + "\n");
         return 0;

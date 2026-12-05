@@ -177,17 +177,27 @@ export function baselineFor(series, session, window = LIMITS.baselineWindow) {
   });
 }
 
+export const Z_SPACES = Object.freeze(["linear", "log", "slog"]);
+
 export function robustZ({ x, baseline, floor = null, zSpace = "linear", window = LIMITS.baselineWindow, min = LIMITS.baselineMin }) {
-  const fail = (reason, extra = {}) => ({ z: null, zq: null, reason, n: 0, window, median: null, mad: null, scale: null, floored: false, ...extra });
+  const fail = (reason, extra = {}) => ({ z: null, zq: null, reason, n: 0, window, median: null, mad: null, scale: null, unit: null, floored: false, ...extra });
   const log = zSpace === "log";
+  const slog = zSpace === "slog";
   if (!finite(x)) return fail("missing");
   const raw = Array.isArray(baseline) ? baseline.slice(0, window) : [];
-  const vals = [];
-  for (const v of raw) if (finite(v) && (!log || v > 0)) vals.push(log ? Math.log(v) : v);
-  const n = vals.length;
+  const kept = [];
+  for (const v of raw) if (finite(v) && (!log || v > 0)) kept.push(v);
+  const n = kept.length;
   if (n < min) return fail("warming", { n, detail: "baseline " + n + "/" + window + " sessions" });
   if (log && !(x > 0)) return fail("out_of_range", { n });
-  const xv = log ? Math.log(x) : x;
+  let unit = null;
+  if (slog) {
+    unit = Math.max(floor && finite(floor.scale) ? floor.scale : 0, median(kept.map((v) => Math.abs(v))));
+    if (!(unit > 0)) return fail("thin", { n });
+  }
+  const f = log ? Math.log : slog ? (v) => Math.asinh(v / unit) : (v) => v;
+  const vals = kept.map(f);
+  const xv = f(x);
   const med = median(vals);
   const mad = median(vals.map((v) => Math.abs(v - med)));
   const spread = LIMITS.madScale * mad;
@@ -195,7 +205,7 @@ export function robustZ({ x, baseline, floor = null, zSpace = "linear", window =
   const scale = Math.max(spread, lower);
   if (!(scale > 0)) return fail("thin", { n, median: med, mad });
   const z = (xv - med) / scale;
-  return { z, zq: quantize(z, "sigma"), reason: null, n, window, median: med, mad, scale, floored: spread < lower };
+  return { z, zq: quantize(z, "sigma"), reason: null, n, window, median: med, mad, scale, unit, floored: spread < lower };
 }
 
 const KMAX = 60;

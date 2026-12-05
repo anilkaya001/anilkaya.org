@@ -400,6 +400,7 @@ function evidenceFor(wire, P, el, jIndex, sc, fam, info, usesSym) {
         out.window = LIMITS.baselineWindow;
       }
       if (col.fl && col.fl[ci] === 1) out.floored = true;
+      if (c.zSpace === "log" || c.zSpace === "slog") out.space = c.zSpace;
     }
     return out;
   });

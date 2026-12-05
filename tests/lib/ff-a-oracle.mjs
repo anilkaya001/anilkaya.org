@@ -70,16 +70,23 @@ export function medianRef(xs) {
   return n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2;
 }
 
-export function robustZRef({ x, baseline, floor, log = false, min = 15, window = 20 }) {
-  const vals = baseline.slice(0, window).filter((v) => typeof v === "number" && Number.isFinite(v) && (!log || v > 0)).map((v) => (log ? Math.log(v) : v));
-  if (vals.length < min) return { z: null, reason: "warming", n: vals.length };
+export function robustZRef({ x, baseline, floor, log = false, slog = false, min = 15, window = 20 }) {
+  const kept = baseline.slice(0, window).filter((v) => typeof v === "number" && Number.isFinite(v) && (!log || v > 0));
+  if (kept.length < min) return { z: null, reason: "warming", n: kept.length };
+  let unit = null;
+  if (slog) unit = Math.max(floor && typeof floor.scale === "number" ? floor.scale : 0, medianRef(kept.map((v) => (v < 0 ? -v : v))));
+  const signedLog = (v) => {
+    const a = Math.abs(v) / unit;
+    return (v < 0 ? -1 : 1) * Math.log(a + Math.sqrt(a * a + 1));
+  };
+  const tr = (v) => (log ? Math.log(v) : slog ? signedLog(v) : v);
+  const vals = kept.map(tr);
   const med = medianRef(vals);
   const mad = medianRef(vals.map((v) => Math.abs(v - med)));
   const raw = 1.4826 * mad;
   const fl = Math.max(floor ? floor.abs || 0 : 0, (floor ? floor.rel || 0 : 0) * Math.abs(med));
   const scale = Math.max(raw, fl);
-  const xv = log ? Math.log(x) : x;
-  return { z: (xv - med) / scale, floored: raw < fl, n: vals.length, scale };
+  return { z: (tr(x) - med) / scale, floored: raw < fl, n: vals.length, scale, unit };
 }
 
 export function bhRef(ps, q) {

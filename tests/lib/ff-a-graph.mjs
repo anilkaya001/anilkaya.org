@@ -26,8 +26,14 @@ export function applyOnce(source, transforms, label) {
 
 const dataUrl = (text) => "data:text/javascript;base64," + Buffer.from(text).toString("base64");
 
+export const CONTRACT = "ff-contract";
+
 export async function loadGraph(overrides = {}, salt = 0) {
   const urls = {};
+  if (overrides[CONTRACT]) {
+    const source = applyOnce(readFileSync(path.join(ROOT, "shared", CONTRACT + ".js"), "utf8"), overrides[CONTRACT], CONTRACT);
+    urls[CONTRACT] = dataUrl(source + "\n".repeat(salt));
+  }
   for (const name of ORDER) {
     const file = path.join(ROOT, "shared", name + ".js");
     let source = readFileSync(file, "utf8");

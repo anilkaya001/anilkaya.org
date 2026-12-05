@@ -48,6 +48,7 @@ export const FF_BUDGET_PARAMS = Object.freeze({
   liveStateExceptions: 30,
   mutes: 50,
   houseOptOuts: 10,
+  houseVersionsKept: 2,
   switches: 10,
   hitsNightlyHouse: houseNightly * LIMITS.hitsPerHouseWirePerSession.nightly,
   hitsNightlyMember: 70,
@@ -127,8 +128,9 @@ export function ffRows(p = FF_BUDGET_PARAMS, c = FF_ROW_COSTS) {
   const houseTail = p.houseNightly * LIMITS.hitsPerHouseWirePerSession.nightly + p.houseLive * (LIMITS.hitsPerHouseWirePerSession.live + LIMITS.hitsPerHouseWirePerSession.nightly) + p.tailMargin;
   const tailRead = houseTail + p.members * (LIMITS.hitsPerMemberPerSession + p.tailMargin);
   const recordRead = wires * p.sessionsKept + p.sessionsKept * (hitsNightly + hitsLive) + 2 * p.sessionsKept * p.confirmRowsPerNight;
+  const houseRead = p.houseWires * (1 + p.houseVersionsKept) + 1;
   const nightlyRead = 1 + 2 + 2 * wires + memberWires * p.symbolsPerWire + p.stateExceptions + p.members + p.mutes + p.houseOptOuts + p.switches +
-    tailRead + recordRead + p.confirmTailSessions * tailRead;
+    tailRead + recordRead + p.confirmTailSessions * tailRead + houseRead;
   const nightlyWritten = hitsNightly * c.hit + wires * (c.receipt + c.record) + (hitsNightly * c.stateRowsPerHit + p.pendingStateChurn) * c.state +
     p.confirmRowsPerNight * c.confirm + c.nightlyRun;
   const tickRead = 1 + 2 * liveWires + liveWires * p.symbolsPerWire + p.liveStateExceptions + p.switches + tailRead;

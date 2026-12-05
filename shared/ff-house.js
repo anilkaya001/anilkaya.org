@@ -4,20 +4,20 @@ import { wireSentence } from "./ff-sentence.js";
 import { astHash } from "./ff-ids.js";
 import { metricById } from "./ff-contract.js";
 
-export const HOUSE_EFFECTIVE_SESSION = "2026-11-02";
+export const HOUSE_EFFECTIVE_SESSION = "2026-12-07";
 
-export const HOUSE_VERSION = 1;
+export const HOUSE_VERSION = 2;
 
 export const PINNED = Object.freeze({
-  "h-t01": "8121696fe3ac8666bf1dd0427e85d1b8add85c059095d344c4a8ab12e3769d41",
-  "h-t02": "f12cc330df495d4aaa921a98d02e5a5c550b9d285607b0ac01d98280da9973c7",
-  "h-t03": "8cbac839ccbdbcc68b157ba511f87fd818b9ec445e001f346c529e9451447ced",
-  "h-t04": "06b3464ac9a2c5c2636d9ea42b0e8c72c64a1e5fc66f541f8bf9708ce42bb307",
-  "h-t05": "c4e87636b8c05760040192b724158ef4a789bd09b21775f68e6e32e1d3c98a25",
-  "h-t06": "bd8f6377dc10169532b46a209578296c2fbdf895f273582839d53fac239c3f7c",
-  "h-t07a": "7c353af306dccf39e002ba6417a9a0a37e16c9815a4bd51fb35cb86a89a00e8b",
-  "h-t07b": "1fd4a006e2c4a3030b35fc03ae6b26511b364a391e51fd35355a9c2de7f908e8",
-  "h-t08": "a25f4519635d2e785ab7afe5cbd973488ff271a0ee67b6cf304cd7f914f58ef8",
+  "h-t01": "21276bdb301265d0c786cb096d6c54a4fd2eac83b068220b32ee96e11ba38375",
+  "h-t02": "fc83a7ff118eae107b1414a35e4bdea60b0944a1b0256371c6ca7be81895418f",
+  "h-t03": "f3ba47f1e0c0800a08a1bf40ad46e1a01f68977585faaacc29361c0118b44879",
+  "h-t04": "ed5683a84cd77f16e9eec29befb6211563cb9c1bd65febbe58f16d507abb3f00",
+  "h-t05": "4c9a052280cb4583bdc60ffb4b8dd36c7d9e8d0ee0ffef30de7f07f013f69d6b",
+  "h-t06": "49480553dbc2ee030292de401dfef8a24d9657215516b09a7b161f22a7a7a1f7",
+  "h-t07a": "9db9da4307f28c905c3865e8e66cb53db7cdbb8e098b274aa7c2bc421f8d9324",
+  "h-t07b": "763e7b3e640858ac495ba52bc0f80276d8e75a833824569fbb6f408606e0f0e9",
+  "h-t08": "744ef85c4b451310a0d38ee8afbd3fd4412eb5d614bb0bfa5786d16092997a5c",
 });
 
 function entryOf(template, id, title, body) {

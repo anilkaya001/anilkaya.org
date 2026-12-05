@@ -111,6 +111,31 @@ function robustVectors(S, R) {
   const withZeros = S.robustZ({ x: 1.3, baseline: [...Array(10).fill(0), ...Array(10).fill(1)], floor: { abs: 0.1, rel: 0 }, zSpace: "log" });
   R.eq(withZeros.reason, "warming", "log space counts only positive baseline values");
   R.eq(medianRef([3, 1, 2]), 2, "oracle median");
+  for (let i = 0; i < 400; i++) {
+    const n = 15 + Math.floor(rng() * 6);
+    const b = Array.from({ length: 20 }, (_, k) => (k < n ? Math.round((rng() - 0.45) * 4e6) : null));
+    const x = Math.round((rng() - 0.4) * 3e7);
+    const fl = { abs: 0.5 * rng(), rel: 0, scale: rng() < 0.5 ? 25000 : 4e6 * rng() };
+    const got = S.robustZ({ x, baseline: b, floor: fl, zSpace: "slog" });
+    const want = robustZRef({ x, baseline: b, floor: fl, slog: true });
+    R.rel(got.z, want.z, 1e-12, "signed-log z against the reference " + i);
+    R.eq(got.floored, want.floored, "signed-log floored against the reference " + i);
+    R.rel(got.unit, want.unit, 1e-12, "the signed log's own scale against the reference " + i);
+  }
+  const sflat = Array(20).fill(0);
+  const sf = { abs: 0.5, rel: 0, scale: 25000 };
+  const szero = S.robustZ({ x: 0, baseline: sflat, floor: sf, zSpace: "slog" });
+  R.eq([szero.z, szero.floored, szero.unit], [0, true, 25000], "a flat zero baseline in the signed-log space: z is 0 for 0, the scale is its floor");
+  const sbig = S.robustZ({ x: 5e6, baseline: sflat, floor: sf, zSpace: "slog" });
+  R.rel(sbig.z, Math.asinh(200) / 0.5, 1e-12, "and 5,000,000 on it is asinh(200) over the floor, about 12, never infinite");
+  const sneg = S.robustZ({ x: -5e6, baseline: sflat, floor: sf, zSpace: "slog" });
+  R.rel(sneg.z, -sbig.z, 1e-12, "the signed log is odd: the mirror value gives the mirror z");
+  R.eq(S.robustZ({ x: 5e6, baseline: sflat, floor: { abs: 0.5, rel: 0 }, zSpace: "slog" }).reason, "thin", "no scale floor and a flat zero baseline is unknown");
+  const sbase = Array.from({ length: 20 }, (_, i) => (i % 2 ? 1 : -1) * 1e6 * (1 + i / 20));
+  const twice = S.robustZ({ x: 4e7, baseline: sbase, floor: sf, zSpace: "slog" });
+  const once = S.robustZ({ x: 2e7, baseline: sbase, floor: sf, zSpace: "slog" });
+  R.ok(twice.z - once.z < once.z * 0.35 && twice.z > once.z, "doubling an already large value adds about ln 2 over the scale, not a doubling: the tail is tamed");
+  R.eq(S.Z_SPACES, ["linear", "log", "slog"], "the three z spaces");
 }
 
 function baselineVectors(S, R) {
@@ -325,7 +350,11 @@ const plants = [
   { name: "a lower tail that is the upper tail", target: T, transforms: [["export const tLower5 = (t) => tUpper5(typeof t === \"number\" ? -t : t);", "export const tLower5 = (t) => tUpper5(t);"]] },
   { name: "a series that stops early", target: T, transforms: [["for (let k = 2; k < 40; k++) {", "for (let k = 2; k < 4; k++) {"]] },
   { name: "no floor under the robust scale", target: T, transforms: [["const scale = Math.max(spread, lower);", "const scale = spread;"]] },
-  { name: "a baseline padded with zeros", target: T, transforms: [["for (const v of raw) if (finite(v) && (!log || v > 0)) vals.push(log ? Math.log(v) : v);", "for (const v of raw) vals.push(finite(v) ? (log ? Math.log(v) : v) : 0);"]] },
+  { name: "a baseline padded with zeros", target: T, transforms: [["for (const v of raw) if (finite(v) && (!log || v > 0)) kept.push(v);", "for (const v of raw) kept.push(finite(v) && (!log || v > 0) ? v : log ? 1 : 0);"]] },
+  { name: "a signed log with no scale of its own", target: T, transforms: [["unit = Math.max(floor && finite(floor.scale) ? floor.scale : 0, median(kept.map((v) => Math.abs(v))));", "unit = Math.max(floor && finite(floor.scale) ? floor.scale : 0, 1);"]] },
+  { name: "a signed log that forgets its floor on the scale", target: T, transforms: [["unit = Math.max(floor && finite(floor.scale) ? floor.scale : 0, median(kept.map((v) => Math.abs(v))));", "unit = median(kept.map((v) => Math.abs(v)));"]] },
+  { name: "a signed log that drops the sign", target: T, transforms: [["const f = log ? Math.log : slog ? (v) => Math.asinh(v / unit) : (v) => v;", "const f = log ? Math.log : slog ? (v) => Math.asinh(Math.abs(v) / unit) : (v) => v;"]] },
+  { name: "a signed log that is a plain log", target: T, transforms: [["const f = log ? Math.log : slog ? (v) => Math.asinh(v / unit) : (v) => v;", "const f = log ? Math.log : slog ? (v) => Math.sign(v) * Math.log(1 + Math.abs(v) / unit) : (v) => v;"]] },
   { name: "a minimum baseline of ten sessions", target: T, transforms: [["window = LIMITS.baselineWindow, min = LIMITS.baselineMin }) {", "window = LIMITS.baselineWindow, min = 10 }) {"]] },
   { name: "a MAD that is not scaled", target: T, transforms: [["const spread = LIMITS.madScale * mad;", "const spread = mad;"]] },
   { name: "a z that divides by the spread alone when floored", target: T, transforms: [["floored: spread < lower };", "floored: false };"]] },
