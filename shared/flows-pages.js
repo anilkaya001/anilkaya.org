@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "456";
+export const ASSET_VERSION = "457";
 
 import { RELEASE } from "./flows-release.js";
 import { GLOSSARY, GLOSSARY_PAGES } from "./flows-glossary.js";
@@ -1219,7 +1219,7 @@ export function movesPage({ username = "" } = {}) {
 export function flows2Page({ username = "" } = {}) {
   return flowsDocument({
     title: "Flows 2",
-    description: "The session on one screen: whole-session premium, the tide, volatility, sectors, alerts, movers, the brief, news and what reports next.",
+    description: "The session on one screen: whole-session premium, the tide, volatility, sectors, alerts, movers, the brief, ideas and what reports next; and a Levels view of each board name against its dealer crossing.",
     active: "flows2",
     username,
     chrome: false,
@@ -1231,7 +1231,7 @@ export function flows2Page({ username = "" } = {}) {
     <div class="f2-title" data-fx-hero>
       <h1 id="fxTitle">Now</h1>
       <div class="f2-stamp" id="f2Stamp"></div>
-      <span class="f2-chip">Flows 2 \u00b7 first view</span>
+      <div class="f2-views" role="tablist" aria-label="View" id="f2Views"><button type="button" role="tab" aria-selected="true" data-view="now">Now</button><button type="button" role="tab" aria-selected="false" data-view="levels">Levels</button></div>
     </div>
     <div class="f2-seg" role="tablist" aria-label="Panels" id="f2Seg">
       <button type="button" role="tab" aria-selected="true" data-v="a">Session</button><button type="button" role="tab" aria-selected="false" data-v="b">Flow</button><button type="button" role="tab" aria-selected="false" data-v="c">Ahead</button>
@@ -1246,6 +1246,12 @@ export function flows2Page({ username = "" } = {}) {
       <section class="f2-pane" data-a="brief" aria-labelledby="f2briefT"><div class="f2-ph"><h2 id="f2briefT">Brief</h2><span class="f2-ps" id="f2briefS">What the session measured</span></div><div class="f2-pb" id="f2brief"></div></section>
       <section class="f2-pane" data-a="news" aria-labelledby="f2newsT"><div class="f2-ph"><h2 id="f2newsT">Ideas</h2><span class="f2-ps" id="f2newsS">The engine's lead structure by name</span><span class="f2-tabs" id="f2NewsTabs" role="group" aria-label="Ideas or news"><button type="button" data-p="ideas" aria-pressed="true">Ideas</button><button type="button" data-p="news" aria-pressed="false">News</button></span></div><div class="f2-pb" id="f2ideas"></div><div class="f2-pb" id="f2news" hidden></div></section>
       <section class="f2-pane" data-a="next" aria-labelledby="f2nextT"><div class="f2-ph"><h2 id="f2nextT">Reporting next</h2><span class="f2-ps" id="f2nextS">Earnings ahead</span></div><div class="f2-pb" id="f2next"></div></section>
+    </div>
+    <div class="f2-lv" id="f2Lv" hidden>
+      <section class="f2-pane" data-a="lmap" aria-labelledby="f2lmapT"><div class="f2-ph"><h2 id="f2lmapT">Crossing map</h2><span class="f2-ps">Each board name: its strike-sum crossing against price, by score</span></div><div class="f2-pb" id="f2lmap"></div></section>
+      <section class="f2-pane" data-a="lst" aria-labelledby="f2lstT"><div class="f2-ph"><h2 id="f2lstT">Dealer gamma</h2><span class="f2-ps">On the feed's convention: dealers long calls, short puts</span></div><div class="f2-pb" id="f2lst"></div></section>
+      <section class="f2-pane" data-a="lnear" aria-labelledby="f2lnearT"><div class="f2-ph"><h2 id="f2lnearT">Closest to the crossing</h2><span class="f2-ps">Smallest distance first</span></div><div class="f2-pb" id="f2lnear"></div></section>
+      <section class="f2-pane" data-a="lshort" aria-labelledby="f2lshortT"><div class="f2-ph"><h2 id="f2lshortT">Short gamma, widest move</h2><span class="f2-ps">Dealers short gamma, by implied move</span></div><div class="f2-pb" id="f2lshort"></div></section>
     </div>
   </div>
 `,
