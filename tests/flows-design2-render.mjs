@@ -118,8 +118,8 @@ async function routeFailures(rows) {
     ["the shipped value 1 turns the design on", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "1" || mode === "2" || (mode === "owner" && owner === true);']]],
     ["owner opens the design to members", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "2" || mode === "owner";']]],
     ["an unset switch is read as owner, like the page gates", [['const mode = String((env && env.FLOWS_DESIGN) || "").trim().toLowerCase();', 'const mode = String((env && env.FLOWS_DESIGN) || "owner").trim().toLowerCase();']]],
-    ["the sign-in page ignores the switch", [["handler: ({ env }) => html(designShell(FLOWS_PAGES.loginPage(), designOn(env, false))),", "handler: () => html(FLOWS_PAGES.loginPage()),"]]],
-    ["a signed-out visitor gets the new sign-in page under owner", [["if (!session) return html(designShell(FLOWS_PAGES.loginPage(), designOn(env, false)));", "if (!session) return html(designShell(FLOWS_PAGES.loginPage(), designOn(env, true)));"]]],
+    ["the sign-in page ignores the switch", [["handler: ({ env }) => html(dressed(FLOWS_PAGES.loginPage(), env, false)),", "handler: () => html(FLOWS_PAGES.loginPage()),"]]],
+    ["a signed-out visitor gets the new sign-in page under owner", [["if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, false));", "if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, true));"]]],
   ];
   for (const [title, transforms] of wrongRoute) {
     const mod = await loadMutated("server/routes/flows-pages.js", transforms);

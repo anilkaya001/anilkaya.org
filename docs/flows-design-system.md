@@ -315,6 +315,32 @@ page has no spec.
 `D2_ONLY='^long@1440'` runs one page and viewport; `D2_ONLY='^planted$'` runs
 the planted wrong builds alone.
 
+
+### The winter scene
+
+`FLOWS_SNOW` in `wrangler.toml` `[vars]` (`on`; anything else is off, and
+staging leaves it unset) adds the winter scene to a page the design shell has
+marked: `snowShell(html, on)` in `shared/flows-pages.js` writes a
+`canvas.fx-snow`, a deferred `assets/js/flows-snow.js` and a Snow switch in
+the sidebar foot. The scene is drawn by one worker,
+`assets/js/flows-snow-worker.js`.
+
+| Rule | Value |
+|---|---|
+| Flakes | One per 4,200 px², 48 to 340; 40 per cent near; alpha 0.16 to 0.62, radius 0.5 to 2.5 px |
+| Frame | 33 ms at the fastest, step clamped to 50 ms, one canvas pixel per CSS pixel |
+| Depth | A far flake inside a pane is not drawn; a near flake or crystal over a pane is drawn at 55 per cent |
+| Settled snow | One cap per top-level visible pane, 14 px above its top and as wide; limit = width / 28, 3.5 to 9 px, six tenths on a pane under 80 px tall |
+| Layers | Flakes 99; caps on the page 20, on the top bar and tab bar 101, on the sidebar 121; the sill 99 |
+| Reduced motion | Settled snow only; nothing moves |
+| Reduced transparency, more contrast, forced colours | No scene, no switch |
+| The reader's switch | `fx_snow=off`, a first-party cookie on `/flows` |
+| A slow device | After 90 frames averaging over 45 ms the flakes are halved; after a second such window the scene stops |
+
+Every colour is read from the page's tokens (`--label-1`, `--accent-soft`,
+`--ground-base`); the sheet adds no colour value. Text is held to 4.5:1 over
+its own pixels with every cap at its limit (`tests/flows-snow-render.mjs`).
+
 ## Forced colors
 
 `@media (forced-colors: active)` gives the module, chip and button a
