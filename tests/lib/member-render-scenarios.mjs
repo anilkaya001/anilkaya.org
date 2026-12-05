@@ -667,7 +667,7 @@ export const SCENARIOS = {
     });
     const lines = [{ t: "SYB001", kind: "flow", rest: "r" }];
     const some = { v: 1, state: "some", serverNow: SERVER_NOW, lastVisitMs: Date.UTC(2026, 2, 11, 11, 5), status: "x", note: null, groups: [
-      { id: "flow", title: "New flagged windows", summary: "x", total: 1, error: false, lines, more: 0, place: "the Unusual page", href: "/flows/unusual/" },
+      { id: "flow", title: "New flagged windows", summary: "x", total: 1, error: false, lines, more: 0, place: "the Flagged now page", href: "/flows/now/" },
     ] };
     await using(b, "moves", { state: W.fakeMe({ names: names("SYA", 12, 1), universe: UNI, since: some }) }, async (p) => {
       await openDialog(p, "since");
@@ -679,7 +679,7 @@ export const SCENARIOS = {
   async paging(b) {
     const lines = names("SYC", 1000).map((t, i) => ({ t, kind: "move", rest: "move " + i }));
     const model = { v: 1, state: "some", serverNow: SERVER_NOW, lastVisitMs: Date.UTC(2026, 2, 11, 11, 5), status: "x", note: null, groups: [
-      { id: "flow", title: "New flagged windows", summary: "x", total: 1214, error: false, lines, more: 214, place: "the Unusual page", href: "/flows/unusual/" },
+      { id: "flow", title: "New flagged windows", summary: "x", total: 1214, error: false, lines, more: 214, place: "the Flagged now page", href: "/flows/now/" },
     ] };
     await using(b, "moves", { state: W.fakeMe({ names: [], universe: UNI, since: model }) }, async (p) => {
       await openDialog(p, "since");
@@ -695,7 +695,7 @@ export const SCENARIOS = {
       await p.page.click("#fmSince .fm-g:last-of-type .fm-lw .fm-link");
       eq([await count(), await button()], [1000, null], "and then the button goes");
       const more = await p.page.evaluate(() => { const a = document.querySelector("#fmSince .fm-g:last-of-type a.fm-pl"); return [a.getAttribute("href"), a.textContent, a.parentElement.textContent]; });
-      eq(more, ["/flows/unusual/", "the Unusual page", "214 more on the Unusual page."], "the overflow points at the group's own page");
+      eq(more, ["/flows/now/", "the Flagged now page", "214 more on the Flagged now page."], "the overflow points at the group's own page");
     });
   },
 

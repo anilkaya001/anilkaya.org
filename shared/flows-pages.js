@@ -1,7 +1,6 @@
 export const ASSET_VERSION = "461";
 
 import { RELEASE } from "./flows-release.js";
-import { GLOSSARY, GLOSSARY_PAGES } from "./flows-glossary.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
 import { RESET_SAID } from "./flows-ai.js";
 import { stamp as trtStamp } from "./flows-time.js";
@@ -160,7 +159,6 @@ export const FLOWS_NAV = [
     { key: "market", href: "/flows/market/", label: "Market", glyph: "market" },
     { key: "moves", href: "/flows/moves/", label: "Moves", glyph: "wave" },
     { key: "rotation", href: "/flows/rotation/", label: "Rotation", glyph: "quad" },
-    { key: "unusual", href: "/flows/unusual/", label: "Unusual", glyph: "unusual" },
     { key: "flowlab", href: "/flows/flowlab/", label: "Flow Lab", glyph: "flask", ownerOnly: true },
     { key: "ledger", href: "/flows/ledger/", label: "Ledger", glyph: "levels" },
     { key: "macro", href: "/flows/macro/", label: "Macro", glyph: "globe", gate: "macro" },
@@ -249,7 +247,7 @@ const sidebar = (active, username) => {
       <a href="/">Home</a><a href="/articles/">Articles</a><a href="/lab/">Lab</a><a href="/flows/" aria-current="true">Flows</a>
     </nav>
     <nav class="fx-site" aria-label="About Flows">
-      <a href="/flows/atlas/">All pages</a><a href="/flows/2/">Flows 2</a><a href="/flows/about/">About</a><a href="/flows/glossary/">Glossary</a>
+      <a href="/flows/atlas/">All pages</a><a href="/flows/2/">Flows 2</a><a href="/flows/about/">About</a>
     </nav>
     ${brandMark(active === "status" ? BRAND_OWNER : BRAND_MEMBER)}
     <div class="fx-who">
@@ -433,7 +431,7 @@ ${sitePill()}
     <span class="fx-mark" aria-hidden="true">&#949;</span>
     <h1>Flows</h1>
     <p class="flows-auth__lede">Options-flow intelligence. Access is by assigned credential.</p>
-    <p class="flows-auth__lede"><a href="/flows/about/">What Flows is</a> &middot; <a href="/flows/glossary/">Glossary</a></p>
+    <p class="flows-auth__lede"><a href="/flows/about/">What Flows is</a></p>
     ${message}
     <form method="POST" action="/flows/login" class="flows-form">
       <label for="u">Username</label>
@@ -489,7 +487,6 @@ export function aboutPage({ positioning = false } = {}) {
       <li><strong>Moves.</strong> Every name's move today against its own typical day and against the day its options implied, with how often a move that size has happened in the last year, and each sector&#39;s median move beside the list of names.</li>
       <li><strong>Rotation.</strong> Twelve funds placed by price against each other: how far each sits from its own norm and how fast that gap is moving, from stored daily closes. A state is named only when every window agrees.</li>
       <li><strong>Flows 2.</strong> The first view of the next design: the whole session on one screen, from the same stored figures the other pages read.</li>
-      <li><strong>Unusual.</strong> The option windows the feed flagged, drawn as a flow network from sector through the side of the quote and name to lean, and the contracts trading far above their open interest.</li>
       <li><strong>Flow Lab.</strong> The contracts behind a name's flow: a screener ranked by the site's own ratios, strike and Greek flow, price ladders, routing, lit prints and group flow, each with its unit or a dash and the reason.</li>
       <li><strong>Ledger.</strong> The flagged option premium booked as a closed ledger: takers on one side, liquidity providers on the other, so every row and column sums to zero. It sets each sector's share against its market-cap share, with the bounds it can prove.</li>
       <li><strong>Macro.</strong> Rates, currencies, commodities, crypto and futures on one screen, with prediction-market odds beside each scheduled release and seasonality shown with its intervals. A figure the feed does not carry is a dash with its reason.</li>
@@ -534,25 +531,8 @@ export function aboutPage({ positioning = false } = {}) {
   <section aria-labelledby="aAccess">
     <h2 id="aAccess">Access</h2>
     <p>Access is by assigned credential. To ask for one, use the contact links on the <a href="/">home page</a>.</p>
-    <p class="fx-doc-actions"><a class="flows-submit" href="/flows/login/">Sign in</a><a href="/flows/glossary/">Glossary</a></p>
+    <p class="fx-doc-actions"><a class="flows-submit" href="/flows/login/">Sign in</a></p>
   </section>`);
-}
-
-export function glossaryPage() {
-  const rows = [...GLOSSARY].sort((a, b) => a.term.localeCompare(b.term)).map((g) => `
-    <section class="fx-doc-term" id="${g.key}" aria-labelledby="${g.key}-t">
-      <h2 id="${g.key}-t">${escapeHTML(g.term)}</h2>
-      <div class="fx-doc-def">${g.lines.map((l) => `<p>${escapeHTML(l)}</p>`).join("")}<p class="fx-doc-where">Shown on ${g.href ? `<a href="${g.href}">${escapeHTML(g.page)}</a>` : escapeHTML(g.page)}</p></div>
-    </section>`).join("");
-  const pages = GLOSSARY_PAGES.map(escapeHTML);
-  return doc("Flows — Glossary", "The terms Flows uses, in the words its own pages use.", `
-  <header class="fx-doc-h">
-    <h1>Glossary</h1>
-    <p class="fx-doc-lede">The definitions the information buttons open on ${pages.slice(0, -1).join(", ")} and ${pages[pages.length - 1]}, collected in one place.</p>
-  </header>
-  <div class="fx-doc-list">${rows}
-  </div>
-  <p class="fx-doc-actions"><a href="/flows/about/">About Flows</a></p>`);
 }
 
 export function notFoundPage() {
@@ -610,7 +590,7 @@ ${shell("Session", "overview", username, `
 ${neuronVerdict(summary)}
     <i hidden data-defer="nn-orb" data-src="${v("/assets/js/flows-nn-orb.js")}"></i>
 ${homeNetModule(net)}
-${homeModule("hmAlerts", "Alerts", "ccAlerts", { page: "flow", big: true, sub: `<a class="hm-count" href="/flows/unusual/" id="ccAlertsSub"></a>` })}
+${homeModule("hmAlerts", "Alerts", "ccAlerts", { page: "flow", big: true, sub: `<a class="hm-count" href="/flows/now/" id="ccAlertsSub"></a>` })}
 ${homeModule("hmLean", "Sectors", "ccLean", { page: net ? "glance" : "flow", big: true, nofit: true, sub: `<span class="hm-count" id="ccLeanSub"></span>`, seg: `<div class="hm-seg" id="ccLeanSeg"></div>` })}
 ${homeModule("hmBull", "Bullish", "ccBull", { page: "names", big: true, sub: `<a class="hm-count cc-bull" href="/flows/long/" id="ccBullSub" hidden></a>` })}
 ${homeModule("hmBear", "Bearish", "ccBear", { page: "names", big: true, sub: `<a class="hm-count cc-bear" href="/flows/short/" id="ccBearSub" hidden></a>` })}
@@ -1086,7 +1066,7 @@ export function nowPage({ username = "" } = {}) {
   <div class="pn pw" id="pw">
     <header class="flows-head pn-head" data-fx-hero>
       <h1 id="fxTitle">Flagged now</h1>
-      <a class="mk-pop" href="/flows/unusual/">Back to Unusual</a>
+      <a class="mk-pop" href="/flows/">Back to Home</a>
     </header>
     <p class="visually-hidden" id="pwStatus" role="status">Loading the flagged windows\u2026</p>
     <section class="ui-card ui-mod pn-mod" id="pwList" aria-labelledby="pwListT">
@@ -1927,7 +1907,7 @@ export function positioningNav(html, on, slug) {
 
 export const FLOWS_PAGES = {
   atlasPage,
-  loginPage, aboutPage, glossaryPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
+  loginPage, aboutPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
   politicalPage, positioningPage,
   tickerPage, unusualPage, movesPage, rotationPage, flows2Page, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, firePage, inboxPage, digestPage, wiresPage, ffPendingPage, ASSET_VERSION,
 };

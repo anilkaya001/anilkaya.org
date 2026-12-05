@@ -68,7 +68,7 @@ try {
     const sheet = await sheetText(w.page);
     ok(/This page does not stream flow\./.test(sheet.now), `IN THE REGULAR SESSION ON A PAGE THAT STREAMS NO FLOW, RIGHT NOW SAYS SO (${sheet.now})`);
     ok(!/or the session is closed/.test(sheet.now), "instead of guessing between two reasons");
-    eq(sheet.links, ["/flows/unusual/"], "and points to the Flow page, which watches it live");
+    eq(sheet.links, ["/flows/"], "and points to Home, which watches it live");
     await w.close();
   }
 

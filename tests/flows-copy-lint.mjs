@@ -205,7 +205,7 @@ const serverFiles = [...walk("shared", [".js"]), ...walk("server", [".js"]), ...
   }
   ok(!/Unattributed/i.test(net) && !/\bun[\s-]?sided\b/i.test(net), "and neither 'Unattributed' nor 'Unsided' names a peer bucket in the network");
   const BANNED = /\bun[\s\u2010-\u2015-]?sided\b|\bunattributed\b/i;
-  const SURFACES = ["assets/js/flows-net.js", "assets/js/flows-net-map.js", "assets/js/flows-market-river.js", "assets/js/flows-market-floor.js", "assets/js/flows-now.js", "assets/js/flows-ticker-network.js", "assets/js/flows-overview.js", "assets/js/flows-unusual.js", "shared/flows-flow-net.js", "shared/flows-glossary.js"];
+  const SURFACES = ["assets/js/flows-net.js", "assets/js/flows-net-map.js", "assets/js/flows-market-river.js", "assets/js/flows-market-floor.js", "assets/js/flows-now.js", "assets/js/flows-ticker-network.js", "assets/js/flows-overview.js", "assets/js/flows-unusual.js", "shared/flows-flow-net.js"];
   for (const f of SURFACES) {
     const hit = fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").filter((line) => BANNED.test(line) && !/excluded\.unattributed|unattributed:/.test(line));
     eq(hit.length, 0, `${f} prints no unsided or unattributed bucket (${hit[0] ? hit[0].trim().slice(0, 80) : ""})`);

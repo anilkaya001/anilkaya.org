@@ -116,7 +116,7 @@ const layout = (page) => page.evaluate(() => {
   }).filter((e) => !e.closest(".flows-skip, .visually-hidden")).map((e) => e.tagName + (e.id ? "#" + e.id : "")).slice(0, 4);
   const more = host.querySelector(".pw-more");
   const first = host.querySelector("tbody tr");
-  const back = [...document.querySelectorAll("a")].find((a) => /Back to Unusual/i.test(a.textContent));
+  const back = [...document.querySelectorAll("a")].find((a) => /Back to Home/i.test(a.textContent));
   return {
     sh: de.scrollHeight, ih: innerHeight, sw: de.scrollWidth, iw: innerWidth, off,
     strays: [...host.querySelectorAll("tr, .pw-more, .pw-empty")].filter((e) => !inHost(e.getBoundingClientRect())).length,
@@ -158,7 +158,7 @@ async function paintProblems({ viewport, coarse = false, patch = null }) {
     const said = n === total ? total + " windows" : n + " of " + total + " shown";
     if (s.count !== said) bad.push(tag + ": the count says " + s.count + ", not " + said);
     if (n < total && (s.gap === null || s.gap > s.rowH + 4)) bad.push(tag + ": another row would fit below the " + n + " shown");
-    if (s.back !== "/flows/unusual/") bad.push(tag + ": Back to Unusual points to " + s.back);
+    if (s.back !== "/flows/") bad.push(tag + ": Back to Home points to " + s.back);
     if (errors.length) bad.push(tag + ": page errors " + errors.join(" | "));
   } finally {
     await context.close();

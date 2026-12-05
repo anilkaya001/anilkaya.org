@@ -553,7 +553,7 @@
     }
     var m = U.freshness && typeof U.freshness.market === "function" ? U.freshness.market() : null;
     if (m && !m.open) box.append(h("p", { class: "orc-quiet" }, "The regular session is closed. Live flow is watched while it is open."));
-    else if (!streamsFlow()) box.append(h("p", { class: "orc-quiet" }, "This page does not stream flow. ", h("a", { class: "orc-open", href: "/flows/unusual/" }, "Flow"), " watches it live."));
+    else if (!streamsFlow()) box.append(h("p", { class: "orc-quiet" }, "This page does not stream flow. ", h("a", { class: "orc-open", href: "/flows/" }, "Home"), " watches it live."));
     else box.append(h("p", { class: "orc-quiet" }, "The flow feed is not live right now."));
     return box;
   }

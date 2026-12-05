@@ -243,7 +243,7 @@ export function sinceBattery(S) {
   ok(JSON.stringify(big).length < 100000, "a group of a thousand lines stays under 100 KB");
   eq([big.names.length, big.names[0], big.names[1000], some.names, edge.names], [1001, "SYM1000", "SYM2000", undefined, undefined], "a group cut at a thousand lines still names every ticker in it, and a group that fits sends no list");
   eq(m.groups.map((g) => [g.id, g.place, g.href]), [
-    ["flow", "the Unusual page", "/flows/unusual/"], ["moves", "the Moves page", "/flows/moves/"], ["board", "the Bullish and Bearish pages", "/flows/long/"],
+    ["flow", "the Flagged now page", "/flows/now/"], ["moves", "the Moves page", "/flows/moves/"], ["board", "the Bullish and Bearish pages", "/flows/long/"],
     ["entering", "the Events page", "/flows/events/"], ["soon", "the Events page", "/flows/events/"],
   ], "every group says where the rest of it lives");
   eq(gone.groups.find((g) => g.id === "board").place, "the Bullish and Bearish pages", "and so does a group that failed");
