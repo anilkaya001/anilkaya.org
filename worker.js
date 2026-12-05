@@ -4,7 +4,7 @@ import {
   parseCredentials, readMembers, memberOf, throttleBucket, throttleAddress, loginNameKey, staleFailureCutoff, verifyCredential,
   signFlowsSession, verifyFlowsSession, isLearnAudience, isLocked, nextFailureState, sessionEpoch, timingSafeEqual,
 } from "./shared/flows-auth.js";
-import { FLOWS_PAGES, designShell, modelName, neuronProvenance, notFoundPage } from "./shared/flows-pages.js";
+import { FLOWS_PAGES, modelName, neuronProvenance, notFoundPage } from "./shared/flows-pages.js";
 import * as FLOWS_ASK from "./shared/flows-ask.js";
 import * as FLOWS_NEURON from "./shared/flows-neuron.js";
 import * as FLOWS_SCREEN from "./shared/flows-neuron-screen.js";
@@ -61,7 +61,7 @@ import { createCallMeter, summarize as summarizeCalls } from "./shared/flows-cal
 import { flowsOpsRows } from "./server/routes/flows-ops.js";
 import { flowsVoldeskRows } from "./server/routes/flows-voldesk.js";
 import { flowsIngestRows } from "./server/routes/flows-ingest.js";
-import { designOn, flowsPageRows } from "./server/routes/flows-pages.js";
+import { dressed, flowsPageRows } from "./server/routes/flows-pages.js";
 import { flowsFilmRows } from "./server/routes/flows-film.js";
 import { flowsRtRows } from "./server/routes/flows-rt.js";
 import { flowsFfRows } from "./server/routes/flows-ff.js";
@@ -966,7 +966,7 @@ async function readFlowsForm(request) {
 function flowsLoginResponse(env, message, status = 401, headers) {
   const out = new Headers(headers);
   out.set("Content-Type", "text/html; charset=utf-8");
-  return new Response(designShell(FLOWS_PAGES.loginPage({ error: message }), designOn(env, false)), { status, headers: out });
+  return new Response(dressed(FLOWS_PAGES.loginPage({ error: message }), env, false), { status, headers: out });
 }
 
 const FLOWS_LOGIN_LIMITED = "Too many attempts. Try again shortly.";
@@ -3589,7 +3589,7 @@ flowsPageRows({ currentFlowsUser, readFlowsSummary: readHomeSummary, isOwner: (e
   } }),
 flowsRtRows({ serveRt: rtServe }));
 
-const flowsNotFound = (env) => new Response(designShell(notFoundPage(), designOn(env, false)), { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
+const flowsNotFound = (env) => new Response(dressed(notFoundPage(), env, false), { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
 
 async function route(request, env, url, ctx) {
   const path = url.pathname;

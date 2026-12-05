@@ -1,5 +1,5 @@
 import { HttpError, fixtureRefused, redirect, tickerParam } from "../http.js";
-import { FLOWS_PAGES, designShell, ffSlots, fireNav, ownerNav, macroNav, oracleShell, positioningNav, sideShell } from "../../shared/flows-pages.js";
+import { FLOWS_PAGES, designShell, ffSlots, fireNav, ownerNav, macroNav, oracleShell, positioningNav, sideShell, snowShell } from "../../shared/flows-pages.js";
 import { ROUTE_FLAGS, flagOn, modeOf as ffMode } from "../ff-health.js";
 import { memberShell } from "../../shared/flows-member-shell.js";
 import { modeOf } from "../../shared/flows-member-state.js";
@@ -37,6 +37,9 @@ export const designOn = (env, owner) => {
   const mode = String((env && env.FLOWS_DESIGN) || "").trim().toLowerCase();
   return mode === "2" || (mode === "owner" && owner === true);
 };
+
+export const snowOn = (env) => String((env && env.FLOWS_SNOW) || "").trim().toLowerCase() === "on";
+export const dressed = (page, env, owner) => snowShell(designShell(page, designOn(env, owner)), snowOn(env));
 
 const gateWord = (env, key) => String(env[key] || "owner").trim().toLowerCase();
 const pageGateOpen = (mode, owner) => mode !== "off" && (mode === "on" || owner === true);
@@ -136,7 +139,7 @@ export function flowsPageRows(deps) {
     path: "/flows/login/",
     methods: GET_HEAD,
     auth: "none",
-    handler: ({ env }) => html(designShell(FLOWS_PAGES.loginPage(), designOn(env, false))),
+    handler: ({ env }) => html(dressed(FLOWS_PAGES.loginPage(), env, false)),
   });
 
   for (const page of PAGES) {
@@ -163,7 +166,7 @@ export function flowsPageRows(deps) {
         if (session && page.open === "macro" && !macroOn(env, isOwner(env, session.username))) throw HttpError.of("not_found");
         if (session && page.ff && !ffPageOpen(env, page.ff)) throw HttpError.of("not_found");
         const summary = session && page.summary ? await readFlowsSummary(env, "board") : null;
-        if (!session) return html(designShell(FLOWS_PAGES.loginPage(), designOn(env, false)));
+        if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, false));
         const owner = isOwner(env, session.username);
         if (page.ownerOnly && !owner) throw HttpError.of("not_found");
         const slug = page.slug || "overview";
@@ -174,7 +177,7 @@ export function flowsPageRows(deps) {
         const rendered = fireNav(shelled, ffPageOpen(env, "fire"), slug);
         const marked = ffSlots(rendered, { mark: ffPageOpen(env, "wires"), panel: ffPageOpen(env, "inbox"), slug });
         const railed = positioningNav(marked, positioningMode(env, owner), slug);
-        return html(designShell(sideShell(owner ? ownerNav(railed) : railed, request.headers.get("Cookie")), designOn(env, owner)));
+        return html(dressed(sideShell(owner ? ownerNav(railed) : railed, request.headers.get("Cookie")), env, owner));
       },
     });
     if (page.slug !== "") {
@@ -197,7 +200,7 @@ export function flowsPageRows(deps) {
       auth: "none",
       handler: ({ env }) => {
         if (String(env.FLOWS_FRONT_DOOR || "on").trim().toLowerCase() === "off") throw HttpError.of("not_found");
-        return html(designShell(page.render(env), designOn(env, false)));
+        return html(dressed(page.render(env), env, false));
       },
     });
     rows.push({

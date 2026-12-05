@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-05, with release 2.6.0.
+Last written: 2026-12-05, with release 2.7.0.
 
 ## The owner's direction, 2026-12-05
 
@@ -22,6 +22,7 @@ These replace anything older that disagrees with them.
 
 | Release | What a reader gets |
 |---|---|
+| 2.7.0 | Winter, in the owner's design: snow falls in depth, settles on the top edge and corners of every panel and along the bottom of the window, large crystals turn as they fall, gusts blow snow off the ledges and the settled snow glints. A Snow switch sits beside the brand in the sidebar foot. `FLOWS_SNOW = "on"` in `wrangler.toml`; set it to anything else when the season is over. |
 | 2.6.0 | For the owner's design: the freshness pill, Search and Ask share one height and corner; the strip beside the sidebar fades in; the ground is cold. For everyone: the flow network waits for sectors and no longer slides nodes into place after a refresh. The wires product is off (`FF_MODE = "off"`, `FF_NIGHTLY` off): its pages are the unknown-page 404 and no page carries its mark or panel. |
 | 2.5.0 | Flows design 2 for the owner: `FLOWS_DESIGN = "owner"` in `wrangler.toml`. A member keeps the current design. |
 
@@ -33,7 +34,7 @@ Each line is its own pull request and its own release, so something reaches prod
 
 | # | Work | State |
 |---|---|---|
-| 1 | Animated snow for design 2: one canvas behind the page, drawn in a worker from typed arrays, about 30 frames a second, paused in a hidden tab, absent under reduced motion, reduced transparency, high contrast and forced colours, with a control that stops it. | Next. The canvas rules (`.fx-snow`, `is-live`) are already in `assets/css/flows-d2.css`. |
+| 1 | The winter scene of design 2. | Shipped as release 2.7.0. |
 | 2 | Deletions: the Unusual page, its scripts, sheet, route and suites; the Glossary; the wires pages, scripts, routes, tables' readers and suites. `/flows/unusual/` redirects to the network. | Not started. Cuts about 45 minutes of suite time from every CI run. |
 | 3 | A faster path to production: suites run two at a time inside a shard, the slowest suites split, the browser and the dry-run emit cached, one command that waits for green, merges, deploys and verifies. Target: under 8 minutes from push to green. | Measured: the last full run took 19 minutes, the longest shard 1,133 s. |
 | 4 | Fire & Forget as the per-asset pipeline and gate: a standard record with fixed sections, a gate with named checks, the same code path for every name, a refill on demand when a record is thin or old, one plain state line per page. | Design in `docs/programme-2026-12.md`. |

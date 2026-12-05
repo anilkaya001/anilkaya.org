@@ -132,8 +132,8 @@ async function routeFailures(rows) {
     ["the shipped value 1 turns the design on", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "1" || mode === "2" || (mode === "owner" && owner === true);']]],
     ["owner opens the design to members", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "2" || mode === "owner";']]],
     ["an unset switch is read as owner, like the page gates", [['const mode = String((env && env.FLOWS_DESIGN) || "").trim().toLowerCase();', 'const mode = String((env && env.FLOWS_DESIGN) || "owner").trim().toLowerCase();']]],
-    ["the sign-in page ignores the switch", [["handler: ({ env }) => html(designShell(FLOWS_PAGES.loginPage(), designOn(env, false))),", "handler: () => html(FLOWS_PAGES.loginPage()),"]]],
-    ["a signed-out visitor gets the new sign-in page under owner", [["if (!session) return html(designShell(FLOWS_PAGES.loginPage(), designOn(env, false)));", "if (!session) return html(designShell(FLOWS_PAGES.loginPage(), designOn(env, true)));"]]],
+    ["the sign-in page ignores the switch", [["handler: ({ env }) => html(dressed(FLOWS_PAGES.loginPage(), env, false)),", "handler: () => html(FLOWS_PAGES.loginPage()),"]]],
+    ["a signed-out visitor gets the new sign-in page under owner", [["if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, false));", "if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, true));"]]],
   ];
   for (const [title, transforms] of wrongRoute) {
     const mod = await loadMutated("server/routes/flows-pages.js", transforms);
@@ -173,8 +173,8 @@ async function routeFailures(rows) {
   globalThis.HTMLRewriter ??= class { on() { return this; } transform(r) { return r; } };
   const worker = (await import("../worker.js")).default;
   const ctx = { waitUntil() {}, passThroughOnException() {} };
-  const envOf = (value) => ({
-    ...(value === undefined ? {} : { FLOWS_DESIGN: value }), ASSETS: { fetch: async () => new Response("", { status: 404 }) }, DB: fakeD1({ latencyMs: 0 }).D1,
+  const envOf = (value, snow) => ({
+    ...(value === undefined ? {} : { FLOWS_DESIGN: value }), ...(snow ? { FLOWS_SNOW: snow } : {}), ASSETS: { fetch: async () => new Response("", { status: 404 }) }, DB: fakeD1({ latencyMs: 0 }).D1,
     FLOWS_CREDENTIALS: JSON.stringify({ anilkaya: "x".repeat(43) }), FLOWS_PEPPER: "design2-pepper-design2-pepper", SESSION_SECRET: "s".repeat(40), FLOWS_READ_MODE: "off",
   });
   for (const value of [undefined, "1", "owner", "two", "2"]) {
@@ -183,6 +183,11 @@ async function routeFailures(rows) {
     eq([missing.status, await missing.text()], [404, designShell(PAGES.notFoundPage(), on)], `FLOWS_DESIGN=${JSON.stringify(value)}: THE WORKER'S OWN NOT-FOUND PAGE ${on ? "TAKES THE NEW DESIGN" : "is byte for byte the current one"}`);
     const refused = await worker.fetch(new Request("https://anilkaya.test/flows/login", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: "https://anilkaya.test", "Sec-Fetch-Site": "same-origin" }, body: "username=anilkaya&password=wrong" }), envOf(value), ctx);
     eq([refused.status, await refused.text()], [401, designShell(PAGES.loginPage({ error: REFUSED }), on)], `FLOWS_DESIGN=${JSON.stringify(value)}: A REFUSED SIGN-IN ${on ? "TAKES THE NEW DESIGN" : "is byte for byte the current page"}, and owner never reaches it, because it reads no session`);
+  }
+  for (const value of ["1", "2"]) {
+    const on = value === "2";
+    const missing = await worker.fetch(new Request("https://anilkaya.test/flows/zzz/", { headers: { "Sec-Fetch-Site": "same-origin" } }), envOf(value, "on"), ctx);
+    eq(await missing.text(), PAGES.snowShell(designShell(PAGES.notFoundPage(), on), true), `FLOWS_DESIGN=${JSON.stringify(value)} with the winter scene on: the Worker's not-found page is dressed as the route table dresses a page, ${on ? "canvas and boot script included" : "which adds nothing to the current design"}`);
   }
 }
 
