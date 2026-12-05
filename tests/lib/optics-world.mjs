@@ -157,7 +157,7 @@ export function rimAverage(surface, width, height, px, py, dsf, samples = 4, sce
 
 export const pixelAt = (image, ix, iy) => { const at = (iy * image.width + ix) * 4; return [image.rgba[at], image.rgba[at + 1], image.rgba[at + 2]]; };
 
-export const census = ({ rims, lenses }) => {
+export const census = ({ rims, lenses, scale }) => {
   const body = getComputedStyle(document.body);
   const urlOf = (value) => { const m = /url\("?([^")]+)"?\)/.exec(value || ""); return m ? m[1] : ""; };
   const rimBy = new Map(rims.map((id) => [urlOf(body.getPropertyValue("--gl-rim-" + id)), id]));
@@ -176,7 +176,10 @@ export const census = ({ rims, lenses }) => {
       const r = el.getBoundingClientRect();
       if (!pseudo && (r.width < 4 || r.height < 4)) continue;
       const w = pseudo ? px(s.width) : r.width, h = pseudo ? px(s.height) : r.height;
-      const radius = px(s.getPropertyValue("--g2-r")), pill = s.getPropertyValue("--g2-q").trim();
+      const shape = s.getPropertyValue("corner-shape") || "";
+      const top = px(s.borderTopLeftRadius);
+      const pill = /superellipse\(1\.6\)/.test(shape) ? "0" : /superellipse\(1\.25\)/.test(shape) ? "1" : top === 0 ? "0" : "2";
+      const radius = top === null ? null : pill === "0" ? Math.round(top / scale * 1000) / 1000 : top;
       const source = s.borderImageSource;
       const filter = s.backdropFilter || s.webkitBackdropFilter || "";
       const lens = /flows-glass\.svg[^#"]*#([\w-]+)/.exec(filter);

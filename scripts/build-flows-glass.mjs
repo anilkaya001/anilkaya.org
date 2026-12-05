@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
-import { G2_ROLES, G2_ROUND, cornerField, cornerTerms, exponentOf, pathFloor, roleTable, shapeCss, unitCorner } from "../shared/flows-g2.js";
+import { G2_ROLES, cornerField, cornerTerms, exponentOf, pathFloor, shapeCss, unitCorner } from "../shared/flows-g2.js";
 import { FIELD, LIGHTING, SLABS, bend, encode, peak, rimPixel, sceneOf, slabFrost, slabIndex, slabTint } from "../shared/flows-optics.js";
 import * as PAGES from "../shared/flows-pages.js";
 
@@ -25,6 +25,8 @@ export const G2_PILL_HEIGHTS = Object.freeze([
 ]);
 
 export const G2_OWN_CLIP = Object.freeze([".mk-mt", ".mk-mt-b", ".mk-mt-d", ".mk-mt-f", ".mk-mt-u", ".mk-track", ".tl-pop-t", ".vd-bar", ".ftg-ft", ".ft-gchart"]);
+
+export const G2_TIGHT = Object.freeze([Object.freeze({ selector: ".mk-track .mk-bar", height: "18px" })]);
 
 const PILL_VALUE = /^(?:var\(--r-pill\)|9{2,}px|100vmax|100vh|1e\dpx)$/;
 const ZERO_VALUE = /^0(?:px|%|em|rem)?$/;
@@ -122,57 +124,6 @@ const firstCompound = (sel) => {
   return sel;
 };
 
-const lastCompound = (sel) => {
-  let depth = 0, from = 0;
-  for (let i = 0; i < sel.length; i++) {
-    const ch = sel[i];
-    if (ch === "(" || ch === "[") depth++;
-    else if (ch === ")" || ch === "]") depth--;
-    else if (depth === 0 && /[\s>+~]/.test(ch)) from = i + 1;
-  }
-  return sel.slice(from);
-};
-
-const topLevel = (text) => {
-  let depth = 0, out = "";
-  for (const ch of text) {
-    if (ch === "(" || ch === "[") { depth++; out += depth === 1 ? ch : " "; }
-    else if (ch === ")" || ch === "]") { depth--; out += depth === 0 ? ch : " "; }
-    else out += depth === 0 ? ch : " ";
-  }
-  return out;
-};
-
-export function entriesOf(selector) {
-  const subject = lastCompound(selector);
-  const at = topLevel(subject).indexOf("::");
-  const head = at < 0 ? subject : subject.slice(0, at);
-  const part = at < 0 ? "" : (/^::[\w-]+/.exec(subject.slice(at)) || [""])[0];
-  const one = (complex, exact) => {
-    const top = topLevel(lastCompound(complex));
-    const cls = /\.[\w-]+/.exec(top);
-    if (cls) return cls[0] + part;
-    const id = /#[\w-]+/.exec(top);
-    if (id) return `:where(${id[0]})${part}`;
-    return `:where(${exact.startsWith(G2_PREFIX + " ") ? exact.slice(G2_PREFIX.length + 1) : exact})${part}`;
-  };
-  const list = /^:(?:is|where)\(/.exec(head);
-  if (list && blockEndParen(head, list[0].length - 1) === head.length - 1) {
-    const left = selector.slice(0, selector.length - subject.length);
-    return [...new Set(splitTop(head.slice(list[0].length, -1), ",").map((arg) => one(arg, lastCompound(arg) === arg ? left + arg : arg)))];
-  }
-  return [one(head, at < 0 ? selector : selector.slice(0, selector.length - (subject.length - at)))];
-}
-
-function blockEndParen(text, open) {
-  let depth = 0;
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === "(") depth++;
-    else if (text[i] === ")") { depth--; if (depth === 0) return i; }
-  }
-  throw new Error("build-flows-glass: an unclosed parenthesis in " + text);
-}
-
 export function nestSelector(sel) {
   if (sel.startsWith(G2_PREFIX)) return "&" + G2_PREFIX + sel.slice(G2_PREFIX.length);
   const first = firstCompound(sel);
@@ -206,11 +157,6 @@ function radiusOf(value) {
   return { kind: "corner", value: v, bang };
 }
 
-const poly = (c, q = "var(--g2-q)") => {
-  const term = (n, tail) => (n === 0 ? "" : ` ${n < 0 ? "-" : "+"} ${Number(Math.abs(n).toFixed(6))}${tail}`);
-  return `calc(${Number(c[0].toFixed(6))}${term(c[1], ` * ${q}`)}${term(c[2], ` * ${q} * ${q}`)})`;
-};
-
 function sheetOrder(root, pages) {
   const dir = path.join(root, "assets/css");
   const all = readdirSync(dir).filter((f) => f.endsWith(".css") && (f === "base.css" || f.startsWith("flows")) && "assets/css/" + f !== G2_OUT && "assets/css/" + f !== GLASS_OUT).sort();
@@ -233,7 +179,36 @@ function sheetOrder(root, pages) {
   return out;
 }
 
-export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = G2_PILL_HEIGHTS, ownClip = G2_OWN_CLIP, direct = false, literal = false, gate = false, floorAt = null, clipPills = true } = {}) {
+export const G2_RING_INSIDE = "-2px";
+
+export function scopeSelector(sel) {
+  if (sel.startsWith(G2_PREFIX)) return `:where(:scope):is(${G2_PREFIX})` + sel.slice(G2_PREFIX.length);
+  const first = firstCompound(sel);
+  if (/^(?:html|:root)(?![\w-])/.test(first)) throw new Error("build-flows-glass: a radius on a root selector cannot be mirrored under the body: " + sel);
+  if (/^body(?![\w-])/.test(first)) return "body:where(:scope)" + first.slice(4) + sel.slice(first.length);
+  if (/(?:^|[^\w-])\.flows-body(?![\w-])/.test(first)) return ":where(:scope)" + sel;
+  return sel;
+}
+
+const PX = /^(\d*\.?\d+)px$/;
+const TOKEN = /^var\((--[\w-]+)(?:\s*,\s*[^()]+)?\)$/;
+
+export function outerShadow(value, definitions, seen = new Set()) {
+  for (const layer of splitTop(important(value)[0], ",")) {
+    const token = /^var\((--[\w-]+)\)$/.exec(layer);
+    if (token) {
+      if (seen.has(token[1])) continue;
+      seen.add(token[1]);
+      for (const defined of definitions.get(token[1]) || []) if (outerShadow(defined, definitions, seen)) return true;
+      continue;
+    }
+    if (layer === "none" || /(?:^|\s)inset(?:\s|$)/.test(layer)) continue;
+    return true;
+  }
+  return false;
+}
+
+export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = G2_PILL_HEIGHTS, ownClip = G2_OWN_CLIP, tight = G2_TIGHT } = {}) {
   const pages = [];
   for (const [name, fn] of Object.entries(PAGES.FLOWS_PAGES)) {
     if (typeof fn !== "function" || !/Page$/.test(name)) continue;
@@ -268,118 +243,241 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
     const list = /^:is\((.*)\)$/.exec(rest);
     return list ? splitTop(list[1], ",") : [rest];
   };
-  const measured = new Set(heights.map((h) => h.selector));
-  const design = path.basename(G2_DESIGN);
+  const isPill = (s) => aliases(s).some((a) => pillSelectors.has(a) && !roundSelectors.has(a));
+  const recut = new Set();
   for (const r of rules) {
-    if (r.file !== design || r.ctx.length || !r.decls.has("border-radius")) continue;
+    if (r.file !== path.basename(G2_DESIGN) || r.ctx.length || !r.decls.has("border-radius")) continue;
     if (!["corner", "zero", "round"].includes(radiusOf(r.decls.get("border-radius")).kind)) continue;
-    for (const s of r.selectors) if (s.startsWith(G2_PREFIX + " ")) for (const a of aliases(s)) measured.add(a);
+    for (const s of r.selectors) if (s.startsWith(G2_PREFIX + " ")) for (const a of aliases(s)) recut.add(a);
   }
 
-  const report = { files, radius: 0, zero: 0, pill: 0, round: 0, corners: 0, own: 0, inherit: 0, heights: 0, clips: 0, rings: 0, reach: 0, arcs: 0, keys: [], unclipped: new Set(ownClip), pillSelectors: [...pillSelectors].filter((s) => !roundSelectors.has(s)).sort(), roundSelectors: [...roundSelectors].sort(), unmeasured: [], skipped: [] };
-  const stream = [];
-  const tier1 = [], tier2 = [];
-  const keys = new Set();
-  const emit = (target, ctx, selectors, body) => target.push({ ctx, selectors, body });
-  const keyed = (selectors) => { for (const s of selectors) for (const k of entriesOf(s)) keys.add(k); };
-  const t = roleTable();
-  const corner = G2_ROLES.pane;
-  const cu = unitCorner(exponentOf(corner.k));
-  const num = (n) => String(Number(n.toFixed(6)));
-  const floor = floorAt === null ? pathFloor(corner) : floorAt;
-
-  const tokens = new Map();
-  for (const r of rules) for (const [prop, value] of r.decls) if (/^--r-[\w-]+$/.test(prop)) { if (!tokens.has(prop)) tokens.set(prop, new Set()); tokens.get(prop).add(value); }
-  const known = (value, resolve = literal) => {
-    const lit = /^(\d*\.?\d+)px$/.exec(value);
-    if (lit) return Number(lit[1]);
-    const tok = /^var\((--r-[\w-]+)\)$/.exec(value);
-    if (!resolve || !tok || !tokens.has(tok[1]) || tokens.get(tok[1]).size !== 1) return null;
-    const only = /^(\d*\.?\d+)px$/.exec([...tokens.get(tok[1])][0]);
-    return only ? Number(only[1]) : null;
+  const definitions = new Map();
+  for (const r of rules) for (const [prop, value] of r.decls) if (prop.startsWith("--")) { if (!definitions.has(prop)) definitions.set(prop, new Set()); definitions.get(prop).add(important(value)[0]); }
+  const sites = new Map();
+  for (const r of rules) for (const [prop, value] of r.decls) if (prop.startsWith("--")) { if (!sites.has(prop)) sites.set(prop, []); sites.get(prop).push({ design: r.file === path.basename(G2_DESIGN), open: r.ctx.length === 0, selectors: r.selectors, value: important(value)[0] }); }
+  const ROOTED = /^(?::root|html|body|\.flows-body)(?:\[[^\]]*\])*$/;
+  const settle = (name, seen) => {
+    const all = sites.get(name) || [];
+    const mine = all.filter((site) => site.design && site.open);
+    if (!mine.length) return null;
+    const values = new Set(mine.map((site) => known(site.value, seen)));
+    if (values.size !== 1 || values.has(null)) return null;
+    const reach = new Set(mine.flatMap((site) => site.selectors.flatMap((sel) => (sel === G2_PREFIX ? ["*root*"] : aliases(sel)))));
+    const held = all.every((site) => site.design || site.selectors.every((sel) => (ROOTED.test(sel) ? reach.has("*root*") : reach.has(sel))));
+    return held ? [...values][0] : null;
   };
-  const pillRole = G2_ROLES.pill;
+  function known(value, seen = new Set()) {
+    const literal = PX.exec(value);
+    if (literal) return Number(literal[1]);
+    const less = /^calc\((var\(--[\w-]+\)) - (\d*\.?\d+)px\)$/.exec(value);
+    if (less) { const from = known(less[1], seen); return from === null ? null : from - Number(less[2]); }
+    const token = TOKEN.exec(value);
+    if (!token || !definitions.has(token[1]) || seen.has(token[1])) return null;
+    const next = new Set([...seen, token[1]]);
+    if (definitions.get(token[1]).size === 1) return known([...definitions.get(token[1])][0], next);
+    return settle(token[1], next);
+  }
+
+  const corner = G2_ROLES.pane, capsule = G2_ROLES.pill;
+  const cu = unitCorner(exponentOf(corner.k)), pu = unitCorner(exponentOf(capsule.k));
+  const floor = pathFloor(corner), pillFloor = 2 * pathFloor(capsule);
+  const num = (n) => String(Number(n.toFixed(6)));
+  const n4 = (n) => String(Number(n.toFixed(4)));
+  const fold = (box, k) => `min(${n4(box * k)}px, ${n4(50 * k)}%)`;
+  const folded = (bx, by, u) => Object.freeze({ x: fold(bx, 1), y: fold(by, 1), xm: fold(bx, u.m), ym: fold(by, u.m), x2: fold(bx, 2 * u.m), y2: fold(by, 2 * u.m), xp: fold(bx, u.p), yp: fold(by, u.p) });
+  const shapes = new Map();
+  const shapeVar = (name, make) => { if (!shapes.has(name)) shapes.set(name, make()); return `var(${name})`; };
+  const cornerShape = (px) => shapeVar(`--g2-s${Math.round(px * corner.scale * 100)}`, () => shapeCss(folded(px * corner.scale, px * corner.rise, cu)));
+  const pillShape = (px) => shapeVar(`--g2-p${Math.round(px * 100)}`, () => shapeCss(folded(px / 2 * capsule.scale, px / 2 * capsule.rise, pu)));
+  const ring = (on, bang) => `--g2-f: ${on ? G2_RING_INSIDE : "initial"}${bang};`;
   const d1 = (shape, radius, bang) => `corner-shape: ${shape}${bang}; border-radius: ${radius}${bang};`;
-  const scaled1 = (value) => { const px = known(value); return px === null ? `calc(${value} * ${num(corner.scale)})` : `${num(px * corner.scale)}px`; };
+  const d2 = (radius, clip, on, bang) => `border-radius: ${radius}${bang}; --g2-k: ${clip === "none" ? "initial" : clip}${bang}; ${ring(on, bang)}`;
+  const scaled = (value) => { const px = known(value); return px === null ? `calc(${value} * ${num(corner.scale)})` : `${n4(px * corner.scale)}px`; };
+  const boxOf = (value) => `min(calc(${value} * ${num(corner.scale)}), 50%)`;
+
+  const report = { files, radius: 0, zero: 0, pill: 0, round: 0, corners: 0, own: 0, inherit: 0, arcs: 0, tight: 0, paths: 0, loose: 0, cornerArcs: 0, pillArcs: 0, pillPaths: 0, pillLoose: 0, pillPlain: 0, heights: 0, clips: 0, rings: 0, reach: 0, lifted: 0, floor, pillFloor, unclipped: new Set(ownClip), pillSelectors: [...pillSelectors].filter((s) => !roundSelectors.has(s)).sort(), roundSelectors: [...roundSelectors].sort(), unmeasured: [], skipped: [], shapes: [] };
+
+  const sized = new Map();
+  const lengthOf = (r, props) => {
+    for (const prop of props) {
+      if (!r.decls.has(prop)) continue;
+      const value = important(r.decls.get(prop))[0];
+      if (LENGTH.test(value)) return value;
+      if (/^(?:auto|0)$/.test(value)) return "0px";
+    }
+    return null;
+  };
+  const note = (keys, rec) => { for (const key of keys) { if (!sized.has(key)) sized.set(key, []); sized.get(key).push(rec); } };
+  for (const r of rules) {
+    if (r.ctx.some((c) => OLD_TIER.test(c))) continue;
+    const h = lengthOf(r, ["height", "block-size"]), n = lengthOf(r, ["min-height", "min-block-size"]);
+    if (h === null && n === null) continue;
+    for (const s of r.selectors) note(new Set([s, ...aliases(s)]), { ctx: r.ctx, key: r.ctx.join(" "), h, n });
+  }
+  for (const entry of heights) note([entry.selector, ...aliases(entry.selector)], { ctx: entry.ctx || [], key: (entry.ctx || []).join(" "), h: entry.height || null, n: entry.min || null });
+  const lookup = (s, field, key) => {
+    let same = null, open = null;
+    for (const name of new Set([s, ...aliases(s)])) for (const rec of sized.get(name) || []) {
+      if (rec[field] === null) continue;
+      if (rec.key === key) same = rec[field];
+      else if (rec.key === "") open = rec[field];
+    }
+    return same ?? open;
+  };
+  const tallest = (h, n) => {
+    const live = [h, n].filter((v) => v !== null && v !== "0px");
+    if (!live.length) return null;
+    const px = live.map((v) => known(v));
+    if (px.every((v) => v !== null)) return { px: Math.max(...px), expr: null };
+    return { px: null, expr: live.length === 1 ? live[0] : `max(${live[0]}, ${live[1]})` };
+  };
+  const pillBody = (tall, bang) => {
+    if (tall.px !== null) {
+      const bx = tall.px / 2 * capsule.scale, by = tall.px / 2 * capsule.rise;
+      if (tall.px < pillFloor) { report.pillArcs++; return d2(`${n4(bx * pu.hug)}px / ${n4(by * pu.hug)}px`, "none", false, bang); }
+      report.pillPaths++;
+      return d2(`${fold(bx, pu.hug)} / ${fold(by, pu.hug)}`, pillShape(tall.px), true, bang);
+    }
+    report.pillLoose++;
+    const bx = `min(calc(${tall.expr} / 2 * ${num(capsule.scale)}), 50%)`, by = `min(calc(${tall.expr} / 2 * ${num(capsule.rise)}), 50%)`;
+    return d2(`calc(${bx} * ${num(pu.hug)}) / calc(${by} * ${num(pu.hug)})`, shapeCss(cornerTerms(bx, by, num(pu.m), num(pu.p))), true, bang);
+  };
+
+  const flat = new Set();
+  for (const r of rules) {
+    if (r.file !== path.basename(G2_DESIGN) || r.ctx.length || !r.decls.has("box-shadow") || outerShadow(r.decls.get("box-shadow"), definitions)) continue;
+    for (const s of r.selectors) if (s.startsWith(G2_PREFIX + " ")) for (const a of aliases(s)) flat.add(a);
+  }
+  const t1 = [], t2 = [], x2 = [];
+  const cut = new Set();
+  const emit = (target, ctx, selectors, body) => { target.push({ ctx, selectors, body }); if (target === t2 && /--g2-k: (?!initial)/.test(body)) for (const sel of selectors) cut.add(sel); };
+  const missing = new Set();
+  const stated = (s) => [...new Set([s, ...aliases(s)])].some((name) => (sized.get(name) || []).some((rec) => tallest(rec.h, rec.n)));
+  const pillRules = (r, selectors, bang, source = null) => {
+    const groups = new Map();
+    const plain = [];
+    for (const s of selectors) {
+      const key = r.ctx.join(" ");
+      const tall = tallest(lengthOf(r, ["height", "block-size"]) ?? lookup(s, "h", key), lengthOf(r, ["min-height", "min-block-size"]) ?? lookup(s, "n", key));
+      if (!tall) { if (!recut.has(s) && !stated(s)) missing.add(s); else if (source !== null) plain.push(s); continue; }
+      const id = JSON.stringify(tall);
+      if (!groups.has(id)) groups.set(id, { tall, list: [] });
+      groups.get(id).list.push(s);
+    }
+    if (plain.length) { emit(t2, r.ctx, plain, d2(source, "none", false, bang)); report.pillPlain += plain.length; }
+    for (const { tall, list } of groups.values()) emit(t2, r.ctx, list, pillBody(tall, bang));
+    if (r.ctx.length) return;
+    const elsewhere = new Map();
+    for (const s of selectors) for (const name of new Set([s, ...aliases(s)])) for (const rec of sized.get(name) || []) if (rec.key !== "" && !elsewhere.has(rec.key + "\n" + s)) elsewhere.set(rec.key + "\n" + s, { s, rec });
+    for (const { s, rec } of elsewhere.values()) {
+      const tall = tallest(lookup(s, "h", rec.key), lookup(s, "n", rec.key));
+      if (tall) emit(t2, rec.ctx, [s], pillBody(tall, bang));
+    }
+  };
+
   for (const r of rules) {
     if (r.ctx.some((c) => OLD_TIER.test(c))) { if (r.decls.has("border-radius")) report.skipped.push(r.selectors.join(", ")); continue; }
     const sels = r.selectors;
+    let capped = [];
     if (r.decls.has("border-radius")) {
       const v = radiusOf(r.decls.get("border-radius"));
-      if (direct) {
-        const source = important(r.decls.get("border-radius"))[0];
-        if (v.kind === "pill") {
-          const round = sels.filter((s) => roundSelectors.has(s)), pill = sels.filter((s) => !roundSelectors.has(s));
-          if (round.length) emit(tier1, r.ctx, round, d1("round", source, v.bang));
-          if (pill.length) emit(tier1, r.ctx, pill, d1(`superellipse(${num(pillRole.k)})`, `${num(999 * pillRole.scale)}px / ${num(999 * pillRole.rise)}px`, v.bang));
-        } else if (v.kind === "round") emit(tier1, r.ctx, sels, d1("round", source, v.bang));
-        else if (v.kind === "corner") emit(tier1, r.ctx, sels, d1(`superellipse(${num(corner.k)})`, scaled1(v.value), v.bang));
-        else if (v.kind === "zero") emit(tier1, r.ctx, sels, d1("round", "0px", v.bang));
-        else if (v.kind === "inherit") emit(tier1, r.ctx, sels, d1(source, source, v.bang));
-        else if (v.kind === "own") emit(tier1, r.ctx, sels, d1("round", source, v.bang));
-      }
-      const set = (q, value, on) => `--g2-r: ${value}${v.bang}; --g2-q: ${q}${v.bang}; --g2-t: ${on ? "" : "initial"}${v.bang};`;
+      const source = important(r.decls.get("border-radius"))[0];
       if (v.kind === "pill") {
         const round = sels.filter((s) => roundSelectors.has(s)), pill = sels.filter((s) => !roundSelectors.has(s));
-        keyed(sels);
-        if (round.length) { emit(stream, r.ctx, round, set(G2_ROUND.index, "999px", false)); report.round += round.length; }
-        if (pill.length) { emit(stream, r.ctx, pill, set(G2_ROLES.pill.index, "999px", clipPills)); report.pill += pill.length; }
-      } else if (v.kind === "round") { keyed(sels); emit(stream, r.ctx, sels, set(G2_ROUND.index, v.value, false)); report.round += sels.length; }
+        if (round.length) { emit(t1, r.ctx, round, d1("round", source, v.bang)); emit(t2, r.ctx, round, d2(source, "none", false, v.bang)); report.round += round.length; }
+        if (pill.length) {
+          emit(t1, r.ctx, pill, d1(`superellipse(${num(capsule.k)})`, `${n4(999 * capsule.scale)}px / ${n4(999 * capsule.rise)}px`, v.bang));
+          pillRules(r, pill, v.bang, source);
+          capped = pill;
+          report.pill += pill.length;
+        }
+      } else if (v.kind === "round") { emit(t1, r.ctx, sels, d1("round", source, v.bang)); emit(t2, r.ctx, sels, d2(source, "none", false, v.bang)); report.round += sels.length; }
       else if (v.kind === "corner") {
-        const px = floorAt === null ? known(v.value, false) : known(v.value, true);
-        const arc = px !== null && px < floor;
-        keyed(sels);
-        emit(stream, r.ctx, sels, set(corner.index, v.value, !arc));
+        emit(t1, r.ctx, sels, d1(`superellipse(${num(corner.k)})`, scaled(v.value), v.bang));
+        const px = known(v.value);
+        if (px === null) { const box = boxOf(v.value); emit(t2, r.ctx, sels, d2(`calc(${box} * ${num(cu.hug)})`, shapeCss(cornerTerms(box, box, num(cu.m), num(cu.p))), true, v.bang)); report.loose += sels.length; }
+        else if (px < floor) {
+          const own = lengthOf(r, ["height", "block-size"]);
+          const groups = new Map();
+          for (const s of sels) {
+            const stated = tight.find((t) => t.selector === s);
+            const tall = stated ? known(stated.height) : own === null ? null : known(own);
+            const box = tall !== null && tall > 0 ? Math.min(px * corner.scale, tall / 2) : px * corner.scale;
+            if (box < px * corner.scale) report.tight++;
+            const arc = `${n4(box * cu.hug)}px`;
+            if (!groups.has(arc)) groups.set(arc, []);
+            groups.get(arc).push(s);
+          }
+          for (const [arc, list] of groups) emit(t2, r.ctx, list, d2(arc, "none", false, v.bang));
+          report.arcs += sels.length;
+        }
+        else { emit(t2, r.ctx, sels, d2(fold(px * corner.scale, cu.hug), cornerShape(px), true, v.bang)); report.paths += sels.length; }
         report.radius += sels.length;
-        if (arc) report.arcs += sels.length;
-      }
-      else if (v.kind === "zero") { emit(stream, r.ctx, sels, set(corner.index, "0px", false)); report.zero += sels.length; }
-      else if (v.kind === "inherit") { keyed(sels); emit(stream, r.ctx, sels, `--g2-r: inherit${v.bang}; --g2-q: inherit${v.bang}; --g2-t: inherit${v.bang}; --g2-h: inherit${v.bang}; --g2-n: inherit${v.bang};`); report.inherit += sels.length; }
+      } else if (v.kind === "zero") { emit(t1, r.ctx, sels, d1("round", "0px", v.bang)); emit(t2, r.ctx, sels, d2("0px", "none", false, v.bang)); report.zero += sels.length; }
+      else if (v.kind === "inherit") { emit(t1, r.ctx, sels, d1(source, source, v.bang)); emit(t2, r.ctx, sels, d2(source, "none", false, v.bang)); report.inherit += sels.length; }
       else if (v.kind === "corners") {
-        emit(stream, r.ctx, sels, set(corner.index, "0px", false));
-        const scaled = v.corners.map((c) => (ZERO_VALUE.test(c) ? "0px" : `calc(${c} * ${num(corner.scale)})`));
-        emit(tier1, r.ctx, sels, direct ? d1(`superellipse(${num(corner.k)})`, scaled.join(" "), v.bang) : `corner-shape: superellipse(${num(corner.k)}) !important; border-radius: ${scaled.join(" ")} !important;`);
-        const terms = scaled.map((c) => (c === "0px" ? cornerTerms("0px", "0px", num(cu.m), num(cu.p)) : cornerTerms(`min(${c}, 50%)`, `min(${c}, 50%)`, num(cu.m), num(cu.p))));
-        const hug = scaled.map((c) => (c === "0px" ? "0px" : `calc(min(${c}, 50%) * ${num(cu.hug)})`));
-        emit(tier2, r.ctx, sels, `border-radius: ${hug.join(" ")} !important; clip-path: ${shapeCss(terms)} !important;`);
+        const wide = v.corners.map((c) => (ZERO_VALUE.test(c) ? "0px" : scaled(c)));
+        emit(t1, r.ctx, sels, d1(`superellipse(${num(corner.k)})`, wide.join(" "), v.bang));
+        const sizes = v.corners.map((c) => (ZERO_VALUE.test(c) ? 0 : known(c)));
+        if (sizes.every((px) => px !== null && px < floor)) {
+          emit(t2, r.ctx, sels, d2(sizes.map((px) => (px === 0 ? "0px" : `${n4(px * corner.scale * cu.hug)}px`)).join(" "), "none", false, v.bang));
+          report.cornerArcs += sels.length;
+        } else {
+          const terms = v.corners.map((c) => { if (ZERO_VALUE.test(c)) return cornerTerms("0px", "0px", num(cu.m), num(cu.p)); const px = known(c); return px === null ? cornerTerms(boxOf(c), boxOf(c), num(cu.m), num(cu.p)) : folded(px * corner.scale, px * corner.rise, cu); });
+          const hug = v.corners.map((c) => { if (ZERO_VALUE.test(c)) return "0px"; const px = known(c); return px === null ? `calc(${boxOf(c)} * ${num(cu.hug)})` : fold(px * corner.scale, cu.hug); });
+          emit(t2, r.ctx, sels, d2(hug.join(" "), shapeCss(terms), true, v.bang));
+        }
         report.corners += sels.length;
-      } else { emit(stream, r.ctx, sels, set(corner.index, "0px", false)); if (!direct) emit(tier1, r.ctx, sels, `border-radius: ${important(r.decls.get("border-radius"))[0]} !important;`); emit(tier2, r.ctx, sels, `border-radius: ${important(r.decls.get("border-radius"))[0]} !important;`); report.own += sels.length; }
+      } else { emit(t1, r.ctx, sels, d1("round", source, v.bang)); emit(t2, r.ctx, sels, d2(source, "none", false, v.bang)); report.own += sels.length; }
     }
-    const pills = sels.filter((s) => aliases(s).some((a) => pillSelectors.has(a) && !roundSelectors.has(a)));
-    if (pills.length) {
-      const parts = [];
-      for (const [prop, name] of [["height", "--g2-h"], ["block-size", "--g2-h"], ["min-height", "--g2-n"], ["min-block-size", "--g2-n"]]) {
-        if (!r.decls.has(prop)) continue;
-        const [value, bang] = important(r.decls.get(prop));
-        if (LENGTH.test(value)) parts.push(`${name}: ${value}${bang};`);
-        else if (/^(?:auto|0)$/.test(value)) parts.push(`${name}: 0px${bang};`);
-      }
-      if (parts.length) { emit(stream, r.ctx, pills, parts.join(" ")); report.heights += pills.length; for (const s of pills) for (const a of aliases(s)) measured.add(a); }
+    const still = (a) => pillSelectors.has(a) && !roundSelectors.has(a) && !(r.file === path.basename(G2_DESIGN) && recut.has(a));
+    const recuts = r.decls.has("border-radius") && radiusOf(r.decls.get("border-radius")).kind !== "pill";
+    const tall = recuts ? [] : sels.filter((s) => aliases(s).some(still) && !capped.includes(s));
+    if (tall.length && (lengthOf(r, ["height", "block-size"]) !== null || lengthOf(r, ["min-height", "min-block-size"]) !== null)) {
+      const narrowed = tall.map((s) => {
+        if (!s.startsWith(G2_PREFIX + " ")) return s;
+        const kept = aliases(s).filter(still);
+        return kept.length === aliases(s).length ? s : `${G2_PREFIX} :is(${kept.join(", ")})`;
+      });
+      pillRules(r, narrowed, "");
+      report.heights += tall.length;
     }
     const reach = sels.filter((s) => /::(?:before|after)$/.test(s));
     if (reach.length && OUTSIDE.some((prop) => r.decls.has(prop) && reaches(prop, r.decls.get(prop)))) {
       const hosts = [...new Set(reach.map((s) => s.replace(/::(?:before|after)$/, "")))].filter((s) => s && !/[\s>+~]$/.test(s));
-      if (hosts.length) { emit(stream, r.ctx, hosts, "--g2-t: initial !important;"); report.reach += hosts.length; for (const h of hosts) report.unclipped.add(h); }
+      if (hosts.length) { emit(x2, r.ctx, hosts, "--g2-k: initial !important; --g2-f: initial !important;"); report.reach += hosts.length; for (const h of hosts) report.unclipped.add(h); }
+    }
+    if (r.decls.has("box-shadow") && outerShadow(r.decls.get("box-shadow"), definitions)) {
+      const lifted = sels.filter((s) => r.file === path.basename(G2_DESIGN) || !flat.has(s.replace(/^\.flows-body\s+/, "")));
+      if (lifted.length) emit(x2, r.ctx, lifted, "--g2-k: initial !important; --g2-f: initial !important;");
+      report.lifted += lifted.length;
+      for (const s of lifted) report.unclipped.add(s);
     }
     if (r.decls.has("clip-path")) {
-      const [value, bang] = important(r.decls.get("clip-path"));
-      emit(stream, r.ctx, sels, `--g2-c: ${value === "none" ? "initial" : value}${bang};`);
+      const [value] = important(r.decls.get("clip-path"));
+      if (value === "none") throw new Error(`build-flows-glass: ${r.file}: ${sels.join(", ")} clears a clip path, which the path tier cannot tell from one it must keep`);
+      emit(x2, r.ctx, sels, `clip-path: ${value} !important;`);
       report.clips += sels.length;
     }
     if (r.decls.has("outline-offset")) {
       const [value, bang] = important(r.decls.get("outline-offset"));
       if (!ZERO_VALUE.test(value) && !LENGTH.test(value)) throw new Error(`build-flows-glass: ${r.file}: an outline-offset the mirror cannot read as a length: ${sels.join(", ")} { outline-offset: ${value} }`);
-      emit(stream, r.ctx, sels, `--g2-o: ${ZERO_VALUE.test(value) ? "0px" : value}${bang};`);
+      emit(t2, r.ctx, sels, `--g2-o: ${ZERO_VALUE.test(value) ? "0px" : value}${bang};`);
       report.rings += sels.length;
     }
   }
-  for (const h of heights) emit(stream, h.ctx || [], [h.selector], [h.height ? `--g2-h: ${h.height};` : "", h.min ? `--g2-n: ${h.min};` : ""].filter(Boolean).join(" "));
-  for (const s of ownClip) emit(stream, [], [s], "--g2-t: initial !important;");
-  report.unmeasured = report.pillSelectors.filter((s) => !measured.has(s));
+  for (const entry of heights) {
+    const key = (entry.ctx || []).join(" ");
+    const tall = tallest(entry.height || lookup(entry.selector, "h", key), entry.min || lookup(entry.selector, "n", key));
+    if (tall) emit(t2, entry.ctx || [], [entry.selector], pillBody(tall, ""));
+  }
+  for (const s of ownClip) emit(x2, [], [s], "--g2-k: initial !important; --g2-f: initial !important;");
+  report.unmeasured = [...missing].sort();
   report.unclipped = [...report.unclipped].sort();
-  report.keys = [...keys].sort();
+  report.shapes = [...shapes.keys()];
+  report.cut = [...cut].sort();
 
-  const print = (list, indent) => {
+  const print = (list, indent, place) => {
     const lines = [];
     let open = [];
     const pad = () => indent + "  ".repeat(open.length);
@@ -388,64 +486,33 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
       while (same < open.length && same < item.ctx.length && open[same] === item.ctx[same]) same++;
       while (open.length > same) { open = open.slice(0, -1); lines.push(pad() + "}"); }
       while (open.length < item.ctx.length) { lines.push(pad() + item.ctx[open.length] + " {"); open = [...open, item.ctx[open.length]]; }
-      lines.push(pad() + item.selectors.map(nestSelector).join(", ") + " { " + item.body + " }");
+      lines.push(pad() + item.selectors.map(place).join(", ") + " { " + item.body + " }");
     }
     while (open.length) { open = open.slice(0, -1); lines.push(pad() + "}"); }
     return lines;
   };
 
-  const K = poly(t.k), S = poly(t.scale), V = poly(t.rise), M = poly(t.m), P = poly(t.p), HUG = poly(t.hug);
-  const PILL = poly([0, 2, -1]);
-  const rounded = report.keys.join(", ");
-  const shape = shapeCss(cornerTerms("var(--g2-x)", "var(--g2-y)", "var(--g2-m)", "var(--g2-p)"));
   const css = [
-    '@property --g2-r { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }',
-    '@property --g2-q { syntax: "<number>"; inherits: false; initial-value: 0; }',
-    '@property --g2-h { syntax: "<length>"; inherits: false; initial-value: 0px; }',
-    '@property --g2-n { syntax: "<length>"; inherits: false; initial-value: 0px; }',
-    '@property --g2-t { syntax: "*"; inherits: false; }',
-    '@property --g2-c { syntax: "*"; inherits: false; }',
-    '@property --g2-s { syntax: "*"; inherits: false; }',
-    '@property --g2-o { syntax: "<length>"; inherits: false; initial-value: 0px; }',
+    '@property --g2-k { syntax: "*"; inherits: false; }',
     '@property --g2-f { syntax: "*"; inherits: false; }',
-    '@property --g2-b { syntax: "*"; inherits: false; }',
-    '@property --g2-e { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }',
-    '@property --g2-x { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }',
-    '@property --g2-y { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }',
-    '@property --g2-m { syntax: "<number>"; inherits: false; initial-value: 0; }',
-    '@property --g2-p { syntax: "<number>"; inherits: false; initial-value: 0; }',
-    "",
-    ...(gate ? [`@supports ${G2_TIER2} {`] : []),
-    `${G2_PREFIX} {`,
-    ...print(stream, "  "),
-    "}",
-    ...(gate ? ["}"] : []),
+    '@property --g2-o { syntax: "<length>"; inherits: false; initial-value: 0px; }',
     "",
     `@supports ${G2_TIER1} {`,
-    ...(direct ? [] : [
-    `  ${G2_SCOPE} {`,
-    `    ${rounded} { corner-shape: superellipse(${K}) !important; border-radius: calc(var(--g2-r) * ${S}) / calc(var(--g2-r) * ${V}) !important; }`,
-    "  }"]),
-    ...(tier1.length ? [`  ${G2_PREFIX} {`, ...print(tier1, "    "), "  }"] : []),
+    `  ${G2_PREFIX} {`,
+    ...print(t1, "    ", nestSelector),
+    "  }",
     "}",
     "",
     `@supports ${G2_TIER2} {`,
+    `  ${G2_PREFIX} {`,
+    `    ${[...shapes].map(([name, text]) => `${name}: ${text};`).join(" ")}`,
+    ...print(t2, "    ", nestSelector),
+    ...print(x2, "    ", nestSelector),
+    "  }",
     `  ${G2_SCOPE} {`,
-    `    ${rounded} {`,
-    `      --g2-e: var(--g2-t) min(var(--g2-r), calc(max(var(--g2-h), var(--g2-n)) / 2 + (1 - ${PILL}) * 99999px));`,
-    `      --g2-x: var(--g2-t) min(calc(var(--g2-e) * ${S}), 50%);`,
-    `      --g2-y: var(--g2-t) min(calc(var(--g2-e) * ${V}), 50%);`,
-    `      --g2-m: var(--g2-t) ${M};`,
-    `      --g2-p: var(--g2-t) ${P};`,
-    `      --g2-s: var(--g2-t) ${shape};`,
-    `      --g2-b: var(--g2-t) calc(var(--g2-x) * ${HUG}) / calc(var(--g2-y) * ${HUG});`,
-    "      --g2-f: var(--g2-t) -2px;",
-    "      border-radius: var(--g2-b, var(--g2-r)) !important;",
-    "      clip-path: var(--g2-c, var(--g2-s, none)) !important;",
-    "    }",
+    `    ${report.cut.map(scopeSelector).join(", ")} { clip-path: var(--g2-k); }`,
     "    :focus-visible { outline-offset: var(--g2-f, var(--g2-o)) !important; }",
     "  }",
-    ...(tier2.length ? [`  ${G2_PREFIX} {`, ...print(tier2, "    "), "  }"] : []),
     "}",
     "",
   ].join("\n");
@@ -902,7 +969,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(`${G2_OUT} is current (${css.length} bytes); ${made.map(([file, text]) => `${file} is current (${text.length} bytes)`).join("; ")}`);
   } else {
     writeFileSync(path.join(ROOT, G2_OUT), css);
-    console.log(`${G2_OUT}: ${css.length} bytes${before === css ? ", unchanged" : ""}; ${report.radius} corner (${report.arcs} under the path floor), ${report.pill} pill, ${report.round} round, ${report.zero} zero, ${report.inherit} inherit, ${report.corners} four-corner and ${report.own} own selectors mirrored from ${report.files.length} sheets; ${report.heights} pill heights; ${report.clips} clip paths and ${report.rings} focus ring offsets kept; ${report.keys.filter((k) => k.startsWith(".")).length} class keys and ${report.keys.filter((k) => !k.startsWith(".")).length} whole selectors under the tier rule; ${report.reach} hosts of a part that reaches outside left unclipped`);
+    console.log(`${G2_OUT}: ${css.length} bytes${before === css ? ", unchanged" : ""}; ${report.radius} corner (${report.paths} on the path, ${report.arcs} on the hugging arc under ${report.floor.toFixed(2)} px, ${report.loose} with a radius only the page knows), ${report.pill} pill (${report.pillPaths} rules on the path, ${report.pillArcs} on the arc under ${report.pillFloor.toFixed(1)} px of height, ${report.pillLoose} with a height only the page knows, ${report.pillPlain} with none stated), ${report.round} round, ${report.zero} zero, ${report.inherit} inherit, ${report.corners} four-corner and ${report.own} own selectors mirrored from ${report.files.length} sheets; ${report.shapes.length} path shapes; ${report.clips} clip paths and ${report.rings} focus ring offsets kept; ${report.reach} hosts of a part that reaches outside and ${report.lifted} selectors with an outer shadow left unclipped`);
     for (const [file, text] of made) {
       const kept = read(file);
       const same = kept !== null && pixelsOf(kept) === pixelsOf(text);

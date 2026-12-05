@@ -85,6 +85,17 @@ export const collect = ({ owner, exempt = [] }) => {
   const zero = (r) => r.every((v) => /^0(?:px|%)?(?: 0(?:px|%)?)?$/.test(v));
   const shapeOf = (s) => s.getPropertyValue("corner-shape") || s.cornerShape || "";
   const items = [];
+  const pathed = (node) => /^shape\(/.test(getComputedStyle(node).clipPath);
+  const covered = (el, pseudo, width, height) => {
+    const mine = el.getBoundingClientRect();
+    if (pseudo && !(Math.abs(width - mine.width) <= 0.5 && Math.abs(height - mine.height) <= 0.5)) return false;
+    for (let up = pseudo ? el : el.parentElement; up && up !== document.body; up = up.parentElement) {
+      const box = up.getBoundingClientRect();
+      if (Math.abs(box.left - mine.left) > 0.5 || Math.abs(box.top - mine.top) > 0.5 || Math.abs(box.width - mine.width) > 0.5 || Math.abs(box.height - mine.height) > 0.5) return false;
+      if (pathed(up)) return true;
+    }
+    return false;
+  };
   for (const el of document.body.querySelectorAll("*")) {
     if (el.closest("svg") && el.tagName.toLowerCase() !== "svg") continue;
     if (!el.getClientRects().length || el.closest("[inert]")) continue;
@@ -96,16 +107,27 @@ export const collect = ({ owner, exempt = [] }) => {
       const box = pseudo ? { width: parseFloat(s.width) || 0, height: parseFloat(s.height) || 0 } : el.getBoundingClientRect();
       const width = pseudo ? box.width + (s.boxSizing === "border-box" ? 0 : (parseFloat(s.paddingLeft) || 0) + (parseFloat(s.paddingRight) || 0) + (parseFloat(s.borderLeftWidth) || 0) + (parseFloat(s.borderRightWidth) || 0)) : el.offsetWidth || box.width;
       const height = pseudo ? box.height + (s.boxSizing === "border-box" ? 0 : (parseFloat(s.paddingTop) || 0) + (parseFloat(s.paddingBottom) || 0) + (parseFloat(s.borderTopWidth) || 0) + (parseFloat(s.borderBottomWidth) || 0)) : el.offsetHeight || box.height;
-      items.push({ el, pseudo, exempt: Boolean(spared) && el.matches(spared), on: radii(s), shape: shapeOf(s), clip: s.clipPath, q: s.getPropertyValue("--g2-q").trim(), r: s.getPropertyValue("--g2-r").trim(), own: s.getPropertyValue("--g2-c").trim(), w: width, h: height, paints: s.backgroundColor !== "rgba(0, 0, 0, 0)" || s.backgroundImage !== "none" || s.boxShadow !== "none" || parseFloat(s.borderTopWidth) > 0 || s.backdropFilter !== "none" || /hidden|clip|auto|scroll/.test(s.overflowX + s.overflowY) });
+      items.push({ el, pseudo, exempt: Boolean(spared) && el.matches(spared), covered: covered(el, pseudo, width, height), on: radii(s), shape: shapeOf(s), clip: s.clipPath, w: width, h: height, paints: s.backgroundColor !== "rgba(0, 0, 0, 0)" || s.backgroundImage !== "none" || s.boxShadow !== "none" || parseFloat(s.borderTopWidth) > 0 || s.backdropFilter !== "none" || /hidden|clip|auto|scroll/.test(s.overflowX + s.overflowY) });
     }
   }
+  const hush = () => {
+    const cut = [];
+    for (const sheet of document.styleSheets) {
+      let rules;
+      try { rules = sheet.cssRules; } catch { continue; }
+      for (let i = rules.length - 1; i >= 0; i--) if (rules[i].constructor.name === "CSSSupportsRule" && /corner-shape/.test(rules[i].conditionText) && !/g2-off/.test(rules[i].conditionText) && sheet.ownerNode !== link) { cut.push({ sheet, i, text: rules[i].cssText }); sheet.deleteRule(i); }
+    }
+    return () => { for (const c of cut.reverse()) c.sheet.insertRule(c.text, c.i); };
+  };
   if (link) link.sheet.disabled = true;
+  const restore = hush();
   for (const it of items) {
     const s = it.pseudo ? getComputedStyle(it.el, it.pseudo) : getComputedStyle(it.el);
     it.base = radii(s);
     it.baseShape = shapeOf(s);
     it.baseClip = s.clipPath;
   }
+  restore();
   if (link) link.sheet.disabled = false;
   const seen = new Map();
   const out = [];
@@ -114,10 +136,9 @@ export const collect = ({ owner, exempt = [] }) => {
     if (zero(it.on) && zero(it.base)) continue;
     rounded++;
     const name = it.el.tagName.toLowerCase() + (it.el.id ? "#" + it.el.id : "") + [...it.el.classList].map((c) => "." + c).join("") + it.pseudo;
-    const key = [name, it.on.join("|"), it.base.join("|"), it.shape, it.q, Math.round(it.w), Math.round(it.h), it.clip.length].join("§");
+    const key = [name, it.on.join("|"), it.base.join("|"), it.shape, Math.round(it.w), Math.round(it.h), it.clip.length].join("§");
     if (seen.has(key)) { seen.get(key).n++; continue; }
-    if (/^0(?:px|%)?(?: 0(?:px|%)?)?$/.test(it.base[0]) && it.base.every((b) => b === it.base[0]) && it.on.every((o) => /min\(0px, 50%\)/.test(o))) continue;
-    const rec = { name, pseudo: it.pseudo, exempt: it.exempt, on: it.on, base: it.base, shape: it.shape, baseShape: it.baseShape, clip: it.clip, baseClip: it.baseClip, q: it.q, r: it.r, own: it.own, w: it.w, h: it.h, paints: it.paints, n: 1 };
+    const rec = { name, pseudo: it.pseudo, exempt: it.exempt, covered: it.covered, on: it.on, base: it.base, shape: it.shape, baseShape: it.baseShape, clip: it.clip, baseClip: it.baseClip, w: it.w, h: it.h, paints: it.paints, n: 1 };
     seen.set(key, rec);
     out.push(rec);
   }
@@ -136,47 +157,57 @@ const parseRadius = (text, w, h) => {
 };
 const px = (len, size) => (len.unit === "%" ? len.v / 100 * size : len.v);
 const CORNER_NAMES = ["top left", "top right", "bottom right", "bottom left"];
-const role = (q) => G.G2_INDEXED[Number(q)] || null;
-const pill0 = (r) => r === G.G2_ROLES.pill;
 const shapeName = (k) => (k === 1 ? /^(?:round|superellipse\(1\))$/ : new RegExp("^superellipse\\(" + String(k).replace(".", "\\.") + "\\)$"));
 
 export const OWN_CLIP = Object.freeze([/\.orc-pill\b/]);
+export const CAPSULE_FROM = 99;
+
+export function arcDistance(n, box, arc, samples = 96) {
+  const reach = Math.max(box[0], box[1], arc[0], arc[1]) + 1;
+  const quarter = (i) => (Math.PI / 2) * (i / samples);
+  const curve = (at) => { const pts = [[0, reach]]; for (let i = 0; i <= samples; i++) pts.push(at(quarter(i))); pts.push([reach, 0]); return pts; };
+  const a = curve((t) => { const q = G.superellipsePoint(n, t, box[0], box[1]); return [q[0], q[1]]; }).sort((p, q) => p[0] - q[0]);
+  const b = curve((t) => [arc[0] * (1 - Math.cos(t)), arc[1] * (1 - Math.sin(t))]).sort((p, q) => p[0] - q[0]);
+  const toSegment = (p, u, v) => { const dx = v[0] - u[0], dy = v[1] - u[1]; const len = dx * dx + dy * dy; const t = len ? Math.max(0, Math.min(1, ((p[0] - u[0]) * dx + (p[1] - u[1]) * dy) / len)) : 0; return Math.hypot(p[0] - u[0] - t * dx, p[1] - u[1] - t * dy); };
+  const oneWay = (from, to) => { let worst = 0; for (const p of from) { let best = Infinity; for (let i = 1; i < to.length; i++) best = Math.min(best, toSegment(p, to[i - 1], to[i])); worst = Math.max(worst, best); } return worst; };
+  return Math.max(oneWay(a, b), oneWay(b, a));
+}
+
+export const ARC_LINE = 0.5;
+export const NARROW_LINE = 0.75;
+
+export function roleOf(rec, base) {
+  const full = (b) => (b[0].unit === "%" ? b[0].v >= 50 && b[1].v >= 50 : px(b[0], rec.w) >= rec.w / 2 - 0.5 && px(b[1], rec.h) >= rec.h / 2 - 0.5);
+  const uniform = base.every((b) => b[0].v === base[0][0].v && b[1].v === base[0][1].v && b[0].unit === base[0][0].unit) && base[0][0].v === base[0][1].v;
+  const square = Math.abs(rec.w - rec.h) <= 1;
+  const capsule = uniform && base[0][0].unit === "px" && base[0][0].v >= CAPSULE_FROM;
+  if (base.every(full) && (base[0][0].unit === "%" || (square && (capsule || rec.w > 4)))) return { name: "round", uniform, role: G.G2_ROUND };
+  if (capsule) return { name: "pill", uniform, role: G.G2_ROLES.pill };
+  return { name: "corner", uniform, role: G.G2_ROLES.pane };
+}
 
 export function judge(rec, tier) {
   const problems = [];
   const say = (text) => problems.push(`${rec.name} (${Math.round(rec.w)}x${Math.round(rec.h)}): ${text}`);
   const base = rec.base.map((t) => parseRadius(t, rec.w, rec.h)), on = rec.on.map((t) => parseRadius(t, rec.w, rec.h));
   if (base.some((b) => !b) || on.some((b) => !b)) { say(`a radius this suite cannot read (${rec.base.join(" | ")} to ${rec.on.join(" | ")})`); return problems; }
-  const mirrored = parseRadius(rec.r || "0px", rec.w, rec.h);
   const baseZero = base.every((b) => b[0].v === 0 || b[1].v === 0);
   const onZero = on.every((b) => Math.abs(b[0].v) < 1e-9 || Math.abs(b[1].v) < 1e-9);
   if (baseZero) { if (!onZero) say(`THE SHEET ROUNDED A CORNER THE DESIGN LEFT SQUARE (${rec.on[0]})`); return problems; }
-  const r = role(rec.q);
-  if (!r) { say(`no role index (${rec.q})`); return problems; }
-  const uniform = base.every((b) => b[0].v === base[0][0].v && b[1].v === base[0][1].v && b[0].unit === base[0][0].unit) && base[0][0].v === base[0][1].v;
-  const full = (b) => (b[0].unit === "%" ? b[0].v >= 50 && b[1].v >= 50 : px(b[0], rec.w) >= rec.w / 2 - 0.5 && px(b[1], rec.h) >= rec.h / 2 - 0.5);
-  if (r === G.G2_ROUND) {
-    if (on.some((o, i) => Math.abs(px(o[0], rec.w) - Math.min(px(base[i][0], rec.w), rec.w / 2)) > 0.05 && Math.abs(px(o[0], rec.w) - px(base[i][0], rec.w)) > 0.05)) say(`a full circle whose radius the sheet changed (${rec.base[0]} to ${rec.on[0]})`);
-    if (!base.every(full)) say(`marked round and not fully rounded (${rec.base[0]})`);
-    else if (base[0][0].unit !== "%" && Math.abs(rec.w - rec.h) > 1) say("A CAPSULE LEFT WITH SEMICIRCULAR CAPS: it is marked as a full circle and is not square");
-    if (tier === 1 && !shapeName(1).test(rec.shape)) say(`a full circle with corner-shape ${rec.shape}`);
+  const { name, uniform, role: r } = roleOf(rec, base);
+  const clipped = /^shape\(/.test(rec.clip);
+  if (name === "round") {
+    const kept = on.every((o, i) => Math.abs(px(o[0], rec.w) - px(base[i][0], rec.w)) <= 0.05 || Math.abs(px(o[0], rec.w) - Math.min(px(base[i][0], rec.w), rec.w / 2)) <= 0.05);
+    if (tier === 1 && !shapeName(1).test(rec.shape)) say(`A FULL CIRCLE THE SHEET TURNED INTO A SUPERELLIPSE: it is ${base[0][0].unit === "%" ? "rounded " + rec.base[0] : "square and fully rounded"}, and its corner-shape is ${rec.shape}`);
+    else if (!kept) say(`A FULL CIRCLE THE SHEET TURNED INTO A SUPERELLIPSE: its radius went from ${rec.base[0]} to ${rec.on[0]}`);
+    if (tier === 2 && clipped) say("a full circle clipped to a path");
     return problems;
   }
-  if (!pill0(r) && mirrored && rec.r !== "0px") {
-    const m = px(mirrored[0], rec.w), b = px(base[0][0], rec.w);
-    if (Math.abs(m - b) > 0.02 && Math.abs(m * G.G2_ROLES.pane.scale - b) > 0.02) say(`THE MIRROR SAYS ${rec.r} AND THE DESIGN RADIUS IS ${rec.base[0]}`);
-  }
   const k = r.k, n = G.exponentOf(k), u = G.unitCorner(n);
-  const pill = r === G.G2_ROLES.pill;
-  if (uniform && base.every(full) && Math.abs(rec.w - rec.h) <= 1 && rec.w > 4) say(`A FULL CIRCLE THE SHEET TURNED INTO A SUPERELLIPSE: it is square, rounded ${rec.base[0]}, and its role index is ${rec.q}`);
-  if (pill && !(base[0][0].unit === "px" && base[0][0].v >= 99)) say(`marked a pill with a design radius of ${rec.base[0]}`);
-  const want = base.map((b) => {
-    if (pill) return [Math.min(rec.h / 2 * r.scale, rec.w / 2), rec.h / 2];
-    if (uniform && mirrored && rec.r !== "0px") return [px(mirrored[0], rec.w) * r.scale, px(mirrored[1], rec.h) * r.rise];
-    return [px(b[0], rec.w) * r.scale, px(b[1], rec.h) * r.rise];
-  });
+  const pill = name === "pill";
+  const want = base.map((b) => (pill ? [Math.min(rec.h / 2 * r.scale, rec.w / 2), rec.h / 2] : [px(b[0], rec.w) * r.scale, px(b[1], rec.h) * r.rise]));
   if (tier === 1) {
-    if (!shapeName(k).test(rec.shape)) say(`THE CORNER IS NOT THE REGISTERED SUPERELLIPSE: corner-shape ${rec.shape || "none"}, registered superellipse(${k})`);
+    if (!shapeName(k).test(rec.shape)) say(`THE CORNER IS NOT THE REGISTERED SUPERELLIPSE: corner-shape ${rec.shape || "none"}, registered superellipse(${k})${pill ? " for a capsule" : ""}`);
     on.forEach((o, i) => {
       if (pill) { if (!(o[0].unit === "px" && Math.abs(o[0].v - 999 * r.scale) < 0.01 && Math.abs(o[1].v - 999 * r.rise) < 0.01)) say(`the ${CORNER_NAMES[i]} cap is ${rec.on[i]}, registered ${999 * r.scale}px / ${999 * r.rise}px`); return; }
       const got = [px(o[0], rec.w), px(o[1], rec.h)];
@@ -184,34 +215,55 @@ export function judge(rec, tier) {
     });
     return problems;
   }
-  if (rec.own && rec.own !== "initial") {
-    if (!OWN_CLIP.some((re) => re.test(rec.name))) say(`clips itself with ${rec.own.slice(0, 40)} and is not on the stated exception list`);
+  if (rec.baseClip && rec.baseClip !== "none") {
+    if (!OWN_CLIP.some((re) => re.test(rec.name))) say(`clips itself with ${rec.baseClip.slice(0, 40)} and is not on the stated exception list`);
+    else if (rec.clip !== rec.baseClip) say(`its own clip path ${rec.baseClip.slice(0, 40)} was replaced`);
     return problems;
   }
-  if (rec.exempt && !/^shape\(/.test(rec.clip)) return problems;
-  if (!pill && uniform && mirrored && rec.r !== "0px" && px(mirrored[0], rec.w) < G.pathFloor(r) && !/^shape\(/.test(rec.clip)) {
-    on.forEach((o, i) => {
-      if (Math.abs(px(o[0], rec.w) - px(mirrored[0], rec.w)) > 0.05 || Math.abs(px(o[1], rec.h) - px(mirrored[1], rec.h)) > 0.05) say(`under the path floor the ${CORNER_NAMES[i]} corner keeps its design arc, and it is ${rec.on[i]} for a design radius of ${rec.r}`);
-    });
+  if ((rec.exempt || rec.covered) && !clipped) return problems;
+  const clamped = want.map(([x, y]) => [Math.min(x, rec.w / 2), Math.min(y, rec.h / 2)]);
+  const hugs = () => on.forEach((o, i) => {
+    const hug = [px(o[0], rec.w), px(o[1], rec.h)];
+    if (Math.abs(hug[0] - clamped[i][0] * u.hug) > 0.05 || Math.abs(hug[1] - clamped[i][1] * u.hug) > 0.05) say(`the ${CORNER_NAMES[i]} hugging arc is ${rec.on[i]}, not ${u.hug.toFixed(4)} of the corner box ${clamped[i].map((v) => v.toFixed(2)).join(" by ")}${pill ? " for a pill of this height" : ""}`);
+  });
+  if (!clipped) {
+    const size = pill ? rec.h / 2 : Math.max(...base.map((b) => px(b[0], rec.w)));
+    const floor = G.pathFloor(r);
+    if (!(size < floor + 1e-6)) { say(`TIER 2 DRAWS NO PATH FOR IT: clip-path ${rec.clip.slice(0, 40)}, and its ${pill ? "half height" : "design radius"} of ${size.toFixed(2)} px is not under the ${floor.toFixed(2)} px floor`); return problems; }
+    if (!uniform && !pill) {
+      on.forEach((o, i) => {
+        const mine = px(base[i][0], rec.w) * r.scale * u.hug;
+        if (Math.abs(px(o[0], rec.w) - mine) > 0.05 || Math.abs(px(o[1], rec.h) - mine) > 0.05) say(`the ${CORNER_NAMES[i]} hugging arc is ${rec.on[i]}, not ${u.hug.toFixed(4)} of the corner box of a ${rec.base[i]} radius`);
+      });
+      return problems;
+    }
+    const native = pill ? [999 * r.scale, 999 * r.rise] : [size * r.scale, size * r.rise];
+    const whole = pill ? [rec.h / 2 * r.scale * u.hug, rec.h / 2 * r.rise * u.hug] : [size * r.scale * u.hug, size * r.rise * u.hug];
+    const short = Math.min(whole[0], whole[1], rec.h / 2 * u.hug);
+    const held = pill ? whole : [short, short];
+    const got = [px(on[0][0], rec.w), px(on[0][1], rec.h)];
+    const near = (a, b) => Math.abs(a[0] - b[0]) <= 0.05 && Math.abs(a[1] - b[1]) <= 0.05;
+    if (!on.every((o) => near([px(o[0], rec.w), px(o[1], rec.h)], got))) say(`four corners that differ where the design radius is one (${rec.on.join(" | ")})`);
+    const between = (v, lo, hi) => v >= Math.min(lo, hi) - 0.05 && v <= Math.max(lo, hi) + 0.05;
+    if (!(between(got[0], held[0], whole[0]) && between(got[1], held[1], whole[1]))) say(`the hugging arc is ${rec.on[0]}, neither ${u.hug.toFixed(4)} of the corner box ${(whole[0] / u.hug).toFixed(2)} by ${(whole[1] / u.hug).toFixed(2)} nor of that box held to half the height${pill ? ", for a pill of this height" : ""}`);
+    const squeeze = (radii) => { const f = Math.min(1, rec.w / (2 * radii[0]), rec.h / (2 * radii[1])); return [radii[0] * f, radii[1] * f]; };
+    const gap = arcDistance(n, squeeze(native), squeeze(got));
+    rec.arcGap = gap;
+    const line = rec.w < rec.h * G.G2_ROLES.pill.scale ? NARROW_LINE : ARC_LINE;
+    if (gap > line) say(`LEFT ON ITS HUGGING ARC AND ${gap.toFixed(2)} PX FROM THE NATIVE OUTLINE OF A BOX THIS SIZE, over the ${line} px line: state its height or give it room`);
     return problems;
   }
-  if (!/^shape\(/.test(rec.clip)) { say(`TIER 2 DRAWS NO PATH FOR IT: clip-path ${rec.clip.slice(0, 40)}`); return problems; }
   let got;
   try { got = evalShape(rec.clip, { w: rec.w, h: rec.h }); } catch (error) { say("a clip path this suite cannot read: " + error.message); return problems; }
-  const clamped = want.map(([x, y]) => [Math.min(x, rec.w / 2), Math.min(y, rec.h / 2)]);
   const ideal = G.outline(rec.w, rec.h, clamped, n).filter((s) => s.kind === "C").flatMap((s) => s.points.slice(1));
   const points = got.curves.filter((c) => Math.hypot(c.to[0] - c.from[0], c.to[1] - c.from[1]) > 1e-9).flatMap((c) => [c.c1, c.c2, c.to]);
   if (points.length !== ideal.length) { say(`a path of ${got.curves.length} cubics`); return problems; }
   let worst = 0;
   points.forEach((pt, i) => { worst = Math.max(worst, Math.hypot(pt[0] - ideal[i][0], pt[1] - ideal[i][1])); });
   if (worst > 0.05) say(`THE TIER 2 PATH IS NOT THE REGISTERED ONE: a control point is ${worst.toFixed(2)} px from the leaf's for ${pill ? "a pill of this height" : "this radius"}`);
-  on.forEach((o, i) => {
-    const hug = [px(o[0], rec.w), px(o[1], rec.h)];
-    if (Math.abs(hug[0] - clamped[i][0] * u.hug) > 0.05 || Math.abs(hug[1] - clamped[i][1] * u.hug) > 0.05) say(`the ${CORNER_NAMES[i]} hugging arc is ${rec.on[i]}, not ${u.hug.toFixed(4)} of the corner box`);
-  });
+  hugs();
   const reach = Math.max(...clamped.flat());
   if (G.hugGap(n, 200).gap * reach > 0.5) say(`a corner box of ${reach.toFixed(1)} px, where the hugging arc that carries the rim leaves the path by more than 0.5 px`);
-  if (uniform === false && !pill && rec.r !== "0px") say("four corners that differ and a single mirrored radius");
   return problems;
 }
 
@@ -290,17 +342,27 @@ export const spill = () => {
   return out;
 };
 
-export const pick = ({ kind, exempt = [] }) => {
+export const pick = ({ kind, exempt = [], owner }) => {
   const spared = exempt.join(", ");
   const live = [...document.body.querySelectorAll("*")].filter((el) => el.getClientRects().length && !el.closest("svg") && !el.closest("[inert]") && getComputedStyle(el).visibility !== "hidden");
-  const q = (el) => getComputedStyle(el).getPropertyValue("--g2-q").trim();
-  const r = (el) => parseFloat(getComputedStyle(el).getPropertyValue("--g2-r")) || 0;
+  const link = document.querySelector(owner);
+  const cut = [];
+  for (const sheet of document.styleSheets) {
+    let rules;
+    try { rules = sheet.cssRules; } catch { continue; }
+    for (let i = rules.length - 1; i >= 0; i--) if (rules[i].constructor.name === "CSSSupportsRule" && /corner-shape/.test(rules[i].conditionText) && !/g2-off/.test(rules[i].conditionText) && sheet.ownerNode !== link) { cut.push({ sheet, i, text: rules[i].cssText }); sheet.deleteRule(i); }
+  }
+  if (link) link.sheet.disabled = true;
+  const base = new Map(live.map((el) => { const s = getComputedStyle(el); return [el, { r: s.borderTopLeftRadius, same: [s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].every((v) => v === s.borderTopLeftRadius), clip: s.clipPath }]; }));
+  if (link) link.sheet.disabled = false;
+  for (const c of cut.reverse()) c.sheet.insertRule(c.text, c.i);
+  const r = (el) => { const b = base.get(el); const m = /^([\d.]+)px$/.exec(b.r); return m && b.same ? Number(m[1]) : 0; };
   const whole = (el) => { const b = el.getBoundingClientRect(); return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; };
-  const free = (el) => !(spared && el.matches(spared)) && !getComputedStyle(el).getPropertyValue("--g2-c").trim();
+  const free = (el) => !(spared && el.matches(spared)) && base.get(el).clip === "none";
   const tests = {
-    pane: (el) => q(el) === "0" && r(el) >= 20 && el.offsetWidth > 250 && el.offsetHeight > 150,
-    button: (el) => /^(?:BUTTON|SUMMARY|A)$/.test(el.tagName) && q(el) === "0" && r(el) >= 6 && r(el) <= 12 && el.offsetWidth >= 44 && el.offsetHeight >= 24 && el.offsetHeight <= 60,
-    pill: (el) => q(el) === "1" && el.offsetWidth >= 1.6 * el.offsetHeight && el.offsetHeight >= 16,
+    pane: (el) => r(el) >= 20 && r(el) < 99 && el.offsetWidth > 250 && el.offsetHeight > 150,
+    button: (el) => /^(?:BUTTON|SUMMARY|A)$/.test(el.tagName) && r(el) >= 6 && r(el) <= 12 && el.offsetWidth >= 44 && el.offsetHeight >= 24 && el.offsetHeight <= 60,
+    pill: (el) => r(el) >= 99 && el.offsetWidth >= 1.6 * el.offsetHeight && el.offsetHeight >= 16,
   };
   const el = live.find((e) => tests[kind](e) && whole(e) && free(e));
   if (!el) return null;
@@ -308,13 +370,13 @@ export const pick = ({ kind, exempt = [] }) => {
   document.getElementById("g2Isolate")?.remove();
   const style = document.createElement("style");
   style.id = "g2Isolate";
-  style.textContent = "html, body { background: #000 !important; } body * { visibility: hidden !important; } [data-g2-target] { visibility: visible !important; background: #fff !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-color: #fff !important; outline: none !important; color: transparent !important; opacity: 1 !important; filter: none !important; transform: none !important; } [data-g2-target]::before, [data-g2-target]::after { display: none !important; }";
+  style.textContent = "html, body { background: #000 !important; } body * { visibility: hidden !important; } [data-g2-target] { visibility: visible !important; background: #fff !important; box-shadow: none !important; border-image: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-color: #fff !important; outline: none !important; color: transparent !important; opacity: 1 !important; filter: none !important; transform: none !important; } [data-g2-target]::before, [data-g2-target]::after { display: none !important; }";
   el.setAttribute("data-g2-target", "");
   document.head.append(style);
   for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) { p.style.setProperty("opacity", "1", "important"); p.style.setProperty("filter", "none", "important"); }
   const b = el.getBoundingClientRect();
   const s = getComputedStyle(el);
-  return { name: el.tagName.toLowerCase() + [...el.classList].map((c) => "." + c).join(""), x: b.left, y: b.top, w: b.width, h: b.height, r: parseFloat(s.getPropertyValue("--g2-r")) || 0, q: s.getPropertyValue("--g2-q").trim(), shape: s.getPropertyValue("corner-shape"), clipped: /^shape\(/.test(s.clipPath) };
+  return { name: el.tagName.toLowerCase() + [...el.classList].map((c) => "." + c).join(""), x: b.left, y: b.top, w: b.width, h: b.height, r: r(el), shape: s.getPropertyValue("corner-shape"), clipped: /^shape\(/.test(s.clipPath) };
 };
 
 export const unpick = () => {
@@ -373,13 +435,13 @@ export const isolate = (selector) => {
   if (!el) return null;
   const style = document.createElement("style");
   style.id = "g2Isolate";
-  style.textContent = "html, body { background: #000 !important; } body * { visibility: hidden !important; } [data-g2-target] { visibility: visible !important; background: #fff !important; background-image: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-color: #fff !important; outline: none !important; color: transparent !important; opacity: 1 !important; filter: none !important; } [data-g2-target]::before, [data-g2-target]::after { display: none !important; }";
+  style.textContent = "html, body { background: #000 !important; } body * { visibility: hidden !important; } [data-g2-target] { visibility: visible !important; background: #fff !important; background-image: none !important; box-shadow: none !important; border-image: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-color: #fff !important; outline: none !important; color: transparent !important; opacity: 1 !important; filter: none !important; } [data-g2-target]::before, [data-g2-target]::after { display: none !important; }";
   el.setAttribute("data-g2-target", "");
   document.head.append(style);
   for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) { p.style.setProperty("opacity", "1", "important"); p.style.setProperty("filter", "none", "important"); }
   const r = el.getBoundingClientRect();
   const s = getComputedStyle(el);
-  return { x: r.left, y: r.top, w: r.width, h: r.height, radius: s.borderTopLeftRadius, shape: s.getPropertyValue("corner-shape"), clip: s.clipPath, q: s.getPropertyValue("--g2-q").trim() };
+  return { x: r.left, y: r.top, w: r.width, h: r.height, radius: s.borderTopLeftRadius, shape: s.getPropertyValue("corner-shape"), clip: s.clipPath };
 };
 
 export const edgePoints = async ({ png, scale }) => {

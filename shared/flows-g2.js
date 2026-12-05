@@ -153,7 +153,7 @@ export function hugGap(n, samples = 400) {
 
 const clampRadius = (r, half) => Math.max(0, Math.min(r, half));
 
-export const G2_PATH_GAP = 0.1;
+export const G2_PATH_GAP = 0.25;
 
 export function pathFloor(role = G2_ROLES.pane, gap = G2_PATH_GAP) {
   return gap / (hugGap(exponentOf(role.k)).gap * role.scale);

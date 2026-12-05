@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as G from "../shared/flows-g2.js";
-import { buildGlass, parseRules, nestSelector, entriesOf, G2_OUT, G2_PREFIX, G2_TIER1, G2_TIER2, G2_SCOPE } from "../scripts/build-flows-glass.mjs";
+import { buildGlass, parseRules, nestSelector, scopeSelector, outerShadow, G2_OUT, G2_PREFIX, G2_TIER1, G2_TIER2, G2_SCOPE } from "../scripts/build-flows-glass.mjs";
 import { evalShape } from "./lib/g2-world.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -162,114 +162,165 @@ const roles = Object.entries(G.G2_ROLES);
 }
 
 const splitSelectors = (text) => { const out = []; let depth = 0, from = 0; for (let i = 0; i < text.length; i++) { const ch = text[i]; if (ch === "(" || ch === "[") depth++; else if (ch === ")" || ch === "]") depth--; else if (depth === 0 && ch === ",") { out.push(text.slice(from, i).trim()); from = i + 1; } } out.push(text.slice(from).trim()); return out.filter(Boolean); };
-const lastCompoundOf = (sel) => { let depth = 0, from = 0; for (let i = 0; i < sel.length; i++) { const ch = sel[i]; if (ch === "(" || ch === "[") depth++; else if (ch === ")" || ch === "]") depth--; else if (depth === 0 && /[\s>+~]/.test(ch)) from = i + 1; } return sel.slice(from).replace(/^&/, ""); };
-
 const { css, report } = await buildGlass();
 {
   eq(fs.readFileSync(path.join(ROOT, G2_OUT), "utf8"), css, `${G2_OUT} IS WHAT scripts/build-flows-glass.mjs WRITES: run node scripts/build-flows-glass.mjs`);
   eq((await buildGlass()).css, css, "two builds are byte identical");
-  eq(report.unmeasured, [], "every pill selector has a height the mirror can read");
+  eq(report.unmeasured, [], "every pill selector has a height the sheets state somewhere, or the design sheet recuts it");
   ok(!/\/\*/.test(css), "the generated sheet carries no comment");
   const sheets = report.files.map((f) => [f, fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8")]);
+  const old = (r) => r.ctx.some((c) => /^@supports\s*\(\s*corner-shape/.test(c));
   let declared = 0;
+  const radiiOf = new Map();
   for (const [f, text] of sheets) {
-    for (const r of parseRules(text, f)) if (r.decls.has("border-radius") && !r.ctx.some((c) => /^@supports\s*\(\s*corner-shape/.test(c))) declared += r.selectors.length;
+    for (const r of parseRules(text, f)) {
+      if (!r.decls.has("border-radius") || old(r)) continue;
+      declared += r.selectors.length;
+      for (const s of r.selectors) { if (!radiiOf.has(s)) radiiOf.set(s, new Set()); radiiOf.get(s).add(r.decls.get("border-radius").replace(/\s*!important$/, "")); }
+    }
     ok(!/border-(?:top|bottom|start|end)-(?:left|right|start|end)-radius/.test(text), `${f}: no corner is rounded by a longhand the mirror does not read`);
   }
   const { radius, zero, pill, round, corners, own, inherit } = report;
   eq(radius + zero + pill + round + corners + own + inherit, declared, `EVERY border-radius DECLARATION OF THE ${sheets.length} FLOWS SHEETS IS MIRRORED (${declared} selectors)`);
   ok(report.files[0] === "base.css" && report.files[1] === "flows.css" && report.files.at(-1) === "flows-d2.css", "the mirror follows the order the pages link their sheets in: base, the shell, the page sheets, the design sheet last");
-  const mirror = css.slice(css.indexOf(G2_PREFIX + " {"), css.indexOf("@supports " + G2_TIER1 + " {"));
-  const lines = mirror.split("\n").filter((l) => /--g2-r:/.test(l));
-  eq(lines.length >= 600, true, `the mirror holds ${lines.length} radius rules`);
-  ok(lines.every((l) => /--g2-r: [^;]+; --g2-q: (?:0|1|2|inherit)(?: !important)?; --g2-t: (?:|initial|inherit)(?: !important)?;/.test(l)), "each sets the radius, the role index and the clip toggle together, so a later rule never inherits half of an earlier one");
-  ok(lines.filter((l) => /--g2-q: 1;/.test(l)).every((l) => /--g2-r: 999px;/.test(l)), "a pill's mirrored radius is 999px");
-  ok(lines.filter((l) => /--g2-q: 2/.test(l)).every((l) => /--g2-t: initial/.test(l)), "a full circle is never clipped");
-  ok(lines.filter((l) => /--g2-r: 0px/.test(l)).every((l) => /--g2-t: initial/.test(l)), "and neither is a square corner");
+
+  const at1 = css.indexOf("@supports " + G2_TIER1 + " {"), at2 = css.indexOf("@supports " + G2_TIER2 + " {");
+  ok(at1 > 0 && at2 > at1, "the sheet is two blocks: the native tier, then the path tier where shape() parses and corner-shape does not");
+  const tier1 = css.slice(at1, at2), tier2 = css.slice(at2);
+  const rulesOf = (block) => block.split("\n").map((l) => /^\s*(.+?) \{ (.*) \}$/.exec(l)).filter(Boolean).map((m) => ({ selectors: splitSelectors(m[1]), body: m[2] }));
+  const unnest = (sel) => (sel.startsWith("&") ? sel.slice(1) : sel.replace(/^body&/, "body"));
+
+  ok(!/--g2-/.test(tier1) && !/var\(--g2/.test(tier1), "THE NATIVE TIER DECLARES NO CUSTOM PROPERTY OF ITS OWN: an element is matched by the mirror of its radius rule and takes two declarations, nothing is computed for it");
+  ok(!tier1.includes("@scope") && !/!important; border-radius[^;]*;\s*\}/.test(tier1.replace(/corner-shape: [^;]+ !important; border-radius: [^;]+ !important;/g, "")), "and no scope and no keyed list: a rule carries !important only where its source did");
+  const native = rulesOf(tier1);
+  eq(native.reduce((n, r) => n + r.selectors.length, 0), declared, `the native tier holds one rule for every mirrored selector (${declared})`);
+  const FORM = /^corner-shape: (superellipse\(1\.6\)|superellipse\(1\.25\)|round|inherit|unset|revert|revert-layer)( !important)?; border-radius: ([^;]+?)( !important)?;$/;
+  ok(native.every((r) => FORM.test(r.body)), "each native rule is corner-shape and border-radius together, so a later rule never keeps half of an earlier one");
+  const k = (role) => `superellipse(${role.k})`;
+  const scale = G.G2_ROLES.pane.scale;
+  let literal = 0, capsules = 0, squares = 0;
+  const strays = [];
+  for (const r of native) {
+    const [, shape, , value] = FORM.exec(r.body);
+    if (shape === k(G.G2_ROLES.pill)) { capsules += r.selectors.length; if (value !== `${999 * G.G2_ROLES.pill.scale}px / ${999 * G.G2_ROLES.pill.rise}px`) strays.push(`${r.selectors[0]}: a capsule of ${value}`); continue; }
+    if (shape === "round") { squares += r.selectors.length; continue; }
+    if (shape !== k(G.G2_ROLES.pane)) continue;
+    for (const part of value.split(" ")) {
+      const px = /^(\d*\.?\d+)px$/.exec(part);
+      if (!px || Number(px[1]) === 0) continue;
+      literal++;
+      const design = Number(px[1]) / scale;
+      const source = [...(radiiOf.get(unnest(r.selectors[0])) || [])].join(" ");
+      const stated = [...source.matchAll(/(\d*\.?\d+)px/g)].map((m) => Number(m[1]));
+      const tokens = [...source.matchAll(/var\((--r-[\w-]+)/g)].map((m) => m[1]);
+      const sheetText = sheets.map(([, t]) => t).join("\n");
+      const tokenPx = tokens.flatMap((t) => [...sheetText.matchAll(new RegExp(`${t}:\\s*(\\d*\\.?\\d+)px`, "g"))].map((m) => Number(m[1])));
+      const less = [...source.matchAll(/calc\(var\((--r-[\w-]+)\) - (\d*\.?\d+)px\)/g)].flatMap((m) => [...sheetText.matchAll(new RegExp(`${m[1]}:\\s*(\\d*\\.?\\d+)px`, "g"))].map((d) => Number(d[1]) - Number(m[2])));
+      if (![...stated, ...tokenPx, ...less].some((v) => Math.abs(v - design) < 1e-3)) strays.push(`${r.selectors[0]}: a corner box of ${part} for a source radius of ${source}`);
+    }
+  }
+  eq(strays, [], `EVERY LITERAL CORNER BOX OF THE NATIVE TIER IS ${scale} TIMES A RADIUS ITS OWN SOURCE RULE STATES, and every capsule is the registered pair (${literal} literal boxes, ${capsules} capsules)`);
+  eq(capsules, report.pill, "every pill selector takes superellipse(1.25)");
+  eq(squares, report.round + report.zero + report.own, "a full circle, a square corner and an elliptical radius keep corner-shape round");
+  ok(native.some((r) => r.selectors.some((s) => /\.ui-card$/.test(s)) && r.body === `corner-shape: superellipse(1.6); border-radius: ${Number((22 * scale).toFixed(4))}px;`), "the pane is superellipse(1.6) on a 28.6 px corner box, written as numbers");
+
   eq(nestSelector(".a .b"), ".a .b", "a plain selector nests under the design body as it is");
   eq(nestSelector(".flows-body .fx-bar .x"), "&.flows-body .fx-bar .x", "one that names the body joins it");
   eq(nestSelector(G2_PREFIX + " .x"), "&" + G2_PREFIX + " .x", "and a design rule names the body twice, so every mirrored rule weighs its source plus one class and one attribute");
   assert.throws(() => nestSelector(":root .x"), /root selector/); checks++;
+  eq(scopeSelector(".a .b"), ".a .b", "in the scope a plain selector is written as it is");
+  eq(scopeSelector(G2_PREFIX + " .x"), `:where(:scope):is(${G2_PREFIX}) .x`, "a design rule names the scope's root at its source's weight");
+  eq(scopeSelector(".flows-body .x"), ":where(:scope).flows-body .x", "and one that names the body names the root");
+  eq(scopeSelector("body.flows-body .x"), "body:where(:scope).flows-body .x", "with a tag first where it has one");
+  assert.throws(() => scopeSelector("html .x"), /root selector/); checks++;
 
-  const t = G.roleTable();
-  const tier1 = css.slice(css.indexOf("@supports " + G2_TIER1 + " {"), css.indexOf("@supports " + G2_TIER2 + " {"));
-  const tier2 = css.slice(css.indexOf("@supports " + G2_TIER2 + " {"));
-  eq(G2_SCOPE, `@scope (${G2_PREFIX}) to (svg > *)`, "each tier's rule lives in a scope: the design body down to, and not into, the content of an svg");
-  eq([tier1, tier2].map((t) => t.split(G2_SCOPE + " {").length), [2, 2], "written once in each tier");
-  const listOf = (t) => splitSelectors(t.slice(t.indexOf(G2_SCOPE + " {")).split("\n")[1].trim().replace(/ \{.*$/, ""));
-  const listed = listOf(tier1);
-  eq(listed, report.keys, "the native tier's rule lists the keys");
-  eq(listOf(tier2), report.keys, "and the path tier's rule lists the same ones");
-  const bodyOf = (t) => { const from = t.indexOf(G2_SCOPE + " {"); return t.slice(from, t.indexOf("\n  }", from)); };
-  ok(!bodyOf(tier1).slice(G2_SCOPE.length).includes("@") && !bodyOf(tier2).slice(G2_SCOPE.length).includes("@"), "no group rule is nested inside the rule that lists the keys: a nested group is matched as one :is() of every key, on every element");
-  const unmirror = (sel) => (sel.startsWith("&" + G2_PREFIX) ? sel.slice(1) : sel.startsWith("&") ? sel.slice(1) : sel.replace(/^body&/, "body"));
-  const covered = (keys) => {
-    const missing = [];
-    for (const line of mirror.split("\n")) {
-      const m = /^\s*(.+?) \{ --g2-r: ([^;]+?)(?: !important)?; --g2-q: /.exec(line);
-      if (!m || m[2] === "0px") continue;
-      for (const sel of splitSelectors(m[1])) for (const k of entriesOf(unmirror(sel))) if (!keys.includes(k)) missing.push(`${sel} needs ${k}`);
-    }
-    return missing;
-  };
-  eq(covered(listed), [], "EVERY MIRRORED RULE THAT CAN ROUND AN ELEMENT IS REACHED BY THE TIER RULE: by a class of its subject, or by the whole selector where the subject has none");
-  ok(covered(listed.filter((k) => k !== ".ui-card")).some((m) => /needs \.ui-card$/.test(m)), "PLANTED WRONG BUILD FAILS: a list without the pane's class leaves the pane on its arc");
-  const classes = listed.filter((k) => /^\.[\w-]+(?:::[\w-]+)?$/.test(k)), whole = listed.filter((k) => !classes.includes(k));
-  ok(whole.every((k) => /^:where\(.+\)(?:::[\w-]+)?$/.test(k)), "every other entry is a whole selector at no specificity, so the tier rule weighs the scope's own and an explicit corner rule always outranks it");
-  const bare = whole.filter((k) => /^:where\((?:\*|[a-z][\w-]*)\)/.test(k));
-  eq(bare, [], "NO ENTRY IS A BARE TAG OR THE UNIVERSAL SELECTOR: the tier rule is tried only on an element that carries a listed class or sits where a radius rule put it");
-  console.log(`    the tier rule: ${classes.length} class keys, ${whole.length} whole selectors`);
-  for (const [selector, entries] of [[".ui-card", [".ui-card"]], [".x button.ui-seg-i:hover", [".ui-seg-i"]], [".a:is(.b, .c)::after", [".a::after"]], [".fx-doc :is(h2, h3)", [":where(.fx-doc h2)", ":where(.fx-doc h3)"]], [":is(.x .y, .z > button)::before", [".y::before", ":where(.z > button)::before"]], [".ui-legend span", [":where(.ui-legend span)"]], [G2_PREFIX + " :is(.pill a, .pill__ind)", [":where(.pill a)", ".pill__ind"]], [G2_PREFIX + " .tl table td", [":where(.tl table td)"]], ["#mkStage", [":where(#mkStage)"]], [".fx-doc:not(:has(> section, > .fx-doc-list))", [".fx-doc"]]]) {
-    eq(entriesOf(selector), entries, `the tier entry of ${selector}`);
-  }
-  const numbers = (text) => [...text.matchAll(/-?\d+\.?\d*(?:e-?\d+)?/g)].map(Number);
-  const polyOf = (prop, text) => { const m = new RegExp(prop + "calc\\(([^;]*?)\\)(?:\\)| !important|;)").exec(text); return m ? m[1] : null; };
-  const kText = /corner-shape: superellipse\(calc\(([^;]+?)\)\) !important;/.exec(tier1)[1];
-  const kq = (q) => Function("q", "return " + kText.replace(/var\(--g2-q\)/g, "q"))(q);
-  eq([0, 1, 2].map((q) => Number(kq(q).toFixed(6))), [1.6, 1.25, 1], "TIER 1 DRAWS superellipse(1.6), superellipse(1.25) AND A CIRCLE BY THE ROLE INDEX");
-  ok(/border-radius: calc\(var\(--g2-r\) \* calc\([^;]+\)\) \/ calc\(var\(--g2-r\) \* calc\([^;]+\)\) !important;/.test(tier1), "and scales the mirrored radius");
-  const expr = (name) => new RegExp(`--g2-${name}: var\\(--g2-t\\) calc\\(([^;]+)\\);`).exec(tier2)[1];
-  const at = (text, q) => Function("q", "return " + text.replace(/var\(--g2-q\)/g, "q"))(q);
-  for (const [q, role] of G.G2_INDEXED.entries()) {
-    if (role.k === 1) continue;
-    const u = G.unitCorner(G.exponentOf(role.k));
-    near(at(expr("m"), q), u.m, 1e-6, `tier 2, index ${q}: the diagonal coefficient in the sheet is the leaf's`);
-    near(at(expr("p"), q), u.p, 1e-6, `tier 2, index ${q}: THE CONTROL POINT IN THE SHEET IS THE LEAF'S`);
-  }
-  const shape = G.shapeCss(G.cornerTerms("var(--g2-x)", "var(--g2-y)", "var(--g2-m)", "var(--g2-p)"));
-  ok(tier2.includes(`--g2-s: var(--g2-t) ${shape};`), "tier 2's path is the leaf's shape() and no hand-typed control point");
-  ok(tier2.includes("clip-path: var(--g2-c, var(--g2-s, none)) !important;"), "a clip path of the page's own wins over the generated one, and an element with neither is not clipped");
-  ok(/--g2-b: var\(--g2-t\) calc\(var\(--g2-x\) \* calc\([^;]+\)\) \/ calc\(var\(--g2-y\) \* calc\([^;]+\)\);/.test(tier2) && tier2.includes("border-radius: var(--g2-b, var(--g2-r)) !important;"), "a clipped element's rim takes the hugging arc, and an element that is not clipped keeps its design radius");
-  for (const name of ["e", "x", "y", "m", "p", "s", "b", "f"]) ok(new RegExp(`--g2-${name}: var\\(--g2-t\\) `).test(tier2), `--g2-${name} is computed only where the clip toggle is on`);
-  for (const name of ["e", "x", "y"]) ok(css.includes(`@property --g2-${name} { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }`), `--g2-${name} is registered, so the path string is built from computed lengths and not from nested expressions`);
-  const floor = G.pathFloor();
-  near(floor, G.G2_PATH_GAP / (G.hugGap(G.exponentOf(G.G2_ROLES.pane.k)).gap * G.G2_ROLES.pane.scale), 1e-12, "the path floor is the design radius at which the path leaves its hugging arc by the stated gap");
-  ok(floor > 5 && floor < 5.1 && G.G2_PATH_GAP === 0.1, `under ${floor.toFixed(2)} px of design radius the path and the arc that hugs it differ by less than 0.1 px`);
-  const literal = lines.map((l) => /--g2-r: (\d*\.?\d+)px(?: !important)?; --g2-q: 0(?: !important)?; --g2-t: (|initial)(?: !important)?;/.exec(l)).filter(Boolean);
-  ok(literal.length > 200 && literal.every((m) => Number(m[1]) === 0 || (Number(m[1]) < floor) === (m[2] === "initial")), "IN THE PATH TIER A LITERAL RADIUS UNDER THE FLOOR KEEPS ITS ARC AND EVERY OTHER ONE IS CLIPPED TO THE PATH");
-  eq(report.arcs, literal.filter((m) => Number(m[1]) > 0 && Number(m[1]) < floor).length, `${report.arcs} selectors sit under the floor`);
-  for (const [w, h, x, y] of [[320, 180, 28.6, 28.6], [96, 28, 10.4, 10.4], [120, 32, 20.8, 16]]) {
-    for (const [name, role] of roles) {
-      const u = G.unitCorner(G.exponentOf(role.k));
-      const got = evalShape(shape, { w, h, vars: { "--g2-x": x, "--g2-y": y, "--g2-m": u.m, "--g2-p": u.p } });
-      const want = G.outline(w, h, [[x, y], [x, y], [x, y], [x, y]], G.exponentOf(role.k)).filter((s) => s.kind === "C").flatMap((s) => s.points.slice(1));
-      eq(got.curves.length, 8, `${name} ${w}x${h}: the shape() string holds eight cubics`);
+  for (const name of ["k", "f"]) ok(css.includes(`@property --g2-${name} { syntax: "*"; inherits: false; }`), `--g2-${name} is registered and does not inherit, so a clipped pane does not clip or ring what is inside it`);
+  ok(css.includes('@property --g2-o { syntax: "<length>"; inherits: false; initial-value: 0px; }'), "--g2-o is a registered length");
+  eq((css.match(/@property /g) || []).length, 3, "three properties are registered, none of them computed from another");
+  const nested = tier2.slice(0, tier2.indexOf(`  ${G2_SCOPE} {`));
+  const scoped = tier2.slice(tier2.indexOf(`  ${G2_SCOPE} {`));
+  eq(G2_SCOPE, `@scope (${G2_PREFIX}) to (svg > *)`, "the path tier's clip lives in a scope: the design body down to, and not into, the content of an svg");
+  eq(tier2.split(G2_SCOPE + " {").length, 2, "written once");
+  ok(!/clip-path: (?!var\(--g2-k\);)[^;]*;/.test(scoped), "inside it the only clip is the element's own --g2-k");
+  ok(scoped.includes("    :focus-visible { outline-offset: var(--g2-f, var(--g2-o)) !important; }"), "a clipped element draws its focus ring inside its outline, where the clip cannot remove it, and every other element keeps the offset its own rule gave it");
+
+  const shapes = new Map([...nested.matchAll(/(--g2-[sp]\d+): (shape\([^;]+\));/g)].map((m) => [m[1], m[2]]));
+  eq([...shapes.keys()].sort(), report.shapes.slice().sort(), `the body holds one path for each corner box and each pill height the path tier clips (${shapes.size})`);
+  ok(![...shapes.values()].some((text) => /var\(/.test(text)), "each written in numbers: nothing is substituted into a path");
+  const u0 = G.unitCorner(G.exponentOf(G.G2_ROLES.pane.k)), up = G.unitCorner(G.exponentOf(G.G2_ROLES.pill.k));
+  for (const [name, text] of shapes) {
+    const pillShape = name.startsWith("--g2-p");
+    const size = Number(name.slice(6)) / 100;
+    const role = pillShape ? G.G2_ROLES.pill : G.G2_ROLES.pane;
+    const box = pillShape ? [size / 2 * role.scale, size / 2 * role.rise] : [size, size];
+    for (const [w, h] of [[320, 180], [96, Math.max(44, Math.ceil(box[1] * 2))], [40, 30]]) {
+      const clamp = [Math.min(box[0], w / 2), Math.min(box[1], h / 2)];
+      const got = evalShape(text, { w, h });
+      const want = G.outline(w, h, [clamp, clamp, clamp, clamp], G.exponentOf(role.k)).filter((s) => s.kind === "C").flatMap((s) => s.points.slice(1));
+      eq(got.curves.length, 8, `${name} on ${w}x${h}: the shape() string holds eight cubics`);
       const flat = got.curves.flatMap((c) => [c.c1, c.c2, c.to]);
-      ok(flat.every((pt, i) => Math.hypot(pt[0] - want[i][0], pt[1] - want[i][1]) < 1e-9), `${name} ${w}x${h}: EVALUATED WITH NUMBERS, THE shape() STRING IS THE LEAF'S OUTLINE, CONTROL POINT FOR CONTROL POINT`);
+      ok(flat.every((pt, i) => Math.hypot(pt[0] - want[i][0], pt[1] - want[i][1]) < 2e-3), `${name} on ${w}x${h}: EVALUATED WITH NUMBERS, THE shape() STRING IS THE LEAF'S OUTLINE, CONTROL POINT FOR CONTROL POINT, each axis held to half its side`);
     }
   }
-  const u0 = G.unitCorner(G.exponentOf(G.G2_ROLES.pane.k));
-  const bad = evalShape(shape, { w: 320, h: 180, vars: { "--g2-x": 28.6, "--g2-y": 28.6, "--g2-m": u0.m, "--g2-p": u0.p * 1.03 } });
+  const pane = shapes.get(`--g2-s${Math.round(22 * scale * 100)}`);
+  ok(pane, "the 22 px pane has its path");
+  const term = `min(${Number((22 * scale * u0.p).toFixed(4))}px, ${Number((50 * u0.p).toFixed(4))}%)`;
+  ok(pane.includes(term), "and its control point is written where the planted build moves it");
+  const moved = pane.split(term).join(`min(${Number((22 * scale * u0.p * 1.03).toFixed(4))}px, ${Number((50 * u0.p * 1.03).toFixed(4))}%)`);
   const good = G.outline(320, 180, 28.6, G.exponentOf(G.G2_ROLES.pane.k)).filter((s) => s.kind === "C").flatMap((s) => s.points.slice(1));
-  ok(bad.curves.flatMap((c) => [c.c1, c.c2, c.to]).some((pt, i) => Math.hypot(pt[0] - good[i][0], pt[1] - good[i][1]) > 0.5), "PLANTED WRONG BUILD FAILS: a control point moved 3 per cent is 0.6 px off the leaf's at the pane size");
-  ok(/@supports \(not \(corner-shape: superellipse\(2\)\)\) and \(clip-path: shape\(/.test(css), "tier 2 applies where shape() parses and corner-shape does not");
-  ok(tier2.includes("--g2-f: var(--g2-t) -2px;") && tier2.includes("    :focus-visible { outline-offset: var(--g2-f, var(--g2-o)) !important; }") && !tier1.includes("outline-offset"), "in tier 2 a clipped element draws its focus ring inside its outline, where the clip cannot remove it, and every other element keeps the offset its own rule gave it");
+  ok(evalShape(moved, { w: 320, h: 180 }).curves.flatMap((c) => [c.c1, c.c2, c.to]).some((pt, i) => Math.hypot(pt[0] - good[i][0], pt[1] - good[i][1]) > 0.5), "PLANTED WRONG BUILD FAILS: a control point moved 3 per cent is 0.6 px off the leaf's at the pane size");
+
+  const floor = G.pathFloor(), pillFloor = 2 * G.pathFloor(G.G2_ROLES.pill);
+  near(floor, G.G2_PATH_GAP / (G.hugGap(G.exponentOf(G.G2_ROLES.pane.k)).gap * G.G2_ROLES.pane.scale), 1e-12, "the path floor is the design radius at which the path leaves its hugging arc by the stated gap");
+  ok(floor > 12.5 && floor < 12.6 && G.G2_PATH_GAP === 0.25, `under ${floor.toFixed(2)} px of design radius the path and the arc that hugs it differ by less than a quarter of a pixel`);
+  ok(pillFloor > 37.6 && pillFloor < 37.8 && Math.abs(report.pillFloor - pillFloor) < 1e-9 && Math.abs(report.floor - floor) < 1e-9, `and a pill under ${pillFloor.toFixed(1)} px of height likewise`);
+  const mirror = rulesOf(nested);
+  const PATH = /^border-radius: min\((\d*\.?\d+)px, (\d*\.?\d+)%\); --g2-k: var\((--g2-s\d+)\); --g2-f: -2px;$/;
+  const ARC = /^border-radius: (\d*\.?\d+)px(?: !important)?; --g2-k: initial(?: !important)?; --g2-f: initial(?: !important)?;$/;
+  let paths = 0, arcs = 0;
+  const wrong = [];
+  for (const r of mirror) {
+    const p = PATH.exec(r.body), a = ARC.exec(r.body);
+    if (p) {
+      paths += r.selectors.length;
+      const box = Number(p[3].slice(6)) / 100;
+      if (Math.abs(Number(p[1]) - box * u0.hug) > 1e-3 || Math.abs(Number(p[2]) - 50 * u0.hug) > 1e-3) wrong.push(`${r.selectors[0]}: a rim arc of ${p[1]}px for a ${box}px corner box`);
+      if (box / scale < floor) wrong.push(`${r.selectors[0]}: clipped under the floor`);
+      if (!shapes.has(p[3])) wrong.push(`${r.selectors[0]}: a path the body does not hold`);
+    } else if (a && Number(a[1]) > 0 && Number(a[1]) < 99) {
+      arcs += r.selectors.length;
+      if (Number(a[1]) / (scale * u0.hug) >= floor + 1e-3) wrong.push(`${r.selectors[0]}: left on an arc of ${a[1]}px, which is not under the floor`);
+    }
+  }
+  eq(wrong, [], "IN THE PATH TIER A RADIUS UNDER THE FLOOR TAKES ITS HUGGING ARC AS A PLAIN LENGTH AND IS NOT CLIPPED, AND EVERY OTHER KNOWN RADIUS IS CLIPPED TO ITS PATH WITH THE HUGGING ARC AS ITS RIM");
+  eq([paths, arcs], [report.paths, report.arcs], `${report.paths} selectors are clipped and ${report.arcs} sit under the floor`);
+  ok(report.paths > 60 && report.arcs > 300 && report.pillPaths > 10 && report.pillArcs > 40, "panes, sheets and 44 px capsules are on the path; chips, buttons and small capsules are on the arc");
+  ok(mirror.filter((r) => /^border-radius: [^;]+; --g2-k: initial(?: !important)?; --g2-f: initial(?: !important)?;$/.test(r.body)).length > 500 && !mirror.some((r) => /--g2-k: [^;]+; (?!--g2-f: )/.test(r.body)), "every radius rule of the path tier sets the clip and the ring together with the radius, so a smaller radius on the same element clears the clip of a larger one");
+
+  const cutList = splitSelectors(/^\s*(.+) \{ clip-path: var\(--g2-k\); \}$/m.exec(scoped)[1]);
+  eq(cutList, report.cut.map(scopeSelector), "the scope's one rule lists the selectors the mirror can clip, in the scope's own form");
+  const canClip = new Set();
+  for (const r of mirror) if (/--g2-k: (?!initial)/.test(r.body)) for (const s of r.selectors) canClip.add(unnest(s));
+  eq([...canClip].sort(), report.cut, "and they are exactly the selectors of the rules that set a clip: a path, a height or a radius only the page knows, four corners that differ, or an inherited one");
+  ok(report.cut.some((s) => /\.ui-card$/.test(s)) && !report.cut.includes(".ui-chip"), "the pane is listed and a chip is not");
+  const without = report.cut.filter((s) => !/\.ui-card$/.test(s));
+  ok([...canClip].some((s) => !without.includes(s)), "PLANTED WRONG BUILD FAILS: a list without the pane's selectors leaves a rule that sets a clip unreached");
+
+  const exceptions = rulesOf(nested).filter((r) => /^--g2-k: initial !important/.test(r.body));
+  ok(exceptions.length >= report.reach && exceptions.every((r) => r.body === "--g2-k: initial !important; --g2-f: initial !important;"), "an element that must not be clipped has its clip and its ring cleared above every radius rule");
+  const freed = new Set(exceptions.flatMap((r) => r.selectors.map(unnest)));
+  ok(report.unclipped.every((s) => freed.has(s)), `every host of a part that reaches outside, every selector with an outer shadow and every stated track is freed (${report.unclipped.length})`);
+  ok(freed.has(".ui-pop") && freed.has(".ui-seg-i") && !freed.has(".ui-card") && !freed.has(".flows-body .flows-auth__card"), "a popover keeps its lift and a segmented button its hit area, while a pane the design sheet flattens is clipped");
+  const kept = rulesOf(nested).filter((r) => /^clip-path: /.test(r.body));
+  ok(kept.length > 10 && kept.every((r) => /^clip-path: (?!none)[^;]+ !important;$/.test(r.body)), "a clip path the page's own sheets set is restated above every radius rule, so it is never replaced");
+  eq(kept.reduce((n, r) => n + r.selectors.length, 0), report.clips, `all ${report.clips} of them`);
   let rings = 0;
-  for (const [f, text] of sheets) for (const r of parseRules(text, f)) if (r.decls.has("outline-offset") && !r.ctx.some((c) => /^@supports\s*\(\s*corner-shape/.test(c))) rings += r.selectors.length;
-  eq(report.rings, rings, `every outline-offset of the Flows sheets is mirrored for that fallback (${rings} selectors)`);
-  eq(mirror.split("\n").filter((l) => /--g2-o: /.test(l)).length > 80, true, "as rules of the mirror");
-  eq(numbers(expr("m")).length >= 3, true, "the coefficients are written as numbers");
-  ok(polyOf("--g2-p: var\\(--g2-t\\) ", tier2) !== null, "and read back");
+  for (const [f, text] of sheets) for (const r of parseRules(text, f)) if (r.decls.has("outline-offset") && !old(r)) rings += r.selectors.length;
+  eq(report.rings, rings, `every outline-offset of the Flows sheets is mirrored for the ring fallback (${rings} selectors)`);
+  ok(mirror.filter((r) => /^--g2-o: /.test(r.body)).length > 80, "as rules of the path tier's mirror");
+
+  const defs = new Map([["--edge", new Set(["inset 0 0 0 1px red"])], ["--lift", new Set(["0 8px 24px black"])], ["--both", new Set(["var(--edge), var(--lift)"])], ["--loop", new Set(["var(--loop)"])]]);
+  eq([outerShadow("inset 0 1px 0 red, inset 0 0 0 1px blue", defs), outerShadow("none", defs), outerShadow("var(--edge)", defs), outerShadow("var(--lift)", defs), outerShadow("var(--edge), var(--both)", defs), outerShadow("0 0 0 2px red", defs), outerShadow("var(--loop)", defs), outerShadow("var(--unknown)", defs)], [false, false, false, true, true, true, false, false], "an outer shadow is one layer that is not inset, read through the tokens the sheets define");
 }
 
 {
@@ -279,4 +330,4 @@ const { css, report } = await buildGlass();
   ok(!/^import /m.test(leaf) && !/\bDate\b|\bdocument\b|\bwindow\b|Math\.random/.test(leaf), "the leaf imports nothing and reads no clock, no document and no random number");
 }
 
-console.log(`✓ flows-g2: ${checks} assertions — the house corner as a two-cubic path in closed form: zero curvature on both sides of every join with a straight edge, one curvature maximum per corner, within 0.0012 of a corner box of superellipse(1.6) and 0.0017 of superellipse(1.25), the hugging arc that contains it, five planted wrong constructions that each fail, and the generated sheet held to the leaf: every border-radius of the Flows sheets mirrored, the role polynomials, and the shape() string evaluated control point for control point`);
+console.log(`✓ flows-g2: ${checks} assertions — the house corner as a two-cubic path in closed form: zero curvature on both sides of every join with a straight edge, one curvature maximum per corner, within 0.0012 of a corner box of superellipse(1.6) and 0.0017 of superellipse(1.25), the hugging arc that contains it, five planted wrong constructions that each fail, and the generated sheet held to the leaf: every border-radius of the Flows sheets mirrored, a literal exponent and corner box in the native tier, a hugging arc below the floor and a shape() above it in the path tier, every shape() string evaluated control point for control point, and one scoped rule that clips`);
