@@ -16,7 +16,7 @@ const PART = (() => { const m = /^--part=(\d)\/(\d)$/.exec(process.argv[2] || ""
 const mine = (i) => i % PART[1] === PART[0];
 const SHOTS = process.env.SHOTS || null;
 const SIZES = [[1920, 1080], [1440, 820], [1024, 768], [390, 844]];
-const BARLESS = new Set(["login", "about", "glossary"]);
+const BARLESS = new Set(["login", "about"]);
 const SLUG = { "political-layers": "political" };
 const slugOf = (spec) => SLUG[spec.id] || spec.id;
 

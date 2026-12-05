@@ -17,7 +17,7 @@ import { DRY_RUN } from "../flags.mjs";
 import { IV_RANK_PARAMS } from "../vendor-params.mjs";
 import { poolWidth, readFailure, runPooled, uw } from "../vendor.mjs";
 import { pathFor } from "../../../shared/flows-vendor-ops.js";
-import { ARCHIVE_DATE_RE, flushHeld, hold, publish, publishedStore, readStored } from "../store.mjs";
+import { ARCHIVE_DATE_RE, deferCardX, flushHeld, publish, publishedStore, readStored } from "../store.mjs";
 import { easternDayOf } from "../clock.mjs";
 import {
   computeFeatures, congressRows, enrich, readPxOf, screenerTilt, sessionCandles, sessionRow, sessionRows,
@@ -163,10 +163,7 @@ export async function runFocus(ctx) {
   } = ctx;
   stages.step("vol-flow");
   const flowDeep = cardTickers.filter((t) => byTicker.has(t));
-  const flowKeys = new Set([...flowDeep, ...crossSectionTickers].map((t) => "card-x:" + t));
-  await publishVol(volLeg, {
-    publish: async (key, body) => (flowKeys.has(key) ? hold(key, body) : publish(key, body)),
-    stored: (key) => publishedStore[key] || null, sessionDate, generatedAt, log: (line) => console.log(line) });
+  await publishVol(volLeg, { publish, stored: (key) => publishedStore[key] || null, sessionDate, generatedAt, log: (line) => console.log(line) });
   const flow = await runFlowLeg({
     uw: DRY_RUN
       ? makeFlowFakeVendor({ sessionDate, spotOf: (t) => byTicker.get(t) && byTicker.get(t).features.spot })
@@ -179,14 +176,10 @@ export async function runFocus(ctx) {
     cardOf: (t) => publishedStore["card:" + t] || null, variation: variationRun,
     width: poolWidth(3).width, log: (line) => console.log(line),
   });
-  const flushed = await flushHeld({ log: (line) => console.warn(line) });
-  console.log(`  card-x: ${flushed.held} vol payload(s) held for the flow leg's merged write, ${flushed.landed} landed with it` +
-    (flushed.flushed ? `, ${flushed.flushed} written on their own` : "") + (flushed.failed ? `, ${flushed.failed} failed` : ""));
   const ml = flow && flow.multiLeg;
   if (ml && (ml.firstBad || ml.laterBad)) {
     stages.detail({ mlNames: ml.names, mlFull: ml.full, mlFirstBad: ml.firstBad, mlLaterBad: ml.laterBad });
   }
-  if (flushed.flushed || flushed.failed) stages.detail({ volFlushed: flushed.flushed, volFailed: flushed.failed });
   stages.step("dossiers");
   const focusAsk = focusTickers({ groups: focusGroups(ndx) });
   const focusRead = await readFocusRows(vendor, [...new Set([...focusAsk, ...FOCUS_FUNDS])], { date: screenerDate });
@@ -267,6 +260,7 @@ export async function runFocus(ctx) {
   }
   {
     stages.step("card-x");
+    deferCardX(false);
     const cx = await publishCardX(cardX, publish, {
       generatedAt, sessionDate, readAt: marketLegs ? marketLegs.readAt : null,
       stored: (key) => publishedStore[key] || null, log: (line) => console.warn(line),
@@ -274,6 +268,10 @@ export async function runFocus(ctx) {
     });
     console.log(`  card-x: ${cx.written} written` + (cx.kept ? `, ${cx.kept} deep read(s) kept as they stand` : "") + (cx.failed ? `, ${cx.failed} failed` : "") +
       (cx.over ? `, ${cx.over} over the cap` : "") + `, largest ${cx.largest} bytes, ${cx.largestWire} counted for the soft limit`);
+    const flushed = await flushHeld({ log: (line) => console.warn(line) });
+    console.log(`  card-x: ${flushed.held} held through the night for one write, ${flushed.landed} landed with it` +
+      (flushed.flushed ? `, ${flushed.flushed} written as held` : "") + (flushed.failed ? `, ${flushed.failed} failed` : ""));
+    if (flushed.failed) stages.detail({ heldFailed: flushed.failed });
   }
   Object.assign(ctx, { dossierBuilt });
 }

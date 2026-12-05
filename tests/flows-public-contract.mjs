@@ -4,8 +4,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as PAGES from "../shared/flows-pages.js";
 import { FLOWS_NAV } from "../shared/flows-pages.js";
-import { GLOSSARY, GLOSSARY_PAGES } from "../shared/flows-glossary.js";
-import { HORIZON_SESSIONS } from "../shared/flows-horizon.js";
 import { workerSource } from "./lib/source-scan.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -19,20 +17,9 @@ const ctx = { waitUntil() {} };
 const call = (route, init = {}, env = {}) =>
   worker.fetch(new Request("https://anilkaya.org" + route, init), { ASSETS, ...env }, ctx);
 
-const driftOf = (entries, read) => {
-  const found = [];
-  for (const g of entries) {
-    const text = read(g.file);
-    for (const line of g.lines) {
-      const pieces = line.split(String(HORIZON_SESSIONS));
-      if (!pieces.every((piece) => text.includes(piece))) found.push(`${g.key}: ${line.slice(0, 60)}`);
-    }
-  }
-  return found;
-};
 const readRepo = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
-for (const [route, name] of [["/flows/about/", "about"], ["/flows/glossary/", "glossary"]]) {
+for (const [route, name] of [["/flows/about/", "about"]]) {
   const res = await call(route);
   eq(res.status, 200, `${name} answers a signed-out reader with the page, not the sign-in form`);
   const html = await res.text();
@@ -74,7 +61,9 @@ for (const [route, name] of [["/flows/about/", "about"], ["/flows/glossary/", "g
   ok(!/\b(returns?|outperform|beat the market|guarantee|profit)\b/i.test(html),
      "and makes no performance claim");
   const links = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
-  for (const href of ["/flows/login/", "/flows/glossary/", "/"]) ok(links.includes(href), `the about page links ${href}`);
+  for (const href of ["/flows/login/", "/"]) ok(links.includes(href), `the about page links ${href}`);
+  ok(!links.includes("/flows/glossary/") && !/Glossary/.test(html), "and no longer names a glossary");
+  ok(!/<strong>Unusual\.<\/strong>/.test(html), "nor the Unusual page");
 }
 
 {
@@ -86,7 +75,7 @@ for (const [route, name] of [["/flows/about/", "about"], ["/flows/glossary/", "g
   }
   const NEEDLE = {
     overview: "<strong>Home.</strong>", watch: "(the Watchlist)", long: "<strong>Boards.</strong>", short: "<strong>Boards.</strong>",
-    market: "<strong>Market.</strong>", moves: "<strong>Moves.</strong>", rotation: "<strong>Rotation.</strong>", unusual: "<strong>Unusual.</strong>", flowlab: "<strong>Flow Lab.</strong>", ledger: "<strong>Ledger.</strong>", macro: "<strong>Macro.</strong>", events: "<strong>Events.</strong>",
+    market: "<strong>Market.</strong>", moves: "<strong>Moves.</strong>", rotation: "<strong>Rotation.</strong>", flowlab: "<strong>Flow Lab.</strong>", ledger: "<strong>Ledger.</strong>", macro: "<strong>Macro.</strong>", events: "<strong>Events.</strong>",
     political: "<strong>Political.</strong>", strategy: "<strong>Strategy, Premium desk and Ask.</strong>", desk: "<strong>Strategy, Premium desk and Ask.</strong>",
     fire: "<strong>Fire.</strong>", positioning: "<strong>Positioning.</strong>",
   };
@@ -107,59 +96,29 @@ for (const [route, name] of [["/flows/about/", "about"], ["/flows/glossary/", "g
 {
   const login = await (await call("/flows/login/")).text();
   ok(login.includes('href="/flows/about/"'), "the sign-in page links to the about page");
-  ok(login.includes('href="/flows/glossary/"'), "and to the glossary");
+  ok(!login.includes("/flows/glossary/"), "and to no glossary");
   const gate = await (await call("/flows/")).text();
   ok(gate.includes('href="/flows/about/"'), "the sign-in form served in place of a members' page links to it too");
   for (const name of ["overviewPage", "marketPage", "tickerPage", "deskPage"]) {
     const side = PAGES[name]({ username: "tester", ticker: "AAPL" });
-    ok(side.includes('aria-label="About Flows"') && side.includes('href="/flows/about/"') && side.includes('href="/flows/glossary/"'),
-       `${name}'s sidebar footer links the about page and the glossary`);
+    ok(side.includes('aria-label="About Flows"') && side.includes('href="/flows/about/"') && !side.includes("/flows/glossary/") && !side.includes('href="/flows/unusual/"'),
+       `${name}'s sidebar footer links the about page, and no page links the Glossary or the Unusual page`);
   }
   eq((await call("/flows/market/")).status, 200, "a members' route still answers a signed-out reader with the sign-in form");
   ok((await (await call("/flows/market/")).text()).includes('name="password"'), "and does not leak the page");
 }
 
 {
-  const html = await (await call("/flows/glossary/")).text();
-  const terms = [...html.matchAll(/<h2 id="[a-z0-9-]+-t">([^<]+)<\/h2>/g)].map((m) => m[1].replace(/&#39;/g, "'"));
-  eq(terms.length, GLOSSARY.length, "the glossary prints every entry, each term a heading a screen reader can jump between");
-  eq((html.match(/<h2[ >]/g) || []).length, GLOSSARY.length, "and no other second-level heading");
-  ok(!/<dt[ >]/.test(html), "no term is left as a definition-list label that heading navigation cannot reach");
-  eq(terms.join("|"), [...GLOSSARY].map((g) => g.term).sort((a, b) => a.localeCompare(b)).join("|"), "in alphabetical order");
-  eq(new Set(GLOSSARY.map((g) => g.key)).size, GLOSSARY.length, "keys are unique");
-  eq(new Set(GLOSSARY.map((g) => g.term)).size, GLOSSARY.length, "terms are unique");
-  for (const g of GLOSSARY) {
-    ok(/^[a-z0-9-]+$/.test(g.key) && html.includes(`id="${g.key}"`) && html.includes(`aria-labelledby="${g.key}-t"`), `${g.key} is an anchor labelled by its heading`);
-    ok(g.lines.length > 0 && g.lines.every((l) => typeof l === "string" && l.trim()), `${g.key} has text`);
-    ok(g.href === null ? !html.includes(`href="/flows/ticker/"`) : html.includes(`href="${g.href}"`), `${g.key} names the page it appears on` + (g.href === null ? ", without a link to a page that needs a name" : ""));
-    ok(GLOSSARY_PAGES.includes(g.page), `${g.key}'s page is one the lede names`);
+  for (const [route, to] of [["/flows/glossary/", "/flows/about/"], ["/flows/glossary", "/flows/about/"], ["/flows/unusual/", "/flows/"], ["/flows/unusual", "/flows/"]]) {
+    const res = await call(route, { redirect: "manual" });
+    eq(res.status, 308, `${route} is retired: a permanent redirect`);
+    eq(res.headers.get("Location"), "https://anilkaya.org" + to, `${route} lands on ${to}`);
+    eq((await call(route, { method: "POST" })).status, 405, `${route} takes GET and HEAD only`);
+    eq((await call(route, { redirect: "manual" }, { FLOWS_FRONT_DOOR: "off" })).status, 308, `${route} redirects whatever the front-door switch says`);
   }
-  const lede = (html.match(/<p class="fx-doc-lede">([^<]+)<\/p>/) || [])[1] || "";
-  for (const p of GLOSSARY_PAGES) ok(lede.replace(/&#39;/g, "'").includes(p), `the lede names ${p}, and claims no page it does not cover`);
-  ok(!/each page/.test(lede), "the lede does not claim every page");
-  const covered = new Set(GLOSSARY.map((g) => g.href).filter(Boolean));
-  for (const href of ["/flows/market/", "/flows/political/", "/flows/moves/", "/flows/unusual/", "/flows/long/", "/flows/", "/flows/events/"]) ok(covered.has(href), `the glossary holds the information-button lines of ${href}`);
-  for (const key of ["contango", "backwardation", "roll-per-30-days", "implied-against-realised", "correlation-window", "volatility-half-life", "engine-cross-check"]) ok(GLOSSARY.some((g) => g.key === key) && html.includes(`id="${key}"`), `the glossary holds the Vol desk term ${key}`);
-  ok(!/<(?:img|iframe|style)|<script(?![^>]*src=)/i.test(html), "no markup of that kind reaches the page");
-  ok(html.includes("expected P&amp;L") && !html.includes("expected P&L"), "ampersands in the strings are escaped");
-  ok(html.includes("members&#39; own variances"), "and so are apostrophes");
-}
-
-{
-  eq(driftOf(GLOSSARY, readRepo).join("; "), "",
-     "every glossary line is the exact string the information button on its page opens, so the two cannot drift");
-  const mutated = GLOSSARY.map((g, i) => (i === 0 ? { ...g, lines: [g.lines[0] + " (edited)"] } : g));
-  eq(driftOf(mutated, readRepo).length, 1, "and an edited line is caught, naming the entry");
-  const moved = GLOSSARY.map((g, i) => (i === 0 ? { ...g, file: "assets/js/flows-board.js" } : g));
-  ok(driftOf(moved, readRepo).length > 0, "so is an entry whose source moved to a file that does not hold the string");
-  for (const g of GLOSSARY) ok(fs.existsSync(path.join(ROOT, g.file)), `${g.key} cites ${g.file} and it exists`);
-  const horizonLine = GLOSSARY.flatMap((g) => g.lines).find((l) => l.includes(String(HORIZON_SESSIONS)));
-  ok(horizonLine !== undefined, "one glossary line states the earnings window in sessions");
-  const entry = [{ key: "k", file: "f", lines: [horizonLine] }];
-  const built = "x = \"" + horizonLine.split(String(HORIZON_SESSIONS)).join("\" + hz + \"") + "\";";
-  eq(driftOf(entry, () => built).length, 0, "a line with the window in it is held by the text around the number, which the page builds around the payload's own");
-  ok(driftOf(entry, () => built.replace("sessions are left out", "sessions are kept")).length === 1, "and a changed word around the number is caught");
-  ok(driftOf(entry, () => "x = " + String(HORIZON_SESSIONS) + ";").length === 1, "as is a source that carries the number and not the sentence");
+  ok(typeof PAGES.glossaryPage === "undefined" && typeof PAGES.FLOWS_PAGES.glossaryPage === "undefined", "the Glossary page function is gone");
+  ok(!fs.existsSync(path.join(ROOT, "shared/flows-glossary.js")), "and so is its module");
+  ok(!FLOWS_NAV.some((g) => g.items.some((i) => i.key === "unusual" || /unusual/.test(i.href))), "the sidebar has no Unusual entry");
 }
 
 {
@@ -167,7 +126,6 @@ for (const [route, name] of [["/flows/about/", "about"], ["/flows/glossary/", "g
   ok(/FLOWS_FRONT_DOOR/.test(src), "the Worker reads the front-door switch");
   const toml = readRepo("wrangler.toml");
   ok(/^FLOWS_FRONT_DOOR\s*=\s*"on"/m.test(toml), "and wrangler.toml states it on");
-  ok(!/(?:^|[^\w])(\/\/|\/\*)/.test(readRepo("shared/flows-glossary.js").replace(/https?:\/\//g, "")), "the glossary module carries no comments");
 }
 
 {
@@ -196,7 +154,7 @@ for (const [route, name] of [["/flows/about/", "about"], ["/flows/glossary/", "g
     else if (!mains[0].includes('tabindex="-1"')) problems.push("main cannot take focus, so the skip lands nowhere");
     return problems;
   };
-  const pages = { login: PAGES.loginPage({}), about: PAGES.aboutPage(), glossary: PAGES.glossaryPage(), notFound: PAGES.notFoundPage() };
+  const pages = { login: PAGES.loginPage({}), about: PAGES.aboutPage(), notFound: PAGES.notFoundPage() };
   for (const [name, html] of Object.entries(pages)) {
     eq(bypass(html).join("; "), "", `${name}: the first Tab stop is a skip link to a main that can take focus`);
     ok(html.includes('class="topbar"') && html.indexOf('class="flows-skip"') > 0 && html.indexOf('class="flows-skip"') < html.indexOf('class="topbar"'), `${name}: the skip link comes before the site navigation it bypasses`);
@@ -214,4 +172,4 @@ for (const [route, name] of [["/flows/about/", "about"], ["/flows/glossary/", "g
   ok(/\.flows-auth:focus, \.fx-doc:focus \{ outline: 0; \}/.test(css), "and the main it lands on draws no outline of its own");
 }
 
-console.log(`✓ flows-public: ${checks} assertions — the front door and the glossary answer a signed-out reader as static, noindexed, headered pages, move to a 404 behind one switch, name only strings the pages themselves show, and link in from the sign-in form`);
+console.log(`✓ flows-public: ${checks} assertions — the front door answers a signed-out reader as a static, noindexed, headered page, moves to a 404 behind one switch and links in from the sign-in form; the Glossary and the Unusual page are permanent redirects`);

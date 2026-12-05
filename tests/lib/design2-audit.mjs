@@ -1,10 +1,10 @@
 export const VIEWPORTS = Object.freeze([[1440, 820], [1024, 768], [390, 844]]);
 
-export const SCROLLS = Object.freeze({ strategy: [1440, 1024, 390], ticker: [390], atlas: [390], about: [1440, 1024, 390], glossary: [1440, 1024, 390] });
+export const SCROLLS = Object.freeze({ strategy: [1440, 1024, 390], ticker: [390], atlas: [390], about: [1440, 1024, 390] });
 
 export const scrollsAt = (id, width) => (SCROLLS[id] || []).includes(width);
 
-export const TABLISTS = Object.freeze({ unusual: ".fd-tabs", events: ".fd-tabs" });
+export const TABLISTS = Object.freeze({ events: ".fd-tabs" });
 
 export const tabNames = (selector) => {
   const lists = [...document.querySelectorAll(selector || '.flows-main [role="tablist"]')]

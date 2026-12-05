@@ -48,7 +48,7 @@ for (const p of PRODUCTS.filter((x) => x.family === "dated")) {
   }
 }
 ok(!productOf(`board:watch:${DAY}`) && !INGEST_VIEW_KEY_RE.test(`board:watch:${DAY}`), "a dated watch board is nobody's");
-eq(NAME_KINDS.slice(), INGEST_LIST_KINDS.slice(), "the name products are the kinds the door lists");
+eq([...NAME_KINDS, "oracle"], INGEST_LIST_KINDS.slice(), "the door lists the name products, and the Oracle rows that follow a name's card");
 ok(NAME_KINDS.every((k) => productOf(k + ":NVDA") === productById(k) && tickerOfKey(k + ":NVDA") === "NVDA" && ingestKeyParts(k + ":NVDA").valid), "and each is keyed by a ticker the door accepts");
 ok(productOf("card:nvda") === null && productOf("card:") === null && productOf("card:TOOLONGTICKER") === null && tickerOfKey("meta") === null, "a key with no valid ticker is nobody's");
 ok(READY_KEYS.every((k) => GLOBAL_KEYS.includes(k)), "every key readiness reads is a registered global");

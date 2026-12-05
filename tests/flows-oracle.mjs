@@ -213,11 +213,11 @@ const ivOf = (price, F, D, K, T, type) => {
 
 {
   eq(productOf("oracle:AAPL").id, "oracle", "the registry knows the key");
-  ok(!NAME_KINDS.includes("oracle"), "kept out of the listed kinds, because the listing ceiling is 2,000 rows and three kinds already take about 2,600");
+  ok(!NAME_KINDS.includes("oracle"), "kept out of the name kinds the roster lists together, because that listing's ceiling is 2,000 rows and three kinds already take about 2,600");
   ok(GLOBAL_KEYS.includes("oracle-top") && GLOBAL_KEYS.includes("oracle-norm"), "and the two globals");
   ok(ingestKeyParts("oracle:AAPL").valid && ingestKeyParts("oracle-top").valid && ingestKeyParts("oracle-norm").valid, "the door grammar accepts all three");
   ok(!ingestKeyParts("oracle:aapl").valid, "and refuses a lower-case name");
-  ok(!INGEST_LIST_KINDS.includes("oracle"), "and out of the ingest listing");
+  ok(INGEST_LIST_KINDS.includes("oracle"), "and listed by the door when asked on its own, so the nightly can retire a row whose name holds no card");
   const ledger = foldNorm(emptyNorm(), [{ t: "SYO001", prem: 100, size: 10 }, { t: "SYO001", prem: 300, size: 30 }], SESSION);
   eq(ledger.t.SYO001[0], 2, "the ledger counts windows");
   eq(foldNorm(ledger, [{ t: "SYO001", prem: 9e9, size: 1 }], SESSION).t.SYO001[0], 2, "a rerun of the same session changes nothing");

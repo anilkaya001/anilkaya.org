@@ -30,8 +30,9 @@ const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, net: true };
 const WORLD = { strategy: { mount: "/flows/strategy/?t=" + STRATEGY_TICKER, api: strategyWorld(NOW) }, desk: { mount: "/flows/desk/" + DESK_QUERY, api: deskWorld() } };
 const REFUSED = "Those credentials were not recognised.";
+const RETIRED = Object.freeze(["unusual"]);
 const ALL = [
-  ...SPECS.map((s) => ({ ...s, ...(WORLD[s.id] || {}) })),
+  ...SPECS.filter((s) => !RETIRED.includes(s.id)).map((s) => ({ ...s, ...(WORLD[s.id] || {}) })),
   { id: "notfound", html: () => PAGES.notFoundPage(), url: "/flows/zzz/" },
   { id: "refused", html: () => PAGES.loginPage({ error: REFUSED }), url: "/flows/login" },
 ];
@@ -76,7 +77,7 @@ const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "");
   eq(DESIGN_PAGES.filter((k) => !covered.has(k)), [], "every page on DESIGN_PAGES is rendered by a spec of this suite");
   eq([...new Set(DESIGN_PAGES)].length, DESIGN_PAGES.length, "DESIGN_PAGES names each page once");
   eq(designShell(PAGES.notFoundPage(), true) !== PAGES.notFoundPage(), DESIGN_PAGES.includes("doc"), "the not-found page follows the public documents");
-  eq(DESIGN_PAGES.length, 28, "twenty-eight page keys are listed: every Flows shell page, the sign-in page and the public documents, the not-found page among them");
+  eq(DESIGN_PAGES.length, 27, "twenty-seven page keys are listed: every Flows shell page, the sign-in page and the public documents, the not-found page among them");
   eq(ALL.filter((spec) => !DESIGN_PAGES.includes(designPageOf(render(spec)))).map((s) => s.id), [], "NO FLOWS PAGE IS LEFT IN THE CURRENT DESIGN WITH THE SWITCH ON");
 }
 

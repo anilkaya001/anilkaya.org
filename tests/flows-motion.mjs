@@ -149,7 +149,7 @@ try {
     const page = await context.newPage();
 
     for (const route of ["/flows/", "/flows/long/", "/flows/short/", "/flows/watch/",
-                         "/flows/market/", "/flows/unusual/", "/flows/events/",
+                         "/flows/market/", "/flows/events/",
                          "/flows/ticker/", "/flows/desk/", "/flows/political/"]) {
       await page.goto(url(route), { waitUntil: "load" });
       await page.evaluate(() => document.fonts && document.fonts.ready);

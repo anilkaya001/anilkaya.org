@@ -90,7 +90,6 @@ const PAGES = Object.freeze([
   { slug: "rotation", gate: "FLOWS_ROTATION", render: (username) => FLOWS_PAGES.rotationPage({ username }) },
   { slug: "2", gate: "FLOWS_2", render: (username) => FLOWS_PAGES.flows2Page({ username }) },
   { slug: "flowlab", flowlab: true, render: (username) => FLOWS_PAGES.flowlabPage({ username }) },
-  { slug: "unusual", render: (username, summary, owner) => FLOWS_PAGES.unusualPage({ username, owner }) },
   { slug: "ledger", gate: "FLOWS_LEDGER", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.ledgerPage({ username, live: ledgerLiveOn(env, owner) }) },
   { slug: "macro", open: "macro", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.macroPage({ username, live: gates.macroLiveOn(env, owner) }) },
   { slug: "events", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.eventsPage({ username, eventrisk: eventRiskOpen(env, owner), halts: eventRiskHalts(env), odds: gates.macroOn(env, owner) }) },
@@ -106,14 +105,15 @@ const PAGES = Object.freeze([
 
 const PUBLIC_PAGES = Object.freeze([
   { slug: "about", render: (env) => FLOWS_PAGES.aboutPage({ positioning: positioningWord(env) === "on" }) },
-  { slug: "glossary", render: () => FLOWS_PAGES.glossaryPage() },
 ]);
 
 export const FLOWS_PAGE_SLUGS = Object.freeze(PAGES.map((page) => page.slug));
 
 export const FLOWS_PUBLIC_SLUGS = Object.freeze(PUBLIC_PAGES.map((page) => page.slug));
 
-export const FLOWS_GONE_SLUGS = Object.freeze(["ask", "track", "history"]);
+export const FLOWS_GONE = Object.freeze({ ask: "/flows/", track: "/flows/", history: "/flows/", unusual: "/flows/", glossary: "/flows/about/" });
+
+export const FLOWS_GONE_SLUGS = Object.freeze(Object.keys(FLOWS_GONE));
 
 
 const GET_HEAD = ["GET", "HEAD"];
@@ -235,7 +235,7 @@ export function flowsPageRows(deps) {
         path,
         methods: GET_HEAD,
         auth: "none",
-        handler: ({ url }) => redirect(new URL("/flows/", url).toString(), 308),
+        handler: ({ url }) => redirect(new URL(FLOWS_GONE[slug], url).toString(), 308),
       });
     }
   }

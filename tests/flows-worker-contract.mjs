@@ -4,7 +4,6 @@ import { signSession } from "../shared/session.js";
 import { FIXTURE_MEMBER_2 } from "./lib/fixture-roster.mjs";
 import { workerSource } from "./lib/source-scan.mjs";
 import { archiveWriteAction, ARCHIVE_REFUSALS } from "../shared/flows-archive.js";
-import { UA_BANNED_CLAIMS } from "../shared/flows-unusual.js";
 import { SIGN_IN_SQL, SIGNED_IN_COLUMN_SQL, LAB_SESSION_MS } from "../shared/lab-sign-in.js";
 import { refusalOf } from "../scripts/flows-legs/health.mjs";
 import { expectedNightlySession } from "../shared/flows-freshness.js";
@@ -284,53 +283,12 @@ try {
     }
 
     {
-      const ua = await get("/flows/unusual/", { headers: { Cookie: "flows_session=" + token } });
-      eq(ua.status, 200, "/flows/unusual/ renders for an authenticated session");
-      const uaHtml = await ua.text();
-      ok(uaHtml.includes("/assets/js/flows-unusual.js"),
-         "the unusual page loads its own controller");
-      ok(uaHtml.includes('id="uaFeed"'), "and carries the contract feed's module body");
-      ok(uaHtml.includes('id="uaSurprise"'), "and the name panel's");
-      ok(uaHtml.includes('id="uaAbout"'), "and the page's own account of what it refuses to claim, which is its honesty");
-
-      const banned = new RegExp(UA_BANNED_CLAIMS.source, "ig");
-      const refusalProse = [
-        ...uaHtml.matchAll(/<p class="flows-lede">[\s\S]*?<\/p>/g),
-        ...uaHtml.matchAll(/<section[^>]*id="uaBasisPanel"[\s\S]*?<\/section>/g),
-      ].map((x) => x[0]).join("\n");
-      const strayClaims = [];
-      for (const hit of uaHtml.matchAll(banned)) {
-        const around = uaHtml.slice(Math.max(0, hit.index - 60), hit.index + 60);
-        if (!refusalProse.includes(around.slice(10, -10))) strayClaims.push(hit[0] + ": " + around);
+      for (const [route, to] of [["/flows/unusual/", "/flows/"], ["/flows/unusual", "/flows/"], ["/flows/glossary/", "/flows/about/"], ["/flows/glossary", "/flows/about/"]]) {
+        const gone = await get(route, { headers: { Cookie: "flows_session=" + token } });
+        eq(gone.status, 308, route + " is retired: a permanent redirect for a member");
+        ok(new URL(gone.headers.get("location"), url("/")).pathname === to, route + " lands on " + to);
+        eq((await get(route)).status, 308, route + " redirects an anonymous visitor too, and serves no page");
       }
-      eq(strayClaims.length, 0,
-         `the unusual page names a trade only where it is refusing to call it one ` +
-         `(${strayClaims.slice(0, 2).join(" | ")})`);
-      ok(/not a trade/i.test(uaHtml),
-         "and the lede states that refusal in so many words, rather than leaving it implied");
-
-      const dated = /\b(today|this session|the day's|the day\u2019s)\b/i;
-      const ownWords = uaHtml.replace(/<aside class="fx-side"[\s\S]*?<\/aside>/, "");
-      ok(ownWords.length < uaHtml.length,
-         "the shared sidebar is found and set aside before the page's own words are read");
-      const d = ownWords.match(dated);
-      ok(!d, `the unusual page never dates an undated counter (found "${d && d[0]}") — the ` +
-         `sidebar's "Today" is the name of a navigation group, identical on every route, ` +
-         "not a claim about when this page's counts were counted");
-
-      const anonUa = await get("/flows/unusual/");
-      eq(anonUa.status, 200, "/flows/unusual/ serves a page to an anonymous visitor");
-      ok(!(await anonUa.text()).includes('id="uaFeed"'),
-         "/flows/unusual/ leaks nothing to an anonymous visitor");
-
-      const bareUa = await get("/flows/unusual");
-      eq(bareUa.status, 308, "/flows/unusual without its trailing slash redirects");
-
-      ok(uaHtml.includes('id="uaTimeline"'), "the vendor-alerts timeline's host ships");
-      ok(uaHtml.includes('id="uaFilterNote"'), "with the filter note that announces what is drawn");
-      ok(/not the same fact as the flag being off/i.test(uaHtml),
-         "and the page's own disclosure states that an absent flag is not an " +
-         "off one — the three-state distinction the module enforces");
 
       const alertsApi = await get("/api/flows/flowalerts", { headers: { Cookie: "flows_session=" + token } });
       eq(alertsApi.status, 200, "an authenticated flow-alerts request succeeds");
@@ -714,7 +672,7 @@ try {
     }
 
     for (const dest of ["/flows/", "/flows/long/", "/flows/short/", "/flows/watch/",
-                        "/flows/market/", "/flows/unusual/", "/flows/events/",
+                        "/flows/market/", "/flows/events/",
                         "/flows/ticker/", "/flows/desk/"]) {
       ok(html.includes(`href="${dest}"`), `the rail links to ${dest}`);
     }

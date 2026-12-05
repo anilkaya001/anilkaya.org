@@ -16,9 +16,9 @@ const { HttpError, redirect, requireMethod } = K;
 const STUB = { currentFlowsUser: async () => null, readFlowsSummary: async () => null, isOwner: () => false };
 const table = createRouter(flowsPageRows(STUB));
 
-const SLUGS = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "2", "flowlab", "unusual", "ledger", "macro", "events", "political", "positioning", "status", "fire", "inbox", "digest", "wires", "atlas"];
-eq(FLOWS_PAGE_SLUGS, SLUGS, "the page list is the gated pages in their old order, the Network and Flagged now pop-outs after Market, the owner-gated moves and Flow Lab pages before unusual, the four Fire & Forget pages, and the authenticated atlas");
-eq(FLOWS_PUBLIC_SLUGS, ["about", "glossary"], "the public front door serves About and Glossary");
+const SLUGS = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "2", "flowlab", "ledger", "macro", "events", "political", "positioning", "status", "fire", "inbox", "digest", "wires", "atlas"];
+eq(FLOWS_PAGE_SLUGS, SLUGS, "the page list is the gated pages in their old order, the Network and Flagged now pop-outs after Market, the owner-gated moves and Flow Lab pages before the ledger, the four Fire & Forget pages, and the authenticated atlas");
+eq(FLOWS_PUBLIC_SLUGS, ["about"], "the public front door serves About");
 const expectedPaths = ["/flows", "/flows/login/"];
 for (const slug of SLUGS) {
   expectedPaths.push("/flows/" + (slug ? slug + "/" : ""));
@@ -27,7 +27,9 @@ for (const slug of SLUGS) {
 for (const slug of FLOWS_PUBLIC_SLUGS) expectedPaths.push("/flows/" + slug + "/", "/flows/" + slug);
 const researchPaths = ["/flows/research/", "/flows/research"];
 expectedPaths.push(...researchPaths);
-eq(FLOWS_GONE_SLUGS, ["ask", "track", "history"], "the removed pages are Ask, Track and History");
+eq(FLOWS_GONE_SLUGS, ["ask", "track", "history", "unusual", "glossary"], "the removed pages are Ask, Track, History, Unusual and the Glossary");
+const GONE_TO = { unusual: "/flows/", glossary: "/flows/about/" };
+const goneTarget = (path) => "https://anilkaya.org" + (GONE_TO[path.split("/")[2]] || "/flows/");
 const gonePaths = FLOWS_GONE_SLUGS.flatMap((slug) => ["/flows/" + slug + "/", "/flows/" + slug]);
 expectedPaths.push(...gonePaths);
 eq(table.rows.map((r) => r.path), expectedPaths, "the family includes the signed-in pages, the public pages, and the research and retired aliases");
@@ -138,7 +140,6 @@ function oldChain(path, rc, d) {
     }
     const FLOWS_PUBLIC = {
       "/flows/about/": () => FLOWS_PAGES.aboutPage({ positioning: posWord(env) === "on" }),
-      "/flows/glossary/": () => FLOWS_PAGES.glossaryPage(),
     };
     if (Object.hasOwn(FLOWS_PUBLIC, path) && String(env.FLOWS_FRONT_DOOR || "on").trim().toLowerCase() !== "off") {
       requireMethod(request, ["GET", "HEAD"]);
@@ -162,7 +163,6 @@ function oldChain(path, rc, d) {
       "/flows/rotation/": (u) => FLOWS_PAGES.rotationPage({ username: u }),
       "/flows/2/": (u) => FLOWS_PAGES.flows2Page({ username: u }),
       "/flows/flowlab/": (u) => FLOWS_PAGES.flowlabPage({ username: u }),
-      "/flows/unusual/": (u, summary, owner) => FLOWS_PAGES.unusualPage({ username: u, owner }),
       "/flows/ledger/": (u) => FLOWS_PAGES.ledgerPage({ username: u }),
       "/flows/macro/": (u) => FLOWS_PAGES.macroPage({ username: u }),
       "/flows/events/": (u, summary, owner, env) => {
@@ -208,10 +208,10 @@ function oldChain(path, rc, d) {
     if (path === "/flows/long" || path === "/flows/short" || path === "/flows/desk"
         || path === "/flows/watch"
         || path === "/flows/market" || path === "/flows/network" || path === "/flows/now" || path === "/flows/ticker"
-        || path === "/flows/moves" || path === "/flows/rotation" || path === "/flows/2" || path === "/flows/flowlab" || path === "/flows/unusual" || path === "/flows/ledger" || path === "/flows/macro" || path === "/flows/events"
+        || path === "/flows/moves" || path === "/flows/rotation" || path === "/flows/2" || path === "/flows/flowlab" || path === "/flows/ledger" || path === "/flows/macro" || path === "/flows/events"
         || path === "/flows/political" || path === "/flows/positioning"
         || path === "/flows/strategy"
-        || path === "/flows/status" || path === "/flows/about" || path === "/flows/glossary"
+        || path === "/flows/status" || path === "/flows/about"
         || path === "/flows/fire" || path === "/flows/inbox" || path === "/flows/digest" || path === "/flows/wires") {
       requireMethod(request, ["GET", "HEAD"]);
       return redirect(new URL(path + "/", url).toString(), 308);
@@ -272,7 +272,7 @@ for (const path of PATHS) {
           const got = await outcome(() => router.handle(a.rc, { flows: async () => assert.fail("the page rows never consult the Flows gate") }));
           const want = await outcome(() => oldChain(path, b.rc, b.sc.deps));
           const key = `${method} ${path}${q} ${user && user.username} ${JSON.stringify(env)}`;
-          const publicOff = isOff(env) && (path === "/flows/about/" || path === "/flows/glossary/");
+          const publicOff = isOff(env) && path === "/flows/about/";
           if (researchPaths.includes(path)) {
             const name = q === "?t=BRK.B&refresh=1" ? "BRK.B" : "NVDA";
             if (method === "GET" || method === "HEAD") eq([got.status, got.headers.find((h) => h[0] === "location")], [308, ["location", `https://anilkaya.org/flows/ticker/?t=${name}&chart=response`]], key + ": the research alias points to the canonical Ticker chart");
@@ -280,7 +280,7 @@ for (const path of PATHS) {
             eq(a.sc.log, [], key + ": the redirect does not read a session");
           } else if (gonePaths.includes(path)) {
             eq(want, { fell: true }, key + ": the chain had no row for a removed page and answered it with the unknown-page 404");
-            if (method === "GET" || method === "HEAD") eq([got.status, got.headers.find((h) => h[0] === "location")], [308, ["location", "https://anilkaya.org/flows/"]], key + ": a removed page is a 308 to Flows home");
+            if (method === "GET" || method === "HEAD") eq([got.status, got.headers.find((h) => h[0] === "location")], [308, ["location", goneTarget(path)]], key + ": a removed page is a 308 to Flows home, the Glossary to About");
             else eq(got.threw && [got.threw.status, got.threw.code], [405, "method_not_allowed"], key + ": a removed page takes GET and HEAD only");
             eq(a.sc.log, [], key + ": and reads no session");
           } else if (publicOff && method !== "GET" && method !== "HEAD") {
@@ -356,7 +356,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
   eq(await gate({ username: "anilkaya" }), [200, "page"], "the Status page is served to an owner");
   eq(await gate({ username: "member<x>" }), [404, "not_found"], "a signed-in member who is not an owner gets the unknown-page 404");
   eq(await gate(null), [200, "login"], "and an anonymous visitor gets the sign-in page like every gated page");
-  const SIDEBAR_PAGES = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "2", "flowlab", "unusual", "ledger", "macro", "events", "political", "positioning", "status", "fire", "inbox", "digest", "wires"];
+  const SIDEBAR_PAGES = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "2", "flowlab", "ledger", "macro", "events", "political", "positioning", "status", "fire", "inbox", "digest", "wires"];
   for (const slug of SIDEBAR_PAGES) {
     const path = "/flows/" + (slug ? slug + "/" : "");
     const env = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_2: "on", FLOWS_RESEARCH: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on", FF_MODE: "shadow", FF_ROUTE_FIRE: "on", FF_ROUTE_INBOX: "on", FF_ROUTE_WIRES: "on" };
@@ -367,7 +367,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     const asMember = await call({ ...scenario({ username: "anilkaya" }).deps, isOwner: () => false });
     ok(!asMember.includes("railOps") && !asMember.includes("/flows/status/"), path + ": a member's HTML names neither the group nor the page");
     if (slug === "events") ok(asOwner.includes("erRiskCard") && !asMember.includes("erRiskCard") && !asMember.includes("flows-er"), path + ": the event-risk views are the owner's alone while the switch ships owner");
-    if (slug === "market" || slug === "unusual" || slug === "events") continue;
+    if (slug === "market" || slug === "events") continue;
     const brand = /<a class="ff-brand" href="([^"]*)"/;
     ok((asOwner.match(brand) || [])[1] === "/flows/status/#view=coverage" && (asMember.match(brand) || [])[1] === "/flows/about/", path + ": the trade-mark opens data coverage for an owner and About for a member");
     if (slug === "fire") {
@@ -476,7 +476,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
       ok(text.includes('<a class="ds-btn" href="/flows/fire/">Open Fire</a>'), "and links to Fire");
     }
   }
-  const NAV_PAGES = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "2", "flowlab", "unusual", "ledger", "events", "political", "inbox", "digest", "wires"];
+  const NAV_PAGES = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "2", "flowlab", "ledger", "events", "political", "inbox", "digest", "wires"];
   const navEnv = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_2: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on" };
   for (const slug of NAV_PAGES) {
     const path = "/flows/" + (slug ? slug + "/" : "");
@@ -526,7 +526,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     ok(groupOf("railTools").includes("fire") && groupOf("railMarket").includes("positioning"), "Fire is a Tools page and Positioning a Market page");
     const lit = (html) => { const bar = html.slice(html.indexOf('<nav class="fx-tabs"'), html.indexOf("</nav>", html.indexOf('<nav class="fx-tabs"'))); return [...bar.matchAll(/<a href="([^"]+)"[^>]*aria-current="true"/g)].map((m) => m[1]); };
     const pageOf = { overview: () => FLOWS_PAGES.overviewPage({ username: "m" }), long: () => FLOWS_PAGES.sidePage({ username: "m", side: "long" }), short: () => FLOWS_PAGES.sidePage({ username: "m", side: "short" }), watch: () => FLOWS_PAGES.watchPage({ username: "m" }),
-      market: () => FLOWS_PAGES.marketPage({ username: "m" }), moves: () => FLOWS_PAGES.movesPage({ username: "m" }), rotation: () => FLOWS_PAGES.rotationPage({ username: "m" }), unusual: () => FLOWS_PAGES.unusualPage({ username: "m" }), flowlab: () => FLOWS_PAGES.flowlabPage({ username: "m" }), ledger: () => FLOWS_PAGES.ledgerPage({ username: "m" }), macro: () => FLOWS_PAGES.macroPage({ username: "m" }),
+      market: () => FLOWS_PAGES.marketPage({ username: "m" }), moves: () => FLOWS_PAGES.movesPage({ username: "m" }), rotation: () => FLOWS_PAGES.rotationPage({ username: "m" }), flowlab: () => FLOWS_PAGES.flowlabPage({ username: "m" }), ledger: () => FLOWS_PAGES.ledgerPage({ username: "m" }), macro: () => FLOWS_PAGES.macroPage({ username: "m" }),
       events: () => FLOWS_PAGES.eventsPage({ username: "m" }), political: () => FLOWS_PAGES.politicalPage({ username: "m" }), positioning: () => FLOWS_PAGES.positioningPage({ username: "m" }),
       fire: () => FLOWS_PAGES.firePage({ username: "m" }), strategy: () => FLOWS_PAGES.strategyPage({ username: "m" }), desk: () => FLOWS_PAGES.deskPage({ username: "m" }) };
     eq(Object.keys(pageOf).sort(), FLOWS_NAV.flatMap((g) => g.items.map((i) => i.key)).sort(), "every sidebar entry has a page to draw here");
