@@ -296,6 +296,26 @@ export function unpackSeries(packed) {
   });
 }
 
+export const LOG_SERIES_STEP = 1000;
+
+export function packLogSeries(values) {
+  const x = (Array.isArray(values) ? values : []).map((raw) => {
+    const v = vnum(raw);
+    if (v === null || v < 0) return null;
+    if (v === 0) return 0;
+    return Math.max(1, Math.round(LOG_SERIES_STEP * Math.log10(v)));
+  });
+  return { x };
+}
+
+export function unpackLogSeries(packed) {
+  if (!packed || !Array.isArray(packed.x)) return [];
+  return packed.x.map((q) => {
+    if (!Number.isInteger(q) || q < 0) return null;
+    return q === 0 ? 0 : 10 ** (q / LOG_SERIES_STEP);
+  });
+}
+
 function dedupeByDay(rows, dayField, sessionDate) {
   const byDay = new Map();
   for (const r of rows) {
@@ -389,8 +409,11 @@ export function volumeHistory(body, {
     const bull = vnum(r.bullish_premium), bear = vnum(r.bearish_premium);
     const cv = vnum(r.call_volume), pv = vnum(r.put_volume);
     const coi = vnum(r.call_open_interest), poi = vnum(r.put_open_interest);
+    const cp = vnum(r.call_premium), pp = vnum(r.put_premium);
     return {
       d,
+      cp: cp !== null && cp >= 0 ? cp : null,
+      pp: pp !== null && pp >= 0 ? pp : null,
       np: ncp !== null && npp !== null ? ncp - npp : null,
       bb: bull !== null && bear !== null ? bull - bear : null,
       vol: cv !== null && pv !== null ? cv + pv : null,
@@ -440,7 +463,7 @@ export function volumeHistory(body, {
       oi: "contracts", oiSlope: "contractsPerSession", oiSlopeRel: "fracPerSession" },
     gaps,
   };
-  return { section, series: { d: rows.map((r) => r.d), np: col("np"), bb: col("bb"), vol: col("vol"), pc: col("pc"), oi: col("oi") } };
+  return { section, series: { d: rows.map((r) => r.d), np: col("np"), bb: col("bb"), vol: col("vol"), pc: col("pc"), oi: col("oi"), cp: col("cp"), pp: col("pp") } };
 }
 
 export function bookLevels(strikeRows, spot, { putSign = 1 } = {}) {

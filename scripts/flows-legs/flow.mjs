@@ -2,7 +2,7 @@ import { stampDate } from "./stamp.mjs";
 import {
   gexHistory, volumeHistory, gexLevels, flowExpiry, flowStrike, nopeSection, gexPath, oiWalls,
   pickLifelineContracts, lifeline, darkpoolLevels, alertsTape, multiLeg, rowsOf, failedRead, readCode,
-  sessionWindow, sessionCandle, packSeries, unpackSeries, freshStamp, toMs, minuteOf, isDay, silence,
+  sessionWindow, sessionCandle, packSeries, packLogSeries, unpackSeries, freshStamp, toMs, minuteOf, isDay, silence,
   POSITIONING_VERSION,
 } from "../../shared/flows-positioning.js";
 import { putMultipliers } from "../../shared/flows-variation.js";
@@ -138,10 +138,12 @@ export function buildHist({ ticker, sessionDate, generatedAt, fresh, gex, volume
     np: volume ? align(volume.d, volume.np) : null, bb: volume ? align(volume.d, volume.bb) : null,
     vol: volume ? align(volume.d, volume.vol) : null, pc: volume ? align(volume.d, volume.pc) : null,
     oi: volume ? align(volume.d, volume.oi) : null,
+    cp: volume && volume.cp ? align(volume.d, volume.cp) : null, pp: volume && volume.pp ? align(volume.d, volume.pp) : null,
     nope: nope && nope.length ? align(nopeDays, nope.map((p) => p.v)) : null,
   };
   const make = (start) => {
     const pk = (xs) => (xs ? packSeries(xs.slice(start)) : null);
+    const pkLog = (xs) => (xs ? packLogSeries(xs.slice(start)) : null);
     const days = axis.slice(start);
     const d0 = days.length ? days[0] : null;
     return {
@@ -152,10 +154,11 @@ export function buildHist({ ticker, sessionDate, generatedAt, fresh, gex, volume
       volume: volume ? {
         asOf: volume.d[volume.d.length - 1] || null,
         np: pk(cols.np), bb: pk(cols.bb), vol: pk(cols.vol), pc: pk(cols.pc), oi: pk(cols.oi),
+        ...(cols.cp && cols.pp ? { lcp: pkLog(cols.cp), lpp: pkLog(cols.pp) } : {}),
       } : null,
       nope: cols.nope ? { asOf: nopeDays[nopeDays.length - 1] || null, ...pk(cols.nope) } : null,
       u: { dd: "days", g: (gex && gex.unit) || "shareGamma", c: "vendor", v: "vendor", np: "usd", bb: "usd", vol: "contracts", pc: "ratio",
-        oi: "contracts", nope: "ratio" },
+        oi: "contracts", nope: "ratio", lcp: "mlog10usd", lpp: "mlog10usd" },
       trimmed: start,
     };
   };

@@ -1,8 +1,10 @@
-import { LIMITS } from "../../shared/ff-contract.js";
-import { HOUSE_WIRES } from "../../shared/ff-house.js";
+import { LIMITS, REGISTRY_VERSION } from "../../shared/ff-contract.js";
+import { HOUSE_WIRES, compileHouse, houseRows } from "../../shared/ff-house.js";
+import { expectedHitsPerNight } from "../../shared/ff-stats.js";
+import { addSessions } from "../../shared/ff-session.js";
 import { createFfStore } from "../../server/ff-store.js";
 import { clauseHashOf } from "../../shared/ff-grammar.js";
-import { hitIdOf, makeWorld, seedWire, seedHit, seedRun, NAMES } from "./ff-b-world.mjs";
+import { hitIdOf, makeWorld, seedWire, seedHit, seedRecord, seedRun, NAMES } from "./ff-b-world.mjs";
 import { clone } from "./ff-c-kit.mjs";
 
 const SESSION = "2026-10-26";
@@ -235,9 +237,13 @@ async function windows(M, R) {
 
 async function houseNight(M, R) {
   const k = make(M);
-  const s = "2026-11-03";
-  const at = Date.parse("2026-11-03T23:00:00Z");
-  k.payloads.set("ff-metrics", metrics({ sessionDate: s, generatedAt: "2026-11-03T22:50:00.000Z" }));
+  const s = "2026-12-08";
+  const at = Date.parse("2026-12-08T23:00:00Z");
+  k.payloads.set("ff-metrics", metrics({ sessionDate: s, generatedAt: "2026-12-08T22:50:00.000Z" }));
+  const early = make(M);
+  early.payloads.set("ff-metrics", metrics({ sessionDate: "2026-12-04", generatedAt: "2026-12-04T22:50:00.000Z" }));
+  await early.ev.nightly(early.w.env, { session: "2026-12-04", at: Date.parse("2026-12-04T23:00:00Z") });
+  R.eq(all(early.w, "SELECT wire_id FROM ff_receipt WHERE wire_id LIKE 'h-%'").length, 0, "house: a version that takes effect on a later session is not evaluated before it");
   const out = await k.ev.nightly(k.w.env, { session: s, at });
   R.eq(out.status, "done", "house: done");
   const ids = new Set(all(k.w, "SELECT wire_id FROM ff_receipt").map((r) => r.wire_id));
@@ -646,9 +652,242 @@ function pureRest(M, R) {
   R.eq([...E.firstLooksOf([{ wire_id: "a", version: 2, session: "2026-10-01" }]).entries()], [["a@2", "2026-10-01"]], "pure: first looks keyed wire@version");
 }
 
+const S2 = "2026-12-08";
+const AT2 = Date.parse("2026-12-08T23:00:00Z");
+
+const houseMetrics = (over = {}) => {
+  const first = (hot, rest) => NAMES.map((_, i) => (i === 0 ? hot : rest));
+  return {
+    v: 1, sessionDate: S2, generatedAt: "2026-12-08T22:50:00.000Z", registryVersion: REGISTRY_VERSION, t: NAMES,
+    cols: {
+      "flow.net_premium.z20": first(1500, 10), "earn.sessions": NAMES.map((_, i) => 3 + (i % 5)), "earn.confirmed": NAMES.map(() => 1),
+      "vol.rr25_med5.30d.x0": first(1, 0), "vol.rr25_med5.30d": first(30, -20),
+      "vol.iv.30d.chg1d": first(60, 1), "vol.iv.30d.zvov": first(1500, 10), "earn.clear_10": NAMES.map(() => 1),
+    },
+    n: { "flow.net_premium.z20": NAMES.map(() => 20), "vol.iv.30d.zvov": NAMES.map(() => 60) }, f: {}, why: {}, sectors: null, windows: { carry: { n: 0 }, carded: NAMES.length }, ...over,
+  };
+};
+
+const INSIDE = { control: "bh", status: "ok", why: null, nights: 480, size: 648, placebo: 21, nightsHit: 21, maxNight: 1, rate: 0.2188, expected: 26.5881, budget: 0.277, p: 0.8843, verdict: "inside", replay: { nights: 60, hits: 1, nightsHit: 1 } };
+const OUTSIDE = { ...INSIDE, placebo: 300, rate: 3.125, p: 0, verdict: "outside" };
+const FACT = { control: "fact", status: "ok", why: null, nights: 504, size: 531, placebo: 2, nightsHit: 2, maxNight: 1, rate: 0.0198, expected: null, budget: null, p: null, verdict: null, replay: { nights: 36, hits: 7, nightsHit: 7 } };
+const NO_HISTORY = { control: "bh", status: "no_history", why: "no_stored_history", skipped: [] };
+
+const calPayload = (wires, over = {}) => ({ v: 1, sessionDate: S2, generatedAt: "2026-12-08T22:55:00.000Z", registryVersion: REGISTRY_VERSION, method: {}, wires, ...over });
+
+const upper5 = (t) => {
+  const theta = Math.atan(t / Math.sqrt(5));
+  const c = Math.cos(theta);
+  return (1 - (2 / Math.PI) * (theta + Math.sin(theta) * c * (1 + (2 / 3) * c * c))) / 2;
+};
+
+const weekly = (size, threshold) => Number((5 * expectedHitsPerNight(size, upper5(threshold), 0.05)).toFixed(4));
+
+async function houseRun(M, { calibration = undefined, records = [], env = {}, switches = [], metricsOver = {}, before = null } = {}) {
+  const k = make(M, { env });
+  k.payloads.set("ff-metrics", houseMetrics(metricsOver));
+  if (calibration !== undefined) k.payloads.set("ff-calibration", calibration);
+  for (const r of records) seedRecord(k.w.f, r);
+  for (const [scope, target, state] of switches) k.w.f.db.prepare("INSERT INTO ff_switches (scope, target, state, reason, set_at) VALUES (?, ?, ?, 'drill', ?)").run(scope, target, state, AT2);
+  if (before) before(k);
+  const out = await k.ev.nightly(k.w.env, { session: S2, at: AT2 });
+  const hit = (id) => one(k.w, "SELECT state, subject FROM ff_hit WHERE wire_id = ?", id) || null;
+  const rec = (id) => {
+    const r = one(k.w, "SELECT budget, placebo, placebo_n, null_reasons FROM ff_record WHERE wire_id = ? AND version = 2 AND period = 'all'", id);
+    return r ? { budget: r.budget, placebo: r.placebo, placeboN: r.placebo_n, reasons: r.null_reasons ? JSON.parse(r.null_reasons) : {} } : null;
+  };
+  return { k, out, hit, rec };
+}
+
+async function calibration(M, R) {
+  const FULL = { "h-t01@2": INSIDE, "h-t06@2": FACT, "h-t05@2": NO_HISTORY };
+  const t5ok = { wire: "h-t05", version: 2, firings: 0, sessions: 20 };
+
+  let x = await houseRun(M, { calibration: calPayload(FULL), records: [t5ok] });
+  R.eq(x.out.status, "done", "calibration: done");
+  R.eq(x.hit("h-t01"), { state: "delivered", subject: "n:SYA101" }, "calibration: a wire inside its budget on shuffled history delivers");
+  R.eq(x.hit("h-t06"), { state: "delivered", subject: "n:SYA101" }, "calibration: a fact wire delivers, it has no budget to be outside");
+  R.eq(x.hit("h-t05"), { state: "delivered", subject: "n:SYA101" }, "calibration: a wire with no history to replay delivers on twenty quiet sessions of its own record");
+  R.eq(x.out.held, ["h-t04@2", "h-t08@2"], "calibration: the wires the calibration did not cover are held, and named on the run");
+  R.eq(x.rec("h-t01"), { budget: 0.277, placebo: 0.2188, placeboN: 480, reasons: { coverage: undefined, confirmation: "not_window_wire" } }.reasons.confirmation && { budget: 0.277, placebo: 0.2188, placeboN: 480, reasons: x.rec("h-t01").reasons }, "calibration: the record takes the budget, the placebo rate and its nights");
+  R.eq([x.rec("h-t01").reasons.delivery, x.rec("h-t01").reasons.budget, x.rec("h-t01").reasons.placebo], [undefined, undefined, undefined], "calibration: a delivering, measured wire has no reason to state");
+  R.eq([x.rec("h-t06").budget, x.rec("h-t06").reasons.budget, x.rec("h-t06").placebo, x.rec("h-t06").placeboN, x.rec("h-t06").reasons.delivery], [null, "fact_wire", 0.0198, 504, undefined], "calibration: a fact wire's record has a placebo rate and says why it has no budget");
+  R.eq([x.rec("h-t05").budget, x.rec("h-t05").placebo, x.rec("h-t05").reasons.placebo, x.rec("h-t05").reasons.delivery], [weekly(NAMES.length, 2), null, "no_history", undefined], "calibration: with no history the budget is the registered null's over the names read, and the placebo says why it is absent");
+  R.eq([x.rec("h-t04").reasons.delivery, x.rec("h-t04").reasons.placebo, x.rec("h-t04").budget], ["calibration_warming", "no_calibration", weekly(NAMES.length, 2.5)], "calibration: an uncovered wire's record says it is held until measured");
+  R.eq([x.rec("h-t02").reasons.budget, x.rec("h-t02").reasons.placebo, x.rec("h-t02").reasons.delivery], ["fact_wire", "no_calibration", undefined], "calibration: an uncovered fact wire is not held");
+
+  x = await houseRun(M, { calibration: calPayload({ ...FULL, "h-t01@2": OUTSIDE }), records: [t5ok] });
+  R.eq(x.hit("h-t01"), { state: "held", subject: "n:SYA101" }, "calibration: a wire outside its budget is evaluated and its hit is held");
+  R.eq(x.rec("h-t01").reasons.delivery, "calibration_outside", "calibration: and its record says so");
+  R.eq([x.rec("h-t01").budget, x.rec("h-t01").placebo], [0.277, 3.125], "calibration: with the figures that put it outside");
+  R.ok(x.out.held.includes("h-t01@2"), "calibration: the run names it");
+  R.eq(x.hit("h-t06").state, "delivered", "calibration: the other wires are not touched");
+
+  x = await houseRun(M, {});
+  R.eq(x.hit("h-t01").state, "held", "calibration: with no calibration stored a tested wire is held");
+  R.eq(x.rec("h-t01").reasons.delivery, "calibration_warming", "calibration: held until measured");
+  R.eq(x.hit("h-t06").state, "delivered", "calibration: and a fact wire still delivers");
+  R.eq(x.hit("h-t05").state, "held", "calibration: a wire with neither a placebo nor a record is held");
+
+  const old = (n) => calPayload(FULL, { sessionDate: addSessions(S2, -n) });
+  x = await houseRun(M, { calibration: old(5) });
+  R.eq(x.hit("h-t01").state, "delivered", "calibration: a calibration five sessions old still stands");
+  x = await houseRun(M, { calibration: old(6) });
+  R.eq([x.hit("h-t01").state, x.rec("h-t01").reasons.placebo], ["held", "no_calibration"], "calibration: one six sessions old is not used");
+  x = await houseRun(M, { calibration: calPayload(FULL, { sessionDate: addSessions(S2, 1) }) });
+  R.eq(x.hit("h-t01").state, "held", "calibration: one dated after the session is not used");
+  x = await houseRun(M, { calibration: calPayload(FULL, { registryVersion: REGISTRY_VERSION - 1 }) });
+  R.eq(x.hit("h-t01").state, "held", "calibration: one measured under another registry is not used");
+  x = await houseRun(M, { calibration: calPayload(null) });
+  R.eq(x.hit("h-t01").state, "held", "calibration: a payload with no wires is not used");
+  x = await houseRun(M, { calibration: calPayload({ "h-t01@1": INSIDE }) });
+  R.eq(x.hit("h-t01").state, "held", "calibration: another version's figures do not cover this version");
+
+  x = await houseRun(M, { calibration: calPayload({ "h-t01@2": { ...INSIDE, status: "warming", nights: 30 } }) });
+  R.eq([x.hit("h-t01").state, x.rec("h-t01").reasons.placebo, x.rec("h-t01").placebo], ["held", "few_nights", null], "calibration: a verdict on too few nights is not a verdict");
+  x = await houseRun(M, { calibration: calPayload({ "h-t01@2": { ...INSIDE, nights: undefined } }) });
+  R.eq(x.hit("h-t01").state, "held", "calibration: an entry with no nights is not a measurement");
+  x = await houseRun(M, { calibration: calPayload({ "h-t01@2": { ...INSIDE, verdict: "fine" } }) });
+  R.eq([x.hit("h-t01").state, x.rec("h-t01").reasons.delivery], ["held", "calibration_outside"], "calibration: a verdict that is not the word inside is outside");
+
+  x = await houseRun(M, { calibration: calPayload(FULL), records: [{ ...t5ok, sessions: 19 }] });
+  R.eq([x.hit("h-t05").state, x.rec("h-t05").reasons.delivery], ["held", "calibration_warming"], "record rule: nineteen sessions is not yet a measurement");
+  x = await houseRun(M, { calibration: calPayload(FULL), records: [{ ...t5ok, firings: 12 }] });
+  R.eq([x.hit("h-t05").state, x.rec("h-t05").reasons.delivery], ["held", "record_outside"], "record rule: twelve firings in twenty sessions against about one expected is outside");
+  x = await houseRun(M, { calibration: calPayload(FULL), records: [{ ...t5ok, firings: 5 }] });
+  R.eq(x.hit("h-t05").state, "delivered", "record rule: five in twenty is inside one in a thousand");
+  x = await houseRun(M, { calibration: calPayload(FULL), records: [{ ...t5ok, firings: 7 }] });
+  R.eq(x.hit("h-t05").state, "held", "record rule: seven in twenty is not");
+  x = await houseRun(M, { calibration: calPayload(FULL), records: [{ wire: "h-t05", version: 1, firings: 0, sessions: 30 }] });
+  R.eq(x.hit("h-t05").state, "held", "record rule: another version's quiet record does not vouch for this one");
+  x = await houseRun(M, { calibration: calPayload({ ...FULL, "h-t01@2": OUTSIDE }), records: [{ wire: "h-t01", version: 2, firings: 0, sessions: 40 }] });
+  R.eq(x.hit("h-t01").state, "held", "record rule: a quiet record does not overrule a placebo that is outside");
+
+  x = await houseRun(M, { calibration: calPayload({ ...FULL, "h-t01@2": OUTSIDE }), switches: [["wire", "h-t01", "off"]] });
+  R.eq(x.hit("h-t01"), null, "switch: a wire switched off stays off, a hold does not reopen it");
+  R.eq(one(x.k.w, "SELECT status, reason FROM ff_receipt WHERE wire_id = 'h-t01'"), { status: "not_evaluated", reason: "switch_off" }, "switch: and its receipt says switch_off");
+  x = await houseRun(M, { calibration: calPayload(FULL), switches: [["wire", "h-t01", "hold"]] });
+  R.eq(x.hit("h-t01").state, "held", "switch: an operator's hold stands whatever the calibration says");
+  x = await houseRun(M, { calibration: calPayload(FULL), records: [t5ok], env: { FF_MODE: "shadow" } });
+  R.eq([x.hit("h-t01").state, x.hit("h-t06").state], ["held", "held"], "shadow: every hit is held in shadow, inside its budget or not");
+  R.eq(x.rec("h-t01").reasons.delivery, undefined, "shadow: and the record does not blame the calibration for it");
+
+  x = await houseRun(M, { calibration: calPayload(FULL), before: (k) => {
+    wireRow(k.w, { effective: "2026-10-01" });
+  } });
+  R.eq(one(x.k.w, "SELECT state FROM ff_hit WHERE wire_id = ?", WIRE).state, "delivered", "member: a member's wire is never held by a house calibration");
+  R.eq(JSON.parse(one(x.k.w, "SELECT null_reasons FROM ff_record WHERE wire_id = ?", WIRE).null_reasons).budget, "no_calibration", "member: and its record says no calibration covers it");
+}
+
+async function advance(M, R) {
+  const seedV1 = (k) => {
+    for (const e of HOUSE_WIRES) {
+      const { wire, version } = houseRows(e, 1000);
+      k.w.f.db.prepare("INSERT INTO ff_wire (id, layer, member_id, title, status, status_at, current_version, origin, created_at) VALUES (?, 'house', NULL, ?, 'armed', ?, 1, NULL, ?)").run(wire.id, wire.title, 1000, 1000);
+      k.w.f.db.prepare("INSERT INTO ff_wire_version (wire_id, version, template, cadence, scope_kind, control, exp_week, clause_hash, ast_json, ast_hash, sentence, registry_version, effective_session, created_at) VALUES (?, 1, ?, ?, ?, ?, NULL, ?, ?, ?, ?, 1, '2026-11-02', ?)")
+        .run(version.wire_id, version.template, version.cadence, version.scope_kind, version.control, version.clause_hash, version.ast_json, "b".repeat(64), "the first version", 1000);
+    }
+    const t01 = HOUSE_WIRES.find((e) => e.id === "h-t01");
+    stateRow(k.w, { wire: "h-t01", subject: "n:SYA101", phase: "cooling", cool: "2026-12-12", last: "2026-12-04", det: JSON.stringify({ c: clauseHashOf(t01.body) }) });
+    stateRow(k.w, { wire: "h-t06", subject: "n:SYA101", phase: "cooling", cool: "2026-12-12", last: "2026-12-04", det: JSON.stringify({ c: "0000000000" }) });
+  };
+  const x = await houseRun(M, { calibration: calPayload({ "h-t01@2": INSIDE, "h-t06@2": FACT }), before: seedV1 });
+  R.eq(x.out.status, "done", "advance: done");
+  R.eq(all(x.k.w, "SELECT DISTINCT current_version AS v FROM ff_wire WHERE layer = 'house'"), [{ v: 2 }], "advance: every house wire moves to the version the code runs");
+  R.eq(all(x.k.w, "SELECT version, COUNT(*) AS n FROM ff_wire_version WHERE wire_id LIKE 'h-%' GROUP BY version ORDER BY version"), [{ version: 1, n: HOUSE_WIRES.length }, { version: 2, n: HOUSE_WIRES.length }], "advance: the first version's rows are kept beside the second's");
+  R.eq(all(x.k.w, "SELECT DISTINCT sentence FROM ff_wire_version WHERE version = 1"), [{ sentence: "the first version" }], "advance: and are not rewritten");
+  R.eq(all(x.k.w, "SELECT DISTINCT version FROM ff_receipt WHERE wire_id LIKE 'h-%'"), [{ version: 2 }], "advance: the night's receipts are the second version's");
+  R.eq(all(x.k.w, "SELECT DISTINCT status_at FROM ff_wire WHERE layer = 'house'"), [{ status_at: AT2 }], "advance: the move is stamped with the run's time");
+  R.eq(all(x.k.w, "SELECT DISTINCT created_at FROM ff_wire WHERE layer = 'house'"), [{ created_at: 1000 }], "advance: the wire keeps its creation time");
+  R.eq(x.hit("h-t01"), null, "advance: a quiet period survives the move when the clauses are the same");
+  R.eq(x.hit("h-t06"), { state: "delivered", subject: "n:SYA101" }, "advance: a quiet period of other clauses does not, the wire is a new question");
+  const s3 = addSessions(S2, 1);
+  x.k.payloads.set("ff-metrics", houseMetrics({ sessionDate: s3, generatedAt: s3 + "T22:50:00.000Z" }));
+  const next = await x.k.ev.nightly(x.k.w.env, { session: s3, at: AT2 + 86400000 });
+  R.eq(next.status, "done", "advance: the next night runs");
+  R.eq(all(x.k.w, "SELECT DISTINCT status_at FROM ff_wire WHERE layer = 'house'"), [{ status_at: AT2 }], "advance: a wire already on the version is not stamped again");
+  R.eq(all(x.k.w, "SELECT COUNT(*) AS n FROM ff_wire_version WHERE wire_id LIKE 'h-%'")[0].n, 2 * HOUSE_WIRES.length, "advance: and no row is added");
+}
+
+function calibrationPure(M, R) {
+  const E = M.evalMod;
+  const wire = (id) => compileHouse(HOUSE_WIRES.find((e) => e.id === id));
+  const t01 = wire("h-t01");
+  const t06 = wire("h-t06");
+  const t08 = wire("h-t08");
+  const view = (wires, over = {}) => E.calibrationView(calPayload(wires, over), S2);
+  R.eq(E.calibrationView(null, S2).status, "missing", "view: nothing stored is missing");
+  R.eq(E.calibrationView({ v: 2, sessionDate: S2, registryVersion: REGISTRY_VERSION, wires: {} }, S2).status, "missing", "view: another payload version is missing");
+  R.eq(E.calibrationView(calPayload({}, { sessionDate: "x" }), S2).status, "missing", "view: no session date is missing");
+  R.eq(view({}, { registryVersion: 1 }).status, REGISTRY_VERSION === 1 ? "ok" : "registry", "view: another registry version is named");
+  R.eq([view({}).status, view({}, { sessionDate: addSessions(S2, -5) }).status, view({}, { sessionDate: addSessions(S2, -6) }).status, view({}, { sessionDate: addSessions(S2, 1) }).status], ["ok", "ok", "stale", "stale"], "view: the session itself and five back stand, six back and tomorrow do not");
+  R.eq(E.EVAL_LIMITS.calibrationMaxAge, 5, "view: five sessions");
+
+  const snap = { symbols: NAMES, sectors: { names: ["Technology", "Energy", "Utilities"] } };
+  R.eq([E.familySize(t01, snap), E.familySize(t08, snap), E.familySize(t08, { symbols: NAMES, sectors: null })], [NAMES.length, 3, 0], "size: names for a name wire, sectors for a sector wire");
+  R.ok(Math.abs(E.nullPerNight(t01, 648) - expectedHitsPerNight(648, upper5(3), 0.05)) < 1e-12, "null: the registered expectation at the wire's own threshold tail");
+  R.eq([E.nullPerNight(t06, 648), E.nullPerNight(t01, 0)], [null, null], "null: none for a fact wire or an empty family");
+
+  const ok = E.calibrationFor(t01, view({ "h-t01@2": INSIDE }), 648);
+  R.eq(ok, { budget: 0.277, placebo: 0.2188, placeboN: 480, reasons: {}, verdict: "inside" }, "for: a measured wire takes the payload's figures");
+  R.eq(E.calibrationFor(t01, view({ "h-t01@2": OUTSIDE }), 648).verdict, "outside", "for: outside");
+  const fact = E.calibrationFor(t06, view({ "h-t06@2": FACT }), 648);
+  R.eq(fact, { budget: null, placebo: 0.0198, placeboN: 504, reasons: { budget: "fact_wire" }, verdict: null }, "for: a fact wire has a placebo and no verdict");
+  const none = E.calibrationFor(t01, E.calibrationView(null, S2), 648);
+  R.eq(none, { budget: weekly(648, 3), placebo: null, placeboN: null, reasons: { placebo: "no_calibration" }, verdict: null }, "for: with nothing stored the budget is still the registered one");
+  R.eq(E.calibrationFor(t01, view({ "h-t01@2": NO_HISTORY }), 648).reasons, { placebo: "no_history" }, "for: no history");
+  R.eq(E.calibrationFor(t01, view({ "h-t01@2": { ...INSIDE, status: "warming" } }), 648).reasons, { placebo: "few_nights" }, "for: few nights");
+  R.eq(E.calibrationFor(t01, view({ "h-t01@2": "inside" }), 648).verdict, null, "for: an entry that is not an object is no entry");
+
+  const rec = (firings, sessions, over = {}) => ({ wire_id: "h-t01", version: 2, firings, sessions, ...over });
+  R.eq(E.holdFor(t01, { verdict: "inside" }, null, 648), null, "hold: inside delivers");
+  R.eq(E.holdFor(t01, { verdict: "outside" }, rec(0, 100), 648), "calibration_outside", "hold: outside is held whatever the record");
+  R.eq(E.holdFor(t01, { verdict: null }, null, 648), "calibration_warming", "hold: unmeasured with no record is warming");
+  R.eq(E.holdFor(t01, { verdict: null }, rec(0, 19), 648), "calibration_warming", "hold: nineteen sessions");
+  R.eq(E.holdFor(t01, { verdict: null }, rec(0, 20), 648), null, "hold: twenty quiet sessions deliver");
+  R.eq(E.holdFor(t01, { verdict: null }, rec(0, 20, { version: 1 }), 648), "calibration_warming", "hold: another version's record");
+  R.eq(E.holdFor(t01, { verdict: null }, rec(0, 20, { wire_id: "h-t05" }), 648), "calibration_warming", "hold: another wire's record");
+  R.eq(E.holdFor(t01, { verdict: null }, rec(null, 20), 648), "calibration_warming", "hold: a record with no firings count");
+  R.eq(E.holdFor(t01, { verdict: null }, rec(0, 20), 0), "calibration_warming", "hold: an empty family cannot be judged");
+  const mu = 20 * expectedHitsPerNight(648, upper5(3), 0.05);
+  const tail = (k) => {
+    let term = Math.exp(-mu);
+    let below = 0;
+    for (let i = 0; i < k; i++) {
+      below += term;
+      term = (term * mu) / (i + 1);
+    }
+    return 1 - below;
+  };
+  for (let k = 0; k <= 12; k++) R.eq(E.holdFor(t01, { verdict: null }, rec(k, 20), 648), tail(k) < 0.001 ? "record_outside" : null, "hold: " + k + " firings in twenty sessions against the Poisson tail");
+  R.eq(E.holdFor(t06, { verdict: null }, null, 648), null, "hold: a fact wire is never held by calibration");
+  R.eq(E.holdFor({ ...t01, layer: "member" }, { verdict: "outside" }, null, 648), null, "hold: nor a member's wire");
+  R.eq(E.HOLD_REASONS, ["calibration_outside", "record_outside", "calibration_warming"], "hold: the three reasons");
+
+  const holds = new Map([["h-t01@2", "calibration_outside"], ["h-t05@2", "calibration_warming"]]);
+  const set = (rows) => Object.fromEntries(E.compileHouseSet(rows, holds).map((w) => [w.id, w.switch]));
+  R.eq([set([])["h-t01"], set([])["h-t05"], set([])["h-t06"]], ["hold", "hold", "on"], "set: a held wire compiles with a hold, the others on");
+  R.eq(set([{ scope: "wire", target: "h-t01", state: "off" }])["h-t01"], "off", "set: off stays off");
+  R.eq(set([{ scope: "wire", target: "h-t06", state: "hold" }])["h-t06"], "hold", "set: an operator's hold stays");
+  R.eq(Object.values(Object.fromEntries(E.compileHouseSet([]).map((w) => [w.id, w.switch]))).every((v) => v === "on"), true, "set: with no holds every wire is on");
+  R.eq(E.compileHouseSet([], new Map([["h-t01@1", "calibration_outside"]])).find((w) => w.id === "h-t01").switch, "on", "set: a hold on another version does not apply");
+
+  const hc = E.houseCalibration({ payload: calPayload({ "h-t01@2": OUTSIDE, "h-t06@2": FACT }), session: S2, snapshot: snap, records: [{ wire_id: "h-t05", version: 2, firings: 0, sessions: 25 }] });
+  R.eq(hc.status, "ok", "house: the payload's status");
+  R.eq([...hc.holds.entries()].sort(), [["h-t01@2", "calibration_outside"], ["h-t04@2", "calibration_warming"], ["h-t08@2", "calibration_warming"]], "house: the holds, by wire and version");
+  R.eq(Object.keys(hc.calibration), HOUSE_WIRES.map((e) => e.id + "@" + e.version), "house: a calibration entry for every house wire");
+  R.eq(hc.calibration["h-t01@2"].delivery, "calibration_outside", "house: the reason travels to the record");
+  R.eq(hc.calibration["h-t05@2"].delivery, null, "house: a wire that delivers has none");
+}
+
 export async function battery(M, R, only = null) {
   const pick = (n) => !only || only.includes(n);
   if (pick("pure")) await pure(M, R);
+  if (pick("calibration")) {
+    calibrationPure(M, R);
+    await calibration(M, R);
+    await advance(M, R);
+  }
   if (pick("records")) await records(M, R);
   if (pick("confirms")) await confirms(M, R);
   if (pick("bounded")) await bounded(M, R);

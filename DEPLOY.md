@@ -3887,9 +3887,12 @@ for an unset, empty, `off` and misspelt value).
 **What runs, and why it cannot hurt what was there.**
 
 - The nightly's `ff` stage is isolated: after the vendor reads are done it
-  builds `ff-metrics` and `ff-carry` from payloads the run already holds
-  (no vendor call, no model), publishes them through the ingest door, then
-  asks `POST /api/ff/run` for the session. A failure in any step is recorded
+  builds `ff-metrics`, `ff-calibration` and `ff-carry` from payloads the run
+  already holds (no vendor call, no model), publishes them through the ingest
+  door, then asks `POST /api/ff/run` for the session. The calibration replays
+  each house wire on date-shuffled stored history (about 9 s of CPU); when it
+  cannot be built the other two payloads still go, and the evaluator holds
+  the hits of the tested house wires it could not measure. A failure in any step is recorded
   on the stage and the night goes on; `meta` is still the last write.
 - `POST /api/ff/run` takes the ingest credential (the nightly token for a
   nightly run; the live credential may only ask for a live look). It refuses

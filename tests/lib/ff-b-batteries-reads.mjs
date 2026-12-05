@@ -304,7 +304,7 @@ export async function previews(c, build) {
   for (const [body, code] of [
     [{}, "ff_grammar_invalid"], [{ ast: 5 }, "ff_grammar_invalid"], [{ ast: astOf({ scope: { kind: "watchlist" } }) }, "ff_scope_reserved"],
     [{ ast: astOf({ scope: { kind: "names", symbols: ["ZZZZ"] } }) }, "ff_symbol_outside_universe"], [{ ast: astOf({ all: [{ m: "nope.metric", op: "<=", x: 1 }] }) }, "ff_grammar_invalid"],
-    [{ ast: astOf({ all: [{ m: "earn.sessions", op: "<=", x: 1.5 }] }) }, "ff_grammar_precision"], [{ ast: astOf({ all: [{ m: "flow.put_premium", op: ">=", x: 1000 }] }) }, "ff_metric_unavailable"],
+    [{ ast: astOf({ all: [{ m: "earn.sessions", op: "<=", x: 1.5 }] }) }, "ff_grammar_precision"], [{ ast: astOf({ all: [{ m: "vol.rr25.30d.x0", op: "==", x: 1 }] }) }, "ff_metric_unavailable"],
     [{ ast: astOf(), extra: 1 }, "ff_grammar_invalid"],
   ]) {
     const r = await api.call("POST", "/api/ff/preview", { body, user: alice });
@@ -368,12 +368,28 @@ export async function receiptsAndRecords(c, build) {
   const rec = await api.call("GET", "/api/ff/records?wire=" + w + "&week=2026-W43", { user: alice });
   const all = rec.body.all;
   c.eq([all.firings, all.sessions], [{ v: 4, text: "4" }, { v: 25, text: "25" }], "records: firings and sessions");
-  c.eq([all.calibration.budget, all.calibration.placebo, all.calibration.placeboN], [{ v: 1.5, text: "1.5" }, { v: 1.2, text: "1.2" }, { v: 200, text: "200" }], "records: calibration figures");
+  c.eq([all.calibration.budget, all.calibration.placebo, all.calibration.placeboN], [{ v: 1.5, text: "1.5 a week" }, { v: 1.2, text: "1.2 a week" }, { v: 200, text: "200 shuffled sessions" }], "records: calibration figures, as weekly rates and the nights they were measured on");
+  c.eq(all.delivery, { state: "delivering", reason: null, text: "delivering" }, "records: a wire with no hold is delivering");
   c.eq([all.confirmation.share, all.coverage, all.latency.p95], [{ v: 0.75, text: "75%" }, { v: 0.9, text: "90%" }, { v: 300, text: "5 min" }], "records: shares as whole percents and durations in words");
   c.eq(all.latency.p50, { v: 90, text: "2 min" }, "records: ninety seconds reads as 2 min");
   c.eq(all.confirmation.n.v, 4, "records: the confirmation sample");
   c.eq([rec.body.week.calibration.budget.v, rec.body.week.calibration.budget.reason, rec.body.week.calibration.budget.reasonText], [null, "short_history", "under 20 sessions of history"], "records: a null figure carries the stored reason in words");
   c.eq(rec.body.week.calibration.placebo.reason, "no_record", "records: a null with no stored reason says no record");
+  c.eq(rec.body.week.delivery.state, "delivering", "records: a record whose reasons name no hold is delivering");
+  api.world.f.db.prepare("UPDATE ff_record SET budget = 0.277, placebo = 3.125, placebo_n = 480, null_reasons = ? WHERE wire_id = 'h-t01'").run(JSON.stringify({ delivery: "calibration_outside", confirmation: "not_window_wire" }));
+  const heldRec = (await api.call("GET", "/api/ff/records?wire=h-t01", { user: bob })).body.all;
+  c.eq(heldRec.delivery, { state: "held", reason: "calibration_outside", text: "held: on shuffled past sessions it fires more often than its false-alarm budget allows" }, "records: a wire held on its calibration says so, with the reason in words");
+  c.eq([heldRec.calibration.budget.text, heldRec.calibration.placebo.text, heldRec.calibration.placeboN.text], ["0.28 a week", "3.13 a week", "480 shuffled sessions"], "records: the figures that put it outside, to two decimals");
+  for (const [why, text] of [["record_outside", "held: it has fired more often than its false-alarm budget allows"], ["calibration_warming", "held until its false-alarm rate has been measured"], ["something_new", "held"]]) {
+    api.world.f.db.prepare("UPDATE ff_record SET budget = NULL, placebo = NULL, placebo_n = NULL, null_reasons = ? WHERE wire_id = 'h-t01'").run(JSON.stringify({ delivery: why, budget: "fact_wire", placebo: "no_history" }));
+    const r = (await api.call("GET", "/api/ff/records?wire=h-t01", { user: bob })).body.all;
+    c.eq([r.delivery.state, r.delivery.reason, r.delivery.text], ["held", why, text], "records: " + why + " is held, a reason this build does not know included");
+    c.eq([r.calibration.budget.reason, r.calibration.budget.reasonText, r.calibration.placebo.reasonText, r.calibration.placeboN.reason], ["fact_wire", "a fact wire has no statistical test, so no expected false alarms", "this wire's inputs have no stored history to replay", "no_history"], "records: the absent figures say why");
+  }
+  api.world.f.db.prepare("UPDATE ff_record SET budget = 0.0041, placebo = 0, placebo_n = 504, null_reasons = NULL WHERE wire_id = 'h-t01'").run();
+  const tiny = (await api.call("GET", "/api/ff/records?wire=h-t01", { user: bob })).body.all;
+  c.eq([tiny.calibration.budget.text, tiny.calibration.placebo.text], ["under 0.01 a week", "0 a week"], "records: a rate under a hundredth is not printed as zero, and a real zero is");
+  api.world.f.db.prepare("UPDATE ff_record SET budget = NULL, placebo = NULL, placebo_n = NULL, null_reasons = NULL WHERE wire_id = 'h-t01'").run();
   c.eq(rec.body.version, 1, "records: the current version");
   const nothing = await api.call("GET", "/api/ff/records?wire=" + w + "&version=3", { user: alice });
   c.eq([nothing.status, nothing.body.all.reason], [200, "no_record"], "records: a version with no record is an absent figure");

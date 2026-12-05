@@ -5,7 +5,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   vnum, toMs, sessionWindow, nyOffsetMinutes, etDay, ownHistory, signRun, signFlips, olsSlope,
-  packSeries, unpackSeries, dollarGammaPer1pct, gexHistory, volumeHistory, bookLevels, gexLevels,
+  packSeries, unpackSeries, packLogSeries, unpackLogSeries, LOG_SERIES_STEP, dollarGammaPer1pct, gexHistory, volumeHistory, bookLevels, gexLevels,
   flowExpiry, flowStrike, nopeSection, gexPath, oiWalls, pickLifelineContracts, lifeline, darkpoolLevels,
   alertsTape, multiLeg, sessionPrints, sessionPrintParams, readExpiryBreakdown, rowsOf, readCode,
   failedRead, FLOW_CODES, UNITS, TENOR_BUCKETS, POSITIONING_LINES,
@@ -27,6 +27,7 @@ const FX = JSON.parse(readFileSync(join(HERE, "fixtures-flows-positioning.json")
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.strictEqual(a, b, msg); checks++; };
+const same = (a, b, msg) => { assert.deepStrictEqual(a, b, msg); checks++; };
 const near = (a, b, tol, msg) => {
   assert.ok(a !== null && a !== undefined && Math.abs(a - b) <= tol, `${msg} (got ${a}, want ${b} ± ${tol})`);
   checks++;
@@ -193,6 +194,34 @@ const sdSample = (xs) => { const m = mean(xs); return Math.sqrt(xs.reduce((a, b)
   const zero = volumeHistory({ data: [{ date: SESSION, call_volume: 0, put_volume: 0 }] }, { sessionDate: SESSION }).section;
   eq(zero.pc, null, "no call volume, no ratio");
   eq(zero.gaps.pc, "no-volume", "with the no-volume code");
+  const prem = volumeHistory(FX.optionsVolume, { sessionDate: SESSION }).series;
+  same([prem.cp[prem.cp.length - 1], prem.pp[prem.pp.length - 1]], [Number(probe.call_premium), Number(probe.put_premium)],
+    "the series keeps the session's gross call and put premium as the feed states them");
+  eq(prem.cp.length, prem.d.length, "one premium per session");
+  const odd = volumeHistory({ data: [{ date: SESSION, call_volume: 1, put_volume: 1, call_premium: "-5", put_premium: "abc" }] }, { sessionDate: SESSION }).series;
+  same([odd.cp, odd.pp], [[null], [null]], "a negative or unreadable premium is absent, never zero");
+  const none = volumeHistory({ data: [{ date: SESSION, call_volume: 1, put_volume: 1 }] }, { sessionDate: SESSION }).series;
+  same([none.cp, none.pp], [[null], [null]], "a row without the premium fields has no premium");
+}
+
+{
+  eq(LOG_SERIES_STEP, 1000, "the log encoding is a thousandth of a decade");
+  same(packLogSeries([0, 1, 5, 1000, 123456789, null, -3, "x", "250000.00"]), { x: [0, 1, 699, 3000, 8092, null, null, null, 5398] },
+    "a premium is stored as 1000 times its base-10 logarithm: zero stays zero, one dollar is the smallest positive code, a negative or unreadable value is absent");
+  same(unpackLogSeries({ x: [0, null, 3000, -1, 1.5, "7"] }), [0, null, 1000, null, null, null], "decoding gives zero for zero, null for anything that is not a non-negative integer");
+  same(unpackLogSeries(null), [], "no column, no values");
+  same(unpackLogSeries({}), [], "a malformed column has no values");
+  let worst = 0;
+  for (let i = 0; i < 4000; i++) {
+    const v = Math.exp((i / 4000) * Math.log(5e10 / 2)) * 2;
+    const back = unpackLogSeries(packLogSeries([v]))[0];
+    worst = Math.max(worst, Math.abs(back / v - 1));
+  }
+  ok(worst < 0.00116, `from two dollars to fifty billion a premium reads back within 0.116 per cent (${(worst * 100).toFixed(4)})`);
+  const small = unpackLogSeries(packLogSeries([25000, 25001, 24999, 53412]));
+  ok(Math.abs(small[3] / 53412 - 1) < 0.00116 && small[0] > 24970 && small[0] < 25030, "a small premium keeps its precision whatever the column's largest value is");
+  const linear = unpackSeries(packSeries([53412, 5e9]))[0];
+  ok(Math.abs(linear / 53412 - 1) > 0.9, "where the four-digit packing of the other columns would have lost it beside a five-billion-dollar day");
 }
 
 {
@@ -769,7 +798,8 @@ const sdSample = (xs) => { const m = mean(xs); return Math.sqrt(xs.reduce((a, b)
   const days = weekdaysEndingAt(SESSION, 252);
   const gex = { d: days, g: days.map((_, i) => 2.46e6 - i * 1e4), c: days.map(() => -3.98e7), v: days.map(() => 7.58e7) };
   const volume = { d: days, np: days.map((_, i) => (i % 2 ? -1 : 1) * 4.7e7), bb: days.map(() => -5.6e7),
-    vol: days.map(() => 1281743), pc: days.map(() => 0.3605), oi: days.map((_, i) => 4.6e6 + i) };
+    vol: days.map(() => 1281743), pc: days.map(() => 0.3605), oi: days.map((_, i) => 4.6e6 + i),
+    cp: days.map((_, i) => 3.6e8 + i * 1e6), pp: days.map((_, i) => (i === 7 ? 0 : i === 9 ? null : 8.9e7 + i * 1e5)) };
   const nope = days.map((d, i) => ({ d, v: ((i % 7) - 3) / 10 }));
   const h = buildHist({ ticker: "AAPL", sessionDate: SESSION, generatedAt: "x", fresh: null, gex, volume, nope });
   const size = JSON.stringify(h).length;
@@ -777,6 +807,12 @@ const sdSample = (xs) => { const m = mean(xs); return Math.sqrt(xs.reduce((a, b)
   eq(h.trimmed, 0, "without trimming a session");
   eq(h.d0, days[0], "the axis starts at the oldest session");
   eq(h.dd.length, 252, "one offset per session");
+  same([h.volume.lcp.x.length, h.volume.lpp.x.length], [252, 252], "the premium columns ride the same axis");
+  same([h.volume.lpp.x[7], h.volume.lpp.x[9]], [0, null], "a session with no put premium is a zero and an unreported one is absent");
+  near(unpackLogSeries(h.volume.lcp)[251] / (3.6e8 + 251e6), 1, 0.00116, "and a premium reads back within the encoding's precision");
+  same([h.u.lcp, h.u.lpp], ["mlog10usd", "mlog10usd"], "the unit of the two columns is named");
+  const noPrem = buildHist({ ticker: "AAPL", sessionDate: SESSION, generatedAt: "x", fresh: null, gex, volume: { ...volume, cp: undefined, pp: undefined }, nope });
+  ok(!("lcp" in noPrem.volume) && !("lpp" in noPrem.volume), "a volume series without premium writes no premium column");
   eq(h.dd[h.dd.length - 1], Math.round((Date.parse(SESSION) - Date.parse(days[0])) / 86400000), "offsets are calendar days");
   const back = histNope({ payload: h }, "2026-09-23");
   eq(back.length, 252, "the NOPE series reads back whole on the next session");

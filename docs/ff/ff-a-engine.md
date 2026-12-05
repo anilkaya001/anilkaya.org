@@ -103,7 +103,7 @@ The engine takes columns, not objects, so 850 names cost 850 array reads and not
 - **Snapshot builders (lane C and the Worker).** The format above is the engine's; the `ff-metrics` payload element shapes must be reconciled with it.
 - **State housekeeping (lane B).** State rows of names that left a scope, of retired wires and of older versions are not deleted by the engine. A name that enters a scope after the first look is treated as seen-false, so a state wire can fire at once on entering.
 - **House launch (lane G).** `HOUSE_EFFECTIVE_SESSION` in `ff-house.js` is a placeholder (`2026-11-02`). The house wires are pinned by `astHash`; a changed body is `registry_conflict` and is not evaluated.
-- **T04** is blocked as `metric_warming` and T09 and T10 have no body; the engine reports each without evaluating.
+- **T09 and T10** have no body. A wire on a warming or hidden metric is blocked (`metric_warming`, `metric_hidden`) and reported without being evaluated; since registry version 2 no shipped metric is warming, and the retired `vol.rr25.30d.x0` is the hidden one a stored wire could still name.
 
 ## Proof
 

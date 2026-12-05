@@ -601,7 +601,8 @@ plant("a live z form", (w) => { metric(w, "flow.volume.z20").cadence = ["live"];
 plant("a fact metric with a null law", (w) => { metric(w, "earn.sessions").nullLaw = "t5"; }, "metric_fact");
 plant("a z metric on a 10-session window", (w) => { metric(w, "flow.net_premium.z20").baseline.window = 10; }, "metric_baseline");
 plant("a hidden metric that still has a source", (w) => { metric(w, "desk.win_cc").source.nightly = { key: "card", path: "x" }; }, "metric_hidden_source");
-plant("a warming metric with no reason", (w) => { metric(w, "flow.put_premium").reason = null; }, "metric_reason");
+plant("a limited metric with no reason", (w) => { metric(w, "vol.rr25_med5.30d").reason = null; }, "metric_reason");
+plant("a retired metric that still names a source", (w) => { metric(w, "vol.rr25.30d.x0").source.nightly = { key: "card-x", path: "skew.series.rr25" }; }, "metric_hidden_source");
 plant("a hidden metric with no unlock", (w) => { metric(w, "oi.strike_share").unlock = null; }, "metric_unlock");
 plant("a metric read from a key nobody holds", (w) => { metric(w, "earn.sessions").source.nightly = { key: "nowhere", path: "x" }; }, "metric_source_key");
 plant("a live metric that goes stale at the wrong age", (w) => { metric(w, "contract.dte").maxAgeS = 90; }, "metric_stale");
@@ -616,7 +617,7 @@ plant("a template threshold off the step", (w) => { tmpl(w, "T01").ast.all[0].x 
 plant("a template clause on a metric that does not exist", (w) => { tmpl(w, "T06").ast.all[0].m = "vol.skew.flip"; }, "template_metric");
 plant("T09 given an AST", (w) => { tmpl(w, "T09").ast = tmpl(w, "T06").ast; }, "template_hidden_house");
 plant("a house id from the wrong template", (w) => { tmpl(w, "T05").house = ["h-t06"]; }, "template_house_number");
-plant("an inventory that calls a warming template available", (w, r) => { r.inventory = r.inventory.replace(/(\| T04 \|[^\n]*\| )warming( \|)/, "$1available$2"); }, "inventory_template_verdict");
+plant("an inventory that calls a limited template available", (w, r) => { r.inventory = r.inventory.replace(/(\| T06 \|[^\n]*\| )limited( \|)/, "$1available$2"); }, "inventory_template_verdict");
 plant("an inventory that calls a hidden metric ready", (w, r) => { r.inventory = r.inventory.replace(/(\| `desk\.win_cc` \|[^\n]*\| )hidden( \|?)/, "$1available$2"); }, "inventory_metric_status");
 plant("an inventory that forgets a metric", (w, r) => { r.inventory = r.inventory.replace(/\n\| `flow\.volume\.z20` [^\n]*/, ""); }, "inventory_metric_set");
 plant("a contract document that forgets a table", (w, r) => { r.contractDoc = r.contractDoc.split("ff_confirm").join("ff_c"); }, "doc_missing");
@@ -643,7 +644,8 @@ plant("an unlisted error code in the table", (w, r) => { r.errors = { ...r.error
 plant("a payload key that is already registered", (w) => { w.PAYLOADS.metrics.key = "universe"; }, "payload");
 plant("a payload over the 96 KiB ceiling", (w) => { w.PAYLOADS.metrics.maxBytes = 120000; }, "payload");
 plant("a registered payload whose writer is gone", (w, r) => { r.tracked = r.tracked.filter((f) => f !== w.PAYLOADS.carry.writer); }, "payload_registered");
-plant("a payload with a writer that nobody registered", (w, r) => { r.tracked = [...r.tracked, w.PAYLOADS.calibration.writer]; }, "payload_registered");
+plant("a calibration payload whose writer is gone", (w, r) => { r.tracked = r.tracked.filter((f) => f !== w.PAYLOADS.calibration.writer); }, "payload_registered");
+plant("a payload nobody registered as a product", (w) => { w.PAYLOADS.extra = { key: "ff-extra", maxBytes: 4096, writer: w.PAYLOADS.metrics.writer, reader: "server/ff-eval.js", top: ["v"] }; }, "payload_registered");
 plant("a payload registered under another cap", (w) => { w.PAYLOADS.metrics.maxBytes = 65536; }, "payload_cap");
 plant("a file owned by two lanes", (w) => { w.LANES.B.files.push(w.LANES.A.files[0]); }, "lane_overlap");
 plant("a lane that owns a shared file", (w) => { w.LANES.D.files.push("worker.js"); }, "lane_owns_shared");
@@ -728,7 +730,7 @@ astPlant("a delivery list", (b) => { b.deliver = ["inbox"]; }, "client_derived_f
 astPlant("a threshold off the step", (b) => { b.all[0].x = 20.5; }, "grammar_precision");
 astPlant("a threshold above the range", (b) => { b.all[1].x = 5000; }, "grammar_invalid");
 astPlant("an operator outside the three", (b) => { b.all[0].op = "<"; }, "grammar_invalid");
-astPlant("a metric that is warming", (b) => { b.all.push({ m: "flow.put_premium", op: ">=", x: 2000000 }); }, "metric_unavailable");
+astPlant("a metric that was retired", (b) => { b.all.push({ m: "vol.rr25.30d.x0", op: "==", x: 1 }); }, "metric_unavailable");
 astPlant("a hidden metric", (b) => { b.all.push({ m: "desk.win_cc", op: ">=", x: 70 }); }, "metric_unavailable");
 astPlant("a nightly metric in a live wire", (b) => { b.all.push({ m: "earn.sessions", op: "<=", x: 10 }); }, "metric_unavailable");
 astPlant("an anomaly in a live wire", (b) => { b.all.push({ m: "flow.net_premium.z20", op: ">=", x: 3 }); }, "metric_unavailable");

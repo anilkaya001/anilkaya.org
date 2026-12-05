@@ -1,9 +1,9 @@
-import { LIMITS, METRICS, PAYLOADS, SWITCHES } from "../shared/ff-contract.js";
+import { LIMITS, METRICS, PAYLOADS, REGISTRY_VERSION, SWITCHES } from "../shared/ff-contract.js";
 import { ENGINE_VERSION, evaluateSafe } from "../shared/ff-engine.js";
 import { compileWire } from "../shared/ff-grammar.js";
 import { compileHouse, HOUSE_WIRES, houseRows } from "../shared/ff-house.js";
-import { scaledInt, unscaled } from "../shared/ff-stats.js";
-import { isSession, marketPhase, nightlyDeadline, nightlyFinal, prevSession, sessionOf } from "../shared/ff-session.js";
+import { SESSIONS_PER_WEEK, calibrationVerdict, expectedHitsPerNight, scaledInt, unscaled } from "../shared/ff-stats.js";
+import { isSession, marketPhase, nightlyDeadline, nightlyFinal, prevSession, sessionOf, sessionsBetween } from "../shared/ff-session.js";
 
 export const EVAL_VERSION = "ff-eval/1";
 
@@ -21,7 +21,12 @@ export const EVAL_LIMITS = Object.freeze({
   confirmShare: 0.7,
   tailMargin: 8,
   confirmTailSessions: 4,
+  calibrationMaxAge: 5,
+  recordMinSessions: 20,
+  calibrationAlpha: 0.001,
 });
+
+export const HOLD_REASONS = Object.freeze(["calibration_outside", "record_outside", "calibration_warming"]);
 
 export const HOUSE_SESSION_CAP = HOUSE_WIRES.reduce((n, w) => n + LIMITS.hitsPerHouseWirePerSession[w.body.cadence] + (w.catchup === true ? LIMITS.hitsPerHouseWirePerSession.nightly : 0), 0);
 
@@ -66,6 +71,8 @@ export const EVAL_SQL = Object.freeze({
   houseWire: "INSERT OR IGNORE INTO ff_wire (id, layer, member_id, title, status, status_at, current_version, origin, created_at) VALUES (?, 'house', NULL, ?, 'armed', ?, ?, NULL, ?)",
   houseVersion: "INSERT OR IGNORE INTO ff_wire_version (wire_id, version, template, cadence, scope_kind, control, exp_week, clause_hash, ast_json, ast_hash, sentence, registry_version, effective_session, created_at) " +
     "VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)",
+  houseAdvance: "UPDATE ff_wire SET current_version = ?2, status_at = ?3 WHERE id = ?1 AND layer = 'house' AND current_version < ?2",
+  houseRecords: "SELECT wire_id, version, firings, sessions FROM ff_record WHERE period = 'all' AND wire_id IN (" + HOUSE_WIRES.map(() => "?").join(", ") + ")",
   armedIds: `SELECT w.id, v.version FROM ff_wire w JOIN ff_wire_version v ON v.wire_id = w.id AND v.version = w.current_version WHERE w.status = 'armed' AND v.cadence = 'nightly' ORDER BY w.id LIMIT ${EVAL_LIMITS.gapWires}`,
 });
 
@@ -173,7 +180,10 @@ export function recordsOf({ wires, hits, confirms, calibration = null, at }) {
       confirmN = judged;
     }
     const cal = calibration && calibration[key(w)] ? calibration[key(w)] : null;
-    if (!cal) reasons.budget = reasons.placebo = "no_calibration";
+    const why = cal && cal.reasons ? cal.reasons : {};
+    if (!cal || !finite(cal.budget)) reasons.budget = typeof why.budget === "string" ? why.budget : "no_calibration";
+    if (!cal || !finite(cal.placebo)) reasons.placebo = typeof why.placebo === "string" ? why.placebo : "no_calibration";
+    if (cal && HOLD_REASONS.includes(cal.delivery)) reasons.delivery = cal.delivery;
     out.push({
       wire_id: w.wire_id, version: w.version, period: "all", firings: fired.length + w.capped, sessions: w.sessions,
       budget: cal && finite(cal.budget) ? cal.budget : null, placebo: cal && finite(cal.placebo) ? cal.placebo : null,
@@ -414,8 +424,77 @@ export function compileRows(rows, switchRows) {
   return out.filter(Boolean);
 }
 
-export function compileHouseSet(switchRows) {
-  return HOUSE_WIRES.map((entry) => compileHouse(entry, { switch: resolveSwitch({ id: entry.id, layer: "house", template: entry.template }, switchRows) }));
+export function compileHouseSet(switchRows, holds = null) {
+  return HOUSE_WIRES.map((entry) => {
+    const state = resolveSwitch({ id: entry.id, layer: "house", template: entry.template }, switchRows);
+    const held = holds instanceof Map && holds.has(entry.id + "@" + entry.version);
+    return compileHouse(entry, { switch: state === "on" && held ? "hold" : state });
+  });
+}
+
+export function calibrationView(payload, session) {
+  const none = (status, sessionDate = null) => Object.freeze({ status, wires: null, sessionDate });
+  if (!payload || typeof payload !== "object" || payload.v !== 1 || !isDay(payload.sessionDate) || !payload.wires || typeof payload.wires !== "object") return none("missing");
+  if (payload.registryVersion !== REGISTRY_VERSION) return none("registry", payload.sessionDate);
+  const age = sessionsBetween(payload.sessionDate, session);
+  if (age === null || age < 0 || age > EVAL_LIMITS.calibrationMaxAge) return none("stale", payload.sessionDate);
+  return Object.freeze({ status: "ok", wires: payload.wires, sessionDate: payload.sessionDate });
+}
+
+export function familySize(wire, snapshot) {
+  if (wire.subjectKind === "s") return snapshot.sectors && Array.isArray(snapshot.sectors.names) ? snapshot.sectors.names.length : 0;
+  return Array.isArray(snapshot.symbols) ? snapshot.symbols.length : 0;
+}
+
+export function nullPerNight(wire, size) {
+  if (wire.control !== "bh" || wire.pThr === null || !Number.isInteger(size) || size < 1) return null;
+  return expectedHitsPerNight(size, wire.pThr, wire.q);
+}
+
+const perWeek = (perNight) => Number((SESSIONS_PER_WEEK * perNight).toFixed(4));
+
+export function calibrationFor(wire, view, size) {
+  const found = view && view.status === "ok" ? view.wires[wire.id + "@" + wire.version] : null;
+  const entry = found && typeof found === "object" ? found : null;
+  const measured = entry !== null && entry.status === "ok" && finite(entry.rate) && Number.isInteger(entry.nights) && entry.nights > 0;
+  const perNight = nullPerNight(wire, size);
+  const out = { budget: null, placebo: null, placeboN: null, reasons: {}, verdict: null };
+  if (wire.control !== "bh") out.reasons.budget = "fact_wire";
+  else if (measured && finite(entry.budget)) out.budget = entry.budget;
+  else if (perNight !== null) out.budget = perWeek(perNight);
+  if (measured) {
+    out.placebo = entry.rate;
+    out.placeboN = entry.nights;
+    if (wire.control === "bh") out.verdict = entry.verdict === "inside" ? "inside" : "outside";
+  } else out.reasons.placebo = entry === null ? "no_calibration" : entry.status === "no_history" ? "no_history" : "few_nights";
+  return out;
+}
+
+export function holdFor(wire, calibration, record, size) {
+  if (wire.layer !== "house" || wire.control !== "bh") return null;
+  if (calibration.verdict === "inside") return null;
+  if (calibration.verdict === "outside") return "calibration_outside";
+  const perNight = nullPerNight(wire, size);
+  const own = record && record.wire_id === wire.id && record.version === wire.version ? record : null;
+  if (perNight === null || !own || !Number.isInteger(own.sessions) || own.sessions < EVAL_LIMITS.recordMinSessions || !Number.isInteger(own.firings)) return "calibration_warming";
+  return calibrationVerdict({ mu0: perNight * own.sessions, placebo: own.firings }, EVAL_LIMITS.calibrationAlpha).suspended ? "record_outside" : null;
+}
+
+export function houseCalibration({ payload, session, snapshot, records }) {
+  const view = calibrationView(payload, session);
+  const byWire = new Map((records || []).map((r) => [r.wire_id + "@" + r.version, r]));
+  const holds = new Map();
+  const calibration = {};
+  for (const entry of HOUSE_WIRES) {
+    const wire = compileHouse(entry);
+    const key = wire.id + "@" + wire.version;
+    const size = familySize(wire, snapshot);
+    const cal = calibrationFor(wire, view, size);
+    const hold = holdFor(wire, cal, byWire.get(key) || null, size);
+    if (hold) holds.set(key, hold);
+    calibration[key] = { budget: cal.budget, placebo: cal.placebo, placeboN: cal.placeboN, reasons: cal.reasons, delivery: hold };
+  }
+  return { status: view.status, holds, calibration };
 }
 
 export function capUsedOf(rows) {
@@ -474,6 +553,7 @@ export function createEvaluator({ store, flowsStore, now = Date.now, mode = (env
         version.wire_id, version.version, version.template, version.cadence, version.scope_kind, version.control, version.clause_hash, version.ast_json, version.ast_hash,
         version.sentence, version.registry_version, version.effective_session, version.created_at,
       ));
+      statements.push(D1.prepare(EVAL_SQL.houseAdvance).bind(wire.id, wire.current_version, at));
     }
     if (statements.length) await D1.batch(statements);
   }
@@ -510,12 +590,12 @@ export function createEvaluator({ store, flowsStore, now = Date.now, mode = (env
     return out;
   }
 
-  async function runWith(env, { cadence, session, snapshot, at, run }) {
+  async function runWith(env, { cadence, session, snapshot, at, run, holds = null }) {
     const ctx = await context(env, cadence, session);
     if (ctx.switches.unreadable) return { status: "off", reason: "switches_unreadable" };
     const evalSwitch = resolveSwitch({ id: "-", layer: "house", template: "-" }, ctx.switches.rows.filter((r) => r.scope === "evaluator"));
     if (evalSwitch === "off") return { status: "off", reason: "switch_off" };
-    const wires = [...compileRows(ctx.armed, ctx.switches.rows), ...compileHouseSet(ctx.switches.rows)];
+    const wires = [...compileRows(ctx.armed, ctx.switches.rows), ...compileHouseSet(ctx.switches.rows, holds)];
     const wireIds = new Set(wires.map((w) => w.id));
     const state = ctx.states.filter((s) => wireIds.has(s.wire_id));
     const existingKeys = new Set(ctx.hits.map((h) => h.wire_id + "|" + h.dedupe_key));
@@ -535,7 +615,7 @@ export function createEvaluator({ store, flowsStore, now = Date.now, mode = (env
     const settled = run ? await settle(env, { session, snapshot, result, at, run }) : { confirms: 0, records: 0 };
     return {
       status: "done", result, wires: wires.length, hitsWritten: written.filter(Boolean).length, receipts: receipts.length, errors: result.errors, unknown: result.stats.unknown,
-      names: snapshot.symbols.length, confirms: settled.confirms, records: settled.records,
+      names: snapshot.symbols.length, confirms: settled.confirms, records: settled.records, held: holds ? [...holds.keys()].sort() : [],
     };
   }
 
@@ -555,13 +635,16 @@ export function createEvaluator({ store, flowsStore, now = Date.now, mode = (env
       env = { ...bare, DB: meter.db };
       try {
         await ensureHouse(env, at);
-        const stored = await flowsStore.readMany(bare, [PAYLOADS.metrics.key, keys.flowalerts || "flowalerts"]);
+        const stored = await flowsStore.readMany(bare, [PAYLOADS.metrics.key, keys.flowalerts || "flowalerts", PAYLOADS.calibration.key]);
         const pick = (k) => {
           const e = stored.get(k);
           return e && e.payload ? (typeof e.payload === "string" ? parseJson(e.payload) : e.payload) : null;
         };
         const snapshot = nightlySnapshot({ session, now: at, metrics: pick(PAYLOADS.metrics.key), flowalerts: pick(keys.flowalerts || "flowalerts") });
-        const out = await runWith(env, { cadence: "nightly", session, snapshot, at, run });
+        const records = rowsOf(await env.DB.prepare(EVAL_SQL.houseRecords).bind(...HOUSE_WIRES.map((w) => w.id)).all());
+        const house = houseCalibration({ payload: pick(PAYLOADS.calibration.key), session, snapshot, records });
+        snapshot.calibration = house.calibration;
+        const out = await runWith(env, { cadence: "nightly", session, snapshot, at, run, holds: house.holds });
         if (out.status !== "done") {
           await store.finishRun(bare, id, { token: run.token, error: out.error || out.reason || out.status });
           return out;

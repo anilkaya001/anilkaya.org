@@ -24,9 +24,14 @@ R.ok(JSON.stringify(carry).length <= PAYLOADS.carry.maxBytes, "carry under its c
 
 const zOf = (t) => {
   const h = E.get("hist:" + t);
+  if (!h || !h.volume || h.volume.asOf !== session) return null;
   const s = histSeries(h);
-  return zOracle(s.np.get(session), s.np, session, metricById("flow.net_premium.z20").baseline).z;
+  const x = s.np.get(session);
+  if (typeof x !== "number") return null;
+  const o = zOracle(x, s.np, session, metricById("flow.net_premium.z20").baseline);
+  return o.reason ? null : o.z;
 };
+const ranked = universe.t.map((t) => [t, zOf(t)]).filter(([, v]) => v !== null).sort((a, b) => a[1] - b[1]);
 
 const w = makeWorld({ now: AT, env: { FF_MODE: "on" } });
 const payloads = new Map([["ff-metrics", metrics], ["flowalerts", flowalerts]]);
@@ -43,14 +48,16 @@ const body = (symbols, all, over = {}) => JSON.stringify({ v: 1, cadence: "night
 const z = (op, x) => [{ m: "flow.net_premium.z20", op, x }];
 const mk = (id, member, symbols, all) => seedWire(w.f, { member, id, scopeKind: symbols ? "names" : "universe", symbols: symbols || [], astJson: body(symbols, all), effective: "2026-01-01" });
 
-const low = "SYN208";
-const mid = "AVGO";
-R.ok(zOf(low) < -3.2 && zOf(low) > -3.5, "fixture: the lowest name sits near -3.3 sigma");
-R.ok(zOf(mid) > 2.1 && zOf(mid) < 2.2, "fixture: the highest name sits near 2.16 sigma");
+const low = ranked[0][0];
+const mid = ranked[ranked.length - 1][0];
+const under = Math.floor(zOf(mid) * 4) / 4;
+R.ok(ranked.length > 100, "fixture: over a hundred names carry a z, " + ranked.length);
+R.ok(zOf(low) <= -3.01, "fixture: the lowest name is past minus three sigma, " + zOf(low).toFixed(3));
+R.ok(zOf(mid) >= 2.1 && zOf(mid) < 4 && zOf(mid) - under > 0.02 && under + 0.25 - zOf(mid) > 0.02, "fixture: the highest name is past the single-name gate and clear of a quarter-sigma step, " + zOf(mid).toFixed(3));
 mk(wid("a"), "alice.one", [low], z("<=", -3));
 mk(wid("b"), "alice.one", null, z(">=", 2));
-mk(wid("c"), "bob.two", [mid], z(">=", 2));
-mk(wid("d"), "bob.two", [mid], z(">=", 2.25));
+mk(wid("c"), "bob.two", [mid], z(">=", under));
+mk(wid("d"), "bob.two", [mid], z(">=", under + 0.25));
 const dayRows = flowalerts.rows.filter((r) => typeof r.t === "string" && typeof r.oc === "string" && universe.t.includes(r.t) && Number.isFinite(r.prem) && r.prem >= 2500000 && typeof r.exp === "string"
   && Math.round((Date.parse(r.exp) - Date.parse(session)) / 86400000) <= 40);
 const wantSubjects = [...new Set(dayRows.map((r) => "c:" + r.t + ":" + r.oc))].sort();
@@ -64,9 +71,9 @@ const by = (id) => rows("SELECT subject, evidence_json FROM ff_hit WHERE wire_id
 R.eq(by(wid("a")).map((h) => h.subject), ["n:" + low], "chain: the lowest name fires its wire");
 const ea = JSON.parse(by(wid("a"))[0].evidence_json);
 R.ok(Math.abs(ea.clauses[0].value - zOf(low)) <= 0.0051, "chain: the evidence z is the oracle's z to the displayed step, " + ea.clauses[0].value);
-R.eq(by(wid("b")), [], "chain: a universe wire at 2 sigma finds nothing after the false-discovery gate over 124 names");
-R.eq(by(wid("c")).map((h) => h.subject), ["n:" + mid], "chain: a lone name at 2.16 sigma passes at 2");
-R.eq(by(wid("d")), [], "chain: and not at 2.25");
+R.eq(by(wid("b")), [], "chain: a universe wire at 2 sigma finds nothing after the false-discovery gate over " + ranked.length + " names");
+R.eq(by(wid("c")).map((h) => h.subject), ["n:" + mid], "chain: a lone name passes at the quarter-sigma step under its z");
+R.eq(by(wid("d")), [], "chain: and not at the step above");
 R.ok(wantSubjects.length > 0, "fixture: flagged windows pass the bar");
 {
   const got = by(wid("e")).map((h) => h.subject);

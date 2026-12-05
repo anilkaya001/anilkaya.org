@@ -30,7 +30,7 @@ export function worldOf(seed) {
     "earn.implied_ratio": symbols.map(() => (rng() < 0.3 ? null : q(0.5 + rng() * 2))),
     [CHG]: symbols.map(() => (rng() < 0.05 ? null : q(gauss() * 2))),
     "vol.rr25.30d": symbols.map(() => (rng() < 0.1 ? null : q(gauss() * 4))),
-    "vol.rr25.30d.x0": symbols.map(() => (rng() < 0.1 ? null : rng() < 0.05 ? 1 : 0)),
+    "vol.rr25_med5.30d.x0": symbols.map(() => (rng() < 0.1 ? null : rng() < 0.05 ? 1 : 0)),
     "flow.net_premium": symbols.map(() => (rng() < 0.05 ? null : Math.round(gauss() * 4e6))),
   };
   const n = {};
@@ -61,7 +61,7 @@ function clauseSet(rng) {
   else if (roll < 0.7) out.push({ m: CHG, op: ">=", x: thr(rng, 0, 4, 0.5) });
   else if (roll < 0.8) out.push({ m: ZV, op: ">=", x: thr(rng, 1.5, 3.5) }, { m: "earn.clear_10", op: "==", x: 1 });
   else if (roll < 0.9) return [{ m: "earn.implied_ratio", op: ">=", x: thr(rng, 1, 2, 0.05) }];
-  else return [{ m: "vol.rr25.30d.x0", op: "==", x: 1 }];
+  else return [{ m: "vol.rr25_med5.30d.x0", op: "==", x: 1 }];
   return out;
 }
 

@@ -31,14 +31,29 @@ const known = new Set(fs.readdirSync(path.join(TESTS, "suites")).map((f) => f.re
 const picked = new Set(ALWAYS);
 for (const file of changed) for (const [re, suites] of RULES) if (re.test(file)) suites.forEach((s) => picked.add(s));
 
+const ask = (...extra) => execFileSync("node", ["run.mjs", "--affected", base, "--affected-list", ...extra], { cwd: TESTS, encoding: "utf8" }).trim();
+const listed = (out) => out.split("\n").slice(1).join(" ").split(/[\s,]+/).filter(Boolean);
 let affected = [];
+let why = "";
 try {
-  const out = execFileSync("node", ["run.mjs", "--affected", base, "--affected-list"], { cwd: TESTS, encoding: "utf8" }).trim();
-  if (out.startsWith("partial:")) affected = out.slice(8).split(/[\s,]+/).filter(Boolean);
-} catch {
-  affected = [];
+  const out = ask();
+  if (out.startsWith("partial:")) affected = listed(out);
+  else {
+    const reach = ask("--affected-reach");
+    if (reach.startsWith("partial:")) {
+      affected = listed(reach);
+      why = `wide change (${out.replace(/^full:\s*/, "")}): running the ${affected.length} suites it reaches`;
+    } else {
+      affected = [...known];
+      why = `running every suite (${reach.replace(/^full:\s*/, "")})`;
+    }
+  }
+} catch (error) {
+  affected = [...known];
+  why = "the selection failed, running every suite: " + String(error && error.message ? error.message : error).split("\n")[0];
 }
 affected.forEach((s) => picked.add(s));
+if (why) console.log(why);
 
 const plan = [...picked].filter((s) => known.has(s));
 const unknown = [...picked].filter((s) => !known.has(s));

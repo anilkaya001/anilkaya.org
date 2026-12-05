@@ -1,10 +1,33 @@
 import { LIMITS, METRICS, PAYLOADS, REGISTRY_VERSION, metricById } from "../../shared/ff-contract.js";
-import { clone, dateAdd, emit, histSeries, makeHist, median, priorDays, quant, zOracle } from "./ff-c-kit.mjs";
+import { clone, dateAdd, emit, histSeries, makeHist, median, milliLog, priorDays, quant, unlog, withPremium, zOracle } from "./ff-c-kit.mjs";
 
 const SHIPPED = METRICS.filter((m) => m.status === "ready" || m.status === "limited");
 const NAME_IDS = SHIPPED.filter((m) => m.subject === "ticker").map((m) => m.id);
 const SECTOR_IDS = SHIPPED.filter((m) => m.subject === "sector").map((m) => m.id);
 const spec = (id) => metricById(id).baseline;
+
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+
+export function skewOracle(series, session) {
+  const at = new Map();
+  series.d.forEach((d, i) => {
+    if (isNum(series.rr25[i])) at.set(d, -100 * series.rr25[i]);
+  });
+  const prior = priorDays(session, 24);
+  const recent = [...prior.slice(20), session].map((d) => at.get(d)).filter(isNum);
+  if (recent.length < 4) return { level: null, flip: null, reason: "short_history" };
+  const level = median(recent);
+  const base = prior.slice(0, 20).map((d) => at.get(d));
+  const kept = base.filter(isNum);
+  if (kept.length < 16) return { level, flip: null, reason: "short_history" };
+  const diffs = [];
+  for (let i = 1; i < base.length; i++) if (isNum(base[i]) && isNum(base[i - 1])) diffs.push(base[i] - base[i - 1]);
+  if (diffs.length < 8) return { level, flip: null, reason: "thin" };
+  const centre = median(diffs);
+  const noise = (1.4826 * median(diffs.map((v) => Math.abs(v - centre)))) / Math.sqrt(2);
+  const bar = Math.max(0.5, 2 * noise);
+  return { level, flip: level >= bar && median(kept) <= -bar ? 1 : 0, reason: null, bar, noise };
+}
 
 function inputs(E) {
   const universe = E.get("universe");
@@ -89,6 +112,30 @@ function auditEmit(M, R, E) {
           })()).has(i), Boolean(o.floored), id + " floored " + t);
         }
       }
+      const pp = s.pp.get(base.session);
+      const cp = s.cp.get(base.session);
+      if (!s.pp.size) R.eq(reasonOf("flow.put_premium"), "short_history", "put premium has no history " + t);
+      else if (!isNum(pp)) R.eq(get("flow.put_premium"), null, "put premium absent today " + t);
+      else {
+        R.eq(get("flow.put_premium"), quant(pp, "flow.put_premium"), "flow.put_premium " + t);
+        const oz = zOracle(pp, s.pp, base.session, spec("flow.put_premium.z20"));
+        if (oz.reason) R.eq(reasonOf("flow.put_premium.z20"), oz.reason, "put premium z reason " + t);
+        else {
+          R.eq(get("flow.put_premium.z20"), quant(oz.z, "flow.put_premium.z20"), "put premium z " + t);
+          R.eq(p.n["flow.put_premium.z20"][i], oz.n, "put premium z n " + t);
+        }
+        const ratio = new Map();
+        for (const [d, v] of s.pp) {
+          const c = s.cp.get(d);
+          if (isNum(c) && c >= 25000 && v >= 25000) ratio.set(d, v / c);
+        }
+        if (!ratio.has(base.session)) R.eq(reasonOf("flow.pc_premium.z20"), isNum(cp) ? "thin" : null, "put to call premium thin today " + t);
+        else {
+          const or = zOracle(ratio.get(base.session), ratio, base.session, spec("flow.pc_premium.z20"));
+          if (or.reason) R.eq(reasonOf("flow.pc_premium.z20"), or.reason, "put to call premium z reason " + t);
+          else R.eq(get("flow.pc_premium.z20"), quant(or.z, "flow.pc_premium.z20"), "put to call premium z " + t);
+        }
+      }
       const vol = s.vol.get(base.session);
       const pc = s.pc.get(base.session);
       const thin = (() => {
@@ -124,11 +171,11 @@ function auditEmit(M, R, E) {
         R.eq(get("earn.implied_ratio"), mean > 0 ? quant(implied / mean, "earn.implied_ratio") : null, "implied ratio " + t);
       } else R.eq(get("earn.implied_ratio"), null, "implied ratio absent " + t);
       const sk = x.skew && x.skew.status === "ok" ? x.skew.series : null;
-      if (sk && sk.d.length >= 2 && sk.d[sk.d.length - 1] === base.session) {
-        const pts = (v) => Math.round(-v * 1000) / 10;
-        const a = pts(sk.rr25[sk.rr25.length - 1]);
-        const b = pts(sk.rr25[sk.rr25.length - 2]);
-        R.eq(get("vol.rr25.30d.x0"), a > 0 && b <= -0.5 ? 1 : 0, "x0 " + t);
+      if (sk && sk.d.length && sk.d[sk.d.length - 1] === base.session) {
+        const o = skewOracle(sk, base.session);
+        R.eq(get("vol.rr25_med5.30d"), o.level === null ? null : quant(o.level, "vol.rr25_med5.30d"), "skew level " + t);
+        R.eq(get("vol.rr25_med5.30d.x0"), o.flip, "skew shift " + t);
+        if (o.flip === null) R.eq(reasonOf("vol.rr25_med5.30d.x0"), o.reason, "skew shift reason " + t);
       }
       const dyn = x.ivDyn;
       if (d1 !== null && dyn && dyn.status === "ok" && dyn.asOf === base.session && typeof dyn.volOfVol === "number") {
@@ -139,7 +186,7 @@ function auditEmit(M, R, E) {
     }
     const card = base.cardOf(t);
     const fact = card && card.sessionDate === base.session && card.engine && Array.isArray(card.engine.facts) ? card.engine.facts.find((f) => f.id === "skew.rr25.30") : null;
-    R.eq(get("vol.rr25.30d"), fact && typeof fact.v === "number" && fact.g >= 2 ? quant(Number((fact.v * 100).toPrecision(12)), "vol.rr25.30d") : null, "rr25 " + t);
+    R.eq(get("vol.rr25.30d"), fact && typeof fact.v === "number" && fact.g >= 2 ? quant(Number((-fact.v * 100).toPrecision(12)), "vol.rr25.30d") : null, "rr25 is call minus put, the engine's put minus call inverted " + t);
   }
 
   const rest = base.universe.t.filter((t) => !carded.includes(t)).slice(0, 25);
@@ -204,7 +251,7 @@ function auditSynthetic(M, R, E) {
   const names = universe.t.slice(0, 12);
   const days = [...priorDays(session, 20), session];
   const plain = (np, over = {}) => makeHist(session, days, np, days.map(() => 100000), days.map(() => 1), over);
-  const wave = days.map((_, i) => 1000000 + (i % 5) * 400000 - (i % 3) * 300000);
+  const wave = days.map((_, i) => ((i % 5) - 2) * 2000000 + (i % 3) * 700000 + 150000);
   const run = (histMap, extra = {}) => M.metrics.buildMetrics({
     sessionDate: session, generatedAt: "2026-08-24T22:30:00.000Z", universe, histOf: (t) => histMap[t] || null, cardXOf: (t) => (t === names[6] ? { sessionDate: session } : null), cardOf: () => null, ...extra,
   });
@@ -219,7 +266,7 @@ function auditSynthetic(M, R, E) {
   const stale = plain(wave, { volume: { ...plain(wave).volume, asOf: dateAdd(session, -3) } });
   const short = makeHist(session, days.slice(-12), wave.slice(-12), days.slice(-12).map(() => 100000), days.slice(-12).map(() => 1));
   const flat = plain(days.map(() => 5000000));
-  const spike = plain([...wave.slice(0, 20), 9000000]);
+  const spike = plain([...wave.slice(0, 20), 900000000]);
   const thin = makeHist(session, days, wave, days.map(() => 150), days.map(() => 1));
   const r = run({ [a]: plain(wave), [b]: stale, [c]: short, [d]: flat, [e]: spike, [f]: thin });
 
@@ -236,9 +283,18 @@ function auditSynthetic(M, R, E) {
   R.ok(flo.has(idx(r, d)), "syn: a flat history is floored");
   R.ok(!flo.has(idx(r, a)), "syn: a varied history is not floored");
   R.eq(val(r, "flow.net_premium.z20", d), 0, "syn: flat history, value at the median, is zero");
-  const o2 = zOracle(9000000, new Map(days.slice(0, 20).map((x, i) => [x, wave[i]])), session, spec("flow.net_premium.z20"));
+  const o2 = zOracle(900000000, new Map(days.slice(0, 20).map((x, i) => [x, wave[i]])), session, spec("flow.net_premium.z20"));
   R.eq(val(r, "flow.net_premium.z20", e), quant(o2.z, "flow.net_premium.z20"), "syn: a spike is a large z");
   R.ok(val(r, "flow.net_premium.z20", e) > 300, "syn: the spike is many sigma");
+  R.ok(val(r, "flow.net_premium.z20", e) < 2000, "syn: the signed log keeps a 400-fold spike under twenty sigma, where the linear z would be in the hundreds");
+  const flip = plain(wave.map((v) => -v));
+  const mirrored = run({ [a]: flip });
+  R.eq(val(mirrored, "flow.net_premium.z20", a), -val(r, "flow.net_premium.z20", a), "syn: the signed log is odd, a mirrored history gives the mirrored z");
+  const small = plain(days.map((_, i) => ((i % 5) - 2) * 800 + 90));
+  const sm = run({ [a]: small });
+  const oSmall = zOracle(small.volume.np.x[20], new Map(days.map((x, i) => [x, small.volume.np.x[i]])), session, spec("flow.net_premium.z20"));
+  R.eq(val(sm, "flow.net_premium.z20", a), quant(oSmall.z, "flow.net_premium.z20"), "syn: under the $25,000 unit floor the scale is the floor, not the name's own tiny median");
+  R.ok(Math.abs(val(sm, "flow.net_premium.z20", a)) < 30, "syn: a name trading hundreds of dollars cannot reach a third of a sigma");
   R.eq(why(r, "flow.pc_volume.z20", f), "thin", "syn: thin contract counts are thin, not a ratio");
   R.eq(val(r, "flow.pc_volume.z20", f), null, "syn: thin has no value");
   R.ok(val(r, "flow.pc_volume.z20", a) !== null || why(r, "flow.pc_volume.z20", a) !== null, "syn: pc is a value or a reason");
@@ -275,13 +331,92 @@ function auditSynthetic(M, R, E) {
   const lopsided = makeHist(session, pcDays, wave, pcDays.map(() => 1000), pcDays.map(() => 0.05));
   const lop = run({ [a]: lopsided });
   R.eq(why(lop, "flow.pc_volume.z20", a), "thin", "syn: one thin side is thin");
-  const mkSkew = (cur, prev) => ({ sessionDate: session, skew: { status: "ok", series: { d: [dateAdd(session, -3), session], rr25: [prev, cur] } } });
-  const skewCards = { [names[7]]: mkSkew(-0.02, 0.01), [names[8]]: mkSkew(-0.02, 0.003), [names[9]]: mkSkew(0.02, 0.01), [names[10]]: mkSkew(-0.02, -0.01) };
+  const skewDays = [...priorDays(session, 24), session];
+  const mkSkew = (callMinusPut, over = {}) => ({
+    sessionDate: session, skew: { status: "ok", series: { d: skewDays, rr25: callMinusPut.map((v) => (v === null ? null : -v / 100)) } }, ...over,
+  });
+  const steady = (base, recent, wobble = 0.1) => skewDays.map((_, i) => (i < 20 ? base + (i % 2 ? wobble : -wobble) : recent));
+  const noisy = skewDays.map((_, i) => (i < 20 ? -1 + (i % 2 ? 4 : -4) * ((i % 3) + 1) / 2 : 1));
+  const gappy = steady(-3, 3).map((v, i) => (i < 5 ? null : v));
+  const fewRecent = steady(-3, 3).map((v, i) => (i >= 23 ? null : v));
+  const cycle = [0, 1, 3, 0, -2];
+  const wavy = skewDays.map((_, i) => (i < 20 ? -2.5 + cycle[i % 5] : 2.5));
+  const atBar = steady(-0.5, 0.5, 0);
+  const underBar = steady(-0.5, 0.49, 0);
+  const skewCards = {
+    [names[7]]: mkSkew(steady(-3, 3)), [names[8]]: mkSkew(steady(-0.3, 0.3)), [names[9]]: mkSkew(steady(3, 3)), [names[10]]: mkSkew(steady(-3, -3)),
+    [names[11]]: mkSkew(noisy), [names[0]]: mkSkew(gappy), [names[1]]: mkSkew(fewRecent), [names[2]]: mkSkew(atBar), [names[3]]: mkSkew(underBar),
+    [names[4]]: mkSkew(steady(-3, 3), { skew: { status: "ok", series: { d: skewDays.map((d) => dateAdd(d, -7)), rr25: steady(-3, 3).map((v) => -v / 100) } } }),
+    [names[5]]: mkSkew(skewDays.map((_, i) => (i === 24 ? 3 : -3))),
+  };
+  const wavyCard = mkSkew(wavy);
+  const wv = run({}, { cardXOf: (t) => (t === names[7] ? wavyCard : null) });
+  const wo = skewOracle(wavyCard.skew.series, session);
+  R.ok(wo.bar > 2 && wo.bar < 2.5 && wo.noise * Math.SQRT2 * 2 > 2.5, "skew: the wavy name's bar sits between its level change and the bar an unhalved noise would set");
+  R.eq(val(wv, "vol.rr25_med5.30d.x0", names[7]), 1, "skew: the noise of a difference of two sessions is halved in variance before it sets the bar");
   const sk = run({}, { cardXOf: (t) => skewCards[t] || (t === names[6] ? { sessionDate: session } : null) });
-  R.eq(val(sk, "vol.rr25.30d.x0", names[7]), 1, "skew: put-minus-call to call-minus-put, crossing out of the put-rich band");
-  R.eq(val(sk, "vol.rr25.30d.x0", names[8]), 0, "skew: inside the half-point band is not a crossing");
-  R.eq(val(sk, "vol.rr25.30d.x0", names[9]), 0, "skew: staying put-rich is not a crossing");
-  R.eq(val(sk, "vol.rr25.30d.x0", names[10]), 0, "skew: staying call-rich is not a crossing");
+  const flipOf = (t) => val(sk, "vol.rr25_med5.30d.x0", t);
+  const levelOf = (t) => val(sk, "vol.rr25_med5.30d", t);
+  for (const t of Object.keys(skewCards)) {
+    const series = skewCards[t].skew.series;
+    if (series.d[series.d.length - 1] !== session) continue;
+    const o = skewOracle(series, session);
+    R.eq(levelOf(t), o.level === null ? null : quant(o.level, "vol.rr25_med5.30d"), "skew: level against the oracle " + t);
+    R.eq(flipOf(t), o.flip, "skew: shift against the oracle " + t);
+  }
+  R.eq([flipOf(names[7]), levelOf(names[7])], [1, 30], "skew: twenty sessions put-rich then five call-rich is a shift, level 3.0 points call minus put");
+  R.eq(flipOf(names[8]), 0, "skew: a move inside the half-point band is not a shift");
+  R.eq(flipOf(names[9]), 0, "skew: staying call-rich is not a shift");
+  R.eq(flipOf(names[10]), 0, "skew: staying put-rich is not a shift");
+  R.eq(flipOf(names[11]), 0, "skew: a one-point level change inside a name's own four-point daily noise is not a shift");
+  R.ok(skewOracle(skewCards[names[11]].skew.series, session).bar > 1, "skew: the noisy name's bar is above its level change");
+  R.eq([flipOf(names[0]), why(sk, "vol.rr25_med5.30d.x0", names[0])], [null, "short_history"], "skew: fifteen of the twenty base sessions is too few to call a shift");
+  R.eq(levelOf(names[0]), 30, "skew: the level still stands on a short base");
+  R.eq([levelOf(names[1]), flipOf(names[1]), why(sk, "vol.rr25_med5.30d", names[1])], [null, null, "short_history"], "skew: three of the five recent sessions is too few for a level");
+  R.eq(skewCards[names[1]].skew.series.rr25.slice(20).filter((v) => v !== null).length, 3, "skew: and that name has exactly three");
+  R.eq(flipOf(names[2]), 1, "skew: exactly at the half-point bar on both sides is a shift");
+  R.eq(flipOf(names[3]), 0, "skew: a hundredth of a point under the bar is not");
+  R.eq([flipOf(names[4]), why(sk, "vol.rr25_med5.30d.x0", names[4])], [null, "stale"], "skew: a series that ends before the session is stale");
+  R.eq(flipOf(names[5]), 0, "skew: one call-rich session after twenty-four put-rich ones is not a shift, the median of five is still put-rich");
+  R.eq(levelOf(names[5]), -30, "skew: and its level is still minus three points");
+  R.ok(!("vol.rr25.30d.x0" in sk.payload.cols), "skew: the retired one-session crossing has no column");
+
+  const premDays = days;
+  const cpFlat = premDays.map((_, i) => 4000000 + (i % 4) * 500000);
+  const ppFlat = premDays.map((_, i) => 3000000 + (i % 5) * 400000);
+  const ppSpike = [...ppFlat.slice(0, 20), 90000000];
+  const prem = (cp, pp) => withPremium(plain(wave), cp, pp);
+  const pr = run({
+    [a]: prem(cpFlat, ppSpike), [b]: prem(cpFlat, ppFlat), [c]: prem(cpFlat.map(() => 20000), ppFlat), [d]: prem(cpFlat, [...ppFlat.slice(0, 20), 0]),
+    [e]: plain(wave), [f]: prem(cpFlat, [...ppFlat.slice(0, 20), null]),
+  });
+  const decoded = (list) => unlog(milliLog(list));
+  const series = (list) => new Map(premDays.map((x, i) => [x, decoded(list)[i]]).filter(([, v]) => typeof v === "number"));
+  const ratioOf = (cp, pp) => {
+    const out = new Map();
+    const cs = series(cp);
+    for (const [x, v] of series(pp)) if (cs.get(x) >= 25000 && v >= 25000) out.set(x, v / cs.get(x));
+    return out;
+  };
+  R.eq(val(pr, "flow.put_premium", a), quant(decoded(ppSpike)[20], "flow.put_premium"), "put: the level is the session's put premium, read back from its log encoding");
+  R.ok(Math.abs(decoded(ppSpike)[20] / 90000000 - 1) < 0.0012, "put: the log encoding keeps a premium to about a tenth of a per cent");
+  const oSpike = zOracle(decoded(ppSpike)[20], series(ppSpike), session, spec("flow.put_premium.z20"));
+  R.eq(val(pr, "flow.put_premium.z20", a), quant(oSpike.z, "flow.put_premium.z20"), "put: z in log space against the oracle");
+  R.ok(val(pr, "flow.put_premium.z20", a) > 250, "put: a thirty-fold put premium is past the template's 2.5");
+  const oRatio = zOracle(ratioOf(cpFlat, ppSpike).get(session), ratioOf(cpFlat, ppSpike), session, spec("flow.pc_premium.z20"));
+  R.eq(val(pr, "flow.pc_premium.z20", a), quant(oRatio.z, "flow.pc_premium.z20"), "put: the put to call premium z against the oracle");
+  const oCalm = zOracle(decoded(ppFlat)[20], series(ppFlat), session, spec("flow.put_premium.z20"));
+  R.eq(val(pr, "flow.put_premium.z20", b), quant(oCalm.z, "flow.put_premium.z20"), "put: an ordinary session against the oracle");
+  R.ok(Math.abs(val(pr, "flow.put_premium.z20", b)) < 250, "put: an ordinary session is under the bar");
+  R.eq([val(pr, "flow.pc_premium.z20", c), why(pr, "flow.pc_premium.z20", c)], [null, "thin"], "put: under $25,000 of call premium the ratio is thin, not a number");
+  R.ok(val(pr, "flow.put_premium.z20", c) !== null, "put: the put premium z does not need the call side");
+  R.eq(val(pr, "flow.put_premium", d), 0, "put: a session with no put premium is a real zero");
+  R.eq([val(pr, "flow.put_premium.z20", d), why(pr, "flow.put_premium.z20", d)], [null, "out_of_range"], "put: a zero has no logarithm, so no z");
+  R.eq([val(pr, "flow.pc_premium.z20", d), why(pr, "flow.pc_premium.z20", d)], [null, "thin"], "put: and its ratio is thin");
+  R.eq([val(pr, "flow.put_premium", e), why(pr, "flow.put_premium", e), why(pr, "flow.put_premium.z20", e), why(pr, "flow.pc_premium.z20", e)], [null, "short_history", "short_history", "short_history"],
+    "put: a history written before the premium columns existed is short history, not zero");
+  R.eq([val(pr, "flow.put_premium", f), why(pr, "flow.put_premium", f)], [null, null], "put: a session the feed did not report is missing, with no reason");
+  R.eq(val(pr, "flow.net_premium.z20", e), val(r, "flow.net_premium.z20", a), "put: the other columns are unchanged by the premium columns");
 
   const unknown = M.metrics.buildMetrics({ sessionDate: session, generatedAt: "x", universe: { status: "unavailable", t: [] }, histOf: () => null, cardXOf: () => null, cardOf: () => null });
   R.eq(unknown.payload, null, "syn: no universe, no payload");
@@ -394,12 +529,19 @@ async function auditSection(M, R, E) {
     }, ask: async (a) => {
       calls.push(["ask", a]);
       return { ok: true, status: 202, body: "ok" };
-    }, env: { FLOWS_INGEST_TOKEN: "tok" }, dry: false, now: () => "2026-08-24T22:30:00.000Z", url: () => "https://x.test/api/ff/run", ...over,
+    }, env: { FLOWS_INGEST_TOKEN: "tok" }, dry: false, now: () => "2026-08-24T22:30:00.000Z", url: () => "https://x.test/api/ff/run",
+    calibrate: (input) => {
+      calls.push(["calibrate", input.sessionDate, typeof input.histOf, typeof input.cardXOf, input.universe === store.universe]);
+      return { payload: { v: 1, sessionDate: input.sessionDate, generatedAt: input.generatedAt, registryVersion: REGISTRY_VERSION, method: {}, wires: {} }, reason: null, stats: { bytes: 90, wires: 9, measured: 3, outside: ["h-t01@2"] } };
+    }, ...over,
   });
   const ctx = { sessionDate: base.session };
   let out = await S.ffStage(ctx, stub());
-  R.eq(out.published, ["ff-metrics", "ff-carry"], "stage: both payloads published, metrics first");
-  R.eq(calls.filter((c) => c[0] === "put").map((c) => c[1]), ["ff-metrics", "ff-carry"], "stage: put order");
+  R.eq(out.published, ["ff-metrics", "ff-calibration", "ff-carry"], "stage: the three payloads published, metrics first");
+  R.eq(calls.filter((c) => c[0] === "put").map((c) => c[1]), ["ff-metrics", "ff-calibration", "ff-carry"], "stage: put order");
+  R.eq(calls.filter((c) => c[0] === "calibrate"), [["calibrate", base.session, "function", "function", true]], "stage: the calibration is built once from the stored history");
+  R.ok(calls.findIndex((c) => c[0] === "put" && c[1] === "ff-calibration") < calls.findIndex((c) => c[0] === "ask"), "stage: the calibration is stored before the evaluator is asked");
+  R.eq(out.calibration, { bytes: 90, wires: 9, measured: 3, outside: ["h-t01@2"] }, "stage: the calibration's summary is kept");
   R.eq(calls.filter((c) => c[0] === "ask").length, 1, "stage: the evaluator is asked once");
   R.eq(calls.find((c) => c[0] === "ask")[1], { url: "https://x.test/api/ff/run", token: "tok", session: base.session, cadence: "nightly" }, "stage: the request");
   R.ok(out.run && out.run.ok, "stage: run result");
@@ -419,11 +561,24 @@ async function auditSection(M, R, E) {
     throw new Error("boom");
   } }));
   R.eq(out.run.ok, false, "stage: a failing request is a result, not a throw");
-  R.eq(out.published.length, 2, "stage: a failing request keeps the payloads");
+  R.eq(out.published.length, 3, "stage: a failing request keeps the payloads");
+
+  calls.length = 0;
+  out = await S.ffStage(ctx, stub({ calibrate: () => {
+    throw new Error("no history");
+  } }));
+  R.eq(out.published, ["ff-metrics", "ff-carry"], "stage: a failing calibration costs only its own payload");
+  R.eq(out.failures.length, 1, "stage: and the failure is named");
+  R.eq(calls.filter((c) => c[0] === "ask").length, 1, "stage: the evaluator is still asked, and holds what it cannot measure");
+  R.eq(out.calibration, null, "stage: no calibration summary");
+
+  calls.length = 0;
+  out = await S.ffStage(ctx, stub({ calibrate: () => ({ payload: null, reason: "universe_unavailable", stats: null }) }));
+  R.eq(out.published, ["ff-metrics", "ff-carry"], "stage: a calibration with nothing to measure is a named failure, not an empty payload");
 
   calls.length = 0;
   out = await S.ffStage(ctx, stub({ store: { ...store, universe: { status: "unavailable", t: [] } } }));
-  R.eq(out.published, ["ff-carry"], "stage: no universe, no metrics, the carry still goes");
+  R.eq(out.published, ["ff-calibration", "ff-carry"], "stage: no universe, no metrics, the other payloads still go");
   R.eq(out.failures.length, 1, "stage: the failure is named");
   const wantWindows = store.flowalerts.rows.filter((x) => x.opening === true && typeof x.t === "string" && typeof x.oc === "string" && Number.isFinite(x.prem) && Number.isFinite(x.size) && x.size > 0).length;
   R.ok(wantWindows > 0, "stage: the fixture has opening windows");
@@ -469,9 +624,12 @@ async function auditSection(M, R, E) {
   console.log = quiet;
   R.eq(S.FF_STAGE_ID, "ff", "runFf: the stage id is the one the stage table registers");
   R.eq(stages.log.map((x) => x[0]), ["run", "detail"], "runFf: runs the stage and records detail");
-  R.ok(cx.ff && cx.ff.published.length === 2, "runFf: result kept on the context");
+  R.ok(cx.ff && cx.ff.published.length === 3, "runFf: result kept on the context");
+  const detail = stages.log.find((x) => x[0] === "detail")[1];
+  R.eq(Object.keys(detail), ["names", "carded", "carry", "confirmed", "run", "outside"], "runFf: six detail fields, the stage record's limit");
+  R.eq(detail.outside, 1, "runFf: the wires outside their budget are counted on the stage record");
   R.ok(S.ffNightlyOn({}) && S.ffNightlyOn({ FF_NIGHTLY: "on" }) && !S.ffNightlyOn({ FF_NIGHTLY: " OFF " }), "ffNightlyOn");
-  R.eq(S.FF_PUBLISHES, ["ff-metrics", "ff-carry"], "publishes list");
+  R.eq(S.FF_PUBLISHES, ["ff-metrics", "ff-calibration", "ff-carry"], "publishes list");
   R.eq(S.runUrl("https://flows.test/api/flows/ingest"), "https://flows.test/api/ff/run", "run url is on the ingest origin");
   void metricById;
 }

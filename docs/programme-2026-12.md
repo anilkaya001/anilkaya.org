@@ -17,6 +17,8 @@ Every figure below was read on 2026-12-05 from production, read-only: the D1 dat
 | A7 | Wires | One template waits for a history column. | The put-premium template is `metric_warming` every night. |
 | A8 | Wires | A look read tables whole. | Every look read every state row (1,411), every evaluated receipt and every hit, 78 times a session. |
 | A9 | Wires | The acceptance suite the contract lists was never built. | No `tests/ff-accept-*.mjs`. |
+| A10 | Wires | One metric was stored with the opposite sign from its label. | `vol.rr25.30d` is labelled call minus put; the leg stored the engine's `skew.rr25.30` fact, which `shared/flows-fact-ids.js` registers as put minus call, unchanged. The first data inventory had the engine's sign wrong and the suite's oracle copied it. No house wire read the metric. Found while replaying A5. |
+| A11 | Wires | The registered null does not describe the dollar-flow z scores, so the tested wires fired far more often by chance than their budget says. | The run-up wire stored 10 hits in 14 sessions, about 3.6 a week, against a budget of 0.28 a week. The z was a robust z of raw dollars; its tails are far heavier than a Student t with 5 degrees of freedom. Found while building A6. |
 | B1 | Backbone | Each name's detail payload is written twice a night, the first time incomplete. | The door's warn ring was full of 200 `regression` findings on `card-x`, all inside the flow stage; a reader of a name's page in those minutes gets the thinner payload, and the door cannot be enforced while this stands. |
 | B2 | Backbone | The door has been in warn mode since 2026-10-24. | `FLOWS_DOOR_V2 = "warn"`; no route passes `enforce`. |
 | B3 | Backbone | A name that leaves the universe keeps its Oracle row for ever. | 762 `oracle:<T>` rows older than the last session, the oldest from 2026-10-26, beside 652 current ones. |
@@ -32,8 +34,8 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 
 | Step | Fixes | Proof | State |
 |---|---|---|---|
-| 1 | A1, A2, A3, A8 | `tests/ff-c-eval.mjs`: records, confirmations, bounded reads, telemetry and the state prune over the real tables, each figure recomputed independently, and 47 planted wrong builds that each fail | this change |
-| 2 | A5, A6, A7 | a replay of each candidate definition over the stored history, registry version 2, house versions 2, a calibration payload written by the nightly | open |
+| 1 | A1, A2, A3, A8 | `tests/ff-c-eval.mjs`: records, confirmations, bounded reads, telemetry and the state prune over the real tables, each figure recomputed independently, and 47 planted wrong builds that each fail | done, release 2.3.1 |
+| 2 | A5, A6, A7, A10, A11 | `tests/ff-c-legs.mjs` (2,112 checks, 66 planted wrong builds): the columns against independent oracles in each z space, the skew shift, the premium columns, and the calibration leg recomputed independently on seeded worlds. `tests/ff-c-eval.mjs` (287 checks, 75 planted wrong builds): the calibration read, the three holds, the move to version 2. `docs/ff/inventory.md`, "Registry version 2", holds the replay on stored history: the run-up clause 21 firings on 480 shuffled nights against 26.6 expected; the skew wire 7 on the last 36 real nights and 0 on 504 shuffled. | done, release 2.4.0 |
 | 3 | A4 | rows per session, byte cap, retention and the off switch, on the real tables | open |
 | 4 | B1, B3, B4, B5 | the pipeline simulator and the door suite; a quarantine ring with no regression finding the night after | open |
 | 5 | P1, P2, P3 | a page-level measurement tool with a fixed network and CPU profile, before and after | open |
@@ -51,12 +53,26 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | The state prune deletes only quiet periods that have ended. | That is the one deletion the engine itself would make at the name's next look, so it changes no outcome; a row still firing may be the only thing that stops a repeat. |
 | The Fire & Forget read budget rises from 93,000 to 340,000 rows a weekday at twelve members. | The old figure left the evaluator's own reads out; the new one counts them, and the weekday total is 17.5 per cent of the daily line the tests guard. |
 | The interface work runs as a separate workflow on its own branch and does not merge itself. | The owner asked for one agent in repeated passes; one integrator keeps the asset version and the release sequence consistent. |
+| The calibration is computed inside the nightly's `ff` stage and stored as a payload; the separate weekly workflow the contract planned is dropped. | The stage already holds every input, the replay costs about 9 s of CPU, and a figure measured every night cannot be a week stale when a wire is released. |
+| The placebo is a shuffle of dates shared by every name, not a shuffle within each name. | It keeps the dependence between names on a date, which is what makes a family test fire in bursts, and removes only the order of dates. |
+| A tested house wire delivers only when it is measured inside its budget; otherwise its hits are stored held, with the reason on its record. | A budget is a claim; an unmeasured claim is not delivered. A fact wire states a fact and is not held. |
+| A tested wire with no history to replay is judged on its own record once it has twenty evaluated sessions. | For a z taken against a long window the real order is its own placebo, and the cooldown only makes the count conservative. |
+| The dollar-flow z scores moved to signed-log and log space rather than to another null. | One registered null stays; the transform makes it describe the data. The scale floors were chosen on stored history so that the shuffled count matches the expectation, and the nightly measures it again every night. |
+| The skew wire asks for a level change beyond twice the name's own daily noise, five sessions against twenty. | One session's value carries about 2.5 vol points of noise for the median name, so a one-session crossing fired on one carded name in eight. |
+| All nine house wires moved to version 2 at the session of 2026-12-07, including the three whose clauses did not change. | The registry version is part of a wire's stored form, so its pinned hash changes; a quiet period carries over where the clauses are the same. |
+| The Fire page's Start list shows one row per template; the two implied-move house wires share the row "Implied move vs history", which starts from the above form. | The list holds nine 44-pixel rows on a short phone and cannot scroll. The hedge-demand template became available and needed a row; the two implied-move rows differed only in the comparison, which is one tap in the composer. |
+| A hit's evidence names the space its z was taken in. | A reader must be able to tell a z on a log scale from one on raw dollars; the client prints it with the confirmation and held-state display in step 6. |
+| The local pre-push run no longer narrows silently on a wide change. | `scripts/prepush.mjs` ran 14 suites when the selector answered that the change was too wide for a partial run; it now runs the suites the change reaches, or all of them, and says which. |
+| Gross call and put premium are stored as a thousandth-of-a-decade logarithm. | The other columns keep four digits of the column's largest value, which would lose a $50,000 day beside a $5 billion one; the log form keeps a tenth of a per cent everywhere and adds 2.5 KiB to a history that had 3.9 KiB of room. |
 
 ## 4. Open limits
 
 - A live wire's receipt records its first look of the session only; later looks add hits but do not update the receipt's counts, so a live wire's firings are the stored hits plus the capped count of that first look.
-- The record's budget and placebo figures are nulls with the reason `no_calibration` until step 2 lands.
-- A hit's confirmation is in the API's hit detail; the page that shows it is part of step 6.
+- The hedge-demand wire's false-alarm rate is not measured yet: its history columns arrive with the first nightly after release 2.4.0, and its hits are held until a calibration puts it inside its budget.
+- The volatility-break wire has no stored history to replay; it is held until its own record has twenty evaluated sessions at version 2, about four weeks.
+- The tested wires are rare by construction: a family test over about 650 names at a 5 per cent false-discovery rate rejects only an extreme z. The run-up clause is true on 1 or 2 name-nights in the last 60 sessions of stored history. Gating the family by a calendar fact before the test (only names with a report due) would be valid and far more sensitive; it is a change to the engine's family rule and is not made here.
+- The replay keeps real events in the history and removes only their order, so it tests the null's tail, not what follows a hit.
+- A hit's confirmation, a house wire's held state and the space of a z are in the API; the pages that show them are part of step 6.
 - Per-route times come from the Worker's invocation logs, whose wall time includes work done after the response. They rank routes; they are not response times.
 
 ## 5. Reproducing the checks
@@ -64,7 +80,8 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 ```bash
 cd tests
 node --disable-warning=ExperimentalWarning ff-c-eval.mjs
-node run.mjs --only ff-b-budget,ff-b-routes,ff-b-store,ff-contract,server-ff,flows-d1-budget --timeout-scale=3
+node --disable-warning=ExperimentalWarning ff-c-legs.mjs
+node run.mjs --only ff-a-stats,ff-a-grammar,ff-a-engine,ff-c-chain,ff-b-budget,ff-b-routes,ff-b-store,ff-b-mutants-routes,ff-contract,server-ff,flows-d1-budget,flows-positioning,pipeline --timeout-scale=3
 ```
 
 The production reads behind section 1 need the account's API token and are not part of any suite.

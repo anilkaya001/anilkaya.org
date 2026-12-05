@@ -7,7 +7,7 @@ const deepFreeze = (value) => {
 };
 
 export const FF_CONTRACT_VERSION = 1;
-export const REGISTRY_VERSION = 1;
+export const REGISTRY_VERSION = 2;
 export const AST_VERSION = 1;
 export const MIGRATION = "0026_ff.sql";
 
@@ -121,7 +121,9 @@ const cardX = (path) => ({ key: "card-x", path });
 const universe = (path) => ({ key: "universe", path });
 const strips = (path) => ({ key: "live:strips", path });
 const windows = (key) => ({ key, path: "rows[]" });
-const robust = (floorAbs, floorRel, zSpace = "linear") => ({ kind: "hist", window: 20, min: 15, zSpace, floor: { abs: floorAbs, rel: floorRel } });
+const robust = (floorAbs, floorRel, zSpace = "linear", scale = null) => ({
+  kind: "hist", window: 20, min: 15, zSpace, floor: scale === null ? { abs: floorAbs, rel: floorRel } : { abs: floorAbs, rel: floorRel, scale },
+});
 
 export const METRICS = deepFreeze([
   metric("flow.net_premium", {
@@ -130,11 +132,13 @@ export const METRICS = deepFreeze([
   }),
   metric("flow.net_premium.z20", {
     unit: "sigma", kind: "anomaly", edge: "event", range: [-50, 50], label: "net premium z", nullLaw: "t5", h: { abs: 0.5 },
-    source: { nightly: hist("volume.np"), live: null }, baseline: robust(100000, 0), history: 252,
+    source: { nightly: hist("volume.np"), live: null }, baseline: robust(0.5, 0, "slog", 25000), history: 252,
+    reason: "z in the signed-log space of the name's own scale: asinh of net premium over the larger of $25,000 and the baseline's median absolute value, floor 0.5",
   }),
   metric("flow.volume.z20", {
     unit: "sigma", kind: "anomaly", edge: "event", range: [-50, 50], label: "option volume z", nullLaw: "t5", h: { abs: 0.5 },
-    source: { nightly: hist("volume.vol"), live: null }, baseline: robust(500, 0.1), history: 252,
+    source: { nightly: hist("volume.vol"), live: null }, baseline: robust(0.25, 0, "log"), history: 252,
+    reason: "z of the logarithm of contracts, floor 0.25",
   }),
   metric("flow.pc_volume.z20", {
     unit: "sigma", kind: "anomaly", edge: "event", range: [-50, 50], label: "put to call volume z", nullLaw: "t5", h: { abs: 0.5 },
@@ -143,19 +147,17 @@ export const METRICS = deepFreeze([
   }),
   metric("flow.put_premium", {
     unit: "usd", cadence: ["nightly", "live"], range: [0, 5e10], label: "put premium",
-    source: { nightly: hist("volume.pp"), live: strips("rows[T].pp") }, status: "warming",
-    reason: "the stored history has net premium only; the feed options-volume row carries put_premium and the leg does not keep it",
-    unlock: "hist gains cp and pp columns from the options-volume row, 252 sessions of backfill on the first run",
+    source: { nightly: hist("volume.lpp"), live: strips("rows[T].pp") }, history: 252,
   }),
   metric("flow.put_premium.z20", {
     unit: "sigma", kind: "anomaly", edge: "event", range: [-50, 50], label: "put premium z", nullLaw: "t5", h: { abs: 0.5 },
-    source: { nightly: hist("volume.pp"), live: null }, baseline: robust(100000, 0), status: "warming",
-    reason: "no stored put premium history", unlock: "hist gains cp and pp columns from the options-volume row",
+    source: { nightly: hist("volume.lpp"), live: null }, baseline: robust(0.25, 0, "log"), history: 252,
+    reason: "z of the logarithm of put premium, floor 0.25; unknown for a session with no put premium",
   }),
   metric("flow.pc_premium.z20", {
     unit: "sigma", kind: "anomaly", edge: "event", range: [-50, 50], label: "put to call premium z", nullLaw: "t5", h: { abs: 0.5 },
-    source: { nightly: hist("volume.pp,volume.cp"), live: null }, baseline: robust(0.1, 0, "log"), status: "warming",
-    reason: "no stored call or put premium history", unlock: "hist gains cp and pp columns from the options-volume row",
+    source: { nightly: hist("volume.lpp,volume.lcp"), live: null }, baseline: robust(0.1, 0, "log"), history: 252,
+    reason: "rebuilt from the stored call and put premium; unknown under $25,000 on either side",
   }),
   metric("earn.sessions", {
     unit: "sessions", range: [0, 400], maxAgeSessions: 5, label: "sessions to the next report",
@@ -188,12 +190,23 @@ export const METRICS = deepFreeze([
   metric("vol.rr25.30d", {
     unit: "vol_pt", range: [-100, 100], label: "25-delta call minus put implied volatility",
     source: { nightly: { key: "card", path: "engine.facts[skew.rr25.30]" }, live: null }, status: "limited",
-    reason: "carded and priced names only", history: 150,
+    reason: "the engine's put minus call risk reversal with the sign inverted; carded and priced names only, the latest value only",
   }),
   metric("vol.rr25.30d.x0", {
     unit: "bool", edge: "event", range: [0, 1], label: "call minus put implied volatility crossed above zero",
-    source: { nightly: cardX("skew.series.rr25"), live: null }, status: "limited", history: 150,
-    reason: "from the stored put minus call series with the sign inverted; carded names only, 0.5 vol point band",
+    source: { nightly: null, live: null }, status: "hidden",
+    reason: "retired in registry version 2: a one-session sign change of this series is noise, about one carded name in eight every night; vol.rr25_med5.30d.x0 replaces it",
+    unlock: "none: the 5-session form replaces it, and the id stays reserved so a stored wire on it is blocked and never re-read with another meaning",
+  }),
+  metric("vol.rr25_med5.30d", {
+    unit: "vol_pt", range: [-100, 100], label: "5-session median of call minus put implied volatility",
+    source: { nightly: cardX("skew.series.rr25"), live: null }, status: "limited", history: 60,
+    reason: "the median of the last five stored sessions of the put minus call series with the sign inverted, at least four of them; carded names only",
+  }),
+  metric("vol.rr25_med5.30d.x0", {
+    unit: "bool", edge: "event", range: [0, 1], label: "call minus put implied volatility moved from below zero to above it",
+    source: { nightly: cardX("skew.series.rr25"), live: null }, status: "limited", history: 60,
+    reason: "the 5-session median is above zero and the median of the 20 sessions before it was below, each by at least the larger of 0.5 vol points and twice the name's own daily noise; 4 of 5 and 16 of 20 sessions",
   }),
   metric("contract.premium", {
     unit: "usd", subject: "window", edge: "event", cadence: ["live", "nightly"], range: [0, 5e10], label: "window premium",
@@ -219,8 +232,8 @@ export const METRICS = deepFreeze([
   }),
   metric("sector.net_premium.z20", {
     unit: "sigma", subject: "sector", kind: "anomaly", edge: "event", range: [-50, 50], label: "sector net premium z", nullLaw: "t5", h: { abs: 0.5 },
-    source: { nightly: hist("volume.np;sum by sector"), live: null }, baseline: robust(1000000, 0), history: 252,
-    reason: "the sum of net premium over the carded constituents of a sector, same constituent set each night, at least 10 constituents",
+    source: { nightly: hist("volume.np;sum by sector"), live: null }, baseline: robust(0.5, 0, "slog", 1000000), history: 252,
+    reason: "the sum of net premium over the carded constituents of a sector, same constituent set each night, at least 10 constituents; z in the signed-log space of the sector's own scale, at least $1,000,000",
   }),
   metric("sector.breadth_pos", {
     unit: "ratio", subject: "sector", range: [0, 1], label: "share of constituents with positive net premium",
@@ -270,7 +283,7 @@ export const TEMPLATES = deepFreeze([
   {
     id: "T04", title: "Hedge demand on my names", cadence: "nightly", subject: "n", house: ["h-t04"], control: "bh",
     ast: ast("nightly", UNIVERSE, [clause("flow.put_premium.z20", ">=", 2.5), clause("flow.pc_premium.z20", ">=", 2.5), clause("flow.put_premium", ">=", 2000000)]),
-    note: "Waits for the put premium history column.",
+    note: "Put premium and its ratio to call premium against the name's own 20 sessions, both in log space.",
   },
   {
     id: "T05", title: "Vol break without a catalyst", cadence: "nightly", subject: "n", house: ["h-t05"], control: "bh",
@@ -279,17 +292,17 @@ export const TEMPLATES = deepFreeze([
   },
   {
     id: "T06", title: "Upside skew flip", cadence: "nightly", subject: "n", house: ["h-t06"], control: "fact",
-    ast: ast("nightly", UNIVERSE, [clause("vol.rr25.30d.x0", "==", 1)]),
-    note: "Call minus put implied volatility crossed above zero from below; carded names only.",
+    ast: ast("nightly", UNIVERSE, [clause("vol.rr25_med5.30d.x0", "==", 1), clause("vol.rr25_med5.30d", ">=", 0.5)]),
+    note: "A level change, not a one-session crossing: the 5-session median against the 20 sessions before it, beyond the name's own noise.",
   },
   {
     id: "T07", title: "Implied move vs history", cadence: "nightly", subject: "n", house: ["h-t07a", "h-t07b"], control: "fact",
-    ast: ast("nightly", UNIVERSE, [clause("earn.implied_ratio", ">=", 1.5)]),
+    ast: ast("nightly", UNIVERSE, [clause("earn.implied_ratio", ">=", 1.5), clause("earn.confirmed", "==", 1), clause("earn.sessions", "<=", 10), clause("earn.sessions", ">=", 1)]),
     variants: [
-      { id: "h-t07a", sentence: "Implied move above past report moves", clauses: [clause("earn.implied_ratio", ">=", 1.5)] },
-      { id: "h-t07b", sentence: "Implied move below past report moves", clauses: [clause("earn.implied_ratio", "<=", 0.7)] },
+      { id: "h-t07a", sentence: "Implied move above past report moves", clauses: [clause("earn.implied_ratio", ">=", 1.5), clause("earn.confirmed", "==", 1), clause("earn.sessions", "<=", 10), clause("earn.sessions", ">=", 1)] },
+      { id: "h-t07b", sentence: "Implied move below past report moves", clauses: [clause("earn.implied_ratio", "<=", 0.7), clause("earn.confirmed", "==", 1), clause("earn.sessions", "<=", 10), clause("earn.sessions", ">=", 1)] },
     ],
-    note: "Two house wires because the grammar has no or; fewer than 6 past reports is unknown.",
+    note: "The house runs two wires, above 1.5 and below 0.7, because the grammar has no or; this template starts from the above form and changing the comparison gives the other. Fewer than 6 past reports is unknown. Read only inside ten sessions of a confirmed report: further out the implied report move is not identified and the ratio is noise.",
   },
   {
     id: "T08", title: "Sector premium surge with breadth", cadence: "nightly", subject: "s", house: ["h-t08"], control: "bh",
@@ -387,9 +400,9 @@ export const PAYLOADS = deepFreeze({
     windows: "at most 180 flagged opening windows of the session, each with oc, t, size, oi, spanStart",
   },
   calibration: {
-    key: "ff-calibration", maxBytes: 65536, writer: "scripts/flows-legs/ff-calibrate.mjs", reader: "server/ff-records.js",
-    top: ["v", "generatedAt", "registryVersion", "wires"],
-    wires: "house wire id and version to sessions replayed, expected and observed firings on shuffled sessions, placebo count",
+    key: "ff-calibration", maxBytes: 65536, writer: "scripts/flows-legs/ff-calibrate.mjs", reader: "server/ff-eval.js",
+    top: ["v", "sessionDate", "generatedAt", "registryVersion", "method", "wires"],
+    wires: "house wire id and version to the placebo nights replayed on date-shuffled stored history, the firings on them, the firings the registered null expects, both as a weekly rate, the verdict, and the same count on the stored history in its real order",
   },
   registration: "owned by lane G together with the lane that writes the payload, because the registry suite requires the dry-run emit to write every registered key",
   readiness: "non-gating",
@@ -557,7 +570,7 @@ export const LANES = deepFreeze({
     name: "legs",
     files: [
       "scripts/flows-legs/ff-metrics.mjs", "scripts/flows-legs/ff-carry.mjs", "scripts/flows-legs/ff-calibrate.mjs",
-      "scripts/flows-nightly/sections/ff.mjs", ".github/workflows/flows-ff-calibrate.yml",
+      "scripts/flows-nightly/sections/ff.mjs",
     ],
     prefix: "ff-c-",
     order: 2,

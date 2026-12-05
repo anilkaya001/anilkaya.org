@@ -16,6 +16,9 @@ export const REASON_TEXT = Object.freeze({
   pending: "pending",
   no_time: "no time stored",
   no_calibration: "no calibration run has covered this wire yet",
+  no_history: "this wire's inputs have no stored history to replay",
+  few_nights: "too few sessions of stored history to replay yet",
+  fact_wire: "a fact wire has no statistical test, so no expected false alarms",
   no_confirmations: "no window of this wire has reached its next-day open interest read yet",
   not_window_wire: "confirmation applies to wires on flagged option windows only",
   no_names: "no name was read",
@@ -158,6 +161,18 @@ export function hitRowView(row, { memberId, readSeq, houseReadSeq, now }) {
   });
 }
 
+export const DELIVERY_TEXT = Object.freeze({
+  calibration_outside: "held: on shuffled past sessions it fires more often than its false-alarm budget allows",
+  record_outside: "held: it has fired more often than its false-alarm budget allows",
+  calibration_warming: "held until its false-alarm rate has been measured",
+});
+
+export function deliveryView(reasons) {
+  const why = reasons && typeof reasons.delivery === "string" && reasons.delivery ? reasons.delivery : null;
+  if (why === null) return Object.freeze({ state: "delivering", reason: null, text: "delivering" });
+  return Object.freeze({ state: "held", reason: why, text: Object.hasOwn(DELIVERY_TEXT, why) ? DELIVERY_TEXT[why] : "held" });
+}
+
 export const CONFIRM_REASON_TEXT = Object.freeze({
   not_in_largest_changes: "the contract is not among the name's ten largest open-interest changes",
   not_carried: "the window was not among the opening windows kept overnight",
@@ -189,6 +204,8 @@ export function hitDetailView(row, { memberId, readSeq, houseReadSeq, now }) {
   });
 }
 
+export const rateText = (x) => (x === 0 ? "0" : x < 0.01 ? "under 0.01" : x < 10 ? String(Number(x.toFixed(2))) : String(Math.round(x)));
+
 export function recordView(row, now) {
   if (!row) return absent("no_record");
   const reasons = parse(row.null_reasons || "null") || {};
@@ -199,11 +216,16 @@ export function recordView(row, now) {
   };
   const pct = (x) => Math.round(x * 100) + "%";
   const secs = (s) => durationText(s * 1000);
+  const week = (x) => rateText(x) + " a week";
   return Object.freeze({
     period: row.period,
+    delivery: deliveryView(reasons),
     firings: present(row.firings, String(row.firings)),
     sessions: present(row.sessions, String(row.sessions)),
-    calibration: Object.freeze({ budget: fig("budget", String), placebo: fig("placebo", String), placeboN: row.placebo_n === null ? absent("no_record") : present(row.placebo_n, String(row.placebo_n)) }),
+    calibration: Object.freeze({
+      budget: fig("budget", week), placebo: fig("placebo", week),
+      placeboN: row.placebo_n === null || row.placebo_n === undefined ? absent(typeof reasons.placebo === "string" ? reasons.placebo : "no_record") : present(row.placebo_n, row.placebo_n + " shuffled sessions"),
+    }),
     confirmation: Object.freeze({ share: fig("confirmation", pct), n: row.confirm_n === null ? absent("no_record") : present(row.confirm_n, String(row.confirm_n)) }),
     latency: Object.freeze({ p50: fig("lat_p50_s", secs), p95: fig("lat_p95_s", secs) }),
     coverage: fig("coverage", pct),

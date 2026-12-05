@@ -163,6 +163,11 @@ export const MUTANTS = [
   m("rarity-inverted", "a rarity is firings over sessions", RECORDS, [["Math.round(record.sessions / record.firings)", "Math.round(record.firings / record.sessions)"]], ["digest"]),
   m("rarity-without-history", "a rarity is stated from one session of history", RECORDS, [["!(record.sessions >= RARITY_MIN_SESSIONS)", "!(record.sessions >= 1)"]], ["receiptsAndRecords"]),
   m("record-share-unrounded", "a share is printed as a fraction", RECORDS, [["const pct = (x) => Math.round(x * 100) + \"%\";", "const pct = (x) => x + \"%\";"]], ["receiptsAndRecords"]),
+  m("held-wire-shown-delivering", "a held wire's record says it is delivering", RECORDS, [["if (why === null) return Object.freeze({ state: \"delivering\"", "if (true) return Object.freeze({ state: \"delivering\""]], ["receiptsAndRecords"]),
+  m("unknown-hold-shown-delivering", "a hold this build cannot name is shown as delivering", RECORDS, [["reasons.delivery === \"string\" && reasons.delivery ? reasons.delivery : null;", "reasons.delivery === \"string\" && Object.hasOwn(DELIVERY_TEXT, reasons.delivery) ? reasons.delivery : null;"]], ["receiptsAndRecords"]),
+  m("rate-printed-without-its-period", "a weekly rate is printed as a bare number", RECORDS, [["const week = (x) => rateText(x) + \" a week\";", "const week = (x) => rateText(x);"]], ["receiptsAndRecords"]),
+  m("tiny-rate-printed-as-zero", "a rate under a hundredth is printed as zero", RECORDS, [["x < 0.01 ? \"under 0.01\" :", "x < 0.01 ? \"0\" :"]], ["receiptsAndRecords"]),
+  m("placebo-nights-reason-lost", "the nights of a placebo that was not run say no record", RECORDS, [["absent(typeof reasons.placebo === \"string\" ? reasons.placebo : \"no_record\")", "absent(\"no_record\")"]], ["receiptsAndRecords"]),
   m("derived-block-leaked", "the derived block of the AST reaches the client", RECORDS, [["const { d, ...rest } = body;\n  return rest;", "return body;"]], ["lifecycle"]),
 
   m("digest-always-complete", "a digest of a full window claims to be complete", DIGEST, [["if (rows.length >= limit) return rows.some((r) => r.session <= fence);", "if (rows.length >= limit) return true;"]], ["digestCompleteness"]),
