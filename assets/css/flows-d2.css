@@ -423,6 +423,7 @@
 }
 
 .flows-body[data-design="2"] :is(.ft-strip, .ft-rail, .ft-gchart) { background: var(--d2-pane); box-shadow: var(--d2-edge); border-radius: var(--r-lg); }
+.flows-body[data-design="2"] .ft-strip { border-radius: var(--r-md); border-image: var(--gl-rim-pane-14, none); }
 .flows-body[data-design="2"] .ftg-card { border: 0; border-radius: var(--r-md); background: var(--d2-pane); box-shadow: var(--d2-edge); }
 .flows-body[data-design="2"] .ftg-card[data-ftg-state="hot"] { box-shadow: inset 0 0 0 1.5px var(--accent-ink); }
 
@@ -793,4 +794,30 @@
 
 @media (forced-colors: active) {
   .flows-body[data-design="2"] :is(.ui-card, .fv2-destination) { border: 1px solid CanvasText; }
+}
+
+.flows-body[data-design="2"] .hm-stage { --r-tile: var(--r-lg); }
+.flows-body[data-design="2"] .hm-stage > .hm-hero { background: none; box-shadow: none; border-image: none; }
+.flows-body[data-design="2"] :is(.ui-card, .ft-rail, .ft-gchart, .f2-pane, .flows-auth__card, .fv2-destination, .ffx-panel, .ffx-ib-panel, .fx-doc-term, .fx-doc > section, .fx-doc:not(:has(> section, > .fx-doc-list)), .mv-panel, .pl-panel, .rt-panel), .flows-body[data-design="2"] .hm-stage .hm-hero-in::before { border-image: var(--gl-rim-pane-22, none); }
+.flows-body[data-design="2"] :is(:is(.bd-hero, .fd-chips) .ui-chips, .hm-stage .hm-hero-chips .ui-gchip, .mc-hero, .pos-hero, .st-tiles, .ftg-card) { border-image: var(--gl-rim-pane-14, none); }
+.flows-body[data-design="2"] :is(.fx-side, .fx-tabs, .fx-index), .flows-body[data-design="2"] .fx-bar::before { -webkit-backdrop-filter: var(--gl-frost-chrome, var(--mat-blur)); backdrop-filter: var(--gl-frost-chrome, var(--mat-blur)); }
+.flows-body[data-design="2"] .fx-tabs { border-image: var(--gl-rim-chrome-top, none); -webkit-backdrop-filter: var(--gl-back-chrome-top, var(--mat-blur)); backdrop-filter: var(--gl-back-chrome-top, var(--mat-blur)); }
+.flows-body[data-design="2"] .ui-chips { -webkit-backdrop-filter: var(--gl-frost-thin, var(--mat-blur)); backdrop-filter: var(--gl-frost-thin, var(--mat-blur)); }
+.flows-body[data-design="2"] :is(.bd-hero, .fd-chips) .ui-chips { -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); }
+.flows-body[data-design="2"] :is(.fx-search, .ui-fresh, .fx-bar .ak-dock-tab, .fx-iconbtn:hover) { -webkit-backdrop-filter: var(--gl-frost-control, blur(12px) saturate(160%)); backdrop-filter: var(--gl-frost-control, blur(12px) saturate(160%)); }
+.flows-body[data-design="2"] .ui-seg-knob { border-image: var(--gl-rim-knob-6, none); -webkit-backdrop-filter: var(--gl-back-knob-6, var(--glass-lens)); backdrop-filter: var(--gl-back-knob-6, var(--glass-lens)); }
+.flows-body[data-design="2"] .fx-site { border-radius: 8px; }
+.flows-body[data-design="2"] .fx-site a { border-radius: 6px; }
+.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) :is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"], [aria-current]), .flows-body[data-design="2"] .fl-pre[aria-checked="true"] { border-radius: 8px; border-image: var(--gl-rim-knob-8, none); }
+.flows-body[data-design="2"] .fx-site a[aria-current] { border-image: var(--gl-rim-knob-6, none); }
+@media (pointer: fine) {
+  .flows-body[data-design="2"] :is(.pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .ffx-wr-filters, .mc-sub) button:is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"], [aria-current]) { border-radius: 6px; border-image: var(--gl-rim-knob-6, none); }
+  .flows-body[data-design="2"] .st-tabs .ui-seg-knob { border-image: var(--gl-rim-knob-8, none); -webkit-backdrop-filter: var(--gl-back-knob-8, var(--glass-lens)); backdrop-filter: var(--gl-back-knob-8, var(--glass-lens)); }
+}
+.flows-body[data-design="2"] :is(.ui-pop, .ui-pal, .hm-sheet) { border-radius: var(--r-lg); border-image: var(--gl-rim-float-22, none); -webkit-backdrop-filter: var(--gl-back-float-22, var(--mat-blur-thick)); backdrop-filter: var(--gl-back-float-22, var(--mat-blur-thick)); }
+@media (min-width: 600px) {
+  .flows-body[data-design="2"] .fx-bar :is(.fx-search, .ak-dock-tab, .ui-fresh) { border-image: var(--gl-rim-control-10, none); }
+}
+@media (min-width: 1025px) {
+  .flows-body[data-design="2"] .fx-side { border-image: var(--gl-rim-chrome-22, none); }
 }

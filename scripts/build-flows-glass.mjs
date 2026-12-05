@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { G2_ROLES, G2_ROUND, cornerTerms, exponentOf, pathFloor, roleTable, shapeCss, unitCorner } from "../shared/flows-g2.js";
+import { deflateSync, inflateSync } from "node:zlib";
+import { G2_ROLES, G2_ROUND, cornerField, cornerTerms, exponentOf, pathFloor, roleTable, shapeCss, unitCorner } from "../shared/flows-g2.js";
+import { FIELD, LIGHTING, SLABS, bend, encode, peak, rimPixel, sceneOf, slabFrost, slabIndex, slabTint } from "../shared/flows-optics.js";
 import * as PAGES from "../shared/flows-pages.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -210,7 +213,7 @@ const poly = (c, q = "var(--g2-q)") => {
 
 function sheetOrder(root, pages) {
   const dir = path.join(root, "assets/css");
-  const all = readdirSync(dir).filter((f) => f.endsWith(".css") && (f === "base.css" || f.startsWith("flows")) && "assets/css/" + f !== G2_OUT).sort();
+  const all = readdirSync(dir).filter((f) => f.endsWith(".css") && (f === "base.css" || f.startsWith("flows")) && "assets/css/" + f !== G2_OUT && "assets/css/" + f !== GLASS_OUT).sort();
   const before = new Map(all.map((f) => [f, new Set()]));
   for (const html of pages) {
     const seen = [...html.matchAll(/<link rel="stylesheet" href="\/assets\/css\/([\w.-]+\.css)\?v=\d+"/g)].map((m) => m[1]).filter((f) => before.has(f));
@@ -421,19 +424,464 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
   return { css, report };
 }
 
+export const GLASS_OUT = "assets/css/flows-glass.css";
+export const GLASS_LENS = "assets/img/flows-glass.svg";
+export const GLASS_SHELL = "assets/css/flows.css";
+export const GLASS_SCALE = 2;
+export const GLASS_PALETTE_SPREAD = 5;
+export const GLASS_SAMPLES = 4;
+export const GLASS_PALETTE_SLACK = 4;
+export const GLASS_RIM_TIERS = "(corner-shape: superellipse(2)) or (clip-path: shape(from 0 min(1px, 50%), curve to 1px 0 with 0 0 / 0 0, hline to calc(100% - 1px), close))";
+export const GLASS_DROP = "@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)";
+export const GLASS_REFRACT = ':root:where([data-refract="1"]) ' + G2_PREFIX;
+
+const SURFACE = (id, slab, radius, sides = "all") => Object.freeze({ id, slab, radius, sides });
+
+export const GLASS_RIMS = Object.freeze([
+  SURFACE("pane-22", "pane", 22),
+  SURFACE("pane-14", "pane", 14),
+  SURFACE("chrome-22", "chrome", 22),
+  SURFACE("chrome-top", "chrome", 0, "top"),
+  SURFACE("float-22", "float", 22),
+  SURFACE("knob-6", "knob", 6),
+  SURFACE("knob-8", "knob", 8),
+  SURFACE("control-10", "control", 10),
+]);
+
+export const GLASS_LENSES = Object.freeze([
+  SURFACE("knob-6", "knob", 6),
+  SURFACE("knob-8", "knob", 8),
+  SURFACE("float-22", "float", 22),
+  SURFACE("chrome-top", "chrome", 0, "top"),
+]);
+
+export const GLASS_RADII = Object.freeze({ "--r-sm": 10, "--r-md": 14, "--r-lg": 22 });
+
+const CRC = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (const b of buf) c = CRC[(c ^ b) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function chunk(type, data) {
+  const head = Buffer.alloc(4);
+  head.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+  const tail = Buffer.alloc(4);
+  tail.writeUInt32BE(crc32(body));
+  return Buffer.concat([head, body, tail]);
+}
+
+const paeth = (a, b, c) => { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); return pa <= pb && pa <= pc ? a : pb <= pc ? b : c; };
+
+function filterRows(width, height, bytes, bpp) {
+  const stride = width * bpp;
+  const out = Buffer.alloc((stride + 1) * height);
+  const line = Buffer.alloc(stride);
+  for (let y = 0; y < height; y++) {
+    const at = y * stride;
+    let bestType = 0, bestSum = Infinity;
+    const best = Buffer.alloc(stride);
+    for (let type = 0; type < 5; type++) {
+      let sum = 0;
+      for (let i = 0; i < stride; i++) {
+        const a = i >= bpp ? bytes[at + i - bpp] : 0, b = y ? bytes[at - stride + i] : 0, c = y && i >= bpp ? bytes[at - stride + i - bpp] : 0;
+        const predicted = type === 0 ? 0 : type === 1 ? a : type === 2 ? b : type === 3 ? (a + b) >> 1 : paeth(a, b, c);
+        const v = (bytes[at + i] - predicted) & 255;
+        line[i] = v;
+        sum += v < 128 ? v : 256 - v;
+      }
+      if (sum < bestSum) { bestSum = sum; bestType = type; line.copy(best); }
+    }
+    out[y * (stride + 1)] = bestType;
+    best.copy(out, y * (stride + 1) + 1);
+  }
+  return out;
+}
+
+const PNG_HEAD = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+export function encodePng({ width, height, colourType, bytes, palette = null }) {
+  const bpp = colourType === 3 ? 1 : colourType === 2 ? 3 : 4;
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = colourType;
+  const parts = [PNG_HEAD, chunk("IHDR", ihdr)];
+  if (palette) {
+    parts.push(chunk("PLTE", Buffer.from(palette.flatMap((p) => [p[0], p[1], p[2]]))));
+    parts.push(chunk("tRNS", Buffer.from(palette.map((p) => p[3]))));
+  }
+  parts.push(chunk("IDAT", deflateSync(filterRows(width, height, bytes, bpp), { level: 9 })), chunk("IEND", Buffer.alloc(0)));
+  return Buffer.concat(parts);
+}
+
+export function decodePng(buf) {
+  if (!buf.subarray(0, 8).equals(PNG_HEAD)) throw new Error("build-flows-glass: not a png");
+  let at = 8, width = 0, height = 0, colourType = 0, plte = null, trns = null;
+  const data = [];
+  while (at < buf.length) {
+    const len = buf.readUInt32BE(at), type = buf.toString("latin1", at + 4, at + 8), body = buf.subarray(at + 8, at + 8 + len);
+    if (type === "IHDR") { width = body.readUInt32BE(0); height = body.readUInt32BE(4); colourType = body[9]; }
+    else if (type === "PLTE") plte = body;
+    else if (type === "tRNS") trns = body;
+    else if (type === "IDAT") data.push(body);
+    at += 12 + len;
+  }
+  const bpp = colourType === 3 ? 1 : colourType === 2 ? 3 : 4, stride = width * bpp;
+  const raw = inflateSync(Buffer.concat(data));
+  const bytes = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) {
+    const type = raw[y * (stride + 1)], from = y * (stride + 1) + 1, to = y * stride;
+    for (let i = 0; i < stride; i++) {
+      const a = i >= bpp ? bytes[to + i - bpp] : 0, b = y ? bytes[to - stride + i] : 0, c = y && i >= bpp ? bytes[to - stride + i - bpp] : 0;
+      const predicted = type === 0 ? 0 : type === 1 ? a : type === 2 ? b : type === 3 ? (a + b) >> 1 : paeth(a, b, c);
+      bytes[to + i] = (raw[from + i] + predicted) & 255;
+    }
+  }
+  const rgba = Buffer.alloc(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    if (colourType === 3) { const k = bytes[i]; rgba[i * 4] = plte[k * 3]; rgba[i * 4 + 1] = plte[k * 3 + 1]; rgba[i * 4 + 2] = plte[k * 3 + 2]; rgba[i * 4 + 3] = trns && k < trns.length ? trns[k] : 255; }
+    else if (colourType === 2) { rgba[i * 4] = bytes[i * 3]; rgba[i * 4 + 1] = bytes[i * 3 + 1]; rgba[i * 4 + 2] = bytes[i * 3 + 2]; rgba[i * 4 + 3] = 255; }
+    else bytes.copy(rgba, i * 4, i * 4, i * 4 + 4);
+  }
+  return { width, height, rgba };
+}
+
+const PNG_URI = /data:image\/png;base64,([A-Za-z0-9+/=]+)/g;
+
+export function pixelsOf(text) {
+  return text.replace(PNG_URI, (m, b64) => {
+    const { width, height, rgba } = decodePng(Buffer.from(b64, "base64"));
+    return `png(${width}x${height}:${createHash("sha256").update(rgba).digest("hex")})`;
+  });
+}
+
+const CORNER_N = exponentOf(G2_ROLES.pane.k);
+const CORNER_SCALE = G2_ROLES.pane.scale;
+
+export function tileOf(surface) {
+  const slab = SLABS[surface.slab];
+  if (!slab) throw new Error("build-flows-glass: no slab for " + surface.id);
+  const box = surface.radius * CORNER_SCALE;
+  return Object.freeze({ slab, box, size: Math.ceil(Math.max(box, slab.w) - 1e-9) });
+}
+
+const GRIDS = new Map();
+
+export function cornerGrid(box, size, res, beyond = false) {
+  const id = `${box}|${size}|${res}|${beyond}`;
+  if (GRIDS.has(id)) return GRIDS.get(id);
+  const n = size * res;
+  const d = new Float64Array(n * n), ex = new Float64Array(n * n), ey = new Float64Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) / res, y = (j + 0.5) / res, at = j * n + i;
+    if (!beyond && box > 0 && x < box && y < box && ((box - x) / box) ** CORNER_N + ((box - y) / box) ** CORNER_N > 1) { d[at] = -1; continue; }
+    const f = cornerField(CORNER_N, [x, y], box, box);
+    d[at] = f.d; ex[at] = f.e[0]; ey[at] = f.e[1];
+  }
+  const grid = { n, res, d, ex, ey };
+  GRIDS.set(id, grid);
+  return grid;
+}
+
+export function fieldAt(surface, x, y, width, height) {
+  const { box } = tileOf(surface);
+  if (surface.sides === "top") return { d: y, e: [0, -1] };
+  const fx = x > width / 2, fy = y > height / 2;
+  const f = cornerField(CORNER_N, [fx ? width - x : x, fy ? height - y : y], Math.min(box, width / 2), Math.min(box, height / 2));
+  return { d: f.d, e: [fx ? -f.e[0] : f.e[0], fy ? -f.e[1] : f.e[1]] };
+}
+
+function sampler(surface, res) {
+  const { box, size } = tileOf(surface);
+  if (surface.sides === "top") return { cssW: 1, cssH: size, at: (i, j) => ({ d: (j + 0.5) / res, ex: 0, ey: -1 }) };
+  const grid = cornerGrid(box, size, res);
+  const n = grid.n, side = 2 * n + res;
+  const out = { d: 0, ex: 0, ey: 0 };
+  const at = (i, j) => {
+    const fx = i >= n + res, fy = j >= n + res;
+    const mx = i >= n && !fx, my = j >= n && !fy;
+    if (mx && my) { out.d = size; out.ex = 0; out.ey = 0; return out; }
+    const u = fx ? side - 1 - i : i, v = fy ? side - 1 - j : j;
+    if (mx) { out.d = (v + 0.5) / res; out.ex = 0; out.ey = fy ? 1 : -1; return out; }
+    if (my) { out.d = (u + 0.5) / res; out.ex = fx ? 1 : -1; out.ey = 0; return out; }
+    const k = v * n + u;
+    out.d = grid.d[k]; out.ex = fx ? -grid.ex[k] : grid.ex[k]; out.ey = fy ? -grid.ey[k] : grid.ey[k];
+    return out;
+  };
+  return { cssW: 2 * size + 1, cssH: 2 * size + 1, at };
+}
+
+export function quantise(colours, spread = GLASS_PALETTE_SPREAD, limit = 255) {
+  const span = (box) => {
+    let widest = 0, axis = 0;
+    for (let c = 0; c < 3; c++) {
+      let lo = Infinity, hi = -Infinity;
+      for (const k of box) { const v = colours[k * 3 + c]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      if (hi - lo > widest) { widest = hi - lo; axis = c; }
+    }
+    return { widest, axis };
+  };
+  const boxes = [{ items: Array.from({ length: colours.length / 3 }, (_, k) => k) }];
+  Object.assign(boxes[0], span(boxes[0].items));
+  while (boxes.length < limit) {
+    let pick = -1;
+    for (let i = 0; i < boxes.length; i++) if (boxes[i].widest > spread && boxes[i].items.length > 1 && (pick < 0 || boxes[i].widest > boxes[pick].widest)) pick = i;
+    if (pick < 0) break;
+    const box = boxes[pick];
+    const sorted = box.items.slice().sort((x, y) => colours[x * 3 + box.axis] - colours[y * 3 + box.axis] || x - y);
+    const lo = colours[sorted[0] * 3 + box.axis], hi = colours[sorted[sorted.length - 1] * 3 + box.axis];
+    const cut = (lo + hi) / 2;
+    let at = sorted.findIndex((k) => colours[k * 3 + box.axis] > cut);
+    if (at <= 0) at = sorted.length >> 1;
+    const left = { items: sorted.slice(0, at) }, right = { items: sorted.slice(at) };
+    Object.assign(left, span(left.items));
+    Object.assign(right, span(right.items));
+    boxes.splice(pick, 1, left, right);
+  }
+  return boxes.map((box) => {
+    const mean = [0, 0, 0];
+    for (const k of box.items) for (let c = 0; c < 3; c++) mean[c] += colours[k * 3 + c];
+    return { items: box.items, mean: mean.map((v) => v / box.items.length) };
+  });
+}
+
+export function rimImage(surface, scene = sceneOf(FIELD, LIGHTING), { scale = GLASS_SCALE, samples = GLASS_SAMPLES } = {}) {
+  const { slab, size } = tileOf(surface);
+  const field = sampler(surface, scale * samples);
+  const { cssW, cssH } = field;
+  const width = cssW * scale, height = cssH * scale;
+  const where = [], colours = [];
+  const e = [0, 0];
+  for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+    const sum = [0, 0, 0];
+    for (let v = 0; v < samples; v++) for (let u = 0; u < samples; u++) {
+      const f = field.at(i * samples + u, j * samples + v);
+      if (f.d <= 0 || f.d >= slab.w) continue;
+      e[0] = f.ex; e[1] = f.ey;
+      const p = rimPixel(f.d, e, slab, scene).linear;
+      sum[0] += p[0]; sum[1] += p[1]; sum[2] += p[2];
+    }
+    const n = samples * samples;
+    const pre = sum.map((c) => 255 * encode(c / n));
+    if (Math.round(Math.max(pre[0], pre[1], pre[2])) === 0) continue;
+    where.push(j * width + i);
+    colours.push(pre[0], pre[1], pre[2]);
+  }
+  const boxes = quantise(colours).map((box) => {
+    const alpha = Math.max(1, Math.round(Math.max(box.mean[0], box.mean[1], box.mean[2])));
+    return { items: box.items, entry: [...box.mean.map((c) => Math.min(255, Math.round(255 * c / alpha))), alpha] };
+  }).sort((x, y) => x.entry[3] - y.entry[3] || x.entry[0] - y.entry[0] || x.entry[1] - y.entry[1] || x.entry[2] - y.entry[2] || x.items[0] - y.items[0]);
+  const palette = [[0, 0, 0, 0], ...boxes.map((box) => box.entry)];
+  const bytes = Buffer.alloc(width * height);
+  let worst = 0;
+  boxes.forEach((box, k) => {
+    const p = box.entry;
+    for (const item of box.items) {
+      bytes[where[item]] = k + 1;
+      for (let c = 0; c < 3; c++) worst = Math.max(worst, Math.abs(colours[item * 3 + c] - p[c] * p[3] / 255));
+    }
+  });
+  if (worst > GLASS_PALETTE_SLACK) throw new Error(`build-flows-glass: ${surface.id}: the palette moves a pixel by ${worst.toFixed(2)} code values, over ${GLASS_PALETTE_SLACK}`);
+  return { width, height, cssW, cssH, size, scale, palette, bytes, worst, png: encodePng({ width, height, colourType: 3, bytes, palette }) };
+}
+
+const round = (v, digits) => Number(v.toFixed(digits));
+
+export function lensScale(surface) {
+  const { slab } = tileOf(surface);
+  return round(2.1 * peak(slab, slabIndex(slab)).size, 3);
+}
+
+const lensByte = (v, scale) => Math.max(0, Math.min(255, Math.round(127.5 + 255 * v / scale)));
+
+export function lensTile(surface, part, { index = slabIndex(SLABS[surface.slab]), sign = 1 } = {}) {
+  const { slab, size, box } = tileOf(surface);
+  const scale = lensScale(surface);
+  const band = Math.ceil(slab.w - 1e-9);
+  const corner = part.length === 2;
+  const [width, height] = corner ? [size, size] : part === "top" || part === "bottom" ? [1, band] : [band, 1];
+  const grid = corner ? cornerGrid(box, size, 1, true) : null;
+  const bytes = Buffer.alloc(width * height * 3, 128);
+  for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+    let d, e;
+    if (part === "top") { d = j + 0.5; e = [0, -1]; }
+    else if (part === "bottom") { d = height - j - 0.5; e = [0, 1]; }
+    else if (part === "left") { d = i + 0.5; e = [-1, 0]; }
+    else if (part === "right") { d = width - i - 0.5; e = [1, 0]; }
+    else {
+      const fx = part[1] === "r", fy = part[0] === "b";
+      const k = (fy ? size - 1 - j : j) * size + (fx ? size - 1 - i : i);
+      d = grid.d[k];
+      e = [fx ? -grid.ex[k] : grid.ex[k], fy ? -grid.ey[k] : grid.ey[k]];
+    }
+    if (d === 0 || Math.abs(d) >= slab.w) continue;
+    const v = bend(Math.abs(d), e, slab, index);
+    const at = (j * width + i) * 3;
+    bytes[at] = lensByte(sign * v[0], scale);
+    bytes[at + 1] = lensByte(sign * v[1], scale);
+  }
+  return { width, height, bytes, png: encodePng({ width, height, colourType: 2, bytes }) };
+}
+
+const pngUri = (png) => "data:image/png;base64," + png.toString("base64");
+
+const attributeUri = (svg) => "data:image/svg+xml," + encodeURIComponent(svg).replace(/%2F/g, "/").replace(/%3D/g, "=").replace(/%2B/g, "+").replace(/%3A/g, ":").replace(/%3B/g, ";").replace(/%2C/g, ",");
+
+export function lensMapSvg(surface, { stretch = false, ...how } = {}) {
+  const { slab, size } = tileOf(surface);
+  const band = Math.ceil(slab.w - 1e-9);
+  const img = (part, attrs) => `<image href="${pngUri(lensTile(surface, part, how).png)}" ${attrs}/>`;
+  const far = (x, y, inner) => `<svg${x ? ' x="100%"' : ""}${y ? ' y="100%"' : ""} overflow="visible">${inner}</svg>`;
+  const parts = ['<rect width="100%" height="100%" fill="rgb(128,128,128)"/>', img("top", `width="100%" height="${band}" preserveAspectRatio="none"`)];
+  if (surface.sides !== "top") {
+    parts.push(
+      far(false, true, img("bottom", `y="-${band}" width="100%" height="${band}" preserveAspectRatio="none"`)),
+      img("left", `width="${band}" height="100%" preserveAspectRatio="none"`),
+      far(true, false, img("right", `x="-${band}" width="${band}" height="100%" preserveAspectRatio="none"`)),
+      img("tl", `width="${size}" height="${size}"`),
+      far(true, false, img("tr", `x="-${size}" width="${size}" height="${size}"`)),
+      far(false, true, img("bl", `y="-${size}" width="${size}" height="${size}"`)),
+      far(true, true, img("br", `x="-${size}" y="-${size}" width="${size}" height="${size}"`)),
+    );
+  }
+  const frame = stretch ? ` viewBox="0 0 ${4 * size} ${4 * size}" preserveAspectRatio="none"` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"${frame}>${parts.join("")}</svg>`;
+}
+
+export function lensFilter(surface, how = {}) {
+  return `<filter id="${surface.id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feFlood flood-color="rgb(128,128,128)" result="n"/><feImage href="${attributeUri(lensMapSvg(surface, how))}" preserveAspectRatio="none" result="i"/><feMerge result="m"><feMergeNode in="n"/><feMergeNode in="i"/></feMerge><feDisplacementMap in="SourceGraphic" in2="m" scale="${lensScale(surface)}" xChannelSelector="R" yChannelSelector="G"/></filter>`;
+}
+
+export const lensSheet = (filters) => `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0">${filters.join("")}</svg>\n`;
+
+export function groundCss(field = FIELD) {
+  const pct = (v) => String(round(v * 100, 4)) + "%";
+  const hex = (rgb) => "#" + rgb.map((c) => c.toString(16).padStart(2, "0")).join("");
+  const pools = field.emitters.map((e) => `radial-gradient(${pct(e.rx)} ${pct(e.ry)} at ${pct(e.x)} ${pct(e.y)}, rgba(${e.rgb.join(", ")}, ${e.power}), transparent ${pct(e.reach)})`);
+  const base = `linear-gradient(180deg, ${field.base.map((s) => `${hex(s.rgb)} ${pct(s.at)}`).join(", ")})`;
+  return [...pools, base].join(", ");
+}
+
+const tokenOf = (css, name) => {
+  const m = new RegExp(`(?:^|[\\s;{])${name}:\\s*([^;]+);`).exec(css);
+  if (!m) throw new Error(`build-flows-glass: ${GLASS_SHELL} has no ${name}`);
+  return m[1].replace(/\s+/g, " ").trim();
+};
+
+const alphaOf = (value) => {
+  const m = /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)/.exec(value);
+  if (!m) throw new Error("build-flows-glass: no alpha in " + value);
+  return Number(m[1]);
+};
+
+export const GLASS_TINTS = Object.freeze({ thin: "--mat-thin", chrome: "--mat-chrome", pane: "--mat-regular", float: "--mat-thick", knob: "--glass-knob", control: "--glass-ctl" });
+export const GLASS_TINT_SLACK = 0.005;
+
+export function buildOptics({ root = ROOT, field = FIELD, lighting = LIGHTING } = {}) {
+  const shell = readFileSync(path.join(root, GLASS_SHELL), "utf8");
+  const version = readFileSync(path.join(root, "assets/version.txt"), "utf8").trim();
+  const painted = tokenOf(shell, "--snow-ground");
+  if (painted !== groundCss(field)) throw new Error(`build-flows-glass: the ground the shell paints is not the field's table:\n  sheet ${painted}\n  table ${groundCss(field)}`);
+  for (const [token, px] of Object.entries(GLASS_RADII)) {
+    if (tokenOf(shell, token) !== px + "px") throw new Error(`build-flows-glass: ${token} is ${tokenOf(shell, token)}, the glass tiles were cut for ${px}px`);
+  }
+  const tints = {};
+  for (const [slab, token] of Object.entries(GLASS_TINTS)) {
+    const sheet = alphaOf(tokenOf(shell, token)), model = slabTint(SLABS[slab]);
+    if (Math.abs(sheet - model) > GLASS_TINT_SLACK) throw new Error(`build-flows-glass: ${token} is ${sheet}, the ${slab} slab absorbs ${model.toFixed(4)}`);
+    tints[slab] = { token, sheet, model };
+  }
+  const regular = tokenOf(shell, "--mat-blur"), thick = tokenOf(shell, "--mat-blur-thick"), clear = tokenOf(shell, "--glass-lens");
+  const frostOf = (slab, like) => {
+    if (!/^blur\([\d.]+px\)/.test(like)) throw new Error("build-flows-glass: a material filter that does not start with its blur: " + like);
+    return like.replace(/^blur\([\d.]+px\)/, `blur(${round(slabFrost(SLABS[slab]), 2)}px)`);
+  };
+  const frost = { thin: frostOf("thin", regular), chrome: frostOf("chrome", regular), pane: frostOf("pane", regular), float: frostOf("float", thick), knob: frostOf("knob", clear), control: frostOf("control", clear) };
+  if (frost.pane !== regular) throw new Error(`build-flows-glass: --mat-blur is ${regular}, the pane slab scatters ${frost.pane}`);
+
+  const scene = sceneOf(field, lighting);
+  const rims = GLASS_RIMS.map((surface) => ({ surface, image: rimImage(surface, scene) }));
+  const svg = lensSheet(GLASS_LENSES.map((surface) => lensFilter(surface)));
+  const lensUrl = (id) => `url("/${GLASS_LENS}?v=${version}#${id}")`;
+  const names = [];
+  const decl = (name, value) => { if (!names.includes(name)) names.push(name); return `  ${name}: ${value};`; };
+  const rimValue = ({ surface, image }) => {
+    const slice = image.size * image.scale;
+    return surface.sides === "top"
+      ? `url("${pngUri(image.png)}") ${slice} 0 0 0 / ${image.size}px 0 0 0`
+      : `url("${pngUri(image.png)}") ${slice} / ${image.size}px`;
+  };
+  const kept = [];
+  const point = (name, value) => { if (!kept.includes(name)) kept.push(name); return `  ${name}: ${value};`; };
+  const css = [
+    `${G2_PREFIX} {`,
+    ...Object.entries(frost).map(([slab, value]) => decl(`--gl-frost-${slab}`, value)),
+    ...GLASS_LENSES.map((s) => decl(`--gl-back-${s.id}`, `var(--gl-frost-${s.slab})`)),
+    point("--mat-blur-thick", "var(--gl-frost-float)"),
+    point("--glass-lens", "var(--gl-frost-knob)"),
+    "}",
+    `${GLASS_REFRACT} {`,
+    ...GLASS_LENSES.map((s) => decl(`--gl-back-${s.id}`, `var(--gl-frost-${s.slab}) ${lensUrl(s.id)}`)),
+    "}",
+    `@supports ${GLASS_RIM_TIERS} {`,
+    `  ${G2_PREFIX} {`,
+    "  " + decl("--gl-edge", "inset 0 0 0 1px color-mix(in srgb, var(--sep) 60%, transparent)"),
+    ...rims.map((r) => "  " + decl(`--gl-rim-${r.surface.id}`, rimValue(r))),
+    "  " + point("--mat-edge", "var(--gl-edge)"),
+    "  " + point("--glass-chrome-edge", "inset 0 0 0 0.5px var(--sep)"),
+    "  " + point("--glass-knob-edge", "0 0 0 0.5px color-mix(in srgb, var(--sep-strong) 71%, transparent), 0 4px 12px -4px var(--scrim)"),
+    "  " + point("--glass-sheen", "linear-gradient(transparent, transparent)"),
+    "  }",
+    "}",
+    `${GLASS_DROP} {`,
+    `  ${G2_PREFIX}, ${GLASS_REFRACT} { ${names.map((n) => `${n}: initial;`).join(" ")} ${kept.map((n) => `${n}: inherit;`).join(" ")} }`,
+    "}",
+    "",
+  ].join("\n");
+  const report = {
+    version, tints, frost, names, kept,
+    rims: rims.map((r) => ({ id: r.surface.id, px: `${r.image.width}x${r.image.height}`, bytes: r.image.png.length, palette: r.image.palette.length, worst: r.image.worst })),
+    lenses: GLASS_LENSES.map((s) => ({ id: s.id, scale: lensScale(s) })),
+  };
+  return { css, svg, report };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { css, report } = await buildGlass();
-  const target = path.join(ROOT, G2_OUT);
-  const before = (() => { try { return readFileSync(target, "utf8"); } catch { return null; } })();
+  const optics = buildOptics();
+  const read = (file) => { try { return readFileSync(path.join(ROOT, file), "utf8"); } catch { return null; } };
+  const before = read(G2_OUT);
   if (report.unmeasured.length) {
     console.error(`${G2_OUT}: ${report.unmeasured.length} pill selectors have no height the mirror can read; add each to G2_PILL_HEIGHTS or G2_CIRCLES:\n  ${report.unmeasured.join("\n  ")}`);
     process.exit(1);
   }
+  const made = [[GLASS_OUT, optics.css], [GLASS_LENS, optics.svg]];
   if (process.argv.includes("--check")) {
     if (before !== css) { console.error(`${G2_OUT} is stale: run node scripts/build-flows-glass.mjs`); process.exit(1); }
-    console.log(`${G2_OUT} is current (${css.length} bytes)`);
+    for (const [file, text] of made) {
+      const kept = read(file);
+      if (kept === null || pixelsOf(kept) !== pixelsOf(text)) { console.error(`${file} is stale: run node scripts/build-flows-glass.mjs`); process.exit(1); }
+    }
+    console.log(`${G2_OUT} is current (${css.length} bytes); ${made.map(([file, text]) => `${file} is current (${text.length} bytes)`).join("; ")}`);
   } else {
-    writeFileSync(target, css);
+    writeFileSync(path.join(ROOT, G2_OUT), css);
     console.log(`${G2_OUT}: ${css.length} bytes${before === css ? ", unchanged" : ""}; ${report.radius} corner (${report.arcs} under the path floor), ${report.pill} pill, ${report.round} round, ${report.zero} zero, ${report.inherit} inherit, ${report.corners} four-corner and ${report.own} own selectors mirrored from ${report.files.length} sheets; ${report.heights} pill heights; ${report.clips} clip paths and ${report.rings} focus ring offsets kept; ${report.keys.filter((k) => k.startsWith(".")).length} class keys and ${report.keys.filter((k) => !k.startsWith(".")).length} whole selectors under the tier rule; ${report.reach} hosts of a part that reaches outside left unclipped`);
+    for (const [file, text] of made) {
+      const kept = read(file);
+      const same = kept !== null && pixelsOf(kept) === pixelsOf(text);
+      if (!same) writeFileSync(path.join(ROOT, file), text);
+      console.log(`${file}: ${(same ? kept : text).length} bytes${same ? ", unchanged" : ""}`);
+    }
+    console.log(`rims: ${optics.report.rims.map((r) => `${r.id} ${r.px} ${r.bytes} B, ${r.palette} colours, worst ${r.worst.toFixed(2)}`).join("; ")}`);
+    console.log(`lenses: ${optics.report.lenses.map((l) => `${l.id} scale ${l.scale}`).join("; ")}`);
   }
 }

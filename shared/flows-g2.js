@@ -95,6 +95,42 @@ export function superellipseDistance(n, point, rx = 1, ry = rx) {
   return Math.min(best, dist((lo + hi) / 2));
 }
 
+export function superellipseNormal(n, theta, rx = 1, ry = rx) {
+  const c = Math.cos(theta), s = Math.sin(theta);
+  const x = -(c ** (2 - 2 / n)) / rx, y = -(s ** (2 - 2 / n)) / ry;
+  const len = Math.hypot(x, y);
+  return [x / len, y / len];
+}
+
+export function superellipseNearest(n, point, rx = 1, ry = rx, steps = 96) {
+  const dist = (theta) => { const q = superellipsePoint(n, theta, rx, ry); return Math.hypot(q[0] - point[0], q[1] - point[1]); };
+  const QUARTER = Math.PI / 2;
+  let best = Infinity, at = 0;
+  for (let i = 0; i <= steps; i++) { const d = dist(QUARTER * (i / steps)); if (d < best) { best = d; at = i; } }
+  let lo = QUARTER * (Math.max(0, at - 1) / steps), hi = QUARTER * (Math.min(steps, at + 1) / steps);
+  for (let i = 0; i < 64; i++) {
+    const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3;
+    if (dist(a) < dist(b)) hi = b; else lo = a;
+  }
+  const theta = (lo + hi) / 2;
+  return { theta, point: superellipsePoint(n, theta, rx, ry), distance: dist(theta), normal: superellipseNormal(n, theta, rx, ry) };
+}
+
+export function cornerField(n, point, rx = 1, ry = rx) {
+  const [x, y] = point;
+  const edges = [];
+  if (y >= ry || rx === 0 || ry === 0) edges.push({ d: x, e: [-1, 0] });
+  if (x >= rx || rx === 0 || ry === 0) edges.push({ d: y, e: [0, -1] });
+  if (rx > 0 && ry > 0 && (x < rx || y < ry)) {
+    const near = superellipseNearest(n, point, rx, ry);
+    const inside = x >= rx || y >= ry || (x >= 0 && y >= 0 && ((rx - x) / rx) ** n + ((ry - y) / ry) ** n <= 1);
+    edges.push({ d: inside ? near.distance : -near.distance, e: near.normal });
+  }
+  let best = edges[0];
+  for (const c of edges) if (c.d < best.d) best = c;
+  return best;
+}
+
 export function cornerDeviation(n, samples = 400, p = unitCorner(n).p) {
   const [first] = cornerCubics(n, 1, 1, p);
   let worst = 0;
