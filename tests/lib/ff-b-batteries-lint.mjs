@@ -15,6 +15,7 @@ const OR_IGNORE = new Set(["symbolsFirst", "symbolsAdd", "houseLeave", "muteAdd"
 const SMALL_SCANS = new Map([
   ["switches", "ff_switches holds one row per drill and is read with LIMIT 64"],
   ["runsPrune", "ff_run holds three rows a day for fourteen days"],
+  ["statesPrune", "ff_state holds exceptions only and the prune runs once a day in the housekeeping window"],
 ]);
 const TEMP_SORT = new Set(["wireList", "symbolWires", "houseList", "hitsMarked"]);
 

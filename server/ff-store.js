@@ -1,5 +1,5 @@
 import { FF_SCHEMA_SQL } from "../shared/ff-schema.js";
-import { EVIDENCE_REJECT_KEYS, HOUSE_STREAM, LIMITS, SYMBOL_RE, TEMPLATE_IDS } from "../shared/ff-contract.js";
+import { CONFIRM_STATUS, EVIDENCE_REJECT_KEYS, HOUSE_STREAM, LIMITS, SYMBOL_RE, TEMPLATE_IDS } from "../shared/ff-contract.js";
 import { errorText } from "../shared/flows-log.js";
 
 export const PROBE_SQL = "SELECT 1 FROM ff_member LIMIT 0";
@@ -172,9 +172,10 @@ export const SQL = Object.freeze({
     `SELECT ${HIT_COLS} FROM ff_hit_mark k JOIN ff_hit h ON h.hit_id = k.hit_id JOIN ff_wire w ON w.id = h.wire_id ` +
     `WHERE k.member_id = ${p.member} AND k.mark = ${p.mark} AND (h.stream = ${p.member} OR h.stream = '${HOUSE_STREAM}') AND h.state = 'delivered' AND (h.stream = ${p.member} OR ${optedOutSql(p)}) AND ${mutedSql(p)} ORDER BY h.fired_at DESC, h.hit_id LIMIT ${p.limit}`),
   hitGet: def("member", ["member", "hitId"], (p) =>
-    `SELECT ${HIT_COLS}, h.evaluator_version, h.evidence_json, v.sentence AS version_sentence, v.template, w.status AS wire_status, w.current_version ` +
+    `SELECT ${HIT_COLS}, h.evaluator_version, h.evidence_json, v.sentence AS version_sentence, v.template, w.status AS wire_status, w.current_version, ` +
+    "c.status AS confirm_status, c.share AS confirm_share, c.n AS confirm_n, c.reason AS confirm_reason " +
     "FROM ff_hit h JOIN ff_wire w ON w.id = h.wire_id LEFT JOIN ff_wire_version v ON v.wire_id = h.wire_id AND v.version = h.wire_version " +
-    `LEFT JOIN ff_hit_mark k ON k.member_id = ${p.member} AND k.hit_id = h.hit_id WHERE h.hit_id = ${p.hitId} AND h.state = 'delivered' AND (h.stream = ${p.member} OR h.stream = '${HOUSE_STREAM}')`),
+    `LEFT JOIN ff_confirm c ON c.hit_id = h.hit_id LEFT JOIN ff_hit_mark k ON k.member_id = ${p.member} AND k.hit_id = h.hit_id WHERE h.hit_id = ${p.hitId} AND h.state = 'delivered' AND (h.stream = ${p.member} OR h.stream = '${HOUSE_STREAM}')`),
   markSet: def("member", ["member", "hitId", "setMark", "mark", "setFeedback", "feedback", "now"], (p) =>
     "INSERT INTO ff_hit_mark (member_id, hit_id, mark, feedback, updated_at) " +
     `SELECT ${p.member}, h.hit_id, CASE WHEN ${p.setMark} = 1 THEN ${p.mark} END, CASE WHEN ${p.setFeedback} = 1 THEN ${p.feedback} END, ${p.now} FROM ff_hit h ` +
@@ -290,6 +291,10 @@ export const SQL = Object.freeze({
     "WHERE ff_record.firings IS NOT excluded.firings OR ff_record.sessions IS NOT excluded.sessions OR ff_record.budget IS NOT excluded.budget OR ff_record.placebo IS NOT excluded.placebo " +
     "OR ff_record.placebo_n IS NOT excluded.placebo_n OR ff_record.confirmation IS NOT excluded.confirmation OR ff_record.confirm_n IS NOT excluded.confirm_n OR ff_record.lat_p50_s IS NOT excluded.lat_p50_s " +
     "OR ff_record.lat_p95_s IS NOT excluded.lat_p95_s OR ff_record.coverage IS NOT excluded.coverage OR ff_record.null_reasons IS NOT excluded.null_reasons"),
+  confirmInsert: def("system", ["hitId", "status", "share", "n", "reason", "now", "fenceId", "fenceToken"], (p) =>
+    "INSERT INTO ff_confirm (hit_id, status, share, n, reason, filled_at) " +
+    `SELECT ${p.hitId}, ${p.status}, ${p.share}, ${p.n}, ${p.reason}, ${p.now} WHERE ${fenceSql(p)} AND EXISTS (SELECT 1 FROM ff_hit WHERE hit_id = ${p.hitId}) ON CONFLICT(hit_id) DO NOTHING`),
+  statesPrune: def("system", ["before"], (p) => `DELETE FROM ff_state WHERE phase = 'cooling' AND cool_until < ${p.before}`),
   runClaim: def("system", ["id", "kind", "session", "slot", "leaseUntil", "now", "version", "attemptsMax"], (p) =>
     "INSERT INTO ff_run (id, kind, session, slot, status, attempts, lease_until, started_at, version) " +
     `VALUES (${p.id}, ${p.kind}, ${p.session}, ${p.slot}, 'running', 1, ${p.leaseUntil}, ${p.now}, ${p.version}) ` +
@@ -942,6 +947,30 @@ export function createFfStore({ ensureFf, statements = SQL }) {
       return records.length;
     },
 
+    async writeConfirms(env, rows, fence = null) {
+      const D1 = await db(env);
+      if (!D1) return null;
+      const f = { fenceId: fence ? fence.id : null, fenceToken: fence ? fence.token : null };
+      let written = 0;
+      for (let i = 0; i < rows.length; i += 40) {
+        const results = await D1.batch(rows.slice(i, i + 40).map((r) => {
+          if (!CONFIRM_STATUS.includes(r.status)) throw new TypeError("ff-store: confirm status");
+          if (r.status === "unobservable" && (r.share !== null || typeof r.reason !== "string" || !r.reason)) throw new TypeError("ff-store: an unobservable confirmation carries a reason and no share");
+          return bound(D1, S.confirmInsert, {
+            hitId: r.hit_id, status: r.status, share: r.share === undefined ? null : r.share, n: r.n === undefined ? null : r.n, reason: r.reason === undefined ? null : r.reason, now: r.filled_at, ...f,
+          });
+        }));
+        for (const result of results) written += changesOf(result);
+      }
+      return written;
+    },
+
+    async pruneStates(env, before) {
+      const D1 = await db(env);
+      if (!D1) return null;
+      return changesOf(await bound(D1, S.statesPrune, { before }).run());
+    },
+
     async claimRun(env, spec) {
       const D1 = await db(env);
       if (!D1) return null;
@@ -967,7 +996,7 @@ export function createFfStore({ ensureFf, statements = SQL }) {
       if (!D1) return null;
       const failed = Boolean(spec.error);
       const result = await bound(D1, S.runTick, {
-        id: spec.id, session: spec.session, slot: spec.slot, slots: spec.slots, status: failed ? "failed" : "done", now: spec.now, finished: failed ? null : spec.now,
+        id: spec.id, session: spec.session, slot: spec.slot, slots: spec.slots, status: failed ? "failed" : "done", now: spec.now, finished: failed ? null : (Number.isFinite(spec.finished) ? spec.finished : spec.now),
         error: failed ? String(spec.error).slice(0, 240) : null, wires: spec.wires, names: spec.names, hits: spec.hits, unknown: spec.unknown,
         rowsRead: spec.rowsRead, rowsWritten: spec.rowsWritten, version: spec.version,
       }).run();

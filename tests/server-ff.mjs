@@ -476,7 +476,7 @@ const GROUPS = {
       clock.set(MON_RTH);
       await postLive(worker, env, body([windowRow("SYB201", { prem: 900000 })], clock.at - 300000));
       R.eq("live", rows(f, "SELECT status FROM ff_run WHERE id = ?", "live:" + MONDAY), [{ status: "done" }], "fixture: a first tick ran clean");
-      f.fail(/FROM ff_state/);
+      f.fail(/JOIN ff_state/);
       const before = log.events("ff live tick failed").length;
       const out = await postLive(worker, env, body([near()], clock.at));
       R.eq("live", [out.status, out.json && out.json.stored, liveRow(f)], [200, "written", 1], "H14: when the engine's read throws the live write still lands and is answered");

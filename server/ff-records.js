@@ -15,6 +15,10 @@ export const REASON_TEXT = Object.freeze({
   unobservable: "unobservable",
   pending: "pending",
   no_time: "no time stored",
+  no_calibration: "no calibration run has covered this wire yet",
+  no_confirmations: "no window of this wire has reached its next-day open interest read yet",
+  not_window_wire: "confirmation applies to wires on flagged option windows only",
+  no_names: "no name was read",
 });
 
 export const absent = (reason, text) => Object.freeze({ v: null, text: ABSENT_MARK, reason, reasonText: text || REASON_TEXT[reason] || reason });
@@ -154,11 +158,27 @@ export function hitRowView(row, { memberId, readSeq, houseReadSeq, now }) {
   });
 }
 
+export const CONFIRM_REASON_TEXT = Object.freeze({
+  not_in_largest_changes: "the contract is not among the name's ten largest open-interest changes",
+  not_carried: "the window was not among the opening windows kept overnight",
+});
+
+export function confirmationView(row) {
+  if (typeof row.subject !== "string" || !row.subject.startsWith("c:")) return absent("not_window_wire", "confirmation applies to hits on flagged option windows only");
+  if (!row.confirm_status) return absent("pending", "the next session's open interest has not been read yet");
+  if (row.confirm_status === "unobservable") return absent("unobservable", CONFIRM_REASON_TEXT[row.confirm_reason] || "unobservable");
+  const share = typeof row.confirm_share === "number" ? Math.round(row.confirm_share * 100) + "%" : ABSENT_MARK;
+  const size = Number.isInteger(row.confirm_n) ? " of " + row.confirm_n.toLocaleString("en-US") + " contracts" : "";
+  const word = row.confirm_status === "confirmed" ? "confirmed" : "not confirmed";
+  return present(Object.freeze({ status: row.confirm_status, share: row.confirm_share, n: row.confirm_n }), word + ": " + share + size + " in the next session's open interest");
+}
+
 export function hitDetailView(row, { memberId, readSeq, houseReadSeq, now }) {
   const base = hitRowView({ ...row, sentence: row.version_sentence }, { memberId, readSeq, houseReadSeq, now });
   const evidence = parse(row.evidence_json);
   return Object.freeze({
     ...base,
+    confirmation: confirmationView(row),
     sentence: row.version_sentence || base.sentence,
     wire: Object.freeze({
       id: row.wire_id, title: row.title, version: row.wire_version, currentVersion: row.current_version, isCurrent: row.wire_version === row.current_version,
