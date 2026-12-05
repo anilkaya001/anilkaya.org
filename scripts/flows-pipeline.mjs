@@ -31,6 +31,7 @@ import { runCards } from "./flows-nightly/sections/cards.mjs";
 import { runClose } from "./flows-nightly/sections/close.mjs";
 import { runContext } from "./flows-nightly/sections/context.mjs";
 import { runFocus } from "./flows-nightly/sections/focus.mjs";
+import { runRelationsStage } from "./flows-nightly/sections/relations.mjs";
 import { runPositioning } from "./flows-nightly/sections/positioning.mjs";
 import { openTransport, runDeepenLedger, runDeepenPlan } from "./flows-nightly/sections/deepen.mjs";
 import { pathFor } from "../shared/flows-vendor-ops.js";
@@ -308,6 +309,7 @@ async function main() {
       await runPmNames(ctx);
     };
     await runFocus(ctx);
+    await runRelationsStage(ctx);
     await runPositioning(ctx);
     await runOraclePrep(ctx);
     await runCompute(ctx);

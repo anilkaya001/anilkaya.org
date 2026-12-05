@@ -48,6 +48,7 @@ export const STAGES = Object.freeze([
   stage("vol-audit", ISOLATION.isolated, ["dossiers"]),
   stage("focus", ISOLATION.isolated, ["dossiers"], ["focus"]),
   stage("card-x", ISOLATION.fatal, ["dossiers"], ["card-x:*"]),
+  stage("relations", ISOLATION.isolated, ["card-x"], ["relations"]),
   stage("positioning", ISOLATION.isolated, ["card-x"], ["positioning"]),
   stage("compute", ISOLATION.isolated, ["card-x"]),
   stage("eventrisk", ISOLATION.isolated, ["card-x"], ["eventrisk", "er-sectors"]),

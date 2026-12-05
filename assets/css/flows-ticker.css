@@ -392,6 +392,16 @@ button.ft-idea-t:hover { color: var(--accent-ink); }
 .ft-ml-flag { margin-top: var(--sp-3); padding-left: var(--sp-3); border-left: 2px solid var(--warn); }
 .ft-ml .ui-info { flex: none; margin: -6px 6px -6px 0; }
 .ft-ml-btn { margin-top: var(--sp-3); }
+.ft-ml-rel { display: grid; gap: var(--sp-2) 0; margin: 0 0 var(--sp-3); padding: 0; list-style: none; }
+.ft-ml-rel li { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) auto; gap: var(--sp-3); align-items: center; min-height: 24px; }
+.ft-ml-rel a { color: var(--label-1); font: var(--t-footnote); font-weight: 600; text-decoration: none; }
+.ft-ml-rel a:hover, .ft-ml-rel a:focus-visible, .ft-ml-go:hover { text-decoration: underline; }
+.ft-ml-bar { height: 6px; border-radius: 3px; background: var(--fill-3); overflow: hidden; }
+.ft-ml-bar i { display: block; height: 100%; width: calc(var(--w, 0) * 1%); border-radius: 3px; background: var(--accent-ink); }
+.ft-ml-v { color: var(--label-1); font: var(--t-footnote); font-variant-numeric: tabular-nums; }
+.ft-ml-go { color: var(--accent-ink); white-space: nowrap; }
+.ft-ml-blk[tabindex="-1"] { outline: 0; }
+@media (pointer: coarse) { .ft-ml-rel li { min-height: 44px; } .ft-ml-rel a { display: inline-flex; align-items: center; min-height: 44px; } }
 .ft-ml-not { padding-top: var(--sp-4); border-top: 1px solid var(--sep); }
 @media (min-width: 641px) { .ft-ml-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .ft-ml-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }

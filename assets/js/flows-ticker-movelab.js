@@ -163,6 +163,16 @@
     return LOADED;
   }
 
+  const RELATED = new Map();
+  function related(ticker) {
+    if (!RELATED.has(ticker)) {
+      RELATED.set(ticker, fetch("/api/flows/relations?t=" + encodeURIComponent(ticker), { credentials: "same-origin", headers: { Accept: "application/json" } })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+        .catch((e) => { RELATED.delete(ticker); throw e; }));
+    }
+    return RELATED.get(ticker);
+  }
+
   const info = (label, build) => UI.infoButton(label, build);
   const why = (text) => h("p", { class: "ft-ml-why" }, DASH + " ", text);
 
@@ -269,13 +279,55 @@
     return box;
   }
 
+  const REL_WHY = Object.freeze({
+    reading: "Reading the nightly relations\u2026",
+    pending: "The nightly writes this after the close.",
+    absent: "Too little history: 120 of the last 126 sessions are needed.",
+    market: "This is the market fund the other names are measured against.",
+    failed: "The nightly relations could not be read.",
+  });
+
+  function relationsBlock(m, rel, retry) {
+    const t = m.ticker || "this name", v = rel && rel.status === "ok" ? rel : null, basis = (rel && rel.basis) || {};
+    const box = h("section", { class: "ft-ml-blk", "aria-labelledby": "ftMlRel" },
+      h("div", { class: "ft-ml-h" }, h("h3", { id: "ftMlRel" }, "Moves with"),
+        info("what it moves with", () => ({
+          title: "Moves with",
+          lead: "Names whose daily moves track " + t + "'s once the market's own move is taken out.",
+          facts: [["Market", basis.market || null], ["Window", basis.window ? basis.window + " sessions to " + F.day(basis.to) : null], ["Beta", v ? F.px(v.beta, 2) : null], ["Explained by the market", v ? F.pct(v.r2, 0) : null]],
+          notes: ["A rank correlation of daily moves beyond the market. A pair is kept when it passes a 5% false discovery rate over every pair tested, is 0.30 or more, and keeps its sign in both halves of the window. It describes the window and is not a forecast."],
+        }))));
+    if (!v) {
+      const status = rel ? rel.status : "reading";
+      box.append(why(status === "thin" ? rel.reason || "Not enough history tonight." : REL_WHY[status] || REL_WHY.failed));
+      if (status === "failed" && retry) box.append(h("button", { type: "button", class: "ui-btn ft-ml-btn", onclick: retry }, "Retry"));
+      return box;
+    }
+    if (v.partners.length) {
+      const list = h("ul", { class: "ft-ml-rel" }, v.partners.map((q) => {
+        const bar = h("span", { class: "ft-ml-bar", "aria-hidden": "true" }, h("i"));
+        bar.firstChild.style.setProperty("--w", String(Math.max(0, Math.min(1, q.r)) * 100));
+        return h("li", null, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(q.t) }, q.t), bar, h("span", { class: "ft-ml-v" }, F.px(q.r, 2)));
+      }));
+      box.append(list);
+    } else box.append(why("No name moves with it beyond the market."));
+    box.append(h("p", { class: "ft-ml-cap" }, "Beta " + F.px(v.beta, 2) + ". The market explains " + F.pct(v.r2, 0) + " of its daily moves."));
+    if (v.group) {
+      const others = v.group.members.filter((x) => x !== t);
+      box.append(h("p", { class: "ft-ml-cap" }, "In a group of " + v.group.size + " with " + others.slice(0, 3).join(", ") + (others.length > 3 ? " and " + (others.length - 3) + " more" : "") + ". ",
+        h("a", { class: "ft-ml-go", href: "/flows/market/#view=relations" }, "See the groups")));
+    }
+    box.append(h("p", { class: "ft-ml-cap" }, basis.window + " sessions to " + F.day(basis.to) + ", beyond the market. Not a forecast."));
+    return box;
+  }
+
   const NOT = "What this is not: not a forecast, not a probability and not a price target. The levels are today's price moved by a multiple of a past typical day, the counts say how often that happened and not how often it will, and the options figure is what the market charges, not what it predicts.";
 
-  function paint(host, input, row, retry) {
+  function paint(host, input, row, retry, rel, again) {
     const m = model(input, row);
     const body = host.querySelector(".ft-ml-in");
     const status = host.querySelector(".ft-ml-st");
-    body.replaceChildren(head(m), h("div", { class: "ft-ml-cols" }, ladder(m, retry), h("div", { class: "ft-ml-side" }, impliedBlock(m), reportBlock(m))), h("p", { class: "ft-ml-not ft-ml-cap" }, NOT));
+    body.replaceChildren(head(m), h("div", { class: "ft-ml-cols" }, ladder(m, retry), h("div", { class: "ft-ml-side" }, impliedBlock(m), reportBlock(m), relationsBlock(m, rel, again))), h("p", { class: "ft-ml-not ft-ml-cap" }, NOT));
     host.classList.remove("is-slot");
     status.textContent = m.why ? "Move lab: the ladder is withheld. " + m.why : "Move lab ready.";
     return m;
@@ -300,19 +352,39 @@
     };
   }
 
+  const REL_AT = '.ft-ml-side > section[aria-labelledby="ftMlRel"]';
+
   function mount(host, raw) {
     if (!host || !raw || !raw.card) return;
     const input = inputOf(raw);
     if (!host.querySelector(".ft-ml-in")) host.replaceChildren(h("p", { class: "visually-hidden ft-ml-st", role: "status" }), h("div", { class: "ft-ml-in", tabindex: "-1" }));
-    if (KEPT) { paint(host, input, rowOf(KEPT, input.ticker), null); return; }
     const pending = { sig: null, f2: null, f3: null, ed: null, why: "Reading the nightly universe\u2026", rwhy: "Reading the nightly universe\u2026" };
-    const go = () => {
-      paint(host, input, pending, null);
-      universe().then((u) => paint(host, input, rowOf(u, input.ticker), null), () => {
-        paint(host, input, { sig: null, f2: null, f3: null, ed: null, why: "The nightly universe could not be read, so the typical daily move is not available.", rwhy: "The nightly universe could not be read, so the report is not classified." }, () => { go(); host.querySelector(".ft-ml-in").focus({ preventScroll: true }); });
-      });
+    const lost = { sig: null, f2: null, f3: null, ed: null, why: "The nightly universe could not be read, so the typical daily move is not available.", rwhy: "The nightly universe could not be read, so the report is not classified." };
+    let row = KEPT ? rowOf(KEPT, input.ticker) : pending, retry = null, rel = { status: "reading" };
+    const refocus = () => host.querySelector(".ft-ml-in").focus({ preventScroll: true });
+    const draw = () => paint(host, input, row, retry, rel, again);
+    const drawRel = (hold) => {
+      const at = host.querySelector(REL_AT);
+      if (!at) return draw();
+      const keep = hold || at.contains(document.activeElement);
+      const next = relationsBlock({ ticker: input.ticker }, rel, again);
+      at.replaceWith(next);
+      if (keep) { next.tabIndex = -1; next.focus({ preventScroll: true }); }
     };
-    go();
+    const loadRel = () => {
+      rel = { status: "reading" };
+      related(input.ticker).then((v) => { rel = v && typeof v === "object" && typeof v.status === "string" ? v : { status: "failed" }; drawRel(false); }, () => { rel = { status: "failed" }; drawRel(false); });
+    };
+    function again() { loadRel(); drawRel(true); }
+    const go = () => {
+      row = pending;
+      retry = null;
+      draw();
+      universe().then((u) => { row = rowOf(u, input.ticker); draw(); }, () => { row = lost; retry = () => { go(); refocus(); }; draw(); });
+    };
+    loadRel();
+    if (KEPT) draw();
+    else go();
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { moveLab: Object.freeze({ mount, model, inputOf, rowOf, returnsOf, counted, frequency, fmt: Object.freeze({ usd, pct: pctText }) }) }));

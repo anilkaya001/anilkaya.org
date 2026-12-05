@@ -354,6 +354,15 @@ const SPEC = {
   next: { d: "2026-09-08", when: "afterhours", source: "company", confirmed: true, sessions: 10 }, em: 0.0618,
 };
 
+const REL_BASIS = { market: "SPY", window: 126, from: "2026-02-20", to: "2026-08-21", q: 0.05, floor: 0.3, groupAt: 0.5, names: 640 };
+const REL_OK = {
+  status: "ok", reason: null, ticker: "AAPL", sessionDate: "2026-08-21", generatedAt: "2026-08-21T21:45:00.000Z", basis: REL_BASIS,
+  sector: "Technology", beta: 1.42, r2: 0.34, n: 125,
+  partners: [{ t: "SYA101", r: 0.62 }, { t: "SYA102", r: 0.48 }, { t: "SYA103", r: 0.31 }],
+  group: { size: 6, r: 0.57, sector: "Technology", members: ["AAPL", "SYA101", "SYA102", "SYA104", "SYA105", "SYA106"] },
+};
+const relWith = (over) => ({ ...REL_OK, ...over });
+
 function worldFor(over = {}) {
   const s = { ...SPEC, ...over };
   const card = JSON.parse(JSON.stringify(BASE));
@@ -375,7 +384,7 @@ function worldFor(over = {}) {
   }
   const entries = s.entries || [{ t: "MSFT", sig: 0.01, f2: 3, f3: 1, ed: 30 }, { t: s.ticker, sig: s.sig === undefined ? s.sigInt / 1e5 : s.sig, f2: s.f2, f3: s.f3, ed: s.ed }, { t: "NVDA", sig: 0.02, f2: 7, f3: 2, ed: 12 }];
   const universe = s.universe === undefined ? universeFor(entries, { omit: s.omit || [] }) : s.universe;
-  return { spec: s, card, cardX: cx, universe, hits: 0, queue: s.queue || null };
+  return { spec: s, card, cardX: cx, universe, hits: 0, queue: s.queue || null, relations: s.relations === undefined ? REL_OK : s.relations, relQueue: s.relQueue ? s.relQueue.slice() : null, relFirst: s.relQueue ? s.relQueue[0] : null, relHits: 0 };
 }
 
 async function mountWorld(page, world, trace) {
@@ -397,6 +406,14 @@ async function mountWorld(page, world, trace) {
         if (step === 500) return route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
         return route.fulfill({ contentType: "application/json", body: JSON.stringify(world.universe) });
       }
+      if (key === "relations") {
+        world.relHits++;
+        if (trace) trace.push(u.pathname + u.search);
+        const step = world.relQueue ? world.relQueue.shift() : null;
+        if (world.relGate) await world.relGate;
+        if (step === 500) return route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
+        return route.fulfill({ contentType: "application/json", body: JSON.stringify(world.relations) });
+      }
       const body = key === "card" ? world.card : key === "card-x" ? world.cardX
         : key === "now" ? { serverNow: Date.parse(SESSION + "T22:00:00Z"), phase: { phase: "closed", session: SESSION, trading: false, endsAt: null }, keys: {} } : { status: "pending" };
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
@@ -409,13 +426,14 @@ async function mountWorld(page, world, trace) {
   await page.waitForFunction(() => { const s = document.getElementById("ftStatus"); return s && s.textContent !== "Loading the name…"; }, null, { timeout: 20000 });
 }
 
-async function reveal(page) {
+async function reveal(page, rel = true) {
   await page.evaluate(() => { const g = document.getElementById("ftGrid"), a = document.querySelector("#ftDock .ft-dock-a"); if (g && g.hidden && a) a.click(); });
   await page.locator("#m-movelab").scrollIntoViewIfNeeded();
   await page.waitForFunction(() => {
     const st = document.querySelector("#m-movelab .ft-ml-st");
     return !!st && st.textContent.length > 0 && !/Reading the nightly universe/.test(st.textContent);
   }, null, { timeout: 15000 });
+  if (rel) await page.waitForFunction(() => !/Reading the nightly relations/.test(document.getElementById("m-movelab").textContent), null, { timeout: 15000 });
   await page.evaluate(() => Promise.all(document.getElementById("m-movelab").getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))));
 }
 
@@ -424,8 +442,16 @@ const readPage = () => {
   const txt = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : null);
   const blocks = {};
   for (const b of root.querySelectorAll(".ft-ml-blk")) blocks[b.querySelector("h3").textContent] = b;
-  const ladder = blocks["Size ladder"], implied = blocks["The options market's own number"], report = blocks["Earnings report"];
+  const ladder = blocks["Size ladder"], implied = blocks["The options market's own number"], report = blocks["Earnings report"], moves = blocks["Moves with"];
+  const share = (li) => { const b = li.querySelector(".ft-ml-bar"), i = b.firstElementChild; return i.getBoundingClientRect().width / b.getBoundingClientRect().width; };
   return {
+    order: Object.keys(blocks),
+    rel: moves ? {
+      rows: [...moves.querySelectorAll(".ft-ml-rel li")].map((li) => ({ t: txt(li.querySelector("a")), href: li.querySelector("a").getAttribute("href"), v: txt(li.querySelector(".ft-ml-v")), share: share(li), hidden: li.querySelector(".ft-ml-bar").getAttribute("aria-hidden"), nodes: li.querySelectorAll("*").length })),
+      caps: [...moves.querySelectorAll("p.ft-ml-cap")].map(txt), why: txt(moves.querySelector(".ft-ml-why")),
+      retry: !!moves.querySelector("button.ft-ml-btn"), go: moves.querySelector("a.ft-ml-go") ? moves.querySelector("a.ft-ml-go").getAttribute("href") : null,
+      all: txt(moves),
+    } : null,
     title: txt(root.querySelector(".ui-mod-t")),
     base: txt(root.querySelector(".ft-ml-base p")),
     rows: [...root.querySelectorAll(".ft-ml-row")].map((li) => ({
@@ -459,6 +485,51 @@ const readPage = () => {
 };
 
 const NOT_TEXT = "What this is not: not a forecast, not a probability and not a price target. The levels are today's price moved by a multiple of a past typical day, the counts say how often that happened and not how often it will, and the options figure is what the market charges, not what it predicts.";
+
+const two = (x) => { const c = Math.round(Math.abs(x) * 100 + 1e-9); return (x < 0 ? "\u2212" : "") + Math.floor(c / 100) + "." + String(c % 100).padStart(2, "0"); };
+const whole = (x) => Math.round(x * 100 + 1e-9) + "%";
+const REL_COPY = {
+  pending: "\u2014 The nightly writes this after the close.",
+  absent: "\u2014 Too little history: 120 of the last 126 sessions are needed.",
+  market: "\u2014 This is the market fund the other names are measured against.",
+  failed: "\u2014 The nightly relations could not be read.",
+};
+
+function relFailures(rel, got, ticker) {
+  const bad = [];
+  const note = (c, m) => { if (!c) bad.push(m); };
+  if (!got) return ["the Moves with block is drawn"];
+  if (!rel || rel.status !== "ok") {
+    const want = rel && rel.status === "thin" ? "\u2014 " + (rel.reason || "Not enough history tonight.") : REL_COPY[rel && typeof rel.status === "string" ? rel.status : "failed"] || REL_COPY.failed;
+    note(got.why === want, `the block says why it has nothing: ${got.why}`);
+    note(got.rows.length === 0 && got.caps.length === 0 && got.go === null, "and prints no partner, figure or link");
+    note(got.retry === (!rel || typeof rel.status !== "string" || rel.status === "failed"), `Retry is offered only for a failed read (${got.retry})`);
+    return bad;
+  }
+  note(got.rows.length === rel.partners.length, `one row a partner (${got.rows.length} of ${rel.partners.length})`);
+  rel.partners.forEach((q, i) => {
+    const r = got.rows[i] || {};
+    note(r.t === q.t, `partner ${i + 1} is ${q.t}, not ${r.t}`);
+    note(r.href === "/flows/ticker/?t=" + encodeURIComponent(q.t), `and links to its page (${r.href})`);
+    note(r.v === two(q.r), `its figure reads ${two(q.r)}, not ${r.v}`);
+    note(Math.abs(r.share - Math.max(0, Math.min(1, q.r))) < 0.02, `its bar is ${q.r} of the track, not ${r.share}`);
+    note(r.hidden === "true", "the bar is decoration to a screen reader");
+    note(r.nodes === 4, `a row is a link, a bar and a figure, nothing injected (${r.nodes} nodes)`);
+  });
+  if (!rel.partners.length) note(got.why === "\u2014 No name moves with it beyond the market.", `no partner is said in words: ${got.why}`);
+  else note(got.why === null, "no reason line beside a list");
+  const caps = [`Beta ${two(rel.beta)}. The market explains ${whole(rel.r2)} of its daily moves.`];
+  if (rel.group) {
+    const others = rel.group.members.filter((x) => x !== ticker);
+    caps.push(`In a group of ${rel.group.size} with ${others.slice(0, 3).join(", ")}${others.length > 3 ? ` and ${others.length - 3} more` : ""}. See the groups`);
+  }
+  caps.push(`${rel.basis.window} sessions to ${dayText(rel.basis.to)}, beyond the market. Not a forecast.`);
+  note(JSON.stringify(got.caps) === JSON.stringify(caps), `the lines read ${JSON.stringify(got.caps)}, not ${JSON.stringify(caps)}`);
+  note(got.go === (rel.group ? "/flows/market/#view=relations" : null), `the group links to the Relations tab (${got.go})`);
+  note(got.retry === false, "no Retry beside a result");
+  note(!/correlat|significan|p-value|sigma|\bq\b/i.test(got.all), "no statistics jargon in the block");
+  return bad;
+}
 
 function expectFull(world, got, w) {
   const bad = [];
@@ -500,7 +571,9 @@ function expectFull(world, got, w) {
   note(got.rowCols === (w < 640 ? 1 : 2), `the ladder is ${w < 640 ? "one column" : "two columns"} at ${w} px, not ${got.rowCols}`);
   note(got.mainCols === (w >= 1100 ? 2 : 1), `the blocks are ${w >= 1100 ? "side by side" : "stacked"} at ${w} px, not ${got.mainCols} columns`);
   note(!got.isSlot, "the reserved slot is released once the module is drawn");
-  note(got.infoButtons === 4, "four information buttons: typical day, counts, market number, report");
+  note(got.infoButtons === 5, "five information buttons: typical day, counts, market number, report, moves with");
+  note(got.order.join("|") === "Size ladder|The options market's own number|Earnings report|Moves with", `the blocks come in order (${got.order.join(", ")})`);
+  for (const m of relFailures(world.relFirst === 500 ? { status: "failed" } : world.relations, got.rel, s.ticker)) note(false, m);
   note(got.status === "Move lab ready.", "the status line announces the module");
   return bad;
 }
@@ -515,9 +588,10 @@ try {
     const trace = [];
     const world = worldFor();
     await mountWorld(page, world, trace);
-    ok(!trace.some((p) => /flows-ticker-movelab/.test(p)) && world.hits === 0, `${w}px: nothing of the move lab loads, and no universe is read, while the module is below the fold`);
+    ok(!trace.some((p) => /flows-ticker-movelab/.test(p)) && world.hits === 0 && world.relHits === 0, `${w}px: nothing of the move lab loads, and neither the universe nor the relations is read, while the module is below the fold`);
     await reveal(page);
     ok(trace.some((p) => /flows-ticker-movelab\.js/.test(p)) && world.hits === 1, `${w}px: the file and one universe read arrive once the module is near`);
+    eq(trace.filter((p) => p.startsWith("/api/flows/relations")), ["/api/flows/relations?t=AAPL"], `${w}px: and one read of this name's relations, by its ticker`);
     ok(trace.some((p) => p === "/api/flows/universe?cols=ed,f2,f3,rd,sig,t"), `${w}px: and the read asks for the six columns, sorted`);
     const got = await page.evaluate(readPage);
     if (process.env.ML_SHOTS) await page.locator("#m-movelab").screenshot({ path: path.join(process.env.ML_SHOTS, `movelab-${w}.png`) });
@@ -802,17 +876,110 @@ try {
     await ctx.close();
   }
 
-  const dom = async (serve) => {
+  const HOSTILE = '<img src=x onerror="window.__pwn=1">';
+  const REL_WORLDS = {
+    "a night not written yet": { relations: { status: "pending", ticker: "AAPL", reason: null } },
+    "a name with too little history": { relations: { status: "absent", reason: null, ticker: "AAPL", sessionDate: "2026-08-21", generatedAt: REL_OK.generatedAt, basis: REL_BASIS } },
+    "the market fund itself": { relations: { status: "market", reason: null, ticker: "AAPL", sessionDate: "2026-08-21", generatedAt: REL_OK.generatedAt, basis: REL_BASIS } },
+    "a thin night": { relations: { status: "thin", reason: "Only 12 names have 120 daily returns.", ticker: "AAPL", sessionDate: "2026-08-21", generatedAt: REL_OK.generatedAt } },
+    "a name nothing moves with": { relations: relWith({ partners: [], group: null }) },
+    "a group of three": { relations: relWith({ group: { size: 3, r: 0.61, sector: null, members: ["SYA101", "AAPL", "SYA102"] } }) },
+    "a name that moves against the market": { relations: relWith({ beta: -0.35, r2: 0.02 }) },
+    "a body with no status": { relations: {} },
+    "a hostile name in the list": { relations: relWith({ partners: [{ t: HOSTILE, r: 0.5 }] }) },
+  };
+  for (const [name, over] of Object.entries(REL_WORLDS)) {
+    await scenario(name, over, async (got, world, page) => {
+      eq(relFailures(world.relations, got.rel, "AAPL"), [], `${name}: the Moves with block reads right`);
+      eq(world.relHits, 1, `${name}: one read of the relations`);
+      eq(await page.evaluate(() => window.__pwn), undefined, `${name}: nothing from the payload runs as markup`);
+      ok(got.rows.length === 4 && got.impliedBig !== null, `${name}: the ladder and the market's number stand whatever the relations say`);
+    });
+  }
+
+  {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
-    const world = worldFor({ f2: 0, f3: 1 });
-    world.serve = { "flows-ticker-movelab.js": serve };
+    const world = worldFor({ relQueue: [500] });
     await mountWorld(page, world, null);
+    await reveal(page);
+    let got = await page.evaluate(readPage);
+    eq(relFailures({ status: "failed" }, got.rel, "AAPL"), [], "a failed read of the relations says so and offers Retry");
+    eq(got.rows.length, 4, "the ladder stands beside a failed relations read");
+    eq(world.relHits, 1, "one read so far");
+    await page.evaluate(() => { document.querySelector("#m-movelab .ft-ml-row").__kept = 1; });
+    await page.locator('#m-movelab section[aria-labelledby="ftMlRel"] button.ft-ml-btn').focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#m-movelab .ft-ml-rel li", { timeout: 10000 });
+    got = await page.evaluate(readPage);
+    eq(world.relHits, 2, "Retry from the keyboard reads the relations again");
+    eq(world.hits, 1, "and does not read the universe again");
+    eq(relFailures(world.relations, got.rel, "AAPL"), [], "the block then reads right");
+    ok(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute("aria-labelledby") === "ftMlRel"), "focus lands on the block rather than on a removed button");
+    ok(await page.evaluate(() => document.querySelector("#m-movelab .ft-ml-row").__kept === 1), "the ladder's own nodes are left in place by the retry");
+    eq(await page.evaluate(() => document.querySelector("#m-movelab .ft-ml-st").textContent), "Move lab ready.", "and the status line is not rewritten");
+    await ctx.close();
+  }
+
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    const world = worldFor();
+    let open;
+    world.relGate = new Promise((r) => { open = r; });
+    await mountWorld(page, world, null);
+    await reveal(page, false);
+    let got = await page.evaluate(readPage);
+    eq(got.rel && got.rel.why, "\u2014 Reading the nightly relations\u2026", "while the relations load the block says it is reading");
+    eq(got.rows.length, 4, "and the ladder is already drawn");
+    await page.evaluate(() => { document.querySelector("#m-movelab .ft-ml-row").__kept = 1; });
+    await page.locator("#m-movelab .ft-ml-row").first().evaluate((e) => { e.tabIndex = -1; e.focus(); });
+    open();
+    await page.waitForSelector("#m-movelab .ft-ml-rel li", { timeout: 10000 });
+    got = await page.evaluate(readPage);
+    eq(relFailures(world.relations, got.rel, "AAPL"), [], "the block fills in when its read lands");
+    ok(await page.evaluate(() => document.querySelector("#m-movelab .ft-ml-row").__kept === 1), "without rebuilding the ladder");
+    ok(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains("ft-ml-row")), "or moving focus off what the reader was on");
+    await ctx.close();
+  }
+
+  const dom = async (serve, over) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    const world = worldFor({ f2: 0, f3: 1, ...over });
+    world.serve = { "flows-ticker-movelab.js": serve };
+    const trace = [];
+    await mountWorld(page, world, trace);
     await reveal(page);
     const got = await page.evaluate(readPage);
     await ctx.close();
-    return expectFull(world, got, 1440);
+    const bad = expectFull(world, got, 1440);
+    const asked = trace.filter((x) => x.startsWith("/api/flows/relations"));
+    if (JSON.stringify(asked) !== JSON.stringify(["/api/flows/relations?t=AAPL"])) bad.push(`the relations were asked as ${JSON.stringify(asked)}`);
+    return bad;
   };
+  const REL_MUTANTS = [
+    ["v.partners.map((q) => {", "v.partners.slice().reverse().map((q) => {", "partners listed weakest first", {}],
+    ['h("span", { class: "ft-ml-v" }, F.px(q.r, 2))', 'h("span", { class: "ft-ml-v" }, F.pct(q.r, 0))', "a partner's figure printed as a percent", {}],
+    ['bar.firstChild.style.setProperty("--w", String(Math.max(0, Math.min(1, q.r)) * 100));', 'bar.firstChild.style.setProperty("--w", "100");', "every bar drawn full", {}],
+    ['"Beta " + F.px(v.beta, 2) + ". The market explains " + F.pct(v.r2, 0)', '"Beta " + F.px(v.r2, 2) + ". The market explains " + F.pct(v.beta, 0)', "beta and the market's share crossed", {}],
+    ["const others = v.group.members.filter((x) => x !== t);", "const others = v.group.members;", "the name listed in its own group", {}],
+    ['(others.length > 3 ? " and " + (others.length - 3) + " more" : "")', '(others.length > 3 ? " and " + others.length + " more" : "")', "the rest of the group miscounted", {}],
+    ['basis.window + " sessions to " + F.day(basis.to) + ", beyond the market. Not a forecast."', 'basis.window + " sessions to " + F.day(basis.from) + ", beyond the market. Not a forecast."', "the window's first day printed as its last", {}],
+    ['if (status === "failed" && retry) box.append(', 'if (status === "reading" && retry) box.append(', "no Retry after a failed read", { relQueue: [500] }],
+    ['pending: "The nightly writes this after the close.",', 'pending: "The nightly relations could not be read.",', "a night not written yet read as a failure", REL_WORLDS["a night not written yet"]],
+    ['related(input.ticker).then(', 'related("SPY").then(', "another name's relations asked for", {}],
+    ['rel = v && typeof v === "object" && typeof v.status === "string" ? v : { status: "failed" }; drawRel(false); }, () =>', "rel = v; drawRel(false); }, () =>", "a body with no status taken as a result", REL_WORLDS["a body with no status"]],
+    ['h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(q.t) }, q.t)', 'h("a", { href: "/flows/ticker/?t=" + q.t }, q.t)', "a partner's name put into the link unencoded", REL_WORLDS["a hostile name in the list"]],
+    ['else box.append(why("No name moves with it beyond the market."));', "else box.append(why(REL_WHY.absent));", "no partner read as too little history", REL_WORLDS["a name nothing moves with"]],
+  ];
+  for (const [from, to, why, over] of REL_MUTANTS) {
+    ok(SRC.split(from).length === 2, `the planted build "${why}" targets a line that exists exactly once`);
+    const bad = await dom(SRC.replace(from, to), over);
+    ok(bad.length > 0, `the page checks fail the planted build "${why}" (${bad.length} findings: ${String(bad[0]).slice(0, 110)})`);
+  }
+  eq(await dom(SRC, {}), [], "the correct build passes the same page checks");
+  eq(await dom(SRC, REL_WORLDS["a hostile name in the list"]), [], "and passes them with a hostile name in the list");
   for (const [from, to, why] of MUTANTS.slice(0, 5)) {
     const bad = await dom(SRC.replace(from, to));
     ok(bad.length > 0, `the page checks fail the planted build "${why}" (${bad.length} findings)`);
