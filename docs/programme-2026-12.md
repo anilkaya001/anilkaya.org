@@ -80,6 +80,14 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | Reduced motion keeps the settled snow and stops everything that moves; reduced transparency, more contrast and forced colours remove the scene; the reader's own switch is a cookie. | Moving decoration that starts by itself needs a way to stop it, and a reader who asked for less must not get more. |
 | Flakes are not counted in the contrast check; settled snow is, with every cap at its limit. | A flake is under a glyph for a fraction of a second and all flakes together cover under 0.3 per cent of the screen; a cap is persistent, so text is held to 4.5:1 with all of them full. |
 | The Christmas lights were not built. | Behind the blurred top bar they would not be seen, and in front of it they would cross the controls. |
+| The gate is a leaf of named checks (`shared/flows-gate.js`), read by the page through the read bundle, and it starts with the fitted curve. | The owner's direction: one standard record per asset and a gate that withholds what fails. A check that the Worker, the nightly and the page all import cannot be applied one way in one place; the page is first because it corrects the cards already stored. |
+| A curve is sound only when its fit is inside its shape's limits (rho under 0.999, an SVI sigma over its floor), stands on enough quotes (7 for SVI, 4 for SSVI, 6 for a mixture) and misses them by at most 3 volatility points. | Measured on the cards of 2026-12-04: of 5,658 expiry fits 1,517 had run to a limit, which the page drew as a kinked V, 2,237 were one flat volatility, 329 stood on too few quotes and 34 were loose; 1,541 pass. |
+| The share of quotes inside their spread is not a gate check. | Thirteen of 3,421 fits fell under 0.6 and half of those missed their quotes by about one point: on tight spreads the share fails tight fits. The error in volatility points is the line. |
+| A withheld expiry keeps its quotes and its at-the-money level, and its column is named Quotes. | The quotes were measured; only the curve through them failed. A dashed line with no reason reads as a broken chart. |
+| A page opens on the nearest sound curve from 7 to 60 days out, and where there is none it opens where it always did. | 375 of 912 names open on a sound curve this way, where 146 did. The window stops at 60 days so that no page opens on a far expiry for the sake of a curve. |
+| The flow path prints its start and, until the card carries the time of its last print, no end. | The card stored the count of active minutes, and the page added it to the start: a session with 160 active minutes was drawn as ending 160 minutes after its first print. |
+| The reading calls a report priced only when the report's own one-day priced move is above the median one-day move after past reports. | It compared the move priced to the nearest weekly expiry, several sessions of ordinary movement included, with a one-day figure. `READING_VERSION` moved to 4, so a stored reading written under the old rule is written again on its next read. |
+| A shard runs its suites in two lanes; workerd suites and the suites with a timing gate run alone. | Measured on the same tree: push to green fell from about 19 minutes to 11 minutes 16 seconds. A workerd suite binds ports and a timing suite measures the machine, so neither shares it. |
 
 ## 4. Open limits
 
@@ -92,6 +100,10 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - The archive's progress is in the owner's `GET /api/flows/ops?part=coverage` and no page prints it yet; the Status page's Coverage tab gets the line with step 6. Until then `DEPLOY.md` 10.7 gives the query.
 - The archive holds the roster the live pass reads (127 names on 2026-12-04), not the whole universe, and a slot in which no pass read the feed has no row. It is never backfilled.
 - Other suites that plant wrong builds may share the mount suite's blind spot for a plant that no longer applies; a guard in the shared loader is a change for every such suite and is not made here.
+- The gate withholds a failed curve on the page; the nightly still fits and stores it, and the engine still prices structures on it. Until the fitter falls back at a limit and the engine refuses a failed curve, an idea's probability can rest on a curve the page will not draw. That is the next step of row 4.
+- The gate's quotes are the volatility panel's (a grid by moneyness), not the full set the fitter read, so a withheld expiry can show five quotes where the fit stood on twenty.
+- 537 of 912 names still open on an expiry with no sound curve: 361 on a flat volatility, 125 on a fit at a limit, 46 on too few quotes and 5 on a loose fit. The cure is in the fitter and in fresher quotes at the nightly's read, not on the page.
+- The flow path has no end time until the first nightly after `endedAt` is added to the card; until then its right-hand label is empty and a step is named by its number.
 - Per-route times come from the Worker's invocation logs, whose wall time includes work done after the response. They rank routes; they are not response times.
 
 ## 5. Reproducing the checks
