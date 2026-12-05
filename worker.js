@@ -1134,7 +1134,10 @@ async function ffHousekeeping(env, at) {
     }
   }
   const gap = await FF_EVAL.gap(env, { at });
-  if (FLOWS_LIVE.pruneDue(at)) await FF_STORE.pruneRuns(env, shiftDay(easternDay(at), -FF_BUDGET.runRetention));
+  if (FLOWS_LIVE.pruneDue(at)) {
+    await FF_STORE.pruneRuns(env, shiftDay(easternDay(at), -FF_BUDGET.runRetention));
+    if (session) await FF_STORE.pruneStates(env, session);
+  }
   return { retried: retried ? retried.status : null, gap: gap.status };
 }
 

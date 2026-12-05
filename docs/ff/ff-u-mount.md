@@ -62,7 +62,10 @@ Edits are in the files `SHARED_EDITS` lists. Outside that list, and why:
   `shared/flows-pages.js` inserts the `mark` slot when `FF_ROUTE_WIRES` is on
   and the `name-panel` slot on the ticker page when `FF_ROUTE_INBOX` is on too.
 - **`ff-calibration`** is not registered: `scripts/flows-legs/ff-calibrate.mjs`
-  does not exist. `ff_record`, confirmations and `ff_arch` are never written.
+  does not exist, so a record's budget and placebo are nulls with the reason
+  `no_calibration`. `ff_arch` is never written. Since 2026-12-05 the night
+  writes every armed wire's `all` record and the confirmations of window hits,
+  and a run row holds the rows it read and wrote.
 - **Tier 1 evaluation.** Only a landed `live:alerts` write starts a live look.
 - **Live `no_looks` receipts** at the close are not written.
 - **Phone tab bar** has no Fire entry; the drawer has it.

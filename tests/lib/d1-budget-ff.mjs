@@ -11,7 +11,7 @@ export const FF_ROUTE_CEILINGS = Object.freeze({
   hitsLarge: Object.freeze({ read: 64, written: 0, trips: 2 }),
   hitsNext: Object.freeze({ read: 28, written: 0, trips: 2 }),
   hitsMarked: Object.freeze({ read: 16, written: 0, trips: 2 }),
-  hitDetail: Object.freeze({ read: 5, written: 0, trips: 2 }),
+  hitDetail: Object.freeze({ read: 6, written: 0, trips: 2 }),
   read: Object.freeze({ read: 3, written: 1, trips: 1 }),
   mark: Object.freeze({ read: 1, written: 1, trips: 1 }),
   wiresList: Object.freeze({ read: 30, written: 0, trips: 1 }),
@@ -79,6 +79,9 @@ export const FF_BUDGET_PARAMS = Object.freeze({
   gapChecksPerDay: 48,
   runRowsPerDay: 3,
   archiveRowsPerSession: 28,
+  sessionsKept: 252,
+  tailMargin: 8,
+  confirmTailSessions: 4,
 });
 
 export const FF_ROW_COSTS = Object.freeze({
@@ -121,10 +124,14 @@ export function ffRows(p = FF_BUDGET_PARAMS, c = FF_ROW_COSTS) {
   const liveWires = Math.ceil(memberWires * p.liveWireShare) + p.houseLive;
   const hitsNightly = p.hitsNightlyHouse + p.hitsNightlyMember;
   const hitsLive = p.hitsLiveHouse + p.hitsLiveMember;
-  const nightlyRead = 1 + 2 + 2 * wires + memberWires * p.symbolsPerWire + p.stateExceptions + p.members + p.mutes + p.houseOptOuts + p.switches;
+  const houseTail = p.houseNightly * LIMITS.hitsPerHouseWirePerSession.nightly + p.houseLive * (LIMITS.hitsPerHouseWirePerSession.live + LIMITS.hitsPerHouseWirePerSession.nightly) + p.tailMargin;
+  const tailRead = houseTail + p.members * (LIMITS.hitsPerMemberPerSession + p.tailMargin);
+  const recordRead = wires * p.sessionsKept + p.sessionsKept * (hitsNightly + hitsLive) + 2 * p.sessionsKept * p.confirmRowsPerNight;
+  const nightlyRead = 1 + 2 + 2 * wires + memberWires * p.symbolsPerWire + p.stateExceptions + p.members + p.mutes + p.houseOptOuts + p.switches +
+    tailRead + recordRead + p.confirmTailSessions * tailRead;
   const nightlyWritten = hitsNightly * c.hit + wires * (c.receipt + c.record) + (hitsNightly * c.stateRowsPerHit + p.pendingStateChurn) * c.state +
     p.confirmRowsPerNight * c.confirm + c.nightlyRun;
-  const tickRead = 1 + 2 * liveWires + liveWires * p.symbolsPerWire + p.liveStateExceptions + p.switches;
+  const tickRead = 1 + 2 * liveWires + liveWires * p.symbolsPerWire + p.liveStateExceptions + p.switches + tailRead;
   const liveRead = Math.ceil(p.liveTicks * tickRead);
   const liveWritten = Math.ceil(p.liveTicks * (c.runWrite + p.liveStateChangesPerTick * c.state) + hitsLive * c.hit + liveWires * (c.receipt + c.record));
   const apiRead = p.healthSharedReadsPerDay + p.members * (
@@ -134,7 +141,7 @@ export function ffRows(p = FF_BUDGET_PARAMS, c = FF_ROW_COSTS) {
     p.namePanelLoadsPerMemberDay * p.namePanelReadsPerLoad + p.houseLoadsPerMemberDay * p.houseReadsPerLoad
   );
   const apiWritten = p.wireWritesPerDay * c.wireEdit + p.smallWritesPerDay;
-  const housekeepingRead = p.gapChecksPerDay * 2 + p.runRowsPerDay;
+  const housekeepingRead = p.gapChecksPerDay * 2 + p.runRowsPerDay + p.stateExceptions;
   const housekeepingWritten = p.runRowsPerDay * c.runPrune + p.archiveRowsPerSession * (c.archiveInsert + c.archiveDelete);
   return { nightly: [nightlyWritten, nightlyRead], live: [liveWritten, liveRead], api: [apiWritten, Math.ceil(apiRead)], housekeeping: [housekeepingWritten, housekeepingRead] };
 }

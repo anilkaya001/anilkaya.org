@@ -25,6 +25,8 @@ Tonight's windows come from `flowalerts` (premium, days to expiry from the sessi
 
 `live(env, { alerts })` runs a tick on `live:alerts` only inside the regular session. `gap(env)` is the housekeeping check: after the nightly deadline with no done run it writes `not_evaluated` receipts (`run_late`, or `run_failed`) for every armed nightly wire, which a late run upgrades.
 
+After the receipts the night settles two things under the same run token. It files a confirmation for each window hit of the carried session and for tonight's hits of wires that read `contract.oi_confirm` (`confirmRowsOf`), and it recomputes the `all` record of every armed wire from the receipts, hits and confirmations kept (`recordsOf`). A look reads the tail of each hit stream (`hitTails`: a session's caps and a margin), the state rows of its own cadence's wires and each wire's first evaluated session, so its cost does not grow with history. Every statement of a look goes through `meterDb`, which adds the rows the database reports, and the run row keeps the sums.
+
 Switches: `FF_MODE` first (`on`, `shadow`, anything else off), then the most restrictive matching `ff_switches` row (off over hold over on); a held wire's hits are stored `held`.
 
 ## Left to lane G
