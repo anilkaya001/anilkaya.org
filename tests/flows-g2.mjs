@@ -274,7 +274,7 @@ const { css, report } = await buildGlass();
 
 {
   const pages = fs.readFileSync(path.join(ROOT, "shared/flows-pages.js"), "utf8");
-  ok(/flows-d2\.css"\)\}">\\n<link rel="stylesheet" href="\$\{v\("\/assets\/css\/flows-g2\.css"\)\}">\\n<\/head>/.test(pages), "the design switch links the generated sheet after the design sheet, so the mirror of a design rule follows the rule");
+  ok(/flows-d2\.css"\)\}">\\n<link rel="stylesheet" href="\$\{v\("\/assets\/css\/flows-g2\.css"\)\}">\\n<link rel="stylesheet" href="\$\{v\("\/assets\/css\/flows-glass\.css"\)\}">\\n<\/head>/.test(pages), "the design switch links the generated sheet after the design sheet, so the mirror of a design rule follows the rule, and the glass sheet last");
   const leaf = fs.readFileSync(path.join(ROOT, "shared/flows-g2.js"), "utf8");
   ok(!/^import /m.test(leaf) && !/\bDate\b|\bdocument\b|\bwindow\b|Math\.random/.test(leaf), "the leaf imports nothing and reads no clock, no document and no random number");
 }
