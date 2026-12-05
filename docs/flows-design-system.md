@@ -248,6 +248,71 @@ module's footer, `.ds-foot`, names its source, its as-of time and its grade.
 
 The Track page, the first adopter of the kit, was removed; the kit stays in `assets/css/flows.css`.
 
+## Design 2: one switch for the whole of Flows
+
+`FLOWS_DESIGN` in `wrangler.toml` `[vars]` renders every listed Flows page in
+the language of the Flows 2 page. `2` is every member, `owner` is owners
+alone, and anything else (the shipped `1`, unset, a misspelling) is the
+current design. `designOn(env, owner)` in `server/routes/flows-pages.js` reads
+it, and `designShell(html, on)` in `shared/flows-pages.js` is the last string
+step of a page response: it adds `data-design="2"` to the body and links
+`assets/css/flows-d2.css` as the last sheet of the head. Nothing else in the
+HTML moves, no script changes, and with the switch off the response is byte
+for byte what it was.
+
+A page is converted only when it is on `DESIGN_PAGES` (the shell's
+`data-flows-page`, `login` for the sign-in card, `doc` for About and
+Glossary). A page that is not listed keeps the current design whole, so a
+reader never meets a half-converted page. Not listed today: Strategy and the
+Premium desk, and the two pages `worker.js` renders itself (the Flows 404 and
+a refused sign-in).
+
+Every rule in the sheet starts with `.flows-body[data-design="2"]` and reads
+tokens only. What it lays down:
+
+| Part | Rule |
+|---|---|
+| Title row | The h1 at 600 28 px (22 px under 900 px), the session stamp beside it on one line with an ellipsis, the view switch at the right. From 900 px the row is 40 px tall with 10 px beneath and never wraps, so the first pane starts at the same height on every page. Under 900 px the newer pages keep their own tuned phone title. |
+| Pane | `--mat-regular` with the material edge, `--r-lg` radius, 14 px side padding, on a 12 px gap (8 px under 900 px). The rim layer of `.ui-card` is dropped. |
+| Pane header | An h2 at 600 14 px and at most one muted line. |
+| Rows | 12.5 px text, an 11 px header row in `--label-3`, tabular numerals page-wide. |
+| View switch | In the title row: a `--fill-3` track, 28 px buttons at 13 px, a glass knob on the selected one. 44 px on a coarse pointer. |
+| Pane switch | Inside a pane: 24 px buttons at 12 px on a fine pointer. |
+| Phone panel switch | Under 900 px, the page's own grid of panel buttons with the same glass knob. |
+| Stat strip | One slim pane, the label over the figure, no glyph, 48 px; two rows of three on a phone when it holds six figures. |
+| Boards | Rows 40 px tall (46 px in a narrow container) under a flat header row, the Bullish, Bearish and Watch switch in the title row. A 1440x820 board shows 13 names where the current design shows 7. |
+
+Rows that do not fit are hidden by each page's own fitter, never clipped; the
+sheet changes heights and leaves the fitters to count again.
+
+The sheet also carries repairs that exist only under the switch, because the
+current design must not move: targets under 24 px (the sign-in card's links,
+the Flows 2 rows, Rotation's week slider, the Ledger's drill buttons, the
+ticker links of the Now pop-out, the row links of Positioning and the Vol
+desk, four disclosure summaries), the focus
+ring on the ticker glance's chart, cards, marks and expiry ticks, dark ink on
+the primary button, the Ledger's compact tier at 1024x768, Macro's empty hero
+band on a phone, and the Market Session readout, which was cut after two
+lines with no ellipsis.
+
+A page's own fallbacks must survive the pane rule. Market's fitter sets
+`data-tight` on a module that still overflows after it has hidden rows; the
+generic pane padding outranks that rule, so the sheet restates the tight
+padding under the prefix. A page with a similar last-resort class needs the
+same restatement, and the suite's tab sweep is what finds a missing one.
+
+To convert a page: add its key to `DESIGN_PAGES`, write its rules under the
+prefix, and extend the page-world spec list if the page has no spec.
+`tests/flows-design2-render.mjs` then sweeps it at 1440x820, 1024x768 and
+390x844 for one h1, no horizontal scroll, no page scroll on a one-screen page
+(the pages allowed to scroll are `SCROLLS` in `tests/lib/design2-audit.mjs`),
+no text cut by a clipping ancestor, targets of 24 px, text at 4.5:1 over its
+own pixels and a visible focus ring, presses every further tab of the page's
+first tab list and repeats the layout checks there, and fails when a listed
+page has no spec.
+`D2_ONLY='^long@1440'` runs one page and viewport; `D2_ONLY='^planted$'` runs
+the planted wrong builds alone.
+
 ## Forced colors
 
 `@media (forced-colors: active)` gives the module, chip and button a
