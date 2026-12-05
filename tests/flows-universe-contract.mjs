@@ -7,8 +7,9 @@ import {
 import { deepNames, DEEP_NAMES, SCREENER_PAGE_ROWS, eligible, ownerHeld } from "../scripts/flows-pipeline.mjs";
 import {
   ndxConstantAge, NDX_STALE_DAYS, priorLedger, retirePlan, buildRoster, RETIRE_AFTER_SESSIONS, ROSTER_DEPTHS,
-  ROSTER_BUDGET_BYTES, tradingSessionsBetween, cardDepthOf,
+  ROSTER_BUDGET_BYTES, tradingSessionsBetween, cardDepthOf, oraclePlan, ORACLE_RETIRE_MAX,
 } from "../shared/flows-universe.js";
+import { loadMutated } from "./truth/mutants.mjs";
 import {
   FOCUS_METALS, MAG7, FOCUS_FUNDS, FOCUS_MINERS, ndx10, ndxMembership, focusTickers, focusGroups, focusDeepSet,
   focusCloses, FOCUS_FIELDS, FOCUS_BUDGET_BYTES, SHARE_CLASS,
@@ -357,6 +358,40 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
   ok(!gapped.complete && gapped.why === "gap-3",
      "a ledger three sessions behind is incomplete: the nights between may have landed cards no ledger recorded");
   eq(priorLedger({ v: 1, depth: {}, held: {} }, { sessionDate: S }).why, "undated", "and an undated one cannot be placed, so it is probed");
+
+  {
+    const row = { present: true, sessionDate: "2026-09-10" };
+    const listed = {
+      "oracle:NVDA": row, "oracle:YOUNG": row, "oracle:OLD": row, "oracle:LEFT": row, "oracle:FRESH": row, "oracle:STUB": { present: false },
+      "oracle:bad": row, "oracle-top": row, "card:LEFT2": row, "oracle:": row, "oracle:NULL": null,
+    };
+    const world = { listed, landed: new Set(["card:NVDA", "oracle:FRESH"]), held: { "card:YOUNG": "2026-09-22", "card-x:OLD": "2026-09-01", "hist:LEFT": "2026-09-01" } };
+    const want = { retire: ["oracle:LEFT", "oracle:OLD"], seen: 5, kept: 3, over: 0 };
+    assert.deepEqual(oraclePlan(world), want,
+      "AN ORACLE ROW FOLLOWS ITS NAME'S CARD: it stays while the card landed tonight, while the ledger still holds the card, or when the row itself was written tonight; " +
+      "a name with no card left, whatever else of it is held, loses the row; a stub, a malformed key and another product are not rows at all"); checks++;
+    const many = {};
+    for (let i = 0; i < ORACLE_RETIRE_MAX + 25; i++) many["oracle:Z" + String(i).padStart(4, "0")] = row;
+    const capped = oraclePlan({ listed: many });
+    assert.deepEqual([capped.retire.length, capped.over, capped.seen, capped.retire[0], ORACLE_RETIRE_MAX], [400, 25, 425, "oracle:Z0000", 400],
+      "a backlog is taken four hundred a night in key order and the rest is counted, so one night cannot spend the run on deletes"); checks++;
+    assert.deepEqual(oraclePlan(), { retire: [], seen: 0, kept: 0, over: 0 }, "nothing listed plans nothing"); checks++;
+    const planted = [
+      ["a held card does not keep its Oracle row", [[" || Object.hasOwn(held, card)) { out.kept++; continue; }", ") { out.kept++; continue; }"]]],
+      ["a card that landed tonight does not keep its Oracle row", [["if (landed.has(key) || landed.has(card) || ", "if (landed.has(key) || "]]],
+      ["a row written tonight is retired with the orphans", [["if (landed.has(key) || landed.has(card) || ", "if (landed.has(card) || "]]],
+      ["any held key of a name keeps its Oracle row", [['    const card = "card:" + m[1];\n', '    const card = Object.keys(held).find((k) => k.endsWith(":" + m[1])) || "card:" + m[1];\n']]],
+      ["a stub is counted as a row and retired", [["if (!m || !a || a.present !== true) continue;", "if (!m) continue;"]]],
+      ["the nightly cap is ignored", [["if (retire.length >= max) { out.over++; continue; }", ""]]],
+      ["the Oracle top list is taken for a name's row", [["const ORACLE_KEY_RE = /^oracle:([A-Z][A-Z0-9.-]{0,9})$/;", "const ORACLE_KEY_RE = /^oracle[:-]([A-Za-z][A-Za-z0-9.-]{0,9})$/;"]]],
+    ];
+    for (const [name, transforms] of planted) {
+      const wrong = await loadMutated("shared/flows-universe.js", transforms);
+      const same = (a, b) => { try { assert.deepEqual(a, b); return true; } catch { return false; } };
+      const clean = same(wrong.oraclePlan(world), want) && wrong.oraclePlan({ listed: many }).retire.length === 400;
+      ok(!clean, "PLANTED WRONG BUILD FAILS: " + name);
+    }
+  }
 
   const depth = new Map([["NVDA", "focus"], ["PLD", "board"], ["COST", "cross-section"], ["SPY", "index"], ["GLD", "fund"], ["NOPE", "cross"]]);
   const r = buildRoster({ sessionDate: S, generatedAt: "t", depth, held: plan.held, retired: plan.retire,

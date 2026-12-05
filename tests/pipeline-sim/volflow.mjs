@@ -1,4 +1,5 @@
 import { opIdOf, shapeOf } from "../../shared/flows-call-meter.js";
+import { makeCardXStore, publishCardX } from "../../scripts/flows-legs/card-x.mjs";
 import { ORIGIN } from "./vendor.mjs";
 import { world } from "./world.mjs";
 
@@ -63,12 +64,13 @@ export async function volflowScenario(seed, { time, vendor: mod, flow, store }) 
   const base = (seed % 10) * 100;
   const deepN = 16 + w.int(10);
   const crossN = 2 + w.int(4);
-  const plan = Array.from({ length: deepN }, (_, i) => ({ ticker: "SYX" + pad3(base + i), deep: true, ml: w.weighted(ML_SCRIPTS)(w), ingest: w.weighted(INGEST_SCRIPTS)(w) }));
-  const cross = Array.from({ length: crossN }, (_, i) => ({ ticker: "SYW" + pad3(base + i), deep: false, ml: null, ingest: "ok" }));
+  const plan = Array.from({ length: deepN }, (_, i) => ({ ticker: "SYX" + pad3(base + i), deep: true, ml: w.weighted(ML_SCRIPTS)(w), ingest: w.weighted(INGEST_SCRIPTS)(w), final: w.int(6) > 0 }));
+  const cross = Array.from({ length: crossN }, (_, i) => ({ ticker: "SYW" + pad3(base + i), deep: false, ml: null, ingest: "ok", final: w.int(3) > 0 }));
   const all = [...plan, ...cross];
   const byTicker = new Map(all.map((p) => [p.ticker, p]));
   const outside = "SYZ" + pad3(base);
   const posts = new Map();
+  const postedAt = new Map();
   let attempts = 0;
 
   const fakeFetch = async (input, init = {}) => {
@@ -76,6 +78,7 @@ export async function volflowScenario(seed, { time, vendor: mod, flow, store }) 
     if (url.origin !== ORIGIN) throw new Error("the volflow world refuses a request to " + url.origin);
     if (url.pathname === "/api/flows/ingest") {
       const key = url.searchParams.get("key");
+      if (init.method === "POST") postedAt.set(key, [...(postedAt.get(key) || []), time.now()]);
       await new Promise((r) => setTimeout(r, VOLFLOW.ingestMs));
       if (init.method !== "POST") return json({ payload: null }, 404);
       const body = JSON.parse(init.body);
@@ -107,16 +110,14 @@ export async function volflowScenario(seed, { time, vendor: mod, flow, store }) 
   globalThis.fetch = fakeFetch;
   console.log = (line) => w.log(line);
   console.warn = (line) => w.log(line);
-  const marks = { flowStart: 0, flowEnd: 0 };
-  let summary = null, flushed = null;
+  const marks = { flowStart: 0, flowEnd: 0, finalStart: 0 };
+  let summary = null, flushed = null, written = null;
   try {
     const job = (async () => {
-      const keys = new Set(all.map((p) => "card-x:" + p.ticker));
+      store.deferCardX(true);
       for (const p of [...all, { ticker: outside }]) {
         const body = { v: 1, ticker: p.ticker, sessionDate: SESSION, generatedAt: GENERATED, vol: { status: "ok", mark: "vol-" + p.ticker } };
-        const key = "card-x:" + p.ticker;
-        if (keys.has(key)) await store.hold(key, body);
-        else await store.publish(key, body);
+        await store.publish("card-x:" + p.ticker, body);
       }
       marks.flowStart = time.now();
       summary = await flow.runFlowLeg({
@@ -128,6 +129,14 @@ export async function volflowScenario(seed, { time, vendor: mod, flow, store }) 
         cardOf: () => card, width: VOLFLOW.lanes, log: (line) => w.log(line),
       });
       marks.flowEnd = time.now();
+      const parts = makeCardXStore();
+      for (const p of all) if (p.final) parts.add(p.ticker, "short", { status: "ok", mark: "short-" + p.ticker });
+      marks.finalStart = time.now();
+      store.deferCardX(false);
+      written = await publishCardX(parts, store.publish, {
+        generatedAt: GENERATED, sessionDate: SESSION, readAt: GENERATED,
+        stored: (key) => store.publishedStore[key] || null, log: (line) => w.log(line),
+      });
       flushed = await store.flushHeld({ log: (line) => w.log(line) });
     })();
     const out = await time.drive(job, { maxTimers: 2_000_000 });
@@ -140,26 +149,38 @@ export async function volflowScenario(seed, { time, vendor: mod, flow, store }) 
     if (saved === undefined) delete process.env.FLOWS_INGEST_URL;
     else process.env.FLOWS_INGEST_URL = saved;
   }
-  if (!summary || !flushed) return { violations: w.violations, checks: w.checks, events: w.events };
+  if (!summary || !flushed || !written) return { violations: w.violations, checks: w.checks, events: w.events };
 
   for (const p of all) {
-    const list = posts.get("card-x:" + p.ticker) || [];
+    const key = "card-x:" + p.ticker;
+    const list = posts.get(key) || [];
     const last = list[list.length - 1];
-    w.check(list.length >= 1, `card-x:${p.ticker} landed`);
+    w.check(list.length >= 1, `${key} landed`);
     if (!last) continue;
-    w.check(last.vol && last.vol.mark === "vol-" + p.ticker, `card-x:${p.ticker}: the vol section the leg held is in what landed`);
+    const early = (postedAt.get(key) || []).filter((t) => t < marks.finalStart).length;
+    w.check(early === 0, `${key}: NOTHING IS WRITTEN BEFORE THE NIGHT'S ONE WRITE: ${early} write(s) left in the stages that build its parts`);
+    w.check(last.vol && last.vol.mark === "vol-" + p.ticker, `${key}: the vol section is in what landed`);
+    const whole = Object.hasOwn(last, "gex") && (!p.final || (last.short && last.short.mark === "short-" + p.ticker));
     if (p.ingest === "ok") {
-      w.check(list.length === 1, `card-x:${p.ticker}: HELD, NOT WRITTEN TWICE: one write carries the vol and the flow sections, ${list.length} were made`);
-      w.check(Object.hasOwn(last, "gex"), `card-x:${p.ticker}: and it carries the flow leg's sections`);
+      w.check(list.length === 1, `${key}: WRITTEN ONCE: one write carries every section the night built, ${list.length} were made`);
+      w.check(whole, `${key}: and it carries the flow leg's sections` + (p.final ? " and the market leg's" : ""));
+      w.check(p.final || !Object.hasOwn(last, "short"), `${key}: a name the last stage does not write lands as it was held`);
     }
-    if (p.ingest === "first-refused") w.check(list.length === 2 && Object.hasOwn(last, "gex"), `card-x:${p.ticker}: a merged write the store refused once is written again whole (${list.length} writes)`);
-    if (p.ingest === "merged-refused") w.check(!Object.hasOwn(last, "gex"), `card-x:${p.ticker}: a merged write the store keeps refusing falls back to the held vol payload, so the vol section is never lost`);
+    if (p.ingest === "first-refused") w.check(list.length === 2 && whole, `${key}: a write the store refused once is written again whole (${list.length} writes)`);
+    if (p.ingest === "merged-refused") {
+      w.check(!Object.hasOwn(last, "gex") && !Object.hasOwn(last, "short"), `${key}: a write the store keeps refusing falls back to the first payload held, so the vol section is never lost`);
+      w.check(list.length === (p.final ? 4 : 3), `${key}: the whole payload, then what was held before it, then the first held: ${list.length} writes`);
+    }
     const hist = (posts.get("hist:" + p.ticker) || []).length;
-    w.check(p.ingest === "ok" ? hist === 1 : hist === 0, `hist:${p.ticker}: written once after its card-x landed, never after a refused one (${hist})`);
+    w.check(hist === 1, `hist:${p.ticker}: written once, by the flow leg (${hist})`);
   }
-  w.check((posts.get("card-x:" + outside) || []).length === 1, "a vol payload the flow leg does not rewrite is written at once");
-  w.check(flushed.held === all.length && flushed.landed + flushed.flushed + flushed.failed === flushed.held && flushed.failed === 0,
-    `CONSERVATION: every held key is landed with the flow write or flushed (${JSON.stringify(flushed)})`);
+  const out = posts.get("card-x:" + outside) || [];
+  w.check(out.length === 1 && !Object.hasOwn(out[0], "gex") && (postedAt.get("card-x:" + outside) || [])[0] >= marks.finalStart, "a vol payload no later stage adds to is written once, as held, after the last stage");
+  const finals = all.filter((p) => p.final);
+  w.check(written.written === finals.filter((p) => p.ingest === "ok").length && written.failed === finals.length - written.written,
+    `the last stage wrote ${written.written} and was refused ${written.failed} of its ${finals.length}`);
+  w.check(flushed.held === all.length + 1 && flushed.landed === written.written && flushed.landed + flushed.flushed + flushed.failed === flushed.held && flushed.failed === 0,
+    `CONSERVATION: every held key lands with the last stage's write or is flushed (${JSON.stringify(flushed)})`);
   w.check(store.heldKeys.size === 0, "and nothing is left held");
 
   const want = expectedMultiLeg(plan);

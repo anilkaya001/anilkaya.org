@@ -112,7 +112,7 @@ plant("stages-wire-on-an-idle-stage", "a stage that made no call still carries a
 plant("stages-failures-unnamed", "a stage with failed calls does not say which operation failed or how", STAGES,
   [["if (line) record.wire.fail = clip(line, WHY_CAP);", ""]], "stagesDetector");
 
-plant("flow-write-on-the-lane", "a deep name's lane waits for its card-x and hist writes before it reads the next name", FLOW,
+plant("flow-write-on-the-lane", "a deep name's lane waits for its hist write before it reads the next name", FLOW,
   [['    queue(ticker, emit(ticker, "deep", sections, {', '    await queue(ticker, emit(ticker, "deep", sections, {']], "volflowDetector");
 plant("flow-later-page-counted-first", "a failed later multi-leg page is counted as a failed first page", FLOW,
   [["if (ml.failedAt === 0) mlTally.firstBad++;", "if (ml.failedAt !== null) mlTally.firstBad++;"]], "volflowDetector");
@@ -120,12 +120,22 @@ plant("flow-multi-leg-by-offset", "a later multi-leg page is asked for by offset
   [["ticker_symbol: ticker, limit, newer_than: win.openIso, older_than: olderThan,", "ticker_symbol: ticker, limit, newer_than: win.openIso, older_than: win.closeIso, ...(page ? { offset: page * limit } : {}),"]], "volflowDetector");
 plant("flow-multi-leg-walks-past-short-page", "a short multi-leg page does not end the walk, so a call is spent on a page that cannot exist", FLOW,
   [["    if (!truncated) break;\n    if (oldest === null || fresh === 0) break;", "    if (oldest === null || fresh === 0) break;"]], "volflowDetector");
-plant("store-held-key-written-at-once", "a held vol payload is written at once and again with the flow sections", STORE,
+plant("store-held-key-written-at-once", "a held payload is written at once and again by every stage that adds to it", STORE,
   [["  heldKeys.set(key, payload);\n", "  heldKeys.set(key, payload);\n  if (key) return send(key, payload);\n"]], "volflowDetector");
-plant("store-flush-drops-unlanded", "a held key whose merged write never landed is dropped instead of written", STORE,
+plant("store-flush-drops-unlanded", "a held key whose one write never landed is dropped instead of written", STORE,
   [["if (landedKeys.has(key)) { out.landed++; continue; }", "{ out.landed++; continue; }"]], "volflowDetector");
-plant("store-flush-never-falls-back", "a held key whose merged write keeps being refused loses its vol section", STORE,
-  [["if (latest !== undefined && latest !== original) {", "if (false) {"]], "volflowDetector");
+plant("store-flush-never-falls-back", "a held key whose whole payload keeps being refused loses its vol section", STORE,
+  [["for (const body of [publishedStore[key], last, first])", "for (const body of [publishedStore[key]])"]], "volflowDetector");
+plant("store-flush-skips-the-first-held", "a refused payload falls back one step and stops, so the first payload held is never tried", STORE,
+  [["for (const body of [publishedStore[key], last, first])", "for (const body of [publishedStore[key], last])"]], "volflowDetector");
+plant("store-defers-nothing", "a name's detail payload is written by every stage that builds a part of it", STORE,
+  [["  if (deferred(key)) return hold(key, payload);\n", ""]], "volflowDetector");
+plant("store-defers-every-key", "the deferral holds keys that no later stage writes, such as a name's history", STORE,
+  [['deferral.cardX && typeof key === "string" && key.startsWith("card-x:")', 'deferral.cardX && typeof key === "string"']], "volflowDetector");
+plant("store-flush-gives-up-at-one-refusal", "a held key never sent before falls back at its first refusal, so a write refused once lands without its later sections", STORE,
+  [["    if (!triedKeys.has(key)) bodies.unshift(bodies[0]);\n", ""]], "volflowDetector");
+plant("store-first-held-overwritten", "the first payload held is replaced by each later one, so nothing older is left to fall back to", STORE,
+  [["  if (!heldFirst.has(key)) heldFirst.set(key, payload);\n", "  heldFirst.set(key, payload);\n"]], "volflowDetector");
 
 
 plant("deepen-cap-ignored", "the rotation is held to the hard cap, not to the cap it was given", DEEPEN,
