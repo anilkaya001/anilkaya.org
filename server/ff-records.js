@@ -262,9 +262,57 @@ export function receiptView(row, now) {
   });
 }
 
+const held = (f) => f && f.v !== null && f.v !== undefined && typeof f.text === "string";
+
+const sentenceCase = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export const MEASURE_STATES = Object.freeze(["inside", "record", "held", "fact", "unmeasured", "none"]);
+
+const HELD_LEAD = Object.freeze({
+  calibration_outside: Object.freeze(["Held, outside its budget", ": "]),
+  record_outside: Object.freeze(["Held, its own record is outside its budget", " · "]),
+  calibration_warming: Object.freeze(["Held until its false-alarm rate has been measured", " · "]),
+});
+
+export function measureView(control, record) {
+  const tested = control === "bh";
+  const said = (state, text) => Object.freeze({ tested, state, v: state, text });
+  const unsaid = (state, reason, text) => Object.freeze({ tested, state, ...absent(reason, text) });
+  if (!record || record.v === null) return unsaid("none", "no_record");
+  if (!tested) return said("fact", "States a condition: no test and no budget");
+  const cal = record.calibration || {};
+  const budget = held(cal.budget) ? "budget " + cal.budget.text : null;
+  const measured = held(cal.placebo) ? cal.placebo.text + " measured" + (held(cal.placeboN) ? " on " + cal.placeboN.text : "") : null;
+  const figures = [measured, budget].filter(Boolean).join(" · ");
+  if (record.delivery && record.delivery.state === "held") {
+    const lead = HELD_LEAD[record.delivery.reason] || [sentenceCase(record.delivery.text), " · "];
+    return said("held", lead[0] + (figures ? lead[1] + figures : ""));
+  }
+  if (measured && budget) return said("inside", "Inside its budget: " + figures);
+  const why = cal.placebo && typeof cal.placebo.reason === "string" ? cal.placebo.reason : "not_measured";
+  if (budget && why === "no_history") return said("record", "Inside its budget on its own record · " + budget);
+  return unsaid("unmeasured", why, cal.placebo && cal.placebo.reasonText ? cal.placebo.reasonText : undefined);
+}
+
+export function calibrationView(measures) {
+  if (!measures.length) return absent("no_record", "no house wire is armed");
+  const tested = measures.filter((m) => m.tested);
+  if (!tested.length) return absent("fact_wire", "no house wire here is a tested one");
+  const count = (...states) => tested.filter((m) => states.includes(m.state)).length;
+  const inside = count("inside", "record");
+  const hold = count("held");
+  const rest = tested.length - inside - hold;
+  if (inside === 0 && hold === 0) return absent("no_calibration", "not measured yet: the nightly run after the next session writes the first figures");
+  const parts = [inside + " of " + tested.length + (tested.length === 1 ? " tested house wire inside its" : " tested house wires inside their") + " false-alarm budget"];
+  if (hold) parts.push(hold + " held");
+  if (rest) parts.push(rest + " not measured");
+  return present(Object.freeze({ tested: tested.length, inside, held: hold, unmeasured: rest }), parts.join(" · "));
+}
+
 export function houseView(row, record, now) {
   const base = wireView(row, { now });
-  return Object.freeze({ ...base, following: !row.off, record: recordView(record, now), rarity: rarityOf(record) });
+  const view = recordView(record, now);
+  return Object.freeze({ ...base, following: !row.off, record: view, rarity: rarityOf(record), measure: measureView(row.control, view) });
 }
 
 export function symbolView(found, symbol, now, today) {

@@ -71,6 +71,11 @@ Edits are in the files `SHARED_EDITS` lists. Outside that list, and why:
 - **Records and confirmations.** Since 2026-12-05 the night writes every
   armed wire's `all` record and the confirmations of window hits, and a run
   row holds the rows it read and wrote.
+- **What was measured, on the pages.** Since release 2.5.0 the Digest prints
+  each house wire's measured line and the list's calibration summary, the
+  Wires page a house wire's Calibration and a Held mark, the Inbox a window
+  hit's next-day open interest and the scale of a z, and the Status page's
+  Coverage tab the intraday archive.
 - **Tier 1 evaluation.** Only a landed `live:alerts` write starts a live look.
 - **Live `no_looks` receipts** at the close are not written.
 - **Phone tab bar** has no Fire entry; the drawer has it.

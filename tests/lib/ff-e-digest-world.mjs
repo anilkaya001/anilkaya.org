@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { flowsDocument } from "../../shared/flows-pages.js";
 import { DIGEST_DESCRIPTION, DIGEST_SCRIPTS, DIGEST_STYLES, digestBody } from "../../shared/ff-pages-inbox.js";
 import { CLIENT_DOUBLE } from "./ff-d-world.mjs";
+import { calibrationView, houseView } from "../../server/ff-records.js";
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json" };
@@ -103,13 +104,62 @@ export function house(o = {}) {
   return { v: 1, serverNow: 1793000000000, wires };
 }
 
+const NOW = 1793000000000;
+
+const wireRow = (id, o = {}) => ({
+  id, layer: "house", title: o.title || "House wire " + id, status: "armed", status_at: NOW - 86400000, current_version: 2, template: o.template || "T01",
+  cadence: o.cadence || "nightly", control: o.control || "bh", exp_week: o.control === "fact" ? null : 0.28, sentence: "When a condition holds.", origin: null,
+  ast_json: JSON.stringify({ v: 1, cadence: o.cadence || "nightly", scope: { kind: "universe" }, all: [], persist: 1 }), effective_session: "2026-12-07", created_at: NOW - 86400000, version_at: NOW - 86400000,
+  off: o.off ? 1 : 0,
+});
+
+const recordRow = (o = {}) => ({
+  period: "all", firings: o.firings ?? 0, sessions: o.sessions ?? 0, budget: o.budget ?? null, placebo: o.placebo ?? null, placebo_n: o.placeboN ?? null,
+  confirmation: null, confirm_n: null, lat_p50_s: null, lat_p95_s: null, coverage: o.coverage ?? 1, null_reasons: JSON.stringify(o.reasons || {}), updated_at: NOW - 3600000,
+});
+
+export const MEASURED = Object.freeze([
+  { id: "h-t01", o: { title: "Earnings run-up" }, rec: { firings: 1, sessions: 30, budget: 0.277, placebo: 0.2188, placeboN: 480 },
+    state: "inside", measure: "Inside its budget: 0.22 a week measured on 480 shuffled sessions · budget 0.28 a week" },
+  { id: "h-t02", o: { title: "Opening confirmed", control: "fact" }, rec: { firings: 12, sessions: 30, reasons: { budget: "fact_wire", placebo: "fact_wire" } },
+    state: "fact", measure: "States a condition: no test and no budget" },
+  { id: "h-t03", o: { title: "Short-dated aggression", control: "fact", cadence: "live", off: true }, rec: null, state: "none", measure: DASH + " no record yet", absent: "no_record" },
+  { id: "h-t04", o: { title: "Hedge demand" }, rec: { firings: 0, sessions: 4, budget: 0.31, reasons: { placebo: "few_nights", delivery: "calibration_warming" } },
+    state: "held", measure: "Held until its false-alarm rate has been measured · budget 0.31 a week" },
+  { id: "h-t05", o: { title: "Vol break" }, rec: { firings: 1, sessions: 24, budget: 0.17, reasons: { placebo: "no_history" } },
+    state: "record", measure: "Inside its budget on its own record · budget 0.17 a week" },
+  { id: "h-t08", o: { title: "Sector surge" }, rec: { firings: 9, sessions: 30, budget: 0.28, placebo: 1.4, placeboN: 480, reasons: { delivery: "calibration_outside" } },
+    state: "held", measure: "Held, outside its budget: 1.4 a week measured on 480 shuffled sessions · budget 0.28 a week" },
+  { id: "h-t09", o: { title: "Its own record is outside" }, rec: { firings: 14, sessions: 26, budget: 0.2, reasons: { placebo: "no_history", delivery: "record_outside" } },
+    state: "held", measure: "Held, its own record is outside its budget · budget 0.2 a week" },
+  { id: "h-t10", o: { title: "Not covered yet" }, rec: { firings: 0, sessions: 2, reasons: { budget: "no_calibration", placebo: "no_calibration" } },
+    state: "unmeasured", measure: DASH + " no calibration run has covered this wire yet", absent: "no_calibration" },
+]);
+
+export const MEASURED_LINE = "2 of 6 tested house wires inside their false-alarm budget · 3 held · 1 not measured";
+
+const houseBody = (wires) => JSON.parse(JSON.stringify({ v: 1, serverNow: NOW, wires, calibration: calibrationView(wires.map((w) => w.measure)) }));
+
+export function houseMeasured(pick = () => true) {
+  return houseBody(MEASURED.filter(pick).map((m) => houseView(wireRow(m.id, m.o), m.rec === null ? null : recordRow(m.rec), NOW)));
+}
+
+export const manySpecs = (n = 9) => Array.from({ length: n }, (_, i) => MEASURED[i % MEASURED.length]);
+
 export function houseMany(n = 9) {
-  const ids = ["h-t01", "h-t02", "h-t03", "h-t04", "h-t05", "h-t06", "h-t07a", "h-t07b", "h-t08", "h-t09", "h-t10"];
-  return house({ wires: Array.from({ length: n }, (_, i) => ({
-    id: ids[i] || "h-x" + i, title: "House wire " + (i + 1), cadence: i % 3 ? "nightly" : "live", following: i !== 2,
-    record: { period: "all", firings: { v: i, text: String(i) }, sessions: { v: 40, text: "40" }, calibration: {} },
-    rarity: i % 2 ? { v: 12, text: "1 in 12 sessions" } : { v: null, text: DASH, reason: "short_history", reasonText: "under 20 sessions of history" },
-  })) });
+  return houseBody(manySpecs(n).map((m, i) => houseView(
+    wireRow("h-x" + String(i).padStart(2, "0"), { ...m.o, title: "House wire " + (i + 1) + (i === 4 ? " with a title long enough that no column of this page can hold it at any width" : ""), off: i === 2 }),
+    m.rec === null ? null : recordRow({ ...m.rec, firings: i, sessions: 40 }), NOW,
+  )));
+}
+
+export function calibrationLine(specs) {
+  const tested = specs.filter((m) => (m.o.control || "bh") === "bh");
+  const inside = tested.filter((m) => m.state === "inside" || m.state === "record").length;
+  const held = tested.filter((m) => m.state === "held").length;
+  const rest = tested.length - inside - held;
+  return inside + " of " + tested.length + " tested house wire" + (tested.length === 1 ? "" : "s") + " inside " + (tested.length === 1 ? "its" : "their") + " false-alarm budget" +
+    (held ? " · " + held + " held" : "") + (rest ? " · " + rest + " not measured" : "");
 }
 
 export async function mount(browser, w, h, o = {}) {

@@ -7,7 +7,7 @@ import {
   FF_STORE_LIMITS, MEMBER_ID_RE, decodeCursor, encodeCursor, mergeStreams, namesOf, validateCompiled,
 } from "../ff-store.js";
 import {
-  API_VERSION, absent, hitDetailView, hitRowView, houseView, limitsFrom, limitsView, receiptView, recordView, symbolView, versionView, wireView,
+  API_VERSION, absent, calibrationView, hitDetailView, hitRowView, houseView, limitsFrom, limitsView, receiptView, recordView, symbolView, versionView, wireView,
 } from "../ff-records.js";
 import { ROUTE_FLAGS, dueNightly, etagOf, flagOn, modeOf, readHealth, switchState, unreadView } from "../ff-health.js";
 import { previewView } from "../ff-preview.js";
@@ -352,7 +352,8 @@ export function flowsFfRows(deps) {
     const read = await store.houseRead(ctx.env, member);
     if (!read) throw HttpError.of("store_unreadable");
     const records = new Map(read.records.map((r) => [r.wire_id, r]));
-    return reply({ wires: read.rows.map((r) => houseView(r, records.get(r.id) || null, at)) });
+    const wires = read.rows.map((r) => houseView(r, records.get(r.id) || null, at));
+    return reply({ wires, calibration: calibrationView(wires.map((w) => w.measure)) });
   };
 
   const housePost = async (ctx) => {

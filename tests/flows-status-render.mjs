@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
-import { ROOT, NOW, RAIL, world, serve, opsFor, COVERAGE_ROWS } from "./lib/status-world.mjs";
+import { ROOT, NOW, DAY, RAIL, world, serve, opsFor, COVERAGE_ROWS, ARCHIVE_STATE } from "./lib/status-world.mjs";
 import { COVERAGE_KEYS } from "../server/ops.js";
 
 let checks = 0;
@@ -55,6 +55,73 @@ async function open(browser, { width = 1440, height = 820, view = "health", map 
 const text = (page, sel) => page.evaluate((s) => document.querySelector(s).innerText, sel);
 const uniq = (list) => [...new Set(list)].sort();
 const fail = (map, p, status, code) => { map[p] = { status, body: { error: { code, message: code } } }; };
+
+const HOLIDAYS = new Set(["2026-07-03", "2026-09-07"]);
+const sessionsFrom = (first, last) => {
+  let n = 0;
+  for (let t = Date.parse(first + "T12:00:00Z"); t <= Date.parse(last + "T12:00:00Z"); t += 864e5) {
+    const d = new Date(t);
+    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6 && !HOLIDAYS.has(d.toISOString().slice(0, 10))) n++;
+  }
+  return n;
+};
+const DASH = "\u2014";
+const ARCH_SPAN = sessionsFrom(ARCHIVE_STATE.first, ARCHIVE_STATE.last);
+const ARCH_LONG = sessionsFrom("2026-07-01", DAY);
+const ARCH_CASES = {
+  held: { archive: undefined,
+    line: "Intraday archive: " + ARCH_SPAN + " sessions spanned to " + DAY + " · last 12 of 29 rows · arms after 60",
+    detail: [/Switch\s+on\b/, new RegExp("First session held\\s+" + ARCHIVE_STATE.first), new RegExp("Last session held\\s+" + DAY), new RegExp("Span, first to last\\s+" + ARCH_SPAN + " sessions"),
+      /Rows in the last session\s+12 of 29/, /Sessions kept\s+120 sessions, older ones are pruned/, new RegExp("Detectors arm after\\s+60 sessions held; the span is " + ARCH_SPAN + ", so at least " + (60 - ARCH_SPAN) + " more"),
+      /does not subtract a session the archive missed/] },
+  empty: { archive: { first: null, last: null, lastRows: 0, switch: "on" },
+    line: "Intraday archive: " + DASH + " no session has been archived yet · detectors arm after 60 sessions",
+    detail: [/Switch\s+on\b/, new RegExp("Sessions held\\s+" + DASH + " no session has been archived yet"), /Detectors arm after\s+60 sessions held/], not: [/\b0 sessions?\b/, /spanned/] },
+  off: { archive: { first: null, last: null, lastRows: 0, switch: "off" },
+    line: "Intraday archive: " + DASH + " the archive switch is off · detectors arm after 60 sessions",
+    detail: [/Switch\s+off: nothing new is archived/], not: [/\b0 sessions?\b/] },
+  stopped: { archive: { first: ARCHIVE_STATE.first, last: DAY, lastRows: 29, switch: "hold" },
+    line: "Intraday archive: stopped by its switch (hold) · " + ARCH_SPAN + " sessions spanned to " + DAY + " · last 29 of 29 rows · arms after 60",
+    detail: [/Switch\s+hold: nothing new is archived/, /Rows in the last session\s+29 of 29/] },
+  single: { archive: { first: DAY, last: DAY, lastRows: 3, switch: "on" },
+    line: "Intraday archive: 1 session spanned to " + DAY + " · last 3 of 29 rows · arms after 60",
+    detail: [/Span, first to last\s+1 session\b(?!s)/, /so at least 59 more/] },
+  long: { archive: { first: "2026-07-01", last: DAY, lastRows: 12, switch: "on" },
+    line: "Intraday archive: " + ARCH_LONG + " sessions spanned to " + DAY + " · last 12 of 29 rows · arms after 60",
+    detail: [new RegExp("Detectors arm after\\s+60 sessions held; the span is " + ARCH_LONG + " and the sessions held inside it are not counted here")], not: [/at least/] },
+  ffOff: { archive: { mode: "off" }, line: "Intraday archive: " + DASH + " Fire & Forget is off", detail: [/The intraday archive was not read: Fire & Forget is off\. Nothing is claimed about it\./], not: [/Switch/] },
+  unread: { archive: null, line: "Intraday archive: " + DASH + " the archive could not be read", detail: [/The intraday archive was not read: the archive could not be read\./], not: [/Switch/] },
+  absent: { archive: false, line: "Intraday archive: " + DASH + " the answer carried none", detail: [/The intraday archive was not read: the answer carried none\./], not: [/Switch/] },
+  bare: { raw: { kept: 120, armsAfter: 60, read: true, present: true, switch: "on", first: null, last: DAY, span: null, lastRows: 7, lastExpected: null },
+    line: "Intraday archive: held to " + DAY + " · the last session holds 7 rows · arms after 60",
+    detail: [new RegExp("First session held\\s+" + DASH + " not known"), new RegExp("Span, first to last\\s+" + DASH + " the first session is not known"),
+      new RegExp("Rows in the last session\\s+7 \\(" + DASH + " no expected count for that date\\)"), /Detectors arm after\s+60 sessions held(?!;)/] },
+};
+
+async function archiveProblems(browser, name, mutate = null) {
+  const c = ARCH_CASES[name];
+  const map = world();
+  map["/api/flows/ops?part=coverage"] = { body: opsFor({ archive: c.raw ? undefined : c.archive }, { part: "coverage" }) };
+  if (c.raw) map["/api/flows/ops?part=coverage"].body.coverage.archive = c.raw;
+  const { page, errors } = await open(browser, { view: "coverage", map, mutate });
+  const problems = [];
+  try {
+    const card = await text(page, "#kStore");
+    const lines = card.split("\n").map((x) => x.trim()).filter((x) => x.startsWith("Intraday archive:"));
+    if (lines.length !== 1 || lines[0] !== c.line) problems.push("card line " + JSON.stringify(lines) + " is not " + JSON.stringify(c.line));
+    await page.click("#kStoreCard .st-more");
+    await page.waitForFunction(() => document.getElementById("kStoreDlg").open);
+    const detail = await text(page, "#stArch");
+    for (const want of c.detail) if (!want.test(detail)) problems.push("detail lacks " + want + ": " + detail.slice(0, 300));
+    for (const never of c.not || []) if (never.test(detail) || never.test(lines.join(" "))) problems.push("detail or line shows " + never);
+    if (!/read \d\d:\d\d:\d\d/.test(await text(page, "#stArchAsof"))) problems.push("the section carries no read time");
+    if (/\b(ET|EST|EDT|UTC|GMT)\b/.test(detail + lines.join(" "))) problems.push("another zone is named");
+    if (errors.length) problems.push("page errors: " + errors.join(" | "));
+  } finally {
+    await page.close();
+  }
+  return problems;
+}
 
 async function screen(page) {
   return page.evaluate(() => {
@@ -282,7 +349,16 @@ try {
     ok(/unusual\s+no session stamp/.test(all) && /board:watch\s+no row\s+\u2014\s+128\.0 KiB\s+\u2014/.test(all), "an unstamped key and a missing key are not shown as fresh or as zero bytes");
     ok(/Cap/.test(all) && !/Of 100 KiB/.test(all), "the detail names each key's cap in its own column");
     ok(/counting them scans the table/.test(all), "the footnote says why no card rows are counted");
+    ok(/Every stored key[\s\S]*Intraday archive[\s\S]*Switch\s+on\b/.test(all), "and the same dialog holds the intraday archive under the keys");
     await page.close();
+  }
+
+  {
+    eq([ARCH_SPAN, ARCH_LONG], [4, 72], "the fixture's spans, counted from the calendar by hand: four sessions from 7 to 12 October, 72 from 1 July with two holidays out");
+    for (const name of Object.keys(ARCH_CASES)) {
+      const problems = await archiveProblems(browser, name);
+      eq(problems, [], "THE INTRADAY ARCHIVE, " + name + ": the card line and the detail say what is held, or a dash with the reason");
+    }
   }
 
   {
@@ -612,6 +688,25 @@ try {
       const both = (await text(page, "#kStore")) + (await text(page, "#kStoreDlg"));
       ok(!want.test(both), "PLANTED WRONG BUILD, " + name + ", fails the coverage reading");
       await page.close();
+    }
+    const covSource = fs.readFileSync(path.join(ROOT, "assets/js/flows-status-coverage.js"), "utf8");
+    const archMutants = [
+      ["an empty archive is drawn as a held one", "empty", "if (!a.present) {", "if (a.present === 0) {"],
+      ["the last session's rows are measured against the sessions kept", "held", '"last " + whole(rows) + " of " + whole(expected) + " rows"', '"last " + whole(rows) + " of " + whole(kept) + " rows"'],
+      ["a stopped archive reads as running", "stopped", '(on ? "" : "stopped by its switch (" + String(a.switch || DASH) + ") · ")', '""'],
+      ["an unread archive is drawn as an empty one", "ffOff", 'if (!a.read) return { why: a.why || "it was not read" };', ""],
+      ["the sessions still needed are taken from the kept count", "held", 'whole(arms - span) + " more"', 'whole(kept - span) + " more"'],
+      ["the card drops the archive line", "held", 'line(held.line || ARCH + ": " + DASH + " " + held.why));', "null);"],
+      ["the detail section is filled only when nothing is held", "held", "if (held.rows) fill(arch,", "if (!held.rows) fill(arch,"],
+      ["a span past the line reads as armed", "long", 'span >= arms ? count(arms, "session") + " held; the span is " + whole(span) + " and the sessions held inside it are not counted here"', 'span >= arms ? "armed"'],
+      ["a missing answer reads as an empty archive", "absent", 'if (!a || typeof a !== "object") return { why: "the answer carried none" };', 'if (!a || typeof a !== "object") return { line: ARCH + ": 0 sessions", why: "none" };'],
+      ["the span is called the sessions held", "held", 'count(span, "session") + " spanned to " + a.last', 'count(span, "session") + " held to " + a.last'],
+      ["an unknown expected count prints as zero", "bare", 'expected === null ? "the last session holds " + count(rows, "row")', 'expected === null ? "last " + whole(rows) + " of 0 rows"'],
+    ];
+    for (const [name, , from] of archMutants) eq(covSource.split(from).length - 1, 1, "the planted build '" + name + "' applies to the source exactly once");
+    for (const [name, on, from, to] of archMutants) {
+      const problems = await archiveProblems(browser, on, (t, f) => (f === "flows-status-coverage.js" ? t.replace(from, () => to) : t));
+      ok(problems.length > 0, "PLANTED WRONG BUILD, " + name + ", fails the archive reading");
     }
     const nightMutants = [
       ["cards built read from the boards' count alone", (t, f) => (f === "flows-status-coverage.js" ? t.replace("const built = cards.total;", "const built = num(meta.cardsBuilt);") : t), "#kNight", /Cards built\s+500 \(75% of the universe\)/, "coverage"],

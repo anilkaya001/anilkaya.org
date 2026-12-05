@@ -4,8 +4,8 @@ import vm from "node:vm";
 import { launch } from "./lib/browser.mjs";
 import { COPY_BANNED, DIGEST_QUADRANTS } from "../shared/ff-contract.js";
 import { FLOWS_PAGES } from "../shared/flows-pages.js";
-import { DIGEST_CALIBRATION_LINE, DIGEST_SHADOW_LINE, DIGEST_SHADOW_PAST_LINE, DIGEST_COLUMNS } from "../shared/ff-pages-inbox.js";
-import { DASH, ROOT, SIZES, busy, digest, group, house, houseMany, mount, quadrant, EMPTY_RECEIPTS } from "./lib/ff-e-digest-world.mjs";
+import { DIGEST_CALIBRATION_READING, DIGEST_SHADOW_LINE, DIGEST_SHADOW_PAST_LINE, DIGEST_COLUMNS } from "../shared/ff-pages-inbox.js";
+import { DASH, MEASURED, MEASURED_LINE, ROOT, SIZES, busy, calibrationLine, digest, group, house, houseMany, houseMeasured, manySpecs, mount, quadrant, EMPTY_RECEIPTS } from "./lib/ff-e-digest-world.mjs";
 
 let checks = 0;
 const failures = [];
@@ -64,6 +64,27 @@ function modelBattery(src, count = false) {
   t(r.lines[2].figure === DASH + " no record yet" && r.lines[2].figureAbsent === "no_record", "no record is a dash, never zero: " + r.lines[2].figure);
   t(!/\b0\b/.test(r.lines[2].figure), "absent record carries no zero");
   t(api.model({}, {}) === null && api.recordModel({}) === null, "unreadable bodies are null");
+  const m = api.recordModel(houseMeasured());
+  MEASURED.forEach((want, i) => {
+    const l = m.lines[i];
+    t(l.state === want.state && l.measure === want.measure && (l.measureAbsent || null) === (want.absent || null) && l.tested === ((want.o.control || "bh") === "bh"),
+      want.id + ": the line under the wire says what the server's record says: " + JSON.stringify([l.state, l.measure, l.measureAbsent, l.tested]));
+    t(!BANNED.test(l.measure), want.id + ": no banned copy word in " + l.measure);
+    if (want.absent) t(l.measure.indexOf(DASH) === 0 && !/(^|\s)0(\s|$)/.test(l.measure), want.id + ": an unmeasured wire is a dash with its reason, never a zero rate");
+  });
+  t(MEASURED_LINE === calibrationLine(MEASURED), "fixture: the stated line is the count of the table's states");
+  t(m.calibration.text === MEASURED_LINE && m.calibration.reason === null, "the calibration line counts tested wires inside, held and not measured: " + m.calibration.text);
+  const only = (ids) => api.recordModel(houseMeasured((w) => ids.includes(w.id))).calibration;
+  t(JSON.stringify(only(["h-t02", "h-t03"])) === JSON.stringify({ text: DASH + " no house wire here is a tested one", reason: "fact_wire" }), "wires that only state a condition have no calibration: " + JSON.stringify(only(["h-t02", "h-t03"])));
+  t(JSON.stringify(only(["h-t02", "h-t10"])) === JSON.stringify({ text: DASH + " not measured yet: the nightly run after the next session writes the first figures", reason: "no_calibration" }),
+    "before any calibration the line is a dash with its reason, never 0 of 1: " + JSON.stringify(only(["h-t02", "h-t10"])));
+  t(only(["h-t01"]).text === "1 of 1 tested house wire inside its false-alarm budget", "one tested wire reads in the singular: " + only(["h-t01"]).text);
+  t(only(["h-t04", "h-t08"]).text === "0 of 2 tested house wires inside their false-alarm budget · 2 held", "with every tested wire held the zero is a real zero: " + only(["h-t04", "h-t08"]).text);
+  t(JSON.stringify(api.recordModel(houseMeasured(() => false)).calibration) === JSON.stringify({ text: DASH + " no house wire is armed", reason: "no_record" }), "no wire, no calibration");
+  t(!BANNED.test([MEASURED_LINE, only(["h-t02"]).text, only(["h-t10"]).text].join(" ")), "no banned copy word in a calibration line");
+  const legacy = api.recordModel(house());
+  t(legacy.lines.every((l) => l.tested === false && l.state === "none" && l.measure === DASH + " not measured" && l.measureAbsent === "missing"), "an answer with no measured line is a dash, never a guess: " + JSON.stringify(legacy.lines[0]));
+  t(JSON.stringify(legacy.calibration) === JSON.stringify({ text: DASH + " the answer carries no calibration", reason: "missing" }), "and an answer with no calibration says so: " + JSON.stringify(legacy.calibration));
   return bad;
 }
 
@@ -73,7 +94,7 @@ async function pageBattery(browser, o = {}) {
   const files = o.files || [];
   const sizes = o.sizes || SIZES;
   for (const [w, h] of sizes) {
-    for (const [name, opts] of [["shadow", {}], ["busy", { shadow: false, digest: busy(), house: houseMany(9) }]]) {
+    for (const [name, opts, calWant, specs] of [["shadow", { house: houseMeasured() }, MEASURED_LINE, MEASURED], ["busy", { shadow: false, digest: busy(), house: houseMany(9) }, calibrationLine(manySpecs(9)), manySpecs(9)]]) {
       const views = w < 900 ? ["house", "yours", "record"] : ["all"];
       for (const v of views) {
         const { ctx, page, errors } = await mount(browser, w, h, { ...opts, files });
@@ -144,7 +165,14 @@ async function pageBattery(browser, o = {}) {
           }
           const banner = document.getElementById("ffxDigBanner");
           const cal = document.getElementById("ffxDigCal");
-          return { out, text: text.filter(Boolean).join(" | "), qs, banner: vis(banner) ? banner.textContent : null, cal: cal && vis(cal) ? cal.textContent : null, calAbsent: cal ? cal.getAttribute("data-ff-absent") : null, recs: document.querySelectorAll("#ffxDigRecs .ffx-dig-g").length };
+          const measures = [...document.querySelectorAll("#ffxDigRecs > .ffx-dig-g")].map((li) => {
+            const mline = li.querySelector(".ffx-dig-m");
+            return { shown: vis(li) && !li.classList.contains("ffx-cut"), text: mline ? mline.textContent : null, title: mline ? mline.getAttribute("title") : null, state: mline ? mline.getAttribute("data-ff-measure") : null,
+              absent: mline ? mline.getAttribute("data-ff-absent") : null, tall: mline ? mline.getBoundingClientRect().height : 0, last: li.lastElementChild === mline,
+              whole: mline ? mline.scrollHeight <= mline.clientHeight + 1 && mline.scrollWidth <= mline.clientWidth + 1 : false };
+          });
+          return { out, text: text.filter(Boolean).join(" | "), qs, banner: vis(banner) ? banner.textContent : null, cal: cal && vis(cal) ? cal.textContent : null, calAbsent: cal ? cal.getAttribute("data-ff-absent") : null, calTitle: cal ? cal.getAttribute("title") : null, calWhole: cal && vis(cal) ? cal.scrollHeight <= cal.clientHeight + 1 && cal.scrollWidth <= cal.clientWidth + 1 : null,
+            recs: document.querySelectorAll("#ffxDigRecs .ffx-dig-g").length, measures };
         });
         for (const m of g.out) t(false, tag + ": " + m);
         t(errors.length === 0, tag + ": page errors " + errors.join("; "));
@@ -166,8 +194,17 @@ async function pageBattery(browser, o = {}) {
           }
         }
         if (v === "all" || v === "record") {
-          t(g.cal === DIGEST_CALIBRATION_LINE && g.calAbsent === "not_released", tag + ": calibration not released");
-          t(g.recs >= 1, tag + ": record rows");
+          t(g.cal === calWant && g.calAbsent === null && g.calTitle === calWant, tag + ": the calibration line counts the wires on the page: " + g.cal + " / " + g.calAbsent);
+          t(g.calWhole === true, tag + ": the calibration line is cut on screen");
+          t(g.recs === specs.length, tag + ": one record row for every house wire: " + g.recs);
+          g.measures.forEach((mm, i) => {
+            const want = specs[i];
+            t(mm.text === want.measure && mm.title === want.measure && mm.state === want.state && (mm.absent || null) === (want.absent || null) && mm.last,
+              tag + ": wire " + i + " carries its measured line, whole in its title: " + JSON.stringify(mm));
+            if (mm.shown) t(mm.tall >= 8, tag + ": wire " + i + "'s measured line has no height");
+            if (mm.shown) t(mm.whole, tag + ": wire " + i + "'s measured line is cut on screen: " + mm.text);
+          });
+          t(g.measures.some((mm) => mm.shown), tag + ": at least one record row is on screen");
         }
         await ctx.close();
       }
@@ -251,13 +288,15 @@ async function behaviourBattery(browser, files = [], count = false) {
     let n = 0;
     const hs = () => (++n === 1 ? { status: 503, body: { error: { code: "store_quota", message: "The store is over its quota" } } } : house());
     const { ctx, page, calls } = await mount(browser, 1440, 820, { files, house: hs });
-    const s = await page.evaluate(() => ({ retry: !document.getElementById("ffxDigRetry").hidden, rec: document.getElementById("ffxDigRecs").textContent }));
+    const s = await page.evaluate(() => ({ retry: !document.getElementById("ffxDigRetry").hidden, rec: document.getElementById("ffxDigRecs").textContent, cal: document.getElementById("ffxDigCal").textContent, calAbsent: document.getElementById("ffxDigCal").getAttribute("data-ff-absent") }));
     t(s.retry && s.rec.startsWith(DASH + " the record is unavailable"), "a failed record read alone offers Retry: " + JSON.stringify(s));
+    t(s.cal === DASH + " calibration unavailable: too many reads just now" || (s.cal.startsWith(DASH + " calibration unavailable: ") && s.calAbsent === "store_quota"), "and the calibration line says it is unavailable, never that it is still reading: " + s.cal + " / " + s.calAbsent);
     if (s.retry) {
       await page.click("#ffxDigRetry");
       await page.waitForTimeout(300);
-      const after = await page.evaluate(() => ({ retry: !document.getElementById("ffxDigRetry").hidden, recs: document.querySelectorAll("#ffxDigRecs .ffx-dig-g").length }));
+      const after = await page.evaluate(() => ({ retry: !document.getElementById("ffxDigRetry").hidden, recs: document.querySelectorAll("#ffxDigRecs .ffx-dig-g").length, cal: document.getElementById("ffxDigCal").textContent }));
       t(!after.retry && after.recs === 4 && calls.filter((c) => c.path === "/api/ff/house").length === 2, "Retry reads the record again: " + JSON.stringify(after));
+      t(after.cal === DASH + " the answer carries no calibration", "and the calibration line is painted from what it read: " + after.cal);
     }
     await ctx.close();
   }
@@ -295,14 +334,18 @@ function serverChecks() {
   ok(sh.includes(DIGEST_SHADOW_LINE) && !on.includes(DIGEST_SHADOW_LINE), "shadow line only in shadow");
   ok(on.includes('data-flows-page="digest"'), "body names the page");
   ok(!on.includes("not released yet"), "the digest is no longer the not-released placeholder");
-  ok(on.includes(DIGEST_CALIBRATION_LINE.replace(/&/g, "&amp;")) || on.includes(DIGEST_CALIBRATION_LINE), "calibration not released line served");
+  ok(on.includes('id="ffxDigCal" data-ff-absent="reading">' + DIGEST_CALIBRATION_READING + "</p>"), "the calibration line is served as a reading state the script replaces");
+  ok(!/no wire has a calibration figure|not released/.test(on), "the page no longer says that no wire has a calibration figure");
+  ok(/replayed on the stored history with its sessions shuffled/.test(on) && /is held: its hits are stored and not delivered/.test(on), "the help dialog says what the measured line and a held wire mean");
   {
     const src = fs.readFileSync(new URL("../assets/js/flows-ff-digest.js", import.meta.url), "utf8");
     const said = [...src.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).filter((x) => / /.test(x));
     const bad = said.filter((x) => BANNED.test(x));
     ok(said.length > 20 && bad.length === 0, "no sentence the Digest script can print carries a banned copy word, the unreadable-answer messages included: " + JSON.stringify(bad));
     ok(BANNED.test("the digest answer could not be read"), "PLANTED: the old unreadable-answer wording is caught by the same check");
-    ok(!BANNED.test(DIGEST_CALIBRATION_LINE) && !/ff-calibration/.test(DIGEST_CALIBRATION_LINE), "the calibration line names no payload key");
+    ok(!BANNED.test(DIGEST_CALIBRATION_READING) && !/ff-calibration/.test(src), "the calibration line and the script name no payload key");
+    const dialog = on.slice(on.indexOf('id="ffxDigInfo"'), on.indexOf("</dialog>", on.indexOf('id="ffxDigInfo"')));
+    ok(dialog.length > 200 && !BANNED.test(dialog.replace(/<[^>]+>/g, " ")), "and the help dialog carries no banned copy word");
   }
   for (const id of DIGEST_QUADRANTS) ok(on.includes('id="ffxDig-' + id + '"'), "quadrant " + id + " served");
   const routes = read("server/routes/flows-pages.js");
@@ -315,6 +358,16 @@ function serverChecks() {
 }
 
 const PLANTS = [
+  { id: "absent-measure-printed-bare", kind: "model", src: plant(JS, '    var measure = said(w.measure, "not measured");', '    var measure = { text: w.measure && w.measure.text ? w.measure.text : "", reason: null };').body },
+  { id: "absent-calibration-printed-bare", kind: "model", src: plant(JS, 'calibration: said(body.calibration, "the answer carries no calibration") };', 'calibration: { text: body.calibration && body.calibration.text ? body.calibration.text : "", reason: null } };').body },
+  { id: "measure-state-guessed", kind: "model", src: plant(JS, '      state: known ? w.measure.state : "none",', '      state: "inside",').body },
+  { id: "every-wire-counted-tested", kind: "model", src: plant(JS, "      tested: known ? w.measure.tested === true : false,", "      tested: true,").body },
+  { id: "calibration-line-never-painted", kind: "page", files: [plant(JS, "    put(recCal, m.calibration.text, m.calibration.reason);\n", "")] },
+  { id: "no-line-under-a-wire", kind: "page", files: [plant(JS, "    li.appendChild(measure);\n", "")] },
+  { id: "measured-line-without-title", kind: "page", files: [plant(JS, '    var measure = span("ffx-dig-s ffx-dig-m", l.measure, l.measureAbsent);', '    var measure = el("span", { class: "ffx-dig-s ffx-dig-m" }, l.measure);')] },
+  { id: "measured-line-one-line", kind: "page", files: [plant(CSS, ".ffx-dig-m { color: var(--label-2); white-space: normal; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }", ".ffx-dig-m { color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }")] },
+  { id: "calibration-line-one-line", kind: "page", files: [plant(CSS, "flex: none; min-width: 0; overflow-wrap: anywhere; }\n.ffx-dig-cal[data-ff-absent]", "flex: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.ffx-dig-cal[data-ff-absent]")] },
+  { id: "failed-read-leaves-reading", kind: "behaviour", files: [plant(JS, '    put(recCal, "calibration unavailable: " + errorText(err, "the record"), (err && err.code) || "failed");\n', "")] },
   { id: "render-every-row", kind: "page", files: [plant(JS, "var got = K && K.fit ? K.fit.rows(list, { keep: 1 }) : { cut: 0 };", "var got = { cut: 0 };"), plant(CSS, ".ffx-dig-q .ffx-dig-list { flex: 1 1 auto; }", ".ffx-dig-q .ffx-dig-list { flex: none; }")] },
   { id: "absent-rarity-as-zero", kind: "model", src: plant(JS, 'var rarity = said(g.rarity, "under 20 sessions of history");', 'var rarity = g.rarity && g.rarity.v !== null ? said(g.rarity) : { text: "0", reason: "short_history" };').body },
   { id: "absent-record-as-zero", kind: "model", src: plant(JS, '      figure = said(rec, "no record yet");', '      figure = { text: "0 firings in 0 sessions", reason: null };').body },

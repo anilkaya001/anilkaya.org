@@ -84,6 +84,8 @@
       figure = said(rec, "no record yet");
     }
     var rarity = said(w.rarity, "under 20 sessions of history");
+    var measure = said(w.measure, "not measured");
+    var known = w.measure && typeof w.measure === "object" && typeof w.measure.state === "string";
     return {
       id: String(w.id || ""),
       title: typeof w.title === "string" && w.title ? w.title : DASH + " untitled wire",
@@ -93,6 +95,10 @@
       rarity: rarity.text,
       rarityAbsent: rarity.reason,
       cadence: w.cadence === "live" ? "Live" : "Nightly",
+      tested: known ? w.measure.tested === true : false,
+      state: known ? w.measure.state : "none",
+      measure: measure.text,
+      measureAbsent: measure.reason,
     };
   }
 
@@ -120,7 +126,7 @@
     var wires = body && Array.isArray(body.wires) ? body.wires : null;
     if (!wires) return null;
     var lines = wires.map(recordLine);
-    return { lines: lines, following: lines.filter(function (l) { return l.following; }).length };
+    return { lines: lines, following: lines.filter(function (l) { return l.following; }).length, calibration: said(body.calibration, "the answer carries no calibration") };
   }
 
   var root = typeof document === "undefined" ? null : document.getElementById("ffxDigest");
@@ -141,6 +147,7 @@
   var allTitle = document.getElementById("ffxDigAllT");
   var recList = document.getElementById("ffxDigRecs");
   var recN = document.getElementById("ffxDigRecN");
+  var recCal = document.getElementById("ffxDigCal");
   var hy = document.getElementById("ffxDigHy");
   var hyList = document.getElementById("ffxDigHyList");
   var recAll = document.getElementById("ffxDigRecAll");
@@ -294,6 +301,9 @@
     row.appendChild(span("ffx-dig-f", l.figure, l.figureAbsent));
     row.appendChild(span("ffx-dig-r ffx-clip", l.rarity, l.rarityAbsent));
     li.appendChild(row);
+    var measure = span("ffx-dig-s ffx-dig-m", l.measure, l.measureAbsent);
+    measure.setAttribute("data-ff-measure", l.state);
+    li.appendChild(measure);
     return li;
   }
 
@@ -332,6 +342,7 @@
     recList.removeAttribute("aria-busy");
     recList.textContent = "";
     put(recN, m.following + " followed");
+    put(recCal, m.calibration.text, m.calibration.reason);
     if (m.lines.length === 0) {
       var none = el("li", { class: "ffx-dig-wait" });
       put(none, "no house wire is armed", "no_record");
@@ -350,6 +361,7 @@
     put(li, "the record is unavailable: " + errorText(err, "the record"), (err && err.code) || "failed");
     recList.appendChild(li);
     put(recN, "unavailable", "unavailable");
+    put(recCal, "calibration unavailable: " + errorText(err, "the record"), (err && err.code) || "failed");
     recAll.hidden = true;
     state.record = null;
     state.recordError = err || { code: "failed" };

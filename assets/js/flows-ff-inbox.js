@@ -421,6 +421,7 @@
     if (w.isCurrent === false && w.currentVersion) wireLine += " · the wire is at version " + w.currentVersion + " now";
     fact(dl, "Wire", wireLine);
     if (h.withdrawn) fact(dl, "Withdrawn", (h.withdrawn.at && h.withdrawn.at.text ? h.withdrawn.at.text + " · " : "") + reasonSay(h.withdrawn.reason));
+    if (h.confirmation && typeof h.confirmation === "object" && h.confirmation.reason !== "not_window_wire") fact(dl, "Next-day open interest", h.confirmation);
     hitHost.appendChild(dl);
     var ev = el("div", { class: "ffx-ib-evh", "data-ff-wire": w.id || null });
     hitHost.appendChild(ev);
@@ -449,8 +450,15 @@
 
   function fitDetail() {
     if (!fit) return;
+    var table = hitHost.querySelector(".ffx-ib-ev");
+    if (table) table.classList.remove("ffx-ib-ev-tight");
     var rl = hitHost.querySelector(".ffx-ib-rcl");
-    if (rl) fit.rows(rl, { keep: 1 });
+    var got = rl ? fit.rows(rl, { keep: 1 }) : null;
+    var crowded = got !== null && (got.shown < Math.min(3, got.total) || rl.scrollHeight > rl.clientHeight + 1);
+    if (table && (crowded || hitHost.scrollHeight > hitHost.clientHeight + 1)) {
+      table.classList.add("ffx-ib-ev-tight");
+      if (rl) fit.rows(rl, { keep: 1 });
+    }
     var tb = hitHost.querySelector(".ffx-ib-ev tbody");
     if (tb) {
       var host = hitHost;

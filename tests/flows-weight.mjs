@@ -319,6 +319,20 @@ CSS_KIB.marketPage += CAP_TIDE.market.cssBytes / 1024;
 CSS_GZIP_KIB.marketPage += CAP_TIDE.market.cssGzip / 1024;
 const ORB_CORNER_MARKET = { bytes: 307, why: "the orb docked in the top bar: flows-market.css no longer holds the stage's right margin and phone bottom margin that kept the floating orb's corner clear, 39,360 to 39,053 B raw" };
 CSS_KIB.marketPage -= ORB_CORNER_MARKET.bytes / 1024;
+const FF_SHOWN = {
+  inbox: { bytes: 980, gzip: 316 },
+  digest: { bytes: 772, gzip: 179 },
+  wires: { bytes: 244, gzip: 73 },
+  cssBytes: 647, cssGzip: 93,
+  why: "Fire & Forget shows what it measured: the Inbox prints next-day open interest on a flagged-window hit and the scale a z was taken on, and fits its Baseline cell to the room the hit panel has (flows-ff-inbox.js 30,444 to 31,017 B, flows-ff-evidence.js 4,574 to 4,981 B); the Digest prints the calibration summary and one measured line a wire (flows-ff-digest.js 20,147 to 20,919 B); the Wires page prints Calibration for a house wire and marks a held one (flows-ff-wires.js 25,672 to 25,916 B); the sheet all three link wraps those lines and clamps the measured one at three (flows-ff-inbox.css 27,463 to 28,110 B raw, 4,206 to 4,299 B gzip). Each ceiling rises by the bytes measured and no more",
+};
+for (const name of ["inbox", "digest", "wires"]) {
+  const page = name + "Page";
+  CEILING_KIB[page] += FF_SHOWN[name].bytes / 1024;
+  GZIP_KIB[page] += FF_SHOWN[name].gzip / 1024;
+  CSS_KIB[page] += FF_SHOWN.cssBytes / 1024;
+  CSS_GZIP_KIB[page] += FF_SHOWN.cssGzip / 1024;
+}
 
 const RATCHET_KIB = { raw: 12, gzip: 3, css: 3, cssGzip: 3 };
 const HELD_RAW_KIB = { eventsPage: 50 };
@@ -406,6 +420,8 @@ DEFERRED_KIB.tickerPage += VOLDESK_DEFERRED.tickerBytes / 1024;
 DEFERRED_KIB.marketPage += VOLDESK_DEFERRED.marketBytes / 1024;
 const NETMAP_FOCUS = { bytes: 596, why: "shell follow-ups: flows-net-map.js finds the focused chip again by id after every repaint, falls back to the selected chip and keeps the phone layer switch focused (25,222 to 25,818 B raw); a deferred group on every page that draws the condensed map" };
 for (const name of Object.keys(DEFERRED_KIB)) if (DEFERRED[name] && JSON.stringify(DEFERRED[name]).includes("flows-net-map.js")) DEFERRED_KIB[name] += NETMAP_FOCUS.bytes / 1024;
+const STATUS_ARCHIVE = { deferredBytes: 3441, why: "the owner's Coverage tab prints the intraday archive: one line on the Payload store card in each of its states (sessions spanned, rows of the last session against the rows expected, stopped by its switch, held, nothing archived yet, Fire & Forget off, unread) and a section of seven rows in its Details, from the coverage.archive block of the ops read the tab already makes (flows-status-coverage.js 8,047 to 11,488 B raw, in the deferred group status-panels; no eager byte)" };
+DEFERRED_KIB.statusPage += STATUS_ARCHIVE.deferredBytes / 1024;
 DEFERRED_KIB.tickerPage += FLOWLAB_LINK.networkBytes / 1024;
 const RESPONSE_DEFERRED = { bytes: 40209 + 14679, why: "price response: the research model bundle (40,209 B) and its panel (14,679 B) load only when a reader the research switch admits opens the Price response tab" };
 DEFERRED_KIB.tickerPage += RESPONSE_DEFERRED.bytes / 1024;

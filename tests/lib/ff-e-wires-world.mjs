@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FLOWS_PAGES, flowsDocument, ffSlots } from "../../shared/flows-pages.js";
+import { measureView, recordView } from "../../server/ff-records.js";
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const DASH = "—";
@@ -47,11 +48,34 @@ export function limitsOf(wires, over = {}) {
 
 const view = (w) => { const { ast, versions, ...rest } = w; void ast; void versions; return rest; };
 
+const HOUSE_NOW = 1793000000000;
+const houseRecord = (o) => recordView({
+  period: "all", firings: o.firings ?? 0, sessions: o.sessions ?? 0, budget: o.budget ?? null, placebo: o.placebo ?? null, placebo_n: o.placeboN ?? null, confirmation: null, confirm_n: null,
+  lat_p50_s: null, lat_p95_s: null, coverage: 1, null_reasons: JSON.stringify(o.reasons || {}), updated_at: HOUSE_NOW - 3600000,
+}, HOUSE_NOW);
+
+export const HOUSE_MEASURES = Object.freeze({
+  "h-t01": "Inside its budget: 0.22 a week measured on 480 shuffled sessions · budget 0.28 a week",
+  "h-t02": "States a condition: no test and no budget",
+  "h-t05": "Held until its false-alarm rate has been measured · budget 0.17 a week",
+  "h-t06": DASH + " no record yet",
+});
+
 export function houseWires() {
-  return [
-    { id: "h-t01", layer: "house", title: "Earnings run-up", status: "armed", version: 1, cadence: "nightly", cadenceText: "Checked once a night, after the close", scope: { kind: "universe" }, scopeText: "Every name in the universe", sentence: "When a name reports within ten sessions and its flow runs hot", expWeek: { v: 0.3, text: "0.3" }, following: true, rarity: { v: 12, text: "1 in 12 sessions" }, effectiveSession: "2026-11-02", effectiveText: "Takes effect from the 2026-11-02 session" },
-    { id: "h-t05", layer: "house", title: "Vol break without a catalyst", status: "armed", version: 1, cadence: "nightly", cadenceText: "Checked once a night, after the close", scope: { kind: "universe" }, scopeText: "Every name in the universe", sentence: "When implied volatility jumps with no report near", expWeek: { v: 0.2, text: "0.2" }, following: false, rarity: { v: null, text: DASH, reason: "short_history", reasonText: "under 20 sessions of history" }, effectiveSession: "2026-11-02", effectiveText: "Takes effect from the 2026-11-02 session" },
+  const base = (id, title, sentence, over) => ({
+    id, layer: "house", title, status: "armed", version: 2, cadence: "nightly", cadenceText: "Checked once a night, after the close", scope: { kind: "universe" }, scopeText: "Every name in the universe", sentence,
+    expWeek: { v: null, text: DASH, reason: "not_measured", reasonText: "no expected false alarms: a fact wire has no statistical test" }, effectiveSession: "2026-12-07", effectiveText: "Takes effect from the 2026-12-07 session", ...over,
+  });
+  const wires = [
+    base("h-t01", "Earnings run-up", "When a name reports within ten sessions and its flow runs hot", { control: "bh", following: true, rarity: { v: 12, text: "1 in 12 sessions" }, rec: { firings: 3, sessions: 36, budget: 0.277, placebo: 0.2188, placeboN: 480 } }),
+    base("h-t05", "Vol break without a catalyst", "When implied volatility jumps with no report near", { control: "bh", following: false, rarity: { v: null, text: DASH, reason: "short_history", reasonText: "under 20 sessions of history" }, rec: { firings: 0, sessions: 4, budget: 0.17, reasons: { placebo: "no_history", delivery: "calibration_warming" } } }),
+    base("h-t02", "Opening confirmed", "When a flagged window opens and the next session's open interest confirms it", { control: "fact", following: true, rarity: { v: 3, text: "1 in 3 sessions" }, rec: { firings: 12, sessions: 36, reasons: { budget: "fact_wire", placebo: "fact_wire" } } }),
+    base("h-t06", "Upside skew flip", "When call minus put implied volatility moves from below zero to above it", { control: "fact", following: true, rarity: { v: null, text: DASH, reason: "short_history", reasonText: "under 20 sessions of history" }, rec: null }),
   ];
+  return JSON.parse(JSON.stringify(wires.map(({ rec, ...w }) => {
+    const record = rec === null ? recordView(null, HOUSE_NOW) : houseRecord(rec);
+    return { ...w, record, measure: measureView(w.control, record) };
+  })));
 }
 
 export function health(state = "resting", over = {}) {

@@ -88,6 +88,8 @@
 .ffx-ib-ev th, .ffx-ib-ev td { text-align: left; padding: 3px 4px; border-top: 1px solid var(--ff-rule, var(--sep)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ffx-ib-ev thead th { color: var(--label-3); font-weight: 500; border-top: 0; }
 .ffx-ib-ev thead th:first-child { width: 38%; }
+.ffx-ib-ev td:last-child { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+.ffx-ib-ev.ffx-ib-ev-tight td:last-child { white-space: nowrap; overflow-wrap: normal; text-overflow: ellipsis; }
 .ffx-ib-ev-l { font-weight: 500; }
 .ffx-ib-ev td[data-ff-absent] { color: var(--ff-absent, var(--label-3)); }
 .ffx-ib-evn, .ffx-ib-evcut { margin: 4px 0 0; font: var(--t-caption); color: var(--label-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -214,7 +216,11 @@
 .ffx-dig-rc { margin: 0; padding: 4px 12px 8px; font: var(--t-caption); color: var(--label-2); flex: none; overflow-wrap: anywhere; min-width: 0; }
 .ffx-dig-rc[data-ff-absent] { color: var(--ff-absent, var(--label-3)); }
 
-.ffx-dig-cal { margin: 0 12px 4px; padding: 4px 8px; border-radius: var(--r-sm); background: var(--fill-4); font: var(--t-caption); color: var(--ff-absent, var(--label-3)); flex: none; }
+.ffx-dig-cal { margin: 0 12px 4px; padding: 4px 8px; border-radius: var(--r-sm); background: var(--fill-4); font: var(--t-caption); color: var(--label-2); flex: none; min-width: 0; overflow-wrap: anywhere; }
+.ffx-dig-cal[data-ff-absent] { color: var(--ff-absent, var(--label-3)); }
+.ffx-dig-m { color: var(--label-2); white-space: normal; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.ffx-dig-dlg .ffx-dig-m { display: block; -webkit-line-clamp: none; line-clamp: none; }
+.ffx-dig-m[data-ff-measure="held"] { color: var(--label-1); }
 .ffx-dig-recs { flex: 1 1 auto; }
 .ffx-dig-hy { flex: none; display: flex; flex-direction: column; padding: 4px 0 0; border-top: 1px solid var(--ff-rule, var(--sep)); max-height: 30%; overflow: hidden; }
 .ffx-dig-hy[hidden] { display: none; }

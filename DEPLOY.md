@@ -3946,7 +3946,11 @@ The last query is the archive: a regular session reads 29 rows, 26 slots and
 3 closing rows. Fewer slots means a quarter hour in which no pass read the
 feed. The owner's `GET /api/flows/ops?part=coverage` carries the same in
 `coverage.archive` (first and last session held, the sessions spanned, the
-last session's rows against the rows its length expects).
+last session's rows against the rows its length expects), and the Status
+page's Coverage tab prints it: one line on the Payload store card and an
+Intraday archive section in that card's Details. The span counts trading
+sessions from the first held to the last; it does not subtract a session the
+archive missed, which the query above shows.
 
 In shadow every `ff_hit` row is `held`. `GET /api/ff/health` (signed in)
 names the mode, each route's availability and the evaluator's last run. The

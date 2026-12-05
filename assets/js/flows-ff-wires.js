@@ -171,6 +171,7 @@
         el("span", { class: "ffx-wr-rm" }, [
           el("span", { class: "ffx-chip ffx-wr-st", "data-status": status, text: word }),
           el("span", { class: "ffx-chip", "data-cadence": w.cadence, text: CADENCE_WORD[w.cadence] || w.cadence }),
+          house && isObj(w.measure) && w.measure.state === "held" ? el("span", { class: "ffx-chip ffx-chip-lim", "data-ff-measure": "held", title: w.measure.text, text: "Held" }) : null,
           el("span", { class: "ffx-wr-rs", text: w.scopeText || "" }),
         ]),
       ]);
@@ -294,17 +295,17 @@
       current = found;
       detail.textContent = "";
       ver.textContent = house ? "" : "v" + w.version;
-      var exp = figureText(w.expWeek, "not measured");
+      var exp = house ? figureText(w.measure, "not measured") : figureText(w.expWeek, "not measured");
       var dl = el("dl", { class: "ffx-facts ffx-wr-facts" });
       var facts = [
         fact("Checked", w.cadenceText || DASH),
         fact("Scope", w.scopeText || DASH, null, true),
-        fact("False alarms a week", exp.text, exp.absent),
+        fact(house ? "Calibration" : "False alarms a week", exp.text, exp.absent, house),
       ];
       if (!house) facts.push(fact("Version", "v" + w.version + " · " + (w.effectiveText || "")));
       if (house) {
         var ra = figureText(w.rarity, "no record");
-        facts.push(fact("Fires", ra.absent ? ra.text : ra.text, ra.absent));
+        facts.push(fact("Fires", ra.text, ra.absent));
       }
       if (w.origin) facts.push(fact("Copied from", w.origin));
       facts.forEach(function (p) { dl.appendChild(p[0]); dl.appendChild(p[1]); });

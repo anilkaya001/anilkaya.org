@@ -5,7 +5,7 @@ import { launch } from "./lib/browser.mjs";
 import { COPY_BANNED, LIMITS } from "../shared/ff-contract.js";
 import { evidenceRows } from "../shared/ff-sentence.js";
 import { INBOX_SHADOW_LINE } from "../shared/ff-pages-inbox.js";
-import { mount as mountRaw, apiFor, evidenceOf, health, hitRows, pageHtml, ROOT, SIZES, STANDARD } from "./lib/ff-e-inbox-world.mjs";
+import { mount as mountRaw, apiFor, evidenceOf, health, hitRows, pageHtml, CONFIRMS, CONFIRM_TEXT, ROOT, SIZES, STANDARD } from "./lib/ff-e-inbox-world.mjs";
 
 const AXE = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
@@ -95,6 +95,14 @@ S.layout = async (b) => {
     if (cut) ok(!(await m.page.isHidden("#ffxIbAll")) && /more below/.test(await m.page.textContent("#ffxIbMore")), `${w}x${h}: rows cut to fit are counted and Show all is offered`);
     ok(m.errors.length === 0, `${w}x${h}: no page error ${m.errors.join(";")}`);
     await m.ctx.close();
+    const tall = apiFor({ total: 200, groupOf: 5, withdrawn: [7] });
+    const m7 = await mount(b, w, h, { api: handled(tall), search: "?hit=" + tall.world.rows[7].hit_id });
+    await m7.page.waitForSelector("#ffxIbHit .ffx-ib-ev", { timeout: 6000 });
+    await m7.page.waitForTimeout(300);
+    const facts = await m7.page.evaluate(() => [...document.querySelectorAll("#ffxIbHit .ffx-ib-facts dt")].map((d) => d.textContent));
+    eq(facts, ["When", "Written", "Latency", "Wire", "Withdrawn", "Next-day open interest"], `${w}x${h}: a withdrawn window hit carries every fact line`);
+    eq(await geometry(m7.page), [], `${w}x${h}: and the hit panel still fits one screen with all six`);
+    await m7.ctx.close();
   }
   for (const [w, h] of STANDARD) {
     for (const [name, o] of [["shadow", { api: handled(apiFor({ shadowApi: true })), shadow: true }], ["empty", { api: handled(apiFor({ total: 0 })) }], ["failed", { api: (x) => (x.path === "/api/ff/hits" ? x.json({ error: { code: "service_unavailable", message: "Service is temporarily unavailable" } }, 503) : apiFor().handle(x)) }]]) {
@@ -162,16 +170,85 @@ S.list = async (b) => {
 };
 
 S.detail = async (b) => {
-  const api = apiFor({ total: 12 });
+  const api = apiFor({ total: 16 });
   const m = await mount(b, 1440, 820, { api: handled(api) });
   await m.page.waitForSelector("#ffxIbHit .ffx-ib-ev");
   const r0 = api.world.rows[0];
   const d = api.world.detail(r0);
   ok((await m.page.textContent("#ffxIbHit .ffx-ib-big")) === SD(d.sentence), "the hit shows the sentence of the version that fired it");
   ok(/version 2 · the wire is at version 3 now/.test(await m.page.textContent("#ffxIbHit .ffx-ib-facts")), "an old version's hit says the wire has moved on");
-  const want = evidenceRows(evidenceOf(0)).map((r) => [r.label, SD(r.value), SD(r.op + " " + r.threshold), r.baseline === null ? DASH : r.baseline + (r.floored ? " · denominator floored" : "")]);
-  const got = await m.page.evaluate(() => [...document.querySelectorAll("#ffxIbHit .ffx-ib-ev tbody tr")].map((tr) => [...tr.children].map((c) => c.textContent)));
+  const SPACE = { log: "log scale", slog: "signed log scale" };
+  const tableOf = (i) => evidenceRows(evidenceOf(i)).map((r) => [r.label, SD(r.value), SD(r.op + " " + r.threshold), r.baseline === null ? DASH : (r.space ? SPACE[r.space] + " · " : "") + r.baseline + (r.floored ? " · denominator floored" : "")]);
+  const shownTable = (page) => page.evaluate(() => [...document.querySelectorAll("#ffxIbHit .ffx-ib-ev tbody tr")].map((tr) => [...tr.children].map((c) => c.textContent)));
+  const want = tableOf(0);
+  const got = await shownTable(m.page);
   eq(got, want, "the evidence table equals the server's formatting of the frozen clauses");
+  ok(evidenceRows(evidenceOf(0))[0].space === "slog" && want[0][3].startsWith("signed log scale · ") && want.slice(1).every((r) => !/log scale/.test(r[3])), "a z taken on a signed log scale says so first in its baseline, where a narrow column still shows it, and no other row does");
+  const NOTE = "On a log scale a z counts typical ratios, not dollars.";
+  const noteOf = (page) => page.evaluate(() => (document.querySelector("#ffxIbHit .ffx-ib-evn") || { textContent: "" }).textContent);
+  ok((await noteOf(m.page)).startsWith(NOTE + " "), "and the table says once what a log scale means: " + (await noteOf(m.page)).slice(0, 90));
+  const seen = (page) => page.evaluate((note) => {
+    const whole = (e) => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1;
+    const cells = [...document.querySelectorAll("#ffxIbHit .ffx-ib-ev tbody tr:not(.ffx-cut) td:last-child")];
+    const p = document.querySelector("#ffxIbHit .ffx-ib-evn");
+    const cs = getComputedStyle(p);
+    const c = document.createElement("canvas").getContext("2d");
+    c.font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    return { cells: cells.map((e) => [e.textContent, whole(e), e.getAttribute("title")]), tight: document.querySelector("#ffxIbHit .ffx-ib-ev").classList.contains("ffx-ib-ev-tight"),
+      need: Math.ceil(c.measureText(note).width), have: Math.floor(p.clientWidth), starts: p.textContent.startsWith(note) };
+  }, NOTE);
+  {
+    const n = await mount(b, 390, 664, { api: handled(apiFor({ total: 16 })) });
+    await n.page.click('.ffx-ib-row[data-ff-hit="' + r0.hit_id + '"]');
+    await n.page.waitForFunction((sym) => (document.querySelector("#ffxIbHit .ffx-ib-hsym") || {}).textContent === sym && document.querySelector("#ffxIbHit .ffx-ib-evn"), r0.symbol);
+    const s = await seen(n.page);
+    ok(s.tight && s.cells.length >= 1 && s.cells.every((c) => c[2] === c[0]) && s.cells[0][0].startsWith("signed log scale · "),
+      "on a screen too short for it the baseline goes back to one line, scale first, with the whole text in its title: " + JSON.stringify([s.tight, s.cells]));
+    await n.ctx.close();
+  }
+  for (const [w, h, roomy] of [[1440, 820, true], [1024, 768, true], [390, 844, false]]) {
+    const n = w === 1440 ? m : await mount(b, w, h, { api: handled(apiFor({ total: 16 })) });
+    if (n !== m) {
+      await n.page.click('.ffx-ib-row[data-ff-hit="' + r0.hit_id + '"]');
+      await n.page.waitForFunction((sym) => (document.querySelector("#ffxIbHit .ffx-ib-hsym") || {}).textContent === sym && document.querySelector("#ffxIbHit .ffx-ib-evn"), r0.symbol);
+    }
+    const s = await seen(n.page);
+    ok(s.cells.length >= 1 && s.cells[0][0].startsWith("signed log scale · ") && (s.tight ? !roomy && s.cells.every((c) => c[2] === c[0]) : s.cells.every((c) => c[1])),
+      `every baseline shown is whole on screen at ${w}x${h}, the scale and the sessions behind it included, or on one line with its text in the title where the panel is short: ` + JSON.stringify([s.tight, s.cells]));
+    const shown = await n.page.evaluate(() => [document.querySelectorAll("#ffxIbHit .ffx-ib-rcl > li:not(.ffx-cut)").length, document.querySelectorAll("#ffxIbHit .ffx-ib-rcl > li").length]);
+    ok(s.tight || shown[0] >= Math.min(3, shown[1]), `and a wrapped baseline never costs the receipts: ${shown[0]} of ${shown[1]} shown at ${w}x${h}`);
+    ok(s.starts && s.have >= s.need, `and so is the sentence that says what a log scale means at ${w}x${h}: ` + JSON.stringify([s.need, s.have]));
+    if (n !== m) await n.ctx.close();
+  }
+  const factOf = (page, label) => page.evaluate((want) => {
+    const dl = document.querySelector("#ffxIbHit .ffx-ib-facts");
+    const i = [...dl.querySelectorAll("dt")].findIndex((d) => d.textContent === want);
+    const dd = i < 0 ? null : dl.querySelectorAll("dd")[i];
+    return dd ? { text: dd.textContent, title: dd.getAttribute("title"), absent: dd.getAttribute("data-ff-absent") } : null;
+  }, label);
+  eq(await factOf(m.page, "Next-day open interest"), null, "a hit on a name carries no confirmation line: it applies to option windows only");
+  const open = async (i) => {
+    await m.page.click('.ffx-ib-row[data-ff-hit="' + api.world.rows[i].hit_id + '"]');
+    await m.page.waitForFunction((sym) => (document.querySelector("#ffxIbHit .ffx-ib-hsym") || {}).textContent === sym && document.querySelector("#ffxIbHit .ffx-ib-ev"), api.world.rows[i].symbol);
+  };
+  await open(1);
+  eq(await shownTable(m.page), tableOf(1), "a z on a log scale says log scale");
+  ok(evidenceRows(evidenceOf(1))[0].space === "log" && tableOf(1)[0][3].startsWith("log scale · "), "fixture: the second hit's z is on a log scale");
+  await open(2);
+  eq(await shownTable(m.page), tableOf(2), "a z on the figure itself names no scale");
+  ok(tableOf(2).every((r) => !/log scale/.test(r[3])) && !(await noteOf(m.page)).includes("log scale"), "and its table carries no note about one");
+  const wantAbsent = [null, null, "unobservable", "pending"];
+  for (let k = 0; k < CONFIRMS.length; k++) {
+    const row = api.world.rows[3 + 4 * k];
+    const mk = await mount(b, 1440, 820, { api: handled(apiFor({ total: 16 })), search: "?hit=" + row.hit_id });
+    await mk.page.waitForSelector("#ffxIbHit .ffx-ib-ev");
+    ok(row.subject.startsWith("c:") && (await mk.page.textContent("#ffxIbHit .ffx-ib-hsym")) === row.symbol, "fixture: hit " + (3 + 4 * k) + " is on a flagged window and is the one shown");
+    const f = await factOf(mk.page, "Next-day open interest");
+    ok(f && f.text === CONFIRM_TEXT[k] && f.title === CONFIRM_TEXT[k] && (f.absent || null) === wantAbsent[k], "a window hit says what the next session's open interest showed: " + CONFIRM_TEXT[k] + " | got " + JSON.stringify(f));
+    await mk.ctx.close();
+  }
+  ok(!/(^|\s)0%/.test(CONFIRM_TEXT[2] + CONFIRM_TEXT[3]), "an unread or unobservable confirmation is never a zero share");
+  await open(0);
   const recs = await m.page.evaluate(() => [...document.querySelectorAll("#ffxIbHit .ffx-ib-rc")].filter((e) => !e.classList.contains("ffx-cut")).map((e) => e.querySelector(".ffx-ib-rl").textContent));
   ok(recs[0] === "evaluated · 1 hit, 2 more over the cap" && recs[1] === DASH + " not evaluated: the run was late", "receipts say evaluated or not evaluated with the reason in words, and the hits over the cap");
   ok(m.calls.some((c) => c.path === "/api/ff/receipts" && c.query.includes("wire=" + r0.wire_id)), "the receipts are the selected hit's wire");
@@ -471,6 +548,18 @@ const PLANTS = [
   ["a phone row sentence is cut on one line", ["phone"], () => ({ css: plant(INBOX_CSS, "  .ffx-ib-sent { white-space: normal; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-overflow: clip; }\n", "") }), /row sentence is whole/],
   ["the caption is cut inside a segment", ["phone"], () => ({ js: plant(INBOX_JS, "if (i === ways.length - 1 || cap.scrollWidth <= cap.clientWidth + 0.5) break;", "break;") }), /drops whole segments/],
   ["the list row's sentence is shown in place of the version's", ["detail"], () => ({ js: plant(INBOX_JS, 'hitHost.appendChild(put(el("p", { class: "ffx-ib-big", "data-ff-hit": h.id }), h.sentence));', 'hitHost.appendChild(put(el("p", { class: "ffx-ib-big", "data-ff-hit": h.id }), (hitById(h.id) || h).sentence));') }), /sentence of the version that fired it/],
+  ["the scale of a z is not shown", ["detail"], () => ({ js2: plant(EVIDENCE_JS, '(r.space ? SPACE_TEXT[r.space] + " · " : "") + r.baseline', 'r.baseline') }), /log scale/],
+  ["every z is said to be on a log scale", ["detail"], () => ({ js2: plant(EVIDENCE_JS, "space: Object.prototype.hasOwnProperty.call(SPACE_TEXT, c.space) ? c.space : null,", 'space: "log",') }), /scale/],
+  ["a signed log scale is called a log scale", ["detail"], () => ({ js2: plant(EVIDENCE_JS, 'slog: "signed log scale" });', 'slog: "log scale" });') }), /equals the server's formatting/],
+  ["the table does not say what a log scale means", ["detail"], () => ({ js2: plant(EVIDENCE_JS, "    if (list.some(function (r) { return r.space !== null && r.baseline !== null; })) notes.push(SPACE_NOTE);\n", "") }), /says once what a log scale means/],
+  ["a window hit's confirmation is never shown", ["detail"], () => ({ js: plant(INBOX_JS, '    if (h.confirmation && typeof h.confirmation === "object" && h.confirmation.reason !== "not_window_wire") fact(dl, "Next-day open interest", h.confirmation);\n', "") }), /next session's open interest showed/],
+  ["a hit on a name shows a confirmation line", ["detail"], () => ({ js: plant(INBOX_JS, 'h.confirmation.reason !== "not_window_wire") fact(dl,', "true) fact(dl,") }), /carries no confirmation line/],
+  ["an unread confirmation reads as not confirmed", ["detail"], () => ({ js: plant(INBOX_JS, 'fact(dl, "Next-day open interest", h.confirmation);', 'fact(dl, "Next-day open interest", h.confirmation.v ? h.confirmation : "not confirmed");') }), /next session's open interest showed/],
+  ["the baseline is kept to one line and cut", ["detail"], () => ({ css: plant(INBOX_CSS, ".ffx-ib-ev td:last-child { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }\n", "") }), /every baseline shown is whole on screen/],
+  ["a short screen keeps the wrapped baseline and loses the panel", ["layout"], () => ({ js: plant(INBOX_JS, '      table.classList.add("ffx-ib-ev-tight");\n', "") }), /hit panel/],
+  ["the baseline is always one line", ["detail"], () => ({ js: plant(INBOX_JS, "    if (table && (crowded || hitHost.scrollHeight > hitHost.clientHeight + 1)) {", "    if (table) {") }), /every baseline shown is whole on screen/],
+  ["a wrapped baseline pushes the receipts out", ["detail", "layout"], () => ({ js: plant(INBOX_JS, "    if (table && (crowded || hitHost.scrollHeight > hitHost.clientHeight + 1)) {", "    if (table && hitHost.scrollHeight > hitHost.clientHeight + 1) {") }), /never costs the receipts|hit panel/],
+  ["the scale trails the baseline", ["detail"], () => ({ js2: plant(EVIDENCE_JS, '(r.space ? SPACE_TEXT[r.space] + " · " : "") + r.baseline + (r.floored ? " · denominator floored" : "")', 'r.baseline + (r.floored ? " · denominator floored" : "") + (r.space ? " · " + SPACE_TEXT[r.space] : "")') }), /equals the server's formatting|says so first in its baseline/],
 ];
 
 const browser = await launch();

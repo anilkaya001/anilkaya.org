@@ -27,7 +27,7 @@ const sym = (i) => "SY" + "ABCDEFGHJKLM"[i % 12] + String(100 + (i % 900)).padSt
 
 export function evidenceOf(i, over = {}) {
   const clauses = [
-    { m: "flow.net_premium.z20", label: "net premium z", unit: "sigma", subject: "ticker", op: ">=", x: 3, value: 3 + (i % 7) * 0.13, ok: true, n: 15 + (i % 6), window: 20, ...(i % 4 === 0 ? { floored: true } : {}) },
+    { m: "flow.net_premium.z20", label: "net premium z", unit: "sigma", subject: "ticker", op: ">=", x: 3, value: 3 + (i % 7) * 0.13, ok: true, n: 15 + (i % 6), window: 20, ...(i % 4 === 0 ? { floored: true } : {}), ...(i % 3 === 0 ? { space: "slog" } : i % 3 === 1 ? { space: "log" } : {}) },
     { m: "earn.sessions", label: "sessions to the next report", unit: "sessions", subject: "ticker", op: "<=", x: 10, value: 1 + (i % 9), ok: true },
     { m: "contract.premium", label: "window premium", unit: "usd", subject: "window", op: ">=", x: 1000000, value: 1234567 + i * 98765, ok: true },
     { m: "vol.iv.30d.chg1d", label: "30-day implied volatility change", unit: "vol_pt", subject: "ticker", op: ">=", x: 4, value: 4.25 + i * 0.1, ok: true },
@@ -39,6 +39,22 @@ export function evidenceOf(i, over = {}) {
     bh: { m: 40, k: 3, q: 0.05, e: 0.01, cutoff: 0.02 }, sources: [{ key: "hist", session: SESSIONS[0], asOf: NOW - 3600000 }], ...over,
   };
 }
+
+const DASH = "—";
+
+export const CONFIRMS = [
+  { confirm_status: "confirmed", confirm_share: 0.82, confirm_n: 400, confirm_reason: null },
+  { confirm_status: "not_confirmed", confirm_share: 0.41, confirm_n: 1250, confirm_reason: null },
+  { confirm_status: "unobservable", confirm_share: null, confirm_n: 300, confirm_reason: "not_in_largest_changes" },
+  { confirm_status: null, confirm_share: null, confirm_n: null, confirm_reason: null },
+];
+
+export const CONFIRM_TEXT = [
+  "confirmed: 82% of 400 contracts in the next session's open interest",
+  "not confirmed: 41% of 1,250 contracts in the next session's open interest",
+  DASH + " the contract is not among the name's ten largest open-interest changes",
+  DASH + " the next session's open interest has not been read yet",
+];
 
 const WIRES = [
   { id: "w-abcdefghijklmnop", title: "Net premium spike on my names", house: false, version: 2, current: 3 },
@@ -60,7 +76,8 @@ export function hitRows(n, { readSeq = 0, houseReadSeq = 0, groupOf = 0, withdra
     rows.push({
       hit_id: hitId(i), stream: house ? HOUSE_STREAM : MEMBER, member_id: house ? null : MEMBER, seq,
       wire_id: w.id, title: w.title, wire_version: w.version, current_version: w.current, wire_status: "armed", template: house ? "T01" : null,
-      symbol: sym(i), subject: "n:" + sym(i), sector: null, session, session_label: "close",
+      symbol: sym(i), subject: (i % 4 === 3 ? "c:" + sym(i) + ":" + sym(i) + "261218C00100000" : "n:" + sym(i)), sector: null, session, session_label: "close",
+      ...CONFIRMS[i % 4 === 3 ? ((i - 3) / 4) % CONFIRMS.length : CONFIRMS.length] || {},
       data_as_of: asOf, fired_at: asOf + 95000 + i * 1000, evaluator: "nightly", evaluator_version: 1,
       sentence: sym(i) + " net premium z crossed above " + ["3.00", "3.13", "3.26", "3.39", "3.52", "3.65", "3.78"][i % 7] + "σ (≥ 3.00σ) · close",
       version_sentence: "The wire as it was at version " + w.version + ": net premium z at or above 3.00σ on " + sym(i) + ".",

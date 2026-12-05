@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "457";
+export const ASSET_VERSION = "458";
 
 import { RELEASE } from "./flows-release.js";
 import { GLOSSARY, GLOSSARY_PAGES } from "./flows-glossary.js";
@@ -1716,7 +1716,7 @@ ${card("lFeeds", "Feed latency now", "Feeds", later, [["stFeeds", "Feed latency,
 ${card("lSession", "Through the session", "Session", later, [["stSessionTbl", "Quote age, every pass"]], "stSession")}
 ${card("lStored", "Stored feeds", "Stored", later, [["stStored", "Stored feeds"]])}
 ${card("lTime", "Timing and socket", "Timing", later, [["stTiming", "Engines' timing"], ["stSocket", "Socket upstream"], ["stBrowser", "This browser"]])}`)}${panel("coverage", true, `
-${card("kStore", "Payload store", "Store", later, [["stCover", "Every stored key"]])}
+${card("kStore", "Payload store", "Store", later, [["stCover", "Every stored key"], ["stArch", "Intraday archive"]])}
 ${card("kNight", "Nightly coverage", "Coverage", later, [])}
 ${card("kDeep", "Deepening rotation", "Rotation", later, [["stDeep", "Deepening rotation"]])}`)}
   </div>

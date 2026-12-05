@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { opsBody } from "../../server/ops.js";
+import { opsBody, archiveView } from "../../server/ops.js";
 import { LIVE_KEYS } from "../../shared/flows-live.js";
 import * as PAGES from "../../shared/flows-pages.js";
 
@@ -113,6 +113,8 @@ export const COVERAGE_ROWS = [
     summary: JSON.stringify({ carded: 612, universe: 856, tonight: 530, oldest: "2026-10-05", planned: 530, read: 530, calls: 24100, dailySeen: 31200, dayLine: 60000, minuteLine: 500 }) },
 ];
 
+export const ARCHIVE_STATE = { first: "2026-10-07", last: DAY, lastRows: 12, switch: "on" };
+
 export function opsFor(over = {}, { part = null } = {}) {
   const clock = {
     id: 1, day: DAY, trading: 1, early_close: 0, tier1_at: NOW - 60000, tier1_ok_at: NOW - 60000, tier1_why: "written", dispatch_why: "refused:403", summary_at: NOW - 120000,
@@ -137,8 +139,10 @@ export function opsFor(over = {}, { part = null } = {}) {
     ...(part === "ai" ? [{ results: counters }, { results: ring }] : []),
     ...(part === "coverage" ? [{ results: over.coverage || COVERAGE_ROWS }] : []),
   ];
-  return opsBody({ FLOWS_ASK_MODEL: "@cf/zai-org/glm-4.7-flash", FLOWS_ASK_NEURONS: "5500,36400", FLOWS_ASK_FALLBACK_MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", FLOWS_ASK_FALLBACK_NEURONS: "26668,204805", FLOWS_AI_DAILY_CAP_NEURONS: "30000", FLOWS_AI_DAILY_CAP_CALLS: "2500", FLOWS_RT_MODE: "on", FLOWS_RT_AUDIENCE: "members", FLOWS_RT_UPSTREAM: "socket",
+  const body = opsBody({ FLOWS_ASK_MODEL: "@cf/zai-org/glm-4.7-flash", FLOWS_ASK_NEURONS: "5500,36400", FLOWS_ASK_FALLBACK_MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", FLOWS_ASK_FALLBACK_NEURONS: "26668,204805", FLOWS_AI_DAILY_CAP_NEURONS: "30000", FLOWS_AI_DAILY_CAP_CALLS: "2500", FLOWS_RT_MODE: "on", FLOWS_RT_AUDIENCE: "members", FLOWS_RT_UPSTREAM: "socket",
     FLOWS_RT_SOCKET_HOURS: "session", FLOWS_READ_MODE: "on", FLOWS_LIVE_MODE: "actions", FLOWS_OPS: "on", FLOWS_READY: "on", FLOWS_HEALTH: "on", ...(over.env || {}) }, NOW, results, { part, meter: over.meter || null });
+  if (part === "coverage" && body.coverage && over.archive !== false) body.coverage.archive = archiveView(over.archive === undefined ? ARCHIVE_STATE : over.archive);
+  return body;
 }
 
 export const world = () => ({

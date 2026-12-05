@@ -3,7 +3,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { launch } from "./lib/browser.mjs";
 import { COPY_BANNED, LIMITS } from "../shared/ff-contract.js";
-import { mount as mountRaw, SIZES, ROOT, DASH, makeState, makeWire, limitsOf, health, tickerHtml } from "./lib/ff-e-wires-world.mjs";
+import { mount as mountRaw, SIZES, ROOT, DASH, HOUSE_MEASURES, makeState, makeWire, limitsOf, health, tickerHtml } from "./lib/ff-e-wires-world.mjs";
 
 const require = createRequire(import.meta.url);
 const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -233,11 +233,44 @@ const SUITES = {
     eq(await m.page.getAttribute("#ffxWires", "data-filter"), "house", "house: a house deep link opens the House list");
     const fires = await m.page.$eval("#ffxWrDetail .ffx-wr-facts", (dl) => { const i = [...dl.querySelectorAll("dt")].findIndex((d) => d.textContent === "Fires"); return dl.querySelectorAll("dd")[i].textContent; });
     eq(fires, DASH + " under 20 sessions of history", "house: a record too short is a dash with its reason");
+    const factOf = (label) => m.page.$eval("#ffxWrDetail .ffx-wr-facts", (dl, want) => {
+      const i = [...dl.querySelectorAll("dt")].findIndex((d) => d.textContent === want);
+      const dd = i < 0 ? null : dl.querySelectorAll("dd")[i];
+      return dd ? { text: dd.textContent, title: dd.getAttribute("title"), absent: dd.getAttribute("data-ff-absent"), cut: dd.scrollWidth > dd.clientWidth + 1 } : null;
+    }, label);
+    const held = await factOf("Calibration");
+    ok(held && held.text === HOUSE_MEASURES["h-t05"] && held.absent === null && (!held.cut || held.title === held.text), "house: a held wire says it is held and the budget it is held to: " + JSON.stringify(held));
+    eq(await factOf("False alarms a week"), null, "house: a house wire states its calibration, not a figure it does not carry");
+    const chips = await m.page.$$eval("#ffxWrList .ffx-wr-row", (x) => x.map((r) => [r.getAttribute("data-ff-wire"), (r.querySelector("[data-ff-measure]") || {}).textContent || null, (r.querySelector("[data-ff-measure]") || { getAttribute: () => null }).getAttribute("title")]));
+    eq(chips, [["h-t01", null, null], ["h-t05", "Held", HOUSE_MEASURES["h-t05"]], ["h-t02", null, null], ["h-t06", null, null]], "house: the list marks the held wire, with why in its title, and no other");
+    for (const id of ["h-t01", "h-t02", "h-t06"]) {
+      await m.page.click('#ffxWrList [data-ff-wire="' + id + '"]');
+      await m.page.waitForFunction((want) => (document.querySelector("#ffxWrDetail .ffx-wr-dt") || {}).textContent === want, { "h-t01": "Earnings run-up", "h-t02": "Opening confirmed", "h-t06": "Upside skew flip" }[id]);
+      const got = await factOf("Calibration");
+      ok(got && got.text === HOUSE_MEASURES[id] && (got.absent || null) === (id === "h-t06" ? "no_record" : null) && (!got.cut || got.title === got.text), "house: " + id + " states its calibration: " + JSON.stringify(got));
+    }
+    await m.page.click('#ffxWrList [data-ff-wire="h-t05"]');
+    await m.page.waitForFunction(() => (document.querySelector("#ffxWrDetail .ffx-wr-dt") || {}).textContent === "Vol break without a catalyst");
     ok(!(await m.page.$('#ffxWrDetail [data-k="adjust"]')), "house: a house wire offers no edit");
     await m.page.click('#ffxWrDetail [data-k="follow"]');
     await m.page.waitForTimeout(400);
     eq(m.calls.filter((c) => c.method === "POST" && c.path === "/api/ff/house").map((c) => c.body), [{ id: "h-t05", follow: true }], "house: turning it on posts follow");
     await m.ctx.close();
+    for (const [w, h] of [[390, 664], [1024, 660], [1920, 1080]]) {
+      const n = await mount(b, w, h, { search: "?wire=h-t05" });
+      await n.page.waitForSelector('#ffxWrList [data-ff-measure="held"]', { state: "attached" });
+      const g = await n.page.evaluate(() => {
+        const de = document.documentElement;
+        const chip = document.querySelector('#ffxWrList [data-ff-measure="held"]');
+        const row = chip.closest(".ffx-wr-row");
+        const c = chip.getBoundingClientRect();
+        const r = row.getBoundingClientRect();
+        const shown = c.width > 0 && c.height > 0;
+        return { side: de.scrollWidth > innerWidth + 1, page: de.scrollHeight > innerHeight + 1, shown, inside: !shown || (c.right <= r.right + 1 && c.left >= r.left - 1 && c.bottom <= r.bottom + 1), cut: shown && chip.scrollWidth > chip.clientWidth + 1 };
+      });
+      eq([g.side, g.page, g.inside, g.cut], [false, false, true, false], `house ${w}x${h}: the held mark sits whole inside its row and nothing scrolls: ` + JSON.stringify(g));
+      await n.ctx.close();
+    }
   },
 
   async adjust(b) {
@@ -368,7 +401,13 @@ const SUITES = {
 const PLANTS = [
   { name: "arm sent at the limit", suite: "actions", files: () => [plant(WIRES_JS, "    var blocked = house ? null : limitBlock(limits, w);", "    var blocked = null;")] },
   { name: "history renders the current sentence for every version", suite: "listAndDetail", files: () => [plant(WIRES_JS, 'el("span", { class: "ffx-wr-vs", text: v.sentence || DASH + " no sentence stored" })', 'el("span", { class: "ffx-wr-vs", text: (current && current.wire.sentence) || v.sentence })')] },
-  { name: "absent false-alarm rate printed as zero", suite: "listAndDetail", files: () => [plant(WIRES_JS, '    var exp = figureText(w.expWeek, "not measured");', '    var exp = { text: "0", absent: null };')] },
+  { name: "absent false-alarm rate printed as zero", suite: "listAndDetail", files: () => [plant(WIRES_JS, '      var exp = house ? figureText(w.measure, "not measured") : figureText(w.expWeek, "not measured");', '      var exp = { text: "0", absent: null };')] },
+  { name: "a house wire prints the figure it does not carry", suite: "house", files: () => [plant(WIRES_JS, '      var exp = house ? figureText(w.measure, "not measured") : figureText(w.expWeek, "not measured");', '      var exp = figureText(w.expWeek, "not measured");')] },
+  { name: "a house wire's calibration is labelled as a rate", suite: "house", files: () => [plant(WIRES_JS, 'fact(house ? "Calibration" : "False alarms a week", exp.text, exp.absent, house),', 'fact("False alarms a week", exp.text, exp.absent, house),')] },
+  { name: "every house wire is marked held", suite: "house", files: () => [plant(WIRES_JS, 'house && isObj(w.measure) && w.measure.state === "held" ? el(', 'house ? el(')] },
+  { name: "no house wire is marked held", suite: "house", files: () => [plant(WIRES_JS, 'house && isObj(w.measure) && w.measure.state === "held" ? el(', 'false ? el(')] },
+  { name: "the held mark does not say why", suite: "house", files: () => [plant(WIRES_JS, '"data-ff-measure": "held", title: w.measure.text, text: "Held" })', '"data-ff-measure": "held", text: "Held" })')] },
+  { name: "a wire with no record reads as measured", suite: "house", files: () => [plant(WIRES_JS, '        fact(house ? "Calibration" : "False alarms a week", exp.text, exp.absent, house),', '        fact(house ? "Calibration" : "False alarms a week", exp.text, null, house),')] },
   { name: "retire sends pause", suite: "actions", files: () => [plant(WIRES_JS, 'status: k === "pause" ? "paused" : k === "retire" ? "retired" : "armed"', 'status: k === "pause" || k === "retire" ? "paused" : "armed"')] },
   { name: "the list renders every row and never fits", suite: "layout", files: () => [plant(WIRES_JS, "      var r = K ? K.fit.rows(list, { keep: 1 }) : { cut: 0, total: lis.length };", "      var r = { cut: 0, total: lis.length };")] },
   { name: "deep link ignored", suite: "listAndDetail", files: () => [plant(WIRES_JS, '        var wanted = selected || (new URLSearchParams(location.search).get("wire") || "");', '        var wanted = selected;')] },

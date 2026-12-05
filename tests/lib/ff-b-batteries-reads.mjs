@@ -7,10 +7,10 @@ const rawOne = (api, sql, ...args) => {
   return r === undefined ? undefined : { ...r };
 };
 
-const houseWire = async (api, id, { cadence = "nightly", title = "House wire " + id, sentence = "House sentence " + id } = {}) => {
+const houseWire = async (api, id, { cadence = "nightly", title = "House wire " + id, sentence = "House sentence " + id, control = "fact" } = {}) => {
   const body = cadence === "live" ? liveAst({ scope: { kind: "universe" } }) : astOf({ scope: { kind: "universe" } });
   const compiled = await api.world.core.compile({ body, universe: api.world.universe });
-  seedWire(api.world.f, { member: null, id, title, cadence, scopeKind: "universe", control: "fact", astJson: compiled.version.ast_json, astHash: compiled.version.ast_hash, clauseHash: compiled.version.clause_hash, sentence, template: "T" + id.slice(3, 5) });
+  seedWire(api.world.f, { member: null, id, title, cadence, scopeKind: "universe", control, astJson: compiled.version.ast_json, astHash: compiled.version.ast_hash, clauseHash: compiled.version.clause_hash, sentence, template: "T" + id.slice(3, 5) });
 };
 
 const TIME = (day, hh, mm) => Date.parse(day + "T" + String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0") + ":00Z");
@@ -412,6 +412,57 @@ export async function receiptsAndRecords(c, build) {
   c.eq(unknown.status, 404, "house: an unknown house wire is not found");
   const member = await api.call("GET", "/api/ff/house?id=" + w, { user: alice });
   c.eq(member.status, 404, "house: a member wire id is not a house wire");
+
+  const db = api.world.f.db;
+  const measure = async (id) => (await api.call("GET", "/api/ff/house?id=" + id, { user: alice })).body.wire.measure;
+  const record = (budget, placebo, n, reasons) => db.prepare("UPDATE ff_record SET budget = ?, placebo = ?, placebo_n = ?, null_reasons = ? WHERE wire_id = 'h-t04' AND period = 'all'").run(budget, placebo, n, reasons === null ? null : JSON.stringify(reasons));
+  c.eq(await measure("h-t01"), { tested: false, state: "fact", v: "fact", text: "States a condition: no test and no budget" }, "measure: a wire that states a condition has no test and no budget");
+  await houseWire(api, "h-t04", { control: "bh" });
+  c.eq(await measure("h-t04"), { tested: true, state: "none", v: null, text: "—", reason: "no_record", reasonText: "no record yet" }, "measure: a wire with no record has no measured line");
+  const summary = async () => (await api.call("GET", "/api/ff/house", { user: alice })).body;
+  const alone = await summary();
+  c.eq(alone.wires.map((x) => [x.id, x.measure.state]), [["h-t01", "fact"], ["h-t04", "none"]], "measure: the list carries every wire's measured line");
+  c.eq(alone.calibration, { v: null, text: "—", reason: "no_calibration", reasonText: "not measured yet: the nightly run after the next session writes the first figures" }, "calibration: with no tested wire measured or held the summary is a dash with its reason, never 0 of 1");
+  seedRecord(api.world.f, { wire: "h-t04", firings: 1, sessions: 30, budget: 0.277, placebo: 0.2188, placeboN: 480 });
+  c.eq(await measure("h-t04"), { tested: true, state: "inside", v: "inside", text: "Inside its budget: 0.22 a week measured on 480 shuffled sessions · budget 0.28 a week" }, "measure: a measured wire says its shuffled rate, the sessions it was measured on and its budget");
+  c.eq((await summary()).calibration, { v: { tested: 1, inside: 1, held: 0, unmeasured: 0 }, text: "1 of 1 tested house wire inside its false-alarm budget" }, "calibration: one tested wire inside reads in the singular");
+  record(0.277, 3.125, 480, { delivery: "calibration_outside" });
+  c.eq(await measure("h-t04"), { tested: true, state: "held", v: "held", text: "Held, outside its budget: 3.13 a week measured on 480 shuffled sessions · budget 0.28 a week" },
+    "measure: a wire held on its calibration says so with the figures that hold it, even though both figures are present");
+  record(0.31, null, null, { placebo: "few_nights", delivery: "calibration_warming" });
+  c.eq(await measure("h-t04"), { tested: true, state: "held", v: "held", text: "Held until its false-alarm rate has been measured · budget 0.31 a week" }, "measure: a wire not measured yet is held, with the budget it is held to");
+  record(0.2, null, null, { placebo: "no_history", delivery: "record_outside" });
+  c.eq((await measure("h-t04")).text, "Held, its own record is outside its budget · budget 0.2 a week", "measure: a wire held on its own record says so");
+  record(0.2, null, null, { placebo: "no_history", delivery: "something_new" });
+  c.eq((await measure("h-t04")).text, "Held · budget 0.2 a week", "measure: a hold whose reason this build does not know is still said to be held, with its budget");
+  record(0.17, null, null, { placebo: "no_history" });
+  c.eq(await measure("h-t04"), { tested: true, state: "record", v: "record", text: "Inside its budget on its own record · budget 0.17 a week" }, "measure: a wire with nothing to replay that is delivering is inside its budget on its own record, and is not said to be measured");
+  record(null, null, null, { budget: "no_calibration", placebo: "no_calibration" });
+  c.eq(await measure("h-t04"), { tested: true, state: "unmeasured", v: null, text: "—", reason: "no_calibration", reasonText: "no calibration run has covered this wire yet" }, "measure: a tested wire no calibration covered is a dash with its reason, never a zero rate");
+  record(0.2, null, null, { placebo: "few_nights" });
+  c.eq([(await measure("h-t04")).state, (await measure("h-t04")).reason], ["unmeasured", "few_nights"], "measure: a budget with no measurement and no hold is not measured, never inside");
+  record(null, null, null, null);
+  c.eq([(await measure("h-t04")).state, (await measure("h-t04")).reason], ["unmeasured", "no_record"], "measure: a record with no figure and no reason says not measured");
+  record(0.277, 0.2188, 480, null);
+  for (const [id, control, rec] of [
+    ["h-t02", "fact", { firings: 12, sessions: 30 }],
+    ["h-t07a", "bh", { firings: 0, sessions: 4, budget: 0.31, nullReasons: JSON.stringify({ placebo: "few_nights", delivery: "calibration_warming" }) }],
+    ["h-t05", "bh", { firings: 1, sessions: 24, budget: 0.17, nullReasons: JSON.stringify({ placebo: "no_history" }) }],
+    ["h-t08", "bh", { firings: 9, sessions: 30, budget: 0.28, placebo: 1.4, placeboN: 480, nullReasons: JSON.stringify({ delivery: "calibration_outside" }) }],
+    ["h-t06", "bh", { firings: 0, sessions: 2, nullReasons: JSON.stringify({ budget: "no_calibration", placebo: "no_calibration" }) }],
+  ]) {
+    await houseWire(api, id, { control });
+    seedRecord(api.world.f, { wire: id, ...rec });
+  }
+  const many = await summary();
+  c.eq(Object.fromEntries(many.wires.map((x) => [x.id, x.measure.state])), { "h-t01": "fact", "h-t02": "fact", "h-t04": "inside", "h-t05": "record", "h-t06": "unmeasured", "h-t07a": "held", "h-t08": "held" }, "measure: each wire's state on the list");
+  c.eq(many.calibration, { v: { tested: 5, inside: 2, held: 2, unmeasured: 1 }, text: "2 of 5 tested house wires inside their false-alarm budget · 2 held · 1 not measured" },
+    "calibration: tested wires inside their budget (measured or on their own record), held, and not measured; a wire that states a condition is not counted");
+  db.prepare("UPDATE ff_wire SET status = 'retired' WHERE id IN ('h-t04', 'h-t05', 'h-t06', 'h-t07a', 'h-t08')").run();
+  c.eq((await summary()).calibration, { v: null, text: "—", reason: "fact_wire", reasonText: "no house wire here is a tested one" }, "calibration: with no tested wire there is none");
+  db.prepare("UPDATE ff_wire SET status = 'retired' WHERE layer = 'house'").run();
+  const retired = await summary();
+  c.eq([retired.wires.length, retired.calibration.reason], [0, "no_record"], "calibration: with no house wire armed there is none");
 }
 
 export async function absentWithReason(c, build) {

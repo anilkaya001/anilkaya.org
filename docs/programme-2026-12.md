@@ -37,6 +37,7 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | 1 | A1, A2, A3, A8 | `tests/ff-c-eval.mjs`: records, confirmations, bounded reads, telemetry and the state prune over the real tables, each figure recomputed independently, and 47 planted wrong builds that each fail | done, release 2.3.1 |
 | 2 | A5, A6, A7, A10, A11 | `tests/ff-c-legs.mjs` (2,112 checks, 66 planted wrong builds): the columns against independent oracles in each z space, the skew shift, the premium columns, and the calibration leg recomputed independently on seeded worlds. `tests/ff-c-eval.mjs` (287 checks, 75 planted wrong builds): the calibration read, the three holds, the move to version 2. `docs/ff/inventory.md`, "Registry version 2", holds the replay on stored history: the run-up clause 21 firings on 480 shuffled nights against 26.6 expected; the skew wire 7 on the last 36 real nights and 0 on 504 shuffled. | done, release 2.4.0 |
 | 3 | A4 | `tests/ff-b-archive.mjs` (129 checks, 67 planted wrong builds): the slot rules on regular, winter and early-close sessions, a whole session of 78 passes leaving 26 rows that are each the first landing of their quarter hour byte for byte, the closing rows, the status and size rules, the switch, the 120-session prune, the reader, and the Worker's hooks in both live modes | done, release 2.4.1 |
+| 3a | A2, A4, A6 and A10 on the pages | The server writes each house wire's measured line and the list's calibration summary, and the pages print them: `tests/ff-b-routes` (1,587 checks) with `tests/ff-b-mutants-routes` (97 planted wrong builds), `tests/ff-e-digest.mjs` (749 assertions, 28 planted), `tests/ff-e-wires-render.mjs` (161 checks, 30 planted), `tests/ff-e-inbox-render.mjs` (220 checks) with its three plant runs (44 planted), and `tests/flows-status-render.mjs` (325 checks; the archive line in ten states, 11 planted) | done, release 2.5.0 |
 | 4 | B1, B3, B4, B5 | the pipeline simulator and the door suite; a quarantine ring with no regression finding the night after | open |
 | 5 | P1, P2, P3 | a page-level measurement tool with a fixed network and CPU profile, before and after | open |
 | 6 | A9, then `FF_MODE = "on"` | the acceptance suite; a calibration record inside the budget | open |
@@ -61,7 +62,7 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | The skew wire asks for a level change beyond twice the name's own daily noise, five sessions against twenty. | One session's value carries about 2.5 vol points of noise for the median name, so a one-session crossing fired on one carded name in eight. |
 | All nine house wires moved to version 2 at the session of 2026-12-07, including the three whose clauses did not change. | The registry version is part of a wire's stored form, so its pinned hash changes; a quiet period carries over where the clauses are the same. |
 | The Fire page's Start list shows one row per template; the two implied-move house wires share the row "Implied move vs history", which starts from the above form. | The list holds nine 44-pixel rows on a short phone and cannot scroll. The hedge-demand template became available and needed a row; the two implied-move rows differed only in the comparison, which is one tap in the composer. |
-| A hit's evidence names the space its z was taken in. | A reader must be able to tell a z on a log scale from one on raw dollars; the client prints it with the confirmation and held-state display in step 6. |
+| A hit's evidence names the space its z was taken in. | A reader must be able to tell a z on a log scale from one on raw dollars; the Inbox prints it since release 2.5.0. |
 | The local pre-push run no longer narrows silently on a wide change. | `scripts/prepush.mjs` ran 14 suites when the selector answered that the change was too wide for a partial run; it now runs the suites the change reaches, or all of them, and says which. |
 | Gross call and put premium are stored as a thousandth-of-a-decade logarithm. | The other columns keep four digits of the column's largest value, which would lose a $50,000 day beside a $5 billion one; the log form keeps a tenth of a per cent everywhere and adds 2.5 KiB to a history that had 3.9 KiB of room. |
 | The archive keeps the stored strips payload of the first pass in each quarter hour that read the feed, and three closing rows, 29 a session where the contract had planned 28. | The closing strips snapshot is what makes the last block of the session, usually its busiest, measurable; without it the series stops about thirteen minutes before the close. |
@@ -70,6 +71,14 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | 120 sessions are kept, twice what a detector needs to arm. | A placebo needs more history than the null it tests; the cost is about 110 MB. |
 | The archive's reader is built now, with no detector to call it. | The reader is the proof that what is stored can be turned into per-name quarter-hour changes; finding out in sixty sessions that it cannot would cost sixty sessions. |
 | The mount suite refuses a planted wrong build whose text no longer matches the source. | Two of its plants had stopped applying and were being counted as caught, because a build that fails to load fails every check. |
+| A house wire's measured line and the list's calibration summary are written on the server and only printed by the pages. | Three pages show the same judgement; one writer cannot disagree with itself, and the wording is tested once, through the API. |
+| A house wire's detail says Calibration where a member's wire says False alarms a week. | A house wire carries no expected rate of its own; the page was printing a dash whose reason called a tested wire a fact wire. |
+| A held house wire is marked in the House list, and the mark's title is its measured line. | Held is the state a reader must not miss: its hits exist and are not delivered. |
+| The held wording leads with the state and the figures. | The first render cut the figures off in the Digest's record column; the line now wraps to at most three lines and the suite fails a build that cuts it. |
+| The Inbox shows next-day open interest only on a hit on a flagged option window. | For a hit on a name the line could only ever say that it does not apply. |
+| The scale of a z is written first in its baseline, and the baseline wraps only where the panel has room for it and for three receipts. | In a narrow column the end of a cell is what gets cut; and a complete baseline is not worth losing the receipts that say the wire ran. |
+| The Status page prints the archive's span, not a count of sessions held. | A count needs one index seek for each session held; the state read stays a handful of rows, and the page says what the span does and does not count. |
+| The owner's direction of 2026-12-05 (exact G2 curves, glass computed from an optical model, the 2.0 design for the whole of Flows) went to the design workflow as proof obligations: it was stopped twenty minutes into its second pass and resumed with the first pass kept. | It changes every outline and the material, so it comes before more page polish; one workflow with one agent is what the owner asked for. |
 
 ## 4. Open limits
 
@@ -78,8 +87,9 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - The volatility-break wire has no stored history to replay; it is held until its own record has twenty evaluated sessions at version 2, about four weeks.
 - The tested wires are rare by construction: a family test over about 650 names at a 5 per cent false-discovery rate rejects only an extreme z. The run-up clause is true on 1 or 2 name-nights in the last 60 sessions of stored history. Gating the family by a calendar fact before the test (only names with a report due) would be valid and far more sensitive; it is a change to the engine's family rule and is not made here.
 - The replay keeps real events in the history and removes only their order, so it tests the null's tail, not what follows a hit.
-- A hit's confirmation, a house wire's held state and the space of a z are in the API; the pages that show them are part of step 6.
-- The archive's progress is in the owner's `GET /api/flows/ops?part=coverage` and no page prints it yet; the Status page's Coverage tab gets the line with step 6. Until then `DEPLOY.md` 10.7 gives the query.
+- The Status page's archive line gives the span from the first archived session to the last; a session missed inside it is not subtracted there. `DEPLOY.md` 10.7 has the per-session query.
+- The Digest, Wires and Inbox pages were checked in Chromium only. On the shortest phone the Inbox's baseline cell is one line with its whole text in a title, which a touch screen does not show.
+- Exact G2 corners and the optics-derived glass are on the design workflow's branch (pull request 356) and are not on the site yet.
 - The archive holds the roster the live pass reads (127 names on 2026-12-04), not the whole universe, and a slot in which no pass read the feed has no row. It is never backfilled.
 - Other suites that plant wrong builds may share the mount suite's blind spot for a plant that no longer applies; a guard in the shared loader is a change for every such suite and is not made here.
 - Per-route times come from the Worker's invocation logs, whose wall time includes work done after the response. They rank routes; they are not response times.
@@ -91,6 +101,7 @@ cd tests
 node --disable-warning=ExperimentalWarning ff-c-eval.mjs
 node --disable-warning=ExperimentalWarning ff-c-legs.mjs
 node --disable-warning=ExperimentalWarning ff-b-archive.mjs
+node run.mjs --only ff-e-digest,ff-e-wires-render,ff-e-inbox-render,ff-e-inbox-plants-a,ff-e-inbox-plants-b,ff-e-inbox-plants-c,flows-status-render --timeout-scale=3
 node run.mjs --only ff-a-stats,ff-a-grammar,ff-a-engine,ff-c-chain,ff-b-budget,ff-b-routes,ff-b-store,ff-b-mutants-routes,ff-contract,server-ff,flows-d1-budget,flows-positioning,pipeline --timeout-scale=3
 ```
 

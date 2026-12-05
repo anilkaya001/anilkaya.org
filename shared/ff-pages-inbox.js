@@ -68,6 +68,8 @@ export function inboxBody(glyph, { shadow = false } = {}) {
       <p>Your hits and the house wires' hits each keep their own numbered stream. Mark all read moves both to the newest hit this page read.</p>
       <p>A figure Flows did not read is a dash with its reason. It is never read as zero.</p>
       <p>The receipts say whether the wire was evaluated on each session, and why not when it was not.</p>
+      <p>A z marked log scale is taken on the logarithm of the figure, so it counts typical ratios from the usual level and not dollars. A signed log scale keeps the figure's sign.</p>
+      <p>Next-day open interest says whether a flagged option window showed in the next session's open interest. A dash there says the contract was not among the ten changes the feed lists for that name, so nothing is known.</p>
       <p>No price outcome is scored. Times are in TRT with the session label.</p>
       <div class="ffx-ib-dx"><button type="button" class="ffx-ib-link" data-close>Close</button></div>
     </div>
@@ -81,7 +83,7 @@ export const DIGEST_STYLES = Object.freeze(["/assets/css/flows-ff-tokens.css", "
 export const DIGEST_SCRIPTS = Object.freeze(["/assets/js/flows-ff-kernel.js", "/assets/js/flows-ff-client.js", "/assets/js/flows-ff-digest.js"]);
 export const DIGEST_SHADOW_LINE = "Running in shadow: wires are evaluated, hits are not delivered yet. Every hit is held, so the lists stay empty; the receipts lines are real.";
 export const DIGEST_SHADOW_PAST_LINE = "Running in shadow: wires are evaluated, hits are not delivered now. The hits listed here were delivered before shadow began; the receipts lines are real.";
-export const DIGEST_CALIBRATION_LINE = ABSENT_MARK + " not released: no wire has a calibration figure yet.";
+export const DIGEST_CALIBRATION_READING = ABSENT_MARK + " reading the calibration";
 export const DIGEST_COLUMNS = Object.freeze([
   Object.freeze({ id: "house", title: "House", quadrants: Object.freeze(["house-nightly", "house-live"]) }),
   Object.freeze({ id: "yours", title: "Yours", quadrants: Object.freeze(["yours-nightly", "yours-live"]) }),
@@ -124,7 +126,7 @@ export function digestBody(glyph, { shadow = false } = {}) {
       </section>`).join("")}
       <section class="ffx-panel ffx-dig-col ffx-dig-rec" id="ffxDigRecord" data-col="record" role="tabpanel" aria-labelledby="ffxDigRecT">
         <header class="ffx-ph"><h2 id="ffxDigRecT">Record so far</h2><span class="ffx-ph-n" id="ffxDigRecN"></span><button type="button" class="ffx-dig-all" id="ffxDigRecAll" data-k="all" data-list="record" hidden>Show all</button></header>
-        <p class="ffx-dig-cal" id="ffxDigCal" data-ff-absent="not_released">${DIGEST_CALIBRATION_LINE}</p>
+        <p class="ffx-dig-cal" id="ffxDigCal" data-ff-absent="reading">${DIGEST_CALIBRATION_READING}</p>
         <ul class="ffx-dig-list ffx-dig-recs" id="ffxDigRecs" aria-busy="true"><li class="ffx-dig-wait" data-ff-absent="reading">${ABSENT_MARK} reading the house wires</li></ul>
         <div class="ffx-dig-hy" id="ffxDigHy" hidden><div class="ffx-dig-hyh"><h3>Silent wires of yours</h3><button type="button" class="ffx-dig-all" id="ffxDigHyAll" data-k="all" data-list="silent" hidden>Show all</button></div><ul class="ffx-dig-list" id="ffxDigHyList"></ul></div>
         <p class="ffx-foot">Firings are counted on the wire's current version. No price outcome is scored.</p>
@@ -143,6 +145,8 @@ export function digestBody(glyph, { shadow = false } = {}) {
       <p>Each quadrant ends with its receipts line: how many armed wires were evaluated for the session, and why any were not.</p>
       <p>It is computed when you open it, with no model. A wire with more than three hits in the session is grouped.</p>
       <p>The record counts firings over sessions for every house wire, whether or not you follow it. A figure Flows has not measured is a dash with its reason, never zero.</p>
+      <p>A tested house wire has a false-alarm budget. Each night it is replayed on the stored history with its sessions shuffled, which keeps the figures and removes the events' timing. The line under a wire says how often it fired there, against that budget.</p>
+      <p>A tested wire outside its budget, or not measured yet, is held: its hits are stored and not delivered. A wire that states a condition has no test and no budget.</p>
       <p>No price outcome is scored anywhere. Times are in TRT.</p>
       <div class="ffx-dig-dx"><button type="button" class="ffx-dig-btn" data-close>Close</button></div>
     </div>
@@ -215,6 +219,7 @@ export function wiresBody(glyph, { shadow = false, v = (p) => p, data = "" } = {
       <p>Pause stops a wire from being read and keeps it. Arm puts it back. Retire takes it out of use; a retired wire can be restored.</p>
       <p>Adjust saves a new version. An armed version is never changed, so an old hit keeps the sentence it was written under.</p>
       <p>A house wire is written by Flows. You can turn it off or on, never edit it.</p>
+      <p>A tested house wire states its calibration: how often it fired on shuffled past sessions, against its false-alarm budget. Outside that budget, or not measured yet, it is held: its hits are stored and not delivered.</p>
       <p>A figure Flows did not read is a dash with its reason. Times are in TRT.</p>
       <div class="ffx-dx"><button type="button" class="ffx-link" data-close>Close</button></div>
     </div>

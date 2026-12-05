@@ -5,6 +5,8 @@
 
   var DASH = "—";
   var OP_TEXT = Object.freeze({ ">=": "≥", "<=": "≤", "==": "=" });
+  var SPACE_TEXT = Object.freeze({ log: "log scale", slog: "signed log scale" });
+  var SPACE_NOTE = "On a log scale a z counts typical ratios, not dollars.";
   var F = UI.F || {};
 
   function finite(v) { return typeof v === "number" && isFinite(v); }
@@ -47,6 +49,7 @@
         threshold: value(c.x, c.unit),
         ok: c.ok !== false,
         floored: c.floored === true,
+        space: Object.prototype.hasOwnProperty.call(SPACE_TEXT, c.space) ? c.space : null,
         baseline: n === null ? null : n + "/" + (typeof c.window === "number" ? c.window : 20) + " sessions",
       };
     });
@@ -83,7 +86,7 @@
     ])]));
     var body = el("tbody");
     list.forEach(function (r) {
-      var base = r.baseline === null ? DASH : r.baseline + (r.floored ? " · denominator floored" : "");
+      var base = r.baseline === null ? DASH : (r.space ? SPACE_TEXT[r.space] + " · " : "") + r.baseline + (r.floored ? " · denominator floored" : "");
       var tr = el("tr", { "data-m": r.m }, [
         el("th", { scope: "row", class: "ffx-ib-ev-l", title: r.label, text: r.label }),
         cell("td", r.value, "missing"),
@@ -95,6 +98,7 @@
     table.appendChild(body);
     host.appendChild(table);
     var notes = [];
+    if (list.some(function (r) { return r.space !== null && r.baseline !== null; })) notes.push(SPACE_NOTE);
     if (e.bh && typeof e.bh === "object") notes.push("Tested against the false-alarm control of its scope (q " + F.px(Number(e.bh.q), 2) + ").");
     if (Array.isArray(e.sources) && e.sources.length) {
       notes.push("Read from " + e.sources.map(function (s) { return String(s.key) + (s.session ? " (" + s.session + " session)" : ""); }).join(", ") + ".");
