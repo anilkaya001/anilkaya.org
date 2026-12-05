@@ -790,7 +790,18 @@ for (const name of Object.keys(CEILING_KIB)) {
       const hits = [...src.matchAll(LOADERS)];
       if (hits.length) found[n] = { count: hits.length, at: hits.map((x) => x.index) };
     }
-    eq(Object.keys(found).sort().join(", "), "flows-dock.js, flows-ui.js", "ONE LOADER: a script element or a dynamic import is created only by the dock and by FlowsUI.defer");
+    eq(Object.keys(found).sort().join(", "), "flows-dock.js, flows-snow.js, flows-ui.js", "ONE LOADER: a script element or a dynamic import is created only by the dock and by FlowsUI.defer; the one worker, the snow scene's, is started by its own boot script from the versioned URL the server wrote on the canvas");
+    eq(found["flows-snow.js"].count, 1, "the snow boot starts one worker");
+    ok(/w = new Worker\(c\.dataset\.src\);/.test(readFileSync(new URL("flows-snow.js", assetDir), "utf8")), "from the canvas's data-src and from nowhere else");
+    {
+      const SNOW_SCENE = { boot: 9231, bootGzip: 3495, worker: 27948, workerGzip: 8840, slack: 1024, why: "the winter scene of design 2: a deferred boot script that never draws and a worker that holds the whole scene. Neither is on a route this ledger weighs, because the design shell is applied after the page function; they are weighed here so a file that grows is still a decision" };
+      for (const [file, raw, gz] of [["flows-snow.js", SNOW_SCENE.boot, SNOW_SCENE.bootGzip], ["flows-snow-worker.js", SNOW_SCENE.worker, SNOW_SCENE.workerGzip]]) {
+        const bytes = statSync(new URL(file, assetDir)).size, zipped = gzipOf("/assets/js/" + file);
+        ok(bytes <= raw + SNOW_SCENE.slack && bytes >= raw - 3 * SNOW_SCENE.slack, `${file} is ${bytes} B raw, within 1 KiB over and 3 KiB under its stated ${raw} B`);
+        ok(zipped <= gz + SNOW_SCENE.slack / 2, `${file} is ${zipped} B gzip against its stated ${gz} B`);
+      }
+      console.log(`  snow scene, design 2 only: boot ${statSync(new URL("flows-snow.js", assetDir)).size} B, worker ${statSync(new URL("flows-snow-worker.js", assetDir)).size} B, loaded after the load event`);
+    }
     eq(found["flows-dock.js"].count, 1, "the dock creates one script element");
     eq(found["flows-ui.js"].count, 1, "and flows-ui.js creates one, shared by FlowsUI.defer and the FlowsUI.link stub");
     const ui = read("/assets/js/flows-ui.js");
