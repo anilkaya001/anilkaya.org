@@ -647,7 +647,7 @@ try {
   const aapl = (extra) => [{ t: "MSFT", sig: 0.01, f2: 3, f3: 1, ed: 30 }, { t: "AAPL", sig: 0.0123, f2: 11, f3: 5, ed: null, ...extra }];
   await scenario("the report reacted on the nightly's own session", { entries: aapl({ rd: 0 }) }, (got) => {
     eq(got.reportState, "reacted", "a name whose report moved the nightly's session is marked as having reacted");
-    ok(/Reacting today/.test(got.all) && /The move over the sessions since the report carries the report/.test(got.all), "the tag and the caution are printed");
+    ok(/Reacting today/.test(got.all) && /The move since the report carries the report\./.test(got.all), "the tag and the caution are printed");
     ok(!/Event-contaminated/.test(got.all), "and it is not called event-contaminated, which is for a report still ahead");
     eq(got.rows.length, 4, "the ladder is untouched");
   });

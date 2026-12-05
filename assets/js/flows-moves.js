@@ -216,8 +216,16 @@
     return { t, chg, total: tenthsOf(chg), market, peers, peerWhy, parts };
   }
 
+  function closesOf(card) {
+    const P = card && card.panels && typeof card.panels === "object" ? card.panels : {};
+    const pick = (rows, day, close) => rows.filter((r) => r && typeof day(r) === "string" && num(close(r)) !== null).map((r) => [day(r), close(r)]).slice(-21);
+    const bars = P.context && Array.isArray(P.context.candles) ? pick(P.context.candles.filter(Array.isArray), (k) => k[0], (k) => k[4]) : [];
+    if (bars.length >= 2) return bars;
+    return P.scoreOverlay && Array.isArray(P.scoreOverlay.rows) ? pick(P.scoreOverlay.rows, (r) => r.d, (r) => r.close) : [];
+  }
+
   if (typeof document === "undefined") {
-    globalThis.__MovesTest = Object.freeze({ rarityParts, sigRun, SIG_Q, ivDays, signed, domainOf, radiusOf, markerPath, TRI, peerParts, sectorStats, shareText });
+    globalThis.__MovesTest = Object.freeze({ rarityParts, sigRun, SIG_Q, ivDays, signed, domainOf, radiusOf, markerPath, TRI, peerParts, sectorStats, shareText, closesOf });
     return;
   }
 
@@ -545,8 +553,7 @@
     const track = c.panels.premiumTrack && Array.isArray(c.panels.premiumTrack.rows) ? c.panels.premiumTrack.rows : [];
     let last = null;
     for (const r of track) if (r && num(r.p) !== null) last = r;
-    const overlay = c.panels.scoreOverlay && Array.isArray(c.panels.scoreOverlay.rows) ? c.panels.scoreOverlay.rows : [];
-    const closes = overlay.filter((r) => r && typeof r.d === "string" && num(r.close) !== null).map((r) => [r.d, r.close]).slice(-21);
+    const closes = closesOf(c);
     const cap1 = (s) => (typeof s === "string" && s ? s[0].toUpperCase() + s.slice(1) : null);
     return {
       conviction: num(c.conviction),
