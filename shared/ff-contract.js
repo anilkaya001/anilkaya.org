@@ -499,7 +499,10 @@ export const BUDGET = deepFreeze({
   runLeaseMs: 120000,
   runAttemptsMax: 6,
   runRetention: 14,
-  archive: { table: "ff_arch", switch: "channel:archive", rowsPerSession: 28, bytesPerRowMax: 131072 },
+  archive: {
+    table: "ff_arch", switch: "channel:archive", slotMinutes: 15, slotsPerSession: 26, closeRows: 3, rowsPerSession: 29, bytesPerRowMax: 131072,
+    sessionsKept: 120, armAfterSessions: 60, closeAfterMin: 30, closeWindowMin: 180,
+  },
   worstHitBytesPerSession: 2457600,
 });
 
@@ -561,7 +564,7 @@ export const LANES = deepFreeze({
     name: "store and API",
     files: [
       "server/ff-store.js", "server/ff-eval.js", "server/ff-health.js", "server/ff-preview.js", "server/ff-records.js", "server/ff-digest.js",
-      "server/ff-export.js", "server/routes/flows-ff.js", "tests/lib/d1-budget-ff.mjs",
+      "server/ff-export.js", "server/routes/flows-ff.js", "shared/ff-archive.js", "tests/lib/d1-budget-ff.mjs",
     ],
     prefix: "ff-b-",
     order: 2,

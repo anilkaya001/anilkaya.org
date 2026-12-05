@@ -9,7 +9,7 @@ import { NAMES, SECTORS, anomalyAst, astOf, liveAst, metricsPayload, seedRun, un
 import {
   FF_ON, HOST, INGEST_TOKEN, LIVE_TOKEN, MEMBER, MEMBER_2, ffSql, fire, liveAlerts, loadWorker, mountEnv, pinClock, quiet, send, store, windowRow,
 } from "./lib/ff-u-mount.mjs";
-import { loadMutated } from "./truth/mutants.mjs";
+import { applyTransforms, loadMutated } from "./truth/mutants.mjs";
 import { absent, count, expect, moduleSource, slice, workerSource } from "./lib/source-scan.mjs";
 
 const LOOP = "http://127.0.0.1";
@@ -90,14 +90,15 @@ const GROUPS = {
       const firstReads = alertReads;
       const from = f.trips.length;
       await tick(scheduledTime);
-      R.eq("native", [alertReads, ffSql(f, from)], [firstReads, []], "a duplicate slot spends no Tier 2 feed read and starts no evaluation");
+      R.eq("native", [alertReads, ffSql(f, from)], [firstReads, []], "a duplicate slot spends no Tier 2 feed read, starts no evaluation and archives nothing");
       const later = scheduledTime + 300000;
       clock.set(later);
       f.db.prepare("UPDATE flows_live SET read_at = ? WHERE id = 'live:alerts'").run(later + 60000);
       const second = f.trips.length;
       await tick(later);
       R.ok("native", alertReads > firstReads, "the next five-minute slot did run a fresh feed pass");
-      R.eq("native", ffSql(f, second), [], "an alerts write older than the held read starts no evaluation");
+      R.eq("native", ffSql(f, second).filter((sql) => !/^INSERT OR IGNORE INTO ff_arch /.test(sql)), [], "an alerts write older than the held read starts no evaluation");
+      R.eq("native", ffSql(f, second).filter((sql) => /ff_arch/.test(sql)).length, 1, "the pass that did run asks the archive once for its quarter hour");
     } finally {
       globalThis.fetch = originalFetch;
       f.db.close();
@@ -353,7 +354,7 @@ const GROUPS = {
     const worker = await load();
     const ffTrips = (f, from) => f.trips.slice(from).filter((t) => t.sqls.some((sql) => /\bff_[a-z_]+/.test(sql)));
     const runs = (f) => rows(f, "SELECT id, status, attempts FROM ff_run ORDER BY id");
-    const readOnly = (f, from) => ffTrips(f, from).every((t) => t.sqls.every((sql) => /^SELECT/.test(sql)));
+    const readOnly = (f, from) => ffTrips(f, from).every((t) => t.sqls.every((sql) => /^SELECT/.test(sql) || /^INSERT OR IGNORE INTO ff_arch /.test(sql)));
     {
       clock.set(MON_RTH);
       const { f, env } = world({ metricsSession: FRIDAY });
@@ -405,7 +406,8 @@ const GROUPS = {
       const spentFrom = spent.f.trips.length;
       await fire(worker, spent.env, clock.at);
       R.eq("housekeeping", runs(spent.f), [{ id: "nightly:" + MONDAY, status: "failed", attempts: 3 }], "and not past its third attempt");
-      R.eq("housekeeping", readOnly(spent.f, spentFrom), true, "nor is a claim sent for it: the firing only reads the run table");
+      R.eq("housekeeping", readOnly(spent.f, spentFrom), true, "nor is a claim sent for it: the firing only reads the run table and asks the archive for its closing rows");
+      R.eq("housekeeping", ffTrips(spent.f, spentFrom).flatMap((t) => t.sqls).filter((sql) => /ff_run/.test(sql)).every((sql) => /^SELECT/.test(sql)), true, "no statement of it writes a run row");
       const leased = world();
       leased.f.db.prepare("INSERT INTO ff_run (id, kind, session, slot, status, attempts, lease_until, started_at) VALUES (?, 'nightly', ?, 'n', 'running', 1, ?, ?)").run("nightly:" + MONDAY, MONDAY, clock.at + 60000, clock.at - 1000);
       const leasedFrom = leased.f.trips.length;
@@ -544,7 +546,7 @@ const MUTANTS = [
   { name: "the live tick is awaited before the write is answered", group: "live", target: "worker.js",
     transforms: [["      ffAfterLive(request, env, url, response, ctx);\n", "      if (url.searchParams.get(\"key\") === \"live:alerts\" && request.method === \"POST\" && response.status === 200 && ffMode(env) !== \"off\") await ffLiveTick(env, Date.now());\n"]] },
   { name: "a live tick starts behind every live key", group: "live", target: "worker.js",
-    transforms: [["if (url.searchParams.get(\"key\") === \"live:alerts\") ffAfterAlerts(env, ctx, url.pathname);", "ffAfterAlerts(env, ctx, url.pathname);"]] },
+    transforms: [["  if (key === \"live:alerts\") ffAfterAlerts(env, ctx, url.pathname);", "  ffAfterAlerts(env, ctx, url.pathname);"]] },
   { name: "a refused live write starts an evaluation", group: "live", target: "worker.js",
     transforms: [["if (url.pathname !== \"/api/flows/ingest\" || request.method !== \"POST\" || response.status !== 200) return;", "if (url.pathname !== \"/api/flows/ingest\" || request.method !== \"POST\") return;"]] },
   { name: "the live record is read without its session day", group: "live", target: "worker.js",
@@ -566,7 +568,7 @@ const MUTANTS = [
   { name: "the gap check is dropped", group: "housekeeping", target: "worker.js",
     transforms: [["const gap = await FF_EVAL.gap(env, { at });", "const gap = { status: \"none\" };"]] },
   { name: "run rows are pruned on every firing", group: "housekeeping", target: "worker.js",
-    transforms: [["if (FLOWS_LIVE.pruneDue(at)) await FF_STORE.pruneRuns(", "await FF_STORE.pruneRuns("]] },
+    transforms: [["  if (FLOWS_LIVE.pruneDue(at)) {\n    await FF_STORE.pruneRuns(", "  {\n    await FF_STORE.pruneRuns("]] },
   { name: "run rows are kept seven days", group: "housekeeping", target: "worker.js",
     transforms: [["shiftDay(easternDay(at), -FF_BUDGET.runRetention)", "shiftDay(easternDay(at), -7)"]] },
   { name: "housekeeping runs with the switch off", group: "switches", target: "worker.js",
@@ -586,7 +588,7 @@ const MUTANTS = [
   { name: "the family of a tested wire has no size", group: "compile", target: "worker.js",
     transforms: [["universe: universe.symbols, sectors: universe.sectors, universeSize: universe.symbols.size, now,", "universe: universe.symbols, sectors: universe.sectors, universeSize: 1, now,"]] },
   { name: "a preview lists only the names that hold", group: "preview", target: "worker.js",
-    transforms: [["    return wire.scope.symbols.map((symbol) => {\n      if (held.has(symbol)) return held.get(symbol);", "    return wire.scope.symbols.filter((symbol) => held.has(symbol)).map((symbol) => {\n      if (held.has(symbol)) return held.get(symbol);"]] },
+    transforms: [["  return wire.scope.symbols.map((symbol) => {\n    if (held.has(symbol)) return held.get(symbol);", "  return wire.scope.symbols.filter((symbol) => held.has(symbol)).map((symbol) => {\n    if (held.has(symbol)) return held.get(symbol);"]] },
   { name: "an absent figure previews as not holding", group: "preview", target: "worker.js",
     transforms: [["return { subject: \"n:\" + symbol, symbol, verdict: \"unknown\", reason: Object.keys(one.reasons)[0] || lost, clauses: [] };", "return { subject: \"n:\" + symbol, symbol, verdict: \"false\", reason: null, clauses: [] };"]] },
   { name: "a nightly window wire previews as nothing holding", group: "preview", target: "worker.js",
@@ -629,9 +631,17 @@ try {
     out.push(`server-ff: ${real.checks} checks hold on the real Worker`);
     const survivors = [];
     let planted = 0;
+    let killed = 0;
     for (const m of MUTANTS) {
       if (m.pending) continue;
       planted++;
+      try {
+        applyTransforms(moduleSource(m.target), m.transforms, m.target);
+      } catch (error) {
+        out.push("  planted build no longer applies: " + m.name + ": " + (error && error.message));
+        exit = 1;
+        continue;
+      }
       let caught = false;
       try {
         const r = await runGroups(mutantLoad(m), [m.group], clock, log);
@@ -641,13 +651,14 @@ try {
         exit = 1;
         continue;
       }
-      if (!caught) survivors.push(m.name);
+      if (caught) killed++;
+      else survivors.push(m.name);
     }
     if (survivors.length) {
       for (const s of survivors) out.push("  SURVIVED " + s);
       exit = 1;
     }
-    out.push(`server-ff: ${planted - survivors.length} of ${planted} planted wrong builds of the mount fail`);
+    out.push(`server-ff: ${killed} of ${planted} planted wrong builds of the mount fail`);
   }
 } finally {
   clock.restore();
