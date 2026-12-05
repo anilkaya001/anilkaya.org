@@ -1,0 +1,40 @@
+name: flows-rebuild
+
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: "The derived payload to rebuild from the stored cards, with no read of the feed"
+        type: choice
+        options:
+          - relations
+        default: relations
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flows-rebuild
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+
+      - name: Rebuild the payload from the store
+        env:
+          FLOWS_INGEST_TOKEN: ${{ secrets.FLOWS_INGEST_TOKEN }}
+          FLOWS_INGEST_URL: ${{ secrets.FLOWS_INGEST_URL }}
+          PRODUCT: ${{ inputs.product }}
+        run: node scripts/flows-rebuild.mjs "$PRODUCT"
