@@ -1537,6 +1537,16 @@ runs those suites alone, `--bail` stops at the first failure as the old
 chain did, and `--timeout-scale=x` multiplies every timeout on a slow
 machine (a timeout past `setTimeout`'s 2^31-1 ms is held there, so a very
 large scale switches timeouts off rather than firing them at once).
+`--jobs n` (1 to 8; CI passes 2 to every shard) runs up to n suites side by
+side: the ordinary suites share the lanes in name order, and the suites that
+boot workerd (class `W`) or carry `timing` run afterwards, one at a time, so a
+port, a CPU budget or a wall-clock gate never shares the machine. A suite's
+output is held and printed whole when it finishes, the table stays in name
+order, every limit is one and a half times as long (`PARALLEL_TIMEOUT_FACTOR`),
+the slow-suite warning is not printed, and a signal stops every running suite.
+The suites of one invocation share one dry-run emit; `nightlyEmit()` takes a
+lock beside the directory before it builds, so two suites that start together
+build it once.
 `--group fast|shard` runs one group, in manifest order. `--shard i/n` runs
 the i-th of n shards of the `shard` group. At the CI count (12, `CI_SHARDS` in
 `run.mjs`) a suite goes to the shard its own file pins; a suite with no valid
