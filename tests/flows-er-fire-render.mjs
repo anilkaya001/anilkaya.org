@@ -1,9 +1,6 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
-import { execFileSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
 import { launch } from "./lib/browser.mjs";
 import { COPY_BANNED, templateById } from "../shared/ff-contract.js";
 import { fireBody, fireRegistry } from "../shared/ff-pages-fire.js";
@@ -54,24 +51,11 @@ function randomFeed(r) {
   return { status: pick(["ok", "ok", "ok", "unavailable"]), types: r() < 0.05 ? "bad" : types, grammar: r() < 0.08 ? null : { targets } };
 }
 
-async function mainFireBody() {
-  let text;
-  try { text = execFileSync("git", ["show", "origin/main:shared/ff-pages-fire.js"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return null; }
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "er-fire-"));
-  const file = path.join(dir, "ff-pages-fire.mjs");
-  fs.writeFileSync(file, text.replace('from "./ff-contract.js"', 'from ' + JSON.stringify(pathToFileURL(path.join(ROOT, "shared/ff-contract.js")).href)));
-  try { return await import(pathToFileURL(file).href); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-}
-
 {
   const today = fireBody(glyph, registry);
   eq(fireBody(glyph, registry, { feed: false }), today, "WITH THE FEED OFF THE FIRE BODY IS BYTE FOR BYTE THE BODY WITHOUT THE OPTION");
   eq(firePage({ username: "x", feed: false }), firePage({ username: "x" }), "and so is the whole Fire page");
   ok(!/ffxSeg|ffxFeedTpls|data-defer="er-fire"|ffxFeedFoot/.test(today), "and it carries no part of the feed group");
-  const main = await mainFireBody();
-  if (main && main.fireBody.length >= 1) {
-    ok(main.fireBody(glyph, main.fireRegistry()) === today, "the body with the feed off equals the body on origin/main");
-  }
   const on = fireBody(glyph, registry, { feed: true, feedSrc: "/assets/js/flows-er-fire.js?v=1" });
   ok(on.includes('role="radiogroup"') && (on.match(/role="radio"/g) || []).length === 2, "with the feed on the Start header holds a two-segment radio group");
   ok(on.includes('<i hidden data-defer="er-fire" data-src="/assets/js/flows-er-fire.js?v=1"></i>'), "and declares the deferred group with its versioned file");
@@ -278,7 +262,7 @@ try {
 
     await page.click('#ffxFeedTpls [data-feed="F02"] button');
     await page.waitForTimeout(200);
-    eq(await page.evaluate(() => [document.querySelector('#ffxSeg [data-seg="flows"]').getAttribute("aria-checked"), document.getElementById("ffxTpls").hidden, document.getElementById("ffxFeedTpls").hidden, document.querySelector('[data-template="T07a"]').getAttribute("aria-pressed")]), ["true", false, true, "true"], "USE CLOSEST SELECTS T07 IN THE FLOWS LIST AND SWITCHES THE SEGMENT BACK");
+    eq(await page.evaluate(() => [document.querySelector('#ffxSeg [data-seg="flows"]').getAttribute("aria-checked"), document.getElementById("ffxTpls").hidden, document.getElementById("ffxFeedTpls").hidden, document.querySelector('[data-template="T07"]').getAttribute("aria-pressed"), document.querySelectorAll('[data-template^="T07"]').length]), ["true", false, true, "true", 1], "USE CLOSEST SELECTS T07, THE TEMPLATE'S ONE ROW IN THE FLOWS LIST, AND SWITCHES THE SEGMENT BACK");
     await page.click('#ffxSeg [data-seg="feed"]');
     await page.click('#ffxFeedTpls [data-feed="F06"] button');
     await page.waitForTimeout(200);

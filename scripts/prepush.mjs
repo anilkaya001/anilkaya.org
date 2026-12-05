@@ -31,15 +31,15 @@ const known = new Set(fs.readdirSync(path.join(TESTS, "suites")).map((f) => f.re
 const picked = new Set(ALWAYS);
 for (const file of changed) for (const [re, suites] of RULES) if (re.test(file)) suites.forEach((s) => picked.add(s));
 
-const ask = (...extra) => execFileSync("node", ["run.mjs", "--affected", base, "--affected-list", ...extra], { cwd: TESTS, encoding: "utf8" }).trim();
+const selection = (...extra) => execFileSync("node", ["run.mjs", "--affected", base, "--affected-list", ...extra], { cwd: TESTS, encoding: "utf8" }).trim();
 const listed = (out) => out.split("\n").slice(1).join(" ").split(/[\s,]+/).filter(Boolean);
 let affected = [];
 let why = "";
 try {
-  const out = ask();
+  const out = selection();
   if (out.startsWith("partial:")) affected = listed(out);
   else {
-    const reach = ask("--affected-reach");
+    const reach = selection("--affected-reach");
     if (reach.startsWith("partial:")) {
       affected = listed(reach);
       why = `wide change (${out.replace(/^full:\s*/, "")}): running the ${affected.length} suites it reaches`;
