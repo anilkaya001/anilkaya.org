@@ -11,7 +11,7 @@ import {
   CI_SHARDS, SHARD_BALANCE, SUITES_DIR, shardBalance, shardLoad, formatSuite,
 } from "./run.mjs";
 import { checkQuarantine, readQuarantine, recordedFor, dayMs, MAX_QUARANTINE_DAYS } from "./lib/quarantine.mjs";
-import { retryAllowed } from "./run.mjs";
+import { retryAllowed, runsAlone } from "./run.mjs";
 import { checkRegistry, syncRegistry, readRegistry, globMatches, scanSuite, trackedFiles, scriptFiles, ROOT as REPO } from "./lib/suite-registry.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -996,4 +996,117 @@ setInterval(() => {}, 1000);\n`);
   rmSync(path.join(q, "quarantine.json"));
 }
 
-console.log(`✓ run: ${checks} assertions — every registered suite attempted after a failure and after a hang, the hang and its children killed at the manifest's timeout, exit 1 on any failure and 0 only when all pass, one summary row per suite appended to the step summary with the last 40 lines of each failure inside a bounded summary, --bail and --only, an empty selection and a test:* script with no file in tests/suites/ refused before anything runs, a suite file that names another suite, carries two commands or pins a shard that does not exist refused, a suite whose output outlives it ended at its timeout, a child left in a suite's group killed when the suite exits or closes, a character split across a pipe chunk decoded whole, a timeout past setTimeout's range capped rather than fired at once, every shard-group suite pinning its own shard, the six CI shards equal to those pins and balanced within 1.3 times, --repin rewriting the pins, two branches that each add a suite merging without a conflict, and, with the fast job, every suite exactly once for one to eight shards, --shard, --group and --needs-browser on a hand-worked fixture, and SIGINT, SIGTERM or SIGHUP passed to the running suite with a partial summary written, a repeat within ${REPEAT_WINDOW_MS} ms not escalated and a later one escalated to SIGKILL`);
+{
+  const fx5 = path.join(scratch, "fx5");
+  mkdirSync(fx5);
+  const put5 = (name, body) => writeFileSync(path.join(fx5, name), body);
+  const span = (name, ms, extra = "") => put5(`${name}.mjs`, `import { appendFileSync } from "node:fs";
+const log = ${JSON.stringify(mark("spans.log"))};
+appendFileSync(log, "${name} start " + Date.now() + "\\n");
+${extra}
+await new Promise((r) => setTimeout(r, ${ms}));
+appendFileSync(log, "${name} end " + Date.now() + "\\n");
+console.log("✓ ${name}: 1 assertions");
+`);
+  span("p1", 1400);
+  span("p2", 1400);
+  span("p3", 1400);
+  span("solo", 500);
+  span("wk", 500);
+  span("chat", 900, `for (let i = 1; i <= 120; i++) { console.log("chat line " + i); if (i % 30 === 0) await new Promise((r) => setTimeout(r, 150)); }`);
+  span("slow", 2500);
+  put5("bad.mjs", `import { appendFileSync } from "node:fs"; appendFileSync(${JSON.stringify(mark("spans.log"))}, "bad start " + Date.now() + "\\nbad end " + Date.now() + "\\n"); console.error("bad: the deliberate failure"); process.exit(1);\n`);
+  put5("package.json", JSON.stringify({ name: "fixture5", private: true, type: "module", scripts: { test: "node run.mjs" } }, null, 2));
+  const suite5 = (name, extra = {}) => ({ name, class: "N", medianS: 1, command: `node ${name}.mjs`, ...extra });
+  const all5 = [suite5("p1"), suite5("solo", { timing: true }), suite5("p2"), suite5("wk", { class: "W" }), suite5("chat"), suite5("p3", { class: "C" })];
+  writeSuites(fx5, all5);
+  const spans = () => {
+    const out = {};
+    for (const line of readFileSync(mark("spans.log"), "utf8").split("\n").filter(Boolean)) {
+      const [name, edge, at] = line.split(" ");
+      (out[name] ||= {})[edge] = Number(at);
+    }
+    return out;
+  };
+  const overlap = (a, b) => a.start < b.end && b.start < a.end;
+  const reset = () => rmSync(mark("spans.log"), { force: true });
+
+  reset();
+  const serial = run([], { dir: fx5 });
+  eq(serial.status, 0, `the fixture passes one suite at a time (${serial.stderr.slice(-200)})`);
+  const s1 = spans();
+  ok(!overlap(s1.p1, s1.p2) && !overlap(s1.p2, s1.p3) && !overlap(s1.p1, s1.chat), "WITHOUT --jobs no two suites overlap");
+
+  reset();
+  const summary = path.join(scratch, "summary-jobs.md");
+  const side = run(["--jobs", "4"], { dir: fx5, summary });
+  eq(side.status, 0, `--jobs 4 passes (${side.stderr.slice(-300)})`);
+  const s3 = spans();
+  ok(overlap(s3.p1, s3.p2) && overlap(s3.p2, s3.p3) && overlap(s3.p1, s3.p3) && overlap(s3.p1, s3.chat), "WITH --jobs 4 the four ordinary suites run side by side");
+  for (const lone of ["solo", "wk"]) for (const other of ["p1", "p2", "p3", "chat", lone === "solo" ? "wk" : "solo"]) ok(!overlap(s3[lone], s3[other]), `${lone} (${lone === "solo" ? "tagged timing" : "a workerd suite"}) overlaps no other suite: ${other}`);
+  ok(Math.max(s3.p1.end, s3.p2.end, s3.p3.end, s3.chat.end) <= Math.min(s3.solo.start, s3.wk.start), "the suites that run alone start after every side-by-side suite has finished");
+  deep(tableRows(readFileSync(summary, "utf8")).map((l) => /`([\w-]+)`/.exec(l)[1]), all5.map((x) => x.name).sort(), "the table keeps the manifest's name order whatever finished first");
+  const lines = side.stdout.split("\n");
+  const first = lines.findIndex((l) => l === "chat line 1"), last = lines.findIndex((l) => l === "chat line 120");
+  ok(first > 0 && last === first + 119 && lines.slice(first, last + 1).every((l, i) => l === `chat line ${i + 1}`), "a suite's output is printed whole when it finishes, never interleaved with another's");
+  ok(side.ms < serial.ms - 1200, `and the run is shorter: ${side.ms} ms against ${serial.ms} ms one at a time`);
+
+  writeSuites(fx5, [suite5("bad"), ...all5]);
+  reset();
+  const failing = run(["--jobs", "2"], { dir: fx5 });
+  eq(failing.status, 1, "a failure under --jobs exits 1");
+  deep(Object.keys(spans()).sort(), ["bad", "chat", "p1", "p2", "p3", "solo", "wk"], "and every other suite was still attempted");
+  reset();
+  const bailed = run(["--jobs", "2", "--bail"], { dir: fx5 });
+  eq(bailed.status, 1, "--bail under --jobs exits 1");
+  const ranNames = Object.keys(spans());
+  ok(ranNames.includes("bad") && !ranNames.includes("solo") && !ranNames.includes("wk") && ranNames.length <= 3, `--bail starts no new suite after the failure (${ranNames.join(", ")} ran)`);
+
+  writeSuites(fx5, [suite5("slow", { timeoutS: 2 }), suite5("p1")]);
+  reset();
+  const tight = run([], { dir: fx5 });
+  ok(tight.status === 1 && /timed out/.test(tight.stdout + tight.stderr), "one at a time, a 2.5 s suite with a 2 s limit times out");
+  reset();
+  const eased = run(["--jobs", "2"], { dir: fx5 });
+  eq(eased.status, 0, `side by side the limit is one and a half times as long, so the same suite passes (${eased.stderr.slice(-200)})`);
+
+  for (const n of ["h1", "h2"]) put5(`${n}.mjs`, `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(mark("NAME.pid"))}.replace("NAME", "${n}"), String(process.pid)); setInterval(() => {}, 1000);\n`);
+  writeSuites(fx5, [suite5("h1"), suite5("h2")]);
+  rmSync(mark("h1.pid"), { force: true });
+  rmSync(mark("h2.pid"), { force: true });
+  {
+    const child = spawn(process.execPath, [RUN, "--dir", fx5, "--jobs", "2"], { cwd: scratch, env: { ...process.env, GITHUB_STEP_SUMMARY: "" }, stdio: ["ignore", "pipe", "pipe"] });
+    let outText = "";
+    child.stdout.on("data", (c) => { outText += c; });
+    child.stderr.on("data", (c) => { outText += c; });
+    const closed = new Promise((resolve) => child.on("close", (code, signal) => resolve({ code, signal })));
+    await waitFor(() => existsSync(mark("h1.pid")) && existsSync(mark("h2.pid")), 15000, "both side-by-side suites to start");
+    const pids = ["h1", "h2"].map((n) => Number(readFileSync(mark(`${n}.pid`), "utf8")));
+    ok(pids.every(alive), "PRECONDITION: two suites are running at once");
+    child.kill("SIGTERM");
+    const end = await closed;
+    eq(end.code, 143, "A SIGNAL UNDER --jobs: the runner exits 128 plus the signal's number");
+    ok((await goneSoon(pids[0])) && (await goneSoon(pids[1])), "and every suite that was running is gone");
+    ok(/interrupted by SIGTERM/.test(outText), "and it says so");
+  }
+
+  for (const bad of [["--jobs", "0"], ["--jobs", "two"], ["--jobs", "9"], ["--jobs=1.5"], ["--jobs"]]) {
+    const r = run(bad, { dir: fx5 });
+    eq(r.status, 2, `${bad.join(" ")} is a usage error`);
+  }
+  deep(parseArgs(["--jobs", "4"]).jobs, 4, "--jobs takes a whole number");
+  deep(parseArgs([]).jobs, 1, "and is 1 when absent");
+  deep([runsAlone({ class: "W" }), runsAlone({ class: "N", timing: true }), runsAlone({ class: "N" }), runsAlone({ class: "C", timing: false })], [true, true, false, false], "a workerd suite and a timing suite run alone; the rest share the lanes");
+}
+
+{
+  const { takeLock, LOCK_STALE_MS } = await import("./lib/nightly-emit.mjs");
+  const lock = path.join(scratch, "emit.lock");
+  ok(takeLock(lock) === true, "THE EMIT LOCK: the first caller takes it");
+  ok(takeLock(lock) === false && existsSync(lock), "a second caller does not, and leaves it in place");
+  ok(takeLock(lock, { now: Date.now() + LOCK_STALE_MS + 1000 }) === false && !existsSync(lock), "a lock older than ten minutes is cleared, since its holder is gone");
+  ok(takeLock(lock) === true, "and can then be taken");
+  rmSync(lock, { recursive: true, force: true });
+}
+
+console.log(`✓ run: ${checks} assertions — every registered suite attempted after a failure and after a hang, the hang and its children killed at the manifest's timeout, exit 1 on any failure and 0 only when all pass, one summary row per suite appended to the step summary with the last 40 lines of each failure inside a bounded summary, --bail and --only, an empty selection and a test:* script with no file in tests/suites/ refused before anything runs, a suite file that names another suite, carries two commands or pins a shard that does not exist refused, a suite whose output outlives it ended at its timeout, a child left in a suite's group killed when the suite exits or closes, a character split across a pipe chunk decoded whole, a timeout past setTimeout's range capped rather than fired at once, every shard-group suite pinning its own shard, the six CI shards equal to those pins and balanced within 1.3 times, --repin rewriting the pins, two branches that each add a suite merging without a conflict, and, with the fast job, every suite exactly once for one to eight shards, --shard, --group and --needs-browser on a hand-worked fixture, and SIGINT, SIGTERM or SIGHUP passed to the running suite with a partial summary written, a repeat within ${REPEAT_WINDOW_MS} ms not escalated and a later one escalated to SIGKILL, and --jobs: ordinary suites side by side with each one's output printed whole, workerd and timing suites alone, the table in name order, a longer limit, a signal that stops every running suite, and the lock on the shared dry-run emit`);
