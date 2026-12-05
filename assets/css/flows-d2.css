@@ -79,6 +79,10 @@
 .flows-body[data-design="2"] .mk-panel > .mk-mod[data-tight] { padding: 8px 12px 6px; gap: 4px; }
 .flows-body[data-design="2"] .mk-mod[data-tight] > .ui-mod-h { min-height: 24px; }
 .flows-body[data-design="2"] .mk-mod[data-tight] .mk-lens { margin-bottom: var(--sp-2); }
+.flows-body[data-design="2"] .mk-oirow { --cols: 22px minmax(0, 1fr) minmax(24px, 64px) 64px minmax(52px, max-content); }
+@container mod (max-width: 460px) {
+  .flows-body[data-design="2"] .mk-oirow { --cols: 22px minmax(0, 1fr) 60px minmax(48px, max-content); }
+}
 @container mod (max-width: 560px) {
   .flows-body[data-design="2"] .mk-mod[data-tight] .mk-lens-note { margin-top: 4px; font: var(--t-caption); }
   .flows-body[data-design="2"] .mk-mod[data-tight] .mk-lens-note p { display: inline; }
