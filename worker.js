@@ -4,7 +4,7 @@ import {
   parseCredentials, readMembers, memberOf, throttleBucket, throttleAddress, loginNameKey, staleFailureCutoff, verifyCredential,
   signFlowsSession, verifyFlowsSession, isLearnAudience, isLocked, nextFailureState, sessionEpoch, timingSafeEqual,
 } from "./shared/flows-auth.js";
-import { FLOWS_PAGES, modelName, neuronProvenance, notFoundPage } from "./shared/flows-pages.js";
+import { FLOWS_PAGES, designShell, modelName, neuronProvenance, notFoundPage } from "./shared/flows-pages.js";
 import * as FLOWS_ASK from "./shared/flows-ask.js";
 import * as FLOWS_NEURON from "./shared/flows-neuron.js";
 import * as FLOWS_SCREEN from "./shared/flows-neuron-screen.js";
@@ -61,7 +61,7 @@ import { createCallMeter, summarize as summarizeCalls } from "./shared/flows-cal
 import { flowsOpsRows } from "./server/routes/flows-ops.js";
 import { flowsVoldeskRows } from "./server/routes/flows-voldesk.js";
 import { flowsIngestRows } from "./server/routes/flows-ingest.js";
-import { flowsPageRows } from "./server/routes/flows-pages.js";
+import { designOn, flowsPageRows } from "./server/routes/flows-pages.js";
 import { flowsFilmRows } from "./server/routes/flows-film.js";
 import { flowsRtRows } from "./server/routes/flows-rt.js";
 import { flowsFfRows } from "./server/routes/flows-ff.js";
@@ -963,16 +963,16 @@ async function readFlowsForm(request) {
   return new URLSearchParams(new TextDecoder().decode(bytes));
 }
 
-function flowsLoginResponse(message, status = 401, headers) {
+function flowsLoginResponse(env, message, status = 401, headers) {
   const out = new Headers(headers);
   out.set("Content-Type", "text/html; charset=utf-8");
-  return new Response(FLOWS_PAGES.loginPage({ error: message }), { status, headers: out });
+  return new Response(designShell(FLOWS_PAGES.loginPage({ error: message }), designOn(env, false)), { status, headers: out });
 }
 
 const FLOWS_LOGIN_LIMITED = "Too many attempts. Try again shortly.";
 
-function flowsLoginLimited() {
-  return flowsLoginResponse(FLOWS_LOGIN_LIMITED, 429, { "Retry-After": String(LOGIN_PERIOD_S) });
+function flowsLoginLimited(env) {
+  return flowsLoginResponse(env, FLOWS_LOGIN_LIMITED, 429, { "Retry-After": String(LOGIN_PERIOD_S) });
 }
 
 const FLOWS_STORE = createFlowsStore({ ensureFlowsTables: (env) => ensureFlowsTables(env) });
@@ -3589,7 +3589,7 @@ flowsPageRows({ currentFlowsUser, readFlowsSummary: readHomeSummary, isOwner: (e
   } }),
 flowsRtRows({ serveRt: rtServe }));
 
-const flowsNotFound = () => new Response(notFoundPage(), { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
+const flowsNotFound = (env) => new Response(designShell(notFoundPage(), designOn(env, false)), { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
 
 async function route(request, env, url, ctx) {
   const path = url.pathname;
@@ -4173,7 +4173,7 @@ async function route(request, env, url, ctx) {
     requireMethod(request, ["POST"]);
     requireSameOrigin(request);
     const clientIp = request.headers.get("CF-Connecting-IP");
-    if (!(await memberAllowed(env.LOGIN_IP, { username: throttleAddress(clientIp) }))) return flowsLoginLimited();
+    if (!(await memberAllowed(env.LOGIN_IP, { username: throttleAddress(clientIp) }))) return flowsLoginLimited(env);
     if (!env.SESSION_SECRET) throw new HttpError(503, "unavailable", "Sign-in is not configured");
 
     const credentials = parseCredentials(env.FLOWS_CREDENTIALS);
@@ -4185,19 +4185,19 @@ async function route(request, env, url, ctx) {
     const username = String(form.get("username") || "").trim().toLowerCase();
     const password = String(form.get("password") || "");
 
-    if (!(await memberAllowed(env.LOGIN_NAME, { username: loginNameKey(username, clientIp) }))) return flowsLoginLimited();
+    if (!(await memberAllowed(env.LOGIN_NAME, { username: loginNameKey(username, clientIp) }))) return flowsLoginLimited(env);
 
     const throttleKey = flowsThrottleKey(request, username, credentials);
     const locked = await flowsLockRecord(env, throttleKey);
     if (isLocked(locked)) {
-      return flowsLoginResponse(FLOWS_LOGIN_LIMITED);
+      return flowsLoginResponse(env, FLOWS_LOGIN_LIMITED);
     }
 
     const verified = await verifyCredential(username, password, credentials, env.FLOWS_PEPPER);
     if (!verified) {
 
       await recordFlowsFailure(env, throttleKey, locked);
-      return flowsLoginResponse("Those credentials were not recognised.");
+      return flowsLoginResponse(env, "Those credentials were not recognised.");
     }
 
     if (!throttleKey.startsWith(THROTTLE_SHARED_BUCKET + "|")) await clearFlowsFailures(env, throttleKey);
@@ -4246,7 +4246,7 @@ async function route(request, env, url, ctx) {
   }
 
   if (path.startsWith("/flows/")) {
-    return flowsNotFound();
+    return flowsNotFound(env);
   }
 
   if (path.startsWith("/api/rt/")) {
@@ -4386,7 +4386,7 @@ export default {
       return done(response);
     } catch (error) {
       if (error instanceof HttpError) {
-        if (error.status === 404 && url.pathname.startsWith("/flows/")) return done(flowsNotFound());
+        if (error.status === 404 && url.pathname.startsWith("/flows/")) return done(flowsNotFound(env));
         const kept = error.code === "store_unreadable" ? await recallLastGood(request, url) : null;
         if (kept) return done(kept);
         return done(apiError(error.status, error.code, error.message, error.headers, error.details));

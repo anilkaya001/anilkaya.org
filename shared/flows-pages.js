@@ -1768,7 +1768,7 @@ const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css
 
 export const DESIGN_PAGES = Object.freeze([
   "flows2", "overview", "long", "short", "watch", "market", "unusual", "events", "moves", "rotation", "political", "positioning", "ledger",
-  "macro", "flowlab", "ticker", "status", "fire", "inbox", "digest", "wires", "atlas", "network", "now", "login", "doc",
+  "macro", "flowlab", "ticker", "status", "fire", "inbox", "digest", "wires", "atlas", "network", "now", "strategy", "desk", "login", "doc",
 ]);
 
 export function designPageOf(html) {

@@ -138,7 +138,7 @@ export const SPECS = [
 ];
 
 
-export async function mount(page, html, url, patch = null) {
+export async function mount(page, html, url, patch = null, api = null) {
   const asked = [];
   let inflight = 0;
   await page.route("**/*", async (route) => {
@@ -158,7 +158,7 @@ export async function mount(page, html, url, patch = null) {
     if (u.pathname.startsWith("/api/flows/")) {
       const r = u.pathname.slice("/api/flows/".length);
       asked.push(r);
-      const body = answer(r, u) || { status: "pending" };
+      const body = (api && api(r, u)) || answer(r, u) || { status: "pending" };
       let headers = { "X-Server-Now": String(NOW) };
       if (body && body.generatedAt && body.sessionDate) {
         const meta = { readAt: Date.parse(body.generatedAt), session: body.sessionDate, cadenceS: 86400, source: "actions", klass: "nightly" };
