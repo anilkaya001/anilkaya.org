@@ -8,7 +8,7 @@ import { makeRng, seedWords, normalQuantile, normalSurvival, normalCdf } from ".
 import { hansen, w1Garch, w1dWorld, w1Independent, w3Hawkes, w3bSession, w4Bait, w5OiLag, w6Null, w7Calibration, indicatorCorrelation, w8Overlap, w8Errors, nextBusinessDay, probitMean, WORLDS } from "./truth/worlds.mjs";
 import { mean, variance, sd, autocorrelation, ksUniform } from "./truth/stats.mjs";
 import { MODES, NotJudged, NoJudgementList, cell, accept, judge, formatRow } from "./truth/runner.mjs";
-import { MUTANTS, LAUNCH_MUTANTS, PLANTED_WRONG_DETECTORS, runKillMatrix, loadMutated, baselineResult } from "./truth/mutants.mjs";
+import { MUTANTS, LAUNCH_MUTANTS, PLANTED_WRONG_DETECTORS, runKillMatrix, loadMutated, baselineResult, expectStale, stalePlants, StalePlant } from "./truth/mutants.mjs";
 import * as reference from "./truth/reference.mjs";
 import { w9World, w9OutOfFamily, W9_WORLDS, W9_OUT_OF_FAMILY, FOMC_MINUTE, clockShape } from "./truth/intraday.mjs";
 import { SCALE, W1_BANDS, HAWKES, measureW1Bands, tailLawCell, logScore, leakBound, oiLag, trialCount, hawkesCompensator, flowNullDayEffect, JUMP_NULL_WORLD, jumpFlagNull, jumpFlagTransfer, pooledShapeCoverage, bhCompleteNull, byCompleteNull, sessionFdr, eProcessRepair, eProcessInflation } from "./truth/detectors.mjs";
@@ -978,8 +978,12 @@ await section("kill-matrix", async () => {
   for (const r of rows.filter((x) => !x.armed)) log(`${r.id}: ${r.why}`);
   eq(new Set(MUTANTS.map((m) => m.id)).size, MUTANTS.length, "every mutant has its own id");
   let notApplied = false;
-  try { await loadMutated("tests/truth/reference.mjs", [["this text is nowhere in the module", "x"]]); } catch (e) { notApplied = /did not apply/.test(e.message); }
+  const before = stalePlants().length;
+  await expectStale(async () => {
+    try { await loadMutated("tests/truth/reference.mjs", [["this text is nowhere in the module", "x"]]); } catch (e) { notApplied = e instanceof StalePlant && /did not apply/.test(e.message); }
+  });
   ok(notApplied, "a mutant whose text does not match exactly once fails loudly instead of passing as a no-op");
+  eq(stalePlants().length, before, "and a miss a suite asks for on purpose is not held against it");
 });
 
 if (flags.length) console.log(`deep lane flagged ${flags.length} section(s): ${flags.join(" | ")}`);

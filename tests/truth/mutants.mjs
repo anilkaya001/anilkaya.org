@@ -14,11 +14,44 @@ export function occurrences(text, needle) {
   return n;
 }
 
+export class StalePlant extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "StalePlant";
+  }
+}
+
+const stale = [];
+const expecting = { depth: 0 };
+
+export const stalePlants = () => stale.slice();
+
+export async function expectStale(run) {
+  expecting.depth++;
+  try {
+    return await run();
+  } finally {
+    expecting.depth--;
+  }
+}
+
+process.on("exit", (code) => {
+  if (!stale.length) return;
+  const seen = [...new Set(stale)];
+  console.error(`\n${seen.length} planted wrong build(s) did not apply to the source and were not run:\n` + seen.map((s) => "  " + s).join("\n") +
+    "\nA plant whose text no longer matches is not a wrong build that was caught. Repair its text, or wrap a deliberate miss in expectStale().");
+  if (code === 0) process.exitCode = 1;
+});
+
 export function applyTransforms(source, transforms, label = "source") {
   let out = source;
   for (const [from, to] of transforms) {
     const n = occurrences(out, from);
-    if (n !== 1) throw new Error(`mutant did not apply to ${label}: ${JSON.stringify(from.slice(0, 80))} matched ${n} times`);
+    if (n !== 1) {
+      const error = new StalePlant(`mutant did not apply to ${label}: ${JSON.stringify(from.slice(0, 80))} matched ${n} times`);
+      if (expecting.depth === 0) stale.push(error.message);
+      throw error;
+    }
     out = out.replace(from, () => to);
   }
   return out;
