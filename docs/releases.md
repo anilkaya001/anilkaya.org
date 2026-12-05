@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.2.3 · 2026-12-05 · performance · Moves no longer says it is not a test above the test it shows
 ## 2.2.2 · 2026-12-04 · performance · Macro and Events no longer repeat a release; the brief names its sector measure
 ## 2.2.1 · 2026-12-04 · performance · The intraday pass runs on Cloudflare
 ## 2.2.0 · 2026-12-04 · feature · Flows 2 shows the engine's ideas and index volatility; tidier footer and ticker tabs
