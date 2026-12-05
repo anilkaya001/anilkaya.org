@@ -252,8 +252,10 @@ The Track page, the first adopter of the kit, was removed; the kit stays in `ass
 
 `FLOWS_DESIGN` in `wrangler.toml` `[vars]` renders every listed Flows page in
 the language of the Flows 2 page. `2` is every member, `owner` is owners
-alone, and anything else (the shipped `1`, unset, a misspelling) is the
-current design. `designOn(env, owner)` in `server/routes/flows-pages.js` reads
+alone, and anything else (`1`, unset, a misspelling) is the current design.
+Production ships `owner` since release 2.5.0: an owner gets the new design
+on every listed page, a member keeps the current one until the surfaces
+still outside `DESIGN_PAGES` are converted; staging ships `1`. `designOn(env, owner)` in `server/routes/flows-pages.js` reads
 it, and `designShell(html, on)` in `shared/flows-pages.js` is the last string
 step of a page response: it adds `data-design="2"` to the body and links
 `assets/css/flows-d2.css` as the last sheet of the head. Nothing else in the
