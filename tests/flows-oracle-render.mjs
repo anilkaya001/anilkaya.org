@@ -28,6 +28,16 @@ async function boot(browser, o = {}) {
 }
 
 const flow = (page, rows) => page.evaluate((r) => window.__fl({ rows: r, at: Date.now() }), rows);
+async function flowUntil(page, rows, done, ms = 20000) {
+  await flow(page, rows);
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    if (await page.evaluate(done)) return true;
+    await settle(page, 200);
+    await sleep(60);
+    await flow(page, []);
+  }
+  return page.evaluate(done);
+}
 const TICKER_URL = (t) => `/flows/ticker/?t=${t}`;
 const surgeRows = (t, n = 6, each = 160000) => Array.from({ length: n }, (_, i) => FX.row(t, 2 + i * 4, { prem: each, k: 60 + i }));
 
@@ -104,10 +114,7 @@ for (const [w, h] of VIEWS) {
 
 {
   const quiet = await boot(browser, { cookies: [{ name: "fn_oracle", value: "quiet", path: "/flows" }] });
-  await flow(quiet.page, surgeRows("SYO001"));
-  await settle(quiet.page, 400);
-  await flow(quiet.page, []);
-  await quiet.page.waitForFunction(() => !document.querySelector(".orc-badge").hidden, null, { timeout: 15000 }).catch(() => {});
+  await flowUntil(quiet.page, surgeRows("SYO001"), () => !document.querySelector(".orc-badge").hidden);
   await settle(quiet.page, 400);
   const s = await quiet.page.evaluate(() => ({ pill: document.querySelector("#fxOracle").classList.contains("has-pill"), badge: document.querySelector(".orc-badge").hidden, count: document.querySelector(".orc-badge").textContent }));
   eq([s.pill, s.badge], [false, false], "the count-only preference shows the count and no pill");

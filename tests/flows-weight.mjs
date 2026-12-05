@@ -84,7 +84,6 @@ const CEILING_KIB = {
   positioningPage: 116.6,
   loginPage: 5,
   aboutPage: 5,
-  glossaryPage: 5,
   notFoundPage: 5,
   statusPage: 80 + 1792 / 1024 + 24.5 + 9 + 442 / 1024 + STATUS_RAISE.bytes / 1024 + NN_KERNEL.bytes / 1024,
   firePage: FF_KERNEL_BASE.raw + FF_FIRE_PAGE.bytes / 1024,
@@ -117,7 +116,6 @@ const GZIP_KIB = {
   positioningPage: 37.1,
   loginPage: 3,
   aboutPage: 3,
-  glossaryPage: 3,
   notFoundPage: 3,
   statusPage: 27 + 9.5 + NN_KERNEL.gzip / 1024,
   firePage: FF_KERNEL_BASE.gzip + FF_FIRE_PAGE.gzip / 1024,
@@ -150,7 +148,6 @@ const CSS_KIB = {
   positioningPage: 136.2,
   loginPage: 80 + 565 / 1024 + 1700 / 1024 + GLASS_BYTES + NN_FLOWS_CSS.bytes / 1024,
   aboutPage: 81 + 565 / 1024 + 1700 / 1024 + GLASS_BYTES + NN_FLOWS_CSS.bytes / 1024,
-  glossaryPage: 81 + 565 / 1024 + 1700 / 1024 + GLASS_BYTES + NN_FLOWS_CSS.bytes / 1024,
   notFoundPage: 81 + 565 / 1024 + 1700 / 1024 + GLASS_BYTES + NN_FLOWS_CSS.bytes / 1024,
   statusPage: 82 + 7.5 + 5.5 + 1700 / 1024 + GLASS_BYTES_PLAIN + NN_FLOWS_CSS.bytes / 1024,
   firePage: FF_KERNEL_BASE.css + FF_FIRE_PAGE.cssBytes / 1024,
@@ -183,7 +180,6 @@ const CSS_GZIP_KIB = {
   positioningPage: 28.2,
   loginPage: 18 + 64 / 1024 + 400 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024,
   aboutPage: 18 + 64 / 1024 + 400 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024,
-  glossaryPage: 18 + 64 / 1024 + 400 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024,
   notFoundPage: 18 + 64 / 1024 + 400 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024,
   statusPage: 18 + 4 + 400 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024,
   firePage: FF_KERNEL_BASE.cssGzip + FF_FIRE_PAGE.cssGzip / 1024,
@@ -197,7 +193,7 @@ const FORMAT_CORE = { od: "MATH-1", bytes: 1737, gzip: 543, why: "lane 2 math au
 const TICKER_DEALER_LABELS = { bytes: 1595, gzip: 601, why: "lane 2 math audit: the ticker's Dealers tiles state their convention (dollars per 1% move, over dollar average daily volume, the feed's sign) in long text with an information button, the zero-gamma line counts its crossings, and the ticker's rounding sites call the shared rule, measured as 263,737 to 265,332 B raw and 77,181 to 77,782 B gzip" };
 const TICKER_PRINTS_MOVE = { bytes: 1137, gzip: 322, why: "lane 2 math audit: the ticker lists canceled prints after the live ones with their own count and sentence, names the feed's end-of-week move and the one-standard-deviation move by what each is, and states the convention and the zero-gamma assumption in the chip facts, measured as 265,332 to 266,469 B raw and 77,782 to 78,104 B gzip" };
 const BOARD_MOVE_LABEL = { bytes: 280, gzip: 80, why: "lane 2 math audit: the board's Move column title, cell tooltip and legend line say it is one standard deviation of 30-day implied volatility over the board's horizon on a 252-session year, a priced range and not a forecast, measured as 85,645 to 85,925 B raw and 24,959 to 25,039 B gzip in flows-board.js" };
-const NO_UI_ROUTES = new Set(["loginPage", "aboutPage", "glossaryPage", "notFoundPage"]);
+const NO_UI_ROUTES = new Set(["loginPage", "aboutPage", "notFoundPage"]);
 for (const name of Object.keys(CEILING_KIB)) {
   if (NO_UI_ROUTES.has(name)) continue;
   if (name !== "eventsPage") CEILING_KIB[name] += FORMAT_CORE.bytes / 1024;
@@ -392,7 +388,7 @@ const ORACLE_MARKUP_BYTES = 720;
 const NET_SETTLE = { bytes: 667, why: "the flow network waits up to 900 ms for sectors before its first draw, cancels that wait once it has drawn, and glides nodes only when a data arrival follows a complete draw, so a refresh no longer shows nodes sliding into place: flows-net.js 86,276 to 86,943 B raw" };
 const DEFERRED_KIB = {
   tickerPage: 80 + 7.3 + (38836 + 18916) / 1024 + 23400 / 1024 + 15800 / 1024 + NN_ORB.bytes / 1024 + NN_ASK.bytes / 1024 + NETWORK_GROUP.bytes / 1024, overviewPage: 120 + 82272 / 1024 + 24200 / 1024 + NN_ORB.bytes / 1024 + NN_ASK.bytes / 1024 + (260 + 848) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, sidePage: 80 + NN_ASK.bytes / 1024, watchPage: 80 + NN_ASK.bytes / 1024, deskPage: 120 + NN_ASK.bytes / 1024 + DESK_CALLS.bytes / 1024, strategyPage: 80 + NN_ASK.bytes / 1024, marketPage: 323 + LEAN_RULE.bytes / 1024 + NN_ASK.bytes / 1024 + (2240 + 627) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, networkPage: 210 + NN_ASK.bytes / 1024 + NET_SETTLE.bytes / 1024, nowPage: 80 + NN_ASK.bytes / 1024,
-  unusualPage: 196 + 960 / 1024 + NN_ASK.bytes / 1024 + (26400 + 745) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, eventsPage: 80 + NN_ASK.bytes / 1024 + 42, movesPage: 80 + NN_ASK.bytes / 1024, rotationPage: 80 + NN_ASK.bytes / 1024, flows2Page: 80 + NN_ASK.bytes / 1024, atlasPage: 80 + NN_ASK.bytes / 1024, ledgerPage: 80 + NN_ASK.bytes / 1024 + LEDGER_LIVE.bytes / 1024, macroPage: 80 + 15.4 + NN_ASK.bytes / 1024, politicalPage: 80 + NN_ASK.bytes / 1024, firePage: 80 + NN_ASK.bytes / 1024, inboxPage: 80 + NN_ASK.bytes / 1024, digestPage: 80 + NN_ASK.bytes / 1024, wiresPage: 80 + NN_ASK.bytes / 1024 + FF_WIRES_PAGE.sheet / 1024, ffPendingPage: 80 + NN_ASK.bytes / 1024, loginPage: 0, aboutPage: 0, glossaryPage: 0, notFoundPage: 0, statusPage: 80 + 80 + 15 + 4 + STATUS_RAISE.deferredBytes / 1024 + NN_ASK.bytes / 1024 + ASK_STORED_RAISE.bytes / 1024 + FLOWLAB_HEATMAP.bytes / 1024,
+  unusualPage: 196 + 960 / 1024 + NN_ASK.bytes / 1024 + (26400 + 745) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, eventsPage: 80 + NN_ASK.bytes / 1024 + 42, movesPage: 80 + NN_ASK.bytes / 1024, rotationPage: 80 + NN_ASK.bytes / 1024, flows2Page: 80 + NN_ASK.bytes / 1024, atlasPage: 80 + NN_ASK.bytes / 1024, ledgerPage: 80 + NN_ASK.bytes / 1024 + LEDGER_LIVE.bytes / 1024, macroPage: 80 + 15.4 + NN_ASK.bytes / 1024, politicalPage: 80 + NN_ASK.bytes / 1024, firePage: 80 + NN_ASK.bytes / 1024, inboxPage: 80 + NN_ASK.bytes / 1024, digestPage: 80 + NN_ASK.bytes / 1024, wiresPage: 80 + NN_ASK.bytes / 1024 + FF_WIRES_PAGE.sheet / 1024, ffPendingPage: 80 + NN_ASK.bytes / 1024, loginPage: 0, aboutPage: 0, notFoundPage: 0, statusPage: 80 + 80 + 15 + 4 + STATUS_RAISE.deferredBytes / 1024 + NN_ASK.bytes / 1024 + ASK_STORED_RAISE.bytes / 1024 + FLOWLAB_HEATMAP.bytes / 1024,
 };
 DEFERRED_KIB.firePage += FF_FEED.deferredBytes / 1024;
 const DARK_POOL_TIME = { bytes: 107, why: "lane 2 math audit: the Market page's dark-pool list drops canceled prints, prints its times in TRT through F.time and its prices through F.px, and says how many canceled prints it left out, measured as 58,946 to 59,053 B raw in the deferred flows-market-below.js" };
@@ -671,7 +667,7 @@ for (const name of Object.keys(CEILING_KIB)) {
   {
     const CHART_ROUTES = ["deskPage", "flowlabPage", "macroPage", "marketPage", "overviewPage", "sidePage", "strategyPage", "tickerPage",
       "unusualPage", "watchPage"];
-    const FREE_ROUTES = ["aboutPage", "eventsPage", "glossaryPage", "loginPage", "notFoundPage", "politicalPage"];
+    const FREE_ROUTES = ["aboutPage", "eventsPage", "loginPage", "notFoundPage", "politicalPage"];
     const chartRoutes = measured.filter((m) => m.parts.some((p) => /^flows-chart\.js/.test(p))).map((m) => m.name).sort();
     eq(chartRoutes.join(", "), CHART_ROUTES.join(", "),
        "the chart library ships on exactly the nine routes that draw a chart, and the routes that draw none never download it");

@@ -257,7 +257,7 @@ const unit = () => {
   need(sideShell(page, "a=b; fx_side=1; c=d").includes('<body class="flows-body has-rail has-side-open"'), "fx_side=1 among other cookies opens it");
   need(sideShell(page, "fx_side=0").includes('<body class="flows-body has-rail is-side-collapsed"'), "fx_side=0 collapses it");
   need(sideShell(page, "fx_side=1").length === page.length + " has-side-open".length, "one class is all it adds");
-  for (const name of ["loginPage", "aboutPage", "glossaryPage"]) { const html = FLOWS_PAGES[name](); need(sideShell(html, "fx_side=1") === html, name + " has no sidebar and is untouched"); }
+  for (const name of ["loginPage", "aboutPage"]) { const html = FLOWS_PAGES[name](); need(sideShell(html, "fx_side=1") === html, name + " has no sidebar and is untouched"); }
   return fails;
 };
 

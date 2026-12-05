@@ -467,7 +467,7 @@
     FLOWS_SCENES: "on shows the skyline and relations scenes to members; owner shows them to owners only",
     FLOWS_MOVES: "on opens the Moves page to members; owner opens it to owners only; off closes it",
     FLOWS_HOME_NET: "on shows the flow network on Home to members; owner shows it to owners only",
-    FLOWS_FRONT_DOOR: "off turns the About and Glossary pages into the unknown-page 404",
+    FLOWS_FRONT_DOOR: "off turns the About page into the unknown-page 404",
     FLOWS_OPS: "on serves this view's own route; anything else is a 404 and this page shows nothing from the Worker",
   };
 

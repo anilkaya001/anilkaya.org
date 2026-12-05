@@ -60,7 +60,7 @@ function column(universe, key) {
 }
 
 export const SINCE_PLACES = Object.freeze({
-  flow: Object.freeze({ place: "the Unusual page", href: "/flows/unusual/" }),
+  flow: Object.freeze({ place: "the Flagged now page", href: "/flows/now/" }),
   moves: Object.freeze({ place: "the Moves page", href: "/flows/moves/" }),
   board: Object.freeze({ place: "the Bullish and Bearish pages", href: "/flows/long/" }),
   entering: Object.freeze({ place: "the Events page", href: "/flows/events/" }),

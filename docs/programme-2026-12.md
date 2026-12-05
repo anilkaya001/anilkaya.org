@@ -88,6 +88,9 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | The flow path prints its start and, until the card carries the time of its last print, no end. | The card stored the count of active minutes, and the page added it to the start: a session with 160 active minutes was drawn as ending 160 minutes after its first print. |
 | The reading calls a report priced only when the report's own one-day priced move is above the median one-day move after past reports. | It compared the move priced to the nearest weekly expiry, several sessions of ordinary movement included, with a one-day figure. `READING_VERSION` moved to 4, so a stored reading written under the old rule is written again on its next read. |
 | A shard runs its suites in two lanes; workerd suites and the suites with a timing gate run alone. | Measured on the same tree: push to green fell from about 19 minutes to 11 minutes 16 seconds. A workerd suite binds ports and a timing suite measures the machine, so neither shares it. |
+| `/flows/unusual/` redirects to Home and `/flows/glossary/` to About, each with a 308, through the one table of retired addresses (`FLOWS_GONE` in `server/routes/flows-pages.js`). | A saved link must land on a page that holds what the old one held: Home carries the flow network and the flagged list, and About carries what Flows is. One table, so a retired address can never answer two ways. |
+| The Unusual page leaves in two steps: the route, the navigation and every link first, the page function and its scripts second. | Fourteen test files render that page function, among them the suites of the flow network, the deferred loader and the feed stage. Deleting it in the same change would delete their cover of the network, which stays; the reader's side of the deletion does not wait for the suites to move. |
+| The Glossary is deleted, not folded into About. | The owner's direction: no glossary. Every line it held was already the exact string of an information button on the page that uses the term, so no definition is lost. |
 
 ## 4. Open limits
 
@@ -103,6 +106,7 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - The gate withholds a failed curve on the page; the nightly still fits and stores it, and the engine still prices structures on it. Until the fitter falls back at a limit and the engine refuses a failed curve, an idea's probability can rest on a curve the page will not draw. That is the next step of row 4.
 - The gate's quotes are the volatility panel's (a grid by moneyness), not the full set the fitter read, so a withheld expiry can show five quotes where the fit stood on twenty.
 - 537 of 912 names still open on an expiry with no sound curve: 361 on a flat volatility, 125 on a fit at a limit, 46 on too few quotes and 5 on a loose fit. The cure is in the fitter and in fresher quotes at the nightly's read, not on the page.
+- The Unusual page's function, its two controller scripts and its rules in the feed sheet are still in the tree, and the scripts are still served as static files that no page loads. They leave with the second step of row 2.
 - The flow path has no end time until the first nightly after `endedAt` is added to the card; until then its right-hand label is empty and a step is named by its number.
 - Per-route times come from the Worker's invocation logs, whose wall time includes work done after the response. They rank routes; they are not response times.
 

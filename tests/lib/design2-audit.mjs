@@ -1,6 +1,6 @@
 export const VIEWPORTS = Object.freeze([[1440, 820], [1024, 768], [390, 844]]);
 
-export const SCROLLS = Object.freeze({ strategy: [1440, 1024, 390], ticker: [390], atlas: [390], about: [1440, 1024, 390], glossary: [1440, 1024, 390] });
+export const SCROLLS = Object.freeze({ strategy: [1440, 1024, 390], ticker: [390], atlas: [390], about: [1440, 1024, 390] });
 
 export const scrollsAt = (id, width) => (SCROLLS[id] || []).includes(width);
 

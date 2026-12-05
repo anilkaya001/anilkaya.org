@@ -410,7 +410,7 @@ full generated index, and `docs/map-2026-10-05.md` is the frozen system map
 | `docs/flows-design-system.md`, `tests/flows-kit-render.mjs` | The Flows design system v2: the surface, elevation, focus, density, data-type and sequential tokens and the `.ds-` kit (module, state chip, button, row, signed figure) that sit in `assets/css/flows.css`, the fourteen module states (`loading`, `quiet`, `partial`, `pending`, `stale`, `withheld`, `unavailable`, `signedOut`, `quota`, `plan`, `held`, `live`, `fresh`, `closed`), the colour-vision rule (a pair under CIEDE2000 20 in any of three simulations carries a printed sign and a shape) and the forced-colors rules. Every added rule is a `:root` property or a `.ds-` selector, so no page changes until it adopts a class. The test serves the shipped stylesheets from disk on a fake origin and renders the kit at 320, 390, 768 and 1440 px: no overflow, text at 4.5:1 over its composited surface, a 44 px hit area by `elementFromPoint`, visible focus by Tab, the named states, forced colors, reduced motion and a coarse pointer; Chromium, no server. |
 | `tests/flows-glass-render.mjs`, `tests/lib/glass-world.mjs` | The liquid-glass contrast suite (design v3, Lane 1), the authority on the contrast budget of `docs/flows-design-system.md` (Materials v3). `tests/lib/glass-world.mjs` serves Home (`openHome`), Market (`openMarket` with the dry emit), the long board and the ticker (the emit's board, card, card-x and history rows with a deterministic reading) on `https://example.test` from `page.route` with no server, applies a mode and clears it again with `clearMode` so one page serves all four (`prefers-reduced-transparency: reduce` through CDP, `prefers-contrast: more` and `forced-colors: active` through `emulateMedia`, or an injected stylesheet with the `@supports not` token values), and measures: `measureText` makes every ink transparent (and the `background-clip: text` gradient of a `.ui-num` with it), screenshots the viewport at device scale 1, takes the brightest pixel under each text run's own line boxes (clipped by its scrolling ancestors; if any box has moved by more than 0.75 px between collecting it and the screenshot, because a deferred module mounted or a font arrived, the step is collected again, up to six times, rather than judged on the wrong pixels), composites the computed colour with its alpha and opacity chain over it and requires 4.5:1, or 3:1 at 24 px and from 18.66 px at weight 600, with every stop of a gradient ink tested; `measureMaterial` puts a `.ui-card` carrying every ink of the budget table (`--label-1`, `--label-2`, `--label-3`, `--down`, `--accent-ink`, `--up` and the ice, up and down `.ui-num` gradients) in the top band and the body on each radial centre of `--ground` with the page hidden beneath, so the material is measured over the bare aurora. `MUTANTS` holds the six planted wrong builds. `openLensRig` serves the real `sidePage` markup and stylesheets with no script on a fake origin and mounts a segmented control (the real `.ui-seg` and `.ui-seg-knob` rules) over a hairline grid, and `measureLens` screenshots the knob with the lens off and on (a control filter with a flat displacement map first proves the engine can bend a backdrop) and reads how far each grid line moved, to a tenth of a pixel; `lensMutants` holds the seven planted lens builds (a flat map, a map that pushes the middle, a map gentle at the rim, a missing filter, a missing `@supports` gate, a lens kept under reduced transparency and under forced colours). The suite runs the four pages at 1920x1080, 1440x820 and 390x844, the material probe at the three sizes (the blue pool's band and body held to the budget's rgb figures), the four fallback modes on every page at 1440x820 (opaque tokens, a flat sheen, a solid rim, no blur; `CanvasText` borders, hidden rims and a `Highlight` knob under forced colours), the floating sidebar, the tile layers, the glass bar controls, the segmented knob and the sidebar's site switcher, the refraction of four surfaces (one `#fx-lens` filter on each shell page right after the glyph sprite, `lensMap()` rebuilt from the markup, the `@supports` gate, the drops under reduced transparency, high contrast and forced colours, only the four named surfaces reading `--glass-lens`, and on the grid at least 2 px of displacement at the knob's rim and under 0.5 px at its centre, recorded as a fallback where the engine cannot bend a backdrop), reduced motion, a sweep of every shell page for a scrolling tile that still draws a rim (`openStaticShell`, `scrollRims`), the mask order and the vendor-prefix pairs in the source, and requires each planted wrong build (`--label-3` at 0.52 with the sheen at 0.065, `--mat-regular` at 0.50, the aurora alphas doubled, the reduced-transparency additions deleted, the rim left visible under forced colours, a sheen of 0.08 reaching 60%) and each of the seven lens builds to fail. Text inside `svg` (chart axis and level labels) is not measured: it sits over the chart's own marks, not over the glass, so the pixel under it says nothing about the material. |
 | `assets/js/flows-index.js`, `assets/css/flows-index.css` | The sticky section index on Market and Ticker: an empty hidden `nav#fxIndex` in the page HTML that the script fills with one anchor chip per `.ui-mod[id]` in `#flowsMain` (title from the heading's own text nodes, in document order, fewer than three means hidden), rebuilt when a grid's children or its `hidden` change, with an IntersectionObserver whose one-pixel line sits 8 px below the modules' `scroll-margin-top` (where a jump lands them, under the strip) marking the module at that line (the module named by `location.hash` wins while it is on the line, so a jump to one of two side-by-side modules marks the one asked for). Ticker chips point at the ids its hash jump already understands. |
-| `shared/flows-glossary.js`, `assets/css/flows-public.css`, `tests/flows-public-contract.mjs` | The public front door: `aboutPage` and `glossaryPage` in `shared/flows-pages.js`, served signed out at `/flows/about/` and `/flows/glossary/` (noindex, no data, no vendor call, `nav.js` the only script). Every glossary line is the exact string an information button on its page opens, and the contract fails when a line stops appearing in the source file it cites. The glossary covers Home, Market, Moves, Unusual, Political, Events, the boards and the ticker; the about page describes every page the members' sidebar links (the contract holds its table equal to `FLOWS_NAV`, so a new page cannot ship unlisted) and names the three keyboard shortcuts the shell answers. The sign-in page, About, Glossary and the unknown-page page open with a skip link (`flows-skip`, off screen until focused) to a `main` that takes focus, so the first Tab stop bypasses the site navigation; the contract holds the link first, its target real and focusable, and plants five pages that fail it. |
+| `assets/css/flows-public.css`, `tests/flows-public-contract.mjs` | The public front door: `aboutPage` in `shared/flows-pages.js`, served signed out at `/flows/about/` (noindex, no data, no vendor call, `nav.js` the only script). The about page describes every page the members' sidebar links (the contract holds its table equal to `FLOWS_NAV`, so a new page cannot ship unlisted) and names the three keyboard shortcuts the shell answers. The Glossary is retired with the Unusual page (release 2.9.0, the owner's direction of 2026-12-05): `shared/flows-glossary.js` and `glossaryPage` are deleted, `/flows/glossary/` is a permanent redirect to About and `/flows/unusual/` to Home (`FLOWS_GONE` in `server/routes/flows-pages.js`), and no page links either. The sign-in page, About and the unknown-page page open with a skip link (`flows-skip`, off screen until focused) to a `main` that takes focus, so the first Tab stop bypasses the site navigation; the contract holds the link first, its target real and focusable, and plants five pages that fail it. |
 | `tests/flows-index-render.mjs` | The index in Chromium with no server: the real market and ticker HTML with every script but `flows-index.js` stubbed, modules drawn into the ticker grid by hand, sticky position, scroll-spy, jumps by click and by address, keyboard, 320/390/768/1440 with no sideways scroll and thumb-sized chips. |
 | `assets/js/flows-chart.js` | The Flows chart library and kernel (`FlowsUI.chart`: `mount`, `line`, `bars`, `diverging`, `heatmap`, `sparkline`, `gauge`, `payoff` and the primitives under them, plus the kernel: `kind(name, impl)` and `plot(host, spec)` over a closure `Map` registry (a duplicate name throws and the frozen object is never mutated), `scale` (linear, log, sqrt, band, session with closed hours compressed), `ticks` (labels through `F.unit` by kind name; a log domain with no positive part has none and one under a decade falls back to nice ticks), a two-dimensional `scrub` for bubble and scatter charts, a hidden description written from a kind's `data()` (the last value with its unit and time, then the low and the high), an optional table view and a provenance footer). The v1 calls are adapters over the same registry and render the same marks, held by node and attribute snapshots in `tests/fixtures-chart-kernel.json`. `dateTicks`, `fx1`, `tw` and `heightFor` are exported so that a controller keeps no copy of them (the ticker kept five), and `scrub` takes `ys`, `rs`, `yw` and `reach` for a chart whose marks are found in two dimensions, `first` to start the keyboard at the first mark, `xh` for the crosshair's opacity, `ariaHint` for the sentence after the label and, from a readout, `say` for the words announced. Split out of `flows-ui.js`. It re-publishes a new frozen `FlowsUI` with `chart` added, the way `flows-fresh.js` and `flows-rt.js` do, and `shared/flows-pages.js` emits it directly after `flows-ui.js` on the ten chart pages only (overview, the long and short boards, watch, desk, market, track, unusual, ticker, history, strategy); events, political, Ask and login never download it, so `FlowsUI.chart` is absent there. It duplicates the eight helpers `flows-ui.js` does not export (`paint`, `isoDay`, `AH`, `nextId`, `RAF`, `MON`, `spoken`, `moving`) rather than widening the frozen surface. Script order is load-bearing: a script that captured `window.FlowsUI` between the two would lose `chart`; `tests/flows-weight.mjs` and the worker and ticker contracts hold the order. |
 | `scripts/gen-docs.mjs`, `docs/modules.json`, `docs/globals.json`, `docs/index.md`, `tests/docs-contract.mjs` | Generated documentation. `gen-docs.mjs` writes the File map, the course counts, the production globals and the suite lists in this file between their `gen:` markers, and `docs/index.md` (every tracked file with its role, its exports as `file#symbol`, and the suites that reach it), from `docs/modules.json` (one row per module: paths or globs, role, domain; a row with a `show` cell is also a File map line), `docs/globals.json`, `tests/suites/*.json` and the sources. `--check` exits 1 on drift. `docs-contract.mjs` fails on any difference, on a tracked file no row names and on a row that matches no file. |
@@ -1007,13 +1007,13 @@ read: {
 
 ## Flows front door
 
-`GET /flows/about/` and `GET /flows/glossary/` answer a signed-out reader with a static page: what Flows does, what
-it promises about its figures, what it is not, and the terms its information buttons define. Both are noindexed like
-every Flows page, make no API or vendor call, load `nav.js` alone, and go through the finaliser (`no-store`, the
-security headers, the HTML CSP). `FLOWS_FRONT_DOOR` (`wrangler.toml` [vars], default `on`): `off` turns both into the
-Flows 404; anything else means on. The sign-in form links to both and the members' sidebar footer repeats the links.
-The about copy states what the product is not; it is placeholder wording until counsel has read it (the plan's A-13),
-and it makes no performance claim.
+`GET /flows/about/` answers a signed-out reader with a static page: what Flows does, what it promises about its
+figures and what it is not. It is noindexed like every Flows page, makes no API or vendor call, loads `nav.js` alone,
+and goes through the finaliser (`no-store`, the security headers, the HTML CSP). `FLOWS_FRONT_DOOR` (`wrangler.toml`
+[vars], default `on`): `off` turns it into the Flows 404; anything else means on. The sign-in form links to it and the
+members' sidebar footer repeats the link. The about copy states what the product is not; it is placeholder wording
+until counsel has read it (the plan's A-13), and it makes no performance claim. The Glossary and the Unusual page are
+retired: `/flows/glossary/` is a permanent redirect to About and `/flows/unusual/` to Home.
 
 ## Real-time rail
 
@@ -1668,8 +1668,8 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 316 suites: 254 that need only Node (N), 47 that also
-need Playwright's Chromium (C) and 15 that boot workerd (W). The class is derived from
+`tests/suites/` registers 316 suites: 255 that need only Node (N), 47 that also
+need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
 `node run.mjs --only <name>` from `tests/`.
@@ -1728,19 +1728,19 @@ flows-sfc                 flows-sfc-render          flows-sfc-route           fl
 flows-sides               flows-sign                flows-skyline-render      flows-snow
 flows-snow-render         flows-starts              flows-stats               flows-stock
 flows-tape-stats          flows-targets             flows-time                flows-transport
-flows-truth               flows-universe            flows-variation           flows-vendor-budget
-flows-vendor-extras       flows-verdict             flows-vol                 flows-voldesk
-flows-voldesk-render      flows-warnings            flows-weight              flows-write-batch
-flows-ws-probe            flows-xcheck-render       flows2-render             lab-write
-launch-readiness          markets                   mastery                   math-browser
-math-darkpool             math-dealer               math-duplicates           math-flow
-math-format               math-print                math-short                math-sigma
-math-site                 math-time                 math-units                math-vol
-pipeline                  route-matrix              server-ai                 server-desk
-server-desk-sc            server-ff                 server-flowlab            server-ingest
-server-kernel             server-log                server-macro              server-ops
-server-oracle             server-pages              server-router             server-rt
-server-voldesk            staging
+flows-truth               flows-universe            flows-unusual             flows-variation
+flows-vendor-budget       flows-vendor-extras       flows-verdict             flows-vol
+flows-voldesk             flows-voldesk-render      flows-warnings            flows-weight
+flows-write-batch         flows-ws-probe            flows-xcheck-render       flows2-render
+lab-write                 launch-readiness          markets                   mastery
+math-browser              math-darkpool             math-dealer               math-duplicates
+math-flow                 math-format               math-print                math-short
+math-sigma                math-site                 math-time                 math-units
+math-vol                  pipeline                  route-matrix              server-ai
+server-desk               server-desk-sc            server-ff                 server-flowlab
+server-ingest             server-kernel             server-log                server-macro
+server-ops                server-oracle             server-pages              server-router
+server-rt                 server-voldesk            staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):
@@ -2014,8 +2014,8 @@ Confirmed to need one (W; set `FLOWS_TEST_SANDBOX=1` in the agent sandbox):
 ```
 browser                   flows-board-render        flows-chain               flows-desk
 flows-legacy              flows-market              flows-motion              flows-overview
-flows-rt-server           flows-sections            flows-strategy            flows-unusual
-flows-watch-render        flows-worker              worker
+flows-rt-server           flows-sections            flows-strategy            flows-watch-render
+flows-worker              worker
 ```
 <!-- /gen:suites-server -->
 
