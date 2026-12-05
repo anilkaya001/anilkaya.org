@@ -3834,9 +3834,10 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   ok(/- name: Install WebKit and Firefox on the shard that holds the engine suite\n {8}if: steps\.browser\.outputs\.needs == 'true'\n {8}working-directory: tests\n {8}run: \|\n {10}pin="\$\(node -e '[^\n]*suites\/flows-sfc-firstpaint\.json[^\n]*'\)"\n {10}if \[ "\$pin" = "\$\{\{ matrix\.shard \}\}" \]; then timeout 420 npx playwright install --with-deps webkit firefox \|\| \{ sudo sh -c 'pkill -x apt-get; pkill -x dpkg; sleep 5; dpkg --configure -a'; timeout 600 npx playwright install --with-deps webkit firefox; \}; fi\n/.test(regShard) &&
      /^ {10}SFC_ENGINES: all$/m.test(regShard) && (regShard.match(/playwright install/g) || []).length === 3,
     "THE ENGINE SUITE GETS ITS ENGINES: the shard that pins flows-sfc-firstpaint installs WebKit and Firefox beside Chromium, the first attempt capped at seven minutes; a capped attempt leaves its apt-get holding the package lock, so before the second (ten minutes) the leftover apt-get and dpkg are stopped and dpkg is settled, and a stalled mirror cannot hold the job or fail the retry on the lock (read from the suite's own pin, so a repin moves the install with it) and the shard step sets SFC_ENGINES=all, which makes the suite require all three instead of skipping an engine that is not installed");
-  ok(new RegExp(String.raw`run: node run\.mjs --shard \$\{\{ matrix\.shard \}\}\/${CI_SHARDS} \$\{\{ steps\.select\.outputs\.args \}\}\n`).test(regShard) && /run: node run\.mjs --group fast\n/.test(regFast) &&
-     !/npm test/.test(regression),
-    "the shards and the fast job run run.mjs selections, which run-contract proves cover every suite exactly once");
+  ok(new RegExp(String.raw`run: node run\.mjs --shard \$\{\{ matrix\.shard \}\}\/${CI_SHARDS} \$\{\{ steps\.select\.outputs\.args \}\} --jobs 2\n`).test(regShard) && /run: node run\.mjs --group fast\n/.test(regFast) &&
+     !/npm test/.test(regression) && (regression.match(/--jobs /g) || []).length === 1,
+    "the shards and the fast job run run.mjs selections, which run-contract proves cover every suite exactly once; a shard runs its " +
+    "selection in two lanes (--jobs 2, on a four-core runner), and no other step names a lane count");
   ok(/fetch-depth: 0/.test(regFast) && /ASSET_DIFF_BASE: \$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.event\.before \}\}/.test(regFast) &&
      /wrangler deploy --dry-run --outdir \/tmp\/anilkaya-worker-dry-run/.test(regFast) && !/playwright/.test(regFast),
     "the fast job alone fetches the history and sets ASSET_DIFF_BASE for the asset contract, validates the Worker " +

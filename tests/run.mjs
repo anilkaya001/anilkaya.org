@@ -24,13 +24,15 @@ export const CHROMIUM_SETUP_S = 24;
 export const MAX_SHARDS = 32;
 export const CI_SHARDS = 20;
 export const SHARD_BALANCE = 1.3;
+export const MAX_JOBS = 8;
+export const PARALLEL_TIMEOUT_FACTOR = 1.5;
 const CLASSES = new Set(["N", "C", "W"]);
 const GROUPS = new Set(["fast", "shard"]);
 
 export class UsageError extends Error {}
 
 export function parseArgs(argv) {
-  const opts = { dir: DEFAULT_DIR, bail: false, only: null, timeoutScale: 1, shard: null, group: null, needsBrowser: false, repin: false, affected: null, affectedList: false, affectedReach: false };
+  const opts = { dir: DEFAULT_DIR, bail: false, only: null, timeoutScale: 1, jobs: 1, shard: null, group: null, needsBrowser: false, repin: false, affected: null, affectedList: false, affectedReach: false };
   for (let i = 0; i < argv.length; i++) {
     const raw = argv[i];
     const eqAt = raw.indexOf("=");
@@ -47,6 +49,10 @@ export function parseArgs(argv) {
       const n = Number(value());
       if (!Number.isFinite(n) || n <= 0) throw new UsageError("--timeout-scale needs a positive number");
       opts.timeoutScale = n;
+    } else if (flag === "--jobs") {
+      const v = value();
+      if (!/^[1-9]\d*$/.test(v) || Number(v) > MAX_JOBS) throw new UsageError(`--jobs needs a whole number from 1 to ${MAX_JOBS}, not ${JSON.stringify(v)}`);
+      opts.jobs = Number(v);
     } else if (flag === "--shard") {
       const v = value();
       const m = /^([1-9]\d*)\/([1-9]\d*)$/.exec(v);
@@ -74,6 +80,8 @@ export function parseArgs(argv) {
   if (opts.shard && opts.group === "fast") throw new UsageError("--shard splits the shard group, so it cannot run with --group fast");
   return opts;
 }
+
+export const runsAlone = (suite) => suite.timing === true || suite.class === "W";
 
 export function timeoutFor(suite, scale = 1) {
   const base = Number.isFinite(suite.timeoutS) && suite.timeoutS > 0
@@ -290,7 +298,7 @@ function killGroup(child, signal) {
   try { process.kill(-child.pid, signal); } catch {}
 }
 
-let current = null;
+const running = new Set();
 let interruptedBy = null;
 let interruptedAt = 0;
 
@@ -298,11 +306,11 @@ export function interrupt(signal, now = Date.now()) {
   if (!interruptedBy) {
     interruptedBy = signal;
     interruptedAt = now;
-    if (current) current.stop(signal, "interrupt");
+    for (const handle of running) handle.stop(signal, "interrupt");
     return "forward";
   }
   if (now - interruptedAt < REPEAT_WINDOW_MS) return "repeat";
-  if (current) current.stop("SIGKILL", "interrupt");
+  for (const handle of running) handle.stop("SIGKILL", "interrupt");
   return "kill";
 }
 
@@ -342,7 +350,8 @@ function runSuite(suite, dir, scale, out, extraEnv = {}) {
         later(cutStreams, KILL_GRACE_MS);
       }, KILL_GRACE_MS);
     };
-    current = { stop };
+    const handle = { stop };
+    running.add(handle);
     later(() => {
       if (stopping) return;
       timedOut = true;
@@ -357,7 +366,7 @@ function runSuite(suite, dir, scale, out, extraEnv = {}) {
       for (const t of timers) clearTimeout(t);
       timers.clear();
       killGroup(child, "SIGKILL");
-      current = null;
+      running.delete(handle);
       lines.end();
       const e = exit || { code, signal };
       if (held) lines.note(`run.mjs: the suite had exited (${e.signal || `exit ${e.code}`}) but a process outside its group still held its output open, so the output was cut`);
@@ -506,45 +515,72 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     return 0;
   }
   const started = process.hrtime.bigint();
-  const results = [];
+  let results = [];
   let stop = false;
   const emitDir = env.FLOWS_EMIT_DIR || path.join(tmpdir(), `flows-emit-run-${process.pid}-${Date.now()}`);
   const ownsEmit = !env.FLOWS_EMIT_DIR;
+  const side = opts.jobs > 1;
+  const scale = opts.timeoutScale * (side ? PARALLEL_TIMEOUT_FACTOR : 1);
+  const skipped = (suite) => ({ name: suite.name, status: "skipped", seconds: null, assertions: null, tail: [] });
+  const one = async (suite, out, alone) => {
+    out.stdout.write(`\n> ${suite.script}\n> ${suite.command}\n\n`);
+    let r = await runSuite(suite, opts.dir, scale, out, { FLOWS_EMIT_DIR: emitDir });
+    if (r.status === "fail" && !interruptedBy && retryAllowed(suite, env)) {
+      out.stderr.write(`\n↻ ${suite.script} failed after ${fmtSeconds(r.seconds)} s; it is tagged timing, so it runs once more (a second failure is a failure)\n`);
+      out.stdout.write(`\n> ${suite.script} (retry)\n> ${suite.command}\n\n`);
+      const first = r;
+      r = await runSuite(suite, opts.dir, scale, out, { FLOWS_EMIT_DIR: emitDir });
+      if (r.status === "pass") {
+        const hit = recordedFor(quarantine, suite.name, todayUtc());
+        r = { ...r, flaky: { first: { seconds: first.seconds, code: first.code, signal: first.signal, tail: first.tail, assertions: first.assertions }, recorded: hit ? hit.expires : null } };
+        out.stderr.write(`\n⚠ FLAKY ${suite.script}: failed once, passed on retry; ${hit ? `recorded in tests/quarantine.json until ${hit.expires}` : "NOT RECORDED in tests/quarantine.json (suite, assertion, firstSeen, expires within 7 days, issue)"}\n`);
+        if (env.GITHUB_ACTIONS) out.stdout.write(`::warning title=FLAKY ${suite.name}::${suite.script} failed once and passed on retry; ${hit ? `recorded until ${hit.expires}` : "add a tests/quarantine.json entry or fix the test"}\n`);
+      } else {
+        r = { ...r, retried: true };
+      }
+    }
+    if (alone && r.status === "pass" && overMedian(suite, r.seconds)) {
+      out.stderr.write(`\n⏱ ${suite.script} took ${fmtSeconds(r.seconds)} s against a medianS of ${suite.medianS}; refresh tests/suites/${suite.name}.json before the ${TIMEOUT_MEDIAN_FACTOR}x timeout catches it\n`);
+      if (env.GITHUB_ACTIONS) out.stdout.write(`::warning title=SLOW ${suite.name}::${suite.script} took ${fmtSeconds(r.seconds)} s against a medianS of ${suite.medianS}; refresh tests/suites/${suite.name}.json\n`);
+    }
+    if (r.status !== "pass") {
+      out.stderr.write(`\n✗ ${suite.script} ${resultWord(r)} after ${fmtSeconds(r.seconds)} s\n`);
+      if (opts.bail) stop = true;
+    }
+    return r;
+  };
   try {
-    for (const suite of suites) {
-      if (stop || interruptedBy) {
-        results.push({ name: suite.name, status: "skipped", seconds: null, assertions: null, tail: [] });
-        continue;
-      }
-      io.stdout.write(`\n> ${suite.script}\n> ${suite.command}\n\n`);
-      let r = await runSuite(suite, opts.dir, opts.timeoutScale, io, { FLOWS_EMIT_DIR: emitDir });
-      if (r.status === "fail" && !interruptedBy && retryAllowed(suite, env)) {
-        io.stderr.write(`\n↻ ${suite.script} failed after ${fmtSeconds(r.seconds)} s; it is tagged timing, so it runs once more (a second failure is a failure)\n`);
-        io.stdout.write(`\n> ${suite.script} (retry)\n> ${suite.command}\n\n`);
-        const first = r;
-        r = await runSuite(suite, opts.dir, opts.timeoutScale, io, { FLOWS_EMIT_DIR: emitDir });
-        if (r.status === "pass") {
-          const hit = recordedFor(quarantine, suite.name, todayUtc());
-          r = { ...r, flaky: { first: { seconds: first.seconds, code: first.code, signal: first.signal, tail: first.tail, assertions: first.assertions }, recorded: hit ? hit.expires : null } };
-          io.stderr.write(`\n⚠ FLAKY ${suite.script}: failed once, passed on retry; ${hit ? `recorded in tests/quarantine.json until ${hit.expires}` : "NOT RECORDED in tests/quarantine.json (suite, assertion, firstSeen, expires within 7 days, issue)"}\n`);
-          if (env.GITHUB_ACTIONS) io.stdout.write(`::warning title=FLAKY ${suite.name}::${suite.script} failed once and passed on retry; ${hit ? `recorded until ${hit.expires}` : "add a tests/quarantine.json entry or fix the test"}\n`);
-        } else {
-          r = { ...r, retried: true };
+    if (!side) {
+      for (const suite of suites) results.push(stop || interruptedBy ? skipped(suite) : await one(suite, io, true));
+    } else {
+      const done = new Map();
+      const pool = suites.filter((s) => !runsAlone(s)), alone = suites.filter(runsAlone);
+      let next = 0;
+      const lane = async () => {
+        for (;;) {
+          if (stop || interruptedBy) return;
+          const suite = pool[next++];
+          if (!suite) return;
+          const held = [];
+          const out = { stdout: { write: (text) => { held.push([io.stdout, text]); } }, stderr: { write: (text) => { held.push([io.stderr, text]); } } };
+          const r = await one(suite, out, false);
+          for (const [stream, text] of held) stream.write(text);
+          done.set(suite.name, r);
         }
+      };
+      const lanes = [];
+      for (let i = 0; i < Math.min(opts.jobs, pool.length); i++) lanes.push(lane());
+      await Promise.all(lanes);
+      for (const suite of alone) {
+        if (stop || interruptedBy) break;
+        done.set(suite.name, await one(suite, io, false));
       }
-      results.push(r);
-      if (r.status === "pass" && overMedian(suite, r.seconds)) {
-        io.stderr.write(`\n⏱ ${suite.script} took ${fmtSeconds(r.seconds)} s against a medianS of ${suite.medianS}; refresh tests/suites/${suite.name}.json before the ${TIMEOUT_MEDIAN_FACTOR}x timeout catches it\n`);
-        if (env.GITHUB_ACTIONS) io.stdout.write(`::warning title=SLOW ${suite.name}::${suite.script} took ${fmtSeconds(r.seconds)} s against a medianS of ${suite.medianS}; refresh tests/suites/${suite.name}.json\n`);
-      }
-      if (r.status !== "pass") {
-        io.stderr.write(`\n✗ ${suite.script} ${resultWord(r)} after ${fmtSeconds(r.seconds)} s\n`);
-        if (opts.bail) stop = true;
-      }
+      results = suites.map((suite) => done.get(suite.name) || skipped(suite));
     }
   } finally {
     if (ownsEmit) {
       try { rmSync(emitDir, { recursive: true, force: true }); } catch {}
+      try { rmSync(emitDir + ".lock", { recursive: true, force: true }); } catch {}
     }
   }
   const wallS = Number(process.hrtime.bigint() - started) / 1e9;
