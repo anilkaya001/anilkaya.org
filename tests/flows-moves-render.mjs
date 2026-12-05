@@ -732,7 +732,8 @@ async function exercise(browser, js, early, only) {
       P(!/UTC|GMT/.test(await page.locator("body").innerText()), "no other zone is named");
       P((await page.locator("#mvCount").innerText()) === M0.plotted.length + " of " + M0.plotted.length + " shown", "the count reads every drawn name");
       const fn = await page.locator("#mvFnote").innerText();
-      P(fn.includes(M.X_LINE) && fn.includes(M.Y_LINE) && fn.includes(M.SIZE_LINE) && fn.includes(M.REF_LINE), "the foot carries the four reading sentences");
+      P(![M.X_LINE, M.Y_LINE, M.SIZE_LINE, M.REF_LINE].some((line) => fn.includes(line)), "the foot repeats none of the four reading sentences: " + fn.slice(0, 80));
+      P((await page.locator("#mvChips").count()) === 0 && !/Not a forecast|Per-name test/.test(await page.locator(".mv-title").innerText()), "the title row carries no blanket chip");
       const noSig = M0.all.length - M0.plotted.length;
       P(fn.includes(noSig + (noSig === 1 ? " name has" : " names have") + " no typical day"), "and counts the names it cannot draw");
       const clippedN = M0.plotted.filter((x) => Math.abs(x.z) > d.xmax || x.a > d.ymax).length;
@@ -886,6 +887,7 @@ async function exercise(browser, js, early, only) {
       P(/Not built yet: flow clusters and replay\./.test(info) && !/parts of the move, flow clusters/.test(info) && !/a significance test/.test(info), "the info dialog says what is not built, and no longer lists the parts of the move");
       P(M.PARTS_SENTENCES.every((s) => info.includes(s)), "and explains the parts of the move in the leaf's own sentences");
       for (const w of SIG.SIG_INFO_SENTENCES) P(info.includes(w), "the info dialog states the test's limit: " + w);
+      P([M.X_LINE, M.Y_LINE, M.SIZE_LINE, M.REF_LINE].every((line) => info.includes(line)), "THE FOUR READING SENTENCES LIVE IN THE INFO DIALOG");
       P(info.includes(M.REF_LINE) && !FORBID.test(info) && !NOT_BUILT.test(info), "and holds no forbidden word");
       for (const s of info.split(/(?<=\.)\s+/)) P(M.wordCount(s) <= 14, "an info sentence stays short: " + s.slice(0, 50));
       await page.keyboard.press("Escape");

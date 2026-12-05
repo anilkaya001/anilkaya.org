@@ -257,12 +257,12 @@
     }
     if (r.state === "reacted") {
       box.append(h("p", { class: "ft-ml-big" }, "Reported", h("span", { class: "ft-ml-cap" }, (r.age === 0 ? ", the price reaction is today" : ", the price reaction was the session before"))),
-        h("p", { class: "ft-ml-flag" }, "The move over the sessions since the report carries the report. The ladder above counts past report days with ordinary days."));
+        h("p", { class: "ft-ml-flag" }, "The move since the report carries the report. The ladder counts past report days with ordinary days."));
       return box;
     }
     if (r.state === "unclear") {
       box.append(h("p", { class: "ft-ml-big" }, "Report time not stated", h("span", { class: "ft-ml-cap" }, r.date ? ", " + F.day(r.date) : "")),
-        h("p", { class: "ft-ml-flag" }, "The report is on the latest session or beside it, and it may not have come out yet. The ladder above counts past report days with ordinary days, so it does not describe that day apart."));
+        h("p", { class: "ft-ml-flag" }, "The report is on the latest session or beside it and may not be out yet. The ladder counts past report days with ordinary days."));
       return box;
     }
     const away = r.gate && r.sessions === null ? "inside the earnings gate" : r.sessions + (r.sessions === 1 ? " session" : " sessions") + " away";
@@ -275,7 +275,7 @@
     }
     box.append(
       r.em === null ? why("The card carries no implied report move.") : h("p", { class: "ft-ml-cap" }, "The options market prices ±" + pctText(r.em) + " for the report. That is its number, not a forecast."),
-      h("p", { class: "ft-ml-flag" }, "Event-contaminated: any expiry past the report prices the report too, and the report day is not an ordinary day. The ladder above counts past report days with ordinary days, so it does not describe that day apart."));
+      h("p", { class: "ft-ml-flag" }, "Event-contaminated: an expiry past the report prices it, and a report day is not an ordinary day. The ladder counts past report days with ordinary days."));
     return box;
   }
 
@@ -317,11 +317,11 @@
       box.append(h("p", { class: "ft-ml-cap" }, "In a group of " + v.group.size + " with " + others.slice(0, 3).join(", ") + (others.length > 3 ? " and " + (others.length - 3) + " more" : "") + ". ",
         h("a", { class: "ft-ml-go", href: "/flows/market/#view=relations" }, "See the groups")));
     }
-    box.append(h("p", { class: "ft-ml-cap" }, basis.window + " sessions to " + F.day(basis.to) + ", beyond the market. Not a forecast."));
+    box.append(h("p", { class: "ft-ml-cap" }, basis.window + " sessions to " + F.day(basis.to) + ", beyond the market."));
     return box;
   }
 
-  const NOT = "What this is not: not a forecast, not a probability and not a price target. The levels are today's price moved by a multiple of a past typical day, the counts say how often that happened and not how often it will, and the options figure is what the market charges, not what it predicts.";
+  const NOT = "Counts are of the past year and the options figure is a price. Neither is a forecast.";
 
   function paint(host, input, row, retry, rel, again) {
     const m = model(input, row);

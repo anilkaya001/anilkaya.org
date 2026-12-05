@@ -411,7 +411,7 @@
     if (S.hz === null) notes.push(NO_HORIZON);
     else if (M.j === null) notes.push(STALE_HORIZON);
     else if (!S.rdOn) notes.push(NO_RD);
-    $("mvFnote").textContent = [X_LINE, Y_LINE, M.capMax > 0 ? SIZE_LINE : "No market cap is published, so every dot is the smallest size.", REF_LINE, ...notes, M.sg.m ? M.sg.flagged + " of " + M.sg.tested + " tested " + (M.sg.flagged === 1 ? "name is" : "names are") + " beyond the usual after correction." : SIG_FOOT_NONE].join(" ");
+    $("mvFnote").textContent = [M.capMax > 0 ? "" : "No market cap is published, so every dot is the smallest size.", ...notes, M.sg.m ? M.sg.flagged + " of " + M.sg.tested + " tested " + (M.sg.flagged === 1 ? "name is" : "names are") + " beyond the usual after correction." : SIG_FOOT_NONE].filter(Boolean).join(" ");
     $("mvLegend").innerHTML = '<span><i class="u">▲</i>up</span><span><i class="d">▼</i>down</span><span><i>◆</i>flat</span><span><i>◌</i>' + esc(ringText()) + '</span><span><i>■</i>pinned index fund</span>';
   }
 
@@ -769,7 +769,7 @@
       "Across: the move in the name's own typical days. A typical day is a robust one-day scale from the last 252 sessions.",
       "Up: the move as a multiple of the implied day. The implied day is prior-close 30-day IV over the square root of 252.",
       "IV-days is the move divided by the implied day. The lists rank by it.",
-      "Dot area is market cap. A triangle points the way the name moved. A ring marks earnings within " + sessionsText(S.hz) + ", or a report just made. Those names are ranked apart.",
+      SIZE_LINE + " A triangle points the way the name moved. A ring marks earnings within " + sessionsText(S.hz) + ", or a report just made. Those names are ranked apart.",
       "How often counts days in the last year beyond that many typical days. It is never a model probability.",
       REF_LINE,
       SIG_INFO_SENTENCES.join(" "),

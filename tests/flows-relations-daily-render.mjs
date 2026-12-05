@@ -98,7 +98,7 @@ async function battery(browser, patch = null, parts = ["main", "states", "quiet"
       say(JSON.stringify(s.layer) === JSON.stringify([["D", "Daily moves", "true"], ["A", "Flow: active", "false"], ["L", "Flow: lean", "false"], ["P", "Flow: beyond", "false"]]), "THE TAB OPENS ON DAILY MOVES, and the flow relations are named as flow: " + JSON.stringify(s.layer));
       say(s.state === "ok" && s.empty === null, "with a payload the view is drawn, not an empty state");
       say(s.stats === grouped(T.length) + " names · " + B.window + " sessions to " + day(B.to) + " · " + GROUPS.length + " groups", "the stats line gives names, the window with its last session, and the group count: " + s.stats);
-      say(s.note === "Daily moves beyond the market. 5% false discovery rate over " + grouped(B.tested) + " pairs. Not a forecast.", "the note states the rate and the number of pairs tested: " + s.note);
+      say(s.note === "Daily moves beyond the market. 5% false discovery rate over " + grouped(B.tested) + " pairs.", "the note states the rate and the number of pairs tested: " + s.note);
       say(s.read === said(GROUPS[0]) + " The ring shows 18.", "the status names the open group, its average and how many the ring shows: " + s.read);
       say(JSON.stringify(s.nodes.map((n) => n.t)) === JSON.stringify(GROUPS[0].members.slice(0, 18)), "THE RING HOLDS THE GROUP'S 18 MOST CENTRAL NAMES, in the payload's order");
       const want = edges(GROUPS[0].members.slice(0, 18));
