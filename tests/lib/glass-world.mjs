@@ -394,7 +394,7 @@ export async function measureMaterial(page) {
 
 export const LENS_GATE_SCRIPT = "/assets/js/flows-ui.js";
 export const LENS_GATE_RULE = ':root:where([data-refract="1"]) { --glass-lens: url("#fx-lens") blur(12px) saturate(160%); }\n';
-export const LENS_GATE_CODE = '  if (navigator.userAgentData?.brands?.some?.((b) => b?.brand === "Chromium")) document.documentElement.dataset.refract = "1";\n';
+export const LENS_GATE_CODE = '  if (globalThis.navigator?.userAgentData?.brands?.some?.((b) => b?.brand === "Chromium")) document.documentElement.dataset.refract = "1";\n';
 
 const LENS_RIG_CSS = "#lensRig { position: fixed; left: 24px; top: 24px; z-index: 2147483000; display: grid; gap: 24px; padding: 20px; background: #07090e; } #lensRig .ui-seg-i:first-of-type { box-sizing: border-box; width: 139px; padding-inline: 0; text-align: center; } #lensRig[data-lens='off'] { --glass-lens: none; } #lensRig[data-lens='on'] { --glass-lens: url(\"#fx-lens\"); } #lensRig .ui-seg { background-color: #000; background-image: repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 10px); } #lensRig .ui-seg-i { color: transparent; } #lensRig .ui-seg-knob { transition: none; } #lensGrid { position: relative; width: 220px; height: 70px; background-image: repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 10px); } #lensProbe { position: absolute; inset: 5px 30px; } #lensRig[data-lens='on'] #lensProbe { -webkit-backdrop-filter: url(#lensProbeFx); backdrop-filter: url(#lensProbeFx); }";
 

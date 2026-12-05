@@ -275,7 +275,7 @@ GZIP_KIB.tickerPage += VOLDESK_TICKER.gzip / 1024;
 const MOVES_IV_HELD = { bytes: 405, gzip: 134, why: "the Moves page reads the universe's list of names whose previous-close IV is held out as doubtful, leaves them out of the live rows too and names them in the foot, measured as flows-moves.js 57140 to 57545 B raw" };
 CEILING_KIB.movesPage += MOVES_IV_HELD.bytes / 1024;
 GZIP_KIB.movesPage += MOVES_IV_HELD.gzip / 1024;
-const LENS_GATE = { od: "DESIGN-B0", bytes: 128, gzip: 73, eventsGzip: 60, why: "the lens gate: Safari and Firefox parse a url() in backdrop-filter and draw nothing, so an @supports query cannot say where the lens runs; flows-ui.js, which every gated route ships, marks the root for Chromium alone from navigator.userAgentData in its first statement (128 B raw, 73 B gzip, measured as 77,177 to 77,305 B), and flows.css trades the @supports block for one attribute rule (25 B less raw); the events route keeps its raw ceiling, which has room, and takes 60 B of the gzip, the most the 3 KiB ratchet above its eager weight admits" };
+const LENS_GATE = { od: "DESIGN-B0", bytes: 140, gzip: 82, eventsGzip: 82, why: "the lens gate: Safari and Firefox parse a url() in backdrop-filter and draw nothing, so an @supports query cannot say where the lens runs; flows-ui.js, which every gated route ships, marks the root for Chromium alone from globalThis.navigator?.userAgentData in its first statement, which a context with no navigator (the suites that load the file in a bare vm) passes over (140 B raw, 82 B gzip, measured as 77,177 to 77,317 B), and flows.css trades the @supports block for one attribute rule (25 B less raw); the events route keeps its raw ceiling, which has room, and takes the same 82 B of gzip, which its held-ceiling fixture below counts as it counts the kernel's" };
 for (const name of Object.keys(CEILING_KIB)) {
   if (NO_UI_ROUTES.has(name)) continue;
   if (name !== "eventsPage") CEILING_KIB[name] += LENS_GATE.bytes / 1024;
@@ -591,7 +591,7 @@ for (const m of measured) {
   ok(judge({ ...base, raw: base.raw - 13 * 1024 }).length > 0,
      "the ratchet fails a route that saved 13 KiB raw and left its ceiling where it was");
   ok(judge({ ...base, name: "nowhere" }).length === 4, "a route with no ceilings fails on all four bases");
-  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes, gzip: 40627 + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip, css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes, cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip };
+  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes, gzip: 40627 + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + LENS_GATE.gzip, css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes, cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip };
   eq(judge(events).join("; "), "", "events, whose ceiling is held for the earnings strip, passes with its wide raw headroom");
   eq(Object.keys(HELD_RAW_KIB).join(", "), "eventsPage", "events is the only route whose raw ceiling is held above the ratchet");
 }

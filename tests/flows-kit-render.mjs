@@ -386,9 +386,15 @@ const glyphVisible = async (page, mode) => {
   const dead = [];
   for (const s of states) {
     const loc = page.locator(`#states .ds-st[data-s="${s}"] > i`);
-    await loc.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
-    await frames(page);
-    const box = await loc.boundingBox();
+    let box = null;
+    for (let n = 0; n < 40; n++) {
+      await loc.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
+      await frames(page);
+      box = await loc.boundingBox();
+      if (box && box.y >= 1 && box.y + box.height <= page.viewportSize().height - 1) break;
+      await page.waitForTimeout(50);
+    }
+    ok(box && box.y >= 1 && box.y + box.height <= page.viewportSize().height - 1, `${mode}: the ${s} glyph is inside the viewport before it is photographed (an earlier scroll still in flight would leave the clip empty)`);
     const clip = { x: Math.max(0, box.x - 1), y: Math.max(0, box.y - 1), width: box.width + 2, height: box.height + 2 };
     const shown = await page.screenshot({ clip, animations: "disabled" });
     await loc.evaluate((e) => { e.style.visibility = "hidden"; });

@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  if (navigator.userAgentData?.brands?.some?.((b) => b?.brand === "Chromium")) document.documentElement.dataset.refract = "1";
+  if (globalThis.navigator?.userAgentData?.brands?.some?.((b) => b?.brand === "Chromium")) document.documentElement.dataset.refract = "1";
 
   const SVG_NS = "http://www.w3.org/2000/svg";
 

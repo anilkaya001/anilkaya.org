@@ -153,7 +153,8 @@ export function outline(width, height, radii, n, corner = cornerCubics) {
 }
 
 export function outlinePath(width, height, radii, n, digits = 4) {
-  const f = (v) => String(Number(v.toFixed(digits)));
+  const unit = 10 ** digits;
+  const f = (v) => String(Math.round(v * unit) / unit);
   const segs = outline(width, height, radii, n);
   let d = `M${f(segs[0].points[0][0])} ${f(segs[0].points[0][1])}`;
   for (const s of segs) {
