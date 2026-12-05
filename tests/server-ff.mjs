@@ -692,7 +692,7 @@ if (exit === 0) {
   R.eq("scan", [limiter(staging, "FF_WRITE"), limiter(staging, "FF_HEAVY"), limiter(staging, "FF_HEALTH"), limiter(staging, "FF_PREVIEW")], [["2131", 10, 60], ["2132", 6, 60], ["2133", 4, 60], ["2134", 30, 60]], "and staging binds them under its own namespaces");
   const ids = [...toml.matchAll(/namespace_id = "(\d+)"/g)].map((m) => m[1]);
   ok(new Set(ids).size === ids.length, "no two production limiters share a namespace");
-  for (const [key, value] of Object.entries(FF_ON)) ok(new RegExp("^" + key + " = \"" + value + "\"$", "m").test(toml), "wrangler.toml ships " + key + " = " + value);
+  for (const [key, value] of Object.entries({ ...FF_ON, FF_MODE: "off" })) ok(new RegExp("^" + key + " = \"" + value + "\"$", "m").test(toml), "wrangler.toml ships " + key + " = " + value);
   if (R.fails.length) {
     for (const f of R.fails) out.push("  FAIL [scan] " + f.msg);
     exit = 1;

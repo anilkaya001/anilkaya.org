@@ -356,6 +356,8 @@
 
     const S = { st: { state: "pending", reason: "Reading the flagged windows." }, rows: [], keys: null, readAt: null, session: null };
     const U = { map: null, state: "wait" };
+    const HOLD_MS = 900, bornAt = performance.now();
+    let glideNext = false, holdTimer = 0, drawn = false;
     let M = null, W = 0, H = 0, dpr = 1, VERT = false, FF = "system-ui, sans-serif", lgRows = 0;
     const secFn = () => (U.state === "ok" ? (t) => (U.map.has(t) ? U.map.get(t) : null) : () => undefined);
     const N = new Map();
@@ -700,7 +702,12 @@
 
     function rebuild() {
       size();
-      M = S.rows.length ? model(S.rows, { out: mode, names: cfg.names || (VERT ? clamp(Math.floor(W / 46), 5, 9) : FIT ? clamp(Math.floor(((stage.clientHeight || 520) - 150) / 40), 4, 10) : 10), session: S.session, sectorOf: secFn(), unread: U.state === "fail" }) : null;
+      const hold = S.rows.length > 0 && U.state === "wait" && performance.now() - bornAt < HOLD_MS;
+      if (hold && !holdTimer) holdTimer = setTimeout(() => { holdTimer = 0; if (!dead) rebuild(); }, Math.max(16, HOLD_MS - (performance.now() - bornAt)));
+      if (!hold && holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      const glide = glideNext && drawn;
+      glideNext = false;
+      M = S.rows.length && !hold ? model(S.rows, { out: mode, names: cfg.names || (VERT ? clamp(Math.floor(W / 46), 5, 9) : FIT ? clamp(Math.floor(((stage.clientHeight || 520) - 150) / 40), 4, 10) : 10), session: S.session, sectorOf: secFn(), unread: U.state === "fail" }) : null;
       if (M && !M.windows) M = null;
       const was = new Map(N);
       N.clear();
@@ -758,7 +765,11 @@
         PB = Array.from({ length: 10 }, () => new Float32Array(Math.max(4, CAPN * 4)));
         liveRefresh();
       }
-      for (const n of NL) if (n.born || isNaN(n.gx) || still) { n.gx = n.sx; n.gy = n.sy; n.cr = still ? n.r : 0; n.born = false; }
+      for (const n of NL) {
+        if (n.born || isNaN(n.gx) || still) { n.gx = n.sx; n.gy = n.sy; n.cr = still ? n.r : 0; n.born = false; }
+        else if (!glide) { n.gx = n.sx; n.gy = n.sy; }
+      }
+      if (M) drawn = true;
       ORD = NL.slice();
       NL.forEach((n) => { n.lb = n.lb || [0, 0, 0, 0]; });
       cv.setAttribute("aria-label", sentence());
@@ -1443,6 +1454,7 @@
       const keys = new Set(S.rows.map(keyOf));
       const fresh = S.keys ? S.rows.filter((r) => !S.keys.has(keyOf(r))) : [];
       if (ok) S.keys = keys;
+      glideNext = ok;
       rebuild();
       paintPill();
       if (fresh.length && !still) {
@@ -1580,6 +1592,7 @@
       halt();
       cancelAnimationFrame(rz);
       cancelAnimationFrame(fz);
+      clearTimeout(holdTimer);
       if (abort) abort.abort();
       for (const f of undo.splice(0)) f();
       pill.remove(); seg.remove(); about.remove(); bar.remove();

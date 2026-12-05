@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "458";
+export const ASSET_VERSION = "459";
 
 import { RELEASE } from "./flows-release.js";
 import { GLOSSARY, GLOSSARY_PAGES } from "./flows-glossary.js";
