@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "457";
+export const ASSET_VERSION = "458";
 
 import { RELEASE } from "./flows-release.js";
 import { GLOSSARY, GLOSSARY_PAGES } from "./flows-glossary.js";
@@ -1761,6 +1761,29 @@ export function sideShell(html, cookie) {
   const kept = /(?:^|;\s*)fx_side=([01])\s*(?:;|$)/.exec(String(cookie || ""));
   if (!kept || text.split(SIDE_BODY).length !== 2) return text;
   return text.replace(SIDE_BODY, () => '<body class="flows-body has-rail ' + (kept[1] === "1" ? "has-side-open" : "is-side-collapsed") + '"');
+}
+
+const DESIGN_BODY = /<body class="flows-body[^"]*"/;
+const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n</head>`;
+
+export const DESIGN_PAGES = Object.freeze([
+  "flows2", "overview", "long", "short", "watch", "market", "unusual", "events", "moves", "rotation", "political", "positioning", "ledger",
+  "macro", "flowlab", "ticker", "status", "fire", "inbox", "digest", "wires", "atlas", "network", "now", "login", "doc",
+]);
+
+export function designPageOf(html) {
+  const text = String(html);
+  const shell = / data-flows-page="([a-z0-9-]*)"/.exec(text);
+  if (shell) return shell[1];
+  if (text.includes('<main class="flows-auth"')) return "login";
+  if (text.includes('<main class="fx-doc"')) return "doc";
+  return "";
+}
+
+export function designShell(html, on) {
+  if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
+  if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
+  return html.replace("</head>", () => DESIGN_SHEET).replace(DESIGN_BODY, (m) => m + ' data-design="2"');
 }
 
 export function oracleShell(html, mode, slug) {
