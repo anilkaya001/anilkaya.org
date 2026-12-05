@@ -95,7 +95,7 @@ a.f2-row:hover { background: var(--fill-4); }
 .f2-lsw { width: 9px; height: 9px; border-radius: 50%; background: var(--label-3); }
 .f2-lsw[data-g="long"] { background: var(--accent-ink); }
 .f2-lsw[data-g="short"] { background: var(--warn); }
-@media (pointer: coarse) { .f2-views button { min-height: 36px; } }
+@media (pointer: coarse) { .f2-views button { min-height: 44px; min-width: 44px; } }
 .f2-row.c2 { grid-template-columns: minmax(0, 1fr) auto; }
 .f2-row.c4 { grid-template-columns: 62px minmax(0, 1fr) 70px 64px; }
 .f2-row.txt { grid-template-columns: minmax(0, 1fr); white-space: normal; max-height: none; flex: 0 1 auto; padding: 5px 0; line-height: 1.35; }
