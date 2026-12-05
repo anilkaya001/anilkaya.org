@@ -1,7 +1,7 @@
 import { KINDS, PRIORITY, renderDossierForModel, dossierFacts, tokensOf } from "./flows-dossier.js";
 import { guardAnswer, numeralsIn, FORECAST_ALT, MODAL_ALT, guardText } from "./flows-ask.js";
 
-export const READING_VERSION = 3;
+export const READING_VERSION = 4;
 export const READING_BUDGET_TOKENS = 4200;
 export const READING_MAX_TOKENS = 1300;
 export const READING_TEMPERATURE = 0.15;
@@ -182,13 +182,13 @@ function rulesFor(v) {
   const gex = v.num("options.engine.gex.book");
   return {
     "event-priced": () => {
-      const im = v.num("events.impliedMove");
+      const im = v.num("earnings.next.priced");
       const med = v.num("earnings.react.medianMove");
       if (sessions === null || im === null || med === null || sessions > L.EVENT_PRICED_SESSIONS || im <= med) return null;
       return {
-        evidence: ["events.sessions", "events.next", "events.impliedMove", "earnings.react.medianMove"],
-        sentence: "The next earnings report is " + v.show("events.sessions") + " after the last close, and the move priced for it (" + v.show("events.impliedMove") +
-          ") is above the median move after past reports (" + v.show("earnings.react.medianMove") + ").",
+        evidence: ["events.sessions", "events.next", "earnings.next.priced", "earnings.react.medianMove"],
+        sentence: "The next earnings report is " + v.show("events.sessions") + " after the last close, and the one-day move priced for it (" + v.show("earnings.next.priced") +
+          ") is above the median one-day move after past reports (" + v.show("earnings.react.medianMove") + ").",
       };
     },
     "event-near": () => {
@@ -954,7 +954,7 @@ function tensionsFor(held, v) {
     add("Market-wide net option premium is " + v.show("macro.tide.net") + ", yet this name's premium leans to puts (" + v.show("flow.strip.lean") + ").", ["macro.tide.net", "flow.strip.lean"]);
   }
   if (has("dealer-pinned") && has("event-priced")) {
-    add("The implied dealer state is pinned " + DEALER_CLAUSE + ", while the move priced for the report (" + v.show("events.impliedMove") + ") is above the median past move (" + v.show("earnings.react.medianMove") + ").", ["options.state", "events.impliedMove", "earnings.react.medianMove"]);
+    add("The implied dealer state is pinned " + DEALER_CLAUSE + ", while the one-day move priced for the report (" + v.show("earnings.next.priced") + ") is above the median past move (" + v.show("earnings.react.medianMove") + ").", ["options.state", "earnings.next.priced", "earnings.react.medianMove"]);
   }
   return out.slice(0, SECTION_COUNTS.tensions);
 }
@@ -1025,10 +1025,10 @@ export function readingFallback(dossier, tags) {
     watch.push({ text: "The implied dealer state, " + DEALER_CLAUSE + ", is read as invalidated beyond " + v.show("options.invalidation") + ".", cites: ["options.invalidation"] });
   }
   if (v.get("events.next")) {
-    const im = v.get("events.impliedMove");
+    const im = v.get("earnings.next.priced");
     watch.push({
-      text: "The next report is dated " + v.show("events.next") + (im ? ", with " + v.show("events.impliedMove") + " priced for the move" : "") + ".",
-      cites: v.have(["events.next", "events.impliedMove"]),
+      text: "The next report is dated " + v.show("events.next") + (im ? ", with a one-day move of " + v.show("earnings.next.priced") + " priced for it" : "") + ".",
+      cites: v.have(["events.next", "earnings.next.priced"]),
     });
   }
   sections.watch = watch.slice(0, SECTION_COUNTS.watch);

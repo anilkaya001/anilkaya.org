@@ -304,7 +304,7 @@ const CARD_IDS = ["signal", "volatility", "flow", "positioning", "earnings", "ra
   const by = Object.fromEntries(got.map((g) => [g.id, g]));
   eq(by.signal.f, fmt.score, `Signal prints the card's score (${by.signal.f})`);
   ok(by.signal.f.startsWith("−") && by.signal.tone === "down", "a negative score uses the U+2212 minus and the down tone");
-  ok(by.signal.sub === "conviction " + card.conviction + " of 100", `and the card's conviction (${by.signal.sub})`);
+  ok(by.signal.sub === "conviction " + card.conviction, `and the card's conviction (${by.signal.sub})`);
   eq(by.signal.rows, 5, "five components");
   eq(by.volatility.f, fmt.iv, "Volatility prints the 30-day implied volatility");
   ok(by.volatility.sub === "IV rank " + Math.round(pm.ivRank * 100), `and the card's IV rank (${by.volatility.sub})`);
