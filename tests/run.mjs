@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readFileSync, appendFileSync, readdirSync, writeFileSync, rmSync } from "node:fs";
+import { readFileSync, appendFileSync, readdirSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
 import { constants, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -510,19 +510,22 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   let stop = false;
   const emitDir = env.FLOWS_EMIT_DIR || path.join(tmpdir(), `flows-emit-run-${process.pid}-${Date.now()}`);
   const ownsEmit = !env.FLOWS_EMIT_DIR;
+  const runTmp = path.join(tmpdir(), `flows-run-tmp-${process.pid}-${Date.now()}`);
+  const suiteEnv = { FLOWS_EMIT_DIR: emitDir, TMPDIR: runTmp, FLOWS_RUN_TMP: runTmp };
   try {
+    mkdirSync(runTmp, { recursive: true });
     for (const suite of suites) {
       if (stop || interruptedBy) {
         results.push({ name: suite.name, status: "skipped", seconds: null, assertions: null, tail: [] });
         continue;
       }
       io.stdout.write(`\n> ${suite.script}\n> ${suite.command}\n\n`);
-      let r = await runSuite(suite, opts.dir, opts.timeoutScale, io, { FLOWS_EMIT_DIR: emitDir });
+      let r = await runSuite(suite, opts.dir, opts.timeoutScale, io, suiteEnv);
       if (r.status === "fail" && !interruptedBy && retryAllowed(suite, env)) {
         io.stderr.write(`\n↻ ${suite.script} failed after ${fmtSeconds(r.seconds)} s; it is tagged timing, so it runs once more (a second failure is a failure)\n`);
         io.stdout.write(`\n> ${suite.script} (retry)\n> ${suite.command}\n\n`);
         const first = r;
-        r = await runSuite(suite, opts.dir, opts.timeoutScale, io, { FLOWS_EMIT_DIR: emitDir });
+        r = await runSuite(suite, opts.dir, opts.timeoutScale, io, suiteEnv);
         if (r.status === "pass") {
           const hit = recordedFor(quarantine, suite.name, todayUtc());
           r = { ...r, flaky: { first: { seconds: first.seconds, code: first.code, signal: first.signal, tail: first.tail, assertions: first.assertions }, recorded: hit ? hit.expires : null } };
@@ -546,6 +549,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     if (ownsEmit) {
       try { rmSync(emitDir, { recursive: true, force: true }); } catch {}
     }
+    try { rmSync(runTmp, { recursive: true, force: true }); } catch {}
   }
   const wallS = Number(process.hrtime.bigint() - started) / 1e9;
   io.stdout.write(`\n${textTable(results, wallS)}\n`);
