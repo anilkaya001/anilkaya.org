@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.10.1 · 2026-12-05 · performance · Relations can be rebuilt from the stored cards, without waiting for a nightly
 ## 2.10.0 · 2026-12-05 · feature · Relations: which names move together
 ## 2.9.1 · 2026-12-05 · performance · The nightly writes each name's detail payload once, retires Oracle rows with their names and measures the brief in bytes
 ## 2.9.0 · 2026-12-05 · feature · Fewer pages: the Unusual page and the Glossary are gone, and their old links lead to Home and About

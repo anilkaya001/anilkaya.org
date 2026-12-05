@@ -3754,6 +3754,17 @@ Turning them off: set the repository variable `FLOWS_EVENTRISK_NIGHTLY` to `off`
 
 What it costs: one row read for each form of the route (the quote form reads none and takes one member check and at most one token of the shared budget on a miss, kept 15 s), and about 105 feed calls a night for the stage on top of the extras leg.
 
+### 10.5r Relations: the nightly stage, the rebuild from stored cards, how to look
+
+The `relations` payload says which names move together beyond the market. Two things write it.
+
+- The nightly's `relations` stage (isolated, after `eventrisk`). It takes each name's daily closes from what the run already holds and reads at most `CALL_COST.relations` (60) more through the run's own client. Its record in `meta.stages` carries `names` (related), `groups`, `read` (bars read tonight) and `left` (names still without bars). A thin night publishes nothing and the stored row stands; the stage's line in the run log names what was short.
+- `flows-rebuild.yml`, dispatch only: GitHub, Actions, flows-rebuild, Run workflow, product `relations`. It recomputes the payload from the stored cards through the ingest door and reads the feed not at all (the job holds no feed key). Use it after a change to `shared/flows-relations.js`, or when the payload is wanted before the next nightly. It refuses, writing nothing, when the stored universe and the run record name different sessions (a nightly is in progress or did not finish), when any card read fails, or when the result is thin. It costs about one store read a universe name and one write.
+
+How to look: `GET /api/flows/relations` while signed in (`status` is `ok`, `basis` holds the window, the counts and the method) and `?t=<ticker>` for one name; the Market page's Relations tab; a name's Move lab. Until a payload is stored each of them says that the nightly writes it after the close.
+
+What it costs: one row read for each form of the route, the per-name form kept five minutes at the edge.
+
 ### 10.6 The staging Worker, the external prober and the load test
 
 Three tools stand outside production so that a change to a Durable Object, a
