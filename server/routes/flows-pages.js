@@ -1,5 +1,5 @@
 import { HttpError, fixtureRefused, redirect, tickerParam } from "../http.js";
-import { FLOWS_PAGES, ffSlots, fireNav, ownerNav, macroNav, oracleShell, positioningNav, sideShell } from "../../shared/flows-pages.js";
+import { FLOWS_PAGES, designShell, ffSlots, fireNav, ownerNav, macroNav, oracleShell, positioningNav, sideShell } from "../../shared/flows-pages.js";
 import { ROUTE_FLAGS, flagOn, modeOf as ffMode } from "../ff-health.js";
 import { memberShell } from "../../shared/flows-member-shell.js";
 import { modeOf } from "../../shared/flows-member-state.js";
@@ -31,6 +31,11 @@ const oracleMode = (env, owner) => {
 const researchOn = (env, owner) => {
   const mode = modeOf(env?.FLOWS_RESEARCH ?? "owner");
   return mode === "on" || (mode === "owner" && owner === true);
+};
+
+export const designOn = (env, owner) => {
+  const mode = String((env && env.FLOWS_DESIGN) || "").trim().toLowerCase();
+  return mode === "2" || (mode === "owner" && owner === true);
 };
 
 const gateWord = (env, key) => String(env[key] || "owner").trim().toLowerCase();
@@ -131,7 +136,7 @@ export function flowsPageRows(deps) {
     path: "/flows/login/",
     methods: GET_HEAD,
     auth: "none",
-    handler: () => html(FLOWS_PAGES.loginPage()),
+    handler: ({ env }) => html(designShell(FLOWS_PAGES.loginPage(), designOn(env, false))),
   });
 
   for (const page of PAGES) {
@@ -158,7 +163,7 @@ export function flowsPageRows(deps) {
         if (session && page.open === "macro" && !macroOn(env, isOwner(env, session.username))) throw HttpError.of("not_found");
         if (session && page.ff && !ffPageOpen(env, page.ff)) throw HttpError.of("not_found");
         const summary = session && page.summary ? await readFlowsSummary(env, "board") : null;
-        if (!session) return html(FLOWS_PAGES.loginPage());
+        if (!session) return html(designShell(FLOWS_PAGES.loginPage(), designOn(env, false)));
         const owner = isOwner(env, session.username);
         if (page.ownerOnly && !owner) throw HttpError.of("not_found");
         const slug = page.slug || "overview";
@@ -169,7 +174,7 @@ export function flowsPageRows(deps) {
         const rendered = fireNav(shelled, ffPageOpen(env, "fire"), slug);
         const marked = ffSlots(rendered, { mark: ffPageOpen(env, "wires"), panel: ffPageOpen(env, "inbox"), slug });
         const railed = positioningNav(marked, positioningMode(env, owner), slug);
-        return html(sideShell(owner ? ownerNav(railed) : railed, request.headers.get("Cookie")));
+        return html(designShell(sideShell(owner ? ownerNav(railed) : railed, request.headers.get("Cookie")), designOn(env, owner)));
       },
     });
     if (page.slug !== "") {
@@ -192,7 +197,7 @@ export function flowsPageRows(deps) {
       auth: "none",
       handler: ({ env }) => {
         if (String(env.FLOWS_FRONT_DOOR || "on").trim().toLowerCase() === "off") throw HttpError.of("not_found");
-        return html(page.render(env));
+        return html(designShell(page.render(env), designOn(env, false)));
       },
     });
     rows.push({
