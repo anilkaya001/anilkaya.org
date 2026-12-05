@@ -4605,7 +4605,9 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   const stray = wrote.filter((k) => k !== "meta" && !STAGES.some((x) => declares(x, k)));
   same(stray, [], "every other key written belongs to a stage's declared keys");
   const held = [...log.matchAll(/^ {2}\[dry-run\] held (\S+)$/gm)].map((m) => m[1]);
-  ok(held.length > 0 && held.every((k) => k.startsWith("card-x:")), `the vol leg holds its ${held.length} card-x payloads for the flow leg's merged write`);
+  ok(held.length > 0 && held.every((k) => k.startsWith("card-x:")), `every stage that builds part of a name's detail holds it (${held.length} holds) for the one complete write`);
+  const heldNames = new Set(held);
+  ok([...heldNames].every((k) => wrote.filter((w) => w === k).length === 1), `and each of the ${heldNames.size} held keys is written exactly once`);
   same(held.filter((k) => !wrote.includes(k)), [], "and every held key is written before the run ends");
   eq(meta.stages.reduce((n, r) => n + r.keys, 0), wrote.length - 1 + held.length, "and the stages' key counts add up to every write and hold but meta's own");
   const long = read("board-long");
@@ -4758,6 +4760,49 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   const blind = await run({ prior: { payload: null, failed: true, status: 503 }, reader: async () => ({ failed: true }) });
   eq(deletes.length, 0, "when the prior roster cannot be read nothing is retired on a guess");
   eq(blind.ledger, "unread", "and the roster says so");
+
+  {
+    const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
+    const row = { present: true, sessionDate: "2026-09-10" };
+    const oracles = { keys: { "oracle:NVDA": row, "oracle:YOUNG": row, "oracle:OLD": row, "oracle:STUCK": row, "oracle:LEFT": row, "oracle-top": row }, listed: 6, truncated: false };
+    let asked = 0;
+    const swept = await run({ prior: ledger, oracleLister: async () => { asked++; return oracles; } });
+    assert.deepEqual(deletes.filter((k) => k.startsWith("oracle:")).sort(), ["oracle:LEFT", "oracle:OLD"],
+      "THE ORACLE ROWS OF NAMES WITH NO CARD ARE RETIRED IN THE SAME STEP: a name whose card was retired tonight and a name with no card at all lose theirs; " +
+      "a card that landed, a card still held and a card whose delete was refused keep theirs"); checks++;
+    same([asked, swept.oracle.seen, swept.oracle.kept, swept.oracle.retired, swept.oracle.refused, swept.oracle.left, swept.oracle.skipped], [1, 5, 3, 2, 0, 0, null],
+      "with one listing, and the counts on the summary");
+    ok(logs.some((l) => /2 of 5 Oracle row\(s\) belong to a name that holds no card — 2 removed/.test(l)), "and the log says how many: " + logs.filter((l) => /Oracle/.test(l)).join(" | "));
+    eq(deletes.filter((k) => !k.startsWith("oracle:")).sort().join(","), "card:OLD,card:STUCK,hist:OLD", "the card retirement itself is unchanged");
+
+    asked = 0;
+    const unread = await run({ prior: { payload: null, failed: true, status: 503 }, reader: async () => ({ failed: true }), oracleLister: async () => { asked++; return oracles; } });
+    same([asked, deletes.length, unread.oracle.skipped], [0, 0, "the card ledger is unread"], "WHEN THE CARD LEDGER CANNOT BE TRUSTED NO ORACLE ROW IS REMOVED, and the listing is not even asked");
+    const partial = await run({
+      prior: { payload: { v: 1, sessionDate: "2026-09-23", depth: {} }, status: 200 }, candidates: ["GONE"],
+      reader: async (key) => (key === "card:GONE" ? { failed: true, status: 403 } : { payload: null, absent: true, status: 200 }),
+      oracleLister: async () => { asked++; return oracles; },
+    });
+    same([asked, partial.oracle.skipped, deletes.filter((k) => k.startsWith("oracle:")).length], [0, "the card ledger is bootstrap-partial", 0], "nor after a probe that could not read every key");
+    const dark = await run({ prior: ledger, oracleLister: async () => ({ failed: true, status: 503 }) });
+    same([dark.oracle.skipped, deletes.filter((k) => k.startsWith("oracle:")).length, dark.retired], ["the Oracle listing could not be read", 0, 2],
+      "a listing that fails removes nothing and does not stop the cards' retirement");
+    const thrown = await run({ prior: ledger, oracleLister: async () => { throw new Error("socket"); } });
+    eq(thrown.oracle.skipped, "the Oracle listing could not be read", "nor does one that throws");
+    const none = await run({ prior: ledger });
+    same([none.oracle.skipped, deletes.filter((k) => k.startsWith("oracle:")).length], ["no listing", 0], "and a run given no listing leaves the rows alone");
+
+    const five = { keys: Object.fromEntries(["A", "B", "C", "D", "E"].map((t) => ["oracle:ZZ" + t, row])) };
+    const wall = await run({ prior: ledger, oracleLister: async () => five,
+      remove: async (key) => { deletes.push(key); return key.startsWith("oracle:") ? { ok: false, status: 503 } : { ok: true, status: 200 }; } });
+    same([wall.oracle.refused, wall.oracle.left, wall.oracle.retired, deletes.filter((k) => k.startsWith("oracle:")).length], [3, 2, 0, 3],
+      "three refusals in a row stop the sweep, and what is left waits for the next run");
+    const gone = await run({ prior: ledger, oracleLister: async () => five,
+      remove: async (key) => { deletes.push(key); return key.startsWith("oracle:") ? { ok: false, status: 404 } : { ok: true, status: 200 }; } });
+    same([gone.oracle.absent, gone.oracle.retired, gone.oracle.refused], [5, 0, 0], "a row already gone is counted as absent, not as a refusal");
+    const late = await run({ prior: ledger, oracleLister: async () => five, deadline: Date.now() - 1 });
+    same([late.oracle.left, late.oracle.retired, deletes.filter((k) => k.startsWith("oracle:")).length], [5, 0, 0], "past the run's deadline nothing more is deleted tonight");
+  }
 
   {
     let asked = 0;

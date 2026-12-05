@@ -13,7 +13,7 @@ import { DRY_RUN, LIVE_MODE } from "./flows-nightly/flags.mjs";
 import { createStageRunner } from "./flows-nightly/stages.mjs";
 import { raiseReadPace, stats, uw, vendorTimeoutMs, wire, wireProgress } from "./flows-nightly/vendor.mjs";
 import {
-  bindStages, ingestURL, liveCredentialSource, publish, publishedStore, readStored, readStoredOnce,
+  bindStages, deferCardX, flushHeld, ingestURL, liveCredentialSource, publish, publishedStore, readStored, readStoredOnce,
   resetPublishRetryBudget, sessionArchiveKeys, targetRefusal,
 } from "./flows-nightly/store.mjs";
 import { easternNow, intradayRefusal, sessionBarOverdue } from "./flows-nightly/clock.mjs";
@@ -290,35 +290,44 @@ async function main() {
 
   const ctx = { stages, sessionDate, intraday, gateOrigin, gate, transport };
   ctx.auditHooks = { on: voldeskBuildOn(process.env), run: () => runVolAuditSection(ctx), failed: (error) => volAuditFailed(ctx, error) };
-  await runUniverse(ctx);
-  await runBoards(ctx);
-  await stages.run("deepen-plan", () => runDeepenPlan(ctx), (error) => {
-    console.warn(`  deepen: ${error.message} — no rotation tonight`);
-  });
-  await runMarket(ctx);
-  await runMacroStage(ctx);
-  await runRecord(ctx);
-  await runChains(ctx);
-  await runAlerts(ctx);
-  await runContext(ctx);
-  await runCards(ctx);
-  ctx.beforeFocus = async () => {
-    await runPmNames(ctx);
-  };
-  await runFocus(ctx);
-  await runPositioning(ctx);
-  await runOraclePrep(ctx);
-  await runCompute(ctx);
-  await runEventRisk(ctx);
-  await runOraclePublish(ctx);
-  await runPmSectors(ctx);
-  await runVoldeskStage(ctx);
-  await stages.run("deepen-ledger", () => runDeepenLedger(ctx), (error) => {
-    console.warn(`  deepen ledger: ${error.message} — the next run re-reads what the store holds`);
-  });
-  await runFlowlab(ctx);
-  await runFf(ctx);
-  await runClose(ctx);
+  deferCardX(true);
+  try {
+    await runUniverse(ctx);
+    await runBoards(ctx);
+    await stages.run("deepen-plan", () => runDeepenPlan(ctx), (error) => {
+      console.warn(`  deepen: ${error.message} — no rotation tonight`);
+    });
+    await runMarket(ctx);
+    await runMacroStage(ctx);
+    await runRecord(ctx);
+    await runChains(ctx);
+    await runAlerts(ctx);
+    await runContext(ctx);
+    await runCards(ctx);
+    ctx.beforeFocus = async () => {
+      await runPmNames(ctx);
+    };
+    await runFocus(ctx);
+    await runPositioning(ctx);
+    await runOraclePrep(ctx);
+    await runCompute(ctx);
+    await runEventRisk(ctx);
+    await runOraclePublish(ctx);
+    await runPmSectors(ctx);
+    await runVoldeskStage(ctx);
+    await stages.run("deepen-ledger", () => runDeepenLedger(ctx), (error) => {
+      console.warn(`  deepen ledger: ${error.message} — the next run re-reads what the store holds`);
+    });
+    await runFlowlab(ctx);
+    await runFf(ctx);
+    await runClose(ctx);
+  } finally {
+    deferCardX(false);
+    const left = await flushHeld({ log: (line) => console.warn(line) });
+    if (left.held) {
+      console.warn(`  card-x: ${left.held} still held when the run ended, ${left.flushed} written as held` + (left.failed ? `, ${left.failed} failed` : ""));
+    }
+  }
 }
 
 const invokedDirectly = process.argv[1]

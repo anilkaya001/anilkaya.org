@@ -14,7 +14,7 @@ import { summarize } from "../../../shared/flows-call-meter.js";
 import { extrasStanding } from "../../../shared/flows-vendor-extras.js";
 import { volAuditState, volAuditStanding } from "../../flows-legs/health.mjs";
 import {
-  ARCHIVE_DATE_RE, LEDGER_LIST_KINDS, bindStages, edgeSnapshot, landedKeys, listStored, probeStored, publish, writeBatchStats,
+  ARCHIVE_DATE_RE, LEDGER_LIST_KINDS, ORACLE_LIST_KINDS, bindStages, edgeSnapshot, landedKeys, listStored, probeStored, publish, writeBatchStats,
   publishedStore, readStored, reconcile,
 } from "../store.mjs";
 import { PIPELINE_CADENCE } from "../clock.mjs";
@@ -88,11 +88,16 @@ export async function runClose(ctx) {
         : (keys) => probeStored(keys, { budget: probeBudget }),
       lister: DRY_RUN ? dryRosterList(sessionDate)
         : () => listStored(LEDGER_LIST_KINDS, { budget: probeBudget }),
+      oracleLister: DRY_RUN ? null : () => listStored(ORACLE_LIST_KINDS, { budget: probeBudget }),
       prior: DRY_RUN ? await dryRosterReader(sessionDate)("roster")
         : pickPriorRoster(await readStored("roster", { budget: probeBudget }), await earlyRoster,
           { log: (line) => console.warn(line) }),
       deadline,
     });
+    const swept = rosterSummary && rosterSummary.oracle;
+    if (swept && (swept.retired || swept.refused || swept.left)) {
+      stages.detail({ oracleRetired: swept.retired, ...(swept.refused ? { oracleRefused: swept.refused } : {}), ...(swept.left ? { oracleLeft: swept.left } : {}) });
+    }
   }, (error) => {
     rosterThrew = true;
     console.warn(`  roster: ${error.message} — the retire step stopped before the roster was written; the stored ` +
@@ -267,8 +272,7 @@ export async function runClose(ctx) {
       console.log(`  warnings: none, from ${alarm.checked} checks that could run`);
     }
 
-    const BRIEF_BYTE_BUDGET = 120 * 1024;
-    const { shedCardFacts, CARD_CORE_FACTS } = await import("../../../shared/flows-ask.js");
+    const { shedCardFacts, CARD_CORE_FACTS, BRIEF_BYTE_BUDGET, briefOver } = await import("../../../shared/flows-ask.js");
     const base = {
       generatedAt, sessionDate,
       ...buildBrief(briefStoreFrom(publishedStore)),
@@ -278,7 +282,7 @@ export async function runClose(ctx) {
 
       warningsQuestions: alarm.questions,
     };
-    const over = (facts) => JSON.stringify({ ...base, facts }).length - BRIEF_BYTE_BUDGET;
+    const over = (facts) => briefOver(base, facts);
     const indexed = index.cardNames || [];
     const priority = [...focusCarded, ...deepTickers.filter((t) => !focusDeep.has(t))];
     const briefOrder = [...priority.filter((t) => indexed.includes(t)), ...indexed.filter((t) => !priority.includes(t))];

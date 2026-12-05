@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { buildFactIndex, selectFacts, numeralsIn, guardAnswer, renderFactsPlain, promptFor,
          tickerCoverage, shedCardFacts, emptySilences, fileSilence, SILENCE_KINDS,
          promptForSummary, renderSummaryPlain, summaryFingerprint, cardFacts, CARD_CORE_FACTS,
-         refreshIntradayFacts, briefAge, INTRADAY_SOURCES, levelMislabels, factSession }
+         refreshIntradayFacts, briefAge, INTRADAY_SOURCES, levelMislabels, factSession,
+         BRIEF_BYTE_BUDGET, briefBytes, briefOver }
   from "../shared/flows-ask.js";
+import { FLOWS_MAX_PAYLOAD_BYTES } from "../shared/flows-live-worker.js";
+import { loadMutated } from "./truth/mutants.mjs";
 import { buildBrief, briefStoreFrom } from "../shared/flows-brief.js";
 
 let checks = 0;
@@ -1681,6 +1684,18 @@ import { chromium } from "playwright";
      "only when the core readings of every name cannot fit does the shed drop names whole, and the lean list never names a shed name");
   const plainShed = shedCardFacts(all, idx.cardNames, (facts) => facts.length - 12);
   ok(!Object.hasOwn(plainShed.namesIndexed, "lean"), "without the lean option the shed is unchanged");
+
+  {
+    const wide = { note: "\u2014 \u00b7 \u2265 ".repeat(40) };
+    const text = JSON.stringify({ ...wide, facts: [] });
+    eq(briefBytes({ ...wide, facts: [] }), Buffer.byteLength(text, "utf8"), "THE BRIEF IS MEASURED IN BYTES, the unit of the ingest cap");
+    ok(briefBytes({ ...wide, facts: [] }) > text.length + 150, "which a dash, a middle dot and a comparison sign make larger than the count of characters");
+    eq(briefOver(wide, [], text.length + 10), Buffer.byteLength(text, "utf8") - text.length - 10, "so a brief that fits by characters can still be over by bytes, and the shed sees it");
+    ok(briefOver(wide, [], text.length + 10) > 0 && briefOver({ a: 1 }, []) < 0, "over is positive past the budget and negative under it");
+    ok(BRIEF_BYTE_BUDGET === 120 * 1024 && BRIEF_BYTE_BUDGET <= FLOWS_MAX_PAYLOAD_BYTES - 8 * 1024, "the budget leaves eight kibibytes under the door's cap for the stamps added after the shed");
+    const byChars = await loadMutated("shared/flows-ask.js", [["BRIEF_ENCODER.encode(JSON.stringify(payload)).length", "JSON.stringify(payload).length"]]);
+    ok(byChars.briefOver(wide, [], text.length + 10) <= 0, "PLANTED WRONG BUILD FAILS: counted in characters, the same brief reads as inside its budget");
+  }
 
   let scanned = 0;
   for (const f of all) {
