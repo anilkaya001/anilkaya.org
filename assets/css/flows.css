@@ -229,9 +229,7 @@
   }
 }
 
-@supports (backdrop-filter: url("#fx-lens")) {
-  :root { --glass-lens: url("#fx-lens") blur(12px) saturate(160%); }
-}
+:root:where([data-refract="1"]) { --glass-lens: url("#fx-lens") blur(12px) saturate(160%); }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root {

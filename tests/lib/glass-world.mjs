@@ -392,6 +392,10 @@ export async function measureMaterial(page) {
   return { pools, runs: judged.map((j) => ({ ...j, probe: true })), tiles };
 }
 
+export const LENS_GATE_SCRIPT = "/assets/js/flows-ui.js";
+export const LENS_GATE_RULE = ':root:where([data-refract="1"]) { --glass-lens: url("#fx-lens") blur(12px) saturate(160%); }\n';
+export const LENS_GATE_CODE = '  if (navigator.userAgentData?.brands?.some?.((b) => b?.brand === "Chromium")) document.documentElement.dataset.refract = "1";\n';
+
 const LENS_RIG_CSS = "#lensRig { position: fixed; left: 24px; top: 24px; z-index: 2147483000; display: grid; gap: 24px; padding: 20px; background: #07090e; } #lensRig .ui-seg-i:first-of-type { box-sizing: border-box; width: 139px; padding-inline: 0; text-align: center; } #lensRig[data-lens='off'] { --glass-lens: none; } #lensRig[data-lens='on'] { --glass-lens: url(\"#fx-lens\"); } #lensRig .ui-seg { background-color: #000; background-image: repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 10px); } #lensRig .ui-seg-i { color: transparent; } #lensRig .ui-seg-knob { transition: none; } #lensGrid { position: relative; width: 220px; height: 70px; background-image: repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 10px); } #lensProbe { position: absolute; inset: 5px 30px; } #lensRig[data-lens='on'] #lensProbe { -webkit-backdrop-filter: url(#lensProbeFx); backdrop-filter: url(#lensProbeFx); }";
 
 const buildLensRig = (css) => {
@@ -441,8 +445,16 @@ export const scrollRims = () => [...document.querySelectorAll(".ui-card, .ft-str
   return /auto|scroll/.test(s.overflowY + s.overflowX) && getComputedStyle(c, "::before").content !== "none";
 }).map((c) => c.id || c.className);
 
-export async function openLensRig(browser, { htmlPatch = null, patch = null, viewport = VIEWPORTS[1] } = {}) {
+export const LENS_ENGINES = {
+  chromium: null,
+  "no-brands": () => { Object.defineProperty(Navigator.prototype, "userAgentData", { configurable: true, get: () => undefined }); },
+  "other-brands": () => { Object.defineProperty(Navigator.prototype, "userAgentData", { configurable: true, get: () => ({ brands: [{ brand: "Not_A Brand", version: "8" }, { brand: "Gecko", version: "148" }], mobile: false, platform: "macOS" }) }); },
+};
+
+export async function openLensRig(browser, { htmlPatch = null, patch = null, viewport = VIEWPORTS[1], engine = "chromium" } = {}) {
+  if (!(engine in LENS_ENGINES)) throw new Error("glass-world: unknown engine " + engine);
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: "reduce" });
+  if (LENS_ENGINES[engine]) await context.addInitScript(LENS_ENGINES[engine]);
   const page = await context.newPage();
   let html = PAGES.FLOWS_PAGES.sidePage({ username: "test", side: "long" });
   for (const [from, to] of htmlPatch || []) {
@@ -451,7 +463,7 @@ export async function openLensRig(browser, { htmlPatch = null, patch = null, vie
   }
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
-    if (u.pathname.startsWith("/assets/") && /\.(css|woff2)$/.test(u.pathname)) {
+    if (u.pathname.startsWith("/assets/") && (/\.(css|woff2)$/.test(u.pathname) || u.pathname === LENS_GATE_SCRIPT)) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
       if (patch && patch[u.pathname]) {
@@ -465,6 +477,7 @@ export async function openLensRig(browser, { htmlPatch = null, patch = null, vie
     return route.fulfill({ status: 404, body: "" });
   });
   await page.goto(ORIGIN + "/flows/long/");
+  await page.waitForFunction(() => typeof window.FlowsUI === "object" && window.FlowsUI !== null);
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(buildLensRig, LENS_RIG_CSS);
   await page.waitForTimeout(150);
@@ -539,7 +552,13 @@ export const lensMutants = (lensMap) => ({
   "the map pushes the middle of the box": { htmlPatch: [[lensMap(), swap(lensMap(), "rgb(128,0,0)", "rgb(176,0,0)")]] },
   "the map is gentle at the rim": { htmlPatch: [[lensMap(), swap(swap(lensMap(), "rgb(40,0,0)", "rgb(110,0,0)"), "rgb(216,0,0)", "rgb(146,0,0)")]] },
   "the lens filter is not emitted": { htmlPatch: [[/<svg class="ui-sprite"[^>]*><filter id="fx-lens".*?<\/filter><\/svg>/s.exec(PAGES.FLOWS_PAGES.sidePage({ username: "test", side: "long" }))[0], ""]] },
-  "the @supports gate is gone": { patch: { "/assets/css/flows.css": [["@supports (backdrop-filter: url(\"#fx-lens\")) {\n  :root { --glass-lens: url(\"#fx-lens\") blur(12px) saturate(160%); }\n}\n\n", ""]] } },
-  "the lens survives reduced transparency": { patch: { "/assets/css/flows.css": [["    --glass-knob: var(--fill-1);\n    --glass-lens: none;\n", "    --glass-knob: var(--fill-1);\n"]] } },
-  "the lens survives forced colours": { patch: { "/assets/css/flows.css": [["  :root { --glass-lens: none; }\n  .ui-card, .ft-strip", "  .ui-card, .ft-strip"]] } },
+  "the gate rule is gone": { patch: { "/assets/css/flows.css": [[LENS_GATE_RULE + "\n", ""]] } },
+  "the lens survives reduced transparency": { drop: "reduced-transparency", patch: { "/assets/css/flows.css": [["    --glass-knob: var(--fill-1);\n    --glass-lens: none;\n", "    --glass-knob: var(--fill-1);\n"]] } },
+  "the lens survives forced colours": { drop: "forced", patch: { "/assets/css/flows.css": [["  :root { --glass-lens: none; }\n  .ui-card, .ft-strip", "  .ui-card, .ft-strip"]] } },
+  "the attribute outranks the reduced-transparency drop": { drop: "reduced-transparency", patch: { "/assets/css/flows.css": [[LENS_GATE_RULE, LENS_GATE_RULE.replace(':root:where([data-refract="1"])', ':root[data-refract="1"]')]] } },
+  "the attribute outranks the high-contrast drop": { drop: "contrast-more", patch: { "/assets/css/flows.css": [[LENS_GATE_RULE, LENS_GATE_RULE.replace(':root:where([data-refract="1"])', 'html:root[data-refract="1"]')]] } },
+  "the gate is the @supports query again": { engine: "no-brands", patch: { "/assets/css/flows.css": [[LENS_GATE_RULE, '@supports (backdrop-filter: url("#fx-lens")) {\n  :root { --glass-lens: url("#fx-lens") blur(12px) saturate(160%); }\n}\n']] } },
+  "the gate admits an engine with no brands": { engine: "no-brands", patch: { [LENS_GATE_SCRIPT]: [[LENS_GATE_CODE, '  document.documentElement.dataset.refract = "1";\n']] } },
+  "the gate admits any engine that lists brands": { engine: "other-brands", patch: { [LENS_GATE_SCRIPT]: [[LENS_GATE_CODE, '  if (navigator.userAgentData) document.documentElement.dataset.refract = "1";\n']] } },
+  "the gate reads the user agent string": { engine: "no-brands", patch: { [LENS_GATE_SCRIPT]: [[LENS_GATE_CODE, '  if (/Chrome\\//.test(navigator.userAgent)) document.documentElement.dataset.refract = "1";\n']] } },
 });

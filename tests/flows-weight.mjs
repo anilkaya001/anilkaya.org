@@ -273,6 +273,12 @@ GZIP_KIB.tickerPage += VOLDESK_TICKER.gzip / 1024;
 const MOVES_IV_HELD = { bytes: 405, gzip: 134, why: "the Moves page reads the universe's list of names whose previous-close IV is held out as doubtful, leaves them out of the live rows too and names them in the foot, measured as flows-moves.js 57140 to 57545 B raw" };
 CEILING_KIB.movesPage += MOVES_IV_HELD.bytes / 1024;
 GZIP_KIB.movesPage += MOVES_IV_HELD.gzip / 1024;
+const LENS_GATE = { od: "DESIGN-B0", bytes: 128, gzip: 73, eventsGzip: 60, why: "the lens gate: Safari and Firefox parse a url() in backdrop-filter and draw nothing, so an @supports query cannot say where the lens runs; flows-ui.js, which every gated route ships, marks the root for Chromium alone from navigator.userAgentData in its first statement (128 B raw, 73 B gzip, measured as 77,177 to 77,305 B), and flows.css trades the @supports block for one attribute rule (25 B less raw); the events route keeps its raw ceiling, which has room, and takes 60 B of the gzip, the most the 3 KiB ratchet above its eager weight admits" };
+for (const name of Object.keys(CEILING_KIB)) {
+  if (NO_UI_ROUTES.has(name)) continue;
+  if (name !== "eventsPage") CEILING_KIB[name] += LENS_GATE.bytes / 1024;
+  GZIP_KIB[name] += (name === "eventsPage" ? LENS_GATE.eventsGzip : LENS_GATE.gzip) / 1024;
+}
 const TICKER_AGE = { bytes: 1260, gzip: 361, why: "always fresh: the ticker's Stale chip counts a kept card's age in exchange sessions over the sixty sessions before today the page now carries, and says why the card is old (the run for the expected session has not published, or did not land a new read of the name, or did not rebuild the card), measured as flows-ticker.js 267,406 to 268,666 B raw and 78,654 to 79,015 B gzip" };
 CEILING_KIB.tickerPage += TICKER_AGE.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_AGE.gzip / 1024;

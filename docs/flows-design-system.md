@@ -75,7 +75,7 @@ All in the first `:root` of `assets/css/flows.css`.
 | `--glass-track`, `--glass-track-edge` | The segmented control's track: a dark well with an inset shadow. |
 | `--glass-knob`, `--glass-knob-edge` | The segmented control's knob: 14% white with a top highlight and a soft drop. |
 | `--glass-ctl`, `--glass-ctl-hover` | The bar controls at rest (6% white) and on hover (10%). |
-| `--glass-lens` | The backdrop filter of the four refracting surfaces: `blur(12px) saturate(160%)` everywhere, `url("#fx-lens") blur(12px) saturate(160%)` where `@supports (backdrop-filter: url("#fx-lens"))` holds, `none` under reduced transparency, high contrast and forced colours. A surface writes `-webkit-backdrop-filter: var(--glass-lens); backdrop-filter: var(--glass-lens)` and nothing else. |
+| `--glass-lens` | The backdrop filter of the four refracting surfaces: `blur(12px) saturate(160%)` everywhere, `url("#fx-lens") blur(12px) saturate(160%)` where the root carries `data-refract="1"`, `none` under reduced transparency, high contrast and forced colours. A surface writes `-webkit-backdrop-filter: var(--glass-lens); backdrop-filter: var(--glass-lens)` and nothing else. |
 | `--glass-solid`, `--glass-solid-thick`, `--glass-solid-chrome` | The opaque colours the materials fall back to where `backdrop-filter` is not supported. |
 | `--mask-on`, `--mask-mid` | Mask stops for the rim ring, so no colour literal sits inside a `mask` function. |
 | `--aur-1`, `--aur-2`, `--aur-3` | The three static aurora pools (blue, violet, cyan) painted on top of the ground, under the overlay; they never move. |
@@ -146,17 +146,37 @@ The surfaces are exactly four: the segmented knob `.ui-seg-knob`, the dock's
 head `.ak-dock-head` (its own box only), and, when Home lands, the pager's
 selected button `.hm-pager button[aria-current]` and the Neuron tile's pill
 `.hm-ask`, which take `var(--glass-lens)` and no other backdrop filter of their
-own. No running text sits under any of them. The gate is `@supports`, never an
-engine test: where the property does not parse with a `url()` the token stays
-`blur(12px) saturate(160%)`, which is the plain glass control of the bar. Under
-reduced transparency, high contrast and forced colours the token is `none`.
+own. No running text sits under any of them.
+
+The gate is one root attribute, `data-refract="1"`. `assets/js/flows-ui.js`
+sets it in its first statement, before it lays out any knob, when
+`navigator.userAgentData` lists the Chromium brand, and at no other time. The
+gate is not `@supports (backdrop-filter: url(...))`: Safari and Firefox parse a
+`url()` in `backdrop-filter` and draw nothing for it (WebKit bug 245510;
+Mozilla's tracker says the same of Firefox), so that query can pass where the
+filter does not run, and the four surfaces would then have no blur at all. The
+rule is `:root:where([data-refract="1"])`, which weighs what `:root` weighs and
+sits before the blocks below, so reduced transparency, high contrast and forced
+colours still set the token to `none` on a marked root. Everywhere else the
+token stays `blur(12px) saturate(160%)`, the plain glass control of the bar.
+Safari and Firefox therefore get blur and saturation alone and no live
+refraction, until they ship a `url()` backdrop filter and the glass suite has
+proved it on them. Neither engine can be run by this repository's tests, so
+nothing is claimed about them beyond the plain blur they are given.
 
 `tests/flows-glass-render.mjs` renders the real segmented knob over a hairline
 grid and measures where the lines land with and without the lens: at least
 2 px of displacement within 10 px of the knob's edge and under 0.5 px at its
-centre. It first proves the engine can displace a backdrop at all with a
-control filter; where it cannot (the gate is a feature test, so the page is
-unchanged there) it records the fallback and passes.
+centre. It requires that its own engine bends the backdrop, so the gate names
+an engine the run has proved. It then opens the same page as an engine with no
+`navigator.userAgentData` and as one whose brands omit Chromium, and requires
+no attribute and the plain blur on the knob and the dock head, although the
+engine underneath does parse the `url()`. Nine of its planted wrong builds are
+gates: the `@supports` query put back, a script that marks every engine, one
+that marks any engine listing brands, one that reads the user agent string, the
+rule deleted, a rule that outranks the reduced-transparency or the
+high-contrast drop, and a drop deleted under reduced transparency or forced
+colours.
 
 ### The three fallbacks
 
