@@ -59,8 +59,8 @@ export function nightlyEmit({ now = DRY_NOW, dir = process.env.FLOWS_EMIT_DIR ||
     hook();
   }
   const mark = path.join(target, EMIT_MARK);
-  const fresh = existsSync(mark) && readFileSync(mark, "utf8") === finger;
-  if (!fresh) {
+  const fresh = () => existsSync(mark) && readFileSync(mark, "utf8") === finger;
+  const build = () => {
     rmSync(target, { recursive: true, force: true });
     mkdirSync(target, { recursive: true });
     try {
@@ -76,9 +76,34 @@ export function nightlyEmit({ now = DRY_NOW, dir = process.env.FLOWS_EMIT_DIR ||
       process.exit(1);
     }
     writeFileSync(mark, finger);
+  };
+  const lock = target + ".lock";
+  while (!fresh()) {
+    if (!takeLock(lock)) { pause(LOCK_POLL_MS); continue; }
+    try { if (!fresh()) build(); } finally { rmSync(lock, { recursive: true, force: true }); }
   }
   memo.set(key, target);
   return target;
+}
+
+export const LOCK_POLL_MS = 200;
+export const LOCK_STALE_MS = 10 * 60 * 1000;
+const napper = new Int32Array(new SharedArrayBuffer(4));
+const pause = (ms) => { Atomics.wait(napper, 0, 0, ms); };
+
+export function takeLock(lock, { now = Date.now(), staleMs = LOCK_STALE_MS } = {}) {
+  try {
+    mkdirSync(lock);
+    return true;
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+  }
+  let age = 0;
+  try { age = now - statSync(lock).mtimeMs; } catch { return false; }
+  if (age > staleMs) {
+    try { rmSync(lock, { recursive: true, force: true }); } catch {}
+  }
+  return false;
 }
 
 export function emitFiles(dir) {
