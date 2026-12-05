@@ -70,6 +70,10 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | 120 sessions are kept, twice what a detector needs to arm. | A placebo needs more history than the null it tests; the cost is about 110 MB. |
 | The archive's reader is built now, with no detector to call it. | The reader is the proof that what is stored can be turned into per-name quarter-hour changes; finding out in sixty sessions that it cannot would cost sixty sessions. |
 | The mount suite refuses a planted wrong build whose text no longer matches the source. | Two of its plants had stopped applying and were being counted as caught, because a build that fails to load fails every check. |
+| The wires product is switched off, not deleted, in the release that answers the owner (`FF_MODE = "off"`, `FF_NIGHTLY` off in the nightly workflow). | The owner retired it on 2026-12-05 as a misreading of Fire & Forget. A switch reaches production in one release and can be undone; removing its pages, routes, scripts and suites is a larger change that follows on its own. |
+| Fire & Forget now names the per-asset pipeline and gate: one standard record per name, the same steps for every name, a gate that withholds any value, curve or series that fails a named check. | The owner's definition. A name with a confounding value, a broken curve or a missing series is the case the gate exists for. |
+| The flow network draws once, after its sectors arrive or 900 ms, and glides nodes only when new data follows a complete draw. | Every rebuild used to slide existing nodes from their old places, so a refresh showed nodes jumping as sectors, the web font and the legend each arrived. |
+| Design 2 takes a cold ground of its own (`--snow-ground`) and the three top-bar controls share one height and one corner. | The owner's direction: the warm ground goes, and the bar's shapes agree. The tokens sit in the token block of `flows.css` because the design sheet may hold no colour value. |
 
 ## 4. Open limits
 

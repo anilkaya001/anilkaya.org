@@ -51,7 +51,7 @@ const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "");
   eq([designOn(undefined, true), designOn(null, false)], [false, false], "a missing environment is the current design");
   const wrangler = fs.readFileSync(path.join(ROOT, "wrangler.toml"), "utf8");
   const staging = fs.readFileSync(path.join(ROOT, "wrangler.staging.toml"), "utf8");
-  ok(/^FLOWS_DESIGN = "1"$/m.test(wrangler) && /^FLOWS_DESIGN = "1"$/m.test(staging), "THE SWITCH SHIPS AS 1 IN BOTH CONFIGURATIONS: the current design until the integrator flips it");
+  ok(/^FLOWS_DESIGN = "owner"$/m.test(wrangler) && /^FLOWS_DESIGN = "1"$/m.test(staging), "THE SWITCH SHIPS AS owner IN PRODUCTION AND 1 ON STAGING: an owner gets the new design, a member keeps the current one until the last surfaces are converted");
   ok(OPS_SWITCHES.includes("FLOWS_DESIGN"), "the owner's Status page lists the switch");
 }
 

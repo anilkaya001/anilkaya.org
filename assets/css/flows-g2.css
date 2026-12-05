@@ -933,6 +933,12 @@
   .ftxc-v { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
   .ftxc-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
   .ftxc-dlg .nm-link { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .fx-bar .ui-fresh { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .fx-bar .fx-iconbtn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  @media (max-width: 599.98px) {
+    &.flows-body[data-design="2"] .fx-bar .ui-fresh { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+    &.flows-body[data-design="2"] .fx-bar .fx-iconbtn { --g2-r: 999px; --g2-q: 2; --g2-t: initial; }
+  }
   &.flows-body[data-design="2"] .ui-card { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
   &.flows-body[data-design="2"] :is(.ui-seg, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs) { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
   &.flows-body[data-design="2"] .ui-seg-knob { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
@@ -1054,6 +1060,9 @@
   &.flows-body[data-design="2"] :is(.vd-chip, .ftxc-v) { --g2-h: 22px; }
   .fn-fresh { --g2-n: 32px; }
   .ui-calib { --g2-n: 24px; }
+  @media (max-width: 599.98px) {
+    &.flows-body[data-design="2"] .fx-bar .ui-fresh { --g2-n: 44px; }
+  }
   .mk-mt { --g2-t: initial !important; }
   .mk-mt-b { --g2-t: initial !important; }
   .mk-mt-d { --g2-t: initial !important; }

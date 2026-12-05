@@ -541,7 +541,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     const fire = (await ffAs("fire", member, FF_ON))[2];
     eq(fire.match(/<a href="\/flows\/fire\/"[^>]*>/g), ['<a href="/flows/fire/" class="is-on" aria-current="page">'], "the Fire page marks its own entry as the current page and adds no second one");
   }
-  ok(/^FF_MODE = "shadow"$/m.test(wrangler) && /^FF_ROUTE_FIRE = "on"$/m.test(wrangler), "wrangler.toml ships Fire & Forget in shadow with the Fire page on");
+  ok(/^FF_MODE = "off"$/m.test(wrangler), "wrangler.toml ships the wires product off: the owner retired it on 2026-12-05, so no wires page, mark, panel, poll or evaluation runs");
   const bare = await router.find("/flows/political").handler(rc("/flows/political"));
   eq([bare.status, bare.headers.get("Location")], [308, "https://anilkaya.org/flows/political/"], "a bare page path is a 308 to its slash form");
 }

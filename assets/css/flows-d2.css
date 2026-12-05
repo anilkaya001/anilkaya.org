@@ -16,6 +16,46 @@
 }
 
 .flows-body[data-design="2"] .fx-bar-t { display: none; }
+.flows-body[data-design="2"] { --ground: var(--snow-ground); }
+.flows-body[data-design="2"]::before { z-index: -3; }
+.flows-body[data-design="2"] > .fx-snow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fade-slow, 600ms) linear;
+}
+.flows-body[data-design="2"] > .fx-snow.is-live { opacity: 1; }
+.flows-body[data-design="2"] .fx-bar.has-hero:not(.is-scrolled)::before { opacity: 0; }
+.flows-body[data-design="2"] .fx-bar::before { transition: opacity var(--dur-fade) linear; }
+.flows-body[data-design="2"] .fx-bar .ui-fresh { border-radius: var(--r-sm); }
+.flows-body[data-design="2"] .fx-bar .fx-iconbtn { border-radius: var(--r-sm); }
+@media (min-width: 600px) and (pointer: fine) {
+  .flows-body[data-design="2"] .fx-bar .ui-fresh { min-height: 36px; }
+  .flows-body[data-design="2"] .fx-bar .fx-iconbtn { width: 36px; height: 36px; margin-left: -6px; }
+}
+@media (min-width: 600px) and (pointer: coarse) {
+  .flows-body[data-design="2"] .fx-bar :is(.fx-search, .ak-dock-tab) { min-height: 44px; }
+}
+@media (max-width: 599.98px) {
+  .flows-body[data-design="2"] .fx-bar .ui-fresh { border-radius: var(--r-pill); }
+  .flows-body[data-design="2"] .fx-bar .fx-iconbtn { border-radius: var(--r-pill); }
+}
+@media (min-width: 1025px) {
+  .flows-body[data-design="2"].has-rail:not(.is-side-collapsed) .fx-bar::before {
+    -webkit-mask-image: var(--fade-down), var(--fade-in-left);
+    mask-image: var(--fade-down), var(--fade-in-left);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .flows-body[data-design="2"] { --ground: var(--ground-base); }
+  .flows-body[data-design="2"] > .fx-snow { display: none; }
+}
 .flows-body[data-design="2"] .flows-head:not(.flows-head--quiet) {
   display: flex;
   flex-direction: row;
