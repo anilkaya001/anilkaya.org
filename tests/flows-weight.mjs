@@ -915,9 +915,11 @@ for (const name of Object.keys(CEILING_KIB)) {
 {
   const DESIGN_SHEETS = {
     od: "DESIGN-A",
-    "/assets/css/flows-d2.css": { kib: 57.5, gzipKib: 9 },
-    "/assets/css/flows-g2.css": { kib: 106.5, gzipKib: 12.25 },
-    why: "design 2 is two stylesheets that only the FLOWS_DESIGN switch links, after every other sheet of the page, and no script: flows-d2.css (the layout, the title row, the panes, the top bar, the winter scene's canvas and switch and every page's repairs under the prefix; 57.9 KB, 8.8 KB gzip once Strategy, the Premium desk and the Worker's two pages were converted) and the generated flows-g2.css (every border-radius and focus ring offset of the Flows sheets mirrored into registered properties, and for each tier one rule keyed by 586 classes and selectors that draws the curvature-continuous corner; 107.7 KB, 12.0 KB gzip, of which the key list written once per tier is 13 KB raw: a single list with the tiers nested inside it was measured to be matched as one :is() of every key on every element). With the switch off neither is requested, so no route ceiling above moves",
+    "/assets/css/flows-d2.css": { kib: 61, gzipKib: 9.5 },
+    "/assets/css/flows-g2.css": { kib: 110, gzipKib: 12.25 },
+    "/assets/css/flows-glass.css": { kib: 16, gzipKib: 10.25 },
+    lens: { src: "/assets/img/flows-glass.svg", kib: 13, gzipKib: 4.75 },
+    why: "design 2 is three stylesheets that only the FLOWS_DESIGN switch links, after every other sheet of the page, and no script: flows-d2.css (the layout, the title row, the panes, the top bar, the winter scene's canvas and switch, every page's repairs under the prefix, and since the optics pass the rules that hand each glass surface its rim and its lens; 62.0 KB, 9.5 KB gzip), the generated flows-g2.css (every border-radius and focus ring offset of the Flows sheets mirrored into registered properties, and for each tier one rule keyed by 592 classes and selectors that draws the curvature-continuous corner; 112.4 KB, 12.2 KB gzip) and the generated flows-glass.css (a frost token per slab and eight rims, each a palette PNG at two pixels a CSS pixel in a data URI so that no engine waits on a request to draw an edge; 15.8 KB, 10.3 KB gzip, because an image does not compress twice). The lens file flows-glass.svg (13.0 KB, 4.7 KB gzip: four displacement filters, each map nine small tiles) is named only by tokens under the engine gate, so an engine the gate has not marked never requests it. With the switch off none of the four is requested, so no route ceiling above moves",
   };
   const off = String(PAGES.overviewPage({ username: "anilkaya" }));
   const on = PAGES.designShell(off, true);
@@ -937,7 +939,20 @@ for (const name of Object.keys(CEILING_KIB)) {
     ok(bytes >= (cap.kib - RATCHET_KIB.css) * 1024, `${href} is ${bytes} B, more than ${RATCHET_KIB.css} KiB under its ${cap.kib} KiB ceiling: lower the ceiling to what landed`);
     ok(gz >= (cap.gzipKib - RATCHET_KIB.cssGzip) * 1024, `${href} is ${gz} B gzipped, more than ${RATCHET_KIB.cssGzip} KiB under its ${cap.gzipKib} KiB ceiling: lower the ceiling to what landed`);
   }
-  console.log(`  design 2 (${DESIGN_SHEETS.od}), linked only under the switch: ${added.map((href) => `${href.split("/").pop()} ${sizeOf(href)} B (${gzipOf(href)} B gzip)`).join(", ")}; ${raw} B and ${zipped} B gzip of CSS in all, no script`);
+  {
+    const lens = DESIGN_SHEETS.lens;
+    const bytes = sizeOf(lens.src), gz = gzipOf(lens.src);
+    ok(bytes <= lens.kib * 1024 && gz <= lens.gzipKib * 1024, `${lens.src} is ${bytes} B (${gz} B gzip), within its stated ${lens.kib} KiB and ${lens.gzipKib} KiB`);
+    ok(bytes >= (lens.kib - RATCHET_KIB.css) * 1024, `${lens.src} is ${bytes} B, more than ${RATCHET_KIB.css} KiB under its ${lens.kib} KiB ceiling: lower the ceiling to what landed`);
+    const named = Object.keys(DESIGN_SHEETS).filter((k) => k.startsWith("/")).filter((href) => readFileSync(new URL("." + href, REPO), "utf8").includes(lens.src));
+    eq(named.join(", "), "/assets/css/flows-glass.css", "the lens file is named by the glass sheet alone");
+    const sheet = readFileSync(new URL("./assets/css/flows-glass.css", REPO), "utf8");
+    const uses = [...sheet.matchAll(/^.*flows-glass\.svg.*$/gm)].map((m) => m[0]);
+    const gate = sheet.indexOf(':root:where([data-refract="1"])');
+    ok(uses.length > 0 && gate > 0 && uses.every((line) => sheet.indexOf(line) > gate), "and only below the engine gate, so an engine the gate has not marked never requests it");
+    raw += bytes; zipped += gz;
+  }
+  console.log(`  design 2 (${DESIGN_SHEETS.od}), linked only under the switch: ${added.map((href) => `${href.split("/").pop()} ${sizeOf(href)} B (${gzipOf(href)} B gzip)`).join(", ")}; with the lens file ${raw} B and ${zipped} B gzip in all, no script`);
 }
 
 console.log(`✓ flows-weight: ${checks} assertions — every route's JavaScript weighed from the ` +

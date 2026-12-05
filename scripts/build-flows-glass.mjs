@@ -233,7 +233,7 @@ function sheetOrder(root, pages) {
   return out;
 }
 
-export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = G2_PILL_HEIGHTS, ownClip = G2_OWN_CLIP } = {}) {
+export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = G2_PILL_HEIGHTS, ownClip = G2_OWN_CLIP, direct = false, literal = false, gate = false, floorAt = null, clipPills = true } = {}) {
   const pages = [];
   for (const [name, fn] of Object.entries(PAGES.FLOWS_PAGES)) {
     if (typeof fn !== "function" || !/Page$/.test(name)) continue;
@@ -286,23 +286,48 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
   const corner = G2_ROLES.pane;
   const cu = unitCorner(exponentOf(corner.k));
   const num = (n) => String(Number(n.toFixed(6)));
-  const floor = pathFloor(corner);
+  const floor = floorAt === null ? pathFloor(corner) : floorAt;
 
+  const tokens = new Map();
+  for (const r of rules) for (const [prop, value] of r.decls) if (/^--r-[\w-]+$/.test(prop)) { if (!tokens.has(prop)) tokens.set(prop, new Set()); tokens.get(prop).add(value); }
+  const known = (value, resolve = literal) => {
+    const lit = /^(\d*\.?\d+)px$/.exec(value);
+    if (lit) return Number(lit[1]);
+    const tok = /^var\((--r-[\w-]+)\)$/.exec(value);
+    if (!resolve || !tok || !tokens.has(tok[1]) || tokens.get(tok[1]).size !== 1) return null;
+    const only = /^(\d*\.?\d+)px$/.exec([...tokens.get(tok[1])][0]);
+    return only ? Number(only[1]) : null;
+  };
+  const pillRole = G2_ROLES.pill;
+  const d1 = (shape, radius, bang) => `corner-shape: ${shape}${bang}; border-radius: ${radius}${bang};`;
+  const scaled1 = (value) => { const px = known(value); return px === null ? `calc(${value} * ${num(corner.scale)})` : `${num(px * corner.scale)}px`; };
   for (const r of rules) {
     if (r.ctx.some((c) => OLD_TIER.test(c))) { if (r.decls.has("border-radius")) report.skipped.push(r.selectors.join(", ")); continue; }
     const sels = r.selectors;
     if (r.decls.has("border-radius")) {
       const v = radiusOf(r.decls.get("border-radius"));
+      if (direct) {
+        const source = important(r.decls.get("border-radius"))[0];
+        if (v.kind === "pill") {
+          const round = sels.filter((s) => roundSelectors.has(s)), pill = sels.filter((s) => !roundSelectors.has(s));
+          if (round.length) emit(tier1, r.ctx, round, d1("round", source, v.bang));
+          if (pill.length) emit(tier1, r.ctx, pill, d1(`superellipse(${num(pillRole.k)})`, `${num(999 * pillRole.scale)}px / ${num(999 * pillRole.rise)}px`, v.bang));
+        } else if (v.kind === "round") emit(tier1, r.ctx, sels, d1("round", source, v.bang));
+        else if (v.kind === "corner") emit(tier1, r.ctx, sels, d1(`superellipse(${num(corner.k)})`, scaled1(v.value), v.bang));
+        else if (v.kind === "zero") emit(tier1, r.ctx, sels, d1("round", "0px", v.bang));
+        else if (v.kind === "inherit") emit(tier1, r.ctx, sels, d1(source, source, v.bang));
+        else if (v.kind === "own") emit(tier1, r.ctx, sels, d1("round", source, v.bang));
+      }
       const set = (q, value, on) => `--g2-r: ${value}${v.bang}; --g2-q: ${q}${v.bang}; --g2-t: ${on ? "" : "initial"}${v.bang};`;
       if (v.kind === "pill") {
         const round = sels.filter((s) => roundSelectors.has(s)), pill = sels.filter((s) => !roundSelectors.has(s));
         keyed(sels);
         if (round.length) { emit(stream, r.ctx, round, set(G2_ROUND.index, "999px", false)); report.round += round.length; }
-        if (pill.length) { emit(stream, r.ctx, pill, set(G2_ROLES.pill.index, "999px", true)); report.pill += pill.length; }
+        if (pill.length) { emit(stream, r.ctx, pill, set(G2_ROLES.pill.index, "999px", clipPills)); report.pill += pill.length; }
       } else if (v.kind === "round") { keyed(sels); emit(stream, r.ctx, sels, set(G2_ROUND.index, v.value, false)); report.round += sels.length; }
       else if (v.kind === "corner") {
-        const literal = /^(\d*\.?\d+)px$/.exec(v.value);
-        const arc = Boolean(literal) && Number(literal[1]) < floor;
+        const px = floorAt === null ? known(v.value, false) : known(v.value, true);
+        const arc = px !== null && px < floor;
         keyed(sels);
         emit(stream, r.ctx, sels, set(corner.index, v.value, !arc));
         report.radius += sels.length;
@@ -313,12 +338,12 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
       else if (v.kind === "corners") {
         emit(stream, r.ctx, sels, set(corner.index, "0px", false));
         const scaled = v.corners.map((c) => (ZERO_VALUE.test(c) ? "0px" : `calc(${c} * ${num(corner.scale)})`));
-        emit(tier1, r.ctx, sels, `corner-shape: superellipse(${num(corner.k)}) !important; border-radius: ${scaled.join(" ")} !important;`);
+        emit(tier1, r.ctx, sels, direct ? d1(`superellipse(${num(corner.k)})`, scaled.join(" "), v.bang) : `corner-shape: superellipse(${num(corner.k)}) !important; border-radius: ${scaled.join(" ")} !important;`);
         const terms = scaled.map((c) => (c === "0px" ? cornerTerms("0px", "0px", num(cu.m), num(cu.p)) : cornerTerms(`min(${c}, 50%)`, `min(${c}, 50%)`, num(cu.m), num(cu.p))));
         const hug = scaled.map((c) => (c === "0px" ? "0px" : `calc(min(${c}, 50%) * ${num(cu.hug)})`));
         emit(tier2, r.ctx, sels, `border-radius: ${hug.join(" ")} !important; clip-path: ${shapeCss(terms)} !important;`);
         report.corners += sels.length;
-      } else { emit(stream, r.ctx, sels, set(corner.index, "0px", false)); emit(tier1, r.ctx, sels, `border-radius: ${important(r.decls.get("border-radius"))[0]} !important;`); emit(tier2, r.ctx, sels, `border-radius: ${important(r.decls.get("border-radius"))[0]} !important;`); report.own += sels.length; }
+      } else { emit(stream, r.ctx, sels, set(corner.index, "0px", false)); if (!direct) emit(tier1, r.ctx, sels, `border-radius: ${important(r.decls.get("border-radius"))[0]} !important;`); emit(tier2, r.ctx, sels, `border-radius: ${important(r.decls.get("border-radius"))[0]} !important;`); report.own += sels.length; }
     }
     const pills = sels.filter((s) => aliases(s).some((a) => pillSelectors.has(a) && !roundSelectors.has(a)));
     if (pills.length) {
@@ -390,14 +415,17 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
     '@property --g2-m { syntax: "<number>"; inherits: false; initial-value: 0; }',
     '@property --g2-p { syntax: "<number>"; inherits: false; initial-value: 0; }',
     "",
+    ...(gate ? [`@supports ${G2_TIER2} {`] : []),
     `${G2_PREFIX} {`,
     ...print(stream, "  "),
     "}",
+    ...(gate ? ["}"] : []),
     "",
     `@supports ${G2_TIER1} {`,
+    ...(direct ? [] : [
     `  ${G2_SCOPE} {`,
     `    ${rounded} { corner-shape: superellipse(${K}) !important; border-radius: calc(var(--g2-r) * ${S}) / calc(var(--g2-r) * ${V}) !important; }`,
-    "  }",
+    "  }"]),
     ...(tier1.length ? [`  ${G2_PREFIX} {`, ...print(tier1, "    "), "  }"] : []),
     "}",
     "",

@@ -406,6 +406,7 @@
 .flows-body[data-design="2"] .ftsf-tab > summary { min-height: 24px; line-height: 24px; }
 .flows-body[data-design="2"] .rt-wk input { min-height: 24px; }
 .flows-body[data-design="2"] .sf-drill { min-height: 24px; }
+.flows-body[data-design="2"] .rd-m p:not([title]) { display: none; }
 .flows-body[data-design="2"] .fl-rank { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .flows-body[data-design="2"] .fl-rank button { flex: none; }
 .flows-body[data-design="2"] :is(.ftsf-cv canvas, .ftsf-vb, .ftg-svg, .ftg-card, .ftg-mk, .ftg-xt):focus-visible { outline: var(--focus-ring); outline-offset: 2px; }

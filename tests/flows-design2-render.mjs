@@ -36,7 +36,7 @@ const ALL = [
   { id: "refused", html: () => PAGES.loginPage({ error: REFUSED }), url: "/flows/login" },
 ];
 const render = (spec) => (spec.html ? spec.html() : String(PAGES[spec.fn]({ ...ARGS, ...(spec.args || {}) })));
-const LINK = /<link rel="stylesheet" href="\/assets\/css\/flows-d2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-g2\.css\?v=\d+">\n/;
+const LINK = /<link rel="stylesheet" href="\/assets\/css\/flows-d2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-g2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-glass\.css\?v=\d+">\n/;
 const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "");
 
 {
@@ -63,10 +63,10 @@ const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "");
     const on = designShell(html, true);
     const key = designPageOf(html);
     if (DESIGN_PAGES.includes(key)) {
-      ok(on !== html && on.includes(' data-design="2"') && LINK.test(on), `${spec.id}: the switch marks the body and links the design sheet and the generated curves sheet`);
-      eq(undo(on), html, `${spec.id}: THE SWITCH ADDS ONE ATTRIBUTE AND TWO LINKS AND NOTHING ELSE`);
-      eq([on.split("flows-d2.css").length, on.split("flows-g2.css").length], [2, 2], `${spec.id}: each sheet is linked once`);
-      ok(/flows-d2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-g2\.css\?v=\d+">\n<\/head>/.test(on), `${spec.id}: the two sheets are the last in the head, the design sheet and then the mirror of every radius, so each wins equal specificity`);
+      ok(on !== html && on.includes(' data-design="2"') && LINK.test(on), `${spec.id}: the switch marks the body and links the design sheet, the generated curves sheet and the generated glass sheet`);
+      eq(undo(on), html, `${spec.id}: THE SWITCH ADDS ONE ATTRIBUTE AND THREE LINKS AND NOTHING ELSE`);
+      eq([on.split("flows-d2.css").length, on.split("flows-g2.css").length, on.split("flows-glass.css").length], [2, 2, 2], `${spec.id}: each sheet is linked once`);
+      ok(/flows-d2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-g2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-glass\.css\?v=\d+">\n<\/head>/.test(on), `${spec.id}: the three sheets are the last in the head, the design sheet, then the mirror of every radius, so each wins equal specificity, then the glass`);
       eq(designShell(on, true), on, `${spec.id}: applying the switch twice changes nothing`);
     } else {
       eq(on, html, `${spec.id}: a page that is not on DESIGN_PAGES stays in the current design with the switch on`);
@@ -476,4 +476,4 @@ try {
   dropEmit();
 }
 
-console.log(`✓ flows-design2-render: ${checks} assertions — the switch's values for a member and an owner, the shipped value, the shell adding one attribute and two links to every Flows page, every page through the route table byte for byte with the switch off or misspelt, the Worker's own 404 and refused sign-in under each value, the design sheet's prefix, colour and comment scan, ${swept} page and viewport pairs swept for scroll, clipping, targets, contrast and focus and ${soft.tabs} further tab states for layout, ${soft.rounded} rounded boxes held to their role in the native tier and in the path tier at 1440 and 390 px, ${soft.rings} focused controls read in the path tier (${soft.ringsClipped} of them clipped, each with its ring inside the clip), a pane, a button and a pill measured against the superellipse at device scale 4 in both tiers (${Math.round((Date.now() - started) / 1000)} s; soft counts: ${soft.cut} truncated labels with no title, ${soft.under44} phone targets under 44px, ${soft.marks} chart marks under 24px), and the planted wrong builds that each fail`);
+console.log(`✓ flows-design2-render: ${checks} assertions — the switch's values for a member and an owner, the shipped value, the shell adding one attribute and three links to every Flows page, every page through the route table byte for byte with the switch off or misspelt, the Worker's own 404 and refused sign-in under each value, the design sheet's prefix, colour and comment scan, ${swept} page and viewport pairs swept for scroll, clipping, targets, contrast and focus and ${soft.tabs} further tab states for layout, ${soft.rounded} rounded boxes held to their role in the native tier and in the path tier at 1440 and 390 px, ${soft.rings} focused controls read in the path tier (${soft.ringsClipped} of them clipped, each with its ring inside the clip), a pane, a button and a pill measured against the superellipse at device scale 4 in both tiers (${Math.round((Date.now() - started) / 1000)} s; soft counts: ${soft.cut} truncated labels with no title, ${soft.under44} phone targets under 44px, ${soft.marks} chart marks under 24px), and the planted wrong builds that each fail`);
