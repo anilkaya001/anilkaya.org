@@ -1764,7 +1764,7 @@ export function sideShell(html, cookie) {
 }
 
 const DESIGN_BODY = /<body class="flows-body[^"]*"/;
-const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n</head>`;
+const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n</head>`;
 
 export const DESIGN_PAGES = Object.freeze([
   "flows2", "overview", "long", "short", "watch", "market", "unusual", "events", "moves", "rotation", "political", "positioning", "ledger",

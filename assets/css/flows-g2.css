@@ -1,0 +1,1139 @@
+@property --g2-r { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }
+@property --g2-q { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --g2-h { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --g2-n { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --g2-t { syntax: "*"; inherits: false; }
+@property --g2-c { syntax: "*"; inherits: false; }
+@property --g2-s { syntax: "*"; inherits: false; }
+@property --g2-o { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --g2-f { syntax: "*"; inherits: false; }
+@property --g2-b { syntax: "*"; inherits: false; }
+@property --g2-e { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }
+@property --g2-x { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }
+@property --g2-y { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }
+@property --g2-m { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --g2-p { syntax: "<number>"; inherits: false; initial-value: 0; }
+
+.flows-body[data-design="2"] {
+  :where(a, button, [tabindex]):focus-visible { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  :where(a, button, [tabindex]):focus-visible { --g2-o: 3px; }
+  .visually-hidden { --g2-c: inset(50%); }
+  .pill { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .pill__ind { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .pill a { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .pill a::after { --g2-r: inherit; --g2-q: inherit; --g2-t: inherit; --g2-h: inherit; --g2-n: inherit; }
+  .pill a { --g2-t: initial !important; }
+  .social-btn { --g2-r: 999px; --g2-q: 2; --g2-t: initial; }
+  .social-btn::after { --g2-r: inherit; --g2-q: inherit; --g2-t: inherit; --g2-h: inherit; --g2-n: inherit; }
+  .social-btn { --g2-t: initial !important; }
+  @media (max-width: 30rem) {
+    .social-btn { --g2-t: initial !important; }
+  }
+  .toast { --g2-r: 12px; --g2-q: 0; --g2-t: ; }
+  .btn { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  @media (pointer: coarse) {
+    .btn { --g2-n: 2.75rem; }
+  }
+  .flows-auth__card { --g2-r: var(--radius-2); --g2-q: 0; --g2-t: ; }
+  .flows-form input { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .flows-form input:focus-visible { --g2-o: 2px; }
+  .flows-submit { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .flows-signout { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .flows-signout { --g2-n: 44px; }
+  &.flows-body summary:focus-visible { --g2-o: 3px; }
+  .flows-head--quiet { --g2-c: inset(50%); }
+  &.flows-body .flows-form input { --g2-r: var(--radius-1); --g2-q: 0; --g2-t: ; }
+  &.flows-body .flows-submit { --g2-r: var(--radius-1); --g2-q: 0; --g2-t: ; }
+  &.flows-body :focus-visible { --g2-o: 2px; }
+  &.flows-body :is(p, li, dd, td, figcaption) a:not([class]):focus-visible { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .flows-skip { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  @media (min-width: 1025px) {
+    &.flows-body.has-rail > .fx-side { --g2-r: var(--r-xl); --g2-q: 0; --g2-t: ; }
+  }
+  .fx-mark { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .flows-rail a { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  a.ff-brand:focus-visible { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  a.ff-brand:focus-visible { --g2-o: 2px; }
+  .fx-site { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .fx-site a { --g2-r: 7px; --g2-q: 0; --g2-t: ; }
+  @media (max-width: 1099.98px) {
+    .fx-mem { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  }
+  .fm-act { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  .fm-act:focus-visible { --g2-o: 2px; }
+  .fx-avatar { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .fx-out button, &.flows-body .flows-signout { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .fx-out button, &.flows-body .flows-signout { --g2-n: 32px; }
+  @media (pointer: coarse) {
+    .fx-out button { --g2-n: 44px; }
+  }
+  .fx-bar { --g2-t: initial !important; }
+  .fx-iconbtn { --g2-r: 999px; --g2-q: 2; --g2-t: initial; }
+  .fx-search { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fx-search kbd { --g2-r: 5px; --g2-q: 0; --g2-t: initial; }
+  @media (max-width: 599.98px) {
+    .fx-search { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  }
+  .ui-fresh { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ui-fresh { --g2-n: 44px; }
+  &.flows-body .flows-head--quiet { --g2-c: inset(50%); }
+  &.flows-body .flows-auth__card { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  &.flows-body .flows-form input { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  &.flows-body .flows-form input:focus-visible { --g2-o: 2px; }
+  &.flows-body .flows-submit { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  &.flows-body .fx-bar .ak-dock-tab { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  &.flows-body .fx-bar .ak-dock-tab-k { --g2-r: 5px; --g2-q: 0; --g2-t: initial; }
+  .ak-dock-close { --g2-r: 999px; --g2-q: 2; --g2-t: initial; }
+  @media (max-width: 767.98px) {
+    .ak-dock-panel { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  }
+  .ui-card { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .ui-card::before, .ft-strip::before, .ft-rail::before, .ft-gchart::before { --g2-r: inherit; --g2-q: inherit; --g2-t: inherit; --g2-h: inherit; --g2-n: inherit; }
+  .ui-seg { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .ui-seg-i { --g2-r: 7px; --g2-q: 0; --g2-t: ; }
+  .ui-seg-i { --g2-t: initial !important; }
+  .ui-seg-knob { --g2-r: 7px; --g2-q: 0; --g2-t: ; }
+  .ui-chips { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ui-gchip { --g2-r: 11px; --g2-q: 0; --g2-t: ; }
+  .ui-iconchip { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .ui-tag { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ui-tag { --g2-h: 22px; }
+  .ui-calib { --g2-t: initial !important; }
+  .ui-capsule { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ui-capsule { --g2-h: 28px; }
+  .ui-info { --g2-r: 999px; --g2-q: 2; --g2-t: initial; }
+  .ui-info { --g2-t: initial !important; }
+  .ui-state { --g2-r: 999px; --g2-q: 2; --g2-t: initial; }
+  .ui-state { --g2-t: initial !important; }
+  .ui-silent { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ui-silent button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .ui-defer { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ui-defer button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .ui-defer button:focus-visible { --g2-o: 2px; }
+  .ui-key > i { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .ui-key > i.is-ln { --g2-r: 1px; --g2-q: 0; --g2-t: initial; }
+  .ui-key > i.is-dot { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ui-key > i.is-dia { --g2-r: 1.5px; --g2-q: 0; --g2-t: initial; }
+  .ui-key > i.is-ring { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ui-bars > i { --g2-r: 1px; --g2-q: 0; --g2-t: initial; }
+  .ui-badge { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ui-meter { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .ui-meter > i { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .ui-disclose { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .ui-exp-b { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  .ui-exp-b:focus-visible, .ui-exp-i:focus-visible { --g2-o: 2px; }
+  .ui-exp-m { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  .ui-exp-i { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .ui-tile { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ui-split { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .ui-split > i { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .ui-chart:focus-visible { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ui-chart:focus-visible { --g2-o: 4px; }
+  .ui-readout { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .ui-tbl-w { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ui-pop { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  @media (max-width: 599.98px) {
+    .ui-pop { --g2-r: var(--r-xl); --g2-q: 0; --g2-t: ; }
+    .ui-pop::before { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+    .ui-pop { --g2-t: initial !important; }
+  }
+  .ui-pop-x { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ui-pill { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ui-pill { --g2-h: 22px; }
+  .ui-pal { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .ui-pal-opt { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .flows-tablewrap { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .flows-tablewrap { --g2-o: 2px; }
+  .ds-mod { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ds-sk { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ds-st { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ds-st { --g2-n: 22px; }
+  .ds-st > i { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ds-st[data-s="stale"] > i { --g2-r: 1px; --g2-q: 0; --g2-t: initial; }
+  .ds-st[data-s="withheld"] > i { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .ds-st[data-s="unavailable"] > i { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .ds-st[data-s="unavailable"] > i { --g2-c: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%); }
+  .ds-st:is([data-s="signedOut"], [data-s="plan"]) > i { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .ds-st[data-s="quota"] > i { --g2-r: 1px; --g2-q: 0; --g2-t: initial; }
+  .ds-st[data-s="held"] > i { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .ds-btn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ds-btn { --g2-t: initial !important; }
+  .ds-btn:focus-visible { --g2-o: 2px; }
+  .ds-sg[data-dir="up"] > i { --g2-c: polygon(50% 0, 100% 100%, 0 100%); }
+  .ds-sg[data-dir="down"] > i { --g2-c: polygon(0 0, 100% 0, 50% 100%); }
+  .bd-sides { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  .bd-sides a { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .bd-search { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  .bd-sort-sel { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  .bd-sort-sel:focus-visible { --g2-o: 2px; }
+  .bd-row { --g2-r: 12px; --g2-q: 0; --g2-t: ; }
+  .bd-body > .bd-row + .bd-row { --g2-t: initial !important; }
+  .bd-body > .bd-row:has(.bd-open:focus-visible) { --g2-o: -2px; }
+  .bd-head { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  .bd-hs { --g2-t: initial !important; }
+  .bd-hs:focus-visible { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .bd-hs:focus-visible { --g2-o: 2px; }
+  .bd-sg { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .bd-open::after { --g2-r: inherit; --g2-q: inherit; --g2-t: inherit; --g2-h: inherit; --g2-n: inherit; }
+  .bd-flag { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .bd-flag { --g2-h: 18px; }
+  .bd-meter { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .bd-meter > i { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .bd-px.is-live::before { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .bd-clear { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  @container bd (max-width: 519.98px) {
+    .bd-sg { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  }
+  .bd-map-plot { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .bd-map-plot { --g2-o: 3px; }
+  .bd-ramp > i { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .ui-key > i.bd-areakey { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .bd-all { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .bd-all { --g2-h: 28px; --g2-n: 0px; }
+  .bd-all:focus-visible { --g2-o: 2px; }
+  .bd-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .er-chip { --g2-r: 14px; --g2-q: 0; --g2-t: ; }
+  &.flows-body .fd-pill { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  &.flows-body .fd-pill { --g2-n: 26px; }
+  .fd-pill { --g2-t: initial !important; }
+  .fd-body:empty { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .fu-toggle { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .fu-toggle { --g2-t: initial !important; }
+  .fu-key-hatch { --g2-r: 2px !important; --g2-q: 0 !important; --g2-t: initial !important; }
+  .fu-key-open { --g2-r: 50% !important; --g2-q: 2 !important; --g2-t: initial !important; }
+  .fu-key-half { --g2-r: 50% !important; --g2-q: 2 !important; --g2-t: initial !important; }
+  .fu-split > i { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .fu-meter { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .fu-meter > i { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .fu-db-l { --g2-r: 1px; --g2-q: 0; --g2-t: initial; }
+  .fu-db-d { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .fu-db-d.is-p { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .fe-col:not(.fe-labels) { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .fe-next { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .fe-chip { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .fe-chip-bar { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .fe-when.is-am { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  &.flows-body .fe-more { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body .fe-pill { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .fe-dot { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .fe-key-em { --g2-r: 2px !important; --g2-q: 0 !important; --g2-t: initial !important; }
+  .fe-pair > i { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .fe-dia { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .fe-span { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .fe-key-span { --g2-r: 3px !important; --g2-q: 0 !important; --g2-t: initial !important; }
+  .fe-dv > i { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .fe-dv > i.is-more { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .fe-dv > i.is-less { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .pl-bar { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .pl-bar-band { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .pl-bar-fill { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .pl-bar-fill::after { --g2-r: 1px; --g2-q: 0; --g2-t: initial; }
+  .pl-bar-fill { --g2-t: initial !important; }
+  .pl-dots > i { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .pl-side { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .pl-lag { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .pl-lag { --g2-t: initial !important; }
+  .pl-lag-a { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .pl-lag-a:only-child { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .pl-lag-b { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .pl-key-fill { --g2-r: 2px !important; --g2-q: 0 !important; --g2-t: initial !important; }
+  .pl-key-band { --g2-r: 3px !important; --g2-q: 0 !important; --g2-t: initial !important; }
+  .pl-key-lag { --g2-r: 3px !important; --g2-q: 0 !important; --g2-t: initial !important; }
+  .fd-tabs { --g2-r: 12px; --g2-q: 0; --g2-t: ; }
+  .fd-tabs button { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .fd-tabs button:focus-visible { --g2-o: 2px; }
+  .fd-all:focus-visible { --g2-o: 2px; }
+  .fd-dlg { --g2-r: var(--r-lg, 16px); --g2-q: 0; --g2-t: ; }
+  .fd-stage > .fd-mod[data-free] > .fn-host > :is(.fn-lede, .fn-legend, .fn-paths) { --g2-c: inset(50%); }
+  :where(.ffx, .ffx-dlg) :focus-visible { --g2-o: 2px; }
+  .ffx-ibtn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-banner { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ffx-tabs { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-tabs button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .ffx-panel { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .ffx-trow { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-chip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ffx-chip { --g2-n: 18px; }
+  .ffx-ph:has(> .ffx-seg) h2 { --g2-c: inset(50%); }
+  .ffx-fli { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-seg { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-seg button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .ffx-sel, .ffx-in { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ffx-st, .ffx-rm, .ffx-bool { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ffx-link { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ffx-btn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  @media (max-width: 767.98px) {
+    .ffx-ph h2 { --g2-c: inset(50%); }
+    .ffx-optrow .ffx-lbl:nth-of-type(2) { --g2-c: inset(50%); }
+  }
+  :where(.ffx-ib, .ffx-ib-dlg) :focus-visible { --g2-o: 2px; }
+  .ffx-ib-btn { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ffx-ib-btn { --g2-n: 36px; }
+  .ffx-ib-ibtn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-ib-banner { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ffx-ib-dot { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ffx-ib-filters, .ffx-ib-tabs { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-ib-filters button, .ffx-ib-tabs button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .ffx-ib-panel { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .ffx-ib-row { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-ib-row[data-unread] .ffx-ib-sym::before { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ffx-ib-chip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ffx-ib-chip { --g2-n: 18px; }
+  .ffx-ib-link { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-ib-act { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ffx-ib-act { --g2-n: 32px; }
+  .ffx-ib-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .ffx-ib-ph h2:focus-visible { --g2-o: 2px; }
+  @media (pointer: coarse) {
+    .ffx-ib-act, .ffx-ib-btn { --g2-n: 44px; }
+  }
+  :where(.ffx-dig, .ffx-dig-dlg) :focus-visible { --g2-o: 2px; }
+  .ffx-dig .ffx-ibtn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-dig-latest { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ffx-dig-btn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-dig .ffx-banner { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ffx-dig .ffx-tabs { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-dig .ffx-tabs button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .ffx-dig .ffx-panel { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .ffx-dig-all { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ffx-dig-g { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-dig-cal { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-dig-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .ffx-wr-row { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fl button:focus-visible, .fl a:focus-visible, .fl input:focus-visible, .fl-dlg button:focus-visible, .dr-sheet button:focus-visible, .dr-sheet a:focus-visible, .fl-dot:focus-visible { --g2-o: 2px; }
+  .fl-tk input { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fl-ibtn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fl-tabs, .fl-mods { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fl-tab { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .fl-more { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .fl-link { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .fl-fl { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .fl-rng { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .fl-rng i { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .fl-rank, .fl-greek-tools { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fl-rank button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .fl-tog { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fl-pre { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fl-tile { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .fl-bar { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .fl-dlg, .dr-sheet { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .fl-x { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  @media (max-width: 899px) {
+    .dr-sheet { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  }
+  .hm-pill { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .hm-pill { --g2-n: 28px; }
+  .hm-pill { --g2-t: initial !important; }
+  .hm-more { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .hm-ask { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .hm-ask { --g2-n: 32px; }
+  @media (pointer: coarse) {
+    .hm-ask { --g2-n: 44px; }
+  }
+  a.hm-count { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .hm-mlead { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .hm-qd-e { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .hm-tag { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .hm-tag { --g2-h: 18px; }
+  .hm-ev { --g2-r: 999px; --g2-q: 2; --g2-t: initial; }
+  .hm-cell { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .hm-cell::before { --g2-r: inherit; --g2-q: inherit; --g2-t: inherit; --g2-h: inherit; --g2-n: inherit; }
+  .hm-chiplink { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .hm-chiplink { --g2-n: 26px; }
+  .hm-news-open { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .cc-ln-bar { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .cc-ln-fill { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .cc-nw-sent { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  @container mod (max-width: 300px) {
+    .hm-ev { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  }
+  .hm-pager { --g2-r: 12px; --g2-q: 0; --g2-t: ; }
+  .hm-pager button { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  .hm-pager button:focus-visible { --g2-o: 2px; }
+  .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-in::after { --g2-r: var(--r-tile); --g2-q: 0; --g2-t: ; }
+  .hm-stage .hm-hero-chips .ui-gchip { --g2-r: calc(var(--r-tile) - 6px); --g2-q: 0; --g2-t: ; }
+  .hm-stage > :is(.hm-mod, .hm-verdict) { --g2-r: var(--r-tile); --g2-q: 0; --g2-t: ; }
+  .hm-all:focus-visible { --g2-o: 2px; }
+  .hm-stage .is-glance > .hm-open { --g2-r: inherit; --g2-q: inherit; --g2-t: inherit; --g2-h: inherit; --g2-n: inherit; }
+  .hm-stage .hm-open:focus-visible { --g2-o: -3px; }
+  :is(.hm-stage, .hm-sheet) .fn-host > :is(.fn-lede, .fn-legend, .fn-paths) { --g2-c: inset(50%); }
+  .hm-stage .hm-cell { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  @container mod (max-height: 79.98px) {
+    .hm-stage > :is(#hmEvents, #hmWatch) .hm-big-c { --g2-c: inset(50%); }
+    .hm-stage :is(#ccWatch, #ccEvents) .ui-row { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+    .hm-stage :is(#ccWatch, #ccEvents) .ui-row { --g2-n: 22px; }
+  }
+  @container mod (max-width: 299.98px) {
+    .hm-stage .hm-when .hm-pill > span { --g2-c: inset(50%); }
+  }
+  .hm-stage #hmNet .nm-stage { --g2-c: inset(-4px -4px 0 -4px); }
+  @container mod (max-height: 229.98px) {
+    .hm-stage #hmNet .nm-read { --g2-c: inset(50%); }
+  }
+  .hm-sheet { --g2-r: var(--r-xl); --g2-q: 0; --g2-t: ; }
+  .hm-sheet-x { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .hm-sheet-x { --g2-n: 32px; }
+  .hm-sheet-x:focus-visible { --g2-o: 2px; }
+  @media (pointer: coarse) {
+    .hm-sheet-x { --g2-n: 44px; }
+  }
+  .hm-sheet > [data-sheet] { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  @media (max-width: 767.98px) {
+    .hm-sheet { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  }
+  @container hm (max-height: 519.98px) and (not ((min-width: 760px) and (min-height: 560px))) {
+    .hm-stage .hm-hero-open { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+    .hm-stage .hm-hero-open { --g2-n: 32px; }
+    @media (pointer: coarse) {
+      .hm-stage .hm-hero-open { --g2-n: 44px; }
+    }
+  }
+  .mc button:focus-visible, .mc a:focus-visible, .mc-dlg button:focus-visible { --g2-o: 2px; }
+  .mc-ibtn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mc-tabs { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mc-tab { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .mc-cell { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .mc-sub button { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mc-all { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .mc-tile { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .mc-chip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .mc-chip { --g2-h: 22px; }
+  .mc-odds { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .mc-seg { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mc-seg button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .mc-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .mk-pill { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .mk-pill { --g2-n: 28px; }
+  .mk-pill { --g2-t: initial !important; }
+  .mk-dossier { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  &.flows-body .mk-chip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  &.flows-body .mk-chip { --g2-n: 22px; }
+  .mk-chip { --g2-t: initial !important; }
+  .mk-small-open > i { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .mk-verdict { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .mk-verdict { --g2-n: 28px; }
+  .mk-track { --g2-r: 5px; --g2-q: 0; --g2-t: initial; }
+  .mk-bar { --g2-r: 5px; --g2-q: 0; --g2-t: initial; }
+  .mk-stack { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  .mk-stack .mk-seg { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .mk-conc-t { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .mk-conc-t > i { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .mk-mv-m { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .mk-mv-m > i { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .mk-sea-cell { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mk-tabs { --g2-r: 12px; --g2-q: 0; --g2-t: ; }
+  .mk-tabs button, .mk-sub button { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .mk-tabs button[aria-selected="true"]::after { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .mk-tabs button:focus-visible, .mk-sub button:focus-visible { --g2-o: 2px; }
+  .mk-rv-stage { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .mk-rv-hit { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .mk-rv-hit:focus-visible { --g2-o: 2px; }
+  .mk-rv-lane { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mk-rv-lane:focus-visible { --g2-o: 0px; }
+  .mk-rv-tb { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mk-rv-tb:focus-visible { --g2-o: 2px; }
+  @media (max-width: 899px) {
+    .mk-sub { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  }
+  .mk-all:focus-visible { --g2-o: 2px; }
+  .mk-hero { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .mk-hc.is-etf:focus-visible { --g2-o: -2px; }
+  .mk-hc-b { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .mk-mt { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .mk-mt-f { --g2-r: inherit; --g2-q: inherit; --g2-t: inherit; --g2-h: inherit; --g2-n: inherit; }
+  .mk-mt-m { --g2-r: 1px; --g2-q: 0; --g2-t: initial; }
+  .mk-mt-u, .mk-mt-d { --g2-r: inherit; --g2-q: inherit; --g2-t: inherit; --g2-h: inherit; --g2-n: inherit; }
+  .mk-gt { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .mk-gt .mk-mt { --g2-r: 5px; --g2-q: 0; --g2-t: initial; }
+  .mk-tm { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .mk-small { --g2-r: 12px; --g2-q: 0; --g2-t: ; }
+  .mk-tm-sw { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .mk-track { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .mk-track .mk-bar { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .mk-stack { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  .mk-stack .mk-seg { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .mk-conc-t { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  button.mk-hc { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .mk-hc.is-cw:focus-visible { --g2-o: -2px; }
+  .mk-mt-b { --g2-r: inherit; --g2-q: inherit; --g2-t: inherit; --g2-h: inherit; --g2-n: inherit; }
+  .mk-fl-stage { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .mk-fl-hit { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mk-fl-hit:focus-visible { --g2-o: 1px; }
+  .mk-fl-x:focus-visible, .mk-fl-pick:focus-visible { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mk-fl-x:focus-visible, .mk-fl-pick:focus-visible { --g2-o: 2px; }
+  .mk-fl-k::before { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .mk-fl-tb { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mk-fl-tb:focus-visible { --g2-o: 2px; }
+  .mv button:focus-visible, .mv a:focus-visible, .mv select:focus-visible, .mv-dlg button:focus-visible { --g2-o: 2px; }
+  .mv-chip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .mv-chip { --g2-h: 26px; }
+  .mv-ibtn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mv-note { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .mv-panel { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .mv-seg { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mv-seg button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .mv-tog { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mv-sel select { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mv .link, .mv-dlg .link { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .mv-row:focus-visible { --g2-o: -2px; }
+  .mv-srow:focus-visible { --g2-o: -2px; }
+  @media (min-width: 900px) and (max-width: 1180px) {
+    .mv-pt .x { --g2-c: inset(50%); }
+  }
+  .mv-st { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .mv-st { --g2-h: 24px; }
+  .mv-open { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .mv-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .mv-grid3 button { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  @media (max-width: 899px) {
+    .mv-chip { --g2-h: 24px; }
+    .mv-seg5 { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+    .mv-seg5 button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  }
+  .pl button:focus-visible, .pl a:focus-visible, .pl-dlg button:focus-visible { --g2-o: 2px; }
+  .pl-chip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .pl-chip { --g2-h: 26px; }
+  .pl-ibtn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .pl-panel { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .pl-seg { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .pl-seg button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .pl-tile { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .sw { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .pl .link, .pl-dlg .link { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .pl-row:focus-visible { --g2-o: -2px; }
+  .pl-tk i { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .pl-bar .b { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .pl-bar .w { --g2-t: initial !important; }
+  .pl-bl i { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .pl-mono { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .pl-mono { --g2-h: 26px; }
+  .pl-mono b { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .pl-open { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .pl-st { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .pl-st { --g2-h: 24px; }
+  .pl-note { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .pl-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .pl-grid3 button { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .pl-tl li { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  @container pl (max-width: 899.98px) {
+    .pl-chip { --g2-h: 24px; }
+    .pl-seg5 { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+    .pl-seg5 button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+    .pl-selbar { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+    .pl-rc.chart .sub, .pl-rc.ctx .sub.c { --g2-c: inset(50%); }
+  }
+  .pl-bdg { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .pl-bdg { --g2-h: 16px; }
+  .pl-seg-fill { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .pos button:focus-visible, .pos a:focus-visible, .pos-dlg button:focus-visible, .pos [tabindex]:focus-visible { --g2-o: 2px; }
+  .pos-chip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .pos-chip { --g2-h: 26px; }
+  .pos-ibtn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .pos-kpi { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .pos-hf { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .pos-late { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .pos-cp { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .pos-cp { --g2-n: 24px; }
+  .pos-hc { --g2-r: 1px; --g2-q: 0; --g2-t: initial; }
+  .pos-hc[data-cur] { --g2-o: -1px; }
+  .pos-heat:focus-visible { --g2-o: 2px; }
+  .pos-srow .tr { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .pos-srow .tr i { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .pos-mix { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .pos-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .pos-dlg .link, .pos .link { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .pos-dbars i { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  @media (max-width: 767.98px) {
+    &.flows-body[data-flows-page="positioning"] .flows-main > dialog.pos-sheet { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  }
+  @media (pointer: coarse) {
+    .pos-cp { --g2-n: 44px; }
+  }
+  @media (forced-colors: active) {
+    .pos-hc[data-t]:not([data-cur]) { --g2-o: -1px; }
+  }
+  .fx-doc kbd { --g2-r: 5px; --g2-q: 0; --g2-t: initial; }
+  .fx-film video { --g2-r: 12px; --g2-q: 0; --g2-t: ; }
+  .rt button:focus-visible, .rt input:focus-visible, .rt-dlg button:focus-visible, .rt-dot:focus-visible { --g2-o: 2px; }
+  .rt-chip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .rt-chip { --g2-h: 26px; }
+  .rt-ibtn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .rt-panel { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .rt-seg { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .rt-seg button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .rt-step { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .rt-foot i { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .rt-foot i.t { --g2-r: 1px; --g2-q: 0; --g2-t: initial; }
+  .rt-card a.link, .rt .link, .rt-dlg .link { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .rt-retry { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .rt-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  @media (max-width: 899px) {
+    .rt-seg3 { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+    .rt-seg3 button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  }
+  .sf button:focus-visible, .sf a:focus-visible, .sf-dlg button:focus-visible, .sf td:focus-visible { --g2-o: 2px; }
+  .sf-ibtn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .sf-seg { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .sf-seg button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .sf-crumbs button { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .vh { --g2-c: inset(50%); }
+  .hr-fk::before { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .sf .sf-chk { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .sf .sf-chk { --g2-n: 26px; }
+  .sf-note { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .sf-lt tbody th::before { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .sf-drill { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .fl-node { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fl-ar { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .sf .link, .sf-dlg .link { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .sf-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  @media (max-width: 899px) {
+    .sf-checks { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+    .sf-tabs { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+    .sf-tabs button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+    .sf-ph h2 { --g2-c: inset(50%); }
+  }
+  .st-again, .st-more, .st-x { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .st-again:focus-visible, .st-more:focus-visible, .st-x:focus-visible, .st-card button:focus-visible { --g2-o: 2px; }
+  .st-tile { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .st-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .st-eng { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .lt-idle { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .lt-card { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .lt-meter { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .lt-gauge { --g2-r: 7px; --g2-q: 0; --g2-t: ; }
+  .lt-bars-t { --g2-r: 5px; --g2-q: 0; --g2-t: initial; }
+  .lt-details summary:focus-visible { --g2-o: 2px; }
+  .fm-star { --g2-r: 999px; --g2-q: 2; --g2-t: initial; }
+  .fm-star:focus-visible { --g2-o: 0px; }
+  .ft-more { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ft-more { --g2-n: 36px; }
+  @media (pointer: coarse) {
+    .ft-more { --g2-t: initial !important; }
+  }
+  .ft-idea { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ft-dir { --g2-r: 7px; --g2-q: 0; --g2-t: ; }
+  .ft-k { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ft-aside-g { --g2-r: 12px; --g2-q: 0; --g2-t: ; }
+  .ft-ramp-s > i { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .ft-fam-t { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .ft-fam-t { --g2-t: initial !important; }
+  .ft-fam-f { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .ft-range-t { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .ft-range-d { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ft-ret { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  .ft-scene-btn { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .ftsf-chip { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ftsf-ramp { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .ftsf-cv canvas { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ftsf-cv canvas:focus-visible { --g2-o: 2px; }
+  .ftsf-vb { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ftsf-vb:focus-visible { --g2-o: 2px; }
+  .ftsf-tip { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ft-ml-row { --g2-r: var(--r-md, 10px); --g2-q: 0; --g2-t: ; }
+  .ftg-svg { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ftg-svg:focus-visible, .ftg-card:focus-visible, .ftg-mk:focus-visible { --g2-o: 2px; }
+  .ftg-xt:focus-visible { --g2-o: 1px; }
+  .ftg-xchip { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ftg-card { --g2-r: 12px; --g2-q: 0; --g2-t: ; }
+  .ftg-ft { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .ftg-ft.is-signed { --g2-t: initial !important; }
+  .ftg-fb { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .ftg-chip { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  .ftg-badge { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ft-glance[data-glance="on"] .ft-chips .ui-chips { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .ft-glance[data-glance="on"] .ft-chips .ui-gchip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ft-glance[data-glance="on"] .ft-chips .ui-gchip { --g2-n: 26px; }
+  .ft-strip { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ft-eng { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ft-eng { --g2-h: 24px; }
+  .ft-gchart, .ft-rail { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ft-gbtn { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ft-claim { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ft-claim-n { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ft-dis-c { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ft-dis-one { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ft-foot-cs .ft-foot-n { --g2-r: 5px; --g2-q: 0; --g2-t: initial; }
+  .ft-pop { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ft-pop-x { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ft-dock-b { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ft-sheet { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ft-sheet-tab { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ft-sheet-k { --g2-r: 5px; --g2-q: 0; --g2-t: initial; }
+  .ft-sheet-x { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ft-glance button:focus-visible, .ft-sheet button:focus-visible, .ft-pop button:focus-visible { --g2-o: 2px; }
+  @media (max-width: 599.98px) {
+    .ft-claim { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  }
+  @media (pointer: coarse) {
+    .ft-glance[data-glance="on"] .ft-chips .ui-gchip { --g2-n: 44px; }
+  }
+  .nn-orb { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .nn-orb > i { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .nn-orb::after { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .nn-orb::before { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .nn-orb > canvas { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .nn-edge { --g2-r: inherit; --g2-q: inherit; --g2-t: inherit; --g2-h: inherit; --g2-n: inherit; }
+  .nn-edge::after { --g2-r: inherit; --g2-q: inherit; --g2-t: inherit; --g2-h: inherit; --g2-n: inherit; }
+  .nn-veil { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .nn-app { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .nn-calc { --g2-r: 30%; --g2-q: 0; --g2-t: ; }
+  @media (forced-colors: active) {
+    .nn-host:is([data-nn="think"], [data-nn="refresh"]):not(.nn-veil) { --g2-o: -3px; }
+  }
+  .fx-index a { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .fx-index a { --g2-n: 36px; }
+  @media (pointer: coarse) {
+    .fx-index a { --g2-n: 44px; }
+  }
+  .fn-slot { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .fn-slot-tab a:focus-visible { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .fn-slot-tab a:focus-visible { --g2-o: 2px; }
+  .fn-stage { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .fn-hit { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .fn-tip { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fn-btn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fn-btn:focus-visible { --g2-o: 2px; }
+  .fn-tag { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fn-dot { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .fn-tab a:focus-visible { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .fn-tab a:focus-visible { --g2-o: 2px; }
+  @container mod (max-width: 400px) {
+    .fn-lw { --g2-c: inset(50%); }
+  }
+  .nm-seg { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .nm-seg button { --g2-r: 7px; --g2-q: 0; --g2-t: ; }
+  .nm button:focus-visible, .nm-dlg button:focus-visible, .nm-chip:focus-visible { --g2-o: 2px; }
+  .nm-read { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .nm-sw { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .nm-sw.s-band { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .nm-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .rl-seg { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .rl-seg button { --g2-r: 7px; --g2-q: 0; --g2-t: ; }
+  .rl button:focus-visible, .rl-node:focus-visible { --g2-o: 2px; }
+  .rl-read { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .mk-pop { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .mk-pop:focus-visible { --g2-o: 2px; }
+  @media (pointer: coarse) {
+    .mk-pop { --g2-n: 44px; }
+  }
+  .pw-table tbody tr:focus-visible { --g2-o: -2px; }
+  .tl .tl-src { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .tl .tl-src { --g2-h: 26px; }
+  .tl .tl-src { --g2-t: initial !important; }
+  .tl-find { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .tl-find button { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .tl-stripw::before { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .tl-nav { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .tl-nav:focus-visible { --g2-o: 2px; }
+  .tl .tl-tile { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .tl-pickdot { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .tl .tl-chip { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .tl-chip-n { --g2-r: 1px; --g2-q: 0; --g2-t: initial; }
+  .tl-scrub:focus-visible { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .tl-scrub:focus-visible { --g2-o: 4px; }
+  .tl .tl-handle { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .tl .tl-handle { --g2-h: 28px; }
+  .tl .tl-handle::before { --g2-r: 1px; --g2-q: 0; --g2-t: initial; }
+  .tl .tl-handle { --g2-t: initial !important; }
+  .tl .tl-handle { --g2-t: initial !important; }
+  .tl-pop-t { --g2-r: 5px; --g2-q: 0; --g2-t: initial; }
+  .tl-pop-t > i { --g2-r: 5px; --g2-q: 0; --g2-t: initial; }
+  .tl-pop-gap { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .tl-lp-q, .tl-lp-p { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .tl-scn-t tbody th span[data-level]::before { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .tl-scn-t tbody th span[data-level="flip"]::before { --g2-r: 1px; --g2-q: 0; --g2-t: initial; }
+  .tl-scn-t td { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .tl .tl-add { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .tl .tl-add { --g2-h: 30px; }
+  .tl .tl-add { --g2-t: initial !important; }
+  .tl .tl-bs { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .tl .tl-bs { --g2-t: initial !important; }
+  .tl-qty { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .tl .tl-ib { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .tl .tl-ib { --g2-t: initial !important; }
+  .tl .tl-addrow span { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .desk-chip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .desk-chip { --g2-h: 36px; }
+  .tl .dk-chip-t { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .tl .dk-chip-t { --g2-t: initial !important; }
+  .dk-dot { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .tl .dk-chip-x { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .tl .dk-chip-x { --g2-t: initial !important; }
+  .tl .dk-pill { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .tl .dk-pill { --g2-h: 30px; }
+  .tl .dk-pill { --g2-t: initial !important; }
+  .dk-bp-f { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .tl .dk-select { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .dk-head { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .dk-row > .ui-info { --g2-t: initial !important; }
+  .tl .dk-suggest { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .tl .dk-suggest { --g2-h: 36px; }
+  .tl .dk-suggest:focus-visible { --g2-o: 2px; }
+  @media (pointer: coarse) {
+    .tl .dk-suggest { --g2-h: 44px; }
+  }
+  .dk-sc-dialog { --g2-r: var(--r-lg, 16px); --g2-q: 0; --g2-t: ; }
+  .dk-sc-f input { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .dk-sc-cv input:focus-visible { --g2-o: 2px; }
+  .dk-sc-formula { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .dk-tabs { --g2-r: 12px; --g2-q: 0; --g2-t: ; }
+  .dk-tabs button { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .dk-tabs button:focus-visible { --g2-o: 2px; }
+  @media (pointer: coarse) {
+    &.flows-body[data-flows-page="desk"] .tl-find button { --g2-t: initial !important; }
+    &.flows-body[data-flows-page="desk"] .dk-all { --g2-t: initial !important; }
+  }
+  .fv2-destination { --g2-r: 12px; --g2-q: 0; --g2-t: ; }
+  .fv2-destination-links a { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  .fv2-destination-links a:focus-visible { --g2-o: -2px; }
+  .f2 button:focus-visible, .f2 a:focus-visible { --g2-o: 2px; }
+  .f2-pane { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .f2-tabs { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .f2-tabs button { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  .f2-tabs button:focus-visible { --g2-o: 1px; }
+  .f2-views { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  .f2-views button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .f2-lsw { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .f2-bar { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .f2-bar i { --g2-r: 3px; --g2-q: 0; --g2-t: initial; }
+  .f2-retry { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  @media (max-width: 899px) {
+    .f2-seg { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+    .f2-seg button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  }
+  .ak-greet .ak-a-g { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .ak-compose.ui-card .ak-ask-row { --g2-r: 26px; --g2-q: 0; --g2-t: ; }
+  .ak-example { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ak-example { --g2-n: 32px; }
+  @media (pointer: coarse) {
+    .ak-example, .ak-onpage-go { --g2-n: 44px; }
+  }
+  .ak-onpage-go { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ak-onpage-go { --g2-n: 28px; }
+  .ak-ask-row { --g2-r: 22px; --g2-q: 0; --g2-t: ; }
+  .ak-ask-go { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ak-ask-go { --g2-t: initial !important; }
+  .ak-asked { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .ak-typing { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .ak-typing > i { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ak-a { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  .ak-fact { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ak-tile-b { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ak-tile:has(> .ak-tile-tags) { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ak-warn-mark { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .er-sk i { --g2-r: 5px; --g2-q: 0; --g2-t: initial; }
+  .er-v, .er-vc { --g2-r: 12px; --g2-q: 0; --g2-t: ; }
+  .er-row { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  .er-row:focus-visible { --g2-o: -2px; }
+  .er-tkb:focus-visible, .er-tk:focus-visible { --g2-o: 2px; }
+  .er-axis { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  .er-dot { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .er-tag { --g2-r: 9px; --g2-q: 0; --g2-t: ; }
+  .er-retry { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  @media (max-width: 767.98px) {
+    .er-sheet { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  }
+  .ffx-mark { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ffx-mark:focus-visible { --g2-o: 2px; }
+  .ffx-mark-ring { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .ffx-mark-n { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ffx-np { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ffx-np { --g2-n: 24px; }
+  a.ffx-np:focus-visible { --g2-o: 2px; }
+  @media (pointer: coarse) {
+    a.ffx-np { --g2-t: initial !important; }
+  }
+  .fm-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .fm-dlg :is(button, input, a):focus-visible { --g2-o: 2px; }
+  .fm-h h2:focus-visible { --g2-o: 2px; }
+  .fm-x { --g2-r: 999px; --g2-q: 2; --g2-t: initial; }
+  .fm-in { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fm-btn { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .fm-btn { --g2-n: 44px; }
+  .fm-offer { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fm-rm { --g2-r: 999px; --g2-q: 2; --g2-t: initial; }
+  .fm-sw-t { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .fm-sw-t { --g2-h: 26px; }
+  .fm-sw-t::after { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .fm-chip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .fm-link { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .fm-cols summary { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .fm-cols summary:focus-visible { --g2-o: 2px; }
+  .orc-orb { --g2-r: 999px; --g2-q: 2; --g2-t: initial; }
+  .orc-orb:focus-visible { --g2-o: 3px; }
+  .orc-rim { --g2-r: inherit; --g2-q: inherit; --g2-t: inherit; --g2-h: inherit; --g2-n: inherit; }
+  .orc-badge { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .orc-badge { --g2-h: 20px; }
+  .orc-pill, .orc-toast { --g2-h: 36px; --g2-n: 36px; }
+  .orc-pill { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .orc-pill { --g2-c: inset(0 0 0 calc(100% - 36px) round 18px); }
+  .orc.has-pill .orc-pill { --g2-c: inset(0 0 0 0 round 18px); }
+  .orc-toast { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .orc-sheet { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  @media (max-width: 767.98px) {
+    .orc-sheet { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+    .orc-grab { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+    .orc-grab { --g2-h: 5px; }
+  }
+  .orc-close { --g2-r: 999px; --g2-q: 2; --g2-t: initial; }
+  .orc-close:focus-visible, .orc-tog:focus-visible, .orc-retry:focus-visible, .orc-info:focus-visible, .orc-pref-b:focus-visible, .orc-open:focus-visible, .orc-toprow:focus-visible, .orc-band-c:focus-visible, .orc-gl-b:focus-visible, .orc-home-i:focus-visible { --g2-o: 2px; }
+  .orc-chip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .orc-card { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .orc-badge-v { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .orc-moved { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .orc-pips i { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .orc-toprow { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .orc-pref { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .orc-pref-b { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  .orc-gl-b { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .orc-home-i { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .orc-home-i { --g2-n: 28px; }
+  .orc-band-c { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .orc-band-c { --g2-n: 28px; }
+  @media (pointer: coarse) {
+    .orc-band-c, .orc-home-i { --g2-n: 44px; }
+  }
+  .orc-restore { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .orc-restore { --g2-n: 36px; }
+  .orc-restore:focus-visible { --g2-o: 3px; }
+  @media (pointer: coarse) {
+    .orc-restore { --g2-n: 44px; }
+    .orc-pill, .orc-toast { --g2-h: 44px; --g2-n: 44px; }
+    .orc-pill { --g2-c: inset(0 0 0 calc(100% - 44px) round 22px); }
+    .orc.has-pill .orc-pill { --g2-c: inset(0 0 0 0 round 22px); }
+  }
+  .lv-b { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .lv-b { --g2-n: 44px; }
+  .lv-b:focus-visible { --g2-o: 2px; }
+  .lv-b i { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .fnw-warn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .fnw .fnw-chip { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  .fnw .fnw-chip:focus-visible { --g2-o: 2px; }
+  .fnw .fnw-more { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ft-r-status { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ft-r-controls select { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .ft-r-controls select:focus-visible, .ft-r-detail input:focus-visible, .ft-r-method summary:focus-visible { --g2-o: 2px; }
+  .ft-r-plot, .ft-r-detail { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .ft-r-legend button, .ft-r-zone-btn { --g2-r: var(--r-xs); --g2-q: 0; --g2-t: ; }
+  .vd-pill { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .vd-chip { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .vd-chart { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .vd-chart:focus-visible { --g2-o: 2px; }
+  .vd-t:focus-visible { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .vd-t:focus-visible { --g2-o: 2px; }
+  .vd-bar { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .vd-range { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  .vd-iv { --g2-r: 2px; --g2-q: 0; --g2-t: initial; }
+  .vd-rv { --g2-r: 50%; --g2-q: 2; --g2-t: initial; }
+  .vd-btn { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  .vd-btn:focus-visible { --g2-o: 2px; }
+  .ftxc { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  .ftxc-v { --g2-r: 999px; --g2-q: 1; --g2-t: ; }
+  .ftxc-dlg { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  .ftxc-dlg .nm-link { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .ui-card { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] :is(.ui-seg, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs) { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .ui-seg-knob { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views) { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views) :is(button, a) { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  @media (pointer: fine) {
+    &.flows-body[data-design="2"] .ui-seg-i { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+    &.flows-body[data-design="2"] :is(.pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .ffx-wr-filters) button { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+    &.flows-body[data-design="2"] .st-tabs .ui-seg { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+    &.flows-body[data-design="2"] .st-tabs .ui-seg-i { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+    &.flows-body[data-design="2"] .st-tabs .ui-seg-knob { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+    &.flows-body[data-design="2"] :is(.mv-tog, .mv-sel select, .rt-step) { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  }
+  &.flows-body[data-design="2"] :is(.bd-hero, .fd-chips) .ui-chips { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] :is(.bd-hero, .fd-chips) .ui-gchip { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .flows-main > .bd-sides { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .bd-sides a:focus-visible { --g2-o: 2px; }
+  &.flows-body[data-design="2"] .bd-search { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] :is(.bd-sort-sel, .bd-tools .fm-act) { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .bd-row { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .bd-head { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  &.flows-body[data-design="2"] .bd-sg { --g2-r: 7px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .bd-flag { --g2-h: 16px; }
+  @media (max-width: 899px) {
+    &.flows-body[data-design="2"] .flows-main > .bd-sides { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  }
+  &.flows-body[data-design="2"] .hm-stage .hm-hero-chips .ui-gchip { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .hm-pager { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .hm-pager button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  @media (max-width: 899px) {
+    &.flows-body[data-design="2"] .mk-tabs { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  }
+  &.flows-body[data-design="2"] .fu-toggle { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  @media (max-width: 899px) {
+    &.flows-body[data-design="2"] .flows-main > .fd-tabs { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  }
+  &.flows-body[data-design="2"] .fv2-destination { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .fv2-destination-links li + li a { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  &.flows-body[data-design="2"] :is(.ftsf-cv canvas, .ftsf-vb, .ftg-svg, .ftg-card, .ftg-mk, .ftg-xt):focus-visible { --g2-o: 2px; }
+  &.flows-body[data-design="2"] :is(.ft-strip, .ft-rail, .ft-gchart) { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .ftg-card { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .flows-auth__card { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .flows-form input { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .flows-submit { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .flows-alert { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .fx-doc > section, &.flows-body[data-design="2"] .fx-doc-term { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .fx-doc-actions .flows-submit { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .fx-doc-actions a:not(.flows-submit) { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .fx-doc-actions a:focus-visible { --g2-o: 2px; }
+  &.flows-body[data-design="2"] .fx-doc:not(:has(> section, > .fx-doc-list)) { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl-find { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl-find button { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl .tl-tile { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl .tl-chip { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl-pop-t { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  &.flows-body[data-design="2"] .tl-pop-t > i { --g2-r: 4px; --g2-q: 0; --g2-t: initial; }
+  &.flows-body[data-design="2"] .tl-scn-t td { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl .tl-bs { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl .tl-add { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl .tl-add { --g2-h: 28px; }
+  &.flows-body[data-design="2"] .tl .tl-handle { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl .tl-handle { --g2-h: 24px; }
+  @media (pointer: coarse) {
+    &.flows-body[data-design="2"] .tl .tl-handle { --g2-h: 32px; }
+  }
+  &.flows-body[data-design="2"] .dk-tabs { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .dk-tabs button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .desk-chip { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .desk-chip { --g2-h: 28px; }
+  &.flows-body[data-design="2"] .tl .dk-chip-t { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl .dk-chip-x { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl .dk-pill { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl .dk-pill { --g2-h: 28px; }
+  &.flows-body[data-design="2"] .tl .dk-select { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .dk-bp-f { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .dk-head { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  &.flows-body[data-design="2"] .dk-main :is(.dk-t, .dk-k) { --g2-t: initial !important; }
+  @media (max-width: 899px) {
+    &.flows-body[data-design="2"] .dk-tabs { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  }
+  @media (pointer: coarse) {
+    &.flows-body[data-design="2"] .desk-chip { --g2-h: 36px; }
+    &.flows-body[data-design="2"] .tl .dk-pill { --g2-h: 36px; }
+  }
+  @media (pointer: fine) {
+    &.flows-body[data-design="2"] :is(.ds-btn, .ffx-btn, .ffx-dig-btn, .ffx-ib-btn, .st-again, .st-more, .mv-open, .pl-open, .ui-exp-b, .fn-btn, .mk-pop, .fl-more) { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+    &.flows-body[data-design="2"] :is(.ds-btn, .ffx-btn, .ffx-dig-btn, .ffx-ib-btn, .st-again, .st-more, .mv-open, .pl-open, .ui-exp-b, .fn-btn, .mk-pop, .fl-more) { --g2-n: 28px; }
+    &.flows-body[data-design="2"] .tl .dk-suggest { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+    &.flows-body[data-design="2"] .tl .dk-suggest { --g2-h: 28px; }
+    &.flows-body[data-design="2"] :is(.ffx-sel, .ffx-in) { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+    &.flows-body[data-design="2"] :is(.ffx-st, .ffx-rm, .ffx-bool) { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+    &.flows-body[data-design="2"] :is(.fl-ibtn, .pos-ibtn, .mc-ibtn) { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  }
+  &.flows-body[data-design="2"] .pos-hero { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .pos-kpi { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  &.flows-body[data-design="2"] .st-tiles { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .st-tile { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  @media (max-width: 899px) {
+    &.flows-body[data-design="2"] .st-mt[data-what="engines"] thead { --g2-c: inset(50%); }
+  }
+  &.flows-body[data-design="2"] .mc-hero { --g2-r: var(--r-md); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .mc-cell { --g2-r: 0px; --g2-q: 0; --g2-t: initial; }
+  &.flows-body[data-design="2"] .mc-sub { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .mc-sub button { --g2-r: 6px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .mc[data-fit="XS"] .mc-sub { --g2-r: var(--r-sm); --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .mc[data-fit="XS"] .mc-sub button { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  @media (pointer: fine) {
+    &.flows-body[data-design="2"] .fl-tk input { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+    &.flows-body[data-design="2"] .fl-pre { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+    &.flows-body[data-design="2"] .fl-tog { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  }
+  @media (min-width: 1025px) {
+    &.flows-body[data-design="2"].has-rail > .fx-side { --g2-r: var(--r-lg); --g2-q: 0; --g2-t: ; }
+  }
+  &.flows-body[data-design="2"] .pill { --g2-r: 10px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] :is(.pill a, .pill__ind) { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] .tl-qty { --g2-r: 8px; --g2-q: 0; --g2-t: ; }
+  &.flows-body[data-design="2"] :is(.fe-next, .pos-hf, .pos-late, .pl-side, .cc-nw-sent, .fm-chip, .orc-badge-v, .orc-chip, .orc-moved, .vd-pill, .ffx-mark-n) { --g2-h: 18px; }
+  &.flows-body[data-design="2"] :is(.vd-chip, .ftxc-v) { --g2-h: 22px; }
+  .fn-fresh { --g2-n: 32px; }
+  .ui-calib { --g2-n: 24px; }
+  .mk-mt { --g2-t: initial !important; }
+  .mk-mt-b { --g2-t: initial !important; }
+  .mk-mt-d { --g2-t: initial !important; }
+  .mk-mt-f { --g2-t: initial !important; }
+  .mk-mt-u { --g2-t: initial !important; }
+  .mk-track { --g2-t: initial !important; }
+  .tl-pop-t { --g2-t: initial !important; }
+  .vd-bar { --g2-t: initial !important; }
+  .ftg-ft { --g2-t: initial !important; }
+  .ft-gchart { --g2-t: initial !important; }
+}
+
+@supports (corner-shape: superellipse(2)) {
+  @scope (.flows-body[data-design="2"]) to (svg > *) {
+    .ak-a-g, .ak-ask-go, .ak-ask-row, .ak-dock-close, .ak-dock-tab, .ak-dock-tab-k, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile, .ak-tile-b, .ak-warn-mark, .b, .bd-all, .bd-areakey, .bd-clear, .bd-dlg, .bd-flag, .bd-head, .bd-hs, .bd-map-plot, .bd-meter, .bd-open::after, .bd-px::before, .bd-row, .bd-search, .bd-sg, .bd-sides, .bd-sort-sel, .btn, .cc-ln-bar, .cc-ln-fill, .cc-nw-sent, .desk-chip, .dk-bp-f, .dk-chip-t, .dk-chip-x, .dk-dot, .dk-head, .dk-pill, .dk-sc-dialog, .dk-sc-formula, .dk-select, .dk-suggest, .dk-tabs, .dr-sheet, .ds-btn, .ds-mod, .ds-sk, .ds-st, .er-axis, .er-chip, .er-dot, .er-retry, .er-row, .er-tag, .er-v, .er-vc, .f2-bar, .f2-lsw, .f2-pane, .f2-retry, .f2-seg, .f2-tabs, .f2-views, .fd-body, .fd-dlg, .fd-pill, .fd-tabs, .fe-chip, .fe-chip-bar, .fe-col, .fe-dia, .fe-dot, .fe-key-em, .fe-key-span, .fe-more, .fe-next, .fe-pill, .fe-span, .fe-when, .ff-brand, .ffx-banner, .ffx-bool, .ffx-btn, .ffx-chip, .ffx-dig-all, .ffx-dig-btn, .ffx-dig-cal, .ffx-dig-dlg, .ffx-dig-g, .ffx-dig-latest, .ffx-dlg, .ffx-fli, .ffx-ib-act, .ffx-ib-banner, .ffx-ib-btn, .ffx-ib-chip, .ffx-ib-dlg, .ffx-ib-dot, .ffx-ib-filters, .ffx-ib-ibtn, .ffx-ib-link, .ffx-ib-panel, .ffx-ib-row, .ffx-ib-sym::before, .ffx-ib-tabs, .ffx-ibtn, .ffx-in, .ffx-link, .ffx-mark, .ffx-mark-n, .ffx-mark-ring, .ffx-np, .ffx-panel, .ffx-rm, .ffx-seg, .ffx-sel, .ffx-st, .ffx-tabs, .ffx-trow, .ffx-wr-row, .fl-ar, .fl-bar, .fl-dlg, .fl-fl, .fl-greek-tools, .fl-ibtn, .fl-link, .fl-mods, .fl-more, .fl-node, .fl-pre, .fl-rank, .fl-rng, .fl-tab, .fl-tabs, .fl-tile, .fl-tog, .fl-x, .flows-alert, .flows-auth__card, .flows-signout, .flows-skip, .flows-submit, .flows-tablewrap, .fm-act, .fm-btn, .fm-chip, .fm-dlg, .fm-in, .fm-link, .fm-offer, .fm-rm, .fm-star, .fm-sw-t, .fm-sw-t::after, .fm-x, .fn-btn, .fn-dot, .fn-hit, .fn-slot, .fn-stage, .fn-tag, .fn-tip, .fnw-chip, .fnw-more, .fnw-warn, .ft-aside-g, .ft-claim, .ft-claim-n, .ft-dir, .ft-dis-c, .ft-dis-one, .ft-dock-b, .ft-eng, .ft-fam-f, .ft-fam-t, .ft-foot-n, .ft-gbtn, .ft-gchart, .ft-gchart::before, .ft-idea, .ft-k, .ft-ml-row, .ft-more, .ft-pop, .ft-pop-x, .ft-r-detail, .ft-r-plot, .ft-r-status, .ft-r-zone-btn, .ft-rail, .ft-rail::before, .ft-range-d, .ft-range-t, .ft-ret, .ft-scene-btn, .ft-sheet, .ft-sheet-k, .ft-sheet-tab, .ft-sheet-x, .ft-strip, .ft-strip::before, .ftg-badge, .ftg-card, .ftg-chip, .ftg-fb, .ftg-ft, .ftg-svg, .ftg-xchip, .ftsf-chip, .ftsf-ramp, .ftsf-tip, .ftsf-vb, .ftxc, .ftxc-dlg, .ftxc-v, .fu-db-d, .fu-db-l, .fu-key-half, .fu-key-hatch, .fu-key-open, .fu-meter, .fu-toggle, .fv2-destination, .fx-avatar, .fx-doc, .fx-doc-term, .fx-iconbtn, .fx-mark, .fx-mem, .fx-search, .fx-side, .fx-site, .hm-ask, .hm-cell, .hm-cell::before, .hm-chiplink, .hm-count, .hm-ev, .hm-hero-in::after, .hm-hero-in::before, .hm-hero-open, .hm-mlead, .hm-mod, .hm-more, .hm-news-open, .hm-open, .hm-pager, .hm-pill, .hm-qd-e, .hm-sheet, .hm-sheet-x, .hm-tag, .hm-verdict, .hr-fk::before, .is-dia, .is-dot, .is-ln, .is-ring, .link, .lt-bars-t, .lt-card, .lt-gauge, .lt-idle, .lt-meter, .lv-b, .mc-all, .mc-cell, .mc-chip, .mc-dlg, .mc-hero, .mc-ibtn, .mc-odds, .mc-seg, .mc-sub, .mc-tab, .mc-tabs, .mc-tile, .mk-bar, .mk-chip, .mk-conc-t, .mk-dossier, .mk-fl-hit, .mk-fl-k::before, .mk-fl-pick, .mk-fl-stage, .mk-fl-tb, .mk-fl-x, .mk-gt, .mk-hc-b, .mk-hero, .mk-mt, .mk-mt-b, .mk-mt-d, .mk-mt-f, .mk-mt-m, .mk-mt-u, .mk-mv-m, .mk-pill, .mk-pop, .mk-rv-hit, .mk-rv-lane, .mk-rv-stage, .mk-rv-tb, .mk-sea-cell, .mk-seg, .mk-small, .mk-stack, .mk-sub, .mk-tabs, .mk-tm, .mk-tm-sw, .mk-track, .mk-verdict, .mv-chip, .mv-dlg, .mv-ibtn, .mv-note, .mv-open, .mv-panel, .mv-seg, .mv-seg5, .mv-st, .mv-tog, .nm-dlg, .nm-link, .nm-read, .nm-seg, .nm-sw, .nn-app, .nn-calc, .nn-edge, .nn-edge::after, .nn-orb, .nn-orb::after, .nn-orb::before, .orc-badge, .orc-badge-v, .orc-band-c, .orc-card, .orc-chip, .orc-close, .orc-gl-b, .orc-grab, .orc-home-i, .orc-moved, .orc-orb, .orc-pill, .orc-pref, .orc-pref-b, .orc-restore, .orc-rim, .orc-sheet, .orc-toast, .orc-toprow, .pill, .pill__ind, .pl-bar, .pl-bar-band, .pl-bar-fill, .pl-bar-fill::after, .pl-bdg, .pl-chip, .pl-dlg, .pl-ibtn, .pl-key-band, .pl-key-fill, .pl-key-lag, .pl-lag, .pl-lag-a, .pl-mono, .pl-note, .pl-open, .pl-panel, .pl-seg, .pl-seg-fill, .pl-seg5, .pl-selbar, .pl-side, .pl-st, .pl-tile, .pos-chip, .pos-cp, .pos-dlg, .pos-hc, .pos-hero, .pos-hf, .pos-ibtn, .pos-kpi, .pos-late, .pos-mix, .rl-read, .rl-seg, .rt-chip, .rt-dlg, .rt-ibtn, .rt-panel, .rt-retry, .rt-seg, .rt-seg3, .rt-step, .sf-checks, .sf-chk, .sf-dlg, .sf-drill, .sf-ibtn, .sf-note, .sf-seg, .sf-tabs, .social-btn, .social-btn::after, .st-again, .st-dlg, .st-eng, .st-more, .st-tile, .st-tiles, .st-x, .sw, .t, .tl-add, .tl-bs, .tl-chip, .tl-chip-n, .tl-find, .tl-handle, .tl-handle::before, .tl-ib, .tl-lp-p, .tl-lp-q, .tl-nav, .tl-pickdot, .tl-pop-gap, .tl-pop-t, .tl-qty, .tl-scrub, .tl-src, .tl-tile, .toast, .tr, .ui-badge, .ui-capsule, .ui-card, .ui-card::before, .ui-chart, .ui-chips, .ui-defer, .ui-disclose, .ui-exp-b, .ui-exp-i, .ui-exp-m, .ui-fresh, .ui-gchip, .ui-iconchip, .ui-info, .ui-meter, .ui-pal, .ui-pal-opt, .ui-pill, .ui-pop, .ui-pop-x, .ui-pop::before, .ui-readout, .ui-row, .ui-seg, .ui-seg-i, .ui-seg-knob, .ui-silent, .ui-split, .ui-state, .ui-tag, .ui-tbl-w, .ui-tile, .vd-bar, .vd-btn, .vd-chart, .vd-chip, .vd-iv, .vd-pill, .vd-range, .vd-rv, .vd-t, :where(.ak-typing > i), :where(.bd-meter > i), :where(.bd-ramp > i), :where(.bd-sides a), :where(.dk-sc-f input), :where(.dk-tabs button), :where(.ds-st > i), :where(.ds-st:is([data-s="signedOut"], [data-s="plan"]) > i), :where(.ds-st[data-s="quota"] > i), :where(.ds-st[data-s="stale"] > i), :where(.er-sk i), :where(.f2-bar i), :where(.f2-seg button), :where(.f2-tabs button), :where(.f2-views button), :where(.fd-tabs button), :where(.fe-dv > i), :where(.fe-pair > i), :where(.ffx-dig .ffx-tabs button), :where(.ffx-ib-filters button), :where(.ffx-ib-tabs button), :where(.ffx-seg button), :where(.ffx-tabs button), :where(.fl-rank button), :where(.fl-rng i), :where(.fl-tk input), :where(.flows-body .flows-form input), :where(.flows-body :is(p, li, dd, td, figcaption) a:not([class]):focus-visible), :where(.flows-form input), :where(.flows-rail a), :where(.fm-cols summary), :where(.fn-slot-tab a:focus-visible), :where(.fn-tab a:focus-visible), :where(.ft-r-controls select), :where(.ft-r-legend button), :where(.ft-ramp-s > i), :where(.ftsf-cv canvas), :where(.fu-meter > i), :where(.fu-split > i), :where(.fv2-destination-links a), :where(.fx-doc > section), :where(.fx-doc kbd), :where(.fx-doc-actions a:not(.flows-submit)), :where(.fx-film video), :where(.fx-index a), :where(.fx-out button), :where(.fx-search kbd), :where(.fx-site a), :where(.hm-pager button), :where(.lv-b i), :where(.mc-seg button), :where(.mc-sub button), :where(.mc[data-fit="XS"] .mc-sub button), :where(.mk-conc-t > i), :where(.mk-mv-m > i), :where(.mk-small-open > i), :where(.mk-sub button), :where(.mk-tabs button), :where(.mk-tabs button[aria-selected="true"])::after, :where(.mv-grid3 button), :where(.mv-seg button), :where(.mv-seg5 button), :where(.mv-sel select), :where(.nm-seg button), :where(.nn-orb > canvas), :where(.nn-orb > i), :where(.orc-pips i), :where(.pill a), :where(.pill a)::after, :where(.pl-bl i), :where(.pl-dots > i), :where(.pl-grid3 button), :where(.pl-mono b), :where(.pl-seg button), :where(.pl-seg5 button), :where(.pl-tk i), :where(.pl-tl li), :where(.pos-srow .tr i), :where(.rl-seg button), :where(.rt-foot i), :where(.rt-seg button), :where(.rt-seg3 button), :where(.sf-crumbs button), :where(.sf-lt tbody th)::before, :where(.sf-seg button), :where(.sf-tabs button), :where(.tl .tl-addrow span), :where(.tl-find button), :where(.tl-pop-t > i), :where(.tl-scn-t tbody th span[data-level="flip"])::before, :where(.tl-scn-t tbody th span[data-level])::before, :where(.tl-scn-t td), :where(.ui-bars > i), :where(.ui-defer button), :where(.ui-key > i), :where(.ui-meter > i), :where(.ui-silent button), :where(.ui-split > i), :where(:is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views) a), :where(:is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views) button), :where(:is(.pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .ffx-wr-filters) button), :where(:where(a, button, [tabindex]):focus-visible) { corner-shape: superellipse(calc(1.6 - 0.4 * var(--g2-q) + 0.05 * var(--g2-q) * var(--g2-q))) !important; border-radius: calc(var(--g2-r) * calc(1.3 + 0.15 * var(--g2-q) - 0.15 * var(--g2-q) * var(--g2-q))) / calc(var(--g2-r) * calc(1.3 - 0.45 * var(--g2-q) + 0.15 * var(--g2-q) * var(--g2-q))) !important; }
+  }
+  .flows-body[data-design="2"] {
+    @media (max-width: 767.98px) {
+      .ak-dock-panel { corner-shape: superellipse(1.6) !important; border-radius: calc(var(--r-xl) * 1.3) calc(var(--r-xl) * 1.3) 0px 0px !important; }
+    }
+    .fe-dv > i.is-more { corner-shape: superellipse(1.6) !important; border-radius: 0px calc(3px * 1.3) calc(3px * 1.3) 0px !important; }
+    .fe-dv > i.is-less { corner-shape: superellipse(1.6) !important; border-radius: calc(3px * 1.3) 0px 0px calc(3px * 1.3) !important; }
+    .pl-lag-a { corner-shape: superellipse(1.6) !important; border-radius: calc(3px * 1.3) 0px 0px calc(3px * 1.3) !important; }
+    .pl-lag-b { corner-shape: superellipse(1.6) !important; border-radius: 0px calc(3px * 1.3) calc(3px * 1.3) 0px !important; }
+    @media (max-width: 767.98px) {
+      .hm-sheet { corner-shape: superellipse(1.6) !important; border-radius: calc(var(--r-xl) * 1.3) calc(var(--r-xl) * 1.3) 0px 0px !important; }
+    }
+    .pos-dbars i { corner-shape: superellipse(1.6) !important; border-radius: calc(1px * 1.3) calc(1px * 1.3) 0px 0px !important; }
+    @media (max-width: 767.98px) {
+      &.flows-body[data-flows-page="positioning"] .flows-main > dialog.pos-sheet { corner-shape: superellipse(1.6) !important; border-radius: calc(var(--r-lg) * 1.3) calc(var(--r-lg) * 1.3) 0px 0px !important; }
+    }
+    .tl-stripw::before { corner-shape: superellipse(1.6) !important; border-radius: 0px 0px 0px calc(var(--r-lg) * 1.3) !important; }
+    .ak-asked { corner-shape: superellipse(1.6) !important; border-radius: calc(18px * 1.3) calc(18px * 1.3) calc(6px * 1.3) calc(18px * 1.3) !important; }
+    .ak-typing { corner-shape: superellipse(1.6) !important; border-radius: calc(18px * 1.3) calc(18px * 1.3) calc(18px * 1.3) calc(6px * 1.3) !important; }
+    .ak-a { corner-shape: superellipse(1.6) !important; border-radius: calc(6px * 1.3) calc(var(--r-lg) * 1.3) calc(var(--r-lg) * 1.3) calc(var(--r-lg) * 1.3) !important; }
+    @media (max-width: 767.98px) {
+      .er-sheet { corner-shape: superellipse(1.6) !important; border-radius: calc(16px * 1.3) calc(16px * 1.3) 0px 0px !important; }
+      .orc-sheet { corner-shape: superellipse(1.6) !important; border-radius: calc(var(--r-xl) * 1.3) calc(var(--r-xl) * 1.3) 0px 0px !important; }
+    }
+  }
+}
+
+@supports (not (corner-shape: superellipse(2))) and (clip-path: shape(from 0 min(1px, 50%), curve to 1px 0 with 0 0 / 0 0, hline to calc(100% - 1px), close)) {
+  @scope (.flows-body[data-design="2"]) to (svg > *) {
+    .ak-a-g, .ak-ask-go, .ak-ask-row, .ak-dock-close, .ak-dock-tab, .ak-dock-tab-k, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile, .ak-tile-b, .ak-warn-mark, .b, .bd-all, .bd-areakey, .bd-clear, .bd-dlg, .bd-flag, .bd-head, .bd-hs, .bd-map-plot, .bd-meter, .bd-open::after, .bd-px::before, .bd-row, .bd-search, .bd-sg, .bd-sides, .bd-sort-sel, .btn, .cc-ln-bar, .cc-ln-fill, .cc-nw-sent, .desk-chip, .dk-bp-f, .dk-chip-t, .dk-chip-x, .dk-dot, .dk-head, .dk-pill, .dk-sc-dialog, .dk-sc-formula, .dk-select, .dk-suggest, .dk-tabs, .dr-sheet, .ds-btn, .ds-mod, .ds-sk, .ds-st, .er-axis, .er-chip, .er-dot, .er-retry, .er-row, .er-tag, .er-v, .er-vc, .f2-bar, .f2-lsw, .f2-pane, .f2-retry, .f2-seg, .f2-tabs, .f2-views, .fd-body, .fd-dlg, .fd-pill, .fd-tabs, .fe-chip, .fe-chip-bar, .fe-col, .fe-dia, .fe-dot, .fe-key-em, .fe-key-span, .fe-more, .fe-next, .fe-pill, .fe-span, .fe-when, .ff-brand, .ffx-banner, .ffx-bool, .ffx-btn, .ffx-chip, .ffx-dig-all, .ffx-dig-btn, .ffx-dig-cal, .ffx-dig-dlg, .ffx-dig-g, .ffx-dig-latest, .ffx-dlg, .ffx-fli, .ffx-ib-act, .ffx-ib-banner, .ffx-ib-btn, .ffx-ib-chip, .ffx-ib-dlg, .ffx-ib-dot, .ffx-ib-filters, .ffx-ib-ibtn, .ffx-ib-link, .ffx-ib-panel, .ffx-ib-row, .ffx-ib-sym::before, .ffx-ib-tabs, .ffx-ibtn, .ffx-in, .ffx-link, .ffx-mark, .ffx-mark-n, .ffx-mark-ring, .ffx-np, .ffx-panel, .ffx-rm, .ffx-seg, .ffx-sel, .ffx-st, .ffx-tabs, .ffx-trow, .ffx-wr-row, .fl-ar, .fl-bar, .fl-dlg, .fl-fl, .fl-greek-tools, .fl-ibtn, .fl-link, .fl-mods, .fl-more, .fl-node, .fl-pre, .fl-rank, .fl-rng, .fl-tab, .fl-tabs, .fl-tile, .fl-tog, .fl-x, .flows-alert, .flows-auth__card, .flows-signout, .flows-skip, .flows-submit, .flows-tablewrap, .fm-act, .fm-btn, .fm-chip, .fm-dlg, .fm-in, .fm-link, .fm-offer, .fm-rm, .fm-star, .fm-sw-t, .fm-sw-t::after, .fm-x, .fn-btn, .fn-dot, .fn-hit, .fn-slot, .fn-stage, .fn-tag, .fn-tip, .fnw-chip, .fnw-more, .fnw-warn, .ft-aside-g, .ft-claim, .ft-claim-n, .ft-dir, .ft-dis-c, .ft-dis-one, .ft-dock-b, .ft-eng, .ft-fam-f, .ft-fam-t, .ft-foot-n, .ft-gbtn, .ft-gchart, .ft-gchart::before, .ft-idea, .ft-k, .ft-ml-row, .ft-more, .ft-pop, .ft-pop-x, .ft-r-detail, .ft-r-plot, .ft-r-status, .ft-r-zone-btn, .ft-rail, .ft-rail::before, .ft-range-d, .ft-range-t, .ft-ret, .ft-scene-btn, .ft-sheet, .ft-sheet-k, .ft-sheet-tab, .ft-sheet-x, .ft-strip, .ft-strip::before, .ftg-badge, .ftg-card, .ftg-chip, .ftg-fb, .ftg-ft, .ftg-svg, .ftg-xchip, .ftsf-chip, .ftsf-ramp, .ftsf-tip, .ftsf-vb, .ftxc, .ftxc-dlg, .ftxc-v, .fu-db-d, .fu-db-l, .fu-key-half, .fu-key-hatch, .fu-key-open, .fu-meter, .fu-toggle, .fv2-destination, .fx-avatar, .fx-doc, .fx-doc-term, .fx-iconbtn, .fx-mark, .fx-mem, .fx-search, .fx-side, .fx-site, .hm-ask, .hm-cell, .hm-cell::before, .hm-chiplink, .hm-count, .hm-ev, .hm-hero-in::after, .hm-hero-in::before, .hm-hero-open, .hm-mlead, .hm-mod, .hm-more, .hm-news-open, .hm-open, .hm-pager, .hm-pill, .hm-qd-e, .hm-sheet, .hm-sheet-x, .hm-tag, .hm-verdict, .hr-fk::before, .is-dia, .is-dot, .is-ln, .is-ring, .link, .lt-bars-t, .lt-card, .lt-gauge, .lt-idle, .lt-meter, .lv-b, .mc-all, .mc-cell, .mc-chip, .mc-dlg, .mc-hero, .mc-ibtn, .mc-odds, .mc-seg, .mc-sub, .mc-tab, .mc-tabs, .mc-tile, .mk-bar, .mk-chip, .mk-conc-t, .mk-dossier, .mk-fl-hit, .mk-fl-k::before, .mk-fl-pick, .mk-fl-stage, .mk-fl-tb, .mk-fl-x, .mk-gt, .mk-hc-b, .mk-hero, .mk-mt, .mk-mt-b, .mk-mt-d, .mk-mt-f, .mk-mt-m, .mk-mt-u, .mk-mv-m, .mk-pill, .mk-pop, .mk-rv-hit, .mk-rv-lane, .mk-rv-stage, .mk-rv-tb, .mk-sea-cell, .mk-seg, .mk-small, .mk-stack, .mk-sub, .mk-tabs, .mk-tm, .mk-tm-sw, .mk-track, .mk-verdict, .mv-chip, .mv-dlg, .mv-ibtn, .mv-note, .mv-open, .mv-panel, .mv-seg, .mv-seg5, .mv-st, .mv-tog, .nm-dlg, .nm-link, .nm-read, .nm-seg, .nm-sw, .nn-app, .nn-calc, .nn-edge, .nn-edge::after, .nn-orb, .nn-orb::after, .nn-orb::before, .orc-badge, .orc-badge-v, .orc-band-c, .orc-card, .orc-chip, .orc-close, .orc-gl-b, .orc-grab, .orc-home-i, .orc-moved, .orc-orb, .orc-pill, .orc-pref, .orc-pref-b, .orc-restore, .orc-rim, .orc-sheet, .orc-toast, .orc-toprow, .pill, .pill__ind, .pl-bar, .pl-bar-band, .pl-bar-fill, .pl-bar-fill::after, .pl-bdg, .pl-chip, .pl-dlg, .pl-ibtn, .pl-key-band, .pl-key-fill, .pl-key-lag, .pl-lag, .pl-lag-a, .pl-mono, .pl-note, .pl-open, .pl-panel, .pl-seg, .pl-seg-fill, .pl-seg5, .pl-selbar, .pl-side, .pl-st, .pl-tile, .pos-chip, .pos-cp, .pos-dlg, .pos-hc, .pos-hero, .pos-hf, .pos-ibtn, .pos-kpi, .pos-late, .pos-mix, .rl-read, .rl-seg, .rt-chip, .rt-dlg, .rt-ibtn, .rt-panel, .rt-retry, .rt-seg, .rt-seg3, .rt-step, .sf-checks, .sf-chk, .sf-dlg, .sf-drill, .sf-ibtn, .sf-note, .sf-seg, .sf-tabs, .social-btn, .social-btn::after, .st-again, .st-dlg, .st-eng, .st-more, .st-tile, .st-tiles, .st-x, .sw, .t, .tl-add, .tl-bs, .tl-chip, .tl-chip-n, .tl-find, .tl-handle, .tl-handle::before, .tl-ib, .tl-lp-p, .tl-lp-q, .tl-nav, .tl-pickdot, .tl-pop-gap, .tl-pop-t, .tl-qty, .tl-scrub, .tl-src, .tl-tile, .toast, .tr, .ui-badge, .ui-capsule, .ui-card, .ui-card::before, .ui-chart, .ui-chips, .ui-defer, .ui-disclose, .ui-exp-b, .ui-exp-i, .ui-exp-m, .ui-fresh, .ui-gchip, .ui-iconchip, .ui-info, .ui-meter, .ui-pal, .ui-pal-opt, .ui-pill, .ui-pop, .ui-pop-x, .ui-pop::before, .ui-readout, .ui-row, .ui-seg, .ui-seg-i, .ui-seg-knob, .ui-silent, .ui-split, .ui-state, .ui-tag, .ui-tbl-w, .ui-tile, .vd-bar, .vd-btn, .vd-chart, .vd-chip, .vd-iv, .vd-pill, .vd-range, .vd-rv, .vd-t, :where(.ak-typing > i), :where(.bd-meter > i), :where(.bd-ramp > i), :where(.bd-sides a), :where(.dk-sc-f input), :where(.dk-tabs button), :where(.ds-st > i), :where(.ds-st:is([data-s="signedOut"], [data-s="plan"]) > i), :where(.ds-st[data-s="quota"] > i), :where(.ds-st[data-s="stale"] > i), :where(.er-sk i), :where(.f2-bar i), :where(.f2-seg button), :where(.f2-tabs button), :where(.f2-views button), :where(.fd-tabs button), :where(.fe-dv > i), :where(.fe-pair > i), :where(.ffx-dig .ffx-tabs button), :where(.ffx-ib-filters button), :where(.ffx-ib-tabs button), :where(.ffx-seg button), :where(.ffx-tabs button), :where(.fl-rank button), :where(.fl-rng i), :where(.fl-tk input), :where(.flows-body .flows-form input), :where(.flows-body :is(p, li, dd, td, figcaption) a:not([class]):focus-visible), :where(.flows-form input), :where(.flows-rail a), :where(.fm-cols summary), :where(.fn-slot-tab a:focus-visible), :where(.fn-tab a:focus-visible), :where(.ft-r-controls select), :where(.ft-r-legend button), :where(.ft-ramp-s > i), :where(.ftsf-cv canvas), :where(.fu-meter > i), :where(.fu-split > i), :where(.fv2-destination-links a), :where(.fx-doc > section), :where(.fx-doc kbd), :where(.fx-doc-actions a:not(.flows-submit)), :where(.fx-film video), :where(.fx-index a), :where(.fx-out button), :where(.fx-search kbd), :where(.fx-site a), :where(.hm-pager button), :where(.lv-b i), :where(.mc-seg button), :where(.mc-sub button), :where(.mc[data-fit="XS"] .mc-sub button), :where(.mk-conc-t > i), :where(.mk-mv-m > i), :where(.mk-small-open > i), :where(.mk-sub button), :where(.mk-tabs button), :where(.mk-tabs button[aria-selected="true"])::after, :where(.mv-grid3 button), :where(.mv-seg button), :where(.mv-seg5 button), :where(.mv-sel select), :where(.nm-seg button), :where(.nn-orb > canvas), :where(.nn-orb > i), :where(.orc-pips i), :where(.pill a), :where(.pill a)::after, :where(.pl-bl i), :where(.pl-dots > i), :where(.pl-grid3 button), :where(.pl-mono b), :where(.pl-seg button), :where(.pl-seg5 button), :where(.pl-tk i), :where(.pl-tl li), :where(.pos-srow .tr i), :where(.rl-seg button), :where(.rt-foot i), :where(.rt-seg button), :where(.rt-seg3 button), :where(.sf-crumbs button), :where(.sf-lt tbody th)::before, :where(.sf-seg button), :where(.sf-tabs button), :where(.tl .tl-addrow span), :where(.tl-find button), :where(.tl-pop-t > i), :where(.tl-scn-t tbody th span[data-level="flip"])::before, :where(.tl-scn-t tbody th span[data-level])::before, :where(.tl-scn-t td), :where(.ui-bars > i), :where(.ui-defer button), :where(.ui-key > i), :where(.ui-meter > i), :where(.ui-silent button), :where(.ui-split > i), :where(:is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views) a), :where(:is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views) button), :where(:is(.pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .ffx-wr-filters) button), :where(:where(a, button, [tabindex]):focus-visible) {
+      --g2-e: var(--g2-t) min(var(--g2-r), calc(max(var(--g2-h), var(--g2-n)) / 2 + (1 - calc(0 + 2 * var(--g2-q) - 1 * var(--g2-q) * var(--g2-q))) * 99999px));
+      --g2-x: var(--g2-t) min(calc(var(--g2-e) * calc(1.3 + 0.15 * var(--g2-q) - 0.15 * var(--g2-q) * var(--g2-q))), 50%);
+      --g2-y: var(--g2-t) min(calc(var(--g2-e) * calc(1.3 - 0.45 * var(--g2-q) + 0.15 * var(--g2-q) * var(--g2-q))), 50%);
+      --g2-m: var(--g2-t) calc(0.204396 + 0.096824 * var(--g2-q) - 0.048412 * var(--g2-q) * var(--g2-q));
+      --g2-p: var(--g2-t) calc(0.73621 + 0.271781 * var(--g2-q) - 0.13589 * var(--g2-q) * var(--g2-q));
+      --g2-s: var(--g2-t) shape(from 0 var(--g2-y), curve to calc(var(--g2-x) * var(--g2-m)) calc(var(--g2-y) * var(--g2-m)) with 0 calc(var(--g2-y) * var(--g2-p)) / 0 calc(var(--g2-y) * 2 * var(--g2-m)), curve to var(--g2-x) 0 with calc(var(--g2-x) * 2 * var(--g2-m)) 0 / calc(var(--g2-x) * var(--g2-p)) 0, hline to calc(100% - var(--g2-x)), curve to calc(100% - calc(var(--g2-x) * var(--g2-m))) calc(var(--g2-y) * var(--g2-m)) with calc(100% - calc(var(--g2-x) * var(--g2-p))) 0 / calc(100% - calc(var(--g2-x) * 2 * var(--g2-m))) 0, curve to 100% var(--g2-y) with 100% calc(var(--g2-y) * 2 * var(--g2-m)) / 100% calc(var(--g2-y) * var(--g2-p)), vline to calc(100% - var(--g2-y)), curve to calc(100% - calc(var(--g2-x) * var(--g2-m))) calc(100% - calc(var(--g2-y) * var(--g2-m))) with 100% calc(100% - calc(var(--g2-y) * var(--g2-p))) / 100% calc(100% - calc(var(--g2-y) * 2 * var(--g2-m))), curve to calc(100% - var(--g2-x)) 100% with calc(100% - calc(var(--g2-x) * 2 * var(--g2-m))) 100% / calc(100% - calc(var(--g2-x) * var(--g2-p))) 100%, hline to var(--g2-x), curve to calc(var(--g2-x) * var(--g2-m)) calc(100% - calc(var(--g2-y) * var(--g2-m))) with calc(var(--g2-x) * var(--g2-p)) 100% / calc(var(--g2-x) * 2 * var(--g2-m)) 100%, curve to 0 calc(100% - var(--g2-y)) with 0 calc(100% - calc(var(--g2-y) * 2 * var(--g2-m))) / 0 calc(100% - calc(var(--g2-y) * var(--g2-p))), close);
+      --g2-b: var(--g2-t) calc(var(--g2-x) * calc(0.69785 + 0.179502 * var(--g2-q) - 0.014214 * var(--g2-q) * var(--g2-q))) / calc(var(--g2-y) * calc(0.69785 + 0.179502 * var(--g2-q) - 0.014214 * var(--g2-q) * var(--g2-q)));
+      --g2-f: var(--g2-t) -2px;
+      border-radius: var(--g2-b, var(--g2-r)) !important;
+      clip-path: var(--g2-c, var(--g2-s, none)) !important;
+    }
+    :focus-visible { outline-offset: var(--g2-f, var(--g2-o)) !important; }
+  }
+  .flows-body[data-design="2"] {
+    @media (max-width: 767.98px) {
+      .ak-dock-panel { border-radius: calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.69785) calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.69785) 0px 0px !important; clip-path: shape(from 0 min(calc(var(--r-xl) * 1.3), 50%), curve to calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.204396) calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.204396) with 0 calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.73621) / 0 calc(min(calc(var(--r-xl) * 1.3), 50%) * 2 * 0.204396), curve to min(calc(var(--r-xl) * 1.3), 50%) 0 with calc(min(calc(var(--r-xl) * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(var(--r-xl) * 1.3), 50%)), curve to calc(100% - calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.204396)) calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(var(--r-xl) * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(var(--r-xl) * 1.3), 50%) with 100% calc(min(calc(var(--r-xl) * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.73621), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to 0px, curve to calc(0px * 0.204396) calc(100% - calc(0px * 0.204396)) with calc(0px * 0.73621) 100% / calc(0px * 2 * 0.204396) 100%, curve to 0 calc(100% - 0px) with 0 calc(100% - calc(0px * 2 * 0.204396)) / 0 calc(100% - calc(0px * 0.73621)), close) !important; }
+    }
+    .fe-dv > i.is-more { border-radius: 0px calc(min(calc(3px * 1.3), 50%) * 0.69785) calc(min(calc(3px * 1.3), 50%) * 0.69785) 0px !important; clip-path: shape(from 0 0px, curve to calc(0px * 0.204396) calc(0px * 0.204396) with 0 calc(0px * 0.73621) / 0 calc(0px * 2 * 0.204396), curve to 0px 0 with calc(0px * 2 * 0.204396) 0 / calc(0px * 0.73621) 0, hline to calc(100% - min(calc(3px * 1.3), 50%)), curve to calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.204396)) calc(min(calc(3px * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(3px * 1.3), 50%) with 100% calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(3px * 1.3), 50%) * 0.73621), vline to calc(100% - min(calc(3px * 1.3), 50%)), curve to calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.204396)) calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.204396)) with 100% calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.73621)) / 100% calc(100% - calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396)), curve to calc(100% - min(calc(3px * 1.3), 50%)) 100% with calc(100% - calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396)) 100% / calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.73621)) 100%, hline to 0px, curve to calc(0px * 0.204396) calc(100% - calc(0px * 0.204396)) with calc(0px * 0.73621) 100% / calc(0px * 2 * 0.204396) 100%, curve to 0 calc(100% - 0px) with 0 calc(100% - calc(0px * 2 * 0.204396)) / 0 calc(100% - calc(0px * 0.73621)), close) !important; }
+    .fe-dv > i.is-less { border-radius: calc(min(calc(3px * 1.3), 50%) * 0.69785) 0px 0px calc(min(calc(3px * 1.3), 50%) * 0.69785) !important; clip-path: shape(from 0 min(calc(3px * 1.3), 50%), curve to calc(min(calc(3px * 1.3), 50%) * 0.204396) calc(min(calc(3px * 1.3), 50%) * 0.204396) with 0 calc(min(calc(3px * 1.3), 50%) * 0.73621) / 0 calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396), curve to min(calc(3px * 1.3), 50%) 0 with calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(3px * 1.3), 50%) * 0.73621) 0, hline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(0px * 0.204396) with calc(100% - calc(0px * 0.73621)) 0 / calc(100% - calc(0px * 2 * 0.204396)) 0, curve to 100% 0px with 100% calc(0px * 2 * 0.204396) / 100% calc(0px * 0.73621), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to min(calc(3px * 1.3), 50%), curve to calc(min(calc(3px * 1.3), 50%) * 0.204396) calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.204396)) with calc(min(calc(3px * 1.3), 50%) * 0.73621) 100% / calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396) 100%, curve to 0 calc(100% - min(calc(3px * 1.3), 50%)) with 0 calc(100% - calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396)) / 0 calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.73621)), close) !important; }
+    .pl-lag-a { border-radius: calc(min(calc(3px * 1.3), 50%) * 0.69785) 0px 0px calc(min(calc(3px * 1.3), 50%) * 0.69785) !important; clip-path: shape(from 0 min(calc(3px * 1.3), 50%), curve to calc(min(calc(3px * 1.3), 50%) * 0.204396) calc(min(calc(3px * 1.3), 50%) * 0.204396) with 0 calc(min(calc(3px * 1.3), 50%) * 0.73621) / 0 calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396), curve to min(calc(3px * 1.3), 50%) 0 with calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(3px * 1.3), 50%) * 0.73621) 0, hline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(0px * 0.204396) with calc(100% - calc(0px * 0.73621)) 0 / calc(100% - calc(0px * 2 * 0.204396)) 0, curve to 100% 0px with 100% calc(0px * 2 * 0.204396) / 100% calc(0px * 0.73621), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to min(calc(3px * 1.3), 50%), curve to calc(min(calc(3px * 1.3), 50%) * 0.204396) calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.204396)) with calc(min(calc(3px * 1.3), 50%) * 0.73621) 100% / calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396) 100%, curve to 0 calc(100% - min(calc(3px * 1.3), 50%)) with 0 calc(100% - calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396)) / 0 calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.73621)), close) !important; }
+    .pl-lag-b { border-radius: 0px calc(min(calc(3px * 1.3), 50%) * 0.69785) calc(min(calc(3px * 1.3), 50%) * 0.69785) 0px !important; clip-path: shape(from 0 0px, curve to calc(0px * 0.204396) calc(0px * 0.204396) with 0 calc(0px * 0.73621) / 0 calc(0px * 2 * 0.204396), curve to 0px 0 with calc(0px * 2 * 0.204396) 0 / calc(0px * 0.73621) 0, hline to calc(100% - min(calc(3px * 1.3), 50%)), curve to calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.204396)) calc(min(calc(3px * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(3px * 1.3), 50%) with 100% calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(3px * 1.3), 50%) * 0.73621), vline to calc(100% - min(calc(3px * 1.3), 50%)), curve to calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.204396)) calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.204396)) with 100% calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.73621)) / 100% calc(100% - calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396)), curve to calc(100% - min(calc(3px * 1.3), 50%)) 100% with calc(100% - calc(min(calc(3px * 1.3), 50%) * 2 * 0.204396)) 100% / calc(100% - calc(min(calc(3px * 1.3), 50%) * 0.73621)) 100%, hline to 0px, curve to calc(0px * 0.204396) calc(100% - calc(0px * 0.204396)) with calc(0px * 0.73621) 100% / calc(0px * 2 * 0.204396) 100%, curve to 0 calc(100% - 0px) with 0 calc(100% - calc(0px * 2 * 0.204396)) / 0 calc(100% - calc(0px * 0.73621)), close) !important; }
+    @media (max-width: 767.98px) {
+      .hm-sheet { border-radius: calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.69785) calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.69785) 0px 0px !important; clip-path: shape(from 0 min(calc(var(--r-xl) * 1.3), 50%), curve to calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.204396) calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.204396) with 0 calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.73621) / 0 calc(min(calc(var(--r-xl) * 1.3), 50%) * 2 * 0.204396), curve to min(calc(var(--r-xl) * 1.3), 50%) 0 with calc(min(calc(var(--r-xl) * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(var(--r-xl) * 1.3), 50%)), curve to calc(100% - calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.204396)) calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(var(--r-xl) * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(var(--r-xl) * 1.3), 50%) with 100% calc(min(calc(var(--r-xl) * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.73621), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to 0px, curve to calc(0px * 0.204396) calc(100% - calc(0px * 0.204396)) with calc(0px * 0.73621) 100% / calc(0px * 2 * 0.204396) 100%, curve to 0 calc(100% - 0px) with 0 calc(100% - calc(0px * 2 * 0.204396)) / 0 calc(100% - calc(0px * 0.73621)), close) !important; }
+    }
+    .pos-dbars i { border-radius: calc(min(calc(1px * 1.3), 50%) * 0.69785) calc(min(calc(1px * 1.3), 50%) * 0.69785) 0px 0px !important; clip-path: shape(from 0 min(calc(1px * 1.3), 50%), curve to calc(min(calc(1px * 1.3), 50%) * 0.204396) calc(min(calc(1px * 1.3), 50%) * 0.204396) with 0 calc(min(calc(1px * 1.3), 50%) * 0.73621) / 0 calc(min(calc(1px * 1.3), 50%) * 2 * 0.204396), curve to min(calc(1px * 1.3), 50%) 0 with calc(min(calc(1px * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(1px * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(1px * 1.3), 50%)), curve to calc(100% - calc(min(calc(1px * 1.3), 50%) * 0.204396)) calc(min(calc(1px * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(1px * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(1px * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(1px * 1.3), 50%) with 100% calc(min(calc(1px * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(1px * 1.3), 50%) * 0.73621), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to 0px, curve to calc(0px * 0.204396) calc(100% - calc(0px * 0.204396)) with calc(0px * 0.73621) 100% / calc(0px * 2 * 0.204396) 100%, curve to 0 calc(100% - 0px) with 0 calc(100% - calc(0px * 2 * 0.204396)) / 0 calc(100% - calc(0px * 0.73621)), close) !important; }
+    @media (max-width: 767.98px) {
+      &.flows-body[data-flows-page="positioning"] .flows-main > dialog.pos-sheet { border-radius: calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.69785) calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.69785) 0px 0px !important; clip-path: shape(from 0 min(calc(var(--r-lg) * 1.3), 50%), curve to calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.204396) calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.204396) with 0 calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.73621) / 0 calc(min(calc(var(--r-lg) * 1.3), 50%) * 2 * 0.204396), curve to min(calc(var(--r-lg) * 1.3), 50%) 0 with calc(min(calc(var(--r-lg) * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(var(--r-lg) * 1.3), 50%)), curve to calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.204396)) calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(var(--r-lg) * 1.3), 50%) with 100% calc(min(calc(var(--r-lg) * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.73621), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to 0px, curve to calc(0px * 0.204396) calc(100% - calc(0px * 0.204396)) with calc(0px * 0.73621) 100% / calc(0px * 2 * 0.204396) 100%, curve to 0 calc(100% - 0px) with 0 calc(100% - calc(0px * 2 * 0.204396)) / 0 calc(100% - calc(0px * 0.73621)), close) !important; }
+    }
+    .tl-stripw::before { border-radius: 0px 0px 0px calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.69785) !important; clip-path: shape(from 0 0px, curve to calc(0px * 0.204396) calc(0px * 0.204396) with 0 calc(0px * 0.73621) / 0 calc(0px * 2 * 0.204396), curve to 0px 0 with calc(0px * 2 * 0.204396) 0 / calc(0px * 0.73621) 0, hline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(0px * 0.204396) with calc(100% - calc(0px * 0.73621)) 0 / calc(100% - calc(0px * 2 * 0.204396)) 0, curve to 100% 0px with 100% calc(0px * 2 * 0.204396) / 100% calc(0px * 0.73621), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to min(calc(var(--r-lg) * 1.3), 50%), curve to calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.204396) calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.204396)) with calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.73621) 100% / calc(min(calc(var(--r-lg) * 1.3), 50%) * 2 * 0.204396) 100%, curve to 0 calc(100% - min(calc(var(--r-lg) * 1.3), 50%)) with 0 calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 2 * 0.204396)) / 0 calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.73621)), close) !important; }
+    .ak-asked { border-radius: calc(min(calc(18px * 1.3), 50%) * 0.69785) calc(min(calc(18px * 1.3), 50%) * 0.69785) calc(min(calc(6px * 1.3), 50%) * 0.69785) calc(min(calc(18px * 1.3), 50%) * 0.69785) !important; clip-path: shape(from 0 min(calc(18px * 1.3), 50%), curve to calc(min(calc(18px * 1.3), 50%) * 0.204396) calc(min(calc(18px * 1.3), 50%) * 0.204396) with 0 calc(min(calc(18px * 1.3), 50%) * 0.73621) / 0 calc(min(calc(18px * 1.3), 50%) * 2 * 0.204396), curve to min(calc(18px * 1.3), 50%) 0 with calc(min(calc(18px * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(18px * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(18px * 1.3), 50%)), curve to calc(100% - calc(min(calc(18px * 1.3), 50%) * 0.204396)) calc(min(calc(18px * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(18px * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(18px * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(18px * 1.3), 50%) with 100% calc(min(calc(18px * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(18px * 1.3), 50%) * 0.73621), vline to calc(100% - min(calc(6px * 1.3), 50%)), curve to calc(100% - calc(min(calc(6px * 1.3), 50%) * 0.204396)) calc(100% - calc(min(calc(6px * 1.3), 50%) * 0.204396)) with 100% calc(100% - calc(min(calc(6px * 1.3), 50%) * 0.73621)) / 100% calc(100% - calc(min(calc(6px * 1.3), 50%) * 2 * 0.204396)), curve to calc(100% - min(calc(6px * 1.3), 50%)) 100% with calc(100% - calc(min(calc(6px * 1.3), 50%) * 2 * 0.204396)) 100% / calc(100% - calc(min(calc(6px * 1.3), 50%) * 0.73621)) 100%, hline to min(calc(18px * 1.3), 50%), curve to calc(min(calc(18px * 1.3), 50%) * 0.204396) calc(100% - calc(min(calc(18px * 1.3), 50%) * 0.204396)) with calc(min(calc(18px * 1.3), 50%) * 0.73621) 100% / calc(min(calc(18px * 1.3), 50%) * 2 * 0.204396) 100%, curve to 0 calc(100% - min(calc(18px * 1.3), 50%)) with 0 calc(100% - calc(min(calc(18px * 1.3), 50%) * 2 * 0.204396)) / 0 calc(100% - calc(min(calc(18px * 1.3), 50%) * 0.73621)), close) !important; }
+    .ak-typing { border-radius: calc(min(calc(18px * 1.3), 50%) * 0.69785) calc(min(calc(18px * 1.3), 50%) * 0.69785) calc(min(calc(18px * 1.3), 50%) * 0.69785) calc(min(calc(6px * 1.3), 50%) * 0.69785) !important; clip-path: shape(from 0 min(calc(18px * 1.3), 50%), curve to calc(min(calc(18px * 1.3), 50%) * 0.204396) calc(min(calc(18px * 1.3), 50%) * 0.204396) with 0 calc(min(calc(18px * 1.3), 50%) * 0.73621) / 0 calc(min(calc(18px * 1.3), 50%) * 2 * 0.204396), curve to min(calc(18px * 1.3), 50%) 0 with calc(min(calc(18px * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(18px * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(18px * 1.3), 50%)), curve to calc(100% - calc(min(calc(18px * 1.3), 50%) * 0.204396)) calc(min(calc(18px * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(18px * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(18px * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(18px * 1.3), 50%) with 100% calc(min(calc(18px * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(18px * 1.3), 50%) * 0.73621), vline to calc(100% - min(calc(18px * 1.3), 50%)), curve to calc(100% - calc(min(calc(18px * 1.3), 50%) * 0.204396)) calc(100% - calc(min(calc(18px * 1.3), 50%) * 0.204396)) with 100% calc(100% - calc(min(calc(18px * 1.3), 50%) * 0.73621)) / 100% calc(100% - calc(min(calc(18px * 1.3), 50%) * 2 * 0.204396)), curve to calc(100% - min(calc(18px * 1.3), 50%)) 100% with calc(100% - calc(min(calc(18px * 1.3), 50%) * 2 * 0.204396)) 100% / calc(100% - calc(min(calc(18px * 1.3), 50%) * 0.73621)) 100%, hline to min(calc(6px * 1.3), 50%), curve to calc(min(calc(6px * 1.3), 50%) * 0.204396) calc(100% - calc(min(calc(6px * 1.3), 50%) * 0.204396)) with calc(min(calc(6px * 1.3), 50%) * 0.73621) 100% / calc(min(calc(6px * 1.3), 50%) * 2 * 0.204396) 100%, curve to 0 calc(100% - min(calc(6px * 1.3), 50%)) with 0 calc(100% - calc(min(calc(6px * 1.3), 50%) * 2 * 0.204396)) / 0 calc(100% - calc(min(calc(6px * 1.3), 50%) * 0.73621)), close) !important; }
+    .ak-a { border-radius: calc(min(calc(6px * 1.3), 50%) * 0.69785) calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.69785) calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.69785) calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.69785) !important; clip-path: shape(from 0 min(calc(6px * 1.3), 50%), curve to calc(min(calc(6px * 1.3), 50%) * 0.204396) calc(min(calc(6px * 1.3), 50%) * 0.204396) with 0 calc(min(calc(6px * 1.3), 50%) * 0.73621) / 0 calc(min(calc(6px * 1.3), 50%) * 2 * 0.204396), curve to min(calc(6px * 1.3), 50%) 0 with calc(min(calc(6px * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(6px * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(var(--r-lg) * 1.3), 50%)), curve to calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.204396)) calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(var(--r-lg) * 1.3), 50%) with 100% calc(min(calc(var(--r-lg) * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.73621), vline to calc(100% - min(calc(var(--r-lg) * 1.3), 50%)), curve to calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.204396)) calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.204396)) with 100% calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.73621)) / 100% calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 2 * 0.204396)), curve to calc(100% - min(calc(var(--r-lg) * 1.3), 50%)) 100% with calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 2 * 0.204396)) 100% / calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.73621)) 100%, hline to min(calc(var(--r-lg) * 1.3), 50%), curve to calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.204396) calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.204396)) with calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.73621) 100% / calc(min(calc(var(--r-lg) * 1.3), 50%) * 2 * 0.204396) 100%, curve to 0 calc(100% - min(calc(var(--r-lg) * 1.3), 50%)) with 0 calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 2 * 0.204396)) / 0 calc(100% - calc(min(calc(var(--r-lg) * 1.3), 50%) * 0.73621)), close) !important; }
+    @media (max-width: 767.98px) {
+      .er-sheet { border-radius: calc(min(calc(16px * 1.3), 50%) * 0.69785) calc(min(calc(16px * 1.3), 50%) * 0.69785) 0px 0px !important; clip-path: shape(from 0 min(calc(16px * 1.3), 50%), curve to calc(min(calc(16px * 1.3), 50%) * 0.204396) calc(min(calc(16px * 1.3), 50%) * 0.204396) with 0 calc(min(calc(16px * 1.3), 50%) * 0.73621) / 0 calc(min(calc(16px * 1.3), 50%) * 2 * 0.204396), curve to min(calc(16px * 1.3), 50%) 0 with calc(min(calc(16px * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(16px * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(16px * 1.3), 50%)), curve to calc(100% - calc(min(calc(16px * 1.3), 50%) * 0.204396)) calc(min(calc(16px * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(16px * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(16px * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(16px * 1.3), 50%) with 100% calc(min(calc(16px * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(16px * 1.3), 50%) * 0.73621), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to 0px, curve to calc(0px * 0.204396) calc(100% - calc(0px * 0.204396)) with calc(0px * 0.73621) 100% / calc(0px * 2 * 0.204396) 100%, curve to 0 calc(100% - 0px) with 0 calc(100% - calc(0px * 2 * 0.204396)) / 0 calc(100% - calc(0px * 0.73621)), close) !important; }
+      .orc-sheet { border-radius: calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.69785) calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.69785) 0px 0px !important; clip-path: shape(from 0 min(calc(var(--r-xl) * 1.3), 50%), curve to calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.204396) calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.204396) with 0 calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.73621) / 0 calc(min(calc(var(--r-xl) * 1.3), 50%) * 2 * 0.204396), curve to min(calc(var(--r-xl) * 1.3), 50%) 0 with calc(min(calc(var(--r-xl) * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(var(--r-xl) * 1.3), 50%)), curve to calc(100% - calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.204396)) calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(var(--r-xl) * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(var(--r-xl) * 1.3), 50%) with 100% calc(min(calc(var(--r-xl) * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(var(--r-xl) * 1.3), 50%) * 0.73621), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to 0px, curve to calc(0px * 0.204396) calc(100% - calc(0px * 0.204396)) with calc(0px * 0.73621) 100% / calc(0px * 2 * 0.204396) 100%, curve to 0 calc(100% - 0px) with 0 calc(100% - calc(0px * 2 * 0.204396)) / 0 calc(100% - calc(0px * 0.73621)), close) !important; }
+    }
+  }
+}
