@@ -204,6 +204,14 @@ async function scanTabs(page) {
   for (const tab of TABS) {
     await page.click("#mcT-" + tab);
     await page.waitForTimeout(120);
+    for (let n = 0; n < 60; n++) {
+      const unnamed = await page.evaluate(() => {
+        const v = document.querySelector(".mc-view:not([inert])");
+        return [...v.querySelectorAll(".mc-mod")].filter((m) => m.offsetParent !== null && m.querySelectorAll(".mc-body > :not(.mc-note)").length > 0 && ((m.querySelector(".mc-src") || {}).textContent || "").trim() === "").length;
+      });
+      if (!unnamed) break;
+      await page.waitForTimeout(50);
+    }
     const r = await page.evaluate(() => {
       const v = document.querySelector(".mc-view:not([inert])");
       return {
