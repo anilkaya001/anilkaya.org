@@ -84,9 +84,12 @@ const held = (dossier) => codes(R.heldTags(dossier));
   const cases = [
     ["event-priced", m, [["events.sessions", { v: 5 }]], true, "five sessions is the line"],
     ["event-priced", m, [["events.sessions", { v: 6 }]], false, "six sessions is past it"],
-    ["event-priced", m, [["events.impliedMove", { v: 0.052 }]], false, "implied equal to the median past move is not above it"],
-    ["event-priced", m, [["events.impliedMove", { v: 0.0521 }]], true, "a hair above"],
-    ["event-priced", m, [["events.impliedMove", { grade: 1 }]], false, "a grade-1 implied move cannot hold a tag"],
+    ["event-priced", m, [["earnings.next.priced", { v: 0.052 }]], false, "implied equal to the median past move is not above it"],
+    ["event-priced", m, [["earnings.next.priced", { v: 0.0521 }]], true, "a hair above"],
+    ["event-priced", m, [["earnings.next.priced", { grade: 1 }]], false, "a grade-1 implied move cannot hold a tag"],
+    ["event-priced", m, [["earnings.next.priced", { v: null }], ["events.impliedMove", { v: 0.2 }]], false, "LIKE WITH LIKE: with no one-day move priced for the report itself the tag is not held, however large the move to the weekly expiry"],
+    ["event-priced", m, [["earnings.next.priced", { v: 0.04 }], ["events.impliedMove", { v: 0.2 }]], false, "and the weekly move never stands in for the report's own"],
+    ["event-priced", m, [["events.impliedMove", { v: 0.001 }]], true, "nor does a small weekly move take the tag away"],
     ["event-priced", m, [["earnings.react.medianMove", { grade: 1 }]], false, "nor a grade-1 history"],
     ["event-near", m, [["events.sessions", { v: 10 }]], true, "ten sessions is the line"],
     ["event-near", m, [["events.sessions", { v: 11 }]], false, "eleven is past it"],
@@ -194,7 +197,7 @@ const held = (dossier) => codes(R.heldTags(dossier));
     eq(labelled.find((f) => f.k === "engine.iv.pct.30"), undefined, "P1-41: the dossier a card builds carries no iv.pct.30");
     eq(R.forReading(withFacts(BASES.momentum, [["options.engine.iv.rank.1y", { v: 0.6, unit: "fraction" }]])).packets.options.facts.find((f) => f.k === "engine.iv.rank.1y")?.label, "Implied volatility rank over one year", "and the rank is labelled a rank under its own id");
     eq(Object.hasOwn(R.ENGINE_LABELS, "iv.pct.30"), false, "and the retired id has no label left");
-    eq(R.READING_VERSION, 3, "the reading version moved with the wording (the data source is named the feed, never by its trade), so stored readings regenerate on their next read");
+    eq(R.READING_VERSION, 4, "the reading version moved with the event rule (the report's own one-day priced move, not the move to the weekly expiry), so stored readings regenerate on their next read");
   }
   const dead = clone(BASES.momentum);
   dead.packets.events.status = "withheld";
@@ -299,12 +302,12 @@ const GOOD = {
   identity: { text: "Example Technologies Inc sells subscription software and cloud infrastructure to mid-sized enterprises, with revenue mostly from recurring contracts.", cites: ["identity.name", "identity.description"] },
   now: { text: "The last price is $127.40, +1.27% from the previous close, with RSI at 72.0 of 100 and the close +9.40% against its 50-day average. Net option premium today is +$9.40M and the next earnings report is dated 2026-10-07, 4 sessions after the last close.", cites: ["price.last", "price.change", "price.rsi", "price.sma50", "flow.strip.net", "events.next", "events.sessions"] },
   drivers: [
-    { text: "Earnings are close: the report is 4 sessions away and the move priced for it, 7.00%, is above the 5.20% median move after past reports.", cites: ["events.sessions", "events.impliedMove", "earnings.react.medianMove"] },
+    { text: "Earnings are close: the report is 4 sessions away and the move priced for it, 7.00%, is above the 5.20% median move after past reports.", cites: ["events.sessions", "earnings.next.priced", "earnings.react.medianMove"] },
     { text: "News flow is heavy: 8 headlines in the last 24 hours, 2 of them marked major by the feed, and Reuters reports that the company lifts guidance.", cites: ["news.count24h", "news.major24h", "news.h1"] },
     { text: "Dealers are pinned near a level: the implied dealer state is pinned" + clause + ", with the gamma flip at $124.00.", cites: ["options.state", "options.engine.level.flip"] },
     { text: "Option flow leans to calls: bullish against bearish premium is +0.62.", cites: ["flow.strip.lean"] },
   ],
-  tensions: [{ text: "Dealers pin price near a level" + clause + ", while the move priced for the report, 7.00%, is above the median past move, 5.20%.", cites: ["options.state", "events.impliedMove", "earnings.react.medianMove"] }],
+  tensions: [{ text: "Dealers pin price near a level" + clause + ", while the move priced for the report, 7.00%, is above the median past move, 5.20%.", cites: ["options.state", "earnings.next.priced", "earnings.react.medianMove"] }],
   unknown: [{ text: "Several options items are withheld, so only what is shown is known about options structure.", missing: ["options"] }],
   tags: ["event-priced", "trend-extended-up", "flow-led-calls"],
   watch: [{ text: "Below the gamma flip at $124.00, dealers are net short gamma" + clause + ".", cites: ["options.engine.level.flip"] }],
@@ -358,11 +361,11 @@ const hasWhy = (r, section, code) => r.refused.some((x) => x.section === section
 {
   const invented = vet(patch({ now: { text: "The last price is $127.40, up 14.5% in a week, with the next earnings report dated 2026-10-07.", cites: ["price.last", "events.next"] } }));
   ok(!invented.ok && hasWhy(invented, "now", "invented") && /14\.5/.test(invented.refused.find((x) => x.why === "invented").detail), "AN INVENTED NUMBER in now: refused as invented, naming 14.5, and now being dropped refuses the reply");
-  const arith = vet(patch({ drivers: [{ text: "Premium of 7.00% less the past 5.20% leaves 1.80% of extra move priced.", cites: ["events.impliedMove", "earnings.react.medianMove"] }, ...GOOD.drivers.slice(1)] }));
+  const arith = vet(patch({ drivers: [{ text: "Premium of 7.00% less the past 5.20% leaves 1.80% of extra move priced.", cites: ["earnings.next.priced", "earnings.react.medianMove"] }, ...GOOD.drivers.slice(1)] }));
   ok(arith.ok && hasWhy(arith, "drivers.0", "invented") && arith.sections.drivers.length === 3, "A DIFFERENCE OF TWO CITED FIGURES is an invented figure: that driver is dropped, the others stand");
   const wordnum = vet(patch({ drivers: [{ text: "Seven brokers raised estimates after the report.", cites: ["news.h1"] }, ...GOOD.drivers.slice(1)] }));
   ok(hasWhy(wordnum, "drivers.0", "invented"), "a number written in words that no cited fact states is refused");
-  const dateOnly = vet(patch({ watch: [{ text: "The report is dated 2026-10-07 and options price 7.00% for it.", cites: ["events.next", "events.impliedMove"] }] }));
+  const dateOnly = vet(patch({ watch: [{ text: "The report is dated 2026-10-07 and options price 7.00% for it.", cites: ["events.next", "earnings.next.priced"] }] }));
   ok(dateOnly.ok && !hasWhy(dateOnly, "watch.0", "invented"), "figures written exactly as printed pass");
   const uncited = vet(patch({ drivers: [{ text: "Earnings are close and the move priced for it is 7.00%.", cites: ["events.sessions"] }, ...GOOD.drivers.slice(1)] }));
   ok(hasWhy(uncited, "drivers.0", "invented"), "A FIGURE PRINTED ONLY IN A FACT THE SENTENCE DOES NOT CITE is refused: the cite has to carry it");
@@ -419,7 +422,7 @@ const hasWhy = (r, section, code) => r.refused.some((x) => x.section === section
     ["'s about to", "The stock\u2019s about to test the flip at $124.00" + clause + "."],
     ["imminent", "A test of the gamma flip at $124.00 is imminent" + clause + "."],
   ]) {
-    const cites = ["events.next", "events.impliedMove", "options.engine.level.flip", "options.engine.level.callWall", "analysts.target.median"].filter((id) => MP.shown.has(id));
+    const cites = ["events.next", "earnings.next.priced", "options.engine.level.flip", "options.engine.level.callWall", "analysts.target.median"].filter((id) => MP.shown.has(id));
     const r = vet(patch({ drivers: [{ text, cites: cites.slice(0, 6) }, ...GOOD.drivers.slice(1)] }));
     ok(hasWhy(r, "drivers.0", "forecast") || hasWhy(r, "drivers.0", "invented"), "A FORECAST WORD (" + word + ") is refused: " + JSON.stringify(why(r)));
     if (/'ll|won|shall|unlikely|due for|about to|imminent/.test(word)) ok(hasWhy(r, "drivers.0", "forecast"), "and for the contraction and the later additions it is refused as a forecast, not by luck as something else (" + word + "): " + JSON.stringify(why(r)));

@@ -1518,8 +1518,14 @@
 
   const moneyPx = (v) => F.money(v, true);
 
+  const curveOf = (e) => {
+    const FQ = window.FlowsQuant;
+    return e && e.smile && FQ && typeof FQ.smileGate === "function" ? FQ.smileGate(e.smile) : { state: "none", sound: false, why: "The curve check did not load." };
+  };
+  const drawable = (e) => { const g = curveOf(e); return g.sound || g.state === "flat"; };
+
   function worldsExpiry(eng, lead) {
-    const ex = Array.isArray(eng.expiries) ? eng.expiries.filter((e) => e && e.smile && e.forward) : [];
+    const ex = Array.isArray(eng.expiries) ? eng.expiries.filter((e) => e && e.smile && e.forward && drawable(e)) : [];
     if (!ex.length) return { list: ex, pick: -1 };
     let pick = lead ? ex.findIndex((e) => e.expiry === lead.expiry) : -1;
     if (pick < 0) {
@@ -1578,7 +1584,7 @@
     }
     const { list, pick } = worldsExpiry(eng, lead);
     if (pick < 0) {
-      const st = ST("unavailable", "The engine block carries no fitted expiry to draw a density from.");
+      const st = ST("unavailable", "No expiry on this card has a curve that passed its checks.");
       mod({ id: "m-worlds", title, span: [12, 8], st, body: [UI.silent(st, title, 260)], index: 2, info: () => ({ title, state: st.state, lead: st.reason }) });
       return;
     }
@@ -1599,7 +1605,7 @@
         return {
           title: "Two worlds", asOf: eng.asOf || null,
           lead: "The market's price of the future against the future this name's own history implies, on one price axis at the " + e.expiry + " expiry (" + e.dte + " days, " + e.sessions + " sessions).",
-          facts: [["Implied (Q)", "the risk-neutral density of the fitted " + (e.smile.method || "smile").toUpperCase() + " smile, forward " + F.px(e.forward.F)],
+          facts: [["Implied (Q)", (e.smile.method === "flat" ? "a lognormal density at the one volatility published for this expiry" : "the risk-neutral density of the fitted " + (e.smile.method || "smile").toUpperCase() + " smile") + ", forward " + F.px(e.forward.F)],
             ["Real world (P)", eng.pLaw ? "the engine's " + (eng.pLaw.model || "real-world").toUpperCase() + " law at " + e.sessions + " sessions, drift-neutral to the forward" : null],
             ["Implied 68% range", d.qBand ? F.px(d.qBand[0]) + " – " + F.px(d.qBand[1]) : null], ["Real-world 68% range", d.pBand ? F.px(d.pBand[0]) + " – " + F.px(d.pBand[1]) : null],
             ["Smile fit", e.smile ? "RMSE " + fx(e.smile.rmseIvPts, 3) + " vol pts" + SEP + e.smile.n + " strikes" : null], ["Law grade", eng.pLaw ? String(eng.pLaw.grade) + " of 3" : null],
@@ -1854,10 +1860,9 @@
     }
     const P = (card.panels || {}).path;
     if (!P || P.status !== "ok" || !Array.isArray(P.series)) return null;
-    const start = Date.parse(P.startedAt);
     const ser = P.series.filter((r) => Array.isArray(r));
-    const step = ser.length > 1 && num(P.minutes) ? P.minutes / ser.length : 5;
-    return { src: "card", times: ser.map((_, i) => (Number.isFinite(start) ? F.time(start + (i + 1) * step * 60000, false) : String(i + 1))), zone: Number.isFinite(start) ? " TRT" : "", d: ser.map((r) => num(r[0])), p: ser.map((r) => num(r[1])),
+    const ck = UI.tickerGlance.model.pathClock(P);
+    return { src: "card", times: ser.map((_, i) => { const t = ck.at(i, ser.length); return t !== null ? F.time(t, false) : i === 0 && ck.start !== null ? F.time(ck.start, false) : ""; }), zone: " TRT", d: ser.map((r) => num(r[0])), p: ser.map((r) => num(r[1])),
       centroid: num(P.centroid), dUnit: P.netDeltaUnit || null, pUnit: P.netPremiumUnit || null, panel: P };
   }
 
@@ -1903,7 +1908,7 @@
       }
       C.scrub(el, svg, { xs: L.d.map((_, i) => x(i)), top, bottom: H - bot, label,
         onMove: (i) => ({ dots: [num(L.d[i]) !== null ? { x: x(i), y: yD(L.d[i]), color: "--accent" } : null, hasP && num(L.p[i]) !== null ? { x: x(i), y: yP(L.p[i]), color: "--s-orange" } : null].filter(Boolean),
-          parts: [C.part(L.times[i] + L.zone, "k"), C.part("Δ", "k"), h("b", { "data-tone": tone(L.d[i]) }, F.num(L.d[i], true)), hasP ? C.part("Premium", "k") : null, hasP ? h("b", { "data-tone": tone(L.p[i]) }, F.money(L.p[i], true)) : null] }) });
+          parts: [C.part(L.times[i] ? L.times[i] + L.zone : "Step " + (i + 1) + " of " + L.d.length, "k"), C.part("Δ", "k"), h("b", { "data-tone": tone(L.d[i]) }, F.num(L.d[i], true)), hasP ? C.part("Premium", "k") : null, hasP ? h("b", { "data-tone": tone(L.p[i]) }, F.money(L.p[i], true)) : null] }) });
     });
     return { handle, legend: [keyOf("--accent", "ln", "Delta ±" + F.num(mD)), hasP ? keyOf("--s-orange", "ln", "Premium ±" + F.money(mP)) : null, num(L.centroid) !== null ? keyOf("--label-3", "ln", "Mean minute") : null] };
   }
@@ -2308,7 +2313,7 @@
     const ks = [];
     for (let i = -20; i <= 20; i++) ks.push(+Math.log1p(i * 0.0125).toFixed(5));
     if (eng && FQ && typeof FQ.sliceVolK === "function") {
-      const ex = eng.expiries.filter((e) => e.smile && e.forward);
+      const ex = eng.expiries.filter((e) => e.smile && e.forward && curveOf(e).sound);
       const pick = [];
       for (const want of [14, 45, 120]) { const c = ex.filter((e) => !pick.includes(e)).sort((a, b) => Math.abs(a.dte - want) - Math.abs(b.dte - want))[0]; if (c) pick.push(c); }
       pick.sort((a, b) => a.dte - b.dte);

@@ -806,7 +806,7 @@ export function buildEventsPacket(inp) {
   if (row && evGap < 2) {
     const g = gradeBySession(evGap);
     if (row.st === "gated") rec.fact("gated", "The board does not score this name", true, "bool", { grade: g, note: "names reporting inside the gate window are removed before scoring" });
-    rec.fact("impliedMove", "Move priced for the report (feed)", row.im, "fraction", { grade: g, silent: true });
+    rec.fact("impliedMove", "Move priced to the nearest weekly expiry (feed)", row.im, "fraction", { grade: g, silent: true });
     rec.fact("benchmarkMove", "Constant-volatility benchmark for the same span", row.ev, "fraction", { grade: g, silent: true });
     rec.fact("eventPremium", "Feed move over the benchmark", row.evp, "ratio", { grade: g, silent: true });
   }
@@ -914,6 +914,12 @@ export function buildEarningsPacket(inp) {
     const reason = E ? why(E.status === "unavailable" ? "unshaped" : "empty", E.reason || null)
       : cx === null && h.cardX ? why("behind", "card-x describes " + h.cardX.sessionDate) : miss(rec, inp, "earnings", "earnings route");
     rec.hold("react", reason);
+  }
+
+  const nxt = cx && isObj(cx.impliedNext) && isNum(cx.impliedNext.em) && cx.impliedNext.em > 0 ? cx.impliedNext : null;
+  if (nxt) {
+    rec.fact("next.priced", "Move the options price for the next report", nxt.em, "fraction", { grade: gradeBySession(behindBy(h.cardX.sessionDate, ctx.expected)),
+      note: "the report's own one-day move" + (isoDay(nxt.d) ? ", report dated " + nxt.d : ""), silent: true });
   }
 
   if (fin && arr(fin.eps).length) {

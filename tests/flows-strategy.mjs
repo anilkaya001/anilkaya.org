@@ -728,7 +728,7 @@ try {
     await go(`?t=AAA&expiry=${NEAR}&legs=AAA${NY}C00100000@1,AAA${NY}C00110000@-1`);
     for (const width of [320, 390, 768]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.waitForTimeout(200);
+      await page.waitForFunction((w) => window.innerWidth === w && document.documentElement.scrollWidth <= window.innerWidth + 1, width, { timeout: 8000 }).catch(() => {});
       const over = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       eq(over, false, `the strategy lab overflows nothing at ${width}px`);
       const tag = await page.evaluate(() => { const t = document.querySelector("#sgOddsM .ui-calib"), hd = t && t.parentElement.getBoundingClientRect(), b = t && t.getBoundingClientRect(); return t ? b.left >= hd.left - 1 && b.right <= hd.right + 1 && t.scrollWidth <= t.clientWidth + 1 : false; });

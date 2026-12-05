@@ -184,6 +184,8 @@
     const rows = lists.find((l) => l.length > 1) || [];
     return rows.slice().sort((a, b) => a.d - b.d);
   }
+  const NO_CLOCK = { start: null, end: null, exact: false, at: () => null };
+  const pathClock = (path) => { const q = window.FlowsQuant; return q && typeof q.pathClock === "function" ? q.pathClock(path) : NO_CLOCK; };
   function flowSeries(card, x) {
     const tp = x.tape && x.tape.prem && x.tape.prem.status === "ok" && Array.isArray(x.tape.prem.t) && x.tape.prem.t.length > 1 ? x.tape.prem : null;
     if (tp) {
@@ -192,17 +194,20 @@
     const path = okOf((card.panels || {}).path);
     if (path && Array.isArray(path.series)) {
       const ser = path.series.filter(Array.isArray);
-      const start = Date.parse(path.startedAt), step = ser.length > 1 && num(path.minutes) ? path.minutes / ser.length : 5;
-      return { p: ser.map((r) => num(r[1])), t0: Number.isFinite(start) ? F.time(start + step * 60000, false) : null, t1: Number.isFinite(start) ? F.time(start + ser.length * step * 60000) : null, net: num(path.netPremium), nd: num(path.netDelta) };
+      const ck = pathClock(path);
+      return { p: ser.map((r) => num(r[1])), t0: ck.start === null ? null : F.time(ck.start, false), t1: ck.end === null ? null : F.time(ck.end), net: num(path.netPremium), nd: num(path.netDelta) };
     }
     return null;
   }
 
   const quant = () => {
     const q = window.FlowsQuant;
-    return q && typeof q.sliceFromSummary === "function" && typeof q.sliceVolK === "function" && typeof q.skewMetrics === "function" ? q : null;
+    return q && typeof q.sliceFromSummary === "function" && typeof q.sliceVolK === "function" && typeof q.skewMetrics === "function" && typeof q.smileGate === "function" ? q : null;
   };
   const MSTATE = { svi: ["fit", "FITTED SVI"], "svi-repaired": ["repaired", "SVI, REPAIRED"], ssvi: ["fit", "FITTED SSVI"], mixture: ["fit", "FITTED MIXTURE"], flat: ["none", "NO FIT"] };
+  const QUOTE_SPAN = [0.4, 1.8];
+  const HELD = { bound: "FIT AT LIMIT", thin: "FEW QUOTES", loose: "LOOSE FIT", flat: "NO FIT", none: "NO FIT" };
+
   const dayMs = (d) => Date.parse(String(d).slice(0, 10) + "T12:00:00Z");
   const daysBetween = (a, b) => Math.round((dayMs(b) - dayMs(a)) / 86400000);
   function sessionsBetween(a, b) {
@@ -238,7 +243,9 @@
       const gj = gridDates.indexOf(d);
       const e = byDate.get(d) || null;
       const sm = e && e.smile && typeof e.smile === "object" ? e.smile : null;
-      const st = sm && MSTATE[sm.method] ? MSTATE[sm.method] : ["none", "NO FIT"];
+      const gate = sm && q ? q.smileGate(sm) : null;
+      const held = gate && !gate.sound ? HELD[gate.state] || HELD.none : null;
+      const st = held ? ["none", held] : sm && MSTATE[sm.method] ? MSTATE[sm.method] : ["none", "NO FIT"];
       const dte = e && num(e.dte) !== null ? e.dte : asOf ? daysBetween(asOf, d) : null;
       if (dte === null || dte <= 0) return;
       const sessions = e && num(e.sessions) !== null ? e.sessions : asOf ? sessionsBetween(asOf, d) : null;
@@ -250,7 +257,7 @@
         if (c >= 0) ivs.iv.forEach((r, ri) => { const v = num(r && r[c]), K = num(ivs.strike[ri] && ivs.strike[ri][c]); if (v !== null && v > 0 && K !== null) quotes.push([K, v]); });
       }
       rows.push({
-        j: rows.length, col: gj, expiry: d, dte, sessions, T, atm, F: e && e.forward ? num(e.forward.F) : null, method: sm ? sm.method : null, state: st[0], label: st[1],
+        j: rows.length, col: gj, expiry: d, dte, sessions, T, atm, F: e && e.forward ? num(e.forward.F) : null, method: sm ? sm.method : null, state: st[0], label: st[1], gate: gate ? gate.state : null, sound: !!(gate && gate.sound), held: st[0] === "none" ? st[1].toLowerCase() : null, heldWhy: gate && !gate.sound ? gate.why : null,
         slice: q && e && st[0] !== "none" ? q.sliceFromSummary(e) : null,
         sd: atm !== null && T !== null ? atm * Math.sqrt(T) : null,
         gamma: cells && gj >= 0 ? strikes.map((_, i) => num(cells[i] && cells[i][gj])) : null,
@@ -263,7 +270,11 @@
     const cap = mags.length ? mags[Math.min(mags.length - 1, Math.round(0.98 * (mags.length - 1)))] : null;
     return { rows, strikes, basis, cap, why, asOf, q, spot: spotOf(card || {}), levels: levelsOf(card || {}) };
   }
-  const defaultExpiry = (rows) => { const r = rows.find((x) => x.dte >= 7) || rows[rows.length - 1]; return r ? r.expiry : null; };
+  const defaultExpiry = (rows) => {
+    const q = quant();
+    const r = q && typeof q.openingExpiry === "function" ? q.openingExpiry(rows) : rows.find((x) => x.dte >= 7) || rows[rows.length - 1];
+    return r ? r.expiry : null;
+  };
   function skewOf(row, q) {
     if (!row || row.state === "none" || !row.slice || !q) return null;
     if (row.sk !== undefined) return row.sk;
@@ -496,10 +507,10 @@
 
     const score = num(card.score), conv = num(card.conviction);
     const chg = scoreChange(card);
-    out.push({ id: "signal", title: "Signal", sub: conv === null ? "no conviction" : "conviction " + conv + " of 100",
+    out.push({ id: "signal", title: "Signal", sub: conv === null ? (score === null ? "" : "no conviction") : "conviction " + conv,
       fig: score === null ? fig(DASH) : fig(F.signed(score), tone(score)), unit: score === null ? "" : "score" + (chg ? ", " + F.signed(chg.v) + " in " + plural(chg.gap, "session") : ""),
       rows: FAMS.map(([k, label, signed]) => { const v = famOf(card, k); return { k: label, v, signed, text: v === null ? DASH : F.num(v, signed) }; }),
-      foot: score === null ? "No score was published on this card." : "Volatility, quality unsigned", missing: score === null });
+      foot: score === null ? "Scored for board names only." : "Volatility, quality unsigned", missing: score === null });
 
     const cone = okOf(X.cone), vrp = okOf(X.vrp), skew = okOf(X.skew), sk = okOf(P.skewTerm);
     const iv30 = cone ? numOr(cone.iv30, pm.iv30) : num(pm.iv30);
@@ -537,7 +548,7 @@
     const both = evs.filter((r) => r.mv !== null && r.em !== null && r.em > 0).length;
     const rp = nx ? null : reportOf(card, E);
     const w = nx ? String(nx.when || "") : "";
-    out.push({ id: "earnings", title: "Earnings", sub: /post|after|amc|close/i.test(w) ? "after the close" : /pre|before|bmo|open/i.test(w) ? "before the open" : nx ? (nx.confirmed ? "confirmed" : "estimated") : "",
+    out.push({ id: "earnings", title: "Earnings", sub: /post|after|amc|close/i.test(w) ? "after close" : /pre|before|bmo|open/i.test(w) ? "before open" : nx ? (nx.confirmed ? "confirmed" : "estimated") : "",
       fig: nx ? fig(F.day(nx.d), "warn") : rp ? fig(rp.d ? F.day(rp.d) : rp.sessions + "d", "warn") : fig(DASH), unit: nx ? (num(nx.sessions) === null ? "" : "in " + plural(nx.sessions, "session")) : rp && rp.sessions !== null ? "in " + plural(rp.sessions, "session") : "", events: evs, next: em, bars: evs,
       foot: !nx ? (rp ? "Report " + (rp.d ? "date" : "timing") + " from the nightly screen; no report history on the card." : E ? "No upcoming report on the calendar." : card && (card.depth === "fund" || card.depth === "index") ? "Not applicable to " + (card.depth === "index" ? "an index" : "a fund") + ": it has no earnings." : "Not on the card: no report history for this name.") : "Priced " + (em === null ? DASH : "±" + F.pct(em, 1)) + MID + "realised " + (E && num(E.medianAbsMove) !== null ? "±" + F.pct(E.medianAbsMove, 1) : DASH) + MID + (both ? beat + " of " + both + " beat it" : DASH + " beat it"),
       missing: !nx && !rp, parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both } });
@@ -565,6 +576,7 @@
   const poly = (pts) => pts.map((p) => f1(p[0]) + "," + f1(p[1])).join(" ");
   const path = (pts) => "M" + pts.map((p) => f1(p[0]) + "," + f1(p[1])).join("L");
   const cls = (n) => ({ class: n });
+  const MARK_STEP = 24, MARK_CLEAR = 6;
   const MARK_TONE = { 1: "ftg-mk-1", 2: "ftg-mk-2", 3: "ftg-mk-3", 4: "ftg-mk-4" };
 
   function emit(id, source) {
@@ -609,11 +621,13 @@
     }
     if (L.p && !L.rail) s("text", { x: XR - 4, y: clamp(L.p.lo[L.p.lo.length - 1][1] + 14, top + 10, plotB - 4), "text-anchor": "end", class: "ftg-tx ftg-p-tx", text: "P ±" + F.pct(m.pEnd, 1) }, cone);
 
+    let evLeft = false;
     if (m.event) {
       const ex = xf(m.event.h);
       const ev = layer("event");
       s("line", { x1: ex, x2: ex, y1: top + 16, y2: plotB, class: "ftg-ev" }, ev);
       const right = ex - XT > 210 || XR - (ex + 16) < 200;
+      evLeft = right && !L.phone;
       const ax = right ? ex - 8 : ex + 16, anchor = right ? "end" : "start";
       if (L.phone) s("text", { x: clamp(ex, XL + 16, XR - 16), y: plotB + 14, "text-anchor": "middle", class: "ftg-tx ftg-ev-tx", text: F.day(m.event.d) }, ev);
       else {
@@ -716,7 +730,8 @@
         const at = layerName && anchor[layerName] ? anchor[layerName]() : null;
         if (!at || at[1] === undefined) continue;
         const j = seen[layerName] = (seen[layerName] || 0) + 1;
-        const x = at[0] - (j - 1) * 24, yy = at[1];
+        const away = layerName === "event" && evLeft;
+        const x = away ? at[0] + MARK_CLEAR + (j - 1) * MARK_STEP : at[0] - (j - 1) * MARK_STEP, yy = at[1];
         const g = s("g", { class: "ftg-mk " + MARK_TONE[c.id], "data-layer": "mark", "data-mark": c.id, tabindex: 0, role: "img", "aria-label": "Claim " + c.id + " rests on this part of the chart" }, svg);
         s("circle", { cx: x, cy: yy, r: 22, class: "ftg-mk-hit" }, g);
         s("circle", { cx: x, cy: yy, r: 17, class: "ftg-mk-halo" }, g);
@@ -745,7 +760,10 @@
     const vs = pts.map((p) => p[1]).filter((v) => v !== null);
     if (!vs.length) {
       const c = row.atm;
-      return { pts, sk, lo: c === null ? null : Math.max(0, Math.floor((c - 0.08) / 0.05) * 0.05), hi: c === null ? null : Math.ceil((c + 0.08) / 0.05) * 0.05 };
+      const qv = row.quotes.filter((p) => p[0] >= m.y0 && p[0] <= m.y1 && (c === null || (p[1] >= c * QUOTE_SPAN[0] && p[1] <= c * QUOTE_SPAN[1]))).map((p) => p[1]);
+      if (c === null && !qv.length) return { pts, sk, lo: null, hi: null };
+      const a = Math.min(...qv, c === null ? Infinity : c - 0.08), b = Math.max(...qv, c === null ? -Infinity : c + 0.08);
+      return { pts, sk, lo: Math.max(0, Math.floor(a / 0.05) * 0.05), hi: Math.max(Math.ceil(b / 0.05) * 0.05, Math.floor(a / 0.05) * 0.05 + 0.1) };
     }
     const base = row.atm !== null ? row.atm : vs.slice().sort((a, b) => a - b)[Math.floor(vs.length / 2)];
     let lo = Math.min(...vs), hi = Math.max(...vs);
@@ -808,7 +826,7 @@
     const out = { cx, far, up: null, dn: null };
     s("line", { x1: cx, x2: cx, y1: top, y2: plotB, class: "ftg-xc" }, G.cur);
     s("text", { x: (R.g0 + R.g1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: (R.gW >= 120 ? "Gamma by strike" : "Gamma") + MID + F.day(row.expiry) }, G.rail);
-    s("text", { x: (R.s0 + R.s1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: "Smile" + MID + F.day(row.expiry) }, G.rail);
+    s("text", { x: (R.s0 + R.s1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) }, G.rail);
     if (row.sd !== null && S !== null) {
       const up = S * Math.exp(row.sd), dn = S * Math.exp(-row.sd);
       out.up = up; out.dn = dn;
@@ -850,7 +868,7 @@
     }
     const dm = domainOf(row, q, m);
     const mid = (R.s0 + R.s1) / 2;
-    if (dm.lo === null || (!dm.pts.some((p) => p[1] !== null) && row.atm === null)) {
+    if (dm.lo === null) {
       textLines(G.rail, mid, (top + plotB) / 2, xp.why.smile || "No smile at this expiry", R.sW - 8, "ftg-tx ftg-cap");
     } else {
       const sx = (v) => clamp(R.s0 + 6 + (v - dm.lo) / (dm.hi - dm.lo) * (R.sW - 12), R.s0, R.s1);
@@ -864,11 +882,11 @@
       const run = dm.pts.filter((p) => p[1] !== null);
       if (run.length > 1) s("polyline", { points: poly(run.map((p) => [sx(p[1]), y(p[0])])), class: "ftg-sm" }, G.rail);
       else if (row.atm !== null) {
-        const ax = sx(row.atm), head = "ATM " + F.pct(row.atm, 1), flat = row.state === "none" && row.method === "flat";
+        const ax = sx(row.atm), head = "ATM " + F.pct(row.atm, 1), tag = row.state === "none" ? row.held : null;
         s("line", { x1: ax, x2: ax, y1: top, y2: plotB, class: "ftg-nf" }, G.rail);
-        const roomR = R.s1 - ax - 4, roomL = ax - R.s0 - 4;
-        const one = flat ? head + ", no fit" : head;
-        const lines = Math.max(roomR, roomL) >= textW(one) ? [one] : flat ? [head, "no fit"] : [head];
+        const roomR = R.s1 - ax - 4, roomL = ax - R.s0 - 4, room = Math.max(roomR, roomL);
+        const one = tag ? head + ", " + tag : head;
+        const lines = room >= textW(one) ? [one] : tag && room >= Math.max(textW(head), textW(tag)) ? [head, tag] : [head];
         const wd = Math.max(...lines.map(textW));
         const start = roomR >= wd || (roomL < wd && roomR >= roomL);
         const tx = start ? Math.min(ax + 4, R.s1 - wd) : Math.max(ax - 4, R.s0 + wd);
@@ -909,7 +927,7 @@
     const out = ["Strike rail for the " + F.day(row.expiry) + " expiry, " + row.dte + " days, " + row.label.toLowerCase() + "."];
     if (row.sd !== null && m.S !== null) out.push("The priced one-sigma range is " + F.px(m.S * Math.exp(-row.sd)) + " to " + F.px(m.S * Math.exp(row.sd)) + ".");
     if (sk) out.push("The 25-delta put sits at " + F.px(sk.Kp) + " at " + F.pct(sk.ivp, 1) + " and the call at " + F.px(sk.Kc) + " at " + F.pct(sk.ivc, 1) + ", risk reversal (put minus call) " + volPts(sk.rr) + " vol points.");
-    else out.push(row.state === "none" ? "No fitted smile: the engine published an at-the-money level" + (row.atm !== null ? " of " + F.pct(row.atm, 1) : "") + " only." : xp.why.smile || "");
+    else out.push(row.state === "none" ? (row.heldWhy || "No curve was fitted at this expiry.") + (row.atm !== null ? " At-the-money level " + F.pct(row.atm, 1) + "." : "") : xp.why.smile || "");
     out.push(row.gamma ? "Dealer gamma by strike for this expiry is drawn beside it " + DEALER_CLAUSE + "." : "Gamma by strike: " + (xp.why.gamma || "none for this expiry") + ".");
     return out.join(" ");
   }
@@ -947,7 +965,7 @@
     if (S !== null) s("line", { x1: X(S), x2: X(S), y1: 14, y2: gh - 14, class: "ftg-spotline" }, gv);
     const sh = o.sh || 118, ST = o.titles === false ? 8 : 18, SB = sh - 16;
     const sv = s("svg", { class: "ftg-msvg", viewBox: "0 0 " + W + " " + sh, width: "100%", height: sh, role: "img", "aria-label": "Volatility smile for the " + F.day(row.expiry) + " expiry" });
-    if (o.titles !== false) s("text", { x: PL, y: 10, class: "ftg-tx ftg-cap", text: "Smile" + MID + F.day(row.expiry) }, sv);
+    if (o.titles !== false) s("text", { x: PL, y: 10, class: "ftg-tx ftg-cap", text: (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) + (row.state === "none" && row.held ? MID + row.held : "") }, sv);
     const dm = domainOf(row, q, m);
     if (dm.lo === null) s("text", { x: W / 2, y: sh / 2, "text-anchor": "middle", class: "ftg-tx ftg-cap", text: xp.why.smile || "No smile at this expiry" }, sv);
     else {
@@ -1093,6 +1111,8 @@
 
   function fitCard(el) {
     el.removeAttribute("data-fit");
+    const sub = el.querySelector(".ftg-sub");
+    if (sub) { sub.hidden = false; sub.hidden = sub.clientWidth > 0 && sub.scrollWidth > sub.clientWidth + 1; }
     const fams = [...el.querySelectorAll(".ftg-fam")];
     for (const f of fams) f.hidden = false;
     const over = () => el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 1;
@@ -1360,6 +1380,6 @@
     };
   }
 
-  const glance = Object.freeze({ mount, model: Object.assign(model, { layout, cluster, cards, readout, describe, claims: claimsOf, evidence, evidenceOf: (layer) => EVIDENCE[layer] || null, stepsFor, expiries: expiryModel, defaultExpiry, skew: skewOf, smileAt, railReading, miniRail, quant }) });
+  const glance = Object.freeze({ mount, model: Object.assign(model, { layout, cluster, cards, readout, describe, claims: claimsOf, evidence, evidenceOf: (layer) => EVIDENCE[layer] || null, stepsFor, expiries: expiryModel, defaultExpiry, skew: skewOf, smileAt, railReading, miniRail, quant, pathClock }) });
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { tickerGlance: glance }));
 })();

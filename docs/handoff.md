@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-05, with release 2.7.0.
+Last written: 2026-12-05, with release 2.8.0.
 
 ## The owner's direction, 2026-12-05
 
@@ -22,6 +22,7 @@ These replace anything older that disagrees with them.
 
 | Release | What a reader gets |
 |---|---|
+| 2.8.0 | The gate, on every name's page. A fitted curve is drawn only when its fit is sound; where it is not, the page draws the quotes and the at-the-money level and names the reason on the expiry's chip (FIT AT LIMIT, FEW QUOTES, LOOSE FIT, NO FIT). A page opens on the nearest sound curve from 7 to 60 days out. The flow card and the flow path print the time of the first print and no invented end. The reading calls a report priced only on the report's own one-day move. Claim markers no longer sit on the report label, and the six cards under the chart clip no word. |
 | 2.7.0 | Winter, in the owner's design: snow falls in depth, settles on the top edge and corners of every panel and along the bottom of the window, large crystals turn as they fall, gusts blow snow off the ledges and the settled snow glints. A Snow switch sits beside the brand in the sidebar foot. `FLOWS_SNOW = "on"` in `wrangler.toml`; set it to anything else when the season is over. |
 | 2.6.0 | For the owner's design: the freshness pill, Search and Ask share one height and corner; the strip beside the sidebar fades in; the ground is cold. For everyone: the flow network waits for sectors and no longer slides nodes into place after a refresh. The wires product is off (`FF_MODE = "off"`, `FF_NIGHTLY` off): its pages are the unknown-page 404 and no page carries its mark or panel. |
 | 2.5.0 | Flows design 2 for the owner: `FLOWS_DESIGN = "owner"` in `wrangler.toml`. A member keeps the current design. |
@@ -35,9 +36,9 @@ Each line is its own pull request and its own release, so something reaches prod
 | # | Work | State |
 |---|---|---|
 | 1 | The winter scene of design 2. | Shipped as release 2.7.0. |
-| 2 | Deletions: the Unusual page, its scripts, sheet, route and suites; the Glossary; the wires pages, scripts, routes, tables' readers and suites. `/flows/unusual/` redirects to the network. | Not started. Cuts about 45 minutes of suite time from every CI run. |
-| 3 | A faster path to production: suites run two at a time inside a shard, the slowest suites split, the browser and the dry-run emit cached, one command that waits for green, merges, deploys and verifies. Target: under 8 minutes from push to green. | Measured: the last full run took 19 minutes, the longest shard 1,133 s. |
-| 4 | Fire & Forget as the per-asset pipeline and gate: a standard record with fixed sections, a gate with named checks, the same code path for every name, a refill on demand when a record is thin or old, one plain state line per page. | Design in `docs/programme-2026-12.md`. |
+| 2 | Deletions: the Unusual page, its scripts, sheet, route and suites; the Glossary; the wires pages, scripts, routes, tables' readers and suites. `/flows/unusual/` redirects to the network. | Next. The two wires suites that plant builds take 400 s and 366 s and now set the length of their shards. |
+| 3 | A faster path to production. | Step one is on main: a shard runs its suites in two lanes (`node run.mjs --jobs 2`; workerd and timing suites still run alone). Push to green fell from about 19 minutes to 11 minutes 16 seconds; the longest shard is 10 minutes 46 seconds, set by one suite of 540 s (`flows-moves-render`). Left: split the suites over 300 s (`flows-moves-render`, `flows-market-onescreen`), delete the wires suites (row 2), repin, then try three lanes. Target: under 8 minutes. |
+| 4 | Fire & Forget as the per-asset pipeline and gate. | Step one is release 2.8.0: `shared/flows-gate.js` and the page that reads it. Next, in the nightly, so the stored record itself is standard: (a) the fit ladder falls to the next shape when SVI runs to a limit, and the forward is checked against the quotes before any fit (a kinked V at the money is the mark of a forward that does not match its quotes); (b) the engine grades no structure on a curve the gate fails; (c) every name gets a score, a company name (from the feed's stock-info operation; the screener's name field is empty on the wire) and `endedAt` on its flow path; (d) one record state per name, published with the card. |
 | 5 | The feed in full: every operation in the specification held against what the nightly and the live passes read, a deep record for every name every night, the unused categories. | Audit not started. |
 | 6 | Relations on production data. | Not started. |
 | 7 | Site speed: the performance lab registered, every page measured, the top costs removed. | Lab built on `claude/wip/perf`. |
