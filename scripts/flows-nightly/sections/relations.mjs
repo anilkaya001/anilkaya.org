@@ -30,6 +30,8 @@ export async function runRelationsStage(ctx) {
       fetchBars: DRY_RUN || typeof closeBars !== "function" ? null : async (ticker) => (Date.now() > deadline ? null : closeBars(ticker)),
       pool: runPooled, width: poolWidth(2).width, cap: CALL_COST.relations, stop: () => Date.now() > deadline,
     });
+    const basis = (built.payload && built.payload.basis) || {}, reads = basis.reads || {};
+    stages.detail({ names: num(basis.names, 0), groups: num(basis.groups, 0), read: num(reads.read, 0), left: num(reads.left, 0) });
     (built.state === "published" ? console.log : console.warn)(built.line);
   }, (error) => {
     console.warn(`  relations: ${error.message} — the stored row stands`);

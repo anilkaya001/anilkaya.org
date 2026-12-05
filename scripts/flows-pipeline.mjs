@@ -309,11 +309,11 @@ async function main() {
       await runPmNames(ctx);
     };
     await runFocus(ctx);
-    await runRelationsStage(ctx);
     await runPositioning(ctx);
     await runOraclePrep(ctx);
     await runCompute(ctx);
     await runEventRisk(ctx);
+    await runRelationsStage(ctx);
     await runOraclePublish(ctx);
     await runPmSectors(ctx);
     await runVoldeskStage(ctx);

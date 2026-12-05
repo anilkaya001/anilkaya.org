@@ -1125,10 +1125,7 @@
       if (host && UI.defer) {
         UI.defer(group, { when: "visible", el: host, label: "The " + group + " view" }).then(() => {
           const api = group === "relations" ? window.FlowsUI.relations.mount(host, { universe, daily: true }) : window.FlowsUI.skyline.mount(host, universe, null);
-          if (group === "relations" && api) {
-            ALERTS.sub((a, st) => api.take(a, st));
-            optional("/api/flows/relations", true).then((p) => (p && p.__unreadable ? api.daily(null, { state: "unavailable", reason: p.__reason }) : api.daily(p)));
-          }
+          if (group === "relations" && api) ALERTS.sub((a, st) => api.take(a, st));
         });
       }
     }
