@@ -34,6 +34,12 @@ const EMIT = Object.fromEntries(KEYS.map((k) => [k, emitRead(dir, k)]));
   ok(/^FLOWS_2 = "on"$/m.test(fs.readFileSync(path.join(ROOT, "wrangler.toml"), "utf8")), "the switch ships on");
 }
 
+const lvRow = (i, side) => {
+  const d = [0.0002, -0.004, 0.012, -0.031, 0.058, -0.094, 0.21, null, 0.0007, -0.019][i % 10];
+  return { t: "SY" + (side === "long" ? "L" : "S") + String(100 + i), px: 20 + i * 13.37, s: (side === "long" ? 1 : -1) * (12 + ((i * 17) % 80)), gRegime: i % 7 === 6 ? null : (i * 3 + (side === "long" ? 0 : 1)) % 3 === 0 ? "short" : "long", gFlipDist: d, im: i % 9 === 8 ? null : 0.01 + ((i * 7) % 23) / 100 };
+};
+const BOARDS = { long: { side: "long", rows: [...Array.from({ length: 16 }, (_, i) => lvRow(i, "long")), { ...lvRow(0, "long"), t: "SYL200", gFlipDist: 0.0003 }] }, short: { side: "short", rows: [...Array.from({ length: 14 }, (_, i) => lvRow(i + 3, "short")), lvRow(2, "long")] } };
+
 const browser = await launch();
 async function mount(w, h, o = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce", hasTouch: w < 500, timezoneId: "America/New_York" });
@@ -46,6 +52,13 @@ async function mount(w, h, o = {}) {
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       return fs.existsSync(f) ? r.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" }) : r.fulfill({ status: 404, body: "" });
+    }
+    if (u.pathname === "/api/flows/board") {
+      const side = u.searchParams.get("side");
+      asked.push("board:" + side);
+      hits.board = (hits.board || 0) + 1;
+      if (o.failBoard && hits.board <= 2) return r.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+      return r.fulfill({ contentType: "application/json", body: JSON.stringify((o.boards || BOARDS)[side] || { status: "pending" }) });
     }
     if (u.pathname.startsWith("/api/flows/")) {
       const k = u.pathname.slice(11);
@@ -60,7 +73,7 @@ async function mount(w, h, o = {}) {
     if (u.pathname.startsWith("/api/")) return r.fulfill({ status: 404, contentType: "application/json", body: "{}" });
     return r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML });
   });
-  await page.goto("https://example.test/flows/2/");
+  await page.goto("https://example.test/flows/2/" + (o.hash || ""));
   await page.waitForSelector("#f2[data-ready]", { timeout: 15000 });
   await page.waitForTimeout(300);
   return { ctx, page, errors, asked };
@@ -179,6 +192,115 @@ for (const [w, h] of [[1024, 768], [390, 844], [320, 640]]) {
   await f.page.waitForSelector("#f2mov .f2-row");
   ok((await rows(f.page, "f2mov")).length === 10, "and Retry fills it");
   await f.ctx.close();
+}
+
+const LV = (() => { const seen = new Set(), out = []; for (const b of [BOARDS.long, BOARDS.short]) for (const r of b.rows) { if (seen.has(r.t)) continue; seen.add(r.t); out.push(r); } return out; })();
+const lvCross = (r) => F.px(r.px * (1 + r.gFlipDist), 2) + " (" + (Math.abs(r.gFlipDist) < 0.0005 ? "at price" : F.pct(r.gFlipDist, 1, true)) + ")";
+async function auditLevels(page, label, w) {
+  const withD = LV.filter((r) => r.gFlipDist !== null);
+  const st = await text(page, "f2lst");
+  const longN = LV.filter((r) => r.gRegime === "long").length, shortN = LV.filter((r) => r.gRegime === "short").length;
+  assert.ok(st.startsWith(`${longN} / ${shortN}`), `${label}: the long and short counts are the boards', each name once: ${st.slice(0, 30)}`);
+  const abs = withD.map((r) => Math.abs(r.gFlipDist)).sort((a, b) => a - b);
+  const med = abs.length % 2 ? abs[(abs.length - 1) / 2] : (abs[abs.length / 2 - 1] + abs[abs.length / 2]) / 2;
+  assert.ok(st.includes(F.pct(med, 1) + "median distance"), `${label}: the median is of the absolute distances, ${F.pct(med, 1)}: ${st}`);
+  const inside = withD.filter((r) => r.im !== null && Math.abs(r.gFlipDist) < r.im).length;
+  assert.ok(st.includes(`${withD.length} of ${LV.length} board names carry a crossing; ${inside} sit inside their implied move`), `${label}: coverage and the inside count: ${st}`);
+  const near = (await rows(page, "f2lnear")).slice(1);
+  const wantNear = withD.slice().sort((a, b) => Math.abs(a.gFlipDist) - Math.abs(b.gFlipDist) || (a.t < b.t ? -1 : 1));
+  assert.ok(near.length >= 5, `${label}: the nearest list has rows`);
+  near.forEach((r, i) => {
+    const x = wantNear[i];
+    assert.deepEqual([r.cells[0], r.cells[2], r.cells[3], r.cells[4]], [x.t, lvCross(x), x.gRegime === "long" ? "Long" : x.gRegime === "short" ? "Short" : DASH, x.im === null ? DASH : "±" + F.pct(x.im, 1)], `${label}: nearest row ${i}`);
+    assert.equal(r.href, "/flows/ticker/?t=" + x.t, `${label}: a row links to its name`);
+  });
+  if (w >= 900) {
+    const sh = (await rows(page, "f2lshort")).slice(1);
+    const wantSh = LV.filter((r) => r.gRegime === "short" && r.im !== null).sort((a, b) => b.im - a.im || (a.t < b.t ? -1 : 1));
+    assert.ok(sh.length >= 4, `${label}: the short-gamma list has rows`);
+    sh.forEach((r, i) => assert.deepEqual([r.cells[0], r.cells[4]], [wantSh[i].t, "±" + F.pct(wantSh[i].im, 1)], `${label}: short-gamma row ${i} is short and ordered by implied move`));
+  }
+  const g = await page.evaluate(() => {
+    const svg = document.querySelector("#f2lmap svg"), tx = [...svg.querySelectorAll(".f2-ltick")].map((t) => ({ s: t.textContent, x: Number(t.getAttribute("x")), y: Number(t.getAttribute("y")) }));
+    const sr = svg.getBoundingClientRect(), pr = svg.closest(".f2-pane").getBoundingClientRect();
+    const labs = [...svg.querySelectorAll(".f2-llab")].map((t) => { const r = t.getBoundingClientRect(); return { s: t.textContent, l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+    return { tx, dots: [...svg.querySelectorAll(".f2-ldot")].map((c) => ({ t: c.dataset.t, g: c.dataset.g, x: Number(c.getAttribute("cx")), y: Number(c.getAttribute("cy")) })), inPane: sr.left >= pr.left - 1 && sr.right <= pr.right + 1 && sr.bottom <= pr.bottom + 1, labs, label: svg.getAttribute("aria-label"), key: document.querySelector("#f2lmap .f2-lkey").textContent };
+  });
+  const tick = (s) => g.tx.find((t) => t.s === s);
+  const x0 = tick("At price").x, x10 = tick("+10%").x, y0 = tick("0").y - 4, y100 = tick("+100").y - 4;
+  const pts = LV.filter((r) => r.gFlipDist !== null && r.s !== null);
+  assert.equal(g.dots.length, pts.length, `${label}: one dot for each name with a crossing and a score`);
+  for (const r of pts) {
+    const d = g.dots.find((q) => q.t === r.t), c = Math.max(-0.15, Math.min(0.15, r.gFlipDist));
+    assert.ok(Math.abs(d.x - (x0 + (c / 0.1) * (x10 - x0))) < 0.2 && Math.abs(d.y - (y0 + (r.s / 100) * (y100 - y0))) < 0.2, `${label}: ${r.t} sits at its distance and score on the axes' own scale`);
+    assert.equal(d.g, r.gRegime || "none", `${label}: ${r.t} is coloured by its gamma regime`);
+  }
+  assert.ok(x10 > x0 && y100 < y0, `${label}: a crossing above price is to the right and a higher score is up`);
+  assert.ok(g.inPane, `${label}: the map stays inside its pane`);
+  assert.ok(g.labs.length >= 3 && g.labs.every((a, i) => g.labs.every((b, j) => i === j || a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t)), `${label}: no two labels overlap`);
+  assert.ok(g.label.startsWith(`${pts.length} board names`), `${label}: the map is described`);
+  if (w >= 900) assert.ok(g.key.includes(`${pts.filter((r) => Math.abs(r.gFlipDist) > 0.15).length} beyond ±15%`), `${label}: names past the edge are counted`);
+}
+for (const [w, h] of [[1440, 820], [1024, 768], [390, 844]]) {
+  const m = await mount(w, h, { hash: "#view=levels" });
+  await m.page.waitForSelector("#f2lnear .f2-row");
+  await m.page.waitForTimeout(200);
+  await auditLevels(m.page, `levels ${w}`, w);
+  checks += 12;
+  eq(await fits(m.page), { v: true, h: true, out: [] }, `LEVELS ${w}x${h}: no page scroll and nothing clipped`);
+  ok(await m.page.evaluate(() => document.getElementById("f2Grid").hidden && !document.getElementById("f2Lv").hidden && document.getElementById("fxTitle").textContent === "Levels" && document.querySelector('#f2Views [data-view="levels"]').getAttribute("aria-selected") === "true"), "the address opens the view, the title and the switch agree");
+  ok(await m.page.evaluate(() => [...document.querySelectorAll("#f2Views button, #f2Lv a.f2-row")].every((e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.height >= 24 && r.width >= 24); })), "every target is at least 24 px");
+  eq(m.errors, [], "no page error");
+  await m.ctx.close();
+}
+{
+  const m = await mount(1440, 820);
+  ok(!m.asked.some((k) => k.startsWith("board")), "LAZY: the Now view asks for no board");
+  await m.page.click('#f2Views [data-view="levels"]');
+  await m.page.waitForSelector("#f2lnear .f2-row");
+  eq(m.asked.filter((k) => k.startsWith("board")).sort(), ["board:long", "board:short"], "opening Levels reads the two boards once");
+  ok(new URL(m.page.url()).hash === "#view=levels", "and writes the address");
+  await m.page.click('#f2Views [data-view="now"]');
+  ok(await m.page.evaluate(() => !document.getElementById("f2Grid").hidden && document.getElementById("f2Lv").hidden && document.getElementById("fxTitle").textContent === "Now" && location.hash === ""), "Now returns the grid and clears the address");
+  await m.page.click('#f2Views [data-view="levels"]');
+  await m.page.waitForTimeout(150);
+  eq(m.asked.filter((k) => k.startsWith("board")).length, 2, "a second visit reads nothing again");
+  await m.ctx.close();
+  const f = await mount(1440, 820, { hash: "#view=levels", failBoard: true });
+  await f.page.waitForSelector("#f2lnear .f2-retry");
+  ok(/could not be read/.test(await text(f.page, "f2lmap")), "FAILED: a failed board read says so in each pane");
+  await f.page.click("#f2lnear .f2-retry");
+  await f.page.waitForSelector("#f2lnear .f2-row");
+  ok(true, "and Retry fills the view");
+  await f.ctx.close();
+  const p = await mount(1440, 820, { hash: "#view=levels", boards: { long: { status: "pending" }, short: { status: "pending" } } });
+  await p.page.waitForFunction(() => /Not published yet/.test(document.getElementById("f2lst").textContent));
+  ok(!/\b0 \/ 0\b/.test(await text(p.page, "f2lst")), "PENDING: unpublished boards say so and print no zero");
+  await p.ctx.close();
+  const none = { long: { rows: BOARDS.long.rows.map((r) => ({ ...r, gFlipDist: null })) }, short: { rows: [] } };
+  const n = await mount(1440, 820, { hash: "#view=levels", boards: none });
+  await n.page.waitForFunction(() => /No board name carries a crossing/.test(document.getElementById("f2lnear").textContent));
+  ok(/No board name carries a crossing/.test(await text(n.page, "f2lmap")) && (await text(n.page, "f2lst")).includes(DASH), "ABSENT: with no crossing the map and list say so and the median is a dash");
+  await n.ctx.close();
+}
+const LV_MUTANTS = [
+  ["nearest-by-signed-distance", [["sort((x, y) => Math.abs(x.d) - Math.abs(y.d) || (x.t < y.t ? -1 : 1)).slice(0, 12)", "sort((x, y) => x.d - y.d || (x.t < y.t ? -1 : 1)).slice(0, 12)"]]],
+  ["crossing-on-the-wrong-side", [["F.px(r.px * (1 + r.d), 2)", "F.px(r.px * (1 - r.d), 2)"]]],
+  ["map-mirrored", [["((Math.max(-LV_SPAN, Math.min(LV_SPAN, d)) + LV_SPAN) / (2 * LV_SPAN))", "((LV_SPAN - Math.max(-LV_SPAN, Math.min(LV_SPAN, d))) / (2 * LV_SPAN))"]]],
+  ["median-of-signed", [["median(withD.map((r) => Math.abs(r.d)))", "median(withD.map((r) => r.d))"]]],
+  ["short-list-takes-every-name", [['rows.filter((r) => r.g === "short" && r.im !== null)', "rows.filter((r) => r.im !== null)"]]],
+  ["names-counted-twice", [["if (!r || typeof r.t !== \"string\" || seen.has(r.t)) continue;", "if (!r || typeof r.t !== \"string\") continue;"]]],
+  ["labels-pile-up", [["if (placed.some((b) => box.x0 < b.x1 && b.x0 < box.x1 && box.y0 < b.y1 && b.y0 < box.y1)) continue;", ""]]],
+];
+for (const [name, transforms] of LV_MUTANTS) {
+  let js = JS;
+  for (const [a, b] of transforms) { assert.equal(js.split(a).length, 2, `mutant ${name} applies once`); js = js.replace(a, () => b); }
+  let why = null;
+  const m = await mount(1440, 820, { js, hash: "#view=levels" });
+  try { await m.page.waitForSelector("#f2lnear .f2-row", { timeout: 5000 }); await m.page.waitForTimeout(200); await auditLevels(m.page, name, 1440); } catch (e) { why = String(e.message).slice(0, 100); }
+  await m.ctx.close();
+  console.log(`  planted ${name}: ${why || "NOT CAUGHT"}`);
+  ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS`);
 }
 
 const MUTANTS = [

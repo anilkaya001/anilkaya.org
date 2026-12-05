@@ -69,7 +69,7 @@
   }
 
   function fit() {
-    for (const box of document.querySelectorAll("#f2Grid .f2-rows")) {
+    for (const box of document.querySelectorAll("#f2 .f2-rows")) {
       const rows = [...box.children];
       box.hidden = false;
       rows.forEach((r) => { r.hidden = false; });
@@ -291,6 +291,149 @@
     fit();
   });
   window.addEventListener("resize", refit);
+
+  const LV = { rows: null, state: "idle" };
+  const LV_SPAN = 0.15;
+  const GAMMA_SAID = { long: "Long", short: "Short" };
+  const levelRows = (boards) => {
+    const seen = new Set(), out = [];
+    for (const b of boards) for (const r of b && Array.isArray(b.rows) ? b.rows : []) {
+      if (!r || typeof r.t !== "string" || seen.has(r.t)) continue;
+      seen.add(r.t);
+      out.push({ t: r.t, px: num(r.px), s: num(r.s), d: num(r.gFlipDist), g: r.gRegime === "long" || r.gRegime === "short" ? r.gRegime : null, im: num(r.im) });
+    }
+    return out;
+  };
+  const median = (xs) => { const a = xs.slice().sort((x, y) => x - y), n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : null; };
+  const crossSaid = (r) => (r.px === null || r.d === null ? DASH : F.px(r.px * (1 + r.d), 2) + " (" + distSaid(r.d) + ")");
+  const distSaid = (d) => (Math.abs(d) < 0.0005 ? "at price" : F.pct(d, 1, true));
+  const moveSaid = (r) => (r.im === null ? DASH : "±" + F.pct(r.im, 1));
+
+  function levelList(host, rows, cells, head, empty) {
+    if (!rows.length) return say(host, empty);
+    const box = el("div", "f2-rows");
+    const hd = el("div", "f2-row c5l f2-rh");
+    hd.append(...head.map((x, i) => el("span", i ? "n" : "", x)));
+    box.append(hd);
+    for (const r of rows) {
+      const row = el("a", "f2-row c5l");
+      row.href = tickerHref(r.t);
+      const c = cells(r);
+      row.append(el("b", "", r.t), ...c.map((x) => el("span", "n" + (x[1] || ""), x[0])));
+      box.append(row);
+    }
+    host.replaceChildren(box);
+  }
+
+  function drawLevelMap(host, rows) {
+    const pts = rows.filter((r) => r.d !== null && r.s !== null);
+    if (!pts.length) return say(host, "No board name carries a crossing for this session.");
+    const out = pts.filter((r) => Math.abs(r.d) > LV_SPAN).length;
+    const key = el("div", "f2-lkey");
+    const sw = (g, text) => { const i = el("span", "f2-lsw"); i.dataset.g = g; const w = el("span", "", text); const box = el("span", "f2-lki"); box.append(i, w); return box; };
+    key.append(sw("long", "Dealers long gamma"), sw("short", "Dealers short gamma"), el("span", "f2-lki m", out ? `${out} beyond ±${F.pct(LV_SPAN, 0)}, drawn at the edge` : "Across: crossing against price. Up: score."));
+    host.replaceChildren(key);
+    const cs = getComputedStyle(host), padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const W = Math.max(280, Math.floor(host.clientWidth - padX)), H = Math.max(180, Math.floor(host.clientHeight - padY) - key.offsetHeight - 2), L = 40, R = 12, T = 14, B = 34;
+    const x = (d) => L + ((Math.max(-LV_SPAN, Math.min(LV_SPAN, d)) + LV_SPAN) / (2 * LV_SPAN)) * (W - L - R);
+    const y = (v) => T + ((100 - Math.max(-100, Math.min(100, v))) / 200) * (H - T - B);
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("width", String(W));
+    svg.setAttribute("height", String(H));
+    svg.setAttribute("class", "f2-lsvg");
+    svg.setAttribute("role", "img");
+    const mk = (tag, at, text) => { const n = document.createElementNS(SVG, tag); for (const k in at) n.setAttribute(k, at[k]); if (text !== undefined) n.textContent = text; svg.append(n); return n; };
+    for (const d of [-0.1, -0.05, 0, 0.05, 0.1]) {
+      mk("line", { x1: x(d), x2: x(d), y1: T, y2: H - B, class: d === 0 ? "f2-lzero" : "f2-lgrid" });
+      mk("text", { x: x(d), y: H - B + 14, "text-anchor": "middle", class: "f2-ltick" }, d === 0 ? "At price" : F.pct(d, 0, true));
+    }
+    for (const v of [100, 50, 0, -50, -100]) {
+      mk("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v === 0 ? "f2-lzero" : "f2-lgrid" });
+      mk("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "f2-ltick" }, F.num(v, true, 0));
+    }
+    mk("text", { x: L, y: H - 4, class: "f2-ltick" }, "Crossing below price");
+    mk("text", { x: W - R, y: H - 4, "text-anchor": "end", class: "f2-ltick" }, "Crossing above price");
+    const near = new Set(pts.slice().sort((a, b) => Math.abs(a.d) - Math.abs(b.d)).slice(0, 6).map((r) => r.t));
+    for (const r of pts) {
+      const c = mk("circle", { cx: UIx(x(r.d)), cy: UIx(y(r.s)), r: near.has(r.t) ? 5 : 3.5, class: "f2-ldot", "data-g": r.g || "none", "data-t": r.t });
+      const tip = document.createElementNS(SVG, "title");
+      tip.textContent = `${r.t}: crossing ${crossSaid(r)}, score ${F.num(r.s, true, 0)}, dealer gamma ${r.g ? GAMMA_SAID[r.g].toLowerCase() : "not stated"}`;
+      c.append(tip);
+    }
+    const placed = [];
+    for (const r of pts.filter((q) => near.has(q.t)).sort((a, b) => Math.abs(a.d) - Math.abs(b.d))) {
+      const w = r.t.length * 7.4 + 4, cx = x(r.d), cy = y(r.s);
+      const spots = [[cx + 8, cy + 4, "start"], [cx - 8, cy + 4, "end"], [cx + 8, cy - 8, "start"], [cx + 8, cy + 16, "start"], [cx - 8, cy - 8, "end"], [cx - 8, cy + 16, "end"]];
+      for (const [lx, ly, anchor] of spots) {
+        const box = { x0: anchor === "start" ? lx : lx - w, x1: anchor === "start" ? lx + w : lx, y0: ly - 11, y1: ly + 3 };
+        if (box.x0 < L || box.x1 > W - R || box.y0 < T || box.y1 > H - B) continue;
+        if (placed.some((b) => box.x0 < b.x1 && b.x0 < box.x1 && box.y0 < b.y1 && b.y0 < box.y1)) continue;
+        placed.push(box);
+        mk("text", { x: UIx(lx), y: UIx(ly), "text-anchor": anchor, class: "f2-llab" }, r.t);
+        break;
+      }
+    }
+    const longN = pts.filter((r) => r.g === "long").length, shortN = pts.filter((r) => r.g === "short").length;
+    svg.setAttribute("aria-label", `${pts.length} board names by distance from price to their strike-sum crossing and by score; ${longN} with dealers long gamma, ${shortN} short.`);
+    host.prepend(svg);
+  }
+  const UIx = (v) => String(Math.round(v * 10) / 10);
+
+  function drawLevels() {
+    const rows = LV.rows;
+    const withD = rows.filter((r) => r.d !== null);
+    const st = $("f2lst");
+    st.replaceChildren();
+    const longN = rows.filter((r) => r.g === "long").length, shortN = rows.filter((r) => r.g === "short").length;
+    const a = el("div", "f2-big", `${longN} / ${shortN}`); a.append(el("small", "", "long / short"));
+    const med = median(withD.map((r) => Math.abs(r.d)));
+    const b = el("div", "f2-big", med === null ? DASH : F.pct(med, 1)); b.append(el("small", "", "median distance to the crossing"));
+    const inside = withD.filter((r) => r.im !== null && Math.abs(r.d) < r.im).length;
+    st.append(a, b, el("div", "f2-note", `${withD.length} of ${rows.length} board names carry a crossing; ${inside} sit inside their implied move`));
+    levelList($("f2lnear"), withD.slice().sort((x, y) => Math.abs(x.d) - Math.abs(y.d) || (x.t < y.t ? -1 : 1)).slice(0, 12),
+      (r) => [[r.px === null ? DASH : F.px(r.px, 2)], [crossSaid(r)], [r.g ? GAMMA_SAID[r.g] : DASH, r.g === "short" ? " f2-warn" : ""], [moveSaid(r)]],
+      ["Name", "Price", "Crossing", "Gamma", "Move"], "No board name carries a crossing for this session.");
+    levelList($("f2lshort"), rows.filter((r) => r.g === "short" && r.im !== null).sort((x, y) => y.im - x.im || (x.t < y.t ? -1 : 1)).slice(0, 12),
+      (r) => [[r.px === null ? DASH : F.px(r.px, 2)], [crossSaid(r)], [r.s === null ? DASH : F.num(r.s, true, 0), tone(r.s)], [moveSaid(r)]],
+      ["Name", "Price", "Crossing", "Score", "Move"], "No board name has dealers short gamma this session.");
+    fit();
+    $("f2lmap").replaceChildren();
+    drawLevelMap($("f2lmap"), rows);
+  }
+
+  async function loadLevels() {
+    if (LV.state === "loading" || LV.state === "ok") { if (LV.rows) drawLevels(); return; }
+    LV.state = "loading";
+    const hosts = ["f2lmap", "f2lst", "f2lnear", "f2lshort"].map($);
+    hosts.forEach((h) => say(h, "Loading…"));
+    try {
+      const boards = await Promise.all([read("/api/flows/board?side=long"), read("/api/flows/board?side=short")]);
+      if (boards.every((b) => !b || b.status === "pending")) { LV.state = "idle"; hosts.forEach((h) => say(h, "Not published yet for this session.")); return; }
+      LV.rows = levelRows(boards);
+      LV.state = "ok";
+      drawLevels();
+    } catch {
+      LV.state = "idle";
+      hosts.forEach((h) => say(h, "This could not be read. Try again.", loadLevels));
+    }
+  }
+
+  function setView(view, write) {
+    const lv = view === "levels";
+    $("f2Lv").hidden = !lv;
+    $("f2Grid").hidden = lv;
+    $("f2Seg").hidden = lv;
+    $("fxTitle").textContent = lv ? "Levels" : "Now";
+    for (const b of $("f2Views").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.view === view));
+    if (write) history.replaceState(null, "", lv ? "#view=levels" : location.pathname + location.search);
+    if (lv) loadLevels(); else fit();
+  }
+  for (const b of $("f2Views").querySelectorAll("button")) b.addEventListener("click", () => setView(b.dataset.view, true));
+  const fromHash = () => setView(/(^|[#&])view=levels(&|$)/.test(location.hash) ? "levels" : "now", false);
+  window.addEventListener("resize", () => { if (LV.rows && !$("f2Lv").hidden) requestAnimationFrame(() => drawLevelMap($("f2lmap"), LV.rows)); });
+  window.addEventListener("hashchange", fromHash);
+  if (location.hash) fromHash();
 
   pane(["hero", "vol"], "/api/flows/market", drawMarket);
   pane(["tide"], "/api/flows/pulse", drawTide);
