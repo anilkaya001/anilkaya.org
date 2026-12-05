@@ -275,17 +275,20 @@ the language of the Flows 2 page. `2` is every member, `owner` is owners
 alone, and anything else (the shipped `1`, unset, a misspelling) is the
 current design. `designOn(env, owner)` in `server/routes/flows-pages.js` reads
 it, and `designShell(html, on)` in `shared/flows-pages.js` is the last string
-step of a page response: it adds `data-design="2"` to the body and links
-`assets/css/flows-d2.css` as the last sheet of the head. Nothing else in the
+step of a page response: it adds `data-design="2"` to the body and links two
+sheets as the last of the head, `assets/css/flows-d2.css` and then the
+generated `assets/css/flows-g2.css` (see "Curves" below). Nothing else in the
 HTML moves, no script changes, and with the switch off the response is byte
 for byte what it was.
 
 A page is converted only when it is on `DESIGN_PAGES` (the shell's
-`data-flows-page`, `login` for the sign-in card, `doc` for About and
-Glossary). A page that is not listed keeps the current design whole, so a
-reader never meets a half-converted page. Not listed today: Strategy and the
-Premium desk, and the two pages `worker.js` renders itself (the Flows 404 and
-a refused sign-in).
+`data-flows-page`, `login` for the sign-in card, `doc` for About, Glossary and
+the not-found page). A page that is not listed keeps the current design whole,
+so a reader never meets a half-converted page. Every Flows page is listed
+today, Strategy and the Premium desk among them. The two pages `worker.js`
+renders itself, the Flows 404 and a refused sign-in, pass through the same
+`designShell` with `designOn(env, false)`: they read no session, so `2`
+reaches them and `owner` does not.
 
 Every rule in the sheet starts with `.flows-body[data-design="2"]` and reads
 tokens only. What it lays down:
@@ -332,6 +335,237 @@ first tab list and repeats the layout checks there, and fails when a listed
 page has no spec.
 `D2_ONLY='^long@1440'` runs one page and viewport; `D2_ONLY='^planted$'` runs
 the planted wrong builds alone.
+
+## Curves: every rounded outline is curvature-continuous
+
+Under the design switch no outline is a circular arc joined to a straight
+edge. Such a join is tangent-continuous and no more (G1): the curvature jumps
+from 0 on the edge to 1/r on the arc, and the eye reads the jump as a seam in
+any highlight that runs along the edge. The house corner is a quarter
+superellipse, |x/a|^n + |y/b|^n = 1 with n above 2. Its curvature is 0 where
+it meets the straight edges and continuous between them, so the whole outline
+is curvature-continuous (G2). CSS draws it with
+`corner-shape: superellipse(K)`, whose exponent is n = 2^K.
+
+What is modelled is that superellipse and nothing else. No platform's
+continuous-corner construction is published, and this is not a copy of one:
+the claim is curvature continuity of the outline, which the suites below
+prove, on the one curve a style sheet can ask an engine to draw natively.
+
+### The registered roles
+
+`shared/flows-g2.js` is the one table (`G2_ROLES`), a leaf with no imports.
+
+| Role | K | n | Corner box | Chosen because |
+|---|---|---|---|---|
+| pane (panes, cards, tiles) | 1.6 | 3.03 | 1.3 design radii | Rendered beside 1.72 at 1.53 and the squircle 2 at 1.5 and 1.84: at a 22 px design radius this one keeps the corner as tight as the arc it replaces (its diagonal point sits 0.27 radii from the corner, the arc's 0.29) and starts 28.6 px out, inside the pane's own padding; the wider curves took 34 to 40 px of every pane edge. |
+| control (buttons, inputs, selects, segmented tracks and knobs, tab bars, sidebar items, chips with corners) | 1.6 | 3.03 | 1.3 design radii | One curve at every size, so a knob sits in its track and a tile in its pane on the same family of outline. |
+| float (popovers, sheets, dialogs, toasts) | 1.6 | 3.03 | 1.3 design radii | The same, for the same reason. |
+| pill (tags, capsules, tracks rounded by the pill token) | 1.25 | 2.38 | caps 1.3 half-heights long | At 1.6 a half-height corner flattens the tip and the capsule reads as a rounded rectangle; 1.25 keeps a curved tip while the curvature still starts at 0 on the straight side. |
+
+A full circle is not a role. Its curvature is constant, there is no join, and
+it stays a circle (`G2_ROUND`). Out of scope as well: data marks in charts
+(a drawn series is data and is never smoothed; chart marks are svg, and no
+rule here reaches inside an `svg`), and icon artwork.
+
+### Three tiers
+
+The engine support read on 2026-12-05 (check it again before relying on it):
+`corner-shape` ships in Chromium 139 and later and in no release of Safari or
+Firefox; `clip-path: shape()` ships in Chromium 135, Safari 18.4 and Firefox
+148.
+
+1. **Native**, `@supports (corner-shape: superellipse(2))`. A rounded element
+   under the design body takes `corner-shape: superellipse(K)` for its role
+   and a corner box of 1.3 design radii (a pill: `1298.7px / 999px`, which the
+   engine's own clamp turns into caps 1.3 half-heights long). Border, inset
+   and outer shadow, outline, overflow clip and backdrop clip all follow the
+   curve, because the engine draws them from it.
+2. **Path**, where `shape()` parses and `corner-shape` does not. The same
+   outline as a piecewise cubic path that is itself G2, as
+   `clip-path: shape(...)`. This is the tier Safari and Firefox take. A corner
+   whose design radius is a literal under 5.02 px (`pathFloor()` in the leaf)
+   is not clipped and keeps its design arc: there the path and the arc that
+   hugs it differ by less than 0.1 px (`G2_PATH_GAP`), which no display
+   resolves, and each path costs style time (see "Cost").
+3. **Arc**, everywhere else: the design's own `border-radius`. It is G1 and
+   named here as the fallback.
+
+### The tier 2 path, in closed form
+
+Per corner, in a corner box of radius r with the corner at the origin and the
+joins at (0, r) and (r, 0), two cubic Beziers mirrored in the diagonal. The
+first runs (0, r), (0, p), (0, 2m), (m, m):
+
+- m = r (1 - 2^(-1/n)), where the superellipse itself meets the diagonal.
+- The first three points lie on the edge, so the curvature at the join is
+  exactly 0.
+- (0, 2m) makes the tangent at the diagonal perpendicular to it, so the two
+  halves meet with one tangent and, by symmetry, one curvature.
+- p = 2m + (3m + sqrt(12 m r - 15 m^2)) / 6 (lengths in units of r in the
+  leaf). It is the smallest p for which the curvature rises all the way to
+  the diagonal, so each corner has one curvature maximum and the curvature is
+  stationary there.
+
+The control point that would give the path the superellipse's own diagonal
+curvature, p = 2m + 3 m^2 (n - 1) 2^(1/n) / r, is not used: with it the
+curvature peaks before the diagonal and dips at it (0.13% at n = 3, 0.6% at
+n = 4), two maxima per corner. With the registered p the diagonal curvature is
+2.3% above the superellipse's for the corner roles and 3.6% for the pill, and
+the path stays within 0.0012 of a corner box of the superellipse (0.0017 for
+the pill): 0.033 px at the pane's 28.6 px corner box.
+
+`scripts/build-flows-glass.mjs` writes `assets/css/flows-g2.css` from the
+leaf (`--check` exits 1 when the file is stale; `tests/flows-g2.mjs` holds
+it). No stylesheet carries a hand-typed control point.
+
+### How one sheet reaches every radius
+
+The generated sheet has three parts.
+
+**The mirror.** Every `border-radius` declaration of the Flows sheets (base,
+the shell, the page sheets in the order the pages link them, the design sheet
+last) is copied into registered, non-inherited custom properties under the
+design body: `--g2-r` (the design radius), `--g2-q` (the role index: 0
+corner, 1 pill, 2 full circle) and `--g2-t` (whether the path tier clips).
+Each mirrored rule keeps its selector and its at-rules and weighs its source
+plus one class and one attribute, so the mirror resolves exactly as the
+cascade it copies. A pill's cap in the path tier needs its height, which no
+coordinate of `shape()` can read: the mirror copies the `height` and
+`min-height` a pill's own selector declares into `--g2-h` and `--g2-n`, the
+build stops on a pill with neither, and `G2_PILL_HEIGHTS` holds the few set
+by another class. A `clip-path` a sheet already declares is mirrored into
+`--g2-c` and wins over the generated one, and every `outline-offset` into
+`--g2-o` (see the focus ring below).
+
+**One rule per tier.** Each tier is a single rule inside
+`@scope (.flows-body[data-design="2"]) to (svg > *)`, so nothing inside an
+`svg` is reached. Its selector list is the set of elements a mirrored rule
+can round: the class of the rule's subject (484 classes), or the whole
+selector at no specificity where the subject carries no class (102, such as
+`:where(.pill a)`). An engine finds a class by hash, so the rule is tried
+only on an element that carries a listed class: 327 of the 1,602 elements of
+Home, 691 of Market's 3,758. The role's numbers come out of the index
+through a quadratic the leaf fits (`roleTable`). The list is written once in
+each tier and never with the tiers nested inside it: a group rule nested in a
+style rule is matched as one `:is()` of all 586 entries on every element,
+which was measured at five times the cost.
+
+**In the path tier** every intermediate term is gated by the clip toggle and
+the lengths are registered (`--g2-e`, `--g2-x`, `--g2-y`, `--g2-m`,
+`--g2-p`), so an element that is not clipped computes nothing and a clipped
+one builds its `shape()` from computed lengths, not from nested expressions.
+
+Under the switch every radius must therefore be declared in a Flows sheet
+with the `border-radius` shorthand. An inline style would keep its own arc,
+and a longhand would be zeroed; `tests/flows-g2.mjs` fails on a longhand and
+the render suite on any element whose mirrored radius is not its design
+radius. After a change to any `border-radius`, `outline-offset`, pill height
+or pseudo-element that reaches outside its host, run
+`node scripts/build-flows-glass.mjs`.
+
+### What follows the curve in the path tier, and what does not
+
+- **Fill edge**: the path, exactly. `clip-path` is the outline.
+- **Rim, border, inset shadow, backdrop blur**: the engine shapes these with
+  `border-radius`, which the path tier sets to the hugging arc on a clipped
+  element, the largest arc that contains the path (0.698 of the corner box;
+  0.863 for a pill). The clip then trims it, so the rim's outer edge is the
+  path and its inner edge is the arc's, within 0.0154 of a corner box:
+  0.44 px at the pane, 0.16 px at a 10.4 px control. No design-2 surface is
+  rounded more than 25 px for that reason; the floating sidebar takes the
+  pane radius under the switch.
+- **Focus ring**: an outline outside the box would be cut by the clip, so a
+  clipped element draws it inside (`outline-offset: -2px`). Every other
+  element keeps the offset its own rule gave it, read back from the mirror
+  (`--g2-o`).
+- **Outer shadows are lost on a clipped element.** `clip-path` removes
+  everything outside the outline, and no layer of the element can escape it.
+  In the path tier the segmented knob has no drop shadow and popovers, sheets
+  and dialogs have no lift; the rim carries their edge. Redrawing them on a
+  pseudo-element that carries the fill is the recorded next step, component
+  by component.
+- **A clipped container becomes a backdrop root.** A descendant's
+  `backdrop-filter` then sees only what the container painted, so a knob in a
+  title-row switch loses the tint of the ground behind the track.
+- **Not clipped at all**, and so left on the design's own arc: a corner under
+  the path floor; an element with a pseudo-element that reaches outside its
+  box (the build finds these: hit areas that extend a small control to its
+  minimum target, markers); the elements of `G2_OWN_CLIP` (tracks whose
+  marker stands proud of them, the ticker's chart pane); an element that
+  clips itself (the Neuron's pill animates its own
+  `clip-path: inset(... round ...)`, a G1 arc in both tiers); and a square
+  corner.
+- **Four-corner radii** (a sheet rounded at the top only, the Ask bubbles)
+  get an explicit rule each, per corner, in both tiers.
+
+The path tier has been rendered only in Chromium, with `corner-shape` dropped
+by an injected rule. Safari and Firefox run the same `shape()` rule, and no
+test here runs them: what is claimed for them is the rule they are sent, not
+pixels.
+
+### Cost
+
+Bytes, held by `tests/flows-weight.mjs` (`DESIGN-A`) and paid only under the
+switch: `flows-d2.css` 54.9 KB (8.2 KB gzip) and the generated
+`flows-g2.css` 107.0 KB (11.9 KB gzip); no script.
+
+Style time, measured on 2026-12-05 in Chromium 153 with the CPU throttled
+four times: one full-document style recalculation (an inherited custom
+property changed on the root, then a computed style read), the best of twelve
+batches of eight. The machine was shared, so read the figures to about 15 ms.
+
+| Page (elements) | Current design | Design sheet | + curves, native | + curves, path |
+|---|---|---|---|---|
+| Home (1,602) | 93 ms | 114 ms | 137 ms | 291 ms |
+| Bullish board (3,283) | 63 ms | 137 ms | 161 ms | 231 ms |
+| Market (3,758) | 229 ms | 216 ms | 354 ms | 656 ms |
+| Ticker (1,778) | 73 ms | 77 ms | 125 ms | 160 ms |
+
+The native tier adds 22 to 139 ms to a full recalculation at that throttle,
+the path tier 83 to 441 ms; a full recalculation is the worst case, and an
+interaction recalculates a subtree. What the path tier costs is the
+`shape()` string each clipped element parses (150 clipped elements on Home,
+233 on Market after the path floor took out 40 to 240 small ones). Two
+changes are recorded and not made: the native tier written as plain
+declarations per mirrored rule, with no custom property (about 60 KB more
+sheet for roughly half the overhead), and a shorter path string.
+
+### Proof
+
+`tests/flows-g2.mjs` (Node): for each registered exponent, and five more, the
+tangent and the curvature taken from both sides of every join agree to 1e-9,
+the curvature is 0 at the edge joins and has one maximum per corner, the
+deviation and hugging bounds hold, the generated sheet is what the build
+writes, every `border-radius` and `outline-offset` of the Flows sheets is
+mirrored, every mirrored rule that can round an element is reached by the
+tier rule's list, no entry of that list is a bare tag, the path floor is the
+radius at which the gap is 0.1 px, and the `shape()` string, evaluated with
+numbers, is the leaf's outline control point for control point. Planted wrong
+constructions each fail: a circular arc (the curvature jumps), a kink (the
+tangent breaks), the curvature-matched control point (two maxima), a control
+point moved 3% either way, a control point off the edge, another exponent, a
+list without the pane's class.
+
+`tests/flows-design2-render.mjs` (Chromium): on every Flows page at 1440x820
+and 390x844, in every tab state, each visible element with a radius is read
+with the generated sheet on and off. Natively it must compute its role's
+`superellipse(K)` on a corner box of 1.3 mirrored radii; with `corner-shape`
+dropped it must compute a `shape()` whose control points, evaluated for its
+own box, are the leaf's within 0.05 px, on the hugging arc, or, under the
+path floor, no path and its design arc. A circle must stay a circle, a square
+corner square, and no clipped element may keep a part outside its box. The
+focus ring of each sampled control is read in both tiers: a control clipped
+to the path must draw it inside, and every other one must keep the offset it
+has natively. The silhouette of a pane, a button and a pill is then read off
+a device-scale-4 screenshot at each corner and held within 0.5 px of the
+superellipse in both tiers (measured: 0.04 to 0.08 px natively, 0.07 to
+0.25 px for the path, where Chromium snaps the box to whole pixels and not
+the clip). Planted wrong builds: an arc in the scaled corner box, the
+squircle exponent, a control point moved 3%, the path missing for the pane, a
+pill cap a third of the height, the scale left out, a rounded square corner,
+a circle given the corner role, a clipped hit area, a stale mirror, a ring
+fallback dropped, a clipped control with its ring outside.
 
 ## Forced colors
 

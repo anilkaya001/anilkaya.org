@@ -897,6 +897,34 @@ for (const name of Object.keys(CEILING_KIB)) {
   }
 }
 
+{
+  const DESIGN_SHEETS = {
+    od: "DESIGN-A",
+    "/assets/css/flows-d2.css": { kib: 55, gzipKib: 8.5 },
+    "/assets/css/flows-g2.css": { kib: 105.5, gzipKib: 12 },
+    why: "design 2 is two stylesheets that only the FLOWS_DESIGN switch links, after every other sheet of the page, and no script: flows-d2.css (the layout, the title row, the panes and every page's repairs under the prefix; 54.9 KB, 8.2 KB gzip once Strategy, the Premium desk and the Worker's two pages were converted) and the generated flows-g2.css (every border-radius and focus ring offset of the Flows sheets mirrored into registered properties, and for each tier one rule keyed by 586 classes and selectors that draws the curvature-continuous corner; 107.0 KB, 11.9 KB gzip, of which the key list written once per tier is 13 KB raw: a single list with the tiers nested inside it was measured to be matched as one :is() of every key on every element). With the switch off neither is requested, so no route ceiling above moves",
+  };
+  const off = String(PAGES.overviewPage({ username: "anilkaya" }));
+  const on = PAGES.designShell(off, true);
+  const linked = (html) => [...html.matchAll(/<link rel="stylesheet" href="([^"?]+)(?:\?v=\d+)?">/g)].map((m) => m[1]);
+  const added = linked(on).filter((href) => !linked(off).includes(href));
+  eq(added.join(", "), Object.keys(DESIGN_SHEETS).filter((k) => k.startsWith("/")).join(", "), "THE DESIGN SWITCH LINKS EXACTLY THE SHEETS THE LEDGER WEIGHS, read from the HTML designShell emits");
+  eq(linked(on).slice(-added.length).join(", "), added.join(", "), "and they are the last sheets of the head");
+  eq((on.match(/<script\b/g) || []).length, (off.match(/<script\b/g) || []).length, "THE DESIGN SWITCH ADDS NO SCRIPT");
+  eq(PAGES.designShell(off, false), off, "and with the switch off the page is the page: nothing above is weighed twice");
+  let raw = 0, zipped = 0;
+  for (const href of added) {
+    const cap = DESIGN_SHEETS[href];
+    const bytes = sizeOf(href), gz = gzipOf(href);
+    raw += bytes; zipped += gz;
+    ok(bytes <= cap.kib * 1024, `${href} is ${bytes} B, within its stated ${cap.kib} KiB (${DESIGN_SHEETS.od})`);
+    ok(gz <= cap.gzipKib * 1024, `${href} is ${gz} B gzipped, within its stated ${cap.gzipKib} KiB`);
+    ok(bytes >= (cap.kib - RATCHET_KIB.css) * 1024, `${href} is ${bytes} B, more than ${RATCHET_KIB.css} KiB under its ${cap.kib} KiB ceiling: lower the ceiling to what landed`);
+    ok(gz >= (cap.gzipKib - RATCHET_KIB.cssGzip) * 1024, `${href} is ${gz} B gzipped, more than ${RATCHET_KIB.cssGzip} KiB under its ${cap.gzipKib} KiB ceiling: lower the ceiling to what landed`);
+  }
+  console.log(`  design 2 (${DESIGN_SHEETS.od}), linked only under the switch: ${added.map((href) => `${href.split("/").pop()} ${sizeOf(href)} B (${gzipOf(href)} B gzip)`).join(", ")}; ${raw} B and ${zipped} B gzip of CSS in all, no script`);
+}
+
 console.log(`✓ flows-weight: ${checks} assertions — every route's JavaScript weighed from the ` +
   `HTML it actually emits rather than from a list that could go stale, every emitted script ` +
   `proven to exist so a deferred 404 cannot leave a route a silent shell, a stated ceiling ` +
