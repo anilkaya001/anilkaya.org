@@ -64,6 +64,8 @@ for (const [file, what] of [
 ok(pick([]).full, "an empty diff selects everything");
 ok(pick(null).full, "an unreadable diff selects everything");
 ok(pick(["shared/leaf.js"], { fanOut: 0.05 }).full, "a change reaching most suites selects everything");
+ok(!pick(["shared/leaf.js"], { fanOut: 1 }).full, "with the fan-out limit lifted the same change selects the suites it reaches, for a local run before a push");
+ok(pick(["tests/lib/x.mjs"], { fanOut: 1 }).full, "a file shared by every suite still selects everything, whatever the limit");
 ok(FULL_PATTERNS.every((p) => p instanceof RegExp), "the fallback table is patterns");
 
 const noCovers = pick(["pages/a.html"], { honourCovers: false });
@@ -93,7 +95,8 @@ ok(changedFiles(root, base, () => { throw new Error("boom"); }) === null, "a fai
 
 const o = parseArgs(["--affected", "origin/main", "--shard", "2/6"]);
 ok(o.affected === "origin/main" && o.shard.index === 2, "--affected combines with --shard");
-for (const bad of [["--affected-list"], ["--affected"], ["--affected", "--bail"], ["--affected", "x", "--only", "a"]]) {
+ok(parseArgs(["--affected", "x", "--affected-list", "--affected-reach"]).affectedReach === true, "--affected-reach rides --affected-list");
+for (const bad of [["--affected-list"], ["--affected"], ["--affected", "--bail"], ["--affected", "x", "--only", "a"], ["--affected", "x", "--affected-reach"], ["--affected-reach"]]) {
   assert.throws(() => parseArgs(bad), UsageError);
   checks++;
 }

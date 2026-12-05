@@ -90,4 +90,7 @@ export const enginePlants = Object.freeze([
   E("a value is truncated, not rounded, to its displayed precision", `const n = Number(fixedHalfUp(Math.abs(v), 0, -e));`, `const n = Math.floor(Math.abs(v) / Math.pow(10, e));`, "ff-stats"),
   E("the relaxed band is one step too wide", `if (op === ">=") return BAND_SCALE * vi >= BAND_SCALE * xi - h20;`, `if (op === ">=") return BAND_SCALE * vi >= BAND_SCALE * xi - h20 - BAND_SCALE;`, "ff-stats"),
   E("entry uses the relaxed band", `if (op === ">=") return vi >= xi;`, `if (op === ">=") return vi >= xi - 1;`, "ff-stats"),
+  E("the evidence leaves out the space of a z", `      if (c.zSpace === "log" || c.zSpace === "slog") out.space = c.zSpace;\n`, ``),
+  E("every clause is said to be on a log scale", `if (c.zSpace === "log" || c.zSpace === "slog") out.space = c.zSpace;`, `out.space = c.zSpace || "slog";`),
+  E("the table prints a space it does not know", `space: c.space === "log" || c.space === "slog" ? c.space : null,`, `space: c.space || null,`, "ff-sentence"),
 ]);

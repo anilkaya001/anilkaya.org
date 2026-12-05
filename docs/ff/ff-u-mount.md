@@ -61,11 +61,12 @@ Edits are in the files `SHARED_EDITS` lists. Outside that list, and why:
   mark and the name panel have since landed: `ffSlots` in
   `shared/flows-pages.js` inserts the `mark` slot when `FF_ROUTE_WIRES` is on
   and the `name-panel` slot on the ticker page when `FF_ROUTE_INBOX` is on too.
-- **`ff-calibration`** is not registered: `scripts/flows-legs/ff-calibrate.mjs`
-  does not exist, so a record's budget and placebo are nulls with the reason
-  `no_calibration`. `ff_arch` is never written. Since 2026-12-05 the night
-  writes every armed wire's `all` record and the confirmations of window hits,
-  and a run row holds the rows it read and wrote.
+- **`ff-calibration`** was not registered at the mount. Since release 2.4.0
+  the nightly writes it (`scripts/flows-legs/ff-calibrate.mjs`) and a record's
+  budget and placebo come from it; a wire that is not measured yet carries the
+  reason on its record and its hits are held. `ff_arch` is never written.
+  Since 2026-12-05 the night writes every armed wire's `all` record and the
+  confirmations of window hits, and a run row holds the rows it read and wrote.
 - **Tier 1 evaluation.** Only a landed `live:alerts` write starts a live look.
 - **Live `no_looks` receipts** at the close are not written.
 - **Phone tab bar** has no Fire entry; the drawer has it.
@@ -77,7 +78,8 @@ Edits are in the files `SHARED_EDITS` lists. Outside that list, and why:
   receipt for it, and on launch day the session before launch is flagged for
   every wire armed that day. It also re-reads every armed wire on each firing
   while a run is missing.
-- Lane C `EVAL_SQL.firstLooks` scans every evaluated receipt on each live look.
+- Lane C `EVAL_SQL.firstLooks` scanned every evaluated receipt on each live
+  look. Release 2.3.1 bounded it: one indexed minimum for each armed wire.
 - Lane B: preview shared `FF_HEAVY` (6 a minute) with export, so an editor who
   changed a wire quickly could see 429s. It now has its own binding,
   `FF_PREVIEW` (30 a minute). The preview route hands the engine no flagged
@@ -87,7 +89,8 @@ Edits are in the files `SHARED_EDITS` lists. Outside that list, and why:
 - Lane B: `/api/ff/run` answers 401, not 503, when the OIDC keys cannot be
   fetched.
 - Lane A: nightly and live effective sessions are equal at every instant
-  tried; `HOUSE_EFFECTIVE_SESSION` is 2026-11-02.
+  tried; `HOUSE_EFFECTIVE_SESSION` was 2026-11-02 for version 1 of the house
+  wires and is 2026-12-07 for version 2.
 - A sector-scope tested wire is priced on the universe's size, an upper bound,
   because the route does not know sector sizes. With a metrics payload that
   carries no sector map, sector wires evaluate nothing.

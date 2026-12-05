@@ -1,7 +1,7 @@
 import { METRICS, PAYLOADS, REGISTRY_VERSION, LIMITS, metricById } from "../../shared/ff-contract.js";
 import { robustZ, scaledInt } from "../../shared/ff-stats.js";
 import { priorSessions } from "../../shared/ff-session.js";
-import { unpackSeries } from "../../shared/flows-positioning.js";
+import { unpackLogSeries, unpackSeries } from "../../shared/flows-positioning.js";
 import { CARRY_FIELDS } from "./ff-carry.mjs";
 
 export const FF_METRICS_VERSION = 1;
@@ -17,6 +17,10 @@ export const PAST_MOVES = LIMITS.maxPastReports;
 export const SECTOR_SET_MIN_DAYS = 18;
 
 export const SKEW_BAND_PT = 0.5;
+
+export const SKEW_SHIFT = Object.freeze({ recent: 5, recentMin: 4, base: 20, baseMin: 16, diffsMin: 8, noiseMult: 2, bandPt: SKEW_BAND_PT });
+
+export const THIN_PREMIUM = 25000;
 
 export const THIN_CONTRACTS = LIMITS.thinContracts;
 
@@ -38,6 +42,11 @@ const NAME_SHIPPED = Object.freeze(SHIPPED.filter((id) => metricById(id).subject
 
 const SECTOR_SHIPPED = Object.freeze(SHIPPED.filter((id) => metricById(id).subject === "sector"));
 
+const HIST_COLUMNS = Object.freeze([
+  ["np", "np", unpackSeries], ["vol", "vol", unpackSeries], ["pc", "pc", unpackSeries],
+  ["cp", "lcp", unpackLogSeries], ["pp", "lpp", unpackLogSeries],
+]);
+
 export function parseHist(payload) {
   if (!payload || typeof payload !== "object" || !isDay(payload.d0) || !Array.isArray(payload.dd)) return null;
   const v = payload.volume;
@@ -45,8 +54,8 @@ export function parseHist(payload) {
   const base = Date.parse(payload.d0 + "T00:00:00Z");
   const days = payload.dd.map((o) => (Number.isInteger(o) && o >= 0 ? new Date(base + o * DAY_MS).toISOString().slice(0, 10) : null));
   const series = {};
-  for (const key of ["np", "vol", "pc"]) {
-    const values = unpackSeries(v[key]);
+  for (const [key, from, unpack] of HIST_COLUMNS) {
+    const values = unpack(v[from]);
     if (!values.length) {
       series[key] = new Map();
       continue;
@@ -61,7 +70,7 @@ export function parseHist(payload) {
   return { asOf: isDay(v.asOf) ? v.asOf : null, session: isDay(payload.sessionDate) ? payload.sessionDate : null, ...series };
 }
 
-class Column {
+export class Column {
   constructor(id, length) {
     this.id = id;
     this.metric = metricById(id);
@@ -160,8 +169,12 @@ export function baselineOf(series, days) {
   });
 }
 
-export function robustColumn(col, i, { x, series, days, floor, zSpace }) {
-  const r = robustZ({ x, baseline: baselineOf(series, days), floor, zSpace });
+export const SKIP_COLUMN = Object.freeze({ skip: true, put() {}, miss() {}, baseline() {} });
+
+export function robustColumn(col, i, { x, series, days }) {
+  if (col.skip) return null;
+  const spec = col.metric.baseline;
+  const r = robustZ({ x, baseline: baselineOf(series, days), floor: spec.floor, zSpace: spec.zSpace });
   col.baseline(i, r.n, r.floored);
   if (r.z === null) {
     col.miss(i, r.reason === "warming" || r.reason === "thin" || r.reason === "out_of_range" ? r.reason : "missing");
@@ -169,6 +182,14 @@ export function robustColumn(col, i, { x, series, days, floor, zSpace }) {
   }
   col.put(i, r.z);
   return r;
+}
+
+const CLEAN = new WeakMap();
+
+function memo(key, make) {
+  let out = CLEAN.get(key);
+  if (!out) CLEAN.set(key, (out = make()));
+  return out;
 }
 
 function thinSeries(volMap, pcMap) {
@@ -183,12 +204,42 @@ function thinSeries(volMap, pcMap) {
   return out;
 }
 
-function histColumns(session, days, hist, cols, i) {
+export function thinPremium(cpMap, ppMap) {
+  const out = new Map();
+  for (const [d, pp] of ppMap) {
+    const cp = cpMap.get(d);
+    if (finite(cp) && finite(pp) && cp >= THIN_PREMIUM && pp >= THIN_PREMIUM) out.set(d, pp / cp);
+  }
+  return out;
+}
+
+function putColumns(session, days, hist, cols, i) {
+  const pp = cols["flow.put_premium"];
+  const zpp = cols["flow.put_premium.z20"];
+  const zr = cols["flow.pc_premium.z20"];
+  const today = hist.pp.get(session);
+  if (!hist.pp.size) {
+    for (const c of [pp, zpp, zr]) c.miss(i, "short_history");
+    return;
+  }
+  if (!finite(today)) {
+    for (const c of [pp, zpp, zr]) c.miss(i, "missing");
+    return;
+  }
+  pp.put(i, today);
+  robustColumn(zpp, i, { x: today, series: hist.pp, days });
+  if (zr.skip) return;
+  const clean = memo(hist.pp, () => thinPremium(hist.cp, hist.pp));
+  if (!clean.has(session)) zr.miss(i, finite(hist.cp.get(session)) ? "thin" : "missing");
+  else robustColumn(zr, i, { x: clean.get(session), series: clean, days });
+}
+
+export function histColumns(session, days, hist, cols, i) {
   const np = cols["flow.net_premium"];
   const zn = cols["flow.net_premium.z20"];
   const zv = cols["flow.volume.z20"];
   const zp = cols["flow.pc_volume.z20"];
-  const all = [np, zn, zv, zp];
+  const all = [np, zn, zv, zp, cols["flow.put_premium"], cols["flow.put_premium.z20"], cols["flow.pc_premium.z20"]];
   if (!hist) {
     for (const c of all) c.miss(i, "missing");
     return null;
@@ -200,17 +251,19 @@ function histColumns(session, days, hist, cols, i) {
   const today = hist.np.get(session);
   if (finite(today)) np.put(i, today);
   else np.miss(i, "missing");
-  const spec = (id) => metricById(id).baseline;
-  if (finite(today)) robustColumn(zn, i, { x: today, series: hist.np, days, floor: spec(zn.id).floor, zSpace: spec(zn.id).zSpace });
+  if (finite(today)) robustColumn(zn, i, { x: today, series: hist.np, days });
   else zn.miss(i, "missing");
   const vol = hist.vol.get(session);
-  if (finite(vol)) robustColumn(zv, i, { x: vol, series: hist.vol, days, floor: spec(zv.id).floor, zSpace: spec(zv.id).zSpace });
+  if (finite(vol)) robustColumn(zv, i, { x: vol, series: hist.vol, days });
   else zv.miss(i, "missing");
-  const clean = thinSeries(hist.vol, hist.pc);
-  const pc = hist.pc.get(session);
-  if (!finite(pc) || !finite(vol)) zp.miss(i, "missing");
-  else if (!clean.has(session)) zp.miss(i, "thin");
-  else robustColumn(zp, i, { x: pc, series: clean, days, floor: spec(zp.id).floor, zSpace: spec(zp.id).zSpace });
+  if (!zp.skip) {
+    const pc = hist.pc.get(session);
+    const clean = memo(hist.pc, () => thinSeries(hist.vol, hist.pc));
+    if (!finite(pc) || !finite(vol)) zp.miss(i, "missing");
+    else if (!clean.has(session)) zp.miss(i, "thin");
+    else robustColumn(zp, i, { x: pc, series: clean, days });
+  }
+  putColumns(session, days, hist, cols, i);
   return hist;
 }
 
@@ -235,21 +288,49 @@ export function impliedRatio(cardX, session) {
   return { value: implied / mean, n: moves.length };
 }
 
-export function skewCross(cardX, session) {
+const medianOf = (list) => {
+  const v = list.slice().sort((a, b) => a - b);
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+};
+
+export function skewSeries(cardX) {
   const s = cardX && cardX.skew;
-  if (!s || s.status !== "ok") return { reason: "missing" };
+  if (!s || s.status !== "ok") return null;
   const ser = s.series;
-  if (!ser || !Array.isArray(ser.d) || !Array.isArray(ser.rr25) || ser.d.length !== ser.rr25.length) return { reason: "missing" };
-  const last = ser.d.length - 1;
-  if (last < 1) return { reason: "short_history" };
-  if (ser.d[last] !== session) return { reason: "stale" };
-  const cur = ser.rr25[last];
-  const prev = ser.rr25[last - 1];
-  if (!finite(cur) || !finite(prev)) return { reason: "missing" };
-  const asPoints = (v) => Math.round(-v * 1000) / 10;
-  const a = asPoints(cur);
-  const b = asPoints(prev);
-  return { value: a > 0 && b <= -SKEW_BAND_PT ? 1 : 0, now: a, before: b };
+  if (!ser || !Array.isArray(ser.d) || !Array.isArray(ser.rr25) || ser.d.length !== ser.rr25.length || !ser.d.length) return null;
+  const at = new Map();
+  ser.d.forEach((d, i) => {
+    if (isDay(d) && finite(ser.rr25[i])) at.set(d, -ser.rr25[i] * 100);
+  });
+  return { at, last: ser.d[ser.d.length - 1] };
+}
+
+export function skewShiftAt(at, session, sessionsBefore = priorSessions) {
+  const R = SKEW_SHIFT;
+  const before = sessionsBefore(session, R.recent - 1 + R.base);
+  const recent = [session, ...before.slice(0, R.recent - 1)].map((d) => at.get(d)).filter(finite);
+  if (recent.length < R.recentMin) return { reason: "short_history", n: recent.length };
+  const level = medianOf(recent);
+  const baseDays = before.slice(R.recent - 1).reverse();
+  const base = baseDays.map((d) => at.get(d));
+  const kept = base.filter(finite);
+  if (kept.length < R.baseMin) return { level, flip: null, reason: "short_history", n: kept.length };
+  const diffs = [];
+  for (let i = 1; i < base.length; i++) if (finite(base[i]) && finite(base[i - 1])) diffs.push(base[i] - base[i - 1]);
+  if (diffs.length < R.diffsMin) return { level, flip: null, reason: "thin", n: diffs.length };
+  const dm = medianOf(diffs);
+  const noise = (LIMITS.madScale * medianOf(diffs.map((v) => Math.abs(v - dm)))) / Math.SQRT2;
+  const bar = Math.max(R.bandPt, R.noiseMult * noise);
+  const was = medianOf(kept);
+  return { level, was, noise, bar, flip: level >= bar && was <= -bar ? 1 : 0, reason: null };
+}
+
+export function skewShift(cardX, session) {
+  const ser = skewSeries(cardX);
+  if (!ser) return { reason: "missing" };
+  if (ser.last !== session) return { reason: "stale" };
+  return skewShiftAt(ser.at, session);
 }
 
 export function ivVolOfVol(cardX, session) {
@@ -328,20 +409,23 @@ function earnColumns(session, universe, universeIndex, cardX, cols, i) {
 
 function skewColumns(session, card, cardX, cols, i) {
   const rr = cols["vol.rr25.30d"];
-  const x0 = cols["vol.rr25.30d.x0"];
+  const level = cols["vol.rr25_med5.30d"];
+  const flip = cols["vol.rr25_med5.30d.x0"];
   const f = engineFact(card, "skew.rr25.30", session);
   if (f.reason) rr.miss(i, f.reason);
-  else rr.put(i, times100(f.value));
-  if (!cardX) x0.miss(i, "missing");
-  else if (cardX.sessionDate !== session) x0.miss(i, "stale");
-  else {
-    const c = skewCross(cardX, session);
-    if (c.reason) x0.miss(i, c.reason);
-    else x0.put(i, c.value);
+  else rr.put(i, times100(-f.value));
+  if (!cardX || cardX.sessionDate !== session) {
+    for (const c of [level, flip]) c.miss(i, cardX ? "stale" : "missing");
+    return;
   }
+  const c = skewShift(cardX, session);
+  if (!finite(c.level)) level.miss(i, c.reason || "missing");
+  else level.put(i, c.level);
+  if (c.flip === 0 || c.flip === 1) flip.put(i, c.flip);
+  else flip.miss(i, c.reason || "missing");
 }
 
-function sectorBlock(session, days, order, sectorOf, hists) {
+export function sectorBlock(session, days, order, sectorOf, hists) {
   const names = [];
   for (const s of sectorOf) if (s !== null && !names.includes(s)) names.push(s);
   names.sort();
@@ -378,8 +462,7 @@ function sectorBlock(session, days, order, sectorOf, hists) {
       const v = sum(d);
       if (v !== null) baseline.set(d, v);
     }
-    const spec = metricById(z.id).baseline;
-    robustColumn(z, k, { x: sum(session), series: baseline, days, floor: spec.floor, zSpace: spec.zSpace });
+    robustColumn(z, k, { x: sum(session), series: baseline, days });
     const positive = chosen.filter((h) => h.np.get(session) > 0).length;
     b.put(k, positive / chosen.length);
   });
@@ -457,13 +540,13 @@ export function buildMetrics({ sessionDate, generatedAt, universe, histOf, cardX
     const isCarded = i < carded.length;
     if (isCarded) hists[i] = histColumns(sessionDate, days, hist(t), cols, i);
     else {
-      for (const id of ["flow.net_premium", "flow.net_premium.z20", "flow.volume.z20", "flow.pc_volume.z20"]) cols[id].miss(i, "not_carded");
+      for (const id of ["flow.net_premium", "flow.net_premium.z20", "flow.volume.z20", "flow.pc_volume.z20", "flow.put_premium", "flow.put_premium.z20", "flow.pc_premium.z20"]) cols[id].miss(i, "not_carded");
     }
     const x = isCarded ? cardX(t) : null;
     earnColumns(sessionDate, universe, uIndex.has(t) ? uIndex.get(t) : -1, x, cols, i);
     skewColumns(sessionDate, isCarded ? card(t) : null, x, cols, i);
     if (!isCarded) {
-      for (const id of ["vol.rr25.30d", "vol.rr25.30d.x0", "vol.iv.30d.zvov", "earn.confirmed", "earn.implied_ratio"]) {
+      for (const id of ["vol.rr25.30d", "vol.rr25_med5.30d", "vol.rr25_med5.30d.x0", "vol.iv.30d.zvov", "earn.confirmed", "earn.implied_ratio"]) {
         if (cols[id].vals[i] === null) cols[id].reasons[i] = "not_carded";
       }
     }

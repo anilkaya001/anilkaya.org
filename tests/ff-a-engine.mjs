@@ -147,6 +147,18 @@ function hVectors(M, R) {
   const ev = JSON.parse(big.hits[0].evidence_json);
   R.eq([ev.clauses[0].value, ev.clauses[0].floored], [50, true], "H2 the evidence says the denominator was floored");
   R.ok(M.sentence.renderHit(ev).rows[0].floored === true, "H2 and the table says floored");
+  R.eq([ev.clauses[0].space, M.sentence.renderHit(ev).rows[0].space], ["slog", "slog"], "the evidence and the table name the space a z was taken in");
+  R.eq(M.sentence.renderHit({ ...ev, clauses: [{ ...ev.clauses[0], space: "cubic" }] }).rows[0].space, null, "a space the table does not know is not printed");
+  {
+    const zv = "vol.iv.30d.zvov";
+    const bodyV = bodyOf("nightly", [{ m: zv, op: ">=", x: 3 }, { m: "earn.sessions", op: "<=", x: 10 }], { scope: { kind: "names", symbols: ["SYA000"] } });
+    const snapV = snapshotOf({ kind: "nightly", session: "2026-03-09", symbols: ["SYA000"], cols: { [zv]: [5], "earn.sessions": [3] }, n: { [zv]: [60] } }, M);
+    const storeV = new Store();
+    storeV.run(M, snapV, [wireOf(M, { id: "w-dddddddddddddddd", body: bodyV })]);
+    R.eq(storeV.hits.length, 1, "a wire on the volatility-change z fires");
+    const evV = JSON.parse(storeV.hits[0].evidence_json);
+    R.eq(evV.clauses.map((c) => Object.hasOwn(c, "space")), [false, false], "a z in the linear space and a fact carry no space");
+  }
   const warm = S.robustZ({ x: 5e6, baseline: [...Array(11).fill(1e6), ...Array(9).fill(null)], floor });
   const warmBody = bodyOf("nightly", [{ m: Z, op: ">=", x: 3 }], { scope: { kind: "names", symbols: ["SYA000", "SYB001"] } });
   const warmWire = wireOf(M, { id: "w-aaaaaaaaaaaaaaaa", body: warmBody });
@@ -750,9 +762,9 @@ function rerunScenarios(M, R) {
 }
 
 function modeScenarios(M, R) {
-  const body = bodyOf("nightly", [{ m: "vol.rr25.30d.x0", op: "==", x: 1 }], { scope: { kind: "names", symbols: ["SYA000"] } });
+  const body = bodyOf("nightly", [{ m: "vol.rr25_med5.30d.x0", op: "==", x: 1 }], { scope: { kind: "names", symbols: ["SYA000"] } });
   const wire = (over = {}, extra = {}) => wireOf(M, { id: "w-aaaaaaaaaaaaaaaa", body, over, ...extra });
-  const snap = snapshotOf({ kind: "nightly", session: "2026-03-09", symbols: ["SYA000"], cols: { "vol.rr25.30d.x0": [1] } }, M);
+  const snap = snapshotOf({ kind: "nightly", session: "2026-03-09", symbols: ["SYA000"], cols: { "vol.rr25_med5.30d.x0": [1] } }, M);
   const run = (w, opts) => new Store().run(M, snap, [w], opts);
   R.eq(run(wire()).hits[0].state, "delivered", "a hit is delivered");
   R.eq(run(wire(), { mode: "shadow" }).hits[0].state, "held", "shadow mode holds every hit");
@@ -765,9 +777,9 @@ function modeScenarios(M, R) {
   R.eq(run(wire({ effectiveSession: "2026-03-09" })).hits.length, 1, "and evaluated on its own day");
   const live = wireOf(M, { id: "w-bbbbbbbbbbbbbbbb", body: bodyOf("live", [{ m: "contract.premium", op: ">=", x: 1000000 }]) });
   R.eq(run(live).receipts.length, 0, "a live wire is not run by the nightly snapshot");
-  const t04 = M.house.compileHouse(M.house.houseById("h-t04"), { effectiveSession: "2026-03-02" });
+  const t04 = M.house.compileHouse(M.house.houseById("h-t04"), { effectiveSession: "2026-03-02", blocked: "metric_warming" });
   const blocked = run(t04);
-  R.eq([blocked.receipts[0].status, blocked.receipts[0].reason, blocked.hits.length], ["not_evaluated", "metric_warming", 0], "T04 is registered and says it is warming");
+  R.eq([blocked.receipts[0].status, blocked.receipts[0].reason, blocked.hits.length], ["not_evaluated", "metric_warming", 0], "a wire blocked on a warming metric is registered and says so");
   const conflict = M.house.compileHouse(M.house.houseById("h-t05"), { effectiveSession: "2026-03-02", pinned: "0".repeat(64) });
   R.eq(run(conflict).receipts[0].reason, "registry_conflict", "a house wire whose body no longer matches its pin is not evaluated");
   const poisoned = { ...wire({}, {}), get clauses() { throw new Error("boom"); } };

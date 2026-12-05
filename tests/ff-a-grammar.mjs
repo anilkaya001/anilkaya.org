@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { holdsAndPlants } from "./lib/ff-a-kit.mjs";
+import { holdsAndPlants, runBattery } from "./lib/ff-a-kit.mjs";
 import * as W from "../shared/ff-contract.js";
 import { FF_SCHEMA_SQL } from "../shared/ff-schema.js";
 import { mulberry32 } from "../shared/flows-stats.js";
@@ -141,7 +141,7 @@ function astVectors(M, R) {
   has((b) => { b.all[0].x = 20.5; }, "grammar_precision");
   has((b) => { b.all[1].x = 5000; }, "grammar_invalid");
   has((b) => { b.all[0].op = "<"; }, "grammar_invalid");
-  has((b) => { b.all.push({ m: "flow.put_premium", op: ">=", x: 2000000 }); }, "metric_unavailable");
+  has((b) => { b.all.push({ m: "vol.rr25.30d.x0", op: "==", x: 1 }); }, "metric_unavailable");
   has((b) => { b.all.push({ m: "desk.win_cc", op: ">=", x: 70 }); }, "metric_unavailable");
   has((b) => { b.all.push({ m: "earn.sessions", op: "<=", x: 10 }); }, "metric_unavailable");
   has((b) => { b.all.push({ m: "flow.net_premium.z20", op: ">=", x: 3 }); }, "metric_unavailable");
@@ -185,8 +185,7 @@ function astVectors(M, R) {
     for (const b of bodies) {
       const member = G.validateBody(b, {}).problems;
       const house = G.validateBody(b, { house: true }).problems;
-      if (t.id === "T04") R.ok(member.includes("metric_unavailable") && house.length === 0, "T04 is warming: refused for a member, registered for the house");
-      else R.eq([member, house], [[], []], "template " + t.id + " is a valid wire");
+      R.eq([member, house], [[], []], "template " + t.id + " is a valid wire");
     }
   }
   const rng = mulberry32(2026);
@@ -212,7 +211,7 @@ function deriveVectors(M, R) {
   R.eq(t1.d.control, "bh", "an anomaly clause makes a BH family");
   R.eq(t1.d.q, 0.05, "q is five per cent");
   R.eq(t1.d.rv, W.REGISTRY_VERSION, "the registry version is copied");
-  R.eq(t1.d.clauses[0], { step: 0.01, h: { abs: 0.5 }, floor: { abs: 100000, rel: 0 }, zSpace: "linear" }, "the z clause copies step, band, floor and space");
+  R.eq(t1.d.clauses[0], { step: 0.01, h: { abs: 0.5 }, floor: { abs: 0.5, rel: 0, scale: 25000 }, zSpace: "slog" }, "the z clause copies step, band, floor, unit floor and space");
   R.eq(t1.d.clauses[1], { step: 1, h: { abs: 0 }, floor: null, zSpace: null }, "a bool clause has no band");
   const t3 = G.storedBody(T("T03").ast);
   R.eq(t3.d.control, "fact", "a window wire is a fact wire");
@@ -276,7 +275,8 @@ function compileVectors(M, R) {
   const plain = G.compileWire({ id: "w-aaaaaaaaaaaaaaaa", layer: "member", memberId: "member01", version: 1, body: { ...T("T03").ast, all: [{ m: "contract.vol_oi", op: ">=", x: 3 }, { m: "contract.dte", op: "<=", x: 21 }] } });
   const swapped = G.compileWire({ id: "w-aaaaaaaaaaaaaaaa", layer: "member", memberId: "member01", version: 1, body: { ...T("T03").ast, all: [{ m: "contract.dte", op: "<=", x: 21 }, { m: "contract.vol_oi", op: ">=", x: 3 }] } });
   R.eq(plain.clauses[plain.lead].m, swapped.clauses[swapped.lead].m, "two wires with the same clauses lead with the same clause");
-  R.eq(G.compileWire({ id: "h-t04", layer: "house", version: 1, body: T("T04").ast }).blocked, "metric_warming", "T04 is blocked: warming");
+  R.eq(G.compileWire({ id: "h-t04", layer: "house", version: 1, body: T("T04").ast }).blocked, null, "T04 is evaluated now that its history is stored");
+  R.eq(G.compileWire({ id: "w-aaaaaaaaaaaaaaaa", layer: "member", memberId: "member01", version: 1, body: { ...T("T06").ast, all: [{ m: "vol.rr25.30d.x0", op: "==", x: 1 }] } }).blocked, "metric_hidden", "a stored wire on the retired one-session crossing is blocked, never evaluated");
   R.eq(G.compileWire({ id: "h-t01", layer: "house", version: 1, body: T("T01").ast, pinned: "0".repeat(64) }).blocked, "registry_conflict", "a pinned hash that differs blocks the house wire");
   R.eq(G.compileWire({ id: "h-t01", layer: "house", version: 1, body: T("T01").ast, pinned: t1.astHash }).blocked, null, "a matching pin does not block");
   const future = G.storedBody(T("T01").ast);
@@ -335,7 +335,7 @@ function versionVectors(M, R) {
   const r = G.prepareVersion(T("T01").ast, { universeSize: 850, now, template: "T01" });
   R.eq(r.ok, true, "a template is a valid version");
   const v = r.version;
-  R.eq([v.template, v.cadence, v.scope_kind, v.control, v.exp_week, v.registry_version, v.effective_session], ["T01", "nightly", "universe", "bh", 0.28, 1, "2026-03-09"], "the version row");
+  R.eq([v.template, v.cadence, v.scope_kind, v.control, v.exp_week, v.registry_version, v.effective_session], ["T01", "nightly", "universe", "bh", 0.28, W.REGISTRY_VERSION, "2026-03-09"], "the version row");
   R.eq(v.clause_hash, G.clauseHashOf(T("T01").ast), "its clause hash");
   R.eq(v.ast_hash, sha(v.ast_json), "its ast hash is the hash of its stored text");
   R.ok(v.sentence.length <= 280 && v.sentence.startsWith("When "), "its sentence");
@@ -363,13 +363,15 @@ function houseVectors(M, R) {
   R.eq(H.HOUSE_WIRES.length, 9, "nine house wires");
   for (const w of H.HOUSE_WIRES) {
     R.eq(w.astHash, w.computedHash, "the pinned hash of " + w.id);
-    R.eq(w.version, 1, w.id + " is version 1");
+    R.eq(w.version, 2, w.id + " is version 2, the versions that read registry version 2");
+    R.eq(w.effectiveSession, "2026-12-07", w.id + " takes effect at a session boundary");
     R.ok(/^\d{4}-\d{2}-\d{2}$/.test(w.effectiveSession), w.id + " has an effective session");
     R.ok(w.sentence.length <= 280 && w.title.length <= 80, w.id + " sentence and title fit");
     R.eq(M.grammar.validateBody(w.body, { house: true }).problems, [], w.id + " is a valid house body");
     const c = H.compileHouse(w);
     R.eq(c.layer, "house", w.id + " compiles as a house wire");
-    R.eq(c.blocked, w.id === "h-t04" ? "metric_warming" : null, w.id + " is blocked only while its metrics warm");
+    R.eq(c.blocked, null, w.id + " is not blocked");
+    R.eq(c.registryVersion, W.REGISTRY_VERSION, w.id + " reads the current registry");
     R.eq(c.catchup, w.id === "h-t03", "only T03 has the catch-up pass");
     const rows = H.houseRows(w, 1780000000000);
     const db = new DatabaseSync(":memory:");
@@ -406,7 +408,6 @@ const plants = [
   { name: "unsorted symbols accepted", target: G, transforms: [["|| s.some((x, i) => i > 0 && !(s[i - 1] < x))) add(\"grammar_invalid\", \"symbols\");", ") add(\"grammar_invalid\", \"symbols\");"]] },
   { name: "a client control field accepted", target: G, transforms: [["add(extra.some((k) => AST_GRAMMAR.rejectedFromClient.includes(k)) ? \"client_derived_field\" : \"grammar_invalid\", extra.join(\",\"));\n    return finish(problems, details);", ""]] },
   { name: "the rail cadence accepted", target: G, transforms: [["if (CADENCES_RESERVED.includes(body.cadence)) add(\"scope_reserved\", \"cadence\");\n  else if (!CADENCES.includes(body.cadence)) add(\"grammar_invalid\", \"cadence\");", "if (!CADENCES.includes(body.cadence) && !CADENCES_RESERVED.includes(body.cadence)) add(\"grammar_invalid\", \"cadence\");"]] },
-  { name: "a warming metric accepted for members", target: G, transforms: [["export const statusOk = (metric, { house = false } = {}) => metric.status === \"ready\" || metric.status === \"limited\" || (house && metric.status === \"warming\");", "export const statusOk = (metric) => metric.status === \"ready\" || metric.status === \"limited\" || metric.status === \"warming\";"]] },
   { name: "an anomaly in a live wire accepted", target: G, transforms: [["if (body.cadence === \"live\" && (anomaly || sources.size > 1)) add(\"grammar_invalid\", \"live source\");", ""]] },
   { name: "three clauses on one metric accepted", target: G, transforms: [["if (Object.values(perMetric).some((n) => n > LIMITS.clausesPerMetric)) add(\"grammar_invalid\", \"clauses per metric\");", ""]] },
   { name: "equality on a z accepted", target: G, transforms: [["else if (c.op === \"==\" && m.kind === \"anomaly\") add(\"grammar_invalid\", \"equality on a z\");", ""]] },
@@ -420,7 +421,6 @@ const plants = [
   { name: "a block that reads the registry's band, not the version's", target: G, transforms: [["const h20 = m.subject === \"window\" ? 0 : band20(m.unit, xi, dc.h);", "const h20 = m.subject === \"window\" ? 0 : band20(m.unit, xi, m.h || UNITS[m.unit].h);"]] },
   { name: "a house wire with no pin check", target: G, transforms: [["if (!blocked && spec.pinned && spec.pinned !== hashStored(stored)) blocked = \"registry_conflict\";", ""]] },
   { name: "a newer registry evaluated anyway", target: G, transforms: [["if (!blocked && d.rv > REGISTRY_VERSION) blocked = \"registry_version\";", ""]] },
-  { name: "a warming metric evaluated anyway", target: G, transforms: [["if (!blocked && metrics.some((m) => m.status === \"warming\")) blocked = \"metric_warming\";", ""]] },
   { name: "a budget that is one cent generous", target: G, transforms: [["if (spent + mine > 100 * b) out.push(\"budget_exceeded\");", "if (spent + mine > 100 * b + 1) out.push(\"budget_exceeded\");"]] },
   { name: "a budget in floats", target: G, transforms: [["const spent = own.reduce((n, w) => n + (finite(w.expWeek) ? Math.round(w.expWeek * 100) : 0), 0);", "const spent = own.reduce((n, w) => n + (finite(w.expWeek) ? w.expWeek * 100 - 0.4 : 0), 0);"]] },
   { name: "a wire limit of 51", target: G, transforms: [["if (own.length >= LIMITS.armedMemberWires) out.push(\"wire_limit\");", "if (own.length > LIMITS.armedMemberWires) out.push(\"wire_limit\");"]] },
@@ -437,4 +437,31 @@ const plants = [
 ];
 
 const out = await holdsAndPlants("ff-a-grammar", battery, plants);
-console.log(`ff-a-grammar: ${out.checks} checks passed`);
+
+const WARM = { "ff-contract": [["metric(\"flow.put_premium.z20\", {", "metric(\"flow.put_premium.z20\", {\n    status: \"warming\","]] };
+
+function warmBattery(M, R) {
+  const G2 = M.grammar;
+  const t04 = W.TEMPLATES.find((t) => t.id === "T04");
+  R.ok(G2.validateBody(t04.ast, {}).problems.includes("metric_unavailable"), "a wire on a warming metric is refused for a member");
+  R.eq(G2.validateBody(t04.ast, { house: true }).problems, [], "and registered for the house");
+  R.eq(G2.compileWire({ id: "h-t04", layer: "house", version: 2, body: t04.ast }).blocked, "metric_warming", "a house wire on a warming metric is blocked while it warms");
+  R.eq(M.house.compileHouse(M.house.houseById("h-t04")).blocked, "metric_warming", "and so is the house entry, whose pin still matches");
+  R.eq(M.house.compileHouse(M.house.houseById("h-t01")).blocked, null, "a wire on other metrics is not");
+}
+
+const warm = await runBattery(warmBattery, WARM);
+if (warm.fails.length) {
+  for (const f of warm.fails) console.error("  FAIL " + f);
+  throw new Error("ff-a-grammar: the warming-metric checks failed");
+}
+const warmPlants = [
+  { name: "a warming metric accepted for members", transforms: [["export const statusOk = (metric, { house = false } = {}) => metric.status === \"ready\" || metric.status === \"limited\" || (house && metric.status === \"warming\");", "export const statusOk = (metric) => metric.status === \"ready\" || metric.status === \"limited\" || metric.status === \"warming\";"]] },
+  { name: "a warming metric evaluated anyway", transforms: [["if (!blocked && metrics.some((m) => m.status === \"warming\")) blocked = \"metric_warming\";", ""]] },
+];
+for (const p of warmPlants) {
+  const r = await runBattery(warmBattery, { ...WARM, "ff-grammar": p.transforms });
+  if (!r.fails.length) throw new Error("ff-a-grammar: planted wrong build that no check caught: " + p.name);
+}
+console.log(`ff-a-grammar: ${warm.checks} warming-metric checks hold in a world where one metric warms; ${warmPlants.length} of ${warmPlants.length} planted wrong builds fail`);
+console.log(`ff-a-grammar: ${out.checks + warm.checks} checks passed`);

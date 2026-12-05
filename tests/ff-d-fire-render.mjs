@@ -167,7 +167,8 @@ async function behaviours(browser) {
   ok((await text()).includes("3 of 50 wires armed · 1 of 5 live · false alarms 0.4 of 2 a week"), "the header reads the member's limits from the API");
   ok((await page.textContent('[data-rate="T01"]')) === "House: 1 in 12 sessions", "a house record is printed as the API words it");
   ok((await page.textContent('[data-rate="T02"]')).startsWith(DASH + " under 20 sessions"), "a house record that is not measured is a dash with its reason");
-  ok(!(await page.textContent("#ffxTpls")).includes("T04") && (await page.locator(".ffx-trow").count()) === 9, "a blank wire and eight templates, none warming or hidden");
+  ok((await page.locator(".ffx-trow").count()) === 9, "a blank wire and eight templates, one row each: the list has no room for a tenth on a short phone");
+  ok((await page.textContent("#ffxTpls")).includes("Hedge demand on my names") && (await page.textContent("#ffxTpls")).includes("Implied move vs history"), "the hedge-demand template is offered and the two implied-move wires share a row");
   ok((await text()).includes(DASH + " Add a condition") === false, "no stray dash in the picker");
 
   await page.click('[data-k="arm"]', { force: true });

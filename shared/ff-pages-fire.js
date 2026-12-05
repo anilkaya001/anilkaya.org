@@ -41,16 +41,8 @@ export function templateRows() {
   const rows = [];
   for (const t of TEMPLATES) {
     if (t.ast === null) continue;
-    if (Array.isArray(t.variants)) {
-      t.variants.forEach((v, i) => {
-        const ast = { ...t.ast, all: v.clauses.map((c) => ({ ...c })) };
-        const status = worst(ast.all.map((c) => c.m));
-        rows.push({ key: t.id + String.fromCharCode(97 + i), id: t.id, title: v.sentence, cadence: t.cadence, status, note: t.note, house: [v.id], ast });
-      });
-    } else {
-      const status = worst(t.ast.all.map((c) => c.m));
-      rows.push({ key: t.id, id: t.id, title: t.title, cadence: t.cadence, status, note: t.note, house: t.house.slice(), ast: t.ast });
-    }
+    const status = worst(t.ast.all.map((c) => c.m));
+    rows.push({ key: t.id, id: t.id, title: t.title, cadence: t.cadence, status, note: t.note, house: t.house.slice(), ast: t.ast });
   }
   return rows.filter((r) => USABLE.includes(r.status));
 }

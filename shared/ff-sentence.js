@@ -94,6 +94,7 @@ export function evidenceRows(e) {
     threshold: formatValue(c.x, c.unit),
     ok: c.ok !== false,
     floored: c.floored === true,
+    space: c.space === "log" || c.space === "slog" ? c.space : null,
     baseline: Number.isInteger(c.n) ? c.n + "/" + (c.window || LIMITS.baselineWindow) + " sessions" : null,
   }));
 }

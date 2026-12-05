@@ -76,6 +76,7 @@ const GLOBALS = [
   global("flowlab-corr", { capBytes: 32 * 1024, required: ["v", "sessionDate", "status"] }),
   global("ff-metrics", { capBytes: 96 * 1024, required: ["v", "sessionDate", "generatedAt", "t", "cols"] }),
   global("ff-carry", { capBytes: 96 * 1024, required: ["v", "sessionDate", "generatedAt", "windows"] }),
+  global("ff-calibration", { capBytes: 64 * 1024, required: ["v", "sessionDate", "generatedAt", "wires"] }),
   global("eventrisk", { capBytes: 96 * 1024, required: ["v", "sessionDate", "generatedAt"] }),
   global("er-sectors", { cadence: "weekly", capBytes: 96 * 1024, required: ["v", "readAt"] }),
 ];
