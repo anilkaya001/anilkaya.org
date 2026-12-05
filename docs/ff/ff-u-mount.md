@@ -56,17 +56,21 @@ Edits are in the files `SHARED_EDITS` lists. Outside that list, and why:
 
 ## Deferred, and why
 
-- **Inbox and Digest pages** (lane E). Their page rows exist and answer an
-  honest not-released page with a link to Fire. The Wires page, the sidebar
-  mark and the name panel have since landed: `ffSlots` in
-  `shared/flows-pages.js` inserts the `mark` slot when `FF_ROUTE_WIRES` is on
-  and the `name-panel` slot on the ticker page when `FF_ROUTE_INBOX` is on too.
+- **Inbox and Digest pages** (lane E). At the mount their page rows
+  answered an honest not-released page with a link to Fire. Both have since
+  landed, with the Wires page, the sidebar mark and the name panel: `ffSlots`
+  in `shared/flows-pages.js` inserts the `mark` slot when `FF_ROUTE_WIRES` is
+  on and the `name-panel` slot on the ticker page when `FF_ROUTE_INBOX` is on
+  too.
 - **`ff-calibration`** was not registered at the mount. Since release 2.4.0
   the nightly writes it (`scripts/flows-legs/ff-calibrate.mjs`) and a record's
   budget and placebo come from it; a wire that is not measured yet carries the
-  reason on its record and its hits are held. `ff_arch` is never written.
-  Since 2026-12-05 the night writes every armed wire's `all` record and the
-  confirmations of window hits, and a run row holds the rows it read and wrote.
+  reason on its record and its hits are held.
+- **`ff_arch`** was never written at the mount. Since release 2.4.1 the live
+  pass and the housekeeping firing write it (`shared/ff-archive.js`).
+- **Records and confirmations.** Since 2026-12-05 the night writes every
+  armed wire's `all` record and the confirmations of window hits, and a run
+  row holds the rows it read and wrote.
 - **Tier 1 evaluation.** Only a landed `live:alerts` write starts a live look.
 - **Live `no_looks` receipts** at the close are not written.
 - **Phone tab bar** has no Fire entry; the drawer has it.

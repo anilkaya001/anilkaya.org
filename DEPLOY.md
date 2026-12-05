@@ -3851,9 +3851,10 @@ smoke checks and the load tool's guards against fakes, with no server.
 Fire & Forget (the wires product, `docs/ff/contract.md`) is mounted in the
 Worker and shipped in shadow. Shadow means: members can open `/flows/fire/`,
 preview and arm wires; the evaluator runs on the nightly and on live landings;
-every hit it finds is stored with state `held`; nothing is delivered, because
-the Inbox, Digest and Wires pages (lanes E, F and H) are not built and answer
-with a not-released page. The Fire page says so in one sentence.
+every hit it finds is stored with state `held`; nothing is delivered. The
+Fire, Inbox, Digest and Wires pages are built and each says so in one
+sentence: in shadow their hit lists stay empty and the receipts and records
+are real.
 
 **Before the first deploy.** Apply `migrations/0026_ff.sql` to production D1
 (section 3). The Worker also runs the same sixteen `CREATE TABLE IF NOT
@@ -3874,8 +3875,8 @@ list, so the file is what the next deploy runs):
 |---|---|---|
 | `FF_MODE` | `shadow` | `on` delivers, `shadow` evaluates and holds every hit, anything else is off |
 | `FF_ROUTE_FIRE` | `on` | the Fire page, its sidebar entry and the compose routes |
-| `FF_ROUTE_WIRES` | `on` | the wire routes |
-| `FF_ROUTE_INBOX` | `on` | the inbox routes (the page is a placeholder) |
+| `FF_ROUTE_WIRES` | `on` | the Wires page, the wire routes and the sidebar mark |
+| `FF_ROUTE_INBOX` | `on` | the Inbox and Digest pages, their routes and the name panel |
 | `FF_ROUTE_EXPORT` | `on` | the export route |
 
 Off is closed everywhere: every `/api/ff/*` route answers JSON 404 `ff_off`,
@@ -3905,13 +3906,27 @@ for an unset, empty, `off` and misspelt value).
   attempts, and only on that session's figures. Past the deadline it flags
   the armed wires of a night that never ran as `not_evaluated`, reason
   `run_late`. In the 03:00 ET window it prunes run rows older than fourteen
-  days. A store that refuses fails this guard alone.
-- After a `live:alerts` write has landed (status 200), the fetch handler
-  starts the live evaluation in `ctx.waitUntil`. The hook's whole body is in
-  a catch that only logs `ff live tick failed`; the write has already been
-  answered. The Tier 1 cron has no evaluation hook: live wires are looked at
-  when the Actions live leg lands a record, about every five minutes in the
-  regular session.
+  days, the quiet periods that have ended, and the archive's sessions past
+  the 120 kept. A store that refuses fails this guard alone.
+- A live look starts when a `live:alerts` write lands. Under
+  `FLOWS_LIVE_MODE = "worker"` that is the Worker's own five-minute pass, in
+  the same cron lifetime that committed the row; under `actions` it is the
+  loop's accepted ingest write (status 200), in `ctx.waitUntil`, after the
+  write has been answered. Either way the hook's whole body is in a catch
+  that only logs `ff live tick failed`.
+- **The intraday archive** (`ff_arch`, since release 2.4.1). A pass that
+  stored `live:strips` is followed by one statement that copies the stored
+  row, inside the database, into the quarter-hour slot of its own read time
+  (`q00` to `q25` from the open). The first pass of a quarter hour that
+  read the feed wins and the row is never rewritten; a pass that read
+  nothing does not take the slot. Thirty minutes after the close the
+  housekeeping firing files three `close` rows, the stored strips, breadth
+  and alerts, and asks again at each firing for three hours. A regular
+  session leaves 29 rows and an early close 17: about 0.9 MB on the sizes
+  stored on 2026-12-04, at most 1.9 MB by the three keys' byte caps. 120
+  sessions are kept, about 110 MB. A failure is logged as `ff archive slot
+  failed` or `ff archive close failed` and stops nothing else. The archive
+  runs in shadow too: it is collection, not delivery.
 
 **Row budget.** `tests/lib/d1-budget.mjs` prices the mount (`ff.mount`) beside
 the four lines of `tests/lib/d1-budget-ff.mjs`; `flows-d1-budget` sums them
@@ -3924,7 +3939,14 @@ housekeeping firing past the deadline reads two rows and writes none.
 wrangler d1 execute iewt --remote --command "SELECT id, status, attempts, started_at FROM ff_run ORDER BY started_at DESC LIMIT 10"
 wrangler d1 execute iewt --remote --command "SELECT state, COUNT(*) FROM ff_hit GROUP BY state"
 wrangler d1 execute iewt --remote --command "SELECT session, status, reason, COUNT(*) FROM ff_receipt GROUP BY 1, 2, 3 ORDER BY 1 DESC LIMIT 20"
+wrangler d1 execute iewt --remote --command "SELECT session, COUNT(*) AS n, SUM(src = 'strips' AND slot <> 'close') AS slots, SUM(slot = 'close') AS closing, SUM(length(body)) AS chars FROM ff_arch GROUP BY session ORDER BY session DESC LIMIT 10"
 ```
+
+The last query is the archive: a regular session reads 29 rows, 26 slots and
+3 closing rows. Fewer slots means a quarter hour in which no pass read the
+feed. The owner's `GET /api/flows/ops?part=coverage` carries the same in
+`coverage.archive` (first and last session held, the sessions spanned, the
+last session's rows against the rows its length expects).
 
 In shadow every `ff_hit` row is `held`. `GET /api/ff/health` (signed in)
 names the mode, each route's availability and the evaluator's last run. The
@@ -3932,14 +3954,23 @@ nightly's `meta.stages` carries the `ff` stage record. Logs to search:
 `ff housekeeping failed`, `ff live tick failed`, `ff run failed`.
 
 **Turning it off.** Set `FF_MODE = "off"` in `wrangler.toml` and deploy.
-Stored wires, hits and receipts stay; nothing is evaluated. `FF_NIGHTLY=off`
-in the nightly workflow's environment skips the pipeline's `ff` stage alone
-(the stage is on when the variable is unset). To close only the
-page, set `FF_ROUTE_FIRE = "off"`.
+Stored wires, hits and receipts stay; nothing is evaluated and nothing is
+archived. `FF_NIGHTLY=off` in the nightly workflow's environment skips the
+pipeline's `ff` stage alone (the stage is on when the variable is unset). To
+close only the page, set `FF_ROUTE_FIRE = "off"`. To stop the archive alone,
+with no deploy:
 
-**Before `FF_MODE = "on"`.** Lanes E, F and H (Inbox, Digest, the mark, the
-Wires page) must exist, since `on` delivers to pages that are placeholders
-today. The contract's licensing question stands: anything that leaves Flows
+```bash
+wrangler d1 execute iewt --remote --command "INSERT INTO ff_switches (scope, target, state, reason, set_at) VALUES ('channel', 'archive', 'off', 'owner', unixepoch() * 1000) ON CONFLICT(scope, target) DO UPDATE SET state = excluded.state, reason = excluded.reason, set_at = excluded.set_at"
+```
+
+Deleting that row, or setting its state to `on`, starts it again at the
+next pass. The sessions it missed stay missing: the archive is never
+backfilled.
+
+**Before `FF_MODE = "on"`.** Every tested house wire must be measured inside
+its budget by the night's calibration, or held by it, and the acceptance
+suite the contract lists must pass. The contract's licensing question stands: anything that leaves Flows
 carries Flows-computed metrics only until the owner has settled
 redistribution with the data provider. `docs/ff/ff-u-mount.md` lists the
 deferred contract items and the findings handed to the other lanes; read it

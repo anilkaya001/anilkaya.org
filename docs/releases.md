@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.4.1 · 2026-12-05 · performance · Fire & Forget starts its intraday archive: a snapshot each quarter hour and the session's closing figures, kept for 120 sessions
 ## 2.4.0 · 2026-12-05 · feature · Fire & Forget measures its own false alarms: house wires are replayed on shuffled history every night, and one outside its budget is held
 ## 2.3.1 · 2026-12-05 · performance · Fire & Forget keeps its records: every wire has a record and each window hit a confirmation
 ## 2.3.0 · 2026-12-05 · feature · Flows 2 gains a Levels view
