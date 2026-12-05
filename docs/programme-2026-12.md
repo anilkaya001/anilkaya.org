@@ -95,6 +95,20 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | A payload held for its one write falls back in order: the latest body, the one held before it, the first one held. | A refused write must not leave the stored row a night old when an earlier, smaller body of tonight would have been accepted. |
 | An Oracle row is retired only for a name that holds no card tonight, and only on a night when the card ledger itself was read. | 762 rows had outlived their names. Removing on a guess would delete the row of a name whose card write merely failed, so a night with no ledger removes nothing. |
 | The brief is measured in bytes against a named budget (`BRIEF_BYTE_BUDGET`, 120 KiB), where it was measured in characters against a number in the stage. | The ingest cap is in bytes and a multi-byte character counted as one; the same cap stopped the events payload for two nights in October. |
+| Relations are measured on daily moves, not on the day's flagged option windows. | The flow layer bins one session's flagged premium into ten-minute bins; on production it had about a dozen names and twenty bins, so by construction almost no pair could pass. Daily closes for the whole universe are already in the cards, 126 sessions deep. |
+| One factor is taken out of every name before names are compared: the market fund's own return (`RELATIONS.MARKET`, SPY), by least squares with an intercept. | Without it every pair of stocks is related through the market and the tab would say nothing. Taking out sector or statistical factors as well removes the very structure a reader wants to see (chip makers with chip makers), so they are left in. |
+| A pair's relation is the Spearman rank correlation of the two residual series on the days both have, with Fisher's z at variance 1.06 / (n - 3). | A report day's jump moves a Pearson correlation by itself; ranks bound what one day can do. 1.06 is the constant of the rank version of Fisher's transform. |
+| The family is every tested pair, and the false discovery rate is held at 5% by Benjamini-Yekutieli, not Benjamini-Hochberg. | About 413,000 pairs share names, so their tests are dependent in ways nobody can sign; Yekutieli's bound holds under any dependence. It costs power, and with 126 days there is power to spare: 56,314 pairs were rejected on the cards of 2026-12-04. |
+| A pair is shown only when it is rejected, its correlation is at least 0.3, and it keeps its sign in each half of the window. | With 126 days a correlation of 0.1 is detectable and useless. The half-window rule drops a relation made by one stretch of weeks. |
+| A held pair that moves in opposite directions is counted (`against`) and never listed. | After one factor is removed, a negative residual correlation between two sectors is mostly the mark of money rotating between them over the window, not a hedge a reader can use. 16,354 pairs were of this kind. |
+| Groups are average-linkage clusters merged while the average correlation is at least 0.5, three names or more. | Single linkage chained 660 names into one group. Average linkage at 0.5 gave 74 groups that read as industries: chip equipment, software, gold miners, oil producers, banks. |
+| A group is named by a sector only when 60% of its members share one. | Otherwise the label would name a minority of the group. |
+| A thin night is not published. | A market fund with fewer than 127 closes, or fewer than 30 names with 120 returns, gives a payload with a reason and no pairs. Publishing it would replace last night's sound row with nothing, so the stored row stands and the stage's line says what was short. |
+| The stage takes bars from what the run already holds and reads at most 60 more a night. | The cards carry the candles of every carded name. Reading the rest would be a second pass over the universe for a payload that changes little from night to night. |
+| The tab opens on Daily moves and the three flow layers are renamed `Flow: active`, `Flow: lean`, `Flow: beyond`. | The first thing a reader meets must be the layer that has an answer every night. The flow layers still answer on a busy session and say when they cannot. |
+| The ring draws the selected group's eighteen most central names, twelve in a small box. | More names than that and no label can be read; the list beside it carries every member. |
+| The Moves with block on a name's page is repainted alone when its read lands. | The read is separate from the universe read the ladder waits for. Rebuilding the whole module would move a keyboard reader's focus and close an open information popover. |
+| A screenshot check that failed once on a stale frame re-measures before it fails. | `flows-kit` compared one pair of screenshots of a 7 px glyph and failed on the main run of release 2.9.1 at a commit where it passes six of six locally and passed on the re-run. It now takes up to eight pairs; a glyph that paints nothing still fails all eight. |
 
 ## 4. Open limits
 
@@ -112,6 +126,10 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - 537 of 912 names still open on an expiry with no sound curve: 361 on a flat volatility, 125 on a fit at a limit, 46 on too few quotes and 5 on a loose fit. The cure is in the fitter and in fresher quotes at the nightly's read, not on the page.
 - The Unusual page's function, its two controller scripts and its rules in the feed sheet are still in the tree, and the scripts are still served as static files that no page loads. They leave with the second step of row 2.
 - The flow path has no end time until the first nightly after `endedAt` is added to the card; until then its right-hand label is empty and a step is named by its number.
+- Relations describe the last 126 sessions and nothing after them. The 95% interval printed beside a pair is for that pair alone; the 5% false discovery rate is the claim that covers the list.
+- A name needs 120 daily returns in the window, so a listing younger than six months has no relations, and a name whose bars the run does not hold waits for the 60 extra reads a night to reach it.
+- The payload keeps each name's five strongest partners and each group's mean, not every pairwise value, so a group cannot be drawn as a matrix from it.
+- The relations stage has run on the stored cards of 2026-12-04 and in the dry run; its first run inside a real nightly is the one after release 2.10.0.
 - Per-route times come from the Worker's invocation logs, whose wall time includes work done after the response. They rank routes; they are not response times.
 
 ## 5. Reproducing the checks
@@ -121,6 +139,7 @@ cd tests
 node --disable-warning=ExperimentalWarning ff-c-eval.mjs
 node --disable-warning=ExperimentalWarning ff-c-legs.mjs
 node --disable-warning=ExperimentalWarning ff-b-archive.mjs
+node run.mjs --only flows-relations,flows-relations-render,flows-relations-daily-render,flows-movelab-render,server-router,flows-reads --timeout-scale=3
 node run.mjs --only ff-a-stats,ff-a-grammar,ff-a-engine,ff-c-chain,ff-b-budget,ff-b-routes,ff-b-store,ff-b-mutants-routes,ff-contract,server-ff,flows-d1-budget,flows-positioning,pipeline --timeout-scale=3
 ```
 
