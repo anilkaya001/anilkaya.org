@@ -9,6 +9,8 @@ import { spendShape } from "../shared/flows-ai.js";
 import { aiCapOf } from "../shared/flows-reading-worker.js";
 import { RT_LIMITS } from "../shared/flows-rt.js";
 import { AI_REJECT_SLOTS, foldCounters } from "../shared/flows-ai-broker.js";
+import { ARCHIVE, rowsExpected, sessionBounds } from "../shared/ff-archive.js";
+import { sessionsBetween } from "../shared/ff-session.js";
 
 export const OPS_LEDGER_DAYS = 7;
 
@@ -208,6 +210,22 @@ export function coverageView(rows) {
   };
 }
 
+export function archiveView(state) {
+  const base = { kept: ARCHIVE.sessionsKept, armsAfter: ARCHIVE.armAfterSessions };
+  if (state && state.mode === "off") return { ...base, read: false, why: "Fire & Forget is off" };
+  if (!state) return { ...base, read: false, why: "the archive could not be read" };
+  const sw = typeof state.switch === "string" ? state.switch : "on";
+  if (!state.last) {
+    return { ...base, read: true, present: false, switch: sw, why: sw === "on" ? "no session has been archived yet" : "the archive switch is " + sw };
+  }
+  const span = typeof state.first === "string" ? sessionsBetween(state.first, state.last) : null;
+  const expected = rowsExpected(sessionBounds(state.last));
+  return {
+    ...base, read: true, present: true, switch: sw, first: state.first || null, last: state.last, span: span === null ? null : span + 1,
+    lastRows: whole(state.lastRows), lastExpected: expected > 0 ? expected : null,
+  };
+}
+
 export function opsBody(env, now, results, { part = null, meter = null } = {}) {
   const base = { v: 1, now, owner: true, ...staticOps(env, now) };
   if (!Array.isArray(results)) {
@@ -249,8 +267,13 @@ export async function readOps(env, deps, { part = null } = {}) {
   if (!env || !env.DB) return opsBody(env, now, null, { part });
   try {
     await deps.ensureFlowsTables(env);
+    const archive = part === "coverage" && typeof deps.archive === "function"
+      ? Promise.resolve().then(() => deps.archive(env)).catch(() => null)
+      : null;
     const results = await env.DB.batch(opsStatements(env, now, { part }));
-    return opsBody(env, now, results, { part, meter: typeof deps.meter === "function" ? deps.meter() : null });
+    const body = opsBody(env, now, results, { part, meter: typeof deps.meter === "function" ? deps.meter() : null });
+    if (archive && body.coverage) body.coverage.archive = archiveView(await archive);
+    return body;
   } catch {
     return opsBody(env, now, null, { part });
   }

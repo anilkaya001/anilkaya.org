@@ -11,7 +11,7 @@ const FILES = ["server/ff-store.js", "server/ff-health.js", "server/ff-preview.j
 const MEMBER_TABLES = ["ff_mute", "ff_note", "ff_hit_mark", "ff_house_off", "ff_member", "ff_wire_symbol"];
 const NUMERIC = /^(before|after|scan|limit|readSeq|houseReadSeq|now|version|next|expect|verCap|verFloor|armedMax|universeMax|liveMax|softCap|chk\w+|newMilli|defaultB|wireCap|memberCap|monotoneDays|force|firedAt|asOf|cnt|looks\w*|names\w+|hits\w*|late|evaluatedAt|cutoff|fenceToken|token|runCap|attemptsMax|leaseUntil|firings|sessions|placeboN|confirmN|clear|setMark|setFeedback|max|rowsRead|rowsWritten|wires|unknown|expWeek)$/;
 
-const OR_IGNORE = new Set(["symbolsFirst", "symbolsAdd", "houseLeave", "muteAdd"]);
+const OR_IGNORE = new Set(["symbolsFirst", "symbolsAdd", "houseLeave", "muteAdd", "archiveSlot", "archiveClose"]);
 const SMALL_SCANS = new Map([
   ["switches", "ff_switches holds one row per drill and is read with LIMIT 64"],
   ["runsPrune", "ff_run holds three rows a day for fourteen days"],

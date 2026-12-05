@@ -1,4 +1,4 @@
-import { TEMPLATES, LIMITS } from "../../shared/ff-contract.js";
+import { BUDGET, TEMPLATES, LIMITS } from "../../shared/ff-contract.js";
 
 const house = TEMPLATES.flatMap((t) => t.house.map((id) => ({ id, cadence: t.cadence })));
 const houseNightly = house.filter((w) => w.cadence === "nightly").length;
@@ -79,7 +79,9 @@ export const FF_BUDGET_PARAMS = Object.freeze({
   smallWritesPerDay: 170,
   gapChecksPerDay: 48,
   runRowsPerDay: 3,
-  archiveRowsPerSession: 28,
+  archiveRowsPerSession: BUDGET.archive.rowsPerSession,
+  archiveSlotAttempts: 108,
+  archiveCloseAttempts: 6 * BUDGET.archive.closeRows,
   sessionsKept: 252,
   tailMargin: 8,
   confirmTailSessions: 4,
@@ -98,6 +100,7 @@ export const FF_ROW_COSTS = Object.freeze({
   wireEdit: 10,
   archiveInsert: 2,
   archiveDelete: 2,
+  archiveAttemptRead: 3,
 });
 
 export const FF_TABLE_ROW_COSTS = Object.freeze({
@@ -143,7 +146,8 @@ export function ffRows(p = FF_BUDGET_PARAMS, c = FF_ROW_COSTS) {
     p.namePanelLoadsPerMemberDay * p.namePanelReadsPerLoad + p.houseLoadsPerMemberDay * p.houseReadsPerLoad
   );
   const apiWritten = p.wireWritesPerDay * c.wireEdit + p.smallWritesPerDay;
-  const housekeepingRead = p.gapChecksPerDay * 2 + p.runRowsPerDay + p.stateExceptions;
+  const archiveRead = (p.archiveSlotAttempts + p.archiveCloseAttempts) * c.archiveAttemptRead + p.archiveRowsPerSession * c.archiveDelete;
+  const housekeepingRead = p.gapChecksPerDay * 2 + p.runRowsPerDay + p.stateExceptions + archiveRead;
   const housekeepingWritten = p.runRowsPerDay * c.runPrune + p.archiveRowsPerSession * (c.archiveInsert + c.archiveDelete);
   return { nightly: [nightlyWritten, nightlyRead], live: [liveWritten, liveRead], api: [apiWritten, Math.ceil(apiRead)], housekeeping: [housekeepingWritten, housekeepingRead] };
 }
@@ -165,6 +169,6 @@ export const FF_PLANNED = Object.freeze([
   }),
   Object.freeze({
     id: "ff.housekeeping", row: "FF lane B", written: rows.housekeeping[0], read: rows.housekeeping[1],
-    source: "docs/ff/contract.md: the half-hourly gap check reads two run rows; the 14-day prune deletes the day's three run rows; the intraday archive writes 28 rows a session at two rows each and prunes as many at two rows each",
+    source: "docs/ff/contract.md: the half-hourly gap check reads two run rows; the 14-day prune deletes the day's three run rows; the intraday archive writes 29 rows a session at two rows each (26 quarter-hour strips snapshots and three closing rows) and prunes as many at two rows each; each of the 108 pass firings and the 18 closing statements reads the stored live row, the switch and the key it would write",
   }),
 ]);

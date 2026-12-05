@@ -1,6 +1,7 @@
 import { FF_SCHEMA_SQL } from "../shared/ff-schema.js";
 import { CONFIRM_STATUS, EVIDENCE_REJECT_KEYS, HOUSE_STREAM, LIMITS, SYMBOL_RE, TEMPLATE_IDS } from "../shared/ff-contract.js";
 import { errorText } from "../shared/flows-log.js";
+import { ARCHIVE, ARCHIVE_SOURCES } from "../shared/ff-archive.js";
 
 export const PROBE_SQL = "SELECT 1 FROM ff_member LIMIT 0";
 
@@ -78,6 +79,9 @@ const streamSql = (house, unread) => def("member", ["member", "before", ...(unre
 
 const floorSql = (house, unread) => def(house ? "house" : "member", [...(house ? [] : ["member"]), "before", ...(unread ? ["after"] : []), "scan"], (p) =>
   `SELECT MIN(seq) AS floor_seq, COUNT(*) AS n FROM (SELECT seq FROM ff_hit WHERE stream = ${house ? `'${HOUSE_STREAM}'` : p.member} AND seq < ${p.before}${unread ? ` AND seq > ${p.after}` : ""} ORDER BY seq DESC LIMIT ${p.scan})`);
+
+const ARCHIVE_OK = "CASE WHEN json_valid(l.payload) THEN json_extract(l.payload, '$.status') END = 'ok'";
+const ARCHIVE_ON = `NOT EXISTS (SELECT 1 FROM ff_switches WHERE scope = '${ARCHIVE.switchScope}' AND target = '${ARCHIVE.switchTarget}' AND state <> 'on')`;
 
 const VERSION_COLS = "template, cadence, scope_kind, control, exp_week, clause_hash, ast_json, ast_hash, sentence, registry_version, effective_session, created_at";
 
@@ -247,6 +251,19 @@ export const SQL = Object.freeze({
     `WHERE h.stream = ${p.stream} AND (h.stream = ${p.member} OR h.stream = '${HOUSE_STREAM}') AND h.state = 'delivered' AND h.withdrawn_at IS NULL ` +
     `AND (h.stream = ${p.member} OR ${optedOutSql(p)}) ORDER BY h.seq DESC LIMIT ${p.limit}`),
   runsPrune: def("system", ["before"], (p) => `DELETE FROM ff_run WHERE session < ${p.before}`),
+  archiveSlot: def("system", ["session", "open", "close", "slotMs"], (p) =>
+    "INSERT OR IGNORE INTO ff_arch (session, slot, src, body) " +
+    `SELECT l.session, '${ARCHIVE.slotPrefix}' || printf('%02d', CAST((l.read_at - ${p.open}) / ${p.slotMs} AS INTEGER)), 'strips', l.payload FROM flows_live l ` +
+    `WHERE l.id = '${ARCHIVE.sources.strips}' AND l.session = ${p.session} AND l.read_at >= ${p.open} AND l.read_at < ${p.close} AND ${ARCHIVE_OK} AND ${ARCHIVE_ON}`),
+  archiveClose: def("system", ["session", "src", "key", "needOk"], (p) =>
+    "INSERT OR IGNORE INTO ff_arch (session, slot, src, body) " +
+    `SELECT l.session, '${ARCHIVE.closeSlot}', ${p.src}, l.payload FROM flows_live l WHERE l.id = ${p.key} AND l.session = ${p.session} ` +
+    `AND (${p.needOk} = 0 OR ${ARCHIVE_OK}) AND ${ARCHIVE_ON}`),
+  archivePrune: def("system", ["before"], (p) => `DELETE FROM ff_arch WHERE session < ${p.before}`),
+  archiveState: def("system", [], () =>
+    "SELECT (SELECT MIN(session) FROM ff_arch) AS first, (SELECT MAX(session) FROM ff_arch) AS last, " +
+    "(SELECT COUNT(*) FROM ff_arch WHERE session = (SELECT MAX(session) FROM ff_arch)) AS last_rows, " +
+    `(SELECT state FROM ff_switches WHERE scope = '${ARCHIVE.switchScope}' AND target = '${ARCHIVE.switchTarget}') AS switch`),
 
   hitInsert: def("system", [
     "hitId", "wire", "version", "subject", "symbol", "sector", "dedupe", "session", "label", "firedAt", "asOf", "evaluator", "evaluatorVersion", "evidence", "state",
@@ -1007,6 +1024,34 @@ export function createFfStore({ ensureFf, statements = SQL }) {
       const D1 = await db(env);
       if (!D1) return null;
       return changesOf(await bound(D1, S.runsPrune, { before }).run());
+    },
+
+    async archiveSlot(env, { session, open, close }) {
+      const D1 = await db(env);
+      if (!D1) return null;
+      return changesOf(await bound(D1, S.archiveSlot, { session, open, close, slotMs: ARCHIVE.slotMs }).run());
+    },
+
+    async archiveClose(env, session) {
+      const D1 = await db(env);
+      if (!D1) return null;
+      const results = await D1.batch(ARCHIVE_SOURCES.map((src) => bound(D1, S.archiveClose, { session, src, key: ARCHIVE.sources[src], needOk: ARCHIVE.statusChecked.includes(src) ? 1 : 0 })));
+      return results.reduce((n, result) => n + changesOf(result), 0);
+    },
+
+    async pruneArchive(env, before) {
+      const D1 = await db(env);
+      if (!D1) return null;
+      return changesOf(await bound(D1, S.archivePrune, { before }).run());
+    },
+
+    async archiveState(env) {
+      const D1 = await db(env);
+      if (!D1) return null;
+      const row = await bound(D1, S.archiveState, {}).first();
+      if (!row) return null;
+      const state = row.switch === null || row.switch === undefined ? "on" : String(row.switch);
+      return { first: row.first || null, last: row.last || null, lastRows: Number(row.last_rows) || 0, switch: state };
     },
   });
 }

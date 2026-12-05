@@ -36,7 +36,7 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 |---|---|---|---|
 | 1 | A1, A2, A3, A8 | `tests/ff-c-eval.mjs`: records, confirmations, bounded reads, telemetry and the state prune over the real tables, each figure recomputed independently, and 47 planted wrong builds that each fail | done, release 2.3.1 |
 | 2 | A5, A6, A7, A10, A11 | `tests/ff-c-legs.mjs` (2,112 checks, 66 planted wrong builds): the columns against independent oracles in each z space, the skew shift, the premium columns, and the calibration leg recomputed independently on seeded worlds. `tests/ff-c-eval.mjs` (287 checks, 75 planted wrong builds): the calibration read, the three holds, the move to version 2. `docs/ff/inventory.md`, "Registry version 2", holds the replay on stored history: the run-up clause 21 firings on 480 shuffled nights against 26.6 expected; the skew wire 7 on the last 36 real nights and 0 on 504 shuffled. | done, release 2.4.0 |
-| 3 | A4 | rows per session, byte cap, retention and the off switch, on the real tables | open |
+| 3 | A4 | `tests/ff-b-archive.mjs` (129 checks, 67 planted wrong builds): the slot rules on regular, winter and early-close sessions, a whole session of 78 passes leaving 26 rows that are each the first landing of their quarter hour byte for byte, the closing rows, the status and size rules, the switch, the 120-session prune, the reader, and the Worker's hooks in both live modes | done, release 2.4.1 |
 | 4 | B1, B3, B4, B5 | the pipeline simulator and the door suite; a quarantine ring with no regression finding the night after | open |
 | 5 | P1, P2, P3 | a page-level measurement tool with a fixed network and CPU profile, before and after | open |
 | 6 | A9, then `FF_MODE = "on"` | the acceptance suite; a calibration record inside the budget | open |
@@ -64,6 +64,12 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | A hit's evidence names the space its z was taken in. | A reader must be able to tell a z on a log scale from one on raw dollars; the client prints it with the confirmation and held-state display in step 6. |
 | The local pre-push run no longer narrows silently on a wide change. | `scripts/prepush.mjs` ran 14 suites when the selector answered that the change was too wide for a partial run; it now runs the suites the change reaches, or all of them, and says which. |
 | Gross call and put premium are stored as a thousandth-of-a-decade logarithm. | The other columns keep four digits of the column's largest value, which would lose a $50,000 day beside a $5 billion one; the log form keeps a tenth of a per cent everywhere and adds 2.5 KiB to a history that had 3.9 KiB of room. |
+| The archive keeps the stored strips payload of the first pass in each quarter hour that read the feed, and three closing rows, 29 a session where the contract had planned 28. | The closing strips snapshot is what makes the last block of the session, usually its busiest, measurable; without it the series stops about thirteen minutes before the close. |
+| An archive row is copied inside the database by one statement that selects the stored live row. | The Worker never moves a 27 to 100 KB body through its own memory, the slot is the row's own read time and not the clock of the firing that asks, and first-landing-wins needs no read before the write. |
+| A pass that read nothing does not take the slot. | The next pass of the same quarter hour may read the feed; an empty snapshot filed first would have kept it out. |
+| 120 sessions are kept, twice what a detector needs to arm. | A placebo needs more history than the null it tests; the cost is about 110 MB. |
+| The archive's reader is built now, with no detector to call it. | The reader is the proof that what is stored can be turned into per-name quarter-hour changes; finding out in sixty sessions that it cannot would cost sixty sessions. |
+| The mount suite refuses a planted wrong build whose text no longer matches the source. | Two of its plants had stopped applying and were being counted as caught, because a build that fails to load fails every check. |
 
 ## 4. Open limits
 
@@ -73,6 +79,9 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - The tested wires are rare by construction: a family test over about 650 names at a 5 per cent false-discovery rate rejects only an extreme z. The run-up clause is true on 1 or 2 name-nights in the last 60 sessions of stored history. Gating the family by a calendar fact before the test (only names with a report due) would be valid and far more sensitive; it is a change to the engine's family rule and is not made here.
 - The replay keeps real events in the history and removes only their order, so it tests the null's tail, not what follows a hit.
 - A hit's confirmation, a house wire's held state and the space of a z are in the API; the pages that show them are part of step 6.
+- The archive's progress is in the owner's `GET /api/flows/ops?part=coverage` and no page prints it yet; the Status page's Coverage tab gets the line with step 6. Until then `DEPLOY.md` 10.7 gives the query.
+- The archive holds the roster the live pass reads (127 names on 2026-12-04), not the whole universe, and a slot in which no pass read the feed has no row. It is never backfilled.
+- Other suites that plant wrong builds may share the mount suite's blind spot for a plant that no longer applies; a guard in the shared loader is a change for every such suite and is not made here.
 - Per-route times come from the Worker's invocation logs, whose wall time includes work done after the response. They rank routes; they are not response times.
 
 ## 5. Reproducing the checks
@@ -81,6 +90,7 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 cd tests
 node --disable-warning=ExperimentalWarning ff-c-eval.mjs
 node --disable-warning=ExperimentalWarning ff-c-legs.mjs
+node --disable-warning=ExperimentalWarning ff-b-archive.mjs
 node run.mjs --only ff-a-stats,ff-a-grammar,ff-a-engine,ff-c-chain,ff-b-budget,ff-b-routes,ff-b-store,ff-b-mutants-routes,ff-contract,server-ff,flows-d1-budget,flows-positioning,pipeline --timeout-scale=3
 ```
 

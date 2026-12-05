@@ -74,6 +74,7 @@ import { prepare as ffPrepare, preview as ffPreview } from "./shared/ff-engine.j
 import { clauseHash as ffClauseHash, memberWireId } from "./shared/ff-ids.js";
 import { effectiveSession as ffEffective, firstCheck as ffFirstCheck, nightlyFinal, sessionOf as ffSessionOf } from "./shared/ff-session.js";
 import { BUDGET as FF_BUDGET, HEALTH_RULES as FF_HEALTH_RULES, LIMITS as FF_LIMITS, TEMPLATES as FF_TEMPLATES } from "./shared/ff-contract.js";
+import { closeDue as ffArchiveCloseDue, pruneBefore as ffArchivePruneBefore, sessionBounds as ffArchiveBounds } from "./shared/ff-archive.js";
 import { aiCall, pruneAiOutcomes } from "./server/ai.js";
 import { applySchema } from "./server/schema.js";
 import { chainFor } from "./shared/flows-ai-broker.js";
@@ -1134,11 +1135,46 @@ async function ffHousekeeping(env, at) {
     }
   }
   const gap = await FF_EVAL.gap(env, { at });
+  const archived = await ffArchiveClose(env, at, session);
   if (FLOWS_LIVE.pruneDue(at)) {
     await FF_STORE.pruneRuns(env, shiftDay(easternDay(at), -FF_BUDGET.runRetention));
     if (session) await FF_STORE.pruneStates(env, session);
+    const before = session ? ffArchivePruneBefore(session) : null;
+    if (before) await FF_STORE.pruneArchive(env, before);
   }
-  return { retried: retried ? retried.status : null, gap: gap.status };
+  return { retried: retried ? retried.status : null, gap: gap.status, archived };
+}
+
+async function ffArchiveClose(env, at, session) {
+  try {
+    const bounds = session ? ffArchiveBounds(session, FLOWS_LIVE.memoizedClock(at)) : null;
+    if (!ffArchiveCloseDue(at, bounds)) return null;
+    await ensureFlowsTables(env);
+    return await FF_STORE.archiveClose(env, session);
+  } catch (error) {
+    logFailure("warn", "ff archive close failed", { route: "housekeeping" }, error);
+    return null;
+  }
+}
+
+async function ffArchiveSlot(env, at) {
+  if (ffMode(env) === "off" || !env.DB) return null;
+  const clock = FLOWS_LIVE.memoizedClock(at);
+  const phase = phaseAt(at, clock);
+  const bounds = phase && phase.session ? ffArchiveBounds(phase.session, clock) : null;
+  if (!bounds) return null;
+  await ensureFlowsTables(env);
+  return FF_STORE.archiveSlot(env, bounds);
+}
+
+function ffAfterStrips(env, ctx, route, at) {
+  try {
+    if (ffMode(env) === "off") return;
+    const failed = (error) => logFailure("warn", "ff archive slot failed", { route }, error);
+    keepAlive(ctx, ffArchiveSlot(env, at).then(() => {}, failed));
+  } catch (error) {
+    logFailure("warn", "ff archive slot failed", { route }, error);
+  }
 }
 
 function ffAfterAlerts(env, ctx, route) {
@@ -1155,7 +1191,9 @@ function ffAfterAlerts(env, ctx, route) {
 
 function ffAfterLive(request, env, url, response, ctx) {
   if (url.pathname !== "/api/flows/ingest" || request.method !== "POST" || response.status !== 200) return;
-  if (url.searchParams.get("key") === "live:alerts") ffAfterAlerts(env, ctx, url.pathname);
+  const key = url.searchParams.get("key");
+  if (key === "live:alerts") ffAfterAlerts(env, ctx, url.pathname);
+  if (key === "live:strips") ffAfterStrips(env, ctx, url.pathname, Date.now());
 }
 
 function nightlyFreshHeaders(stored) {
@@ -3531,7 +3569,8 @@ flowsDispatchRows({ ensureFlowsTables, check: FLOWS_LIVE.checkDispatchCredential
 flowsPipelineRows({ store: FLOWS_STORE, ensureFlowsTables, readClock: FLOWS_LIVE.readClock,
   isOwner: (env, username) => rtIsOwner(rtSwitches(env), username),
   vendorCalls: (env) => (meterOn(env) ? summarizeCalls(state.vendorMeter.snapshot()) : null) }),
-flowsOpsRows({ ensureFlowsTables, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), meter: () => state.keyCounter }),
+flowsOpsRows({ ensureFlowsTables, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), meter: () => state.keyCounter,
+  archive: (env) => (ffMode(env) === "off" ? { mode: "off" } : FF_STORE.archiveState(env)) }),
 flowsOracleRows({ store: FLOWS_STORE, ensureFlowsTables, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), nightlyFreshHeaders, recallLastGood }),
 flowsVoldeskRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), passthrough, recallLastGood, storeGone }),
 flowsLedgerRows({ store: FLOWS_STORE, ensureFlowsTables, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
@@ -4287,6 +4326,7 @@ export default {
             store: FLOWS_STORE, fetchVendor: (path, params, opts) => uwFetch(env, path, params, opts),
           });
           if (pass.alertsWritten) ffAfterAlerts(env, ctx, "scheduled:tier2");
+          if (Array.isArray(pass.published) && pass.published.includes("live:strips")) ffAfterStrips(env, ctx, "scheduled:tier2", at);
         }
       })());
       return;
