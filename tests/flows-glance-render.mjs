@@ -304,7 +304,7 @@ const CARD_IDS = ["signal", "volatility", "flow", "positioning", "earnings", "ra
   const by = Object.fromEntries(got.map((g) => [g.id, g]));
   eq(by.signal.f, fmt.score, `Signal prints the card's score (${by.signal.f})`);
   ok(by.signal.f.startsWith("−") && by.signal.tone === "down", "a negative score uses the U+2212 minus and the down tone");
-  ok(by.signal.sub === "conviction " + card.conviction + " of 100", `and the card's conviction (${by.signal.sub})`);
+  ok(by.signal.sub === "conviction " + card.conviction, `and the card's conviction (${by.signal.sub})`);
   eq(by.signal.rows, 5, "five components");
   eq(by.volatility.f, fmt.iv, "Volatility prints the 30-day implied volatility");
   ok(by.volatility.sub === "IV rank " + Math.round(pm.ivRank * 100), `and the card's IV rank (${by.volatility.sub})`);
@@ -316,7 +316,7 @@ const CARD_IDS = ["signal", "volatility", "flow", "positioning", "earnings", "ra
   ok(by.positioning.foot.includes("Float 2.1%") && by.positioning.foot.includes("borrow 0.31%") && by.positioning.foot.includes("insiders −$225K"), `with float, borrow and insiders (${by.positioning.foot})`);
   eq(by.earnings.f, fmt.day, "Earnings prints the next report date");
   eq(by.earnings.u, "in 6 sessions", "and the sessions away");
-  ok(by.earnings.sub === "after the close", "after the close");
+  ok(by.earnings.sub === "after close", "after close");
   ok(by.earnings.foot.startsWith("Priced ±4.2%") && by.earnings.foot.includes("realised ±1.0%") && /\d of 8 beat it/.test(by.earnings.foot), `with priced, realised and the beat count (${by.earnings.foot})`);
   const evs = X.earnings.events.slice().sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-8);
   const beat = evs.filter((r) => Math.abs(r[3]) > r[2]).length;
@@ -646,7 +646,7 @@ const MUTANTS = [
   ["gamma widths not proportional", "w: Math.abs(b.g) / mx * profW * 0.95", "w: Math.sqrt(Math.abs(b.g) / mx) * profW * 0.95"],
   ["score bar height flat", "h: Math.max(1, Math.abs(r.v) * k), v: r.v", "h: 6, v: r.v"],
   ["range control ignored", 'const N = RANGES[range] || RANGES["1M"];', 'const N = RANGES["1M"];'],
-  ["absent cards not dashed", "foot: score === null ? \"No score was published on this card.\"", "foot: score === null ? \"\""],
+  ["absent cards not dashed", "foot: score === null ? \"Scored for board names only.\"", "foot: score === null ? \"\""],
 ];
 const baseline = await coreFailures(SRC);
 eq(baseline, [], "the shipped module passes every core check");

@@ -2,3 +2,4 @@ export { sliceVolK, sliceTotalVariance, skewMetrics } from "./flows-quant-smile.
 export { riskNeutralCdf, riskNeutralQuantile } from "./flows-quant-density.js";
 export { lawIntervalsProb } from "./flows-quant-engine.js";
 export { QUANT_CARD_VERSION, sliceFromSummary, lawAtSessions } from "./flows-quant-card.js";
+export { SMILE_GATE, GATE_STATES, OPEN_WINDOW, smileGate, openingExpiry, pathClock } from "./flows-gate.js";

@@ -170,6 +170,7 @@ async function pickView(page, mod, label) {
     return b.getAttribute("aria-selected") === "true";
   }, { mod, i });
   if (!already) {
+    await page.evaluate(({ mod, i }) => { if (document.querySelector(".fx-tabs") && getComputedStyle(document.querySelector(".fx-tabs")).display !== "none") document.querySelectorAll("#" + mod + " .ui-seg-i")[i].scrollIntoView({ block: "center", inline: "center", behavior: "instant" }); }, { mod, i });
     await page.locator("#" + mod + " .ui-seg-i").nth(i).click();
     await page.waitForFunction((mod) => { const box = document.querySelector("#" + mod + " .ft-cbox"); return !box || (box.firstElementChild && !box.firstElementChild.dataset.stale); }, mod, { timeout: 5000 });
   }
@@ -356,7 +357,7 @@ try {
     eq(fold.ideas.length, 3, "1440x900: the engine's three ranked ideas are drawn");
     ok(fold.ideas.every(([t]) => t >= fold.dock.bottom), `1440x900: and all three follow the glance frame, below the dock (${fold.ideas.map(([t]) => Math.round(t)).join(", ")})`);
     const words = await page.evaluate(() => document.body.innerText.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length);
-    ok(words < 1044, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed`);
+    ok(words < 1054, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed`);
     await page.close();
   }
 
@@ -1912,6 +1913,7 @@ try {
       if (hv.length) ok(hv.every(([x, v]) => x !== "-99" || v === "hidden"), "a parked cell highlight is hidden rather than drawn outside the chart, where an overflowing SVG would show it");
     }
     if (await pickView(page, "m-gamma", "Roll-off")) {
+      await page.waitForSelector("#m-gamma .ft-cbox svg rect.grow", { state: "attached", timeout: 8000 });
       const ro = await page.evaluate(() => { const svg = document.querySelector("#m-gamma .ft-cbox svg"); const r = svg.querySelector("rect.grow"); const pth = svg.querySelector("path.ln"); const y = pth ? Number(pth.getAttribute("d").split(/[ML ]+/).filter(Boolean)[1]) : null; return { bar: r ? Number(r.getAttribute("y")) : null, step: y }; });
       const sch = (card.panels.calendar && card.panels.calendar.schedule || []).filter((r) => typeof r.share === "number");
       if (sch.length && Math.abs(sch[0].share - sch[0].cumShare) < 1e-9) ok(Math.abs(ro.bar - ro.step) <= 1.5, `the roll-off bars share the cumulative line's scale: the first bar tops out at the first step (${ro.bar} against ${ro.step})`);

@@ -73,7 +73,7 @@ export function archetypeInputs(name) {
   let vendor = reduceAll();
   let ticker = T;
   if (name === "momentum") {
-    held.cardX.earnings = { ...held.cardX.earnings, next: { d: "2026-10-07", confirmed: true, when: "postmarket" } };
+    held.cardX.earnings = { ...held.cardX.earnings, next: { d: "2026-10-07", confirmed: true, when: "postmarket" }, impliedNext: { em: 0.07, d: "2026-10-07", when: "postmarket" } };
     held.universe.u = { ...held.universe.u, sma50: 0.094, rsi: 72, adx: 31, rv20: 0.34, rvol: 1.9 };
     held.strip.values = { ...held.strip.values, lean: 0.62, net: 9400000, ncp: 12100000, npp: 2700000 };
     const at = (m) => new Date(NOW - m * 60000).toISOString();

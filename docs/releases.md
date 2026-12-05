@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.8.0 · 2026-12-05 · feature · The gate: a curve is drawn only when its fit is sound, a name opens on a sound one, and no time or move is shown that was not measured
 ## 2.7.0 · 2026-12-05 · feature · Winter: snow that falls in depth, settles on every panel and glints
 ## 2.6.0 · 2026-12-05 · feature · A calmer Flows: one shape in the top bar, a cold ground, a network that settles before it draws, wires retired
 ## 2.5.0 · 2026-12-05 · feature · Flows design 2 for the owner: every page in one language
