@@ -14,7 +14,7 @@
     P: { name: "Beyond the market", lead: "Active together once the day's shared flow burst is removed from both names." },
   });
   const CHANCE = 0.06;
-  const DAILY = Object.freeze({ name: "Daily moves", lead: "Daily moves beyond the market.", flow: Object.freeze({ A: "Flow: active", L: "Flow: lean", P: "Flow: beyond" }) });
+  const DAILY = Object.freeze({ path: "/api/flows/relations", name: "Daily moves", lead: "Daily moves beyond the market.", flow: Object.freeze({ A: "Flow: active", L: "Flow: lean", P: "Flow: beyond" }) });
   const DAILY_RING = 18;
   const DAILY_VIEWS = Object.freeze([["groups", "Groups"], ["pairs", "Pairs"], ["cross", "Across sectors"]]);
   const DEF = Object.freeze({ binMin: 10, names: 12, minBins: 20, minActive: 4, minWindows: 40, minCorr: 0.3, minOthers: 4 });
@@ -444,8 +444,12 @@
       destroy() { dead = true; if (ro) ro.disconnect(); MOUNTS.delete(host); host.replaceChildren(); },
     };
     MOUNTS.set(host, api);
-    if (withDaily) paint();
-    else silent("pending", "Reading: the flagged windows.");
+    if (withDaily) {
+      paint();
+      fetch(DAILY.path, { credentials: "same-origin", headers: { Accept: "application/json" } })
+        .then((r) => (r.status === 404 ? { status: "pending" } : r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+        .then((p) => { if (!dead) api.daily(p); }, (e) => { if (!dead) api.daily(null, { state: "unavailable", reason: e && e.message ? e.message : String(e) }); });
+    } else silent("pending", "Reading: the flagged windows.");
     return api;
   }
 

@@ -4597,7 +4597,10 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   ok(compute.names > 0 && compute.names <= cardCount, "and with the Oracle registered it computes the carded names the run built");
   ok(cardCount > 0 && /compute: \d+ of \d+ deep name\(s\), 1 job\(s\)/.test(log), "its log line counts the carded names it was offered");
   ok(meta.stages.every((r) => Number.isInteger(r.cpu) && r.cpu >= 0), "every stage record carries whole-number CPU milliseconds");
-  ok(JSON.stringify(meta.stages).length < 4200, `and the records add under 4.2 KB to meta, the positioning stage naming the books it read and those with one quarter (22 bytes), the Vol desk and its audit, the funds stage, the positioning stages, the Fire & Forget stage, the event-risk stage and the three macro stages being the records added since 3 KiB (${JSON.stringify(meta.stages).length} bytes)`);
+  ok(JSON.stringify(meta.stages).length < 4400, `and the records add under 4.4 KB to meta, the positioning stage naming the books it read and those with one quarter (22 bytes), the Vol desk and its audit, the funds stage, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages and the relations stage with its four counts being the records added since 3 KiB (${JSON.stringify(meta.stages).length} bytes)`);
+  const related = meta.stages.find((r) => r.id === "relations");
+  ok(related && related.status === "ok" && Number.isInteger(related.names) && Number.isInteger(related.groups) && Number.isInteger(related.read) && Number.isInteger(related.left) && related.keys === 1,
+     "the relations stage runs after card-x, publishes its one key and records the names it related, its groups, the bars it read and the names left without bars");
   same(meta.health, { failures: 0, warnings: 0, first: [] }, "meta carries the gate's verdict: a clean dry run has none");
   const wrote = [...log.matchAll(/^ {2}\[dry-run\] (\S+): .*, \d+ bytes$/gm)].map((m) => m[1]);
   ok(wrote.length > 400, `the dry run printed ${wrote.length} writes`);
@@ -4674,7 +4677,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 }
 
 {
-  const measured = callModel({ enriched: 149, deep: 50, cross: 99, dossiers: 3, earnings: 73 }, { ...CALL_COST, sigmaLedger: 0, ivp: 0, slow: 0, voldesk: 0, funds: 0, flowlab: 0, positioning: 0, macro: 0, privateMarkets: 0 });
+  const measured = callModel({ enriched: 149, deep: 50, cross: 99, dossiers: 3, earnings: 73 }, { ...CALL_COST, sigmaLedger: 0, ivp: 0, slow: 0, voldesk: 0, funds: 0, flowlab: 0, positioning: 0, macro: 0, privateMarkets: 0, relations: 0 });
   ok(Math.abs(measured.total - 3071) / 3071 < 0.01,
      `the call model reproduces the 2026-09-24 nightly (3,071 calls, before the sigma ledger's rotation existed) from its own shape: ${measured.total}`);
   eq(measured.legs.vol, 632, "leg by leg: the vol leg's 632 calls exactly (8 deep, 2 cross, 10 per dossier, 4 radar)");

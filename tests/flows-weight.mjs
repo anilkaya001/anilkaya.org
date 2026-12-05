@@ -413,6 +413,11 @@ const ER_HALTS_LIVE = { od: "WP6-HALTS", bytes: 301, why: "the Events page conne
 DEFERRED_KIB.eventsPage += ER_HALTS_LIVE.bytes / 1024;
 DEFERRED_KIB.unusualPage += FLOWLAB_LINK.belowBytes / 1024;
 DEFERRED_KIB.flowlabPage = 80 + NN_ASK.bytes / 1024;
+const RELATIONS_DAILY = { od: "DIR-2026-12-05-8", marketBytes: 13108, tickerBytes: 4384, mapCssBytes: 422, tickerCssBytes: 1012, why: "the owner's direction of 2026-12-05, item 8, Relations must work: flows-relations.js gains the Daily moves layer (the payload decoder, the groups, pairs and cross-sector lists, the ring of a group with its chords and 44 px hit targets, the states), and reads the nightly payload itself so the first-paint file does not, 19,489 to 32,597 B raw, deferred on the Market page; flows-ticker-movelab.js gains the Moves with block and its own read, 22,261 to 26,645 B raw, deferred on the ticker; flows-net-map.css gains the layer's rules, 8,670 to 9,092 B raw, on the three pages that load the sheet; flows-ticker.css gains the block's rules, 62,521 to 63,533 B raw" };
+DEFERRED_KIB.marketPage += RELATIONS_DAILY.marketBytes / 1024;
+DEFERRED_KIB.tickerPage += RELATIONS_DAILY.tickerBytes / 1024;
+CSS_KIB.tickerPage += RELATIONS_DAILY.tickerCssBytes / 1024;
+for (const name of ["marketPage", "overviewPage", "networkPage"]) CSS_KIB[name] += RELATIONS_DAILY.mapCssBytes / 1024;
 
 const FLOOR_BYTES = 1024;
 const EAGER_KERNEL = [
@@ -570,7 +575,7 @@ for (const m of measured) {
 }
 
 {
-  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + PULSE_BEAT.bytes, gzip: 72969 + RT_HALTS.gzip + PULSE_BEAT.gzip, css: 137186 + PULSE_BEAT.cssBytes + 488, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 };
+  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + PULSE_BEAT.bytes, gzip: 72969 + RT_HALTS.gzip + PULSE_BEAT.gzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 };
   eq(judge(base).join("; "), "", "the ledger judge passes today's market route");
   ok(judge({ ...base, gzip: base.gzip + 8 * 1024 }).length > 0,
      "the judge fails a route inflated by 8 KiB of gzip");
