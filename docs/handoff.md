@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-05, with release 2.9.0.
+Last written: 2026-12-05, with release 2.9.1.
 
 ## The owner's direction, 2026-12-05
 
@@ -22,6 +22,7 @@ These replace anything older that disagrees with them.
 
 | Release | What a reader gets |
 |---|---|
+| 2.9.1 | Nothing new to see. The nightly writes each name's detail payload once, at the end of the run, where it wrote it twice with the first copy incomplete; an Oracle row is removed with the name's card; the brief is held to a byte budget. Its first run is the nightly of Monday 2026-12-07. |
 | 2.9.0 | Two pages fewer. The Unusual page and the Glossary are gone from the navigation, the footer, the sign-in page and About; `/flows/unusual/` answers with a 308 to Home, where the flow network and the flagged list are, and `/flows/glossary/` with a 308 to About. Each term keeps its definition on the information button that used it. |
 | 2.8.0 | The gate, on every name's page. A fitted curve is drawn only when its fit is sound; where it is not, the page draws the quotes and the at-the-money level and names the reason on the expiry's chip (FIT AT LIMIT, FEW QUOTES, LOOSE FIT, NO FIT). A page opens on the nearest sound curve from 7 to 60 days out. The flow card and the flow path print the time of the first print and no invented end. The reading calls a report priced only on the report's own one-day move. Claim markers no longer sit on the report label, and the six cards under the chart clip no word. |
 | 2.7.0 | Winter, in the owner's design: snow falls in depth, settles on the top edge and corners of every panel and along the bottom of the window, large crystals turn as they fall, gusts blow snow off the ledges and the settled snow glints. A Snow switch sits beside the brand in the sidebar foot. `FLOWS_SNOW = "on"` in `wrangler.toml`; set it to anything else when the season is over. |
@@ -52,10 +53,10 @@ Every branch below is on the remote. A `claude/wip/<branch>` ref is a snapshot o
 
 | Work | Branch | State | Next step |
 |---|---|---|---|
-| Data backbone: one complete write a night of each name's detail payload, Oracle rows retired with their names, the brief measured in bytes | `claude/wip/backbone` | Built; pipeline contract, simulator, kill matrix and golden emit pass locally. | Take main, cut a performance release, land before the nightly of Monday 2026-12-07. Proof: the door's ring holds no `regression` finding the night after. |
+| Relations on daily returns: which names move together beyond the market, built by the nightly as the `relations` payload (groups and each name's partners), read by `GET /api/flows/relations` | `claude/wip/relations` | The leaf, the nightly stage and the read route are built; the suite holds them to numpy and scipy and fails 23 planted wrong builds. On the stored cards of 2026-12-04 the leaf finds 74 groups among 910 names in about half a second. | The Market page's Relations tab and a module on each name's page, then a release before the nightly of Monday 2026-12-07. |
 | A planted build that no longer applies fails its suite; `scripts/keep-work.mjs` snapshots every working tree; `scripts/dev-clean.mjs` removes test leftovers that no live process holds | `claude/wip/plant-guard` | Built and checked. The suites that plant builds by their own means (about 113 files) are not audited. | Open a tests-only pull request. |
 | Performance lab: the real Worker served over loopback HTTP/2 to a throttled Chromium, D1 round trips counted per page | `claude/wip/perf` | The world builds, the driver and the report run. | Register it, measure every page, fix the top costs. |
-| Design 2, further passes: the last four surfaces, G2 corners, glass by Snell and Fresnel | `claude/flows-design`, draft pull request 356, snapshot `claude/wip/flows-design` | One agent in repeated passes. Its notes carry the owner's direction above. | Review each pass, land it as its own release, then set `FLOWS_DESIGN = "2"` for every member and move the suites that boot the local Worker (pinned to design 1 in `tests/worker-server.mjs`) to the new design. |
+| Design 2, further passes: the last four surfaces, G2 corners, glass by Snell and Fresnel | `claude/flows-design`, draft pull request 356, snapshot `claude/wip/flows-design` | One agent in repeated passes. Its notes carry the owner's direction above. Passes 1 and 2 are done (every surface in design 2, curvature-continuous corners in two tiers). A restart of the machine at 20:30 UTC on 2026-12-05 stopped pass 3 (the glass optics) after four hours; it was resumed from the workflow's own record, run `wf_648780b4-af4`, and told to commit hourly. | Review each pass, land it as its own release, then set `FLOWS_DESIGN = "2"` for every member and move the suites that boot the local Worker (pinned to design 1 in `tests/worker-server.mjs`) to the new design. |
 
 Closed: pull request 358 (the wires pages showing what was measured), withdrawn by the owner's direction.
 

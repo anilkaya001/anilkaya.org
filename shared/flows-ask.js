@@ -701,6 +701,14 @@ export function shedCardFacts(facts, names, measure, options) {
   return { facts: list, namesIndexed, leaned: leaned.filter((t) => order.indexOf(t) < kept) };
 }
 
+export const BRIEF_BYTE_BUDGET = 120 * 1024;
+
+const BRIEF_ENCODER = new TextEncoder();
+
+export const briefBytes = (payload) => BRIEF_ENCODER.encode(JSON.stringify(payload)).length;
+
+export const briefOver = (base, facts, budgetBytes = BRIEF_BYTE_BUDGET) => briefBytes({ ...base, facts }) - budgetBytes;
+
 export const SILENCE_KINDS = Object.freeze(["pending", "unreadable", "quiet", "unavailable"]);
 
 export function emptySilences() {

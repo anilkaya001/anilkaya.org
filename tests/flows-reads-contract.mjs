@@ -1223,6 +1223,8 @@ class FakeCache {
   f.put("card:PRU", { ...NIGHTLY, ticker: "PRU", sessionDate: "2026-08-25", generatedAt: "2026-08-25T21:00:00.000Z" });
   f.put("card-x:LEVI", { generatedAt: "2026-09-10T21:00:00.000Z", ticker: "LEVI" });
   f.put("hist:CB", { ...NIGHTLY, ticker: "CB" });
+  f.put("oracle:CB", { ...NIGHTLY, ticker: "CB" });
+  f.put("oracle-top", { ...NIGHTLY, items: [] });
   for (let i = 0; i < 1500; i++) f.put("scores:2020-01-" + String(i).padStart(4, "0"), { rows: [] });
   const get = await ingestClient(f.D1);
   await get("/api/flows/ingest?keys=meta");
@@ -1243,6 +1245,10 @@ class FakeCache {
      listed.body.listed === 4 && listed.body.truncated === false, "a row with no session says so and keeps its generation date");
   const one = await get("/api/flows/ingest?list=hist");
   deep(Object.keys(one.body.keys), ["hist:CB"], "one kind may be asked alone");
+  const m = f.trips.length;
+  const oracles = await get("/api/flows/ingest?list=oracle");
+  deep([Object.keys(oracles.body.keys), f.trips.length - m, f.rowsRead(m) < 30], [["oracle:CB"], 1, true],
+    "the Oracle rows are listed on their own, in one trip over their own prefix range, and the oracle-top global is not one of them");
   eq((await get("/api/flows/ingest?list=board")).res.status, 400, "a kind that is not a ticker key is refused");
   eq((await get("/api/flows/ingest?list=")).res.status, 400, "and an empty list");
   const LIVE_STATIC = "reads-live-token-abcdefghijklmnopqrstuvwxyz";

@@ -238,6 +238,8 @@ export async function probeStored(keys, options = {}) {
 
 export const LEDGER_LIST_KINDS = Object.freeze(["card", "card-x", "hist"]);
 
+export const ORACLE_LIST_KINDS = Object.freeze(["oracle"]);
+
 export async function listStored(kinds = LEDGER_LIST_KINDS, options = {}) {
   if (DRY_RUN) return { keys: null, failed: true, status: 0, detail: "dry run" };
   return readWithRetries(() => listStoredOnce(kinds), `the ${kinds.join(", ")} listing`, options);
@@ -412,39 +414,54 @@ function noteLanded(key, body) {
 }
 
 export const heldKeys = new Map();
+const heldFirst = new Map();
+const triedKeys = new Set();
+const deferral = { cardX: false };
+
+export function deferCardX(on) {
+  deferral.cardX = Boolean(on);
+}
+
+const deferred = (key) => deferral.cardX && typeof key === "string" && key.startsWith("card-x:");
 
 export function hold(key, payload) {
   liveOnly(key);
   publishedStore[key] = payload;
   if (activeStages) activeStages.note(key);
+  if (!heldFirst.has(key)) heldFirst.set(key, payload);
   heldKeys.set(key, payload);
-  console.log(EMIT || DRY_RUN ? `  [dry-run] held ${key}` : `  held ${key} for its merged write`);
+  console.log(EMIT || DRY_RUN ? `  [dry-run] held ${key}` : `  held ${key} for its one write`);
 }
 
 export async function flushHeld({ log = () => {} } = {}) {
   const out = { held: heldKeys.size, landed: 0, flushed: 0, failed: 0 };
-  for (const [key, original] of [...heldKeys]) {
+  for (const [key, last] of [...heldKeys]) {
     heldKeys.delete(key);
+    const first = heldFirst.get(key);
+    heldFirst.delete(key);
     if (landedKeys.has(key)) { out.landed++; continue; }
-    const latest = publishedStore[key];
-    try {
-      await send(key, latest === undefined ? original : latest);
-      out.flushed++;
-    } catch (error) {
-      if (latest !== undefined && latest !== original) {
-        try {
-          publishedStore[key] = original;
-          await send(key, original);
-          out.flushed++;
-          log(`  ${key}: the merged payload was refused (${error.message}), the held one landed instead`);
-          continue;
-        } catch (again) {
-          error = again;
-        }
+    const bodies = [];
+    for (const body of [publishedStore[key], last, first]) if (body !== undefined && !bodies.includes(body)) bodies.push(body);
+    if (!triedKeys.has(key)) bodies.unshift(bodies[0]);
+    let error = null;
+    let sent = -1;
+    for (let i = 0; i < bodies.length && sent < 0; i++) {
+      try {
+        publishedStore[key] = bodies[i];
+        await send(key, bodies[i]);
+        sent = i;
+      } catch (refused) {
+        error = refused;
       }
+    }
+    if (sent < 0) {
       out.failed++;
       log(`  ${key}: ${error.message}`);
+      continue;
     }
+    out.flushed++;
+    if (activeStages) activeStages.note(key);
+    if (bodies[sent] !== bodies[0]) log(`  ${key}: the later payload was refused (${error.message}), the one held before it landed instead`);
   }
   return out;
 }
@@ -561,7 +578,9 @@ function sendBatched(key, payload) {
 }
 
 export async function publish(key, payload) {
+  if (deferred(key)) return hold(key, payload);
   liveOnly(key);
+  triedKeys.add(key);
   publishedStore[key] = payload;
   if (activeStages) activeStages.note(key);
   return writeBatchOn(key) ? sendBatched(key, payload) : send(key, payload);

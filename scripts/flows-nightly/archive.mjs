@@ -2,7 +2,7 @@ import { priorTradingDays } from "../../shared/flows-freshness.js";
 import { num, SCORE_SCALE } from "../../shared/flows-features.js";
 import { tradingCalendar } from "../../shared/flows-record.js";
 import {
-  priorLedger, retirePlan, buildRoster, RETIRE_AFTER_SESSIONS, rosterKeyTicker,
+  priorLedger, retirePlan, oraclePlan, buildRoster, RETIRE_AFTER_SESSIONS, rosterKeyTicker,
 } from "../../shared/flows-universe.js";
 import { DRY_RUN } from "./flags.mjs";
 import { runPooled, sleep } from "./vendor.mjs";
@@ -651,8 +651,42 @@ export function probeSaid(p) {
   return `${p.reads} read(s) key by key${why}, ${tail}`;
 }
 
+export async function retireOracles({ lister = null, landed = landedKeys, held = {}, ledger = null, deadline = null,
+  remove = retire, log = (line) => console.log(line) } = {}) {
+  const out = { seen: 0, kept: 0, retired: 0, absent: 0, refused: 0, left: 0, skipped: null };
+  if (!lister) { out.skipped = "no listing"; return out; }
+  if (ledger !== "carried" && ledger !== "bootstrap") out.skipped = `the card ledger is ${ledger || "unknown"}`;
+  if (out.skipped) {
+    log(`  retire: Oracle rows left as they are tonight (${out.skipped}), so none is removed on a guess about which names hold a card`);
+    return out;
+  }
+  const listed = await lister().catch((error) => ({ failed: true, status: 0, detail: error.message }));
+  if (!listed || listed.failed || !listed.keys || typeof listed.keys !== "object") {
+    out.skipped = "the Oracle listing could not be read";
+    log(`  retire: ${out.skipped} (${listed && listed.status ? "HTTP " + listed.status : "no answer"}) — no Oracle row is removed tonight`);
+    return out;
+  }
+  const plan = oraclePlan({ listed: listed.keys, landed, held });
+  out.seen = plan.seen;
+  out.kept = plan.kept;
+  out.left = plan.over;
+  let streak = 0, lastStatus = 0;
+  for (const key of plan.retire) {
+    if (streak >= 3 || (deadline !== null && Date.now() >= deadline)) { out.left++; continue; }
+    const r = await remove(key);
+    if (r && r.ok) { out.retired++; streak = 0; continue; }
+    if (r && r.status === 404) { out.absent++; streak = 0; continue; }
+    out.refused++; streak++; lastStatus = r ? r.status : 0;
+  }
+  log(`  retire: ${plan.retire.length + plan.over} of ${plan.seen} Oracle row(s) belong to a name that holds no card — ${out.retired} removed` +
+    (out.absent ? `, ${out.absent} already absent` : "") + (out.refused ? `, ${out.refused} refused (last HTTP ${lastStatus})` : "") +
+    (out.left ? `, ${out.left} left for the next run` : "") + (listed.truncated ? " (the listing was cut at its cap)" : ""));
+  return out;
+}
+
 export async function retireAndRoster({
   sessionDate, generatedAt, depth = new Map(), exempt = new Set(), candidates = [], reader, probeMany = null, lister = null,
+  oracleLister = null,
   prior = null, landed = landedKeys, deadline = null, remove = retire, write = publish, log = (line) => console.log(line),
 } = {}) {
   if (!ARCHIVE_DATE_RE.test(String(sessionDate || ""))) {
@@ -709,6 +743,7 @@ export async function retireAndRoster({
     (refused ? `, ${refused} refused (last HTTP ${lastStatus}), kept for the next run` : "") +
     `; ${Object.keys(held).length} older key(s) held (${plan.kept.young} within the window, ${plan.kept.exempt} exempt` +
     (plan.kept.undated ? `, ${plan.kept.undated} undated` : "") + ")");
+  const oracle = await retireOracles({ lister: oracleLister, landed, held, ledger, deadline, remove, log });
   const built = buildRoster({ sessionDate, generatedAt, depth, landed, held, retired: gone, ledger });
   let written = true;
   try {
@@ -731,5 +766,5 @@ export async function retireAndRoster({
       Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ") + `, ${built.bytes} bytes (ledger ${ledger})`);
   }
   return { retired: removed, absent, refused, held: Object.keys(held).length, heldKeys: held, ledger, bytes: built.bytes, written,
-    rostered: Object.keys(built.payload.depth).length };
+    rostered: Object.keys(built.payload.depth).length, oracle };
 }

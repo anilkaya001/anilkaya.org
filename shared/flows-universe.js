@@ -179,6 +179,26 @@ export function retirePlan({ sessionDate, known = new Map(), landed = new Set(),
   return { retire, held, kept };
 }
 
+export const ORACLE_RETIRE_MAX = 400;
+
+const ORACLE_KEY_RE = /^oracle:([A-Z][A-Z0-9.-]{0,9})$/;
+
+export function oraclePlan({ listed = {}, landed = new Set(), held = {}, max = ORACLE_RETIRE_MAX } = {}) {
+  const retire = [];
+  const out = { seen: 0, kept: 0, over: 0 };
+  for (const key of Object.keys(listed || {}).sort()) {
+    const m = ORACLE_KEY_RE.exec(key);
+    const a = listed[key];
+    if (!m || !a || a.present !== true) continue;
+    out.seen++;
+    const card = "card:" + m[1];
+    if (landed.has(key) || landed.has(card) || Object.hasOwn(held, card)) { out.kept++; continue; }
+    if (retire.length >= max) { out.over++; continue; }
+    retire.push(key);
+  }
+  return { retire, ...out };
+}
+
 export function buildRoster({ sessionDate, generatedAt = null, depth = new Map(), landed = new Set(), held = {},
   retired = [], ledger = null, budgetBytes = ROSTER_BUDGET_BYTES } = {}) {
   const depthOut = {};

@@ -45,7 +45,7 @@ function oldIngest({ ensureFlowsTables, passthrough, storeGone }) {
     "SELECT id, updated_at, length(payload) AS bytes, json_extract(payload, '$.sessionDate') AS session, " +
     "json_extract(payload, '$.generatedAt') AS generated, json_extract(payload, '$.status') AS status " +
     "FROM flows_payload WHERE id IN (";
-  const INGEST_LIST_KINDS = Object.freeze(["card", "card-x", "hist"]);
+  const INGEST_LIST_KINDS = Object.freeze(["card", "card-x", "hist", "oracle"]);
   const INGEST_LIST_MAX = 2000;
   function ingestListSql(kinds) {
     return "SELECT id, updated_at, json_extract(payload, '$.sessionDate') AS session, json_extract(payload, '$.generatedAt') AS generated, " +
@@ -271,7 +271,7 @@ const QUERIES = [
   "?key=board:watch", "?key=board:long:2026-01-02", "?key=board:long:2026-01-09", "?key=scores:2026-01-02", "?key=card:AAPL",
   "?key=card:PNDG", "?key=card:NONE", "?key=card-x:AAPL", "?key=hist:AAPL", "?key=card:aapl", "?key=card:TOOLONGTICKERX", "?key=card:", "?key=bogus",
   "?key=meta", "?key=pulse", "?key=focus", "?key=roster", "?key=news", "?key=../../etc/passwd", "?keys=meta,board:long",
-  "?keys=card:AAPL,card:PNDG,card:NONE", "?keys=", "?keys=bogus", "?keys=" + MANY, "?list=card", "?list=card,hist", "?list=card-x",
+  "?keys=card:AAPL,card:PNDG,card:NONE", "?keys=", "?keys=bogus", "?keys=" + MANY, "?list=card", "?list=card,hist", "?list=card-x", "?list=oracle", "?list=oracle-top",
   "?list=board", "?list=", "?list=card&key=board:long", "?keys=meta&list=card",
 ];
 const METHODS = ["GET", "POST", "DELETE", "PUT", "HEAD", "PATCH"];
