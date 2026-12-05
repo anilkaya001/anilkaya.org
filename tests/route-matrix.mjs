@@ -60,7 +60,7 @@ const SECURITY = {
 const FRESH_VALUE = ["State", "Reason", "Class", "Source", "Cadence", "Phase"];
 const FRESH_PRESENT = ["Read-At", "Live-Until", "Stale-At", "Phase-Ends", "Last-Good"];
 
-const FLOWS_API = ["board", "market", "events", "scoretrack", "calib", "dispersion", "meta", "flowalerts", "pulse", "news", "lk", "now", "tape", "political",
+const FLOWS_API = ["board", "market", "events", "scoretrack", "calib", "dispersion", "relations", "meta", "flowalerts", "pulse", "news", "lk", "now", "tape", "political",
   "unusual", "movers", "sectors", "sector-premium", "universe", "regime", "ideas", "focus", "roster", "ai-usage", "summary", "dossier",
   "live", "brief", "ask", "record", "card", "card-x", "hist", "chain", "strategy", "ingest", "ready", "dispatch-check", "coverage", "ops", "ledger", "macro", "positioning", "eventrisk"];
 const FLOWS_PAGES_SLASH = ["", "long", "short", "watch", "market", "network", "now", "history", "desk", "strategy", "ask", "ticker", "unusual", "moves", "rotation", "2", "flowlab", "ledger", "macro", "events", "track", "political", "positioning", "status", "about", "glossary", "fire", "inbox", "digest", "wires", "atlas", "research"];

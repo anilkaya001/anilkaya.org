@@ -1,5 +1,6 @@
 import { HttpError, json, requireTicker, internalKey, edgeCache } from "../http.js";
 import { projectionColumns, projectUniverse } from "../../shared/flows-cross.js";
+import { relationsOf } from "../../shared/flows-relations.js";
 import { stripEr } from "../../shared/flows-er-strip.js";
 import * as FLOWS_ASK from "../../shared/flows-ask.js";
 import * as FLOWS_LIVE from "../../shared/flows-live-worker.js";
@@ -31,6 +32,7 @@ const OVERLAID = Object.freeze(["flowalerts", "pulse", "news"]);
 const CARDS = Object.freeze(["card", "card-x", "hist"]);
 const BOARD_SIDES = Object.freeze(["short", "watch"]);
 const UNIVERSE_COLS_TTL_S = 300;
+const RELATIONS_OF_TTL_S = 300;
 const parseObject = (text) => { try { const v = JSON.parse(text); return v && typeof v === "object" ? v : null; } catch { return null; } };
 
 const row = (name, handler) => ({ id: "flows." + name, path: "/api/flows/" + name, methods: ["GET"], auth: "flows", handler });
@@ -83,6 +85,36 @@ export function flowsReadRows(deps) {
     const text = JSON.stringify(projectUniverse(universe, wanted));
     const kept = new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "max-age=" + UNIVERSE_COLS_TTL_S, "X-Payload-Updated": String(stored.updatedAt || 0),
+      "X-Nightly-Meta": JSON.stringify(stored.fresh || {}) } });
+    const put = edgeCache.put(key, kept);
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put);
+    else await put;
+    return new Response(text, { status: 200, headers: headersOf(stored.updatedAt, stored.fresh) });
+  };
+
+  const relations = async (rc) => {
+    const { env, ctx, url } = rc;
+    if (!url.searchParams.has("t")) return nightly("relations", PENDING)(rc);
+    const ticker = requireTicker(url);
+    const key = internalKey("relations-of", ticker);
+    const headersOf = (updatedAt, fresh) => ({
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Payload-Updated": String(updatedAt || 0),
+      ...nightlyFreshHeaders({ fresh }),
+    });
+    const hit = await edgeCache.get(key);
+    if (hit) {
+      const text = await hit.text().catch(() => "");
+      const meta = parseObject(hit.headers.get("X-Nightly-Meta") || "");
+      if (parseObject(text) && meta) return new Response(text, { status: 200, headers: headersOf(hit.headers.get("X-Payload-Updated"), meta) });
+    }
+    const stored = await readServed(env, "relations");
+    if (stored === null) return json({ status: "pending", ticker });
+    const payload = parseObject(stored.payload);
+    if (!payload) return json({ status: "unreadable", ticker });
+    const text = JSON.stringify(relationsOf(payload, ticker));
+    const kept = new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "max-age=" + RELATIONS_OF_TTL_S, "X-Payload-Updated": String(stored.updatedAt || 0),
       "X-Nightly-Meta": JSON.stringify(stored.fresh || {}) } });
     const put = edgeCache.put(key, kept);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put);
@@ -161,6 +193,7 @@ export function flowsReadRows(deps) {
     row("board", board),
     row("calib", servedView("calib")),
     row("dispersion", servedView("dispersion")),
+    row("relations", relations),
     ...NIGHTLY.map(([name, key, pending]) => {
       const plain = name === "political" ? political : nightly(key, pending);
       return row(name, name === "universe" ? (rc) => (rc.url.searchParams.has("cols") ? universeColumns(rc) : plain(rc)) : plain);

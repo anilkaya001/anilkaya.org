@@ -89,11 +89,19 @@
 .rl-pr.pos { color: var(--accent-ink); }
 .rl-pi { color: var(--label-2); font: var(--t-caption); }
 .rl-none { margin: 8px 0 0; font: var(--t-footnote); color: var(--label-2); }
+.rl-sub { margin: 0 0 6px; }
+.rl-grp[aria-pressed="true"] { background: var(--fill-3); box-shadow: var(--mat-edge); }
+.rl-chord { stroke-opacity: 0.32; }
+.rl-hit { fill: transparent; }
+.rl-chord.on { stroke-opacity: 0.9; }
+.rl-chord.off { stroke-opacity: 0.06; }
+.rl-open { margin-left: 4px; white-space: nowrap; }
 .rl-note { margin: 0; flex: none; font: var(--t-caption); color: var(--label-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 899px) {
   .rl-panes { display: inline-flex; }
   .rl-body { grid-template-columns: minmax(0, 1fr); }
   .rl[data-pane="ring"] .rl-list, .rl[data-pane="pairs"] .rl-ring { display: none; }
+  .rl-stats { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rl-note { -webkit-line-clamp: 3; }
 }
 @media (pointer: coarse) { .rl-seg button { min-height: 44px; } .rl-pair { height: 44px; } }

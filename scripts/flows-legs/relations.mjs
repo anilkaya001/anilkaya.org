@@ -1,0 +1,57 @@
+import { RELATIONS, buildRelations, relationsBytes } from "../../shared/flows-relations.js";
+
+export const RELATIONS_READS = 60;
+
+const usable = (got) => Boolean(got && Array.isArray(got.bars) && got.bars.length);
+
+export async function runRelations({
+  sessionDate, generatedAt, universe = [], barsFor = null, fetchBars = null, publish, pool = null, width = 1,
+  cap = RELATIONS_READS, stop = () => false, always = false,
+} = {}) {
+  const market = RELATIONS.MARKET;
+  const seen = new Set([market]);
+  const wanted = [];
+  for (const u of Array.isArray(universe) ? universe : []) {
+    if (!u || typeof u.t !== "string" || !u.t || seen.has(u.t)) continue;
+    seen.add(u.t);
+    wanted.push({ t: u.t, sector: typeof u.sector === "string" && u.sector ? u.sector : null });
+  }
+  const bars = new Map();
+  const missing = [];
+  for (const t of [market, ...wanted.map((u) => u.t)]) {
+    const held = barsFor ? await barsFor(t) : null;
+    if (usable(held)) bars.set(t, held);
+    else missing.push(t);
+  }
+  const reads = { inHand: bars.size, read: 0, failed: 0, left: 0 };
+  const ask = fetchBars ? missing.slice(0, Math.max(0, cap)) : [];
+  const one = async (t) => {
+    let got = null;
+    try { got = await fetchBars(t); } catch { got = null; }
+    if (usable(got)) { bars.set(t, got); reads.read++; } else reads.failed++;
+  };
+  if (ask.length) {
+    if (pool) await pool(ask, one, { width, stopEarly: stop });
+    else for (const t of ask) { if (stop()) break; await one(t); }
+  }
+  reads.left = missing.length - reads.read - reads.failed;
+  const of = (t) => bars.get(t) || { bars: [], breaks: [] };
+  const payload = buildRelations({
+    sessionDate, generatedAt, universe: wanted.length + 1,
+    market: bars.has(market) ? { t: market, bars: of(market).bars, breaks: of(market).breaks } : null,
+    names: wanted.map((u) => ({ t: u.t, sector: u.sector, bars: of(u.t).bars, breaks: of(u.t).breaks })),
+  });
+  payload.basis = { ...payload.basis, reads };
+  const b = payload.basis;
+  const read = `${reads.inHand} in hand, ${reads.read} read` + (reads.failed ? `, ${reads.failed} failed` : "") + (reads.left ? `, ${reads.left} not read` : "");
+  if (payload.status !== "ok") {
+    if (always) await publish("relations", payload);
+    return { state: "thin", payload, line: `  relations: nothing published, the stored row stands — ${payload.reason} (${read})` };
+  }
+  await publish("relations", payload);
+  return {
+    state: "published", payload,
+    line: `  relations: ${b.names} of ${b.universe} name(s) over ${b.window} sessions to ${b.to}; ${b.held} pair(s) held of ${b.tested} tested, ` +
+      `${b.groups} group(s) of ${b.grouped} name(s); ${read}; ${relationsBytes(payload)} bytes`,
+  };
+}

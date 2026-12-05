@@ -1237,7 +1237,7 @@ const storeGone = () => new HttpError(503, "store_unreadable", "The store could 
 const LAST_GOOD_TTL_MS = 24 * 3600 * 1000;
 const LAST_GOOD_REFRESH_MS = 10 * 60 * 1000;
 const LAST_GOOD_MAX_KEYS = 256;
-const LAST_GOOD_PATHS = new Set(["board", "market", "events", "scoretrack", "calib", "dispersion", "meta", "flowalerts", "pulse", "political", "unusual",
+const LAST_GOOD_PATHS = new Set(["board", "market", "events", "scoretrack", "calib", "dispersion", "relations", "meta", "flowalerts", "pulse", "political", "unusual",
   "movers", "sectors", "sector-premium", "universe", "regime", "ideas", "focus", "roster", "news", "record", "card", "card-x",
   "macro", "hist", "voldesk", "eventrisk"].map((name) => "/api/flows/" + name));
 
@@ -1251,6 +1251,12 @@ function lastGoodKey(request, url) {
     const ticker = tickerParam(url);
     if (!TICKER_RE.test(ticker)) return null;
     tail = "?t=" + ticker;
+  } else if (url.pathname === "/api/flows/relations") {
+    if (url.searchParams.has("t")) {
+      const ticker = tickerParam(url);
+      if (!TICKER_RE.test(ticker)) return null;
+      tail = "?t=" + ticker;
+    }
   } else if (url.pathname === "/api/flows/eventrisk") {
     const part = url.searchParams.get("part");
     if (part === "sectors") tail = "?part=sectors";

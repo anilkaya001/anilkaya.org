@@ -452,6 +452,8 @@
     .ftsf-vb { corner-shape: superellipse(1.6); border-radius: 7.8px; }
     .ftsf-tip { corner-shape: superellipse(1.6); border-radius: 7.8px; }
     .ft-ml-row { corner-shape: superellipse(1.6); border-radius: 18.2px; }
+    .ft-ml-bar { corner-shape: superellipse(1.6); border-radius: 3.9px; }
+    .ft-ml-bar i { corner-shape: superellipse(1.6); border-radius: 3.9px; }
     .ftg-svg { corner-shape: superellipse(1.6); border-radius: 13px; }
     .ftg-xchip { corner-shape: superellipse(1.6); border-radius: 7.8px; }
     .ftg-card { corner-shape: superellipse(1.6); border-radius: 15.6px; }
@@ -1316,6 +1318,8 @@
     .ftsf-vb:focus-visible { --g2-o: 2px; }
     .ftsf-tip { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
     .ft-ml-row { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
+    .ft-ml-bar { border-radius: 2.0936px; --g2-k: initial; --g2-f: initial; }
+    .ft-ml-bar i { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
     .ftg-svg { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .ftg-svg:focus-visible, .ftg-card:focus-visible, .ftg-mk:focus-visible { --g2-o: 2px; }
     .ftg-xt:focus-visible { --g2-o: 1px; }
