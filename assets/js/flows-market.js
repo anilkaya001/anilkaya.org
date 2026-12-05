@@ -1124,7 +1124,7 @@
       const host = $(id);
       if (host && UI.defer) {
         UI.defer(group, { when: "visible", el: host, label: "The " + group + " view" }).then(() => {
-          const api = group === "relations" ? window.FlowsUI.relations.mount(host, { universe }) : window.FlowsUI.skyline.mount(host, universe, null);
+          const api = group === "relations" ? window.FlowsUI.relations.mount(host, { universe, daily: true }) : window.FlowsUI.skyline.mount(host, universe, null);
           if (group === "relations" && api) ALERTS.sub((a, st) => api.take(a, st));
         });
       }

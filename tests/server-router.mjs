@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import * as K from "../server/http.js";
 import { createRouter } from "../server/router.js";
 import { flowsReadRows } from "../server/routes/flows-read.js";
+import { relationsOf } from "../shared/flows-relations.js";
 import { flowsReadyRows } from "../server/routes/flows-ready.js";
 import * as FLOWS_ASK from "../shared/flows-ask.js";
 import * as FLOWS_LIVE from "../shared/flows-live-worker.js";
@@ -92,13 +93,13 @@ const STUB = new Proxy({}, { get: () => () => null });
 const table = createRouter(flowsReadRows(STUB));
 
 {
-  eq(table.rows.length, 25, "the flows-read family is 25 rows");
+  eq(table.rows.length, 26, "the flows-read family is 26 rows");
   ok(table.rows.every((r) => r.auth === "flows" && r.methods.length === 1 && r.methods[0] === "GET" && /^\/api\/flows\/[a-z-]+$/.test(r.path) && r.id === "flows." + r.path.slice("/api/flows/".length)),
     "every row is a GET behind the Flows session on /api/flows/<name> with the id flows.<name>");
-  eq(new Set(table.rows.map((r) => r.path)).size, 25, "and no path is twice");
+  eq(new Set(table.rows.map((r) => r.path)).size, 26, "and no path is twice");
   eq(table.rows.map((r) => r.path.slice("/api/flows/".length)).sort(), [
     "board", "brief", "calib", "card", "card-x", "dispersion", "events", "flowalerts", "focus", "hist", "ideas", "market", "meta", "movers", "news", "political",
-    "pulse", "record", "regime", "roster", "scoretrack", "sector-premium", "sectors", "universe", "unusual"], "the names are the ones the chain served");
+    "pulse", "record", "regime", "relations", "roster", "scoretrack", "sector-premium", "sectors", "universe", "unusual"], "the names are the ones the chain served, and relations");
 }
 
 class Ref extends Error {
@@ -158,6 +159,21 @@ async function reference(path, rc, d, s) {
         : { side, rows: [], generatedAt: null, status: "pending" });
     }
     return passthrough(stored);
+  }
+  if (path === "/api/flows/relations") {
+    if (!url.searchParams.has("t")) {
+      const stored = await readServed(env, "relations");
+      if (stored === null) return json({ status: "pending" });
+      return passthrough(stored);
+    }
+    const ticker = K.requireTicker(url);
+    const stored = await readServed(env, "relations");
+    if (stored === null) return json({ status: "pending", ticker });
+    let payload = null;
+    try { payload = JSON.parse(stored.payload); } catch { payload = null; }
+    if (!payload || typeof payload !== "object") return json({ status: "unreadable", ticker });
+    return new Response(JSON.stringify(relationsOf(payload, ticker)), { status: 200, headers: {
+      "Content-Type": "application/json; charset=utf-8", "X-Payload-Updated": String(stored.updatedAt || 0), ...d.nightlyFreshHeaders({ fresh: stored.fresh }) } });
   }
   if (path === "/api/flows/market") {
     const stored = await readServed(env, "market");
@@ -275,13 +291,18 @@ const NO_FRESH = { payload: '{"plain":true}', updatedAt: 0 };
 const SPLIT = { payload: '{"engine":{"status":"split","key":"card-x:NVDA"}}', updatedAt: 99, fresh: { session: "2026-09-24" } };
 const BRIEF_ROW = { payload: JSON.stringify({ sessionDate: "2026-09-24", generatedAt: "2026-09-24T21:00:00Z", refreshedAt: "2026-09-25T12:00:00Z", facts: [1] }), updatedAt: 55, fresh: { session: "2026-09-24" } };
 const KEYS = ["board:long", "board:short", "board:watch", "market", "events", "scoretrack", "meta", "political", "unusual", "movers", "sector:trix",
-  "sector:premium", "universe", "regime", "ideas", "focus", "roster", "record", "brief", "card:NVDA", "card-x:NVDA", "hist:NVDA", "flowalerts", "pulse", "news"];
+  "sector:premium", "universe", "regime", "ideas", "focus", "roster", "record", "brief", "card:NVDA", "card-x:NVDA", "hist:NVDA", "flowalerts", "pulse", "news", "relations"];
+const RELATIONS_ROW = { payload: JSON.stringify({ v: 1, generatedAt: "2026-09-24T22:00:00Z", sessionDate: "2026-09-24", status: "ok", reason: null,
+  basis: { market: "SPY", window: 126, from: "2026-03-25", to: "2026-09-24", q: 0.05, floor: 0.3, groupAt: 0.5, names: 3 },
+  t: ["AMD", "NVDA", "TSM"], sectors: ["Technology"], sec: [0, 0, 0], bm: [171, 214, 122], r2: [48, 55, 31], n: [126, 126, 124], g: [0, 0, 0],
+  p: [[1, 62, 2, 44], [0, 62, 2, 51], [1, 51, 0, 44]], groups: [{ m: [1, 0, 2], r: 52, sec: 0 }], pairs: [[0, 1, 62, 50, 72, 60, 64, 126]], cross: [] }), updatedAt: 77, fresh: { session: "2026-09-24" } };
 
 const CASES = [];
 for (const r of table.rows) {
   const name = r.path.slice("/api/flows/".length);
   const urls = name === "board" ? ["?side=long", "?side=short", "?side=watch", "?side=zz", ""]
-    : ["card", "card-x", "hist"].includes(name) ? ["?t=NVDA", "?t=nvda", "?t=", "?t=NOT%20A%20TICKER", ""] : [""];
+    : ["card", "card-x", "hist"].includes(name) ? ["?t=NVDA", "?t=nvda", "?t=", "?t=NOT%20A%20TICKER", ""]
+      : name === "relations" ? ["", "?t=NVDA", "?t=nvda", "?t=ZZZZ", "?t=SPY", "?t=", "?t=NOT%20A%20TICKER"] : [""];
   for (const q of urls) CASES.push([r.path, q]);
 }
 
@@ -295,6 +316,8 @@ for (const r of table.rows) {
     briefBad: () => ({ brief: { payload: "not json", updatedAt: 3 } }),
     briefArray: () => ({ brief: { payload: "[1,2]", updatedAt: 4 } }),
     briefNull: () => ({ brief: { payload: "null", updatedAt: 4 } }),
+    relations: () => ({ relations: RELATIONS_ROW }),
+    relationsBad: () => ({ relations: { payload: "not json", updatedAt: 5 } }),
   };
   const tweaks = [
     {},
@@ -327,7 +350,7 @@ for (const r of table.rows) {
       }
     }
   }
-  ok(compared >= 25 * 8 * 7, "every row was compared with the code it replaced across 8 worlds and 7 deps behaviours: " + compared);
+  ok(compared >= 26 * 10 * 7, "every row was compared with the code it replaced, or for relations with a restatement of it, across 10 worlds and 7 deps behaviours: " + compared);
 }
 
 {

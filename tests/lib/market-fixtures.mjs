@@ -111,7 +111,7 @@ export function richAnswer(dir, route, u) {
   }
 }
 
-export async function openMarket(browser, { rich = false, tweak = null, now = RICH_NOW, viewport = { width: 1440, height: 820 }, alerts = alertsFixture(), universe = universeFixture(), alertsStatus = 200, scenes = true, owner = true, reduced = false, coarse = false, patch = null, hash = "", hold = false, voldesk = null, voldeskStatus = 200, funds = null } = {}) {
+export async function openMarket(browser, { rich = false, tweak = null, now = RICH_NOW, viewport = { width: 1440, height: 820 }, alerts = alertsFixture(), universe = universeFixture(), alertsStatus = 200, relations = undefined, relationsStatus = 200, scenes = true, owner = true, reduced = false, coarse = false, patch = null, hash = "", hold = false, voldesk = null, voldeskStatus = 200, funds = null } = {}) {
   let release = () => {};
   const gate = hold ? new Promise((r) => { release = r; }) : null;
   const context = await browser.newContext({ viewport, reducedMotion: reduced ? "reduce" : "no-preference", hasTouch: coarse, isMobile: coarse });
@@ -158,6 +158,10 @@ export async function openMarket(browser, { rich = false, tweak = null, now = RI
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(funds.live) });
     }
     if (u.pathname === "/api/flows/universe") return route.fulfill({ contentType: "application/json", body: JSON.stringify(universe) });
+    if (u.pathname === "/api/flows/relations") {
+      if (relationsStatus !== 200) return route.fulfill({ status: relationsStatus, contentType: "application/json", body: "{}" });
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify(relations === undefined ? { status: "pending" } : relations) });
+    }
     if (u.pathname.startsWith("/api/flows/")) {
       if (rich) {
         const body = richAnswer(dir, u.pathname.slice("/api/flows/".length), u);

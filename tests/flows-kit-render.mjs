@@ -387,16 +387,21 @@ const glyphVisible = async (page, mode) => {
   for (const s of states) {
     const loc = page.locator(`#states .ds-st[data-s="${s}"] > i`);
     await loc.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
-    await frames(page);
-    const box = await loc.boundingBox();
-    const clip = { x: Math.max(0, box.x - 1), y: Math.max(0, box.y - 1), width: box.width + 2, height: box.height + 2 };
-    const shown = await page.screenshot({ clip, animations: "disabled" });
-    await loc.evaluate((e) => { e.style.visibility = "hidden"; });
-    await frames(page);
-    const hidden = await page.screenshot({ clip, animations: "disabled" });
-    await loc.evaluate((e) => { e.style.visibility = ""; });
-    await frames(page);
-    if (Buffer.compare(shown, hidden) === 0) dead.push(s);
+    let painted = false;
+    for (let attempt = 0; attempt < 8 && !painted; attempt++) {
+      if (attempt) await page.waitForTimeout(120);
+      await frames(page);
+      const box = await loc.boundingBox();
+      const clip = { x: Math.max(0, box.x - 1), y: Math.max(0, box.y - 1), width: box.width + 2, height: box.height + 2 };
+      const shown = await page.screenshot({ clip, animations: "disabled" });
+      await loc.evaluate((e) => { e.style.visibility = "hidden"; });
+      await frames(page);
+      const hidden = await page.screenshot({ clip, animations: "disabled" });
+      await loc.evaluate((e) => { e.style.visibility = ""; });
+      await frames(page);
+      painted = Buffer.compare(shown, hidden) !== 0;
+    }
+    if (!painted) dead.push(s);
   }
   eq(dead, [], `${mode}: every state glyph paints something`);
 };

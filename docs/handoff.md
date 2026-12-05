@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-05, with release 2.9.1.
+Last written: 2026-12-05, with release 2.10.0.
 
 ## The owner's direction, 2026-12-05
 
@@ -22,6 +22,7 @@ These replace anything older that disagrees with them.
 
 | Release | What a reader gets |
 |---|---|
+| 2.10.0 | The Relations tab works. It opens on Daily moves: groups of names whose daily moves track each other once the market's own move is taken out, each with its members, its mean correlation and its sector, beside the strongest pairs and the strongest pairs across sectors. Each name's page says, in its Move lab, what the name moves with, its beta, the share of its moves the market explains and its group. The figures are the nightly's new `relations` payload; until the first nightly that carries it has run, the tab and the block say that the nightly writes this after the close. The three flow layers are still there as `Flow: active`, `Flow: lean` and `Flow: beyond`. |
 | 2.9.1 | Nothing new to see. The nightly writes each name's detail payload once, at the end of the run, where it wrote it twice with the first copy incomplete; an Oracle row is removed with the name's card; the brief is held to a byte budget. Its first run is the nightly of Monday 2026-12-07. |
 | 2.9.0 | Two pages fewer. The Unusual page and the Glossary are gone from the navigation, the footer, the sign-in page and About; `/flows/unusual/` answers with a 308 to Home, where the flow network and the flagged list are, and `/flows/glossary/` with a 308 to About. Each term keeps its definition on the information button that used it. |
 | 2.8.0 | The gate, on every name's page. A fitted curve is drawn only when its fit is sound; where it is not, the page draws the quotes and the at-the-money level and names the reason on the expiry's chip (FIT AT LIMIT, FEW QUOTES, LOOSE FIT, NO FIT). A page opens on the nearest sound curve from 7 to 60 days out. The flow card and the flow path print the time of the first print and no invented end. The reading calls a report priced only on the report's own one-day move. Claim markers no longer sit on the report label, and the six cards under the chart clip no word. |
@@ -42,7 +43,7 @@ Each line is its own pull request and its own release, so something reaches prod
 | 3 | A faster path to production. | Step one is on main: a shard runs its suites in two lanes (`node run.mjs --jobs 2`; workerd and timing suites still run alone). Push to green fell from about 19 minutes to 11 minutes 16 seconds; the longest shard is 10 minutes 46 seconds, set by one suite of 540 s (`flows-moves-render`). Left: split the suites over 300 s (`flows-moves-render`, `flows-market-onescreen`), delete the wires suites (row 2), repin, then try three lanes. Target: under 8 minutes. |
 | 4 | Fire & Forget as the per-asset pipeline and gate. | Step one is release 2.8.0: `shared/flows-gate.js` and the page that reads it. Next, in the nightly, so the stored record itself is standard: (a) the fit ladder falls to the next shape when SVI runs to a limit, and the forward is checked against the quotes before any fit (a kinked V at the money is the mark of a forward that does not match its quotes); (b) the engine grades no structure on a curve the gate fails; (c) every name gets a score, a company name (from the feed's stock-info operation; the screener's name field is empty on the wire) and `endedAt` on its flow path; (d) one record state per name, published with the card. |
 | 5 | The feed in full: every operation in the specification held against what the nightly and the live passes read, a deep record for every name every night, the unused categories. | Audit not started. |
-| 6 | Relations on production data. | Not started. |
+| 6 | Relations on production data. | Shipped as release 2.10.0: the nightly `relations` payload, `GET /api/flows/relations`, the Daily moves layer of the Market page's Relations tab and the Moves with block on each name's page. Not built: the pairwise values inside a group (a matrix view needs them in the payload), and an order of the ring's nodes that crosses fewer chords. |
 | 7 | Site speed: the performance lab registered, every page measured, the top costs removed. | Lab built on `claude/wip/perf`. |
 | 8 | Copy: less text and fewer warnings on every page. | Not started. |
 | 9 | The analyst's review: use every page, grade it, refine, repeat. | After 1 to 8. |
@@ -53,7 +54,6 @@ Every branch below is on the remote. A `claude/wip/<branch>` ref is a snapshot o
 
 | Work | Branch | State | Next step |
 |---|---|---|---|
-| Relations on daily returns: which names move together beyond the market, built by the nightly as the `relations` payload (groups and each name's partners), read by `GET /api/flows/relations` | `claude/wip/relations` | The leaf, the nightly stage and the read route are built; the suite holds them to numpy and scipy and fails 23 planted wrong builds. On the stored cards of 2026-12-04 the leaf finds 74 groups among 910 names in about half a second. | The Market page's Relations tab and a module on each name's page, then a release before the nightly of Monday 2026-12-07. |
 | A planted build that no longer applies fails its suite; `scripts/keep-work.mjs` snapshots every working tree; `scripts/dev-clean.mjs` removes test leftovers that no live process holds | `claude/wip/plant-guard` | Built and checked. The suites that plant builds by their own means (about 113 files) are not audited. | Open a tests-only pull request. |
 | Performance lab: the real Worker served over loopback HTTP/2 to a throttled Chromium, D1 round trips counted per page | `claude/wip/perf` | The world builds, the driver and the report run. | Register it, measure every page, fix the top costs. |
 | Design 2, further passes: the last four surfaces, G2 corners, glass by Snell and Fresnel | `claude/flows-design`, draft pull request 356, snapshot `claude/wip/flows-design` | One agent in repeated passes. Its notes carry the owner's direction above. Passes 1 and 2 are done (every surface in design 2, curvature-continuous corners in two tiers). A restart of the machine at 20:30 UTC on 2026-12-05 stopped pass 3 (the glass optics) after four hours; it was resumed from the workflow's own record, run `wf_648780b4-af4`, and told to commit hourly. | Review each pass, land it as its own release, then set `FLOWS_DESIGN = "2"` for every member and move the suites that boot the local Worker (pinned to design 1 in `tests/worker-server.mjs`) to the new design. |
@@ -66,6 +66,7 @@ Closed: pull request 358 (the wires pages showing what was measured), withdrawn 
 |---|---|---|
 | Monday 2026-12-07, 14:40 | The first live passes run by the Worker write their keys. | After twenty minutes of failed passes set `FLOWS_LIVE_MODE = "actions"` and deploy. |
 | Monday 2026-12-07, 23:30 | The first nightly after the cutover landed and left no `regression` finding in the door's ring. | If no run started, dispatch `flows-pipeline.yml` once. |
+| Monday 2026-12-07, 23:30 | The same nightly stored `relations` with status `ok` (its stage record reads `relations`, and `GET /api/flows/ops?part=coverage` lists the key). | A thin payload is not published, so read the stage's line in the run log: it names what was short (the market fund's closes, or the count of names with 120 returns). |
 
 ## How work is kept
 

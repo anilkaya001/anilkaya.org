@@ -50,6 +50,7 @@ const GLOBALS = [
   global("scoretrack"),
   global("calib"),
   global("dispersion"),
+  global("relations", { capBytes: 112 * 1024, required: ["v", "sessionDate", "status", "basis", "t"] }),
   global("macro", { capBytes: 96 * 1024, required: ["v", "session"] }),
   global("pm", { capBytes: 64 * 1024, required: ["v", "session"] }),
   global("voldesk", { capBytes: 64 * 1024, dueByMin: 120, volatile: frozen(["generatedAt"]), required: ["v", "session", "term"] }),

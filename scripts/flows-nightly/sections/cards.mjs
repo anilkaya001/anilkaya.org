@@ -477,5 +477,6 @@ export async function runCards(ctx) {
   Object.assign(ctx, {
     deadline, cardTickers, neuronTiers, cardsBuilt, cardsFailed, cardsSkipped, deadlineSkipped, gammaProfiles,
     extraBuilt, extraFailed, extraSkipped, rotationCards,
+    closeBars: (ticker) => fetchCloseBars(ticker, sessionDate, dating),
   });
 }

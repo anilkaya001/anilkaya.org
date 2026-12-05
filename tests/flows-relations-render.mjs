@@ -22,6 +22,12 @@ const SRC = read("assets/js/flows-relations.js");
   ok(!/\bsigma\b|forecast(?!\.)/i.test(SRC.replace(/Not a forecast\./g, "")), "the module's copy claims no forecast");
 }
 
+async function flowTab(page) {
+  await page.click("#mkT-relations");
+  await page.waitForSelector("#mkRelations .rl-seg button[data-l='A']", { timeout: 15000 });
+  await page.click("#mkRelations .rl-seg button[data-l='A']");
+}
+
 async function modelOf(page, rows, opts) {
   return page.evaluate(({ rows, opts }) => window.FlowsUI.relations.model(rows, opts), { rows, opts });
 }
@@ -93,7 +99,7 @@ const browser = await launch();
 
 {
   const { context, page, errors } = await openMarket(browser, { alerts: alertsFixture({ n: 220, seed: 5 }), universe: universeFixture() });
-  await page.click("#mkT-relations");
+  await flowTab(page);
   await page.waitForSelector("#mkRelations .rl-node", { timeout: 15000 });
   const m = await page.evaluate(() => {
     const api = window.FlowsUI.relations.of(document.getElementById("mkRelations"));
@@ -141,7 +147,7 @@ const browser = await launch();
 
 {
   const { context, page } = await openMarket(browser, { alertsStatus: 500 });
-  await page.click("#mkT-relations");
+  await flowTab(page);
   await page.waitForFunction(() => { const e = document.querySelector("#mkRelations .nm-empty"); return !!e && !/^Reading/.test(e.textContent || ""); }, null, { timeout: 15000 });
   const said = await page.evaluate(() => document.querySelector("#mkRelations .nm-empty").textContent);
   ok(/Unavailable/.test(said) && /HTTP 500/.test(said), "A FAILED READ SAYS SO WITH ITS REASON, NOT 'NO RELATIONS': " + said);
@@ -149,7 +155,7 @@ const browser = await launch();
 }
 {
   const { context, page } = await openMarket(browser, { alerts: { ...alertsFixture(), rows: alertsFixture().rows.slice(0, 6) } });
-  await page.click("#mkT-relations");
+  await flowTab(page);
   await page.waitForFunction(() => { const e = document.querySelector("#mkRelations .nm-empty"); return !!e && !/^Reading/.test(e.textContent || ""); }, null, { timeout: 15000 });
   const said = await page.evaluate(() => document.querySelector("#mkRelations .nm-empty").textContent);
   ok(/Not enough to relate/.test(said) && /relations need 40 windows/.test(said), "too few windows says how many are needed: " + said);
@@ -166,7 +172,7 @@ const browser = await launch();
 }
 {
   const { context, page } = await openMarket(browser, { alerts: { status: "pending", rows: [] } });
-  await page.click("#mkT-relations");
+  await flowTab(page);
   await page.waitForFunction(() => /not published/.test((document.querySelector("#mkRelations .nm-empty") || {}).textContent || ""), null, { timeout: 15000 });
   ok(/not published/.test(await page.evaluate(() => document.querySelector("#mkRelations .nm-empty").textContent)), "a feed the pipeline has not published is named as such");
   await context.close();
@@ -174,7 +180,7 @@ const browser = await launch();
 
 for (const [w, h] of [[1440, 820], [1024, 768], [390, 844]]) {
   const { context, page } = await openMarket(browser, { viewport: { width: w, height: h }, coarse: w < 500 });
-  await page.click("#mkT-relations");
+  await flowTab(page);
   await page.waitForSelector("#mkRelations .rl-seg", { timeout: 15000 });
   const measure = () => page.evaluate(() => {
     const host = document.getElementById("mkRelations").getBoundingClientRect();
@@ -234,7 +240,7 @@ const PAGE_MUTANTS = [
 for (const [name, from, to] of PAGE_MUTANTS) {
   const { context, page } = await openMarket(browser, { patch: { [REL]: [[from, to]] }, alerts: alertsFixture({ n: 220, seed: 5 }) }).catch(() => ({ context: null }));
   if (!context) { ok(true, `PLANTED WRONG BUILD CANNOT EVEN BE BUILT: ${name}`); continue; }
-  await page.click("#mkT-relations");
+  await flowTab(page);
   await page.waitForSelector("#mkRelations .rl-node", { timeout: 15000 });
   const bad = await page.evaluate(() => {
     const api = window.FlowsUI.relations.of(document.getElementById("mkRelations"));

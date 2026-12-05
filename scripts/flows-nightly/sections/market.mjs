@@ -107,6 +107,7 @@ export async function runMarket(ctx) {
     (Object.keys(tally.notForecast).length ? `, not forecast ${JSON.stringify(tally.notForecast)}` : ""));
   let sigmaLedger = null;
   let sigmaBasis = null;
+  const dailyBars = new Map();
   try {
     const priorRegime = await readStored("regime");
     if (priorRegime.failed) {
@@ -125,12 +126,14 @@ export async function runMarket(ctx) {
             ...(sessionDate && ctx.dating && ctx.dating.endDate ? { end_date: sessionDate } : {}),
           });
           const cut = sessionCandles(raw, sessionDate);
-          return {
+          const got = {
             bars: candlesAscending(cut)
               .map((c) => ({ d: candleDate(c), h: num(c.high, null), l: num(c.low, null), c: num(c.close, null) }))
               .filter((b) => b.d),
             breaks: repairCandles(cut).breaks.map((b) => b.date).filter(Boolean),
           };
+          dailyBars.set(ticker, got);
+          return got;
         },
       });
       for (const [t, r] of ledgerRun.sigma) if (!sigma.has(t)) sigma.set(t, r);
@@ -272,5 +275,5 @@ export async function runMarket(ctx) {
   }, (error) => {
     console.warn(`  events: ${error.message}`);
   });
-  Object.assign(ctx, { moversPayload, cardX, marketLegs });
+  Object.assign(ctx, { moversPayload, cardX, marketLegs, dailyBars });
 }
