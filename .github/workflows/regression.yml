@@ -160,7 +160,7 @@ jobs:
         working-directory: tests
         env:
           SFC_ENGINES: all
-        run: node run.mjs --shard ${{ matrix.shard }}/20 ${{ steps.select.outputs.args }}
+        run: node run.mjs --shard ${{ matrix.shard }}/20 ${{ steps.select.outputs.args }} --jobs 2
 
   test:
     needs: [reuse, plan, fast, shard]
