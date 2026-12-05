@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-05, with release 2.10.0.
+Last written: 2026-12-05, with release 2.10.1.
 
 ## The owner's direction, 2026-12-05
 
@@ -22,6 +22,7 @@ These replace anything older that disagrees with them.
 
 | Release | What a reader gets |
 |---|---|
+| 2.10.1 | Nothing new to see by itself: a dispatch-only workflow, `flows-rebuild.yml`, recomputes the `relations` payload from the cards already stored, with no read of the feed, so the Relations tab and each name's Moves with block need not wait for a nightly. |
 | 2.10.0 | The Relations tab works. It opens on Daily moves: groups of names whose daily moves track each other once the market's own move is taken out, each with its members, its mean correlation and its sector, beside the strongest pairs and the strongest pairs across sectors. Each name's page says, in its Move lab, what the name moves with, its beta, the share of its moves the market explains and its group. The figures are the nightly's new `relations` payload; until the first nightly that carries it has run, the tab and the block say that the nightly writes this after the close. The three flow layers are still there as `Flow: active`, `Flow: lean` and `Flow: beyond`. |
 | 2.9.1 | Nothing new to see. The nightly writes each name's detail payload once, at the end of the run, where it wrote it twice with the first copy incomplete; an Oracle row is removed with the name's card; the brief is held to a byte budget. Its first run is the nightly of Monday 2026-12-07. |
 | 2.9.0 | Two pages fewer. The Unusual page and the Glossary are gone from the navigation, the footer, the sign-in page and About; `/flows/unusual/` answers with a 308 to Home, where the flow network and the flagged list are, and `/flows/glossary/` with a 308 to About. Each term keeps its definition on the information button that used it. |
