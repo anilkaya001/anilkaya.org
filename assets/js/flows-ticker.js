@@ -3442,7 +3442,7 @@
         Promise.all(["card", "summary", "card-x", "hist"].map((p) => soft(getJSON(api(p, t)))))
           .then(([card, neuron, cx, hist]) => {
             if (!card || !card.panels) return;
-            STATE.card = card; STATE.neuron = neuron || (STATE.neuron && STATE.neuron.loading ? { status: "unavailable" } : STATE.neuron); STATE.cardX = joined(cx, card); STATE.hist = joined(hist, card); if (SURF.api && SURF.api.setCardX) SURF.api.setCardX(STATE.cardX);
+            STATE.card = card; STATE.neuron = neuron || (STATE.neuron && STATE.neuron.loading ? { status: "unavailable" } : STATE.neuron); STATE.cardX = joined(cx, card); STATE.hist = joined(hist, card);
             paintAll();
             follow(t, card);
           });
@@ -3521,7 +3521,7 @@
     if (!had("card-x") || !had("hist")) {
       Promise.all([cxP, histP]).then(([cx, hist]) => {
         if (STATE.card !== card) return;
-        if (STATE.cardX === waiting) { STATE.cardX = joined(cx, card); if (SURF.api && SURF.api.setCardX) SURF.api.setCardX(STATE.cardX); }
+        if (STATE.cardX === waiting) STATE.cardX = joined(cx, card);
         if (STATE.hist === waiting) STATE.hist = joined(hist, card);
         paintDossier(card);
       });

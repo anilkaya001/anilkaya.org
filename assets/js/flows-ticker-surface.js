@@ -480,20 +480,8 @@
     colsEl.append(gCol, vCol, sCol);
     const dockEl = h("div", { class: "ftsf-tabs" });
     const rowEl = h("div", { class: "ftsf-row" }, keyEl);
-    const xcFlag = document.getElementById("ftSurface");
-    const xcHost = xcFlag && xcFlag.dataset.xcheck ? h("div", { class: "ftxc", id: "ftXcheck", hidden: true }) : null;
-    let xc = null;
-    let xcApi = null;
-    root.append(chipsEl, rowEl, colsEl, ...(xcHost ? [xcHost] : []), dockEl);
+    root.append(chipsEl, rowEl, colsEl, dockEl);
     host.append(root);
-    if (xcHost && UI.defer) {
-      UI.defer("xcheck", { when: "idle", el: root, label: "The engine cross-check" }).then(() => {
-        const api = window.FlowsUI && window.FlowsUI.xcheck;
-        if (dead || !api) return;
-        xcApi = api;
-        return api.ready.then(() => { if (!dead) xc = api.mount(xcHost, input.cardX || null, { buttonHost: document.getElementById("ftGReset") }); });
-      });
-    }
 
     const emit = (iso) => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry: iso, source: "surface" } }));
     const select = (iso, refocus) => {
@@ -1139,7 +1127,6 @@
     return {
       destroy() {
         dead = true;
-        if (xc) xc.destroy();
         cancelAnimationFrame(M.raf);
         document.removeEventListener("ft:expiry", onExpiry);
         document.removeEventListener("visibilitychange", onVis);
@@ -1149,10 +1136,6 @@
         host.replaceChildren();
       },
       reset: () => hooks.go("reset"),
-      setCardX(next) {
-        input.cardX = next || null;
-        if (xc && xcApi && !dead) xc = xcApi.mount(xcHost, input.cardX, { buttonHost: document.getElementById("ftGReset") });
-      },
       go: hooks.go,
       update(nextCard) {
         const next = surfaceModel(nextCard, FQ);

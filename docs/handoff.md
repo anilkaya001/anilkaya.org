@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-06, with release 2.14.2.
+Last written: 2026-12-06, with release 2.15.0.
 
 ## The owner's direction, 2026-12-05
 
@@ -23,10 +23,22 @@ Added on 2026-12-06, after he looked at the live design:
 10. **All liquid glass is a real-time WebGL2 shader.** "It is currently looking like a plain blur." The optics move from SVG displacement filters to a GLSL fragment shader that traces Snell's law for red, green and blue separately through a G2 superellipse rim, in Safari, Firefox and Chrome alike. The bevel is extremely thin, so nothing is harder to read. His message and the showcase he sent are kept outside the repository, in the design workflow's scratch directory under `owner/`.
 11. **Every page is designed for a 2560 x 1440 screen** and uses the space.
 
+Added on 2026-12-06 at 11:36 UTC, with a picture of Home made by another tool. His message, the picture and the grid measured from its pixels are kept outside the repository, in the design workflow's scratch directory (`owner/2026-12-06-home-bento-message.md`).
+
+12. **Home takes the picture's bento placement exactly.** "I do not want you to copy the exact visuals, but I need the exact bento grid placement." What the picture does not hold leaves Home.
+13. **Headlines carry a picture.**
+14. **Full names and logos for every asset**, used everywhere.
+15. **The tide is daily**: the NDX on the chart and the tide as a facet beneath it, "to track how much it follows the NDX".
+16. **Every asset gets a price chart one can work in**, "where we can look and add indicators".
+17. **The engine cross-check goes** ("Not audited in the last five sessions"), with every note of its kind, and a designed Financials module takes its place.
+18. **A better Neuron**: "way more context aware and dynamic. Such that it can pull data directly from the source."
+19. "Pass this to the Design workflow."
+
 ## Live
 
 | Release | What a reader gets |
 |---|---|
+| 2.15.0 | The ticker page no longer prints the engine cross-check ("Not audited in the last five sessions"). Nothing else changes on a page today. From the next nightly the largest names keep the company profile, the quarterly figures, the revenue segments, the estimates, the analysts' actions and the holders the nightly reads: 54 of the 928 stored rows had lost some of them to a size line, NVDA among them. The Financials module that draws them is with the design workflow. |
 | 2.14.2 | Nothing new to see. Home and Market do about a third less style work while they load. One rule made the browser look for the freshness pill inside the whole page every time anything was inserted, so that the brand mark could follow it; the pill's state is now written on the body and the mark reads it there. In the lab's trace on the phone profile Home restyles 15% fewer elements and Market 17% fewer, and style recalculation takes 556 ms where it took 828 ms on Home and 1,245 ms where it took 2,071 ms on Market (means of two traces of each tree, in both orders, on one shared machine). The boards and a name's page change by 1 to 2%. |
 | 2.14.1 | Nothing new to see. The retired wires product is out of the code: its four pages, its API, its nightly stage, its scripts and sheets, four rate limiters, five switches and 32 suites, 153 files in all. The Worker is 13% smaller to upload (2,354 KiB where it was 2,719; 597 KiB compressed where it was 690) and a change waits for 297 suites where it waited for 329. Its four addresses are the unknown-page 404 they have been since 2.6.0, and `/api/ff/*` is the JSON 404. Its sixteen tables and their rows stay in the store. |
 | 2.14.0 | For the owner's account (`FLOWS_DESIGN = "owner"`): every Flows page is in the new design, the Strategy lab and the Premium desk included. Every rounded outline is curvature-continuous (a superellipse corner, drawn natively where the engine can and as an exact path where it cannot). Glass carries a rim computed from a stated optical model. The ground is a winter night drawn as a field of light, with a garland of bulbs along the top. A member's pages are as they were; the one change they share is that the lens on four floating controls is now asked for only where the engine can draw it. Not in this release: the WebGL2 refraction shader and the 2560 x 1440 layouts the owner asked for on 2026-12-06, which the design workflow is building. The sign-in page and the Flows 404 read no session, so they stay in the current design until the switch is `2` for everyone. |
@@ -62,6 +74,12 @@ Each line is its own pull request and its own release, so something reaches prod
 | 7 | Site speed: the performance lab registered, every page measured, the top costs removed. | Step one is release 2.11.1: the lab is in the tree (`tests/perf/`, a tool, not a suite), the first reads of six page kinds leave before the scripts run, the board's row fit no longer lays the table out once per row, and Home's network takes the universe columns Home holds. Left, in the order the lab's trace ranks them on the phone profile: (a) Market lays out and styles every tab's modules at load, about 1.2 s of blocked main thread; the inactive panels can skip rendering until their tab opens; (b) done in release 2.14.2: the `body:has(#fxFresh ...)` rules are gone and the brand mark reads the pill's state from the body; (c) Home's network and its condensed map are loaded on a phone although their pager page is not open; (d) the ticker asks `oracle?t=` twice; (e) the other page kinds declare no first reads yet (Events, Political, Positioning, Rotation, the desk, the strategy page). |
 | 8 | Copy: less text and fewer warnings on every page. | Step one is release 2.10.2 (Market's Session and Floor, Moves, the Move lab, the Relations notes). Left, by the word count of each page rendered from production data: the ticker (the chart's two legend rows, the reading's footnote), the Market hero's disclosures, the headlines note behind Home's All, Political, and the boards' column notes. |
 | 9 | The analyst's review: use every page, grade it, refine, repeat. | Round one is in 2.10.2, round two in 2.12.1 and 2.13.0. The open findings are in the table below; the next round reads the pages again once Monday's nightly has stored the new headlines, the gate's reasons and the pre-close comparison. |
+| 10 | Home's bento from the owner's picture: the exact placement, what is not in the picture removed, headlines with a thumbnail, the rail hidden at rest and opened from the brand mark. | With the design workflow from its next pass (direction J and sections D1, D2 of the note at the top of its `STATE.md`). The placement is held by test to within 1% of the frame at 1672 x 941, 1920 x 1080 and 2560 x 1440. |
+| 11 | Names and logos for every asset. | Not built. Contract stated to the design workflow (I1): `GET /api/flows/names`, `GET /flows/logo/<T>?v=`, `FlowsUI.asset`. A standalone leg reads the feed's info and profile for every name, fetches each logo once, resizes it and stores it; the Worker serves it under a long private cache. No logo is hot-linked and no host of the feed appears in a page. |
+| 12 | The daily tide under the NDX. | Not built. Contract I2: `GET /api/flows/tide-daily`, a ledger of each session's closing net tide with the index close, and how closely the two move (same-sign share with its interval, correlation with its n). |
+| 13 | A price chart with indicators on every asset. | Not built. Contract I3: `GET /api/flows/bars?t=&tf=` behind the member's vendor gate, and `assets/js/flows-bars.js` (candles, pan and zoom, a crosshair, nine indicators held to an independent reference). The design workflow places and styles it. |
+| 14 | Financials on every asset's page; the engine cross-check gone. | Step one is release 2.15.0: the cross-check is out of the ticker page, and the companion row's line is 76 KiB so that no name loses the stored extras. The module is the design workflow's (D5), drawn from `card-x.dx.parts` and `er.parts`. |
+| 15 | A Neuron that knows the page and reads from the source. | Not built. Server work: tools over the site's stored payloads first, then the feed's registered operations under the member's gate and the shared budget; every figure in an answer is still a cited fact, and the daily model cap stays the fuse. |
 
 ## What the review of the live pages found, 2026-12-05
 

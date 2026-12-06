@@ -5,8 +5,9 @@ import { REDUCERS } from "../../shared/flows-dossier-vendor.js";
 import { sanitizeText } from "../../shared/flows-dossier.js";
 import {
   PARTS, NIGHTLY_IDS, PS_IDS, SLOW_CAP, REDUCERS_X, REDUCERS_PS, ER_IDS, planSlow, partState, mergeParts, sectionOf, fitSection, outcomeTally, shapeHealth, usableX,
-  reasonTally, reasonsSaid,
+  reasonTally, reasonsSaid, STUB_RETRY_ROOM_BYTES,
 } from "../../shared/flows-vendor-extras.js";
+import { CARD_X_SOFT_BYTES } from "./card-x.mjs";
 import { reduceStockEarnings, reduceFin } from "../../shared/flows-er-eps.js";
 import { sessionsBetween } from "../../shared/flows-calendar.js";
 
@@ -93,6 +94,7 @@ export async function readPriors(names, { readPrior, pool = null, width = PRIOR_
     if (res && res.payload && typeof res.payload === "object") {
       const p = res.payload;
       priors.set(t, {
+        bytes: Number.isFinite(p.bytes) ? p.bytes : null,
         dx: p.dx && typeof p.dx === "object" ? p.dx : null, vx: p.vx && typeof p.vx === "object" ? p.vx : null, ps: p.ps && typeof p.ps === "object" ? p.ps : null,
         ...(withEr ? { er: p.er && typeof p.er === "object" ? p.er : null, earnings: p.earnings && typeof p.earnings === "object" ? p.earnings : null } : {}),
       });
@@ -108,14 +110,18 @@ export async function readPriors(names, { readPrior, pool = null, width = PRIOR_
 
 export async function runExtras({
   uw, names = [], sessionDate = null, now = Date.now(), deadline = null, pool = null, width = 1, cap = SLOW_CAP,
-  readPrior = null, priorWidth = PRIOR_WIDTH, log = () => {}, only = null, positioning = null, er = null,
+  readPrior = null, priorWidth = PRIOR_WIDTH, log = () => {}, only = null, positioning = null, er = null, softBytes = CARD_X_SOFT_BYTES,
 } = {}) {
   const list = [...new Set(names)].sort();
   const erList = er ? [...new Set([...list, ...(Array.isArray(er.names) ? er.names : [])])].sort() : list;
   const o = { sessionDate };
   const { priors, failed: priorFailed } = await readPriors(erList, { readPrior, pool, width: priorWidth, withEr: !!er });
   const slowIds = only ? only.filter((id) => PARTS[id] && !NIGHTLY_IDS.includes(id)) : undefined;
-  const plan = planSlow({ names: list, priors, now, cap, ...(slowIds ? { ids: slowIds } : {}) });
+  const roomOf = (t) => {
+    const p = priors.get(t);
+    return !!p && p.bytes !== null && p.bytes !== undefined && softBytes - p.bytes >= STUB_RETRY_ROOM_BYTES;
+  };
+  const plan = planSlow({ names: list, priors, now, cap, roomOf, ...(slowIds ? { ids: slowIds } : {}) });
   const nightly = (only ? only.filter((id) => NIGHTLY_IDS.includes(id)) : NIGHTLY_IDS).flatMap((id) => list.filter((t) => {
     const sec = priors.get(t);
     const part = sec && sec[PARTS[id].group] && sec[PARTS[id].group].parts ? sec[PARTS[id].group].parts[id] : null;
@@ -123,7 +129,7 @@ export async function runExtras({
   }).map((t) => ({ t, id })));
   const deep = positioning && positioning.deep instanceof Set ? positioning.deep : null;
   const psPlan = positioning
-    ? planSlow({ names: list, priors, now, cap: positioning.cap, ids: PS_IDS, scopeOf: (id, t) => id !== "svx" || (deep !== null && deep.has(t)) })
+    ? planSlow({ names: list, priors, now, cap: positioning.cap, ids: PS_IDS, roomOf, scopeOf: (id, t) => id !== "svx" || (deep !== null && deep.has(t)) })
     : { picked: [], deferred: 0, due: 0, fresh: 0 };
   const jobs = [...plan.picked.map((p) => ({ t: p.t, id: p.id })), ...psPlan.picked.map((p) => ({ t: p.t, id: p.id })), ...nightly];
   const got = new Map();
@@ -173,7 +179,7 @@ export async function runExtras({
       return usableX({ parts: dx.parts }, "financials", now) === null;
     };
     erPlan = planSlow({
-      names: erList, priors, now, cap: er.cap, ids: only ? only.filter((id) => ER_IDS.includes(id)) : ER_IDS,
+      names: erList, priors, now, cap: er.cap, ids: only ? only.filter((id) => ER_IDS.includes(id)) : ER_IDS, roomOf,
       scopeOf: (id, t) => id !== "fin" || finUnusable(t),
       refreshOf: (id, t) => refresh(id, t, priors.get(t)),
     });
