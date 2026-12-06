@@ -22,6 +22,7 @@ These replace anything older that disagrees with them.
 
 | Release | What a reader gets |
 |---|---|
+| 2.12.1 | Three things the review of the live pages found. Market's Floor fills its stage: the rows stand further apart instead of leaving the top two fifths empty. Home's Reporting rows are no longer cut short ("next sessi…"): a row prints its date and a tag that says when it reports, BMO before the open or AMC after the close, from the earnings calendar. On Moves, a dash in a name's card block says why: not ranked, not published, or no card. |
 | 2.12.0 | Nothing new to see yet. Option quotes are read a second time, about twenty minutes before the close, and stored for every name; the nightly fits and prices each name on both sets and writes the comparison into its run record (`meta.preclose`): how many legs are inside the spread line, how many structures grade 1 or better, how many names hold an idea, on the quotes read at night and on the quotes read before the close. Every card is still built from the night's quotes. The first read is Monday 2026-12-07 at about 20:38 UTC, the first comparison that night. |
 | 2.11.1 | Faster pages. Home, the boards, Watch, Market, Moves and a name's page ask for their data before their scripts have run, so the first figures arrive about a tenth of a second sooner on a desk and about a third of a second sooner on a phone, on a first visit and on a return. The Bullish and Bearish boards no longer freeze a phone for over a second while they fit their rows. Home asks for one payload fewer (30 KB) because its flow network reuses the names and sectors Home already holds. |
 | 2.11.0 | More curves, and none with a corner. The gate withholds a fitted curve when it bends more sharply than its quotes can show, where it used to withhold every fit that touched a limit of its shape; a curve that is one-sided across its quotes is drawn. On the stored cards of 2026-12-04 that draws 1,965 of 5,658 expiry curves where 1,541 were drawn, and opens 437 of 912 names on a sound curve where 375 opened. The chip reads KINKED FIT where it read FIT AT LIMIT. From the next nightly the fit itself cannot make that corner (its floor is half the spacing of its quotes), a structure priced on a withheld curve grades 0 and is not offered as an idea, and every stored curve carries its quotes' spacing and the fitter's own reason. |
@@ -59,12 +60,11 @@ Every page was rendered from a local replica of the production store and read as
 
 | Page | Finding |
 |---|---|
-| Home | The Headlines tile leads with wire items that name no ticker: 31 of the 60 stored rows are neither flagged major nor tagged with a ticker. Ranking them last touches three suites that hold a new headline to the top of the card, so it is its own change; the cleaner cure is in the nightly's own keep rule. |
-| Home | A Reporting row cuts its distance short ("next sessi…") at the widest fit. |
-| Market, Floor | The scene leaves the top two fifths of its stage empty; the camera can sit closer. |
+| Home | The Headlines are mostly press releases: of the 60 rows stored on 2026-12-04, 51 came from three release wires, 9 were flagged major and 3 named a name in the universe. The feed's headlines operation takes a major-only switch that no read uses. The cure is in the read (ask for the major headlines as well, keep them and the rows that name a universe name first), then the tile's lead; three suites hold a new headline to the top of the card and move with it. |
+| Market, Floor (phone) | The headers of the third and fourth groups are dropped by the label pass at 390 px; the tiles' own labels still name them. |
 | Market, Relations | A group is named by its two most central names; a reader would know it faster by its two largest. The payload carries no market cap. |
 | Ticker | The reading's stated last price and the header's can be from different reads; check on production that both carry their own time. |
-| Moves | Conviction and Latest flow are a dash for a name that was never scored; the reason is not printed beside the dash. Row 4 (c) gives every name a score. |
+| Moves | A name that was never ranked has no conviction (the dash now says so). Row 4 (c) gives every name a score. |
 
 ## In flight
 
