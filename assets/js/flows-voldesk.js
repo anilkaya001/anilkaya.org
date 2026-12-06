@@ -22,7 +22,6 @@
     "title.ivrv": "Implied against realised",
     "title.matrix": "Correlation",
     "title.character": "Volatility character",
-    "title.xcheck": "Engine cross-check",
     "state.contango": "Contango: 90-day implied above 30-day.",
     "state.backwardation": "Backwardation: 30-day implied above 90-day.",
     "state.flat": "Flat: 30-day and 90-day implied within half a point.",

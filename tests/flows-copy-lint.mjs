@@ -173,7 +173,7 @@ const serverFiles = [...walk("shared", [".js"]), ...walk("server", [".js"]), ...
   let rendered = 0;
   for (const [name, fn] of Object.entries({ ...pages.FLOWS_PAGES, notFoundPage: pages.notFoundPage })) {
     if (typeof fn !== "function") continue;
-    for (const args of [{ username: "tester", ticker: "AAPL" }, { username: "tester", ticker: "AAPL", owner: true, scenes: true, xcheck: true, voldesk: true, live: true, net: true, funds: true, eventrisk: true, halts: true, odds: true, privateLens: true, layers: true, positioning: true, shadow: true, feed: true, page: "fire" }]) {
+    for (const args of [{ username: "tester", ticker: "AAPL" }, { username: "tester", ticker: "AAPL", owner: true, scenes: true, voldesk: true, live: true, net: true, funds: true, eventrisk: true, halts: true, odds: true, privateLens: true, layers: true, positioning: true, shadow: true, feed: true, page: "fire" }]) {
       let html;
       try { html = fn(args); } catch { continue; }
       rendered++;

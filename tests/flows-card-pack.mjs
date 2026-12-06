@@ -247,7 +247,7 @@ for (const c of cards) {
 }
 ok(listsSeen > 500, `the emit carries ${listsSeen} day lists`);
 ok(rawMax < CARD_X_SOFT_BYTES, `THE DEFAULT PIPELINE IS WHAT IT WAS: every card-x it builds is under the ${CARD_X_SOFT_BYTES}-byte soft limit as posted, the largest ${rawMax} (${rawMaxName}), which is what the pipeline contract and the payload-shape suite hold it to`);
-ok(softShed > 0, `and the cards that would be over it shed their extras to stay under (${softShed} of ${cards.length})`);
+eq(softShed, 0, `and none of the ${cards.length} sheds its extras to stay under it: the line went from 60 to 76 KiB on 2026-12-06 so that the largest names keep the financials the ticker page draws`);
 eq(cardXWire(), false, "the pipeline posts card-x whole unless FLOWS_CARDX_WIRE is exactly pack");
 
 const wireDir = mkdtempSync(join(tmpdir(), "flows-wire-"));
@@ -271,7 +271,7 @@ eq(wireCards.length, cards.length, "the same cards are built with the switch on"
 ok(wireMax <= HEADROOM_BYTES, `WITH THE SWITCH ON THE LARGEST CARD-X IS ${wireMax} BYTES ON THE WIRE (${wireMaxName}), AT MOST 95% OF THE SOFT LIMIT: ${HEADROOM_BYTES} of ${CARD_X_SOFT_BYTES}`);
 ok(wireMax <= WIRE_CEILING, `${wireMax} bytes, held at ${WIRE_CEILING}, a ratchet that falls and is not raised without a named decision`);
 eq(wireShed, 0, "and no card sheds its extras to the soft limit: every part of every card stays whole");
-ok(wireRawMax > CARD_X_SOFT_BYTES, `while the document the Worker serves is larger than the soft limit for the largest (${wireRawMax} bytes), which is why this is a decision and not a default`);
+ok(wireRawMax <= CARD_X_SOFT_BYTES, `and the largest document the Worker serves (${wireRawMax} bytes) is inside the soft limit with or without the packing: the switch saves bytes on the wire and is no longer the room the extras needed`);
 ok(wireRawMax <= SERVED_CEILING, `${wireRawMax} bytes: it has its own ratchet at ${SERVED_CEILING} bytes so growth the packing hides is seen`);
 ok(wireRawMax <= CARD_X_SERVED_BYTES, `and stays inside the served ceiling of ${CARD_X_SERVED_BYTES} bytes, 90% of the ${CARD_X_BUDGET_BYTES}-byte budget, which the pipeline enforces on every card-x`);
 console.log(`  card-x: ${cards.length} cards; as posted today the largest is ${rawMax} bytes (${rawMaxName}) and ${softShed} shed their extras; with FLOWS_CARDX_WIRE=pack the largest is ${wireMax} bytes on the wire (${wireMaxName}), ${(100 * wireMax / CARD_X_SOFT_BYTES).toFixed(1)}% of the soft limit, and ${wireRawMax} bytes served`);

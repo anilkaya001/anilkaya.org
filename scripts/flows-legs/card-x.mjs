@@ -6,7 +6,7 @@ import { servedBytes, wireBytes } from "../../shared/flows-card-pack.js";
 export const CARD_X_SCHEMA_VERSION = 1;
 
 export const CARD_X_BUDGET_BYTES = 100 * 1024;
-export const CARD_X_SOFT_BYTES = 60 * 1024;
+export const CARD_X_SOFT_BYTES = 76 * 1024;
 export const CARD_X_SERVED_BYTES = Math.floor(0.9 * CARD_X_BUDGET_BYTES);
 
 export const cardXWire = () => process.env.FLOWS_CARDX_WIRE === "pack";

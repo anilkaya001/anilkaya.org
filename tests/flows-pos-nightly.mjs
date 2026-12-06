@@ -59,7 +59,7 @@ const onBattery = (dir) => {
   need(ps.length > 0 && ps.every((c) => c.ps.parts && ["ftd", "ibs", "ins"].every((id) => id in c.ps.parts)), "every card-x with a ps section carries the failure, insider-sale and insider-count parts");
   need(ps.some((c) => c.ps.parts && "svx" in c.ps.parts) && ps.some((c) => c.ps.parts && !("svx" in c.ps.parts)), "the venue part is carried by the deep names alone");
   need(ps.some((c) => c.ps.parts.ftd.x && c.ps.parts.ftd.x.ok === true), "and at least one is a read, not a refusal");
-  need(ps.every((c) => Buffer.byteLength(JSON.stringify(c)) <= 61440), "no card-x passes its 60 KiB soft limit");
+  need(ps.every((c) => Buffer.byteLength(JSON.stringify(c)) <= 76 * 1024), "no card-x passes its 76 KiB soft limit");
   const pol = read(dir, "political");
   need(pol && ["late", "unusual", "money", "held", "plan"].every((k) => k in pol), "the political payload carries the five layer keys");
   need(Buffer.byteLength(raw(dir, "political")) <= 120 * 1024, "and fits 120 KiB");

@@ -867,7 +867,7 @@
 .flows-body[data-design="2"] :is(.pill a, .pill__ind) { border-radius: 8px; }
 .flows-body[data-design="2"] .tl-qty { border-radius: 8px; }
 .flows-body[data-design="2"] .fe-next, .flows-body[data-design="2"] .pos-hf, .flows-body[data-design="2"] .pos-late, .flows-body[data-design="2"] .pl-side, .flows-body[data-design="2"] .cc-nw-sent, .flows-body[data-design="2"] .fm-chip, .flows-body[data-design="2"] .orc-badge-v, .flows-body[data-design="2"] .orc-chip, .flows-body[data-design="2"] .orc-moved, .flows-body[data-design="2"] .vd-pill, .flows-body[data-design="2"] .ffx-mark-n { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 18px; padding-block: 0; }
-.flows-body[data-design="2"] .vd-chip, .flows-body[data-design="2"] .ftxc-v { align-items: center; box-sizing: border-box; height: 22px; padding-block: 0; }
+.flows-body[data-design="2"] .vd-chip { align-items: center; box-sizing: border-box; height: 22px; padding-block: 0; }
 
 @media (forced-colors: active) {
   .flows-body[data-design="2"] .ui-card, .flows-body[data-design="2"] .fv2-destination { border: 1px solid CanvasText; }
@@ -895,7 +895,7 @@
 .flows-body[data-design="2"] dialog, .flows-body[data-design="2"] .ak-dock-panel, .flows-body[data-design="2"] .ft-sheet { background: var(--glass-sheen), var(--mat-thick); box-shadow: var(--mat-edge), var(--lift-3); }
 .flows-body[data-design="2"] dialog::backdrop { background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .flows-body[data-design="2"] dialog { max-width: calc(100vw - 24px); }
-.flows-body[data-design="2"] .fd-dlg, .flows-body[data-design="2"] .dk-sc-dialog, .flows-body[data-design="2"] .nm-dlg, .flows-body[data-design="2"] .ftxc-dlg { margin: auto; }
+.flows-body[data-design="2"] .fd-dlg, .flows-body[data-design="2"] .dk-sc-dialog, .flows-body[data-design="2"] .nm-dlg { margin: auto; }
 .flows-body[data-design="2"] .flows-main > dialog.fl-dlg { width: min(860px, calc(100vw - 24px)); margin: auto; }
 .flows-body[data-design="2"] .er-sheet { inset: 8px 8px 12px auto; height: auto; max-height: none; }
 .flows-body[data-design="2"] .hm-sheet[open] { display: flex; flex-direction: column; overflow: hidden; }
