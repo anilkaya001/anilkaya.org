@@ -241,6 +241,7 @@ export const BUDGETS = Object.freeze({
   voldesk: Object.freeze({ window: "17:30-17:50 ET", marketCalls: 17, perName: 8, names: 40, maxCalls: 337 }),
   premarketNews: Object.freeze({ window: "04:00-09:30 ET, trading days", everyMin: 30, callsPerFiring: 1, maxFiringsPerDay: 11, perMinute: 1 }),
   positioning: Object.freeze({ window: "night", nightlyMax: 720 }),
+  preclose: Object.freeze({ window: "15:38-15:58 ET, trading days", perName: 4, maxCalls: 4000 }),
   ondemand: Object.freeze({ binding: "UW_ONDEMAND", limit: 120, periodS: 60, failsOpen: true }),
   macroLive: Object.freeze({ binding: "UW_ONDEMAND", ttlS: 300, callsPerMiss: Object.freeze({ board: 18, futures: 3, crypto: 4, fx: 1 }) }),
   macroNightly: Object.freeze({ calls: 152 }),

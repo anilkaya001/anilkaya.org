@@ -214,6 +214,23 @@ function oracleRules(payload, structural) {
   if (!payload.stance || typeof payload.stance !== "object") structural.push({ code: CODES.badShape, path: "stance" });
 }
 
+function quotesRules(payload, structural) {
+  if (payload.v !== 1) structural.push({ code: CODES.schemaVersion, path: "v" });
+  if (!(typeof payload.px === "number" && payload.px > 0)) structural.push({ code: CODES.badShape, path: "px" });
+  if (!Array.isArray(payload.q)) {
+    structural.push({ code: CODES.badShape, path: "q" });
+    return;
+  }
+  const limit = Math.min(payload.q.length, 200);
+  for (let i = 0; i < limit; i++) {
+    const row = payload.q[i];
+    if (!Array.isArray(row) || row.length !== 3 || typeof row[0] !== "string" || typeof row[1] !== "number" || typeof row[2] !== "number" || row[1] < 0 || !(row[2] > 0) || row[2] < row[1]) {
+      structural.push({ code: CODES.badShape, path: "q[" + i + "]" });
+      return;
+    }
+  }
+}
+
 const FLOWLAB_STATUSES = Object.freeze(["ok", "off", "unshaped", "empty", "plan", "limited", "failed", "timeout", "cap"]);
 
 function flowlabRules(id, payload, structural) {
@@ -264,6 +281,7 @@ export function validate(key, payload, ctx = {}) {
     if (p.family === "name") {
       if (payload.ticker !== t && p.id !== "card") structural.push({ code: CODES.tickerMismatch, path: "ticker" });
       if (p.id === "oracle") oracleRules(payload, structural);
+      if (p.id === "quotes") quotesRules(payload, structural);
       if (p.id === "card") {
         const read = cardRules(key, payload, structural, flags, ctx);
         out.baseOk = read.baseOk;
