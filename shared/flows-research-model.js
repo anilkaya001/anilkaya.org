@@ -448,7 +448,7 @@ export function load(input, { symbol: expectedSymbol } = {}) {
     symbol, name: labelText(input.name, 100) || symbol, spot, source, version: "2.0.1-research",
     asOf: new Date(cutoff).toISOString(), asOfLabel: timeFormat.format(cutoff) + " TRT",
     capturedAt: new Date(capturedAt).toISOString(),
-    sessionLabel: dateFormat.format(cutoff) + " · Ankara time", captureMode: input.captureMode,
+    sessionLabel: dateFormat.format(cutoff) + " · TRT", captureMode: input.captureMode,
     priceBasis: input.priceBasis === "spot-marks" ? "spot-marks" : "completed-bars",
     seriesLabel: input.priceBasis === "spot-marks" ? "Underlying spot marks" : "Completed price bars",
     provenance: source + (input.priceBasis === "spot-marks" ? " · recorded spot marks" : " · recorded price bars and option prints"),
