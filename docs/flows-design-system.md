@@ -768,6 +768,12 @@ the sheet is unset and the shell's own fallbacks stand.
 - Safari and Firefox draw no live refraction: both parse a `url()` in
   `backdrop-filter` and draw nothing for it. They get the frost and the
   computed rim.
+- The frost is proved in Chromium alone. Playwright's WebKit and Firefox
+  builds for Linux paint no backdrop filter at all (a probe over stripes
+  reads them sharp through a `blur(12px)`), so in those builds the suites
+  prove the curve and the rim and say nothing of the blur; a float there
+  shows the page sharp through its 0.84 tint, which Safari and Firefox
+  themselves do not do.
 - The lens is on four surfaces. Toggles, sliders, sticky bars, dialogs,
   tooltips and the Ask dock have none.
 - This is a model of a glass slab under stated lights, held to closed forms
