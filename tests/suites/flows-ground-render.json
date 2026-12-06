@@ -1,0 +1,1 @@
+{"name": "flows-ground-render", "class": "C", "group": "shard", "timing": false, "medianS": 75, "timeoutS": 600, "shard": 19, "command": "node --disable-warning=ExperimentalWarning flows-ground-render.mjs", "files": ["flows-ground-render.mjs"], "covers": ["assets/css/flows-sfc.css","assets/js/flows-sfc.js","scripts/flows-pipeline.mjs","scripts/render-preview.fixtures.json"]}

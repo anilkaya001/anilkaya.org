@@ -286,9 +286,10 @@ it, and `designShell(html, on)` in `shared/flows-pages.js` is the last string
 step of a page response: it adds `data-design="2"` to the body and links
 three sheets as the last of the head, `assets/css/flows-d2.css` and then the
 generated `assets/css/flows-g2.css` (see "Curves" below) and
-`assets/css/flows-glass.css` (see "Glass optics"). Nothing else in the HTML
-moves, no script changes, and with the switch off the response is byte for
-byte what it was.
+`assets/css/flows-glass.css` (see "Glass optics"), and writes the ground's
+canvas as the first child of the body and its deferred client as the last
+(see "The ground"). Nothing else in the HTML moves, no script of the page
+changes, and with the switch off the response is byte for byte what it was.
 
 A page is converted only when it is on `DESIGN_PAGES` (the shell's
 `data-flows-page`, `login` for the sign-in card, `doc` for About and the
@@ -371,6 +372,11 @@ the sidebar foot. The scene is drawn by one worker,
 Every colour is read from the page's tokens (`--label-1`, `--accent-soft`,
 `--ground-base`); the sheet adds no colour value. Text is held to 4.5:1 over
 its own pixels with every cap at its limit (`tests/flows-snow-render.mjs`).
+
+The scene's lights are part of the ground, not of the snow's canvas: while
+`body[data-snow="on"]` the ground draws a garland of warm bulbs along the top
+edge of the window, and the Snow switch turns it off with the snow (see "The
+ground").
 
 ## Curves: every rounded outline is curvature-continuous
 
@@ -564,11 +570,12 @@ element is covered by the ancestor's clip.
 ### Cost
 
 Bytes, held by `tests/flows-weight.mjs` (`DESIGN-A`) and paid only under the
-switch: `flows-d2.css` 67.4 KB (9.7 KB gzip); the generated `flows-g2.css`
-189.0 KB (17.8 KB gzip), of which an engine applies one of two blocks, the
+switch: `flows-d2.css` 67.9 KB (9.7 KB gzip); the generated `flows-g2.css`
+188.6 KB (17.8 KB gzip), of which an engine applies one of two blocks, the
 native one about a third of the file; the generated `flows-glass.css`
-15.8 KB (10.2 KB gzip); and, for a marked engine alone, the lens file,
-13.0 KB (4.7 KB gzip). None adds a script.
+18.9 KB (11.4 KB gzip); and, for a marked engine alone, the lens file,
+13.0 KB (4.7 KB gzip). None of the sheets adds a script; the one script of
+the design, the ground's client, is counted under "The ground".
 
 Style time, measured on 2026-12-06 in Chromium 153 at 1440x820. One
 full-document style recalculation is forced (a custom property changed on
@@ -782,15 +789,17 @@ the sheet is unset and the shell's own fallbacks stand.
 
 ### Cost
 
-Bytes are in "Cost" under "Curves": the glass sheet is 15.8 KB (10.2 KB
-gzip, because an image does not compress twice) and the lens file 13.0 KB
-(4.7 KB gzip), requested by a marked engine alone. Neither adds a script. A
+Bytes are in "Cost" under "Curves": the glass sheet is 18.9 KB (11.4 KB
+gzip, because an image does not compress twice; 3.1 KB of it is the ground's
+first paint and table) and the lens file 13.0 KB (4.7 KB gzip), requested by
+a marked engine alone. Neither adds a script; the ground's client is counted
+under "The ground". A
 rim is one `border-image` on an element that already has a border; a lens is
 one more primitive in a `backdrop-filter` that already blurs.
 
 ### Proof
 
-`tests/flows-optics.mjs` (Node, 601 checks) holds the leaf to closed forms:
+`tests/flows-optics.mjs` (Node) holds the leaf to closed forms:
 the Cauchy fit returns n_d at the d line and the catalogue's Abbe number;
 the refraction vector obeys sin i = n sin r for 400 rays, stays in the plane
 of incidence and retraces itself, and the displacement equals an independent
@@ -802,9 +811,10 @@ vertically and meets the flat top with no jump in curvature; two slabs
 absorb as one of their summed thickness; the frost of the pane and of the
 knob are the blurs the shell gives them; the highlight sits where the mirror
 condition puts it; every map and rim tile is the leaf's, pixel for pixel;
-the ground table is the ground the shell paints. Planted: Schlick's curve, Snell's law the
+and the rim's lights are the ground's own emitters. Planted: Schlick's curve, Snell's law the
 wrong way round, air's index, lights on the far side, a map with the sign
-turned, a stretched map, a drifted ground.
+turned, a stretched map. The same suite holds the ground's model (see "The
+ground").
 
 `tests/flows-optics-render.mjs` (Chromium, and WebKit and Firefox where
 installed) renders the real surfaces. Every pixel inside a lens is read at
@@ -826,6 +836,181 @@ bends before it frosts.
 `tests/flows-design2-render.mjs` then counts them on every swept page: each
 surface that should own a rim or a lens has the registered one for its
 radius and slab (1,331 rims and 173 lenses read), and none has another's.
+
+## The ground: a light field in linear light
+
+Under the design switch the page ground is radiance, not a stack of
+gradients. `FIELD` in `shared/flows-optics.js` is the one table, and the
+functions after `fieldList` in that leaf are the model. Layered backgrounds
+cannot draw it: an engine adds layers in encoded values and rounds each to
+whole codes, so the sum of three pools is neither a sum of light nor free of
+bands. The same three pools added after encoding are 11.5 code values from
+the field where they overlap.
+
+### What is modelled
+
+- **An ambient term.** Four stops down the viewport (`FIELD.base`), decoded
+  and interpolated in linear light.
+- **Three emitters** (`FIELD.emitters`: key, right, low), each placed and
+  sized as a fraction of the viewport. A pool is the irradiance of a small
+  lamp at height h over a matte plane, `E(r) = E0 (1 + r²/h²)^(-3/2)`, which
+  is the cube of the cosine of the angle from the vertical. h is 0.26 of the
+  pool's radii and E0 is 0.2 times the emitter's power times its colour,
+  decoded (`FIELD.height`, `FIELD.flux`).
+- **Stars.** One for every 9,000 px², at most 280, placed by a hash of the
+  size; each a three by three spot of a Gaussian of 0.6 px whose peak lies
+  between 0.003 and 0.02 of display white, most of them faint.
+- **A garland, only while the winter scene is on.** Two strings hang on
+  catenaries from pins above the top edge of the window: a front string of
+  3.3 px bulbs every 42 px of cord, and behind it a defocused string of
+  7.5 px discs every 68 px, as a lens out of focus draws a point of light.
+  A bulb is a soft-edged disc plus a halo that follows the lamp law again and
+  ends at 26 px, so its patch has no edge. Colours run warm white and gold
+  with one cool bulb in five; red and green are not used, because every page
+  reads them as down and up. Every third bulb of the front string and every
+  fourth of the back dips to 45 per cent in a raised cosine once every 4.5 to
+  8.3 s; the others burn steadily. No bulb reaches below 12 px, which keeps
+  the lights above the text of the top bar's controls.
+- **One sum, one encoding.** Every term is added as radiance and the sum is
+  encoded once through the sRGB curve (a table of 1,024 steps in the square
+  root of radiance, read with interpolation, within 0.002 of a code value).
+- **Dither.** Before a value is rounded down, the interleaved gradient noise
+  threshold of its pixel is added, offset by channel. A flat radiance is then
+  two neighbouring codes whose mean is its exact encoded value, and a run of
+  pixels follows the field where rounding would hold a band. The thresholds
+  of two neighbours are never a whole step apart (at most 0.573 across and
+  0.691 down), so two neighbours can be two code values apart only where the
+  field itself climbs more than 0.43 of a code value a pixel across or 0.31
+  down. At 1440x820, 1024x768 and 390x844 there is no such pair.
+
+### How it is drawn
+
+- **The first paint** is `--gl-ground` in the generated glass sheet: one
+  radial gradient an emitter over the ambient gradient, 2.3 KB. Each
+  gradient's colour and its seventeen stops are fitted by the build so that
+  the layered result is the radiance sum under that lamp. It is within 1.2
+  code values of the field as an engine layers it and within 3 as an engine
+  rounds it, with no stars and no lights. It is also the ground of an engine
+  with no worker canvas.
+- **The field** is drawn on `canvas.fx-ground`, which the design shell
+  writes as the first child of the body (fixed, z-index -2: over the first
+  paint, under the page). `assets/js/flows-glass.js`, the shell's last
+  script, has two roles. On the page it never draws: it reads the table from
+  the sheet (`--gl-field`, 112 plain numbers), transfers the canvas to a
+  worker started from the same file and tells it the canvas's size, whether
+  the winter scene is on, reduced motion and a hidden tab. As the worker it
+  paints the whole field once a size, at one canvas pixel a CSS pixel and at
+  most 2.2 million pixels, and the canvas fades in over the first paint.
+- **The lights** follow `body[data-snow="on"]`: they come up over 1.4 s when
+  the scene starts and go down with the Snow switch. While lit, the worker
+  wakes every 80 ms and repaints only the patch of a bulb whose light has
+  moved by 0.004. Under reduced motion the lights are on and nothing ticks;
+  in a hidden tab nothing ticks.
+- **The canvas is 100lvh tall**, so a phone's collapsing toolbar changes
+  nothing and draws nothing again.
+
+| State | Ground |
+|---|---|
+| Design 2 | The first paint, then the drawn field with its stars |
+| Design 2 with the winter scene on | The same, with the garland lit |
+| The Snow switch off, or `FLOWS_SNOW` off | The field and its stars; no bulb is lit and the worker sleeps |
+| Reduced motion | The lights on and still |
+| Reduced transparency, more contrast, forced colours | The flat `--ground-base`; no canvas, no worker |
+| No worker canvas in the engine | The first paint |
+
+Under the three preferences three guards stand, and any one alone keeps the
+worker away: the canvas has no box, the sheet hands out no table, and the
+client asks the preference itself.
+
+### One table
+
+The rims of "Glass optics" take their key and fill lights from the same
+three emitters (`sceneOf`). The Neuron orb reads its environment from
+`--aur-1` to `--aur-3`, which the generated sheet sets to the emitters on a
+designed page. The first paint is fitted to the table by the build, and the
+client is handed the table as numbers by the same build. The radiance
+functions in the client are the leaf's own source: the build writes them
+between the file's strict opener and its roles (`GLASS_MIRROR`), and
+`--check` fails on a copy that differs.
+
+### What is not modelled, and what is not claimed
+
+- This is a ground with lamps over it, not a sky. There is no atmosphere, no
+  moon and no horizon, and the stars are specks placed by a hash.
+- A bulb is a disc with a halo. No lens is traced for the defocused string:
+  its discs are simply larger and softer.
+- The glass does not answer the lights. The rims are the build's images, lit
+  by the three emitters alone; a pane near the garland is no warmer for it.
+- The field is drawn at one canvas pixel a CSS pixel and stretched on a
+  denser display, so the dither's grain is a CSS pixel.
+- The first paint is an approximation, held to 3.5 code values as rendered.
+- On a document page that scrolls, a line of text set straight on the ground
+  passes over the bulbs as it leaves the top of the window. Shell pages cover
+  that band with the bar's chrome once they scroll.
+- The frame is proved value for value in Chromium, and within one code value
+  in Playwright's WebKit and Firefox builds, whose exponentials and powers
+  are their own. No real Safari has drawn it.
+
+### Cost
+
+`flows-glass.js` is 17.6 KB (5.7 KB gzip), 12.0 KB of it the leaf's source;
+the glass sheet grew 3.1 KB to 18.9 KB (11.4 KB gzip). Both reach a page
+only under the switch. In the worker, measured in Chromium on the machine
+the suites run on: the first frame of 1440x820 takes about 130 ms, a tick
+about 0.9 ms (0.3 ms at 390x844), twelve times a second while the scene is
+lit, and nothing at all otherwise. The main thread pays one style read, one
+transfer and a message a resize. The lit rows are kept as radiance (two
+buffers of the canvas's width by 34 rows) with one small kernel a bulb.
+
+### Proof
+
+`tests/flows-optics.mjs` (Node, 1,627 checks with the glass) holds the
+model: the lamp against the cosine cube at fifty distances; superposition
+in linear light at nine points, and the distance of the same terms added
+after encoding; the table's trip through a list of numbers; the threshold's
+range, mean and largest neighbour step; the dither's mean at six levels; the
+catenary, the equal spacing along the cord and the 12 px line at five sizes;
+the twinkle's depth, smoothness, rest and period; the painter against a
+per-pixel oracle at five sizes, the largest above the pixel limit; no pair
+of neighbours two code values apart over whole frames at three viewports and
+every run of 32 pixels within a quarter of a code value of the field;
+400 ticks of small repaints against a frame drawn afresh; the contrast the
+faintest label of the shell keeps on every pixel of the bare ground (at
+least 4.5:1, stars included); the first paint's fit at 6,000 points; the
+client's source against the leaf's; and the worker run in a bare context
+against a recording canvas: still, lit, ticking, hidden, off, frozen,
+resized, refused. Planted, each failing: the same field composited in
+sRGB, bulbs added after encoding, an inverse-square pool, an ambient term
+interpolated in encoded values, stars at twice their light, a twinkle that
+ignores its phase, a frame with no dither, stars ten times as bright, the
+hand-written cones this replaces, a first paint fitted to another table.
+
+`tests/flows-ground-render.mjs` (Chromium, 67 checks; WebKit and Firefox
+where installed) reads the real page. At 1440x820, 1024x768 and 390x844 the
+whole frame is the leaf's frame, value for value; along three scan lines
+through the pools every pixel is within two code values of the field
+computed from the table (the farthest is one), no two neighbours are two
+code values apart, and every run of 32 pixels keeps the field's mean within
+a quarter of a code value (the worst is 0.15). A frozen instant of the lit
+ground is the leaf's frame at both sizes, and every bulb inside the window
+is brighter than the sky under it. The Snow switch turns the lights off and
+on, reduced motion draws them still, a hidden tab stops the ticks, a resize
+draws again, and each of the three preferences leaves the flat base with no
+worker. The first paint is the sky within 3.5 code values at 3,000 points.
+With every light at full, all text on Home, the bullish board, the ticker
+and the sign-in page keeps 4.5:1 at 1440x820 and 390x844. Planted wrong
+builds, each failing: the same field composited in sRGB (9.4 code values
+off on the scan lines), a frame with no dither, a field drawn at half size
+and stretched, an inverse-square pool, lights without the winter scene, a
+client that reads no table, a table with one emitter moved, a twinkle under
+reduced motion, a hidden tab that keeps ticking, all three guards removed
+under reduced transparency, a canvas above the page, a first paint from
+another table, and a garland hung 24 px lower, behind the top bar's
+controls.
+
+`tests/flows-design2-render.mjs` waits for the drawn ground on every swept
+page before it measures contrast, so every page's text is held to 4.5:1
+over the field and its stars.
 
 ## Forced colors
 

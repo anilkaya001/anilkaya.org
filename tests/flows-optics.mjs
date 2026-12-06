@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 import * as O from "../shared/flows-optics.js";
 import { G2_ROLES, cornerField, exponentOf, superellipseDistance, superellipseNearest, superellipsePoint } from "../shared/flows-g2.js";
 import * as B from "../scripts/build-flows-glass.mjs";
+import { loadMutated } from "./truth/mutants.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
@@ -209,9 +211,6 @@ const scene = O.sceneOf();
   const [key, , low] = scene.lights;
   eq(key.radiance, O.LIGHTING.gain, "the key's radiance is the stated gain");
   ok(low.radiance < key.radiance * O.LIGHTING.fill, "the emitter below the middle of the field is a fill: weaker than the key by more than the fill ratio, because it is also larger");
-  eq(B.groundCss(O.FIELD), /--snow-ground:\s*([^;]+);/.exec(read(B.GLASS_SHELL))[1].replace(/\s+/g, " ").trim(), "the table is the ground the shell paints, value for value");
-  const moved = { ...O.FIELD, emitters: O.FIELD.emitters.map((e, i) => (i ? e : { ...e, power: 0.2 })) };
-  ok(B.groundCss(moved) !== B.groundCss(O.FIELD), "planted: a table that drifts from the painted ground is seen");
 
   const pane = O.SLABS.pane;
   const best = (e) => { let top = 0, at = 0; for (let k = 1; k < 500; k++) { const d = pane.w * k / 500; const a = O.rimPixel(d, e, pane, scene).alpha; if (a > top) { top = a; at = d; } } return { top, at }; };
@@ -377,6 +376,448 @@ const scene = O.sceneOf();
   const html = pages.designShell(String(pages.FLOWS_PAGES.sidePage({ username: "test", side: "long" })), true);
   ok(html.includes('/assets/css/flows-glass.css?v='), "the design shell links the glass sheet");
   ok(!String(pages.FLOWS_PAGES.sidePage({ username: "test", side: "long" })).includes("flows-glass"), "and the current design does not");
+}
+
+const GROUND = O.fieldOf(O.fieldList());
+const TABLE = O.encodeTable();
+const lum = (rgb) => 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+const paintAll = (cols, rows, w, h, t, gain, dither = true, lib = O, field = GROUND) => {
+  const scene = lib.layout(cols, rows, w, h, field), p = lib.painter(scene, field), px = new Uint8ClampedArray(cols * rows * 4);
+  p.frame(px, t, gain, dither);
+  return { scene, p, px };
+};
+const against = (px, scene, rowsOf, t, gain, dither = true) => {
+  let seen = 0, same = 0, worst = 0, off = 0;
+  for (const j of rowsOf) for (let i = 0; i < scene.cols; i++) {
+    const lin = O.radiance(scene, i, j, t, gain, GROUND);
+    for (let c = 0; c < 3; c++) {
+      const got = px[(j * scene.cols + i) * 4 + c], want = O.codeOf(lin[c], i, j, c, TABLE, dither);
+      seen++;
+      if (got === want) same++;
+      worst = Math.max(worst, Math.abs(got - want));
+      off = Math.max(off, Math.abs(got - 255 * O.encode(lin[c])));
+    }
+  }
+  return { seen, same, worst, off };
+};
+const span = (n) => Array.from({ length: n }, (_, i) => i);
+
+{
+  near(O.lamp(0), 1, 0, "the ground: under the lamp the falloff is one");
+  for (let i = 1; i <= 50; i++) {
+    const r = i * 0.07, h = O.FIELD.height;
+    near(O.lamp((r / h) ** 2), Math.cos(Math.atan(r / h)) ** 3, 1e-14, `a pool is the irradiance of a small lamp at height ${h} on a matte plane: the cube of the cosine of the angle from the vertical, at distance ${r.toFixed(2)}`);
+  }
+  eq(O.ambient(0, GROUND), O.linear(O.FIELD.base[0].rgb), "the ambient term starts at the first stop, in linear light");
+  eq(O.ambient(1, GROUND), O.linear(O.FIELD.base[O.FIELD.base.length - 1].rgb), "and ends at the last");
+  {
+    const a = O.FIELD.base[0], b = O.FIELD.base[1], mid = O.ambient((a.at + b.at) / 2, GROUND);
+    for (let c = 0; c < 3; c++) near(mid[c], (O.decode(a.rgb[c] / 255) + O.decode(b.rgb[c] / 255)) / 2, 1e-15, "between two stops the ambient term is interpolated in linear light, not in encoded values");
+  }
+  const only = (i) => ({ ...GROUND, emitters: [GROUND.emitters[i]] });
+  let apart = 0;
+  for (const [u, v] of [[0.16, 0], [0.5, 0.05], [0.88, 0.02], [0.5, 0.5], [0.05, 0.5], [0.5, 1], [0.95, 0.95], [0.3, 0.2], [0.7, 0.9]]) {
+    const all = O.sky(u, v, GROUND), amb = O.ambient(v, GROUND);
+    for (let c = 0; c < 3; c++) {
+      const parts = GROUND.emitters.map((e, i) => O.sky(u, v, only(i))[c] - amb[c]);
+      near(all[c], amb[c] + parts.reduce((s, x) => s + x, 0), 1e-15, `LINEAR LIGHT: at (${u}, ${v}) the field is the ambient term plus each emitter's light, summed as radiance`);
+      apart = Math.max(apart, Math.abs(255 * O.encode(all[c]) - 255 * (O.encode(amb[c]) + parts.reduce((s, x) => s + O.encode(x), 0))));
+    }
+  }
+  ok(apart > 6, `the same terms added after encoding, which is what layered backgrounds do, are ${apart.toFixed(1)} code values away from the field: several times the two the render suite allows`);
+  eq(O.sceneOf().lights.map((l) => l.id), O.FIELD.emitters.map((e) => e.id), "the rim's lights are the ground's own emitters");
+}
+
+{
+  const list = O.fieldList();
+  eq(O.fieldList(O.fieldOf(list)), list, "the field's table survives the trip through a list of plain numbers");
+  ok(list.every((v) => Number.isFinite(v) && !/e/.test(String(v))), "every number of the list is written in plain digits, so a stylesheet can carry it");
+  eq(O.fieldOf(list.slice(0, -1)), null, "a list cut short is refused");
+  eq(O.fieldOf([...list, 1]), null, "a list with a number too many is refused");
+  eq(O.fieldOf([2, ...list.slice(1)]), null, "a list of another version is refused");
+  eq(O.fieldOf(list.map((v, i) => (i === 9 ? NaN : v))), null, "a list that holds a value that is not a number is refused");
+  eq(O.fieldOf("1 2 3"), null, "and so is anything that is not a list");
+  eq(O.fieldOf(list).garland.strings.length, O.FIELD.garland.strings.length, "both strings of the garland travel");
+}
+
+{
+  let sum = 0, low = 1, high = 0, flat = 0;
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    const v = O.threshold(x, y);
+    sum += v; low = Math.min(low, v); high = Math.max(high, v);
+    if (x && Math.abs(v - O.threshold(x - 1, y)) < 1e-6) flat++;
+  }
+  ok(low >= 0 && high < 1, "the dither threshold lies in [0, 1)");
+  near(sum / 65536, 0.5, 0.005, "its mean over a tile is one half, so dithering adds no light");
+  eq(flat, 0, "no two neighbours share a threshold");
+  let across = 0, down = 0;
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+    across = Math.max(across, Math.abs(O.threshold(x + 1, y) - O.threshold(x, y)));
+    down = Math.max(down, Math.abs(O.threshold(x, y + 1) - O.threshold(x, y)));
+  }
+  ok(across < 0.58 && down < 0.7, `the thresholds of two neighbours are never a whole step apart (at most ${across.toFixed(3)} across and ${down.toFixed(3)} down): two neighbours can be two code values apart only where the field itself climbs more than ${(1 - across).toFixed(2)} of a code value a pixel across, or ${(1 - down).toFixed(2)} down`);
+  let worst = 0;
+  for (let i = 0; i <= 20000; i++) {
+    const v = (i / 20000) ** 2, s = Math.sqrt(v) * O.ENCODE_STEPS, k = Math.min(O.ENCODE_STEPS, s | 0);
+    worst = Math.max(worst, Math.abs(TABLE[k] + (TABLE[k + 1] - TABLE[k]) * (s - k) - 255 * O.encode(v)));
+  }
+  ok(worst < 0.002, `the encoding table, read with interpolation, is the sRGB transfer curve within ${worst.toExponential(1)} code values`);
+  for (const level of [0.0009, 0.004, 0.011, 0.03, 0.08, 0.3]) {
+    let total = 0, off = 0;
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const code = O.codeOf(level, x, y, 0, TABLE, true); total += code; off = Math.max(off, Math.abs(code - 255 * O.encode(level))); }
+    near(total / 4096, 255 * O.encode(level), 0.03, `DITHER: a flat radiance of ${level} is drawn as two neighbouring codes whose mean is its exact encoded value`);
+    ok(off < 1, "and no pixel is a whole code value from it");
+    eq(O.codeOf(level, 3, 4, 1, TABLE, false), Math.round(255 * O.encode(level)), "without dither the same radiance is rounded");
+  }
+  eq([O.codeOf(-1, 0, 0, 0, TABLE, true), O.codeOf(2, 0, 0, 0, TABLE, false)], [0, 255], "radiance outside the display's range is clamped");
+}
+
+{
+  for (const [w, h] of [[1440, 820], [1024, 768], [390, 844], [320, 568], [2560, 1300]]) {
+    const { cols, rows } = O.gridOf(w, h, GROUND), scene = O.layout(cols, rows, w, h, GROUND), g = GROUND.garland;
+    ok(cols * rows <= GROUND.limit * 1.001 && Math.abs(cols / rows - w / h) < 0.01, `${w}x${h}: the canvas holds at most the stated pixels and keeps the viewport's shape (${cols}x${rows})`);
+    eq(scene.stars.length, Math.min(GROUND.stars.most, Math.round(w * h / GROUND.stars.area)), `${w}x${h}: one star for every ${GROUND.stars.area} square pixels, up to ${GROUND.stars.most}`);
+    ok(scene.stars.every((s) => Number.isInteger(s.x) && Number.isInteger(s.y) && s.x >= 0 && s.y >= 0 && s.x < cols && s.y < rows), "every star sits on a pixel of the canvas");
+    ok(scene.stars.every((s) => Math.max(...s.rgb) <= GROUND.stars.high * 1.0001 && lum(s.rgb) >= GROUND.stars.low * 0.7), "every star's peak lies between the stated faintest and brightest");
+    eq(JSON.stringify(O.layout(cols, rows, w, h, GROUND)), JSON.stringify(scene), "the layout is a function of the size alone");
+    let from = 0;
+    for (const r of g.strings) {
+      const spans = Math.max(1, Math.round(w / r.span)), len = w / spans, sag = Math.min(r.most, len * r.sag), top = Math.cosh(r.droop);
+      const dip = (q) => sag * (top - Math.cosh(r.droop * (2 * q - 1))) / (top - 1);
+      const fine = 20000, arc = [0];
+      for (let i = 1; i <= fine; i++) arc.push(arc[i - 1] + Math.hypot(len / fine, dip(i / fine) - dip((i - 1) / fine)));
+      const each = Math.max(1, Math.round(arc[fine] / r.pitch));
+      const mine = scene.bulbs.filter((b) => b.edge === r.edge && b.halo === r.halo);
+      ok(mine.length >= spans * each && mine.length <= (spans + 2) * each, `${w}x${h}: a string of ${spans} spans carries ${each} bulbs a span (${mine.length} within reach of the canvas)`);
+      near(dip(0), 0, 1e-12, "a string hangs from its pins");
+      near(dip(0.5), sag, 1e-12, "and is lowest in the middle of a span, by its sag");
+      for (const b of mine) {
+        const q = ((b.x / len - r.shift) % 1 + 1) % 1;
+        near(b.y, r.top + r.drop + dip(q), 1e-9, "every bulb hangs on the catenary of its span");
+        const along = arc[Math.round(q * fine)] / (arc[fine] / each) - 0.5;
+        near(along, Math.round(along), 0.01, "at equal distances along the cord, half a gap from each pin");
+        ok(b.y + b.r + b.edge <= 12, `no bulb reaches below 12 px (${(b.y + b.r + b.edge).toFixed(1)}), so the lights hang above the text of the top bar's controls`);
+      }
+      const ids = mine.map((b) => scene.bulbs.indexOf(b));
+      ok(mine.filter((b) => b.rate > 0).length > 0 && mine.filter((b) => b.rate > 0).length < mine.length / 2, "fewer than half of a string's bulbs twinkle; the others burn steadily");
+      ok(mine.every((b) => b.rate === 0 || (b.rate >= g.slow && b.rate <= g.fast)), "a twinkling bulb turns at the stated rates");
+      from += ids.length;
+    }
+    eq(from, scene.bulbs.length, "every bulb belongs to a string");
+    ok(scene.strip >= 1 && scene.strip <= Math.ceil(45 * rows / h) + 1, `${w}x${h}: the lights reach ${scene.strip} rows of the canvas and nothing below`);
+  }
+}
+
+{
+  const g = GROUND.garland, scene = O.layout(1440, 820, 1440, 820, GROUND);
+  const steady = scene.bulbs.find((b) => b.rate === 0), lively = scene.bulbs.find((b) => b.rate > 0);
+  for (const t of [0, 1.3, 77.7, 4000]) near(O.twinkle(steady, t, g), 1, 0, "a steady bulb is at full light at every instant");
+  let lowest = 1, highest = 0, jump = 0, before = O.twinkle(lively, 0, g), still = 0;
+  const period = 1 / lively.rate;
+  for (let i = 1; i <= 40000; i++) {
+    const t = i * period / 20000, v = O.twinkle(lively, t, g);
+    lowest = Math.min(lowest, v); highest = Math.max(highest, v); jump = Math.max(jump, Math.abs(v - before)); before = v;
+    if (v === 1) still++;
+  }
+  near(lowest, 1 - g.depth, 1e-6, "a twinkling bulb dips to the stated depth");
+  near(highest, 1, 0, "and never exceeds full light");
+  ok(jump < 0.001, "its light changes smoothly: no step between neighbouring instants");
+  near(still / 40000, 1 - g.dip, 0.01, "for the stated share of its turn it does not move at all, so nothing is redrawn for it");
+  near(O.twinkle(lively, 3.3, g), O.twinkle(lively, 3.3 + 5 * period, g), 1e-9, "and it repeats with its own period");
+  for (const b of [scene.bulbs.find((x) => x.edge === g.strings[0].edge), scene.bulbs.find((x) => x.edge === g.strings[1].edge)]) {
+    near(O.bulbAt(0, b, g.reach), 1 + b.glow, 1e-12, "a bulb's centre shows its disc and the peak of its halo");
+    eq(O.bulbAt(g.reach * g.reach, b, g.reach), 0, "at its reach a bulb adds nothing, so its patch has no edge");
+    let last = Infinity, rising = 0;
+    for (let d = 0; d <= g.reach; d += 0.05) { const v = O.bulbAt(d * d, b, g.reach); if (v > last + 1e-12) rising++; last = v; }
+    eq(rising, 0, "and its light never rises with distance");
+    near(O.bulbAt((b.r - b.edge) ** 2, b, g.reach) - O.bulbAt((b.r - b.edge - 1e-6) ** 2, b, g.reach), 0, 1e-5, "the disc's edge is soft: no step where it begins");
+  }
+}
+
+{
+  for (const [w, h, t, gain, rowsOf] of [
+    [320, 200, 0, 1, null], [320, 200, 2.9, 0.4, null], [390, 844, 1.7, 1, null], [320, 200, 0, 0, null],
+    [1440, 820, 6.2, 1, [0, 1, 2, 5, 9, 14, 20, 27, 33, 40, 44, 45, 46, 120, 205, 410, 656, 819]],
+    [2560, 1300, 0.5, 1, [0, 3, 8, 15, 30, 300, 700, 1000]],
+  ]) {
+    const { cols, rows } = O.gridOf(w, h, GROUND), { scene, px } = paintAll(cols, rows, w, h, t, gain);
+    const r = against(px, scene, rowsOf ? rowsOf.filter((j) => j < rows) : span(rows), t, gain);
+    ok(r.worst <= 1 && r.same >= r.seen * 0.999, `${w}x${h} at ${t} s, lights at ${gain}: the painter is the field, pixel for pixel (${r.seen - r.same} of ${r.seen} values differ, by at most ${r.worst}; the lit rows are kept as single-precision radiance)`);
+    ok(r.off < 1, `and every value lies within one code value of the exact encoded radiance (${r.off.toFixed(3)})`);
+    let opaque = true;
+    for (let i = 3; i < px.length; i += 4) if (px[i] !== 255) { opaque = false; break; }
+    ok(opaque, "the frame is opaque");
+  }
+  for (const [w, h] of [[1440, 820], [1024, 768], [390, 844]]) {
+    const { scene, px } = paintAll(w, h, w, h, 0, 0, true);
+    const starred = new Set();
+    for (const s of scene.stars) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) starred.add((s.y + dy) * w + s.x + dx);
+    let steps = 0, pairs = 0;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      if (starred.has(j * w + i)) continue;
+      for (const [di, dj] of [[1, 0], [0, 1]]) {
+        if (i + di >= w || j + dj >= h || starred.has((j + dj) * w + i + di)) continue;
+        pairs++;
+        for (let c = 0; c < 3; c++) if (Math.abs(px[(j * w + i) * 4 + c] - px[((j + dj) * w + i + di) * 4 + c]) >= 2) steps++;
+      }
+    }
+    eq(steps, 0, `NO STEP: at ${w}x${h} no two neighbouring pixels of the bare ground, across or down, are two code values apart (${pairs} pairs outside the stars)`);
+  }
+  const { scene, px } = paintAll(640, 400, 640, 400, 0, 0, true);
+  const lit = new Set();
+  for (const s of scene.stars) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) lit.add((s.y + dy) * 640 + s.x + dx);
+  let worstMean = 0;
+  for (const j of [100, 200, 320]) for (let from = 0; from + 32 <= 640; from += 32) for (let c = 0; c < 3; c++) {
+    let got = 0, want = 0, n = 0;
+    for (let i = from; i < from + 32; i++) { if (lit.has(j * 640 + i)) continue; got += px[(j * 640 + i) * 4 + c]; want += 255 * O.encode(O.sky((i + 0.5) / 640, (j + 0.5) / 400, GROUND)[c]); n++; }
+    worstMean = Math.max(worstMean, Math.abs(got - want) / n);
+  }
+  ok(worstMean < 0.25, `NO BAND: the mean of every run of 32 pixels along three scan lines follows the exact field within a quarter of a code value (${worstMean.toFixed(3)}): the dither carries the fraction a rounded pixel loses`);
+  const plain = paintAll(640, 400, 640, 400, 0, 0, false).px;
+  let lost = 0;
+  for (const j of [100, 200, 320]) for (let from = 0; from + 32 <= 640; from += 32) {
+    let got = 0, want = 0;
+    for (let i = from; i < from + 32; i++) { got += plain[(j * 640 + i) * 4 + 2]; want += 255 * O.encode(O.sky((i + 0.5) / 640, (j + 0.5) / 400, GROUND)[2]); }
+    lost = Math.max(lost, Math.abs(got - want) / 32);
+  }
+  ok(lost > 0.3, `PLANTED WRONG BUILD FAILS: the same frame without dither strays ${lost.toFixed(2)} of a code value from the field over a run, which is a band`);
+}
+
+{
+  const { cols, rows } = O.gridOf(900, 500, GROUND), scene = O.layout(cols, rows, 900, 500, GROUND), p = O.painter(scene, GROUND);
+  const full = new Uint8ClampedArray(cols * rows * 4), band = new Uint8ClampedArray(cols * scene.strip * 4);
+  p.frame(full, 0, 1, true);
+  band.set(full.subarray(0, band.length));
+  let t = 0, touched = 0, outside = 0;
+  for (let i = 0; i < 400; i++) {
+    t += 0.066;
+    const d = p.flick(band, t, 1, true, 0);
+    if (!d) continue;
+    touched++;
+    if (d[0] < 0 || d[1] < 0 || d[0] + d[2] > cols || d[1] + d[3] > scene.strip) outside++;
+  }
+  ok(touched > 200 && outside === 0, `a tick repaints only the patches of the bulbs whose light moved (${touched} of 400 ticks drew, none outside the lit rows)`);
+  const fresh = new Uint8ClampedArray(band.length);
+  const again = O.painter(scene, GROUND), whole = new Uint8ClampedArray(cols * rows * 4);
+  again.frame(whole, t, 1, true);
+  fresh.set(whole.subarray(0, band.length));
+  let differ = 0, worst = 0;
+  for (let i = 0; i < band.length; i++) { if (band[i] !== fresh[i]) differ++; worst = Math.max(worst, Math.abs(band[i] - fresh[i])); }
+  ok(worst <= 1 && differ < band.length * 0.01, `after 400 ticks of small repaints the lit rows are the frame drawn afresh at that instant (${differ} of ${band.length} values differ, by at most ${worst})`);
+  const dark = O.painter(scene, GROUND), none = new Uint8ClampedArray(cols * rows * 4);
+  dark.frame(none, 0, 0, true);
+  eq(dark.flick(none.subarray(0, band.length), 5, 0, true, 0.004), null, "with the lights off a tick draws nothing");
+  const lightless = against(none, scene, span(scene.strip), 0, 0);
+  ok(lightless.worst <= 1 && lightless.same >= lightless.seen * 0.999, "and the rows under the garland are the bare sky and its stars");
+}
+
+{
+  const label = /--label-3:\s*rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(read(B.GLASS_SHELL)).slice(1).map(Number);
+  const ratio = (code) => {
+    const ink = [0, 1, 2].map((c) => (label[c] * label[3] + code[c] * (1 - label[3])) / 255);
+    return (lum(ink.map(O.decode)) + 0.05) / (lum(code.map((v) => O.decode(v / 255))) + 0.05);
+  };
+  const budget = (lib, field) => {
+    let worst = Infinity;
+    for (const [w, h] of [[1440, 820], [390, 844]]) {
+      const { scene, px } = paintAll(w, h, w, h, 0, 0, false, lib, field);
+      for (let i = 0; i < w * h; i++) worst = Math.min(worst, ratio([px[i * 4], px[i * 4 + 1], px[i * 4 + 2]]));
+    }
+    return worst;
+  };
+  const kept = budget(O, GROUND);
+  ok(kept >= 4.5, `THE GROUND'S CONTRAST BUDGET: the faintest label of the shell, set straight on the ground with the lights off, keeps ${kept.toFixed(2)}:1 over every pixel at 1440x820 and 390x844, stars included`);
+  const bright = { ...GROUND, stars: { ...GROUND.stars, high: GROUND.stars.high * 10 } };
+  ok(budget(O, bright) < 4.5, "PLANTED WRONG BUILD FAILS: stars ten times as bright break that budget");
+}
+
+{
+  const model = B.groundModel();
+  const stray = (m) => {
+    let worst = 0;
+    for (let n = 0; n < 6000; n++) {
+      const u = O.hash(n * 2 + 11), v = O.hash(n * 2 + 12), lin = O.sky(u, v, O.FIELD), got = B.modelAt(m, u, v);
+      for (let c = 0; c < 3; c++) worst = Math.max(worst, Math.abs(got[c] - 255 * O.encode(lin[c])));
+    }
+    return worst;
+  };
+  const worst = stray(model);
+  ok(worst < 1.5, `THE FIRST PAINT: the stylesheet's own ground, one fitted gradient per emitter laid over the ambient gradient the way an engine layers backgrounds, is the field within ${worst.toFixed(2)} code values at 6,000 points, so the drawn field takes its place without a visible step`);
+  eq(model.pools.length, O.FIELD.emitters.length, "one gradient for each emitter");
+  for (const [n, p] of model.pools.entries()) {
+    const e = O.FIELD.emitters[n];
+    eq([p.x, p.y, p.rx, p.ry], [e.x, e.y, e.rx, e.ry], `${e.id}: the gradient is centred and sized as its emitter`);
+    ok(p.stops.every((s, k) => k === 0 || s.alpha <= p.stops[k - 1].alpha) && p.stops[p.stops.length - 1].alpha === 0, `${e.id}: its light falls with distance and ends at nothing`);
+    ok(p.stops[0].alpha > 0 && p.stops[0].alpha < 0.25 && p.rgb.every((v) => Number.isInteger(v) && v >= 0 && v <= 255), `${e.id}: its colour and peak are fitted so that the layered result is the radiance sum under the lamp`);
+  }
+  eq(model.base.length, B.GROUND_BANDS + 1, "the ambient term is sampled into encoded stops, because a gradient interpolates encoded values");
+  const text = B.groundCss();
+  eq([(text.match(/radial-gradient\(/g) || []).length, (text.match(/linear-gradient\(180deg, /g) || []).length], [O.FIELD.emitters.length, 1], "the ground is those gradients and nothing else");
+  for (const e of O.FIELD.emitters) ok(text.includes(`radial-gradient(${+(e.rx * 100).toFixed(4)}% ${+(e.ry * 100).toFixed(4)}% at ${+(e.x * 100).toFixed(4)}% ${+(e.y * 100).toFixed(4)}%, `), `${e.id}: written as an ellipse of the emitter's own radii at its own place`);
+  ok(stray(B.groundModel({ ...O.FIELD, emitters: O.FIELD.emitters.map((e, i) => (i ? e : { ...e, power: 0.3 })) })) > 5, "planted: a first paint fitted to another table strays from the field");
+  {
+    const naive = { base: model.base, pools: O.FIELD.emitters.map((e) => ({ x: e.x, y: e.y, rx: e.rx, ry: e.ry, rgb: e.rgb, stops: [{ at: 0, alpha: e.power }, { at: 0.72, alpha: 0 }] })) };
+    ok(stray(naive) > 5, `PLANTED WRONG BUILD FAILS: the hand-written ground this replaces, the same three pools laid on as 72 per cent cones in encoded values, is ${stray(naive).toFixed(1)} code values from the field`);
+  }
+  const css = read(B.GLASS_OUT), shell = read(B.GLASS_SHELL), design = read(B.GLASS_DESIGN);
+  ok(css.includes(`${B.GLASS_GROUND}: ${B.groundCss()};`), "the generated sheet carries the first paint as its ground");
+  ok(css.includes(`${B.GLASS_FIELD}: ${O.fieldList().join(" ")};`), "and the field's table, number for number, for the client that draws it");
+  ok(design.includes(`${B.G2_PREFIX} { --ground: var(${B.GLASS_GROUND}); }`), "the design sheet paints that ground");
+  ok(!/--snow-ground/.test(shell) && !/--snow-ground/.test(design), "and no sheet declares a second, hand-written one");
+  ok(css.includes(`${B.GLASS_ROOT} { ${B.poolCss()} }`), "the orb's environment tokens are the field's three emitters");
+  eq(B.poolCss(), O.FIELD.emitters.map((e, i) => `--aur-${i + 1}: rgba(${e.rgb.join(", ")}, ${e.power});`).join(" "), "value for value");
+  const drop = css.slice(css.indexOf(B.GLASS_DROP));
+  ok(drop.includes(`${B.GLASS_ROOT} { ${B.GLASS_POOLS.map((n) => `${n}: transparent;`).join(" ")} }`), "and they go transparent again where the shell makes them so");
+  const moved = { ...O.FIELD, emitters: O.FIELD.emitters.map((e, i) => (i ? e : { ...e, power: 0.2 })) };
+  ok(B.groundCss(moved) !== B.groundCss() && B.fieldCss(moved) !== B.fieldCss() && B.poolCss(moved) !== B.poolCss(), "planted: a table that drifts is seen in the first paint, in the list and in the orb's tokens");
+}
+
+const CLIENT = read(B.GLASS_CLIENT);
+
+function workerWorld(source = CLIENT, { imageData = true } = {}) {
+  const posts = [], puts = [], timers = [], listeners = [];
+  let now = 1000;
+  class Image { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } }
+  const canvas = { width: 300, height: 150, asked: null };
+  const ctx = { putImageData: (img, x, y, dx, dy, dw, dh) => puts.push({ w: img.width, h: img.height, data: img.data.slice(), at: [x, y], rect: dx === undefined ? null : [dx, dy, dw, dh], canvas: [canvas.width, canvas.height] }) };
+  canvas.getContext = (kind, how) => { canvas.asked = [kind, how]; return kind === "2d" ? ctx : null; };
+  const self = { addEventListener: (type, fn) => { if (type === "message") listeners.push(fn); }, postMessage: (m) => posts.push(m) };
+  const box = { self, performance: { now: () => now }, setTimeout: (fn, ms) => { timers.push({ fn, at: now + ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; } };
+  if (imageData) box.ImageData = Image;
+  vm.runInNewContext(source, box);
+  const send = (m) => { for (const fn of listeners) fn({ data: m }); };
+  const advance = (ms) => {
+    const until = now + ms;
+    for (;;) {
+      const next = timers.filter((t) => t.live && t.at <= until).sort((a, b) => a.at - b.at)[0];
+      if (!next) break;
+      next.live = false;
+      now = next.at;
+      next.fn();
+    }
+    now = until;
+  };
+  const stats = () => { send({ t: "stats" }); return posts.filter((m) => m.t === "stats").pop(); };
+  const shown = () => {
+    let frame = null;
+    for (const p of puts) {
+      if (!p.rect && p.w === p.canvas[0] && p.h === p.canvas[1]) { frame = { w: p.w, h: p.h, data: p.data.slice() }; continue; }
+      const [x, y, w, h] = p.rect || [0, 0, p.w, p.h];
+      for (let j = y; j < y + h; j++) frame.data.set(p.data.subarray((j * p.w + x) * 4, (j * p.w + x + w) * 4), (j * frame.w + x) * 4);
+    }
+    return frame;
+  };
+  return { posts, puts, timers, canvas, send, advance, stats, shown, pending: () => timers.filter((t) => t.live).length };
+}
+
+{
+  eq(B.clientWith(CLIENT), CLIENT, "THE CLIENT'S COPY OF THE GROUND IS THE LEAF'S OWN SOURCE: the build writes each mirrored function from the leaf, and the committed file is what it writes");
+  ok(B.clientWith(CLIENT.replace("52.9829189", "52.9829188")) === CLIENT, "planted: a copy that drifts by one digit is rewritten to the leaf's");
+  const flat = (text) => text.replace(/\s+/g, " ");
+  for (const name of B.GLASS_MIRROR) ok(flat(CLIENT).includes(flat(String(O[name]))), `${name}: the client holds the leaf's source`);
+  const roles = CLIENT.slice(CLIENT.indexOf(B.GLASS_CLIENT_ROLES));
+  for (const name of ["fieldOf", "gridOf", "layout", "painter"]) ok(new RegExp(`\\b${name}\\(`).test(roles), `the worker calls ${name}`);
+  ok(!/\b(?:Math\.pow|Math\.exp|Math\.cosh|decode|encode|lamp|threshold)\(/.test(roles), "and computes no radiance of its own outside the mirrored functions");
+  ok(/^\(\(\) => \{\n  "use strict";\n/.test(CLIENT) && !/\bwindow\.[A-Za-z_$]+\s*=|globalThis\.[A-Za-z_$]+\s*=/.test(CLIENT), "the client is one strict function that binds no global");
+
+  const list = O.fieldList();
+  const still = workerWorld();
+  still.send({ t: "init", canvas: still.canvas, list, w: 420, h: 300, lit: true, still: true, hidden: false });
+  eq([still.canvas.asked[0], still.canvas.asked[1].alpha], ["2d", false], "the worker draws on an opaque two-dimensional canvas");
+  eq(still.posts.map((m) => m.t), ["drawn"], "it reports the first frame");
+  eq([still.puts.length, still.puts[0].canvas, still.puts[0].rect], [1, [420, 300], null], "one frame, at one canvas pixel a CSS pixel");
+  const want = paintAll(420, 300, 420, 300, 0, 1).px;
+  eq(Buffer.compare(Buffer.from(still.puts[0].data.buffer), Buffer.from(want.buffer)), 0, "UNDER REDUCED MOTION THE FRAME IS THE LEAF'S FRAME AT REST, EVERY PIXEL: lights on, nothing moving");
+  eq(still.pending(), 0, "and no timer is left running");
+  still.advance(5000);
+  eq(still.puts.length, 1, "nor is anything drawn afterwards");
+  eq([still.stats().running, still.stats().gain, still.stats().bulbs > 0, still.stats().stars > 0], [false, 1, true, true], "the worker says so");
+
+  const w = workerWorld();
+  w.send({ t: "init", canvas: w.canvas, list, w: 420, h: 300, lit: false, still: false, hidden: false });
+  eq(Buffer.compare(Buffer.from(w.puts[0].data.buffer), Buffer.from(paintAll(420, 300, 420, 300, 0, 0).px.buffer)), 0, "WITHOUT THE WINTER SCENE THE FRAME IS THE SKY AND ITS STARS: no bulb is lit");
+  eq(w.pending(), 0, "and the worker sleeps");
+  w.send({ t: "scene", lit: true, still: false, hidden: false });
+  eq(w.pending(), 1, "when the scene comes on a tick is scheduled");
+  w.advance(700);
+  const half = w.stats();
+  ok(half.gain > 0.35 && half.gain < 0.6 && half.running, `the lights come up over ${GROUND.garland.rise} s (${half.gain.toFixed(2)} after 0.7 s)`);
+  w.advance(1500);
+  eq(w.stats().gain, 1, "and reach full light");
+  const before = w.puts.length;
+  w.advance(20000);
+  const after = w.stats(), ticks = w.puts.slice(before);
+  ok(ticks.length > 100 && ticks.every((p) => p.rect && p.rect[1] + p.rect[3] <= after.strip && p.h === after.strip), `a running scene repaints small patches inside the lit rows only (${ticks.length} repaints in 20 s, the largest ${Math.max(...ticks.map((p) => p.rect[2] * p.rect[3]))} px)`);
+  const live = w.shown(), fresh = paintAll(420, 300, 420, 300, after.time, 1).px;
+  let differ = 0, worst = 0;
+  for (let i = 0; i < fresh.length; i++) { if (live.data[i] !== fresh[i]) differ++; worst = Math.max(worst, Math.abs(live.data[i] - fresh[i])); }
+  ok(worst <= 1 && differ < fresh.length * 0.04, `WHAT IS ON THE CANVAS AFTER 22 s OF TWINKLING IS THE LEAF'S FRAME AT THAT INSTANT (${differ} of ${fresh.length} values differ, by one code value at most: a bulb is repainted only once its light has moved by 0.004)`);
+  w.send({ t: "scene", lit: true, still: false, hidden: true });
+  eq(w.pending(), 0, "a hidden tab stops the ticks");
+  const paused = w.puts.length;
+  w.advance(5000);
+  eq(w.puts.length, paused, "and draws nothing");
+  w.send({ t: "scene", lit: true, still: false, hidden: false });
+  w.advance(500);
+  ok(w.puts.length > paused && w.stats().running, "a shown tab resumes");
+  w.send({ t: "scene", lit: false, still: false, hidden: false });
+  w.advance(3000);
+  eq([w.stats().gain, w.stats().running, w.pending()], [0, false, 0], "when the scene goes off the lights fade out and the worker sleeps again");
+  const dark = w.shown(), bare = paintAll(420, 300, 420, 300, 0, 0).px;
+  let lit = 0;
+  for (let i = 0; i < bare.length; i++) if (Math.abs(dark.data[i] - bare[i]) > 1) lit++;
+  eq(lit, 0, "leaving the bare sky");
+  w.send({ t: "scene", lit: true, still: true, hidden: false });
+  eq([w.stats().gain, w.stats().running, w.pending()], [1, false, 0], "reduced motion switches the lights on at once and starts no tick");
+  w.send({ t: "size", w: 300, h: 500 });
+  eq([w.puts[w.puts.length - 1].canvas, w.posts.filter((m) => m.t === "drawn").pop().cols], [[300, 500], 300], "a new size is a new frame on a resized canvas");
+  w.send({ t: "freeze", at: 5.5, gain: 1 });
+  eq(Buffer.compare(Buffer.from(w.puts[w.puts.length - 1].data.buffer), Buffer.from(paintAll(300, 500, 300, 500, 5.5, 1).px.buffer)), 0, "a frozen instant is the leaf's frame at that instant, every pixel");
+  w.send({ t: "scene", lit: true, still: false, hidden: false });
+  eq(w.pending(), 0, "and a frozen worker stays frozen");
+  w.send({ t: "size", w: 3000, h: 2000 });
+  const big = w.posts.filter((m) => m.t === "drawn").pop();
+  ok(big.cols * big.rows <= GROUND.limit * 1.001 && big.cols < 3000, `a very large window is drawn on a canvas of at most ${GROUND.limit} pixels (${big.cols}x${big.rows})`);
+
+  const bad = workerWorld();
+  bad.send({ t: "init", canvas: bad.canvas, list: list.slice(0, 20), w: 420, h: 300 });
+  eq([bad.posts.map((m) => m.t), bad.puts.length], [["stop"], 0], "a table it cannot read stops the worker before it draws");
+  const old = workerWorld(CLIENT, { imageData: false });
+  old.send({ t: "init", canvas: old.canvas, list, w: 420, h: 300 });
+  eq(old.posts.map((m) => m.t), ["stop"], "and so does an engine without image data in a worker");
+}
+
+{
+  const judge = (lib) => {
+    const { scene, px } = paintAll(480, 300, 480, 300, 1.1, 1, true, lib);
+    let off = 0, bias = 0;
+    for (let band = 0; band < 10; band++) {
+      const sum = [0, 0, 0];
+      let n = 0;
+      for (let j = band * 30; j < band * 30 + 30; j++) for (let i = 0; i < 480; i++, n++) {
+        const lin = O.radiance(scene, i, j, 1.1, 1, GROUND);
+        for (let c = 0; c < 3; c++) { const d = px[(j * 480 + i) * 4 + c] - 255 * O.encode(lin[c]); off = Math.max(off, Math.abs(d)); sum[c] += d; }
+      }
+      bias = Math.max(bias, ...sum.map((v) => Math.abs(v / n)));
+    }
+    return { off, bias };
+  };
+  const true0 = judge(O);
+  ok(true0.off < 1 && true0.bias < 0.02, `the leaf passes its own judge: no pixel a code value from the field, and no band of thirty rows whose mean strays more than 0.02 (${true0.off.toFixed(3)}, ${true0.bias.toFixed(4)})`);
+  const plants = [
+    ["THE SAME FIELD COMPOSITED IN sRGB", [["          r += f * e.c[0];\n          gr += f * e.c[1];\n          b += f * e.c[2];", "          r = decode(encode(r) + encode(f * e.c[0]));\n          gr = decode(encode(gr) + encode(f * e.c[1]));\n          b = decode(encode(b) + encode(f * e.c[2]));"]], "off", 2],
+    ["bulbs added after encoding", [["      work[at] += k * rgb[0];\n      work[at + 1] += k * rgb[1];\n      work[at + 2] += k * rgb[2];", "      work[at] = decode(encode(work[at]) + encode(k * rgb[0]));\n      work[at + 1] = decode(encode(work[at + 1]) + encode(k * rgb[1]));\n      work[at + 2] = decode(encode(work[at + 2]) + encode(k * rgb[2]));"]], "off", 2],
+    ["a pool that falls off as a plain inverse square", [["export const lamp = (q) => 1 / ((1 + q) * Math.sqrt(1 + q));", "export const lamp = (q) => 1 / (1 + q);"]], "off", 2],
+    ["an ambient term interpolated in encoded values", [["out[c] = lo + (decode(b.rgb[c] / 255) - lo) * k;", "out[c] = decode((a.rgb[c] + (b.rgb[c] - a.rgb[c]) * k) / 255);"]], "bias", 0.1],
+    ["stars drawn at twice their light", [["byRow.get(y).push(x, k * s.rgb[0], k * s.rgb[1], k * s.rgb[2]);", "byRow.get(y).push(x, 2 * k * s.rgb[0], 2 * k * s.rgb[1], 2 * k * s.rgb[2]);"]], "off", 2],
+    ["a twinkle that ignores its phase", [["const turn = bulb.rate * t + bulb.phase, x", "const turn = bulb.rate * t, x"]], "off", 2],
+    ["a frame with no dither", [["(dither ? threshold(i + 5 * c, j + 3 * c) : 0.5)", "0.5"]], "bias", 0.05],
+  ];
+  for (const [name, transforms, by, over] of plants) {
+    const lib = await loadMutated("shared/flows-optics.js", transforms);
+    const got = judge(lib);
+    ok(got[by] > over, `PLANTED WRONG BUILD FAILS: ${name} ${by === "off" ? `leaves the field by ${got.off.toFixed(1)} code values` : `shifts the mean of a band of rows by ${got.bias.toFixed(3)} of a code value`}`);
+  }
 }
 
 console.log(`flows-optics: ${checks} assertions passed`);

@@ -330,7 +330,6 @@
     .mk-fl-x:focus-visible, .mk-fl-pick:focus-visible { corner-shape: superellipse(1.6); border-radius: 13px; }
     .mk-fl-k::before { corner-shape: superellipse(1.6); border-radius: 2.6px; }
     .mk-fl-tb { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .mv-chip { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .mv-ibtn { corner-shape: superellipse(1.6); border-radius: 13px; }
     .mv-note { corner-shape: superellipse(1.6); border-radius: 18.2px; }
     .mv-panel { corner-shape: superellipse(1.6); border-radius: 28.6px; }
@@ -1165,10 +1164,6 @@
     .mk-fl-tb { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .mk-fl-tb:focus-visible { --g2-o: 2px; }
     .mv button:focus-visible, .mv a:focus-visible, .mv select:focus-visible, .mv-dlg button:focus-visible { --g2-o: 2px; }
-    .mv-chip { border-radius: 14.587px / 11.2208px; --g2-k: initial; --g2-f: initial; }
-    @media (max-width: 899px) {
-      .mv-chip { border-radius: 13.465px / 10.3577px; --g2-k: initial; --g2-f: initial; }
-    }
     .mv-ibtn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .mv-note { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
     .mv-panel { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
@@ -1184,7 +1179,6 @@
     .mv-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
     .mv-grid3 button { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     @media (max-width: 899px) {
-      .mv-chip { border-radius: 13.465px / 10.3577px; --g2-k: initial; --g2-f: initial; }
       .mv-seg5 { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
       .mv-seg5 button { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     }

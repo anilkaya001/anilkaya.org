@@ -4,7 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
 import { G2_ROLES, cornerField, cornerTerms, exponentOf, pathFloor, shapeCss, unitCorner } from "../shared/flows-g2.js";
-import { FIELD, LIGHTING, SLABS, bend, encode, peak, rimPixel, sceneOf, slabFrost, slabIndex, slabTint } from "../shared/flows-optics.js";
+import { FIELD, LIGHTING, SLABS, ambient, bend, decode, encode, fieldList, lamp, peak, rimPixel, sceneOf, slabFrost, slabIndex, slabTint } from "../shared/flows-optics.js";
+import * as OPTICS from "../shared/flows-optics.js";
 import * as PAGES from "../shared/flows-pages.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -931,12 +932,85 @@ export function lensFilter(surface, how = {}) {
 
 export const lensSheet = (filters) => `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0">${filters.join("")}</svg>\n`;
 
+export const GLASS_GROUND = "--gl-ground";
+export const GLASS_FIELD = "--gl-field";
+export const GLASS_DESIGN = "assets/css/flows-d2.css";
+
+export const GROUND_RINGS = Object.freeze([0, 0.04, 0.08, 0.12, 0.16, 0.2, 0.25, 0.3, 0.36, 0.43, 0.52, 0.63, 0.78, 1, 1.35, 1.9, 2.8]);
+export const GROUND_BANDS = 16;
+
+export function groundModel(field = FIELD) {
+  const code = (lin) => lin.map((v) => 255 * encode(v));
+  const base = [];
+  for (let k = 0; k <= GROUND_BANDS; k++) base.push({ at: k / GROUND_BANDS, rgb: code(ambient(k / GROUND_BANDS, field)).map((v) => round(v, 2)) });
+  const pools = field.emitters.map((e) => {
+    const under = ambient(Math.min(1, Math.max(0, e.y)), field), back = code(under), last = GROUND_RINGS.length - 1;
+    const wanted = (ring) => { const f = field.flux * e.power * lamp((ring * ring) / (field.height * field.height)); return code(under.map((v, c) => v + f * decode(e.rgb[c] / 255))); };
+    const peakWant = wanted(0), most = Math.max(e.power, ...peakWant.map((v, c) => 1.02 * (v - back[c]) / (255 - back[c])));
+    const rgb = peakWant.map((v, c) => Math.min(255, Math.max(0, Math.round(back[c] + (v - back[c]) / most))));
+    const stops = GROUND_RINGS.map((ring, k) => {
+      const want = wanted(ring);
+      let up = 0, down = 0;
+      for (let c = 0; c < 3; c++) { up += (want[c] - back[c]) * (rgb[c] - back[c]); down += (rgb[c] - back[c]) ** 2; }
+      return { at: ring, alpha: k === last ? 0 : round(Math.max(0, up / down), 4) };
+    });
+    return { x: e.x, y: e.y, rx: e.rx, ry: e.ry, rgb, stops };
+  });
+  return { base, pools };
+}
+
+export function modelAt(model, u, v) {
+  const b = model.base;
+  let i = 1;
+  while (i < b.length - 1 && v > b[i].at) i++;
+  const k = Math.min(1, Math.max(0, (v - b[i - 1].at) / (b[i].at - b[i - 1].at)));
+  let out = b[i - 1].rgb.map((x, c) => x + (b[i].rgb[c] - x) * k);
+  for (const p of [...model.pools].reverse()) {
+    const ring = Math.hypot((u - p.x) / p.rx, (v - p.y) / p.ry), s = p.stops;
+    let n = 1;
+    while (n < s.length - 1 && ring > s[n].at) n++;
+    const alpha = ring >= s[s.length - 1].at ? s[s.length - 1].alpha : s[n - 1].alpha + (s[n].alpha - s[n - 1].alpha) * (ring - s[n - 1].at) / (s[n].at - s[n - 1].at);
+    out = out.map((x, c) => x * (1 - alpha) + p.rgb[c] * alpha);
+  }
+  return out;
+}
+
 export function groundCss(field = FIELD) {
   const pct = (v) => String(round(v * 100, 4)) + "%";
-  const hex = (rgb) => "#" + rgb.map((c) => c.toString(16).padStart(2, "0")).join("");
-  const pools = field.emitters.map((e) => `radial-gradient(${pct(e.rx)} ${pct(e.ry)} at ${pct(e.x)} ${pct(e.y)}, rgba(${e.rgb.join(", ")}, ${e.power}), transparent ${pct(e.reach)})`);
-  const base = `linear-gradient(180deg, ${field.base.map((s) => `${hex(s.rgb)} ${pct(s.at)}`).join(", ")})`;
-  return [...pools, base].join(", ");
+  const { base, pools } = groundModel(field);
+  const rings = pools.map((p) => `radial-gradient(${pct(p.rx)} ${pct(p.ry)} at ${pct(p.x)} ${pct(p.y)}, ${p.stops.map((s) => `rgba(${p.rgb.join(", ")}, ${s.alpha}) ${pct(s.at)}`).join(", ")})`);
+  return [...rings, `linear-gradient(180deg, ${base.map((s) => `rgb(${s.rgb.join(", ")}) ${pct(s.at)}`).join(", ")})`].join(", ");
+}
+
+export const fieldCss = (field = FIELD) => fieldList(field).map(String).join(" ");
+
+export const GLASS_ROOT = `:root:has(> ${G2_PREFIX})`;
+export const GLASS_POOLS = Object.freeze(["--aur-1", "--aur-2", "--aur-3"]);
+
+export function poolCss(field = FIELD) {
+  if (field.emitters.length !== GLASS_POOLS.length) throw new Error(`build-flows-glass: the orb reads ${GLASS_POOLS.length} pools and the field has ${field.emitters.length}`);
+  return field.emitters.map((e, i) => `${GLASS_POOLS[i]}: rgba(${e.rgb.join(", ")}, ${e.power});`).join(" ");
+}
+
+export const GLASS_CLIENT = "assets/js/flows-glass.js";
+export const GLASS_MIRROR = Object.freeze(["decode", "encode", "hash", "lamp", "threshold", "encodeTable", "codeOf", "ambient", "bulbAt", "twinkle", "fieldOf", "layout", "painter", "gridOf"]);
+export const GLASS_CLIENT_OPEN = '(() => {\n  "use strict";\n';
+export const GLASS_CLIENT_ROLES = '  if (typeof document === "undefined") {\n';
+
+export function mirrorOf(names = GLASS_MIRROR, from = OPTICS) {
+  const parts = [`const ENCODE_STEPS = ${from.ENCODE_STEPS};`];
+  for (const name of names) {
+    if (typeof from[name] !== "function") throw new Error(`build-flows-glass: ${name} is not a function of the optics leaf, so the client cannot mirror it`);
+    const src = String(from[name]);
+    parts.push(/^function\s/.test(src) ? src : `const ${name} = ${src};`);
+  }
+  return parts.join("\n").split("\n").map((line) => (line ? "  " + line : line)).join("\n") + "\n";
+}
+
+export function clientWith(text, mirror = mirrorOf()) {
+  const at = text.indexOf(GLASS_CLIENT_ROLES);
+  if (!text.startsWith(GLASS_CLIENT_OPEN) || at < 0 || text.indexOf(GLASS_CLIENT_ROLES, at + 1) >= 0) throw new Error(`build-flows-glass: ${GLASS_CLIENT} must open with its strict wrapper and hold its two roles once`);
+  return GLASS_CLIENT_OPEN + mirror + text.slice(at);
 }
 
 const tokenOf = (css, name) => {
@@ -957,8 +1031,9 @@ export const GLASS_TINT_SLACK = 0.005;
 export function buildOptics({ root = ROOT, field = FIELD, lighting = LIGHTING } = {}) {
   const shell = readFileSync(path.join(root, GLASS_SHELL), "utf8");
   const version = readFileSync(path.join(root, "assets/version.txt"), "utf8").trim();
-  const painted = tokenOf(shell, "--snow-ground");
-  if (painted !== groundCss(field)) throw new Error(`build-flows-glass: the ground the shell paints is not the field's table:\n  sheet ${painted}\n  table ${groundCss(field)}`);
+  const design = readFileSync(path.join(root, GLASS_DESIGN), "utf8");
+  if (/--snow-ground\s*:/.test(shell) || !design.includes(`${G2_PREFIX} { --ground: var(${GLASS_GROUND}); }`)) throw new Error(`build-flows-glass: the design sheet must paint the generated ground, ${G2_PREFIX} { --ground: var(${GLASS_GROUND}); }, and the shell must not declare a second one`);
+  if (fieldList(field).some((v) => !Number.isFinite(v) || /e/.test(String(v)))) throw new Error("build-flows-glass: the field's list holds a number a stylesheet cannot carry as plain digits");
   for (const [token, px] of Object.entries(GLASS_RADII)) {
     if (tokenOf(shell, token) !== px + "px") throw new Error(`build-flows-glass: ${token} is ${tokenOf(shell, token)}, the glass tiles were cut for ${px}px`);
   }
@@ -994,12 +1069,15 @@ export function buildOptics({ root = ROOT, field = FIELD, lighting = LIGHTING } 
     `${G2_PREFIX} {`,
     ...Object.entries(frost).map(([slab, value]) => decl(`--gl-frost-${slab}`, value)),
     ...GLASS_LENSES.map((s) => decl(`--gl-back-${s.id}`, `var(--gl-frost-${s.slab})`)),
+    decl(GLASS_GROUND, groundCss(field)),
+    decl(GLASS_FIELD, fieldCss(field)),
     point("--mat-blur-thick", "var(--gl-frost-float)"),
     point("--glass-lens", "var(--gl-frost-knob)"),
     "}",
     `${GLASS_REFRACT} {`,
     ...GLASS_LENSES.map((s) => decl(`--gl-back-${s.id}`, `var(--gl-frost-${s.slab}) ${lensUrl(s.id)}`)),
     "}",
+    `${GLASS_ROOT} { ${poolCss(field)} }`,
     `@supports ${GLASS_RIM_TIERS} {`,
     `  ${G2_PREFIX} {`,
     "  " + decl("--gl-edge", "inset 0 0 0 1px color-mix(in srgb, var(--sep) 60%, transparent)"),
@@ -1012,6 +1090,7 @@ export function buildOptics({ root = ROOT, field = FIELD, lighting = LIGHTING } 
     "}",
     `${GLASS_DROP} {`,
     `  ${G2_PREFIX}, ${GLASS_REFRACT} { ${names.map((n) => `${n}: initial;`).join(" ")} ${kept.map((n) => `${n}: inherit;`).join(" ")} }`,
+    `  ${GLASS_ROOT} { ${GLASS_POOLS.map((n) => `${n}: transparent;`).join(" ")} }`,
     "}",
     "",
   ].join("\n");
@@ -1019,6 +1098,7 @@ export function buildOptics({ root = ROOT, field = FIELD, lighting = LIGHTING } 
     version, tints, frost, names, kept,
     rims: rims.map((r) => ({ id: r.surface.id, px: `${r.image.width}x${r.image.height}`, bytes: r.image.png.length, palette: r.image.palette.length, worst: r.image.worst })),
     lenses: GLASS_LENSES.map((s) => ({ id: s.id, scale: lensScale(s) })),
+    ground: { bytes: groundCss(field).length, numbers: fieldList(field).length },
   };
   return { css, svg, report };
 }
@@ -1033,8 +1113,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(1);
   }
   const made = [[GLASS_OUT, optics.css], [GLASS_LENS, optics.svg]];
+  const clientBefore = read(GLASS_CLIENT), client = clientBefore === null ? null : clientWith(clientBefore);
   if (process.argv.includes("--check")) {
     if (before !== css) { console.error(`${G2_OUT} is stale: run node scripts/build-flows-glass.mjs`); process.exit(1); }
+    if (client === null || client !== clientBefore) { console.error(`${GLASS_CLIENT} is stale: its copy of the leaf's ground functions differs from the leaf; run node scripts/build-flows-glass.mjs`); process.exit(1); }
     for (const [file, text] of made) {
       const kept = read(file);
       if (kept === null || pixelsOf(kept) !== pixelsOf(text)) { console.error(`${file} is stale: run node scripts/build-flows-glass.mjs`); process.exit(1); }
@@ -1051,5 +1133,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     }
     console.log(`rims: ${optics.report.rims.map((r) => `${r.id} ${r.px} ${r.bytes} B, ${r.palette} colours, worst ${r.worst.toFixed(2)}`).join("; ")}`);
     console.log(`lenses: ${optics.report.lenses.map((l) => `${l.id} scale ${l.scale}`).join("; ")}`);
+    console.log(`ground: first paint as ${optics.report.ground.bytes} B of gradients; the field's table as ${optics.report.ground.numbers} numbers`);
+    if (client !== null && client !== clientBefore) writeFileSync(path.join(ROOT, GLASS_CLIENT), client);
+    console.log(`${GLASS_CLIENT}: ${client === null ? "missing" : `${client.length} bytes${client === clientBefore ? ", unchanged" : ""}; ${GLASS_MIRROR.length} functions mirrored from the leaf`}`);
   }
 }

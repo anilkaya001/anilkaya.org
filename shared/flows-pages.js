@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "464";
+export const ASSET_VERSION = "465";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -1759,10 +1759,16 @@ export function designPageOf(html) {
   return "";
 }
 
+const DESIGN_OPEN = /<body class="flows-body[^>]*>/;
+const DESIGN_GROUND = `<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="${v("/assets/js/flows-glass.js")}"></canvas>`;
+const DESIGN_BOOT = `<script src="${v("/assets/js/flows-glass.js")}" defer></script>\n</body>`;
+
 export function designShell(html, on) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
-  return html.replace("</head>", () => DESIGN_SHEET).replace(DESIGN_BODY, (m) => m + ' data-design="2"');
+  const marked = html.replace("</head>", () => DESIGN_SHEET).replace(DESIGN_BODY, (m) => m + ' data-design="2"');
+  if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
+  return marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND).replace("</body>", () => DESIGN_BOOT);
 }
 
 const SNOW_GLYPH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.75l11.2 6.5M13.6 4.75 2.4 11.25M8 3.9 6.5 2.6M8 3.9l1.5-1.3M8 12.1l-1.5 1.3M8 12.1l1.5 1.3"/></svg>';

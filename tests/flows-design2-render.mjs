@@ -39,7 +39,9 @@ const ALL = [
 ];
 const render = (spec) => (spec.html ? spec.html() : String(PAGES[spec.fn]({ ...ARGS, ...(spec.args || {}) })));
 const LINK = /<link rel="stylesheet" href="\/assets\/css\/flows-d2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-g2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-glass\.css\?v=\d+">\n/;
-const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "");
+const GROUND = /\n<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="\/assets\/js\/flows-glass\.js\?v=\d+"><\/canvas>/;
+const BOOT = /<script src="\/assets\/js\/flows-glass\.js\?v=\d+" defer><\/script>\n<\/body>/;
+const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "").replace(GROUND, "").replace(BOOT, "</body>");
 
 {
   const table = [
@@ -66,7 +68,8 @@ const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "");
     const key = designPageOf(html);
     if (DESIGN_PAGES.includes(key)) {
       ok(on !== html && on.includes(' data-design="2"') && LINK.test(on), `${spec.id}: the switch marks the body and links the design sheet, the generated curves sheet and the generated glass sheet`);
-      eq(undo(on), html, `${spec.id}: THE SWITCH ADDS ONE ATTRIBUTE AND THREE LINKS AND NOTHING ELSE`);
+      ok(GROUND.test(on) && BOOT.test(on) && on.split("fxGround").length === 2 && on.split("flows-glass.js").length === 3, `${spec.id}: the switch adds the ground's canvas as the first child of the body and its deferred client as the last, once each`);
+      eq(undo(on), html, `${spec.id}: THE SWITCH ADDS ONE ATTRIBUTE, THREE LINKS, THE GROUND'S CANVAS AND ITS CLIENT, AND NOTHING ELSE`);
       eq([on.split("flows-d2.css").length, on.split("flows-g2.css").length, on.split("flows-glass.css").length], [2, 2, 2], `${spec.id}: each sheet is linked once`);
       ok(/flows-d2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-g2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-glass\.css\?v=\d+">\n<\/head>/.test(on), `${spec.id}: the three sheets are the last in the head, the design sheet, then the mirror of every radius, so each wins equal specificity, then the glass`);
       eq(designShell(on, true), on, `${spec.id}: applying the switch twice changes nothing`);
@@ -287,6 +290,7 @@ async function sweepTabs(page, spec, width, errors, g2) {
 async function judge(page, spec, width, errors, { contrast = true, focus = true, tabs = false, g2 = false } = {}) {
   const m = await settled(page);
   const bad = layoutFaults(m, spec, width, errors);
+  if (!(await page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 8000 }).then(() => true, () => false))) bad.push("the ground's canvas never came on, so the page stands on its first paint");
   let rounded = 0;
   if (g2) { const c = await curves(page); rounded += c.rounded; if (c.bad.length) bad.push(`curves: ${c.bad.slice(0, 4).join(" | ")}`); const g = await glass(page); if (g.length) bad.push(`glass: ${g.slice(0, 4).join(" | ")}`); }
   if (contrast) {
@@ -571,4 +575,4 @@ try {
   dropEmit();
 }
 
-console.log(`✓ flows-design2-render: ${checks} assertions — the switch's values for a member and an owner, the shipped value, the shell adding one attribute and three links to every Flows page, every page through the route table byte for byte with the switch off or misspelt, the Worker's own 404 and refused sign-in under each value, the design sheet's prefix, colour and comment scan, ${swept} page and viewport pairs swept for scroll, clipping, targets, contrast and focus and ${soft.tabs} further tab states for layout, ${soft.rounded} rounded boxes held to their role in the native tier and in the path tier at 1440 and 390 px, ${soft.rings} focused controls read in the path tier (${soft.ringsClipped} of them clipped, each with its ring inside the clip), ${glassSeen.rimmed} computed rims and ${glassSeen.lensed} lenses read on the surfaces that own them, a pane, a button and a pill measured against the superellipse at device scale 4 in both tiers${engineLine.length ? `, the path tier judged natively in ${engineLine.join(" and ")}` : ""} (${Math.round((Date.now() - started) / 1000)} s; soft counts: ${soft.cut} truncated labels with no title, ${soft.under44} phone targets under 44px, ${soft.marks} chart marks under 24px), and the planted wrong builds that each fail`);
+console.log(`✓ flows-design2-render: ${checks} assertions — the switch's values for a member and an owner, the shipped value, the shell adding one attribute, three links, the ground's canvas and its client to every Flows page, every page through the route table byte for byte with the switch off or misspelt, the Worker's own 404 and refused sign-in under each value, the design sheet's prefix, colour and comment scan, ${swept} page and viewport pairs swept for scroll, clipping, targets, contrast and focus and ${soft.tabs} further tab states for layout, ${soft.rounded} rounded boxes held to their role in the native tier and in the path tier at 1440 and 390 px, ${soft.rings} focused controls read in the path tier (${soft.ringsClipped} of them clipped, each with its ring inside the clip), ${glassSeen.rimmed} computed rims and ${glassSeen.lensed} lenses read on the surfaces that own them, a pane, a button and a pill measured against the superellipse at device scale 4 in both tiers${engineLine.length ? `, the path tier judged natively in ${engineLine.join(" and ")}` : ""} (${Math.round((Date.now() - started) / 1000)} s; soft counts: ${soft.cut} truncated labels with no title, ${soft.under44} phone targets under 44px, ${soft.marks} chart marks under 24px), and the planted wrong builds that each fail`);
