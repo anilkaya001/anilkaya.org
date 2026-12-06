@@ -8,11 +8,12 @@ import {
   DEFAULT_DIR, TIMEOUT_FLOOR_S, SLOW_FACTOR, SLOW_MARGIN_S, overMedian, KILL_GRACE_MS, TAIL_LINES, TAIL_LINE_CHARS, REPEAT_WINDOW_MS, MAX_TIMER_MS,
   loadManifest, timeoutFor, timerDelayMs, exitCodeFor, interrupt, countAssertions, parseArgs, selectSuites, UsageError, tailCollector,
   packShards, chooseSuites, needsBrowser, groupOf, CHROMIUM_SETUP_S, MAX_SHARDS,
-  CI_SHARDS, SHARD_BALANCE, SUITES_DIR, shardBalance, shardLoad, formatSuite,
+  CI_SHARDS, CI_JOBS, SHARD_BALANCE, SUITES_DIR, shardBalance, shardWall, formatSuite,
 } from "./run.mjs";
 import { checkQuarantine, readQuarantine, recordedFor, dayMs, MAX_QUARANTINE_DAYS } from "./lib/quarantine.mjs";
-import { retryAllowed, runsAlone } from "./run.mjs";
-import { checkRegistry, syncRegistry, readRegistry, globMatches, scanSuite, trackedFiles, scriptFiles, ROOT as REPO } from "./lib/suite-registry.mjs";
+import { retryAllowed, runsAlone, textTable, remedian } from "./run.mjs";
+import { parseRunLog, medianOf, foldMedians, planMedians } from "./lib/ci-medians.mjs";
+import { checkRegistry, partProblems, syncRegistry, readRegistry, globMatches, scanSuite, trackedFiles, scriptFiles, ROOT as REPO } from "./lib/suite-registry.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RUN = path.join(HERE, "run.mjs");
@@ -135,6 +136,21 @@ process.on("exit", () => {
   has(mutate((m) => { m.suites[0].covers = []; }), /alpha reads data\/base\.json outside its import closure, and no covers entry names it/, "mutation: a read the covers do not name fails");
   has(mutate((m) => { m.suites[0].covers.push("gone/*.json"); }), /alpha covers gone\/\*\.json, which matches no file/, "mutation: a covers glob that matches nothing fails");
   deep(mutate((m) => { m.suites[0].covers = ["data/*.json"]; }), [], "a covers glob that matches the read is enough");
+  const parted = (list) => {
+    const m = JSON.parse(JSON.stringify(good));
+    const base = m.suites.find((x) => x.name === "alpha");
+    m.suites = m.suites.filter((x) => x.name !== "alpha");
+    for (const [name, part] of list) m.suites.push({ ...base, name, command: `node alpha.mjs --part=${part}` });
+    return checkRegistry({ root, manifest: m, pkg: { scripts: Object.fromEntries(Object.entries(pkg.scripts).filter(([k]) => k !== "test:alpha")) }, tracked });
+  };
+  deep(parted([["alpha-a", "1/3"], ["alpha-b", "2/3"], ["alpha-c", "3/3"]]), [], "a file run as 1/3, 2/3 and 3/3 by three suites is whole");
+  deep(parted([["alpha-a", "1/1"]]), [], "and so is a single part of one");
+  has(parted([["alpha-a", "1/3"], ["alpha-c", "3/3"]]), /tests\/alpha\.mjs is run in parts 1\/3 \(alpha-a\), 3\/3 \(alpha-c\), which is not each of 1\/n to n\/n exactly once/, "mutation: A SPLIT SUITE WITH A PART NO SUITE RUNS FAILS");
+  has(parted([["alpha-a", "1/2"], ["alpha-b", "1/2"]]), /tests\/alpha\.mjs is run in parts/, "mutation: the same part twice and the other never fails");
+  has(parted([["alpha-a", "1/2"], ["alpha-b", "2/3"], ["alpha-c", "3/3"]]), /tests\/alpha\.mjs is run in parts/, "mutation: parts cut to two different counts fail");
+  has(parted([["alpha-a", "1/2"], ["alpha-b", "2/2"], ["alpha-c", "3/2"]]), /tests\/alpha\.mjs is run in parts/, "mutation: a part past the count fails");
+  has(parted([["alpha-a", "0/2"], ["alpha-b", "1/2"]]), /tests\/alpha\.mjs is run in parts/, "mutation: parts counted from zero fail");
+  deep(partProblems(new Map()), [], "a registry with no split suite has no part to miss");
   put("tests/lonely.mjs", `console.log("nothing imports me");\n`);
   has(mutate(() => {}, { tracked: [...tracked, "tests/lonely.mjs"] }), /tests\/lonely\.mjs is in no suite's files and no suite's import closure reaches it/, "mutation: a file nothing reaches is an orphan and fails");
   rmSync(path.join(root, "tests/lonely.mjs"));
@@ -367,6 +383,8 @@ const tableRows = (md) => md.split("\n").filter((l) => /^\| \d+ \| `/.test(l));
   ok(run([]).stderr.includes(`pass pins shard ${CI_SHARDS + 1}, not an integer from 1 to ${CI_SHARDS}`), "a pin outside the shard count is refused");
   writeSuites(fx, fixtureSuites.suites.map((s, i) => (i === 0 ? { ...s, shard: 2.5 } : s)));
   ok(run([]).stderr.includes("pass pins shard 2.5"), "and a fractional one");
+  writeSuites(fx, fixtureSuites.suites.map((s, i) => (i === 0 ? { ...s, setupS: 0 } : s)));
+  ok(run([]).stderr.includes("has a setupS that is not a positive number of seconds"), "a setupS of zero is refused: a suite with no setup of its own states none");
   writeFixture();
   const u = run(["--only", "nope"]);
   eq(u.status, 2, "--only of an unknown suite exits 2");
@@ -649,10 +667,10 @@ const clearMarks = (...names) => { for (const n of names) rmSync(mark(n), { forc
   ok(fast.every((s) => s.shard === undefined), "a fast suite pins no shard, since it runs in no shard");
   const shards = packShards(suites, CI_SHARDS);
   deep(shards.map((sh) => sorted(names(sh))), Array.from({ length: CI_SHARDS }, (_, i) => sorted(names(sharded.filter((s) => s.shard === i + 1)))),
-    "the six CI shards are exactly the suites' own pins, whatever medians say");
+    `the ${CI_SHARDS} CI shards are exactly the suites' own pins, whatever medians say`);
   const bal = shardBalance(shards);
   ok(bal.within, `A SHARD FAR OUTSIDE THE TOLERANCE FAILS: the heaviest shard (${bal.heaviest.toFixed(1)} s) is within ${SHARD_BALANCE}x of the lightest (${bal.lightest.toFixed(1)} s, ratio ${bal.ratio.toFixed(3)}); loads ${JSON.stringify(bal.loads.map((l) => Math.round(l)))}; rebalance with node run.mjs --repin and commit the changed pins`);
-  eq(SHARD_BALANCE, 1.3, "the stated tolerance is a heaviest shard within 1.3 times the lightest, loads counted as medians plus the Chromium install");
+  eq(SHARD_BALANCE, 1.3, "the stated tolerance is a heaviest shard within 1.3 times the lightest, a shard's load being the wall time the runner's own schedule gives it: its lanes, the suites that run alone and the Chromium install");
   for (let n = 1; n <= 8; n++) {
     const a = packShards(suites, n);
     deep(packShards(suites, n), a, `${n} shards: the packing is deterministic`);
@@ -666,7 +684,7 @@ const clearMarks = (...names) => { for (const n of names) rmSync(mark(n), { forc
   const unfasted = suites.map((s) => (s.name === "contracts" ? { ...s, group: undefined } : s));
   deep(packShards(unfasted, CI_SHARDS).map(names).map((sh) => sh.filter((n) => n !== "contracts")), shards.map(names),
     "pins are read per suite, so moving contracts into or out of the fast job changes no other suite's shard");
-  ok(shards.every(needsBrowser), "every one of the six shards holds a browser or workerd suite, so each installs Chromium");
+  ok(shards.every(needsBrowser), `every one of the ${CI_SHARDS} shards holds a browser or workerd suite, so each installs Chromium`);
   ok(!fast.some((s) => s.class !== "N"), "the fast job holds no browser or workerd suite and installs no Chromium");
   ok(needsBrowser([{ class: "N", files: [["approval", "frames.mjs"].join("-")] }]), "a Node-class suite that launches Chromium through the launcher still makes its shard install it");
   ok(!needsBrowser([{ class: "N", files: [["flows", "time.mjs"].join("-")] }]), "a Node suite that never reaches the launcher does not");
@@ -687,6 +705,12 @@ const clearMarks = (...names) => { for (const n of names) rmSync(mark(n), { forc
     "worked by hand: the worst hang is the shard's medians with one suite's median replaced by its timeout, maximised over the suites (a 500 s shard holding a 110 s suite whose timeout is 900 s hangs for 1,290 s, which the slowest timeout plus setup alone would have read as 900)");
   deep([...shardJob.matchAll(/node run\.mjs --shard \$\{\{ matrix\.shard \}\}\/(\d+)/g)].map((m) => Number(m[1])), [CI_SHARDS, CI_SHARDS],
     `the workflow's needs-browser step and its run step both split the chain into the ${CI_SHARDS} shards this table holds`);
+  const engineSuite = (/readFileSync\("suites\/([a-z0-9-]+)\.json", "utf8"\)\)\.shard/.exec(shardJob) || [])[1];
+  const engineEntry = suites.find((s) => s.name === engineSuite);
+  ok(engineEntry && engineEntry.setupS >= 30, `the suite whose shard installs WebKit and Firefox (${engineSuite}) states that setup in its own file (setupS ${engineEntry && engineEntry.setupS}), so the packing does not fill that shard as if it were free`);
+  ok(suites.filter((s) => s.setupS !== undefined).length === 1, "and no other suite claims a setup of its own");
+  deep([...shardJob.matchAll(/node run\.mjs --shard [^\n]* --jobs (\d+)/g)].map((m) => Number(m[1])), [CI_JOBS],
+    `the workflow runs a shard in the ${CI_JOBS} lanes the packing and the balance line are worked for`);
 }
 
 {
@@ -694,7 +718,7 @@ const clearMarks = (...names) => { for (const n of names) rmSync(mark(n), { forc
   const w = (name, cls, medianS, group) => ({ name, class: cls, medianS, ...(group ? { group } : {}) });
   const tiny = [w("f", "N", 0.1, "fast"), w("c", "N", 30), w("b", "C", 10), w("d", "W", 2), w("a", "N", 5), w("u", "N", null)];
   deep(packShards(tiny, 2).map((sh) => sh.map((s) => s.name)), [["c", "a", "u"], ["b", "d"]],
-    "worked by hand: longest first into the cheapest shard, a browser suite charged the install only in a shard without one (b to the empty shard at 34 rather than 64, a beside c at 35 rather than 39, d beside b at 36 rather than 61), the fast suite weighed and left out, the unmeasured suite at weight 0");
+    "worked by hand at two lanes: longest first into the shard it leaves shortest (b to the empty shard at 34 rather than beside c at 54, a into c's idle lane at 30 rather than beside b at 34, d, which runs alone, after b at 36 rather than after c at 56, u into the idle lane beside c at 30), the fast suite in no shard and weighed in none, the unmeasured suite at weight 0");
   deep(packShards(tiny, 1).map((sh) => sh.map((s) => s.name)), [["c", "b", "d", "a", "u"]], "one shard is the whole shard group in manifest order");
   const parsed = parseArgs(["--shard", "2/6", "--needs-browser"]);
   deep([parsed.shard, parsed.needsBrowser], [{ index: 2, count: 6 }, true], "--shard i/n and --needs-browser are parsed");
@@ -715,13 +739,22 @@ const clearMarks = (...names) => { for (const n of names) rmSync(mark(n), { forc
   ok(bal([100, 100, 100, 100, 100, 100]).within && bal([100, 130, 100, 100, 100, 100]).within, "equal shards and a heaviest exactly 1.3 times the lightest are inside the tolerance");
   ok(!bal([100, 131, 100, 100, 100, 100]).within && !bal([415, 415, 415, 415, 415, 900]).within, "a heaviest past 1.3 times the lightest is outside it");
   ok(!bal([0, 100]).within, "an empty shard beside a loaded one is outside it");
-  eq(shardLoad([w("a", "N", 5), w("b", "C", 10)]), 39, "a shard's load is its medians plus the Chromium install when it holds a browser suite");
-  eq(shardLoad([w("a", "N", 5), w("b", "N", 10)]), 15, "and nothing more when it holds none");
+  eq(shardWall([w("a", "N", 5), w("b", "C", 10)]), 34, "a shard's load is the longer of its two lanes plus the Chromium install when it holds a browser suite (10 beside 5, and 24)");
+  eq(shardWall([w("a", "N", 5), w("b", "N", 10)]), 10, "and the longer lane alone when it holds none");
+  eq(shardWall([w("a", "N", 30), w("b", "N", 20), w("c", "N", 15)]), 35, "suites go, in manifest order, to the lane that frees first: 30 in one lane, 20 then 15 in the other");
+  eq(shardWall([w("a", "N", 30), w("b", "N", 20), w("c", "N", 15)], 1), 65, "one lane is the sum");
+  eq(shardWall([w("a", "N", 30), w("b", "N", 20), w("c", "N", 15)], 3), 30, "three lanes are the longest suite");
+  eq(shardWall([w("a", "N", 30), w("b", "W", 12), w("c", "N", 8, { timing: true }), w("d", "N", 9)]), 74, "a workerd suite and a timing suite run alone after the lanes and add their whole length: 30 beside 9, then 12, then 8, and 24 for the install");
+  eq(shardWall([w("a", "N", 100), w("b", "N", 1), w("c", "N", 1), w("d", "N", 100)]), 102, "the schedule is the runner's, not the best one: 100 | 1 + 1 + 100, where a planner would have reached 101");
+  eq(shardWall([]), 0, "an empty shard waits for nothing");
+  eq(shardWall([w("a", "C", 30, { setupS: 43 }), w("b", "N", 20)]), 97, "a suite's own setup is paid by its shard before anything runs: 30 beside 20, 24 for Chromium and 43 for what the suite alone needs installed");
+  eq(shardWall([w("a", "N", 30, { setupS: -5 }), w("b", "N", 20, { setupS: "9" })]), 30, "and a setup that is not a positive number counts for nothing");
+  eq(CI_JOBS, 2, "the lanes a CI shard runs");
 
   const six = [w("a", "N", 50, { shard: 6 }), w("b", "N", 40, { shard: 1 }), w("c", "N", 30), w("d", "N", 20, { shard: 99 }), w("e", "N", 10, { group: "fast", shard: 3 })];
   const at6 = packShards(six, CI_SHARDS).map((sh) => sh.map((s) => s.name));
   eq(at6[5][0], "a", "a pin puts a suite in that shard");
-  eq(at6[0][0], "b", "of the six");
+  eq(at6[0][0], "b", "and another suite's pin puts it in its own");
   ok(at6.flat().includes("c") && at6.flat().includes("d"), "a suite with no pin or an out-of-range pin is still placed, in the lightest shard, never dropped");
   ok(!at6.flat().includes("e"), "a fast suite is in no shard whatever it pins");
   const at4 = packShards(six, 4).map((sh) => sh.map((s) => s.name));
@@ -1109,4 +1142,74 @@ console.log("✓ ${name}: 1 assertions");
   rmSync(lock, { recursive: true, force: true });
 }
 
-console.log(`✓ run: ${checks} assertions — every registered suite attempted after a failure and after a hang, the hang and its children killed at the manifest's timeout, exit 1 on any failure and 0 only when all pass, one summary row per suite appended to the step summary with the last 40 lines of each failure inside a bounded summary, --bail and --only, an empty selection and a test:* script with no file in tests/suites/ refused before anything runs, a suite file that names another suite, carries two commands or pins a shard that does not exist refused, a suite whose output outlives it ended at its timeout, a child left in a suite's group killed when the suite exits or closes, a character split across a pipe chunk decoded whole, a timeout past setTimeout's range capped rather than fired at once, every shard-group suite pinning its own shard, the six CI shards equal to those pins and balanced within 1.3 times, --repin rewriting the pins, two branches that each add a suite merging without a conflict, and, with the fast job, every suite exactly once for one to eight shards, --shard, --group and --needs-browser on a hand-worked fixture, and SIGINT, SIGTERM or SIGHUP passed to the running suite with a partial summary written, a repeat within ${REPEAT_WINDOW_MS} ms not escalated and a later one escalated to SIGKILL, and --jobs: ordinary suites side by side with each one's output printed whole, workerd and timing suites alone, the table in name order, a longer limit, a signal that stops every running suite, and the lock on the shared dry-run emit`);
+{
+  const res = (name, status, seconds, extra = {}) => ({ name, status, seconds, assertions: null, ...extra });
+  const shardA = textTable([res("alpha", "pass", 12.34, { assertions: 40 }), res("beta", "fail", 3.2, { code: 1 }), res("gamma", "timeout", 300, { limitS: 300 }), res("delta", "pass", 7, { flaky: true }), res("eps", "skipped", null), res("zeta", "pass", 0.04)], 400);
+  const shardB = textTable([res("alpha", "pass", 20.06), res("eta", "pass", 1500.5, { assertions: 123456 })], 1600);
+  const stamped = (text) => text.split("\n").map((l, i) => `2026-12-06T09:${String(10 + i).padStart(2, "0")}:01.1234567Z ${l}`).join("\n");
+  const rowsA = parseRunLog("> test:alpha\n> node alpha.mjs\n\n" + shardA + "\nPost job cleanup.\n");
+  deep(rowsA, [
+    { name: "alpha", result: "passed", seconds: 12.3 }, { name: "beta", result: "failed (exit 1)", seconds: 3.2 }, { name: "gamma", result: "timed out at 300 s", seconds: 300 },
+    { name: "delta", result: "passed on retry (FLAKY)", seconds: 7 }, { name: "eps", result: "not run", seconds: null }, { name: "zeta", result: "passed", seconds: 0 },
+  ], "MEDIANS: the parser reads the runner's own table back, cell by cell from the ruled columns: every row, its result in the runner's words, its seconds, and null where the runner printed none");
+  deep(parseRunLog(stamped(shardA)), rowsA, "a log line that begins with the Actions timestamp reads the same");
+  deep(parseRunLog(shardA + "\n\nsome output\n" + shardB).map((r) => r.name), ["alpha", "beta", "gamma", "delta", "eps", "zeta", "alpha", "eta"], "two tables in one log are both read (a shard prints one for its contracts step and one for its suites)");
+  deep(parseRunLog("no table here\n # suite result\n"), [], "text with no ruled table has no row");
+  deep(parseRunLog(" #  suite  result  seconds\n--  -----  ------  -------\n 1  a      passed      1.0\nnot a row\n 2  b      passed      2.0\n").map((r) => r.name), ["a"], "a table ends at the first line that is not a numbered row");
+  deep([medianOf([3, 1, 2]), medianOf([4, 1, 3, 2]), medianOf([5]), medianOf([])], [2, 2.5, 5, null], "the median of an odd count, of an even count, of one sample and of none");
+  const folded = foldMedians([shardA, stamped(shardB), shardB.replace("20.1", "30.1")]);
+  deep([...folded].sort((a, b) => (a[0] < b[0] ? -1 : 1)), [["alpha", { medianS: 20.1, samples: 3 }], ["eta", { medianS: 1500.5, samples: 2 }], ["zeta", { medianS: 0, samples: 1 }]],
+    "only a row that reads exactly passed is a sample: a failure, a timeout, a pass on retry and a suite that did not run say nothing about how long the suite takes, and three samples give their median");
+  const plan = planMedians([{ name: "alpha", medianS: 12 }, { name: "eta", medianS: 1500.5 }, { name: "theta", medianS: 9 }, { name: "zeta" }], folded);
+  deep(plan, { changes: [{ name: "alpha", from: 12, to: 20.1, samples: 3 }, { name: "zeta", from: null, to: 0, samples: 1 }], timeouts: [], unmeasured: ["theta"], unknown: [] }, "the plan changes a median that differs, leaves an equal one, names a suite the logs did not measure and keeps its median");
+  deep(planMedians([{ name: "eta", medianS: 100, timeoutS: 900 }, { name: "alpha", medianS: 20.1, timeoutS: 200 }, { name: "theta", medianS: 250, timeoutS: 600 }, { name: "zeta", medianS: 0 }], folded).timeouts,
+    [{ name: "eta", from: 900, to: 4530 }, { name: "alpha", from: 200, to: 300 }, { name: "theta", from: 600, to: 750 }],
+    "a stated timeout shorter than the floor or than three times the median the suite ends with is raised to the next half minute at or above it (1,500.5 s needs 4,502 s, so 4,530), whether the median moved, stood or was not measured; a suite that states no timeout takes the rule's own and is left alone");
+  deep(planMedians([{ name: "alpha", medianS: 20.1, timeoutS: 300 }, { name: "eta", medianS: 1500.5, timeoutS: 4502 }], folded).timeouts, [], "and one already long enough is not touched");
+  deep(planMedians([{ name: "alpha", medianS: 20.1 }], folded).unknown, ["eta", "zeta"], "and names a measured suite the registry does not hold");
+
+  const fx6 = path.join(scratch, "fx6");
+  mkdirSync(fx6);
+  writeFileSync(path.join(fx6, "package.json"), JSON.stringify({ name: "fixture6", private: true, type: "module", scripts: { test: "node run.mjs" } }));
+  writeSuites(fx6, [{ name: "alpha", class: "N", medianS: 12, shard: 1, command: "true" }, { name: "eta", class: "N", medianS: 1500.5, shard: 2, command: "true" }, { name: "theta", class: "N", medianS: 9, timeoutS: 120, shard: 3, command: "true" }]);
+  const logs = path.join(scratch, "fx6-logs");
+  mkdirSync(logs);
+  writeFileSync(path.join(logs, "shard-1.log"), stamped(shardA));
+  writeFileSync(path.join(logs, "shard-2.log"), stamped(shardB));
+  writeFileSync(path.join(logs, "notes.md"), shardB.replace("20.1", "99.9"));
+  const before = readFileSync(path.join(fx6, SUITES_DIR, "eta.json"), "utf8");
+  const m1 = run(["--medians", logs], { dir: fx6 });
+  eq(m1.status, 0, `--medians succeeds (${m1.stderr.slice(-200)})`);
+  ok(/^medians: 3 suites measured in 2 log files, 1 changed; largest: alpha 12 to 16\.2\n/.test(m1.stdout), `and says what it read and what moved (${m1.stdout.slice(0, 160)})`);
+  ok(m1.stdout.includes("medians: 1 registered suite kept as it was, with no passed row in the logs: theta"), "names the suite it could not measure");
+  ok(m1.stdout.includes("medians: 1 stated timeout raised to at least 3 medians: theta 120 to 300"), "and the stated timeout it raised to the floor");
+  eq(JSON.parse(readFileSync(path.join(fx6, SUITES_DIR, "theta.json"), "utf8")).timeoutS, 300, "which is written");
+  ok(m1.stdout.includes("for suites that are not registered here: zeta") && m1.stdout.trim().endsWith("now run node run.mjs --repin and commit both"), "names a measured suite that is not registered, and says what to do next");
+  deep(JSON.parse(readFileSync(path.join(fx6, SUITES_DIR, "alpha.json"), "utf8")), { name: "alpha", class: "N", medianS: 16.2, shard: 1, command: "true" }, "the median of 12.3 and 20.1 is written, the pin and every other field kept, and a file that is not a .log or .txt is not read");
+  ok(readFileSync(path.join(fx6, SUITES_DIR, "alpha.json"), "utf8").endsWith("}\n") && readFileSync(path.join(fx6, SUITES_DIR, "alpha.json"), "utf8").split("\n").length === 2, "still one line");
+  eq(readFileSync(path.join(fx6, SUITES_DIR, "eta.json"), "utf8"), before, "a suite whose median did not move is not rewritten");
+  const m2 = run(["--medians", logs], { dir: fx6 });
+  ok(m2.status === 0 && /, 0 changed\n/.test(m2.stdout), "a second run changes nothing");
+  const m3 = run(["--medians", path.join(logs, "shard-2.log"), "--medians", path.join(logs, "shard-1.log")], { dir: fx6 });
+  ok(m3.status === 0 && /in 2 log files, 0 changed/.test(m3.stdout), "single files can be named, more than once");
+  for (const [args, re, why] of [
+    [["--medians", path.join(scratch, "no-such-dir")], /does not exist/, "a directory that is not there"],
+    [["--medians", path.join(fx6, SUITES_DIR)], /no \.log or \.txt file to read/, "a directory with no log"],
+    [["--medians", path.join(logs, "notes.md").replace("notes.md", "empty.log")], /does not exist/, "a file that is not there"],
+    [["--medians", logs, "--repin"], /takes no other selection/, "--medians with --repin"],
+    [["--medians", logs, "--only", "alpha"], /takes no other selection/, "--medians with --only"],
+    [["--medians"], /--medians needs a value/, "--medians with no value"],
+  ]) {
+    const r = run(args, { dir: fx6 });
+    ok(r.status === 2 && re.test(r.stderr), `${why} is a usage error that changes nothing (${r.stderr.slice(0, 120)})`);
+  }
+  writeFileSync(path.join(logs, "only-failures.log"), textTable([res("alpha", "fail", 3, { code: 1 })], 3));
+  const bare = path.join(scratch, "fx6-bare");
+  mkdirSync(bare);
+  writeFileSync(path.join(bare, "x.log"), textTable([res("alpha", "fail", 3, { code: 1 })], 3));
+  const m4 = run(["--medians", bare], { dir: fx6 });
+  ok(m4.status === 2 && /no result table with a passed suite/.test(m4.stderr), "logs that hold no passed row are refused, never read as nothing to change");
+  throwsLike(() => remedian(fx6, [bare]), UsageError, "and the function behind the flag throws the same");
+}
+
+console.log(`✓ run: ${checks} assertions — every registered suite attempted after a failure and after a hang, the hang and its children killed at the manifest's timeout, exit 1 on any failure and 0 only when all pass, one summary row per suite appended to the step summary with the last 40 lines of each failure inside a bounded summary, --bail and --only, an empty selection and a test:* script with no file in tests/suites/ refused before anything runs, a suite file that names another suite, carries two commands or pins a shard that does not exist refused, a suite whose output outlives it ended at its timeout, a child left in a suite's group killed when the suite exits or closes, a character split across a pipe chunk decoded whole, a timeout past setTimeout's range capped rather than fired at once, every shard-group suite pinning its own shard, the ${CI_SHARDS} CI shards equal to those pins and balanced within 1.3 times on the wall time the two-lane schedule gives each, a split suite held to every one of its parts, --medians reading the runner's own table back from CI logs, --repin rewriting the pins, two branches that each add a suite merging without a conflict, and, with the fast job, every suite exactly once for one to eight shards, --shard, --group and --needs-browser on a hand-worked fixture, and SIGINT, SIGTERM or SIGHUP passed to the running suite with a partial summary written, a repeat within ${REPEAT_WINDOW_MS} ms not escalated and a later one escalated to SIGKILL, and --jobs: ordinary suites side by side with each one's output printed whole, workerd and timing suites alone, the table in name order, a longer limit, a signal that stops every running suite, and the lock on the shared dry-run emit`);
