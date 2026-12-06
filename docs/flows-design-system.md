@@ -953,14 +953,53 @@ back because every page reads those two colours as down and up; but the
 bulbs sit in fir, on a cord, above every pane, six colours in turn, and a
 string of Christmas lights without them is not one.
 
-| State | Ground | Eave |
-|---|---|---|
-| Design 2 | The first paint, then the drawn field with its stars | Not built |
-| Design 2 with the winter scene on | The same | The garland, twinkling |
-| The Snow switch off, or `FLOWS_SNOW` off | The same | Faded out; the worker sleeps |
-| Reduced motion | The same | Every bulb at full, still |
-| Reduced transparency, more contrast, forced colours | The flat `--ground-base`; no canvas, no worker | None |
-| No worker canvas in the engine | The first paint | None |
+### The yard: a line of firs under the open pages
+
+Three pages leave the ground open under a single card: the sign-in page, a
+refused sign-in and the not-found page. There, while the winter scene is
+on, a line of snowy firs stands on a bank of snow along the bottom edge of
+the window, and one fir in every second group wears the garland's bulbs.
+`FIELD.yard` is its table; `yardOf` and `yardScene` in the leaf build it,
+and the eave's own painter and model draw and prove it.
+
+- **Firs.** A group every 300 px or so, two to five firs each, 28 to 112 px
+  tall, nearer ones taller. A fir is a trunk of bark with a pair of boughs
+  every 2.3 to 3.2 px, longer and more drooped toward its foot; a bough is
+  the garland's twig, with the same needles, rime and mounds of snow (on
+  four boughs in ten of the nearer firs). Every fir stands behind the
+  bank's crest, so its foot is in the snow, and none grows into the top
+  five pixels of the band.
+- **The bank.** One thing in front of all the others: everything below a
+  crest of two swells, bright on the crest and falling into shade below it
+  by a third of its range every 16 px.
+- **The lit fir.** The tallest fir of every second group carries bulbs on a
+  third of its boughs between a tenth and two thirds of its height, in the
+  garland's six colours, 1.7 px across, a third of them twinkling. They
+  light the boughs and the snow on them by the same law as the garland's.
+  No bulb hangs within 8 px of the bank, because snow that near a bulb
+  burns white.
+- **Its own sky.** `canvas.fx-yard` is the body's third child on those
+  pages alone (fixed over the bottom 120 px, z-index -1, written `hidden`).
+  The page tells the worker where the canvas really lies, and the band's
+  sky is the field at that height with the ground's stars, dithered on the
+  ground's own rows: at one canvas pixel a CSS pixel its top rows are the
+  ground's pixels.
+- **Only with room.** The client measures where the page's card ends. The
+  yard is planted, and the canvas shown, only when the card ends at least
+  12 px above the band; a short window, or a taller card after a refused
+  sign-in on a narrow phone, leaves it out, and a resize asks again.
+- **No yard elsewhere.** A shell page's panes cover the ground down to the
+  bottom edge, and a document page's text scrolls over it, so neither gets
+  the canvas and the worker builds nothing for them.
+
+| State | Ground | Eave | Yard (open pages) |
+|---|---|---|---|
+| Design 2 | The first paint, then the drawn field with its stars | Not built | Not built |
+| Design 2 with the winter scene on | The same | The garland, twinkling | The firs, the lit ones twinkling, where the card leaves room |
+| The Snow switch off, or `FLOWS_SNOW` off | The same | Faded out; the worker sleeps | Faded out |
+| Reduced motion | The same | Every bulb at full, still | The same |
+| Reduced transparency, more contrast, forced colours | The flat `--ground-base`; no canvas, no worker | None | None |
+| No worker canvas in the engine | The first paint | None | None |
 
 Under the three preferences three guards stand, and any one alone keeps the
 worker away: the canvas has no box, the sheet hands out no table, and the
@@ -987,6 +1026,9 @@ between the file's strict opener and its roles (`GLASS_MIRROR`), and
   is traced. Snow lies where a hash put it and never falls off.
 - The cold light on the fir is a constant, chosen so that its snow is as
   bright as the snow on the panes; it is not derived from the sky's emitters.
+- The yard is a row of drawings of firs on a drawn bank, not a landscape:
+  one plane, no perspective beyond a nearer fir being taller and brighter,
+  no shadows on the snow, and falling flakes do not settle on it.
 - The glass does not answer the lights. The rims are the build's images, lit
   by the three emitters alone; a pane near the garland is no warmer for it.
   A control of the top bar does show the bulbs behind it, through its frost.
@@ -1004,21 +1046,23 @@ between the file's strict opener and its roles (`GLASS_MIRROR`), and
 
 ### Cost
 
-`flows-glass.js` is 28.8 KB (8.6 KB gzip), 20.9 KB of it the leaf's source;
-the glass sheet is 19.1 KB (11.4 KB gzip). Both reach a page only under the
-switch. In the worker, measured in Chromium on the machine the suites run
+`flows-glass.js` is 35.2 KB (10.6 KB gzip), 25.8 KB of it the leaf's source
+(6.4 KB of the file is the yard, which only three pages draw); the glass
+sheet is 19.3 KB (11.5 KB gzip). Both reach a page only under the switch. In the worker, measured in Chromium on the machine the suites run
 on: the ground's frame at 1440x820 takes about 130 to 160 ms; the garland
 takes about 250 ms to hang at 1440 px at one or two device pixels a pixel
 and 80 to 190 ms at 390 px; a tick costs 0.5 ms at one canvas pixel a CSS
 pixel and 1.3 to 1.8 ms on a dense display, twelve times a second while the
-scene is lit, and nothing at all otherwise. The main thread pays one style
-read, two transfers and a message a resize. The band is kept as radiance
+scene is lit, and nothing at all otherwise. On an open page the yard adds
+its own build: garland and yard together take about 270 ms at 1440 px and
+480 ms at two device pixels a pixel, and a tick 0.7 to 2.2 ms. The main
+thread pays one style read, two or three transfers and a message a resize. The band is kept as radiance
 (two single-precision buffers of the band) with one patch of at most 107
 canvas pixels square for each twinkling bulb.
 
 ### Proof
 
-`tests/flows-optics.mjs` (Node, 3,664 checks with the glass) holds the
+`tests/flows-optics.mjs` (Node, 4,207 checks with the glass) holds the
 model. For the ground: the lamp against the cosine cube at fifty distances;
 superposition in linear light at nine points, and the distance of the same
 terms added after encoding; the table's trip through a list of numbers; the
@@ -1042,7 +1086,14 @@ levels and found to be one amount (linear light, to 1e-12); 400 ticks of
 small repaints against a band drawn afresh; the client's source against the
 leaf's; and the worker run in a bare context against two recording
 canvases: still, lit, ticking, hidden, off, frozen, resized, refused, with
-no eave canvas. Planted, each failing: the same field composited in sRGB,
+no eave canvas. For the yard: its table as the garland's with its own band;
+the grid at five sizes; firs that stand behind the crest, inside the band
+and under its top five pixels; bulbs on the tallest fir of a group and none
+within 8 px of the snow; the bank's crest, edge and shade against the
+table; the same painter against the same model at four sizes; no seam at
+its upper edge, and the sky moving with the place the page gives; and the
+worker with a third canvas, planted, twinkling, taken down in a short
+window and brought back. Planted, each failing: the same field composited in sRGB,
 an inverse-square pool, an ambient term interpolated in encoded values,
 stars at twice their light, a frame with no dither, stars ten times as
 bright, the hand-written cones this replaces, a first paint fitted to
@@ -1050,7 +1101,9 @@ another table; and for the eave a bulb's light added after encoding, a
 twinkle that ignores its phase, needles with one canvas pixel of softness
 whatever the device, a fir that takes no light from its bulbs, a bulb
 behind the whole fir, snow that ignores the bulbs, a halo twice as wide and
-a garland hung with another seed.
+a garland hung with another seed; and for the yard a bank that has lost a
+swell, firs in front of their bank, a yard under the sky of the top of the
+window and a yard that lights every fir.
 
 `tests/flows-ground-render.mjs` (Chromium; WebKit and Firefox where
 installed) reads the real page. At 1440x820, 1024x768 and 390x844 the whole
@@ -1062,17 +1115,23 @@ its dither threshold. Along three scan lines through the pools every pixel
 is within two code values of the field computed from the table (the
 farthest is one), no two neighbours are two code values apart, and every
 run of 32 pixels keeps the field's mean within a quarter of a code value
-(the worst is 0.15). With the winter scene on, a frozen instant of the page
-is the leaf's ground with the leaf's band over it at 1440 and 390 px, and at
-two and three device pixels a pixel the band is the leaf's band on the
-device's grid, needle for needle; every bulb inside the window shows
-through the fir. The Snow switch takes the garland down and puts it up
+(the worst is 0.15). With the winter scene on, a frozen instant of the
+sign-in page is the leaf's ground with the leaf's band over its top and the
+leaf's yard over its bottom at 1440 and 390 px, and at two and three device
+pixels a pixel both bands are the leaf's on the device's grid, needle for
+needle; every bulb of the garland inside the window shows through the fir
+and four in five of the lit fir's through its boughs. The yard appears on
+the sign-in page, a refused sign-in and the not-found page and on no other;
+it is left out when the card would come within 12 px of it and comes back
+when the window grows. The Snow switch takes the garland down and puts it up
 without building it twice, reduced motion draws it still with every bulb at
 full, a hidden tab stops the ticks, a resize draws both canvases again, and
 each of the three preferences leaves the flat base with no worker. The
 first paint is the sky within 3.5 code values at 3,000 points. Under the
 garland with every bulb at full, all text on Home, the bullish board, the
-ticker and the sign-in page keeps 4.5:1 at 1440x820 and 390x844. Planted
+ticker, the sign-in page and the not-found page keeps 4.5:1 at 1440x820 and
+390x844, and on the sign-in page and a refused sign-in at 1280x720 and
+390x740 as well. Planted
 wrong builds, each failing: the same field composited in sRGB (9.4 code
 values off on the scan lines), a frame with no dither, a field drawn at
 half size and stretched, an inverse-square pool, a garland without the
@@ -1082,8 +1141,9 @@ guards removed under reduced transparency, a ground canvas above the page,
 an eave above the page, a first paint from another table, a garland hung
 20 px lower, behind the top bar's controls, a fir that takes no light from
 its bulbs, a bulb's light added in encoded values, a band drawn at one
-canvas pixel a CSS pixel on a dense display, and a garland left up after
-the snow is switched off.
+canvas pixel a CSS pixel on a dense display, a garland left up after the
+snow is switched off, and a client that plants the yard without asking
+where the card ends.
 
 `tests/flows-design2-render.mjs` waits for the drawn ground on every swept
 page before it measures contrast, so every page's text is held to 4.5:1

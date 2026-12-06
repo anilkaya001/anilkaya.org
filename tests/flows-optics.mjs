@@ -391,12 +391,17 @@ const hangAll = (w, h, dpr, t, full, dither = true, lib = O, field = GROUND) => 
   p.frame(px, t, full, dither);
   return { scene, p, px, cols, rows };
 };
-const tally = (px, cols, spots, exact, dither) => {
+const plantAll = (w, h, dpr, t, full, from = -1, dither = true, lib = O, field = GROUND) => {
+  const own = lib.yardOf(field), { cols, rows } = lib.eaveGrid(w, dpr, own), scene = lib.yardScene(w, h, cols, rows, field, from), p = lib.eavePainter(scene, own), px = new Uint8ClampedArray(cols * rows * 4);
+  p.frame(px, t, full, dither);
+  return { scene, p, px, cols, rows, own };
+};
+const tally = (px, cols, spots, exact, dither, lift = 0) => {
   let seen = 0, same = 0, worst = 0, off = 0;
   for (const [i, j] of spots) {
     const lin = exact(i, j);
     for (let c = 0; c < 3; c++) {
-      const got = px[(j * cols + i) * 4 + c], want = O.codeOf(lin[c], i, j, c, TABLE, dither);
+      const got = px[(j * cols + i) * 4 + c], want = O.codeOf(lin[c], i, j + lift, c, TABLE, dither);
       seen++;
       if (got === want) same++;
       worst = Math.max(worst, Math.abs(got - want));
@@ -415,9 +420,9 @@ const nearOf = (scene) => {
   for (let from = 0; from < scene.w; from += STRIP) strips.push({ ...scene, items: scene.items.filter((it) => it.bx1 + 1.5 >= from && it.bx0 - 1.5 <= from + STRIP) });
   return (i) => strips[Math.min(strips.length - 1, Math.floor((i + 0.5) * scene.w / scene.cols / STRIP))];
 };
-const eaveAgainst = (px, scene, spots, t, full, dither = true) => {
+const eaveAgainst = (px, scene, spots, t, full, dither = true, field = GROUND) => {
   const near = nearOf(scene);
-  return tally(px, scene.cols, spots, (i, j) => O.eaveRadiance(near(i), i, j, t, full, GROUND), dither);
+  return tally(px, scene.cols, spots, (i, j) => O.eaveRadiance(near(i), i, j, t, full, field), dither, Math.round(scene.from * scene.rows / scene.band));
 };
 
 {
@@ -457,6 +462,7 @@ const eaveAgainst = (px, scene, spots, t, full, dither = true) => {
   eq(O.fieldOf(list.map((v, i) => (i === 9 ? NaN : v))), null, "a list that holds a value that is not a number is refused");
   eq(O.fieldOf("1 2 3"), null, "and so is anything that is not a list");
   eq([O.fieldOf(list).garland.fir, O.fieldOf(list).garland.bulb, O.fieldOf(list).garland.palette], JSON.parse(JSON.stringify([O.FIELD.garland.fir, O.FIELD.garland.bulb, O.FIELD.garland.palette])), "the garland's fir, its bulbs and their colours travel");
+  eq(O.fieldOf(list).yard, JSON.parse(JSON.stringify(O.FIELD.yard)), "and so does the yard, with its bank");
 }
 
 {
@@ -550,6 +556,52 @@ const eaveAgainst = (px, scene, spots, t, full, dither = true) => {
 }
 
 {
+  const g = GROUND.garland, y = GROUND.yard, k = y.bank, own = O.yardOf(GROUND);
+  eq([own.garland.band, own.garland.reach, own.garland.seed, own.garland.fir.mound, own.garland.fir.frost, own.garland.bulb.size, own.garland.bulb.cast, own.garland.palette, own.emitters, own.base, own.garland.fir.greens], [y.band, y.reach, y.seed, y.mound, y.frost, y.size, y.cast, g.palette, GROUND.emitters, GROUND.base, g.fir.greens], "THE YARD is the garland's fir, bark, snow and bulb colours under the same sky, with its own band, reach, seed, share of snow and smaller, gentler bulbs");
+  for (const [w, h, dpr] of [[1440, 820, 1], [1440, 820, 2], [390, 844, 3], [320, 700, 2], [2000, 1300, 2]]) {
+    const { cols, rows } = O.eaveGrid(w, dpr, own), scene = O.yardScene(w, h, cols, rows, GROUND);
+    ok(cols * rows <= g.most && Math.abs(rows * w / cols - y.band) < 1.5, `the yard at ${w} px, ${dpr} device pixels a pixel: ${cols}x${rows} over the bottom ${y.band} px`);
+    eq([scene.from, scene.band, O.yardScene(w, h, cols, rows, GROUND, 333).from], [h - y.band, y.band, 333], "its sky starts where the band starts: the bottom of the window unless the page says where the canvas really lies");
+    eq(JSON.stringify(O.yardScene(w, h, cols, rows, GROUND)), JSON.stringify(scene), "the yard is a function of the size alone");
+    const bank = scene.items.filter((it) => it.kind === 3), trunks = scene.items.filter((it) => it.kind === 0 && it.half === 0.9), groups = Math.max(1, Math.round(w / y.every));
+    const crest = (x) => y.band - k.top + k.a * Math.sin(x / k.l + k.p) + k.b * Math.sin(x / k.m + k.q);
+    eq([bank.length, scene.items[scene.items.length - 1] === bank[0]], [1, true], "one bank of snow, in front of everything");
+    ok(trunks.length >= groups * y.least && trunks.length <= groups * (y.least + Math.ceil(y.more)), `${trunks.length} firs in ${groups} groups of ${y.least} to ${y.least + Math.ceil(y.more) - 1}`);
+    for (const t of trunks) {
+      ok(t.y0 > crest(t.x0) + 1, "every fir stands behind the bank's crest: its foot is in the snow");
+      ok(t.y1 >= 10 && t.y0 - t.y1 <= (y.low + y.high) * (y.near + y.far) + 1 && t.y0 - t.y1 >= 20, `and is ${(t.y0 - t.y1).toFixed(0)} px tall, inside the band`);
+    }
+    ok(scene.items.every((it) => it.kind === 3 || (it.by0 > 5 && it.bx0 < it.bx1)), "nothing grows into the top five pixels of the band, so the band begins on open sky");
+    const across = scene.bulbs.map((b) => b.x).sort((a, b) => a - b), lit = across.filter((x, n) => n === 0 || x - across[n - 1] > y.every / 3).length;
+    ok(scene.bulbs.length > 0 && lit <= Math.ceil(groups / y.each) && lit >= 1, `${scene.bulbs.length} bulbs on ${lit} lit ${lit === 1 ? "fir" : "firs"}: at most one in every ${y.each} groups`);
+    for (const b of scene.bulbs) {
+      ok(b.y + 8 < crest(b.x), `NO BULB HANGS WITHIN 8 px OF THE SNOW (${(crest(b.x) - b.y).toFixed(1)}), so the bank under a lit fir is never burnt white`);
+      const own = trunks.filter((t) => b.y > t.y1 && b.y < t.y0 && Math.abs(b.x - t.x0) < (t.y0 - t.y1) * 0.5);
+      ok(own.length > 0 && own.some((t) => trunks.every((c) => Math.abs(c.x0 - t.x0) > y.every / 2 || c.y0 - c.y1 <= t.y0 - t.y1 + 1e-9)), "each bulb hangs on a fir, the tallest of its group");
+      ok(b.z > 0 && b.z < 2 && b.r > 1 && b.r < 2.2, "in front of its own boughs and behind the bank");
+    }
+    ok(scene.bulbs.filter((b) => b.rate > 0).length <= Math.ceil(scene.bulbs.length / g.bulb.every), "one bulb in three twinkles");
+    const field = O.layout(...Object.values(O.gridOf(w, h, GROUND)), w, h, GROUND).stars, tall = h / O.gridOf(w, h, GROUND).rows;
+    eq(scene.stars.length, field.filter((st) => (st.y + 2) * tall > h - y.band).length, "the stars of the ground behind the band are drawn in it");
+  }
+  ok(y.room >= 8 && y.band > y.bank.top + y.bank.a + y.bank.b + 40, "the table asks for clear space between a page's card and the yard, and keeps the band taller than its bank");
+}
+
+{
+  const mark = [0, 0], bank = { kind: 3, y: 100, a: -7, l: 210, p: 1, b: -3.5, m: 71, q: 2.2, fall: 16 };
+  const crest = (x) => 100 + 7 * Math.sin(x / 210 + 1) + 3.5 * Math.sin(x / 71 + 2.2);
+  for (const x of [0, 77.5, 300, 1203.25]) {
+    near(O.cover(bank, x, crest(x), 2, mark), 0.5, 1e-12, "the bank's crest is the line the table draws: two swells, half covered on the line");
+    near(mark[1], 1, 1e-12, "and brightest there");
+    eq([O.cover(bank, x, crest(x) - 0.26, 2, mark), O.cover(bank, x, crest(x) + 0.26, 2, mark)], [0, 1], "with half a canvas pixel of soft edge");
+    O.cover(bank, x, crest(x) + 16, 2, mark);
+    near(mark[1], 0.74 + 0.26 / Math.E, 1e-12, "the snow falls into shade below its crest, by a third of its range every sixteen pixels");
+    O.cover(bank, x, crest(x) - 5, 2, mark);
+    near(mark[1], 1, 0, "and above the crest nothing is shaded");
+  }
+}
+
+{
   const g = GROUND.garland, { cols, rows } = O.eaveGrid(1440, 1, GROUND), scene = O.eaveScene(1440, 820, cols, rows, GROUND);
   const steady = scene.bulbs.find((b) => b.rate === 0), lively = scene.bulbs.find((b) => b.rate > 0);
   for (const t of [0, 1.3, 77.7, 4000]) near(O.twinkle(steady, t, g), 1, 0, "a steady bulb is at full light at every instant");
@@ -608,7 +660,7 @@ const eaveAgainst = (px, scene, spots, t, full, dither = true) => {
   const mound = { kind: 1, z: 0.3, x: 40.5, y: 8.5, r: 2, bx0: 37.9, bx1: 43.1, by0: 5.9, by1: 11.1 };
   const tone = [1, 0.3, 0.2], lit = 1.05;
   const bulb = { kind: 2, z: 0.9, x: 30.5, y: 6.5, r: 3, edge: 0.8, n: 0, rgb: tone.map((v) => bl.power * lit * v), shine: tone.map((v) => bl.cast * lit * v), disc: tone.map((v) => bl.fill * lit * v), rate: 0.2, phase: 0.1, bx0: 26.7, bx1: 34.3, by0: 2.7, by1: 10.3 };
-  const scene = { w: 64, h: 400, cols: 64, rows: g.band, band: g.band, wide: 1, tall: 1, items: [needle, mound, bulb], bulbs: [bulb], stars: [] };
+  const scene = { w: 64, h: 400, cols: 64, rows: g.band, from: 0, band: g.band, wide: 1, tall: 1, items: [needle, mound, bulb], bulbs: [bulb], stars: [] };
   const p = O.eavePainter(scene, GROUND), px = new Uint8ClampedArray(64 * g.band * 4);
   const far = g.reach * g.reach;
   const cast = (x, y) => { const d2 = (x - bulb.x) ** 2 + (y - bulb.y) ** 2; return d2 >= far ? 0 : O.lamp(d2 / bl.near ** 2) * (1 - d2 / far) ** 2; };
@@ -666,6 +718,22 @@ const eaveAgainst = (px, scene, spots, t, full, dither = true) => {
     let differ = 0, worst = 0, seen = 0;
     for (let j = low; j < GROUND.garland.band; j++) for (let i = 0; i < w; i++) for (let c = 0; c < 3; c++) { const d = Math.abs(ground[(j * w + i) * 4 + c] - eave[(j * w + i) * 4 + c]); seen++; if (d) differ++; worst = Math.max(worst, d); }
     ok(worst <= 1 && differ <= seen * 0.001, `NO SEAM: at one canvas pixel a CSS pixel the rows of the band below every light are the ground's own pixels (${differ} of ${seen} values differ, by ${worst}), so the band ends on the sky it lies over`);
+  }
+  for (const [w, h, dpr, t, full, count] of [[390, 844, 1, 0.7, false, 0], [1440, 820, 2, 3.1, false, 40000], [390, 844, 3, 0, true, 30000], [1024, 768, 1, 5.5, false, 0]]) {
+    const { scene, px, cols, rows, own } = plantAll(w, h, dpr, t, full);
+    const r = eaveAgainst(px, scene, count ? scatter(cols, rows, count, w + count + 1) : lines(cols, span(rows)), t, full, true, own);
+    ok(r.worst <= 1 && r.same >= r.seen * 0.999, `the yard at ${w} px, ${dpr} device pixels a pixel, ${full ? "every bulb at full" : `at ${t} s`}: THE SAME PAINTER IS THE SAME MODEL, firs, bank and lit fir (${r.seen - r.same} of ${r.seen} values ${count ? "at scattered pixels" : "of the whole band"} differ, by at most ${r.worst})`);
+    ok(r.off < 1, `within one code value of the exact encoded radiance (${r.off.toFixed(3)})`);
+  }
+  {
+    const w = 1440, h = 820, ground = paintAll(w, h, w, h).px, yard = plantAll(w, h, 1, 2.2, false), from = h - GROUND.yard.band;
+    let differ = 0, worst = 0, seen = 0;
+    for (let j = 0; j < 5; j++) for (let i = 0; i < w; i++) for (let c = 0; c < 3; c++) { const d = Math.abs(ground[((from + j) * w + i) * 4 + c] - yard.px[(j * w + i) * 4 + c]); seen++; if (d) differ++; worst = Math.max(worst, d); }
+    ok(worst <= 1 && differ <= seen * 0.001, `NO SEAM AT THE YARD EITHER: its top rows, above every fir, are the ground's own pixels at that height (${differ} of ${seen} values differ, by ${worst})`);
+    const moved = plantAll(w, h, 1, 2.2, false, from - 40);
+    let apart = 0;
+    for (let i = 0; i < w * 4; i++) apart += Math.abs(moved.px[i] - yard.px[i]) > 0 ? 1 : 0;
+    ok(apart > 0, "a band that lies 40 px higher takes the sky of 40 px higher: the page's word for where the canvas is moves the sky under the firs");
   }
   for (const [w, h] of [[1440, 820], [1024, 768], [390, 844]]) {
     const { scene, px } = paintAll(w, h, w, h, true);
@@ -821,7 +889,7 @@ function workerWorld(source = CLIENT, { imageData = true } = {}) {
     canvas.getContext = (kind, how) => { canvas.asked = [kind, how]; return kind === "2d" ? ctx : null; };
     return canvas;
   };
-  const canvas = surface("ground"), eave = surface("eave");
+  const canvas = surface("ground"), eave = surface("eave"), under = surface("yard");
   const self = { addEventListener: (type, fn) => { if (type === "message") listeners.push(fn); }, postMessage: (m) => posts.push(m) };
   const box = { self, performance: { now: () => now }, setTimeout: (fn, ms) => { timers.push({ fn, at: now + ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; } };
   if (imageData) box.ImageData = Image;
@@ -849,8 +917,8 @@ function workerWorld(source = CLIENT, { imageData = true } = {}) {
     }
     return frame;
   };
-  const init = (m) => send({ t: "init", canvas, eave, ...m });
-  return { posts, puts, timers, canvas, eave, send, init, advance, stats, shown, on: (name) => puts.filter((p) => p.on === name), pending: () => timers.filter((t) => t.live).length };
+  const init = (m) => send({ t: "init", canvas, eave, under, yard: -1, ...m });
+  return { posts, puts, timers, canvas, eave, under, send, init, advance, stats, shown, on: (name) => puts.filter((p) => p.on === name), pending: () => timers.filter((t) => t.live).length };
 }
 
 {
@@ -859,7 +927,8 @@ function workerWorld(source = CLIENT, { imageData = true } = {}) {
   const flat = (text) => text.replace(/\s+/g, " ");
   for (const name of B.GLASS_MIRROR) ok(flat(CLIENT).includes(flat(String(O[name]))), `${name}: the client holds the leaf's source`);
   const roles = CLIENT.slice(CLIENT.indexOf(B.GLASS_CLIENT_ROLES));
-  for (const name of ["fieldOf", "gridOf", "layout", "painter", "eaveGrid", "eaveScene", "eavePainter"]) ok(new RegExp(`\\b${name}\\(`).test(roles), `the worker calls ${name}`);
+  for (const name of ["fieldOf", "gridOf", "layout", "painter", "eaveGrid", "eavePainter", "yardOf"]) ok(new RegExp(`\\b${name}\\(`).test(roles), `the worker calls ${name}`);
+  for (const name of ["eaveScene", "yardScene"]) ok(new RegExp(`\\b${name}\\b`).test(roles), `and builds its bands with ${name}`);
   ok(!/\b(?:Math\.pow|Math\.exp|Math\.cosh|Math\.sqrt|decode|encode|linear|lamp|threshold|cover|twinkle)\(/.test(roles), "and computes no radiance of its own outside the mirrored functions");
   ok(/^\(\(\) => \{\n  "use strict";\n/.test(CLIENT) && !/\bwindow\.[A-Za-z_$]+\s*=|globalThis\.[A-Za-z_$]+\s*=/.test(CLIENT), "the client is one strict function that binds no global");
 
@@ -914,7 +983,7 @@ function workerWorld(source = CLIENT, { imageData = true } = {}) {
   w.send({ t: "scene", lit: true, still: true, hidden: false });
   ok(same(w.on("eave").pop().data, hangAll(420, 300, 1, 0, true).px) && w.pending() === 0, "a scene that was twinkling when reduced motion came on is redrawn once with every bulb at full, and stops");
   w.send({ t: "size", w: 300, h: 500, dpr: 2 });
-  eq([w.on("ground").pop().canvas, w.on("eave").pop().canvas, w.posts.filter((m) => m.t === "drawn").pop().cols, w.posts.filter((m) => m.t === "hung").pop().cols], [[300, 500], [600, 2 * GROUND.garland.band], 300, 600], "a new size or a new device scale is a new frame on each resized canvas");
+  eq([w.on("ground").pop().canvas, w.on("eave").pop().canvas, w.posts.filter((m) => m.t === "drawn").pop().cols, w.posts.filter((m) => m.t === "hung").pop().bands[0][0]], [[300, 500], [600, 2 * GROUND.garland.band], 300, 600], "a new size or a new device scale is a new frame on each resized canvas");
   w.send({ t: "freeze", at: 5.5, lit: true, full: false });
   ok(same(w.on("eave").pop().data, hangAll(300, 500, 2, 5.5, false).px) && same(w.on("ground").pop().data, paintAll(300, 500, 300, 500).px), "a frozen instant is the leaf's ground and the leaf's band at that instant, every pixel");
   w.send({ t: "freeze", at: 5.5, lit: true, full: true });
@@ -928,11 +997,31 @@ function workerWorld(source = CLIENT, { imageData = true } = {}) {
   w.send({ t: "size", w: 2400, h: 1000, dpr: 3 });
   const big = w.posts.filter((m) => m.t === "drawn").pop();
   ok(big.cols * big.rows <= GROUND.limit * 1.001 && big.cols < 2400, `a very large window is drawn on a canvas of at most ${GROUND.limit} pixels (${big.cols}x${big.rows})`);
-  const wide = w.posts.filter((m) => m.t === "hung").pop();
-  ok(wide.cols * wide.rows <= GROUND.garland.most && wide.cols > 4800 && wide.cols < 7200, `and its eave, on a dense display, on one of at most ${GROUND.garland.most} (${wide.cols}x${wide.rows})`);
+  const wide = w.posts.filter((m) => m.t === "hung").pop().bands[0];
+  ok(wide[0] * wide[1] <= GROUND.garland.most && wide[0] > 4800 && wide[0] < 7200, `and its eave, on a dense display, on one of at most ${GROUND.garland.most} (${wide[0]}x${wide[1]})`);
+  eq([w.on("yard").length, w.stats().yard], [0, null], "a page that never gave the yard a box never has one drawn");
+
+  const yd = workerWorld(), band = GROUND.yard.band;
+  yd.init({ list, w: 420, h: 760, dpr: 2, yard: 640, lit: true, still: true, hidden: false });
+  eq([yd.posts.map((m) => m.t), yd.puts.map((p) => p.on), yd.on("yard")[0].canvas, [...yd.posts[1].bands.map((b) => [...b])]], [["drawn", "hung"], ["ground", "eave", "yard"], [840, 2 * band], [[840, 2 * GROUND.garland.band], [840, 2 * band]]], "ON AN OPEN PAGE THE WORKER DRAWS THREE CANVASES: the ground, the eave and the yard under it, each band on the device's grid");
+  ok(same(yd.on("yard")[0].data, plantAll(420, 760, 2, 0, true, 640).px), "THE YARD IS THE LEAF'S BAND, EVERY PIXEL, with its sky taken from where the page says the canvas lies");
+  eq([...yd.stats().yard], [840, 2 * band, 640], "and the worker says where it hung it");
+  yd.send({ t: "scene", lit: true, still: false, hidden: false });
+  yd.advance(12000);
+  const lively = yd.puts.filter((p) => p.rect);
+  ok(lively.some((p) => p.on === "yard") && lively.some((p) => p.on === "eave") && lively.every((p) => p.on !== "ground"), "a running scene twinkles in both bands and never touches the ground");
+  const yardNow = yd.shown("yard"), yardWant = plantAll(420, 760, 2, yd.stats().time, false, 640).px;
+  let yardOff = 0, yardWorst = 0;
+  for (let i = 0; i < yardWant.length; i++) { if (yardNow.data[i] !== yardWant[i]) yardOff++; yardWorst = Math.max(yardWorst, Math.abs(yardNow.data[i] - yardWant[i])); }
+  ok(yardWorst <= 1 && yardOff < yardWant.length * 0.04, `after 12 s the yard is the leaf's band at that instant (${yardOff} of ${yardWant.length} values differ, by at most ${yardWorst})`);
+  const drawnYards = yd.on("yard").filter((p) => !p.rect).length;
+  yd.send({ t: "size", w: 420, h: 600, dpr: 2, yard: -1 });
+  eq([yd.stats().yard, yd.on("yard").filter((p) => !p.rect).length, [...yd.stats().eave]], [null, drawnYards, [840, 2 * GROUND.garland.band]], "a window too short for the yard takes it down: the eave is hung again and the yard is not drawn");
+  yd.send({ t: "size", w: 420, h: 760, dpr: 2, yard: 640 });
+  eq([...yd.stats().yard], [840, 2 * band, 640], "and a window tall enough again brings it back");
 
   const lone = workerWorld();
-  lone.send({ t: "init", canvas: lone.canvas, list, w: 420, h: 300, dpr: 1, lit: true, still: false, hidden: false });
+  lone.send({ t: "init", canvas: lone.canvas, list, w: 420, h: 300, dpr: 1, yard: -1, lit: true, still: false, hidden: false });
   eq([lone.posts.map((m) => m.t), lone.pending()], [["drawn"], 0], "a page with no eave canvas gets the ground and no garland, and nothing ticks");
   const bad = workerWorld();
   bad.init({ list: list.slice(0, 20), w: 420, h: 300 });
@@ -943,28 +1032,38 @@ function workerWorld(source = CLIENT, { imageData = true } = {}) {
 }
 
 {
-  const judge = (lib) => {
-    const { scene, px } = paintAll(480, 300, 480, 300, true, lib);
-    let off = 0, bias = 0;
-    for (let band = 0; band < 10; band++) {
-      const sum = [0, 0, 0];
-      let n = 0;
-      for (let j = band * 30; j < band * 30 + 30; j++) for (let i = 0; i < 480; i++, n++) {
-        const lin = O.radiance(scene, i, j, GROUND);
-        for (let c = 0; c < 3; c++) { const d = px[(j * 480 + i) * 4 + c] - 255 * O.encode(lin[c]); off = Math.max(off, Math.abs(d)); sum[c] += d; }
+  const judge = (lib, part = "all") => {
+    let off = 0, bias = 0, eave = 0, yard = 0;
+    if (part === "all" || part === "off" || part === "bias") {
+      const { scene, px } = paintAll(480, 300, 480, 300, true, lib);
+      for (let band = 0; band < 10; band++) {
+        const sum = [0, 0, 0];
+        let n = 0;
+        for (let j = band * 30; j < band * 30 + 30; j++) for (let i = 0; i < 480; i++, n++) {
+          const lin = O.radiance(scene, i, j, GROUND);
+          for (let c = 0; c < 3; c++) { const d = px[(j * 480 + i) * 4 + c] - 255 * O.encode(lin[c]); off = Math.max(off, Math.abs(d)); sum[c] += d; }
+        }
+        bias = Math.max(bias, ...sum.map((v) => Math.abs(v / n)));
       }
-      bias = Math.max(bias, ...sum.map((v) => Math.abs(v / n)));
     }
-    const hung = hangAll(480, 300, 2, 1.1, false, true, lib), near = nearOf(O.eaveScene(480, 300, hung.cols, hung.rows, GROUND));
-    let eave = 0;
-    for (const j of [2, 9, 15, 22, 28, 47]) for (let i = 0; i < hung.cols; i++) {
-      const lin = O.eaveRadiance(near(i), i, j, 1.1, false, GROUND);
-      for (let c = 0; c < 3; c++) eave = Math.max(eave, Math.abs(hung.px[(j * hung.cols + i) * 4 + c] - 255 * O.encode(lin[c])));
+    if (part === "all" || part === "eave") {
+      const hung = hangAll(480, 300, 2, 1.1, false, true, lib), near = nearOf(O.eaveScene(480, 300, hung.cols, hung.rows, GROUND));
+      for (const j of [2, 9, 15, 22, 28, 47]) for (let i = 0; i < hung.cols; i++) {
+        const lin = O.eaveRadiance(near(i), i, j, 1.1, false, GROUND);
+        for (let c = 0; c < 3; c++) eave = Math.max(eave, Math.abs(hung.px[(j * hung.cols + i) * 4 + c] - 255 * O.encode(lin[c])));
+      }
     }
-    return { off, bias, eave };
+    if (part === "all" || part === "yard") {
+      const planted = plantAll(480, 760, 2, 1.1, false, -1, true, lib), fair = O.yardScene(480, 760, planted.cols, planted.rows, GROUND), by = nearOf(fair), lift = Math.round(fair.from * fair.rows / fair.band);
+      for (const j of [30, 90, 140, 190, 215]) for (let i = 0; i < planted.cols; i += 2) {
+        const lin = O.eaveRadiance(by(i), i, j, 1.1, false, O.yardOf(GROUND));
+        for (let c = 0; c < 3; c++) yard = Math.max(yard, Math.abs(planted.px[(j * planted.cols + i) * 4 + c] - O.codeOf(lin[c], i, j + lift, c, TABLE, true)));
+      }
+    }
+    return { off, bias, eave, yard };
   };
   const true0 = judge(O);
-  ok(true0.off < 1 && true0.bias < 0.02 && true0.eave < 1, `the leaf passes its own judge: no pixel of the ground or of six rows of the eave a code value from the model, and no band of thirty rows whose mean strays more than 0.02 (${true0.off.toFixed(3)}, ${true0.bias.toFixed(4)}, ${true0.eave.toFixed(3)})`);
+  ok(true0.off < 1 && true0.bias < 0.02 && true0.eave < 1 && true0.yard <= 1, `the leaf passes its own judge: no pixel of the ground, of six rows of the eave or of five rows of the yard a code value from the model, and no band of thirty rows whose mean strays more than 0.02 (${true0.off.toFixed(3)}, ${true0.bias.toFixed(4)}, ${true0.eave.toFixed(3)}, ${true0.yard})`);
   const plants = [
     ["THE SAME FIELD COMPOSITED IN sRGB", [["          r += f * e.c[0];\n          gr += f * e.c[1];\n          b += f * e.c[2];", "          r = decode(encode(r) + encode(f * e.c[0]));\n          gr = decode(encode(gr) + encode(f * e.c[1]));\n          b = decode(encode(b) + encode(f * e.c[2]));"]], "off", 2],
     ["a pool that falls off as a plain inverse square", [["export const lamp = (q) => 1 / ((1 + q) * Math.sqrt(1 + q));", "export const lamp = (q) => 1 / (1 + q);"]], "off", 2],
@@ -979,11 +1078,15 @@ function workerWorld(source = CLIENT, { imageData = true } = {}) {
     ["snow that ignores the bulbs", [["r = snow[0] * f.sheen * mark[1] * lf * me.shine[0] / f.ambient;", "r = 0;"]], "eave", 2],
     ["a halo twice as wide", [["const v = bl.glow * (1 - d2 / far) * (1 - d2 / far) * lamp(d2 / halo), at = (j * across + i) * 3;", "const v = bl.glow * (1 - d2 / far) * (1 - d2 / far) * lamp(d2 / (4 * halo)), at = (j * across + i) * 3;"]], "eave", 2],
     ["a garland hung with another seed", [["const rnd = (k) => hash(g.seed + k);", "const rnd = (k) => hash(g.seed + 1 + k);"]], "eave", 2],
+    ["a bank that has lost its second swell", [["const under = y - it.y + it.a * Math.sin(x / it.l + it.p) + it.b * Math.sin(x / it.m + it.q), c = 0.5 + under * s;", "const under = y - it.y + it.a * Math.sin(x / it.l + it.p), c = 0.5 + under * s;"]], "yard", 2],
+    ["firs that stand in front of their bank", [["items.push({ kind: 3, z: 2, y: g.band - k.top,", "items.push({ kind: 3, z: -1, y: g.band - k.top,"]], "yard", 2],
+    ["a yard under the sky of the top of the window", [["const v = (from + (j + 0.5) * py) / h, a = ambient(v, field);", "const v = (j + 0.5) * py / h, a = ambient(v, field);"]], "yard", 2],
+    ["a yard that lights every fir", [["const star = n % y.each === (groups > 2 ? 1 : 0) % y.each ? stand.reduce((a, b) => (b.tall > a.tall ? b : a)) : null;", "const star = null;"], ["lit = stand.length > 0 && star !== null && star.id === id;", "lit = true;"]], "yard", 2],
   ];
   for (const [name, transforms, by, over] of plants) {
     const lib = await loadMutated("shared/flows-optics.js", transforms);
-    const got = judge(lib);
-    ok(got[by] > over, `PLANTED WRONG BUILD FAILS: ${name} ${by === "off" ? `leaves the field by ${got.off.toFixed(1)} code values` : by === "eave" ? `leaves the eave's model by ${got.eave.toFixed(1)} code values` : `shifts the mean of a band of rows by ${got.bias.toFixed(3)} of a code value`}`);
+    const got = judge(lib, by);
+    ok(got[by] > over, `PLANTED WRONG BUILD FAILS: ${name} ${by === "off" ? `leaves the field by ${got.off.toFixed(1)} code values` : by === "eave" ? `leaves the eave's model by ${got.eave.toFixed(1)} code values` : by === "yard" ? `leaves the yard's model by ${got.yard} code values` : `shifts the mean of a band of rows by ${got.bias.toFixed(3)} of a code value`}`);
   }
 }
 

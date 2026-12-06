@@ -935,6 +935,8 @@ export const lensSheet = (filters) => `<svg xmlns="http://www.w3.org/2000/svg" w
 export const GLASS_GROUND = "--gl-ground";
 export const GLASS_FIELD = "--gl-field";
 export const GLASS_EAVE = "--gl-eave";
+export const GLASS_YARD = "--gl-yard";
+export const GLASS_ROOM = "--gl-room";
 export const GLASS_RISE = "--gl-rise";
 export const GLASS_DESIGN = "assets/css/flows-d2.css";
 
@@ -995,7 +997,7 @@ export function poolCss(field = FIELD) {
 }
 
 export const GLASS_CLIENT = "assets/js/flows-glass.js";
-export const GLASS_MIRROR = Object.freeze(["decode", "encode", "linear", "hash", "lamp", "threshold", "encodeTable", "codeOf", "ambient", "twinkle", "fieldOf", "gridOf", "layout", "painter", "eaveGrid", "eaveScene", "cover", "eavePainter"]);
+export const GLASS_MIRROR = Object.freeze(["decode", "encode", "linear", "hash", "lamp", "threshold", "encodeTable", "codeOf", "ambient", "twinkle", "fieldOf", "gridOf", "layout", "painter", "eaveGrid", "lookOf", "sprig", "hung", "eaveScene", "yardOf", "yardScene", "cover", "eavePainter"]);
 export const GLASS_CLIENT_OPEN = '(() => {\n  "use strict";\n';
 export const GLASS_CLIENT_ROLES = '  if (typeof document === "undefined") {\n';
 
@@ -1074,6 +1076,8 @@ export function buildOptics({ root = ROOT, field = FIELD, lighting = LIGHTING } 
     decl(GLASS_GROUND, groundCss(field)),
     decl(GLASS_FIELD, fieldCss(field)),
     decl(GLASS_EAVE, field.garland.band + "px"),
+    decl(GLASS_YARD, field.yard.band + "px"),
+    decl(GLASS_ROOM, field.yard.room + "px"),
     decl(GLASS_RISE, field.garland.rise + "s"),
     point("--mat-blur-thick", "var(--gl-frost-float)"),
     point("--glass-lens", "var(--gl-frost-knob)"),

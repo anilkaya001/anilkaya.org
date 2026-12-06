@@ -243,6 +243,11 @@ export const FIELD = Object.freeze({
     bulb: Object.freeze({ pitch: 46, drop: 6, sway: 2.5, size: 3.2, edge: 0.8, floor: 12, glow: 0.2, halo: 8, power: 0.6, every: 3, cast: 7.5, near: 6, fill: 0.8, hot: 0.75, front: 0.86 }),
     palette: Object.freeze([Object.freeze([255, 206, 140]), Object.freeze([255, 84, 70]), Object.freeze([255, 190, 96]), Object.freeze([84, 222, 128]), Object.freeze([255, 226, 180]), Object.freeze([104, 170, 255])]),
   }),
+  yard: Object.freeze({
+    band: 120, room: 12, reach: 18, seed: 2412, every: 300, least: 2, more: 3.4, apart: 34, low: 46, high: 56, near: 0.6, far: 0.5,
+    mound: 0.42, frost: 0.45, size: 1.7, glow: 0.16, halo: 6, cast: 2.2, close: 5, lights: 0.36, each: 2, crown: 0.1, skirt: 0.66,
+    bank: Object.freeze({ top: 22, a: 7, l: 210, p: 1, b: 3.5, m: 71, q: 2.2, fall: 16 }),
+  }),
 });
 
 export const LIGHTING = Object.freeze({ zenith: Math.PI / 3, size: 46 * Math.PI / 180, gain: 10, fill: 0.35 });
@@ -288,7 +293,7 @@ export function leading(d, e, slab, scene) {
 export const FIELD_LIST = 2;
 
 export function fieldList(field = FIELD) {
-  const s = field.stars, g = field.garland, f = g.fir, b = g.bulb;
+  const s = field.stars, g = field.garland, f = g.fir, b = g.bulb, y = field.yard, k = y.bank;
   return [
     FIELD_LIST, field.base.length, ...field.base.flatMap((p) => [p.at, ...p.rgb]),
     field.emitters.length, ...field.emitters.flatMap((e) => [e.x, e.y, e.rx, e.ry, ...e.rgb, e.power]),
@@ -299,6 +304,8 @@ export function fieldList(field = FIELD) {
     f.greens.length, ...f.greens.flat(),
     b.pitch, b.drop, b.sway, b.size, b.edge, b.floor, b.glow, b.halo, b.power, b.every, b.cast, b.near, b.fill, b.hot, b.front,
     g.palette.length, ...g.palette.flat(),
+    y.band, y.room, y.reach, y.seed, y.every, y.least, y.more, y.apart, y.low, y.high, y.near, y.far, y.mound, y.frost, y.size, y.glow, y.halo, y.cast, y.close, y.lights, y.each, y.crown, y.skirt,
+    k.top, k.a, k.l, k.p, k.b, k.m, k.q, k.fall,
   ];
 }
 
@@ -317,10 +324,13 @@ export function fieldOf(list) {
   for (let n = take(1)[0]; n > 0; n--) greens.push(take(3));
   const [pitch, drop, sway, size, edge, line, glow, halo, power, every, cast, near, fill, hot, front] = take(15);
   for (let n = take(1)[0]; n > 0; n--) palette.push(take(3));
+  const [span2, room, far2, sown2, every2, least, more, apart, lowest, highest, nearer, farther, heap, hoar, small, shine, ring, thrown, close, lights, each, crown, skirt] = take(23);
+  const [crest, a, l, p, b2, m, q, fall] = take(8);
   if (at !== list.length || base.length < 2 || !palette.length || !greens.length) return null;
+  const yard = { band: span2, room, reach: far2, seed: sown2, every: every2, least, more, apart, low: lowest, high: highest, near: nearer, far: farther, mound: heap, frost: hoar, size: small, glow: shine, halo: ring, cast: thrown, close, lights, each, crown, skirt, bank: { top: crest, a, l, p, b: b2, m, q, fall } };
   const fir = { body, fringe, step, short, long, half, taper, low: floor, over, ambient, cool, frost, rime, mound, sheen, bark, snow, greens };
   const bulb = { pitch, drop, sway, size, edge, floor: line, glow, halo, power, every, cast, near, fill, hot, front };
-  return { base, emitters, flux, height, limit, stars, garland: { band, most: crowd, reach, depth, slow, fast, dip, jitter, seed: sown, rise, span, top, sag, deep, droop, fir, bulb, palette } };
+  return { base, emitters, flux, height, limit, stars, garland: { band, most: crowd, reach, depth, slow, fast, dip, jitter, seed: sown, rise, span, top, sag, deep, droop, fir, bulb, palette }, yard };
 }
 
 export const hash = (i) => {
@@ -453,42 +463,48 @@ export function eaveGrid(w, dpr, field) {
   return { cols, rows: Math.max(1, Math.min(Math.round(g.band * k), Math.floor(g.most / cols))) };
 }
 
+export const lookOf = (f) => ({ f, greens: f.greens.map(linear), bark: linear(f.bark), snow: linear(f.snow) });
+
+export function sprig(items, look, rnd, bx, by, ang, reach, z, k) {
+  const { f, greens, bark, snow } = look;
+    const dx = Math.cos(ang), dy = Math.sin(ang), bend = (0.01 + 0.018 * rnd(k + 7)) * Math.abs(dx);
+  let long = reach;
+  if (by + dy * long + bend * long * long > f.low) long = Math.max(0, bend > 1e-9 ? (Math.sqrt(dy * dy + 4 * bend * (f.low - by)) - dy) / (2 * bend) : (f.low - by) / dy);
+  const at = (t) => [bx + dx * long * t, by + dy * long * t + bend * long * long * t * t];
+  const tone = 0.55 + 0.8 * z, count = Math.max(2, Math.floor(long / f.step)), end = at(1);
+  items.push({ kind: 0, z: z - 0.0005, x0: bx, y0: by, x1: end[0], y1: end[1], half: 0.45, taper: 0, rgb: bark, tip: bark });
+  for (let n = 1; n <= count; n++) {
+    const t = n / count, p = at(t), q = at(Math.min(1, t + 0.02)), along = n === count ? ang : Math.atan2(q[1] - p[1], q[0] - p[0]);
+    for (let side = n === count ? 0 : -1; side <= 1; side += 2) {
+      const kk = k + n * 31 + (side > 0 ? 7 : 0);
+      if (rnd(kk + 100) < 0.06) continue;
+      const a = along + side * (0.5 + 0.4 * rnd(kk + 101)), size = (f.short + f.long * rnd(kk + 102)) * (1 - 0.4 * t * t);
+      const x1 = p[0] + Math.cos(a) * size, y1 = p[1] + Math.sin(a) * size;
+      if (y1 > f.low + f.over) continue;
+      const shade = tone * (0.8 + 0.4 * rnd(kk + 103)) * (t > 0.7 ? 1.2 : 1), green = greens[Math.min(greens.length - 1, Math.floor(rnd(kk + 104) * greens.length))];
+      const rime = rnd(kk + 105) < f.frost + 0.4 * Math.max(0, -Math.sin(a)) ? (0.25 + 0.55 * rnd(kk + 107)) * (0.5 + 0.5 * z) : 0;
+      const rgb = [green[0] * shade, green[1] * shade, green[2] * shade];
+      items.push({ kind: 0, z: z + 0.0001 * n, x0: p[0], y0: p[1], x1, y1, half: f.half * (0.8 + 0.4 * rnd(kk + 106)), taper: f.taper, rgb, tip: [rgb[0] + (snow[0] * f.rime - rgb[0]) * rime, rgb[1] + (snow[1] * f.rime - rgb[1]) * rime, rgb[2] + (snow[2] * f.rime - rgb[2]) * rime] });
+    }
+  }
+  if (z > 0.45 && rnd(k + 8) < f.mound && Math.abs(dx) > 0.55) {
+    const from = 0.15 + 0.2 * rnd(k + 9), to = from + 0.35 + 0.35 * rnd(k + 10);
+    for (let m = 0; m <= 7; m++) {
+      const p = at(Math.min(1, from + (to - from) * m / 7)), bell = Math.sin(Math.PI * m / 7);
+      items.push({ kind: 1, z: z + 0.02, x: p[0] + (rnd(k + 40 + m) - 0.5) * 1.2, y: p[1] - 0.7 - 0.5 * bell - 0.5 * rnd(k + 50 + m), r: 0.7 + (0.7 + 0.7 * rnd(k + 60 + m)) * bell });
+    }
+  }
+  return at;
+}
+
 export function eaveScene(w, h, cols, rows, field) {
-  const g = field.garland, f = g.fir, bl = g.bulb, items = [], bulbs = [], stars = [], edge = 0.5 * w / cols;
+  const g = field.garland, f = g.fir, bl = g.bulb, items = [], bulbs = [];
   const spans = Math.max(1, Math.round(w / g.span)), len = w / spans, sag = Math.min(g.deep, len * g.sag), top = Math.cosh(g.droop);
   const dip = (q) => sag * (top - Math.cosh(g.droop * (2 * q - 1))) / (top - 1);
   const line = (x) => g.top + dip(x / len - Math.floor(x / len));
   const rnd = (k) => hash(g.seed + k);
-  const greens = f.greens.map(linear), bark = linear(f.bark), snow = linear(f.snow);
-  const twig = (bx, by, ang, reach, z, k) => {
-    const dx = Math.cos(ang), dy = Math.sin(ang), bend = (0.01 + 0.018 * rnd(k + 7)) * Math.abs(dx);
-    let long = reach;
-    if (by + dy * long + bend * long * long > f.low) long = Math.max(0, bend > 1e-9 ? (Math.sqrt(dy * dy + 4 * bend * (f.low - by)) - dy) / (2 * bend) : (f.low - by) / dy);
-    const at = (t) => [bx + dx * long * t, by + dy * long * t + bend * long * long * t * t];
-    const tone = 0.55 + 0.8 * z, count = Math.max(2, Math.floor(long / f.step)), end = at(1);
-    items.push({ kind: 0, z: z - 0.0005, x0: bx, y0: by, x1: end[0], y1: end[1], half: 0.45, taper: 0, rgb: bark, tip: bark });
-    for (let n = 1; n <= count; n++) {
-      const t = n / count, p = at(t), q = at(Math.min(1, t + 0.02)), along = n === count ? ang : Math.atan2(q[1] - p[1], q[0] - p[0]);
-      for (let side = n === count ? 0 : -1; side <= 1; side += 2) {
-        const kk = k + n * 31 + (side > 0 ? 7 : 0);
-        if (rnd(kk + 100) < 0.06) continue;
-        const a = along + side * (0.5 + 0.4 * rnd(kk + 101)), size = (f.short + f.long * rnd(kk + 102)) * (1 - 0.4 * t * t);
-        const x1 = p[0] + Math.cos(a) * size, y1 = p[1] + Math.sin(a) * size;
-        if (y1 > f.low + f.over) continue;
-        const shade = tone * (0.8 + 0.4 * rnd(kk + 103)) * (t > 0.7 ? 1.2 : 1), green = greens[Math.min(greens.length - 1, Math.floor(rnd(kk + 104) * greens.length))];
-        const rime = rnd(kk + 105) < f.frost + 0.4 * Math.max(0, -Math.sin(a)) ? (0.25 + 0.55 * rnd(kk + 107)) * (0.5 + 0.5 * z) : 0;
-        const rgb = [green[0] * shade, green[1] * shade, green[2] * shade];
-        items.push({ kind: 0, z: z + 0.0001 * n, x0: p[0], y0: p[1], x1, y1, half: f.half * (0.8 + 0.4 * rnd(kk + 106)), taper: f.taper, rgb, tip: [rgb[0] + (snow[0] * f.rime - rgb[0]) * rime, rgb[1] + (snow[1] * f.rime - rgb[1]) * rime, rgb[2] + (snow[2] * f.rime - rgb[2]) * rime] });
-      }
-    }
-    if (z > 0.45 && rnd(k + 8) < f.mound && Math.abs(dx) > 0.55) {
-      const from = 0.15 + 0.2 * rnd(k + 9), to = from + 0.35 + 0.35 * rnd(k + 10);
-      for (let m = 0; m <= 7; m++) {
-        const p = at(Math.min(1, from + (to - from) * m / 7)), bell = Math.sin(Math.PI * m / 7);
-        items.push({ kind: 1, z: z + 0.02, x: p[0] + (rnd(k + 40 + m) - 0.5) * 1.2, y: p[1] - 0.7 - 0.5 * bell - 0.5 * rnd(k + 50 + m), r: 0.7 + (0.7 + 0.7 * rnd(k + 60 + m)) * bell });
-      }
-    }
-  };
+  const look = lookOf(f);
+  const twig = (bx, by, ang, reach, z, k) => sprig(items, look, rnd, bx, by, ang, reach, z, k);
   let id = 0;
   for (let x = -30; x < w + 30; x += f.body, id++) {
     const k = id * 17, bx = x + (rnd(k) - 0.5) * 3, by = line(bx) + (rnd(k + 1) - 0.5) * 5, lean = 0.1 + rnd(k + 4) * 0.55, tan = Math.atan(line(bx + 0.5) - line(bx - 0.5));
@@ -519,10 +535,17 @@ export function eaveScene(w, h, cols, rows, field) {
     bulbs.push(bulb);
     items.push(bulb);
   }
+  return hung(w, h, cols, rows, 0, g.band, items, bulbs, field);
+}
+
+export function hung(w, h, cols, rows, from, band, items, bulbs, field) {
+  const edge = 0.5 * w / cols, stars = [];
   for (const it of items) {
     if (it.kind === 0) {
       const pad = it.half + edge;
       it.bx0 = Math.min(it.x0, it.x1) - pad; it.bx1 = Math.max(it.x0, it.x1) + pad; it.by0 = Math.min(it.y0, it.y1) - pad; it.by1 = Math.max(it.y0, it.y1) + pad;
+    } else if (it.kind === 3) {
+      it.bx0 = -1e9; it.bx1 = 1e9; it.by0 = it.y - Math.abs(it.a) - Math.abs(it.b) - edge - 1; it.by1 = band + 1;
     } else {
       const pad = it.kind === 1 ? it.r + 0.56 : it.r + it.edge;
       it.bx0 = it.x - pad; it.bx1 = it.x + pad; it.by0 = it.y - pad; it.by1 = it.y + pad;
@@ -530,8 +553,50 @@ export function eaveScene(w, h, cols, rows, field) {
   }
   items.sort((a, b) => a.z - b.z);
   const grid = gridOf(w, h, field), sown = layout(grid.cols, grid.rows, w, h, field).stars, wide = w / grid.cols, tall = h / grid.rows;
-  for (const s of sown) if ((s.y - 1) * tall < g.band) stars.push({ x: (s.x + 0.5) * wide, y: (s.y + 0.5) * tall, rx: 1.5 * wide, ry: 1.5 * tall, rgb: s.rgb });
-  return { w, h, cols, rows, band: g.band, wide, tall, items, bulbs, stars };
+  for (const s of sown) if ((s.y + 2) * tall > from && (s.y - 1) * tall < from + band) stars.push({ x: (s.x + 0.5) * wide, y: (s.y + 0.5) * tall - from, rx: 1.5 * wide, ry: 1.5 * tall, rgb: s.rgb });
+  return { w, h, cols, rows, from, band, wide, tall, items, bulbs, stars };
+}
+
+export function yardOf(field) {
+  const g = field.garland, y = field.yard;
+  return { ...field, garland: { ...g, band: y.band, reach: y.reach, seed: y.seed, fir: { ...g.fir, low: y.band, over: y.band, mound: y.mound, frost: y.frost }, bulb: { ...g.bulb, size: y.size, glow: y.glow, halo: y.halo, cast: y.cast, near: y.close } } };
+}
+
+export function yardScene(w, h, cols, rows, field, from = -1) {
+  const own = yardOf(field), g = own.garland, bl = g.bulb, y = field.yard, k = y.bank, items = [], bulbs = [], look = lookOf(g.fir);
+  const rnd = (n) => hash(g.seed + n);
+  const crest = (x) => k.top - k.a * Math.sin(x / k.l + k.p) - k.b * Math.sin(x / k.m + k.q);
+  const groups = Math.max(1, Math.round(w / y.every));
+  for (let n = 0, id = 0; n < groups; n++) {
+    const mid = (n + 0.5 + (rnd(600 + n) - 0.5) * 0.5) * w / groups, count = y.least + Math.floor(rnd(610 + n) * y.more), stand = [];
+    for (let m = 0; m < count; m++, id++) {
+      const depth = 0.2 + 0.75 * rnd(900 + id * 3), x = mid + (m - (count - 1) / 2) * (y.apart + 26 * rnd(903 + id * 3)) + (rnd(904 + id * 3) - 0.5) * 18, base = g.band - crest(x) + 4 + 5 * (1 - depth);
+      stand.push({ id, depth, x, base, tall: Math.min(base - 8, (y.low + y.high * rnd(901 + id * 3)) * (y.near + y.far * depth)) });
+    }
+    const star = n % y.each === (groups > 2 ? 1 : 0) % y.each ? stand.reduce((a, b) => (b.tall > a.tall ? b : a)) : null;
+    for (const { id, depth, x, base, tall } of stand) {
+      const top = base - tall, k0 = 5000 + id * 5000, lit = stand.length > 0 && star !== null && star.id === id;
+      items.push({ kind: 0, z: depth - 0.002, x0: x, y0: base + 2, x1: x, y1: top + 3, half: 0.9, taper: 0.6, rgb: look.bark, tip: look.bark });
+      for (let at = top + 1.5, row = 0; at < base - tall * 0.1; at += 2.3 + 0.9 * rnd(k0 + row * 3), row++) {
+        const part = (at - top) / tall, kk = k0 + 20 + row * 97;
+        for (let side = -1; side <= 1; side += 2) {
+          const droop = 0.3 + 0.35 * part + 0.2 * rnd(kk + side + 3), long = (2.5 + part * tall * 0.4) * (0.75 + 0.5 * rnd(kk + side + 5));
+          sprig(items, look, rnd, x + side * 0.5, at, side > 0 ? droop : Math.PI - droop, long, depth + 0.0008 * (row % 7) + 0.002 * rnd(kk + side + 9), kk + (side > 0 ? 0 : 53));
+          if (!lit || part < y.crown || part > y.skirt || rnd(kk + side + 11) >= y.lights) continue;
+          const tone = linear(g.palette[(row + (side > 0 ? 1 : 3)) % g.palette.length]), reach = long * (0.45 + 0.4 * rnd(kk + side + 13));
+          const bulb = {
+            kind: 2, z: depth + 0.05, x: x + side * reach * Math.cos(droop), y: at + reach * Math.sin(droop) + 1.5, r: bl.size * (1 - g.jitter + 2 * g.jitter * rnd(kk + side + 17)), edge: bl.edge, n: bulbs.length,
+            rgb: [bl.power * tone[0], bl.power * tone[1], bl.power * tone[2]], shine: [bl.cast * tone[0], bl.cast * tone[1], bl.cast * tone[2]], disc: [bl.fill * tone[0], bl.fill * tone[1], bl.fill * tone[2]],
+            rate: bulbs.length % bl.every === 0 ? g.slow + (g.fast - g.slow) * rnd(kk + side + 19) : 0, phase: rnd(kk + side + 21),
+          };
+          bulbs.push(bulb);
+          items.push(bulb);
+        }
+      }
+    }
+  }
+  items.push({ kind: 3, z: 2, y: g.band - k.top, a: -k.a, l: k.l, p: k.p, b: -k.b, m: k.m, q: k.q, fall: k.fall });
+  return hung(w, h, cols, rows, from >= 0 ? from : h - g.band, g.band, items, bulbs, own);
 }
 
 export function cover(it, x, y, s, out) {
@@ -548,14 +613,19 @@ export function cover(it, x, y, s, out) {
     out[1] = 0.78 + 0.22 * (up < -1 ? -1 : up > 1 ? 1 : up);
     return c <= 0 ? 0 : c >= 0.92 ? 0.92 : c;
   }
+  if (it.kind === 3) {
+    const under = y - it.y + it.a * Math.sin(x / it.l + it.p) + it.b * Math.sin(x / it.m + it.q), c = 0.5 + under * s;
+    out[1] = 0.74 + 0.26 * Math.exp(-Math.max(0, under) / it.fall);
+    return c <= 0 ? 0 : c >= 1 ? 1 : c;
+  }
   const d = Math.sqrt((x - it.x) * (x - it.x) + (y - it.y) * (y - it.y)), hot = 1 - d / it.r;
   out[1] = hot > 0 ? hot * hot : 0;
   return d <= it.r - it.edge ? 1 : d >= it.r + it.edge ? 0 : 0.5 - 0.5 * Math.sin(1.5707963267948966 * (d - it.r) / it.edge);
 }
 
 export function eavePainter(scene, field) {
-  const { w, h, cols, rows, band, wide, tall, items, bulbs, stars } = scene, g = field.garland, f = g.fir, bl = g.bulb;
-  const table = encodeTable(), px = w / cols, py = band / rows, s = cols / w, far = g.reach * g.reach, near = bl.near * bl.near, halo = bl.halo * bl.halo, snow = linear(f.snow), mark = [0, 0];
+  const { w, h, cols, rows, from, band, wide, tall, items, bulbs, stars } = scene, g = field.garland, f = g.fir, bl = g.bulb;
+  const table = encodeTable(), px = w / cols, py = band / rows, s = cols / w, far = g.reach * g.reach, near = bl.near * bl.near, halo = bl.halo * bl.halo, snow = linear(f.snow), mark = [0, 0], lift = Math.round(from * rows / band);
   const base = new Float32Array(cols * rows * 3), work = new Float32Array(cols * rows * 3);
   const lay = (me, buf, x0, y0, across, down) => {
     const left = x0 * px, right = (x0 + across) * px;
@@ -573,7 +643,7 @@ export function eavePainter(scene, field) {
             r = (it.rgb[0] + (it.tip[0] - it.rgb[0]) * mark[1]) * f.ambient * f.cool[0];
             gr = (it.rgb[1] + (it.tip[1] - it.rgb[1]) * mark[1]) * f.ambient * f.cool[1];
             b = (it.rgb[2] + (it.tip[2] - it.rgb[2]) * mark[1]) * f.ambient * f.cool[2];
-          } else if (it.kind === 1) {
+          } else if (it.kind !== 2) {
             r = snow[0] * f.sheen * mark[1] * f.cool[0];
             gr = snow[1] * f.sheen * mark[1] * f.cool[1];
             b = snow[2] * f.sheen * mark[1] * f.cool[2];
@@ -605,7 +675,7 @@ export function eavePainter(scene, field) {
   };
   const hh = field.height * field.height, pools = field.emitters.map((e) => ({ x: e.x, y: e.y, rx: e.rx, ry: e.ry, k: field.flux * e.power, c: [decode(e.rgb[0] / 255), decode(e.rgb[1] / 255), decode(e.rgb[2] / 255)] }));
   for (let j = 0; j < rows; j++) {
-    const v = (j + 0.5) * py / h, a = ambient(v, field);
+    const v = (from + (j + 0.5) * py) / h, a = ambient(v, field);
     for (let i = 0; i < cols; i++) {
       const u = (i + 0.5) / cols, at = (j * cols + i) * 3;
       let r = a[0], gr = a[1], b = a[2];
@@ -651,9 +721,9 @@ export function eavePainter(scene, field) {
   const seal = (pixels, x0, y0, x1, y1, dither) => {
     for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
       const at = (j * cols + i) * 3, to = (j * cols + i) * 4;
-      pixels[to] = codeOf(work[at], i, j, 0, table, dither);
-      pixels[to + 1] = codeOf(work[at + 1], i, j, 1, table, dither);
-      pixels[to + 2] = codeOf(work[at + 2], i, j, 2, table, dither);
+      pixels[to] = codeOf(work[at], i, j + lift, 0, table, dither);
+      pixels[to + 1] = codeOf(work[at + 1], i, j + lift, 1, table, dither);
+      pixels[to + 2] = codeOf(work[at + 2], i, j + lift, 2, table, dither);
       pixels[to + 3] = 255;
     }
   };
@@ -685,9 +755,9 @@ export function eavePainter(scene, field) {
 }
 
 export function eaveRadiance(scene, i, j, t = 0, full = false, field = FIELD) {
-  const { w, h, cols, rows, band, wide, tall, items, bulbs, stars } = scene, g = field.garland, f = g.fir, bl = g.bulb;
+  const { w, h, cols, rows, from, band, wide, tall, items, bulbs, stars } = scene, g = field.garland, f = g.fir, bl = g.bulb;
   const x = (i + 0.5) * w / cols, y = (j + 0.5) * band / rows, s = cols / w, far = g.reach * g.reach, snow = linear(f.snow), mark = [0, 0];
-  const out = sky((i + 0.5) / cols, y / h, field);
+  const out = sky((i + 0.5) / cols, (from + y) / h, field);
   for (const st of stars) {
     if (Math.abs(x - st.x) > st.rx || Math.abs(y - st.y) > st.ry) continue;
     const dx = (x - st.x) / wide, dy = (y - st.y) / tall, k = Math.exp(-(dx * dx + dy * dy) / (2 * field.stars.sigma * field.stars.sigma));
@@ -705,7 +775,7 @@ export function eaveRadiance(scene, i, j, t = 0, full = false, field = FIELD) {
     const c = cover(it, x, y, s, mark);
     if (c <= 0) continue;
     for (let k = 0; k < 3; k++) {
-      const tone = it.kind === 0 ? (it.rgb[k] + (it.tip[k] - it.rgb[k]) * mark[1]) * light[k] : it.kind === 1 ? snow[k] * f.sheen * mark[1] * light[k] / f.ambient : (it.disc[k] + (1 - it.disc[k]) * bl.hot * mark[1]) * lit[it.n];
+      const tone = it.kind === 0 ? (it.rgb[k] + (it.tip[k] - it.rgb[k]) * mark[1]) * light[k] : it.kind === 2 ? (it.disc[k] + (1 - it.disc[k]) * bl.hot * mark[1]) * lit[it.n] : snow[k] * f.sheen * mark[1] * light[k] / f.ambient;
       out[k] += (tone - out[k]) * c;
     }
   }

@@ -73,7 +73,7 @@ const answer = (page, detail, reply) => page.evaluate(({ detail, reply }) => new
 }), { detail, reply });
 const stats = (page) => answer(page, { t: "stats" }, "ground:stats");
 const freeze = (page, at, { lit = false, full = false } = {}) => answer(page, { t: "freeze", at, lit, full }, lit ? "ground:hung" : "ground:drawn");
-const lone = (page) => page.addStyleTag({ content: "body > :not(#fxGround):not(#fxEave) { visibility: hidden !important; } body > .fx-cap, body > .fx-snow { display: none !important; }" });
+const lone = (page) => page.addStyleTag({ content: "body > :not(#fxGround):not(#fxEave):not(#fxYard) { visibility: hidden !important; } body > .fx-cap, body > .fx-snow { display: none !important; }" });
 const hung = (page) => page.waitForFunction(() => document.body.dataset.snow === "on" && document.body.dataset.eave === "on", null, { timeout: 15000 });
 const still = (page) => page.evaluate(() => document.getElementById("fxSnow").dispatchEvent(new CustomEvent("snow:ask", { detail: { t: "freeze", fill: 0.5 } })));
 const paint = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -95,11 +95,30 @@ function leafEave(w, h, dpr, t, full, field = FIELD) {
   return { scene, px, cols, rows };
 }
 
-function lidded(frame, eave) {
+function leafYard(w, h, dpr, t, full, from = -1, field = FIELD) {
+  const own = O.yardOf(field), { cols, rows } = O.eaveGrid(w, dpr, own), scene = O.yardScene(w, h, cols, rows, field, from), px = new Uint8ClampedArray(cols * rows * 4);
+  O.eavePainter(scene, own).frame(px, t, full, true);
+  return { scene, px, cols, rows };
+}
+
+function lidded(frame, eave, yard = null) {
   assert.equal(eave.cols, frame.cols, "the band is as wide as the frame at one canvas pixel a CSS pixel");
   const px = frame.px.slice();
   px.set(eave.px.subarray(0, Math.min(eave.rows, frame.rows) * frame.cols * 4));
-  return { ...frame, px, eave };
+  if (yard) px.set(yard.px, (frame.rows - yard.rows) * frame.cols * 4);
+  return { ...frame, px, eave, yard };
+}
+
+function foot(image, yard) {
+  let differ = 0, worst = 0;
+  if (image.width !== yard.cols || image.height < yard.rows) return { differ: -1, worst: 255, of: yard.cols * yard.rows * 3 };
+  const from = (image.height - yard.rows) * image.width;
+  for (let i = 0; i < yard.cols * yard.rows; i++) for (let c = 0; c < 3; c++) {
+    const d = Math.abs(image.rgba[(from + i) * 4 + c] - yard.px[i * 4 + c]);
+    if (d) differ++;
+    if (d > worst) worst = d;
+  }
+  return { differ, worst, of: yard.cols * yard.rows * 3 };
 }
 
 function top(image, eave) {
@@ -177,6 +196,8 @@ try {
     eq([html.split('<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="').length, html.split('<canvas class="fx-eave" id="fxEave" aria-hidden="true"></canvas>').length, html.split(`<script src="${CLIENT}?v=`).length], [2, 2, 2], "the design shell adds one ground canvas, one eave canvas and one deferred client");
     ok(/<body class="flows-body[^>]*>\n<canvas class="fx-ground" id="fxGround"[^>]*><\/canvas>\n<canvas class="fx-eave" id="fxEave"/.test(html), "the two canvases are the first children of the body, the ground first");
     ok(/<script src="\/assets\/js\/flows-glass\.js\?v=\d+" defer><\/script>\n<\/body>/.test(html), "and the client is the last, deferred");
+    eq([html.split('\n<canvas class="fx-yard" id="fxYard" aria-hidden="true" hidden></canvas>\n').length, /<canvas class="fx-eave" id="fxEave" aria-hidden="true"><\/canvas>\n<canvas class="fx-yard" id="fxYard"/.test(html)], [2, true], "AN OPEN PAGE, the sign-in page here, gets a third canvas after the eave's: the yard");
+    eq([dress(HOME()).includes("fxYard"), dress(BOARD()).includes("fxYard"), dress(String(PAGES.aboutPage())).includes("fxYard"), dress(String(PAGES.notFoundPage())).split("fxYard").length, dress(String(PAGES.loginPage({ error: "No." }))).split("fxYard").length], [false, false, false, 2, 2], "a page whose panes cover the ground, or whose text scrolls over it, gets none; the not-found page and a refused sign-in do");
     const snowy = dress(bare, true);
     ok(/<body class="flows-body[^>]*>\n<canvas class="fx-snow" id="fxSnow"[^>]*><\/canvas>\n<canvas class="fx-ground" id="fxGround"/.test(snowy) && /flows-glass\.js\?v=\d+" defer><\/script>\n<script src="\/assets\/js\/flows-snow\.js\?v=\d+" defer><\/script>\n<\/body>/.test(snowy), "the winter scene's canvas and boot still come first and last");
     const w = await open(browser, html, "/flows/login/");
@@ -186,11 +207,13 @@ try {
     });
     eq([c.position, c.z, c.events, c.opacity, c.box, c.hit, c.before], ["fixed", "-2", "none", "1", [0, 0, 1440, 820], false, "-3"], "the canvas is fixed behind the page, over the first paint, takes no pointer and covers the viewport");
     eq(c.eave, ["fixed", "-1", "none", "0", [0, 0, 1440, FIELD.garland.band], false, ""], `the eave's canvas is fixed over the top ${FIELD.garland.band} px of the ground, still behind the page, takes no pointer, and is not shown without the winter scene`);
+    const yd = await w.page.evaluate(() => { const el = document.getElementById("fxYard"), s = getComputedStyle(el), r = el.getBoundingClientRect(); return [s.position, s.zIndex, s.pointerEvents, s.opacity, [r.left, r.top, r.width, r.height], document.elementFromPoint(700, 800) === el, el.hidden]; });
+    eq(yd, ["fixed", "-1", "none", "0", [0, 820 - FIELD.yard.band, 1440, FIELD.yard.band], false, false], `and the yard's over the bottom ${FIELD.yard.band} px, the same way: the client has found room for it under the card and taken its hidden attribute away`);
     eq([c.sw, c.sh], [1440, 820], "and the document is no larger with it");
     eq(c.src, c.script, "the worker is started from the same versioned file the page loaded");
     eq(w.asked.filter((a) => a === CLIENT).length, 2, "the client is asked for twice: once as the page's script and once as its worker");
     const s = await stats(w.page);
-    eq([s.cols, s.rows, s.lit, s.running, s.eave, s.hangs], [1440, 820, false, false, null, 0], "one canvas pixel a CSS pixel; without the winter scene no garland is built, no bulb is lit and nothing ticks");
+    eq([s.cols, s.rows, s.lit, s.running, s.eave, s.yard, s.hangs], [1440, 820, false, false, null, null, 0], "one canvas pixel a CSS pixel; without the winter scene no garland and no yard are built, no bulb is lit and nothing ticks");
     eq(w.errors, [], "no page error");
     const root = await w.page.evaluate(() => { const s = getComputedStyle(document.documentElement); return ["--aur-1", "--aur-2", "--aur-3"].map((n) => s.getPropertyValue(n).trim()); });
     eq(root, O.FIELD.emitters.map((e) => `rgba(${e.rgb.join(", ")}, ${e.power})`), "THE ORB'S ENVIRONMENT TOKENS ARE THE FIELD'S EMITTERS on a designed page");
@@ -214,7 +237,8 @@ try {
       const w = await open(browser, dress(LOGIN(), true), "/flows/login/", { viewport, dsf });
       await hung(w.page);
       let s = await stats(w.page);
-      eq([s.lit, s.running, [...s.eave], s.hangs], [true, true, [viewport.width * dsf, FIELD.garland.band * dsf], 1], `${viewport.width} px at ${dsf}: WITH THE WINTER SCENE ON THE GARLAND IS HUNG, on the device's own grid, and the worker ticks`);
+      eq([s.lit, s.running, [...s.eave], [...s.yard], s.hangs], [true, true, [viewport.width * dsf, FIELD.garland.band * dsf], [viewport.width * dsf, FIELD.yard.band * dsf, viewport.height - FIELD.yard.band], 1], `${viewport.width} px at ${dsf}: WITH THE WINTER SCENE ON THE GARLAND IS HUNG AND THE YARD PLANTED, each on the device's own grid, and the worker ticks`);
+      eq(await w.page.evaluate(() => getComputedStyle(document.getElementById("fxYard")).opacity), "1", "the page shows the yard with the garland");
       eq(await w.page.evaluate(() => getComputedStyle(document.getElementById("fxEave")).opacity), "1", "and the page shows it");
       const before = s.ticks;
       await w.page.waitForTimeout(1200);
@@ -224,14 +248,22 @@ try {
       await still(w.page);
       await freeze(w.page, 3.3, { lit: true });
       await lone(w.page);
-      const image = await shot(w.page), eave = leafEave(viewport.width, viewport.height, dsf, 3.3, false);
+      const image = await shot(w.page), eave = leafEave(viewport.width, viewport.height, dsf, 3.3, false), yard = leafYard(viewport.width, viewport.height, dsf, 3.3, false);
       if (dsf === 1) {
-        const all = compare(image, lidded(leafFrame(viewport.width, viewport.height), eave));
-        ok(all.worst <= 1 && all.differ <= all.of * 1e-4, `${viewport.width}: A FROZEN INSTANT OF THE LIT PAGE IS THE LEAF'S: the sky and its stars, and over the top band the fir, its snow and its bulbs (${all.differ} of ${all.of} values differ, by ${all.worst})`);
+        const all = compare(image, lidded(leafFrame(viewport.width, viewport.height), eave, yard));
+        ok(all.worst <= 1 && all.differ <= all.of * 1e-4, `${viewport.width}: A FROZEN INSTANT OF THE LIT PAGE IS THE LEAF'S: the sky and its stars, over the top band the fir, its snow and its bulbs, and over the bottom band the firs on their bank (${all.differ} of ${all.of} values differ, by ${all.worst})`);
       } else {
-        const band = top(image, eave);
+        const band = top(image, eave), base = foot(image, yard);
         ok(band.worst <= 1 && band.differ >= 0 && band.differ <= band.of * 1e-4, `${viewport.width} px at ${dsf} device pixels a pixel: THE BAND IS DRAWN ON THE DEVICE'S OWN GRID and is the leaf's band there, needle for needle (${band.differ} of ${band.of} values differ, by ${band.worst})`);
+        ok(base.worst <= 1 && base.differ >= 0 && base.differ <= base.of * 1e-4, `and so is the yard (${base.differ} of ${base.of} values differ, by ${base.worst})`);
       }
+      const lamps = yard.scene.bulbs.filter((b) => b.x > 8 && b.x < viewport.width - 8), ky = yard.cols / viewport.width, y0 = image.height - yard.rows;
+      const glowing = lamps.filter((b) => {
+        let most = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const at = ((y0 + Math.floor(b.y * ky) + dy) * image.width + Math.floor(b.x * ky) + dx) * 4; most = Math.max(most, image.rgba[at] + image.rgba[at + 1] + image.rgba[at + 2]); }
+        return most > 200;
+      });
+      ok(lamps.length > 0 && glowing.length >= lamps.length * 0.8, `${glowing.length} of the ${lamps.length} bulbs on the lit fir show through its boughs`);
       const inside = eave.scene.bulbs.filter((b) => b.x > 12 && b.x < viewport.width - 12), k = eave.cols / viewport.width;
       const bright = inside.filter((b) => {
         let most = 0;
@@ -251,7 +283,7 @@ try {
     await w.page.click("#fxSnowB");
     await hung(w.page);
     s = await stats(w.page);
-    eq([s.lit, s.running, s.hangs], [true, true, 1], "and puts it up again without building it a second time");
+    eq([s.lit, s.running, s.hangs, s.yard], [true, true, 1, null], "and puts it up again without building it a second time; Home, whose panes cover the ground, has no yard");
     await w.page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
     await w.page.waitForTimeout(300);
     s = await stats(w.page);
@@ -260,6 +292,30 @@ try {
     for (let i = 0; i < 40 && !(s && s.cols === 1100 && s.eave && s.eave[0] === 1100); i++) { await w.page.waitForTimeout(100); s = await stats(w.page); }
     eq([s.cols, s.rows, [...s.eave]], [1100, 700, [1100, FIELD.garland.band]], "a resized window is drawn again at its new size, ground and garland");
     await w.ctx.close();
+    {
+      const band = FIELD.yard.band, room = FIELD.yard.room;
+      const y = await open(browser, dress(LOGIN(), true), "/flows/login/", { viewport: { width: 1280, height: 900 } });
+      await hung(y.page);
+      const at = await y.page.evaluate(() => { const r = document.querySelector(".flows-auth__card").getBoundingClientRect(); return [r.height, r.bottom]; }), card = at[0], least = Math.ceil(card + 2 * (band + room + at[1] - (900 + card) / 2));
+      let st = await stats(y.page);
+      eq([...st.yard], [1280, band, 900 - band], "a tall window has its yard");
+      await y.page.setViewportSize({ width: 1280, height: least - 6 });
+      for (let i = 0; i < 40 && !(st && st.rows === least - 6); i++) { await y.page.waitForTimeout(100); st = await stats(y.page); }
+      eq([st.yard, await y.page.evaluate(() => [document.getElementById("fxYard").hidden, getComputedStyle(document.getElementById("fxYard")).display])], [null, [true, "none"]], `THE YARD NEEDS ROOM: in a window ${least - 6} px tall the sign-in card (${card} px, centred under the top bar) would come within ${room} px of the band, so the client hides the canvas and the worker plants nothing`);
+      await y.page.setViewportSize({ width: 1280, height: least + 6 });
+      for (let i = 0; i < 40 && !(st && st.yard); i++) { await y.page.waitForTimeout(100); st = await stats(y.page); }
+      const box = await y.page.evaluate(() => { const c = document.querySelector(".flows-auth__card").getBoundingClientRect(), b = document.getElementById("fxYard").getBoundingClientRect(); return [c.bottom, b.top, document.getElementById("fxYard").hidden]; });
+      ok(st.yard && st.yard[2] === least + 6 - band && box[2] === false && box[0] + room <= box[1], `twelve pixels taller it has room again (the card ends at ${box[0]}, the band begins at ${box[1]})`);
+      await y.ctx.close();
+      for (const viewport of [{ width: 390, height: 700 }, { width: 320, height: 700 }, { width: 390, height: 844 }, { width: 1280, height: 720 }]) {
+        const r = await open(browser, dress(String(PAGES.loginPage({ error: "Those credentials were not recognised." })), true), "/flows/login/", { viewport });
+        await hung(r.page);
+        const g = await r.page.evaluate(() => { const c = document.querySelector(".flows-auth__card").getBoundingClientRect(), el = document.getElementById("fxYard"), was = el.hidden; el.hidden = false; const b = el.getBoundingClientRect(); el.hidden = was; return [c.bottom, b.top, was]; });
+        const fits = g[0] + room <= g[1], sy = (await stats(r.page)).yard;
+        eq([g[2], sy === null], [!fits, !fits], `a refused sign-in, whose card is taller, at ${viewport.width}x${viewport.height}: the card ends at ${g[0].toFixed(0)} and the band would begin at ${g[1]}, so the yard is ${fits ? "planted" : "left out"}`);
+        await r.ctx.close();
+      }
+    }
   }
 
   if (on("still")) {
@@ -272,7 +328,7 @@ try {
     await w.page.waitForTimeout(900);
     const b = await shot(w.page);
     eq(Buffer.compare(a.rgba, b.rgba), 0, "two frames 0.9 s apart are the same picture");
-    const all = compare(a, lidded(leafFrame(1440, 820), leafEave(1440, 820, 1, 0, true)));
+    const all = compare(a, lidded(leafFrame(1440, 820), leafEave(1440, 820, 1, 0, true), leafYard(1440, 820, 1, 0, true)));
     ok(all.worst <= 1 && all.differ <= all.of * 1e-4, `and it is the leaf's frame with every bulb at full (${all.differ} of ${all.of} values differ)`);
     await w.ctx.close();
   }
@@ -281,8 +337,8 @@ try {
     for (const [name, opts] of [["reduced transparency", { opaque: true }], ["increased contrast", { contrast: true }], ["forced colours", { forced: true }]]) {
       const w = await open(browser, dress(LOGIN(), true), "/flows/login/", { ...opts, wait: false });
       await w.page.waitForTimeout(1500);
-      const c = await w.page.evaluate(() => ({ display: getComputedStyle(document.getElementById("fxGround")).display, eave: getComputedStyle(document.getElementById("fxEave")).display, on: document.body.dataset.eave === "on", ground: document.body.dataset.ground || "", back: getComputedStyle(document.body, "::before").backgroundImage, aur: getComputedStyle(document.documentElement).getPropertyValue("--aur-1").trim(), field: getComputedStyle(document.body).getPropertyValue("--gl-field").trim() }));
-      eq([c.display, c.eave, c.on, c.ground === "on", c.back, c.field], ["none", "none", false, false, "none", ""], `${name}: both canvases are gone, the ground is the flat base and the field's table is not even handed out`);
+      const c = await w.page.evaluate(() => ({ display: getComputedStyle(document.getElementById("fxGround")).display, eave: getComputedStyle(document.getElementById("fxEave")).display + "/" + getComputedStyle(document.getElementById("fxYard")).display, on: document.body.dataset.eave === "on", ground: document.body.dataset.ground || "", back: getComputedStyle(document.body, "::before").backgroundImage, aur: getComputedStyle(document.documentElement).getPropertyValue("--aur-1").trim(), field: getComputedStyle(document.body).getPropertyValue("--gl-field").trim() }));
+      eq([c.display, c.eave, c.on, c.ground === "on", c.back, c.field], ["none", "none/none", false, false, "none", ""], `${name}: all three canvases are gone, the ground is the flat base and the field's table is not even handed out`);
       eq(w.asked.filter((a) => a === CLIENT).length, 1, `${name}: no worker is started`);
       if (name !== "forced colours") eq(c.aur, "transparent", `${name}: the orb's environment is transparent again`);
       await w.ctx.close();
@@ -305,14 +361,15 @@ try {
   }
 
   if (on("contrast")) {
-    for (const [name, make, url] of [["Home", HOME, "/flows/"], ["the bullish board", BOARD, "/flows/long/"], ["the ticker", TICKER, "/flows/ticker/?t=SYX101"], ["the sign-in page", LOGIN, "/flows/login/"]]) for (const viewport of [DESK, PHONE]) {
+    const REFUSED = () => PAGES.loginPage({ error: "Those credentials were not recognised." }), LOST = () => PAGES.notFoundPage(), LAPTOP = { width: 1280, height: 720 }, LEAST = { width: 390, height: 740 };
+    for (const [name, make, url, sizes] of [["Home", HOME, "/flows/", [DESK, PHONE]], ["the bullish board", BOARD, "/flows/long/", [DESK, PHONE]], ["the ticker", TICKER, "/flows/ticker/?t=SYX101", [DESK, PHONE]], ["the sign-in page", LOGIN, "/flows/login/", [DESK, PHONE, LAPTOP, LEAST]], ["a refused sign-in", REFUSED, "/flows/login/", [LAPTOP, LEAST]], ["the not-found page", LOST, "/flows/zzz/", [DESK, PHONE]]]) for (const viewport of sizes) {
       const w = await open(browser, dress(make(), true), url, { viewport });
       await hung(w.page);
       await still(w.page);
       await freeze(w.page, 0, { lit: true, full: true });
       await w.page.waitForTimeout(200);
       const bad = low(await measureText(w.page, { scrollSteps: 0 }));
-      eq(bad.slice(0, 4), [], `${name} at ${viewport.width}x${viewport.height} under the garland with every bulb at full: all text keeps 4.5:1 over its own pixels, the top bar's controls among them`);
+      eq(bad.slice(0, 4), [], `${name} at ${viewport.width}x${viewport.height} under the garland${/sign-in|not-found/.test(name) ? " and over the yard" : ""} with every bulb at full: all text keeps 4.5:1 over its own pixels, the top bar's controls among them`);
       await w.ctx.close();
     }
   }
@@ -416,7 +473,14 @@ try {
       ok(!(await lit(null, 2)), "the page's own band passes the judge the planted bands are held to");
       ok(await lit({ [CLIENT]: [["const lf = lamp(d2 / near) * (1 - d2 / far) * (1 - d2 / far);", "const lf = 0;"]] }), "PLANTED WRONG BUILD FAILS: a fir that takes no light from its bulbs is not the leaf's band");
       ok(await lit({ [CLIENT]: [["to[((q.y0 + j) * cols + q.x0) * 3 + i] += by * q.k[j * q.across * 3 + i];", "{ const at = ((q.y0 + j) * cols + q.x0) * 3 + i; to[at] = decode(encode(to[at]) + encode(by * q.k[j * q.across * 3 + i])); }"]] }), "PLANTED WRONG BUILD FAILS: A BULB'S LIGHT ADDED TO THE BAND IN ENCODED VALUES is not the leaf's band");
-      ok(await lit({ [CLIENT]: [["dpr: window.devicePixelRatio || 1 });", "dpr: 1 });"]] }, 2), "PLANTED WRONG BUILD FAILS: a band drawn at one canvas pixel a CSS pixel and stretched over a dense display is not the leaf's band on the device's grid");
+      ok(await lit({ [CLIENT]: [["dpr: window.devicePixelRatio || 1, yard: plot() });", "dpr: 1, yard: plot() });"]] }, 2), "PLANTED WRONG BUILD FAILS: a band drawn at one canvas pixel a CSS pixel and stretched over a dense display is not the leaf's band on the device's grid");
+    }
+    {
+      const w = await open(browser, dress(LOGIN(), true), "/flows/login/", { viewport: { width: 1280, height: 600 }, patch: { [CLIENT]: [["(!card || card.getBoundingClientRect().bottom + room <= at.top)", "true"]] } });
+      await hung(w.page);
+      const g = await w.page.evaluate(() => { const c = document.querySelector(".flows-auth__card").getBoundingClientRect(), el = document.getElementById("fxYard"), b = el.getBoundingClientRect(); return [c.bottom, b.top, el.hidden, getComputedStyle(el).opacity]; });
+      ok((await stats(w.page)).yard !== null && g[2] === false && g[3] === "1" && g[1] < g[0], `PLANTED WRONG BUILD FAILS: a client that plants the yard without asking where the card ends puts firs and snow behind the sign-in card in a short window (the band begins at ${g[1]}, the card ends at ${g[0].toFixed(0)})`);
+      await w.ctx.close();
     }
     {
       const w = await open(browser, dress(LOGIN(), true), "/flows/login/", { patch: { [SHEET]: [["  z-index: -1;\n  width: 100%;\n  height: var(--gl-eave);", "  z-index: 3;\n  width: 100%;\n  height: var(--gl-eave);"]] } });
@@ -457,8 +521,9 @@ if (on("engines")) {
       ok(all.worst <= 1 && all.differ < all.of * 0.01, `${name}: THE GROUND IS DRAWN IN A WORKER THERE TOO, and is the leaf's frame within one code value (${all.differ} of ${all.of} values differ: another engine's own exponentials and powers)`);
       await freeze(w.page, 2.2, { lit: true });
       await w.page.addStyleTag({ content: "#fxEave { opacity: 1 !important; }" });
-      const lit = compare(await shot(w.page), lidded(frame, leafEave(1440, 820, 1, 2.2, false)));
-      ok(lit.worst <= 1 && lit.differ < lit.of * 0.01, `${name}: and so is the garland, within one code value (${lit.differ} of ${lit.of} values differ)`);
+      await w.page.addStyleTag({ content: "#fxYard { opacity: 1 !important; }" });
+      const lit = compare(await shot(w.page), lidded(frame, leafEave(1440, 820, 1, 2.2, false), leafYard(1440, 820, 1, 2.2, false)));
+      ok(lit.worst <= 1 && lit.differ < lit.of * 0.01, `${name}: and so are the garland and the yard, within one code value (${lit.differ} of ${lit.of} values differ)`);
       await w.ctx.close();
     } finally {
       await other.close();

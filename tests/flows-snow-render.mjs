@@ -17,7 +17,7 @@ const eq = (a, b, msg) => { checks++; assert.deepStrictEqual(a, b, msg); };
 
 const PAD_TOP = 14, SILL_TOP = 28;
 const Z = Object.freeze({ page: "20", bar: "101", side: "121", sill: "99", flakes: "99" });
-const SEL = ".ui-card, .ui-mod, .ftg-card, .ft-strip, .ft-rail, .ft-gchart, .fv2-destination, .fx-doc > section, .fx-doc-term, .flows-auth__card, .fx-bar .fx-search, .fx-bar .ak-dock-tab, .fx-bar .ui-fresh, .fx-side, .fx-tabs";
+const SEL = ".ui-card, .ui-mod, .ftg-card, .ft-strip, .ft-rail, .ft-gchart, .fv2-destination, .fx-doc > section, .fx-doc:not(:has(> section, > .fx-doc-list)), .fx-doc-term, .flows-auth__card, .fx-bar .fx-search, .fx-bar .ak-dock-tab, .fx-bar .ui-fresh, .fx-side, .fx-tabs";
 
 const dress = (html, snow = true) => PAGES.snowShell(PAGES.designShell(String(html), true), snow);
 const HOME = () => PAGES.overviewPage({ username: "anilkaya", net: true });
