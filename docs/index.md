@@ -2425,7 +2425,7 @@ The Moves page (`/flows/moves/`, F-57), a one-screen field of every name in the 
 | `assets/css/flows-moves.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-moves-render and 6 more |
 | `assets/js/flows-moves.js` |  | flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-moves-render, flows-moves-render-b, flows-moves-render-c and 2 more |
 | `tests/flows-moves-render.mjs` |  | flows-moves-render, flows-moves-render-b, flows-moves-render-c |
-| `tests/lib/moves-fixture.mjs` | `tests/lib/moves-fixture.mjs#CARD`, `tests/lib/moves-fixture.mjs#GENERATED_AT`, `tests/lib/moves-fixture.mjs#NIGHT`, `tests/lib/moves-fixture.mjs#SPECIAL`, `tests/lib/moves-fixture.mjs#decoded`, `tests/lib/moves-fixture.mjs#names`, `tests/lib/moves-fixture.mjs#universe` | flows-moves-render, flows-moves-render-b, flows-moves-render-c |
+| `tests/lib/moves-fixture.mjs` | `tests/lib/moves-fixture.mjs#CARD`, `tests/lib/moves-fixture.mjs#GENERATED_AT`, `tests/lib/moves-fixture.mjs#NIGHT`, `tests/lib/moves-fixture.mjs#SPECIAL`, `tests/lib/moves-fixture.mjs#decoded`, `tests/lib/moves-fixture.mjs#names`, `tests/lib/moves-fixture.mjs#universe` | flows-moves-render, flows-moves-render-b, flows-moves-render-c, flows-names-render |
 
 ### `shared/flows-flow-net.js`, `assets/js/flows-ticker-network.js`, `assets/css/flows-ticker-network.css`, `tests/flows-flow-net-render.mjs`
 

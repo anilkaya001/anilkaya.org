@@ -1268,3 +1268,13 @@
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-qrow { --cols: minmax(170px, 1.5fr) minmax(44px, 1.3fr) 64px 60px minmax(64px, 0.9fr) 50px 40px; }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-co { display: block; min-width: 0; overflow: hidden; color: var(--label-3); font: 400 12px / 1.2 var(--font-text); text-overflow: ellipsis; white-space: nowrap; }
 }
+.flows-body[data-design="2"] .mv-row.mv-nm { grid-template-columns: 16px 84px 48px 50px minmax(0, 1fr); gap: 5px; }
+.flows-body[data-design="2"] .mv-row.mv-nm .mv-tk { gap: 3px; }
+.flows-body[data-design="2"] .mv-rhead > .ui-logo { flex: none; align-self: center; }
+.flows-body[data-design="2"] .mv-rhead .mv-co { color: var(--label-2); font-weight: 600; }
+@media (max-width: 1280px) {
+  .flows-body[data-design="2"] .mv-row.mv-nm { grid-template-columns: 16px 80px 46px 48px minmax(0, 1fr); }
+}
+@media (max-width: 899px) {
+  .flows-body[data-design="2"] .mv-row.mv-nm { grid-template-columns: 16px 82px 46px 48px minmax(0, 1fr); }
+}
