@@ -721,6 +721,8 @@
 
   let flipFrame = 0;
   let fitting = false;
+  let fitFirst = null, fitState = "";
+  const FIT_FLOOR = 3;
   const allBtn = h("button", { type: "button", class: "bd-all", "aria-haspopup": "dialog", hidden: true }, "Show all");
   const allDlg = h("dialog", { class: "bd-dlg", "aria-labelledby": "bdAllT" });
   document.body.append(allDlg);
@@ -737,10 +739,42 @@
     fitting = true;
     try {
       const rows = [...body.children].filter((r) => r.classList.contains("bd-row") && !r.classList.contains("bd-none"));
-      for (const r of rows) r.hidden = false;
       let n = rows.length;
-      if (!table.hidden && table.clientHeight > 0) {
-        while (n > 3 && table.scrollHeight > table.clientHeight + 1) rows[--n].hidden = true;
+      while (n > 0 && rows[n - 1].hidden) n--;
+      for (let i = 0; i < n; i++) if (rows[i].hidden) rows[i].hidden = false;
+      if (!table.hidden && table.clientHeight > 0 && rows.length) {
+        const room = table.clientHeight + 1;
+        let tall = table.scrollHeight;
+        const state = () => [room, tall, n, rows.length].join(":");
+        if (rows[0] !== fitFirst || state() !== fitState) {
+          if (tall > room && n > FIT_FLOOR) {
+            const ends = rows.slice(0, n).map((r) => r.offsetTop + r.offsetHeight);
+            let keep = n - 1;
+            while (keep > FIT_FLOOR && tall - (ends[n - 1] - ends[keep - 1]) > room) keep--;
+            for (let i = keep; i < n; i++) rows[i].hidden = true;
+            n = keep;
+            tall = table.scrollHeight;
+            while (n > FIT_FLOOR && tall > room) { rows[--n].hidden = true; tall = table.scrollHeight; }
+          } else if (tall <= room && n < rows.length && n > 1) {
+            const pitch = (rows[n - 1].offsetTop - rows[0].offsetTop) / (n - 1);
+            const more = pitch > 0 ? Math.min(rows.length - n, Math.floor((room - tall) / pitch)) : 0;
+            if (more > 0) {
+              for (let i = 0; i < more; i++) rows[n + i].hidden = false;
+              n += more;
+              tall = table.scrollHeight;
+              while (n > FIT_FLOOR && tall > room) { rows[--n].hidden = true; tall = table.scrollHeight; }
+            }
+          }
+          while (n < rows.length && tall <= room) {
+            rows[n].hidden = false;
+            const next = table.scrollHeight;
+            if (next > room) { rows[n].hidden = true; break; }
+            tall = next;
+            n++;
+          }
+          fitFirst = rows[0];
+          fitState = state();
+        }
       }
       const hid = rows.length - n;
       allBtn.hidden = hid === 0;

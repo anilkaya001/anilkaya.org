@@ -1177,18 +1177,31 @@
   const HANG = new Promise(() => {});
   const DEADLINE_MS = 20000;
   const BODY = ["json", "text", "blob", "arrayBuffer"];
+  function earlyOf(input, method) {
+    if (method !== "GET" || typeof input !== "string") return null;
+    const el = $("fxEarly"), held = el && el.reads instanceof Map ? el.reads : null;
+    const e = held ? held.get(input) : null;
+    if (e) held.delete(input);
+    return e || null;
+  }
   function bounded(input, init) {
     const o = init || {};
     const own = typeof input === "string" || (typeof URL === "function" && input instanceof URL);
     const method = String(o.method || (input && input.method) || "GET").toUpperCase();
-    if (!own || method !== "GET" || o.signal || typeof AbortController !== "function") return { p: nativeFetch(input, o), stop() {} };
+    const early = earlyOf(input, method);
+    if (!own || method !== "GET" || o.signal || typeof AbortController !== "function") {
+      if (!early) return { p: nativeFetch(input, o), stop() {} };
+      if (o.signal && o.signal.aborted) early.c.abort(o.signal.reason);
+      else if (o.signal) o.signal.addEventListener("abort", () => early.c.abort(o.signal.reason), { once: true });
+      return { p: early.p, stop() {} };
+    }
     const ms = Number(o.deadlineMs) > 0 ? Number(o.deadlineMs) : DEADLINE_MS;
-    const ctl = new AbortController();
+    const ctl = early ? early.c : new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms);
     const stop = () => clearTimeout(timer);
     const rest = { ...o, signal: ctl.signal };
     delete rest.deadlineMs;
-    const p = nativeFetch(input, rest).then((r) => {
+    const p = (early ? early.p : nativeFetch(input, rest)).then((r) => {
       for (const k of BODY) {
         const f = r[k];
         if (typeof f === "function") r[k] = function () { return f.apply(r, arguments).finally(stop); };
@@ -1432,6 +1445,7 @@
     const start = () => (slot && navigator.connection && navigator.connection.saveData ? ask("Data Saver is on.", "Load " + name, go) : go());
     const idle = () => (window.requestIdleCallback ? requestIdleCallback(start, { timeout: 1500 }) : setTimeout(start, 200));
     const see = () => {
+      if (o.when === "now") return start();
       if (o.when !== "visible" || !slot) return idle();
       const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); idle(); } }, { rootMargin: "200px" });
       io.observe(slot);

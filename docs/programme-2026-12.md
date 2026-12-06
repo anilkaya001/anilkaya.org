@@ -38,7 +38,7 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | 2 | A5, A6, A7, A10, A11 | `tests/ff-c-legs.mjs` (2,112 checks, 66 planted wrong builds): the columns against independent oracles in each z space, the skew shift, the premium columns, and the calibration leg recomputed independently on seeded worlds. `tests/ff-c-eval.mjs` (287 checks, 75 planted wrong builds): the calibration read, the three holds, the move to version 2. `docs/ff/inventory.md`, "Registry version 2", holds the replay on stored history: the run-up clause 21 firings on 480 shuffled nights against 26.6 expected; the skew wire 7 on the last 36 real nights and 0 on 504 shuffled. | done, release 2.4.0 |
 | 3 | A4 | `tests/ff-b-archive.mjs` (129 checks, 67 planted wrong builds): the slot rules on regular, winter and early-close sessions, a whole session of 78 passes leaving 26 rows that are each the first landing of their quarter hour byte for byte, the closing rows, the status and size rules, the switch, the 120-session prune, the reader, and the Worker's hooks in both live modes | done, release 2.4.1 |
 | 4 | B1, B3, B4, B5 | `tests/flows-pipeline-contract.mjs`, the pipeline simulator's `volflow` world and its kill matrix: one write of each `card-x` key a night, the held payload written when the merged one is refused, an Oracle row retired only for a name with no card and only when the card ledger was read. `tests/flows-ask.mjs`: the brief's byte budget. Field proof: a quarantine ring with no `regression` finding the night after | done in the code, release 2.9.1; the field proof waits for the nightly of 2026-12-07 |
-| 5 | P1, P2, P3 | a page-level measurement tool with a fixed network and CPU profile, before and after | open |
+| 5 | P1, P2, P3 | a page-level measurement tool with a fixed network and CPU profile, before and after | step one done, release 2.11.1: `tests/perf/` and the table in section 5; the remaining costs are listed in `docs/handoff.md`, row 7 |
 | 6 | A9, then `FF_MODE = "on"` | the acceptance suite; a calibration record inside the budget | open |
 | 7 | B2 | the door suite with `enforce`; the shipped value stays `warn` until the ring is clean | open |
 
@@ -124,6 +124,17 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | Every stored smile carries `dk`, the median spacing of the quotes it was fitted to, and `why`, the fitter's own reason for a flat or repaired curve. | The gate needs the spacing and had to estimate it from the range and the count. The reason is the evidence for the next step: 673 flat expiries had seven or more quotes and nothing stored says why they were not fitted. |
 | The cure for flat curves waits for the first nightly that stores the fitter's reason. | Three exits of the fitter end flat and they need different fixes. Guessing which one dominates would be a change to the fit ladder made without evidence, the night before the cutover to Worker-run live passes. |
 | The chip of a withheld corner reads KINKED FIT. | FIT AT LIMIT named a parameter's clamp, which is no longer the rule and never meant anything to a reader; the sentence behind it says the fit bends more sharply than its quotes can show. |
+| A page's first reads are started by one small script in the document head and handed to the page's own `fetch` calls by the kernel; no controller changes. | The reads were sent only after every script had been fetched, parsed and run: 150 to 240 ms after navigation on a desk and 500 to 650 ms on a throttled phone. They now leave at 50 to 105 ms and 130 to 230 ms. Handing the response to the unchanged `fetch` call keeps one request per address in every browser, where a `preload` link is matched to a later fetch in Chromium only as far as could be checked here. |
+| The early script runs where it stands in the head. It is not `async`. | As an `async` script it sometimes ran after the kernel when both came from the cache, and then started nothing: the first measurement showed no gain on a return visit, and a planted wrong build went uncaught on one run in three. In place, the gain holds cold and warm, and first paint came sooner as well (phone, first visit: Home 1,096 to 444 ms, Market 780 to 392 ms). |
+| A declared first read must be the address the controller asks for, to the character, and the suite compares the page's whole set of reads with and without the early script. | A read under another address is never taken, so it costs a Worker request and a store trip and saves nothing. Equality of the two sets is the one check that catches a missing, an extra and a misspelt read alike. |
+| No read that spends a member's or the feed's allowance is ever started early. | The chain, the strategy context, the quote, the tape and the dossier are metered per member and against the shared feed budget; starting one before the page has decided to ask could spend a token for a page that never uses it. |
+| The board fits its rows from where they stand: it estimates the cut from the rows' own positions, verifies it, and does nothing when the table, its height and its rows are what they were. | It unhid every row and then hid them one at a time, reading the table's height after each: 544 forced layouts and 1.5 s of blocked main thread on the phone profile for a board of 53 rows. The fit is the same to the row, which the board suite checks against the row-by-row loop at three viewports. |
+| Home hands its flow network the universe columns it already read. | The network and its condensed map each fetched the whole universe payload (30 KB) for two columns, names and sectors, that Home's own projection read carries. |
+| The performance lab is a tool in `tests/perf/`, not a suite, and gates nothing. | Its figures are wall-clock times on a shared machine: the same tree measured twice differs by a tenth or more. What it found is held by suites that count instead: reads per page, measurements per fit. |
+| Speed claims are stated on two metrics that survive a noisy machine: when the first reads have arrived, and how long the main thread was blocked after first paint. | The end of the last API response moves with whatever deferred module asks last, and the last DOM mutation with any timer; neither says when the reader sees figures. |
+| Early reads start only on `https:` and never when the navigation reports HTTP/1.x; a read nobody has taken is aborted after eight seconds. | Found by the deadline suite on its first run in CI: over a connection that carries six requests at a time, fourteen stalled reads took every slot before the page's scripts were fetched, and the page never reached its own failure states. Production serves HTTP/2 and HTTP/3, where requests share one connection; the rules are for a plain address and for a proxy that downgrades. |
+| A name is read early only when it is letters, dots and hyphens. | The fixture guard holds that a fixture name in the address bar makes no request on the production origin, and the early script asked for four. Fixture names carry a digit and no exchange symbol does, so the narrower rule needs no third copy of the fixture namespace. |
+| The freshness contract carries the timing tag. | It holds a 3 ms bound on a cold calendar call, read off the wall clock when the CPU clock is too coarse; beside another suite in the same shard it read 3.88 ms on unchanged code. A timing suite runs alone and is retried once in CI. |
 
 ## 4. Open limits
 
@@ -148,6 +159,31 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - The payload keeps each name's five strongest partners and each group's mean, not every pairwise value, so a group cannot be drawn as a matrix from it.
 - The relations stage has run on the stored cards of 2026-12-04 and in the dry run; its first run inside a real nightly is the one after release 2.10.0.
 - Per-route times come from the Worker's invocation logs, whose wall time includes work done after the response. They rank routes; they are not response times.
+- The lab's times are from one shared machine with a modelled 40 ms per store trip and no real edge; they rank costs and compare a tree with itself. No figure in it is a production response time, and nothing has been measured on a real phone.
+- First reads are declared for six page kinds. A controller whose first reads change must change `FIRST_READS` with it; the early-read suite fails when the two differ, for the seven page kinds it opens.
+- Whether Safari and Firefox paint sooner with the early script is not measured: only Chromium runs here. The mechanism is plain `fetch` and a `Map`, so the requests are the same in every browser; the paint timing is not known.
+
+### Site speed, release 2.11.1 against release 2.11.0
+
+Medians of three runs on the lab's two profiles (`desk`: 20 ms, 60 Mbit/s, no CPU slowdown; `phone`: 60 ms, 12 Mbit/s, four times CPU slowdown), milliseconds after navigation, before then after. The reference workload ran at 34.3 then 32.1 ms on the desk profile and 135.7 then 144.8 ms on the phone profile, so the machine was no faster for the second run.
+
+| Page, first visit | First reads in, desk | First reads in, phone | First paint, phone | Blocked after first paint, phone |
+|---|---|---|---|---|
+| Home | 369 to 214 | 679 to 401 | 1,096 to 444 | 503 to 345 |
+| Bullish board | 235 to 126 | 636 to 282 | 640 to 396 | 1,776 to 367 |
+| Market | 253 to 157 | 770 to 367 | 780 to 392 | 1,478 to 1,205 |
+| Moves | 202 to 113 | 566 to 257 | 672 to 364 | 70 to 57 |
+| A name's page | 380 to 189 | 722 to 357 | 708 to 400 | 486 to 392 |
+
+| Page, return visit | First reads in, desk | First reads in, phone | Blocked after first paint, phone |
+|---|---|---|---|
+| Home | 345 to 185 | 766 to 371 | 377 to 222 |
+| Bullish board | 192 to 107 | 725 to 201 | 1,390 to 247 |
+| Market | 271 to 144 | 669 to 281 | 1,643 to 904 |
+| Moves | 196 to 100 | 407 to 230 | 123 to 71 |
+| A name's page | 240 to 146 | 573 to 297 | 682 to 404 |
+
+Home makes 17 API requests where it made 18 and moves 30 KB less on a first visit.
 
 ## 5. Reproducing the checks
 
@@ -159,5 +195,7 @@ node --disable-warning=ExperimentalWarning ff-b-archive.mjs
 node run.mjs --only flows-rebuild,flows-relations,flows-relations-render,flows-relations-daily-render,flows-movelab-render,server-router,flows-reads --timeout-scale=3
 node run.mjs --only ff-a-stats,ff-a-grammar,ff-a-engine,ff-c-chain,ff-b-budget,ff-b-routes,ff-b-store,ff-b-mutants-routes,ff-contract,server-ff,flows-d1-budget,flows-positioning,pipeline --timeout-scale=3
 ```
+
+The speed table: `node --disable-warning=ExperimentalWarning perf/lab.mjs --pages home,market,ticker,bullish,moves --profiles desk,phone --modes cold,warm --runs 3 --out a.json` from `tests/`, on each tree; the call sites that force layout: `node --disable-warning=ExperimentalWarning perf/trace.mjs --pages bullish,market --profile phone --why`.
 
 The production reads behind section 1 need the account's API token and are not part of any suite.

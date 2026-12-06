@@ -1879,9 +1879,7 @@
     netHost.classList.toggle("is-quiet", netMode === "3d" && (!rows || !rows.length));
   };
   const netSectors = (api) => {
-    fetch("/api/flows/universe", { credentials: "same-origin", headers: { Accept: "application/json" } })
-      .then((res) => (res.ok ? res.json() : null)).catch(() => null)
-      .then((u) => { if (api && typeof api.sectors === "function") api.sectors(u); });
+    P.ivd.then((u) => { if (api && typeof api.sectors === "function") api.sectors(u); });
   };
   const netCard = $("hmNet");
   const netWant = () => {
@@ -1895,7 +1893,7 @@
     return "glance";
   };
   const netLoad = (mode) => UI.defer("home-net", { when: "visible", el: netHost, label: "The flow network" })
-    .then(() => (mode === "map" ? UI.defer("home-netmap", { when: "idle", el: netHost, label: "The flow network" }) : null));
+    .then(() => (mode === "map" ? UI.defer("home-netmap", { when: "now", el: netHost, label: "The flow network" }) : null));
   function netApply() {
     if (!netHost || !UI.defer) return;
     const want = netWant();
@@ -1914,7 +1912,7 @@
       if (netNow) { netNow.destroy(); netNow = null; }
       netHost.classList.remove("is-slot", "is-quiet");
       netMode = want;
-      if (want === "3d") netNow = api.net.mount(netHost, netHost.dataset.ambient === "1" ? { ambient: true, fit: true } : { fit: true });
+      if (want === "3d") netNow = api.net.mount(netHost, netHost.dataset.ambient === "1" ? { ambient: true, fit: true, universe: P.ivd } : { fit: true, universe: P.ivd });
       else if (api.netMap) { netNow = api.netMap.mount(netHost, {}); netSectors(netNow); }
       netSend();
     });

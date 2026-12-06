@@ -1482,9 +1482,9 @@
       }
     }
 
-    function loadUniverse() {
-      fetch("/api/flows/universe", { credentials: "same-origin", headers: { Accept: "application/json" }, signal: abort ? abort.signal : undefined })
-        .then((res) => (res.ok ? res.json() : null))
+    function loadUniverse(given) {
+      (given ? Promise.resolve(given) : fetch("/api/flows/universe", { credentials: "same-origin", headers: { Accept: "application/json" }, signal: abort ? abort.signal : undefined })
+        .then((res) => (res.ok ? res.json() : null)))
         .then((u) => {
           if (dead) return;
           if (u && u.status === "ok" && Array.isArray(u.t) && Array.isArray(u.sec) && Array.isArray(u.sectors)) {
@@ -1621,7 +1621,7 @@
       if (document.fonts.ready) document.fonts.ready.then(relayout);
       on(document.fonts, "loadingdone", relayout);
     }
-    if (opts.universe !== false) loadUniverse(); else { U.map = new Map(); U.state = "fail"; }
+    if (opts.universe !== false) loadUniverse(opts.universe && typeof opts.universe === "object" ? opts.universe : null); else { U.map = new Map(); U.state = "fail"; }
 
     const snapshot = (o) => {
       const keep = [cam.yaw, cam.pitch, T];

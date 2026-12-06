@@ -429,6 +429,15 @@ const SMILE_KINK = { od: "DIR-2026-12-05-1", readBytes: 509, readGzip: 200, full
 CEILING_KIB.tickerPage += SMILE_KINK.readBytes / 1024;
 GZIP_KIB.tickerPage += SMILE_KINK.readGzip / 1024;
 for (const name of ["deskPage", "strategyPage"]) { CEILING_KIB[name] += SMILE_KINK.fullBytes / 1024; GZIP_KIB[name] += SMILE_KINK.fullGzip / 1024; }
+const EARLY_READS = { od: "DIR-2026-12-05-6", kernelBytes: 668, kernelGzip: 190, earlyBytes: 1122, earlyGzip: 629, boardBytes: 1627, boardGzip: 442, netBytes: 113, routes: ["overviewPage", "sidePage", "watchPage", "marketPage", "movesPage", "tickerPage"], why: "the owner's direction of 2026-12-05, item 6, the speed of the site: a page's first reads leave before its scripts have run (flows-early.js, 1,122 B raw on the six page kinds that declare reads; the kernel hands each one to the first fetch of its address and bounds it by the caller's deadline or signal, and a chained deferred group loads without a second idle wait, flows-ui.js 77,177 to 77,845 B raw on every route that ships it); the board's row fit measures the table a handful of times where it measured once per trimmed row, 85,950 to 87,577 B raw; the flow network takes the universe columns its page already holds, flows-net.js 86,943 to 87,056 B raw, deferred" };
+for (const name of Object.keys(CEILING_KIB)) {
+  if (NO_UI_ROUTES.has(name)) continue;
+  if (name !== "eventsPage") CEILING_KIB[name] += EARLY_READS.kernelBytes / 1024;
+  GZIP_KIB[name] += EARLY_READS.kernelGzip / 1024;
+}
+for (const name of EARLY_READS.routes) { CEILING_KIB[name] += EARLY_READS.earlyBytes / 1024; GZIP_KIB[name] += EARLY_READS.earlyGzip / 1024; }
+for (const name of ["sidePage", "watchPage"]) { CEILING_KIB[name] += EARLY_READS.boardBytes / 1024; GZIP_KIB[name] += EARLY_READS.boardGzip / 1024; }
+for (const name of ["overviewPage", "marketPage", "unusualPage"]) DEFERRED_KIB[name] += EARLY_READS.netBytes / 1024;
 for (const name of ["marketPage", "overviewPage", "networkPage"]) CSS_KIB[name] += RELATIONS_DAILY.mapCssBytes / 1024;
 
 const FLOOR_BYTES = 1024;
@@ -587,7 +596,7 @@ for (const m of measured) {
 }
 
 {
-  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + PULSE_BEAT.bytes, gzip: 72969 + RT_HALTS.gzip + PULSE_BEAT.gzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 };
+  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes, gzip: 72969 + RT_HALTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 };
   eq(judge(base).join("; "), "", "the ledger judge passes today's market route");
   ok(judge({ ...base, gzip: base.gzip + 8 * 1024 }).length > 0,
      "the judge fails a route inflated by 8 KiB of gzip");
@@ -599,7 +608,7 @@ for (const m of measured) {
   ok(judge({ ...base, raw: base.raw - 13 * 1024 }).length > 0,
      "the ratchet fails a route that saved 13 KiB raw and left its ceiling where it was");
   ok(judge({ ...base, name: "nowhere" }).length === 4, "a route with no ceilings fails on all four bases");
-  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes, gzip: 40627 + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + LENS_GATE.gzip, css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes, cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip };
+  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes, gzip: 40627 + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + LENS_GATE.gzip + EARLY_READS.kernelGzip, css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes, cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip };
   eq(judge(events).join("; "), "", "events, whose ceiling is held for the earnings strip, passes with its wide raw headroom");
   eq(Object.keys(HELD_RAW_KIB).join(", "), "eventsPage", "events is the only route whose raw ceiling is held above the ratchet");
 }
@@ -701,7 +710,7 @@ for (const name of Object.keys(CEILING_KIB)) {
     }
     const core = sizeOf("/assets/js/flows-ui.js"), lib = sizeOf("/assets/js/flows-chart.js");
     console.log("  flows-ui.js " + core + " B, flows-chart.js " + lib + " B");
-    ok(core < 71000 + NN_KERNEL.uiBytes + 64 + FORMAT_CORE.bytes + HORIZON_CORE.bytes + CALIB_READ.bytes + PULSE_BEAT.bytes, `flows-ui.js is the core alone (${core} B): the chart library is not in it`);
+    ok(core < 71000 + NN_KERNEL.uiBytes + 64 + FORMAT_CORE.bytes + HORIZON_CORE.bytes + CALIB_READ.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes, `flows-ui.js is the core alone (${core} B): the chart library is not in it`);
     ok(!/const chart = Object\.freeze|function (drawLine|diverging|heatmap|payoff|sparkline)\(/.test(readFileSync(new URL("assets/js/flows-ui.js", REPO), "utf8")),
        "and none of the chart drawing functions is left behind in the core");
   }

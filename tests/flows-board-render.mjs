@@ -1019,6 +1019,11 @@ for (const route of ["/flows/long/", "/flows/short/"]) {
   for (const [vw, vh] of [[1440, 820], [1024, 768], [390, 844]]) {
     const sp = await browser.newPage({ viewport: { width: vw, height: vh } });
     await sp.context().addCookies([{ name: "flows_session", value: token, url: server.baseURL }]);
+    await sp.addInitScript(() => {
+      const own = Object.getOwnPropertyDescriptor(Element.prototype, "scrollHeight");
+      window.__tableReads = 0;
+      Object.defineProperty(Element.prototype, "scrollHeight", { configurable: true, get() { if (this.id === "bdTable") window.__tableReads++; return own.get.call(this); } });
+    });
     await sp.goto(url(route), { waitUntil: "networkidle" });
     await sp.waitForSelector(ROWS);
     await sp.waitForTimeout(300);
@@ -1027,9 +1032,18 @@ for (const route of ["/flows/long/", "/flows/short/"]) {
       const rows = [...document.querySelectorAll("#flowsBody .bd-row[data-flip]")];
       const mod = document.getElementById("bdMod").getBoundingClientRect();
       const all = document.querySelector(".bd-all");
+      const table = document.getElementById("bdTable");
+      const reads = window.__tableReads;
+      const was = rows.map((r) => r.hidden);
+      for (const r of rows) r.hidden = false;
+      let ref = rows.length;
+      while (ref > 3 && table.scrollHeight > table.clientHeight + 1) rows[--ref].hidden = true;
+      rows.forEach((r, i) => { r.hidden = was[i]; });
       return { sh: d.scrollHeight, ih: innerHeight, sw: d.scrollWidth, iw: innerWidth, bottom: mod.bottom,
-        shown: rows.filter((r) => !r.hidden).length, total: rows.length, all: all && !all.hidden };
+        shown: rows.filter((r) => !r.hidden).length, total: rows.length, all: all && !all.hidden, ref, reads };
     });
+    eq(fit.shown, fit.ref, route + " SHOWS EVERY ROW THAT FITS AND NO MORE at " + vw + "x" + vh + ": the count a row-by-row trim finds");
+    ok(fit.reads > 0 && fit.reads <= 80, route + " measures the table a handful of times per fit, not once per trimmed row, at " + vw + "x" + vh + " (" + fit.reads + " reads for " + (fit.total - fit.shown) + " rows trimmed)");
     ok(fit.sh <= fit.ih + 1, route + " fits one screen at " + vw + "x" + vh + ": " + fit.sh + " vs " + fit.ih);
     ok(fit.sw <= fit.iw, route + " has no sideways scroll at " + vw);
     ok(fit.bottom <= fit.ih + 1, route + " module ends inside the viewport at " + vw);
