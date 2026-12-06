@@ -232,9 +232,15 @@ try {
       await settle(w.page, 400);
       await w.page.evaluate((rows) => window.__fl({ rows, at: Date.now() }), Array.from({ length: 6 }, (_, i) => FX.row("SYO001", 2 + i * 4, { prem: 160000, k: 60 + i })));
       await w.page.waitForTimeout(300);
-      const r = await w.page.evaluate(CLEAR);
       const what = width < 768 ? "toast" : "pill";
       const room = await w.page.evaluate(() => document.getElementById("fxOracle").dataset.room);
+      if (room === "1") {
+        await w.page.waitForFunction((sel) => {
+          const e = document.querySelector("#fxOracle " + sel);
+          return !!e && !e.hidden && Number(getComputedStyle(e).opacity) >= 0.95;
+        }, what === "toast" ? ".orc-toast" : ".orc-pill", { timeout: 4000 }).catch(() => {});
+      }
+      const r = await w.page.evaluate(CLEAR);
       if (room === "1") ok(r.surfaces.some((s) => s.name === what), `a real signal from the flow stream shows the ${what} where the bar has room, at ${width}x${height} (${r.surfaces.map((s) => s.name).join(", ")})`);
       else ok(!r.surfaces.some((s) => s.name === what) && r.surfaces.some((s) => s.name === "badge"), `where the bar has no room the ${what} stays out and the orb's count says it at ${width}x${height} (${r.surfaces.map((s) => s.name).join(", ")})`);
       eq([...r.hits, ...r.sayOutside], [], `the real ${what} sits in the bar's free span and covers nothing at ${width}x${height}`);
