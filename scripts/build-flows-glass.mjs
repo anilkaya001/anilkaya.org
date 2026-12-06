@@ -22,6 +22,7 @@ export const G2_CIRCLES = Object.freeze([]);
 export const G2_PILL_HEIGHTS = Object.freeze([
   Object.freeze({ selector: ".fn-fresh", min: "32px" }),
   Object.freeze({ selector: ".ui-calib", min: "24px" }),
+  Object.freeze({ selector: ".ft-v-meta .ui-capsule", height: "24px" }),
   Object.freeze({ selector: '.flows-body[data-design="2"] .fx-bar .ui-fresh', min: "44px", ctx: Object.freeze(["@media (max-width: 599.98px)"]) }),
 ]);
 

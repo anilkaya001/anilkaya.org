@@ -139,7 +139,7 @@ export async function clearMode(page, mode) {
   await page.waitForTimeout(150);
 }
 
-const collectRuns = () => {
+const collectRuns = (within) => {
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
   const seen = (window.__glassSeen ||= new WeakSet());
   const forced = matchMedia("(forced-colors: active)").matches;
@@ -174,6 +174,7 @@ const collectRuns = () => {
     if (!node.data.trim() || seen.has(node)) continue;
     const el = node.parentElement;
     if (!el || SKIP.has(el.tagName) || el.closest("svg, math")) continue;
+    if (within && !el.closest(within)) continue;
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) continue;
     if (el.closest(":disabled, [aria-disabled='true'], [inert]")) continue;
     let opacity = 1;
@@ -267,13 +268,13 @@ const judgeRuns = async ({ png, runs }) => {
 
 const PROBE = "[data-glass-probe] *, [data-glass-probe] *::before, [data-glass-probe] *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; text-shadow: none !important; } [data-glass-probe] [data-glass-grad] { background-image: none !important; }";
 
-export async function measureText(page, { scrollSteps = 3 } = {}) {
+export async function measureText(page, { scrollSteps = 3, within = null } = {}) {
   await page.evaluate(() => { window.__glassSeen = new WeakSet(); window.scrollTo(0, 0); });
   const all = [];
   for (let step = 0; step <= scrollSteps; step++) {
     let judged = null;
     for (let attempt = 0; attempt < 6 && judged === null; attempt++) {
-      const runs = await page.evaluate(collectRuns);
+      const runs = await page.evaluate(collectRuns, within);
       if (!runs.length) { judged = []; break; }
       await page.evaluate((css) => {
         const s = document.createElement("style");

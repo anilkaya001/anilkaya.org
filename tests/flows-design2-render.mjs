@@ -14,13 +14,15 @@ import { census, censusFaults } from "./lib/optics-world.mjs";
 import * as G from "../shared/flows-g2.js";
 import { buildGlass, parseRules, spreadIs, GLASS_LENSES, GLASS_RIMS } from "../scripts/build-flows-glass.mjs";
 import { fakeD1 } from "./lib/d1-fake.mjs";
-import { audit, focusAudit, pressTab, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
+import { audit, closeFloats, floatFaults, floatRead, FLOATS, focusAudit, openDialogs, pressFirst, pressTab, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
 import { measureText, low } from "./lib/glass-world.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ONLY = process.env.D2_ONLY ? new RegExp(process.env.D2_ONLY) : null;
 const JOBS = Math.max(1, Math.min(4, Number(process.env.D2_JOBS) || 3));
+const PICK = process.env.D2_FLOATS ? new RegExp(process.env.D2_FLOATS) : null;
+const SHOTS = process.env.D2_SHOTS || null;
 const SHEET = fs.readFileSync(path.join(ROOT, "assets/css/flows-d2.css"), "utf8");
 const { DESIGN_PAGES, designShell, designPageOf } = PAGES;
 
@@ -325,6 +327,69 @@ async function judge(page, spec, width, errors, { contrast = true, focus = true,
   return { bad, m, seen, rounded };
 }
 
+const FLOAT = { selector: FLOATS, rim: "float-22", material: "--mat-thick", radius: 22, scale: G.G2_ROLES.float.scale };
+const SHOW_ALL = { text: "^(show all|show more|details)\\b" };
+const OPENERS = [
+  ["the Ask dock", { selector: "#askDockTab, #fxTabAsk" }],
+  ["the freshness popover", { selector: ".fx-bar .ui-fresh" }],
+  ["the command palette", { key: "Control+KeyK" }],
+  ["the first Show all", SHOW_ALL],
+  ["the ticker's module sheet", { selector: ".ft-dock button" }],
+];
+const floatSeen = { read: 0, lit: 0, kinds: new Set() };
+
+async function floats(page, { deep = true, spec = null } = {}) {
+  const bad = [];
+  const read = async (what, alone = true) => {
+    const found = await page.evaluate(floatRead, FLOAT);
+    floatSeen.read += found.length;
+    for (const f of found) floatSeen.kinds.add(f.el.replace(/^#\w+/, "").split(".").slice(0, 2).join("."));
+    for (const fault of floatFaults(found, { ...FLOAT, alone })) bad.push(`${what}: ${fault}`);
+    for (const fault of await glass(page)) bad.push(`${what}: glass: ${fault}`);
+    if (deep && found.length) { const c = await curves(page); for (const fault of c.bad.slice(0, 3)) bad.push(`${what}: curves: ${fault}`); }
+    return found;
+  };
+  const opened = async (what, how) => {
+    if (how.key) await page.keyboard.press(how.key);
+    else if (!(await page.evaluate(pressFirst, how))) return false;
+    await page.waitForTimeout(500);
+    const found = await read(what);
+    if (SHOTS && found.length) await page.screenshot({ path: path.join(SHOTS, `${spec ? spec.id : "page"}-${page.viewportSize().width}-${what.replace(/[^\w]+/g, "-").slice(0, 60)}.png`) });
+    if (found.some((f) => f.text > 0 && f.h >= 4)) {
+      const m = await page.evaluate(audit, FLOATS);
+      if (m.clipped.length) bad.push(`${what}: clipped: ${m.clipped.slice(0, 3).join(" | ")}`);
+      if (m.small.length) bad.push(`${what}: targets under 24px: ${m.small.slice(0, 4).join(" | ")}`);
+      const lo = low(await measureText(page, { scrollSteps: 0, within: FLOATS }));
+      floatSeen.lit++;
+      if (lo.length) bad.push(`${what}: contrast under 4.5:1: ${[...new Set(lo)].slice(0, 3).join(" | ")}`);
+    }
+    await page.keyboard.press("Escape");
+    await page.evaluate(closeFloats);
+    await page.waitForTimeout(250);
+    return found.length > 0;
+  };
+  if (await page.evaluate(openDialogs)) {
+    await page.waitForTimeout(200);
+    await read("every dialog of the page shown at once", false);
+    await page.evaluate(closeFloats);
+    await page.waitForTimeout(120);
+  }
+  let listed = false;
+  for (const [what, how] of OPENERS) {
+    const got = await opened(what, how);
+    if (how === SHOW_ALL) listed = got;
+  }
+  if (!listed && spec) {
+    const names = await page.evaluate(tabNames, TABLISTS[spec.id] || "");
+    for (let i = 1; i < names.length && !listed; i++) {
+      if (!(await page.evaluate(pressTab, i))) continue;
+      await page.waitForTimeout(450);
+      listed = await opened(`the first Show all, on the tab "${names[i]}"`, SHOW_ALL);
+    }
+  }
+  return [...new Set(bad)];
+}
+
 const browser = await launch();
 const started = Date.now();
 const failures = [];
@@ -363,6 +428,63 @@ try {
   console.log(`    rings: ${soft.rings} read, ${soft.ringsClipped} clipped; glass: ${glassSeen.rimmed} rims and ${glassSeen.lensed} lenses read`);
   if (!ONLY) ok(glassSeen.rimmed > 1000 && glassSeen.lensed > 100, `IN EVERY ONE OF THOSE STATES EVERY GLASS SURFACE WAS READ: ${glassSeen.rimmed} rims, each the registered one for its material and radius and none on a box smaller than two of its tiles, ${glassSeen.lensed} lenses, each a registered one for its radius, and no pane, knob, chrome or float of a registered radius left without its rim`);
   if (!ONLY) ok(soft.rings > 1200 && soft.ringsClipped > 20, `IN THE PATH TIER ${soft.rings} FOCUSED CONTROLS WERE READ: the ${soft.ringsClipped} that are clipped to the path draw their ring inside it, and every other one keeps the offset it has natively`);
+
+  if (!ONLY || ONLY.test("floats")) {
+    const jobs = [];
+    for (const spec of ALL) {
+      if (!DESIGN_PAGES.includes(designPageOf(render(spec)))) continue;
+      for (const size of [VIEWPORTS[0], VIEWPORTS[2]]) if (!PICK || PICK.test(`${spec.id}@${size[0]}`)) jobs.push({ spec, size });
+    }
+    const lost = [];
+    const worker = async () => {
+      for (let job = jobs.shift(); job; job = jobs.shift()) {
+        const { spec, size } = job;
+        let handle = null;
+        try {
+          handle = await open(browser, spec, size, shelled(spec));
+          await handle.page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 8000 }).catch(() => null);
+          await handle.page.waitForTimeout(500);
+          const bad = await floats(handle.page, { spec });
+          if (handle.errors.length) bad.push(`page error: ${handle.errors[0]}`);
+          if (bad.length) lost.push(`${spec.id}@${size[0]}x${size[1]}: ${bad.slice(0, 4).join(" ;; ")}`);
+        } catch (error) {
+          lost.push(`${spec.id}@${size[0]}x${size[1]}: ${String(error && error.message || error).slice(0, 300)}`);
+        } finally {
+          if (handle) await handle.ctx.close();
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: JOBS }, worker));
+    eq(lost, [], "EVERY FLOAT OF EVERY FLOWS PAGE, AT 1440x820 AND 390x844: every dialog the page holds is shown, then the Ask dock, the freshness popover, the command palette, the first Show all (looked for on every tab of the page's first tab list until one is found) and the ticker's module sheet are opened by their own controls. Each one is the float glass (the thick material, something frosted behind it), wears the registered float rim on four equal corners of the registered curve, and stands at least 8px inside every edge of the viewport, or is a square full-bleed sheet with no rim; one opened by its own control has nothing of the page over any of its four edges; with it open the page's glass census and both curve tiers still hold; no text inside it is cut by a clipping ancestor, every target in it is 24px or reachable over 24px, and its text is at 4.5:1 over its own pixels");
+    console.log(`    floats: ${floatSeen.read} read in ${floatSeen.kinds.size} kinds (${[...floatSeen.kinds].sort().join(", ")}), ${floatSeen.lit} measured for contrast`);
+    if (!ONLY && !PICK) ok(floatSeen.read > 150 && floatSeen.kinds.size >= 14 && floatSeen.lit > 60, `${floatSeen.read} floats of ${floatSeen.kinds.size} kinds were read and ${floatSeen.lit} had their text measured`);
+
+    const P = '.flows-body[data-design="2"]';
+    const at = (id) => ALL.find((s) => s.id === id);
+    const wrongFloats = [
+      ["a dialog on the pane's material", at("long"), VIEWPORTS[0], `${P} dialog { background: var(--mat-regular) !important; }`, /NOT THE FLOAT GLASS/],
+      ["a dialog with nothing frosted behind it", at("long"), VIEWPORTS[0], `${P} dialog { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }`, /NOTHING FROSTED BEHIND IT/],
+      ["a dialog without its rim", at("long"), VIEWPORTS[2], `${P} dialog { border-image: none !important; }`, /WITHOUT THE FLOAT RIM/],
+      ["a dialog on the pane's 14px corner", at("long"), VIEWPORTS[0], `${P} dialog { border-radius: calc(var(--r-md) * ${G.G2_ROLES.float.scale}) !important; }`, /CORNERS OF/],
+      ["the Flow Lab dialogs at the main column's full width, as the current design opens them", at("flowlab"), VIEWPORTS[0], `${P} .flows-main > dialog.fl-dlg { width: 100%; max-width: none; }`, /fl-dlg: STANDS 0\//],
+      ["a dialog pinned to the top left corner of the window", at("desk"), VIEWPORTS[0], `${P} .dk-sc-dialog { margin: 0 !important; }`, /dk-sc-dialog: STANDS 0\/0\//],
+      ["a phone sheet that reaches the screen's edges and keeps its corners", at("overview"), VIEWPORTS[2], `${P} .hm-sheet { inset: auto 0 0 0 !important; width: 100% !important; }`, /hm-sheet: STANDS 0\//],
+      ["the Ask dock flush with the window", at("long"), VIEWPORTS[0], `${P} .ak-dock { right: 0 !important; bottom: 0 !important; }`, /ak-dock-panel: STANDS/],
+      ["the ticker's sheet left under the phone's tab bar, as the current design leaves it", at("ticker"), VIEWPORTS[2], `${P} .ft-sheet { bottom: 12px !important; }`, /ft-sheet: COVERED BY SOMETHING THAT IS NOT PART OF IT/],
+      ["text at a fifth of full ink inside a popover", at("long"), VIEWPORTS[0], `${P} .ui-pop { --label-1: var(--label-4); --label-2: var(--label-4); --label-3: var(--label-4); }`, /the freshness popover: contrast under 4\.5:1/],
+    ];
+    for (const [title, spec, size, css, want] of PICK ? [] : wrongFloats) {
+      const handle = await open(browser, spec, size, planted(shelled(spec), css));
+      try {
+        await handle.page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 8000 }).catch(() => null);
+        await handle.page.waitForTimeout(500);
+        const bad = await floats(handle.page, { deep: false, spec });
+        ok(bad.some((b) => want.test(b)), `PLANTED WRONG FLOAT FAILS: ${title} (${bad.join(" ;; ").slice(0, 220) || "nothing was reported"})`);
+      } finally {
+        await handle.ctx.close();
+      }
+    }
+  }
 
   if (!ONLY || ONLY.test("planted")) {
     const board = SPECS.find((s) => s.id === "long");

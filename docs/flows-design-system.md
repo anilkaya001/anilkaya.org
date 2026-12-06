@@ -316,6 +316,7 @@ tokens only. A rule's subject is a class, never a list of several: write
 | Phone panel switch | Under 900 px, the page's own grid of panel buttons with the same glass knob. |
 | Stat strip | One slim pane, the label over the figure, no glyph, 48 px; two rows of three on a phone when it holds six figures. |
 | Boards | Rows 40 px tall (46 px in a narrow container) under a flat header row, the Bullish, Bearish and Watch switch in the title row. A 1440x820 board shows 13 names where the current design shows 7. |
+| Float | Everything that opens over the page is one surface: the float glass on `--r-lg`, 12 px from every edge when centred, 8 px when it is a sheet. See "Floats" below. |
 
 Rows that do not fit are hidden by each page's own fitter, never clipped; the
 sheet changes heights and leaves the fitters to count again.
@@ -347,6 +348,54 @@ first tab list and repeats the layout checks there, and fails when a listed
 page has no spec.
 `D2_ONLY='^long@1440'` runs one page and viewport; `D2_ONLY='^planted$'` runs
 the planted wrong builds alone.
+
+### Floats: one glass for everything that opens over the page
+
+A float is anything that opens over the page: every `dialog` element
+whatever its class, the popover, the command palette, the Ask dock and the
+ticker's module sheet. Under the switch they are one surface.
+
+| Part | Rule |
+|---|---|
+| Material | The float slab of "Glass optics": `--mat-thick` under the sheen, the float frost behind it, the float rim, and the float lens where the engine bends a backdrop (`--gl-back-float-22`). |
+| Corner | `--r-lg` on all four corners, in the float role's curve. |
+| Place, centred | 12 px from every edge of the window (`max-width: calc(100vw - 24px)`). The engine's own dialog width left 18 px on five dialog classes and 12 px on the rest. |
+| Place, sheet | A sheet on a phone (the Home sheet, the Ask dock, the event drill, Positioning's drill) floats 8 px from the sides and the bottom and keeps four round corners. On a desktop the Ask dock stands 8 px from the right and 12 px from the bottom, and the page makes room for it. The ticker's module sheet stops 8 px above the phone's tab bar. |
+| Full bleed | The Flow Lab's contract drill under 900 px is the one float that fills the window: square, with no rim. |
+| Scrim | `--scrim` behind a modal dialog, and no blur of its own: the float frosts what is behind it once. |
+| Inside | A module moved into a sheet (a Home tile, a ticker module) lies flat on the float: no pane material, no rim and no radius of its own. |
+
+Five repairs live here because the current design must not move, and each
+is a fault of the current design too:
+
+- the two Flow Lab dialogs open at the main column's full width (the
+  shell's `.flows-main > *` width outranks the dialog's own, and Flow Lab
+  alone does not restate it);
+- the dialogs of the desk, the Events page, the network map and the vol
+  desk have no `margin: auto` under the reset and open in the top left
+  corner, and three of them name a background token that does not exist,
+  so the page shows through their text;
+- the ticker's module sheet ends under the phone's tab bar, so its last
+  38 px cannot be read;
+- the Ask dock's on-page button is 28 px tall on a touch screen, because
+  the sheet states the 44 px before the 28 px;
+- a focused tab of the ticker's sheet lost three sides of its ring to the
+  tab row's own clip.
+
+`tests/flows-design2-render.mjs` holds this in its `floats` block
+(`D2_ONLY=floats`; `D2_FLOATS='^ticker@'` picks pages). At 1440x820 and
+390x844 it shows every dialog a page holds, then opens the Ask dock, the
+freshness popover, the command palette, the first Show all (looking on
+every tab of the page's first tab list until it finds one) and the
+ticker's module sheet by their own controls. Each float must be the float
+glass with something frosted behind it, wear the float rim on four equal
+corners of the registered curve, and stand 8 px inside every edge of the
+window or be a square full-bleed sheet with no rim; one opened by its own
+control must have nothing of the page over any of its four edges; with it
+open the glass census and both curve tiers must still hold; and the text
+inside it must keep 4.5:1 over its own pixels. Ten planted wrong floats
+each fail, the Flow Lab dialog at full width and the sheet under the tab
+bar among them.
 
 ### The winter scene
 
@@ -731,7 +780,7 @@ and the outline of the corner are one family of curve.
 | thin | chip rows | 2.4 px | smoke | 0.46 | 11.5 px | 0.86 px |
 | chrome | sidebar, tab bar, top bar | 3.4 px | smoke | 0.58 | 16.3 px | 1.22 px |
 | pane | panes, cards, tiles, strips | 5 px | smoke | 0.72 | 24 px | 1.79 px |
-| float | popovers, the palette, sheets | 7.2 px | smoke | 0.84 | 34.6 px | 2.57 px |
+| float | dialogs, sheets, the popover, the palette, the Ask dock | 7.2 px | smoke | 0.84 | 34.6 px | 2.57 px |
 | knob | the selected item of a switch | 3.2 px | opal | 0.14 | 12 px | 1.14 px |
 | control | top bar controls | 1.3 px | opal | 0.06 | 4.9 px | 0.47 px |
 
@@ -750,9 +799,10 @@ bends more.
   PNG in all). The corner tile is cut on the superellipse, so the bright
   line follows the curve in both curve tiers. A rim needs a curve tier: it
   is set inside the same `@supports` as the curves.
-- **Lenses, where the engine can bend a backdrop.** Four surfaces carry a
-  displacement map built from D: the two knobs, the floats and the phone tab
-  bar's top edge. A map is an SVG filter in the lens file whose image is nine
+- **Lenses, where the engine can bend a backdrop.** Four registered
+  surfaces carry a displacement map built from D: the two knobs, the float
+  (which every dialog, sheet, popover and the Ask dock wears) and the phone
+  tab bar's top edge. A map is an SVG filter in the lens file whose image is nine
   tiles of fixed size (four corners, four edges, a neutral middle), so the
   rounded edge keeps its width whatever the size of the box. The token is
   the slab's frost and then the map, in that order. Only an engine the shell
@@ -781,8 +831,10 @@ the sheet is unset and the shell's own fallbacks stand.
   prove the curve and the rim and say nothing of the blur; a float there
   shows the page sharp through its 0.84 tint, which Safari and Firefox
   themselves do not do.
-- The lens is on four surfaces. Toggles, sliders, sticky bars, dialogs,
-  tooltips and the Ask dock have none.
+- The lens is on the two knobs, the phone tab bar's top edge and every
+  float (dialogs, sheets, the popover, the palette, the Ask dock, the
+  ticker's module sheet). Tooltips, toggles, sliders and the top bar's
+  strip have none.
 - This is a model of a glass slab under stated lights, held to closed forms
   and a ray tracer. It is not a copy of any platform's material, whose
   construction is not published, and it does not claim to match one.
