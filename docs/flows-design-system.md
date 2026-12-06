@@ -1450,6 +1450,18 @@ wide, under the 640 px the scene and the four-column map need, so it shows the s
 logos on the other tiles and pages, and the Financials module on a name's page, are the next steps of the
 same direction.
 
+## A name's page under the switch: Financials
+
+`assets/js/flows-ticker-fin.js` with `assets/css/flows-ticker-fin.css`, the deferred group `fin`, declared by `tickerPage({ design })` only under the switch. It draws the parts of the companion record the nightly already stores (`dx.parts` of `GET /api/flows/card-x`) and makes no request of its own.
+
+- **One module, nine blocks, no nested cards.** The blocks are divided by hairlines (each block draws a 1 px line to its left and top and the grid clips the outer ones), so the module is one pane of glass and adds no radius: the curve sheet has nothing to mirror.
+- **Vocabulary.** A block is a 13 px title with its period and currency at the right in the caption ink. A figure is a caption label over a 20 px numeral with a caption sub-line (a signed change takes the up or down ink and its sign; colour is never the only channel). Tables are the compact row table: caption-ink header, hairline rows, right-aligned tabular numerals, a truncated name with its title.
+- **Charts** are SVG on a fixed frame (160 by 56 for a small multiple, 320 by 72 in a block) scaled uniformly with the box, never stretched. Bars share one scale within a chart; the newest bar takes the accent ink and the earlier ones 44 per cent of it; a loss hangs below a zero line in the down mark; a period the feed did not state is a dashed outline. The three margin lines differ by dash as well as by tone.
+- **Absent is said, block by block.** A part left out of the record, failed, empty or never read is an em dash with that sentence in its own block. A figure is written in dollars only when the statements say USD; otherwise the currency code follows the number, or "currency not stated".
+- **Segments that nest.** Where a row's members contain another row's, the parts stand under their segment as a share of it and no share of a whole is drawn: the stored total would count the parts twice.
+- **Fit.** The module is a size container: one column under 620 px, two to 980 px, rows of two and three above, and from 1,500 px three rows of 24 columns, which is the whole module in one view of an open module on a 2560 x 1440 screen.
+- **Not drawn:** forward estimates (the stored part holds the oldest rows, see the state file's note for the backend), dividends and splits (their amounts carry no stated unit).
+
 ## Forced colors
 
 `@media (forced-colors: active)` gives the module, chip and button a
