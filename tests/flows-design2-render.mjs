@@ -668,15 +668,16 @@ try {
       ["a pill cap two thirds of the height", paths((t) => edit(t, /border-radius: (\d*\.?\d+)px \/ (\d*\.?\d+)px; --g2-k: initial;/g, (m, x, y) => `border-radius: ${x}px / ${n4(Number(y) * 2 / 3)}px; --g2-k: initial;`)), null, /tier 2: .*for a pill of this height/],
       ["the radius scale left out", native((t) => edit(t, /corner-shape: superellipse\(1\.6\); border-radius: (\d*\.?\d+)px;/g, (m, v) => `corner-shape: superellipse(1.6); border-radius: ${n4(Number(v) / SCALE)}px;`)), null, /tier 1: .*REGISTERED 1\.3 TIMES/],
       ["a mirror that rounds what the design left square: 6px for the board's flat header row", both((t) => t + `${P} .bd-head { border-radius: 6px !important; }\n`), null, /ROUNDED A CORNER THE DESIGN LEFT SQUARE/],
-      ["the avatar's circle given the corner role", native((t) => edit(t, /(\.fx-avatar) \{ corner-shape: round; border-radius: ([^;]+); \}/, (m, sel, v) => `${sel} { corner-shape: superellipse(1.6); border-radius: calc(${v} * ${SCALE}); }`)), null, /A FULL CIRCLE THE SHEET TURNED INTO A SUPERELLIPSE/],
+      ["the avatar's circle given the corner role", native((t) => edit(t, /(\.fx-avatar) \{ corner-shape: round; border-radius: ([^;]+); \}/, (m, sel, v) => `${sel} { corner-shape: superellipse(1.6); border-radius: calc(${v} * ${SCALE}); }`)), null, /A FULL CIRCLE THE SHEET TURNED INTO A SUPERELLIPSE/, board, null, true],
       ["a hit area clipped away: the segmented buttons clipped although their pseudo-element reaches outside", both((t) => t + `${P} .ui-seg-i { clip-path: shape(from 0 0, hline to 100%, vline to 100%, hline to 0, close) !important; }\n`), null, /tier 2: button\.ui-seg-i: ::after reaches/],
       ["a stale mirror: 14px for the pane the design rounds 22px", native((t) => swap(t, ".ui-card { corner-shape: superellipse(1.6); border-radius: 28.6px; }", ".ui-card { corner-shape: superellipse(1.6); border-radius: 18.2px; }")), null, /tier 1: .*CORNER BOX IS 18\.2px, REGISTERED 1\.3 TIMES THE DESIGN RADIUS 22px/],
       ["a pane left on its arc: every clip of the path tier cleared", paths((t) => edit(t, /--g2-k: var\(--g2-s\d+\);/g, "--g2-k: initial;")), null, /tier 2: .*TIER 2 DRAWS NO PATH FOR IT.*not under the 12\.55 px floor/],
       ["a rim arc that is the design radius, not the hugging arc", paths((t) => edit(t, /border-radius: (\d*\.?\d+)px; --g2-k: initial; --g2-f: initial;/g, (m, v) => `border-radius: ${n4(Number(v) / (SCALE * UNIT.hug))}px; --g2-k: initial; --g2-f: initial;`)), null, /tier 2: .*the hugging arc is/],
       ["a squeezed track left on the arc of its unsqueezed corner box", paths((t) => edit(t, /(\.mk-track \.mk-bar) \{ border-radius: \d*\.?\d+px;/, (m, sel) => `${sel} { border-radius: ${n4(9 * SCALE * UNIT.hug)}px;`)), null, /tier 2: i\.mk-bar[^:]*: LEFT ON ITS HUGGING ARC AND/, market, "Sectors"],
     ];
-    for (const [title, patch, css, want, where = board, tab = null] of wrongCurve) {
-      const html = css ? planted(shelled(where), css) : shelled(where);
+    for (const [title, patch, css, want, where = board, tab = null, pin = false] of wrongCurve) {
+      const base = pin ? PAGES.railShell(shelled(where), "fn_rail=pin") : shelled(where);
+      const html = css ? planted(base, css) : base;
       const handle = await open(browser, where, VIEWPORTS[0], html, patch);
       try {
         if (tab) {
