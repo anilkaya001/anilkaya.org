@@ -2,8 +2,8 @@
 
 Fire & Forget is how data moves through Flows without anyone waiting on it: reads are fired at the feed as fast as the feed
 allows, writes travel in batches that do not wait key by key, and a final reconcile proves the store holds what the run
-believes it wrote. This document is the specification of that transport and the argument for each rule. The wires product
-that carries the same name is specified in `docs/ff/contract.md`.
+believes it wrote. This document is the specification of that transport and the argument for each rule. A wires product
+once carried the same name; it was retired on 2026-12-05 and its code removed.
 
 Three planes:
 

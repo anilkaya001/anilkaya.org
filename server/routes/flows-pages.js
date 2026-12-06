@@ -1,6 +1,5 @@
 import { HttpError, fixtureRefused, redirect, tickerParam } from "../http.js";
-import { FLOWS_PAGES, designShell, ffSlots, fireNav, ownerNav, macroNav, oracleShell, positioningNav, sideShell, snowShell } from "../../shared/flows-pages.js";
-import { ROUTE_FLAGS, flagOn, modeOf as ffMode } from "../ff-health.js";
+import { FLOWS_PAGES, designShell, ownerNav, macroNav, oracleShell, positioningNav, sideShell, snowShell } from "../../shared/flows-pages.js";
 import { memberShell } from "../../shared/flows-member-shell.js";
 import { modeOf } from "../../shared/flows-member-state.js";
 import { EXPORT_PAGES, pageHold } from "../../shared/flows-export-build.js";
@@ -53,9 +52,6 @@ const atlasAccess = (env, owner, macroOn) => ({
   hasFlows2: pageGateOpen(gateWord(env, "FLOWS_2"), owner),
   hasLedger: pageGateOpen(gateWord(env, "FLOWS_LEDGER"), owner),
   hasPositioning: pageGateOpen(gateWord(env, "FLOWS_POSITIONING"), owner),
-  hasFire: ffPageOpen(env, "fire"),
-  hasWires: ffPageOpen(env, "wires"),
-  hasInbox: ffPageOpen(env, "inbox"),
   hasResearch: researchOn(env, owner),
 });
 
@@ -70,10 +66,6 @@ export const memberOptions = (env, owner, slug) => {
     exportsOn,
   };
 };
-
-export const ffPageOpen = (env, part) => ffMode(env) !== "off" && flagOn(env, ROUTE_FLAGS[part]);
-
-const ffPending = (page) => (username, summary, owner, scenes, env) => FLOWS_PAGES.ffPendingPage({ username, page, shadow: ffMode(env) === "shadow" });
 
 const PAGES = Object.freeze([
   { slug: "", from: "overview", summary: true, render: (username, summary, owner, scenes, env) => FLOWS_PAGES.overviewPage({ username, summary, net: homeNet(env, owner) }) },
@@ -96,10 +88,6 @@ const PAGES = Object.freeze([
   { slug: "political", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.politicalPage({ username, layers: positioningMode(env, owner) }) },
   { slug: "positioning", gate: "FLOWS_POSITIONING", render: (username) => FLOWS_PAGES.positioningPage({ username }) },
   { slug: "status", ownerOnly: true, render: (username) => FLOWS_PAGES.statusPage({ username }) },
-  { slug: "fire", ff: "fire", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.firePage({ username, shadow: ffMode(env) === "shadow", feed: eventRiskOpen(env, owner) }) },
-  { slug: "inbox", ff: "inbox", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.inboxPage({ username, shadow: ffMode(env) === "shadow" }) },
-  { slug: "digest", ff: "inbox", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.digestPage({ username, shadow: ffMode(env) === "shadow" }) },
-  { slug: "wires", ff: "wires", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.wiresPage({ username, shadow: ffMode(env) === "shadow" }) },
   { slug: "atlas", render: (username, summary, owner, scenes, env, _voldesk, gates) => FLOWS_PAGES.atlasPage({ username, access: atlasAccess(env, owner, gates.macroOn) }) },
 ]);
 
@@ -164,7 +152,6 @@ export function flowsPageRows(deps) {
           if (!pageGateOpen(mode, mode !== "off" && mode !== "on" && isOwner(env, session.username))) throw HttpError.of("not_found");
         }
         if (session && page.open === "macro" && !macroOn(env, isOwner(env, session.username))) throw HttpError.of("not_found");
-        if (session && page.ff && !ffPageOpen(env, page.ff)) throw HttpError.of("not_found");
         const summary = session && page.summary ? await readFlowsSummary(env, "board") : null;
         if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, false));
         const owner = isOwner(env, session.username);
@@ -174,9 +161,7 @@ export function flowsPageRows(deps) {
         if (page.flowlab && !labOn) throw HttpError.of("not_found");
         const shown = memberShell(oracleShell(flowlabShell(page.render(session.username, summary, owner, scenesOn(env, session.username), env, voldeskOn(env, session.username), { macroOn, macroLiveOn }), slug, labOn), oracleMode(env, owner), slug), memberOptions(env, owner, slug));
         const shelled = macroOn(env, owner) ? macroNav(shown) : shown;
-        const rendered = fireNav(shelled, ffPageOpen(env, "fire"), slug);
-        const marked = ffSlots(rendered, { mark: ffPageOpen(env, "wires"), panel: ffPageOpen(env, "inbox"), slug });
-        const railed = positioningNav(marked, positioningMode(env, owner), slug);
+        const railed = positioningNav(shelled, positioningMode(env, owner), slug);
         return html(dressed(sideShell(owner ? ownerNav(railed) : railed, request.headers.get("Cookie")), env, owner));
       },
     });

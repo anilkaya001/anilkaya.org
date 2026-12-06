@@ -36,10 +36,6 @@ const GROUPS = [
     links: [["Strategy", "/flows/strategy/"], ["Premium desk", "/flows/desk/"]],
   },
   {
-    id: "wires", title: "Wires", detail: "Follow standing alerts and their history.",
-    links: [["Fire", "/flows/fire/", "hasFire"], ["Wires", "/flows/wires/", "hasWires"], ["Inbox", "/flows/inbox/", "hasInbox"], ["Digest", "/flows/digest/", "hasInbox"]],
-  },
-  {
     id: "neuron", title: "Neuron", detail: "Read the market summary alongside the underlying activity.",
     links: [["Market reading", "/flows/#hmVerdict"]],
   },

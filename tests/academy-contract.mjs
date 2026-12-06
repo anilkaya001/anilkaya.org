@@ -12,7 +12,6 @@ import * as FLOWS_LIVE from "../shared/flows-live-worker.js";
 import { FLOWS_REGISTRY, FLOWS_SCHEMA_SQL, upgradeColumns, upgradeTables, addedOf } from "../server/schema.js";
 import * as FLOWS_DOSSIER from "../shared/flows-dossier-worker.js";
 import { SIGNED_IN_COLUMN_SQL } from "../shared/lab-sign-in.js";
-import { FF_SCHEMA_SQL } from "../shared/ff-schema.js";
 
 const root = new URL("../", import.meta.url);
 const read = (file) => readFileSync(new URL(file, root), "utf8");
@@ -180,7 +179,7 @@ assert.deepEqual(schemaDdl.filter((sql) => !FLOWS_SCHEMA_SQL.includes(sql)), [],
   "every table server/schema.js declares is in the registry the Worker's first-use batch is derived from");
 assert.deepEqual(FLOWS_REGISTRY.map((entry) => entry.ddl), [...FLOWS_SCHEMA_SQL],
   "and the first-use batch is the registry's DDL in registry order");
-workerDdl.unshift(...FLOWS_SCHEMA_SQL, ...FF_SCHEMA_SQL);
+workerDdl.unshift(...FLOWS_SCHEMA_SQL);
 const runtimeStatements = new Set(workerDdl);
 for (const file of readdirSync(new URL("shared/", root)).filter((f) => f.endsWith(".js")).sort()) {
   const src = read(`shared/${file}`);
@@ -283,16 +282,26 @@ const declaredAtRuntime = new Set(runtimeSources.flatMap((src) => [...src.matchA
 const builtAtRuntime = new Set([...Object.keys(fromRuntime.tables), ...Object.keys(fromRuntime.indexes), ...Object.keys(fromRuntime.triggers), ...Object.keys(fromRuntime.views)]);
 assert.deepEqual([...declaredAtRuntime].filter((name) => !builtAtRuntime.has(name)), [],
   "every CREATE statement in worker.js and shared/ reaches the runtime database this check builds");
-assert.deepEqual(Object.keys(fromSchema.tables).filter((t) => !fromRuntime.tables[t]).sort(), ["progress", "stats", "users"],
-  "the Worker creates every table schema.sql declares on first use, except users, progress and stats, which it never creates");
+const RETIRED_TABLES = ["ff_arch", "ff_confirm", "ff_hit", "ff_hit_mark", "ff_house_off", "ff_member", "ff_mute", "ff_note", "ff_receipt", "ff_record", "ff_run", "ff_state",
+  "ff_switches", "ff_wire", "ff_wire_symbol", "ff_wire_version"];
+assert.deepEqual(Object.keys(fromSchema.tables).filter((t) => !fromRuntime.tables[t]).sort(), [...RETIRED_TABLES, "progress", "stats", "users"].sort(),
+  "the Worker creates every table schema.sql declares on first use, except users, progress and stats, which it never creates, " +
+  "and the sixteen tables of the retired wires product, which stay in the store with their rows and are created, read and written by nothing");
+assert.deepEqual([...runtimeSources.join("\n").matchAll(/\bff_[a-z_]+\b/g)].map((m) => m[0]), [],
+  "no statement in worker.js, server/schema.js or shared/ names a table of the retired product");
 assert.deepEqual(Object.keys(fromRuntime.tables).filter((t) => !fromSchema.tables[t]), [],
   "and creates no table schema.sql does not declare");
 for (const table of Object.keys(fromRuntime.tables)) {
   assert.deepEqual(fromRuntime.tables[table], fromSchema.tables[table],
     `SCHEMA PARITY: the Worker's first-use DDL for ${table} declares what schema.sql declares`);
 }
-assert.deepEqual(fromRuntime.indexes, fromSchema.indexes, "the Worker's first-use DDL creates exactly schema.sql's indexes");
-assert.deepEqual(fromRuntime.triggers, fromSchema.triggers, "and exactly schema.sql's triggers");
+const retiredOf = (objects) => Object.keys(objects).filter((name) => name.startsWith("ff_")).sort();
+const liveOf = (objects) => Object.fromEntries(Object.entries(objects).filter(([name]) => !name.startsWith("ff_")));
+assert.deepEqual(retiredOf(fromSchema.indexes), ["ff_hit_by_symbol", "ff_hit_by_wire", "ff_wire_by_member"], "schema.sql keeps the retired product's three indexes");
+assert.deepEqual(retiredOf(fromSchema.triggers), ["ff_hit_frozen", "ff_hit_kept", "ff_wire_version_frozen", "ff_wire_version_kept"], "and its four triggers");
+assert.deepEqual(retiredOf(fromSchema.tables), RETIRED_TABLES, "and exactly its sixteen tables: no table named like them is added to the store");
+assert.deepEqual(fromRuntime.indexes, liveOf(fromSchema.indexes), "the Worker's first-use DDL creates exactly schema.sql's indexes, the retired product's aside");
+assert.deepEqual(fromRuntime.triggers, liveOf(fromSchema.triggers), "and exactly schema.sql's triggers, the retired product's aside");
 assert.deepEqual(fromRuntime.views, fromSchema.views, "and exactly schema.sql's views");
 const workerDayTables = [...workerSource.matchAll(/\baddDayColumn\(env, "(\w+)"\)/g)].map((m) => m[1]);
 assert.equal(workerSource.match(/\baddDayColumn\(/g).length, workerDayTables.length + 1,

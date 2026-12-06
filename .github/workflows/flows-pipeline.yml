@@ -105,7 +105,6 @@ jobs:
           FLOWS_POSITIONING_NIGHTLY: ${{ vars.FLOWS_POSITIONING_NIGHTLY }}
           FLOWS_POSITIONING_CAP: ${{ vars.FLOWS_POSITIONING_CAP }}
           FLOWS_EVENTRISK_NIGHTLY: ${{ vars.FLOWS_EVENTRISK_NIGHTLY || 'on' }}
-          FF_NIGHTLY: ${{ vars.FF_NIGHTLY || 'off' }}
           FLOWS_EVENTRISK_CAP: ${{ vars.FLOWS_EVENTRISK_CAP }}
           FLOWS_DEEPEN_CAP: ${{ (github.event_name == 'workflow_dispatch' && inputs.deepen_cap) || vars.FLOWS_DEEPEN_CAP }}
           FLOWS_FLOWLAB_ANALYTICS: ${{ vars.FLOWS_FLOWLAB_ANALYTICS || 'on' }}

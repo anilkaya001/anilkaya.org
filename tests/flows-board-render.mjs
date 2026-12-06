@@ -48,8 +48,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
-const HEALTH_BRAKE = (m) => / 429 /.test(m.text()) && new URL(m.location().url || "http://x/").pathname === "/api/ff/health";
-page.on("console", (m) => { if (m.type() === "error" && !HEALTH_BRAKE(m)) errors.push("console: " + m.text()); });
+page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
 await page.context().addCookies([
   { name: "flows_session", value: token, url: server.baseURL }]);
 

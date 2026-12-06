@@ -404,6 +404,8 @@ first), skipping events whose `em` or `m1d` is null (counted in `missing`) and e
 
 ### 6.7 `shared/flows-er-feed-templates.js` (read-only feed templates)
 
+Removed on 2026-12-06 with the wires product it served (the Fire page's From the feed segment and `assets/js/flows-er-fire.js` went with it). This section is the record of what was built.
+
 A leaf that imports `shared/ff-contract.js` (for `templateById`) and nothing else. `FEED_TEMPLATES` is a
 frozen table, each entry `{ id, title, type, target, fields, closest, differs }`:
 
