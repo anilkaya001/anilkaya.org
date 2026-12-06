@@ -840,6 +840,18 @@ const byId = (id) => INDEX.facts.find((f) => f.id === id);
      "and a response that really did fill the request keeps the ceiling sentence, " +
      "because that is the fact that separates a population we bounded from one they did");
 
+  const cover = (extra) => buildFactIndex({ news: { ...NEWS, requested: 100, returned: 63, kept: 60, cap: 60, ...extra } })
+    .facts.find((f) => f.id === "news/coverage");
+  const one = cover({});
+  ok(/holds 60 headlines of the 63 rows the feed returned against a request for 100, under a cap of 60 rows\./.test(one.say) && !("majorRows" in one.n),
+     `one read is stated as one read (${one.say})`);
+  const two = cover({ majorRead: { returned: 55 } });
+  ok(/holds 60 headlines, drawn from the 63 rows its newest read returned against a request for 100 and the 55 rows of a second read of major headlines, under a cap of 60 rows\./.test(two.say),
+     `two reads are stated as two, so the 60 are never said to come from the 63 alone (${two.say})`);
+  eq(two.n.majorRows, 55, "and the second read's count is a number the guard knows");
+  const failed = cover({ majorRead: { returned: null } });
+  eq(failed.say, one.say, "a second read that failed is not counted as a read that returned nothing");
+
   const thinTape = buildFactIndex({ market: { ...MARKET,
     premium: { ...MARKET.premium, priced: 3, topShare: 1 } } });
   ok(!thinTape.facts.some((f) => f.id === "market/concentration"),

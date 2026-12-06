@@ -143,6 +143,12 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | The Floor stretches its rows to fill its stage; pillar heights and the scale are untouched. | The floor is twelve columns by four rows in a stage that is three by two, so a fit to its width left two fifths of the stage empty. A steeper camera would shorten every pillar, and taller pillars would lean over the rows behind them; row spacing is the one dimension that encodes nothing. The stretch is found at the opening view only, so an orbit turns one scene. |
 | A Reporting row's time of day is a tag (BMO, AMC) and its date stands alone. | The cell beside the name has 41 to 109 px at the fits that draw rows; "Wed Dec 30 · AMC" needs 118. The last cell held the word gated on every unscored row of a list that is gated by construction, so it carries the time instead and keeps the reason in its title. The abbreviations are the earnings calendar's own. |
 | A dash states its reason in the cell. | The standing rule: an absent figure is a dash with its reason, never a bare dash and never a zero. |
+| Headlines are kept by source tier, then by time: a newsroom row ahead of a release-wire row, a row that is major or names a screened name ahead of the rest of its kind, a law-firm notice on a release wire last. | Of the 60 rows stored on 2026-12-04, 51 came from release wires. The feed's major flag does not separate the kinds: it flagged nine rows and seven of them were release-wire rows, so a first build that ranked by the flag and the screened names alone still showed mostly press releases and was discarded. A cap by time alone keeps what arrived last, and what arrives last is press releases. |
+| The nightly reads the headlines twice, the second time major only. The live pass does not. | The newest hundred rows cover a few hours of release wires, so the major rows a reader wants are older than one read reaches. One more call a night is nothing against 28,000; a second call in every live pass would be about 27 a day for rows that change slowly, and the pass ranks its one read by the universe it already holds. |
+| The list behind All shows the best eight by tier, in stored order, and says so only when that is not the newest eight. | Eight rows of sixty are shown. On the rows stored on 2026-12-04 the newest eight held three newsroom rows, four releases and a law-firm notice while six more newsroom rows sat further down; the eight shown now are all newsroom rows. Stored order keeps the ages descending, which the rail's merge and three suites rely on. |
+| A major-only read that fails is a null and costs the major rows alone. | Whether the feed honours the switch cannot be proved offline. A null count says the read failed; a duplicate count equal to the read's own says the switch was ignored; either is visible in the stored payload the morning after. |
+| The release wires are a named list of ten, compared by letters and digits alone; every other source is a newsroom. | A list can be audited and a guess cannot: the stored payload tallies every usable row by its source (`sources`), so a wire the list lacks shows there the morning after. A source that is unknown or missing is a newsroom, so a newsroom is never demoted by mistake; the cost is that an unlisted wire ranks as one until it is added. |
+| A law-firm notice is a release-wire row whose headline matches a stated pattern on whole words, and it ranks last whatever its flag. | Shareholder-alert notices arrive in bursts and the feed flags some of them major. The pattern is read on release-wire rows only: the same words in a newsroom headline are news. |
 | The freshness contract carries the timing tag. | It holds a 3 ms bound on a cold calendar call, read off the wall clock when the CPU clock is too coarse; beside another suite in the same shard it read 3.88 ms on unchanged code. A timing suite runs alone and is retried once in CI. |
 
 ## 4. Open limits
@@ -176,6 +182,12 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - A name whose chain runs past three pages is read by the nightly with one more request, its nearest expiry alone. The reader makes no such request, so for those names, the most liquid ones, that expiry's contracts are matched only where the three pages hold them.
 - No mode builds a card from the earlier quotes. It needs the read time on the card and beside every price a page prints, and it waits for the first nights of evidence.
 - A session whose reader did not run (a scheduler outage, a refused credential) has no snapshot: the nightly records an empty comparison and the cards are what they were. Nothing dispatches the reader but its own schedule and a manual dispatch.
+- Whether the feed honours the major-only switch is not known until the nightly of 2026-12-07. The stored payload answers it: `majorRead.returned` and `duplicates`.
+- A newsroom is any source not on the list of ten release wires. A wire the list does not name ranks as a newsroom until it is added; the stored payload's `sources` tally is where it shows.
+- The notice pattern is a word list. A notice worded another way ranks as a release, and a release that uses one of its phrases ranks last.
+- Under the cap every newsroom row of both reads is kept first, so release-wire rows leave the stored payload first and its window can reach further back than the newest read. Each row prints its own age.
+- On the rows stored on 2026-12-04 the tile's lead does not change (the newest row was already a major newsroom row); what changes that day is the list behind All.
+- The pre-market pass ranks by source and the major flag alone: it has no universe at hand, so a ticker proves nothing there.
 - Whether Safari and Firefox paint sooner with the early script is not measured: only Chromium runs here. The mechanism is plain `fetch` and a `Map`, so the requests are the same in every browser; the paint timing is not known.
 
 ### Site speed, release 2.11.1 against release 2.11.0
@@ -218,5 +230,7 @@ The pre-close reader and its comparison: `node scripts/flows-preclose.mjs --dry-
 ```bash
 node -e 'import("./shared/flows-vendor-ops.js").then((V)=>{const y=require("fs").readFileSync("docs/uw-openapi.yaml","utf8");const n=(p)=>p.replace(/\{[^}]+\}/g,"{}");const ops=V.OPS;const have=new Set(ops.flatMap((o)=>[n(o.path),n(o.op||o.path)]));console.log([...y.matchAll(/^  (\/api\/[^:\n]+):\s*$/gm)].map((m)=>m[1]).filter((p)=>!have.has(n(p))).join("\n"))})'
 ```
+
+The headlines: `node run.mjs --only flows-news,flows-home-news-render,flows-payload-shape,flows-live,flows-ready,flows-ask,pipeline --timeout-scale=3` from `tests/`.
 
 The production reads behind section 1 need the account's API token and are not part of any suite.
