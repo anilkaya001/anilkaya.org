@@ -364,7 +364,7 @@ ticker's module sheet. Under the switch they are one surface.
 | Full bleed | The Flow Lab's contract drill under 900 px is the one float that fills the window: square, with no rim. |
 | Scrim | `--scrim` behind a modal dialog, and no blur of its own: the float frosts what is behind it once. |
 | Inside | A module moved into a sheet (a Home tile, a ticker module) lies flat on the float: no pane material, no rim and no radius of its own. |
-| Scrolling | Home's sheet does not scroll its own box: the module inside it scrolls, in a box that ends 8 px inside the outline at the sides and the bottom (the float's 6 px bevel and 2 px more), under the Close button at the top. A row therefore leaves the sheet before it reaches the rim, where its text would stand on the bevel's bright band. The suite reads the same distance on every float and prints the kinds whose scrolling box still reaches the outline (five today, by class: `fl-dlg`, `sf-dlg`, `fd-dlg`, `dk-sc-dialog` and the command palette `ui-pal`); they follow with the float's shader rim. |
+| Scrolling | Content that scrolls inside a float scrolls in a box that ends 8 px inside the outline (the float's 6 px bevel and 2 px more), so a row leaves the float before it reaches the rim, where its text would stand on the bevel's bright band. Home's sheet does not scroll its own box: the module inside it scrolls, under the Close button. The command palette's list and the body of the feed pages' Show all dialog (`fd-dlg`) stop 8 px above the outline. The suite reads the distance on every float, holds these three, and prints the kinds whose scrolling box still reaches the outline (three today, by class: `fl-dlg`, `sf-dlg`, `dk-sc-dialog`); they follow with the float's shader rim. |
 
 Five repairs live here because the current design must not move, and each
 is a fault of the current design too:
@@ -394,10 +394,11 @@ corners of the registered curve, and stand 8 px inside every edge of the
 window or be a square full-bleed sheet with no rim; one opened by its own
 control must have nothing of the page over any of its four edges; with it
 open the glass census and both curve tiers must still hold; and the text
-inside it must keep 4.5:1 over its own pixels. On Home's sheet no
-scrolling box may end less than 8 px from the outline. Eleven planted
-wrong floats each fail, the Flow Lab dialog at full width, the sheet under
-the tab bar and a Home sheet that scrolls its own box among them.
+inside it must keep 4.5:1 over its own pixels. On Home's sheet, the
+command palette and the feed pages' Show all dialog no scrolling box may
+end less than 8 px from the outline. Thirteen planted wrong floats each
+fail, the Flow Lab dialog at full width, the sheet under the tab bar and
+a Home sheet that scrolls its own box among them.
 
 ### 2560 x 1440 is a first-class screen
 

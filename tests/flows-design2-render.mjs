@@ -328,7 +328,7 @@ async function judge(page, spec, width, errors, { contrast = true, focus = true,
   return { bad, m, seen, rounded };
 }
 
-const FLOAT = { selector: FLOATS, rim: "float-22", material: "--mat-thick", radius: 22, scale: G.G2_ROLES.float.scale, clear: lensOf("float", 22 * G.G2_ROLES.float.scale).w + 2, held: [".hm-sheet"] };
+const FLOAT = { selector: FLOATS, rim: "float-22", material: "--mat-thick", radius: 22, scale: G.G2_ROLES.float.scale, clear: lensOf("float", 22 * G.G2_ROLES.float.scale).w + 2, held: [".hm-sheet", ".ui-pal", ".fd-dlg"] };
 const SHOW_ALL = { text: "^(show all|show more|details)\\b" };
 const OPENERS = [
   ["the Ask dock", { selector: "#askDockTab, #fxTabAsk" }],
@@ -459,7 +459,7 @@ try {
     await Promise.all(Array.from({ length: JOBS }, worker));
     eq(lost, [], "EVERY FLOAT OF EVERY FLOWS PAGE, AT 1440x820 AND 390x844: every dialog the page holds is shown, then the Ask dock, the freshness popover, the command palette, the first Show all (looked for on every tab of the page's first tab list until one is found) and the ticker's module sheet are opened by their own controls. Each one is the float glass (the thick material, something frosted behind it), wears the registered float rim on four equal corners of the registered curve, and stands at least 8px inside every edge of the viewport, or is a square full-bleed sheet with no rim; one opened by its own control has nothing of the page over any of its four edges; with it open the page's glass census and both curve tiers still hold; no text inside it is cut by a clipping ancestor, every target in it is 24px or reachable over 24px, and its text is at 4.5:1 over its own pixels");
     console.log(`    floats: ${floatSeen.read} read in ${floatSeen.kinds.size} kinds (${[...floatSeen.kinds].sort().join(", ")}), ${floatSeen.lit} measured for contrast`);
-    console.log(`    floats with a scrolling box: ${floatSeen.scrolled}; kinds whose scrolling box ends under ${FLOAT.clear}px from the outline, reported and not yet held (${FLOAT.held.join(", ")} is held): ${[...floatSeen.under].filter((kind) => !FLOAT.held.some((h) => kind.includes(h))).sort().join(", ") || "none"}`);
+    console.log(`    floats with a scrolling box: ${floatSeen.scrolled}; kinds whose scrolling box ends under ${FLOAT.clear}px from the outline, reported and not yet held (${FLOAT.held.join(", ")} are held): ${[...floatSeen.under].filter((kind) => !FLOAT.held.some((h) => kind.includes(h))).sort().join(", ") || "none"}`);
     if (!ONLY && !PICK) ok(floatSeen.read > 150 && floatSeen.kinds.size >= 14 && floatSeen.lit > 60, `${floatSeen.read} floats of ${floatSeen.kinds.size} kinds were read and ${floatSeen.lit} had their text measured`);
 
     const P = '.flows-body[data-design="2"]';
@@ -475,6 +475,8 @@ try {
       ["the Ask dock flush with the window", at("long"), VIEWPORTS[0], `${P} .ak-dock { right: 0 !important; bottom: 0 !important; }`, /ak-dock-panel: STANDS/],
       ["the ticker's sheet left under the phone's tab bar, as the current design leaves it", at("ticker"), VIEWPORTS[2], `${P} .ft-sheet { bottom: 12px !important; }`, /ft-sheet: COVERED BY SOMETHING THAT IS NOT PART OF IT/],
       ["a sheet that scrolls its own box, so a row passes under the bevel", at("overview"), VIEWPORTS[0], `${P} .hm-sheet[open] { display: block !important; overflow: auto !important; }`, /hm-sheet: CONTENT SCROLLS UNDER THE BEVEL/],
+      ["a command palette whose list scrolls to the outline", at("long"), VIEWPORTS[0], `${P} .ui-pal-list { margin: 0 !important; }`, /ui-pal: CONTENT SCROLLS UNDER THE BEVEL/],
+      ["a Show all dialog whose body scrolls to the outline", at("events"), VIEWPORTS[2], `${P} .fd-dlg-b { margin-bottom: 0 !important; }`, /fd-dlg: CONTENT SCROLLS UNDER THE BEVEL/],
       ["text at a fifth of full ink inside a popover", at("long"), VIEWPORTS[0], `${P} .ui-pop { --label-1: var(--label-4); --label-2: var(--label-4); --label-3: var(--label-4); }`, /the freshness popover: contrast under 4\.5:1/],
     ];
     for (const [title, spec, size, css, want] of PICK ? [] : wrongFloats) {
