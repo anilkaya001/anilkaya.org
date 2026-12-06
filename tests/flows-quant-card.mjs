@@ -137,8 +137,8 @@ const vchain = QC.chainRowsByExpiry(vendorChain(), { ticker: "SYN", sessionDate:
 const slices = QC.buildSlices(vchain.expiries, { spot: SPOT, asOfMs: AS_OF_MS, rate: R });
 
 {
-  ok(slices.built.length === 5 && slices.built.every((e) => e.slice.method === "svi" || e.slice.method === "svi-repaired"),
-     `five expiries fit a raw SVI smile from their quotes (${slices.built.map((e) => e.slice.method).join(", ")})`);
+  ok(slices.built.length === 5 && slices.built.every((e) => ["svi", "svi-af", "essvi"].includes(e.slice.method)) && !!slices.surface && slices.surface.ok === true && slices.surface.method === "essvi",
+     `five expiries are fitted from their own quotes as slices of one surface checked free of calendar and butterfly arbitrage, eSSVI underneath (${slices.built.map((e) => e.slice.method).join(", ")})`);
   const zero = QC.zeroGammaOf(slices.built, { spot: SPOT, atr: 2 });
   ok(zero && zero.px !== null, "a put book below spot and a call book above it give a zero-gamma level");
   const contracts = [];

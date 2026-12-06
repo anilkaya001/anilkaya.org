@@ -1,5 +1,5 @@
 import { parityForward, black76, bsmGreeks, impliedVolB76, normPdf, forwardDelta, CONTRACT_SHARES } from "./flows-quant-bs.js";
-import { asSlice, sliceVolK, sliceTotalVariance, skewMetrics, eventTermFit, eventShape, sliceCallU, slicePutU, sviW, sviG, SMILE_LINES } from "./flows-quant-smile.js";
+import { asSlice, sliceVolK, sliceTotalVariance, skewMetrics, eventTermFit, eventShape, sliceCallU, slicePutU, sviW, sviG, SMILE_LINES, isRawSvi } from "./flows-quant-smile.js";
 import { impliedMove, lawFromSlice, lawBinned, binsAtHorizon, modelFreeWindow, rndMoments, MIN_HORIZON_SESSIONS } from "./flows-quant-density.js";
 import {
   runEngine, buildExpiry, ENGINE_VERSION, ENGINE_LINES, expiryProfile, normaliseLeg, lawIntervalsProb, lawExpect,
@@ -629,7 +629,7 @@ export function bookRows(calls, puts, ticker) {
 
 function transferredSlice({ entry, T, F, D, K, iv }) {
   const smile = entry && entry.smile;
-  if (!smile || (smile.method !== "svi" && smile.method !== "svi-repaired") || !smile.params) return null;
+  if (!smile || !isRawSvi(smile.method) || !smile.params) return null;
   const p = smile.params;
   if (!["a", "b", "rho", "m", "sigma"].every((key) => fin(p[key]))) return null;
   const k = Math.log(K / F);
@@ -712,7 +712,7 @@ function nearestSmile(expiries, expiry, T) {
   if (!Array.isArray(expiries)) return null;
   let best = null, gap = Infinity;
   for (const e of expiries) {
-    if (!e || !fin(e.T) || !(e.T > 0) || !e.smile || (e.smile.method !== "svi" && e.smile.method !== "svi-repaired")) continue;
+    if (!e || !fin(e.T) || !(e.T > 0) || !e.smile || !isRawSvi(e.smile.method)) continue;
     const d = e.expiry === expiry ? 0 : Math.abs(Math.log(e.T / T));
     if (d < gap) { gap = d; best = e; }
   }

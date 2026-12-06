@@ -206,7 +206,7 @@
     const q = window.FlowsQuant;
     return q && typeof q.sliceFromSummary === "function" && typeof q.sliceVolK === "function" && typeof q.skewMetrics === "function" && typeof q.smileGate === "function" ? q : null;
   };
-  const MSTATE = { svi: ["fit", "FITTED SVI"], "svi-repaired": ["repaired", "SVI, REPAIRED"], ssvi: ["fit", "FITTED SSVI"], mixture: ["fit", "FITTED MIXTURE"], flat: ["none", "NO FIT"] };
+  const MSTATE = { "svi-af": ["fit", "SVI, ARB-FREE"], essvi: ["fit", "ESSVI"], "essvi-interp": ["fit", "ESSVI, INTERPOLATED"], svi: ["fit", "FITTED SVI"], "svi-repaired": ["repaired", "SVI, REPAIRED"], ssvi: ["fit", "FITTED SSVI"], mixture: ["fit", "FITTED MIXTURE"], flat: ["none", "NO FIT"] };
   const QUOTE_SPAN = [0.4, 1.8];
   const HELD = { bound: "KINKED FIT", thin: "FEW QUOTES", loose: "LOOSE FIT", flat: "NO FIT", none: "NO FIT" };
 

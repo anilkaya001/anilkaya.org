@@ -584,7 +584,7 @@ const OUT = ENGINE.runEngine(BASE);
 {
   const ex = OUT.expiries[0];
   const truth = synthChain();
-  eq(ex.smile.method, "svi", "a clean 400-quote chain is fitted by raw SVI");
+  ok(["svi", "svi-af", "essvi"].includes(ex.smile.method), "a clean 400-quote chain is fitted from its own quotes on the arbitrage-free surface, stored in raw SVI form (" + ex.smile.method + ")");
   near(ex.smile.atmIv, truth.vol(ex.forward.F), 0.02, "the chain's ATM IV sits within 2 vol points of the generating smile (defect 1)");
   near(ex.forward.F, truth.F, 0.02, "the parity forward recovers the generating forward to two cents");
   ok(ex.smile.checks.ok && ex.smile.checks.minG >= 0, "the fitted slice passes the butterfly, Lee and minimum-variance checks");

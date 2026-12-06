@@ -1,6 +1,9 @@
 import { normCdf, normPdf, black76, black76ImpliedVol, impliedVolB76 } from "./flows-quant-bs.js";
 import { eventTerms } from "./flows-event-variance.js";
 
+export const RAW_SVI_METHODS = Object.freeze(["svi", "svi-repaired", "essvi", "essvi-interp", "svi-af"]);
+export const isRawSvi = (method) => RAW_SVI_METHODS.includes(method);
+
 export const SMILE_LINES = Object.freeze({
   TICK: 0.05,
   MIN_TICKS_OVER_INTRINSIC: 0.5,
@@ -516,7 +519,7 @@ export function nelderMead(f, x0, steps, opts = {}) {
   return { x: Array.from(pts[0]), f: vals[0], evals, iterations: it };
 }
 
-function pointsToArrays(points, T, space) {
+export function pointsToArrays(points, T, space) {
   const ks = [], ws = [], W = [];
   for (const p of points) {
     const w = fin(p.w) ? p.w : p.iv * p.iv * T;
@@ -755,7 +758,7 @@ function pava(values, weights) {
 
 export { pava };
 
-function atmTotalVariance(points, T) {
+export function atmTotalVariance(points, T) {
   const pts = points.slice().sort((a, b) => a.k - b.k);
   const wOf = (p) => (fin(p.w) ? p.w : p.iv * p.iv * T);
   let below = null, above = null;
