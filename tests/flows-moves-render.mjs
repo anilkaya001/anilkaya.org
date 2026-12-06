@@ -427,13 +427,27 @@ const partsRead = (page) => page.evaluate(() => {
     group: q(".mv-parts") ? q(".mv-parts").getAttribute("role") : null,
   };
 });
+const twoFrames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 const pickName = async (page, t) => {
-  const d = await dots(page);
-  const p = d.pts.find((q) => q.t === t);
-  if (!p) throw new Error("no dot for " + t);
-  const box = await page.locator("#mvPlot").boundingBox();
-  await page.mouse.click(box.x + p.x, box.y + p.y);
-  await page.waitForTimeout(200);
+  let seen = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await twoFrames(page);
+    const d = await dots(page);
+    const p = d.pts.find((q) => q.t === t);
+    if (!p) throw new Error("no dot for " + t);
+    const box = await page.locator("#mvPlot").boundingBox();
+    if (!box) throw new Error("the plot is not laid out when " + t + " is picked");
+    await page.mouse.click(box.x + p.x, box.y + p.y);
+    const picked = await page.waitForFunction((x) => { const e = document.querySelector("#mvSvg .pt[data-sel]"); return Boolean(e && e.dataset.t === x); }, t, { timeout: 2000 }).then(() => true, () => false);
+    if (picked) { await twoFrames(page); return; }
+    seen = await page.evaluate(([x, y]) => {
+      const sel = document.querySelector("#mvSvg .pt[data-sel]"), hit = document.elementFromPoint(x, y), r = document.getElementById("mvPlot").getBoundingClientRect();
+      return { selected: sel ? sel.dataset.t : null, view: document.getElementById("mvStage").dataset.view, at: [x, y], plot: [r.left, r.top, r.width, r.height], under: hit ? hit.tagName + "#" + hit.id + "." + String(hit.className && hit.className.baseVal !== undefined ? hit.className.baseVal : hit.className) : null, scroll: [scrollX, scrollY] };
+    }, [box.x + p.x, box.y + p.y]);
+    console.log("pickName: a click on " + t + " selected nothing new (attempt " + (attempt + 1) + "): " + JSON.stringify(seen));
+    if (seen.view !== "field" && page.viewportSize().width < 900) await page.click('#mvSeg5 [data-v="field"]');
+  }
+  throw new Error("two clicks on " + t + " did not select it: " + JSON.stringify(seen));
 };
 const expectParts = (t) => {
   const r = M.partsOf(PW.rows, t);
@@ -449,7 +463,7 @@ async function partsBlock(browser, js, P, same) {
     for (const t of order) {
       if (w < 900) await page.click('#mvSeg5 [data-v="field"]');
       await pickName(page, t);
-      if (w < 900) { await page.click('#mvSeg5 [data-v="detail"]'); await page.waitForTimeout(120); }
+      if (w < 900) { await page.click('#mvSeg5 [data-v="detail"]'); await twoFrames(page); }
       const got = await partsRead(page);
       const want = expectParts(t);
       P(got.big === t, w + ": the drill panel is on " + t + " (" + got.big + ")");
