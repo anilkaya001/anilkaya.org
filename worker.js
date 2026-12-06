@@ -48,6 +48,7 @@ import { positioningMode } from "./shared/flows-pos-switch.js";
 import { flowsEventRiskRows } from "./server/routes/flows-eventrisk.js";
 import { eventRiskOpen } from "./shared/flows-er-switch.js";
 import { flowsOracleRows } from "./server/routes/flows-oracle.js";
+import { flowsIdentityRows, keepsOwnCache } from "./server/routes/flows-identity.js";
 import { flowsLedgerRows } from "./server/routes/flows-ledger.js";
 import { flowsRotationRows } from "./server/routes/flows-rotation.js";
 import { flowsMacroRows } from "./server/routes/flows-macro.js";
@@ -3349,6 +3350,7 @@ flowsLedgerRows({ store: FLOWS_STORE, ensureFlowsTables, readLiveRows: FLOWS_LIV
 flowsRotationRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMeRows({ store: MEMBER_STORE, flowsStore: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMacroRows({ readServed, passthrough, macroOn, macroLiveOn, serveCachedVendorRead, vendorGate, buildNow: buildMacroNow, nightlyFreshHeaders, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
+flowsIdentityRows({ readFlowsPayload, storeGone }),
 flowsFilmRows(),
 flowsPageRows({ currentFlowsUser, readFlowsSummary: readHomeSummary, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), macroOn, macroLiveOn,
   scenesOn: (env, username) => {
@@ -4064,7 +4066,7 @@ function finalize(response, request, url) {
       url.pathname === "/flows" || url.pathname.startsWith("/flows/")) {
 
     const publicMarkets = url.pathname === "/api/markets" && cacheableMethod && out.status === 200;
-    if (!publicMarkets) out.headers.set("Cache-Control", "no-store");
+    if (!publicMarkets && !keepsOwnCache(url, out, request.method)) out.headers.set("Cache-Control", "no-store");
     if (url.pathname.startsWith("/api/flows/") && !out.headers.has("X-Server-Now")) {
       out.headers.set("X-Server-Now", String(Date.now()));
     }

@@ -1,0 +1,55 @@
+name: flows-identity
+
+on:
+  schedule:
+    - cron: "40 9 * * 0"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run against synthetic fixtures without reading the feed or publishing"
+        type: boolean
+        default: false
+      all:
+        description: "Read every name again, not only the ones that are due"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flows-identity
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+
+      - name: Verify the leg runs against fixtures
+        run: node scripts/flows-identity.mjs --dry-run
+
+      - name: Install the pinned image library
+        if: github.event_name != 'workflow_dispatch' || inputs.dry_run != true
+        working-directory: tests
+        run: npm ci --no-audit --no-fund
+
+      - name: Read names and logos
+        if: github.event_name != 'workflow_dispatch' || inputs.dry_run != true
+        env:
+          UW_API_KEY: ${{ secrets.UW_API_KEY }}
+          FLOWS_INGEST_TOKEN: ${{ secrets.FLOWS_INGEST_TOKEN }}
+          FLOWS_INGEST_URL: ${{ secrets.FLOWS_INGEST_URL }}
+          FLOWS_UW_TIMEOUT_MS: "15000"
+          IDENTITY_ALL: ${{ inputs.all == true && '--all' || '' }}
+        run: node scripts/flows-identity.mjs $IDENTITY_ALL

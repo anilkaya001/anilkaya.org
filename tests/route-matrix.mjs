@@ -15,6 +15,7 @@ import { flowsReadyRows } from "../server/routes/flows-ready.js";
 import { flowsDispatchRows } from "../server/routes/flows-dispatch.js";
 import { flowsPipelineRows } from "../server/routes/flows-pipeline.js";
 import { flowsEventRiskRows } from "../server/routes/flows-eventrisk.js";
+import { flowsIdentityRows } from "../server/routes/flows-identity.js";
 import { createRouter } from "../server/router.js";
 
 const FIXTURE_PATH = new URL("./fixtures-route-matrix.json", import.meta.url);
@@ -99,6 +100,7 @@ for (const q of ["board?side=short", "summary?t=NVDA", "dossier?t=NVDA", "card?t
   "lk?k=market,strips", "now?n=board:long,meta", "tape?t=NVDA", "ledger?scope=sector%3AEnergy&period=session", "ledger?scope=zz", "macro?part=odds", "macro/now?part=fx"]) light("/api/flows/" + q, { principals: ["anon", "member"] });
 row("/api/health");
 for (const p of ["/api/flows/ready", "/api/health", "/api/flows/ops", "/api/flows/ops?part=ai"]) row(p, { env: "ready-on" });
+for (const p of ["/api/flows/names", "/flows/logo", "/flows/logo?t=AAPL&v=7", "/flows/logo?t=1AB"]) row(p);
 row("/api/flows/coverage", { env: "coverage-on" });
 for (const q of ["eventrisk?t=NVDA", "eventrisk?part=sectors", "eventrisk?part=quote&t=NVDA", "eventrisk?part=zz", "eventrisk?t=SYX101"]) row("/api/flows/" + q);
 for (const q of ["eventrisk", "eventrisk?t=NVDA", "eventrisk?part=sectors", "eventrisk?part=zz"]) row("/api/flows/" + q, { env: "eventrisk-on" });
@@ -289,7 +291,7 @@ const src = workerSource();
   for (const m of slice(src, "const LEGACY_COURSE_PATHS = new Set([", "]);").matchAll(/"(\/lab\/[^"]+)"/g)) literals.add(m[1]);
   expect(src, /\bpath === "\//, { min: 20, why: "the route chain is scanned, not an empty match" });
   const stub = new Proxy({}, { get: () => () => null });
-  const table = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsPageRows(stub), flowsReadyRows(stub), flowsDispatchRows(stub), flowsPipelineRows(stub), flowsEventRiskRows(stub)).rows;
+  const table = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsPageRows(stub), flowsReadyRows(stub), flowsDispatchRows(stub), flowsPipelineRows(stub), flowsEventRiskRows(stub), flowsIdentityRows(stub)).rows;
   ok(table.length >= 77, "the router table holds the flows-read, flows-desk, flows-ai, flows-pages and ff families: " + table.length + " rows");
   for (const r of table) literals.add(r.path);
   ok(literals.size >= 70, "the chain and the table together declare every route literal: " + literals.size);

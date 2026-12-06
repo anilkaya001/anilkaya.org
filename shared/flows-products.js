@@ -77,6 +77,7 @@ const GLOBALS = [
   global("flowlab-corr", { capBytes: 32 * 1024, required: ["v", "sessionDate", "status"] }),
   global("eventrisk", { capBytes: 96 * 1024, required: ["v", "sessionDate", "generatedAt"] }),
   global("er-sectors", { cadence: "weekly", capBytes: 96 * 1024, required: ["v", "readAt"] }),
+  global("names", { cadence: "weekly", capBytes: 96 * 1024, targetByMin: null, dueByMin: null, required: ["v", "sessionDate", "generatedAt", "n", "t", "nm", "lg", "d"] }),
 ];
 
 const dated = (id, source, over = {}) => product(id, "dated", { pattern: source, archive: true, ...over });
@@ -101,6 +102,7 @@ const NAMES = [
 const UNLISTED_NAMES = [
   named("oracle", { population: "carded", capBytes: 6 * 1024, required: ["v", "ticker", "sessionDate", "generatedAt", "state", "calls"] }),
   named("quotes", { population: "universe", cadence: "session", capBytes: 96 * 1024, targetByMin: null, dueByMin: null, required: ["v", "ticker", "sessionDate", "generatedAt", "px", "q"] }),
+  named("logo", { population: "universe", cadence: "weekly", capBytes: 32 * 1024, targetByMin: null, dueByMin: null, required: ["v", "ticker", "sessionDate", "generatedAt", "type", "n", "ver", "b64"] }),
 ];
 
 const live = Object.entries(LIVE_KEYS).map(([key, spec]) => product(key, "live", {
