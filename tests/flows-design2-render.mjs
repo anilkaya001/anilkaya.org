@@ -12,6 +12,7 @@ import { STRATEGY_TICKER, DESK_QUERY, strategyWorld, deskWorld } from "./lib/des
 import * as G2W from "./lib/g2-world.mjs";
 import { census, censusFaults } from "./lib/optics-world.mjs";
 import * as G from "../shared/flows-g2.js";
+import { lensOf } from "../shared/flows-optics.js";
 import { buildGlass, parseRules, spreadIs, GLASS_LENSES, GLASS_RIMS } from "../scripts/build-flows-glass.mjs";
 import { fakeD1 } from "./lib/d1-fake.mjs";
 import { audit, closeFloats, floatFaults, floatRead, FLOATS, focusAudit, openDialogs, pressFirst, pressTab, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
@@ -327,7 +328,7 @@ async function judge(page, spec, width, errors, { contrast = true, focus = true,
   return { bad, m, seen, rounded };
 }
 
-const FLOAT = { selector: FLOATS, rim: "float-22", material: "--mat-thick", radius: 22, scale: G.G2_ROLES.float.scale };
+const FLOAT = { selector: FLOATS, rim: "float-22", material: "--mat-thick", radius: 22, scale: G.G2_ROLES.float.scale, clear: lensOf("float", 22 * G.G2_ROLES.float.scale).w + 2, held: [".hm-sheet"] };
 const SHOW_ALL = { text: "^(show all|show more|details)\\b" };
 const OPENERS = [
   ["the Ask dock", { selector: "#askDockTab, #fxTabAsk" }],
@@ -336,7 +337,7 @@ const OPENERS = [
   ["the first Show all", SHOW_ALL],
   ["the ticker's module sheet", { selector: ".ft-dock button" }],
 ];
-const floatSeen = { read: 0, lit: 0, kinds: new Set() };
+const floatSeen = { read: 0, lit: 0, kinds: new Set(), scrolled: 0, under: new Set() };
 
 async function floats(page, { deep = true, spec = null } = {}) {
   const bad = [];
@@ -344,6 +345,7 @@ async function floats(page, { deep = true, spec = null } = {}) {
     const found = await page.evaluate(floatRead, FLOAT);
     floatSeen.read += found.length;
     for (const f of found) floatSeen.kinds.add(f.el.replace(/^#\w+/, "").split(".").slice(0, 2).join("."));
+    for (const f of found) if (f.edge !== null) { floatSeen.scrolled++; if (f.edge < FLOAT.clear - 0.5) floatSeen.under.add(f.el.replace(/^#\w+/, "").split(".").slice(0, 2).join(".")); }
     for (const fault of floatFaults(found, { ...FLOAT, alone })) bad.push(`${what}: ${fault}`);
     for (const fault of await glass(page)) bad.push(`${what}: glass: ${fault}`);
     if (deep && found.length) { const c = await curves(page); for (const fault of c.bad.slice(0, 3)) bad.push(`${what}: curves: ${fault}`); }
@@ -457,6 +459,7 @@ try {
     await Promise.all(Array.from({ length: JOBS }, worker));
     eq(lost, [], "EVERY FLOAT OF EVERY FLOWS PAGE, AT 1440x820 AND 390x844: every dialog the page holds is shown, then the Ask dock, the freshness popover, the command palette, the first Show all (looked for on every tab of the page's first tab list until one is found) and the ticker's module sheet are opened by their own controls. Each one is the float glass (the thick material, something frosted behind it), wears the registered float rim on four equal corners of the registered curve, and stands at least 8px inside every edge of the viewport, or is a square full-bleed sheet with no rim; one opened by its own control has nothing of the page over any of its four edges; with it open the page's glass census and both curve tiers still hold; no text inside it is cut by a clipping ancestor, every target in it is 24px or reachable over 24px, and its text is at 4.5:1 over its own pixels");
     console.log(`    floats: ${floatSeen.read} read in ${floatSeen.kinds.size} kinds (${[...floatSeen.kinds].sort().join(", ")}), ${floatSeen.lit} measured for contrast`);
+    console.log(`    floats with a scrolling box: ${floatSeen.scrolled}; kinds whose scrolling box ends under ${FLOAT.clear}px from the outline, reported and not yet held (${FLOAT.held.join(", ")} is held): ${[...floatSeen.under].filter((kind) => !FLOAT.held.some((h) => kind.includes(h))).sort().join(", ") || "none"}`);
     if (!ONLY && !PICK) ok(floatSeen.read > 150 && floatSeen.kinds.size >= 14 && floatSeen.lit > 60, `${floatSeen.read} floats of ${floatSeen.kinds.size} kinds were read and ${floatSeen.lit} had their text measured`);
 
     const P = '.flows-body[data-design="2"]';
@@ -471,6 +474,7 @@ try {
       ["a phone sheet that reaches the screen's edges and keeps its corners", at("overview"), VIEWPORTS[2], `${P} .hm-sheet { inset: auto 0 0 0 !important; width: 100% !important; }`, /hm-sheet: STANDS 0\//],
       ["the Ask dock flush with the window", at("long"), VIEWPORTS[0], `${P} .ak-dock { right: 0 !important; bottom: 0 !important; }`, /ak-dock-panel: STANDS/],
       ["the ticker's sheet left under the phone's tab bar, as the current design leaves it", at("ticker"), VIEWPORTS[2], `${P} .ft-sheet { bottom: 12px !important; }`, /ft-sheet: COVERED BY SOMETHING THAT IS NOT PART OF IT/],
+      ["a sheet that scrolls its own box, so a row passes under the bevel", at("overview"), VIEWPORTS[0], `${P} .hm-sheet[open] { display: block !important; overflow: auto !important; }`, /hm-sheet: CONTENT SCROLLS UNDER THE BEVEL/],
       ["text at a fifth of full ink inside a popover", at("long"), VIEWPORTS[0], `${P} .ui-pop { --label-1: var(--label-4); --label-2: var(--label-4); --label-3: var(--label-4); }`, /the freshness popover: contrast under 4\.5:1/],
     ];
     for (const [title, spec, size, css, want] of PICK ? [] : wrongFloats) {

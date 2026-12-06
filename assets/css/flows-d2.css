@@ -898,7 +898,10 @@
 .flows-body[data-design="2"] .fd-dlg, .flows-body[data-design="2"] .dk-sc-dialog, .flows-body[data-design="2"] .nm-dlg, .flows-body[data-design="2"] .ftxc-dlg { margin: auto; }
 .flows-body[data-design="2"] .flows-main > dialog.fl-dlg { width: min(860px, calc(100vw - 24px)); margin: auto; }
 .flows-body[data-design="2"] .er-sheet { inset: 8px 8px 12px auto; height: auto; max-height: none; }
-.flows-body[data-design="2"] .hm-sheet > [data-sheet] { border-radius: 0; background: none; box-shadow: none; border-image: none; }
+.flows-body[data-design="2"] .hm-sheet[open] { display: flex; flex-direction: column; overflow: hidden; }
+.flows-body[data-design="2"] .hm-sheet > .hm-sheet-x { position: static; flex: none; }
+.flows-body[data-design="2"] .hm-sheet > [data-sheet] { flex: 0 1 auto; min-height: 0; margin: 0 8px 8px; padding-inline: calc(var(--sp-6) - 8px); overflow-y: auto; overscroll-behavior: contain; border-radius: 0; background: none; box-shadow: none; border-image: none; }
+.flows-body[data-design="2"] .hm-sheet > [data-sheet] > * { flex-shrink: 0; }
 .flows-body[data-design="2"] .ui-meter > i { border-radius: 0 3px 3px 0; }
 .flows-body[data-design="2"] .fd-dlg { width: min(960px, calc(100vw - 24px)); }
 .flows-body[data-design="2"] .fd-dlg-b, .flows-body[data-design="2"] .nm-dg { container: mod / inline-size; }

@@ -199,8 +199,18 @@ export const floatRead = ({ selector, rim, material }) => {
     if (s.display === "none" || s.visibility === "hidden") continue;
     const r = el.getBoundingClientRect();
     if (r.width < 4) continue;
+    let edge = null;
+    for (const box of [el, ...el.querySelectorAll("*")]) {
+      if (box.scrollHeight <= box.clientHeight + 1) continue;
+      const flow = getComputedStyle(box).overflowY;
+      if (flow !== "auto" && flow !== "scroll") continue;
+      const q = box.getBoundingClientRect();
+      if (q.height < 4) continue;
+      const d = box === el ? 0 : Math.round(Math.min(q.top - r.top, r.bottom - q.bottom) * 10) / 10;
+      edge = edge === null ? d : Math.min(edge, d);
+    }
     out.push({
-      el: name(el), tint: s.backgroundColor === tint, rim: want !== "" && urlOf(s.borderImageSource) === want, bare: s.borderImageSource === "none",
+      el: name(el), edge, tint: s.backgroundColor === tint, rim: want !== "" && urlOf(s.borderImageSource) === want, bare: s.borderImageSource === "none",
       frost: (s.backdropFilter || s.webkitBackdropFilter || "none") !== "none",
       radii: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((v) => parseFloat(v)),
       gaps: [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom].map((v) => Math.round(v * 10) / 10), w: Math.round(r.width), h: Math.round(r.height),
@@ -210,7 +220,7 @@ export const floatRead = ({ selector, rim, material }) => {
   return out;
 };
 
-export function floatFaults(found, { radius, scale, gap = FLOAT_GAP, alone = true }) {
+export function floatFaults(found, { radius, scale, gap = FLOAT_GAP, alone = true, clear = 0, held = [] }) {
   const faults = [];
   for (const f of found) {
     const bleed = f.h >= 4 && f.gaps.every((g) => Math.abs(g) <= 0.5);
@@ -224,6 +234,7 @@ export function floatFaults(found, { radius, scale, gap = FLOAT_GAP, alone = tru
     if (f.radii.some((r) => Math.abs(r - radius * scale) > 0.01)) faults.push(`${f.el}: CORNERS OF ${f.radii.join("/")}px, NOT FOUR OF ${radius}px ON THE REGISTERED BOX`);
     if (f.h >= 4 && f.gaps.some((g) => g < gap - 0.5)) faults.push(`${f.el}: STANDS ${f.gaps.join("/")}px FROM THE LEFT, TOP, RIGHT AND BOTTOM OF THE VIEWPORT, UNDER ${gap}px`);
     if (alone && f.under) faults.push(`${f.el}: COVERED BY SOMETHING THAT IS NOT PART OF IT: ITS ${f.under.toUpperCase()}`);
+    if (clear && f.edge !== null && f.edge < clear - 0.5 && held.some((kind) => f.el.includes(kind))) faults.push(`${f.el}: CONTENT SCROLLS UNDER THE BEVEL: A SCROLLING BOX ENDS ${f.edge}px FROM THE OUTLINE, UNDER ${clear}px`);
   }
   return faults;
 }
