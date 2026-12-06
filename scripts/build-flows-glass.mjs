@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
 import { G2_ROLES, cornerField, cornerTerms, exponentOf, pathFloor, shapeCss, unitCorner } from "../shared/flows-g2.js";
-import { FIELD, LIGHTING, SLABS, ambient, bend, decode, encode, fieldList, lamp, peak, rimPixel, sceneOf, slabFrost, slabIndex, slabTint } from "../shared/flows-optics.js";
+import { FIELD, LENSES, LIGHTING, RIM, RIM_FRAGMENT, RIM_PROBE, RIM_VERTEX, SLABS, ambient, bandIndices, bend, decode, encode, fieldList, lamp, lensOf, peak, rimPixel, rimProbe, sceneOf, slabFrost, slabIndex, slabTint } from "../shared/flows-optics.js";
 import * as OPTICS from "../shared/flows-optics.js";
 import * as PAGES from "../shared/flows-pages.js";
 
@@ -627,6 +627,52 @@ export const GLASS_LENSES = Object.freeze([
 
 export const GLASS_RADII = Object.freeze({ "--r-sm": 10, "--r-md": 14, "--r-lg": 22 });
 
+export const GLASS_SHADED = Object.freeze(["pane-22", "pane-14", "chrome-22"]);
+export const GLASS_SHADER_ON = ':root[data-glass="gl"]';
+export const GLASS_SEEK = "--gl-seek";
+export const GLASS_LENSED = "--gl-lens";
+export const GLASS_LENS_VERSION = 1;
+
+const plain = (v) => { const out = String(Number(Number(v).toFixed(6))); if (!/^-?\d+(\.\d+)?$/.test(out)) throw new Error("build-flows-glass: a number a stylesheet cannot carry as plain digits: " + v); return out; };
+
+export function seekOf(design, ids = GLASS_SHADED) {
+  const found = [];
+  const rule = /^\s*([^{}@]+?)\s*\{([^{}]*)\}\s*$/;
+  for (const line of design.split("\n")) {
+    const m = rule.exec(line);
+    if (!m) continue;
+    const rim = /border-image:\s*var\(--gl-rim-([a-z0-9-]+)\s*,/.exec(m[2]);
+    if (!rim || !ids.includes(rim[1])) continue;
+    for (const sel of splitTop(m[1], ",")) {
+      if (!sel.startsWith(G2_PREFIX + " ")) throw new Error("build-flows-glass: a rim rule outside the design prefix cannot be found by the shader: " + sel);
+      const bare = sel.slice(G2_PREFIX.length + 1).replace(/"/g, "'");
+      if (/::/.test(bare) || /[\\|]/.test(bare)) continue;
+      if (!found.includes(bare)) found.push(bare);
+    }
+  }
+  if (!found.length) throw new Error("build-flows-glass: the design sheet hands no surface a rim the shader takes");
+  return found.join(", ");
+}
+
+export function lensList(field = FIELD, lighting = LIGHTING) {
+  const role = G2_ROLES.pane, scene = sceneOf(field, lighting), probe = rimProbe();
+  const surfaces = GLASS_SHADED.map((id) => { const s = GLASS_RIMS.find((r) => r.id === id); if (!s) throw new Error("build-flows-glass: no rim " + id); return s; });
+  const glass = lensOf(surfaces[0].slab, surfaces[0].radius).glass;
+  if (surfaces.some((s) => lensOf(s.slab, s.radius).glass !== glass) || LENSES.pane.glass !== glass) throw new Error("build-flows-glass: the shader's surfaces are not one glass");
+  if (scene.lights.length !== 3 || field.base.length !== 4 || field.emitters.length !== 3) throw new Error("build-flows-glass: the shader is written for four ambient stops, three emitters and three lights");
+  const eta = bandIndices(glass);
+  return [
+    GLASS_LENS_VERSION, role.scale, role.rise, role.k, RIM.quarter, eta.r, eta.g, eta.b,
+    surfaces.length, ...surfaces.flatMap((s) => { const l = lensOf(s.slab, s.radius); return [s.radius, l.t, l.w]; }),
+    ...scene.lights.flatMap((l) => [...l.at, l.size, ...l.colour.map((c) => c * l.radiance)]),
+    RIM_PROBE.w, RIM_PROBE.h, RIM_PROBE.a, RIM_PROBE.k, RIM_PROBE.t, RIM_PROBE.lens, RIM_PROBE.row, RIM_PROBE.cells, ...RIM_PROBE.corner,
+    ...probe.bar, RIM_PROBE.slack.shift, RIM_PROBE.slack.d, RIM_PROBE.slack.lit, probe.corner,
+    ...probe.shifts.flatMap((three, i) => [...three, probe.lit[i]]),
+  ];
+}
+
+export const lensCss = (field = FIELD, lighting = LIGHTING) => lensList(field, lighting).map(plain).join(" ");
+
 const CRC = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
@@ -998,12 +1044,21 @@ export function poolCss(field = FIELD) {
 }
 
 export const GLASS_CLIENT = "assets/js/flows-glass.js";
-export const GLASS_MIRROR = Object.freeze(["decode", "encode", "linear", "hash", "lamp", "threshold", "encodeTable", "codeOf", "ambient", "twinkle", "fieldOf", "gridOf", "layout", "painter", "eaveGrid", "lookOf", "sprig", "hung", "eaveScene", "yardOf", "yardScene", "cover", "eavePainter"]);
+export const GLASS_MIRROR = Object.freeze(["decode", "encode", "linear", "hash", "lamp", "threshold", "encodeTable", "codeOf", "ambient", "twinkle", "fieldOf", "gridOf", "layout", "painter", "eaveGrid", "lookOf", "sprig", "hung", "eaveScene", "yardOf", "yardScene", "cover", "eavePainter", "stripsOf", "atlasOf", "fieldUniforms"]);
+export const GLASS_TABLES = Object.freeze(["ATLAS"]);
+export const GLASS_SHADER = Object.freeze({ RIM_VS: "RIM_VERTEX", RIM_FS: "RIM_FRAGMENT" });
+
+export const shaderText = (source) => source.split("\n").map((line) => line.trim()).filter(Boolean).join("\n") + "\n";
 export const GLASS_CLIENT_OPEN = '(() => {\n  "use strict";\n';
 export const GLASS_CLIENT_ROLES = '  if (typeof document === "undefined") {\n';
 
 export function mirrorOf(names = GLASS_MIRROR, from = OPTICS) {
   const parts = [`const ENCODE_STEPS = ${from.ENCODE_STEPS};`];
+  for (const name of GLASS_TABLES) parts.push(`const ${name} = ${JSON.stringify(from[name])};`);
+  for (const [as, name] of Object.entries(GLASS_SHADER)) {
+    if (typeof from[name] !== "string") throw new Error(`build-flows-glass: ${name} is not a shader source of the optics leaf`);
+    parts.push(`const ${as} = ${JSON.stringify(shaderText(from[name]))};`);
+  }
   for (const name of names) {
     if (typeof from[name] !== "function") throw new Error(`build-flows-glass: ${name} is not a function of the optics leaf, so the client cannot mirror it`);
     const src = String(from[name]);
@@ -1080,6 +1135,8 @@ export function buildOptics({ root = ROOT, field = FIELD, lighting = LIGHTING } 
     decl(GLASS_YARD, field.yard.band + "px"),
     decl(GLASS_ROOM, field.yard.room + "px"),
     decl(GLASS_RISE, field.garland.rise + "s"),
+    decl(GLASS_LENSED, lensCss(field, lighting)),
+    decl(GLASS_SEEK, `"${GLASS_SHADED.join(" ")}|${seekOf(design)}"`),
     point("--mat-blur-thick", "var(--gl-frost-float)"),
     point("--glass-lens", "var(--gl-frost-knob)"),
     "}",
@@ -1087,6 +1144,7 @@ export function buildOptics({ root = ROOT, field = FIELD, lighting = LIGHTING } 
     ...GLASS_LENSES.map((s) => decl(`--gl-back-${s.id}`, `var(--gl-frost-${s.slab}) ${lensUrl(s.id)}`)),
     "}",
     `${GLASS_ROOT} { ${poolCss(field)} }`,
+    `${GLASS_SHADER_ON} ${G2_PREFIX} [data-gl] { border-image-width: 0 !important; }`,
     `@supports ${GLASS_RIM_TIERS} {`,
     `  ${G2_PREFIX} {`,
     "  " + decl("--gl-edge", "inset 0 0 0 1px color-mix(in srgb, var(--sep) 60%, transparent)"),
@@ -1108,6 +1166,7 @@ export function buildOptics({ root = ROOT, field = FIELD, lighting = LIGHTING } 
     rims: rims.map((r) => ({ id: r.surface.id, px: `${r.image.width}x${r.image.height}`, bytes: r.image.png.length, palette: r.image.palette.length, worst: r.image.worst })),
     lenses: GLASS_LENSES.map((s) => ({ id: s.id, scale: lensScale(s) })),
     ground: { bytes: groundCss(field).length, numbers: fieldList(field).length },
+    shader: { numbers: lensList(field, lighting).length, seek: seekOf(design), vertex: shaderText(RIM_VERTEX).length, fragment: shaderText(RIM_FRAGMENT).length },
   };
   return { css, svg, report };
 }
@@ -1143,6 +1202,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(`rims: ${optics.report.rims.map((r) => `${r.id} ${r.px} ${r.bytes} B, ${r.palette} colours, worst ${r.worst.toFixed(2)}`).join("; ")}`);
     console.log(`lenses: ${optics.report.lenses.map((l) => `${l.id} scale ${l.scale}`).join("; ")}`);
     console.log(`ground: first paint as ${optics.report.ground.bytes} B of gradients; the field's table as ${optics.report.ground.numbers} numbers`);
+    console.log(`shader: ${optics.report.shader.numbers} numbers; fragment ${optics.report.shader.fragment} B, vertex ${optics.report.shader.vertex} B; seeks ${optics.report.shader.seek}`);
     if (client !== null && client !== clientBefore) writeFileSync(path.join(ROOT, GLASS_CLIENT), client);
     console.log(`${GLASS_CLIENT}: ${client === null ? "missing" : `${client.length} bytes${client === clientBefore ? ", unchanged" : ""}; ${GLASS_MIRROR.length} functions mirrored from the leaf`}`);
   }

@@ -361,6 +361,9 @@
 .flows-body[data-design="2"] .hm-stage .hm-hero-in::after { content: none; }
 .flows-body[data-design="2"] .hm-stage .hm-hero-chips .ui-gchip { border-radius: var(--r-md); background: var(--d2-pane); box-shadow: var(--d2-edge); }
 .flows-body[data-design="2"] .hm-stage .hm-hero-chips .ui-gchip:hover { background: var(--mat-thin); }
+@container kpi (max-height: 47.98px) {
+  .flows-body[data-design="2"] .hm-stage .hm-hero-chips .hm-chip-g .ui-g { font-size: 16px; }
+}
 .flows-body[data-design="2"] .hm-stage > .hm-verdict { padding: 12px var(--d2-px); }
 .flows-body[data-design="2"] .hm-stage > .hm-verdict > .hm-ask { right: var(--d2-px); bottom: 12px; }
 .flows-body[data-design="2"] .hm-pager { padding: 3px; border-radius: var(--r-sm); background: var(--fill-3); box-shadow: none; }
@@ -470,6 +473,7 @@
 
 .flows-body[data-design="2"] .ft-strip, .flows-body[data-design="2"] .ft-rail, .flows-body[data-design="2"] .ft-gchart { background: var(--d2-pane); box-shadow: var(--d2-edge); border-radius: var(--r-lg); }
 .flows-body[data-design="2"] .ft-strip { border-radius: var(--r-md); border-image: var(--gl-rim-pane-14, none); }
+.flows-body[data-design="2"] .ftg-card { isolation: isolate; }
 .flows-body[data-design="2"] .ftg-card { border: 0; border-radius: var(--r-md); background: var(--d2-pane); box-shadow: var(--d2-edge); }
 .flows-body[data-design="2"] .ftg-card[data-ftg-state="hot"] { box-shadow: inset 0 0 0 1.5px var(--accent-ink); }
 

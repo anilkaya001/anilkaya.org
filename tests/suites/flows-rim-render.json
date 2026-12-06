@@ -1,0 +1,1 @@
+{"name": "flows-rim-render", "class": "C", "group": "shard", "timing": false, "medianS": 140, "timeoutS": 600, "shard": 8, "command": "node --disable-warning=ExperimentalWarning flows-rim-render.mjs", "files": ["flows-rim-render.mjs"], "covers": []}

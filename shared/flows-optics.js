@@ -1,5 +1,6 @@
 export const GLASSES = Object.freeze({
   "N-BK7": Object.freeze({ nd: 1.5168, vd: 64.17 }),
+  "N-SF11": Object.freeze({ nd: 1.78472, vd: 25.68 }),
 });
 
 export const FRAUNHOFER = Object.freeze({ F: 486.1327, d: 587.5618, C: 656.2725 });
@@ -781,4 +782,328 @@ export function eaveRadiance(scene, i, j, t = 0, full = false, field = FIELD) {
   }
   for (let c = 0; c < 3; c++) out[c] += glow[c];
   return out;
+}
+
+const LENS = (w, t) => Object.freeze({ w, t, q: 2, glass: "N-SF11" });
+
+export const LENSES = Object.freeze({
+  thin: LENS(3, 10),
+  chrome: LENS(4, 12),
+  pane: LENS(4, 16),
+  float: LENS(6, 22),
+  knob: LENS(3, 8),
+  control: LENS(3, 8),
+});
+
+export const RIM = Object.freeze({
+  quarter: 4, steps: 4, chart: 0.97, least: 1e-6, edge: 1e-4, floor: 0.05, far: 4, margin: 2, nests: 2,
+  taps: Object.freeze([-0.125, -0.375, 0.375, -0.125, -0.375, 0.125, 0.125, 0.375]),
+  luma: Object.freeze([0.213, 0.715, 0.072]),
+});
+
+export function lensOf(name, radius) {
+  const l = LENSES[name];
+  if (!l) throw new RangeError("flows-optics: no lens for " + String(name));
+  return Object.freeze({ t: l.t, w: radius > 0 ? Math.min(l.w, radius / RIM.quarter) : l.w, q: l.q, glass: l.glass });
+}
+
+export function cornerFoot(qx, qy, a, b, n, steps = RIM.steps) {
+  const swap = Math.pow(qy / b, n) < Math.pow(qx / a, n);
+  const u = swap ? qy : qx, v = swap ? qx : qy, ra = swap ? b : a, rb = swap ? a : b;
+  const g = Math.pow(Math.pow(u / ra, n) + Math.pow(v / rb, n), 1 / n);
+  let x = u / g, y = 0, s = 0, sn1 = 0, w1 = 1;
+  for (let i = 0; i <= steps; i++) {
+    s = Math.min(RIM.chart, Math.max(RIM.least, x / ra));
+    x = s * ra;
+    sn1 = Math.pow(s, n - 1);
+    w1 = 1 - sn1 * s;
+    y = rb * Math.pow(w1, 1 / n);
+    if (i === steps) break;
+    const y1 = -(rb / ra) * sn1 * Math.pow(w1, 1 / n - 1);
+    const y2 = -(rb / (ra * ra)) * (n - 1) * Math.pow(s, n - 2) * Math.pow(w1, 1 / n - 2);
+    x -= ((x - u) + (y - v) * y1) / Math.max(1 + y1 * y1 + (y - v) * y2, 0.25);
+  }
+  const gx = sn1 / ra, gy = Math.pow(y / rb, n - 1) / rb, len = Math.hypot(gx, gy);
+  const d = Math.hypot(x - u, y - v) * (g <= 1 ? 1 : -1);
+  return swap ? [d, gy / len, gx / len] : [d, gx / len, gy / len];
+}
+
+export function outlineField(px, py, hw, hh, a, b, n, reach) {
+  const sx = px < 0 ? -1 : 1, sy = py < 0 ? -1 : 1;
+  const qx = Math.abs(px) - (hw - a), qy = Math.abs(py) - (hh - b);
+  if (qx <= 0 || qy <= 0) {
+    const dx = a - qx, dy = b - qy;
+    return dx < dy ? [dx, sx, 0] : [dy, 0, sy];
+  }
+  const low = (1 - Math.pow(Math.pow(qx / a, n) + Math.pow(qy / b, n), 1 / n)) * Math.min(a, b);
+  if (low >= reach) return [low, sx * Math.SQRT1_2, sy * Math.SQRT1_2];
+  if (qx > a + RIM.margin || qy > b + RIM.margin) return [-RIM.margin, sx * Math.SQRT1_2, sy * Math.SQRT1_2];
+  const f = cornerFoot(qx, qy, a, b, n);
+  return [f[0], sx * f[1], sy * f[2]];
+}
+
+export function rimTerms(d, lens, index, alpha = 0) {
+  const u = Math.min(1, Math.max(RIM.edge, d / lens.w)), k = 1 - u, c = Math.sqrt(1 - k * k);
+  const h = lens.t * c, s = (lens.t / lens.w) * k / c;
+  const nz = 1 / Math.sqrt(1 + s * s), nr = s * nz;
+  const ct = Math.sqrt(1 - (1 - nz * nz) / (index * index));
+  const g = nz / index - ct, tz = g * nz - 1 / index;
+  const shift = h * Math.abs(g * nr / tz), path = h / Math.abs(tz);
+  const rs = (nz - index * ct) / (nz + index * ct), rp = (ct - index * nz) / (ct + index * nz);
+  const r = (rs * rs + rp * rp) / 2, r0 = ((index - 1) / (index + 1)) ** 2;
+  const mz = 2 * nz * nz - 1, mr = 2 * nz * nr;
+  return {
+    h, nz, nr, shift, path, r, pass: (1 - r) / (1 - r0), tau: Math.pow(1 - alpha, path / lens.t), mz, mr,
+    travel: mz > 0 ? 0 : Math.min(RIM.far * lens.t, h * mr / Math.max(-mz, RIM.floor)),
+  };
+}
+
+export function grade(rgb, sat, bright) {
+  const l = RIM.luma[0] * rgb[0] + RIM.luma[1] * rgb[1] + RIM.luma[2] * rgb[2];
+  return rgb.map((v) => Math.min(1, Math.max(0, (l + (v - l) * sat) * bright)));
+}
+
+export function bodyOver(lin, body) {
+  const g = grade(lin.map(encode), body.sat, body.bright);
+  return g.map((v, c) => decode(v * (1 - body.alpha) + body.tint[c] * body.alpha));
+}
+
+export function rimLight(mx, my, mz, scene) {
+  const out = [0, 0, 0], m = [mx, my, mz];
+  for (const light of scene.lights) {
+    const k = light.radiance * lobe(m, light);
+    for (let c = 0; c < 3; c++) out[c] += k * light.colour[c];
+  }
+  return out;
+}
+
+export function rimShade(x, y, s, back, scene) {
+  const f = outlineField(x - s.cx, y - s.cy, s.hw, s.hh, s.a, s.b, s.n, s.lens.w + RIM.margin);
+  const d = f[0];
+  if (!(d > 0) || d >= s.lens.w) return null;
+  const out = [0, 0, 0];
+  let seen = null;
+  for (let c = 0; c < 3; c++) {
+    const q = rimTerms(d, s.lens, s.eta[c], s.alpha);
+    if (seen === null) seen = q.mz > 0 ? rimLight(q.mr * f[1], q.mr * f[2], q.mz, scene) : back(x + f[1] * q.travel, y + f[2] * q.travel);
+    const k = s.alpha > 0 ? (1 - q.tau) / s.alpha : 0;
+    const through = grade(back(x - f[1] * q.shift, y - f[2] * q.shift).map(encode), 1 + (s.sat - 1) * k, 1 + (s.bright - 1) * k);
+    out[c] = q.pass * decode(through[c] * q.tau + s.tint[c] * (1 - q.tau)) + q.r * seen[c];
+  }
+  return out;
+}
+
+export function rimPixelAt(i, j, s, back, scene) {
+  const sum = [0, 0, 0];
+  let n = 0;
+  for (let t = 0; t < RIM.taps.length; t += 2) {
+    const v = rimShade(i + 0.5 + RIM.taps[t], j + 0.5 + RIM.taps[t + 1], s, back, scene);
+    if (v === null) continue;
+    n++;
+    for (let c = 0; c < 3; c++) sum[c] += v[c];
+  }
+  const taps = RIM.taps.length / 2;
+  return n === 0 ? [0, 0, 0, 0] : [encode(sum[0] / n), encode(sum[1] / n), encode(sum[2] / n), n / taps];
+}
+
+export function stripsOf(w, h, corner, band) {
+  if (h <= 2 * corner + 8 || w <= 2 * band + 8) return [[0, 0, w, h]];
+  return [[0, 0, w, corner], [0, h - corner, w, corner], [0, corner, band, h - 2 * corner], [w - band, corner, band, h - 2 * corner]];
+}
+
+export function fieldUniforms(field, gain = 1) {
+  return {
+    base: field.base.flatMap((p) => [...linear(p.rgb).map((v) => v * gain), p.at]),
+    pool: field.emitters.flatMap((e) => [e.x, e.y, e.rx, e.ry]),
+    glow: field.emitters.flatMap((e) => [...linear(e.rgb).map((v) => v * field.flux * e.power * gain), field.height * field.height]),
+  };
+}
+
+export const ATLAS = Object.freeze({ wide: 2048, piece: 1024, tall: 256 });
+
+export function atlasOf(tiles, atlas = ATLAS) {
+  const pieces = [];
+  tiles.forEach((tile, of) => {
+    for (let y = 0; y < tile[3]; y += atlas.tall) for (let x = 0; x < tile[2]; x += atlas.piece) pieces.push({ of, x, y, w: Math.min(atlas.piece, tile[2] - x), h: Math.min(atlas.tall, tile[3] - y), ax: 0, ay: 0 });
+  });
+  const order = pieces.map((piece, i) => i).sort((i, j) => pieces[j].h - pieces[i].h || i - j);
+  let x = 0, y = 0, shelf = 0;
+  for (const i of order) {
+    const piece = pieces[i];
+    if (x + piece.w > atlas.wide) { x = 0; y += shelf; shelf = 0; }
+    piece.ax = x;
+    piece.ay = y;
+    x += piece.w;
+    shelf = Math.max(shelf, piece.h);
+  }
+  return { pieces, tall: y + shelf };
+}
+
+export const RIM_VERTEX = "#version 300 es\nin vec2 p;\nvoid main() { gl_Position = vec4(p, 0.0, 1.0); }\n";
+
+export const RIM_MODES = Object.freeze({ colour: 0, distance: 1, shift: 2, back: 5 });
+
+export const RIM_FRAGMENT = [
+  "#version 300 es",
+  "precision highp float;",
+  "precision highp sampler2D;",
+  "uniform vec4 uAt;",
+  "uniform vec4 uBox;",
+  "uniform vec4 uCurve;",
+  "uniform vec4 uLens;",
+  "uniform vec3 uEta;",
+  "uniform vec3 uTint;",
+  "uniform vec2 uGrade;",
+  "uniform vec4 uNestTint[2];",
+  "uniform vec2 uNestGrade[2];",
+  "uniform vec2 uView;",
+  "uniform vec4 uBase[4];",
+  "uniform vec4 uPool[3];",
+  "uniform vec4 uGlow[3];",
+  "uniform vec4 uLamp[3];",
+  "uniform vec3 uShine[3];",
+  "uniform sampler2D uEave;",
+  "uniform sampler2D uYard;",
+  "uniform vec4 uEaveAt;",
+  "uniform vec4 uYardAt;",
+  "out vec4 o;",
+  "const vec3 LUMA = vec3(0.213, 0.715, 0.072);",
+  "vec3 dec(vec3 c) { vec3 x = max(c, 0.0); return mix(x / 12.92, pow((x + 0.055) / 1.055, vec3(2.4)), step(0.04045, x)); }",
+  "vec3 enc(vec3 c) { vec3 x = clamp(c, 0.0, 1.0); return mix(12.92 * x, 1.055 * pow(x, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, x)); }",
+  "vec3 grade(vec3 c, float s, float b) { float l = dot(c, LUMA); return clamp((vec3(l) + (c - vec3(l)) * s) * b, 0.0, 1.0); }",
+  "vec3 field(vec2 p) {",
+  "  vec2 q = p / uView;",
+  "  vec3 c = uBase[0].rgb;",
+  "  for (int i = 1; i < 4; i++) { if (q.y > uBase[i - 1].a) c = mix(uBase[i - 1].rgb, uBase[i].rgb, clamp((q.y - uBase[i - 1].a) / (uBase[i].a - uBase[i - 1].a), 0.0, 1.0)); }",
+  "  for (int i = 0; i < 3; i++) { vec2 r = (q - uPool[i].xy) / uPool[i].zw; float s = 1.0 + dot(r, r) / uGlow[i].a; c += uGlow[i].rgb / (s * sqrt(s)); }",
+  "  return c;",
+  "}",
+  "vec3 scene(vec2 p) {",
+  "  vec2 e = (p - uEaveAt.xy) / uEaveAt.zw;",
+  "  if (e.x >= 0.0 && e.x <= 1.0 && e.y >= 0.0 && e.y <= 1.0) return textureLod(uEave, e, 0.0).rgb;",
+  "  vec2 y = (p - uYardAt.xy) / uYardAt.zw;",
+  "  if (y.x >= 0.0 && y.x <= 1.0 && y.y >= 0.0 && y.y <= 1.0) return textureLod(uYard, y, 0.0).rgb;",
+  "  return field(p);",
+  "}",
+  "vec3 back(vec2 p) {",
+  "  vec3 c = scene(p);",
+  "  for (int i = 0; i < 2; i++) { if (float(i) < uLens.w) c = dec(mix(grade(enc(c), uNestGrade[i].x, uNestGrade[i].y), uNestTint[i].rgb, uNestTint[i].a)); }",
+  "  return c;",
+  "}",
+  "vec3 foot(vec2 q, vec2 ab, float n) {",
+  "  bool sw = pow(q.y / ab.y, n) < pow(q.x / ab.x, n);",
+  "  vec2 p = sw ? q.yx : q;",
+  "  vec2 r = sw ? ab.yx : ab;",
+  "  float g = pow(pow(p.x / r.x, n) + pow(p.y / r.y, n), 1.0 / n);",
+  "  float x = p.x / g;",
+  "  float s = 0.0;",
+  "  float sn = 0.0;",
+  "  float w = 1.0;",
+  "  float y = 0.0;",
+  "  for (int i = 0; i <= 4; i++) {",
+  "    s = clamp(x / r.x, 1e-6, 0.97);",
+  "    x = s * r.x;",
+  "    sn = pow(s, n - 1.0);",
+  "    w = 1.0 - sn * s;",
+  "    y = r.y * pow(w, 1.0 / n);",
+  "    if (i == 4) break;",
+  "    float y1 = -(r.y / r.x) * sn * pow(w, 1.0 / n - 1.0);",
+  "    float y2 = -(r.y / (r.x * r.x)) * (n - 1.0) * pow(s, n - 2.0) * pow(w, 1.0 / n - 2.0);",
+  "    x -= ((x - p.x) + (y - p.y) * y1) / max(1.0 + y1 * y1 + (y - p.y) * y2, 0.25);",
+  "  }",
+  "  vec2 gr = normalize(vec2(sn / r.x, pow(y / r.y, n - 1.0) / r.y));",
+  "  float d = length(vec2(x, y) - p) * (g <= 1.0 ? 1.0 : -1.0);",
+  "  return vec3(d, sw ? gr.yx : gr);",
+  "}",
+  "vec3 outline(vec2 p) {",
+  "  vec2 sg = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);",
+  "  vec2 ab = uCurve.xy;",
+  "  vec2 q = abs(p) - (uBox.zw - ab);",
+  "  if (q.x <= 0.0 || q.y <= 0.0) { vec2 dd = ab - q; return dd.x < dd.y ? vec3(dd.x, sg.x, 0.0) : vec3(dd.y, 0.0, sg.y); }",
+  "  float low = (1.0 - pow(pow(q.x / ab.x, uCurve.z) + pow(q.y / ab.y, uCurve.z), 1.0 / uCurve.z)) * min(ab.x, ab.y);",
+  "  if (low >= uLens.y + 2.0) return vec3(low, sg * 0.70710678);",
+  "  if (q.x > ab.x + 2.0 || q.y > ab.y + 2.0) return vec3(-2.0, sg * 0.70710678);",
+  "  vec3 f = foot(q, ab, uCurve.z);",
+  "  return vec3(f.x, sg * f.yz);",
+  "}",
+  "vec2 pack(float v) { float f = floor(clamp(v, 0.0, 255.99) * 256.0); return vec2(floor(f / 256.0), mod(f, 256.0)) / 255.0; }",
+  "vec4 tap(vec2 P, int mode) {",
+  "  vec3 f = outline(P - uBox.xy);",
+  "  float d = f.x;",
+  "  vec2 e = f.yz;",
+  "  if (mode == 1) return vec4(pack(d + 8.0), d > 0.0 && d < uLens.y ? 1.0 : 0.0, 1.0);",
+  "  if (d <= 0.0 || d >= uLens.y) return vec4(0.0);",
+  "  float u = max(d / uLens.y, 1e-4);",
+  "  float k = 1.0 - u;",
+  "  float c = sqrt(1.0 - k * k);",
+  "  float h = uLens.x * c;",
+  "  float s = (uLens.x / uLens.y) * k / c;",
+  "  float nz = inversesqrt(1.0 + s * s);",
+  "  float nr = s * nz;",
+  "  float mz = 2.0 * nz * nz - 1.0;",
+  "  float mr = 2.0 * nz * nr;",
+  "  vec3 seen = vec3(0.0);",
+  "  if (mz > 0.0) {",
+  "    vec3 m = vec3(mr * e, mz);",
+  "    for (int i = 0; i < 3; i++) { float a = acos(clamp(dot(m, uLamp[i].xyz), -1.0, 1.0)); if (a < uLamp[i].w) seen += uShine[i] * (0.5 + 0.5 * cos(3.141592653589793 * a / uLamp[i].w)); }",
+  "  } else seen = back(P + e * min(4.0 * uLens.x, h * mr / max(-mz, 0.05)));",
+  "  vec3 lit = vec3(0.0);",
+  "  vec3 moved = vec3(0.0);",
+  "  vec3 bounced = vec3(0.0);",
+  "  for (int ch = 0; ch < 3; ch++) {",
+  "    float eta = uEta[ch];",
+  "    float ct = sqrt(1.0 - (1.0 - nz * nz) / (eta * eta));",
+  "    float g = nz / eta - ct;",
+  "    float tz = g * nz - 1.0 / eta;",
+  "    float shift = h * abs(g * nr / tz);",
+  "    float path = h / abs(tz);",
+  "    float rs = (nz - eta * ct) / (nz + eta * ct);",
+  "    float rp = (ct - eta * nz) / (ct + eta * nz);",
+  "    float r = 0.5 * (rs * rs + rp * rp);",
+  "    float r0 = (eta - 1.0) / (eta + 1.0);",
+  "    moved[ch] = shift;",
+  "    bounced[ch] = r;",
+  "    if (mode != 0) continue;",
+  "    float tau = pow(1.0 - uLens.z, path / uLens.x);",
+  "    float kk = uLens.z > 0.0 ? (1.0 - tau) / uLens.z : 0.0;",
+  "    vec3 through = grade(enc(back(P - e * shift)), 1.0 + (uGrade.x - 1.0) * kk, 1.0 + (uGrade.y - 1.0) * kk);",
+  "    lit[ch] = (1.0 - r) / (1.0 - r0 * r0) * dec(vec3(through[ch] * tau + uTint[ch] * (1.0 - tau))).x + r * seen[ch];",
+  "  }",
+  "  if (mode != 0) return vec4(pack(moved[mode - 2]), bounced[mode - 2], 1.0);",
+  "  return vec4(lit, 1.0);",
+  "}",
+  "const vec2 TAPS[4] = vec2[4](vec2(-0.125, -0.375), vec2(0.375, -0.125), vec2(-0.375, 0.125), vec2(0.125, 0.375));",
+  "void main() {",
+  "  vec2 P = uAt.xy + gl_FragCoord.xy;",
+  "  int mode = int(uAt.w + 0.5);",
+  "  if (mode == 5) { o = vec4(enc(back(P)), 1.0); return; }",
+  "  if (mode != 0) { o = tap(P, mode); return; }",
+  "  vec4 sum = vec4(0.0);",
+  "  for (int i = 0; i < 4; i++) sum += tap(P + TAPS[i], 0);",
+  "  if (sum.a <= 0.0) { o = vec4(0.0); return; }",
+  "  o = vec4(enc(sum.rgb / sum.a), sum.a * 0.25);",
+  "}",
+  "",
+].join("\n");
+
+export const RIM_PROBE = Object.freeze({ w: 48, h: 32, a: 13, k: 1.6, t: 16, lens: 4, row: 16, cells: 4, corner: Object.freeze([4, 4]), slack: Object.freeze({ shift: 0.5, d: 0.25, lit: 40 }) });
+
+export function rimProbe(probe = RIM_PROBE, glass = LENSES.pane.glass) {
+  const n = 2 ** probe.k, lens = { t: probe.t, w: probe.lens, q: 2, glass }, bands = bandIndices(glass), eta = [bands.r, bands.g, bands.b];
+  const shifts = [], reach = [];
+  for (let i = 0; i < probe.cells; i++) {
+    shifts.push(eta.map((index) => rimTerms(i + 0.5, lens, index).shift));
+    reach.push(i + 0.5 + shifts[i][1]);
+  }
+  const sorted = reach.slice().sort((x, y) => x - y), cut = probe.cells >> 1;
+  const lo = (sorted[cut - 1] + sorted[cut]) / 2, room = (sorted[cut] - sorted[cut - 1]) / 2;
+  const bar = [Math.round(lo), probe.w];
+  const texel = (x) => { const k = Math.min(probe.w - 1, Math.max(0, x)); return k >= bar[0] && k < bar[1] ? 1 : 0; };
+  const back = (x) => { const f = x - 0.5, i0 = Math.floor(f), t = f - i0, v = texel(i0) * (1 - t) + texel(i0 + 1) * t; return [v, v, v]; };
+  const s = { cx: probe.w / 2, cy: probe.h / 2, hw: probe.w / 2, hh: probe.h / 2, a: probe.a, b: probe.a, n, lens, eta, alpha: 0, tint: [0, 0, 0], sat: 1, bright: 1 };
+  const dark = { lights: [] };
+  const lit = [];
+  for (let i = 0; i < probe.cells; i++) { const px = rimPixelAt(i, probe.row, s, back, dark); lit.push(Math.round(255 * px[1] * px[3])); }
+  const corner = outlineField(probe.corner[0] + 0.5 - s.cx, probe.corner[1] + 0.5 - s.cy, s.hw, s.hh, s.a, s.b, n, lens.w + RIM.margin)[0];
+  return { n, lens, eta, bar, room, shifts, lit, corner, surface: s, back };
 }

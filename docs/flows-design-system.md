@@ -889,6 +889,134 @@ bends before it frosts.
 surface that should own a rim or a lens has the registered one for its
 radius and slab (1,331 rims and 173 lenses read), and none has another's.
 
+## The shader glass: the rim as a fragment shader
+
+The owner's direction of 2026-12-06 moves the optics of the glass from stylesheet images and SVG displacement
+filters to a WebGL2 GLSL ES 3.00 fragment shader, in every engine, with a bevel so thin that nothing is harder
+to read. The stylesheet rim of the slab model above stays as the first paint and as the fallback. The shader is
+written as text in `shared/flows-optics.js` (`RIM_FRAGMENT`) beside the reference arithmetic it is held to, and
+the page role of `assets/js/flows-glass.js` runs it.
+
+### What is modelled
+
+- **The outline** is the registered G2 curve of the surface, and the shader's distance to it is the true
+  Euclidean one: straight edges exactly, and on a corner the foot point of the superellipse by four Newton steps
+  in whichever chart is better conditioned (under 1e-12 px from a brute-force nearest point in the leaf, within
+  0.004 px in the shader as read back). The superellipse's own gauge is not a distance: on a 22 px corner it is
+  off by more than 0.1 px, and the planted build that uses it fails.
+- **The bevel** is a circular meniscus, the owner's profile: at a distance d inside the outline the surface
+  stands `h = T sqrt(1 - (1 - d / W)^2)` above the page, vertical at the outline and flat at W. Inside W the
+  face is flat and the shader writes nothing there: the displacement of the core is exactly zero.
+- **Refraction** is Snell's law, once for each colour channel, with the indices of the catalogue glass N-SF11
+  (n_d 1.78472, V_d 25.68) worked from those two numbers: 1.7762 for red, 1.7913 for green, 1.8174 for blue.
+  A dense flint is chosen because a bevel this narrow shows dispersion only in a glass that has some. On the
+  pane lens the page is displaced by at most 10.7 px, 1.4 px inside the outline, and red and blue part by at
+  most 0.31 px.
+- **Reflection** is the exact unpolarised Fresnel term of the tilted surface, not Schlick's approximation, which
+  is off by more than 0.02 at these angles. The transmitted light is scaled by one less the reflectance and
+  normalised by the flat face's own, so the bevel meets the face without a step.
+- **What the mirror sees.** A reflected ray that points down lands on the page outside the outline and takes its
+  colour from there; one that points up sees the three lights of the ground, as lobes.
+- **Tint** is Beer-Lambert along the bent path, from the surface's own computed fill: a pane that is 60%
+  opaque through its depth is more opaque where the path through the bevel is longer.
+- **The bevel is polished.** Frost is the finish of the flat face (the surface's own backdrop blur); the bevel
+  carries none, which is what lets a hairline behind it stay a hairline.
+- **Four taps a pixel**, on a rotated grid, so the outline's edge and the caustic line are antialiased.
+
+### The lenses
+
+| Role | Bevel W | Depth T | On a 22 px corner | On a 14 px corner | On a 10 px corner |
+|---|---|---|---|---|---|
+| thin | 3 px | 10 px | 3 | 3 | 2.5 |
+| chrome (bars) | 4 px | 12 px | 4 | 3.5 | 2.5 |
+| pane | 4 px | 16 px | 4 | 3.5 | 2.5 |
+| float (sheets, dialogs) | 6 px | 22 px | 5.5 | 3.5 | 2.5 |
+| knob | 3 px | 8 px | 3 | 3 | 2.5 |
+| control | 3 px | 8 px | 3 | 3 | 2.5 |
+
+W is never wider than a quarter of the corner radius (`lensOf`), so a small corner narrows its own bevel. No
+line of text, numeral, mark or control lies within W plus 2 px of its surface's outline; the render suite
+measures it with the same distance on five pages (text by its ink, a rounded control by its own corner), and a
+canvas that fills its surface edge to edge is the surface's own picture and is not counted.
+
+### How it is drawn
+
+- **One context for the page.** The shader draws into one canvas that is never attached to the document.
+- **Each surface carries its own strips.** A surface gets four small 2D canvases (top, bottom, left, right; one
+  tile when the surface is small) inside an open shadow root, behind its content, so the glass moves with its
+  surface and cannot swim against it. Only the band is drawn: at 2560x1440 Home's nineteen surfaces hold 2.1 MiB
+  of strip, against 14 MiB for a canvas the size of the window.
+- **One draw and one readback a flush.** Every strip that changed is packed into one atlas 2048 px wide, drawn,
+  read back once and copied to its strip.
+- **Nothing at rest.** A strip is redrawn only when its surface's box, lens, fill or what lies behind it
+  changes (a resize, a scroll under the fixed ground, a font arriving). No frame loop exists.
+- **Handover.** The root is marked `data-glass="gl"` only after the first full flush, and one generated rule
+  then takes the stylesheet rim off each surface the shader has drawn (`[data-gl]`). Until then, and on any
+  failure, the page is the stylesheet material, pixel for pixel.
+
+### The probe and the ways back
+
+Before the root is marked, the shader renders a bar texture through a known lens and the page reads numbers
+back: the distance at a corner (within 0.25 px), the displacement of each channel at four depths (within
+0.5 px), and the reflected light. The expected numbers travel in the generated sheet (`--gl-lens`). A device
+that answers wrong keeps the stylesheet rim. So do: no WebGL2, a shader that does not compile or link, a
+software rasteriser (refused by `failIfMajorPerformanceCaveat` and by the renderer's name), and a context lost
+in mid-session, which hands every surface back and proves itself again when it is restored. A reader who asks
+for less transparency, more contrast or forced colours never has a context asked for.
+
+### Which surfaces, this pass
+
+The shader draws the rim of every surface that lies on the ground: the sidebar, every pane and card, and the
+smaller panes (the KPI cells, the hero strips, the glance cards). Still on the stylesheet rim: everything that
+opens over the page (floats keep their backdrop frost and take a shader rim next), controls and knobs, the top
+bar's lower edge, and Home's hero, whose glass is drawn on a pseudo-element.
+
+### What is not modelled, and what is not claimed
+
+- The rim refracts the ground: the light field, the garland and the yard. The garland is refracted in its
+  steady frame; a bulb's twinkle is not followed into the rim. The stars are not in it.
+- The first paint is the stylesheet rim of the slab model above (a crown glass, a bevel as wide as the slab), so
+  the edge changes once, at the handover, to the thinner and denser lens.
+- The shader is compiled on the main thread and its readback is synchronous. On the software rasteriser used
+  for the proofs the first frame takes about two seconds, nearly all of it the compile; on a graphics processor
+  it has not been timed.
+- Chromium ran every proof. A WebKit build (26.5) ran the same shader and its numbers matched the leaf.
+  Firefox's headless build here offers no WebGL2, so there the shader did not run and only its way back was
+  exercised. Safari on Apple hardware has not been run: look at the edge of a pane over a lamp of the ground,
+  and at a pane's corner against the garland.
+- Where the owner's showcase and this differ: the showcase measures distance by the superellipse's gauge, uses
+  Schlick's term, an index of 1.52 moved by a fixed 0.055 for red and blue, a 52 px bevel with frost in it, and a
+  frame loop. Here the distance is Euclidean, the Fresnel term exact, the indices a catalogue glass's, the bevel
+  3 to 6 px and polished, and a strip is drawn once.
+
+### Cost
+
+| Where | Surfaces | Strips | Strip memory | Window-sized canvas would be | Draws to first frame | Readbacks |
+|---|---|---|---|---|---|---|
+| Home, 2560x1440, scale 1 | 19 | 76 | 2.1 MiB | 14.1 MiB | 105 | 6 |
+| Home, 2560x1440, scale 2 | 19 | 76 | 7.8 MiB | 56.3 MiB | 161 | 6 |
+| Home, 390x844, scale 3 | 6 | 24 | 1.5 MiB | 11.3 MiB | 33 | 6 |
+
+The drawing buffer is the atlas (2048 px wide, as tall as a flush needs: 4.5 MiB, 12.5 MiB and 4.0 MiB above)
+and is given back two seconds after the last flush, so at rest the shader holds the strips and nothing else.
+The client grew by 26.8 KB (8.8 KB gzip) and the generated sheet by 1.3 KB.
+
+### Proof
+
+`tests/flows-optics.mjs` holds the leaf: the indices against the glass's Sellmeier coefficients, the ray
+against the slab model's own functions, reflectance plus transmittance equal to one, the foot point against a
+brute-force nearest point on six corners, the strips and the atlas, the field as uniforms, the probe's
+expectations, and the generated tokens. `tests/flows-rim-render.mjs` runs the page in Chromium with a software
+GL the page is told to accept and reads the shader back through a test hook: distance, displacement per
+channel, reflectance, dispersion and the ground held to the leaf; every rim pixel on the live ground and on a
+hairline grid within two and three code values of the leaf's reference renderer; the core unchanged to the
+pixel; one context; the attribute after the first frame; nothing drawn at rest; strips locked through scroll,
+resize and reopening; nothing under the bevel; the four ways back pixel for pixel the stylesheet material; the
+three reader preferences; and twelve planted wrong builds, each of which must fail: the gauge as the distance,
+Schlick, one index for three channels, a displaced core, a 12 px bevel, the SVG lens left as the engine, the
+probe skipped, the attribute before the first frame, a second context, a frame at rest, canvases that swim on
+scroll, and content under the bevel.
+
 ## The ground: a light field in linear light
 
 Under the design switch the page ground is radiance, not a stack of
