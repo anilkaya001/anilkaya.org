@@ -41,7 +41,20 @@ export const FONTS_VERSION = "428";
 
 const v = (path) => `${path}?v=${ASSET_VERSION}`;
 
-const head = (title, description, styles = []) => `<!doctype html>
+const reads = (...paths) => paths.map((path) => "/api/flows/" + path);
+export const FIRST_READS = Object.freeze({
+  overview: reads("board?side=long", "board?side=short", "lk?k=market,vol,breadth,strips,strips:series,focus", "board?side=watch", "market", "flowalerts", "events", "scoretrack",
+    "universe?cols=t,sec,chg,iv30p,ed,rd", "sector-premium", "news", "pulse", "regime", "focus"),
+  long: reads("board?side=long", "ideas"),
+  short: reads("board?side=short", "ideas"),
+  watch: reads("board?side=watch", "scoretrack"),
+  market: reads("flowalerts", "market", "sectors", "movers", "pulse", "board?side=long", "board?side=short", "regime", "universe", "lk?k=market,breadth,vol,strips"),
+  moves: reads("universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap"),
+  ticker: reads("card?t={t}", "summary?t={t}", "card-x?t={t}", "hist?t={t}"),
+});
+const early = (key) => (FIRST_READS[key] ? `<script async id="fxEarly" src="${v("/assets/js/flows-early.js")}" data-reads="${FIRST_READS[key].join(" ")}"></script>\n` : "");
+
+const head = (title, description, styles = [], first = "") => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -52,7 +65,7 @@ const head = (title, description, styles = []) => `<!doctype html>
 <title>${title}</title>
 <meta name="description" content="${description}">
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=${FONTS_VERSION}" as="font" type="font/woff2" crossorigin>
+${early(first)}<link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=${FONTS_VERSION}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${v("/assets/css/base.css")}">
 <link rel="stylesheet" href="${v("/assets/css/flows.css")}">
 ${styles.map((href) => `<link rel="stylesheet" href="${v(String(href))}">`).join("\n")}
@@ -566,7 +579,7 @@ const homeNetModule = (net) => net ? `
 const HOME_PAGES = [["now", "Now"], ["flow", "Flow"], ["names", "Names"], ["glance", "Glance"]];
 
 export function overviewPage({ username = "", summary = null, net = false } = {}) {
-  return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", net ? ["/assets/css/flows-home.css", "/assets/css/flows-nn.css", "/assets/css/flows-net.css", "/assets/css/flows-net-map.css"] : ["/assets/css/flows-home.css", "/assets/css/flows-nn.css"])}
+  return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", net ? ["/assets/css/flows-home.css", "/assets/css/flows-nn.css", "/assets/css/flows-net.css", "/assets/css/flows-net-map.css"] : ["/assets/css/flows-home.css", "/assets/css/flows-nn.css"], "overview")}
 ${shell("Session", "overview", username, `
   <div class="hm" id="hm">
   <header class="flows-head hm-head" data-fx-hero>
@@ -663,7 +676,7 @@ export function sidePage({ username = "", side = "long" } = {}) {
   const lede = bear
     ? "Names leaning bearish this session, ranked by score."
     : "Names leaning bullish this session, ranked by score.";
-  return `${head("Flows \u2014 " + title, lede, ["/assets/css/flows-boards.css"])}
+  return `${head("Flows \u2014 " + title, lede, ["/assets/css/flows-boards.css"], bear ? "short" : "long")}
 ${shell(bear ? "Bearish" : "Bullish", bear ? "short" : "long", username,
     boardBody(bear ? "short" : "long", { status: "flowsStatus", body: "flowsBody", label: "Ranked candidates" }))}
 ${UI_CHART_SCRIPTS}
@@ -925,7 +938,7 @@ export function deskPage({ username = "" } = {}) {
 export function watchPage({ username = "" } = {}) {
   const lede = "Scored names that did not clear the band on either side, " +
     "ranked by how close they came. Nothing here is a candidate.";
-  return `${head("Flows \u2014 Watch", lede, ["/assets/css/flows-boards.css"])}
+  return `${head("Flows \u2014 Watch", lede, ["/assets/css/flows-boards.css"], "watch")}
 ${shell("Watchlist", "watch", username,
     boardBody("watch", { status: "watchStatus", body: "watchBody", label: "Names inside the dead band" }))}
 ${UI_CHART_SCRIPTS}
@@ -956,7 +969,7 @@ export function marketPage({ username = "", owner = false, scenes = false, volde
   const panel = (key, body) => `
     <div class="mk-panel" role="tabpanel" id="mkP-${key}" aria-labelledby="mkT-${key}" data-panel="${key}"${key === "floor" ? "" : " inert"}>${body}
     </div>`;
-  return `${head("Flows \u2014 Market", "The market in one screen: the session tide, breadth, sectors, index ETFs, the flow network, extremes, relations and the market-wide feeds, each a tab.", ["/assets/css/flows-market.css", "/assets/css/flows-net-map.css", "/assets/css/flows-popout.css"])}
+  return `${head("Flows \u2014 Market", "The market in one screen: the session tide, breadth, sectors, index ETFs, the flow network, extremes, relations and the market-wide feeds, each a tab.", ["/assets/css/flows-market.css", "/assets/css/flows-net-map.css", "/assets/css/flows-popout.css"], "market")}
 ${shell("Market", "market", username, `
   <div class="mk" id="mk"${funds ? ' data-funds="on"' : ""}>
   <div class="mk-top">
@@ -1139,7 +1152,7 @@ export function movesPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Moves",
     description: "Every name's move today against its own typical day and its options-implied day, with earnings names ringed and no error rate claimed.",
-    active: "moves",
+    active: "moves", first: "moves",
     username,
     chrome: false,
     styles: ["/assets/css/flows-moves.css"],
@@ -1383,7 +1396,7 @@ export function tickerPage({ username = "", scenes = false, xcheck = false, priv
   return flowsDocument({
     title: "Ticker",
     description: "One name's options dossier: price against the priced move, the Neuron verdict with priced structures, and the dealer book, volatility, flow and positioning behind it.",
-    active: "ticker", chart: true,
+    active: "ticker", chart: true, first: "ticker",
     username,
     chrome: false,
     styles: ["/assets/css/flows-ticker.css", "/assets/css/flows-nn.css", "/assets/css/flows-index.css"],
@@ -1708,10 +1721,10 @@ ${card("kDeep", "Deepening rotation", "Rotation", later, [["stDeep", "Deepening 
 }
 
 export function flowsDocument({
-  title = "Flows", description = "", active = "", username = "", body = "", scripts = [], styles = [], chrome = true, chart = false,
+  title = "Flows", description = "", active = "", username = "", body = "", scripts = [], styles = [], chrome = true, chart = false, first = "",
 } = {}) {
   const t = escapeHTML(String(title));
-  return `${head("Flows — " + t, escapeHTML(String(description)), styles)}
+  return `${head("Flows — " + t, escapeHTML(String(description)), styles, first)}
 ${shell(t, String(active), username, String(body), { chrome })}
 ${chart ? UI_CHART_SCRIPTS : UI_SCRIPT}
 ${scripts.map((src) => `<script src="${v(String(src))}" defer></script>`).join("\n")}
