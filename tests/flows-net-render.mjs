@@ -723,10 +723,10 @@ try {
     await page.mouse.move(b.x + b.w * 0.5 + 160, b.y + 20, { steps: 2 });
     await page.mouse.up();
     const fl0 = await camera(page);
-    await page.waitForTimeout(150);
+    const turned = await page.waitForFunction((y0) => window.FlowsUI.net.of(document.getElementById("uaNet")).camera().yaw > y0, fl0.yaw, { timeout: 4000 }).then(() => true, () => false);
     const fl1 = await camera(page);
-    ok(fl0.spin > 0 && fl1.yaw > fl0.yaw, `a flick leaves the camera turning on its own (spin ${fl0.spin.toFixed(1)} degrees a second)`);
-    await page.waitForTimeout(2500);
+    ok(fl0.spin > 0 && turned && fl1.yaw > fl0.yaw, `a flick leaves the camera turning on its own (spin ${fl0.spin.toFixed(1)} degrees a second, yaw ${fl0.yaw.toFixed(2)} then ${fl1.yaw.toFixed(2)})`);
+    await page.waitForFunction(() => window.FlowsUI.net.of(document.getElementById("uaNet")).camera().spin === 0, null, { timeout: 20000 }).catch(() => {});
     const fl2 = await camera(page);
     await page.waitForTimeout(300);
     const fl3 = await camera(page);
@@ -739,7 +739,7 @@ try {
     await page.mouse.move(b.x + b.w * 0.5 + 160, b.y + 20, { steps: 2 });
     await page.mouse.up();
     const fr0 = await camera(page);
-    await page.waitForTimeout(2500);
+    await page.waitForFunction(() => window.FlowsUI.net.of(document.getElementById("uaNet")).camera().spin === 0, null, { timeout: 20000 }).catch(() => {});
     const fr1 = await camera(page);
     ok(fr1.spin === 0 && fr1.yaw - fr0.yaw <= 20 && fr1.yaw <= fr1.limits[0] - 5, `A FLICK FROM REST COASTS A LITTLE: released at yaw ${fr0.yaw.toFixed(1)}, settled at ${fr1.yaw.toFixed(1)} with spin ${fr1.spin}, limit ${fr1.limits[0]}`);
     await page.click("#uaNetCard .fn-home");
