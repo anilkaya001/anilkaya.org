@@ -84,6 +84,8 @@ const beats = async (browser, variant, pages, need, opts = {}) => {
   const st0 = await call({ source: "board", updatedAt: 1000 });
   need(["live", "fresh", "closed"].includes(st0), "the pill reads a breathing state after the first write" + tag + " (" + st0 + ")");
   let v = await look();
+  need(v.core === ORANGE, "THE SCRIPT WRITES THE STATE ON THE BODY: a pill in a breathing state lights the flame the page was served with out" + tag + " (" + v.core + ")");
+  need(await page.evaluate(() => document.body.dataset.fxFresh === document.getElementById("fxFresh").dataset.state), "the body and the pill state the same" + tag);
   need(v.beat === null && v.pulse.beats === 0, "the first sight of a key is not a beat" + tag);
   need(v.running.length === 0, "nothing moves after the first sight" + tag);
   for (let i = 0; i < 6; i++) await page.clock.runFor(10 * 60 * 1000);
@@ -163,6 +165,8 @@ const run = async (browser, variant = {}) => {
   const fails = [];
   const need = (cond, msg) => { checks++; if (!cond) fails.push(msg); };
   const pages = pagesFor(variant);
+  const sheet = fs.readFileSync(path.join(ROOT, "assets/css/flows.css"), "utf8");
+  need(!/:has\([^)]*#fxFresh/.test(variant.css ? variant.css(sheet) : sheet), "no rule makes the body's style depend on finding the pill inside it: the browser would re-check it on every insert anywhere in the page");
   if (variant.real) {
     await beats(browser, variant, pages, need);
     await beats(browser, variant, pages, need, { reduced: true });
@@ -181,7 +185,7 @@ const run = async (browser, variant = {}) => {
       await page.evaluate((s) => {
         let el = document.getElementById("fxFresh");
         if (!el) { el = document.createElement("button"); el.id = "fxFresh"; document.body.append(el); }
-        el.dataset.state = s;
+        document.body.dataset.fxFresh = el.dataset.state = s;
       }, opts.state);
     }
   };
@@ -198,6 +202,10 @@ const run = async (browser, variant = {}) => {
     };
   }, sel);
 
+  await open("member", 1440, 820);
+  const first = await page.evaluate(() => [document.getElementById("fxFresh").dataset.state, document.body.dataset.fxFresh || null]);
+  need(first[0] === "pending" && first[1] === "pending", "before any script runs the body states what the pill states, pending (" + first.join(", ") + ")");
+  need((await brand()).fill !== ORANGE, "so the flame is out on the first paint, with no script and no rule that reads the pill");
   await open("member", 1440, 820, { state: "live" });
   const m = await brand();
   need(m && m.tag === "A", "member sidebar brand is a link");
@@ -222,14 +230,14 @@ const run = async (browser, variant = {}) => {
   }
   for (const beat of ["a", "b"]) {
     await open("member", 1440, 820, { state: "live" });
-    await page.evaluate((v) => { document.getElementById("fxFresh").dataset.beat = v; }, beat);
+    await page.evaluate((v) => { document.body.dataset.fxBeat = document.getElementById("fxFresh").dataset.beat = v; }, beat);
     const b = await brand();
     need(b.anim === "ff-beat-" + beat, "a beat " + beat + " runs on the flame");
     need(await page.evaluate(() => getComputedStyle(document.getElementById("fxFresh")).animationName) === "fx-beat-" + beat, "a beat " + beat + " runs on the pill");
     need(await page.evaluate(() => document.getAnimations().filter((a) => /^(?:ff-|fx-beat)/.test(a.animationName || "")).every((a) => a.effect.getTiming().iterations === 1)), "a beat " + beat + " runs once");
   }
   await open("member", 1440, 820, { state: "live", reduced: true });
-  await page.evaluate(() => { document.getElementById("fxFresh").dataset.beat = "a"; });
+  await page.evaluate(() => { document.body.dataset.fxBeat = document.getElementById("fxFresh").dataset.beat = "a"; });
   need((await brand()).anim === "none", "a beat is static under reduced motion");
   need(await page.evaluate(() => getComputedStyle(document.getElementById("fxFresh")).animationName) === "none", "the pill does not ring under reduced motion");
   await open("member", 1440, 820, { state: "live", forced: true });
@@ -308,22 +316,26 @@ const MUTANTS = {
   "beat on first sight": { real: true, js: (s, p) => (p.endsWith("/flows-ui.js") ? once(s, "    if (prev === undefined || FRESH.beaten.includes(stamp)) return false;\n", "    if (FRESH.beaten.includes(stamp)) return false;\n") : s) },
   "one write beats twice": { real: true, js: (s, p) => (p.endsWith("/flows-ui.js") ? once(s, "    if (prev === undefined || FRESH.beaten.includes(stamp)) return false;\n", "    if (prev === undefined) return false;\n") : s) },
   "streamed frames and shared sources beat": { real: true, js: (s, p) => (p.endsWith("/flows-ui.js") ? once(s, 'return !o.ff && typeof o.source === "string" && o.source ? o.source : null;', 'return typeof o.source === "string" && o.source ? o.source : "page";') : s) },
-  "stale flame translucent under forced colours": { real: true, css: (s) => once(s, '  body:has(#fxFresh:is([data-state="stale"], [data-state="pending"])) .ff-core { fill: GrayText; }\n', "") },
+  "stale flame translucent under forced colours": { real: true, css: (s) => once(s, '  body:is([data-fx-fresh="stale"], [data-fx-fresh="pending"]) .ff-core { fill: GrayText; }\n', "") },
   "beat on a re-read": { real: true, js: (s, p) => (p.endsWith("/flows-ui.js") ? once(s, "if (prev !== undefined && stamp <= prev) return false;", "if (prev !== undefined && stamp < prev) return false;") : s) },
   "beat while stale": { real: true, js: (s, p) => (p.endsWith("/flows-ui.js") ? once(s, "    if (!BEATS.has(freshState().state)) return;\n", "") : s) },
-  "beat never drawn": { real: true, js: (s, p) => (p.endsWith("/flows-ui.js") ? once(s, '    if (b) b.dataset.beat = FRESH.beats % 2 ? "a" : "b";\n', "") : s) },
+  "beat never drawn": { real: true, js: (s, p) => (p.endsWith("/flows-ui.js") ? once(s, '    if (b) document.body.dataset.fxBeat = b.dataset.beat = FRESH.beats % 2 ? "a" : "b";\n', "") : s) },
+  "beat drawn on the pill alone": { real: true, js: (s, p) => (p.endsWith("/flows-ui.js") ? once(s, '    if (b) document.body.dataset.fxBeat = b.dataset.beat = FRESH.beats % 2 ? "a" : "b";\n', '    if (b) b.dataset.beat = FRESH.beats % 2 ? "a" : "b";\n') : s) },
+  "state written on the pill alone": { real: true, js: (s, p) => (p.endsWith("/flows-ui.js") ? once(s, "    document.body.dataset.fxFresh = b.dataset.state = state;\n", "    b.dataset.state = state;\n") : s) },
+  "the shell's body states nothing": { pages: (h, k) => (k === "member" ? once(h, ' data-fx-fresh="pending"', "") : h) },
+  "a rule that reads the pill from the body": { css: (s) => s + '\nbody:has(#fxFresh[data-state="stale"]) .ff-word { opacity: 0.99; }\n' },
   "breathes forever": { css: (s) => once(s, "ff-beat-a 1.2s ease-out 1;", "ff-beat-a 1.2s ease-out infinite;") },
-  "breathes at rest on a live pill": { css: (s) => s + '\nbody:has(#fxFresh[data-state="live"]) .ff-core { animation: ff-beat-a 3.2s ease-in-out infinite; }\n' },
-  "stale flame stays lit": { css: (s) => once(s, 'body:has(#fxFresh:is([data-state="stale"], [data-state="pending"])) .ff-core { fill: var(--label-3); }\n', "") },
-  "ignores reduced motion": { css: (s) => once(s, '@media (prefers-reduced-motion: no-preference) {\n  body:has(#fxFresh[data-beat="a"])', '@media all {\n  body:has(#fxFresh[data-beat="a"])') },
-  "no forced-colors rule": { css: (s) => s.replace(".ff-core { fill: CanvasText; }", "") },
+  "breathes at rest on a live pill": { css: (s) => s + '\nbody[data-fx-fresh="live"] .ff-core { animation: ff-beat-a 3.2s ease-in-out infinite; }\n' },
+  "stale flame stays lit": { css: (s) => once(s, 'body:is([data-fx-fresh="stale"], [data-fx-fresh="pending"]) .ff-core { fill: var(--label-3); }\n', "") },
+  "ignores reduced motion": { css: (s) => once(s, '@media (prefers-reduced-motion: no-preference) {\n  body[data-fx-beat="a"]', '@media all {\n  body[data-fx-beat="a"]') },
+  "no forced-colors rule": { css: (s) => once(s, ".ff-core { fill: CanvasText; }", "") },
   "owner gets the member link": { pages: (h, k) => (k === "owner" ? h.replace('href="/flows/status/#view=coverage"', 'href="/flows/about/"').replace("Open data coverage", "Read about it") : h) },
   "trade-mark sign dropped": { pages: (h) => h.replaceAll("<sup>&#8482;</sup>", "") },
   "accessible name loses the words": { pages: (h) => h.replaceAll('aria-label="Fire &amp; Forget. ', 'aria-label="Pipeline. ') },
   "glyph exposed": { pages: (h) => h.replaceAll('viewBox="0 0 16 16" aria-hidden="true"', 'viewBox="0 0 16 16"') },
   "about promises performance": { pages: (h, k) => (k === "about" ? h.replace("does not promise", "does not promise, but gives the best returns, and") : h) },
   "status header missing": { pages: (h, k) => (k === "status" ? h.replace(/(<h1 id="fxTitle">Status<\/h1>\s*)<span class="ff-brand">.*?<\/span><\/span>/s, "$1") : h) },
-  "wordmark too faint": { css: (s) => s.replace("  color: var(--label-3);\n  font: 600 12px / 1.2", "  color: rgba(128, 128, 128, 0.4);\n  font: 600 12px / 1.2") },
+  "wordmark too faint": { css: (s) => once(s, "  color: var(--label-3);\n  font: 600 12px / 1.2", "  color: rgba(128, 128, 128, 0.4);\n  font: 600 12px / 1.2") },
 };
 
 const browser = await chromium.launch();
@@ -346,6 +358,8 @@ try {
     pills++;
     checks++;
     if (!/\/assets\/css\/flows\.css\?v=/.test(html) || !/\/assets\/js\/flows-ui\.js\?v=/.test(html) || !html.includes("ff-brand")) { console.log("FAIL " + name + " has a pill without the pulse"); bad++; }
+    checks++;
+    if (!/<body [^>]*data-fx-fresh="pending"/.test(html) || !/id="fxFresh" data-state="pending"/.test(html)) { console.log("FAIL " + name + " is served with a body that does not state its pill's first state"); bad++; }
   }
   checks++;
   if (pills < 15) { console.log("FAIL only " + pills + " pages with a pill were checked"); bad++; } else console.log("ok " + pills + " pages with a pill carry the pulse");
