@@ -99,6 +99,7 @@ const read = (page) => page.evaluate(() => {
     imgs: host.querySelectorAll("img, b, script").length,
     states: Object.fromEntries([...host.querySelectorAll(".fin-b")].map((b) => [b.dataset.b, b.dataset.state || "ok"])),
     none: Object.fromEntries([...host.querySelectorAll(".fin-b[data-state=none]")].map((b) => [b.dataset.b, b.querySelector(".fin-na").textContent.replace(/\s+/g, " ").trim()])),
+    restTitle: t('[data-b="rest"] h3'), held: (host.querySelector(".fin") || { dataset: {} }).dataset.held || null,
     name: t(".fin-idn strong"), meta: t(".fin-idn span"), desc: t(".fin-desc"),
     mcap: k("val", "mcap"), pe: k("val", "pe"), peg: k("val", "peg"), beta: k("val", "beta"), target: k("val", "target"), gap: sub("val", "target"),
     at: (host.querySelector(".fin-rgm") || { style: { getPropertyValue: () => null } }).style.getPropertyValue("--at"), rangeSub: sub("val", "range"),
@@ -197,11 +198,20 @@ try {
   const shed = { at: NOW, rv: 1, shed: 1 };
   await mount(page, { ticker: "SYX101", cardX: cardX({ financials: shed, analysts: part({ ok: false, reason: "empty" }), ownership: undefined, breakdown: part({ ok: false, reason: "type:value" }) }), spot: null, now: NOW });
   const s = await read(page);
-  eq(s.none, { q: "—Left out of tonight's record to keep it within its size.", bal: "—Left out of tonight's record to keep it within its size.", cf: "—Left out of tonight's record to keep it within its size.",
-    seg: "—The feed's answer could not be read.", eps: "—Left out of tonight's record to keep it within its size.", an: "—The feed lists none for this name.", own: "—Not read yet." },
-  "a part that was left out, failed, came back empty or was never read is a dash with that reason, each in its own block");
+  eq(s.none, { seg: "—The feed's answer could not be read.", an: "—The feed lists none for this name.", own: "—Not read yet.", rest: "—Left out of tonight's record to keep it within its size." },
+  "a part that failed, came back empty or was never read is a dash with that reason in its own block, and the blocks that share one reason are one row that says it once");
+  eq([s.restTitle, s.held, s.states.q, s.states.bal, s.states.cf, s.states.eps], ["Quarters · Balance · Cash flow · Earnings per share", "3", undefined, undefined, undefined, undefined], "that row names the blocks it stands for, and they are not drawn again above it");
   eq([s.states.id, s.states.val, s.mcap, s.target, s.gap, s.rangeSub], ["ok", "ok", "$12.5B", "$132.00", "No last price is held.", "No last price is held."], "while the parts that are held still draw, and a figure that needs the last price says it has none");
   ok(!/\$0|NaN|undefined|null/.test(s.text), "and no absent figure is printed as a zero");
+  const listed = Object.fromEntries(["profile", "financials", "breakdown", "estimates", "analysts", "ownership"].map((k) => [k, shed]));
+  for (const width of [2440, 1320, 760, 346]) {
+    await page.evaluate((w) => { document.getElementById("box").style.width = w + "px"; }, width);
+    await page.setViewportSize({ width: Math.max(390, width + 48), height: 900 });
+    await mount(page, { ticker: "SYX101", cardX: cardX(listed), spot: 110, now: NOW });
+    const a = await read(page), l = await layout(page);
+    eq([a.states, a.restTitle, a.held, a.mcap, l.page, l.blocks, l.cut], [{ id: "ok", val: "ok", rest: "none" }, "Quarters · Balance · Cash flow · Revenue by segment · Earnings per share · Analysts · Largest holders", "0", "$12.4B", false, [], []],
+      `a name whose listing alone is held, at ${width}px: the company and what is known of its valuation, then one row for the seven blocks left out, nothing cut and nothing outside the module`);
+  }
   await mount(page, { ticker: "SYX101", cardX: cardX(Object.fromEntries(["info", "profile", "financials", "breakdown", "estimates", "analysts", "ownership"].map((k) => [k, shed]))), spot: 110, now: NOW });
   const g = await read(page);
   eq([g.states, g.none], [{ all: "none" }, { all: "—Left out of tonight's record to keep it within its size." }], "a name whose every part was left out says so once, in one block across the module, and not once a block");
@@ -225,7 +235,7 @@ try {
     let good;
     if (holds === "nested") { await mount(w.page, { ticker: "SYX101", cardX: cardX({ breakdown: nested }), spot: 110, now: NOW }); const x = await read(w.page); good = x.tree.length === 2 && x.stacks === 0; }
     else if (holds) { await mount(w.page, { ticker: "SYX101", cardX: cardX(), spot: 110, now: NOW }); good = holds(await read(w.page)); }
-    else { await mount(w.page, { ticker: "SYX101", cardX: cardX({ financials: shed }), spot: 110, now: NOW }); good = /Left out of tonight/.test((await read(w.page)).none.q || ""); }
+    else { await mount(w.page, { ticker: "SYX101", cardX: cardX({ financials: shed }), spot: 110, now: NOW }); good = /Left out of tonight/.test((await read(w.page)).none.rest || ""); }
     ok(!good, `PLANTED WRONG BUILD FAILS: ${name}`);
     await w.close();
   }

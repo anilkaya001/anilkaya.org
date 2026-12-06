@@ -5,6 +5,8 @@
 .fin-val { grid-column: span 7; }
 .fin-q { grid-column: span 12; }
 .fin .fin-all { grid-column: 1 / -1; }
+.fin .fin-all h3 { white-space: normal; }
+.fin[data-held="1"] > .fin-b:not(.fin-id, .fin-val, .fin-q, .fin-all) { grid-column: 1 / -1; }
 .fin-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
 .fin-h h3 { margin: 0; font: 600 13px / 1.2 var(--font-text); color: var(--label-1); white-space: nowrap; }
 .fin-p { min-width: 0; font: var(--t-caption); color: var(--label-3); text-align: right; }
@@ -119,6 +121,8 @@
   .fin-id, .fin-bal, .fin-cf { grid-column: span 7; }
   .fin-val { grid-column: span 10; }
   .fin-q { grid-column: span 17; }
+  .fin[data-held="0"] > .fin-id, .fin[data-held="1"] > .fin-id { grid-column: span 10; }
+  .fin[data-held="0"] > .fin-val, .fin[data-held="1"] > .fin-val { grid-column: span 14; }
   .fin-cf .fin-col, .fin-eps .fin-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); align-items: start; gap: 10px 20px; }
   .fin-cf .fin-three, .fin-eps .fin-three { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .fin-cf .fin-tx, .fin-eps .fin-key, .fin-eps .fin-tx { grid-column: 1 / -1; }
@@ -126,6 +130,9 @@
   .fin-t td { padding-top: 4px; padding-bottom: 4px; }
   .fin-leg li, .fin-hb { min-height: 22px; }
   .fin-col { gap: 8px; }
+}
+@container fin (min-width: 981px) and (max-width: 1499px) {
+  .fin[data-held="2"] > .fin-b:not(.fin-id, .fin-val, .fin-q, .fin-all), .fin[data-held="4"] > .fin-b:not(.fin-id, .fin-val, .fin-q, .fin-all) { grid-column: span 6; }
 }
 @container fin (max-width: 980px) {
   .fin-b { grid-column: span 6; }

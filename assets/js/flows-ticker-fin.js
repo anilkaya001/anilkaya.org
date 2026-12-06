@@ -197,7 +197,10 @@
     const read = READ.map(([k, label]) => { const p = part(dx, k); return p.at === null ? null : label + " " + F.day(F.trtDay(p.at)); }).filter(Boolean);
     const gone = [id.why, val.range.why, q.why, balance.why, flow.why, seg.why, eps.why, analysts.why, holders.why].concat(val.cells.map((c) => (c.v === null ? c.why : null)));
     if (gone.every((w) => w && w === gone[0])) return { state: "ok", all: gone[0], read };
-    return { state: "ok", all: null, ticker: raw.ticker || null, cur, id, val, q, balance, flow, seg, eps, analysts, holders, read };
+    const late = [["q", q.span === "year" ? "Years" : "Quarters", q.why], ["bal", "Balance", balance.why], ["cf", "Cash flow", flow.why], ["seg", "Revenue by segment", seg.why], ["eps", "Earnings per share", eps.why], ["an", "Analysts", analysts.why], ["own", "Largest holders", holders.why]];
+    const rest = [...new Set(late.map((b) => b[2]).filter(Boolean))].map((why) => { const of = late.filter((b) => b[2] === why); return { why, ids: of.map((b) => b[0]), titles: of.map((b) => b[1]) }; }).filter((g) => g.ids.length > 1);
+    const apart = rest.flatMap((g) => g.ids);
+    return { state: "ok", all: null, ticker: raw.ticker || null, cur, id, val, q, balance, flow, seg, eps, analysts, holders, read, rest, held: rest.length ? late.filter((b) => b[0] !== "q" && !apart.includes(b[0])).length : null };
   }
 
   const moneyOf = (cur) => (v, signed) => (v === null ? DASH : cur === "USD" ? F.money(v, !!signed) : F.num(v, !!signed) + (cur ? " " + cur : ""));
@@ -393,7 +396,10 @@
     host.dataset.state = m.state;
     if (m.state !== "ok") { host.replaceChildren(UI.silent({ state: m.state, reason: m.line }, "Financials", 140)); return m; }
     if (m.all) { host.replaceChildren(h("div", { class: "fin" }, h("section", { class: "fin-b fin-all", "data-b": "all", "data-state": "none" }, none(m.all)))); return m; }
-    host.replaceChildren(h("div", { class: "fin" }, identity(m, m.ticker), valuation(m), quarters(m), balance(m), cashflow(m), segments(m), earnings(m), analystsBlock(m), holdersBlock(m)));
+    const apart = m.rest.flatMap((g) => g.ids);
+    const drawn = [["q", quarters], ["bal", balance], ["cf", cashflow], ["seg", segments], ["eps", earnings], ["an", analystsBlock], ["own", holdersBlock]].filter((b) => !apart.includes(b[0])).map((b) => b[1](m));
+    host.replaceChildren(h("div", { class: "fin", "data-held": m.held }, identity(m, m.ticker), valuation(m), drawn,
+      m.rest.map((g) => h("section", { class: "fin-b fin-all", "data-b": "rest", "data-state": "none" }, h("header", { class: "fin-h" }, h("h3", null, g.titles.join(" · "))), none(g.why)))));
     return m;
   }
 
