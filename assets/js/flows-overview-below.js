@@ -504,6 +504,7 @@
 
   const NEWS_TICKERS = 4;
   const BENTO = Boolean(document.querySelector("#hmStage[data-bento]"));
+  const BENTO_NEWS = 8;
   const NEWS_GLYPH = { news: "globe", wire: "list", notice: "hall" };
   const agoShort = (fromMs, now) => {
     const m = Math.floor((now - fromMs) / 60000);
@@ -619,7 +620,7 @@
     if (payload.capped === true && shed > 0) coverage.push(shed + " received rows omitted");
     if (undatedKept > 0) coverage.push(undatedKept + " undated rows");
     const known = (raw) => { const t = typeof raw === "string" ? raw.trim().toUpperCase() : ""; return Boolean(t) && (cards.has(t) || Boolean(names && names.has(t))); };
-    const pick = newsPick(rows, (row) => newsTier(row, known), LIST_MAX);
+    const pick = newsPick(rows, (row) => newsTier(row, known), BENTO ? BENTO_NEWS : LIST_MAX);
     if (pick.sifted) coverage.push(pick.rooms ? "Newsroom rows first" : "Ranked by source");
 
     const listNode = h("div", { class: "hm-news" },
