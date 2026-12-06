@@ -112,6 +112,17 @@ async function settle(page) {
 
 const shot = async (page, clip = null) => B.decodePng(await page.screenshot({ type: "png", ...(clip ? { clip } : {}) }));
 const same = (a, b) => a.width === b.width && a.height === b.height && Buffer.compare(a.rgba, b.rgba) === 0;
+async function still(page) {
+  await page.evaluate(() => (document.fonts && document.fonts.ready ? document.fonts.ready.then(() => null) : null));
+  let last = await shot(page);
+  for (let n = 0; n < 24; n++) {
+    await page.waitForTimeout(250);
+    const next = await shot(page);
+    if (same(last, next)) return next;
+    last = next;
+  }
+  assert.fail("the page never held still: two screenshots a quarter of a second apart differed for six seconds");
+}
 const differ = (a, b) => { let n = 0; for (let i = 0; i < a.rgba.length; i += 4) if (a.rgba[i] !== b.rgba[i] || a.rgba[i + 1] !== b.rgba[i + 1] || a.rgba[i + 2] !== b.rgba[i + 2]) n++; return n; };
 
 const surfaceOf = (g) => ({ cx: g.x + g.w / 2, cy: g.y + g.h / 2, hw: g.w / 2, hh: g.h / 2, a: g.a, b: g.b, n: g.n, lens: { t: g.t, w: g.lw, q: 2 }, eta: ETA, alpha: g.alpha, tint: g.tint, sat: g.sat, bright: g.bright });
@@ -345,7 +356,7 @@ try {
       if (on("hairline")) {
         await world.page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
         await world.page.addStyleTag({ content: "* { caret-color: transparent !important; }" });
-        const before = await shot(world.page);
+        const before = await still(world.page);
         await hairlines(world.page);
         const tiles = await tilesOf(world.page, CARD), back = gridBack(world.viewport.width, world.viewport.height);
         const m = againstLeaf(tiles, o.s, back, { lights: SCENE.lights });
@@ -367,18 +378,23 @@ try {
         }
         ok(rows >= 8 && off <= 0.1, `a vertical grid line seen through the left bevel sits within ${off.toFixed(3)} px of where the leaf's displacement puts it, on ${rows} rows`);
         ok(moved > 0.3, `and not where it would sit unbent (${moved.toFixed(2)} px away)`);
-        const after = await shot(world.page);
+        const after = await still(world.page);
         const box = await world.page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, CARD);
         let coreMoved = 0;
         let coreSeen = 0;
+        const span = [Infinity, Infinity, -Infinity, -Infinity, 0];
         for (let j = Math.ceil(box[1]); j < Math.floor(box[3]); j++) for (let i = Math.ceil(box[0]); i < Math.floor(box[2]); i++) {
           if (O.outlineField(i + 0.5 - o.s.cx, j + 0.5 - o.s.cy, o.s.hw, o.s.hh, o.s.a, o.s.b, o.s.n, g.lw + 3)[0] < g.lw + 1) continue;
           const at = (j * before.width + i) * 4;
           coreSeen++;
-          if (before.rgba[at] !== after.rgba[at] || before.rgba[at + 1] !== after.rgba[at + 1] || before.rgba[at + 2] !== after.rgba[at + 2]) coreMoved++;
+          if (before.rgba[at] !== after.rgba[at] || before.rgba[at + 1] !== after.rgba[at + 1] || before.rgba[at + 2] !== after.rgba[at + 2]) {
+            coreMoved++;
+            span[0] = Math.min(span[0], i); span[1] = Math.min(span[1], j); span[2] = Math.max(span[2], i); span[3] = Math.max(span[3], j);
+            for (let ch = 0; ch < 3; ch++) span[4] = Math.max(span[4], Math.abs(before.rgba[at + ch] - after.rgba[at + ch]));
+          }
         }
         ok(coreSeen > 0.8 * g.w * g.h, `the core is ${coreSeen} of the card's ${Math.round(g.w * g.h)} pixels`);
-        eq(coreMoved, 0, "THE FLAT CORE SHOWS WHAT IT SHOWED, TO THE PIXEL: feeding the shader a new backdrop changes no pixel more than a bevel inside the outline");
+        eq(coreMoved, 0, `THE FLAT CORE SHOWS WHAT IT SHOWED, TO THE PIXEL: feeding the shader a new backdrop changes no pixel more than a bevel inside the outline (changed pixels lie in ${span.slice(0, 4).join(", ")} of a card at ${box.map((v) => Math.round(v)).join(", ")}, by at most ${span[4]} code values)`);
       }
     } finally {
       await world.ctx.close();
@@ -446,7 +462,7 @@ try {
     const bare = await open(browser, dress(LOGIN()), "/flows/login", { viewport: SMALL, wait: 2500, init: () => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return kind === "webgl2" ? null : get.call(this, kind, ...rest); }; } });
     try {
       const s = await ask(bare.page, { t: "stats" });
-      base = await shot(bare.page);
+      base = await still(bare.page);
       eq([s.state, s.why, await bare.page.evaluate(() => document.documentElement.dataset.glass || ""), await bare.page.evaluate(() => document.querySelectorAll("[data-gl]").length)], ["off", "none", "", 0], "WITH NO WEBGL2 (getContext answers null) the shader never starts: no attribute on the root, no surface handed over");
       ok(await bare.page.evaluate((sel) => getComputedStyle(document.querySelector(sel)).borderImageSource.startsWith("url("), CARD), "and the card wears its CSS rim");
     } finally {
@@ -463,7 +479,7 @@ try {
     for (const [name, how, why] of cases) {
       const world = await open(browser, how.html || dress(LOGIN()), "/flows/login", { viewport: SMALL, wait: 6000, ...how });
       try {
-        const s = await ask(world.page, { t: "stats" }), image = await shot(world.page);
+        const s = await ask(world.page, { t: "stats" }), image = await still(world.page);
         eq([s.state, s.why, await world.page.evaluate(() => document.documentElement.dataset.glass || ""), await world.page.evaluate(() => document.querySelectorAll("[data-gl], canvas.fx-rim").length)], ["off", why, "", 0], `FALLBACK: ${name} leaves the shader off, with its reason`);
         ok(same(image, base), `and the page is pixel for pixel the CSS material (${differ(image, base)} pixels differ)`);
       } finally {
@@ -472,18 +488,18 @@ try {
     }
     const world = await open(browser, dress(LOGIN()), "/flows/login", { viewport: SMALL });
     try {
-      const lit = await shot(world.page);
+      const lit = await still(world.page);
       ok(!same(lit, base), "with the shader on the page is not the CSS material: the rim is drawn");
       await world.page.evaluate(() => { window.__rim.ext = window.__rim.gl.getExtension("WEBGL_lose_context"); window.__rim.ext.loseContext(); });
       await world.page.waitForFunction(() => !document.documentElement.dataset.glass, null, { timeout: 5000 });
       await world.page.waitForTimeout(300);
-      const lost = await shot(world.page), s = await ask(world.page, { t: "stats" });
+      const lost = await still(world.page), s = await ask(world.page, { t: "stats" });
       eq([s.state, s.why, await world.page.evaluate(() => document.querySelectorAll("[data-gl], canvas.fx-rim").length)], ["idle", "lost", 0], "FALLBACK: a context lost in mid-session hands every surface back");
       ok(same(lost, base), `and the page is pixel for pixel the CSS material again (${differ(lost, base)} pixels differ)`);
       await world.page.evaluate(() => window.__rim.ext.restoreContext());
       await world.page.waitForFunction(() => document.documentElement.dataset.glass === "gl", null, { timeout: 30000 });
       await settle(world.page);
-      const back = await shot(world.page);
+      const back = await still(world.page);
       ok(same(back, lit), `when the context is restored the shader proves itself again and the rim returns (${differ(back, lit)} pixels differ from before the loss)`);
     } finally {
       await world.ctx.close();
