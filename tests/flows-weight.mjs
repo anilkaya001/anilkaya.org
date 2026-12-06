@@ -231,6 +231,12 @@ for (const name of Object.keys(CSS_KIB)) { CSS_KIB[name] += PULSE_BEAT.cssBytes 
 const ORB_SLOT = { bytes: 542, gzip: 117, why: "the Neuron orb docked in the top bar: flows.css reserves the 44 px slot oracleShell puts at the bar's end, lets the bar title give way first (and take no width while a hero hides it) and the freshness label shrink with an ellipsis, and closes the bar's gaps and the freshness button's padding to 4 px on a phone, where the slot also takes 8 px of the gutter, so the orb, its pill and its toast never sit over page content; 78,958 to 79,500 B raw and 15,732 to 15,849 B gzip, on every Flows route that links flows.css" };
 for (const name of Object.keys(CSS_KIB)) { CSS_KIB[name] += ORB_SLOT.bytes / 1024; CSS_GZIP_KIB[name] += ORB_SLOT.gzip / 1024; }
 for (const name of Object.keys(CSS_KIB)) { CSS_KIB[name] += COLD_GROUND.bytes / 1024; CSS_GZIP_KIB[name] += COLD_GROUND.gzip / 1024; }
+const ASSET_MARK = { od: "DIR-2026-12-06-14", cssBytes: 1324, cssGzip: 320, tickerBytes: 673, tickerGzip: 227, tickerCss: 44, tickerCssGzip: 23, helperKib: 4, g2Bytes: 2737, g2Gzip: 231, why: "names and logos for every asset: flows.css gains the .ui-logo box every page can use (a reserved square, the light tile behind an image, the monogram, twelve tints, forced colours), the ticker's head places the mark and repaints its name when the list arrives, and flows-asset.js is one small script the route adds after the kernel only while FLOWS_ASSETS is on" };
+for (const name of Object.keys(CSS_KIB)) { CSS_KIB[name] += ASSET_MARK.cssBytes / 1024; CSS_GZIP_KIB[name] += ASSET_MARK.cssGzip / 1024; }
+CSS_KIB.tickerPage += ASSET_MARK.tickerCss / 1024;
+CSS_GZIP_KIB.tickerPage += ASSET_MARK.tickerCssGzip / 1024;
+CEILING_KIB.tickerPage += ASSET_MARK.tickerBytes / 1024;
+GZIP_KIB.tickerPage += ASSET_MARK.tickerGzip / 1024;
 for (const name of ["deskPage", "sidePage", "watchPage"]) {
   CEILING_KIB[name] += MEMBER_EXPORT_JS.bytes / 1024;
   GZIP_KIB[name] += MEMBER_EXPORT_JS.gzip / 1024;
@@ -570,7 +576,7 @@ for (const m of measured) {
 }
 
 {
-  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes, gzip: 72969 + RT_HALTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 };
+  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes, gzip: 72969 + RT_HALTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip };
   eq(judge(base).join("; "), "", "the ledger judge passes today's market route");
   ok(judge({ ...base, gzip: base.gzip + 8 * 1024 }).length > 0,
      "the judge fails a route inflated by 8 KiB of gzip");
@@ -582,7 +588,7 @@ for (const m of measured) {
   ok(judge({ ...base, raw: base.raw - 13 * 1024 }).length > 0,
      "the ratchet fails a route that saved 13 KiB raw and left its ceiling where it was");
   ok(judge({ ...base, name: "nowhere" }).length === 4, "a route with no ceilings fails on all four bases");
-  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes, gzip: 40627 + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + LENS_GATE.gzip + EARLY_READS.kernelGzip, css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes, cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip };
+  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes, gzip: 40627 + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + LENS_GATE.gzip + EARLY_READS.kernelGzip, css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes + ASSET_MARK.cssBytes, cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip + ASSET_MARK.cssGzip };
   eq(judge(events).join("; "), "", "events, whose ceiling is held for the earnings strip, passes with its wide raw headroom");
   eq(Object.keys(HELD_RAW_KIB).join(", "), "eventsPage", "events is the only route whose raw ceiling is held above the ratchet");
 }
@@ -838,6 +844,14 @@ for (const name of Object.keys(CEILING_KIB)) {
       ok(added > 0 && added <= ORACLE_MARKUP_BYTES + 400, `${m.name}: the Neuron's placeholder adds ${added} B of markup`);
       eq(PAGES.oracleShell(m.html, "off", "overview"), m.html, `${m.name}: with the switch off the page is untouched`);
     }
+    const assetBytes = sizeOf("/assets/js/flows-asset.js");
+    ok(assetBytes > 0 && assetBytes <= ASSET_MARK.helperKib * 1024, `the names-and-logos helper weighs ${assetBytes} B, inside its stated ${ASSET_MARK.helperKib} KiB, and is on a page only while its switch is on`);
+    for (const m of measured) {
+      eq(PAGES.assetShell(m.html, false), m.html, `${m.name}: with the names-and-logos switch off the page is untouched`);
+      const on = PAGES.assetShell(m.html, true);
+      const hasKernel = m.parts.some((p) => /^flows-ui\.js/.test(p));
+      eq(on.length - m.html.length, hasKernel ? ("\n<script src=\"/assets/js/flows-asset.js?v=" + read("/assets/version.txt").trim() + "\" defer></script>").length : 0, `${m.name}: with it on ${hasKernel ? "one script tag is added after the kernel" : "a page with no kernel gets nothing"}`);
+    }
     const drillBytes = sizeOf("/assets/js/flows-drill.js");
     ok(drillBytes > 0 && drillBytes <= FLOWLAB_ENTRY.bytes + FLOWLAB_DRILL_READS.bytes, `the drill sheet weighs ${drillBytes} B, inside its stated ${FLOWLAB_ENTRY.bytes + FLOWLAB_DRILL_READS.bytes} B, and loads only when a page carries #fxFlowlab`);
     for (const slug of ["unusual", "ticker", "moves"]) {
@@ -923,6 +937,8 @@ for (const name of Object.keys(CEILING_KIB)) {
   const off = String(PAGES.overviewPage({ username: "anilkaya" }));
   const on = PAGES.designShell(off, true);
   const linked = (html) => [...html.matchAll(/<link rel="stylesheet" href="([^"?]+)(?:\?v=\d+)?">/g)].map((m) => m[1]);
+  const g2Sheet = "/assets/css/flows-g2.css";
+  DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + ASSET_MARK.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + ASSET_MARK.g2Gzip / 1024 };
   const added = linked(on).filter((href) => !linked(off).includes(href));
   eq(added.join(", "), Object.keys(DESIGN_SHEETS).filter((k) => k.startsWith("/")).join(", "), "THE DESIGN SWITCH LINKS EXACTLY THE SHEETS THE LEDGER WEIGHS, read from the HTML designShell emits");
   eq(linked(on).slice(-added.length).join(", "), added.join(", "), "and they are the last sheets of the head");

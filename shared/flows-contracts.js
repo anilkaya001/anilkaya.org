@@ -214,6 +214,24 @@ function oracleRules(payload, structural) {
   if (!payload.stance || typeof payload.stance !== "object") structural.push({ code: CODES.badShape, path: "stance" });
 }
 
+const LOGO_TYPES = Object.freeze(["image/webp", "image/png", "image/jpeg"]);
+
+function logoRules(payload, structural) {
+  if (payload.v !== 1) structural.push({ code: CODES.schemaVersion, path: "v" });
+  if (!LOGO_TYPES.includes(payload.type)) structural.push({ code: CODES.badShape, path: "type" });
+  if (!(typeof payload.b64 === "string" && payload.b64.length > 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(payload.b64))) structural.push({ code: CODES.badShape, path: "b64" });
+  for (const k of ["n", "ver"]) if (!(Number.isInteger(payload[k]) && payload[k] > 0)) structural.push({ code: CODES.badShape, path: k });
+}
+
+function namesRules(payload, structural) {
+  if (payload.v !== 1) structural.push({ code: CODES.schemaVersion, path: "v" });
+  if (!Array.isArray(payload.t)) { structural.push({ code: CODES.badShape, path: "t" }); return; }
+  if (payload.n !== payload.t.length) structural.push({ code: CODES.badShape, path: "n" });
+  for (const k of ["nm", "lg", "d"]) if (!Array.isArray(payload[k]) || payload[k].length !== payload.t.length) structural.push({ code: CODES.badShape, path: k });
+  const at = payload.t.findIndex((t) => typeof t !== "string" || !TICKER_GRAMMAR.test(t));
+  if (at >= 0) structural.push({ code: CODES.badShape, path: "t[" + at + "]" });
+}
+
 function quotesRules(payload, structural) {
   if (payload.v !== 1) structural.push({ code: CODES.schemaVersion, path: "v" });
   if (!(typeof payload.px === "number" && payload.px > 0)) structural.push({ code: CODES.badShape, path: "px" });
@@ -282,12 +300,14 @@ export function validate(key, payload, ctx = {}) {
       if (payload.ticker !== t && p.id !== "card") structural.push({ code: CODES.tickerMismatch, path: "ticker" });
       if (p.id === "oracle") oracleRules(payload, structural);
       if (p.id === "quotes") quotesRules(payload, structural);
+      if (p.id === "logo") logoRules(payload, structural);
       if (p.id === "card") {
         const read = cardRules(key, payload, structural, flags, ctx);
         out.baseOk = read.baseOk;
         out.tier = read.tier;
       }
     } else if (p.id.startsWith("flowlab-")) flowlabRules(p.id, payload, structural);
+    else if (p.id === "names") namesRules(payload, structural);
     else if (p.id === "universe") universeRules(payload, structural, flags);
     else if (p.id === "roster") rosterRules(payload, structural);
     else if (p.id === "meta") {

@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "472";
+export const ASSET_VERSION = "473";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -1821,6 +1821,13 @@ export function oracleShell(html, mode, slug) {
     out = out.replace('<section class="ui-card ui-mod ui-enter fn-card" id="uaNetCard"', () => '<div class="orc-band" id="orcBand" style="min-height:40px"></div>\n  <section class="ui-card ui-mod ui-enter fn-card" id="uaNetCard"');
   }
   return out;
+}
+
+const ASSET_SCRIPT = `<script src="${v("/assets/js/flows-asset.js")}" defer></script>`;
+
+export function assetShell(html, on) {
+  if (typeof html !== "string" || on !== true || !html.includes(UI_SCRIPT) || html.includes(ASSET_SCRIPT)) return html;
+  return html.replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + ASSET_SCRIPT);
 }
 
 const POSITIONING_NAV_ANCHOR = '\n    </div>\n    <p class="rail-group" id="railTools">';

@@ -182,7 +182,7 @@ eq([stateName(0), stateName(3), stateName(99)], ["ok", "unfetched", "failed"], "
   const lateGlobals = verifyCoverage({ universe, roster, listing: listingOf(), globals: globalsOf({ regime: { present: true, sessionDate: "2026-08-21" }, events: { present: false } }), expected: SESSION });
   eq([lateGlobals.globals.regime.state, lateGlobals.globals.events.state, lateGlobals.complete], ["stale", "failed", false], "a stale or missing global key breaks completeness and is named");
   eq(Object.keys(rep.globals).sort(), NIGHTLY_GLOBAL_KEYS.slice().sort(), "every registered global the nightly writes each night is judged");
-  eq(GLOBAL_KEYS.filter((k) => !NIGHTLY_GLOBAL_KEYS.includes(k)), ["er-sectors"], "the weekly sector list is the one global left out: it is written once a week and carries no session date");
+  eq(GLOBAL_KEYS.filter((k) => !NIGHTLY_GLOBAL_KEYS.includes(k)), ["er-sectors", "names"], "the weekly sector list and the weekly list of names are the two globals left out: each is written once a week by a leg of its own, so no night is held to them");
   const weekly = verifyCoverage({ universe, roster, listing: listingOf(), globals: globalsOf({ "er-sectors": { present: true, sessionDate: null, updatedAt: 1, bytes: 10 } }), expected: SESSION });
   eq([weekly.complete, weekly.globals["er-sectors"].state], [false, "failed"], "A REPORT THAT JUDGED THE WEEKLY KEY BY THE NIGHT WOULD NEVER BE COMPLETE, which is why the route does not ask for it");
   eq(verifyCoverage({}).universe.n, 0, "an empty call is an empty report");
