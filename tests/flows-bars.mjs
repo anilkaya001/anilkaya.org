@@ -79,7 +79,7 @@ const LEAF_PLANTS = [
   ["a duplicate bar kept twice", [["    if (last && last.t === bar.t) {", "    if (false) {"]]],
   ["the smaller volume wins a duplicate", [["(bar.v === null ? -1 : bar.v) >= (last.v === null ? -1 : last.v)", "(bar.v === null ? -1 : bar.v) < (last.v === null ? -1 : last.v)"]]],
   ["a duplicate never replaced", [["      if ((bar.v === null ? -1 : bar.v) >= (last.v === null ? -1 : last.v)) bars[bars.length - 1] = bar;\n", ""]]],
-  ["an instant with no zone accepted", [["(?:\\.\\d+)?Z$/;", "(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})?$/;"]]],
+  ["an instant with no zone accepted", [["(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/;", "(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})?$/;"]]],
   ["an impossible day rolled into the next month", [["  if (back.getUTCFullYear() !== Number(m[1]) || back.getUTCMonth() !== Number(m[2]) - 1 || back.getUTCDate() !== Number(m[3])) return null;\n", ""]]],
   ["a day bar dated by its stamp before its date", [["const t = spec.unit === \"day\" ? barDay(row) : barInstant(row);", "const t = barInstant(row) ?? (spec.unit === \"day\" ? barDay(row) : null);"]]],
   ["an unknown phase read as the regular session", [["BARS.PHASES[m] : BARS.PHASE_UNKNOWN;", "BARS.PHASES[m] : 0;"]]],

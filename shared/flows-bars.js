@@ -44,7 +44,7 @@ export function barsQuery(key) {
   return { op: key === "1d" ? "ohlc-1d" : "ohlc", candle: spec.candle, params: { timeframe: spec.timeframe, limit: spec.limit } };
 }
 
-const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const price = (v) => {

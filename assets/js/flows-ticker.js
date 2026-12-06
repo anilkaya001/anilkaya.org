@@ -862,6 +862,7 @@
   const SURF = { view: "price", api: null, load: null, tabs: null, seq: 0, pair: false };
   const ROOMY = document.body.dataset.design === "2" && typeof matchMedia === "function" ? matchMedia("(min-width: 2000px) and (min-height: 1100px)") : null;
   const RESPONSE = { api: null, load: null };
+  const BARS = { api: null, load: null };
   const frameEl = $("ftGlance"), stripEl = $("ftStrip"), railEl = $("ftReadRail"), dockEl = $("ftDock"), diveEl = $("ftDive");
 
   function emitFocus(id, source) {
@@ -1201,13 +1202,30 @@
     }).finally(() => { RESPONSE.load = null; });
   }
 
-  const CHART_TITLES = { price: "Price, levels and the month ahead", surface: "Volatility surface and dealer gamma terrain", response: "Price response and liquidity" };
+  function loadBars() {
+    const host = $("ftGBars");
+    if (!host || !STATE.card) return;
+    if (BARS.api) { BARS.api.repaint(); return; }
+    if (BARS.load) return;
+    host.replaceChildren(UI.silent(ST("pending", "Loading the price chart."), "Price chart", 140));
+    BARS.load = UI.defer("bars", { when: "visible", el: host, label: "The price chart" }).then(() => {
+      if (SURF.view !== "bars") return;
+      try {
+        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker });
+      } catch (e) {
+        console.error("flows-ticker: chart mount failed", e);
+        host.replaceChildren(UI.silent(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));
+      }
+    }).finally(() => { BARS.load = null; });
+  }
+
+  const CHART_TITLES = { price: "Price, levels and the month ahead", surface: "Volatility surface and dealer gamma terrain", response: "Price response and liquidity", bars: "Price chart and indicators" };
   const linkedResponse = () => new URLSearchParams(location.search).get("chart") === "response";
 
   function setView(view) {
     if (view === "surface" && SURF.gated) view = "price";
-    const main = $("ftGMain"), a = $("ftGlanceChart"), b = $("ftGSurf"), c = $("ftGResponse");
-    if (!main || !a || !b || (view === "surface" && !$("ftSurface")) || (view === "response" && !c)) return;
+    const main = $("ftGMain"), a = $("ftGlanceChart"), b = $("ftGSurf"), c = $("ftGResponse"), d = $("ftGBars");
+    if (!main || !a || !b || (view === "surface" && !$("ftSurface")) || (view === "response" && !c) || (view === "bars" && !d)) return;
     const pair = Boolean(ROOMY && ROOMY.matches && view !== "response" && $("ftSurface") && SURF.gated === false);
     if (pair) view = "price";
     SURF.pair = pair;
@@ -1220,6 +1238,7 @@
     a.hidden = view !== "price";
     b.hidden = view !== "surface" && !pair;
     if (c) c.hidden = view !== "response";
+    if (d) d.hidden = view !== "bars";
     const range = $("ftGRange"), reset = $("ftGReset");
     if (range) range.hidden = view !== "price";
     if (reset) reset.hidden = view !== "surface" && !pair;
@@ -1227,13 +1246,14 @@
     if (view === "surface" || pair) loadSurface();
     else { dropSurface(); b.replaceChildren(); }
     if (view === "response") loadResponse();
+    if (view === "bars") loadBars();
     if (view === "price") fitClaims();
   }
 
   function paintTabs() {
     const host = $("ftGTabs");
-    const surface = $("ftSurface"), response = $("ftResponse");
-    if (!host || host.firstChild || (!surface && !response)) return;
+    const surface = $("ftSurface"), response = $("ftResponse"), bars = $("ftBars");
+    if (!host || host.firstChild || (!surface && !response && !bars)) return;
     const gl = window.FlowsUI && window.FlowsUI.tickerGlance;
     let em = null;
     try { em = gl && STATE.card ? gl.model.expiries(STATE.card, window.FlowsQuant || null) : null; } catch (e) { em = null; }
@@ -1241,11 +1261,13 @@
     const why = gated ? "Not on this card: " + (em.why.gamma || em.why.smile || "no expiries") + (em.why.gamma && em.why.smile ? " " + em.why.smile : "") : null;
     SURF.gated = gated;
     if (gated && SURF.view === "surface") setView("price");
-    const views = [{ key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: response ? "Price" : "Price & levels" }];
-    if (surface) views.push({ key: "surface", tab: "ftTabSurface", panel: "ftGSurf", label: response ? "Surface" : "Surface & terrain", disabled: gated, title: why });
+    const short = !!(response || bars);
+    const views = [{ key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: short ? "Price" : "Price & levels" }];
+    if (bars) views.push({ key: "bars", tab: "ftTabBars", panel: "ftGBars", label: "Chart" });
+    if (surface) views.push({ key: "surface", tab: "ftTabSurface", panel: "ftGSurf", label: short ? "Surface" : "Surface & terrain", disabled: gated, title: why });
     if (response) views.push({ key: "response", tab: "ftTabResponse", panel: "ftGResponse", label: "Response" });
-    const linked = response && linkedResponse();
-    const start = Math.max(0, views.findIndex((it) => it.key === (linked ? "response" : SURF.view)));
+    const asked = new URLSearchParams(location.search).get("chart"), linked = (asked === "response" && response) || (asked === "bars" && bars) ? asked : null;
+    const start = Math.max(0, views.findIndex((it) => it.key === (linked || SURF.view)));
     const seg = UI.segmented("Chart view", views, (i) => setView(views[i].key), start);
     const btns = [...seg.querySelectorAll("button")];
     for (const [i, it] of views.entries()) {
@@ -1260,7 +1282,7 @@
     SURF.tabs = seg;
     const reset = $("ftGReset");
     if (reset && !reset.firstChild) { reset.hidden = true; reset.append(h("button", { class: "ft-gbtn", type: "button", onclick: () => { if (SURF.api) SURF.api.reset(); } }, "Reset view")); }
-    if (linked) setView("response");
+    if (linked) setView(linked);
     else if (ROOMY) { setView(SURF.view); if (!ROOMY.onchange) ROOMY.onchange = () => setView(SURF.view); }
   }
 
@@ -1405,6 +1427,7 @@
     dropSurface();
     if (SURF.view === "surface" || SURF.pair) loadSurface();
     if (SURF.view === "response") loadResponse();
+    if (SURF.view === "bars") loadBars();
     paintDock();
     mountGlance();
     GLANCE.ready = true;

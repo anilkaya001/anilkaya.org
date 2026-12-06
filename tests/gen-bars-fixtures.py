@@ -15,7 +15,7 @@ PHASES = {"r": 0, "pr": 1, "po": 2}
 UNKNOWN = 3
 LIMITS = {"5m": 1000, "15m": 700, "1h": 720, "4h": 560, "1d": 520, "1w": 270}
 UNITS = {"5m": "bar", "15m": "bar", "1h": "bar", "4h": "bar", "1d": "day", "1w": "day"}
-INSTANT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$")
+INSTANT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$")
 LEAD = re.compile(r"^(\d{4})-(\d{2})-(\d{2})")
 
 
@@ -143,12 +143,20 @@ def day_seconds(row):
 
 def instant_seconds(row):
     s = row.get("start_time")
-    if not isinstance(s, str) or not INSTANT.match(s):
+    found = INSTANT.match(s) if isinstance(s, str) else None
+    if not found:
         return None
     try:
         when = datetime.strptime(s[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
     except ValueError:
         return None
+    zone = found.group(1)
+    if zone != "Z":
+        hours, minutes = int(zone[1:3]), int(zone[4:6])
+        if hours > 23 or minutes > 59:
+            return None
+        shift = timedelta(hours=hours, minutes=minutes)
+        when = when - shift if zone[0] == "+" else when + shift
     return int(when.timestamp())
 
 
@@ -236,7 +244,8 @@ def hostile():
         at(20, market_time="x"), at(21, market_time=None), at(22, market_time=" PO "),
         None, 7, "bar", [],
         at(23, open=50.0, high=50.4, low=49.8, close=50.1),
-        at(24, start_time="2026-08-24T19:30:00"), at(25, start_time="2026-08-24T19:45:00+00:00"),
+        at(24, start_time="2026-08-24T19:30:00"), at(25, start_time="2026-08-24T19:45:00+00:00"), at(26, start_time="2026-08-24T16:00:00-04:00"),
+        at(27, start_time="2026-08-24T20:15:00+25:00"),
     ]
     return rows
 

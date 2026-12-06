@@ -170,6 +170,18 @@
   const title = (id, params) => { const spec = byId(id); return spec ? spec.label + (params && params.length ? " " + params.join(", ") : "") : ""; };
   const keyOf = (it) => it.id + (it.params.length ? ":" + it.params.join("-") : "");
 
+  const STEPS = Object.freeze([50, 100, 200, 10, 5, 30, 9]);
+
+  function next(id, list) {
+    const spec = byId(id);
+    if (!spec) return null;
+    const have = new Set((Array.isArray(list) ? list : []).filter((it) => it && it.id === id).map(keyOf));
+    const base = spec.params.map((p) => p.def);
+    const tries = [base].concat(spec.params.length ? STEPS.map((v) => clean(id, [v].concat(base.slice(1)))) : []);
+    for (const params of tries) if (!have.has(keyOf({ id, params }))) return params;
+    return null;
+  }
+
   function encode(list) {
     return (Array.isArray(list) ? list : []).filter((it) => it && byId(it.id)).slice(0, MAX).map(keyOf).join(",");
   }
@@ -205,7 +217,7 @@
     return { lines: { obv: r.line }, gaps: r.gaps };
   }
 
-  const kit = Object.freeze({ LIST, MAX, byId, clean, title, keyOf, encode, decode, compute, sma, ema, rma, bollinger, rsi, macd, trueRange, atr, stochastic, obv, vwap });
+  const kit = Object.freeze({ LIST, MAX, byId, clean, title, keyOf, next, encode, decode, compute, sma, ema, rma, bollinger, rsi, macd, trueRange, atr, stochastic, obv, vwap });
 
   if (typeof document === "undefined") { globalThis.__FlowsBarsIndTest = kit; return; }
   const UI = window.FlowsUI;
