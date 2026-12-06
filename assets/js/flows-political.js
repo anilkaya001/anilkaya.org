@@ -137,6 +137,27 @@
   const { F, isNum } = UI;
   const usd = F.unit.of("moneyCompact", { dp: "short" });
   const $ = (id) => document.getElementById(id);
+  const ASSET = document.body.dataset.design === "2" && UI.asset && typeof UI.asset.mark === "function" ? UI.asset : null;
+  if (ASSET) { const root = document.querySelector(".pl"); if (root) root.classList.add("pl-named"); }
+  function named(box) {
+    if (!ASSET || !box) return;
+    for (const b of box.querySelectorAll(".pl-row[data-t], .pl-trow[data-t], .pl-tile[data-t]")) {
+      const t = b.dataset.t, tk = b.querySelector(".pl-tk");
+      if (tk && !tk.querySelector(".ui-logo")) tk.prepend(ASSET.mark(t, { size: 16 }));
+      const nm = ASSET.name(t);
+      if (!nm || b.dataset.co === nm) continue;
+      if (b.dataset.co === undefined) { b.dataset.how = b.getAttribute("title") || ""; b.dataset.lab = b.getAttribute("aria-label") || ""; }
+      b.dataset.co = nm;
+      b.title = nm + (b.dataset.how ? " \u00b7 " + b.dataset.how : "");
+      if (b.dataset.lab.startsWith(t)) b.setAttribute("aria-label", t + ", " + nm + b.dataset.lab.slice(t.length));
+    }
+    const head = box.querySelector(".pl-rhead[data-t]");
+    if (!head) return;
+    const t = head.dataset.t, big = head.querySelector(".big"), why = head.querySelector(".why");
+    if (big && !head.querySelector(".ui-logo")) big.before(ASSET.mark(t, { size: 24 }));
+    const nm = ASSET.name(t);
+    if (nm && why && !why.querySelector(".pl-co")) { const co = document.createElement("b"); co.className = "pl-co"; co.textContent = nm; co.title = nm; why.prepend(co, " \u00b7 "); }
+  }
   const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const mobile = () => { const pl = document.getElementById("pl"); return pl ? pl.getBoundingClientRect().width < 900 : matchMedia("(max-width:899px)").matches; };
   const coarse = () => matchMedia("(pointer:coarse)").matches;
@@ -249,6 +270,7 @@
       return '<button type="button" class="pl-tile ' + r.st + (w < 62 ? " sm" : "") + '" data-t="' + esc(r.t) + '" style="left:' + (l.x + 1.5) + "px;top:" + (l.y + 1.5) + "px;width:" + w + "px;height:" + h + "px;--i:" + i.toFixed(2) + '" tabindex="' + (r.t === S.sel || (ix === 0 && !hasSel) ? 0 : -1) + '" aria-pressed="' + (r.t === S.sel) + '" aria-label="' + esc(aria) + '">' + (w >= 48 && h >= 44 && r.blind !== null ? ringSvg(r.blind) : "") + inner + "</button>";
     }).join("");
     if (!lay.length) host.innerHTML = '<div class="pl-empty">Nothing in this view.</div>';
+    named(host);
   }
 
   function flCell(x) {
@@ -293,6 +315,7 @@
     }
     if (html === null) html = shown.map((x, k) => rowHTML(x, k + 1)).join("");
     box.innerHTML = rows.length ? html : '<div class="pl-empty">Nothing in this view.</div>';
+    named(box);
     if (!box.querySelector('.pl-row[tabindex="0"]')) { const f = box.querySelector(".pl-row"); if (f) f.tabIndex = 0; }
     $("plAxis").textContent = mobile() ? "Net, low to high" : "Net, √ scale, low to high";
     for (const b of document.querySelectorAll(".pl-bh button[data-sort]")) b.setAttribute("aria-pressed", String(b.dataset.sort === sortKey()));
@@ -418,13 +441,14 @@
     const cx = ctxHTML(x, ev.evs);
     const bw = x.lag === null || !ws ? "Lag not published; nothing inferred." : "Trades since about " + fday(ws) + " are typically still unfiled. No dollars imputed.";
     el.innerHTML =
-      '<div class="pl-rhead"><span class="big">' + esc(x.t) + '</span><span class="pl-st ' + x.st + '">' + GLY[x.st] + ' <span class="l">' + STL[x.st] + '</span><span class="s">' + STS[x.st] + '</span></span><span class="why">' + WHY[x.st] + " " + plural(x.filers, "filer", "filers") + (x.filers >= minFilers ? ", broad" : ", narrow") + '.</span><a class="pl-open" href="/flows/ticker/?t=' + encodeURIComponent(x.t) + '" aria-label="Open the ' + esc(x.t) + ' ticker page">Open ticker ↗</a></div>' +
+      '<div class="pl-rhead" data-t="' + esc(x.t) + '"><span class="big">' + esc(x.t) + '</span><span class="pl-st ' + x.st + '">' + GLY[x.st] + ' <span class="l">' + STL[x.st] + '</span><span class="s">' + STS[x.st] + '</span></span><span class="why">' + WHY[x.st] + " " + plural(x.filers, "filer", "filers") + (x.filers >= minFilers ? ", broad" : ", narrow") + '.</span><a class="pl-open" href="/flows/ticker/?t=' + encodeURIComponent(x.t) + '" aria-label="Open the ' + esc(x.t) + ' ticker page">Open ticker ↗</a></div>' +
       '<div class="pl-rc first"><h3>Disclosed dollars</h3>' + kv("Buys", '<span class="up-t">' + usd(x.B) + "</span>") + kv("Range", usd(x.r.boughtLo) + "–" + usd(x.r.boughtHi)) + kv("Sells mid", '<span class="down-t">' + usd(x.S) + "</span>") + kv("Net mid", '<span class="' + tone + '-t">' + smoney(x.net) + "</span>") + kv("Net low bound", smoney(x.lo)) + "</div>" +
       '<div class="pl-rc"><h3>Breadth, freshness</h3>' + kv("Distinct filers", x.filers) + kv("Filings buy / sell", '<span class="up-t">' + x.buys + '</span> / <span class="down-t">' + x.sells + "</span>") + kv("Median lag", x.lag === null ? DASH : Math.round(x.lag) + " d") + kv("Filed " + (ASOF ? fday(ASOF) : DASH), x.buys && x.fresh !== null ? x.fresh + " of " + x.buys + " buys" : DASH) + "</div>" +
       '<div class="pl-rc chart"><h3>Traded vs filed<span class="pl-seg sm" role="group" aria-label="Chart window"><button type="button" data-w="30" aria-pressed="' + (S.win === 30) + '">30 d</button><button type="button" data-w="90" aria-pressed="' + (S.win === 90) + '">90 d</button></span></h3><div class="pl-svgwrap" id="plSvg" role="img" aria-label=""></div><span class="sub c" id="plStNote"></span></div>' +
       '<div class="pl-rc ctx"><h3>Flows context<span class="tx">' + esc(cx.head) + "</span></h3>" + cx.html + "</div>" +
       '<div class="pl-rc ev"><h3>Evidence<span class="tx">' + (ev.evs.length ? ev.evs.length + " rows" : "names not in feed") + "</span></h3>" + evHTML(x, ev) + "</div>";
     $("plSelbar").innerHTML = "<b>" + esc(x.t) + '</b><span><span class="' + tone + '-t">' + GLY[x.st] + "</span> " + STS[x.st] + '</span><span style="margin-left:auto">' + smoney(x.net) + " ›</span>";
+    named(el);
     for (const b of el.querySelectorAll("[data-w]")) b.addEventListener("click", () => { S.win = +b.dataset.w; renderSel(); });
     for (const b of el.querySelectorAll("[data-retry]")) b.addEventListener("click", () => { cards.delete(b.dataset.retry); loadCard(b.dataset.retry, true); renderSel(); });
     drawStrip(x, ev.evs, bw);
@@ -570,6 +594,7 @@
     const rh = mobile() || coarse() ? 44 : 36;
     const n = Math.max(4, Math.floor(box.clientHeight / rh));
     box.innerHTML = feedNamed.slice(0, n).map(feedRow).join("");
+    named(box);
     const f = box.querySelector(".pl-trow");
     if (f) f.tabIndex = 0;
     const un = recent.length - feedNamed.length;
@@ -918,6 +943,7 @@
     if (!p) return;
     UI.freshness({ sessionDate: p.sessionDate, generatedAt: p.generatedAt, updatedAt: p.__updatedAt, source: "political" });
     boot(p);
+    if (ASSET) ASSET.load().then(() => { for (const id of ["plMap", "plList", "plFeedList", "plRail"]) named($(id)); }).catch(() => {});
   }).catch((error) => {
     const t = "The disclosure window could not be loaded: " + error.message;
     status.textContent = t;
