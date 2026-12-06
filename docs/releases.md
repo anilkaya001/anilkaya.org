@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.20.0 · 2026-12-06 · feature · A price chart with indicators in the price chart's own box, for the owner
 ## 2.19.0 · 2026-12-06 · feature · Home in the owner's bento placement, with the daily tide, headline thumbnails and the rail hidden at rest (the owner's design)
 ## 2.18.0 · 2026-12-06 · feature · A volatility map on every name's page: implied volatility by strike and expiry, with levels, dealer gamma and the year's range
 ## 2.17.1 · 2026-12-06 · performance · The Price response tab loads its stylesheet, so its lines, labels and layout draw as designed

@@ -106,6 +106,8 @@ for (const q of ["eventrisk?t=NVDA", "eventrisk?part=sectors", "eventrisk?part=q
 for (const q of ["eventrisk", "eventrisk?t=NVDA", "eventrisk?part=sectors", "eventrisk?part=zz"]) row("/api/flows/" + q, { env: "eventrisk-on" });
 for (const q of ["screen?preset=premium", "contract?c=SYX101261120C00120000", "name?t=SYX101&view=strikes", "group?g=mag7&exp=2026-11-20", "lit", "venues?t=SPY", "nightly?k=groups"]) light("/api/flows/flowlab/" + q, { principals: ["anon", "member"] });
 for (const q of ["screen?preset=zz", "contract?c=zz", "name?t=SPY&view=zz", "group?g=zz&exp=2026-11-20", "venues?t=SYX101", "nightly?k=zz", "nightly?k=groups"]) row("/api/flows/flowlab/" + q, { env: "flowlab-on" });
+light("/api/flows/bars?t=NVDA&tf=1d", { principals: ["anon", "member", "owner"] });
+for (const q of ["bars?t=NVDA&tf=1d", "bars?t=NVDA&tf=zz", "bars?t=1AB&tf=1d", "bars?t=SYX101&tf=5m"]) row("/api/flows/" + q, { env: "bars-owner" });
 row("/api/flows/zz");
 light("/api/flows/zz/yy", { principals: ["anon", "member"] });
 for (const envName of ["base", "ff-vars"]) {
@@ -180,6 +182,7 @@ function envFor(label, D1, tokens) {
   if (label === "ready-on") return { ...base, FLOWS_READY: "on", FLOWS_HEALTH: "on", FLOWS_OPS: "on", FLOWS_RT_MODE: "on", FLOWS_RT_AUDIENCE: "owner", PULSE: pulseFake };
   if (label === "flowlab-on") return { ...base, FLOWS_FLOWLAB: "on" };
   if (label === "eventrisk-on") return { ...base, FLOWS_EVENTRISK: "on" };
+  if (label === "bars-owner") return { ...base, FLOWS_BARS: "owner" };
   if (label === "coverage-on") return { ...base, FLOWS_COVERAGE: "on", FLOWS_METER: "on" };
   if (label === "ff-vars") return { ...base, FF_MODE: "on", FF_ROUTE_WIRES: "on", FF_ROUTE_INBOX: "on", FF_ROUTE_FIRE: "on", FF_ROUTE_EXPORT: "on" };
   if (label === "off") return { ...base, FLOWS_RT_MODE: "off", PULSE: pulseFake };

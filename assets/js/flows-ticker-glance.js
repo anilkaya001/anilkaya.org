@@ -358,6 +358,8 @@
     const last = num(x.last) > 0 ? x.last : null;
     if (x.dom) { y0 = Math.min(y0, x.dom[0]); y1 = Math.max(y1, x.dom[1]); }
     if (last !== null && (last < y0 || last > y1)) { const lp = (y1 - y0) * 0.06; y0 = Math.min(y0, last - lp); y1 = Math.max(y1, last + lp); }
+    const axis = x.cdl && x.axis && num(x.axis.lo) !== null && num(x.axis.hi) !== null && x.axis.hi > x.axis.lo ? x.axis : null;
+    if (axis) { y0 = axis.lo; y1 = axis.hi; }
     const reg = card.regime || {};
     const gp = okOf(P.gamma);
     const bars = gp && Array.isArray(gp.bars) ? gp.bars.filter((b) => b && num(b.k) !== null && num(b.g) !== null && b.k >= y0 && b.k <= y1).sort((a, b) => a.k - b.k).map((b) => ({ k: b.k, g: b.g })) : [];
@@ -371,41 +373,42 @@
     const hasScore = scoreRows.some((r) => r.v !== null);
     if (!hasScore) why.score = "The card carries no score history for these sessions.";
     return { range: RANGES[range] ? range : "1M", N: hist.length - 1, F: FWD, S, hist, Hs, q, p, qEnd: end(q), pEnd: end(p), event, levels, y0, y1, bars, book, bookSide: reg.label === "short" ? "short" : reg.label === "long" ? "long" : null,
-      flipSide: reg.crossingSide || null, score: { rows: scoreRows, has: hasScore }, why, ticker: card.ticker, sessionDate: card.sessionDate, xp, sel, last };
+      flipSide: reg.crossingSide || null, score: { rows: scoreRows, has: hasScore }, why, ticker: card.ticker, sessionDate: card.sessionDate, xp, sel, last, cdl: !!x.cdl, axis };
   }
 
   function layout(m, W, H) {
     const narrow = W < 520;
+    const cdl = !!m.cdl, ax = cdl ? m.axis : null;
     const rows = m.xp ? m.xp.rows : [];
     const gW = clamp(Math.round(W * 0.15), 80, 150), sW = clamp(Math.round(W * 0.2), 104, 230), RG = 8, LW = 64;
     const railW = LW + gW + sW + 2 * RG + 6;
     const rail = rows.length > 0 && !narrow && W - railW - 44 >= RAIL_PLOT_MIN;
     const stack = rows.length > 0 && !rail;
     const phone = narrow || stack;
-    const hasProf = !phone && !rail && m.bars.length > 0;
+    const hasProf = !phone && !rail && !cdl && m.bars.length > 0;
     const profW = hasProf ? clamp(Math.round(W * 0.1), 56, 128) : 0;
-    const labelW = phone || rail ? 0 : 80;
+    const labelW = phone || rail || cdl ? 0 : 80;
     const XL = narrow ? 6 : 44;
     const XR = Math.round(W - (rail ? railW : phone ? 8 : (hasProf ? profW + 14 : 0) + labelW + 8));
     const nb = Math.max(1, m.N);
     const ffrac = Math.max(FWD / (nb + FWD), 0.3);
     const XT = XL + (XR - XL) * (1 - ffrac);
-    const top = rail ? 26 : 8;
-    const strip = !narrow && m.score.has;
+    const top = ax ? ax.top : rail ? 26 : 8;
+    const strip = !narrow && !cdl && m.score.has;
     const sh = strip ? clamp(Math.round(H * 0.2), 44, 90) : 0;
-    const plotB = H - 18 - (strip ? sh : 0) - 6 - (rail && !strip ? 12 : 0);
+    const plotB = ax ? ax.bottom : H - 18 - (strip ? sh : 0) - 6 - (rail && !strip ? 12 : 0);
     const y = (v) => top + (m.y1 - v) * (plotB - top) / (m.y1 - m.y0);
     const xb = (i) => XL + (XT - XL) * i / nb;
     const xf = (t) => XT + (XR - XT) * t / FWD;
     const clampY = (v) => clamp(v, top, plotB);
     const poly = (c, k) => c.map((o) => [xf(o.h), clampY(y(o[k]))]);
-    const out = { phone, narrow, stack, W, H, XL, XR, XT, top, plotB, profW, labelW, y, xb, xf, strip, hasProf, rail: null };
+    const out = { phone, narrow, stack, W, H, XL, XR, XT, top, plotB, profW, labelW, y, xb, xf, strip, hasProf, rail: null, cdl, cw: rail ? XR + LW : W };
     if (rail) { const g0 = XR + LW + RG, g1 = g0 + gW, s0 = g1 + RG; out.rail = { lx: XR + 10, g0, g1, s0, s1: W - 6, gW, sW: W - 6 - s0 }; }
-    if (m.q) out.q = { up: poly(m.q, "up"), lo: poly(m.q, "lo") };
-    if (m.p) out.p = { up: poly(m.p, "up"), lo: poly(m.p, "lo") };
+    if (m.q && !cdl) out.q = { up: poly(m.q, "up"), lo: poly(m.q, "lo") };
+    if (m.p && !cdl) out.p = { up: poly(m.p, "up"), lo: poly(m.p, "lo") };
     const gap = 14;
     const items = m.levels.map((l) => ({ kind: l.kind, text: l.label + " " + F.px(l.px), px: l.px })).concat(m.S === null ? [] : [{ kind: "spot", text: (m.last ? "Last " : "Spot ") + F.px(m.last || m.S), px: m.last || m.S }]);
-    const lab = phone ? [] : items;
+    const lab = phone || cdl ? [] : items;
     const ys = cluster(lab.map((l) => y(l.px) + 3.5), gap, top + 8, plotB);
     out.labels = lab.map((l, i) => ({ kind: l.kind, text: l.text, want: y(l.px) + 3.5, y: ys[i], ly1: y(l.px), ly2: ys[i] - 4 }));
     out.levelY = Object.fromEntries(items.map((l) => [l.kind, y(l.px)]));
@@ -587,7 +590,7 @@
 
   function drawChart(m, W, H, st) {
     const L = layout(m, W, H);
-    const svg = s("svg", { class: "ftg-svg", width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", tabindex: 0, "aria-label": m.ticker + " price, the priced range and the real-world range, with levels and dealer gamma", focusable: "true" });
+    const svg = s("svg", { class: "ftg-svg", width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", tabindex: L.cdl ? -1 : 0, "aria-label": L.cdl ? m.ticker + " dealer gamma by strike and the smile for the chosen expiry, on the price chart's scale" : m.ticker + " price, the priced range and the real-world range, with levels and dealer gamma", focusable: L.cdl ? "false" : "true" });
     const id = "ftg" + ++uid;
     const defs = s("defs", null, svg);
     const pg = s("linearGradient", { id: id + "p", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
@@ -599,10 +602,10 @@
     const hx = s("pattern", { id: id + "h", width: 4, height: 4, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
     s("rect", { width: 2, height: 4, class: "ftg-hatch" }, hx);
     const { XL, XR, XT, top, plotB, y, xb, xf } = L;
-    s("rect", { x: XT, y: top, width: XR - XT, height: plotB - top, class: "ftg-fwd" }, svg);
+    if (!L.cdl) s("rect", { x: XT, y: top, width: XR - XT, height: plotB - top, class: "ftg-fwd" }, svg);
     const ticks = niceTicks(m.y0, m.y1, L.narrow ? 4 : 6).filter((v) => v > m.y0 && v < m.y1);
-    s("path", { d: ticks.map((v) => "M" + XL + "," + f1(y(v)) + "H" + (L.rail ? XR + 6 + "M" + (L.rail.g0 - 4) + "," + f1(y(v)) + "H" + L.rail.s1 : XR)).join(""), class: "ftg-grid" }, svg);
-    if (!L.narrow) for (const v of ticks) s("text", { x: XL - 6, y: y(v) + 3.5, "text-anchor": "end", class: "ftg-tx", text: F.px(v, v % 1 ? 2 : 0) }, svg);
+    s("path", { d: ticks.map((v) => (L.cdl ? (L.rail ? "M" + (L.rail.g0 - 4) + "," + f1(y(v)) + "H" + L.rail.s1 : "") : "M" + XL + "," + f1(y(v)) + "H" + (L.rail ? XR + 6 + "M" + (L.rail.g0 - 4) + "," + f1(y(v)) + "H" + L.rail.s1 : XR))).join(""), class: "ftg-grid" }, svg);
+    if (!L.narrow && !L.cdl) for (const v of ticks) s("text", { x: XL - 6, y: y(v) + 3.5, "text-anchor": "end", class: "ftg-tx", text: F.px(v, v % 1 ? 2 : 0) }, svg);
     const layer = (name, extra) => s("g", Object.assign({ "data-layer": name }, extra || null), svg);
 
     const cone = layer("cone");
@@ -624,7 +627,7 @@
     if (L.p && !L.rail) s("text", { x: XR - 4, y: clamp(L.p.lo[L.p.lo.length - 1][1] + 14, top + 10, plotB - 4), "text-anchor": "end", class: "ftg-tx ftg-p-tx", text: "P ±" + F.pct(m.pEnd, 1) }, cone);
 
     let evLeft = false;
-    if (m.event) {
+    if (m.event && !L.cdl) {
       const ex = xf(m.event.h);
       const ev = layer("event");
       s("line", { x1: ex, x2: ex, y1: top + 16, y2: plotB, class: "ftg-ev" }, ev);
@@ -646,9 +649,9 @@
     const byKind = Object.fromEntries(m.levels.map((l) => [l.kind, l]));
     for (const [kind] of LEVEL_KINDS) {
       const l = byKind[kind];
-      if (!l) continue;
+      if (!l || l.px < m.y0 || l.px > m.y1) continue;
       const g = layer(kind === "gamma_flip" ? "flip" : "walls");
-      s("line", { x1: XT, x2: L.rail ? XR + 6 : XR + 10, y1: y(l.px), y2: y(l.px), class: "ftg-lv ftg-lv-" + kind }, g);
+      if (!L.cdl) s("line", { x1: XT, x2: L.rail ? XR + 6 : XR + 10, y1: y(l.px), y2: y(l.px), class: "ftg-lv ftg-lv-" + kind }, g);
       if (L.rail) s("line", { x1: L.rail.g0 - 4, x2: L.rail.s1, y1: y(l.px), y2: y(l.px), class: "ftg-lv ftg-lv-" + kind }, g);
       const lab = L.labels.find((o) => o.kind === kind);
       if (lab) {
@@ -657,7 +660,7 @@
         s("text", { x: lx, y: lab.y, class: "ftg-tx ftg-lt ftg-lv-" + kind, text: lab.text }, g);
       }
     }
-    if (byKind.gamma_flip && (m.flipSide === "short_below" || m.flipSide === "long_below")) {
+    if (!L.cdl && byKind.gamma_flip && (m.flipSide === "short_below" || m.flipSide === "long_below")) {
       const g = s("g", { class: "ftg-tag", "data-layer": "flip" }, svg);
       const txt = (m.flipSide === "short_below" ? "Below " : "Above ") + F.px(byKind.gamma_flip.px) + ", hedging adds to moves";
       const tw = txt.length * 6 + 20, tx = clamp(XT + 8, XL, XR - tw), ty = clamp(y(byKind.gamma_flip.px) - 30, top, plotB - 22);
@@ -671,7 +674,7 @@
       s("line", { x1: lx - 11, x2: lx - 3, y1: spot.ly1, y2: spot.ly2, class: "ftg-lead ftg-lv-spot" }, g);
       s("text", { x: lx, y: spot.y, class: "ftg-tx ftg-lt ftg-lv-spot", text: spot.text }, g);
     }
-    if (L.phone && byKind.gamma_flip) {
+    if (L.phone && !L.cdl && byKind.gamma_flip) {
       const fl = byKind.gamma_flip;
       s("text", { x: XT + 4, y: y(fl.px) - 5, class: "ftg-tx ftg-lt ftg-lv-gamma_flip", "data-layer": "flip", text: "Flip " + F.px(fl.px) }, svg);
     }
@@ -697,18 +700,18 @@
       if (last) s("text", { x: XT + 10, y: sc.mid + 4, class: "ftg-tx ftg-sv", "data-tone": tone(last.v), text: F.signed(last.v) }, g);
     }
 
-    const pts = m.hist.map((r, i) => [xb(i), y(r.c)]);
+    const pts = L.cdl ? [] : m.hist.map((r, i) => [xb(i), y(r.c)]);
     if (pts.length > 1) {
       s("path", { d: path(pts) + "L" + f1(XT) + "," + f1(plotB) + "L" + f1(XL) + "," + f1(plotB) + "Z", fill: "url(#" + id + "p)" }, svg);
       s("path", { d: path(pts), class: "ftg-halo" }, svg);
       s("path", { d: path(pts), class: "ftg-px" }, svg);
     }
-    s("line", { x1: XT, x2: XT, y1: top, y2: plotB, class: "ftg-today" }, svg);
-    if (m.S !== null) {
+    if (!L.cdl) s("line", { x1: XT, x2: XT, y1: top, y2: plotB, class: "ftg-today" }, svg);
+    if (m.S !== null && !L.cdl) {
       s("circle", { cx: XT, cy: y(m.S), r: 9, class: "ftg-dot-halo" }, svg);
       s("circle", { cx: XT, cy: y(m.S), r: 3.8, class: "ftg-dot" }, svg);
     }
-    if (m.hist.length > 1) {
+    if (m.hist.length > 1 && !L.cdl) {
       const n = m.hist.length - 1, ay = plotB + 14;
       const back = [[0, "start"], [Math.round(n / 2), "middle"]];
       for (const [i, a] of back) if (i > 0 || a === "start") s("text", { x: i === 0 ? XL : xb(i), y: ay, "text-anchor": a, class: "ftg-tx", text: F.day(m.hist[i].d) }, svg);
@@ -729,6 +732,7 @@
       };
       for (const c of st.claims) {
         const layerName = ev.mark[c.id];
+        if (L.cdl && layerName !== "gamma") continue;
         const at = layerName && anchor[layerName] ? anchor[layerName]() : null;
         if (!at || at[1] === undefined) continue;
         const j = seen[layerName] = (seen[layerName] || 0) + 1;
@@ -748,7 +752,7 @@
     const cross = s("g", { class: "ftg-cross", hidden: "", "aria-hidden": "true" }, svg);
     s("line", { x1: 0, x2: 0, y1: top, y2: plotB, class: "ftg-cross-l" }, cross);
     const dot = s("circle", { r: 4, class: "ftg-cross-d" }, cross);
-    const rl = L.rail ? s("line", { x1: XT, x2: L.rail.s1, y1: 0, y2: 0, class: "ftg-cross-l ftg-cross-h", hidden: "" }, svg) : null;
+    const rl = L.rail ? s("line", { x1: L.cdl ? L.rail.g0 - 4 : XT, x2: L.rail.s1, y1: 0, y2: 0, class: "ftg-cross-l ftg-cross-h", hidden: "" }, svg) : null;
     return { svg, L, cross, dot, G, rail: info, rl, selRow, repaint: () => (L.rail ? paintRail(G, L, m, selRow(), "url(#" + id + "h)", st.pick) : null) };
   }
 
@@ -818,7 +822,7 @@
 
   function paintRail(G, L, m, row, pat, pick) {
     for (const g of [G.rail, G.cur]) g.replaceChildren();
-    expiryTicks(G, L, m, row ? row.expiry : null, pick);
+    if (L.cdl) G.ticks.replaceChildren(); else expiryTicks(G, L, m, row ? row.expiry : null, pick);
     const R = L.rail;
     if (!R || !row) return null;
     const { top, plotB, y } = L;
@@ -826,7 +830,7 @@
     const cx = row.sessions === null ? L.XR : L.xf(clamp(row.sessions, 0, FWD));
     const far = row.sessions !== null && row.sessions > FWD;
     const out = { cx, far, up: null, dn: null };
-    s("line", { x1: cx, x2: cx, y1: top, y2: plotB, class: "ftg-xc" }, G.cur);
+    if (!L.cdl) s("line", { x1: cx, x2: cx, y1: top, y2: plotB, class: "ftg-xc" }, G.cur);
     s("text", { x: (R.g0 + R.g1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: (R.gW >= 120 ? "Gamma by strike" : "Gamma") + MID + F.day(row.expiry) }, G.rail);
     s("text", { x: (R.s0 + R.s1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) }, G.rail);
     if (row.sd !== null && S !== null) {
@@ -834,13 +838,13 @@
       out.up = up; out.dn = dn;
       const yu = clamp(y(up), top, plotB), yd = clamp(y(dn), top, plotB);
       s("rect", { x: R.g0 - 4, y: yu, width: R.s1 - R.g0 + 4, height: Math.max(0, yd - yu), class: "ftg-sig" }, G.rail);
-      for (const yy of [yu, yd]) s("line", { x1: cx, x2: R.s1, y1: yy, y2: yy, class: "ftg-sig-l" }, G.cur);
-      for (const [v, yy, lab] of [[up, yu, "+1 SD " + F.px(up)], [dn, yd, MINUS + "1 SD " + F.px(dn)]]) {
+      for (const yy of [yu, yd]) s("line", { x1: L.cdl ? R.g0 - 4 : cx, x2: R.s1, y1: yy, y2: yy, class: "ftg-sig-l" }, G.cur);
+      if (!L.cdl) for (const [v, yy, lab] of [[up, yu, "+1 SD " + F.px(up)], [dn, yd, MINUS + "1 SD " + F.px(dn)]]) {
         s("circle", { cx, cy: yy, r: 3.4, class: "ftg-xd" }, G.cur);
         s("text", { x: cx - 7, y: v === up ? yy + 12 : yy - 5, "text-anchor": "end", class: "ftg-tx ftg-sig-t", text: lab }, G.cur);
       }
     }
-    if (far) s("text", { x: cx - 4, y: top - 12, "text-anchor": "end", class: "ftg-tx ftg-cap", text: F.day(row.expiry) + " is past the month" }, G.cur);
+    if (far && !L.cdl) s("text", { x: cx - 4, y: top - 12, "text-anchor": "end", class: "ftg-tx ftg-cap", text: F.day(row.expiry) + " is past the month" }, G.cur);
     const cxg = (R.g0 + R.g1) / 2;
     s("line", { x1: cxg, x2: cxg, y1: top, y2: plotB, class: "ftg-axis" }, G.rail);
     const vis = [];
@@ -903,12 +907,12 @@
         const toLeft = left ? room >= 40 : room < 40;
         s("text", { x: px + (toLeft ? -8 : 8), y: y(K) + 3.5, "text-anchor": toLeft ? "end" : "start", class: "ftg-tx " + cls + "-t", text: lab }, G.rail);
       }
-      if (S !== null) {
+      if (S !== null && S >= m.y0 && S <= m.y1) {
         const v = smileAt(row, q, S);
         if (v !== null && v >= dm.lo && v <= dm.hi) s("circle", { cx: sx(v), cy: y(S), r: 4, class: "ftg-sp-r" }, G.rail);
       }
     }
-    if (S !== null) s("line", { x1: R.g0 - 4, x2: R.s1, y1: y(S), y2: y(S), class: "ftg-spotline ftg-rail-spot" }, G.rail);
+    if (S !== null && S >= m.y0 && S <= m.y1) s("line", { x1: R.g0 - 4, x2: R.s1, y1: y(S), y2: y(S), class: "ftg-spotline ftg-rail-spot" }, G.rail);
     return out;
   }
 
@@ -993,12 +997,14 @@
     const sw = (inner, w, hh) => { const e = s("svg", { width: w || 18, height: hh || 10, "aria-hidden": "true" }); inner(e); return e; };
     const items = [];
     const add = (svgEl, text) => items.push(h("span", { class: "ftg-key" }, svgEl, text));
-    add(sw((e) => s("line", { x1: 0, y1: 4, x2: 18, y2: 4, class: "ftg-px" }, e), 18, 8), "Price");
     const miss = (t) => items.push(h("span", { class: "ftg-miss" }, t));
-    if (m.q) add(sw((e) => s("rect", { x: 0.5, y: 0.5, width: 17, height: 9, rx: 2, class: "ftg-sw-q" }, e)), "Q · what options price");
-    else miss("Q: " + m.why.q);
-    if (m.p) add(sw((e) => s("line", { x1: 0, y1: 4, x2: 18, y2: 4, class: "ftg-p" }, e), 18, 8), "P · real-world model");
-    else if (m.q) miss("P: " + (m.why.p || m.why.q));
+    if (!L.cdl) {
+      add(sw((e) => s("line", { x1: 0, y1: 4, x2: 18, y2: 4, class: "ftg-px" }, e), 18, 8), "Price");
+      if (m.q) add(sw((e) => s("rect", { x: 0.5, y: 0.5, width: 17, height: 9, rx: 2, class: "ftg-sw-q" }, e)), "Q · what options price");
+      else miss("Q: " + m.why.q);
+      if (m.p) add(sw((e) => s("line", { x1: 0, y1: 4, x2: 18, y2: 4, class: "ftg-p" }, e), 18, 8), "P · real-world model");
+      else if (m.q) miss("P: " + (m.why.p || m.why.q));
+    }
     if (m.levels.some((l) => l.kind === "gamma_flip")) add(sw((e) => s("line", { x1: 0, y1: 4, x2: 18, y2: 4, class: "ftg-lv ftg-lv-gamma_flip" }, e), 18, 8), "Flip");
     if (m.levels.some((l) => l.kind === "call_wall" || l.kind === "put_wall")) add(sw((e) => { s("line", { x1: 0, y1: 2, x2: 18, y2: 2, class: "ftg-lv ftg-lv-call_wall" }, e); s("line", { x1: 0, y1: 6, x2: 18, y2: 6, class: "ftg-lv ftg-lv-put_wall" }, e); }, 18, 8), "Call and put walls");
     if (!m.levels.length) miss("Levels: none near spot on this card.");
@@ -1008,8 +1014,8 @@
     }
     if ((m.bars.length && !L.phone && !L.rail) || (L.rail && m.xp.basis)) add(sw((e) => { s("rect", { x: 0, y: 1, width: 8, height: 8, class: "ftg-gl" }, e); s("rect", { x: 10, y: 1, width: 8, height: 8, class: "ftg-gs ftg-gs-sw" }, e); }), "Dealer γ long, short");
     else if (L.rail ? !m.xp.basis : !m.bars.length) miss("Dealer γ: " + (L.rail ? m.xp.why.gamma : m.why.gamma));
-    if (!m.score.has) miss("Score: " + m.why.score);
-    if (m.why.event && m.q) miss(m.why.event);
+    if (!m.score.has && !L.cdl) miss("Score: " + m.why.score);
+    if (m.why.event && m.q && !L.cdl) miss(m.why.event);
     return items;
   }
 
@@ -1157,7 +1163,7 @@
   }
 
   function mount(card, hosts, opts) {
-    const st = { card, opts: Object.assign({}, opts), x: {}, range: RANGES[opts && opts.range] ? opts.range : "1M", claims: [], ev: evidence([]), m: null, chart: null, raf: 0, fit: 0, cur: null, dead: false, expiry: opts && typeof opts.expiry === "string" ? opts.expiry : null, pick: null };
+    const st = { card, opts: Object.assign({}, opts), x: {}, range: RANGES[opts && opts.range] ? opts.range : "1M", claims: [], ev: evidence([]), m: null, chart: null, raf: 0, fit: 0, cur: null, dead: false, expiry: opts && typeof opts.expiry === "string" ? opts.expiry : null, pick: null, cdl: { on: false, axis: null }, cdlRaf: 0 };
     if (opts && (opts.cardX || opts.tape)) st.x = { cardX: opts.cardX, tape: opts.tape };
     const chartHost = hosts && hosts.chart, cardsHost = hosts && hosts.cards;
     const root = h("div", { class: "ftg-chart" });
@@ -1166,6 +1172,8 @@
     const readEl = h("div", { class: "ftg-readout", "aria-live": "polite" });
     const descEl = h("p", { class: "visually-hidden", id: "ftg-d" + ++uid });
     const railBox = h("div", { class: "ftg-railbox" });
+    const cdlHost = h("div", { class: "ftg-cdl", hidden: "" });
+    svgBox.append(cdlHost);
     root.append(svgBox, railBox, h("div", { class: "ftg-lrow" }, legendEl, readEl), descEl);
     if (chartHost) { chartHost.classList.add("ftg-host"); chartHost.replaceChildren(root); }
     const grid = h("div", { class: "ftg-cards-in" });
@@ -1220,12 +1228,13 @@
     const nearest = (px) => { const xs = st.chart.L.xs; let b = 0; for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - px) < Math.abs(xs[b] - px)) b = i; return b; };
 
     const emitExpiry = (iso, source) => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry: iso, source } }));
+    const chipRow = () => h("div", { class: "ftg-xchips", role: "group", "aria-label": "Expiry" }, st.m.xp.rows.map((r) => h("button", { class: "ftg-xchip", type: "button", "aria-pressed": String(r.expiry === st.expiry), "data-expiry": r.expiry, onclick: () => st.pick(r.expiry, false) }, F.day(r.expiry), h("i", null, r.dte + "d"))));
     const paintStack = () => {
       const c = st.chart;
       railBox.replaceChildren();
-      if (!c || !c.L.stack || !st.m.xp.rows.length) return;
-      const chips = h("div", { class: "ftg-xchips", role: "group", "aria-label": "Expiry" }, st.m.xp.rows.map((r) => h("button", { class: "ftg-xchip", type: "button", "aria-pressed": String(r.expiry === st.expiry), "data-expiry": r.expiry, onclick: () => st.pick(r.expiry, false) }, F.day(r.expiry), h("i", null, r.dte + "d"))));
-      railBox.append(chips, miniRail(st.m, c.selRow(), Math.max(200, st.W)));
+      if (!c || !(c.L.stack || c.L.cdl) || !st.m.xp.rows.length) return;
+      railBox.append(chipRow());
+      if (c.L.stack) railBox.append(miniRail(st.m, c.selRow(), Math.max(200, st.W)));
     };
     const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)";
     const animateRail = (svg, prevX) => {
@@ -1270,32 +1279,39 @@
     const paintChart = () => {
       if (st.dead || !chartHost || chartHost.hidden) return;
       const W = Math.max(200, Math.floor(chartHost.clientWidth || root.clientWidth || 600));
-      st.m = model(st.card, st.range, Object.assign({}, st.x, { expiry: st.expiry }, st.hook && st.hook.input()));
+      st.m = model(st.card, st.range, Object.assign({}, st.x, { expiry: st.expiry }, st.cdl.on ? { cdl: true, axis: st.cdl.axis } : st.hook && st.hook.input()));
       st.expiry = st.m.sel;
       legendEl.replaceChildren(...legend(st.m, layout(st.m, W, 400)));
+      if (st.cdl.on && st.m.xp.rows.length && !railBox.querySelector(".ftg-xchips")) railBox.replaceChildren(chipRow());
       const room = chartHost.clientHeight - (root.offsetHeight - svgBox.offsetHeight);
       const fit = matchMedia("(min-width: 1100px)").matches && room >= 250;
-      const Hh = fit ? clamp(Math.floor(room) - 20, 230, WIDE ? CHART_TALL : 640) : W < 520 ? clamp(Math.round(W * 0.54), 170, 260) : clamp(Math.min(Math.round(W * 0.396), matchMedia("(min-width: 900px)").matches && room > 99 ? ~~room - 20 : 520), 200, 520);
+      const Hh = fit ? clamp(Math.floor(room) - 20, 230, WIDE ? CHART_TALL : 640) : W < 520 ? (st.cdl.on ? clamp(Math.round(W * 0.95), 300, 420) : clamp(Math.round(W * 0.54), 170, 260)) : clamp(Math.min(Math.round(W * 0.396), matchMedia("(min-width: 900px)").matches && room > 99 ? ~~room - 20 : 520), 200, 520);
       st.W = W;
       st.H = Hh;
       const had = st.cur;
       const c = drawChart(st.m, W, Hh, st);
       st.chart = c;
-      svgBox.replaceChildren(c.svg);
+      const old = svgBox.querySelector(":scope > svg.ftg-svg");
+      if (old) old.replaceWith(c.svg); else svgBox.append(c.svg);
+      root.classList.toggle("is-cdl", st.cdl.on);
+      cdlHost.hidden = !st.cdl.on;
+      if (st.cdl.on) { cdlHost.style.width = c.L.cw + "px"; cdlHost.style.height = Hh + "px"; }
       if (!st.entered) { st.entered = true; animateRail(c.svg, null); }
       paintStack();
       legendEl.replaceChildren(...legend(st.m, c.L));
       descEl.textContent = describe(st.m) + (st.hook ? st.hook.said() : "");
       c.svg.setAttribute("aria-describedby", descEl.id);
-      c.svg.addEventListener("keydown", (e) => {
+      if (!c.L.cdl) c.svg.addEventListener("keydown", (e) => {
         const n = c.L.xs.length;
         const to = e.key === "ArrowRight" ? (st.cur === null ? st.m.hist.length - 1 : st.cur + 1) : e.key === "ArrowLeft" ? (st.cur === null ? st.m.hist.length - 1 : st.cur - 1) : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : e.key === "Escape" ? null : undefined;
         if (to === undefined) return;
         e.preventDefault();
         showCross(to);
       });
-      c.svg.addEventListener("focus", () => { if (st.cur === null) showCross(st.m.hist.length - 1); });
-      c.svg.addEventListener("blur", () => showCross(null));
+      if (!c.L.cdl) {
+        c.svg.addEventListener("focus", () => { if (st.cur === null) showCross(st.m.hist.length - 1); });
+        c.svg.addEventListener("blur", () => showCross(null));
+      }
       c.svg.addEventListener("pointermove", (e) => {
         if (e.pointerType !== "mouse") return;
         const r = c.svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
@@ -1309,12 +1325,13 @@
           return;
         }
         if (c.rl) c.rl.setAttribute("hidden", "");
+        if (c.L.cdl) { readEl.textContent = ""; return; }
         showCross(nearest(px));
       });
       c.svg.addEventListener("pointerleave", () => { if (c.rl) c.rl.setAttribute("hidden", ""); showCross(null); });
       apply();
-      if (had !== null) showCross(had);
-      if (st.hook) st.hook.drawn();
+      if (had !== null && !c.L.cdl) showCross(had);
+      if (st.hook && !st.cdl.on) st.hook.drawn();
     };
     const paintCards = () => {
       if (st.dead || !cardsHost) return;
@@ -1362,6 +1379,21 @@
       setRange(r) { if (RANGES[r] && r !== st.range) { st.range = r; paintChart(); } },
       setExpiry(iso) { setExpiry(iso, "api", false); },
       expiry() { return st.expiry; },
+      candles(on) {
+        const want = Boolean(on);
+        if (want !== st.cdl.on) { st.cdl.on = want; if (!want) st.cdl.axis = null; railBox.replaceChildren(); paintChart(); }
+        return cdlHost;
+      },
+      axis(a) {
+        const k = ["lo", "hi", "top", "bottom"];
+        const next = a && typeof a === "object" && k.every((q) => typeof a[q] === "number" && isFinite(a[q])) && a.hi > a.lo && a.bottom > a.top ? { lo: a.lo, hi: a.hi, top: a.top, bottom: a.bottom } : null;
+        const prev = st.cdl.axis;
+        if (prev === next || (prev && next && k.every((q) => prev[q] === next[q]))) return;
+        st.cdl.axis = next;
+        if (!st.cdl.on || st.dead) return;
+        cancelAnimationFrame(st.cdlRaf);
+        st.cdlRaf = requestAnimationFrame(() => { st.cdlRaf = 0; if (!st.dead) paintChart(); });
+      },
       attach(hook) { st.hook = hook; return { st, root, grid, desc: descEl, paintChart, paintCards, setClaims }; },
       update(next) {
         if (st.hook && next && st.hook.update(next)) return;
@@ -1383,6 +1415,7 @@
         if (rc) rc.disconnect();
         cancelAnimationFrame(st.raf);
         cancelAnimationFrame(st.fit);
+        cancelAnimationFrame(st.cdlRaf);
         root.remove();
         grid.remove();
       },
