@@ -381,17 +381,22 @@ const scene = O.sceneOf();
 const GROUND = O.fieldOf(O.fieldList());
 const TABLE = O.encodeTable();
 const lum = (rgb) => 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
-const paintAll = (cols, rows, w, h, t, gain, dither = true, lib = O, field = GROUND) => {
-  const scene = lib.layout(cols, rows, w, h, field), p = lib.painter(scene, field), px = new Uint8ClampedArray(cols * rows * 4);
-  p.frame(px, t, gain, dither);
-  return { scene, p, px };
+const paintAll = (cols, rows, w, h, dither = true, lib = O, field = GROUND) => {
+  const scene = lib.layout(cols, rows, w, h, field), px = new Uint8ClampedArray(cols * rows * 4);
+  lib.painter(scene, field).frame(px, dither);
+  return { scene, px };
 };
-const against = (px, scene, rowsOf, t, gain, dither = true) => {
+const hangAll = (w, h, dpr, t, full, dither = true, lib = O, field = GROUND) => {
+  const { cols, rows } = lib.eaveGrid(w, dpr, field), scene = lib.eaveScene(w, h, cols, rows, field), p = lib.eavePainter(scene, field), px = new Uint8ClampedArray(cols * rows * 4);
+  p.frame(px, t, full, dither);
+  return { scene, p, px, cols, rows };
+};
+const tally = (px, cols, spots, exact, dither) => {
   let seen = 0, same = 0, worst = 0, off = 0;
-  for (const j of rowsOf) for (let i = 0; i < scene.cols; i++) {
-    const lin = O.radiance(scene, i, j, t, gain, GROUND);
+  for (const [i, j] of spots) {
+    const lin = exact(i, j);
     for (let c = 0; c < 3; c++) {
-      const got = px[(j * scene.cols + i) * 4 + c], want = O.codeOf(lin[c], i, j, c, TABLE, dither);
+      const got = px[(j * cols + i) * 4 + c], want = O.codeOf(lin[c], i, j, c, TABLE, dither);
       seen++;
       if (got === want) same++;
       worst = Math.max(worst, Math.abs(got - want));
@@ -401,6 +406,19 @@ const against = (px, scene, rowsOf, t, gain, dither = true) => {
   return { seen, same, worst, off };
 };
 const span = (n) => Array.from({ length: n }, (_, i) => i);
+const lines = (cols, rowsOf) => rowsOf.flatMap((j) => span(cols).map((i) => [i, j]));
+const scatter = (cols, rows, count, seed) => span(count).map((n) => [Math.min(cols - 1, Math.floor(O.hash(seed + n * 2) * cols)), Math.min(rows - 1, Math.floor(O.hash(seed + n * 2 + 1) * rows))]);
+const against = (px, scene, rowsOf, dither = true) => tally(px, scene.cols, lines(scene.cols, rowsOf), (i, j) => O.radiance(scene, i, j, GROUND), dither);
+const STRIP = 12;
+const nearOf = (scene) => {
+  const strips = [];
+  for (let from = 0; from < scene.w; from += STRIP) strips.push({ ...scene, items: scene.items.filter((it) => it.bx1 + 1.5 >= from && it.bx0 - 1.5 <= from + STRIP) });
+  return (i) => strips[Math.min(strips.length - 1, Math.floor((i + 0.5) * scene.w / scene.cols / STRIP))];
+};
+const eaveAgainst = (px, scene, spots, t, full, dither = true) => {
+  const near = nearOf(scene);
+  return tally(px, scene.cols, spots, (i, j) => O.eaveRadiance(near(i), i, j, t, full, GROUND), dither);
+};
 
 {
   near(O.lamp(0), 1, 0, "the ground: under the lamp the falloff is one");
@@ -434,10 +452,11 @@ const span = (n) => Array.from({ length: n }, (_, i) => i);
   ok(list.every((v) => Number.isFinite(v) && !/e/.test(String(v))), "every number of the list is written in plain digits, so a stylesheet can carry it");
   eq(O.fieldOf(list.slice(0, -1)), null, "a list cut short is refused");
   eq(O.fieldOf([...list, 1]), null, "a list with a number too many is refused");
-  eq(O.fieldOf([2, ...list.slice(1)]), null, "a list of another version is refused");
+  eq(O.fieldOf([1, ...list.slice(1)]), null, "a list of another version is refused");
+  eq(list[0], O.FIELD_LIST, "the list opens with its version");
   eq(O.fieldOf(list.map((v, i) => (i === 9 ? NaN : v))), null, "a list that holds a value that is not a number is refused");
   eq(O.fieldOf("1 2 3"), null, "and so is anything that is not a list");
-  eq(O.fieldOf(list).garland.strings.length, O.FIELD.garland.strings.length, "both strings of the garland travel");
+  eq([O.fieldOf(list).garland.fir, O.fieldOf(list).garland.bulb, O.fieldOf(list).garland.palette], JSON.parse(JSON.stringify([O.FIELD.garland.fir, O.FIELD.garland.bulb, O.FIELD.garland.palette])), "the garland's fir, its bulbs and their colours travel");
 }
 
 {
@@ -474,42 +493,64 @@ const span = (n) => Array.from({ length: n }, (_, i) => i);
 
 {
   for (const [w, h] of [[1440, 820], [1024, 768], [390, 844], [320, 568], [2560, 1300]]) {
-    const { cols, rows } = O.gridOf(w, h, GROUND), scene = O.layout(cols, rows, w, h, GROUND), g = GROUND.garland;
+    const { cols, rows } = O.gridOf(w, h, GROUND), scene = O.layout(cols, rows, w, h, GROUND);
     ok(cols * rows <= GROUND.limit * 1.001 && Math.abs(cols / rows - w / h) < 0.01, `${w}x${h}: the canvas holds at most the stated pixels and keeps the viewport's shape (${cols}x${rows})`);
     eq(scene.stars.length, Math.min(GROUND.stars.most, Math.round(w * h / GROUND.stars.area)), `${w}x${h}: one star for every ${GROUND.stars.area} square pixels, up to ${GROUND.stars.most}`);
     ok(scene.stars.every((s) => Number.isInteger(s.x) && Number.isInteger(s.y) && s.x >= 0 && s.y >= 0 && s.x < cols && s.y < rows), "every star sits on a pixel of the canvas");
     ok(scene.stars.every((s) => Math.max(...s.rgb) <= GROUND.stars.high * 1.0001 && lum(s.rgb) >= GROUND.stars.low * 0.7), "every star's peak lies between the stated faintest and brightest");
     eq(JSON.stringify(O.layout(cols, rows, w, h, GROUND)), JSON.stringify(scene), "the layout is a function of the size alone");
-    let from = 0;
-    for (const r of g.strings) {
-      const spans = Math.max(1, Math.round(w / r.span)), len = w / spans, sag = Math.min(r.most, len * r.sag), top = Math.cosh(r.droop);
-      const dip = (q) => sag * (top - Math.cosh(r.droop * (2 * q - 1))) / (top - 1);
-      const fine = 20000, arc = [0];
-      for (let i = 1; i <= fine; i++) arc.push(arc[i - 1] + Math.hypot(len / fine, dip(i / fine) - dip((i - 1) / fine)));
-      const each = Math.max(1, Math.round(arc[fine] / r.pitch));
-      const mine = scene.bulbs.filter((b) => b.edge === r.edge && b.halo === r.halo);
-      ok(mine.length >= spans * each && mine.length <= (spans + 2) * each, `${w}x${h}: a string of ${spans} spans carries ${each} bulbs a span (${mine.length} within reach of the canvas)`);
-      near(dip(0), 0, 1e-12, "a string hangs from its pins");
-      near(dip(0.5), sag, 1e-12, "and is lowest in the middle of a span, by its sag");
-      for (const b of mine) {
-        const q = ((b.x / len - r.shift) % 1 + 1) % 1;
-        near(b.y, r.top + r.drop + dip(q), 1e-9, "every bulb hangs on the catenary of its span");
-        const along = arc[Math.round(q * fine)] / (arc[fine] / each) - 0.5;
-        near(along, Math.round(along), 0.01, "at equal distances along the cord, half a gap from each pin");
-        ok(b.y + b.r + b.edge <= 12, `no bulb reaches below 12 px (${(b.y + b.r + b.edge).toFixed(1)}), so the lights hang above the text of the top bar's controls`);
-      }
-      const ids = mine.map((b) => scene.bulbs.indexOf(b));
-      ok(mine.filter((b) => b.rate > 0).length > 0 && mine.filter((b) => b.rate > 0).length < mine.length / 2, "fewer than half of a string's bulbs twinkle; the others burn steadily");
-      ok(mine.every((b) => b.rate === 0 || (b.rate >= g.slow && b.rate <= g.fast)), "a twinkling bulb turns at the stated rates");
-      from += ids.length;
-    }
-    eq(from, scene.bulbs.length, "every bulb belongs to a string");
-    ok(scene.strip >= 1 && scene.strip <= Math.ceil(45 * rows / h) + 1, `${w}x${h}: the lights reach ${scene.strip} rows of the canvas and nothing below`);
+    eq(Object.keys(scene).sort(), ["cols", "h", "rows", "stars", "w"], "the ground holds the sky and its stars and no light of the winter scene");
   }
 }
 
 {
-  const g = GROUND.garland, scene = O.layout(1440, 820, 1440, 820, GROUND);
+  const g = GROUND.garland, f = g.fir, bl = g.bulb, bark = O.linear(f.bark);
+  for (const [w, h, dpr] of [[1440, 820, 1], [1440, 820, 2], [1024, 768, 1.5], [390, 844, 3], [320, 568, 2], [2560, 1300, 2], [5120, 1440, 2]]) {
+    const { cols, rows } = O.eaveGrid(w, dpr, GROUND), scale = cols / w, scene = O.eaveScene(w, h, cols, rows, GROUND);
+    const cap = Math.sqrt(g.most / (w * g.band));
+    ok(cols * rows <= g.most && Math.abs(scale - Math.min(dpr, cap)) < 0.002 * dpr && Math.abs(rows / scale - g.band) < 0.6, `THE EAVE AT ${w} px, ${dpr} device pixels a pixel: ${cols}x${rows}, the band's ${g.band} px at ${scale.toFixed(2)} canvas pixels a CSS pixel${cap < dpr ? `, held to ${g.most} pixels` : ", which is the device's own grid"}`);
+    eq(JSON.stringify(O.eaveScene(w, h, cols, rows, GROUND)), JSON.stringify(scene), "the garland is a function of the size alone: every needle, mound and bulb");
+    const needles = scene.items.filter((it) => it.kind === 0), mounds = scene.items.filter((it) => it.kind === 1), discs = scene.items.filter((it) => it.kind === 2);
+    eq([discs.length, discs.every((b) => scene.bulbs[b.n] === b)], [scene.bulbs.length, true], "every bulb is a thing of the garland, drawn in its depth");
+    ok(needles.length > 8 * w && mounds.length > w / 20, `${needles.length} needles and ${mounds.length} mounds of snow over ${w} px`);
+    ok(scene.items.every((it, n) => n === 0 || it.z >= scene.items[n - 1].z), "things are kept back to front");
+    const spans = Math.max(1, Math.round(w / g.span)), len = w / spans, sag = Math.min(g.deep, len * g.sag), top = Math.cosh(g.droop);
+    const dip = (q) => sag * (top - Math.cosh(g.droop * (2 * q - 1))) / (top - 1);
+    near(dip(0), 0, 1e-12, "the garland hangs from its pins");
+    near(dip(0.5), sag, 1e-12, "and is lowest in the middle of a span, by its sag");
+    const fine = 20000, arc = [0];
+    for (let i = 1; i <= fine; i++) arc.push(arc[i - 1] + Math.hypot(len / fine, dip(i / fine) - dip((i - 1) / fine)));
+    const each = Math.max(1, Math.round(arc[fine] / bl.pitch));
+    ok(scene.bulbs.length >= spans * each && scene.bulbs.length <= (spans + 2) * each, `${spans} spans carry ${each} bulbs a span (${scene.bulbs.length} within reach of the canvas)`);
+    for (const b of scene.bulbs) {
+      const q = ((b.x / len) % 1 + 1) % 1, along = arc[Math.round(q * fine)] / (arc[fine] / each) - 0.5, hang = g.top + dip(q) + bl.drop;
+      near(along, Math.round(along), 0.01, "bulbs sit at equal distances along the garland, half a gap from each pin");
+      ok(b.y <= Math.max(hang + bl.sway, b.r + 0.5) + 1e-9 && (b.y >= hang - 1e-9 || Math.abs(b.y - (bl.floor - b.r - bl.edge)) < 1e-9), "each hangs just under the garland's line: at the window's edge where the line runs above it, and held up at the floor where the line runs lower");
+      ok(b.y + b.r + b.edge <= bl.floor + 1e-9, `NO BULB REACHES BELOW ${bl.floor} px (${(b.y + b.r + b.edge).toFixed(2)}), so the lights hang above the text of the top bar's controls`);
+      ok(b.y + g.reach <= g.band, "and the light of every bulb ends inside the band");
+      ok(b.z >= bl.front && b.z < 1, "a bulb hangs in front of most of the fir, so few needles cross it");
+    }
+    const spines = needles.filter((n) => n.taper === 0), leaves = needles.filter((n) => n.taper > 0);
+    eq(spines.every((n) => n.rgb.every((v, c) => v === bark[c])), true, "a twig's spine is bark");
+    const lowSpine = Math.max(...spines.map((n) => Math.max(n.y0, n.y1))), lowLeaf = Math.max(...leaves.map((n) => Math.max(n.y0, n.y1)));
+    ok(lowSpine <= f.low + 1e-9, `no twig ends below ${f.low} px (${lowSpine.toFixed(2)})`);
+    ok(lowLeaf <= f.low + f.over + 1e-9, `AND NO NEEDLE REACHES BELOW ${f.low + f.over} px (${lowLeaf.toFixed(2)}): the fir stays above the text of the top bar's controls`);
+    ok(mounds.every((m) => m.y + m.r <= f.low + 1 && m.r > 0 && m.r < 2.2), "snow lies on the twigs, in small mounds");
+    const lively = scene.bulbs.filter((b) => b.rate > 0);
+    ok(lively.length > 0 && lively.length < scene.bulbs.length / 2, "fewer than half of the bulbs twinkle; the others burn steadily");
+    ok(lively.every((b) => b.rate >= g.slow && b.rate <= g.fast && b.phase >= 0 && b.phase < 1), "a twinkling bulb turns at the stated rates");
+    const hues = new Set(scene.bulbs.map((b) => b.rgb.map((v) => (v / Math.max(...b.rgb)).toFixed(3)).join()));
+    eq(hues.size, Math.min(g.palette.length, scene.bulbs.length), "the bulbs take the palette's colours in turn");
+    ok(scene.bulbs.every((b) => b.shine.every((v, c) => Math.abs(v / bl.cast - b.rgb[c] / bl.power) < 1e-12) && b.disc.every((v, c) => Math.abs(v / bl.fill - b.rgb[c] / bl.power) < 1e-12 && v < 1)), "what a bulb casts on the fir, its glow and its glass are one colour at one brightness");
+    const field = O.layout(...Object.values(O.gridOf(w, h, GROUND)), w, h, GROUND).stars, tall = h / O.gridOf(w, h, GROUND).rows;
+    eq(scene.stars.length, field.filter((st) => (st.y - 1) * tall < g.band).length, "the stars of the ground that reach the band are drawn in the eave too, so the sky under the garland is the ground's sky");
+    ok(scene.items.every((it) => it.bx0 < it.bx1 && it.by0 < it.by1 && it.by1 < g.band), "every thing has its box, inside the band");
+  }
+  eq([GROUND.garland.band >= GROUND.garland.bulb.floor + GROUND.garland.reach - GROUND.garland.bulb.size, GROUND.garland.fir.low + GROUND.garland.fir.over < 19], [true, true], "the table itself keeps the band taller than any light and the fir shorter than 19 px");
+}
+
+{
+  const g = GROUND.garland, { cols, rows } = O.eaveGrid(1440, 1, GROUND), scene = O.eaveScene(1440, 820, cols, rows, GROUND);
   const steady = scene.bulbs.find((b) => b.rate === 0), lively = scene.bulbs.find((b) => b.rate > 0);
   for (const t of [0, 1.3, 77.7, 4000]) near(O.twinkle(steady, t, g), 1, 0, "a steady bulb is at full light at every instant");
   let lowest = 1, highest = 0, jump = 0, before = O.twinkle(lively, 0, g), still = 0;
@@ -524,32 +565,110 @@ const span = (n) => Array.from({ length: n }, (_, i) => i);
   ok(jump < 0.001, "its light changes smoothly: no step between neighbouring instants");
   near(still / 40000, 1 - g.dip, 0.01, "for the stated share of its turn it does not move at all, so nothing is redrawn for it");
   near(O.twinkle(lively, 3.3, g), O.twinkle(lively, 3.3 + 5 * period, g), 1e-9, "and it repeats with its own period");
-  for (const b of [scene.bulbs.find((x) => x.edge === g.strings[0].edge), scene.bulbs.find((x) => x.edge === g.strings[1].edge)]) {
-    near(O.bulbAt(0, b, g.reach), 1 + b.glow, 1e-12, "a bulb's centre shows its disc and the peak of its halo");
-    eq(O.bulbAt(g.reach * g.reach, b, g.reach), 0, "at its reach a bulb adds nothing, so its patch has no edge");
-    let last = Infinity, rising = 0;
-    for (let d = 0; d <= g.reach; d += 0.05) { const v = O.bulbAt(d * d, b, g.reach); if (v > last + 1e-12) rising++; last = v; }
-    eq(rising, 0, "and its light never rises with distance");
-    near(O.bulbAt((b.r - b.edge) ** 2, b, g.reach) - O.bulbAt((b.r - b.edge - 1e-6) ** 2, b, g.reach), 0, 1e-5, "the disc's edge is soft: no step where it begins");
-  }
 }
 
 {
-  for (const [w, h, t, gain, rowsOf] of [
-    [320, 200, 0, 1, null], [320, 200, 2.9, 0.4, null], [390, 844, 1.7, 1, null], [320, 200, 0, 0, null],
-    [1440, 820, 6.2, 1, [0, 1, 2, 5, 9, 14, 20, 27, 33, 40, 44, 45, 46, 120, 205, 410, 656, 819]],
-    [2560, 1300, 0.5, 1, [0, 3, 8, 15, 30, 300, 700, 1000]],
+  const mark = [0, 0];
+  const segment = (it, x, y) => {
+    const ex = it.x1 - it.x0, ey = it.y1 - it.y0, t = Math.min(1, Math.max(0, ((x - it.x0) * ex + (y - it.y0) * ey) / (ex * ex + ey * ey)));
+    return { t, d: Math.hypot(x - (it.x0 + ex * t), y - (it.y0 + ey * t)) };
+  };
+  let worst = 0, part = 0, whole = 0;
+  for (let n = 0; n < 4000; n++) {
+    const r = (k) => O.hash(n * 16 + k), it = { kind: 0, x0: 10 + 4 * r(0), y0: 10 + 4 * r(1), x1: 10 + 4 * r(0) + (r(2) - 0.5) * 12, y1: 10 + 4 * r(1) + (r(3) - 0.5) * 12, half: 0.3 + 0.5 * r(4), taper: 0.8 * r(5) };
+    const x = 4 + 16 * r(6), y = 4 + 16 * r(7), s = [1, 1.5, 2, 3][n % 4], hit = segment(it, x, y);
+    const want = Math.min(1, Math.max(0, 0.5 + (it.half * (1 - it.taper * hit.t) - hit.d) * s)), got = O.cover(it, x, y, s, mark);
+    worst = Math.max(worst, Math.abs(got - want), Math.abs(mark[1] - Math.max(0, (hit.t - 0.4) / 0.6)));
+    if (got > 0 && got < 1) part++;
+    if (got === 1) whole++;
+  }
+  ok(worst < 1e-12 && part > 100 && whole > 20, `A NEEDLE'S COVERAGE: half a canvas pixel of ramp around a tapered stroke, measured from the nearest point of its axis, against a distance worked out in this test at 4,000 points and four device scales (${worst.toExponential(1)}; ${part} on the edge, ${whole} inside)`);
+  const needle = { kind: 0, x0: 0, y0: 0, x1: 6, y1: 0, half: 0.5, taper: 0.5 };
+  near(O.cover(needle, 3, 0.375, 2, mark), 0.5, 1e-12, "on its outline a stroke covers half a pixel, at its own width there (three quarters of the width half way along)");
+  ok(O.cover(needle, 3, 0, 4, mark) === 1 && O.cover(needle, 3, 2, 4, mark) === 0, "inside it covers all of a pixel, and away from it none");
+  eq([(O.cover(needle, 1, 0, 2, mark), mark[1]), (O.cover(needle, 6, 0, 2, mark), mark[1])], [0, 1], "rime grows from two fifths of a needle to its tip");
+  const mound = { kind: 1, x: 5, y: 5, r: 2 };
+  near(O.cover(mound, 5, 5, 3, mark), 0.92, 1e-12, "a mound of snow is never quite opaque: the fir shows faintly through its edge");
+  near(mark[1], 0.78, 1e-12, "at its middle a mound is at its mean light");
+  eq([(O.cover(mound, 5, 3, 1, mark), +mark[1].toFixed(6)), (O.cover(mound, 5, 6.5, 1, mark), +mark[1].toFixed(6))], [1, 0.615], "its top is lit and its underside is in its own shade");
+  ok(O.cover(mound, 5 + 2.6, 5, 1, mark) === 0 && O.cover(mound, 5, 5 + 2.1, 1, mark) === 0 && O.cover(mound, 5 + 2.1, 5, 1, mark) > 0, "it is wider than it is tall, and ends within its box");
+  const bulb = { kind: 2, x: 8, y: 8, r: 3, edge: 0.8 };
+  eq([O.cover(bulb, 8, 8, 2, mark), mark[1]], [1, 1], "a bulb's centre is covered and at its hottest");
+  near(O.cover(bulb, 11, 8, 2, mark), 0.5, 1e-12, "its edge is soft: half covered at its radius");
+  eq([O.cover(bulb, 8 + 3.8, 8, 2, mark), O.cover(bulb, 8 + 2.2, 8, 2, mark)], [0, 1], "and it ends one edge width outside, with no step where the edge begins");
+  let last = 2, rising = 0;
+  for (let d = 0; d <= 4; d += 0.01) { const v = O.cover(bulb, 8 + d, 8, 2, mark); if (v > last + 1e-12) rising++; last = v; }
+  eq(rising, 0, "its coverage never rises with distance");
+}
+
+{
+  const g = GROUND.garland, f = g.fir, bl = g.bulb, cool = f.cool.map((v) => v * f.ambient), snow = O.linear(f.snow);
+  const green = [0.02, 0.06, 0.03], tip = [0.3, 0.32, 0.36];
+  const needle = { kind: 0, z: 0.2, x0: 20.5, y0: 4.5, x1: 20.5, y1: 14.5, half: 2, taper: 0, rgb: green, tip, bx0: 17, bx1: 24, by0: 3, by1: 16 };
+  const mound = { kind: 1, z: 0.3, x: 40.5, y: 8.5, r: 2, bx0: 37.9, bx1: 43.1, by0: 5.9, by1: 11.1 };
+  const tone = [1, 0.3, 0.2], lit = 1.05;
+  const bulb = { kind: 2, z: 0.9, x: 30.5, y: 6.5, r: 3, edge: 0.8, n: 0, rgb: tone.map((v) => bl.power * lit * v), shine: tone.map((v) => bl.cast * lit * v), disc: tone.map((v) => bl.fill * lit * v), rate: 0.2, phase: 0.1, bx0: 26.7, bx1: 34.3, by0: 2.7, by1: 10.3 };
+  const scene = { w: 64, h: 400, cols: 64, rows: g.band, band: g.band, wide: 1, tall: 1, items: [needle, mound, bulb], bulbs: [bulb], stars: [] };
+  const p = O.eavePainter(scene, GROUND), px = new Uint8ClampedArray(64 * g.band * 4);
+  const far = g.reach * g.reach;
+  const cast = (x, y) => { const d2 = (x - bulb.x) ** 2 + (y - bulb.y) ** 2; return d2 >= far ? 0 : O.lamp(d2 / bl.near ** 2) * (1 - d2 / far) ** 2; };
+  const halo = (x, y) => { const d2 = (x - bulb.x) ** 2 + (y - bulb.y) ** 2; return d2 >= far ? 0 : bl.glow * (1 - d2 / far) ** 2 * O.lamp(d2 / bl.halo ** 2); };
+  for (const [t, name] of [[0, "at an instant of its dip"], [3.3, "at another"], [1.9, "and at full light"]]) {
+    const level = O.twinkle(bulb, t, g);
+    p.frame(px, t, false, false);
+    const pixel = (i, j) => [0, 1, 2].map((c) => px[(j * 64 + i) * 4 + c]);
+    const code = (lin) => lin.map((v) => Math.round(255 * O.encode(v)));
+    const onNeedle = [0, 1, 2].map((c) => green[c] * (cool[c] + level * cast(20.5, 5.5) * bulb.shine[c]) + level * halo(20.5, 5.5) * bulb.rgb[c]);
+    eq(pixel(20, 5), code(onNeedle), `A NEEDLE'S LIGHT, ${name} (${level.toFixed(2)}): its own colour times the cold light of the sky and the bulb's light at that distance, plus the bulb's halo, added as radiance`);
+    const m = 1, onTip = [0, 1, 2].map((c) => (green[c] + (tip[c] - green[c]) * m) * (cool[c] + level * cast(20.5, 14.5) * bulb.shine[c]) + level * halo(20.5, 14.5) * bulb.rgb[c]);
+    eq(pixel(20, 14), code(onTip), "its rimed tip takes the same light on its own, paler colour");
+    const sh = 0.78, sky = O.sky(40.5 / 64, 8.5 / 400, GROUND), raw = [0, 1, 2].map((c) => snow[c] * f.sheen * sh * (cool[c] + level * cast(40.5, 8.5) * bulb.shine[c]) / f.ambient);
+    eq(pixel(40, 8), code([0, 1, 2].map((c) => sky[c] + (raw[c] - sky[c]) * 0.92 + level * halo(40.5, 8.5) * bulb.rgb[c])), "SNOW TAKES THE BULB'S COLOUR TOO: a mound is the sky seen through its 8 per cent of thinness and the snow in the same two lights");
+    eq(pixel(30, 6), code([0, 1, 2].map((c) => level * (bulb.disc[c] + (1 - bulb.disc[c]) * bl.hot) + level * halo(30.5, 6.5) * bulb.rgb[c])), "the bulb's own glass is its colour, whitened toward its hot centre, and dims with it");
+    const air = O.sky(55.5 / 64, 20.5 / 400, GROUND);
+    eq(pixel(55, 20), code([0, 1, 2].map((c) => air[c] + level * halo(55.5, 20.5) * bulb.rgb[c])), "and the open sky near it carries only its halo");
+  }
+  const red = px[(5 * 64 + 20) * 4] / px[(5 * 64 + 20) * 4 + 1], cold = O.encode(green[0] * cool[0]) / O.encode(green[1] * cool[1]);
+  ok(red > 1.5 * cold, `ten pixels from a red bulb a green needle is warmer than the sky alone leaves it (red over green ${red.toFixed(2)} against ${cold.toFixed(2)})`);
+}
+
+{
+  {
+    const { scene, cols, rows } = hangAll(700, 500, 2, 0, false), near = nearOf(scene);
+    let apart = 0;
+    for (const [i, j] of scatter(cols, rows, 400, 77)) { const whole = O.eaveRadiance(scene, i, j, 2.2, false, GROUND), few = O.eaveRadiance(near(i), i, j, 2.2, false, GROUND); for (let c = 0; c < 3; c++) apart = Math.max(apart, Math.abs(whole[c] - few[c])); }
+    eq(apart, 0, "the model of a pixel is the same whether it is handed the whole garland or only the things within a strip of that pixel, which is how this suite keeps its own running time down");
+  }
+  for (const [w, h, dpr, t, full, count] of [
+    [320, 200, 1, 0, false, 0], [320, 200, 2, 2.9, false, 0], [390, 844, 3, 1.7, false, 30000], [320, 200, 1, 0, true, 0],
+    [1440, 820, 1, 6.2, false, 0], [1440, 820, 2, 6.2, false, 40000], [2560, 1300, 2, 0.5, false, 30000],
   ]) {
-    const { cols, rows } = O.gridOf(w, h, GROUND), { scene, px } = paintAll(cols, rows, w, h, t, gain);
-    const r = against(px, scene, rowsOf ? rowsOf.filter((j) => j < rows) : span(rows), t, gain);
-    ok(r.worst <= 1 && r.same >= r.seen * 0.999, `${w}x${h} at ${t} s, lights at ${gain}: the painter is the field, pixel for pixel (${r.seen - r.same} of ${r.seen} values differ, by at most ${r.worst}; the lit rows are kept as single-precision radiance)`);
+    const { scene, px, cols, rows } = hangAll(w, h, dpr, t, full);
+    const r = eaveAgainst(px, scene, count ? scatter(cols, rows, count, w + count) : lines(cols, span(rows)), t, full);
+    ok(r.worst <= 1 && r.same >= r.seen * 0.999, `the eave at ${w} px, ${dpr} device pixels a pixel, ${full ? "every bulb at full" : `at ${t} s`}: THE PAINTER IS THE MODEL, pixel for pixel (${r.seen - r.same} of ${r.seen} values ${count ? "at scattered pixels" : "of the whole band"} differ, by at most ${r.worst}; the band is kept as single-precision radiance, and the model is worked out again for each pixel from the things that cross it)`);
     ok(r.off < 1, `and every value lies within one code value of the exact encoded radiance (${r.off.toFixed(3)})`);
+    let opaque = true;
+    for (let i = 3; i < px.length; i += 4) if (px[i] !== 255) { opaque = false; break; }
+    ok(opaque, "the band is opaque");
+    ok(cols === scene.cols && rows === scene.rows, "at the grid's own size");
+  }
+  for (const [w, h, rowsOf] of [[320, 200, null], [390, 844, null], [1440, 820, [0, 1, 2, 5, 9, 14, 20, 27, 33, 40, 44, 45, 46, 120, 205, 410, 656, 819]], [2560, 1300, [0, 3, 8, 15, 30, 300, 700, 1000]]]) {
+    const { cols, rows } = O.gridOf(w, h, GROUND), { scene, px } = paintAll(cols, rows, w, h);
+    const r = against(px, scene, rowsOf ? rowsOf.filter((j) => j < rows) : span(rows));
+    ok(r.worst === 0 && r.same === r.seen, `the ground at ${w}x${h}: the painter is the field and its stars, every value (${r.seen})`);
+    ok(r.off < 1, `within one code value of the exact encoded radiance (${r.off.toFixed(3)})`);
     let opaque = true;
     for (let i = 3; i < px.length; i += 4) if (px[i] !== 255) { opaque = false; break; }
     ok(opaque, "the frame is opaque");
   }
+  {
+    const w = 1440, h = 820, low = Math.ceil(GROUND.garland.bulb.floor + GROUND.garland.reach), ground = paintAll(w, h, w, h).px, eave = hangAll(w, h, 1, 4.4, false).px;
+    let differ = 0, worst = 0, seen = 0;
+    for (let j = low; j < GROUND.garland.band; j++) for (let i = 0; i < w; i++) for (let c = 0; c < 3; c++) { const d = Math.abs(ground[(j * w + i) * 4 + c] - eave[(j * w + i) * 4 + c]); seen++; if (d) differ++; worst = Math.max(worst, d); }
+    ok(worst <= 1 && differ <= seen * 0.001, `NO SEAM: at one canvas pixel a CSS pixel the rows of the band below every light are the ground's own pixels (${differ} of ${seen} values differ, by ${worst}), so the band ends on the sky it lies over`);
+  }
   for (const [w, h] of [[1440, 820], [1024, 768], [390, 844]]) {
-    const { scene, px } = paintAll(w, h, w, h, 0, 0, true);
+    const { scene, px } = paintAll(w, h, w, h, true);
     const starred = new Set();
     for (const s of scene.stars) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) starred.add((s.y + dy) * w + s.x + dx);
     let steps = 0, pairs = 0;
@@ -563,7 +682,7 @@ const span = (n) => Array.from({ length: n }, (_, i) => i);
     }
     eq(steps, 0, `NO STEP: at ${w}x${h} no two neighbouring pixels of the bare ground, across or down, are two code values apart (${pairs} pairs outside the stars)`);
   }
-  const { scene, px } = paintAll(640, 400, 640, 400, 0, 0, true);
+  const { scene, px } = paintAll(640, 400, 640, 400, true);
   const lit = new Set();
   for (const s of scene.stars) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) lit.add((s.y + dy) * 640 + s.x + dx);
   let worstMean = 0;
@@ -573,7 +692,7 @@ const span = (n) => Array.from({ length: n }, (_, i) => i);
     worstMean = Math.max(worstMean, Math.abs(got - want) / n);
   }
   ok(worstMean < 0.25, `NO BAND: the mean of every run of 32 pixels along three scan lines follows the exact field within a quarter of a code value (${worstMean.toFixed(3)}): the dither carries the fraction a rounded pixel loses`);
-  const plain = paintAll(640, 400, 640, 400, 0, 0, false).px;
+  const plain = paintAll(640, 400, 640, 400, false).px;
   let lost = 0;
   for (const j of [100, 200, 320]) for (let from = 0; from + 32 <= 640; from += 32) {
     let got = 0, want = 0;
@@ -584,31 +703,49 @@ const span = (n) => Array.from({ length: n }, (_, i) => i);
 }
 
 {
-  const { cols, rows } = O.gridOf(900, 500, GROUND), scene = O.layout(cols, rows, 900, 500, GROUND), p = O.painter(scene, GROUND);
-  const full = new Uint8ClampedArray(cols * rows * 4), band = new Uint8ClampedArray(cols * scene.strip * 4);
-  p.frame(full, 0, 1, true);
-  band.set(full.subarray(0, band.length));
-  let t = 0, touched = 0, outside = 0;
+  const g = GROUND.garland, { cols, rows } = O.eaveGrid(900, 2, GROUND), scene = O.eaveScene(900, 500, cols, rows, GROUND);
+  const lively = scene.bulbs.map((b, n) => n).filter((n) => scene.bulbs[n].rate > 0);
+  const alone = (n) => { for (let t = 0.05; t < 4000; t += 0.05) { if (O.twinkle(scene.bulbs[n], t, g) < 0.9 && lively.every((m) => m === n || O.twinkle(scene.bulbs[m], t, g) === 1)) return t; } return -1; };
+  const n = lively.find((m) => scene.bulbs[m].x > 30 && scene.bulbs[m].x < 870), b = scene.bulbs[n], t1 = alone(n);
+  let t2 = -1;
+  for (let t = t1 + 0.05; t < 8000 && t2 < 0; t += 0.05) if (Math.abs(O.twinkle(b, t, g) - O.twinkle(b, t1, g)) > 0.1 && O.twinkle(b, t, g) < 0.95 && lively.every((m) => m === n || O.twinkle(scene.bulbs[m], t, g) === 1)) t2 = t;
+  ok(t1 > 0 && t2 > 0, "two instants are found at which one bulb alone is dimmed, to two different levels");
+  const near = nearOf(scene);
+  let worst = 0, most = 0, seen = 0;
+  for (let k = 0; k < 400; k++) {
+    const i = Math.round((b.x + (O.hash(k * 2 + 1) - 0.5) * 40) * cols / 900), j = Math.min(rows - 1, Math.round(O.hash(k * 2 + 2) * 40 * rows / g.band));
+    const fullLight = O.eaveRadiance(near(i), i, j, 0, true, GROUND), a = O.eaveRadiance(near(i), i, j, t1, false, GROUND), c = O.eaveRadiance(near(i), i, j, t2, false, GROUND);
+    for (let ch = 0; ch < 3; ch++) {
+      const ka = (fullLight[ch] - a[ch]) / (1 - O.twinkle(b, t1, g)), kc = (fullLight[ch] - c[ch]) / (1 - O.twinkle(b, t2, g));
+      worst = Math.max(worst, Math.abs(ka - kc));
+      most = Math.max(most, ka);
+      ok(ka >= -1e-12, "a bulb only ever adds light");
+      seen++;
+    }
+  }
+  ok(worst < 1e-12 && most > 0.05, `LINEAR LIGHT IN THE EAVE: what one bulb adds to a pixel, on needles, on snow, through the fir in front of it and in its halo, is one amount times its level, the same amount whichever level it is read at (${seen} values within ${worst.toExponential(1)}; the largest ${most.toFixed(3)}): so a twinkle is that amount added or taken away, and nothing is ever composited in encoded values`);
+}
+
+{
+  const { scene, p, px, cols, rows } = hangAll(900, 500, 2, 0, false);
+  let t = 0, touched = 0, outside = 0, largest = 0;
   for (let i = 0; i < 400; i++) {
     t += 0.066;
-    const d = p.flick(band, t, 1, true, 0);
-    if (!d) continue;
+    const moved = p.flick(px, t, 0, true);
+    if (!moved.length) continue;
     touched++;
-    if (d[0] < 0 || d[1] < 0 || d[0] + d[2] > cols || d[1] + d[3] > scene.strip) outside++;
+    for (const d of moved) { if (d[0] < 0 || d[1] < 0 || d[0] + d[2] > cols || d[1] + d[3] > rows) outside++; largest = Math.max(largest, d[2] * d[3]); }
   }
-  ok(touched > 200 && outside === 0, `a tick repaints only the patches of the bulbs whose light moved (${touched} of 400 ticks drew, none outside the lit rows)`);
-  const fresh = new Uint8ClampedArray(band.length);
-  const again = O.painter(scene, GROUND), whole = new Uint8ClampedArray(cols * rows * 4);
-  again.frame(whole, t, 1, true);
-  fresh.set(whole.subarray(0, band.length));
+  ok(touched > 200 && outside === 0 && largest <= (2 * GROUND.garland.reach * 2 + 3) ** 2, `a tick repaints only the patches of the bulbs whose light moved (${touched} of 400 ticks drew, the largest patch ${largest} canvas pixels, none outside the band)`);
+  const fresh = hangAll(900, 500, 2, t, false).px;
   let differ = 0, worst = 0;
-  for (let i = 0; i < band.length; i++) { if (band[i] !== fresh[i]) differ++; worst = Math.max(worst, Math.abs(band[i] - fresh[i])); }
-  ok(worst <= 1 && differ < band.length * 0.01, `after 400 ticks of small repaints the lit rows are the frame drawn afresh at that instant (${differ} of ${band.length} values differ, by at most ${worst})`);
-  const dark = O.painter(scene, GROUND), none = new Uint8ClampedArray(cols * rows * 4);
-  dark.frame(none, 0, 0, true);
-  eq(dark.flick(none.subarray(0, band.length), 5, 0, true, 0.004), null, "with the lights off a tick draws nothing");
-  const lightless = against(none, scene, span(scene.strip), 0, 0);
-  ok(lightless.worst <= 1 && lightless.same >= lightless.seen * 0.999, "and the rows under the garland are the bare sky and its stars");
+  for (let i = 0; i < px.length; i++) { if (px[i] !== fresh[i]) differ++; worst = Math.max(worst, Math.abs(px[i] - fresh[i])); }
+  ok(worst <= 1 && differ < px.length * 0.01, `after 400 ticks of small repaints the band is the frame drawn afresh at that instant (${differ} of ${px.length} values differ, by at most ${worst})`);
+  const lit = hangAll(900, 500, 2, 0, true);
+  eq(lit.p.flick(lit.px, 0, 0.004, true).length > 0, true, "a band drawn with every bulb at full is brought to the instant by the first tick");
+  const again = hangAll(900, 500, 2, 7.7, false);
+  eq(again.p.flick(again.px, 7.7, 0.004, true), [], "and a tick at the same instant draws nothing");
+  eq(scene.bulbs.filter((b) => !(b.rate > 0)).length > 0, true, "the steady bulbs are part of the resting band and are never repainted");
 }
 
 {
@@ -620,13 +757,13 @@ const span = (n) => Array.from({ length: n }, (_, i) => i);
   const budget = (lib, field) => {
     let worst = Infinity;
     for (const [w, h] of [[1440, 820], [390, 844]]) {
-      const { scene, px } = paintAll(w, h, w, h, 0, 0, false, lib, field);
+      const { px } = paintAll(w, h, w, h, false, lib, field);
       for (let i = 0; i < w * h; i++) worst = Math.min(worst, ratio([px[i * 4], px[i * 4 + 1], px[i * 4 + 2]]));
     }
     return worst;
   };
   const kept = budget(O, GROUND);
-  ok(kept >= 4.5, `THE GROUND'S CONTRAST BUDGET: the faintest label of the shell, set straight on the ground with the lights off, keeps ${kept.toFixed(2)}:1 over every pixel at 1440x820 and 390x844, stars included`);
+  ok(kept >= 4.5, `THE GROUND'S CONTRAST BUDGET: the faintest label of the shell, set straight on the ground, keeps ${kept.toFixed(2)}:1 over every pixel at 1440x820 and 390x844, stars included`);
   const bright = { ...GROUND, stars: { ...GROUND.stars, high: GROUND.stars.high * 10 } };
   ok(budget(O, bright) < 4.5, "PLANTED WRONG BUILD FAILS: stars ten times as bright break that budget");
 }
@@ -678,9 +815,13 @@ function workerWorld(source = CLIENT, { imageData = true } = {}) {
   const posts = [], puts = [], timers = [], listeners = [];
   let now = 1000;
   class Image { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } }
-  const canvas = { width: 300, height: 150, asked: null };
-  const ctx = { putImageData: (img, x, y, dx, dy, dw, dh) => puts.push({ w: img.width, h: img.height, data: img.data.slice(), at: [x, y], rect: dx === undefined ? null : [dx, dy, dw, dh], canvas: [canvas.width, canvas.height] }) };
-  canvas.getContext = (kind, how) => { canvas.asked = [kind, how]; return kind === "2d" ? ctx : null; };
+  const surface = (name) => {
+    const canvas = { name, width: 300, height: 150, asked: null };
+    const ctx = { putImageData: (img, x, y, dx, dy, dw, dh) => puts.push({ on: name, w: img.width, h: img.height, data: img.data.slice(), at: [x, y], rect: dx === undefined ? null : [dx, dy, dw, dh], canvas: [canvas.width, canvas.height] }) };
+    canvas.getContext = (kind, how) => { canvas.asked = [kind, how]; return kind === "2d" ? ctx : null; };
+    return canvas;
+  };
+  const canvas = surface("ground"), eave = surface("eave");
   const self = { addEventListener: (type, fn) => { if (type === "message") listeners.push(fn); }, postMessage: (m) => posts.push(m) };
   const box = { self, performance: { now: () => now }, setTimeout: (fn, ms) => { timers.push({ fn, at: now + ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; } };
   if (imageData) box.ImageData = Image;
@@ -698,60 +839,60 @@ function workerWorld(source = CLIENT, { imageData = true } = {}) {
     now = until;
   };
   const stats = () => { send({ t: "stats" }); return posts.filter((m) => m.t === "stats").pop(); };
-  const shown = () => {
+  const shown = (on) => {
     let frame = null;
     for (const p of puts) {
+      if (p.on !== on) continue;
       if (!p.rect && p.w === p.canvas[0] && p.h === p.canvas[1]) { frame = { w: p.w, h: p.h, data: p.data.slice() }; continue; }
       const [x, y, w, h] = p.rect || [0, 0, p.w, p.h];
       for (let j = y; j < y + h; j++) frame.data.set(p.data.subarray((j * p.w + x) * 4, (j * p.w + x + w) * 4), (j * frame.w + x) * 4);
     }
     return frame;
   };
-  return { posts, puts, timers, canvas, send, advance, stats, shown, pending: () => timers.filter((t) => t.live).length };
+  const init = (m) => send({ t: "init", canvas, eave, ...m });
+  return { posts, puts, timers, canvas, eave, send, init, advance, stats, shown, on: (name) => puts.filter((p) => p.on === name), pending: () => timers.filter((t) => t.live).length };
 }
 
 {
-  eq(B.clientWith(CLIENT), CLIENT, "THE CLIENT'S COPY OF THE GROUND IS THE LEAF'S OWN SOURCE: the build writes each mirrored function from the leaf, and the committed file is what it writes");
+  eq(B.clientWith(CLIENT), CLIENT, "THE CLIENT'S COPY OF THE GROUND AND THE EAVE IS THE LEAF'S OWN SOURCE: the build writes each mirrored function from the leaf, and the committed file is what it writes");
   ok(B.clientWith(CLIENT.replace("52.9829189", "52.9829188")) === CLIENT, "planted: a copy that drifts by one digit is rewritten to the leaf's");
   const flat = (text) => text.replace(/\s+/g, " ");
   for (const name of B.GLASS_MIRROR) ok(flat(CLIENT).includes(flat(String(O[name]))), `${name}: the client holds the leaf's source`);
   const roles = CLIENT.slice(CLIENT.indexOf(B.GLASS_CLIENT_ROLES));
-  for (const name of ["fieldOf", "gridOf", "layout", "painter"]) ok(new RegExp(`\\b${name}\\(`).test(roles), `the worker calls ${name}`);
-  ok(!/\b(?:Math\.pow|Math\.exp|Math\.cosh|decode|encode|lamp|threshold)\(/.test(roles), "and computes no radiance of its own outside the mirrored functions");
+  for (const name of ["fieldOf", "gridOf", "layout", "painter", "eaveGrid", "eaveScene", "eavePainter"]) ok(new RegExp(`\\b${name}\\(`).test(roles), `the worker calls ${name}`);
+  ok(!/\b(?:Math\.pow|Math\.exp|Math\.cosh|Math\.sqrt|decode|encode|linear|lamp|threshold|cover|twinkle)\(/.test(roles), "and computes no radiance of its own outside the mirrored functions");
   ok(/^\(\(\) => \{\n  "use strict";\n/.test(CLIENT) && !/\bwindow\.[A-Za-z_$]+\s*=|globalThis\.[A-Za-z_$]+\s*=/.test(CLIENT), "the client is one strict function that binds no global");
 
-  const list = O.fieldList();
+  const list = O.fieldList(), same = (a, b) => Buffer.compare(Buffer.from(a.buffer, a.byteOffset, a.byteLength), Buffer.from(b.buffer, b.byteOffset, b.byteLength)) === 0;
   const still = workerWorld();
-  still.send({ t: "init", canvas: still.canvas, list, w: 420, h: 300, lit: true, still: true, hidden: false });
-  eq([still.canvas.asked[0], still.canvas.asked[1].alpha], ["2d", false], "the worker draws on an opaque two-dimensional canvas");
-  eq(still.posts.map((m) => m.t), ["drawn"], "it reports the first frame");
-  eq([still.puts.length, still.puts[0].canvas, still.puts[0].rect], [1, [420, 300], null], "one frame, at one canvas pixel a CSS pixel");
-  const want = paintAll(420, 300, 420, 300, 0, 1).px;
-  eq(Buffer.compare(Buffer.from(still.puts[0].data.buffer), Buffer.from(want.buffer)), 0, "UNDER REDUCED MOTION THE FRAME IS THE LEAF'S FRAME AT REST, EVERY PIXEL: lights on, nothing moving");
+  still.init({ list, w: 420, h: 300, dpr: 2, lit: true, still: true, hidden: false });
+  eq([still.canvas.asked[0], still.canvas.asked[1].alpha, still.eave.asked[0], still.eave.asked[1].alpha], ["2d", false, "2d", false], "the worker draws on two opaque two-dimensional canvases");
+  eq(still.posts.map((m) => m.t), ["drawn", "hung"], "it reports the ground's frame and then the eave's");
+  eq([still.puts.length, still.puts[0].on, still.puts[0].canvas, still.puts[0].rect], [2, "ground", [420, 300], null], "the ground is one frame, at one canvas pixel a CSS pixel");
+  ok(same(still.puts[0].data, paintAll(420, 300, 420, 300).px), "THE GROUND'S FRAME IS THE LEAF'S: the sky and its stars, every pixel");
+  eq([still.puts[1].on, still.puts[1].canvas, still.puts[1].rect], ["eave", [840, 2 * GROUND.garland.band], null], "the eave is one frame over the band, at the device's two canvas pixels a CSS pixel");
+  ok(same(still.puts[1].data, hangAll(420, 300, 2, 0, true).px), "UNDER REDUCED MOTION THE EAVE IS THE LEAF'S BAND WITH EVERY BULB AT FULL, EVERY PIXEL: lights on, nothing moving");
   eq(still.pending(), 0, "and no timer is left running");
   still.advance(5000);
-  eq(still.puts.length, 1, "nor is anything drawn afterwards");
-  eq([still.stats().running, still.stats().gain, still.stats().bulbs > 0, still.stats().stars > 0], [false, 1, true, true], "the worker says so");
+  eq(still.puts.length, 2, "nor is anything drawn afterwards");
+  { const st = still.stats(); eq([st.running, st.lit, st.bulbs > 0, st.items > 1000, st.stars > 0, [...st.eave]], [false, true, true, true, true, [840, 2 * GROUND.garland.band]], "the worker says so"); }
 
   const w = workerWorld();
-  w.send({ t: "init", canvas: w.canvas, list, w: 420, h: 300, lit: false, still: false, hidden: false });
-  eq(Buffer.compare(Buffer.from(w.puts[0].data.buffer), Buffer.from(paintAll(420, 300, 420, 300, 0, 0).px.buffer)), 0, "WITHOUT THE WINTER SCENE THE FRAME IS THE SKY AND ITS STARS: no bulb is lit");
+  w.init({ list, w: 420, h: 300, dpr: 1, lit: false, still: false, hidden: false });
+  eq([w.posts.map((m) => m.t), w.puts.map((p) => p.on)], [["drawn"], ["ground"]], "WITHOUT THE WINTER SCENE ONLY THE GROUND IS DRAWN: no garland is built and no bulb is lit");
   eq(w.pending(), 0, "and the worker sleeps");
   w.send({ t: "scene", lit: true, still: false, hidden: false });
-  eq(w.pending(), 1, "when the scene comes on a tick is scheduled");
-  w.advance(700);
-  const half = w.stats();
-  ok(half.gain > 0.35 && half.gain < 0.6 && half.running, `the lights come up over ${GROUND.garland.rise} s (${half.gain.toFixed(2)} after 0.7 s)`);
-  w.advance(1500);
-  eq(w.stats().gain, 1, "and reach full light");
+  eq([w.posts.map((m) => m.t).pop(), w.on("eave").length, w.pending()], ["hung", 1, 1], "when the scene comes on the eave is hung and a tick is scheduled");
+  ok(same(w.on("eave")[0].data, hangAll(420, 300, 1, 0, false).px), "the eave's first frame is the leaf's band at its first instant");
   const before = w.puts.length;
   w.advance(20000);
-  const after = w.stats(), ticks = w.puts.slice(before);
-  ok(ticks.length > 100 && ticks.every((p) => p.rect && p.rect[1] + p.rect[3] <= after.strip && p.h === after.strip), `a running scene repaints small patches inside the lit rows only (${ticks.length} repaints in 20 s, the largest ${Math.max(...ticks.map((p) => p.rect[2] * p.rect[3]))} px)`);
-  const live = w.shown(), fresh = paintAll(420, 300, 420, 300, after.time, 1).px;
+  const after = w.stats(), ticks = w.puts.slice(before), patch = (2 * GROUND.garland.reach + 3) ** 2;
+  ok(ticks.length > 100 && ticks.every((p) => p.on === "eave" && p.rect && p.rect[0] >= 0 && p.rect[1] >= 0 && p.rect[0] + p.rect[2] <= 420 && p.rect[1] + p.rect[3] <= GROUND.garland.band && p.rect[2] * p.rect[3] <= patch), `a running scene repaints small patches of the eave and never the ground (${ticks.length} repaints in 20 s, the largest ${Math.max(...ticks.map((p) => p.rect[2] * p.rect[3]))} px)`);
+  ok(after.ticks > 200 && after.ticks <= 251 && after.running, `at most twelve and a half ticks a second (${after.ticks} in 20 s)`);
+  const live = w.shown("eave"), fresh = hangAll(420, 300, 1, after.time, false).px;
   let differ = 0, worst = 0;
   for (let i = 0; i < fresh.length; i++) { if (live.data[i] !== fresh[i]) differ++; worst = Math.max(worst, Math.abs(live.data[i] - fresh[i])); }
-  ok(worst <= 1 && differ < fresh.length * 0.04, `WHAT IS ON THE CANVAS AFTER 22 s OF TWINKLING IS THE LEAF'S FRAME AT THAT INSTANT (${differ} of ${fresh.length} values differ, by one code value at most: a bulb is repainted only once its light has moved by 0.004)`);
+  ok(worst <= 1 && differ < fresh.length * 0.04, `WHAT IS ON THE EAVE AFTER 20 s OF TWINKLING IS THE LEAF'S BAND AT THAT INSTANT (${differ} of ${fresh.length} values differ, by one code value at most: a bulb is repainted only once its light has moved by 0.004)`);
   w.send({ t: "scene", lit: true, still: false, hidden: true });
   eq(w.pending(), 0, "a hidden tab stops the ticks");
   const paused = w.puts.length;
@@ -760,63 +901,89 @@ function workerWorld(source = CLIENT, { imageData = true } = {}) {
   w.send({ t: "scene", lit: true, still: false, hidden: false });
   w.advance(500);
   ok(w.puts.length > paused && w.stats().running, "a shown tab resumes");
+  eq(w.posts.filter((m) => m.t === "hung").length, 3, "each time the scene is confirmed lit the page is told the eave is hung, so it can show it again; the garland itself is built once");
+  eq(w.stats().hangs, 1, "once");
   w.send({ t: "scene", lit: false, still: false, hidden: false });
+  const dark = w.puts.length;
   w.advance(3000);
-  eq([w.stats().gain, w.stats().running, w.pending()], [0, false, 0], "when the scene goes off the lights fade out and the worker sleeps again");
-  const dark = w.shown(), bare = paintAll(420, 300, 420, 300, 0, 0).px;
-  let lit = 0;
-  for (let i = 0; i < bare.length; i++) if (Math.abs(dark.data[i] - bare[i]) > 1) lit++;
-  eq(lit, 0, "leaving the bare sky");
+  eq([w.stats().running, w.pending(), w.puts.length], [false, 0, dark], "when the scene goes off the ticks stop and nothing more is drawn; the page fades the band out");
   w.send({ t: "scene", lit: true, still: true, hidden: false });
-  eq([w.stats().gain, w.stats().running, w.pending()], [1, false, 0], "reduced motion switches the lights on at once and starts no tick");
-  w.send({ t: "size", w: 300, h: 500 });
-  eq([w.puts[w.puts.length - 1].canvas, w.posts.filter((m) => m.t === "drawn").pop().cols], [[300, 500], 300], "a new size is a new frame on a resized canvas");
-  w.send({ t: "freeze", at: 5.5, gain: 1 });
-  eq(Buffer.compare(Buffer.from(w.puts[w.puts.length - 1].data.buffer), Buffer.from(paintAll(300, 500, 300, 500, 5.5, 1).px.buffer)), 0, "a frozen instant is the leaf's frame at that instant, every pixel");
+  eq([w.stats().running, w.pending()], [false, 0], "reduced motion starts no tick");
+  w.send({ t: "scene", lit: true, still: false, hidden: false });
+  w.advance(900);
+  w.send({ t: "scene", lit: true, still: true, hidden: false });
+  ok(same(w.on("eave").pop().data, hangAll(420, 300, 1, 0, true).px) && w.pending() === 0, "a scene that was twinkling when reduced motion came on is redrawn once with every bulb at full, and stops");
+  w.send({ t: "size", w: 300, h: 500, dpr: 2 });
+  eq([w.on("ground").pop().canvas, w.on("eave").pop().canvas, w.posts.filter((m) => m.t === "drawn").pop().cols, w.posts.filter((m) => m.t === "hung").pop().cols], [[300, 500], [600, 2 * GROUND.garland.band], 300, 600], "a new size or a new device scale is a new frame on each resized canvas");
+  w.send({ t: "freeze", at: 5.5, lit: true, full: false });
+  ok(same(w.on("eave").pop().data, hangAll(300, 500, 2, 5.5, false).px) && same(w.on("ground").pop().data, paintAll(300, 500, 300, 500).px), "a frozen instant is the leaf's ground and the leaf's band at that instant, every pixel");
+  w.send({ t: "freeze", at: 5.5, lit: true, full: true });
+  ok(same(w.on("eave").pop().data, hangAll(300, 500, 2, 5.5, true).px), "frozen with every bulb at full it is the band at full, which is what the contrast checks read");
   w.send({ t: "scene", lit: true, still: false, hidden: false });
   eq(w.pending(), 0, "and a frozen worker stays frozen");
-  w.send({ t: "size", w: 3000, h: 2000 });
+  const hungs = w.on("eave").length;
+  w.send({ t: "freeze", at: 0, lit: false });
+  eq([w.on("eave").length, w.stats().eave], [hungs, null], "frozen without the scene it draws the ground alone");
+  w.send({ t: "freeze", at: 0, lit: true });
+  w.send({ t: "size", w: 2400, h: 1000, dpr: 3 });
   const big = w.posts.filter((m) => m.t === "drawn").pop();
-  ok(big.cols * big.rows <= GROUND.limit * 1.001 && big.cols < 3000, `a very large window is drawn on a canvas of at most ${GROUND.limit} pixels (${big.cols}x${big.rows})`);
+  ok(big.cols * big.rows <= GROUND.limit * 1.001 && big.cols < 2400, `a very large window is drawn on a canvas of at most ${GROUND.limit} pixels (${big.cols}x${big.rows})`);
+  const wide = w.posts.filter((m) => m.t === "hung").pop();
+  ok(wide.cols * wide.rows <= GROUND.garland.most && wide.cols > 4800 && wide.cols < 7200, `and its eave, on a dense display, on one of at most ${GROUND.garland.most} (${wide.cols}x${wide.rows})`);
 
+  const lone = workerWorld();
+  lone.send({ t: "init", canvas: lone.canvas, list, w: 420, h: 300, dpr: 1, lit: true, still: false, hidden: false });
+  eq([lone.posts.map((m) => m.t), lone.pending()], [["drawn"], 0], "a page with no eave canvas gets the ground and no garland, and nothing ticks");
   const bad = workerWorld();
-  bad.send({ t: "init", canvas: bad.canvas, list: list.slice(0, 20), w: 420, h: 300 });
+  bad.init({ list: list.slice(0, 20), w: 420, h: 300 });
   eq([bad.posts.map((m) => m.t), bad.puts.length], [["stop"], 0], "a table it cannot read stops the worker before it draws");
   const old = workerWorld(CLIENT, { imageData: false });
-  old.send({ t: "init", canvas: old.canvas, list, w: 420, h: 300 });
+  old.init({ list, w: 420, h: 300 });
   eq(old.posts.map((m) => m.t), ["stop"], "and so does an engine without image data in a worker");
 }
 
 {
   const judge = (lib) => {
-    const { scene, px } = paintAll(480, 300, 480, 300, 1.1, 1, true, lib);
+    const { scene, px } = paintAll(480, 300, 480, 300, true, lib);
     let off = 0, bias = 0;
     for (let band = 0; band < 10; band++) {
       const sum = [0, 0, 0];
       let n = 0;
       for (let j = band * 30; j < band * 30 + 30; j++) for (let i = 0; i < 480; i++, n++) {
-        const lin = O.radiance(scene, i, j, 1.1, 1, GROUND);
+        const lin = O.radiance(scene, i, j, GROUND);
         for (let c = 0; c < 3; c++) { const d = px[(j * 480 + i) * 4 + c] - 255 * O.encode(lin[c]); off = Math.max(off, Math.abs(d)); sum[c] += d; }
       }
       bias = Math.max(bias, ...sum.map((v) => Math.abs(v / n)));
     }
-    return { off, bias };
+    const hung = hangAll(480, 300, 2, 1.1, false, true, lib), near = nearOf(O.eaveScene(480, 300, hung.cols, hung.rows, GROUND));
+    let eave = 0;
+    for (const j of [2, 9, 15, 22, 28, 47]) for (let i = 0; i < hung.cols; i++) {
+      const lin = O.eaveRadiance(near(i), i, j, 1.1, false, GROUND);
+      for (let c = 0; c < 3; c++) eave = Math.max(eave, Math.abs(hung.px[(j * hung.cols + i) * 4 + c] - 255 * O.encode(lin[c])));
+    }
+    return { off, bias, eave };
   };
   const true0 = judge(O);
-  ok(true0.off < 1 && true0.bias < 0.02, `the leaf passes its own judge: no pixel a code value from the field, and no band of thirty rows whose mean strays more than 0.02 (${true0.off.toFixed(3)}, ${true0.bias.toFixed(4)})`);
+  ok(true0.off < 1 && true0.bias < 0.02 && true0.eave < 1, `the leaf passes its own judge: no pixel of the ground or of six rows of the eave a code value from the model, and no band of thirty rows whose mean strays more than 0.02 (${true0.off.toFixed(3)}, ${true0.bias.toFixed(4)}, ${true0.eave.toFixed(3)})`);
   const plants = [
     ["THE SAME FIELD COMPOSITED IN sRGB", [["          r += f * e.c[0];\n          gr += f * e.c[1];\n          b += f * e.c[2];", "          r = decode(encode(r) + encode(f * e.c[0]));\n          gr = decode(encode(gr) + encode(f * e.c[1]));\n          b = decode(encode(b) + encode(f * e.c[2]));"]], "off", 2],
-    ["bulbs added after encoding", [["      work[at] += k * rgb[0];\n      work[at + 1] += k * rgb[1];\n      work[at + 2] += k * rgb[2];", "      work[at] = decode(encode(work[at]) + encode(k * rgb[0]));\n      work[at + 1] = decode(encode(work[at + 1]) + encode(k * rgb[1]));\n      work[at + 2] = decode(encode(work[at + 2]) + encode(k * rgb[2]));"]], "off", 2],
     ["a pool that falls off as a plain inverse square", [["export const lamp = (q) => 1 / ((1 + q) * Math.sqrt(1 + q));", "export const lamp = (q) => 1 / (1 + q);"]], "off", 2],
     ["an ambient term interpolated in encoded values", [["out[c] = lo + (decode(b.rgb[c] / 255) - lo) * k;", "out[c] = decode((a.rgb[c] + (b.rgb[c] - a.rgb[c]) * k) / 255);"]], "bias", 0.1],
     ["stars drawn at twice their light", [["byRow.get(y).push(x, k * s.rgb[0], k * s.rgb[1], k * s.rgb[2]);", "byRow.get(y).push(x, 2 * k * s.rgb[0], 2 * k * s.rgb[1], 2 * k * s.rgb[2]);"]], "off", 2],
-    ["a twinkle that ignores its phase", [["const turn = bulb.rate * t + bulb.phase, x", "const turn = bulb.rate * t, x"]], "off", 2],
     ["a frame with no dither", [["(dither ? threshold(i + 5 * c, j + 3 * c) : 0.5)", "0.5"]], "bias", 0.05],
+    ["a bulb's light added to the band after encoding", [["to[((q.y0 + j) * cols + q.x0) * 3 + i] += by * q.k[j * q.across * 3 + i];", "{ const at = ((q.y0 + j) * cols + q.x0) * 3 + i; to[at] = decode(encode(to[at]) + encode(by * q.k[j * q.across * 3 + i])); }"]], "eave", 2],
+    ["a twinkle that ignores its phase", [["const turn = bulb.rate * t + bulb.phase, x", "const turn = bulb.rate * t, x"]], "eave", 2],
+    ["needles drawn at one canvas pixel of softness whatever the device", [["c = cover(it, x, y, s, mark);\n        if (c <= 0) continue;\n        const at = ((j - y0) * across + i - x0) * 3;", "c = cover(it, x, y, 1, mark);\n        if (c <= 0) continue;\n        const at = ((j - y0) * across + i - x0) * 3;"]], "eave", 2],
+    ["a fir that takes no light from its bulbs", [["const lf = lamp(d2 / near) * (1 - d2 / far) * (1 - d2 / far);", "const lf = 0;"]], "eave", 2],
+    ["a bulb drawn behind the whole fir", [["kind: 2, z: bl.front + (1 - bl.front) * 0.93 * rnd(k + 5),", "kind: 2, z: -1,"]], "eave", 2],
+    ["snow that ignores the bulbs", [["r = snow[0] * f.sheen * mark[1] * lf * me.shine[0] / f.ambient;", "r = 0;"]], "eave", 2],
+    ["a halo twice as wide", [["const v = bl.glow * (1 - d2 / far) * (1 - d2 / far) * lamp(d2 / halo), at = (j * across + i) * 3;", "const v = bl.glow * (1 - d2 / far) * (1 - d2 / far) * lamp(d2 / (4 * halo)), at = (j * across + i) * 3;"]], "eave", 2],
+    ["a garland hung with another seed", [["const rnd = (k) => hash(g.seed + k);", "const rnd = (k) => hash(g.seed + 1 + k);"]], "eave", 2],
   ];
   for (const [name, transforms, by, over] of plants) {
     const lib = await loadMutated("shared/flows-optics.js", transforms);
     const got = judge(lib);
-    ok(got[by] > over, `PLANTED WRONG BUILD FAILS: ${name} ${by === "off" ? `leaves the field by ${got.off.toFixed(1)} code values` : `shifts the mean of a band of rows by ${got.bias.toFixed(3)} of a code value`}`);
+    ok(got[by] > over, `PLANTED WRONG BUILD FAILS: ${name} ${by === "off" ? `leaves the field by ${got.off.toFixed(1)} code values` : by === "eave" ? `leaves the eave's model by ${got.eave.toFixed(1)} code values` : `shifts the mean of a band of rows by ${got.bias.toFixed(3)} of a code value`}`);
   }
 }
 

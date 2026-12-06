@@ -49,6 +49,18 @@
   transition: opacity var(--dur-fade-slow, 600ms) linear;
 }
 .flows-body[data-design="2"][data-ground="on"] > .fx-ground { opacity: 1; }
+.flows-body[data-design="2"] > .fx-eave {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  width: 100%;
+  height: var(--gl-eave);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--gl-rise) linear;
+}
+.flows-body[data-design="2"][data-ground="on"][data-eave="on"] > .fx-eave { opacity: 1; }
 .flows-body[data-design="2"] .fx-brand-r { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-width: 0; }
 .flows-body[data-design="2"] .fx-snow-b {
   flex: none;
@@ -73,6 +85,7 @@
 @media print {
   .flows-body[data-design="2"] > :is(.fx-snow, .fx-cap) { display: none; }
   .flows-body[data-design="2"] > .fx-ground { display: none; }
+  .flows-body[data-design="2"] > .fx-eave { display: none; }
 }
 .flows-body[data-design="2"] .fx-bar.has-hero:not(.is-scrolled)::before { opacity: 0; }
 .flows-body[data-design="2"][data-flows-page="desk"] .fx-bar::before { opacity: 0; }
@@ -102,6 +115,7 @@
   .flows-body[data-design="2"] { --ground: var(--ground-base); }
   .flows-body[data-design="2"] > :is(.fx-snow, .fx-cap) { display: none; }
   .flows-body[data-design="2"] > .fx-ground { display: none; }
+  .flows-body[data-design="2"] > .fx-eave { display: none; }
 }
 .flows-body[data-design="2"] .flows-head:not(.flows-head--quiet) {
   display: flex;

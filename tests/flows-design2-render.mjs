@@ -39,7 +39,7 @@ const ALL = [
 ];
 const render = (spec) => (spec.html ? spec.html() : String(PAGES[spec.fn]({ ...ARGS, ...(spec.args || {}) })));
 const LINK = /<link rel="stylesheet" href="\/assets\/css\/flows-d2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-g2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-glass\.css\?v=\d+">\n/;
-const GROUND = /\n<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="\/assets\/js\/flows-glass\.js\?v=\d+"><\/canvas>/;
+const GROUND = /\n<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="\/assets\/js\/flows-glass\.js\?v=\d+"><\/canvas>\n<canvas class="fx-eave" id="fxEave" aria-hidden="true"><\/canvas>/;
 const BOOT = /<script src="\/assets\/js\/flows-glass\.js\?v=\d+" defer><\/script>\n<\/body>/;
 const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "").replace(GROUND, "").replace(BOOT, "</body>");
 
@@ -68,8 +68,8 @@ const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "").re
     const key = designPageOf(html);
     if (DESIGN_PAGES.includes(key)) {
       ok(on !== html && on.includes(' data-design="2"') && LINK.test(on), `${spec.id}: the switch marks the body and links the design sheet, the generated curves sheet and the generated glass sheet`);
-      ok(GROUND.test(on) && BOOT.test(on) && on.split("fxGround").length === 2 && on.split("flows-glass.js").length === 3, `${spec.id}: the switch adds the ground's canvas as the first child of the body and its deferred client as the last, once each`);
-      eq(undo(on), html, `${spec.id}: THE SWITCH ADDS ONE ATTRIBUTE, THREE LINKS, THE GROUND'S CANVAS AND ITS CLIENT, AND NOTHING ELSE`);
+      ok(GROUND.test(on) && BOOT.test(on) && on.split("fxGround").length === 2 && on.split("fxEave").length === 2 && on.split("flows-glass.js").length === 3, `${spec.id}: the switch adds the ground's canvas and the eave's as the first children of the body and their deferred client as the last, once each`);
+      eq(undo(on), html, `${spec.id}: THE SWITCH ADDS ONE ATTRIBUTE, THREE LINKS, THE GROUND'S TWO CANVASES AND THEIR CLIENT, AND NOTHING ELSE`);
       eq([on.split("flows-d2.css").length, on.split("flows-g2.css").length, on.split("flows-glass.css").length], [2, 2, 2], `${spec.id}: each sheet is linked once`);
       ok(/flows-d2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-g2\.css\?v=\d+">\n<link rel="stylesheet" href="\/assets\/css\/flows-glass\.css\?v=\d+">\n<\/head>/.test(on), `${spec.id}: the three sheets are the last in the head, the design sheet, then the mirror of every radius, so each wins equal specificity, then the glass`);
       eq(designShell(on, true), on, `${spec.id}: applying the switch twice changes nothing`);

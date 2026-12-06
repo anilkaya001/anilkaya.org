@@ -373,10 +373,10 @@ Every colour is read from the page's tokens (`--label-1`, `--accent-soft`,
 `--ground-base`); the sheet adds no colour value. Text is held to 4.5:1 over
 its own pixels with every cap at its limit (`tests/flows-snow-render.mjs`).
 
-The scene's lights are part of the ground, not of the snow's canvas: while
-`body[data-snow="on"]` the ground draws a garland of warm bulbs along the top
-edge of the window, and the Snow switch turns it off with the snow (see "The
-ground").
+The scene's garland is drawn with the ground, not on the snow's canvas: while
+`body[data-snow="on"]` a fir garland with snow and coloured bulbs hangs along
+the top edge of the window, and the Snow switch takes it down with the snow
+(see "The eave" under "The ground").
 
 ## Curves: every rounded outline is curvature-continuous
 
@@ -860,17 +860,6 @@ the field where they overlap.
 - **Stars.** One for every 9,000 px², at most 280, placed by a hash of the
   size; each a three by three spot of a Gaussian of 0.6 px whose peak lies
   between 0.003 and 0.02 of display white, most of them faint.
-- **A garland, only while the winter scene is on.** Two strings hang on
-  catenaries from pins above the top edge of the window: a front string of
-  3.3 px bulbs every 42 px of cord, and behind it a defocused string of
-  7.5 px discs every 68 px, as a lens out of focus draws a point of light.
-  A bulb is a soft-edged disc plus a halo that follows the lamp law again and
-  ends at 26 px, so its patch has no edge. Colours run warm white and gold
-  with one cool bulb in five; red and green are not used, because every page
-  reads them as down and up. Every third bulb of the front string and every
-  fourth of the back dips to 45 per cent in a raised cosine once every 4.5 to
-  8.3 s; the others burn steadily. No bulb reaches below 12 px, which keeps
-  the lights above the text of the top bar's controls.
 - **One sum, one encoding.** Every term is added as radiance and the sum is
   encoded once through the sRGB curve (a table of 1,024 steps in the square
   root of radiance, read with interpolation, within 0.002 of a code value).
@@ -896,27 +885,82 @@ the field where they overlap.
   writes as the first child of the body (fixed, z-index -2: over the first
   paint, under the page). `assets/js/flows-glass.js`, the shell's last
   script, has two roles. On the page it never draws: it reads the table from
-  the sheet (`--gl-field`, 112 plain numbers), transfers the canvas to a
-  worker started from the same file and tells it the canvas's size, whether
-  the winter scene is on, reduced motion and a hidden tab. As the worker it
+  the sheet (`--gl-field`, 144 plain numbers), transfers its two canvases to
+  a worker started from the same file and tells it the size, the device's
+  pixel ratio, whether the winter scene is on, reduced motion and a hidden
+  tab. As the worker it
   paints the whole field once a size, at one canvas pixel a CSS pixel and at
-  most 2.2 million pixels, and the canvas fades in over the first paint.
-- **The lights** follow `body[data-snow="on"]`: they come up over 1.4 s when
-  the scene starts and go down with the Snow switch. While lit, the worker
-  wakes every 80 ms and repaints only the patch of a bulb whose light has
-  moved by 0.004. Under reduced motion the lights are on and nothing ticks;
-  in a hidden tab nothing ticks.
+  most 2.2 million pixels, and the canvas fades in over the first paint. It
+  is static: nothing on it is ever repainted.
 - **The canvas is 100lvh tall**, so a phone's collapsing toolbar changes
   nothing and draws nothing again.
 
-| State | Ground |
-|---|---|
-| Design 2 | The first paint, then the drawn field with its stars |
-| Design 2 with the winter scene on | The same, with the garland lit |
-| The Snow switch off, or `FLOWS_SNOW` off | The field and its stars; no bulb is lit and the worker sleeps |
-| Reduced motion | The lights on and still |
-| Reduced transparency, more contrast, forced colours | The flat `--ground-base`; no canvas, no worker |
-| No worker canvas in the engine | The first paint |
+### The eave: a fir garland, drawn in the same light
+
+The winter scene's lights are not dots on the ground. While
+`body[data-snow="on"]` a garland of fir hangs across the top edge of the
+window with snow on it and a string of coloured bulbs in it, and the bulbs
+light the fir. `FIELD.garland` is its table and `eaveScene`, `cover`,
+`eavePainter` and `eaveRadiance` in the leaf are its model.
+
+- **Geometry.** The garland's line is a catenary between pins every 236 px
+  or so, from 6 px above the edge to at most 3 px below it. Along it, every
+  2.6 px, a twig of 10 to 19 px lies along the line, and every 6.5 px one
+  hangs. A twig is a spine of bark that bends under its weight, with a pair
+  of needles every 1.35 px, 3.2 to 6 px long, tapering to half their width.
+  Every length, angle and shade comes from a hash of the table's seed and
+  the thing's index, so a width has one garland. About ten needles a pixel
+  of width: 15,500 things at 1440 px.
+- **Rime and snow.** Three needles in ten, more of those that point up,
+  pale toward their tip. On about a third of the front twigs lies a mound
+  of snow: a short chain of soft discs, wider than tall, lit from above.
+- **Bulbs.** One every 46 px along the line, 3.2 px across, in six colours
+  taken in turn: warm white, red, amber, green, soft white and blue. Each
+  hangs in front of most of the fir (so a few needles cross it), is whitened
+  toward its hot centre and carries a halo that ends at 26 px. Every third
+  bulb dips to 45 per cent in a raised cosine once every 4.5 to 8.3 s; the
+  others burn steadily.
+- **Light.** A needle or a mound shows its own colour times the light that
+  reaches it: the cold light of the sky, plus for each bulb the lamp law
+  again (`(1 + d²/n²)^(-3/2)`, n 6 px) times a window that ends at 26 px,
+  in the bulb's colour. So fir near a red bulb is red, snow near a blue one
+  blue, and a twinkle moves the fir around it. Things are laid back to
+  front with the coverage of their own outline; everything is radiance
+  until the one encoding and the one dither of the ground.
+- **Linear in each bulb.** What a bulb adds to a pixel, on needles, on
+  snow, through the fir in front of it and in its halo, is one amount times
+  its level. The painter keeps that amount as a patch for each twinkling
+  bulb and adds or takes away the change; the steady bulbs are part of the
+  resting band.
+- **Two lines it does not cross.** No bulb reaches below 12 px and no needle
+  below 18.5 px, which keeps the garland above the text of the top bar's
+  controls: with every bulb at full, all text keeps 4.5:1.
+- **On the device's grid.** The garland is fine detail, so it is not drawn
+  on the ground's canvas. `canvas.fx-eave` is the body's second child (fixed,
+  36 px tall, z-index -1: over the ground, under the page) and is painted at
+  the device's own pixels, up to 700,000 of them. Its sky is the ground's
+  sky with the ground's stars, so at one canvas pixel a CSS pixel the rows
+  under the lights are the ground's own pixels and the band has no seam.
+- **Ticks.** While lit, the worker wakes every 80 ms and repaints only the
+  patch of a bulb whose light has moved by 0.004. The band fades in over
+  1.4 s when the scene starts and out with the Snow switch (an opacity of an
+  opaque band, so the settled frame is exact). Under reduced motion every
+  bulb is at full and nothing ticks; in a hidden tab nothing ticks. Without
+  the winter scene the garland is never built.
+
+Red and green bulbs are in the string on purpose. The pass before held them
+back because every page reads those two colours as down and up; but the
+bulbs sit in fir, on a cord, above every pane, six colours in turn, and a
+string of Christmas lights without them is not one.
+
+| State | Ground | Eave |
+|---|---|---|
+| Design 2 | The first paint, then the drawn field with its stars | Not built |
+| Design 2 with the winter scene on | The same | The garland, twinkling |
+| The Snow switch off, or `FLOWS_SNOW` off | The same | Faded out; the worker sleeps |
+| Reduced motion | The same | Every bulb at full, still |
+| Reduced transparency, more contrast, forced colours | The flat `--ground-base`; no canvas, no worker | None |
+| No worker canvas in the engine | The first paint | None |
 
 Under the three preferences three guards stand, and any one alone keeps the
 worker away: the canvas has no box, the sheet hands out no table, and the
@@ -937,15 +981,21 @@ between the file's strict opener and its roles (`GLASS_MIRROR`), and
 
 - This is a ground with lamps over it, not a sky. There is no atmosphere, no
   moon and no horizon, and the stars are specks placed by a hash.
-- A bulb is a disc with a halo. No lens is traced for the defocused string:
-  its discs are simply larger and softer.
+- The garland is a picture of fir, not a tree. A needle is a tapered stroke
+  with half a pixel of soft edge, shaded by distance alone: it has no normal,
+  casts no shadow and does not sway. A bulb is a disc with a halo; no glass
+  is traced. Snow lies where a hash put it and never falls off.
+- The cold light on the fir is a constant, chosen so that its snow is as
+  bright as the snow on the panes; it is not derived from the sky's emitters.
 - The glass does not answer the lights. The rims are the build's images, lit
   by the three emitters alone; a pane near the garland is no warmer for it.
+  A control of the top bar does show the bulbs behind it, through its frost.
 - The field is drawn at one canvas pixel a CSS pixel and stretched on a
-  denser display, so the dither's grain is a CSS pixel.
+  denser display, so the dither's grain is a CSS pixel there. The eave is
+  drawn on the device's grid.
 - The first paint is an approximation, held to 3.5 code values as rendered.
 - On a document page that scrolls, a line of text set straight on the ground
-  passes over the bulbs as it leaves the top of the window. Shell pages cover
+  passes over the garland as it leaves the top of the window. Shell pages cover
   that band with the bar's chrome once they scroll; the Premium desk, which
   never scrolls, shows no chrome strip under the switch.
 - The frame is proved value for value in Chromium, and within one code value
@@ -954,64 +1004,86 @@ between the file's strict opener and its roles (`GLASS_MIRROR`), and
 
 ### Cost
 
-`flows-glass.js` is 17.6 KB (5.7 KB gzip), 12.0 KB of it the leaf's source;
-the glass sheet grew 3.1 KB to 18.9 KB (11.4 KB gzip). Both reach a page
-only under the switch. In the worker, measured in Chromium on the machine
-the suites run on: the first frame of 1440x820 takes about 130 ms, a tick
-about 0.9 ms (0.3 ms at 390x844), twelve times a second while the scene is
-lit, and nothing at all otherwise. The main thread pays one style read, one
-transfer and a message a resize. The lit rows are kept as radiance (two
-buffers of the canvas's width by 34 rows) with one small kernel a bulb.
+`flows-glass.js` is 28.8 KB (8.6 KB gzip), 20.9 KB of it the leaf's source;
+the glass sheet is 19.1 KB (11.4 KB gzip). Both reach a page only under the
+switch. In the worker, measured in Chromium on the machine the suites run
+on: the ground's frame at 1440x820 takes about 130 to 160 ms; the garland
+takes about 250 ms to hang at 1440 px at one or two device pixels a pixel
+and 80 to 190 ms at 390 px; a tick costs 0.5 ms at one canvas pixel a CSS
+pixel and 1.3 to 1.8 ms on a dense display, twelve times a second while the
+scene is lit, and nothing at all otherwise. The main thread pays one style
+read, two transfers and a message a resize. The band is kept as radiance
+(two single-precision buffers of the band) with one patch of at most 107
+canvas pixels square for each twinkling bulb.
 
 ### Proof
 
-`tests/flows-optics.mjs` (Node, 1,627 checks with the glass) holds the
-model: the lamp against the cosine cube at fifty distances; superposition
-in linear light at nine points, and the distance of the same terms added
-after encoding; the table's trip through a list of numbers; the threshold's
-range, mean and largest neighbour step; the dither's mean at six levels; the
-catenary, the equal spacing along the cord and the 12 px line at five sizes;
-the twinkle's depth, smoothness, rest and period; the painter against a
-per-pixel oracle at five sizes, the largest above the pixel limit; no pair
-of neighbours two code values apart over whole frames at three viewports and
-every run of 32 pixels within a quarter of a code value of the field;
-400 ticks of small repaints against a frame drawn afresh; the contrast the
-faintest label of the shell keeps on every pixel of the bare ground (at
-least 4.5:1, stars included); the first paint's fit at 6,000 points; the
-client's source against the leaf's; and the worker run in a bare context
-against a recording canvas: still, lit, ticking, hidden, off, frozen,
-resized, refused. Planted, each failing: the same field composited in
-sRGB, bulbs added after encoding, an inverse-square pool, an ambient term
-interpolated in encoded values, stars at twice their light, a twinkle that
-ignores its phase, a frame with no dither, stars ten times as bright, the
-hand-written cones this replaces, a first paint fitted to another table.
+`tests/flows-optics.mjs` (Node, 3,664 checks with the glass) holds the
+model. For the ground: the lamp against the cosine cube at fifty distances;
+superposition in linear light at nine points, and the distance of the same
+terms added after encoding; the table's trip through a list of numbers; the
+threshold's range, mean and largest neighbour step; the dither's mean at six
+levels; the painter against a per-pixel oracle at four sizes, the largest
+above the pixel limit; no pair of neighbours two code values apart over
+whole frames at three viewports and every run of 32 pixels within a quarter
+of a code value of the field; the contrast the faintest label of the shell
+keeps on every pixel of the bare ground (at least 4.5:1, stars included);
+and the first paint's fit at 6,000 points. For the eave: the grid at seven
+sizes and device scales; the garland as a function of the size alone; the
+catenary, the equal spacing of the bulbs along it, the 12 px line of the
+bulbs and the 18.5 px line of the needles; the coverage of a needle against
+a distance worked out in the test at 4,000 points, and of a mound and a
+bulb at their own marks; a needle, its rimed tip, a mound, a bulb's glass
+and the open sky beside it against closed forms written in the test, code
+for code, at three levels of the bulb; the painter against a per-pixel
+model at seven sizes and scales (whole bands and 100,000 scattered pixels);
+no seam between the band and the ground; what one bulb adds read at two
+levels and found to be one amount (linear light, to 1e-12); 400 ticks of
+small repaints against a band drawn afresh; the client's source against the
+leaf's; and the worker run in a bare context against two recording
+canvases: still, lit, ticking, hidden, off, frozen, resized, refused, with
+no eave canvas. Planted, each failing: the same field composited in sRGB,
+an inverse-square pool, an ambient term interpolated in encoded values,
+stars at twice their light, a frame with no dither, stars ten times as
+bright, the hand-written cones this replaces, a first paint fitted to
+another table; and for the eave a bulb's light added after encoding, a
+twinkle that ignores its phase, needles with one canvas pixel of softness
+whatever the device, a fir that takes no light from its bulbs, a bulb
+behind the whole fir, snow that ignores the bulbs, a halo twice as wide and
+a garland hung with another seed.
 
-`tests/flows-ground-render.mjs` (Chromium, 67 checks; WebKit and Firefox
-where installed) reads the real page. At 1440x820, 1024x768 and 390x844 the
-whole frame is the leaf's frame: on the machine the suites run on every
-value is equal, and the suite allows one code value on at most one value in
-ten thousand, because another build of an engine may round a power or an
+`tests/flows-ground-render.mjs` (Chromium; WebKit and Firefox where
+installed) reads the real page. At 1440x820, 1024x768 and 390x844 the whole
+frame is the leaf's frame: on the machine the suites run on every value is
+equal, and the suite allows one code value on at most one value in ten
+thousand, because another build of an engine may round a power or an
 exponential one unit in the last place apart and move a pixel that sits on
 its dither threshold. Along three scan lines through the pools every pixel
 is within two code values of the field computed from the table (the
 farthest is one), no two neighbours are two code values apart, and every
 run of 32 pixels keeps the field's mean within a quarter of a code value
-(the worst is 0.15). A frozen instant of the lit
-ground is the leaf's frame at both sizes, and every bulb inside the window
-is brighter than the sky under it. The Snow switch turns the lights off and
-on, reduced motion draws them still, a hidden tab stops the ticks, a resize
-draws again, and each of the three preferences leaves the flat base with no
-worker. The first paint is the sky within 3.5 code values at 3,000 points.
-With every light at full, all text on Home, the bullish board, the ticker
-and the sign-in page keeps 4.5:1 at 1440x820 and 390x844. Planted wrong
-builds, each failing: the same field composited in sRGB (9.4 code values
-off on the scan lines), a frame with no dither, a field drawn at half size
-and stretched, an inverse-square pool, lights without the winter scene, a
-client that reads no table, a table with one emitter moved, a twinkle under
-reduced motion, a hidden tab that keeps ticking, all three guards removed
-under reduced transparency, a canvas above the page, a first paint from
-another table, and a garland hung 24 px lower, behind the top bar's
-controls.
+(the worst is 0.15). With the winter scene on, a frozen instant of the page
+is the leaf's ground with the leaf's band over it at 1440 and 390 px, and at
+two and three device pixels a pixel the band is the leaf's band on the
+device's grid, needle for needle; every bulb inside the window shows
+through the fir. The Snow switch takes the garland down and puts it up
+without building it twice, reduced motion draws it still with every bulb at
+full, a hidden tab stops the ticks, a resize draws both canvases again, and
+each of the three preferences leaves the flat base with no worker. The
+first paint is the sky within 3.5 code values at 3,000 points. Under the
+garland with every bulb at full, all text on Home, the bullish board, the
+ticker and the sign-in page keeps 4.5:1 at 1440x820 and 390x844. Planted
+wrong builds, each failing: the same field composited in sRGB (9.4 code
+values off on the scan lines), a frame with no dither, a field drawn at
+half size and stretched, an inverse-square pool, a garland without the
+winter scene, a client that reads no table, a table with one emitter moved,
+a twinkle under reduced motion, a hidden tab that keeps ticking, all three
+guards removed under reduced transparency, a ground canvas above the page,
+an eave above the page, a first paint from another table, a garland hung
+20 px lower, behind the top bar's controls, a fir that takes no light from
+its bulbs, a bulb's light added in encoded values, a band drawn at one
+canvas pixel a CSS pixel on a dense display, and a garland left up after
+the snow is switched off.
 
 `tests/flows-design2-render.mjs` waits for the drawn ground on every swept
 page before it measures contrast, so every page's text is held to 4.5:1

@@ -72,8 +72,10 @@ const answer = (page, detail, reply) => page.evaluate(({ detail, reply }) => new
   c.dispatchEvent(new CustomEvent("ground:ask", { detail }));
 }), { detail, reply });
 const stats = (page) => answer(page, { t: "stats" }, "ground:stats");
-const freeze = (page, at, gain) => answer(page, { t: "freeze", at, gain }, "ground:drawn");
-const lone = (page) => page.addStyleTag({ content: "body > :not(#fxGround) { visibility: hidden !important; } body > .fx-cap, body > .fx-snow { display: none !important; }" });
+const freeze = (page, at, { lit = false, full = false } = {}) => answer(page, { t: "freeze", at, lit, full }, lit ? "ground:hung" : "ground:drawn");
+const lone = (page) => page.addStyleTag({ content: "body > :not(#fxGround):not(#fxEave) { visibility: hidden !important; } body > .fx-cap, body > .fx-snow { display: none !important; }" });
+const hung = (page) => page.waitForFunction(() => document.body.dataset.snow === "on" && document.body.dataset.eave === "on", null, { timeout: 15000 });
+const still = (page) => page.evaluate(() => document.getElementById("fxSnow").dispatchEvent(new CustomEvent("snow:ask", { detail: { t: "freeze", fill: 0.5 } })));
 const paint = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
 async function shot(page) {
@@ -81,10 +83,34 @@ async function shot(page) {
   return B.decodePng(await page.screenshot({ type: "png" }));
 }
 
-function leafFrame(w, h, t, gain, field = FIELD) {
+function leafFrame(w, h, field = FIELD) {
   const { cols, rows } = O.gridOf(w, h, field), scene = O.layout(cols, rows, w, h, field), px = new Uint8ClampedArray(cols * rows * 4);
-  O.painter(scene, field).frame(px, t, gain, true);
+  O.painter(scene, field).frame(px, true);
   return { scene, px, cols, rows };
+}
+
+function leafEave(w, h, dpr, t, full, field = FIELD) {
+  const { cols, rows } = O.eaveGrid(w, dpr, field), scene = O.eaveScene(w, h, cols, rows, field), px = new Uint8ClampedArray(cols * rows * 4);
+  O.eavePainter(scene, field).frame(px, t, full, true);
+  return { scene, px, cols, rows };
+}
+
+function lidded(frame, eave) {
+  assert.equal(eave.cols, frame.cols, "the band is as wide as the frame at one canvas pixel a CSS pixel");
+  const px = frame.px.slice();
+  px.set(eave.px.subarray(0, Math.min(eave.rows, frame.rows) * frame.cols * 4));
+  return { ...frame, px, eave };
+}
+
+function top(image, eave) {
+  let differ = 0, worst = 0;
+  if (image.width !== eave.cols || image.height < eave.rows) return { differ: -1, worst: 255, of: eave.cols * eave.rows * 3 };
+  for (let i = 0; i < eave.cols * eave.rows; i++) for (let c = 0; c < 3; c++) {
+    const d = Math.abs(image.rgba[i * 4 + c] - eave.px[i * 4 + c]);
+    if (d) differ++;
+    if (d > worst) worst = d;
+  }
+  return { differ, worst, of: eave.cols * eave.rows * 3 };
 }
 
 function compare(image, frame) {
@@ -97,14 +123,14 @@ function compare(image, frame) {
   return { differ, worst, first, of: frame.cols * frame.rows * 3 };
 }
 
-function scan(image, frame, t, gain, lines) {
+function scan(image, frame, lines) {
   const { scene } = frame, w = frame.cols;
   const starred = new Set();
   for (const s of scene.stars) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) starred.add((s.y + dy) * w + s.x + dx);
   let away = 0, steps = 0, mean = 0, seen = 0;
   for (const j of lines) {
     for (let i = 0; i < w; i++) {
-      const lin = O.radiance(scene, i, j, t, gain, FIELD);
+      const lin = O.radiance(scene, i, j, FIELD);
       for (let c = 0; c < 3; c++) {
         away = Math.max(away, Math.abs(image.rgba[(j * w + i) * 4 + c] - 255 * O.encode(lin[c])));
         if (i && !starred.has(j * w + i) && !starred.has(j * w + i - 1) && Math.abs(image.rgba[(j * w + i) * 4 + c] - image.rgba[(j * w + i - 1) * 4 + c]) >= 2) steps++;
@@ -116,7 +142,7 @@ function scan(image, frame, t, gain, lines) {
       for (let i = from; i < from + 32; i++) {
         if (starred.has(j * w + i)) continue;
         got += image.rgba[(j * w + i) * 4 + c];
-        want += 255 * O.encode(O.radiance(scene, i, j, t, gain, FIELD)[c]);
+        want += 255 * O.encode(O.radiance(scene, i, j, FIELD)[c]);
         n++;
       }
       if (n) mean = Math.max(mean, Math.abs(got - want) / n);
@@ -128,13 +154,13 @@ function scan(image, frame, t, gain, lines) {
 const LINES = (h) => [Math.round(h * 0.06), Math.round(h * 0.5), Math.round(h * 0.94)];
 const SRGB = [["            r += f * e.c[0];\n            gr += f * e.c[1];\n            b += f * e.c[2];", "            r = decode(encode(r) + encode(f * e.c[0]));\n            gr = decode(encode(gr) + encode(f * e.c[1]));\n            b = decode(encode(b) + encode(f * e.c[2]));"]];
 
-async function judgeBare(world, { t = 0, gain = 0 } = {}) {
+async function judgeBare(world) {
   const { page, viewport } = world, faults = [];
-  await freeze(page, t, gain);
+  await freeze(page, 0);
   await lone(page);
-  const image = await shot(page), frame = leafFrame(viewport.width, viewport.height, t, gain);
+  const image = await shot(page), frame = leafFrame(viewport.width, viewport.height);
   if (image.width !== frame.cols || image.height !== frame.rows) return [`the screenshot is ${image.width}x${image.height}, the leaf's canvas ${frame.cols}x${frame.rows}`];
-  const s = scan(image, frame, t, gain, LINES(viewport.height));
+  const s = scan(image, frame, LINES(viewport.height));
   if (s.away > 2) faults.push(`along three scan lines a pixel is ${s.away.toFixed(1)} code values from the field computed from the table`);
   if (s.steps) faults.push(`${s.steps} neighbouring pixels of the bare ground are two code values apart`);
   if (s.mean >= 0.25) faults.push(`the mean of a run of 32 pixels strays ${s.mean.toFixed(2)} of a code value from the field: a band`);
@@ -148,22 +174,23 @@ try {
   if (on("shell")) {
     const bare = String(LOGIN()), html = dress(bare);
     eq(PAGES.designShell(bare, false), bare, "with the switch off the page is the page");
-    eq([html.split('<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="').length, html.split(`<script src="${CLIENT}?v=`).length], [2, 2], "the design shell adds one ground canvas and one deferred client");
-    ok(/<body class="flows-body[^>]*>\n<canvas class="fx-ground" id="fxGround"/.test(html), "the canvas is the first child of the body");
+    eq([html.split('<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="').length, html.split('<canvas class="fx-eave" id="fxEave" aria-hidden="true"></canvas>').length, html.split(`<script src="${CLIENT}?v=`).length], [2, 2, 2], "the design shell adds one ground canvas, one eave canvas and one deferred client");
+    ok(/<body class="flows-body[^>]*>\n<canvas class="fx-ground" id="fxGround"[^>]*><\/canvas>\n<canvas class="fx-eave" id="fxEave"/.test(html), "the two canvases are the first children of the body, the ground first");
     ok(/<script src="\/assets\/js\/flows-glass\.js\?v=\d+" defer><\/script>\n<\/body>/.test(html), "and the client is the last, deferred");
     const snowy = dress(bare, true);
     ok(/<body class="flows-body[^>]*>\n<canvas class="fx-snow" id="fxSnow"[^>]*><\/canvas>\n<canvas class="fx-ground" id="fxGround"/.test(snowy) && /flows-glass\.js\?v=\d+" defer><\/script>\n<script src="\/assets\/js\/flows-snow\.js\?v=\d+" defer><\/script>\n<\/body>/.test(snowy), "the winter scene's canvas and boot still come first and last");
     const w = await open(browser, html, "/flows/login/");
     const c = await w.page.evaluate(() => {
-      const el = document.getElementById("fxGround"), s = getComputedStyle(el), r = el.getBoundingClientRect();
-      return { position: s.position, z: s.zIndex, events: s.pointerEvents, opacity: s.opacity, box: [r.left, r.top, r.width, r.height], hit: document.elementFromPoint(5, 400) === el, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, src: el.dataset.src, script: document.querySelector('script[src*="flows-glass.js"]').getAttribute("src"), before: getComputedStyle(document.body, "::before").zIndex };
+      const el = document.getElementById("fxGround"), s = getComputedStyle(el), r = el.getBoundingClientRect(), ev = document.getElementById("fxEave"), es = getComputedStyle(ev), er = ev.getBoundingClientRect();
+      return { position: s.position, z: s.zIndex, events: s.pointerEvents, opacity: s.opacity, box: [r.left, r.top, r.width, r.height], hit: document.elementFromPoint(5, 400) === el, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, src: el.dataset.src, script: document.querySelector('script[src*="flows-glass.js"]').getAttribute("src"), before: getComputedStyle(document.body, "::before").zIndex, eave: [es.position, es.zIndex, es.pointerEvents, es.opacity, [er.left, er.top, er.width, er.height], document.elementFromPoint(5, 5) === ev, document.body.dataset.eave || ""] };
     });
     eq([c.position, c.z, c.events, c.opacity, c.box, c.hit, c.before], ["fixed", "-2", "none", "1", [0, 0, 1440, 820], false, "-3"], "the canvas is fixed behind the page, over the first paint, takes no pointer and covers the viewport");
+    eq(c.eave, ["fixed", "-1", "none", "0", [0, 0, 1440, FIELD.garland.band], false, ""], `the eave's canvas is fixed over the top ${FIELD.garland.band} px of the ground, still behind the page, takes no pointer, and is not shown without the winter scene`);
     eq([c.sw, c.sh], [1440, 820], "and the document is no larger with it");
     eq(c.src, c.script, "the worker is started from the same versioned file the page loaded");
     eq(w.asked.filter((a) => a === CLIENT).length, 2, "the client is asked for twice: once as the page's script and once as its worker");
     const s = await stats(w.page);
-    eq([s.cols, s.rows, s.lit, s.running, s.gain], [1440, 820, false, false, 0], "one canvas pixel a CSS pixel; without the winter scene no bulb is lit and nothing ticks");
+    eq([s.cols, s.rows, s.lit, s.running, s.eave, s.hangs], [1440, 820, false, false, null, 0], "one canvas pixel a CSS pixel; without the winter scene no garland is built, no bulb is lit and nothing ticks");
     eq(w.errors, [], "no page error");
     const root = await w.page.evaluate(() => { const s = getComputedStyle(document.documentElement); return ["--aur-1", "--aur-2", "--aur-3"].map((n) => s.getPropertyValue(n).trim()); });
     eq(root, O.FIELD.emitters.map((e) => `rgba(${e.rgb.join(", ")}, ${e.power})`), "THE ORB'S ENVIRONMENT TOKENS ARE THE FIELD'S EMITTERS on a designed page");
@@ -183,61 +210,70 @@ try {
   }
 
   if (on("lights")) {
-    for (const viewport of [DESK, PHONE]) {
-      const w = await open(browser, dress(LOGIN(), true), "/flows/login/", { viewport });
-      await w.page.waitForFunction(() => document.body.dataset.snow === "on", null, { timeout: 15000 });
-      let s = null;
-      for (let i = 0; i < 60 && !(s && s.gain === 1); i++) { await w.page.waitForTimeout(100); s = await stats(w.page); }
-      eq([s.lit, s.gain, s.running], [true, 1, true], `${viewport.width}: WITH THE WINTER SCENE ON THE LIGHTS COME UP and the worker ticks`);
+    for (const [viewport, dsf] of [[DESK, 1], [PHONE, 1], [DESK, 2], [PHONE, 3]]) {
+      const w = await open(browser, dress(LOGIN(), true), "/flows/login/", { viewport, dsf });
+      await hung(w.page);
+      let s = await stats(w.page);
+      eq([s.lit, s.running, [...s.eave], s.hangs], [true, true, [viewport.width * dsf, FIELD.garland.band * dsf], 1], `${viewport.width} px at ${dsf}: WITH THE WINTER SCENE ON THE GARLAND IS HUNG, on the device's own grid, and the worker ticks`);
+      eq(await w.page.evaluate(() => getComputedStyle(document.getElementById("fxEave")).opacity), "1", "and the page shows it");
       const before = s.ticks;
       await w.page.waitForTimeout(1200);
       s = await stats(w.page);
       ok(s.ticks > before + 3 && s.ticks < before + 24, `it ticks at most twelve times a second (${s.ticks - before} in 1.2 s)`);
-      console.log(`  ${viewport.width}x${viewport.height} lit: ${s.bulbs} bulbs over ${s.strip} rows, a tick costs ${s.tickMs.toFixed(2)} ms in the worker on average`);
-      await w.page.evaluate(() => document.getElementById("fxSnow").dispatchEvent(new CustomEvent("snow:ask", { detail: { t: "freeze", fill: 0.5 } })));
-      await freeze(w.page, 3.3, 1);
+      console.log(`  ${viewport.width}x${viewport.height} at ${dsf}: ${s.items} needles, mounds and bulbs, ${s.bulbs} of them bulbs; the garland took ${s.hangMs.toFixed(0)} ms to hang in the worker and a tick costs ${s.tickMs.toFixed(2)} ms on average`);
+      await still(w.page);
+      await freeze(w.page, 3.3, { lit: true });
       await lone(w.page);
-      const image = await shot(w.page), frame = leafFrame(viewport.width, viewport.height, 3.3, 1);
-      const all = compare(image, frame);
-      ok(all.worst <= 1 && all.differ <= all.of * 1e-4, `${viewport.width}: A FROZEN INSTANT OF THE LIT GROUND IS THE LEAF'S FRAME: sky, stars and both strings of the garland (${all.differ} of ${all.of} values differ, by ${all.worst})`);
-      const core = frame.scene.bulbs.filter((b) => b.y > 2 && b.x > 12 && b.x < viewport.width - 12);
-      const lit = core.filter((b) => { const at = (Math.floor(b.y) * frame.cols + Math.floor(b.x)) * 4, far = (Math.min(frame.rows - 1, Math.floor(b.y) + 40) * frame.cols + Math.floor(b.x)) * 4; return image.rgba[at] > image.rgba[far] + 8; });
-      eq(lit.length, core.length, `every one of the ${core.length} bulbs that hang inside the viewport is brighter at its centre than the sky under it`);
+      const image = await shot(w.page), eave = leafEave(viewport.width, viewport.height, dsf, 3.3, false);
+      if (dsf === 1) {
+        const all = compare(image, lidded(leafFrame(viewport.width, viewport.height), eave));
+        ok(all.worst <= 1 && all.differ <= all.of * 1e-4, `${viewport.width}: A FROZEN INSTANT OF THE LIT PAGE IS THE LEAF'S: the sky and its stars, and over the top band the fir, its snow and its bulbs (${all.differ} of ${all.of} values differ, by ${all.worst})`);
+      } else {
+        const band = top(image, eave);
+        ok(band.worst <= 1 && band.differ >= 0 && band.differ <= band.of * 1e-4, `${viewport.width} px at ${dsf} device pixels a pixel: THE BAND IS DRAWN ON THE DEVICE'S OWN GRID and is the leaf's band there, needle for needle (${band.differ} of ${band.of} values differ, by ${band.worst})`);
+      }
+      const inside = eave.scene.bulbs.filter((b) => b.x > 12 && b.x < viewport.width - 12), k = eave.cols / viewport.width;
+      const bright = inside.filter((b) => {
+        let most = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const at = ((Math.floor(b.y * k) + dy) * image.width + Math.floor(b.x * k) + dx) * 4; most = Math.max(most, image.rgba[at] + image.rgba[at + 1] + image.rgba[at + 2]); }
+        const far = (Math.floor((FIELD.garland.band + 4) * k) * image.width + Math.floor(b.x * k)) * 4;
+        return most > image.rgba[far] + image.rgba[far + 1] + image.rgba[far + 2] + 150;
+      });
+      eq(bright.length, inside.length, `every one of the ${inside.length} bulbs that hang inside the viewport shows through the fir, far brighter than the sky under the band`);
       await w.ctx.close();
     }
     const w = await open(browser, dress(HOME(), true), "/flows/");
-    await w.page.waitForFunction(() => document.body.dataset.snow === "on", null, { timeout: 15000 });
-    let s = null;
-    for (let i = 0; i < 60 && !(s && s.gain === 1); i++) { await w.page.waitForTimeout(100); s = await stats(w.page); }
+    await hung(w.page);
+    let s = await stats(w.page);
     await w.page.click("#fxSnowB");
-    for (let i = 0; i < 60 && !(s && s.gain === 0 && !s.running); i++) { await w.page.waitForTimeout(100); s = await stats(w.page); }
-    eq([s.lit, s.gain, s.running], [false, 0, false], "THE SNOW SWITCH TURNS THE LIGHTS OFF WITH THE SNOW, and the worker sleeps");
+    for (let i = 0; i < 60 && !(s && !s.lit && !s.running); i++) { await w.page.waitForTimeout(100); s = await stats(w.page); }
+    eq([s.lit, s.running, await w.page.evaluate(() => [document.body.dataset.eave, getComputedStyle(document.getElementById("fxEave")).opacity])], [false, false, ["off", "0"]], "THE SNOW SWITCH TAKES THE GARLAND DOWN WITH THE SNOW, and the worker sleeps");
     await w.page.click("#fxSnowB");
-    for (let i = 0; i < 80 && !(s && s.gain === 1); i++) { await w.page.waitForTimeout(100); s = await stats(w.page); }
-    eq([s.lit, s.gain], [true, 1], "and on again");
+    await hung(w.page);
+    s = await stats(w.page);
+    eq([s.lit, s.running, s.hangs], [true, true, 1], "and puts it up again without building it a second time");
     await w.page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
     await w.page.waitForTimeout(300);
     s = await stats(w.page);
     eq([s.running, s.paused], [false, true], "a hidden tab stops the ticks");
     await w.page.setViewportSize({ width: 1100, height: 700 });
-    for (let i = 0; i < 40 && !(s && s.cols === 1100); i++) { await w.page.waitForTimeout(100); s = await stats(w.page); }
-    eq([s.cols, s.rows], [1100, 700], "a resized window is drawn again at its new size");
+    for (let i = 0; i < 40 && !(s && s.cols === 1100 && s.eave && s.eave[0] === 1100); i++) { await w.page.waitForTimeout(100); s = await stats(w.page); }
+    eq([s.cols, s.rows, [...s.eave]], [1100, 700, [1100, FIELD.garland.band]], "a resized window is drawn again at its new size, ground and garland");
     await w.ctx.close();
   }
 
   if (on("still")) {
     const w = await open(browser, dress(LOGIN(), true), "/flows/login/", { reduced: true });
-    await w.page.waitForFunction(() => document.body.dataset.snow === "on", null, { timeout: 15000 });
-    let s = null;
-    for (let i = 0; i < 40 && !(s && s.gain === 1); i++) { await w.page.waitForTimeout(100); s = await stats(w.page); }
-    eq([s.lit, s.gain, s.running, s.still, s.ticks], [true, 1, false, true, 0], "UNDER REDUCED MOTION THE LIGHTS ARE ON AND STILL: no tick has ever run");
+    await hung(w.page);
+    const s = await stats(w.page);
+    eq([s.lit, s.running, s.still, s.ticks], [true, false, true, 0], "UNDER REDUCED MOTION THE LIGHTS ARE ON AND STILL: no tick has ever run");
     await lone(w.page);
     const a = await shot(w.page);
     await w.page.waitForTimeout(900);
     const b = await shot(w.page);
     eq(Buffer.compare(a.rgba, b.rgba), 0, "two frames 0.9 s apart are the same picture");
-    const all = compare(a, leafFrame(1440, 820, 0, 1));
-    ok(all.worst <= 1 && all.differ <= all.of * 1e-4, `and it is the leaf's frame at rest (${all.differ} of ${all.of} values differ)`);
+    const all = compare(a, lidded(leafFrame(1440, 820), leafEave(1440, 820, 1, 0, true)));
+    ok(all.worst <= 1 && all.differ <= all.of * 1e-4, `and it is the leaf's frame with every bulb at full (${all.differ} of ${all.of} values differ)`);
     await w.ctx.close();
   }
 
@@ -245,8 +281,8 @@ try {
     for (const [name, opts] of [["reduced transparency", { opaque: true }], ["increased contrast", { contrast: true }], ["forced colours", { forced: true }]]) {
       const w = await open(browser, dress(LOGIN(), true), "/flows/login/", { ...opts, wait: false });
       await w.page.waitForTimeout(1500);
-      const c = await w.page.evaluate(() => ({ display: getComputedStyle(document.getElementById("fxGround")).display, ground: document.body.dataset.ground || "", back: getComputedStyle(document.body, "::before").backgroundImage, aur: getComputedStyle(document.documentElement).getPropertyValue("--aur-1").trim(), field: getComputedStyle(document.body).getPropertyValue("--gl-field").trim() }));
-      eq([c.display, c.ground === "on", c.back, c.field], ["none", false, "none", ""], `${name}: the canvas is gone, the ground is the flat base and the field's table is not even handed out`);
+      const c = await w.page.evaluate(() => ({ display: getComputedStyle(document.getElementById("fxGround")).display, eave: getComputedStyle(document.getElementById("fxEave")).display, on: document.body.dataset.eave === "on", ground: document.body.dataset.ground || "", back: getComputedStyle(document.body, "::before").backgroundImage, aur: getComputedStyle(document.documentElement).getPropertyValue("--aur-1").trim(), field: getComputedStyle(document.body).getPropertyValue("--gl-field").trim() }));
+      eq([c.display, c.eave, c.on, c.ground === "on", c.back, c.field], ["none", "none", false, false, "none", ""], `${name}: both canvases are gone, the ground is the flat base and the field's table is not even handed out`);
       eq(w.asked.filter((a) => a === CLIENT).length, 1, `${name}: no worker is started`);
       if (name !== "forced colours") eq(c.aur, "transparent", `${name}: the orb's environment is transparent again`);
       await w.ctx.close();
@@ -271,15 +307,12 @@ try {
   if (on("contrast")) {
     for (const [name, make, url] of [["Home", HOME, "/flows/"], ["the bullish board", BOARD, "/flows/long/"], ["the ticker", TICKER, "/flows/ticker/?t=SYX101"], ["the sign-in page", LOGIN, "/flows/login/"]]) for (const viewport of [DESK, PHONE]) {
       const w = await open(browser, dress(make(), true), url, { viewport });
-      await w.page.waitForFunction(() => document.body.dataset.snow === "on", null, { timeout: 15000 });
-      await w.page.evaluate(() => document.getElementById("fxSnow").dispatchEvent(new CustomEvent("snow:ask", { detail: { t: "freeze", fill: 0.5 } })));
-      let bad = [];
-      for (const at of [0, 3.1, 7.7]) {
-        await freeze(w.page, at, 1);
-        await w.page.waitForTimeout(200);
-        bad = bad.concat(low(await measureText(w.page, { scrollSteps: 0 })));
-      }
-      eq(bad.slice(0, 4), [], `${name} at ${viewport.width}x${viewport.height} with every light at full: all text keeps 4.5:1 over its own pixels, the top bar's controls among them`);
+      await hung(w.page);
+      await still(w.page);
+      await freeze(w.page, 0, { lit: true, full: true });
+      await w.page.waitForTimeout(200);
+      const bad = low(await measureText(w.page, { scrollSteps: 0 }));
+      eq(bad.slice(0, 4), [], `${name} at ${viewport.width}x${viewport.height} under the garland with every bulb at full: all text keeps 4.5:1 over its own pixels, the top bar's controls among them`);
       await w.ctx.close();
     }
   }
@@ -291,7 +324,7 @@ try {
       if (await w.page.evaluate(() => document.body.dataset.ground !== "on")) { await w.ctx.close(); return ["the ground never came on"]; }
       await w.page.waitForTimeout(400);
       const s = await stats(w.page);
-      const early = s.lit || s.gain > 0 || s.running ? ["a bulb is lit although the page has no winter scene"] : [];
+      const early = s.lit || s.running || s.eave || (await w.page.evaluate(() => document.body.dataset.eave === "on")) ? ["a garland is hung although the page has no winter scene"] : [];
       const r = await judgeBare(w);
       await w.ctx.close();
       return early.concat(Array.isArray(r) ? r : r.faults);
@@ -301,7 +334,7 @@ try {
       ["a frame with no dither", () => bare({ [CLIENT]: [["(dither ? threshold(i + 5 * c, j + 3 * c) : 0.5)", "0.5"]] })],
       ["a field drawn at half size and stretched", () => bare({ [CLIENT]: [["return { cols: Math.max(1, Math.round(w * k)), rows: Math.max(1, Math.round(h * k)) };", "return { cols: Math.max(1, Math.round(w * k / 2)), rows: Math.max(1, Math.round(h * k / 2)) };"]] })],
       ["a pool that falls off as a plain inverse square", () => bare({ [CLIENT]: [["const lamp = (q) => 1 / ((1 + q) * Math.sqrt(1 + q));", "const lamp = (q) => 1 / (1 + q);"]] })],
-      ["lights without the winter scene", () => bare({ [CLIENT]: [['lit: body.dataset.snow === "on"', "lit: true", 2]] })],
+      ["lights without the winter scene", () => bare({ [CLIENT]: [['const snowy = () => body.dataset.snow === "on";', "const snowy = () => true;"]] })],
       ["a client that reads no table", () => bare({ [CLIENT]: [['getPropertyValue("--gl-field")', 'getPropertyValue("--gl-none")']] })],
       ["a table with one emitter moved", () => bare({ [GLASS]: [[`${B.GLASS_FIELD}: ${B.fieldCss()};`, `${B.GLASS_FIELD}: ${B.fieldCss({ ...O.FIELD, emitters: O.FIELD.emitters.map((e, i) => (i ? e : { ...e, x: 0.4 })) })};`]] })],
     ];
@@ -312,16 +345,16 @@ try {
     }
     {
       const w = await open(browser, dress(LOGIN(), true), "/flows/login/", { reduced: true, patch: { [CLIENT]: [["still: STILL.matches", "still: false", 2]] } });
-      await w.page.waitForFunction(() => document.body.dataset.snow === "on", null, { timeout: 15000 });
-      await w.page.waitForTimeout(2500);
+      await hung(w.page);
+      await w.page.waitForTimeout(1500);
       const s = await stats(w.page);
       ok(s.running || s.ticks > 0, "PLANTED WRONG BUILD FAILS: a twinkle under reduced motion is seen ticking");
       await w.ctx.close();
     }
     {
       const w = await open(browser, dress(LOGIN(), true), "/flows/login/", { patch: { [CLIENT]: [["hidden: document.hidden || none()", "hidden: false"]] } });
-      await w.page.waitForFunction(() => document.body.dataset.snow === "on", null, { timeout: 15000 });
-      await w.page.waitForTimeout(2500);
+      await hung(w.page);
+      await w.page.waitForTimeout(500);
       await w.page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
       await w.page.waitForTimeout(300);
       ok((await stats(w.page)).running, "PLANTED WRONG BUILD FAILS: a hidden tab that keeps ticking is seen");
@@ -360,12 +393,43 @@ try {
       await w.ctx.close();
     }
     {
-      const w = await open(browser, dress(HOME(), true), "/flows/", { patch: { [GLASS]: [[`${B.GLASS_FIELD}: ${B.fieldCss()};`, `${B.GLASS_FIELD}: ${B.fieldCss({ ...O.FIELD, garland: { ...O.FIELD.garland, strings: O.FIELD.garland.strings.map((r) => ({ ...r, top: r.top + 24 })) } })};`]] } });
-      await w.page.waitForFunction(() => document.body.dataset.snow === "on", null, { timeout: 15000 });
-      await w.page.evaluate(() => document.getElementById("fxSnow").dispatchEvent(new CustomEvent("snow:ask", { detail: { t: "freeze", fill: 0.5 } })));
-      await freeze(w.page, 0, 1);
+      const g = O.FIELD.garland, lower = { ...O.FIELD, garland: { ...g, top: g.top + 20, fir: { ...g.fir, low: g.fir.low + 20 }, bulb: { ...g.bulb, floor: g.bulb.floor + 20 } } };
+      const w = await open(browser, dress(HOME(), true), "/flows/", { patch: { [GLASS]: [[`${B.GLASS_FIELD}: ${B.fieldCss()};`, `${B.GLASS_FIELD}: ${B.fieldCss(lower)};`]] } });
+      await hung(w.page);
+      await still(w.page);
+      await freeze(w.page, 0, { lit: true, full: true });
       await w.page.waitForTimeout(200);
-      ok(low(await measureText(w.page, { scrollSteps: 0 })).length > 0, "PLANTED WRONG BUILD FAILS: a garland hung 24 px lower, behind the top bar's controls, costs their text its contrast");
+      ok(low(await measureText(w.page, { scrollSteps: 0 })).length > 0, "PLANTED WRONG BUILD FAILS: a garland hung 20 px lower, behind the top bar's controls, costs their text its contrast");
+      await w.ctx.close();
+    }
+    {
+      const lit = async (patch, dsf = 1) => {
+        const w = await open(browser, dress(LOGIN(), true), "/flows/login/", { patch, dsf });
+        await hung(w.page);
+        await still(w.page);
+        await freeze(w.page, 3.3, { lit: true });
+        await lone(w.page);
+        const image = await shot(w.page), band = top(image, leafEave(1440, 820, dsf, 3.3, false));
+        await w.ctx.close();
+        return band.worst > 1 || band.differ < 0 || band.differ > band.of * 1e-4;
+      };
+      ok(!(await lit(null, 2)), "the page's own band passes the judge the planted bands are held to");
+      ok(await lit({ [CLIENT]: [["const lf = lamp(d2 / near) * (1 - d2 / far) * (1 - d2 / far);", "const lf = 0;"]] }), "PLANTED WRONG BUILD FAILS: a fir that takes no light from its bulbs is not the leaf's band");
+      ok(await lit({ [CLIENT]: [["to[((q.y0 + j) * cols + q.x0) * 3 + i] += by * q.k[j * q.across * 3 + i];", "{ const at = ((q.y0 + j) * cols + q.x0) * 3 + i; to[at] = decode(encode(to[at]) + encode(by * q.k[j * q.across * 3 + i])); }"]] }), "PLANTED WRONG BUILD FAILS: A BULB'S LIGHT ADDED TO THE BAND IN ENCODED VALUES is not the leaf's band");
+      ok(await lit({ [CLIENT]: [["dpr: window.devicePixelRatio || 1 });", "dpr: 1 });"]] }, 2), "PLANTED WRONG BUILD FAILS: a band drawn at one canvas pixel a CSS pixel and stretched over a dense display is not the leaf's band on the device's grid");
+    }
+    {
+      const w = await open(browser, dress(LOGIN(), true), "/flows/login/", { patch: { [SHEET]: [["  z-index: -1;\n  width: 100%;\n  height: var(--gl-eave);", "  z-index: 3;\n  width: 100%;\n  height: var(--gl-eave);"]] } });
+      ok(await w.page.evaluate(() => getComputedStyle(document.getElementById("fxEave")).zIndex !== "-1"), "PLANTED WRONG BUILD FAILS: an eave above the page is seen");
+      await w.ctx.close();
+    }
+    {
+      const w = await open(browser, dress(HOME(), true), "/flows/", { patch: { [CLIENT]: [['    if (!snowy() || none()) body.dataset.eave = "off";\n', ""]] } });
+      await hung(w.page);
+      await w.page.click("#fxSnowB");
+      await w.page.waitForFunction(() => document.body.dataset.snow === "off", null, { timeout: 8000 });
+      await w.page.waitForTimeout(300);
+      ok(await w.page.evaluate(() => getComputedStyle(document.getElementById("fxEave")).opacity !== "0"), "PLANTED WRONG BUILD FAILS: a garland left up after the snow is switched off is seen");
       await w.ctx.close();
     }
   }
@@ -387,10 +451,14 @@ if (on("engines")) {
     try {
       const w = await open(other, dress(LOGIN()), "/flows/login/", { wait: false });
       await w.page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 15000 });
-      await freeze(w.page, 0, 0);
+      await freeze(w.page, 0);
       await lone(w.page);
-      const image = await shot(w.page), frame = leafFrame(1440, 820, 0, 0), all = compare(image, frame);
+      const image = await shot(w.page), frame = leafFrame(1440, 820), all = compare(image, frame);
       ok(all.worst <= 1 && all.differ < all.of * 0.01, `${name}: THE GROUND IS DRAWN IN A WORKER THERE TOO, and is the leaf's frame within one code value (${all.differ} of ${all.of} values differ: another engine's own exponentials and powers)`);
+      await freeze(w.page, 2.2, { lit: true });
+      await w.page.addStyleTag({ content: "#fxEave { opacity: 1 !important; }" });
+      const lit = compare(await shot(w.page), lidded(frame, leafEave(1440, 820, 1, 2.2, false)));
+      ok(lit.worst <= 1 && lit.differ < lit.of * 0.01, `${name}: and so is the garland, within one code value (${lit.differ} of ${lit.of} values differ)`);
       await w.ctx.close();
     } finally {
       await other.close();

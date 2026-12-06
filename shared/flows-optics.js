@@ -232,12 +232,16 @@ export const FIELD = Object.freeze({
   limit: 2200000,
   stars: Object.freeze({ area: 9000, most: 280, seed: 20261224, low: 0.003, high: 0.02, skew: 2.5, sigma: 0.6, cold: Object.freeze([206, 224, 255]), warm: Object.freeze([255, 236, 214]) }),
   garland: Object.freeze({
-    reach: 26, depth: 0.55, slow: 0.12, fast: 0.22, dip: 0.42, jitter: 0.12, seed: 1225, rise: 1.4,
-    strings: Object.freeze([
-      Object.freeze({ span: 210, shift: 0, top: -10, sag: 0.09, most: 13, droop: 1.15, pitch: 42, drop: 4, core: 3.3, edge: 0.9, glow: 0.24, halo: 8, power: 0.52, every: 3 }),
-      Object.freeze({ span: 300, shift: 0.5, top: -17, sag: 0.11, most: 17, droop: 1.3, pitch: 68, drop: 0, core: 7.5, edge: 3.2, glow: 0.04, halo: 12, power: 0.1, every: 4 }),
-    ]),
-    palette: Object.freeze([Object.freeze([255, 196, 120]), Object.freeze([255, 214, 150]), Object.freeze([255, 176, 96]), Object.freeze([255, 228, 186]), Object.freeze([214, 232, 255])]),
+    band: 36, most: 700000, reach: 26, depth: 0.55, slow: 0.12, fast: 0.22, dip: 0.42, jitter: 0.12, seed: 1225, rise: 1.4,
+    span: 236, top: -6, sag: 0.05, deep: 9, droop: 1.2,
+    fir: Object.freeze({
+      body: 2.6, fringe: 6.5, step: 1.35, short: 3.2, long: 2.8, half: 0.5, taper: 0.55, low: 15.5, over: 3,
+      ambient: 0.55, cool: Object.freeze([0.8, 0.9, 1]), frost: 0.3, rime: 0.8, mound: 0.3, sheen: 0.9,
+      bark: Object.freeze([30, 25, 20]), snow: Object.freeze([232, 240, 252]),
+      greens: Object.freeze([Object.freeze([9, 34, 22]), Object.freeze([13, 44, 26]), Object.freeze([18, 54, 30]), Object.freeze([26, 66, 38])]),
+    }),
+    bulb: Object.freeze({ pitch: 46, drop: 6, sway: 2.5, size: 3.2, edge: 0.8, floor: 12, glow: 0.2, halo: 8, power: 0.6, every: 3, cast: 7.5, near: 6, fill: 0.8, hot: 0.75, front: 0.86 }),
+    palette: Object.freeze([Object.freeze([255, 206, 140]), Object.freeze([255, 84, 70]), Object.freeze([255, 190, 96]), Object.freeze([84, 222, 128]), Object.freeze([255, 226, 180]), Object.freeze([104, 170, 255])]),
   }),
 });
 
@@ -281,35 +285,42 @@ export function leading(d, e, slab, scene) {
   return best;
 }
 
-export const FIELD_LIST = 1;
+export const FIELD_LIST = 2;
 
 export function fieldList(field = FIELD) {
-  const s = field.stars, g = field.garland;
+  const s = field.stars, g = field.garland, f = g.fir, b = g.bulb;
   return [
-    FIELD_LIST, field.base.length, ...field.base.flatMap((b) => [b.at, ...b.rgb]),
+    FIELD_LIST, field.base.length, ...field.base.flatMap((p) => [p.at, ...p.rgb]),
     field.emitters.length, ...field.emitters.flatMap((e) => [e.x, e.y, e.rx, e.ry, ...e.rgb, e.power]),
     field.flux, field.height, field.limit,
     s.area, s.most, s.seed, s.low, s.high, s.skew, s.sigma, ...s.cold, ...s.warm,
-    g.reach, g.depth, g.slow, g.fast, g.dip, g.jitter, g.seed, g.rise,
-    g.strings.length, ...g.strings.flatMap((r) => [r.span, r.shift, r.top, r.sag, r.most, r.droop, r.pitch, r.drop, r.core, r.edge, r.glow, r.halo, r.power, r.every]),
+    g.band, g.most, g.reach, g.depth, g.slow, g.fast, g.dip, g.jitter, g.seed, g.rise, g.span, g.top, g.sag, g.deep, g.droop,
+    f.body, f.fringe, f.step, f.short, f.long, f.half, f.taper, f.low, f.over, f.ambient, ...f.cool, f.frost, f.rime, f.mound, f.sheen, ...f.bark, ...f.snow,
+    f.greens.length, ...f.greens.flat(),
+    b.pitch, b.drop, b.sway, b.size, b.edge, b.floor, b.glow, b.halo, b.power, b.every, b.cast, b.near, b.fill, b.hot, b.front,
     g.palette.length, ...g.palette.flat(),
   ];
 }
 
 export function fieldOf(list) {
-  if (!Array.isArray(list) || list[0] !== 1 || list.some((v) => typeof v !== "number" || v !== v)) return null;
+  if (!Array.isArray(list) || list[0] !== 2 || list.some((v) => typeof v !== "number" || v !== v)) return null;
   let at = 1;
   const take = (n) => { at += n; return list.slice(at - n, at); };
-  const base = [], emitters = [], strings = [], palette = [];
+  const base = [], emitters = [], greens = [], palette = [];
   for (let n = take(1)[0]; n > 0; n--) { const [p, r, g, b] = take(4); base.push({ at: p, rgb: [r, g, b] }); }
   for (let n = take(1)[0]; n > 0; n--) { const [x, y, rx, ry, r, g, b, power] = take(8); emitters.push({ x, y, rx, ry, rgb: [r, g, b], power }); }
   const [flux, height, limit, area, most, seed, low, high, skew, sigma] = take(10);
   const stars = { area, most, seed, low, high, skew, sigma, cold: take(3), warm: take(3) };
-  const [reach, depth, slow, fast, dip, jitter, sown, rise] = take(8);
-  for (let n = take(1)[0]; n > 0; n--) { const [span, shift, top, sag, deep, droop, pitch, drop, core, edge, glow, halo, power, every] = take(14); strings.push({ span, shift, top, sag, most: deep, droop, pitch, drop, core, edge, glow, halo, power, every }); }
+  const [band, crowd, reach, depth, slow, fast, dip, jitter, sown, rise, span, top, sag, deep, droop] = take(15);
+  const [body, fringe, step, short, long, half, taper, floor, over, ambient] = take(10);
+  const cool = take(3), [frost, rime, mound, sheen] = take(4), bark = take(3), snow = take(3);
+  for (let n = take(1)[0]; n > 0; n--) greens.push(take(3));
+  const [pitch, drop, sway, size, edge, line, glow, halo, power, every, cast, near, fill, hot, front] = take(15);
   for (let n = take(1)[0]; n > 0; n--) palette.push(take(3));
-  if (at !== list.length || base.length < 2 || !palette.length) return null;
-  return { base, emitters, flux, height, limit, stars, garland: { reach, depth, slow, fast, dip, jitter, seed: sown, rise, strings, palette } };
+  if (at !== list.length || base.length < 2 || !palette.length || !greens.length) return null;
+  const fir = { body, fringe, step, short, long, half, taper, low: floor, over, ambient, cool, frost, rime, mound, sheen, bark, snow, greens };
+  const bulb = { pitch, drop, sway, size, edge, floor: line, glow, halo, power, every, cast, near, fill, hot, front };
+  return { base, emitters, flux, height, limit, stars, garland: { band, most: crowd, reach, depth, slow, fast, dip, jitter, seed: sown, rise, span, top, sag, deep, droop, fir, bulb, palette } };
 }
 
 export const hash = (i) => {
@@ -358,51 +369,31 @@ export function sky(u, v, field = FIELD) {
   return out;
 }
 
-export function bulbAt(d2, bulb, reach) {
-  const far = reach * reach;
-  if (d2 >= far) return 0;
-  const d = Math.sqrt(d2), s = 1 - d2 / far;
-  const core = d <= bulb.r - bulb.edge ? 1 : d >= bulb.r + bulb.edge ? 0 : 0.5 - 0.5 * Math.sin(1.5707963267948966 * (d - bulb.r) / bulb.edge);
-  return core + bulb.glow * s * s * lamp(d2 / (bulb.halo * bulb.halo));
-}
-
 export function twinkle(bulb, t, g) {
   if (!(bulb.rate > 0)) return 1;
   const turn = bulb.rate * t + bulb.phase, x = (turn - Math.floor(turn)) / g.dip;
   return x >= 1 ? 1 : 1 - g.depth * (0.5 - 0.5 * Math.cos(6.283185307179586 * x));
 }
 
+export function gridOf(w, h, field) {
+  const k = Math.min(1, Math.sqrt(field.limit / (Math.max(1, w) * Math.max(1, h))));
+  return { cols: Math.max(1, Math.round(w * k)), rows: Math.max(1, Math.round(h * k)) };
+}
+
 export function layout(cols, rows, w, h, field) {
-  const s = field.stars, g = field.garland, stars = [], bulbs = [];
+  const s = field.stars, stars = [];
   const count = Math.min(s.most, Math.round((w * h) / s.area));
   for (let n = 0; n < count; n++) {
     const k = s.seed + n * 4, peak = s.low * Math.pow(s.high / s.low, Math.pow(hash(k + 2), s.skew)), tone = hash(k + 3), rgb = [0, 0, 0];
     for (let c = 0; c < 3; c++) { const cold = decode(s.cold[c] / 255); rgb[c] = peak * (cold + (decode(s.warm[c] / 255) - cold) * tone); }
     stars.push({ x: Math.min(cols - 1, Math.floor(hash(k) * cols)), y: Math.min(rows - 1, Math.floor(hash(k + 1) * rows)), rgb });
   }
-  let id = 0, low = 0;
-  for (const r of g.strings) {
-    const spans = Math.max(1, Math.round(w / r.span)), len = w / spans, sag = Math.min(r.most, len * r.sag), top = Math.cosh(r.droop), cuts = 240, arc = [0];
-    const dip = (q) => sag * (top - Math.cosh(r.droop * (2 * q - 1))) / (top - 1);
-    for (let i = 1; i <= cuts; i++) arc.push(arc[i - 1] + Math.hypot(len / cuts, dip(i / cuts) - dip((i - 1) / cuts)));
-    const each = Math.max(1, Math.round(arc[cuts] / r.pitch)), gap = arc[cuts] / each;
-    for (let n = -1; n <= spans; n++) for (let b = 0; b < each; b++, id++) {
-      const want = (b + 0.5) * gap, k = g.seed + id * 5, tone = g.palette[id % g.palette.length], rgb = [0, 0, 0];
-      let i = 1;
-      while (i < cuts && arc[i] < want) i++;
-      const q = (i - 1 + (want - arc[i - 1]) / (arc[i] - arc[i - 1])) / cuts, x = (n + r.shift + q) * len, lit = r.power * (1 - g.jitter + 2 * g.jitter * hash(k + 1));
-      if (x < -g.reach || x > w + g.reach) continue;
-      for (let c = 0; c < 3; c++) rgb[c] = lit * decode(tone[c] / 255);
-      bulbs.push({ x, y: r.top + dip(q) + r.drop, r: r.core * (1 - g.jitter + 2 * g.jitter * hash(k + 2)), edge: r.edge, glow: r.glow, halo: r.halo, rate: id % r.every === 0 ? g.slow + (g.fast - g.slow) * hash(k + 3) : 0, phase: hash(k + 4), rgb });
-    }
-    low = Math.max(low, r.top + sag + r.drop);
-  }
-  return { cols, rows, w, h, stars, bulbs, strip: Math.min(rows, Math.max(0, Math.ceil((low + g.reach) * rows / h) + 1)) };
+  return { cols, rows, w, h, stars };
 }
 
 export function painter(scene, field) {
-  const { cols, rows, w, h, stars, bulbs, strip } = scene, g = field.garland;
-  const table = encodeTable(), hh = field.height * field.height, far = 2 * field.stars.sigma * field.stars.sigma, sx = w / cols, sy = h / rows;
+  const { cols, rows, stars } = scene;
+  const table = encodeTable(), hh = field.height * field.height, far = 2 * field.stars.sigma * field.stars.sigma;
   const pools = field.emitters.map((e) => ({ x: e.x, y: e.y, rx: e.rx, ry: e.ry, k: field.flux * e.power, c: [decode(e.rgb[0] / 255), decode(e.rgb[1] / 255), decode(e.rgb[2] / 255)] }));
   const byRow = new Map();
   for (const s of stars) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -411,45 +402,8 @@ export function painter(scene, field) {
     if (!byRow.has(y)) byRow.set(y, []);
     byRow.get(y).push(x, k * s.rgb[0], k * s.rgb[1], k * s.rgb[2]);
   }
-  const line = new Float64Array(cols * 3), base = new Float32Array(cols * strip * 3), work = new Float32Array(cols * strip * 3);
-  const kernels = bulbs.map((b) => {
-    const x0 = Math.max(0, Math.floor((b.x - g.reach) / sx)), x1 = Math.min(cols - 1, Math.ceil((b.x + g.reach) / sx));
-    const y0 = Math.max(0, Math.floor((b.y - g.reach) / sy)), y1 = Math.min(strip - 1, Math.ceil((b.y + g.reach) / sy));
-    const wide = Math.max(0, x1 - x0 + 1), tall = Math.max(0, y1 - y0 + 1), k = new Float32Array(wide * tall);
-    for (let j = 0; j < tall; j++) for (let i = 0; i < wide; i++) {
-      const dx = (x0 + i + 0.5) * sx - b.x, dy = (y0 + j + 0.5) * sy - b.y;
-      k[j * wide + i] = bulbAt(dx * dx + dy * dy, b, g.reach);
-    }
-    return { x0, y0, wide, tall, k, lit: 0 };
-  });
-  const seal = (pixels, x0, y0, x1, y1, dither) => {
-    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
-      const at = (j * cols + i) * 3, to = (j * cols + i) * 4;
-      pixels[to] = codeOf(work[at], i, j, 0, table, dither);
-      pixels[to + 1] = codeOf(work[at + 1], i, j, 1, table, dither);
-      pixels[to + 2] = codeOf(work[at + 2], i, j, 2, table, dither);
-      pixels[to + 3] = 255;
-    }
-  };
-  const add = (n, by) => {
-    const q = kernels[n], rgb = bulbs[n].rgb;
-    for (let j = 0; j < q.tall; j++) for (let i = 0; i < q.wide; i++) {
-      const k = by * q.k[j * q.wide + i], at = ((q.y0 + j) * cols + q.x0 + i) * 3;
-      if (k === 0) continue;
-      work[at] += k * rgb[0];
-      work[at + 1] += k * rgb[1];
-      work[at + 2] += k * rgb[2];
-    }
-  };
-  const glow = (pixels, t, gain, dither) => {
-    work.set(base);
-    for (let n = 0; n < bulbs.length; n++) {
-      kernels[n].lit = gain > 0 ? gain * twinkle(bulbs[n], t, g) : 0;
-      if (kernels[n].lit > 0) add(n, kernels[n].lit);
-    }
-    if (strip > 0) seal(pixels, 0, 0, cols - 1, strip - 1, dither);
-  };
-  const frame = (pixels, t, gain, dither) => {
+  const line = new Float64Array(cols * 3);
+  const frame = (pixels, dither) => {
     for (let j = 0; j < rows; j++) {
       const v = (j + 0.5) / rows, a = ambient(v, field), spots = byRow.get(j);
       for (let i = 0; i < cols; i++) {
@@ -470,7 +424,6 @@ export function painter(scene, field) {
         line[spots[n] * 3 + 1] += spots[n + 2];
         line[spots[n] * 3 + 2] += spots[n + 3];
       }
-      if (j < strip) { base.set(line, j * cols * 3); continue; }
       for (let i = 0; i < cols; i++) {
         const to = (j * cols + i) * 4;
         pixels[to] = codeOf(line[i * 3], i, j, 0, table, dither);
@@ -479,28 +432,12 @@ export function painter(scene, field) {
         pixels[to + 3] = 255;
       }
     }
-    glow(pixels, t, gain, dither);
   };
-  const flick = (pixels, t, gain, dither, slack) => {
-    let x0 = cols, y0 = strip, x1 = -1, y1 = -1;
-    for (let n = 0; n < bulbs.length; n++) {
-      const q = kernels[n], lit = gain > 0 ? gain * twinkle(bulbs[n], t, g) : 0;
-      if (Math.abs(lit - q.lit) <= slack || q.wide === 0 || q.tall === 0) continue;
-      add(n, lit - q.lit);
-      q.lit = lit;
-      seal(pixels, q.x0, q.y0, q.x0 + q.wide - 1, q.y0 + q.tall - 1, dither);
-      x0 = Math.min(x0, q.x0);
-      y0 = Math.min(y0, q.y0);
-      x1 = Math.max(x1, q.x0 + q.wide - 1);
-      y1 = Math.max(y1, q.y0 + q.tall - 1);
-    }
-    return x1 < 0 ? null : [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
-  };
-  return { strip, frame, glow, flick };
+  return { frame };
 }
 
-export function radiance(scene, i, j, t = 0, gain = 1, field = FIELD) {
-  const { cols, rows, w, h } = scene, g = field.garland, far = 2 * field.stars.sigma * field.stars.sigma;
+export function radiance(scene, i, j, field = FIELD) {
+  const { cols, rows } = scene, far = 2 * field.stars.sigma * field.stars.sigma;
   const out = sky((i + 0.5) / cols, (j + 0.5) / rows, field);
   for (const s of scene.stars) {
     const dx = i - s.x, dy = j - s.y;
@@ -508,17 +445,270 @@ export function radiance(scene, i, j, t = 0, gain = 1, field = FIELD) {
     const k = Math.exp(-(dx * dx + dy * dy) / far);
     for (let c = 0; c < 3; c++) out[c] += k * s.rgb[c];
   }
-  if (gain > 0) {
-    const x = (i + 0.5) * w / cols, y = (j + 0.5) * h / rows;
-    for (const b of scene.bulbs) {
-      const k = gain * twinkle(b, t, g) * bulbAt((x - b.x) ** 2 + (y - b.y) ** 2, b, g.reach);
-      if (k > 0) for (let c = 0; c < 3; c++) out[c] += k * b.rgb[c];
-    }
-  }
   return out;
 }
 
-export function gridOf(w, h, field) {
-  const k = Math.min(1, Math.sqrt(field.limit / (Math.max(1, w) * Math.max(1, h))));
-  return { cols: Math.max(1, Math.round(w * k)), rows: Math.max(1, Math.round(h * k)) };
+export function eaveGrid(w, dpr, field) {
+  const g = field.garland, k = Math.min(Math.max(1, dpr), Math.sqrt(g.most / (Math.max(1, w) * g.band))), cols = Math.max(1, Math.round(w * k));
+  return { cols, rows: Math.max(1, Math.min(Math.round(g.band * k), Math.floor(g.most / cols))) };
+}
+
+export function eaveScene(w, h, cols, rows, field) {
+  const g = field.garland, f = g.fir, bl = g.bulb, items = [], bulbs = [], stars = [], edge = 0.5 * w / cols;
+  const spans = Math.max(1, Math.round(w / g.span)), len = w / spans, sag = Math.min(g.deep, len * g.sag), top = Math.cosh(g.droop);
+  const dip = (q) => sag * (top - Math.cosh(g.droop * (2 * q - 1))) / (top - 1);
+  const line = (x) => g.top + dip(x / len - Math.floor(x / len));
+  const rnd = (k) => hash(g.seed + k);
+  const greens = f.greens.map(linear), bark = linear(f.bark), snow = linear(f.snow);
+  const twig = (bx, by, ang, reach, z, k) => {
+    const dx = Math.cos(ang), dy = Math.sin(ang), bend = (0.01 + 0.018 * rnd(k + 7)) * Math.abs(dx);
+    let long = reach;
+    if (by + dy * long + bend * long * long > f.low) long = Math.max(0, bend > 1e-9 ? (Math.sqrt(dy * dy + 4 * bend * (f.low - by)) - dy) / (2 * bend) : (f.low - by) / dy);
+    const at = (t) => [bx + dx * long * t, by + dy * long * t + bend * long * long * t * t];
+    const tone = 0.55 + 0.8 * z, count = Math.max(2, Math.floor(long / f.step)), end = at(1);
+    items.push({ kind: 0, z: z - 0.0005, x0: bx, y0: by, x1: end[0], y1: end[1], half: 0.45, taper: 0, rgb: bark, tip: bark });
+    for (let n = 1; n <= count; n++) {
+      const t = n / count, p = at(t), q = at(Math.min(1, t + 0.02)), along = n === count ? ang : Math.atan2(q[1] - p[1], q[0] - p[0]);
+      for (let side = n === count ? 0 : -1; side <= 1; side += 2) {
+        const kk = k + n * 31 + (side > 0 ? 7 : 0);
+        if (rnd(kk + 100) < 0.06) continue;
+        const a = along + side * (0.5 + 0.4 * rnd(kk + 101)), size = (f.short + f.long * rnd(kk + 102)) * (1 - 0.4 * t * t);
+        const x1 = p[0] + Math.cos(a) * size, y1 = p[1] + Math.sin(a) * size;
+        if (y1 > f.low + f.over) continue;
+        const shade = tone * (0.8 + 0.4 * rnd(kk + 103)) * (t > 0.7 ? 1.2 : 1), green = greens[Math.min(greens.length - 1, Math.floor(rnd(kk + 104) * greens.length))];
+        const rime = rnd(kk + 105) < f.frost + 0.4 * Math.max(0, -Math.sin(a)) ? (0.25 + 0.55 * rnd(kk + 107)) * (0.5 + 0.5 * z) : 0;
+        const rgb = [green[0] * shade, green[1] * shade, green[2] * shade];
+        items.push({ kind: 0, z: z + 0.0001 * n, x0: p[0], y0: p[1], x1, y1, half: f.half * (0.8 + 0.4 * rnd(kk + 106)), taper: f.taper, rgb, tip: [rgb[0] + (snow[0] * f.rime - rgb[0]) * rime, rgb[1] + (snow[1] * f.rime - rgb[1]) * rime, rgb[2] + (snow[2] * f.rime - rgb[2]) * rime] });
+      }
+    }
+    if (z > 0.45 && rnd(k + 8) < f.mound && Math.abs(dx) > 0.55) {
+      const from = 0.15 + 0.2 * rnd(k + 9), to = from + 0.35 + 0.35 * rnd(k + 10);
+      for (let m = 0; m <= 7; m++) {
+        const p = at(Math.min(1, from + (to - from) * m / 7)), bell = Math.sin(Math.PI * m / 7);
+        items.push({ kind: 1, z: z + 0.02, x: p[0] + (rnd(k + 40 + m) - 0.5) * 1.2, y: p[1] - 0.7 - 0.5 * bell - 0.5 * rnd(k + 50 + m), r: 0.7 + (0.7 + 0.7 * rnd(k + 60 + m)) * bell });
+      }
+    }
+  };
+  let id = 0;
+  for (let x = -30; x < w + 30; x += f.body, id++) {
+    const k = id * 17, bx = x + (rnd(k) - 0.5) * 3, by = line(bx) + (rnd(k + 1) - 0.5) * 5, lean = 0.1 + rnd(k + 4) * 0.55, tan = Math.atan(line(bx + 0.5) - line(bx - 0.5));
+    twig(bx, by, rnd(k + 3) < 0.5 ? Math.PI + tan - lean : tan + lean, 10 + 9 * rnd(k + 5), rnd(k + 6), k);
+  }
+  for (let x = -30; x < w + 30; x += f.fringe, id++) {
+    const k = id * 17 + 5, bx = x + (rnd(k) - 0.5) * 5;
+    twig(bx, line(bx) + (rnd(k + 1) - 0.2) * 3, Math.PI / 2 + (rnd(k + 4) - 0.5) * 1.5, 8 + 9 * rnd(k + 5), rnd(k + 6), k);
+  }
+  const cuts = 240, arc = [0];
+  for (let i = 1; i <= cuts; i++) arc.push(arc[i - 1] + Math.hypot(len / cuts, dip(i / cuts) - dip((i - 1) / cuts)));
+  const each = Math.max(1, Math.round(arc[cuts] / bl.pitch)), gap = arc[cuts] / each;
+  for (let n = -1, at = 0; n <= spans; n++) for (let b = 0; b < each; b++, at++) {
+    const want = (b + 0.5) * gap, k = 9000 + at * 7, tone = linear(g.palette[at % g.palette.length]);
+    let i = 1;
+    while (i < cuts && arc[i] < want) i++;
+    const q = (i - 1 + (want - arc[i - 1]) / (arc[i] - arc[i - 1])) / cuts, x = (n + q) * len;
+    if (x < -g.reach || x > w + g.reach) continue;
+    const r = bl.size * (1 - g.jitter + 2 * g.jitter * rnd(k + 2)), lit = 1 - g.jitter + 2 * g.jitter * rnd(k + 1);
+    const y = Math.min(bl.floor - r - bl.edge, Math.max(r + 0.5, g.top + dip(q) + bl.drop + bl.sway * rnd(k)));
+    const bulb = {
+      kind: 2, z: bl.front + (1 - bl.front) * 0.93 * rnd(k + 5), x, y, r, edge: bl.edge, n: bulbs.length,
+      rgb: [bl.power * lit * tone[0], bl.power * lit * tone[1], bl.power * lit * tone[2]],
+      shine: [bl.cast * lit * tone[0], bl.cast * lit * tone[1], bl.cast * lit * tone[2]],
+      disc: [bl.fill * lit * tone[0], bl.fill * lit * tone[1], bl.fill * lit * tone[2]],
+      rate: at % bl.every === 0 ? g.slow + (g.fast - g.slow) * rnd(k + 3) : 0, phase: rnd(k + 4),
+    };
+    bulbs.push(bulb);
+    items.push(bulb);
+  }
+  for (const it of items) {
+    if (it.kind === 0) {
+      const pad = it.half + edge;
+      it.bx0 = Math.min(it.x0, it.x1) - pad; it.bx1 = Math.max(it.x0, it.x1) + pad; it.by0 = Math.min(it.y0, it.y1) - pad; it.by1 = Math.max(it.y0, it.y1) + pad;
+    } else {
+      const pad = it.kind === 1 ? it.r + 0.56 : it.r + it.edge;
+      it.bx0 = it.x - pad; it.bx1 = it.x + pad; it.by0 = it.y - pad; it.by1 = it.y + pad;
+    }
+  }
+  items.sort((a, b) => a.z - b.z);
+  const grid = gridOf(w, h, field), sown = layout(grid.cols, grid.rows, w, h, field).stars, wide = w / grid.cols, tall = h / grid.rows;
+  for (const s of sown) if ((s.y - 1) * tall < g.band) stars.push({ x: (s.x + 0.5) * wide, y: (s.y + 0.5) * tall, rx: 1.5 * wide, ry: 1.5 * tall, rgb: s.rgb });
+  return { w, h, cols, rows, band: g.band, wide, tall, items, bulbs, stars };
+}
+
+export function cover(it, x, y, s, out) {
+  if (it.kind === 0) {
+    const ex = it.x1 - it.x0, ey = it.y1 - it.y0, across = ex * ex + ey * ey;
+    let t = across > 0 ? ((x - it.x0) * ex + (y - it.y0) * ey) / across : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const ox = x - it.x0 - ex * t, oy = y - it.y0 - ey * t, c = 0.5 + (it.half * (1 - it.taper * t) - Math.sqrt(ox * ox + oy * oy)) * s;
+    out[1] = t < 0.4 ? 0 : (t - 0.4) / 0.6;
+    return c <= 0 ? 0 : c >= 1 ? 1 : c;
+  }
+  if (it.kind === 1) {
+    const dx = x - it.x, dy = y - it.y, c = 0.92 * (0.5 + (it.r - Math.sqrt(dx * dx + 1.5625 * dy * dy)) * 0.9), up = -dy / it.r;
+    out[1] = 0.78 + 0.22 * (up < -1 ? -1 : up > 1 ? 1 : up);
+    return c <= 0 ? 0 : c >= 0.92 ? 0.92 : c;
+  }
+  const d = Math.sqrt((x - it.x) * (x - it.x) + (y - it.y) * (y - it.y)), hot = 1 - d / it.r;
+  out[1] = hot > 0 ? hot * hot : 0;
+  return d <= it.r - it.edge ? 1 : d >= it.r + it.edge ? 0 : 0.5 - 0.5 * Math.sin(1.5707963267948966 * (d - it.r) / it.edge);
+}
+
+export function eavePainter(scene, field) {
+  const { w, h, cols, rows, band, wide, tall, items, bulbs, stars } = scene, g = field.garland, f = g.fir, bl = g.bulb;
+  const table = encodeTable(), px = w / cols, py = band / rows, s = cols / w, far = g.reach * g.reach, near = bl.near * bl.near, halo = bl.halo * bl.halo, snow = linear(f.snow), mark = [0, 0];
+  const base = new Float32Array(cols * rows * 3), work = new Float32Array(cols * rows * 3);
+  const lay = (me, buf, x0, y0, across, down) => {
+    const left = x0 * px, right = (x0 + across) * px;
+    for (let m = 0; m < items.length; m++) {
+      const it = items[m];
+      if (it.bx1 < left || it.bx0 > right) continue;
+      const i0 = Math.max(x0, Math.floor(it.bx0 / px)), i1 = Math.min(x0 + across - 1, Math.ceil(it.bx1 / px)), j0 = Math.max(y0, Math.floor(it.by0 / py)), j1 = Math.min(y0 + down - 1, Math.ceil(it.by1 / py));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = (i + 0.5) * px, y = (j + 0.5) * py, c = cover(it, x, y, s, mark);
+        if (c <= 0) continue;
+        const at = ((j - y0) * across + i - x0) * 3;
+        let r = 0, gr = 0, b = 0;
+        if (me === null) {
+          if (it.kind === 0) {
+            r = (it.rgb[0] + (it.tip[0] - it.rgb[0]) * mark[1]) * f.ambient * f.cool[0];
+            gr = (it.rgb[1] + (it.tip[1] - it.rgb[1]) * mark[1]) * f.ambient * f.cool[1];
+            b = (it.rgb[2] + (it.tip[2] - it.rgb[2]) * mark[1]) * f.ambient * f.cool[2];
+          } else if (it.kind === 1) {
+            r = snow[0] * f.sheen * mark[1] * f.cool[0];
+            gr = snow[1] * f.sheen * mark[1] * f.cool[1];
+            b = snow[2] * f.sheen * mark[1] * f.cool[2];
+          }
+        } else if (it === me) {
+          r = me.disc[0] + (1 - me.disc[0]) * bl.hot * mark[1];
+          gr = me.disc[1] + (1 - me.disc[1]) * bl.hot * mark[1];
+          b = me.disc[2] + (1 - me.disc[2]) * bl.hot * mark[1];
+        } else if (it.kind !== 2) {
+          const d2 = (x - me.x) * (x - me.x) + (y - me.y) * (y - me.y);
+          if (d2 < far) {
+            const lf = lamp(d2 / near) * (1 - d2 / far) * (1 - d2 / far);
+            if (it.kind === 0) {
+              r = (it.rgb[0] + (it.tip[0] - it.rgb[0]) * mark[1]) * lf * me.shine[0];
+              gr = (it.rgb[1] + (it.tip[1] - it.rgb[1]) * mark[1]) * lf * me.shine[1];
+              b = (it.rgb[2] + (it.tip[2] - it.rgb[2]) * mark[1]) * lf * me.shine[2];
+            } else {
+              r = snow[0] * f.sheen * mark[1] * lf * me.shine[0] / f.ambient;
+              gr = snow[1] * f.sheen * mark[1] * lf * me.shine[1] / f.ambient;
+              b = snow[2] * f.sheen * mark[1] * lf * me.shine[2] / f.ambient;
+            }
+          }
+        }
+        buf[at] += (r - buf[at]) * c;
+        buf[at + 1] += (gr - buf[at + 1]) * c;
+        buf[at + 2] += (b - buf[at + 2]) * c;
+      }
+    }
+  };
+  const hh = field.height * field.height, pools = field.emitters.map((e) => ({ x: e.x, y: e.y, rx: e.rx, ry: e.ry, k: field.flux * e.power, c: [decode(e.rgb[0] / 255), decode(e.rgb[1] / 255), decode(e.rgb[2] / 255)] }));
+  for (let j = 0; j < rows; j++) {
+    const v = (j + 0.5) * py / h, a = ambient(v, field);
+    for (let i = 0; i < cols; i++) {
+      const u = (i + 0.5) / cols, at = (j * cols + i) * 3;
+      let r = a[0], gr = a[1], b = a[2];
+      for (let p = 0; p < pools.length; p++) {
+        const e = pools[p], dx = (u - e.x) / e.rx, dy = (v - e.y) / e.ry, k = e.k * lamp((dx * dx + dy * dy) / hh);
+        r += k * e.c[0];
+        gr += k * e.c[1];
+        b += k * e.c[2];
+      }
+      base[at] = r;
+      base[at + 1] = gr;
+      base[at + 2] = b;
+    }
+  }
+  for (const st of stars) {
+    const i0 = Math.max(0, Math.ceil((st.x - st.rx) / px - 0.5)), i1 = Math.min(cols - 1, Math.floor((st.x + st.rx) / px - 0.5)), j0 = Math.max(0, Math.ceil((st.y - st.ry) / py - 0.5)), j1 = Math.min(rows - 1, Math.floor((st.y + st.ry) / py - 0.5));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const dx = ((i + 0.5) * px - st.x) / wide, dy = ((j + 0.5) * py - st.y) / tall, k = Math.exp(-(dx * dx + dy * dy) / (2 * field.stars.sigma * field.stars.sigma)), at = (j * cols + i) * 3;
+      base[at] += k * st.rgb[0];
+      base[at + 1] += k * st.rgb[1];
+      base[at + 2] += k * st.rgb[2];
+    }
+  }
+  lay(null, base, 0, 0, cols, rows);
+  const kernels = bulbs.map((b) => {
+    const x0 = Math.max(0, Math.floor((b.x - g.reach) / px)), x1 = Math.min(cols - 1, Math.ceil((b.x + g.reach) / px)), y0 = Math.max(0, Math.floor((b.y - g.reach) / py)), y1 = Math.min(rows - 1, Math.ceil((b.y + g.reach) / py));
+    const across = Math.max(0, x1 - x0 + 1), down = Math.max(0, y1 - y0 + 1), k = new Float32Array(across * down * 3);
+    lay(b, k, x0, y0, across, down);
+    for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) {
+      const dx = (x0 + i + 0.5) * px - b.x, dy = (y0 + j + 0.5) * py - b.y, d2 = dx * dx + dy * dy;
+      if (d2 >= far) continue;
+      const v = bl.glow * (1 - d2 / far) * (1 - d2 / far) * lamp(d2 / halo), at = (j * across + i) * 3;
+      k[at] += v * b.rgb[0];
+      k[at + 1] += v * b.rgb[1];
+      k[at + 2] += v * b.rgb[2];
+    }
+    return { x0, y0, across, down, k, lit: 0, lively: b.rate > 0 };
+  });
+  const add = (q, by, to) => {
+    for (let j = 0; j < q.down; j++) for (let i = 0; i < q.across * 3; i++) to[((q.y0 + j) * cols + q.x0) * 3 + i] += by * q.k[j * q.across * 3 + i];
+  };
+  for (const q of kernels) if (!q.lively) { add(q, 1, base); q.k = null; q.lit = 1; }
+  const seal = (pixels, x0, y0, x1, y1, dither) => {
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+      const at = (j * cols + i) * 3, to = (j * cols + i) * 4;
+      pixels[to] = codeOf(work[at], i, j, 0, table, dither);
+      pixels[to + 1] = codeOf(work[at + 1], i, j, 1, table, dither);
+      pixels[to + 2] = codeOf(work[at + 2], i, j, 2, table, dither);
+      pixels[to + 3] = 255;
+    }
+  };
+  const frame = (pixels, t, full, dither) => {
+    work.set(base);
+    for (let n = 0; n < bulbs.length; n++) {
+      const q = kernels[n];
+      if (!q.lively) continue;
+      q.lit = full ? 1 : twinkle(bulbs[n], t, g);
+      add(q, q.lit, work);
+    }
+    seal(pixels, 0, 0, cols - 1, rows - 1, dither);
+  };
+  const flick = (pixels, t, slack, dither) => {
+    const moved = [];
+    for (let n = 0; n < bulbs.length; n++) {
+      const q = kernels[n];
+      if (!q.lively || q.across === 0 || q.down === 0) continue;
+      const lit = twinkle(bulbs[n], t, g);
+      if (Math.abs(lit - q.lit) <= slack) continue;
+      add(q, lit - q.lit, work);
+      q.lit = lit;
+      seal(pixels, q.x0, q.y0, q.x0 + q.across - 1, q.y0 + q.down - 1, dither);
+      moved.push([q.x0, q.y0, q.across, q.down]);
+    }
+    return moved;
+  };
+  return { frame, flick };
+}
+
+export function eaveRadiance(scene, i, j, t = 0, full = false, field = FIELD) {
+  const { w, h, cols, rows, band, wide, tall, items, bulbs, stars } = scene, g = field.garland, f = g.fir, bl = g.bulb;
+  const x = (i + 0.5) * w / cols, y = (j + 0.5) * band / rows, s = cols / w, far = g.reach * g.reach, snow = linear(f.snow), mark = [0, 0];
+  const out = sky((i + 0.5) / cols, y / h, field);
+  for (const st of stars) {
+    if (Math.abs(x - st.x) > st.rx || Math.abs(y - st.y) > st.ry) continue;
+    const dx = (x - st.x) / wide, dy = (y - st.y) / tall, k = Math.exp(-(dx * dx + dy * dy) / (2 * field.stars.sigma * field.stars.sigma));
+    for (let c = 0; c < 3; c++) out[c] += k * st.rgb[c];
+  }
+  const lit = bulbs.map((b) => (full ? 1 : twinkle(b, t, g))), light = [f.ambient * f.cool[0], f.ambient * f.cool[1], f.ambient * f.cool[2]], glow = [0, 0, 0];
+  bulbs.forEach((b, n) => {
+    const d2 = (x - b.x) ** 2 + (y - b.y) ** 2;
+    if (d2 >= far) return;
+    const fall = (1 - d2 / far) ** 2, lf = lamp(d2 / (bl.near * bl.near)) * fall, v = bl.glow * fall * lamp(d2 / (bl.halo * bl.halo));
+    for (let c = 0; c < 3; c++) { light[c] += lit[n] * lf * b.shine[c]; glow[c] += lit[n] * v * b.rgb[c]; }
+  });
+  for (const it of items) {
+    if (x < it.bx0 - 1 || x > it.bx1 + 1 || y < it.by0 - 1 || y > it.by1 + 1) continue;
+    const c = cover(it, x, y, s, mark);
+    if (c <= 0) continue;
+    for (let k = 0; k < 3; k++) {
+      const tone = it.kind === 0 ? (it.rgb[k] + (it.tip[k] - it.rgb[k]) * mark[1]) * light[k] : it.kind === 1 ? snow[k] * f.sheen * mark[1] * light[k] / f.ambient : (it.disc[k] + (1 - it.disc[k]) * bl.hot * mark[1]) * lit[it.n];
+      out[k] += (tone - out[k]) * c;
+    }
+  }
+  for (let c = 0; c < 3; c++) out[c] += glow[c];
+  return out;
 }

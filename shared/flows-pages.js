@@ -1760,7 +1760,7 @@ export function designPageOf(html) {
 }
 
 const DESIGN_OPEN = /<body class="flows-body[^>]*>/;
-const DESIGN_GROUND = `<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="${v("/assets/js/flows-glass.js")}"></canvas>`;
+const DESIGN_GROUND = `<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="${v("/assets/js/flows-glass.js")}"></canvas>\n<canvas class="fx-eave" id="fxEave" aria-hidden="true"></canvas>`;
 const DESIGN_BOOT = `<script src="${v("/assets/js/flows-glass.js")}" defer></script>\n</body>`;
 
 export function designShell(html, on) {
