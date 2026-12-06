@@ -6,6 +6,9 @@
   if (!kit) return;
   const { h, F, isNum, DASH, fmtSigned, fmtStamp, glyph } = UI;
   const C = UI.chart;
+  const ASSET = document.body.dataset.design === "2" && UI.asset && typeof UI.asset.mark === "function" ? UI.asset : null;
+  const evName = (t) => (ASSET && t ? h("span", { class: "hm-evt", "data-t": t, title: ASSET.name(t) || null }, ASSET.mark(t, { size: 16 }), t) : t || DASH);
+  if (ASSET) ASSET.load().then(() => { for (const n of document.querySelectorAll("#hmEvents .hm-evt[data-t]")) { const nm = ASSET.name(n.dataset.t); if (nm) n.title = nm; } }).catch(() => {});
   const {
     $, ans, arr, rowsOf, cap1, capSaid, countSaid, sessionsSaid, disclose, POP, silent, hush, headMark, infoInto, table,
     earningsMark, nameNode, readerHref, toneOf, CROSS_SAID, CROSS_WORDS, NO_CARD_SAID, SHOW, LIST_MAX, big, gone,
@@ -456,7 +459,7 @@
     const list = drawn.map((row) => {
       const tag = reportTag(row, ahead(row), timeOf(row));
       return UI.listRow({
-        primary: row.t || DASH,
+        primary: evName(row.t),
         secondary: dayShort(row.d, ahead(row)),
         value: moveSaid(row.im),
         signed: isNum(row.s) === null ? h("span", { class: "hm-tag", title: tag[1] }, tag[0]) : fmtSigned(row.s),

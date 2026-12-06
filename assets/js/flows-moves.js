@@ -458,6 +458,27 @@
   }
 
   const rhOf = () => (mobile() || coarse() ? 44 : 36);
+  const ASSET = document.body.dataset.design === "2" && UI.asset && typeof UI.asset.mark === "function" ? UI.asset : null;
+
+  function named(box) {
+    if (!ASSET || !box) return;
+    for (const b of box.querySelectorAll(".mv-row[data-t]")) {
+      const t = b.dataset.t, tk = b.querySelector(".mv-tk");
+      if (tk && !tk.querySelector(".ui-logo")) { tk.prepend(ASSET.mark(t, { size: 16 })); b.classList.add("mv-nm"); }
+      const nm = ASSET.name(t);
+      if (!nm || b.dataset.co === nm) continue;
+      if (b.dataset.co === undefined) { b.dataset.how = b.title; b.dataset.lab = b.getAttribute("aria-label") || ""; }
+      b.dataset.co = nm;
+      b.title = nm + " \u00b7 " + b.dataset.how;
+      b.setAttribute("aria-label", t + ", " + nm + ". " + b.dataset.lab.slice(t.length + 1));
+    }
+    const head = box.querySelector(".mv-rhead[data-t]");
+    if (!head) return;
+    const t = head.dataset.t, big = head.querySelector(".big"), why = head.querySelector(".why");
+    if (big && !head.querySelector(".ui-logo")) big.before(ASSET.mark(t, { size: 24 }));
+    const nm = ASSET.name(t);
+    if (nm && why && !why.querySelector(".mv-co")) { const co = document.createElement("b"); co.className = "mv-co"; co.textContent = nm; co.title = nm; why.prepend(co, " \u00b7 "); }
+  }
 
   function rowHtml(x, i) {
     const dir = dirOf(x.m);
@@ -487,6 +508,8 @@
     nowBox.innerHTML = lt.now.length ? lt.now.slice(0, n).map((x, i) => rowHtml(x, i)).join("") : '<p class="mv-empty">' + (S.earn ? "Earnings names are ranked below." : "No name matches the filters.") + "</p>";
     $("mvNowNote").textContent = S.listHeld && S.dirty ? "Order held while you read." : lt.now.length ? n + " of " + lt.now.length : "";
     $("mvMore").hidden = lt.now.length <= n;
+    named(apartBox);
+    named(nowBox);
     syncRows();
   }
 
@@ -643,7 +666,7 @@
     const iday = x.iv > 0 ? x.iv / SQRT_YEAR : null;
     const e = cards.get(x.t);
     const cf = e && e.state === "ok" ? e.cf : null;
-    let h = '<div class="mv-rhead"><span class="big">' + esc(x.t) + '</span><span class="mv-st ' + dir + '">' + SHAPE[dir] + " " + pct(x.chg) + '</span>' + (x.event ? '<span class="mv-st ev">' + esc(tagText(x)) + "</span>" : "") + '<span class="why">' + esc(x.sector || "No sector") + " · " + esc(CAPTION) + "</span>" + partsHtml(peerParts(M.rows, x.t)) + '<a class="mv-open" href="' + tickerHref(x.t) + '">Open ticker ↗</a>' + (document.getElementById("fxFlowlab") ? '<a class="mv-open" href="/flows/flowlab/#view=screen&t=' + encodeURIComponent(String(x.t).toUpperCase().replace(/[^A-Z0-9.\-]/g, "")) + '">Open in Flow Lab ↗</a>' : "") + "</div>";
+    let h = '<div class="mv-rhead" data-t="' + esc(x.t) + '"><span class="big">' + esc(x.t) + '</span><span class="mv-st ' + dir + '">' + SHAPE[dir] + " " + pct(x.chg) + '</span>' + (x.event ? '<span class="mv-st ev">' + esc(tagText(x)) + "</span>" : "") + '<span class="why">' + esc(x.sector || "No sector") + " · " + esc(CAPTION) + "</span>" + partsHtml(peerParts(M.rows, x.t)) + '<a class="mv-open" href="' + tickerHref(x.t) + '">Open ticker ↗</a>' + (document.getElementById("fxFlowlab") ? '<a class="mv-open" href="/flows/flowlab/#view=screen&t=' + encodeURIComponent(String(x.t).toUpperCase().replace(/[^A-Z0-9.\-]/g, "")) + '">Open in Flow Lab ↗</a>' : "") + "</div>";
     h += '<div class="mv-rc first"><h3>Against its day</h3>' + kv("Move", SHAPE[dir] + " " + pct(x.chg)) + kv("Typical day", x.sig !== null ? pctText(x.sig) : DASH) + kv("In typical days", x.z !== null ? signed(x.z) : DASH) + kv("Implied day", iday !== null ? pctText(iday) : DASH) + kv("Times implied", x.a.toFixed(1) + "×") + kv("IV-days", signed(x.m)) + "</div>";
     h += '<div class="mv-rc"><h3>How often</h3><span class="say" data-k="say">' + esc(rr ? rr.text.charAt(0).toUpperCase() + rr.text.slice(1) + "." : rarityWhy(x)) + "</span>" + kv("Past 2 typical", x.f2 !== null ? x.f2 + " of 252" : DASH) + kv("Past 3 typical", x.f3 !== null ? x.f3 + " of 252" : DASH) + "</div>";
     if (!e || e.state === "pending") {
@@ -658,6 +681,7 @@
     }
     h += '<div class="mv-rc"><h3>How this is tested</h3><span class="sub c" data-k="sig">' + esc(sigLine(x)) + "</span>" + sigKv(x) + (x.event ? '<span class="sub c">' + esc(eventNote(x)) + "</span>" : "") + "</div>";
     box.innerHTML = h;
+    named(box);
     const retry = $("mvRetry");
     if (retry) retry.addEventListener("click", () => { cards.delete(x.t); loadCard(x.t, true); renderSel(); });
   }
@@ -939,6 +963,7 @@
     S.generatedAt = typeof u.generatedAt === "string" ? u.generatedAt : null;
     UI.freshness({ sessionDate: u.sessionDate, generatedAt: u.generatedAt, updatedAt: u.__updatedAt, source: "universe" });
     paint();
+    if (ASSET) ASSET.load().then(() => { named($("mvApart")); named($("mvNow")); named($("mvRail")); }).catch(() => {});
     const rt = UI.rt && UI.rt.connect({ topics: ["px"] });
     if (rt) {
       rt.on("px", () => {
