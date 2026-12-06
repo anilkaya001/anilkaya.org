@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { nightlyEmit } from "./lib/nightly-emit.mjs";
 import { moduleSource, slice } from "./lib/source-scan.mjs";
 import { wireBytes } from "../shared/flows-card-pack.js";
+import { fakeNewsHeadlines } from "../scripts/flows-nightly/fixtures.mjs";
+import { hasNotice, isWire, oracleNews } from "./lib/news-oracle.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..");
@@ -528,8 +530,42 @@ assert.deepEqual(missingReport, [],
   eq(n.orderedDesc, true, "and in which direction");
   const dated = n.rows.map((r) => r.createdAtMs).filter((ms) => ms !== null);
   ok(dated.every((ms, i) => i === 0 || dated[i - 1] >= ms),
-     "and the published rows really are newest-first — the cap is applied after the sort, so " +
-     "`kept` is the newest sixty and not the first sixty the feed happened to send");
+     "and the published rows really are newest-first — the cap is applied after the sort, " +
+     "never to the first sixty the feed happened to send");
+
+  {
+    const tickers = (emitted("board:long").rows || []).map((r) => r.t);
+    const names = new Set(emitted("universe").t);
+    const newest = fakeNewsHeadlines(tickers), major = fakeNewsHeadlines(tickers, { major: true });
+    const want = oracleNews(newest, major, names, n.cap);
+    deep(n.rows.map((r) => r.headline), want.headlines,
+      "THE NIGHTLY'S NEWS IS BOTH READS, NEWSROOM ROWS FIRST: the published headlines equal an independent selection over " +
+      "the newest read and the major-only read, with the night's universe as the screened names");
+    eq(n.keep, "tier-first", "the payload names the rule its cap kept by");
+    deep(n.tiers, want.tiers, "counts the kept rows by tier");
+    deep(n.sources, want.sources, "tallies the usable rows of both reads by their source");
+    eq(n.duplicates, want.duplicates, "counts the rows that arrived in both reads");
+    deep(n.majorRead, { returned: major.data.length }, "and says how many rows the major-only read returned");
+    eq(n.returned, newest.data.length, "`returned` stays the newest read's own count");
+    eq(n.returned + n.majorRead.returned, n.unusable + n.duplicates + n.kept + n.shed, "every arrival is unusable, a duplicate, kept or shed");
+    ok(want.duplicates > 0 && major.data.length > want.duplicates, `the fixture's second read overlaps the first (${want.duplicates}) and reaches past it (${major.data.length})`);
+    const fromWire = (r) => isWire(r.source);
+    const usable = (rows) => rows.filter((r) => r && typeof r.headline === "string" && r.headline.trim());
+    const rooms = new Set(usable([...newest.data, ...major.data]).filter((r) => !fromWire(r)).map((r) => r.headline));
+    ok(rooms.size > 20 && rooms.size < n.cap && [...rooms].every((h) => n.rows.some((r) => r.headline === h)),
+      `every newsroom row of either read is published (${rooms.size}), though most rows of both come from release wires`);
+    ok(n.tiers[0] + n.tiers[1] === rooms.size && n.tiers[2] === n.cap - rooms.size && n.tiers[3] === 0 && n.tiers[4] === 0,
+      `the rest of the cap is releases that are major or name a screened name, and no plain release or notice is kept ahead of one (${JSON.stringify(n.tiers)})`);
+    const notices = usable(newest.data).filter((r) => hasNotice(r.headline));
+    ok(notices.length >= 8 && notices.every(fromWire) && notices.some((r) => r.is_major === true) && !n.rows.some((r) => hasNotice(r.headline)),
+      `a law-firm notice on a release wire is not published, flagged major or not (${notices.length} in the fixture)`);
+    const oldestNewest = Math.min(...newest.data.filter((r) => r && typeof r.created_at === "string" && !Number.isNaN(Date.parse(r.created_at))).map((r) => Date.parse(r.created_at)));
+    ok(n.rows.some((r) => r.createdAtMs !== null && r.createdAtMs < oldestNewest && r.major === true),
+      "and a major row older than everything in the newest read is published, which one read could never have held");
+    deep(n.units, { returned: "rows", kept: "rows", shed: "rows", requested: "rows", duplicates: "rows", tiers: "kept rows per tier", sources: "usable rows per source" }, "each count states its unit");
+    const brief = emitted("brief");
+    ok(JSON.stringify(brief).includes("rows of a second read of major headlines"), "the brief states the two reads as two");
+  }
 
   ok(typeof n.scope === "string" && /filter/.test(n.scope),
      "the payload says the route is market-wide and that `ticker` on it is a filter — the " +

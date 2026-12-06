@@ -501,7 +501,26 @@
 
   const NEWS_TICKERS = 4;
 
-  function paintNews(into, payload, cards, now) {
+  const NEWS_WIRES = ["prnewswire", "businesswire", "globenewswire", "accesswire", "accessnewswire", "newsfile", "newsfilecorp", "einpresswire", "prweb", "cision"];
+  const NEWS_NOTICE = /\b(class action|shareholder alert|investor alert|lead plaintiff|securities fraud|securities litigation|investigation notice|law firm|law offices?|llp|on behalf of (investors|shareholders)|(reminds|encourages|urges|notifies|alerts) (investors|shareholders))\b/i;
+
+  function newsTier(row, known) {
+    if (!row || typeof row !== "object") return 4;
+    const about = row.major === true || arr(row.tickers).some(known);
+    const source = typeof row.source === "string" ? row.source.toLowerCase().replace(/[^a-z0-9]+/g, "") : "";
+    if (!NEWS_WIRES.includes(source)) return about ? 0 : 1;
+    if (typeof row.headline === "string" && NEWS_NOTICE.test(row.headline)) return 4;
+    return about ? 2 : 3;
+  }
+
+  function newsPick(rows, tierOf, max) {
+    const tiers = rows.map(tierOf);
+    const lead = rows[tiers.indexOf(Math.min(...tiers))] || {};
+    const order = rows.map((_, i) => i).sort((x, y) => tiers[x] - tiers[y] || x - y).slice(0, max).sort((x, y) => x - y);
+    return { list: order.map((i) => rows[i]), lead, sifted: order.some((i) => i >= max), rooms: order.some((i) => tiers[i] < 2) };
+  }
+
+  function paintNews(into, payload, cards, now, names) {
     const sub = $("ccNewsSub");
     if (sub) sub.textContent = "";
     if (silent(into, payload, "headlines feed", 64)) return;
@@ -562,7 +581,7 @@
     }
     if (payload.capped === true && shed !== null && shed > 0) {
       said.push("Our own " + (cap === null ? "row cap" : cap + "-row cap") + " then shed " +
-        shed + " row" + (shed === 1 ? "" : "s") + ", newest kept. That is a different fact " +
+        shed + " row" + (shed === 1 ? "" : "s") + (payload.keep === "tier-first" ? ", keeping newsroom rows ahead of press releases" : ", newest kept") + ". That is a different fact " +
         "from the ceiling: these rows arrived and were dropped here, so their number is known.");
     }
     const unusable = isNum(payload.unusable);
@@ -590,10 +609,13 @@
     if (payload.atVendorLimit === true) coverage.push("Feed ceiling reached; total unknown");
     if (payload.capped === true && shed > 0) coverage.push(shed + " received rows omitted");
     if (undatedKept > 0) coverage.push(undatedKept + " undated rows");
+    const known = (raw) => { const t = typeof raw === "string" ? raw.trim().toUpperCase() : ""; return Boolean(t) && (cards.has(t) || Boolean(names && names.has(t))); };
+    const pick = newsPick(rows, (row) => newsTier(row, known), LIST_MAX);
+    if (pick.sifted) coverage.push(pick.rooms ? "Newsroom rows first" : "Ranked by source");
 
     const listNode = h("div", { class: "hm-news" },
       h("p", { class: "cc-nw-note" }, said.join(" ")),
-      h("ul", { class: "cc-nw" }, rows.slice(0, LIST_MAX).map((row) => {
+      h("ul", { class: "cc-nw" }, pick.list.map((row) => {
         const at = isNum(row && row.createdAtMs);
         const age = at === null ? null : agoSaid(at, now);
         const tickers = arr(row && row.tickers)
@@ -614,9 +636,9 @@
               tickers.length > NEWS_TICKERS ? h("span", { class: "cc-nw-more" }, "+" + (tickers.length - NEWS_TICKERS) + " more") : null) : null));
       })));
 
-    const first = rows[0] || {};
+    const first = pick.lead;
     const at0 = isNum(first.createdAtMs);
-    const shown = Math.min(rows.length, LIST_MAX);
+    const shown = pick.list.length;
     into.append(h("button", {
       class: "hm-news-open", type: "button", ...POP,
       "data-info": UI.info(() => ({ title: "Headlines", lead: coverage.join(" · "), node: listNode })),

@@ -154,6 +154,28 @@ for (const side of ["board:long", "board:short"]) {
   const shaped = shapePremarketNews(wire, { at: at("2026-10-12T11:00:00Z"), session: "2026-10-12" });
   eq(shaped.rows.map((r) => r.headline), ["Newer", "Older"], "rows are newest first and a row with no headline is dropped");
   eq([shaped.status, shaped.returned, shaped.kept, shaped.key, shaped.session], ["ok", 3, 2, "live:news", "2026-10-12"], "the payload is the live:news shape");
+  eq([shaped.keep, shaped.tiers], ["tier-first", [1, 1, 0, 0, 0]], "and names the rule it kept by, with the kept rows counted by tier");
+  {
+    const many = { data: Array.from({ length: 100 }, (_, i) => ({
+      headline: i >= 95 && i < 99 ? "SHAREHOLDER ALERT: Row " + i : "Row " + i,
+      created_at: new Date(Date.parse("2026-10-12T11:00:00Z") - i * 60000).toISOString(),
+      source: i >= 70 && i < 90 ? "Synthetic Desk" : "PR Newswire",
+      is_major: i >= 90 && i < 95,
+      tickers: i === 99 ? ["NVDA"] : [],
+    })) };
+    const cut = shapePremarketNews(many, { at: at("2026-10-12T11:00:00Z"), session: "2026-10-12" });
+    const heads = cut.rows.map((r) => r.headline);
+    const row = (i) => "Row " + i;
+    eq(cut.kept, PREMARKET_NEWS.rows, "a full read is cut to the row cap");
+    eq(heads.slice(35, 55), Array.from({ length: 20 }, (_, i) => row(70 + i)),
+      "NEWSROOM ROWS OLDER THAN THE NEWEST SIXTY ARE KEPT: all twenty of them, behind seventy newer releases, are stored");
+    eq(heads.slice(55), [90, 91, 92, 93, 94].map(row), "so are the five major releases older still");
+    eq(heads.slice(0, 35), Array.from({ length: 35 }, (_, i) => row(i)), "the rest of the cap is the newest plain releases, and the kept rows are newest first");
+    eq(heads.some((h) => /SHAREHOLDER ALERT/.test(h)), false, "a law-firm notice on a release wire is the first row shed");
+    eq(heads.includes(row(99)), false, "a ticker is no reason to keep a release here: this pass holds no universe");
+    eq([cut.tiers, cut.returned, cut.requested], [[0, 20, 5, 35, 0], 100, PREMARKET_NEWS.limit], "the counts say so");
+    ok(JSON.stringify(cut).length <= 32 * 1024, "inside the key's byte cap");
+  }
   eq(shapePremarketNews({ data: [] }, { at: 1, session: "2026-10-12" }).status, "quiet", "no rows is quiet");
   eq(shapePremarketNews({ data: [{}] }, { at: 1, session: "2026-10-12" }).status, "unreadable", "rows without headlines are unreadable");
 

@@ -208,31 +208,46 @@ export function fakeSectorEtfs() {
   }) };
 }
 
-export function fakeNewsHeadlines(tickers) {
+export const FAKE_MAJOR_EXTRA = 40;
+
+export const FAKE_UNSCREENED = Object.freeze(["SYX901", "SYX902", "SYX903"]);
+
+export function fakeNewsHeadlines(tickers, { major = false } = {}) {
   touch("fakeNewsHeadlines");
   const rnd = mulberry(8123);
   const names = (tickers && tickers.length ? tickers : ["SYN001"]).slice(0, 24);
-  const SOURCES = ["BusinessWire", "MarketNews", "Reuters", "Bloomberg", "PRNewswire"];
+  const SOURCES = ["BusinessWire", "PRNewswire", "MarketNews", "GlobeNewswire", "BusinessWire", "Reuters", "PRNewswire", "ACCESS Newswire", "Bloomberg", "BusinessWire"];
   const SENTIMENT = ["positive", "negative", "neutral"];
   const TAGS = ["earnings", "guidance", "tech", "federal-reserve", "interest-rates", "m-and-a"];
   const rows = Array.from({ length: NEWS_VENDOR_LIMIT }, (_, i) => {
 
     const at = Date.UTC(2026, 7, 21, 20, 0, 0) - i * 7 * 60000;
     const withTickers = i % 3 !== 2;
+    const about = withTickers ? names[Math.floor(rnd() * names.length)] : "the broader market";
+    const named = withTickers ? [names[Math.floor(rnd() * names.length)], names[Math.floor(rnd() * names.length)]] : [];
     return {
       created_at: new Date(at).toISOString(),
-      headline: `Synthetic headline ${i + 1} about ` +
-        (withTickers ? names[Math.floor(rnd() * names.length)] : "the broader market"),
+      headline: i % 10 === 4 ? `Synthetic law firm reminds investors of a deadline, notice ${i + 1}` : `Synthetic headline ${i + 1} about ` + about,
       source: SOURCES[i % SOURCES.length],
       sentiment: SENTIMENT[i % SENTIMENT.length],
       is_major: i % 7 === 0,
       meta: {},
       tags: [TAGS[i % TAGS.length], TAGS[(i + 3) % TAGS.length]],
-      tickers: withTickers
-        ? [names[Math.floor(rnd() * names.length)], names[Math.floor(rnd() * names.length)]]
-        : [],
+      tickers: i % 3 === 1 ? [FAKE_UNSCREENED[i % FAKE_UNSCREENED.length]] : named,
     };
   });
+  if (major) {
+    const flagged = rows.filter((r) => r.is_major);
+    for (let k = 0; k < FAKE_MAJOR_EXTRA; k++) {
+      flagged.push({
+        created_at: new Date(Date.UTC(2026, 7, 21, 20, 0, 0) - (NEWS_VENDOR_LIMIT + k * 5) * 7 * 60000).toISOString(),
+        headline: `Synthetic major headline ${k + 1} about the broader market`,
+        source: SOURCES[k % SOURCES.length], sentiment: SENTIMENT[k % SENTIMENT.length], is_major: true, meta: {}, tags: [TAGS[k % TAGS.length]],
+        tickers: k % 4 === 0 ? [names[k % names.length]] : [],
+      });
+    }
+    return { data: flagged };
+  }
   delete rows[5].created_at;
   rows[9].created_at = "not a timestamp";
   rows[12].headline = "";

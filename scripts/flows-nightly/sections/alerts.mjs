@@ -17,6 +17,7 @@ import { BOARD_SCHEMA_VERSION, NEWS_ROWS, SECTOR_ETFS, holdersRefusal, sectorLea
 import { fakeNewsHeadlines, fakePoliticalRaws, fakePulseRaws, fakeSectorEtfs } from "../fixtures.mjs";
 import { fetchStoredPayload } from "../archive.mjs";
 import { pathFor } from "../../../shared/flows-vendor-ops.js";
+import { NEWS_MAJOR_PARAMS, readNewsPair } from "../../../shared/flows-news.js";
 
 export const PULSE_TOTALS_HISTORY = 252;
 
@@ -153,15 +154,15 @@ export async function publishSectorPremium({ sessionDate, generatedAt }) {
   }
 }
 
-export async function publishNews({ sessionDate, generatedAt, tickers = [] }) {
+export async function publishNews({ sessionDate, generatedAt, tickers = [], names = null }) {
   try {
-    const raw = DRY_RUN
-      ? fakeNewsHeadlines(tickers)
-      : await uw(pathFor("news"), { limit: NEWS_VENDOR_LIMIT });
+    const { raw, majorRaw, majorWhy } = await readNewsPair((extra) => (DRY_RUN
+      ? fakeNewsHeadlines(tickers, { major: extra === NEWS_MAJOR_PARAMS })
+      : uw(pathFor("news"), { limit: NEWS_VENDOR_LIMIT, ...extra })));
     const readAt = stampNow();
     const wire = unwrapVendorRows(raw);
 
-    const news = shapeNews(raw, { requested: NEWS_VENDOR_LIMIT });
+    const news = shapeNews(raw, { requested: NEWS_VENDOR_LIMIT, majorRaw, names });
 
     if (news.status === "unreadable") {
       const first = wire[0];
@@ -181,7 +182,7 @@ export async function publishNews({ sessionDate, generatedAt, tickers = [] }) {
 
       cadence: PIPELINE_CADENCE,
       staleBy: "the next weekday's close",
-      units: { returned: "rows", kept: "rows", shed: "rows", requested: "rows" },
+      units: { returned: "rows", kept: "rows", shed: "rows", requested: "rows", duplicates: "rows", tiers: "kept rows per tier", sources: "usable rows per source" },
       scope: "market-wide; `ticker` on this route is a filter on the same path, " +
         "so per-name news is a filter of `rows[].tickers` rather than a call",
       ...news,
@@ -193,6 +194,10 @@ export async function publishNews({ sessionDate, generatedAt, tickers = [] }) {
           "population is unknown and at least that large"
         : "") +
       (news.unusable ? `, ${news.unusable} unusable` : "") +
+      `; kept by tier ${news.tiers.join("/")} (newsroom about the screen, newsroom, release wire about the screen, release wire, notice)` +
+      `; sources ${news.sources.map(([name, n]) => `${name === null ? "unnamed" : name} ${n}`).join(", ")}` +
+      (majorWhy ? `; the major-only read failed (${majorWhy}), so the major rows are those of the newest ${NEWS_VENDOR_LIMIT} alone`
+        : `; the major-only read returned ${news.majorRead.returned}, ${news.duplicates} row(s) arrived twice`) +
       (news.undatedSeen
         ? `, ${news.undatedSeen} undated on the wire (${news.undatedKept} of them kept)`
         : "") +
@@ -203,7 +208,7 @@ export async function publishNews({ sessionDate, generatedAt, tickers = [] }) {
 }
 
 export async function runAlerts(ctx) {
-  const { stages, sessionDate, generatedAt, payloads, published, deepSet } = ctx;
+  const { stages, sessionDate, generatedAt, payloads, published, deepSet, withTilt } = ctx;
   stages.step("pulse");
   const crossRaws = await publishPulse({
     sessionDate, generatedAt, tickers: (payloads.long.rows || []).map((r) => r.t),
@@ -388,6 +393,7 @@ export async function runAlerts(ctx) {
 
   await publishNews({
     sessionDate, generatedAt, tickers: (payloads.long.rows || []).map((r) => r.t),
+    names: new Set((withTilt || []).map((w) => w && w.row && w.row.ticker).filter(Boolean)),
   });
   Object.assign(ctx, { crossRaws, politicalFilings, POLITICAL_WINDOW_DAYS });
 }

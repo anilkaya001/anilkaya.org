@@ -1119,6 +1119,19 @@ const cronMinutes = (cron) => {
        Number.isInteger(dryCap.dollarNet) && Math.abs(dryCap.equal) <= 1 && !Number.isNaN(Date.parse(dryCap.at)),
     `and the dry live:breadth carries the cap block the pages read: ${JSON.stringify(dryCap)}`);
     deep(Object.keys(dryCap), ["value", "coverage", "n", "of", "effN", "dollarNet", "equal", "at", "reason"], "with exactly the nine fields of its contract, in order");
+    const dryNews = JSON.parse(readFileSync(join(dir, "p-live-news.json"), "utf8"));
+    const dryRooms = dryNews.rows.filter((r) => r.source === "Benzinga").length;
+    ok(dryNews.keep === "tier-first" && dryNews.tiers[0] + dryNews.tiers[1] === dryRooms && dryRooms === 34 && dryNews.duplicates === 0 && !("majorRead" in dryNews),
+      `the dry live:news keeps every newsroom row of the pass's one read, all thirty-four of a hundred (${JSON.stringify(dryNews.tiers)})`);
+    const dryWires = dryNews.rows.filter((r) => r.source === "Business Wire");
+    const dryPlain = dryWires.filter((r) => r.major !== true).map((r) => Date.parse(r.createdAt));
+    const dryMajor = dryWires.filter((r) => r.major === true).map((r) => Date.parse(r.createdAt));
+    ok(dryNews.tiers[2] === dryMajor.length && dryNews.tiers[3] === dryPlain.length && dryNews.tiers[4] === 0 && dryMajor.length > 0 && dryPlain.length > 0 &&
+       Math.min(...dryMajor) < Math.min(...dryPlain),
+      `then the releases flagged major, then the newest plain releases: a major release older than every plain one kept is among them (${dryMajor.length} and ${dryPlain.length})`);
+    ok(dryNews.kept === 60 && dryNews.shed === 40 && Date.parse(dryNews.newest) - Date.parse(dryNews.oldest) > 59 * 90000 &&
+       dryNews.sources.length === 2 && dryNews.sources[0][0] === "Business Wire" && dryNews.sources[0][1] === 66 && dryNews.sources[1][1] === 34,
+      `sixty of a hundred are kept, reaching past the newest sixty, and the payload tallies all hundred by source (${JSON.stringify(dryNews.sources)})`);
     ok(/sent newer_than=2026-08-24T/.test(out), "and the second tick resumes the alert cursor the first one stored");
   } finally {
     rmSync(dir, { recursive: true, force: true });

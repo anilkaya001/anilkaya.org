@@ -294,7 +294,7 @@ export async function runLive({
   if (typeof shapeNews === "function") {
     const news = failed(newsRaw)
       ? { status: "unavailable", reason: "vendor-failed", rows: [] }
-      : shapeNews(newsRaw, { requested: NEWS_VENDOR_LIMIT });
+      : shapeNews(newsRaw, { requested: NEWS_VENDOR_LIMIT, names: capList.names.length ? new Set(capList.names) : null });
     await put("live:news", {
       v: 1, key: "live:news", session,
       fresh: freshEnvelope({ readAt: newsAt, source: "actions", cadenceS: LIVE_KEYS["live:news"].cadenceS, session, writer }),
