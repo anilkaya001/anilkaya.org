@@ -279,6 +279,9 @@ const HOME_PICTURE = { od: "DIR-2026-12-06-J", kernelBytes: 487, kernelGzip: 147
 for (const name of Object.keys(CEILING_KIB)) { CEILING_KIB[name] += HOME_PICTURE.kernelBytes / 1024; GZIP_KIB[name] += HOME_PICTURE.kernelGzip / 1024; }
 CEILING_KIB.overviewPage += HOME_PICTURE.bytes / 1024;
 GZIP_KIB.overviewPage += HOME_PICTURE.gzip / 1024;
+const TICKER_VOLMAP = { bytes: 1237, gzip: 227, why: "the volatility map: flows-ticker.js names the module in the dock, builds its slot for every card that carries fitted expiries, asks for the volmap group when the slot nears the viewport and leaves Escape to the map while one of its cells is selected, measured as flows-ticker.js 275,837 to 277,074 B raw and 80,462 to 80,689 B gzip; the model, the drawing and the sheet are deferred" };
+CEILING_KIB.tickerPage += TICKER_VOLMAP.bytes / 1024;
+GZIP_KIB.tickerPage += TICKER_VOLMAP.gzip / 1024;
 const SESSION_SHARE = { bytes: 904, gzip: 217, why: "Home reads the whole-session option premium the nightly publishes beside the alerts and says what share of it the alerts are, measured as 904 B raw and 217 B gzip of flows-overview.js with node tests/flows-weight.mjs" };
 CEILING_KIB.overviewPage += SESSION_SHARE.bytes / 1024;
 GZIP_KIB.overviewPage += SESSION_SHARE.gzip / 1024;
@@ -348,7 +351,7 @@ const judge = (row, bases = BASES) => {
 
 
 const DEFERRED = {
-  tickerPage: { groups: { surface: "/assets/js/flows-ticker-surface.js", movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"] } },
+  tickerPage: { groups: { surface: "/assets/js/flows-ticker-surface.js", movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"], volmap: "/assets/js/flows-ticker-volmap.js" } },
   unusualPage: { groups: { net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js", "flow-below": "/assets/js/flows-unusual-below.js" }, modules: ["uaTimelineCard", "uaNamesCard", "uaUrgencyCard", "uaFeedCard", "uaSurpriseCard"] },
   marketPage: { groups: { voldesk: "/assets/js/flows-voldesk.js", floor: "/assets/js/flows-market-floor.js", river: "/assets/js/flows-market-river.js", "market-below": "/assets/js/flows-market-below.js", net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js" }, modules: ["mkSectorsCard", "mkGroupsCard", "mkExpiryCard", "mkVolCard", "mkRadarCard", "mkAdvCard", "mkVolumeCard", "mkAgainstCard", "mkMoversCard", "mkOiCard", "mkDarkCard", "mkImpactCard", "mkInsidersCard", "mkSeasonCard"] },
   eventsPage: { groups: { er: "/assets/js/flows-er.js" } },
@@ -398,6 +401,8 @@ for (const name of Object.keys(DEFERRED_KIB)) if (DEFERRED[name] && JSON.stringi
 DEFERRED_KIB.tickerPage += FLOWLAB_LINK.networkBytes / 1024;
 const RESPONSE_DEFERRED = { bytes: 40201 + 15827, why: "price response: the research model bundle (40,201 B) and its panel (15,827 B) load only when a reader the research switch admits opens the Price response tab; 1,148 B of the panel came with release 2.17.1, where it links its own sheet, draws nothing until that sheet has loaded and sizes the price axis to its widest label" };
 DEFERRED_KIB.tickerPage += RESPONSE_DEFERRED.bytes / 1024;
+const VOLMAP_DEFERRED = { bytes: 39200, why: "the volatility map: flows-ticker-volmap.js (the model, both strike axes, both colourings, the side columns, the tiles, the reading and the table) is the deferred group volmap, asked for when the module nears the viewport or its dock button opens it; it adds nothing to the eager JavaScript and links its own sheet" };
+DEFERRED_KIB.tickerPage += VOLMAP_DEFERRED.bytes / 1024;
 const ER_HALTS_LIVE = { od: "WP6-HALTS", bytes: 301, why: "the Events page connects the rail for the halts channel when the halts switch is on, and its halts pane follows the channel's state as it turns instead of the state at first paint (flows-er.js, a deferred group file)" };
 DEFERRED_KIB.eventsPage += ER_HALTS_LIVE.bytes / 1024;
 DEFERRED_KIB.unusualPage += FLOWLAB_LINK.belowBytes / 1024;
@@ -911,7 +916,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       }
     }
     if (TICKER_RAISE) {
-      const grouped = Object.entries(DEFERRED.tickerPage.groups).filter(([g]) => g !== "surface" && g !== "movelab" && g !== "network" && g !== "live" && g !== "private" && g !== "nn-orb" && g !== "response").map(([, f]) => f).flat().reduce((a, f) => a + bytesOf(f), 0);
+      const grouped = Object.entries(DEFERRED.tickerPage.groups).filter(([g]) => g !== "surface" && g !== "movelab" && g !== "network" && g !== "live" && g !== "private" && g !== "nn-orb" && g !== "response" && g !== "volmap").map(([, f]) => f).flat().reduce((a, f) => a + bytesOf(f), 0);
       ok(TICKER_RAISE.bytes <= 1613, `the ticker's raise (${TICKER_RAISE.od}) is at most the 1,613 B it was made with`);
       ok(grouped < TICKER_RAISE.bytes, `THE TICKER'S ${TICKER_RAISE.bytes} B RAISE STAYS ONLY WHILE THE TICKER DEFERS LESS THAN IT: ${grouped} B of group files are deferred; once they reach the raise, delete TICKER_RAISE (${TICKER_RAISE.od}) and the ceiling returns to 400 KiB`);
       console.log(`  ticker ceiling carries a pending ${TICKER_RAISE.od} deduction of ${TICKER_RAISE.bytes} B: ${TICKER_RAISE.why}`);
