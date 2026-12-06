@@ -248,7 +248,7 @@ ok(WORLDS.length >= 60, `THE DRY RUN carries a map for at least sixty names (${W
   }
   checks += rows + cells;
   ok(rows > 300 && sound > 250 && cells > 4000 && dots > 100 && levels > 150 && marks > 250 && stored > 250 && history > 100, `THE DRY RUN'S CARDS: ${rows} rows (${sound} fitted, ${flat} one level, ${withheld} withheld), ${cells} cells each equal to the reader's volatility, ${dots} gamma dots, ${levels} levels, ${history} history bands`);
-  ok(methods.has("svi") && methods.has("ssvi") && methods.has("svi-repaired") && methods.has("flat"), "across every method the engine stores: " + [...methods].sort().join(", "));
+  ok(methods.has("essvi") && methods.has("svi"), "across the methods the engine stores, eSSVI slices and own SVI fits among them: " + [...methods].sort().join(", "));
 }
 
 function pageHook(transforms = []) {

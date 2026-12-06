@@ -20,8 +20,18 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 
 const EMIT = nightlyEmit();
 const read = (f) => JSON.parse(fs.readFileSync(path.join(EMIT, f), "utf8"));
-const CARD = read("-card-AAPL.json");
+const CARD = flatNearest(read("-card-AAPL.json"));
 const CARD_X = read("-card-x-AAPL.json");
+
+function flatNearest(card) {
+  const c = JSON.parse(JSON.stringify(card));
+  const e = c.engine.expiries.reduce((a, b) => (b.dte < a.dte ? b : a));
+  const iv = e.smile.atmIv;
+  e.smile = { method: "flat", n: 2, fitInSpread: null, rmseIvPts: null, atmIv: iv, params: { sigma: iv }, rr25: 0, bf25: 0, checks: null, kq: [-0.018, 0.017], dk: 0.035, why: "fit.few-quotes", cal: null };
+  const s = c.engine.surface;
+  c.engine.surface = { ...s, calibrated: s.calibrated - 1, flat: [e.expiry] };
+  return c;
+}
 const MODEL = buildVolMap(CARD, CARD_X, READERS);
 const BARE = buildVolMap(CARD, null, READERS);
 const NOW = Date.parse("2026-08-24T22:00:00Z");
