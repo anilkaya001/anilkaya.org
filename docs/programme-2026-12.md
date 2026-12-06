@@ -149,6 +149,14 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | The full name is the profile's when it is properly cased; a name that arrives in capitals is recased by a stated rule (`titleName`). | The owner asked for full names, and the info route's are all capitals. A rule can be tested and gets most names right; where it is wrong the fix is a table entry. |
 | A name with no logo gets a two-letter monogram on a tint of its ticker, in the same reserved box. | A missing input is said, never faked and never a broken image; the box is reserved so nothing moves when a logo arrives. |
 | `FlowsUI.asset` is behind `FLOWS_ASSETS`, and with the switch off a page is byte for byte what it was. On main only the ticker's head uses it. | Every render suite serves pages from the page functions, so a helper added to every page would have moved every one of them. The other pages are being rebuilt by the design workflow, which places the mark as part of its own work (section D3 of its brief). |
+| The daily tide is a ledger the site keeps (`tide-daily`), a session added by the nightly; it is not read whole every night. | The feed dates each read, so a year is 252 calls. Kept as a ledger it is one call a night, and the year is filled once by a run on request. |
+| A day is the feed's last reading of that date, and a series that ends more than ten minutes before the close is not stored. | The feed's rows are a running net for the day: the stored rows of 2026-12-04 run from 07:30 to 16:10 New York time and accumulate. So the last reading is the day's figure, and an answer cut short would otherwise stand in the ledger for a year as if it were the day. |
+| The index is the Nasdaq-100 when the feed's daily bars for it cover nine held days in ten, and QQQ otherwise; one payload never mixes the two. | The owner asked for the NDX. Whether the bars route answers for an index symbol cannot be known without calling the feed, which a session never does; the fund tracks the index and the label says which one is held. |
+| How closely the two move is stated as a same-day association, two ways: the share of days on which both had the same sign (Wilson interval) and the rank correlation (Fisher interval at variance 1.06 / (n - 3)). The index's move is from that session's open to its close. | The tide accumulates over the session, so the move over the same hours is the like-for-like figure; the close-to-close move carries the overnight gap, which the tide cannot see, and is kept beside it as `followDay`. Premium is heavy-tailed, so ranks. Nothing is stated under twenty days. No word of it says the tide leads or predicts. |
+| The nightly's stage reads at most twelve sessions a night; the year is filled by `flows-tide-daily.yml` on request. | A first fill inside the nightly would add 260 calls to its call model and to the deepening baseline for one night's sake. Twelve a night still repairs a gap of two weeks unattended. |
+| The worst case of the nightly's stage records (every isolated stage failed, each with a full-length reason) is held under 8.5 KB, up from 8 KB. | The tide stage's record took it to 8,006 bytes. The line exists so the run record cannot grow without anyone deciding it; the run record is 12.5 KB in production against a 128 KiB door, so half a kilobyte more is a decision, not a risk. |
+| A session the feed answered three times without a usable day is given up; a read that failed is asked again every night. | An answer is evidence that the day is not there; a failure is not. Asking for all (`--all`) starts again. |
+| When tonight's index read fails or covers fewer days, the stored closes stand. | A ledger must not lose a year of closes to one bad night. The symbol stays the stored one, so the series is still one index. |
 
 ## 4. Open limits
 
@@ -197,6 +205,13 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - One flake is not explained: a click on a dot of the Moves field that selected nothing, once, in CI. The suite now reports what it saw and retries once.
 - `--medians` reads a median of the samples it is given; three runs are three samples, and the five new parts have one each.
 - Each shard still spends about 45 s before its first suite, 24 s of it installing fonts and one sound library with apt for Chromium. Nothing here shortens that.
+- Whether the feed's daily bars answer for the Nasdaq-100 itself is known only after the tide ledger's first fill; the payload names the index it holds.
+- The same-direction share and the rank correlation treat sessions as independent. A run of days driven by one event counts as several, so both intervals are somewhat too narrow.
+- The tide is the feed's own net premium measure, built by a formula it does not publish; the ledger carries it as given and claims nothing about who traded.
+- The dry run's ledger is a synthetic series built to move with its synthetic index; its 90% is a property of the fixture.
+- No page draws the ledger yet, and today's bar while the market is open is not in it.
+- The Price response tab on a name's page (owner only, release 2.1.0) has drawn without its stylesheet since it shipped: nothing loads `flows-ticker-response.css`. Found on 2026-12-06 while capturing the tab; the fix is the next small release.
+- The NVDA volatility map the owner asked for on 2026-11-22 was lost in the restart of 2026-11-23 and is not rebuilt. The Surface and terrain tab and the Price response tab are not it.
 
 ### Site speed, release 2.11.1 against release 2.11.0
 
@@ -239,6 +254,10 @@ node -e 'import("./shared/flows-vendor-ops.js").then((V)=>{const y=require("fs")
 ```
 
 The headlines: `node run.mjs --only flows-news,flows-home-news-render,flows-payload-shape,flows-live,flows-ready,flows-ask,pipeline --timeout-scale=3` from `tests/`.
+
+Names and logos: `node scripts/flows-identity.mjs --dry-run` from the root, and `node run.mjs --only flows-identity,server-identity,flows-asset-render --timeout-scale=3` from `tests/`.
+
+The daily tide: `node scripts/flows-tide-daily.mjs --dry-run` from the root, and `node run.mjs --only flows-tide-daily,pipeline,server-router,route-matrix,flows-reads --timeout-scale=3` from `tests/`. The reference is regenerated with `python3 tests/gen-tide-fixtures.py` in an environment that has numpy and scipy.
 
 The shard packing, the parts rule and the median refresh are the fourth line (`run` is the runner's contract). To refresh the medians from a green run: download each shard job's log into a directory (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs > dir/shard-<n>.log`), then `node run.mjs --medians dir` and `node run.mjs --repin` from `tests/`.
 
