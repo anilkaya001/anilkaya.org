@@ -898,7 +898,7 @@ var FlowsResearchModel = (() => {
       asOf: new Date(cutoff).toISOString(),
       asOfLabel: timeFormat.format(cutoff) + " TRT",
       capturedAt: new Date(capturedAt).toISOString(),
-      sessionLabel: dateFormat.format(cutoff) + " · Ankara time",
+      sessionLabel: dateFormat.format(cutoff) + " · TRT",
       captureMode: input.captureMode,
       priceBasis: input.priceBasis === "spot-marks" ? "spot-marks" : "completed-bars",
       seriesLabel: input.priceBasis === "spot-marks" ? "Underlying spot marks" : "Completed price bars",

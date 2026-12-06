@@ -17,14 +17,23 @@
   const drawLine = (svg, x1, x2, y1, y2, cls) => s("line", { x1, x2, y1, y2, class: cls }, svg);
   const drawText = (svg, text, x, y, align) => s("text", { x, y, "text-anchor": align || "start", text }, svg);
   const path = (items, x, y) => items.map((item, index) => (index ? "L" : "M") + UI.chart.fx1(x(item, index)) + " " + UI.chart.fx1(y(item, index))).join(" ");
+  const LABEL_PX = 6.6, LEFT_MIN = 46, LEFT_PAD = 12;
+  const holder = document.querySelector('i[data-defer="response"][data-css]');
+  const href = holder ? holder.getAttribute("data-css") : null;
+  const styled = new Promise((done) => {
+    if (!href) { done(false); return; }
+    if (document.querySelector('link[rel="stylesheet"][href="' + href + '"]')) { done(true); return; }
+    document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href, onload: () => done(true), onerror: () => done(false) }));
+  });
 
   function chart(svg, width, history, result, index, shown) {
     const rows = result.rows, zones = result.zones;
-    const height = 284, left = 46, right = width - 12, top = 23, bottom = height - 27;
-    const split = rows.length ? left + (right - left) * (width < 480 ? .54 : .64) : right;
     const values = history.map((bar) => bar.price).concat(rows.map((row) => row.price), zones.flatMap((z) => [z.low, z.high]));
     const lower = Math.min(...values), upper = Math.max(...values), pad = Math.max((upper - lower) * .06, lower * .0008);
     const lo = lower - pad, hi = upper + pad;
+    const widest = Math.max(F.px(lo, 2).length, F.px(hi, 2).length);
+    const height = 284, left = Math.max(LEFT_MIN, Math.ceil(LEFT_PAD + widest * LABEL_PX)), right = width - 12, top = 23, bottom = height - 27;
+    const split = rows.length ? left + (right - left) * (width < 480 ? .54 : .64) : right;
     const y = (p) => top + (hi - p) / (hi - lo) * (bottom - top);
     const clocks = history.map((bar) => Date.parse(bar.timestamp)), first = clocks[0], span = clocks[clocks.length - 1] - first;
     const historyX = (_, i) => left + (split - left) * (span > 0 ? (clocks[i] - first) / span : i / (history.length - 1));
@@ -97,7 +106,19 @@
     const method = h("details", { class: "ft-r-method" }, h("summary", null, "Model and assumptions"), h("p", null,
       "The model reprices the same option inventory after an up or down shock. Ratios compare modeled price movement and volatility with a baseline at each starting price. Dealer inventory and impact are assumptions. A zone requires a material change supported across scenarios."));
     const stage = h("div", { class: "ft-r-stage", hidden: true }, h("div", { class: "ft-r-grid-wrap" }, plot, detail), evidence, method);
-    host.replaceChildren(h("div", { class: "ft-r-source-row" }, source, h("div", { class: "ft-r-tools" }, file, choose, save)), status, controls, empty, stage);
+    let live = true, shown0 = false;
+    host.setAttribute("aria-busy", "true");
+    styled.then((ok) => {
+      if (!live) return;
+      host.removeAttribute("aria-busy");
+      if (!ok) {
+        host.replaceChildren(h("p", { class: "ft-r-unstyled", role: "status" }, "The response workspace could not load its styles. Reload the page to try again."));
+        return;
+      }
+      host.replaceChildren(h("div", { class: "ft-r-source-row" }, source, h("div", { class: "ft-r-tools" }, file, choose, save)), status, controls, empty, stage);
+      shown0 = true;
+      repaint();
+    });
 
     function say(text, error = false) {
       status.hidden = !text;
@@ -106,7 +127,7 @@
     }
 
     function repaint() {
-      if (!model || !result || host.hidden || plot.clientWidth < 1) return;
+      if (!shown0 || !model || !result || host.hidden || plot.clientWidth < 1) return;
       drawing = chart(svg, Math.max(270, Math.floor(plot.clientWidth)), model.history, result, selected, shown);
     }
 
@@ -197,7 +218,7 @@
         options(liquidity, next.meta.liquidity, (n) => SHOCK[n] || n, "normal");
         options(inventory, next.meta.inventory, (n) => SHOCK[n] || n, "ensemble");
         const at = new Date(next.meta.asOf);
-        source.textContent = [next.meta.source, MODES[next.meta.captureMode], Number.isFinite(+at) ? CLOCK.format(at) + " Ankara time" : null].filter(Boolean).join(" · ");
+        source.textContent = [next.meta.source, MODES[next.meta.captureMode], Number.isFinite(+at) ? CLOCK.format(at) + " TRT" : null].filter(Boolean).join(" · ");
         controls.hidden = !next.meta.modelReady;
         choose.textContent = "Replace snapshot";
         evaluate();
@@ -226,7 +247,7 @@
       resize = new ResizeObserver(repaint);
       resize.observe(plot);
     }
-    return Object.freeze({ repaint, destroy() { revision++; clearTimeout(timer); resize?.disconnect(); host.replaceChildren(); } });
+    return Object.freeze({ repaint, destroy() { live = false; revision++; clearTimeout(timer); resize?.disconnect(); host.removeAttribute("aria-busy"); host.replaceChildren(); } });
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { tickerResponse: Object.freeze({ mount }) }));
