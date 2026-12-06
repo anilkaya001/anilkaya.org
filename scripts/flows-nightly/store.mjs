@@ -475,7 +475,7 @@ function refuseLeak(key, body) {
 }
 
 export const WRITE_BATCH = Object.freeze({
-  switchEnv: "FLOWS_WRITE_BATCH", items: 40, bytes: 1400 * 1024, keyRe: /^(?:card|card-x|hist|oracle):[A-Z][A-Z0-9.-]{0,9}$/,
+  switchEnv: "FLOWS_WRITE_BATCH", items: 40, bytes: 1400 * 1024, keyRe: /^(?:card|card-x|hist|oracle|quotes):[A-Z][A-Z0-9.-]{0,9}$/,
 });
 
 export const writeBatchStats = { batches: 0, keys: 0, fellBack: 0, off: null };

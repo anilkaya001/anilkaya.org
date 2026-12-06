@@ -1,0 +1,51 @@
+name: flows-preclose
+
+on:
+  schedule:
+    - cron: "20 15 * * 1-5"
+    - cron: "20 17 * * 1-5"
+    - cron: "20 18 * * 1-5"
+    - cron: "20 19 * * 1-5"
+    - cron: "20 20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run against synthetic fixtures without reading the feed or publishing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flows-preclose
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 190
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+
+      - name: Verify the reader runs against fixtures
+        run: node scripts/flows-preclose.mjs --dry-run
+
+      - name: Read the quotes before the close
+        if: github.event_name != 'workflow_dispatch' || inputs.dry_run != true
+        env:
+          UW_API_KEY: ${{ secrets.UW_API_KEY }}
+          FLOWS_INGEST_TOKEN: ${{ secrets.FLOWS_INGEST_TOKEN }}
+          FLOWS_INGEST_URL: ${{ secrets.FLOWS_INGEST_URL }}
+          FLOWS_WRITE_BATCH: ${{ vars.FLOWS_WRITE_BATCH }}
+          FLOWS_UW_TIMEOUT_MS: "15000"
+          FLOWS_UW_PLAN: advanced
+        run: node scripts/flows-preclose.mjs

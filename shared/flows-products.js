@@ -103,6 +103,7 @@ const NAMES = [
 
 const UNLISTED_NAMES = [
   named("oracle", { population: "carded", capBytes: 6 * 1024, required: ["v", "ticker", "sessionDate", "generatedAt", "state", "calls"] }),
+  named("quotes", { population: "universe", cadence: "session", capBytes: 96 * 1024, targetByMin: null, dueByMin: null, required: ["v", "ticker", "sessionDate", "generatedAt", "px", "q"] }),
 ];
 
 const live = Object.entries(LIVE_KEYS).map(([key, spec]) => product(key, "live", {

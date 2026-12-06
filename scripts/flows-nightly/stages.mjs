@@ -37,6 +37,7 @@ export const STAGES = Object.freeze([
   stage("sector-news", ISOLATION.fatal, ["political"], ["sector:premium", "news"]),
   stage("congress", ISOLATION.fatal, ["sector-news"]),
   stage("vol-leg", ISOLATION.isolated, ["congress"]),
+  stage("preclose", ISOLATION.isolated, ["chains"]),
   stage("cards", ISOLATION.fatal, ["vol-leg"], ["card:*"]),
   stage("ideas", ISOLATION.isolated, ["cards"], ["ideas", "ideas:*"]),
   stage("calibration", ISOLATION.isolated, ["ideas"], ["calib", "ideas-out:*"]),

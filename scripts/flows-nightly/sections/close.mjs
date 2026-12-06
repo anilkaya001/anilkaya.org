@@ -1,5 +1,6 @@
 import { num } from "../../../shared/flows-features.js";
 import { neuronCoverage } from "../../../shared/flows-neuron-coverage.js";
+import { emptyTally, precloseSummary } from "../../../shared/flows-preclose.js";
 import { NDX_100, NDX_AS_OF } from "../../../shared/flows-universe.js";
 import { FOCUS_FUNDS } from "../../../shared/flows-focus.js";
 import { INDEX_TICKERS } from "../../flows-legs/universe.mjs";
@@ -200,6 +201,12 @@ export async function runClose(ctx) {
     volauditSummary = { ...volAuditRun.summary, ...volAuditStanding(state, priorVol) };
   }
 
+  const early = ctx.preclose || null;
+  const precloseBlock = early ? precloseSummary({
+    mode: early.mode, sessionDate, names: { ...early.names, failed: early.failed || 0 },
+    post: early.tally ? early.tally.post : emptyTally(), pre: early.tally ? early.tally.pre : emptyTally(),
+  }) : null;
+
   let metaBody = null;
   try {
     metaBody = {
@@ -212,6 +219,7 @@ export async function runClose(ctx) {
       ...(extrasSummary ? { extras: extrasSummary } : {}),
       ...(macroNight ? { macro: macroNight } : {}),
       ...(volauditSummary ? { volaudit: volauditSummary } : {}),
+      ...(precloseBlock ? { preclose: precloseBlock } : {}),
       ...(deepen && deepen.plan ? { deepen: {
         mode: deepen.mode, chosen: deepen.plan.n, built: rotationCards ? rotationCards.built : 0,
         failed: rotationCards ? rotationCards.failed : 0, carried: carriedDeep.size, never: deepen.plan.never ?? 0,

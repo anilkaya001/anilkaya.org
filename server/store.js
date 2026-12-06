@@ -8,7 +8,7 @@ export const DATED_ARCHIVE_KEY_RE = /^(board:(long|short)|scores):\d{4}-\d{2}-\d
 export const INGEST_VIEW_KEY_RE = /^board:(long|short|watch)$|^board:(long|short):\d{4}-\d{2}-\d{2}$|^scores:\d{4}-\d{2}-\d{2}$|^scoretrack$|^calib$|^dispersion$|^relations$|^voldesk$|^voldesk-stance$|^deepen$|^reports$|^oracle-top$|^oracle-norm$|^flowlab-roots$|^flowlab-venues$|^flowlab-screen$|^flowlab-groups$|^flowlab-corr$|^ff-metrics$|^ff-carry$|^ff-calibration$|^eventrisk$|^er-sectors$|^flowalerts$|^pulse$|^political$|^positioning$|^record$|^movers$|^market$|^unusual$|^events$|^macro$|^pm$|^sector:trix$|^sector:premium$|^news$|^brief$|^meta$|^universe$|^regime$|^ideas$|^ideas(-out)?:\d{4}-\d{2}-\d{2}(:r\d+)?$|^focus$|^roster$/;
 
 export const INGEST_META_KEYS_MAX = 96;
-export const INGEST_LIST_KINDS = Object.freeze(["card", "card-x", "hist", "oracle"]);
+export const INGEST_LIST_KINDS = Object.freeze(["card", "card-x", "hist", "oracle", "quotes"]);
 export const INGEST_LIST_MAX = 2000;
 
 const INGEST_META_SQL =
@@ -79,7 +79,7 @@ const chunks = (list, size) => {
 };
 
 export function ingestKeyParts(key) {
-  const tickerKey = /^(card|card-x|hist|oracle):/.exec(key);
+  const tickerKey = /^(card|card-x|hist|oracle|quotes):/.exec(key);
   const card = tickerKey ? key.slice(tickerKey[0].length) : null;
   return { tickerKey, valid: card !== null ? TICKER_RE.test(card) : INGEST_VIEW_KEY_RE.test(key) };
 }
