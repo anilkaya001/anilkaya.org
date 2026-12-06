@@ -111,6 +111,8 @@ const routes = (rows) => {
 };
 const PATHS = ["/flows/login/", ...FLOWS_PAGE_SLUGS.map((s) => "/flows/" + (s ? s + "/" : "")), ...FLOWS_PUBLIC_SLUGS.map((s) => "/flows/" + s + "/")];
 
+const FIN = /\n  <i hidden data-defer="fin" data-src="[^"]+" data-css="[^"]+" id="ftFin"><\/i>/;
+
 async function routeFailures(rows) {
   const call = routes(rows);
   const fails = [];
@@ -129,7 +131,9 @@ async function routeFailures(rows) {
         if ((all !== base) !== listed) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${listed ? "left a listed page in the current design" : "changed a page that is not listed"}`);
         const bento = all.includes(" data-bento");
         if ((key === "overview" && all !== base) !== bento) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${bento ? "served the bento where Home is not" : "served Home without the bento"}`);
-        if (bento ? frame(undo(all)) !== frame(base) || all.includes('id="hmAlerts"') || all.includes('id="ccVerdict"') : undo(all) !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin and, on Home, the stage and its title`);
+        const fin = FIN.test(all);
+        if ((key === "ticker" && all !== base) !== fin) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${fin ? "declared the financials group off a name's page" : "served a name's page without its financials group"}`);
+        if (bento ? frame(undo(all)) !== frame(base) || all.includes('id="hmAlerts"') || all.includes('id="ccVerdict"') : undo(all).replace(FIN, "") !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage and its title and, on a name's page, the financials group`);
         if (listed && all.includes('id="fxSide"') !== PIN.test(all)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${PIN.test(all) ? "pinned a page with no rail" : "left a rail without its pin"}`);
         const mine = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "owner" });
         const signedInOwner = user === "anilkaya" && !base.includes('<main class="flows-auth"') && !base.includes('<main class="fx-doc"');
@@ -143,13 +147,14 @@ async function routeFailures(rows) {
 }
 
 {
-  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and the design links, the pin in the rail's head and, on Home, the stage and its title; owner reaches a signed-in owner alone, and never the public pages, which read no session");
+  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and the design links, the pin in the rail's head, on Home the stage and its title and, on a name's page, the declaration of its financials group; owner reaches a signed-in owner alone, and never the public pages, which read no session");
   const wrongRoute = [
     ["the shipped value 1 turns the design on", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "1" || mode === "2" || (mode === "owner" && owner === true);']]],
     ["owner opens the design to members", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "2" || mode === "owner";']]],
     ["an unset switch is read as owner, like the page gates", [['const mode = String((env && env.FLOWS_DESIGN) || "").trim().toLowerCase();', 'const mode = String((env && env.FLOWS_DESIGN) || "owner").trim().toLowerCase();']]],
     ["the sign-in page ignores the switch", [["handler: ({ env }) => html(dressed(FLOWS_PAGES.loginPage(), env, false)),", "handler: () => html(FLOWS_PAGES.loginPage()),"]]],
-    ["Home keeps the current stage under the switch", [["design: designOn(env, owner) })", "design: false })"]]],
+    ["Home keeps the current stage under the switch", [["net: homeNet(env, owner), design: designOn(env, owner) })", "net: homeNet(env, owner), design: false })"]]],
+    ["a name's page served without its financials group under the switch", [["research: researchOn(env, owner), design: designOn(env, owner) })", "research: researchOn(env, owner), design: false })"]]],
     ["the rail's pin is never served", [["return html(railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie));", "return html(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner));"]]],
     ["a signed-out visitor gets the new sign-in page under owner", [["if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, false));", "if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, true));"]]],
   ];
@@ -676,7 +681,7 @@ try {
       ["a squeezed track left on the arc of its unsqueezed corner box", paths((t) => edit(t, /(\.mk-track \.mk-bar) \{ border-radius: \d*\.?\d+px;/, (m, sel) => `${sel} { border-radius: ${n4(9 * SCALE * UNIT.hug)}px;`)), null, /tier 2: i\.mk-bar[^:]*: LEFT ON ITS HUGGING ARC AND/, market, "Sectors"],
     ];
     for (const [title, patch, css, want, where = board, tab = null] of wrongCurve) {
-      const html = css ? planted(shelled(where), css) : shelled(where);
+      const html = PAGES.railShell(css ? planted(shelled(where), css) : shelled(where), "fn_rail=pin");
       const handle = await open(browser, where, VIEWPORTS[0], html, patch);
       try {
         if (tab) {
@@ -694,7 +699,7 @@ try {
       ["the ring fallback dropped: a control that is not clipped loses the offset its own rule gave it", paths((t) => swap(t, "outline-offset: var(--g2-f, var(--g2-o)) !important;", "outline-offset: var(--g2-f) !important;")), /NOT CLIPPED AND ITS FOCUS RING MOVED/, VIEWPORTS[0]],
       ["a clipped control left with its ring outside the clip", paths((t) => swap(t, "--g2-f: -2px;", "--g2-unused-f: 0;")), /CLIPPED TO THE PATH AND ITS FOCUS RING SITS OUTSIDE IT/, VIEWPORTS[2]],
     ]) {
-      const handle = await open(browser, board, size, shelled(board), patch);
+      const handle = await open(browser, board, size, PAGES.railShell(shelled(board), "fn_rail=pin"), patch);
       try {
         await handle.page.keyboard.press("Tab");
         const rings = await ringsOf(handle.page);
