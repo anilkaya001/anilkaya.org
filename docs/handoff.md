@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-05, with release 2.10.1.
+Last written: 2026-12-06, with release 2.10.2.
 
 ## The owner's direction, 2026-12-05
 
@@ -22,7 +22,8 @@ These replace anything older that disagrees with them.
 
 | Release | What a reader gets |
 |---|---|
-| 2.10.1 | Nothing new to see by itself: a dispatch-only workflow, `flows-rebuild.yml`, recomputes the `relations` payload from the cards already stored, with no read of the feed, so the Relations tab and each name's Moves with block need not wait for a nightly. |
+| 2.10.2 | Less to read. The Session scene's three-line legend is one line, with the full method beside the tables; the Floor's legend names the measure and nothing else; the Moves page loses its two chips and the four sentences its foot repeated from the information dialog; the Move lab's closing paragraph is one sentence. The Moves detail draws a name's last 21 closes from the card's daily bars; it had read them from score history, which a name that was never on a board does not have, so most names said the card held no closes. |
+| 2.10.1 | Nothing new to see by itself: a dispatch-only workflow, `flows-rebuild.yml`, recomputes the `relations` payload from the cards already stored, with no read of the feed, so the Relations tab and each name's Moves with block need not wait for a nightly. It was dispatched at 23:22 UTC on 2026-12-05 and wrote the payload: 641 names, 52 groups. |
 | 2.10.0 | The Relations tab works. It opens on Daily moves: groups of names whose daily moves track each other once the market's own move is taken out, each with its members, its mean correlation and its sector, beside the strongest pairs and the strongest pairs across sectors. Each name's page says, in its Move lab, what the name moves with, its beta, the share of its moves the market explains and its group. The figures are the nightly's new `relations` payload; until the first nightly that carries it has run, the tab and the block say that the nightly writes this after the close. The three flow layers are still there as `Flow: active`, `Flow: lean` and `Flow: beyond`. |
 | 2.9.1 | Nothing new to see. The nightly writes each name's detail payload once, at the end of the run, where it wrote it twice with the first copy incomplete; an Oracle row is removed with the name's card; the brief is held to a byte budget. Its first run is the nightly of Monday 2026-12-07. |
 | 2.9.0 | Two pages fewer. The Unusual page and the Glossary are gone from the navigation, the footer, the sign-in page and About; `/flows/unusual/` answers with a 308 to Home, where the flow network and the flagged list are, and `/flows/glossary/` with a 308 to About. Each term keeps its definition on the information button that used it. |
@@ -46,8 +47,21 @@ Each line is its own pull request and its own release, so something reaches prod
 | 5 | The feed in full: every operation in the specification held against what the nightly and the live passes read, a deep record for every name every night, the unused categories. | Audit not started. |
 | 6 | Relations on production data. | Shipped as release 2.10.0: the nightly `relations` payload, `GET /api/flows/relations`, the Daily moves layer of the Market page's Relations tab and the Moves with block on each name's page. Not built: the pairwise values inside a group (a matrix view needs them in the payload), and an order of the ring's nodes that crosses fewer chords. |
 | 7 | Site speed: the performance lab registered, every page measured, the top costs removed. | Lab built on `claude/wip/perf`. |
-| 8 | Copy: less text and fewer warnings on every page. | Not started. |
+| 8 | Copy: less text and fewer warnings on every page. | Step one is release 2.10.2 (Market's Session and Floor, Moves, the Move lab, the Relations notes). Left, by the word count of each page rendered from production data: the ticker (the chart's two legend rows, the reading's footnote), the Market hero's disclosures, the headlines note behind Home's All, Political, and the boards' column notes. |
 | 9 | The analyst's review: use every page, grade it, refine, repeat. | After 1 to 8. |
+
+## What the review of the live pages found, 2026-12-05
+
+Every page was rendered from a local replica of the production store and read as an analyst would. Fixed in 2.10.2: the Moves detail's 21-session line. Open:
+
+| Page | Finding |
+|---|---|
+| Home | The Headlines tile leads with wire items that name no ticker: 31 of the 60 stored rows are neither flagged major nor tagged with a ticker. Ranking them last touches three suites that hold a new headline to the top of the card, so it is its own change; the cleaner cure is in the nightly's own keep rule. |
+| Home | A Reporting row cuts its distance short ("next sessi…") at the widest fit. |
+| Market, Floor | The scene leaves the top two fifths of its stage empty; the camera can sit closer. |
+| Market, Relations | A group is named by its two most central names; a reader would know it faster by its two largest. The payload carries no market cap. |
+| Ticker | The reading's stated last price and the header's can be from different reads; check on production that both carry their own time. |
+| Moves | Conviction and Latest flow are a dash for a name that was never scored; the reason is not printed beside the dash. Row 4 (c) gives every name a score. |
 
 ## In flight
 
