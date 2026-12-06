@@ -5,7 +5,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { liveEntry, phaseView } from "../../shared/flows-live-worker.js";
 import { phaseAt, expectedNightlySession, freshHeaders } from "../../shared/flows-freshness.js";
-import { fulfilFf } from "./ff-u-world.mjs";
 import { realisticWorld, respondWith } from "./sfc-render-world.mjs";
 import { payloadFor as voldeskPayload } from "./voldesk-world.mjs";
 
@@ -129,11 +128,6 @@ export const SPECS = [
   { id: "flowlab", fn: "flowlabPage", url: "/flows/flowlab/" },
   { id: "macro", fn: "macroPage", url: "/flows/macro/" },
   { id: "status", fn: "statusPage", url: "/flows/status/" },
-  { id: "fire", fn: "firePage", args: { shadow: true }, url: "/flows/fire/" },
-  { id: "inbox", fn: "inboxPage", args: { shadow: true }, url: "/flows/inbox/" },
-  { id: "digest", fn: "digestPage", args: { shadow: true }, url: "/flows/digest/" },
-  { id: "wires", fn: "wiresPage", args: { shadow: true }, url: "/flows/wires/" },
-  { id: "pending", fn: "ffPendingPage", args: { page: "wires", shadow: true }, url: "/flows/wires/" },
 ];
 
 
@@ -153,7 +147,6 @@ export async function mount(page, html, url, patch = null, api = null) {
       return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
     }
     if (u.pathname.startsWith("/api/rt/")) return route.fulfill({ status: 404, contentType: "application/json", body: '{"error":{"code":"rt_off"}}' });
-    if (u.pathname.startsWith("/api/ff/")) return fulfilFf(route, NOW);
     if (u.pathname.startsWith("/api/flows/")) {
       const r = u.pathname.slice("/api/flows/".length);
       asked.push(r);

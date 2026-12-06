@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { cronJob } from "../../shared/flows-live-worker.js";
-import { FF_PLANNED } from "./d1-budget-ff.mjs";
 
 export const CAPS = Object.freeze({ written: 100000, read: 5000000 });
 
@@ -125,7 +124,6 @@ export const PLANNED = Object.freeze([
   Object.freeze({ id: "positioning.view", row: "WP4", written: 0, read: 300, source: "WP4 section 13: the Positioning page reads one stored key (one row) a load, a drill reads one card-x row, and an owner opens the page about 300 times a day at most; the nightly adds one payload key to the posts already counted and card-x writes are unchanged in number" }),
   Object.freeze({ id: "lab.active-at", row: "P1-71", written: 0, read: 3, source: "PLAN.final.md 5.3: at most 3 rows after the scans are removed" }),
   Object.freeze({ id: "voldesk.view", row: "WP3", written: 4, read: 800, source: "docs/packages/WP3-volatility-structure.md: two nightly posts (voldesk and voldesk-stance) each add one manifest row through the door trigger; the route reads one primary-key row, 12 members a day opening the tab about 40 times, and the nightly reads the two prior payloads and up to 250 prior card-x rows by primary key" }),
-  Object.freeze({ id: "ff.mount", row: "FF lane G", written: 6, read: 139, source: "docs/ff/contract.md section 2 and DEPLOY.md 10.7: the nightly's ff stage posts ff-metrics, ff-calibration and ff-carry, each adding one manifest row through the door trigger (written 3 x 2) and, in warn mode, reading two rows for its tuple (6); the run request reads the ff-metrics metadata row before it claims the night (1); a housekeeping firing that finds no finished run for the last closed session reads that metadata row before it retries (1 row, on every one of 48 firings in the worst case of a night that never ran: 48); the hook behind a landed live:alerts write reads that one live row on each of the 84 Tier 2 passes (84); the first-use probe of the ff_ tables reads no row; the two run rows a steady firing reads are ff.housekeeping's" }),
   Object.freeze({ id: "eventrisk.nightly", row: "WP6", written: 4, read: 4, source: "docs/packages/WP6-event-risk.md 7.5: the eventrisk key nightly and the weekly er-sectors key, each adding one manifest row through the door trigger, and the two prior reads the stage makes through the ingest read path" }),
   Object.freeze({ id: "eventrisk.view", row: "WP6", written: 0, read: 600, source: "docs/packages/WP6-event-risk.md 7.1: owner reads of one row each (plain, sectors and one name's card-x), a few hundred a day at worst; the quote form reads no row" }),
   Object.freeze({ id: "preclose.quotes", row: "DIR-2026-12-05-7", written: 2000, read: 6000, source: "shared/flows-preclose.js: one quotes row a universe name a session, each post adding one manifest row through the door trigger (1,000 names x 2 written) and, in warn mode, reading two rows for its tuple (2,000); the reader lists the kind once and the nightly lists it once and reads each key of the session by primary key (1,000 + 1,000 + 1,000), and a second start lists it again (1,000)" }),
@@ -137,11 +135,9 @@ export const AI_CAP_WORST_WRITES = 5000;
 export const MEASURED_CEILINGS = Object.freeze({ nightlyPostWritten: 1, rosterRead: 190 });
 
 export const D1_USERS = Object.freeze({
-  "worker.js": ["engines", "members.pages", "nightly.ingest", "tier2.ingest", "ops.views", "ai.counters", "ff.mount"],
+  "worker.js": ["engines", "members.pages", "nightly.ingest", "tier2.ingest", "ops.views", "ai.counters"],
   "server/ai.js": ["ai.counters"],
   "server/flows-live-tier2.js": ["tier2.ingest", "tier2.native-clock"],
-  "server/ff-eval.js": ["ff.nightly", "ff.live", "ff.housekeeping"],
-  "server/ff-store.js": ["ff"],
   "server/member-store.js": ["member.state"],
   "server/ops.js": ["ops.views"],
   "server/schema.js": ["engines"],
@@ -179,7 +175,7 @@ export function ledger(counts, measured = MEASURED_CEILINGS) {
       read: NIGHTLY.readRows + UPSERT_READS_PER_WRITE * posts },
     { id: "rail.roster", kind: "reader", written: 0, read: railLoads() * measured.rosterRead },
     { id: "members.pages", kind: "reader", written: 0, read: MEMBERS.count * MEMBERS.readRowsPerMemberDay },
-    ...[...PLANNED, ...FF_PLANNED].map((x) => ({ id: x.id, kind: "planned", written: x.written, read: x.read })),
+    ...PLANNED.map((x) => ({ id: x.id, kind: "planned", written: x.written, read: x.read })),
   ];
   return rows;
 }

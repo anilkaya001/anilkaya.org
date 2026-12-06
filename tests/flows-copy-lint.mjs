@@ -181,7 +181,7 @@ const serverFiles = [...walk("shared", [".js"]), ...walk("server", [".js"]), ...
       if (m) seen.push(`${name}: ${visible(html).slice(Math.max(0, m.index - 50), m.index + 50).replace(/\s+/g, " ")}`);
     }
   }
-  for (const need of ["positioningPage", "macroPage", "firePage", "inboxPage", "flowlabPage", "politicalPage", "statusPage", "eventsPage", "notFoundPage"]) ok(typeof (pages.FLOWS_PAGES[need] || pages[need]) === "function", `the lint renders ${need}`);
+  for (const need of ["positioningPage", "macroPage", "flowlabPage", "politicalPage", "statusPage", "eventsPage", "notFoundPage"]) ok(typeof (pages.FLOWS_PAGES[need] || pages[need]) === "function", `the lint renders ${need}`);
   ok(rendered >= 40, `every page function renders, as a member and as an owner with every optional module on (${rendered} renders)`);
   eq(seen.join("\n"), "", "NO RENDERED PAGE NAMES THE DATA SOURCE BY ITS TRADE OR ITS COMPANY: text, titles, labels and placeholders say the feed");
   const venWord = ["ven", "dor"].join("");

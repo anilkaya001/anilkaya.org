@@ -48,11 +48,6 @@ const ASK_RULE = { bytes: 215, why: "lane 4 audit: the ticker printed its alert 
 const DESK_FORWARD = { bytes: 9900, gzip: 3350, why: "Premium Desk decisions 1 and 2: flows-desk.js reads the server's forward records and cut (bandOf and winHalf, the delta and Win % bands, the forward sentences, the cut note: 6.5 KB raw, 1.9 KB gzip) and the browser bundle gains carryOf, deltaBand, lineCompare, winRange and outsideRange with the card's forward-aware frame (2.5 KB raw, 1.1 KB gzip), measured against 8b47e40, plus the 1 KiB of headroom the floor requires; the early-exercise correction then added the slope t-statistic, the ramp and the flag to the bundle and one forward sentence to flows-desk.js, 150 B of gzip over the first measure, and the visible note on how the short-call list was cut (one status line, 0.7 KB raw, 0.2 KB gzip, so the phone keeps its first line in view); the short-call chunk is deferred and adds nothing to the eager JavaScript" };
 const STRATEGY_BUNDLE = { gzip: 250, why: "Premium Desk decisions 1 and 2: the strategy page loads the same flows-quant.bundle.js as the desk, which gained carryOf, deltaBand, lineCompare, winRange and outsideRange (+2.5 KB raw, +1.1 KB gzip); raw JavaScript stayed inside its ceiling and only the gzip ceiling had less than 1.1 KB of room, measured against 8b47e40; the early-exercise correction (the slope t-statistic, the ramp, the flag) then added another 0.15 KB of gzip to the same bundle" };
 const DESK_CALLS = { bytes: 2500, why: "Premium Desk decisions 1 and 2: the deferred short-call chunk reads the server's cut and forward records (the lazy engine for cut rows, the bands in the Net delta and Win % cells, the neighbouring-quote range and its information line, the delta floor in the formula, the EV label and the band column of the export), 2.5 KB raw over 8b47e40; it adds nothing to the eager JavaScript" };
-const FF_FIRE_PAGE = { bytes: 73998, gzip: 21515, cssBytes: 15129, cssGzip: 3352, why: "Fire & Forget, the Fire page is a new route: lane U's kernel and client (flows-ff-kernel.js 5,567 B, flows-ff-client.js 5,755 B), lane D's composer, preview and controller (flows-ff-composer.js 38,638 B, flows-ff-preview.js 8,306 B, flows-ff-fire.js 15,732 B) and its two sheets (flows-ff-tokens.css 469 B, flows-ff-fire.css 14,660 B) are the whole cost of it above the shared kernel (flows-ui.js, flows-dock.js, base.css, flows.css); it defers nothing but the dock's Ask file. The Inbox, Digest and Wires pages are one page function that says they are not released and ships the kernel alone" };
-const FF_INBOX_PAGE = { bytes: 47100, gzip: 13700, cssBytes: 13100 + 9000 + 5600, cssGzip: 2950 + 900 + 700, why: "Fire & Forget, the Inbox page replaces its not-released placeholder: lane U's kernel and client (flows-ff-kernel.js 5,567 B, flows-ff-client.js 6,029 B), lane E's evidence reader and controller (flows-ff-evidence.js 4,577 B, flows-ff-inbox.js 30,444 B after the review fixes: reasons in words, the caption that drops whole segments, focus kept and moved, a late mark that leaves the open hit, the dialog note) and its two sheets (flows-ff-tokens.css 469 B, flows-ff-inbox.css 12,372 B) above the shared kernel; it defers nothing but the dock's Ask file" };
-const FF_DIGEST_PAGE = { bytes: 29233 + 2226 + 1024, gzip: 9143 + 512 + 512, cssBytes: 8985 + 512 + 12700 + 5600, cssGzip: 2199 + 256 + 1400 + 700, why: "Fire & Forget, the Digest page replaces its not-released placeholder: lane U's kernel and client (flows-ff-kernel.js 5,567 B, flows-ff-client.js 6,029 B), lane E's controller (flows-ff-digest.js 17,637 B) and two sheets (flows-ff-tokens.css 469 B, flows-ff-inbox.css 8,516 B), with 1 KiB of raw headroom for the Inbox and Wires pages that share the sheet; the review fixes add 2,226 B raw to the controller (19,863 B: Show all for the record and silent-wire lists, Retry for the record read, the shadow banner that names hits delivered before shadow)" };
-const FF_WIRES_PAGE = { bytes: 35500 + 1400, gzip: 10600 + 400, cssBytes: 20800 + 21800 + 2000, cssGzip: 4900 + 2800, sheet: 63000, why: "Fire & Forget, the Wires page replaces its not-released placeholder: lane U's kernel and client (flows-ff-kernel.js, flows-ff-client.js), lane E's controller (flows-ff-wires.js) and three sheets (flows-ff-tokens.css, flows-ff-fire.css for the shared panel and sheet classes, flows-ff-inbox.css) above the shared kernel; the Fire sheet that Adjust opens (flows-ff-composer.js, flows-ff-preview.js, flows-ff-fire.js) is the deferred group ff-sheet, and the page carries the Fire registry block the sheet reads" };
-const FF_KERNEL_BASE = { raw: 75.7, gzip: 24.1, css: 86.7, cssGzip: 18.7, why: "the shared kernel as measured when the Fire & Forget routes landed (flows-dock.js 4,914 B and flows-ui.js 74,680 B; base.css 10,813 B and flows.css 78,986 B), less what the loops below add for every route, plus 1.5 KiB of raw headroom so the routes sit above the 1 KiB floor" };
 const GLASS_BYTES_PLAIN = (GLASS_V3.bytes + GLASS_LENS.bytes + GLASS_SITE.bytes) / 1024;
 const COLD_GROUND = { bytes: 500, gzip: 150, why: "the cold ground of design 2 and the two edge-fade masks of its top bar are colour values, and the design sheet may hold none, so the three tokens sit in the token block of flows.css, which every Flows route links: 488 B raw and 141 B gzip on each page, measured against cf6b0b73" };
 const CURVE_GATE = { bytes: 3759, gzip: 1439, why: "the Fire & Forget gate on the ticker: the gate leaf rides in the read bundle (16,818 to 18,548 B raw, its five reason sentences among them), the glance marks, names and draws a withheld expiry and reads the opening expiry and the path clock from the leaf (91,322 to 92,893 B), and the ticker gates Two worlds, the Smile view and the flow path labels (274,844 to 275,302 B); 1,439 B gzip in all" };
@@ -86,11 +81,6 @@ const CEILING_KIB = {
   aboutPage: 5,
   notFoundPage: 5,
   statusPage: 80 + 1792 / 1024 + 24.5 + 9 + 442 / 1024 + STATUS_RAISE.bytes / 1024 + NN_KERNEL.bytes / 1024,
-  firePage: FF_KERNEL_BASE.raw + FF_FIRE_PAGE.bytes / 1024,
-  inboxPage: FF_KERNEL_BASE.raw + FF_INBOX_PAGE.bytes / 1024,
-  digestPage: FF_KERNEL_BASE.raw + FF_DIGEST_PAGE.bytes / 1024,
-  wiresPage: FF_KERNEL_BASE.raw + FF_WIRES_PAGE.bytes / 1024,
-  ffPendingPage: FF_KERNEL_BASE.raw,
 };
 
 const GZIP_KIB = {
@@ -118,11 +108,6 @@ const GZIP_KIB = {
   aboutPage: 3,
   notFoundPage: 3,
   statusPage: 27 + 9.5 + NN_KERNEL.gzip / 1024,
-  firePage: FF_KERNEL_BASE.gzip + FF_FIRE_PAGE.gzip / 1024,
-  inboxPage: FF_KERNEL_BASE.gzip + FF_INBOX_PAGE.gzip / 1024,
-  digestPage: FF_KERNEL_BASE.gzip + FF_DIGEST_PAGE.gzip / 1024,
-  wiresPage: FF_KERNEL_BASE.gzip + FF_WIRES_PAGE.gzip / 1024,
-  ffPendingPage: FF_KERNEL_BASE.gzip,
 };
 
 const CSS_KIB = {
@@ -150,11 +135,6 @@ const CSS_KIB = {
   aboutPage: 81 + 565 / 1024 + 1700 / 1024 + GLASS_BYTES + NN_FLOWS_CSS.bytes / 1024,
   notFoundPage: 81 + 565 / 1024 + 1700 / 1024 + GLASS_BYTES + NN_FLOWS_CSS.bytes / 1024,
   statusPage: 82 + 7.5 + 5.5 + 1700 / 1024 + GLASS_BYTES_PLAIN + NN_FLOWS_CSS.bytes / 1024,
-  firePage: FF_KERNEL_BASE.css + FF_FIRE_PAGE.cssBytes / 1024,
-  inboxPage: FF_KERNEL_BASE.css + FF_INBOX_PAGE.cssBytes / 1024,
-  digestPage: FF_KERNEL_BASE.css + FF_DIGEST_PAGE.cssBytes / 1024,
-  wiresPage: FF_KERNEL_BASE.css + FF_WIRES_PAGE.cssBytes / 1024,
-  ffPendingPage: FF_KERNEL_BASE.css,
 };
 
 const CSS_GZIP_KIB = {
@@ -182,11 +162,6 @@ const CSS_GZIP_KIB = {
   aboutPage: 18 + 64 / 1024 + 400 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024,
   notFoundPage: 18 + 64 / 1024 + 400 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024,
   statusPage: 18 + 4 + 400 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024,
-  firePage: FF_KERNEL_BASE.cssGzip + FF_FIRE_PAGE.cssGzip / 1024,
-  inboxPage: FF_KERNEL_BASE.cssGzip + FF_INBOX_PAGE.cssGzip / 1024,
-  digestPage: FF_KERNEL_BASE.cssGzip + FF_DIGEST_PAGE.cssGzip / 1024,
-  wiresPage: FF_KERNEL_BASE.cssGzip + FF_WIRES_PAGE.cssGzip / 1024,
-  ffPendingPage: FF_KERNEL_BASE.cssGzip,
 };
 
 const FORMAT_CORE = { od: "MATH-1", bytes: 1737, gzip: 543, why: "lane 2 math audit: flows-ui.js carries the one rounding rule of shared/flows-display-round.js (fixedHalfUp, formatFixed, formatScaled and the unit floors, 1,344 B), F.strike and F.etDay (228 B) and the guards that make an unreadable number throw or answer null instead of printing a zero (165 B), measured as 71,076 to 72,813 B raw and 22,524 to 23,067 B gzip, so every route that ships flows-ui.js grows by it; the browser imports nothing, so the copy is the price of one rounding rule that tests/math-format.mjs holds equal to the leaf" };
@@ -244,7 +219,7 @@ CSS_GZIP_KIB.tickerPage += MEMBER_TICKER_CSS.gzip / 1024;
 const RAIL_FIT = { bytes: 790, gzip: 141, why: "shell follow-ups: flows.css sizes the sidebar's rows to the height the rail has (a grid of 26 to 34 px rows per group, a :has floor per group size, tighter headings under 900 px and again under 800 px), 78,168 to 78,958 B raw; every Flows route links flows.css" };
 for (const name of Object.keys(CSS_KIB)) { CSS_KIB[name] += RAIL_FIT.bytes / 1024; CSS_GZIP_KIB[name] += RAIL_FIT.gzip / 1024; }
 const RAIL_TEN = { bytes: 262, gzip: 28, why: "Rotation: the Market group holds a tenth entry, so flows.css adds the ten-row height floor and tightens the group margins under 850 and 800 px tall so the rail still fits at 1440x820 and 1024x768 with no row under 26 px, 80,483 to 80,745 B raw; every Flows route links flows.css" };
-for (const name of ["eventsPage", "wiresPage"]) { CSS_KIB[name] += RAIL_TEN.bytes / 1024; CSS_GZIP_KIB[name] += RAIL_TEN.gzip / 1024; }
+for (const name of ["eventsPage"]) { CSS_KIB[name] += RAIL_TEN.bytes / 1024; CSS_GZIP_KIB[name] += RAIL_TEN.gzip / 1024; }
 const PULSE_BEAT = { bytes: 1535 + 380, gzip: 411 + 130, cssBytes: 783 + 240, cssGzip: 74 + 30, why: "the pulse: flows-ui.js beats the freshness pill and the Fire & Forget flame once only when a committed key's write stamp advances (the per-source stamps, the beat counter, the Pulse sentence in the pill's details and freshness.pulse), 75,300 to 76,835 B raw and 24,012 to 24,423 B gzip; flows.css replaces the timer-driven breathing with two one-shot beat animations on the flame, its halo and the pill and puts the flame out while the pill is stale or pending, 78,958 to 79,741 B raw and 15,732 to 15,806 B gzip" };
 for (const name of Object.keys(CEILING_KIB)) {
   if (NO_UI_ROUTES.has(name)) continue;
@@ -354,21 +329,14 @@ const judge = (row, bases = BASES) => {
   return faults;
 };
 
-const FF_FEED = { od: "WP6", bytes: 2194, gzip: 504, cssBytes: 2854, cssGzip: 438, deferredBytes: 10201, why: "WP6 Fire feed group: flows-ff-fire.js wires the Start panel's Flows or From the feed segment and asks for the er-fire group on first choice (15,732 to 17,926 B raw, 4,809 to 5,313 B gzip), and flows-ff-fire.css styles the segment, the feed rows and the account dialog (14,660 to 17,514 B raw, 3,110 to 3,548 B gzip); the rows themselves are the deferred flows-er-fire.js" };
-CEILING_KIB.firePage += FF_FEED.bytes / 1024;
-GZIP_KIB.firePage += FF_FEED.gzip / 1024;
-CSS_KIB.firePage += FF_FEED.cssBytes / 1024;
-CSS_GZIP_KIB.firePage += FF_FEED.cssGzip / 1024;
 
 const DEFERRED = {
   tickerPage: { groups: { surface: "/assets/js/flows-ticker-surface.js", movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", xcheck: "/assets/js/flows-ticker-xcheck.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"] } },
   unusualPage: { groups: { net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js", "flow-below": "/assets/js/flows-unusual-below.js" }, modules: ["uaTimelineCard", "uaNamesCard", "uaUrgencyCard", "uaFeedCard", "uaSurpriseCard"] },
   marketPage: { groups: { voldesk: "/assets/js/flows-voldesk.js", floor: "/assets/js/flows-market-floor.js", river: "/assets/js/flows-market-river.js", "market-below": "/assets/js/flows-market-below.js", net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js" }, modules: ["mkSectorsCard", "mkGroupsCard", "mkExpiryCard", "mkVolCard", "mkRadarCard", "mkAdvCard", "mkVolumeCard", "mkAgainstCard", "mkMoversCard", "mkOiCard", "mkDarkCard", "mkImpactCard", "mkInsidersCard", "mkSeasonCard"] },
   eventsPage: { groups: { er: "/assets/js/flows-er.js" } },
-  firePage: { groups: { "er-fire": "/assets/js/flows-er-fire.js" } },
   networkPage: { groups: { net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js" } },
   deskPage: { groups: { "desk-calls": "/assets/js/flows-desk-calls.js" } },
-  wiresPage: { groups: { "ff-sheet": ["/assets/js/flows-ff-composer.js", "/assets/js/flows-ff-preview.js", "/assets/js/flows-ff-fire.js"] } },
   macroPage: { groups: { "macro-charts": ["/assets/js/flows-macro-charts.js"] } },
   ledgerPage: { groups: { "ledger-live": ["/assets/js/flows-rt.js", "/assets/js/flows-ledger.bundle.js", "/assets/js/flows-sfc-live.js"] } },
   statusPage: { groups: { "status-panels": ["/assets/js/flows-chart.js", "/assets/js/flows-status-latency.js", "/assets/js/flows-status-capacity.js", "/assets/js/flows-status-coverage.js"] } },
@@ -394,9 +362,8 @@ const ORACLE_MARKUP_BYTES = 720;
 const NET_SETTLE = { bytes: 667, why: "the flow network waits up to 900 ms for sectors before its first draw, cancels that wait once it has drawn, and glides nodes only when a data arrival follows a complete draw, so a refresh no longer shows nodes sliding into place: flows-net.js 86,276 to 86,943 B raw" };
 const DEFERRED_KIB = {
   tickerPage: 80 + 7.3 + (38836 + 18916) / 1024 + 23400 / 1024 + 15800 / 1024 + NN_ORB.bytes / 1024 + NN_ASK.bytes / 1024 + NETWORK_GROUP.bytes / 1024, overviewPage: 120 + 82272 / 1024 + 24200 / 1024 + NN_ORB.bytes / 1024 + NN_ASK.bytes / 1024 + (260 + 848) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, sidePage: 80 + NN_ASK.bytes / 1024, watchPage: 80 + NN_ASK.bytes / 1024, deskPage: 120 + NN_ASK.bytes / 1024 + DESK_CALLS.bytes / 1024, strategyPage: 80 + NN_ASK.bytes / 1024, marketPage: 323 + LEAN_RULE.bytes / 1024 + NN_ASK.bytes / 1024 + (2240 + 627) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, networkPage: 210 + NN_ASK.bytes / 1024 + NET_SETTLE.bytes / 1024, nowPage: 80 + NN_ASK.bytes / 1024,
-  unusualPage: 196 + 960 / 1024 + NN_ASK.bytes / 1024 + (26400 + 745) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, eventsPage: 80 + NN_ASK.bytes / 1024 + 42, movesPage: 80 + NN_ASK.bytes / 1024, rotationPage: 80 + NN_ASK.bytes / 1024, flows2Page: 80 + NN_ASK.bytes / 1024, atlasPage: 80 + NN_ASK.bytes / 1024, ledgerPage: 80 + NN_ASK.bytes / 1024 + LEDGER_LIVE.bytes / 1024, macroPage: 80 + 15.4 + NN_ASK.bytes / 1024, politicalPage: 80 + NN_ASK.bytes / 1024, firePage: 80 + NN_ASK.bytes / 1024, inboxPage: 80 + NN_ASK.bytes / 1024, digestPage: 80 + NN_ASK.bytes / 1024, wiresPage: 80 + NN_ASK.bytes / 1024 + FF_WIRES_PAGE.sheet / 1024, ffPendingPage: 80 + NN_ASK.bytes / 1024, loginPage: 0, aboutPage: 0, notFoundPage: 0, statusPage: 80 + 80 + 15 + 4 + STATUS_RAISE.deferredBytes / 1024 + NN_ASK.bytes / 1024 + ASK_STORED_RAISE.bytes / 1024 + FLOWLAB_HEATMAP.bytes / 1024,
+  unusualPage: 196 + 960 / 1024 + NN_ASK.bytes / 1024 + (26400 + 745) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, eventsPage: 80 + NN_ASK.bytes / 1024 + 42, movesPage: 80 + NN_ASK.bytes / 1024, rotationPage: 80 + NN_ASK.bytes / 1024, flows2Page: 80 + NN_ASK.bytes / 1024, atlasPage: 80 + NN_ASK.bytes / 1024, ledgerPage: 80 + NN_ASK.bytes / 1024 + LEDGER_LIVE.bytes / 1024, macroPage: 80 + 15.4 + NN_ASK.bytes / 1024, politicalPage: 80 + NN_ASK.bytes / 1024, loginPage: 0, aboutPage: 0, notFoundPage: 0, statusPage: 80 + 80 + 15 + 4 + STATUS_RAISE.deferredBytes / 1024 + NN_ASK.bytes / 1024 + ASK_STORED_RAISE.bytes / 1024 + FLOWLAB_HEATMAP.bytes / 1024,
 };
-DEFERRED_KIB.firePage += FF_FEED.deferredBytes / 1024;
 const DARK_POOL_TIME = { bytes: 107, why: "lane 2 math audit: the Market page's dark-pool list drops canceled prints, prints its times in TRT through F.time and its prices through F.px, and says how many canceled prints it left out, measured as 58,946 to 59,053 B raw in the deferred flows-market-below.js" };
 DEFERRED_KIB.marketPage += DARK_POOL_TIME.bytes / 1024;
 DEFERRED_KIB.positioningPage = 80 + NN_ASK.bytes / 1024;
@@ -516,7 +483,7 @@ const measured = [];
 for (const name of pageNames) {
   let html;
   try {
-    html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", feed: name === "firePage", scenes: name === "tickerPage", xcheck: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage" }));
+    html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", xcheck: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage" }));
   } catch (error) {
     assert.fail(`${name} threw while rendering: ${error && error.message}`);
   }
@@ -708,7 +675,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       ok(pageNames.includes(name) && !chartRoutes.includes(name), `${name} does not link flows-chart.js`);
     }
     for (const name of CHART_ROUTES) {
-      const html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", feed: name === "firePage", scenes: name === "tickerPage", xcheck: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage" }));
+      const html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", xcheck: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage" }));
       const order = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1].split("?")[0]);
       const at = order.indexOf("/assets/js/flows-ui.js");
       ok(at >= 0 && order[at + 1] === "/assets/js/flows-chart.js",
@@ -948,7 +915,7 @@ for (const name of Object.keys(CEILING_KIB)) {
   const DESIGN_SHEETS = {
     od: "DESIGN-A",
     "/assets/css/flows-d2.css": { kib: 68, gzipKib: 9.75 },
-    "/assets/css/flows-g2.css": { kib: 187, gzipKib: 17.75 },
+    "/assets/css/flows-g2.css": { kib: 177, gzipKib: 17.25 },
     "/assets/css/flows-glass.css": { kib: 19, gzipKib: 11.5 },
     lens: { src: "/assets/img/flows-glass.svg", kib: 13, gzipKib: 4.75 },
     why: "design 2 is three stylesheets that only the FLOWS_DESIGN switch links, after every other sheet of the page, and one deferred script weighed with the loaders above (DESIGN-C): flows-d2.css (the layout, the title row, the panes, the top bar, the winter scene's canvas and switch, every page's repairs under the prefix, and since the optics pass the rules that hand each glass surface its rim and its lens; 67.4 KB, 9.7 KB gzip, 5.4 KB of it the prefix repeated where a rule's subject was a list of classes of one weight: an engine files a rule under the class of its subject, a list has none, and such a rule was tried on every element of the page), the generated flows-g2.css (every border-radius of the Flows sheets mirrored twice under its own selector and at-rules: for an engine that draws corner-shape, the literal exponent and corner box with no custom property, 59.4 KB of the file; for an engine that does not, the hugging arc as a plain length and, from a 12.55 px radius or a 37.7 px capsule, one of six shape() paths named by a variable and applied by one scoped rule; 189.0 KB, 17.8 KB gzip, with list subjects written apart as in the design sheet. It grew from 112.4 KB on purpose: the property-driven form it replaces computed the curve on every element through registered properties and cost one full style recalculation of Home about 45 ms natively and 200 ms on the path at a four times throttled processor, where the direct form costs about 10 ms and 33 ms) and the generated flows-glass.css (a frost token per slab and eight rims, each a palette PNG at two pixels a CSS pixel in a data URI so that no engine waits on a request to draw an edge; 15.8 KB, 10.3 KB gzip, because an image does not compress twice; and since the ground pass 3.1 KB more, to 18.9 KB and 11.4 KB gzip: the first paint of the ground as one fitted gradient an emitter over the ambient gradient, 2.3 KB, the field's table as plain numbers for the client that draws it, 112 then, 144 since the eave, whose fir and bulbs travel in it with the band's height and the time the garland takes to fade in as two more tokens, 190 B in all, and 175 since the yard, whose 31 numbers, height token and clearance token are 190 B more, and the three tokens the orb reads its environment from). The lens file flows-glass.svg (13.0 KB, 4.7 KB gzip: four displacement filters, each map nine small tiles) is named only by tokens under the engine gate, so an engine the gate has not marked never requests it. With the switch off none of the four is requested, so no route ceiling above moves",

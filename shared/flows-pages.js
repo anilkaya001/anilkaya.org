@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "469";
+export const ASSET_VERSION = "470";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -11,10 +11,6 @@ import { HORIZON_SESSIONS } from "./flows-horizon.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
 import { COPY as VD_COPY } from "./flows-voldesk-copy.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
-import { FIRE_DESCRIPTION, FIRE_SCRIPTS, FIRE_STYLES, dataBlock as fireDataBlock, fireBody } from "./ff-pages-fire.js";
-import { INBOX_DESCRIPTION, INBOX_SCRIPTS, INBOX_STYLES, inboxBody } from "./ff-pages-inbox.js";
-import { DIGEST_DESCRIPTION, DIGEST_SCRIPTS, DIGEST_STYLES, digestBody } from "./ff-pages-inbox.js";
-import { WIRES_DESCRIPTION, WIRES_SCRIPTS, WIRES_STYLES, wiresBody } from "./ff-pages-inbox.js";
 
 export const CALENDAR_BACK_DAYS = 14;
 export const CALENDAR_SESSIONS = 60;
@@ -180,7 +176,6 @@ export const FLOWS_NAV = [
     { key: "positioning", href: "/flows/positioning/", label: "Positioning", glyph: "stack", switched: true },
   ] },
   { group: "Tools", id: "railTools", items: [
-    { key: "fire", href: "/flows/fire/", label: "Fire", glyph: "fire", switched: true },
     { key: "strategy", href: "/flows/strategy/", label: "Strategy", glyph: "flask" },
     { key: "desk", href: "/flows/desk/", label: "Premium desk", glyph: "layers" },
   ] },
@@ -507,7 +502,6 @@ export function aboutPage({ positioning = false } = {}) {
       <li><strong>Political.</strong> Stocks that members of Congress disclosed buying or selling, in the dollar ranges the filings give, with how late each filing arrives.</li>${positioning ? `
       <li><strong>Positioning.</strong> How a fixed set of 13F filers moved their book between sectors, what insiders did by sector, and where failures to deliver and short-sale volume sit.</li>` : ""}
       <li><strong>Ticker.</strong> One name's dossier: price against the priced move, the dealer book, volatility, flow and positioning, and a written reading of how they fit together.</li>
-      <li><strong>Fire.</strong> A wire is a standing condition a member writes once. Flows reads it on the nightly run or in the live session, records a hit when it first holds, and keeps a receipt for every session it was read or not read.</li>
       <li><strong>Strategy, Premium desk and Ask.</strong> Option structures priced on the name's own smile, and questions answered from what has been published.</li>
       <li><strong>All pages.</strong> Find each Flows tool available to your account.</li>
     </ul>
@@ -1760,7 +1754,7 @@ const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css
 
 export const DESIGN_PAGES = Object.freeze([
   "flows2", "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
-  "macro", "flowlab", "ticker", "status", "fire", "inbox", "digest", "wires", "atlas", "network", "now", "strategy", "desk", "login", "doc",
+  "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "desk", "login", "doc",
 ]);
 
 export function designPageOf(html) {
@@ -1830,97 +1824,6 @@ export function oracleShell(html, mode, slug) {
   return out;
 }
 
-const FIRE_BANNER = '<p class="ffx-banner" id="ffxBanner" hidden></p>';
-
-export const FIRE_SHADOW_LINE = "Running in shadow: wires are evaluated, hits are not delivered yet.";
-
-export function firePage({ username = "", shadow = false, feed = false } = {}) {
-  const body = fireBody(glyph, undefined, feed ? { feed: true, feedSrc: v("/assets/js/flows-er-fire.js") } : {});
-  return flowsDocument({
-    title: "Fire", description: FIRE_DESCRIPTION, active: "fire", username, chrome: false, styles: FIRE_STYLES, scripts: FIRE_SCRIPTS,
-    body: shadow ? body.replace(FIRE_BANNER, () => `<p class="ffx-banner" id="ffxBanner" data-ff-mode="shadow">${FIRE_SHADOW_LINE}</p>`) : body,
-  });
-}
-
-export function inboxPage({ username = "", shadow = false } = {}) {
-  return flowsDocument({
-    title: "Inbox", description: INBOX_DESCRIPTION, active: "inbox", username, chrome: false, styles: INBOX_STYLES, scripts: INBOX_SCRIPTS,
-    body: inboxBody(glyph, { shadow: shadow === true }),
-  });
-}
-
-export function digestPage({ username = "", shadow = false } = {}) {
-  return flowsDocument({
-    title: "Digest", description: DIGEST_DESCRIPTION, active: "digest", username, chrome: false, styles: DIGEST_STYLES, scripts: DIGEST_SCRIPTS,
-    body: digestBody(glyph, { shadow }),
-  });
-}
-
-export const FF_PENDING_PAGES = Object.freeze({
-  inbox: Object.freeze({ title: "Inbox", name: "the Inbox", description: "The hits your wires and the house wires wrote." }),
-  digest: Object.freeze({ title: "Digest", name: "the Digest", description: "A session's hits and receipts, side by side." }),
-  wires: Object.freeze({ title: "Wires", name: "the Wires page", description: "Your wires, their versions and their receipts." }),
-});
-
-export function ffPendingPage({ username = "", page = "inbox", shadow = false } = {}) {
-  const slug = Object.hasOwn(FF_PENDING_PAGES, page) ? page : "inbox";
-  const spec = FF_PENDING_PAGES[slug];
-  return flowsDocument({
-    title: spec.title, description: spec.description, active: slug, username,
-    body: `
-  <section class="ui-card ui-mod" data-ff-page="${slug}" aria-labelledby="ffxPendingT">
-    <header class="ui-mod-h"><h2 class="ui-mod-t" id="ffxPendingT">Not released yet</h2></header>
-    <div class="ui-silent" data-state="unavailable" data-ff-absent="not_released">${glyph("unavailable")}
-      <span class="ui-silent-t">— unavailable: ${spec.name} is not released yet.</span>
-      <span class="ui-silent-t">${shadow ? FIRE_SHADOW_LINE : "A wire armed on Fire is stored and evaluated."}</span>
-      <a class="ds-btn" href="/flows/fire/">Open Fire</a>
-    </div>
-  </section>`,
-  });
-}
-
-export function wiresPage({ username = "", shadow = false } = {}) {
-  return flowsDocument({
-    title: "Wires", description: WIRES_DESCRIPTION, active: "wires", username, chrome: false, styles: WIRES_STYLES, scripts: WIRES_SCRIPTS,
-    body: wiresBody(glyph, { shadow: shadow === true, v, data: fireDataBlock() }),
-  });
-}
-
-const FF_MARK_ANCHOR = '\n    <div class="fx-who">';
-const FF_PANEL_ANCHOR = '<span class="ft-flags" id="ftHeroFlags"></span>';
-const FF_KIT = ["/assets/js/flows-ff-kernel.js", "/assets/js/flows-ff-client.js"];
-
-const ffOnce = (html, anchor) => {
-  const i = html.indexOf(anchor);
-  return i !== -1 && i === html.lastIndexOf(anchor);
-};
-
-export function ffSlots(html, { mark = false, panel = false, slug = "" } = {}) {
-  if (typeof html !== "string" || html.includes('data-ff-slot="mark"') || html.includes('data-ff-slot="name-panel"')) return html;
-  const wantMark = mark === true && ffOnce(html, FF_MARK_ANCHOR) && ffOnce(html, "</body>");
-  const wantPanel = wantMark && panel === true && slug === "ticker" && ffOnce(html, FF_PANEL_ANCHOR);
-  if (!wantMark) return html;
-  let out = html.replace(FF_MARK_ANCHOR, () => '\n    <div class="ffx-mark-slot" data-ff-slot="mark" style="min-height:36px"></div>' + FF_MARK_ANCHOR);
-  if (wantPanel) out = out.replace(FF_PANEL_ANCHOR, (m) => m + '<span class="ffx-np-slot" data-ff-slot="name-panel"></span>');
-  const kit = FF_KIT.filter((f) => !out.includes(f + "?v=")).map((f) => `<i hidden data-defer="ff-kit" data-src="${v(f)}"></i>`);
-  const tail = [
-    ...kit,
-    `<i hidden data-defer="ff-mark" data-css="${v("/assets/css/flows-ff-mark.css")}"></i>`,
-    `<script src="${v("/assets/js/flows-ff-mark.js")}" defer></script>`,
-    ...(wantPanel ? [`<script src="${v("/assets/js/flows-ff-name-panel.js")}" defer></script>`] : []),
-  ].join("\n");
-  return out.replace("</body>", () => tail + "\n</body>");
-}
-
-const FIRE_NAV_ANCHOR = '<a href="/flows/strategy/"';
-const FIRE_NAV_ITEM = `<a href="/flows/fire/" data-ff-nav>${glyph("fire")}<span class="rail-label">Fire</span></a>`;
-
-export function fireNav(html, on, slug) {
-  if (typeof html !== "string" || on !== true || slug === "fire") return html;
-  if (html.includes("data-ff-nav") || !html.includes(FIRE_NAV_ANCHOR)) return html;
-  return html.replace(FIRE_NAV_ANCHOR, () => FIRE_NAV_ITEM + "\n      " + FIRE_NAV_ANCHOR);
-}
-
 const POSITIONING_NAV_ANCHOR = '\n    </div>\n    <p class="rail-group" id="railTools">';
 const POSITIONING_NAV_ITEM = `<a href="/flows/positioning/" data-pos-nav>${glyph("stack")}<span class="rail-label">Positioning</span></a>`;
 
@@ -1934,6 +1837,6 @@ export const FLOWS_PAGES = {
   atlasPage,
   loginPage, aboutPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
   politicalPage, positioningPage,
-  tickerPage, unusualPage, movesPage, rotationPage, flows2Page, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, firePage, inboxPage, digestPage, wiresPage, ffPendingPage, ASSET_VERSION,
+  tickerPage, unusualPage, movesPage, rotationPage, flows2Page, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, ASSET_VERSION,
 };
 

@@ -18,14 +18,13 @@ const real = {
   pulse: await import("../shared/flows-er-pulse.js"),
   policy: await import("../shared/flows-er-policy.js"),
   feed: await import("../shared/flows-er-feed.js"),
-  tpl: await import("../shared/flows-er-feed-templates.js"),
   payload: await import("../shared/flows-er-payload.js"),
   ops: await import("../shared/flows-vendor-ops.js"),
 };
 
 const FILES = {
   eps: "shared/flows-er-eps.js", score: "shared/flows-er-score.js", cal: "shared/flows-er-calendar.js", pulse: "shared/flows-er-pulse.js",
-  policy: "shared/flows-er-policy.js", feed: "shared/flows-er-feed.js", tpl: "shared/flows-er-feed-templates.js", payload: "shared/flows-er-payload.js",
+  policy: "shared/flows-er-policy.js", feed: "shared/flows-er-feed.js", payload: "shared/flows-er-payload.js",
   ops: "shared/flows-vendor-ops.js",
 };
 
@@ -277,35 +276,6 @@ function battery(m) {
     assert.equal(m.feed.halts14(f, [{ type: "fda" }]).configured, false);
     assert.equal(m.feed.halts14(f, null).configured, null);
   });
-  chk("templates", () => {
-    const f = m.feed.reduceFilters(B["alerts-filters"]);
-    const g = m.feed.reduceGrammar(B["alerts-grammar"].overview, B["alerts-grammar"].targets);
-    const feed = { types: f.types, grammar: { targets: g.targets } };
-    const rows = m.tpl.feedTemplateRows(feed);
-    const by = Object.fromEntries(rows.map((r) => [r.id, r]));
-    assert.equal(rows.length, 6);
-    assert.equal(by.F01.state, "ready");
-    assert.deepEqual(by.F01.fields, ["state", "reason"]);
-    assert.equal(by.F06.state, "plan", "an account that cannot create the type is not ready");
-    assert.equal(by.F02.closest, "T07");
-    assert.equal(by.F05.closest, "T03");
-    assert.equal(by.F06.closest, "T02");
-    assert.equal(by.F01.closest, null);
-    assert.equal(by.F01.view, "halts");
-    assert.equal(by.F01.perDay, 50);
-    assert.deepEqual(by.F05.fields, ["total_premium", "volume_oi_ratio", "dte"]);
-    assert.ok(m.tpl.feedTemplateRows(null).every((r) => r.state === "unread"));
-    assert.ok(m.tpl.feedTemplateRows({ status: "unavailable", types: [], grammar: { targets: [] } }).every((r) => r.state === "unread"), "a feed that was never read is unread, not unlisted");
-    const thin = m.tpl.feedTemplateRows({ types: [{ id: "earnings", can: true }], grammar: { targets: [] } });
-    assert.equal(thin.find((r) => r.id === "F01").state, "unlisted");
-    assert.equal(thin.find((r) => r.id === "F05").state, "unlisted");
-    const noGrammar = m.tpl.feedTemplateRows({ types: f.types, grammar: { targets: [{ id: "trading_state", fields: [["state", "string"]] }] } });
-    assert.equal(noGrammar.find((r) => r.id === "F01").fields, null);
-    assert.equal(noGrammar.find((r) => r.id === "F01").fieldsWhy, "not in the feed's grammar");
-    assert.equal(m.tpl.feedTemplateRows({ types: [{ id: "earnings", can: null }], grammar: { targets: [] } }).find((r) => r.id === "F02").state, "unstated");
-    const frozen = Object.isFrozen(m.tpl.FEED_TEMPLATES) && m.tpl.FEED_TEMPLATES.every(Object.isFrozen);
-    assert.ok(frozen);
-  });
   chk("fin", () => {
     const r = m.eps.reduceFin(B["income-statements"], B["balance-sheets"], B["cash-flows"]);
     assert.equal(r.ok, true);
@@ -432,7 +402,6 @@ const PLANTS = [
   ["the feed's own tape field read", { feed: [['const created = instantOf(typeof r.created_at === "string" ? r.created_at : null);', 'const created = instantOf(typeof r[["ta", "pe_time"].join("")] === "string" ? r[["ta", "pe_time"].join("")] : r.created_at);'], ["const metaAt = typeof meta.time === \"string\" ? instantOf(meta.time) : null;", "const metaAt = null;"]] }, "fired"],
   ["the config's raw id stored", { feed: [["k: sha256Hex(String(r.id)).slice(0, 12),", "k: String(r.id),"]] }, "configs"],
   ["config values stored", { feed: [["keys: isObj(r.config)", "values: r.config, keys: isObj(r.config)"]] }, "configs"],
-  ["a ready state for an account that cannot create the type", { tpl: [['entry.can === true ? "ready" : entry.can === false ? "plan"', 'entry.can === true ? "ready" : entry.can === false ? "ready"']] }, "templates"],
   ["the shed order with the event lists dropped first", { payload: [['["risk.ev8", () => { for (const r of p.risk.rows) r.ev = r.ev.slice(0, 8); }],', '["risk.ev8", () => { for (const r of p.risk.rows) r.ev = []; }],']] }, "fit-order"],
   ["a POST registered for the alert configurations", { ops: [['{ id: "alerts-config", path:', '{ id: "alerts-config", method: "POST", path:']] }, "registry"],
   ["an annual statement row counted as a quarter", { eps: [['if (typeof r.report_type !== "string" || r.report_type.trim().toLowerCase() !== "quarterly") continue;\n    const fe = isoDay(typeof r.fiscal_date_ending === "string" ? r.fiscal_date_ending : "");\n    if (!fe) continue;\n    if (currency', 'const fe = isoDay(typeof r.fiscal_date_ending === "string" ? r.fiscal_date_ending : "");\n    if (!fe) continue;\n    if (currency']] }, "fin"],
@@ -451,9 +420,9 @@ for (const [name, over, expectFail] of PLANTS) {
 
 const NEW = [
   "shared/flows-er-switch.js", "shared/flows-er-eps.js", "shared/flows-er-score.js", "shared/flows-er-calendar.js", "shared/flows-er-pulse.js",
-  "shared/flows-er-policy.js", "shared/flows-er-feed.js", "shared/flows-er-payload.js", "shared/flows-er-copy.js", "shared/flows-er-feed-templates.js",
+  "shared/flows-er-policy.js", "shared/flows-er-feed.js", "shared/flows-er-payload.js", "shared/flows-er-copy.js",
   "scripts/flows-legs/eventrisk.mjs", "scripts/flows-legs/eventrisk-fake.mjs", "scripts/flows-nightly/sections/eventrisk.mjs",
-  "server/routes/flows-eventrisk.js", "assets/js/flows-er.js", "assets/js/flows-er-fire.js", "assets/css/flows-er.css",
+  "server/routes/flows-eventrisk.js", "assets/js/flows-er.js", "assets/css/flows-er.css",
   "tests/fixtures-eventrisk.json", "tests/fixtures-er.json",
 ];
 const BANNED = /\bta[p]e\b|ta[p]e_|vend[o]r/i;

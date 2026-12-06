@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import * as K from "../server/http.js";
 import { createRouter } from "../server/router.js";
 import { flowsPageRows, FLOWS_PAGE_SLUGS, FLOWS_PUBLIC_SLUGS, FLOWS_GONE_SLUGS } from "../server/routes/flows-pages.js";
-import { FLOWS_NAV, FLOWS_PAGES, FLOWS_TABS, FIRE_SHADOW_LINE, ffSlots, ownerNav } from "../shared/flows-pages.js";
-import { INBOX_SHADOW_LINE } from "../shared/ff-pages-inbox.js";
+import { FLOWS_NAV, FLOWS_PAGES, FLOWS_TABS, ownerNav } from "../shared/flows-pages.js";
 import { positioningMode } from "../shared/flows-pos-switch.js";
 import { load as loadResearch } from "../shared/flows-research-model.js";
 import { workerSource, expect, absent, moduleSource } from "./lib/source-scan.mjs";
@@ -16,8 +15,8 @@ const { HttpError, redirect, requireMethod } = K;
 const STUB = { currentFlowsUser: async () => null, readFlowsSummary: async () => null, isOwner: () => false };
 const table = createRouter(flowsPageRows(STUB));
 
-const SLUGS = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "2", "flowlab", "ledger", "macro", "events", "political", "positioning", "status", "fire", "inbox", "digest", "wires", "atlas"];
-eq(FLOWS_PAGE_SLUGS, SLUGS, "the page list is the gated pages in their old order, the Network and Flagged now pop-outs after Market, the owner-gated moves and Flow Lab pages before the ledger, the four Fire & Forget pages, and the authenticated atlas");
+const SLUGS = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "2", "flowlab", "ledger", "macro", "events", "political", "positioning", "status", "atlas"];
+eq(FLOWS_PAGE_SLUGS, SLUGS, "the page list is the gated pages in their old order, the Network and Flagged now pop-outs after Market, the owner-gated moves and Flow Lab pages before the ledger, and the authenticated atlas; the four pages of the retired wires product are gone from it");
 eq(FLOWS_PUBLIC_SLUGS, ["about"], "the public front door serves About");
 const expectedPaths = ["/flows", "/flows/login/"];
 for (const slug of SLUGS) {
@@ -53,11 +52,11 @@ eq(table.rows.filter((r) => r.path.length > "/flows/".length && !r.path.endsWith
   const body = (html) => html.match(/<section class="fv2-atlas"[\s\S]*?<\/section>/)?.[0] || "";
   const member = body(await (await call("member", "/flows/atlas/")).text());
   ok(member.includes("All pages") && member.includes('href="/flows/ticker/?t=NVDA"'), "the member has a native name entry");
-  ok(["status", "flowlab", "macro", "moves", "rotation", "positioning", "ledger", "fire", "wires", "inbox"].every((slug) =>
+  ok(["status", "flowlab", "macro", "moves", "rotation", "positioning", "ledger"].every((slug) =>
     !member.includes('href="/flows/' + slug + '/"')), "the atlas hides routes that the member cannot open");
   ok(!member.includes("chart=response"), "owner research stays outside the member atlas");
-  const owner = body(await (await call("anilkaya", "/flows/atlas/", { FLOWS_MACRO: "on", FF_MODE: "shadow", FF_ROUTE_WIRES: "on" })).text());
-  ok(["status", "macro", "moves", "rotation", "positioning", "ledger", "wires"].every((slug) =>
+  const owner = body(await (await call("anilkaya", "/flows/atlas/", { FLOWS_MACRO: "on" })).text());
+  ok(["status", "macro", "moves", "rotation", "positioning", "ledger"].every((slug) =>
     owner.includes('href="/flows/' + slug + '/"')), "the atlas keeps eligible owner tools");
   ok(owner.includes('href="/flows/ticker/?t=NVDA&amp;chart=response"'), "eligible readers can open the response tab from the atlas");
   const disabled = body(await (await call("anilkaya", "/flows/atlas/", { FLOWS_RESEARCH: "off", FLOWS_MOVES: "off" })).text());
@@ -97,20 +96,7 @@ eq(table.rows.filter((r) => r.path.length > "/flows/".length && !r.path.endsWith
 
 const FLOWS_READER_FROM = { "/flows/": "overview", "/flows/long/": "long", "/flows/short/": "short", "/flows/watch/": "watch" };
 
-const FF_PAGE_FLAG = { "/flows/fire/": "FF_ROUTE_FIRE", "/flows/inbox/": "FF_ROUTE_INBOX", "/flows/digest/": "FF_ROUTE_INBOX", "/flows/wires/": "FF_ROUTE_WIRES" };
-const ffWord = (v) => (typeof v === "string" ? v.trim().toLowerCase() : "");
-const ffModeOf = (env) => (ffWord(env.FF_MODE) === "on" ? "on" : ffWord(env.FF_MODE) === "shadow" ? "shadow" : "off");
-const ffOpen = (env, flag) => ffModeOf(env) !== "off" && ffWord(env[flag]) === "on";
-const FIRE_ENTRY = '<a href="/flows/fire/" data-ff-nav><svg class="ui-g" aria-hidden="true" focusable="false"><use href="#g-fire"/></svg><span class="rail-label">Fire</span></a>\n      <a href="/flows/strategy/"';
-const withFireEntry = (page) => {
-  const parts = page.split('<a href="/flows/strategy/"');
-  return parts.length === 2 ? parts[0] + FIRE_ENTRY + parts[1] : page;
-};
-
-const unslot = (html) => html
-  .replace(/\n    <div class="ffx-mark-slot" data-ff-slot="mark"[^>]*><\/div>/, "")
-  .replace(/<span class="ffx-np-slot" data-ff-slot="name-panel"><\/span>/, "")
-  .replace(/<i hidden data-defer="ff-(?:kit|mark)"[^>]*><\/i>\n|<script src="\/assets\/js\/flows-ff-(?:mark|name-panel)\.js\?v=\d+" defer><\/script>\n/g, "");
+const word = (v) => (typeof v === "string" ? v.trim().toLowerCase() : "");
 
 const POSITIONING_ENTRY = '<a href="/flows/positioning/" data-pos-nav><svg class="ui-g" aria-hidden="true" focusable="false"><use href="#g-stack"/></svg><span class="rail-label">Positioning</span></a>';
 const RAIL_TOOLS = '\n    </div>\n    <p class="rail-group" id="railTools">';
@@ -118,7 +104,7 @@ const withPositioningEntry = (page) => {
   const parts = page.split(RAIL_TOOLS);
   return parts.length === 2 ? parts[0] + "\n      " + POSITIONING_ENTRY + RAIL_TOOLS + parts[1] : page;
 };
-const posWord = (env) => { const w = ffWord(env.FLOWS_POSITIONING); return w === "on" || w === "off" ? w : "owner"; };
+const posWord = (env) => { const w = word(env.FLOWS_POSITIONING); return w === "on" || w === "off" ? w : "owner"; };
 
 function oldChain(path, rc, d) {
   const { request, env, url } = rc;
@@ -156,7 +142,7 @@ function oldChain(path, rc, d) {
       "/flows/desk/": (u) => FLOWS_PAGES.deskPage({ username: u }),
       "/flows/strategy/": (u) => FLOWS_PAGES.strategyPage({ username: u }),
       "/flows/ticker/": (u, summary, owner, e) => {
-        const mode = ffWord(e.FLOWS_RESEARCH ?? "owner");
+        const mode = word(e.FLOWS_RESEARCH ?? "owner");
         return FLOWS_PAGES.tickerPage({ username: u, research: mode === "on" || (mode === "owner" && owner) });
       },
       "/flows/moves/": (u) => FLOWS_PAGES.movesPage({ username: u }),
@@ -173,13 +159,6 @@ function oldChain(path, rc, d) {
       "/flows/political/": (u, summary, owner, env) => FLOWS_PAGES.politicalPage({ username: u, layers: positioningMode(env, owner) }),
       "/flows/positioning/": (u) => FLOWS_PAGES.positioningPage({ username: u }),
       "/flows/status/": (u) => FLOWS_PAGES.statusPage({ username: u }),
-      "/flows/fire/": (u, summary, owner, e) => {
-        const w = String(e && e.FLOWS_EVENTRISK || "").trim().toLowerCase();
-        return FLOWS_PAGES.firePage({ username: u, shadow: ffModeOf(e) === "shadow", feed: w === "on" || ((w !== "off") && owner === true) });
-      },
-      "/flows/inbox/": (u, summary, owner, e) => FLOWS_PAGES.inboxPage({ username: u, shadow: ffModeOf(e) === "shadow" }),
-      "/flows/digest/": (u, summary, owner, e) => FLOWS_PAGES.digestPage({ username: u, shadow: ffModeOf(e) === "shadow" }),
-      "/flows/wires/": (u, summary, owner, e) => FLOWS_PAGES.wiresPage({ username: u, shadow: ffModeOf(e) === "shadow" }),
     };
     if (Object.hasOwn(FLOWS_ROUTES, path)) {
       requireMethod(request, ["GET", "HEAD"]);
@@ -190,7 +169,6 @@ function oldChain(path, rc, d) {
         if (mode === "off" || (mode !== "on" && !d.isOwner(env, session.username))) throw HttpError.of("not_found");
       }
       if (session && path === "/flows/macro/") { d.isOwner(env, session.username); throw HttpError.of("not_found"); }
-      if (session && Object.hasOwn(FF_PAGE_FLAG, path) && !ffOpen(env, FF_PAGE_FLAG[path])) throw HttpError.of("not_found");
       const summary = session && path === "/flows/" ? await d.readFlowsSummary(env, "board") : null;
       const owner = session ? d.isOwner(env, session.username) : false;
       if (session && path === "/flows/flowlab/") {
@@ -199,9 +177,7 @@ function oldChain(path, rc, d) {
       }
       if (session && path === "/flows/status/" && !owner) throw new HttpError(404, "not_found", "Not found");
       const drawn = session ? FLOWS_ROUTES[path](session.username, summary, owner, env) : FLOWS_PAGES.loginPage();
-      const fired = session && ffOpen(env, "FF_ROUTE_FIRE") && path !== "/flows/fire/" ? withFireEntry(drawn) : drawn;
-      const slotted = session ? ffSlots(fired, { mark: ffOpen(env, "FF_ROUTE_WIRES"), panel: ffOpen(env, "FF_ROUTE_INBOX"), slug: path === "/flows/" ? "overview" : path.split("/")[2] }) : fired;
-      const page = session && path !== "/flows/positioning/" && (posWord(env) === "on" || (posWord(env) === "owner" && owner)) ? withPositioningEntry(slotted) : slotted;
+      const page = session && path !== "/flows/positioning/" && (posWord(env) === "on" || (posWord(env) === "owner" && owner)) ? withPositioningEntry(drawn) : drawn;
       const body = session && owner ? ownerNav(page) : page;
       return new Response(body, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
     }
@@ -211,8 +187,7 @@ function oldChain(path, rc, d) {
         || path === "/flows/moves" || path === "/flows/rotation" || path === "/flows/2" || path === "/flows/flowlab" || path === "/flows/ledger" || path === "/flows/macro" || path === "/flows/events"
         || path === "/flows/political" || path === "/flows/positioning"
         || path === "/flows/strategy"
-        || path === "/flows/status" || path === "/flows/about"
-        || path === "/flows/fire" || path === "/flows/inbox" || path === "/flows/digest" || path === "/flows/wires") {
+        || path === "/flows/status" || path === "/flows/about") {
       requireMethod(request, ["GET", "HEAD"]);
       return redirect(new URL(path + "/", url).toString(), 308);
     }
@@ -244,13 +219,14 @@ function scenario(user) {
   };
 }
 
-const PATHS = [...new Set([...expectedPaths.filter((path) => path !== "/flows/atlas" && path !== "/flows/atlas/"), "/flows/zz/", "/flows/zz", "/flows/login", "/flows/logout", "/flows/long//", "/flows/LONG/", "/flows/", "/flows//"])];
+const PATHS = [...new Set([...expectedPaths.filter((path) => path !== "/flows/atlas" && path !== "/flows/atlas/"), "/flows/zz/", "/flows/zz", "/flows/login", "/flows/logout", "/flows/long//", "/flows/LONG/", "/flows/", "/flows//",
+  "/flows/fire/", "/flows/fire", "/flows/inbox/", "/flows/inbox", "/flows/digest/", "/flows/digest", "/flows/wires/", "/flows/wires"])];
 const QUERIES = ["", "?t=NVDA", "?t=", "?t=%20", "?t=%20nvda%20", "?t=a%26b", "?x=1", "?t=NVDA&t=AAPL", "?t=BRK.B&refresh=1", "?T=NVDA"];
 const METHODS = ["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"];
 const USERS = [null, { username: "anilkaya" }, { username: "member<x>" }];
 const ENVS = [{ tag: "env" }, { tag: "env", FLOWS_FRONT_DOOR: "off" }, { tag: "env", FLOWS_FRONT_DOOR: " OFF " }, { tag: "env", FLOWS_FRONT_DOOR: "maybe" }, { tag: "env", FLOWS_FRONT_DOOR: "" }, { tag: "env", FLOWS_LEDGER: "on" }, { tag: "env", FLOWS_LEDGER: " OFF " }, { tag: "env", FLOWS_LEDGER: "maybe" },
-  { tag: "env", FLOWS_POSITIONING: " On " }, { tag: "env", FLOWS_POSITIONING: "off", FF_MODE: "on", FF_ROUTE_FIRE: "on" },
-  { tag: "env", FF_MODE: "shadow", FF_ROUTE_FIRE: "on", FF_ROUTE_INBOX: "on", FF_ROUTE_WIRES: "on" }, { tag: "env", FF_MODE: " ON ", FF_ROUTE_FIRE: "on", FF_ROUTE_INBOX: "yes" }];
+  { tag: "env", FLOWS_POSITIONING: " On " }, { tag: "env", FLOWS_POSITIONING: "off" },
+  { tag: "env", FF_MODE: "on", FF_ROUTE_FIRE: "on", FF_ROUTE_INBOX: "on", FF_ROUTE_WIRES: "on" }];
 const isOff = (env) => String(env.FLOWS_FRONT_DOOR || "on").trim().toLowerCase() === "off";
 
 let compared = 0;
@@ -356,10 +332,10 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
   eq(await gate({ username: "anilkaya" }), [200, "page"], "the Status page is served to an owner");
   eq(await gate({ username: "member<x>" }), [404, "not_found"], "a signed-in member who is not an owner gets the unknown-page 404");
   eq(await gate(null), [200, "login"], "and an anonymous visitor gets the sign-in page like every gated page");
-  const SIDEBAR_PAGES = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "2", "flowlab", "ledger", "macro", "events", "political", "positioning", "status", "fire", "inbox", "digest", "wires"];
+  const SIDEBAR_PAGES = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "2", "flowlab", "ledger", "macro", "events", "political", "positioning", "status"];
   for (const slug of SIDEBAR_PAGES) {
     const path = "/flows/" + (slug ? slug + "/" : "");
-    const env = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_2: "on", FLOWS_RESEARCH: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on", FF_MODE: "shadow", FF_ROUTE_FIRE: "on", FF_ROUTE_INBOX: "on", FF_ROUTE_WIRES: "on" };
+    const env = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_2: "on", FLOWS_RESEARCH: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on" };
     const call = (deps) => createRouter(flowsPageRows({ ...deps, macroOn: (e) => e.FLOWS_MACRO === "on" })).find(path).handler({ ...rc(path), env }).then((r) => r.text());
     const asOwner = await call(scenario({ username: "anilkaya" }).deps);
     ok(!asOwner.includes("railOps") && !asOwner.includes(">Operations<") && !asOwner.includes('href="/flows/status/"') && !asOwner.includes("view=latency"), path + ": NO SIDEBAR CARRIES AN OPERATIONS GROUP, a Status link or a Latency link, an owner's included");
@@ -370,13 +346,6 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     if (slug === "market" || slug === "events") continue;
     const brand = /<a class="ff-brand" href="([^"]*)"/;
     ok((asOwner.match(brand) || [])[1] === "/flows/status/#view=coverage" && (asMember.match(brand) || [])[1] === "/flows/about/", path + ": the trade-mark opens data coverage for an owner and About for a member");
-    if (slug === "fire") {
-      ok(asOwner.includes('id="ffxSeg"') && asOwner.includes('data-defer="er-fire"') && !asMember.includes("ffxSeg") && !asMember.includes("flows-er-fire"), path + ": the feed templates are the owner's alone while the event-risk switch ships owner");
-      const noBrand = (t) => t.replace(/<a class="ff-brand"[\s\S]*?<\/a>/, "");
-      const strip = (t) => noBrand(t).replace(/<div class="ffx-seg"[\s\S]*?<\/div>/, "").replace(/\n        <ul class="ffx-tpls ffx-feed"[\s\S]*?<\/i>/, "").replace(' id="ffxTplFoot"', "").replace('\n        <p class="ffx-foot" id="ffxFeedFoot" hidden></p>', "");
-      eq(strip(asOwner), strip(asMember), path + ": and is otherwise byte-identical to the member's");
-      continue;
-    }
     if (slug === "political") continue;
     const noBrand = (t) => t.replace(/<a class="ff-brand"[\s\S]*?<\/a>/, "");
     eq(noBrand(asOwner), noBrand(asMember), path + ": and is otherwise byte-identical to the member's");
@@ -418,82 +387,10 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
   ok(/^FLOWS_LEDGER = "on"$/m.test(wrangler), "wrangler.toml ships the switch on: the ledger is every member's page");
 
   const member = { username: "member<x>" };
-  const FF_ON = { FF_MODE: "on", FF_ROUTE_FIRE: "on", FF_ROUTE_INBOX: "on", FF_ROUTE_WIRES: "on" };
-  const ffAs = async (slug, user, env) => {
-    const path = "/flows/" + slug + "/";
-    try {
-      const res = await createRouter(flowsPageRows(scenario(user).deps)).find(path).handler({ ...rc(path), env });
-      const text = await res.text();
-      return [res.status, text === FLOWS_PAGES.loginPage() ? "login" : "page", text];
-    } catch (e) {
-      return [e.status, e.code, ""];
-    }
-  };
-  const FF_FLAG = { fire: "FF_ROUTE_FIRE", inbox: "FF_ROUTE_INBOX", digest: "FF_ROUTE_INBOX", wires: "FF_ROUTE_WIRES" };
-  for (const slug of Object.keys(FF_FLAG)) {
-    eq((await ffAs(slug, member, {})).slice(0, 2), [404, "not_found"], slug + ": a Fire & Forget page is the unknown-page 404 while FF_MODE is unset");
-    eq((await ffAs(slug, member, { ...FF_ON, FF_MODE: "off" })).slice(0, 2), [404, "not_found"], slug + ": and while it is off, whatever the route switches say");
-    eq((await ffAs(slug, member, { ...FF_ON, FF_MODE: "members" })).slice(0, 2), [404, "not_found"], slug + ": a mode that is neither on nor shadow fails closed");
-    eq((await ffAs(slug, { username: "anilkaya" }, { ...FF_ON, FF_MODE: "off" })).slice(0, 2), [404, "not_found"], slug + ": for an owner too");
-    eq((await ffAs(slug, member, { ...FF_ON, [FF_FLAG[slug]]: "off" })).slice(0, 2), [404, "not_found"], slug + ": its own route switch closes it");
-    eq((await ffAs(slug, member, { ...FF_ON, [FF_FLAG[slug]]: "yes" })).slice(0, 2), [404, "not_found"], slug + ": and only the word on opens it");
-    eq((await ffAs(slug, null, {})).slice(0, 2), [200, "login"], slug + ": an anonymous visitor gets the sign-in page whatever the switches say");
-    eq((await ffAs(slug, null, FF_ON)).slice(0, 2), [200, "login"], slug + ": with the switches on as well");
-    for (const mode of ["on", "shadow", " Shadow "]) {
-      const [status, kind, text] = await ffAs(slug, member, { ...FF_ON, FF_MODE: mode });
-      eq([status, kind], [200, "page"], slug + ": open to every member under FF_MODE " + mode.trim());
-      const shadow = mode.trim().toLowerCase() === "shadow";
-      eq(text.split(slug === "inbox" ? INBOX_SHADOW_LINE : FIRE_SHADOW_LINE).length - 1, shadow ? 1 : 0, slug + ": the shadow sentence is on the page exactly when the mode is shadow");
-      ok(text.includes('data-ff-page="' + slug + '"'), slug + ": the page carries its data-ff-page hook");
-    }
-  }
-  eq((await ffAs("inbox", member, { ...FF_ON, FF_ROUTE_FIRE: "off" })).slice(0, 2), [200, "page"], "a route switch closes only its own pages: Fire off leaves the Inbox open");
-  eq((await ffAs("fire", member, { ...FF_ON, FF_ROUTE_INBOX: "off", FF_ROUTE_WIRES: "off" })).slice(0, 2), [200, "page"], "and Inbox and Wires off leave Fire open");
-  ok(FIRE_SHADOW_LINE === "Running in shadow: wires are evaluated, hits are not delivered yet." && FIRE_SHADOW_LINE.split(/\s+/).length <= 14, "the shadow sentence is one short sentence");
-  {
-    const fire = (await ffAs("fire", member, { ...FF_ON, FF_MODE: "shadow" }))[2];
-    const banner = /<p class="ffx-banner" id="ffxBanner"([^>]*)>([^<]*)<\/p>/.exec(fire);
-    ok(banner && !/\bhidden\b/.test(banner[1]) && banner[2] === FIRE_SHADOW_LINE, "in shadow the Fire page's banner is shown and says so");
-    const live = /<p class="ffx-banner" id="ffxBanner"([^>]*)>([^<]*)<\/p>/.exec((await ffAs("fire", member, FF_ON))[2]);
-    ok(live && /\bhidden\b/.test(live[1]) && live[2] === "", "and with FF_MODE on the banner is hidden and empty");
-    {
-      const text = (await ffAs("inbox", member, FF_ON))[2];
-      ok(!text.includes("not_released") && text.includes('id="ffxInbox"') && text.includes("/assets/js/flows-ff-inbox.js"), "inbox: the Inbox is the built page, not the not-released placeholder");
-    }
-    {
-      const text = (await ffAs("digest", member, FF_ON))[2];
-      ok(!text.includes('data-ff-absent="not_released">') || !text.includes("is not released yet."), "digest: the Digest is built, not the not-released placeholder");
-      ok(/<p class="ffx-banner" id="ffxDigBanner" hidden><\/p>/.test(text), "digest: with FF_MODE on its shadow banner is hidden and empty");
-      ok(/<p class="ffx-banner" id="ffxDigBanner" data-ff-mode="shadow" data-past="Running in shadow: [^"]*">Running in shadow: /.test((await ffAs("digest", member, { ...FF_ON, FF_MODE: "shadow" }))[2]), "digest: in shadow the banner is shown");
-    }
-    {
-      const text = (await ffAs("wires", member, FF_ON))[2];
-      ok(!text.includes("not_released") && text.includes('id="ffxWires"') && text.includes("/assets/js/flows-ff-wires.js"), "wires: the Wires page is the built page, not the not-released placeholder");
-    }
-    {
-      const text = FLOWS_PAGES.ffPendingPage({ username: "m", page: "wires", shadow: false });
-      ok(/— unavailable: the [A-Za-z ]+ is not released yet\./.test(text) && text.includes('data-ff-absent="not_released"'), "the placeholder for a page that is not built still says so as an em dash with its reason, though no route serves it now that the Inbox, the Digest and the Wires page are built");
-      ok(text.includes('<a class="ds-btn" href="/flows/fire/">Open Fire</a>'), "and links to Fire");
-    }
-  }
-  const NAV_PAGES = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "2", "flowlab", "ledger", "events", "political", "inbox", "digest", "wires"];
+  const NAV_PAGES = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "2", "flowlab", "ledger", "events", "political"];
   const navEnv = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_2: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on" };
-  for (const slug of NAV_PAGES) {
-    const path = "/flows/" + (slug ? slug + "/" : "");
-    const draw = (env) => createRouter(flowsPageRows(scenario(member).deps)).find(path).handler({ ...rc(path), env }).then((r) => r.text());
-    const open = await draw({ ...navEnv, ...FF_ON });
-    const links = open.match(/<a href="\/flows\/fire\/"[^>]*>/g) || [];
-    eq(links, ['<a href="/flows/fire/" data-ff-nav>'], path + ": with Fire open the sidebar carries one Fire entry");
-    ok(open.indexOf('<a href="/flows/fire/" data-ff-nav>') < open.indexOf('<a href="/flows/strategy/"') && open.indexOf('id="railTools"') < open.indexOf('<a href="/flows/fire/" data-ff-nav>'), path + ": in the Tools group, before Strategy");
-    if (FF_FLAG[slug]) continue;
-    for (const env of [navEnv, { ...navEnv, ...FF_ON, FF_MODE: "off" }, { ...navEnv, ...FF_ON, FF_ROUTE_FIRE: "off" }, { ...navEnv, FF_ROUTE_FIRE: "on" }]) {
-      const shut = await draw(env);
-      ok(!shut.includes("/flows/fire/") && !shut.includes("data-ff-nav"), path + ": with Fire closed no member page names it");
-      eq(unslot(open.replace('<a href="/flows/fire/" data-ff-nav><svg class="ui-g" aria-hidden="true" focusable="false"><use href="#g-fire"/></svg><span class="rail-label">Fire</span></a>\n      ', "")), unslot(shut), path + ": and the entry is the only difference the switch makes, beside the Wires mark");
-    }
-  }
   {
-    const POS_PAGES = NAV_PAGES.filter((slug) => !FF_FLAG[slug]);
+    const POS_PAGES = NAV_PAGES;
     const entry = '<a href="/flows/positioning/" data-pos-nav>';
     for (const slug of POS_PAGES) {
       const path = "/flows/" + (slug ? slug + "/" : "");
@@ -523,12 +420,12 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     eq(FLOWS_TABS.find((t) => t.label === "Market").keys, groupOf("railMarket"), "the Market tab stands for exactly the sidebar's Market group, Positioning included");
     eq(FLOWS_TABS.find((t) => t.label === "Boards").keys, groupOf("railBoards"), "and the Boards tab for exactly the Boards group");
     for (const key of groupOf("railTools")) eq(tabOf(key), [], key + ": a Tools page has no tab, because the Tools group has none; the drawer is its way in");
-    ok(groupOf("railTools").includes("fire") && groupOf("railMarket").includes("positioning"), "Fire is a Tools page and Positioning a Market page");
+    ok(!FLOWS_NAV.some((g) => g.items.some((i) => i.key === "fire")) && groupOf("railMarket").includes("positioning"), "Positioning is a Market page, and the retired Fire page is in no group");
     const lit = (html) => { const bar = html.slice(html.indexOf('<nav class="fx-tabs"'), html.indexOf("</nav>", html.indexOf('<nav class="fx-tabs"'))); return [...bar.matchAll(/<a href="([^"]+)"[^>]*aria-current="true"/g)].map((m) => m[1]); };
     const pageOf = { overview: () => FLOWS_PAGES.overviewPage({ username: "m" }), long: () => FLOWS_PAGES.sidePage({ username: "m", side: "long" }), short: () => FLOWS_PAGES.sidePage({ username: "m", side: "short" }), watch: () => FLOWS_PAGES.watchPage({ username: "m" }),
       market: () => FLOWS_PAGES.marketPage({ username: "m" }), moves: () => FLOWS_PAGES.movesPage({ username: "m" }), rotation: () => FLOWS_PAGES.rotationPage({ username: "m" }), flowlab: () => FLOWS_PAGES.flowlabPage({ username: "m" }), ledger: () => FLOWS_PAGES.ledgerPage({ username: "m" }), macro: () => FLOWS_PAGES.macroPage({ username: "m" }),
       events: () => FLOWS_PAGES.eventsPage({ username: "m" }), political: () => FLOWS_PAGES.politicalPage({ username: "m" }), positioning: () => FLOWS_PAGES.positioningPage({ username: "m" }),
-      fire: () => FLOWS_PAGES.firePage({ username: "m" }), strategy: () => FLOWS_PAGES.strategyPage({ username: "m" }), desk: () => FLOWS_PAGES.deskPage({ username: "m" }) };
+      strategy: () => FLOWS_PAGES.strategyPage({ username: "m" }), desk: () => FLOWS_PAGES.deskPage({ username: "m" }) };
     eq(Object.keys(pageOf).sort(), FLOWS_NAV.flatMap((g) => g.items.map((i) => i.key)).sort(), "every sidebar entry has a page to draw here");
     for (const [key, draw] of Object.entries(pageOf)) {
       const want = FLOWS_TABS.filter((t) => t.keys.includes(key)).map((t) => t.href);
@@ -537,11 +434,13 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     eq(lit(pageOf.positioning()), ["/flows/market/"], "the Positioning page lights the Market tab");
     ok(lit(pageOf.positioning().replace(/(<a href="\/flows\/market\/") aria-current="true"/, "$1")).length === 0, "PLANTED WRONG BUILD caught: a tab bar that forgot Positioning lights nothing on its page");
   }
-  {
-    const fire = (await ffAs("fire", member, FF_ON))[2];
-    eq(fire.match(/<a href="\/flows\/fire\/"[^>]*>/g), ['<a href="/flows/fire/" class="is-on" aria-current="page">'], "the Fire page marks its own entry as the current page and adds no second one");
+  for (const slug of ["fire", "inbox", "digest", "wires"]) {
+    for (const path of ["/flows/" + slug + "/", "/flows/" + slug]) {
+      eq(createRouter(flowsPageRows(scenario(member).deps)).find(path), null, path + ": A PAGE OF THE RETIRED WIRES PRODUCT IS NO ROW OF THE TABLE, so the chain answers it as it answers any unknown Flows page, with the 404");
+    }
+    ok(!Object.hasOwn(FLOWS_PAGES, slug + "Page"), slug + ": and no page function draws it");
   }
-  ok(/^FF_MODE = "off"$/m.test(wrangler), "wrangler.toml ships the wires product off: the owner retired it on 2026-12-05, so no wires page, mark, panel, poll or evaluation runs");
+  ok(!/^FF_[A-Z_]+ = /m.test(wrangler) && !/name = "FF_/.test(wrangler), "wrangler.toml names no switch and no limiter of the retired wires product, so no variable can bring a page back");
   const bare = await router.find("/flows/political").handler(rc("/flows/political"));
   eq([bare.status, bare.headers.get("Location")], [308, "https://anilkaya.org/flows/political/"], "a bare page path is a 308 to its slash form");
 }
@@ -554,7 +453,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     absent(text, new RegExp('path === "' + p.replace(/[-/]/g, "\\$&") + '"'), { anchor: /path === "\/flows\/login"/, why: p + " is a table row and no longer a branch of the chain" });
   }
   absent(text, /\bFLOWS_ROUTES\b|\bFLOWS_READER_FROM\b/, { anchor: /path === "\/flows\/logout"/, why: "the page table moved out of the Worker" });
-  absent(text, /FLOWS_PAGES\.(overviewPage|sidePage|watchPage|marketPage|networkPage|nowPage|deskPage|strategyPage|tickerPage|unusualPage|movesPage|rotationPage|flows2Page|ledgerPage|macroPage|eventsPage|politicalPage|positioningPage|statusPage|firePage|inboxPage|digestPage|wiresPage|ffPendingPage)/, { anchor: /FLOWS_PAGES\.loginPage\(/, why: "the Worker renders only the sign-in page itself" });
+  absent(text, /FLOWS_PAGES\.(overviewPage|sidePage|watchPage|marketPage|networkPage|nowPage|deskPage|strategyPage|tickerPage|unusualPage|movesPage|rotationPage|flows2Page|ledgerPage|macroPage|eventsPage|politicalPage|positioningPage|statusPage)/, { anchor: /FLOWS_PAGES\.loginPage\(/, why: "the Worker renders only the sign-in page itself" });
   const src = moduleSource("server/routes/flows-pages.js");
   ok(!/from "\.\.\/\.\.\/worker\.js"|cloudflare:|\bfetch\(|\benv\.DB\b/.test(src), "the family imports neither the Worker nor the platform and reads no store: the session and the summary are injected");
   ok(!/\bsetCookie\b|Set-Cookie|\.json\(/.test(src), "and sets no cookie and answers no JSON");
