@@ -946,7 +946,8 @@ between the file's strict opener and its roles (`GLASS_MIRROR`), and
 - The first paint is an approximation, held to 3.5 code values as rendered.
 - On a document page that scrolls, a line of text set straight on the ground
   passes over the bulbs as it leaves the top of the window. Shell pages cover
-  that band with the bar's chrome once they scroll.
+  that band with the bar's chrome once they scroll; the Premium desk, which
+  never scrolls, shows no chrome strip under the switch.
 - The frame is proved value for value in Chromium, and within one code value
   in Playwright's WebKit and Firefox builds, whose exponentials and powers
   are their own. No real Safari has drawn it.
@@ -987,11 +988,15 @@ hand-written cones this replaces, a first paint fitted to another table.
 
 `tests/flows-ground-render.mjs` (Chromium, 67 checks; WebKit and Firefox
 where installed) reads the real page. At 1440x820, 1024x768 and 390x844 the
-whole frame is the leaf's frame, value for value; along three scan lines
-through the pools every pixel is within two code values of the field
-computed from the table (the farthest is one), no two neighbours are two
-code values apart, and every run of 32 pixels keeps the field's mean within
-a quarter of a code value (the worst is 0.15). A frozen instant of the lit
+whole frame is the leaf's frame: on the machine the suites run on every
+value is equal, and the suite allows one code value on at most one value in
+ten thousand, because another build of an engine may round a power or an
+exponential one unit in the last place apart and move a pixel that sits on
+its dither threshold. Along three scan lines through the pools every pixel
+is within two code values of the field computed from the table (the
+farthest is one), no two neighbours are two code values apart, and every
+run of 32 pixels keeps the field's mean within a quarter of a code value
+(the worst is 0.15). A frozen instant of the lit
 ground is the leaf's frame at both sizes, and every bulb inside the window
 is brighter than the sky under it. The Snow switch turns the lights off and
 on, reduced motion draws them still, a hidden tab stops the ticks, a resize

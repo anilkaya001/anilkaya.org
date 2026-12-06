@@ -75,6 +75,7 @@
   .flows-body[data-design="2"] > .fx-ground { display: none; }
 }
 .flows-body[data-design="2"] .fx-bar.has-hero:not(.is-scrolled)::before { opacity: 0; }
+.flows-body[data-design="2"][data-flows-page="desk"] .fx-bar::before { opacity: 0; }
 .flows-body[data-design="2"] .fx-bar::before { transition: opacity var(--dur-fade) linear; }
 .flows-body[data-design="2"] .fx-bar .ui-fresh { border-radius: var(--r-sm); }
 .flows-body[data-design="2"] .fx-bar .fx-iconbtn { border-radius: var(--r-sm); }
