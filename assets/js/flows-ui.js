@@ -1008,7 +1008,7 @@
     FRESH.beatAt = Date.now();
     FRESH.beatSource = src;
     const b = $("fxFresh");
-    if (b) b.dataset.beat = FRESH.beats % 2 ? "a" : "b";
+    if (b) document.body.dataset.fxBeat = b.dataset.beat = FRESH.beats % 2 ? "a" : "b";
   }
   let paintT = 0;
   function schedulePaint(state, age) {
@@ -1034,7 +1034,7 @@
     const label = state === "live" ? "Live" : state === "stale" && !behind ? "Stale" : age !== null ? "Fresh " + MID + " " + span(age) : S ? (S === F.trtDay(Date.now()) ? "Today" : state === "closed" ? "Closed " + MID + " " + F.day(S) : F.day(S)) : state === "pending" ? "Session" : state === "closed" ? "Closed" : "Open";
     const feed = FRESH.transport || "";
     if (b.dataset.state === state && b.dataset.label === label && (b.dataset.feed || "") === feed) return;
-    b.dataset.state = state;
+    document.body.dataset.fxFresh = b.dataset.state = state;
     b.dataset.label = label;
     b.dataset.feed = feed;
     b.replaceChildren(glyph(def.g), h("span", { class: "fx-fresh-l" }, label));
