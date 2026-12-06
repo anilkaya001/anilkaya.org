@@ -1447,7 +1447,7 @@
     const opening = !GLANCE.ready;
     mountGlance();
     GLANCE.ready = true;
-    if (opening && $("ftBars") && SURF.view === "price" && !new URLSearchParams(location.search).get("chart")) setView("bars");
+    if (opening && $("ftBars") && SURF.view === "price" && !/^(response|surface)$/.test(new URLSearchParams(location.search).get("chart") || "")) setView("bars");
     else if (SURF.view === "bars") loadBars();
   }
 

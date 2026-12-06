@@ -177,7 +177,46 @@ async function recorded(w, rec) {
   return facts(w.page);
 }
 
+const PROFILE = (() => {
+  const z = card.panels.levels.zeroGamma, pts = z.profile.x.map((x, i) => [x, z.profile.g[i]]).sort((a, b) => a[0] - b[0]);
+  const at = (x) => { for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) return pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * (x - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]); return null; };
+  const spot = card.panels.levels.spot;
+  return { spot, flip: z.px, gs: at(spot), at };
+})();
+const MULT = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
+const dollars = (t) => { const m = /about \$([\d.]+)([KMBT])/.exec(t || ""); return m ? Number(m[1]) * MULT[m[2]] : null; };
+
 const WORLDS = {
+  async stored(mutate, rule) {
+    const w = await world({ mutate });
+    try {
+      await mounted(w.page);
+      await w.page.waitForFunction(() => { const x = document.querySelector("#ftGResponse .ft-r-site"); return x && !x.hidden && x.querySelector("polyline.ft-r-gc"); }, null, { timeout: 8000 }).catch(() => null);
+      await settle(w.page);
+      const look = () => w.page.evaluate(() => {
+        const host = document.getElementById("ftGResponse"), site = host.querySelector(".ft-r-site"), empty = host.querySelector(".ft-r-empty"), svg = site && site.querySelector("svg");
+        if (!site || !svg) return null;
+        const r = svg.getBoundingClientRect();
+        const ax = [...svg.querySelectorAll("text.ft-r-ax")].filter((t) => /^[\d,]+\.\d\d$/.test(t.textContent)).map((t) => ({ v: Number(t.textContent.replace(/,/g, "")), y: +t.getAttribute("y") - 4 }));
+        const flip = svg.querySelector("line.ft-r-flip"), spot = svg.querySelector("line.ft-r-spot-l");
+        return { shown: !site.hidden, empty: empty ? empty.hidden : null, facts: [...site.querySelectorAll(".ft-r-site-facts li")].map((li) => li.textContent), read: (site.querySelector(".ft-r-site-read") || {}).textContent || "",
+          ax, flip: flip ? +flip.getAttribute("y1") : null, spot: spot ? +spot.getAttribute("y1") : null, areas: svg.querySelectorAll("path.ft-r-gl, path.ft-r-gs").length, box: { x: r.left, y: r.top, w: r.width, h: r.height } };
+      });
+      const g = await look();
+      const fit = (() => { if (!g || g.ax.length < 2) return null; const a = g.ax[0], b = g.ax[g.ax.length - 1]; const k = (b.y - a.y) / (b.v - a.v); return { k, y: (v) => a.y + (v - a.v) * k, ok: g.ax.every((t) => Math.abs(a.y + (t.v - a.v) * k - t.y) < 0.6) }; })();
+      const word = PROFILE.gs < 0 ? "short gamma: hedges trade with the move" : "long gamma: hedges trade against the move";
+      rule("with no recording the tab draws dealer gamma by price from the stored card, in place of the empty box", !!g && g.shown && g.empty === true && g.areas === 2);
+      rule("the spot line says the book's sign and its size per 1% move, read off the stored profile", !!g && g.facts.length >= 3 && g.facts[0].includes(word) && Math.abs(dollars(g.facts[0]) / Math.abs(PROFILE.gs) - 1) < 0.01);
+      rule("the price scale rises upward, and the flip and spot lines sit at their prices on it", !!fit && fit.ok && fit.k < 0 && Math.abs(g.flip - fit.y(PROFILE.flip)) < 0.6 && Math.abs(g.spot - fit.y(PROFILE.spot)) < 0.6);
+      if (g && fit) {
+        await w.page.mouse.move(g.box.x + g.box.w * 0.3, g.box.y + fit.y(PROFILE.spot));
+        await settle(w.page);
+        const h = await look();
+        rule("the pointer reads the gamma at the price under it", !!h && h.read.startsWith("At $") && h.read.includes(PROFILE.gs < 0 ? "short gamma" : "long gamma"));
+      } else rule("the pointer reads the gamma at the price under it", false);
+      return w.errors;
+    } finally { await w.close(); }
+  },
   async desk(mutate, rule) {
     const w = await world({ mutate, gated: true });
     try {
@@ -191,6 +230,7 @@ const WORLDS = {
       rule("the sheet is asked for once, linked once, and applied when the workspace appears", w.asked.sheet === 1 && f0.links === 1 && f0.display === "grid" && f0.hasRow === true && f0.emptyMin === "175px" && f0.busy === null);
       const f1 = await recorded(w, SAMPLE);
       const s1 = (f1 && f1.svg) || NONE;
+      rule("a recording takes the stored view's place", (await w.page.evaluate(() => { const x = document.querySelector("#ftGResponse .ft-r-site"); return !x || x.hidden; })) === true);
       rule("the recorded price is a line in the page's accent, not a filled black shape", s1.historyFill === "none" && s1.historyStroke === s1.accent && s1.historyStroke !== "0,0,0,255");
       rule("the three traces are lines in the three tones", s1.traces.length === 3 && s1.traces.every(([key, stroke, fill]) => fill === "none" && stroke === s1.tones[key]) && new Set(s1.traces.map((t) => t[1])).size === 3);
       rule("every label is 11 px, inside the drawing and readable on its ground", s1.texts.length >= 9 && s1.texts.every((t) => t.size === "11px") && s1.clipped.length === 0 && s1.textContrast >= 4.5);
@@ -282,6 +322,11 @@ const PLANTS = [
   ["the page does not declare the sheet", { html: (h) => h.replace(/ data-css="[^"]*flows-ticker-response\.css[^"]*"/, "") }],
   ["the price line loses its rule", { [SHEET]: (s) => once(s, ".ft-r-plot svg path { fill: none; stroke-width: 1.7; vector-effect: non-scaling-stroke; }", ".ft-r-plot svg path { stroke-width: 1.7; vector-effect: non-scaling-stroke; }") }],
   ["labels in the page's default size", { [SHEET]: (s) => once(s, ".ft-r-plot svg text { fill: var(--label-2); font: 11px var(--font-text); }", ".ft-r-plot svg text { fill: var(--label-2); }") }],
+  ["the stored view never shown", { [SCRIPT]: (s) => once(s, "      empty.hidden = site.has;\n      site.el.hidden = !site.has;", "      site.el.hidden = true;") }],
+  ["long and short gamma swapped in its words", { [SCRIPT]: (s) => once(s, '(gs < 0 ? "short gamma: hedges trade with the move" : "long gamma: hedges trade against the move")', '(gs > 0 ? "short gamma: hedges trade with the move" : "long gamma: hedges trade against the move")') }],
+  ["the stored price scale upside down", { [SCRIPT]: (s) => once(s, "      const y = (v) => top + (hi - v) / (hi - lo) * (bottom - top);", "      const y = (v) => top + (v - lo) / (hi - lo) * (bottom - top);") }],
+  ["the flip drawn at spot", { [SCRIPT]: (s) => once(s, 's("line", { x1: left, x2: right, y1: y(pr.flip), y2: y(pr.flip), class: "ft-r-flip" }, svg);', 's("line", { x1: left, x2: right, y1: y(spot), y2: y(spot), class: "ft-r-flip" }, svg);') }],
+  ["a size read off the wrong price", { [SCRIPT]: (s) => once(s, "const spot = pr.spot, gs = spot === null ? null : gAt(pr.pts, spot);", "const spot = pr.spot, gs = spot === null ? null : gAt(pr.pts, pr.flip || spot);") }],
   ["a host left busy after its workspace is drawn", { [SCRIPT]: (s) => once(s, '      host.removeAttribute("aria-busy");\n      if (!ok) {', "      if (!ok) {") }],
 ];
 for (const [title, mutate] of PLANTS) {
@@ -292,4 +337,4 @@ for (const [title, mutate] of PLANTS) {
 }
 
 await browser.close();
-console.log(`✓ flows-response-render: ${checks} assertions, ${planted} planted wrong builds each failed — the price response tab on the real ticker page in Chromium with no server: its sheet asked for once, the host marked busy until it arrives, and applied before the workspace is drawn, a sheet that fails leaving a sentence and never an unstyled workspace, the recorded price and the three traces drawn as lines in the page's tokens with readable 11 px labels that stay inside the drawing for a five-digit price and on a phone, the source time in TRT, in both designs`);
+console.log(`✓ flows-response-render: ${checks} assertions, ${planted} planted wrong builds each failed — the price response tab on the real ticker page in Chromium with no server: dealer gamma by price drawn from the stored card when no recording is loaded, its sign, size, flip and spot held to the card, its sheet asked for once, the host marked busy until it arrives, and applied before the workspace is drawn, a sheet that fails leaving a sentence and never an unstyled workspace, the recorded price and the three traces drawn as lines in the page's tokens with readable 11 px labels that stay inside the drawing for a five-digit price and on a phone, the source time in TRT, in both designs`);

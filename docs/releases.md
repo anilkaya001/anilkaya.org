@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.22.0 · 2026-12-06 · feature · The price chart: a crosshair that reaches a strike rail on its own fixed scale, drag and stretch in both directions, Month ahead gone, and Price response drawn from stored positioning
 ## 2.21.0 · 2026-12-06 · feature · Financials on every name's page, and names and logos on the boards, Home, Moves, Political and Reporting, for the owner's design
 ## 2.20.0 · 2026-12-06 · feature · A price chart with indicators in the price chart's own box, for the owner
 ## 2.19.0 · 2026-12-06 · feature · Home in the owner's bento placement, with the daily tide, headline thumbnails and the rail hidden at rest (the owner's design)
