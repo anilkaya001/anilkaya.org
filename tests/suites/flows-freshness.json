@@ -1,1 +1,1 @@
-{"name": "flows-freshness", "class": "N", "group": "shard", "timing": true, "medianS": 1.3, "shard": 15, "files": ["flows-freshness-contract.mjs"], "covers": ["assets/js/flows-fresh.js","assets/js/flows-ui.js","wrangler.toml"]}
+{"name": "flows-freshness", "class": "N", "group": "shard", "timing": true, "medianS": 1.3, "shard": 3, "files": ["flows-freshness-contract.mjs"], "covers": ["assets/js/flows-fresh.js","assets/js/flows-ui.js","wrangler.toml"]}

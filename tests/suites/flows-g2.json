@@ -1,1 +1,1 @@
-{"name": "flows-g2", "class": "N", "group": "shard", "timing": false, "medianS": 1.1, "shard": 21, "command": "node flows-g2.mjs", "files": ["flows-g2.mjs"], "covers": ["assets/css/*.css"]}
+{"name": "flows-g2", "class": "N", "group": "shard", "timing": false, "medianS": 1.1, "shard": 4, "command": "node flows-g2.mjs", "files": ["flows-g2.mjs"], "covers": ["assets/css/*.css"]}
