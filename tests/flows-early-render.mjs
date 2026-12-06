@@ -43,7 +43,8 @@ function answer(u) {
 
 const browser = await launch();
 
-async function open({ html, url, hold = {}, hang = [], patch = null, clock = false, settleMs = 2600 }) {
+const QUIET_MS = 1800, SETTLE_CAP_MS = 12000;
+async function open({ html, url, hold = {}, hang = [], patch = null, clock = false, settleMs = 0 }) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
   const page = await context.newPage();
   const log = [], errors = [], failed = [];
@@ -77,7 +78,14 @@ async function open({ html, url, hold = {}, hang = [], patch = null, clock = fal
   });
   if (clock) await page.clock.install({ time: NOW });
   await page.goto(ORIGIN + url, { waitUntil: "load" });
-  if (!clock) await page.waitForTimeout(settleMs);
+  if (!clock && settleMs) await page.waitForTimeout(settleMs);
+  if (!clock && !settleMs) {
+    for (let quiet = 0, seen = -1, spent = 0; quiet < QUIET_MS && spent < SETTLE_CAP_MS; spent += 150) {
+      await page.waitForTimeout(150);
+      quiet = log.length === seen ? quiet + 150 : 0;
+      seen = log.length;
+    }
+  }
   const asked = (p) => log.filter((e) => e.kind === "asked" && e.path === p);
   const flows = () => log.filter((e) => e.kind === "asked" && e.path.startsWith("/api/flows/")).map((e) => e.path).sort();
   const left = () => page.evaluate(() => { const el = document.getElementById("fxEarly"); return el && el.reads instanceof Map ? [...el.reads.keys()] : null; });
@@ -87,7 +95,7 @@ async function open({ html, url, hold = {}, hang = [], patch = null, clock = fal
 const CONTROL = {};
 for (const [name, k] of Object.entries(KINDS)) {
   const html = k.html();
-  ok(new RegExp('<script async id="fxEarly" src="/assets/js/flows-early\\.js\\?v=\\d+" data-reads="[^"]+"></script>').test(html), name + ": the page declares its first reads on one async script");
+  ok(new RegExp('<script id="fxEarly" src="/assets/js/flows-early\\.js\\?v=\\d+" data-reads="[^"]+"></script>').test(html) && html.split('id="fxEarly"').length === 2, name + ": the page declares its first reads on one script that runs where it stands, never async or deferred");
   ok(html.indexOf('id="fxEarly"') < html.indexOf('rel="stylesheet"') && html.indexOf('id="fxEarly"') < html.indexOf("</head>"), name + ": in the head, ahead of the stylesheets, so it is the first thing asked for");
   const plain = await open({ html, url: k.url, hold: { [EARLY]: "missing" } });
   CONTROL[name] = plain.flows();
@@ -120,13 +128,17 @@ async function judgePages(opts = {}) {
   return out;
 }
 
+const TAG = /<script id="fxEarly"[^>]*><\/script>\n/;
+const moved = (html) => html.replace(TAG, "").replace("</body>", html.match(TAG)[0].replace("<script id=", "<script defer id=") + "</body>");
 async function judgeLate(opts = {}) {
   const out = [];
   for (const name of ["long", "ticker"]) {
     const k = KINDS[name];
-    const m = await open({ html: k.html(), url: k.url, hold: { [EARLY]: 900 }, patch: opts.patch || null });
+    const html = moved(k.html());
+    if (html.indexOf('id="fxEarly"') < html.indexOf("flows-ui.js")) out.push(name + ": the test did not move the early script behind the kernel");
+    const m = await open({ html, url: k.url, patch: opts.patch || null });
     const twice = k.reads.filter((u) => m.asked(u).length !== 1);
-    if (twice.length) out.push(name + ": an early script that arrives after the kernel asks again for " + twice.join(", "));
+    if (twice.length) out.push(name + ": an early script that runs after the kernel asks again for " + twice.join(", "));
     if (JSON.stringify(m.flows()) !== JSON.stringify(CONTROL[name])) out.push(name + ": a late early script changes what the page reads");
     await m.context.close();
   }
@@ -149,7 +161,7 @@ async function judgeNames(opts = {}) {
 }
 
 const RIG = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>rig</title>
-<script async id="fxEarly" src="${EARLY}?v=1" data-reads="/api/flows/a /api/flows/b /api/flows/c /api/flows/d /api/flows/a"></script></head>
+<script id="fxEarly" src="${EARLY}?v=1" data-reads="/api/flows/a /api/flows/b /api/flows/c /api/flows/d /api/flows/a"></script></head>
 <body class="flows-body"><main id="flowsMain"></main><script src="${KERNEL}?v=1"></script></body></html>`;
 
 async function judgeRig(opts = {}) {
@@ -200,7 +212,7 @@ async function judgeStall(opts = {}) {
 }
 
 eq(await judgePages(), [], "every page asks for each declared read once, before its kernel has loaded, takes them all, and reads exactly what it read before");
-eq(await judgeLate(), [], "an early script that arrives late starts nothing");
+eq(await judgeLate(), [], "an early script that runs after the kernel starts nothing");
 eq(await judgeNames(), [], "the ticker's reads carry the page's own name, and none leaves without one");
 eq(await judgeRig(), [], "an early read is taken once, obeys the caller's signal and the deadline, and leaves other requests alone");
 eq(await judgeStall(), [], "a stalled early read ends at the page's deadline");
