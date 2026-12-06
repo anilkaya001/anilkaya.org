@@ -403,7 +403,7 @@ async function floats(page, { deep = true, spec = null } = {}) {
 const browser = await launch();
 const started = Date.now();
 const failures = [];
-const soft = { cut: 0, under44: 0, marks: 0, tabs: 0, rounded: 0, rings: 0, ringsClipped: 0 };
+const soft = { cut: 0, under44: 0, marks: 0, tabs: 0, rounded: 0, rings: 0, ringsClipped: 0, pinned: 0 };
 const CURVED = [1440, 390];
 let swept = 0;
 try {
@@ -413,16 +413,18 @@ try {
     if (!DESIGN_PAGES.includes(designPageOf(html))) continue;
     for (const size of VIEWPORTS) if (!ONLY || ONLY.test(`${spec.id}@${size[0]}`)) jobs.push({ spec, size });
   }
+  const kept = ALL.find((spec) => spec.id === "long");
+  if (kept && (!ONLY || ONLY.test(`long-pinned@${VIEWPORTS[0][0]}`))) jobs.push({ spec: kept, size: VIEWPORTS[0], pin: true });
   const worker = async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
-      const { spec, size } = job;
-      const key = `${spec.id}@${size[0]}x${size[1]}`;
+      const { spec, size, pin = false } = job;
+      const key = `${spec.id}${pin ? "-pinned" : ""}@${size[0]}x${size[1]}`;
       let handle = null;
       try {
-        handle = await open(browser, spec, size, shelled(spec));
+        handle = await open(browser, spec, size, pin ? PAGES.railShell(shelled(spec), "fn_rail=pin") : shelled(spec));
         const { bad, m, seen, rounded } = await judge(handle.page, spec, size[0], handle.errors, { tabs: true, g2: CURVED.includes(size[0]) });
         soft.cut += m.cut.length; soft.under44 += size[0] < 600 ? m.under44 : 0; soft.marks += m.marks; soft.tabs += seen; soft.rounded += rounded;
-        swept++;
+        if (pin) soft.pinned = rounded; else swept++;
         if (bad.length) failures.push(`${key}: ${bad.join(" ;; ")}`);
       } catch (error) {
         failures.push(`${key}: ${String(error && error.message || error).slice(0, 300)}`);
@@ -434,7 +436,8 @@ try {
   await Promise.all(Array.from({ length: JOBS }, worker));
   eq(failures, [], "WITH THE SWITCH ON, EVERY FLOWS PAGE AT 1440x820, 1024x768 AND 390x844: the body is marked, one h1, no horizontal scroll, no page scroll on a one-screen page, no text cut by a clipping ancestor, every target at least 24px or reachable over 24px, no page error, text at 4.5:1 over its own pixels, and a visible focus ring on every sampled control; then every further tab of the page's first tab list is pressed and held to the same layout checks. AT 1440x820 AND 390x844, IN EVERY ONE OF THOSE STATES, EVERY VISIBLE ELEMENT WITH A RADIUS CARRIES THE REGISTERED CURVE: natively its role's superellipse on a corner box of 1.3 radii, and, with corner-shape dropped by an injected rule, the generated path of the same curve for its size, control point for control point; a full circle stays a circle; nothing the design left square is rounded; and no clipped element keeps a part outside its box");
   if (!ONLY) ok(swept >= ALL.length * VIEWPORTS.length, `every page was swept at every viewport (${swept})`);
-  if (!ONLY) ok(soft.rounded > 15000, `the curve check read ${soft.rounded} rounded elements across both tiers`);
+  if (!ONLY) ok(soft.rounded > 13500, `the curve check read ${soft.rounded} rounded elements across both tiers, the rail at rest and so not among them`);
+  if (!ONLY) ok(soft.pinned > 40, `and with the rail pinned on a board its rounded boxes were read in both tiers too (${soft.pinned} on that page)`);
   console.log(`    rings: ${soft.rings} read, ${soft.ringsClipped} clipped; glass: ${glassSeen.rimmed} rims and ${glassSeen.lensed} lenses read`);
   if (!ONLY) ok(glassSeen.rimmed > 1000 && glassSeen.lensed > 100, `IN EVERY ONE OF THOSE STATES EVERY GLASS SURFACE WAS READ: ${glassSeen.rimmed} rims, each the registered one for its material and radius and none on a box smaller than two of its tiles, ${glassSeen.lensed} lenses, each a registered one for its radius, and no pane, knob, chrome or float of a registered radius left without its rim`);
   if (!ONLY) ok(soft.rings > 1200 && soft.ringsClipped > 20, `IN THE PATH TIER ${soft.rings} FOCUSED CONTROLS WERE READ: the ${soft.ringsClipped} that are clipped to the path draw their ring inside it, and every other one keeps the offset it has natively`);
