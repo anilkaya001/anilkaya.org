@@ -155,7 +155,10 @@ const hostsPainted = (page) => page.evaluate(() => {
   return { chg: n(["ccChgStats", "ccChgNote", "ccChgList", "spinePlot"]), vol: n(["ccVol"]), events: n(["ccEvents"]), news: n(["ccNews"]) };
 });
 const scrollNear = (page) => page.click("#hmPager [data-page=glance]");
-const firstPaintReady = (page) => page.waitForFunction(() => document.getElementById("ccMetals").children.length > 0 && document.getElementById("ccLean").children.length > 0 && document.querySelectorAll("#ccBull .hm-lrow").length > 0, null, { timeout: 15000 });
+const firstPaintReady = (page) => page.waitForFunction(() => {
+  const metals = document.getElementById("ccMetals"), lean = document.getElementById("ccLean");
+  return Boolean(metals && lean && metals.children.length > 0 && lean.children.length > 0 && document.querySelectorAll("#ccBull .hm-lrow").length > 0);
+}, null, { timeout: 15000 });
 const modulesPainted = (page) => page.waitForFunction(() => document.querySelectorAll("#ccChgList .hm-crow").length > 0 &&
   document.querySelectorAll("#ccEvents .ui-row").length > 0 && document.querySelectorAll("#ccNews .hm-news-open").length === 1 && document.querySelectorAll("#ccVol [data-empty]:not([data-loading])").length === 1, null, { timeout: 15000 });
 
@@ -166,7 +169,7 @@ try {
     await page.goto("https://example.test/flows/", { waitUntil: "commit" });
     await firstPaintReady(page);
     await page.waitForFunction(() => window.__loadAt > 0, null, { timeout: 15000 });
-    await page.waitForFunction(() => window.FlowsUI.homeKit.attached, null, { timeout: 15000 });
+    await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.homeKit && window.FlowsUI.homeKit.attached), null, { timeout: 15000 });
     eq(requested(log).length, 1, "AT 1440x900 THE CHUNK IS REQUESTED ONCE WITHOUT ANYONE ASKING: What changed is on the first screen, so the request follows the load event");
     const at = requested(log)[0].at;
     ok(at >= state.atLoad.loaded - 5, "AND THE REQUEST CAME AFTER THE LOAD EVENT, not before it");
@@ -206,7 +209,7 @@ try {
     await sleep(700);
     eq(requested(log).length, 0, "nor when the Flow or Names page opens, which hold no deferred module");
     await scrollNear(page);
-    await page.waitForFunction(() => window.FlowsUI.homeKit.attached, null, { timeout: 15000 });
+    await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.homeKit && window.FlowsUI.homeKit.attached), null, { timeout: 15000 });
     eq(requested(log).length, 1, "but opening the Glance page requests it, once");
     ok(requested(log)[0].at >= state.atLoad.loaded - 5, "after the load event");
     await context.close();
@@ -216,7 +219,7 @@ try {
     const { context, page, log, state, errors } = await open(browser, { chunkDelay: 1200 });
     await page.goto("https://example.test/flows/", { waitUntil: "commit" });
     await firstPaintReady(page);
-    await page.waitForFunction(() => window.FlowsUI.homeKit.attached, null, { timeout: 15000 });
+    await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.homeKit && window.FlowsUI.homeKit.attached), null, { timeout: 15000 });
     await modulesPainted(page);
     eq(state.atLoad.chg, 0, "DATA THAT ARRIVED BEFORE THE CHUNK IS HELD AND PAINTED WHEN IT LANDS: the module was empty when the chunk was asked for");
     const rows = await page.evaluate(() => ({
@@ -237,7 +240,7 @@ try {
     const { context, page, log, errors } = await open(browser, { dataDelay: 1800 });
     await page.goto("https://example.test/flows/", { waitUntil: "commit" });
     await page.waitForFunction(() => window.__loadAt > 0, null, { timeout: 15000 });
-    await page.waitForFunction(() => window.FlowsUI.homeKit.attached, null, { timeout: 15000 });
+    await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.homeKit && window.FlowsUI.homeKit.attached), null, { timeout: 15000 });
     eq(await hostsPainted(page), { chg: 0, vol: 0, events: 0, news: 0 }, "THE CHUNK BEFORE THE DATA: attached and nothing painted for data that has not arrived");
     await firstPaintReady(page);
     await modulesPainted(page);

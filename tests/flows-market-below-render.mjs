@@ -84,7 +84,7 @@ async function open(browser, { viewport = { width: 1440, height: 700 }, chunk = 
 const requested = (log) => log.filter((x) => x.path === CHUNK);
 const bodies = (page, ids) => page.evaluate((list) => Object.fromEntries(list.map((id) => [id, document.getElementById(id).children.length])), ids);
 const zero = (ids) => Object.fromEntries(ids.map((id) => [id, 0]));
-const upperReady = (page) => page.waitForFunction((ids) => ids.every((id) => document.getElementById(id).children.length > 0), UPPER, { timeout: 15000 });
+const upperReady = (page) => page.waitForFunction((ids) => ids.every((id) => { const el = document.getElementById(id); return Boolean(el && el.children.length > 0); }), UPPER, { timeout: 15000 });
 const lowerPainted = (page) => page.waitForFunction((ids) => ids.every((id) => document.getElementById(id).children.length > 0), LOWER, { timeout: 15000 });
 
 const browser = await launch();
@@ -94,7 +94,7 @@ try {
     await page.goto("https://example.test/flows/market/", { waitUntil: "commit" });
     await upperReady(page);
     await page.waitForFunction(() => window.__loadAt > 0, null, { timeout: 15000 });
-    await page.waitForFunction(() => window.FlowsUI.marketKit.attached, null, { timeout: 15000 });
+    await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.marketKit && window.FlowsUI.marketKit.attached), null, { timeout: 15000 });
     eq(requested(log).length, 1, "THE CHUNK IS REQUESTED ONCE, after the upper modules have drawn: every tab shares one box, so it is near the viewport from the first frame");
     await lowerPainted(page);
     ok((await bodies(page, LOWER)) && Object.values(await bodies(page, LOWER)).every((n) => n > 0), "all fourteen lower bodies draw once the chunk has run");
@@ -115,7 +115,7 @@ try {
     const { context, page, log, errors } = await open(browser, { chunkDelay: 1200 });
     await page.goto("https://example.test/flows/market/", { waitUntil: "commit" });
     await upperReady(page);
-    await page.waitForFunction(() => window.FlowsUI.marketKit.attached, null, { timeout: 15000 });
+    await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.marketKit && window.FlowsUI.marketKit.attached), null, { timeout: 15000 });
     await lowerPainted(page);
     eq(errors, [], "DATA THAT ARRIVED BEFORE THE CHUNK IS HELD AND PAINTED WHEN IT LANDS, with no page error");
     eq(requested(log).length, 1, "one request for the chunk");
@@ -130,7 +130,7 @@ try {
     eq(requested(log).length, 0, "THE CHUNK IS NOT ASKED FOR BEFORE THE UPPER MODULES HAVE DRAWN: with the data 1.8 s late, nothing is requested after the load event");
     eq(await bodies(page, LOWER), zero(LOWER), "and nothing lower is drawn");
     await upperReady(page);
-    await page.waitForFunction(() => window.FlowsUI.marketKit.attached, null, { timeout: 15000 });
+    await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.marketKit && window.FlowsUI.marketKit.attached), null, { timeout: 15000 });
     await lowerPainted(page);
     eq(errors, [], "once the upper modules have drawn the chunk is asked for and draws with no page error");
     eq(requested(log).length, 1, "one request for the chunk");
@@ -174,7 +174,7 @@ try {
     const { context, page, errors } = await open(browser, { viewport: { width: 390, height: 844 } });
     await page.goto("https://example.test/flows/market/", { waitUntil: "commit" });
     await upperReady(page);
-    await page.waitForFunction(() => window.FlowsUI.marketKit.attached, null, { timeout: 15000 });
+    await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.marketKit && window.FlowsUI.marketKit.attached), null, { timeout: 15000 });
     await lowerPainted(page);
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "AT 390 PX nothing overflows once the lower modules are drawn");
     eq(errors, [], "no page error at 390 px");
