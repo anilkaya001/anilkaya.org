@@ -1957,7 +1957,7 @@
       netHost.classList.remove("is-slot", "is-quiet");
       netMode = want;
       if (want === "3d") netNow = api.net.mount(netHost, netHost.dataset.ambient === "1" ? { ambient: true, fit: true, universe: P.ivd } : { fit: true, universe: P.ivd });
-      else if (api.netMap) { netNow = api.netMap.mount(netHost, {}); netSectors(netNow); }
+      else if (api.netMap) { netNow = api.netMap.mount(netHost, BENTO ? { narrow: 480 } : {}); netSectors(netNow); }
       netSend();
     });
   }

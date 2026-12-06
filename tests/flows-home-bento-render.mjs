@@ -147,6 +147,12 @@ try {
         return b.width < 40 || b.height < 24 || b.left < s.left - 1 || b.right > s.right + 1 || b.top < s.top - 1 || b.bottom > s.bottom + 1;
       }).map((e) => e.id));
       eq(lost, [], `${width}x${height}: every shown tile has a box inside the stage`);
+      if (fit === "l") {
+        await page.waitForFunction(() => document.querySelector("#hmNet .nm-svg, #hmNet .nm-empty, #hmNet canvas"), null, { timeout: 15000 }).catch(() => null);
+        const caps = await page.evaluate(() => document.querySelectorAll("#hmNet .nm-svg .nm-cap").length);
+        const map = await page.evaluate(() => Boolean(document.querySelector("#hmNet .nm-svg")));
+        if (map) eq(caps, 4, "1440x820: the network tile draws all four layers, as the picture does");
+      }
       if (fit === "s") {
         const pager = await page.evaluate(() => [...document.querySelectorAll("#hmPager button")].map((b) => b.textContent));
         eq(pager, ["Now", "Flow", "Names", "Glance"], "the phone keeps the pager");
