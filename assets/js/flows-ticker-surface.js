@@ -70,7 +70,7 @@
     const S = xp.spot;
     const K0 = known.length ? Math.min(...known) : S !== null ? S * 0.88 : null;
     const K1 = known.length ? Math.max(...known) : S !== null ? S * 1.12 : null;
-    const out = { xp, rows, S, K0, K1, fit: [], ivLo: null, ivHi: null, mesh: [], rings: [], calendar: { checked: 0, breaks: [] }, sqMin: null, sqMax: null, depth: () => 0, wAt: () => null, ivAt: () => null, why: xp.why };
+    const out = { xp, rows, S, K0, K1, fit: [], ivLo: null, ivHi: null, mesh: [], rings: [], calendar: { checked: 0, breaks: [] }, sqMin: null, sqMax: null, depth: () => 0, wAt: () => null, ivAt: () => null, localAt: () => null, localNode: () => null, local: () => ({ n: 0, shown: 0, why: {}, lo: null, hi: null }), hurst: null, why: xp.why };
     if (!rows.length || K0 === null || !(K1 > K0)) return out;
     const sq = rows.map((r) => Math.sqrt(r.Tx));
     out.sqMin = Math.min(...sq);
@@ -93,6 +93,37 @@
       if (!(w > 0) || !(T > 0)) return null;
       return { w, T, iv: Math.sqrt(w / T), d: out.sqMax > out.sqMin ? (Math.sqrt(T) - out.sqMin) / (out.sqMax - out.sqMin) : 0.5 };
     };
+    const wFn = (r) => (k) => { try { return num(FQ.sliceTotalVariance(r.slice, k)); } catch (e) { return null; } };
+    const canLocal = !!(FQ && typeof FQ.localVolBetween === "function");
+    const dOf = (T) => (out.sqMax > out.sqMin ? (Math.sqrt(T) - out.sqMin) / (out.sqMax - out.sqMin) : 0.5);
+    const lvOf = (res, T) => (res.lv === null ? { lv: null, why: res.why } : { lv: res.lv, iv: res.lv, why: null, d: dOf(T) });
+    out.localAt = (r0, r1, u, K) => {
+      if (!canLocal || !fitted(r0) || !fitted(r1) || !(K > 0)) return null;
+      return lvOf(FQ.localVolBetween({ w0: wFn(r0), w1: wFn(r1), T0: r0.Tx, T1: r1.Tx, F0: r0.F, F1: r1.F, u, K }), r0.Tx + (r1.Tx - r0.Tx) * u);
+    };
+    out.localNode = (fi, K) => {
+      const r = out.fit[fi];
+      if (!r) return null;
+      if (fi > 0) return out.localAt(out.fit[fi - 1], r, 1, K);
+      if (!canLocal || S === null || !(K > 0)) return null;
+      return lvOf(FQ.localVolBetween({ w0: null, w1: wFn(r), T0: 0, T1: r.Tx, F0: S, F1: r.F, u: 1, K }), r.Tx);
+    };
+    let localSum = null;
+    out.local = () => {
+      if (localSum) return localSum;
+      const vals = [], why = {};
+      let n = 0;
+      for (const q of out.mesh) for (const u of [q.u0, q.u1]) for (let i = 0; i < NK; i++) {
+        const r = out.localAt(q.r0, q.r1, u, K0 + ((K1 - K0) * i) / (NK - 1));
+        if (!r) continue;
+        n++;
+        if (r.lv === null) why[r.why] = (why[r.why] || 0) + 1; else vals.push(r.lv);
+      }
+      const lo = vals.length ? Math.floor(Math.min(...vals) * 100) / 100 : null, hi = vals.length ? Math.ceil(Math.max(...vals) * 100) / 100 : null;
+      localSum = { n, shown: vals.length, why, lo, hi: hi !== null && hi <= lo ? lo + 0.01 : hi };
+      return localSum;
+    };
+    out.hurst = FQ && typeof FQ.skewHurst === "function" ? FQ.skewHurst(rows.filter((r) => r.q && r.method !== "essvi-interp" && r.Tx > 0).map((r) => ({ T: r.Tx, q: r.q }))) : null;
     const ks = (n) => Array.from({ length: n }, (_, i) => K0 + ((K1 - K0) * i) / (n - 1));
     const body = [];
     for (const r of out.fit) for (const K of ks(23)) { const v = out.ivAt(r, K); if (v !== null) body.push(v); }
@@ -204,13 +235,13 @@
     return camera({ cx: w / 2 - ((x0 + x1) / 2) * scale, cy: hh / 2 - ((y0 + y1) / 2) * scale, scale, yaw: view.yaw, pitch: view.pitch, dist });
   }
 
-  function labeler(ctx, w, hh, font, out) {
+  function labeler(ctx, w, hh, font, out, reserved) {
     const queue = [];
     const hit = (a, b) => a[0] < b[2] + 2 && b[0] < a[2] + 2 && a[1] < b[3] + 1 && b[1] < a[3] + 1;
     return {
       add(text, x, y, align, prio, color, bold) { queue.push({ text, x, y, align, prio, color, bold, n: queue.length }); },
       flush() {
-        const kept = [];
+        const kept = (reserved || []).map((box) => ({ box, q: null }));
         queue.sort((a, b) => b.prio - a.prio || a.n - b.n);
         for (const q of queue) {
           ctx.font = (q.bold ? "600 " : "") + font;
@@ -463,7 +494,7 @@
     const mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
     const M = {
       reduced: !!(mq && mq.matches), grow: 1, growT0: 0, cam: null, vy: 0, vp: 0, zt: 1, auto: false, dir: 1, userAt: -1e9, down: false, visible: document.visibilityState !== "hidden", inView: true,
-      tw: 1, twT0: 0, prev: null, rise: null, riseP: 1, riseT0: 0, emph: [], spot: 0, spotT: 0, hs: -1, hj: -1, hi: -1, hK: 0, hd: 0, hy: 0, hk: 0, hdd: 0, hyy: 0, hv: null, hl: "",
+      tw: 1, twT0: 0, prev: null, rise: null, riseP: 1, riseT0: 0, emph: [], spot: 0, spotT: 0, hs: -1, hj: -1, hi: -1, hK: 0, hd: 0, hy: 0, hk: 0, hdd: 0, hyy: 0, hv: null, hl: "", mode: "iv",
       cu: null, shown: null, last: 0, raf: 0, dirty: false, frames: 0,
     };
     let sel = input.expiry && sm.rows.some((r) => r.expiry === input.expiry) ? input.expiry : GM.defaultExpiry(sm.rows);
@@ -537,7 +568,7 @@
         if (M.spot < 0.02 || M.hs !== id) { M.hk = p.K; M.hdd = p.d; M.hyy = p.k; }
         M.hs = id; M.hj = p.j; M.hi = p.i; M.hK = p.K; M.hd = p.d; M.hy = p.k; M.spotT = 1;
         const row = sm.rows.find((r) => r.j === p.j);
-        M.hl = "$" + F.px(p.K, p.K % 1 ? 1 : 0) + MID + (row ? F.day(row.expiry) : "");
+        M.hl = (M.mode === "lv" && id === "v" ? "Local" + MID : "") + "$" + F.px(p.K, p.K % 1 ? 1 : 0) + MID + (row ? F.day(row.expiry) : "");
         M.cu = M.reduced || M.shown === null ? null : { from: M.shown, to: p.v, t0: nowMs() };
         M.hv = p.v;
         if (!M.cu) M.shown = p.v;
@@ -566,10 +597,11 @@
 
     const gName = (xp) => (xp.basis === "traded" ? "traded gamma, no dollar unit" : "$ per 1% move");
     function paintKey() {
-      const lo = sm.ivLo, hi = sm.ivHi;
+      const loc = M.mode === "lv" ? sm.local() : null;
+      const lo = loc ? loc.lo : sm.ivLo, hi = loc ? loc.hi : sm.ivHi;
       const grad = "linear-gradient(90deg," + VOL.map((n) => "var(" + n + ")").join(",") + ")";
-      const bits = [h("span", { class: "ftsf-k" }, "implied vol"), h("i", { class: "ftsf-ramp", "aria-hidden": "true", style: { background: grad } })];
-      bits.push(h("span", null, lo === null ? "no fitted expiry, so no volatility scale" : volPt(lo) + "% to " + volPt(hi) + "% across the fitted body"));
+      const bits = [h("span", { class: "ftsf-k" }, loc ? "local vol" : "implied vol"), h("i", { class: "ftsf-ramp", "aria-hidden": "true", style: { background: grad } })];
+      bits.push(h("span", null, lo === null ? "no fitted expiry, so no volatility scale" : volPt(lo) + "% to " + volPt(hi) + "% across the " + (loc ? "drawn surface" : "fitted body")));
       bits.push(h("span", { class: "ftsf-sep" }, MID.trim()));
       bits.push(h("span", null, tm ? "gamma height scale ±" + gWord(sm.xp, tm.cap) + " (98th percentile of cells)" : "no gamma height scale: " + (sm.xp.why.gamma || "no gamma")));
       keyEl.replaceChildren(...bits);
@@ -768,10 +800,11 @@
     function surfaceDraw(ctx, w, hh, s, out) {
       const phone = w < 380;
       const mx = phone ? 26 : 34, my = phone ? 30 : 34;
-      const lab = labeler(ctx, w, hh, (phone ? 10 : 11) + "px \"Google Sans\", system-ui, sans-serif", out);
+      const lab = labeler(ctx, w, hh, (phone ? 10 : 11) + "px \"Google Sans\", system-ui, sans-serif", out, s.reserve ? s.reserve(w) : null);
       const eT = EASE.out(M.tw);
-      const pv = M.prev && M.tw < 1 ? M.prev : null;
-      const lo = pv && pv.ivLo !== null ? lerp(pv.ivLo, sm.ivLo, eT) : sm.ivLo, hi = pv && pv.ivHi !== null ? lerp(pv.ivHi, sm.ivHi, eT) : sm.ivHi;
+      const loc = M.mode === "lv" ? sm.local() : null;
+      const pv = !loc && M.prev && M.tw < 1 ? M.prev : null;
+      const lo = loc ? loc.lo : pv && pv.ivLo !== null ? lerp(pv.ivLo, sm.ivLo, eT) : sm.ivLo, hi = loc ? loc.hi : pv && pv.ivHi !== null ? lerp(pv.ivHi, sm.ivHi, eT) : sm.ivHi;
       const deep = (r) => clamp(r * 0.62, 2.4, 4.6);
       const tall = (r) => clamp(r * 0.5, 1.1, 2.2);
       const box = (r) => [-r, r].flatMap((x) => [-deep(r), deep(r)].flatMap((z) => [[x, 0, z], [x, tall(r), z]]));
@@ -789,7 +822,9 @@
         const ov = o ? pv.ivAt(o, K) : null;
         return ov === null || ov === undefined ? v : lerp(ov, v, eT);
       };
+      const nodeLv = (r, K) => { const l = sm.localNode(sm.fit.indexOf(r), K); return l && l.lv !== null ? l.lv : null; };
       const bNow = (r0, r1, u, K) => {
+        if (loc) { const l = sm.localAt(r0, r1, u, K); return l && l.lv !== null ? l : null; }
         const b = sm.between(r0, r1, u, K);
         if (!b || !pv) return b;
         const o0 = oldRow(r0), o1 = oldRow(r1);
@@ -805,7 +840,7 @@
       for (let v = Math.ceil(lo / ys - 1e-9) * ys; v <= hi + 1e-9; v += ys) yTicks.push({ p: Y(v), t: volPt(v) + "%" });
       const spot = M.hs === s.id ? M.spot : 0;
       const hovJ = spot > 0 ? M.hj : -1;
-      const g = { w, h: hh, phone, xr, zr, y0: 0, y1: yr, xTicks, zTicks, yTicks, titles: { x: "Strike", z: "Expiry", y: "Implied vol" } };
+      const g = { w, h: hh, phone, xr, zr, y0: 0, y1: yr, xTicks, zTicks, yTicks, titles: { x: "Strike", z: "Expiry", y: loc ? "Local vol" : "Implied vol" } };
       const fr = frame(ctx, cam, g);
       levelLines(ctx, fr, cam, g, sm, X, lab);
       const bg = cssVar("--surface-1"), ink = cssVar("--label-1"), accent = cssVar("--accent-ink"), faint = cssVar("--label-3");
@@ -813,7 +848,7 @@
       const R = sm.mesh.length, VN = R * 2 * NK;
       if (!s.mb || s.mb.n !== VN) s.mb = { n: VN, vx: new Float64Array(VN), vy: new Float64Array(VN), vz: new Float64Array(VN), iv: new Float64Array(VN), dd: new Float64Array(VN), ok: new Uint8Array(VN), cache: null, ids: [], qz: new Float64Array(R * NK), qsh: new Float64Array(R * NK), qiv: new Float64Array(R * NK) };
       const mb = s.mb;
-      if (pv || !mb.cache || mb.cache !== sm) {
+      if (pv || !mb.cache || mb.cache !== sm || mb.mode !== M.mode) {
         for (let r = 0; r < R; r++) {
           const q = sm.mesh[r];
           for (let side = 0; side < 2; side++) {
@@ -827,6 +862,7 @@
           }
         }
         mb.cache = pv ? null : sm;
+        mb.mode = M.mode;
       }
       const V = s.V || (s.V = new Float64Array(3));
       for (let o = 0; o < VN; o++) {
@@ -882,7 +918,7 @@
         ctx.beginPath();
         let started = false;
         for (let k = 0; k < NK; k++) {
-          const v = ivNow(r, Ks[k]);
+          const v = loc ? nodeLv(r, Ks[k]) : ivNow(r, Ks[k]);
           if (v === null) continue;
           const q = cam(X(Ks[k]), Y(v, d), Z(d));
           if (started) ctx.lineTo(q.x, q.y); else { ctx.moveTo(q.x, q.y); started = true; }
@@ -895,7 +931,7 @@
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
-      for (const r of sm.rows) for (const [K, v] of r.quotes) {
+      if (!loc) for (const r of sm.rows) for (const [K, v] of r.quotes) {
         if (K < sm.K0 || K > sm.K1 || v < lo || v > hi) continue;
         const q = cam(X(K), Y(v, sm.depth(r)), Z(sm.depth(r)));
         ctx.beginPath();
@@ -906,7 +942,7 @@
         ctx.lineWidth = 0.8;
         ctx.stroke();
       }
-      for (const ring of sm.rings) {
+      if (!loc) for (const ring of sm.rings) {
         const q = cam(X(ring.K), Y(ring.iv, sm.depth(ring.r)), Z(sm.depth(ring.r)));
         ctx.beginPath();
         ctx.arc(q.x, q.y, 5, 0, Math.PI * 2);
@@ -941,7 +977,9 @@
     const summaryT = ticker + " dealer gamma terrain by strike and expiry, " + gName(sm.xp) + ", " + DEALER_CLAUSE + "; the table below lists every cell.";
     const summaryV = ticker + " implied volatility surface from the engine's fitted smiles over strike and expiry, " + fitN + " fitted expiries; the table below lists them.";
     gCol.append(h("h3", { id: "ftsfTg" }, "Gamma terrain ", h("span", { class: "ftsf-sub" }, sm.xp.basis === "traded" ? "traded, no dollar unit" : "$ per 1% move")));
-    vCol.append(h("h3", { id: "ftsfTv" }, "Volatility surface ", h("span", { class: "ftsf-sub" }, "SVI per expiry")));
+    const subV = h("span", { class: "ftsf-sub" }, "fitted, free of arbitrage");
+    const summaryL = ticker + " local volatility surface by Dupire's formula from the fitted smiles over strike and time, " + fitN + " fitted expiries; the table below gives it at each expiry's forward.";
+    vCol.append(h("h3", { id: "ftsfTv" }, "Volatility surface ", subV));
     const stT = tm ? stage(gCol, summaryT, terrainDraw, hooks, "t") : null;
     const stV = fitN ? stage(vCol, summaryV, surfaceDraw, hooks, "v") : null;
     if (!tm) gCol.append(UI.silent({ state: "unavailable", reason: sm.xp.why.gamma || "No strike and expiry pair carried gamma." }, "Gamma terrain", 120), h("p", { class: "ftsf-cap" }, "No gamma by strike and expiry on this card, so the terrain is withheld. " + (sm.xp.why.gamma || "")));
@@ -1091,22 +1129,55 @@
     let io = null;
     if (typeof IntersectionObserver === "function") { io = new IntersectionObserver((es) => { for (const e of es) M.inView = e.isIntersecting; if (M.inView) wake(); }); io.observe(root); }
     rowEl.append(bar);
+    const modeBtn = {};
+    if (fitN > 1 && stV) {
+      const modeBar = h("div", { class: "ftsf-bar ftsf-mode", role: "group", "aria-label": "Volatility shown on the surface" });
+      for (const [k, label, tip] of [["iv", "Implied", "Implied volatility of the fitted surface"], ["lv", "Local", "Dupire local volatility of the fitted surface"]]) {
+        modeBtn[k] = h("button", { class: "ftsf-vb", type: "button", "data-mode": k, "aria-pressed": String(k === M.mode), title: tip, onclick: () => setMode(k) }, label);
+        modeBar.append(modeBtn[k]);
+      }
+      stV.wrap.append(modeBar);
+      stV.s.reserve = (w) => [[w - modeBar.offsetWidth - 12, 0, w, modeBar.offsetHeight + 10]];
+    }
+    function setMode(k) {
+      if (M.mode === k || !stV || !modeBtn[k]) return false;
+      if (k === "lv" && !sm.local().shown) { modeBtn.lv.disabled = true; modeBtn.lv.title = "No point of this card's surface has a local volatility"; return false; }
+      M.mode = k;
+      for (const [x, b] of Object.entries(modeBtn)) b.setAttribute("aria-pressed", String(x === k));
+      stV.cv.setAttribute("aria-label", k === "lv" ? summaryL : summaryV);
+      subV.textContent = k === "lv" ? "Dupire local volatility" : "fitted, free of arbitrage";
+      M.prev = null;
+      M.tw = 1;
+      settleTip();
+      paintKey();
+      wake();
+      return true;
+    }
 
+    const localCell = (r) => { const fi = sm.fit.indexOf(r), l = fi >= 0 && r.F > 0 ? sm.localNode(fi, r.F) : null; return l && l.lv !== null ? pctOf(l.lv) : DASH; };
     const rowsT = sm.rows.map((r) => {
       const k = GM.skew(r, FQ);
       return [F.day(r.expiry) + " " + MID.trim() + " " + r.dte + "d", r.label, r.atm === null ? DASH : pctOf(r.atm),
         k ? F.px(k.Kp) + " at " + pctOf(k.ivp) : DASH, k ? F.px(k.Kc) + " at " + pctOf(k.ivc) : DASH,
         k ? F.signed(k.rr * 100, 1) : DASH, r.eng && r.eng.rr25 !== null && r.state !== "none" ? F.signed(r.eng.rr25 * 100, 1) : DASH,
-        k ? F.signed(k.bf * 100, 1) : DASH, r.eng && r.eng.bf25 !== null && r.state !== "none" ? F.signed(r.eng.bf25 * 100, 1) : DASH];
+        k ? F.signed(k.bf * 100, 1) : DASH, r.eng && r.eng.bf25 !== null && r.state !== "none" ? F.signed(r.eng.bf25 * 100, 1) : DASH, localCell(r)];
     });
-    const tabV = tableOf(ticker + " fitted smile by expiry: 25-delta strikes and implied volatilities, risk reversal (25-delta put volatility minus call volatility) and butterfly in vol points, this page against the engine's stored figures", ["Expiry", "Fit", "At the money", "25Δ put", "25Δ call", "RR put − call", "RR engine", "BF", "BF engine"], rowsT);
+    const tabV = tableOf(ticker + " fitted smile by expiry: 25-delta strikes and implied volatilities, risk reversal (25-delta put volatility minus call volatility) and butterfly in vol points, this page against the engine's stored figures, and Dupire local volatility at each expiry's forward", ["Expiry", "Fit", "At the money", "25Δ put", "25Δ call", "RR put − call", "RR engine", "BF", "BF engine", "Local at the forward"], rowsT);
     const calNote = h("p", { class: "ftsf-cap" }, sm.calendar.breaks.length
       ? "Calendar check: " + sm.calendar.breaks.length + " strikes where total variance falls with expiry across fitted expiries, first at " + F.px(sm.calendar.breaks[0].K) + "."
       : fitN > 1 ? "Calendar check: no break in total variance across " + fitN + " fitted expiries, " + sm.calendar.checked + " strike and expiry pairs." : "Calendar check: fewer than two fitted expiries, nothing to compare.");
+    const lsum = sm.local();
+    const lWhy = FQ && FQ.LOCAL_WHY ? FQ.LOCAL_WHY : {};
+    const lvNote = h("p", { class: "ftsf-cap" }, "Local volatility: Dupire's formula in total variance on the fitted surface, linear in time at a fixed strike between expiries with the forward log-linear; at each expiry it is the local volatility just before it. "
+      + (lsum.n ? lsum.shown + " of " + lsum.n + " mesh points carry one" + (Object.keys(lsum.why).length ? "; withheld: " + Object.entries(lsum.why).map(([k, c]) => c + " where " + (lWhy[k] || k)).join(", ") : "") + "." : "None is drawn on this card."));
+    const hu = sm.hurst;
+    const hNote = h("p", { class: "ftsf-cap" }, !hu ? "Rough volatility: not read on this card." : hu.H !== null
+      ? "Rough volatility: the surface's at-the-money skew falls as T^(H − ½) with H = " + F.px(hu.H, 2) + " ± " + F.px(hu.se, 2) + " (standard error) over " + hu.n + " expiries from " + F.px(hu.tMin * 365, 0) + " to " + F.px(hu.tMax * 365, 0) + " days. Rough-volatility models put H near 0.1; this reads the skew's term structure and is not a test."
+      : "Rough volatility: " + ({ few: "fewer than four expiries carry a calibrated surface slice", sign: "the at-the-money skew changes sign across expiries", span: "the expiries span less than a factor of four in time" }[hu.why] || "not read") + ", so H is not read.");
     const tabG = tm ? tableOf(ticker + (sm.xp.basis === "traded" ? " traded gamma" : " open-interest book gamma, dollars per 1% move ") + " by strike and expiry " + DEALER_CLAUSE, ["Strike"].concat(tm.rows.map((r) => F.day(r.expiry))),
       tm.strikes.map((K) => [F.px(K, K % 1 ? 1 : 0)].concat(tm.rows.map((r) => { const g = r.gamma[sm.xp.strikes.indexOf(K)]; return g === null ? DASH : GSIGN[Math.sign(g)] + gWord(sm.xp, Math.abs(g)); })))
         .concat([["Net, measured cells"].concat(tm.net.map((v) => (v === null ? DASH : GSIGN[Math.sign(v)] + gWord(sm.xp, Math.abs(v)))))])) : null;
-    dockEl.append(h("details", { class: "ftsf-tab" }, h("summary", null, "Read it as a table, and how it is drawn"), tabV, calNote, tabG || h("p", { class: "ftsf-cap" }, "No gamma cells to list."),
+    dockEl.append(h("details", { class: "ftsf-tab" }, h("summary", null, "Read it as a table, and how it is drawn"), tabV, calNote, lvNote, hNote, tabG || h("p", { class: "ftsf-cap" }, "No gamma cells to list."),
       h("p", { class: "ftsf-cap" }, "Fitted body: the engine's stored SVI parameters, read at strikes on the forward of each expiry; between two fitted expiries the surface interpolates total variance linearly in time at a fixed strike, and an expiry with no fit is a ring at its at-the-money level, never a curve. Faded rows interpolate across an expiry with no fit. Gamma is exposure at listed strikes, so it is columns, and a pair the feed did not return is a dashed outline, never zero. Nothing here is a forecast.")));
 
     paintChips();
@@ -1158,6 +1229,8 @@
         return true;
       },
       setExpiry(iso) { select(iso, false); },
+      mode: () => M.mode,
+      setMode,
       expiry: () => sel,
       view: () => ({ yaw: view.yaw / DEG, pitch: view.pitch / DEG, zoom: view.zoom }),
       orbit: hooks.orbit,

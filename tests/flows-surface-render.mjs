@@ -906,6 +906,96 @@ async function chkHover(page) {
   await unmountAt(page, "h");
 }
 
+const blackN = (x, w) => { if (!(w > 0)) return Math.max(1 - x, 0); const s = Math.sqrt(w), d1 = (-Math.log(x) + w / 2) / s; return normCdf(d1) - x * normCdf(d1 - s); };
+function dupireOracle(W0, W1, T0, T1, F0, F1, u, K) {
+  const W = (KK, uu) => (1 - uu) * (W0 ? W0(Math.log(KK / F0)) : 0) + uu * W1(Math.log(KK / F1));
+  const Ft = (uu) => Math.exp((1 - uu) * Math.log(F0) + uu * Math.log(F1));
+  const c = (x, uu) => blackN(x, W(x * Ft(uu), uu));
+  const x = K / Ft(u), hu = 1e-4, hx = 0.01 * Math.sqrt(W(K, u)) * x, dT = T1 - T0;
+  const ct = u + hu <= 1 ? (c(x, u + hu) - c(x, u - hu)) / (2 * hu * dT) : (3 * c(x, u) - 4 * c(x, u - hu) + c(x, u - 2 * hu)) / (2 * hu * dT);
+  const cxx = (c(x + hx, u) - 2 * c(x, u) + c(x - hx, u)) / (hx * hx);
+  return ct > 0 && cxx > 0 ? Math.sqrt((2 * ct) / (x * x * cxx)) : null;
+}
+const olsH = (pts) => {
+  const xs = pts.map((p) => Math.log(p.T)), ys = pts.map((p) => Math.log(Math.abs(p.s))), n = xs.length;
+  const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+  const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0), b = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / sxx;
+  const ssr = xs.reduce((a, x, i) => a + (ys[i] - my - b * (x - mx)) ** 2, 0);
+  return { H: b + 0.5, se: Math.sqrt(ssr / (n - 2) / sxx), n, tMin: Math.min(...pts.map((p) => p.T)), tMax: Math.max(...pts.map((p) => p.T)) };
+};
+async function chkLocal(page) {
+  await mountAt(page, "lv");
+  await rested(page, "lv");
+  const fit = await page.evaluate(() => { const sm = window.__apis.lv.model.surface; return { S: sm.S, K0: sm.K0, K1: sm.K1, rows: sm.fit.map((r) => ({ expiry: r.expiry, T: r.Tx, F: r.F })) }; });
+  ok(fit.rows.length >= 3, "the surface has fitted expiries to take a local volatility between");
+  const Wof = (e) => (k) => sviW(ENG[e].smile.params, k);
+  const asks = [];
+  for (let a = 0; a + 1 < fit.rows.length; a++) for (const u of [0.25, 0.75, 1]) for (const z of [0.2, 0.5, 0.8]) asks.push({ a, u, K: fit.K0 + (fit.K1 - fit.K0) * z });
+  const gots = await page.evaluate((asks) => { const sm = window.__apis.lv.model.surface; return asks.map(({ a, u, K }) => { const l = sm.localAt(sm.fit[a], sm.fit[a + 1], u, K); return l ? l.lv : null; }); }, asks);
+  let worst = 0, n = 0;
+  asks.forEach(({ a, u, K }, i) => {
+    const r0 = fit.rows[a], r1 = fit.rows[a + 1], want = dupireOracle(Wof(r0.expiry), Wof(r1.expiry), r0.T, r1.T, r0.F, r1.F, u, K);
+    if (gots[i] === null || want === null) return;
+    n++;
+    worst = Math.max(worst, Math.abs(gots[i] - want) / want);
+  });
+  ok(n >= 20 && worst < 5e-4, `between fitted expiries the page's local volatility is Dupire's formula on the card's own smiles and forwards (worst ${worst.toExponential(2)} over ${n} points)`);
+  const Km = (fit.K0 + fit.K1) / 2;
+  const got0 = await page.evaluate((K) => { const l = window.__apis.lv.model.surface.localNode(0, K); return l ? l.lv : null; }, Km);
+  const want0 = dupireOracle(null, Wof(fit.rows[0].expiry), 0, fit.rows[0].T, fit.S, fit.rows[0].F, 1, Km);
+  ok(got0 !== null && want0 !== null && Math.abs(got0 - want0) / want0 < 5e-4, `at the first expiry it runs from time zero, where the spot is the forward (${got0} against ${want0})`);
+  await page.locator('#h-lv [data-mode="lv"]').click();
+  await rested(page, "lv");
+  const f = await page.evaluate(() => {
+    const a = window.__apis.lv, sm = a.model.surface, st = a.stages[1], s = st.s, mb = s.mb;
+    let pts = 0, off = 0;
+    for (let i = 0; i < s.np; i++) { const p = s.pool[i], r = sm.rows.find((x) => x.j === p.j), l = sm.localNode(sm.fit.indexOf(r), p.K); pts++; if (!l || l.lv === null || Math.abs(l.lv - p.v) > 1e-12) off++; }
+    const nk = mb.n / (sm.mesh.length * 2);
+    let mesh = 0, moff = 0;
+    for (let r = 0; r < sm.mesh.length; r++) for (let side = 0; side < 2; side++) for (let k = 0; k < nk; k++) {
+      const o = (r * 2 + side) * nk + k, q = sm.mesh[r], l = sm.localAt(q.r0, q.r1, side ? q.u1 : q.u0, sm.K0 + ((sm.K1 - sm.K0) * k) / (nk - 1));
+      const want = l && l.lv !== null ? l.lv : null;
+      mesh++;
+      if ((want === null) !== !mb.ok[o] || (want !== null && Math.abs(mb.iv[o] - want) > 1e-12)) moff++;
+    }
+    return { mode: a.mode(), pressed: [...document.querySelectorAll("#h-lv [data-mode]")].map((b) => b.dataset.mode + ":" + b.getAttribute("aria-pressed")).join(" "), labels: st.cv.dataset.labels, aria: st.cv.getAttribute("aria-label"), key: document.querySelector("#h-lv .ftsf-key").textContent, pts, off, mesh, moff, sum: sm.local() };
+  });
+  eq(f.mode, "lv", "Local switches the surface to local volatility");
+  eq(f.pressed, "iv:false lv:true", "and the switch says which reading is shown");
+  ok(/Local vol/.test(f.labels) && /local volatility/.test(f.aria) && /^local vol/.test(f.key), "the axis title, the canvas description and the colour key all say local volatility");
+  ok(f.mesh > 100 && f.moff === 0, `every mesh vertex is the model's local volatility and a withheld one is left out, never drawn (${f.moff} of ${f.mesh} off)`);
+  ok(f.pts > 30 && f.off === 0, `every expiry line is the local volatility just before that expiry (${f.off} of ${f.pts} off)`);
+  ok(f.sum.shown > 0 && f.sum.lo <= f.sum.hi, "and the scale spans the drawn values");
+  const tab = await page.evaluate(() => {
+    const sm = window.__apis.lv.model.surface;
+    const t = [...document.querySelectorAll("#h-lv table")].find((x) => [...x.querySelectorAll("th")].some((th) => th.textContent === "Local at the forward"));
+    if (!t) return null;
+    const head = [...t.querySelectorAll("thead th")].map((th) => th.textContent), col = head.indexOf("Local at the forward");
+    const got = [...t.querySelectorAll("tbody tr")].map((tr) => [...tr.children][col].textContent);
+    const want = sm.rows.map((r) => { const fi = sm.fit.indexOf(r), l = fi >= 0 && r.F > 0 ? sm.localNode(fi, r.F) : null; return l && l.lv !== null ? (l.lv * 100).toFixed(1) + "%" : "—"; });
+    return { got, want };
+  });
+  ok(tab !== null && JSON.stringify(tab.got) === JSON.stringify(tab.want) && tab.got.some((v) => v !== "—"), "the table gives the local volatility at each expiry's forward, a dash where there is none");
+  const cap = await page.evaluate(() => [...document.querySelectorAll("#h-lv .ftsf-cap")].map((p) => p.textContent).find((x) => x.startsWith("Rough volatility")));
+  eq(cap, "Rough volatility: fewer than four expiries carry a calibrated surface slice, so H is not read.", "a card whose smiles carry no surface slice reads no H, and says why");
+  await page.locator('#h-lv [data-mode="iv"]').click();
+  await rested(page, "lv");
+  const back = await page.evaluate(() => ({ mode: window.__apis.lv.mode(), labels: window.__apis.lv.stages[1].cv.dataset.labels }));
+  ok(back.mode === "iv" && /Implied vol/.test(back.labels), "Implied puts the implied surface back");
+  await unmountAt(page, "lv");
+  const pts = base.engine.expiries.filter((e) => e.smile && e.smile.q && e.smile.method !== "essvi-interp" && e.T >= 2 / 365).map((e) => ({ T: e.T, s: (e.smile.q.rho * e.smile.q.psi) / (2 * Math.sqrt(e.smile.q.theta * e.T)) }));
+  ok(pts.length >= 4 && pts.every((p) => Math.sign(p.s) === Math.sign(pts[0].s)), "the dry run's card carries four surface slices or more, all skewed one way");
+  const o = olsH(pts);
+  await mountAt(page, "lv2", { card: base });
+  await rested(page, "lv2");
+  const h2 = await page.evaluate((o) => {
+    const F = window.FlowsUI.F;
+    const cap = [...document.querySelectorAll("#h-lv2 .ftsf-cap")].map((p) => p.textContent).find((x) => x.startsWith("Rough volatility"));
+    return { cap, want: "Rough volatility: the surface's at-the-money skew falls as T^(H − ½) with H = " + F.px(o.H, 2) + " ± " + F.px(o.se, 2) + " (standard error) over " + o.n + " expiries from " + F.px(o.tMin * 365, 0) + " to " + F.px(o.tMax * 365, 0) + " days. Rough-volatility models put H near 0.1; this reads the skew's term structure and is not a test." };
+  }, o);
+  eq(h2.cap, h2.want, "on the dry run's card the rough-volatility reading H is an independent least-squares fit of the at-the-money skew's power law");
+  await unmountAt(page, "lv2");
+}
 async function chkSettled(page, reducedFrames) {
   const CARD2 = clone(CARD);
   CARD2.panels.surface.oi.gamma = CARD2.panels.surface.oi.gamma.map((r, i) => r.map((v, j) => (v === null ? null : Math.round(v * (1.7 - 0.9 * Math.sin(i + j))))));
@@ -1061,6 +1151,7 @@ let REDUCED_FRAMES;
   await chkAuto(page);
   await chkCensus(page);
   await chkHover(page);
+  await chkLocal(page);
   await chkSettled(page, REDUCED_FRAMES);
   await chkCost(page);
   eq(page.__errors, [], "no page error across orbit, zoom, presets, auto-rotate, hover and tweens");
@@ -1195,8 +1286,14 @@ const ORBIT_MUTANTS = [
   ["a double click does nothing", "/assets/js/flows-ticker-surface.js", (s) => s.replace('cv.addEventListener("dblclick"', 'cv.addEventListener("dblclickx"'), "keys"],
   ["the loop never stops at rest", "/assets/js/flows-ticker-surface.js", (s) => s.replace("if (again && M.visible) M.raf = requestAnimationFrame(step); else {", "if (true) M.raf = requestAnimationFrame(step); else {"), "census"],
   ["the canvas takes every touch, vertical ones included", "/assets/css/flows-ticker.css", (s) => s.replace("touch-action: pan-y;", "touch-action: none;"), "touch"],
+  ["Local draws the implied surface", "/assets/js/flows-ticker-surface.js", (s) => s.replace("        if (loc) { const l = sm.localAt(r0, r1, u, K); return l && l.lv !== null ? l : null; }\n", ""), "local"],
+  ["the switch keeps the mesh it drew last", "/assets/js/flows-ticker-surface.js", (s) => s.replace(" || mb.mode !== M.mode", ""), "local"],
+  ["local volatility read against the far expiry's forward", "/assets/js/flows-ticker-surface.js", (s) => s.replace("T0: r0.Tx, T1: r1.Tx, F0: r0.F, F1: r1.F, u, K }", "T0: r0.Tx, T1: r1.Tx, F0: r1.F, F1: r1.F, u, K }"), "local"],
+  ["the first expiry's local volatility starts from its own forward", "/assets/js/flows-ticker-surface.js", (s) => s.replace("T0: 0, T1: r.Tx, F0: S, F1: r.F", "T0: 0, T1: r.Tx, F0: r.F, F1: r.F"), "local"],
+  ["H printed half a unit low", "/assets/js/flows-ticker-surface.js", (s) => s.replace("F.px(hu.H, 2)", "F.px(hu.H - 0.5, 2)"), "local"],
+  ["the table's local column read at the spot", "/assets/js/flows-ticker-surface.js", (s) => s.replace("l = fi >= 0 && r.F > 0 ? sm.localNode(fi, r.F) : null; return l && l.lv !== null ? pctOf(l.lv) : DASH;", "l = fi >= 0 && r.F > 0 ? sm.localNode(fi, sm.S) : null; return l && l.lv !== null ? pctOf(l.lv) : DASH;"), "local"],
 ];
-const ORBIT_CHECK = { clamp: chkClamp, inertia: chkInertia, settled: (p) => chkSettled(p, null), hover: chkHover, reduced: chkReduced, auto: chkAuto, zoom: chkZoom, presets: chkPresets, keys: chkKeys, census: chkCensus, touch: chkTouch };
+const ORBIT_CHECK = { local: chkLocal, clamp: chkClamp, inertia: chkInertia, settled: (p) => chkSettled(p, null), hover: chkHover, reduced: chkReduced, auto: chkAuto, zoom: chkZoom, presets: chkPresets, keys: chkKeys, census: chkCensus, touch: chkTouch };
 for (const [name, file, fn, kind] of ORBIT_MUTANTS) {
   const src = fs.readFileSync(path.join(ROOT, file.slice(1)), "utf8");
   ok(fn(src) !== src, `mutant "${name}" changes the file`);
