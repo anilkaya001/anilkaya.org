@@ -1076,7 +1076,7 @@ const REFUSED_DOCUMENTS = [
   ["no paths", (doc) => { delete doc.paths; }],
 ];
 
-const WIRE_ONLY_READS = [
+const WIRE_ONLY_READS = ["ohlc.date", 
   "spot-exposures.start_time", "screener-stocks.gex_gamma_per_one_percent_move_oi", "screener-stocks.gex_gamma_per_one_percent_move_vol", "screener-stocks.gex_gamma_per_one_percent_move_dir", "screener-stocks.stock_volume",
   "screener-stocks.full_name", "flow-alerts.start_time", "flow-alerts.end_time", "flow-alerts.iv_start", "flow-alerts.iv_end", "sector-etfs.last", "etf-holdings.type", "etf-holdings.weight", "etf-tide.underlying_price",
   "ownership.units_changed",

@@ -162,6 +162,11 @@ function battery({ B, K }) {
     const p = B.frame(S, view, L, [up], rkS).panes[0];
     return p.lo <= 0 && p.hi >= 5 && near(p.zero, p.y0 + 16 + ((p.hi - 0) / (p.hi - p.lo)) * (p.y1 - 4 - p.y0 - 16)) && p.hist.every((q) => q.y1 < q.y0);
   });
+  rule("the card's levels are lines at their own prices, and one outside the prices in view is not drawn", () => {
+    const mid = (F.dom[0] + F.dom[1]) / 2, Y = (v) => L.price.y0 + ((F.dom[1] - v) / (F.dom[1] - F.dom[0])) * (L.price.y1 - L.price.y0);
+    const lv = B.frame(S, view, L, [], rkS, [{ kind: "call_wall", label: "Call wall", px: mid }, { kind: "gamma_flip", label: "Flip", px: F.dom[1] * 3 }, { kind: "zzz", label: "x", px: mid }, { kind: "put_wall", label: "Put wall", px: null }, null]).levels;
+    return lv.length === 1 && lv[0].kind === "call_wall" && lv[0].label === "Call wall" && near(lv[0].y, Y(mid)) && B.frame(S, view, L, [], rkS).levels.length === 0 && JSON.stringify(Object.keys(B.LEVELS)) === JSON.stringify(["call_wall", "put_wall", "max_pain", "gamma_flip"]);
+  });
   rule("an indicator past the panes that fit is not drawn", () => F.panes.every((p) => p.key !== "atr:14") && L.panes.length === 2);
   rule("price labels sit inside the price pane on round steps, to the cent", () => F.dp === 2 && F.yTicks.length >= 2 && F.yTicks.every((t) => t.y >= L.price.y0 - 1 && t.y <= L.price.y1 + 1) && F.yTicks.every((t, j) => j === 0 || near(t.v - F.yTicks[j - 1].v, F.yTicks[1].v - F.yTicks[0].v, 1e-6)));
   rule("a price under a dollar is read to four places", () => { const cheap = series(60, 9, 0.4); return B.frame(cheap, view, L, [], B.ranks(cheap, false)).dp === 4; });
@@ -242,6 +247,8 @@ const PLANTS = [
   ["an indicator drawn though it has no pane", ["const own = inds.filter((it) => it.spec.pane === \"own\" && it.data).slice(0, L.panes.length);", "const own = inds.filter((it) => it.spec.pane === \"own\" && it.data);"]],
   ["the bar under a point taken by rounding", ["Math.floor(view.from + ((x - L.x0) / (L.x1 - L.x0)) * (view.to - view.from))", "Math.round(view.from + ((x - L.x0) / (L.x1 - L.x0)) * (view.to - view.from))"]],
   ["an emptied list filled with the defaults again", ["list: decode(text ? parts[2] || \"\" : DEFAULTS) };", "list: decode(parts[2] || DEFAULTS) };"]],
+  ["a level drawn though it is outside the prices in view", [".filter((l) => l.y >= L.price.y0 && l.y <= L.price.y1),", ".filter((l) => l.y === l.y),"]],
+  ["a level of no known kind drawn", ["Object.prototype.hasOwnProperty.call(LEVELS, l.kind) && fin(l.px)", "fin(l.px)"]],
   ["candles kept wide however little room", ["thin = px < GEO.THIN;", "thin = false;"]],
 ];
 const seen = new Set();

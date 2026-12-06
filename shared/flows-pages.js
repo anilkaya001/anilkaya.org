@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "476";
+export const ASSET_VERSION = "477";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -1517,10 +1517,11 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   <section class="ft-strip nn-host" data-nn="off" id="ftStrip" aria-label="Neuron verdict" hidden></section>
   <div class="ft-gmain" id="ftGMain">
     <section class="ft-gchart" aria-labelledby="ftGChartT">
-      <div class="ft-gchart-h"><h2 id="ftGChartT">Price, levels and the month ahead</h2><span id="ftGTabs"></span><span class="ft-sp"></span><span id="ftGRange"></span><span id="ftGReset"></span></div>
+      <div class="ft-gchart-h"><h2 id="ftGChartT">Price, levels and the month ahead</h2><span id="ftGTabs"></span><span class="ft-sp"></span>${bars ? `<span class="ft-gbars-ctl" id="ftGBarsCtl" hidden></span>` : ""}<span id="ftGRange"></span><span id="ftGReset"></span></div>
       <div class="ft-glance-chart" id="ftGlanceChart" role="tabpanel"></div>
-      <div class="ft-gsurf" id="ftGSurf" role="tabpanel" hidden></div>${bars ? `
-      <div class="ft-bars" id="ftGBars" role="tabpanel" aria-labelledby="ftTabBars" hidden></div>` : ""}${research ? `
+${bars ? `
+      <div class="ft-bars" id="ftGBars" role="tabpanel" aria-labelledby="ftTabBars" hidden></div>` : ""}
+      <div class="ft-gsurf" id="ftGSurf" role="tabpanel" hidden></div>${research ? `
       <div class="ft-response" id="ftGResponse" role="tabpanel" aria-labelledby="ftTabResponse" hidden></div>` : ""}
     </section>
     <section class="ft-rail nn-host" data-nn="off" id="ftReadRail" aria-labelledby="ftReadRailT" hidden></section>

@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { loadMutated } from "./truth/mutants.mjs";
 import * as LEAF from "../shared/flows-bars.js";
 import * as ROUTE from "../server/routes/flows-bars.js";
+import { readClock, ttlFor, failTtlFor } from "../server/routes/flows-flowlab.js";
 import { HttpError, internalKey } from "../server/http.js";
 import { ERRORS } from "../server/errors.js";
 import { OPS, opById, pathFor } from "../shared/flows-vendor-ops.js";
@@ -121,6 +122,7 @@ async function routeBattery(R) {
     const deps = {
       vendorGate: (e, session) => { seen.gates.push([e, session]); return gate; },
       isOwner: () => owner,
+      readClock, ttlFor, failTtlFor,
       now: () => now,
       flights,
       serveCachedVendorRead: async (o) => { seen.serves.push(o); const payload = await o.build(async (p, q, opts) => { seen.feeds.push([p, q, opts]); return clone(body); }); return new Response(JSON.stringify(payload), { status: 200 }); },

@@ -283,6 +283,10 @@ const TICKER_VOLMAP = { bytes: 1237, gzip: 227, why: "the volatility map: flows-
 const VOLMAP_CURVES = { g2Bytes: 1518, g2Gzip: 400, why: "the volatility map's sheet rounds its tiles, its two toggles, its drawing and its ramp keys, and the curve build mirrors every border-radius declaration of a Flows sheet into flows-g2.css: 181,543 to 183,061 B raw on main, measured by building the sheet with and without flows-ticker-volmap.css" };
 CEILING_KIB.tickerPage += TICKER_VOLMAP.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_VOLMAP.gzip / 1024;
+const TICKER_BARS = { bytes: 1833, gzip: 385, why: "the price chart with indicators: flows-ticker.js puts a Chart view first in the price panel's switch, opens on it where the switch admits the reader, keeps the reading rail beside it, hands it the panel header's slot for its controls and the card's levels, and asks for the bars group when its box is on screen, measured as flows-ticker.js 277,767 to 279,600 B raw and 80,911 to 81,296 B gzip; the engine, the chart and its sheet are deferred" };
+const BARS_CURVES = { g2Bytes: 769, g2Gzip: 92, why: "the chart's sheet rounds its chips, its two dialogs and its number fields, and the curve build mirrors every border-radius declaration of a Flows sheet into flows-g2.css: 189,107 to 189,876 B raw on main, measured by building the sheet with and without flows-bars.css" };
+CEILING_KIB.tickerPage += TICKER_BARS.bytes / 1024;
+GZIP_KIB.tickerPage += TICKER_BARS.gzip / 1024;
 const SESSION_SHARE = { bytes: 904, gzip: 217, why: "Home reads the whole-session option premium the nightly publishes beside the alerts and says what share of it the alerts are, measured as 904 B raw and 217 B gzip of flows-overview.js with node tests/flows-weight.mjs" };
 CEILING_KIB.overviewPage += SESSION_SHARE.bytes / 1024;
 GZIP_KIB.overviewPage += SESSION_SHARE.gzip / 1024;
@@ -352,7 +356,7 @@ const judge = (row, bases = BASES) => {
 
 
 const DEFERRED = {
-  tickerPage: { groups: { surface: "/assets/js/flows-ticker-surface.js", movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"], volmap: "/assets/js/flows-ticker-volmap.js" } },
+  tickerPage: { groups: { surface: "/assets/js/flows-ticker-surface.js", movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"], volmap: "/assets/js/flows-ticker-volmap.js", bars: ["/assets/js/flows-bars-ind.js", "/assets/js/flows-bars.js"] } },
   unusualPage: { groups: { net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js", "flow-below": "/assets/js/flows-unusual-below.js" }, modules: ["uaTimelineCard", "uaNamesCard", "uaUrgencyCard", "uaFeedCard", "uaSurpriseCard"] },
   marketPage: { groups: { voldesk: "/assets/js/flows-voldesk.js", floor: "/assets/js/flows-market-floor.js", river: "/assets/js/flows-market-river.js", "market-below": "/assets/js/flows-market-below.js", net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js" }, modules: ["mkSectorsCard", "mkGroupsCard", "mkExpiryCard", "mkVolCard", "mkRadarCard", "mkAdvCard", "mkVolumeCard", "mkAgainstCard", "mkMoversCard", "mkOiCard", "mkDarkCard", "mkImpactCard", "mkInsidersCard", "mkSeasonCard"] },
   eventsPage: { groups: { er: "/assets/js/flows-er.js" } },
@@ -404,6 +408,8 @@ const RESPONSE_DEFERRED = { bytes: 40201 + 15827, why: "price response: the rese
 DEFERRED_KIB.tickerPage += RESPONSE_DEFERRED.bytes / 1024;
 const VOLMAP_DEFERRED = { bytes: 39200, why: "the volatility map: flows-ticker-volmap.js (the model, both strike axes, both colourings, the side columns, the tiles, the reading and the table) is the deferred group volmap, asked for when the module nears the viewport or its dock button opens it; it adds nothing to the eager JavaScript and links its own sheet" };
 DEFERRED_KIB.tickerPage += VOLMAP_DEFERRED.bytes / 1024;
+const BARS_DEFERRED = { bytes: 51635, why: "the price chart with indicators: flows-bars-ind.js (nine indicators and their parameters) and flows-bars.js (the reduction to a frame, the canvas, the pointer and keyboard, the two dialogs) are the deferred group bars, asked for when the Chart view's box is on screen; they add nothing to the eager JavaScript and link their own sheet" };
+DEFERRED_KIB.tickerPage += BARS_DEFERRED.bytes / 1024;
 const ER_HALTS_LIVE = { od: "WP6-HALTS", bytes: 301, why: "the Events page connects the rail for the halts channel when the halts switch is on, and its halts pane follows the channel's state as it turns instead of the state at first paint (flows-er.js, a deferred group file)" };
 DEFERRED_KIB.eventsPage += ER_HALTS_LIVE.bytes / 1024;
 DEFERRED_KIB.unusualPage += FLOWLAB_LINK.belowBytes / 1024;
@@ -507,7 +513,7 @@ const measured = [];
 for (const name of pageNames) {
   let html;
   try {
-    html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" }));
+    html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", bars: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" }));
   } catch (error) {
     assert.fail(`${name} threw while rendering: ${error && error.message}`);
   }
@@ -699,7 +705,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       ok(pageNames.includes(name) && !chartRoutes.includes(name), `${name} does not link flows-chart.js`);
     }
     for (const name of CHART_ROUTES) {
-      const html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" }));
+      const html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", bars: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" }));
       const order = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1].split("?")[0]);
       const at = order.indexOf("/assets/js/flows-ui.js");
       ok(at >= 0 && order[at + 1] === "/assets/js/flows-chart.js",
@@ -917,7 +923,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       }
     }
     if (TICKER_RAISE) {
-      const grouped = Object.entries(DEFERRED.tickerPage.groups).filter(([g]) => g !== "surface" && g !== "movelab" && g !== "network" && g !== "live" && g !== "private" && g !== "nn-orb" && g !== "response" && g !== "volmap").map(([, f]) => f).flat().reduce((a, f) => a + bytesOf(f), 0);
+      const grouped = Object.entries(DEFERRED.tickerPage.groups).filter(([g]) => g !== "surface" && g !== "movelab" && g !== "network" && g !== "live" && g !== "private" && g !== "nn-orb" && g !== "response" && g !== "volmap" && g !== "bars").map(([, f]) => f).flat().reduce((a, f) => a + bytesOf(f), 0);
       ok(TICKER_RAISE.bytes <= 1613, `the ticker's raise (${TICKER_RAISE.od}) is at most the 1,613 B it was made with`);
       ok(grouped < TICKER_RAISE.bytes, `THE TICKER'S ${TICKER_RAISE.bytes} B RAISE STAYS ONLY WHILE THE TICKER DEFERS LESS THAN IT: ${grouped} B of group files are deferred; once they reach the raise, delete TICKER_RAISE (${TICKER_RAISE.od}) and the ceiling returns to 400 KiB`);
       console.log(`  ticker ceiling carries a pending ${TICKER_RAISE.od} deduction of ${TICKER_RAISE.bytes} B: ${TICKER_RAISE.why}`);
@@ -959,6 +965,7 @@ for (const name of Object.keys(CEILING_KIB)) {
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + ASSET_MARK.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + ASSET_MARK.g2Gzip / 1024 };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + HOME_PICTURE.g2Kib, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + HOME_PICTURE.g2GzipKib };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + VOLMAP_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + VOLMAP_CURVES.g2Gzip / 1024 };
+  DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + BARS_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + BARS_CURVES.g2Gzip / 1024 };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + HOME_PICTURE.d2Kib, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + HOME_PICTURE.d2GzipKib };
   const added = linked(on).filter((href) => !linked(off).includes(href));
   eq(added.join(", "), Object.keys(DESIGN_SHEETS).filter((k) => k.startsWith("/")).join(", "), "THE DESIGN SWITCH LINKS EXACTLY THE SHEETS THE LEDGER WEIGHS, read from the HTML designShell emits");

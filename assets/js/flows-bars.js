@@ -10,6 +10,7 @@
   const TRT = 10800;
   const MON = Object.freeze(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
   const DEFAULTS = "sma:20,sma:50";
+  const LEVELS = Object.freeze({ call_wall: "--lvl-call", put_wall: "--lvl-put", max_pain: "--lvl-pain", gamma_flip: "--lvl-flip" });
   const PALETTE = Object.freeze(["--s-blue", "--s-orange", "--s-purple", "--s-teal", "--s-yellow", "--accent-soft", "--side-bid", "--s-gray"]);
   const fin = (v) => typeof v === "number" && Number.isFinite(v);
   const two = (n) => (n < 10 ? "0" : "") + n;
@@ -129,7 +130,9 @@
     return out;
   }
 
-  function frame(b, view, L, inds, rk) {
+  const levelsOf = (list) => (Array.isArray(list) ? list : []).filter((l) => l && Object.prototype.hasOwnProperty.call(LEVELS, l.kind) && fin(l.px) && l.px > 0 && typeof l.label === "string").map((l) => ({ kind: l.kind, label: l.label, px: l.px }));
+
+  function frame(b, view, L, inds, rk, levels) {
     const span = view.to - view.from, px = (L.x1 - L.x0) / span;
     const i0 = Math.max(0, Math.floor(view.from)), i1 = Math.min(b.n, Math.ceil(view.to));
     const X = (i) => L.x0 + (i + 0.5 - view.from) * px;
@@ -178,6 +181,7 @@
     });
     return {
       i0, i1, px, w, thin, dom, dp, candles, vol, vmax, sessions, ext, overlays, panes, last,
+      levels: levelsOf(levels).map((l) => ({ kind: l.kind, label: l.label, px: l.px, y: Y(l.px) })).filter((l) => l.y >= L.price.y0 && l.y <= L.price.y1),
       yTicks: price.values.map((v) => ({ v, y: Y(v) })).filter((t) => t.y >= L.price.y0 - 1 && t.y <= L.price.y1 + 1),
       xTicks: timeTicks(rk, view, px, Math.max(2, Math.floor((L.x1 - L.x0) / GEO.TICK))).map((t) => ({ i: t.i, x: L.x0 + t.x, label: t.label, strong: t.strong })),
     };
@@ -192,13 +196,14 @@
   }
   const prefText = (tf, ext, list, encode) => [tf, ext ? "1" : "0", encode(list)].join("|");
 
-  const pure = Object.freeze({ SIZES, SAID, SECONDS, GEO, DEFAULTS, PALETTE, shown, sessionKeys, clampView, openView, zoomView, panView, layout, domain, ticks, ranks, timeTicks, reading, segments, frame, barAt, prefOf, prefText });
+  const pure = Object.freeze({ SIZES, SAID, SECONDS, GEO, DEFAULTS, PALETTE, LEVELS, levelsOf, shown, sessionKeys, clampView, openView, zoomView, panView, layout, domain, ticks, ranks, timeTicks, reading, segments, frame, barAt, prefOf, prefText });
 
   if (typeof document === "undefined") { globalThis.__FlowsBarsTest = pure; return; }
   const UI = window.FlowsUI;
   if (!UI || !UI.barsInd) return;
   const { h, F } = UI, IND = UI.barsInd;
   let serial = 0;
+  const MOUNTS = new WeakMap();
   const holder = document.querySelector('i[data-defer="bars"][data-css]');
   const href = holder ? holder.getAttribute("data-css") : null;
   const styled = new Promise((done) => {
@@ -229,7 +234,8 @@
     const ticker = String((opts && opts.ticker) || "");
     const id = "fb" + ++serial;
     const pref = readPref();
-    const S = { tf: pref.tf, ext: pref.ext, list: pref.list, raw: null, b: null, rk: null, inds: [], view: null, cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
+    const barHost = opts && opts.bar && opts.bar.nodeType === 1 ? opts.bar : null;
+    const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, raw: null, b: null, rk: null, inds: [], view: null, cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
     const cache = new Map();
     const pts = new Map();
     let drag = null, timer = null;
@@ -244,11 +250,13 @@
     const hint = h("span", { class: "visually-hidden", id: id + "h" }, "Arrow keys move across bars, Shift moves ten. Plus and minus zoom, zero resets, Home and End jump, Escape clears.");
     const canvas = h("canvas", { class: "fb-canvas", tabindex: "0", role: "img", "aria-describedby": id + "h" });
     const stateEl = h("div", { class: "fb-state", hidden: true });
-    const plot = h("div", { class: "fb-plot" }, canvas, stateEl);
+    const over = h("div", { class: "fb-over" }, read, legend);
+    const plot = h("div", { class: "fb-plot" }, canvas, over, stateEl);
     const note = h("p", { class: "fb-note" });
     const indDlg = h("dialog", { class: "fb-dlg", "aria-labelledby": id + "it" });
     const dataDlg = h("dialog", { class: "fb-dlg", "aria-labelledby": id + "dt" });
-    const root = h("div", { class: "fb", "data-tf": S.tf }, h("div", { class: "fb-bar" }, seg, extBtn, h("span", { class: "fb-sp" }), indBtn, dataBtn), read, legend, plot, note, hint, indDlg, dataDlg);
+    const root = h("div", { class: "fb", "data-tf": S.tf }, barHost ? null : h("div", { class: "fb-bar" }, seg, extBtn, h("span", { class: "fb-sp" }), indBtn, dataBtn), plot, note, hint, indDlg, dataDlg);
+    if (barHost) barHost.replaceChildren(seg, extBtn, indBtn, dataBtn);
     host.replaceChildren(root);
     const ctx = canvas.getContext("2d");
 
@@ -261,9 +269,10 @@
       stateEl.replaceChildren(UI.silent({ state, reason }, "Price chart", 200), h("p", { class: "fb-why" }, reason), retry ? h("button", { class: "ft-gbtn", type: "button", onclick: () => { cache.delete(S.tf); load(); } }, "Retry") : null);
       stateEl.hidden = false;
       canvas.hidden = true;
+      over.hidden = true;
       read.textContent = "";
     }
-    function hideState() { stateEl.hidden = true; stateEl.replaceChildren(); canvas.hidden = false; }
+    function hideState() { stateEl.hidden = true; stateEl.replaceChildren(); canvas.hidden = false; over.hidden = false; }
 
     function fail(status, body) {
       const code = body && body.error && body.error.code;
@@ -357,6 +366,7 @@
       }
       if (S.failed && S.b) bits.unshift("Last read failed: " + S.failed);
       note.textContent = bits.join(" · ");
+      note.title = note.textContent;
     }
 
     function size() {
@@ -382,7 +392,7 @@
     function draw() {
       if (!S.b || !S.view || !S.styled || canvas.hidden || !size()) return;
       const L = S.L, b = S.b;
-      const fr = frame(b, S.view, L, S.inds, S.rk);
+      const fr = frame(b, S.view, L, S.inds, S.rk, S.levels);
       S.fr = fr;
       ctx.clearRect(0, 0, L.W, L.H);
       if (!fr) return;
@@ -418,6 +428,16 @@
         if (!fr.thin) { ctx.fillStyle = color; const top = Math.min(c.o, c.c); ctx.fillRect(Math.round(c.x - fr.w / 2), top, fr.w, Math.max(1, Math.abs(c.c - c.o))); }
       }
       if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) line(L.x0, Math.round(fr.last.y) + 0.5, L.x1, Math.round(fr.last.y) + 0.5, fr.last.up ? C.up : C.down, [3, 3]);
+      ctx.font = font; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+      let beside = null;
+      for (const lv of fr.levels.slice().sort((p, q) => p.y - q.y)) {
+        const color = UI.cssVar(LEVELS[lv.kind]), y = Math.round(lv.y) + 0.5, text = lv.label + " " + F.px(lv.px, fr.dp);
+        const x = beside && y - beside.y < 13 ? beside.x - beside.w - 12 : L.x1 - 6;
+        line(L.x0, y, L.x1, y, color, [6, 4]);
+        ctx.lineWidth = 3; ctx.strokeStyle = C.ground; ctx.strokeText(text, x, y - 2); ctx.lineWidth = 1;
+        ctx.fillStyle = color; ctx.fillText(text, x, y - 2);
+        beside = { y, x, w: ctx.measureText(text).width };
+      }
       for (const P of fr.panes) {
         const color = UI.cssVar(P.color);
         for (const g of P.band) line(L.x0, Math.round(g.y) + 0.5, L.x1, Math.round(g.y) + 0.5, C.strong, [2, 3]);
@@ -629,11 +649,11 @@
     chrome();
     load();
 
-    return Object.freeze({
+    const api = Object.freeze({
       repaint: () => { if (S.b) paint(); },
       setTf,
       scene: () => S.fr,
-      state: () => ({ tf: S.tf, ext: S.ext, list: S.list.map((it) => IND.keyOf(it)), n: S.b ? S.b.n : 0, view: S.view ? { from: S.view.from, to: S.view.to } : null, cross: S.cross ? S.cross.i : null, layout: S.L, failed: S.failed }),
+      state: () => ({ levels: S.levels.length, tf: S.tf, ext: S.ext, list: S.list.map((it) => IND.keyOf(it)), n: S.b ? S.b.n : 0, view: S.view ? { from: S.view.from, to: S.view.to } : null, cross: S.cross ? S.cross.i : null, layout: S.L, failed: S.failed }),
       destroy: () => {
         S.dead = true;
         clearInterval(timer);
@@ -641,10 +661,14 @@
         document.removeEventListener("visibilitychange", fresh);
         if (indDlg.open) indDlg.close();
         if (dataDlg.open) dataDlg.close();
+        if (barHost) barHost.replaceChildren();
+        MOUNTS.delete(host);
         host.replaceChildren();
       },
     });
+    MOUNTS.set(host, api);
+    return api;
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, UI, { bars: Object.freeze({ mount, pure }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, UI, { bars: Object.freeze({ mount, of: (el) => MOUNTS.get(el) || null, pure }) }));
 })();
