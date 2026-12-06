@@ -594,4 +594,4 @@ for (const [title, transforms] of SECTION_PLANTS) {
   planted += 4;
 }
 
-console.log(`flows-preclose: ${checks} checks, ${planted} planted wrong builds each failed`);
+console.log(`flows-preclose: ${checks} checks, ${RULES} rules in four batteries, ${planted} planted wrong builds each failed`);
