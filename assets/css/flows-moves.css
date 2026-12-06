@@ -17,10 +17,7 @@
 .mv-title h1 { margin: 0; font: 600 28px / 1.1 var(--font-text); letter-spacing: -0.021em; }
 .mv-stamp { font: 400 12.5px / 1.3 var(--font-text); color: var(--label-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mv-stamp b { color: var(--label-1); font-weight: 600; }
-.mv-chips { display: flex; gap: 8px; margin-left: auto; align-items: center; }
-.mv-chip { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: var(--r-pill); background: var(--fill-3); color: var(--label-2); font: var(--t-caption); white-space: nowrap; }
-.mv-chip.warn { background: var(--warn-fill); color: var(--warn); }
-.mv-chip.mut { background: var(--fill-4); color: var(--label-3); }
+.mv-title .mv-ibtn { margin-left: auto; }
 .mv-ibtn { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: var(--r-sm); color: var(--accent-ink); }
 .mv-ibtn .ui-g { font-size: 20px; }
 .mv-ibtn:hover { background: var(--fill-4); }
@@ -161,7 +158,6 @@
   .mv-row, .mv-grid3 button { transition: background 0.12s; }
 }
 @media (max-width: 1280px) {
-  .mv-chips .opt { display: none; }
   .mv-rail { grid-template-columns: 170px 180px minmax(170px, 1fr) 176px 200px; }
   .mv-stage { grid-template-columns: minmax(0, 1fr) 316px; }
   .mv-row { grid-template-columns: 20px 58px 48px 48px minmax(0, 1fr); }
@@ -170,7 +166,6 @@
   .mv-title { flex-wrap: wrap; row-gap: 4px; }
   .mv-stamp { white-space: normal; flex: 1 1 280px; order: 1; }
   .mv-title .mv-ibtn { order: 2; margin-left: auto; }
-  .mv-chips { order: 3; flex-basis: 100%; margin-left: 0; }
   .mv-rail { grid-template-columns: 150px 168px minmax(150px, 1fr) 170px 190px; }
 }
 @media (max-width: 899px) {
@@ -178,8 +173,6 @@
   .mv-title h1 { font-size: 24px; }
   .mv-title .mv-ibtn { order: 2; margin-left: auto; margin-top: -6px; margin-bottom: -8px; }
   .mv-stamp { order: 3; flex-basis: 100%; font-size: 12px; white-space: normal; overflow: visible; }
-  .mv-chips { order: 4; margin-left: 0; flex-basis: 100%; gap: 6px; }
-  .mv-chip { height: 24px; padding: 0 9px; font-size: 11.5px; }
   .mv-seg5 { display: grid; grid-template-columns: repeat(3, 1fr); flex: none; background: var(--fill-3); border-radius: var(--r-sm); padding: 3px; margin: 6px 0 8px; }
   .mv-seg5 button { min-height: 40px; border-radius: 8px; font: 500 13px / 1 var(--font-text); color: var(--label-2); text-align: center; }
   .mv-seg5 button[aria-selected="true"] { background: var(--fill-1); color: var(--label-1); }

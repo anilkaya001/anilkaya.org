@@ -127,6 +127,47 @@ const chipOf = (full) => (full === null ? DASH : /rarer than 1 in 250/.test(full
   const T = sandbox.__MovesTest;
   ok(T && typeof T.rarityParts === "function", "the page exposes its pure functions only where there is no document");
   ok(typeof T.peerParts === "function", "the parts of the move are among them");
+  {
+    const dayOf = (i) => new Date(Date.parse("2026-01-05T00:00:00Z") + i * 864e5).toISOString().slice(0, 10);
+    const bars = (n) => Array.from({ length: n }, (_, i) => [dayOf(i), 40 + i, 60 + i, 30 + i, 50 + i * 0.25, 1000 + i]);
+    const overlay = (n) => ({ rows: Array.from({ length: n }, (_, i) => ({ d: dayOf(i), close: 900 + i })) });
+    const cardWith = (candles, rows) => ({ panels: { context: candles === null ? undefined : { status: "ok", candles }, scoreOverlay: rows === null ? undefined : rows } });
+    const want = (n, from) => Array.from({ length: n }, (_, i) => [dayOf(from + i), 50 + (from + i) * 0.25]);
+    const battery = (X) => {
+      const bad = [];
+      const same = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(m); };
+      same(X.closesOf(cardWith(bars(251), overlay(0))), want(21, 230), "a card with daily bars and no score history draws its last 21 closes");
+      same(X.closesOf(cardWith(bars(251), overlay(30))), want(21, 230), "daily bars win over score history");
+      same(X.closesOf(cardWith(bars(12), null)), want(12, 0), "fewer than 21 bars are all drawn, oldest first");
+      const holed = bars(30);
+      holed[29][4] = null;
+      holed[27] = null;
+      holed[25][0] = 20260130;
+      same(X.closesOf(cardWith(holed, null)).length, 21, "a bar with no close, no row or no date is left out, never drawn at zero");
+      same(X.closesOf(cardWith(holed, null)).some((r) => r[1] === null || typeof r[0] !== "string"), false, "and no null reaches the line");
+      same(X.closesOf(cardWith(holed, null)).slice(-1)[0], [dayOf(28), 50 + 28 * 0.25], "so the line ends at the last close the card holds");
+      same(X.closesOf(cardWith(bars(1), overlay(30))), Array.from({ length: 21 }, (_, i) => [dayOf(9 + i), 909 + i]), "one bar is no line, so score history stands in");
+      same(X.closesOf(cardWith(null, overlay(30))).length, 21, "a card with no context panel falls back to score history");
+      same(X.closesOf(cardWith(null, null)), [], "a card with neither has no closes");
+      same(X.closesOf(null), [], "and no card has none");
+      return bad;
+    };
+    eq(battery(T), [], "THE 21-SESSION LINE READS THE CARD'S DAILY BARS, and score history only when there are none");
+    for (const [why, from, to] of [
+      ["the daily bars ignored", "if (bars.length >= 2) return bars;", "if (false) return bars;"],
+      ["the oldest 21 closes kept", ".map((r) => [day(r), close(r)]).slice(-21);", ".map((r) => [day(r), close(r)]).slice(0, 21);"],
+      ["a bar with no close kept", "typeof day(r) === \"string\" && num(close(r)) !== null)", "typeof day(r) === \"string\")"],
+      ["the open drawn for the close", "(k) => k[0], (k) => k[4])", "(k) => k[0], (k) => k[1])"],
+      ["one bar counted as a line", "if (bars.length >= 2) return bars;", "if (bars.length >= 1) return bars;"],
+      ["twenty sessions, not twenty-one", ".map((r) => [day(r), close(r)]).slice(-21);", ".map((r) => [day(r), close(r)]).slice(-20);"],
+    ]) {
+      ok(JS.split(from).length === 2, `the planted build "${why}" targets one line`);
+      const sb = { globalThis: null };
+      sb.globalThis = sb;
+      vm.runInNewContext(JS.replace(from, to), sb);
+      ok(battery(sb.__MovesTest).length > 0, `the closes battery fails the planted build "${why}"`);
+    }
+  }
   for (const w of [...M.PARTS_SENTENCES, ...Object.values(M.PARTS_LABELS)]) ok(JS.includes(JSON.stringify(w).slice(1, -1)), "the controller carries the leaf's parts wording: " + w);
   ok(M.PEER_MIN === 10 && JS.includes("const PEER_MIN = 10;") && M.MAD_SCALE === 1.4826 && JS.includes("const MAD_SCALE = 1.4826;"), "the page and the leaf share the ten-peer floor and the 1.4826 scale of the median absolute deviation");
   for (const w of M.PARTS_SENTENCES) ok(M.wordCount(w) <= M.HEADER_WORDS_MAX && !FORBID.test(w), "a parts sentence stays inside fourteen words and uses no forbidden word: " + w);
@@ -732,7 +773,8 @@ async function exercise(browser, js, early, only) {
       P(!/UTC|GMT/.test(await page.locator("body").innerText()), "no other zone is named");
       P((await page.locator("#mvCount").innerText()) === M0.plotted.length + " of " + M0.plotted.length + " shown", "the count reads every drawn name");
       const fn = await page.locator("#mvFnote").innerText();
-      P(fn.includes(M.X_LINE) && fn.includes(M.Y_LINE) && fn.includes(M.SIZE_LINE) && fn.includes(M.REF_LINE), "the foot carries the four reading sentences");
+      P(![M.X_LINE, M.Y_LINE, M.SIZE_LINE, M.REF_LINE].some((line) => fn.includes(line)), "the foot repeats none of the four reading sentences: " + fn.slice(0, 80));
+      P((await page.locator("#mvChips").count()) === 0 && !/Not a forecast|Per-name test/.test(await page.locator(".mv-title").innerText()), "the title row carries no blanket chip");
       const noSig = M0.all.length - M0.plotted.length;
       P(fn.includes(noSig + (noSig === 1 ? " name has" : " names have") + " no typical day"), "and counts the names it cannot draw");
       const clippedN = M0.plotted.filter((x) => Math.abs(x.z) > d.xmax || x.a > d.ymax).length;
@@ -886,6 +928,7 @@ async function exercise(browser, js, early, only) {
       P(/Not built yet: flow clusters and replay\./.test(info) && !/parts of the move, flow clusters/.test(info) && !/a significance test/.test(info), "the info dialog says what is not built, and no longer lists the parts of the move");
       P(M.PARTS_SENTENCES.every((s) => info.includes(s)), "and explains the parts of the move in the leaf's own sentences");
       for (const w of SIG.SIG_INFO_SENTENCES) P(info.includes(w), "the info dialog states the test's limit: " + w);
+      P([M.X_LINE, M.Y_LINE, M.SIZE_LINE, M.REF_LINE].every((line) => info.includes(line)), "THE FOUR READING SENTENCES LIVE IN THE INFO DIALOG");
       P(info.includes(M.REF_LINE) && !FORBID.test(info) && !NOT_BUILT.test(info), "and holds no forbidden word");
       for (const s of info.split(/(?<=\.)\s+/)) P(M.wordCount(s) <= 14, "an info sentence stays short: " + s.slice(0, 50));
       await page.keyboard.press("Escape");

@@ -346,7 +346,7 @@
         readEl.replaceChildren(dsel + (sc ? " (" + sc + ")" : "") + (near.length ? " moves with " + near.map((q) => q.t + " " + F.px(q.r, 2)).join(", ") + ". " : " has no held partner. "),
           h("a", { class: "nm-link rl-open", href: "/flows/ticker/?t=" + encodeURIComponent(dsel) }, "Open " + dsel));
       } else readEl.textContent = g ? groupSaid(g) + (g.size > ringShown ? " The ring shows " + ringShown + "." : "") : DAILY.lead;
-      note.textContent = DAILY.lead + " 5% false discovery rate over " + F.int(dm.tested) + " pairs. Not a forecast.";
+      note.textContent = DAILY.lead + " 5% false discovery rate over " + F.int(dm.tested) + " pairs.";
     }
 
     function silent(kind, text) {
@@ -383,7 +383,7 @@
       readEl.textContent = held ? M.pReason : (sel ? sel + " (" + secName(sel) + "): " + (shown.filter((p) => p.a === sel || p.b === sel).map((p) => (p.a === sel ? p.b : p.a) + " " + sgn(p.r)).join(", ") || "no tested pair") + ". "
         : LAYERS[layer].lead + " ") + shown.length + " of " + M.pairs[layer].length + " pairs pass.";
       const total = M.pairs[layer].length, chance = Math.round(total * CHANCE);
-      note.textContent = (layer === "P" ? "This removes the day's shared flow burst, not stock-price moves. Price-residual layers need daily closes, which the site does not store. " : "") + "Descriptive, from flagged windows only: a name with no window in a bin counts as zero, and windows arrive in bursts, so the interval is narrower than the truth. Each pair is tested alone at 95%. Flow arrives in bursts, so unrelated names pass about 6 times in 100, not 5: " + (chance < 1 ? "fewer than one of these " + total + " is expected to pass by chance alone, on average" : "on average about " + chance + " of these " + total + " would pass by chance alone") + ". Not a forecast.";
+      note.textContent = (layer === "P" ? "This removes the day's shared flow burst, not stock-price moves. Daily moves is the layer built on daily closes. " : "") + "From flagged windows only; a name with no window in a bin counts as zero. Each pair is tested alone at 95%. Flow arrives in bursts, so unrelated names pass about 6 times in 100, not 5: " + (chance < 1 ? "fewer than one of these " + total + " is expected to pass by chance alone, on average" : "on average about " + chance + " of these " + total + " would pass by chance alone") + ".";
     }
 
     function rebuild() {

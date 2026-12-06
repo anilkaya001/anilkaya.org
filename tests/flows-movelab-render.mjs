@@ -484,7 +484,7 @@ const readPage = () => {
   };
 };
 
-const NOT_TEXT = "What this is not: not a forecast, not a probability and not a price target. The levels are today's price moved by a multiple of a past typical day, the counts say how often that happened and not how often it will, and the options figure is what the market charges, not what it predicts.";
+const NOT_TEXT = "Counts are of the past year and the options figure is a price. Neither is a forecast.";
 
 const two = (x) => { const c = Math.round(Math.abs(x) * 100 + 1e-9); return (x < 0 ? "\u2212" : "") + Math.floor(c / 100) + "." + String(c % 100).padStart(2, "0"); };
 const whole = (x) => Math.round(x * 100 + 1e-9) + "%";
@@ -523,7 +523,7 @@ function relFailures(rel, got, ticker) {
     const others = rel.group.members.filter((x) => x !== ticker);
     caps.push(`In a group of ${rel.group.size} with ${others.slice(0, 3).join(", ")}${others.length > 3 ? ` and ${others.length - 3} more` : ""}. See the groups`);
   }
-  caps.push(`${rel.basis.window} sessions to ${dayText(rel.basis.to)}, beyond the market. Not a forecast.`);
+  caps.push(`${rel.basis.window} sessions to ${dayText(rel.basis.to)}, beyond the market.`);
   note(JSON.stringify(got.caps) === JSON.stringify(caps), `the lines read ${JSON.stringify(got.caps)}, not ${JSON.stringify(caps)}`);
   note(got.go === (rel.group ? "/flows/market/#view=relations" : null), `the group links to the Relations tab (${got.go})`);
   note(got.retry === false, "no Retry beside a result");
@@ -647,7 +647,7 @@ try {
   const aapl = (extra) => [{ t: "MSFT", sig: 0.01, f2: 3, f3: 1, ed: 30 }, { t: "AAPL", sig: 0.0123, f2: 11, f3: 5, ed: null, ...extra }];
   await scenario("the report reacted on the nightly's own session", { entries: aapl({ rd: 0 }) }, (got) => {
     eq(got.reportState, "reacted", "a name whose report moved the nightly's session is marked as having reacted");
-    ok(/Reacting today/.test(got.all) && /The move over the sessions since the report carries the report/.test(got.all), "the tag and the caution are printed");
+    ok(/Reacting today/.test(got.all) && /The move since the report carries the report\./.test(got.all), "the tag and the caution are printed");
     ok(!/Event-contaminated/.test(got.all), "and it is not called event-contaminated, which is for a report still ahead");
     eq(got.rows.length, 4, "the ladder is untouched");
   });
@@ -965,7 +965,7 @@ try {
     ['"Beta " + F.px(v.beta, 2) + ". The market explains " + F.pct(v.r2, 0)', '"Beta " + F.px(v.r2, 2) + ". The market explains " + F.pct(v.beta, 0)', "beta and the market's share crossed", {}],
     ["const others = v.group.members.filter((x) => x !== t);", "const others = v.group.members;", "the name listed in its own group", {}],
     ['(others.length > 3 ? " and " + (others.length - 3) + " more" : "")', '(others.length > 3 ? " and " + others.length + " more" : "")', "the rest of the group miscounted", {}],
-    ['basis.window + " sessions to " + F.day(basis.to) + ", beyond the market. Not a forecast."', 'basis.window + " sessions to " + F.day(basis.from) + ", beyond the market. Not a forecast."', "the window's first day printed as its last", {}],
+    ['basis.window + " sessions to " + F.day(basis.to) + ", beyond the market."', 'basis.window + " sessions to " + F.day(basis.from) + ", beyond the market."', "the window's first day printed as its last", {}],
     ['if (status === "failed" && retry) box.append(', 'if (status === "reading" && retry) box.append(', "no Retry after a failed read", { relQueue: [500] }],
     ['pending: "The nightly writes this after the close.",', 'pending: "The nightly relations could not be read.",', "a night not written yet read as a failure", REL_WORLDS["a night not written yet"]],
     ['related(input.ticker).then(', 'related("SPY").then(', "another name's relations asked for", {}],

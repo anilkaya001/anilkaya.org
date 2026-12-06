@@ -108,6 +108,7 @@
   .flows-body[data-design="2"] .f2-stamp, .flows-body[data-design="2"] .mv-stamp, .flows-body[data-design="2"] .rt-stamp, .flows-body[data-design="2"] .pl-stamp, .flows-body[data-design="2"] .st-stamp, .flows-body[data-design="2"] .sf-stamp, .flows-body[data-design="2"] .pos-stamp { order: 0; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .flows-body[data-design="2"] .mv-chips, .flows-body[data-design="2"] .rt-chips, .flows-body[data-design="2"] .pl-chips { order: 0; flex: none; margin-left: auto; }
   .flows-body[data-design="2"] :is(.mv-title .mv-ibtn, .rt-ibtn, .pl-title .pl-ibtn) { order: 0; margin-left: 0; }
+  .flows-body[data-design="2"] .mv-title .mv-ibtn { margin-left: auto; }
   .flows-body[data-design="2"] .mk-top > .flows-head:not(.flows-head--quiet) { flex: 1 1 auto; min-width: 0; height: 34px; padding: 0; }
   .flows-body[data-design="2"] .mk-top { box-sizing: content-box; flex-wrap: wrap; align-items: center; gap: 6px 14px; height: auto; min-height: 40px; margin: 0; padding: 0 0 10px; }
   .flows-body[data-design="2"] .mk-tabs { flex: 0 0 auto; }

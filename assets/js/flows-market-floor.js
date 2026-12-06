@@ -863,7 +863,7 @@
       wide = wrap.clientWidth >= 860;
       SC = layout(M, measure, W, H, { phone: W < 640, yaw, pitch });
       canvas.setAttribute("aria-label", describe());
-      legend.querySelector(".mk-fl-heights").textContent = "Height: " + (M.basis === "session" ? meas().nounS : meas().noun) + ", one scale" + (SC && SC.vMax ? ", the tallest " + (measure === "volume" ? F.num(SC.vMax) + " contracts" : money(SC.vMax)) : "") + (M.basis === "session" ? ". White base stripe: share of all fund premium in the session." : ". White base stripe: share of all flagged premium." + (M.fundsOn ? " The figure under a dashed tile is its whole-session premium, not flagged." : ""));
+      legend.querySelector(".mk-fl-heights").textContent = "Height: " + (M.basis === "session" ? meas().nounS : meas().noun) + "." + (M.basis !== "session" && M.fundsOn ? " Under a dashed tile: its whole-session premium, not flagged." : "");
       paint();
       placeHits();
       paintRead();

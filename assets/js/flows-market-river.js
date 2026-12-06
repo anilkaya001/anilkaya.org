@@ -286,6 +286,7 @@
     const read = h("p", { class: "mk-rv-read", role: "status", "aria-live": "polite", "aria-atomic": "true" });
     const stage = h("div", { class: "mk-rv-stage" }, canvas, hits);
     const note = h("p", { class: "mk-rv-note" });
+    let how = "";
     const empty = h("p", { class: "mk-rv-empty" });
     const tables = h("div", { class: "mk-rv-tables", hidden: "" });
     const dlg = h("dialog", { class: "nm-dlg mk-rv-dlg", "aria-labelledby": "mkRiverDlgT" });
@@ -332,7 +333,7 @@
       const winT = h("table", { class: "mk-tbl mk-rv-t" }, h("caption", null, "The " + Math.min(TOP_HITS, M.largest.length) + " largest flagged windows, each at its minute in TRT"),
         h("thead", null, h("tr", null, th("Name"), th("Lane"), th("Time TRT"), th("Side"), th("Premium", "c-num"), th("Expiry"))),
         h("tbody", null, M.largest.slice(0, TOP_HITS).map((w) => h("tr", { "data-t": w.t }, h("th", { scope: "row" }, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(w.t) }, w.t)), h("td", null, w.lane), h("td", null, trtOf(w.ms)), h("td", { "data-side": w.side }, (w.side === "up" ? "▲ " : w.side === "down" ? "▼ " : "▬ ") + (w.cp === "C" ? "call" : "put") + ", " + SIDE_WORD[w.side]), h("td", { class: "c-num" }, money(w.prem)), h("td", null, w.exp || DASH)))));
-      tables.replaceChildren(lanesT, winT);
+      tables.replaceChildren(h("p", { class: "mk-rv-how" }, how), lanesT, winT);
     }
 
     function size() {
@@ -533,7 +534,8 @@
       size();
       SC = layout(M, W, H, { phone: W < 640 });
       canvas.setAttribute("aria-label", describe());
-      note.textContent = "Open at the back, last read at the front. A sphere is one feed-flagged window at its minute in its name's sector lane; area is its premium (the largest, " + money(M.pMax) + "). Green: a call on the ask side or a put on the bid side, bullish by convention, when the feed sided at least half its premium and at least 65% of that sat on one side; red the reverse; blue when the split is missing, mixed or mostly left between the quotes. A blue sphere still adds its sided dollars to the lane figures in the tables, which split every window's dollars. The lane floor is the sector's net option tide at that minute" + (M.tideWhy ? " (" + M.tideWhy + ")" : "") + ". Times are TRT." + (M.dropped ? " " + M.dropped + " rows without a time or a premium are not drawn." : "");
+      note.textContent = "Back to front is time, in TRT. Sphere area is premium, the largest " + money(M.pMax) + ". Green bullish, red bearish, blue neither, by convention. The floor is each sector's net tide" + (M.tideWhy ? " (" + M.tideWhy + ")" : "") + "." + (M.dropped ? " " + M.dropped + " rows without a time or a premium are not drawn." : "");
+      how = "Open at the back, last read at the front. A sphere is one feed-flagged window at its minute in its name's sector lane; area is its premium (the largest, " + money(M.pMax) + "). Green: a call on the ask side or a put on the bid side, bullish by convention, when the feed sided at least half its premium and at least 65% of that sat on one side; red the reverse; blue when the split is missing, mixed or mostly left between the quotes. A blue sphere still adds its sided dollars to the lane figures in the tables, which split every window's dollars. The lane floor is the sector's net option tide at that minute" + (M.tideWhy ? " (" + M.tideWhy + ")" : "") + ". Times are TRT." + (M.dropped ? " " + M.dropped + " rows without a time or a premium are not drawn." : "");
       paint();
       placeHits();
       paintRead();

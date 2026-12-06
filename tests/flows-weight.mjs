@@ -423,6 +423,8 @@ const RELATIONS_DAILY = { od: "DIR-2026-12-05-8", marketBytes: 13108, tickerByte
 DEFERRED_KIB.marketPage += RELATIONS_DAILY.marketBytes / 1024;
 DEFERRED_KIB.tickerPage += RELATIONS_DAILY.tickerBytes / 1024;
 CSS_KIB.tickerPage += RELATIONS_DAILY.tickerCssBytes / 1024;
+const MOVES_CLOSES = { od: "DIR-2026-12-05-9", bytes: 347, why: "the analyst's review of the live pages: the Moves detail drew its 21-session line from the card's score history, which a name that was never on a board does not have, so most names read as holding no closes while their card carries a year of daily bars; closesOf reads the daily bars and falls back to score history, flows-moves.js 57,545 to 57,892 B raw after the foot stopped repeating the four reading sentences" };
+CEILING_KIB.movesPage += MOVES_CLOSES.bytes / 1024;
 for (const name of ["marketPage", "overviewPage", "networkPage"]) CSS_KIB[name] += RELATIONS_DAILY.mapCssBytes / 1024;
 
 const FLOOR_BYTES = 1024;

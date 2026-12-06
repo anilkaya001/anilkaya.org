@@ -1150,7 +1150,6 @@ export function movesPage({ username = "" } = {}) {
     <div class="mv-title" data-fx-hero>
       <h1 id="fxTitle">Large moves</h1>
       <div class="mv-stamp" id="mvStamp"></div>
-      <div class="mv-chips" id="mvChips"><span class="mv-chip warn">Not a forecast</span><span class="mv-chip mut opt">Per-name test in the detail</span></div>
       <button type="button" class="mv-ibtn" id="mvInfoBtn" aria-label="How to read this page" aria-haspopup="dialog">${glyph("info")}</button>
     </div>
     <p class="mv-note" id="mvNote" hidden></p>
