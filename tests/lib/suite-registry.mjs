@@ -12,7 +12,7 @@ const STATIC = /(?:^|[;}])\s*(?:import|export)\b[^;]*?\bfrom\s*(["'])([^"'\n]+)\
 const DYNAMIC = /\bimport\s*\(\s*(?:"([^"\n]+)"|'([^'\n]+)')\s*\)/g;
 const LITERAL = /(["'`])((?:\.{1,2}\/)*[A-Za-z0-9_@][A-Za-z0-9_.@\-/]*\.[A-Za-z0-9]{1,8})\1/g;
 export const SUITES_DIR = "suites";
-export const FIELD_ORDER = ["name", "class", "group", "timing", "medianS", "timeoutS", "shard", "command", "files", "covers"];
+export const FIELD_ORDER = ["name", "class", "group", "timing", "medianS", "timeoutS", "setupS", "shard", "command", "files", "covers"];
 
 const posix = (p) => p.split(path.sep).join("/");
 
@@ -112,17 +112,38 @@ const listDir = (root, dir) => {
   return readdirSync(abs).filter((f) => f.endsWith(".mjs")).sort().map((f) => `${dir}/${f}`);
 };
 
+const PART_RE = /(?:^|\s)--part=(\d+)\/(\d+)(?=\s|$)/;
+
+export function partProblems(parts) {
+  const problems = [];
+  for (const [file, list] of parts) {
+    const counts = [...new Set(list.map((p) => p.n))];
+    const have = list.map((p) => p.i).sort((a, b) => a - b).join(",");
+    const want = counts.length === 1 ? Array.from({ length: counts[0] }, (_, k) => k + 1).join(",") : null;
+    if (have === want) continue;
+    problems.push(`tests/${file} is run in parts ${list.map((p) => `${p.i}/${p.n} (${p.name})`).join(", ")}, which is not each of 1/n to n/n exactly once; a part no suite runs is a set of checks nobody runs`);
+  }
+  return problems;
+}
+
 export function checkRegistry({ root = ROOT, manifest, pkg, tracked = trackedFiles(root) }) {
   const problems = [];
   const suites = Array.isArray(manifest && manifest.suites) ? manifest.suites : [];
   const scripts = (pkg && pkg.scripts) || {};
   const reached = new Set();
   const named = new Set();
+  const parts = new Map();
   for (const s of suites) {
     const at = `tests/${SUITES_DIR}/${s.name}.json: ${s.name}`;
     const command = commandOf(s, scripts);
     if (typeof command !== "string") { problems.push(`${at} has neither a test:${s.name} script nor a command`); continue; }
     const got = scanSuite(root, s, command, tracked);
+    const part = PART_RE.exec(command);
+    if (part && got.files.length) {
+      const file = got.files[got.files.length - 1];
+      if (!parts.has(file)) parts.set(file, []);
+      parts.get(file).push({ name: s.name, i: Number(part[1]), n: Number(part[2]) });
+    }
     for (const f of got.files) named.add(f.startsWith("../") ? f.slice(3) : "tests/" + f);
     for (const f of got.scan.files) reached.add(f);
     if (!Array.isArray(s.files) || s.files.join("\n") !== got.files.join("\n")) {
@@ -143,6 +164,7 @@ export function checkRegistry({ root = ROOT, manifest, pkg, tracked = trackedFil
       if (!s.covers.some((c) => globMatches(c, read))) problems.push(`${at} reads ${read} outside its import closure, and no covers entry names it`);
     }
   }
+  problems.push(...partProblems(parts));
   for (const f of [...listDir(root, "tests"), ...listDir(root, "tests/lib")]) {
     if (named.has(f)) continue;
     if (!reached.has(f)) problems.push(`${f} is in no suite's files and no suite's import closure reaches it, so nothing registers it`);

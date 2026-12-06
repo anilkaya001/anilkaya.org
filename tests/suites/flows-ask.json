@@ -1,1 +1,1 @@
-{"name": "flows-ask", "class": "C", "group": "shard", "timing": false, "medianS": 7.4, "shard": 20, "files": ["flows-ask.mjs"], "covers": ["shared/flows-evt.js","shared/flows-garch.js","tests/fixtures-truth.json","tests/truth/reference.mjs","tests/truth/runner.mjs"]}
+{"name": "flows-ask", "class": "C", "group": "shard", "timing": false, "medianS": 8.5, "shard": 6, "files": ["flows-ask.mjs"], "covers": ["shared/flows-evt.js","shared/flows-garch.js","tests/fixtures-truth.json","tests/truth/reference.mjs","tests/truth/runner.mjs"]}

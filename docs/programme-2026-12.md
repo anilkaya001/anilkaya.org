@@ -124,6 +124,13 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | Fire & Forget stays the name of the transport and of the per-asset pipeline; `docs/fire-and-forget.md` and the brand mark stay. | The owner's own definition of 2026-12-05. Only the product that misread the name was removed. |
 | The shards were repinned in the removal's own pull request. | Thirty-two suites fewer left the heaviest shard 2.4 times the lightest, against a limit of 1.3; a tree that fails its own contract cannot merge, so the repin could not wait for a second pull request. |
 | The glass contrast measure finishes every finite animation before it reads a text run's opacity. | It read the animated opacity and judged it against a screenshot taken with animations ended. In a fade's last phase a cell moves less than the 0.75 px the measure's retry watches for while its opacity is still under 1, so beside two other batches it reported two Home heat cells at 4.12 and 4.38 to 1 that pass at rest. Reproduced with a forced fade: ten false findings a round before the change, none after. |
+| A shard's load is the wall time the runner's own schedule gives it (`shardWall`): two lanes fed in manifest order, then the suites that run alone, then the installs. | The packer summed medians, as if a shard ran one suite at a time. On the green run of release 2.14.1 the shards it called balanced ran from 284 s to 584 s of suites, and the slowest sets when a pull request goes green. The model is the scheduler's, not the best possible one, so the packing cannot assume a lane order the runner will not produce. |
+| Medians come from CI's own result tables (`node run.mjs --medians`), and only from rows that read exactly `passed`. | The registry's medians were typed in by hand over months, some from a laptop and some from CI before the second lane; 266 of 295 moved when one green run was read, `flows-moves-render` from 360 s to 572 s. A failure, a timeout and a pass on retry say nothing about how long a suite takes. |
+| The refresh raises a stated timeout that falls under three medians, to the next half minute. | The contract already holds every timeout to the floor and three medians; a refresh that left four stated timeouts short would have failed the contract it is run to satisfy. |
+| A suite too long for one shard is one file run in parts, and the registry check fails when the parts registered for a file are not each of 1/n to n/n once. | The orb suite already ran in four parts with nothing holding the set complete: a part dropped from the registry would have been a quarter of its pages and planted wrong builds that nobody runs, with every remaining part green. |
+| The Moves suite divides its 74 planted builds by index across three parts and runs its clean exercise in the first; the Market one-screen suite runs its clean sweep and four planted builds in the first part and five in the second. | Measured section by section on one machine: the Moves clean run is 48 s of 696 s and its planted builds the rest; Market's clean sweep is 105 s and the five planted builds that were timed took 25 to 64 s each. Index order spreads the slow builds without a table of timings that would go stale. |
+| The part estimates (216, 177, 177 s and 208, 152 s) are worked from those proportions and the whole suites' CI medians, and are replaced by the first run that measures them. | A part has no CI row until it has run in CI once. |
+| The shard that installs WebKit and Firefox states 43 s of setup in the engine suite's own file (`setupS`). | The install is a step of the workflow, outside every suite's seconds; that shard's overhead was 108 s against a median of 44 s, and a packer that cannot see it fills the shard as if it were free. |
 
 ## 4. Open limits
 
@@ -161,6 +168,9 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - The store still holds the retired product's sixteen tables with their rows, and three payload rows (`ff-metrics`, `ff-carry`, `ff-calibration`) that no key grammar accepts any more and nothing reads. Removing them is a write to production data and waits for the owner.
 - `assets/css/flows-d2.css` still lists the retired pages' class names inside shared selector lists, and the generated corner sheet repeats them. They match nothing. The design branch owns that sheet and drops them when it next merges main.
 - `docs/packages/WP6-event-risk.md` is a work package written before the removal; its sections on the Fire feed describe files that no longer exist, and a note under 6.7 says so.
+- The shard model takes a suite's seconds as fixed. A suite runs slower beside a heavy neighbour and faster beside a light one, so the modelled 380 s a shard is a plan, and the pull request's own run is the measurement.
+- `--medians` reads a median of the samples it is given; two runs are two samples. The five new parts carry estimates until a run measures them.
+- Each shard still spends about 45 s before its first suite, 24 s of it installing fonts and one sound library with apt for Chromium. Nothing here shortens that.
 
 ### Site speed, release 2.11.1 against release 2.11.0
 
@@ -191,6 +201,7 @@ cd tests
 node run.mjs --only flows-rebuild,flows-relations,flows-relations-render,flows-relations-daily-render,flows-movelab-render,server-router,flows-reads --timeout-scale=3
 node run.mjs --only flows-d1-budget,flows-engine-budget,flows-positioning,pipeline --timeout-scale=3
 node run.mjs --only server-pages,route-matrix,academy,server-kernel,flows-weight --timeout-scale=3
+node run.mjs --only run --timeout-scale=3
 ```
 
 The speed table: `node --disable-warning=ExperimentalWarning perf/lab.mjs --pages home,market,ticker,bullish,moves --profiles desk,phone --modes cold,warm --runs 3 --out a.json` from `tests/`, on each tree; the call sites that force layout: `node --disable-warning=ExperimentalWarning perf/trace.mjs --pages bullish,market --profile phone --why`.
@@ -202,6 +213,8 @@ node -e 'import("./shared/flows-vendor-ops.js").then((V)=>{const y=require("fs")
 ```
 
 The headlines: `node run.mjs --only flows-news,flows-home-news-render,flows-payload-shape,flows-live,flows-ready,flows-ask,pipeline --timeout-scale=3` from `tests/`.
+
+The shard packing, the parts rule and the median refresh are the fourth line (`run` is the runner's contract). To refresh the medians from a green run: download each shard job's log into a directory (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs > dir/shard-<n>.log`), then `node run.mjs --medians dir` and `node run.mjs --repin` from `tests/`.
 
 The removal of the wires product (the third line above): `server-pages` holds that its four addresses have no row and no page function and that `wrangler.toml` names none of its switches or limiters; `route-matrix` that its addresses and `/api/ff/*` are the 404 for every caller whatever the old switches say; `academy` that its sixteen tables are still declared and that no runtime source names one. The bundle: `./tests/node_modules/.bin/wrangler deploy --dry-run --outdir <dir>` from the root prints the upload size.
 

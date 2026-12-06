@@ -19,6 +19,10 @@ let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 
+const PART = (() => { const m = /^--part=(\d+)\/(\d+)$/.exec(process.argv[2] || ""); return m ? [Number(m[1]) - 1, Number(m[2])] : [0, 1]; })();
+ok(PART[1] >= 1 && PART[0] >= 0 && PART[0] < PART[1], "the part is i/n with i from 1 to n");
+const mine = (i) => i % PART[1] === PART[0];
+
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json" };
 const HTML = PAGES.movesPage({ username: "test" });
 const JS = fs.readFileSync(path.join(ROOT, "assets/js/flows-moves.js"), "utf8");
@@ -1162,7 +1166,7 @@ async function exercise(browser, js, early, only) {
 
 const browser = await launch();
 
-{
+if (PART[0] === 0) {
   const bad = await exercise(browser, undefined, false);
   eq(bad, [], "the page passes the whole exercise: " + bad.slice(0, 3).join(" | "));
 }
@@ -1286,8 +1290,9 @@ const MUTANTS = [
 ];
 const PARTS_MUTANTS = new Set(["the name counted among its own peers", "the mean of the peers instead of the median", "a missing change counted as a zero peer", "SPY and QQQ counted as peers", "a floor of five peers", "the name's part rounded apart from the others", "the market read from QQQ", "the spread without the 1.4826", "a part printed in hundredths", "the parts strip dropped"]);
 ok([...PARTS_MUTANTS].every((n) => MUTANTS.some((m) => m[0] === n)) && PARTS_MUTANTS.size === 10, "the ten parts-of-the-move builds are the ones judged by the parts block alone");
-for (const [name, from, to] of MUTANTS) {
+for (const [i, [name, from, to]] of MUTANTS.entries()) {
   ok(JS.split(from).length === 2, "the planted build changes the module exactly once: " + name);
+  if (!mine(i)) continue;
   const mutated = JS.replace(from, to);
   const problems = await exercise(browser, mutated, true, PARTS_MUTANTS.has(name) ? "parts" : undefined).catch((e) => ["threw: " + String(e.message).split("\n")[0]]);
   ok(problems.length > 0, "PLANTED WRONG BUILD CAUGHT: " + name + " (first: " + problems[0] + ")");
@@ -1314,11 +1319,12 @@ const SEC_MUTANTS = [
   ["the pressed state never set", "aria-pressed=\"' + (S.sector === r.key) + '\"", "aria-pressed=\"false\""],
   ["the filter key is the display name", "data-sector=\"' + esc(r.key) + '\"", "data-sector=\"' + esc(r.name) + '\""],
 ];
-for (const [name, from, to] of SEC_MUTANTS) {
+for (const [i, [name, from, to]] of SEC_MUTANTS.entries()) {
   ok(JS.split(from).length === 2, "the planted build changes the module exactly once: " + name);
+  if (!mine(i)) continue;
   const problems = await exercise(browser, JS.replace(from, to), true, "sectors").catch((e) => ["threw: " + String(e.message).split("\n")[0]]);
   ok(problems.length > 0, "PLANTED WRONG BUILD CAUGHT: " + name + " (first: " + problems[0] + ")");
 }
 
 await browser.close();
-console.log(`✓ flows-moves-render: ${checks} assertions — the Moves page in Chromium against a synthetic universe of the real shape, no server and no feed data: no page scroll, no clipped cell and every dialog inside the viewport at 1440x820, 1024x768 and 390x844 in every panel and filter; each dot at the independent position of its typical days and implied multiple, sized by the square root of market cap, shaped by direction and ringed for earnings; the axes by the 99.5th percentile rule; SPY and QQQ pinned; the lists in IV-days with earnings names ranked apart; every rarity sentence equal to rarityText for all 253 counts at both levels; filters, Freeze and the live roster; the drill panel with a lazy card, a failure and a Retry; the keyboard and a phone tap; TRT; the parts of each move (market, the median of at least ten same-sector peers, the name against them) to the tenth of a percent, adding to the printed move; no boundary, q or flagged claim; and ${MUTANTS.length} planted wrong builds that each fail`);
+console.log(`✓ flows-moves-render${PART[1] > 1 ? ` (part ${PART[0] + 1} of ${PART[1]})` : ""}: ${checks} assertions — the Moves page in Chromium against a synthetic universe of the real shape, no server and no feed data: no page scroll, no clipped cell and every dialog inside the viewport at 1440x820, 1024x768 and 390x844 in every panel and filter; each dot at the independent position of its typical days and implied multiple, sized by the square root of market cap, shaped by direction and ringed for earnings; the axes by the 99.5th percentile rule; SPY and QQQ pinned; the lists in IV-days with earnings names ranked apart; every rarity sentence equal to rarityText for all 253 counts at both levels; filters, Freeze and the live roster; the drill panel with a lazy card, a failure and a Retry; the keyboard and a phone tap; TRT; the parts of each move (market, the median of at least ten same-sector peers, the name against them) to the tenth of a percent, adding to the printed move; no boundary, q or flagged claim; and ${MUTANTS.length} planted wrong builds that each fail`);
