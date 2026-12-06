@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "471";
+export const ASSET_VERSION = "472";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -411,7 +411,7 @@ const UI_CHART_SCRIPTS = `${UI_SCRIPT}\n${CHART_SCRIPT}`;
 const shell = (title, active, username, body, { chrome = true } = {}) => {
   const lead = chrome ? pageHead(title, active) : "";
   return `
-<body class="flows-body has-rail" data-flows-page="${active}">
+<body class="flows-body has-rail" data-flows-page="${active}" data-fx-fresh="pending">
 ${SPRITE}
 ${LENS}
 <a class="flows-skip" href="#flowsMain">Skip to content</a>

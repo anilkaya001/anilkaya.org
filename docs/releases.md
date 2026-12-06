@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.14.2 · 2026-12-06 · performance · Home and Market do about a third less style work as they load: the brand mark no longer makes the browser search the whole page for the freshness pill on every insert
 ## 2.14.1 · 2026-12-06 · performance · The retired wires product is out of the code: a Worker 13% smaller to upload and 32 fewer suites between a change and production
 ## 2.14.0 · 2026-12-06 · feature · The new design on every Flows page: curvature-continuous corners, glass with a computed rim, a winter night drawn as light with a garland along the top (the owner's account)
 ## 2.13.0 · 2026-12-06 · feature · Headlines that matter: newsroom rows ahead of press-release wires, on Home, in the nightly and in the live passes
