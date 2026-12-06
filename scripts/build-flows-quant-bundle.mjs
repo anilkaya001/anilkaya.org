@@ -8,16 +8,19 @@ export const BUNDLE_ENTRY = "shared/flows-quant-browser.js";
 export const BUNDLE_OUT = "assets/js/flows-quant.bundle.js";
 export const READ_BUNDLE_ENTRY = "shared/flows-quant-read.js";
 export const READ_BUNDLE_OUT = "assets/js/flows-quant-read.bundle.js";
-export const BUNDLES = Object.freeze([[BUNDLE_ENTRY, BUNDLE_OUT], [READ_BUNDLE_ENTRY, READ_BUNDLE_OUT]]);
+export const LSV_BUNDLE_ENTRY = "shared/flows-quant-lsv-browser.js";
+export const LSV_BUNDLE_OUT = "assets/js/flows-quant-lsv.bundle.js";
+export const LSV_GLOBAL = "FlowsQuant.lsv";
+export const BUNDLES = Object.freeze([[BUNDLE_ENTRY, BUNDLE_OUT], [READ_BUNDLE_ENTRY, READ_BUNDLE_OUT], [LSV_BUNDLE_ENTRY, LSV_BUNDLE_OUT, LSV_GLOBAL]]);
 
-export async function buildQuantBundle(entry = BUNDLE_ENTRY) {
+export async function buildQuantBundle(entry = BUNDLE_ENTRY, globalName = "FlowsQuant") {
   const esbuild = createRequire(path.join(ROOT, "tests", "package.json"))("esbuild");
   const result = await esbuild.build({
     entryPoints: [path.join(ROOT, entry)],
     bundle: true,
     write: false,
     format: "iife",
-    globalName: "FlowsQuant",
+    globalName,
     platform: "browser",
     target: "es2020",
     charset: "utf8",
@@ -32,8 +35,8 @@ export async function buildQuantBundle(entry = BUNDLE_ENTRY) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let stale = false;
-  for (const [entry, out] of BUNDLES) {
-    const code = await buildQuantBundle(entry);
+  for (const [entry, out, globalName] of BUNDLES) {
+    const code = await buildQuantBundle(entry, globalName);
     const target = path.join(ROOT, out);
     const before = (() => { try { return readFileSync(target, "utf8"); } catch { return null; } })();
     if (process.argv.includes("--check")) {

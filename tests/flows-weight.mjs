@@ -301,6 +301,10 @@ const TICKER_LOCAL = { od: "OWNER-2026-12-06", bytes: 2575, gzip: 1049, cssBytes
 CEILING_KIB.tickerPage += TICKER_LOCAL.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_LOCAL.gzip / 1024;
 CSS_KIB.tickerPage += TICKER_LOCAL.cssBytes / 1024;
+const TICKER_TOUCH = { od: "OWNER-2026-12-06", bytes: 18, gzip: 0, cssBytes: 680, deferBytes: 19432, why: "stage C of the owner's frontier surface: the chance of touching each wall before the chosen expiry under a rough local-stochastic volatility model whose leverage is calibrated to the surface by particles. The model ships in its own deferred bundle, flows-quant-lsv.bundle.js (14,664 B raw, 7,095 B gzip), loaded with the surface view and never on first paint; the surface view gains the touch block, its chunked run and the table's note (68,319 to 73,087 B); the glance exports its level reader (+18 B); flows-ticker.css lays out the three readings (+680 B)" };
+CEILING_KIB.tickerPage += TICKER_TOUCH.bytes / 1024;
+GZIP_KIB.tickerPage += TICKER_TOUCH.gzip / 1024;
+CSS_KIB.tickerPage += TICKER_TOUCH.cssBytes / 1024;
 const SESSION_SHARE = { bytes: 904, gzip: 217, why: "Home reads the whole-session option premium the nightly publishes beside the alerts and says what share of it the alerts are, measured as 904 B raw and 217 B gzip of flows-overview.js with node tests/flows-weight.mjs" };
 CEILING_KIB.overviewPage += SESSION_SHARE.bytes / 1024;
 GZIP_KIB.overviewPage += SESSION_SHARE.gzip / 1024;
@@ -370,7 +374,7 @@ const judge = (row, bases = BASES) => {
 
 
 const DEFERRED = {
-  tickerPage: { groups: { surface: "/assets/js/flows-ticker-surface.js", movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"], fin: "/assets/js/flows-ticker-fin.js", volmap: "/assets/js/flows-ticker-volmap.js", bars: ["/assets/js/flows-bars-ind.js", "/assets/js/flows-bars.js"] } },
+  tickerPage: { groups: { surface: ["/assets/js/flows-quant-lsv.bundle.js", "/assets/js/flows-ticker-surface.js"], movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"], fin: "/assets/js/flows-ticker-fin.js", volmap: "/assets/js/flows-ticker-volmap.js", bars: ["/assets/js/flows-bars-ind.js", "/assets/js/flows-bars.js"] } },
   unusualPage: { groups: { net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js", "flow-below": "/assets/js/flows-unusual-below.js" }, modules: ["uaTimelineCard", "uaNamesCard", "uaUrgencyCard", "uaFeedCard", "uaSurpriseCard"] },
   marketPage: { groups: { voldesk: "/assets/js/flows-voldesk.js", floor: "/assets/js/flows-market-floor.js", river: "/assets/js/flows-market-river.js", "market-below": "/assets/js/flows-market-below.js", net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js" }, modules: ["mkSectorsCard", "mkGroupsCard", "mkExpiryCard", "mkVolCard", "mkRadarCard", "mkAdvCard", "mkVolumeCard", "mkAgainstCard", "mkMoversCard", "mkOiCard", "mkDarkCard", "mkImpactCard", "mkInsidersCard", "mkSeasonCard"] },
   eventsPage: { groups: { er: "/assets/js/flows-er.js" } },
@@ -408,6 +412,7 @@ DEFERRED_KIB.marketPage += DARK_POOL_TIME.bytes / 1024;
 DEFERRED_KIB.positioningPage = 80 + NN_ASK.bytes / 1024;
 DEFERRED_KIB.tickerPage += TICKER_CHART2.deferBytes / 1024;
 DEFERRED_KIB.tickerPage += TICKER_LOCAL.deferBytes / 1024;
+DEFERRED_KIB.tickerPage += TICKER_TOUCH.deferBytes / 1024;
 const FLOOR_FUNDS_DEFERRED = { bytes: 21330, eagerBytes: 784, why: "WP1: the Floor draws a second, labelled basis from the market payload's funds block and the live:funds row (a Basis control, the session model, the previous-session choice, the plain-words readouts, the session tables and side list), measured as 46,657 to 67,987 B raw in the deferred flows-market-floor.js and 64,771 to 65,609 B in the eager flows-market.js, which reads the block and the live row and keeps the Basis address through a tab change" };
 DEFERRED_KIB.marketPage += FLOOR_FUNDS_DEFERRED.bytes / 1024;
 const FLOOR_SESSION_LABEL = { bytes: 296 + 400, why: "the Floor names the session of its fund figures on every basis, labels a sector-row answer to a refused fill, says none read on an unread session row and opens on the session basis by default: 67,969 to 68,265 B raw in the deferred flows-market-floor.js" };

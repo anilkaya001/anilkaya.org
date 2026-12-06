@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "481";
+export const ASSET_VERSION = "482";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -1569,6 +1569,7 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   <i hidden data-defer="response" data-src="${v("/assets/js/flows-research-model.bundle.js")}" data-css="${v("/assets/css/flows-ticker-response.css")}"></i>
   <i hidden data-defer="response" data-src="${v("/assets/js/flows-ticker-response.js")}" id="ftResponse"></i>` : ""}${privateLens ? `
   <i hidden data-defer="private" data-src="${v("/assets/js/flows-ticker-private.js")}" data-css="${v("/assets/css/flows-ticker-private.css")}" id="ftPrivate"></i>` : ""}${scenes ? `
+  <i hidden data-defer="surface" data-src="${v("/assets/js/flows-quant-lsv.bundle.js")}"></i>
   <i hidden data-defer="surface" data-src="${v("/assets/js/flows-ticker-surface.js")}" id="ftSurface"></i>` : ""}${design ? `
   <i hidden data-defer="fin" data-src="${v("/assets/js/flows-ticker-fin.js")}" data-css="${v("/assets/css/flows-ticker-fin.css")}" id="ftFin"></i>` : ""}
 `,

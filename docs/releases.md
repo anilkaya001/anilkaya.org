@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.25.0 · 2026-12-06 · feature · Chance of touching each wall under a rough local-stochastic volatility model
 ## 2.24.0 · 2026-12-06 · feature · Dupire local volatility and a rough-volatility reading on the surface
 ## 2.23.0 · 2026-12-06 · feature · One arbitrage-free volatility surface across each name's expiries
 ## 2.22.0 · 2026-12-06 · feature · The price chart: a crosshair that reaches a strike rail on its own fixed scale, drag and stretch in both directions, Month ahead gone, and Price response drawn from stored positioning

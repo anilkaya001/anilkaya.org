@@ -359,6 +359,14 @@ button.ft-idea-t:hover { color: var(--accent-ink); }
 .ftsf-mode { position: absolute; top: 6px; right: 6px; z-index: 1; }
 .ftsf-tip-v { font-weight: 700; font-variant-numeric: tabular-nums; }
 .ftsf-smile { min-width: 0; }
+.ftsf-touch { min-width: 0; flex: none; }
+.ftsf-touch-say { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.ftsf-touch-g { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); font: 500 12px / 1.35 var(--font-text); font-variant-numeric: tabular-nums; }
+.ftsf-touch-h, .ftsf-touch-r { display: contents; }
+.ftsf-touch-g span { padding: 1px 4px; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.ftsf-touch-g span:first-child { text-align: left; }
+.ftsf-touch-h span { color: var(--label-3); }
+.ftsf-touch-v { color: var(--label-1); font-weight: 600; }
 .ftsf-cap { margin: 0; color: var(--label-3); font-size: 12px; line-height: 1.5; }
 .ftsf-tab { margin-top: 2px; }
 .ftsf-tab summary { cursor: pointer; color: var(--label-2); font: var(--t-footnote); }
