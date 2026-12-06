@@ -1552,7 +1552,7 @@ The suites of one invocation share one dry-run emit; `nightlyEmit()` takes a
 lock beside the directory before it builds, so two suites that start together
 build it once.
 `--group fast|shard` runs one group, in manifest order. `--shard i/n` runs
-the i-th of n shards of the `shard` group. At the CI count (20, `CI_SHARDS` in
+the i-th of n shards of the `shard` group. At the CI count (24, `CI_SHARDS` in
 `run.mjs`) a suite goes to the shard its own file pins; a suite with no valid
 pin is placed after the pinned ones. At any other count nothing is pinned and
 every suite is placed. Placement is longest `medianS` first, each suite into
@@ -1597,8 +1597,8 @@ intermediate one.
 
 In CI (`.github/workflows/regression.yml`) the chain runs as a `fast` job
 (full history and `ASSET_DIFF_BASE`, the Worker dry run, then
-`node run.mjs --group fast`, no Chromium), twenty `shard` jobs (a matrix of
-`--shard 1/20` to `20/20`, each with `--jobs 2`, fail-fast off, a shallow
+`node run.mjs --group fast`, no Chromium), twenty-four `shard` jobs (a matrix of
+`--shard 1/24` to `24/24`, each with `--jobs 2`, fail-fast off, a shallow
 checkout, Chromium installed only when `--needs-browser` answers `true`), and
 `test`, which needs both,
 runs `if: always()`, and is green only when the fast job and every shard
@@ -1618,12 +1618,12 @@ included, runs the full gate; the weekly schedule and manual dispatch never reus
 write` belongs to the `test` job alone and `pull-requests: read` to `reuse` alone.
 
 **Adding a suite
-means adding `tests/suites/<name>.json` with a `command` and a `shard` pin from 1 to 20 and
+means adding `tests/suites/<name>.json` with a `command` and a `shard` pin from 1 to 24 and
 running `node run-contract.mjs` from `tests/`; refreshing a `medianS` means
 editing that one line, or `node run.mjs --medians <dir of shard logs>` for
 all of them.** There is no published table to republish
 (`PUBLISHED_SHARDS` is gone). The contract holds each `shard`-group suite to a
-pin (`EVERY SUITE OF THE SHARD GROUP PINS ITS SHARD`) and the twenty shards to a
+pin (`EVERY SUITE OF THE SHARD GROUP PINS ITS SHARD`) and the twenty-four shards to a
 balance: the heaviest, counted as its wall time under the two-lane schedule,
 within 1.3 times the lightest (`A SHARD FAR OUTSIDE THE TOLERANCE FAILS`, whose
 message prints the loads). A suite too long for one shard is split: one file

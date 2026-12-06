@@ -1,1 +1,1 @@
-{"name": "flows-motion", "class": "W", "group": "shard", "timing": false, "medianS": 14.1, "shard": 20, "files": ["flows-motion.mjs"], "covers": ["assets/css/base.css","assets/css/flows-*.css","assets/css/flows.css","schema.sql"]}
+{"name": "flows-motion", "class": "W", "group": "shard", "timing": false, "medianS": 13.8, "shard": 16, "files": ["flows-motion.mjs"], "covers": ["assets/css/base.css","assets/css/flows-*.css","assets/css/flows.css","schema.sql"]}

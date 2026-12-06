@@ -1,1 +1,1 @@
-{"name": "flows-conviction", "class": "N", "group": "shard", "timing": false, "medianS": 3.1, "shard": 11, "files": ["flows-conviction.mjs"], "covers": ["tests/fixtures-conviction.json"]}
+{"name": "flows-conviction", "class": "N", "group": "shard", "timing": false, "medianS": 3.3, "shard": 10, "files": ["flows-conviction.mjs"], "covers": ["tests/fixtures-conviction.json"]}

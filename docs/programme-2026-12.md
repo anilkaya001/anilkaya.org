@@ -131,6 +131,7 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | The Moves suite divides its 74 planted builds by index across three parts and runs its clean exercise in the first; the Market one-screen suite runs its clean sweep and four planted builds in the first part and five in the second. | Measured section by section on one machine: the Moves clean run is 48 s of 696 s and its planted builds the rest; Market's clean sweep is 105 s and the five planted builds that were timed took 25 to 64 s each. Index order spreads the slow builds without a table of timings that would go stale. |
 | The part estimates (216, 177, 177 s and 208, 152 s) are worked from those proportions and the whole suites' CI medians, and are replaced by the first run that measures them. | A part has no CI row until it has run in CI once. |
 | The shard that installs WebKit and Firefox states 43 s of setup in the engine suite's own file (`setupS`). | The install is a step of the workflow, outside every suite's seconds; that shard's overhead was 108 s against a median of 44 s, and a packer that cannot see it fills the shard as if it were free. |
+| CI runs 24 shards, in the same pull request that rebalanced them, as a second commit with its own run. | At 20 balanced shards a pull request went green in 8 minutes 42 seconds; the suites are 12,700 s of work, so each shard carries about 300 s at 24 where it carried 365 s at 20. The account had already run 21 jobs at once, so its limit is above 20. Two commits and two runs keep the two effects apart. |
 
 ## 4. Open limits
 
@@ -168,8 +169,8 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - The store still holds the retired product's sixteen tables with their rows, and three payload rows (`ff-metrics`, `ff-carry`, `ff-calibration`) that no key grammar accepts any more and nothing reads. Removing them is a write to production data and waits for the owner.
 - `assets/css/flows-d2.css` still lists the retired pages' class names inside shared selector lists, and the generated corner sheet repeats them. They match nothing. The design branch owns that sheet and drops them when it next merges main.
 - `docs/packages/WP6-event-risk.md` is a work package written before the removal; its sections on the Fire feed describe files that no longer exist, and a note under 6.7 says so.
-- The shard model takes a suite's seconds as fixed. A suite runs slower beside a heavy neighbour and faster beside a light one, so the modelled 380 s a shard is a plan, and the pull request's own run is the measurement.
-- `--medians` reads a median of the samples it is given; two runs are two samples. The five new parts carry estimates until a run measures them.
+- The shard model takes a suite's seconds as fixed. A suite runs slower beside a heavy neighbour and faster beside a light one: on the first balanced run the shards' suites took 305 s to 453 s where the model said 356 s for each. The mean was right and the spread was not.
+- `--medians` reads a median of the samples it is given; three runs are three samples, and the five new parts have one each.
 - Each shard still spends about 45 s before its first suite, 24 s of it installing fonts and one sound library with apt for Chromium. Nothing here shortens that.
 
 ### Site speed, release 2.11.1 against release 2.11.0
