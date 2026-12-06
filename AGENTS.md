@@ -494,6 +494,7 @@ full generated index, and `docs/map-2026-10-05.md` is the frozen system map
 | `server/routes/flows-macro.js`, `tests/server-macro.mjs` | The macro family in the route table: `GET /api/flows/macro` (the stored global or one part, one row read, kept 300 s) and `GET /api/flows/macro/now` (the five-minute live read through the shared on-demand limiter, one cache key for every member), both behind `FLOWS_MACRO` and `FLOWS_MACRO_LIVE`. |
 | `shared/flows-page-macro.js`, `assets/js/flows-macro.js`, `assets/js/flows-macro-charts.js`, `assets/css/flows-macro.css`, `tests/flows-macro-render.mjs` | The Macro page (`/flows/macro/`): eight tabs on one screen at four sizes with a Show all dialog for every fitted module, a deferred chart group, a five-minute live read that stops in a hidden tab, and the Chromium suite that holds every figure to the payload. |
 | `assets/js/flows-ticker-private.js`, `assets/css/flows-ticker-private.css`, `tests/flows-private-render.mjs` | The ticker's Private markets module: whether the company is a disclosed investor in private companies and the largest private peers of its sector by disclosed funding, one request to `/api/flows/macro?part=pm`, never a leader's name. |
+| `assets/js/flows-ticker-fin.js`, `assets/css/flows-ticker-fin.css`, `tests/flows-fin-render.mjs` | The Financials module of a name's page, declared only under the design switch (`tickerPage({ design })` writes `<i hidden data-defer="fin" id="ftFin">` with its own sheet; `flows-ticker.js` adds `buildFinancials` and the dock's Financials entry only where that element exists, so the current design is untouched). It draws what the nightly already stores in the companion record and no page drew: `dx.parts` of `GET /api/flows/card-x` (`info`, `profile`, `financials`, `breakdown`, `analysts`, `ownership`), with no new request, feed call or model call. `FlowsUI.financials` is `mount(host, raw)`, the pure `model(raw)`, `info(raw)` and `segName`. Nine blocks divided by hairlines in the page's glass: the company (mark, name, exchange, sector, industry, one sentence of the description, written as text), the valuation line (market cap, P/E, PEG, beta, the analysts' target against the last price, the 52-week range with the last price on it), the quarters as small multiples (revenue, gross profit, operating income, net income and EBITDA as eight bars on one scale each, a loss under the zero line, a quarter the feed did not state as a dashed outline and never a zero, growth against the quarter that ended a year earlier, margins as three lines), the balance (cash, debt and equity on one scale, net debt), cash flow (operating, capital spending and free over four quarters, free cash flow by quarter), revenue by segment (shares of the stated total, taxonomy member names set in plain words with the raw name in the title, members not listed counted as the rest), earnings per share (reported against estimated, beats among the quarters with both), analysts (the latest rating of each firm inside 90 days, the five latest actions) and the largest holders (shares, their part of the shares outstanding, the change). Every block prints its period and currency; a figure is in dollars only when the statements say USD. A part that was left out of the record, failed, came back empty or was never read is an em dash with that reason in its own block; a companion record still on its way is pending, and a fund, which stores no filings, is quiet. Charts are SVG on a fixed frame scaled uniformly, never stretched. The stored estimates part is not drawn: the reducer keeps the six oldest rows. `tests/flows-fin-render.mjs` (Chromium, `page.route`, no server, a synthetic record on a fixture ticker) holds the declaration to the switch, every printed figure to the fixture's own arithmetic, the bars' scale, zero line and gaps, third-party text as text, three module widths with nothing cut, each absent state and its reason, and five planted wrong builds. |
 | `shared/flows-pos-build.js`, `shared/flows-pos-13f.js`, `shared/flows-pos-insider.js`, `shared/flows-pos-short.js`, `shared/flows-pol-layers.js`, `server/routes/flows-positioning.js`, `assets/js/flows-pos.js`, `tests/flows-pos-leaves.mjs` | The Positioning package (WP4): institutional holdings and rotation, insider buying and selling, and the short side (failures to deliver, venue short volume), built nightly into the `positioning` payload and the card-x `ps` parts, served at `GET /api/flows/positioning` and drawn on `/flows/positioning/`, with Late, Unusual and Money layers on the Political page. Every leaf is pure and every sentence is in `shared/flows-pos-copy.js`. `FLOWS_POSITIONING` (`wrangler.toml`, shipped `owner`), `FLOWS_POSITIONING_NIGHTLY` and `FLOWS_POSITIONING_CAP` (pipeline variables) gate it. The tests hold the leaves to an exact Python Fraction oracle with planted wrong builds, the plan to a forty-night simulation, and the switches to the page row. |
 | `shared/flows-er-*.js`, `scripts/flows-legs/eventrisk*.mjs`, `scripts/flows-nightly/sections/eventrisk.mjs`, `server/routes/flows-eventrisk.js`, `assets/js/flows-er.js`, `assets/css/flows-er.css`, `tests/flows-er-*.mjs`, `tests/gen-er-fixtures.py`, `tests/gen-eventrisk-fixtures.py`, `tests/fixtures-er.json`, `tests/fixtures-eventrisk.json`, `tests/lib/er-world.mjs`, `tests/lib/block-net.cjs` | The event-risk console: switch leaf, report-risk, issue, policy and halt leaves, the eventrisk and er-sectors keys, the nightly stage and its feed reads, the owner-gated /api/flows/eventrisk route and the Events page views (Risk, New issues, Policy, Halts), with their fixtures and suites. |
 | `shared/flows-floor-funds.js`, `shared/flows-floor-funds-live.js`, `scripts/flows-legs/funds.mjs`, `scripts/flows-legs/funds-fake.mjs`, `tests/flows-floor-funds-live.mjs` | The Floor's fund coverage (WP1, spec `docs/packages/WP1-floor-etf-coverage.md`). `shared/flows-floor-funds.js` is an import-free leaf and the one fund table (`FLOOR_FUNDS`: 4 index funds, 11 sector funds, 62 others; `ROOT_ALIAS`: the five weekly roots counted under their parent, so 72 funds are read), the shape of a fund row (`shapeFundRow`: integers or null, a negative or unreadable figure null and named, zero a measured zero), the precedence (`pick`: screener, then sector funds, then per-fund volume, an earlier session's row never beating a current one and a lone stale row `stale`), the fallback cap (`planFallback`, 24 reads a night, the rest `over_cap`), `fundActivity` (the `market.funds` block: `rows` by ticker as `{src, cp, pp, cv, pv, bu, be}` or `{why}` or `{alias}`, `counts`, `meta`), `fitFunds` (16 KiB, descriptions shed oldest first and rows never), `metaFrom`, `rotationPlan` (12 funds a night, three reads each, kept 14 days) and `FUND_WHY`. Amounts whose unit the schema does not state (assets under management, the expense ratio, the share-change premium) are never kept. `scripts/flows-legs/funds.mjs` is the isolated nightly `funds` stage before `market`: one screener read for every fund by ticker list, one `sector-etfs` read only when an index or sector fund is still missing, the capped per-fund volume fallback, the rotation of ETF information, weights and share change, and the weekly directory check; `FLOWS_FLOOR_FUNDS=off` makes it read nothing and publish `{v: 1, status: "off"}`. `shared/flows-live.js` registers `live:funds` (the Worker's key since the Floor fix, on the market clock, 16 KiB) and `shared/flows-floor-funds-live.js` holds its builder `shapeFunds`, the screener read every fund by ticker list (`fundsReadParams`), `marketSectors` (Tier 1's stored sector-fund rows of the same session, the second source at no feed call), `needsSectorRead`, `FUNDS_WRITERS`, `FUNDS_FILL` and `fundsNote`. The Worker's funds tick (`fundsTick` in `shared/flows-live-worker.js`, its own cron `2-57/5 13-21 * * MON-FRI`, a minute after Tier 1, because the 72-fund screener body is about 500 KB of JSON and Tier 1's and the focus tick's cold-isolate CPU guards have no room for it) writes `live:funds` every five minutes in the session with one feed call and runs no schema bootstrap; a reader's cold `GET /api/flows/lk?k=funds` (no live row and no usable nightly block) runs one fill (`fillFunds`: the session or, outside it, the last closed session by date; at most two calls, the sector feed only when the screener missed an index or sector fund) through the member gate and the shared limiter, single-flight in the isolate, its failure held 60 s in the Cache API, written to `live:funds`. `scripts/flows-legs/live.mjs` no longer reads funds: it reads the held row back through the door and logs a witness note. `tests/flows-floor-funds-live.mjs` holds the tick, the cold read, the fill's session and calls, the single flight, the member and limiter refusals, owner mode and the held failure, and nine planted wrong builds. `funds-fake.mjs` is the fixture feed (invented figures; three screener gaps filled by the fallback and one empty root). `tests/flows-floor-funds.mjs` holds the table equal to the page's copy, the shapes, the precedence cases, the cap, the leg's calls, the rotation, the dry emit (71 of 72 funds with all six figures, the one empty root `no_row`, the off run moving no nightly payload but the market) and seven planted wrong builds. The description rotation (twelve funds a night) never asks the six index roots, which have no fund description (`FUNDS_ROTATE_SKIP`, `rotationCandidates`), nor a fund the feed's directory lacks, so 66 funds rotate. A fund whose three description reads give nothing usable is noted in `backoff` (`noteMiss`: a wait of 1, 2, 4, 8, 16 then at most 28 calendar days, doubling on each empty or refused night; a failed or rate-limited read never escalates and is asked again the next day) and released the night it answers. Each read is classed `ok`, `empty`, `refused`, `limited` or `failed` (`readOutcome`), the miss is named by `missOf` (failed, then limited, then empty, refused only when every read was refused), and the block carries `reads { asked, found, missed, held, root, unlisted, info, weights, flow }`; the funds stage record carries the same as one `desc` field. The weights read passes `{ envelope: true }`, because that body has no `data` key and the nightly client otherwise returns an empty list for it, which is why no fund had sector or country weights. The block budget is 32 KiB and `fitFunds` trims the oldest descriptions first by field (country weights, sector weights, then the rest down to the read time) before it drops a whole description, and never a row. `tests/flows-floor-funds.mjs` drives the leg through a client that unwraps as the nightly's does: a dead, failed, rate-limited, refused, mixed, healed and unlisted fund, 72 weekdays with a dead fund (asked at most eight times, never before its wait ends, no root asked, at most 36 description calls a night, no gap in any live fund after the sixth night), the trimming order, and sixteen planted wrong builds of the leaf and the leg. |
@@ -1691,7 +1692,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 307 suites: 239 that need only Node (N), 54 that also
+`tests/suites/` registers 308 suites: 240 that need only Node (N), 54 that also
 need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1713,53 +1714,53 @@ flows-dossier             flows-dossier-reads       flows-early-render        fl
 flows-er-leaves           flows-er-nightly          flows-er-render           flows-er-route
 flows-er-rt               flows-er-switch           flows-events-odds-render  flows-evt
 flows-fact-ids            flows-feed-catalog        flows-feed-spec-refresh   flows-feeds-onescreen
-flows-film                flows-floor-funds         flows-floor-funds-live    flows-flow-below-render
-flows-flow-registry       flows-flowlab             flows-flowlab-nightly     flows-flowlab-onescreen
-flows-flowlab-render      flows-forward             flows-forward-lab         flows-freshness
-flows-g2                  flows-garch               flows-gate                flows-gate-render
-flows-glass-render        flows-guard-lexicon       flows-home-below-render   flows-home-bento-render
-flows-home-composition    flows-home-net-render     flows-home-news-render    flows-home-onescreen
-flows-home-reporting-render flows-horizon             flows-horizon-lint        flows-identity
-flows-lean                flows-ledger              flows-ledger-book         flows-ledger-live
-flows-ledger-live-plants-a flows-ledger-live-plants-b flows-ledger-live-render  flows-ledger-live-render-b
-flows-legs                flows-live                flows-macro               flows-macro-render
-flows-market-below-render flows-market-floor-render flows-market-onescreen    flows-market-onescreen-b
-flows-market-river-render flows-market-visual       flows-member-export       flows-member-mutants
-flows-member-onescreen    flows-member-render       flows-member-shell        flows-member-since
-flows-member-state        flows-member-worker       flows-meter-worker        flows-mint
-flows-moves-render        flows-moves-render-b      flows-moves-render-c      flows-moves-sig
-flows-net-map-render      flows-neuron              flows-neuron-screen       flows-news
-flows-nn-render           flows-now-render          flows-optics              flows-oracle
-flows-oracle-core         flows-oracle-home-render  flows-oracle-live         flows-oracle-render
-flows-oracle-restore-render flows-overlay             flows-payload-shape       flows-permits
-flows-pipeline-chaos      flows-pipeline-mutants    flows-plan-facts          flows-political
-flows-political-render    flows-popout-render       flows-pos-firstpaint      flows-pos-leaves
-flows-pos-nightly         flows-pos-plan            flows-pos-render          flows-pos-route
-flows-pos-switch          flows-positioning         flows-preclose            flows-premium-rank
-flows-private-render      flows-probe               flows-public              flows-pulse
-flows-quant               flows-quant-audit         flows-quant-card          flows-read-failures
-flows-readers             flows-reading             flows-reading-terminal    flows-reading-worker
-flows-reads               flows-ready               flows-rebuild             flows-record
-flows-registry-contract   flows-relations           flows-relations-daily-render flows-relations-render
-flows-release             flows-reports             flows-rotation            flows-rotation-render
-flows-round               flows-rt                  flows-scores              flows-sfc
-flows-sfc-render          flows-sfc-route           flows-sfc-view            flows-sides
-flows-sign                flows-skyline-render      flows-smile-floor         flows-snow
-flows-snow-render         flows-starts              flows-stats               flows-stock
-flows-tape-stats          flows-targets             flows-tide-daily          flows-time
-flows-transport           flows-truth               flows-universe            flows-unusual
-flows-variation           flows-vendor-budget       flows-vendor-extras       flows-verdict
-flows-vol                 flows-voldesk             flows-voldesk-render      flows-warnings
-flows-weight              flows-write-batch         flows-ws-probe            flows2-render
-lab-write                 launch-readiness          markets                   mastery
-math-browser              math-darkpool             math-dealer               math-duplicates
-math-flow                 math-format               math-print                math-short
-math-sigma                math-site                 math-time                 math-units
-math-vol                  pipeline                  route-matrix              server-ai
-server-desk               server-desk-sc            server-flowlab            server-identity
-server-ingest             server-kernel             server-log                server-macro
-server-ops                server-oracle             server-pages              server-router
-server-rt                 server-voldesk            staging
+flows-film                flows-fin-render          flows-floor-funds         flows-floor-funds-live
+flows-flow-below-render   flows-flow-registry       flows-flowlab             flows-flowlab-nightly
+flows-flowlab-onescreen   flows-flowlab-render      flows-forward             flows-forward-lab
+flows-freshness           flows-g2                  flows-garch               flows-gate
+flows-gate-render         flows-glass-render        flows-guard-lexicon       flows-home-below-render
+flows-home-bento-render   flows-home-composition    flows-home-net-render     flows-home-news-render
+flows-home-onescreen      flows-home-reporting-render flows-horizon             flows-horizon-lint
+flows-identity            flows-lean                flows-ledger              flows-ledger-book
+flows-ledger-live         flows-ledger-live-plants-a flows-ledger-live-plants-b flows-ledger-live-render
+flows-ledger-live-render-b flows-legs                flows-live                flows-macro
+flows-macro-render        flows-market-below-render flows-market-floor-render flows-market-onescreen
+flows-market-onescreen-b  flows-market-river-render flows-market-visual       flows-member-export
+flows-member-mutants      flows-member-onescreen    flows-member-render       flows-member-shell
+flows-member-since        flows-member-state        flows-member-worker       flows-meter-worker
+flows-mint                flows-moves-render        flows-moves-render-b      flows-moves-render-c
+flows-moves-sig           flows-net-map-render      flows-neuron              flows-neuron-screen
+flows-news                flows-nn-render           flows-now-render          flows-optics
+flows-oracle              flows-oracle-core         flows-oracle-home-render  flows-oracle-live
+flows-oracle-render       flows-oracle-restore-render flows-overlay             flows-payload-shape
+flows-permits             flows-pipeline-chaos      flows-pipeline-mutants    flows-plan-facts
+flows-political           flows-political-render    flows-popout-render       flows-pos-firstpaint
+flows-pos-leaves          flows-pos-nightly         flows-pos-plan            flows-pos-render
+flows-pos-route           flows-pos-switch          flows-positioning         flows-preclose
+flows-premium-rank        flows-private-render      flows-probe               flows-public
+flows-pulse               flows-quant               flows-quant-audit         flows-quant-card
+flows-read-failures       flows-readers             flows-reading             flows-reading-terminal
+flows-reading-worker      flows-reads               flows-ready               flows-rebuild
+flows-record              flows-registry-contract   flows-relations           flows-relations-daily-render
+flows-relations-render    flows-release             flows-reports             flows-rotation
+flows-rotation-render     flows-round               flows-rt                  flows-scores
+flows-sfc                 flows-sfc-render          flows-sfc-route           flows-sfc-view
+flows-sides               flows-sign                flows-skyline-render      flows-smile-floor
+flows-snow                flows-snow-render         flows-starts              flows-stats
+flows-stock               flows-tape-stats          flows-targets             flows-tide-daily
+flows-time                flows-transport           flows-truth               flows-universe
+flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
+flows-verdict             flows-vol                 flows-voldesk             flows-voldesk-render
+flows-warnings            flows-weight              flows-write-batch         flows-ws-probe
+flows2-render             lab-write                 launch-readiness          markets
+mastery                   math-browser              math-darkpool             math-dealer
+math-duplicates           math-flow                 math-format               math-print
+math-short                math-sigma                math-site                 math-time
+math-units                math-vol                  pipeline                  route-matrix
+server-ai                 server-desk               server-desk-sc            server-flowlab
+server-identity           server-ingest             server-kernel             server-log
+server-macro              server-ops                server-oracle             server-pages
+server-router             server-rt                 server-voldesk            staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

@@ -1123,7 +1123,7 @@
     nnSync();
   }
 
-  const DOCK = [["m-ideas", "Ideas"], ["m-hedge", "Hedging grid"], ["m-worlds", "Two worlds"], ["m-tape", "Prints"], ["m-movelab", "Move lab"], ["m-network", "Flow network"]];
+  const DOCK = [["m-ideas", "Ideas"], ["m-hedge", "Hedging grid"], ["m-worlds", "Two worlds"], ["m-tape", "Prints"], ["m-movelab", "Move lab"], ["m-network", "Flow network"]].concat(document.getElementById("ftFin") ? [["m-fin", "Financials"]] : []);
 
   function glanceOpts() {
     const n = STATE.neuron || null;
@@ -3026,6 +3026,17 @@
     UI.defer("network", { when: "visible", el: host, label: "The flow network" }).then(() => { const f = window.FlowsUI.flowNet; if (f) f.ready.then(() => f.mount(host, raw)); });
   }
 
+  const FIN = { host: null };
+
+  function buildFinancials(card) {
+    if (!UI.defer || !$("ftFin")) return;
+    const host = FIN.host || (FIN.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The financials load when this module comes into view."), "Financials", 140)));
+    const raw = { ticker: card.ticker, cardX: STATE.cardX, spot: spotOf(card), fund: isIndex(card) };
+    mod({ id: "m-fin", title: "Financials", span: [12, 12], st: OK, body: [host], index: 6,
+      info: () => { const f = window.FlowsUI.financials; return f ? f.info(raw) : { title: "Financials", lead: "The financials load when this module comes into view." }; } });
+    UI.defer("fin", { when: "visible", el: host, label: "The financials" }).then(() => { const f = window.FlowsUI.financials; if (f) f.mount(host, raw); });
+  }
+
   const VERDICT_HOME = { parent: verdictEl.parentNode, before: verdictEl.nextSibling };
 
   function parkVerdict() {
@@ -3056,7 +3067,7 @@
     showGrid();
     parkVerdict();
     for (const node of [...gridEl.children]) node.remove();
-    const builders = [buildIdeas, buildWorlds, buildSignal, buildGamma, buildHedging, buildVol, buildFlow, buildTape, buildEvents, buildPositioning, buildContext, buildMoveLab, buildNetwork, buildPrivate];
+    const builders = [buildIdeas, buildWorlds, buildSignal, buildGamma, buildHedging, buildVol, buildFlow, buildTape, buildEvents, buildPositioning, buildContext, buildMoveLab, buildNetwork, buildPrivate, buildFinancials];
     for (const b of builders) {
       try { b(card); } catch (e) { console.error("flows-ticker: " + b.name + " failed", e); }
     }

@@ -348,7 +348,7 @@ const judge = (row, bases = BASES) => {
 
 
 const DEFERRED = {
-  tickerPage: { groups: { surface: "/assets/js/flows-ticker-surface.js", movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"] } },
+  tickerPage: { groups: { surface: "/assets/js/flows-ticker-surface.js", movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"], fin: "/assets/js/flows-ticker-fin.js" } },
   unusualPage: { groups: { net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js", "flow-below": "/assets/js/flows-unusual-below.js" }, modules: ["uaTimelineCard", "uaNamesCard", "uaUrgencyCard", "uaFeedCard", "uaSurpriseCard"] },
   marketPage: { groups: { voldesk: "/assets/js/flows-voldesk.js", floor: "/assets/js/flows-market-floor.js", river: "/assets/js/flows-market-river.js", "market-below": "/assets/js/flows-market-below.js", net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js" }, modules: ["mkSectorsCard", "mkGroupsCard", "mkExpiryCard", "mkVolCard", "mkRadarCard", "mkAdvCard", "mkVolumeCard", "mkAgainstCard", "mkMoversCard", "mkOiCard", "mkDarkCard", "mkImpactCard", "mkInsidersCard", "mkSeasonCard"] },
   eventsPage: { groups: { er: "/assets/js/flows-er.js" } },
@@ -428,6 +428,10 @@ DEFERRED_KIB.marketPage += REVIEW_TWO.floorBytes / 1024;
 DEFERRED_KIB.overviewPage += REVIEW_TWO.belowBytes / 1024;
 DEFERRED_KIB.overviewPage += HOME_WIDE.deferredBytes / 1024;
 DEFERRED_KIB.overviewPage += (HOME_PICTURE.belowBytes + HOME_PICTURE.tideBytes + HOME_PICTURE.netBytes) / 1024;
+const FINANCIALS = { od: "DIR-2026-12-06-D5", tickerBytes: 905, tickerGzip: 165, deferredBytes: 28674, why: "the owner's direction of 2026-12-06, a financials module on every asset's page: flows-ticker-fin.js is the deferred group fin, asked for when the module nears the viewport and declared only under the design switch (28,674 B raw, with its own sheet of 8,549 B that loads with it and is on no page's eager CSS); the eager flows-ticker.js gains buildFinancials, the module's info and the dock entry, 276,530 to 277,435 B raw" };
+CEILING_KIB.tickerPage += FINANCIALS.tickerBytes / 1024;
+GZIP_KIB.tickerPage += FINANCIALS.tickerGzip / 1024;
+DEFERRED_KIB.tickerPage += FINANCIALS.deferredBytes / 1024;
 const HEADLINES_FIRST = { od: "DIR-2026-12-05-9", belowBytes: 1694, why: "the owner's direction of 2026-12-05, item 9, a finding of the review of the live Home page: the Headlines tile led with the newest row whatever it was, and 51 of the 60 rows stored on 2026-12-04 came from three release wires. The feed's major flag does not separate the two kinds (seven of the nine rows it flagged that day were release-wire rows), so the tile and the eight rows behind All are picked by source tier: a newsroom row that is major or names a screened or carded name, a newsroom row, a release that is major or names one, a release, and a law-firm notice on a release wire last, shown in stored order with the rule stated in the list's lead only when it changed the list (the ten release wires, the notice pattern, newsTier, newsPick and one clause of the cap sentence, in the deferred Home chunk; the list and the pattern are held equal to the leaf's by the Home headlines render test). The first-paint file's 102 bytes, the set of universe names it hands the painter and the repaint when the universe lands, fit the headroom it had." };
 DEFERRED_KIB.overviewPage += HEADLINES_FIRST.belowBytes / 1024;
 for (const name of ["marketPage", "overviewPage", "networkPage"]) CSS_KIB[name] += RELATIONS_DAILY.mapCssBytes / 1024;
@@ -501,7 +505,7 @@ const measured = [];
 for (const name of pageNames) {
   let html;
   try {
-    html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" }));
+    html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" || name === "tickerPage" }));
   } catch (error) {
     assert.fail(`${name} threw while rendering: ${error && error.message}`);
   }
@@ -693,7 +697,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       ok(pageNames.includes(name) && !chartRoutes.includes(name), `${name} does not link flows-chart.js`);
     }
     for (const name of CHART_ROUTES) {
-      const html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" }));
+      const html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" || name === "tickerPage" }));
       const order = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1].split("?")[0]);
       const at = order.indexOf("/assets/js/flows-ui.js");
       ok(at >= 0 && order[at + 1] === "/assets/js/flows-chart.js",
@@ -911,7 +915,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       }
     }
     if (TICKER_RAISE) {
-      const grouped = Object.entries(DEFERRED.tickerPage.groups).filter(([g]) => g !== "surface" && g !== "movelab" && g !== "network" && g !== "live" && g !== "private" && g !== "nn-orb" && g !== "response").map(([, f]) => f).flat().reduce((a, f) => a + bytesOf(f), 0);
+      const grouped = Object.entries(DEFERRED.tickerPage.groups).filter(([g]) => g !== "surface" && g !== "movelab" && g !== "network" && g !== "live" && g !== "private" && g !== "nn-orb" && g !== "response" && g !== "fin").map(([, f]) => f).flat().reduce((a, f) => a + bytesOf(f), 0);
       ok(TICKER_RAISE.bytes <= 1613, `the ticker's raise (${TICKER_RAISE.od}) is at most the 1,613 B it was made with`);
       ok(grouped < TICKER_RAISE.bytes, `THE TICKER'S ${TICKER_RAISE.bytes} B RAISE STAYS ONLY WHILE THE TICKER DEFERS LESS THAN IT: ${grouped} B of group files are deferred; once they reach the raise, delete TICKER_RAISE (${TICKER_RAISE.od}) and the ceiling returns to 400 KiB`);
       console.log(`  ticker ceiling carries a pending ${TICKER_RAISE.od} deduction of ${TICKER_RAISE.bytes} B: ${TICKER_RAISE.why}`);
