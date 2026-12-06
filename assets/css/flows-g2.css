@@ -1532,6 +1532,7 @@
     .ft-r-controls select:focus-visible, .ft-r-detail input:focus-visible, .ft-r-method summary:focus-visible { --g2-o: 2px; }
     .ft-r-plot, .ft-r-detail { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .ft-r-legend button, .ft-r-zone-btn { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
+    .ft-r-site-svg:focus-visible { --g2-o: 2px; }
     .vm-tile { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .vm .vm-tog { border-radius: 16.8312px / 12.9471px; --g2-k: initial; --g2-f: initial; }
     @media (pointer: coarse) {
