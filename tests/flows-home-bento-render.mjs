@@ -205,9 +205,10 @@ try {
     }
     const uniq = days.filter((r, i) => i === 0 || r[1] !== days[i - 1][1]);
     const BODY = { v: 1, status: "ok", generatedAt: "2026-08-24T21:45:00.000Z", sessionDate: uniq[uniq.length - 1][1], index: { symbol: "NDX", label: "Nasdaq-100" }, cols: ["close", "d", "net", "netCall", "netPut"], days: uniq,
-      follow: { basis: "session", n: 62, sameSign: { k: 38, n: 62, share: 0.6129, lo: 0.4885, hi: 0.7244 }, corr: { r: 0.4, n: 62, lo: 0.17, hi: 0.59 }, recent: null }, followDay: null, counts: { window: 252, held: uniq.length, absent: 0 } };
+      follow: { basis: "session", n: 62, sameSign: { k: 38, n: 62, share: 0.6129, lo: 0.4885, hi: 0.7244 }, corr: { r: 0.4, n: 62, lo: 0.17, hi: 0.59 }, recent: null, said: "Same direction as the Nasdaq-100 on 38 of 62 days (61%, 49 to 72)" }, followDay: null, counts: { window: 252, held: uniq.length, absent: 0 } };
     const TONES = uniq.map((r) => (r[2] > 0 ? "u" : r[2] < 0 ? "d" : "f")).join("");
-    const SAID = "Net tide and Nasdaq-100: same direction on 38 of 62 days (61%; 95% interval 49% to 72%).";
+    const SAID = "Same direction as the Nasdaq-100 on 38 of 62 days (61%, 49 to 72).";
+    const OWN = "Net tide and Nasdaq-100: same direction on 38 of 62 days (61%; 95% interval 49% to 72%).";
     const tide = (page) => page.evaluate(() => ({
       view: document.getElementById("hmHero").dataset.tide, picked: [...document.querySelectorAll("#hmTideSeg [role=tab]")].map((b) => b.textContent + ":" + b.getAttribute("aria-selected")),
       state: document.getElementById("hmTideD").dataset.state || null, bars: document.querySelectorAll("#hmTideD .hm-td-bar").length, tones: [...document.querySelectorAll("#hmTideD .hm-td-bar")].map((b) => b.dataset.tone[0]).join(""),
@@ -263,10 +264,17 @@ try {
       await context.close();
     }
     {
-      const { context, page } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { "tide-daily": { ...BODY, follow: { basis: "session", n: 12, sameSign: null, corr: null } } } });
+      const { context, page } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { "tide-daily": { ...BODY, follow: { basis: "session", n: 12, sameSign: null, corr: null, said: null } } } });
       await settle(page);
       await daily("ok")(page);
       eq((await tide(page)).said, "Net tide and Nasdaq-100: — too few days.", "under twenty usable days the line is a dash with its reason");
+      await context.close();
+    }
+    {
+      const { context, page } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { "tide-daily": { ...BODY, follow: { ...BODY.follow, said: undefined } } } });
+      await settle(page);
+      await daily("ok")(page);
+      eq((await tide(page)).said, OWN, "a ledger that sends the counts without its sentence gets the page's own, with the count, the share and the interval");
       await context.close();
     }
     {
