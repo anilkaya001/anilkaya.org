@@ -491,7 +491,7 @@ depends on the corner box alone, so one `shape()` per distinct corner box
 radius that is not settled carries its own shape built from its source
 expression. Two rules inside
 `@scope (.flows-body[data-design="2"]) to (svg > *)` then do the work:
-the 135 selectors whose mirrored rule clips take `clip-path: var(--g2-k)`,
+the 130 selectors whose mirrored rule clips take `clip-path: var(--g2-k)`,
 and a focused element takes `outline-offset: var(--g2-f, var(--g2-o))`.
 Nothing inside an `svg` is reached. The clip travels in a property so that
 the last mirrored rule to match decides the arc and the clip together and an
@@ -503,16 +503,16 @@ declares, `G2_PILL_HEIGHTS` holds the few set by another class, and a pill
 whose height no sheet states keeps the semicircle it has (7 selectors,
 counted in the build's report). Under the floor, a rule that
 states a height takes the arc of the smaller of its corner box and half that
-height (45 selectors), which is what the native tier's own clamp draws;
+height (46 selectors), which is what the native tier's own clamp draws;
 `G2_TIGHT` names the one track whose height another rule states.
 
 **Exceptions**, written `!important` so that no mirrored rule clips them
 again: an element with a pseudo-element that reaches outside its box (hit
-areas, markers; the build finds 38), an element whose own rule draws an
+areas, markers; the build finds 39), an element whose own rule draws an
 outer shadow the design sheet does not flatten (popovers, sheets, dialogs,
-toasts, the segmented knob; 67 selectors), the elements of `G2_OWN_CLIP`,
-and an element whose sheet declares a `clip-path` of its own (26, restated).
-Every `outline-offset` of the sheets is mirrored into `--g2-o` (142).
+toasts, the segmented knob; 70 selectors), the elements of `G2_OWN_CLIP`,
+and an element whose sheet declares a `clip-path` of its own (30, restated).
+Every `outline-offset` of the sheets is mirrored into `--g2-o` (144).
 
 Under the switch every radius must therefore be declared in a Flows sheet
 with the `border-radius` shorthand. An inline style would keep its own arc,
