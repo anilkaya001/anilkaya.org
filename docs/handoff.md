@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-06, with release 2.17.0.
+Last written: 2026-12-06, with release 2.17.1.
 
 ## The owner's direction, 2026-12-05
 
@@ -38,6 +38,7 @@ Added on 2026-12-06 at 11:36 UTC, with a picture of Home made by another tool. H
 
 | Release | What a reader gets |
 |---|---|
+| 2.17.1 | The Price response tab on a name's page (owners only) draws as designed. It had drawn without its stylesheet since release 2.1.0, as black shapes on the dark ground with cut axis labels, because nothing loaded the sheet its deferred group declares. The tab's script now links that sheet itself, as every other deferred module does, and draws nothing until it has loaded; a sheet that cannot be loaded leaves one sentence. The price axis keeps a five-digit price whole, and the recording's time is said in TRT. It still needs a recording chosen from the owner's own disk: none is stored by the site. |
 | 2.17.0 | Nothing new on a page yet. The site keeps a ledger of the market tide for the last 252 sessions, one figure a session (the feed's last reading of that date: net calls less net puts), beside the Nasdaq-100's daily open and close, and states how closely the two move: on how many days the tide and the index's move from open to close had the same sign, with its interval, and their rank correlation. The nightly adds each session; a run on request fills the year and is dispatched right after this release is deployed. `GET /api/flows/tide-daily` serves it. The tile that draws it is with the design workflow. |
 | 2.16.0 | The head of every asset's page shows the asset's logo and its full name beside the ticker. A name with no logo shows a two-letter monogram in the same box, never a broken image. Logos are stored by the site and served from its own address; none is loaded from anywhere else. The identity leg's first run, at 13:31 UTC on 2026-12-06, named all 664 names (651 from the profile, 13 from the info route) and stored 634 logos in 1.15 MB (28 addresses answered 404, 2 names carry none); it runs again weekly and on request. The other pages get names and logos from the design workflow. |
 | 2.15.0 | The ticker page no longer prints the engine cross-check ("Not audited in the last five sessions"). Nothing else changes on a page today. From the next nightly the largest names keep the company profile, the quarterly figures, the revenue segments, the estimates, the analysts' actions and the holders the nightly reads: 54 of the 928 stored rows had lost some of them to a size line, NVDA among them. The Financials module that draws them is with the design workflow. |
