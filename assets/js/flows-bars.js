@@ -37,7 +37,7 @@
   const zoomView = (v, n, factor, at) => clampView({ from: at - (at - v.from) * factor, to: at + (v.to - at) * factor }, n);
   const panView = (v, n, by) => clampView({ from: v.from + by, to: v.to + by }, n);
 
-  function layout(width, height, own) {
+  function layout(width, height, own, top) {
     const W = Math.max(260, Math.floor(width)), H = Math.max(180, Math.floor(height));
     const body = H - GEO.FOOT;
     const fit = Math.min(own, Math.max(0, Math.floor((body - GEO.KEEP) / GEO.SLIM)));
@@ -46,7 +46,7 @@
     const volH = Math.round(priceH * GEO.VOL);
     const panes = [];
     for (let k = 0; k < fit; k++) panes.push({ y0: priceH + k * each, y1: priceH + (k + 1) * each });
-    return { W, H, x0: 0, x1: W - GEO.AXIS, price: { y0: 6, y1: priceH - volH - 4 }, vol: { y0: priceH - volH, y1: priceH }, panes, dropped: own - fit, foot: { y0: body, y1: H } };
+    return { W, H, x0: 0, x1: W - GEO.AXIS, price: { y0: top > 6 ? top : 6, y1: priceH - volH - 4 }, vol: { y0: priceH - volH, y1: priceH }, panes, dropped: own - fit, foot: { y0: body, y1: H } };
   }
 
   function domain(b, i0, i1, lines) {
@@ -235,10 +235,19 @@
     const id = "fb" + ++serial;
     const pref = readPref();
     const barHost = opts && opts.bar && opts.bar.nodeType === 1 ? opts.bar : null;
+    const onScale = opts && typeof opts.onScale === "function" ? opts.onScale : null;
+    const padTop = opts && Number.isFinite(opts.top) ? Math.max(6, Math.min(60, Math.round(opts.top))) : 6;
     const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, raw: null, b: null, rk: null, inds: [], view: null, cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
     const cache = new Map();
     const pts = new Map();
-    let drag = null, timer = null;
+    let drag = null, timer = null, told = null, axis = null;
+    function tell(a) {
+      const key = a ? [a.lo, a.hi, a.top, a.bottom].join(",") : "";
+      if (key === told) return;
+      told = key;
+      axis = a;
+      if (onScale) try { onScale(a); } catch (e) { console.error("flows-bars: scale listener failed", e); }
+    }
 
     const seg = UI.segmented("Bar size", SIZES.map(([k, label]) => ({ label, title: SAID[k] })), (i) => setTf(SIZES[i][0]), Math.max(0, SIZES.findIndex(([k]) => k === S.tf)));
     const extBtn = h("button", { class: "ft-gbtn fb-ext", type: "button", "aria-pressed": String(S.ext), title: "Pre-market and after-hours bars", onclick: () => { S.ext = !S.ext; extBtn.setAttribute("aria-pressed", String(S.ext)); writePref(S); if (S.raw) rebuild(true); } }, "Extended hours");
@@ -269,6 +278,7 @@
       stateEl.replaceChildren(UI.silent({ state, reason }, "Price chart", 200), h("p", { class: "fb-why" }, reason), retry ? h("button", { class: "ft-gbtn", type: "button", onclick: () => { cache.delete(S.tf); load(); } }, "Retry") : null);
       stateEl.hidden = false;
       canvas.hidden = true;
+      tell(null);
       over.hidden = true;
       read.textContent = "";
     }
@@ -375,7 +385,8 @@
       const dpr = Math.min(3, window.devicePixelRatio || 1);
       const own = S.inds.filter((x) => x.spec.pane === "own" && x.data).length;
       const dropped = S.L ? S.L.dropped : 0;
-      S.L = layout(r.width, r.height, own);
+      S.L = layout(r.width, r.height, own, padTop);
+      S.off = r.top - host.getBoundingClientRect().top;
       const W = Math.round(S.L.W * dpr), H = Math.round(S.L.H * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; S.font = "11px " + (getComputedStyle(canvas).fontFamily || "sans-serif"); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -395,6 +406,7 @@
       const fr = frame(b, S.view, L, S.inds, S.rk, S.levels);
       S.fr = fr;
       ctx.clearRect(0, 0, L.W, L.H);
+      tell(fr ? { lo: fr.dom[0], hi: fr.dom[1], top: S.off + L.price.y0, bottom: S.off + L.price.y1 } : null);
       if (!fr) return;
       const C = { ink: UI.cssVar("--label-1"), soft: UI.cssVar("--label-2"), faint: UI.cssVar("--label-3"), sep: UI.cssVar("--sep"), strong: UI.cssVar("--sep-strong"), up: UI.cssVar("--up-mark"), down: UI.cssVar("--down-mark"), upFill: UI.cssVar("--up-fill"), downFill: UI.cssVar("--down-fill"), ground: UI.cssVar("--surface-1") };
       const font = S.font;
@@ -637,7 +649,7 @@
     const ro = new ResizeObserver(() => { if (S.b && !canvas.hidden) paint(); });
     ro.observe(plot);
     const fresh = () => {
-      if (S.dead || document.visibilityState !== "visible" || !S.raw || S.raw.unit !== "bar" || !S.raw.n) return;
+      if (S.dead || document.visibilityState !== "visible" || !S.raw || S.raw.unit !== "bar" || !S.raw.n || !plot.getClientRects().length) return;
       const hit = cache.get(S.raw.tf), every = Math.min(300, Math.max(60, SECONDS[S.raw.tf] / 5)) * 1000;
       if (hit && Date.now() - hit.at < every) return;
       if (Date.now() / 1000 - S.raw.t[S.raw.n - 1] < SECONDS[S.raw.tf] + 1800) { cache.delete(S.raw.tf); load(); }
@@ -653,6 +665,7 @@
       repaint: () => { if (S.b) paint(); },
       setTf,
       scene: () => S.fr,
+      scale: () => axis,
       state: () => ({ levels: S.levels.length, tf: S.tf, ext: S.ext, list: S.list.map((it) => IND.keyOf(it)), n: S.b ? S.b.n : 0, view: S.view ? { from: S.view.from, to: S.view.to } : null, cross: S.cross ? S.cross.i : null, layout: S.L, failed: S.failed }),
       destroy: () => {
         S.dead = true;

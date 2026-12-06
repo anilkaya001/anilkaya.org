@@ -20,7 +20,7 @@ const EMIT = nightlyEmit();
 const CARD = JSON.parse(fs.readFileSync(path.join(EMIT, "-card-AAPL.json"), "utf8"));
 const NOW = Date.parse("2026-08-24T22:00:00Z");
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json", ".txt": "text/plain" };
-const IND_JS = "/assets/js/flows-bars-ind.js", BARS_JS = "/assets/js/flows-bars.js", BARS_CSS = "/assets/css/flows-bars.css", TICKER_JS = "/assets/js/flows-ticker.js", TICKER_CSS = "/assets/css/flows-ticker.css";
+const IND_JS = "/assets/js/flows-bars-ind.js", BARS_JS = "/assets/js/flows-bars.js", BARS_CSS = "/assets/css/flows-bars.css", TICKER_JS = "/assets/js/flows-ticker.js", TICKER_CSS = "/assets/css/flows-ticker.css", GLANCE_JS = "/assets/js/flows-ticker-glance.js";
 const px = (v, dp = 2) => formatFixed(v, { dp });
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -127,7 +127,8 @@ async function world({ html = ON, mutate = {}, viewport = { width: 1440, height:
 
 const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 30)))));
 const facts = (page) => page.evaluate(() => {
-  const host = document.getElementById("ftGBars"), api = host && window.FlowsUI && window.FlowsUI.bars ? window.FlowsUI.bars.of(host) : null;
+  const host = document.querySelector("#ftGlanceChart .ftg-cdl"), api = host && window.FlowsUI && window.FlowsUI.bars ? window.FlowsUI.bars.of(host) : null;
+  const svg = document.querySelector("#ftGlanceChart svg.ftg-svg");
   const canvas = document.querySelector(".fb-canvas"), plot = document.querySelector(".fb-plot"), main = document.getElementById("ftGMain");
   const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
   const rgb = (name) => { const i = document.createElement("i"); i.style.color = "var(" + name + ")"; document.body.append(i); const v = getComputedStyle(i).color; i.remove(); const m = v.match(/[\d.]+/g).map(Number); return m.slice(0, 3); };
@@ -148,6 +149,16 @@ const facts = (page) => page.evaluate(() => {
     label: canvas ? canvas.getAttribute("aria-label") : null, live: (document.getElementById("fxLive") || {}).textContent || "",
     cookie: (() => { const m = /(?:^|; )fx_bars=([^;]*)/.exec(document.cookie); return m ? decodeURIComponent(m[1]) : null; })(),
     sheets: document.querySelectorAll('link[rel="stylesheet"][href*="flows-bars.css"]').length,
+    history: svg ? svg.querySelectorAll("path.ftg-px, rect.ftg-fwd, line.ftg-today").length : null,
+    align: (() => {
+      const a = api && api.scale ? api.scale() : null;
+      if (!a || !svg || !host || host.hidden) return null;
+      const sr = svg.getBoundingClientRect(), hr = host.getBoundingClientRect(), cr = canvas.getBoundingClientRect();
+      const lines = [...svg.querySelectorAll("line.ftg-lv")].map((l) => ({ kind: ((l.getAttribute("class") || "").match(/ftg-lv-(\w+)/) || [])[1], y: +l.getAttribute("y1"), x1: +l.getAttribute("x1") }));
+      const bars = [...svg.querySelectorAll('[data-layer="gamma"] rect[data-k]')].map((r) => ({ k: +r.getAttribute("data-k"), y: +r.getAttribute("y") + +r.getAttribute("height") / 2, box: r.getBoundingClientRect() }));
+      const seen = bars.filter((b) => b.box.width > 0).every((b) => { const hit = document.elementFromPoint(b.box.left + b.box.width / 2, b.box.top + b.box.height / 2); return !!hit && svg.contains(hit); });
+      return { axis: a, dy: sr.top - hr.top, off: cr.top - hr.top, hostRight: hr.right - sr.left, lines, bars: bars.map((b) => ({ k: b.k, y: b.y })), seen, chips: document.querySelectorAll("#ftGlanceChart .ftg-xchip").length };
+    })(),
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
     dialog: (() => { const d = document.querySelector(".fb-dlg[open]"); if (!d) return null; const r = d.getBoundingClientRect(); return { title: d.querySelector("h3").textContent, rows: d.querySelectorAll(".fb-row").length, inputs: [...d.querySelectorAll("input")].map((i) => i.value), trs: d.querySelectorAll("tbody tr").length, first: (d.querySelector("tbody th") || {}).textContent || null, centred: Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2, inside: r.top >= 0 && r.bottom <= innerHeight + 1 }; })(),
     up: rgb("--up-mark"), down: rgb("--down-mark"),
@@ -163,7 +174,7 @@ const facts = (page) => page.evaluate(() => {
 });
 const closeTo = (p, rgb) => !!p && p[3] > 200 && Math.abs(p[0] - rgb[0]) < 40 && Math.abs(p[1] - rgb[1]) < 40 && Math.abs(p[2] - rgb[2]) < 40;
 const tab = (page) => page.click("#ftTabBars");
-const drawn = (page) => page.waitForFunction(() => { const h = document.getElementById("ftGBars"), a = h && window.FlowsUI && window.FlowsUI.bars && window.FlowsUI.bars.of(h); const s = document.querySelector(".fb-state"); return !!a && ((a.scene() && a.state().n > 0) || (s && !s.hidden && s.querySelector(".fb-why"))); }, null, { timeout: 15000 });
+const drawn = (page) => page.waitForFunction(() => { const h = document.querySelector("#ftGlanceChart .ftg-cdl"), a = h && window.FlowsUI && window.FlowsUI.bars && window.FlowsUI.bars.of(h); const s = document.querySelector(".fb-state"); return !!a && ((a.scene() && a.state().n > 0) || (s && !s.hidden && s.querySelector(".fb-why"))); }, null, { timeout: 15000 });
 const size = async (page, label) => { await page.click(`#ftGBarsCtl .ui-seg-i:text-is("${label}")`); await settle(page); };
 
 async function battery(mutate = {}) {
@@ -176,12 +187,18 @@ async function battery(mutate = {}) {
     await settle(page);
     await page.waitForTimeout(250);
     const before = await facts(page);
-    await rule("the chart is the opening view of the price panel: first in the switch, with the month-ahead chart one tab away", async () => before.view === "bars" && before.tabs[0].id === "ftTabBars" && before.tabs[0].text === "Chart" && before.tabs[0].on && before.tabs[0].controls === "ftGBars" && before.tabs[1].id === "ftTabPrice" && before.tabs[1].text === "Month ahead" && before.panelHidden === false);
+    await rule("the chart is the opening view of the price panel: first in the switch, with the month-ahead chart one tab away", async () => before.view === "bars" && before.tabs[0].id === "ftTabBars" && before.tabs[0].text === "Price" && before.tabs[0].on && before.tabs[0].controls === "ftGlanceChart" && before.tabs[1].id === "ftTabPrice" && before.tabs[1].text === "Month ahead" && before.panelHidden === false);
     if (before.view !== "bars") return Object.assign(bad, { rules });
     await drawn(page);
     await settle(page);
     const f = await facts(page);
     await rule("it loads the engine, then the chart, then its sheet, and reads the daily bars once", async () => JSON.stringify(w.asked.files) === JSON.stringify([IND_JS, BARS_JS, BARS_CSS]) && JSON.stringify(w.asked.bars) === JSON.stringify(["?t=AAPL&tf=1d"]) && f.sheets === 1);
+    const onScale = (a, px) => a.axis.top + (a.axis.hi - px) * (a.axis.bottom - a.axis.top) / (a.axis.hi - a.axis.lo);
+    const onScaleOk = (q) => !!q.align && Math.abs(q.align.dy) < 0.5 && q.align.seen && q.history === 0 && q.align.chips >= 1
+      && q.align.lines.every((l) => { const lv = q.scene.levels.find((v) => v.kind === l.kind); return !!lv && Math.abs(l.y - onScale(q.align, lv.px)) < 0.6 && Math.abs(l.y - (lv.y + q.align.off)) < 0.6 && l.x1 >= q.align.hostRight - 0.5; })
+      && q.align.bars.every((b) => b.k < q.align.axis.lo || b.k > q.align.axis.hi || Math.abs(b.y - onScale(q.align, b.k)) < 0.6);
+    const aligned = (q) => onScaleOk(q) && q.align.lines.length >= 1 && q.align.bars.length >= 1;
+    await rule("the gamma and smile rail stays beside the candles, on their own price scale, where the price line and the month ahead were", async () => aligned(f) && f.align.hostRight < f.glance.w - 150 && Math.abs(f.panel.x - f.glance.x) < 1);
     await rule("it stands in the price chart's place: the reading rail and the cards stay, and its controls sit in the panel's own header", async () => f.rail !== "none" && f.cards !== "none" && f.title === "Price chart and indicators" && !!f.ctl && f.ctl.hidden === false && f.ctl.inHeader && f.ctl.seg === 6 && JSON.stringify(f.ctl.buttons) === JSON.stringify(["Extended hours", "Indicators2", "Data"]) && f.ownBar === 0 && f.range === true && f.over === true
       && f.panel.x >= f.chartBox.x && f.panel.x + f.panel.w <= f.chartBox.x + f.chartBox.w + 0.5 && f.panel.y + f.panel.h <= f.chartBox.y + f.chartBox.h + 0.5);
     await page.click("#ftTabPrice");
@@ -190,9 +207,9 @@ async function battery(mutate = {}) {
     await page.click("#ftTabBars");
     await settle(page);
     const back = await facts(page);
-    await rule("the month-ahead chart, when asked for, takes the very same box, and coming back reads nothing again", async () => g.view === "price" && g.panelHidden === true && g.ctl.hidden === true && g.range === false && Math.abs(g.glance.x - f.panel.x) < 1 && Math.abs(g.glance.y - f.panel.y) < 1 && Math.abs(g.glance.w - f.panel.w) < 1 && Math.abs(g.glance.h - f.panel.h) < 2 && back.view === "bars" && back.state.n === 300 && w.asked.bars.length === 1);
+    await rule("the month-ahead chart, when asked for, takes the very same box, and coming back reads nothing again", async () => g.view === "price" && g.panelHidden === true && g.ctl.hidden === true && g.range === false && g.history >= 3 && Math.abs(g.glance.x - f.glance.x) < 1 && Math.abs(g.glance.y - f.glance.y) < 1 && Math.abs(g.glance.w - f.glance.w) < 1 && back.view === "bars" && back.history === 0 && back.state.n === 300 && w.asked.bars.length === 1);
     await rule("the card's levels are drawn on it at their prices", async () => f.state.levels >= 1 && f.scene.levels.length >= 1 && f.scene.levels.every((l) => ["call_wall", "put_wall", "max_pain", "gamma_flip"].includes(l.kind) && l.px > 0 && l.y >= f.state.layout.price.y0 && l.y <= f.state.layout.price.y1));
-    await rule("the canvas fills its plot and holds the newest bars", async () => f.canvas.w > 500 && f.canvas.h > 200 && Math.abs(f.canvas.w - f.plot.w) < 1.5 && Math.abs(f.canvas.h - f.plot.h) < 1.5 && f.state.n === 300 && f.scene.i1 === 300 && f.scene.i0 === 170 && f.scene.n === 130 && f.state.view.to === 303 && f.state.view.from === 170 && !f.overflow);
+    await rule("the canvas fills its plot and holds the newest bars", async () => f.canvas.w > 380 && f.canvas.h > 200 && Math.abs(f.canvas.w - f.plot.w) < 1.5 && Math.abs(f.canvas.h - f.plot.h) < 1.5 && f.state.n === 300 && f.scene.i1 === 300 && f.scene.i0 === 170 && f.scene.n === 130 && f.state.view.to === 303 && f.state.view.from === 170 && !f.overflow);
     await rule("a rising candle is drawn in the up colour, a falling one in the down colour, and nothing where there is no bar", async () => closeTo(f.pixels.up, f.up) && closeTo(f.pixels.down, f.down) && f.pixels.corner[3] < 40);
     await rule("the reading is the newest bar, to the cent, with its change on the bar before", async () => {
       const i = 299, chg = DAILY.c[i] - DAILY.c[i - 1];
@@ -226,6 +243,7 @@ async function battery(mutate = {}) {
     await page.keyboard.press("Escape");
     await settle(page);
     const e1 = await facts(page);
+    await rule("the rail follows the candles' scale when they move to older bars", async () => onScaleOk(h1) && (h1.align.axis.lo !== f.align.axis.lo || h1.align.axis.hi !== f.align.axis.hi) && h1.align.bars.every((b) => b.k >= h1.align.axis.lo && b.k <= h1.align.axis.hi));
     await rule("Home goes to the first bar, zero opens the newest again and Escape lets go", async () => h1.state.cross === 0 && h1.state.view.from === 0 && e1.state.cross === null && e1.state.view.from === 170 && e1.state.view.to === 303);
 
     const at = { x: f.canvas.x + f.canvas.w * 0.5, y: f.canvas.y + f.canvas.h * 0.4 };
@@ -330,7 +348,7 @@ eq([...passed], [], "the chart on the real ticker page passes every rule");
 checks += passed.rules - 1;
 
 {
-  ok(!/ftGBars|data-defer="bars"|flows-bars/.test(OFF) && OFF === String(FLOWS_PAGES.tickerPage({ username: "u", bars: false })), "with the switch closed the page carries no panel, no declaration and no file of the chart");
+  ok(!/ftGBarsCtl|ftg-cdl|data-defer="bars"|flows-bars/.test(OFF) && OFF === String(FLOWS_PAGES.tickerPage({ username: "u", bars: false })), "with the switch closed the page carries no panel, no declaration and no file of the chart");
   const w = await world({ html: OFF });
   const f = await facts(w.page);
   ok(!f.tabs.some((t) => t.id === "ftTabBars") && f.view !== "bars" && w.asked.files.length === 0 && w.asked.bars.length === 0, "and its script offers no Chart tab and opens on the chart it always had");
@@ -353,7 +371,7 @@ checks += passed.rules - 1;
   ok(f.state.tf === "15m" && f.state.n === 192 && JSON.stringify(f.chips.map((c) => c.title)) === JSON.stringify(["EMA 20", "RSI 14"]) && JSON.stringify(w.asked.bars) === JSON.stringify(["?t=AAPL&tf=15m"]), "A PHONE opens on what the reader kept: the size, extended hours and the two indicators");
   ok(!f.overflow && f.canvas.w > 300 && f.canvas.w <= 390 && f.canvas.h >= 260 && f.wide.length === 3 && f.wide.every((d) => d === "none") && f.chips.every((c) => c.x.w >= 44 && c.x.h >= 44) && f.cards !== "none", "nothing runs off the side, the open, high and low step aside, a chip's cross is a thumb wide and the cards stay below");
   const box = f.canvas;
-  await w.page.touchscreen.tap(box.x + box.w * 0.4, box.y + box.h * 0.3);
+  await w.page.touchscreen.tap(box.x + box.w * 0.4, box.y + box.h * 0.5);
   await settle(w.page);
   const t = await facts(w.page);
   ok(t.state.cross !== null && t.read[0].endsWith("TRT"), "a tap reads the bar under the finger");
@@ -373,11 +391,16 @@ checks += passed.rules - 1;
 }
 
 const PLANTS = [
-  ["the Chart tab left out of the switch", { [TICKER_JS]: [['const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGBars", label: "Chart" }] : [];', "const views = [];"]] }],
+  ["the Price tab left out of the switch", { [TICKER_JS]: [['const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] : [];', "const views = [];"]] }],
+  ["the rail drawn on the old chart's scale, not the candles'", { [GLANCE_JS]: [["st.cdl.on ? { cdl: true, axis: st.cdl.axis } :", "st.cdl.on ? { cdl: true, axis: null } :"]] }],
+  ["the candles laid over the rail", { [GLANCE_JS]: [["cdl, cw: rail ? XR + LW : W };", "cdl, cw: W };"]] }],
+  ["the old price line still drawn under the candles", { [GLANCE_JS]: [["const pts = L.cdl ? [] : m.hist.map(", "const pts = m.hist.map("]] }],
+  ["the rail left behind when the candles are zoomed", { [TICKER_JS]: [["onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); } });", "onScale: (a) => { if (GLANCE.mount === glance && !glance.told) { glance.told = 1; glance.axis(a); } } });"]] }],
+  ["no way left to choose the expiry", { [GLANCE_JS]: [["      if (!c || !(c.L.stack || c.L.cdl) || !st.m.xp.rows.length) return;", "      if (!c || !c.L.stack || !st.m.xp.rows.length) return;"]] }],
   ["the old chart left as the opening view", { [TICKER_JS]: [['    if (opening && $("ftBars") && SURF.view === "price" && !new URLSearchParams(location.search).get("chart")) setView("bars");\n', ""]] }],
   ["the reading rail hidden under the chart", { [TICKER_JS]: [['railEl.hidden = !STATE.glance || (view !== "price" && view !== "bars");', 'railEl.hidden = !STATE.glance || view !== "price";']] }],
-  ["the chart's controls kept out of the panel's header", { [TICKER_JS]: [['bar: $("ftGBarsCtl"), levels });', "levels });"]] }],
-  ["the card's levels not handed to the chart", { [TICKER_JS]: [['bar: $("ftGBarsCtl"), levels });', 'bar: $("ftGBarsCtl"), levels: [] });']] }],
+  ["the chart's controls kept out of the panel's header", { [TICKER_JS]: [['bar: $("ftGBarsCtl"), levels, top: 26,', "levels, top: 26,"]] }],
+  ["the card's levels not handed to the chart", { [TICKER_JS]: [['bar: $("ftGBarsCtl"), levels, top: 26,', 'bar: $("ftGBarsCtl"), levels: [], top: 26,']] }],
   ["the chart given the whole row", { [TICKER_CSS]: [['.ft-gmain:is([data-view="surface"], [data-view="response"]) > .ft-rail { display: none; }', '.ft-gmain:is([data-view="surface"], [data-view="response"], [data-view="bars"]) > .ft-rail { display: none; }']] }],
   ["the sheet never loaded", { [BARS_JS]: [["    document.head.append(Object.assign(document.createElement(\"link\"), { rel: \"stylesheet\", href, onload: done, onerror: done }));", "    done();"]] }],
   ["rising and falling colours swapped", { [BARS_JS]: [["const color = c.up ? C.up : C.down, x = Math.round(c.x) + 0.5;", "const color = c.up ? C.down : C.up, x = Math.round(c.x) + 0.5;"]] }],

@@ -409,7 +409,9 @@ button.ft-idea-t:hover { color: var(--accent-ink); }
 @media (pointer: coarse) { .ft-ml .ui-silent button { min-width: 44px; min-height: 44px; } }
 .ftg-host { container-type: inline-size; min-width: 0; }
 .ftg-chart { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
-.ftg-box { min-width: 0; }
+.ftg-box { position: relative; min-width: 0; }
+.ftg-cdl { position: absolute; top: 0; left: 0; z-index: 1; display: flex; min-width: 0; }
+.ftg-cdl[hidden] { display: none; }
 .ftg-svg { display: block; max-width: 100%; height: auto; border-radius: var(--r-sm); touch-action: pan-y; }
 .ftg-svg:focus-visible, .ftg-card:focus-visible, .ftg-mk:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .ftg-lrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); min-height: 18px; }
@@ -511,6 +513,9 @@ button.ft-idea-t:hover { color: var(--accent-ink); }
 .ftg-xchip i { color: var(--label-2); font: 500 10.5px / 1.1 var(--font-text); font-style: normal; }
 .ftg-xchip[aria-pressed="true"] { background: var(--fill-1); box-shadow: inset 0 0 0 1.5px var(--accent-ink); }
 @media (pointer: coarse) { .ftg-xchip { height: 44px; min-width: 56px; } }
+.ftg-chart.is-cdl .ftg-xchip { flex-direction: row; gap: 5px; height: 28px; min-width: 0; padding: 0 9px; font-size: 12.5px; }
+@media (pointer: coarse) { .ftg-chart.is-cdl .ftg-xchip { height: 44px; } }
+.ft-gmain[data-both] .ftg-chart.is-cdl .ftg-xchips { display: none; }
 .ftg-mini { display: grid; gap: 6px; }
 .ftg-msvg { display: block; max-width: 100%; }
 .ftg-cards-in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -653,8 +658,7 @@ button.ft-eng { cursor: pointer; }
 .ft-gchart-h h2 { font-size: 15px; }
 .ft-glance-chart { position: relative; flex: 1 1 0; min-width: 0; min-height: 220px; }
 .ft-gsurf { position: relative; flex: 1 1 0; min-width: 0; min-height: 460px; overflow: auto; }
-.ft-gsurf[hidden], .ft-gchart-h [hidden], .ft-response[hidden], .ft-response [hidden], .ft-bars[hidden] { display: none; }
-.ft-bars { position: relative; display: flex; flex: 1 1 0; min-width: 0; min-height: 220px; }
+.ft-gsurf[hidden], .ft-gchart-h [hidden], .ft-response[hidden], .ft-response [hidden] { display: none; }
 .ft-gbars-ctl { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ft-gbars-ctl .ui-seg-i { padding: 0 8px; }
 .ft-gmain[data-view="bars"] .ft-gchart-h { flex-wrap: wrap; }
@@ -763,7 +767,6 @@ button.ft-eng { cursor: pointer; }
 @media (max-width: 899.98px) {
   .ft-glance[data-glance="on"] .ft-rail-lead { -webkit-line-clamp: 3; line-clamp: 3; }
   .ft-glance-chart { flex: 0 0 auto; min-height: 300px; }
-  .ft-bars { flex: 0 0 auto; height: clamp(340px, 60dvh, 520px); }
 }
 @media (max-width: 599.98px) {
   .ft-glance[data-glance="on"] .ft-id { align-items: baseline; }

@@ -862,7 +862,7 @@
   const SURF = { view: "price", api: null, load: null, tabs: null, seq: 0, pair: false };
   const ROOMY = document.body.dataset.design === "2" && typeof matchMedia === "function" ? matchMedia("(min-width: 2000px) and (min-height: 1100px)") : null;
   const RESPONSE = { api: null, load: null };
-  const BARS = { api: null, load: null };
+  const BARS = { api: null, load: null, host: null };
   const frameEl = $("ftGlance"), stripEl = $("ftStrip"), railEl = $("ftReadRail"), dockEl = $("ftDock"), diveEl = $("ftDive");
 
   function emitFocus(id, source) {
@@ -1203,34 +1203,38 @@
   }
 
   function loadBars() {
-    const host = $("ftGBars");
-    if (!host || !STATE.card) return;
-    if (BARS.api) { BARS.api.repaint(); return; }
-    if (BARS.load) return;
+    const glance = GLANCE.mount;
+    if (!STATE.card || !glance || typeof glance.candles !== "function") return;
+    const host = glance.candles(true);
+    if (!host) return;
+    if (BARS.host === host && (BARS.api || BARS.load)) { if (BARS.api) BARS.api.repaint(); return; }
+    if (BARS.api) { try { BARS.api.destroy(); } catch (e) { console.error("flows-ticker: chart destroy failed", e); } BARS.api = null; }
+    BARS.host = host;
     host.replaceChildren(UI.silent(ST("pending", "Loading the price chart."), "Price chart", 140));
-    BARS.load = UI.defer("bars", { when: "visible", el: host, label: "The price chart" }).then(() => {
-      if (SURF.view !== "bars") return;
+    const load = BARS.load = UI.defer("bars", { when: "visible", el: host, label: "The price chart" }).then(() => {
+      if (SURF.view !== "bars" || BARS.host !== host || !host.isConnected) return;
       try {
         const gl = window.FlowsUI.tickerGlance;
         let levels = [];
         try { levels = gl ? gl.model(STATE.card, "1M", {}).levels : []; } catch (e) { levels = []; }
-        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, bar: $("ftGBarsCtl"), levels });
+        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); } });
       } catch (e) {
         console.error("flows-ticker: chart mount failed", e);
         host.replaceChildren(UI.silent(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));
       }
-    }).finally(() => { BARS.load = null; });
+    }).finally(() => { if (BARS.load === load) BARS.load = null; });
   }
 
   const CHART_TITLES = { price: "Price, levels and the month ahead", surface: "Volatility surface and dealer gamma terrain", response: "Price response and liquidity", bars: "Price chart and indicators" };
   const linkedResponse = () => new URLSearchParams(location.search).get("chart") === "response";
 
   function setView(view) {
-    if (view === "surface" && SURF.gated) view = "price";
-    const main = $("ftGMain"), a = $("ftGlanceChart"), b = $("ftGSurf"), c = $("ftGResponse"), d = $("ftGBars");
-    if (!main || !a || !b || (view === "surface" && !$("ftSurface")) || (view === "response" && !c) || (view === "bars" && !d)) return;
+    const bars = Boolean($("ftBars")), home = bars ? "bars" : "price";
+    if (view === "surface" && SURF.gated) view = home;
+    const main = $("ftGMain"), a = $("ftGlanceChart"), b = $("ftGSurf"), c = $("ftGResponse");
+    if (!main || !a || !b || (view === "surface" && !$("ftSurface")) || (view === "response" && !c) || (view === "bars" && !bars)) return;
     const pair = Boolean(ROOMY && ROOMY.matches && view !== "response" && $("ftSurface") && SURF.gated === false);
-    if (pair && view !== "bars") view = "price";
+    if (pair && view === "surface") view = home;
     SURF.pair = pair;
     SURF.view = view;
     main.dataset.view = view;
@@ -1238,10 +1242,12 @@
     if (SURF.tabs) { const tab = SURF.tabs.querySelector('[data-tab="surface"]'); if (tab) { tab.hidden = pair; SURF.tabs.hidden = pair && !c; } }
     const ttl = $("ftGChartT");
     if (ttl) ttl.textContent = CHART_TITLES[view] || CHART_TITLES.price;
-    a.hidden = view !== "price";
+    a.hidden = view !== "price" && view !== "bars";
+    const tab = $(view === "bars" ? "ftTabBars" : "ftTabPrice");
+    if (tab) a.setAttribute("aria-labelledby", tab.id);
     b.hidden = view !== "surface" && !pair;
     if (c) c.hidden = view !== "response";
-    if (d) d.hidden = view !== "bars";
+    if (view === "price" && GLANCE.mount && typeof GLANCE.mount.candles === "function") GLANCE.mount.candles(false);
     const ctl = $("ftGBarsCtl");
     if (ctl) ctl.hidden = view !== "bars";
     const range = $("ftGRange"), reset = $("ftGReset");
@@ -1267,7 +1273,7 @@
     SURF.gated = gated;
     if (gated && SURF.view === "surface") setView("price");
     const short = !!(response || bars);
-    const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGBars", label: "Chart" }] : [];
+    const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] : [];
     views.push({ key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: bars ? "Month ahead" : short ? "Price" : "Price & levels" });
     if (surface) views.push({ key: "surface", tab: "ftTabSurface", panel: "ftGSurf", label: short ? "Surface" : "Surface & terrain", disabled: gated, title: why });
     if (response) views.push({ key: "response", tab: "ftTabResponse", panel: "ftGResponse", label: "Response" });
@@ -1432,12 +1438,12 @@
     dropSurface();
     if (SURF.view === "surface" || SURF.pair) loadSurface();
     if (SURF.view === "response") loadResponse();
-    if (SURF.view === "bars") loadBars();
     paintDock();
     const opening = !GLANCE.ready;
     mountGlance();
     GLANCE.ready = true;
     if (opening && $("ftBars") && SURF.view === "price" && !new URLSearchParams(location.search).get("chart")) setView("bars");
+    else if (SURF.view === "bars") loadBars();
   }
 
   function renderVerdict(card, neuron) {
