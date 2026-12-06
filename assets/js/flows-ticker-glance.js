@@ -358,8 +358,8 @@
     const last = num(x.last) > 0 ? x.last : null;
     if (x.dom) { y0 = Math.min(y0, x.dom[0]); y1 = Math.max(y1, x.dom[1]); }
     if (last !== null && (last < y0 || last > y1)) { const lp = (y1 - y0) * 0.06; y0 = Math.min(y0, last - lp); y1 = Math.max(y1, last + lp); }
-    const axis = x.cdl && x.axis && num(x.axis.lo) !== null && num(x.axis.hi) !== null && x.axis.hi > x.axis.lo ? x.axis : null;
-    if (axis) { y0 = axis.lo; y1 = axis.hi; }
+    const axis = x.cdl && x.axis && num(x.axis.top) !== null && num(x.axis.bottom) !== null && x.axis.bottom > x.axis.top ? x.axis : null;
+    if (x.cdl) { const rd = railDomain(S, xp.rows.find((r) => r.expiry === sel) || null, xp); if (rd) { y0 = rd[0]; y1 = rd[1]; } }
     const reg = card.regime || {};
     const gp = okOf(P.gamma);
     const bars = gp && Array.isArray(gp.bars) ? gp.bars.filter((b) => b && num(b.k) !== null && num(b.g) !== null && b.k >= y0 && b.k <= y1).sort((a, b) => a.k - b.k).map((b) => ({ k: b.k, g: b.g })) : [];
@@ -374,6 +374,26 @@
     if (!hasScore) why.score = "The card carries no score history for these sessions.";
     return { range: RANGES[range] ? range : "1M", N: hist.length - 1, F: FWD, S, hist, Hs, q, p, qEnd: end(q), pEnd: end(p), event, levels, y0, y1, bars, book, bookSide: reg.label === "short" ? "short" : reg.label === "long" ? "long" : null,
       flipSide: reg.crossingSide || null, score: { rows: scoreRows, has: hasScore }, why, ticker: card.ticker, sessionDate: card.sessionDate, xp, sel, last, cdl: !!x.cdl, axis };
+  }
+
+  function railDomain(S, row, xp) {
+    if (!(num(S) > 0)) return null;
+    const sd = row && num(row.sd) > 0 ? row.sd : null;
+    const k = sd === null ? 0.15 : clamp(2.25 * sd, 0.04, 0.45);
+    let lo = -k, hi = k;
+    if (row && Array.isArray(row.gamma) && xp && Array.isArray(xp.strikes)) {
+      let mx = 0;
+      xp.strikes.forEach((K, i) => { const g = row.gamma[i]; if (num(K) > 0 && num(g) !== null) mx = Math.max(mx, Math.abs(g)); });
+      const cap = sd === null ? 0.3 : clamp(4 * sd, 0.08, 0.6);
+      if (mx > 0) xp.strikes.forEach((K, i) => {
+        const g = row.gamma[i];
+        if (!(num(K) > 0) || num(g) === null || Math.abs(g) < 0.15 * mx) return;
+        const z = Math.log(K / S);
+        if (Math.abs(z) <= cap) { lo = Math.min(lo, z); hi = Math.max(hi, z); }
+      });
+    }
+    const pad = (hi - lo) * 0.05;
+    return [S * Math.exp(lo - pad), S * Math.exp(hi + pad)];
   }
 
   function layout(m, W, H) {
@@ -394,16 +414,18 @@
     const ffrac = Math.max(FWD / (nb + FWD), 0.3);
     const XT = XL + (XR - XL) * (1 - ffrac);
     const top = ax ? ax.top : rail ? 26 : 8;
+    const RA = cdl ? 58 : 0;
     const strip = !narrow && !cdl && m.score.has;
     const sh = strip ? clamp(Math.round(H * 0.2), 44, 90) : 0;
-    const plotB = ax ? ax.bottom : H - 18 - (strip ? sh : 0) - 6 - (rail && !strip ? 12 : 0);
+    const plotB = ax ? (num(ax.foot) !== null && ax.foot > ax.top ? ax.foot : ax.bottom) : H - 18 - (strip ? sh : 0) - 6 - (rail && !strip ? 12 : 0);
     const y = (v) => top + (m.y1 - v) * (plotB - top) / (m.y1 - m.y0);
     const xb = (i) => XL + (XT - XL) * i / nb;
     const xf = (t) => XT + (XR - XT) * t / FWD;
     const clampY = (v) => clamp(v, top, plotB);
     const poly = (c, k) => c.map((o) => [xf(o.h), clampY(y(o[k]))]);
-    const out = { phone, narrow, stack, W, H, XL, XR, XT, top, plotB, profW, labelW, y, xb, xf, strip, hasProf, rail: null, cdl, cw: rail ? XR + LW : W };
-    if (rail) { const g0 = XR + LW + RG, g1 = g0 + gW, s0 = g1 + RG; out.rail = { lx: XR + 10, g0, g1, s0, s1: W - 6, gW, sW: W - 6 - s0 }; }
+    const out = { phone, narrow, stack, W, H, XL, XR, XT, top, plotB, profW, labelW, y, xb, xf, strip, hasProf, rail: null, cdl, cw: rail ? XR + LW : W,
+      footH: ax && num(ax.footH) > 0 ? ax.footH : 22, frame: ax && num(ax.frame) !== null ? ax.frame : Math.max(0, top - 26) };
+    if (rail) { const g0 = XR + LW + RG, g1 = g0 + gW, s0 = g1 + RG, s1 = W - 6 - RA; out.rail = { lx: XR + 10, g0, g1, s0, s1, gW, sW: s1 - s0, ra: cdl ? W - RA : null, rw: RA }; }
     if (m.q && !cdl) out.q = { up: poly(m.q, "up"), lo: poly(m.q, "lo") };
     if (m.p && !cdl) out.p = { up: poly(m.p, "up"), lo: poly(m.p, "lo") };
     const gap = 14;
@@ -603,9 +625,20 @@
     s("rect", { width: 2, height: 4, class: "ftg-hatch" }, hx);
     const { XL, XR, XT, top, plotB, y, xb, xf } = L;
     if (!L.cdl) s("rect", { x: XT, y: top, width: XR - XT, height: plotB - top, class: "ftg-fwd" }, svg);
-    const ticks = niceTicks(m.y0, m.y1, L.narrow ? 4 : 6).filter((v) => v > m.y0 && v < m.y1);
+    const ticks = niceTicks(m.y0, m.y1, L.narrow ? 4 : L.cdl ? Math.max(4, Math.floor((plotB - top) / 44)) : 6).filter((v) => v > m.y0 && v < m.y1);
     s("path", { d: ticks.map((v) => (L.cdl ? (L.rail ? "M" + (L.rail.g0 - 4) + "," + f1(y(v)) + "H" + L.rail.s1 : "") : "M" + XL + "," + f1(y(v)) + "H" + (L.rail ? XR + 6 + "M" + (L.rail.g0 - 4) + "," + f1(y(v)) + "H" + L.rail.s1 : XR))).join(""), class: "ftg-grid" }, svg);
     if (!L.narrow && !L.cdl) for (const v of ticks) s("text", { x: XL - 6, y: y(v) + 3.5, "text-anchor": "end", class: "ftg-tx", text: F.px(v, v % 1 ? 2 : 0) }, svg);
+    if (L.cdl && L.rail) {
+      const R = L.rail, dp = m.y1 < 1 ? 4 : 2, nn = m.hist.length;
+      const spotIn = m.S !== null && m.S >= m.y0 && m.S <= m.y1, ys = spotIn ? y(m.S) : null;
+      s("path", { d: "M" + (R.ra + 0.5) + "," + f1(L.frame) + "V" + f1(plotB) + "M" + (R.g0 - 4) + "," + (Math.round(plotB) + 0.5) + "H" + W, class: "ftg-rframe" }, svg);
+      for (const v of ticks) if (ys === null || Math.abs(y(v) - ys) >= 13) s("text", { x: R.ra + 6, y: y(v) + 3.5, class: "ftg-tx ftg-rax", text: F.px(v, dp) }, svg);
+      if (spotIn) {
+        const g = s("g", { class: "ftg-ptag " + (nn > 1 && m.hist[nn - 1].c < m.hist[nn - 2].c ? "is-down" : "is-up"), transform: "translate(0," + f1(ys) + ")" }, svg);
+        s("rect", { x: R.ra + 1, y: -8, width: R.rw - 2, height: 16, rx: 2 }, g);
+        s("text", { x: R.ra + 6, y: 3.5, class: "ftg-tx", text: F.px(m.S, dp) }, g);
+      }
+    }
     const layer = (name, extra) => s("g", Object.assign({ "data-layer": name }, extra || null), svg);
 
     const cone = layer("cone");
@@ -752,8 +785,10 @@
     const cross = s("g", { class: "ftg-cross", hidden: "", "aria-hidden": "true" }, svg);
     s("line", { x1: 0, x2: 0, y1: top, y2: plotB, class: "ftg-cross-l" }, cross);
     const dot = s("circle", { r: 4, class: "ftg-cross-d" }, cross);
-    const rl = L.rail ? s("line", { x1: L.cdl ? L.rail.g0 - 4 : XT, x2: L.rail.s1, y1: 0, y2: 0, class: "ftg-cross-l ftg-cross-h", hidden: "" }, svg) : null;
-    return { svg, L, cross, dot, G, rail: info, rl, selRow, repaint: () => (L.rail ? paintRail(G, L, m, selRow(), "url(#" + id + "h)", st.pick) : null) };
+    const rl = L.rail ? s("line", { x1: L.cdl ? L.rail.g0 - 4 : XT, x2: L.cdl ? L.rail.ra : L.rail.s1, y1: 0, y2: 0, class: "ftg-cross-l ftg-cross-h", hidden: "" }, svg) : null;
+    const rlt = L.cdl && L.rail ? s("g", { class: "ftg-xtag", hidden: "" }, svg) : null;
+    if (rlt) { s("rect", { x: L.rail.ra + 1, y: -8, width: L.rail.rw - 2, height: 16, rx: 2 }, rlt); s("text", { x: L.rail.ra + 6, y: 3.5, class: "ftg-tx" }, rlt); }
+    return { svg, L, cross, dot, G, rail: info, rl, rlt, selRow, repaint: () => (L.rail ? paintRail(G, L, m, selRow(), "url(#" + id + "h)", st.pick) : null) };
   }
 
   const gammaWord = (xp, v) => (xp.basis === "traded" ? F.num(v) : F.money(v));
@@ -826,6 +861,7 @@
     const R = L.rail;
     if (!R || !row) return null;
     const { top, plotB, y } = L;
+    const xty = L.cdl ? plotB + L.footH / 2 + 4 : plotB + 12;
     const xp = m.xp, q = xp.q, S = m.S;
     const cx = row.sessions === null ? L.XR : L.xf(clamp(row.sessions, 0, FWD));
     const far = row.sessions !== null && row.sessions > FWD;
@@ -865,10 +901,10 @@
       }
       const gw = gammaWord(xp, mx);
       if (2 * textW("+" + gw) + 6 <= R.gW) {
-        s("text", { x: R.g0, y: plotB + 12, class: "ftg-tx ftg-xt-t", text: MINUS + gw }, G.rail);
-        s("text", { x: R.g1, y: plotB + 12, "text-anchor": "end", class: "ftg-tx ftg-xt-t", text: "+" + gw }, G.rail);
+        s("text", { x: R.g0, y: xty, class: "ftg-tx ftg-xt-t", text: MINUS + gw }, G.rail);
+        s("text", { x: R.g1, y: xty, "text-anchor": "end", class: "ftg-tx ftg-xt-t", text: "+" + gw }, G.rail);
       } else {
-        s("text", { x: cxg, y: plotB + 12, "text-anchor": "middle", class: "ftg-tx ftg-xt-t", text: "±" + gw }, G.rail);
+        s("text", { x: cxg, y: xty, "text-anchor": "middle", class: "ftg-tx ftg-xt-t", text: "±" + gw }, G.rail);
         gEdge = cxg + textW("±" + gw) / 2;
       }
     }
@@ -883,7 +919,7 @@
       for (const v of ticks) {
         const t = fmtPct(v), half = textW(t) / 2;
         if (sx(v) - half < gEdge + 6 || sx(v) + half > R.s1 + 2) continue;
-        s("text", { x: sx(v), y: plotB + 12, "text-anchor": "middle", class: "ftg-tx ftg-xt-t", text: t }, G.rail);
+        s("text", { x: sx(v), y: xty, "text-anchor": "middle", class: "ftg-tx ftg-xt-t", text: t }, G.rail);
       }
       const run = dm.pts.filter((p) => p[1] !== null);
       if (run.length > 1) s("polyline", { points: poly(run.map((p) => [sx(p[1]), y(p[0])])), class: "ftg-sm" }, G.rail);
@@ -912,7 +948,7 @@
         if (v !== null && v >= dm.lo && v <= dm.hi) s("circle", { cx: sx(v), cy: y(S), r: 4, class: "ftg-sp-r" }, G.rail);
       }
     }
-    if (S !== null && S >= m.y0 && S <= m.y1) s("line", { x1: R.g0 - 4, x2: R.s1, y1: y(S), y2: y(S), class: "ftg-spotline ftg-rail-spot" }, G.rail);
+    if (S !== null && S >= m.y0 && S <= m.y1) s("line", { x1: R.g0 - 4, x2: L.cdl ? R.ra : R.s1, y1: y(S), y2: y(S), class: "ftg-spotline ftg-rail-spot" }, G.rail);
     return out;
   }
 
@@ -921,8 +957,13 @@
     const i = nearestStrike(xp, K);
     const iv = smileAt(row, q, K);
     const g = i >= 0 && row.gamma ? row.gamma[i] : null;
+    const ks = xp.strikes.filter((v) => num(v) !== null).sort((a, b) => a - b), gaps = [];
+    for (let j = 1; j < ks.length; j++) if (ks[j] > ks[j - 1]) gaps.push(ks[j] - ks[j - 1]);
+    gaps.sort((a, b) => a - b);
+    const step = gaps.length ? gaps[gaps.length >> 1] : null, near = i >= 0 && step !== null && Math.abs(K - xp.strikes[i]) <= 1.5 * step;
     const parts = ["Strike " + F.px(K), iv !== null ? "IV " + F.pct(iv, 1) : "IV " + DASH];
-    if (i >= 0 && row.gamma) parts.push("gamma " + (g === null ? DASH + " (not returned)" : GSIGN[Math.sign(g)] + gammaWord(xp, Math.abs(g))) + " at the " + F.px(xp.strikes[i], xp.strikes[i] % 1 ? 1 : 0) + " strike");
+    if (i >= 0 && row.gamma && !near) parts.push("gamma " + DASH + ", no strike near this price");
+    else if (i >= 0 && row.gamma) parts.push("gamma " + (g === null ? DASH + " (not returned)" : GSIGN[Math.sign(g)] + gammaWord(xp, Math.abs(g))) + " at the " + F.px(xp.strikes[i], xp.strikes[i] % 1 ? 1 : 0) + " strike");
     if (m.S !== null) parts.push(F.pct(K / m.S - 1, 1, true) + " from spot");
     return parts.join(MID);
   }
@@ -1321,14 +1362,18 @@
           c.rl.removeAttribute("hidden");
           c.rl.setAttribute("y1", py);
           c.rl.setAttribute("y2", py);
+          if (c.rlt) { c.rlt.removeAttribute("hidden"); c.rlt.setAttribute("transform", "translate(0," + py + ")"); c.rlt.lastChild.textContent = F.px(K, st.m.y1 < 1 ? 4 : 2); }
+          st.railHover = true;
           readEl.textContent = railReading(st.m, c.selRow(), K);
           return;
         }
+        st.railHover = false;
         if (c.rl) c.rl.setAttribute("hidden", "");
+        if (c.rlt) c.rlt.setAttribute("hidden", "");
         if (c.L.cdl) { readEl.textContent = ""; return; }
         showCross(nearest(px));
       });
-      c.svg.addEventListener("pointerleave", () => { if (c.rl) c.rl.setAttribute("hidden", ""); showCross(null); });
+      c.svg.addEventListener("pointerleave", () => { st.railHover = false; if (c.rl) c.rl.setAttribute("hidden", ""); if (c.rlt) c.rlt.setAttribute("hidden", ""); if (c.L.cdl) readEl.textContent = ""; showCross(null); });
       apply();
       if (had !== null && !c.L.cdl) showCross(had);
       if (st.hook && !st.cdl.on) st.hook.drawn();
@@ -1385,14 +1430,33 @@
         return cdlHost;
       },
       axis(a) {
-        const k = ["lo", "hi", "top", "bottom"];
-        const next = a && typeof a === "object" && k.every((q) => typeof a[q] === "number" && isFinite(a[q])) && a.hi > a.lo && a.bottom > a.top ? { lo: a.lo, hi: a.hi, top: a.top, bottom: a.bottom } : null;
+        const k = ["top", "bottom", "foot", "footH", "frame"];
+        const next = a && typeof a === "object" && typeof a.top === "number" && typeof a.bottom === "number" && isFinite(a.top) && isFinite(a.bottom) && a.bottom > a.top
+          ? { top: a.top, bottom: a.bottom, foot: num(a.foot), footH: num(a.footH), frame: num(a.frame) } : null;
         const prev = st.cdl.axis;
         if (prev === next || (prev && next && k.every((q) => prev[q] === next[q]))) return;
         st.cdl.axis = next;
         if (!st.cdl.on || st.dead) return;
         cancelAnimationFrame(st.cdlRaf);
         st.cdlRaf = requestAnimationFrame(() => { st.cdlRaf = 0; if (!st.dead) paintChart(); });
+      },
+      cross(px) {
+        const c = st.chart;
+        if (st.dead || !c || !c.L.cdl || !c.rl || st.railHover || !st.m) return;
+        const on = typeof px === "number" && isFinite(px) && px >= st.m.y0 && px <= st.m.y1;
+        if (!on) {
+          c.rl.setAttribute("hidden", "");
+          if (c.rlt) c.rlt.setAttribute("hidden", "");
+          if (st.linked) { st.linked = false; readEl.textContent = ""; }
+          return;
+        }
+        const yy = c.L.y(px);
+        c.rl.removeAttribute("hidden");
+        c.rl.setAttribute("y1", yy);
+        c.rl.setAttribute("y2", yy);
+        if (c.rlt) { c.rlt.removeAttribute("hidden"); c.rlt.setAttribute("transform", "translate(0," + yy + ")"); c.rlt.lastChild.textContent = F.px(px, st.m.y1 < 1 ? 4 : 2); }
+        readEl.textContent = railReading(st.m, c.selRow(), px);
+        st.linked = true;
       },
       attach(hook) { st.hook = hook; return { st, root, grid, desc: descEl, paintChart, paintCards, setClaims }; },
       update(next) {

@@ -68,3 +68,29 @@
 @container ftresponse (max-width: 610px) { .ft-r-grid-wrap { grid-template-columns: minmax(0, 1fr); } }
 @media (pointer: coarse) { .ft-r-controls select, .ft-r-legend button, .ft-r-zone-btn, .ft-r-detail input { min-height: 44px; } }
 @media (forced-colors: active) { .ft-r-plot svg path { stroke: CanvasText; } .ft-r-plot svg text { fill: CanvasText; } }
+.ft-r-site { display: grid; gap: var(--sp-3); min-width: 0; }
+.ft-r-site[hidden] { display: none; }
+.ft-r-site-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 30%); gap: var(--sp-4); align-items: start; }
+.ft-r-site-plot { min-width: 0; height: clamp(190px, calc(100dvh - 540px), 420px); }
+.ft-r-site-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ft-r-site-svg:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.ft-r-site-side { display: grid; gap: var(--sp-3); }
+.ft-r-site-facts { display: grid; gap: var(--sp-1); margin: 0; padding: 0 0 0 1.1em; color: var(--label-1); font: var(--t-caption); }
+.ft-r-site-read { margin: 0; min-height: 2.6em; color: var(--label-2); font: var(--t-caption); font-variant-numeric: tabular-nums; }
+.ft-r-ax { fill: var(--label-2); font: 11px var(--font-text); font-variant-numeric: tabular-nums; }
+.ft-r-cap { fill: var(--label-3); }
+.ft-r-zero { stroke: var(--sep-strong); }
+.ft-r-zs { fill: var(--warn); fill-opacity: 0.07; }
+.ft-r-zl { fill: var(--accent); fill-opacity: 0.05; }
+.ft-r-gl { fill: var(--accent); fill-opacity: 0.45; }
+.ft-r-gs { fill: var(--warn); fill-opacity: 0.45; }
+.ft-r-site-svg .ft-r-history { fill: none; stroke-width: 1.6; }
+.ft-r-gc { fill: none; stroke: var(--label-1); stroke-opacity: 0.6; stroke-width: 1.2; }
+.ft-r-flip { stroke: var(--lvl-flip); stroke-dasharray: 5 4; stroke-width: 1.3; }
+.ft-r-flip-t { fill: var(--lvl-flip); }
+.ft-r-spot-l { stroke: var(--label-1); stroke-opacity: 0.55; stroke-dasharray: 2 3; }
+.ft-r-cross { stroke: var(--label-2); stroke-dasharray: 4 4; }
+.ft-r-tag rect { fill: var(--label-1); }
+.ft-r-ctag rect { fill: var(--label-2); }
+.ft-r-tag text { fill: var(--surface-1); font: 600 11px var(--font-text); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .ft-r-site-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -482,6 +482,14 @@ button.ft-idea-t:hover { color: var(--accent-ink); }
 .ftg-cross-d { fill: var(--label-1); }
 .ftg-chart [data-ftg-state="dim"] { opacity: 0.22; }
 .ftg-cross-h[hidden] { display: none; }
+.ftg-cross-h { stroke: var(--label-2); stroke-opacity: 1; stroke-dasharray: 4 4; }
+.ftg-xtag[hidden] { display: none; }
+.ftg-xtag rect { fill: var(--label-2); }
+.ftg-xtag text, .ftg-ptag text { fill: var(--surface-1); font-size: 11px; font-weight: 600; }
+.ftg-ptag rect { fill: var(--up-mark); }
+.ftg-ptag.is-down rect { fill: var(--down-mark); }
+.ftg-rframe { fill: none; stroke: var(--sep); }
+.ftg-rax { font-size: 11px; }
 .ftg-xc { stroke: var(--accent-ink); stroke-width: 1.2; stroke-dasharray: 4 3; }
 .ftg-xd { fill: var(--accent-ink); }
 .ftg-sig { fill: var(--accent); fill-opacity: 0.1; }

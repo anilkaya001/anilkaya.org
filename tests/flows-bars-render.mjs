@@ -157,9 +157,15 @@ const facts = (page) => page.evaluate(() => {
       const lines = [...svg.querySelectorAll("line.ftg-lv")].map((l) => ({ kind: ((l.getAttribute("class") || "").match(/ftg-lv-(\w+)/) || [])[1], y: +l.getAttribute("y1"), x1: +l.getAttribute("x1") }));
       const bars = [...svg.querySelectorAll('[data-layer="gamma"] rect[data-k]')].map((r) => ({ k: +r.getAttribute("data-k"), y: +r.getAttribute("y") + +r.getAttribute("height") / 2, box: r.getBoundingClientRect() }));
       const seen = bars.filter((b) => b.box.width > 0).every((b) => { const hit = document.elementFromPoint(b.box.left + b.box.width / 2, b.box.top + b.box.height / 2); return !!hit && svg.contains(hit); });
-      return { axis: a, dy: sr.top - hr.top, off: cr.top - hr.top, hostRight: hr.right - sr.left, lines, bars: bars.map((b) => ({ k: b.k, y: b.y })), seen, chips: document.querySelectorAll("#ftGlanceChart .ftg-xchip").length };
+      const rax = [...svg.querySelectorAll("text.ftg-rax")].map((t) => ({ v: Number(t.textContent.replace(/[^0-9.\-]/g, "")), y: +t.getAttribute("y") - 3.5 }));
+      const fr = svg.querySelector("path.ftg-rframe"), xt = svg.querySelector("g.ftg-xtag"), ch = svg.querySelector("line.ftg-cross-h");
+      const tr = xt ? /translate\(0,([\d.\-]+)\)/.exec(xt.getAttribute("transform") || "") : null;
+      return { axis: a, dy: sr.top - hr.top, off: cr.top - hr.top, hostRight: hr.right - sr.left, lines, bars: bars.map((b) => ({ k: b.k, y: b.y })), seen, chips: document.querySelectorAll("#ftGlanceChart .ftg-xchip").length,
+        rax, frame: fr ? (fr.getAttribute("d").match(/-?[\d.]+/g) || []).map(Number) : null,
+        xtag: xt ? { hidden: xt.hasAttribute("hidden"), text: xt.textContent, y: tr ? +tr[1] : null } : null, crossH: ch ? { hidden: ch.hasAttribute("hidden"), y: +ch.getAttribute("y1") } : null };
     })(),
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    fit: (() => { const b = document.querySelector(".fb-fit"); return b ? !b.hidden : null; })(),
     dialog: (() => { const d = document.querySelector(".fb-dlg[open]"); if (!d) return null; const r = d.getBoundingClientRect(); return { title: d.querySelector("h3").textContent, rows: d.querySelectorAll(".fb-row").length, inputs: [...d.querySelectorAll("input")].map((i) => i.value), trs: d.querySelectorAll("tbody tr").length, first: (d.querySelector("tbody th") || {}).textContent || null, centred: Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2, inside: r.top >= 0 && r.bottom <= innerHeight + 1 }; })(),
     up: rgb("--up-mark"), down: rgb("--down-mark"),
   };
@@ -167,7 +173,7 @@ const facts = (page) => page.evaluate(() => {
     const wide = sc.candles.filter((c) => Math.abs(c.c - c.o) >= 4 && c.x > 4 && c.x < st.layout.x1 - 4);
     const pick = (up) => wide.find((c) => c.up === up);
     const a = pick(true), b = pick(false);
-    out.scene = { n: sc.candles.length, i0: sc.i0, i1: sc.i1, panes: sc.panes.map((p) => ({ key: p.key, band: p.band.map((g) => g.v) })), overlays: sc.overlays.map((o) => o.key), thin: sc.thin, ext: sc.ext.length, sessions: sc.sessions.length, xTicks: sc.xTicks.map((t) => t.label), vol: sc.vol.length, levels: sc.levels.map((l) => ({ kind: l.kind, px: l.px, y: l.y })) };
+    out.scene = { dom: sc.dom ? sc.dom.slice() : null, n: sc.candles.length, i0: sc.i0, i1: sc.i1, panes: sc.panes.map((p) => ({ key: p.key, band: p.band.map((g) => g.v) })), overlays: sc.overlays.map((o) => o.key), thin: sc.thin, ext: sc.ext.length, sessions: sc.sessions.length, xTicks: sc.xTicks.map((t) => t.label), vol: sc.vol.length, levels: sc.levels.map((l) => ({ kind: l.kind, px: l.px, y: l.y })) };
     out.pixels = { up: a ? pixel(a.x, (a.o + a.c) / 2) : null, down: b ? pixel(b.x, (b.o + b.c) / 2) : null, corner: pixel(st.layout.x1 - 3, st.layout.price.y0 + 1) };
   }
   return out;
@@ -187,27 +193,24 @@ async function battery(mutate = {}) {
     await settle(page);
     await page.waitForTimeout(250);
     const before = await facts(page);
-    await rule("the chart is the opening view of the price panel: first in the switch, with the month-ahead chart one tab away", async () => before.view === "bars" && before.tabs[0].id === "ftTabBars" && before.tabs[0].text === "Price" && before.tabs[0].on && before.tabs[0].controls === "ftGlanceChart" && before.tabs[1].id === "ftTabPrice" && before.tabs[1].text === "Month ahead" && before.panelHidden === false);
+    await rule("the chart is the opening view of the price panel, and there is no month-ahead chart to switch to", async () => before.view === "bars" && before.tabs[0].id === "ftTabBars" && before.tabs[0].text === "Price" && before.tabs[0].on && before.tabs[0].controls === "ftGlanceChart" && !before.tabs.some((t) => t.id === "ftTabPrice" || /month/i.test(t.text)) && before.panelHidden === false);
     if (before.view !== "bars") return Object.assign(bad, { rules });
     await drawn(page);
     await settle(page);
     const f = await facts(page);
     await rule("it loads the engine, then the chart, then its sheet, and reads the daily bars once", async () => JSON.stringify(w.asked.files) === JSON.stringify([IND_JS, BARS_JS, BARS_CSS]) && JSON.stringify(w.asked.bars) === JSON.stringify(["?t=AAPL&tf=1d"]) && f.sheets === 1);
-    const onScale = (a, px) => a.axis.top + (a.axis.hi - px) * (a.axis.bottom - a.axis.top) / (a.axis.hi - a.axis.lo);
-    const onScaleOk = (q) => !!q.align && Math.abs(q.align.dy) < 0.5 && q.align.seen && q.history === 0 && q.align.chips >= 1
-      && q.align.lines.every((l) => { const lv = q.scene.levels.find((v) => v.kind === l.kind); return !!lv && Math.abs(l.y - onScale(q.align, lv.px)) < 0.6 && Math.abs(l.y - (lv.y + q.align.off)) < 0.6 && l.x1 >= q.align.hostRight - 0.5; })
-      && q.align.bars.every((b) => b.k < q.align.axis.lo || b.k > q.align.axis.hi || Math.abs(b.y - onScale(q.align, b.k)) < 0.6);
-    const aligned = (q) => onScaleOk(q) && q.align.lines.length >= 1 && q.align.bars.length >= 1;
-    await rule("the gamma and smile rail stays beside the candles, on their own price scale, where the price line and the month ahead were", async () => aligned(f) && f.align.hostRight < f.glance.w - 150 && Math.abs(f.panel.x - f.glance.x) < 1);
-    await rule("it stands in the price chart's place: the reading rail and the cards stay, and its controls sit in the panel's own header", async () => f.rail !== "none" && f.cards !== "none" && f.title === "Price chart and indicators" && !!f.ctl && f.ctl.hidden === false && f.ctl.inHeader && f.ctl.seg === 6 && JSON.stringify(f.ctl.buttons) === JSON.stringify(["Extended hours", "Indicators2", "Data"]) && f.ownBar === 0 && f.range === true && f.over === true
+    const fitOf = (rax) => { if (!rax || rax.length < 2) return null; const a = rax[0], b = rax[rax.length - 1]; if (a.v === b.v) return null; const k = (b.y - a.y) / (b.v - a.v); return (v) => a.y + (v - a.v) * k; };
+    const railOk = (q) => {
+      if (!q.align || !q.align.seen || q.history !== 0 || q.align.chips < 1 || Math.abs(q.align.dy) >= 0.5) return false;
+      const fit = fitOf(q.align.rax), fr = q.align.frame, a = q.align.axis;
+      if (!fit || !fr || fr.length < 6 || !a) return false;
+      return q.align.rax.every((r) => Math.abs(fit(r.v) - r.y) < 0.6) && Math.abs(fr[1] - a.frame) < 0.6 && Math.abs(fr[2] - a.foot) < 0.6 && Math.abs(fr[4] - (Math.round(a.foot) + 0.5)) < 0.01
+        && q.align.lines.every((l) => { const lv = q.scene.levels.find((v) => v.kind === l.kind); return !!lv && Math.abs(l.y - fit(lv.px)) < 0.6 && l.x1 >= q.align.hostRight - 0.5; })
+        && q.align.bars.every((b) => Math.abs(b.y - fit(b.k)) < 0.6);
+    };
+    await rule("the gamma and smile rail stands beside the candles on a price scale of its own, framed by the candles' plot top and time axis", async () => railOk(f) && f.align.lines.length >= 1 && f.align.bars.length >= 1 && f.align.rax.length >= 4 && f.align.hostRight < f.glance.w - 150 && Math.abs(f.panel.x - f.glance.x) < 1);
+    await rule("it stands in the price chart's place: the reading rail and the cards stay, and its controls sit in the panel's own header", async () => f.rail !== "none" && f.cards !== "none" && f.title === "Price chart and indicators" && !!f.ctl && f.ctl.hidden === false && f.ctl.inHeader && f.ctl.seg === 6 && JSON.stringify(f.ctl.buttons) === JSON.stringify(["Extended hours", "Fit chart", "Indicators2", "Data"]) && f.fit === false && f.ownBar === 0 && f.range === true && f.over === true
       && f.panel.x >= f.chartBox.x && f.panel.x + f.panel.w <= f.chartBox.x + f.chartBox.w + 0.5 && f.panel.y + f.panel.h <= f.chartBox.y + f.chartBox.h + 0.5);
-    await page.click("#ftTabPrice");
-    await settle(page);
-    const g = await facts(page);
-    await page.click("#ftTabBars");
-    await settle(page);
-    const back = await facts(page);
-    await rule("the month-ahead chart, when asked for, takes the very same box, and coming back reads nothing again", async () => g.view === "price" && g.panelHidden === true && g.ctl.hidden === true && g.range === false && g.history >= 3 && Math.abs(g.glance.x - f.glance.x) < 1 && Math.abs(g.glance.y - f.glance.y) < 1 && Math.abs(g.glance.w - f.glance.w) < 1 && back.view === "bars" && back.history === 0 && back.state.n === 300 && w.asked.bars.length === 1);
     await rule("the card's levels are drawn on it at their prices", async () => f.state.levels >= 1 && f.scene.levels.length >= 1 && f.scene.levels.every((l) => ["call_wall", "put_wall", "max_pain", "gamma_flip"].includes(l.kind) && l.px > 0 && l.y >= f.state.layout.price.y0 && l.y <= f.state.layout.price.y1));
     await rule("the canvas fills its plot and holds the newest bars", async () => f.canvas.w > 380 && f.canvas.h > 200 && Math.abs(f.canvas.w - f.plot.w) < 1.5 && Math.abs(f.canvas.h - f.plot.h) < 1.5 && f.state.n === 300 && f.scene.i1 === 300 && f.scene.i0 === 170 && f.scene.n === 130 && f.state.view.to === 303 && f.state.view.from === 170 && !f.overflow);
     await rule("a rising candle is drawn in the up colour, a falling one in the down colour, and nothing where there is no bar", async () => closeTo(f.pixels.up, f.up) && closeTo(f.pixels.down, f.down) && f.pixels.corner[3] < 40);
@@ -243,7 +246,7 @@ async function battery(mutate = {}) {
     await page.keyboard.press("Escape");
     await settle(page);
     const e1 = await facts(page);
-    await rule("the rail follows the candles' scale when they move to older bars", async () => onScaleOk(h1) && (h1.align.axis.lo !== f.align.axis.lo || h1.align.axis.hi !== f.align.axis.hi) && h1.align.bars.every((b) => b.k >= h1.align.axis.lo && b.k <= h1.align.axis.hi));
+    await rule("the rail keeps its own scale when the candles move to older bars", async () => railOk(h1) && (h1.align.axis.lo !== f.align.axis.lo || h1.align.axis.hi !== f.align.axis.hi) && JSON.stringify(h1.align.rax) === JSON.stringify(f.align.rax) && JSON.stringify(h1.align.bars) === JSON.stringify(f.align.bars));
     await rule("Home goes to the first bar, zero opens the newest again and Escape lets go", async () => h1.state.cross === 0 && h1.state.view.from === 0 && e1.state.cross === null && e1.state.view.from === 170 && e1.state.view.to === 303);
 
     const at = { x: f.canvas.x + f.canvas.w * 0.5, y: f.canvas.y + f.canvas.h * 0.4 };
@@ -264,6 +267,41 @@ async function battery(mutate = {}) {
     await settle(page);
     const p1 = await facts(page);
     await rule("a drag to the right brings older bars into view", async () => { const per = (p0.state.layout.x1 - p0.state.layout.x0) / 133; return Math.abs(p0.state.view.from - p1.state.view.from - 120 / per) < 0.6 && Math.abs((p1.state.view.to - p1.state.view.from) - 133) < 1e-6; });
+    await page.keyboard.press("0");
+    await settle(page);
+    const c0 = await facts(page);
+    const pane = c0.state.layout.price, dom0 = c0.scene.dom, ySpot = c0.canvas.y + pane.y0 + ((dom0[1] - SPOT) / (dom0[1] - dom0[0])) * (pane.y1 - pane.y0);
+    await page.mouse.move(at.x, ySpot);
+    await settle(page);
+    const c1 = await facts(page);
+    await rule("the crosshair reaches the rail: a line at the same price on the rail's own scale, with the price on its axis", async () => {
+      const v = c1.scene.dom[1] - ((ySpot - c1.canvas.y - pane.y0) / (pane.y1 - pane.y0)) * (c1.scene.dom[1] - c1.scene.dom[0]), fit = fitOf(c1.align.rax);
+      return !!fit && !!c1.align.xtag && !c1.align.xtag.hidden && Math.abs(Number(c1.align.xtag.text.replace(/[^0-9.\-]/g, "")) - v) <= 0.0051 && !c1.align.crossH.hidden && Math.abs(c1.align.crossH.y - fit(v)) < 0.6 && Math.abs(c1.align.xtag.y - fit(v)) < 0.6;
+    });
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x, at.y + 30, { steps: 3 });
+    await page.mouse.move(at.x, at.y + 60, { steps: 3 });
+    await page.mouse.up();
+    await settle(page);
+    const dv1 = await facts(page);
+    await rule("a drag up or down moves the price scale with the pointer, the rail stays where it was, and Fit chart appears", async () => {
+      const k = (dom0[1] - dom0[0]) / (pane.y1 - pane.y0), yd = dv1.state.ydom;
+      return !!yd && Math.abs(yd[0] - (dom0[0] + 60 * k)) < 0.02 * (dom0[1] - dom0[0]) && Math.abs((yd[1] - yd[0]) - (dom0[1] - dom0[0])) < 1e-6 * (dom0[1] - dom0[0]) && dv1.fit === true && JSON.stringify(dv1.align.rax) === JSON.stringify(c0.align.rax);
+    });
+    const ax = { x: dv1.canvas.x + dv1.state.layout.x1 + 20, y: dv1.canvas.y + pane.y0 + 0.5 * (pane.y1 - pane.y0) };
+    await page.mouse.move(ax.x, ax.y);
+    await page.mouse.down();
+    await page.mouse.move(ax.x, ax.y - 40, { steps: 3 });
+    await page.mouse.move(ax.x, ax.y - 80, { steps: 3 });
+    await page.mouse.up();
+    await settle(page);
+    const dv2 = await facts(page);
+    await rule("a drag on the price scale stretches it about its middle", async () => { const a = dv1.state.ydom, b = dv2.state.ydom; return !!a && !!b && Math.abs((b[1] - b[0]) / (a[1] - a[0]) - Math.exp(-80 * 0.006)) < 0.01 && Math.abs((b[0] + b[1]) / 2 - (a[0] + a[1]) / 2) < 1e-6 * (a[1] - a[0]); });
+    await page.mouse.dblclick(at.x, at.y);
+    await settle(page);
+    const dv3 = await facts(page);
+    await rule("a double click fits the chart again and puts Fit chart away", async () => dv3.state.ydom === null && dv3.fit === false && dv3.state.view.from === 170 && dv3.state.view.to === 303);
 
     await size(page, "15m");
     await drawn(page);
@@ -359,7 +397,7 @@ checks += passed.rules - 1;
   await settle(w.page);
   await w.page.waitForTimeout(400);
   const f = await facts(w.page);
-  ok(f.view !== "bars" && f.tabs.find((t) => t.id === "ftTabPrice").on && f.panelHidden === true && w.asked.bars.length === 0 && w.asked.files.length === 0, "A LINK THAT ASKS FOR THE MONTH-AHEAD CHART opens it, and the candle chart's files and bars are not read until its tab is");
+  ok(f.view === "bars" && f.tabs[0].id === "ftTabBars" && f.tabs[0].on && !f.tabs.some((t) => t.id === "ftTabPrice") && f.panelHidden === false, "AN OLD LINK THAT ASKED FOR THE MONTH-AHEAD CHART opens the price chart, since that view is gone");
   await w.close();
 }
 {
@@ -390,14 +428,40 @@ checks += passed.rules - 1;
   await w.close();
 }
 
+const knobAt = async (mutate = {}) => {
+  const html = FLOWS_PAGES.designShell(String(FLOWS_PAGES.tickerPage({ username: "u", bars: true, scenes: true, research: true, design: true })), true);
+  const w = await world({ html, mutate, viewport: { width: 1600, height: 1000 } });
+  await settle(w.page);
+  await w.page.click("#ftTabSurface");
+  await settle(w.page);
+  await w.page.setViewportSize({ width: 2560, height: 1440 });
+  await w.page.waitForTimeout(700);
+  const k = await w.page.evaluate(() => { const knob = document.querySelector("#ftGTabs .ui-seg-knob"), on = document.querySelector('#ftGTabs button[aria-selected="true"]'); if (!knob || !on) return null; const a = knob.getBoundingClientRect(), b = on.getBoundingClientRect(); return { text: on.textContent, hidden: on.hidden || b.width === 0, dx: Math.abs(a.left - b.left), dw: Math.abs(a.width - b.width) }; });
+  await w.close();
+  return !!k && !k.hidden && k.text === "Price" && k.dx < 1.5 && k.dw < 1.5;
+};
+ok(await knobAt(), "THE TAB KNOB follows the view: Surface chosen and then folded into the wide pair leaves the knob on Price, the tab now shown");
+ok(!(await knobAt({ [TICKER_JS]: [["      if (want >= 0 && typeof SURF.tabs.pick === \"function\" && SURF.tabs.index() !== want) SURF.tabs.pick(want);\n", ""]] })), "and a build that leaves the knob on the hidden tab fails it");
+
 const PLANTS = [
-  ["the Price tab left out of the switch", { [TICKER_JS]: [['const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] : [];', "const views = [];"]] }],
-  ["the rail drawn on the old chart's scale, not the candles'", { [GLANCE_JS]: [["st.cdl.on ? { cdl: true, axis: st.cdl.axis } :", "st.cdl.on ? { cdl: true, axis: null } :"]] }],
-  ["the candles laid over the rail", { [GLANCE_JS]: [["cdl, cw: rail ? XR + LW : W };", "cdl, cw: W };"]] }],
+  ["the Price tab left out of the switch", { [TICKER_JS]: [['const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] :', "const views = false ? [] :"]] }],
+  ["the month-ahead tab kept beside the chart", { [TICKER_JS]: [['const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] : [', 'const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }, { key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: "Month ahead" }] : [']] }],
+  ["the rail laid out without the candles' box", { [GLANCE_JS]: [["st.cdl.on ? { cdl: true, axis: st.cdl.axis } :", "st.cdl.on ? { cdl: true, axis: null } :"]] }],
+  ["the candles laid over the rail", { [GLANCE_JS]: [["cdl, cw: rail ? XR + LW : W,", "cdl, cw: W,"]] }],
+  ["the rail moving with the candles again", { [GLANCE_JS]: [
+    ["    if (x.cdl) { const rd = railDomain(", "    if (x.cdl && x.axis && num(x.axis.lo) !== null) { y0 = x.axis.lo; y1 = x.axis.hi; } else if (x.cdl) { const rd = railDomain("],
+    ["? { top: a.top, bottom: a.bottom, foot: num(a.foot), footH: num(a.footH), frame: num(a.frame) } : null;", "? { lo: a.lo, hi: a.hi, top: a.top, bottom: a.bottom, foot: num(a.foot), footH: num(a.footH), frame: num(a.frame) } : null;"],
+    ['const k = ["top", "bottom", "foot", "footH", "frame"];', 'const k = ["lo", "hi", "top", "bottom", "foot", "footH", "frame"];']] }],
+  ["the rail's own scale left unlabelled", { [GLANCE_JS]: [['s("text", { x: R.ra + 6, y: y(v) + 3.5, class: "ftg-tx ftg-rax", text: F.px(v, dp) }, svg);', "void v;"]] }],
+  ["the rail ending above the time axis", { [GLANCE_JS]: [["const plotB = ax ? (num(ax.foot) !== null && ax.foot > ax.top ? ax.foot : ax.bottom) :", "const plotB = ax ? ax.bottom :"]] }],
+  ["the crosshair not handed to the rail", { [TICKER_JS]: [[', onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });', " });"]] }],
+  ["a vertical drag that leaves the price scale alone", { [BARS_JS]: [["if (drag.mouse && drag.dom && (drag.vert || Math.abs(dy) > 12)) {", "if (false) {"]] }],
+  ["the price scale not stretched from its axis", { [BARS_JS]: [["if (drag.moved && drag.axis && drag.dom) {", "if (false) {"]] }],
+  ["a double click that keeps the dragged scale", { [BARS_JS]: [["const onDouble = () => { if (S.b) { S.view = openView(S.b.n); S.ydom = null; paint(); } };", "const onDouble = () => { if (S.b) { S.view = openView(S.b.n); paint(); } };"]] }],
+  ["Fit chart never offered", { [BARS_JS]: [["if (fitBtn.hidden === away) fitBtn.hidden = !away;", "void away;"]] }],
   ["the old price line still drawn under the candles", { [GLANCE_JS]: [["const pts = L.cdl ? [] : m.hist.map(", "const pts = m.hist.map("]] }],
-  ["the rail left behind when the candles are zoomed", { [TICKER_JS]: [["onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); } });", "onScale: (a) => { if (GLANCE.mount === glance && !glance.told) { glance.told = 1; glance.axis(a); } } });"]] }],
   ["no way left to choose the expiry", { [GLANCE_JS]: [["      if (!c || !(c.L.stack || c.L.cdl) || !st.m.xp.rows.length) return;", "      if (!c || !c.L.stack || !st.m.xp.rows.length) return;"]] }],
-  ["the old chart left as the opening view", { [TICKER_JS]: [['    if (opening && $("ftBars") && SURF.view === "price" && !new URLSearchParams(location.search).get("chart")) setView("bars");\n', ""]] }],
+  ["the old chart left as the opening view", { [TICKER_JS]: [['    if (opening && $("ftBars") && SURF.view === "price" && !/^(response|surface)$/.test(new URLSearchParams(location.search).get("chart") || "")) setView("bars");\n', ""]] }],
   ["the reading rail hidden under the chart", { [TICKER_JS]: [['railEl.hidden = !STATE.glance || (view !== "price" && view !== "bars");', 'railEl.hidden = !STATE.glance || view !== "price";']] }],
   ["the chart's controls kept out of the panel's header", { [TICKER_JS]: [['bar: $("ftGBarsCtl"), levels, top: 26,', "levels, top: 26,"]] }],
   ["the card's levels not handed to the chart", { [TICKER_JS]: [['bar: $("ftGBarsCtl"), levels, top: 26,', 'bar: $("ftGBarsCtl"), levels: [], top: 26,']] }],
@@ -406,7 +470,7 @@ const PLANTS = [
   ["rising and falling colours swapped", { [BARS_JS]: [["const color = c.up ? C.up : C.down, x = Math.round(c.x) + 0.5;", "const color = c.up ? C.down : C.up, x = Math.round(c.x) + 0.5;"]] }],
   ["the reading stuck on the newest bar", { [BARS_JS]: [["      readout(shownAt);", "      readout(b.n - 1);"]] }],
   ["a keyboard move not read out", { [BARS_JS]: [["      if (keyed) UI.announce(said(j));\n", ""]] }],
-  ["a drag that pans the wrong way", { [BARS_JS]: [["if (drag.moved) S.view = panView(drag.view, n, -dx / ", "if (drag.moved) S.view = panView(drag.view, n, dx / "]] }],
+  ["a drag that pans the wrong way", { [BARS_JS]: [["S.view = panView(drag.view, n, -dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));", "S.view = panView(drag.view, n, dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));"]] }],
   ["extended hours pressed and nothing redrawn", { [BARS_JS]: [["writePref(S); if (S.raw) rebuild(true); } }, \"Extended hours\");", "writePref(S); } }, \"Extended hours\");"]] }],
   ["what the reader chose never kept", { [BARS_JS]: [["    try { document.cookie = \"fx_bars=\" + encodeURIComponent(prefText(S.tf, S.ext, S.list, IND.encode)) + \"; Path=/flows; Max-Age=31536000; SameSite=Lax\"; } catch (e) { void e; }", "    void S;"]] }],
   ["a refused read drawn as an empty chart with no reason", { [BARS_JS]: [["      showState(\"unavailable\", why, status !== 404);\n", ""]] }],
