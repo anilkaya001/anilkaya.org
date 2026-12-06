@@ -1865,7 +1865,7 @@ The seeded generators (`fnv1a32`, `splitmix32`, `xoshiro128ss`, `normalDraw` thr
 
 | File | Exports | Suites |
 |---|---|---|
-| `shared/flows-rng.js` | `shared/flows-rng.js#fnv1a32`, `shared/flows-rng.js#normalDraw`, `shared/flows-rng.js#splitmix32`, `shared/flows-rng.js#xoshiro128ss` | flows, flows-defaults-render, flows-design2-render, flows-desk, flows-desk-audit-render, flows-desk-calls and 23 more |
+| `shared/flows-rng.js` | `shared/flows-rng.js#fnv1a32`, `shared/flows-rng.js#normalDraw`, `shared/flows-rng.js#splitmix32`, `shared/flows-rng.js#xoshiro128ss` | flows, flows-defaults-render, flows-design2-render, flows-desk, flows-desk-audit-render, flows-desk-calls and 24 more |
 
 ### `shared/flows-quant-essvi.js`, `tests/flows-essvi.mjs`
 
