@@ -1,0 +1,295 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+import * as FLOWS_PAGES from "../shared/flows-pages.js";
+import { load } from "../shared/flows-research-model.js";
+import { nightlyEmit } from "./lib/nightly-emit.mjs";
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+let checks = 0;
+let planted = 0;
+const ok = (c, m) => { assert.ok(c, m); checks++; };
+const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+
+const EMIT = nightlyEmit();
+const card = JSON.parse(fs.readFileSync(path.join(EMIT, "-card-AAPL.json"), "utf8"));
+const NOW = Date.parse("2026-08-24T22:00:00Z");
+const AS_OF = Date.parse("2026-08-24T18:30:00Z");
+const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json", ".txt": "text/plain" };
+const SHEET = "/assets/css/flows-ticker-response.css";
+const SCRIPT = "/assets/js/flows-ticker-response.js";
+const MIN = 60000;
+const iso = (ms) => new Date(ms).toISOString().replace(".000Z", "Z");
+
+function recording(spot0) {
+  let seed = 0x5eed2026;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const bell = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd(); return (u - 3) / Math.sqrt(0.5); };
+  const bars = [];
+  let px = spot0 * 0.994;
+  for (let i = 180; i >= 0; i--) {
+    px *= Math.exp(0.00045 * bell() + 0.00003);
+    bars.push({ time: iso(AS_OF - i * MIN), close: Math.round(px * 100) / 100, volume: Math.round(180000 + 90000 * rnd()) });
+  }
+  const spot = bars[bars.length - 1].close;
+  const step = spot > 10000 ? 250 : spot > 2000 ? 100 : spot > 400 ? 10 : spot > 150 ? 5 : 2.5;
+  const strikes = [];
+  for (let k = Math.ceil(spot * 0.9 / step) * step; k <= spot * 1.1; k += step) strikes.push(Math.round(k * 1000) / 1000);
+  const contracts = [], trades = [];
+  const occ = (day, type, strike) => "AAPL" + day.slice(2).replace(/-/g, "") + (type === "call" ? "C" : "P") + String(Math.round(strike * 1000)).padStart(8, "0");
+  let id = 1;
+  for (const [e, day] of ["2026-08-28", "2026-09-04", "2026-09-18"].entries()) {
+    const expiresAt = Date.parse(day + "T20:00:00Z"), years = (expiresAt - AS_OF) / (365 * 86400000);
+    for (const strike of strikes) for (const type of ["call", "put"]) {
+      const k = Math.log(strike / spot), iv = Math.max(0.12, 0.34 - 0.02 * e - 0.3 * k + 0.9 * k * k);
+      const near = Math.exp(-(k * k) / (2 * 0.05 * 0.05));
+      const openInterest = Math.round((2000 + 24000 * near) * (type === "call" ? (k > 0 ? 1.5 : 0.6) : (k < 0 ? 1.6 : 0.5)) * (0.7 + 0.6 * rnd()));
+      const symbol = occ(day, type, strike);
+      contracts.push({ id: symbol, strike, expiresAt: iso(expiresAt), type, iv: Math.round(iv * 10000) / 10000, openInterest, multiplier: 100, quoteAt: iso(AS_OF - 2 * MIN), openInterestAsOf: iso(AS_OF - 26 * 60 * MIN) });
+      if (Math.abs(k) < 0.06) {
+        const value = Math.max(0.2, spot * 0.4 * iv * Math.sqrt(years) + Math.max(0, type === "call" ? spot - strike : strike - spot));
+        for (let j = 0; j < 3; j++) {
+          const at = AS_OF - Math.floor(rnd() * 110 + 1) * MIN;
+          const bid = Math.round(value * 0.985 * 100) / 100, ask = Math.max(bid + 0.02, Math.round(value * 1.015 * 100) / 100);
+          trades.push({ id: "S" + String(id++).padStart(5, "0"), option_symbol: symbol, executed_at: iso(at), received_at: iso(at + 1000), price: rnd() < 0.6 ? ask : bid, size: 5 + Math.floor(rnd() * 90), nbbo_bid: bid, nbbo_ask: ask });
+        }
+      }
+    }
+  }
+  return {
+    schemaVersion: 1, source: "Synthetic sample for the render test", symbol: "AAPL", asOf: iso(AS_OF), sessionEndsAt: "2026-08-24T20:00:00Z", captureMode: "point-in-time", capturedAt: iso(AS_OF),
+    bars, contracts, trades, quoteMode: "vendor-at-trade", coverage: { chainComplete: true, printsComplete: true, scope: "Synthetic sample" },
+  };
+}
+const SAMPLE = recording(212.4);
+const SAMPLE_BIG = recording(21812.4);
+const upload = (rec) => ({ name: "sample.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(rec)) });
+
+{
+  const real = Date.now;
+  Date.now = () => NOW;
+  try {
+    for (const rec of [SAMPLE, SAMPLE_BIG]) {
+      const model = load(rec, { symbol: "AAPL" });
+      ok(model.meta.modelReady === true && model.meta.withheld === "", "THE SAMPLE is a recording the model accepts in full: " + (model.meta.withheld || "ready"));
+      ok(model.evaluate({ minutes: 30 }).rows.length > 5, "and one it can evaluate");
+      ok(/ · TRT$/.test(model.meta.sessionLabel) && / TRT$/.test(model.meta.asOfLabel), "the model's own labels say TRT");
+    }
+  } finally { Date.now = real; }
+}
+
+const browser = await chromium.launch();
+const PLAIN = String(FLOWS_PAGES.tickerPage({ username: "u", research: true }));
+const DESIGNED = FLOWS_PAGES.designShell(PLAIN, true);
+const SHEET_HREF = (/data-css="([^"]*flows-ticker-response\.css[^"]*)"/.exec(PLAIN) || [])[1];
+const LINKED = PLAIN.replace("</head>", () => `<link rel="stylesheet" href="${SHEET_HREF}"></head>`);
+
+async function world({ html = PLAIN, mutate = {}, sheet = "ok", gated = false, viewport = { width: 1280, height: 800 } } = {}) {
+  const ctx = await browser.newContext({ viewport, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  const errors = [];
+  const asked = { sheet: 0, served: 0 };
+  let open = () => {};
+  const gate = gated ? new Promise((done) => { open = done; }) : Promise.resolve();
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const api = {
+    card, summary: { status: "pending" }, "card-x": { status: "pending" }, hist: { status: "pending" }, tape: { status: "pending" }, meta: { status: "pending" }, events: { status: "pending", rows: [] },
+    now: { serverNow: NOW, phase: { phase: "closed", session: card.sessionDate, trading: false, endsAt: null }, keys: {} },
+  };
+  await page.route("**/*", async (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.startsWith("/assets/")) {
+      const f = path.join(ROOT, u.pathname);
+      if (u.pathname === SHEET) {
+        asked.sheet++;
+        await gate;
+        asked.served++;
+        if (sheet === "missing") return route.fulfill({ status: 404, body: "" });
+      }
+      if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
+      if (mutate[u.pathname]) return route.fulfill({ contentType: MIME[path.extname(f)], body: mutate[u.pathname](fs.readFileSync(f, "utf8")) });
+      return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
+    }
+    if (u.pathname.startsWith("/api/flows/")) {
+      const key = u.pathname.slice("/api/flows/".length);
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify(api[key] === undefined ? { status: "pending" } : api[key]) });
+    }
+    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: typeof mutate.html === "function" ? mutate.html(html) : html });
+    return route.fulfill({ status: 404, body: "" });
+  });
+  await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
+  await page.clock.install({ time: new Date(NOW) });
+  await page.goto("https://example.test/flows/ticker/?t=AAPL&chart=response", { waitUntil: "load" });
+  return { page, asked, errors, open: () => open(), close: () => { open(); return ctx.close(); } };
+}
+
+const facts = (page) => page.evaluate(() => {
+  const host = document.getElementById("ftGResponse");
+  const svg = host.querySelector(".ft-r-plot svg");
+  const rgba = (text) => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = "#000"; c.fillStyle = text; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+  const token = (name) => { const i = document.createElement("i"); i.style.color = "var(" + name + ")"; host.append(i); const v = getComputedStyle(i).color; i.remove(); return rgba(v).join(","); };
+  const lum = ([r, g, b]) => { const f = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const out = {
+    links: document.querySelectorAll('link[rel="stylesheet"][href*="flows-ticker-response.css"]').length,
+    busy: host.getAttribute("aria-busy"),
+    display: getComputedStyle(host).display,
+    hasRow: !!host.querySelector(".ft-r-source-row"), unstyled: host.querySelector(".ft-r-unstyled") ? host.querySelector(".ft-r-unstyled").textContent : null,
+    emptyMin: host.querySelector(".ft-r-empty") ? getComputedStyle(host.querySelector(".ft-r-empty")).minHeight : null,
+    source: host.querySelector(".ft-r-source") ? host.querySelector(".ft-r-source").textContent : null,
+    stage: host.querySelector(".ft-r-stage") ? !host.querySelector(".ft-r-stage").hidden : false,
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+  };
+  if (svg && out.stage) {
+    const width = svg.viewBox.baseVal.width;
+    const texts = [...svg.querySelectorAll("text")].map((t) => { const b = t.getBBox(); return { text: t.textContent, left: b.x, right: b.x + b.width, size: getComputedStyle(t).fontSize, fill: rgba(getComputedStyle(t).fill) }; });
+    const history = svg.querySelector(".ft-r-history"), hs = getComputedStyle(history);
+    const ground = rgba(getComputedStyle(svg).backgroundColor);
+    out.svg = {
+      width, texts, clipped: texts.filter((t) => t.left < -0.5 || t.right > width + 0.5).map((t) => t.text),
+      historyFill: hs.fill, historyStroke: rgba(hs.stroke).join(","), accent: token("--accent-ink"),
+      traces: [...svg.querySelectorAll(".ft-r-trace")].map((p) => [p.dataset.series, rgba(getComputedStyle(p).stroke).join(","), getComputedStyle(p).fill]),
+      tones: { up: token("--up-mark"), down: token("--down-mark"), vol: token("--warn") },
+      textContrast: Math.min(...texts.map((t) => ratio(t.fill, ground))), ground: ground.join(","),
+      prices: texts.map((t) => t.text).filter((t) => /^\d+\.\d{2}$/.test(t)),
+    };
+    out.columns = getComputedStyle(host.querySelector(".ft-r-grid-wrap")).gridTemplateColumns.split(" ").length;
+    out.spot = host.querySelector(".ft-r-spot").textContent;
+    out.pressed = [...host.querySelectorAll(".ft-r-legend button")].map((b) => b.getAttribute("aria-pressed"));
+  }
+  return out;
+});
+
+const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+const mounted = (page) => page.waitForFunction(() => { const h = document.getElementById("ftGResponse"); return h && (h.querySelector(".ft-r-source-row") || h.querySelector(".ft-r-unstyled")); }, null, { timeout: 20000 });
+const staged = (page) => page.waitForFunction(() => { const s = document.querySelector("#ftGResponse .ft-r-stage"); return s && !s.hidden && document.querySelector("#ftGResponse .ft-r-history"); }, null, { timeout: 8000 });
+const NONE = { texts: [], traces: [], clipped: ["no drawing"], prices: [], tones: {}, textContrast: 0 };
+
+async function recorded(w, rec) {
+  await mounted(w.page);
+  if (!(await facts(w.page)).hasRow) return null;
+  await w.page.setInputFiles("#ftGResponse input[type=file]", upload(rec));
+  await staged(w.page);
+  await settle(w.page);
+  return facts(w.page);
+}
+
+const WORLDS = {
+  async desk(mutate, rule) {
+    const w = await world({ mutate, gated: true });
+    try {
+      await w.page.waitForFunction(() => { const h = document.getElementById("ftGResponse"); return h && (h.getAttribute("aria-busy") === "true" || h.querySelector(".ft-r-source-row") || h.querySelector(".ft-r-unstyled")); }, null, { timeout: 20000 });
+      await settle(w.page);
+      const early = await facts(w.page);
+      rule("the workspace waits, marked busy, for a sheet that has not arrived", w.asked.served === 0 && early.busy === "true" && early.hasRow === false && early.unstyled === null);
+      w.open();
+      await mounted(w.page);
+      const f0 = await facts(w.page);
+      rule("the sheet is asked for once, linked once, and applied when the workspace appears", w.asked.sheet === 1 && f0.links === 1 && f0.display === "grid" && f0.hasRow === true && f0.emptyMin === "175px" && f0.busy === null);
+      const f1 = await recorded(w, SAMPLE);
+      const s1 = (f1 && f1.svg) || NONE;
+      rule("the recorded price is a line in the page's accent, not a filled black shape", s1.historyFill === "none" && s1.historyStroke === s1.accent && s1.historyStroke !== "0,0,0,255");
+      rule("the three traces are lines in the three tones", s1.traces.length === 3 && s1.traces.every(([key, stroke, fill]) => fill === "none" && stroke === s1.tones[key]) && new Set(s1.traces.map((t) => t[1])).size === 3);
+      rule("every label is 11 px, inside the drawing and readable on its ground", s1.texts.length >= 9 && s1.texts.every((t) => t.size === "11px") && s1.clipped.length === 0 && s1.textContrast >= 4.5);
+      rule("five price labels, each a whole figure", s1.prices.length === 5 && s1.prices.every((p) => Math.abs(Number(p) - 212) < 12));
+      rule("the source line names the capture and its time in TRT", !!f1 && f1.source === "Synthetic sample for the render test · Point-in-time capture · 24 Aug 2026, 21:30 TRT");
+      rule("nothing runs past the page at 1280 px, and the inspector stands beside the chart", !!f1 && f1.overflow === false && f1.columns === 2);
+      if (!f1) return w.errors;
+      await w.page.click('#ftGResponse .ft-r-legend button[data-series="vol"]');
+      const f2 = await facts(w.page);
+      rule("a trace can be put away from the legend", f2.pressed.join(",") === "true,true,false" && f2.svg.traces.length === 2);
+      await w.page.locator('#ftGResponse .ft-r-detail input[type="range"]').focus();
+      await w.page.keyboard.press("ArrowRight");
+      await w.page.keyboard.press("ArrowRight");
+      rule("the starting price follows the slider", (await facts(w.page)).spot !== f2.spot);
+      return w.errors;
+    } finally { await w.close(); }
+  },
+  async phone(mutate, rule) {
+    const w = await world({ mutate, viewport: { width: 390, height: 844 } });
+    try {
+      const f = await recorded(w, SAMPLE_BIG);
+      const s = (f && f.svg) || NONE;
+      rule("a five-digit price keeps every digit of its labels inside the drawing", s.clipped.length === 0 && s.prices.length === 5 && s.prices.every((p) => /^2\d{4}\.\d{2}$/.test(p)));
+      rule("on a phone nothing runs past the page, and the inspector goes under the chart", !!f && f.overflow === false && f.columns === 1 && s.texts.every((t) => t.size === "11px"));
+      return w.errors;
+    } finally { await w.close(); }
+  },
+  async dressed(mutate, rule) {
+    const w = await world({ mutate, html: DESIGNED });
+    try {
+      const f = await recorded(w, SAMPLE);
+      const s = (f && f.svg) || NONE;
+      rule("in the new design the same lines are drawn in that design's tokens, readable on its ground", s.historyFill === "none" && s.historyStroke === s.accent && s.historyStroke !== "0,0,0,255" && s.clipped.length === 0 && s.textContrast >= 4.5);
+      return w.errors;
+    } finally { await w.close(); }
+  },
+  async linked(mutate, rule) {
+    const w = await world({ mutate, html: LINKED });
+    try {
+      await mounted(w.page);
+      await settle(w.page);
+      const f = await facts(w.page);
+      rule("a sheet the page already links is used as it is, and never linked a second time", f.links === 1 && w.asked.sheet === 1 && f.hasRow === true && f.display === "grid" && f.busy === null);
+      return w.errors;
+    } finally { await w.close(); }
+  },
+  async lost(mutate, rule) {
+    const w = await world({ mutate, sheet: "missing" });
+    try {
+      await mounted(w.page);
+      await settle(w.page);
+      const f = await facts(w.page);
+      rule("a sheet that cannot be loaded leaves a sentence, never an unstyled workspace", f.hasRow === false && f.busy === null && typeof f.unstyled === "string" && /could not load its styles/.test(f.unstyled));
+      return w.errors.filter((e) => !/Failed to load resource/.test(e));
+    } finally { await w.close(); }
+  },
+};
+
+async function battery(mutate = {}) {
+  const bad = [];
+  const rule = (name, pass) => { if (pass !== true) bad.push(name); };
+  const ran = await Promise.all(Object.entries(WORLDS).map(([name, run]) => run(mutate, rule).then((errors) => ({ name, errors }), (error) => ({ name, failed: String(error && error.message ? error.message : error).split("\n")[0].slice(0, 160) }))));
+  for (const r of ran) {
+    if (r.failed) bad.push("the " + r.name + " world could not finish: " + r.failed);
+    else if (r.errors.length) bad.push("a page error in the " + r.name + " world: " + r.errors[0].slice(0, 120));
+  }
+  return bad.sort();
+}
+
+eq(await battery(), [], "THE RESPONSE TAB: every rule holds on the served files");
+
+{
+  const run = spawnSync(process.execPath, ["scripts/build-flows-research-bundle.mjs", "--check"], { cwd: ROOT, encoding: "utf8" });
+  ok(run.status === 0, "THE BUNDLE the tab loads is the one its builder writes: " + (run.stderr || run.stdout).trim().split("\n").pop());
+  ok(PLAIN.includes(`data-defer="response"`) && new RegExp(`data-css="${SHEET.replace(/[.]/g, "\\.")}\\?v=\\d+"`).test(PLAIN), "THE PAGE declares the sheet on the tab's deferred group");
+  ok(!String(FLOWS_PAGES.tickerPage({ username: "u" })).includes("flows-ticker-response"), "and a page without the tab names neither the sheet nor the script");
+  const sources = [fs.readFileSync(path.join(ROOT, "assets/js/flows-ticker-response.js"), "utf8"), fs.readFileSync(path.join(ROOT, "shared/flows-research-model.js"), "utf8")].join("\n");
+  ok(!/Ankara|Istanbul time|UTC\+3/.test(sources.replace(/timeZone: "Europe\/Istanbul"/g, "")), "no label names the zone by anything but TRT");
+}
+
+const once = (src, from, to) => { const n = src.split(from).length - 1; if (n !== 1) throw new Error("planted build did not apply: " + JSON.stringify(from.slice(0, 60)) + " matched " + n + " times"); return src.replace(from, () => to); };
+const PLANTS = [
+  ["the sheet is never asked for (the build that shipped)", { [SCRIPT]: (s) => once(s, 'document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href, onload: () => done(true), onerror: () => done(false) }));', "done(true);") }],
+  ["the workspace is drawn before its sheet arrives", { [SCRIPT]: (s) => once(s, "styled.then((ok) => {", "Promise.resolve(true).then((ok) => {") }],
+  ["a workspace drawn although its sheet failed", { [SCRIPT]: (s) => once(s, "onerror: () => done(false) }));", "onerror: () => done(true) }));") }],
+  ["a fixed margin for the price axis", { [SCRIPT]: (s) => once(s, "left = Math.max(LEFT_MIN, Math.ceil(LEFT_PAD + widest * LABEL_PX))", "left = LEFT_MIN") }],
+  ["the zone named, not TRT", { [SCRIPT]: (s) => once(s, '+ " TRT" : null', '+ " Ankara time" : null') }],
+  ["a second link for a sheet that is already there", { [SCRIPT]: (s) => once(s, `if (document.querySelector('link[rel="stylesheet"][href="' + href + '"]')) { done(true); return; }`, "") }],
+  ["the page does not declare the sheet", { html: (h) => h.replace(/ data-css="[^"]*flows-ticker-response\.css[^"]*"/, "") }],
+  ["the price line loses its rule", { [SHEET]: (s) => once(s, ".ft-r-plot svg path { fill: none; stroke-width: 1.7; vector-effect: non-scaling-stroke; }", ".ft-r-plot svg path { stroke-width: 1.7; vector-effect: non-scaling-stroke; }") }],
+  ["labels in the page's default size", { [SHEET]: (s) => once(s, ".ft-r-plot svg text { fill: var(--label-2); font: 11px var(--font-text); }", ".ft-r-plot svg text { fill: var(--label-2); }") }],
+  ["a host left busy after its workspace is drawn", { [SCRIPT]: (s) => once(s, '      host.removeAttribute("aria-busy");\n      if (!ok) {', "      if (!ok) {") }],
+];
+for (const [title, mutate] of PLANTS) {
+  planted++;
+  const bad = await battery(mutate);
+  ok(bad.length > 0 && !bad.some((b) => / could not finish: /.test(b) || /^a page error /.test(b)), "PLANTED WRONG BUILD, " + title + ": a rule fails, and no world breaks (" + (bad.join(" | ") || "none") + ")");
+  if (process.env.RESP_SHOW) console.log("  " + title + " -> " + bad.join(" | "));
+}
+
+await browser.close();
+console.log(`✓ flows-response-render: ${checks} assertions, ${planted} planted wrong builds each failed — the price response tab on the real ticker page in Chromium with no server: its sheet asked for once, the host marked busy until it arrives, and applied before the workspace is drawn, a sheet that fails leaving a sentence and never an unstyled workspace, the recorded price and the three traces drawn as lines in the page's tokens with readable 11 px labels that stay inside the drawing for a five-digit price and on a phone, the source time in TRT, in both designs`);

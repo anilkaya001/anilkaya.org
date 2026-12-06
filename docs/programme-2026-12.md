@@ -155,6 +155,8 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | How closely the two move is stated as a same-day association, two ways: the share of days on which both had the same sign (Wilson interval) and the rank correlation (Fisher interval at variance 1.06 / (n - 3)). The index's move is from that session's open to its close. | The tide accumulates over the session, so the move over the same hours is the like-for-like figure; the close-to-close move carries the overnight gap, which the tide cannot see, and is kept beside it as `followDay`. Premium is heavy-tailed, so ranks. Nothing is stated under twenty days. No word of it says the tide leads or predicts. |
 | The nightly's stage reads at most twelve sessions a night; the year is filled by `flows-tide-daily.yml` on request. | A first fill inside the nightly would add 260 calls to its call model and to the deepening baseline for one night's sake. Twelve a night still repairs a gap of two weeks unattended. |
 | The worst case of the nightly's stage records (every isolated stage failed, each with a full-length reason) is held under 8.5 KB, up from 8 KB. | The tide stage's record took it to 8,006 bytes. The line exists so the run record cannot grow without anyone deciding it; the run record is 12.5 KB in production against a 128 KiB door, so half a kilobyte more is a decision, not a risk. |
+| A deferred module links its own stylesheet, and the Price response tab waits for it before it draws. | The kernel's loader reads `data-src` alone; every other module that declares `data-css` links it in its own file, and this one never did, so it drew unstyled for sixteen releases. Waiting for the sheet's load, with the host marked busy, means the reader never sees the unstyled frame; a sheet that fails leaves a sentence and no workspace. |
+| A page test for a deferred module renders the real page and reads computed style, not markup. | The defect passed every suite because none drew the tab: the markup was right and only the sheet was missing. The new suite reads the stroke, fill and font the browser computed, and its first planted build is the build that shipped. |
 | A session the feed answered three times without a usable day is given up; a read that failed is asked again every night. | An answer is evidence that the day is not there; a failure is not. Asking for all (`--all`) starts again. |
 | When tonight's index read fails or covers fewer days, the stored closes stand. | A ledger must not lose a year of closes to one bad night. The symbol stays the stored one, so the series is still one index. |
 
@@ -205,12 +207,12 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - One flake is not explained: a click on a dot of the Moves field that selected nothing, once, in CI. The suite now reports what it saw and retries once.
 - `--medians` reads a median of the samples it is given; three runs are three samples, and the five new parts have one each.
 - Each shard still spends about 45 s before its first suite, 24 s of it installing fonts and one sound library with apt for Chromium. Nothing here shortens that.
-- Whether the feed's daily bars answer for the Nasdaq-100 itself is known only after the tide ledger's first fill; the payload names the index it holds.
+- The feed's daily bars route does not answer for the Nasdaq-100 itself (the first fill of 2026-12-06 asked and took QQQ), so the daily tide is compared with the fund, not the index. The payload and the page say QQQ.
 - The same-direction share and the rank correlation treat sessions as independent. A run of days driven by one event counts as several, so both intervals are somewhat too narrow.
 - The tide is the feed's own net premium measure, built by a formula it does not publish; the ledger carries it as given and claims nothing about who traded.
 - The dry run's ledger is a synthetic series built to move with its synthetic index; its 90% is a property of the fixture.
 - No page draws the ledger yet, and today's bar while the market is open is not in it.
-- The Price response tab on a name's page (owner only, release 2.1.0) has drawn without its stylesheet since it shipped: nothing loads `flows-ticker-response.css`. Found on 2026-12-06 while capturing the tab; the fix is the next small release.
+- The Price response tab on a name's page (owner only, release 2.1.0) drew without its stylesheet until release 2.17.1. The fix is proved on the real page in Chromium with a synthetic recording; no real recording is stored anywhere, so the tab has not been seen with one, and a screenshot of it shows invented figures and says so.
 - The NVDA volatility map the owner asked for on 2026-11-22 was lost in the restart of 2026-11-23 and is not rebuilt. The Surface and terrain tab and the Price response tab are not it.
 
 ### Site speed, release 2.11.1 against release 2.11.0
@@ -258,6 +260,8 @@ The headlines: `node run.mjs --only flows-news,flows-home-news-render,flows-payl
 Names and logos: `node scripts/flows-identity.mjs --dry-run` from the root, and `node run.mjs --only flows-identity,server-identity,flows-asset-render --timeout-scale=3` from `tests/`.
 
 The daily tide: `node scripts/flows-tide-daily.mjs --dry-run` from the root, and `node run.mjs --only flows-tide-daily,pipeline,server-router,route-matrix,flows-reads --timeout-scale=3` from `tests/`. The reference is regenerated with `python3 tests/gen-tide-fixtures.py` in an environment that has numpy and scipy.
+
+The Price response tab: `node run.mjs --only flows-response-render` from `tests/` (`RESP_SHOW=1` prints the rule that catches each planted build), and `node scripts/build-flows-research-bundle.mjs --check` from the root.
 
 The shard packing, the parts rule and the median refresh are the fourth line (`run` is the runner's contract). To refresh the medians from a green run: download each shard job's log into a directory (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs > dir/shard-<n>.log`), then `node run.mjs --medians dir` and `node run.mjs --repin` from `tests/`.
 
