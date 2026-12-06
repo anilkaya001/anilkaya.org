@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { SMILE_GATE, GATE_STATES, OPEN_WINDOW, smileGate, kinkOf, quoteGap, openingExpiry, pathClock } from "../shared/flows-gate.js";
+import { SMILE_GATE, GATE_STATES, OPEN_WINDOW, smileGate, kinkWidth, quoteGap, openingExpiry, pathClock } from "../shared/flows-gate.js";
 import { SMILE_LINES, quoteSpacing, sigmaFloor, ssviPhi } from "../shared/flows-quant-smile.js";
 import { loadMutated, ROOT } from "./truth/mutants.mjs";
 
@@ -32,30 +32,30 @@ function battery(G) {
     const v = { none: G.smileGate(null), flat: G.smileGate({ method: "flat" }), bound: G.smileGate(withParams({ sigma: 0.001 })), thin: G.smileGate(svi({ n: 1 })), loose: G.smileGate(svi({ rmseIvPts: 9 })) }[s];
     say(v.state === s && v.sound === false && typeof v.why === "string" && v.why.length > 12 && v.why.length <= 64 && /\.$/.test(v.why), "state " + s + " is unsound and says why in one short sentence");
   }
-  say(st(withParams({ sigma: 0.0089 })) === "bound" && st(withParams({ sigma: 0.0091 })) === "sound", "A KINK NARROWER THAN 0.45 OF THE QUOTE SPACING, INSIDE THE QUOTES, IS THE LIMIT: 0.0089 against a spacing of 0.02 fails and 0.0091 passes");
+  say(st(withParams({ sigma: 0.0089 })) === "bound" && st(withParams({ sigma: 0.0091 })) === "sound", "A KINK NARROWER THAN 0.45 OF THE QUOTE SPACING IS THE LIMIT: 0.0089 against a spacing of 0.02 fails and 0.0091 passes");
   say(st(withParams({ sigma: 0.45 * 0.04 }, { dk: 0.04 })) === "sound" && st(withParams({ sigma: 0.45 * 0.04 - 1e-9 }, { dk: 0.04 })) === "bound", "a kink exactly on the line passes, one a hair narrower does not");
-  say(st(withParams({ sigma: 0.001, m: 0.25 })) === "sound" && st(withParams({ sigma: 0.001, m: -0.3 })) === "sound", "a kink beyond the last quote on either side bends nothing a reader is shown");
-  say(st(withParams({ sigma: 0.001, m: 0.19 })) === "sound" && st(withParams({ sigma: 0.001, m: 0.1899 })) === "bound" && st(withParams({ sigma: 0.001, m: -0.19 })) === "sound", "the last quote itself is the edge, and it is outside");
+  say(st(withParams({ sigma: 0.001, m: 0.25 })) === "bound" && st(withParams({ sigma: 0.001, m: -0.3 })) === "bound" && st(withParams({ sigma: 0.001, m: 2 })) === "bound", "A CORNER BEYOND THE LAST QUOTE IS STILL A CORNER: the curve is drawn and priced past its quotes, so where the corner sits excuses nothing");
+  say(st(withParams({ sigma: 0.2, m: 0.25 })) === "sound" && st(withParams({ sigma: 0.2, m: -0.3 })) === "sound", "and a smooth low beyond the quotes is a wing, not a corner");
   say(st(withParams({ rho: 1 })) === "sound" && st(withParams({ rho: -1 })) === "sound" && st(withParams({ rho: -0.9999, sigma: 0.05 })) === "sound", "RHO AT ITS LIMIT ALONE IS A ONE-SIDED CURVE, NOT A KINK");
-  say(st(withParams({ rho: -1, sigma: 0.001 })) === "bound", "and a one-sided curve with a sharp kink inside its quotes still fails");
+  say(st(withParams({ rho: -1, sigma: 0.001 })) === "bound", "and a one-sided curve with a sharp kink still fails");
   say(st(withParams({ sigma: 0.0089 }, { method: "svi-repaired" })) === "bound" && st(withParams({ sigma: 0.0091 }, { method: "svi-repaired" })) === "sound", "a repaired fit is held to the same line");
   say(st(withParams({ sigma: 0.0089 }, { dk: null })) === "bound" && st(withParams({ sigma: 0.0091 }, { dk: null })) === "sound", "a card that stores no spacing gives its range over its gaps: 0.38 over 19");
   say(st(withParams({ sigma: 0.017 }, { dk: 0.04 })) === "bound" && st(withParams({ sigma: 0.017 }, { dk: 0.02 })) === "sound", "and the stored spacing wins when there is one");
   say(st(withParams({ sigma: 0.00505 }, { dk: null, kq: null })) === "bound" && st(withParams({ sigma: 0.0051 }, { dk: null, kq: null })) === "sound", "with no range at all the fitter's old floor is the line");
   say(st(withParams({ sigma: 0.004 }, { dk: null, n: 1 })) === "bound" && st(withParams({ sigma: 0.004 }, { dk: null, kq: [0.1, 0.1] })) === "bound" && st(withParams({ sigma: 0.004 }, { dk: 0, kq: [0.1, 0.1] })) === "bound", "and so it is when the range cannot give a spacing");
-  say(st(ssvi(-0.9999)) === "bound" && st(ssvi(-0.5)) === "sound", "an SSVI fit is read through its own kink: at minus rho over phi, as wide as the root of one minus rho squared over phi");
-  say(Math.abs(G.kinkOf("ssvi", ssvi(-0.9999).params).at - 0.9999 / PHI) < 1e-12 && Math.abs(G.kinkOf("ssvi", ssvi(-0.6).params).width - 0.8 / PHI) < 1e-12, "with phi from eta, gamma and theta as the fitter writes it");
-  say(st(ssvi(-0.9999, { kq: [-0.2, 0.2] })) === "sound" && st(ssvi(0.9999, { kq: [-0.3, 0.2] })) === "bound" && st(ssvi(0.9999, { kq: [-0.2, 0.3] })) === "sound", "and only when that kink lies inside its quotes");
+  say(st(ssvi(-0.9999)) === "bound" && st(ssvi(-0.5)) === "sound", "an SSVI fit is read through its own kink: as wide as the root of one minus rho squared over phi");
+  say(Math.abs(G.kinkWidth("ssvi", ssvi(-0.6).params) - 0.8 / PHI) < 1e-12 && G.kinkWidth("ssvi", ssvi(1).params) === 0 && G.kinkWidth("ssvi", ssvi(-0.6, { params: { eta: 1.5, gamma: 0.3, rho: -0.6, theta: 0 } }).params) === null, "with phi from eta, gamma and theta as the fitter writes it");
+  say(st(ssvi(-0.9999, { kq: [-0.2, 0.2] })) === "bound" && st(ssvi(0.9999, { kq: [-0.3, 0.2] })) === "bound" && st(ssvi(0.9, { kq: [-0.2, 0.3] })) === "sound", "wherever its corner lies, and on either side");
   say(st({ method: "ssvi", n: 9, rmseIvPts: 0.4, kq: [-0.3, 0.3], dk: 0.02, params: { rho: -0.9999, theta: 0.04, phi: 1 } }) === "sound" && st(ssvi(-0.9999, { dk: null, kq: null })) === "sound", "an SSVI record that cannot give its kink, or its range, fails nothing");
-  say(st({ method: "mixture", n: 9, rmseIvPts: 0.4, kq: [-0.2, 0.2], dk: 0.02, params: { rho: 1, sigma: 0, m: 0 } }) === "sound" && G.kinkOf("mixture", { m: 0, sigma: 0 }) === null, "a mixture has no kink to read");
-  say(JSON.stringify(G.kinkOf("svi", { m: 0.03, sigma: 0.07 })) === JSON.stringify({ at: 0.03, width: 0.07 }) && G.kinkOf("svi", { m: 0.03 }) === null && G.kinkOf("svi", null) === null, "an SVI kink is at m and as wide as sigma");
+  say(st({ method: "mixture", n: 9, rmseIvPts: 0.4, kq: [-0.2, 0.2], dk: 0.02, params: { rho: 1, sigma: 0, m: 0 } }) === "sound" && G.kinkWidth("mixture", { m: 0, sigma: 0 }) === null, "a mixture has no kink to read");
+  say(G.kinkWidth("svi", { m: 0.03, sigma: 0.07 }) === 0.07 && G.kinkWidth("svi-repaired", { sigma: 0.02 }) === 0.02 && G.kinkWidth("svi", { m: 0.03 }) === null && G.kinkWidth("svi", null) === null, "an SVI kink is as wide as sigma");
   say(G.quoteGap(svi()) === 0.02 && Math.abs(G.quoteGap(svi({ dk: null })) - 0.02) < 1e-12 && G.quoteGap(svi({ dk: null, n: null })) === null && G.quoteGap(null) === null, "the spacing is the stored one, else range over gaps, else unknown");
   say(st(svi({ n: 7 })) === "sound" && st(svi({ n: 6 })) === "thin", "an SVI curve needs seven quotes");
   say(st(svi({ method: "svi-repaired", n: 7 })) === "sound" && st(svi({ method: "svi-repaired", n: 6 })) === "thin", "so does a repaired one");
   say(st({ method: "ssvi", n: 4, params: { rho: 0 } }) === "sound" && st({ method: "ssvi", n: 3, params: { rho: 0 } }) === "thin", "an SSVI curve needs four");
   say(st({ method: "mixture", n: 6, params: {} }) === "sound" && st({ method: "mixture", n: 5, params: {} }) === "thin", "a mixture needs six");
   say(st(svi({ rmseIvPts: 3 })) === "sound" && st(svi({ rmseIvPts: 3.001 })) === "loose", "a fit more than three volatility points from its quotes is loose");
-  say(st(svi({ rmseIvPts: null })) === "sound" && st(svi({ n: null })) === "sound" && st(svi({ n: "3" })) === "sound" && st(withParams({ rho: null, sigma: null })) === "sound" && st(withParams({ m: null, sigma: 0.001 })) === "sound", "A NULL NEVER BECOMES A ZERO: a figure the card does not carry fails nothing");
+  say(st(svi({ rmseIvPts: null })) === "sound" && st(svi({ n: null })) === "sound" && st(svi({ n: "3" })) === "sound" && st(withParams({ rho: null, sigma: null })) === "sound" && st(withParams({ m: null, sigma: 0.2 })) === "sound", "A NULL NEVER BECOMES A ZERO: a figure the card does not carry fails nothing");
   say(st(svi({ fitInSpread: 0.1 })) === "sound", "the share of quotes inside their spread is not a check: tight spreads would fail tight fits");
   say(st(withParams({ sigma: 0.001 }, { n: 3, rmseIvPts: 9, dk: 0.02 })) === "bound" && st(svi({ n: 2, rmseIvPts: 9 })) === "thin", "the first failed check names the state: kink, then quotes, then error");
   say(Object.isFrozen(G.smileGate(svi())) && G.smileGate(svi()) === G.smileGate(svi({ n: 30 })), "a verdict is one frozen object per state");
@@ -84,7 +84,7 @@ function battery(G) {
   return out;
 }
 
-eq(battery({ smileGate, kinkOf, quoteGap, openingExpiry, pathClock }), [], "the gate holds every line from both sides");
+eq(battery({ smileGate, kinkWidth, quoteGap, openingExpiry, pathClock }), [], "the gate holds every line from both sides");
 eq(GATE_STATES.slice().sort(), ["bound", "flat", "loose", "none", "sound", "thin"], "six states, and no other");
 ok(Object.isFrozen(SMILE_GATE) && Object.isFrozen(SMILE_GATE.MIN_QUOTES) && Object.isFrozen(OPEN_WINDOW), "the lines are frozen");
 eq([OPEN_WINDOW.FROM, OPEN_WINDOW.TO], [7, 60], "the opening window is seven to sixty days");
@@ -101,18 +101,16 @@ ok(Math.abs(SMILE_GATE.SIGMA_EDGE - SMILE_LINES.SIGMA_FLOOR * 1.01) < 1e-12, "an
 }
 
 const PLANTS = [
-  ["a kink inside the quotes is called sound", [["  if (kinked(smile)) return verdicts.bound;\n", ""]]],
-  ["the kink line is at or below", [["kink.width < SMILE_GATE.KINK_OVER_SPACING * gap", "kink.width <= SMILE_GATE.KINK_OVER_SPACING * gap"]]],
-  ["a kink outside the quotes fails", [["return kink.at > lo && kink.at < hi && kink.width", "return kink.width"]]],
-  ["the last quote counts as inside", [["kink.at > lo && kink.at < hi", "kink.at >= lo && kink.at <= hi"]]],
-  ["only the upper edge is read", [["kink.at > lo && kink.at < hi", "kink.at < hi"]]],
+  ["a kink is called sound", [["  if (kinked(smile)) return verdicts.bound;\n", ""]]],
+  ["the kink line is at or below", [[": width < SMILE_GATE.KINK_OVER_SPACING * gap;", ": width <= SMILE_GATE.KINK_OVER_SPACING * gap;"]]],
+  ["a corner beyond the last quote passes", [[": width < SMILE_GATE.KINK_OVER_SPACING * gap;", ": width < SMILE_GATE.KINK_OVER_SPACING * gap && Math.abs(fin((smile.params || {}).m) || 0) < 0.19;"]]],
   ["the kink line is a quarter of the spacing", [["KINK_OVER_SPACING: 0.45,", "KINK_OVER_SPACING: 0.25,"]]],
   ["the range over the quote count, not its gaps", [["(hi - lo) / (n - 1)", "(hi - lo) / n"]]],
   ["the stored spacing ignored", [["  if (dk !== null && dk > 0) return dk;\n", ""]]],
-  ["a card with no range passes any kink", [["return smile.method !== \"ssvi\" && kink.width <= SMILE_GATE.SIGMA_EDGE;", "return false;"]]],
-  ["an SSVI fit is read as an SVI one", [["  if (method !== \"ssvi\") return null;\n", "  if (method !== \"ssvi\") return null;\n  if (true) return { at: fin(p.m) || 0, width: fin(p.sigma) || 1 };\n"]]],
-  ["the SSVI kink ignores phi", [["return phi > 0 ? { at: -rho / phi, width: Math.sqrt(Math.max(0, 1 - rho * rho)) / phi } : null;", "return phi > 0 ? { at: -rho, width: Math.sqrt(Math.max(0, 1 - rho * rho)) } : null;"]]],
-  ["the SSVI kink on the wrong side", [["{ at: -rho / phi,", "{ at: rho / phi,"]]],
+  ["a card with no range passes any kink", [["return gap === null ? smile.method !== \"ssvi\" && width <= SMILE_GATE.SIGMA_EDGE :", "return gap === null ? false :"]]],
+  ["an SSVI fit is read as an SVI one", [["  if (method !== \"ssvi\") return null;\n", "  if (method !== \"ssvi\") return null;\n  if (true) return fin(p.sigma);\n"]]],
+  ["the SSVI kink ignores phi", [["return phi > 0 ? Math.sqrt(Math.max(0, 1 - rho * rho)) / phi : null;", "return phi > 0 ? Math.sqrt(Math.max(0, 1 - rho * rho)) : null;"]]],
+  ["an SSVI kink with no total variance is read as zero wide", [[" || !(theta > 0)) return null;", ") return null;"]]],
   ["rho at its limit fails alone", [["  if (kinked(smile)) return verdicts.bound;\n", "  if (kinked(smile) || Math.abs(fin((smile.params || {}).rho) || 0) >= 0.999) return verdicts.bound;\n"]]],
   ["the quote count is not checked", [["if (n !== null && n < min) return verdicts.thin;", ""]]],
   ["an SVI curve is accepted on four quotes", [["MIN_QUOTES: Object.freeze({ svi: 7,", "MIN_QUOTES: Object.freeze({ svi: 4,"]]],

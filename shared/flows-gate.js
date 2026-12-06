@@ -19,17 +19,14 @@ const verdicts = Object.freeze(Object.fromEntries(GATE_STATES.map((state) => [st
 
 const fin = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-export function kinkOf(method, params) {
+export function kinkWidth(method, params) {
   const p = params && typeof params === "object" ? params : {};
-  if (method === "svi" || method === "svi-repaired") {
-    const at = fin(p.m), width = fin(p.sigma);
-    return at === null || width === null ? null : { at, width };
-  }
+  if (method === "svi" || method === "svi-repaired") return fin(p.sigma);
   if (method !== "ssvi") return null;
   const rho = fin(p.rho), theta = fin(p.theta), eta = fin(p.eta), gamma = fin(p.gamma);
   if (rho === null || theta === null || eta === null || gamma === null || !(theta > 0)) return null;
   const phi = eta * Math.pow(theta, -gamma) * Math.pow(1 + theta, gamma - 1);
-  return phi > 0 ? { at: -rho / phi, width: Math.sqrt(Math.max(0, 1 - rho * rho)) / phi } : null;
+  return phi > 0 ? Math.sqrt(Math.max(0, 1 - rho * rho)) / phi : null;
 }
 
 export function quoteGap(smile) {
@@ -41,12 +38,10 @@ export function quoteGap(smile) {
 }
 
 function kinked(smile) {
-  const kink = kinkOf(smile.method, smile.params);
-  if (!kink) return false;
-  const gap = quoteGap(smile), kq = Array.isArray(smile.kq) ? smile.kq : null;
-  const lo = kq ? fin(kq[0]) : null, hi = kq ? fin(kq[1]) : null;
-  if (gap === null || lo === null || hi === null) return smile.method !== "ssvi" && kink.width <= SMILE_GATE.SIGMA_EDGE;
-  return kink.at > lo && kink.at < hi && kink.width < SMILE_GATE.KINK_OVER_SPACING * gap;
+  const width = kinkWidth(smile.method, smile.params);
+  if (width === null) return false;
+  const gap = quoteGap(smile);
+  return gap === null ? smile.method !== "ssvi" && width <= SMILE_GATE.SIGMA_EDGE : width < SMILE_GATE.KINK_OVER_SPACING * gap;
 }
 
 export function smileGate(smile) {

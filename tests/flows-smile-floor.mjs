@@ -109,7 +109,8 @@ function grades(E) {
   want(E.fitGrade(slice({ params: { ...slice().params, sigma: 0.001 } }), true), { g: 0, why: "fit.withheld.bound" }, "a kinked curve grades 0");
   want(E.fitGrade(slice({ params: { ...slice().params, sigma: 0.001 } }), false), { g: 0, why: "fit.withheld.bound" }, "for a straddle too");
   want(E.fitGrade(slice({ params: { ...slice().params, sigma: 0.008 } }), true), { g: 0, why: "fit.withheld.bound" }, "a kink of a third of the spacing grades 0");
-  want(E.fitGrade(slice({ params: { ...slice().params, sigma: 0.001, m: 0.4 } }), true), { g: 3, why: null }, "a kink beyond the last quote withholds nothing");
+  want(E.fitGrade(slice({ params: { ...slice().params, sigma: 0.001, m: 0.4 } }), true), { g: 0, why: "fit.withheld.bound" }, "a corner beyond the last quote is withheld too");
+  want(E.fitGrade(slice({ params: { ...slice().params, sigma: 0.2, m: 0.4 } }), true), { g: 3, why: null }, "a smooth low beyond the last quote withholds nothing");
   want(E.fitGrade(slice({ n: 6 }), true), { g: 0, why: "fit.withheld.thin" }, "a curve on six quotes grades 0");
   want(E.fitGrade(slice({ rmseIvPts: 3.2 }), true), { g: 0, why: "fit.withheld.loose" }, "a curve more than three points from its quotes grades 0");
   want(E.fitGrade({ method: "flat", T, F: 100, D: 1, n: 2, params: { sigma: 0.3 }, why: "fit.few-quotes" }, true), { g: 0, why: "fit.withheld.flat" }, "one volatility grades 0 for a structure that reads the wings");
@@ -168,7 +169,7 @@ const ENGINE_PLANTS = [
   ["a withheld curve graded 1", [["return { g: 0, why: \"fit.withheld.\" + verdict.state };", "return { g: 1, why: \"fit.withheld.\" + verdict.state };"]]],
   ["the straddle loses the one volatility it needs", [["  if (verdict.state === \"flat\" && !dependsOnWings) return { g: 2, why: \"fit.flat\" };\n", ""]]],
   ["one volatility kept for a structure that reads the wings", [["if (verdict.state === \"flat\" && !dependsOnWings)", "if (verdict.state === \"flat\")"]]],
-  ["the gate reads no range", [["      kq: fin(slice.kMin) && fin(slice.kMax) ? [roundTo(slice.kMin, 3), roundTo(slice.kMax, 3)] : null,\n      dk: fin(slice.dk) ? roundTo(slice.dk, 4) : null,\n    });", "      kq: null,\n      dk: null,\n    });"]]],
+  ["the gate reads no spacing", [["      kq: fin(slice.kMin) && fin(slice.kMax) ? [roundTo(slice.kMin, 3), roundTo(slice.kMax, 3)] : null,\n      dk: fin(slice.dk) ? roundTo(slice.dk, 4) : null,\n    });", "      kq: null,\n      dk: null,\n    });"]]],
   ["the gate reads no quote count", [["method: slice.method, params: slice.params, n: slice.n || null, rmseIvPts", "method: slice.method, params: slice.params, n: null, rmseIvPts"]]],
   ["the gate reads no error", [["n: slice.n || null, rmseIvPts: roundTo(slice.rmseIvPts, 3),", "n: slice.n || null, rmseIvPts: null,"]]],
 ];
