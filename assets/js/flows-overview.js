@@ -23,8 +23,9 @@
   if (!statusEl || !verdictHost || !stage || !hm || !pager) return;
   const fitOf = () => getComputedStyle(stage).getPropertyValue("--hm-fit").trim() || "flat";
 
-  const ROW_MAX = 10;
-  const LIST_MAX = 8;
+  const D2 = document.body.dataset.design === "2";
+  const ROW_MAX = D2 ? 16 : 10;
+  const LIST_MAX = D2 ? 16 : 8;
   const SHOW = 5;
 
   const NO_CARD_SAID =
@@ -1664,6 +1665,7 @@
   }
   big("hmEvents", null, "", null, ["pending", "This module loads with What changed, a moment after the page.", "reporting soon", "loading"]);
   const FIT_MIN = 2;
+  const NEWS_TALL = 180;
   const sheet = h("dialog", { class: "hm-sheet" });
   document.body.append(sheet);
   let held = null;
@@ -1709,6 +1711,8 @@
     mod.toggleAttribute("data-strip", !flat && mod.clientHeight < 96);
     mod.toggleAttribute("data-row", !flat && mod.clientHeight < 64);
     const floor = mod.hasAttribute("data-strip") ? 1 : FIT_MIN;
+    const more = body.querySelector(".hm-news-more");
+    if (more) more.hidden = mod.classList.contains("is-glance") || (!mod.hasAttribute("data-sheet") && mod.clientHeight < NEWS_TALL);
     const lists = [...body.querySelectorAll(".ui-list, .hm-qlist, .hm-metals, ul, ol, tbody, [role=list]")].filter((l) => l.children.length > floor && !l.closest("[hidden], [data-nofit]"));
     for (const l of lists) for (const c of l.children) { if (c.hasAttribute("data-fit")) { c.hidden = false; c.removeAttribute("data-fit"); } else if (c.hidden && !c.classList.contains("ui-disclose") && c.tagName !== "BUTTON") { c.hidden = false; c.setAttribute("data-fit", "1"); } }
     mod.removeAttribute("data-tight");

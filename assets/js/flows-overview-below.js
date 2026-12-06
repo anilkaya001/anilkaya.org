@@ -646,6 +646,14 @@
     h("span", { class: "hm-news-h" }, typeof first.headline === "string" ? first.headline : DASH),
     h("span", { class: "hm-news-a" }, at0 === null ? "undated" : agoSaid(at0, now) || ""),
     h("span", { class: "hm-news-n" }, "All " + shown), glyph("next")));
+    if (document.body.dataset.design === "2" && pick.list.length > 1) {
+      into.append(h("ul", { class: "hm-news-more", hidden: "" }, pick.list.filter((row) => row !== first).map((row) => {
+        const at = isNum(row && row.createdAtMs), age = at === null ? "undated" : agoSaid(at, now) || "stamped ahead of this clock";
+        return h("li", { class: "hm-news-row" },
+          h("span", { class: "hm-news-h" }, typeof row.headline === "string" && row.headline ? row.headline : DASH),
+          h("span", { class: "hm-news-m" }, age + (typeof row.source === "string" && row.source ? " · " + row.source : "")));
+      })));
+    }
     if (sub) {
       sub.textContent = countSaid(shown, kept === null ? rows.length : kept);
       sub.setAttribute("aria-label", capSaid(shown, kept === null ? rows.length : kept) + (readAge === null ? "" : " · fetched " + readAge));

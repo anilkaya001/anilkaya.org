@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import * as PAGES from "../shared/flows-pages.js";
+import { chromium } from "playwright";
+import { SPECS, mount, dropEmit } from "./lib/page-world.mjs";
+import { audit } from "./lib/design2-audit.mjs";
+import { COVER, EMPTY, GUTTER, MODULES, faultsOf, wideRead } from "./lib/wide-audit.mjs";
+
+const ONLY = process.env.WIDE_ONLY ? new RegExp(process.env.WIDE_ONLY) : null;
+const on = (name) => !ONLY || ONLY.test(name);
+const started = Date.now();
+let checks = 0;
+const REPORT = process.env.WIDE_REPORT === "1";
+const ok = (cond, msg) => { checks++; if (REPORT) { if (!cond) console.log("  FAIL " + msg.slice(0, 260)); return; } assert.ok(cond, msg); };
+const eq = (a, b, msg) => { checks++; if (REPORT) { try { assert.deepStrictEqual(a, b); } catch { console.log("  FAIL " + msg.slice(0, 120) + "\n    " + JSON.stringify(a).slice(0, 1500)); } return; } assert.deepStrictEqual(a, b, msg); };
+
+const WIDE = [2560, 1440], DESK = [1440, 820];
+const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, net: true };
+const MARKET_TABS = ["floor", "session", "tide", "sectors", "indices", "voldesk", "network", "extremes", "relations", "prints", "context"];
+const PENDING = Object.freeze({});
+
+const spec = (id) => SPECS.find((s) => s.id === id);
+const render = (s) => PAGES.designShell(String(PAGES[s.fn]({ ...ARGS, ...(s.args || {}) })), true);
+
+async function open(browser, s, [width, height], { hash = "", patch = null } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
+  await mount(page, render(s), s.url + hash, patch, null);
+  await page.evaluate(() => (document.fonts && document.fonts.ready ? document.fonts.ready.then(() => null) : null));
+  await page.waitForTimeout(900);
+  return { ctx, page, errors };
+}
+
+function screenFaults(m, errors) {
+  const bad = [];
+  if (m.design !== "2") bad.push("no data-design on the body");
+  if (m.sw > m.iw) bad.push(`horizontal scroll of ${m.sw - m.iw} px`);
+  if (m.sh > m.ih + 1) bad.push(`page scroll of ${m.sh - m.ih} px`);
+  if (m.clipped.length) bad.push(`clipped: ${m.clipped.slice(0, 3).join(" | ")}`);
+  if (errors.length) bad.push(`page error: ${errors[0]}`);
+  return bad;
+}
+
+async function judge(browser, s, { hash = "", patch = null, desk = true } = {}) {
+  const wide = await open(browser, s, WIDE, { hash, patch });
+  try {
+    let m = await wide.page.evaluate(audit);
+    for (let n = 0; n < 5 && m.clipped.length; n++) { await wide.page.waitForTimeout(250); m = await wide.page.evaluate(audit); }
+    const read = await wide.page.evaluate(wideRead, { modules: MODULES, gutter: GUTTER });
+    let was = null;
+    if (desk) {
+      const small = await open(browser, s, DESK, { hash });
+      try { was = await small.page.evaluate(wideRead, { modules: MODULES, gutter: GUTTER }); } finally { await small.ctx.close(); }
+    }
+    return { faults: [...screenFaults(m, wide.errors), ...faultsOf(read, was)], read, was };
+  } finally {
+    await wide.ctx.close();
+  }
+}
+
+const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
+try {
+  const seen = { lists: 0, charts: 0, pages: 0 };
+  const tally = (got) => { seen.pages++; seen.lists += got.read.lists.filter((l) => l.rows > 0).length; seen.charts += got.read.charts.length; };
+  if (on("home")) {
+    const got = await judge(browser, spec("overview"));
+    tally(got);
+    eq(got.faults, [], `HOME AT 2560x1440 holds one screen and spends it: no scroll, nothing cut, modules over ${COVER * 100}% of the content area (${(got.read.cover * 100).toFixed(1)}%), no list cut with room for another row or shorter than at 1440x820, no chart leaving more than ${EMPTY * 100}% of its box empty`);
+    const rows = Object.fromEntries(got.read.lists.map((l) => [l.id, l.rows])), small = Object.fromEntries(got.was.lists.map((l) => [l.id, l.rows]));
+    ok(rows.hmBull > small.hmBull && rows.hmBear > small.hmBear && rows.hmAlerts > small.hmAlerts, `the boards and the alerts show more rows than at 1440x820 (${rows.hmBull}, ${rows.hmBear} and ${rows.hmAlerts} against ${small.hmBull}, ${small.hmBear} and ${small.hmAlerts})`);
+    ok(rows.hmNews >= 3, `Headlines is a list at this size (${rows.hmNews} rows under the lead)`);
+  }
+  if (on("ticker")) {
+    const got = await judge(browser, spec("ticker"));
+    tally(got);
+    eq(got.faults, [], `A NAME'S PAGE AT 2560x1440 holds one screen and spends it (modules over ${(got.read.cover * 100).toFixed(1)}% of the content area)`);
+    const cards = got.read.charts.filter((c) => c.id.startsWith("#ftgc-"));
+    ok(cards.length >= 3 && cards.every((c) => c.fill > 0.99), `the glance cards' charts are drawn at their own size (${cards.map((c) => c.w + "x" + c.h).join(", ")})`);
+  }
+  const held = [];
+  for (const tab of MARKET_TABS) {
+    if (!on("market") && !on("market-" + tab)) continue;
+    const got = await judge(browser, spec("market"), { hash: "#view=" + tab });
+    tally(got);
+    if (PENDING[tab]) {
+      ok(got.faults.length > 0, `Market's ${tab} tab is listed as pending (${PENDING[tab]}) and passes: take it off the list`);
+      held.push(`${tab}: ${got.faults[0]}`);
+      continue;
+    }
+    eq(got.faults, [], `MARKET'S ${tab.toUpperCase()} TAB AT 2560x1440 holds one screen and spends it (modules over ${(got.read.cover * 100).toFixed(1)}% of the content area)`);
+  }
+  if (held.length) console.log("    pending at 2560x1440, held to still fail:\n      " + held.join("\n      "));
+  if (!ONLY) ok(seen.pages === 2 + MARKET_TABS.length && seen.lists >= 10 && seen.charts >= 20, `${seen.pages} screens were read: ${seen.lists} lists and ${seen.charts} charts`);
+
+  if (on("planted")) {
+    const D2 = "/assets/css/flows-d2.css";
+    const wrong = [
+      ["a centred 1440 column", "ticker", "", { [D2]: [['.flows-body[data-design="2"][data-flows-page="ticker"] .flows-main > * { max-width: none; }', '.flows-body[data-design="2"][data-flows-page="ticker"] .flows-main > * { max-width: 1440px; }']] }, /MODULES COVER/],
+      ["a list cut at the 1440 row count", "overview", "", { "/assets/js/flows-overview.js": [["const ROW_MAX = D2 ? 16 : 10;", "const ROW_MAX = 2;"], ["const LIST_MAX = D2 ? 16 : 8;", "const LIST_MAX = 2;"]] }, /A LIST SHOWS \d+ OF \d+/],
+      ["a card chart at its old pixel size", "ticker", "", { "/assets/js/flows-ticker-glance.js": [["if (w !== CARD_W || t !== CARD_H) box.replaceChildren(cardChart(list[i], w, t));", "void t;"]] }, /A CHART LEAVES \d+% OF ITS BOX EMPTY/],
+      ["a chart held at its old height", "market", "#view=tide", { "/assets/js/flows-market.js": [["Math.min(dflt * ROOMY, Math.floor(", "Math.min(dflt, Math.floor("]] }, /A CHART'S MODULE IS \d+% EMPTY/],
+    ];
+    for (const [name, id, hash, patch, want] of wrong) {
+      const got = await judge(browser, spec(id), { hash, patch, desk: false });
+      ok(got.faults.some((f) => want.test(f)), `PLANTED WRONG BUILD FAILS: ${name} (${got.faults.find((f) => want.test(f)) || got.faults[0] || "nothing was reported"})`);
+    }
+  }
+} finally {
+  await browser.close();
+  dropEmit();
+}
+console.log(`✓ flows-wide-render: ${checks} assertions — Home, a name's page and every Market tab at 2560x1440 from the dry-run emit: one screen with no scroll and nothing cut, modules over nine tenths of the content area, no list cut with room for another row or shorter than at 1440x820, no chart leaving more than 15% of its box empty, and the planted wrong builds that each fail (${Math.round((Date.now() - started) / 1000)} s)`);

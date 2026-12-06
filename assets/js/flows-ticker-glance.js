@@ -7,6 +7,8 @@
   const DASH = UI.DASH, MINUS = UI.MINUS, MID = " " + UI.MID + " ";
   const DEALER_CLAUSE = "on the feed's convention (dealers long calls, short puts)";
   const RANGES = { "1M": 20, "3M": 63, "6M": 126, "1Y": 252 };
+  const CARD_W = 184, CARD_H = 66, CARD_TALL = 170, CHART_TALL = 1100, TALL_CARDS = ["volatility", "flow", "positioning", "earnings"];
+  const WIDE = typeof document !== "undefined" && Boolean(document.body) && document.body.dataset.design === "2";
   const FWD = 20;
   const RAIL_PLOT_MIN = 236;
   const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -1011,15 +1013,15 @@
     return items;
   }
 
-  function cardSvg(label) {
-    return s("svg", { class: "ftg-csvg", viewBox: "0 0 184 66", width: "100%", height: 66, role: "img", "aria-label": label });
+  function cardSvg(label, W, H) {
+    return s("svg", { class: "ftg-csvg", viewBox: "0 0 " + W + " " + H, width: "100%", height: H, role: "img", "aria-label": label });
   }
   function termLabel(rows) {
     if (rows.length < 2) return "";
     const a = rows[0], b = rows[rows.length - 1];
     return "Term structure " + (b.v > a.v ? "rising" : b.v < a.v ? "falling" : "flat") + " from " + F.pct(a.v, 1) + " at " + a.d + " days to " + F.pct(b.v, 1) + " at " + b.d + " days";
   }
-  function cardChart(c) {
+  function cardChart(c, W = CARD_W, H = CARD_H) {
     if (c.id === "signal") {
       const box = h("div", { class: "ftg-fams" });
       for (const r of c.rows) {
@@ -1032,50 +1034,50 @@
     if (c.id === "volatility") {
       const rows = c.term;
       if (rows.length < 2) return null;
-      const svg = cardSvg(termLabel(rows));
+      const svg = cardSvg(termLabel(rows), W, H);
       const l0 = Math.log(rows[0].d), l1 = Math.log(rows[rows.length - 1].d);
       const vs = rows.map((r) => r.v), lo = Math.min(...vs), span = Math.max(Math.max(...vs) - lo, 0.01);
-      const tx = (d) => 10 + (l1 === l0 ? 0.5 : (Math.log(d) - l0) / (l1 - l0)) * 164, ty = (v) => 52 - (v - lo) / span * 40;
-      s("line", { x1: 6, x2: 178, y1: 54, y2: 54, class: "ftg-base" }, svg);
+      const tx = (d) => 10 + (l1 === l0 ? 0.5 : (Math.log(d) - l0) / (l1 - l0)) * (W - 20), ty = (v) => H - 14 - (v - lo) / span * (H - 26);
+      s("line", { x1: 6, x2: W - 6, y1: H - 12, y2: H - 12, class: "ftg-base" }, svg);
       s("polyline", { points: poly(rows.map((r) => [tx(r.d), ty(r.v)])), class: "ftg-term" }, svg);
       let at = rows[0];
       for (const r of rows) if (Math.abs(r.d - 30) < Math.abs(at.d - 30)) at = r;
       for (const r of rows) s("circle", { cx: f1(tx(r.d)), cy: f1(ty(r.v)), r: r === at ? 3.6 : 2.4, class: r === at ? "ftg-term-d is-atm" : "ftg-term-d" }, svg);
       s("text", { x: tx(at.d), y: ty(at.v) - 7, "text-anchor": "middle", class: "ftg-ct ftg-ct-b", text: F.pct(at.v, 1).replace("%", "") }, svg);
-      s("text", { x: 10, y: 65, class: "ftg-ct", text: rows[0].d + "d" }, svg);
-      if (at !== rows[0] && at !== rows[rows.length - 1]) s("text", { x: tx(at.d), y: 65, "text-anchor": "middle", class: "ftg-ct", text: at.d + "d" }, svg);
-      s("text", { x: 178, y: 65, "text-anchor": "end", class: "ftg-ct", text: rows[rows.length - 1].d + "d" }, svg);
+      s("text", { x: 10, y: H - 1, class: "ftg-ct", text: rows[0].d + "d" }, svg);
+      if (at !== rows[0] && at !== rows[rows.length - 1]) s("text", { x: tx(at.d), y: H - 1, "text-anchor": "middle", class: "ftg-ct", text: at.d + "d" }, svg);
+      s("text", { x: W - 6, y: H - 1, "text-anchor": "end", class: "ftg-ct", text: rows[rows.length - 1].d + "d" }, svg);
       return svg;
     }
     if (c.id === "flow") {
       const ps = c.series ? c.series.p.map((v, i) => [v, i]).filter((r) => r[0] !== null) : [];
       if (ps.length < 2) return null;
-      const svg = cardSvg("Cumulative net premium through the session, ending at " + F.money(c.series.net, true));
+      const svg = cardSvg("Cumulative net premium through the session, ending at " + F.money(c.series.net, true), W, H);
       const n = c.series.p.length - 1, vs = ps.map((r) => r[0]), hi = Math.max(0, ...vs), lo = Math.min(0, ...vs), span = Math.max(hi - lo, 1e-9);
-      const fx = (i) => 4 + i * 176 / n, fy = (v) => 8 + (hi - v) / span * 44;
+      const fx = (i) => 4 + i * (W - 8) / n, fy = (v) => 8 + (hi - v) / span * (H - 22);
       const line = ps.map((r) => [fx(r[1]), fy(r[0])]), zero = fy(0), id = "ftgf" + ++uid;
       const defs = s("defs", null, svg);
-      s("rect", { x: 0, y: 0, width: 184, height: zero }, s("clipPath", { id: id + "a" }, defs));
-      s("rect", { x: 0, y: zero, width: 184, height: 66 - zero }, s("clipPath", { id: id + "b" }, defs));
+      s("rect", { x: 0, y: 0, width: W, height: zero }, s("clipPath", { id: id + "a" }, defs));
+      s("rect", { x: 0, y: zero, width: W, height: H - zero }, s("clipPath", { id: id + "b" }, defs));
       const area = "M" + f1(line[0][0]) + "," + f1(zero) + "L" + line.map((p) => f1(p[0]) + "," + f1(p[1])).join("L") + "L" + f1(line[line.length - 1][0]) + "," + f1(zero) + "Z";
       s("path", { d: area, class: "ftg-fa ftg-up", "clip-path": "url(#" + id + "a)" }, svg);
       s("path", { d: area, class: "ftg-fa ftg-down", "clip-path": "url(#" + id + "b)" }, svg);
       s("polyline", { points: poly(line), class: "ftg-fl ftg-up", "clip-path": "url(#" + id + "a)" }, svg);
       s("polyline", { points: poly(line), class: "ftg-fl ftg-down", "clip-path": "url(#" + id + "b)" }, svg);
-      s("line", { x1: 4, x2: 180, y1: f1(zero), y2: f1(zero), class: "ftg-zero" }, svg);
-      if (c.series.t0) s("text", { x: 4, y: 65, class: "ftg-ct", text: c.series.t0 }, svg);
-      if (c.series.t1) s("text", { x: 180, y: 65, "text-anchor": "end", class: "ftg-ct", text: c.series.t1 }, svg);
+      s("line", { x1: 4, x2: W - 4, y1: f1(zero), y2: f1(zero), class: "ftg-zero" }, svg);
+      if (c.series.t0) s("text", { x: 4, y: H - 1, class: "ftg-ct", text: c.series.t0 }, svg);
+      if (c.series.t1) s("text", { x: W - 4, y: H - 1, "text-anchor": "end", class: "ftg-ct", text: c.series.t1 }, svg);
       return svg;
     }
     if (c.id === "positioning") {
       const vals = c.path.map((r) => r[1]);
       if (vals.length < 2) return null;
-      const svg = cardSvg("Short volume over " + vals.length + " sessions, ending at " + F.pct(vals[vals.length - 1], 0) + (c.mean !== null ? " against a 60-day mean of " + F.pct(c.mean, 0) : ""));
+      const svg = cardSvg("Short volume over " + vals.length + " sessions, ending at " + F.pct(vals[vals.length - 1], 0) + (c.mean !== null ? " against a 60-day mean of " + F.pct(c.mean, 0) : ""), W, H);
       const all = vals.concat(c.mean === null ? [] : [c.mean]), lo = Math.min(...all), span = Math.max(Math.max(...all) - lo, 0.01);
-      const sx = (i) => 4 + i * 172 / (vals.length - 1), sy = (v) => 52 - (v - lo) / span * 40;
+      const sx = (i) => 4 + i * (W - 12) / (vals.length - 1), sy = (v) => H - 14 - (v - lo) / span * (H - 26);
       if (c.mean !== null) {
-        s("line", { x1: 4, x2: 180, y1: f1(sy(c.mean)), y2: f1(sy(c.mean)), class: "ftg-mean" }, svg);
-        s("text", { x: 4, y: 65, class: "ftg-ct", text: "60-day mean " + F.pct(c.mean, 0) }, svg);
+        s("line", { x1: 4, x2: W - 4, y1: f1(sy(c.mean)), y2: f1(sy(c.mean)), class: "ftg-mean" }, svg);
+        s("text", { x: 4, y: H - 1, class: "ftg-ct", text: "60-day mean " + F.pct(c.mean, 0) }, svg);
       }
       s("polyline", { points: poly(vals.map((v, i) => [sx(i), sy(v)])), class: "ftg-pos" }, svg);
       s("circle", { cx: f1(sx(vals.length - 1)), cy: f1(sy(vals[vals.length - 1])), r: 3.4, class: "ftg-pos-d" }, svg);
@@ -1084,28 +1086,28 @@
     if (c.id === "earnings") {
       const rows = c.bars;
       if (!rows.length) return null;
-      const svg = cardSvg("The last " + rows.length + " report moves against what options priced" + (c.next !== null ? "; options price plus or minus " + F.pct(c.next, 1) + " for the next" : ""));
+      const svg = cardSvg("The last " + rows.length + " report moves against what options priced" + (c.next !== null ? "; options price plus or minus " + F.pct(c.next, 1) + " for the next" : ""), W, H);
       const mx = Math.max(0.005, ...rows.map((r) => Math.abs(r.mv || 0)), ...rows.map((r) => r.em || 0), c.next || 0) * 1.1;
-      const slot = 176 / 9, x0 = 4 + (9 - rows.length - 1) * slot;
-      s("line", { x1: 4, x2: 180, y1: 54, y2: 54, class: "ftg-base" }, svg);
+      const slot = (W - 8) / 9, x0 = 4 + (9 - rows.length - 1) * slot, bar = W === CARD_W ? 12 : Math.round(Math.min(26, slot * 0.61)), base = H - 12, tall = H - 22;
+      s("line", { x1: 4, x2: W - 4, y1: base, y2: base, class: "ftg-base" }, svg);
       rows.forEach((r, i) => {
-        const x = x0 + i * slot + (slot - 12) / 2;
-        if (r.mv !== null) { const hh = Math.max(1.5, Math.abs(r.mv) / mx * 44); s("rect", { x: f1(x), y: f1(54 - hh), width: 12, height: f1(hh), rx: 2, class: "ftg-eb " + (r.mv >= 0 ? "ftg-up" : "ftg-down") }, svg); }
-        if (r.em !== null) s("rect", { x: f1(x), y: f1(54 - r.em / mx * 44 - 1), width: 12, height: 2, class: "ftg-priced" }, svg);
+        const x = x0 + i * slot + (slot - bar) / 2;
+        if (r.mv !== null) { const hh = Math.max(1.5, Math.abs(r.mv) / mx * tall); s("rect", { x: f1(x), y: f1(base - hh), width: bar, height: f1(hh), rx: 2, class: "ftg-eb " + (r.mv >= 0 ? "ftg-up" : "ftg-down") }, svg); }
+        if (r.em !== null) s("rect", { x: f1(x), y: f1(base - r.em / mx * tall - 1), width: bar, height: 2, class: "ftg-priced" }, svg);
       });
-      if (c.next !== null) { const hh = c.next / mx * 44; s("rect", { x: f1(x0 + rows.length * slot + (slot - 12) / 2), y: f1(54 - hh), width: 12, height: f1(hh), rx: 2, class: "ftg-next" }, svg); }
-      s("text", { x: 4, y: 65, class: "ftg-ct", text: "Last " + rows.length + " reports" }, svg);
-      if (c.next !== null) s("text", { x: 180, y: 65, "text-anchor": "end", class: "ftg-ct ftg-ev-tx", text: "Next" }, svg);
+      if (c.next !== null) { const hh = c.next / mx * tall; s("rect", { x: f1(x0 + rows.length * slot + (slot - bar) / 2), y: f1(base - hh), width: bar, height: f1(hh), rx: 2, class: "ftg-next" }, svg); }
+      s("text", { x: 4, y: H - 1, class: "ftg-ct", text: "Last " + rows.length + " reports" }, svg);
+      if (c.next !== null) s("text", { x: W - 4, y: H - 1, "text-anchor": "end", class: "ftg-ct ftg-ev-tx", text: "Next" }, svg);
       return svg;
     }
     if (c.pos === null) return null;
-    const svg = s("svg", { class: "ftg-csvg", viewBox: "0 0 184 40", width: "100%", height: 40, role: "img", "aria-label": "Price is " + Math.round(c.pos * 100) + " percent of the way from the 52-week low of " + F.px(c.lo) + " to the high of " + F.px(c.hi) });
+    const svg = s("svg", { class: "ftg-csvg", viewBox: "0 0 " + W + " 40", width: "100%", height: 40, role: "img", "aria-label": "Price is " + Math.round(c.pos * 100) + " percent of the way from the 52-week low of " + F.px(c.lo) + " to the high of " + F.px(c.hi) });
     const p = clamp(c.pos, 0, 1);
-    s("rect", { x: 4, y: 8, width: 176, height: 6, rx: 3, class: "ftg-rail" }, svg);
-    s("rect", { x: 4, y: 8, width: f1(176 * p), height: 6, rx: 3, class: "ftg-rail-f" }, svg);
-    s("line", { x1: f1(4 + 176 * p), x2: f1(4 + 176 * p), y1: 3, y2: 19, class: "ftg-rail-m" }, svg);
+    s("rect", { x: 4, y: 8, width: W - 8, height: 6, rx: 3, class: "ftg-rail" }, svg);
+    s("rect", { x: 4, y: 8, width: f1((W - 8) * p), height: 6, rx: 3, class: "ftg-rail-f" }, svg);
+    s("line", { x1: f1(4 + (W - 8) * p), x2: f1(4 + (W - 8) * p), y1: 3, y2: 19, class: "ftg-rail-m" }, svg);
     s("text", { x: 4, y: 32, class: "ftg-ct", text: F.px(c.lo) }, svg);
-    s("text", { x: 180, y: 32, "text-anchor": "end", class: "ftg-ct", text: F.px(c.hi) }, svg);
+    s("text", { x: W - 4, y: 32, "text-anchor": "end", class: "ftg-ct", text: F.px(c.hi) }, svg);
     return svg;
   }
 
@@ -1141,7 +1143,7 @@
     const el = h("section", { class: "ftg-card", id, "data-card": c.id, tabindex: 0, "aria-labelledby": id + "-t", "aria-describedby": id + "-d", "data-missing": c.missing ? "1" : null },
       h("div", { class: "ftg-ch" }, h("h3", { id: id + "-t" }, c.title), h("span", { class: "ftg-sub" }, c.sub), h("span", { class: "ftg-badges" })),
       h("div", { class: "ftg-fig" }, h("span", { class: "ftg-f", "data-tone": c.fig.tone }, c.fig.text), h("span", { class: "ftg-u", title: c.unit || null }, c.unit)),
-      body ? h("div", { class: "ftg-cb" }, body) : null,
+      body ? h("div", { class: "ftg-cb", "data-tall": WIDE && TALL_CARDS.includes(c.id) ? "" : null }, body) : null,
       c.chips ? h("div", { class: "ftg-chips" }, c.chips.map((k) => h("span", { class: "ftg-chip", "data-tone": k.tone }, h("span", { class: "ftg-ck" }, k.k), " " + k.text))) : null,
       h("p", { class: "ftg-foot", title: typeof footParts === "string" ? footParts : null }, footParts),
       h("span", { class: "visually-hidden", id: id + "-d" }, c.title + ", " + c.sub + ". " + c.fig.text + " " + c.unit + ". " + footParts));
@@ -1273,7 +1275,7 @@
       legendEl.replaceChildren(...legend(st.m, layout(st.m, W, 400)));
       const room = chartHost.clientHeight - (root.offsetHeight - svgBox.offsetHeight);
       const fit = matchMedia("(min-width: 1100px)").matches && room >= 250;
-      const Hh = fit ? clamp(Math.floor(room) - 20, 230, 640) : W < 520 ? clamp(Math.round(W * 0.54), 170, 260) : clamp(Math.min(Math.round(W * 0.396), matchMedia("(min-width: 900px)").matches && room > 99 ? ~~room - 20 : 520), 200, 520);
+      const Hh = fit ? clamp(Math.floor(room) - 20, 230, WIDE ? CHART_TALL : 640) : W < 520 ? clamp(Math.round(W * 0.54), 170, 260) : clamp(Math.min(Math.round(W * 0.396), matchMedia("(min-width: 900px)").matches && room > 99 ? ~~room - 20 : 520), 200, 520);
       st.W = W;
       st.H = Hh;
       const had = st.cur;
@@ -1316,7 +1318,14 @@
     };
     const paintCards = () => {
       if (st.dead || !cardsHost) return;
-      grid.replaceChildren(...cards(st.card, st.x).map((c) => cardEl(c)));
+      const list = cards(st.card, st.x);
+      grid.replaceChildren(...list.map((c) => cardEl(c)));
+      if (WIDE) grid.querySelectorAll(".ftg-card").forEach((el, i) => {
+        const box = el.querySelector(".ftg-cb"), svg = box && box.querySelector("svg");
+        if (!svg) return;
+        const w = Math.max(CARD_W, Math.floor(box.clientWidth)), t = box.hasAttribute("data-tall") ? Math.min(CARD_TALL, Math.max(CARD_H, Math.floor(box.clientHeight) - 2)) : CARD_H;
+        if (w !== CARD_W || t !== CARD_H) box.replaceChildren(cardChart(list[i], w, t));
+      });
       apply();
       fitCards(grid);
       if (st.hook) st.hook.cards();
@@ -1344,7 +1353,7 @@
         if (k === size) return;
         size = k;
         cancelAnimationFrame(st.fit);
-        st.fit = requestAnimationFrame(() => { if (!st.dead) fitCards(grid); });
+        st.fit = requestAnimationFrame(() => { if (st.dead) return; if (WIDE) paintCards(); else fitCards(grid); });
       });
       rc.observe(cardsHost);
     }

@@ -680,6 +680,7 @@
       &.flows-body[data-design="2"] .flows-main > .bd-sides { corner-shape: superellipse(1.6); border-radius: 13px; }
     }
     &.flows-body[data-design="2"] .hm-stage .hm-hero-chips .ui-gchip { corner-shape: superellipse(1.6); border-radius: 18.2px; }
+    &.flows-body[data-design="2"] .hm-stage > [data-strip] .hm-all { corner-shape: superellipse(1.6); border-radius: 7.8px; }
     &.flows-body[data-design="2"] .hm-pager { corner-shape: superellipse(1.6); border-radius: 13px; }
     &.flows-body[data-design="2"] .hm-pager button { corner-shape: superellipse(1.6); border-radius: 10.4px; }
     @media (max-width: 899px) {
@@ -1664,6 +1665,7 @@
       &.flows-body[data-design="2"] .flows-main > .bd-sides { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     }
     &.flows-body[data-design="2"] .hm-stage .hm-hero-chips .ui-gchip { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
+    &.flows-body[data-design="2"] .hm-stage > [data-strip] .hm-all { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] .hm-pager { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] .hm-pager button { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     @media (max-width: 899px) {

@@ -102,11 +102,17 @@
       "Sign is carried by position and by the glyph on the number, not by colour alone.";
   }
 
+  const ROOMY = document.body.dataset.design === "2" ? 3 : 1;
+  const tallAs = (el, dflt, below, most) => {
+    const body = ROOMY > 1 ? el.closest(".mk-body") : null;
+    if (!body || !body.clientHeight) return dflt;
+    return Math.max(Array.isArray(dflt) ? dflt[2] : dflt, Math.min(most, Math.floor(body.getBoundingClientRect().bottom - el.getBoundingClientRect().top - below)));
+  };
   function roomH(el, dflt, min, below) {
     const body = el.closest(".mk-body");
     if (!body || !body.clientHeight) return dflt;
     const top = el.getBoundingClientRect().top;
-    return Math.max(min, Math.min(dflt, Math.floor(body.getBoundingClientRect().bottom - top - below)));
+    return Math.max(min, Math.min(dflt * ROOMY, Math.floor(body.getBoundingClientRect().bottom - top - below)));
   }
 
   function moverList(title, rows, key, opts) {
@@ -639,7 +645,7 @@
         const grid = syms.map((t) => MONTHS.map((_, i) => { const r = cells.get(t + ":" + (i + 1)); return r ? V.of(r) : null; }));
         const gridHost = h("div", { class: "mk-sea-hm" });
         host.replaceChildren(gridHost);
-        C.heatmap(gridHost, { rows: syms, cols: MONTHS, grid, palette: "direction", left: 52, cellH: 24, highlightCol: nowMonth - 1,
+        C.heatmap(gridHost, { rows: syms, cols: MONTHS, grid, palette: "direction", left: 52, cellH: Math.floor(tallAs(gridHost, 24 * syms.length + 30, 6, 60 * syms.length) / syms.length - 30 / syms.length), highlightCol: nowMonth - 1,
           rowFormat: (t) => t || DASH, format: V.fmt, label: V.what + " by calendar month for " + syms.length + " index and sector funds" });
       };
       draw();
@@ -774,7 +780,7 @@
     const plot = h("div", { class: "mk-term" });
     host.append(plot, UI.legend(names.map((k) => [COL[k], "ln", k])));
     C.line(plot, {
-      x: TEN, xType: "number", xScale: "sqrt", height: [150, 160, 180],
+      x: TEN, xType: "number", xScale: "sqrt", height: tallAs(plot, [150, 160, 180], 28, 560),
       xTicks: [{ v: 7, label: "1w" }, { v: 30, label: "1m" }, { v: 90, label: "3m" }, { v: 180, label: "6m" }, { v: 365, label: "1y" }],
       series: names.map((k) => ({ values: idx[k].iv, color: COL[k], label: k, format: (x) => F.pct(x, 1) })),
       yFormat: (x) => F.pct(x, 0), label: "Implied volatility by tenor for the index ETFs",
@@ -892,7 +898,7 @@
     const plot = h("div", { class: "mk-hist" });
     host.append(plot);
     const colors = bins.map((_, i) => (i <= edges.indexOf(0) ? "--down-mark" : "--up-mark"));
-    C.bars(plot, { values: bins, labels, colors, height: [140, 150, 160], maxWidth: 16,
+    C.bars(plot, { values: bins, labels, colors, height: tallAs(plot, [140, 150, 160], 6, 560), maxWidth: ROOMY > 1 ? 40 : 16,
       label: "Distribution of the session's price change across the screened universe",
       readout: (i) => [C.part(labels[i], "k"), h("b", null, bins[i] + " names")] });
     staleMark("mkAdvCard", u.sessionDate, "advancers");

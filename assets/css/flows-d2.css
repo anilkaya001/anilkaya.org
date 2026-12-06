@@ -365,6 +365,33 @@
   .flows-body[data-design="2"] .hm-stage .hm-hero-chips .hm-chip-g .ui-g { font-size: 16px; }
 }
 .flows-body[data-design="2"] .hm-stage > .hm-verdict { padding: 12px var(--d2-px); }
+.flows-body[data-design="2"] .hm-stage > [data-strip] .hm-all { margin-top: 2px; border-radius: var(--r-xs); }
+.flows-body[data-design="2"] .hm-news-more { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.flows-body[data-design="2"] .hm-news-more[hidden] { display: none; }
+.flows-body[data-design="2"] .hm-news-row { display: grid; gap: 2px; padding: 7px 0; border-top: 1px solid var(--sep); }
+.flows-body[data-design="2"] .hm-news-row > .hm-news-h { color: var(--label-1); font: 500 13px / 1.3 var(--font-text); }
+.flows-body[data-design="2"] .hm-news-row > .hm-news-m { overflow: hidden; color: var(--label-3); font: var(--t-footnote); white-space: nowrap; text-overflow: ellipsis; }
+@container hm (min-width: 2000px) and (min-height: 1100px) {
+  .flows-body[data-design="2"] .hm-stage { --top: max(480px, calc(var(--hm-h) * 0.4)); --up: calc((var(--top) - var(--strip) - 2 * var(--gap)) / 2); grid-template-rows: var(--up) var(--up) var(--strip) minmax(0, 2.9fr) minmax(0, 1fr) var(--strip) var(--strip); grid-template-areas: "hero hero hero hero hero neu neu net net net net net" "hero hero hero hero hero news news net net net net net" "hero hero hero hero hero news news net net net net net" "bull bull bull bear bear bear flag flag flag lead lead lead" "bull bull bull bear bear bear flag flag flag metl metl metl" "lean lean lean lean vol vol vol evt evt evt chg chg" "lean lean lean lean vol vol vol evt evt evt wtch wtch"; }
+  .flows-body[data-design="2"] .hm-stage:not([data-net]) { grid-template-areas: "hero hero hero hero hero neu neu flag flag flag flag flag" "hero hero hero hero hero news news flag flag flag flag flag" "hero hero hero hero hero news news flag flag flag flag flag" "bull bull bull bear bear bear wtch wtch wtch lead lead lead" "bull bull bull bear bear bear wtch wtch wtch metl metl metl" "lean lean lean lean vol vol vol evt evt evt chg chg" "lean lean lean lean vol vol vol evt evt evt chg chg"; }
+  .flows-body[data-design="2"] .hm-stage :is(#hmNews, #hmVol, #hmEvents) { --tp: initial; --tg: initial; }
+  .flows-body[data-design="2"] .hm-stage:not([data-net]) > #hmWatch { --tp: initial; --tg: initial; }
+  .flows-body[data-design="2"] .hm-stage > #hmMetals { --tp: 8px 14px; --tg: 4px; }
+  .flows-body[data-design="2"] .hm-stage #ccVol .ui-metrics { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .flows-body[data-design="2"] .hm-stage #ccVol .ui-metric-s { white-space: normal; }
+}
+@media (min-width: 2000px) and (min-height: 1100px) {
+  .flows-body[data-design="2"][data-flows-page="ticker"] .flows-main > * { max-width: none; }
+  .flows-body[data-design="2"] .ft-glance[data-glance="on"] { --ft-cards-h: clamp(176px, 20dvh, 300px); --ft-main-h: max(340px, calc(100dvh - 224px - var(--ft-cards-h))); }
+  .flows-body[data-design="2"] .ft-gmain[data-both] > .ft-gchart { display: grid; grid-template-columns: minmax(0, 1fr) minmax(860px, 0.92fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--sp-2) 20px; }
+  .flows-body[data-design="2"] .ft-gmain[data-both] .ft-gchart-h { grid-column: 1 / -1; }
+  .flows-body[data-design="2"] .ft-gmain[data-both] .ftsf-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .flows-body[data-design="2"] .ft-gmain[data-both] .ftsf-col-s { grid-column: 1 / -1; }
+}
+.flows-body[data-design="2"] .ftg-cb[data-tall] { flex: 1 0 68px; min-height: 0; }
+@media (min-width: 2000px) and (min-height: 1100px) {
+  .flows-body[data-design="2"] #mkP-tide { grid-template-rows: minmax(0, 3fr) minmax(0, 1fr); }
+}
 .flows-body[data-design="2"] .hm-stage > .hm-verdict > .hm-ask { right: var(--d2-px); bottom: 12px; }
 .flows-body[data-design="2"] .hm-pager { padding: 3px; border-radius: var(--r-sm); background: var(--fill-3); box-shadow: none; }
 .flows-body[data-design="2"] .hm-pager button { min-height: 40px; border-radius: 8px; font: 500 13px / 1 var(--font-text); }

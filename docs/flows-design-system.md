@@ -397,6 +397,48 @@ inside it must keep 4.5:1 over its own pixels. Ten planted wrong floats
 each fail, the Flow Lab dialog at full width and the sheet under the tab
 bar among them.
 
+### 2560 x 1440 is a first-class screen
+
+The owner's direction of 2026-12-06. A larger screen is spent in this order: more of what the page has first,
+larger marks second, margins last. Text does not grow, and a line stays under about 110 characters. The
+breakpoint is a stage of 2000 x 1100 px, so an open Ask dock or a short ultrawide falls back to the grid
+below it.
+
+What the three pages of this pass do with it:
+
+- **Home** takes a seven-row grid. The Neuron keeps the tile its words need and Headlines, a single headline
+  in a strip below that size, becomes a list beside the hero. The boards and the alerts draw up to sixteen
+  rows and the fitter shows the fourteen or so that fit. Leaders stands over Metals, which frees the lower
+  band for Volatility with its Rich and Cheap rows and for Reporting as full tiles.
+- **A name's page** drops its three caps (the 2112 px column, the 720 px chart panel, the 260 px cards). The
+  surface and terrain, a tab below that size, stand beside the price chart: two scenes over the smile and
+  gamma by strike. The six glance cards draw their charts at the card's own width and spare height, where a
+  184 x 66 px picture sat centred in a card twice as wide.
+- **Market**'s charts take the height their module has: the tide, the term structure, the advancers
+  histogram, the insiders bars and the seasonality grid stopped at the height they have on a laptop.
+
+What the other pages show at this size, and what each wastes, from every page rendered at 2560 x 1440:
+
+| Page | At 2560 x 1440 | Still to do |
+|---|---|---|
+| Boards | more than twice the rows, in thirteen columns stretched across the width | two columns of rows, so every cleared name is on the screen |
+| Watchlist | the same table; a short list leaves the pane empty | a pane as tall as its rows |
+| Moves | a larger field and more list rows; dots keep their pixel size | dot scale that follows the field |
+| Rotation | a larger plane with the paths in its middle third | a domain fitted to the drawn weeks |
+| Events | the week grid in a capped column, out of line with the chips above it, ending halfway down | an uncapped stage and day lists fitted by height |
+| Macro | modules stretched to the height with content in their top quarter | the sub-tabs' charts on the overview |
+| Positioning | the same bars, larger | two views side by side |
+| Political | the map and the filings list cut at their laptop counts | both fitted by area and height |
+| Flows 2, Now | nine panes; several lists stop at a fixed count | lists fitted by height |
+| Desk, Strategy, Ledger, Status | panes to the bottom of the screen with content in their upper half | views that are tabs below this size shown side by side |
+
+`tests/flows-wide-render.mjs` holds the three pages of this pass, thirteen screens with Market's tabs: one
+screen with no scroll and nothing cut; modules, each grown by the 8 px gutter, over nine tenths of the content
+area; no list cut by Show all, or showing fewer rows than its header counts, with room for another row; no
+list shorter than at 1440x820; no chart leaving more than 15% of its box empty, whether by a picture narrower
+than its box or by a module empty under it. Four planted wrong builds must fail: a centred 1440 px column,
+lists cut at the laptop row count, a card chart at its old pixel size, and a chart held at its old height.
+
 ### The winter scene
 
 `FLOWS_SNOW` in `wrangler.toml` `[vars]` (`on`; anything else is off, and

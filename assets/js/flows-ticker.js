@@ -841,7 +841,8 @@
   }
   const nnLoad = () => { UI.defer("nn-orb", { when: "idle" }).then(() => { if (window.FlowsUI.nnOrb) window.FlowsUI.nnOrb.scan(); }); };
   const GLANCE = { mount: null, ready: false, focus: null, read: null, claims: [], idx: null, pop: null, popBtn: null, sheet: null, expiry: null };
-  const SURF = { view: "price", api: null, load: null, tabs: null, seq: 0 };
+  const SURF = { view: "price", api: null, load: null, tabs: null, seq: 0, pair: false };
+  const ROOMY = document.body.dataset.design === "2" && typeof matchMedia === "function" ? matchMedia("(min-width: 2000px) and (min-height: 1100px)") : null;
   const RESPONSE = { api: null, load: null };
   const frameEl = $("ftGlance"), stripEl = $("ftStrip"), railEl = $("ftReadRail"), dockEl = $("ftDock"), diveEl = $("ftDive");
 
@@ -1157,7 +1158,7 @@
     const seq = ++SURF.seq;
     host.replaceChildren(UI.silent(ST("pending", "The surface and terrain load when this tab opens."), "Surface and terrain", 140));
     SURF.load = UI.defer("surface", { when: "visible", el: host, label: "The surface and terrain" }).then(() => {
-      if (seq !== SURF.seq || SURF.view !== "surface") { SURF.load = null; return; }
+      if (seq !== SURF.seq || (SURF.view !== "surface" && !SURF.pair)) { SURF.load = null; return; }
       const api = window.FlowsUI && window.FlowsUI.tickerSurface;
       if (!api) { SURF.load = null; return; }
       try { SURF.api = api.mount(host, surfaceInput()); } catch (e) { console.error("flows-ticker: surface mount failed", e); host.replaceChildren(UI.silent(ST("unavailable", "The surface could not be drawn."), "Surface and terrain", 140)); }
@@ -1189,18 +1190,23 @@
     if (view === "surface" && SURF.gated) view = "price";
     const main = $("ftGMain"), a = $("ftGlanceChart"), b = $("ftGSurf"), c = $("ftGResponse");
     if (!main || !a || !b || (view === "surface" && !$("ftSurface")) || (view === "response" && !c)) return;
+    const pair = Boolean(ROOMY && ROOMY.matches && view !== "response" && $("ftSurface") && SURF.gated === false);
+    if (pair) view = "price";
+    SURF.pair = pair;
     SURF.view = view;
     main.dataset.view = view;
+    main.toggleAttribute("data-both", pair);
+    if (SURF.tabs) { const tab = SURF.tabs.querySelector('[data-tab="surface"]'); if (tab) { tab.hidden = pair; SURF.tabs.hidden = pair && !c; } }
     const ttl = $("ftGChartT");
     if (ttl) ttl.textContent = CHART_TITLES[view] || CHART_TITLES.price;
     a.hidden = view !== "price";
-    b.hidden = view !== "surface";
+    b.hidden = view !== "surface" && !pair;
     if (c) c.hidden = view !== "response";
     const range = $("ftGRange"), reset = $("ftGReset");
     if (range) range.hidden = view !== "price";
-    if (reset) reset.hidden = view !== "surface";
+    if (reset) reset.hidden = view !== "surface" && !pair;
     railEl.hidden = !STATE.glance || view !== "price";
-    if (view === "surface") loadSurface();
+    if (view === "surface" || pair) loadSurface();
     else { dropSurface(); b.replaceChildren(); }
     if (view === "response") loadResponse();
     if (view === "price") fitClaims();
@@ -1237,6 +1243,7 @@
     const reset = $("ftGReset");
     if (reset && !reset.firstChild) { reset.hidden = true; reset.append(h("button", { class: "ft-gbtn", type: "button", onclick: () => { if (SURF.api) SURF.api.reset(); } }, "Reset view")); }
     if (linked) setView("response");
+    else if (ROOMY) { setView(SURF.view); if (!ROOMY.onchange) ROOMY.onchange = () => setView(SURF.view); }
   }
 
   const BEHIND = "body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs, #askDock";
@@ -1377,7 +1384,7 @@
     paintRange();
     paintTabs();
     dropSurface();
-    if (SURF.view === "surface") loadSurface();
+    if (SURF.view === "surface" || SURF.pair) loadSurface();
     if (SURF.view === "response") loadResponse();
     paintDock();
     mountGlance();

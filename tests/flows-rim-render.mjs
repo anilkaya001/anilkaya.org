@@ -571,7 +571,7 @@ try {
   }
 
   if (on("clear")) {
-    const where = [["the sign-in page", LOGIN, "/flows/login", SMALL], ["a board", BOARD, "/flows/long/", DESK], ["About", ABOUT, "/flows/about/", DESK], ["Home", HOME, "/flows/", DESK], ["Home on a phone", HOME, "/flows/", PHONE]];
+    const where = [["the sign-in page", LOGIN, "/flows/login", SMALL], ["a board", BOARD, "/flows/long/", DESK], ["About", ABOUT, "/flows/about/", DESK], ["Home", HOME, "/flows/", DESK], ["Home at 2560x1440", HOME, "/flows/", { width: 2560, height: 1440 }], ["Home on a phone", HOME, "/flows/", PHONE]];
     for (const [name, html, url, viewport] of where) {
       const world = await open(browser, dress(html()), url, { viewport });
       try {
