@@ -23,6 +23,7 @@ const REASONS = {
   glyph: "a coordinate of an icon path",
   sql: "a number in the Worker's SQL",
   age: "an age or a filing window in calendar days (the failures-to-deliver window, a stored part's maximum age), not a count of sessions",
+  bits: "a bit rotation of a seeded generator: a count of bits, not of sessions",
 };
 
 const ALLOWED = [
@@ -62,7 +63,8 @@ const ALLOWED = [
   ["shared/flows-pages.js", 1, "glyph"],
   ["shared/flows-pos-short.js", 2, "age"],
   ["shared/flows-quant-structures.js", 13, "dte"],
-  ["shared/flows-quant-world.js", 2, "month"],
+  ["shared/flows-quant-world.js", 1, "month"],
+  ["shared/flows-rng.js", 1, "bits"],
   ["shared/flows-reading.js", 5, "month"],
   ["shared/flows-record.js", 2, "record"],
   ["shared/flows-targets.js", 3, "record"],

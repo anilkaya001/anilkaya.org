@@ -94,6 +94,7 @@
       return { w, T, iv: Math.sqrt(w / T), d: out.sqMax > out.sqMin ? (Math.sqrt(T) - out.sqMin) / (out.sqMax - out.sqMin) : 0.5 };
     };
     const wFn = (r) => (k) => { try { return num(FQ.sliceTotalVariance(r.slice, k)); } catch (e) { return null; } };
+    out.slicesTo = (row) => out.fit.filter((r) => r.Tx <= row.Tx + 1e-12).map((r) => ({ T: r.Tx, F: r.F, w: wFn(r), q: r.q && typeof r.q === "object" ? r.q : null }));
     const canLocal = !!(FQ && typeof FQ.localVolBetween === "function");
     const dOf = (T) => (out.sqMax > out.sqMin ? (Math.sqrt(T) - out.sqMin) / (out.sqMax - out.sqMin) : 0.5);
     const lvOf = (res, T) => (res.lv === null ? { lv: null, why: res.why } : { lv: res.lv, iv: res.lv, why: null, d: dOf(T) });
@@ -607,6 +608,60 @@
       keyEl.replaceChildren(...bits);
     }
 
+    const touchMemo = new Map();
+    let cardNow = card;
+    const wallsOf = () => {
+      const L = GM.levels ? GM.levels(cardNow) : {};
+      return [["call_wall", "Call wall"], ["put_wall", "Put wall"]].filter(([k]) => L[k] && L[k].px > 0).map(([k, label]) => ({ id: k, label, B: L[k].px }));
+    };
+    const LQ = FQ && FQ.lsv && typeof FQ.lsv.lsvRunner === "function" ? FQ.lsv : null;
+    const canTouch = () => !!LQ;
+    function startTouch(row, levels) {
+      const run = LQ.lsvRunner({ slices: sm.slicesTo(row), S0: sm.S, T: row.Tx, levels, H: sm.hurst && sm.hurst.H !== null ? sm.hurst.H : null, seed: ticker + "|" + row.expiry + "|" + (cardNow.generatedAt || "") });
+      const e = { run, res: null, levels, pairs: LQ.LSV.PAIRS };
+      const tick = () => {
+        if (dead || touchMemo.get(row.expiry) !== e) return;
+        const t0 = nowMs();
+        while (nowMs() - t0 < 8 && !run.step(2));
+        if (!run.done) { setTimeout(tick, 0); return; }
+        e.res = run.result();
+        if (sel === row.expiry) paintSmile();
+      };
+      setTimeout(tick, 0);
+      return e;
+    }
+    const touchNote = h("p", { class: "ftsf-cap" }, "Touch chances: open an expiry with a fitted curve to simulate them.");
+    function noteTouch(row, r) {
+      if (!r || !r.ok) { touchNote.textContent = "Touch chances by " + F.day(row.expiry) + ": " + (r ? "withheld, " + (LQ.LSV_WHY[r.why] || r.why) : "not simulated") + "."; return; }
+      const m = r.model;
+      touchNote.textContent = "Touch chances by " + F.day(row.expiry) + ": the share of " + F.int(2 * r.pairs) + " simulated paths that reach each wall at any time before expiry, under a rough local-stochastic volatility model whose leverage is calibrated to this surface by the particle method (" + r.steps + " steps, a Brownian bridge between them). H " + F.px(m.H, 2) + (m.Hmeasured ? " as measured" : ", not measured, so one half") + "; vol of vol " + F.px(m.eta, 2) + (m.basis === "skew" ? ", half of what the observed skew needs" : ", the reference value") + "; correlation " + F.signed(m.rho, 2) + ". "
+        + r.touch.map((t) => (t.id === "call_wall" ? "Call wall " : "Put wall ") + F.px(t.B) + ": " + F.pct(t.lsv.p, 1) + " ± " + F.px(t.lsv.se * 100, 1) + " points, local volatility alone " + F.pct(t.lv.p, 1) + ", Black-Scholes at the wall's own implied volatility " + (t.bs === null ? DASH : F.pct(t.bs, 1))).join("; ")
+        + ". The paths reprice the smile within " + F.px(r.reprice.worst, 1) + " points, " + F.px(r.reprice.z, 1) + " of their own standard errors.";
+    }
+    function touchBlock(row) {
+      if (!canTouch()) return null;
+      const el = h("div", { class: "ftsf-touch" });
+      const levels = wallsOf();
+      const say = (t) => { el.append(h("p", { class: "ftsf-cap ftsf-touch-say" }, t)); return el; };
+      if (!levels.length) return say("Touch chances: this card names no call or put wall.");
+      if (!sm.fit.includes(row) || !(sm.S > 0)) return say("Touch chances: no fitted curve at this expiry.");
+      let e = touchMemo.get(row.expiry);
+      if (!e) { e = startTouch(row, levels); touchMemo.set(row.expiry, e); }
+      if (!e.res) { el.setAttribute("aria-busy", "true"); return say("Touch chances: simulating " + F.int(2 * e.pairs) + " paths."); }
+      const r = e.res;
+      noteTouch(row, r);
+      if (!r.ok) return say("Touch chances withheld: " + (LQ.LSV_WHY[r.why] || r.why) + ".");
+      const g = h("div", { class: "ftsf-touch-g", role: "table", "aria-label": "Chance of touching each wall before " + F.day(row.expiry) });
+      const cell = (t, cls, title) => h("span", { class: cls || null, role: "cell", title: title || null }, t);
+      g.append(h("div", { class: "ftsf-touch-h", role: "row" }, cell("Touch by " + F.day(row.expiry)), cell("Rough LSV", null, "Rough local-stochastic volatility, calibrated to this surface by particles"), cell("Local vol"), cell("Black-Scholes")));
+      for (const t of r.touch) {
+        const lab = (levels.find((l) => l.id === t.id) || {}).label || "Level";
+        g.append(h("div", { class: "ftsf-touch-r", role: "row", "data-id": t.id }, cell(lab + " " + F.px(t.B), "ftsf-touch-k"), cell(F.pct(t.lsv.p, 1), "ftsf-touch-v", "± " + F.px(t.lsv.se * 100, 1) + " points"), cell(F.pct(t.lv.p, 1)), cell(t.bs === null ? DASH : F.pct(t.bs, 1))));
+      }
+      el.append(g);
+      return el;
+    }
+
     function paintSmile() {
       const row = selRow();
       sCol.replaceChildren();
@@ -614,11 +669,15 @@
       if (row.F !== null) meta.push("F " + F.px(row.F));
       if (row.T !== null) meta.push("T " + row.T.toFixed(4) + " y");
       const body = h("div", { class: "ftsf-smile" });
-      sCol.append(h("h3", { id: "ftsfTs" }, "Smile ", h("span", { class: "ftsf-sub" }, meta.join(MID))), body);
+      const head = h("h3", { id: "ftsfTs" }, "Smile ", h("span", { class: "ftsf-sub" }, meta.join(MID)));
+      const tb = touchBlock(row);
+      sCol.append(head, body);
+      if (tb) sCol.append(tb);
       const W = Math.max(200, Math.floor(sCol.clientWidth || 320));
-      const room = Math.max(160, (sCol.clientHeight || 300) - 56);
+      const H = sCol.clientHeight || 300;
+      const room = tb ? Math.max(84, H - head.offsetHeight - tb.offsetHeight - 52) : Math.max(160, H - 56);
       const m = { xp: sm.xp, S: sm.S, y0: sm.K0, y1: sm.K1 };
-      body.append(GM.miniRail(m, row, W, { gh: clamp(Math.round(room * 0.36), 70, 150), sh: clamp(Math.round(room * 0.6), 110, 300), titles: false }));
+      body.append(GM.miniRail(m, row, W, { gh: clamp(Math.round(room * 0.36), tb ? 30 : 70, 150), sh: clamp(Math.round(room * 0.6), tb ? 50 : 110, 300), titles: false }));
     }
 
     const stages = [];
@@ -1177,7 +1236,7 @@
     const tabG = tm ? tableOf(ticker + (sm.xp.basis === "traded" ? " traded gamma" : " open-interest book gamma, dollars per 1% move ") + " by strike and expiry " + DEALER_CLAUSE, ["Strike"].concat(tm.rows.map((r) => F.day(r.expiry))),
       tm.strikes.map((K) => [F.px(K, K % 1 ? 1 : 0)].concat(tm.rows.map((r) => { const g = r.gamma[sm.xp.strikes.indexOf(K)]; return g === null ? DASH : GSIGN[Math.sign(g)] + gWord(sm.xp, Math.abs(g)); })))
         .concat([["Net, measured cells"].concat(tm.net.map((v) => (v === null ? DASH : GSIGN[Math.sign(v)] + gWord(sm.xp, Math.abs(v)))))])) : null;
-    dockEl.append(h("details", { class: "ftsf-tab" }, h("summary", null, "Read it as a table, and how it is drawn"), tabV, calNote, lvNote, hNote, tabG || h("p", { class: "ftsf-cap" }, "No gamma cells to list."),
+    dockEl.append(h("details", { class: "ftsf-tab" }, h("summary", null, "Read it as a table, and how it is drawn"), tabV, calNote, lvNote, hNote, touchNote, tabG || h("p", { class: "ftsf-cap" }, "No gamma cells to list."),
       h("p", { class: "ftsf-cap" }, "Fitted body: the engine's stored SVI parameters, read at strikes on the forward of each expiry; between two fitted expiries the surface interpolates total variance linearly in time at a fixed strike, and an expiry with no fit is a ring at its at-the-money level, never a curve. Faded rows interpolate across an expiry with no fit. Gamma is exposure at listed strikes, so it is columns, and a pair the feed did not return is a dashed outline, never zero. Nothing here is a forecast.")));
 
     paintChips();
@@ -1220,6 +1279,8 @@
         M.prev = sm;
         sm = next;
         tm = nt;
+        cardNow = nextCard;
+        touchMemo.clear();
         M.tw = M.reduced ? 1 : 0;
         M.twT0 = nowMs();
         if (M.reduced) M.prev = null;

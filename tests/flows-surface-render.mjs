@@ -1,3 +1,4 @@
+import { lsvTouch } from "../shared/flows-quant-lsv.js";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -923,6 +924,47 @@ const olsH = (pts) => {
   const ssr = xs.reduce((a, x, i) => a + (ys[i] - my - b * (x - mx)) ** 2, 0);
   return { H: b + 0.5, se: Math.sqrt(ssr / (n - 2) / sxx), n, tMin: Math.min(...pts.map((p) => p.T)), tMax: Math.max(...pts.map((p) => p.T)) };
 };
+async function chkWalls(page) {
+  await mountAt(page, "tw");
+  await rested(page, "tw");
+  await page.waitForFunction(() => { const el = document.querySelector("#h-tw .ftsf-touch"); return el && !el.hasAttribute("aria-busy"); }, null, { timeout: 60000 });
+  const f = await page.evaluate(() => {
+    const a = window.__apis.tw, sm = a.model.surface, ex = a.expiry(), row = sm.rows.find((r) => r.expiry === ex);
+    return {
+      ex, S: sm.S, H: sm.hurst && sm.hurst.H !== null ? sm.hurst.H : null,
+      fit: sm.fit.filter((r) => r.Tx <= row.Tx + 1e-12).map((r) => ({ expiry: r.expiry, T: r.Tx, F: r.F, q: r.q || null })),
+      head: [...document.querySelectorAll("#h-tw .ftsf-touch-h span")].map((c) => c.textContent),
+      rows: [...document.querySelectorAll("#h-tw .ftsf-touch-r")].map((r) => ({ id: r.dataset.id, cells: [...r.children].map((c) => c.textContent) })),
+      note: [...document.querySelectorAll("#h-tw .ftsf-tab .ftsf-cap")].map((p) => p.textContent).find((t) => t.startsWith("Touch chances")) || "",
+      clipped: [...document.querySelectorAll("#h-tw .ftsf-col-s *")].filter((e) => { const r = e.getBoundingClientRect(), c = e.closest(".ftsf-col-s").getBoundingClientRect(); return r.height > 0 && (r.bottom > c.bottom + 0.5 || r.right > c.right + 0.5); }).length,
+    };
+  });
+  const L = Object.fromEntries(CARD.panels.levels.levels.map((l) => [l.kind, l.px]));
+  ok(f.fit.length >= 1 && f.fit[f.fit.length - 1].expiry === f.ex, "the touch chances run to the selected expiry, which has a fitted curve");
+  const want = lsvTouch({ slices: f.fit.map((r) => ({ T: r.T, F: r.F, w: (k) => sviW(ENG[r.expiry].smile.params, k), q: r.q })), S0: f.S, T: f.fit[f.fit.length - 1].T, levels: [{ id: "call_wall", B: L.call_wall }, { id: "put_wall", B: L.put_wall }], H: f.H, seed: CARD.ticker + "|" + f.ex + "|" + (CARD.generatedAt || "") });
+  ok(want.ok === true, "the same paths run in Node on the card's own smiles pass their repricing gate (" + want.why + ")");
+  eq(f.head.join(" | "), "Touch by " + dayWord(f.ex) + " | Rough LSV | Local vol | Black-Scholes", "the block names its horizon and its three readings");
+  eq(f.rows.map((r) => r.id).join(" "), "call_wall put_wall", "the call wall first, then the put wall");
+  const pct = (t) => Number(t.replace("%", "")) / 100;
+  f.rows.forEach((r, i) => {
+    const w = want.touch[i], B = i ? L.put_wall : L.call_wall;
+    ok(r.cells[0].startsWith(i ? "Put wall " : "Call wall ") && Math.abs(Number(r.cells[0].replace(/[^0-9.]/g, "")) - B) < 0.006, `${r.id}: the wall's own price (${r.cells[0]} against ${B})`);
+    ok(Math.abs(pct(r.cells[1]) - w.lsv.p) < 0.0015, `${r.id}: the model's chance is the paths' share computed in Node (${r.cells[1]} against ${w.lsv.p})`);
+    ok(Math.abs(pct(r.cells[2]) - w.lv.p) < 0.0015, `${r.id}: local volatility alone is the same paths with no vol of vol (${r.cells[2]} against ${w.lv.p})`);
+    ok(Math.abs(pct(r.cells[3]) - w.bs) < 0.0006, `${r.id}: Black-Scholes at the wall's own implied volatility (${r.cells[3]} against ${w.bs})`);
+  });
+  ok(/^Touch chances by /.test(f.note) && /particle method/.test(f.note) && /Brownian bridge/.test(f.note) && /reprice the smile within/.test(f.note), "the table's notes say how the chances are computed and how well the paths reprice the smile");
+  ok(f.note.includes("vol of vol " + want.model.eta.toFixed(2)) && f.note.includes("H " + want.model.H.toFixed(2)), `the notes carry the model's H and vol of vol (${want.model.H}, ${want.model.eta})`);
+  eq(f.clipped, 0, "nothing in the smile column runs past its box");
+  await unmountAt(page, "tw");
+  const bare = JSON.parse(JSON.stringify(CARD));
+  bare.panels.levels.levels = bare.panels.levels.levels.filter((l) => l.kind !== "call_wall" && l.kind !== "put_wall");
+  await mountAt(page, "tn", { card: bare });
+  const say = await page.evaluate(() => (document.querySelector("#h-tn .ftsf-touch") || {}).textContent || "");
+  eq(say, "Touch chances: this card names no call or put wall.", "a card with no walls says so and runs no paths");
+  await unmountAt(page, "tn");
+}
+
 async function chkLocal(page) {
   await mountAt(page, "lv");
   await rested(page, "lv");
@@ -1152,6 +1194,7 @@ let REDUCED_FRAMES;
   await chkCensus(page);
   await chkHover(page);
   await chkLocal(page);
+  await chkWalls(page);
   await chkSettled(page, REDUCED_FRAMES);
   await chkCost(page);
   eq(page.__errors, [], "no page error across orbit, zoom, presets, auto-rotate, hover and tweens");
@@ -1274,6 +1317,10 @@ for (const [name, file, fn, kind] of MUTANTS) {
 
 
 const ORBIT_MUTANTS = [
+  ["the walls' labels swapped", "/assets/js/flows-ticker-surface.js", (s) => s.replace('[["call_wall", "Call wall"], ["put_wall", "Put wall"]]', '[["call_wall", "Put wall"], ["put_wall", "Call wall"]]'), "walls"],
+  ["the touch chances run to the first expiry, not the selected one", "/assets/js/flows-ticker-surface.js", (s) => s.replace("slices: sm.slicesTo(row), S0: sm.S, T: row.Tx,", "slices: sm.slicesTo(sm.fit[0]), S0: sm.S, T: sm.fit[0].Tx,"), "walls"],
+  ["the Black-Scholes column shows the model", "/assets/js/flows-ticker-surface.js", (s) => s.replace("cell(t.bs === null ? DASH : F.pct(t.bs, 1))", "cell(F.pct(t.lsv.p, 1))"), "walls"],
+  ["the spot taken as the first forward", "/assets/js/flows-ticker-surface.js", (s) => s.replace("slices: sm.slicesTo(row), S0: sm.S,", "slices: sm.slicesTo(row), S0: sm.fit[0].F,"), "walls"],
   ["a drag orbits without the yaw clamp", "/assets/js/flows-ticker-surface.js", (s) => s.replace("view.yaw = clamp(view.yaw + dy * DEG, -YAW_MAX, YAW_MAX);", "view.yaw = view.yaw + dy * DEG;"), "clamp"],
   ["inertia never decays", "/assets/js/flows-ticker-surface.js", (s) => s.replace("const k = Math.exp(-dt / 0.32);", "const k = 1;"), "inertia"],
   ["a data tween never reaches one", "/assets/js/flows-ticker-surface.js", (s) => s.replace("M.tw = p >= 1 || M.reduced ? 1 : Math.max(0, p);", "M.tw = Math.min(0.98, Math.max(0, p));"), "settled"],
@@ -1293,7 +1340,7 @@ const ORBIT_MUTANTS = [
   ["H printed half a unit low", "/assets/js/flows-ticker-surface.js", (s) => s.replace("F.px(hu.H, 2)", "F.px(hu.H - 0.5, 2)"), "local"],
   ["the table's local column read at the spot", "/assets/js/flows-ticker-surface.js", (s) => s.replace("l = fi >= 0 && r.F > 0 ? sm.localNode(fi, r.F) : null; return l && l.lv !== null ? pctOf(l.lv) : DASH;", "l = fi >= 0 && r.F > 0 ? sm.localNode(fi, sm.S) : null; return l && l.lv !== null ? pctOf(l.lv) : DASH;"), "local"],
 ];
-const ORBIT_CHECK = { local: chkLocal, clamp: chkClamp, inertia: chkInertia, settled: (p) => chkSettled(p, null), hover: chkHover, reduced: chkReduced, auto: chkAuto, zoom: chkZoom, presets: chkPresets, keys: chkKeys, census: chkCensus, touch: chkTouch };
+const ORBIT_CHECK = { walls: chkWalls, local: chkLocal, clamp: chkClamp, inertia: chkInertia, settled: (p) => chkSettled(p, null), hover: chkHover, reduced: chkReduced, auto: chkAuto, zoom: chkZoom, presets: chkPresets, keys: chkKeys, census: chkCensus, touch: chkTouch };
 for (const [name, file, fn, kind] of ORBIT_MUTANTS) {
   const src = fs.readFileSync(path.join(ROOT, file.slice(1)), "utf8");
   ok(fn(src) !== src, `mutant "${name}" changes the file`);
