@@ -44,7 +44,7 @@ function answer(u) {
 const browser = await launch();
 
 const QUIET_MS = 1800, SETTLE_CAP_MS = 12000;
-async function open({ html, url, hold = {}, hang = [], patch = null, clock = false, settleMs = 0 }) {
+async function open({ html, url, hold = {}, hang = [], patch = null, clock = false, settleMs = 0, init = null, origin = ORIGIN }) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
   const page = await context.newPage();
   const log = [], errors = [], failed = [];
@@ -76,8 +76,9 @@ async function open({ html, url, hold = {}, hang = [], patch = null, clock = fal
     if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
     return route.fulfill({ status: 404, body: "" });
   });
+  if (init) await page.addInitScript(init);
   if (clock) await page.clock.install({ time: NOW });
-  await page.goto(ORIGIN + url, { waitUntil: "load" });
+  await page.goto(origin + url, { waitUntil: "load" });
   if (!clock && settleMs) await page.waitForTimeout(settleMs);
   if (!clock && !settleMs) {
     for (let quiet = 0, seen = -1, spent = 0; quiet < QUIET_MS && spent < SETTLE_CAP_MS; spent += 150) {
@@ -148,13 +149,14 @@ async function judgeLate(opts = {}) {
 async function judgeNames(opts = {}) {
   const out = [];
   const html = KINDS.ticker.html();
-  for (const [query, want] of [["?t=aapl", "AAPL"], ["?t=%20AAPL%20", "AAPL"], ["", null], ["?t=", null], ["?t=%3Cscript%3E", null], ["?t=TOOLONGTICKER", null], ["?t=1ABC", null]]) {
+  for (const [query, want] of [["?t=aapl", "AAPL"], ["?t=%20AAPL%20", "AAPL"], ["?t=brk.b", "BRK.B"], ["", null], ["?t=", null], ["?t=%3Cscript%3E", null], ["?t=TOOLONGTICKER", null], ["?t=1ABC", null], ["?t=SYN001", null], ["?t=GONE1", null]]) {
     const m = await open({ html, url: "/flows/ticker/" + query, hold: { [KERNEL]: 350 }, patch: opts.patch || null, settleMs: 1200 });
     const kernelAt = (m.log.find((e) => e.kind === "served" && e.path === KERNEL) || { at: -1 }).at;
     const early = m.log.filter((e) => e.kind === "asked" && e.at < kernelAt && e.path.startsWith("/api/flows/")).map((e) => e.path).sort();
     const expect = want ? FIRST.ticker.map((u) => u.replace("{t}", want)).sort() : [];
     if (JSON.stringify(early) !== JSON.stringify(expect)) out.push("ticker" + (query || " with no name") + ": early reads " + JSON.stringify(early) + ", wanted " + JSON.stringify(expect));
     if (m.log.some((e) => e.kind === "asked" && /%7Bt%7D|\{t\}|[?&]t=(&|$)/.test(e.path))) out.push("ticker" + query + ": a read left with no name in it");
+    if (want === null && /SYN001|GONE1/.test(query) && !m.log.some((e) => e.kind === "asked" && e.at > kernelAt && /[?&]t=(SYN001|GONE1)/.test(e.path))) out.push("ticker" + query + ": on a test host the page itself still reads a fixture name, after its kernel");
     await m.context.close();
   }
   return out;
@@ -199,6 +201,41 @@ async function judgeRig(opts = {}) {
   return out;
 }
 
+const OLD_WIRE = () => {
+  const own = performance.getEntriesByType.bind(performance);
+  performance.getEntriesByType = (type) => (type === "navigation" ? [{ nextHopProtocol: "http/1.1" }] : own(type));
+};
+async function judgeOldWire(opts = {}) {
+  const out = [];
+  for (const [name, how] of [["home", { init: OLD_WIRE }], ["ticker", { init: OLD_WIRE }], ["long", { origin: "http://example.test" }]]) {
+    const k = KINDS[name];
+    const m = await open({ html: k.html(), url: k.url, hold: { [KERNEL]: 350 }, patch: opts.patch || null, ...how });
+    const kernelAt = (m.log.find((e) => e.kind === "served" && e.path === KERNEL) || { at: -1 }).at;
+    const early = m.log.filter((e) => e.kind === "asked" && e.at < kernelAt && e.path.startsWith("/api/flows/"));
+    if (early.length) out.push(name + (how.origin ? " over plain http" : " with the navigation reporting HTTP/1.1") + ": on a connection that carries six requests at a time, " + early.length + " read(s) left before the page's own scripts");
+    if (JSON.stringify(m.flows()) !== JSON.stringify(CONTROL[name])) out.push(name + ": on the old wire the page does not read what it read before");
+    await m.context.close();
+  }
+  return out;
+}
+
+async function judgeGiveUp(opts = {}) {
+  const out = [];
+  const m = await open({ html: RIG, url: "/flows/rig/", hang: ["/api/flows/b", "/api/flows/c", "/api/flows/d"], clock: true, patch: opts.patch || null });
+  const before = await m.left();
+  if (!before || before.length !== 4) out.push("the rig holds its four reads before anyone asks: " + JSON.stringify(before));
+  await m.page.clock.runFor(7900);
+  if (((await m.left()) || []).length !== 4) out.push("a read nobody has taken is still held just under eight seconds in");
+  await m.page.clock.runFor(200);
+  await m.page.waitForTimeout(200);
+  const after = await m.left();
+  if (!after || after.length) out.push("A READ NOBODY TOOK IS GIVEN UP AFTER EIGHT SECONDS, so it cannot hold a connection the page needs: still held " + JSON.stringify(after));
+  const cut = ["/api/flows/b", "/api/flows/c", "/api/flows/d"].filter((u) => !m.failed.includes(u));
+  if (cut.length) out.push("and its request is cancelled on the wire: not cancelled " + cut.join(" "));
+  await m.context.close();
+  return out;
+}
+
 async function judgeStall(opts = {}) {
   const out = [];
   const k = KINDS.long;
@@ -216,6 +253,8 @@ eq(await judgeLate(), [], "an early script that runs after the kernel starts not
 eq(await judgeNames(), [], "the ticker's reads carry the page's own name, and none leaves without one");
 eq(await judgeRig(), [], "an early read is taken once, obeys the caller's signal and the deadline, and leaves other requests alone");
 eq(await judgeStall(), [], "a stalled early read ends at the page's deadline");
+eq(await judgeOldWire(), [], "on HTTP/1.1, known from the navigation or from a plain http address, no read leaves early, and the page reads as it did");
+eq(await judgeGiveUp(), [], "a read nobody takes is given up after eight seconds");
 
 for (const [key, list] of Object.entries(FIRST)) {
   ok(Object.isFrozen(FIRST) && list.length > 0 && list.every((u) => /^\/api\/flows\/[a-z0-9\-]+(\?[A-Za-z0-9=,:{}_\-]+)?$/.test(u)), key + ": each read is a Flows route with no character an attribute would need escaped: " + list.join(" "));
@@ -228,7 +267,8 @@ for (const name of ["eventsPage", "politicalPage", "aboutPage", "loginPage", "st
 {
   const src = fs.readFileSync(path.join(ROOT, EARLY.slice(1)), "utf8");
   ok(/^\(\(\) => \{\n  "use strict";/.test(src) && !/window\.[A-Za-z_$]+\s*=|globalThis\.|localStorage|sessionStorage|innerHTML/.test(src), "the early script is a strict closure that adds no global, stores nothing and writes no markup");
-  ok(Buffer.byteLength(src) <= 1100, "and stays under 1,100 bytes (" + Buffer.byteLength(src) + ")");
+  ok(Buffer.byteLength(src) <= 1300, "and stays under 1,300 bytes (" + Buffer.byteLength(src) + ")");
+  ok(!/SY\[A-Z\]|GONE/.test(src), "it carries no copy of the fixture rule: a name with a digit is simply not read early");
 }
 
 const UI = KERNEL, EJ = EARLY;
@@ -239,8 +279,13 @@ const PLANTS = [
   ["a stalled early read outlives the page's deadline", judgeStall, { patch: { [UI]: [["    const ctl = early ? early.c : new AbortController();", "    const ctl = new AbortController();"]] } }],
   ["a caller's signal is not passed to the early read", judgeRig, { patch: { [UI]: [["      else if (o.signal) o.signal.addEventListener(\"abort\", () => early.c.abort(o.signal.reason), { once: true });\n", ""]] } }],
   ["a POST takes the early read", judgeRig, { patch: { [UI]: [["    if (method !== \"GET\" || typeof input !== \"string\") return null;\n", "    if (typeof input !== \"string\") return null;\n"]] } }],
-  ["the early script starts after the kernel is up", judgeLate, { patch: { [EJ]: [["  if (!me || window.FlowsUI || typeof fetch", "  if (!me || typeof fetch"]] } }],
-  ["a name is not checked before it is put in a read", judgeNames, { patch: { [EJ]: [["  if (!/^[A-Z][A-Z0-9.\\-]{0,9}$/.test(name || \"\")) name = null;\n", ""]] } }],
+  ["the early script starts after the kernel is up", judgeLate, { patch: { [EJ]: [["  if (!me || window.FlowsUI || location.protocol", "  if (!me || location.protocol"]] } }],
+  ["a name is not checked before it is put in a read", judgeNames, { patch: { [EJ]: [["  if (!/^[A-Z][A-Z.\\-]{0,9}$/.test(name || \"\")) name = null;\n", ""]] } }],
+  ["a name with a digit, which only a fixture carries, is read early", judgeNames, { patch: { [EJ]: [["/^[A-Z][A-Z.\\-]{0,9}$/", "/^[A-Z][A-Z0-9.\\-]{0,9}$/"]] } }],
+  ["reads leave early from a plain http address, which no browser serves over one shared connection", judgeOldWire, { patch: { [EJ]: [["window.FlowsUI || location.protocol !== \"https:\" || typeof fetch", "window.FlowsUI || typeof fetch"]] } }],
+  ["reads leave early on HTTP/1.1", judgeOldWire, { patch: { [EJ]: [["  if (nav && /^http\\/1/.test(nav.nextHopProtocol || \"\")) return;\n", ""]] } }],
+  ["a read nobody takes is held for ever", judgeGiveUp, { patch: { [EJ]: [["  setTimeout(() => { for (const e of held.values()) e.c.abort(); held.clear(); }, 8000);\n", ""]] } }],
+  ["a read nobody takes is given up but left on the wire", judgeGiveUp, { patch: { [EJ]: [["for (const e of held.values()) e.c.abort(); held.clear();", "held.clear();"]] } }],
   ["a read with a name leaves when the page has none", judgeNames, { patch: { [EJ]: [["    if (!raw || (raw.indexOf(\"{t}\") >= 0 && !name)) continue;", "    if (!raw) continue;"]] } }],
   ["the name is not upper-cased as the page upper-cases it", judgeNames, { patch: { [EJ]: [[".trim().toUpperCase(); } catch { name = null; }", ".trim(); } catch { name = null; }"]] } }],
   ["a repeated address is fetched twice", judgeRig, { patch: { [EJ]: [["    if (held.has(url)) continue;\n", ""]] } }],
