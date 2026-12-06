@@ -140,7 +140,7 @@ try {
   ok(/<i hidden data-defer="fin" data-src="\/assets\/js\/flows-ticker-fin\.js\?v=\d+" data-css="\/assets\/css\/flows-ticker-fin\.css\?v=\d+" id="ftFin"><\/i>/.test(on), "under the design switch the ticker page declares the financials group with its own sheet");
   ok(!off.includes("flows-ticker-fin") && !off.includes("ftFin"), "and with the switch off the page names neither the group nor its files");
   const client = fs.readFileSync(path.join(ROOT, "assets/js/flows-ticker.js"), "utf8");
-  ok(client.includes('.concat(document.getElementById("ftFin") ? [["m-fin", "Financials"]] : [])') && /if \(!UI\.defer \|\| !\$\("ftFin"\)\) return;\s+const host = FIN\.host/.test(client), "the dock lists Financials, and the module is built, only on a page that declares the group");
+  ok(client.includes('.concat(document.getElementById("ftFin") ? [["m-fin", "Financials"]] : [])') && /if \(isIndex\(card\) \|\| !UI\.defer \|\| !\$\("ftFin"\)\) return;\s+const host = FIN\.host/.test(client) && client.includes('"m-fin": "Not for index funds and funds: they file no company statements."'), "the dock lists Financials, and the module is built, only on a page that declares the group");
 
   const world = await open(browser);
   const { page } = world;
@@ -202,6 +202,14 @@ try {
   "a part that was left out, failed, came back empty or was never read is a dash with that reason, each in its own block");
   eq([s.states.id, s.states.val, s.mcap, s.target, s.gap, s.rangeSub], ["ok", "ok", "$12.5B", "$132.00", "No last price is held.", "No last price is held."], "while the parts that are held still draw, and a figure that needs the last price says it has none");
   ok(!/\$0|NaN|undefined|null/.test(s.text), "and no absent figure is printed as a zero");
+  await mount(page, { ticker: "SYX101", cardX: cardX(Object.fromEntries(["info", "profile", "financials", "breakdown", "estimates", "analysts", "ownership"].map((k) => [k, shed]))), spot: 110, now: NOW });
+  const g = await read(page);
+  eq([g.states, g.none], [{ all: "none" }, { all: "—Left out of tonight's record to keep it within its size." }], "a name whose every part was left out says so once, in one block across the module, and not once a block");
+  eq(await page.evaluate(() => { const b = document.querySelector("#host .fin-all"), f = document.querySelector("#host .fin"); return Math.round(b.getBoundingClientRect().width) >= Math.round(f.getBoundingClientRect().width); }), true, "and that block is as wide as the module");
+  await mount(page, { ticker: "SYX101", cardX: cardX({ profile: shed }), spot: 110, now: NOW });
+  const v = await read(page);
+  eq([v.states.val, v.mcap, v.pe, v.peg, v.target, v.gap, v.rangeSub, await page.evaluate(() => [...document.querySelectorAll('#host [data-b="val"] .fin-na')].map((n) => n.textContent.replace(/\s+/g, " ").trim()))],
+    ["ok", "$12.4B", "—", "—", "—", null, null, ["—Left out of tonight's record to keep it within its size."]], "figures of one block that are absent for one reason carry that reason once, under the block, while the held ones still print");
   eq(world.errors, [], "no page error");
   await world.close();
 

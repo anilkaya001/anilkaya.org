@@ -195,7 +195,9 @@
     };
 
     const read = READ.map(([k, label]) => { const p = part(dx, k); return p.at === null ? null : label + " " + F.day(F.trtDay(p.at)); }).filter(Boolean);
-    return { state: "ok", ticker: raw.ticker || null, cur, id, val, q, balance, flow, seg, eps, analysts, holders, read };
+    const gone = [id.why, val.range.why, q.why, balance.why, flow.why, seg.why, eps.why, analysts.why, holders.why].concat(val.cells.map((c) => (c.v === null ? c.why : null)));
+    if (gone.every((w) => w && w === gone[0])) return { state: "ok", all: gone[0], read };
+    return { state: "ok", all: null, ticker: raw.ticker || null, cur, id, val, q, balance, flow, seg, eps, analysts, holders, read };
   }
 
   const moneyOf = (cur) => (v, signed) => (v === null ? DASH : cur === "USD" ? F.money(v, !!signed) : F.num(v, !!signed) + (cur ? " " + cur : ""));
@@ -269,16 +271,19 @@
 
   function valuation(m) {
     const r = m.val.range;
+    const gone = m.val.cells.filter((c) => c.v === null).map((c) => c.why).concat(r.why ? [r.why] : []);
+    if (gone.length === m.val.cells.length + 1 && gone.every((w) => w === gone[0])) return block("val", "Valuation", null, gone[0], null);
+    const shared = gone.find((w, i) => gone.indexOf(w) !== i) || null;
     const cell = (c) => h("div", { class: "fin-k", "data-k": c.k }, h("span", { class: "fin-kl" }, c.label),
       h("span", { class: "fin-kv" }, c.v === null ? DASH : c.v),
-      c.v === null ? h("span", { class: "fin-ks" }, cap(c.why)) : c.gap !== undefined && c.gap !== null ? delta(c.gap, "vs last") : c.sub ? h("span", { class: "fin-ks" }, cap(c.sub)) : null);
+      c.v === null ? (c.why === shared ? null : h("span", { class: "fin-ks" }, cap(c.why))) : c.gap !== undefined && c.gap !== null ? delta(c.gap, "vs last") : c.sub ? h("span", { class: "fin-ks" }, cap(c.sub)) : null);
     const range = h("div", { class: "fin-k fin-range", "data-k": "range" }, h("span", { class: "fin-kl" }, "52-week range"),
       r.why ? h("span", { class: "fin-kv" }, DASH) : h("div", { class: "fin-rg", role: "img", "aria-label": "52-week range from $" + F.px(r.lo, 2) + " to $" + F.px(r.hi, 2) + (r.last === null ? "" : ", last $" + F.px(r.last, 2)) },
         h("span", { class: "fin-rgn" }, "$" + F.px(r.lo, 2)),
         h("span", { class: "fin-rgt" }, r.pos === null ? null : h("i", { class: "fin-rgm", "data-out": r.out || null, style: { "--at": r2(r.pos * 100) + "%" } })),
         h("span", { class: "fin-rgn" }, "$" + F.px(r.hi, 2))),
-      r.why ? h("span", { class: "fin-ks" }, cap(r.why)) : h("span", { class: "fin-ks" }, r.last === null ? cap(WHY.price) : "Last $" + F.px(r.last, 2) + (r.out ? ", " + r.out + " the stored range" : "")));
-    return h("section", { class: "fin-b fin-val", "data-b": "val" }, h("header", { class: "fin-h" }, h("h3", null, "Valuation")), h("div", { class: "fin-ks-row" }, m.val.cells.map(cell), range));
+      r.why ? (r.why === shared ? null : h("span", { class: "fin-ks" }, cap(r.why))) : h("span", { class: "fin-ks" }, r.last === null ? cap(WHY.price) : "Last $" + F.px(r.last, 2) + (r.out ? ", " + r.out + " the stored range" : "")));
+    return h("section", { class: "fin-b fin-val", "data-b": "val" }, h("header", { class: "fin-h" }, h("h3", null, "Valuation")), h("div", { class: "fin-ks-row" }, m.val.cells.map(cell), range), shared ? none(shared) : null);
   }
 
   function quarters(m) {
@@ -387,6 +392,7 @@
     host.classList.add("fin-host");
     host.dataset.state = m.state;
     if (m.state !== "ok") { host.replaceChildren(UI.silent({ state: m.state, reason: m.line }, "Financials", 140)); return m; }
+    if (m.all) { host.replaceChildren(h("div", { class: "fin" }, h("section", { class: "fin-b fin-all", "data-b": "all", "data-state": "none" }, none(m.all)))); return m; }
     host.replaceChildren(h("div", { class: "fin" }, identity(m, m.ticker), valuation(m), quarters(m), balance(m), cashflow(m), segments(m), earnings(m), analystsBlock(m), holdersBlock(m)));
     return m;
   }

@@ -1364,7 +1364,7 @@
     if (on) on.focus({ preventScroll: true });
   }
 
-  const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-tape": "Not on this card: no prints read." };
+  const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
 
   function paintDock() {
     if (!dockEl) return;
@@ -3030,9 +3030,9 @@
   const FIN = { host: null };
 
   function buildFinancials(card) {
-    if (!UI.defer || !$("ftFin")) return;
+    if (isIndex(card) || !UI.defer || !$("ftFin")) return;
     const host = FIN.host || (FIN.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The financials load when this module comes into view."), "Financials", 140)));
-    const raw = { ticker: card.ticker, cardX: STATE.cardX, spot: spotOf(card), fund: isIndex(card) };
+    const raw = { ticker: card.ticker, cardX: STATE.cardX, spot: spotOf(card) };
     mod({ id: "m-fin", title: "Financials", span: [12, 12], st: OK, body: [host], index: 6,
       info: () => { const f = window.FlowsUI.financials; return f ? f.info(raw) : { title: "Financials", lead: "The financials load when this module comes into view." }; } });
     UI.defer("fin", { when: "visible", el: host, label: "The financials" }).then(() => { const f = window.FlowsUI.financials; if (f) f.mount(host, raw); });
