@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.18.0 · 2026-12-06 · feature · A volatility map on every name's page: implied volatility by strike and expiry, with levels, dealer gamma and the year's range
 ## 2.17.1 · 2026-12-06 · performance · The Price response tab loads its stylesheet, so its lines, labels and layout draw as designed
 ## 2.17.0 · 2026-12-06 · feature · The daily tide: a year of sessions kept beside the Nasdaq-100, and how often the two move the same way
 ## 2.16.0 · 2026-12-06 · feature · Names and logos for every asset: read once a week, stored by the site, and shown in the head of every asset's page

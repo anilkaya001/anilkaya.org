@@ -159,6 +159,14 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | A page test for a deferred module renders the real page and reads computed style, not markup. | The defect passed every suite because none drew the tab: the markup was right and only the sheet was missing. The new suite reads the stroke, fill and font the browser computed, and its first planted build is the build that shipped. |
 | A session the feed answered three times without a usable day is given up; a read that failed is asked again every night. | An answer is evidence that the day is not there; a failure is not. Asking for all (`--all`) starts again. |
 | When tonight's index read fails or covers fewer days, the stored closes stand. | A ledger must not lose a year of closes to one bad night. The symbol stays the stored one, so the series is still one index. |
+| The volatility map is a module of a name's page, built from the card and the companion the page already holds. | The owner asked for it for every asset. Every name with fitted expiries has the inputs stored every night, so a module costs no request, no feed call and no payload, where a page of its own would have needed a route and a read. |
+| Across is the strike in each expiry's own standard deviations (at-the-money volatility times the square root of time), 21 cells from -2.5 to +2.5; the Price axis draws the same cells at their log price. | A grid in strike is mostly empty at the near expiries and too coarse at the far ones. In standard deviations every expiry fills its row and the rows compare; on a price axis the same cells make the cone a reader expects. The control names both. |
+| A cell is coloured only where its strike lies inside the expiry's quoted range; a one-level expiry colours its at-the-money cell alone, and an expiry the gate withholds draws none and says why. | The fitted curve is defined past its quotes, and a map that coloured those cells would show a volatility nothing quoted. The gate is the one rule for whether a curve is believed (release 2.11.0), so the map reads its verdict and judges no fit itself. |
+| Dealer gamma is summed into the cell it falls in and the 36 largest cells are drawn as dots, area by gamma, on the feed's convention. | The feed's grid is by strike and the map's by standard deviation, so several strikes share a cell; a sum keeps a total a reader can check against the Gamma module. Area, not radius, so a cell with four times the gamma does not carry sixteen times the ink. |
+| The page carries its own copy of the map's model, and a test holds it equal to the leaf on every card of the dry run and on 400 shaken worlds. | `assets/js` imports nothing. The leaf is the oracle the suite works by hand, the copy is what the browser runs, and equality on real-shaped cards is what makes the worked answers apply to the page. |
+| A row's state word is placed by the layout where nothing stands: inside the band's left, else outside it, else the right, clear of the row's gamma dots, the level lines, the spot line and its own marks; it is drawn above them with a halo. | On the stored AAPL card the word stood under a gamma dot. The placement is a pure function of the layout, so the suite holds each case and plants the build that ignores each obstacle; the halo keeps the last resort legible when every place is taken. |
+| Escape clears the map's selected cell before it closes the page's sheet. | The sheet closes on Escape in the capture phase, ahead of anything inside it. A module that holds a selection marks itself `data-esc="first"` and the sheet's handler stands down once, so a keyboard reader does not lose the sheet by clearing a cell. |
+| The ticker page's surface-text line moves from 1,054 to 1,058 words. | The module's two-word name is printed in the dock and in the section index. Its method is behind the information button, where the line wants it. |
 
 ## 4. Open limits
 
@@ -213,7 +221,11 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - The dry run's ledger is a synthetic series built to move with its synthetic index; its 90% is a property of the fixture.
 - No page draws the ledger yet, and today's bar while the market is open is not in it.
 - The Price response tab on a name's page (owner only, release 2.1.0) drew without its stylesheet until release 2.17.1. The fix is proved on the real page in Chromium with a synthetic recording; no real recording is stored anywhere, so the tab has not been seen with one, and a screenshot of it shows invented figures and says so.
-- The NVDA volatility map the owner asked for on 2026-11-22 was lost in the restart of 2026-11-23 and is not rebuilt. The Surface and terrain tab and the Price response tab are not it.
+- The volatility map (release 2.18.0) shows one session. The change from the previous session needs yesterday's fitted expiries, which nothing stores; scenario pricing and export are not built.
+- The map shows what the nightly fitted and no more. On the cards of 2026-12-04 many near expiries are stored as one level (eight of SPY's ten, six of AAPL's ten), because the quotes are read after the close; the map says One level on those rows. Whether the pre-close quotes (release 2.12.0, in shadow) turn them into curves is Monday's comparison.
+- An index fund's card holds its ten nearest expiries, which are dailies, so its map spans two weeks. A spread of expiries (the monthlies kept) is a change to what the nightly fits.
+- The map was viewed on production data for NVDA, SPY, QQQ, GLD, AAPL, TSLA, AMD, KO and PLTR, from a local replica of their stored cards; every other name is covered by the dry run's cards and the worked card.
+- A row's history band and percentile need the companion's term history at that expiry; a name with fewer than twenty stored days at an expiry shows the band and no percentile, and a name with no companion shows a dash with its reason.
 
 ### Site speed, release 2.11.1 against release 2.11.0
 
@@ -260,6 +272,8 @@ The headlines: `node run.mjs --only flows-news,flows-home-news-render,flows-payl
 Names and logos: `node scripts/flows-identity.mjs --dry-run` from the root, and `node run.mjs --only flows-identity,server-identity,flows-asset-render --timeout-scale=3` from `tests/`.
 
 The daily tide: `node scripts/flows-tide-daily.mjs --dry-run` from the root, and `node run.mjs --only flows-tide-daily,pipeline,server-router,route-matrix,flows-reads --timeout-scale=3` from `tests/`. The reference is regenerated with `python3 tests/gen-tide-fixtures.py` in an environment that has numpy and scipy.
+
+The volatility map: `node run.mjs --only flows-volmap,flows-volmap-render,flows-ticker,flows-weight` from `tests/` (`VOLMAP_SHOW=1` prints the rule that catches each planted build).
 
 The Price response tab: `node run.mjs --only flows-response-render` from `tests/` (`RESP_SHOW=1` prints the rule that catches each planted build), and `node scripts/build-flows-research-bundle.mjs --check` from the root.
 
