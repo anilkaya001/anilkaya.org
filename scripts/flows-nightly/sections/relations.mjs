@@ -1,19 +1,10 @@
 import { num } from "../../../shared/flows-features.js";
-import { runRelations } from "../../flows-legs/relations.mjs";
+import { cardBars, runRelations } from "../../flows-legs/relations.mjs";
 import { DRY_RUN } from "../flags.mjs";
 import { CALL_COST, DEADLINE_MS } from "../vendor-params.mjs";
 import { poolWidth, runPooled, stats } from "../vendor.mjs";
 import { ARCHIVE_DATE_RE, publish, publishedStore } from "../store.mjs";
 import { barsInHand } from "../rank.mjs";
-
-function cardBars(card) {
-  const context = card && card.panels && card.panels.context;
-  const list = context && Array.isArray(context.candles) ? context.candles : null;
-  if (!list) return null;
-  const bars = [];
-  for (const k of list) if (Array.isArray(k) && k[0]) bars.push({ d: String(k[0]), c: num(k[4], null) });
-  return { bars, breaks: (Array.isArray(context.breaks) ? context.breaks : []).map((b) => b && b.date).filter(Boolean) };
-}
 
 export async function runRelationsStage(ctx) {
   const { stages, sessionDate, generatedAt, universe, byCard, dailyBars, closeBars } = ctx;

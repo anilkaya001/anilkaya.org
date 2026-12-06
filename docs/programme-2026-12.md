@@ -109,6 +109,9 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | The ring draws the selected group's eighteen most central names, twelve in a small box. | More names than that and no label can be read; the list beside it carries every member. |
 | The Moves with block on a name's page is repainted alone when its read lands. | The read is separate from the universe read the ladder waits for. Rebuilding the whole module would move a keyboard reader's focus and close an open information popover. |
 | A screenshot check that failed once on a stale frame re-measures before it fails. | `flows-kit` compared one pair of screenshots of a 7 px glyph and failed on the main run of release 2.9.1 at a commit where it passes six of six locally and passed on the re-run. It now takes up to eight pairs; a glyph that paints nothing still fails all eight. |
+| The first `relations` payload is rebuilt from the stored cards by a dispatch-only workflow, not by republishing the session. | A republish on a weekend re-reads every feed for a closed session, the undated ones included, and deletes the session's dated boards before it rewrites them; the stored cards already hold every close the payload needs. The rebuild reads the store, writes one key, and holds no feed key. |
+| A rebuild refuses when the stored universe and the run record name different sessions, when any card read fails, and when the result is thin. | Each of the three would replace a sound stored row with one built from part of the data. A refusal writes nothing. |
+| The rebuild queues in its own concurrency group. | In the nightly's group a pending rebuild would displace a pending backup firing of the nightly, the one that ranks the session when the primary was dropped. |
 
 ## 4. Open limits
 
@@ -139,7 +142,7 @@ cd tests
 node --disable-warning=ExperimentalWarning ff-c-eval.mjs
 node --disable-warning=ExperimentalWarning ff-c-legs.mjs
 node --disable-warning=ExperimentalWarning ff-b-archive.mjs
-node run.mjs --only flows-relations,flows-relations-render,flows-relations-daily-render,flows-movelab-render,server-router,flows-reads --timeout-scale=3
+node run.mjs --only flows-rebuild,flows-relations,flows-relations-render,flows-relations-daily-render,flows-movelab-render,server-router,flows-reads --timeout-scale=3
 node run.mjs --only ff-a-stats,ff-a-grammar,ff-a-engine,ff-c-chain,ff-b-budget,ff-b-routes,ff-b-store,ff-b-mutants-routes,ff-contract,server-ff,flows-d1-budget,flows-positioning,pipeline --timeout-scale=3
 ```
 

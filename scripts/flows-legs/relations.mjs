@@ -1,8 +1,31 @@
+import { num } from "../../shared/flows-features.js";
 import { RELATIONS, buildRelations, relationsBytes } from "../../shared/flows-relations.js";
 
 export const RELATIONS_READS = 60;
 
 const usable = (got) => Boolean(got && Array.isArray(got.bars) && got.bars.length);
+
+export function cardBars(card) {
+  const context = card && card.panels && card.panels.context;
+  const list = context && Array.isArray(context.candles) ? context.candles : null;
+  if (!list) return null;
+  const bars = [];
+  for (const k of list) if (Array.isArray(k) && k[0]) bars.push({ d: String(k[0]), c: num(k[4], null) });
+  return { bars, breaks: (Array.isArray(context.breaks) ? context.breaks : []).map((b) => b && b.date).filter(Boolean) };
+}
+
+export function universeNames(universe) {
+  const t = universe && Array.isArray(universe.t) ? universe.t : [];
+  const sectors = universe && Array.isArray(universe.sectors) ? universe.sectors : [];
+  const sec = universe && Array.isArray(universe.sec) ? universe.sec : [];
+  const out = [];
+  for (let i = 0; i < t.length; i++) {
+    if (typeof t[i] !== "string" || !t[i]) continue;
+    const s = Number.isInteger(sec[i]) && sec[i] >= 0 ? sectors[sec[i]] : null;
+    out.push({ t: t[i], sector: typeof s === "string" && s ? s : null });
+  }
+  return out;
+}
 
 export async function runRelations({
   sessionDate, generatedAt, universe = [], barsFor = null, fetchBars = null, publish, pool = null, width = 1,
