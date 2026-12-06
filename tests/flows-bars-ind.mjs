@@ -31,7 +31,8 @@ const words = (s) => s.trim().split(/\s+/).length;
 
 function battery(K) {
   const bad = [];
-  const rule = (name, fn) => { let pass = false; try { pass = fn() === true; } catch { pass = false; } if (!pass) bad.push(name); };
+  let rules = 0;
+  const rule = (name, fn) => { rules++; let pass = false; try { pass = fn() === true; } catch { pass = false; } if (!pass) bad.push(name); };
 
   rule("the defaults are the reference's parameters", () => Object.keys(FX.params).length === K.LIST.length && K.LIST.every((s) => JSON.stringify(s.params.map((p) => p.def)) === JSON.stringify(FX.params[s.id])));
   for (const W of FX.worlds) {
@@ -80,15 +81,22 @@ function battery(K) {
     const list = K.decode("sma:20,sma:20,<script>,zzz:1,rsi:abc,ema:5-5-5-5-5,obv:,sma:21,sma:22,sma:23,sma:24,sma:25,sma:26,sma:27,sma:28");
     return K.MAX === 8 && list.length === 8 && list.every((it) => K.byId(it.id)) && K.encode(list) === "sma:20,sma:21,sma:22,sma:23,sma:24,sma:25,sma:26,sma:27" && K.decode(null).length === 0 && K.decode(undefined).length === 0 && K.decode("").length === 0;
   });
+  rule("a second one of a kind is offered with numbers not yet on the chart, and nothing when there is no other", () => {
+    const j = (v) => JSON.stringify(v), sma = (n) => ({ id: "sma", params: [n] });
+    return j(K.next("sma", [])) === "[20]" && j(K.next("sma", [sma(20)])) === "[50]" && j(K.next("sma", [sma(20), sma(50)])) === "[100]" && j(K.next("sma", [sma(50)])) === "[20]" && j(K.next("bb", [{ id: "bb", params: [20, 2] }])) === "[50,2]"
+      && j(K.next("macd", [{ id: "macd", params: [12, 26, 9] }])) === "[5,35,5]" && K.next("vwap", [{ id: "vwap", params: [] }]) === null && j(K.next("vwap", [])) === "[]" && K.next("zzz", []) === null
+      && K.next("sma", [20, 50, 100, 200, 10, 5, 30, 9].map(sma)) === null;
+  });
   rule("a parameter given to compute is the one used", () => line(K.compute("sma", { c: [1, 2, 3, 4, 5] }, [], [3]).lines.sma, [null, null, 2, 3, 4]) && K.compute("zzz", { c: [] }, []) === null);
   rule("each indicator says what it is in one short sentence that carries its own numbers", () => K.LIST.every((s) => { const p = s.params.map((x) => x.def), said = s.say(p); return typeof said === "string" && words(said) <= 16 && /\.$/.test(said) && !/\b(will|should|expect|likely|predict|forecast)\b/i.test(said) && (s.id === "obv" || s.id === "vwap" || p.every((v, i) => i > 1 || said.includes(String(v)))); }));
   rule("ids are unique and each has a pane", () => new Set(K.LIST.map((s) => s.id)).size === K.LIST.length && K.LIST.every((s) => (s.pane === "price" || s.pane === "own") && Object.isFrozen(s) && Object.isFrozen(s.params)));
-  return bad;
+  return Object.assign(bad, { rules });
 }
 
 const KIT = hook();
-eq(battery(KIT), [], "the engine passes every rule: nine indicators on four reference worlds, the hand-worked cases, parameters and the text form");
-checks += FX.worlds.length * Object.keys(FX.params).length;
+const passed = battery(KIT);
+eq([...passed], [], "the engine passes every rule: nine indicators on four reference worlds, the hand-worked cases, parameters and the text form");
+checks += passed.rules - 1;
 
 eq(FX.provenance.generator, "tests/gen-indicators-fixtures.py", "the reference names its generator");
 eq(FX.provenance.generatorSha256, createHash("sha256").update(fs.readFileSync(path.join(HERE, "gen-indicators-fixtures.py"))).digest("hex"), "and was written by the generator as committed");
@@ -122,6 +130,7 @@ const PLANTS = [
   ["a fast mean allowed to be the longer one", ["if (id === \"macd\" && out[0] >= out[1]) {", "if (id === \"macd\" && out[0] > 9999) {"]],
   ["a repeated entry kept twice", ["if (seen.has(k)) continue;", "if (seen.has(\"\")) continue;"]],
   ["no cap on how many are kept", ["if (out.length >= MAX) break;", "if (out.length >= 99) break;"]],
+  ["a second one offered with the numbers already on the chart", ["for (const params of tries) if (!have.has(keyOf({ id, params }))) return params;", "for (const params of tries) if (params) return params;"]],
   ["a parameter handed to compute and ignored", ["const p = clean(id, raw === undefined ? spec.params.map((x) => x.def) : raw);", "const p = spec.params.map((x) => x.def);"]],
 ];
 const seenPlant = new Set();

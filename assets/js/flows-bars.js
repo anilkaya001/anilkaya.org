@@ -40,7 +40,7 @@
     const W = Math.max(260, Math.floor(width)), H = Math.max(180, Math.floor(height));
     const body = H - GEO.FOOT;
     const fit = Math.min(own, Math.max(0, Math.floor((body - GEO.KEEP) / GEO.SLIM)));
-    const each = fit > 0 ? Math.max(GEO.SLIM, Math.min(GEO.PANE, Math.floor((body * GEO.PANES) / fit))) : 0;
+    const each = fit > 0 ? Math.max(GEO.SLIM, Math.min(GEO.PANE, Math.floor(Math.min(body * GEO.PANES, body - GEO.KEEP) / fit))) : 0;
     const priceH = body - fit * each;
     const volH = Math.round(priceH * GEO.VOL);
     const panes = [];

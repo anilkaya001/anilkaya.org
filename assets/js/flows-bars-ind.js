@@ -144,7 +144,7 @@
     S({ id: "bb", label: "Bollinger", name: "Bollinger bands", pane: "price", params: [P("Bars", 20, 2, 400), P("Deviations", 2, 0.5, 5, 0.5)], say: (p) => `The ${p[0]}-bar mean, and ${p[1]} standard deviations either side of it.` }),
     S({ id: "vwap", label: "VWAP", name: "Volume-weighted average price", pane: "price", params: [], intraday: true, say: () => "The average price weighted by volume, started again at each session's first bar shown." }),
     S({ id: "rsi", label: "RSI", name: "Relative strength index", pane: "own", params: [P("Bars", 14, 2, 200)], band: Object.freeze([30, 70]), range: Object.freeze([0, 100]), say: (p) => `Average gain against average loss over ${p[0]} bars, from 0 to 100.` }),
-    S({ id: "macd", label: "MACD", name: "Moving average convergence divergence", pane: "own", params: [P("Fast", 12, 2, 200), P("Slow", 26, 3, 400), P("Signal", 9, 2, 100)], say: (p) => `The ${p[0]}-bar average less the ${p[1]}-bar one, and its own ${p[2]}-bar average.` }),
+    S({ id: "macd", label: "MACD", name: "Moving average convergence divergence", pane: "own", params: [P("Fast", 12, 2, 200), P("Slow", 26, 3, 400), P("Signal", 9, 2, 100)], more: Object.freeze([Object.freeze([5, 35, 5]), Object.freeze([8, 17, 9])]), say: (p) => `The ${p[0]}-bar average less the ${p[1]}-bar one, and its own ${p[2]}-bar average.` }),
     S({ id: "atr", label: "ATR", name: "Average true range", pane: "own", params: [P("Bars", 14, 2, 200)], say: (p) => `The average bar range over ${p[0]} bars, gaps between bars included.` }),
     S({ id: "stoch", label: "Stochastic", name: "Stochastic oscillator", pane: "own", params: [P("Bars", 14, 2, 200), P("Smooth", 3, 1, 50), P("Signal", 3, 1, 50)], band: Object.freeze([20, 80]), range: Object.freeze([0, 100]), say: (p) => `Where the close sits in the last ${p[0]} bars' range, smoothed over ${p[1]}.` }),
     S({ id: "obv", label: "OBV", name: "On-balance volume", pane: "own", params: [], say: () => "Volume added on an up close and taken off on a down close." }),
@@ -177,7 +177,7 @@
     if (!spec) return null;
     const have = new Set((Array.isArray(list) ? list : []).filter((it) => it && it.id === id).map(keyOf));
     const base = spec.params.map((p) => p.def);
-    const tries = [base].concat(spec.params.length ? STEPS.map((v) => clean(id, [v].concat(base.slice(1)))) : []);
+    const tries = [base].concat(spec.more ? spec.more.map((p) => clean(id, p)) : spec.params.length ? STEPS.map((v) => clean(id, [v].concat(base.slice(1)))) : []);
     for (const params of tries) if (!have.has(keyOf({ id, params }))) return params;
     return null;
   }
