@@ -21,6 +21,9 @@
   const verdictHost = $("ccVerdict");
   const stage = $("hmStage"), hm = $("hm"), pager = $("hmPager");
   const BENTO = Boolean(stage && stage.hasAttribute("data-bento"));
+  const ASSET = BENTO && UI.asset && typeof UI.asset.mark === "function" ? UI.asset : null;
+  const markOf = (t) => (ASSET && t ? ASSET.mark(t, { size: 20 }) : null);
+  const coOf = (t) => (ASSET && t ? UI.h("span", { class: "hm-co", "data-t": t, title: ASSET.name(t) || null }, ASSET.name(t) || "") : null);
   if (!statusEl || (!verdictHost && !BENTO) || !stage || !hm || !pager) return;
   const fitOf = () => getComputedStyle(stage).getPropertyValue("--hm-fit").trim() || "flat";
 
@@ -244,7 +247,7 @@
     else trk.textContent = DASH;
     const mv = track.moveBy[t];
     const cross = mv && mv.current && typeof mv.d1.cross === "string" ? mv.d1.cross : null;
-    if (cross) name.firstChild.after(h("span", { class: "hm-tag cc-cross", "data-cross": cross, title: CROSS_SAID[cross] || null }, CROSS_WORDS[cross]));
+    if (cross) name.querySelector(".hm-t").after(h("span", { class: "hm-tag cc-cross", "data-cross": cross, title: CROSS_SAID[cross] || null }, CROSS_WORDS[cross]));
   }
 
   function sideList(into, rows, knowsDeep, label) {
@@ -254,7 +257,7 @@
       const t = String((row && row.t) || "");
       const deep = !knowsDeep || (row && row.dp === 1);
       const card = Boolean(t) && deep;
-      const name = h("span", { class: "hm-name cc-t" }, h("b", { class: "hm-t" }, t || DASH));
+      const name = h("span", { class: "hm-name cc-t" }, markOf(t), h("b", { class: "hm-t" }, t || DASH), coOf(t));
       const conv = isNum(row.cnv);
       const sub = h("span", { class: "hm-sub" },
         h("span", { class: "hm-prem", "data-tone": toneOf(row.netPrem) }, usdS(row.netPrem)),
@@ -1417,7 +1420,7 @@
       const g = groups[at];
       const rows = focusRows(g.tickers);
       const n = Math.ceil(rows.length / 2);
-      const row = (v) => link(v, "ui-row hm-qrow", null, tick(v), h("span", { class: "hm-qsp" }), h("span", { class: "hm-qpx" }, F.px(v.px)),
+      const row = (v) => link(v, "ui-row hm-qrow", null, ASSET ? h("span", { class: "hm-tk", title: ASSET.name(v.t) || null, "data-t": v.t }, markOf(v.t), tick(v), coOf(v.t)) : tick(v), h("span", { class: "hm-qsp" }), h("span", { class: "hm-qpx" }, F.px(v.px)),
         chgOf(v), netCell(v, "hm-qnet"), h("span", { class: "hm-qiv" }, F.pct(v.iv30, 1)), ivdOf(v));
       body.setAttribute("aria-label", g.label || g.id);
       body.style.setProperty("--rows", String(n + 1));
@@ -1954,7 +1957,7 @@
       netHost.classList.remove("is-slot", "is-quiet");
       netMode = want;
       if (want === "3d") netNow = api.net.mount(netHost, netHost.dataset.ambient === "1" ? { ambient: true, fit: true, universe: P.ivd } : { fit: true, universe: P.ivd });
-      else if (api.netMap) { netNow = api.netMap.mount(netHost, {}); netSectors(netNow); }
+      else if (api.netMap) { netNow = api.netMap.mount(netHost, BENTO ? { narrow: 480 } : {}); netSectors(netNow); }
       netSend();
     });
   }
@@ -2174,4 +2177,13 @@
   });
 
   when(Object.keys(P), ({ lk }) => live(lk.vol));
+
+  if (ASSET) ASSET.load().then(() => {
+    for (const n of document.querySelectorAll(".hm-co[data-t], .hm-tk[data-t]")) {
+      const named = ASSET.name(n.dataset.t);
+      if (!named) continue;
+      n.title = named;
+      if (n.classList.contains("hm-co") && n.textContent !== named) n.textContent = named;
+    }
+  });
 })();

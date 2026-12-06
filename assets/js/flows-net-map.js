@@ -76,6 +76,7 @@
     if (prev) prev.destroy();
     const S = { rows: [], st: { state: "pending", reason: "Reading the flagged windows." }, session: null, readAt: null };
     const U = { map: null, state: opts.sectors ? "ok" : "wait" };
+    const NARROW = Number.isFinite(opts.narrow) ? opts.narrow : 640;
     let mode = "lean", view = "map", layerPick = 2, sel = null, M = null, G = null, dead = false, W = 0, H = 0, compact = false;
     const ids = { sel: null };
     const secFn = () => (U.state === "ok" ? (t) => (U.map.has(t) ? U.map.get(t) : null) : () => undefined);
@@ -134,7 +135,7 @@
     }
 
     function fitLayout() {
-      const phone = W < 640;
+      const phone = W < NARROW;
       const availH = Math.max(0, H - (phone ? 0 : CAP_H));
       let out = null;
       for (const minCh of phone ? [44, CH_MIN] : [38, CH_MIN]) {
@@ -150,8 +151,8 @@
     }
 
     function layout() {
-      const phone = W < 640;
-      const cw = phone ? W : clamp(Math.round(W * 0.2), 150, 230);
+      const phone = W < NARROW;
+      const cw = phone ? W : clamp(Math.round(W * 0.2), W < 640 ? 104 : 150, 230);
       const capY = phone ? 0 : CAP_H;
       const availH = Math.max(0, H - capY);
       const maxN = phone ? M.layers[layerPick].length : Math.max(...M.layers.map((l) => l.length));
@@ -319,7 +320,7 @@
 
     function layerSegFill() {
       layerSeg.replaceChildren();
-      if (W >= 640 || !M || view !== "map") { layerSeg.hidden = true; return; }
+      if (W >= NARROW || !M || view !== "map") { layerSeg.hidden = true; return; }
       layerSeg.hidden = false;
       LAYER[mode].forEach((name, i) => layerSeg.append(h("button", { type: "button", "aria-pressed": String(i === layerPick), onclick: () => { layerPick = i; paint(); } }, name)));
     }

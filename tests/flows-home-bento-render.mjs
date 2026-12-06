@@ -147,6 +147,12 @@ try {
         return b.width < 40 || b.height < 24 || b.left < s.left - 1 || b.right > s.right + 1 || b.top < s.top - 1 || b.bottom > s.bottom + 1;
       }).map((e) => e.id));
       eq(lost, [], `${width}x${height}: every shown tile has a box inside the stage`);
+      if (fit === "l") {
+        await page.waitForFunction(() => document.querySelector("#hmNet .nm-svg, #hmNet .nm-empty, #hmNet canvas"), null, { timeout: 15000 }).catch(() => null);
+        const caps = await page.evaluate(() => document.querySelectorAll("#hmNet .nm-svg .nm-cap").length);
+        const map = await page.evaluate(() => Boolean(document.querySelector("#hmNet .nm-svg")));
+        if (map) eq(caps, 4, "1440x820: the network tile draws all four layers, as the picture does");
+      }
       if (fit === "s") {
         const pager = await page.evaluate(() => [...document.querySelectorAll("#hmPager button")].map((b) => b.textContent));
         eq(pager, ["Now", "Flow", "Names", "Glance"], "the phone keeps the pager");
@@ -165,6 +171,7 @@ try {
         { headline: "Rates hold as the committee meets", source: "Daily Ledger", createdAt: "2026-08-24T21:30:00.000Z", createdAtMs: Date.parse("2026-08-24T21:30:00.000Z"), major: true, sentiment: "neutral", tickers: [], tags: [] },
         { headline: "A company announces a new facility", source: "PR Newswire", createdAt: "2026-08-24T21:20:00.000Z", createdAtMs: Date.parse("2026-08-24T21:20:00.000Z"), major: false, sentiment: "neutral", tickers: [], tags: [] },
         { headline: "SHAREHOLDER ALERT: a law firm announces a class action lawsuit", source: "GlobeNewswire", createdAt: "2026-08-24T21:10:00.000Z", createdAtMs: Date.parse("2026-08-24T21:10:00.000Z"), major: false, sentiment: "negative", tickers: [], tags: [] },
+        ...Array.from({ length: 8 }, (_, i) => ({ headline: "SHAREHOLDER ALERT: a law firm files an older class action " + (i + 1), source: "GlobeNewswire", createdAt: new Date(Date.parse("2026-08-24T20:00:00.000Z") - i * 60000).toISOString(), createdAtMs: Date.parse("2026-08-24T20:00:00.000Z") - i * 60000, major: false, sentiment: "neutral", tickers: [], tags: [] })),
       ],
     };
     const { context, page, errors } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { news: NEWS }, rich: false });
@@ -180,6 +187,8 @@ try {
     eq([kindOf["Rates hold as the committee meets"].kind, kindOf["A company announces a new facility"].kind, kindOf["SHAREHOLDER ALERT: a law firm announces a class action lawsuit"].kind], ["news", "wire", "notice"], "a row that names none gets the drawn glyph of its kind");
     ok(news.filter((r) => r.kind !== "mark").every((r) => r.glyph && !r.logo) && news.every((r) => r.img === 0), "no thumbnail is a photograph");
     ok(news.filter((r) => !r.hidden).length >= 2 && news.filter((r) => !r.hidden).length <= 4, "the fitter decides how many rows show");
+    eq(news.length, 8, "the tile keeps eight headlines, as the picture does");
+    eq(await page.evaluate(() => document.getElementById("ccNewsSub").textContent), "8 of 12", "and its count says eight of the rows stored");
     const overflow = await page.evaluate(() => { const b = document.getElementById("ccNews"); return b.scrollHeight - b.clientHeight; });
     ok(overflow <= 1, "and no headline row is cut by its tile");
     const kpi = await page.evaluate(() => Object.fromEntries(["hmKpiBias", "hmKpiBreadth", "hmKpiPc"].map((id) => { const b = document.getElementById(id); return [id, { label: b.querySelector(".hm-kpi-k").textContent, value: b.querySelector(".hm-kpi-v").textContent.replace(/\s+/g, " ").trim(), tone: b.querySelector(".hm-kpi-v").dataset.tone, info: b.hasAttribute("data-info") }]; })));

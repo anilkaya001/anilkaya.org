@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
 import * as PAGES from "../shared/flows-pages.js";
 import * as L from "../shared/flows-political.js";
+import { buildNames, epochDay } from "../shared/flows-identity.js";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -151,7 +152,9 @@ const mount = async (browser, w, h, o = {}) => {
       const c = CARDS[t];
       return r.fulfill({ contentType: "application/json", body: JSON.stringify(c || { status: "absent" }) });
     }
+    if (u.pathname === "/api/flows/names" && o.names) return r.fulfill({ contentType: "application/json", body: JSON.stringify(o.names) });
     if (u.pathname.startsWith("/api/")) return r.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+    if (u.pathname === "/flows/logo") return r.fulfill({ status: 404, contentType: "application/json", body: "{}" });
     if (u.pathname === "/flows/ticker/") return r.fulfill({ contentType: "text/html", body: "<title>ticker</title><p>ticker stub</p>" });
     return r.fulfill({ contentType: "text/html; charset=utf-8", body: o.html || HTML });
   });
@@ -867,6 +870,31 @@ const noLayerProbe = async (browser, js) => {
     ok(JS.split(on).length === 2, "the planted build changes the module exactly once: layers on without the switch");
     const shown = await noLayerProbe(browser, JS.replace(on, "const LAYERS_ON = typeof document !== \"undefined\";")).catch(() => [1, 0, 0]);
     ok(shown[0] > 0 || shown[1] > 0, "PLANTED WRONG BUILD CAUGHT: layers shown with layers false (badges " + shown[0] + ")");
+  }
+}
+
+{
+  const tk = rowsFor("acc").slice(0, 3).map((x) => x.t);
+  const at = Date.parse(READ_AT);
+  const names = buildNames({ at, session: "2026-10-16", names: tk, updates: new Map(tk.map((t, i) => [t, { nm: "Example Holdings " + (i + 1) + " Corporation", lg: 0, d: epochDay(at) }])) }).payload;
+  const html = PAGES.assetShell(PAGES.designShell(HTML, true), true);
+  for (const [w, h] of [[1440, 820], [1024, 768], [390, 844]]) {
+    const m = await mount(browser, w, h, { html, names });
+    if (w < 900) await m.page.click('#plSeg5 [data-v="stocks"]');
+    await m.page.click('#plViewSeg [data-view="list"]');
+    await m.page.waitForFunction(() => [...document.querySelectorAll("#plList .pl-row")].some((r) => r.dataset.co), null, { timeout: 15000 });
+    const rows = await m.page.evaluate(() => [...document.querySelectorAll("#plList .pl-row")].map((r) => {
+      const k = r.querySelector(".pl-tk"), next = k.nextElementSibling;
+      return { t: r.dataset.t, co: r.dataset.co || null, title: r.title, label: r.getAttribute("aria-label"), mark: !!k.querySelector(".ui-logo"), cut: k.scrollWidth > k.clientWidth + 1 || k.getBoundingClientRect().right > next.getBoundingClientRect().left + 0.5 };
+    }));
+    ok(rows.length >= 3 && rows.every((r) => r.mark && !r.cut), `UNDER THE DESIGN SWITCH at ${w}px each of the ${rows.length} stock rows opens with the asset's mark and its ticker is whole`);
+    const one = rows.find((r) => r.t === tk[0]);
+    ok(one && one.co === "Example Holdings 1 Corporation" && one.title === one.co && one.label.startsWith(tk[0] + ", " + one.co + ","), `at ${w}px a named stock carries the company's name in its title and spoken label`);
+    const cl = await clipped(m.page);
+    ok(cl.length === 0, `at ${w}px nothing is clipped with the marks in: ` + cl.slice(0, 3).join(", "));
+    ok((await fit(m.page)).h, `at ${w}px no sideways scroll`);
+    eq(m.errors, [], `at ${w}px no page error`);
+    await m.ctx.close();
   }
 }
 

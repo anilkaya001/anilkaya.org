@@ -1,0 +1,1 @@
+{"name": "flows-fin-render", "class": "N", "group": "shard", "timing": false, "medianS": 4, "shard": 4, "command": "node flows-fin-render.mjs", "files": ["flows-fin-render.mjs"], "covers": ["assets/css/base.css","assets/css/flows-ticker-fin.css","assets/css/flows.css","assets/js/flows-ticker-fin.js","assets/js/flows-ticker.js","assets/js/flows-ui.js","shared/flows-pages.js"]}

@@ -287,6 +287,8 @@ const TICKER_BARS = { bytes: 5249, gzip: 1000, cssBytes: 46, why: "the price cha
 const BARS_CURVES = { g2Bytes: 769, g2Gzip: 92, d2Bytes: 121, d2Gzip: 30, why: "the design sheet narrows the reading column to clamp(260px, 15vw, 320px) where the price chart and the surface stand side by side (flows-d2.css 115,347 to 115,468 B raw, 16,302 to 16,332 B gzip); the chart's sheet rounds its chips, its two dialogs and its number fields, and the curve build mirrors every border-radius declaration of a Flows sheet into flows-g2.css: 189,107 to 189,876 B raw on main, measured by building the sheet with and without flows-bars.css" };
 CEILING_KIB.tickerPage += TICKER_BARS.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_BARS.gzip / 1024;
+const MERGE_BARS_DESIGN = { od: "MERGE-2.20.0", gzip: 40, why: "release 2.20.0 (the chart) and the design branch (Financials, names) each raised the ticker's gzip ceiling by their own growth of flows-ticker.js; compressed together the file is 40 B larger than the two raises add up to" };
+GZIP_KIB.tickerPage += MERGE_BARS_DESIGN.gzip / 1024;
 CSS_KIB.tickerPage += TICKER_BARS.cssBytes / 1024;
 const SESSION_SHARE = { bytes: 904, gzip: 217, why: "Home reads the whole-session option premium the nightly publishes beside the alerts and says what share of it the alerts are, measured as 904 B raw and 217 B gzip of flows-overview.js with node tests/flows-weight.mjs" };
 CEILING_KIB.overviewPage += SESSION_SHARE.bytes / 1024;
@@ -357,7 +359,7 @@ const judge = (row, bases = BASES) => {
 
 
 const DEFERRED = {
-  tickerPage: { groups: { surface: "/assets/js/flows-ticker-surface.js", movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"], volmap: "/assets/js/flows-ticker-volmap.js", bars: ["/assets/js/flows-bars-ind.js", "/assets/js/flows-bars.js"] } },
+  tickerPage: { groups: { surface: "/assets/js/flows-ticker-surface.js", movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"], fin: "/assets/js/flows-ticker-fin.js", volmap: "/assets/js/flows-ticker-volmap.js", bars: ["/assets/js/flows-bars-ind.js", "/assets/js/flows-bars.js"] } },
   unusualPage: { groups: { net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js", "flow-below": "/assets/js/flows-unusual-below.js" }, modules: ["uaTimelineCard", "uaNamesCard", "uaUrgencyCard", "uaFeedCard", "uaSurpriseCard"] },
   marketPage: { groups: { voldesk: "/assets/js/flows-voldesk.js", floor: "/assets/js/flows-market-floor.js", river: "/assets/js/flows-market-river.js", "market-below": "/assets/js/flows-market-below.js", net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js" }, modules: ["mkSectorsCard", "mkGroupsCard", "mkExpiryCard", "mkVolCard", "mkRadarCard", "mkAdvCard", "mkVolumeCard", "mkAgainstCard", "mkMoversCard", "mkOiCard", "mkDarkCard", "mkImpactCard", "mkInsidersCard", "mkSeasonCard"] },
   eventsPage: { groups: { er: "/assets/js/flows-er.js" } },
@@ -441,6 +443,27 @@ DEFERRED_KIB.marketPage += REVIEW_TWO.floorBytes / 1024;
 DEFERRED_KIB.overviewPage += REVIEW_TWO.belowBytes / 1024;
 DEFERRED_KIB.overviewPage += HOME_WIDE.deferredBytes / 1024;
 DEFERRED_KIB.overviewPage += (HOME_PICTURE.belowBytes + HOME_PICTURE.tideBytes + HOME_PICTURE.netBytes) / 1024;
+const FINANCIALS = { od: "DIR-2026-12-06-D5", tickerBytes: 977, tickerGzip: 186, deferredBytes: 32008, why: "the owner's direction of 2026-12-06, a financials module on every asset's page: flows-ticker-fin.js is the deferred group fin, asked for when the module nears the viewport and declared only under the design switch (32,008 B raw, 1,057 B of it the one row that names the blocks sharing one absent reason, with its own sheet of 10,070 B that loads with it and is on no page's eager CSS); the eager flows-ticker.js gains buildFinancials, the module's info, the dock entry and the reason a fund has none, 977 B raw" };
+CEILING_KIB.tickerPage += FINANCIALS.tickerBytes / 1024;
+GZIP_KIB.tickerPage += FINANCIALS.tickerGzip / 1024;
+DEFERRED_KIB.tickerPage += FINANCIALS.deferredBytes / 1024;
+const NAMES_ROWS = { od: "DIR-2026-12-06-D3", boardBytes: 763, boardGzip: 228, homeBytes: 783, homeGzip: 236, d2Bytes: 792, d2Gzip: 75, why: "the owner's direction of 2026-12-06, names and logos wherever a ticker is the subject: under the design switch flows-board.js puts the asset's mark where the sector glyph stood and the company's name on a row's second line, and writes the names into rows painted before the list arrived, 87,577 to 88,340 B raw on the two boards and the Watchlist; flows-overview.js does the same for Home's Bullish, Bearish and Leaders rows (a 20 px mark before the ticker, the name beside it where the tile has room), 115,743 to 116,526 B raw, with their rules in the design sheet, 115,347 to 116,139 B" };
+for (const name of ["sidePage", "watchPage"]) { CEILING_KIB[name] += NAMES_ROWS.boardBytes / 1024; GZIP_KIB[name] += NAMES_ROWS.boardGzip / 1024; }
+CEILING_KIB.overviewPage += NAMES_ROWS.homeBytes / 1024;
+GZIP_KIB.overviewPage += NAMES_ROWS.homeGzip / 1024;
+const NAMES_MOVES = { od: "DIR-2026-12-06-D3", bytes: 1483, gzip: 475, d2Bytes: 634, d2Gzip: 91, why: "the owner's direction of 2026-12-06, names and logos wherever a ticker is the subject, on Moves: under the design switch flows-moves.js puts a 16 px mark before the ticker of every row of its two lists and before the selected name in its panel, and writes the company's name into the row's title and spoken label and beside the sector in the panel (1,483 B raw); the design sheet makes the ticker's column room for the mark at three widths (634 B)" };
+CEILING_KIB.movesPage += NAMES_MOVES.bytes / 1024;
+GZIP_KIB.movesPage += NAMES_MOVES.gzip / 1024;
+const NAMES_POLITICAL = { od: "DIR-2026-12-06-D3", bytes: 1682, gzip: 539, d2Bytes: 964, d2Gzip: 118, why: "the owner's direction of 2026-12-06, names and logos wherever a ticker is the subject, on Political: under the design switch flows-political.js puts a 16 px mark before the ticker of every stock row and every filing row and before the selected stock in its panel, and writes the company's name into the title and spoken label of rows and map tiles and beside the stated reason in the panel (1,682 B raw); the design sheet widens the ticker's column of the stock list at three container widths and of the filings list (964 B)" };
+CEILING_KIB.politicalPage += NAMES_POLITICAL.bytes / 1024;
+GZIP_KIB.politicalPage += NAMES_POLITICAL.gzip / 1024;
+const NAMES_EVENTS = { od: "DIR-2026-12-06-D3", deferredBytes: 474, d2Bytes: 451, d2Gzip: 50, why: "the owner's direction of 2026-12-06, names and logos wherever a ticker is the subject, on Home's Reporting tile: under the design switch flows-overview-below.js (the deferred group home-below) wraps each reporting name in a span that carries the asset's mark and the company's name as its title (474 B raw); the design sheet shows the mark only where the tile has the room, on a stage of 2,000 by 1,100 px or more (451 B)" };
+DEFERRED_KIB.overviewPage += NAMES_EVENTS.deferredBytes / 1024;
+const BENTO_NET = { od: "DIR-2026-12-06-D1", bytes: 26, gzip: 13, deferredBytes: 139, mapBytes: 94, why: "the owner's direction of 2026-12-06, Home in the picture's placement: at 1440 x 820 the network tile is 574 px wide and the condensed map drew one layer at a time below 640 px, where the picture shows four; flows-net-map.js takes the width under which it shows one layer as an option and narrows its chips to 104 px between 480 and 640 px (25,818 to 25,912 B raw, deferred on every page that draws the map), and flows-overview.js asks for 480 px under the design switch (116,526 to 116,552 B raw); the bento's Headlines tile keeps eight rows, as the picture does (flows-overview-below.js 46,414 to 46,459 B raw)" };
+CEILING_KIB.overviewPage += BENTO_NET.bytes / 1024;
+GZIP_KIB.overviewPage += BENTO_NET.gzip / 1024;
+DEFERRED_KIB.overviewPage += BENTO_NET.deferredBytes / 1024;
+for (const name of ["marketPage", "unusualPage", "networkPage"]) if (DEFERRED_KIB[name] !== undefined) DEFERRED_KIB[name] += BENTO_NET.mapBytes / 1024;
 const HEADLINES_FIRST = { od: "DIR-2026-12-05-9", belowBytes: 1694, why: "the owner's direction of 2026-12-05, item 9, a finding of the review of the live Home page: the Headlines tile led with the newest row whatever it was, and 51 of the 60 rows stored on 2026-12-04 came from three release wires. The feed's major flag does not separate the two kinds (seven of the nine rows it flagged that day were release-wire rows), so the tile and the eight rows behind All are picked by source tier: a newsroom row that is major or names a screened or carded name, a newsroom row, a release that is major or names one, a release, and a law-firm notice on a release wire last, shown in stored order with the rule stated in the list's lead only when it changed the list (the ten release wires, the notice pattern, newsTier, newsPick and one clause of the cap sentence, in the deferred Home chunk; the list and the pattern are held equal to the leaf's by the Home headlines render test). The first-paint file's 102 bytes, the set of universe names it hands the painter and the repaint when the universe lands, fit the headroom it had." };
 DEFERRED_KIB.overviewPage += HEADLINES_FIRST.belowBytes / 1024;
 for (const name of ["marketPage", "overviewPage", "networkPage"]) CSS_KIB[name] += RELATIONS_DAILY.mapCssBytes / 1024;
@@ -514,7 +537,7 @@ const measured = [];
 for (const name of pageNames) {
   let html;
   try {
-    html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", bars: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" }));
+    html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", bars: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" || name === "tickerPage" }));
   } catch (error) {
     assert.fail(`${name} threw while rendering: ${error && error.message}`);
   }
@@ -706,7 +729,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       ok(pageNames.includes(name) && !chartRoutes.includes(name), `${name} does not link flows-chart.js`);
     }
     for (const name of CHART_ROUTES) {
-      const html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", bars: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" }));
+      const html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", bars: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" || name === "tickerPage" }));
       const order = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1].split("?")[0]);
       const at = order.indexOf("/assets/js/flows-ui.js");
       ok(at >= 0 && order[at + 1] === "/assets/js/flows-chart.js",
@@ -924,7 +947,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       }
     }
     if (TICKER_RAISE) {
-      const grouped = Object.entries(DEFERRED.tickerPage.groups).filter(([g]) => g !== "surface" && g !== "movelab" && g !== "network" && g !== "live" && g !== "private" && g !== "nn-orb" && g !== "response" && g !== "volmap" && g !== "bars").map(([, f]) => f).flat().reduce((a, f) => a + bytesOf(f), 0);
+      const grouped = Object.entries(DEFERRED.tickerPage.groups).filter(([g]) => g !== "surface" && g !== "movelab" && g !== "network" && g !== "live" && g !== "private" && g !== "nn-orb" && g !== "response" && g !== "fin" && g !== "volmap" && g !== "bars").map(([, f]) => f).flat().reduce((a, f) => a + bytesOf(f), 0);
       ok(TICKER_RAISE.bytes <= 1613, `the ticker's raise (${TICKER_RAISE.od}) is at most the 1,613 B it was made with`);
       ok(grouped < TICKER_RAISE.bytes, `THE TICKER'S ${TICKER_RAISE.bytes} B RAISE STAYS ONLY WHILE THE TICKER DEFERS LESS THAN IT: ${grouped} B of group files are deferred; once they reach the raise, delete TICKER_RAISE (${TICKER_RAISE.od}) and the ceiling returns to 400 KiB`);
       console.log(`  ticker ceiling carries a pending ${TICKER_RAISE.od} deduction of ${TICKER_RAISE.bytes} B: ${TICKER_RAISE.why}`);
@@ -965,6 +988,11 @@ for (const name of Object.keys(CEILING_KIB)) {
   const g2Sheet = "/assets/css/flows-g2.css";
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + ASSET_MARK.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + ASSET_MARK.g2Gzip / 1024 };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + HOME_PICTURE.g2Kib, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + HOME_PICTURE.g2GzipKib };
+  DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + NAMES_ROWS.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + NAMES_ROWS.d2Gzip / 1024 };
+  DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + NAMES_MOVES.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + NAMES_MOVES.d2Gzip / 1024 };
+  DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + NAMES_POLITICAL.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + NAMES_POLITICAL.d2Gzip / 1024 };
+  DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + NAMES_EVENTS.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + NAMES_EVENTS.d2Gzip / 1024 };
+  const VOLMAP_CURVES = { od: "MERGE-2.18.0", g2Bytes: 1518, g2Gzip: 162, why: "release 2.18.0 on main added the volatility map's sheet, and the curve sheet mirrors its radii under the switch: flows-g2.css 187,589 to 189,107 B on this branch, the same 1,518 B main's own copy grew by. Main's cap had the room; this branch's had been spent on Home's bento" };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + VOLMAP_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + VOLMAP_CURVES.g2Gzip / 1024 };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + BARS_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + BARS_CURVES.g2Gzip / 1024 };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + HOME_PICTURE.d2Kib, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + HOME_PICTURE.d2GzipKib };

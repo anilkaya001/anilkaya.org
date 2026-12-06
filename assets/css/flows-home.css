@@ -485,7 +485,7 @@ a.hm-chiplink:hover { background: color-mix(in srgb, var(--tone, var(--label-2))
   .hm-stage :is(#ccWatch, #ccEvents) .ui-list { flex-direction: row; flex-wrap: wrap; gap: 4px; }
   .hm-stage :is(#ccWatch, #ccEvents) .ui-row { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 6px; border: 0; border-radius: var(--r-pill); background: var(--fill-3); font: 500 12px / 1 var(--font-text); }
   .hm-stage :is(#ccWatch, #ccEvents) .ui-row-m span { font-weight: 400; }
-  .hm-stage #ccEvents .ui-row-m span, .hm-stage :is(#ccWatch, #ccEvents) .ui-row-v:last-child, .hm-stage #ccWatch .ui-row-v { display: none; }
+  .hm-stage #ccEvents .ui-row-m > span, .hm-stage :is(#ccWatch, #ccEvents) .ui-row-v:last-child, .hm-stage #ccWatch .ui-row-v { display: none; }
 }
 @container mod (max-height: 139.98px) {
   .hm-stage .ui-silent { grid-auto-flow: column; justify-content: center; gap: var(--sp-3); padding: 0 var(--sp-3); }
