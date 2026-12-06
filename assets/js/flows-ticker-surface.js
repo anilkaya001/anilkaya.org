@@ -669,14 +669,15 @@
       if (row.F !== null) meta.push("F " + F.px(row.F));
       if (row.T !== null) meta.push("T " + row.T.toFixed(4) + " y");
       const body = h("div", { class: "ftsf-smile" });
-      sCol.append(h("h3", { id: "ftsfTs" }, "Smile ", h("span", { class: "ftsf-sub" }, meta.join(MID))), body);
-      const W = Math.max(200, Math.floor(sCol.clientWidth || 320));
+      const head = h("h3", { id: "ftsfTs" }, "Smile ", h("span", { class: "ftsf-sub" }, meta.join(MID)));
       const tb = touchBlock(row);
-      const extra = tb ? (tb.querySelector(".ftsf-touch-g") ? 52 : 36) : 0;
-      const room = Math.max(160 - extra, (sCol.clientHeight || 300) - 56 - extra);
-      const m = { xp: sm.xp, S: sm.S, y0: sm.K0, y1: sm.K1 };
-      body.append(GM.miniRail(m, row, W, { gh: clamp(Math.round(room * 0.36), tb ? 48 : 70, 150), sh: clamp(Math.round(room * 0.6), tb ? 84 : 110, 300), titles: false }));
+      sCol.append(head, body);
       if (tb) sCol.append(tb);
+      const W = Math.max(200, Math.floor(sCol.clientWidth || 320));
+      const H = sCol.clientHeight || 300;
+      const room = tb ? Math.max(84, H - head.offsetHeight - tb.offsetHeight - 52) : Math.max(160, H - 56);
+      const m = { xp: sm.xp, S: sm.S, y0: sm.K0, y1: sm.K1 };
+      body.append(GM.miniRail(m, row, W, { gh: clamp(Math.round(room * 0.36), tb ? 30 : 70, 150), sh: clamp(Math.round(room * 0.6), tb ? 50 : 110, 300), titles: false }));
     }
 
     const stages = [];

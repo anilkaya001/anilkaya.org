@@ -281,7 +281,7 @@ export function lsvRunner(input) {
     const touch = lv.map((l, i) => {
       const wB = end.w(Math.log(l.B / Fend)), volB = wB > 0 ? Math.sqrt(wB / T) : null;
       const bs = volB === null ? null : touchProbability({ S: S0, level: l.B, vol: volB, T, r: Math.log(Fend / S0) / T, q: 0 });
-      return { id: l.id === undefined ? i : l.id, B: l.B, side: side[i] > 0 ? "up" : "down", lsv: est(sv, i), lv: est(svl, i), effect: gap(i), bs: bs ? bs.touch : null };
+      return { id: l.id === undefined ? i : l.id, B: l.B, side: l.B >= S0 ? "up" : "down", lsv: est(sv, i), lv: est(svl, i), effect: gap(i), bs: bs ? bs.touch : null };
     });
     const share = extrap / (N * steps);
     const why = va.refuse || vb.refuse ? "reprice" : share > LSV.EXTRAP_MAX ? "extrapolated" : null;
