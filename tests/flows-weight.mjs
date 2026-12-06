@@ -280,6 +280,7 @@ for (const name of Object.keys(CEILING_KIB)) { CEILING_KIB[name] += HOME_PICTURE
 CEILING_KIB.overviewPage += HOME_PICTURE.bytes / 1024;
 GZIP_KIB.overviewPage += HOME_PICTURE.gzip / 1024;
 const TICKER_VOLMAP = { bytes: 1237, gzip: 227, why: "the volatility map: flows-ticker.js names the module in the dock, builds its slot for every card that carries fitted expiries, asks for the volmap group when the slot nears the viewport and leaves Escape to the map while one of its cells is selected, measured as flows-ticker.js 275,837 to 277,074 B raw and 80,462 to 80,689 B gzip; the model, the drawing and the sheet are deferred" };
+const VOLMAP_CURVES = { g2Bytes: 1518, g2Gzip: 400, why: "the volatility map's sheet rounds its tiles, its two toggles, its drawing and its ramp keys, and the curve build mirrors every border-radius declaration of a Flows sheet into flows-g2.css: 181,543 to 183,061 B raw on main, measured by building the sheet with and without flows-ticker-volmap.css" };
 CEILING_KIB.tickerPage += TICKER_VOLMAP.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_VOLMAP.gzip / 1024;
 const SESSION_SHARE = { bytes: 904, gzip: 217, why: "Home reads the whole-session option premium the nightly publishes beside the alerts and says what share of it the alerts are, measured as 904 B raw and 217 B gzip of flows-overview.js with node tests/flows-weight.mjs" };

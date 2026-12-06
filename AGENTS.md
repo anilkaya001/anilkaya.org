@@ -47,7 +47,9 @@ in the same pull request as the work they describe.
   glass, on a ground composed in linear light.
 - **Agents.** Work is done by one agent, systematically, with no sub-agents.
   The one exception the owner made is a single design workflow with one agent
-  that works in repeated passes on its own branch and never merges itself.
+  that works in repeated passes on its own branch and never merges itself. It
+  works in slices of at most forty minutes, pushes each one, and takes the pull
+  request's checks as its gate; each green head is landed as its own release.
 - **Nothing is lost.** In-flight work is committed and pushed often. Every
   working branch, uncommitted work included, is kept on the remote as
   `claude/wip/<branch>` after each milestone and before a long wait, and
