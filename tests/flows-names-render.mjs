@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { launch } from "./lib/browser.mjs";
+import * as P from "../shared/flows-pages.js";
+import { buildNames, epochDay } from "../shared/flows-identity.js";
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const FIX = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/render-preview.fixtures.json"), "utf8"));
+const NOW = Date.parse("2026-08-24T22:00:00Z");
+const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json", ".txt": "text/plain" };
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+const HOSTILE = 'Example <img src=x onerror="window.__pwned=1"> Works';
+const BOARD = FIX.boardLong;
+const TICKERS = BOARD.rows.map((r) => r.t);
+const NAMED = new Map([
+  ["NVDA", { nm: "Example Lantern Devices Corp", lg: 11 }], ["SPY", { nm: "Example Broad Market Trust", lg: 0 }], ["AVGO", { nm: HOSTILE, lg: 12 }],
+  ["MSFT", { nm: "Example Harbor Software Corp", lg: 13 }], ["GOOGL", { nm: "Example Meadow Search Holdings Incorporated", lg: 14 }], ["AAPL", { nm: "Example Orchard Works Inc", lg: 15 }],
+]);
+const names = buildNames({ at: NOW, session: "2026-08-24", names: TICKERS, updates: new Map([...NAMED].map(([t, x]) => [t, { ...x, d: epochDay(NOW) }])) }).payload;
+
+let checks = 0;
+const ok = (c, m) => { assert.ok(c, m); checks++; };
+const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+
+const browser = await launch();
+
+async function world({ design = true, hold = false, patch = null, viewport = { width: 1440, height: 820 } } = {}) {
+  const base = String(P.FLOWS_PAGES.sidePage({ username: "test", side: "long" }));
+  const html = P.assetShell(design ? P.designShell(base, true) : base, true);
+  const ctx = await browser.newContext({ viewport, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const asked = { names: 0, logo: [] };
+  let release = () => {};
+  const gate = hold ? new Promise((r) => { release = r; }) : Promise.resolve();
+  await page.route("**/*", async (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.startsWith("/assets/")) {
+      const f = path.join(ROOT, u.pathname);
+      if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
+      if (patch && u.pathname === patch[0]) {
+        const src = fs.readFileSync(f, "utf8");
+        ok(src.split(patch[1]).length === 2, `the planted build's target occurs exactly once: ${patch[1].slice(0, 60)}`);
+        return route.fulfill({ contentType: MIME[path.extname(f)], body: src.replace(patch[1], patch[2]) });
+      }
+      return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
+    }
+    if (u.pathname === "/api/flows/names") { asked.names++; await gate; return route.fulfill({ contentType: "application/json", body: JSON.stringify(names) }); }
+    if (u.pathname === "/flows/logo") {
+      const t = u.searchParams.get("t");
+      asked.logo.push(t);
+      return t === "AVGO" ? route.fulfill({ status: 404, contentType: "application/json", body: '{"error":{"code":"not_found"}}' }) : route.fulfill({ contentType: "image/png", body: PNG });
+    }
+    if (u.pathname === "/api/flows/board") return route.fulfill({ contentType: "application/json", body: JSON.stringify(BOARD) });
+    if (u.pathname === "/api/flows/now") return route.fulfill({ contentType: "application/json", body: JSON.stringify({ serverNow: NOW, phase: { phase: "closed", session: BOARD.sessionDate, trading: false, endsAt: null }, keys: {} }) });
+    if (u.pathname.startsWith("/api/")) return route.fulfill({ contentType: "application/json", body: '{"status":"pending"}' });
+    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
+    return route.fulfill({ status: 404, body: "" });
+  });
+  await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
+  await page.goto("https://example.test/flows/long/", { waitUntil: "load" });
+  await page.waitForFunction((n) => document.querySelectorAll("#bdMod .bd-row .bd-open").length >= n, TICKERS.length, { timeout: 15000 });
+  return { page, asked, errors, release, close: () => ctx.close() };
+}
+
+const rows = (page) => page.evaluate(() => [...document.querySelectorAll("#bdMod .bd-body .bd-row")].filter((r) => r.querySelector(".bd-open") && r.getClientRects().length).map((r) => {
+  const box = r.getBoundingClientRect();
+  const mark = r.querySelector(".ui-logo");
+  const line = r.querySelector(".bd-sec");
+  const m = mark ? mark.getBoundingClientRect() : null;
+  return {
+    t: r.querySelector(".bd-open").textContent, top: Math.round(box.top * 2) / 2, h: Math.round(box.height * 2) / 2,
+    mark: mark ? [mark.dataset.state, Math.round(m.width), Math.round(m.height), mark.dataset.t] : null, img: !!(mark && mark.querySelector("img")),
+    glyph: !!r.querySelector(".bd-sg"), line: line ? line.textContent : null, title: line ? line.getAttribute("title") : null, cut: line ? line.scrollWidth > line.clientWidth + 1 : false,
+  };
+}));
+
+const sectors = new Map(BOARD.rows.map((r) => [r.t, r.sector]));
+
+{
+  const w = await world({ hold: true });
+  const before = await rows(w.page);
+  eq(before.map((r) => r.t).sort(), TICKERS.slice().sort(), "UNDER THE SWITCH THE BULLISH BOARD lists every name, and the ticker is still the row's link");
+  ok(before.every((r) => r.mark && r.mark[0] === "mono" && r.mark[1] === 24 && r.mark[2] === 24 && r.mark[3] === r.t && !r.glyph), "before the names list has arrived every row carries a monogram in a 24 px box where the sector glyph stood");
+  eq(before.map((r) => r.line), before.map((r) => sectors.get(r.t)), "and its second line is the sector, as it was");
+  w.release();
+  await w.page.waitForFunction(() => document.querySelectorAll('#bdMod .bd-row .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 });
+  await w.page.waitForFunction(() => { const m = document.querySelector('#bdMod .ui-logo[data-t="AVGO"]'); return m && m.dataset.state === "mono" && !m.querySelector("img"); }, null, { timeout: 15000 });
+  const after = await rows(w.page);
+  const by = new Map(after.map((r) => [r.t, r]));
+  for (const [t, x] of NAMED) {
+    eq(by.get(t).line, x.nm, `WHEN THE LIST ARRIVES ${t}'s second line is the company's name`);
+    eq(by.get(t).title, x.nm + " · " + sectors.get(t), "with the name and the sector in its title, since a long name is cut with an ellipsis");
+  }
+  eq([by.get("NVDA").img, by.get("NVDA").mark[0], by.get("SPY").img, by.get("SPY").mark[0], by.get("AVGO").img, by.get("AVGO").mark[0]], [true, "img", false, "mono", false, "mono"],
+    "a name with a stored logo shows it, a name with none keeps its monogram, and a logo that fails to load falls back to the monogram");
+  eq([by.get("CAT").line, by.get("CAT").title, by.get("CAT").mark[0]], [sectors.get("CAT"), null, "mono"], "a name the list does not hold keeps its sector line and a monogram");
+  eq(after.map((r) => [r.t, r.top, r.h]), before.map((r) => [r.t, r.top, r.h]), "NOTHING MOVED when the names and the logos arrived: every row is where it was, at the height it had");
+  ok(after.every((r) => r.mark[1] === 24 && r.mark[2] === 24), "and every mark kept its box");
+  eq(await w.page.evaluate(() => [typeof window.__pwned, document.querySelectorAll("#bdMod .bd-sec img").length]), ["undefined", 0], "a name is written as text");
+  eq([w.asked.names, w.asked.logo.includes("SPY")], [1, false], "one request for the list serves the whole board, and no logo is asked for a name that has none");
+  eq(w.errors, [], "no page error");
+  await w.close();
+}
+
+{
+  const w = await world({ viewport: { width: 390, height: 844 } });
+  await w.page.waitForFunction(() => document.querySelectorAll('#bdMod .bd-row .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 });
+  const phone = await rows(w.page);
+  ok(phone.length >= 4 && phone.every((r) => r.mark && r.mark[1] === 24 && r.mark[2] === 24) && phone.find((r) => r.t === "NVDA").line === NAMED.get("NVDA").nm, `ON A PHONE the ${phone.length} rows that fit carry the same mark and name`);
+  eq(await w.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, "and the page gains no sideways scroll");
+  await w.close();
+}
+
+{
+  const w = await world({ design: false });
+  await w.page.waitForTimeout(400);
+  const off = await rows(w.page);
+  ok(off.length >= 5 && off.every((r) => r.glyph && !r.mark && r.line === sectors.get(r.t) && r.title === null), "WITH THE SWITCH OFF a row is what it was: the sector glyph, the sector line, no mark and no name");
+  await w.close();
+}
+
+const PLANTED = [
+  ["rows painted before the list arrived never get their names", ["/assets/js/flows-board.js", "if (!named || n.textContent === named) continue;", "if (named || !named) continue;"],
+    async (w) => { w.release(); await w.page.waitForFunction(() => document.querySelectorAll('#bdMod .bd-row .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await rows(w.page)).find((r) => r.t === "NVDA").line === NAMED.get("NVDA").nm; }, { hold: true }],
+  ["a mark larger than the box it replaces", ["/assets/js/flows-board.js", "ASSET.mark(t, { size: 24 })", "ASSET.mark(t, { size: 34 })"],
+    async (w) => (await rows(w.page)).every((r) => r.mark && r.mark[1] === 24 && r.mark[2] === 24), {}],
+  ["the switch ignored: marks and names in the current design", ["/assets/js/flows-board.js", 'document.body.dataset.design === "2" && UI.asset', "UI.asset"],
+    async (w) => { await w.page.waitForTimeout(400); return (await rows(w.page)).every((r) => r.glyph && !r.mark); }, { design: false }],
+];
+for (const [name, patch, holds, opts] of PLANTED) {
+  const w = await world({ ...opts, patch });
+  ok(!(await holds(w)), `PLANTED WRONG BUILD FAILS: ${name}`);
+  await w.close();
+}
+
+await browser.close();
+console.log(`✓ flows-names-render: ${checks} assertions — names and logos where a ticker is the subject, under the design switch: the Bullish board's rows carry the asset's mark in the sector glyph's 24 px box and the company's name on the second line, a monogram and the sector until the list arrives and for a name it does not hold, a failed logo back to the monogram, nothing moved when they arrive, a name as text, one request for the list, a phone, the current design untouched with the switch off, and three planted wrong builds`);

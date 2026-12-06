@@ -164,6 +164,7 @@
     tech: "Tech", health: "Health", fin: "Financial", disc: "Cyclical", staples: "Defensive", ind: "Industrials",
     energy: "Energy", mat: "Materials", re: "Real estate", util: "Utilities", comm: "Communication",
   };
+  const ASSET = document.body.dataset.design === "2" && UI.asset && typeof UI.asset.mark === "function" ? UI.asset : null;
   const sectorGlyph = (name) => h("span", {
     class: "bd-sg", "data-sec": sectorKey(name), role: "img", "aria-label": name || "No sector", title: name || "No sector",
   }, UI.glyph("sec-" + sectorKey(name)));
@@ -255,13 +256,14 @@
       }
     }
     const sector = sectorOf(row);
+    const named = ASSET && row.t ? ASSET.name(t) : null;
     return [
-      sectorGlyph(sector),
+      ASSET && row.t ? ASSET.mark(t, { size: 24 }) : sectorGlyph(sector),
       h("span", { class: "bd-nm" },
         h("span", { class: "bd-nm-1" }, open, marks.map((x) => h("span", {
           class: "bd-flag" + (x.cls ? " " + x.cls : ""), "data-kind": x.kind, role: "img", "aria-label": x.say, title: cap(x.say),
         }, x.g ? UI.glyph(x.g) : null, x.text ? h("span", { class: "bd-flag-t" }, x.text) : null))),
-        h("span", { class: "bd-sec" }, sector || DASH)),
+        h("span", { class: "bd-sec", "data-t": ASSET && row.t ? t : null, "data-sec": ASSET ? sector || "" : null, title: named ? named + (sector ? " \u00b7 " + sector : "") : null }, named || sector || DASH)),
     ];
   }
 
@@ -1683,6 +1685,16 @@
       body.removeAttribute("aria-busy");
     });
   }
+
+  if (ASSET) ASSET.load().then(() => {
+    for (const node of rowCache.values()) {
+      const n = node.querySelector(".bd-sec[data-t]");
+      const named = n ? ASSET.name(n.dataset.t) : null;
+      if (!named || n.textContent === named) continue;
+      n.textContent = named;
+      n.title = named + (n.dataset.sec ? " \u00b7 " + n.dataset.sec : "");
+    }
+  }).catch(() => {});
 
   render();
 })();
