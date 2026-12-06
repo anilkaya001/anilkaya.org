@@ -558,6 +558,33 @@
     });
     return;
   }
+  const railB = document.getElementById("fxSideBtn"), railS = document.getElementById("fxSide"), railP = document.getElementById("fxPin");
+  if (railB && railS && railP) {
+    const B = document.body, fine = matchMedia("(hover: hover) and (pointer: fine) and (min-width: 1025px)"), edge = document.createElement("i");
+    const pinned = () => B.dataset.rail === "pin", has = (name) => B.classList.contains(name);
+    const side = (on, p) => { const ui = window.FlowsUI; if (ui && ui.shell && ui.shell.side) ui.shell.side(on, p); };
+    let openT = 0, shutT = 0;
+    const want = () => { clearTimeout(openT); if (fine.matches && !pinned() && !has("has-side-open")) openT = setTimeout(() => side(true, true), 240); };
+    const shut = () => {
+      clearTimeout(openT);
+      clearTimeout(shutT);
+      if (has("is-side-peek")) shutT = setTimeout(() => { if (has("is-side-peek") && !railS.matches(":hover") && !railB.matches(":hover") && !railS.contains(document.activeElement)) side(false); }, 320);
+    };
+    edge.className = "fx-edge";
+    edge.setAttribute("aria-hidden", "true");
+    B.append(edge);
+    for (const n of [railB, edge]) { n.addEventListener("pointerenter", want); n.addEventListener("pointerleave", shut); }
+    railS.addEventListener("pointerenter", () => clearTimeout(shutT));
+    railS.addEventListener("pointerleave", shut);
+    railP.addEventListener("click", () => {
+      const on = !pinned();
+      try { document.cookie = "fn_rail=" + (on ? "pin; Max-Age=31536000" : "; Max-Age=0") + "; Path=/flows; SameSite=Lax"; } catch (error) { void error; }
+      if (on) B.dataset.rail = "pin"; else delete B.dataset.rail;
+      railP.setAttribute("aria-pressed", String(on));
+      side(on);
+      if (!on) railB.focus();
+    });
+  }
   const c = document.getElementById("fxGround");
   if (!c) return;
   const e = document.getElementById("fxEave"), y = document.getElementById("fxYard");

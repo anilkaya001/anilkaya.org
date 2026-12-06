@@ -1260,7 +1260,7 @@
     return PAL.loading;
   }
   let paletteSource = null;
-  let drawerClose = null;
+  let drawerSide = null, drawerClose = null;
   function ensurePalette() {
     let d = $("fxPal");
     if (d) return d;
@@ -1325,27 +1325,31 @@
     const btn = $("fxSideBtn");
     const scrim = $("fxScrim");
     const sideKeep = (v) => { try { if (v === undefined) { const m = /(?:^|; )fx_side=([01])/.exec(document.cookie); return m ? m[1] === "1" : null; } document.cookie = "fx_side=" + (v === null ? "; Max-Age=0" : +v + "; Max-Age=31536000") + "; Path=/flows; SameSite=Lax"; } catch (_) { } return null; };
-    let sidePref = sideKeep();
+    const rest = () => body.dataset.design === "2" && body.dataset.rail !== "pin";
+    const wide = () => WIDE.matches && !rest();
+    let peek = false, sidePref = rest() && WIDE.matches ? null : sideKeep();
     const behind = ["fxBar", "flowsMain", "fxTabs", "askDock"].map($).filter(Boolean);
-    const sideOn = () => sidePref ?? WIDE.matches;
+    const sideOn = () => sidePref ?? wide();
     const sidePaint = () => {
-      const on = sideOn(), drawer = on && !WIDE.matches;
+      const on = sideOn(), drawer = on && !wide(), modal = drawer && !peek;
       body.classList.toggle("has-side-open", drawer);
-      body.classList.toggle("is-side-collapsed", !on && WIDE.matches);
-      if (drawer !== body.fxDrawer) for (const n of behind) n.inert = body.fxDrawer = drawer;
+      body.classList.toggle("is-side-peek", drawer && peek);
+      body.classList.toggle("is-side-collapsed", !on && wide());
+      if (modal !== body.fxDrawer) for (const n of behind) n.inert = body.fxDrawer = modal;
       if (btn) btn.setAttribute("aria-expanded", on);
     };
-    const sideSet = (on, kept) => { sidePref = on === WIDE.matches ? null : on; if (kept) sideKeep(sidePref); sidePaint(); };
+    const sideSet = (on, kept) => { sidePref = on === wide() ? null : on; if (!on) peek = false; if (kept && !(rest() && WIDE.matches)) sideKeep(sidePref); sidePaint(); };
     const sideFocus = () => { const a = side.querySelector(".flows-rail a.is-on") || side.querySelector("a"); if (a) a.focus({ preventScroll: true }); };
-    const closeDrawer = (focus, kept) => { if (WIDE.matches || !sideOn()) return; sideSet(false, kept); if (focus && btn) btn.focus(); };
+    const closeDrawer = (focus, kept) => { if (wide() || !sideOn()) return; sideSet(false, kept); if (focus && btn) btn.focus(); };
     drawerClose = closeDrawer;
     if (btn && side) {
-      btn.addEventListener("click", () => { const on = !sideOn(); sideSet(on, true); if (on && !WIDE.matches) setTimeout(sideFocus, 30); });
+      drawerSide = (on, p) => { peek = Boolean(on && p); sideSet(Boolean(on), false); };
+      btn.addEventListener("click", () => { const on = peek || !sideOn(); peek = false; sideSet(on, true); if (on && !wide()) setTimeout(sideFocus, 30); });
       if (scrim) scrim.addEventListener("click", () => closeDrawer(true, true));
       onDoc("keydown", (e) => { if (e.key === "Escape") closeDrawer(true, true); });
       WIDE.addEventListener("change", sidePaint);
       sidePaint();
-      if (sidePref && !WIDE.matches) sideFocus();
+      if (sidePref && !wide()) sideFocus();
     }
 
     const title = $("fxBarT");
@@ -1422,6 +1426,7 @@
     paletteSource: (fn) => { paletteSource = typeof fn === "function" ? fn : null; },
     title: (text) => { const t = $("fxBarT"); if (t && text) t.textContent = String(text); },
     closeSidebar: () => { if (drawerClose) drawerClose(false); },
+    side: (on, p) => { if (drawerSide) drawerSide(on, p); },
   });
 
   const loadJs = (src) => new Promise((ok, no) => {

@@ -20,12 +20,13 @@
   const POP = { "aria-haspopup": "dialog", "aria-controls": "fxPop" };
   const verdictHost = $("ccVerdict");
   const stage = $("hmStage"), hm = $("hm"), pager = $("hmPager");
-  if (!statusEl || !verdictHost || !stage || !hm || !pager) return;
+  const BENTO = Boolean(stage && stage.hasAttribute("data-bento"));
+  if (!statusEl || (!verdictHost && !BENTO) || !stage || !hm || !pager) return;
   const fitOf = () => getComputedStyle(stage).getPropertyValue("--hm-fit").trim() || "flat";
 
   const D2 = document.body.dataset.design === "2";
   const ROW_MAX = D2 ? 16 : 10;
-  const LIST_MAX = D2 ? 16 : 8;
+  const LIST_MAX = D2 && !BENTO ? 16 : 8;
   const SHOW = 5;
 
   const NO_CARD_SAID =
@@ -379,9 +380,21 @@
     return { day: d, text: Date.parse(p + "T12:00:00Z") - t < 6.5 * 864e5 ? dayShort(d).slice(0, 3) : F.day(d), said: "Close of " + dayShort(d) + "." };
   }
 
+  function kpi(id, o) {
+    const b = $(id);
+    if (!b) return;
+    const v = b.querySelector(".hm-kpi-v"), l = b.querySelector(".hm-kpi-l"), was = l.querySelector(".hm-kpi-s");
+    v.replaceChildren(...[].concat(o.value));
+    v.dataset.tone = o.silence ? "silent" : o.tone || "flat";
+    if (o.silence) { b.dataset.empty = o.silence[0]; b.title = (KIND[o.silence[0]] || KIND.unavailable)[1] + ": " + o.silence[1]; } else { delete b.dataset.empty; b.removeAttribute("title"); }
+    b.setAttribute("data-info", UI.info(o.info));
+    if (was) was.remove();
+    if (o.stamp) { b.dataset.session = o.stamp.day; l.append(h("span", { class: "hm-kpi-s", title: o.stamp.said }, o.stamp.text)); } else delete b.dataset.session;
+  }
+
   function paintVerdict(into, long, short, market, alerts, pulse) {
     verdictArgs = [into, long, short, market, alerts, pulse];
-    into.replaceChildren();
+    if (into) into.replaceChildren();
     const breadth = (market && market.breadth) || {};
     const premium = (market && market.premium) || {};
 
@@ -421,8 +434,8 @@
         : s[0] === "empty" ? cap1(subject) + " is empty: " + s[1] + "."
           : cap1(subject) + " is " + s[1] + ".");
 
-    const chips = [
-      chip({
+    const defs = [
+      {
         key: "Flow bias", value: pct(pt, 1), tone: toneOf(pt), silence: ptSilence, stamp: stamps.bias,
         g: UI.divRing(pt === null ? null : pt * 100, { max: 25 }),
         info: () => ({
@@ -439,8 +452,8 @@
           notes: [bt !== null && pt !== null && (bt > 0) !== (pt > 0) && bt !== 0 && pt !== 0
             ? "The two weightings point opposite ways: breadth without size, or size without breadth." : null],
         }),
-      }),
-      chip({
+      },
+      {
         key: "Breadth", value: pair(bull, bear, "names net bought against net sold"), silence: brSilence, stamp: stamps.breadth,
         g: UI.ring(share(bull, bear), { color: "--up-mark" }),
         info: () => ({
@@ -451,8 +464,8 @@
             ["Bought share", share(bull, bear) === null ? DASH : F.pct(share(bull, bear), 0)],
             ["Screened", isNum(market && market.n) === null ? DASH : String(market.n)], sessionFact(mDay)],
         }),
-      }),
-      chip({
+      },
+      {
         key: "Cleared", value: pair(bulls, bears, "names cleared the band bullish against bearish"),
         silence: clSilence, stamp: stamps.cleared,
         g: UI.ring(share(bulls, bears), { color: "--up-mark" }),
@@ -462,8 +475,8 @@
             : "Names past the dead band on each board, counted whole rather than to the rows this page draws.",
           facts: [["Bullish", bulls === null ? DASH : String(bulls)], ["Bearish", bears === null ? DASH : String(bears)], sessionFact(DAY.boards)],
         }),
-      }),
-      chip({
+      },
+      {
         key: "Put/call", value: pc.now === null ? DASH : pc.now.toFixed(2), silence: pcSilence, stamp: stamps.pc,
         tone: pc.z === null ? null : pc.z > 1 ? "down" : pc.z < -1 ? "up" : null,
         g: pc.z !== null ? UI.divRing(-pc.z, { max: 3 }) : UI.ring(pc.now === null ? null : Math.min(1, pc.now / 1.5), { color: "--label-2" }),
@@ -475,8 +488,8 @@
             ["z against the year", pc.z === null ? (pc.zWhy || "not published yet") : F.signed(pc.z, 2) + " sd"],
             ["Mean", pc.mean === null ? null : pc.mean.toFixed(3)], ["Sessions", pc.n === null ? null : String(pc.n)]],
         }),
-      }),
-      chip({
+      },
+      {
         key: "Alerts", value: seen === null ? DASH : (atLimit ? "≥" : "") + seen,
         silence: flSilence, stamp: stamps.flagged,
         g: UI.iconChip("unusual", "--s-orange"),
@@ -486,9 +499,10 @@
             (atLimit ? " The read hit the feed's ceiling, so the count is a floor and never a census." : ""),
           facts: [["Seen", seen === null ? DASH : (atLimit ? "≥" : "") + seen], ["Carried", alertRows === null ? DASH : String(alertRows)], sessionFact(aDay)],
         }),
-      }),
+      },
     ];
-    into.append(UI.chips(chips, "Session readings"));
+    if (BENTO) { kpi("hmKpiBias", defs[0]); kpi("hmKpiBreadth", defs[1]); kpi("hmKpiPc", defs[3]); return; }
+    into.append(UI.chips(defs.map(chip), "Session readings"));
   }
 
   function pcOf(pulse) {
@@ -742,6 +756,7 @@
   }
 
   let tideChart = null;
+  let tideDaily = null;
   let tideShown = null;
   let heroTide = null;
   const S = { pulse: null, regime: null, liveMkt: null, liveBreadth: null, boardsDay: null, market: null };
@@ -783,6 +798,7 @@
   const hero = () => {
     paintHero(heroTide = tideOf(S));
     paintCap();
+    if (tideDaily) tideDaily.update();
     const was = pageDay();
     DAY.tide = heroTide ? isoDayOf(heroTide.session) : null;
     titleFor();
@@ -1379,7 +1395,7 @@
         h("div", { class: "ui-list hm-mrel", "data-more": "", role: "group", "aria-label": (g.label || lead.t) + " related" },
           g.tickers.filter((t) => t !== lead.t).map((t) => by.get(t)).map((v) => link(v, "ui-row hm-mrow", g.label, tick(v), chgOf(v), premOf(v)))));
     })));
-    for (const [sp, v] of sparks) sparkIn(sp, v, 44);
+    for (const [sp, v] of sparks) sparkIn(sp, v, BENTO ? 26 : 44);
     whenPill("ccMetalsWhen", all, "Metals");
   }
 
@@ -1710,7 +1726,7 @@
     const flat = fitOf() === "flat" || mod.hasAttribute("data-sheet") || mod.classList.contains("is-glance");
     mod.toggleAttribute("data-strip", !flat && mod.clientHeight < 96);
     mod.toggleAttribute("data-row", !flat && mod.clientHeight < 64);
-    const floor = mod.hasAttribute("data-strip") ? 1 : FIT_MIN;
+    const floor = mod.hasAttribute("data-strip") || (BENTO && mod.id === "hmNews") ? 1 : FIT_MIN;
     const more = body.querySelector(".hm-news-more");
     if (more) more.hidden = mod.classList.contains("is-glance") || (!mod.hasAttribute("data-sheet") && mod.clientHeight < NEWS_TALL);
     const lists = [...body.querySelectorAll(".ui-list, .hm-qlist, .hm-metals, ul, ol, tbody, [role=list]")].filter((l) => l.children.length > floor && !l.closest("[hidden], [data-nofit]"));
@@ -1785,6 +1801,25 @@
       tideChart.set(tideOpts);
     }).observe(tidePlot);
   }
+  const tideSeg = $("hmTideSeg"), tideDay = $("hmTideD"), heroBox = $("hmHero");
+  if (BENTO && tideSeg && tideDay && heroBox && tidePlot && UI.defer) {
+    let own = false;
+    const view = (daily) => {
+      heroBox.dataset.tide = daily ? "daily" : "session";
+      tidePlot.hidden = daily;
+      tideDay.hidden = !daily;
+      if (daily && !tideDay.firstChild && hush(tideDay, "pending", "The daily tide loads a moment after the page.", "daily tide", 96)) tideDay.firstChild.setAttribute("data-loading", "");
+      if (daily && tideDaily) tideDaily.update();
+    };
+    const pick = UI.segmented("Tide view", [{ label: "Session" }, { label: "Daily" }], (i) => { own = true; view(i === 1); }, 0);
+    tideSeg.append(pick);
+    UI.defer("home-tide", { when: "idle", el: tideDay, label: "The daily tide" }).then(() => {
+      const T = window.FlowsUI.homeTide;
+      if (!T || tideDaily) return;
+      const running = () => (heroTide && heroTide.live && isoDayOf(heroTide.session) && lastOf(heroTide.net) !== null ? { d: heroTide.session, net: lastOf(heroTide.net) } : null);
+      tideDaily = T.mount(tideDay, { running, onState: (st) => { if (st === "ok" && !own && pick.index() === 0) { pick.pick(1); view(true); } } });
+    });
+  }
 
   const PAGES = ["now", "flow", "names", "glance"];
   const PAGE_WORD = { now: "Now", flow: "Flow", names: "Names", glance: "Glance" };
@@ -1807,7 +1842,7 @@
       if (on && focus) b.focus();
     }
     for (const m of stage.children) m.inert = fitNow === "s" && m.dataset.page !== page;
-    if (fitNow === "s" && page === "glance") askLower();
+    if (fitNow === "s" && (page === "glance" || (BENTO && page === "now"))) askLower();
     if (!quiet) { try { history.replaceState(null, "", "#page=" + page); } catch (error) { void error; } }
   }
   const turn = (p, focus) => {
