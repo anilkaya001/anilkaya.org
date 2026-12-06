@@ -106,7 +106,8 @@
   const tallAs = (el, dflt, below, most) => {
     const body = ROOMY > 1 ? el.closest(".mk-body") : null;
     if (!body || !body.clientHeight) return dflt;
-    return Math.max(Array.isArray(dflt) ? dflt[2] : dflt, Math.min(most, Math.floor(body.getBoundingClientRect().bottom - el.getBoundingClientRect().top - below)));
+    const room = Math.floor(body.getBoundingClientRect().bottom - el.getBoundingClientRect().top - below);
+    return room > (Array.isArray(dflt) ? dflt[2] : dflt) ? Math.min(most, room) : dflt;
   };
   function roomH(el, dflt, min, below) {
     const body = el.closest(".mk-body");
@@ -645,7 +646,7 @@
         const grid = syms.map((t) => MONTHS.map((_, i) => { const r = cells.get(t + ":" + (i + 1)); return r ? V.of(r) : null; }));
         const gridHost = h("div", { class: "mk-sea-hm" });
         host.replaceChildren(gridHost);
-        C.heatmap(gridHost, { rows: syms, cols: MONTHS, grid, palette: "direction", left: 52, cellH: Math.floor(tallAs(gridHost, 24 * syms.length + 30, 6, 60 * syms.length) / syms.length - 30 / syms.length), highlightCol: nowMonth - 1,
+        C.heatmap(gridHost, { rows: syms, cols: MONTHS, grid, palette: "direction", left: 52, cellH: Math.floor((tallAs(gridHost, 24 * syms.length + 30, 6, 60 * syms.length) - 30) / syms.length), highlightCol: nowMonth - 1,
           rowFormat: (t) => t || DASH, format: V.fmt, label: V.what + " by calendar month for " + syms.length + " index and sector funds" });
       };
       draw();

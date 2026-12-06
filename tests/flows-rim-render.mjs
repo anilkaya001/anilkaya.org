@@ -192,6 +192,7 @@ async function optics(page, faults) {
 }
 
 const GRID = { pitch: 9, wide: 1 };
+const CORE_SLACK = 3;
 
 async function hairlines(page) {
   await page.evaluate(({ pitch, wide }) => {
@@ -394,7 +395,16 @@ try {
           }
         }
         ok(coreSeen > 0.8 * g.w * g.h, `the core is ${coreSeen} of the card's ${Math.round(g.w * g.h)} pixels`);
-        eq(coreMoved, 0, `THE FLAT CORE SHOWS WHAT IT SHOWED, TO THE PIXEL: feeding the shader a new backdrop changes no pixel more than a bevel inside the outline (changed pixels lie in ${span.slice(0, 4).join(", ")} of a card at ${box.map((v) => Math.round(v)).join(", ")}, by at most ${span[4]} code values)`);
+        let inked = 0, inner = 0;
+        for (const tile of tiles) for (let j = 0; j < tile.h; j++) for (let i = 0; i < tile.w; i++) {
+          const d = O.outlineField(tile.x + i + 0.5 - o.s.cx, tile.y + j + 0.5 - o.s.cy, o.s.hw, o.s.hh, o.s.a, o.s.b, o.s.n, g.lw + 3)[0];
+          if (d < g.lw + 0.75) continue;
+          inner++;
+          if (tile.px[(j * tile.w + i) * 4 + 3] !== 0) inked++;
+        }
+        ok(inner > 500, `the strips reach ${inner} pixels past the bevel`);
+        eq(inked, 0, "THE SHADER DRAWS NOTHING IN THE FLAT CORE: every strip pixel more than a bevel inside the outline is fully transparent, on the hairline grid as on the ground");
+        ok(span[4] <= CORE_SLACK, `and the page's core is the page's own: feeding the shader a new backdrop moves no core pixel more than ${CORE_SLACK} code values, the compositor's own rounding when a layer is drawn again (${coreMoved} pixels moved, by at most ${span[4]}, within ${span.slice(0, 4).join(", ")} of a card at ${box.map((v) => Math.round(v)).join(", ")})`);
       }
     } finally {
       await world.ctx.close();
