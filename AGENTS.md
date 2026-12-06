@@ -1552,15 +1552,24 @@ The suites of one invocation share one dry-run emit; `nightlyEmit()` takes a
 lock beside the directory before it builds, so two suites that start together
 build it once.
 `--group fast|shard` runs one group, in manifest order. `--shard i/n` runs
-the i-th of n shards of the `shard` group. At the CI count (12, `CI_SHARDS` in
+the i-th of n shards of the `shard` group. At the CI count (24, `CI_SHARDS` in
 `run.mjs`) a suite goes to the shard its own file pins; a suite with no valid
-pin is placed after the pinned ones, longest `medianS` first into the cheapest
-shard. At any other count nothing is pinned and every suite is placed that way,
-a shard charged 24 s of Chromium install when it takes its first `C` or `W`
-suite, equal medians taken in manifest order and an equal cost given to the
-lower shard, the fast suites left out; each shard runs in manifest order.
+pin is placed after the pinned ones. At any other count nothing is pinned and
+every suite is placed. Placement is longest `medianS` first, each suite into
+the shard whose wall time it leaves shortest (on a tie the smaller sum of
+medians, then the lower shard), the fast suites in no shard and weighed in
+none. A shard's wall time is the runner's own schedule (`shardWall`): the
+suites that do not run alone go, in manifest order, to whichever of the
+`CI_JOBS` (2) lanes frees first, the suites that run alone (a `W` suite, a
+`timing` suite) follow one at a time, and 24 s of Chromium install is added
+when the shard holds a `C` or `W` suite. Each shard runs in manifest order.
 `node run.mjs --repin` rewrites every pin to that packing, one line per file,
 and strips the pin from a suite in the `fast` group.
+`node run.mjs --medians <dir>` (a directory of CI shard logs, or single files;
+repeatable) rewrites each suite's `medianS` to the median of the seconds its
+`passed` rows show in the runner's result tables (`tests/lib/ci-medians.mjs`).
+A failure, a timeout, a pass on retry and a suite the logs do not hold change
+nothing. It changes no pin: repin in a second command.
 `--needs-browser` with either prints `true` or `false` (whether the
 selection holds a `C` or `W` suite) and runs nothing. An empty shard or
 group, a bad `i/n`, an unknown group, and `--only` with `--shard` or
@@ -1588,9 +1597,10 @@ intermediate one.
 
 In CI (`.github/workflows/regression.yml`) the chain runs as a `fast` job
 (full history and `ASSET_DIFF_BASE`, the Worker dry run, then
-`node run.mjs --group fast`, no Chromium), twelve `shard` jobs (a matrix of
-`--shard 1/12` to `12/12`, fail-fast off, a shallow checkout, Chromium installed
-only when `--needs-browser` answers `true`), and `test`, which needs both,
+`node run.mjs --group fast`, no Chromium), twenty-four `shard` jobs (a matrix of
+`--shard 1/24` to `24/24`, each with `--jobs 2`, fail-fast off, a shallow
+checkout, Chromium installed only when `--needs-browser` answers `true`), and
+`test`, which needs both,
 runs `if: always()`, and is green only when the fast job and every shard
 succeeded. `test` is the job a ruleset on `main` should require (A-15); as
 of 2026-10-05 `main` has no branch protection and no ruleset, so nothing
@@ -1608,14 +1618,18 @@ included, runs the full gate; the weekly schedule and manual dispatch never reus
 write` belongs to the `test` job alone and `pull-requests: read` to `reuse` alone.
 
 **Adding a suite
-means adding `tests/suites/<name>.json` with a `command` and a `shard` pin from 1 to 6 and
+means adding `tests/suites/<name>.json` with a `command` and a `shard` pin from 1 to 24 and
 running `node run-contract.mjs` from `tests/`; refreshing a `medianS` means
-editing that one line.** There is no published table to republish
+editing that one line, or `node run.mjs --medians <dir of shard logs>` for
+all of them.** There is no published table to republish
 (`PUBLISHED_SHARDS` is gone). The contract holds each `shard`-group suite to a
-pin (`EVERY SUITE OF THE SHARD GROUP PINS ITS SHARD`) and the twelve shards to a
-balance: the heaviest, counted as medians plus the Chromium install, within
-1.3 times the lightest (`A SHARD FAR OUTSIDE THE TOLERANCE FAILS`, whose
-message prints the loads). Pin a new suite to the lightest shard; when a
+pin (`EVERY SUITE OF THE SHARD GROUP PINS ITS SHARD`) and the twenty-four shards to a
+balance: the heaviest, counted as its wall time under the two-lane schedule,
+within 1.3 times the lightest (`A SHARD FAR OUTSIDE THE TOLERANCE FAILS`, whose
+message prints the loads). A suite too long for one shard is split: one file
+that takes `--part=i/n`, and one `tests/suites/<name>.json` per part; the
+registry check fails when the parts registered for a file are not each of 1/n
+to n/n exactly once. Pin a new suite to the lightest shard; when a
 refresh or a run of additions pushes the balance past the tolerance, run
 `node run.mjs --repin` and commit the changed pins in their own pull request.
 Moving CI to another shard count changes `CI_SHARDS` in `run.mjs`, the
@@ -1672,7 +1686,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 297 suites: 233 that need only Node (N), 50 that also
+`tests/suites/` registers 300 suites: 236 that need only Node (N), 50 that also
 need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1704,42 +1718,42 @@ flows-horizon             flows-horizon-lint        flows-lean                fl
 flows-ledger-book         flows-ledger-live         flows-ledger-live-plants-a flows-ledger-live-plants-b
 flows-ledger-live-render  flows-ledger-live-render-b flows-legs                flows-live
 flows-macro               flows-macro-render        flows-market-below-render flows-market-floor-render
-flows-market-onescreen    flows-market-river-render flows-market-visual       flows-member-export
-flows-member-mutants      flows-member-onescreen    flows-member-render       flows-member-shell
-flows-member-since        flows-member-state        flows-member-worker       flows-meter-worker
-flows-mint                flows-moves-render        flows-moves-sig           flows-net-map-render
-flows-neuron              flows-neuron-screen       flows-news                flows-nn-render
-flows-now-render          flows-optics              flows-oracle              flows-oracle-core
-flows-oracle-home-render  flows-oracle-live         flows-oracle-render       flows-oracle-restore-render
-flows-overlay             flows-payload-shape       flows-permits             flows-pipeline-chaos
-flows-pipeline-mutants    flows-plan-facts          flows-political           flows-political-render
-flows-popout-render       flows-pos-firstpaint      flows-pos-leaves          flows-pos-nightly
-flows-pos-plan            flows-pos-render          flows-pos-route           flows-pos-switch
-flows-positioning         flows-preclose            flows-premium-rank        flows-private-render
-flows-probe               flows-public              flows-pulse               flows-quant
-flows-quant-audit         flows-quant-card          flows-read-failures       flows-readers
-flows-reading             flows-reading-terminal    flows-reading-worker      flows-reads
-flows-ready               flows-rebuild             flows-record              flows-registry-contract
-flows-relations           flows-relations-daily-render flows-relations-render    flows-release
-flows-reports             flows-rotation            flows-rotation-render     flows-round
-flows-rt                  flows-scores              flows-sfc                 flows-sfc-render
-flows-sfc-route           flows-sfc-view            flows-sides               flows-sign
-flows-skyline-render      flows-smile-floor         flows-snow                flows-snow-render
-flows-starts              flows-stats               flows-stock               flows-tape-stats
-flows-targets             flows-time                flows-transport           flows-truth
-flows-universe            flows-unusual             flows-variation           flows-vendor-budget
-flows-vendor-extras       flows-verdict             flows-vol                 flows-voldesk
-flows-voldesk-render      flows-warnings            flows-weight              flows-write-batch
-flows-ws-probe            flows-xcheck-render       flows2-render             lab-write
-launch-readiness          markets                   mastery                   math-browser
-math-darkpool             math-dealer               math-duplicates           math-flow
-math-format               math-print                math-short                math-sigma
-math-site                 math-time                 math-units                math-vol
-pipeline                  route-matrix              server-ai                 server-desk
-server-desk-sc            server-flowlab            server-ingest             server-kernel
-server-log                server-macro              server-ops                server-oracle
-server-pages              server-router             server-rt                 server-voldesk
-staging
+flows-market-onescreen    flows-market-onescreen-b  flows-market-river-render flows-market-visual
+flows-member-export       flows-member-mutants      flows-member-onescreen    flows-member-render
+flows-member-shell        flows-member-since        flows-member-state        flows-member-worker
+flows-meter-worker        flows-mint                flows-moves-render        flows-moves-render-b
+flows-moves-render-c      flows-moves-sig           flows-net-map-render      flows-neuron
+flows-neuron-screen       flows-news                flows-nn-render           flows-now-render
+flows-optics              flows-oracle              flows-oracle-core         flows-oracle-home-render
+flows-oracle-live         flows-oracle-render       flows-oracle-restore-render flows-overlay
+flows-payload-shape       flows-permits             flows-pipeline-chaos      flows-pipeline-mutants
+flows-plan-facts          flows-political           flows-political-render    flows-popout-render
+flows-pos-firstpaint      flows-pos-leaves          flows-pos-nightly         flows-pos-plan
+flows-pos-render          flows-pos-route           flows-pos-switch          flows-positioning
+flows-preclose            flows-premium-rank        flows-private-render      flows-probe
+flows-public              flows-pulse               flows-quant               flows-quant-audit
+flows-quant-card          flows-read-failures       flows-readers             flows-reading
+flows-reading-terminal    flows-reading-worker      flows-reads               flows-ready
+flows-rebuild             flows-record              flows-registry-contract   flows-relations
+flows-relations-daily-render flows-relations-render    flows-release             flows-reports
+flows-rotation            flows-rotation-render     flows-round               flows-rt
+flows-scores              flows-sfc                 flows-sfc-render          flows-sfc-route
+flows-sfc-view            flows-sides               flows-sign                flows-skyline-render
+flows-smile-floor         flows-snow                flows-snow-render         flows-starts
+flows-stats               flows-stock               flows-tape-stats          flows-targets
+flows-time                flows-transport           flows-truth               flows-universe
+flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
+flows-verdict             flows-vol                 flows-voldesk             flows-voldesk-render
+flows-warnings            flows-weight              flows-write-batch         flows-ws-probe
+flows-xcheck-render       flows2-render             lab-write                 launch-readiness
+markets                   mastery                   math-browser              math-darkpool
+math-dealer               math-duplicates           math-flow                 math-format
+math-print                math-short                math-sigma                math-site
+math-time                 math-units                math-vol                  pipeline
+route-matrix              server-ai                 server-desk               server-desk-sc
+server-flowlab            server-ingest             server-kernel             server-log
+server-macro              server-ops                server-oracle             server-pages
+server-router             server-rt                 server-voldesk            staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

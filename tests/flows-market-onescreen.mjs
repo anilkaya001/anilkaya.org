@@ -12,6 +12,10 @@ const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 const JS = "/assets/js/flows-market.js";
 const CSS = "/assets/css/flows-market.css";
 
+const PART = (() => { const m = /^--part=(\d+)\/(\d+)$/.exec(process.argv[2] || ""); return m ? [Number(m[1]) - 1, Number(m[2])] : [0, 1]; })();
+ok(PART[1] >= 1 && PART[0] >= 0 && PART[0] < PART[1], "the part is i/n with i from 1 to n");
+const mine = (unit) => unit % PART[1] === PART[0];
+
 const MEASURE = () => {
   const d = document.documentElement;
   const clip = [];
@@ -107,6 +111,8 @@ async function keyboard(page, label) {
 }
 
 const browser = await launch();
+
+if (!mine(0)) await finish(await plants());
 
 for (const [w, h] of [[1440, 820], [1024, 768], [390, 844]]) {
   const { context, page, errors } = await openMarket(browser, { viewport: { width: w, height: h }, coarse: w < 500, voldesk: voldeskPayload("ok") });
@@ -240,34 +246,46 @@ for (const [w, h] of [[1440, 820], [390, 844]]) {
   await context.close();
 }
 
-const MUTANTS = [
-  ["panels stack in the flow and the page scrolls", CSS, [[".mk-panel { position: absolute; inset: 0;", ".mk-panel { position: relative;"]]],
-  ["the fitter never runs", JS, [["if (!body || !mod.getBoundingClientRect().height) return;", "return;"]]],
-  ["inactive panels stay interactive", JS, [["p.inert = p.dataset.panel !== key;", "p.inert = false;"]]],
-  ["inactive panels stay visible", CSS, [["visibility: hidden; min-height: 0; min-width: 0; }", "min-height: 0; min-width: 0; }"]]],
-  ["the phone has no module switch", JS, [["subBar.hidden = mods.length < 2;", "subBar.hidden = true;"]]],
-  ["the selected tab is never marked", JS, [["x.setAttribute(\"aria-selected\", String(on));", "void on;"]]],
-  ["the address is ignored", JS, [["showTab(fromHash(), false, true);\n  addEventListener", "showTab(\"tide\", false, true);\n  addEventListener"]]],
-  ["the tab list ignores the keyboard", JS, [["if (to === null) return;", "return;"]]],
-  ["every module is shown on the phone", CSS, [[".mk-panel > .mk-mod { position: absolute; inset: 0; visibility: hidden; }", ".mk-panel > .mk-mod { position: absolute; inset: 0; }"]]],
-];
+await finish(await plants());
 
-for (const [name, file, edits] of MUTANTS) {
-  const bad = [];
-  for (const [w, h] of [[1024, 768], [390, 844]]) {
-    const { context, page } = await openMarket(browser, { viewport: { width: w, height: h }, coarse: w < 500, patch: { [file]: edits }, hash: "#view=network" });
-    await page.waitForTimeout(1800);
-    try {
-      if ((await page.evaluate(() => document.getElementById("mkStage").dataset.view)) !== "network") bad.push(`${w}: the address #view=network did not open the Network tab`);
-      bad.push(...(await sweep(page, `${w}`, { phone: w < 900 })));
-      bad.push(...(await keyboard(page, `${w}`)));
-    } catch (error) {
-      bad.push("threw: " + error.message.split("\n")[0]);
+async function plants() {
+  const MUTANTS = [
+    ["panels stack in the flow and the page scrolls", CSS, [[".mk-panel { position: absolute; inset: 0;", ".mk-panel { position: relative;"]]],
+    ["the fitter never runs", JS, [["if (!body || !mod.getBoundingClientRect().height) return;", "return;"]]],
+    ["inactive panels stay interactive", JS, [["p.inert = p.dataset.panel !== key;", "p.inert = false;"]]],
+    ["inactive panels stay visible", CSS, [["visibility: hidden; min-height: 0; min-width: 0; }", "min-height: 0; min-width: 0; }"]]],
+    ["the phone has no module switch", JS, [["subBar.hidden = mods.length < 2;", "subBar.hidden = true;"]]],
+    ["the selected tab is never marked", JS, [["x.setAttribute(\"aria-selected\", String(on));", "void on;"]]],
+    ["the address is ignored", JS, [["showTab(fromHash(), false, true);\n  addEventListener", "showTab(\"tide\", false, true);\n  addEventListener"]]],
+    ["the tab list ignores the keyboard", JS, [["if (to === null) return;", "return;"]]],
+    ["every module is shown on the phone", CSS, [[".mk-panel > .mk-mod { position: absolute; inset: 0; visibility: hidden; }", ".mk-panel > .mk-mod { position: absolute; inset: 0; }"]]],
+  ];
+
+  let ran = 0;
+  for (const [i, [name, file, edits]] of MUTANTS.entries()) {
+    if (!mine(i + 1)) continue;
+    ran++;
+    const bad = [];
+    for (const [w, h] of [[1024, 768], [390, 844]]) {
+      const { context, page } = await openMarket(browser, { viewport: { width: w, height: h }, coarse: w < 500, patch: { [file]: edits }, hash: "#view=network" });
+      await page.waitForTimeout(1800);
+      try {
+        if ((await page.evaluate(() => document.getElementById("mkStage").dataset.view)) !== "network") bad.push(`${w}: the address #view=network did not open the Network tab`);
+        bad.push(...(await sweep(page, `${w}`, { phone: w < 900 })));
+        bad.push(...(await keyboard(page, `${w}`)));
+      } catch (error) {
+        bad.push("threw: " + error.message.split("\n")[0]);
+      }
+      await context.close();
     }
-    await context.close();
+    ok(bad.length > 0, `PLANTED WRONG BUILD IS CAUGHT BY THE ONE-SCREEN SWEEP: ${name}`);
   }
-  ok(bad.length > 0, `PLANTED WRONG BUILD IS CAUGHT BY THE ONE-SCREEN SWEEP: ${name}`);
+  return [ran, MUTANTS.length];
 }
 
-await browser.close();
-console.log(`flows-market-onescreen: ${checks} checks, ${TABS.length} tabs at 1440x820, 1024x768 and 390x844 with nothing clipped and no page scroll, dialogs, keyboard, the address, and ${MUTANTS.length} planted wrong builds`);
+async function finish([ran, of]) {
+  await browser.close();
+  const clean = mine(0) ? `${TABS.length} tabs at 1440x820, 1024x768 and 390x844 with nothing clipped and no page scroll, dialogs, keyboard, the address, and ` : "";
+  console.log(`flows-market-onescreen${PART[1] > 1 ? ` (part ${PART[0] + 1} of ${PART[1]})` : ""}: ${checks} checks, ${clean}${ran} of ${of} planted wrong builds`);
+  process.exit(0);
+}

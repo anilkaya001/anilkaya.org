@@ -381,17 +381,19 @@ for (const width of [320, 390, 768, 1440]) {
 const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
 const glyphVisible = async (page, mode) => {
-  await page.addStyleTag({ content: "*, *::before, *::after { animation: none !important; }" });
+  await page.addStyleTag({ content: "*, *::before, *::after { animation: none !important; } html { scroll-behavior: auto !important; }" });
+  const view = page.viewportSize();
   const states = await page.evaluate(() => [...document.querySelectorAll("#states .ds-st")].map((s) => s.dataset.s));
   const dead = [];
   for (const s of states) {
     const loc = page.locator(`#states .ds-st[data-s="${s}"] > i`);
-    await loc.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
     let painted = false;
     for (let attempt = 0; attempt < 8 && !painted; attempt++) {
       if (attempt) await page.waitForTimeout(120);
+      await loc.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
       await frames(page);
       const box = await loc.boundingBox();
+      if (!box || box.x < 1 || box.y < 1 || box.x + box.width > view.width - 1 || box.y + box.height > view.height - 1) continue;
       const clip = { x: Math.max(0, box.x - 1), y: Math.max(0, box.y - 1), width: box.width + 2, height: box.height + 2 };
       const shown = await page.screenshot({ clip, animations: "disabled" });
       await loc.evaluate((e) => { e.style.visibility = "hidden"; });

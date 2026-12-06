@@ -1,11 +1,12 @@
 import { spawn } from "node:child_process";
-import { readFileSync, appendFileSync, readdirSync, writeFileSync, rmSync } from "node:fs";
+import { readFileSync, appendFileSync, readdirSync, writeFileSync, rmSync, statSync } from "node:fs";
 import { constants, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { readQuarantine, recordedFor, todayUtc } from "./lib/quarantine.mjs";
 import { SUITES_DIR, FIELD_ORDER, formatSuite, walkImports, entriesOf, LAUNCHER, ROOT as REPO_ROOT } from "./lib/suite-registry.mjs";
 import { changedFiles, selectAffected, describeSelection, rootOf } from "./lib/affected.mjs";
+import { foldMedians, planMedians } from "./lib/ci-medians.mjs";
 export { SUITES_DIR, formatSuite };
 
 export const DEFAULT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -22,7 +23,8 @@ export const TAIL_LINE_CHARS = 400;
 export const SUMMARY_TAIL_BUDGET = 512 * 1024;
 export const CHROMIUM_SETUP_S = 24;
 export const MAX_SHARDS = 32;
-export const CI_SHARDS = 20;
+export const CI_SHARDS = 24;
+export const CI_JOBS = 2;
 export const SHARD_BALANCE = 1.3;
 export const MAX_JOBS = 8;
 export const PARALLEL_TIMEOUT_FACTOR = 1.5;
@@ -32,7 +34,7 @@ const GROUPS = new Set(["fast", "shard"]);
 export class UsageError extends Error {}
 
 export function parseArgs(argv) {
-  const opts = { dir: DEFAULT_DIR, bail: false, only: null, timeoutScale: 1, jobs: 1, shard: null, group: null, needsBrowser: false, repin: false, affected: null, affectedList: false, affectedReach: false };
+  const opts = { dir: DEFAULT_DIR, bail: false, only: null, timeoutScale: 1, jobs: 1, shard: null, group: null, needsBrowser: false, repin: false, medians: null, affected: null, affectedList: false, affectedReach: false };
   for (let i = 0; i < argv.length; i++) {
     const raw = argv[i];
     const eqAt = raw.indexOf("=");
@@ -64,6 +66,11 @@ export function parseArgs(argv) {
       opts.group = v;
     } else if (flag === "--needs-browser") opts.needsBrowser = true;
     else if (flag === "--repin") opts.repin = true;
+    else if (flag === "--medians") {
+      const v = value();
+      if (!v || v.startsWith("-")) throw new UsageError(`--medians needs a directory or a file of CI shard logs, not ${JSON.stringify(v)}`);
+      opts.medians = [...(opts.medians || []), path.resolve(v)];
+    }
     else if (flag === "--affected") {
       const v = value();
       if (!v || v.startsWith("-")) throw new UsageError(`--affected needs a base ref, not ${JSON.stringify(v)}`);
@@ -76,6 +83,7 @@ export function parseArgs(argv) {
   if (opts.affectedReach && !opts.affectedList) throw new UsageError("--affected-reach widens what --affected-list prints, so it needs --affected-list");
   if (opts.affected && (opts.only || opts.repin)) throw new UsageError("--affected selects suites itself, so it takes no --only and no --repin");
   if (opts.repin && (opts.only || opts.shard || opts.group || opts.needsBrowser)) throw new UsageError("--repin rewrites the pins and takes no other selection");
+  if (opts.medians && (opts.only || opts.shard || opts.group || opts.needsBrowser || opts.repin || opts.affected)) throw new UsageError("--medians rewrites the medians and takes no other selection; repin in a second command");
   if (opts.only && (opts.shard || opts.group)) throw new UsageError("--only names its suites itself, so it takes no --shard or --group");
   if (opts.shard && opts.group === "fast") throw new UsageError("--shard splits the shard group, so it cannot run with --group fast");
   return opts;
@@ -140,6 +148,7 @@ export function loadManifest(dir = DEFAULT_DIR) {
     if (s.group !== undefined && !GROUPS.has(s.group)) problems.push(`${SUITES_DIR}: ${s.name} has group ${JSON.stringify(s.group)}, not fast or shard`);
     if (s.class !== undefined && !CLASSES.has(s.class)) problems.push(`${SUITES_DIR}: ${s.name} has class ${JSON.stringify(s.class)}, not N, C or W`);
     if (s.medianS !== undefined && s.medianS !== null && !(Number.isFinite(s.medianS) && s.medianS >= 0)) problems.push(`${SUITES_DIR}: ${s.name} has a bad medianS`);
+    if (s.setupS !== undefined && !(Number.isFinite(s.setupS) && s.setupS > 0)) problems.push(`${SUITES_DIR}: ${s.name} has a setupS that is not a positive number of seconds`);
     if (s.timeoutS !== undefined && !(Number.isFinite(s.timeoutS) && s.timeoutS > 0)) problems.push(`${SUITES_DIR}: ${s.name} has a bad timeoutS`);
     if (s.shard !== undefined && !(Number.isInteger(s.shard) && s.shard >= 1 && s.shard <= CI_SHARDS)) problems.push(`${SUITES_DIR}: ${s.name} pins shard ${JSON.stringify(s.shard)}, not an integer from 1 to ${CI_SHARDS}`);
     if (s.timing !== undefined && typeof s.timing !== "boolean") problems.push(`${SUITES_DIR}: ${s.name} has a timing flag that is not true or false`);
@@ -174,39 +183,70 @@ const launchesBrowser = (s) => Array.isArray(s.files) && walkImports(REPO_ROOT, 
 export const needsBrowser = (suites) => suites.some((s) => s.class !== "N" || launchesBrowser(s));
 
 const suiteCost = (s) => s.medianS || 0;
+const suiteSetup = (s) => (Number.isFinite(s.setupS) && s.setupS > 0 ? s.setupS : 0);
 
-export function packShards(suites, count, honourPins = count === CI_SHARDS) {
-  const bins = Array.from({ length: count }, () => ({ load: 0, browser: false, names: new Set() }));
-  const place = (s, b) => {
-    b.load += suiteCost(s) + (!b.browser && s.class !== "N" ? CHROMIUM_SETUP_S : 0);
-    b.browser = b.browser || s.class !== "N";
-    b.names.add(s.name);
-  };
-  const isPinned = (s) => honourPins && groupOf(s) === "shard" && Number.isInteger(s.shard) && s.shard >= 1 && s.shard <= count;
-  const free = [];
-  suites.forEach((s, i) => {
-    if (!isPinned(s)) free.push({ s, i, w: suiteCost(s) });
-  });
-  for (const s of suites.filter(isPinned)) place(s, bins[s.shard - 1]);
-  free.sort((a, b) => b.w - a.w || a.i - b.i);
-  for (const { s, w } of free) {
-    const cost = (b) => b.load + w + (!b.browser && s.class !== "N" ? CHROMIUM_SETUP_S : 0);
-    let best = 0;
-    for (let k = 1; k < count; k++) if (cost(bins[k]) < cost(bins[best])) best = k;
-    place(s, bins[best]);
+export function shardWall(shard, jobs = CI_JOBS) {
+  const lanes = Array.from({ length: Math.max(1, jobs) }, () => 0);
+  let alone = 0;
+  for (const s of shard) {
+    if (runsAlone(s)) { alone += suiteCost(s); continue; }
+    let k = 0;
+    for (let i = 1; i < lanes.length; i++) if (lanes[i] < lanes[k]) k = i;
+    lanes[k] += suiteCost(s);
   }
-  return bins.map((b) => suites.filter((s) => b.names.has(s.name) && groupOf(s) === "shard"));
+  return Math.max(...lanes) + alone + (shard.some((s) => s.class !== "N") ? CHROMIUM_SETUP_S : 0) + shard.reduce((t, s) => t + suiteSetup(s), 0);
 }
 
-export function shardLoad(shard) {
-  return shard.reduce((t, s) => t + suiteCost(s), 0) + (shard.some((s) => s.class !== "N") ? CHROMIUM_SETUP_S : 0);
+export function packShards(suites, count, honourPins = count === CI_SHARDS, jobs = CI_JOBS) {
+  const order = new Map(suites.map((s, i) => [s.name, i]));
+  const sharded = suites.filter((s) => groupOf(s) === "shard");
+  const bins = Array.from({ length: count }, () => []);
+  const inOrder = (list) => list.slice().sort((a, b) => order.get(a.name) - order.get(b.name));
+  const isPinned = (s) => honourPins && Number.isInteger(s.shard) && s.shard >= 1 && s.shard <= count;
+  for (const s of sharded.filter(isPinned)) bins[s.shard - 1].push(s);
+  const free = sharded.filter((s) => !isPinned(s)).sort((a, b) => suiteCost(b) - suiteCost(a) || order.get(a.name) - order.get(b.name));
+  for (const s of free) {
+    let best = -1, wall = Infinity, sum = Infinity;
+    for (let k = 0; k < count; k++) {
+      const w = shardWall(inOrder([...bins[k], s]), jobs);
+      const t = bins[k].reduce((a, x) => a + suiteCost(x), 0);
+      if (w < wall || (w === wall && t < sum)) { best = k; wall = w; sum = t; }
+    }
+    bins[best].push(s);
+  }
+  return bins.map(inOrder);
 }
 
-export function shardBalance(shards, tolerance = SHARD_BALANCE) {
-  const loads = shards.map(shardLoad);
+export function shardBalance(shards, tolerance = SHARD_BALANCE, jobs = CI_JOBS) {
+  const loads = shards.map((sh) => shardWall(sh, jobs));
   const heaviest = Math.max(...loads);
   const lightest = Math.min(...loads);
   return { loads, heaviest, lightest, ratio: lightest > 0 ? heaviest / lightest : Infinity, tolerance, within: heaviest <= lightest * tolerance };
+}
+
+const logFilesOf = (target) => {
+  let stat;
+  try { stat = statSync(target); } catch { throw new UsageError(`--medians: ${target} does not exist`); }
+  if (!stat.isDirectory()) return [target];
+  return readdirSync(target).filter((n) => n.endsWith(".log") || n.endsWith(".txt")).sort().map((n) => path.join(target, n));
+};
+
+export function remedian(dir, targets) {
+  const { entries, problems } = readSuiteFiles(dir);
+  if (problems.length) throw new UsageError(problems.join("\n"));
+  const files = targets.flatMap(logFilesOf);
+  if (!files.length) throw new UsageError("--medians: no .log or .txt file to read");
+  const medians = foldMedians(files.map((f) => readFileSync(f, "utf8")));
+  if (!medians.size) throw new UsageError(`--medians: no result table with a passed suite in ${files.length} file${files.length === 1 ? "" : "s"}`);
+  const plan = planMedians(entries.map((e) => e.entry), medians, { floorS: TIMEOUT_FLOOR_S, factor: TIMEOUT_MEDIAN_FACTOR });
+  const next = new Map();
+  for (const change of plan.changes) next.set(change.name, { medianS: change.to });
+  for (const change of plan.timeouts) next.set(change.name, { ...next.get(change.name), timeoutS: change.to });
+  for (const [name, fields] of next) {
+    const { file, entry } = entries.find((e) => e.entry.name === name);
+    writeFileSync(path.join(dir, SUITES_DIR, file), formatSuite({ ...entry, ...fields }));
+  }
+  return { ...plan, files: files.length, measured: medians.size };
 }
 
 export function repin(dir = DEFAULT_DIR) {
@@ -485,6 +525,17 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   let quarantine = [];
   try {
     opts = parseArgs(argv);
+    if (opts.medians) {
+      const r = remedian(opts.dir, opts.medians);
+      const moved = r.changes.slice().sort((a, b) => Math.abs((b.to || 0) - (b.from || 0)) - Math.abs((a.to || 0) - (a.from || 0))).slice(0, 12);
+      io.stdout.write(`medians: ${r.measured} suites measured in ${r.files} log file${r.files === 1 ? "" : "s"}, ${r.changes.length} changed`
+        + (moved.length ? `; largest: ${moved.map((c) => `${c.name} ${c.from ?? "none"} to ${c.to}`).join(", ")}` : "") + "\n");
+      if (r.timeouts.length) io.stdout.write(`medians: ${r.timeouts.length} stated timeout${r.timeouts.length === 1 ? "" : "s"} raised to at least ${TIMEOUT_MEDIAN_FACTOR} medians: ${r.timeouts.map((c) => `${c.name} ${c.from} to ${c.to}`).join(", ")}\n`);
+      if (r.unmeasured.length) io.stdout.write(`medians: ${r.unmeasured.length} registered suite${r.unmeasured.length === 1 ? " kept as it was" : "s kept as they were"}, with no passed row in the logs: ${r.unmeasured.join(", ")}\n`);
+      if (r.unknown.length) io.stdout.write(`medians: ${r.unknown.length} row${r.unknown.length === 1 ? "" : "s"} for suites that are not registered here: ${r.unknown.join(", ")}\n`);
+      io.stdout.write("medians: now run node run.mjs --repin and commit both\n");
+      return 0;
+    }
     if (opts.repin) {
       const changed = repin(opts.dir);
       io.stdout.write(changed.length ? `repinned ${changed.length} suites to the ${CI_SHARDS}-shard packing: ${changed.join(", ")}\n` : `every pin already equals the ${CI_SHARDS}-shard packing\n`);
