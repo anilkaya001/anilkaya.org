@@ -10,6 +10,7 @@ import {
 } from "./flows-quant-structures.js";
 import { yearFraction, sessionsBetween, remainingSessions, calendarDays, isMonthly, etDayOf } from "./flows-quant-time.js";
 import { settleSurface, surfaceSummary } from "./flows-quant-surface.js";
+import { smileGate } from "./flows-gate.js";
 
 export const ENGINE_VERSION = "q1";
 export const LOT = 100;
@@ -395,6 +396,22 @@ export function roundTo(v, dp) {
 const rp = (v) => roundTo(v, 4), r$ = (v) => roundTo(v, 2), rpr = (v) => roundTo(v, 4), rv = (v) => roundTo(v, 4);
 const rIntervals = (xs) => xs.map(([a, b]) => [rp(a), b === null ? null : rp(b)]);
 
+const GATED = new WeakMap();
+
+export function sliceGate(slice) {
+  if (!slice || typeof slice !== "object") return smileGate(null);
+  let verdict = GATED.get(slice);
+  if (!verdict) {
+    verdict = smileGate({
+      method: slice.method, params: slice.params, n: slice.n || null, rmseIvPts: roundTo(slice.rmseIvPts, 3),
+      kq: fin(slice.kMin) && fin(slice.kMax) ? [roundTo(slice.kMin, 3), roundTo(slice.kMax, 3)] : null,
+      dk: fin(slice.dk) ? roundTo(slice.dk, 4) : null,
+    });
+    GATED.set(slice, verdict);
+  }
+  return verdict;
+}
+
 export function fitGrade(slice, dependsOnWings) {
   if (!slice) return { g: 0, why: "fit.none" };
   const fis = slice.fitInSpread, rmse = slice.rmseIvPts;
@@ -407,7 +424,9 @@ export function fitGrade(slice, dependsOnWings) {
     if (tight && near) return { g: 2, why: "fit.contract-iv" };
     return { g: 1, why: tight ? "fit.contract-iv.far" : "fit.contract-iv.wide" };
   }
-  if (slice.method === "flat") return dependsOnWings ? { g: 1, why: "fit.flat" } : { g: 2, why: "fit.flat" };
+  const verdict = sliceGate(slice);
+  if (verdict.state === "flat" && !dependsOnWings) return { g: 2, why: "fit.flat" };
+  if (!verdict.sound) return { g: 0, why: "fit.withheld." + verdict.state };
   if (slice.method === "svi") {
     if ((fis === null || fis >= ENGINE_LINES.FIT_CLEAN_IN_SPREAD) && (rmse === null || rmse <= ENGINE_LINES.FIT_RMSE_PTS) && !slice.why) return { g: 3, why: null };
     if (fis !== null && fis >= ENGINE_LINES.FIT_FAIR_IN_SPREAD && !slice.why) return { g: 2, why: "fit.in-spread" };
@@ -1087,7 +1106,7 @@ function strikeFrom(slice, strikes, absDelta, type) {
   return best;
 }
 
-function smileSummary(slice) {
+export function smileSummary(slice) {
   const sk = slice.method === "mixture" ? null : skewMetrics(slice);
   return {
     method: slice.method, n: slice.n || null, fitInSpread: rpr(slice.fitInSpread), rmseIvPts: roundTo(slice.rmseIvPts, 3),
@@ -1098,6 +1117,8 @@ function smileSummary(slice) {
     rr25: sk ? rv(sk.rr25) : null, bf25: sk ? rv(sk.bf25) : null,
     checks: slice.checks && slice.checks.butterfly ? { ok: slice.checks.ok, minG: roundTo(slice.checks.butterfly.minG, 6) } : null,
     kq: fin(slice.kMin) && fin(slice.kMax) ? [roundTo(slice.kMin, 3), roundTo(slice.kMax, 3)] : null,
+    dk: fin(slice.dk) ? roundTo(slice.dk, 4) : null,
+    why: typeof slice.why === "string" && slice.why ? slice.why : null,
     cal: slice.checks && slice.checks.calendar ? (slice.checks.calendar.ok ? 1 : 0) : null,
   };
 }

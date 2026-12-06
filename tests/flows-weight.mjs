@@ -419,6 +419,10 @@ DEFERRED_KIB.tickerPage += RELATIONS_DAILY.tickerBytes / 1024;
 CSS_KIB.tickerPage += RELATIONS_DAILY.tickerCssBytes / 1024;
 const MOVES_CLOSES = { od: "DIR-2026-12-05-9", bytes: 347, why: "the analyst's review of the live pages: the Moves detail drew its 21-session line from the card's score history, which a name that was never on a board does not have, so most names read as holding no closes while their card carries a year of daily bars; closesOf reads the daily bars and falls back to score history, flows-moves.js 57,545 to 57,892 B raw after the foot stopped repeating the four reading sentences" };
 CEILING_KIB.movesPage += MOVES_CLOSES.bytes / 1024;
+const SMILE_KINK = { od: "DIR-2026-12-05-1", readBytes: 509, readGzip: 200, fullBytes: 1993, fullGzip: 762, why: "the owner's direction of 2026-12-05, item 1, the gate withholds a confounding curve: the gate's limit is now a kink narrower than 0.45 of the quotes' spacing (kinkWidth for SVI and SSVI, quoteGap, the fallback for a card stored before the spacing was kept), which the read bundle carries to the ticker, 18,548 to 19,057 B raw; the full bundle also carries the fitter's spacing-relative sigma floor, the gate inside fitGrade and dk and why on a stored smile, 69,707 to 71,700 B raw, on the desk and the strategy page" };
+CEILING_KIB.tickerPage += SMILE_KINK.readBytes / 1024;
+GZIP_KIB.tickerPage += SMILE_KINK.readGzip / 1024;
+for (const name of ["deskPage", "strategyPage"]) { CEILING_KIB[name] += SMILE_KINK.fullBytes / 1024; GZIP_KIB[name] += SMILE_KINK.fullGzip / 1024; }
 for (const name of ["marketPage", "overviewPage", "networkPage"]) CSS_KIB[name] += RELATIONS_DAILY.mapCssBytes / 1024;
 
 const FLOOR_BYTES = 1024;

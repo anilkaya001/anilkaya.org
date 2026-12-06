@@ -28,7 +28,7 @@ const byDay = (card, d) => card.engine.expiries.find((e) => e.expiry === d);
 
 function gated() {
   const c = clone(BASE);
-  byDay(c, "2026-08-31").smile.params.rho = -0.9995;
+  byDay(c, "2026-08-31").smile.params.sigma = 0.005;
   byDay(c, "2026-09-11").smile.n = 5;
   byDay(c, "2026-09-18").smile.rmseIvPts = 3.4;
   return c;
@@ -146,7 +146,7 @@ async function judge(o = {}) {
     say(JSON.stringify(f.rows.filter((r) => r.gate !== null).map((r) => r.gate)) === JSON.stringify(want.rows.map((r) => r.state)), "the page's verdict per expiry is the leaf's: " + f.rows.map((r) => r.gate).join(","));
     const held = f.rows.filter((r) => r.gate && r.gate !== "sound");
     say(held.length === 5 && held.every((r) => r.state === "none" && !r.slice && !r.sk), "a curve that failed the gate is never drawn, and no 25-delta figure is read off it");
-    say(JSON.stringify(held.map((r) => r.label)) === JSON.stringify(["FIT AT LIMIT", "NO FIT", "NO FIT", "FEW QUOTES", "LOOSE FIT"]), "each withheld expiry is named for its reason: " + held.map((r) => r.label).join(" | "));
+    say(JSON.stringify(held.map((r) => r.label)) === JSON.stringify(["KINKED FIT", "NO FIT", "NO FIT", "FEW QUOTES", "LOOSE FIT"]), "each withheld expiry is named for its reason: " + held.map((r) => r.label).join(" | "));
     say(held.every((r) => typeof r.why === "string" && r.why.length > 12), "and carries the leaf's sentence");
     say(f.rows.filter((r) => r.gate === "sound").every((r) => r.state !== "none" && r.slice && r.sk), "a sound curve is drawn as before");
     say(f.open === want.open && f.open === "2026-09-25", "the page opens on the nearest sound curve inside the window (" + f.open + ")");
@@ -166,7 +166,7 @@ async function judge(o = {}) {
     say(f.curve === 0 && f.d25 === 0, "and draws no curve and no 25-delta marker there");
     say(f.atm !== null && f.tags.length >= 1 && /^ATM \d/.test(f.tags[0].t), "the at-the-money level stands alone: " + JSON.stringify(f.tags.map((t) => t.t)));
     say(f.tags.every((t) => t.x1 <= f.atm - 2 || t.x0 >= f.atm + 2), "and its label never crosses its own line");
-    say(/ran to the limit of its shape/.test(f.desc), "the chart's description says why in the leaf's words");
+    say(/bends more sharply than its quotes can show/.test(f.desc), "the chart's description says why in the leaf's words");
     const row = f.rows.find((r) => r.e === "2026-08-31");
     say((row.quotes > 0) === (f.heads[1].startsWith("Quotes")) && (row.quotes > 0 ? f.dots > 0 : true), "the column is named for what it holds: " + f.heads[1]);
     say(JSON.stringify(f.flowLabels) === JSON.stringify([TRT(START), TRT(END) + " TRT"]), "WITH BOTH ENDS THE FLOW CARD NAMES BOTH, in TRT: " + JSON.stringify(f.flowLabels));
@@ -184,7 +184,7 @@ eq(await judge(), [], "the gated page passes every check the planted builds must
   const page = await boot(clocked(stuck(), false), { vp: { width: 390, height: 844 } });
   const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: innerWidth, mini: [...document.querySelectorAll(".ftg-msvg text.ftg-cap")].map((n) => n.textContent) }));
   ok(m.sw <= m.vw + 1, "no sideways scroll on a phone with a withheld curve (" + m.sw + " of " + m.vw + ")");
-  ok(m.mini.some((t) => /fit at limit$/.test(t)), "and the phone's smile title names the reason: " + JSON.stringify(m.mini));
+  ok(m.mini.some((t) => /kinked fit$/.test(t)), "and the phone's smile title names the reason: " + JSON.stringify(m.mini));
   await page.context().close();
 }
 

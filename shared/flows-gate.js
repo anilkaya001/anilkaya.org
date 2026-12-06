@@ -1,5 +1,5 @@
 export const SMILE_GATE = Object.freeze({
-  RHO_EDGE: 0.999,
+  KINK_OVER_SPACING: 0.45,
   SIGMA_EDGE: 0.00505,
   MIN_QUOTES: Object.freeze({ svi: 7, "svi-repaired": 7, ssvi: 4, mixture: 6 }),
   RMSE_PTS: 3,
@@ -10,7 +10,7 @@ export const GATE_STATES = Object.freeze(["sound", "flat", "bound", "thin", "loo
 const SMILE_WHY = Object.freeze({
   none: "No curve was fitted at this expiry.",
   flat: "One volatility was published for this expiry, not a curve.",
-  bound: "The fit ran to the limit of its shape, so no curve is drawn.",
+  bound: "The fit bends more sharply than its quotes can show.",
   thin: "Too few quotes for a curve.",
   loose: "The fit misses its quotes, so no curve is drawn.",
 });
@@ -19,16 +19,39 @@ const verdicts = Object.freeze(Object.fromEntries(GATE_STATES.map((state) => [st
 
 const fin = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
+export function kinkWidth(method, params) {
+  const p = params && typeof params === "object" ? params : {};
+  if (method === "svi" || method === "svi-repaired") return fin(p.sigma);
+  if (method !== "ssvi") return null;
+  const rho = fin(p.rho), theta = fin(p.theta), eta = fin(p.eta), gamma = fin(p.gamma);
+  if (rho === null || theta === null || eta === null || gamma === null || !(theta > 0)) return null;
+  const phi = eta * Math.pow(theta, -gamma) * Math.pow(1 + theta, gamma - 1);
+  return phi > 0 ? Math.sqrt(Math.max(0, 1 - rho * rho)) / phi : null;
+}
+
+export function quoteGap(smile) {
+  const dk = fin(smile && smile.dk);
+  if (dk !== null && dk > 0) return dk;
+  const kq = smile && Array.isArray(smile.kq) ? smile.kq : null, n = fin(smile && smile.n);
+  const lo = kq ? fin(kq[0]) : null, hi = kq ? fin(kq[1]) : null;
+  return lo !== null && hi !== null && hi > lo && n !== null && n > 1 ? (hi - lo) / (n - 1) : null;
+}
+
+function kinked(smile) {
+  const width = kinkWidth(smile.method, smile.params);
+  if (width === null) return false;
+  const gap = quoteGap(smile);
+  return gap === null ? smile.method !== "ssvi" && width <= SMILE_GATE.SIGMA_EDGE : width < SMILE_GATE.KINK_OVER_SPACING * gap;
+}
+
 export function smileGate(smile) {
   if (!smile || typeof smile !== "object" || typeof smile.method !== "string") return verdicts.none;
   const m = smile.method;
   if (m === "flat") return verdicts.flat;
   const min = SMILE_GATE.MIN_QUOTES[m];
   if (min === undefined) return verdicts.none;
-  const p = smile.params && typeof smile.params === "object" ? smile.params : {};
-  const rho = fin(p.rho), sigma = fin(p.sigma), n = fin(smile.n), rmse = fin(smile.rmseIvPts);
-  if (m !== "mixture" && rho !== null && Math.abs(rho) >= SMILE_GATE.RHO_EDGE) return verdicts.bound;
-  if ((m === "svi" || m === "svi-repaired") && sigma !== null && sigma <= SMILE_GATE.SIGMA_EDGE) return verdicts.bound;
+  const n = fin(smile.n), rmse = fin(smile.rmseIvPts);
+  if (kinked(smile)) return verdicts.bound;
   if (n !== null && n < min) return verdicts.thin;
   if (rmse !== null && rmse > SMILE_GATE.RMSE_PTS) return verdicts.loose;
   return verdicts.sound;
