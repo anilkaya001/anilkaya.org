@@ -54,6 +54,7 @@ export const PRODUCTS = Object.freeze({
   "card-x": product({ kind: "ticker", required: ["v", "ticker", "sessionDate", "generatedAt"] }),
   hist: product({ kind: "ticker", required: ["v", "ticker", "sessionDate", "generatedAt"] }),
   oracle: product({ kind: "ticker", shrinks: true, required: ["v", "ticker", "sessionDate", "generatedAt", "state", "calls"] }),
+  quotes: product({ kind: "ticker", shrinks: true, required: ["v", "ticker", "sessionDate", "generatedAt", "px", "q"] }),
   universe: product({ kind: "view", required: ["v", "sessionDate", "generatedAt", "n", "t", "cols", "units"] }),
   board: product({ kind: "view", required: ["v", "side", "sessionDate", "generatedAt", "rows"] }),
   roster: product({ kind: "view", required: ["v", "sessionDate", "generatedAt", "depth"] }),
@@ -64,7 +65,7 @@ export const PRODUCTS = Object.freeze({
 
 export function productOf(key) {
   const text = String(key);
-  const prefixed = /^(card-x|card|hist|oracle):/.exec(text);
+  const prefixed = /^(card-x|card|hist|oracle|quotes):/.exec(text);
   if (prefixed) return prefixed[1];
   if (text === "universe" || text === "roster" || text === "focus" || text === "meta") return text;
   if (text.startsWith("board:")) return "board";
@@ -72,7 +73,7 @@ export function productOf(key) {
 }
 
 export const tickerOfKey = (key) => {
-  const prefixed = /^(?:card-x|card|hist|oracle):(.*)$/.exec(String(key));
+  const prefixed = /^(?:card-x|card|hist|oracle|quotes):(.*)$/.exec(String(key));
   return prefixed ? prefixed[1] : null;
 };
 
@@ -235,6 +236,21 @@ function oracleChecks(obj, structural) {
   else if (Array.isArray(obj.calls) && obj.calls.length > 3) structural.push({ code: "invalid_shape", path: "calls" });
 }
 
+function quotesChecks(obj, structural) {
+  if (obj.v !== undefined && obj.v !== 1) structural.push({ code: "schema_version", path: "v" });
+  if (obj.px !== undefined && !(typeof obj.px === "number" && obj.px > 0)) structural.push({ code: "invalid_shape", path: "px" });
+  if (obj.q === undefined) return;
+  if (!Array.isArray(obj.q)) { structural.push({ code: "rows_type", path: "q" }); return; }
+  const limit = Math.min(obj.q.length, 200);
+  for (let i = 0; i < limit; i++) {
+    const row = obj.q[i];
+    if (!Array.isArray(row) || row.length !== 3 || typeof row[0] !== "string" || typeof row[1] !== "number" || typeof row[2] !== "number" || row[1] < 0 || !(row[2] > 0) || row[2] < row[1]) {
+      structural.push({ code: "row_shape", path: "q[" + i + "]" });
+      return;
+    }
+  }
+}
+
 function basePanels(id, obj) {
   if (id === "card") return { names: CARD_PANELS, ok: (n) => obj.panels && isObj(obj.panels) && isObj(obj.panels[n]) && PASS.has(obj.panels[n].status) };
   if (id === "card-x") return { names: CARDX_SECTIONS, ok: (n) => isObj(obj[n]) && PASS.has(obj[n].status) };
@@ -289,6 +305,7 @@ export function inspect(key, text, { now = Date.now() } = {}) {
     if (id === "card-x" && obj.v !== undefined && !(Number.isInteger(obj.v) && obj.v >= 1)) structural.push({ code: "schema_version", path: "v" });
     if (id === "hist" && obj.v !== undefined && !(Number.isInteger(obj.v) && obj.v >= 1)) structural.push({ code: "schema_version", path: "v" });
     if (id === "oracle") oracleChecks(obj, structural);
+    if (id === "quotes") quotesChecks(obj, structural);
     if (id === "universe") universeChecks(obj, structural, flags);
     if (id === "board") boardChecks(obj, structural);
     if (id === "focus" && obj.rows !== undefined && !isObj(obj.rows)) structural.push({ code: "invalid_shape", path: "rows" });

@@ -4,6 +4,7 @@ import { sessionPrints } from "../../../shared/flows-positioning.js";
 import { holdingsStocks } from "../../../shared/flows-focus.js";
 import { regimeState } from "../../../shared/flows-neuron.js";
 import { cardTier } from "../../../shared/flows-neuron-coverage.js";
+import { blockTally } from "../../../shared/flows-preclose.js";
 import * as QP from "../../flows-quant-pipeline.mjs";
 import { attachVol, coneThinOf } from "../../flows-legs/vol.mjs";
 import { runDispersion } from "../../flows-legs/dispersion.mjs";
@@ -87,8 +88,9 @@ export async function runCards(ctx) {
   const {
     stages, sessionDate, onBoard, byTicker, congressState, quantPass, scoredByTicker, chainByTicker, chainMiss,
     scoreTrack, scoreTrackPremium, first, generatedAt, marketCross, variationRun, screenerReadAt, deepSet, volLeg,
-    quantRate, crossSectionTickers, dating, screener, holdings, marketLegs, deepen,
+    quantRate, crossSectionTickers, dating, screener, holdings, marketLegs, deepen, preclose,
   } = ctx;
+  const early = preclose && preclose.pass ? preclose : null;
   const rotation = deepen ? deepen.set : new Set();
   stages.step("cards");
   let surfaceReported = false;
@@ -216,11 +218,25 @@ export async function runCards(ctx) {
           const closes = Array.isArray(e.features.candles) ? e.features.candles.map((c) => c && c[4]) : e.features.closes;
           const law = QP.garchLaw({ garch, ticker, sessionDate, closes, rate: quantRate ? quantRate.r : undefined });
           const state = regimeState(card, {});
-          const block = QP.engineBlock({
-            ticker, sessionDate, spot: spotPx, atr: e.features.atr, card, prep: quantPrep, rate: quantRate,
+          const blockOf = (prep, spot, crossSection) => QP.engineBlock({
+            ticker, sessionDate, spot, atr: e.features.atr, card, prep, rate: quantRate,
             garch, law, event: earnings ? earnings.next : null, state, strikes: e.raw.strikes,
-            crossSection: quantPass.crossSection.get(ticker) || null, coneThin: coneThinOf(volLeg, ticker),
+            crossSection, coneThin: coneThinOf(volLeg, ticker),
           });
+          const block = blockOf(quantPrep, spotPx, quantPass.crossSection.get(ticker) || null);
+          const earlyPrep = early ? early.pass.preps.get(ticker) || null : null;
+          if (earlyPrep) {
+            try {
+              const before = blockOf(earlyPrep, early.px.get(ticker), early.pass.crossSection.get(ticker) || null);
+              if (before) {
+                blockTally(early.tally.post, block);
+                blockTally(early.tally.pre, before);
+              }
+            } catch (error) {
+              early.failed = (early.failed || 0) + 1;
+              console.warn(`  preclose ${ticker}: ${error.message} — left out of the comparison`);
+            }
+          }
           engineOut = QP.attachEngine(card, block);
           engineBlock = block;
           const idea = rotation.has(ticker) ? null : QP.leadIdea(block);
