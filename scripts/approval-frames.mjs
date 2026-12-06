@@ -344,7 +344,7 @@ ${sections}
 <section class="card" id="superseded"><div class="card-h"><h2>Superseded frames</h2></div><p class="caption">These ${fx.superseded.frames.length} frames predate the 19:20 direction and show what it rejected. They are not what is asked of you.</p><ul class="note" style="columns:2">${sup}</ul></section></main></div></body></html>`;
 }
 
-const SHOT_RETRIES = 1;
+const SHOT_RETRIES = 3;
 
 export async function renderApproval({ out, chromium, capture = false, log = () => {} }) {
   const fx = loadFixtures();
@@ -368,6 +368,7 @@ export async function renderApproval({ out, chromium, capture = false, log = () 
         } catch (error) {
           if (attempt >= SHOT_RETRIES) throw error;
           log(`${f.id}: the capture failed (${String(error && error.message).split("\n")[0]}), taken again on a fresh page`);
+          await new Promise((done) => setTimeout(done, 400 * (attempt + 1)));
         } finally {
           await ctx.close();
         }
