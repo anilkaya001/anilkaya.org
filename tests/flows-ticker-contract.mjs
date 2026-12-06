@@ -179,7 +179,7 @@ async function pickView(page, mod, label) {
   return true;
 }
 
-const MODULES = ["m-worlds", "m-signal", "m-gamma", "m-hedge", "m-vol", "m-flow", "m-tape", "m-events", "m-pos", "m-context", "m-movelab", "m-network"];
+const MODULES = ["m-worlds", "m-signal", "m-gamma", "m-hedge", "m-vol", "m-flow", "m-tape", "m-events", "m-pos", "m-context", "m-movelab", "m-volmap", "m-network"];
 
 {
   for (const k of SENTINEL_KEYS) ok(!TICKER_PANEL_KEYS.includes(k), `the sentinel "${k}" is not a card.panels key`);
@@ -188,7 +188,7 @@ const MODULES = ["m-worlds", "m-signal", "m-gamma", "m-hedge", "m-vol", "m-flow"
   const map = new Map([...body.matchAll(/([A-Za-z_][A-Za-z0-9_]*): "([a-zA-Z-]+)"/g)].map((m) => [m[1], m[2]]));
   const built = new Set([...TICKER_SRC.matchAll(/mod\(\{ id: "(m-[a-z]+)"/g)].map((m) => m[1]).filter((id) => id !== "m-ideas"));
   eq([...built].sort().join(" "), [...MODULES, "m-screen", "m-private"].sort().join(" "),
-     "the page builds exactly the twelve dossier modules this contract sweeps, plus the private-markets lens, which exists only behind its switch and has its own suite, plus the lite page's Screen, swept by its own block below, and the glance's Ideas tab, which only holds the verdict");
+     "the page builds exactly the thirteen dossier modules this contract sweeps, plus the private-markets lens, which exists only behind its switch and has its own suite, plus the lite page's Screen, swept by its own block below, and the glance's Ideas tab, which only holds the verdict");
   for (const p of TICKER_PANELS) {
     ok(map.has(p.key), `registry panel "${p.key}" is placed in a module by the page's panel map — a panel no module reads is a feed call nobody sees`);
     ok(built.has(map.get(p.key)) || map.get(p.key) === "ftHero", `and "${p.key}" is placed in ${map.get(p.key)}, a module the page actually builds`);
@@ -357,7 +357,7 @@ try {
     eq(fold.ideas.length, 3, "1440x900: the engine's three ranked ideas are drawn");
     ok(fold.ideas.every(([t]) => t >= fold.dock.bottom), `1440x900: and all three follow the glance frame, below the dock (${fold.ideas.map(([t]) => Math.round(t)).join(", ")})`);
     const words = await page.evaluate(() => document.body.innerText.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length);
-    ok(words < 1054, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed`);
+    ok(words < 1058, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index`);
     await page.close();
   }
 
@@ -674,7 +674,7 @@ try {
     ok(pal.filter((r) => ["GLD", "NVDA", "COST"].includes(r[0])).every((r) => r[2]), "beside its depth glyph");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(200);
-    ok(await page.evaluate(() => document.querySelectorAll("#ftGrid > section:not(#m-ideas)").length === 12 && !document.getElementById("ftGrid").hidden), "and closing it leaves the dossier exactly where it was");
+    ok(await page.evaluate((n) => document.querySelectorAll("#ftGrid > section:not(#m-ideas)").length === n && !document.getElementById("ftGrid").hidden, MODULES.length), "and closing it leaves the dossier exactly where it was");
     eq(errors.length, 0, `the switcher throws nothing (${errors.join("; ")})`);
     await page.close();
   }
@@ -1578,7 +1578,7 @@ try {
       const errors = [];
       page.on("pageerror", (e) => errors.push(String(e)));
       await mount(page, full, { hash: bad });
-      ok(await page.evaluate(() => document.querySelectorAll("#ftGrid > section:not(#m-ideas)").length === 12), `a hash of ${JSON.stringify(bad)} paints the page anyway`);
+      ok(await page.evaluate((n) => document.querySelectorAll("#ftGrid > section:not(#m-ideas)").length === n, MODULES.length), `a hash of ${JSON.stringify(bad)} paints the page anyway`);
       eq(errors.length, 0, `and throws nothing (${errors.join("; ")})`);
       await page.close();
     }
@@ -1997,7 +1997,7 @@ try {
         unavailable: [...document.querySelectorAll("#ftGrid .ui-silent[data-state=unavailable], #ftGrid .ui-tile [data-state=unavailable], #ftGrid .ft-crow [data-state=unavailable]")].filter(vis).map((n) => (n.closest("[id]") || {}).id + ":" + ((n.closest(".ui-metric") || n).innerText || "").replace(/\s+/g, " ").trim()),
       };
     });
-    eq(got.mods.join(" "), "m-worlds m-gamma m-hedge m-vol m-flow m-tape m-context m-network", "an index dossier draws the two worlds the engine now prices for an index, leaves out every module an index card never carries (the score, earnings, insiders and short interest), and keeps the Flow network, which reads the name's own flagged windows");
+    eq(got.mods.join(" "), "m-worlds m-gamma m-hedge m-vol m-flow m-tape m-context m-volmap m-network", "an index dossier draws the two worlds the engine now prices for an index, leaves out every module an index card never carries (the score, earnings, insiders and short interest), and keeps the volatility map, which reads the fitted expiries an index card carries, and the Flow network, which reads the name's own flagged windows");
     eq(got.read, "card", "a verdict still being worded by the Neuron shows the card's own reading at once");
     ok(/^The greeks imply an? [a-z -]+ state/.test(got.line) && !/No read/.test(got.line), `and it is the implied-state reading the card carries, not a bare wait (${got.line})`);
     eq(got.vStates.filter((x) => x === "pending").length, 0, "with no pending pill on the verdict");
