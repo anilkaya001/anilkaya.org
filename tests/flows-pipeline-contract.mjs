@@ -5360,7 +5360,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
       for (let i = 0; i < 400 && x.publishes.length; i++) wide.note(x.publishes[0].replace("*", "X"));
     }
     wide.finish();
-    ok(JSON.stringify(wide.records()).length < 4096, `production-sized numbers keep the records inside 4 KiB (${JSON.stringify(wide.records()).length} bytes)`);
+    ok(JSON.stringify(wide.records()).length < 4224, `production-sized numbers keep the records inside 4 KiB and the 128 bytes the pre-close stage's record took (${JSON.stringify(wide.records()).length} bytes)`);
   }
 
   {

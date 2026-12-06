@@ -1,13 +1,10 @@
 import { appendFileSync } from "node:fs";
-import { sessionClose } from "../shared/flows-freshness.js";
-import { PRECLOSE, QUOTES_KIND } from "../shared/flows-preclose.js";
+import { QUOTES_KIND } from "../shared/flows-preclose.js";
 import { precloseSaid, runPrecloseRead } from "./flows-legs/preclose.mjs";
+import { fakePrecloseDeps } from "./flows-legs/preclose-fake.mjs";
 import { DRY_RUN } from "./flows-nightly/flags.mjs";
-import { DRY_SESSION_DATE, fakeChain } from "./flows-nightly/fixtures.mjs";
 import { listStored, publish, readStored, retire, targetRefusal } from "./flows-nightly/store.mjs";
 import { sleep, stats, uw } from "./flows-nightly/vendor.mjs";
-
-export const DRY_NAMES = Object.freeze(["SYX001", "SYX002", "SYX003", "SYX004", "SYX005", "SYX006"]);
 
 export async function listQuotes(list = listStored) {
   const listing = await list([QUOTES_KIND]);
@@ -16,29 +13,6 @@ export async function listQuotes(list = listStored) {
     for (const [key, row] of Object.entries(listing.keys)) out.set(key, row && typeof row.sessionDate === "string" ? row.sessionDate : null);
   }
   return out;
-}
-
-export function dryDeps() {
-  const closeMs = sessionClose(DRY_SESSION_DATE);
-  let at = closeMs - (PRECLOSE.LEAD_MIN + 30) * 60000;
-  const spot = (ticker) => 40 + 15 * DRY_NAMES.indexOf(ticker);
-  return {
-    fixture: true,
-    now: () => at,
-    sleep: async (ms) => { at += ms; },
-    readUniverse: async () => ({ t: DRY_NAMES.slice() }),
-    listQuotes: async () => new Map([["quotes:SYX006", DRY_SESSION_DATE], ["quotes:GONE1", "2026-08-21"]]),
-    uw: async (path, params = {}) => {
-      at += 400;
-      const ticker = path.split("/")[3];
-      const index = DRY_NAMES.indexOf(ticker);
-      if (path.endsWith("/stock-state")) {
-        return index === 4 ? { close: spot(ticker), market_time: "po", tape_time: new Date(at).toISOString() }
-          : { close: spot(ticker), market_time: "r", tape_time: new Date(at).toISOString() };
-      }
-      return fakeChain(ticker, spot(ticker), 9100 + index, { wide: index === 0, page: params.page || 0 });
-    },
-  };
 }
 
 function summaryLine(line) {
@@ -55,7 +29,7 @@ async function main() {
     const refused = targetRefusal();
     if (refused) throw new Error(refused);
   }
-  const deps = DRY_RUN ? dryDeps() : {
+  const deps = DRY_RUN ? fakePrecloseDeps() : {
     sleep, uw, listQuotes,
     readUniverse: async () => (await readStored("universe")).payload,
   };

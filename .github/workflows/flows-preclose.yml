@@ -47,5 +47,4 @@ jobs:
           FLOWS_INGEST_URL: ${{ secrets.FLOWS_INGEST_URL }}
           FLOWS_WRITE_BATCH: ${{ vars.FLOWS_WRITE_BATCH }}
           FLOWS_UW_TIMEOUT_MS: "15000"
-          FLOWS_UW_PLAN: advanced
         run: node scripts/flows-preclose.mjs

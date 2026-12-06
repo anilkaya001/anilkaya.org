@@ -489,7 +489,8 @@ ok(/blockTally\(early\.tally\.post, block\);\s+blockTally\(early\.tally\.pre, be
   ok(timeout >= LEAF.PRECLOSE.EARLY_MIN + LEAF.PRECLOSE.LEAD_MIN + 10 && timeout <= 600, `the job may wait out the early bound and read the window inside its ${timeout} minutes, and never runs ten hours`);
   ok(/concurrency:\n {2}group: flows-preclose\n {2}cancel-in-progress: false/.test(yml), "one reader at a time, and a waiting one is never cancelled");
   ok(/^permissions:\n {2}contents: read$/m.test(yml) && !/write/.test(yml), "it holds no write permission");
-  ok(/UW_API_KEY: \$\{\{ secrets\.UW_API_KEY \}\}/.test(yml) && /FLOWS_INGEST_TOKEN: \$\{\{ secrets\.FLOWS_INGEST_TOKEN \}\}/.test(yml) && /FLOWS_UW_PLAN: advanced/.test(yml), "it reads with the nightly's own credentials and plan");
+  ok(/UW_API_KEY: \$\{\{ secrets\.UW_API_KEY \}\}/.test(yml) && /FLOWS_INGEST_TOKEN: \$\{\{ secrets\.FLOWS_INGEST_TOKEN \}\}/.test(yml) && !/FLOWS_UW_PLAN/.test(yml), "it reads with the nightly's own credentials, and names no plan: it runs no governor");
+  ok(/FLOWS_UW_TIMEOUT_MS: "15000"/.test(yml), "each feed call is bounded at fifteen seconds, so one stalled call cannot eat the window");
   ok(/run: node scripts\/flows-preclose\.mjs --dry-run/.test(yml) && /run: node scripts\/flows-preclose\.mjs\n/.test(yml), "and proves itself on fixtures before it reads");
   ok(/FLOWS_PRECLOSE: \$\{\{ vars\.FLOWS_PRECLOSE \|\| 'shadow' \}\}/.test(nightly), "the nightly runs the comparison unless the repository variable says off");
   ok(/for wf in [^;]*flows-preclose\.yml[^;]*; do/.test(nightly), "and the weekly keepalive keeps the reader's schedule enabled");
