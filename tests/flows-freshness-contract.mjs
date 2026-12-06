@@ -353,7 +353,7 @@ const NYSE_PUBLISHED = Object.freeze({
       location: { href: "https://x.test/flows/" },
       matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
       document: { addEventListener() {}, removeEventListener() {}, getElementById: () => null, querySelector: () => null,
-        documentElement: { dataset: {}, style: {} }, hidden: false },
+        documentElement: { dataset: {}, style: {} }, body: { dataset: {} }, hidden: false },
       fetch: (url) => {
         asked.push(String(url));
         const body = typeof answer === "function" ? answer(asked.length - 1) : answer;
@@ -639,6 +639,8 @@ const NYSE_PUBLISHED = Object.freeze({
     q.UI.freshness({ sessionDate: "2026-09-29", source: "board" });
     q.UI.freshness({ ff: { stateAt: () => "stale" }, source: "strips" });
     eq(bar.dataset.label, "Stale", "and the pill's word is Stale, not the board's own date, when the session is current and a source is not");
+    eq(bar.dataset.state, "stale", "the pill states it");
+    eq(q.ctx.document.body.dataset.fxFresh, "stale", "AND THE BODY STATES WHAT THE PILL STATES: the brand mark's rules read the body, so a state written on the pill alone would leave the mark lit beside a stale pill");
   }
   {
     const fresh = readFileSync(new URL("../assets/js/flows-fresh.js", import.meta.url), "utf8");
