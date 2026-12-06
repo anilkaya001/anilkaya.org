@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as G from "../shared/flows-g2.js";
-import { buildGlass, parseRules, nestSelector, scopeSelector, outerShadow, G2_OUT, G2_PREFIX, G2_TIER1, G2_TIER2, G2_SCOPE } from "../scripts/build-flows-glass.mjs";
+import { buildGlass, parseRules, nestSelector, scopeSelector, outerShadow, specificity, spreadIs, cutList as cutListOf, G2_OUT, G2_PREFIX, G2_TIER1, G2_TIER2, G2_SCOPE } from "../scripts/build-flows-glass.mjs";
 import { evalShape } from "./lib/g2-world.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -224,12 +224,30 @@ const { css, report } = await buildGlass();
   eq(squares, report.round + report.zero + report.own, "a full circle, a square corner and an elliptical radius keep corner-shape round");
   ok(native.some((r) => r.selectors.some((s) => /\.ui-card$/.test(s)) && r.body === `corner-shape: superellipse(1.6); border-radius: ${Number((22 * scale).toFixed(4))}px;`), "the pane is superellipse(1.6) on a 28.6 px corner box, written as numbers");
 
+  eq([specificity(".a"), specificity("#x .a::before"), specificity("div > p:hover"), specificity(":is(.a, #x) .b"), specificity(":where(.a, #x) .b"), specificity('button:not(.x)[aria-pressed="true"]'), specificity("a:has(> img)"), specificity("li:nth-child(2n+1)")],
+     [[0, 1, 0], [1, 1, 1], [0, 1, 2], [1, 1, 0], [0, 1, 0], [0, 2, 1], [0, 0, 2], [0, 1, 1]], "the build reads a selector's weight as the cascade does: :is(), :not() and :has() weigh their heaviest argument and :where() nothing");
+  eq(spreadIs(".p :is(.a, .b)"), [".p .a", ".p .b"], "A SUBJECT THAT IS ONLY A LIST IS WRITTEN AS ITS MEMBERS: an engine files a rule under the class of its subject, and a list of several has none, so it would be tried on every element of the page");
+  eq(spreadIs(".p :is(.a, .b)::before"), [".p .a::before", ".p .b::before"], "what follows the list follows each member");
+  eq(spreadIs(".p :is(.a.x, .b .c)"), [".p .a.x", ".p :is(.b .c)"], "a member with an ancestor of its own keeps its :is(), because that ancestor need not lie under the rest");
+  eq(spreadIs(".p :is(.a, .b .c)"), [".p :is(.a, .b .c)"], "MEMBERS THAT WEIGH DIFFERENTLY ARE LEFT TOGETHER: a list weighs its heaviest member, and written apart the lighter ones would lose to rules they beat in the source");
+  eq(spreadIs(".p :is(.a, .b .c)", false), [".p .a", ".p :is(.b .c)"], "where weight does not matter, in the scope's one rule, they are written apart all the same");
+  eq(spreadIs(".p button:is(.a, .b)"), [".p button:is(.a, .b)"], "a subject with a name of its own is left as it is");
+  eq(spreadIs(".p :is(:is(.a, .b), .c)"), [".p .a", ".p .b", ".p .c"], "and a list inside a list is opened too");
+  {
+    const loose = [];
+    for (const f of report.files) for (const r of parseRules(fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8"), f)) {
+      if (!r.decls.has("border-radius")) continue;
+      for (const sel of r.selectors) if (spreadIs(sel).length !== 1) loose.push(sel);
+    }
+    eq(loose, [], "every selector the mirror reads is already written apart where its members weigh the same");
+  }
   eq(nestSelector(".a .b"), ".a .b", "a plain selector nests under the design body as it is");
   eq(nestSelector(".flows-body .fx-bar .x"), "&.flows-body .fx-bar .x", "one that names the body joins it");
   eq(nestSelector(G2_PREFIX + " .x"), "&" + G2_PREFIX + " .x", "and a design rule names the body twice, so every mirrored rule weighs its source plus one class and one attribute");
   assert.throws(() => nestSelector(":root .x"), /root selector/); checks++;
   eq(scopeSelector(".a .b"), ".a .b", "in the scope a plain selector is written as it is");
-  eq(scopeSelector(G2_PREFIX + " .x"), `:where(:scope):is(${G2_PREFIX}) .x`, "a design rule names the scope's root at its source's weight");
+  eq(scopeSelector(G2_PREFIX + " .x"), ".x", "a design rule's subject is written without the root, which the scope already is");
+  eq(scopeSelector(G2_PREFIX + ".has-side-open .x"), `:where(:scope):is(${G2_PREFIX}).has-side-open .x`, "unless it asks something more of the root");
   eq(scopeSelector(".flows-body .x"), ":where(:scope).flows-body .x", "and one that names the body names the root");
   eq(scopeSelector("body.flows-body .x"), "body:where(:scope).flows-body .x", "with a tag first where it has one");
   assert.throws(() => scopeSelector("html .x"), /root selector/); checks++;
@@ -298,7 +316,7 @@ const { css, report } = await buildGlass();
   ok(mirror.filter((r) => /^border-radius: [^;]+; --g2-k: initial(?: !important)?; --g2-f: initial(?: !important)?;$/.test(r.body)).length > 500 && !mirror.some((r) => /--g2-k: [^;]+; (?!--g2-f: )/.test(r.body)), "every radius rule of the path tier sets the clip and the ring together with the radius, so a smaller radius on the same element clears the clip of a larger one");
 
   const cutList = splitSelectors(/^\s*(.+) \{ clip-path: var\(--g2-k\); \}$/m.exec(scoped)[1]);
-  eq(cutList, report.cut.map(scopeSelector), "the scope's one rule lists the selectors the mirror can clip, in the scope's own form");
+  eq(cutList, cutListOf(report.cut), "the scope's one rule lists the selectors the mirror can clip, in the scope's own form");
   const canClip = new Set();
   for (const r of mirror) if (/--g2-k: (?!initial)/.test(r.body)) for (const s of r.selectors) canClip.add(unnest(s));
   eq([...canClip].sort(), report.cut, "and they are exactly the selectors of the rules that set a clip: a path, a height or a radius only the page knows, four corners that differ, or an inherited one");

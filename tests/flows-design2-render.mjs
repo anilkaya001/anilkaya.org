@@ -12,7 +12,7 @@ import { STRATEGY_TICKER, DESK_QUERY, strategyWorld, deskWorld } from "./lib/des
 import * as G2W from "./lib/g2-world.mjs";
 import { census, censusFaults } from "./lib/optics-world.mjs";
 import * as G from "../shared/flows-g2.js";
-import { buildGlass, GLASS_LENSES, GLASS_RIMS } from "../scripts/build-flows-glass.mjs";
+import { buildGlass, parseRules, spreadIs, GLASS_LENSES, GLASS_RIMS } from "../scripts/build-flows-glass.mjs";
 import { fakeD1 } from "./lib/d1-fake.mjs";
 import { audit, focusAudit, pressTab, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
 import { measureText, low } from "./lib/glass-world.mjs";
@@ -169,6 +169,15 @@ async function routeFailures(rows) {
     ["a prefix on the wrong value", SHEET + '\n.flows-body[data-design="1"] .a { margin: 0; }\n'],
   ];
   for (const [title, css] of wrongSheet) ok(sheetProblems(css).length > 0, "PLANTED WRONG BUILD FAILS: " + title);
+
+  const SNOW_LISTS = ['.flows-body[data-design="2"] > :is(.fx-snow, .fx-cap)', '.flows-body[data-design="2"][data-snow="on"] > :is(.fx-snow, .fx-cap)'];
+  const MIXED_LISTS = 13;
+  const subjects = (css) => [...new Set(parseRules(css, "flows-d2.css", false).flatMap((r) => r.selectors))];
+  const lists = (css) => subjects(css).filter((sel) => spreadIs(sel).length > 1).sort();
+  const mixed = (css) => subjects(css).filter((sel) => spreadIs(sel).length === 1 && spreadIs(sel, false).length > 1);
+  eq(lists(SHEET), SNOW_LISTS, "NO RULE'S SUBJECT IS A LIST OF CLASSES OF ONE WEIGHT: an engine files a rule under the class of its subject, a list of several has none, and the rule is then tried on every element of the page; the winter scene's two selectors, which its own suite pins, are the stated exceptions");
+  ok(mixed(SHEET).length <= MIXED_LISTS, `and the lists whose members weigh differently, which cannot be written apart without changing which rule wins, are no more than the ${MIXED_LISTS} counted on 2026-12-05 (${mixed(SHEET).length})`);
+  ok(lists(SHEET + '\n.flows-body[data-design="2"] :is(.zz-a, .zz-b) { margin: 0; }\n').length > SNOW_LISTS.length, "PLANTED WRONG BUILD FAILS: a new rule whose subject is a list");
 }
 
 {

@@ -74,7 +74,7 @@ function blockEnd(text, open) {
   throw new Error("build-flows-glass: a block that never closes");
 }
 
-export function parseRules(text, file) {
+export function parseRules(text, file, spread = true) {
   const rules = [];
   const walk = (from, to, ctx) => {
     let at = from;
@@ -96,7 +96,7 @@ export function parseRules(text, file) {
           if (colon < 0) continue;
           decls.set(d.slice(0, colon).trim().toLowerCase(), d.slice(colon + 1).trim().replace(/\s+/g, " "));
         }
-        const selectors = splitTop(prelude, ",").filter((s) => !ENGINE_PART.test(s));
+        const selectors = splitTop(prelude, ",").filter((s) => !ENGINE_PART.test(s)).flatMap((s) => (spread ? spreadIs(s) : [s]));
         if (selectors.length) rules.push({ file, ctx, selectors, decls });
       }
       at = close + 1;
@@ -123,6 +123,78 @@ const firstCompound = (sel) => {
   }
   return sel;
 };
+
+const closeOf = (text, open) => {
+  let depth = 0, quote = null;
+  for (let i = open; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) { if (ch === "\\") i++; else if (ch === quote) quote = null; continue; }
+    if (ch === '"' || ch === "'") { quote = ch; continue; }
+    if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") { depth--; if (depth === 0) return i; }
+  }
+  throw new Error("build-flows-glass: an unclosed bracket in " + text);
+};
+
+const NAME = /(?:[\w-]|[^\x00-\x7f]|\\.)*/y;
+const nameEnd = (text, from) => { NAME.lastIndex = from; NAME.exec(text); return NAME.lastIndex; };
+
+const lastCompoundAt = (sel) => {
+  let depth = 0, at = 0, quote = null;
+  for (let i = 0; i < sel.length; i++) {
+    const ch = sel[i];
+    if (quote) { if (ch === "\\") i++; else if (ch === quote) quote = null; continue; }
+    if (ch === '"' || ch === "'") { quote = ch; continue; }
+    if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    else if (depth === 0 && /[\s>+~]/.test(ch)) at = i + 1;
+  }
+  return at;
+};
+
+const heavier = (x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+
+export function specificity(sel) {
+  let a = 0, b = 0, c = 0, i = 0;
+  while (i < sel.length) {
+    const ch = sel[i];
+    if (ch === "#") { a++; i = nameEnd(sel, i + 1); }
+    else if (ch === ".") { b++; i = nameEnd(sel, i + 1); }
+    else if (ch === "[") { b++; i = closeOf(sel, i) + 1; }
+    else if (ch === ":") {
+      const element = sel[i + 1] === ":";
+      const start = i + (element ? 2 : 1), end = nameEnd(sel, start);
+      const name = sel.slice(start, end).toLowerCase();
+      let inner = null, next = end;
+      if (sel[end] === "(") { const close = closeOf(sel, end); inner = sel.slice(end + 1, close); next = close + 1; }
+      if (element || /^(?:before|after|first-line|first-letter)$/.test(name)) c++;
+      else if (name === "is" || name === "not" || name === "has") {
+        const most = splitTop(inner || "", ",").map(specificity).sort(heavier).pop() || [0, 0, 0];
+        a += most[0]; b += most[1]; c += most[2];
+      } else if (name !== "where") b++;
+      i = next;
+    }
+    else if (/[a-zA-Z_\\]/.test(ch) || ch > "\x7f" || (ch === "-" && /[a-zA-Z_-]/.test(sel[i + 1] || ""))) { c++; i = Math.max(i + 1, nameEnd(sel, i)); }
+    else i++;
+  }
+  return [a, b, c];
+}
+
+export function spreadIs(sel, exact = true) {
+  const at = lastCompoundAt(sel);
+  const last = sel.slice(at);
+  if (!last.startsWith(":is(")) return [sel];
+  const close = closeOf(last, 3);
+  const tail = last.slice(close + 1);
+  if (/[.#]/.test(tail.replace(/\[[^\]]*\]|\([^)]*\)/g, ""))) return [sel];
+  const list = splitTop(last.slice(4, close), ",");
+  if (list.length < 2) return [sel];
+  if (exact && new Set(list.map((item) => specificity(item).join())).size > 1) return [sel];
+  const lead = sel.slice(0, at);
+  return list.flatMap((item) => spreadIs(lead + (lastCompoundAt(item) > 0 ? `:is(${item})` : item) + tail, exact));
+}
+
+export const cutList = (selectors) => [...new Set(selectors.flatMap((sel) => spreadIs(sel, false)).map(scopeSelector))];
 
 export function nestSelector(sel) {
   if (sel.startsWith(G2_PREFIX)) return "&" + G2_PREFIX + sel.slice(G2_PREFIX.length);
@@ -182,6 +254,7 @@ function sheetOrder(root, pages) {
 export const G2_RING_INSIDE = "-2px";
 
 export function scopeSelector(sel) {
+  if (sel.startsWith(G2_PREFIX + " ")) return sel.slice(G2_PREFIX.length + 1);
   if (sel.startsWith(G2_PREFIX)) return `:where(:scope):is(${G2_PREFIX})` + sel.slice(G2_PREFIX.length);
   const first = firstCompound(sel);
   if (/^(?:html|:root)(?![\w-])/.test(first)) throw new Error("build-flows-glass: a radius on a root selector cannot be mirrored under the body: " + sel);
@@ -510,7 +583,7 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
     ...print(x2, "    ", nestSelector),
     "  }",
     `  ${G2_SCOPE} {`,
-    `    ${report.cut.map(scopeSelector).join(", ")} { clip-path: var(--g2-k); }`,
+    `    ${cutList(report.cut).join(", ")} { clip-path: var(--g2-k); }`,
     "    :focus-visible { outline-offset: var(--g2-f, var(--g2-o)) !important; }",
     "  }",
     "}",
