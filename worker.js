@@ -39,7 +39,8 @@ import { logFailure } from "./server/log.js";
 import { createRouter } from "./server/router.js";
 import { flowsReadRows } from "./server/routes/flows-read.js";
 import { flowsDeskRows } from "./server/routes/flows-desk.js";
-import { flowsFlowlabRows } from "./server/routes/flows-flowlab.js";
+import { flowsFlowlabRows, readClock as sessionClock, ttlFor as copyTtl, failTtlFor as failTtl } from "./server/routes/flows-flowlab.js";
+import { flowsBarsRows } from "./server/routes/flows-bars.js";
 import { createFlowlab } from "./server/flowlab.js";
 import { flowsAiRows } from "./server/routes/flows-ai.js";
 import { flowsReadyRows } from "./server/routes/flows-ready.js";
@@ -103,6 +104,7 @@ function createState() {
     scRefreshes: new Map(),
     fundsFill: null,
     flowlabFlights: new Map(),
+    barsFlights: new Map(),
     flowlabLogged: new Map(),
   };
 }
@@ -3323,6 +3325,7 @@ const ROUTER = createRouter(flowsReadRows({ readServed, readFlowsPayload, readWi
   positioningOpen: (env, session) => positioningMode(env, Boolean(session) && rtIsOwner(rtSwitches(env), session.username)),
   erClosed: (env, session) => !eventRiskOpen(env, rtIsOwner(rtSwitches(env), session.username)) }),
 flowsDeskRows({ scRefreshAllowed, vendorGate, serveCachedVendorRead, buildChainPayload, buildStrategyContext, buildStrategyExpiry, quoteResponse }),
+flowsBarsRows({ vendorGate, serveCachedVendorRead, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), readClock: sessionClock, ttlFor: copyTtl, failTtlFor: failTtl, now: chainReadMs, flights: state.barsFlights }),
 flowsFlowlabRows({ vendorGate, serveCachedVendorRead, readServed, passthrough, builders: FLOWLAB_BUILDERS, now: chainReadMs, flights: state.flowlabFlights,
   isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsAiRows({ askSpend, summaryResponse, readFlowsSummary, neuronProvenance, ensureFlowsTables, dossierResponse, askQuestion, askAnswer,

@@ -189,6 +189,7 @@
     const kit = bind(S.ctx.glance());
     paintLag();
     if (!kit || kit.st.dead) return;
+    if (kit.st.cdl && kit.st.cdl.on) { stamp(kit); return; }
     if (!!S.live !== !!kit.on) { stamp(kit); kit.paintChart(); return; }
     if (S.live) patch(kit);
     else { stamp(kit); describeNow(kit); }

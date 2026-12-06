@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "477";
+export const ASSET_VERSION = "478";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -1490,7 +1490,7 @@ ${UI_CHART_SCRIPTS}
 </html>`;
 }
 
-export function tickerPage({ username = "", scenes = false, privateLens = false, research = false, design = false, now = Date.now() } = {}) {
+export function tickerPage({ username = "", scenes = false, privateLens = false, research = false, design = false, bars = false, now = Date.now() } = {}) {
   return flowsDocument({
     title: "Ticker",
     description: "One name's options dossier: price against the priced move, the Neuron verdict with priced structures, and the dealer book, volatility, flow and positioning behind it.",
@@ -1517,7 +1517,7 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   <section class="ft-strip nn-host" data-nn="off" id="ftStrip" aria-label="Neuron verdict" hidden></section>
   <div class="ft-gmain" id="ftGMain">
     <section class="ft-gchart" aria-labelledby="ftGChartT">
-      <div class="ft-gchart-h"><h2 id="ftGChartT">Price, levels and the month ahead</h2><span id="ftGTabs"></span><span class="ft-sp"></span><span id="ftGRange"></span><span id="ftGReset"></span></div>
+      <div class="ft-gchart-h"><h2 id="ftGChartT">Price, levels and the month ahead</h2><span id="ftGTabs"></span><span class="ft-sp"></span>${bars ? `<span class="ft-gbars-ctl" id="ftGBarsCtl" hidden></span>` : ""}<span id="ftGRange"></span><span id="ftGReset"></span></div>
       <div class="ft-glance-chart" id="ftGlanceChart" role="tabpanel"></div>
       <div class="ft-gsurf" id="ftGSurf" role="tabpanel" hidden></div>${research ? `
       <div class="ft-response" id="ftGResponse" role="tabpanel" aria-labelledby="ftTabResponse" hidden></div>` : ""}
@@ -1563,7 +1563,9 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   <i hidden data-defer="movelab" data-src="${v("/assets/js/flows-ticker-movelab.js")}" id="ftMoveLab"></i>
   <i hidden data-defer="network" data-src="${v("/assets/js/flows-ticker-network.js")}" data-css="${v("/assets/css/flows-ticker-network.css")}" id="ftNetwork"></i>
   <i hidden data-defer="volmap" data-src="${v("/assets/js/flows-ticker-volmap.js")}" data-css="${v("/assets/css/flows-ticker-volmap.css")}" id="ftVolMap"></i>
-  <i hidden data-defer="live" data-src="${v("/assets/js/flows-ticker-live.js")}" id="ftLive"></i>${research ? `
+  <i hidden data-defer="live" data-src="${v("/assets/js/flows-ticker-live.js")}" id="ftLive"></i>${bars ? `
+  <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars-ind.js")}" data-css="${v("/assets/css/flows-bars.css")}"></i>
+  <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars.js")}" id="ftBars"></i>` : ""}${research ? `
   <i hidden data-defer="response" data-src="${v("/assets/js/flows-research-model.bundle.js")}" data-css="${v("/assets/css/flows-ticker-response.css")}"></i>
   <i hidden data-defer="response" data-src="${v("/assets/js/flows-ticker-response.js")}" id="ftResponse"></i>` : ""}${privateLens ? `
   <i hidden data-defer="private" data-src="${v("/assets/js/flows-ticker-private.js")}" data-css="${v("/assets/css/flows-ticker-private.css")}" id="ftPrivate"></i>` : ""}${scenes ? `

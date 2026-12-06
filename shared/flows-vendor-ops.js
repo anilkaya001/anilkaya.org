@@ -8,6 +8,7 @@ const DEFAULTS = Object.freeze({ method: "GET", plan: "advanced", envelope: "dat
 
 const RAW = [
   { id: "ohlc-1d", path: "/api/stock/{ticker}/ohlc/1d", op: "/api/stock/{ticker}/ohlc/{candle_size}", licence: "quote", klass: "static", limiter: "ondemand", reads: ["open", "high", "low", "close", "volume"] },
+  { id: "ohlc", path: "/api/stock/{ticker}/ohlc/{candle_size}", licence: "quote", klass: "market", limiter: "ondemand", maxBytes: 524288, reads: ["open", "high", "low", "close", "volume", "start_time", "market_time", "date"] },
   { id: "stock-state", path: "/api/stock/{ticker}/stock-state", licence: "quote", klass: "quote", limiter: "ondemand", reads: ["close", "prev_close", "open", "high", "low", "volume", "tape_time", "market_time"] },
   { id: "info", path: "/api/stock/{ticker}/info", licence: "text", klass: "slow", limiter: "ondemand", maxBytes: 32768, reads: ["full_name", "sector", "issue_type", "marketcap", "avg30_volume", "beta", "has_options", "has_dividend", "has_earnings_history", "next_earnings_date", "announce_time", "short_description"] },
   { id: "greek-flow", path: "/api/stock/{ticker}/greek-flow", licence: "aggregate", klass: "nightly" },

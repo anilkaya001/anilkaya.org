@@ -99,7 +99,7 @@ const specDigest = digestSpec(fs.readFileSync(path.join(ROOT, "docs/uw-openapi.y
     "/api/stock/{ticker}/volatility/term-structure/distribution", "/api/volatility/option-sentiment/top"],
     "the five live-only operations the nightly reads, and the volatility context the reading wants");
 
-  const files = spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "worker.js", "shared", "scripts", "server/flowlab.js"], { cwd: ROOT, encoding: "utf8" }).stdout
+  const files = spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "worker.js", "shared", "scripts", "server/flowlab.js", "server/routes/flows-bars.js"], { cwd: ROOT, encoding: "utf8" }).stdout
     .split("\n").filter((f) => /\.m?js$/.test(f))
     .filter((f) => !/fake|live-day\.mjs$|flows-ws-probe\.mjs$|ops-probe\.mjs$|launch-readiness\.mjs$/.test(f));
   ok(files.length > 40 && files.includes("worker.js") && files.includes("scripts/flows-pipeline.mjs") && files.includes("scripts/flows-probe.mjs"),
@@ -172,7 +172,7 @@ const specDigest = digestSpec(fs.readFileSync(path.join(ROOT, "docs/uw-openapi.y
   deep(listOps.filter((op) => tierOf.get(op) === "used" && !restRegistered.has(op)), [],
     "and no operation is labelled used that the registry does not carry");
   eq(registered.size, 190, "190 operations are registered: the 163 read over REST in production, the 26 the positioning package plans and the halt channel's socket path");
-  eq(OPS.length, 192, "one entry for each, the economy entry sharing the treasury yield's operation and the listings path carrying two for its active and delisted reads");
+  eq(OPS.length, 193, "one entry for each, the economy entry sharing the treasury yield's operation and the listings path carrying two for its active and delisted reads");
   const dossierIds = new Set([...Object.values(DOSSIER_OPS), ...SOURCES.map((s) => s.op)]);
   const read = new Set([...refs.keys(), ...dossierIds]);
   deep(OPS.filter((e) => !read.has(e.id)).map((e) => e.id), [], "READ IS TRUE: every registered id is named by a production call site or a dossier source");
@@ -220,7 +220,7 @@ const specDigest = digestSpec(fs.readFileSync(path.join(ROOT, "docs/uw-openapi.y
   deep(list.liveOnly.filter((op) => registered.has(op)).sort(), OPS.filter((e) => e.liveOnly && e.envelope !== null).map((e) => e.op).sort(),
     "the probe list's liveOnly and the registry's agree on every registered operation; the volatility context is probed and not yet read");
 
-  const onDemandFiles = new Set(["worker.js", "shared/flows-live-worker.js", "server/flowlab.js"]);
+  const onDemandFiles = new Set(["worker.js", "shared/flows-live-worker.js", "server/flowlab.js", "server/routes/flows-bars.js"]);
   const onDemand = new Set(dossierIds);
   for (const [id, where] of refs) if (where.some((f) => onDemandFiles.has(f))) onDemand.add(id);
   deep(OPS.filter((e) => e.limiter === "ondemand").map((e) => e.id).sort(), [...onDemand].sort(),
@@ -936,6 +936,7 @@ for (const hostile of ["https://evil.example", "https://api.unusualwhales.com.ev
   const SEEN_OUTSIDE_SPEC = {
     "/api/market/sector-etfs": ["last"], "/api/market/{ticker}/etf-tide": ["underlying_price"],
     "/api/stock/{ticker}/spot-exposures": ["start_time"],
+    "/api/stock/{ticker}/ohlc/{candle_size}": ["date"],
     "/api/option-trades/flow-alerts": ["start_time", "end_time", "iv_start", "iv_end"],
     "/api/etfs/{ticker}/holdings": ["type", "weight"],
     "/api/institution/{ticker}/ownership": ["units_changed"],
