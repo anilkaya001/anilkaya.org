@@ -23,7 +23,7 @@ const VOLDESK_EAGER = { bytes: 503, why: "WP3: the eager market script opens the
 const LOWER = ["mktSectors", "mktMovers", "mktAgainst", "mkVolume", "mkOi", "mkImpact", "mkInsiders", "mkDark", "mkSeason", "mkAdv", "mkExpiry", "mkVol", "mkRadar", "mkGroups"];
 const UPPER = ["mktTilt", "mktBreadth", "mktTape", "mkTide", "mkEtfSPY", "mkEtfQQQ", "mkEtfIWM", "mkSecTides"];
 
-const WIDE_SCREEN = { bytes: 631, why: "2560 x 1440 under the design switch: a chart takes the height its module has, up to three times its laptop height (the first-paint file, 70 B), and the term structure, the advancers histogram and the seasonality grid, which stated a fixed height, ask for theirs the same way (the chunk, 561 B); with the switch off each returns the height it returned" };
+const WIDE_SCREEN = { bytes: 649, why: "2560 x 1440 under the design switch: a chart takes the height its module has, up to three times its laptop height (the first-paint file, 70 B), and the term structure, the advancers histogram and the seasonality grid, which stated a fixed height, grow into the room their module has and never past it (the chunk, 579 B); with the switch off each returns the height it returned" };
 const CAP_TIDE_EAGER = { bytes: 5795, why: "the cap-weighted tide is a first-paint figure of the hero: the live or nightly rule, the withheld reasons and the painter stay in the first-paint file, and the lower modules handed to the chunk are unchanged" };
 {
   const eager = fs.statSync(path.join(ROOT, "assets/js/flows-market.js")).size;
