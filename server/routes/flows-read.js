@@ -26,6 +26,7 @@ const NIGHTLY = Object.freeze([
   ["focus", "focus", PENDING],
   ["roster", "roster", PENDING],
   ["record", "record", PENDING_RECORD],
+  ["tide-daily", "tide-daily", PENDING],
 ]);
 
 const OVERLAID = Object.freeze(["flowalerts", "pulse", "news"]);

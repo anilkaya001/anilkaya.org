@@ -38,6 +38,7 @@
   function followSaid(m) {
     const ss = m.follow && m.follow.sameSign;
     if (!m.index || m.closes < 2) return "The index was not read, so the tide is drawn alone.";
+    if (m.follow && typeof m.follow.said === "string" && m.follow.said) return m.follow.said + ".";
     const who = "Net tide and " + m.index.label + ": ";
     if (!ss || isNum(ss.k) === null || isNum(ss.n) === null || isNum(ss.share) === null) return who + DASH + " too few days.";
     const band = isNum(ss.lo) !== null && isNum(ss.hi) !== null ? "; 95% interval " + F.pct(ss.lo, 0) + " to " + F.pct(ss.hi, 0) : "";

@@ -232,6 +232,24 @@ function namesRules(payload, structural) {
   if (at >= 0) structural.push({ code: CODES.badShape, path: "t[" + at + "]" });
 }
 
+const TIDE_COLS = Object.freeze(["d", "netCall", "netPut", "net", "close", "open"]);
+
+function tideRules(payload, structural) {
+  if (payload.v !== 1) structural.push({ code: CODES.schemaVersion, path: "v" });
+  if (!Array.isArray(payload.cols) || payload.cols.length !== TIDE_COLS.length || payload.cols.some((c, i) => c !== TIDE_COLS[i])) structural.push({ code: CODES.badShape, path: "cols" });
+  if (!Array.isArray(payload.days) || payload.days.length === 0) { structural.push({ code: CODES.badShape, path: "days" }); return; }
+  let before = "";
+  const at = payload.days.findIndex((row) => {
+    if (!Array.isArray(row) || row.length !== TIDE_COLS.length) return true;
+    const [day, netCall, netPut, net, close, open] = row;
+    if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day <= before) return true;
+    before = day;
+    if (!Number.isSafeInteger(netCall) || !Number.isSafeInteger(netPut) || net !== netCall - netPut) return true;
+    return [close, open].some((v) => v !== null && !(typeof v === "number" && v > 0));
+  });
+  if (at >= 0) structural.push({ code: CODES.badShape, path: "days[" + at + "]" });
+}
+
 function quotesRules(payload, structural) {
   if (payload.v !== 1) structural.push({ code: CODES.schemaVersion, path: "v" });
   if (!(typeof payload.px === "number" && payload.px > 0)) structural.push({ code: CODES.badShape, path: "px" });
@@ -308,6 +326,7 @@ export function validate(key, payload, ctx = {}) {
       }
     } else if (p.id.startsWith("flowlab-")) flowlabRules(p.id, payload, structural);
     else if (p.id === "names") namesRules(payload, structural);
+    else if (p.id === "tide-daily") tideRules(payload, structural);
     else if (p.id === "universe") universeRules(payload, structural, flags);
     else if (p.id === "roster") rosterRules(payload, structural);
     else if (p.id === "meta") {

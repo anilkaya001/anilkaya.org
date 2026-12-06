@@ -32,6 +32,7 @@ import { runClose } from "./flows-nightly/sections/close.mjs";
 import { runContext } from "./flows-nightly/sections/context.mjs";
 import { runFocus } from "./flows-nightly/sections/focus.mjs";
 import { runRelationsStage } from "./flows-nightly/sections/relations.mjs";
+import { runTideDailyStage } from "./flows-nightly/sections/tide-daily.mjs";
 import { runPreclose } from "./flows-nightly/sections/preclose.mjs";
 import { runPositioning } from "./flows-nightly/sections/positioning.mjs";
 import { openTransport, runDeepenLedger, runDeepenPlan } from "./flows-nightly/sections/deepen.mjs";
@@ -300,6 +301,7 @@ async function main() {
     });
     await runMarket(ctx);
     await runMacroStage(ctx);
+    await runTideDailyStage(ctx);
     await runRecord(ctx);
     await runChains(ctx);
     await runAlerts(ctx);
