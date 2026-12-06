@@ -109,12 +109,33 @@ async function battery(E) {
     rule("a slice interpolated between two arbitrage-free slices is free of calendar and butterfly arbitrage against both", bad2 === 0 && n2 > 300);
     rule("where the interpolation linear in psi and rho times psi is free of arbitrage it is kept exactly", kept > 200 && same === kept);
   }
+  {
+    const F = { a: 0.02, b: 0.1, rho: -0.4, m: 0, sigma: 0.1 }, Ef = { a: 0.025, b: 0.05, rho: -0.4, m: 0, sigma: 0.1 };
+    const at = (p, T) => ({ a: p.a * T, b: p.b * T, rho: p.rho, m: p.m, sigma: p.sigma });
+    const quotes = (T, n) => { const out = []; for (let i = 0; i < n; i++) { const k = -0.3 + 0.6 * i / (n - 1), iv = Math.sqrt(rawW(F, k)); out.push({ k, iv, w: iv * iv * T, ivBid: iv - 0.002, ivAsk: iv + 0.002, weight: 1 }); } return out; };
+    const [T0, T1, T2] = [0.05, 0.1, 0.12];
+    const s0 = { method: "svi", T: T0, params: at(F, T0) };
+    const e = (T) => ({ method: "essvi", T, params: at(Ef, T), n: 25, dk: 0.025, q: { theta: rawW(at(Ef, T), 0), rho: -0.4, psi: 0.1 } });
+    const own = (T) => ({ method: "svi", T, params: at(F, T) });
+    const p1 = quotes(T1, 25), p2 = quotes(T2, 25);
+    const r1 = E.refineSlice(e(T1), own(T1), p1, s0, e(T2));
+    const st = (params) => { let s = 0; for (const q of p1) { const v = Math.sqrt(rawW(params, q.k) / T1); s += (v - q.iv) ** 2; } return Math.sqrt(s / p1.length); };
+    rule("an own fit that crosses a neighbouring slice is approached only as far as the surface allows: arbitrage-free, closer to the quotes, wings no steeper than the neighbour's",
+      !!r1 && r1.method === "svi-af" && E.sliceInSurface(r1.params, T1, -0.3, 0.3, s0, e(T2)) && st(r1.params) < st(e(T1).params) * 0.98 && r1.params.b <= at(Ef, T2).b * (1 + 1e-9) && r1.params.b > at(Ef, T1).b * 1.05);
+    const chain = E.refineChain([{ slice: s0, orig: s0, points: quotes(T0, 25) }, { slice: e(T1), orig: own(T1), points: p1 }, { slice: e(T2), orig: own(T2), points: p2 }]);
+    rule("and once the neighbour takes its own fit, a second pass takes the blocked one whole", chain.slices[1].method === "svi" && chain.slices[2].method === "svi" && chain.refined === 2 && Math.abs(chain.slices[1].params.b - at(F, T1).b) < 1e-15);
+    rule("a fit of a five-parameter form on fewer than seven quotes is never offered, so the surface's own slice stands", E.refineSlice(e(T1), own(T1), quotes(T1, 6), s0, e(T2)) === null);
+    const G = { a: 0.025, b: 0.1, rho: -0.4, m: 0, sigma: 0.004 };
+    const pk = quotes(T1, 25).map((q) => { const iv = Math.sqrt(rawW(G, q.k)); return { ...q, iv, w: iv * iv * T1, ivBid: iv - 0.002, ivAsk: iv + 0.002 }; });
+    const rk = E.refineSlice(e(T1), { method: "svi", T: T1, params: at(G, T1) }, pk, s0, null);
+    rule("a candidate the page's gate would withhold as kinked is never taken, though it fits its quotes best", rk === null || rk.params.sigma >= 0.45 * 0.025);
+  }
   return bad;
 }
 
 const base = await battery(await loadMutated(LEAF));
 assert.deepEqual(base, [], "THE ESSVI LEAF passes every rule");
-checks += 13;
+checks += 17;
 
 const PLANTS = [
   ["the Gatheral-Jacquier sufficient bound in place of the exact one", [["  return Math.min(lee, Math.sqrt(best)) * (1 - ESSVI_LINES.MARGIN);", "  return Math.min(lee, 2 * Math.sqrt(theta / (1 + Math.abs(rho)))) * (1 - ESSVI_LINES.MARGIN);"]]],
@@ -125,6 +146,12 @@ const PLANTS = [
   ["an inversion of the quotes never reported", [["    if (worst) inversions.push(worst);", "    void worst;"]]],
   ["interpolation linear in rho instead of rho times psi", [["  const rp = a.rho * a.psi + lam * (b.rho * b.psi - a.rho * a.psi);\n  return { theta, rho: psi > 0 ? Math.max(-ESSVI_LINES.RHO_MAX, Math.min(ESSVI_LINES.RHO_MAX, rp / psi)) : 0, psi };", "  return { theta, rho: a.rho + lam * (b.rho - a.rho), psi };"]]],
 ];
+PLANTS.push(
+  ["no search toward an own fit the surface blocks", [["for (let i = 0; i < ESSVI_LINES.REFINE_STEPS; i++) {", "for (let i = 0; i < 0; i++) {"]]],
+  ["one refinement pass only", [["pass < ESSVI_LINES.REFINE_PASSES", "pass < 1"]]],
+  ["a blend kept without the surface check", [["if (fits(p)) { lo = mid; found = p; } else hi = mid;", "{ lo = mid; found = p; }"]]],
+  ["a candidate taken without the page's gate", [["    if (!smileGate({ method, n: pts.length, rmseIvPts: st.rmseIv === null ? null : st.rmseIv * 100, params, dk, kq: [kMin, kMax] }).sound) return false;\n", ""]]],
+);
 const only = process.env.ESSVI_PLANT ? new RegExp(process.env.ESSVI_PLANT) : null;
 for (const [name, transforms] of PLANTS) {
   if (only && !only.test(name)) continue;
@@ -133,4 +160,4 @@ for (const [name, transforms] of PLANTS) {
   assert.ok(bad.length > 0, "PLANTED WRONG BUILD FAILS: " + name + " (nothing was reported)");
   if (process.env.ESSVI_SHOW) console.log("  " + name + " -> " + bad.join(" | "));
 }
-console.log(`✓ flows-essvi: ${checks} assertions, ${planted} planted wrong builds each failed — the eSSVI leaf against independent oracles: its butterfly bound against Gatheral's g on a dense grid (no arbitrage just under it, arbitrage just over it unless Lee binds), its raw SVI form against the slice, its support-function calendar test against a dense scan of 300 pairs, a known surface recovered with every slice inside its spreads, an empty expiry interpolated between its neighbours with no arbitrage, a reported inversion of the quotes, and interpolation in theta, psi and rho times psi held free of arbitrage on 600 random cases`);
+console.log(`✓ flows-essvi: ${checks} assertions, ${planted} planted wrong builds each failed — the eSSVI leaf against independent oracles: its butterfly bound against Gatheral's g on a dense grid (no arbitrage just under it, arbitrage just over it unless Lee binds), its raw SVI form against the slice, its support-function calendar test against a dense scan of 300 pairs, a known surface recovered with every slice inside its spreads, an empty expiry interpolated between its neighbours with no arbitrage, a reported inversion of the quotes, and interpolation in theta, psi and rho times psi held free of arbitrage on 600 random cases, and the refinement on the surface: an own fit that crosses a neighbouring slice approached only as far as the exact checks allow, taken whole on a second pass once the neighbour takes its own fit, and never on fewer than seven quotes or when the page's gate would call it kinked`);

@@ -357,7 +357,7 @@ try {
     eq(fold.ideas.length, 3, "1440x900: the engine's three ranked ideas are drawn");
     ok(fold.ideas.every(([t]) => t >= fold.dock.bottom), `1440x900: and all three follow the glance frame, below the dock (${fold.ideas.map(([t]) => Math.round(t)).join(", ")})`);
     const words = await page.evaluate(() => document.body.innerText.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length);
-    ok(words < 1058, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index`);
+    ok(words < 1059, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds`);
     await page.close();
   }
 
@@ -1847,6 +1847,7 @@ try {
     card.sessionDate = back;
     const graded = card.engine.structures.find((s) => card.engine.ideas.includes(s.id) && s.grade > 1);
     ok(graded, "an emitted engine idea grades above 1, so the cap has something to cap");
+    card.engine.ideas = [graded.id].concat(card.engine.ideas.filter((id) => id !== graded.id));
     const lp = card.engine.structures.find((s) => s.id === card.engine.ideas[0]);
     lp.ev = { ...(lp.ev || {}), p: null };
     lp.prob = { ...(lp.prob || {}), popP: null };

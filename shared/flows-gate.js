@@ -1,7 +1,7 @@
 export const SMILE_GATE = Object.freeze({
   KINK_OVER_SPACING: 0.45,
   SIGMA_EDGE: 0.00505,
-  MIN_QUOTES: Object.freeze({ svi: 7, "svi-repaired": 7, ssvi: 4, mixture: 6, essvi: 3, "essvi-interp": 0, "svi-af": 3 }),
+  MIN_QUOTES: Object.freeze({ svi: 7, "svi-repaired": 7, ssvi: 4, mixture: 6, essvi: 3, "essvi-interp": 0, "svi-af": 7 }),
   RMSE_PTS: 3,
 });
 
@@ -59,10 +59,13 @@ export function smileGate(smile) {
 
 export const OPEN_WINDOW = Object.freeze({ FROM: 7, TO: 60 });
 
+const gammaOf = (r) => Array.isArray(r.gamma) && r.gamma.some((g) => Number.isFinite(g) && g !== 0);
+
 export function openingExpiry(rows) {
   const list = Array.isArray(rows) ? rows.filter((r) => r && Number.isFinite(r.dte) && r.dte > 0) : [];
   if (!list.length) return null;
-  return list.find((r) => r.sound === true && r.dte >= OPEN_WINDOW.FROM && r.dte <= OPEN_WINDOW.TO) || list.find((r) => r.dte >= OPEN_WINDOW.FROM) || list[list.length - 1];
+  const inWindow = (r) => r.sound === true && r.dte >= OPEN_WINDOW.FROM && r.dte <= OPEN_WINDOW.TO;
+  return list.find((r) => inWindow(r) && gammaOf(r)) || list.find(inWindow) || list.find((r) => r.dte >= OPEN_WINDOW.FROM) || list[list.length - 1];
 }
 
 export function pathClock(path) {

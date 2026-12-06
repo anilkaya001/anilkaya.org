@@ -47,8 +47,13 @@ function clocked(card, withEnd) {
   return c;
 }
 
+const gammaCol = (card, d) => {
+  const s = card.panels && card.panels.surface, cells = s && ((s.oi && Array.isArray(s.oi.gamma) && s.oi.gamma) || (Array.isArray(s.grid) && s.grid));
+  const j = s && Array.isArray(s.expiries) ? s.expiries.map((x) => String(x).slice(0, 10)).indexOf(d) : -1;
+  return j < 0 || !cells ? null : cells.map((row) => (row ? row[j] : null));
+};
 const expect = (card) => {
-  const rows = card.engine.expiries.map((e) => ({ expiry: e.expiry, dte: e.dte, state: smileGate(e.smile).state, sound: smileGate(e.smile).sound }));
+  const rows = card.engine.expiries.map((e) => ({ expiry: e.expiry, dte: e.dte, state: smileGate(e.smile).state, sound: smileGate(e.smile).sound, gamma: gammaCol(card, e.expiry.slice(0, 10)) }));
   return { rows, open: openingExpiry(rows).expiry };
 };
 eq(expect(BASE).rows.map((r) => r.state), ["sound", "sound", "sound", "flat", "flat", "sound", "sound", "sound"], "the synthetic card's fits pass the gate, its flat expiries apart");

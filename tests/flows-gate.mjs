@@ -60,7 +60,7 @@ function battery(G) {
   say(st(withParams({ sigma: 0.001 }, { n: 3, rmseIvPts: 9, dk: 0.02 })) === "bound" && st(svi({ n: 2, rmseIvPts: 9 })) === "thin", "the first failed check names the state: kink, then quotes, then error");
   say(Object.isFrozen(G.smileGate(svi())) && G.smileGate(svi()) === G.smileGate(svi({ n: 30 })), "a verdict is one frozen object per state");
 
-  const rows = (list) => list.map(([dte, sound], i) => ({ expiry: "e" + i, dte, sound }));
+  const rows = (list) => list.map(([dte, sound, gamma], i) => ({ expiry: "e" + i, dte, sound, gamma }));
   const open = (list) => { const r = G.openingExpiry(rows(list)); return r ? r.expiry : null; };
   say(open([[2, true], [7, true], [30, true]]) === "e1", "the page opens on the nearest sound curve from seven days out");
   say(open([[2, true], [6, true], [7, false], [9, false], [18, true], [60, true]]) === "e4", "an unsound expiry is passed over for the next sound one");
@@ -70,6 +70,9 @@ function battery(G) {
   say(open([]) === null && G.openingExpiry(null) === null && open([[0, true], [-3, true]]) === null, "no expiry ahead is no choice");
   say(open([[7, "yes"], [30, true]]) === "e1", "only a true sound flag counts");
   say(G.openingExpiry([{ expiry: "a", dte: NaN, sound: true }, null, { expiry: "b", dte: 20, sound: true }]).expiry === "b", "a row with no day count is not a candidate");
+  say(open([[7, true, null], [25, true, [0, 2, null]], [40, true, [3]]]) === "e1", "within the window a sound curve that also has dealer gamma by strike opens first, so the rail shows both");
+  say(open([[7, true, [0, null]], [25, true, [0, 3]]]) === "e1" && open([[7, true, [0, null]], [25, true, null]]) === "e0", "a column of zeros and gaps is not gamma");
+  say(open([[7, true, null], [61, true, [1]]]) === "e0" && open([[7, true, null], [25, false, [1]]]) === "e0", "gamma never pulls the page outside the window or onto an unsound curve");
 
   const a = Date.parse("2026-08-24T13:31:00Z"), b = Date.parse("2026-08-24T20:00:00Z");
   const ck = G.pathClock({ startedAt: "2026-08-24T13:31:00Z", endedAt: "2026-08-24T20:00:00Z", minutes: 160 });
@@ -122,8 +125,10 @@ const PLANTS = [
   ["a null figure is read as zero", [["const fin = (v) => (typeof v === \"number\" && Number.isFinite(v) ? v : null);", "const fin = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);"]]],
   ["thin is named before the kink", [["  if (kinked(smile)) return verdicts.bound;\n", "  if (n !== null && n < min) return verdicts.thin;\n  if (kinked(smile)) return verdicts.bound;\n"]]],
   ["an unsound verdict carries no reason", [["why: state === \"sound\" ? null : SMILE_WHY[state]", "why: null"]]],
-  ["the page opens on the first expiry at seven days whatever its curve", [["list.find((r) => r.sound === true && r.dte >= OPEN_WINDOW.FROM && r.dte <= OPEN_WINDOW.TO) || ", ""]]],
-  ["the page opens on any sound curve however far", [["r.sound === true && r.dte >= OPEN_WINDOW.FROM && r.dte <= OPEN_WINDOW.TO", "r.sound === true && r.dte >= OPEN_WINDOW.FROM"]]],
+  ["the page opens on the first expiry at seven days whatever its curve", [["list.find((r) => inWindow(r) && gammaOf(r)) || list.find(inWindow) || ", ""]]],
+  ["gamma ignored when the page opens", [["list.find((r) => inWindow(r) && gammaOf(r)) || ", ""]]],
+  ["a column of zeros counted as gamma", [["Number.isFinite(g) && g !== 0", "Number.isFinite(g)"]]],
+  ["the page opens on any sound curve however far", [["const inWindow = (r) => r.sound === true && r.dte >= OPEN_WINDOW.FROM && r.dte <= OPEN_WINDOW.TO;", "const inWindow = (r) => r.sound === true && r.dte >= OPEN_WINDOW.FROM;"]]],
   ["the window ends before sixty days", [["r.dte <= OPEN_WINDOW.TO", "r.dte < OPEN_WINDOW.TO"]]],
   ["a truthy sound flag counts", [["r.sound === true &&", "r.sound &&"]]],
   ["the clock takes the active minutes for its span", [["const start = Number.isFinite(a) ? a : null, end = start !== null && Number.isFinite(b) && b > start ? b : null;", "const start = Number.isFinite(a) ? a : null, end = start !== null && Number.isFinite(b) && b > start ? b : start !== null && path && path.minutes > 0 ? start + path.minutes * 60000 : null;"]]],

@@ -1,4 +1,5 @@
 import { atmTotalVariance, calendarCheck, fitStats, fitSviRepaired, pava, pointsToArrays, quoteSpacing, sliceChecks, SMILE_LINES, sviButterflyCheck, sviWingCheck } from "./flows-quant-smile.js";
+import { SMILE_GATE, smileGate } from "./flows-gate.js";
 
 export const ESSVI_LINES = Object.freeze({
   RHO_MAX: 0.999,
@@ -18,6 +19,8 @@ export const ESSVI_LINES = Object.freeze({
   CHECK_POINTS: 601,
   CHECK_PAD: 0.5,
   PENALTY: 1e300,
+  REFINE_STEPS: 10,
+  REFINE_PASSES: 3,
 });
 
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
@@ -332,36 +335,52 @@ const betterFit = (a, b) => {
   return a.rmseIv !== null && (b.rmseIv === null || a.rmseIv < b.rmseIv * (1 - 1e-3));
 };
 
-export function refineSlice(base, orig, points, prev, next) {
-  if (!base || base.method !== "essvi" || !(base.T > 0)) return null;
+const mixRaw = (a, b, l) => ({ a: a.a + (b.a - a.a) * l, b: a.b + (b.b - a.b) * l, rho: a.rho + (b.rho - a.rho) * l, m: a.m + (b.m - a.m) * l, sigma: a.sigma + (b.sigma - a.sigma) * l });
+
+export function refineSlice(cur, orig, points, prev, next) {
+  if (!cur || !(cur.method === "essvi" || cur.method === "svi-af") || !(cur.T > 0) || !cur.params) return null;
   const pts = (points || []).filter((p) => p && fin(p.k) && (fin(p.iv) || fin(p.w))).slice().sort((a, b) => a.k - b.k);
-  if (pts.length < ESSVI_LINES.MIN_QUOTES) return null;
-  const T = base.T, kMin = pts[0].k, kMax = pts[pts.length - 1].k;
-  let best = null, bs = fitStats(base.params, pts, T);
+  if (pts.length < Math.max(ESSVI_LINES.MIN_QUOTES, SMILE_GATE.MIN_QUOTES.svi)) return null;
+  const T = cur.T, kMin = pts[0].k, kMax = pts[pts.length - 1].k, start = cur.params, dk = quoteSpacing(pts.map((p) => p.k));
+  let best = null, bs = fitStats(start, pts, T);
+  const fits = (params) => sliceInSurface(params, T, kMin, kMax, prev, next);
   const take = (method, params) => {
-    if (!sliceInSurface(params, T, kMin, kMax, prev, next)) return false;
     const st = fitStats(params, pts, T);
     if (!betterFit(st, bs)) return false;
+    if (!smileGate({ method, n: pts.length, rmseIvPts: st.rmseIv === null ? null : st.rmseIv * 100, params, dk, kq: [kMin, kMax] }).sound) return false;
     best = { method, params, st }; bs = st;
     return true;
   };
-  if (orig && orig.method === "svi" && orig.params) take("svi", orig.params);
-  if (!best && bs.fitInSpread !== 1 && pts.some((p) => fin(p.iv))) {
-    const r = fitSviRepaired({ T, points: pts.filter((p) => fin(p.iv)), prev: prev ? [prev] : [], next: next ? [next] : [] }, base.params);
-    if (r && r.params) take("svi-af", r.params);
+  const toward = (method, target) => {
+    if (fits(target)) return take(method, target);
+    let lo = 0, hi = 1, found = null;
+    for (let i = 0; i < ESSVI_LINES.REFINE_STEPS; i++) {
+      const mid = (lo + hi) / 2, p = mixRaw(start, target, mid);
+      if (fits(p)) { lo = mid; found = p; } else hi = mid;
+    }
+    return found ? take("svi-af", found) : false;
+  };
+  if (orig && orig.method === "svi" && orig.params) toward("svi", orig.params);
+  if ((!best || best.method !== "svi") && bs.fitInSpread !== 1 && pts.some((p) => fin(p.iv))) {
+    const r = fitSviRepaired({ T, points: pts.filter((p) => fin(p.iv)), prev: prev ? [prev] : [], next: next ? [next] : [] }, start);
+    if (r && r.params) toward("svi-af", r.params);
   }
   if (!best) return null;
-  return { ...base, method: best.method, params: best.params, raw: best.params, fitInSpread: best.st.fitInSpread, rmseIvPts: best.st.rmseIv === null ? null : best.st.rmseIv * 100, base: base.q || null };
+  return { ...cur, method: best.method, params: best.params, raw: best.params, fitInSpread: best.st.fitInSpread, rmseIvPts: best.st.rmseIv === null ? null : best.st.rmseIv * 100, base: cur.base || cur.q || null };
 }
 
 export function refineChain(chain) {
   const out = chain.map((c) => c.slice);
-  let refined = 0;
-  for (let j = 0; j < out.length; j++) {
-    const c = chain[j];
-    if (!out[j] || out[j].method !== "essvi") continue;
-    const pick = refineSlice(out[j], c.orig, c.points, j > 0 ? out[j - 1] : null, j + 1 < out.length ? out[j + 1] : null);
-    if (pick) { out[j] = pick; refined++; }
+  const touched = new Set();
+  for (let pass = 0; pass < ESSVI_LINES.REFINE_PASSES; pass++) {
+    let moved = false;
+    for (let j = 0; j < out.length; j++) {
+      const c = chain[j], s = out[j];
+      if (!s || !(s.method === "essvi" || s.method === "svi-af")) continue;
+      const pick = refineSlice(s, c.orig, c.points, j > 0 ? out[j - 1] : null, j + 1 < out.length ? out[j + 1] : null);
+      if (pick) { out[j] = pick; touched.add(j); moved = true; }
+    }
+    if (!moved) break;
   }
-  return { slices: out, refined };
+  return { slices: out, refined: touched.size };
 }
