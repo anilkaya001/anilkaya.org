@@ -70,13 +70,171 @@
     return { guide, height, top, bottom, left: axisLeft, right, lo, hi, y };
   }
 
-  function mount(host, { ticker }) {
+  const CONVENTION = "on the feed's convention (dealers long calls, short puts)";
+  function profileOf(card) {
+    const lv = card && card.panels && card.panels.levels;
+    const z = lv && lv.status === "ok" && lv.zeroGamma ? lv.zeroGamma : null;
+    const pr = z && z.profile && Array.isArray(z.profile.x) && Array.isArray(z.profile.g) ? z.profile : null;
+    if (!pr) return null;
+    const pts = [];
+    for (let i = 0; i < pr.x.length; i++) { const x = +pr.x[i], g = +pr.g[i]; if (Number.isFinite(x) && x > 0 && Number.isFinite(g)) pts.push([x, g]); }
+    if (pts.length < 5) return null;
+    pts.sort((a, b) => a[0] - b[0]);
+    const spot = Number.isFinite(+lv.spot) && +lv.spot > 0 ? +lv.spot : null;
+    const flip = Number.isFinite(+z.px) && +z.px > 0 ? +z.px : null;
+    return { pts, spot, flip, asOf: typeof lv.asOf === "string" ? lv.asOf.slice(0, 10) : card.sessionDate || null };
+  }
+  function closesOf(card, n) {
+    const c = card && card.panels && card.panels.context;
+    const rows = c && Array.isArray(c.candles) ? c.candles : [];
+    const keys = c && Array.isArray(c.candleKeys) ? c.candleKeys : ["date", "open", "high", "low", "close", "volume"];
+    const di = keys.indexOf("date"), ci = keys.indexOf("close"), vi = keys.indexOf("volume");
+    return rows.filter((r) => Array.isArray(r) && /^\d{4}-\d{2}-\d{2}$/.test(r[di]) && Number.isFinite(+r[ci]) && +r[ci] > 0)
+      .map((r) => ({ d: r[di], c: +r[ci], v: vi >= 0 && Number.isFinite(+r[vi]) && +r[vi] > 0 ? +r[vi] : null })).slice(-n);
+  }
+  function gAt(pts, x) {
+    if (!(x >= pts[0][0] && x <= pts[pts.length - 1][0])) return null;
+    for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, g0] = pts[i - 1], [x1, g1] = pts[i]; return x1 > x0 ? g0 + (g1 - g0) * (x - x0) / (x1 - x0) : g1; }
+    return pts[pts.length - 1][1];
+  }
+  function runsOf(pts) {
+    const out = [];
+    const sg = (g) => (g < 0 ? -1 : g > 0 ? 1 : 0);
+    let cur = { sign: sg(pts[0][1]), lo: pts[0][0], open: true };
+    for (let i = 1; i < pts.length; i++) {
+      const a = sg(pts[i - 1][1]), b = sg(pts[i][1]);
+      if (a === b) continue;
+      const [x0, g0] = pts[i - 1], [x1, g1] = pts[i];
+      const x = g1 !== g0 ? x0 + (0 - g0) * (x1 - x0) / (g1 - g0) : (x0 + x1) / 2;
+      out.push({ ...cur, hi: x, shut: false });
+      cur = { sign: b, lo: x, open: false };
+    }
+    out.push({ ...cur, hi: pts[pts.length - 1][0], shut: true });
+    return out.filter((r) => r.sign !== 0 && r.hi > r.lo);
+  }
+  function niceStep(span, n) {
+    const raw = span / Math.max(1, n), mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+    return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * mag;
+  }
+  function siteView(card, ticker) {
+    const pr = profileOf(card);
+    const el = h("div", { class: "ft-r-site" });
+    if (!pr) return { el, has: false, repaint() {} };
+    const hist = closesOf(card, 15);
+    const vols = closesOf(card, 20).filter((r) => r.v !== null).map((r) => r.c * r.v);
+    const adv = vols.length >= 5 ? vols.reduce((a, b) => a + b, 0) / vols.length : null;
+    const svg = s("svg", { class: "ft-r-site-svg", role: "img", tabindex: "0", "aria-label": ticker + " dealer gamma by price beside the last " + hist.length + " closes" });
+    const plotEl = h("div", { class: "ft-r-site-plot" }, svg);
+    const read = h("p", { class: "ft-r-site-read", "aria-live": "polite" });
+    const facts = h("ul", { class: "ft-r-site-facts" });
+    const spot = pr.spot, gs = spot === null ? null : gAt(pr.pts, spot);
+    const line = (txt) => facts.append(h("li", null, txt));
+    if (gs !== null) line("At " + price(spot) + " the book is " + (gs < 0 ? "short gamma: hedges trade with the move" : "long gamma: hedges trade against the move") + ", about " + F.money(Math.abs(gs)) + " of stock for each 1% move.");
+    if (gs !== null && adv !== null) line("That is " + F.pct(Math.abs(gs) / adv, 2) + " of a typical day's dollar volume (" + F.money(adv) + ", 20-session mean).");
+    if (pr.flip !== null && spot !== null) line("The flip, where the book changes sign, is at " + price(pr.flip) + ", " + F.pct(pr.flip / spot - 1, 1, true) + " from spot.");
+    const runs = runsOf(pr.pts);
+    const said = (r) => (r.open && r.shut ? "across the whole grid, " + price(r.lo) + " to " + price(r.hi) : r.open ? "below " + price(r.hi) : r.shut ? "above " + price(r.lo) : "from " + price(r.lo) + " to " + price(r.hi));
+    const shortRuns = runs.filter((r) => r.sign < 0).map(said), longRuns = runs.filter((r) => r.sign > 0).map(said);
+    if (shortRuns.length) line("Short gamma " + shortRuns.join(" and ") + (longRuns.length ? "; long gamma " + longRuns.join(" and ") : "") + ".");
+    else if (longRuns.length) line("Long gamma " + longRuns.join(" and ") + ".");
+    const note = h("p", { class: "ft-r-evidence" }, "Dealer gamma by price from the stored chain of " + (pr.asOf ? F.day(pr.asOf) : DASH) + ", " + CONVENTION + ", from open interest and fitted volatility. It says how hedges respond to price, not where price goes.");
+    el.append(h("div", { class: "ft-r-site-grid" }, plotEl, h("aside", { class: "ft-r-site-side" }, facts, read)), note);
+    let geo = null;
+    function draw() {
+      const W = Math.max(300, Math.floor(plotEl.clientWidth || 600)), H = Math.max(240, Math.min(420, Math.floor(plotEl.clientHeight || 320)));
+      const top = 18, bottom = H - 26, left = 8, axis = 58, right = W - axis;
+      const split = left + (right - left) * 0.46, g0x = split + 14;
+      const xs = pr.pts.map((q) => q[0]);
+      const lo = xs[0], hi = xs[xs.length - 1];
+      const y = (v) => top + (hi - v) / (hi - lo) * (bottom - top);
+      const gmax = Math.max(...pr.pts.map((q) => Math.abs(q[1]))) || 1;
+      const mid = (g0x + right - 6) / 2, half = (right - 6 - g0x) / 2;
+      const gx = (g) => mid + g / gmax * half;
+      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+      svg.setAttribute("width", W);
+      svg.setAttribute("height", H);
+      svg.replaceChildren();
+      const id = "frs" + Math.random().toString(36).slice(2, 8);
+      const defs = s("defs", null, svg);
+      const clip = s("clipPath", { id: id + "c" }, defs); s("rect", { x: left, y: top, width: split - left, height: bottom - top }, clip);
+      const cp = s("clipPath", { id: id + "p" }, defs); s("rect", { x: mid, y: top, width: right - mid, height: bottom - top }, cp);
+      const cn = s("clipPath", { id: id + "n" }, defs); s("rect", { x: g0x, y: top, width: mid - g0x, height: bottom - top }, cn);
+      for (const r of runs) s("rect", { x: left, y: y(Math.min(hi, r.hi)), width: right - left, height: Math.max(0, y(Math.max(lo, r.lo)) - y(Math.min(hi, r.hi))), class: r.sign < 0 ? "ft-r-zs" : "ft-r-zl" }, svg);
+      const step = niceStep(hi - lo, Math.max(3, Math.floor((bottom - top) / 46)));
+      const ys = spot !== null && spot >= lo && spot <= hi ? y(spot) : null;
+      for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+        s("line", { x1: left, x2: right, y1: y(v), y2: y(v), class: "ft-r-grid" }, svg);
+        if (ys === null || Math.abs(y(v) - ys) >= 13) s("text", { x: right + 6, y: y(v) + 4, class: "ft-r-ax", text: F.px(v, 2) }, svg);
+      }
+      s("line", { x1: right + 0.5, x2: right + 0.5, y1: top, y2: bottom, class: "ft-r-grid" }, svg);
+      s("line", { x1: left, x2: W, y1: bottom + 0.5, y2: bottom + 0.5, class: "ft-r-grid" }, svg);
+      s("line", { x1: mid, x2: mid, y1: top, y2: bottom, class: "ft-r-zero" }, svg);
+      const curve = pr.pts.map((q) => [gx(q[1]), y(q[0])]);
+      const area = "M" + mid + "," + y(pr.pts[0][0]) + curve.map((q) => "L" + q[0].toFixed(1) + "," + q[1].toFixed(1)).join("") + "L" + mid + "," + y(pr.pts[pr.pts.length - 1][0]) + "Z";
+      s("path", { d: area, class: "ft-r-gl", "clip-path": "url(#" + id + "p)" }, svg);
+      s("path", { d: area, class: "ft-r-gs", "clip-path": "url(#" + id + "n)" }, svg);
+      s("polyline", { points: curve.map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" "), class: "ft-r-gc" }, svg);
+      if (hist.length > 1) {
+        const hx = (i) => left + 4 + (split - left - 8) * i / (hist.length - 1);
+        s("polyline", { points: hist.map((r, i) => hx(i).toFixed(1) + "," + y(r.c).toFixed(1)).join(" "), class: "ft-r-history", "clip-path": "url(#" + id + "c)" }, svg);
+        s("text", { x: hx(0), y: H - 8, class: "ft-r-ax", text: F.day(hist[0].d) }, svg);
+        s("text", { x: hx(hist.length - 1), y: H - 8, "text-anchor": "end", class: "ft-r-ax", text: F.day(hist[hist.length - 1].d) }, svg);
+      }
+      s("text", { x: g0x, y: H - 8, class: "ft-r-ax", text: F.money(-gmax, true) }, svg);
+      s("text", { x: right - 6, y: H - 8, "text-anchor": "end", class: "ft-r-ax", text: F.money(gmax, true) }, svg);
+      s("text", { x: mid, y: 12, "text-anchor": "middle", class: "ft-r-ax ft-r-cap", text: "Dealer gamma per 1% move" }, svg);
+      s("text", { x: left, y: 12, class: "ft-r-ax ft-r-cap", text: "Last " + hist.length + " closes" }, svg);
+      if (pr.flip !== null && pr.flip >= lo && pr.flip <= hi) {
+        s("line", { x1: left, x2: right, y1: y(pr.flip), y2: y(pr.flip), class: "ft-r-flip" }, svg);
+        s("text", { x: g0x + 2, y: y(pr.flip) - 4, class: "ft-r-ax ft-r-flip-t", text: "Flip " + F.px(pr.flip, 2) }, svg);
+      }
+      if (spot !== null && spot >= lo && spot <= hi) {
+        s("line", { x1: left, x2: right, y1: y(spot), y2: y(spot), class: "ft-r-spot-l" }, svg);
+        const g = s("g", { class: "ft-r-tag", transform: "translate(0," + y(spot).toFixed(1) + ")" }, svg);
+        s("rect", { x: right + 1, y: -8, width: axis - 2, height: 16, rx: 2 }, g);
+        s("text", { x: right + 6, y: 4, text: F.px(spot, 2) }, g);
+      }
+      const ch = s("line", { x1: left, x2: right, y1: 0, y2: 0, class: "ft-r-cross", visibility: "hidden" }, svg);
+      const ct = s("g", { class: "ft-r-tag ft-r-ctag", visibility: "hidden" }, svg);
+      s("rect", { x: right + 1, y: -8, width: axis - 2, height: 16, rx: 2 }, ct);
+      s("text", { x: right + 6, y: 4 }, ct);
+      geo = { top, bottom, lo, hi, y, ch, ct, step: (hi - lo) / 80 };
+    }
+    function at(v) {
+      if (!geo) return;
+      if (v === null || !(v >= geo.lo && v <= geo.hi)) { geo.ch.setAttribute("visibility", "hidden"); geo.ct.setAttribute("visibility", "hidden"); read.textContent = ""; geo.cur = null; return; }
+      geo.cur = v;
+      const yy = geo.y(v), g = gAt(pr.pts, v);
+      geo.ch.setAttribute("y1", yy); geo.ch.setAttribute("y2", yy); geo.ch.setAttribute("visibility", "visible");
+      geo.ct.setAttribute("transform", "translate(0," + yy.toFixed(1) + ")"); geo.ct.lastChild.textContent = F.px(v, 2); geo.ct.setAttribute("visibility", "visible");
+      read.textContent = g === null ? "" : "At " + price(v) + ": " + (g < 0 ? "short gamma, hedges trade with the move" : "long gamma, hedges trade against the move") + ", " + F.money(Math.abs(g)) + " per 1% move" + (spot ? ", " + F.pct(v / spot - 1, 1, true) + " from spot" : "") + ".";
+    }
+    svg.addEventListener("pointermove", (e) => {
+      if (!geo) return;
+      const m = svg.getScreenCTM();
+      if (!m) return;
+      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+      at(pt.y >= geo.top && pt.y <= geo.bottom ? geo.hi - (pt.y - geo.top) / (geo.bottom - geo.top) * (geo.hi - geo.lo) : null);
+    });
+    svg.addEventListener("pointerleave", () => at(null));
+    svg.addEventListener("keydown", (e) => {
+      if (!geo || (e.key !== "ArrowUp" && e.key !== "ArrowDown" && e.key !== "Escape")) return;
+      e.preventDefault();
+      if (e.key === "Escape") { at(null); return; }
+      const base = geo.cur === null || geo.cur === undefined ? (spot || (geo.lo + geo.hi) / 2) : geo.cur;
+      at(Math.min(geo.hi, Math.max(geo.lo, base + (e.key === "ArrowUp" ? 1 : -1) * geo.step * (e.shiftKey ? 10 : 1))));
+    });
+    return { el, has: true, repaint() { if (!el.hidden && plotEl.clientWidth > 0) draw(); } };
+  }
+
+  function mount(host, { ticker, card }) {
     let model = null, result = null, revision = 0, selected = 0, drawing = null, resize = null, timer = null;
     const cache = new Map(), shown = new Set(SERIES.map(([key]) => key));
     const file = h("input", { type: "file", accept: ".json,application/json", hidden: true });
     const choose = h("button", { type: "button", class: "ft-gbtn", onclick: () => file.click() }, "Load snapshot");
     const save = h("button", { type: "button", class: "ft-gbtn", disabled: true }, "Export CSV");
-    const source = h("p", { class: "ft-r-source" }, "Use a recorded market-data snapshot for " + ticker + ".");
+    const site = siteView(card || null, ticker);
+    const source = h("p", { class: "ft-r-source" }, site.has ? "Dealer hedging by price for " + ticker + " from stored positioning. A recorded snapshot adds the full response model." : "Use a recorded market-data snapshot for " + ticker + ".");
     const status = h("p", { class: "ft-r-status", role: "status", hidden: true });
     const empty = h("div", { class: "ft-r-empty" }, h("b", null, "Awaiting market-data snapshot"), h("p", null, "An authorized JSON recording stays in this browser."),
       h("details", { class: "ft-r-method" }, h("summary", null, "Snapshot format"), h("p", null,
@@ -115,7 +273,9 @@
         host.replaceChildren(h("p", { class: "ft-r-unstyled", role: "status" }, "The response workspace could not load its styles. Reload the page to try again."));
         return;
       }
-      host.replaceChildren(h("div", { class: "ft-r-source-row" }, source, h("div", { class: "ft-r-tools" }, file, choose, save)), status, controls, empty, stage);
+      host.replaceChildren(h("div", { class: "ft-r-source-row" }, source, h("div", { class: "ft-r-tools" }, file, choose, save)), status, controls, empty, site.el, stage);
+      empty.hidden = site.has;
+      site.el.hidden = !site.has;
       shown0 = true;
       repaint();
     });
@@ -127,6 +287,7 @@
     }
 
     function repaint() {
+      if (shown0 && !host.hidden && !site.el.hidden) site.repaint();
       if (!shown0 || !model || !result || host.hidden || plot.clientWidth < 1) return;
       drawing = chart(svg, Math.max(270, Math.floor(plot.clientWidth)), model.history, result, selected, shown);
     }
@@ -157,6 +318,7 @@
       detail.hidden = legend.hidden = !ready;
       stage.hidden = false;
       empty.hidden = true;
+      site.el.hidden = true;
       cursor.max = String(Math.max(0, next.rows.length - 1));
       zones.replaceChildren(...next.zones.map((zone) => {
         const index = midpoint(next.rows, zone.center);
@@ -246,6 +408,7 @@
     if (typeof ResizeObserver === "function") {
       resize = new ResizeObserver(repaint);
       resize.observe(plot);
+      resize.observe(host);
     }
     return Object.freeze({ repaint, destroy() { live = false; revision++; clearTimeout(timer); resize?.disconnect(); host.removeAttribute("aria-busy"); host.replaceChildren(); } });
   }

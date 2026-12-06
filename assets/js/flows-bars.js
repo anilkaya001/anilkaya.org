@@ -132,13 +132,13 @@
 
   const levelsOf = (list) => (Array.isArray(list) ? list : []).filter((l) => l && Object.prototype.hasOwnProperty.call(LEVELS, l.kind) && fin(l.px) && l.px > 0 && typeof l.label === "string").map((l) => ({ kind: l.kind, label: l.label, px: l.px }));
 
-  function frame(b, view, L, inds, rk, levels) {
+  function frame(b, view, L, inds, rk, levels, ydom) {
     const span = view.to - view.from, px = (L.x1 - L.x0) / span;
     const i0 = Math.max(0, Math.floor(view.from)), i1 = Math.min(b.n, Math.ceil(view.to));
     const X = (i) => L.x0 + (i + 0.5 - view.from) * px;
     const over = inds.filter((it) => it.spec.pane === "price" && it.data);
     const own = inds.filter((it) => it.spec.pane === "own" && it.data).slice(0, L.panes.length);
-    const dom = domain(b, i0, i1, over.flatMap((it) => Object.values(it.data.lines)));
+    const dom = ydom && ydom[1] > ydom[0] ? ydom : domain(b, i0, i1, over.flatMap((it) => Object.values(it.data.lines)));
     if (!dom) return null;
     const Y = (v) => L.price.y0 + ((dom[1] - v) / (dom[1] - dom[0])) * (L.price.y1 - L.price.y0);
     const w = Math.max(1, Math.floor(px * GEO.BODY)), thin = px < GEO.THIN;
@@ -236,13 +236,14 @@
     const pref = readPref();
     const barHost = opts && opts.bar && opts.bar.nodeType === 1 ? opts.bar : null;
     const onScale = opts && typeof opts.onScale === "function" ? opts.onScale : null;
+    const onCross = opts && typeof opts.onCross === "function" ? opts.onCross : null;
     const padTop = opts && Number.isFinite(opts.top) ? Math.max(6, Math.min(60, Math.round(opts.top))) : 6;
-    const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, raw: null, b: null, rk: null, inds: [], view: null, cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
+    const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, raw: null, b: null, rk: null, inds: [], view: null, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
     const cache = new Map();
     const pts = new Map();
     let drag = null, timer = null, told = null, axis = null;
     function tell(a) {
-      const key = a ? [a.lo, a.hi, a.top, a.bottom].join(",") : "";
+      const key = a ? [a.lo, a.hi, a.top, a.bottom, a.foot, a.frame].join(",") : "";
       if (key === told) return;
       told = key;
       axis = a;
@@ -251,12 +252,13 @@
 
     const seg = UI.segmented("Bar size", SIZES.map(([k, label]) => ({ label, title: SAID[k] })), (i) => setTf(SIZES[i][0]), Math.max(0, SIZES.findIndex(([k]) => k === S.tf)));
     const extBtn = h("button", { class: "ft-gbtn fb-ext", type: "button", "aria-pressed": String(S.ext), title: "Pre-market and after-hours bars", onclick: () => { S.ext = !S.ext; extBtn.setAttribute("aria-pressed", String(S.ext)); writePref(S); if (S.raw) rebuild(true); } }, "Extended hours");
+    const fitBtn = h("button", { class: "ft-gbtn fb-fit", type: "button", hidden: "", title: "Back to the latest bars with the price scale fitted to them", onclick: () => { if (S.b) { S.view = openView(S.b.n); S.ydom = null; paint(); } } }, "Fit chart");
     const indN = h("b", { class: "fb-n" });
     const indBtn = h("button", { class: "ft-gbtn", type: "button", "aria-haspopup": "dialog", onclick: () => openInd(null) }, "Indicators", indN);
     const dataBtn = h("button", { class: "ft-gbtn", type: "button", "aria-haspopup": "dialog", onclick: openData }, "Data");
     const read = h("div", { class: "fb-read" });
     const legend = h("div", { class: "fb-legend" });
-    const hint = h("span", { class: "visually-hidden", id: id + "h" }, "Arrow keys move across bars, Shift moves ten. Plus and minus zoom, zero resets, Home and End jump, Escape clears.");
+    const hint = h("span", { class: "visually-hidden", id: id + "h" }, "Arrow keys move across bars, Shift moves ten. Plus and minus zoom, zero resets, Home and End jump, Escape clears. Drag to move the chart, drag the price scale to stretch it, double-click to fit.");
     const canvas = h("canvas", { class: "fb-canvas", tabindex: "0", role: "img", "aria-describedby": id + "h" });
     const stateEl = h("div", { class: "fb-state", hidden: true });
     const over = h("div", { class: "fb-over" }, read, legend);
@@ -264,8 +266,8 @@
     const note = h("p", { class: "fb-note" });
     const indDlg = h("dialog", { class: "fb-dlg", "aria-labelledby": id + "it" });
     const dataDlg = h("dialog", { class: "fb-dlg", "aria-labelledby": id + "dt" });
-    const root = h("div", { class: "fb", "data-tf": S.tf }, barHost ? null : h("div", { class: "fb-bar" }, seg, extBtn, h("span", { class: "fb-sp" }), indBtn, dataBtn), plot, note, hint, indDlg, dataDlg);
-    if (barHost) barHost.replaceChildren(seg, extBtn, indBtn, dataBtn);
+    const root = h("div", { class: "fb", "data-tf": S.tf }, barHost ? null : h("div", { class: "fb-bar" }, seg, extBtn, h("span", { class: "fb-sp" }), fitBtn, indBtn, dataBtn), plot, note, hint, indDlg, dataDlg);
+    if (barHost) barHost.replaceChildren(seg, extBtn, fitBtn, indBtn, dataBtn);
     host.replaceChildren(root);
     const ctx = canvas.getContext("2d");
 
@@ -341,7 +343,7 @@
       if (tf === S.tf && S.raw) return;
       S.tf = tf;
       root.dataset.tf = tf;
-      S.view = null; S.cross = null; S.keyed = false;
+      S.view = null; S.ydom = null; S.cross = null; S.keyed = false;
       writePref(S);
       load();
     }
@@ -403,10 +405,12 @@
     function draw() {
       if (!S.b || !S.view || !S.styled || canvas.hidden || !size()) return;
       const L = S.L, b = S.b;
-      const fr = frame(b, S.view, L, S.inds, S.rk, S.levels);
+      const fr = frame(b, S.view, L, S.inds, S.rk, S.levels, S.ydom);
       S.fr = fr;
       ctx.clearRect(0, 0, L.W, L.H);
-      tell(fr ? { lo: fr.dom[0], hi: fr.dom[1], top: S.off + L.price.y0, bottom: S.off + L.price.y1 } : null);
+      tell(fr ? { lo: fr.dom[0], hi: fr.dom[1], top: S.off + L.price.y0, bottom: S.off + L.price.y1, foot: S.off + L.foot.y0, footH: GEO.FOOT, frame: S.off } : null);
+      const home = openView(b.n), away = S.ydom !== null || Math.abs(home.from - S.view.from) > 0.5 || Math.abs(home.to - S.view.to) > 0.5;
+      if (fitBtn.hidden === away) fitBtn.hidden = !away;
       if (!fr) return;
       const C = { ink: UI.cssVar("--label-1"), soft: UI.cssVar("--label-2"), faint: UI.cssVar("--label-3"), sep: UI.cssVar("--sep"), strong: UI.cssVar("--sep-strong"), up: UI.cssVar("--up-mark"), down: UI.cssVar("--down-mark"), upFill: UI.cssVar("--up-fill"), downFill: UI.cssVar("--down-fill"), ground: UI.cssVar("--surface-1") };
       const font = S.font;
@@ -476,12 +480,14 @@
         else if (!P.empty) { ctx.fillText(F.px(P.hi, 2), L.x1 + 6, P.y0 + 20); ctx.fillText(F.px(P.lo, 2), L.x1 + 6, P.y1 - 8); }
       }
       if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) tag(F.px(fr.last.v, fr.dp), fr.last.y, fr.last.up ? C.up : C.down, C.ground);
+      let cp = null;
       if (at !== null) {
         const x = Math.round(L.x0 + (at + 0.5 - S.view.from) * fr.px) + 0.5;
-        line(x, 0, x, bottom, C.faint, [3, 3]);
+        line(x, 0, x, bottom, C.soft, [4, 4]);
         if (!S.keyed && S.cross.y !== null && S.cross.y >= L.price.y0 && S.cross.y <= L.price.y1) {
           const v = fr.dom[1] - ((S.cross.y - L.price.y0) / (L.price.y1 - L.price.y0)) * (fr.dom[1] - fr.dom[0]);
-          line(L.x0, Math.round(S.cross.y) + 0.5, L.x1, Math.round(S.cross.y) + 0.5, C.faint, [3, 3]);
+          cp = v;
+          line(L.x0, Math.round(S.cross.y) + 0.5, L.x1, Math.round(S.cross.y) + 0.5, C.soft, [4, 4]);
           tag(F.px(v, fr.dp), S.cross.y, C.soft, C.ground);
         }
         const text = b.unit === "day" ? dayText(b.t[at]) : F.time(b.t[at] * 1000, false) || "";
@@ -491,6 +497,7 @@
         ctx.fillStyle = C.ground; ctx.textAlign = "center"; ctx.fillText(text, tx, bottom + GEO.FOOT / 2 + 1);
       }
       readout(shownAt);
+      if (cp !== S.crossPx) { S.crossPx = cp; if (onCross) try { onCross(cp); } catch (e) { console.error("flows-bars: cross listener failed", e); } }
     }
 
     function said(i) {
@@ -537,19 +544,24 @@
       else if (e.key === "End") move(n - 1, true);
       else if (e.key === "+" || e.key === "=") { S.view = zoomView(S.view, n, 0.8, mid); paint(); }
       else if (e.key === "-" || e.key === "_") { S.view = zoomView(S.view, n, 1.25, mid); paint(); }
-      else if (e.key === "0") { S.view = openView(n); paint(); }
+      else if (e.key === "0") { S.view = openView(n); S.ydom = null; paint(); }
       else if (e.key === "Escape" && S.cross) { S.cross = null; S.keyed = false; paint(); }
       else return;
       e.preventDefault();
     }
 
     const local = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const onPriceAxis = (p) => !!S.L && p.x > S.L.x1 && p.y >= S.L.price.y0 && p.y <= S.L.price.y1;
+    const cursor = (c) => { if (S.cur !== c) { S.cur = c; canvas.style.cursor = c === "crosshair" ? "" : c; } };
     function onDown(e) {
       if (!S.b || !S.view || !S.L) return;
-      pts.set(e.pointerId, local(e));
+      const p = local(e);
+      pts.set(e.pointerId, p);
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { void err; }
-      const all = [...pts.values()];
-      drag = { view: S.view, x: all[0].x, moved: false, gap: all.length > 1 ? Math.abs(all[1].x - all[0].x) : 0, mid: all.length > 1 ? (all[0].x + all[1].x) / 2 : all[0].x };
+      const all = [...pts.values()], mouse = e.pointerType === "mouse";
+      drag = { view: S.view, x: all[0].x, y: all[0].y, moved: false, gap: all.length > 1 ? Math.abs(all[1].x - all[0].x) : 0, mid: all.length > 1 ? (all[0].x + all[1].x) / 2 : all[0].x,
+        dom: S.fr ? S.fr.dom.slice() : null, axis: all.length === 1 && onPriceAxis(p), mouse, vert: S.ydom !== null };
+      if (mouse) cursor(drag.axis ? "ns-resize" : "grabbing");
     }
     function onMove(e) {
       if (!S.b || !S.view || !S.L) return;
@@ -562,20 +574,31 @@
           S.view = zoomView(drag.view, n, drag.gap / gap, drag.view.from + ((drag.mid - S.L.x0) / (S.L.x1 - S.L.x0)) * span);
           drag.moved = true;
         } else {
-          const dx = all[0].x - drag.x;
-          if (Math.abs(dx) > 3) drag.moved = true;
-          if (drag.moved) S.view = panView(drag.view, n, -dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));
+          const dx = all[0].x - drag.x, dy = all[0].y - drag.y;
+          if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+          if (drag.moved && drag.axis && drag.dom) {
+            const f = Math.exp(Math.max(-3, Math.min(3, dy * 0.006))), mid = (drag.dom[0] + drag.dom[1]) / 2, half = ((drag.dom[1] - drag.dom[0]) / 2) * f;
+            S.ydom = [mid - half, mid + half];
+          } else if (drag.moved) {
+            S.view = panView(drag.view, n, -dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));
+            if (drag.mouse && drag.dom && (drag.vert || Math.abs(dy) > 12)) {
+              drag.vert = true;
+              const k = (drag.dom[1] - drag.dom[0]) / Math.max(1, S.L.price.y1 - S.L.price.y0);
+              S.ydom = [drag.dom[0] + dy * k, drag.dom[1] + dy * k];
+            }
+          }
         }
         if (drag.moved) { S.cross = null; paint(); }
         return;
       }
+      if (e.pointerType === "mouse") cursor(onPriceAxis(p) ? "ns-resize" : "crosshair");
       if (e.pointerType === "mouse" && per > 0) { S.cross = p.x <= S.L.x1 ? { i: barAt(S.view, S.L, n, p.x), y: p.y } : null; S.keyed = false; paint(); }
     }
     function onUp(e) {
       const had = pts.get(e.pointerId);
       pts.delete(e.pointerId);
       if (drag && !drag.moved && had && S.b && S.L && e.pointerType !== "mouse") { S.cross = { i: barAt(S.view, S.L, S.b.n, had.x), y: had.y }; S.keyed = false; paint(); }
-      if (!pts.size) drag = null;
+      if (!pts.size) { if (drag && drag.mouse) cursor("crosshair"); drag = null; }
       else { const all = [...pts.values()]; drag = { view: S.view, x: all[0].x, moved: true, gap: 0, mid: all[0].x }; }
     }
     function onWheel(e) {
@@ -587,7 +610,7 @@
       paint();
     }
     const onLeave = (e) => { if (e.pointerType === "mouse" && !S.keyed && S.cross) { S.cross = null; paint(); } };
-    const onDouble = () => { if (S.b) { S.view = openView(S.b.n); paint(); } };
+    const onDouble = () => { if (S.b) { S.view = openView(S.b.n); S.ydom = null; paint(); } };
 
     function dialog(dlg, titleId, title, body) {
       dlg.replaceChildren(h("div", { class: "fb-dlg-h" }, h("h3", { id: titleId }, title), h("button", { class: "ft-gbtn", type: "button", onclick: () => dlg.close() }, "Done")), body);
@@ -666,7 +689,7 @@
       setTf,
       scene: () => S.fr,
       scale: () => axis,
-      state: () => ({ levels: S.levels.length, tf: S.tf, ext: S.ext, list: S.list.map((it) => IND.keyOf(it)), n: S.b ? S.b.n : 0, view: S.view ? { from: S.view.from, to: S.view.to } : null, cross: S.cross ? S.cross.i : null, layout: S.L, failed: S.failed }),
+      state: () => ({ levels: S.levels.length, tf: S.tf, ext: S.ext, list: S.list.map((it) => IND.keyOf(it)), n: S.b ? S.b.n : 0, view: S.view ? { from: S.view.from, to: S.view.to } : null, cross: S.cross ? S.cross.i : null, ydom: S.ydom ? S.ydom.slice() : null, layout: S.L, failed: S.failed }),
       destroy: () => {
         S.dead = true;
         clearInterval(timer);

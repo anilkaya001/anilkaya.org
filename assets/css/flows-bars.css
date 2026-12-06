@@ -3,6 +3,7 @@
 .fb-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); }
 .fb-bar .ui-seg-i { padding: 0 9px; font-size: 12.5px; }
 .fb-sp { flex: 1; }
+.fb-fit[hidden] { display: none; }
 .fb-ext[aria-pressed="true"] { background: var(--accent-fill); color: var(--accent-soft); }
 .fb-n { margin-left: 6px; color: var(--label-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .fb-n:empty { display: none; }

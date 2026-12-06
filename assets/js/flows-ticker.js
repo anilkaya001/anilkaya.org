@@ -1052,7 +1052,7 @@
   function paintRail(read) {
     if (!railEl) return;
     closePop(false);
-    railEl.hidden = !STATE.glance || SURF.view !== "price";
+    railEl.hidden = !STATE.glance || (SURF.view !== "price" && SURF.view !== "bars");
     railEl.replaceChildren(nnEdge());
     GLANCE.focus = null;
     railEl.dataset.focus = "";
@@ -1194,7 +1194,7 @@
     RESPONSE.load = UI.defer("response", { when: "visible", el: host, label: "Price response" }).then(() => {
       if (SURF.view !== "response") return;
       try {
-        RESPONSE.api = window.FlowsUI.tickerResponse.mount(host, { ticker: STATE.card.ticker });
+        RESPONSE.api = window.FlowsUI.tickerResponse.mount(host, { ticker: STATE.card.ticker, card: STATE.card });
       } catch (e) {
         console.error("flows-ticker: response mount failed", e);
         host.replaceChildren(UI.silent(ST("unavailable", "The response workspace could not be opened."), "Price response", 140));
@@ -1217,7 +1217,7 @@
         const gl = window.FlowsUI.tickerGlance;
         let levels = [];
         try { levels = gl ? gl.model(STATE.card, "1M", {}).levels : []; } catch (e) { levels = []; }
-        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); } });
+        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
       } catch (e) {
         console.error("flows-ticker: chart mount failed", e);
         host.replaceChildren(UI.silent(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));
@@ -1230,6 +1230,7 @@
 
   function setView(view) {
     const bars = Boolean($("ftBars")), home = bars ? "bars" : "price";
+    if (view === "price" && bars) view = "bars";
     if (view === "surface" && SURF.gated) view = home;
     const main = $("ftGMain"), a = $("ftGlanceChart"), b = $("ftGSurf"), c = $("ftGResponse");
     if (!main || !a || !b || (view === "surface" && !$("ftSurface")) || (view === "response" && !c) || (view === "bars" && !bars)) return;
@@ -1239,7 +1240,12 @@
     SURF.view = view;
     main.dataset.view = view;
     main.toggleAttribute("data-both", pair);
-    if (SURF.tabs) { const tab = SURF.tabs.querySelector('[data-tab="surface"]'); if (tab) { tab.hidden = pair; SURF.tabs.hidden = pair && !c; } }
+    if (SURF.tabs) {
+      const tab = SURF.tabs.querySelector('[data-tab="surface"]');
+      if (tab) { tab.hidden = pair; SURF.tabs.hidden = pair && !c; }
+      const want = [...SURF.tabs.querySelectorAll("button")].findIndex((x) => x.dataset.tab === view);
+      if (want >= 0 && typeof SURF.tabs.pick === "function" && SURF.tabs.index() !== want) SURF.tabs.pick(want);
+    }
     const ttl = $("ftGChartT");
     if (ttl) ttl.textContent = CHART_TITLES[view] || CHART_TITLES.price;
     a.hidden = view !== "price" && view !== "bars";
@@ -1273,8 +1279,7 @@
     SURF.gated = gated;
     if (gated && SURF.view === "surface") setView("price");
     const short = !!(response || bars);
-    const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] : [];
-    views.push({ key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: bars ? "Month ahead" : short ? "Price" : "Price & levels" });
+    const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] : [{ key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: short ? "Price" : "Price & levels" }];
     if (surface) views.push({ key: "surface", tab: "ftTabSurface", panel: "ftGSurf", label: short ? "Surface" : "Surface & terrain", disabled: gated, title: why });
     if (response) views.push({ key: "response", tab: "ftTabResponse", panel: "ftGResponse", label: "Response" });
     const asked = new URLSearchParams(location.search).get("chart"), linked = (asked === "response" && response) || (asked === "bars" && bars) ? asked : null;
