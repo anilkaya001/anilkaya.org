@@ -107,8 +107,10 @@ const read = (page) => page.evaluate(() => {
     oiBars: bars("oi"), niBars: bars("ni"), niZero: zero("ni"),
     cashW: [...host.querySelectorAll(".fin-hbt i")].map((i) => i.style.getPropertyValue("--w")), net: t('[data-k="net"]'), balV: [...host.querySelectorAll(".fin-hbv")].map((n) => n.textContent),
     ocf: k("cf", "ocf"), capex: k("cf", "capex"), fcf: k("cf", "fcf"), cfPeriod: t('[data-b="cf"] .fin-p'),
+    tree: [...host.querySelectorAll(".fin-seg-t")].map((t) => [t.querySelector(".fin-hbl").textContent, t.querySelector(".fin-hbv").textContent, t.querySelector(".fin-hbt i").style.getPropertyValue("--w"), [...t.querySelectorAll(".fin-kids span")].map((k) => k.textContent)]),
+    treeNote: t('[data-k="tree"] .fin-tx'), stacks: host.querySelectorAll('[data-b="seg"] .fin-stack').length,
     seg: [...host.querySelectorAll(".fin-leg li")].map((li) => [...li.querySelectorAll("span")].map((s) => s.textContent)), segTitle: t('[data-b="seg"] h3'),
-    beats: k("eps", "beats"), last: k("eps", "last"), lastSub: sub("eps", "last"), next: k("eps", "next"),
+    beats: k("eps", "beats"), last: k("eps", "last"), lastSub: sub("eps", "last"), next: t('[data-b="eps"] [data-k="next"]'),
     dots: { rep: host.querySelectorAll('[data-k="eps-q"] .fin-rep').length, est: host.querySelectorAll('[data-k="eps-q"] .fin-est').length, up: host.querySelectorAll('[data-k="eps-q"] .fin-rep[data-tone="up"]').length, down: host.querySelectorAll('[data-k="eps-q"] .fin-rep[data-tone="down"]').length },
     counts: t(".fin-recl"), actions: [...host.querySelectorAll('[data-b="an"] tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent)),
     holders: [...host.querySelectorAll('[data-b="own"] tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent)),
@@ -125,6 +127,8 @@ const layout = (page) => page.evaluate(() => {
     blocks: [...host.querySelectorAll(".fin-b")].filter((b) => { const r = b.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 2; }).map((b) => b.dataset.b),
     cut: [...host.querySelectorAll(".fin-kv, .fin-kl, .fin-h h3, .fin-p, .fin-hbv, .fin-rgn")].filter(wide).map((n) => n.className + ":" + n.textContent),
     columns: new Set([...host.querySelectorAll(".fin-b")].map((b) => Math.round(b.getBoundingClientRect().left))).size,
+    rows: new Set([...host.querySelectorAll(".fin-b")].map((b) => Math.round(b.getBoundingClientRect().top))).size,
+    height: Math.round(host.querySelector(".fin").getBoundingClientRect().height),
     svgs: [...host.querySelectorAll("svg.fin-svg")].filter((s) => { const r = s.getBoundingClientRect(); return r.width < 40 || r.height < 12 || s.getAttribute("preserveAspectRatio"); }).length,
   };
 });
@@ -159,7 +163,7 @@ try {
   eq([r.balV, r.cashW, r.net], [["$300M", "$900M", "$1.50B"], ["20%", "60%", "100%"], "Net debt $600M"], "cash, debt and equity on one scale, and debt less cash");
   eq([r.ocf, r.capex, r.fcf, r.cfPeriod], ["$500M", "$100M", "$400M", "Four quarters to Sep 30, 2026 · USD"], "cash flow over four quarters: operating 500, capital spending 100 whatever its sign in the feed, free 400");
   eq([r.segTitle, r.seg], ["Revenue by product", [["Cloud Services", "50%", "$500M"], ["Devices", "30%", "$300M"], ["Licensing", "10%", "$100M"], ["2 more", "10%", "$100M"]]], "segments with their share of the stated total, taxonomy member names set in plain words, and the members not listed counted as the rest");
-  eq([r.beats, r.last, r.lastSub, r.next], ["3 of 5", "$1.20", "against $1.00 estimated", "$1.30"], "earnings per share: three beats among the five quarters with both figures, the last report, and the quarter not reported yet");
+  eq([r.beats, r.last, r.lastSub, r.next], ["3 of 5", "$1.20", "against $1.00 estimated", "Not reported yet, Dec '26: $1.30 estimated"], "earnings per share: three beats among the five quarters with both figures, the last report, and the quarter not reported yet");
   eq(r.dots, { rep: 5, est: 6, up: 3, down: 1 }, "one mark a figure: five reported, six estimated, three above and one below their estimate");
   eq(r.counts, "Buy 1Hold 1Sell 13 firms, 90 days", "the latest rating of each firm inside 90 days of now: an older rating of the same firm and a rating 187 days old are not counted");
   eq(r.actions.slice(0, 2), [["Dec 1", "Alpha Research", "upgraded to buy", "$150"], ["Nov 20", "<b>Beta</b> Securities", "maintained hold", "$120.50"]], "the latest actions, a firm's name as text");
@@ -167,12 +171,22 @@ try {
   eq(r.holders, [["Synthetic Index Trust", "12.0M", "12.0%", "+1.50M"], ["Example Asset Management", "8.00M", "8.0%", "−2.00M"], ["Sample Capital", "5.00M", "5.0%", "—"]], "holders: shares, their part of the shares outstanding, and the change where one is stated");
   ok(!/NaN|undefined|null|\[object/.test(r.text), "nothing prints a missing value as a word");
 
-  for (const width of [1320, 760, 358]) {
+  const nested = part({ ok: true, date: DAYS[0], groups: [{ g: "product", total: 1250 * M, n: 6, rows: [
+    { m: "us-gaapOperatingSegmentsMember / syxCloudServicesMember", v: 500 * M }, { m: "us-gaapOperatingSegmentsMember / syxHostingMember / syxCloudServicesMember", v: 300 * M },
+    { m: "syxProductsandServicesMember", v: 250 * M }, { m: "us-gaapOperatingSegmentsMember / syxSupportMember / syxCloudServicesMember", v: 200 * M }] }] });
+  await mount(page, { ticker: "SYX101", cardX: cardX({ breakdown: nested }), spot: 110, now: NOW });
+  const n = await read(page);
+  eq([n.tree, n.stacks, n.seg], [[["Cloud Services", "$500M", "100%", ["Hosting 60%", "Support 40%"]], ["Products and Services", "$250M", "50%", []]], 0, []],
+    "WHERE THE FEED LISTS A SEGMENT AND ITS PARTS TOGETHER, the parts stand under their segment as a share of it, the segments are bars on one scale, and no share of a whole that would count the parts twice is drawn");
+  eq(n.treeNote, "Parts are a share of their segment. 2 more lines are not listed.", "and the lines the record does not hold are counted");
+
+  for (const width of [2440, 1320, 760, 346]) {
     await page.evaluate((w) => { document.getElementById("box").style.width = w + "px"; }, width);
     await page.setViewportSize({ width: Math.max(390, width + 48), height: 900 });
     const l = await layout(page);
     eq([l.page, l.blocks, l.cut, l.svgs], [false, [], [], 0], `at a module width of ${width}px nothing leaves the module, no figure or label is cut and no chart is stretched or collapsed`);
-    eq(l.columns, width >= 1000 ? 4 : width >= 640 ? 2 : 1, `and the blocks stand in ${width >= 1000 ? "rows of two and three" : width >= 640 ? "two columns" : "one column"}`);
+    eq([l.columns, l.rows], width >= 1500 ? [6, 3] : width >= 1000 ? [4, 4] : width >= 640 ? [2, 6] : [1, 9], `and the nine blocks stand in ${width >= 1500 ? "three rows" : width >= 1000 ? "four rows" : width >= 640 ? "two columns" : "one column"}`);
+    if (width >= 1500) ok(l.height <= 640, `AT THE WIDTH OF A 2560 PX SCREEN THE WHOLE MODULE IS ${l.height} PX TALL, inside the 658 px an open module has on a 2560x1440 screen, so nothing of it is behind a scroll`);
   }
 
   eq(await mount(page, { ticker: "SYX101", cardX: { status: "pending", loading: true }, spot: 110, now: NOW }), "pending", "while the companion record is on its way the module says pending");
@@ -195,13 +209,14 @@ try {
     ["free cash flow adds capital spending", ["o !== null && c !== null ? o - Math.abs(c) : null", "o !== null && c !== null ? o + Math.abs(c) : null"], (x) => x.fcf === "$400M"],
     ["a quarter the feed did not state drawn as zero", ["values: asc.map((r) => num(r[k])), latest: a,", "values: asc.map((r) => num(r[k]) || 0), latest: a,"], (x) => x.oiBars.filter((b) => /fin-gap/.test(b.cls)).length === 1],
     ["growth against the previous quarter", ["const ya = yearAgo(inc, 0);", "const ya = inc[1] || null;"], (x) => x.revYoy === "+20.0% on the year"],
-    ["the range read from the high", ["(spot - lo) / (hi - lo)", "(hi - spot) / (hi - lo)"], (x) => x.at === "60%"],
+    ["a segment's parts counted beside it in one whole", ["if (!list.some((r) => r.up)) return", "if (list.length) return"], "nested"],
     ["a part left out read as an empty answer", ["if (p.shed) return { x: null, why: WHY.shed, at };", "if (p.shed) return { x: { ok: true }, why: null, at };"], null],
   ];
   for (const [name, patch, holds] of PLANTED) {
     const w = await open(browser, { patch });
     let good;
-    if (holds) { await mount(w.page, { ticker: "SYX101", cardX: cardX(), spot: 110, now: NOW }); good = holds(await read(w.page)); }
+    if (holds === "nested") { await mount(w.page, { ticker: "SYX101", cardX: cardX({ breakdown: nested }), spot: 110, now: NOW }); const x = await read(w.page); good = x.tree.length === 2 && x.stacks === 0; }
+    else if (holds) { await mount(w.page, { ticker: "SYX101", cardX: cardX(), spot: 110, now: NOW }); good = holds(await read(w.page)); }
     else { await mount(w.page, { ticker: "SYX101", cardX: cardX({ financials: shed }), spot: 110, now: NOW }); good = /Left out of tonight/.test((await read(w.page)).none.q || ""); }
     ok(!good, `PLANTED WRONG BUILD FAILS: ${name}`);
     await w.close();
@@ -209,4 +224,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`✓ flows-fin-render: ${checks} assertions — the Financials module of a name's page: declared only under the design switch, nine blocks from the stored companion record, every printed figure against the fixture's own arithmetic, bars on one scale with losses under the zero line and unstated quarters as outlines, third-party text as text, three module widths with nothing cut, the pending, fund, left-out, failed, empty and unread states as a dash with its reason, and five planted wrong builds`);
+console.log(`✓ flows-fin-render: ${checks} assertions — the Financials module of a name's page: declared only under the design switch, nine blocks from the stored companion record, every printed figure against the fixture's own arithmetic, bars on one scale with losses under the zero line and unstated quarters as outlines, third-party text as text, four module widths from a phone to a 2560 px screen with nothing cut, segments that nest drawn under their segment and never added to it, the pending, fund, left-out, failed, empty and unread states as a dash with its reason, and five planted wrong builds`);

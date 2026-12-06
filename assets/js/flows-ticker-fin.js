@@ -51,15 +51,16 @@
     return one.slice(0, at > 120 ? at : 236) + "…";
   }
 
-  function segName(raw) {
+  function segParts(raw) {
     const parts = raw.split(" / ").map((p) => {
       if (/\s/.test(p)) return p;
-      const t = p.replace(/^[a-z][a-z-]*(?=[A-Z])/, "").replace(/Member$/, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").trim();
+      const t = p.replace(/^[a-z][a-z-]*(?=[A-Z])/, "").replace(/Member$/, "").replace(/([a-z]{2,}s)and(?=[A-Z])/g, "$1And").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").trim();
       return t.replace(/\b(And|Of|The|For|In)\b/g, (w) => w.toLowerCase());
     }).filter(Boolean);
     const kept = parts.filter((p) => !/^(operating |reportable |business )?segments?$/i.test(p));
-    return (kept.length ? kept : parts).join(" · ") || raw;
+    return kept.length ? kept : parts.length ? parts : [raw];
   }
+  const segName = (raw) => segParts(raw).join(" · ");
 
   function part(dx, id) {
     const p = dx && dx.parts && typeof dx.parts === "object" ? dx.parts[id] : null;
@@ -156,10 +157,15 @@
 
     const g = brk.x ? rows(brk.x.groups)[0] : null;
     const seg = !brk.x ? { why: brk.why } : !g || !(num(g.total) > 0) ? { why: WHY.empty } : (() => {
-      const list = rows(g.rows).filter((r) => text(r.m) && num(r.v) !== null && r.v > 0).map((r) => ({ m: segName(text(r.m)), raw: text(r.m), v: r.v, share: r.v / g.total }));
+      const list = rows(g.rows).filter((r) => text(r.m) && num(r.v) !== null && r.v > 0).map((r) => { const parts = segParts(text(r.m)); return { parts, m: parts.join(" · "), raw: text(r.m), v: r.v, share: r.v / g.total }; });
+      for (const a of list) a.up = list.filter((b) => b !== a && b.parts.length < a.parts.length && b.parts.every((x) => a.parts.includes(x))).sort((x, y) => y.parts.length - x.parts.length)[0] || null;
       const shown = list.reduce((a, r) => a + r.v, 0);
-      return { why: list.length ? null : WHY.empty, cur, date: text(brk.x.date), label: GROUPS[g.g] || "by line", total: g.total, rows: list,
-        rest: g.total - shown > g.total * 1e-9 ? { v: g.total - shown, share: (g.total - shown) / g.total, n: Math.max(0, (num(g.n) || 0) - list.length) } : null };
+      const base = { why: list.length ? null : WHY.empty, cur, date: text(brk.x.date), label: GROUPS[g.g] || "by line", more: Math.max(0, (num(g.n) || 0) - list.length) };
+      if (!list.some((r) => r.up)) return { ...base, tree: null, total: g.total, rows: list, rest: g.total - shown > g.total * 1e-9 ? { v: g.total - shown, share: (g.total - shown) / g.total, n: base.more } : null };
+      const tops = list.filter((r) => !r.up);
+      const scale = Math.max(...tops.map((r) => r.v));
+      return { ...base, rows: list, rest: null, tree: tops.map((t) => ({ m: t.m, raw: t.raw, v: t.v, w: t.v / scale,
+        kids: list.filter((r) => r.up === t).map((r) => ({ m: r.parts.filter((x) => !t.parts.includes(x)).join(" · ") || r.m, raw: r.raw, v: r.v, of: r.v / t.v })) })) };
     })();
 
     const epsAsc = f ? rows(f.eps).slice().reverse().map((r) => { const rep = num(r.rep), est = num(r.est); return { d: r.d, rd: r.rd, rep, est, beat: rep !== null && est !== null ? Math.sign(rep - est) : null }; }) : [];
@@ -322,6 +328,11 @@
     const g = m.seg;
     return block("seg", "Revenue " + (g.why ? "by segment" : g.label), g.why ? null : "Period ended " + dayY(g.date) + unit(g.cur), g.why, () => {
       const money = moneyOf(g.cur);
+      if (g.tree) return h("div", { class: "fin-col", "data-k": "tree" },
+        g.tree.map((t) => h("div", { class: "fin-seg-t" },
+          h("div", { class: "fin-hb" }, h("span", { class: "fin-hbl", title: t.m + " (" + t.raw + ")" }, t.m), h("span", { class: "fin-hbt" }, h("i", { style: { "--w": r2(t.w * 100) + "%" } })), h("span", { class: "fin-hbv" }, money(t.v))),
+          t.kids.length ? h("p", { class: "fin-kids" }, t.kids.map((k) => h("span", { title: k.raw }, k.m + " " + F.pct(k.of, 0)))) : null)),
+        h("p", { class: "fin-tx" }, "Parts are a share of their segment." + (g.more > 0 ? " " + g.more + " more lines are not listed." : "")));
       const all = g.rest ? g.rows.concat([{ m: g.rest.n > 0 ? g.rest.n + " more" : "Other", v: g.rest.v, share: g.rest.share, rest: true }]) : g.rows;
       return h("div", { class: "fin-col" },
         h("div", { class: "fin-stack", role: "img", "aria-label": "Revenue " + g.label + ": " + all.map((r) => r.m + " " + F.pct(r.share, 0)).join(", ") },
@@ -337,12 +348,12 @@
       h("div", { class: "fin-ks-row fin-three" },
         h("div", { class: "fin-k", "data-k": "beats" }, h("span", { class: "fin-kl" }, "Beat"), h("span", { class: "fin-kv" }, e.n ? e.beats + " of " + e.n : DASH), e.n ? null : h("span", { class: "fin-ks" }, cap(WHY.none))),
         h("div", { class: "fin-k", "data-k": "last" }, h("span", { class: "fin-kl" }, e.last ? "Reported " + monY(e.last.d) : "Reported"), h("span", { class: "fin-kv" }, e.last ? per(e.last.rep) : DASH),
-          e.last ? h("span", { class: "fin-ks", "data-tone": tone(e.last.beat) }, "against " + per(e.last.est) + " estimated") : h("span", { class: "fin-ks" }, cap(WHY.none))),
-        e.next ? h("div", { class: "fin-k", "data-k": "next" }, h("span", { class: "fin-kl" }, "Estimated " + monY(e.next.d)), h("span", { class: "fin-kv" }, per(e.next.est)), h("span", { class: "fin-ks" }, "Not reported yet.")) : null),
+          e.last ? h("span", { class: "fin-ks", "data-tone": tone(e.last.beat) }, "against " + per(e.last.est) + " estimated") : h("span", { class: "fin-ks" }, cap(WHY.none)))),
       h("figure", { class: "fin-sm", "data-k": "eps-q" },
         pairsSvg(e.rows, "Earnings per share, " + e.labels[0] + " to " + e.labels[e.labels.length - 1] + ": " + e.rows.map((r) => (r.rep === null ? "not reported" : per(r.rep)) + " against " + (r.est === null ? "no estimate" : per(r.est))).join(", ")),
         ends(e.labels)),
-      h("p", { class: "fin-key", "aria-hidden": "true" }, h("span", null, keyDot("fin-rep"), "Reported"), h("span", null, keyDot("fin-est"), "Estimated"))));
+      h("p", { class: "fin-key", "aria-hidden": "true" }, h("span", null, keyDot("fin-rep"), "Reported"), h("span", null, keyDot("fin-est"), "Estimated")),
+      e.next ? h("p", { class: "fin-tx", "data-k": "next" }, "Not reported yet, " + monY(e.next.d) + ": ", h("strong", null, per(e.next.est)), " estimated") : null));
   }
 
   function analystsBlock(m) {
@@ -391,5 +402,5 @@
   if (href && !document.querySelector('link[href="' + href + '"]')) {
     document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href }));
   }
-  window.FlowsUI = Object.freeze(Object.assign({}, UI, { financials: Object.freeze({ mount, model, info, segName }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, UI, { financials: Object.freeze({ mount, model, info, segName, segParts }) }));
 })();
