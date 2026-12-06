@@ -21,11 +21,12 @@ const DEFERRED = ["hmChg", "hmVol", "hmEvents", "hmNews"];
 const HOME_BENTO = { bytes: 12000, why: "design v3 Lane 3: the fit controller, the pager, the sheet, the numerals and the net decision live in the first-paint file, and the lower modules it hands to the chunk are unchanged" };
 
 const CAP_TIDE_EAGER = { bytes: 5275, why: "the cap-weighted tide is a first-paint figure of the hero: the live or nightly rule, the withheld reasons and the painter stay in the first-paint file, and the lower modules handed to the chunk are unchanged" };
+const REPORT_TIME = { bytes: 1575, why: "a Reporting row says when it reports: the earnings-calendar index, the tag with its spelled-out title and the detail table's Time column are in the chunk, read from a payload the page already holds" };
 {
   const eager = fs.statSync(path.join(ROOT, "assets/js/flows-overview.js")).size;
   const chunk = fs.statSync(path.join(ROOT, "assets/js/flows-overview-below.js")).size;
   ok(SINGLE_FILE_BYTES - eager >= 10 * 1024 - CAP_TIDE_EAGER.bytes, `THE FIRST-PAINT FILE IS AT LEAST 10 KB SMALLER THAN THE SINGLE FILE IT REPLACED, LESS THE HERO'S CAP-WEIGHTED LINE: ${eager} B against ${SINGLE_FILE_BYTES} B (${SINGLE_FILE_BYTES - eager} B freed)`);
-  ok(chunk > 10 * 1024 && chunk + eager < SINGLE_FILE_BYTES + 16384 + HOME_BENTO.bytes + CAP_TIDE_EAGER.bytes, `and the two files together are within 16 KB of the single file plus the named bento and cap-weighted line allowances (${chunk + eager} B)`);
+  ok(chunk > 10 * 1024 && chunk + eager < SINGLE_FILE_BYTES + 16384 + HOME_BENTO.bytes + CAP_TIDE_EAGER.bytes + REPORT_TIME.bytes, `and the two files together are within 16 KB of the single file plus the named bento, cap-weighted line and report-time allowances (${chunk + eager} B)`);
   ok(!new RegExp(`<script[^>]+${CHUNK.replace(/\./g, "\\.")}`).test(HTML), "the chunk is not a script src of the page");
   eq(HTML.match(/<i\b[^>]*data-defer="home-below"[^>]*>/g).length, 1, "the page declares the home-below group once");
   const first = read("assets/js/flows-overview.js");
@@ -342,11 +343,18 @@ try {
 
     await page.waitForFunction(() => document.querySelectorAll("#ccEvents .ui-row").length >= 6, null, { timeout: 15000 });
     const ev = await page.evaluate(() => [...document.querySelectorAll("#ccEvents .ui-row")].slice(0, 6).map((r) => r.textContent));
-    ok(/Aug 25 · today/.test(ev[0]), `REPORTING COUNTS SESSIONS FROM TODAY, not from the nightly's session: a report today says today (${ev[0]})`);
-    ok(/Aug 26 · next session/.test(ev[1]), `tomorrow's is the next session (${ev[1]})`);
-    ok(/Aug 27 · in 2 sessions/.test(ev[2]), `and the one after says sessions in words (${ev[2]})`);
-    ok(/Aug 31 · in 4 sessions/.test(ev[4]), `across a weekend the count is trading sessions (${ev[4]})`);
-    ok(ev.every((t) => !/in \d+s\b/.test(t)), "no row prints a bare s that reads as seconds");
+    ok(/Today/.test(ev[0]) && !/Aug 25/.test(ev[0]), `REPORTING COUNTS FROM TODAY, not from the nightly's session: a report today says Today (${ev[0]})`);
+    ok(/Aug 26/.test(ev[1]) && /Aug 27/.test(ev[2]) && /Aug 31/.test(ev[4]), `the rows after it print their dates (${ev[1]} | ${ev[2]} | ${ev[4]})`);
+    ok(ev.every((t) => !/session/i.test(t) && !/in \d+s\b/.test(t)), "and no row counts sessions in words or prints a bare s that reads as seconds");
+    await page.click("#hmEvents .ui-mod-h > .ui-info");
+    await page.waitForFunction(() => [...document.querySelectorAll("table")].some((t) => /Sessions from today/.test(t.textContent)), null, { timeout: 5000 });
+    const counts = await page.evaluate(() => {
+      const table = [...document.querySelectorAll("table")].find((t) => /Sessions from today/.test(t.textContent));
+      const at = [...table.querySelectorAll("thead th")].findIndex((th) => /Sessions from today/.test(th.textContent));
+      return [...table.querySelectorAll("tbody tr")].slice(0, 5).map((tr) => tr.children[at].textContent.trim());
+    });
+    eq(counts, ["0", "1", "2", "3", "4"].map((n, i) => (i === 3 ? counts[3] : n)), `the detail table counts trading sessions from today, 4 across a weekend to Aug 31 (${counts.join(", ")})`);
+    await page.keyboard.press("Escape");
     eq(errors, [], "no page error in the live session");
     await context.close();
   }

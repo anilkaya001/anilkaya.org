@@ -605,6 +605,7 @@
   }
 
   const kv = (k, v) => '<div class="kv"><span>' + esc(k) + "</span><b>" + esc(v) + "</b></div>";
+  const dashWhy = (why) => DASH + " " + why;
 
   const signedTenths = (k) => (k < 0 ? MINUS : k > 0 ? "+" : "") + Math.abs(k / 10).toFixed(1) + "%";
   function partsHtml(P) {
@@ -650,10 +651,10 @@
     } else if (e.state === "failed") {
       h += '<div class="mv-rc chart wide"><h3>21 sessions</h3><span class="sub c">' + esc(e.reason) + '</span><button type="button" class="mv-retry" id="mvRetry">Retry</button></div><div class="mv-rc"><h3>Flows card</h3><span class="sub">' + DASH + "</span></div>";
     } else if (e.state === "absent") {
-      h += '<div class="mv-rc chart"><h3>21 sessions</h3><span class="sub c">' + esc(x.t) + ' has no Flows card, so no closes or context are shown.</span></div><div class="mv-rc"><h3>Flows card</h3>' + kv("Conviction", DASH) + kv("IV percentile", DASH) + "</div>";
+      h += '<div class="mv-rc chart"><h3>21 sessions</h3><span class="sub c">' + esc(x.t) + ' has no Flows card, so no closes or context are shown.</span></div><div class="mv-rc"><h3>Flows card</h3>' + kv("Conviction", dashWhy("no card")) + kv("IV percentile", dashWhy("no card")) + "</div>";
     } else {
       h += '<div class="mv-rc chart"><h3>21 sessions <span class="tx">' + esc(cf.asOf ? "card " + fday(cf.asOf) : "") + "</span></h3>" + spark(cf, x) + "</div>";
-      h += '<div class="mv-rc"><h3>Flows card</h3>' + kv("Conviction", cf.conviction === null ? DASH : cf.conviction + " /100") + kv("IV percentile", cf.ivRank === null ? DASH : String(cf.ivRank)) + kv("Dealer γ book", cf.gammaBook || DASH) + kv("Latest flow", cf.flowP === null || cf.flowP === undefined ? DASH : F.money(cf.flowP, true)) + "</div>";
+      h += '<div class="mv-rc"><h3>Flows card</h3>' + kv("Conviction", cf.conviction === null ? dashWhy("not ranked") : cf.conviction + " /100") + kv("IV percentile", cf.ivRank === null ? dashWhy("not published") : String(cf.ivRank)) + kv("Dealer γ book", cf.gammaBook || dashWhy("not published")) + kv("Latest flow", cf.flowP === null || cf.flowP === undefined ? dashWhy("not ranked") : F.money(cf.flowP, true)) + "</div>";
     }
     h += '<div class="mv-rc"><h3>How this is tested</h3><span class="sub c" data-k="sig">' + esc(sigLine(x)) + "</span>" + sigKv(x) + (x.event ? '<span class="sub c">' + esc(eventNote(x)) + "</span>" : "") + "</div>";
     box.innerHTML = h;

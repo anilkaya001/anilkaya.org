@@ -22,6 +22,7 @@ const OTHERS = new Map([["TLT", "Bonds"], ["HYG", "Bonds"], ["GLD", "Commodities
 const SHORT = { "Technology": "Tech", "Consumer Cyclical": "Cyclicals", "Communication Services": "Comms", "Financial Services": "Financials", "Consumer Defensive": "Defensives", "Basic Materials": "Materials", "Real Estate": "Real estate", "Healthcare": "Health care" };
 const GROUPS = ["funds", "etf", "other", "stocks"];
 const GROUP_LABEL = { funds: "Index funds", etf: "Sector ETFs", other: "Other funds", stocks: "Stocks by sector" };
+const FLOOR_FILL = 0.8;
 const RESIDUAL_LABELS = new Set(["No sector", "Sector unread"]);
 const residualRank = (t) => (RESIDUAL_LABELS.has(t.label) ? 1 : 0);
 const NAMES = [
@@ -124,6 +125,7 @@ const INSPECT = () => {
     model: M && { total: M.total, count: M.count, uniOk: M.uniOk, groups: M.groups.map((g) => ({ id: g.id, n: g.n, prem: g.prem, vol: g.vol, share: g.share })),
       tiles: M.tiles.map((t) => ({ id: t.id, group: t.group, label: t.label, n: t.n, prem: t.prem, vol: t.vol, volN: t.volN, net: t.net, share: t.share, lean: t.lean && t.lean.cat, top: t.top.map((x) => x.t), names: t.nameList.map((x) => [x.t, x.prem]) })) },
     scene: SC && { cam: SC.cam, view: SC.view, hmax: SC.hmax, vMax: SC.vMax, sMax: SC.sMax, xr: SC.xr, zr: SC.zr, phone: SC.phone, lines: SC.lines, heads: SC.heads.map((x) => x.id),
+      W: SC.W, H: SC.H, stretch: SC.stretch, margin: SC.margin, floor: SC.floor.map((q) => [q.x, q.y]),
       tiles: SC.tiles.map((s) => ({ id: s.id, row: s.row, col: s.col, x: s.x, z: s.z, v: s.v, h: s.h, lean: s.lean, stripe: s.stripe, px: s.px, py: s.py, bx: s.bx, by: s.by, pz: s.pz, box: s.box })) },
     labels: api.labels().labels, dropped: api.labels().dropped, cols: api.labels().cols,
     hits: [...host.querySelectorAll(".mk-fl-hit")].map((b) => ({ id: b.dataset.id, tab: b.tabIndex, w: b.getBoundingClientRect().width, hh: b.getBoundingClientRect().height, label: b.getAttribute("aria-label"), pressed: b.getAttribute("aria-pressed") })),
@@ -212,6 +214,15 @@ function verify(f, EXP, measure, { phone = false, orbit = false } = {}) {
   const onPillar = f.labels.filter((l) => l.own && pillars.some((c) => c.id !== l.own && c.z < pzOf.get(l.own) && hit(c.box, l.box)));
   need(!onPillar.length, onPillar.length + " labels sit on a nearer pillar: " + onPillar.map((l) => l.text).join(", "));
   need(f.labels.filter((l) => SC.tiles.some((s) => s.label === l.text)).every((l) => l.own), "a tile label carries no owner, so its occlusion cannot be checked");
+  if (!orbit) {
+    const fx = SC.floor.map((q) => q[0]), fy = SC.floor.map((q) => q[1]);
+    const innerW = SC.W - SC.margin.l - SC.margin.r, innerH = SC.H - SC.margin.t - SC.margin.b;
+    const fillW = (Math.max(...fx) - Math.min(...fx)) / innerW, fillH = (Math.max(...fy) - Math.min(...fy)) / innerH;
+    need(Math.min(...fx) >= SC.margin.l - 0.5 && Math.max(...fx) <= SC.W - SC.margin.r + 0.5 && Math.min(...fy) >= SC.margin.t - 0.5 && Math.max(...fy) <= SC.H - SC.margin.b + 0.5, "the floor leaves its stage");
+    need(SC.stretch >= 1 && SC.stretch <= 1.9 + 1e-9, "the row stretch " + SC.stretch + " is outside 1 to 1.9");
+    need(fillH >= FLOOR_FILL || fillW < 0.9 || SC.stretch >= 1.9 - 1e-6, "THE FLOOR LEAVES " + Math.round((1 - fillH) * 100) + "% OF ITS STAGE'S HEIGHT EMPTY while its rows could stand further apart (stretch " + SC.stretch.toFixed(2) + ", width filled " + Math.round(fillW * 100) + "%)");
+    if (process.env.FLOOR_SHOW === "1") console.log("    floor fill " + f.canvas.w + "x" + f.canvas.h + " " + measure + ": width " + fillW.toFixed(3) + ", height " + fillH.toFixed(3) + ", stretch " + SC.stretch.toFixed(3));
+  }
   if (!phone && !orbit) {
     for (const t of EXP.tiles) need(f.labels.some((x) => x.text === t.label), "tile " + t.label + " has no label");
     for (const g of EXP.groups) need(f.labels.some((x) => x.text === GROUP_LABEL[g]), "row " + g + " has no header");
@@ -514,6 +525,7 @@ try {
   }
 
   const MUTANTS = [
+    ["the rows keep one pitch whatever the stage", "if (!(slack(1) > 1)) return 1;", "return 1;"],
   ["the side list header ignores the switch", 'h("span", null, "Class"), h("span", null, meas().label)', 'h("span", null, "Class"), h("span", null, "Premium")'],
     ["volume ignored for height", 'if (measure === "volume") return t.volN ? t.vol : null;', "if (false) return null;"],
     ["a class with no count drawn as zero", "return t.volN ? t.vol : null;", "return t.vol;"],

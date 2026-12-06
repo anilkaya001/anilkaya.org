@@ -1,0 +1,1 @@
+{"name": "flows-home-reporting-render", "class": "N", "group": "shard", "timing": false, "medianS": 16, "shard": 1, "command": "node --disable-warning=ExperimentalWarning flows-home-reporting-render.mjs", "files": ["flows-home-reporting-render.mjs"], "covers": ["scripts/flows-pipeline.mjs","scripts/render-preview.fixtures.json"]}

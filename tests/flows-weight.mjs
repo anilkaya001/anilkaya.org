@@ -438,6 +438,11 @@ for (const name of Object.keys(CEILING_KIB)) {
 for (const name of EARLY_READS.routes) { CEILING_KIB[name] += EARLY_READS.earlyBytes / 1024; GZIP_KIB[name] += EARLY_READS.earlyGzip / 1024; }
 for (const name of ["sidePage", "watchPage"]) { CEILING_KIB[name] += EARLY_READS.boardBytes / 1024; GZIP_KIB[name] += EARLY_READS.boardGzip / 1024; }
 for (const name of ["overviewPage", "marketPage", "unusualPage"]) DEFERRED_KIB[name] += EARLY_READS.netBytes / 1024;
+const REVIEW_TWO = { od: "DIR-2026-12-05-9", movesBytes: 147, movesGzip: 51, floorBytes: 1272, belowBytes: 1575, why: "the owner's direction of 2026-12-05, item 9, use every page and refine it, three findings of the review of the live pages: the Moves detail prints the reason beside each dash of its card block (dashWhy and four reasons, on the eager route); the Market Floor stretches its row pitch until the floor fills its stage instead of leaving two fifths of it empty (fitBox, stretchOf, a binary search over the pitch, and the camera fitted to the pillars drawn, in the deferred floor group); Home's Reporting row prints its date alone and, in its tag, whether the report is before the open or after the close, read from the earnings calendar the events payload already carries (reportTimes, reportTag, a Time column in the detail table, in the deferred home-below group)" };
+CEILING_KIB.movesPage += REVIEW_TWO.movesBytes / 1024;
+GZIP_KIB.movesPage += REVIEW_TWO.movesGzip / 1024;
+DEFERRED_KIB.marketPage += REVIEW_TWO.floorBytes / 1024;
+DEFERRED_KIB.overviewPage += REVIEW_TWO.belowBytes / 1024;
 for (const name of ["marketPage", "overviewPage", "networkPage"]) CSS_KIB[name] += RELATIONS_DAILY.mapCssBytes / 1024;
 
 const FLOOR_BYTES = 1024;
