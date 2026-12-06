@@ -437,6 +437,8 @@ CEILING_KIB.movesPage += REVIEW_TWO.movesBytes / 1024;
 GZIP_KIB.movesPage += REVIEW_TWO.movesGzip / 1024;
 DEFERRED_KIB.marketPage += REVIEW_TWO.floorBytes / 1024;
 DEFERRED_KIB.overviewPage += REVIEW_TWO.belowBytes / 1024;
+const HEADLINES_FIRST = { od: "DIR-2026-12-05-9", belowBytes: 1694, why: "the owner's direction of 2026-12-05, item 9, a finding of the review of the live Home page: the Headlines tile led with the newest row whatever it was, and 51 of the 60 rows stored on 2026-12-04 came from three release wires. The feed's major flag does not separate the two kinds (seven of the nine rows it flagged that day were release-wire rows), so the tile and the eight rows behind All are picked by source tier: a newsroom row that is major or names a screened or carded name, a newsroom row, a release that is major or names one, a release, and a law-firm notice on a release wire last, shown in stored order with the rule stated in the list's lead only when it changed the list (the ten release wires, the notice pattern, newsTier, newsPick and one clause of the cap sentence, in the deferred Home chunk; the list and the pattern are held equal to the leaf's by the Home headlines render test). The first-paint file's 102 bytes, the set of universe names it hands the painter and the repaint when the universe lands, fit the headroom it had." };
+DEFERRED_KIB.overviewPage += HEADLINES_FIRST.belowBytes / 1024;
 for (const name of ["marketPage", "overviewPage", "networkPage"]) CSS_KIB[name] += RELATIONS_DAILY.mapCssBytes / 1024;
 
 const FLOOR_BYTES = 1024;

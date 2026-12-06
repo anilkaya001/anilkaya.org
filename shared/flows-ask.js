@@ -278,13 +278,18 @@ function newsFacts(p, at) {
   const out = [];
   const kept = num(p.kept), returned = num(p.returned);
   const requested = num(p.requested), cap = num(p.cap);
+  const major = p.majorRead && typeof p.majorRead === "object" ? num(p.majorRead.returned) : null;
   if (all(kept, returned, requested, cap)) {
     out.push(f("news/coverage", ["news", "headlines", "feed", "coverage"],
-      "The headline feed holds " + kept + " headlines of the " + returned +
-      " rows the feed returned against a request for " + requested +
-      ", under a cap of " + cap + " rows.",
+      major === null
+        ? "The headline feed holds " + kept + " headlines of the " + returned +
+          " rows the feed returned against a request for " + requested +
+          ", under a cap of " + cap + " rows."
+        : "The headline feed holds " + kept + " headlines, drawn from the " + returned +
+          " rows its newest read returned against a request for " + requested +
+          " and the " + major + " rows of a second read of major headlines, under a cap of " + cap + " rows.",
       { keptHeadlines: kept, returnedRows: returned,
-        requestedRows: requested, rowCap: cap }));
+        requestedRows: requested, rowCap: cap, ...(major === null ? {} : { majorRows: major }) }));
   }
 
   if (p.atVendorLimit === true && all(returned, requested) && returned >= requested) {

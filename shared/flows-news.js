@@ -36,26 +36,97 @@ export function newsRow(row, at) {
 export const NEWS_ROWS = 60;
 export const NEWS_VENDOR_LIMIT = 100;
 
-export function shapeNews(raw, { cap = NEWS_ROWS, requested = NEWS_VENDOR_LIMIT } = {}) {
-  const wire = unwrapVendorRows(raw);
+export const newsKey = (row) => (row.createdAtMs === null ? "u" : row.createdAtMs) + "|" + row.headline.slice(0, 80);
 
-  let unusable = 0, undatedSeen = 0;
+export const NEWS_RELEASE_WIRES = Object.freeze([
+  "prnewswire", "businesswire", "globenewswire", "accesswire", "accessnewswire", "newsfile", "newsfilecorp", "einpresswire", "prweb", "cision",
+]);
+
+export const NEWS_NOTICE_RE = /\b(class action|shareholder alert|investor alert|lead plaintiff|securities fraud|securities litigation|investigation notice|law firm|law offices?|llp|on behalf of (investors|shareholders)|(reminds|encourages|urges|notifies|alerts) (investors|shareholders))\b/i;
+
+export const NEWS_TIERS = Object.freeze([
+  "newsroom, major or naming a screened name",
+  "newsroom",
+  "release wire, major or naming a screened name",
+  "release wire",
+  "law-firm notice on a release wire",
+]);
+
+export const NEWS_SOURCES_KEPT = 12;
+
+export const newsSourceKey = (source) => (typeof source === "string" ? source.toLowerCase().replace(/[^a-z0-9]+/g, "") : "");
+
+export function newsFromWire(row) {
+  return Boolean(row && typeof row === "object") && NEWS_RELEASE_WIRES.includes(newsSourceKey(row.source));
+}
+
+export function newsAbout(row, names = null) {
+  if (!row || typeof row !== "object") return false;
+  if (row.major === true) return true;
+  return Boolean(names && typeof names.has === "function" && Array.isArray(row.tickers) && row.tickers.some((t) => names.has(t)));
+}
+
+export function newsTier(row, names = null) {
+  if (!row || typeof row !== "object") return NEWS_TIERS.length - 1;
+  const about = newsAbout(row, names);
+  if (!newsFromWire(row)) return about ? 0 : 1;
+  if (typeof row.headline === "string" && NEWS_NOTICE_RE.test(row.headline)) return 4;
+  return about ? 2 : 3;
+}
+
+export const NEWS_MAJOR_PARAMS = Object.freeze({ major_only: "true" });
+
+export async function readNewsPair(read) {
+  const raw = await read({});
+  let majorRaw = null, majorWhy = null;
+  try {
+    majorRaw = await read(NEWS_MAJOR_PARAMS);
+  } catch (error) {
+    majorWhy = String(error && error.message ? error.message : error);
+  }
+  return { raw, majorRaw, majorWhy };
+}
+
+const newestFirst = (a, b) => {
+  if (a.createdAtMs === null && b.createdAtMs === null) return 0;
+  if (a.createdAtMs === null) return 1;
+  if (b.createdAtMs === null) return -1;
+  return b.createdAtMs - a.createdAtMs;
+};
+
+export function shapeNews(raw, { cap = NEWS_ROWS, requested = NEWS_VENDOR_LIMIT, majorRaw = undefined, names = null } = {}) {
+  const wire = unwrapVendorRows(raw);
+  const ranked = majorRaw !== undefined || names !== null;
+  const majorWire = majorRaw === undefined || majorRaw === null ? [] : unwrapVendorRows(majorRaw);
+  const arrived = wire.length + majorWire.length;
+
+  let unusable = 0, undatedSeen = 0, duplicates = 0;
   const shaped = [];
-  for (const row of wire) {
+  const seen = new Set();
+  for (const row of ranked ? wire.concat(majorWire) : wire) {
     const fields = newsFields(row);
     if (fields === null) { unusable++; continue; }
+    if (ranked) {
+      const key = newsKey(fields);
+      if (seen.has(key)) { duplicates++; continue; }
+      seen.add(key);
+    }
     if (fields.createdAtMs === null) undatedSeen++;
     shaped.push(fields);
   }
 
-  shaped.sort((a, b) => {
-    if (a.createdAtMs === null && b.createdAtMs === null) return 0;
-    if (a.createdAtMs === null) return 1;
-    if (b.createdAtMs === null) return -1;
-    return b.createdAtMs - a.createdAtMs;
-  });
+  shaped.sort(newestFirst);
 
-  const rows = shaped.slice(0, cap);
+  let rows = shaped.slice(0, cap);
+  let tiers = null, sources = null;
+  if (ranked) {
+    const tierOf = new Map(shaped.map((r) => [r, newsTier(r, names)]));
+    rows = shaped.slice().sort((a, b) => tierOf.get(a) - tierOf.get(b)).slice(0, cap).sort(newestFirst);
+    tiers = NEWS_TIERS.map((_, t) => rows.filter((r) => tierOf.get(r) === t).length);
+    const tally = new Map();
+    for (const r of shaped) tally.set(r.source, (tally.get(r.source) || 0) + 1);
+    sources = [...tally].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, NEWS_SOURCES_KEPT);
+  }
   const dated = rows.map((r) => r.createdAtMs).filter((ms) => ms !== null);
 
   return {
@@ -73,11 +144,14 @@ export function shapeNews(raw, { cap = NEWS_ROWS, requested = NEWS_VENDOR_LIMIT 
     oldest: dated.length ? new Date(Math.min(...dated)).toISOString() : null,
     ordered: true, orderedBy: "createdAt", orderedDesc: true,
 
-    status: rows.length ? "ok" : (wire.length ? "unreadable" : "quiet"),
+    ...(ranked ? { keep: "tier-first", tiers, duplicates, sources } : {}),
+    ...(majorRaw !== undefined ? { majorRead: { returned: majorRaw === null ? null : majorWire.length } } : {}),
+
+    status: rows.length ? "ok" : (arrived ? "unreadable" : "quiet"),
     reason: rows.length
       ? null
-      : (wire.length
-        ? `the headlines feed returned ${wire.length} row(s) and none carried a headline`
+      : (arrived
+        ? `the headlines feed returned ${arrived} row(s) and none carried a headline`
         : "the headlines feed was read and returned no rows"),
   };
 }

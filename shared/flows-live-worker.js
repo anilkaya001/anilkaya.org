@@ -13,7 +13,7 @@ import { focusStripNames } from "./flows-focus.js";
 import { pathFor } from "./flows-vendor-ops.js";
 import { readLabActiveAt } from "./lab-sign-in.js";
 import { emitFailure } from "./flows-log.js";
-import { newsFields } from "./flows-news.js";
+import { shapeNews } from "./flows-news.js";
 import { FIXTURE_REFUSALS, fixtureHost, fixtureRefusal } from "./flows-fixture-names.js";
 import { nightlyFundsOn } from "./flows-floor-funds.js";
 import { FUNDS_KEY, FUNDS_READ, FUNDS_WRITERS, fundsFromMarket, fundsReadParams, marketSectors, needsSectorRead, sectorEtfsOf, shapeFunds } from "./flows-floor-funds-live.js";
@@ -678,15 +678,16 @@ export function premarketNewsDue(at, clock = null) {
   return !!p && p.trading && p.phase === "pre" && new Date(at).getUTCMinutes() % PREMARKET_NEWS.everyMin === 0;
 }
 
+const NO_NAMES = new Set();
+
 export function shapePremarketNews(raw, { at, session, writer = PREMARKET_NEWS.writer }) {
-  const wire = rowsOf(raw);
-  const rows = wire.map(newsFields).filter((r) => r !== null)
-    .sort((a, b) => (b.createdAtMs ?? -Infinity) - (a.createdAtMs ?? -Infinity)).slice(0, PREMARKET_NEWS.rows);
+  const news = shapeNews(raw, { cap: PREMARKET_NEWS.rows, requested: PREMARKET_NEWS.limit, names: NO_NAMES });
   return {
     v: 1, key: "live:news", session,
     fresh: freshEnvelope({ readAt: at, source: "worker", cadenceS: PREMARKET_NEWS.everyMin * 60, session, writer }),
-    rows, requested: PREMARKET_NEWS.limit, returned: wire.length, kept: rows.length,
-    status: rows.length ? "ok" : (wire.length ? "unreadable" : "quiet"),
+    rows: news.rows, requested: news.requested, returned: news.returned, kept: news.kept,
+    keep: news.keep, tiers: news.tiers,
+    status: news.status,
   };
 }
 

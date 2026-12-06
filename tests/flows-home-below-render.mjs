@@ -22,11 +22,12 @@ const HOME_BENTO = { bytes: 12000, why: "design v3 Lane 3: the fit controller, t
 
 const CAP_TIDE_EAGER = { bytes: 5275, why: "the cap-weighted tide is a first-paint figure of the hero: the live or nightly rule, the withheld reasons and the painter stay in the first-paint file, and the lower modules handed to the chunk are unchanged" };
 const REPORT_TIME = { bytes: 1575, why: "a Reporting row says when it reports: the earnings-calendar index, the tag with its spelled-out title and the detail table's Time column are in the chunk, read from a payload the page already holds" };
+const HEADLINES_FIRST = { bytes: 1796, why: "the Headlines tile and its list are picked by source tier, newsroom rows ahead of release-wire rows and a law-firm notice last: the release wires, the notice pattern, the tier and the pick are in the chunk, the set of universe names and the repaint when it lands in the first-paint file" };
 {
   const eager = fs.statSync(path.join(ROOT, "assets/js/flows-overview.js")).size;
   const chunk = fs.statSync(path.join(ROOT, "assets/js/flows-overview-below.js")).size;
   ok(SINGLE_FILE_BYTES - eager >= 10 * 1024 - CAP_TIDE_EAGER.bytes, `THE FIRST-PAINT FILE IS AT LEAST 10 KB SMALLER THAN THE SINGLE FILE IT REPLACED, LESS THE HERO'S CAP-WEIGHTED LINE: ${eager} B against ${SINGLE_FILE_BYTES} B (${SINGLE_FILE_BYTES - eager} B freed)`);
-  ok(chunk > 10 * 1024 && chunk + eager < SINGLE_FILE_BYTES + 16384 + HOME_BENTO.bytes + CAP_TIDE_EAGER.bytes + REPORT_TIME.bytes, `and the two files together are within 16 KB of the single file plus the named bento, cap-weighted line and report-time allowances (${chunk + eager} B)`);
+  ok(chunk > 10 * 1024 && chunk + eager < SINGLE_FILE_BYTES + 16384 + HOME_BENTO.bytes + CAP_TIDE_EAGER.bytes + REPORT_TIME.bytes + HEADLINES_FIRST.bytes, `and the two files together are within 16 KB of the single file plus the named bento, cap-weighted line, report-time and headlines allowances (${chunk + eager} B)`);
   ok(!new RegExp(`<script[^>]+${CHUNK.replace(/\./g, "\\.")}`).test(HTML), "the chunk is not a script src of the page");
   eq(HTML.match(/<i\b[^>]*data-defer="home-below"[^>]*>/g).length, 1, "the page declares the home-below group once");
   const first = read("assets/js/flows-overview.js");
