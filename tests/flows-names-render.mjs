@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
 import * as P from "../shared/flows-pages.js";
 import { buildNames, epochDay } from "../shared/flows-identity.js";
+import { openHome } from "./lib/home-fixtures.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FIX = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/render-preview.fixtures.json"), "utf8"));
@@ -123,6 +124,43 @@ const sectors = new Map(BOARD.rows.map((r) => [r.t, r.sector]));
   await w.close();
 }
 
+const HOME_T = [...FIX.overview["board?side=long"].rows, ...FIX.overview["board?side=short"].rows].map((r) => r.t);
+const HOME_NAMED = new Map(HOME_T.filter((t, k) => k % 2 === 0).map((t, k) => [t, { nm: "Example Holdings " + (k + 1) + " Incorporated", lg: 0 }]));
+const homeNames = buildNames({ at: NOW, session: "2026-08-24", names: HOME_T, updates: new Map([...HOME_NAMED].map(([t, x]) => [t, { ...x, d: epochDay(NOW) }])) }).payload;
+const home = (viewport, patch = null) => openHome(browser, { shell: true, design: true, reduced: true, viewport, overrides: { names: homeNames }, patch });
+const homeRows = (page) => page.evaluate(() => {
+  const seen = (n) => n && n.getClientRects().length > 0 && getComputedStyle(n).display !== "none";
+  const lists = [...document.querySelectorAll("#hmBull .hm-lrow, #hmBear .hm-lrow")].filter(seen).map((r) => {
+    const name = r.querySelector(".hm-name"), mark = name.querySelector(".ui-logo"), co = name.querySelector(".hm-co"), t = name.querySelector(".hm-t");
+    const m = mark ? mark.getBoundingClientRect() : null, tb = t.getBoundingClientRect(), nb = name.getBoundingClientRect();
+    return { t: t.textContent, mark: m ? [Math.round(m.width), Math.round(m.height)] : null, first: name.firstElementChild === mark, co: seen(co) ? co.textContent : null, title: co ? co.getAttribute("title") : null, whole: tb.right <= nb.right + 0.5 && (!m || m.left >= nb.left - 0.5) };
+  });
+  return { lists, scroll: document.documentElement.scrollHeight > window.innerHeight || document.documentElement.scrollWidth > window.innerWidth };
+});
+const homeReady = (page) => page.waitForFunction(() => document.querySelectorAll("#hmBull .hm-lrow .ui-logo").length >= 3 && [...document.querySelectorAll("#hmBull .hm-co")].some((n) => n.textContent), null, { timeout: 20000 });
+const nameOf = (t) => { const i = homeNames.t.indexOf(t); return i < 0 ? null : homeNames.nm[i]; };
+
+{
+  const w = await home({ width: 1672, height: 941 });
+  await homeReady(w.page);
+  const h = await homeRows(w.page);
+  ok(h.lists.length >= 8 && h.lists.every((r) => r.mark && r.mark[0] === 20 && r.mark[1] === 20 && r.first && r.whole), `HOME UNDER THE SWITCH, AT THE PICTURE'S SIZE: each of the ${h.lists.length} rows of Bullish and Bearish opens with the asset's mark in a 20 px box, and the mark and the ticker are whole`);
+  ok(h.lists.every((r) => r.co === null), "the company's name is not drawn in those rows, which have no room for it there");
+  ok(h.lists.filter((r) => nameOf(r.t)).length >= 3 && h.lists.every((r) => r.title === nameOf(r.t)), "and it is in the row's title for every name the list holds");
+  eq([h.scroll, w.errors], [false, []], "the page still fits its screen, with no page error");
+  await w.context.close();
+}
+
+{
+  const w = await home({ width: 2560, height: 1440 });
+  await homeReady(w.page);
+  const h = await homeRows(w.page);
+  const named = h.lists.filter((r) => nameOf(r.t));
+  ok(named.length >= 3 && named.every((r) => r.co === nameOf(r.t)) && h.lists.every((r) => r.whole && r.mark && r.mark[0] === 20), `ON A 2560 x 1440 SCREEN the rows have the room, and the company's name follows the ticker in ${named.length} of ${h.lists.length} rows (the names the list holds)`);
+  eq(h.scroll, false, "and the page still fits its screen");
+  await w.context.close();
+}
+
 const PLANTED = [
   ["rows painted before the list arrived never get their names", ["/assets/js/flows-board.js", "if (!named || n.textContent === named) continue;", "if (named || !named) continue;"],
     async (w) => { w.release(); await w.page.waitForFunction(() => document.querySelectorAll('#bdMod .bd-row .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await rows(w.page)).find((r) => r.t === "NVDA").line === NAMED.get("NVDA").nm; }, { hold: true }],
@@ -131,6 +169,13 @@ const PLANTED = [
   ["the switch ignored: marks and names in the current design", ["/assets/js/flows-board.js", 'document.body.dataset.design === "2" && UI.asset', "UI.asset"],
     async (w) => { await w.page.waitForTimeout(400); return (await rows(w.page)).every((r) => r.glyph && !r.mark); }, { design: false }],
 ];
+{
+  const from = '.flows-body[data-design="2"] .hm-stage[data-bento] .hm-co { display: none; }';
+  const w = await home({ width: 1672, height: 941 }, { "/assets/css/flows-d2.css": [[from, from.replace("display: none", "display: block")]] });
+  await homeReady(w.page);
+  ok((await homeRows(w.page)).lists.some((r) => r.co !== null), "PLANTED WRONG BUILD FAILS: the name drawn in Home's rows where the tile has no room for it");
+  await w.context.close();
+}
 for (const [name, patch, holds, opts] of PLANTED) {
   const w = await world({ ...opts, patch });
   ok(!(await holds(w)), `PLANTED WRONG BUILD FAILS: ${name}`);
@@ -138,4 +183,4 @@ for (const [name, patch, holds, opts] of PLANTED) {
 }
 
 await browser.close();
-console.log(`✓ flows-names-render: ${checks} assertions — names and logos where a ticker is the subject, under the design switch: the Bullish board's rows carry the asset's mark in the sector glyph's 24 px box and the company's name on the second line, a monogram and the sector until the list arrives and for a name it does not hold, a failed logo back to the monogram, nothing moved when they arrive, a name as text, one request for the list, a phone, the current design untouched with the switch off, and three planted wrong builds`);
+console.log(`✓ flows-names-render: ${checks} assertions — names and logos where a ticker is the subject, under the design switch: the Bullish board's rows carry the asset's mark in the sector glyph's 24 px box and the company's name on the second line, a monogram and the sector until the list arrives and for a name it does not hold, a failed logo back to the monogram, nothing moved when they arrive, a name as text, one request for the list, a phone, the current design untouched with the switch off; Home's Bullish and Bearish rows with the mark before the ticker at the picture's size and the name beside it on a 2560 px screen; and four planted wrong builds`);
