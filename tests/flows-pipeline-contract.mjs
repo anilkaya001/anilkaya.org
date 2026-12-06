@@ -5350,7 +5350,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
     }
     r.finish();
     ok(r.records().filter((y) => y.why).every((y) => y.why.length <= WHY_CAP && !/\s{2}/.test(y.why)), "a failure reason is one line and capped");
-    ok(JSON.stringify(r.records()).length < 8000, `even with every isolated stage failed the records stay under 8 KB, the funds stage, the Vol desk and its audit, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages and the relations stage being the records added since 6 KB (${JSON.stringify(r.records()).length})`);
+    ok(JSON.stringify(r.records()).length < 8500, `even with every isolated stage failed the records stay under 8.5 KB, the funds stage, the Vol desk and its audit, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages, the relations stage and the daily tide stage being the records added since 6 KB (${JSON.stringify(r.records()).length})`);
     let n = 0;
     const bigClock = () => (n += 98765);
     const wide = createStageRunner({ clock: bigClock, calls: () => n / 30 });
