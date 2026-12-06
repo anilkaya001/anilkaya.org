@@ -39,7 +39,7 @@ export const designOn = (env, owner) => {
 };
 
 export const snowOn = (env) => String((env && env.FLOWS_SNOW) || "").trim().toLowerCase() === "on";
-const dressed = (page, env, owner) => snowShell(designShell(page, designOn(env, owner)), snowOn(env));
+export const dressed = (page, env, owner) => snowShell(designShell(page, designOn(env, owner)), snowOn(env));
 
 const gateWord = (env, key) => String(env[key] || "owner").trim().toLowerCase();
 const pageGateOpen = (mode, owner) => mode !== "off" && (mode === "on" || owner === true);

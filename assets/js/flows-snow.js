@@ -7,7 +7,7 @@
   const able = typeof Worker === "function" && typeof c.transferControlToOffscreen === "function";
   const PAD_TOP = 14, PAD_BELOW = 9, DRAPE = 0.8727, SILL_TOP = 28, SILL_H = 30, SILL_MIN_W = 900, SILL_LIFT = 2;
   const MIN_W = 56, MIN_H = 28, SLOW_MS = 4000, LATE_MS = 250, FOLLOW_MS = [160, 360, 640], Z_PAGE = 20, Z_BAR = 101, Z_SIDE = 121, Z_SILL = 99;
-  const SEL = ".ui-card, .ui-mod, .ftg-card, .ft-strip, .ft-rail, .ft-gchart, .fv2-destination, .fx-doc > section, .fx-doc-term, .flows-auth__card, .fx-bar .fx-search, .fx-bar .ak-dock-tab, .fx-bar .ui-fresh, .fx-side, .fx-tabs";
+  const SEL = ".ui-card, .ui-mod, .ftg-card, .ft-strip, .ft-rail, .ft-gchart, .fv2-destination, .fx-doc > section, .fx-doc:not(:has(> section, > .fx-doc-list)), .fx-doc-term, .flows-auth__card, .fx-bar .fx-search, .fx-bar .ak-dock-tab, .fx-bar .ui-fresh, .fx-side, .fx-tabs";
   const CHROME = ".fx-side, .fx-bar, .fx-tabs";
   const NONE = ["(prefers-reduced-transparency: reduce)", "(prefers-contrast: more)", "(forced-colors: active)"].map((q) => matchMedia(q));
   const STILL = matchMedia("(prefers-reduced-motion: reduce)");

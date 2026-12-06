@@ -146,6 +146,8 @@ const LEAVES = {
   "shared/flows-reading.js": ["shared/flows-ask.js", "shared/flows-dossier.js"],
   "shared/flows-fact-ids.js": ["shared/flows-quant-structures.js"],
   "shared/flows-feed-catalog.js": [],
+  "shared/flows-g2.js": [],
+  "shared/flows-optics.js": [],
   "shared/flows-feed-client.js": ["shared/flows-feed-catalog.js"],
 };
 

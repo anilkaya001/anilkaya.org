@@ -560,7 +560,8 @@
     sub.innerHTML = entries.map(([k, l]) => `<button type="button" role="tab" data-sub="${k}" aria-selected="${(S.solo || "") === k}">${esc(l)}</button>`).join("");
     sub.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { S.solo = b.dataset.sub || null; decide(); fitAll(); drawCurve(); }));
     const cells = [...document.querySelectorAll(".mc-cell")];
-    cells.forEach((c) => { c.hidden = !c.dataset.fits.includes(fit); });
+    const mark = fit === "XS" && document.body.dataset.design === "2" ? "X" : fit;
+    cells.forEach((c) => { c.hidden = !c.dataset.fits.includes(mark); });
   }
 
   function selectView(v, user) {

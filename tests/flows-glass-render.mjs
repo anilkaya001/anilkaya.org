@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
 import * as PAGES from "../shared/flows-pages.js";
 import { workerSource } from "./lib/source-scan.mjs";
-import { openGlass, openLensRig, openStaticShell, scrollRims, measureLens, lensMutants, settle, applyMode, clearMode, measureText, measureMaterial, low, MUTANTS, patchOf, PAGE_KINDS, VIEWPORTS, MODES, PROBE_INKS, PROBE_NUMS } from "./lib/glass-world.mjs";
+import { openGlass, openLensRig, openStaticShell, scrollRims, measureLens, lensMutants, LENS_ENGINES, LENS_GATE_RULE, LENS_GATE_CODE, LENS_GATE_SCRIPT, settle, applyMode, clearMode, measureText, measureMaterial, low, MUTANTS, patchOf, PAGE_KINDS, VIEWPORTS, MODES, PROBE_INKS, PROBE_NUMS } from "./lib/glass-world.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CSS = fs.readFileSync(path.join(ROOT, "assets/css/flows.css"), "utf8");
@@ -105,9 +105,10 @@ async function open(kind, viewport, extra = {}) {
         if (!c) continue;
         ok(rgbaOf(c.bg) === rgbaOf(chrome.ctl) && /blur\(12px\)/.test(c.blur) && /inset/.test(c.shadow), `${tag}: the bar's ${name} control is a glass control (${c.bg}, ${c.blur})`);
       }
-      const lens = await page.evaluate(() => ({ supports: CSS.supports("backdrop-filter", 'url("#fx-lens")'), token: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), surfaces: [document.querySelector(".ak-dock-head"), ...document.querySelectorAll(".ui-seg-knob")].map((e) => getComputedStyle(e).backdropFilter), filters: document.querySelectorAll("#fx-lens").length }));
+      const lens = await page.evaluate(() => ({ gate: document.documentElement.dataset.refract === "1", token: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), surfaces: [document.querySelector(".ak-dock-head"), ...document.querySelectorAll(".ui-seg-knob")].map((e) => getComputedStyle(e).backdropFilter), filters: document.querySelectorAll("#fx-lens").length }));
       eq(lens.filters, 1, `${tag}: the page carries exactly one #fx-lens filter`);
-      ok(lens.surfaces.length >= 1 && lens.surfaces.every((v) => (lens.supports ? /^url\("#fx-lens"\) blur\(12px\) saturate\((1\.6|160%)\)$/ : /^blur\(12px\) saturate\((1\.6|160%)\)$/).test(v)), `${tag}: the dock head and every segmented knob (${lens.surfaces.length}) carry --glass-lens: ${lens.supports ? "the lens, then blur 12 and saturate 160%" : "plain blur 12 and saturate 160%, the engine having no url() backdrop filter"} (${[...new Set(lens.surfaces)].join(" | ")})`);
+      ok(lens.gate, `${tag}: the shell script marked the root data-refract="1", this engine being Chromium by its brands`);
+      ok(lens.surfaces.length >= 1 && lens.surfaces.every((v) => /^url\("#fx-lens"\) blur\(12px\) saturate\((1\.6|160%)\)$/.test(v)), `${tag}: the dock head and every segmented knob (${lens.surfaces.length}) carry --glass-lens: the lens, then blur 12 and saturate 160% (${[...new Set(lens.surfaces)].join(" | ")})`);
       ok(chrome.site && chrome.siteNow, `${tag}: the sidebar has its site switcher with a current link`);
       ok(rgbaOf(chrome.site.bg) === rgbaOf(chrome.track) && /inset/.test(chrome.site.shadow), `${tag}: the sidebar's site switcher is the glass well of the segmented control (${chrome.site.bg})`);
       ok(rgbaOf(chrome.siteNow.bg) === rgbaOf(chrome.knobTok) && /inset/.test(chrome.siteNow.shadow), `${tag}: and its current link is the glass knob (${chrome.siteNow.bg})`);
@@ -234,13 +235,13 @@ const trial = async (name, run) => {
 const LENS_SURFACES = [".ui-seg-knob", ".ak-dock-head", ".hm-pager button[aria-current]", ".hm-ask"];
 
 async function lensChecks(page, tag) {
-  const state = await page.evaluate(() => ({ supports: CSS.supports("backdrop-filter", 'url("#fx-lens")'), knob: getComputedStyle(document.querySelector(".ui-seg-knob")).backdropFilter, head: getComputedStyle(document.querySelector(".ak-dock-head")).backdropFilter }));
-  const want = state.supports ? /^url\("#fx-lens"\) blur\(12px\) saturate\((1\.6|160%)\)$/ : /^blur\(12px\) saturate\((1\.6|160%)\)$/;
+  const state = await page.evaluate(() => ({ gate: document.documentElement.dataset.refract === "1", knob: getComputedStyle(document.querySelector(".ui-seg-knob")).backdropFilter, head: getComputedStyle(document.querySelector(".ak-dock-head")).backdropFilter }));
+  const want = state.gate ? /^url\("#fx-lens"\) blur\(12px\) saturate\((1\.6|160%)\)$/ : /^blur\(12px\) saturate\((1\.6|160%)\)$/;
   for (const [name, v] of [["knob", state.knob], ["dock head", state.head]]) {
-    ok(want.test(v), `${tag}: the ${name} computes ${state.supports ? "the lens, then blur 12 and saturate 160%" : "plain blur 12 and saturate 160%, the engine having no url() backdrop filter"} (${v})`);
+    ok(want.test(v), `${tag}: the ${name} computes ${state.gate ? "the lens, then blur 12 and saturate 160%" : "plain blur 12 and saturate 160%, the root carrying no data-refract"} (${v})`);
   }
-  if (!state.supports) {
-    console.log(`    ${tag}: this engine does not parse backdrop-filter: url("#fx-lens"), so @supports keeps the plain blur and the lens is recorded as its fallback`);
+  if (!state.gate) {
+    console.log(`    ${tag}: the root carries no data-refract, so the surfaces keep the plain blur and the lens is recorded as its fallback`);
     return { bends: false };
   }
   const probe = await measureLens(page, "probe");
@@ -260,6 +261,8 @@ async function lensChecks(page, tag) {
   ok(Math.max(...mid) < 0.5, `${tag}: no grid line in the middle fifth either side of the knob's centre moves 0.5 px (${centre.map((l) => l.shift).join(", ")})`);
   return { bends: true, rim, mid };
 }
+
+const lensOff = (page) => page.evaluate(() => ({ gate: document.documentElement.getAttribute("data-refract"), token: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), surfaces: [document.querySelector(".ui-seg-knob"), document.querySelector(".ak-dock-head")].map((e) => getComputedStyle(e).backdropFilter), parses: CSS.supports("backdrop-filter", 'url("#fx-lens")') }));
 
 let engineBends = null;
 
@@ -297,10 +300,18 @@ let engineBends = null;
   const kitAt = CSS.indexOf(".ds-mod {");
   const first = CSS.slice(0, kitAt);
   ok(/\n  --glass-lens: blur\(12px\) saturate\(160%\);\n/.test(first), "outside the gate --glass-lens is the plain blur 12 and saturate 160% of the bar controls");
-  ok(/@supports \(backdrop-filter: url\("#fx-lens"\)\) \{\n  :root \{ --glass-lens: url\("#fx-lens"\) blur\(12px\) saturate\(160%\); \}\n\}/.test(first), "the lens is let in by @supports on the property and its value, never by an engine test");
+  ok(first.includes("\n" + LENS_GATE_RULE), "the lens is let in by one root attribute, data-refract, through a rule that weighs what :root weighs, so the drops below still win");
+  for (const f of fs.readdirSync(path.join(ROOT, "assets/css")).filter((x) => x.endsWith(".css"))) {
+    ok(!/@supports[^{]*backdrop-filter:\s*url\(/.test(fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8")), `${f}: no @supports query asks whether backdrop-filter takes a url(): Safari and Firefox parse it and draw nothing, so the answer proves nothing`);
+  }
+  const gateSrc = fs.readFileSync(path.join(ROOT, LENS_GATE_SCRIPT.slice(1)), "utf8");
+  ok(gateSrc.startsWith('(() => {\n  "use strict";\n\n' + LENS_GATE_CODE), "the shell script sets the attribute in its first statements, before it lays out any knob, and only when navigator.userAgentData lists the Chromium brand");
+  eq(gateSrc.split("dataset.refract").length - 1, 1, "and nothing else in the shell script writes it");
+  const writers = fs.readdirSync(path.join(ROOT, "assets/js")).filter((f) => f.endsWith(".js") && /dataset\.refract|data-refract/.test(fs.readFileSync(path.join(ROOT, "assets/js", f), "utf8")));
+  eq(writers, ["flows-ui.js"], "no other script names the attribute");
   const reduced = /@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{[^@]*?\n\}/.exec(first);
   ok(reduced && /--glass-lens: none;/.test(reduced[0]), "reduced transparency and high contrast drop the lens in the block that drops the blur");
-  ok(first.indexOf('@supports (backdrop-filter: url("#fx-lens"))') < first.indexOf("@media (prefers-reduced-transparency"), "the gate comes before the reduced-transparency block, so none wins");
+  ok(first.indexOf(LENS_GATE_RULE) > first.indexOf("\n  --glass-lens: blur(12px) saturate(160%);\n") && first.indexOf(LENS_GATE_RULE) < first.indexOf("@media (prefers-reduced-transparency"), "the gate comes after the plain token and before the reduced-transparency block, so none wins");
   const forced = first.slice(first.lastIndexOf("@media (forced-colors: active)"));
   ok(/:root \{ --glass-lens: none; \}/.test(forced), "forced colours drop the lens");
   const users = [];
@@ -322,11 +333,21 @@ let engineBends = null;
     if (result.bends) console.log(`    lens rig: rim lines moved ${result.rim.join(", ")} px, middle lines ${result.mid.join(", ")} px`);
     await context.close();
   }
+  ok(engineBends, "THE SUITE'S ENGINE BENDS A BACKDROP WITH THE LENS: the gate names an engine this run has proved, not one it assumes");
   for (const mode of ["reduced-transparency", "contrast-more", "forced"]) {
     const { context, page } = await openLensRig(browser);
     await applyMode(page, mode);
-    const v = await page.evaluate(() => ({ token: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), knob: getComputedStyle(document.querySelector(".ui-seg-knob")).backdropFilter, head: getComputedStyle(document.querySelector(".ak-dock-head")).backdropFilter }));
-    eq([v.token, v.knob, v.head], ["none", "none", "none"], `lens rig ${mode}: the token, the knob and the dock head compute none`);
+    const v = await page.evaluate(() => ({ gate: document.documentElement.dataset.refract, token: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), knob: getComputedStyle(document.querySelector(".ui-seg-knob")).backdropFilter, head: getComputedStyle(document.querySelector(".ak-dock-head")).backdropFilter }));
+    eq([v.gate, v.token, v.knob, v.head], ["1", "none", "none", "none"], `lens rig ${mode}: the root still carries data-refract and the token, the knob and the dock head compute none`);
+    await context.close();
+  }
+  for (const engine of Object.keys(LENS_ENGINES).filter((e) => e !== "chromium")) {
+    const { context, page } = await openLensRig(browser, { engine });
+    const v = await lensOff(page);
+    eq(v.gate, null, `lens rig ${engine}: an engine whose navigator.userAgentData does not list Chromium gets no data-refract`);
+    eq(v.token, "blur(12px) saturate(160%)", `lens rig ${engine}: the token stays the plain blur 12 and saturate 160%`);
+    ok(v.surfaces.length === 2 && v.surfaces.every((x) => /^blur\(12px\) saturate\((1\.6|160%)\)$/.test(x)), `lens rig ${engine}: the knob and the dock head keep blur and saturation and name no url() filter (${v.surfaces.join(" | ")})`);
+    ok(v.parses, `lens rig ${engine}: and this engine does parse backdrop-filter: url(), which is why the query could not be the gate`);
     await context.close();
   }
 }
@@ -376,19 +397,16 @@ let engineBends = null;
   });
   const lensM = lensMutants(PAGES.lensMap);
   for (const [name, opts] of Object.entries(lensM)) {
-    const gate = /reduced|forced/.test(name);
-    if (!gate && !engineBends) {
-      checks++;
-      console.log(`    ${name}: not run, this engine does not bend a backdrop with the lens`);
-      continue;
-    }
     await trial(name, async () => {
       const { context, page } = await openLensRig(browser, opts);
       try {
-        if (gate) {
-          await applyMode(page, /forced/.test(name) ? "forced" : "reduced-transparency");
+        if (opts.drop) {
+          await applyMode(page, opts.drop);
           const v = await page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), getComputedStyle(document.querySelector(".ui-seg-knob")).backdropFilter]);
           assert.deepEqual(v, ["none", "none"], "the lens is dropped");
+        } else if (opts.engine) {
+          const v = await lensOff(page);
+          assert.deepEqual([v.gate, v.token, v.surfaces.every((x) => /^blur\(12px\) saturate\((1\.6|160%)\)$/.test(x))], [null, "blur(12px) saturate(160%)", true], "an engine that is not Chromium keeps the plain blur");
         } else {
           const r = await lensChecks(page, "planted lens");
           assert.ok(r.bends, "the lens bends the backdrop");
@@ -396,7 +414,7 @@ let engineBends = null;
       } finally { await context.close(); }
     });
   }
-  eq(Object.keys(MUTANTS).length + Object.keys(lensM).length + 1, 14, "fourteen planted wrong builds are declared and each was run");
+  eq(Object.keys(MUTANTS).length + Object.keys(lensM).length + 1, 20, "twenty planted wrong builds are declared and each was run");
 }
 
 {
@@ -419,4 +437,4 @@ let engineBends = null;
 
 await browser.close();
 const ms = Date.now() - t0;
-console.log(`✓ flows-glass-render: ${checks} assertions — Home, the long board, Market and the ticker at 1920x1080, 1440x820 and 390x844 from fixtures with no server: every visible text run measured against the brightest pixel under it with the ink made transparent, the material probed with every budget ink on the aurora pools, the floating sidebar, the tile layers, the bar controls and the segmented knob, the three fallbacks and forced colours, reduced motion, the lens that refracts four surfaces behind @supports, measured on a hairline grid, and fourteen planted wrong builds each caught; ${Math.round(ms / 1000)} s, ${Math.round(pageTime.reduce((a, b) => a + b, 0) / pageTime.length)} ms a page`);
+console.log(`✓ flows-glass-render: ${checks} assertions — Home, the long board, Market and the ticker at 1920x1080, 1440x820 and 390x844 from fixtures with no server: every visible text run measured against the brightest pixel under it with the ink made transparent, the material probed with every budget ink on the aurora pools, the floating sidebar, the tile layers, the bar controls and the segmented knob, the three fallbacks and forced colours, reduced motion, the lens that refracts four surfaces behind the root attribute the shell script sets on Chromium alone, measured on a hairline grid, the plain blur kept by an engine that lists no Chromium brand, and twenty planted wrong builds each caught; ${Math.round(ms / 1000)} s, ${Math.round(pageTime.reduce((a, b) => a + b, 0) / pageTime.length)} ms a page`);

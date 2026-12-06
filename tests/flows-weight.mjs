@@ -272,6 +272,12 @@ GZIP_KIB.tickerPage += VOLDESK_TICKER.gzip / 1024;
 const MOVES_IV_HELD = { bytes: 405, gzip: 134, why: "the Moves page reads the universe's list of names whose previous-close IV is held out as doubtful, leaves them out of the live rows too and names them in the foot, measured as flows-moves.js 57140 to 57545 B raw" };
 CEILING_KIB.movesPage += MOVES_IV_HELD.bytes / 1024;
 GZIP_KIB.movesPage += MOVES_IV_HELD.gzip / 1024;
+const LENS_GATE = { od: "DESIGN-B0", bytes: 140, gzip: 82, eventsGzip: 82, why: "the lens gate: Safari and Firefox parse a url() in backdrop-filter and draw nothing, so an @supports query cannot say where the lens runs; flows-ui.js, which every gated route ships, marks the root for Chromium alone from globalThis.navigator?.userAgentData in its first statement, which a context with no navigator (the suites that load the file in a bare vm) passes over (140 B raw, 82 B gzip, measured as 77,177 to 77,317 B), and flows.css trades the @supports block for one attribute rule (25 B less raw); the events route keeps its raw ceiling, which has room, and takes the same 82 B of gzip, which its held-ceiling fixture below counts as it counts the kernel's" };
+for (const name of Object.keys(CEILING_KIB)) {
+  if (NO_UI_ROUTES.has(name)) continue;
+  if (name !== "eventsPage") CEILING_KIB[name] += LENS_GATE.bytes / 1024;
+  GZIP_KIB[name] += (name === "eventsPage" ? LENS_GATE.eventsGzip : LENS_GATE.gzip) / 1024;
+}
 const TICKER_AGE = { bytes: 1260, gzip: 361, why: "always fresh: the ticker's Stale chip counts a kept card's age in exchange sessions over the sixty sessions before today the page now carries, and says why the card is old (the run for the expected session has not published, or did not land a new read of the name, or did not rebuild the card), measured as flows-ticker.js 267,406 to 268,666 B raw and 78,654 to 79,015 B gzip" };
 CEILING_KIB.tickerPage += TICKER_AGE.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_AGE.gzip / 1024;
@@ -609,7 +615,7 @@ for (const m of measured) {
   ok(judge({ ...base, raw: base.raw - 13 * 1024 }).length > 0,
      "the ratchet fails a route that saved 13 KiB raw and left its ceiling where it was");
   ok(judge({ ...base, name: "nowhere" }).length === 4, "a route with no ceilings fails on all four bases");
-  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes, gzip: 40627 + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip, css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes, cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip };
+  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes, gzip: 40627 + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + LENS_GATE.gzip + EARLY_READS.kernelGzip, css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes, cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip };
   eq(judge(events).join("; "), "", "events, whose ceiling is held for the earnings strip, passes with its wide raw headroom");
   eq(Object.keys(HELD_RAW_KIB).join(", "), "eventsPage", "events is the only route whose raw ceiling is held above the ratchet");
 }
@@ -814,11 +820,20 @@ for (const name of Object.keys(CEILING_KIB)) {
       const hits = [...src.matchAll(LOADERS)];
       if (hits.length) found[n] = { count: hits.length, at: hits.map((x) => x.index) };
     }
-    eq(Object.keys(found).sort().join(", "), "flows-dock.js, flows-snow.js, flows-ui.js", "ONE LOADER: a script element or a dynamic import is created only by the dock and by FlowsUI.defer; the one worker, the snow scene's, is started by its own boot script from the versioned URL the server wrote on the canvas");
+    eq(Object.keys(found).sort().join(", "), "flows-dock.js, flows-glass.js, flows-snow.js, flows-ui.js", "ONE LOADER: a script element or a dynamic import is created only by the dock and by FlowsUI.defer; the two workers of design 2, the snow scene's and the ground's, are each started by their own boot script from the versioned URL the server wrote on the canvas");
     eq(found["flows-snow.js"].count, 1, "the snow boot starts one worker");
     ok(/w = new Worker\(c\.dataset\.src\);/.test(readFileSync(new URL("flows-snow.js", assetDir), "utf8")), "from the canvas's data-src and from nowhere else");
+    eq(found["flows-glass.js"].count, 1, "the ground's client starts one worker");
+    ok(/w = new Worker\(c\.dataset\.src\);/.test(readFileSync(new URL("flows-glass.js", assetDir), "utf8")), "from its own canvas's data-src, which names the client itself: one file is the page's script and the worker");
     {
-      const SNOW_SCENE = { boot: 9231, bootGzip: 3495, worker: 27948, workerGzip: 8840, slack: 1024, why: "the winter scene of design 2: a deferred boot script that never draws and a worker that holds the whole scene. Neither is on a route this ledger weighs, because the design shell is applied after the page function; they are weighed here so a file that grows is still a decision" };
+      const GROUND_CLIENT = { od: "DESIGN-C", bytes: 35237, gzip: 10567, slack: 1024, why: "the ground of design 2 is drawn, not layered: a light field summed as radiance and dithered before it is rounded cannot be written as stylesheet gradients, which an engine adds in encoded values and rounds layer by layer. flows-glass.js is one deferred file with two roles: on the page it reads the field's table from the generated sheet, hands two canvases to a worker and never draws; as that worker it paints the field once a size (about 130 ms at 1440x820, off the main thread) and, while the winter scene is on, hangs the eave: a fir garland of about ten needles a pixel of width with snow and coloured bulbs, rasterised in linear light on the device's own grid (about 250 ms at 1440 px, once a size), and repaints the patch of a twinkling bulb twelve times a second (0.5 ms a tick at one canvas pixel a CSS pixel, 1.4 ms at two). It grew by 11,233 B (2,836 B gzip) with the eave: the garland's geometry, the coverage of a needle, a mound and a bulb, and the painter that keeps what each bulb adds as its own patch are 8.9 KB of source, and the roles grew by 2.3 KB for the second canvas and the device scale. The yard, a line of snowy firs with one lit fir in every second group on a bank of snow, drawn the same way on a third canvas over the bottom 120 px of the open pages alone (the sign-in page, a refused sign-in, the not-found page), added 6,445 B more (about 1.9 KB gzip): 4.9 KB of leaf source for the firs, the bank and the band's own sky, 1.6 KB of roles, which also measure where the page's card ends so that the yard is planted only with clear space above it; it costs a page that has no yard canvas nothing but those bytes, and an open page about 250 ms of worker time at 1440 px on a dense display. 25.8 KB of the file is the optics leaf's own source, written into it by the build so that the page and the proof run the same arithmetic. It is linked only under the FLOWS_DESIGN switch, after every script of the page, so no route ceiling above moves" };
+      const bytes = statSync(new URL("flows-glass.js", assetDir)).size, zipped = gzipOf("/assets/js/flows-glass.js");
+      ok(bytes <= GROUND_CLIENT.bytes + GROUND_CLIENT.slack && bytes >= GROUND_CLIENT.bytes - 3 * GROUND_CLIENT.slack, `flows-glass.js is ${bytes} B raw, within 1 KiB over and 3 KiB under its stated ${GROUND_CLIENT.bytes} B (${GROUND_CLIENT.od})`);
+      ok(zipped <= GROUND_CLIENT.gzip + GROUND_CLIENT.slack / 2, `flows-glass.js is ${zipped} B gzip against its stated ${GROUND_CLIENT.gzip} B`);
+      console.log(`  ground client, design 2 only: ${bytes} B (${zipped} B gzip), run after the load event`);
+    }
+    {
+      const SNOW_SCENE = { boot: 9277, bootGzip: 3527, worker: 27948, workerGzip: 8840, slack: 1024, why: "the winter scene of design 2: a deferred boot script that never draws and a worker that holds the whole scene. Neither is on a route this ledger weighs, because the design shell is applied after the page function; they are weighed here so a file that grows is still a decision" };
       for (const [file, raw, gz] of [["flows-snow.js", SNOW_SCENE.boot, SNOW_SCENE.bootGzip], ["flows-snow-worker.js", SNOW_SCENE.worker, SNOW_SCENE.workerGzip]]) {
         const bytes = statSync(new URL(file, assetDir)).size, zipped = gzipOf("/assets/js/" + file);
         ok(bytes <= raw + SNOW_SCENE.slack && bytes >= raw - 3 * SNOW_SCENE.slack, `${file} is ${bytes} B raw, within 1 KiB over and 3 KiB under its stated ${raw} B`);
@@ -927,6 +942,51 @@ for (const name of Object.keys(CEILING_KIB)) {
     eq(below.sort().join(", "), Object.keys(BELOW_FLOOR).sort().join(", "),
        "THE ROUTES BELOW THE 1 KiB FLOOR ARE EXACTLY THE ONES NAMED WITH A RELIEF ROW: a route that falls under it without a named relief fails, and a route that gets back over it must leave the list, so the list only shrinks on purpose");
   }
+}
+
+{
+  const DESIGN_SHEETS = {
+    od: "DESIGN-A",
+    "/assets/css/flows-d2.css": { kib: 68, gzipKib: 9.75 },
+    "/assets/css/flows-g2.css": { kib: 187, gzipKib: 17.75 },
+    "/assets/css/flows-glass.css": { kib: 19, gzipKib: 11.5 },
+    lens: { src: "/assets/img/flows-glass.svg", kib: 13, gzipKib: 4.75 },
+    why: "design 2 is three stylesheets that only the FLOWS_DESIGN switch links, after every other sheet of the page, and one deferred script weighed with the loaders above (DESIGN-C): flows-d2.css (the layout, the title row, the panes, the top bar, the winter scene's canvas and switch, every page's repairs under the prefix, and since the optics pass the rules that hand each glass surface its rim and its lens; 67.4 KB, 9.7 KB gzip, 5.4 KB of it the prefix repeated where a rule's subject was a list of classes of one weight: an engine files a rule under the class of its subject, a list has none, and such a rule was tried on every element of the page), the generated flows-g2.css (every border-radius of the Flows sheets mirrored twice under its own selector and at-rules: for an engine that draws corner-shape, the literal exponent and corner box with no custom property, 59.4 KB of the file; for an engine that does not, the hugging arc as a plain length and, from a 12.55 px radius or a 37.7 px capsule, one of six shape() paths named by a variable and applied by one scoped rule; 189.0 KB, 17.8 KB gzip, with list subjects written apart as in the design sheet. It grew from 112.4 KB on purpose: the property-driven form it replaces computed the curve on every element through registered properties and cost one full style recalculation of Home about 45 ms natively and 200 ms on the path at a four times throttled processor, where the direct form costs about 10 ms and 33 ms) and the generated flows-glass.css (a frost token per slab and eight rims, each a palette PNG at two pixels a CSS pixel in a data URI so that no engine waits on a request to draw an edge; 15.8 KB, 10.3 KB gzip, because an image does not compress twice; and since the ground pass 3.1 KB more, to 18.9 KB and 11.4 KB gzip: the first paint of the ground as one fitted gradient an emitter over the ambient gradient, 2.3 KB, the field's table as plain numbers for the client that draws it, 112 then, 144 since the eave, whose fir and bulbs travel in it with the band's height and the time the garland takes to fade in as two more tokens, 190 B in all, and 175 since the yard, whose 31 numbers, height token and clearance token are 190 B more, and the three tokens the orb reads its environment from). The lens file flows-glass.svg (13.0 KB, 4.7 KB gzip: four displacement filters, each map nine small tiles) is named only by tokens under the engine gate, so an engine the gate has not marked never requests it. With the switch off none of the four is requested, so no route ceiling above moves",
+  };
+  const off = String(PAGES.overviewPage({ username: "anilkaya" }));
+  const on = PAGES.designShell(off, true);
+  const linked = (html) => [...html.matchAll(/<link rel="stylesheet" href="([^"?]+)(?:\?v=\d+)?">/g)].map((m) => m[1]);
+  const added = linked(on).filter((href) => !linked(off).includes(href));
+  eq(added.join(", "), Object.keys(DESIGN_SHEETS).filter((k) => k.startsWith("/")).join(", "), "THE DESIGN SWITCH LINKS EXACTLY THE SHEETS THE LEDGER WEIGHS, read from the HTML designShell emits");
+  eq(linked(on).slice(-added.length).join(", "), added.join(", "), "and they are the last sheets of the head");
+  const scripts = (html) => [...html.matchAll(/<script\b[^>]*\bsrc="([^"?]+)(?:\?v=\d+)?"[^>]*>/g)].map((m) => m[1]);
+  eq(scripts(on).filter((src) => !scripts(off).includes(src)).join(", "), "/assets/js/flows-glass.js", "THE DESIGN SWITCH ADDS ONE SCRIPT, the ground's client, weighed above");
+  ok(/<script src="\/assets\/js\/flows-glass\.js\?v=\d+" defer><\/script>\n<\/body>/.test(on) && (on.match(/<script\b/g) || []).length === (off.match(/<script\b/g) || []).length + 1, "deferred, versioned and the last element of the body, so it runs after every script of the page");
+  eq(PAGES.designShell(off, false), off, "and with the switch off the page is the page: nothing above is weighed twice");
+  let raw = 0, zipped = 0;
+  for (const href of added) {
+    const cap = DESIGN_SHEETS[href];
+    const bytes = sizeOf(href), gz = gzipOf(href);
+    raw += bytes; zipped += gz;
+    ok(bytes <= cap.kib * 1024, `${href} is ${bytes} B, within its stated ${cap.kib} KiB (${DESIGN_SHEETS.od})`);
+    ok(gz <= cap.gzipKib * 1024, `${href} is ${gz} B gzipped, within its stated ${cap.gzipKib} KiB`);
+    ok(bytes >= (cap.kib - RATCHET_KIB.css) * 1024, `${href} is ${bytes} B, more than ${RATCHET_KIB.css} KiB under its ${cap.kib} KiB ceiling: lower the ceiling to what landed`);
+    ok(gz >= (cap.gzipKib - RATCHET_KIB.cssGzip) * 1024, `${href} is ${gz} B gzipped, more than ${RATCHET_KIB.cssGzip} KiB under its ${cap.gzipKib} KiB ceiling: lower the ceiling to what landed`);
+  }
+  {
+    const lens = DESIGN_SHEETS.lens;
+    const bytes = sizeOf(lens.src), gz = gzipOf(lens.src);
+    ok(bytes <= lens.kib * 1024 && gz <= lens.gzipKib * 1024, `${lens.src} is ${bytes} B (${gz} B gzip), within its stated ${lens.kib} KiB and ${lens.gzipKib} KiB`);
+    ok(bytes >= (lens.kib - RATCHET_KIB.css) * 1024, `${lens.src} is ${bytes} B, more than ${RATCHET_KIB.css} KiB under its ${lens.kib} KiB ceiling: lower the ceiling to what landed`);
+    const named = Object.keys(DESIGN_SHEETS).filter((k) => k.startsWith("/")).filter((href) => readFileSync(new URL("." + href, REPO), "utf8").includes(lens.src));
+    eq(named.join(", "), "/assets/css/flows-glass.css", "the lens file is named by the glass sheet alone");
+    const sheet = readFileSync(new URL("./assets/css/flows-glass.css", REPO), "utf8");
+    const uses = [...sheet.matchAll(/^.*flows-glass\.svg.*$/gm)].map((m) => m[0]);
+    const gate = sheet.indexOf(':root:where([data-refract="1"])');
+    ok(uses.length > 0 && gate > 0 && uses.every((line) => sheet.indexOf(line) > gate), "and only below the engine gate, so an engine the gate has not marked never requests it");
+    raw += bytes; zipped += gz;
+  }
+  console.log(`  design 2 (${DESIGN_SHEETS.od}), linked only under the switch: ${added.map((href) => `${href.split("/").pop()} ${sizeOf(href)} B (${gzipOf(href)} B gzip)`).join(", ")}; with the lens file ${raw} B and ${zipped} B gzip in all, and one deferred script, the ground's client`);
 }
 
 console.log(`✓ flows-weight: ${checks} assertions — every route's JavaScript weighed from the ` +

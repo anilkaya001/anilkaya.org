@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-06, with release 2.13.0.
+Last written: 2026-12-06, with release 2.14.0.
 
 ## The owner's direction, 2026-12-05
 
@@ -18,10 +18,16 @@ These replace anything older that disagrees with them.
 8. **Relations** must work on production data.
 9. Then use the site as a professional quantitative analyst would, grade it and refine it. Do not ask; decide, record the decision, ship.
 
+Added on 2026-12-06, after he looked at the live design:
+
+10. **All liquid glass is a real-time WebGL2 shader.** "It is currently looking like a plain blur." The optics move from SVG displacement filters to a GLSL fragment shader that traces Snell's law for red, green and blue separately through a G2 superellipse rim, in Safari, Firefox and Chrome alike. The bevel is extremely thin, so nothing is harder to read. His message and the showcase he sent are kept outside the repository, in the design workflow's scratch directory under `owner/`.
+11. **Every page is designed for a 2560 x 1440 screen** and uses the space.
+
 ## Live
 
 | Release | What a reader gets |
 |---|---|
+| 2.14.0 | For the owner's account (`FLOWS_DESIGN = "owner"`): every Flows page is in the new design, the Strategy lab and the Premium desk included. Every rounded outline is curvature-continuous (a superellipse corner, drawn natively where the engine can and as an exact path where it cannot). Glass carries a rim computed from a stated optical model. The ground is a winter night drawn as a field of light, with a garland of bulbs along the top. A member's pages are as they were; the one change they share is that the lens on four floating controls is now asked for only where the engine can draw it. Not in this release: the WebGL2 refraction shader and the 2560 x 1440 layouts the owner asked for on 2026-12-06, which the design workflow is building. The sign-in page and the Flows 404 read no session, so they stay in the current design until the switch is `2` for everyone. |
 | 2.13.0 | Headlines that matter. Home's Headlines tile and the eight rows behind All are picked by source: newsroom rows ahead of press-release wires, a row that is major or names a screened name ahead of the rest of its kind, and a law-firm notice on a release wire last. On the rows stored on 2026-12-04 the newest eight held three newsroom rows, four releases and a notice; the eight shown now are all newsroom rows. From the next nightly the stored headlines are read twice, the second time major only, and kept by the same tiers under the 60-row cap; the live and pre-market passes rank their one read the same way. |
 | 2.12.1 | Three things the review of the live pages found. Market's Floor fills its stage: the rows stand further apart instead of leaving the top two fifths empty. Home's Reporting rows are no longer cut short ("next sessi…"): a row prints its date and a tag that says when it reports, BMO before the open or AMC after the close, from the earnings calendar. On Moves, a dash in a name's card block says why: not ranked, not published, or no card. |
 | 2.12.0 | Nothing new to see yet. Option quotes are read a second time, about twenty minutes before the close, and stored for every name; the nightly fits and prices each name on both sets and writes the comparison into its run record (`meta.preclose`): how many legs are inside the spread line, how many structures grade 1 or better, how many names hold an idea, on the quotes read at night and on the quotes read before the close. Every card is still built from the night's quotes. The first read is Monday 2026-12-07 at about 20:38 UTC, the first comparison that night. |
@@ -73,7 +79,7 @@ Every branch below is on the remote. A `claude/wip/<branch>` ref is a snapshot o
 | Work | Branch | State | Next step |
 |---|---|---|---|
 | A planted build that no longer applies fails its suite; `scripts/keep-work.mjs` snapshots every working tree; `scripts/dev-clean.mjs` removes test leftovers that no live process holds | `claude/wip/plant-guard` | Built and checked. The suites that plant builds by their own means (about 113 files) are not audited. | Open a tests-only pull request. |
-| Design 2, further passes: the last four surfaces, G2 corners, glass by Snell and Fresnel | `claude/flows-design`, draft pull request 356, snapshot `claude/wip/flows-design` | One agent in repeated passes. Its notes carry the owner's direction above. Passes 1 and 2 are done (every surface in design 2, curvature-continuous corners in two tiers). A restart of the machine at 20:30 UTC on 2026-12-05 stopped pass 3 (the glass optics) after four hours; it was resumed from the workflow's own record, run `wf_648780b4-af4`, and told to commit hourly. | Review each pass, land it as its own release, then set `FLOWS_DESIGN = "2"` for every member and move the suites that boot the local Worker (pinned to design 1 in `tests/worker-server.mjs`) to the new design. |
+| Design 2: the WebGL2 glass, 2560 x 1440, and the remaining polish | `claude/flows-design`, draft pull request 363, snapshot `claude/wip/flows-design` | One agent in repeated passes (workflow run `wf_648780b4-af4`; its script and brief are in the session's workflow directory, a copy of the brief's state in the scratch file `design/STATE.md`). Passes 1 to 4 are on main: pass 1 as release 2.5.0, passes 2 to 4 as release 2.14.0 (head `018a1096`, landed with a merge commit so that the branch merges main without conflicting with itself). Pass 5 was restarted at 08:06 UTC on 2026-12-06 with the owner's direction of that day (items 10 and 11 above): a shader for every surface that lies on the ground first, proved on the reader's device before it is used and with the CSS material as the complete fallback, then floating surfaces and controls; an evaluation of every page at 2560 x 1440, then the layouts. | Review each pass from screenshots of the production replica and from its suites, land it as its own release with a merge commit, then set `FLOWS_DESIGN = "2"` for every member and move the suites that boot the local Worker (pinned to design 1 in `tests/worker-server.mjs`) to the new design. If the workflow stops, resume the same run. |
 
 Closed: pull request 358 (the wires pages showing what was measured), withdrawn by the owner's direction.
 
