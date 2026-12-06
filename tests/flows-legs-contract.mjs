@@ -1085,7 +1085,7 @@ const deep = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
     ],
     "fixtures.mjs": [
       "mulberry", "SECTORS", "DRY_FOCUS_ROWS", "fakeFocusRows", "fakeScreener", "fakeSectorCandles", "fakeSectorEtfs",
-      "fakeNewsHeadlines", "fakeChain", "fakeTreasury", "fakeEarnings", "fakeSurface", "fakeMaxPain",
+      "FAKE_MAJOR_EXTRA", "FAKE_UNSCREENED", "fakeNewsHeadlines", "fakeChain", "fakeTreasury", "fakeEarnings", "fakeSurface", "fakeMaxPain",
       "fakeStockDarkpool", "fakeStockOiChange", "fakeTermStructure", "IV_RANK_VENDOR_DEFAULT_ROWS", "fakeIvRank",
       "fakeCongress", "fakePriorUnusual", "fakePriorBoard", "fakeFlowAlerts", "fakePoliticalRaws", "fakePulseRaws",
       "DRY_SESSION_DATE", "tradingDaysEndingAt", "FAKE_CHARM_SCALE", "FAKE_RATE", "fakeLadders", "tickerSeed",

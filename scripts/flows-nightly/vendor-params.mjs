@@ -56,7 +56,7 @@ export const CALL_COST = Object.freeze({
   positioning: 720,
   macro: 152,
   privateMarkets: 150,
-  misc: 67,
+  misc: 68,
   eventrisk: 40,
   eventriskNames: 100,
 });

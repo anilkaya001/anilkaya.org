@@ -1166,7 +1166,7 @@
       h("i", { class: "cc-ln-fill", "data-tone": toneOf(r), style: { width: (frac * 50) + "%", left: r < 0 ? (50 - frac * 50) + "%" : "50%" } }));
   }
 
-  const FOCUS = { focus: null, strips: null, series: null, live: null, lk: false, ed: new Map(), hz: null, words: null, ahead: null, asOf: null, nightly: new Map(), streamed: false, lead: new URLSearchParams(location.search).get("lead"), pills: {} };
+  const FOCUS = { focus: null, strips: null, series: null, live: null, lk: false, ed: new Map(), hz: null, words: null, ahead: null, asOf: null, nightly: new Map(), names: null, streamed: false, lead: new URLSearchParams(location.search).get("lead"), pills: {} };
   const leadOn = () => { const m = $("hmLeaders"); if (m) m.dataset.lead = FOCUS.lead || "mag7"; };
   leadOn();
   const readOf = (s) => Date.parse(s.fresh && s.fresh.readAt);
@@ -1185,6 +1185,7 @@
     FOCUS.asOf = ok ? u.sessionDate : null;
     FOCUS.ed = new Map(ed ? u.t.map((t, i) => [t, { ed: ed[i], rd: rd ? rd[i] : null, rdMax: isNum(un[t]), edMax: F.later(eu, u.edUnstatedThrough, t, ed ? ed[i] : null) }]) : []);
     FOCUS.nightly = new Map(iv ? u.t.map((t, i) => [t, iv[i]]) : []);
+    FOCUS.names = new Set(ok ? u.t : []);
   }
   const dossier = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
   const pick = (row, fields, k) => {
@@ -1641,7 +1642,7 @@
     if (below.fns) run(below.fns);
     else below.ask.set(key, run);
   };
-  const paintNewsLater = () => later("news", (b) => fill("ccNews", b.paintNews, R.news, index(R).cards, Date.now()));
+  const paintNewsLater = () => later("news", (b) => fill("ccNews", b.paintNews, R.news, index(R).cards, Date.now(), FOCUS.names));
   const paintVolLater = (regime, liveVol, liveBreadth) => later("vol", (b) => b.paintVol(regime, liveVol, liveBreadth));
   const homeKit = Object.freeze({
     $, ans, arr, rowsOf, cap1, capSaid, countSaid, sessionsSaid, disclose, POP, silent, hush, headMark, infoInto, table, big, gone, usd,
@@ -2046,6 +2047,7 @@
   when(["ivd"], ({ ivd }) => {
     ivdIndex(ivd);
     if (FOCUS.focus && FOCUS.lk) paintFocus();
+    if (R.news) paintNewsLater();
   });
   when(["focus", "lk"], ({ focus, lk }) => {
     Object.assign(FOCUS, { focus, lk: true, strips: lk.strips, series: lk["strips:series"], live: lk.focus });
