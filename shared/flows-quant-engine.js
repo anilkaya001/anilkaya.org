@@ -1,5 +1,5 @@
 import { black76, impliedVolB76, bsmGreeks, forwardOf, parityForward, touchProbability } from "./flows-quant-bs.js";
-import { asSlice, sliceVolK, sliceTotalVariance, sliceSkewSlope, prepareQuotes, fitSlice, skewMetrics } from "./flows-quant-smile.js";
+import { asSlice, sliceVolK, sliceTotalVariance, sliceSkewSlope, prepareQuotes, fitSlice, skewMetrics, isRawSvi } from "./flows-quant-smile.js";
 import {
   lawFromSlice, lawLognormal, lawBinned, lawPdf, lawHinge, lawMean, lawQuantile, lawProb,
   binsAtHorizon, overlayJumps, binnedFromLognormal, gaussLegendre, MIN_HORIZON_SESSIONS,
@@ -9,7 +9,7 @@ import {
   buildLegs, legGate, liquidityTier, forwardDeltaOnSlice, statePreference,
 } from "./flows-quant-structures.js";
 import { yearFraction, sessionsBetween, remainingSessions, calendarDays, isMonthly, etDayOf } from "./flows-quant-time.js";
-import { settleSurface, surfaceSummary } from "./flows-quant-surface.js";
+import { calibrateSurface } from "./flows-quant-essvi.js";
 import { smileGate } from "./flows-gate.js";
 
 export const ENGINE_VERSION = "q1";
@@ -427,7 +427,7 @@ export function fitGrade(slice, dependsOnWings) {
   const verdict = sliceGate(slice);
   if (verdict.state === "flat" && !dependsOnWings) return { g: 2, why: "fit.flat" };
   if (!verdict.sound) return { g: 0, why: "fit.withheld." + verdict.state };
-  if (slice.method === "svi") {
+  if (slice.method === "svi" || slice.method === "essvi") {
     if ((fis === null || fis >= ENGINE_LINES.FIT_CLEAN_IN_SPREAD) && (rmse === null || rmse <= ENGINE_LINES.FIT_RMSE_PTS) && !slice.why) return { g: 3, why: null };
     if (fis !== null && fis >= ENGINE_LINES.FIT_FAIR_IN_SPREAD && !slice.why) return { g: 2, why: "fit.in-spread" };
     return { g: 1, why: slice.why || "fit.out-of-spread" };
@@ -775,11 +775,18 @@ export function buildExpiry(input) {
 }
 
 export function settleExpiries(list) {
-  if (!Array.isArray(list) || list.length < 2) return { list, surface: null };
-  const result = settleSurface(list.map((e) => ({ T: e.T, slice: e.slice, points: e.points })));
-  const surface = surfaceSummary(result, list.map((e) => e.expiry));
-  if (!result.changed) return { list, surface };
-  return { list: list.map((e, i) => (result.slices[i] === e.slice ? e : expiryFromFit({ ...e, slice: result.slices[i] }))), surface };
+  if (!Array.isArray(list) || !list.length) return { list, surface: null };
+  const cal = calibrateSurface(list.map((e) => ({ T: e.T, F: e.F, D: e.D, points: e.points })));
+  if (!cal) return { list, surface: null };
+  const next = list.map((e, i) => (cal.slices[i] ? expiryFromFit({ ...e, slice: cal.slices[i] }) : e));
+  const r6 = (v) => (fin(v) ? Math.round(v * 1e6) / 1e6 : null);
+  const surface = {
+    method: "essvi", ok: cal.check.calendar.ok && cal.check.butterfly.ok, checked: Math.max(0, next.length - 1),
+    worstGap: r6(cal.check.calendar.worst), minG: r6(cal.check.butterfly.worst),
+    calibrated: cal.calibrated, interpolated: list.filter((e, i) => cal.slices[i] && cal.slices[i].method === "essvi-interp").map((e) => e.expiry),
+    repaired: [], violations: [], flat: next.filter((e) => e.slice && e.slice.method === "flat").map((e) => e.expiry),
+  };
+  return { list: next, surface };
 }
 
 export function expiryFit(e) {
@@ -1111,7 +1118,7 @@ export function smileSummary(slice) {
   return {
     method: slice.method, n: slice.n || null, fitInSpread: rpr(slice.fitInSpread), rmseIvPts: roundTo(slice.rmseIvPts, 3),
     atmIv: rv(sliceVolK(slice, 0)),
-    params: slice.method === "svi" || slice.method === "svi-repaired"
+    params: isRawSvi(slice.method)
       ? Object.fromEntries(["a", "b", "rho", "m", "sigma"].map((k) => [k, roundTo(slice.params[k], 8)]))
       : Object.fromEntries(Object.keys(slice.params).sort().map((k) => [k, roundTo(slice.params[k], 8)])),
     rr25: sk ? rv(sk.rr25) : null, bf25: sk ? rv(sk.bf25) : null,
@@ -1120,5 +1127,6 @@ export function smileSummary(slice) {
     dk: fin(slice.dk) ? roundTo(slice.dk, 4) : null,
     why: typeof slice.why === "string" && slice.why ? slice.why : null,
     cal: slice.checks && slice.checks.calendar ? (slice.checks.calendar.ok ? 1 : 0) : null,
+    ...(slice.q ? { q: { theta: roundTo(slice.q.theta, 8), rho: roundTo(slice.q.rho, 8), psi: roundTo(slice.q.psi, 8) } } : {}),
   };
 }

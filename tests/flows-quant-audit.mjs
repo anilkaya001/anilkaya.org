@@ -393,7 +393,7 @@ const b76 = (F, D, K, sig, T, type) => {
   const nightlyMs = TIME.closeUtcMs("2026-09-29");
   const nightly = skewedRows({ ...shape, asOfMs: nightlyMs, expiry, atm: 0.4 });
   const card = QC.runCardEngine({ ticker: "NVDA", asOfMs: nightlyMs, spot: 229.5, rate: { r, method: "parity:SPX", n: 3 }, expiries: [{ expiry, rows: nightly.rows }], facts: [], state: null, pLaw });
-  ok(card.expiries.length === 1 && card.expiries[0].smile.method === "svi", "the nightly card fits a raw SVI smile to the chain a day earlier, at another level and another spot");
+  ok(card.expiries.length === 1 && card.expiries[0].smile.method === "essvi", "the nightly card fits an eSSVI slice to the chain a day earlier, at another level and another spot");
   const labExpiry = ENGINE.buildExpiry({ expiry, rows: lab.rows, spot: S0, asOfMs, rate: r, prev: null });
   const labSetup = ENGINE.setupEngine({ asOf: asOfMs, spot: S0, pLaw, facts: {}, state: null, levels: null, event: null, stale: false }, [labExpiry]);
   const deskSetup = (fit, row) => QC.labSetup({ asOfMs, spot: S0, facts: [], state: null, pLaw, event: null, stale: false, books: [{ fit, rows: [row] }], lawCache: new Map() });

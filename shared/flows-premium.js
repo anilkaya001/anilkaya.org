@@ -308,12 +308,13 @@ export function attachOpposite(kept, standing, { spot, readMs = null, rate = PRI
 }
 
 const SVI_KEYS = ["a", "b", "rho", "m", "sigma"];
+const RAW_SVI = ["svi", "svi-repaired", "essvi", "essvi-interp"];
 
 export function deskSmiles(expiries) {
   const out = [];
   for (const e of Array.isArray(expiries) ? expiries : []) {
     const smile = e && e.smile, raw = smile && smile.params;
-    if (!smile || (smile.method !== "svi" && smile.method !== "svi-repaired") || !raw || typeof e.expiry !== "string") continue;
+    if (!smile || !RAW_SVI.includes(smile.method) || !raw || typeof e.expiry !== "string") continue;
     const T = numOrNull(e.T), params = {};
     for (const k of SVI_KEYS) params[k] = numOrNull(raw[k]);
     if (!(T > 0) || SVI_KEYS.some((k) => params[k] === null)) continue;

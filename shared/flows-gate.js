@@ -1,7 +1,7 @@
 export const SMILE_GATE = Object.freeze({
   KINK_OVER_SPACING: 0.45,
   SIGMA_EDGE: 0.00505,
-  MIN_QUOTES: Object.freeze({ svi: 7, "svi-repaired": 7, ssvi: 4, mixture: 6 }),
+  MIN_QUOTES: Object.freeze({ svi: 7, "svi-repaired": 7, ssvi: 4, mixture: 6, essvi: 3, "essvi-interp": 0 }),
   RMSE_PTS: 3,
 });
 
@@ -21,7 +21,7 @@ const fin = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 export function kinkWidth(method, params) {
   const p = params && typeof params === "object" ? params : {};
-  if (method === "svi" || method === "svi-repaired") return fin(p.sigma);
+  if (method === "svi" || method === "svi-repaired" || method === "essvi" || method === "essvi-interp") return fin(p.sigma);
   if (method !== "ssvi") return null;
   const rho = fin(p.rho), theta = fin(p.theta), eta = fin(p.eta), gamma = fin(p.gamma);
   if (rho === null || theta === null || eta === null || gamma === null || !(theta > 0)) return null;
