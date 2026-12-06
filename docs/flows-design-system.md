@@ -195,6 +195,12 @@ colours.
 Under reduced motion only the segmented control's press (`scale: 1.04`, inside
 a `no-preference` query) stands down; nothing else in the material moves.
 
+Under the design switch none of the hand-made pieces above is used: the
+sheen, the top highlight, the knob's edge and the stretched lens are set
+flat, and the edge and the lens are computed (see "Glass optics").
+`--glass-lens` is then the knob's frost, and the engine gate above decides
+which engines are sent a computed lens.
+
 ### Contrast budget
 
 Worked from the tokens; `tests/flows-glass-render.mjs` measures the same
@@ -277,15 +283,16 @@ Production ships `owner` since release 2.5.0: an owner gets the new design
 on every listed page, a member keeps the current one until the surfaces
 still outside `DESIGN_PAGES` are converted; staging ships `1`. `designOn(env, owner)` in `server/routes/flows-pages.js` reads
 it, and `designShell(html, on)` in `shared/flows-pages.js` is the last string
-step of a page response: it adds `data-design="2"` to the body and links two
-sheets as the last of the head, `assets/css/flows-d2.css` and then the
-generated `assets/css/flows-g2.css` (see "Curves" below). Nothing else in the
-HTML moves, no script changes, and with the switch off the response is byte
-for byte what it was.
+step of a page response: it adds `data-design="2"` to the body and links
+three sheets as the last of the head, `assets/css/flows-d2.css` and then the
+generated `assets/css/flows-g2.css` (see "Curves" below) and
+`assets/css/flows-glass.css` (see "Glass optics"). Nothing else in the HTML
+moves, no script changes, and with the switch off the response is byte for
+byte what it was.
 
 A page is converted only when it is on `DESIGN_PAGES` (the shell's
-`data-flows-page`, `login` for the sign-in card, `doc` for About, Glossary and
-the not-found page). A page that is not listed keeps the current design whole,
+`data-flows-page`, `login` for the sign-in card, `doc` for About and the
+not-found page). A page that is not listed keeps the current design whole,
 so a reader never meets a half-converted page. Every Flows page is listed
 today, Strategy and the Premium desk among them. The two pages `worker.js`
 renders itself, the Flows 404 and a refused sign-in, pass through the same
@@ -293,7 +300,9 @@ renders itself, the Flows 404 and a refused sign-in, pass through the same
 reaches them and `owner` does not.
 
 Every rule in the sheet starts with `.flows-body[data-design="2"]` and reads
-tokens only. What it lays down:
+tokens only. A rule's subject is a class, never a list of several: write
+`P .a, P .b`, not `P :is(.a, .b)`, unless the members weigh differently (see
+"How one sheet reaches every radius"). What it lays down:
 
 | Part | Rule |
 |---|---|
@@ -410,11 +419,16 @@ Firefox; `clip-path: shape()` ships in Chromium 135, Safari 18.4 and Firefox
    curve, because the engine draws them from it.
 2. **Path**, where `shape()` parses and `corner-shape` does not. The same
    outline as a piecewise cubic path that is itself G2, as
-   `clip-path: shape(...)`. This is the tier Safari and Firefox take. A corner
-   whose design radius is a literal under 5.02 px (`pathFloor()` in the leaf)
-   is not clipped and keeps its design arc: there the path and the arc that
-   hugs it differ by less than 0.1 px (`G2_PATH_GAP`), which no display
-   resolves, and each path costs style time (see "Cost").
+   `clip-path: shape(...)`. This is the tier Safari and Firefox take. Below a
+   floor it draws the hugging arc instead, the largest circular arc that
+   contains the path (0.698 of the corner box; 0.863 of a pill's cap), as a
+   plain `border-radius` and with no clip: a corner whose design radius is
+   under 12.55 px (`pathFloor()` in the leaf) and a capsule under 37.7 px
+   tall. There the path and that arc differ by less than 0.25 px
+   (`G2_PATH_GAP`), half a device pixel on a display at scale 2. Such an
+   outline is G1 and says so here; it lies within a quarter pixel of the G2
+   curve, keeps its outer shadow and its outside focus ring, and costs no
+   path (see "Cost").
 3. **Arc**, everywhere else: the design's own `border-radius`. It is G1 and
    named here as the fallback.
 
@@ -448,151 +462,364 @@ it). No stylesheet carries a hand-typed control point.
 
 ### How one sheet reaches every radius
 
-The generated sheet has three parts.
+The generated sheet mirrors every `border-radius` declaration of the Flows
+sheets (base, the shell, the page sheets in the order the pages link them,
+the design sheet last) under its own selector and its own at-rules, nested
+beneath the design prefix. A mirrored rule therefore weighs its source plus
+one class and one attribute and resolves exactly as the cascade it copies.
+Whatever the build can settle it writes as a number, so that an engine
+matches a selector and reads two declarations and computes nothing. A
+subject that is only a list, `:is(.a, .b)`, is written as its members where
+they weigh the same: an engine files a rule under the class of its subject,
+a list of several has none, and such a rule is tried on every element of the
+page. The design sheet's own rules are written the same way.
 
-**The mirror.** Every `border-radius` declaration of the Flows sheets (base,
-the shell, the page sheets in the order the pages link them, the design sheet
-last) is copied into registered, non-inherited custom properties under the
-design body: `--g2-r` (the design radius), `--g2-q` (the role index: 0
-corner, 1 pill, 2 full circle) and `--g2-t` (whether the path tier clips).
-Each mirrored rule keeps its selector and its at-rules and weighs its source
-plus one class and one attribute, so the mirror resolves exactly as the
-cascade it copies. A pill's cap in the path tier needs its height, which no
-coordinate of `shape()` can read: the mirror copies the `height` and
-`min-height` a pill's own selector declares into `--g2-h` and `--g2-n`, the
-build stops on a pill with neither, and `G2_PILL_HEIGHTS` holds the few set
-by another class. A `clip-path` a sheet already declares is mirrored into
-`--g2-c` and wins over the generated one, and every `outline-offset` into
-`--g2-o` (see the focus ring below).
+**Native tier.** `corner-shape: superellipse(K); border-radius: <1.3 design
+radii>` per mirrored rule, with no custom property and no shared rule. A
+token counts as settled when its definitions agree, or when the design sheet
+sets it unconditionally on the prefix and on every selector where a base
+sheet sets it (the tile radius is 22 px under the switch for that reason). A
+radius the build cannot settle is written as its source scaled by 1.3 in a
+`calc()`.
 
-**One rule per tier.** Each tier is a single rule inside
-`@scope (.flows-body[data-design="2"]) to (svg > *)`, so nothing inside an
-`svg` is reached. Its selector list is the set of elements a mirrored rule
-can round: the class of the rule's subject (484 classes), or the whole
-selector at no specificity where the subject carries no class (102, such as
-`:where(.pill a)`). An engine finds a class by hash, so the rule is tried
-only on an element that carries a listed class: 327 of the 1,602 elements of
-Home, 691 of Market's 3,758. The role's numbers come out of the index
-through a quadratic the leaf fits (`roleTable`). The list is written once in
-each tier and never with the tiers nested inside it: a group rule nested in a
-style rule is matched as one `:is()` of all 586 entries on every element,
-which was measured at five times the cost.
+**Path tier.** Per mirrored rule, the hugging arc as a plain length and two
+registered, non-inherited properties: `--g2-k`, the clip (a shape variable,
+or `initial`), and `--g2-f`, the ring offset of a clipped element. The path
+depends on the corner box alone, so one `shape()` per distinct corner box
+(five, for design radii of 14, 16, 22, 26 and 28 px) and per capsule height
+(one, 44 px) is written once on the body (`--g2-s2860`, `--g2-p4400`); a
+radius that is not settled carries its own shape built from its source
+expression. Two rules inside
+`@scope (.flows-body[data-design="2"]) to (svg > *)` then do the work:
+the 135 selectors whose mirrored rule clips take `clip-path: var(--g2-k)`,
+and a focused element takes `outline-offset: var(--g2-f, var(--g2-o))`.
+Nothing inside an `svg` is reached. The clip travels in a property so that
+the last mirrored rule to match decides the arc and the clip together and an
+exception clears both with one declaration.
 
-**In the path tier** every intermediate term is gated by the clip toggle and
-the lengths are registered (`--g2-e`, `--g2-x`, `--g2-y`, `--g2-m`,
-`--g2-p`), so an element that is not clipped computes nothing and a clipped
-one builds its `shape()` from computed lengths, not from nested expressions.
+A pill's cap needs its height, which no coordinate of `shape()` can read:
+the mirror takes the `height` or `min-height` the pill's own selector
+declares, `G2_PILL_HEIGHTS` holds the few set by another class, and a pill
+whose height no sheet states keeps the semicircle it has (7 selectors,
+counted in the build's report). Under the floor, a rule that
+states a height takes the arc of the smaller of its corner box and half that
+height (45 selectors), which is what the native tier's own clamp draws;
+`G2_TIGHT` names the one track whose height another rule states.
+
+**Exceptions**, written `!important` so that no mirrored rule clips them
+again: an element with a pseudo-element that reaches outside its box (hit
+areas, markers; the build finds 38), an element whose own rule draws an
+outer shadow the design sheet does not flatten (popovers, sheets, dialogs,
+toasts, the segmented knob; 67 selectors), the elements of `G2_OWN_CLIP`,
+and an element whose sheet declares a `clip-path` of its own (26, restated).
+Every `outline-offset` of the sheets is mirrored into `--g2-o` (142).
 
 Under the switch every radius must therefore be declared in a Flows sheet
 with the `border-radius` shorthand. An inline style would keep its own arc,
 and a longhand would be zeroed; `tests/flows-g2.mjs` fails on a longhand and
-the render suite on any element whose mirrored radius is not its design
-radius. After a change to any `border-radius`, `outline-offset`, pill height
+the render suite on any element whose outline is not its role's. After a
+change to any `border-radius`, `outline-offset`, `box-shadow`, pill height
 or pseudo-element that reaches outside its host, run
 `node scripts/build-flows-glass.mjs`.
 
 ### What follows the curve in the path tier, and what does not
 
-- **Fill edge**: the path, exactly. `clip-path` is the outline.
-- **Rim, border, inset shadow, backdrop blur**: the engine shapes these with
-  `border-radius`, which the path tier sets to the hugging arc on a clipped
-  element, the largest arc that contains the path (0.698 of the corner box;
-  0.863 for a pill). The clip then trims it, so the rim's outer edge is the
-  path and its inner edge is the arc's, within 0.0154 of a corner box:
-  0.44 px at the pane, 0.16 px at a 10.4 px control. No design-2 surface is
-  rounded more than 25 px for that reason; the floating sidebar takes the
-  pane radius under the switch.
+- **Fill edge**: the path, exactly, on a clipped element; under the floor
+  the hugging arc, within 0.25 px of it.
+- **Border, inset shadow, backdrop blur**: the engine shapes these with
+  `border-radius`, the hugging arc. On a clipped element the clip then trims
+  it, so the outer edge is the path and the inner edge the arc's, within
+  0.0154 of a corner box: 0.44 px at the pane.
+- **Rim**: the computed rim (see "Glass optics") is an image cut on the
+  superellipse itself, so its bright line follows the curve in both tiers.
 - **Focus ring**: an outline outside the box would be cut by the clip, so a
   clipped element draws it inside (`outline-offset: -2px`). Every other
-  element keeps the offset its own rule gave it, read back from the mirror
-  (`--g2-o`).
-- **Outer shadows are lost on a clipped element.** `clip-path` removes
-  everything outside the outline, and no layer of the element can escape it.
-  In the path tier the segmented knob has no drop shadow and popovers, sheets
-  and dialogs have no lift; the rim carries their edge. Redrawing them on a
-  pseudo-element that carries the fill is the recorded next step, component
-  by component.
+  element keeps the offset its own rule gave it.
+- **An element that casts an outer shadow is not clipped.** `clip-path`
+  removes everything outside the outline, the shadow with it. Popovers,
+  sheets, dialogs, toasts and the segmented knob therefore keep their lift
+  in the path tier and stand on the hugging arc: G1, within 0.44 px of the
+  path at a 22 px radius. Putting them on the exact curve needs the shadow
+  drawn by a second box, component by component; it is recorded and not
+  done.
 - **A clipped container becomes a backdrop root.** A descendant's
-  `backdrop-filter` then sees only what the container painted, so a knob in a
-  title-row switch loses the tint of the ground behind the track.
-- **Not clipped at all**, and so left on the design's own arc: a corner under
-  the path floor; an element with a pseudo-element that reaches outside its
-  box (the build finds these: hit areas that extend a small control to its
-  minimum target, markers); the elements of `G2_OWN_CLIP` (tracks whose
-  marker stands proud of them, the ticker's chart pane); an element that
-  clips itself (the Neuron's pill animates its own
-  `clip-path: inset(... round ...)`, a G1 arc in both tiers); and a square
-  corner.
+  `backdrop-filter` then sees only what the container painted.
+- **Not clipped at all**: a corner under the floor, the exceptions above,
+  and a square corner.
 - **Four-corner radii** (a sheet rounded at the top only, the Ask bubbles)
   get an explicit rule each, per corner, in both tiers.
 
-The path tier has been rendered only in Chromium, with `corner-shape` dropped
-by an injected rule. Safari and Firefox run the same `shape()` rule, and no
-test here runs them: what is claimed for them is the rule they are sent, not
-pixels.
+The path tier is rendered in three engines. In Chromium the suite drops
+`corner-shape` with an injected rule. Playwright's WebKit and Firefox builds
+take the tier by themselves, and where they are installed the suite judges
+every Flows page in them (`D2_ENGINES=webkit,firefox` makes a missing build a
+failure; CI installs Chromium alone and prints that the block did not run).
+Those are Linux builds of the engines, not Safari on a device: what is
+proved is how WebKit and Gecko resolve and paint the rule, not one vendor's
+compositor. One WebKit defect is worked round: an explicit `inherit` of a
+registered non-inherited property can resolve from another element's cached
+style, so a mirrored `border-radius: inherit` sets `--g2-k: initial` and its
+element is covered by the ancestor's clip.
 
 ### Cost
 
 Bytes, held by `tests/flows-weight.mjs` (`DESIGN-A`) and paid only under the
-switch: `flows-d2.css` 57.9 KB (8.8 KB gzip) and the generated
-`flows-g2.css` 107.7 KB (12.0 KB gzip); the curves add no script.
+switch: `flows-d2.css` 67.4 KB (9.7 KB gzip); the generated `flows-g2.css`
+189.0 KB (17.8 KB gzip), of which an engine applies one of two blocks, the
+native one about a third of the file; the generated `flows-glass.css`
+15.8 KB (10.2 KB gzip); and, for a marked engine alone, the lens file,
+13.0 KB (4.7 KB gzip). None adds a script.
 
-Style time, measured on 2026-12-05 in Chromium 153 with the CPU throttled
-four times: one full-document style recalculation (an inherited custom
-property changed on the root, then a computed style read), the best of twelve
-batches of eight. The machine was shared, so read the figures to about 15 ms.
+Style time, measured on 2026-12-06 in Chromium 153 at 1440x820. One
+full-document style recalculation is forced (a custom property changed on
+the root, then a computed style read) and traced. The figure is the
+recalculation's thread time, which a busy machine does not stretch the way
+it stretches the wall clock, times four for a processor throttled four
+times; each is the median of 84 recalculations, with the sheets switched in
+turn inside one page load. The path tier is Chromium with `corner-shape`
+dropped.
 
-| Page (elements) | Current design | Design sheet | + curves, native | + curves, path |
-|---|---|---|---|---|
-| Home (1,602) | 93 ms | 114 ms | 137 ms | 291 ms |
-| Bullish board (3,283) | 63 ms | 137 ms | 161 ms | 231 ms |
-| Market (3,758) | 229 ms | 216 ms | 354 ms | 656 ms |
-| Ticker (1,778) | 73 ms | 77 ms | 125 ms | 160 ms |
+| Page (elements) | Design and glass sheets | + curves, native | + curves, path |
+|---|---|---|---|
+| Home (1,597) | 84 ms | + 8 ms | + 28 ms |
+| Bullish board (3,278) | 98 ms | + 2 ms | + 7 ms |
+| Market (3,754) | 164 ms | + 10 ms | + 38 ms |
+| Ticker (1,795) | 62 ms | + 11 ms | + 4 ms |
 
-The native tier adds 22 to 139 ms to a full recalculation at that throttle,
-the path tier 83 to 441 ms; a full recalculation is the worst case, and an
-interaction recalculates a subtree. What the path tier costs is the
-`shape()` string each clipped element parses (150 clipped elements on Home,
-233 on Market after the path floor took out 40 to 240 small ones). Two
-changes are recorded and not made: the native tier written as plain
-declarations per mirrored rule, with no custom property (about 60 KB more
-sheet for roughly half the overhead), and a shorter path string.
+The bar set for shipping was 20 ms for the native tier and 60 ms for the
+path tier on Home and the bullish board, and both tiers ship. The machine
+is shared: on a busy minute the medians ran to twice these (Home's path
+tier once read 61 ms), while the lowest fifth of each run stayed within a
+few milliseconds of the table. The glass sheet's share of the first column
+is 1 to 10 ms. A full recalculation is the worst case; an interaction
+recalculates a subtree.
+
+How the cost came down, on Home by the same method:
+
+| Form of the curve sheet | Native | Path |
+|---|---|---|
+| Every corner computed on the element through registered properties, one rule per tier keyed by 592 selectors | about 45 ms | about 200 ms |
+| Plain declarations per mirrored rule, a path only from 12.55 px | about 10 ms | about 30 ms |
+| List subjects written apart, in the design sheet and in the mirror | 8 ms | 28 ms |
+
+The last step did more for the larger pages, where a rule tried on every
+element is tried on twice as many: Market's path tier fell from about 56 ms
+to 38 ms, the board's from about 29 ms to 7 to 11 ms, and the design sheet itself
+lost 2 to 4 ms of thread time there.
+
+What still costs. On the path tier each clipped element substitutes and
+parses its `shape()` (28 elements on Home, 50 on Market, 3 on the board),
+and every mirrored rule sets two registered properties. Thirteen rules of
+the design sheet keep a list subject whose members weigh differently and
+are tried on every element; writing them apart without changing which rule
+wins is recorded and not done.
 
 ### Proof
 
 `tests/flows-g2.mjs` (Node): for each registered exponent, and five more, the
 tangent and the curvature taken from both sides of every join agree to 1e-9,
-the curvature is 0 at the edge joins and has one maximum per corner, the
-deviation and hugging bounds hold, the generated sheet is what the build
-writes, every `border-radius` and `outline-offset` of the Flows sheets is
-mirrored, every mirrored rule that can round an element is reached by the
-tier rule's list, no entry of that list is a bare tag, the path floor is the
-radius at which the gap is 0.1 px, and the `shape()` string, evaluated with
-numbers, is the leaf's outline control point for control point. Planted wrong
+the curvature is 0 at the edge joins and has one maximum per corner, and the
+deviation and hugging bounds hold. The generated sheet is what the build
+writes; every `border-radius` and `outline-offset` of the Flows sheets is
+mirrored; the native tier holds no custom property; every literal corner
+box is 1.3 times a radius its own source rule states, through a token where
+the source names one; every capsule is the registered pair; each shape
+variable, evaluated with numbers, is the leaf's outline control point for
+control point; the floor is the radius at which the gap is 0.25 px, and a
+path-tier rule is an arc below it and a shape from it up; the scoped rule's
+list is exactly the selectors whose rule sets a clip; the exceptions, the
+restated clips and the ring offsets are all there. Planted wrong
 constructions each fail: a circular arc (the curvature jumps), a kink (the
 tangent breaks), the curvature-matched control point (two maxima), a control
-point moved 3% either way, a control point off the edge, another exponent, a
-list without the pane's class.
+point moved 3% either way, a control point off the edge, another exponent.
 
-`tests/flows-design2-render.mjs` (Chromium): on every Flows page at 1440x820
-and 390x844, in every tab state, each visible element with a radius is read
-with the generated sheet on and off. Natively it must compute its role's
-`superellipse(K)` on a corner box of 1.3 mirrored radii; with `corner-shape`
-dropped it must compute a `shape()` whose control points, evaluated for its
-own box, are the leaf's within 0.05 px, on the hugging arc, or, under the
-path floor, no path and its design arc. A circle must stay a circle, a square
-corner square, and no clipped element may keep a part outside its box. The
-focus ring of each sampled control is read in both tiers: a control clipped
-to the path must draw it inside, and every other one must keep the offset it
-has natively. The silhouette of a pane, a button and a pill is then read off
-a device-scale-4 screenshot at each corner and held within 0.5 px of the
-superellipse in both tiers (measured: 0.04 to 0.08 px natively, 0.07 to
-0.25 px for the path, where Chromium snaps the box to whole pixels and not
-the clip). Planted wrong builds: an arc in the scaled corner box, the
-squircle exponent, a control point moved 3%, the path missing for the pane, a
-pill cap a third of the height, the scale left out, a rounded square corner,
-a circle given the corner role, a clipped hit area, a stale mirror, a ring
-fallback dropped, a clipped control with its ring outside.
+`tests/flows-design2-render.mjs`: on every Flows page at 1440x820 and
+390x844, in every tab state, each visible element with a radius is read with
+the generated sheet on and off: its computed `corner-shape`, `border-radius`
+and `clip-path`, and none of the sheet's own properties. Natively it must
+compute its role's `superellipse(K)` on a corner box of 1.3 times the radius
+the page gives it without the sheet. With `corner-shape` dropped, a clipped
+element must compute a `shape()` whose control points, evaluated for its own
+box, are the leaf's within 0.05 px, over the hugging arc; an unclipped one
+must sit under the floor on an arc within 0.5 px of the native outline
+(0.75 px where the box is narrower than 1.3 of its height). A circle must
+stay a circle, a square corner square, and no clipped element may keep a
+part outside its box. The focus ring of each sampled control is read in
+both tiers: a control clipped to the path must draw it inside, and every
+other one must keep the offset it has natively. The silhouette of a pane, a
+button and a pill is read off a device-scale-4 screenshot at each corner and
+held within 0.5 px of the superellipse in both tiers (measured: 0.04 to
+0.08 px natively; on the path 0.09 px for the pane, and for the button and
+the pill, which stand on the arc, 0.15 px and 0.19 to 0.25 px).
+
+Where Playwright's WebKit and Firefox are installed the suite then opens
+every page at 1440x820 in each. Both take the path tier by themselves; on
+2026-12-05, in WebKit 26.5 and Firefox 151, 2,041 and 2,040 rounded elements
+were judged, 168 of them clipped, with no fault, and the silhouettes lay
+0.08 to 0.19 px from the superellipse.
+
+Planted wrong builds, each failing: an arc in the scaled corner box, the
+squircle exponent, a control point moved 3%, the pane left out of the clip
+list, a pill cap two thirds as long, the scale left out, a rounded square
+corner, a circle given the corner role, a clipped hit area, a stale corner
+box, every clip cleared, a rim arc of the design radius, a squeezed track on
+its full corner box, a ring fallback dropped, a clipped control with its
+ring outside, and two wrong silhouettes.
+
+## Glass optics: one slab model
+
+Under the design switch the edge of every glass surface is computed, not
+drawn by hand. `shared/flows-optics.js` is the model, a leaf with no imports;
+`scripts/build-flows-glass.mjs` turns it into `assets/css/flows-glass.css`
+(tokens and rims) and `assets/img/flows-glass.svg` (lens maps). No sheet
+carries a hand-typed highlight, sheen or lens under the switch: the build
+flattens the shell's own.
+
+### What is modelled
+
+A surface is a slab of clear glass lying on the page, seen from straight
+above. Its top is flat in the middle and rounded over at the rim: at a
+distance d inside the outline, measured along the inward normal of the
+superellipse the surface is cut on, its height is
+
+    h(d) = T g(d / W),    g(u) = (1 - (1 - u)^q)^(1/q),    q = 2^1.6
+
+with T the thickness and W the width of the rounded edge. g is a quarter
+superellipse of the same exponent as the corner, so the profile of the edge
+and the outline of the corner are one family of curve.
+
+- **Refraction.** A ray from the eye meets the top surface, whose normal
+  follows from the slope of h, and is bent by Snell's law in vector form. It
+  then runs through the glass to the page beneath and lands
+  D(d) = h tan(angle to the vertical) nearer the middle of the surface than
+  it entered. The underside is in contact with the page, so there is no
+  second refraction. D is the displacement the lens map carries.
+- **Reflection.** The share of light the top surface reflects is the exact
+  Fresnel reflectance for unpolarised light (the mean of the two
+  polarisations), not Schlick's approximation: 4.2% face on, rising to
+  everything at grazing incidence. The rim's brightness at a point is that
+  share times the radiance of the lights in the mirror direction.
+- **Dispersion.** The index comes from a catalogue glass, N-BK7
+  (n_d 1.5168, Abbe number 64.17), through a two-term Cauchy fit
+  n = A + B / lambda^2 with A = 1.50458 and B = 0.0042174 square
+  micrometres: 1.5146, 1.5185 and 1.5254 at 650, 550 and 450 nm. The
+  displacement of red and of blue then differ by at most 0.032 px on the
+  thickest slab. That is under a device pixel on any display, so no colour
+  fringe is drawn; one index, at 550 nm, shapes every map.
+- **Absorption.** The tint of a slab is 1 - exp(-a T) (Beer-Lambert). The
+  build stops when a material token's alpha is not its slab's tint.
+- **Scatter.** A frosted slab spreads what is behind it over a radius of
+  T tan(scatter angle); that radius is the blur of its backdrop filter.
+- **Light.** The lights are the ground's own emitters (`FIELD`, the three
+  radial pools of the winter ground, value for value: the build stops when
+  the shell paints another ground). Each becomes a soft source at 60 degrees
+  from the vertical in the direction of its pool, the low pool at 0.35 of
+  its strength as fill. One gain, 10, sets how bright a rim reads; it is a
+  free choice, stated here, and not a measurement of anything.
+
+### The slabs
+
+| Slab | Surfaces | T = W | Finish | Tint | Frost | Largest D |
+|---|---|---|---|---|---|---|
+| thin | chip rows | 2.4 px | smoke | 0.46 | 11.5 px | 0.86 px |
+| chrome | sidebar, tab bar, top bar | 3.4 px | smoke | 0.58 | 16.3 px | 1.22 px |
+| pane | panes, cards, tiles, strips | 5 px | smoke | 0.72 | 24 px | 1.79 px |
+| float | popovers, the palette, sheets | 7.2 px | smoke | 0.84 | 34.6 px | 2.57 px |
+| knob | the selected item of a switch | 3.2 px | opal | 0.14 | 12 px | 1.14 px |
+| control | top bar controls | 1.3 px | opal | 0.06 | 4.9 px | 0.47 px |
+
+Smoke absorbs 0.2546 a pixel of depth and scatters at atan 4.8; opal 0.0471
+and atan 3.75. Every slab is N-BK7 with q = 2^1.6. Thickness follows
+elevation: what floats higher is thicker, so it is darker, softer behind and
+bends more.
+
+### What is drawn from it
+
+- **Rims, in every engine.** Per surface and radius the build ray-traces
+  the rim once: a tile at two pixels a CSS pixel, sixteen samples a pixel
+  averaged in linear light, stored as a palette PNG in a data URI and applied
+  as a nine-slice `border-image` (`--gl-rim-pane-22`, `pane-14`, `chrome-22`,
+  `chrome-top`, `float-22`, `knob-6`, `knob-8`, `control-10`; 9.6 KB of
+  PNG in all). The corner tile is cut on the superellipse, so the bright
+  line follows the curve in both curve tiers. A rim needs a curve tier: it
+  is set inside the same `@supports` as the curves.
+- **Lenses, where the engine can bend a backdrop.** Four surfaces carry a
+  displacement map built from D: the two knobs, the floats and the phone tab
+  bar's top edge. A map is an SVG filter in the lens file whose image is nine
+  tiles of fixed size (four corners, four edges, a neutral middle), so the
+  rounded edge keeps its width whatever the size of the box. The token is
+  the slab's frost and then the map, in that order. Only an engine the shell
+  has marked (`data-refract="1"`, see "Refraction on four surfaces") is
+  given a token that names the file, so no other engine requests it.
+- **Frost and tint**, as tokens: `--gl-frost-<slab>`, and the material
+  alphas the build checks.
+
+Under reduced transparency, more contrast or forced colours every token of
+the sheet is unset and the shell's own fallbacks stand.
+
+### What is not modelled, and what is not claimed
+
+- No light bounces inside the glass, the glass casts no caustic and no
+  shadow of its own, and nothing but the three lights is reflected: a rim
+  does not mirror the page, the snow or a neighbour.
+- The rims are images made at build time. They do not move with the
+  pointer, with scrolling or with what passes behind the glass.
+- The view is orthographic and the lights are fixed.
+- Safari and Firefox draw no live refraction: both parse a `url()` in
+  `backdrop-filter` and draw nothing for it. They get the frost and the
+  computed rim.
+- The lens is on four surfaces. Toggles, sliders, sticky bars, dialogs,
+  tooltips and the Ask dock have none.
+- This is a model of a glass slab under stated lights, held to closed forms
+  and a ray tracer. It is not a copy of any platform's material, whose
+  construction is not published, and it does not claim to match one.
+
+### Cost
+
+Bytes are in "Cost" under "Curves": the glass sheet is 15.8 KB (10.2 KB
+gzip, because an image does not compress twice) and the lens file 13.0 KB
+(4.7 KB gzip), requested by a marked engine alone. Neither adds a script. A
+rim is one `border-image` on an element that already has a border; a lens is
+one more primitive in a `backdrop-filter` that already blurs.
+
+### Proof
+
+`tests/flows-optics.mjs` (Node, 601 checks) holds the leaf to closed forms:
+the Cauchy fit returns n_d at the d line and the catalogue's Abbe number;
+the refraction vector obeys sin i = n sin r for 400 rays, stays in the plane
+of incidence and retraces itself, and the displacement equals an independent
+tracer's through the same profile; the reflectance is the textbook form at
+every tenth of a degree, with reflected and transmitted flux summing to 1 in
+both polarisations, the parallel term vanishing at Brewster's angle and
+everything reflected past the critical angle; the edge leaves the page
+vertically and meets the flat top with no jump in curvature; two slabs
+absorb as one of their summed thickness; the frost of the pane and of the
+knob are the blurs the shell gives them; the highlight sits where the mirror
+condition puts it; every map and rim tile is the leaf's, pixel for pixel;
+the ground table is the ground the shell paints. Planted: Schlick's curve, Snell's law the
+wrong way round, air's index, lights on the far side, a map with the sign
+turned, a stretched map, a drifted ground.
+
+`tests/flows-optics-render.mjs` (Chromium, and WebKit and Firefox where
+installed) renders the real surfaces. Every pixel inside a lens is read at
+device scales 1 and 2 and must be displaced as the leaf says, within half a
+pixel and one step of the map, with nothing moved past the edge width; on a
+hairline grid, lines placed at known distances across an edge and a corner
+must be drawn where D puts them, to the pixel. Every rim is read off the
+page at samples on its edges, its corner diagonals and scattered over its
+corners and held to the Fresnel share times the light, within 5 code
+values, in all three engines. The gate, the
+drop under each preference and the order of frost and map are checked.
+Planted wrong builds, each failing: the old stretched ramp, a displacement
+that points outward, air's index, an edge width tied to the box, a map cut
+for another slab, a rim lit from the far side, a rim of another radius, a
+rim ten times too dim, a rim of another slab, a rim at one pixel a CSS
+pixel, lens tokens outside the gate, the drop block deleted, a token that
+bends before it frosts.
+
+`tests/flows-design2-render.mjs` then counts them on every swept page: each
+surface that should own a rim or a lens has the registered one for its
+radius and slab (1,331 rims and 173 lenses read), and none has another's.
 
 ## Forced colors
 
