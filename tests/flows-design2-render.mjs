@@ -490,7 +490,7 @@ try {
       ["a phone sheet that reaches the screen's edges and keeps its corners", at("overview"), VIEWPORTS[2], `${P} .hm-sheet { inset: auto 0 0 0 !important; width: 100% !important; }`, /hm-sheet: STANDS 0\//],
       ["the Ask dock flush with the window", at("long"), VIEWPORTS[0], `${P} .ak-dock { right: 0 !important; bottom: 0 !important; }`, /ak-dock-panel: STANDS/],
       ["the ticker's sheet left under the phone's tab bar, as the current design leaves it", at("ticker"), VIEWPORTS[2], `${P} .ft-sheet { bottom: 12px !important; }`, /ft-sheet: COVERED BY SOMETHING THAT IS NOT PART OF IT/],
-      ["a sheet that scrolls its own box, so a row passes under the bevel", at("overview"), VIEWPORTS[0], `${P} .hm-sheet[open] { display: block !important; overflow: auto !important; }`, /hm-sheet: CONTENT SCROLLS UNDER THE BEVEL/],
+      ["a sheet that scrolls its own box, so a row passes under the bevel", at("overview"), VIEWPORTS[0], `${P} .hm-sheet[open] { display: block !important; overflow: auto !important; max-height: 240px !important; }`, /hm-sheet: CONTENT SCROLLS UNDER THE BEVEL/],
       ["a command palette whose list scrolls to the outline", at("long"), VIEWPORTS[0], `${P} .ui-pal-list { margin: 0 !important; }`, /ui-pal: CONTENT SCROLLS UNDER THE BEVEL/],
       ["a Show all dialog whose body scrolls to the outline", at("events"), VIEWPORTS[2], `${P} .fd-dlg-b { margin-bottom: 0 !important; }`, /fd-dlg: CONTENT SCROLLS UNDER THE BEVEL/],
       ["text at a fifth of full ink inside a popover", at("long"), VIEWPORTS[0], `${P} .ui-pop { --label-1: var(--label-4); --label-2: var(--label-4); --label-3: var(--label-4); }`, /the freshness popover: contrast under 4\.5:1/],

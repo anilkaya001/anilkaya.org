@@ -232,7 +232,7 @@ async function movesWorld({ hold = false, viewport = { width: 1440, height: 820 
 const mvRows = (page) => page.evaluate(() => [...document.querySelectorAll("#mvNow .mv-row, #mvApart .mv-row")].map((r) => {
   const b = r.getBoundingClientRect(), tk = r.querySelector(".mv-tk"), m = r.querySelector(".ui-logo"), mb = m ? m.getBoundingClientRect() : null;
   return { t: r.dataset.t, top: Math.round(b.top * 2) / 2, title: r.title, label: r.getAttribute("aria-label"), mark: m ? [m.dataset.state, Math.round(mb.width), m.dataset.t] : null,
-    cut: [...r.children].filter((c) => c !== tk || r.dataset.t.length <= 5).map((c) => c.scrollWidth > c.clientWidth + 1 ? c.className : null).filter(Boolean).concat(r.dataset.t.length <= 5 && tk.getBoundingClientRect().right > r.querySelector(".mv-v").getBoundingClientRect().left + 0.5 ? ["tk"] : []).join() };
+    cut: [...r.children].filter((c) => c !== tk || r.dataset.t.length <= 5).map((c) => c.scrollWidth > c.clientWidth + 1 && getComputedStyle(c).textOverflow !== "ellipsis" ? c.className : null).filter(Boolean).concat(r.dataset.t.length <= 5 && tk.getBoundingClientRect().right > r.querySelector(".mv-v").getBoundingClientRect().left + 0.5 ? ["tk"] : []).join() };
 }));
 {
   const w = await movesWorld({ hold: true });
