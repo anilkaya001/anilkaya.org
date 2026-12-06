@@ -312,6 +312,12 @@ async function mount(browser, w, h, o = {}) {
       cardHits[t] = (cardHits[t] || 0) + 1;
       if (o.cardFail && (o.cardFail === "*" || o.cardFail === t) && cardHits[t] === 1) return r.fulfill({ status: 500, contentType: "application/json", body: "{}" });
       if (t === "NOCARD") return r.fulfill({ contentType: "application/json", body: JSON.stringify({ status: "absent" }) });
+      if (t === "BARECARD") {
+        const bare = FX.CARD(t);
+        delete bare.conviction; delete bare.x; delete bare.regime;
+        if (bare.panels) delete bare.panels.premiumTrack;
+        return r.fulfill({ contentType: "application/json", body: JSON.stringify(bare) });
+      }
       return r.fulfill({ contentType: "application/json", body: JSON.stringify(FX.CARD(t)) });
     }
     if (u.pathname.startsWith("/api/")) return r.fulfill({ status: 404, contentType: "application/json", body: "{}" });
@@ -965,6 +971,21 @@ async function exercise(browser, js, early, only) {
       const { ctx, page } = await mount(browser, 1440, 820, { js, body: FX.universe(odd) });
       P((await railKv(page)).big === "NOCARD", "the largest move is selected at load");
       P((await page.locator("#mvRail").innerText()).includes("NOCARD has no Flows card"), "a name with no card says so and shows no invented context");
+      const none = (await railKv(page)).kv;
+      P(none.Conviction === DASH + " no card" && none["IV percentile"] === DASH + " no card", "and each dash in its card block says why: " + JSON.stringify([none.Conviction, none["IV percentile"]]));
+      await ctx.close();
+    }
+
+    {
+      const odd = FX.names(30);
+      odd.push(["BARECARD", 0.6, 0.3, 60, "Energy", 1e11, 0.02, 9, 1]);
+      const { ctx, page } = await mount(browser, 1440, 820, { js, body: FX.universe(odd) });
+      const rk = await railKv(page);
+      P(rk.big === "BARECARD" && rk.spark === 21, "a card that was never ranked still draws its 21 closes");
+      P(rk.kv.Conviction === DASH + " not ranked" && rk.kv["Latest flow"] === DASH + " not ranked", "A NAME THAT WAS NEVER RANKED SAYS SO BESIDE THE DASH: " + JSON.stringify([rk.kv.Conviction, rk.kv["Latest flow"]]));
+      P(rk.kv["IV percentile"] === DASH + " not published" && rk.kv["Dealer γ book"] === DASH + " not published", "and a figure its card does not carry says not published: " + JSON.stringify([rk.kv["IV percentile"], rk.kv["Dealer γ book"]]));
+      const fit = await page.evaluate(() => [...document.querySelectorAll("#mvRail .kv b")].every((b) => b.scrollWidth <= b.clientWidth + 1));
+      P(fit, "no reason is cut short in its cell");
       await ctx.close();
     }
 
@@ -1249,7 +1270,8 @@ const MUTANTS = [
   ["the foot counts the tested as flagged", "M.sg.flagged + \" of \"", "M.sg.tested + \" of \""],
   ["the old muted note back", "<span class=\"sub c\" data-k=\"sig\">' + esc(sigLine(x)) + \"</span>\"", "<span class=\"sub c\" data-k=\"sig\">Significance test: not yet published.</span>\""],
   ["the adjusted p shown as the raw p", "kv(\"p, adjusted\", x.sg.adj.toFixed(3))", "kv(\"p, adjusted\", x.sg.p.toFixed(3))"],
-  ["the percentile called a rank", "kv(\"IV percentile\", cf.ivRank === null ? DASH : String(cf.ivRank))", "kv(\"IV rank\", cf.ivRank === null ? DASH : String(cf.ivRank))"],
+  ["a dash with no reason beside it", "const dashWhy = (why) => DASH + \" \" + why;", "const dashWhy = () => DASH;"],
+  ["the percentile called a rank", "kv(\"IV percentile\", cf.ivRank === null ? dashWhy(\"not published\") : String(cf.ivRank))", "kv(\"IV rank\", cf.ivRank === null ? dashWhy(\"not published\") : String(cf.ivRank))"],
   ["a ring on every name", "if (x.event) s += '<circle", "if (true) s += '<circle"],
   ["the name counted among its own peers", "if (r !== me && r.t !== t && !PINS.includes(r.t) && r.sector === me.sector && num(r.chg) !== null) v.push(r.chg);", "if (!PINS.includes(r.t) && r.sector === me.sector && num(r.chg) !== null) v.push(r.chg);"],
   ["the mean of the peers instead of the median", "const s = med(v);", "const s = v.reduce((a, b) => a + b, 0) / v.length;"],

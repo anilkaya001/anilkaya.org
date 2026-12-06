@@ -1631,11 +1631,12 @@ try {
     eq(marks.DE, null, "and a name that reports outside the window carries no marker at all");
 
     const ev = await moduleWhy(page, "hmEvents");
-    deep(ev.rows[0], ["ORCL", "2026-08-27", "past", "±6.4%", "+88", "ranked"],
+    deep(ev.rows[0], ["ORCL", "2026-08-27", "—", "past", "±6.4%", "+88", "ranked"],
       "the calendar row counts sessions from today, so a fixture report already behind today reads past rather than the nightly's 3s, and it carries the score and the funnel stage it already held");
-    eq(ev.rows[1][4], "—",
+    eq(ev.rows[1][5], "—",
        "a gated name has no score, and an em dash is not a zero");
-    eq(ev.rows[1][5], "gated", "and the stage says the board was forbidden, not neutral");
+    eq(ev.rows[1][6], "gated", "and the stage says the board was forbidden, not neutral");
+    eq(ev.rows[1][2], "—", "and with no calendar in the payload the time of day is a dash, never a guess");
 
     eq(ev.lead,
        "1 of the 2 names drawn carries a score and 1 reached this calendar with none, " +
@@ -1649,7 +1650,9 @@ try {
       document.querySelectorAll("#ccEvents .ui-row"), (r) => r.textContent.trim()));
     ok(/^ORCL/.test(evRows[0]) && /\+88$/.test(evRows[0]),
        `the visible calendar row names the ticker and ends on its score (${evRows[0]})`);
-    ok(/gated$/.test(evRows[1]), `and a gated one ends on the word, not a zero (${evRows[1]})`);
+    ok(/past$/.test(evRows[1]), `and a gated one whose report date is behind today ends on that word, not a zero (${evRows[1]})`);
+    const evTag = await page.evaluate(() => { const g = document.querySelectorAll("#ccEvents .ui-row")[1].querySelector(".hm-tag"); return g ? g.getAttribute("title") : null; });
+    ok(/before today/.test(evTag || "") && /forbidden from holding an opinion/.test(evTag || ""), `and its title still says the board was gated (${evTag})`);
 
     const evBadge = await page.evaluate(() => {
       const el = document.querySelector('[data-rail-count="events"]');

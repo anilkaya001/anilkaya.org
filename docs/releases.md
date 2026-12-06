@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.12.1 · 2026-12-06 · performance · Market's Floor fills its stage, Home's Reporting rows say when a name reports and are no longer cut short, and a dash on Moves says why
 ## 2.12.0 · 2026-12-06 · feature · Option quotes are read before the close as well as after it; the nightly prices every name on both and records the comparison, and no card changes yet
 ## 2.11.1 · 2026-12-06 · performance · Faster pages: first reads leave before the scripts run, the boards fit their rows without freezing a phone
 ## 2.11.0 · 2026-12-06 · feature · More curves, none with a corner: the fit and the gate agree on what the quotes can show

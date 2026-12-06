@@ -404,7 +404,26 @@
     if (!isDay(origin) || !isDay(today) || origin === today) return sd;
     return today < origin ? sd + 1 : sd - weekdaysAfter(origin, today);
   }
-  const aheadSaid = (n) => (n === null ? "" : n < 0 ? " · past" : n === 0 ? " · today" : n === 1 ? " · next session" : " · in " + n + " sessions");
+  const REPORT_TIME = { premarket: ["BMO", "Reports before the market opens."], postmarket: ["AMC", "Reports after the market closes."] };
+  const GATED_SAID = "The board was forbidden from holding an opinion on this name.";
+  const dayShort = (d, ahead) => (!isDay(d) ? DASH : ahead === 0 ? "Today" : F.day(d));
+  function reportTag(row, ahead, time) {
+    const gated = row.st === "gated";
+    if (ahead !== null && ahead < 0) return ["past", "The report date is before today." + (gated ? " " + GATED_SAID : "")];
+    if (time) return [time[0], time[1] + (gated ? " " + GATED_SAID : " No score was published for this name.")];
+    return gated ? ["gated", GATED_SAID] : ["unscored", "No score was published for this name."];
+  }
+  function reportTimes(payload) {
+    const out = new Map();
+    const cal = payload && payload.earningsCalendar;
+    if (!cal || typeof cal !== "object") return out;
+    const add = (r, d) => { if (r && typeof r.t === "string" && !out.has(r.t) && REPORT_TIME[r.when]) out.set(r.t, { d: isDay(r.d) ? r.d : d, when: r.when }); };
+    if (cal.tonight && Array.isArray(cal.tonight.rows)) for (const r of cal.tonight.rows) add(r, payload.sessionDate);
+    for (const day of Array.isArray(cal.sessions) ? cal.sessions : []) {
+      for (const part of [day && day.premarket, day && day.afterhours]) if (part && Array.isArray(part.rows)) for (const r of part.rows) add(r, day.date);
+    }
+    return out;
+  }
 
   function paintEvents(into, payload) {
     if (silent(into, payload, "events calendar")) {
@@ -429,15 +448,18 @@
         : ", so every name here can be read against the ranking above.");
     const today = UI.freshness.market().today;
     const ahead = (row) => aheadOf(isNum(row.sdte), payload.gateOrigin, today);
+    const times = reportTimes(payload);
+    const timeOf = (row) => { const c = times.get(row.t); return c && c.d === row.d ? REPORT_TIME[c.when] : null; };
     const soon = rows.filter((row) => { const a = ahead(row); return a !== null && a >= 0 && a <= 5; }).length;
     const lastAhead = ahead(rows[rows.length - 1]);
     big("hmEvents", (payload.capBound === true && lastAhead !== null && lastAhead <= 5 ? "≥" : "") + soon, "reports within five sessions", "ice");
     const list = drawn.map((row) => {
+      const tag = reportTag(row, ahead(row), timeOf(row));
       return UI.listRow({
         primary: row.t || DASH,
-        secondary: (row.d ? F.day(row.d) : DASH) + aheadSaid(ahead(row)),
+        secondary: dayShort(row.d, ahead(row)),
         value: moveSaid(row.im),
-        signed: isNum(row.s) === null ? h("span", { class: "hm-tag", title: row.st === "gated" ? "The board was forbidden from holding an opinion on this name." : "No score was published for this name." }, row.st === "gated" ? "gated" : "unscored") : fmtSigned(row.s),
+        signed: isNum(row.s) === null ? h("span", { class: "hm-tag", title: tag[1] }, tag[0]) : fmtSigned(row.s),
         signedValue: isNum(row.s), signedTone: isNum(row.s) === null ? "silent" : undefined,
         cols: "minmax(0,1fr) 60px 58px",
       });
@@ -445,11 +467,12 @@
     const label = "Names reporting inside the window";
     into.append(UI.list(list, { visible: SHOW, label }));
     const detail = table(label, [
-      ["Name", false], ["Date", false], ["Sessions from today", true, "0 is a report today, 1 the next session; past means the date is before today."], ["Priced move", true], ["Score", true],
+      ["Name", false], ["Date", false], ["Time", false, "Before the market opens (BMO) or after it closes (AMC), from the earnings calendar of the next five sessions; a dash where it does not say."],
+      ["Sessions from today", true, "0 is a report today, 1 the next session; past means the date is before today."], ["Priced move", true], ["Score", true],
       ["Stage", false, "Where this name stopped in the run's funnel. \"gated\" means the board was forbidden from holding an opinion on it, not that it had none."],
     ], drawn.map((row) => {
       return {
-        cells: [[row.t || DASH, "cc-t"], [row.d || DASH, "cc-date"],
+        cells: [[row.t || DASH, "cc-t"], [row.d || DASH, "cc-date"], [timeOf(row) ? timeOf(row)[1].replace(/^Reports /, "").replace(/\.$/, "") : DASH, "cc-dim"],
           [ahead(row) === null ? DASH : ahead(row) < 0 ? "past" : String(ahead(row)), "c-num"],
           [moveSaid(row.im), "c-num"],
           [fmtSigned(row.s), "c-num"], [row.st || DASH, "cc-dim"]],
