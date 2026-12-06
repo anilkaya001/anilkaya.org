@@ -20,6 +20,7 @@ export const SMILE_LINES = Object.freeze({
   CHECK_POINTS: 601,
   CHECK_PAD: 0.5,
   SIGMA_FLOOR: 0.005,
+  SIGMA_OVER_SPACING: 0.5,
   SSVI_ETA_BOUND: 2,
   SSVI_GAMMA_MAX: 0.5,
   SSVI_RHO_MAX: 0.999,
@@ -535,6 +536,20 @@ function paramsFrom(x, m, s) {
   return { a, b: c / s, rho: c > 0 ? Math.max(-1, Math.min(1, d / c)) : 0, m, sigma: s };
 }
 
+export function quoteSpacing(ks) {
+  const gaps = [];
+  for (let i = 1; i < ks.length; i++) { const d = ks[i] - ks[i - 1]; if (d > 1e-9) gaps.push(d); }
+  if (!gaps.length) return null;
+  gaps.sort((a, b) => a - b);
+  const h = gaps.length >> 1;
+  return gaps.length % 2 ? gaps[h] : (gaps[h - 1] + gaps[h]) / 2;
+}
+
+export function sigmaFloor(ks) {
+  const dk = quoteSpacing(ks);
+  return Math.max(SMILE_LINES.SIGMA_FLOOR, dk === null ? 0 : SMILE_LINES.SIGMA_OVER_SPACING * dk);
+}
+
 export function fitSvi(input) {
   const T = input.T;
   const points = (input.points || []).filter((p) => p && fin(p.k) && (fin(p.w) || fin(p.iv))).slice().sort((a, b) => a.k - b.k);
@@ -547,7 +562,8 @@ export function fitSvi(input) {
   for (let i = 0; i < ks.length; i++) if (Math.abs(ks[i]) < bestAbs) { bestAbs = Math.abs(ks[i]); wAtm = ws[i]; }
   const sAtm = Math.sqrt(Math.max(wAtm, 1e-8));
   const mLo = Math.min(2 * kMin, -1e-3), mHi = Math.max(2 * kMax, 1e-3);
-  const lnSLo = Math.log(SMILE_LINES.SIGMA_FLOOR), lnSHi = Math.log(Math.max(10, 4 * (kMax - kMin)));
+  const sFloor = sigmaFloor(ks);
+  const lnSLo = Math.log(sFloor), lnSHi = Math.log(Math.max(10, 4 * (kMax - kMin)));
   const outer = (v) => {
     const m = Math.min(mHi, Math.max(mLo, v[0]));
     const ls = Math.min(lnSHi, Math.max(lnSLo, v[1]));
@@ -558,7 +574,7 @@ export function fitSvi(input) {
     return pen > 0 ? f + pen * (1 + f) * 1e3 : f;
   };
   const starts = [];
-  for (const m0 of [kMin / 2, 0, kMax / 2]) for (const f0 of [0.5, 2]) starts.push([m0, Math.log(Math.max(SMILE_LINES.SIGMA_FLOOR, f0 * sAtm))]);
+  for (const m0 of [kMin / 2, 0, kMax / 2]) for (const f0 of [0.5, 2]) starts.push([m0, Math.log(Math.max(sFloor, f0 * sAtm))]);
   const scale = Math.max(kMax - kMin, 0.01);
   const quick = starts.map((x0) => nelderMead(outer, x0, [0.1 * scale, 0.5], { maxIt: 30, xtol: 1e-4, ftol: 1e-6 }));
   const order = quick.map((r, i) => i).sort((a, b) => quick[a].f - quick[b].f || a - b);
@@ -692,7 +708,8 @@ export function fitSviRepaired(input, start) {
   const prevW = bound("prev", (w, v) => w > v);
   const nextW = bound("next", (w, v) => w < v);
   const lam = fin(input.lambda) ? input.lambda : SMILE_LINES.REPAIR_LAMBDA;
-  const unpack = (v) => ({ a: v[0], b: Math.exp(v[1]), rho: Math.tanh(v[2]), m: v[3], sigma: Math.exp(v[4]) });
+  const sFloor = sigmaFloor(ks);
+  const unpack = (v) => ({ a: v[0], b: Math.exp(v[1]), rho: Math.tanh(v[2]), m: v[3], sigma: Math.max(sFloor, Math.exp(v[4])) });
   const f = (v) => {
     const p = unpack(v);
     let sse = 0;
@@ -714,7 +731,7 @@ export function fitSviRepaired(input, start) {
     return sse + lam * pen * Math.max(1, sse);
   };
   const s0 = start || { a: Math.min(...ws) * 0.9, b: 0.1, rho: 0, m: 0, sigma: 0.1 };
-  const x0 = [s0.a, Math.log(Math.max(s0.b, 1e-6)), Math.atanh(Math.max(-0.999, Math.min(0.999, s0.rho))), s0.m, Math.log(Math.max(s0.sigma, SMILE_LINES.SIGMA_FLOOR))];
+  const x0 = [s0.a, Math.log(Math.max(s0.b, 1e-6)), Math.atanh(Math.max(-0.999, Math.min(0.999, s0.rho))), s0.m, Math.log(Math.max(s0.sigma, sFloor))];
   let r = nelderMead(f, x0, [Math.max(1e-4, Math.abs(s0.a) * 0.2), 0.3, 0.3, 0.05, 0.3], { maxIt: 1500, ftol: 1e-13, xtol: 1e-10 });
   r = nelderMead(f, r.x, [Math.max(1e-5, Math.abs(r.x[0]) * 0.05), 0.1, 0.1, 0.01, 0.1], { maxIt: 1500, ftol: 1e-14, xtol: 1e-11 });
   const params = unpack(r.x);
@@ -867,7 +884,7 @@ function flatSlice(F, D, T, points, why) {
   let iv = null, best = Infinity;
   for (const p of points) if (Math.abs(p.k) < best && fin(p.iv)) { best = Math.abs(p.k); iv = p.iv; }
   if (iv === null) return null;
-  return { method: "flat", T, F, D, params: { sigma: iv }, n: points.length, fitInSpread: null, rmseIvPts: null, why };
+  return { method: "flat", T, F, D, params: { sigma: iv }, n: points.length, dk: quoteSpacing(points.map((p) => p.k)), fitInSpread: null, rmseIvPts: null, why };
 }
 
 export function fitSlice(input) {
@@ -880,8 +897,9 @@ export function fitSlice(input) {
   if (!points.length) return null;
   if (points.length <= 2) return flatSlice(F, D, T, points, "fit.few-quotes");
   const kMin = points[0].k, kMax = points[points.length - 1].k;
+  const dk = quoteSpacing(points.map((p) => p.k));
   const finish = (method, params, stats, checks, extra) => ({
-    ...base, method, params, n: points.length, kMin, kMax,
+    ...base, method, params, n: points.length, kMin, kMax, dk,
     fitInSpread: stats.fitInSpread, rmseIvPts: stats.rmseIv === null ? null : stats.rmseIv * 100,
     checks, ...extra,
   });
@@ -903,7 +921,7 @@ export function fitSlice(input) {
     if (event && event.firstAfter && ((svi.fitInSpread !== null && svi.fitInSpread < SMILE_LINES.MIXTURE_FIT_IN_SPREAD) || atmConcave(points))) {
       const mix = fitMixture({ F, T, D, points, sigmaD: event.sigmaD });
       if (mix && (mix.fitInSpread || 0) >= (svi.fitInSpread || 0)) {
-        return { ...base, method: "mixture", params: mix.params, n: points.length, kMin, kMax, fitInSpread: mix.fitInSpread,
+        return { ...base, method: "mixture", params: mix.params, n: points.length, kMin, kMax, dk, fitInSpread: mix.fitInSpread,
           rmseIvPts: mix.rmseIv === null ? null : mix.rmseIv * 100, checks: { ok: true } };
       }
     }
