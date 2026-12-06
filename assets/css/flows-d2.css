@@ -1113,7 +1113,7 @@
     .flows-body[data-design="2"] .hm-stage[data-bento] .ui-mod-h > .ui-info { opacity: 0.6; }
   }
   .flows-body[data-design="2"] .hm-stage[data-bento] > #hmBull > .hm-big, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmBear > .hm-big, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmLeaders > .hm-big, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmWatch > .hm-big { display: none; }
-  .flows-body[data-design="2"] .hm-stage[data-bento] .hm-lrow { --cols: 16px minmax(70px, 102px) minmax(58px, 88px) 54px minmax(48px, 1fr) 38px 60px; display: grid; min-height: 24px; padding: 0; gap: 10px; }
+  .flows-body[data-design="2"] .hm-stage[data-bento] .hm-lrow { --cols: 16px minmax(70px, 102px) minmax(58px, 88px) 50px minmax(40px, 1fr) 34px 50px; display: grid; min-height: 24px; padding: 0; gap: 10px; }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-lrow .hm-rk, .flows-body[data-design="2"] .hm-stage[data-bento] .hm-lrow .hm-trk, .flows-body[data-design="2"] .hm-stage[data-bento] .hm-lrow .hm-conv { display: block; }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-lrow .hm-name { flex-wrap: nowrap; }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-lrow .hm-who, .flows-body[data-design="2"] .hm-stage[data-bento] .hm-lrow .hm-sub { display: contents; }
@@ -1125,7 +1125,7 @@
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-lrow .hm-score { font: 600 13px / 1.2 var(--font-text); }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-lrow .hm-chg { font: 500 12.5px / 1.2 var(--font-text); }
   .flows-body[data-design="2"] .hm-stage[data-bento] #ccLeaders, .flows-body[data-design="2"] .hm-stage[data-bento] .hm-qlist { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-  .flows-body[data-design="2"] .hm-stage[data-bento] .hm-qrow { --cols: minmax(72px, 0.9fr) minmax(44px, 1.3fr) 64px 60px minmax(64px, 0.9fr) 50px 40px; display: grid; flex: 1 0 24px; max-height: 36px; min-height: 24px; padding: 0; gap: 10px; }
+  .flows-body[data-design="2"] .hm-stage[data-bento] .hm-qrow { --cols: minmax(72px, 0.9fr) minmax(44px, 1.3fr) 64px 52px minmax(58px, 0.9fr) 44px 36px; display: grid; flex: 1 0 24px; max-height: 36px; min-height: 24px; padding: 0; gap: 10px; }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-qrow > .hm-qsp, .flows-body[data-design="2"] .hm-stage[data-bento] .hm-qrow > .hm-qiv, .flows-body[data-design="2"] .hm-stage[data-bento] .hm-qrow > .hm-qd, .flows-body[data-design="2"] .hm-stage[data-bento] .hm-qrow > .hm-qpx { display: block; }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-qhead { display: none; }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-qrow .hm-t { font: 600 13px / 1.2 var(--font-text); }
