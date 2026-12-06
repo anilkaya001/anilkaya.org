@@ -1,1 +1,0 @@
-{"name": "ff-a-grammar", "class": "N", "group": "shard", "timing": false, "medianS": 10, "shard": 2, "command": "node --disable-warning=ExperimentalWarning ff-a-grammar.mjs", "files": ["ff-a-grammar.mjs"], "covers": []}

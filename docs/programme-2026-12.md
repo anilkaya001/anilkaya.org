@@ -8,24 +8,13 @@ Every figure below was read on 2026-12-05 from production, read-only: the D1 dat
 
 | Id | Area | Finding | Evidence |
 |---|---|---|---|
-| A1 | Wires | No wire has a record. | `ff_record` held 0 rows after 13 evaluated sessions; `writeRecords` existed in the store and nothing called it. |
-| A2 | Wires | No confirmation is ever filed. | `ff_confirm` held 0 rows; the nightly stage reported confirmed windows that the Worker never stored. |
-| A3 | Wires | A run does not say what it cost or how long it took. | `ff_run.rows_read` and `rows_written` were the literal 0 and `finished_at` equalled `started_at` on every row. |
-| A4 | Wires | The intraday archive never started. | `ff_arch` held 0 rows and has no writer, so the 60-session clock for intraday detectors has not begun. |
-| A5 | Wires | Two house templates fire on noise. | The skew-flip wire wrote its cap of 10 hits and counted about 75 more every night, on a different set of names; the two implied-move wires did the same at about 40 each. A one-session sign change of a single-expiry risk reversal, and a ratio read far from the report, are not events. |
-| A6 | Wires | No calibration exists, so no wire has a published false-alarm figure and the product is still in shadow. | `scripts/flows-legs/ff-calibrate.mjs` is absent; `FF_MODE` is `shadow`; all 434 hits are `held`. |
-| A7 | Wires | One template waits for a history column. | The put-premium template is `metric_warming` every night. |
-| A8 | Wires | A look read tables whole. | Every look read every state row (1,411), every evaluated receipt and every hit, 78 times a session. |
-| A9 | Wires | The acceptance suite the contract lists was never built. | No `tests/ff-accept-*.mjs`. |
-| A10 | Wires | One metric was stored with the opposite sign from its label. | `vol.rr25.30d` is labelled call minus put; the leg stored the engine's `skew.rr25.30` fact, which `shared/flows-fact-ids.js` registers as put minus call, unchanged. The first data inventory had the engine's sign wrong and the suite's oracle copied it. No house wire read the metric. Found while replaying A5. |
-| A11 | Wires | The registered null does not describe the dollar-flow z scores, so the tested wires fired far more often by chance than their budget says. | The run-up wire stored 10 hits in 14 sessions, about 3.6 a week, against a budget of 0.28 a week. The z was a robust z of raw dollars; its tails are far heavier than a Student t with 5 degrees of freedom. Found while building A6. |
+| A1 to A11, P2 | Wires | Eleven findings on the wires product (no record or confirmation was ever stored, a run did not say what it cost, two house templates fired on noise, no calibration existed) and the cost of its health poll. | Fixed in releases 2.3.1 to 2.4.1. The owner then withdrew the product on 2026-12-05 as a misreading of Fire & Forget; it was switched off in 2.6.0 and its code left the tree in 2.14.1. The findings, their evidence and their proofs are in this file's history (`git log -p docs/programme-2026-12.md`). |
 | B1 | Backbone | Each name's detail payload is written twice a night, the first time incomplete. | The door's warn ring was full of 200 `regression` findings on `card-x`, all inside the flow stage; a reader of a name's page in those minutes gets the thinner payload, and the door cannot be enforced while this stands. |
 | B2 | Backbone | The door has been in warn mode since 2026-10-24. | `FLOWS_DOOR_V2 = "warn"`; no route passes `enforce`. |
 | B3 | Backbone | A name that leaves the universe keeps its Oracle row for ever. | 762 `oracle:<T>` rows older than the last session, the oldest from 2026-10-26, beside 652 current ones. |
 | B4 | Backbone | The brief is 5 KiB under the ingest cap with nothing to stop it growing. | `brief` was 122,837 bytes against 131,072; the same cap stopped `events` on 2026-10-15. |
 | B5 | Docs | The handbook states a 100 KiB universe budget. | The code's budget is 124 KiB and the stored payload is 113,812 bytes. |
 | P1 | Speed | Reader routes are fast one at a time and nobody had measured a page. | Per-route wall time at European edge locations: 35 to 110 ms for one-read routes, 170 to 280 ms for the rotation, macro and unusual routes. No page-level measurement existed. |
-| P2 | Speed | The wires' health poll costs 10 ms of CPU and 110 ms of wall time, every minute, per open tab. | Invocation logs, `/api/ff/health`. |
 | P3 | Speed | The nightly takes about 35 minutes, 9 of them in one single-threaded stage. | Stage ledger of 2026-12-04: `cards` 548 s of wall time for 419 s of CPU. |
 
 What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 differing), the learned pacing line (at its 1,500 a minute ceiling with one to six refusals a night), the health gate (0 failures), public pages and assets (compressed, immutable, served from the edge cache), and the live evaluation hook under `FLOWS_LIVE_MODE = "worker"` (the Worker's own pass starts a look when it has written the alerts).
@@ -34,43 +23,18 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 
 | Step | Fixes | Proof | State |
 |---|---|---|---|
-| 1 | A1, A2, A3, A8 | `tests/ff-c-eval.mjs`: records, confirmations, bounded reads, telemetry and the state prune over the real tables, each figure recomputed independently, and 47 planted wrong builds that each fail | done, release 2.3.1 |
-| 2 | A5, A6, A7, A10, A11 | `tests/ff-c-legs.mjs` (2,112 checks, 66 planted wrong builds): the columns against independent oracles in each z space, the skew shift, the premium columns, and the calibration leg recomputed independently on seeded worlds. `tests/ff-c-eval.mjs` (287 checks, 75 planted wrong builds): the calibration read, the three holds, the move to version 2. `docs/ff/inventory.md`, "Registry version 2", holds the replay on stored history: the run-up clause 21 firings on 480 shuffled nights against 26.6 expected; the skew wire 7 on the last 36 real nights and 0 on 504 shuffled. | done, release 2.4.0 |
-| 3 | A4 | `tests/ff-b-archive.mjs` (129 checks, 67 planted wrong builds): the slot rules on regular, winter and early-close sessions, a whole session of 78 passes leaving 26 rows that are each the first landing of their quarter hour byte for byte, the closing rows, the status and size rules, the switch, the 120-session prune, the reader, and the Worker's hooks in both live modes | done, release 2.4.1 |
+| 1 to 3, 6 | A1 to A11 | The wires suites, deleted with the product in release 2.14.1. | withdrawn with the product |
 | 4 | B1, B3, B4, B5 | `tests/flows-pipeline-contract.mjs`, the pipeline simulator's `volflow` world and its kill matrix: one write of each `card-x` key a night, the held payload written when the merged one is refused, an Oracle row retired only for a name with no card and only when the card ledger was read. `tests/flows-ask.mjs`: the brief's byte budget. Field proof: a quarantine ring with no `regression` finding the night after | done in the code, release 2.9.1; the field proof waits for the nightly of 2026-12-07 |
-| 5 | P1, P2, P3 | a page-level measurement tool with a fixed network and CPU profile, before and after | step one done, release 2.11.1: `tests/perf/` and the table in section 5; the remaining costs are listed in `docs/handoff.md`, row 7 |
-| 6 | A9, then `FF_MODE = "on"` | the acceptance suite; a calibration record inside the budget | open |
+| 5 | P1, P3 | a page-level measurement tool with a fixed network and CPU profile, before and after | step one done, release 2.11.1: `tests/perf/` and the table in section 5; the remaining costs are listed in `docs/handoff.md`, row 7 |
 | 7 | B2 | the door suite with `enforce`; the shipped value stays `warn` until the ring is clean | open |
 
 ## 3. Decisions
 
 | Decision | Reason |
 |---|---|
-| A wire's `all` record is recomputed every night from the receipts, hits and confirmations kept, not added to. | A recomputed figure cannot drift and repairs itself after a failed night; the cost is one read of the kept rows a night, which the budget now prices. |
-| A session's hits are read from the tail of each hit stream, sized by the session's caps. | The hit table has no index by session and adding one would make every hit cost a sixth row; a stream's sequence is gapless and in time order, so its last rows are the session's. A hit that later rows push out of the tail cannot be written twice, because the store's unique key refuses it. |
-| A confirmation is filed for every hit on a flagged window, not only for the template that reads the confirmation. | The question a reader asks of any opening-flow hit is whether it showed in the next session's open interest; the bar is the template's own 0.70. |
-| An unobservable confirmation stays out of the confirmed share. | The feed publishes only each name's ten largest open-interest changes; absence from that list says nothing. |
-| The state prune deletes only quiet periods that have ended. | That is the one deletion the engine itself would make at the name's next look, so it changes no outcome; a row still firing may be the only thing that stops a repeat. |
-| The Fire & Forget read budget rises from 93,000 to 340,000 rows a weekday at twelve members. | The old figure left the evaluator's own reads out; the new one counts them, and the weekday total is 17.5 per cent of the daily line the tests guard. |
 | The interface work runs as a separate workflow on its own branch and does not merge itself. | The owner asked for one agent in repeated passes; one integrator keeps the asset version and the release sequence consistent. |
-| The calibration is computed inside the nightly's `ff` stage and stored as a payload; the separate weekly workflow the contract planned is dropped. | The stage already holds every input, the replay costs about 9 s of CPU, and a figure measured every night cannot be a week stale when a wire is released. |
-| The placebo is a shuffle of dates shared by every name, not a shuffle within each name. | It keeps the dependence between names on a date, which is what makes a family test fire in bursts, and removes only the order of dates. |
-| A tested house wire delivers only when it is measured inside its budget; otherwise its hits are stored held, with the reason on its record. | A budget is a claim; an unmeasured claim is not delivered. A fact wire states a fact and is not held. |
-| A tested wire with no history to replay is judged on its own record once it has twenty evaluated sessions. | For a z taken against a long window the real order is its own placebo, and the cooldown only makes the count conservative. |
-| The dollar-flow z scores moved to signed-log and log space rather than to another null. | One registered null stays; the transform makes it describe the data. The scale floors were chosen on stored history so that the shuffled count matches the expectation, and the nightly measures it again every night. |
-| The skew wire asks for a level change beyond twice the name's own daily noise, five sessions against twenty. | One session's value carries about 2.5 vol points of noise for the median name, so a one-session crossing fired on one carded name in eight. |
-| All nine house wires moved to version 2 at the session of 2026-12-07, including the three whose clauses did not change. | The registry version is part of a wire's stored form, so its pinned hash changes; a quiet period carries over where the clauses are the same. |
-| The Fire page's Start list shows one row per template; the two implied-move house wires share the row "Implied move vs history", which starts from the above form. | The list holds nine 44-pixel rows on a short phone and cannot scroll. The hedge-demand template became available and needed a row; the two implied-move rows differed only in the comparison, which is one tap in the composer. |
-| A hit's evidence names the space its z was taken in. | A reader must be able to tell a z on a log scale from one on raw dollars; the client prints it with the confirmation and held-state display in step 6. |
 | The local pre-push run no longer narrows silently on a wide change. | `scripts/prepush.mjs` ran 14 suites when the selector answered that the change was too wide for a partial run; it now runs the suites the change reaches, or all of them, and says which. |
-| Gross call and put premium are stored as a thousandth-of-a-decade logarithm. | The other columns keep four digits of the column's largest value, which would lose a $50,000 day beside a $5 billion one; the log form keeps a tenth of a per cent everywhere and adds 2.5 KiB to a history that had 3.9 KiB of room. |
-| The archive keeps the stored strips payload of the first pass in each quarter hour that read the feed, and three closing rows, 29 a session where the contract had planned 28. | The closing strips snapshot is what makes the last block of the session, usually its busiest, measurable; without it the series stops about thirteen minutes before the close. |
-| An archive row is copied inside the database by one statement that selects the stored live row. | The Worker never moves a 27 to 100 KB body through its own memory, the slot is the row's own read time and not the clock of the firing that asks, and first-landing-wins needs no read before the write. |
-| A pass that read nothing does not take the slot. | The next pass of the same quarter hour may read the feed; an empty snapshot filed first would have kept it out. |
-| 120 sessions are kept, twice what a detector needs to arm. | A placebo needs more history than the null it tests; the cost is about 110 MB. |
-| The archive's reader is built now, with no detector to call it. | The reader is the proof that what is stored can be turned into per-name quarter-hour changes; finding out in sixty sessions that it cannot would cost sixty sessions. |
-| The mount suite refuses a planted wrong build whose text no longer matches the source. | Two of its plants had stopped applying and were being counted as caught, because a build that fails to load fails every check. |
-| The wires product is switched off, not deleted, in the release that answers the owner (`FF_MODE = "off"`, `FF_NIGHTLY` off in the nightly workflow). | The owner retired it on 2026-12-05 as a misreading of Fire & Forget. A switch reaches production in one release and can be undone; removing its pages, routes, scripts and suites is a larger change that follows on its own. |
+| The wires product was switched off first (release 2.6.0) and its code removed second (release 2.14.1). | The owner retired it on 2026-12-05 as a misreading of Fire & Forget. A switch reaches production in one release and can be undone; removing 153 files, a nightly stage, four rate limiters and 32 suites is a larger change and followed on its own. Twenty-two decisions about its records, calibration and archive left this table with the code. |
 | Fire & Forget now names the per-asset pipeline and gate: one standard record per name, the same steps for every name, a gate that withholds any value, curve or series that fails a named check. | The owner's definition. A name with a confounding value, a broken curve or a missing series is the case the gate exists for. |
 | The flow network draws once, after its sectors arrive or 900 ms, and glides nodes only when new data follows a complete draw. | Every rebuild used to slide existing nodes from their old places, so a refresh showed nodes jumping as sectors, the web font and the legend each arrived. |
 | Design 2 takes a cold ground of its own (`--snow-ground`) and the three top-bar controls share one height and one corner. | The owner's direction: the warm ground goes, and the bar's shapes agree. The tokens sit in the token block of `flows.css` because the design sheet may hold no colour value. |
@@ -154,18 +118,16 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 | The showcase's 52 px bevel is not adopted; the edge is 3 to 6 px by role. | The owner's own closing sentence: almost no bevel, so nothing is hard to read. The flat core carries exactly zero displacement and no text lies under the band. |
 | The design pass in flight was stopped and restarted with the new brief rather than left to finish. | It was polishing floating surfaces on the SVG lens the owner had just asked to replace; its uncommitted edits stay in the worktree and the restart note names them. |
 | The freshness contract carries the timing tag. | It holds a 3 ms bound on a cold calendar call, read off the wall clock when the CPU clock is too coarse; beside another suite in the same shard it read 3.88 ms on unchanged code. A timing suite runs alone and is retried once in CI. |
+| The retired product's sixteen tables and their rows stay in the store, declared in `schema.sql` and migration 0026, and the schema contract names them as retired. | Dropping a table is the one step of the removal that cannot be undone, and it buys nothing a reader sees. `tests/academy-contract.mjs` holds two things at once: the tables, indexes and triggers are still declared exactly, and no runtime source names one. |
+| Its four addresses stay the unknown-page 404 and `/api/ff/*` the JSON 404; neither redirects. | They have answered the 404 since release 2.6.0, so no reader holds a working bookmark to lose. A redirect is kept for an address that was in use until it was retired (`/flows/unusual/`, `/flows/glossary/`). |
+| The route snapshot was regenerated in the same pull request, and every changed cell was checked to belong to a retired address before it was committed. | The handbook asks for a snapshot change in a pull request that moves no code. Here the code that moved is the routes themselves, so the two cannot be separated; the check is the substitute: 519 cells changed or left, all of them under the four pages and `/api/ff/`. |
+| Fire & Forget stays the name of the transport and of the per-asset pipeline; `docs/fire-and-forget.md` and the brand mark stay. | The owner's own definition of 2026-12-05. Only the product that misread the name was removed. |
+| The shards were repinned in the removal's own pull request. | Thirty-two suites fewer left the heaviest shard 2.4 times the lightest, against a limit of 1.3; a tree that fails its own contract cannot merge, so the repin could not wait for a second pull request. |
+| The glass contrast measure finishes every finite animation before it reads a text run's opacity. | It read the animated opacity and judged it against a screenshot taken with animations ended. In a fade's last phase a cell moves less than the 0.75 px the measure's retry watches for while its opacity is still under 1, so beside two other batches it reported two Home heat cells at 4.12 and 4.38 to 1 that pass at rest. Reproduced with a forced fade: ten false findings a round before the change, none after. |
 
 ## 4. Open limits
 
-- A live wire's receipt records its first look of the session only; later looks add hits but do not update the receipt's counts, so a live wire's firings are the stored hits plus the capped count of that first look.
-- The hedge-demand wire's false-alarm rate is not measured yet: its history columns arrive with the first nightly after release 2.4.0, and its hits are held until a calibration puts it inside its budget.
-- The volatility-break wire has no stored history to replay; it is held until its own record has twenty evaluated sessions at version 2, about four weeks.
-- The tested wires are rare by construction: a family test over about 650 names at a 5 per cent false-discovery rate rejects only an extreme z. The run-up clause is true on 1 or 2 name-nights in the last 60 sessions of stored history. Gating the family by a calendar fact before the test (only names with a report due) would be valid and far more sensitive; it is a change to the engine's family rule and is not made here.
-- The replay keeps real events in the history and removes only their order, so it tests the null's tail, not what follows a hit.
-- A hit's confirmation, a house wire's held state and the space of a z are in the API; the pages that show them are part of step 6.
-- The archive's progress is in the owner's `GET /api/flows/ops?part=coverage` and no page prints it yet; the Status page's Coverage tab gets the line with step 6. Until then `DEPLOY.md` 10.7 gives the query.
-- The archive holds the roster the live pass reads (127 names on 2026-12-04), not the whole universe, and a slot in which no pass read the feed has no row. It is never backfilled.
-- Other suites that plant wrong builds may share the mount suite's blind spot for a plant that no longer applies; a guard in the shared loader is a change for every such suite and is not made here.
+- A suite that plants wrong builds by its own means (about 113 files) can count a plant that no longer applies as caught; the guard for the shared loader is on `claude/wip/plant-guard` and not on main.
 - The engine refuses a withheld curve from the first nightly after release 2.11.0. Until a name's card is rebuilt its stored ideas are the old ones: the rotation keeps a deep card up to 40 sessions, so an idea priced before the release can stand on a curve the page withholds for that long.
 - What the new floor does to real chains is not measured: the stored cards hold fits, not quotes, so the 949 kinked fits of 2026-12-04 could only be counted, not refitted. The nightly of 2026-12-07 is the measurement.
 - An SSVI slice whose correlation runs to its limit is withheld when its corner is narrower than the line; the SSVI fitter has no floor of its own, so those stay withheld until it gets one.
@@ -196,6 +158,9 @@ What was checked and found sound: the nightly's reconcile (2,672 keys asked, 0 d
 - The glass of 2.14.0 is a computed rim, plus an SVG displacement lens on four floating controls in Chromium. It is not the WebGL2 shader the owner asked for on 2026-12-06, and over a smooth ground it reads as frost with a bright edge.
 - No page was laid out for 2560 x 1440 in 2.14.0; a wide screen gets the 1440 px arrangement with more room around it.
 - Whether Safari and Firefox paint sooner with the early script is not measured: only Chromium runs here. The mechanism is plain `fetch` and a `Map`, so the requests are the same in every browser; the paint timing is not known.
+- The store still holds the retired product's sixteen tables with their rows, and three payload rows (`ff-metrics`, `ff-carry`, `ff-calibration`) that no key grammar accepts any more and nothing reads. Removing them is a write to production data and waits for the owner.
+- `assets/css/flows-d2.css` still lists the retired pages' class names inside shared selector lists, and the generated corner sheet repeats them. They match nothing. The design branch owns that sheet and drops them when it next merges main.
+- `docs/packages/WP6-event-risk.md` is a work package written before the removal; its sections on the Fire feed describe files that no longer exist, and a note under 6.7 says so.
 
 ### Site speed, release 2.11.1 against release 2.11.0
 
@@ -223,11 +188,9 @@ Home makes 17 API requests where it made 18 and moves 30 KB less on a first visi
 
 ```bash
 cd tests
-node --disable-warning=ExperimentalWarning ff-c-eval.mjs
-node --disable-warning=ExperimentalWarning ff-c-legs.mjs
-node --disable-warning=ExperimentalWarning ff-b-archive.mjs
 node run.mjs --only flows-rebuild,flows-relations,flows-relations-render,flows-relations-daily-render,flows-movelab-render,server-router,flows-reads --timeout-scale=3
-node run.mjs --only ff-a-stats,ff-a-grammar,ff-a-engine,ff-c-chain,ff-b-budget,ff-b-routes,ff-b-store,ff-b-mutants-routes,ff-contract,server-ff,flows-d1-budget,flows-positioning,pipeline --timeout-scale=3
+node run.mjs --only flows-d1-budget,flows-engine-budget,flows-positioning,pipeline --timeout-scale=3
+node run.mjs --only server-pages,route-matrix,academy,server-kernel,flows-weight --timeout-scale=3
 ```
 
 The speed table: `node --disable-warning=ExperimentalWarning perf/lab.mjs --pages home,market,ticker,bullish,moves --profiles desk,phone --modes cold,warm --runs 3 --out a.json` from `tests/`, on each tree; the call sites that force layout: `node --disable-warning=ExperimentalWarning perf/trace.mjs --pages bullish,market --profile phone --why`.
@@ -239,5 +202,7 @@ node -e 'import("./shared/flows-vendor-ops.js").then((V)=>{const y=require("fs")
 ```
 
 The headlines: `node run.mjs --only flows-news,flows-home-news-render,flows-payload-shape,flows-live,flows-ready,flows-ask,pipeline --timeout-scale=3` from `tests/`.
+
+The removal of the wires product (the third line above): `server-pages` holds that its four addresses have no row and no page function and that `wrangler.toml` names none of its switches or limiters; `route-matrix` that its addresses and `/api/ff/*` are the 404 for every caller whatever the old switches say; `academy` that its sixteen tables are still declared and that no runtime source names one. The bundle: `./tests/node_modules/.bin/wrangler deploy --dry-run --outdir <dir>` from the root prints the upload size.
 
 The production reads behind section 1 need the account's API token and are not part of any suite.

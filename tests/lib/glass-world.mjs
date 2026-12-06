@@ -90,6 +90,8 @@ async function openLedger(browser, { viewport, patch, reduced }) {
   return { context: m.ctx, page: m.page, errors: m.errors };
 }
 
+const atRest = () => { for (const a of document.getAnimations()) { try { if (a.effect && Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish(); } catch {} } };
+
 export async function settle(page) {
   await page.waitForLoadState("load");
   await page.waitForTimeout(500);
@@ -101,7 +103,7 @@ export async function settle(page) {
     if (size === last) stable++; else stable = 0;
     last = size;
   }
-  await page.evaluate(() => { for (const a of document.getAnimations()) { try { if (a.effect && Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish(); } catch {} } });
+  await page.evaluate(atRest);
   await page.waitForTimeout(120);
 }
 
@@ -274,6 +276,7 @@ export async function measureText(page, { scrollSteps = 3, within = null } = {})
   for (let step = 0; step <= scrollSteps; step++) {
     let judged = null;
     for (let attempt = 0; attempt < 6 && judged === null; attempt++) {
+      await page.evaluate(atRest);
       const runs = await page.evaluate(collectRuns, within);
       if (!runs.length) { judged = []; break; }
       await page.evaluate((css) => {
