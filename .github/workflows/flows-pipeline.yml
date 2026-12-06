@@ -109,6 +109,7 @@ jobs:
           FLOWS_EVENTRISK_CAP: ${{ vars.FLOWS_EVENTRISK_CAP }}
           FLOWS_DEEPEN_CAP: ${{ (github.event_name == 'workflow_dispatch' && inputs.deepen_cap) || vars.FLOWS_DEEPEN_CAP }}
           FLOWS_FLOWLAB_ANALYTICS: ${{ vars.FLOWS_FLOWLAB_ANALYTICS || 'on' }}
+          FLOWS_PRECLOSE: ${{ vars.FLOWS_PRECLOSE || 'shadow' }}
           FLOWS_UW_PLAN: advanced
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/flows-pipeline.mjs
@@ -131,7 +132,7 @@ jobs:
             exit 0
           fi
           failed=0
-          for wf in flows-pipeline.yml flows-live.yml flows-probe.yml regression.yml; do
+          for wf in flows-pipeline.yml flows-live.yml flows-probe.yml flows-preclose.yml regression.yml; do
             code="$(curl -sS -o /dev/null -w '%{http_code}' -X PUT \
               -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
               -H "X-GitHub-Api-Version: 2022-11-28" "$API/repos/$REPO/actions/workflows/$wf/enable")" || true

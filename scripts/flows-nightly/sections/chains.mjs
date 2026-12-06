@@ -101,6 +101,7 @@ export async function runChains(ctx) {
   const chainShort = new Set();
   let quantPass = { preps: new Map(), crossSection: new Map() };
   let quantRate = null;
+  let quantInputs = null;
   const vannaSamples = [];
   const chainMiss = new Map();
   await stages.run("chains", async () => {
@@ -390,12 +391,11 @@ export async function runChains(ctx) {
       : await uw(pathFor("treasury-yield"), { interval: "daily", maturity: "3month" }).catch(() => null);
     quantRate = QP.rateFromRuns({ rowsByTicker: quantRows, spotOf: spotOfQuant, sessionDate, treasuryRaw });
     const t0 = Date.now();
-    quantPass = QP.preparePass({
-      rowsByTicker: quantRows, sessionDate, rate: quantRate, spotOf: spotOfQuant,
-      atrOf: (t) => atrOfLiquid.get(t) || null, expiriesOf: (t) => expiriesByTicker.get(t) || [],
-      gammaUnit: variationRun.unit.used,
-      cohort: deepened.length ? new Set(deepTickers) : null,
-    });
+    quantInputs = {
+      spotOf: spotOfQuant, atrOf: (t) => atrOfLiquid.get(t) || null, expiriesOf: (t) => expiriesByTicker.get(t) || [],
+      gammaUnit: variationRun.unit.used, cohort: deepened.length ? new Set(deepTickers) : null,
+    };
+    quantPass = QP.preparePass({ rowsByTicker: quantRows, sessionDate, rate: quantRate, ...quantInputs });
     const zeros = [...quantPass.preps.values()].filter((p) => p.zero && p.zero.px !== null).length;
     const slices = [...quantPass.preps.values()].reduce((a, p) => a + p.built.length, 0);
     console.log(`  quant: rate ${quantRate.r} (${quantRate.method}); ${quantPass.preps.size} name(s) fitted from NBBO quotes, ` +
@@ -685,5 +685,5 @@ export async function runChains(ctx) {
     console.warn(`  chains: ${error.message} — the boards published before this leg ran ` +
       "and are unaffected");
   });
-  Object.assign(ctx, { chainByTicker, quantPass, quantRate, chainMiss, quantRows, chainShort });
+  Object.assign(ctx, { chainByTicker, quantPass, quantRate, chainMiss, quantRows, chainShort, quantInputs });
 }

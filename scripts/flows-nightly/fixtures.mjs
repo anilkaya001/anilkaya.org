@@ -2,6 +2,7 @@ import { nextTradingDay } from "../../shared/flows-freshness.js";
 import { blackScholesGreeks } from "../../shared/flows-variation.js";
 import { CHAIN_PAGE_SIZE } from "../../shared/flows-chain.js";
 import { black76 } from "../../shared/flows-quant-bs.js";
+import { snapBody } from "../../shared/flows-preclose.js";
 import { ALERT_VENDOR_LIMIT, NEWS_VENDOR_LIMIT, UNIVERSE } from "./vendor-params.mjs";
 import { BOARD_SCHEMA_VERSION, SECTOR_ETFS } from "./rank.mjs";
 import { touch } from "../flows-legs/taint.mjs";
@@ -312,6 +313,29 @@ export function fakeChain(ticker, spot, seed, { wide = false, expiry = null, pag
     [rows[i], rows[j]] = [rows[j], rows[i]];
   }
   return rows.slice(page * CHAIN_PAGE_SIZE, (page + 1) * CHAIN_PAGE_SIZE);
+}
+
+export const FAKE_PRECLOSE = Object.freeze({ every: 9, absent: 0, thin: 1, noSpot: 2, leadMin: 15 });
+
+export function fakePreclose(ticker, rows, { sessionDate, closeMs, px }) {
+  touch("fakePreclose");
+  let h = 2166136261;
+  for (const ch of String(ticker)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const kind = h % FAKE_PRECLOSE.every;
+  if (kind === FAKE_PRECLOSE.absent) return null;
+  const quoted = [];
+  (Array.isArray(rows) ? rows : []).forEach((r, i) => {
+    const bid = Number(r && r.nbbo_bid), ask = Number(r && r.nbbo_ask);
+    if (!(ask > 0) || !(bid >= 0)) return;
+    if (kind === FAKE_PRECLOSE.thin && i % 3) return;
+    const mid = (bid + ask) / 2, half = (ask - bid) / 4;
+    const tightBid = bid > 0 ? Math.max(0.01, Math.round((mid - half) * 100) / 100) : 0;
+    const tightAsk = Math.max(tightBid + 0.01, Math.round((mid + half) * 100) / 100);
+    quoted.push({ option_symbol: r.option_symbol, nbbo_bid: tightBid, nbbo_ask: tightAsk });
+  });
+  return snapBody({
+    ticker, sessionDate, at: closeMs - FAKE_PRECLOSE.leadMin * 60000, px: kind === FAKE_PRECLOSE.noSpot ? null : px, rows: quoted, fixture: true,
+  });
 }
 
 export function fakeTreasury(sessionDate) {

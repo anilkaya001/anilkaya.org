@@ -4597,7 +4597,24 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   ok(compute.names > 0 && compute.names <= cardCount, "and with the Oracle registered it computes the carded names the run built");
   ok(cardCount > 0 && /compute: \d+ of \d+ deep name\(s\), 1 job\(s\)/.test(log), "its log line counts the carded names it was offered");
   ok(meta.stages.every((r) => Number.isInteger(r.cpu) && r.cpu >= 0), "every stage record carries whole-number CPU milliseconds");
-  ok(JSON.stringify(meta.stages).length < 4400, `and the records add under 4.4 KB to meta, the positioning stage naming the books it read and those with one quarter (22 bytes), the Vol desk and its audit, the funds stage, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages and the relations stage with its four counts being the records added since 3 KiB (${JSON.stringify(meta.stages).length} bytes)`);
+  ok(JSON.stringify(meta.stages).length < 4400, `and the records add under 4.4 KB to meta, the positioning stage naming the books it read and those with one quarter (22 bytes), the Vol desk and its audit, the funds stage, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages, the relations stage with its four counts and the pre-close stage with its two being the records added since 3 KiB (${JSON.stringify(meta.stages).length} bytes)`);
+  const early = meta.stages.find((r) => r.id === "preclose");
+  ok(early && early.status === "ok" && early.keys === 0 && early.calls === 0 && Number.isInteger(early.held) && Number.isInteger(early.used) && early.used > 0 && early.used <= early.held,
+     "the pre-close stage runs before the cards, reads the feed for nothing, publishes no key and records the snapshots it held and used");
+  const pc = meta.preclose;
+  ok(pc && pc.v === 1 && pc.mode === "shadow" && pc.sessionDate === meta.sessionDate && pc.names.used === early.used && pc.names.held === early.held,
+     "meta carries the comparison in shadow mode for the run's own session");
+  ok(pc.names.chains > pc.names.held && pc.names.thin > 0 && pc.names.refused.absent > 0 && pc.names.refused["no-spot"] > 0 && pc.names.used + pc.names.thin === pc.names.held && pc.names.failed === 0,
+     "the fixtures reach every branch of it: a name never read, one with no spot, one too thin to use, and the rest used");
+  ok(pc.pre.names === pc.names.used && pc.post.names === pc.names.used && pc.pre.structures > 0 && pc.post.structures > 0,
+     "both sets are tallied over the same names, the ones a snapshot was used for");
+  ok(pc.pre.legs > 0 && pc.pre.legsPass <= pc.pre.legs && pc.post.legsPass <= pc.post.legs && pc.pre.spread.reduce((a, b) => a + b, 0) === pc.pre.legs && pc.post.spread.reduce((a, b) => a + b, 0) === pc.post.legs,
+     "each set counts its two-sided legs, those inside the spread line, and every leg in one spread bin");
+  ok(pc.pre.spread[0] / pc.pre.legs > pc.post.spread[0] / pc.post.legs, "and the fixture's tighter earlier quotes show as more legs in the tightest bin");
+  ok(JSON.stringify(pc).length < 1100, `the block adds under 1.1 KB to meta (${JSON.stringify(pc).length} bytes)`);
+  const cardFiles = fs.readdirSync(path.dirname(prefix)).filter((f) => /^e-card-[A-Z]/.test(f));
+  ok(cardFiles.length > 50 && cardFiles.every((f) => !/"preclose"|"quotesAt"/.test(fs.readFileSync(path.join(path.dirname(prefix), f), "utf8"))),
+     "NO CARD CARRIES ANYTHING OF THE COMPARISON: in shadow mode the earlier quotes reach the run record alone");
   const related = meta.stages.find((r) => r.id === "relations");
   ok(related && related.status === "ok" && Number.isInteger(related.names) && Number.isInteger(related.groups) && Number.isInteger(related.read) && Number.isInteger(related.left) && related.keys === 1,
      "the relations stage runs after card-x, publishes its one key and records the names it related, its groups, the bars it read and the names left without bars");
@@ -5343,7 +5360,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
       for (let i = 0; i < 400 && x.publishes.length; i++) wide.note(x.publishes[0].replace("*", "X"));
     }
     wide.finish();
-    ok(JSON.stringify(wide.records()).length < 4096, `production-sized numbers keep the records inside 4 KiB (${JSON.stringify(wide.records()).length} bytes)`);
+    ok(JSON.stringify(wide.records()).length < 4224, `production-sized numbers keep the records inside 4 KiB and the 128 bytes the pre-close stage's record took (${JSON.stringify(wide.records()).length} bytes)`);
   }
 
   {
@@ -5370,6 +5387,10 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   eq(ids.indexOf("compute"), ids.indexOf("positioning") + 1, "compute: and runs directly after the positioning stage");
   eq(ids.indexOf("positioning"), ids.indexOf("card-x") + 1, "positioning: which runs directly after card-x");
   same([...STAGES.find((x) => x.id === "roster").needs], ["compute"], "compute: the roster waits for it, so a hung stage cannot be skipped past");
+  const preclose = STAGES.find((x) => x.id === "preclose");
+  ok(preclose && preclose.isolation === ISOLATION.isolated && preclose.publishes.length === 0, "preclose: the stage is isolated and publishes no key");
+  same([...preclose.needs], ["chains"], "preclose: it needs the chains, whose rows it overlays");
+  eq(ids.indexOf("cards"), ids.indexOf("preclose") + 1, "preclose: and runs directly before the cards, which tally the comparison");
 
   const src = nightlySource();
   const mod = slice(src, "@@ source scripts/flows-nightly/sections/compute.mjs @@", "@@ source scripts/flows-nightly/sections/context.mjs @@");

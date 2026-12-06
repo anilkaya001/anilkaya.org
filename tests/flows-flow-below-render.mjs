@@ -101,7 +101,10 @@ async function open(browser, { viewport = { width: 1440, height: 900 }, chunk = 
 
 const requested = (log) => log.filter((x) => x.path === CHUNK);
 const scrollNear = (page) => page.click("#fdT-timeline");
-const firstPaintReady = (page) => page.waitForFunction(() => document.querySelectorAll("#uaChips .ui-gchip").length >= 5 && /Both tables|No filter|filtered/i.test(document.getElementById("uaFilterNote").textContent) && document.getElementById("uaStatus").textContent.includes("contracts"), null, { timeout: 15000 });
+const firstPaintReady = (page) => page.waitForFunction(() => {
+  const note = document.getElementById("uaFilterNote"), status = document.getElementById("uaStatus");
+  return Boolean(note && status && document.querySelectorAll("#uaChips .ui-gchip").length >= 5 && /Both tables|No filter|filtered/i.test(note.textContent) && status.textContent.includes("contracts"));
+}, null, { timeout: 15000 });
 const painted = (page) => page.waitForFunction(() => document.querySelectorAll("#uaTimeline .fu-chart svg").length === 1 && document.querySelectorAll("#uaNames .fu-nrow:not(.fu-head)").length > 0 &&
   document.querySelectorAll("#uaFeed .fu-crow:not(.fu-head)").length > 0 && document.querySelectorAll("#uaSurprise .fu-srow:not(.fu-head)").length > 0 && document.querySelectorAll("#uaUrgency .fu-urow, #uaUrgency .ui-silent").length > 0, null, { timeout: 15000 });
 const counts = (page) => page.evaluate(() => ({
@@ -119,7 +122,7 @@ try {
     await firstPaintReady(page);
     await page.waitForFunction(() => window.__loadAt > 0, null, { timeout: 15000 });
     const loadAt = await page.evaluate(() => window.__loadAt);
-    await page.waitForFunction(() => window.FlowsUI.flowKit.attached, null, { timeout: 15000 });
+    await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.flowKit && window.FlowsUI.flowKit.attached), null, { timeout: 15000 });
     ok(requested(log).every((x) => x.at >= loadAt - 50), "THE CHUNK IS NOT REQUESTED BEFORE THE LOAD EVENT: its first request came after it at 1440x900");
     eq(requested(log).length, 1, "and it is requested once");
     ok(await page.evaluate(() => document.querySelectorAll("#uaChips .ui-gchip").length === 5 && document.querySelectorAll("#uaFilters button").length > 0), "while the chips and the filters, above the tabs, are drawn");
@@ -140,7 +143,7 @@ try {
     const said = await page.evaluate(() => ["uaTimeline", "uaNames", "uaUrgency"].map((id) => document.querySelector("#" + id + " .ui-silent").getAttribute("data-state") || document.querySelector("#" + id + " .ui-silent").getAttribute("data-empty")));
     eq(said, ["unavailable", "unavailable", "unavailable"], "as unavailable");
     await scrollNear(page, 100);
-    await page.waitForFunction(() => window.FlowsUI.flowKit.attached, null, { timeout: 15000 });
+    await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.flowKit && window.FlowsUI.flowKit.attached), null, { timeout: 15000 });
     await page.waitForFunction(() => document.querySelectorAll("#uaFeed .fu-crow:not(.fu-head)").length > 0, null, { timeout: 15000 });
     eq(await page.evaluate(() => ["uaTimeline", "uaNames", "uaUrgency"].map((id) => document.querySelectorAll("#" + id + " .ui-silent").length)), [1, 1, 1], "and they keep it once the chunk has run, while the contract feed draws");
     eq(errors, [], "no page error");
@@ -156,7 +159,7 @@ try {
       puts.click();
     });
     await scrollNear(page, 100);
-    await page.waitForFunction(() => window.FlowsUI.flowKit.attached, null, { timeout: 15000 });
+    await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.flowKit && window.FlowsUI.flowKit.attached), null, { timeout: 15000 });
     await painted(page);
     const names = await page.evaluate(() => [...document.querySelectorAll("#uaNames .fu-nrow:not(.fu-head) b")].map((b) => b.textContent));
     const expected = [...new Set(alertsPayload().rows.filter((r) => r.cp === "P").map((r) => r.t))];
