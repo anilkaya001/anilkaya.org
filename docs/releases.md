@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.11.0 · 2026-12-06 · feature · More curves, none with a corner: the fit and the gate agree on what the quotes can show
 ## 2.10.2 · 2026-12-05 · performance · Less to read on Market, Moves and the ticker, and the Moves detail draws its 21 sessions
 ## 2.10.1 · 2026-12-05 · performance · Relations can be rebuilt from the stored cards, without waiting for a nightly
 ## 2.10.0 · 2026-12-05 · feature · Relations: which names move together

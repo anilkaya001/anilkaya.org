@@ -139,7 +139,7 @@ function repairable(entry) {
 
 function repairedSlice(s, params, stats, checks) {
   return {
-    T: s.T, F: s.F, D: s.D, method: "svi-repaired", params, n: s.n, kMin: s.kMin, kMax: s.kMax,
+    T: s.T, F: s.F, D: s.D, method: "svi-repaired", params, n: s.n, kMin: s.kMin, kMax: s.kMax, dk: s.dk,
     fitInSpread: stats.fitInSpread, rmseIvPts: stats.rmseIv === null ? null : stats.rmseIv * 100, checks, why: "surface.calendar",
   };
 }

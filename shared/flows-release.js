@@ -1,4 +1,4 @@
-export const RELEASE = "2.10.2";
+export const RELEASE = "2.11.0";
 
 export const RELEASE_KINDS = Object.freeze({
   feature: "A visual, feature or interface update: the middle number goes up by one and the last returns to zero.",

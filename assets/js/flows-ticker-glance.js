@@ -206,7 +206,7 @@
   };
   const MSTATE = { svi: ["fit", "FITTED SVI"], "svi-repaired": ["repaired", "SVI, REPAIRED"], ssvi: ["fit", "FITTED SSVI"], mixture: ["fit", "FITTED MIXTURE"], flat: ["none", "NO FIT"] };
   const QUOTE_SPAN = [0.4, 1.8];
-  const HELD = { bound: "FIT AT LIMIT", thin: "FEW QUOTES", loose: "LOOSE FIT", flat: "NO FIT", none: "NO FIT" };
+  const HELD = { bound: "KINKED FIT", thin: "FEW QUOTES", loose: "LOOSE FIT", flat: "NO FIT", none: "NO FIT" };
 
   const dayMs = (d) => Date.parse(String(d).slice(0, 10) + "T12:00:00Z");
   const daysBetween = (a, b) => Math.round((dayMs(b) - dayMs(a)) / 86400000);
