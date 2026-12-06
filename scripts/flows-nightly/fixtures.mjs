@@ -219,9 +219,10 @@ export function fakeNewsHeadlines(tickers, { major = false } = {}) {
   const SOURCES = ["BusinessWire", "PRNewswire", "MarketNews", "GlobeNewswire", "BusinessWire", "Reuters", "PRNewswire", "ACCESS Newswire", "Bloomberg", "BusinessWire"];
   const SENTIMENT = ["positive", "negative", "neutral"];
   const TAGS = ["earnings", "guidance", "tech", "federal-reserve", "interest-rates", "m-and-a"];
+  const newest = Date.UTC(2026, 7, 21, 20, 0, 0);
   const rows = Array.from({ length: NEWS_VENDOR_LIMIT }, (_, i) => {
 
-    const at = Date.UTC(2026, 7, 21, 20, 0, 0) - i * 7 * 60000;
+    const at = newest - i * 7 * 60000;
     const withTickers = i % 3 !== 2;
     const about = withTickers ? names[Math.floor(rnd() * names.length)] : "the broader market";
     const named = withTickers ? [names[Math.floor(rnd() * names.length)], names[Math.floor(rnd() * names.length)]] : [];
@@ -240,7 +241,7 @@ export function fakeNewsHeadlines(tickers, { major = false } = {}) {
     const flagged = rows.filter((r) => r.is_major);
     for (let k = 0; k < FAKE_MAJOR_EXTRA; k++) {
       flagged.push({
-        created_at: new Date(Date.UTC(2026, 7, 21, 20, 0, 0) - (NEWS_VENDOR_LIMIT + k * 5) * 7 * 60000).toISOString(),
+        created_at: new Date(newest - (NEWS_VENDOR_LIMIT + k * 5) * 7 * 60000).toISOString(),
         headline: `Synthetic major headline ${k + 1} about the broader market`,
         source: SOURCES[k % SOURCES.length], sentiment: SENTIMENT[k % SENTIMENT.length], is_major: true, meta: {}, tags: [TAGS[k % TAGS.length]],
         tickers: k % 4 === 0 ? [names[k % names.length]] : [],
