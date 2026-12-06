@@ -287,7 +287,7 @@ try {
       ["the room check lets a message into a span too narrow for it", "events", 390, 844, { "/assets/js/flows-oracle.js": [["host.setAttribute(\"data-room\", r && w >= need ? \"1\" : \"0\");", "host.setAttribute(\"data-room\", \"1\");"], ["host.style.setProperty(\"--say-w\", Math.max(0, w) + \"px\");", "host.style.setProperty(\"--say-w\", Math.max(160, w) + \"px\");"]] }],
       ["the Undo control spreads left from the slot over the bar", "watch", 1024, 768, { "/assets/css/flows-oracle.css": [[".orc-pill, .orc-toast, .orc[data-room=\"1\"] .orc-restore.is-undo {", ".orc-pill, .orc-toast {"]] }],
       ["the hidden bar title keeps its width and the freshness label is cut", "overview", 390, 844, { "/assets/css/flows.css": [[".fx-bar.has-hero:has(.orc-slot):not(.is-scrolled) .fx-bar-t { flex-basis: 0; }", ""]] }],
-      ["the Undo label is cut when the bar is narrower than the control", "fire", 390, 844, { "/assets/js/flows-oracle.js": [["      need = Math.max(96, restore.scrollWidth + 2);\n", ""]] }],
+      ["the Undo label is cut when the bar is narrower than the control", "rotation", 390, 844, { "/assets/js/flows-oracle.js": [["      need = Math.max(96, restore.scrollWidth + 2);\n", ""]] }],
       ["the orb stays on top of an open Ask dock on a phone", "overview", 390, 844, { "/assets/css/flows-oracle.css": [["  .has-dock-open .orc:not(.is-open) { visibility: hidden; }\n", "  .has-dock-open .orc:not(.is-open) { top: auto; bottom: 120px; }\n"]] }],
     ];
     for (const [name, id, w, h, patch] of MUTANTS.filter((m, i) => mine(i))) {
