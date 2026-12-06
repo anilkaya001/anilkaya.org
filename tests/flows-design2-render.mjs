@@ -12,15 +12,18 @@ import { STRATEGY_TICKER, DESK_QUERY, strategyWorld, deskWorld } from "./lib/des
 import * as G2W from "./lib/g2-world.mjs";
 import { census, censusFaults } from "./lib/optics-world.mjs";
 import * as G from "../shared/flows-g2.js";
+import { lensOf } from "../shared/flows-optics.js";
 import { buildGlass, parseRules, spreadIs, GLASS_LENSES, GLASS_RIMS } from "../scripts/build-flows-glass.mjs";
 import { fakeD1 } from "./lib/d1-fake.mjs";
-import { audit, focusAudit, pressTab, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
+import { audit, closeFloats, floatFaults, floatRead, FLOATS, focusAudit, openDialogs, pressFirst, pressTab, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
 import { measureText, low } from "./lib/glass-world.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ONLY = process.env.D2_ONLY ? new RegExp(process.env.D2_ONLY) : null;
 const JOBS = Math.max(1, Math.min(4, Number(process.env.D2_JOBS) || 3));
+const PICK = process.env.D2_FLOATS ? new RegExp(process.env.D2_FLOATS) : null;
+const SHOTS = process.env.D2_SHOTS || null;
 const SHEET = fs.readFileSync(path.join(ROOT, "assets/css/flows-d2.css"), "utf8");
 const { DESIGN_PAGES, designShell, designPageOf } = PAGES;
 
@@ -28,7 +31,7 @@ let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
-const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, net: true };
+const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, net: true, design: true };
 const WORLD = { strategy: { mount: "/flows/strategy/?t=" + STRATEGY_TICKER, api: strategyWorld(NOW) }, desk: { mount: "/flows/desk/" + DESK_QUERY, api: deskWorld() } };
 const REFUSED = "Those credentials were not recognised.";
 const RETIRED = Object.freeze(["unusual"]);
@@ -42,7 +45,10 @@ const LINK = /<link rel="stylesheet" href="\/assets\/css\/flows-d2\.css\?v=\d+">
 const GROUND = /\n<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="\/assets\/js\/flows-glass\.js\?v=\d+"><\/canvas>\n<canvas class="fx-eave" id="fxEave" aria-hidden="true"><\/canvas>/;
 const BOOT = /<script src="\/assets\/js\/flows-glass\.js\?v=\d+" defer><\/script>\n<\/body>/;
 const YARD = /\n<canvas class="fx-yard" id="fxYard" aria-hidden="true" hidden><\/canvas>/;
-const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "").replace(GROUND, "").replace(YARD, "").replace(BOOT, "</body>");
+const PIN = /<button type="button" class="fx-pin" id="fxPin"[\s\S]*?<\/button>/;
+const LEAD = /\s*<div class="fx-bar-lead hm-head" id="hmHead">[\s\S]*?<\/div>/;
+const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "").replace(GROUND, "").replace(YARD, "").replace(BOOT, "</body>").replace(PIN, "");
+const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</main>"); return i < 0 || j < 0 ? html : html.slice(0, i).replace(LEAD, "").replace('class="topbar fx-bar has-hero"', 'class="topbar fx-bar"') + html.slice(j); };
 
 {
   const table = [
@@ -121,7 +127,10 @@ async function routeFailures(rows) {
         const listed = DESIGN_PAGES.includes(key);
         const all = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2" });
         if ((all !== base) !== listed) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${listed ? "left a listed page in the current design" : "changed a page that is not listed"}`);
-        if (undo(all) !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute and the link`);
+        const bento = all.includes(" data-bento");
+        if ((key === "overview" && all !== base) !== bento) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${bento ? "served the bento where Home is not" : "served Home without the bento"}`);
+        if (bento ? frame(undo(all)) !== frame(base) || all.includes('id="hmAlerts"') || all.includes('id="ccVerdict"') : undo(all) !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin and, on Home, the stage and its title`);
+        if (listed && all.includes('id="fxSide"') !== PIN.test(all)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${PIN.test(all) ? "pinned a page with no rail" : "left a rail without its pin"}`);
         const mine = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "owner" });
         const signedInOwner = user === "anilkaya" && !base.includes('<main class="flows-auth"') && !base.includes('<main class="fx-doc"');
         if (mine !== (signedInOwner ? all : base)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=owner ${signedInOwner ? "did not reach the owner" : "reached someone who is not a signed-in owner"}`);
@@ -134,12 +143,14 @@ async function routeFailures(rows) {
 }
 
 {
-  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and one link; owner reaches a signed-in owner alone, and never the public pages, which read no session");
+  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and the design links, the pin in the rail's head and, on Home, the stage and its title; owner reaches a signed-in owner alone, and never the public pages, which read no session");
   const wrongRoute = [
     ["the shipped value 1 turns the design on", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "1" || mode === "2" || (mode === "owner" && owner === true);']]],
     ["owner opens the design to members", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "2" || mode === "owner";']]],
     ["an unset switch is read as owner, like the page gates", [['const mode = String((env && env.FLOWS_DESIGN) || "").trim().toLowerCase();', 'const mode = String((env && env.FLOWS_DESIGN) || "owner").trim().toLowerCase();']]],
     ["the sign-in page ignores the switch", [["handler: ({ env }) => html(dressed(FLOWS_PAGES.loginPage(), env, false)),", "handler: () => html(FLOWS_PAGES.loginPage()),"]]],
+    ["Home keeps the current stage under the switch", [["design: designOn(env, owner) })", "design: false })"]]],
+    ["the rail's pin is never served", [["return html(railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie));", "return html(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner));"]]],
     ["a signed-out visitor gets the new sign-in page under owner", [["if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, false));", "if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, true));"]]],
   ];
   for (const [title, transforms] of wrongRoute) {
@@ -325,10 +336,74 @@ async function judge(page, spec, width, errors, { contrast = true, focus = true,
   return { bad, m, seen, rounded };
 }
 
+const FLOAT = { selector: FLOATS, rim: "float-22", material: "--mat-thick", radius: 22, scale: G.G2_ROLES.float.scale, clear: lensOf("float", 22 * G.G2_ROLES.float.scale).w + 2, held: [".hm-sheet", ".ui-pal", ".fd-dlg"] };
+const SHOW_ALL = { text: "^(show all|show more|details)\\b" };
+const OPENERS = [
+  ["the Ask dock", { selector: "#askDockTab, #fxTabAsk" }],
+  ["the freshness popover", { selector: ".fx-bar .ui-fresh" }],
+  ["the command palette", { key: "Control+KeyK" }],
+  ["the first Show all", SHOW_ALL],
+  ["the ticker's module sheet", { selector: ".ft-dock button" }],
+];
+const floatSeen = { read: 0, lit: 0, kinds: new Set(), scrolled: 0, under: new Set() };
+
+async function floats(page, { deep = true, spec = null } = {}) {
+  const bad = [];
+  const read = async (what, alone = true) => {
+    const found = await page.evaluate(floatRead, FLOAT);
+    floatSeen.read += found.length;
+    for (const f of found) floatSeen.kinds.add(f.el.replace(/^#\w+/, "").split(".").slice(0, 2).join("."));
+    for (const f of found) if (f.edge !== null) { floatSeen.scrolled++; if (f.edge < FLOAT.clear - 0.5) floatSeen.under.add(f.el.replace(/^#\w+/, "").split(".").slice(0, 2).join(".")); }
+    for (const fault of floatFaults(found, { ...FLOAT, alone })) bad.push(`${what}: ${fault}`);
+    for (const fault of await glass(page)) bad.push(`${what}: glass: ${fault}`);
+    if (deep && found.length) { const c = await curves(page); for (const fault of c.bad.slice(0, 3)) bad.push(`${what}: curves: ${fault}`); }
+    return found;
+  };
+  const opened = async (what, how) => {
+    if (how.key) await page.keyboard.press(how.key);
+    else if (!(await page.evaluate(pressFirst, how))) return false;
+    await page.waitForTimeout(500);
+    const found = await read(what);
+    if (SHOTS && found.length) await page.screenshot({ path: path.join(SHOTS, `${spec ? spec.id : "page"}-${page.viewportSize().width}-${what.replace(/[^\w]+/g, "-").slice(0, 60)}.png`) });
+    if (found.some((f) => f.text > 0 && f.h >= 4)) {
+      const m = await page.evaluate(audit, FLOATS);
+      if (m.clipped.length) bad.push(`${what}: clipped: ${m.clipped.slice(0, 3).join(" | ")}`);
+      if (m.small.length) bad.push(`${what}: targets under 24px: ${m.small.slice(0, 4).join(" | ")}`);
+      const lo = low(await measureText(page, { scrollSteps: 0, within: FLOATS }));
+      floatSeen.lit++;
+      if (lo.length) bad.push(`${what}: contrast under 4.5:1: ${[...new Set(lo)].slice(0, 3).join(" | ")}`);
+    }
+    await page.keyboard.press("Escape");
+    await page.evaluate(closeFloats);
+    await page.waitForTimeout(250);
+    return found.length > 0;
+  };
+  if (await page.evaluate(openDialogs)) {
+    await page.waitForTimeout(200);
+    await read("every dialog of the page shown at once", false);
+    await page.evaluate(closeFloats);
+    await page.waitForTimeout(120);
+  }
+  let listed = false;
+  for (const [what, how] of OPENERS) {
+    const got = await opened(what, how);
+    if (how === SHOW_ALL) listed = got;
+  }
+  if (!listed && spec) {
+    const names = await page.evaluate(tabNames, TABLISTS[spec.id] || "");
+    for (let i = 1; i < names.length && !listed; i++) {
+      if (!(await page.evaluate(pressTab, i))) continue;
+      await page.waitForTimeout(450);
+      listed = await opened(`the first Show all, on the tab "${names[i]}"`, SHOW_ALL);
+    }
+  }
+  return [...new Set(bad)];
+}
+
 const browser = await launch();
 const started = Date.now();
 const failures = [];
-const soft = { cut: 0, under44: 0, marks: 0, tabs: 0, rounded: 0, rings: 0, ringsClipped: 0 };
+const soft = { cut: 0, under44: 0, marks: 0, tabs: 0, rounded: 0, rings: 0, ringsClipped: 0, pinned: 0 };
 const CURVED = [1440, 390];
 let swept = 0;
 try {
@@ -338,16 +413,18 @@ try {
     if (!DESIGN_PAGES.includes(designPageOf(html))) continue;
     for (const size of VIEWPORTS) if (!ONLY || ONLY.test(`${spec.id}@${size[0]}`)) jobs.push({ spec, size });
   }
+  const kept = ALL.find((spec) => spec.id === "long");
+  if (kept && (!ONLY || ONLY.test(`long-pinned@${VIEWPORTS[0][0]}`))) jobs.push({ spec: kept, size: VIEWPORTS[0], pin: true });
   const worker = async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
-      const { spec, size } = job;
-      const key = `${spec.id}@${size[0]}x${size[1]}`;
+      const { spec, size, pin = false } = job;
+      const key = `${spec.id}${pin ? "-pinned" : ""}@${size[0]}x${size[1]}`;
       let handle = null;
       try {
-        handle = await open(browser, spec, size, shelled(spec));
+        handle = await open(browser, spec, size, pin ? PAGES.railShell(shelled(spec), "fn_rail=pin") : shelled(spec));
         const { bad, m, seen, rounded } = await judge(handle.page, spec, size[0], handle.errors, { tabs: true, g2: CURVED.includes(size[0]) });
         soft.cut += m.cut.length; soft.under44 += size[0] < 600 ? m.under44 : 0; soft.marks += m.marks; soft.tabs += seen; soft.rounded += rounded;
-        swept++;
+        if (pin) soft.pinned = rounded; else swept++;
         if (bad.length) failures.push(`${key}: ${bad.join(" ;; ")}`);
       } catch (error) {
         failures.push(`${key}: ${String(error && error.message || error).slice(0, 300)}`);
@@ -359,10 +436,72 @@ try {
   await Promise.all(Array.from({ length: JOBS }, worker));
   eq(failures, [], "WITH THE SWITCH ON, EVERY FLOWS PAGE AT 1440x820, 1024x768 AND 390x844: the body is marked, one h1, no horizontal scroll, no page scroll on a one-screen page, no text cut by a clipping ancestor, every target at least 24px or reachable over 24px, no page error, text at 4.5:1 over its own pixels, and a visible focus ring on every sampled control; then every further tab of the page's first tab list is pressed and held to the same layout checks. AT 1440x820 AND 390x844, IN EVERY ONE OF THOSE STATES, EVERY VISIBLE ELEMENT WITH A RADIUS CARRIES THE REGISTERED CURVE: natively its role's superellipse on a corner box of 1.3 radii, and, with corner-shape dropped by an injected rule, the generated path of the same curve for its size, control point for control point; a full circle stays a circle; nothing the design left square is rounded; and no clipped element keeps a part outside its box");
   if (!ONLY) ok(swept >= ALL.length * VIEWPORTS.length, `every page was swept at every viewport (${swept})`);
-  if (!ONLY) ok(soft.rounded > 15000, `the curve check read ${soft.rounded} rounded elements across both tiers`);
+  if (!ONLY) ok(soft.rounded > 13500, `the curve check read ${soft.rounded} rounded elements across both tiers, the rail at rest and so not among them`);
+  if (!ONLY) ok(soft.pinned > 40, `and with the rail pinned on a board its rounded boxes were read in both tiers too (${soft.pinned} on that page)`);
   console.log(`    rings: ${soft.rings} read, ${soft.ringsClipped} clipped; glass: ${glassSeen.rimmed} rims and ${glassSeen.lensed} lenses read`);
   if (!ONLY) ok(glassSeen.rimmed > 1000 && glassSeen.lensed > 100, `IN EVERY ONE OF THOSE STATES EVERY GLASS SURFACE WAS READ: ${glassSeen.rimmed} rims, each the registered one for its material and radius and none on a box smaller than two of its tiles, ${glassSeen.lensed} lenses, each a registered one for its radius, and no pane, knob, chrome or float of a registered radius left without its rim`);
   if (!ONLY) ok(soft.rings > 1200 && soft.ringsClipped > 20, `IN THE PATH TIER ${soft.rings} FOCUSED CONTROLS WERE READ: the ${soft.ringsClipped} that are clipped to the path draw their ring inside it, and every other one keeps the offset it has natively`);
+
+  if (!ONLY || ONLY.test("floats")) {
+    const jobs = [];
+    for (const spec of ALL) {
+      if (!DESIGN_PAGES.includes(designPageOf(render(spec)))) continue;
+      for (const size of [VIEWPORTS[0], VIEWPORTS[2]]) if (!PICK || PICK.test(`${spec.id}@${size[0]}`)) jobs.push({ spec, size });
+    }
+    const lost = [];
+    const worker = async () => {
+      for (let job = jobs.shift(); job; job = jobs.shift()) {
+        const { spec, size } = job;
+        let handle = null;
+        try {
+          handle = await open(browser, spec, size, shelled(spec));
+          await handle.page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 8000 }).catch(() => null);
+          await handle.page.waitForTimeout(500);
+          const bad = await floats(handle.page, { spec });
+          if (handle.errors.length) bad.push(`page error: ${handle.errors[0]}`);
+          if (bad.length) lost.push(`${spec.id}@${size[0]}x${size[1]}: ${bad.slice(0, 4).join(" ;; ")}`);
+        } catch (error) {
+          lost.push(`${spec.id}@${size[0]}x${size[1]}: ${String(error && error.message || error).slice(0, 300)}`);
+        } finally {
+          if (handle) await handle.ctx.close();
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: JOBS }, worker));
+    eq(lost, [], "EVERY FLOAT OF EVERY FLOWS PAGE, AT 1440x820 AND 390x844: every dialog the page holds is shown, then the Ask dock, the freshness popover, the command palette, the first Show all (looked for on every tab of the page's first tab list until one is found) and the ticker's module sheet are opened by their own controls. Each one is the float glass (the thick material, something frosted behind it), wears the registered float rim on four equal corners of the registered curve, and stands at least 8px inside every edge of the viewport, or is a square full-bleed sheet with no rim; one opened by its own control has nothing of the page over any of its four edges; with it open the page's glass census and both curve tiers still hold; no text inside it is cut by a clipping ancestor, every target in it is 24px or reachable over 24px, and its text is at 4.5:1 over its own pixels");
+    console.log(`    floats: ${floatSeen.read} read in ${floatSeen.kinds.size} kinds (${[...floatSeen.kinds].sort().join(", ")}), ${floatSeen.lit} measured for contrast`);
+    console.log(`    floats with a scrolling box: ${floatSeen.scrolled}; kinds whose scrolling box ends under ${FLOAT.clear}px from the outline, reported and not yet held (${FLOAT.held.join(", ")} are held): ${[...floatSeen.under].filter((kind) => !FLOAT.held.some((h) => kind.includes(h))).sort().join(", ") || "none"}`);
+    if (!ONLY && !PICK) ok(floatSeen.read > 150 && floatSeen.kinds.size >= 14 && floatSeen.lit > 60, `${floatSeen.read} floats of ${floatSeen.kinds.size} kinds were read and ${floatSeen.lit} had their text measured`);
+
+    const P = '.flows-body[data-design="2"]';
+    const at = (id) => ALL.find((s) => s.id === id);
+    const wrongFloats = [
+      ["a dialog on the pane's material", at("long"), VIEWPORTS[0], `${P} dialog { background: var(--mat-regular) !important; }`, /NOT THE FLOAT GLASS/],
+      ["a dialog with nothing frosted behind it", at("long"), VIEWPORTS[0], `${P} dialog { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }`, /NOTHING FROSTED BEHIND IT/],
+      ["a dialog without its rim", at("long"), VIEWPORTS[2], `${P} dialog { border-image: none !important; }`, /WITHOUT THE FLOAT RIM/],
+      ["a dialog on the pane's 14px corner", at("long"), VIEWPORTS[0], `${P} dialog { border-radius: calc(var(--r-md) * ${G.G2_ROLES.float.scale}) !important; }`, /CORNERS OF/],
+      ["the Flow Lab dialogs at the main column's full width, as the current design opens them", at("flowlab"), VIEWPORTS[0], `${P} .flows-main > dialog.fl-dlg { width: 100%; max-width: none; }`, /fl-dlg: STANDS 0\//],
+      ["a dialog pinned to the top left corner of the window", at("desk"), VIEWPORTS[0], `${P} .dk-sc-dialog { margin: 0 !important; }`, /dk-sc-dialog: STANDS 0\/0\//],
+      ["a phone sheet that reaches the screen's edges and keeps its corners", at("overview"), VIEWPORTS[2], `${P} .hm-sheet { inset: auto 0 0 0 !important; width: 100% !important; }`, /hm-sheet: STANDS 0\//],
+      ["the Ask dock flush with the window", at("long"), VIEWPORTS[0], `${P} .ak-dock { right: 0 !important; bottom: 0 !important; }`, /ak-dock-panel: STANDS/],
+      ["the ticker's sheet left under the phone's tab bar, as the current design leaves it", at("ticker"), VIEWPORTS[2], `${P} .ft-sheet { bottom: 12px !important; }`, /ft-sheet: COVERED BY SOMETHING THAT IS NOT PART OF IT/],
+      ["a sheet that scrolls its own box, so a row passes under the bevel", at("overview"), VIEWPORTS[0], `${P} .hm-sheet[open] { display: block !important; overflow: auto !important; }`, /hm-sheet: CONTENT SCROLLS UNDER THE BEVEL/],
+      ["a command palette whose list scrolls to the outline", at("long"), VIEWPORTS[0], `${P} .ui-pal-list { margin: 0 !important; }`, /ui-pal: CONTENT SCROLLS UNDER THE BEVEL/],
+      ["a Show all dialog whose body scrolls to the outline", at("events"), VIEWPORTS[2], `${P} .fd-dlg-b { margin-bottom: 0 !important; }`, /fd-dlg: CONTENT SCROLLS UNDER THE BEVEL/],
+      ["text at a fifth of full ink inside a popover", at("long"), VIEWPORTS[0], `${P} .ui-pop { --label-1: var(--label-4); --label-2: var(--label-4); --label-3: var(--label-4); }`, /the freshness popover: contrast under 4\.5:1/],
+    ];
+    for (const [title, spec, size, css, want] of PICK ? [] : wrongFloats) {
+      const handle = await open(browser, spec, size, planted(shelled(spec), css));
+      try {
+        await handle.page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 8000 }).catch(() => null);
+        await handle.page.waitForTimeout(500);
+        const bad = await floats(handle.page, { deep: false, spec });
+        ok(bad.some((b) => want.test(b)), `PLANTED WRONG FLOAT FAILS: ${title} (${bad.join(" ;; ").slice(0, 220) || "nothing was reported"})`);
+      } finally {
+        await handle.ctx.close();
+      }
+    }
+  }
 
   if (!ONLY || ONLY.test("planted")) {
     const board = SPECS.find((s) => s.id === "long");
@@ -529,15 +668,16 @@ try {
       ["a pill cap two thirds of the height", paths((t) => edit(t, /border-radius: (\d*\.?\d+)px \/ (\d*\.?\d+)px; --g2-k: initial;/g, (m, x, y) => `border-radius: ${x}px / ${n4(Number(y) * 2 / 3)}px; --g2-k: initial;`)), null, /tier 2: .*for a pill of this height/],
       ["the radius scale left out", native((t) => edit(t, /corner-shape: superellipse\(1\.6\); border-radius: (\d*\.?\d+)px;/g, (m, v) => `corner-shape: superellipse(1.6); border-radius: ${n4(Number(v) / SCALE)}px;`)), null, /tier 1: .*REGISTERED 1\.3 TIMES/],
       ["a mirror that rounds what the design left square: 6px for the board's flat header row", both((t) => t + `${P} .bd-head { border-radius: 6px !important; }\n`), null, /ROUNDED A CORNER THE DESIGN LEFT SQUARE/],
-      ["the avatar's circle given the corner role", native((t) => edit(t, /(\.fx-avatar) \{ corner-shape: round; border-radius: ([^;]+); \}/, (m, sel, v) => `${sel} { corner-shape: superellipse(1.6); border-radius: calc(${v} * ${SCALE}); }`)), null, /A FULL CIRCLE THE SHEET TURNED INTO A SUPERELLIPSE/],
+      ["the avatar's circle given the corner role", native((t) => edit(t, /(\.fx-avatar) \{ corner-shape: round; border-radius: ([^;]+); \}/, (m, sel, v) => `${sel} { corner-shape: superellipse(1.6); border-radius: calc(${v} * ${SCALE}); }`)), null, /A FULL CIRCLE THE SHEET TURNED INTO A SUPERELLIPSE/, board, null, true],
       ["a hit area clipped away: the segmented buttons clipped although their pseudo-element reaches outside", both((t) => t + `${P} .ui-seg-i { clip-path: shape(from 0 0, hline to 100%, vline to 100%, hline to 0, close) !important; }\n`), null, /tier 2: button\.ui-seg-i: ::after reaches/],
       ["a stale mirror: 14px for the pane the design rounds 22px", native((t) => swap(t, ".ui-card { corner-shape: superellipse(1.6); border-radius: 28.6px; }", ".ui-card { corner-shape: superellipse(1.6); border-radius: 18.2px; }")), null, /tier 1: .*CORNER BOX IS 18\.2px, REGISTERED 1\.3 TIMES THE DESIGN RADIUS 22px/],
       ["a pane left on its arc: every clip of the path tier cleared", paths((t) => edit(t, /--g2-k: var\(--g2-s\d+\);/g, "--g2-k: initial;")), null, /tier 2: .*TIER 2 DRAWS NO PATH FOR IT.*not under the 12\.55 px floor/],
       ["a rim arc that is the design radius, not the hugging arc", paths((t) => edit(t, /border-radius: (\d*\.?\d+)px; --g2-k: initial; --g2-f: initial;/g, (m, v) => `border-radius: ${n4(Number(v) / (SCALE * UNIT.hug))}px; --g2-k: initial; --g2-f: initial;`)), null, /tier 2: .*the hugging arc is/],
       ["a squeezed track left on the arc of its unsqueezed corner box", paths((t) => edit(t, /(\.mk-track \.mk-bar) \{ border-radius: \d*\.?\d+px;/, (m, sel) => `${sel} { border-radius: ${n4(9 * SCALE * UNIT.hug)}px;`)), null, /tier 2: i\.mk-bar[^:]*: LEFT ON ITS HUGGING ARC AND/, market, "Sectors"],
     ];
-    for (const [title, patch, css, want, where = board, tab = null] of wrongCurve) {
-      const html = css ? planted(shelled(where), css) : shelled(where);
+    for (const [title, patch, css, want, where = board, tab = null, pin = false] of wrongCurve) {
+      const base = pin ? PAGES.railShell(shelled(where), "fn_rail=pin") : shelled(where);
+      const html = css ? planted(base, css) : base;
       const handle = await open(browser, where, VIEWPORTS[0], html, patch);
       try {
         if (tab) {

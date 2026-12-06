@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "475";
+export const ASSET_VERSION = "476";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -270,11 +270,11 @@ const sidebar = (active, username) => {
 <div class="fx-scrim" id="fxScrim"></div>`;
 };
 
-const toolbar = (title, active, hero) => `
+const toolbar = (title, active, hero, lead = "") => `
 <header class="topbar fx-bar${hero ? " has-hero" : ""}" id="fxBar">
   <button type="button" class="fx-iconbtn" id="fxSideBtn" aria-controls="fxSide"
           aria-expanded="false" aria-label="Sidebar">${glyph("sidebar")}</button>
-  <span class="fx-bar-t" id="fxBarT" aria-hidden="true">${title}</span>
+  <span class="fx-bar-t" id="fxBarT" aria-hidden="true">${title}</span>${lead}
   <span class="fx-bar-sp"></span>
   <a class="fx-search" id="fxSearch" href="/flows/ticker/" aria-haspopup="dialog" aria-label="Search"
      aria-keyshortcuts="Meta+K Control+K">${glyph("search")}<span class="fx-search-l">Search</span><kbd>&#8984;K</kbd></a>${dockTab(active)}
@@ -408,7 +408,7 @@ const UI_SCRIPT = `<script src="${v("/assets/js/flows-ui.js")}" defer></script>`
 const CHART_SCRIPT = `<script src="${v("/assets/js/flows-chart.js")}" defer></script>`;
 const UI_CHART_SCRIPTS = `${UI_SCRIPT}\n${CHART_SCRIPT}`;
 
-const shell = (title, active, username, body, { chrome = true } = {}) => {
+const shell = (title, active, username, body, { chrome = true, bar = "" } = {}) => {
   const lead = chrome ? pageHead(title, active) : "";
   return `
 <body class="flows-body has-rail" data-flows-page="${active}" data-fx-fresh="pending">
@@ -416,7 +416,7 @@ ${SPRITE}
 ${LENS}
 <a class="flows-skip" href="#flowsMain">Skip to content</a>
 ${sidebar(active, username)}
-${toolbar(title, active, /data-fx-hero/.test(lead + body))}
+${toolbar(title, active, /data-fx-hero/.test(lead + body), bar)}
 <main class="flows-main" id="flowsMain" tabindex="-1">
 ${lead}
 ${body}
@@ -572,7 +572,111 @@ const homeNetModule = (net) => net ? `
 
 const HOME_PAGES = [["now", "Now"], ["flow", "Flow"], ["names", "Names"], ["glance", "Glance"]];
 
-export function overviewPage({ username = "", summary = null, net = false } = {}) {
+const HOME_LEAD = `
+  <div class="fx-bar-lead hm-head" id="hmHead">
+    <h1 id="fxTitle">Session</h1>
+    <p class="hm-meta"><time id="ccMetaDate"></time><span id="hmStale"></span><span id="ccMetaScreened" hidden></span></p>
+  </div>`;
+
+const KPI_GLYPHS = {
+  bias: '<path d="M3 13h3.2l2.3-6 3.4 11 3.2-8.5 1.9 3.5H21"/>',
+  breadth: '<path d="M12 4 3.5 8.4 12 12.8l8.5-4.4z"/><path d="M3.5 12.4 12 16.8l8.5-4.4"/><path d="M3.5 16.2 12 20.6l8.5-4.4"/>',
+  pc: '<path d="M12 4.5v15M8 19.5h8M5.5 7.5h13"/><path d="M5.5 7.5 3 13.4a2.9 2.9 0 0 0 5 0zM18.5 7.5 16 13.4a2.9 2.9 0 0 0 5 0z"/>',
+};
+
+const homeKpi = (key, id, label) => `
+      <button type="button" class="hm-kpi" id="${id}" data-kpi="${key}" data-empty="pending" aria-haspopup="dialog" aria-controls="fxPop"><span class="hm-kpi-l"><svg class="ui-g" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${KPI_GLYPHS[key]}</svg><span class="hm-kpi-k">${label}</span></span><b class="hm-kpi-v" data-tone="silent">\u2014</b></button>`;
+
+function neuronBento(summary) {
+  const has = Boolean(summary && typeof summary.text === "string" && summary.text.trim());
+  const orb = `<span class="hm-verdict-g nn-orb nn-mirror is-44" aria-hidden="true"><i></i><i></i><i></i>${glyph("neuron")}</span>`;
+  if (!has) {
+    return `
+    <section class="ui-card hm-verdict nn-host is-pending" id="hmVerdict" data-page="now" data-nn="off" aria-labelledby="hmVerdictT">
+      <div class="hm-verdict-h">
+        ${orb}
+        <div class="hm-verdict-b">
+          <div class="hm-verdict-text"><h2 class="hm-verdict-line" id="hmVerdictT">No summary yet</h2></div>
+          <div class="hm-verdict-meta"><span class="hm-verdict-by">Neuron</span>
+            <span class="ui-state hm-mark" data-state="quiet" title="Quiet" aria-label="Quiet: the written summary for this session has not been generated yet.">${glyph("quiet")}</span></div>
+        </div>
+      </div>
+    </section>`;
+  }
+  const text = String(summary.text).trim();
+  const cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(text);
+  const headline = cut ? cut[1] : text;
+  const rest = cut ? text.slice(cut[1].length).trim() : "";
+  const at = typeof summary.generatedAt === "string" && summary.generatedAt ? summary.generatedAt : null;
+  const when = at ? `<time datetime="${escapeHTML(at)}">${escapeHTML(trtStamp(at) || "")}</time>` : "";
+  return `
+    <section class="ui-card hm-verdict nn-host${summary.llm ? " is-llm" : ""}" id="hmVerdict" data-page="now" data-nn="${summary.llm ? "idle" : "plain"}" aria-labelledby="hmVerdictT">${summary.llm ? '<i class="nn-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></i>' : ""}
+      <div class="hm-verdict-h">
+        ${orb}
+        <div class="hm-verdict-b">
+          <div class="hm-verdict-text"><h2 class="hm-verdict-line" id="hmVerdictT">${escapeHTML(headline)}</h2>${rest ? ` <span class="hm-verdict-rest">${escapeHTML(rest)}</span>` : ""}</div>
+          <div class="hm-verdict-meta"><span class="hm-verdict-by${summary.llm ? " nn-word" : ""}">Neuron</span>${when}</div>
+        </div>
+        <button class="hm-more" type="button" id="hmNeuronMore" aria-expanded="false" aria-controls="hmNeuronX" aria-haspopup="dialog" aria-label="More from the Neuron">${glyph("next")}</button>
+      </div>
+      <div class="hm-verdict-x" id="hmNeuronX" hidden>
+        <p class="hm-verdict-src"${summary.llm && summary.model ? ` title="${escapeHTML(summary.model)}"` : ""}>${neuronProvenance(summary)}</p>
+      </div>
+    </section>`;
+}
+
+function homeBento({ username, summary, net }) {
+  return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", net ? ["/assets/css/flows-home.css", "/assets/css/flows-nn.css", "/assets/css/flows-net.css", "/assets/css/flows-net-map.css"] : ["/assets/css/flows-home.css", "/assets/css/flows-nn.css"], "overview")}
+${shell("Session", "overview", username, `
+  <div class="hm" id="hm" data-bento>
+  <p class="visually-hidden" id="flowsStatus" role="status">Loading the latest session\u2026</p>
+  <p class="visually-hidden" id="flowsStale" role="status" hidden></p>
+  <div class="hm-pager" id="hmPager" role="group" aria-label="Home pages" hidden>${HOME_PAGES.map(([k, t], i) => `<button type="button" data-page="${k}"${i === 0 ? ' aria-current="true"' : ""}>${t}</button>`).join("")}</div>
+  <div class="hm-stage" id="hmStage" data-page="now" data-bento${net ? " data-net" : ""}>
+    <section class="ui-card hm-hero" id="hmHero" data-page="now" data-tide="session" aria-labelledby="hmHeroT">
+      <header class="ui-mod-h hm-tide-h"><h2 class="ui-mod-t hm-hero-t" id="hmHeroT">Market tide</h2><span class="ui-mod-sp"></span><div class="hm-seg" id="hmTideSeg"></div><span id="hmTideState"></span></header>
+      <div class="hm-hero-in">
+        <div class="hm-hero-id">
+          <div class="hm-hero-v" id="hmTideV" data-tone="silent">\u2014</div>
+          <div class="hm-hero-sub"><div class="hm-hero-cap" id="hmTideCap"></div><p class="hm-cw" id="hmTideCw" hidden></p></div>
+          <div class="hm-hero-legs" id="hmTideLegs"></div>
+        </div>
+        <div class="hm-hero-chart" id="hmTide"></div>
+        <div class="hm-hero-chart hm-tide-d" id="hmTideD" hidden></div>
+      </div>
+    </section>
+    <div class="hm-kpis" id="hmKpis" data-page="now" role="group" aria-label="Session readings">${homeKpi("bias", "hmKpiBias", "Flow bias")}${homeKpi("breadth", "hmKpiBreadth", "Breadth")}${homeKpi("pc", "hmKpiPc", "Put/Call")}
+    </div>
+${neuronBento(summary)}
+    <i hidden data-defer="nn-orb" data-src="${v("/assets/js/flows-nn-orb.js")}"></i>
+${homeModule("hmNews", "Headlines", "ccNews", { page: "now", sub: `<span class="hm-count" id="ccNewsSub"></span>` })}
+${homeNetModule(net)}
+${homeModule("hmBull", "Bullish", "ccBull", { page: "names", big: true, sub: `<a class="hm-count cc-bull" href="/flows/long/" id="ccBullSub" hidden></a>` })}
+${homeModule("hmBear", "Bearish", "ccBear", { page: "names", big: true, sub: `<a class="hm-count cc-bear" href="/flows/short/" id="ccBearSub" hidden></a>` })}
+${homeModule("hmLeaders", "Leaders", "ccLeaders", { page: "glance", big: true, sub: `<span class="hm-when" id="ccLeadersWhen"></span>`, seg: `<div class="hm-seg" id="ccLeadSeg"></div>` })}
+${homeModule("hmLean", "Sectors", "ccLean", { page: "flow", big: true, nofit: true, sub: `<span class="hm-count" id="ccLeanSub"></span>`, seg: `<div class="hm-seg" id="ccLeanSeg"></div>` })}
+${homeModule("hmMetals", "Metals", "ccMetals", { page: "glance", sub: `<span class="hm-when" id="ccMetalsWhen"></span>` })}
+${homeModule("hmVol", "Volatility", "ccVol", { page: "glance" })}
+${homeModule("hmChg", "What changed", "ccChg", { page: "glance", sub: `<span class="hm-count" id="ccChgSub"></span>`,
+    body: `<div class="hm-body" id="ccChg"><div id="ccChgStats"></div><div class="hm-spine" id="spinePlot" data-more></div><div id="ccChgNote" data-more></div><div id="ccChgList" data-more></div></div>` })}
+${homeModule("hmEvents", "Reporting", "ccEvents", { page: "glance", big: true, sub: `<a class="hm-count" href="/flows/events/" id="ccEventsSub"></a>` })}
+${homeModule("hmWatch", "Nearly in", "ccWatch", { page: "glance", big: true, sub: `<a class="hm-count" href="/flows/watch/" id="ccWatchSub"></a>` })}
+  </div>
+  </div>
+
+  <i hidden data-defer="home-below" data-src="${v("/assets/js/flows-overview-below.js")}"></i>
+  <i hidden data-defer="home-tide" data-src="${v("/assets/js/flows-overview-tide.js")}"></i>
+`, { chrome: false, bar: HOME_LEAD })}
+${UI_CHART_SCRIPTS}
+<script src="${v("/assets/js/flows-fresh.js")}" defer></script>
+<script src="${v("/assets/js/flows-rt.js")}" defer></script>
+<script src="${v("/assets/js/flows-overview.js")}" defer></script>
+</body>
+</html>`;
+}
+
+export function overviewPage({ username = "", summary = null, net = false, design = false } = {}) {
+  if (design === true) return homeBento({ username, summary, net });
   return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", net ? ["/assets/css/flows-home.css", "/assets/css/flows-nn.css", "/assets/css/flows-net.css", "/assets/css/flows-net-map.css"] : ["/assets/css/flows-home.css", "/assets/css/flows-nn.css"], "overview")}
 ${shell("Session", "overview", username, `
   <div class="hm" id="hm">
@@ -1747,6 +1851,17 @@ export function sideShell(html, cookie) {
   const kept = /(?:^|;\s*)fx_side=([01])\s*(?:;|$)/.exec(String(cookie || ""));
   if (!kept || text.split(SIDE_BODY).length !== 2) return text;
   return text.replace(SIDE_BODY, () => '<body class="flows-body has-rail ' + (kept[1] === "1" ? "has-side-open" : "is-side-collapsed") + '"');
+}
+
+const RAIL_PINNED = /(?:^|;\s*)fn_rail=pin\s*(?:;|$)/;
+const RAIL_TITLE = '<span class="fx-side-t">Flows</span>';
+const RAIL_PIN = '<button type="button" class="fx-pin" id="fxPin" aria-pressed="false" aria-label="Keep the navigation open" title="Keep the navigation open"><svg class="ui-g" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.2 4h5.6l-.9 5.6 3.4 3.5v1.7H6.7v-1.7l3.4-3.5z"/><path d="M12 14.8v5.7"/></svg></button>';
+
+export function railShell(html, cookie) {
+  if (typeof html !== "string" || !html.includes(' data-design="2"') || html.includes('id="fxPin"') || html.split(RAIL_TITLE).length !== 2) return html;
+  const pinned = RAIL_PINNED.test(String(cookie || ""));
+  const out = html.replace(RAIL_TITLE, () => RAIL_TITLE + (pinned ? RAIL_PIN.replace('aria-pressed="false"', 'aria-pressed="true"') : RAIL_PIN));
+  return pinned ? out.replace(' data-design="2"', () => ' data-design="2" data-rail="pin"') : out;
 }
 
 const DESIGN_BODY = /<body class="flows-body[^"]*"/;

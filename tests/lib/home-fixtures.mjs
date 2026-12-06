@@ -36,7 +36,7 @@ function assertAnchors(patch) {
   }
 }
 
-export async function openHome(browser, { viewport = { width: 1440, height: 820 }, net = true, summary = FIX.summary, alerts = null, universe = null, reduced = false, coarse = false, hash = "", patch = null, overrides = {}, rich = false, dock = false, now = RICH_NOW, onRoute = null, shell = false, stale = null } = {}) {
+export async function openHome(browser, { viewport = { width: 1440, height: 820 }, net = true, summary = FIX.summary, alerts = null, universe = null, reduced = false, coarse = false, hash = "", patch = null, overrides = {}, rich = false, dock = false, now = RICH_NOW, onRoute = null, shell = false, stale = null, design = false, cookie = "", mutate = null } = {}) {
   assertAnchors(patch);
   const context = await browser.newContext({ viewport, reducedMotion: reduced ? "reduce" : "no-preference", hasTouch: coarse, isMobile: coarse });
   const page = await context.newPage();
@@ -47,8 +47,11 @@ export async function openHome(browser, { viewport = { width: 1440, height: 820 
   if (rich) await page.clock.install({ time: now });
   const alertRows = alerts || (rich ? emitRead(dir, "flowalerts") : alertsFixture());
   const universeBody = universe || (rich ? emitRead(dir, "universe") : universeFixture());
-  const bare = PAGES_MOD.overviewPage({ username: "test", summary, net });
-  const html = shell ? memberShell(PAGES_MOD.oracleShell(bare, "on", "overview"), { slug: "overview", on: true }) : bare;
+  const bare = PAGES_MOD.overviewPage({ username: "test", summary, net, design });
+  const worn = shell ? memberShell(PAGES_MOD.oracleShell(bare, "on", "overview"), { slug: "overview", on: true }) : bare;
+  const dressed = design ? PAGES_MOD.railShell(PAGES_MOD.designShell(PAGES_MOD.assetShell(worn, true), true), cookie) : worn;
+  const html = mutate ? mutate(dressed) : dressed;
+  if (cookie) await context.addCookies(cookie.split(";").map((c) => c.trim()).filter(Boolean).map((c) => ({ name: c.slice(0, c.indexOf("=")), value: c.slice(c.indexOf("=") + 1), domain: "example.test", path: "/flows" })));
   const aged = (route, body) => {
     if (!stale || !body || typeof body !== "object" || !["board", "market", "pulse"].includes(route)) return body;
     const c = structuredClone(body);
@@ -86,6 +89,7 @@ export async function openHome(browser, { viewport = { width: 1440, height: 820 
       const k = Object.keys(FIX.overview).find((x) => key.includes(x));
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(k ? FIX.overview[k] : { status: "pending", rows: [] }) });
     }
+    if (u.pathname.startsWith("/flows/logo")) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "not_found", message: "none" } }) });
     if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
     return route.fulfill({ status: 404, body: "" });
   });

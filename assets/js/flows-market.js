@@ -101,11 +101,12 @@
         }))))));
   }
 
+  const ROOMY = document.body.dataset.design === "2" ? 3 : 1;
   const roomH = (el, dflt, min, below) => {
     const body = el.closest(".mk-body");
     if (!body || !body.clientHeight) return dflt;
     const top = el.getBoundingClientRect().top;
-    return Math.max(min, Math.min(dflt, Math.floor(body.getBoundingClientRect().bottom - top - below)));
+    return Math.max(min, Math.min(dflt * ROOMY, Math.floor(body.getBoundingClientRect().bottom - top - below)));
   };
   const clear = (id) => { const n = $(id); if (n) n.replaceChildren(); return n; };
   const unreadable = (feed) => Boolean(feed && feed.__unreadable === true);

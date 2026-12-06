@@ -1090,4 +1090,146 @@ function workerWorld(source = CLIENT, { imageData = true } = {}) {
   }
 }
 
+{
+  const SF11 = "N-SF11";
+  const flint = { b: [1.73759695, 0.313747346, 1.89878101], c: [0.013188707, 0.0623068142, 155.23629] };
+  const index = (nm) => { const l2 = (nm / 1000) ** 2; return Math.sqrt(1 + flint.b.reduce((sum, b, i) => sum + b * l2 / (l2 - flint.c[i]), 0)); };
+  near(O.GLASSES[SF11].nd, index(O.FRAUNHOFER.d), 1e-5, "the shader's glass: the catalogue index of N-SF11 is its data sheet's own at the d line");
+  near(O.GLASSES[SF11].vd, (index(O.FRAUNHOFER.d) - 1) / (index(O.FRAUNHOFER.F) - index(O.FRAUNHOFER.C)), 0.01, "and its Abbe number is the data sheet's");
+  const eta = O.bandIndices(SF11);
+  for (const [band, nm] of Object.entries(O.BANDS)) near(eta[band], index(nm), 2e-3, `the two-term fit at ${nm} nm is within 0.002 of the data sheet's Sellmeier index`);
+  ok(eta.b - eta.r > 0.035 && eta.b - eta.r < 0.05, `blue and red differ by ${(eta.b - eta.r).toFixed(4)} in index: a dense flint, about four times the crown glass`);
+
+  for (const [name, lens] of Object.entries(O.LENSES)) {
+    eq(lens.q, 2, `${name}: the meniscus is the owner's circular profile, h = T sqrt(1 - t^2)`);
+    eq(lens.glass, SF11, `${name}: one glass for every lens`);
+    ok(lens.w >= 3 && lens.w <= 6 && lens.t > 2 * lens.w, `${name}: a bevel of ${lens.w} px, far thinner than it is deep (${lens.t} px)`);
+  }
+  for (const surface of B.GLASS_RIMS.filter((r) => r.radius > 0)) {
+    const lens = O.lensOf(surface.slab, surface.radius);
+    ok(lens.w <= surface.radius / O.RIM.quarter + 1e-12 && lens.w <= O.LENSES[surface.slab].w, `${surface.id}: the bevel (${lens.w} px) is no wider than a quarter of the ${surface.radius} px corner`);
+  }
+  eq(O.lensOf("chrome", 0).w, O.LENSES.chrome.w, "a straight edge has no corner to cap its bevel");
+  fails(() => O.lensOf("nope", 10), "an unknown lens is refused");
+
+  const pane = O.lensOf("pane", 22), n = [eta.r, eta.g, eta.b];
+  let apart = 0, loss = 0, schlick = 0;
+  for (let k = 1; k <= 50; k++) {
+    const d = pane.w * (k - 0.5) / 50;
+    for (let c = 0; c < 3; c++) {
+      const q = O.rimTerms(d, pane, n[c], 0.72);
+      near(q.shift, O.displacement(d, pane, n[c]), 1e-12, `the shader's displacement term is the leaf's ray at d ${d.toFixed(2)}, channel ${c}`);
+      near(q.path, O.glassPath(d, pane, n[c]), 1e-12, "its path in the glass is the leaf's");
+      near(q.r, O.fresnel(q.nz, n[c]), 1e-15, "its reflectance is the exact unpolarised Fresnel term");
+      near(q.pass * (1 - O.normalReflectance(n[c])) + q.r, 1, 1e-15, "what is not reflected is passed: R + T = 1, with T stated against the flat face's own");
+      near(q.tau, Math.exp(Math.log(1 - 0.72) * q.path / pane.t), 1e-15, "the tint is Beer-Lambert along the bent path, from the surface's own alpha at full thickness");
+      near(q.nz * q.nz + q.nr * q.nr, 1, 1e-15, "the normal is a unit vector");
+      const f0 = O.normalReflectance(n[c]);
+      schlick = Math.max(schlick, Math.abs(q.r - (f0 + (1 - f0) * (1 - q.nz) ** 5)));
+      loss = Math.max(loss, q.r);
+    }
+    apart = Math.max(apart, O.rimTerms(d, pane, n[2]).shift - O.rimTerms(d, pane, n[0]).shift);
+  }
+  ok(apart > 0.25 && apart < 0.5, `red and blue part by ${apart.toFixed(3)} px at most on the pane's rim at device scale 1, and twice that at scale 2: computed per channel, never added`);
+  ok(schlick > 0.02, `Schlick's approximation would be off by ${schlick.toFixed(3)} of full reflectance somewhere on the rim, so the exact term is used`);
+  ok(loss > 0.5, "near the outline the meniscus reflects more than half of what reaches it");
+  ok(O.peak(pane, eta.g).size > 2 * pane.w, `the bend reaches ${O.peak(pane, eta.g).size.toFixed(1)} px inside a ${pane.w} px bevel`);
+  eq(O.rimTerms(pane.w, pane, eta.g).shift, 0, "at the bevel's inner edge the displacement is exactly zero");
+  const quiet = { cx: 100, cy: 60, hw: 100, hh: 60, a: 28.6, b: 28.6, n: 2 ** 1.6, lens: pane, eta: n, alpha: 0.72, tint: [0.06, 0.07, 0.1], sat: 1.8, bright: 0.96 };
+  const flat = () => [0.02, 0.03, 0.05];
+  eq(O.rimShade(100, 60, quiet, flat, O.sceneOf()), null, "the flat core is not the shader's: no tap deeper than the bevel is drawn");
+  eq(O.rimShade(4.5, 60, quiet, flat, O.sceneOf()), null, "nor one exactly a bevel inside the outline");
+  eq(O.rimShade(-0.5, 60, quiet, flat, O.sceneOf()), null, "nor one outside it");
+  ok(O.rimShade(2, 60, quiet, flat, O.sceneOf()) !== null, "a tap inside the bevel is");
+
+  const corners = [[28.6, 28.6, 2 ** 1.6, 6], [18.2, 18.2, 2 ** 1.6, 5.5], [13, 13, 2 ** 1.6, 4.5], [7.8, 7.8, 2 ** 1.6, 3.5], [18.2, 14, 2 ** 1.25, 5], [22, 22, 2, 6]];
+  let seed = 20261206;
+  const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  for (const [a, b, bent, reach] of corners) {
+    let worst = 0, turned = 0, gauge = 0, seenPoints = 0;
+    while (seenPoints < 200) {
+      const qx = rnd() * (a + 1), qy = rnd() * (b + 1);
+      const want = cornerField(bent, [a - qx, b - qy], a, b);
+      if (want.d > reach || want.d < -1) continue;
+      seenPoints++;
+      const got = O.cornerFoot(qx, qy, a, b, bent);
+      worst = Math.max(worst, Math.abs(got[0] - want.d));
+      if (want.d > 0.05) turned = Math.max(turned, Math.hypot(got[1] + want.e[0], got[2] + want.e[1]));
+      gauge = Math.max(gauge, Math.abs((1 - (Math.abs(qx / a) ** bent + Math.abs(qy / b) ** bent) ** (1 / bent)) * Math.min(a, b) - want.d));
+      if (want.d >= 0) ok((1 - (Math.abs(qx / a) ** bent + Math.abs(qy / b) ** bent) ** (1 / bent)) * Math.min(a, b) <= want.d + 1e-9, "inside the outline the gauge never overstates the distance, so the shader's early exit is safe");
+    }
+    near(worst, 0, 1e-6, `corner ${a} x ${b}, n ${bent.toFixed(2)}: the foot-point distance is the brute-force nearest point's at 200 points of the rim`);
+    near(turned, 0, 1e-5, "and its normal is the curve's");
+    if (bent > 2) ok(gauge > 0.1, `PLANTED WRONG BUILD FAILS: the superellipse's own gauge used as the distance is off by ${gauge.toFixed(2)} px on this corner`);
+  }
+  const far = O.outlineField(0, 0, 100, 60, 28.6, 28.6, 2 ** 1.6, 6);
+  ok(far[0] >= 6, "deep inside, the field only promises at least the reach");
+  const side = O.outlineField(-98, 0, 100, 60, 28.6, 28.6, 2 ** 1.6, 6), low = O.outlineField(0, 57.5, 100, 60, 28.6, 28.6, 2 ** 1.6, 6);
+  near(side[0], 2, 1e-12, "on a straight side the distance is the edge's");
+  eq(side.slice(1), [-1, 0], "and the normal points out of it");
+  near(low[0], 2.5, 1e-12, "the bottom edge is 2.5 px from a point 2.5 px inside it");
+  eq(low.slice(1), [0, 1], "and its normal points down the page");
+
+  for (const [w, h, corner, band] of [[560, 190, 31, 6], [170, 36, 15, 5], [240, 804, 31, 6], [1200, 62, 31, 6], [9, 400, 3, 3]]) {
+    const strips = O.stripsOf(w, h, corner, band), plan = O.atlasOf(strips);
+    const cover = new Uint8Array(w * h);
+    for (const [x, y, sw, sh] of strips) for (let j = y; j < y + sh; j++) for (let i = x; i < x + sw; i++) cover[j * w + i]++;
+    ok(cover.every((v) => v <= 1), `${w} x ${h}: no pixel is in two strips`);
+    let missed = 0;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (!cover[j * w + i] && (i < band || j < band || w - 1 - i < band || h - 1 - j < band || ((i < corner || w - 1 - i < corner) && (j < corner || h - 1 - j < corner)))) missed++;
+    eq(missed, 0, "every pixel within the bevel's reach of an edge, and every pixel of a corner box, is in a strip");
+    const used = new Map();
+    let total = 0, clash = 0;
+    for (const piece of plan.pieces) {
+      ok(piece.ax >= 0 && piece.ax + piece.w <= O.ATLAS.wide && piece.ay >= 0 && piece.ay + piece.h <= plan.tall && piece.w <= O.ATLAS.piece && piece.h <= O.ATLAS.tall, "an atlas piece lies inside the atlas");
+      total += piece.w * piece.h;
+      for (const other of plan.pieces) if (other !== piece && piece.ax < other.ax + other.w && other.ax < piece.ax + piece.w && piece.ay < other.ay + other.h && other.ay < piece.ay + piece.h) clash++;
+      used.set(piece.of, (used.get(piece.of) || 0) + piece.w * piece.h);
+    }
+    eq(clash, 0, "no two atlas pieces overlap");
+    eq(total, strips.reduce((sum, q) => sum + q[2] * q[3], 0), "the pieces cover their strips exactly");
+    ok(strips.reduce((sum, q) => sum + q[2] * q[3], 0) <= w * h && (strips.length === 1 || strips.reduce((sum, q) => sum + q[2] * q[3], 0) < 0.5 * w * h), "a large surface's strips are under half its box");
+  }
+
+  const lit = O.fieldUniforms(O.FIELD);
+  const shaded = (u, v) => {
+    let c = lit.base.slice(0, 3);
+    for (let i = 1; i < 4; i++) if (v > lit.base[(i - 1) * 4 + 3]) { const k = Math.min(1, Math.max(0, (v - lit.base[(i - 1) * 4 + 3]) / (lit.base[i * 4 + 3] - lit.base[(i - 1) * 4 + 3]))); c = [0, 1, 2].map((ch) => lit.base[(i - 1) * 4 + ch] + (lit.base[i * 4 + ch] - lit.base[(i - 1) * 4 + ch]) * k); }
+    for (let i = 0; i < 3; i++) { const rx = (u - lit.pool[i * 4]) / lit.pool[i * 4 + 2], ry = (v - lit.pool[i * 4 + 1]) / lit.pool[i * 4 + 3], q = 1 + (rx * rx + ry * ry) / lit.glow[i * 4 + 3]; c = c.map((x, ch) => x + lit.glow[i * 4 + ch] / (q * Math.sqrt(q))); }
+    return c;
+  };
+  let fieldMiss = 0;
+  for (let k = 0; k < 400; k++) { const u = rnd() * 1.2 - 0.1, v = rnd() * 1.2 - 0.1, want = O.sky(u, v), got = shaded(u, v); for (let ch = 0; ch < 3; ch++) fieldMiss = Math.max(fieldMiss, Math.abs(got[ch] - want[ch])); }
+  near(fieldMiss, 0, 1e-12, "the shader's field, read from its uniforms the way its source reads them, is the leaf's radiance at 400 points, beyond the window's edges too");
+  eq(O.fieldUniforms(O.FIELD, 0).glow.filter((v, i) => i % 4 !== 3), new Array(9).fill(0), "and the probe can switch every lamp off");
+
+  const probe = O.rimProbe();
+  ok(probe.room >= 0.5, `the device probe's lit edge stands ${probe.room.toFixed(2)} px from the nearest ray on either side`);
+  ok(probe.lit.some((v) => v > 200) && probe.lit.some((v) => v === 0), `its row shows both a lit and a dark pixel (${probe.lit.join(", ")})`);
+  ok(probe.shifts.every((three) => three[2] > three[0]), "and blue is displaced further than red in every cell");
+  const css = read(B.GLASS_OUT);
+  const token = (name) => new RegExp(`${name}: ([^;]+);`).exec(css)[1];
+  eq(token(B.GLASS_LENSED).split(" ").map(Number).map((v) => Number(v.toFixed(6))), B.lensList().map((v) => Number(Number(v).toFixed(6))), "the generated sheet carries the shader's table: curve role, indices, a lens a rim, the three lights and the probe's expectations");
+  ok(token(B.GLASS_SEEK).startsWith(`"${B.GLASS_SHADED.join(" ")}|`) && token(B.GLASS_SEEK).endsWith('"') && !/::|\\/.test(token(B.GLASS_SEEK)), "and the selectors of the surfaces whose rim the shader takes, with no pseudo-element among them");
+  ok(css.includes(`${B.GLASS_SHADER_ON} ${B.G2_PREFIX} [data-gl] { border-image-width: 0 !important; }`), "a surface the shader has drawn stops painting its rim image, under the root's attribute only");
+  const drop = css.slice(css.indexOf(B.GLASS_DROP));
+  ok(drop.includes(`${B.GLASS_LENSED}: initial;`) && drop.includes(`${B.GLASS_SEEK}: initial;`), "reduced transparency, more contrast and forced colours take the shader's table away");
+
+  const frag = B.shaderText(O.RIM_FRAGMENT), vert = B.shaderText(O.RIM_VERTEX), client = read(B.GLASS_CLIENT);
+  ok(frag.startsWith("#version 300 es\nprecision highp float;") && vert.startsWith("#version 300 es\n"), "the shader is GLSL ES 3.00 with highp floats");
+  ok(!/#extension|dFdx|dFdy|fwidth|texture2D|gl_FragColor|\/\/|\/\*/.test(frag + vert), "it asks for no extension, takes no screen-space derivative and carries no comment");
+  const loops = frag.match(/for \(int i = \d+; i <=? \d+; i\+\+\)|for \(int ch = 0; ch < 3; ch\+\+\)/g) || [];
+  eq(loops.length, (frag.match(/for \(/g) || []).length, "every loop has constant bounds");
+  const bases = (frag.match(/pow\(([^,]+(?:\([^)]*\))?[^,]*),/g) || []).map((m) => m.slice(4, -1).trim());
+  const safe = ["(x + 0.055) / 1.055", "x", "q.y / ab.y", "q.x / ab.x", "pow(p.x / r.x", "p.x / r.x", "p.y / r.y", "s", "w", "y / r.y", "pow(q.x / ab.x", "q.x / ab.x", "q.y / ab.y", "1.0 - uLens.z"];
+  eq(bases.filter((base) => !safe.includes(base)), [], "every pow has a base that cannot be negative: a clamped colour, a distance inside the corner's quadrant, a clamped chart coordinate, or one less an alpha");
+  ok(client.includes(`const RIM_FS = ${JSON.stringify(frag)};`) && client.includes(`const RIM_VS = ${JSON.stringify(vert)};`), "the client carries the leaf's shader source, written by the build");
+  ok((frag.match(/refract|ct = sqrt\(1\.0 - \(1\.0 - nz \* nz\) \/ \(eta \* eta\)\)/g) || []).length === 1 && /for \(int ch = 0; ch < 3; ch\+\+\) \{\nfloat eta = uEta\[ch\];/.test(frag), "Snell's law is applied once inside the loop over the three channels, each with its own index");
+  ok(/float rs = \(nz - eta \* ct\) \/ \(nz \+ eta \* ct\);\nfloat rp = \(ct - eta \* nz\) \/ \(ct \+ eta \* nz\);\nfloat r = 0\.5 \* \(rs \* rs \+ rp \* rp\);/.test(frag), "the reflectance is the two polarisations' mean, not an approximation");
+  ok(/if \(d <= 0\.0 \|\| d >= uLens\.y\) return vec4\(0\.0\);/.test(frag), "a tap outside the bevel draws nothing");
+  ok(client.includes('const strict = c.dataset.caveat !== "ok";') && client.includes("failIfMajorPerformanceCaveat: strict") && (client.match(/getContext\("webgl2"/g) || []).length === 1, "the client asks for one WebGL2 context and refuses a software one unless the page says otherwise");
+  ok(/if \(strict\) \{[^}]*UNMASKED_RENDERER_WEBGL[^}]*return "soft";/.test(client) && /const SOFT = \/[^/]*swiftshader[^/]*llvmpipe[^/]*\/i;/.test(client), "and it refuses a software rasteriser by its renderer's name as well, since not every engine honours the flag");
+  ok(/if \(state === "off" && gl\) \{[^}]*WEBGL_lose_context[^}]*loseContext\(\);/.test(client), "a context the shader will not use is given back");
+}
+
 console.log(`flows-optics: ${checks} assertions passed`);

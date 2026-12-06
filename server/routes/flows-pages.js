@@ -1,5 +1,5 @@
 import { HttpError, fixtureRefused, redirect, tickerParam } from "../http.js";
-import { FLOWS_PAGES, assetShell, designShell, ownerNav, macroNav, oracleShell, positioningNav, sideShell, snowShell } from "../../shared/flows-pages.js";
+import { FLOWS_PAGES, assetShell, designShell, ownerNav, macroNav, oracleShell, positioningNav, railShell, sideShell, snowShell } from "../../shared/flows-pages.js";
 import { memberShell } from "../../shared/flows-member-shell.js";
 import { modeOf } from "../../shared/flows-member-state.js";
 import { EXPORT_PAGES, pageHold } from "../../shared/flows-export-build.js";
@@ -70,7 +70,7 @@ export const memberOptions = (env, owner, slug) => {
 };
 
 const PAGES = Object.freeze([
-  { slug: "", from: "overview", summary: true, render: (username, summary, owner, scenes, env) => FLOWS_PAGES.overviewPage({ username, summary, net: homeNet(env, owner) }) },
+  { slug: "", from: "overview", summary: true, render: (username, summary, owner, scenes, env) => FLOWS_PAGES.overviewPage({ username, summary, net: homeNet(env, owner), design: designOn(env, owner) }) },
   { slug: "long", from: "long", render: (username) => FLOWS_PAGES.sidePage({ username, side: "long" }) },
   { slug: "short", from: "short", render: (username) => FLOWS_PAGES.sidePage({ username, side: "short" }) },
   { slug: "watch", from: "watch", render: (username) => FLOWS_PAGES.watchPage({ username }) },
@@ -164,7 +164,8 @@ export function flowsPageRows(deps) {
         const shown = memberShell(oracleShell(flowlabShell(page.render(session.username, summary, owner, scenesOn(env, session.username), env, voldeskOn(env, session.username), { macroOn, macroLiveOn }), slug, labOn), oracleMode(env, owner), slug), memberOptions(env, owner, slug));
         const shelled = macroOn(env, owner) ? macroNav(shown) : shown;
         const railed = assetShell(positioningNav(shelled, positioningMode(env, owner), slug), assetsOn(env));
-        return html(dressed(sideShell(owner ? ownerNav(railed) : railed, request.headers.get("Cookie")), env, owner));
+        const cookie = request.headers.get("Cookie");
+        return html(railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie));
       },
     });
     if (page.slug !== "") {

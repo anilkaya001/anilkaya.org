@@ -577,7 +577,7 @@
     const gapUnits = (L) => L.length - 1 + (L.some((n, i) => i && n.d.resid && !L[i - 1].d.resid) ? 0.6 : 0);
 
     function lgH(k) {
-      const d = Math.ceil(nodeR(niceBelow(G.vMax / 1e6) * 1e6, G.vMax, k) * 2 + 2), rows = lgRows || (W < 760 ? 2 : 1);
+      const d = Math.ceil(nodeR(niceBelow(G.vMax / 1e6) * 1e6, G.vMax, k) * 2 + 2), rows = lgRows || (W < 760 && !FIT ? 2 : 1);
       return rows * Math.max(24, d) + (rows - 1) * 8;
     }
 
@@ -707,7 +707,8 @@
       if (!hold && holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
       const glide = glideNext && drawn;
       glideNext = false;
-      M = S.rows.length && !hold ? model(S.rows, { out: mode, names: cfg.names || (VERT ? clamp(Math.floor(W / 46), 5, 9) : FIT ? clamp(Math.floor(((stage.clientHeight || 520) - 150) / 40), 4, 10) : 10), session: S.session, sectorOf: secFn(), unread: U.state === "fail" }) : null;
+      const names = cfg.names || (VERT ? clamp(Math.floor(W / 46), 5, 9) : FIT ? clamp(Math.floor(((stage.clientHeight || 520) - 150) / 40), 4, 10) : 10);
+      M = S.rows.length && !hold ? model(S.rows, { out: mode, names, groups: FIT && !VERT ? names + 1 : 14, session: S.session, sectorOf: secFn(), unread: U.state === "fail" }) : null;
       if (M && !M.windows) M = null;
       const was = new Map(N);
       N.clear();

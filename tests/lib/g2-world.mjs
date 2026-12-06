@@ -107,7 +107,7 @@ export const collect = ({ owner, exempt = [] }) => {
       const box = pseudo ? { width: parseFloat(s.width) || 0, height: parseFloat(s.height) || 0 } : el.getBoundingClientRect();
       const width = pseudo ? box.width + (s.boxSizing === "border-box" ? 0 : (parseFloat(s.paddingLeft) || 0) + (parseFloat(s.paddingRight) || 0) + (parseFloat(s.borderLeftWidth) || 0) + (parseFloat(s.borderRightWidth) || 0)) : el.offsetWidth || box.width;
       const height = pseudo ? box.height + (s.boxSizing === "border-box" ? 0 : (parseFloat(s.paddingTop) || 0) + (parseFloat(s.paddingBottom) || 0) + (parseFloat(s.borderTopWidth) || 0) + (parseFloat(s.borderBottomWidth) || 0)) : el.offsetHeight || box.height;
-      items.push({ el, pseudo, exempt: Boolean(spared) && el.matches(spared), covered: covered(el, pseudo, width, height), on: radii(s), shape: shapeOf(s), clip: s.clipPath, w: width, h: height, paints: s.backgroundColor !== "rgba(0, 0, 0, 0)" || s.backgroundImage !== "none" || s.boxShadow !== "none" || parseFloat(s.borderTopWidth) > 0 || s.backdropFilter !== "none" || /hidden|clip|auto|scroll/.test(s.overflowX + s.overflowY) });
+      items.push({ el, pseudo, exempt: Boolean(spared) && el.matches(spared), covered: covered(el, pseudo, width, height), sized: !pseudo && (el.style.width !== "" || el.style.inlineSize !== ""), on: radii(s), shape: shapeOf(s), clip: s.clipPath, w: width, h: height, paints: s.backgroundColor !== "rgba(0, 0, 0, 0)" || s.backgroundImage !== "none" || s.boxShadow !== "none" || parseFloat(s.borderTopWidth) > 0 || s.backdropFilter !== "none" || /hidden|clip|auto|scroll/.test(s.overflowX + s.overflowY) });
     }
   }
   const hush = () => {
@@ -138,7 +138,7 @@ export const collect = ({ owner, exempt = [] }) => {
     const name = it.el.tagName.toLowerCase() + (it.el.id ? "#" + it.el.id : "") + [...it.el.classList].map((c) => "." + c).join("") + it.pseudo;
     const key = [name, it.on.join("|"), it.base.join("|"), it.shape, Math.round(it.w), Math.round(it.h), it.clip.length].join("§");
     if (seen.has(key)) { seen.get(key).n++; continue; }
-    const rec = { name, pseudo: it.pseudo, exempt: it.exempt, covered: it.covered, on: it.on, base: it.base, shape: it.shape, baseShape: it.baseShape, clip: it.clip, baseClip: it.baseClip, w: it.w, h: it.h, paints: it.paints, n: 1 };
+    const rec = { name, pseudo: it.pseudo, exempt: it.exempt, covered: it.covered, sized: it.sized, on: it.on, base: it.base, shape: it.shape, baseShape: it.baseShape, clip: it.clip, baseClip: it.baseClip, w: it.w, h: it.h, paints: it.paints, n: 1 };
     seen.set(key, rec);
     out.push(rec);
   }
@@ -181,7 +181,7 @@ export function roleOf(rec, base) {
   const uniform = base.every((b) => b[0].v === base[0][0].v && b[1].v === base[0][1].v && b[0].unit === base[0][0].unit) && base[0][0].v === base[0][1].v;
   const square = Math.abs(rec.w - rec.h) <= 1;
   const capsule = uniform && base[0][0].unit === "px" && base[0][0].v >= CAPSULE_FROM;
-  if (base.every(full) && (base[0][0].unit === "%" || (square && (capsule || rec.w > 4)))) return { name: "round", uniform, role: G.G2_ROUND };
+  if (base.every(full) && (base[0][0].unit === "%" || (square && !rec.sized && (capsule || rec.w > 4)))) return { name: "round", uniform, role: G.G2_ROUND };
   if (capsule) return { name: "pill", uniform, role: G.G2_ROLES.pill };
   return { name: "corner", uniform, role: G.G2_ROLES.pane };
 }

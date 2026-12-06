@@ -23,10 +23,10 @@ const CLIENT = "/assets/js/flows-glass.js", SHEET = "/assets/css/flows-d2.css", 
 const FIELD = O.fieldOf(O.fieldList());
 const DESK = { width: 1440, height: 820 }, PHONE = { width: 390, height: 844 };
 const LOGIN = () => PAGES.loginPage();
-const HOME = () => PAGES.overviewPage({ username: "anilkaya", net: true });
+const HOME = () => PAGES.overviewPage({ username: "anilkaya", net: true, design: true });
 const BOARD = () => PAGES.sidePage({ username: "anilkaya", side: "long" });
 const TICKER = () => PAGES.tickerPage({ username: "anilkaya" });
-const dress = (html, snow = false) => PAGES.snowShell(PAGES.designShell(String(html), true), snow);
+const dress = (html, snow = false) => PAGES.railShell(PAGES.snowShell(PAGES.designShell(String(html), true), snow), "fn_rail=pin");
 
 async function open(browser, html, url, { viewport = DESK, dsf = 1, reduced = false, forced = false, contrast = false, opaque = false, patch = null, wait = true } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: dsf, reducedMotion: reduced ? "reduce" : "no-preference", forcedColors: forced ? "active" : "none" });

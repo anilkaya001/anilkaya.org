@@ -316,6 +316,7 @@ tokens only. A rule's subject is a class, never a list of several: write
 | Phone panel switch | Under 900 px, the page's own grid of panel buttons with the same glass knob. |
 | Stat strip | One slim pane, the label over the figure, no glyph, 48 px; two rows of three on a phone when it holds six figures. |
 | Boards | Rows 40 px tall (46 px in a narrow container) under a flat header row, the Bullish, Bearish and Watch switch in the title row. A 1440x820 board shows 13 names where the current design shows 7. |
+| Float | Everything that opens over the page is one surface: the float glass on `--r-lg`, 12 px from every edge when centred, 8 px when it is a sheet. See "Floats" below. |
 
 Rows that do not fit are hidden by each page's own fitter, never clipped; the
 sheet changes heights and leaves the fitters to count again.
@@ -347,6 +348,99 @@ first tab list and repeats the layout checks there, and fails when a listed
 page has no spec.
 `D2_ONLY='^long@1440'` runs one page and viewport; `D2_ONLY='^planted$'` runs
 the planted wrong builds alone.
+
+### Floats: one glass for everything that opens over the page
+
+A float is anything that opens over the page: every `dialog` element
+whatever its class, the popover, the command palette, the Ask dock and the
+ticker's module sheet. Under the switch they are one surface.
+
+| Part | Rule |
+|---|---|
+| Material | The float slab of "Glass optics": `--mat-thick` under the sheen, the float frost behind it, the float rim, and the float lens where the engine bends a backdrop (`--gl-back-float-22`). |
+| Corner | `--r-lg` on all four corners, in the float role's curve. |
+| Place, centred | 12 px from every edge of the window (`max-width: calc(100vw - 24px)`). The engine's own dialog width left 18 px on five dialog classes and 12 px on the rest. |
+| Place, sheet | A sheet on a phone (the Home sheet, the Ask dock, the event drill, Positioning's drill) floats 8 px from the sides and the bottom and keeps four round corners. On a desktop the Ask dock stands 8 px from the right and 12 px from the bottom, and the page makes room for it. The ticker's module sheet stops 8 px above the phone's tab bar. |
+| Full bleed | The Flow Lab's contract drill under 900 px is the one float that fills the window: square, with no rim. |
+| Scrim | `--scrim` behind a modal dialog, and no blur of its own: the float frosts what is behind it once. |
+| Inside | A module moved into a sheet (a Home tile, a ticker module) lies flat on the float: no pane material, no rim and no radius of its own. |
+| Scrolling | Content that scrolls inside a float scrolls in a box that ends 8 px inside the outline (the float's 6 px bevel and 2 px more), so a row leaves the float before it reaches the rim, where its text would stand on the bevel's bright band. Home's sheet does not scroll its own box: the module inside it scrolls, under the Close button. The command palette's list and the body of the feed pages' Show all dialog (`fd-dlg`) stop 8 px above the outline. The suite reads the distance on every float, holds these three, and prints the kinds whose scrolling box still reaches the outline (three today, by class: `fl-dlg`, `sf-dlg`, `dk-sc-dialog`); they follow with the float's shader rim. |
+
+Five repairs live here because the current design must not move, and each
+is a fault of the current design too:
+
+- the two Flow Lab dialogs open at the main column's full width (the
+  shell's `.flows-main > *` width outranks the dialog's own, and Flow Lab
+  alone does not restate it);
+- the dialogs of the desk, the Events page, the network map and the vol
+  desk have no `margin: auto` under the reset and open in the top left
+  corner, and three of them name a background token that does not exist,
+  so the page shows through their text;
+- the ticker's module sheet ends under the phone's tab bar, so its last
+  38 px cannot be read;
+- the Ask dock's on-page button is 28 px tall on a touch screen, because
+  the sheet states the 44 px before the 28 px;
+- a focused tab of the ticker's sheet lost three sides of its ring to the
+  tab row's own clip.
+
+`tests/flows-design2-render.mjs` holds this in its `floats` block
+(`D2_ONLY=floats`; `D2_FLOATS='^ticker@'` picks pages). At 1440x820 and
+390x844 it shows every dialog a page holds, then opens the Ask dock, the
+freshness popover, the command palette, the first Show all (looking on
+every tab of the page's first tab list until it finds one) and the
+ticker's module sheet by their own controls. Each float must be the float
+glass with something frosted behind it, wear the float rim on four equal
+corners of the registered curve, and stand 8 px inside every edge of the
+window or be a square full-bleed sheet with no rim; one opened by its own
+control must have nothing of the page over any of its four edges; with it
+open the glass census and both curve tiers must still hold; and the text
+inside it must keep 4.5:1 over its own pixels. On Home's sheet, the
+command palette and the feed pages' Show all dialog no scrolling box may
+end less than 8 px from the outline. Thirteen planted wrong floats each
+fail, the Flow Lab dialog at full width, the sheet under the tab bar and
+a Home sheet that scrolls its own box among them.
+
+### 2560 x 1440 is a first-class screen
+
+The owner's direction of 2026-12-06. A larger screen is spent in this order: more of what the page has first,
+larger marks second, margins last. Text does not grow, and a line stays under about 110 characters. The
+breakpoint is a stage of 2000 x 1100 px, so an open Ask dock or a short ultrawide falls back to the grid
+below it.
+
+What the three pages of this pass do with it:
+
+- **Home** takes a seven-row grid. The Neuron keeps the tile its words need and Headlines, a single headline
+  in a strip below that size, becomes a list beside the hero. The boards and the alerts draw up to sixteen
+  rows and the fitter shows the fourteen or so that fit. Leaders stands over Metals, which frees the lower
+  band for Volatility with its Rich and Cheap rows and for Reporting as full tiles.
+- **A name's page** drops its three caps (the 2112 px column, the 720 px chart panel, the 260 px cards). The
+  surface and terrain, a tab below that size, stand beside the price chart: two scenes over the smile and
+  gamma by strike. The six glance cards draw their charts at the card's own width and spare height, where a
+  184 x 66 px picture sat centred in a card twice as wide.
+- **Market**'s charts take the height their module has: the tide, the term structure, the advancers
+  histogram, the insiders bars and the seasonality grid stopped at the height they have on a laptop.
+
+What the other pages show at this size, and what each wastes, from every page rendered at 2560 x 1440:
+
+| Page | At 2560 x 1440 | Still to do |
+|---|---|---|
+| Boards | more than twice the rows, in thirteen columns stretched across the width | two columns of rows, so every cleared name is on the screen |
+| Watchlist | the same table; a short list leaves the pane empty | a pane as tall as its rows |
+| Moves | a larger field and more list rows; dots keep their pixel size | dot scale that follows the field |
+| Rotation | a larger plane with the paths in its middle third | a domain fitted to the drawn weeks |
+| Events | the week grid in a capped column, out of line with the chips above it, ending halfway down | an uncapped stage and day lists fitted by height |
+| Macro | modules stretched to the height with content in their top quarter | the sub-tabs' charts on the overview |
+| Positioning | the same bars, larger | two views side by side |
+| Political | the map and the filings list cut at their laptop counts | both fitted by area and height |
+| Flows 2, Now | nine panes; several lists stop at a fixed count | lists fitted by height |
+| Desk, Strategy, Ledger, Status | panes to the bottom of the screen with content in their upper half | views that are tabs below this size shown side by side |
+
+`tests/flows-wide-render.mjs` holds the three pages of this pass, thirteen screens with Market's tabs: one
+screen with no scroll and nothing cut; modules, each grown by the 8 px gutter, over nine tenths of the content
+area; no list cut by Show all, or showing fewer rows than its header counts, with room for another row; no
+list shorter than at 1440x820; no chart leaving more than 15% of its box empty, whether by a picture narrower
+than its box or by a module empty under it. Four planted wrong builds must fail: a centred 1440 px column,
+lists cut at the laptop row count, a card chart at its old pixel size, and a chart held at its old height.
 
 ### The winter scene
 
@@ -731,7 +825,7 @@ and the outline of the corner are one family of curve.
 | thin | chip rows | 2.4 px | smoke | 0.46 | 11.5 px | 0.86 px |
 | chrome | sidebar, tab bar, top bar | 3.4 px | smoke | 0.58 | 16.3 px | 1.22 px |
 | pane | panes, cards, tiles, strips | 5 px | smoke | 0.72 | 24 px | 1.79 px |
-| float | popovers, the palette, sheets | 7.2 px | smoke | 0.84 | 34.6 px | 2.57 px |
+| float | dialogs, sheets, the popover, the palette, the Ask dock | 7.2 px | smoke | 0.84 | 34.6 px | 2.57 px |
 | knob | the selected item of a switch | 3.2 px | opal | 0.14 | 12 px | 1.14 px |
 | control | top bar controls | 1.3 px | opal | 0.06 | 4.9 px | 0.47 px |
 
@@ -750,9 +844,10 @@ bends more.
   PNG in all). The corner tile is cut on the superellipse, so the bright
   line follows the curve in both curve tiers. A rim needs a curve tier: it
   is set inside the same `@supports` as the curves.
-- **Lenses, where the engine can bend a backdrop.** Four surfaces carry a
-  displacement map built from D: the two knobs, the floats and the phone tab
-  bar's top edge. A map is an SVG filter in the lens file whose image is nine
+- **Lenses, where the engine can bend a backdrop.** Four registered
+  surfaces carry a displacement map built from D: the two knobs, the float
+  (which every dialog, sheet, popover and the Ask dock wears) and the phone
+  tab bar's top edge. A map is an SVG filter in the lens file whose image is nine
   tiles of fixed size (four corners, four edges, a neutral middle), so the
   rounded edge keeps its width whatever the size of the box. The token is
   the slab's frost and then the map, in that order. Only an engine the shell
@@ -781,8 +876,10 @@ the sheet is unset and the shell's own fallbacks stand.
   prove the curve and the rim and say nothing of the blur; a float there
   shows the page sharp through its 0.84 tint, which Safari and Firefox
   themselves do not do.
-- The lens is on four surfaces. Toggles, sliders, sticky bars, dialogs,
-  tooltips and the Ask dock have none.
+- The lens is on the two knobs, the phone tab bar's top edge and every
+  float (dialogs, sheets, the popover, the palette, the Ask dock, the
+  ticker's module sheet). Tooltips, toggles, sliders and the top bar's
+  strip have none.
 - This is a model of a glass slab under stated lights, held to closed forms
   and a ray tracer. It is not a copy of any platform's material, whose
   construction is not published, and it does not claim to match one.
@@ -836,6 +933,134 @@ bends before it frosts.
 `tests/flows-design2-render.mjs` then counts them on every swept page: each
 surface that should own a rim or a lens has the registered one for its
 radius and slab (1,331 rims and 173 lenses read), and none has another's.
+
+## The shader glass: the rim as a fragment shader
+
+The owner's direction of 2026-12-06 moves the optics of the glass from stylesheet images and SVG displacement
+filters to a WebGL2 GLSL ES 3.00 fragment shader, in every engine, with a bevel so thin that nothing is harder
+to read. The stylesheet rim of the slab model above stays as the first paint and as the fallback. The shader is
+written as text in `shared/flows-optics.js` (`RIM_FRAGMENT`) beside the reference arithmetic it is held to, and
+the page role of `assets/js/flows-glass.js` runs it.
+
+### What is modelled
+
+- **The outline** is the registered G2 curve of the surface, and the shader's distance to it is the true
+  Euclidean one: straight edges exactly, and on a corner the foot point of the superellipse by four Newton steps
+  in whichever chart is better conditioned (under 1e-12 px from a brute-force nearest point in the leaf, within
+  0.004 px in the shader as read back). The superellipse's own gauge is not a distance: on a 22 px corner it is
+  off by more than 0.1 px, and the planted build that uses it fails.
+- **The bevel** is a circular meniscus, the owner's profile: at a distance d inside the outline the surface
+  stands `h = T sqrt(1 - (1 - d / W)^2)` above the page, vertical at the outline and flat at W. Inside W the
+  face is flat and the shader writes nothing there: the displacement of the core is exactly zero.
+- **Refraction** is Snell's law, once for each colour channel, with the indices of the catalogue glass N-SF11
+  (n_d 1.78472, V_d 25.68) worked from those two numbers: 1.7762 for red, 1.7913 for green, 1.8174 for blue.
+  A dense flint is chosen because a bevel this narrow shows dispersion only in a glass that has some. On the
+  pane lens the page is displaced by at most 10.7 px, 1.4 px inside the outline, and red and blue part by at
+  most 0.31 px.
+- **Reflection** is the exact unpolarised Fresnel term of the tilted surface, not Schlick's approximation, which
+  is off by more than 0.02 at these angles. The transmitted light is scaled by one less the reflectance and
+  normalised by the flat face's own, so the bevel meets the face without a step.
+- **What the mirror sees.** A reflected ray that points down lands on the page outside the outline and takes its
+  colour from there; one that points up sees the three lights of the ground, as lobes.
+- **Tint** is Beer-Lambert along the bent path, from the surface's own computed fill: a pane that is 60%
+  opaque through its depth is more opaque where the path through the bevel is longer.
+- **The bevel is polished.** Frost is the finish of the flat face (the surface's own backdrop blur); the bevel
+  carries none, which is what lets a hairline behind it stay a hairline.
+- **Four taps a pixel**, on a rotated grid, so the outline's edge and the caustic line are antialiased.
+
+### The lenses
+
+| Role | Bevel W | Depth T | On a 22 px corner | On a 14 px corner | On a 10 px corner |
+|---|---|---|---|---|---|
+| thin | 3 px | 10 px | 3 | 3 | 2.5 |
+| chrome (bars) | 4 px | 12 px | 4 | 3.5 | 2.5 |
+| pane | 4 px | 16 px | 4 | 3.5 | 2.5 |
+| float (sheets, dialogs) | 6 px | 22 px | 5.5 | 3.5 | 2.5 |
+| knob | 3 px | 8 px | 3 | 3 | 2.5 |
+| control | 3 px | 8 px | 3 | 3 | 2.5 |
+
+W is never wider than a quarter of the corner radius (`lensOf`), so a small corner narrows its own bevel. No
+line of text, numeral, mark or control lies within W plus 2 px of its surface's outline; the render suite
+measures it with the same distance on five pages (text by its ink, a rounded control by its own corner), and a
+canvas that fills its surface edge to edge is the surface's own picture and is not counted.
+
+### How it is drawn
+
+- **One context for the page.** The shader draws into one canvas that is never attached to the document.
+- **Each surface carries its own strips.** A surface gets four small 2D canvases (top, bottom, left, right; one
+  tile when the surface is small) inside an open shadow root, behind its content, so the glass moves with its
+  surface and cannot swim against it. Only the band is drawn: at 2560x1440 Home's nineteen surfaces hold 2.1 MiB
+  of strip, against 14 MiB for a canvas the size of the window.
+- **One draw and one readback a flush.** Every strip that changed is packed into one atlas 2048 px wide, drawn,
+  read back once and copied to its strip.
+- **Nothing at rest.** A strip is redrawn only when its surface's box, lens, fill or what lies behind it
+  changes (a resize, a scroll under the fixed ground, a font arriving). No frame loop exists.
+- **Handover.** The root is marked `data-glass="gl"` only after the first full flush, and one generated rule
+  then takes the stylesheet rim off each surface the shader has drawn (`[data-gl]`). Until then, and on any
+  failure, the page is the stylesheet material, pixel for pixel.
+
+### The probe and the ways back
+
+Before the root is marked, the shader renders a bar texture through a known lens and the page reads numbers
+back: the distance at a corner (within 0.25 px), the displacement of each channel at four depths (within
+0.5 px), and the reflected light. The expected numbers travel in the generated sheet (`--gl-lens`). A device
+that answers wrong keeps the stylesheet rim. So do: no WebGL2, a shader that does not compile or link, a
+software rasteriser (refused by `failIfMajorPerformanceCaveat` and by the renderer's name), and a context lost
+in mid-session, which hands every surface back and proves itself again when it is restored. A reader who asks
+for less transparency, more contrast or forced colours never has a context asked for.
+
+### Which surfaces, this pass
+
+The shader draws the rim of every surface that lies on the ground: the sidebar, every pane and card, and the
+smaller panes (the KPI cells, the hero strips, the glance cards). Still on the stylesheet rim: everything that
+opens over the page (floats keep their backdrop frost and take a shader rim next), controls and knobs, the top
+bar's lower edge, and Home's hero, whose glass is drawn on a pseudo-element.
+
+### What is not modelled, and what is not claimed
+
+- The rim refracts the ground: the light field, the garland and the yard. The garland is refracted in its
+  steady frame; a bulb's twinkle is not followed into the rim. The stars are not in it.
+- The first paint is the stylesheet rim of the slab model above (a crown glass, a bevel as wide as the slab), so
+  the edge changes once, at the handover, to the thinner and denser lens.
+- The shader is compiled on the main thread and its readback is synchronous. On the software rasteriser used
+  for the proofs the first frame takes about two seconds, nearly all of it the compile; on a graphics processor
+  it has not been timed.
+- Chromium ran every proof. A WebKit build (26.5) ran the same shader and its numbers matched the leaf.
+  Firefox's headless build here offers no WebGL2, so there the shader did not run and only its way back was
+  exercised. Safari on Apple hardware has not been run: look at the edge of a pane over a lamp of the ground,
+  and at a pane's corner against the garland.
+- Where the owner's showcase and this differ: the showcase measures distance by the superellipse's gauge, uses
+  Schlick's term, an index of 1.52 moved by a fixed 0.055 for red and blue, a 52 px bevel with frost in it, and a
+  frame loop. Here the distance is Euclidean, the Fresnel term exact, the indices a catalogue glass's, the bevel
+  3 to 6 px and polished, and a strip is drawn once.
+
+### Cost
+
+| Where | Surfaces | Strips | Strip memory | Window-sized canvas would be | Draws to first frame | Readbacks |
+|---|---|---|---|---|---|---|
+| Home, 2560x1440, scale 1 | 19 | 76 | 2.1 MiB | 14.1 MiB | 105 | 6 |
+| Home, 2560x1440, scale 2 | 19 | 76 | 7.8 MiB | 56.3 MiB | 161 | 6 |
+| Home, 390x844, scale 3 | 6 | 24 | 1.5 MiB | 11.3 MiB | 33 | 6 |
+
+The drawing buffer is the atlas (2048 px wide, as tall as a flush needs: 4.5 MiB, 12.5 MiB and 4.0 MiB above)
+and is given back two seconds after the last flush, so at rest the shader holds the strips and nothing else.
+The client grew by 26.8 KB (8.8 KB gzip) and the generated sheet by 1.3 KB.
+
+### Proof
+
+`tests/flows-optics.mjs` holds the leaf: the indices against the glass's Sellmeier coefficients, the ray
+against the slab model's own functions, reflectance plus transmittance equal to one, the foot point against a
+brute-force nearest point on six corners, the strips and the atlas, the field as uniforms, the probe's
+expectations, and the generated tokens. `tests/flows-rim-render.mjs` runs the page in Chromium with a software
+GL the page is told to accept and reads the shader back through a test hook: distance, displacement per
+channel, reflectance, dispersion and the ground held to the leaf; every rim pixel on the live ground and on a
+hairline grid within two and three code values of the leaf's reference renderer; the core unchanged to the
+pixel; one context; the attribute after the first frame; nothing drawn at rest; strips locked through scroll,
+resize and reopening; nothing under the bevel; the four ways back pixel for pixel the stylesheet material; the
+three reader preferences; and twelve planted wrong builds, each of which must fail: the gauge as the distance,
+Schlick, one index for three channels, a displaced core, a 12 px bevel, the SVG lens left as the engine, the
+probe skipped, the attribute before the first frame, a second context, a frame at rest, canvases that swim on
+scroll, and content under the bevel.
 
 ## The ground: a light field in linear light
 
@@ -1148,6 +1373,82 @@ where the card ends.
 `tests/flows-design2-render.mjs` waits for the drawn ground on every swept
 page before it measures contrast, so every page's text is held to 4.5:1
 over the field and its stars.
+
+## Home under the switch: the bento, and the rail at rest
+
+The owner's direction of 2026-12-06: Home takes the placement of his picture, not its look. The glass, the
+curves, the ground and the type scale stay as the sections above define them.
+
+### The placement
+
+The picture is 1672 x 941. Its stage runs from x 13 to 1660 and from y 105 to 910, in three rows of 381, 225
+and 173 px with 12 to 13 px between them. Each row has column lines of its own:
+
+| Row | Tiles, left to right | Widths in the picture (px) |
+|---|---|---|
+| A | the tide over three reading tiles; the Neuron over Headlines; the flow network | 580, 376, 667 |
+| B | Bullish, Bearish, Leaders | 493, 524, 607 |
+| C | Sectors, Metals, Volatility, What changed, Reporting, Nearly in | 494, 220, 217, 235, 227, 199 |
+
+In row A the tide is 301 px over reading tiles of 70 px, and the Neuron is 118 px over Headlines of 252 px.
+
+One CSS grid carries all of it. Its columns are the union of the three rows' lines: nine `fr` tracks taken
+from the picture's pixels (493, 75, 132, 216, 4, 48, 158, 226, 199) with a gutter track between each pair,
+and its rows are 117.7, 169.7, 69.6, 225 and 173 `fr` with a gutter between each pair. Every gutter is one
+length, `--g`, 0.7286% of the stage's width held between 8 and 20 px, so gutters scale with the frame. A tile
+is placed by line numbers, never by a named area, because no rectangle of named cells can describe three
+rows that do not share their lines. The stage box is set in viewport units (0.78vw to 99.28vw, 11.16vh to
+96.7vh), so a 16:9 window of any size puts every tile on the picture's fractions; the top bar keeps its 56 px
+and the band between it and the stage takes what is left.
+
+The placement holds at the xl and l fits. The m fit keeps a twelve-column area map in the same order (the
+reading tiles under the tide, Headlines under the Neuron); the s fit keeps the pager, with the picture's first
+column and the Neuron over Headlines as its first page.
+
+### What a tile carries
+
+A tile shows what the picture's tile shows and no more; what would otherwise be unreachable sits behind the
+tile's chevron or its disclosure button, which is drawn when the pointer or focus is in the tile.
+
+- The tide tile: the net figure, the lean chip, the cap-weighted line, three rows (Net calls, Net puts,
+  0DTE), and the chart. A Session and Daily switch chooses the chart: Daily is the day's net tide as signed
+  bars under the index's close on one date axis, with one line of how often they had the same sign, printed
+  as the route gives it with its count and interval. The tile opens on Daily only when the daily ledger
+  answers; a ledger that is not written, holds one day, or is not the contract is said in words.
+- Three reading tiles, Flow bias, Breadth and Put/Call, replace the chip row. Each is a button that opens the
+  reading's disclosure. A reading that is absent is a dash with its reason in the title.
+- Headlines: each row has a 44 px thumbnail, the headline on two lines, the source and the names it carries,
+  and its age. The thumbnail is the mark of the first screened name in the row; a row that names none gets a
+  drawn glyph on a tinted tile, by the tier of its source (newsroom, release wire, notice). A thumbnail is
+  never a photograph.
+- The Alerts tile and the hero's chip row are not on this page.
+
+### The rail
+
+On every Flows page under the switch the rail is hidden at rest and the page has the whole width. The top
+bar's first control is drawn as the brand mark. A press opens the rail as a drawer at any width: focus goes
+into it, the page behind is inert, Escape closes it and returns focus to the mark. On a fine pointer from
+1025 px, resting on the mark or on the left edge of the window shows the rail without taking the page, and it
+leaves when the pointer does. A pin in the rail's head keeps it open: the first-party cookie `fn_rail=pin`
+(Path `/flows`, one year) is served as `data-rail="pin"` on the body, so a pinned rail is in the first paint,
+and pinned is the layout the pages had before. A phone has no pin.
+
+### Proof
+
+`tests/flows-home-bento-render.mjs` measures every tile's box in a browser at 1672 x 941, 1920 x 1080 and
+2560 x 1440 and holds each edge within 1% of the frame of the picture's own pixels, with four planted wrong
+builds (two tiles swapped, a wrong column track, the rows of another grid, a tile left on the page). It also
+holds the three smaller fits, the reading tiles against the market payload, the thumbnails by kind, the daily
+view against its contract, and the rail at rest, opened, closed, shown by the pointer, pinned, served pinned
+and on a phone.
+
+### What is not done
+
+Home's design rules sit in the shared design sheet, so every page under the switch downloads them; a
+Home-only sheet needs the curve build to read a second design sheet. At 1440 x 820 the network tile is 574 px
+wide, under the 640 px the scene and the four-column map need, so it shows the single-layer map. Names and
+logos on the other tiles and pages, and the Financials module on a name's page, are the next steps of the
+same direction.
 
 ## Forced colors
 
