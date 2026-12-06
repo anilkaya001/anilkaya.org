@@ -836,7 +836,7 @@
 .flows-body[data-design="2"] :is(.pill a, .pill__ind) { border-radius: 8px; }
 .flows-body[data-design="2"] .tl-qty { border-radius: 8px; }
 .flows-body[data-design="2"] .fe-next, .flows-body[data-design="2"] .pos-hf, .flows-body[data-design="2"] .pos-late, .flows-body[data-design="2"] .pl-side, .flows-body[data-design="2"] .cc-nw-sent, .flows-body[data-design="2"] .fm-chip, .flows-body[data-design="2"] .orc-badge-v, .flows-body[data-design="2"] .orc-chip, .flows-body[data-design="2"] .orc-moved, .flows-body[data-design="2"] .vd-pill, .flows-body[data-design="2"] .ffx-mark-n { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 18px; padding-block: 0; }
-.flows-body[data-design="2"] .vd-chip, .flows-body[data-design="2"] .ftxc-v { align-items: center; box-sizing: border-box; height: 22px; padding-block: 0; }
+.flows-body[data-design="2"] .vd-chip { align-items: center; box-sizing: border-box; height: 22px; padding-block: 0; }
 
 @media (forced-colors: active) {
   .flows-body[data-design="2"] .ui-card, .flows-body[data-design="2"] .fv2-destination { border: 1px solid CanvasText; }

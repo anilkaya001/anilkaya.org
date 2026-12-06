@@ -710,6 +710,43 @@ for (const [title, transforms, expected] of planted) {
   const stubbed = { dx: { v: 1, status: "partial", parts: Object.fromEntries(X.GROUPS.dx.map((id) => [id, { at: NOW - 6 * DAY, rv: 1, shed: 1 }])) } };
   await runExtras({ uw: wz.uw, names: ["SYX101"], sessionDate: TODAY, now: NOW, cap: 1000, only: X.GROUPS.dx, readPrior: async () => ({ payload: stubbed }) });
   eq(wz.calls.filter((c) => c.key === "financials").length, 0, "the leg makes no financials call for a part the card shed within its maximum age");
+  {
+    const stubAt = (age) => ({ at: NOW - age, rv: 1, shed: 1 });
+    const livePart = { at: NOW - 1 * DAY, rv: 1, x: { ok: true } };
+    const dxCalls = (w) => w.calls.filter((c) => c.key === "financials").length;
+    const legWith = async (leg, payload, extra = {}) => {
+      const w = vendorWorld();
+      await leg({ uw: w.uw, names: ["SYX101"], sessionDate: TODAY, now: NOW, cap: 1000, only: X.GROUPS.dx, readPrior: async () => ({ payload }), ...extra });
+      return dxCalls(w);
+    };
+    const sized = (bytes) => ({ bytes, dx: stubbed.dx });
+    eq(CARD_X_SOFT_BYTES, 76 * 1024, "the soft line is 76 KiB: the largest stored row was 61,380 bytes on 2026-12-04 and a whole dx section is about 10 KB, so the largest names keep theirs with 24 KiB left under the 100 KiB budget");
+    eq(X.STUB_RETRY_ROOM_BYTES, 12 * 1024, "the room a row needs before its shed parts are read again is stated: 12 KiB, a whole dx section with margin");
+    eq(X.urgency(stubAt(1 * DAY), "financials", NOW, null, true), Infinity, "A SHED PART IS READ AGAIN ONCE ITS ROW HAS ROOM: a fresh stub with room is as due as a missing part");
+    eq(X.urgency(stubAt(6 * DAY), "financials", NOW, null, true), Infinity, "and so is a stale one");
+    eq(X.urgency(stubAt(1 * DAY), "financials", NOW, null, false), -1, "with no room a fresh stub waits");
+    eq(X.urgency(stubAt(6 * DAY), "financials", NOW, null, false), -1, "and a stale one waits for its maximum age, as before");
+    eq(X.urgency(stubAt(6 * DAY), "financials", NOW), -1, "the planner's old call, with no word on room, is unchanged");
+    eq(X.urgency(livePart, "financials", NOW, null, true), -1, "room never makes a live, fresh part due: only a stub is retried");
+    eq(X.urgency(stubAt(1 * DAY), "financials", NOW, null, 1), -1, "and room is the boolean true, never a truthy number");
+    const twoNames = new Map([["SYX101", { dx: { parts: { financials: stubAt(6 * DAY) } } }], ["SYX102", { dx: { parts: { financials: stubAt(6 * DAY) } } }]]);
+    same(X.planSlow({ names: ["SYX101", "SYX102"], priors: twoNames, now: NOW, ids: ["financials"], roomOf: (t) => t === "SYX102" }).picked.map((q) => q.t + ":" + q.id), ["SYX102:financials"],
+      "the planner reads the stub of the name whose row has room and leaves the other");
+    eq(await legWith(runExtras, sized(CARD_X_SOFT_BYTES - X.STUB_RETRY_ROOM_BYTES)), 1,
+      "THE LEG READS A SHED PART AGAIN WHEN THE STORED ROW IS 12 KiB UNDER THE LINE: the names that lost their financials to the old line get them back at the next run");
+    eq(await legWith(runExtras, sized(CARD_X_SOFT_BYTES - X.STUB_RETRY_ROOM_BYTES + 1)), 0, "one byte less room and it is not read: the card would only shed it again");
+    eq(await legWith(runExtras, sized(null)), 0, "a prior that states no size has no known room, so nothing is retried");
+    eq(await legWith(runExtras, sized(61380)), 1, "the largest row stored on 2026-12-04 (61,380 bytes) has room under the new line");
+    eq(await legWith(runExtras, sized(61380), { softBytes: 60 * 1024 }), 0, "and had none under the old 60 KiB line, which is why the line moved");
+    const deaf = await loadMutated("shared/flows-vendor-extras.js", [["  if (room === true && (s === \"fresh\" || s === \"stale\") && part.shed === 1) return Infinity;\n", ""]], { salt: checks + 23 });
+    ok(!deaf.planSlow({ names: ["SYX101"], priors: twoNames, now: NOW, ids: ["financials"], roomOf: () => true }).picked.length, "PLANTED WRONG BUILD, a planner that ignores the room: the stub is never read again, which the real one does");
+    const greedy = await loadMutated("shared/flows-vendor-extras.js", [["(s === \"fresh\" || s === \"stale\") && part.shed === 1) return Infinity;", "(s === \"fresh\" || s === \"stale\")) return Infinity;"]], { salt: checks + 24 });
+    eq(greedy.urgency(livePart, "financials", NOW, null, true), Infinity, "PLANTED WRONG BUILD, room that re-reads live parts: a fresh live part comes back due, which the real one never is");
+    const eager = await loadMutated("scripts/flows-legs/extras.mjs", [["softBytes - p.bytes >= STUB_RETRY_ROOM_BYTES", "softBytes - p.bytes >= 0"]], { salt: checks + 25 });
+    eq(await legWith(eager.runExtras, sized(CARD_X_SOFT_BYTES - X.STUB_RETRY_ROOM_BYTES + 1)), 1, "PLANTED WRONG BUILD, a leg that retries on any room at all: it reads a part the card would shed again, which the real one does not");
+    const blind = await loadMutated("scripts/flows-legs/extras.mjs", [["p.bytes !== null && p.bytes !== undefined && ", ""]], { salt: checks + 26 });
+    eq(await legWith(blind.runExtras, sized(null)), 1, "PLANTED WRONG BUILD, a leg that reads an unsized prior as an empty row: it retries, which the real one does not");
+  }
   const noSoft = await loadMutated("scripts/flows-legs/card-x.mjs", [["while (overSoft(payload)) {", "while (false) {"]], { salt: checks + 20 });
   ok(noSoft.cardXPayload("SYX101", big, stamp).bytes > CARD_X_SOFT_BYTES, "PLANTED WRONG BUILD, a card-x that ignores the soft ceiling: it stays over it, which the real one does not");
   const reversed = await loadMutated("shared/flows-vendor-extras.js", [["  }\n  for (const id of SHED_ORDER) {", "  }\n  for (const id of [...SHED_ORDER].reverse()) {"]], { salt: checks + 21 });

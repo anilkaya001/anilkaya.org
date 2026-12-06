@@ -253,15 +253,21 @@ and leaves the nightly as it was.
 
 Three limits keep the extras from costing the rest of the night.
 
-A card-x is held to 60 KiB so the card beside it keeps room. When the extras would
-carry it past that, parts are turned into stubs in the order `SHED_ORDER` declares
-(the dossier sources first, since the Worker can fetch them for a member who opens
-the name, then the four operations only the nightly reads), one at a time and only
-until the card fits, counted in bytes. A stub keeps its read time and is not read
-again before the part's maximum age, because the card would only shed it again; the
-dossier prints it as withheld with the reason `shed`, the card's size limit. A card
-that has shrunk by then gets the part back at the next read. The cost is one wasted
-call per shed part per maximum age on the heaviest names.
+A card-x is held to 76 KiB so the other areas that write into it keep 24 KiB under
+the 100 KiB budget. The line was 60 KiB until 2026-12-06: on the rows stored on
+2026-12-04, 54 of 928 had lost parts to it (the largest row was 61,380 bytes and a
+whole `dx` section is about 10 KB), and those were the largest names, whose
+financials the ticker page is to draw. When the extras would carry a row past the
+line, parts are turned into stubs in the order `SHED_ORDER` declares (the dossier
+sources first, since the Worker can fetch them for a member who opens the name, then
+the four operations only the nightly reads), one at a time and only until the card
+fits, counted in bytes. A stub keeps its read time and is not read again before the
+part's maximum age, because the card would only shed it again, with one exception: a
+row that is `STUB_RETRY_ROOM_BYTES` (12 KiB) or more under the line has room for the
+whole section, so its stubs are read at the next run. That is how a row gets its parts
+back after it shrinks or after the line moves. The dossier prints a stub as withheld
+with the reason `shed`, the card's size limit. The cost is one wasted call per shed
+part per maximum age on a name whose row stays at the line.
 
 The shape verdict of each part (`shapeHealth`) is kept in `meta.extras` with the
 count of clean nights behind it (`extrasStanding`: fifty or more reads and a failure

@@ -3119,7 +3119,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
         const row = bump("card-x");
         const bytes = fs.statSync(full).size;
         row.n++; row.cardXMax = Math.max(row.cardXMax, bytes);
-        ok(bytes < 60 * KIB, `${name} is ${(bytes / KIB).toFixed(1)}KB, under the 60KiB a card-x holds so the card beside it keeps room`);
+        ok(bytes < 76 * KIB, `${name} is ${(bytes / KIB).toFixed(1)}KB, under the 76KiB a card-x holds so the other areas keep 24KiB under its 100KiB budget`);
         continue;
       }
       if (!/^w-card-/.test(name)) continue;

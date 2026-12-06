@@ -497,24 +497,28 @@ export function fnv32(text) {
   return h >>> 0;
 }
 
-export function urgency(part, id, now, refreshS = null) {
+export const STUB_RETRY_ROOM_BYTES = 12 * 1024;
+
+export function urgency(part, id, now, refreshS = null, room = false) {
   const s = partState(part, id, now, refreshS);
+  if (room === true && (s === "fresh" || s === "stale") && part.shed === 1) return Infinity;
   if (s === "fresh") return -1;
   if (s === "stale" && part.shed === 1) return -1;
   if (s !== "stale") return Infinity;
   return ((now - part.at) / 1000) / PARTS[id].maxS;
 }
 
-export function planSlow({ names, priors, now, cap = SLOW_CAP, ids = SLOW_IDS, scopeOf = null, refreshOf = null }) {
+export function planSlow({ names, priors, now, cap = SLOW_CAP, ids = SLOW_IDS, scopeOf = null, refreshOf = null, roomOf = null }) {
   const due = [];
   let fresh = 0;
   for (const t of names) {
     const sections = priors && priors.get ? priors.get(t) : null;
+    const room = roomOf ? roomOf(t) === true : false;
     for (const id of ids) {
       if (scopeOf && !scopeOf(id, t)) continue;
       const group = PARTS[id].group;
       const part = sections && isObj(sections[group]) && isObj(sections[group].parts) ? sections[group].parts[id] : null;
-      const u = urgency(part, id, now, refreshOf ? refreshOf(id, t) : null);
+      const u = urgency(part, id, now, refreshOf ? refreshOf(id, t) : null, room);
       if (u < 0) { fresh++; continue; }
       due.push({ t, id, u, h: fnv32(t + "|" + id) });
     }
