@@ -1650,7 +1650,9 @@ try {
       document.querySelectorAll("#ccEvents .ui-row"), (r) => r.textContent.trim()));
     ok(/^ORCL/.test(evRows[0]) && /\+88$/.test(evRows[0]),
        `the visible calendar row names the ticker and ends on its score (${evRows[0]})`);
-    ok(/gated$/.test(evRows[1]), `and a gated one ends on the word, not a zero (${evRows[1]})`);
+    ok(/past$/.test(evRows[1]), `and a gated one whose report date is behind today ends on that word, not a zero (${evRows[1]})`);
+    const evTag = await page.evaluate(() => { const g = document.querySelectorAll("#ccEvents .ui-row")[1].querySelector(".hm-tag"); return g ? g.getAttribute("title") : null; });
+    ok(/before today/.test(evTag || "") && /forbidden from holding an opinion/.test(evTag || ""), `and its title still says the board was gated (${evTag})`);
 
     const evBadge = await page.evaluate(() => {
       const el = document.querySelector('[data-rail-count="events"]');
