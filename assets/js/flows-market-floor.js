@@ -256,12 +256,30 @@
     f.params = { cx, cy, scale, yaw, pitch, dist };
     return f;
   }
-  function fitCam(view, w, hh, pts, m) {
+  function fitBox(view, w, hh, pts, m) {
     const unit = camera({ cx: 0, cy: 0, scale: 1, yaw: view.yaw, pitch: view.pitch, dist: view.dist });
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const p of pts) { const q = unit(p[0], p[1], p[2]); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
-    const scale = Math.min((w - m.l - m.r) / Math.max(x1 - x0, 1e-6), (hh - m.t - m.b) / Math.max(y1 - y0, 1e-6));
-    return camera({ cx: m.l + (w - m.l - m.r) / 2 - ((x0 + x1) / 2) * scale, cy: m.t + (hh - m.t - m.b) / 2 - ((y0 + y1) / 2) * scale, scale, yaw: view.yaw, pitch: view.pitch, dist: view.dist });
+    return { x0, x1, y0, y1, sw: (w - m.l - m.r) / Math.max(x1 - x0, 1e-6), sh: (hh - m.t - m.b) / Math.max(y1 - y0, 1e-6) };
+  }
+  function fitCam(view, w, hh, pts, m) {
+    const b = fitBox(view, w, hh, pts, m);
+    const scale = Math.min(b.sw, b.sh);
+    return camera({ cx: m.l + (w - m.l - m.r) / 2 - ((b.x0 + b.x1) / 2) * scale, cy: m.t + (hh - m.t - m.b) / 2 - ((b.y0 + b.y1) / 2) * scale, scale, yaw: view.yaw, pitch: view.pitch, dist: view.dist });
+  }
+  const STRETCH_MAX = 1.9, HEAD_ROOM = 0.35;
+  function stretchOf(base, lines, pz, xr, hmax, w, hh, m) {
+    const slack = (k) => {
+      const zk = (lines * pz * k) / 2;
+      const b = fitBox({ yaw: base.yaw, pitch: base.pitch, dist: base.dist * k }, w, hh,
+        [[-xr - 0.3, 0, -zk], [xr + 0.3, 0, -zk], [xr + 0.3, 0, zk], [-xr - 0.3, 0, zk], [-xr, hmax * HEAD_ROOM, zk], [xr, hmax * HEAD_ROOM, zk]], m);
+      return b.sh / b.sw;
+    };
+    if (!(slack(1) > 1)) return 1;
+    if (slack(STRETCH_MAX) >= 1) return STRETCH_MAX;
+    let lo = 1, hi = STRETCH_MAX;
+    for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (slack(mid) >= 1) lo = mid; else hi = mid; }
+    return lo;
   }
   const fogOf = (z, near, far, floor) => clamp(1 - ((z - near) / Math.max(far - near, 1e-6)) * (1 - floor), floor, 1);
   const DEFAULT_VIEW = { desk: { yaw: 6 * DEG, pitch: 43 * DEG, dist: 7.5 }, phone: { yaw: 5 * DEG, pitch: 50 * DEG, dist: 11 } };
@@ -270,22 +288,26 @@
     const phone = Boolean(o.phone);
     const rows = M.groups;
     if (!rows.length) return null;
-    const cap = phone ? PHONE_COLS : 99, pz = phone ? PITCH_Z_PHONE : PITCH_Z;
+    const cap = phone ? PHONE_COLS : 99, pz0 = phone ? PITCH_Z_PHONE : PITCH_Z;
     const lines = [];
     rows.forEach((g) => { for (let i = 0; i < g.tiles.length; i += cap) lines.push({ g, tiles: g.tiles.slice(i, i + cap), first: i === 0, ri: lines.length }); });
     const cols = Math.max(...lines.map((l) => l.tiles.length));
-    const xr = (cols * PITCH_X) / 2, zr = (lines.length * pz) / 2;
+    const xr = (cols * PITCH_X) / 2;
     const base = phone ? DEFAULT_VIEW.phone : DEFAULT_VIEW.desk;
-    const view = { yaw: isNum(o.yaw) ? o.yaw : base.yaw, pitch: isNum(o.pitch) ? o.pitch : base.pitch, dist: base.dist };
     const hmax = phone ? HMAX_PHONE : HMAX;
+    const margin = phone ? { l: 6, r: 6, t: 10, b: 30 } : { l: 128, r: 12, t: 30, b: 40 };
+    const stretch = o.stretch === false ? 1 : stretchOf(base, lines.length, pz0, xr, hmax, W, H, margin);
+    const pz = pz0 * stretch, zr = (lines.length * pz) / 2;
+    const view = { yaw: isNum(o.yaw) ? o.yaw : base.yaw, pitch: isNum(o.pitch) ? o.pitch : base.pitch, dist: base.dist * stretch };
     const vals = M.tiles.map((t) => valueOf(t, measure)).filter(isNum).map(Math.abs);
     const vMax = vals.length ? Math.max(...vals) : 0;
     const shares = M.tiles.map((t) => t.share).filter(isNum);
     const sMax = shares.length ? Math.max(...shares) : 0;
     const lineZ = (ri) => zr - pz * (ri + 0.5);
     const floorPts = [[-xr - 0.3, 0, -zr], [xr + 0.3, 0, -zr], [xr + 0.3, 0, zr], [-xr - 0.3, 0, zr]];
-    const tops = [[-xr, hmax, zr], [xr, hmax, zr]];
-    const cam = fitCam(view, W, H, floorPts.concat(tops), phone ? { l: 6, r: 6, t: 10, b: 30 } : { l: 128, r: 12, t: 30, b: 40 });
+    const rise = (t) => { const v = valueOf(t, measure); return isNum(v) && vMax > 0 ? (Math.abs(v) / vMax) * hmax : 0; };
+    const tops = lines.flatMap((ln) => { const top = Math.max(hmax * HEAD_ROOM, ...ln.tiles.map(rise)); return [[-xr, top, lineZ(ln.ri)], [xr, top, lineZ(ln.ri)]]; });
+    const cam = fitCam(view, W, H, floorPts.concat(tops), margin);
     const zs = floorPts.map((p) => cam(p[0], p[1], p[2]).z);
     const near = Math.min(...zs), far = Math.max(...zs);
     const tiles = [];
@@ -309,7 +331,7 @@
     }
     const order = tiles.slice().sort((a, b) => b.pz - a.pz);
     const heads = lines.filter((l) => l.first).map((l) => ({ id: l.g.id, ri: l.ri, p: cam(-xr, 0, lineZ(l.ri) + (phone ? PED / 2 + 0.12 : 0)) }));
-    return { W, H, phone, cam: cam.params, view, xr, zr, hmax, vMax, sMax, near, far, tiles, order, heads, lines: lines.length, measure, floor: floorPts.map((p) => cam(p[0], p[1], p[2])), rowQuads: lines.map((l) => [[-xr - 0.2, 0, lineZ(l.ri) + pz / 2 - 0.06], [xr + 0.2, 0, lineZ(l.ri) + pz / 2 - 0.06], [xr + 0.2, 0, lineZ(l.ri) - pz / 2 + 0.06], [-xr - 0.2, 0, lineZ(l.ri) - pz / 2 + 0.06]]) };
+    return { W, H, phone, cam: cam.params, view, xr, zr, hmax, vMax, sMax, near, far, stretch, margin, tiles, order, heads, lines: lines.length, measure, floor: floorPts.map((p) => cam(p[0], p[1], p[2])), rowQuads: lines.map((l) => [[-xr - 0.2, 0, lineZ(l.ri) + pz / 2 - 0.06], [xr + 0.2, 0, lineZ(l.ri) + pz / 2 - 0.06], [xr + 0.2, 0, lineZ(l.ri) - pz / 2 + 0.06], [-xr - 0.2, 0, lineZ(l.ri) - pz / 2 + 0.06]]) };
   }
 
   const mk = (w, hh) => { const cv = document.createElement("canvas"); cv.width = w; cv.height = hh; return cv; };
