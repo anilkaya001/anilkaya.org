@@ -1517,7 +1517,7 @@ single-array `suites.json` as the control that does conflict).
 
 The registry is the single list of what the suites are and what they read:
 `files` are the files the suite's script runs (flags skipped), `timing` marks the
-nine suites with an in-process CPU or wall-clock gate (the tag the flake policy
+suites with an in-process CPU or wall-clock gate (the tag the flake policy
 keys on), and `covers` are globs of the repository files the suite reads that
 its import closure does not reach (pages, assets, schema, fixtures), which the
 planned affected-suite selection joins to the closure. A helper is any other
