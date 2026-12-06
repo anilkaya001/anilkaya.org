@@ -1,7 +1,7 @@
 import { normCdf, normPdf, black76, black76ImpliedVol, impliedVolB76 } from "./flows-quant-bs.js";
 import { eventTerms } from "./flows-event-variance.js";
 
-export const RAW_SVI_METHODS = Object.freeze(["svi", "svi-repaired", "essvi", "essvi-interp"]);
+export const RAW_SVI_METHODS = Object.freeze(["svi", "svi-repaired", "essvi", "essvi-interp", "svi-af"]);
 export const isRawSvi = (method) => RAW_SVI_METHODS.includes(method);
 
 export const SMILE_LINES = Object.freeze({

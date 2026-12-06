@@ -1,4 +1,4 @@
-import { atmTotalVariance, fitStats, pava, pointsToArrays, quoteSpacing, sviButterflyCheck, sviWingCheck } from "./flows-quant-smile.js";
+import { atmTotalVariance, calendarCheck, fitStats, fitSviRepaired, pava, pointsToArrays, quoteSpacing, sliceChecks, SMILE_LINES, sviButterflyCheck, sviWingCheck } from "./flows-quant-smile.js";
 
 export const ESSVI_LINES = Object.freeze({
   RHO_MAX: 0.999,
@@ -7,6 +7,8 @@ export const ESSVI_LINES = Object.freeze({
   DENSITY_GRID: 240,
   DENSITY_SPAN: 14,
   MIN_QUOTES: 3,
+  PSI_SCAN: 48,
+  ATM_TOL: 1e-3,
   RHO_GRID: 41,
   BRENT_TOL: 1e-10,
   BRENT_IT: 100,
@@ -167,6 +169,28 @@ export function interpolateSlice(a, b, theta) {
   return { theta, rho: psi > 0 ? Math.max(-ESSVI_LINES.RHO_MAX, Math.min(ESSVI_LINES.RHO_MAX, rp / psi)) : 0, psi };
 }
 
+const BETWEEN_K = Object.freeze([-2, -1.4, -1, -0.7, -0.45, -0.25, -0.1, 0, 0.1, 0.25, 0.45, 0.7, 1, 1.4, 2]);
+
+export function betweenSlices(a, b, theta) {
+  const target = interpolateSlice(a, b, theta);
+  const fits = (q) => q.psi > 0 && q.psi <= psiMax(q.theta, q.rho) && calendarOk(a, q) && calendarOk(q, b);
+  if (fits(target)) return target;
+  const scale = Math.sqrt(target.theta);
+  const dist = (q) => { let d = 0; for (const z of BETWEEN_K) { const k = z * scale, e = essviW(q, k) - essviW(target, k); d += e * e; } return d; };
+  let best = null;
+  for (let i = 0; i <= ESSVI_LINES.RHO_GRID - 1; i++) {
+    const rho = -ESSVI_LINES.RHO_MAX + 2 * ESSVI_LINES.RHO_MAX * i / (ESSVI_LINES.RHO_GRID - 1);
+    const top = psiMax(theta, rho);
+    for (let j = 1; j <= ESSVI_LINES.PSI_SCAN; j++) {
+      const q = { theta, rho, psi: top * j / ESSVI_LINES.PSI_SCAN };
+      const d = dist(q);
+      if (best && d >= best.d) continue;
+      if (fits(q)) best = { q, d };
+    }
+  }
+  return best ? best.q : null;
+}
+
 export function shortEnd(first, theta) {
   return { theta, rho: first.rho, psi: first.psi * Math.min(1, theta / first.theta) };
 }
@@ -222,6 +246,19 @@ export function calibrateSurface(list) {
   }
   if (!usable.length) return null;
   const thetas = pava(usable.map((u) => u.atm), usable.map((u) => u.x.points.length));
+  const band = (u) => {
+    let p = u.x.points[0];
+    for (const q of u.x.points) if (Math.abs(q.k) < Math.abs(p.k)) p = q;
+    const lo = fin(p.ivBid) && p.ivBid > 0 ? p.ivBid * p.ivBid * u.x.T : u.atm * (1 - ESSVI_LINES.ATM_TOL);
+    const hi = fin(p.ivAsk) && p.ivAsk > 0 ? p.ivAsk * p.ivAsk * u.x.T : u.atm * (1 + ESSVI_LINES.ATM_TOL);
+    return [Math.min(lo, u.atm), Math.max(hi, u.atm)];
+  };
+  const bands = usable.map(band), inversions = [];
+  for (let j = 1; j < usable.length; j++) {
+    let worst = null;
+    for (let i = 0; i < j; i++) { const gap = bands[j][1] - bands[i][0]; if (gap < 0 && (worst === null || gap < worst.gap)) worst = { from: usable[i].x.i, to: usable[j].x.i, gap }; }
+    if (worst) inversions.push(worst);
+  }
   const known = [];
   let prev = null;
   for (let j = 0; j < usable.length; j++) {
@@ -246,7 +283,8 @@ export function calibrateSurface(list) {
     else {
       let a = known[0], b = known[known.length - 1];
       for (let j = 1; j < known.length; j++) if (known[j].T >= x.T) { a = known[j - 1]; b = known[j]; break; }
-      q = interpolateSlice(a, b, Math.min(Math.max(theta, a.theta), b.theta));
+      q = betweenSlices(a, b, Math.min(Math.max(theta, a.theta), b.theta));
+      if (!q) continue;
     }
     out[x.i] = sliceOf(q, x, "essvi-interp");
   }
@@ -267,7 +305,63 @@ export function calibrateSurface(list) {
     s.checks = { ok: c.ok && (!cal || cal.ok), butterfly: { ok: c.ok, minG: c.minG }, calendar: cal };
   }
   return {
-    slices: out, calibrated: known.length, interpolated: order.length - known.length,
+    slices: out, calibrated: known.length, interpolated: order.length - known.length, inversions,
     check: { calendar: { ok: calOk, worst: calWorst === Infinity ? null : calWorst }, butterfly: { ok: bfOk, worst: bfWorst === Infinity ? null : bfWorst } },
   };
+}
+
+const REFINE_SLOPE_TOL = 1e-12;
+const slopesUnder = (lo, hi) => !lo || !hi || (hi.b * (1 + hi.rho) >= lo.b * (1 + lo.rho) - REFINE_SLOPE_TOL && hi.b * (1 - hi.rho) >= lo.b * (1 - lo.rho) - REFINE_SLOPE_TOL);
+
+export function sliceInSurface(params, T, kMin, kMax, prev, next) {
+  if (!params || !(T > 0)) return false;
+  const chk = sliceChecks(params, T, kMin, kMax, prev || null);
+  if (!chk.ok) return false;
+  if (next) {
+    const lo = kMin - SMILE_LINES.CHECK_PAD, hi = kMax + SMILE_LINES.CHECK_PAD;
+    const cal = calendarCheck({ slices: [{ method: "svi", T, params }, next], kGrid: [lo, hi, (hi - lo) / (SMILE_LINES.CHECK_POINTS - 1)] });
+    if (!cal.ok) return false;
+  }
+  return slopesUnder(prev && prev.params, params) && slopesUnder(params, next && next.params);
+}
+
+const betterFit = (a, b) => {
+  const fa = a.fitInSpread === null ? -1 : a.fitInSpread, fb = b.fitInSpread === null ? -1 : b.fitInSpread;
+  if (fa > fb + 1e-9) return true;
+  if (fa < fb - 1e-9) return false;
+  return a.rmseIv !== null && (b.rmseIv === null || a.rmseIv < b.rmseIv * (1 - 1e-3));
+};
+
+export function refineSlice(base, orig, points, prev, next) {
+  if (!base || base.method !== "essvi" || !(base.T > 0)) return null;
+  const pts = (points || []).filter((p) => p && fin(p.k) && (fin(p.iv) || fin(p.w))).slice().sort((a, b) => a.k - b.k);
+  if (pts.length < ESSVI_LINES.MIN_QUOTES) return null;
+  const T = base.T, kMin = pts[0].k, kMax = pts[pts.length - 1].k;
+  let best = null, bs = fitStats(base.params, pts, T);
+  const take = (method, params) => {
+    if (!sliceInSurface(params, T, kMin, kMax, prev, next)) return false;
+    const st = fitStats(params, pts, T);
+    if (!betterFit(st, bs)) return false;
+    best = { method, params, st }; bs = st;
+    return true;
+  };
+  if (orig && orig.method === "svi" && orig.params) take("svi", orig.params);
+  if (!best && bs.fitInSpread !== 1 && pts.some((p) => fin(p.iv))) {
+    const r = fitSviRepaired({ T, points: pts.filter((p) => fin(p.iv)), prev: prev ? [prev] : [], next: next ? [next] : [] }, base.params);
+    if (r && r.params) take("svi-af", r.params);
+  }
+  if (!best) return null;
+  return { ...base, method: best.method, params: best.params, raw: best.params, fitInSpread: best.st.fitInSpread, rmseIvPts: best.st.rmseIv === null ? null : best.st.rmseIv * 100, base: base.q || null };
+}
+
+export function refineChain(chain) {
+  const out = chain.map((c) => c.slice);
+  let refined = 0;
+  for (let j = 0; j < out.length; j++) {
+    const c = chain[j];
+    if (!out[j] || out[j].method !== "essvi") continue;
+    const pick = refineSlice(out[j], c.orig, c.points, j > 0 ? out[j - 1] : null, j + 1 < out.length ? out[j + 1] : null);
+    if (pick) { out[j] = pick; refined++; }
+  }
+  return { slices: out, refined };
 }

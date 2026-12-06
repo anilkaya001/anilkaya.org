@@ -519,6 +519,7 @@ full generated index, and `docs/map-2026-10-05.md` is the frozen system map
 | `tests/flows-rim-render.mjs` | The shader glass (the owner's direction of 2026-12-06): the rim of every glass surface that lies on the ground is one WebGL2 GLSL ES 3.00 fragment shader, written as text in `shared/flows-optics.js` (`RIM_FRAGMENT`, `RIM_VERTEX`) beside the reference arithmetic it is held to (`LENSES`, `RIM`, `lensOf`, `cornerFoot`, `outlineField`, `rimTerms`, `rimShade`, `rimPixelAt`, `stripsOf`, `atlasOf`, `fieldUniforms`, `RIM_PROBE`, `rimProbe`), and run by the page role of `assets/js/flows-glass.js`. The model: a polished bevel of width W (3 px for controls and pills, 4 px for panes and bars, 6 px for sheets and dialogs, never more than a quarter of the corner radius) with a circular meniscus of depth T on the registered G2 outline, whose distance is the true Euclidean one (a four-step Newton foot point on the superellipse); Snell's law once per colour channel with the indices of N-SF11 from its n_d and V_d; the exact unpolarised Fresnel term; Beer-Lambert tint along the bent path from the surface's own computed fill; a mirror ray that points down samples the page outside the outline and one that points up sees the three lights of the ground; four taps a pixel. The flat face inside the bevel is displaced by exactly nothing. Arrangement: one context for the page; each surface holds four small canvases (its top, bottom, left and right strips, or one tile when it is small) in an open shadow root, so they move with it; every strip of a flush is packed into one atlas, drawn once and read back once; nothing runs at rest. A device probe (a bar texture read back as numbers: the distance at a corner, the displacement of each channel at four depths, the reflected light) must pass before the root is marked `data-glass="gl"`, and the stylesheet rim stays as first paint and as the fallback: no WebGL2, a shader that does not compile or link, a wrong probe, a software rasteriser and a lost context each hand every surface back, and reduced transparency, more contrast and forced colours never ask for a context. `tests/flows-rim-render.mjs` (Chromium with a software GL the page is told to accept, `page.route`, no server) reads the shader's distance, displacement per channel, reflectance and ground back through a test hook and holds them to the leaf, compares every rim pixel on the live ground and on a hairline grid with the leaf's reference renderer, holds the flat core to the pixel, one context, the attribute after the first frame, nothing drawn at rest, strips locked through scroll, resize and reopening, nothing under the bevel on five pages, the four fallbacks pixel for pixel the stylesheet material, the three reader preferences, the cost at 2560x1440 and on a phone, WebKit and Firefox where a build is installed, and twelve planted wrong builds (the gauge as the distance, Schlick, one index, a displaced core, a 12 px bevel, the SVG lens left as the engine, the probe skipped, the attribute before the first frame, a second context, a frame at rest, canvases that swim, content under the bevel). |
 | `tests/flows-wide-render.mjs`, `tests/lib/wide-audit.mjs` | 2560 x 1440 as a first-class screen (the owner's direction of 2026-12-06), held for Home, a name's page and every Market tab under the design switch. The rule: a larger screen shows more of what the page has first, larger marks second and margins last; text does not grow. Home takes a seven-row grid from a 2000 x 1100 px stage (the Neuron and a headlines list beside the hero, fourteen rows of each board and of the alerts, Leaders over Metals, Volatility and Reporting as full tiles); a name's page drops its width and height caps, shows the surface and terrain beside the price chart instead of behind a tab, and draws the glance cards' charts at their own size; Market's charts take the height their modules have. `tests/lib/wide-audit.mjs` is the in-page read (`wideRead`: the share of the content area the modules cover on an 8 px grid with each module grown by the 8 px gutter, every list's visible rows, row height and the free room under its last line of ink, every chart's drawn share of its box from its viewBox and the empty share of its module under it) and the rules (`faultsOf`: under nine tenths covered; a list cut by Show all, or showing fewer rows than its header counts, with room for another row; fewer rows than at 1440x820; a chart leaving more than 15% of its box empty). `tests/flows-wide-render.mjs` (Chromium, the dry-run emit through `page.route`, no server) runs the design audit's one-screen checks and those rules at 2560x1440 on the thirteen screens, compares row counts with 1440x820, and fails four planted wrong builds: a centred 1440 px column, lists cut at the 1440 row count, a card chart at its old pixel size and a chart held at its old height. A tab that does not yet pass is listed in `PENDING` with its reason and held to still fail. |
 | `shared/flows-gate.js`, `tests/flows-gate.mjs`, `tests/flows-gate-render.mjs`, `tests/flows-smile-floor.mjs` | The Fire & Forget gate, the first named checks of the one standard record per asset. `shared/flows-gate.js` is a leaf that imports nothing and reads no clock, so the Worker, the nightly and the page bundle read one rule. `smileGate(smile)` gives a stored fit one of six states (`GATE_STATES`): `sound`; `flat` (one volatility was published, not a curve); `bound` (the fit bends more sharply than its quotes can show: `kinkWidth`, sigma for SVI and a repaired SVI and the root of one minus rho squared over phi for SSVI, is under `SMILE_GATE.KINK_OVER_SPACING`, 0.45, of `quoteGap`, the stored median spacing of the fitted quotes `dk`, else the stored range over its gaps, wherever the corner lies, because the curve is drawn and priced past its quotes; a card with neither falls back to an SVI sigma at or under `SIGMA_EDGE`, one per cent above the fitter's absolute floor); `thin` (fewer quotes than `MIN_QUOTES`: seven for SVI and a repaired SVI, four for SSVI, six for a mixture); `loose` (a fit more than `RMSE_PTS`, three volatility points, from its quotes); `none`. A correlation at its limit is not a failure by itself: with a wide low it is a one-sided curve, which is what a chain that shows only a skew looks like. The first failed check names the state, a figure the card does not carry fails nothing (a null never becomes a zero), and each unsound state carries one short sentence. The share of quotes inside their spread is deliberately not a check: on the production cards of 2026-12-04 thirteen of 3,421 fits fell under 0.6 and half of those missed their quotes by about one volatility point. `openingExpiry(rows)` is the expiry a name's page opens on: the nearest sound curve from `OPEN_WINDOW.FROM` to `OPEN_WINDOW.TO` days (7 to 60), else the first expiry at seven days, else the last, so a page never jumps to a far expiry for the sake of a curve. `pathClock(path)` is the flow path's clock: a start and an end only when the card carries both, and no time for a step otherwise, because the count of active minutes is not a span. The page reads all three through the read bundle (`shared/flows-quant-read.js`): `flows-ticker-glance.js` marks a failed expiry `none` with its reason as the chip word (KINKED FIT, FEW QUOTES, LOOSE FIT, NO FIT), draws its quotes and its at-the-money level and never its curve or 25-delta figures, and names the column Quotes; `flows-ticker.js` gives Two worlds only sound or flat expiries and the Smile view only sound ones, and prints a step number where the path has no time. The nightly reads the same rule twice. The fitter (`shared/flows-quant-smile.js`) cannot return the corner the gate refuses: `sigmaFloor(ks)` is the larger of `SMILE_LINES.SIGMA_FLOOR` (0.005) and `SIGMA_OVER_SPACING` (0.5) of `quoteSpacing(ks)`, the median gap between neighbouring fitted quotes, for the SVI fit and for its repair, and every slice carries that spacing as `dk`. The engine (`shared/flows-quant-engine.js`) grades no structure on a curve the gate withholds: `sliceGate(slice)` is the gate's verdict on the stored form of a slice, and `fitGrade` answers grade 0 with `fit.withheld.<state>` for an unsound curve, keeping grade 2 on a flat volatility only for the structure that does not read the wings; `smileSummary` stores `dk` and `why`, the fitter's own reason for a flat or repaired curve, on every smile. On the stored cards of 2026-12-04 the rule alone, with no refit, finds 1,965 of 5,658 expiry fits sound where the rule of release 2.8.0 found 1,541 (flat 2,237, kinked 949, thin 457, loose 50) and opens 437 of 912 names on a sound curve where 375 opened; 18 of the 54 published ideas stood on a curve it withholds. `tests/flows-gate.mjs` holds every line from both sides, the gate's line against the fitter's own floor and twenty-nine planted wrong builds of the leaf; `tests/flows-smile-floor.mjs` holds the fitter and the engine: 26 smooth smiles whose fit is unchanged to the solver's tolerance, 14 sharp ones the old floor kinked and the new one fits within 0.6 volatility points with at least four quotes in five inside their spread, the grade of every gate state, the dry-run emit in which no graded structure and no idea stands on a withheld curve, and fourteen planted wrong builds of the two modules; `tests/flows-gate-render.mjs` (Chromium through `tests/lib/browser.mjs`, `page.route`, no server) holds the page to the leaf on a card with one expiry of each failed state, the opening expiry, the rail's label clear of its own line, the flow card's labels with and without an end, claim markers clear of the report label, the phone layout, and twelve planted wrong builds of the served scripts. |
+| `shared/flows-quant-essvi.js`, `tests/flows-essvi.mjs` | The volatility surface as one arbitrage-free eSSVI surface (extended SSVI: a correlation and a curvature per expiry), a pure leaf over the smile module. `calibrateSurface` pools the at-the-money total variances by pool-adjacent-violators so that they never fall with the expiry, reports every pair of expiries whose quotes fall below one another beyond both spreads (`inversions`), and fits each expiry in order: an outer grid of 41 correlations refined by Brent's method, then an inner Brent search over psi between the calendar floor (`psiMin`) and the exact butterfly bound (`psiMax`). That bound is the largest psi for which Gatheral's density condition holds at every strike, found from the slice's closed form and capped by Lee's bound 4 over 1 plus the absolute correlation; the Gatheral and Jacquier sufficient bound is about twice too strict at short expiries. The calendar test against the slice before is exact (`calendarGap`, the least difference of the two slices' support functions over every angle), because the textbook condition on psi and rho alone admits crossings. An expiry with too few quotes is interpolated in theta, psi and rho times psi between its neighbours (`betweenSlices`). It is projected onto the arbitrage-free set when that interpolation would cross either neighbour, and it is scaled from the nearest slice before the first expiry and after the last. `refineChain` then replaces a slice in two cases: by the expiry's own SVI fit, or by an SVI fitted under the same constraints from the eSSVI slice (`svi-af`). It does so only when the new slice fits the quotes better, stays free of butterfly arbitrage, and stays free of calendar arbitrage against both neighbours, on a dense grid past the quotes and in its wing slopes. The engine (`settleExpiries`) keeps an earnings expiry's mixture fit out of the surface and reports any crossing with its neighbours. It keeps the expiries' own fits where the quotes are inverted, and publishes the surface block (`method: essvi`, checks, calibrated, interpolated, refined, held, own, violations) only for two expiries or more; a lone expiry keeps the fit it had. `tests/flows-essvi.mjs` holds the bound to Gatheral's density on a dense grid (no arbitrage just under it, arbitrage just over it unless Lee binds), the raw SVI form to the slice, and the calendar test to a dense scan on 300 pairs. It also holds the recovery of a known surface, interpolation free of arbitrage on 600 cases and kept exactly where it already was, and the inversion report, with seven planted wrong builds. |
 | `shared/flows-release.js`, `scripts/release.mjs`, `scripts/deploy.mjs`, `docs/releases.md`, `tests/flows-release.mjs` | Release numbers and the deploy command. `shared/flows-release.js` is a leaf holding the site's number (`RELEASE`, started at 2.0.0 on 2026-12-04) and its rule: a `feature` update (visual, feature or interface) raises the middle number by one and returns the last to zero; a `performance` update (performance, latency, throughput, or a data-correctness fix with nothing new to see) raises the last by one (`nextRelease`, `parseRelease`, which refuses anything but three plain numbers). `docs/releases.md` is the log, newest first, one line per release (`parseLog`, `logProblems`: the newest entry is the site's number, every entry follows the one before it by its own kind, dates never run backwards). `node scripts/release.mjs feature "<title>"` (or `performance`) writes both; `--check` reads them. The About page prints the number. `node scripts/deploy.mjs` is how a merge goes live now that Cloudflare's automatic build no longer follows GitHub: it refuses unless the working tree is clean, `HEAD` is `origin/main` and every check run on that commit has passed (`--dry-run` stops before publishing), then runs `wrangler deploy` with the commit and release in its message and reads `/assets/version.txt` and `/api/health` back from the live site. `tests/flows-release.mjs` holds the rule, the log, the script on a scratch copy and the deploy script's refusals, and fails eight planted wrong builds of the rule. |
 <!-- /gen:filemap -->
 
@@ -1697,7 +1698,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 315 suites: 245 that need only Node (N), 56 that also
+`tests/suites/` registers 316 suites: 246 that need only Node (N), 56 that also
 need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1718,56 +1719,56 @@ flows-defer-render        flows-desk-audit          flows-desk-calls          fl
 flows-dispatch-check      flows-dispersion          flows-door-v2             flows-dossier
 flows-dossier-reads       flows-early-render        flows-engine-budget       flows-er-leaves
 flows-er-nightly          flows-er-render           flows-er-route            flows-er-rt
-flows-er-switch           flows-events-odds-render  flows-evt                 flows-fact-ids
-flows-feed-catalog        flows-feed-spec-refresh   flows-feeds-onescreen     flows-film
-flows-fin-render          flows-floor-funds         flows-floor-funds-live    flows-flow-below-render
-flows-flow-registry       flows-flowlab             flows-flowlab-nightly     flows-flowlab-onescreen
-flows-flowlab-render      flows-forward             flows-forward-lab         flows-freshness
-flows-g2                  flows-garch               flows-gate                flows-gate-render
-flows-glass-render        flows-guard-lexicon       flows-home-below-render   flows-home-bento-render
-flows-home-composition    flows-home-net-render     flows-home-news-render    flows-home-onescreen
-flows-home-reporting-render flows-horizon             flows-horizon-lint        flows-identity
-flows-lean                flows-ledger              flows-ledger-book         flows-ledger-live
-flows-ledger-live-plants-a flows-ledger-live-plants-b flows-ledger-live-render  flows-ledger-live-render-b
-flows-legs                flows-live                flows-macro               flows-macro-render
-flows-market-below-render flows-market-floor-render flows-market-onescreen    flows-market-onescreen-b
-flows-market-river-render flows-market-visual       flows-member-export       flows-member-mutants
-flows-member-onescreen    flows-member-render       flows-member-shell        flows-member-since
-flows-member-state        flows-member-worker       flows-meter-worker        flows-mint
-flows-moves-render        flows-moves-render-b      flows-moves-render-c      flows-moves-sig
-flows-names-render        flows-net-map-render      flows-neuron              flows-neuron-screen
-flows-news                flows-nn-render           flows-now-render          flows-optics
-flows-oracle              flows-oracle-core         flows-oracle-home-render  flows-oracle-live
-flows-oracle-render       flows-oracle-restore-render flows-overlay             flows-payload-shape
-flows-permits             flows-pipeline-chaos      flows-pipeline-mutants    flows-plan-facts
-flows-political           flows-political-render    flows-popout-render       flows-pos-firstpaint
-flows-pos-leaves          flows-pos-nightly         flows-pos-plan            flows-pos-render
-flows-pos-route           flows-pos-switch          flows-positioning         flows-preclose
-flows-premium-rank        flows-private-render      flows-probe               flows-public
-flows-pulse               flows-quant               flows-quant-audit         flows-quant-card
-flows-read-failures       flows-readers             flows-reading             flows-reading-terminal
-flows-reading-worker      flows-reads               flows-ready               flows-rebuild
-flows-record              flows-registry-contract   flows-relations           flows-relations-daily-render
-flows-relations-render    flows-release             flows-reports             flows-rotation
-flows-rotation-render     flows-round               flows-rt                  flows-scores
-flows-sfc                 flows-sfc-render          flows-sfc-route           flows-sfc-view
-flows-sides               flows-sign                flows-skyline-render      flows-smile-floor
-flows-snow                flows-snow-render         flows-starts              flows-stats
-flows-stock               flows-tape-stats          flows-targets             flows-tide-daily
-flows-time                flows-transport           flows-truth               flows-universe
-flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
-flows-verdict             flows-vol                 flows-voldesk             flows-voldesk-render
-flows-volmap              flows-warnings            flows-weight              flows-write-batch
-flows-ws-probe            flows2-render             lab-write                 launch-readiness
-markets                   mastery                   math-browser              math-darkpool
-math-dealer               math-duplicates           math-flow                 math-format
-math-print                math-short                math-sigma                math-site
-math-time                 math-units                math-vol                  pipeline
-route-matrix              server-ai                 server-desk               server-desk-sc
-server-flowlab            server-identity           server-ingest             server-kernel
-server-log                server-macro              server-ops                server-oracle
-server-pages              server-router             server-rt                 server-voldesk
-staging
+flows-er-switch           flows-essvi               flows-events-odds-render  flows-evt
+flows-fact-ids            flows-feed-catalog        flows-feed-spec-refresh   flows-feeds-onescreen
+flows-film                flows-fin-render          flows-floor-funds         flows-floor-funds-live
+flows-flow-below-render   flows-flow-registry       flows-flowlab             flows-flowlab-nightly
+flows-flowlab-onescreen   flows-flowlab-render      flows-forward             flows-forward-lab
+flows-freshness           flows-g2                  flows-garch               flows-gate
+flows-gate-render         flows-glass-render        flows-guard-lexicon       flows-home-below-render
+flows-home-bento-render   flows-home-composition    flows-home-net-render     flows-home-news-render
+flows-home-onescreen      flows-home-reporting-render flows-horizon             flows-horizon-lint
+flows-identity            flows-lean                flows-ledger              flows-ledger-book
+flows-ledger-live         flows-ledger-live-plants-a flows-ledger-live-plants-b flows-ledger-live-render
+flows-ledger-live-render-b flows-legs                flows-live                flows-macro
+flows-macro-render        flows-market-below-render flows-market-floor-render flows-market-onescreen
+flows-market-onescreen-b  flows-market-river-render flows-market-visual       flows-member-export
+flows-member-mutants      flows-member-onescreen    flows-member-render       flows-member-shell
+flows-member-since        flows-member-state        flows-member-worker       flows-meter-worker
+flows-mint                flows-moves-render        flows-moves-render-b      flows-moves-render-c
+flows-moves-sig           flows-names-render        flows-net-map-render      flows-neuron
+flows-neuron-screen       flows-news                flows-nn-render           flows-now-render
+flows-optics              flows-oracle              flows-oracle-core         flows-oracle-home-render
+flows-oracle-live         flows-oracle-render       flows-oracle-restore-render flows-overlay
+flows-payload-shape       flows-permits             flows-pipeline-chaos      flows-pipeline-mutants
+flows-plan-facts          flows-political           flows-political-render    flows-popout-render
+flows-pos-firstpaint      flows-pos-leaves          flows-pos-nightly         flows-pos-plan
+flows-pos-render          flows-pos-route           flows-pos-switch          flows-positioning
+flows-preclose            flows-premium-rank        flows-private-render      flows-probe
+flows-public              flows-pulse               flows-quant               flows-quant-audit
+flows-quant-card          flows-read-failures       flows-readers             flows-reading
+flows-reading-terminal    flows-reading-worker      flows-reads               flows-ready
+flows-rebuild             flows-record              flows-registry-contract   flows-relations
+flows-relations-daily-render flows-relations-render    flows-release             flows-reports
+flows-rotation            flows-rotation-render     flows-round               flows-rt
+flows-scores              flows-sfc                 flows-sfc-render          flows-sfc-route
+flows-sfc-view            flows-sides               flows-sign                flows-skyline-render
+flows-smile-floor         flows-snow                flows-snow-render         flows-starts
+flows-stats               flows-stock               flows-tape-stats          flows-targets
+flows-tide-daily          flows-time                flows-transport           flows-truth
+flows-universe            flows-unusual             flows-variation           flows-vendor-budget
+flows-vendor-extras       flows-verdict             flows-vol                 flows-voldesk
+flows-voldesk-render      flows-volmap              flows-warnings            flows-weight
+flows-write-batch         flows-ws-probe            flows2-render             lab-write
+launch-readiness          markets                   mastery                   math-browser
+math-darkpool             math-dealer               math-duplicates           math-flow
+math-format               math-print                math-short                math-sigma
+math-site                 math-time                 math-units                math-vol
+pipeline                  route-matrix              server-ai                 server-desk
+server-desk-sc            server-flowlab            server-identity           server-ingest
+server-kernel             server-log                server-macro              server-ops
+server-oracle             server-pages              server-router             server-rt
+server-voldesk            staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

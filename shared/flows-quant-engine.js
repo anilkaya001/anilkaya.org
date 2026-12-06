@@ -9,7 +9,7 @@ import {
   buildLegs, legGate, liquidityTier, forwardDeltaOnSlice, statePreference,
 } from "./flows-quant-structures.js";
 import { yearFraction, sessionsBetween, remainingSessions, calendarDays, isMonthly, etDayOf } from "./flows-quant-time.js";
-import { calibrateSurface } from "./flows-quant-essvi.js";
+import { calibrateSurface, refineChain } from "./flows-quant-essvi.js";
 import { smileGate } from "./flows-gate.js";
 
 export const ENGINE_VERSION = "q1";
@@ -427,7 +427,7 @@ export function fitGrade(slice, dependsOnWings) {
   const verdict = sliceGate(slice);
   if (verdict.state === "flat" && !dependsOnWings) return { g: 2, why: "fit.flat" };
   if (!verdict.sound) return { g: 0, why: "fit.withheld." + verdict.state };
-  if (slice.method === "svi" || slice.method === "essvi") {
+  if (slice.method === "svi" || slice.method === "essvi" || slice.method === "svi-af") {
     if ((fis === null || fis >= ENGINE_LINES.FIT_CLEAN_IN_SPREAD) && (rmse === null || rmse <= ENGINE_LINES.FIT_RMSE_PTS) && !slice.why) return { g: 3, why: null };
     if (fis !== null && fis >= ENGINE_LINES.FIT_FAIR_IN_SPREAD && !slice.why) return { g: 2, why: "fit.in-spread" };
     return { g: 1, why: slice.why || "fit.out-of-spread" };
@@ -774,19 +774,55 @@ export function buildExpiry(input) {
   });
 }
 
+const EVENT_HELD = Object.freeze(["mixture"]);
+const kRange = (e) => { const ks = Array.isArray(e.points) ? e.points.map((q) => q.k).filter(fin) : []; return ks.length ? [Math.min(...ks), Math.max(...ks)] : null; };
+
+export function heldCalendar(a, b, n = 200) {
+  const ra = kRange(a), rb = kRange(b);
+  if (!a.slice || !b.slice || !ra || !rb || !(b.T > a.T)) return null;
+  const lo = Math.min(ra[0], rb[0]), hi = Math.max(ra[1], rb[1]);
+  let worst = 0, at = null;
+  for (let i = 0; i <= n; i++) {
+    const k = lo + (hi - lo) * i / n, wa = sliceTotalVariance(a.slice, k), wb = sliceTotalVariance(b.slice, k);
+    if (fin(wa) && fin(wb) && wb - wa < worst) { worst = wb - wa; at = k; }
+  }
+  return { worst, at };
+}
+
 export function settleExpiries(list) {
   if (!Array.isArray(list) || !list.length) return { list, surface: null };
-  const cal = calibrateSurface(list.map((e) => ({ T: e.T, F: e.F, D: e.D, points: e.points })));
-  if (!cal) return { list, surface: null };
-  const next = list.map((e, i) => (cal.slices[i] ? expiryFromFit({ ...e, slice: cal.slices[i] }) : e));
+  const held = (e) => !!(e && e.slice && EVENT_HELD.includes(e.slice.method));
+  const idx = [];
+  list.forEach((e, i) => { if (!held(e)) idx.push(i); });
+  if (idx.length < 2) return { list, surface: null };
+  const cal = idx.length ? calibrateSurface(idx.map((i) => ({ T: list[i].T, F: list[i].F, D: list[i].D, points: list[i].points }))) : null;
+  if (!cal && idx.length === list.length) return { list, surface: null };
+  const next = list.slice();
+  const tuned = cal ? refineChain(idx.map((i, j) => ({ slice: cal.slices[j], orig: list[i].slice, points: list[i].points }))) : null;
+  if (cal) idx.forEach((i, j) => { const sl = tuned.slices[j]; if (sl) next[i] = expiryFromFit({ ...list[i], slice: sl }); });
   const r6 = (v) => (fin(v) ? Math.round(v * 1e6) / 1e6 : null);
+  const violations = [];
+  for (let i = 0; i < next.length; i++) {
+    if (!held(next[i])) continue;
+    for (const j of [i - 1, i + 1]) {
+      if (j < 0 || j >= next.length) continue;
+      const lower = next[Math.min(i, j)], upper = next[Math.max(i, j)], c = heldCalendar(lower, upper);
+      if (c && c.worst < -1e-6 && !violations.some((v) => v.from === lower.expiry && v.to === upper.expiry)) violations.push({ kind: "event", from: lower.expiry, to: upper.expiry, gap: r6(c.worst), k: r6(c.at) });
+    }
+  }
+  const own = [];
+  if (cal) for (const v of cal.inversions || []) {
+    violations.push({ kind: "quotes", from: list[idx[v.from]].expiry, to: list[idx[v.to]].expiry, gap: r6(v.gap) });
+    for (const i of [idx[v.from], idx[v.to]]) if (next[i] !== list[i]) { next[i] = list[i]; own.push(list[i].expiry); }
+  }
+  const ok = (cal ? cal.check.calendar.ok && cal.check.butterfly.ok : true) && !violations.length;
   const surface = {
-    method: "essvi", ok: cal.check.calendar.ok && cal.check.butterfly.ok, checked: Math.max(0, next.length - 1),
-    worstGap: r6(cal.check.calendar.worst), minG: r6(cal.check.butterfly.worst),
-    calibrated: cal.calibrated, interpolated: list.filter((e, i) => cal.slices[i] && cal.slices[i].method === "essvi-interp").map((e) => e.expiry),
-    repaired: [], violations: [], flat: next.filter((e) => e.slice && e.slice.method === "flat").map((e) => e.expiry),
+    method: "essvi", ok, checked: Math.max(0, next.length - 1),
+    worstGap: cal ? r6(cal.check.calendar.worst) : null, minG: cal ? r6(cal.check.butterfly.worst) : null,
+    calibrated: cal ? cal.calibrated : 0, refined: tuned ? tuned.refined : 0, interpolated: cal ? idx.filter((i, j) => cal.slices[j] && cal.slices[j].method === "essvi-interp").map((i) => list[i].expiry) : [],
+    held: list.filter(held).map((e) => e.expiry), own, repaired: [], violations, flat: next.filter((e) => e.slice && e.slice.method === "flat").map((e) => e.expiry),
   };
-  return { list: next, surface };
+  return { list: next, surface: next.length < 2 ? null : surface };
 }
 
 export function expiryFit(e) {

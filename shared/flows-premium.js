@@ -308,7 +308,7 @@ export function attachOpposite(kept, standing, { spot, readMs = null, rate = PRI
 }
 
 const SVI_KEYS = ["a", "b", "rho", "m", "sigma"];
-const RAW_SVI = ["svi", "svi-repaired", "essvi", "essvi-interp"];
+const RAW_SVI = ["svi", "svi-repaired", "essvi", "essvi-interp", "svi-af"];
 
 export function deskSmiles(expiries) {
   const out = [];
