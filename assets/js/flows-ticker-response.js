@@ -116,6 +116,7 @@
     const raw = span / Math.max(1, n), mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
     return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * mag;
   }
+  const fx = (v) => UI.chart.fx1(v);
   function siteView(card, ticker) {
     const pr = profileOf(card);
     const el = h("div", { class: "ft-r-site" });
@@ -170,13 +171,13 @@
       s("line", { x1: left, x2: W, y1: bottom + 0.5, y2: bottom + 0.5, class: "ft-r-grid" }, svg);
       s("line", { x1: mid, x2: mid, y1: top, y2: bottom, class: "ft-r-zero" }, svg);
       const curve = pr.pts.map((q) => [gx(q[1]), y(q[0])]);
-      const area = "M" + mid + "," + y(pr.pts[0][0]) + curve.map((q) => "L" + q[0].toFixed(1) + "," + q[1].toFixed(1)).join("") + "L" + mid + "," + y(pr.pts[pr.pts.length - 1][0]) + "Z";
+      const area = "M" + mid + "," + y(pr.pts[0][0]) + curve.map((q) => "L" + fx(q[0]) + "," + fx(q[1])).join("") + "L" + mid + "," + y(pr.pts[pr.pts.length - 1][0]) + "Z";
       s("path", { d: area, class: "ft-r-gl", "clip-path": "url(#" + id + "p)" }, svg);
       s("path", { d: area, class: "ft-r-gs", "clip-path": "url(#" + id + "n)" }, svg);
-      s("polyline", { points: curve.map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" "), class: "ft-r-gc" }, svg);
+      s("polyline", { points: curve.map((q) => fx(q[0]) + "," + fx(q[1])).join(" "), class: "ft-r-gc" }, svg);
       if (hist.length > 1) {
         const hx = (i) => left + 4 + (split - left - 8) * i / (hist.length - 1);
-        s("polyline", { points: hist.map((r, i) => hx(i).toFixed(1) + "," + y(r.c).toFixed(1)).join(" "), class: "ft-r-history", "clip-path": "url(#" + id + "c)" }, svg);
+        s("polyline", { points: hist.map((r, i) => fx(hx(i)) + "," + fx(y(r.c))).join(" "), class: "ft-r-history", "clip-path": "url(#" + id + "c)" }, svg);
         s("text", { x: hx(0), y: H - 8, class: "ft-r-ax", text: F.day(hist[0].d) }, svg);
         s("text", { x: hx(hist.length - 1), y: H - 8, "text-anchor": "end", class: "ft-r-ax", text: F.day(hist[hist.length - 1].d) }, svg);
       }
@@ -190,7 +191,7 @@
       }
       if (spot !== null && spot >= lo && spot <= hi) {
         s("line", { x1: left, x2: right, y1: y(spot), y2: y(spot), class: "ft-r-spot-l" }, svg);
-        const g = s("g", { class: "ft-r-tag", transform: "translate(0," + y(spot).toFixed(1) + ")" }, svg);
+        const g = s("g", { class: "ft-r-tag", transform: "translate(0," + fx(y(spot)) + ")" }, svg);
         s("rect", { x: right + 1, y: -8, width: axis - 2, height: 16, rx: 2 }, g);
         s("text", { x: right + 6, y: 4, text: F.px(spot, 2) }, g);
       }
@@ -206,7 +207,7 @@
       geo.cur = v;
       const yy = geo.y(v), g = gAt(pr.pts, v);
       geo.ch.setAttribute("y1", yy); geo.ch.setAttribute("y2", yy); geo.ch.setAttribute("visibility", "visible");
-      geo.ct.setAttribute("transform", "translate(0," + yy.toFixed(1) + ")"); geo.ct.lastChild.textContent = F.px(v, 2); geo.ct.setAttribute("visibility", "visible");
+      geo.ct.setAttribute("transform", "translate(0," + fx(yy) + ")"); geo.ct.lastChild.textContent = F.px(v, 2); geo.ct.setAttribute("visibility", "visible");
       read.textContent = g === null ? "" : "At " + price(v) + ": " + (g < 0 ? "short gamma, hedges trade with the move" : "long gamma, hedges trade against the move") + ", " + F.money(Math.abs(g)) + " per 1% move" + (spot ? ", " + F.pct(v / spot - 1, 1, true) + " from spot" : "") + ".";
     }
     svg.addEventListener("pointermove", (e) => {
