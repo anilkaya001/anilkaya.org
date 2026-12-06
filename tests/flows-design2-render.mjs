@@ -31,7 +31,7 @@ let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
-const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, net: true };
+const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, net: true, design: true };
 const WORLD = { strategy: { mount: "/flows/strategy/?t=" + STRATEGY_TICKER, api: strategyWorld(NOW) }, desk: { mount: "/flows/desk/" + DESK_QUERY, api: deskWorld() } };
 const REFUSED = "Those credentials were not recognised.";
 const RETIRED = Object.freeze(["unusual"]);
@@ -45,7 +45,10 @@ const LINK = /<link rel="stylesheet" href="\/assets\/css\/flows-d2\.css\?v=\d+">
 const GROUND = /\n<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="\/assets\/js\/flows-glass\.js\?v=\d+"><\/canvas>\n<canvas class="fx-eave" id="fxEave" aria-hidden="true"><\/canvas>/;
 const BOOT = /<script src="\/assets\/js\/flows-glass\.js\?v=\d+" defer><\/script>\n<\/body>/;
 const YARD = /\n<canvas class="fx-yard" id="fxYard" aria-hidden="true" hidden><\/canvas>/;
-const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "").replace(GROUND, "").replace(YARD, "").replace(BOOT, "</body>");
+const PIN = /<button type="button" class="fx-pin" id="fxPin"[\s\S]*?<\/button>/;
+const LEAD = /\s*<div class="fx-bar-lead hm-head" id="hmHead">[\s\S]*?<\/div>/;
+const undo = (html) => html.replace(LINK, "").replace(' data-design="2"', "").replace(GROUND, "").replace(YARD, "").replace(BOOT, "</body>").replace(PIN, "");
+const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</main>"); return i < 0 || j < 0 ? html : html.slice(0, i).replace(LEAD, "").replace('class="topbar fx-bar has-hero"', 'class="topbar fx-bar"') + html.slice(j); };
 
 {
   const table = [
@@ -124,7 +127,10 @@ async function routeFailures(rows) {
         const listed = DESIGN_PAGES.includes(key);
         const all = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2" });
         if ((all !== base) !== listed) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${listed ? "left a listed page in the current design" : "changed a page that is not listed"}`);
-        if (undo(all) !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute and the link`);
+        const bento = all.includes(" data-bento");
+        if ((key === "overview" && all !== base) !== bento) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${bento ? "served the bento where Home is not" : "served Home without the bento"}`);
+        if (bento ? frame(undo(all)) !== frame(base) || all.includes('id="hmAlerts"') || all.includes('id="ccVerdict"') : undo(all) !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin and, on Home, the stage and its title`);
+        if (listed && all.includes('id="fxSide"') !== PIN.test(all)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${PIN.test(all) ? "pinned a page with no rail" : "left a rail without its pin"}`);
         const mine = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "owner" });
         const signedInOwner = user === "anilkaya" && !base.includes('<main class="flows-auth"') && !base.includes('<main class="fx-doc"');
         if (mine !== (signedInOwner ? all : base)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=owner ${signedInOwner ? "did not reach the owner" : "reached someone who is not a signed-in owner"}`);
@@ -137,12 +143,14 @@ async function routeFailures(rows) {
 }
 
 {
-  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and one link; owner reaches a signed-in owner alone, and never the public pages, which read no session");
+  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and the design links, the pin in the rail's head and, on Home, the stage and its title; owner reaches a signed-in owner alone, and never the public pages, which read no session");
   const wrongRoute = [
     ["the shipped value 1 turns the design on", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "1" || mode === "2" || (mode === "owner" && owner === true);']]],
     ["owner opens the design to members", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "2" || mode === "owner";']]],
     ["an unset switch is read as owner, like the page gates", [['const mode = String((env && env.FLOWS_DESIGN) || "").trim().toLowerCase();', 'const mode = String((env && env.FLOWS_DESIGN) || "owner").trim().toLowerCase();']]],
     ["the sign-in page ignores the switch", [["handler: ({ env }) => html(dressed(FLOWS_PAGES.loginPage(), env, false)),", "handler: () => html(FLOWS_PAGES.loginPage()),"]]],
+    ["Home keeps the current stage under the switch", [["design: designOn(env, owner) })", "design: false })"]]],
+    ["the rail's pin is never served", [["return html(railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie));", "return html(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner));"]]],
     ["a signed-out visitor gets the new sign-in page under owner", [["if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, false));", "if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, true));"]]],
   ];
   for (const [title, transforms] of wrongRoute) {

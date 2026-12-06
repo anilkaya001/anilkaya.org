@@ -583,13 +583,13 @@ for (const [title, transforms] of SECTION_PLANTS) {
   planted++;
 }
 {
-  const S = await loadMutated("server/store.js", [["/^(card|card-x|hist|oracle|quotes):/", "/^(card|card-x|hist|oracle):/"]]);
+  const S = await loadMutated("server/store.js", [["/^(card|card-x|hist|oracle|quotes|logo):/", "/^(card|card-x|hist|oracle|logo):/"]]);
   ok(storeBattery(S, DOOR).length > 0, "PLANTED, the door: the key grammar without the kind; the battery fails it");
-  const L = await loadMutated("server/store.js", [["[\"card\", \"card-x\", \"hist\", \"oracle\", \"quotes\"]", "[\"card\", \"card-x\", \"hist\", \"oracle\"]"]]);
+  const L = await loadMutated("server/store.js", [["[\"card\", \"card-x\", \"hist\", \"oracle\", \"quotes\", \"logo\"]", "[\"card\", \"card-x\", \"hist\", \"oracle\", \"logo\"]"]]);
   ok(storeBattery(L, DOOR).length > 0, "PLANTED, the door: the listing without the kind; the battery fails it");
   const D = await loadMutated("shared/flows-door.js", [["    if (id === \"quotes\") quotesChecks(obj, structural);\n", ""]]);
   ok(storeBattery(STORE, D).length > 0, "PLANTED, the door: a quotes body never inspected; the battery fails it");
-  const P = await loadMutated("shared/flows-door.js", [["/^(card-x|card|hist|oracle|quotes):/.exec(text);", "/^(card-x|card|hist|oracle):/.exec(text);"]]);
+  const P = await loadMutated("shared/flows-door.js", [["/^(card-x|card|hist|oracle|quotes|logo):/.exec(text);", "/^(card-x|card|hist|oracle|logo):/.exec(text);"]]);
   ok(storeBattery(STORE, P).length > 0, "PLANTED, the door: a quotes key read as a view; the battery fails it");
   planted += 4;
 }

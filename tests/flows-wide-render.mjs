@@ -14,7 +14,7 @@ const ok = (cond, msg) => { checks++; if (REPORT) { if (!cond) console.log("  FA
 const eq = (a, b, msg) => { checks++; if (REPORT) { try { assert.deepStrictEqual(a, b); } catch { console.log("  FAIL " + msg.slice(0, 120) + "\n    " + JSON.stringify(a).slice(0, 1500)); } return; } assert.deepStrictEqual(a, b, msg); };
 
 const WIDE = [2560, 1440], DESK = [1440, 820];
-const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, net: true };
+const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, net: true, design: true };
 const MARKET_TABS = ["floor", "session", "tide", "sectors", "indices", "voldesk", "network", "extremes", "relations", "prints", "context"];
 const PENDING = Object.freeze({});
 
@@ -68,7 +68,8 @@ try {
     tally(got);
     eq(got.faults, [], `HOME AT 2560x1440 holds one screen and spends it: no scroll, nothing cut, modules over ${COVER * 100}% of the content area (${(got.read.cover * 100).toFixed(1)}%), no list cut with room for another row or shorter than at 1440x820, no chart leaving more than ${EMPTY * 100}% of its box empty`);
     const rows = Object.fromEntries(got.read.lists.map((l) => [l.id, l.rows])), small = Object.fromEntries(got.was.lists.map((l) => [l.id, l.rows]));
-    ok(rows.hmBull > small.hmBull && rows.hmBear > small.hmBear && rows.hmAlerts > small.hmAlerts, `the boards and the alerts show more rows than at 1440x820 (${rows.hmBull}, ${rows.hmBear} and ${rows.hmAlerts} against ${small.hmBull}, ${small.hmBear} and ${small.hmAlerts})`);
+    ok(rows.hmBull > small.hmBull && rows.hmBear > small.hmBear, `the boards show more rows than at 1440x820 (${rows.hmBull} and ${rows.hmBear} against ${small.hmBull} and ${small.hmBear})`);
+    ok(!("hmAlerts" in rows), "and Home carries no Alerts tile under the switch");
     ok(rows.hmNews >= 3, `Headlines is a list at this size (${rows.hmNews} rows under the lead)`);
   }
   if (on("ticker")) {

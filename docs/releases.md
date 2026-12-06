@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.16.0 · 2026-12-06 · feature · Names and logos for every asset: read once a week, stored by the site, and shown in the head of every asset's page
 ## 2.15.0 · 2026-12-06 · feature · The engine cross-check leaves the ticker page, and the largest names keep the financials the nightly stores
 ## 2.14.2 · 2026-12-06 · performance · Home and Market do about a third less style work as they load: the brand mark no longer makes the browser search the whole page for the freshness pill on every insert
 ## 2.14.1 · 2026-12-06 · performance · The retired wires product is out of the code: a Worker 13% smaller to upload and 32 fewer suites between a change and production

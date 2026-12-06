@@ -1374,6 +1374,82 @@ where the card ends.
 page before it measures contrast, so every page's text is held to 4.5:1
 over the field and its stars.
 
+## Home under the switch: the bento, and the rail at rest
+
+The owner's direction of 2026-12-06: Home takes the placement of his picture, not its look. The glass, the
+curves, the ground and the type scale stay as the sections above define them.
+
+### The placement
+
+The picture is 1672 x 941. Its stage runs from x 13 to 1660 and from y 105 to 910, in three rows of 381, 225
+and 173 px with 12 to 13 px between them. Each row has column lines of its own:
+
+| Row | Tiles, left to right | Widths in the picture (px) |
+|---|---|---|
+| A | the tide over three reading tiles; the Neuron over Headlines; the flow network | 580, 376, 667 |
+| B | Bullish, Bearish, Leaders | 493, 524, 607 |
+| C | Sectors, Metals, Volatility, What changed, Reporting, Nearly in | 494, 220, 217, 235, 227, 199 |
+
+In row A the tide is 301 px over reading tiles of 70 px, and the Neuron is 118 px over Headlines of 252 px.
+
+One CSS grid carries all of it. Its columns are the union of the three rows' lines: nine `fr` tracks taken
+from the picture's pixels (493, 75, 132, 216, 4, 48, 158, 226, 199) with a gutter track between each pair,
+and its rows are 117.7, 169.7, 69.6, 225 and 173 `fr` with a gutter between each pair. Every gutter is one
+length, `--g`, 0.7286% of the stage's width held between 8 and 20 px, so gutters scale with the frame. A tile
+is placed by line numbers, never by a named area, because no rectangle of named cells can describe three
+rows that do not share their lines. The stage box is set in viewport units (0.78vw to 99.28vw, 11.16vh to
+96.7vh), so a 16:9 window of any size puts every tile on the picture's fractions; the top bar keeps its 56 px
+and the band between it and the stage takes what is left.
+
+The placement holds at the xl and l fits. The m fit keeps a twelve-column area map in the same order (the
+reading tiles under the tide, Headlines under the Neuron); the s fit keeps the pager, with the picture's first
+column and the Neuron over Headlines as its first page.
+
+### What a tile carries
+
+A tile shows what the picture's tile shows and no more; what would otherwise be unreachable sits behind the
+tile's chevron or its disclosure button, which is drawn when the pointer or focus is in the tile.
+
+- The tide tile: the net figure, the lean chip, the cap-weighted line, three rows (Net calls, Net puts,
+  0DTE), and the chart. A Session and Daily switch chooses the chart: Daily is the day's net tide as signed
+  bars under the index's close on one date axis, with one line of how often they had the same sign, printed
+  as the route gives it with its count and interval. The tile opens on Daily only when the daily ledger
+  answers; a ledger that is not written, holds one day, or is not the contract is said in words.
+- Three reading tiles, Flow bias, Breadth and Put/Call, replace the chip row. Each is a button that opens the
+  reading's disclosure. A reading that is absent is a dash with its reason in the title.
+- Headlines: each row has a 44 px thumbnail, the headline on two lines, the source and the names it carries,
+  and its age. The thumbnail is the mark of the first screened name in the row; a row that names none gets a
+  drawn glyph on a tinted tile, by the tier of its source (newsroom, release wire, notice). A thumbnail is
+  never a photograph.
+- The Alerts tile and the hero's chip row are not on this page.
+
+### The rail
+
+On every Flows page under the switch the rail is hidden at rest and the page has the whole width. The top
+bar's first control is drawn as the brand mark. A press opens the rail as a drawer at any width: focus goes
+into it, the page behind is inert, Escape closes it and returns focus to the mark. On a fine pointer from
+1025 px, resting on the mark or on the left edge of the window shows the rail without taking the page, and it
+leaves when the pointer does. A pin in the rail's head keeps it open: the first-party cookie `fn_rail=pin`
+(Path `/flows`, one year) is served as `data-rail="pin"` on the body, so a pinned rail is in the first paint,
+and pinned is the layout the pages had before. A phone has no pin.
+
+### Proof
+
+`tests/flows-home-bento-render.mjs` measures every tile's box in a browser at 1672 x 941, 1920 x 1080 and
+2560 x 1440 and holds each edge within 1% of the frame of the picture's own pixels, with four planted wrong
+builds (two tiles swapped, a wrong column track, the rows of another grid, a tile left on the page). It also
+holds the three smaller fits, the reading tiles against the market payload, the thumbnails by kind, the daily
+view against its contract, and the rail at rest, opened, closed, shown by the pointer, pinned, served pinned
+and on a phone.
+
+### What is not done
+
+Home's design rules sit in the shared design sheet, so every page under the switch downloads them; a
+Home-only sheet needs the curve build to read a second design sheet. At 1440 x 820 the network tile is 574 px
+wide, under the 640 px the scene and the four-column map need, so it shows the single-layer map. Names and
+logos on the other tiles and pages, and the Financials module on a name's page, are the next steps of the
+same direction.
+
 ## Forced colors
 
 `@media (forced-colors: active)` gives the module, chip and button a

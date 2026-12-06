@@ -231,6 +231,12 @@ for (const name of Object.keys(CSS_KIB)) { CSS_KIB[name] += PULSE_BEAT.cssBytes 
 const ORB_SLOT = { bytes: 542, gzip: 117, why: "the Neuron orb docked in the top bar: flows.css reserves the 44 px slot oracleShell puts at the bar's end, lets the bar title give way first (and take no width while a hero hides it) and the freshness label shrink with an ellipsis, and closes the bar's gaps and the freshness button's padding to 4 px on a phone, where the slot also takes 8 px of the gutter, so the orb, its pill and its toast never sit over page content; 78,958 to 79,500 B raw and 15,732 to 15,849 B gzip, on every Flows route that links flows.css" };
 for (const name of Object.keys(CSS_KIB)) { CSS_KIB[name] += ORB_SLOT.bytes / 1024; CSS_GZIP_KIB[name] += ORB_SLOT.gzip / 1024; }
 for (const name of Object.keys(CSS_KIB)) { CSS_KIB[name] += COLD_GROUND.bytes / 1024; CSS_GZIP_KIB[name] += COLD_GROUND.gzip / 1024; }
+const ASSET_MARK = { od: "DIR-2026-12-06-14", cssBytes: 1324, cssGzip: 320, tickerBytes: 673, tickerGzip: 227, tickerCss: 44, tickerCssGzip: 23, helperKib: 4, g2Bytes: 2737, g2Gzip: 231, why: "names and logos for every asset: flows.css gains the .ui-logo box every page can use (a reserved square, the light tile behind an image, the monogram, twelve tints, forced colours), the ticker's head places the mark and repaints its name when the list arrives, and flows-asset.js is one small script the route adds after the kernel only while FLOWS_ASSETS is on" };
+for (const name of Object.keys(CSS_KIB)) { CSS_KIB[name] += ASSET_MARK.cssBytes / 1024; CSS_GZIP_KIB[name] += ASSET_MARK.cssGzip / 1024; }
+CSS_KIB.tickerPage += ASSET_MARK.tickerCss / 1024;
+CSS_GZIP_KIB.tickerPage += ASSET_MARK.tickerCssGzip / 1024;
+CEILING_KIB.tickerPage += ASSET_MARK.tickerBytes / 1024;
+GZIP_KIB.tickerPage += ASSET_MARK.tickerGzip / 1024;
 for (const name of ["deskPage", "sidePage", "watchPage"]) {
   CEILING_KIB[name] += MEMBER_EXPORT_JS.bytes / 1024;
   GZIP_KIB[name] += MEMBER_EXPORT_JS.gzip / 1024;
@@ -269,6 +275,10 @@ GZIP_KIB.tickerPage += TICKER_WIDE.gzip / 1024;
 const HOME_WIDE = { od: "DESIGN-H", bytes: 284, gzip: 106, deferredBytes: 637, why: "2560 x 1440 on Home, under the design switch: flows-overview.js draws up to sixteen rows of a board and of a list where it drew ten and eight, because the grid for very large screens has room for fourteen and the fitter hides what does not fit, and shows the headlines tile's list when the tile is tall (284 B raw, 106 B gzip: 113,147 to 113,431 B); the deferred flows-overview-below.js writes that list, the headlines after the lead with their age and source (637 B raw, 148 B gzip: 43,156 to 43,793 B). With the switch off the caps are the old ones and no list is written" };
 CEILING_KIB.overviewPage += HOME_WIDE.bytes / 1024;
 GZIP_KIB.overviewPage += HOME_WIDE.gzip / 1024;
+const HOME_PICTURE = { od: "DIR-2026-12-06-J", kernelBytes: 487, kernelGzip: 147, bytes: 2322, gzip: 674, belowBytes: 2147, tideBytes: 9791, netBytes: 67, clientBytes: 1753, clientGzip: 567, d2Kib: 36.25, d2GzipKib: 4.75, g2Kib: 2.25, g2GzipKib: 0.25, why: "the owner's direction of 2026-12-06 11:36 UTC: under the design switch Home takes the placement of his picture, its headlines carry a thumbnail, its tide tile has a daily view, and on every Flows page the rail is hidden at rest. The kernel treats an unpinned page under the design as a drawer at every width and can show the rail without taking the page (487 B raw, 147 B gzip, on every route that loads it; with the switch off the branch is not taken). flows-overview.js fills the three reading tiles from the readings the chip row was built from, keeps the Session and Daily switch of the tide tile and lets a one-row headline list stand (2,322 B raw, 674 B gzip). Deferred on Home: the headline rows with their thumbnails in flows-overview-below.js (2,147 B), the daily tide chunk flows-overview-tide.js, asked for at idle and only by the bento (9,791 B), and 67 B in flows-net.js for a tile-sized scene. flows-glass.js, which only the design switch links, wires the pin, the pointer's rest on the brand mark and the left edge (1,753 B raw, 567 B gzip). The design sheet carries the placement, the tile faces at each fit, the rail and the daily chart (36.25 KiB raw, 4.75 KiB gzip, linked only under the switch), and the curve sheet mirrors its new radii (2.25 KiB raw). Home's rules sit in the shared design sheet because the curve build reads one design sheet; a Home-only sheet is the next step and would return these bytes to every other page" };
+for (const name of Object.keys(CEILING_KIB)) { CEILING_KIB[name] += HOME_PICTURE.kernelBytes / 1024; GZIP_KIB[name] += HOME_PICTURE.kernelGzip / 1024; }
+CEILING_KIB.overviewPage += HOME_PICTURE.bytes / 1024;
+GZIP_KIB.overviewPage += HOME_PICTURE.gzip / 1024;
 const SESSION_SHARE = { bytes: 904, gzip: 217, why: "Home reads the whole-session option premium the nightly publishes beside the alerts and says what share of it the alerts are, measured as 904 B raw and 217 B gzip of flows-overview.js with node tests/flows-weight.mjs" };
 CEILING_KIB.overviewPage += SESSION_SHARE.bytes / 1024;
 GZIP_KIB.overviewPage += SESSION_SHARE.gzip / 1024;
@@ -347,7 +357,7 @@ const DEFERRED = {
   macroPage: { groups: { "macro-charts": ["/assets/js/flows-macro-charts.js"] } },
   ledgerPage: { groups: { "ledger-live": ["/assets/js/flows-rt.js", "/assets/js/flows-ledger.bundle.js", "/assets/js/flows-sfc-live.js"] } },
   statusPage: { groups: { "status-panels": ["/assets/js/flows-chart.js", "/assets/js/flows-status-latency.js", "/assets/js/flows-status-capacity.js", "/assets/js/flows-status-coverage.js"] } },
-  overviewPage: { groups: { "home-below": "/assets/js/flows-overview-below.js", "home-net": "/assets/js/flows-net.js", "home-netmap": "/assets/js/flows-net-map.js", "nn-orb": "/assets/js/flows-nn-orb.js" }, modules: ["hmChg", "hmVol", "hmEvents", "hmNews"] },
+  overviewPage: { groups: { "home-below": "/assets/js/flows-overview-below.js", "home-net": "/assets/js/flows-net.js", "home-netmap": "/assets/js/flows-net-map.js", "nn-orb": "/assets/js/flows-nn-orb.js", "home-tide": "/assets/js/flows-overview-tide.js" }, modules: ["hmChg", "hmVol", "hmEvents", "hmNews"] },
 };
 const SHARED_DEFERRED = {
   dock: { file: "/assets/js/flows-ask.js", declared: /<aside[^>]*\bid="askDock"[^>]*\bdata-src="([^"?]+)/ },
@@ -417,6 +427,7 @@ GZIP_KIB.movesPage += REVIEW_TWO.movesGzip / 1024;
 DEFERRED_KIB.marketPage += REVIEW_TWO.floorBytes / 1024;
 DEFERRED_KIB.overviewPage += REVIEW_TWO.belowBytes / 1024;
 DEFERRED_KIB.overviewPage += HOME_WIDE.deferredBytes / 1024;
+DEFERRED_KIB.overviewPage += (HOME_PICTURE.belowBytes + HOME_PICTURE.tideBytes + HOME_PICTURE.netBytes) / 1024;
 const HEADLINES_FIRST = { od: "DIR-2026-12-05-9", belowBytes: 1694, why: "the owner's direction of 2026-12-05, item 9, a finding of the review of the live Home page: the Headlines tile led with the newest row whatever it was, and 51 of the 60 rows stored on 2026-12-04 came from three release wires. The feed's major flag does not separate the two kinds (seven of the nine rows it flagged that day were release-wire rows), so the tile and the eight rows behind All are picked by source tier: a newsroom row that is major or names a screened or carded name, a newsroom row, a release that is major or names one, a release, and a law-firm notice on a release wire last, shown in stored order with the rule stated in the list's lead only when it changed the list (the ten release wires, the notice pattern, newsTier, newsPick and one clause of the cap sentence, in the deferred Home chunk; the list and the pattern are held equal to the leaf's by the Home headlines render test). The first-paint file's 102 bytes, the set of universe names it hands the painter and the repaint when the universe lands, fit the headroom it had." };
 DEFERRED_KIB.overviewPage += HEADLINES_FIRST.belowBytes / 1024;
 for (const name of ["marketPage", "overviewPage", "networkPage"]) CSS_KIB[name] += RELATIONS_DAILY.mapCssBytes / 1024;
@@ -490,7 +501,7 @@ const measured = [];
 for (const name of pageNames) {
   let html;
   try {
-    html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage" }));
+    html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" }));
   } catch (error) {
     assert.fail(`${name} threw while rendering: ${error && error.message}`);
   }
@@ -577,7 +588,7 @@ for (const m of measured) {
 }
 
 {
-  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes, gzip: 72969 + RT_HALTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 };
+  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes, gzip: 72969 + RT_HALTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip };
   eq(judge(base).join("; "), "", "the ledger judge passes today's market route");
   ok(judge({ ...base, gzip: base.gzip + 8 * 1024 }).length > 0,
      "the judge fails a route inflated by 8 KiB of gzip");
@@ -589,7 +600,7 @@ for (const m of measured) {
   ok(judge({ ...base, raw: base.raw - 13 * 1024 }).length > 0,
      "the ratchet fails a route that saved 13 KiB raw and left its ceiling where it was");
   ok(judge({ ...base, name: "nowhere" }).length === 4, "a route with no ceilings fails on all four bases");
-  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes, gzip: 40627 + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + LENS_GATE.gzip + EARLY_READS.kernelGzip, css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes, cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip };
+  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes + HOME_PICTURE.kernelBytes, gzip: 40627 + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + LENS_GATE.gzip + EARLY_READS.kernelGzip + HOME_PICTURE.kernelGzip, css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes + ASSET_MARK.cssBytes, cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip + ASSET_MARK.cssGzip };
   eq(judge(events).join("; "), "", "events, whose ceiling is held for the earnings strip, passes with its wide raw headroom");
   eq(Object.keys(HELD_RAW_KIB).join(", "), "eventsPage", "events is the only route whose raw ceiling is held above the ratchet");
 }
@@ -682,7 +693,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       ok(pageNames.includes(name) && !chartRoutes.includes(name), `${name} does not link flows-chart.js`);
     }
     for (const name of CHART_ROUTES) {
-      const html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage" }));
+      const html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" }));
       const order = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1].split("?")[0]);
       const at = order.indexOf("/assets/js/flows-ui.js");
       ok(at >= 0 && order[at + 1] === "/assets/js/flows-chart.js",
@@ -691,7 +702,7 @@ for (const name of Object.keys(CEILING_KIB)) {
     }
     const core = sizeOf("/assets/js/flows-ui.js"), lib = sizeOf("/assets/js/flows-chart.js");
     console.log("  flows-ui.js " + core + " B, flows-chart.js " + lib + " B");
-    ok(core < 71000 + NN_KERNEL.uiBytes + 64 + FORMAT_CORE.bytes + HORIZON_CORE.bytes + CALIB_READ.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes, `flows-ui.js is the core alone (${core} B): the chart library is not in it`);
+    ok(core < 71000 + NN_KERNEL.uiBytes + 64 + FORMAT_CORE.bytes + HORIZON_CORE.bytes + CALIB_READ.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + HOME_PICTURE.kernelBytes, `flows-ui.js is the core alone (${core} B): the chart library is not in it`);
     ok(!/const chart = Object\.freeze|function (drawLine|diverging|heatmap|payoff|sparkline)\(/.test(readFileSync(new URL("assets/js/flows-ui.js", REPO), "utf8")),
        "and none of the chart drawing functions is left behind in the core");
   }
@@ -800,7 +811,7 @@ for (const name of Object.keys(CEILING_KIB)) {
     eq(found["flows-glass.js"].count, 1, "the ground's client starts one worker");
     ok(/w = new Worker\(c\.dataset\.src\);/.test(readFileSync(new URL("flows-glass.js", assetDir), "utf8")), "from its own canvas's data-src, which names the client itself: one file is the page's script and the worker");
     {
-      const GROUND_CLIENT = { od: "DESIGN-C", bytes: 62054, gzip: 19418, slack: 1024, why: "the ground of design 2 is drawn, not layered: a light field summed as radiance and dithered before it is rounded cannot be written as stylesheet gradients, which an engine adds in encoded values and rounds layer by layer. flows-glass.js is one deferred file with two roles: on the page it reads the field's table from the generated sheet, hands two canvases to a worker and never draws; as that worker it paints the field once a size (about 130 ms at 1440x820, off the main thread) and, while the winter scene is on, hangs the eave: a fir garland of about ten needles a pixel of width with snow and coloured bulbs, rasterised in linear light on the device's own grid (about 250 ms at 1440 px, once a size), and repaints the patch of a twinkling bulb twelve times a second (0.5 ms a tick at one canvas pixel a CSS pixel, 1.4 ms at two). It grew by 11,233 B (2,836 B gzip) with the eave: the garland's geometry, the coverage of a needle, a mound and a bulb, and the painter that keeps what each bulb adds as its own patch are 8.9 KB of source, and the roles grew by 2.3 KB for the second canvas and the device scale. The yard, a line of snowy firs with one lit fir in every second group on a bank of snow, drawn the same way on a third canvas over the bottom 120 px of the open pages alone (the sign-in page, a refused sign-in, the not-found page), added 6,445 B more (about 1.9 KB gzip): 4.9 KB of leaf source for the firs, the bank and the band's own sky, 1.6 KB of roles, which also measure where the page's card ends so that the yard is planted only with clear space above it; it costs a page that has no yard canvas nothing but those bytes, and an open page about 250 ms of worker time at 1440 px on a dense display. 25.8 KB of the file was the optics leaf's own source, written into it by the build so that the page and the proof run the same arithmetic. The shader glass added 26,817 B (8,851 B gzip), to 62,054 B and 19,418 B gzip: the rim of every glass surface that lies on the ground is one WebGL2 fragment shader, and its role on the page is 18.7 KB (one context, a device probe read back as numbers before the root is marked, the measure of each surface and its lens, strips packed into one atlas and read back once a flush, a drawing buffer given back at rest, the observers, and the five ways back to the stylesheet rim), the fragment and vertex shaders travel as 5.7 KB of text written from the leaf, and three more leaf functions are mirrored (the strips of a surface, the atlas, the field as uniforms; 2.3 KB). It costs a device that fails the probe, a software rasteriser, and a reader who asked for less transparency, more contrast or forced colours nothing but those bytes. It is linked only under the FLOWS_DESIGN switch, after every script of the page, so no route ceiling above moves" };
+      const GROUND_CLIENT = { od: "DESIGN-C", bytes: 62054 + HOME_PICTURE.clientBytes, gzip: 19418 + HOME_PICTURE.clientGzip, slack: 1024, why: "the ground of design 2 is drawn, not layered: a light field summed as radiance and dithered before it is rounded cannot be written as stylesheet gradients, which an engine adds in encoded values and rounds layer by layer. flows-glass.js is one deferred file with two roles: on the page it reads the field's table from the generated sheet, hands two canvases to a worker and never draws; as that worker it paints the field once a size (about 130 ms at 1440x820, off the main thread) and, while the winter scene is on, hangs the eave: a fir garland of about ten needles a pixel of width with snow and coloured bulbs, rasterised in linear light on the device's own grid (about 250 ms at 1440 px, once a size), and repaints the patch of a twinkling bulb twelve times a second (0.5 ms a tick at one canvas pixel a CSS pixel, 1.4 ms at two). It grew by 11,233 B (2,836 B gzip) with the eave: the garland's geometry, the coverage of a needle, a mound and a bulb, and the painter that keeps what each bulb adds as its own patch are 8.9 KB of source, and the roles grew by 2.3 KB for the second canvas and the device scale. The yard, a line of snowy firs with one lit fir in every second group on a bank of snow, drawn the same way on a third canvas over the bottom 120 px of the open pages alone (the sign-in page, a refused sign-in, the not-found page), added 6,445 B more (about 1.9 KB gzip): 4.9 KB of leaf source for the firs, the bank and the band's own sky, 1.6 KB of roles, which also measure where the page's card ends so that the yard is planted only with clear space above it; it costs a page that has no yard canvas nothing but those bytes, and an open page about 250 ms of worker time at 1440 px on a dense display. 25.8 KB of the file was the optics leaf's own source, written into it by the build so that the page and the proof run the same arithmetic. The shader glass added 26,817 B (8,851 B gzip), to 62,054 B and 19,418 B gzip: the rim of every glass surface that lies on the ground is one WebGL2 fragment shader, and its role on the page is 18.7 KB (one context, a device probe read back as numbers before the root is marked, the measure of each surface and its lens, strips packed into one atlas and read back once a flush, a drawing buffer given back at rest, the observers, and the five ways back to the stylesheet rim), the fragment and vertex shaders travel as 5.7 KB of text written from the leaf, and three more leaf functions are mirrored (the strips of a surface, the atlas, the field as uniforms; 2.3 KB). It costs a device that fails the probe, a software rasteriser, and a reader who asked for less transparency, more contrast or forced colours nothing but those bytes. It is linked only under the FLOWS_DESIGN switch, after every script of the page, so no route ceiling above moves" };
       const bytes = statSync(new URL("flows-glass.js", assetDir)).size, zipped = gzipOf("/assets/js/flows-glass.js");
       ok(bytes <= GROUND_CLIENT.bytes + GROUND_CLIENT.slack && bytes >= GROUND_CLIENT.bytes - 3 * GROUND_CLIENT.slack, `flows-glass.js is ${bytes} B raw, within 1 KiB over and 3 KiB under its stated ${GROUND_CLIENT.bytes} B (${GROUND_CLIENT.od})`);
       ok(zipped <= GROUND_CLIENT.gzip + GROUND_CLIENT.slack / 2, `flows-glass.js is ${zipped} B gzip against its stated ${GROUND_CLIENT.gzip} B`);
@@ -844,6 +855,14 @@ for (const name of Object.keys(CEILING_KIB)) {
       const added = shelled.length - m.html.length;
       ok(added > 0 && added <= ORACLE_MARKUP_BYTES + 400, `${m.name}: the Neuron's placeholder adds ${added} B of markup`);
       eq(PAGES.oracleShell(m.html, "off", "overview"), m.html, `${m.name}: with the switch off the page is untouched`);
+    }
+    const assetBytes = sizeOf("/assets/js/flows-asset.js");
+    ok(assetBytes > 0 && assetBytes <= ASSET_MARK.helperKib * 1024, `the names-and-logos helper weighs ${assetBytes} B, inside its stated ${ASSET_MARK.helperKib} KiB, and is on a page only while its switch is on`);
+    for (const m of measured) {
+      eq(PAGES.assetShell(m.html, false), m.html, `${m.name}: with the names-and-logos switch off the page is untouched`);
+      const on = PAGES.assetShell(m.html, true);
+      const hasKernel = m.parts.some((p) => /^flows-ui\.js/.test(p));
+      eq(on.length - m.html.length, hasKernel ? ("\n<script src=\"/assets/js/flows-asset.js?v=" + read("/assets/version.txt").trim() + "\" defer></script>").length : 0, `${m.name}: with it on ${hasKernel ? "one script tag is added after the kernel" : "a page with no kernel gets nothing"}`);
     }
     const drillBytes = sizeOf("/assets/js/flows-drill.js");
     ok(drillBytes > 0 && drillBytes <= FLOWLAB_ENTRY.bytes + FLOWLAB_DRILL_READS.bytes, `the drill sheet weighs ${drillBytes} B, inside its stated ${FLOWLAB_ENTRY.bytes + FLOWLAB_DRILL_READS.bytes} B, and loads only when a page carries #fxFlowlab`);
@@ -930,6 +949,10 @@ for (const name of Object.keys(CEILING_KIB)) {
   const off = String(PAGES.overviewPage({ username: "anilkaya" }));
   const on = PAGES.designShell(off, true);
   const linked = (html) => [...html.matchAll(/<link rel="stylesheet" href="([^"?]+)(?:\?v=\d+)?">/g)].map((m) => m[1]);
+  const g2Sheet = "/assets/css/flows-g2.css";
+  DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + ASSET_MARK.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + ASSET_MARK.g2Gzip / 1024 };
+  DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + HOME_PICTURE.g2Kib, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + HOME_PICTURE.g2GzipKib };
+  DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + HOME_PICTURE.d2Kib, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + HOME_PICTURE.d2GzipKib };
   const added = linked(on).filter((href) => !linked(off).includes(href));
   eq(added.join(", "), Object.keys(DESIGN_SHEETS).filter((k) => k.startsWith("/")).join(", "), "THE DESIGN SWITCH LINKS EXACTLY THE SHEETS THE LEDGER WEIGHS, read from the HTML designShell emits");
   eq(linked(on).slice(-added.length).join(", "), added.join(", "), "and they are the last sheets of the head");

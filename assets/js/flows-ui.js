@@ -1327,7 +1327,9 @@
     const sideKeep = (v) => { try { if (v === undefined) { const m = /(?:^|; )fx_side=([01])/.exec(document.cookie); return m ? m[1] === "1" : null; } document.cookie = "fx_side=" + (v === null ? "; Max-Age=0" : +v + "; Max-Age=31536000") + "; Path=/flows; SameSite=Lax"; } catch (_) { } return null; };
     const rest = () => body.dataset.design === "2" && body.dataset.rail !== "pin";
     const wide = () => WIDE.matches && !rest();
-    let peek = false, sidePref = rest() && WIDE.matches ? null : sideKeep();
+    let sidePref = sideKeep();
+    let peek = false;
+    if (rest() && WIDE.matches) sidePref = null;
     const behind = ["fxBar", "flowsMain", "fxTabs", "askDock"].map($).filter(Boolean);
     const sideOn = () => sidePref ?? wide();
     const sidePaint = () => {

@@ -19,8 +19,8 @@ const PAD_TOP = 14, SILL_TOP = 28;
 const Z = Object.freeze({ page: "20", bar: "101", side: "121", sill: "99", flakes: "99" });
 const SEL = ".ui-card, .ui-mod, .ftg-card, .ft-strip, .ft-rail, .ft-gchart, .fv2-destination, .fx-doc > section, .fx-doc:not(:has(> section, > .fx-doc-list)), .fx-doc-term, .flows-auth__card, .fx-bar .fx-search, .fx-bar .ak-dock-tab, .fx-bar .ui-fresh, .fx-side, .fx-tabs";
 
-const dress = (html, snow = true) => PAGES.snowShell(PAGES.designShell(String(html), true), snow);
-const HOME = () => PAGES.overviewPage({ username: "anilkaya", net: true });
+const dress = (html, snow = true) => PAGES.railShell(PAGES.snowShell(PAGES.designShell(String(html), true), snow), "fn_rail=pin");
+const HOME = () => PAGES.overviewPage({ username: "anilkaya", net: true, design: true });
 const MARKET = () => PAGES.marketPage({ username: "anilkaya", owner: true, scenes: true });
 const ABOUT = () => PAGES.aboutPage();
 

@@ -1,5 +1,5 @@
 import { HttpError, fixtureRefused, redirect, tickerParam } from "../http.js";
-import { FLOWS_PAGES, designShell, ownerNav, macroNav, oracleShell, positioningNav, railShell, sideShell, snowShell } from "../../shared/flows-pages.js";
+import { FLOWS_PAGES, assetShell, designShell, ownerNav, macroNav, oracleShell, positioningNav, railShell, sideShell, snowShell } from "../../shared/flows-pages.js";
 import { memberShell } from "../../shared/flows-member-shell.js";
 import { modeOf } from "../../shared/flows-member-state.js";
 import { EXPORT_PAGES, pageHold } from "../../shared/flows-export-build.js";
@@ -20,6 +20,8 @@ const homeNet = (env, owner) => {
   const mode = String(env && env.FLOWS_HOME_NET || "").trim().toLowerCase();
   return mode === "on" || (mode === "owner" && owner === true);
 };
+
+export const assetsOn = (env) => String(env && env.FLOWS_ASSETS || "").trim().toLowerCase() === "on";
 
 const oracleMode = (env, owner) => {
   const mode = String(env && env.FLOWS_ORACLE || "").trim().toLowerCase();
@@ -161,7 +163,7 @@ export function flowsPageRows(deps) {
         if (page.flowlab && !labOn) throw HttpError.of("not_found");
         const shown = memberShell(oracleShell(flowlabShell(page.render(session.username, summary, owner, scenesOn(env, session.username), env, voldeskOn(env, session.username), { macroOn, macroLiveOn }), slug, labOn), oracleMode(env, owner), slug), memberOptions(env, owner, slug));
         const shelled = macroOn(env, owner) ? macroNav(shown) : shown;
-        const railed = positioningNav(shelled, positioningMode(env, owner), slug);
+        const railed = assetShell(positioningNav(shelled, positioningMode(env, owner), slug), assetsOn(env));
         const cookie = request.headers.get("Cookie");
         return html(railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie));
       },

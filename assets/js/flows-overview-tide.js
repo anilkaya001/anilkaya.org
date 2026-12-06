@@ -52,7 +52,7 @@
 
   function geometry(m, W, H) {
     const n = m.days.length, x0 = PAD.l, x1 = W - PAD.r, bw = (x1 - x0) / n;
-    const two = m.closes >= 2, top = PAD.t, bottom = H - PAD.b;
+    const two = Boolean(m.index) && m.closes >= 2, top = PAD.t, bottom = H - PAD.b;
     const cut = two ? Math.round(top + (bottom - top) * SPLIT) : top;
     const barTop = two ? cut + 12 : top;
     const closes = m.days.map((x) => x.close).filter((v) => v !== null);

@@ -55,6 +55,8 @@ export const PRODUCTS = Object.freeze({
   hist: product({ kind: "ticker", required: ["v", "ticker", "sessionDate", "generatedAt"] }),
   oracle: product({ kind: "ticker", shrinks: true, required: ["v", "ticker", "sessionDate", "generatedAt", "state", "calls"] }),
   quotes: product({ kind: "ticker", shrinks: true, required: ["v", "ticker", "sessionDate", "generatedAt", "px", "q"] }),
+  logo: product({ kind: "ticker", shrinks: true, required: ["v", "ticker", "sessionDate", "generatedAt", "type", "n", "ver", "b64"] }),
+  names: product({ kind: "view", shrinks: true, required: ["v", "sessionDate", "generatedAt", "n", "t", "nm", "lg", "d"] }),
   universe: product({ kind: "view", required: ["v", "sessionDate", "generatedAt", "n", "t", "cols", "units"] }),
   board: product({ kind: "view", required: ["v", "side", "sessionDate", "generatedAt", "rows"] }),
   roster: product({ kind: "view", required: ["v", "sessionDate", "generatedAt", "depth"] }),
@@ -65,15 +67,15 @@ export const PRODUCTS = Object.freeze({
 
 export function productOf(key) {
   const text = String(key);
-  const prefixed = /^(card-x|card|hist|oracle|quotes):/.exec(text);
+  const prefixed = /^(card-x|card|hist|oracle|quotes|logo):/.exec(text);
   if (prefixed) return prefixed[1];
-  if (text === "universe" || text === "roster" || text === "focus" || text === "meta") return text;
+  if (text === "universe" || text === "roster" || text === "focus" || text === "meta" || text === "names") return text;
   if (text.startsWith("board:")) return "board";
   return "view";
 }
 
 export const tickerOfKey = (key) => {
-  const prefixed = /^(?:card-x|card|hist|oracle|quotes):(.*)$/.exec(String(key));
+  const prefixed = /^(?:card-x|card|hist|oracle|quotes|logo):(.*)$/.exec(String(key));
   return prefixed ? prefixed[1] : null;
 };
 
@@ -251,6 +253,30 @@ function quotesChecks(obj, structural) {
   }
 }
 
+const LOGO_TYPES = Object.freeze(["image/webp", "image/png", "image/jpeg"]);
+
+function logoChecks(obj, structural) {
+  if (obj.v !== undefined && obj.v !== 1) structural.push({ code: "schema_version", path: "v" });
+  if (obj.type !== undefined && !LOGO_TYPES.includes(obj.type)) structural.push({ code: "invalid_shape", path: "type" });
+  if (obj.b64 !== undefined && !(typeof obj.b64 === "string" && obj.b64.length > 0)) structural.push({ code: "invalid_shape", path: "b64" });
+  for (const k of ["n", "ver"]) if (obj[k] !== undefined && !(Number.isInteger(obj[k]) && obj[k] > 0)) structural.push({ code: "invalid_shape", path: k });
+}
+
+function namesChecks(obj, structural) {
+  if (obj.v !== undefined && obj.v !== 1) structural.push({ code: "schema_version", path: "v" });
+  if (obj.t === undefined) return;
+  if (!Array.isArray(obj.t)) { structural.push({ code: "rows_type", path: "t" }); return; }
+  if (obj.n !== undefined && obj.n !== obj.t.length) structural.push({ code: "n_mismatch", path: "n" });
+  for (const k of ["nm", "lg", "d"]) {
+    if (obj[k] === undefined) continue;
+    if (!Array.isArray(obj[k])) structural.push({ code: "rows_type", path: k });
+    else if (obj[k].length !== obj.t.length) structural.push({ code: "column_length", path: k });
+  }
+  for (let i = 0; i < obj.t.length; i++) {
+    if (typeof obj.t[i] !== "string" || !TICKER_RE.test(obj.t[i])) { structural.push({ code: "ticker_grammar", path: "t[" + i + "]" }); return; }
+  }
+}
+
 function basePanels(id, obj) {
   if (id === "card") return { names: CARD_PANELS, ok: (n) => obj.panels && isObj(obj.panels) && isObj(obj.panels[n]) && PASS.has(obj.panels[n].status) };
   if (id === "card-x") return { names: CARDX_SECTIONS, ok: (n) => isObj(obj[n]) && PASS.has(obj[n].status) };
@@ -306,6 +332,8 @@ export function inspect(key, text, { now = Date.now() } = {}) {
     if (id === "hist" && obj.v !== undefined && !(Number.isInteger(obj.v) && obj.v >= 1)) structural.push({ code: "schema_version", path: "v" });
     if (id === "oracle") oracleChecks(obj, structural);
     if (id === "quotes") quotesChecks(obj, structural);
+    if (id === "logo") logoChecks(obj, structural);
+    if (id === "names") namesChecks(obj, structural);
     if (id === "universe") universeChecks(obj, structural, flags);
     if (id === "board") boardChecks(obj, structural);
     if (id === "focus" && obj.rows !== undefined && !isObj(obj.rows)) structural.push({ code: "invalid_shape", path: "rows" });

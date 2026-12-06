@@ -53,6 +53,7 @@
     }
     .ui-card { corner-shape: superellipse(1.6); border-radius: 28.6px; }
     .ui-card::before, .ft-strip::before, .ft-rail::before, .ft-gchart::before { corner-shape: inherit; border-radius: inherit; }
+    .ui-logo { corner-shape: superellipse(1.6); border-radius: calc(calc(var(--logo) * 0.28) * 1.3); }
     .ui-seg { corner-shape: superellipse(1.6); border-radius: 11.7px; }
     .ui-seg-i { corner-shape: superellipse(1.6); border-radius: 9.1px; }
     .ui-seg-knob { corner-shape: superellipse(1.6); border-radius: 9.1px; }
@@ -726,6 +727,16 @@
     @media (pointer: coarse) {
       &.flows-body[data-design="2"][data-flows-page="positioning"] .flows-main > dialog.pos-sheet { corner-shape: superellipse(1.6); border-radius: 28.6px; }
     }
+    &.flows-body[data-design="2"] #fxSideBtn { corner-shape: superellipse(1.6); border-radius: 13px; }
+    &.flows-body[data-design="2"] .fx-pin { corner-shape: superellipse(1.6); border-radius: 13px; }
+    &.flows-body[data-design="2"] .hm-stage[data-bento] > .hm-hero { corner-shape: superellipse(1.6); border-radius: 28.6px; }
+    &.flows-body[data-design="2"] .hm-td-plot { corner-shape: superellipse(1.6); border-radius: 13px; }
+    &.flows-body[data-design="2"] .hm-td-retry { corner-shape: superellipse(1.6); border-radius: 13px; }
+    &.flows-body[data-design="2"] .hm-kpi { corner-shape: superellipse(1.6); border-radius: 18.2px; }
+    &.flows-body[data-design="2"] .hm-nws-t { corner-shape: superellipse(1.6); border-radius: 15.6px; }
+    @container hm (min-width: 1040px) and (min-height: 640px) {
+      &.flows-body[data-design="2"] .hm-stage[data-bento] :is(#ccEvents, #ccWatch) .ui-row { corner-shape: superellipse(1.6); border-radius: 7.8px; }
+    }
   }
 }
 
@@ -796,6 +807,10 @@
     }
     .ui-card { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
     .ui-card::before, .ft-strip::before, .ft-rail::before, .ft-gchart::before { border-radius: inherit; --g2-k: initial; --g2-f: initial; }
+    .ui-logo { border-radius: calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.69785); --g2-k: shape(from 0 min(calc(calc(var(--logo) * 0.28) * 1.3), 50%), curve to calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.204396) calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.204396) with 0 calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.73621) / 0 calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 2 * 0.204396), curve to min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) 0 with calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(calc(var(--logo) * 0.28) * 1.3), 50%)), curve to calc(100% - calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.204396)) calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) with 100% calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.73621), vline to calc(100% - min(calc(calc(var(--logo) * 0.28) * 1.3), 50%)), curve to calc(100% - calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.204396)) calc(100% - calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.204396)) with 100% calc(100% - calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.73621)) / 100% calc(100% - calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 2 * 0.204396)), curve to calc(100% - min(calc(calc(var(--logo) * 0.28) * 1.3), 50%)) 100% with calc(100% - calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 2 * 0.204396)) 100% / calc(100% - calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.73621)) 100%, hline to min(calc(calc(var(--logo) * 0.28) * 1.3), 50%), curve to calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.204396) calc(100% - calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.204396)) with calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.73621) 100% / calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 2 * 0.204396) 100%, curve to 0 calc(100% - min(calc(calc(var(--logo) * 0.28) * 1.3), 50%)) with 0 calc(100% - calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 2 * 0.204396)) / 0 calc(100% - calc(min(calc(calc(var(--logo) * 0.28) * 1.3), 50%) * 0.73621)), close); --g2-f: -2px; }
+    @media (forced-colors: active) {
+      .ui-logo, .ui-logo[data-state="img"] { --g2-o: -1px; }
+    }
     .ui-seg { border-radius: 8.1649px; --g2-k: initial; --g2-f: initial; }
     .ui-seg-i { border-radius: 6.3504px; --g2-k: initial; --g2-f: initial; }
     .ui-seg-knob { border-radius: 6.3504px; --g2-k: initial; --g2-f: initial; }
@@ -1651,6 +1666,20 @@
       &.flows-body[data-design="2"] .ak-onpage-go { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
       &.flows-body[data-design="2"][data-flows-page="positioning"] .flows-main > dialog.pos-sheet { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
     }
+    &.flows-body[data-design="2"] #fxSideBtn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-design="2"] .fx-pin { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-design="2"] .fx-pin:focus-visible { --g2-o: 2px; }
+    &.flows-body[data-design="2"] .hm-stage[data-bento] > .hm-hero { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
+    &.flows-body[data-design="2"] .hm-td-plot { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-design="2"] .hm-td-plot:focus-visible { --g2-o: 2px; }
+    &.flows-body[data-design="2"] .hm-td-retry { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-design="2"] .hm-td-retry:focus-visible { --g2-o: 2px; }
+    &.flows-body[data-design="2"] .hm-kpi { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
+    &.flows-body[data-design="2"] .hm-kpi:focus-visible { --g2-o: 2px; }
+    &.flows-body[data-design="2"] .hm-nws-t { border-radius: 10.8865px; --g2-k: initial; --g2-f: initial; }
+    @container hm (min-width: 1040px) and (min-height: 640px) {
+      &.flows-body[data-design="2"] .hm-stage[data-bento] :is(#ccEvents, #ccWatch) .ui-row { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
+    }
     .fn-fresh { border-radius: 17.9533px / 13.8102px; --g2-k: initial; --g2-f: initial; }
     .ui-calib { border-radius: 13.465px / 10.3577px; --g2-k: initial; --g2-f: initial; }
     .ft-v-meta .ui-capsule { border-radius: 13.465px / 10.3577px; --g2-k: initial; --g2-f: initial; }
@@ -1807,6 +1836,15 @@
     }
     &.flows-body[data-design="2"] .fl-pre[aria-checked="true"] { --g2-k: initial !important; --g2-f: initial !important; }
     &.flows-body[data-design="2"] dialog, &.flows-body[data-design="2"] .ak-dock-panel, &.flows-body[data-design="2"] .ft-sheet { --g2-k: initial !important; --g2-f: initial !important; }
+    @media (min-width: 1025px) {
+      &.flows-body[data-design="2"].has-rail.has-side-open:not([data-rail="pin"]) > .fx-side { --g2-k: initial !important; --g2-f: initial !important; }
+    }
+    @container hm (min-width: 1040px) and (min-height: 640px) {
+      &.flows-body[data-design="2"] .hm-stage[data-bento] > #hmEvents > .hm-big .hm-big-c { clip-path: inset(50%) !important; }
+    }
+    @media (min-width: 900px) {
+      &.flows-body[data-design="2"] .fx-bar .fx-mem[data-member-open="since"] .fx-search-l { clip-path: inset(50%) !important; }
+    }
     .mk-mt { --g2-k: initial !important; --g2-f: initial !important; }
     .mk-mt-b { --g2-k: initial !important; --g2-f: initial !important; }
     .mk-mt-d { --g2-k: initial !important; --g2-f: initial !important; }
@@ -1819,7 +1857,7 @@
     .ft-gchart { --g2-k: initial !important; --g2-f: initial !important; }
   }
   @scope (.flows-body[data-design="2"]) to (svg > *) {
-    .ak-a, .ak-ask-row, .ak-asked, .ak-compose.ui-card .ak-ask-row, .ak-dock-panel, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile-b, .ak-tile:has(> .ak-tile-tags), .ak-typing, .bd-dlg, .bd-map-plot, .btn, .dk-bp-f, .dk-sc-dialog, .dr-sheet, .ds-mod, .er-chip, .er-sheet, .f2-pane, .fd-body:empty, .fd-dlg, .fe-col:not(.fe-labels), .fl-dlg, .fl-tile, .flows-auth__card, :where(:scope).flows-body .flows-auth__card, :where(:scope).flows-body .flows-form input, :where(:scope).flows-body .flows-submit, :where(:scope).flows-body.has-rail > .fx-side, .ft-gchart, .ft-rail, .ft-sheet, .ft-strip, .ftg-card, .fv2-destination, .fx-bar .ui-fresh, .fx-doc > section, .fx-doc-term, .fx-doc:not(:has(> section, > .fx-doc-list)), .hm-stage .hm-hero-chips .ui-gchip, .mc-hero, .pos-hero, .st-tiles, .ui-card, .ui-pop, :is(.bd-hero, .fd-chips) .ui-chips, dialog, :where(:scope):is(.flows-body[data-design="2"]).has-rail > .fx-side, :where(:scope):is(.flows-body[data-design="2"])[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, :where(:scope).flows-body[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, .flows-signout, .fm-btn, .fm-dlg, .fn-slot, .fn-stage, .ft-claim, .ft-glance[data-glance="on"] .ft-chips .ui-gchip, .ft-idea, .ft-ml-row, .fx-index a, .fx-out button, .hm-ask, .hm-cell, .hm-mlead, .hm-news-open, .hm-sheet, .hm-sheet-x, .hm-stage .hm-hero-in::after, .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-open, .hm-stage > .hm-mod, .hm-stage > .hm-verdict, .lv-b, .mc-cell, .mc-dlg, .mc-tile, .mk-fl-stage, .mk-gt, .mk-hero, .mk-pop, .mk-rv-stage, .mk-tm, .mv-dlg, .mv-note, .mv-panel, .nm-dlg, .nn-calc, .orc-band-c, .orc-card, .orc-home-i, .orc-pill, .orc-restore, .orc-sheet, .orc-toast, .pl-dlg, .pl-note, .pl-panel, .pos-cp, .pos-dlg, .pos-kpi, .rt-dlg, .rt-panel, .sf-checks, .sf-dlg, .sf-note, .st-dlg, .st-tile, .tl .dk-suggest, .tl .tl-tile, .tl-find, .tl-stripw::before, .ui-chips, .ui-defer, .ui-fresh, .ui-pal, .ui-silent, .ui-tile { clip-path: var(--g2-k); }
+    .ak-a, .ak-ask-row, .ak-asked, .ak-compose.ui-card .ak-ask-row, .ak-dock-panel, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile-b, .ak-tile:has(> .ak-tile-tags), .ak-typing, .bd-dlg, .bd-map-plot, .btn, .dk-bp-f, .dk-sc-dialog, .dr-sheet, .ds-mod, .er-chip, .er-sheet, .f2-pane, .fd-body:empty, .fd-dlg, .fe-col:not(.fe-labels), .fl-dlg, .fl-tile, .flows-auth__card, :where(:scope).flows-body .flows-auth__card, :where(:scope).flows-body .flows-form input, :where(:scope).flows-body .flows-submit, :where(:scope).flows-body.has-rail > .fx-side, .ft-gchart, .ft-rail, .ft-sheet, .ft-strip, .ftg-card, .fv2-destination, .fx-bar .ui-fresh, .fx-doc > section, .fx-doc-term, .fx-doc:not(:has(> section, > .fx-doc-list)), .hm-kpi, .hm-stage .hm-hero-chips .ui-gchip, .hm-stage[data-bento] > .hm-hero, .mc-hero, .pos-hero, .st-tiles, .ui-card, .ui-pop, :is(.bd-hero, .fd-chips) .ui-chips, dialog, :where(:scope):is(.flows-body[data-design="2"]).has-rail > .fx-side, :where(:scope):is(.flows-body[data-design="2"])[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, :where(:scope).flows-body[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, .flows-signout, .fm-btn, .fm-dlg, .fn-slot, .fn-stage, .ft-claim, .ft-glance[data-glance="on"] .ft-chips .ui-gchip, .ft-idea, .ft-ml-row, .fx-index a, .fx-out button, .hm-ask, .hm-cell, .hm-mlead, .hm-news-open, .hm-sheet, .hm-sheet-x, .hm-stage .hm-hero-in::after, .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-open, .hm-stage > .hm-mod, .hm-stage > .hm-verdict, .lv-b, .mc-cell, .mc-dlg, .mc-tile, .mk-fl-stage, .mk-gt, .mk-hero, .mk-pop, .mk-rv-stage, .mk-tm, .mv-dlg, .mv-note, .mv-panel, .nm-dlg, .nn-calc, .orc-band-c, .orc-card, .orc-home-i, .orc-pill, .orc-restore, .orc-sheet, .orc-toast, .pl-dlg, .pl-note, .pl-panel, .pos-cp, .pos-dlg, .pos-kpi, .rt-dlg, .rt-panel, .sf-checks, .sf-dlg, .sf-note, .st-dlg, .st-tile, .tl .dk-suggest, .tl .tl-tile, .tl-find, .tl-stripw::before, .ui-chips, .ui-defer, .ui-fresh, .ui-logo, .ui-pal, .ui-silent, .ui-tile { clip-path: var(--g2-k); }
     :focus-visible { outline-offset: var(--g2-f, var(--g2-o)) !important; }
   }
 }

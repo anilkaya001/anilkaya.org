@@ -382,6 +382,23 @@
     return out;
   }
 
+  const heroName = (card) => (UI.asset && UI.asset.name(card.ticker)) || card.nm || card.sector || "";
+
+  function heroIdentity(card, sub) {
+    const A = UI.asset;
+    if (!A) return;
+    const head = $("ftHeroT");
+    const old = head.parentNode.querySelector(":scope > .ui-logo");
+    if (!old || old.dataset.t !== card.ticker) {
+      const logo = A.mark(card.ticker, { size: 40 });
+      if (old) old.replaceWith(logo); else head.before(logo);
+    }
+    A.load().then(() => {
+      if (STATE.card !== card || !sub.isConnected) return;
+      sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean));
+    });
+  }
+
   function renderHero(card) {
     heroEl.hidden = false;
     heroEl.classList.remove("is-loading");
@@ -389,7 +406,8 @@
     const pm = okOf(P.pricedMove) || {};
     $("ftHeroT").textContent = card.ticker;
     const sub = $("ftHeroSub");
-    sub.replaceChildren(...[card.nm || card.sector || "", kindTag(card)].filter(Boolean));
+    sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean));
+    heroIdentity(card, sub);
     renderFlags(card);
     paintPrice(card, true);
     renderChips(card, pm);
@@ -3129,7 +3147,8 @@
     heroEl.hidden = false;
     heroEl.classList.remove("is-loading");
     $("ftHeroT").textContent = card.ticker;
-    $("ftHeroSub").replaceChildren(...[card.nm || card.sector || "", kindTag(card)].filter(Boolean));
+    $("ftHeroSub").replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean));
+    heroIdentity(card, $("ftHeroSub"));
     $("ftHeroFlags").replaceChildren(...(behind(card) ? [staleChip(card, staleState(card)[0])] : []), tag(card.depth === "quote" ? "Quote" : "Screen", { glyph: card.depth === "quote" ? "search" : "list" }),
       info("this name", () => ({ title: card.ticker + (card.nm ? SEP + card.nm : ""), asOf: "Session " + card.sessionDate,
         facts: [["Sector", card.sector], ["Type", card.type], ["Size", card.rank ? "#" + card.rank + " of " + card.n : null]] })));

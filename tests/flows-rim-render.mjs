@@ -28,9 +28,9 @@ const DESK = { width: 1440, height: 820 }, SMALL = { width: 900, height: 640 }, 
 const LOGIN = () => String(PAGES.loginPage());
 const BOARD = () => String(PAGES.sidePage({ username: "anilkaya", side: "long" }));
 const ABOUT = () => String(PAGES.aboutPage());
-const HOME = () => String(PAGES.overviewPage({ username: "anilkaya", net: true }));
+const HOME = () => String(PAGES.overviewPage({ username: "anilkaya", net: true, design: true }));
 const dress = (html, { caveat = true, snow = false } = {}) => {
-  let out = PAGES.snowShell(PAGES.designShell(html, true), snow);
+  let out = PAGES.railShell(PAGES.snowShell(PAGES.designShell(html, true), snow), "fn_rail=pin");
   if (caveat) out = out.replace('id="fxGround"', 'id="fxGround" data-caveat="ok"');
   return out.replace('id="fxSnow"', 'id="fxSnow" data-govern="off" data-seed="7"');
 };

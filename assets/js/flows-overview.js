@@ -26,7 +26,7 @@
 
   const D2 = document.body.dataset.design === "2";
   const ROW_MAX = D2 ? 16 : 10;
-  const LIST_MAX = D2 && !BENTO ? 16 : 8;
+  const LIST_MAX = D2 ? 16 : 8;
   const SHOW = 5;
 
   const NO_CARD_SAID =
@@ -1842,7 +1842,8 @@
       if (on && focus) b.focus();
     }
     for (const m of stage.children) m.inert = fitNow === "s" && m.dataset.page !== page;
-    if (fitNow === "s" && (page === "glance" || (BENTO && page === "now"))) askLower();
+    if (fitNow === "s" && page === "glance") askLower();
+    if (BENTO && fitNow === "s" && page === "now") askLower();
     if (!quiet) { try { history.replaceState(null, "", "#page=" + page); } catch (error) { void error; } }
   }
   const turn = (p, focus) => {
