@@ -400,7 +400,16 @@
   .flows-body[data-design="2"] .hm-pager button { min-height: 44px; }
 }
 
-.flows-body[data-design="2"] .mk-hero { margin: 0 0 var(--d2-gap); box-shadow: var(--d2-edge); }
+.flows-body[data-design="2"] .mk-hero { margin: 0 0 var(--d2-gap); gap: 0; background: var(--d2-pane); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); box-shadow: var(--d2-edge); }
+.flows-body[data-design="2"] .mk-hc { background: linear-gradient(160deg, color-mix(in srgb, var(--tone, var(--label-3)) 10%, transparent), transparent 72%); }
+.flows-body[data-design="2"] .mk-hc + .mk-hc { box-shadow: inset 1px 0 0 var(--sep); }
+.flows-body[data-design="2"] .mk-hc.is-etf:hover { background: color-mix(in srgb, var(--tone, var(--label-3)) 14%, transparent); }
+.flows-body[data-design="2"] .mk-hc.is-cw:hover { background: color-mix(in srgb, var(--tone, var(--label-3)) 14%, transparent); }
+.flows-body[data-design="2"] .mk-fl-stage { background: none; }
+.flows-body[data-design="2"] .mk-rv-stage { background: none; }
+.flows-body[data-design="2"] .fn-stage { background: none; box-shadow: none; }
+.flows-body[data-design="2"] .fn-slot { background: none; box-shadow: none; }
+.flows-body[data-design="2"] .ftsf-cv canvas { background: none; }
 @media (max-width: 1439.98px) {
   .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs) button { padding: 0 8px; font-size: 12.5px; }
 }
@@ -881,7 +890,7 @@
 .flows-body[data-design="2"] .hm-stage { --r-tile: var(--r-lg); }
 .flows-body[data-design="2"] .hm-stage > .hm-hero { background: none; box-shadow: none; border-image: none; }
 .flows-body[data-design="2"] :is(.ui-card, .ft-rail, .ft-gchart, .f2-pane, .flows-auth__card, .fv2-destination, .ffx-panel, .ffx-ib-panel, .fx-doc-term, .fx-doc > section, .fx-doc:not(:has(> section, > .fx-doc-list)), .mv-panel, .pl-panel, .rt-panel), .flows-body[data-design="2"] .hm-stage .hm-hero-in::before { border-image: var(--gl-rim-pane-22, none); }
-.flows-body[data-design="2"] :is(:is(.bd-hero, .fd-chips) .ui-chips, .hm-stage .hm-hero-chips .ui-gchip, .mc-hero, .pos-hero, .st-tiles, .ftg-card) { border-image: var(--gl-rim-pane-14, none); }
+.flows-body[data-design="2"] :is(:is(.bd-hero, .fd-chips) .ui-chips, .hm-stage .hm-hero-chips .ui-gchip, .mc-hero, .mk-hero, .pos-hero, .st-tiles, .ftg-card) { border-image: var(--gl-rim-pane-14, none); }
 .flows-body[data-design="2"] .fx-side, .flows-body[data-design="2"] .fx-tabs, .flows-body[data-design="2"] .fx-index, .flows-body[data-design="2"] .fx-bar::before { -webkit-backdrop-filter: var(--gl-frost-chrome, var(--mat-blur)); backdrop-filter: var(--gl-frost-chrome, var(--mat-blur)); }
 .flows-body[data-design="2"] .fx-tabs { border-image: var(--gl-rim-chrome-top, none); -webkit-backdrop-filter: var(--gl-back-chrome-top, var(--mat-blur)); backdrop-filter: var(--gl-back-chrome-top, var(--mat-blur)); }
 .flows-body[data-design="2"] .ui-chips { -webkit-backdrop-filter: var(--gl-frost-thin, var(--mat-blur)); backdrop-filter: var(--gl-frost-thin, var(--mat-blur)); }
