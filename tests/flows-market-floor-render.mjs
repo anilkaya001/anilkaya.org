@@ -838,9 +838,9 @@ try {
       need(f.page.sh <= f.page.ih + 1 && f.page.sw <= f.page.iw, "the page scrolls");
       need(f.canvas.top + f.canvas.h <= f.mod.bottom + 1 && f.canvas.left + f.canvas.w <= f.mod.right + 1, "the canvas leaves its module");
       for (const s of f.scene.tiles) need(s.box[0] >= -1 && s.box[2] <= f.canvas.w + 1 && s.box[3] <= f.canvas.h + 1, `${s.id} leaves the canvas`);
-      let over = 0;
-      f.labels.forEach((a, i) => f.labels.forEach((b, j) => { if (j > i && a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3]) over++; }));
-      need(!over, over + " labels overlap");
+      let over = 0, firstPair = "";
+      f.labels.forEach((a, i) => f.labels.forEach((b, j) => { if (j > i && a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3]) { over++; if (!firstPair) firstPair = ` (first: "${a.text}" and "${b.text}")`; } }));
+      need(!over, over + " labels overlap" + firstPair);
       return bad;
     };
     const full = nightlyFunds();

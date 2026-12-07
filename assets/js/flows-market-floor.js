@@ -967,8 +967,9 @@
         let pick = null;
         for (const f of SHRINK) {
           const mark = placed.length, got = [];
-          const hf2 = "600 " + Math.round(tfPx * f * 2) / 2 + "px " + FONT, sf2 = "500 " + Math.max(7, Math.round(subPx * f * 2) / 2) + "px " + FONT;
-          const slK = sl * f, lhK = lh * f, stepK = step * f;
+          const subK = Math.max(7, Math.round(subPx * f * 2) / 2);
+          const hf2 = "600 " + Math.round(tfPx * f * 2) / 2 + "px " + FONT, sf2 = "500 " + subK + "px " + FONT;
+          const slK = Math.max(sl * f, subK + 2.5), lhK = lh * f, stepK = step * f;
           for (const s of list) {
             ctx.font = hf2;
             const hw = ctx.measureText(s.label).width, cw = s.cap ? ctx.measureText(s.cap.slice(8)).width : 0;
