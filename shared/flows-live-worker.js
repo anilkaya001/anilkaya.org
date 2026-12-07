@@ -286,9 +286,16 @@ export async function tier1Reads(fetchVendor, { timeoutMs = LIVE_BUDGET.tier1Tim
 }
 
 export function fundsStatement(db, raws, { at, session, writer, log = console }) {
-  const payload = shapeFunds(raws.funds, { at, session, writer, sectorEtfs: raws.sectorEtfs, sweep: raws.sweep || null });
-  const text = JSON.stringify(payload);
   const spec = LIVE_KEYS[FUNDS_KEY];
+  let payload = shapeFunds(raws.funds, { at, session, writer, sectorEtfs: raws.sectorEtfs, sweep: raws.sweep || null });
+  let text = JSON.stringify(payload);
+  if (text.length > spec.maxBytes && payload.sweep) {
+    const { sweep, ...bare } = payload;
+    const room = spec.maxBytes - JSON.stringify(bare).length - 64;
+    const fit = room > 0 ? fitSweep(sweep, room) : null;
+    payload = fit && JSON.stringify(fit).length <= room ? { ...bare, sweep: fit } : { ...bare, sweepWhy: "room" };
+    text = JSON.stringify(payload);
+  }
   const report = { status: payload.status, read: payload.counts.read, listed: payload.counts.listed, bytes: text.length };
   if (payload.status === "unavailable") {
     return { statement: null, report: { ...report, written: false, why: "no-fund-read",

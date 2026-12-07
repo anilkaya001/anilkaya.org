@@ -652,7 +652,7 @@ try {
 
   const HEIGHT_LINE = "return hmax * (H_FLOOR + ((1 - H_FLOOR) * (Math.log(a) - Math.log(vMin))) / (Math.log(vMax) - Math.log(vMin)));";
   const MUTANTS = [
-    ["the rows keep one pitch whatever the stage", "if (!(slack(1) > 1)) return 1;", "return 1;"],
+    ["the rows keep one pitch whatever the stage", "if (!(slack(1) > 1)) return 1;", "return 1;", null, null, { width: 1024, height: 768 }],
     ["the side list header ignores the switch", 'h("span", null, "Class"), h("span", null, meas().label)', 'h("span", null, "Class"), h("span", null, "Premium")'],
     ["volume ignored for height", 'if (measure === "volume") return t.volN ? t.vol : null;', "if (false) return null;"],
     ["a class with no count drawn as zero", "return t.volN ? t.vol : null;", "return t.vol;"],
@@ -754,7 +754,8 @@ try {
           const vols = drawnList.every((e) => !e.premN || (e.volN && !e.partVol));
           const mv = sw.market.cv !== null && sw.market.pv !== null ? sw.market.cv + sw.market.pv : null;
           const drawnV = drawnList.reduce((a, e) => a + (e.volN ? e.vol : 0), 0);
-          rest = { id: "rest:market", group: "rest", label: "Not read", prem: left, premN: 1, read: 1, of: 1, value: { premium: left, volume: vols && mv !== null ? Math.max(0, mv - drawnV) : null, lean: null }, lean: null, why: "rest" };
+          const volOk = vols && mv !== null && mv - drawnV >= -0.005 * mv;
+          rest = { id: "rest:market", group: "rest", label: "Not read", prem: left, premN: 1, read: 1, of: 1, value: { premium: left, volume: volOk ? Math.max(0, mv - drawnV) : null, lean: null }, lean: null, why: "rest" };
           out.set(rest.id, rest);
         }
       }
@@ -1096,6 +1097,7 @@ try {
         context = r.context;
         const f = await r.page.evaluate(INSPECT_F);
         why = verifyF(f, block, measureKey)[0] || null;
+        if (!why && r.errors.length) why = "the page threw: " + String(r.errors[0]).slice(0, 100);
         if (!why && block.session !== SESSION) why = /^Previous session · \d{4}-\d{2}-\d{2} · read \d{4}-\d{2}-\d{2} \d{2}:\d{2} TRT$/.test(f.sub || "") ? null : "the previous session is not printed with its date and TRT read time: " + f.sub;
         if (!why && block.session === SESSION && !/^Session · 2026-09-29 · read 23:41 TRT$/.test(f.sub || "")) why = "the subtitle does not name the session in TRT: " + f.sub;
         if (!why) {
@@ -1168,9 +1170,9 @@ try {
       await r4.context.close();
       console.log("  planted none-flagged-in-session: " + (c4 || "NOT CAUGHT"));
       ok(c4 !== null, 'THE PLANTED WRONG BUILD "none-flagged-in-session: an unread row of the session floor called unflagged" FAILS');
-      const fbAnchor = 'fallback: Boolean(f.live.fallback) });';
+      const fbAnchor = 'fallback: Boolean(f.live.fallback), sweep: sweepOf(f.live) });';
       ok(SRC.includes(fbAnchor), 'mutant "fallback-unsaid" anchors on the served module');
-      const r3 = await open({ patch: { [JS]: [[fbAnchor, "fallback: false });"]] }, funds: { market: unavailable, live: fb, now: NOW } });
+      const r3 = await open({ patch: { [JS]: [[fbAnchor, "fallback: false, sweep: sweepOf(f.live) });"]] }, funds: { market: unavailable, live: fb, now: NOW } });
       const c3 = (await checkFallback(r3.page)).bad[0] || null;
       await r3.context.close();
       console.log("  planted fallback-unsaid: " + (c3 || "NOT CAUGHT"));

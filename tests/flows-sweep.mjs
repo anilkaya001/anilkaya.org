@@ -54,6 +54,7 @@ function world(seed) {
   const pick = (a) => a[Math.floor(r() * a.length)];
   const amt = () => (r() < 0.04 ? pick([null, "", "abc", -5, "1e3"]) : r() < 0.5 ? String(Math.round(r() * 4e7) / 100) : Math.round(r() * 4e5) * (r() < 0.2 ? 0.5 : 1));
   const rows = [];
+  const holes = r() < 0.5;
   const n = 40 + Math.floor(r() * 400);
   for (let i = 0; i < n; i++) {
     const kind = r();
@@ -62,7 +63,7 @@ function world(seed) {
     const gross = Number.isInteger(cpn) && Number.isInteger(ppn) ? cpn + ppn : 1e6;
     const over = r() < 0.05;
     const bu = r() < 0.06 ? null : Math.round(gross * r() * (over ? 1.4 : 0.6)), be = r() < 0.06 ? null : Math.round(gross * r() * (over ? 1.4 : 0.4));
-    const vol = r() < 0.08;
+    const vol = holes && r() < 0.08;
     const base = { call_premium: cp, put_premium: pp, call_volume: vol ? null : String(Math.round(r() * 9000)), put_volume: vol ? null : String(Math.round(r() * 9000)), bullish_premium: bu === null ? null : String(bu), bearish_premium: be === null ? null : String(be) };
     if (kind < 0.12) rows.push({ ticker: pick(TABLE_LIST), issue_type: "ETF", ...base });
     else if (kind < 0.24) rows.push({ ticker: "SYE" + (100 + Math.floor(r() * 60)), issue_type: "ETF", sector: pick(SECTORS), ...base });
@@ -73,7 +74,8 @@ function world(seed) {
   const read = refAggregate(rows, SESSION, null).total;
   const mode = r();
   const factor = mode < 0.1 ? 0.9 : mode < 0.2 ? 1.001 : 1 + r() * 0.6;
-  const M = Math.round((read.cp + read.pp) * factor), V = Math.round((read.cv + read.pv) * (1 + r()));
+  const vf = r();
+  const M = Math.round((read.cp + read.pp) * factor), V = Math.round((read.cv + read.pv) * (vf < 0.15 ? 0.8 : vf < 0.2 ? 0.998 : 1 + r()));
   const totals = mode < 0.28 && mode >= 0.2 ? null : [{ date: "2026-12-03", call_premium: "7", put_premium: "7", call_volume: "1", put_volume: "1" }, { date: SESSION, call_premium: String(Math.round(M * 0.48)), put_premium: String(M - Math.round(M * 0.48)), call_volume: r() < 0.1 ? null : String(Math.round(V / 2)), put_volume: String(V - Math.round(V / 2)) }];
   return { rows, totals, truncated: r() < 0.1, errors: r() < 0.05 ? ["a page failed"] : [] };
 }
@@ -134,7 +136,11 @@ function refAggregate(rows, session, totals, { truncated = false, errors = [], p
   else {
     const left = market.cp + market.pp - readP;
     if (left < -SLACK * (market.cp + market.pp)) why = "over";
-    else rest = { prem: Math.max(0, left), vol: market.cv !== null && market.pv !== null && total.vols === total.n ? Math.max(0, market.cv + market.pv - total.cv - total.pv) : null };
+    else {
+      const mv = market.cv !== null && market.pv !== null ? market.cv + market.pv : null;
+      const lv = mv !== null && total.vols === total.n ? mv - total.cv - total.pv : null;
+      rest = { prem: Math.max(0, left), vol: lv === null || lv < -SLACK * mv ? null : Math.max(0, lv) };
+    }
   }
   if (truncated && !why) why = "truncated";
   return {
@@ -211,7 +217,8 @@ const MUTANTS = [
   ["a blank sector filed as its own sector", "row.sector.trim() ? row.sector.trim() : SWEEP_NO_SECTOR", "row.sector.trim() !== undefined ? row.sector.trim() : SWEEP_NO_SECTOR"],
   ["the market total of another day", 'const hit = list.find((r) => r && typeof r.date === "string" && r.date === session);', 'const hit = list.find((r) => r && typeof r.date === "string");'],
   ["the over check left out", 'if (prem < -SWEEP_SLACK * (market.cp + market.pp)) why = "over";', 'if (false) why = "over";'],
-  ["a volume remainder from partial volumes", "total.vols === total.n ? market.cv + market.pv", "true ? market.cv + market.pv"],
+  ["a volume remainder from partial volumes", "const vol = mv !== null && total.vols === total.n ? mv", "const vol = mv !== null ? mv"],
+  ["an impossible volume remainder drawn as zero", "vol: vol === null || vol < -SWEEP_SLACK * mv ? null : Math.max(0, vol)", "vol: vol === null ? null : Math.max(0, vol)"],
   ["the names behind a class unsorted", "top: g.top.sort(byPrem).slice(0, SWEEP_TOP)", "top: g.top.slice(0, SWEEP_TOP)"],
   ["a cut sweep called whole", 'status: !list.length ? "unavailable" : truncated ? "partial" : "ok"', 'status: !list.length ? "unavailable" : "ok"'],
   ["a page offset as a row offset", "offset: page,", "offset: page * SWEEP_READ.limit,"],

@@ -51,7 +51,7 @@ const RAW = [
   { id: "flow-alerts", path: "/api/option-trades/flow-alerts", licence: "print", klass: "tape", limiter: "ondemand", reads: ["created_at", "ticker", "option_chain", "strike", "expiry", "total_premium", "total_ask_side_prem", "total_bid_side_prem", "total_size", "trade_count", "open_interest", "volume_oi_ratio", "underlying_price", "has_sweep", "has_floor", "has_singleleg", "all_opening_trades", "start_time", "end_time", "iv_start", "iv_end"] },
   { id: "insider-transactions", path: "/api/insider/transactions", licence: "print", klass: "nightly" },
   { id: "market-tide", path: "/api/market/market-tide", licence: "aggregate", klass: "market", reads: ["timestamp", "net_call_premium", "net_put_premium", "net_volume"] },
-  { id: "total-options-volume", path: "/api/market/total-options-volume", licence: "aggregate", klass: "market", reads: ["date", "call_volume", "put_volume", "call_premium", "put_premium"] },
+  { id: "total-options-volume", path: "/api/market/total-options-volume", licence: "aggregate", klass: "market", limiter: "ondemand", reads: ["date", "call_volume", "put_volume", "call_premium", "put_premium"] },
   { id: "market-oi-change", path: "/api/market/oi-change", licence: "aggregate", klass: "nightly" },
   { id: "top-net-impact", path: "/api/market/top-net-impact", licence: "aggregate", klass: "breadth", reads: ["ticker", "net_premium"] },
   { id: "insider-buy-sells", path: "/api/market/insider-buy-sells", licence: "aggregate", klass: "nightly" },
@@ -236,7 +236,7 @@ export function opsFor(limiter) {
 export const BUDGETS = Object.freeze({
   nightly: Object.freeze({ window: "17:30-17:50 ET", minDelayMs: 60, perMinute: null }),
   tier1: Object.freeze({ window: "13:00-21:00 UTC, Monday to Friday", callsPerTick: 2, focusCallsPerTick: 1, tickMinutes: 5 }),
-  funds: Object.freeze({ window: "13:00-21:00 UTC, Monday to Friday", callsPerTick: 1, tickMinutes: 5, fillMaxCalls: 2, fillMarkerS: 60 }),
+  funds: Object.freeze({ window: "13:00-21:00 UTC, Monday to Friday", callsPerTick: 18, tickMinutes: 5, fillMaxCalls: 2, fillMarkerS: 60 }),
   tier2: Object.freeze({ window: "09:30-16:25 ET", paceMs: 333, perMinute: 180, maxCallsPerPass: 48 }),
   rail: Object.freeze({ window: "04:00-20:00 ET, trading days, while demanded", perMinute: 240 }),
   voldesk: Object.freeze({ window: "17:30-17:50 ET", marketCalls: 17, perName: 8, names: 40, maxCalls: 337 }),

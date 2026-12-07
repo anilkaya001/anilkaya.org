@@ -97,9 +97,10 @@ export function sweepAggregate(rows, { session = null, totals = null, pages = 0,
   else if (!market) why = "no_total";
   else {
     const prem = market.cp + market.pp - read;
-    const vol = market.cv !== null && market.pv !== null && total.vols === total.n ? market.cv + market.pv - (total.cv + total.pv) : null;
+    const mv = market.cv !== null && market.pv !== null ? market.cv + market.pv : null;
+    const vol = mv !== null && total.vols === total.n ? mv - (total.cv + total.pv) : null;
     if (prem < -SWEEP_SLACK * (market.cp + market.pp)) why = "over";
-    else rest = { prem: Math.max(0, prem), vol: vol === null ? null : Math.max(0, vol) };
+    else rest = { prem: Math.max(0, prem), vol: vol === null || vol < -SWEEP_SLACK * mv ? null : Math.max(0, vol) };
   }
   if (truncated && !why) why = "truncated";
   return {

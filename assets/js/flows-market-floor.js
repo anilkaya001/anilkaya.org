@@ -259,7 +259,8 @@
         rest = ensure("rest:market", "rest", REST_LABEL, "Names and funds no class read", 0, []);
         list.push(rest);
         Object.assign(rest, { basis: "flagged", net: 0, lean: null, leanWhy: null, share: null, nameList: [], top: [] });
-        rest.sess = { tickers: [], read: 1, of: 1, names: null, prem: left, premN: 1, vol: vols && mv !== null ? Math.max(0, mv - drawnV) : 0, volN: vols && mv !== null ? 1 : 0, net: 0, gross: 0, netN: 0, lnet: 0, lprem: left, lsided: 0, lN: 0, src: ["total"], alias: [], whys: [], partial: [], rest: true };
+        const volOk = vols && mv !== null && mv - drawnV >= -0.005 * mv;
+        rest.sess = { tickers: [], read: 1, of: 1, names: null, prem: left, premN: 1, vol: volOk ? Math.max(0, mv - drawnV) : 0, volN: volOk ? 1 : 0, net: 0, gross: 0, netN: 0, lnet: 0, lprem: left, lsided: 0, lN: 0, src: ["total"], alias: [], whys: [], partial: [], rest: true };
       }
     }
     let sessTotal = 0;
