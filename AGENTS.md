@@ -135,16 +135,23 @@ Browser ──► Cloudflare edge
 - Workers AI is billed on the Paid plan beyond the 10,000 free neurons a day,
   and Cloudflare no longer refuses the call that would exceed it, so the Worker
   does: every model call goes through `cappedAi` (`shared/flows-ai.js`), which
-  reads the day's recorded spend from `flows_ai_usage*` first and refuses at
+  reserves the call's dearest cost before the model runs (one conditional
+  insert into `flows_ai_hold` by `server/ai-meter.js`) and refuses at
   `FLOWS_AI_DAILY_CAP_NEURONS` (30,000, about $0.22 a day) or
-  `FLOWS_AI_DAILY_CAP_CALLS` (2,500), or when the spend cannot be read. The
-  refusal is the failure reason `budget`; the deterministic reading stands and
-  the reader is told the site's own budget is spent. A reply that carries no
-  `usage` is recorded from an estimate (`estimateUsage` in `shared/flows-ai.js`:
-  characters over 3.7, `maxTokens` for a length stop or a reasoning reply,
-  flagged `estimated`, never printed as a reading's reported cost), so the meter
-  is not under-counted; a recording is one D1 batch with no read back, and a
-  recorder that cannot write logs `ai spend not recorded` once per isolate. A
+  `FLOWS_AI_DAILY_CAP_CALLS` (2,500), counting the settled spend, the calls in
+  flight and the spend recorded before the meter, or when the reservation
+  cannot be written. Calls that start together cannot pass the cap together.
+  The refusal is the failure reason `budget`; the deterministic reading stands
+  and the reader is told the site's own budget is spent. After the call the
+  hold is settled into `flows_ai_meter` at the reply's own `usage.neurons`
+  (exact), else its tokens at the model's rates with cached input at the third
+  rate of `FLOWS_*_NEURONS`, else an estimate (`estimateUsage`: characters over
+  3.7, `maxTokens` for a length stop or a reasoning reply, flagged `estimated`,
+  never printed as a reading's reported cost); a model that throws has its hold
+  released. A settlement that cannot be written logs `ai spend not recorded`
+  once, leaves the hold counted at its bound until it lapses after ten
+  minutes, and stops that isolate from asking a model again
+  (`AI_SPEND_UNRECORDED`). A
   model with no configured
   rate is priced at the dearest model on the plan. `tests/lib/ai-guard.mjs`
   holds this in two halves. Statically (`checkModelCalls`, run by
@@ -163,11 +170,12 @@ Browser ──► Cloudflare edge
   `aiCall(env, aiDeps(env, deps.ai), ...)`), and `aiDeps` is built once from
   `meteredAi(env)`. Every `cappedAi` that builds `meteredAi` or the reading's
   `deps.ai` must have a second
-  argument that is not a `null`, `undefined`, `void` or other non-function
-  literal; that the reader really reads the day's spend is proved by
+  argument, the meter, that is not a `null`, `undefined`, `void` or other
+  literal; that the meter really reserves against the day's spend is proved by
   `flows-reading-worker`, which drives the summary and Ask routes through
-  `worker.js` with `flows_ai_usage` past the cap and requires that no model
-  is reached. At run time (`guardAi`), the in-process suites hand `worker.js`
+  `worker.js` with the day's spend past the cap and requires that no model
+  is reached, and by `flows-ai-meter`, which starts forty reservations at once
+  and grants exactly those that fit. At run time (`guardAi`), the in-process suites hand `worker.js`
   a binding whose `run` throws unless it is called from inside `cappedAi`'s
   own lines.
 
@@ -285,6 +293,7 @@ full generated index, and `docs/map-2026-10-05.md` is the frozen system map
 | `server/routes/flows-desk.js`, `tests/server-desk.mjs` | The flows-desk family in the route table: `flowsDeskRows(deps)` is three `GET` rows behind the Flows session, `chain` (keyed by ticker, strategy and rank, 120 rows), `strategy` (the context, or one expiry with or without the engine; a malformed expiry is `400 invalid_expiry` before any gate) and `live` (the stock-state quote). Each handler builds the member's `vendorGate` once and hands the Worker's single-flight `serveCachedVendorRead` (or `quoteResponse`) its key, gate and builder; the builders, the gate and the reader are injected and stay in `worker.js`, so the family names no limiter and makes no vendor call itself. `isRealDate` (a real calendar date in 2000 to 2100, so `2026-02-30` is `400 invalid_expiry` before any gate, cache key or vendor call) and `RANK_KEYS` are read by the handlers, not the Worker. The suite runs every row against a verbatim copy of the branch it replaced over the parameter grid (tickers, strategies, ranks, expiries, engine and refresh flags, two members), comparing status, headers, body, errors and the order of calls, and holds the 405-before-401 gate order. `tape`, `now` and `lk` stay in the chain for the live-layer family. |
 | `server/routes/flows-ai.js`, `tests/server-ai.mjs` | The flows-ai family in the route table: `flowsAiRows(deps)` is four rows behind the Flows session, `ai-usage`, `summary` and `dossier` by `GET` and `ask` by `POST`. The handlers are the route bodies only: the board summary or a `summaryResponse` for a ticker (a malformed ticker is `400 invalid_ticker`), the dossier behind `ensureFlowsTables`, and the Ask box (same-origin check, the question, the `AI_ASK` flood brake with its `Retry-After`, the stored briefing with its live overlay, then `askAnswer`). Everything that reaches a model stays in `worker.js` behind `cappedAi` and `meteredAi` and is injected (`askSpend`, `summaryResponse`, `readFlowsSummary`, `neuronProvenance`, `dossierResponse`, `askQuestion`, `askAnswer`, `readFlowsPayload`, `briefWithLive`, and `ASK_FLOOD_PERIOD_S`, which the contract reads off the Worker); the module names no model binding, and `checkModelCalls` still reads it as part of `server/`. The prefix block's method gate is `GET` alone now that `ask` is a `POST` row. The suite runs every row against a verbatim copy of the branch it replaced over the parameter grid (tickers, board summaries, stored briefings, origins, limiter behaviours, three callers) and holds the 405-before-401 gate order. |
 | `shared/flows-ai-broker.js`, `server/ai.js`, `tests/flows-ai-broker.mjs` | The AI broker and its outcome telemetry. `shared/flows-ai-broker.js` is pure: the four surfaces (`board`, `neuron`, `ask`, `read`), the fourteen outcomes (`clean`, `trimmed`, `refused`, `unparsable`, `overlong`, `empty`, `length`, `budget`, `class`, `user`, `allowance`, `capacity`, `plan`, `unreachable`), `chainFor`, `transportOutcome` (a reply with no text), `guardOutcome` (the stored `llm` and `guard` of a surface mapped to an outcome and a low-cardinality reason), `tokenOf` (a culprit, 40 characters, no control or bidi characters) and `foldCounters` (the owner block's shape: per surface and model, calls, outcomes, the share of calls that reached a model whose wording failed, mean and max latency, and the fifty latest refusals). `server/ai.js` is the I/O: `aiCall(env, deps, { surface, chain, messages, opts, onUsage })` runs `askModels(deps.ai(), ...)`, times it, settles a reply with no text itself and returns the reply with `call.settle(verdict, culprit)` for the surface to call once it has judged the wording (a second settle does nothing). A settle upserts one `flows_ai_outcome` row (day, surface, model, outcome, reason: `n`, `ms_sum`, `ms_max`) and, for a wording failure with a culprit, writes `flows_ai_reject (surface, slot 0..49)` in the same batch; it never throws, and a store that refuses it is logged once (`ai outcome not recorded`). `readAiBlock(env, deps, { days })` is the owner block in one trip (today's counters; up to seven days behind `days`) and `pruneAiOutcomes` keeps eight days, run in the 03:00 ET window. The block is mounted by the health and owner-view row (P1-27). Nothing in it reads the binding or runs a model: `shared/flows-ai.js` stays the only place. The suite covers the outcome table, the fold, `aiCall` against a scripted binding and a counting D1 (one trip a call, two rows for a refusal with a culprit, a ring that wraps at fifty, a refused or missing store, the budget refusal counted without the model asked), the block's trips and rows, retention, the registry and migration 0017 parity, and the scans. |
+| `server/ai-meter.js`, `migrations/0027_flows_ai_meter.sql`, `tests/flows-ai-meter.mjs` | Exact metering of model spend (plan N6 in `docs/neuron-ai.md`). Every model call is reserved before it runs and settled after it: `cappedAi(env, meter)` in `shared/flows-ai.js` refuses a cap of zero without a store trip, asks the meter for a hold of `holdMilli` (the call's dearest cost: one token for every UTF-8 byte of its messages and schema plus 256, and every token it may write, at the larger of the model's rates and the dearest on the plan, in milli-neurons), runs the model only when the hold is granted, releases the hold when the model throws, and settles it with `chargeOf` (the reply's own `usage.neurons` to the milli-neuron when it reports one, else its tokens at the model's configured rates with cached input at the third rate of `FLOWS_*_NEURONS` when one is given, else the estimate, flagged guessed). `server/ai-meter.js` is the I/O: `createMeter(env, deps)` reserves with one conditional insert into `flows_ai_hold` (day, at, id, model, milli; WITHOUT ROWID on the three keys) that adds the hold only while the day's settled milli-neurons in `flows_ai_meter`, the live holds younger than `AI_HOLD.ttlMs` (ten minutes), the spend recorded before the meter in `flows_ai_usage` at the dearest rates and the hold fit the cap, and the calls, live holds and old calls fit the call cap, so calls that start together cannot pass the cap together; a refusal reads the totals once more to say what is spent or in flight; settlement is one batch that upserts the day and model's `flows_ai_meter` row (calls, exact, guessed, tokens in, cached and out, milli) and drops the hold, into the hold's own day; a settlement the store refuses leaves the hold counted at its bound until it lapses, logs `ai spend not recorded` once, and the Worker's `state.aiSettleFailed` makes every later reservation in that isolate refuse with `AI_SPEND_UNRECORDED`, which `askFailure` names a store fault. `spendStatements` and `spendFrom` read a day's view (the old usage and its split, the meter rows and the holds) in one batch for `/api/flows/ai-usage`, the Ask box and the owner view, through `spendShape`, which adds the old tokens at each model's rate to the metered milli-neurons and carries `metered { calls, exact, guessed, neurons }` and `held { calls, neurons, lapsed }`. `pruneAiHolds` runs in the 03:00 ET firing and keeps today's and yesterday's holds. The suite runs the real modules over `node:sqlite` with a store whose batches are transactions: charges, the hold bound over 400 random prompts, the neuron and call caps, forty reservations started together of which exactly the seven that fit are granted, settlement, release, the latch, lapsed holds, spend recorded before the meter, midnight, the prune and store faults, and sixteen planted wrong builds that each fail their own check. |
 | `server/routes/flows-ingest.js`, `server/store.js`, `server/schema.js`, `tests/server-ingest.mjs` | The flows-ingest family, the store and the schema registry. `flowsIngestRows(deps)` is one row, `/api/flows/ingest` by `GET`, `POST` and `DELETE`, whose credential is its own bearer token (the nightly, the static live token on a loopback host, or the live OIDC token) and not the Flows session; the method gate, the credential checks and the key and scope rules run in the order the branch had them. `server/store.js` is the only module that holds `flows_payload` SQL: `createFlowsStore({ ensureFlowsTables })` has `read`, `metadata`, `listing`, `remove`, `createArchive` and `write` (the nightly's `meta` lands its ledger row in the same batch; its upsert sets `chash`, `session`, `quality`, `epoch` and `asof` back to NULL and zero and bumps `rev`, so a row the v1 writer replaced never carries metadata that describes other bytes), and the door's `doorRead`, `doorWrite`, `doorBatch`, `have`, `planWrite`, `planRead` and `quarantine`, and exports `storedFrom`, `ingestKeyParts`, `INGEST_VIEW_KEY_RE` and the listing limits; `worker.js` reads the nightly rows through the same store. `server/schema.js` is the registry of the Flows statements, `{ name, table, ddl, addedColumns, migration, owner }`: the twelve the Worker has always sent (built from the DDL each domain exports plus the six tables that were literals in `worker.js`, in the order it sent them), `flows_ai_outcome` and `flows_ai_reject` after them, then `flows_quarantine` and the three `flows_payload_manifest_*` triggers; `FLOWS_SCHEMA_SQL` is derived from it. `upgradeColumns(db, table, added, known?)` replaces `upgradeClockColumns` for every table: it adds only the columns a table lacks, tolerates `duplicate column`, rethrows anything else, and takes names and types only in the shapes `checkAdded` allows. `applySchema(db, registry)` is the bootstrap `ensureFlowsTables` runs: one batch of the CREATEs and one `PRAGMA table_info` per table that has added columns (today `flows_payload` and `flows_clock`, so twenty-two statements), then the upgrades. A new column on a registered table is one entry in its `addedColumns` list (`PAYLOAD_ADDED_COLUMNS`, `CLOCK_ADDED_COLUMNS`, `LEDGER_ADDED_COLUMNS`, which is empty today) plus the same column in the table's DDL, `schema.sql` and a migration, and it is added at first use instead of being refused by `batchWithLedger`. The suite runs the row against a verbatim copy of the branch it replaced over 7 credentials, 6 methods, 39 queries and 5 bodies (statements, call order, errors, bodies and the rows left behind), checks the store, the registry against the migrations and `schema.sql` (twenty statements), `upgradeColumns` against hostile names, races and refused batches, and the Worker scans. The door itself is `server/door.js` and `shared/flows-door.js`, below. |
 | `shared/flows-door.js`, `server/door.js`, `tests/flows-door-v2.mjs` | The ingest door v2 in warn mode (B3a and B3), behind `FLOWS_DOOR_V2` (`wrangler.toml` [vars], shipped `warn` since 2026-10-24; only the exact word `warn` turns it on, so `enforce` is `off` until B3b). With the switch off the ingest route is byte for byte what it was, and `?op=` and `X-Content-Hash` are ignored. With `warn`, a non-archive, non-live write is inspected, its row gets metadata, and nothing is refused. `shared/flows-door.js` is the pure leaf (it imports `flows-live.js` and `flows-freshness.js` only): `canonicalize` (keys sorted; the volatile stamps `generatedAt`, `readAt`, `screenerReadAt`, `refreshedAt`, `producer` and `fresh.readAt` dropped; non-finite numbers and nesting past 64 levels named), `sha256Hex`, `inspect(key, text, { now })` (per-product structural findings derived from the dry-run emit, every payload of which passes with none: `not_object`, `missing_key`, `schema_version`, `depth`, `panel_shape`, `ticker_grammar`, `ticker_mismatch`, `session_format`, `instant_format`, `session_future` against the next session the calendar expects, `n_mismatch`, `column_length`, `units_missing`, `rows_type`, `row_shape`; range violations in the universe are flags that cost quality and are never structural; a pending placeholder has no required keys), the ordering tuple `(epoch, session, quality, asof)` with `quality = 4 x round(63 x ok base panels / base panels) + tier`, so a complete L1 (253) beats an L2 that misses a base panel (235) and a complete L2 (255) beats a complete L1, `casVerdict` (`new`; `unchanged` by canonical hash; `advance` on an equal or higher tuple; `superseded`), `regressionOf` (a later session's card that keeps under three quarters of the stored base panels), `assess` (adds `size_collapse` under 40 per cent of the stored size for the products whose size follows the universe, `stale_producer` and `hash_mismatch`), `membershipFlag`, `planOf` and `doorMode`. `server/door.js` is `createDoor({ store, ensureFlowsTables, storeGone, log })`: `write` (one batch reading the key's stored tuple and, for a ticker key, the universe's name list, then one write; the response gains `door { mode, chash, product, session, quality, epoch, asof, cas, would, flags, ring }`), and `operation` for `?op=batch` (up to 100 keys or 2 MiB, each judged on its own; archive keys, `live:` keys, `meta` and duplicates refused per item; writes in D1 batches of 16 that are bisected to the poison key when the store refuses one deterministically, and not when the failure looks transient, at most forty failed batches), `?op=have` (up to 90 `(key, chash)` pairs in one statement; answers `have` and `need`) and `?op=plan` (the nightly's planned card set for a session, kept as the row `plan`; an older session never replaces a newer one). Every would-have-refused finding lands in `flows_quarantine`, a ring of 200 rows (id is the position, pruned by id range; bodies of at most 64 KiB kept for the newest twenty; a per-producer brake that keeps no body after twenty events of one check in the newest forty). The regression guard only logs its count (`door would hold regressions`); a ring that cannot be written is logged and never fails an ingest. `X-Producer-Id` names the producer and `X-Producer-Epoch` declares its epoch. The enforcing compare-and-set SQL exists in the store (`doorWrite` with `enforce`) and is proved equal to `casVerdict` over every pair of 36 tuples, but no route passes it. The synthetic and fixture refusal is another row's hook and is not here. `tests/flows-door-v2.mjs` reads the dry-run emit and runs the leaf, the store and the route over the warn paths, the batch, `have` and `plan`, the off paths, the upgrade of an old database, the manifest triggers and the round trip off, warn, off, warn with row-content assertions, and plants twenty-one wrong builds that its batteries must fail. |
 | `server/routes/flows-pages.js`, `tests/server-pages.mjs` | The flows-pages family in the route table: `flowsPageRows(deps)` is the sign-in page, `/flows`, the fourteen gated pages (`/flows/`, `long`, `short`, `watch`, `market`, `history`, `desk`, `strategy`, `ask`, `ticker`, `unusual`, `events`, `track`, `political`) and a 308 row for the bare form of each page but Home, all `GET` and `HEAD` with `auth: none`, because an anonymous visitor is answered with the sign-in page and HTTP 200, never a 401. The page list is one array, and the bare redirects and the `?t=` reader redirect (a 302 to the ticker page from Home, `long`, `short` and `watch`, before any session is read) are generated from it. A page row reads the session through the injected `currentFlowsUser`, for Home alone the board summary through `readFlowsSummary`, and then asks the injected `isOwner(env, username)` whether the member is an owner, which `market` and `unusual` take as `owner`. The public front door is two more rows with a 308 row for each bare form: `/flows/about/` and `/flows/glossary/`, answered to a signed-out reader with no session read, and the Flows 404 when `FLOWS_FRONT_DOOR` is `off` (a method other than `GET` and `HEAD` is the row's 405 first, where the chain answered 404 while the front door was off). The page functions are `shared/flows-pages.js`'s, and the family reads no store and names no vendor or model. `POST /flows/login` and `/flows/logout` stay in the chain for the auth family. The suite runs every row against a verbatim copy of the branch it replaced over every path, query, method, member and front-door setting (84,000 checks) and holds the Worker's table, scans and the absence of the old branches. |
@@ -1020,7 +1029,7 @@ read: {
   takeover) plus an in-isolate flight map. The call goes through `cappedAi` at
   `READ_BUDGET_SHARE` (75%) of `FLOWS_AI_DAILY_CAP_NEURONS`, so the failure reasons are
   the Neuron's own and a day of readings leaves a quarter of the cap to the Neuron and
-  the Ask box; its usage is recorded where the cap reads it. One logical call per attempt, never a retry; a bad
+  the Ask box; the call is reserved and settled by the same meter. One logical call per attempt, never a retry; a bad
   attempt cools down by kind (refused, unparsable and oversize 20 minutes, budget and
   allowance 30, capacity 5, plan 60, empty and length 60). The neuron cost of a reading is worked from
   the usage the binding reports and `FLOWS_ASK_NEURONS`, stored with it and shown.
@@ -1786,7 +1795,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 330 suites: 256 that need only Node (N), 60 that also
+`tests/suites/` registers 331 suites: 257 that need only Node (N), 60 that also
 need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1797,68 +1806,69 @@ Confirmed to run with no server and no browser (N):
 ```
 contracts                 run                       academy                   approval-frames
 architecture              ci-affected               docs                      fixture-guard
-flows                     flows-ai-broker           flows-ai-salvage          flows-alert-grid
-flows-alerts              flows-bars                flows-bars-chart          flows-bars-ind
-flows-basis               flows-board-hit-render    flows-brief               flows-calendar
-flows-calibration         flows-cap-tide            flows-card-pack           flows-chain-panels
-flows-contracts           flows-conviction          flows-copy-lint           flows-coverage
-flows-d1-budget           flows-data-fixes          flows-decisions-closed    flows-deepen
-flows-defer-render        flows-desk-audit          flows-desk-calls          flows-desk-sc
-flows-dispatch-check      flows-dispersion          flows-door-v2             flows-dossier
-flows-dossier-reads       flows-dupire              flows-early-render        flows-engine-budget
-flows-er-leaves           flows-er-nightly          flows-er-render           flows-er-route
-flows-er-rt               flows-er-switch           flows-essvi               flows-events-odds-render
-flows-evt                 flows-fact-ids            flows-fall-note           flows-feed-catalog
-flows-feed-spec-refresh   flows-feeds-onescreen     flows-film                flows-fin-render
-flows-floor-funds         flows-floor-funds-live    flows-flow-below-render   flows-flow-registry
-flows-flowlab             flows-flowlab-nightly     flows-flowlab-onescreen   flows-flowlab-render
-flows-forward             flows-forward-lab         flows-freshness           flows-g2
-flows-garch               flows-gate                flows-gate-render         flows-glass-render
-flows-guard-lexicon       flows-home-below-render   flows-home-bento-render   flows-home-composition
-flows-home-net-render     flows-home-news-render    flows-home-onescreen      flows-home-reporting-render
-flows-horizon             flows-horizon-lint        flows-identity            flows-lean
-flows-ledger              flows-ledger-book         flows-ledger-live         flows-ledger-live-plants-a
-flows-ledger-live-plants-b flows-ledger-live-render  flows-ledger-live-render-b flows-legs
-flows-live                flows-lsv                 flows-macro               flows-macro-render
-flows-market-below-render flows-market-floor-render flows-market-onescreen    flows-market-onescreen-b
-flows-market-river-render flows-market-visual       flows-member-export       flows-member-mutants
-flows-member-onescreen    flows-member-render       flows-member-shell        flows-member-since
-flows-member-state        flows-member-worker       flows-meter-worker        flows-mint
-flows-moves-render        flows-moves-render-b      flows-moves-render-c      flows-moves-sig
-flows-names-render        flows-net-map-render      flows-neuron              flows-neuron-screen
-flows-news                flows-nn-render           flows-now-render          flows-optics
-flows-oracle              flows-oracle-core         flows-oracle-fall-render  flows-oracle-home-render
-flows-oracle-live         flows-oracle-render       flows-oracle-restore-render flows-overlay
-flows-payload-shape       flows-permits             flows-pipeline-chaos      flows-pipeline-mutants
-flows-plan-facts          flows-political           flows-political-render    flows-popout-render
-flows-pos-firstpaint      flows-pos-leaves          flows-pos-nightly         flows-pos-plan
-flows-pos-render          flows-pos-route           flows-pos-switch          flows-positioning
-flows-preclose            flows-premium-rank        flows-private-render      flows-probe
-flows-public              flows-pulse               flows-quant               flows-quant-audit
-flows-quant-card          flows-read-failures       flows-readers             flows-reading
-flows-reading-slots       flows-reading-terminal    flows-reading-worker      flows-reads
-flows-ready               flows-rebuild             flows-record              flows-registry-contract
-flows-relations           flows-relations-daily-render flows-relations-render    flows-release
-flows-reports             flows-rotation            flows-rotation-render     flows-round
-flows-rt                  flows-rt-fall             flows-rt-gamma            flows-rt-netflow
-flows-rt-prints           flows-scores              flows-sfc                 flows-sfc-render
-flows-sfc-route           flows-sfc-view            flows-sides               flows-sign
-flows-skyline-render      flows-smile-floor         flows-snow                flows-snow-render
-flows-starts              flows-stats               flows-stock               flows-sweep
-flows-tape-stats          flows-targets             flows-tide-daily          flows-time
-flows-transport           flows-truth               flows-universe            flows-unusual
-flows-variation           flows-vendor-budget       flows-vendor-extras       flows-verdict
-flows-vol                 flows-voldesk             flows-voldesk-render      flows-volmap
-flows-warnings            flows-weight              flows-write-batch         flows-ws-probe
-flows2-render             lab-write                 launch-readiness          markets
-mastery                   math-browser              math-darkpool             math-dealer
-math-duplicates           math-flow                 math-format               math-print
-math-short                math-sigma                math-site                 math-time
-math-units                math-vol                  pipeline                  route-matrix
-server-ai                 server-desk               server-desk-sc            server-flowlab
-server-identity           server-ingest             server-kernel             server-log
-server-macro              server-ops                server-oracle             server-pages
-server-router             server-rt                 server-voldesk            staging
+flows                     flows-ai-broker           flows-ai-meter            flows-ai-salvage
+flows-alert-grid          flows-alerts              flows-bars                flows-bars-chart
+flows-bars-ind            flows-basis               flows-board-hit-render    flows-brief
+flows-calendar            flows-calibration         flows-cap-tide            flows-card-pack
+flows-chain-panels        flows-contracts           flows-conviction          flows-copy-lint
+flows-coverage            flows-d1-budget           flows-data-fixes          flows-decisions-closed
+flows-deepen              flows-defer-render        flows-desk-audit          flows-desk-calls
+flows-desk-sc             flows-dispatch-check      flows-dispersion          flows-door-v2
+flows-dossier             flows-dossier-reads       flows-dupire              flows-early-render
+flows-engine-budget       flows-er-leaves           flows-er-nightly          flows-er-render
+flows-er-route            flows-er-rt               flows-er-switch           flows-essvi
+flows-events-odds-render  flows-evt                 flows-fact-ids            flows-fall-note
+flows-feed-catalog        flows-feed-spec-refresh   flows-feeds-onescreen     flows-film
+flows-fin-render          flows-floor-funds         flows-floor-funds-live    flows-flow-below-render
+flows-flow-registry       flows-flowlab             flows-flowlab-nightly     flows-flowlab-onescreen
+flows-flowlab-render      flows-forward             flows-forward-lab         flows-freshness
+flows-g2                  flows-garch               flows-gate                flows-gate-render
+flows-glass-render        flows-guard-lexicon       flows-home-below-render   flows-home-bento-render
+flows-home-composition    flows-home-net-render     flows-home-news-render    flows-home-onescreen
+flows-home-reporting-render flows-horizon             flows-horizon-lint        flows-identity
+flows-lean                flows-ledger              flows-ledger-book         flows-ledger-live
+flows-ledger-live-plants-a flows-ledger-live-plants-b flows-ledger-live-render  flows-ledger-live-render-b
+flows-legs                flows-live                flows-lsv                 flows-macro
+flows-macro-render        flows-market-below-render flows-market-floor-render flows-market-onescreen
+flows-market-onescreen-b  flows-market-river-render flows-market-visual       flows-member-export
+flows-member-mutants      flows-member-onescreen    flows-member-render       flows-member-shell
+flows-member-since        flows-member-state        flows-member-worker       flows-meter-worker
+flows-mint                flows-moves-render        flows-moves-render-b      flows-moves-render-c
+flows-moves-sig           flows-names-render        flows-net-map-render      flows-neuron
+flows-neuron-screen       flows-news                flows-nn-render           flows-now-render
+flows-optics              flows-oracle              flows-oracle-core         flows-oracle-fall-render
+flows-oracle-home-render  flows-oracle-live         flows-oracle-render       flows-oracle-restore-render
+flows-overlay             flows-payload-shape       flows-permits             flows-pipeline-chaos
+flows-pipeline-mutants    flows-plan-facts          flows-political           flows-political-render
+flows-popout-render       flows-pos-firstpaint      flows-pos-leaves          flows-pos-nightly
+flows-pos-plan            flows-pos-render          flows-pos-route           flows-pos-switch
+flows-positioning         flows-preclose            flows-premium-rank        flows-private-render
+flows-probe               flows-public              flows-pulse               flows-quant
+flows-quant-audit         flows-quant-card          flows-read-failures       flows-readers
+flows-reading             flows-reading-slots       flows-reading-terminal    flows-reading-worker
+flows-reads               flows-ready               flows-rebuild             flows-record
+flows-registry-contract   flows-relations           flows-relations-daily-render flows-relations-render
+flows-release             flows-reports             flows-rotation            flows-rotation-render
+flows-round               flows-rt                  flows-rt-fall             flows-rt-gamma
+flows-rt-netflow          flows-rt-prints           flows-scores              flows-sfc
+flows-sfc-render          flows-sfc-route           flows-sfc-view            flows-sides
+flows-sign                flows-skyline-render      flows-smile-floor         flows-snow
+flows-snow-render         flows-starts              flows-stats               flows-stock
+flows-sweep               flows-tape-stats          flows-targets             flows-tide-daily
+flows-time                flows-transport           flows-truth               flows-universe
+flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
+flows-verdict             flows-vol                 flows-voldesk             flows-voldesk-render
+flows-volmap              flows-warnings            flows-weight              flows-write-batch
+flows-ws-probe            flows2-render             lab-write                 launch-readiness
+markets                   mastery                   math-browser              math-darkpool
+math-dealer               math-duplicates           math-flow                 math-format
+math-print                math-short                math-sigma                math-site
+math-time                 math-units                math-vol                  pipeline
+route-matrix              server-ai                 server-desk               server-desk-sc
+server-flowlab            server-identity           server-ingest             server-kernel
+server-log                server-macro              server-ops                server-oracle
+server-pages              server-router             server-rt                 server-voldesk
+staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

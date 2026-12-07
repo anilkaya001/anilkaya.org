@@ -89,9 +89,22 @@ Not now: the Agents SDK, because it adds a runtime npm dependency the Worker doe
 ## 5. Order
 
 1. N1, N2 and N3 for the reading, proved offline first, behind `FLOWS_READ_MODE`. Done: release 2.38.0, above.
-2. N6.
+2. N6. Done: release 2.38.1, below.
 3. N4.
 4. N5.
 5. N7 when the owner wants it.
 
 The evaluation harness assembles real dossiers read only and spends from the account, so it stays outside the repository; the method above is enough to repeat it.
+
+## 6. The meter (release 2.38.1)
+
+N6 as built. Every model call is reserved before it runs and settled after it, through `cappedAi(env, meter)` and `server/ai-meter.js`:
+
+- **The hold is the call's dearest cost.** One token for every UTF-8 byte of the messages and the schema plus 256, and every token the call may write, at the larger of the model's own rates and the dearest model on the plan, in milli-neurons. A reading of about 22,000 characters holds about 870 neurons against the 228 it costs; a byte-level tokenizer cannot produce more tokens than bytes, so the hold is a bound, not an estimate.
+- **The reservation is one statement.** A conditional insert into `flows_ai_hold` that adds the hold only while the day's settled spend, the holds of calls still in flight (younger than ten minutes), the spend recorded before the meter (at the dearest rates) and the hold fit the cap, and the calls fit the call cap. Forty calls started together against room for seven are granted exactly seven (`flows-ai-meter`); the read-then-call check it replaces granted all forty.
+- **Settlement is the reply's own figure.** `usage.neurons` to the milli-neuron when the reply reports it (counted `exact`), else its tokens at the configured rates with cached input at the third rate of `FLOWS_*_NEURONS` (DeepSeek: 545 a million against 27,273), else the estimate (counted `guessed`). One batch adds the call to `flows_ai_meter` and drops its hold, into the hold's own day.
+- **A model that throws** releases its hold, so a call that was never billed costs nothing.
+- **A settlement that cannot be written** leaves its hold counted at the bound until it lapses, is logged once (`ai spend not recorded`), and stops that isolate from asking a model again. The spend of that one call is then known only as its bound.
+- **Holds lapse after ten minutes** so a call whose isolate died mid-reply (a `waitUntil` past its 30 seconds) does not hold its bound until midnight. Such a call was billed or not; the meter cannot know, and the owner view counts these holds as `lapsed`.
+
+What is not proven yet: whether the binding's reply carries `usage.neurons` (the REST API's did on every call on 2026-12-07). The meter counts `exact` and `rated` calls apart, so the first day's rows answer it. The owner view (`/api/flows/ops`) carries the day's `metered` and `held` blocks; the Status page does not draw them yet.

@@ -1,4 +1,5 @@
 import { emitFailure } from "./flows-log.js";
+import { formatFixed } from "./flows-display-round.js";
 
 export const RESET_SAID = "03:00 TRT (00:00 UTC)";
 
@@ -240,7 +241,7 @@ export function chargeOf(env, model, usage) {
   return { source: guessed ? "estimated" : "rated", milli: Math.ceil(raw / 1e3), tokensIn, tokensCached, tokensOut };
 }
 
-const said = (n) => n.toLocaleString("en-US");
+const said = (n) => formatFixed(n, { dp: 0, group: true });
 
 export function holdVerdict({ spentMilli, heldMilli, calls, holds, ask, capMilli, capCalls }) {
   const spent = whole(spentMilli) + whole(heldMilli);
