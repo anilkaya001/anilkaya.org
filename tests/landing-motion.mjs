@@ -45,7 +45,7 @@ const RECORDER = `window.__lm = { on: !!window.__lmOn, fills: 0, draws: 0, forei
       else if (name === "drawImage") {
         lm.draws++;
         if (a[0] !== atlas) lm.foreign++;
-        if (lm.on) lm.sprites.push([lm.fills, a[1], a[2], a[3], a[5], a[6], a[7], a[8], ctx.globalAlpha]);
+        if (lm.on) lm.sprites.push([lm.fills, a[1], a[2], a[3], a[5], a[6], a[7], a[8], ctx.globalAlpha, ctx.globalCompositeOperation]);
       } else if (lm.on && name === "beginPath") lm.path = [];
       else if (lm.on && (name === "moveTo" || name === "lineTo")) lm.path.push(a[0], a[1]);
       else if (lm.on && name === "stroke") lm.lines.push({ pass: lm.fills, style: ctx.strokeStyle, alpha: ctx.globalAlpha, width: ctx.lineWidth, pts: lm.path });
@@ -1106,11 +1106,31 @@ let costLine = "";
   ok(cost.ratio > 0, costLine);
   for (const [what, pairs] of [
     ["every sprite recorded three times", [["      ctx.drawImage(atlas, spriteAt[level], row, px, px, x - half, y - half, half * 2, half * 2);\n", "      for (let again = 0; again < 3; again++) ctx.drawImage(atlas, spriteAt[level], row, px, px, x - half, y - half, half * 2, half * 2);\n"]]],
-    ["the field blended with screen, which a software canvas cannot afford", [['    ctx.globalCompositeOperation = "source-over";\n\n    for (let i = 0; i < COUNT; i++) {', '    ctx.globalCompositeOperation = "screen";\n\n    for (let i = 0; i < COUNT; i++) {']]],
   ]) {
     const wrong = await frameCost(plant(PARTICLES, pairs, what));
     await failsWith(() => withinCost(wrong), `${what} (${wrong.frame.toFixed(2)} ms script, ratio ${wrong.ratio.toFixed(2)}; ${wrong.drawn.toFixed(1)} ms drawn, ratio ${wrong.raster.toFixed(2)})`);
   }
+}
+
+{
+  const SCREEN = [['    ctx.globalCompositeOperation = "source-over";\n\n    for (let i = 0; i < COUNT; i++) {', '    ctx.globalCompositeOperation = "screen";\n\n    for (let i = 0; i < COUNT; i++) {']];
+  const blendOf = async (source) => {
+    const { context, page, errors } = await open("reduce", { width: 1280, height: 800 }, { particles: probed(source), record: true });
+    await page.waitForFunction(() => window.__field && window.__lm.fills >= 8);
+    const seen = await page.evaluate(() => ({ n: window.__lm.sprites.length, ops: [...new Set(window.__lm.sprites.map((s) => s[9]))].sort() }));
+    assert.equal(errors.join(" | "), "", "no page error reading the field's blend");
+    await context.close();
+    return seen;
+  };
+  const sourceOver = (seen) => {
+    assert.ok(seen.n > 0, "the still frame drew sprites to read the blend of");
+    assert.deepEqual(seen.ops, ["source-over"], `every sprite of the field is drawn with source-over (seen ${seen.ops.join(", ")}): a screen or lighter pass makes a software canvas read the frame back`);
+  };
+  const shipped = await blendOf(PARTICLES);
+  sourceOver(shipped);
+  checks += 2;
+  const wrong = await blendOf(plant(PARTICLES, SCREEN, "the field blended with screen"));
+  await failsWith(() => sourceOver(wrong), `the field blended with screen, read from the composite operation of every sprite (${wrong.ops.join(", ")})`);
 }
 
 const titleOf = (page) => page.$eval(".hero__title", (el) => {
