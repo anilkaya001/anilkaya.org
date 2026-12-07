@@ -4,6 +4,7 @@ import { easternDay, phaseAt } from "./flows-freshness.js";
 import { sessionsBetween } from "./flows-calendar.js";
 import { allTickers } from "./flows-floor-funds.js";
 import { multiplierOf, notionalAgrees } from "./flows-rt-prints.js";
+import { fixedHalfUp } from "./flows-display-round.js";
 
 export const FALL_VERSION = 1;
 
@@ -246,7 +247,7 @@ export function levelOf(score, rule = FALL_RULE) {
 
 export const clusterKey = (p) => p.t + "|" + p.r + "|" + p.e;
 
-const pct = (v) => (v === null || v === undefined ? null : Math.round(v * 100));
+const pct = (v) => (v === null || v === undefined ? null : Number(fixedHalfUp(v, 0, 2)));
 
 export function rowOf(p, verdict, parts, score, level) {
   return {
@@ -265,7 +266,7 @@ export function rowOf(p, verdict, parts, score, level) {
     sp: p.spot,
     iv: p.iv,
     dl: p.delta,
-    om: parts.om === null ? null : Math.round(parts.om * 10) / 10,
+    om: parts.om === null ? null : Number(fixedHalfUp(parts.om, 1)),
     sw: p.sweep ? 1 : 0,
     tr: p.tier,
     s: score,

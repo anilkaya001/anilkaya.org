@@ -5,11 +5,11 @@
   const STRONG_AT = 70;
   const TRT_MS = 108e5;
   const COMPONENTS = Object.freeze([
-    { key: "open", label: "Opening size", short: "Open", w: 0.3 },
-    { key: "lever", label: "Leverage", short: "Lever", w: 0.25 },
-    { key: "urge", label: "Urgency", short: "Urge", w: 0.15 },
-    { key: "reach", label: "Reach", short: "Reach", w: 0.2 },
-    { key: "crowd", label: "Crowding", short: "Crowd", w: 0.1 },
+    { key: "open", label: "Opening size", short: "Open", w: 0.3, pts: 30 },
+    { key: "lever", label: "Leverage", short: "Lever", w: 0.25, pts: 25 },
+    { key: "urge", label: "Urgency", short: "Urge", w: 0.15, pts: 15 },
+    { key: "reach", label: "Reach", short: "Reach", w: 0.2, pts: 20 },
+    { key: "crowd", label: "Crowding", short: "Crowd", w: 0.1, pts: 10 },
   ]);
   const FUNNEL = Object.freeze([
     ["unshaped", "Not a print the rule can read"],
@@ -41,10 +41,10 @@
   const partsOf = (row) => {
     const c = row && Array.isArray(row.c) ? row.c : [];
     let wsum = 0;
-    COMPONENTS.forEach((k, i) => { if (finite(c[i])) wsum += Math.round(k.w * 100); });
+    COMPONENTS.forEach((k, i) => { if (finite(c[i])) wsum += k.pts; });
     return COMPONENTS.map((k, i) => {
       const v = finite(c[i]) ? c[i] : null;
-      const w = Math.round(k.w * 100);
+      const w = k.pts;
       return { key: k.key, label: k.label, w: k.w, value: v, weight: v === null || !(wsum > 0) ? null : w / wsum, points: v === null || !(wsum > 0) ? null : (w * v) / wsum };
     });
   };
@@ -77,26 +77,28 @@
     const m = v.length >> 1;
     return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
   };
-  const ratioText = (num, den) => {
+  const ratioWith = (F) => (num, den) => {
     if (!finite(num) || !finite(den) || den <= 0) return DASH;
     const r = num / den;
-    return (r >= 100 ? Math.round(r).toLocaleString("en-US") : r >= 10 ? r.toFixed(0) : r.toFixed(1)) + "×";
+    return (r >= 10 ? F.int(r) : F.px(r, 1)) + "×";
   };
-  const lagText = (ms) => {
+  const lagWith = (F) => (ms) => {
     if (!finite(ms)) return DASH;
     if (ms < 100) return "under 0.1 s";
-    if (ms < 60000) return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + " s";
-    return Math.round(ms / 60000) + " min";
+    if (ms < 60000) return F.px(ms / 1000, ms < 10000 ? 1 : 0) + " s";
+    return F.int(ms / 60000) + " min";
   };
   const daysText = (d) => (Number.isSafeInteger(d) && d >= 0 ? d + (d === 1 ? " day" : " days") : DASH);
 
   if (typeof document === "undefined") {
-    globalThis.__WaterfallTest = { FLAG_AT, STRONG_AT, COMPONENTS, FUNNEL, clock, levelOf, partsOf, keep, funnelOf, levelsOf, median, ratioText, lagText, daysText };
+    globalThis.__WaterfallTest = { FLAG_AT, STRONG_AT, COMPONENTS, FUNNEL, clock, levelOf, partsOf, keep, funnelOf, levelsOf, median, ratioWith, lagWith, daysText };
     return;
   }
 
   const UI = window.FlowsUI;
   const F = UI.F;
+  const ratioText = ratioWith(F);
+  const lagText = lagWith(F);
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -331,7 +333,7 @@
     const short = el("span", "wf-chs", COMPONENTS.find((k) => k.key === p.key).short);
     short.setAttribute("aria-hidden", "true");
     ch.append(el("span", "wf-chl", p.label), short);
-    r.append(ch, el("span", "wf-cw", p.weight === null ? "out" : Math.round(p.weight * 100) + "%"), meter, el("span", "wf-cv", p.value === null ? DASH : String(p.value)), el("span", "wf-cy", why));
+    r.append(ch, el("span", "wf-cw", p.weight === null ? "out" : F.pct(p.weight, 0)), meter, el("span", "wf-cv", p.value === null ? DASH : String(p.value)), el("span", "wf-cy", why));
     return r;
   }
 
@@ -358,7 +360,7 @@
       factLine("Premium", moneyOf(row.pc)),
       factLine("Spot", finite(row.sp) ? "$" + F.px(row.sp) : DASH),
       factLine("IV", finite(row.iv) ? F.pct(row.iv, 1) : DASH),
-      factLine("Δ", finite(row.dl) ? row.dl.toFixed(2) : DASH),
+      factLine("Δ", finite(row.dl) ? F.px(row.dl, 2) : DASH),
       factLine("OI", finite(row.oi) ? F.int(row.oi) : DASH),
       factLine("Volume", finite(row.vol) ? F.int(row.vol) : DASH),
     );
