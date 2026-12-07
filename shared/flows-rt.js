@@ -10,6 +10,7 @@ import { pathFor } from "./flows-vendor-ops.js";
 import { PRINT_FIELDS, PRINTS_LIMITS } from "./flows-rt-prints.js";
 import { NETFLOW_FIELDS, NETFLOW_LIMITS } from "./flows-rt-netflow.js";
 import { GAMMA_FIELDS, GAMMA_LIMITS, createGammaState, mergeGamma, gammaSnapshot } from "./flows-rt-gamma.js";
+import { FALL_LIMITS } from "./flows-fall.js";
 
 export { TICKER_RE };
 
@@ -17,11 +18,11 @@ export const RT_VERSION = 1;
 
 export const RT_OBJECT_NAME = "pulse:1";
 
-export const RT_TOPIC_KEYS = Object.freeze(["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs"]);
+export const RT_TOPIC_KEYS = Object.freeze(["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf"]);
 
 export const RT_DEFAULT_TOPICS = Object.freeze(["px", "fl", "gx", "mk", "nw"]);
 
-export const RT_SOCKET_ONLY = Object.freeze(["ht", "tr", "nf", "gs"]);
+export const RT_SOCKET_ONLY = Object.freeze(["ht", "tr", "nf", "gs", "wf"]);
 
 export const RT_PER_NAME = Object.freeze(["gs", "nf"]);
 
@@ -96,6 +97,7 @@ export const RT_TOPICS = Object.freeze({
   tr: Object.freeze({ k: "tr", klass: "rt", cadenceMs: null, extendedMs: null, merge: "latest", key: null, stamp: "event", barS: 0, rowMax: PRINTS_LIMITS.namesMax }),
   nf: Object.freeze({ k: "nf", klass: "rt", cadenceMs: null, extendedMs: null, merge: "latest", key: null, stamp: "event", barS: 0, rowMax: NETFLOW_LIMITS.namesMax }),
   gs: Object.freeze({ k: "gs", klass: "rt", cadenceMs: null, extendedMs: null, merge: "latest", key: null, stamp: "event", barS: 0, rowMax: GAMMA_LIMITS.rowsMax * GAMMA_LIMITS.namesMax }),
+  wf: Object.freeze({ k: "wf", klass: "rt", cadenceMs: null, extendedMs: null, merge: "append", key: "live:fall", stamp: "event", barS: 0, rowMax: FALL_LIMITS.rowsMax }),
 });
 
 export const rtCadenceMs = (k, phaseName) => {
@@ -146,6 +148,10 @@ export const RT_UPSTREAM = Object.freeze({
   }),
   gs: Object.freeze({
     scope: "ticker", channels: Object.freeze(["gex_strike_expiry:<T>"]),
+    rest: () => [],
+  }),
+  wf: Object.freeze({
+    scope: "global", channels: Object.freeze(["option_trades"]),
     rest: () => [],
   }),
 });
@@ -689,6 +695,10 @@ export function createHaltState() {
   return { ring: [], seen: new Map(), dropped: 0 };
 }
 
+export function createFallState() {
+  return { ring: [], seen: new Map(), dropped: 0 };
+}
+
 export function createTopicState(k) {
   if (k === "px") return createPxState();
   if (k === "fl") return createFlowState();
@@ -697,6 +707,7 @@ export function createTopicState(k) {
   if (k === "ht") return createHaltState();
   if (k === "tr" || k === "nf") return createGexState();
   if (k === "gs") return createGammaState();
+  if (k === "wf") return createFallState();
   return createNewsState();
 }
 
@@ -742,6 +753,13 @@ export function mergeTopic(k, state, frame) {
     delete meta.page;
     meta.dropped = state.dropped;
     meta.truncated = truncated;
+  } else if (k === "wf") {
+    const merged = mergeAppend(state.ring, state.seen, items.map((it) => ({ id: it.id, ts: it.ts, row: it })), {
+      ringMax: RT_TOPICS.wf.rowMax, seenMax: Math.max(RT_LIMITS.seenMax, 2 * RT_TOPICS.wf.rowMax), frameMax: RT_TOPICS.wf.rowMax,
+    });
+    state.dropped += merged.dropped;
+    rows = merged.rows;
+    meta.dropped = state.dropped;
   } else if (k === "ht") {
     const merged = mergeAppend(state.ring, state.seen, items.map((it) => ({ id: it.id, ts: it.ts, row: it })), {
       ringMax: RT_TOPICS.ht.rowMax, seenMax: RT_LIMITS.seenMax, frameMax: RT_TOPICS.ht.rowMax,

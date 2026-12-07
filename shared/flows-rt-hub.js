@@ -17,6 +17,8 @@ import {
 import { PRINTS_LIMITS, createPrintBook } from "./flows-rt-prints.js";
 import { NETFLOW_LIMITS } from "./flows-rt-netflow.js";
 import { GAMMA_LIMITS, keepGammaNames } from "./flows-rt-gamma.js";
+import { FALL_KEEP, FALL_LIMITS, FALL_STORE, createFallBook, flagged, fallContextOf, fallMode, fallRegular, fallWatch } from "./flows-fall.js";
+import { timeMs } from "./flows-live.js";
 
 const T0 = Date.now();
 
@@ -242,10 +244,10 @@ export function createSocketUpstream({
 }) {
   const redact = createRedactor(cfg.secrets);
   const L = SOCKET_LIMITS;
-  const fresh = () => ({ px: new Map(), fl: [], gx: new Map(), nw: [], ht: [], tr: [], trTouch: false, nf: new Map(), gs: new Map() });
+  const fresh = () => ({ px: new Map(), fl: [], gx: new Map(), nw: [], ht: [], tr: [], trTouch: false, nf: new Map(), gs: new Map(), wf: [], wfTouch: false });
   const zero = () => ({
     messages: 0, bytes: 0, flushes: 0, frames: 0, joins: 0, connects: 0, reconnects: 0, malformed: 0, oversize: 0, unsolicited: 0,
-    mismatch: 0, noBase: 0, recycles: 0, shed: { px: 0, fl: 0, gx: 0, nw: 0, ht: 0, tr: 0, nf: 0, gs: 0 },
+    mismatch: 0, noBase: 0, recycles: 0, shed: { px: 0, fl: 0, gx: 0, nw: 0, ht: 0, tr: 0, nf: 0, gs: 0, wf: 0 },
   });
   let plan = null;
   let handlers = null;
@@ -266,10 +268,12 @@ export function createSocketUpstream({
   let joined = new Set();
   let acked = new Map();
   let pending = fresh();
-  let lastData = { fl: null, nw: null, px: null, ht: null };
+  let lastData = { fl: null, nw: null, px: null, ht: null, wf: null };
   let lastGx = new Map();
   let counters = zero();
   let book = createPrintBook();
+  let fall = createFallBook();
+  let fallMetaAt = 0;
   let staleSince = new Map();
   const tradeNames = () => (plan && typeof plan.trades === "function" ? plan.trades().names.slice(0, L.trMax) : []);
   const flowNames = () => (plan && typeof plan.flows === "function" ? plan.flows().names.slice(0, L.nfMax) : []);
@@ -352,6 +356,13 @@ export function createSocketUpstream({
       const f = shapeSocketFrame("gs", [...batch.gs.values()], { at, session });
       if (f.items.length) frames.push(f);
     }
+    if (batch.wf.length || batch.wfTouch) {
+      if (typeof plan.fallContext === "function") fall.setContext(plan.fallContext());
+      let vendorAt = null;
+      for (const r of batch.wf) if (vendorAt === null || r.ts > vendorAt) vendorAt = r.ts;
+      frames.push({ k: "wf", readAt: at, items: batch.wf, vendorAt, meta: { ...fall.meta(), via: "socket" }, full: {}, answered: true });
+      fallMetaAt = at;
+    }
     for (const f of frames) {
       if (!plan.topics.has(f.k)) continue;
       counters.frames++;
@@ -364,6 +375,25 @@ export function createSocketUpstream({
   }
 
   function ingest(k, name, payload, at) {
+    if (k === "wf") {
+      lastData.wf = at;
+      const session = plan.session();
+      if (!session || !fall.open(session, at)) return;
+      if (typeof plan.fallContext === "function") {
+        const cx = plan.fallContext();
+        if (cx && cx !== fall.context()) fall.setContext(cx);
+      }
+      const r = fall.add(payload);
+      if (!r.row || !flagged(r.row)) return;
+      if (pending.wf.length >= L.pendingMax.wf) { counters.shed.wf++; return; }
+      pending.wf.push(r.row);
+      arm();
+      return;
+    }
+    if (k === "nw") {
+      const ts = timeMs(payload && payload.timestamp);
+      if (Number.isFinite(ts)) fall.headline({ ts, tickers: payload.tickers, headline: payload.headline });
+    }
     if (k === "gs") {
       if (tickerOfPayload(payload) !== name) { counters.mismatch++; return; }
       const key = name + "|" + String(payload.expiry) + "|" + String(payload.strike);
@@ -484,6 +514,13 @@ export function createSocketUpstream({
     for (const t of book.names()) if (!keep.has(t)) book.forget(t);
     for (const w of want) if (w.k === "tr" && acked.get(w.channel) === "ok") openPrints(w.name, at);
     for (const channel of joined) {
+      if (channel === "option_trades") {
+        if (wanted.has(channel)) { staleSince.delete(channel); continue; }
+        const idle = staleSince.get(channel);
+        if (idle === undefined) { staleSince.set(channel, at); continue; }
+        if (at - idle >= L.fallIdleMs) return false;
+        continue;
+      }
       if (!channel.startsWith("option_trades:") && !channel.startsWith("net_flow:") && !channel.startsWith("gex_strike_expiry:")) continue;
       if (wanted.has(channel)) { staleSince.delete(channel); continue; }
       const since = staleSince.get(channel);
@@ -528,6 +565,7 @@ export function createSocketUpstream({
       return names.length > 0 && names.every((n) => acked.get("gex:" + n) === "ok" && lastGx.has(n) && at - lastGx.get(n) <= L.silentMs.gx);
     }
     if (k === "ht") return acked.get("trading_halts") === "ok" && lastMsgAt !== null && at - lastMsgAt <= L.silentMs.ht;
+    if (k === "wf") return acked.get("option_trades") === "ok" && lastData.wf !== null && at - lastData.wf <= L.silentMs.wf;
     if (k === "tr") {
       const names = tradeNames();
       return names.length > 0 && names.every((n) => acked.get("option_trades:" + n) === "ok") && lastMsgAt !== null && at - lastMsgAt <= L.silentMs.tr;
@@ -552,6 +590,7 @@ export function createSocketUpstream({
       return at;
     }
     if (k === "tr") return lastMsgAt === null ? Infinity : lastMsgAt + L.silentMs.tr + 1;
+    if (k === "wf") return lastData.wf === null ? Infinity : lastData.wf + L.silentMs.wf + 1;
     if (k === "nf") return lastMsgAt === null ? Infinity : lastMsgAt + L.silentMs.nf + 1;
     if (k === "gs") return lastMsgAt === null ? Infinity : lastMsgAt + L.silentMs.gs + 1;
     return Infinity;
@@ -576,10 +615,12 @@ export function createSocketUpstream({
       lastMsgAt = null;
       eligible = false;
       pending = fresh();
-      lastData = { fl: null, nw: null, px: null, ht: null };
+      lastData = { fl: null, nw: null, px: null, ht: null, wf: null };
       lastGx = new Map();
       counters = zero();
       book = createPrintBook();
+      fall = createFallBook();
+      fallMetaAt = 0;
       staleSince = new Map();
     },
     stop() {
@@ -588,6 +629,7 @@ export function createSocketUpstream({
       if (flushTimer !== null) { timers.clear(flushTimer); flushTimer = null; }
       pending = fresh();
       book = createPrintBook();
+      fall = createFallBook();
       plan = null;
       handlers = null;
     },
@@ -601,7 +643,8 @@ export function createSocketUpstream({
     },
     async tick(at) {
       if (!running || !plan) return;
-      if (flushTimer === null && (pending.px.size || pending.fl.length || pending.gx.size || pending.nw.length || pending.ht.length || pending.tr.length || pending.trTouch)) flush(at);
+      if (plan.topics.has("wf") && fall.session() !== null && at - fallMetaAt >= L.fallMetaMs) pending.wfTouch = true;
+      if (flushTimer === null && (pending.px.size || pending.fl.length || pending.gx.size || pending.nw.length || pending.ht.length || pending.tr.length || pending.trTouch || pending.wf.length || pending.wfTouch)) flush(at);
       const phase = typeof plan.phase === "function" ? plan.phase() : null;
       eligible = !!cfg.key && plan.ready() && socketWindowOk(cfg.socketHours, phase);
       if (!eligible) {
@@ -637,7 +680,11 @@ export function createSocketUpstream({
       prices: { names: plan && plan.topics.has("px") ? priceNames() : [] },
       netflow: { names: flowNames() },
       strikes: { names: strikeNames() },
+      fall: { session: fall.session(), read: fall.read(), clusters: fall.size(), funnel: fall.funnel() },
     }),
+    fallMeta: () => fall.meta(),
+    fallDump: () => fall.dump(),
+    fallRestore: (saved) => fall.restore(saved),
   };
 }
 
@@ -719,6 +766,8 @@ export function createCompositeUpstream({ rest, socket, held, now = () => Date.n
       socket.park();
     },
     covered: (k, at) => socket.covered(k, at),
+    fallDump: () => (typeof socket.fallDump === "function" ? socket.fallDump() : null),
+    fallRestore: (saved) => (typeof socket.fallRestore === "function" ? socket.fallRestore(saved) : false),
     async tick(at) {
       await socket.tick(at);
       await rest.tick(at);
@@ -773,6 +822,28 @@ export async function loadRosterFromD1(env) {
   return { clock: normalizeClock(first(res[0])), boards, focus };
 }
 
+export const RT_FALL_SQL =
+  "SELECT json_extract(payload, '$.sessionDate') AS session, json_extract(payload, '$.t') AS t, " +
+  "json_extract(payload, '$.cols.ed') AS ed, json_extract(payload, '$.cols.mcap') AS mcap, json_extract(payload, '$.units') AS units " +
+  "FROM flows_payload WHERE id = 'universe' AND json_valid(payload)";
+
+export const FALL_CONTEXT_MS = 30 * 60 * 1000;
+
+export async function loadFallContextFromD1(env) {
+  if (!env || !env.DB) return null;
+  const row = await env.DB.prepare(RT_FALL_SQL).first();
+  if (!row) return null;
+  return fallContextOf({ session: row.session, t: parseJson(row.t, null), ed: parseJson(row.ed, null), mcap: parseJson(row.mcap, null), units: parseJson(row.units, null) });
+}
+
+const within = (promise, ms) => {
+  let timer = null;
+  return Promise.race([
+    Promise.resolve(promise).finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), ms); }),
+  ]);
+};
+
 function newTopic(k) {
   return {
     k, state: createTopicState(k), hasData: false, readAt: null, vendorAt: null, meta: {}, full: {},
@@ -788,13 +859,20 @@ const VENDOR_REASONS = new Set(["vendor-lag", "vendor-skew", "vendor-unstamped"]
 const heldCount = (k, s) => (Array.isArray(s.ring) ? s.ring.length : s.rows.size);
 
 export class RtHub {
-  constructor({ env, now, host, loadRoster = loadRosterFromD1, random = Math.random, log = null, upstreamFactory } = {}) {
+  constructor({ env, now, host, loadRoster = loadRosterFromD1, loadFallContext = loadFallContextFromD1, random = Math.random, log = null, upstreamFactory } = {}) {
     if (typeof upstreamFactory !== "function") throw new Error("an upstream factory is required");
     this.env = env || {};
     this.cfg = hubConfig(this.env);
     this.now = typeof now === "function" ? now : rtClock(this.env);
     this.host = host;
     this.loadRoster = loadRoster;
+    this.loadFallContext = loadFallContext;
+    this.store = host && host.store && typeof host.store.get === "function" && typeof host.store.put === "function" ? host.store : null;
+    this.keepUntil = -Infinity;
+    this.keepTopics = new Set();
+    this.fallCtx = null;
+    this.fallCtxAt = -Infinity;
+    this.fallCtxLoading = null;
     this.redact = createRedactor(this.cfg.secrets);
     this.log = typeof log === "function" ? log : (entry) => console.error(JSON.stringify(entry));
     this.budget = createBudget({ perMinute: Math.max(1, Math.round(this.cfg.callsPerMinute / this.cfg.scale)) });
@@ -812,6 +890,7 @@ export class RtHub {
       trades: () => ({ names: this.trNames.slice() }),
       flows: () => ({ names: this.nfNames.slice() }),
       strikes: () => ({ names: this.gsNames.slice() }),
+      fallContext: () => this.fallCtx,
       base: () => this.base,
       stage: (t) => (this.roster ? this.roster.stage.get(t) || null : null),
     };
@@ -855,6 +934,8 @@ export class RtHub {
     this.acctAt = null;
     this.unobservedMs = 0;
     this.haltsSince = null;
+    this.fallSavedAt = -Infinity;
+    this.fallRestoredFor = null;
   }
 
   logOnce(key, raw) {
@@ -898,7 +979,66 @@ export class RtHub {
   }
 
   demand(now) {
-    return this.liveSockets().length > 0 || now - this.lastSnapAt < RT_LIMITS.snapLingerMs * this.cfg.scale;
+    return this.liveSockets().length > 0 || now - this.lastSnapAt < RT_LIMITS.snapLingerMs * this.cfg.scale || now < this.keepUntil;
+  }
+
+  keep(ks, ms, now = this.now()) {
+    const topics = (Array.isArray(ks) ? ks : []).filter((k) => FALL_KEEP.topics.includes(k));
+    if (!topics.length || fallMode(this.env) === "off" || fallWatch(this.env) !== "always") return { kept: false, until: null };
+    const span = Number.isFinite(ms) ? Math.min(Math.max(0, ms), FALL_KEEP.maxMs) : FALL_KEEP.ms;
+    this.keepTopics = new Set(topics);
+    this.keepUntil = now + span * this.cfg.scale;
+    return { kept: true, until: this.keepUntil };
+  }
+
+  fallLive(now) {
+    return fallMode(this.env) !== "off" && fallRegular(now, this.clock);
+  }
+
+  ensureFallContext(now) {
+    if (this.fallCtxLoading || now - this.fallCtxAt < FALL_CONTEXT_MS * this.cfg.scale) return;
+    this.fallCtxAt = now;
+    this.fallCtxLoading = within(this.loadFallContext(this.env), 3000)
+      .then((ctx) => { if (ctx && ctx.names instanceof Map) this.fallCtx = ctx; })
+      .catch(() => { this.fallCtxAt = now - FALL_CONTEXT_MS * this.cfg.scale + 60000 * this.cfg.scale; this.logOnce("fall-context", { message: "rt fall context failed" }); })
+      .finally(() => { this.fallCtxLoading = null; });
+  }
+
+  async restoreFall(session) {
+    if (!this.store || typeof session !== "string" || this.fallRestoredFor === session) return false;
+    this.fallRestoredFor = session;
+    let saved = null;
+    try { saved = await within(this.store.get(FALL_STORE.prefix + session), 1500); } catch { this.logOnce("fall-restore", { message: "rt fall restore failed" }); return false; }
+    if (!saved || saved.session !== session || !Array.isArray(saved.rows)) return false;
+    const t = this.topics.wf;
+    const out = mergeTopic("wf", t.state, { items: saved.rows, meta: {}, vendorAt: null });
+    if (typeof this.upstream.fallRestore === "function") this.upstream.fallRestore(saved.book);
+    t.hasData = true;
+    t.meta = saved.meta && typeof saved.meta === "object" ? { ...saved.meta, restored: true } : { restored: true };
+    t.readAt = Number.isFinite(saved.at) ? saved.at : null;
+    t.rowsHeld = heldCount("wf", t.state);
+    return out.rows.length > 0;
+  }
+
+  saveFall(now) {
+    if (!this.store || !this.topics.wf.hasData || now - this.fallSavedAt < FALL_STORE.saveMs * this.cfg.scale) return;
+    const book = typeof this.upstream.fallDump === "function" ? this.upstream.fallDump() : null;
+    if (!book || typeof book.session !== "string") return;
+    this.fallSavedAt = now;
+    const t = this.topics.wf;
+    const value = { v: 1, session: book.session, at: now, meta: t.meta, book, rows: t.state.ring.slice(-FALL_LIMITS.rowsMax) };
+    Promise.resolve()
+      .then(() => this.store.put(FALL_STORE.prefix + book.session, value))
+      .then(() => this.store.get(FALL_STORE.index))
+      .then((list) => {
+        const days = (Array.isArray(list) ? list : []).filter((d) => typeof d === "string" && d !== book.session);
+        days.push(book.session);
+        days.sort();
+        const gone = days.splice(0, Math.max(0, days.length - FALL_STORE.keep));
+        const drops = typeof this.store.delete === "function" ? gone.map((d) => this.store.delete(FALL_STORE.prefix + d)) : [];
+        return Promise.all([this.store.put(FALL_STORE.index, days), ...drops]);
+      })
+      .catch(() => this.logOnce("fall-save", { message: "rt fall save failed" }));
   }
 
   send(ws, text) {
@@ -1042,7 +1182,8 @@ export class RtHub {
   freshOf(k, now) {
     const t = this.topics[k];
     if (k === "ht") return this.haltsFresh(now);
-    if (k === "tr" || k === "nf" || k === "gs") return this.printsFresh(now, k);
+    if (k === "wf" && !fallRegular(now, this.clock)) return socketOnlyStream("wf", this.session, "closed", "market-closed");
+    if (k === "tr" || k === "nf" || k === "gs" || k === "wf") return this.printsFresh(now, k);
     if (!t.hasData) return pendingStream(k);
     return streamEntry({ k, readAt: t.readAt, vendorAt: t.vendorAt, session: this.session, now, clock: this.clock, updatedAt: t.readAt });
   }
@@ -1050,7 +1191,10 @@ export class RtHub {
   snapshotFrame(k, now, f = null) {
     const t = this.topics[k];
     const sq = this.counter.peek(k);
-    if (!t.hasData) return frame(k, { ep: this.ep, sq, at: now, snap: true, fresh: pendingStream(k), meta: { cold: true }, rows: [] });
+    if (!t.hasData) {
+      const shut = k === "wf" && !fallRegular(now, this.clock);
+      return frame(k, { ep: this.ep, sq, at: now, snap: true, fresh: shut ? socketOnlyStream("wf", this.session, "closed", "market-closed") : pendingStream(k), meta: { cold: true }, rows: [] });
+    }
     const meta = { ...t.meta, ...t.full };
     if (RT_ROW_FIELDS[k]) meta.cols = RT_ROW_FIELDS[k];
     return frame(k, { ep: this.ep, sq, at: now, snap: true, fresh: this.freshOf(k, now), meta, rows: rowsForName(k, snapshotRows(k, t.state, t.readAt), f) });
@@ -1258,6 +1402,7 @@ export class RtHub {
     }
     const linger = RT_LIMITS.snapLingerMs * this.cfg.scale;
     for (const k of RT_TOPIC_KEYS) if (now - (this.snapAt[k] ?? -Infinity) < linger) want.add(k);
+    if (now < this.keepUntil) for (const k of this.keepTopics) want.add(k);
     for (const t of Object.keys(this.snapFocus)) {
       if (now - this.snapFocus[t] < linger) focus.push(t);
       else delete this.snapFocus[t];
@@ -1276,6 +1421,7 @@ export class RtHub {
     if (!this.gsNames.length) want.delete("gs");
     keepGammaNames(this.topics.gs.state, this.gsNames);
     if (!this.haltsOn()) want.delete("ht");
+    if (!this.fallLive(now)) want.delete("wf");
     this.setDemand(want, now);
     return n;
   }
@@ -1455,8 +1601,13 @@ export class RtHub {
     this.session = session;
     this.refreshSession(session);
     this.refreshNames();
+    if (this.demanded.has("wf")) {
+      this.ensureFallContext(now);
+      await this.restoreFall(session);
+    }
     await this.upstream.tick(now);
     const end = this.now();
+    this.saveFall(end);
     if (!this.demand(end)) { this.stop(); return null; }
     this.evaluate(end);
     this.account(end);
@@ -1528,6 +1679,7 @@ export class RtHub {
     if (!this.running) this.start(now);
     const phase = phaseAt(now, this.clock);
     const polled = ks.filter((k) => !RT_SOCKET_ONLY.includes(k) && (k !== "gx" || this.gxNames.length > 0));
+    if (ks.includes("wf") && !this.topics.wf.hasData && phase) await this.restoreFall(phase.session || phase.lastClosed || null);
     if (inSession(phase) && polled.some((k) => !this.topics[k].hasData)) {
       this.host.wake(10);
       await this.waitData(polled, RT_LIMITS.snapWaitMs);
@@ -1618,7 +1770,15 @@ export class Pulse {
     if (typeof WebSocketRequestResponsePair === "function") ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     this.hub = createHub({
       env,
-      host: { sockets: () => ctx.getWebSockets(), wake: (ms) => this.arm(ms) },
+      host: {
+        sockets: () => ctx.getWebSockets(),
+        wake: (ms) => this.arm(ms),
+        store: {
+          get: (key) => ctx.storage.get(key),
+          put: (key, value) => ctx.storage.put(key, value),
+          delete: (key) => ctx.storage.delete(key),
+        },
+      },
     });
     if (this.hub.liveSockets().length) this.arm(50);
   }
@@ -1675,6 +1835,14 @@ export class Pulse {
       return jsonResponse(out.frames, 200, out.headers);
     }
     if (url.pathname === "/status") return jsonResponse(this.hub.status());
+    if (url.pathname === "/keep") {
+      if (request.method !== "POST") return jsonResponse({ error: { code: "method_not_allowed", message: "Method not allowed" } }, 405);
+      const ks = (url.searchParams.get("k") || "").split(",").filter((k) => RT_TOPIC_KEYS.includes(k));
+      const ms = Number(url.searchParams.get("ms"));
+      const out = this.hub.keep(ks, Number.isFinite(ms) ? ms : null, this.hub.now());
+      if (out.kept) this.arm(10);
+      return jsonResponse(out);
+    }
     return jsonResponse({ error: { code: "not_found", message: "Not found" } }, 404);
   }
 
