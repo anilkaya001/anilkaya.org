@@ -5,11 +5,11 @@
   const STRONG_AT = 70;
   const TRT_MS = 108e5;
   const COMPONENTS = Object.freeze([
-    { key: "open", label: "Opening size", w: 0.3 },
-    { key: "lever", label: "Leverage", w: 0.25 },
-    { key: "urge", label: "Urgency", w: 0.15 },
-    { key: "reach", label: "Reach", w: 0.2 },
-    { key: "crowd", label: "Crowding", w: 0.1 },
+    { key: "open", label: "Opening size", short: "Open", w: 0.3 },
+    { key: "lever", label: "Leverage", short: "Lever", w: 0.25 },
+    { key: "urge", label: "Urgency", short: "Urge", w: 0.15 },
+    { key: "reach", label: "Reach", short: "Reach", w: 0.2 },
+    { key: "crowd", label: "Crowding", short: "Crowd", w: 0.1 },
   ]);
   const FUNNEL = Object.freeze([
     ["unshaped", "Not a print the rule can read"],
@@ -104,15 +104,17 @@
     if (text !== undefined && text !== null) e.textContent = String(text);
     return e;
   };
+  const NS = "http://www.w3.org/2000/svg";
   const moneyOf = (cents) => (finite(cents) ? F.money(cents / 100) : DASH);
   const rightWord = (r) => (r === "c" ? "Call" : r === "p" ? "Put" : DASH);
 
   const S = {
-    data: null, filter: { level: "flag", right: "", t: "" }, view: "prints", aside: "clusters",
+    data: null, filter: { level: "flag", right: "", t: "" }, view: "prints", aside: "notes",
     sel: null, frozen: false, hover: false, held: null, arrived: 0, born: new Map(), lag: [], segs: {}, off: false,
+    noteSeen: new Set(), primed: false, announce: null,
   };
   const status = $("wfStatus"), list = $("wfList"), empty = $("wfEmpty"), foot = $("wfFoot");
-  const stage = $("wfStage"), detail = $("wfDetail"), clu = $("wfClusters"), fun = $("wfFunnel");
+  const stage = $("wfStage"), detail = $("wfDetail"), clu = $("wfClusters"), fun = $("wfFunnel"), nns = $("wfNotes");
   const heldBox = $("wfHeld"), resume = $("wfResume"), freeze = $("wfFreeze"), find = $("wfFind");
   const nodes = new Map();
 
@@ -276,6 +278,28 @@
     return null;
   }
 
+  function notesOf(meta) {
+    const all = meta && Array.isArray(meta.notes) ? meta.notes : [];
+    return all.filter((n) => n && typeof n.ck === "string" && typeof n.text === "string" && n.text && finite(n.at) && (n.by === "model" || n.by === "rule"));
+  }
+
+  function noteOf(ck) {
+    return notesOf(S.data && S.data.meta).find((n) => n.ck === ck) || null;
+  }
+
+  function nmark() {
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "ui-g wf-nm");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    const use = document.createElementNS(NS, "use");
+    use.setAttribute("href", "#g-neuron-s");
+    svg.append(use);
+    return svg;
+  }
+
+  const byText = (n) => (n.by === "model" ? "Model wording" + (n.model ? ", " + n.model : "") + " · every figure printed by the site" : "Written from the rule's figures · no model");
+
   function clusterOf(row) {
     const meta = S.data && S.data.meta;
     const list = meta && Array.isArray(meta.clusters) ? meta.clusters : [];
@@ -303,7 +327,11 @@
     fill.style.width = (p.value === null ? 0 : p.value) + "%";
     meter.append(fill);
     r.title = why;
-    r.append(el("b", "wf-ch", p.label), el("span", "wf-cw", p.weight === null ? "out" : Math.round(p.weight * 100) + "%"), meter, el("span", "wf-cv", p.value === null ? DASH : String(p.value)), el("span", "wf-cy", why));
+    const ch = el("b", "wf-ch");
+    const short = el("span", "wf-chs", COMPONENTS.find((k) => k.key === p.key).short);
+    short.setAttribute("aria-hidden", "true");
+    ch.append(el("span", "wf-chl", p.label), short);
+    r.append(ch, el("span", "wf-cw", p.weight === null ? "out" : Math.round(p.weight * 100) + "%"), meter, el("span", "wf-cv", p.value === null ? DASH : String(p.value)), el("span", "wf-cy", why));
     return r;
   }
 
@@ -340,10 +368,19 @@
     for (const p of partsOf(row)) comps.append(compRow(p, row));
     detail.append(comps);
     const c = clusterOf(row);
+    const nn = noteOf(row.ck);
+    if (nn) {
+      const box = el("div", "wf-dnn");
+      box.setAttribute("role", "note");
+      const hd = el("span", "wf-dnnh");
+      hd.append(nmark(), el("b", "", "Neuron"), el("span", "wf-nnat", clock(nn.at).slice(0, 5) + " TRT"));
+      box.append(hd, el("p", "wf-dnnt", nn.text), el("span", "wf-nnby", byText(nn)));
+      detail.append(box);
+    }
     const notes = el("div", "wf-notes");
     const note = (t) => { const n = el("p", "", t); n.title = t; return n; };
     if (c) {
-      notes.append(note("Cluster: " + F.int(c.n) + (c.n === 1 ? " print" : " prints") + ", " + moneyOf(c.pc) + ", " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + ", score " + c.s + ", " + (c.last > c.first ? clock(c.first) + " to " + clock(c.last) : "at " + clock(c.first)) + " TRT."));
+      notes.append(clusterLine("Cluster: " + F.int(c.n) + (c.n === 1 ? " print" : " prints") + ", " + moneyOf(c.pc) + ", " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + ", score " + c.s + ", " + (c.last > c.first ? clock(c.first) + " to " + clock(c.last) : "at " + clock(c.first)) + " TRT."));
       notes.append(note(headlineText(c)));
     }
     notes.append(note(row.rk ? "No earnings report dated before this expiry in the nightly universe." : "No report date for this name in the nightly universe, so one before expiry is not ruled out."));
@@ -353,6 +390,12 @@
     const hd = $("wfCard").querySelector(".wf-ph");
     const old = hd.querySelector(".wf-go");
     if (old) old.replaceWith(go); else hd.append(go);
+  }
+
+  function clusterLine(t) {
+    const n = el("p", "is-cluster", t);
+    n.title = t;
+    return n;
   }
 
   function headlineText(c) {
@@ -376,14 +419,54 @@
       const nm = el("span", "wf-cn");
       nm.append(el("b", "", c.t), el("span", "wf-side " + (c.r === "c" ? "is-up" : "is-down"), (c.r === "c" ? "▲ Call " : "▼ Put ") + F.day(c.e)));
       const sc = el("span", "wf-sc");
+      const nn = noteOf(c.ck);
+      if (nn) nm.prepend(nmark());
       sc.append(el("b", "wf-sv", String(c.s)), chip({ s: c.s }));
       const line = el("span", "wf-cl", F.int(c.n) + (c.n === 1 ? " print" : " prints") + " · " + moneyOf(c.pc) + " · " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + " · " + clock(c.first).slice(0, 5) + (c.n > 1 ? "–" + clock(c.last).slice(0, 5) : "") + " TRT" + (c.na ? " · headline " + c.na.min + " min after" : ""));
       b.append(nm, sc, line);
-      b.setAttribute("aria-label", c.t + " " + rightWord(c.r).toLowerCase() + " " + F.day(c.e) + ", " + c.n + " prints, " + moneyOf(c.pc) + ", cluster score " + c.s + ". " + headlineText(c));
+      b.setAttribute("aria-label", c.t + " " + rightWord(c.r).toLowerCase() + " " + F.day(c.e) + ", " + c.n + " prints, " + moneyOf(c.pc) + ", cluster score " + c.s + ". " + headlineText(c) + (nn ? " Neuron note: " + nn.text : ""));
       b.title = headlineText(c);
-      b.addEventListener("click", () => { find.value = c.t; S.filter.t = c.t; S.filter.right = c.r; pickRight(c.r); paint(); });
+      b.addEventListener("click", () => openCluster(c.ck, c.t, c.r));
       clu.append(b);
     }
+  }
+
+  function openCluster(ck, t, r) {
+    find.value = t;
+    S.filter.t = t;
+    S.filter.right = r;
+    pickRight(r);
+    const d = S.data;
+    let best = null;
+    for (const x of d && Array.isArray(d.rows) ? d.rows : []) if (x.ck === ck && keep(x, S.filter) && (!best || x.s > best.s || (x.s === best.s && x.pc > best.pc))) best = x;
+    if (best) S.sel = best.id;
+    if (best && !window.matchMedia("(min-width: 900px)").matches) show("detail");
+    paint();
+  }
+
+  function noteItem(n) {
+    const b = el("button", "wf-nn" + (n.by === "model" ? " is-model" : ""));
+    b.type = "button";
+    const h = el("span", "wf-nnh");
+    h.append(nmark(), el("b", "", n.t), el("span", "wf-side " + (n.r === "c" ? "is-up" : "is-down"), (n.r === "c" ? "▲ Call " : "▼ Put ") + F.day(n.e)), el("span", "wf-nnat", clock(n.at).slice(0, 5) + " TRT"), el("b", "wf-nnsc", finite(n.s) ? String(n.s) : DASH));
+    b.append(h, el("span", "wf-nnt", n.text));
+    b.title = n.text + " " + byText(n) + ".";
+    b.setAttribute("aria-label", "Neuron note on " + n.t + " " + rightWord(n.r).toLowerCase() + " " + F.day(n.e) + " at " + clock(n.at) + " TRT. " + n.text + " " + byText(n) + ".");
+    b.addEventListener("click", () => openCluster(n.ck, n.t, n.r));
+    return b;
+  }
+
+  function paintNotes() {
+    const notes = notesOf(S.data && S.data.meta);
+    nns.replaceChildren();
+    if (!S.data) { nns.append(el("p", "wf-hint", "Connecting to the prints.")); return; }
+    if (!notes.length) { nns.append(el("p", "wf-hint", "No cluster has scored " + STRONG_AT + " yet this session. The Neuron writes a note on each one that does.")); return; }
+    const each = rowHeight(nns, "--wf-nrow", 104);
+    let room = Math.max(1, Math.floor((nns.clientHeight + 0.5) / each));
+    if (notes.length > room) room = Math.max(1, Math.floor((nns.clientHeight - rowHeight(nns, "--wf-nmore", 24) + 0.5) / each));
+    for (const n of notes.slice(0, room)) nns.append(noteItem(n));
+    const rest = notes.length - Math.min(room, notes.length);
+    if (rest > 0) nns.append(el("p", "wf-nmore", F.int(rest) + (rest === 1 ? " earlier note stays" : " earlier notes stay") + " on its cluster's prints."));
   }
 
   function paintFunnel() {
@@ -420,10 +503,11 @@
     strip(S.data);
     paintList();
     paintHeld();
-    if (S.aside === "clusters") paintClusters(); else paintFunnel();
+    if (S.aside === "notes") paintNotes(); else if (S.aside === "clusters") paintClusters(); else paintFunnel();
     paintDetail();
     const d = S.data;
-    say(!d ? "Connecting to the prints." : (d.fresh && d.fresh.state === "live" ? "Live. " : "") + F.int(visibleRows().length) + " flagged prints shown.");
+    const a = S.announce && Date.now() < S.announce.until ? S.announce.text : null;
+    say(a || (!d ? "Connecting to the prints." : (d.fresh && d.fresh.state === "live" ? "Live. " : "") + F.int(visibleRows().length) + " flagged prints shown."));
   }
 
   function hold(on) {
@@ -450,6 +534,18 @@
     }
     if ((S.frozen || S.hover) && S.held && next && change && Array.isArray(change.rows)) S.arrived += change.rows.filter((r) => keep(r, S.filter)).length;
     S.data = next;
+    const fresh = [];
+    for (const n of notesOf(next && next.meta)) {
+      const key = n.ck + "@" + n.at;
+      if (S.noteSeen.has(key)) continue;
+      S.noteSeen.add(key);
+      if (S.primed) fresh.push(n);
+    }
+    if (next) S.primed = true;
+    if (fresh.length) {
+      const n = fresh.sort((a, b) => b.at - a.at)[0];
+      S.announce = { text: "Neuron note on " + n.t + " " + rightWord(n.r).toLowerCase() + " " + F.day(n.e) + ". " + n.text, until: Date.now() + 6000 };
+    }
     if (!S.sel && next && next.rows && next.rows.length) {
       const first = next.rows.find((r) => keep(r, S.filter));
       if (first && window.matchMedia("(min-width: 900px)").matches) S.sel = first.id;
@@ -533,8 +629,9 @@
   function wire() {
     S.segs.level = seg($("wfLevel"), "Level", ["Flag and strong", "Strong"], 0, (i) => { S.filter.level = i ? "strong" : "flag"; paint(); });
     S.segs.right = seg($("wfRight"), "Side", ["Both", "Calls", "Puts"], 0, (i) => { S.filter.right = ["", "c", "p"][i]; paint(); });
-    seg($("wfTabs"), "The session", ["Clusters", "Where prints went"], 0, (i) => {
-      S.aside = i ? "funnel" : "clusters";
+    seg($("wfTabs"), "The session", ["Neuron", "Clusters", "Where prints went"], 0, (i) => {
+      S.aside = ["notes", "clusters", "funnel"][i];
+      nns.hidden = S.aside !== "notes";
       clu.hidden = S.aside !== "clusters";
       fun.hidden = S.aside !== "funnel";
       paint();
@@ -576,7 +673,7 @@
     if (typeof ResizeObserver === "function") {
       let queued = false;
       const ro = new ResizeObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; paint(); }); });
-      for (const node of [stage, list, clu, fun, detail]) ro.observe(node);
+      for (const node of [stage, list, clu, fun, nns, detail]) ro.observe(node);
     }
     setInterval(() => {
       if (document.hidden) return;

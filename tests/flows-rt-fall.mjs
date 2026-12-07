@@ -207,7 +207,7 @@ function memoryStore() {
   };
 }
 
-function srig(H, { start = T0, env = {}, store = null, ctx = null } = {}) {
+function srig(H, { start = T0, env = {}, store = null, ctx = null, noteFall = null } = {}) {
   const state = { t: start };
   const vendor = createFakeVendor({ session: DAY, clock: () => state.t });
   const fake = createFakeVendorSocket({ clock: () => state.t });
@@ -217,7 +217,7 @@ function srig(H, { start = T0, env = {}, store = null, ctx = null } = {}) {
     env: { FLOWS_RT_MODE: "on", FLOWS_RT_AUDIENCE: "owner", FLOWS_RT_UPSTREAM: "socket", UW_API_KEY: SKEY, UW_BASE: "http://uw.test", FLOWS_FALL: "on", FLOWS_FALL_WATCH: "always", ...env },
     now: () => state.t, fetchImpl: fetchFor(vendor), connect: fake.connect, timers, random: () => 0.5, log: () => {},
     host: { sockets: () => open.filter((s) => s.readyState === 1), wake() {}, ...(store ? { store } : {}) },
-    loadRoster: async () => ROSTER(), loadFallContext: async () => ctx,
+    loadRoster: async () => ROSTER(), loadFallContext: async () => ctx, noteFall,
   });
   const join = (topics = ["wf"]) => {
     const ws = {
@@ -347,6 +347,94 @@ async function hubBattery(H) {
   deep(await hubBattery(HUB), [], "the hub joins the prints channel for the waterfall in the regular session, sends flagged prints only, keeps it on with no reader while the watch is always, leaves it when nobody needs it, and saves and restores the session's flags");
 }
 
+const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+const notesIn = (ws) => wfMeta(ws).notes || [];
+
+async function noteBattery(H) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const asked = [];
+  const pending = [];
+  const noteFall = (facts) => {
+    asked.push(facts);
+    return new Promise((res) => pending.push(() => res({ by: "model", raw: "{{ticker}} {{right}} prints drew {{premium}} in {{prints}} prints.",
+      text: facts.slots.ticker + " call prints drew " + facts.slots.premium + " in " + facts.slots.prints + " prints.", modelName: "Test model", guard: null })));
+  };
+  const store = memoryStore();
+  const r = srig(H, { store, ctx: ctxOf(), noteFall });
+  const a = r.join();
+  await r.run(3);
+  r.fake.push("option_trades", ot({ executed_at: r.state.t - 200 }));
+  await r.run(2);
+  want(asked.length === 1 && asked[0].ck === NAME + "|c|2026-10-09", `a cluster at the strong line is put to the Neuron once (${asked.map((f) => f.ck).join(",")})`);
+  want(asked[0] && asked[0].slots.ticker === NAME && asked[0].slots.premium === "$40.0K" && asked[0].again === false, `with its figures as slots the site prints (${asked[0] && asked[0].slots.premium})`);
+  await r.run(3);
+  want(asked.length === 1, "and not asked again while that note is in flight");
+  const before = a.sent.length;
+  pending.shift()();
+  await flush();
+  const pushed = a.sent.slice(before).filter((f) => f.k === "wf");
+  want(pushed.some((f) => f.meta && Array.isArray(f.meta.notes) && f.meta.notes.some((n) => n.by === "model" && n.text.startsWith(NAME + " call prints drew $40.0K"))), "the note reaches the member at once, in the frame's own meta");
+  await r.run(6);
+  const kept = notesIn(a);
+  want(kept.length === 1 && kept[0].ck === NAME + "|c|2026-10-09" && kept[0].model === "Test model" && kept[0].k === 1, `and stays on every later frame (${kept.length})`);
+  r.fake.push("option_trades", ot({ id: "p-2", executed_at: r.state.t - 100 }));
+  await r.run(3);
+  want(asked.length === 2 && asked[1].again === true && asked[1].pc === 2 * asked[0].pc, `a cluster whose premium has doubled is put to the Neuron a second time (${asked.length})`);
+  pending.shift()();
+  await flush();
+  r.fake.push("option_trades", ot({ id: "p-3", executed_at: r.state.t - 100, size: 2000, premium: "160000.00" }));
+  await r.run(4);
+  want(asked.length === 2, "but never a third");
+  const st = r.hub.status().fall.notes;
+  want(st.asked === 2 && st.model === 2 && st.held === 1 && st.busy === false, `the status counts the notes (${JSON.stringify(st)})`);
+  await r.run(65, 1000);
+  const saved = store.map.get(REAL.FALL_STORE.prefix + DAY);
+  want(saved && Array.isArray(saved.notes) && saved.notes.length === 1 && saved.notes[0].k === 2, "the notes are saved with the session's book");
+
+  const asked2 = [];
+  const r2 = srig(H, { store, ctx: ctxOf(), noteFall: (f) => { asked2.push(f); return Promise.resolve(null); } });
+  const b = r2.join();
+  await r2.run(4);
+  want(notesIn(b).some((n) => n.ck === NAME + "|c|2026-10-09" && n.k === 2), "a hub that restarts restores the notes and sends them");
+  want(asked2.length === 0, "and asks nothing again for a cluster that already has its notes");
+
+  const thrown = srig(H, { ctx: ctxOf(), noteFall: () => { throw new Error("model down"); } });
+  const c = thrown.join();
+  await thrown.run(3);
+  thrown.fake.push("option_trades", ot({ executed_at: thrown.state.t - 200 }));
+  await thrown.run(3);
+  await flush();
+  const rn = notesIn(c);
+  want(rn.length === 1 && rn[0].by === "rule" && rn[0].text.startsWith("A call print on " + NAME), `a model that fails leaves the rule's own note (${rn.map((n) => n.by + ":" + n.text.slice(0, 30)).join("|")})`);
+  want(thrown.hub.status().fall.notes.failed === 1 && thrown.hub.status().fall.notes.rule === 1, "and is counted as failed");
+
+  const quietAsked = [];
+  const off = srig(H, { ctx: ctxOf(), env: { FLOWS_FALL_NOTE: "off" }, noteFall: (f) => { quietAsked.push(f); return Promise.resolve(null); } });
+  const d = off.join();
+  await off.run(3);
+  off.fake.push("option_trades", ot({ executed_at: off.state.t - 200 }));
+  await off.run(4);
+  want(quietAsked.length === 0 && notesIn(d).length === 0, "with the note switch off nothing is asked and no note is sent");
+
+  const lateStore = memoryStore();
+  const early = srig(H, { store: lateStore, ctx: ctxOf(), env: { FLOWS_FALL_NOTE: "off" } });
+  early.join();
+  await early.run(3);
+  early.fake.push("option_trades", ot({ executed_at: early.state.t - 200 }));
+  await early.run(65, 1000);
+  const lateAsked = [];
+  const late = srig(H, { store: lateStore, ctx: ctxOf(), start: easternInstant(DAY, 16 * 60 + 30), env: { FLOWS_RT_SOCKET_HOURS: "session" }, noteFall: (f) => { lateAsked.push(f); return Promise.resolve(null); } });
+  late.join(["wf", "nw"]);
+  await late.run(4);
+  want(lateAsked.length === 0, "after the close a restored strong cluster is not put to the Neuron");
+  return bad;
+}
+
+{
+  deep(await noteBattery(HUB), [], "the hub puts each strong cluster to the Neuron once, once more when its premium doubles, one at a time, pushes the note at once and on every later frame, saves and restores it, falls back to the rule's note, and asks nothing when the switch is off or the session has closed");
+}
+
 function routeBattery(R) {
   const bad = [];
   const want = (cond, msg) => { if (!cond) bad.push(msg); };
@@ -421,6 +509,17 @@ const HUB_PLANTS = [
   { id: "closed-snapshot-empty", transforms: [["    if (ks.includes(\"wf\") && !this.topics.wf.hasData && phase) await this.restoreFall(phase.session || phase.lastClosed || null);\n", ""]] },
 ];
 
+const NOTE_PLANTS = [
+  { id: "note-never-pushed", transforms: [["        this.emit(\"wf\", []);\n", ""]] },
+  { id: "note-asked-in-flight", transforms: [["    if (this.fallNoteBusy || !this.running", "    if (!this.running"]] },
+  { id: "notes-never-saved", transforms: [["notes: mine ? [...this.fallNotes.values()] : []", "notes: []"]] },
+  { id: "notes-never-restored", transforms: [["    this.takeFallNotes(session, saved.notes, saved.noteStats);\n", ""]] },
+  { id: "note-switch-ignored", transforms: [["noteMode(this.env) === \"off\" || ", ""]] },
+  { id: "notes-after-the-close", transforms: [[" || noteMode(this.env) === \"off\" || !fallRegular(now, this.clock)) return false;", " || noteMode(this.env) === \"off\") return false;"]] },
+  { id: "notes-dropped-from-later-frames", transforms: [[": up.k === \"wf\" ? this.withFallNotes(out.meta) : out.meta;", ": out.meta;"]] },
+  { id: "second-note-not-said", transforms: [["again: prev !== null", "again: false"]] },
+];
+
 const ROUTE_PLANTS = [
   { id: "waterfall-to-everyone", transforms: [["  if (!asked || !asked.ok || !asked.topics.includes(\"wf\") || admitted) return asked;", "  return asked;"]] },
   { id: "keep-alive-on-get", transforms: [["new Request(target, { method: \"POST\" })", "new Request(target, { method: \"GET\" })"]] },
@@ -440,13 +539,19 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the hub battery`);
     if (caught) killed++;
   }
+  for (const m of NOTE_PLANTS) {
+    const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
+    const caught = (await noteBattery(mod)).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the note battery`);
+    if (caught) killed++;
+  }
   for (const m of ROUTE_PLANTS) {
     const mod = await loadMutated("shared/flows-rt-routes.js", m.transforms);
     const caught = routeBattery(mod).length > 0 || (await keepBattery(mod)).length > 0;
     ok(caught, `planted: ${m.id} is caught by the route battery`);
     if (caught) killed++;
   }
-  eq(killed, LEAF_PLANTS.length + HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
+  eq(killed, LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
 }
 
 console.log(`flows-rt-fall: ${checks} checks passed`);

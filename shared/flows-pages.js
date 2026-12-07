@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "493";
+export const ASSET_VERSION = "494";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -1435,7 +1435,8 @@ export function waterfallPage({ username = "" } = {}) {
       </section>
       <section class="ui-card ui-mod wf-aside" id="wfAside" aria-labelledby="wfAsideT">
         <header class="ui-mod-h wf-ph"><h2 class="ui-mod-t visually-hidden" id="wfAsideT">The session</h2><div class="wf-ctl" id="wfTabs"></div></header>
-        <div class="wf-clu" id="wfClusters"></div>
+        <div class="wf-nns" id="wfNotes"></div>
+        <div class="wf-clu" id="wfClusters" hidden></div>
         <div class="wf-fun" id="wfFunnel" hidden></div>
       </section>
       <section class="ui-card ui-mod wf-card" id="wfCard" aria-labelledby="wfCardT">

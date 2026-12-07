@@ -17,7 +17,8 @@ import {
 import { PRINTS_LIMITS, createPrintBook } from "./flows-rt-prints.js";
 import { NETFLOW_LIMITS } from "./flows-rt-netflow.js";
 import { GAMMA_LIMITS, keepGammaNames } from "./flows-rt-gamma.js";
-import { FALL_KEEP, FALL_LIMITS, FALL_STORE, createFallBook, flagged, fallContextOf, fallMode, fallRegular, fallWatch } from "./flows-fall.js";
+import { FALL_KEEP, FALL_LIMITS, FALL_STORE, createFallBook, flagged, fallContextOf, fallMode, fallRegular, fallWatch, realDay } from "./flows-fall.js";
+import { FALL_NOTE, noteDue, noteFacts, noteMode, noteOf, notesSent, validNote } from "./flows-fall-note.js";
 import { timeMs } from "./flows-live.js";
 
 const T0 = Date.now();
@@ -916,8 +917,10 @@ const VENDOR_REASONS = new Set(["vendor-lag", "vendor-skew", "vendor-unstamped"]
 
 const heldCount = (k, s) => (Array.isArray(s.ring) ? s.ring.length : s.rows.size);
 
+const blankNoteStats = () => ({ asked: 0, model: 0, rule: 0, failed: 0 });
+
 export class RtHub {
-  constructor({ env, now, host, loadRoster = loadRosterFromD1, loadFallContext = loadFallContextFromD1, random = Math.random, log = null, upstreamFactory } = {}) {
+  constructor({ env, now, host, loadRoster = loadRosterFromD1, loadFallContext = loadFallContextFromD1, noteFall = null, random = Math.random, log = null, upstreamFactory } = {}) {
     if (typeof upstreamFactory !== "function") throw new Error("an upstream factory is required");
     this.env = env || {};
     this.cfg = hubConfig(this.env);
@@ -931,6 +934,11 @@ export class RtHub {
     this.fallCtx = null;
     this.fallCtxAt = -Infinity;
     this.fallCtxLoading = null;
+    this.noteFall = typeof noteFall === "function" ? noteFall : null;
+    this.fallNotes = new Map();
+    this.fallNoteSession = null;
+    this.fallNoteBusy = false;
+    this.fallNoteStats = blankNoteStats();
     this.redact = createRedactor(this.cfg.secrets);
     this.log = typeof log === "function" ? log : (entry) => console.error(JSON.stringify(entry));
     this.budget = createBudget({ perMinute: Math.max(1, Math.round(this.cfg.callsPerMinute / this.cfg.scale)) });
@@ -1072,11 +1080,81 @@ export class RtHub {
     const out = mergeTopic("wf", t.state, { items: saved.rows, meta: {}, vendorAt: null });
     if (typeof this.upstream.fallRestore === "function") this.upstream.fallRestore(saved.book);
     t.hasData = true;
-    t.meta = saved.meta && typeof saved.meta === "object" ? { ...saved.meta, restored: true } : { restored: true };
+    this.takeFallNotes(session, saved.notes, saved.noteStats);
+    t.meta = this.withFallNotes(saved.meta && typeof saved.meta === "object" ? { ...saved.meta, restored: true } : { restored: true });
     t.readAt = Number.isFinite(saved.at) ? saved.at : null;
     t.rowsHeld = heldCount("wf", t.state);
     if (out.rows.length > 0) this.resync(["wf"], "restored");
     return out.rows.length > 0;
+  }
+
+  noteSession(session) {
+    if (this.fallNoteSession === session) return;
+    this.fallNoteSession = session;
+    this.fallNotes = new Map();
+    this.fallNoteStats = blankNoteStats();
+  }
+
+  takeFallNotes(session, notes, stats) {
+    if (!realDay(session)) return;
+    this.noteSession(session);
+    for (const n of Array.isArray(notes) ? notes : []) {
+      if (!validNote(n)) continue;
+      const held = this.fallNotes.get(n.ck);
+      if (!held || n.at > held.at) this.fallNotes.set(n.ck, n);
+    }
+    if (stats && typeof stats === "object") {
+      for (const k of Object.keys(this.fallNoteStats)) {
+        const v = stats[k];
+        if (Number.isSafeInteger(v) && v > this.fallNoteStats[k]) this.fallNoteStats[k] = v;
+      }
+    }
+    if (this.fallNoteStats.asked < this.fallNotes.size) this.fallNoteStats.asked = this.fallNotes.size;
+  }
+
+  withFallNotes(meta) {
+    if (!meta || typeof meta !== "object") return meta;
+    if (this.fallNoteSession === null || meta.session !== this.fallNoteSession || this.fallNotes.size === 0) {
+      if (!("notes" in meta)) return meta;
+      const { notes, ...rest } = meta;
+      return rest;
+    }
+    return { ...meta, notes: notesSent(this.fallNotes.values()) };
+  }
+
+  pumpFallNotes(now) {
+    const t = this.topics.wf;
+    if (this.fallNoteBusy || !this.running || !t.hasData || !t.meta || !Array.isArray(t.meta.clusters)) return false;
+    const session = t.meta.session;
+    if (!realDay(session) || fallMode(this.env) === "off" || noteMode(this.env) === "off" || !fallRegular(now, this.clock)) return false;
+    this.noteSession(session);
+    const left = FALL_NOTE.dayMax - this.fallNoteStats.asked;
+    let pick = null;
+    for (const c of t.meta.clusters) {
+      if (!c || typeof c.ck !== "string" || !noteDue(c, this.fallNotes.get(c.ck), { dayLeft: left })) continue;
+      if (!pick || c.s > pick.s || (c.s === pick.s && c.pc > pick.pc)) pick = c;
+    }
+    if (!pick) return false;
+    const prev = this.fallNotes.get(pick.ck) || null;
+    const facts = noteFacts(pick, t.state.ring, { ctx: this.fallCtx, session, again: prev !== null });
+    if (!facts) return false;
+    this.fallNoteBusy = true;
+    this.fallNoteStats.asked++;
+    const ask = this.noteFall ? Promise.resolve().then(() => this.noteFall(facts)) : Promise.resolve(null);
+    within(ask, FALL_NOTE.timeoutMs * this.cfg.scale)
+      .then((said) => said, () => { this.fallNoteStats.failed++; this.logOnce("fall-note", { message: "rt fall note failed" }); return null; })
+      .then((said) => {
+        if (this.fallNoteSession !== session) return;
+        const note = noteOf(facts, said, this.now(), prev);
+        this.fallNoteStats[note.by]++;
+        this.fallNotes.set(note.ck, note);
+        if (!this.running || !t.meta || t.meta.session !== session) return;
+        t.meta = this.withFallNotes(t.meta);
+        this.emit("wf", []);
+      })
+      .catch(() => this.logOnce("fall-note", { message: "rt fall note failed" }))
+      .finally(() => { this.fallNoteBusy = false; });
+    return true;
   }
 
   fallFor(now) {
@@ -1092,7 +1170,9 @@ export class RtHub {
     if (!book || typeof book.session !== "string") return;
     this.fallSavedAt = now;
     const t = this.topics.wf;
-    const value = { v: 1, session: book.session, at: now, meta: t.meta, book, rows: t.state.ring.slice(-FALL_LIMITS.rowsMax) };
+    const mine = this.fallNoteSession === book.session;
+    const value = { v: 1, session: book.session, at: now, meta: t.meta, book, rows: t.state.ring.slice(-FALL_LIMITS.rowsMax),
+      notes: mine ? [...this.fallNotes.values()] : [], noteStats: mine ? { ...this.fallNoteStats } : blankNoteStats() };
     Promise.resolve()
       .then(() => this.store.put(FALL_STORE.prefix + book.session, value))
       .then(() => this.store.get(FALL_STORE.index))
@@ -1205,7 +1285,7 @@ export class RtHub {
     t.hasData = true;
     t.readAt = at;
     t.vendorAt = out.vendorAt;
-    t.meta = up.k === "ht" ? { ...out.meta, since: new Date(this.haltsSince ?? at).toISOString() } : out.meta;
+    t.meta = up.k === "ht" ? { ...out.meta, since: new Date(this.haltsSince ?? at).toISOString() } : up.k === "wf" ? this.withFallNotes(out.meta) : out.meta;
     t.full = out.full;
     t.lastOkAt = at;
     t.fails = 0;
@@ -1675,6 +1755,7 @@ export class RtHub {
     }
     await this.upstream.tick(now);
     const end = this.now();
+    this.pumpFallNotes(end);
     this.saveFall(end);
     if (!this.demand(end)) { this.stop(); return null; }
     this.evaluate(end);
@@ -1807,6 +1888,7 @@ export class RtHub {
       },
       calls: { minuteTotal: this.budget.used(now), perMinute: this.budget.perMinute },
       degraded: this.degraded,
+      fall: { notes: { ...this.fallNoteStats, held: this.fallNotes.size, busy: this.fallNoteBusy, session: this.fallNoteSession, by: this.noteFall ? "hook" : "rule", dayMax: FALL_NOTE.dayMax } },
       killSwitches: { FLOWS_RT_MODE: this.cfg.mode, FLOWS_RT_AUDIENCE: this.cfg.audience, FLOWS_RT_UPSTREAM: this.cfg.upstream },
       topics,
     });
@@ -1839,6 +1921,7 @@ export class Pulse {
     if (typeof WebSocketRequestResponsePair === "function") ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     this.hub = createHub({
       env,
+      noteFall: typeof this.noteFall === "function" ? (facts) => this.noteFall(facts) : null,
       host: {
         sockets: () => ctx.getWebSockets(),
         wake: (ms) => this.arm(ms),

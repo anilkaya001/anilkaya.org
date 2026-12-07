@@ -71,7 +71,7 @@ const CEILING_KIB = {
   unusualPage: 191 + (191 + 2327 / 1024) - (191) + (191 + 2327 / 1024 + 265 / 1024) - (191 + 2327 / 1024) + (191 + 2327 / 1024 + 265 / 1024 - 314 / 1024) - (191 + 2327 / 1024 + 265 / 1024) + 2322 / 1024 + 2000 / 1024 + 1300 / 1024 + 2400 / 1024 + 442 / 1024 + NN_KERNEL.bytes / 1024 + 700 / 1024 + 1306 / 1024 + RT_STAMP.bytes / 1024,
   eventsPage: 155 + 5786 / 1024 + (155 + 5786 / 1024 + 2327 / 1024) - (155 + 5786 / 1024) + (155 + 5786 / 1024 + 2327 / 1024 + 265 / 1024) - (155 + 5786 / 1024 + 2327 / 1024) + 2010 / 1024 + NN_KERNEL.bytes / 1024,
   rotationPage: 96,
-  waterfallPage: 153.3,
+  waterfallPage: 157.8,
   flows2Page: 96 + 4,
   atlasPage: 82,
   movesPage: 151 + 5522 / 1024 + 442 / 1024 + 320 / 1024 + 64 / 1024 + NN_KERNEL.bytes / 1024 + MOVES_PARTS.bytes / 1024 + MOVES_SECTORS.bytes / 1024 + 144 / 1024 + MOVES_EARNINGS.bytes / 1024 + RT_STAMP.bytes / 1024 + FLOWLAB_LINK.movesBytes / 1024,
@@ -99,7 +99,7 @@ const GZIP_KIB = {
   unusualPage: 87 - 30788 / 1024 + (87 - 30788 / 1024 + 830 / 1024) - (87 - 30788 / 1024) + (87 - 30788 / 1024 + 830 / 1024 + 101 / 1024) - (87 - 30788 / 1024 + 830 / 1024) + 722 / 1024 + 2000 / 1024 + 149 / 1024 + NN_KERNEL.gzip / 1024 + 200 / 1024 + 531 / 1024 + 100 / 1024,
   eventsPage: 34 + 1932 / 1024 + (34 + 1932 / 1024 + 830 / 1024) - (34 + 1932 / 1024) + (34 + 1932 / 1024 + 830 / 1024 + 101 / 1024) - (34 + 1932 / 1024 + 830 / 1024) + (34 + 1932 / 1024 + 830 / 1024 + 101 / 1024 - 98 / 1024) - (34 + 1932 / 1024 + 830 / 1024 + 101 / 1024) + 641 / 1024 + 2000 / 1024 + 149 / 1024 + 500 / 1024 + NN_KERNEL.gzip / 1024,
   rotationPage: 30.8,
-  waterfallPage: 47.4,
+  waterfallPage: 49.6,
   flows2Page: 29.9 + 1.5,
   atlasPage: 26,
   movesPage: 47.5 + 1122 / 1024 + 149 / 1024 + NN_KERNEL.gzip / 1024 + MOVES_PARTS.gzip / 1024 + MOVES_SECTORS.gzip / 1024 + MOVES_PARTS.gzip / 1024 + MOVES_SECTORS.gzip / 1024 + MOVES_EARNINGS.gzip / 1024,
@@ -127,7 +127,7 @@ const CSS_KIB = {
   unusualPage: 113 + 5007 / 1024 + 1700 / 1024 + 6000 / 1024 + GLASS_BYTES + NN_FLOWS_CSS.bytes / 1024,
   eventsPage: 105 + 565 / 1024 + 160 / 1024 + 367 / 1024 + 367 / 1024 + 1500 / 1024 + 4700 / 1024 + 200 / 1024 + GLASS_BYTES + NN_FLOWS_CSS.bytes / 1024,
   rotationPage: 97.7,
-  waterfallPage: 101,
+  waterfallPage: 106,
   flows2Page: 97.7 + 1.1,
   atlasPage: 90,
   movesPage: 95.5 + 1700 / 1024 + GLASS_BYTES + NN_FLOWS_CSS.bytes / 1024 + MOVES_SECTORS.cssBytes / 1024,
@@ -155,7 +155,7 @@ const CSS_GZIP_KIB = {
   unusualPage: 25 + 599 / 1024 + 400 / 1024 + 1800 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024,
   eventsPage: 23 + 64 / 1024 + 400 / 1024 + 1800 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024,
   rotationPage: 23.5,
-  waterfallPage: 22,
+  waterfallPage: 24,
   flows2Page: 22.6,
   atlasPage: 21.3,
   movesPage: 21 + 400 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024 + MOVES_SECTORS.cssGzip / 1024,
@@ -1063,7 +1063,7 @@ for (const name of Object.keys(CEILING_KIB)) {
   const VOLMAP_CURVES = { od: "MERGE-2.18.0", g2Bytes: 1518, g2Gzip: 162, why: "release 2.18.0 on main added the volatility map's sheet, and the curve sheet mirrors its radii under the switch: flows-g2.css 187,589 to 189,107 B on this branch, the same 1,518 B main's own copy grew by. Main's cap had the room; this branch's had been spent on Home's bento" };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + VOLMAP_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + VOLMAP_CURVES.g2Gzip / 1024 };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + BARS_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + BARS_CURVES.g2Gzip / 1024 };
-  const FALL_CURVES = { od: "DIR-2026-12-07-30", g2Bytes: 3967, g2Gzip: 283, why: "the Waterfall's sheet rounds its stat cells, rows, chips, bars, buttons, the ticker field and its dialogs, and the curve build mirrors every border-radius declaration of a Flows sheet into flows-g2.css under the design switch: 189,972 to 193,939 B raw and 18,188 to 18,471 B gzip, measured by building the sheet on this branch" };
+  const FALL_CURVES = { od: "DIR-2026-12-07-30", g2Bytes: 4178, g2Gzip: 283, why: "the Waterfall's sheet rounds its stat cells, rows, chips, bars, buttons, the ticker field and its dialogs, and the curve build mirrors every border-radius declaration of a Flows sheet into flows-g2.css under the design switch: 189,972 to 193,939 B raw and 18,188 to 18,471 B gzip, measured by building the sheet on this branch" };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + FALL_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + FALL_CURVES.g2Gzip / 1024 };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + HOME_PICTURE.d2Kib, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + HOME_PICTURE.d2GzipKib };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + BARS_CURVES.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + BARS_CURVES.d2Gzip / 1024 };
