@@ -18,6 +18,8 @@ export const CONTROL_CHANNEL = "w03_nonexistent_channel_zz";
 export const CHANNELS = Object.freeze([
   CONTROL_CHANNEL, "option_trades:SPY", "option_trades:NVDA", "price:SPY", "price:NVDA", "quotes:SPY", "gex:SPY",
   "gex_strike:SPY", "net_flow:SPY", "flow-alerts", "news", "market_tide", "contract_screener",
+  "gex_strike_expiry:SPY", "gex_strike_expiry:NVDA", "gex_strike:NVDA", "net_flow:NVDA", "iv_term_structure:SPY", "interpolated_iv:SPY",
+  "iv_term_structure:NVDA", "interpolated_iv:NVDA", "risk_reversal_skew", "periscope:SPY", "greeks:SPY",
 ]);
 export const FIREHOSES = Object.freeze(["price", "option_trades", "lit_trades", "off_lit_trades", "stock_screener"]);
 export const FIREHOSE_SECONDS = 5;
@@ -32,7 +34,7 @@ export const HOLD_CONNECTIONS = 3;
 export const HOLD_JOINS = 60;
 export const JOIN_MIN_S = 3;
 export const SESSION_SLACK_S = 1;
-export const PARTS = Object.freeze(["handshake", "channels", "firehoses", "connections", "joins", "hold"]);
+export const PARTS = Object.freeze(["handshake", "channels", "firehoses", "connections", "joins", "mixed", "hold"]);
 export const TICKERS = Object.freeze([
   "SPY", "QQQ", "IWM", "DIA", "NVDA", "AAPL", "MSFT", "AMZN", "META", "GOOGL", "TSLA", "AVGO", "AMD", "NFLX", "COST",
   "JPM", "XOM", "GLD", "SLV", "COPX", "GDX", "XLE", "XLF", "XLK", "XLV", "XLY", "XLP", "XLI", "XLU", "XLB", "XLRE",
@@ -47,6 +49,9 @@ export const TICKERS = Object.freeze([
   "FTNT", "DDOG", "NET", "ZS", "TEAM", "HUBS",
 ]);
 export const JOIN_STEPS = Object.freeze([1, 10, 30, 60, 120, 160]);
+export const MIXED_STEPS = Object.freeze([80, 160]);
+export const MIXED_KINDS = Object.freeze(["price", "net_flow"]);
+export const mixedChannels = (n) => TICKERS.slice(0, n).flatMap((t) => MIXED_KINDS.map((k) => `${k}:${t}`));
 export const CONNECTION_STEPS = 4;
 export const HEADER_ECHO = Object.freeze(["server", "cf-ray", "date", "www-authenticate", "sec-websocket-protocol", "content-type"]);
 export const SAMPLE_CHARS = 160;
@@ -59,6 +64,15 @@ const pct = (list, p) => {
 
 export function redactor(token) {
   return (text) => (token ? String(text).split(token).join("[token]").split(encodeURIComponent(token)).join("[token]") : String(text));
+}
+
+export const IDENTITY_KEYS = Object.freeze(["option_symbol", "expiry", "strike", "days"]);
+
+export function identityOf(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  const parts = [];
+  for (const key of IDENTITY_KEYS) if (payload[key] !== undefined && payload[key] !== null) parts.push(key + "=" + String(payload[key]));
+  return parts.length ? parts.join("|") : null;
 }
 
 export const STAMP_KEYS = Object.freeze(["time", "timestamp", "executed_at", "end_time", "quote_time", "tape_time", "last_time", "ts", "created_at"]);
@@ -95,7 +109,7 @@ export function createdMinusExecuted(payload) {
 
 const rate = (n, spanMs) => (spanMs > 0 ? Math.round((n / (spanMs / 1000)) * 100) / 100 : null);
 
-export function streamStats({ arrivals = [], dataBytes = 0, lags = [], cx = [], spanMs = 0 } = {}) {
+export function streamStats({ arrivals = [], dataBytes = 0, lags = [], cx = [], spanMs = 0, rows = 0, rowGaps = [] } = {}) {
   const sorted = [...arrivals].sort((a, b) => a - b);
   const gaps = [];
   for (let i = 1; i < sorted.length; i++) gaps.push(sorted[i] - sorted[i - 1]);
@@ -105,6 +119,7 @@ export function streamStats({ arrivals = [], dataBytes = 0, lags = [], cx = [], 
     gapP50Ms: pct(gaps, 0.5), gapP95Ms: pct(gaps, 0.95), gapSamples: gaps.length,
     lagP50: pct(lags, 0.5), lagP95: pct(lags, 0.95), lagSamples: lags.length,
     cxP50: pct(cx, 0.5), cxP95: pct(cx, 0.95), cxSamples: cx.length,
+    rows, rowGapP50Ms: pct(rowGaps, 0.5), rowGapP95Ms: pct(rowGaps, 0.95), rowGapSamples: rowGaps.length,
   };
 }
 
@@ -128,6 +143,7 @@ export function plannedSeconds({ seconds = DEFAULT_SECONDS, only = [], firehoseS
   if (wants("firehoses")) total += FIREHOSES.length * (firehoseSeconds + SESSION_SLACK_S);
   if (wants("connections")) total += (CONNECTION_STEPS - 1) * (HOLD_TIMEOUT_S + HOLD_SETTLE_S);
   if (wants("joins")) total += JOIN_STEPS.length * (Math.max(JOIN_MIN_S, Math.floor(s / 2)) + SESSION_SLACK_S);
+  if (wants("mixed")) total += MIXED_STEPS.length * (Math.max(JOIN_MIN_S, Math.floor(s / 2)) + SESSION_SLACK_S);
   if (wants("hold")) total += holdSeconds + HOLD_SETTLE_S + SESSION_SLACK_S;
   return total;
 }
@@ -190,6 +206,8 @@ export function session(url, token, channels, { seconds = DEFAULT_SECONDS, redac
     const arrivals = [];
     const lags = [];
     const cx = [];
+    const seen = new Map();
+    const rowGaps = [];
     let openedAt = null;
     let ws;
     let finished = false;
@@ -200,7 +218,7 @@ export function session(url, token, channels, { seconds = DEFAULT_SECONDS, redac
       try { ws.close(); } catch {}
       const spanMs = openedAt === null ? 0 : Date.now() - openedAt;
       const { dataBytes, ...rest } = out;
-      resolve({ ...rest, ...streamStats({ arrivals, dataBytes, lags, cx, spanMs }) });
+      resolve({ ...rest, ...streamStats({ arrivals, dataBytes, lags, cx, spanMs, rows: seen.size, rowGaps }) });
     };
     const timer = setTimeout(finish, seconds * 1000);
     try { ws = new Socket(socketUrl(url, token)); } catch (e) { out.error = redact(e.message); clearTimeout(timer); resolve(out); return; }
@@ -236,6 +254,12 @@ export function session(url, token, channels, { seconds = DEFAULT_SECONDS, redac
       }
       const gap = createdMinusExecuted(sample);
       if (gap !== null) cx.push(gap);
+      const id = identityOf(sample);
+      if (id !== null) {
+        if (seen.has(id)) rowGaps.push(now - seen.get(id));
+        else if (seen.size >= SAMPLE_CAP) return;
+        seen.set(id, now);
+      }
     });
     ws.addEventListener("error", (e) => { out.error = redact((e && (e.message || e.type)) || "error"); });
     ws.addEventListener("close", (e) => { out.closed = { code: e.code, reason: redact(e.reason || "") }; finish(); });
@@ -367,6 +391,15 @@ export async function run(env = process.env, out = (line) => console.log(line)) 
       const result = await session(url, token, TICKERS.slice(0, n).map((t) => `price:${t}`), { seconds: Math.max(JOIN_MIN_S, Math.floor(seconds / 2)), redact });
       const acked = Object.values(result.acks).filter((s) => s === "ok").length;
       say({ probe: "joins-per-connection", requested: n, acksOk: acked,
+        otherAcks: Object.entries(result.acks).filter(([, s]) => s !== "ok").slice(0, 3), ...result, acks: undefined, ackDetail: undefined });
+    }
+  }
+  if (wants("mixed")) {
+    for (const n of MIXED_STEPS) {
+      const channels = mixedChannels(n);
+      const result = await session(url, token, channels, { seconds: Math.max(JOIN_MIN_S, Math.floor(seconds / 2)), redact });
+      const acked = Object.values(result.acks).filter((s) => s === "ok").length;
+      say({ probe: "mixed-joins-per-connection", tickers: n, kinds: MIXED_KINDS, requested: channels.length, acksOk: acked,
         otherAcks: Object.entries(result.acks).filter(([, s]) => s !== "ok").slice(0, 3), ...result, acks: undefined, ackDetail: undefined });
     }
   }
