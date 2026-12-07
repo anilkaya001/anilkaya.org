@@ -3508,7 +3508,7 @@
   }
 
   function streamQuote(t) {
-    const rt = UI.rt && UI.rt.connect({ topics: ["px", "fl", "gx", "tr", "nf"], focus: t });
+    const rt = UI.rt && UI.rt.connect({ topics: ["px", "fl", "gx", "tr", "nf", "gs"], focus: t });
     if (!rt) return;
     rt.on("px", () => {
       const q = UI.rt.quote(t);

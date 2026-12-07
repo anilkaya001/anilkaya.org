@@ -174,7 +174,7 @@ const LEAF_PLANTS = [
 
 const HUB_PLANTS = [
   { id: "net-flow-never-wanted", transforms: [["        if (st.topics.has(\"nf\")) nf.push(st.f);\n", ""]] },
-  { id: "stale-net-flow-kept", transforms: [["if (!channel.startsWith(\"option_trades:\") && !channel.startsWith(\"net_flow:\")) continue;", "if (!channel.startsWith(\"option_trades:\")) continue;"]] },
+  { id: "stale-net-flow-kept", transforms: [["!channel.startsWith(\"net_flow:\") && ", ""]] },
   { id: "net-flow-another-name", transforms: [["      if (tickerOfPayload(payload) !== name) { counters.mismatch++; return; }\n      if (pending.nf.size", "      if (pending.nf.size"]] },
   { id: "rows-of-departed-names-kept", transforms: [["    keepNames(this.topics.nf.state, this.nfNames);\n", ""]] },
 ];

@@ -52,13 +52,13 @@ const HTML = PAGES.tickerPage({ username: "test" });
 const pxRow = (t, qt, v) => [t, qt, ...FIELDS.map((f) => (f in v ? v[f] : null))];
 
 function makeRail(page) {
-  const R = { page, ep: 9100, now: T0, lag: 800, sq: { px: 0, fl: 0, gx: 0, tr: 0, nf: 0 }, conns: [], px: S0 * 1.004, phase: RTH, tape: 8, tapeCalls: 0, quoteAge: 3000, errors: [], requests: [] };
+  const R = { page, ep: 9100, now: T0, lag: 800, sq: { px: 0, fl: 0, gx: 0, tr: 0, nf: 0, gs: 0 }, conns: [], px: S0 * 1.004, phase: RTH, tape: 8, tapeCalls: 0, quoteAge: 3000, errors: [], requests: [] };
   R.fresh = (k, lagMs) => RT.streamEntry({ k, readAt: R.now, vendorAt: R.now - lagMs, session: DAY, now: R.now, updatedAt: R.now });
   R.snapshot = (k, rows) => RT.frame(k, { ep: R.ep, sq: R.sq[k], at: R.now, snap: true, fresh: R.fresh(k, 800),
-    meta: k === "px" ? { status: "ok", reason: null, rowDate: DAY, asked: rows.length, returned: rows.length, ahead: { n: 0, maxS: 0 }, off: 0, cols: RT.RT_ROW_FIELDS.px, missing: [], prevFill: null } : k === "gx" ? { cols: RT.RT_ROW_FIELDS.gx } : k === "tr" ? { cols: RT.RT_ROW_FIELDS.tr } : k === "nf" ? { cols: RT.RT_ROW_FIELDS.nf } : {}, rows });
+    meta: k === "px" ? { status: "ok", reason: null, rowDate: DAY, asked: rows.length, returned: rows.length, ahead: { n: 0, maxS: 0 }, off: 0, cols: RT.RT_ROW_FIELDS.px, missing: [], prevFill: null } : k === "gx" ? { cols: RT.RT_ROW_FIELDS.gx } : k === "tr" ? { cols: RT.RT_ROW_FIELDS.tr } : k === "nf" ? { cols: RT.RT_ROW_FIELDS.nf } : k === "gs" ? { cols: RT.RT_ROW_FIELDS.gs } : {}, rows });
   R.hello = (snaps) => RT.ctlFrame("hello", { ep: R.ep, at: R.now,
-    meta: { transport: "ws", upstream: "rest", mode: "on", audience: "members", topics: ["px", "fl", "gx", "tr", "nf"], hbS: 5, cold: false, phase: "rth", session: DAY, f: T },
-    rows: ["px", "fl", "gx", "tr", "nf"].map((k) => R.snapshot(k, snaps[k] || [])) });
+    meta: { transport: "ws", upstream: "rest", mode: "on", audience: "members", topics: ["px", "fl", "gx", "tr", "nf", "gs"], hbS: 5, cold: false, phase: "rth", session: DAY, f: T },
+    rows: ["px", "fl", "gx", "tr", "nf", "gs"].map((k) => R.snapshot(k, snaps[k] || [])) });
   R.greet = (snaps) => { R.send(R.hello(snaps)); R.alive = true; R.keep = true; };
   R.delta = (k, rows, extra = {}, lagMs = 800) => RT.frame(k, { ep: R.ep, sq: ++R.sq[k], at: R.now, fresh: R.fresh(k, lagMs),
     meta: k === "px" ? { status: "ok", reason: null, rowDate: DAY, asked: rows.length, returned: rows.length, ahead: { n: 0, maxS: 0 }, off: 0 } : extra, rows });
@@ -238,7 +238,7 @@ async function live(browser, o = {}) {
   r.closedFirst = !pre.hasLive && !pre.stamp && !pre.anchor;
   await R.until(() => R.conns.length >= 1, 20000);
   const u = R.conns.length ? new URL(R.conns[0].url) : null;
-  r.topics = !!u && u.searchParams.get("k") === "px,fl,gx,tr,nf" && u.searchParams.get("f") === T;
+  r.topics = !!u && u.searchParams.get("k") === "px,fl,gx,tr,nf,gs" && u.searchParams.get("f") === T;
   if (!R.conns.length) throw new Error("the ticker opened no rail socket");
   const gxRow = (v, lag = 1) => [T, R.now - 1000, S0, v, 3e6, 1e6, 1, lag];
   const reqAt = R.requests.length;
@@ -346,6 +346,49 @@ async function live(browser, o = {}) {
   r.netFlow = sn.flowFig === nfWant[0] && sn.flowUnit === "net premium, live" && sn.sameFlowSvg === true && sn.sameCards === true && sn.cardMut === 0 && (sn.flowFoot || "").endsWith("prints " + want);
   r.netFlowSaid = new RegExp("Net premium for " + T + " is the feed's own running total of the session, " + nfWant[0].replace(/[$.+]/g, "\\$&") + " at \\d{2}:\\d{2} TRT: ").test(sn.flowTitle || "") && (sn.flowTitle || "").includes(nfWant[1] + " on calls less " + nfWant[2] + " on puts, each the premium bought less the premium sold") && (sn.flowHidden || "").includes("net premium, live");
 
+  const xm = await page.evaluate(({ card, cardX }) => {
+    const m = window.FlowsUI.tickerGlance.model(card, "1M", { cardX });
+    const row = m.xp.rows.find((x) => x.expiry === m.sel);
+    return { sel: m.sel, basis: m.xp.basis, strikes: m.xp.strikes, gamma: row ? row.gamma : null };
+  }, { card, cardX });
+  r.gsBasis = xm.basis === "book" && Array.isArray(xm.gamma) && xm.gamma.filter((g) => g !== null).length >= 3;
+  const shape = (i) => 1 + 0.4 * ((i % 3) - 1);
+  const gsRows = (scale) => xm.strikes.map((K, i) => (K === null || !xm.gamma || xm.gamma[i] === null ? null : [T, xm.sel, K, R.now - 400, Math.round(xm.gamma[i] * scale * shape(i) * 100), 0])).filter(Boolean);
+  const bars = async () => page.evaluate(() => [...document.querySelectorAll("#ftGlanceChart svg rect[data-k]")].filter((e) => e.classList.contains("ftg-gl") || e.classList.contains("ftg-gs")).map((e) => [Number(e.getAttribute("data-k")), Number(e.getAttribute("width"))]));
+  const fits = (got, want) => {
+    const mx = Math.max(...got.map(([K]) => Math.abs(want.get(K) || 0)));
+    const wmx = Math.max(...got.map(([, w]) => w));
+    return got.length >= 3 && got.every(([K, w]) => { const v = want.get(K); if (v === undefined) return false; const e = Math.abs(v) / mx * wmx; return e < 2 || Math.abs(w - e) <= 0.02 * wmx; });
+  };
+  const liveVals = new Map(gsRows(1.25).map((x) => [x[2], x[4] / 100]));
+  const nightVals = new Map(xm.strikes.map((K, i) => [K, xm.gamma ? xm.gamma[i] : null]).filter(([K, g]) => K !== null && g !== null));
+  R.send(R.delta("gs", gsRows(1.25).concat([["SYX909", xm.sel, xm.strikes.find((k) => k !== null), R.now - 400, 1, 1]]), { read: 1, unshaped: 0, refused: 0, expired: 0, via: "socket", cols: RT.RT_ROW_FIELDS.gs }));
+  await R.adv(300, 100);
+  const g1 = await bars();
+  const head1 = await page.evaluate(() => { const h = document.querySelector("#ftGlanceChart .ftg-rh[data-live]"); return h ? h.getAttribute("data-live") : null; });
+  const desc1 = await page.evaluate(() => (document.querySelector("#ftGlanceChart svg") && document.getElementById(document.querySelector("#ftGlanceChart svg").getAttribute("aria-describedby")) || {}).textContent || "");
+  if (process.env.LIVE_DEBUG) console.log("gs1", JSON.stringify({ bars: g1.slice(0, 6), head1, sel: xm.sel, basis: xm.basis }));
+  r.gsLive = r.gsBasis && fits(g1, liveVals) && !fits(g1, nightVals) && head1 === "1";
+  r.gsSaid = /the feed's live book at \d{2}:\d{2}(:\d{2})? TRT, \d+ of the card's \d+ strikes/.test(desc1);
+  await R.adv(5200, 400);
+  R.send(R.delta("gs", gsRows(5), { read: 1, unshaped: 0, refused: 0, expired: 0, via: "socket", cols: RT.RT_ROW_FIELDS.gs }));
+  await R.adv(600, 100);
+  const g2 = await bars();
+  const desc2 = await page.evaluate(() => (document.querySelector("#ftGlanceChart svg") && document.getElementById(document.querySelector("#ftGlanceChart svg").getAttribute("aria-describedby")) || {}).textContent || "");
+  r.gsScale = fits(g2, nightVals) && /live gamma is not drawn because its scale is [\d.]+ times the nightly book's/.test(desc2);
+  r.gsCover = await page.evaluate(({ card, cardX, sel }) => {
+    const G = window.FlowsUI.tickerGlance.model;
+    const xp = G.expiries(card, G.quant());
+    const row = xp.rows.find((x) => x.expiry === sel);
+    if (!row || !row.gamma) return false;
+    const K = xp.strikes.find((k, i) => k !== null && row.gamma[i] !== null);
+    const one = { expiries: new Map([[sel, new Map([[K, { oi: 1, day: 0, at: 1 }]])]]) };
+    const thin = G.liveColumn(row, xp.strikes, "book", one);
+    const none = G.liveColumn(row, xp.strikes, "book", { expiries: new Map() });
+    const traded = G.liveColumn(row, xp.strikes, "traded", one);
+    return !!thin && !thin.gamma && /covers 1 of the card's \d+ strikes/.test(thin.why) && !!none && /no live row/.test(none.why) && traded === null;
+  }, { card, cardX, sel: xm.sel });
+
   const dom = await page.evaluate(({ card, cardX }) => { const m = window.FlowsUI.tickerGlance.model(card, "1M", { cardX }); return [m.y0, m.y1]; }, { card, cardX });
   const out = dom[1] + (dom[1] - dom[0]) * 0.12;
   R.tick(out);
@@ -417,7 +460,10 @@ const expectAll = [
   ["census", "at rest nothing in the chart or the cards is written"], ["gxPatched", "a gx tick patches the live line in place"], ["gxShort", "a negative gx reads short"], ["flagged", "fl rows for this name add a flagged count to the Flow card in place"],
   ["tapeFetched", "the session flow was re-read"], ["tapeFlowOnly", "a session flow refresh changes only the Flow card, in place"], ["tapeKeepsFlagged", "and keeps the flagged count"],
   ["prints", "a prints row for this name adds the net of calls bought and puts sold to the Flow card's foot, in place, and another name's row changes nothing"], ["printsSaid", "and its title and description say since when, by side, with the convention"],
-  ["netFlow", "a net flow row for this name puts the feed's running session total on the Flow card's figure, in place, and another name's row changes nothing"], ["netFlowSaid", "and its title says it is the feed's running total, when, and its calls and puts parts"],
+  ["netFlow", "a net flow row for this name puts the feed's running session total on the Flow card's figure, in place, and another name's row changes nothing"],
+  ["gsBasis", "the card's rail draws a book gamma column for the chosen expiry"], ["gsLive", "live strike rows for this name redraw the rail's bars from the feed's live book, marked live, and another name's row changes nothing"],
+  ["gsSaid", "and the description says it is the live book, when, and how many of the card's strikes"], ["gsScale", "a live column whose scale is far from the nightly book's is not drawn, the nightly bars stand and the description says why"],
+  ["gsCover", "a live column that covers too few strikes, an expiry with no live row and a card on the traded basis draw no live bars"], ["netFlowSaid", "and its title says it is the feed's running total, when, and its calls and puts parts"],
   ["domainRepaint", "a price outside the y domain repaints once and keeps the live layer"], ["domainDot", "with the dot at the new scale"], ["afterRepaintInPlace", "and the next tick is in place again"],
   ["staleDraws", "a frame that is not live draws nothing live and no zero"], ["staleSays", "and the description says why"], ["stalePill", "and the pill drops the lag"], ["liveAgain", "a live frame brings the layer back"],
   ["silentGoesQuiet", "a feed that falls silent stops drawing at the end of its live window"], ["noNewRequest", "no request but the heartbeat, the session flow and the one chunk"],
@@ -505,13 +551,17 @@ if (!process.env.LIVE_BASE_ONLY) {
     ["a session flow refresh repaints the whole glance", { live: (s) => s.replace('const tape = "tape" in next && next.tape !== st.x.tape;', 'if ("tape" in next && next.tape !== st.x.tape) return false; const tape = false;') }, ["tapeFlowOnly"]],
     ["the right-edge label stays on Spot", { glance: (s) => s.replace('text: (m.last ? "Last " : "Spot ") + F.px(m.last || m.S), px: m.last || m.S', 'text: "Spot " + F.px(m.S), px: m.S') }, ["labelFollows", "labelLast"]],
     ["the pill never learns the lag", { live: (s) => s.replace("S.lag = read !== null &&", "S.lag = null && read !== null &&") }, ["pill"]],
-    ["gx and fl are never subscribed", { ticker: (s) => s.replace('topics: ["px", "fl", "gx", "tr", "nf"]', 'topics: ["px"]') }, ["topics", "gxLine", "flagged", "prints"]],
-    ["prints are never subscribed", { ticker: (s) => s.replace('topics: ["px", "fl", "gx", "tr", "nf"]', 'topics: ["px", "fl", "gx", "nf"]') }, ["topics", "prints", "printsSaid"]],
+    ["gx and fl are never subscribed", { ticker: (s) => s.replace('topics: ["px", "fl", "gx", "tr", "nf", "gs"]', 'topics: ["px"]') }, ["topics", "gxLine", "flagged", "prints"]],
+    ["prints are never subscribed", { ticker: (s) => s.replace('topics: ["px", "fl", "gx", "tr", "nf", "gs"]', 'topics: ["px", "fl", "gx", "nf", "gs"]') }, ["topics", "prints", "printsSaid"]],
     ["the prints net is reversed", { live: (s) => s.replace("F.money((p.bull - p.bear) / 100, true)", "F.money((p.bear - p.bull) / 100, true)") }, ["prints"]],
     ["another name's prints are read", { live: (s) => s.replace("const p = printsOf(UI.rt.prints(S.t));", 'const p = printsOf(UI.rt.prints("SYX909"));') }, ["prints", "printsSaid"]],
-    ["net flow is never subscribed", { ticker: (s) => s.replace('topics: ["px", "fl", "gx", "tr", "nf"]', 'topics: ["px", "fl", "gx", "tr"]') }, ["topics", "netFlow", "netFlowSaid"]],
+    ["net flow is never subscribed", { ticker: (s) => s.replace('topics: ["px", "fl", "gx", "tr", "nf", "gs"]', 'topics: ["px", "fl", "gx", "tr", "gs"]') }, ["topics", "netFlow", "netFlowSaid"]],
     ["the net flow figure is the call side alone", { live: (s) => s.replace("fig: { text: F.money(n.net, true), tone }", "fig: { text: F.money(n.ncp, true), tone }") }, ["netFlow"]],
     ["another name's net flow is read", { live: (s) => s.replace("const n = netFlowOf(UI.rt.netFlow(S.t));", 'const n = netFlowOf(UI.rt.netFlow("SYX909"));') }, ["netFlow", "netFlowSaid"]],
+    ["strike gamma is never subscribed", { ticker: (s) => s.replace('topics: ["px", "fl", "gx", "tr", "nf", "gs"]', 'topics: ["px", "fl", "gx", "tr", "nf"]') }, ["topics", "gsLive"]],
+    ["another name's strike gamma is read", { live: (s) => s.replace("const g = UI.rt.gammaStrikes(S.t);", 'const g = UI.rt.gammaStrikes("SYX909");') }, ["gsLive"]],
+    ["the scale guard is gone", { glance: (s) => s.replace("if (r === null || r < LIVE_GAMMA.ratioLo || r > LIVE_GAMMA.ratioHi)", "if (r === null)") }, ["gsScale"]],
+    ["a thin live column is drawn", { glance: (s) => s.replace("if (had < LIVE_GAMMA.minCells || hit < LIVE_GAMMA.cover * had)", "if (hit < 1)") }, ["gsCover"]],
     ["a quote that is not live is still drawn", { live: (s) => s.replace('if (st !== "live") return', 'if (st === "never") return') }, ["staleDraws", "staleSays"]],
     ["the intraday path spreads the session over a whole day", { live: (s) => s.replace("clamp((a - o) / SESSION_MIN, 0, 1)", "clamp((a - o) / 1440, 0, 1)") }, ["slotGeom"]],
   ];

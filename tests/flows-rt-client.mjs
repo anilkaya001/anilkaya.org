@@ -322,7 +322,7 @@ try {
     const { ctx, page, R } = await mount(browser, { html: coreHtml() });
     eq(await rt(page, "typeof window.FlowsUI.rt"), "object", "FlowsUI.rt is attached to the allowlisted global, no new global");
     deep(await rt(page, "Object.keys(window.FlowsUI.rt).sort()"),
-      ["alerts", "connect", "feeds", "fresh", "gex", "halts", "market", "measure", "netFlow", "news", "on", "prints", "quote", "status", "strips", "transport"],
+      ["alerts", "connect", "feeds", "fresh", "gammaStrikes", "gex", "halts", "market", "measure", "netFlow", "news", "on", "prints", "quote", "status", "strips", "transport"],
       "and offers connect, on and transport with the adapters the pages read");
     eq(await transport(page), "off", "before any page asks for a topic the rail is off and nothing is opened");
     eq(R.conns.length, 0, "no socket without a connect");
@@ -1221,7 +1221,7 @@ try {
     await R.until(() => R.conns.length >= 1, 15000);
     eq(R.conns.length, 1, "the ticker opens one socket");
     const url = new URL(R.conns[0].url);
-    deep([url.searchParams.get("k"), url.searchParams.get("f")], ["px,fl,gx,tr,nf", "NVDA"], "for the quote, the flagged flow, this name's dealer gamma, its option prints and its net flow, naming the focus ticker so the hub reads its gamma and joins its prints");
+    deep([url.searchParams.get("k"), url.searchParams.get("f")], ["px,fl,gx,tr,nf,gs", "NVDA"], "for the quote, the flagged flow, this name's dealer gamma, its option prints, its net flow and its gamma by strike, naming the focus ticker so the hub reads its gamma and joins its prints");
     const c1 = R.conns[0];
     await page.waitForFunction(() => /400\.00/.test(document.getElementById("ftPx").textContent), null, { timeout: 5000 }).catch(() => {});
     const px = () => page.evaluate(() => document.getElementById("ftPx").textContent);

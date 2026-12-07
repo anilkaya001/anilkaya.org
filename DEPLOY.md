@@ -3591,6 +3591,38 @@ client.
   `upstream.socket.netflow.names`. The channel is joined only while a member has
   a name's page open, so it costs no REST call and no D1 row.
 
+  A name's gamma by strike (`gs`, release 2.33.0). The ticker page also asks for
+  `gs`, and the hub joins `gex_strike_expiry:<T>` for at most two focus names
+  (`GAMMA_LIMITS.namesMax` in `shared/flows-rt-gamma.js`). Measured on
+  2026-12-07 at 10:11 ET (run 47850810196) it is one name's own book at about 24
+  messages and 25 KB a second, each strike and expiry row refreshed every few
+  seconds; listened to for 60 s at 11:03 ET (run 47861519521) it also sends the
+  whole book once in a burst, 6,106 cells for the index fund and 2,236 for a
+  large single name, at up to 123 messages and 115 KB a second, so the object can
+  carry it for the name a member reads. A row is the
+  book (call plus put gamma on open interest) and the day (the four side legs of
+  today's volume) in integer cents as the feed signs them; the newest row of each
+  name, expiry and strike wins, a row of another session or of an expiry before
+  it is refused, and the object holds at most 8,000 rows a name (the measured
+  whole book with room), dropping the oldest past the cap, and queues up to 8,000
+  between two flushes, so one burst of the whole book is never shed. A name no
+  member reads gives up its rows at the next sweep. Every member of the topic
+  gets every frame, so the sequence has no gap, but a frame and a snapshot carry
+  only the rows of the name that member reads (`RT_PER_NAME`, `rowsForName` in
+  `shared/flows-rt.js`): a member reading another name gets the frame with no
+  row, a member who turns to another name is sent its rows at once, and
+  `/api/rt/snap?k=gs&f=<T>` names that one name's rows. The page draws the chosen expiry's bars from the live book only when the
+  card's rail is on the book basis, the live column covers four in five of the
+  card's strikes and its scale is within a half and twice the nightly book's;
+  otherwise the nightly bars stand and the chart's description says why. Read it
+  in `/api/rt/status`: `roster.strikes` and `upstream.socket.strikes.names`. Like
+  the other per-name channels it is socket-only, nothing is stored and a channel
+  nobody reads for two minutes recycles the connection. That the socket's strike
+  rows are on the scale of the nightly read (`spot-exposures/expiry-strike`,
+  whose fields carry the same names) is checked on every page against the
+  nightly book, not proven offline: a column the check refuses says so, and a
+  run of refusals in production is the sign to look at the units.
+
   Switched on 2026-10-11 with `FLOWS_RT_SOCKET_HOURS = "session"`, so the
   connection can be checked from 04:00 ET (11:00 TRT) on the first session day,
   5.5 hours before the open, instead of at it. After one clean week `rth` is the
