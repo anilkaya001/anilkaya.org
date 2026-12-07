@@ -2924,6 +2924,25 @@ the external witness and the vendor checks still have separate owners.
   cannot take, so it must never be joined. Still unrun in session: the negative
   control, the `price`, `option_trades`, `lit_trades` and `off_lit_trades`
   firehoses, and join counts above 60.
+  Run 47850810196 (Mon 2026-12-07, 15:11 to 15:20 UTC [10:11 ET], branch
+  `claude/probe-strike-gamma`, `only=channels`, 30 s a channel, regular
+  session): messages a second, bytes a second, lag p50/p95 in ms, distinct
+  rows in the 30 s and the p50/p95 time between two updates of one row were
+  `gex_strike_expiry:SPY` 21.2, 23.4 KB, 200/464, 235 rows, 2.8/13.8 s;
+  `gex_strike_expiry:NVDA` 24.1, 26.6 KB, 186/296, 344 rows, 3.8/14.2 s;
+  `gex_strike:SPY` 32.1, 32.2 KB, 1,211/1,248, 491 rows, 2.2/12.8 s;
+  `gex_strike:NVDA` 15.3, 16.7 KB, 173/341, 80 rows, 2.9/10.9 s;
+  `net_flow:SPY` and `net_flow:NVDA` one message a second, lag 102/137 and
+  135/254 (their payload also carries `trading_hours`); `interpolated_iv:SPY`
+  nine rows in one burst, one a horizon, with no timestamp (`date` is the
+  session) and no second burst inside 30 s; `iv_term_structure:SPY`
+  acknowledged and silent for 30 s; `market_tide` one message every 2 s, lag
+  3,122/3,138; `option_trades:SPY` 185.6 and 173 KB, 436 contracts;
+  `option_trades:NVDA` 80.3 and 74 KB; `contract_screener` 175 and 139 KB, a
+  firehose in all but name; `gex:SPY` 0.7, lag 178/815; `news` silent. A
+  strike-and-expiry channel is therefore one name's own book at about 24
+  messages and 25 KB a second, each row refreshed every few seconds, which
+  the rail can carry for the name a member is reading.
 - **The regression suite** (`regression.yml`) also runs every Monday at 06:17
   UTC, so a fixture date that the real clock overtakes fails within a week,
   not on the next unrelated push.
