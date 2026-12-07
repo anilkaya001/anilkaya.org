@@ -2407,7 +2407,7 @@ Flows page controllers, one IIFE per page: home, boards, market, ticker, premium
 | File | Exports | Suites |
 |---|---|---|
 | `assets/js/flows-ask.js` |  | flows-brief, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-nn-render |
-| `assets/js/flows-board.js` |  | flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-names-render, flows-payload-shape, flows-public |
+| `assets/js/flows-board.js` |  | flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-names-render, flows-payload-shape, flows-public and 1 more |
 | `assets/js/flows-desk.js` |  | flows-defaults-render, flows-desk, flows-desk-audit-render, flows-desk-calls-render, flows-desk-client, flows-desk-onescreen and 5 more |
 | `assets/js/flows-events.js` |  | flows-er-leaves, flows-events, flows-events-odds-render, flows-feeds-onescreen, flows-layout-sweep, flows-layout-sweep-b and 1 more |
 | `assets/js/flows-market.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-market, flows-market-below-render, flows-market-floor-render, flows-market-onescreen and 9 more |
