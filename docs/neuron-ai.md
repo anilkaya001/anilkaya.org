@@ -52,6 +52,19 @@ Why the parts were removed, DeepSeek V4.1 Flash with a schema, all twelve names:
 
 A first trial of the remedy (section 4, N1) on the same twelve names kept 54% of DeepSeek's sentences and 56% of GPT-OSS's. It removed the unknown and most of the dealer refusals but brought two new ones that are the trial's own faults, not the method's: the length caps were counted after the figures were filled in, and the clause was added on sentence boundaries other than the checker's.
 
+### The slots, measured (release 2.38.0)
+
+N1 to N3 were built and measured on the same twelve dossiers on the evening of 2026-12-07, with the production code itself (`promptForReading`, `readingSchema`, `modelInput`, `vetSlotted`), not a copy of it. Four runs, each a fix of what the run before showed:
+
+| Run | Change | Accepted | Clean | Sentences kept | Neurons per reading | Mean time |
+|---|---|---|---|---|---|---|
+| 1 | Slots, the site's dealer clause and list of what is not known, a strict schema, eight ids an item | 12 of 12 | 0 | 147 of 195 (75.4%) | 242 | 7.1 s |
+| 2 | Sentence lines marked `(cite only)`; twelve ids an item; printed figures masked from the figure checks; level words checked against the slot | 12 of 12 | 1 | 171 of 195 (87.7%) | 250 | 7.2 s |
+| 3 | Plain labels for four lines; tag sentences without upside or downside; masks by position; below or above spot read as a relation | 12 of 12 | 1 | 168 of 189 (88.9%) | 231 | 6.7 s |
+| 4 | Short figures read from the priced-move and nearest-level lines | 12 of 12 | 6 | 185 of 194 (95.4%) | 228 | 7.3 s |
+
+What the model still loses in run 4: three sentences that slot a whole-sentence line, three that bring a thirteenth id into one item, two that print a figure it typed and no cited fact carries, and one place name the dossier never printed. GLM-4.7 Flash, the fallback, kept 63 of 137 sentences on run 3's prompt with no schema (three replies unparsable, one refused): it is only asked when DeepSeek fails.
+
 ## 4. Plan
 
 N1. The server owns the facts. The model writes `{{price.last}}` where a figure goes and never types a digit; the server prints the figure exactly. The list of what is not known is built by the server (`unknownEntries` already exists). The dealer clause is added by the server to every sentence that names dealers. What stays the model's job is the prose: which facts belong together, where they agree and where they pull apart. Before it ships, the offline evaluation must show at least 90% of sentences kept on the twelve names, with no invented figure possible by construction.
@@ -75,7 +88,7 @@ Not now: the Agents SDK, because it adds a runtime npm dependency the Worker doe
 
 ## 5. Order
 
-1. N1, N2 and N3 for the reading, proved offline first, behind `FLOWS_READ_MODE`.
+1. N1, N2 and N3 for the reading, proved offline first, behind `FLOWS_READ_MODE`. Done: release 2.38.0, above.
 2. N6.
 3. N4.
 4. N5.

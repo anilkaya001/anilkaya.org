@@ -317,7 +317,7 @@ export function modelName(id) {
   if (typeof id !== "string" || !id) return "a language model";
   if (!id.startsWith("@cf/")) return id;
   const words = id.split("/").pop().split("-")
-    .filter((w) => !/^(fp8|fp16|int8|int4|awq|fast|instruct|it|chat|hf)$/i.test(w));
+    .filter((w) => !/^(fp8|fp16|int8|int4|awq|fast|instruct|it|chat|hf|\d{4})$/i.test(w));
   return words.map((w) => (/^\d/.test(w) || /^(gpt|oss)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
 }
 

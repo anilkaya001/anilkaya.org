@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.38.0 · 2026-12-07 · feature · The Neuron's reading: its own model writes the words and the site prints every figure
 ## 2.37.0 · 2026-12-07 · feature · Strong Waterfall clusters are caught on every page by the Neuron's orb
 ## 2.36.0 · 2026-12-07 · feature · The Neuron writes a note on each strong Waterfall cluster
 ## 2.35.0 · 2026-12-07 · feature · The Waterfall: every option print scored by a stated rule as it prints
