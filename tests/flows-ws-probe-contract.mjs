@@ -3,7 +3,7 @@ import http from "node:http";
 import crypto from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
-  run, handshake, session, holdJoined, holdConnections, classify, stampMs, stampOf, identityOf, redactor, CHANNELS, TICKERS, JOIN_STEPS, CONNECTION_STEPS, CONTROL_CHANNEL, FIREHOSES,
+  run, handshake, session, holdJoined, holdConnections, classify, stampMs, stampOf, identityOf, redactor, CHANNELS, TICKERS, JOIN_STEPS, MIXED_STEPS, MIXED_KINDS, mixedChannels, CONNECTION_STEPS, CONTROL_CHANNEL, FIREHOSES,
   FIREHOSE_SECONDS, PARTS, streamStats, verdictOf, controlTrust, plannedSeconds, createdMinusExecuted, MAX_SECONDS, HOLD_SECONDS, HOLD_CONNECTIONS, HOLD_JOINS,
 } from "../scripts/flows-ws-probe.mjs";
 
@@ -149,6 +149,9 @@ function fakeVendor({ capJoins = 1000, refuse = new Set(["stock_screener"]), con
   eq([controlTrust("refused"), controlTrust("no-ack"), controlTrust("acked-silent"), controlTrust("data")], [true, true, false, false],
     "an acknowledgement is evidence of entitlement only if the control channel was not acknowledged");
   ok(TICKERS.length >= JOIN_STEPS[JOIN_STEPS.length - 1], "enough tickers for the largest join step");
+  ok(TICKERS.length >= MIXED_STEPS[MIXED_STEPS.length - 1], "and for the largest mixed step");
+  eq(mixedChannels(2), ["price:SPY", "net_flow:SPY", "price:QQQ", "net_flow:QQQ"], "a mixed step joins a price and a net flow channel for each ticker, in order");
+  eq(new Set(mixedChannels(MIXED_STEPS[MIXED_STEPS.length - 1])).size, MIXED_STEPS[MIXED_STEPS.length - 1] * MIXED_KINDS.length, "and never one channel twice");
 }
 
 {
@@ -212,6 +215,9 @@ function fakeVendor({ capJoins = 1000, refuse = new Set(["stock_screener"]), con
     const joins = records.filter((r) => r.probe === "joins-per-connection");
     eq(joins.map((j) => j.requested), [...JOIN_STEPS], "every join step is probed");
     eq(joins.map((j) => j.acksOk), [1, 10, 30, 30, 30, 30], "acknowledged joins stop at the feed's cap");
+    const mixed = records.filter((r) => r.probe === "mixed-joins-per-connection");
+    eq(mixed.map((j) => [j.tickers, j.requested]), MIXED_STEPS.map((n) => [n, n * MIXED_KINDS.length]), "every mixed step is probed with a price and a net flow channel a ticker");
+    eq(mixed.map((j) => j.acksOk), MIXED_STEPS.map(() => 30), "and its acknowledgements stop at the feed's cap too");
     const holds = records.filter((r) => r.probe === "hold-connection");
     eq(holds.map((h) => h.connection), Array.from({ length: HOLD_CONNECTIONS }, (_, i) => i + 1), "the hold part runs one record per connection");
     ok(holds.every((h) => h.joined === HOLD_JOINS && h.acksOk === 30 && h.acksRefused === HOLD_JOINS - 30 && h.survived && h.closed === null), "each held connection joins 60 price channels, is capped at 30 and stays up");

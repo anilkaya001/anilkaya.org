@@ -34,7 +34,7 @@ export const HOLD_CONNECTIONS = 3;
 export const HOLD_JOINS = 60;
 export const JOIN_MIN_S = 3;
 export const SESSION_SLACK_S = 1;
-export const PARTS = Object.freeze(["handshake", "channels", "firehoses", "connections", "joins", "hold"]);
+export const PARTS = Object.freeze(["handshake", "channels", "firehoses", "connections", "joins", "mixed", "hold"]);
 export const TICKERS = Object.freeze([
   "SPY", "QQQ", "IWM", "DIA", "NVDA", "AAPL", "MSFT", "AMZN", "META", "GOOGL", "TSLA", "AVGO", "AMD", "NFLX", "COST",
   "JPM", "XOM", "GLD", "SLV", "COPX", "GDX", "XLE", "XLF", "XLK", "XLV", "XLY", "XLP", "XLI", "XLU", "XLB", "XLRE",
@@ -49,6 +49,9 @@ export const TICKERS = Object.freeze([
   "FTNT", "DDOG", "NET", "ZS", "TEAM", "HUBS",
 ]);
 export const JOIN_STEPS = Object.freeze([1, 10, 30, 60, 120, 160]);
+export const MIXED_STEPS = Object.freeze([80, 160]);
+export const MIXED_KINDS = Object.freeze(["price", "net_flow"]);
+export const mixedChannels = (n) => TICKERS.slice(0, n).flatMap((t) => MIXED_KINDS.map((k) => `${k}:${t}`));
 export const CONNECTION_STEPS = 4;
 export const HEADER_ECHO = Object.freeze(["server", "cf-ray", "date", "www-authenticate", "sec-websocket-protocol", "content-type"]);
 export const SAMPLE_CHARS = 160;
@@ -140,6 +143,7 @@ export function plannedSeconds({ seconds = DEFAULT_SECONDS, only = [], firehoseS
   if (wants("firehoses")) total += FIREHOSES.length * (firehoseSeconds + SESSION_SLACK_S);
   if (wants("connections")) total += (CONNECTION_STEPS - 1) * (HOLD_TIMEOUT_S + HOLD_SETTLE_S);
   if (wants("joins")) total += JOIN_STEPS.length * (Math.max(JOIN_MIN_S, Math.floor(s / 2)) + SESSION_SLACK_S);
+  if (wants("mixed")) total += MIXED_STEPS.length * (Math.max(JOIN_MIN_S, Math.floor(s / 2)) + SESSION_SLACK_S);
   if (wants("hold")) total += holdSeconds + HOLD_SETTLE_S + SESSION_SLACK_S;
   return total;
 }
@@ -387,6 +391,15 @@ export async function run(env = process.env, out = (line) => console.log(line)) 
       const result = await session(url, token, TICKERS.slice(0, n).map((t) => `price:${t}`), { seconds: Math.max(JOIN_MIN_S, Math.floor(seconds / 2)), redact });
       const acked = Object.values(result.acks).filter((s) => s === "ok").length;
       say({ probe: "joins-per-connection", requested: n, acksOk: acked,
+        otherAcks: Object.entries(result.acks).filter(([, s]) => s !== "ok").slice(0, 3), ...result, acks: undefined, ackDetail: undefined });
+    }
+  }
+  if (wants("mixed")) {
+    for (const n of MIXED_STEPS) {
+      const channels = mixedChannels(n);
+      const result = await session(url, token, channels, { seconds: Math.max(JOIN_MIN_S, Math.floor(seconds / 2)), redact });
+      const acked = Object.values(result.acks).filter((s) => s === "ok").length;
+      say({ probe: "mixed-joins-per-connection", tickers: n, kinds: MIXED_KINDS, requested: channels.length, acksOk: acked,
         otherAcks: Object.entries(result.acks).filter(([, s]) => s !== "ok").slice(0, 3), ...result, acks: undefined, ackDetail: undefined });
     }
   }
