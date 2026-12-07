@@ -2978,7 +2978,11 @@ the external witness and the vendor checks still have separate owners.
   connection were all acknowledged and streamed (at 120 joins 33.6 messages and
   2.8 KB a second, lag 118/334; at 160, 41.3 and 3.4 KB, lag 106/324), and three
   connections of 60 joins each held for 120 s with none closed and about 2,435
-  messages each. 160 joins on one connection is therefore the measured
+  messages each. Run 47870634720 (16:46 UTC [11:46 ET], `only=mixed`): a
+  `price:<T>` and a `net_flow:<T>` channel for each of 80 and then 160 tickers,
+  160 and 320 joins on one connection, all acknowledged and streamed (53.4
+  messages and 6.6 KB a second at 160 joins, lag 137/895; 70.9 and 8.5 KB at
+  320, lag 142/921). 320 joins on one connection is therefore the measured
   ceiling: the rail joins at most that many.
 - **The regression suite** (`regression.yml`) also runs every Monday at 06:17
   UTC, so a fixture date that the real clock overtakes fails within a week,
