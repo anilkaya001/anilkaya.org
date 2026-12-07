@@ -122,7 +122,8 @@ function fakeVendor({ capJoins = 1000, refuse = new Set(["stock_screener"]), con
   eq(CONTROL_CHANNEL, "w03_nonexistent_channel_zz", "and cannot be a real channel");
   eq([...CHANNELS].sort(), ["contract_screener", "flow-alerts", "gex:SPY", "gex_strike:SPY", "market_tide", "net_flow:SPY", "news",
     "option_trades:NVDA", "option_trades:SPY", "price:NVDA", "price:SPY", "quotes:SPY", CONTROL_CHANNEL,
-    "gex_strike_expiry:SPY", "gex_strike_expiry:NVDA", "gex_strike:NVDA", "net_flow:NVDA", "iv_term_structure:SPY", "interpolated_iv:SPY"].sort(), "one channel list for the rail and the live-flow work");
+    "gex_strike_expiry:SPY", "gex_strike_expiry:NVDA", "gex_strike:NVDA", "net_flow:NVDA", "iv_term_structure:SPY", "interpolated_iv:SPY",
+    "iv_term_structure:NVDA", "interpolated_iv:NVDA", "risk_reversal_skew", "periscope:SPY", "greeks:SPY"].sort(), "one channel list for the rail and the live-flow work");
   eq([...FIREHOSES], ["price", "option_trades", "lit_trades", "off_lit_trades", "stock_screener"], "the five global firehoses are listed apart");
   eq(FIREHOSE_SECONDS, 5, "and listened to for 5 s each");
   ok(!CHANNELS.some((c) => FIREHOSES.includes(c)), "no firehose is also a per-ticker channel");

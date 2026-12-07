@@ -2893,8 +2893,8 @@ the external witness and the vendor checks still have separate owners.
   distinct rows it sent and the median and 95th-percentile time between two
   updates of one row, and only the key names of a payload, never its values
   (the repository's logs are public); the token is redacted from every line.
-  The list of nineteen channels at 60 s each takes about twenty-five minutes
-  in all, which is why the job's timeout is 35 minutes and the start record
+  The list of twenty-four channels at 60 s each takes about thirty minutes
+  in all, which is why the job's timeout is 40 minutes and the start record
   prints the computed duration. Dispatch it twice on one weekday, at 10:30 and
   15:00 ET, to learn lag and rates in the regular session (`seconds` and `only`
   are inputs; `only` takes `handshake`, `channels`, `firehoses`, `connections`

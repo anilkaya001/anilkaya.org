@@ -19,6 +19,7 @@ export const CHANNELS = Object.freeze([
   CONTROL_CHANNEL, "option_trades:SPY", "option_trades:NVDA", "price:SPY", "price:NVDA", "quotes:SPY", "gex:SPY",
   "gex_strike:SPY", "net_flow:SPY", "flow-alerts", "news", "market_tide", "contract_screener",
   "gex_strike_expiry:SPY", "gex_strike_expiry:NVDA", "gex_strike:NVDA", "net_flow:NVDA", "iv_term_structure:SPY", "interpolated_iv:SPY",
+  "iv_term_structure:NVDA", "interpolated_iv:NVDA", "risk_reversal_skew", "periscope:SPY", "greeks:SPY",
 ]);
 export const FIREHOSES = Object.freeze(["price", "option_trades", "lit_trades", "off_lit_trades", "stock_screener"]);
 export const FIREHOSE_SECONDS = 5;
