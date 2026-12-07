@@ -140,6 +140,10 @@
     },
     sector: function (m) {
       return m.n + " names in " + m.sector + " are all seeing heavy options flow together: " + m.names.join(", ") + ".";
+    },
+    fall: function (m) {
+      return m.n + " " + (m.r === "p" ? "put" : "call") + (m.n === 1 ? " print" : " prints") + " on " + m.t + " for " + expiryText(m.e) + " drew " + money(m.pc / 100) +
+        ", bought on the ask side. The Waterfall's rule scores the cluster " + m.s + " of 100.";
     }
   };
   function liveSay(m) {

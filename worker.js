@@ -74,7 +74,7 @@ import * as FLOWS_READING from "./shared/flows-reading-worker.js";
 import { LAB_SESSION_MS, recordSignIn } from "./shared/lab-sign-in.js";
 import { nightlyFreshMeta, STRIP_FIELDS, stripValues, LIVE_BUDGET } from "./shared/flows-live.js";
 import { readExpiryBreakdown } from "./shared/flows-positioning.js";
-import { serveRt, railReadiness } from "./shared/flows-rt-routes.js";
+import { serveRt, railReadiness, keepFall } from "./shared/flows-rt-routes.js";
 import { RT_LIMITS, rtSwitches, rtIsOwner } from "./shared/flows-rt.js";
 import { floorFundsMode } from "./shared/flows-floor-funds.js";
 import { FUNDS_FILL } from "./shared/flows-floor-funds-live.js";
@@ -85,7 +85,14 @@ import { pathFor } from "./shared/flows-vendor-ops.js";
 import { rankShortCalls } from "./shared/flows-premium-rank.js";
 import { gatherPages, chainCacheGet, chainCachePut, singleFlight, SC_PAGE_SIZE, SC_MAX_PAGES, SC_PAGES_DEFAULT } from "./server/desk-sc.js";
 
-export { Pulse } from "./shared/flows-rt-hub.js";
+import { Pulse as RtPulse } from "./shared/flows-rt-hub.js";
+import * as FLOWS_FALL_NOTE from "./shared/flows-fall-note.js";
+
+export class Pulse extends RtPulse {
+  noteFall(facts) {
+    return fallNoteFor(this.env, facts);
+  }
+}
 
 function createState() {
   return {
@@ -1886,6 +1893,34 @@ function dossierDeps(env, ctx, session) {
     admit: (t) => vendorAdmits(env, ctx, t, gate),
     macro: macroOn(env, rtIsOwner(rtSwitches(env), session && session.username)),
   };
+}
+
+function fallNoteDeps(env) {
+  return {
+    ai: () => cappedAi({ ...env, FLOWS_AI_DAILY_CAP_NEURONS: String(Math.floor(aiCapNeurons(env) * FLOWS_FALL_NOTE.FALL_NOTE.share)) }, env.DB ? () => askSpendStrict(env) : null),
+  };
+}
+
+async function fallNoteFor(env, facts) {
+  if (FLOWS_FALL_NOTE.noteMode(env) !== "model") return { by: "rule", guard: "rule-mode" };
+  const chain = chainFor(env, "fall");
+  if (!env.AI || !chain.length) return { by: "rule", guard: "no-model" };
+  const { system, user } = FLOWS_FALL_NOTE.notePrompt(facts);
+  const deps = fallNoteDeps(env);
+  const said = await aiCall(env, aiDeps(env, deps.ai), { surface: "fall", chain,
+    messages: [{ role: "system", content: system }, { role: "user", content: user }],
+    opts: { maxTokens: FLOWS_FALL_NOTE.FALL_NOTE.maxTokens, temperature: FLOWS_FALL_NOTE.FALL_NOTE.temperature },
+    onUsage: (billed, usage) => askRecordSpend(env, usage, billed) });
+  if (!said.text) return { by: "rule", guard: typeof said.guard === "string" ? said.guard : "unreachable", model: said.model || null };
+  const vet = FLOWS_FALL_NOTE.vetNote(said.text, facts);
+  if (!vet.ok) {
+    const guard = vet.why === "unparsable" ? "fall:unparsable" : "fall:refused";
+    await said.call.settle({ llm: false, guard }, vet.culprit);
+    return { by: "rule", guard, model: said.model || null };
+  }
+  const trimmed = vet.dropped.length ? "fall:trimmed:" + vet.dropped.length : null;
+  await said.call.settle({ llm: true, guard: trimmed });
+  return { by: "model", raw: vet.raw, text: vet.text, model: said.model || null, modelName: said.model ? modelName(said.model) : null, guard: trimmed };
 }
 
 function readingDeps(env, ctx, ticker, session) {
@@ -4095,6 +4130,7 @@ export default {
 
     const job = FLOWS_LIVE.cronJob(event && event.cron, at);
     if (job === "rth") {
+      guard("flows waterfall keep failed", keepFall(env, at));
       guard("flows rth tick failed", (async () => {
         await ensureFlowsTables(env);
         await FLOWS_LIVE.rthTick(env, at, tickVendor(env));

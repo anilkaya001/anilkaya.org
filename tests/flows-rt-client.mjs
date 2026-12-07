@@ -113,7 +113,7 @@ const quote = (t, px, prev, qt, extra = {}) => pxRow(t, qt, { px, prev, chg: chg
 
 function makeRail(page, { ep = 7000 } = {}) {
   const R = {
-    page, ep, now: T1, sq: { px: 0, fl: 0, gx: 0, mk: 0, nw: 0 }, conns: [], mode: "open", onConn: null,
+    page, ep, now: T1, sq: { px: 0, fl: 0, gx: 0, mk: 0, nw: 0, nf: 0 }, conns: [], mode: "open", onConn: null,
     snap: { status: 200, frames: () => [], headers: {} }, snapHits: [], waited: 0,
   };
   R.fresh = (k, lagMs = 1000, over = {}) => RT.streamEntry({ k, readAt: R.now, vendorAt: R.now - lagMs, session: DAY, now: R.now, updatedAt: R.now, ...over });
@@ -177,7 +177,86 @@ function makeRail(page, { ep = 7000 } = {}) {
   return R;
 }
 
-async function mount(browser, { html, url = "/flows/", answer = null, reduced = false, viewport = { width: 1280, height: 900 }, rail = true, setup = null, fake = true } = {}) {
+async function premiumBattery(browser, assets = null) {
+  const bad = [];
+  const need = (c, m) => { if (!c) bad.push(m); };
+  const needEq = (a, b, m) => need(a === b, m + " (" + JSON.stringify(a) + " is not " + JSON.stringify(b) + ")");
+  const needDeep = (a, b, m) => need(JSON.stringify(a) === JSON.stringify(b), m + " (" + JSON.stringify(a) + " is not " + JSON.stringify(b) + ")");
+    const TICKERS = ["NVDA", "AMD", "MSFT"];
+    const NIGHT = [1e7, 9.9e6, 9.8e6];
+    const board = {
+      side: "long", generatedAt: iso(T0 - 20 * 3600000), sessionDate: PREV, status: "ok", universe: 264, enriched: 60,
+      rows: TICKERS.map((t, i) => ({ t, r: i + 1, s: 90 - i * 7, cnv: 80 - i * 3, px: 100 + i, chg: 0.01 * (i + 1), purity: 0.02, sector: "Technology",
+        gRegime: "long", gFlipDist: -0.1, netPrem: NIGHT[i], fam: { F: 10, P: 20, D: 30, V: 40, O: 50 }, edte: 20 + i })),
+    };
+    const answer = (key) => (key.startsWith("board?side=long") ? { body: board } : null);
+    const nfRow = (t, at, ncp, npp) => [t, at, Math.round(ncp * 100), Math.round(npp * 100), Math.round(ncp * 100) - Math.round(npp * 100), 10, 20];
+    const prem = (page) => page.evaluate(() => [...document.querySelectorAll("#flowsBody .bd-row")].map((r) => {
+      const n = r.querySelector('[data-col="netPrem"] .bd-n');
+      return { t: r.getAttribute("data-flip"), v: n ? n.textContent.trim() : null, live: !!(n && n.classList.contains("is-live")) };
+    }));
+    const head = (page) => page.evaluate(() => { const b = document.querySelector('#bdHead [data-col="netPrem"] button'); return b ? b.title : null; });
+    const metaOf = (page) => page.evaluate(() => (document.getElementById("bdMeta") || {}).textContent || "");
+    const chip = (page) => page.evaluate(() => { const v = document.querySelector("#bdHero .bd-v-full"); return v ? v.textContent.trim() : null; });
+    const money = (page, v) => page.evaluate((x) => window.FlowsUI.F.money(x, true), v);
+    const { ctx, page, R } = await mount(browser, { html: PAGES.sidePage({ username: "test", side: "long" }), url: "/flows/long/", answer, assets });
+    await page.waitForSelector("#flowsBody .bd-row");
+    await R.until(() => R.conns.length >= 1);
+    const c1 = R.conns[0];
+    const night = await Promise.all(NIGHT.map((v) => money(page, v)));
+    needDeep((await prem(page)).map((r) => r.v), night, "before any stream the column is the ranking session's net premium");
+    R.send(c1, R.hello(["px", "nf"], { nf: [nfRow("NVDA", R.now - 2000, 5e6, 1e6), nfRow("AMD", R.now - 2000, 2e6, 3e6)] }));
+    await R.pump(80);
+    const partial = await prem(page);
+    needDeep(partial.map((r) => [r.v, r.live]), night.map((v) => [v, false]), "WITH TWO NAMES OF THREE LIVE THE COLUMN STAYS ON THE RANKING SESSION: a full session is never set beside a partial one");
+    need(/Live for 2 of 3 names/.test(await head(page)), `and its title says how many names have a figure (${await head(page)})`);
+    needEq(await chip(page), await money(page, NIGHT[0] + NIGHT[1] + NIGHT[2]), "the summary still sums the ranking session");
+    R.send(c1, R.delta("nf", [nfRow("MSFT", R.now - 1000, 1e5, 4e5)]));
+    await R.pump(80);
+    const all = await prem(page);
+    const live = await Promise.all([4e6, -1e6, -3e5].map((v) => money(page, v)));
+    needDeep(all.map((r) => [r.t, r.v, r.live]), TICKERS.map((t, i) => [t, live[i], true]), "with the third name's figure every cell turns to today's running total at once, net calls less net puts, each marked live");
+    need(/today's session so far/.test(await head(page)), "the column's title says it is today's session");
+    need(/premium live/.test(await metaOf(page)), `and the board's line says so (${await metaOf(page)})`);
+    needEq(await chip(page), await money(page, 4e6 - 1e6 - 3e5), "the summary sums today's session across the board");
+    await page.evaluate(() => { window.__rows = [...document.querySelectorAll("#flowsBody .bd-row")]; });
+    R.now += 1000;
+    await page.clock.runFor(1000);
+    R.send(c1, R.delta("nf", [nfRow("NVDA", R.now - 500, 6e6, 1e6)]));
+    await R.pump(40);
+    const moved = await prem(page);
+    needEq(moved[0].v, await money(page, 5e6), "a later figure repaints its own cell");
+    needDeep(moved.slice(1).map((r) => r.v), live.slice(1), "and no other");
+    needEq(await page.evaluate(() => [...document.querySelectorAll("#flowsBody .bd-row")].every((r, i) => r === window.__rows[i])), true, "no row element is rebuilt");
+    await page.clock.runFor(2100);
+    await page.waitForTimeout(40);
+    needEq(await chip(page), await money(page, 5e6 - 1e6 - 3e5), "the summary catches up within two seconds");
+    await page.click('#bdHead [data-col="netPrem"] button');
+    await page.waitForTimeout(60);
+    needDeep((await prem(page)).map((r) => r.t), ["NVDA", "MSFT", "AMD"], "sorted by premium the board orders today's figures");
+    c1.ws.close({ code: 1011, reason: "gone" });
+    R.snap = { status: 503, frames: () => [], headers: {} };
+    R.mode = "refuse";
+    await R.adv(70000, 10000);
+    const back = await prem(page);
+    needDeep(back.map((r) => [r.t, r.live]), [["NVDA", false], ["AMD", false], ["MSFT", false]], "ONCE THE STREAM HAS GONE QUIET PAST ITS STALE LINE THE NIGHTLY FIGURES COME BACK, re-sorted by the ranking session's premium");
+    needDeep(back.map((r) => r.v), night, "each the ranking session's own figure");
+    need(!/premium live/.test(await metaOf(page)), "and the board's line no longer says live");
+    needDeep(page.errors, [], "nothing threw");
+    await ctx.close();
+
+    const old = await mount(browser, { html: PAGES.sidePage({ username: "test", side: "long" }), url: "/flows/long/", answer, assets });
+    await old.page.waitForSelector("#flowsBody .bd-row");
+    await old.R.until(() => old.R.conns.length >= 1);
+    const prevAt = Date.parse(PREV + "T19:00:00Z");
+    old.R.send(old.R.conns[0], old.R.hello(["px", "nf"], { nf: TICKERS.map((t) => nfRow(t, prevAt, 1e6, 2e6)) }));
+    await old.R.pump(80);
+    need((await prem(old.page)).every((r) => !r.live), "a running total of the ranking session itself is not today's and turns nothing live");
+    await old.ctx.close();
+  return bad;
+}
+
+async function mount(browser, { html, url = "/flows/", answer = null, reduced = false, viewport = { width: 1280, height: 900 }, rail = true, setup = null, fake = true, assets = null } = {}) {
   const ctx = await browser.newContext({ viewport, reducedMotion: reduced ? "reduce" : "no-preference" });
   const page = await ctx.newPage();
   const errors = [];
@@ -190,6 +269,7 @@ async function mount(browser, { html, url = "/flows/", answer = null, reduced = 
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname.startsWith("/assets/")) {
+      if (assets && Object.hasOwn(assets, u.pathname)) return route.fulfill({ body: assets[u.pathname], contentType: MIME[path.extname(u.pathname)] || "application/javascript" });
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
       return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
@@ -322,7 +402,7 @@ try {
     const { ctx, page, R } = await mount(browser, { html: coreHtml() });
     eq(await rt(page, "typeof window.FlowsUI.rt"), "object", "FlowsUI.rt is attached to the allowlisted global, no new global");
     deep(await rt(page, "Object.keys(window.FlowsUI.rt).sort()"),
-      ["alerts", "connect", "feeds", "fresh", "gex", "halts", "market", "measure", "netFlow", "news", "on", "prints", "quote", "status", "strips", "transport"],
+      ["alerts", "connect", "fallAlerts", "feeds", "fresh", "gammaStrikes", "gex", "halts", "market", "measure", "netFlow", "news", "on", "prints", "quote", "status", "strips", "transport", "waterfall"],
       "and offers connect, on and transport with the adapters the pages read");
     eq(await transport(page), "off", "before any page asks for a topic the rail is off and nothing is opened");
     eq(R.conns.length, 0, "no socket without a connect");
@@ -367,6 +447,37 @@ try {
     eq((await page.evaluate(() => window.__ch)).length, 1, "a row that differs only in its read lag (qa) is not a change and wakes nobody");
     eq(R.messages(c1).filter((m) => m.t === "rs").length, 0, "no resync was asked for on a clean run");
     deep(page.errors, [], "nothing threw");
+    await ctx.close();
+  }
+
+  if (want("strong")) {
+    const { ctx, page, R } = await mount(browser, { html: coreHtml() });
+    R.sq.wn = 0;
+    eq(await rt(page, "window.FlowsUI.rt.fallAlerts()"), null, "STRONG: before a page asks for the strong clusters the adapter has nothing to say");
+    await connect(page, { topics: ["wn"], primary: [], quiet: true });
+    const c = await R.nextConn();
+    eq(new URL(c.url).searchParams.get("k"), "wn", "a quiet join of the strong clusters names wn alone");
+    const A = R.now - 60000;
+    const a = { v: 1, id: "SYW101|c|2026-12-19", ts: A, session: DAY, t: "SYW101", r: "c", e: "2026-12-19", s: 78, n: 1, pc: 4000000, note: null };
+    R.send(c, RT.ctlFrame("hello", { ep: R.ep, at: R.now, meta: { transport: "ws", upstream: "socket", mode: "on", audience: "owner", topics: ["wn"], hbS: 5, cold: false, phase: "rth", session: DAY, f: null },
+      rows: [RT.frame("wn", { ep: R.ep, sq: 0, at: R.now, snap: true, fresh: R.fresh("wn"), meta: { session: DAY }, rows: [a] })] }));
+    await R.pump();
+    deep(await rt(page, "window.FlowsUI.rt.fallAlerts().rows.map((r) => [r.id, r.ts, r.n])"), [[a.id, A, 1]], "a snapshot's strong cluster is read back with the time it turned strong");
+    const b = { ...a, id: "SYW102|p|2026-11-20", t: "SYW102", r: "p", e: "2026-11-20", ts: A + 30000, s: 91 };
+    R.send(c, R.delta("wn", [{ ...a, n: 2, pc: 8000000, note: { by: "model", text: "A note.", at: A + 5000, k: 1 } }, b]));
+    await R.pump();
+    deep(await rt(page, "window.FlowsUI.rt.fallAlerts().rows.map((r) => [r.id, r.n, r.note && r.note.by])"), [[b.id, 1, null], [a.id, 2, "model"]],
+      "a delta replaces a cluster's row by its id and adds a new one, newest first by the time each turned strong");
+    const many = Array.from({ length: 70 }, (_, i) => ({ ...a, id: "SYW" + (200 + i) + "|c|2026-12-19", t: "SYW" + (200 + i), ts: A + 60000 + i * 1000 }));
+    R.send(c, R.delta("wn", many));
+    await R.pump();
+    const held = await rt(page, "window.FlowsUI.rt.fallAlerts().rows.map((r) => r.id)");
+    eq(held.length, 60, "the client holds the 60 newest strong clusters and no more");
+    eq(held[0], many[69].id, "the newest first");
+    ok(!held.includes(a.id) && !held.includes(b.id), "and the oldest leave");
+    eq(await rt(page, "window.FlowsUI.rt.measure().reg"), 0, "a quiet join registers no freshness entry, so the topic never moves the page's pill");
+    deep(await rt(page, "window.__html.filter((h) => /SYW/.test(h)).length"), 0, "no strong-cluster row reaches innerHTML");
+    eq(page.errors.length, 0, "no page error");
     await ctx.close();
   }
 
@@ -910,7 +1021,7 @@ try {
     await page.waitForSelector("#flowsBody .bd-row");
     await R.until(() => R.conns.length >= 1);
     eq(R.conns.length, 1, "the board opens one socket");
-    eq(new URL(R.conns[0].url).searchParams.get("k"), "px", "for prices alone");
+    eq(new URL(R.conns[0].url).searchParams.get("k"), "px,nf", "for prices and the names' net premium");
     const before = await rows(page);
     ok(before.every((r) => r.live), "the polled read already put the dots on");
     const c1 = R.conns[0];
@@ -965,6 +1076,28 @@ try {
     eq(still[0].px, "203.00", "reduced motion still gets the new price");
     eq(still[0].tick, 0, "WITH prefers-reduced-motion THERE IS NO FLASH");
     await calm.ctx.close();
+  }
+
+  if (want("premium")) {
+    deep(await premiumBattery(browser), [], "a board's premium column, sort and summary turn to today's running totals only when every name has one, and come back when the stream goes quiet");
+    const src = fs.readFileSync(path.join(ROOT, "assets/js/flows-board.js"), "utf8");
+    const PLANTS = [
+      { id: "each-row-on-its-own", from: "    const all = live.size === st.rows.length;", to: "    const all = live.size > 0;" },
+      { id: "ranking-session-counted-as-today", from: "    if (!day || day <= p.sessionDate) return null;", to: "    if (!day) return null;" },
+      { id: "stale-figure-kept", from: "    if (!Number.isFinite(staleAt) || now >= staleAt) return null;", to: "    if (!Number.isFinite(staleAt)) return null;" },
+      { id: "no-check-when-frames-stop", from: "    premPaint.watch = premPaint.staleAt === null ? 0 : setTimeout(takePremium, Math.max(250, premPaint.staleAt - now + 50));", to: "    premPaint.watch = 0;" },
+      { id: "cells-not-rewritten-when-sorted", from: "    refresh([\"netPrem\"], true);\n    if (st.sortKey === \"netPrem\") paintRows(false);", to: "    if (st.sortKey === \"netPrem\") paintRows(false);\n    else refresh([\"netPrem\"], true);" },
+      { id: "summary-not-repainted", from: "    paintHead();\n    paintHero();\n    if (st.view === \"map\") redrawMap();\n  }", to: "    paintHead();\n    if (st.view === \"map\") redrawMap();\n  }" },
+      { id: "calls-alone", from: "    return Math.round(n.net);", to: "    return Math.round(n.ncp);" },
+      { id: "line-not-said", from: " + (st.prem.live ? \" · premium live\" : \"\");", to: ";" },
+      { id: "title-never-moves", from: "      const title = c.key === \"netPrem\" ? premTitle() : c.title;", to: "      const title = c.title;" },
+      { id: "nightly-kept-in-the-summary", from: "      if (!premHeld.has(row)) premHeld.set(row, num(row.netPrem));\n      if (row.netPrem !== v || row.__premLive !== true) touched.add(row);\n      row.netPrem = v;", to: "      if (!premHeld.has(row)) premHeld.set(row, num(row.netPrem));\n      if (row.netPrem !== v || row.__premLive !== true) touched.add(row);\n      row.netPrem = premHeld.get(row);" },
+    ];
+    for (const m of PLANTS) {
+      eq(src.split(m.from).length, 2, `planted: ${m.id} applies to the served board exactly once`);
+      const bad = await premiumBattery(browser, { "/assets/js/flows-board.js": src.replace(m.from, m.to) });
+      ok(bad.length > 0, `planted: ${m.id} is caught (${bad[0] || "nothing failed"})`);
+    }
   }
 
   if (want("home")) {
@@ -1221,7 +1354,7 @@ try {
     await R.until(() => R.conns.length >= 1, 15000);
     eq(R.conns.length, 1, "the ticker opens one socket");
     const url = new URL(R.conns[0].url);
-    deep([url.searchParams.get("k"), url.searchParams.get("f")], ["px,fl,gx,tr,nf", "NVDA"], "for the quote, the flagged flow, this name's dealer gamma, its option prints and its net flow, naming the focus ticker so the hub reads its gamma and joins its prints");
+    deep([url.searchParams.get("k"), url.searchParams.get("f")], ["px,fl,gx,tr,nf,gs", "NVDA"], "for the quote, the flagged flow, this name's dealer gamma, its option prints, its net flow and its gamma by strike, naming the focus ticker so the hub reads its gamma and joins its prints");
     const c1 = R.conns[0];
     await page.waitForFunction(() => /400\.00/.test(document.getElementById("ftPx").textContent), null, { timeout: 5000 }).catch(() => {});
     const px = () => page.evaluate(() => document.getElementById("ftPx").textContent);

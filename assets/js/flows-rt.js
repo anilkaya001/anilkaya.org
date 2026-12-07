@@ -3,9 +3,10 @@
   var UI = window.FlowsUI;
   if (!UI || UI.rt) return;
 
-  var TOPICS = ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf"];
+  var TOPICS = ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf", "wn"];
   var TR_FIELDS = ["t", "at", "since", "cov", "gaps", "session", "n", "used", "prem", "ask", "bid", "mid", "none", "bull", "bear", "dlt", "dltN", "dltOff", "sweep", "dropped", "droppedPrem", "ext", "lastAt", "lagS", "spark"];
   var NF_FIELDS = ["t", "at", "ncp", "npp", "net", "ncv", "npv"];
+  var GS_FIELDS = ["t", "e", "k", "at", "oi", "day"];
   var DEFAULTS = ["px", "fl", "gx", "mk", "nw"];
   var FIELDS = ["px", "prev", "chg", "ncp", "npp", "net", "bull", "bear", "lean", "cv", "pv", "cvAsk", "pvAsk", "iv30", "ivRank", "im",
     "gOi", "gVol", "gDir", "pcr", "rvol", "vol", "qa"];
@@ -24,9 +25,10 @@
   var RS_TRIES = 5;
   var REG_MS = 1000;
   var ROWS_MAX = 2000;
-  var RING = { fl: 200, nw: 60, ht: 200 };
+  var RING = { fl: 200, nw: 60, ht: 200, wf: 500 };
   var SEEN_MAX = 1000;
-  var GRACE = { px: 20000, fl: 20000, gx: 30000, mk: 40000, nw: 120000, ht: 120000 };
+  var GRACE = { px: 20000, fl: 20000, gx: 30000, mk: 40000, nw: 120000, ht: 120000, wf: 120000, wn: 120000 };
+  var WN_MAX = 60;
   var FINAL = { 400: 1, 401: 1, 403: 1, 404: 1 };
   var KEEP_OFF = { 4001: 1, 4003: 1, 4009: 1, 4011: 1, 4012: 1 };
   var LABEL = { socket: "Socket", heartbeat: "Heartbeat" };
@@ -177,6 +179,8 @@
     T.regAt = now;
     var ff = typeof UI.freshFrom === "function" ? UI.freshFrom(fr, { serverNow: f.at }) : stateOf(fr, f.at);
     if (!ff) return;
+    var mine = S.handles.filter(function (h) { return h.topics.indexOf(k) >= 0; });
+    if (mine.length && mine.every(function (h) { return h.quiet; })) return;
     var o = { ff: ff, source: "rt:" + k, role: S.handles.some(function (h) { return h.primary.indexOf(k) >= 0; }) ? "primary" : "secondary" };
     if (k === "px" && fr.state === "live" && typeof fr.readAt === "string" && ff.stateAt() === "live") { o.readAt = fr.readAt; o.live = true; }
     stats.reg++;
@@ -219,10 +223,12 @@
 
   function validRow(row, k) {
     if (k === "mk") return row && typeof row === "object" && !Array.isArray(row) && typeof row.id === "string";
+    if (k === "wn") return row && typeof row === "object" && !Array.isArray(row) && typeof row.id === "string" && typeof row.ts === "number" && isFinite(row.ts);
     if (k === "px") return Array.isArray(row) && typeof row[0] === "string" && row.length > 2;
     if (k === "gx") return Array.isArray(row) && typeof row[0] === "string" && row.length >= 6;
     if (k === "tr") return Array.isArray(row) && typeof row[0] === "string" && row.length === TR_FIELDS.length;
     if (k === "nf") return Array.isArray(row) && typeof row[0] === "string" && row.length === NF_FIELDS.length && typeof row[1] === "number" && typeof row[4] === "number";
+    if (k === "gs") return Array.isArray(row) && typeof row[0] === "string" && row.length === GS_FIELDS.length && typeof row[1] === "string" && typeof row[2] === "number" && typeof row[3] === "number";
     return row && typeof row === "object" && !Array.isArray(row) && row.id !== undefined && row.id !== null;
   }
 
@@ -275,17 +281,20 @@
     return full;
   }
 
+  function rowKey(k, r) { return k === "gs" ? r[0] + "|" + r[1] + "|" + r[2] : k === "mk" || k === "wn" ? r.id : r[0]; }
+  function rowStamp(k, r) { return k === "gs" ? r[3] : r[1]; }
+
   function applySnap(k, T, f) {
     var meta = f.meta || {};
     var first = !T.synced;
     var ids = [];
     var fresh = [];
     var i;
-    if (k === "px" || k === "gx" || k === "mk" || k === "tr" || k === "nf") {
+    if (k === "px" || k === "gx" || k === "mk" || k === "tr" || k === "nf" || k === "gs" || k === "wn") {
       var next = new Map();
       for (i = 0; i < f.rows.length; i++) {
         var r = f.rows[i];
-        if (validRow(r, k)) next.set(k === "mk" ? r.id : r[0], r);
+        if (validRow(r, k)) next.set(rowKey(k, r), r);
       }
       next.forEach(function (row, id) {
         var old = T.rows.get(id);
@@ -339,16 +348,17 @@
     for (i = 0; i < f.rows.length; i++) {
       var r = f.rows[i];
       if (!validRow(r, k)) continue;
-      if (k === "px" || k === "gx" || k === "tr" || k === "nf") {
-        var old = T.rows.get(r[0]);
-        if (old && old[1] !== null && r[1] !== null && r[1] < old[1]) continue;
+      if (k === "px" || k === "gx" || k === "tr" || k === "nf" || k === "gs") {
+        var key = rowKey(k, r);
+        var old = T.rows.get(key);
+        if (old && rowStamp(k, old) !== null && rowStamp(k, r) !== null && rowStamp(k, r) < rowStamp(k, old)) continue;
         var same = old && (k === "px" ? sameRow(old, r) : k === "gx" ? sameGx(old, r) : sameJson(old, r));
-        T.rows.set(r[0], r);
-        if (!same) ids.push(r[0]);
-      } else if (k === "mk") {
+        T.rows.set(key, r);
+        if (!same) ids.push(key);
+      } else if (k === "mk" || k === "wn") {
         var was = T.rows.get(r.id);
         T.rows.set(r.id, r);
-        if (r.id === "tide") tideOf(T, r);
+        if (k === "mk" && r.id === "tide") tideOf(T, r);
         if (!was || !sameJson(was, r)) ids.push(r.id);
       } else {
         var id = String(r.id);
@@ -360,6 +370,7 @@
       }
     }
     if (T.ring.length > RING[k]) T.ring.splice(0, T.ring.length - RING[k]);
+    if (k === "wn" && T.rows.size > WN_MAX) newestFirst(Array.from(T.rows.values())).slice(WN_MAX).forEach(function (r) { T.rows.delete(r.id); });
     if (k === "fl") { T.dropped = num(meta.dropped) || T.dropped; T.truncated = meta.truncated === true; }
     T.meta = meta;
     var was = T.fresh && T.fresh.state;
@@ -824,7 +835,7 @@
     var key = topics.join(",") + "|" + (focus || "");
     for (var i = 0; i < S.handles.length; i++) if (S.handles[i].key === key) return S.handles[i].api;
     var lead = Array.isArray(o.primary) ? topics.filter(function (k) { return o.primary.indexOf(k) >= 0; }) : [];
-    var hd = { key: key, topics: topics, focus: focus, offs: [], api: null, primary: Array.isArray(o.primary) ? lead : topics.indexOf("px") >= 0 ? ["px"] : topics };
+    var hd = { key: key, topics: topics, focus: focus, offs: [], api: null, quiet: o.quiet === true, primary: Array.isArray(o.primary) ? lead : topics.indexOf("px") >= 0 ? ["px"] : topics };
     hd.api = {
       close: function () {
         var at = S.handles.indexOf(hd);
@@ -928,6 +939,25 @@
     return { fresh: T.fresh, t: row[0], at: row[1], ncp: row[2] / 100, npp: row[3] / 100, net: row[4] / 100, ncv: row[5], npv: row[6] };
   }
 
+  function gammaStrikes(ticker) {
+    var T = S.topics.gs;
+    var t = String(ticker || "").trim().toUpperCase();
+    if (!T.synced || T.resync) return null;
+    var byExpiry = new Map();
+    var newest = null;
+    var n = 0;
+    T.rows.forEach(function (r) {
+      if (r[0] !== t) return;
+      var col = byExpiry.get(r[1]);
+      if (!col) { col = new Map(); byExpiry.set(r[1], col); }
+      col.set(r[2], { oi: r[4] === null ? null : r[4] / 100, day: r[5] === null ? null : r[5] / 100, at: r[3] });
+      if (newest === null || r[3] > newest) newest = r[3];
+      n++;
+    });
+    if (!n) return null;
+    return { fresh: T.fresh, t: t, at: newest, n: n, expiries: byExpiry };
+  }
+
   function mergeTide(base, rt) {
     var out = { t: [], ncp: [], npp: [], net: [], nv: [] };
     var cols = Object.keys(out);
@@ -989,6 +1019,21 @@
     return out;
   }
 
+  function waterfall() {
+    var T = S.topics.wf, fr = T.fresh;
+    if (S.refs.wf <= 0 || !T.synced || T.resync || !fr || fr.state === "pending" || (S.mode !== "socket" && S.mode !== "poll")) return null;
+    var rows = T.ring.slice().sort(function (a, b) { return b.ts - a.ts || (String(a.id) < String(b.id) ? -1 : 1); });
+    return { rows: rows, meta: T.meta || {}, fresh: fr, at: T.at, ver: T.ver };
+  }
+
+  function newestFirst(rows) { return rows.sort(function (a, b) { return b.ts - a.ts || (String(a.id) < String(b.id) ? -1 : 1); }); }
+
+  function fallAlerts() {
+    var T = S.topics.wn, fr = T.fresh;
+    if (S.refs.wn <= 0 || !T.synced || T.resync || !fr || fr.state === "pending" || (S.mode !== "socket" && S.mode !== "poll")) return null;
+    return { rows: newestFirst(Array.from(T.rows.values())), meta: T.meta || {}, fresh: fr, at: T.at, ver: T.ver };
+  }
+
   function fresh(k) { return S.topics[k] ? S.topics[k].fresh : null; }
 
   function status() {
@@ -1006,7 +1051,7 @@
 
   var api = {
     connect: connect, on: on, transport: transport, feeds: feeds, strips: strips, quote: quote, gex: gex, market: market,
-    alerts: alerts, news: news, halts: halts, prints: prints, netFlow: netFlow, fresh: fresh, status: status, measure: measure,
+    alerts: alerts, news: news, halts: halts, waterfall: waterfall, fallAlerts: fallAlerts, prints: prints, netFlow: netFlow, gammaStrikes: gammaStrikes, fresh: fresh, status: status, measure: measure,
   };
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { rt: Object.freeze(api) }));
 })();

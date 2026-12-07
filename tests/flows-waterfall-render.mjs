@@ -1,0 +1,336 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { chromium } from "playwright";
+import * as W from "./lib/waterfall-world.mjs";
+import { audit } from "./lib/design2-audit.mjs";
+import { bootUI } from "./lib/ui-boot.mjs";
+import { FALL_RULE, FALL_FUNNEL, flagged } from "../shared/flows-fall.js";
+import { noteFacts, noteOf, notesSent, fillNote } from "../shared/flows-fall-note.js";
+
+let checks = 0;
+const ok = (c, m) => { assert.ok(c, m); checks++; };
+const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const SRC = fs.readFileSync(path.join(W.ROOT, "assets/js/flows-waterfall.js"), "utf8");
+const SERVED = "/assets/js/flows-waterfall.js";
+const PART = (() => {
+  const a = process.argv.find((x) => x.startsWith("--part="));
+  const m = a ? /^--part=(\d+)\/(\d+)$/.exec(a) : null;
+  return m ? { i: Number(m[1]), n: Number(m[2]) } : { i: 1, n: 1 };
+})();
+assert.ok(PART.n >= 1 && PART.i >= 1 && PART.i <= PART.n, "a part is i/n with 1 <= i <= n");
+
+{
+  const box = {};
+  vm.runInNewContext(SRC, { globalThis: box, Math, Number, JSON, Date, Object, Array, String, Set, Map });
+  const T = box.__WaterfallTest;
+  const plain = (x) => JSON.parse(JSON.stringify(x));
+  ok(T, "the page script exposes its pure half where there is no document");
+  eq(T.FLAG_AT, FALL_RULE.flagAt, "the page's flag line is the rule's");
+  eq(T.STRONG_AT, FALL_RULE.strongAt, "the page's strong line is the rule's");
+  eq(plain(T.COMPONENTS.map((c) => [c.key, c.w])), Object.entries(FALL_RULE.weights), "the page's components and weights are the rule's, in the rule's order");
+  eq(plain(T.FUNNEL.map(([k]) => k)), [...FALL_FUNNEL], "the page names every gate of the funnel, in the rule's order");
+  const all = T.partsOf({ c: [100, 50, 60, 40, 20] });
+  ok(Math.abs(all.reduce((s, p) => s + p.points, 0) - (100 * 0.3 + 50 * 0.25 + 60 * 0.15 + 40 * 0.2 + 20 * 0.1)) < 1e-9, "with every component present the segments add to the weighted mean");
+  const missing = T.partsOf({ c: [100, 50, 60, null, 20] });
+  ok(missing[3].points === null && missing[3].weight === null, "a component the print cannot supply is left out, never a zero");
+  ok(Math.abs(missing.reduce((s, p) => s + (p.points || 0), 0) - (100 * 0.3 + 50 * 0.25 + 60 * 0.15 + 20 * 0.1) / 0.8) < 1e-9, "and the other weights are scaled up to the components present");
+  eq(T.clock(Date.UTC(2026, 8, 30, 14, 5, 9)), "17:05:09", "the clock prints TRT, UTC plus three hours, to the second");
+  eq(T.clock(null), "—", "and a missing time is a dash");
+  const f = T.funnelOf({ funnel: { small: 10, pass: 3, fund: 2, bogus: 99 } });
+  eq(f.read, 15, "the funnel's read is the sum of its gates and never counts a key it does not know");
+  ok(T.funnelOf({}) === null, "no funnel is no funnel, never zeros");
+  const UIF = bootUI().F;
+  const ratioText = T.ratioWith(UIF);
+  const lagText = T.lagWith(UIF);
+  eq(ratioText(600, 100), "6.0×", "volume against open interest is a ratio, through the house formatter");
+  eq(ratioText(1234567, 100), "12,346×", "a large ratio is grouped and whole");
+  eq(ratioText(600, 0), "—", "and a ratio over no open interest is a dash");
+  eq(lagText(420), "0.4 s", "lag under ten seconds keeps a decimal");
+  eq(lagText(12500), "13 s", "and above it is whole seconds, half away from zero");
+  eq(T.median([5, 1, 3]), 3, "the median of an odd count");
+  eq(T.median([]), null, "no samples is no median");
+}
+
+const LATE = W.T0 + 420 * 2500 + 1000;
+
+function world() {
+  const s = W.session();
+  const known = W.printOf({ id: "known-1", t: W.NAMES[6], at: LATE, right: "c", strike: 110, spot: 100, oi: 300, size: 3000, price: 1.2, vol: 3600, dte: 9, delta: 0.35, sweep: true, bid: 1.1, ask: 1.2, iv: 0.55 });
+  const out = s.book.add(known);
+  ok(out.row && flagged(out.row) && out.row.c[3] === null, `the known print is flagged with no reach, its name carries no market value (${out.row && out.row.s})`);
+  const headline = s.book.headline({ ts: LATE + 120000, tickers: [W.NAMES[6]], headline: "<b>Bold</b> claim & more" });
+  ok(headline === 1, "a headline for the known name is kept");
+  const rows = [...s.rows, out.row];
+  const meta = s.book.meta();
+  return { rows, meta: { ...meta, notes: notesFor(meta, rows) }, book: s.book };
+}
+
+const MODEL_RAW = "{{ticker}} {{right}} prints drew {{premium}} in {{prints}} prints, bought on the ask side. The prints alone do not show whether the buyer holds the stock.";
+
+function notesFor(meta, rows) {
+  const strong = meta.clusters.filter((c) => c.s >= FALL_RULE.strongAt).slice(0, 3);
+  ok(strong.length === 3, `the synthetic session has strong clusters to note (${strong.length})`);
+  return notesSent(strong.map((c, i) => {
+    const facts = noteFacts(c, rows, { ctx: W.context(), session: W.DAY });
+    const said = i === 0 ? { by: "model", raw: MODEL_RAW, text: fillNote(MODEL_RAW, facts), modelName: "Test model", guard: null } : null;
+    return noteOf(facts, said, LATE + (3 - i) * 60000, null);
+  }));
+}
+
+const withNote = (meta, note) => ({ ...meta, notes: [note, ...(meta.notes || [])].sort((a, b) => b.at - a.at) });
+
+const expectSegments = (c) => {
+  const w = Object.values(FALL_RULE.weights);
+  let sum = 0;
+  c.forEach((v, i) => { if (Number.isFinite(v)) sum += w[i]; });
+  return c.map((v, i) => (Number.isFinite(v) ? (w[i] * v) / sum : 0));
+};
+
+async function read(page) {
+  return page.evaluate(() => {
+    const list = document.getElementById("wfList");
+    const lb = list.getBoundingClientRect();
+    const rows = [...list.querySelectorAll(".wf-r")].map((li) => {
+      const r = li.getBoundingClientRect();
+      return {
+        id: li.dataset.id, isNew: li.classList.contains("is-new"), top: r.top, bottom: r.bottom,
+        t: li.querySelector(".wf-t").textContent, pm: li.querySelector(".wf-pm").textContent, s: li.querySelector(".wf-sv").textContent,
+        lv: li.querySelector(".wf-lv").textContent, side: li.querySelector(".wf-side").textContent,
+        segs: [...li.querySelectorAll(".wf-bar i")].map((i) => parseFloat(i.style.width)),
+      };
+    });
+    const txt = (id) => document.getElementById(id).textContent;
+    return { rows, listBottom: lb.bottom, foot: txt("wfFoot"), read: txt("wfRead"), pass: txt("wfPass"), flag: txt("wfFlag"), strong: txt("wfStrong"), clu: txt("wfClu"), lag: txt("wfLag"), stamp: txt("wfStampT"), empty: document.getElementById("wfEmpty").hidden ? "" : txt("wfEmpty"), held: document.getElementById("wfHeld").hidden ? "" : txt("wfResume") };
+  });
+}
+
+
+async function battery(browser, served = {}) {
+  const bad = [];
+  const want = (c, name) => { if (!c && !bad.includes(name)) bad.push(name); };
+  const w = world();
+  const live = await W.openWaterfall(browser, { rows: w.rows, meta: w.meta, served });
+  const { page, R } = live;
+  const tap = async (sel) => { try { await page.click(sel, { timeout: 2500 }); return true; } catch { return false; } };
+  const fill = async (sel, text) => { try { await page.fill(sel, text, { timeout: 2500 }); return true; } catch { return false; } };
+  await page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  let v = await read(page);
+  const pcOf = Object.fromEntries(w.rows.map((r) => [r.id, r.pc]));
+  const pms = await page.evaluate((m) => Object.fromEntries(Object.entries(m).map(([id, pc]) => [id, window.FlowsUI.F.money(pc / 100)])), pcOf);
+  const flaggedRows = w.rows.filter((r) => r.s >= FALL_RULE.flagAt).sort((a, b) => b.ts - a.ts || (a.id < b.id ? -1 : 1));
+  want(v.rows.length > 0 && v.rows.every((r, i) => r.id === flaggedRows[i].id), "order");
+  want(v.rows.every((r) => r.bottom <= v.listBottom + 0.5), "fit");
+  want(v.foot.includes("Showing " + v.rows.length + " of " + flaggedRows.length), "showing");
+  for (const r of v.rows) {
+    const row = w.rows.find((x) => x.id === r.id);
+    const exp = expectSegments(row.c);
+    want(r.segs.length === 5 && r.segs.every((x, i) => Math.abs(x - exp[i]) < 0.01), "segments");
+    want(r.s === String(row.s) && r.lv === (row.s >= FALL_RULE.strongAt ? "Strong" : "Flag"), "level");
+    want(r.pm === pms[r.id] && /^\$/.test(r.pm), "premium");
+    want(r.side.includes(row.r === "c" ? "Call" : "Put"), "side");
+  }
+  const fun = w.meta.funnel;
+  const read_ = Object.values(fun).reduce((s, n) => s + n, 0);
+  const lv = w.meta.levels;
+  const n = (x) => x.toLocaleString("en-US");
+  want(v.read === n(read_), "strip");
+  want(v.pass === n(fun.pass), "strip");
+  want(v.flag.startsWith(n(lv.flag.n + lv.strong.n) + " · "), "strip");
+  want(v.strong.startsWith(n(lv.strong.n) + " · "), "strip");
+
+  const shown = await page.evaluate(() => [...document.querySelectorAll("#wfNotes .wf-nn")].map((b) => ({ t: b.querySelector(".wf-nnh b").textContent, text: b.querySelector(".wf-nnt").textContent, model: b.classList.contains("is-model"), label: b.getAttribute("aria-label") })));
+  const wnotes = w.meta.notes;
+  want(shown.length >= 1 && shown.every((x, i) => x.text === wnotes[i].text && x.t === wnotes[i].t), "notes");
+  want(shown.length >= 2 && wnotes.some((n) => n.by === "model") && wnotes.some((n) => n.by === "rule"), "notes");
+  want(shown.every((x, i) => x.model === (wnotes[i].by === "model") && /Model wording/.test(x.label) === (wnotes[i].by === "model") && /rule's figures/.test(x.label) === (wnotes[i].by === "rule")), "notes");
+  want(shown.every((x, i) => x.label.includes(wnotes[i].text)), "notes");
+  want(await tap("#wfNotes .wf-nn"), "notes");
+  await page.waitForTimeout(200);
+  const opened = await page.evaluate(() => ({ find: document.getElementById("wfFind").value, note: (document.querySelector("#wfDetail .wf-dnnt") || {}).textContent || "" }));
+  want(opened.find === wnotes[0].t && opened.note === wnotes[0].text, "notes");
+  await fill("#wfFind", "");
+  await tap("#wfRight .ui-seg-i:nth-of-type(1)");
+  await W.settle(page);
+  await tap("#wfTabs .ui-seg-i:nth-of-type(2)");
+  await W.settle(page);
+  const marked = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].filter((b) => b.querySelector(".wf-nm")).length);
+  want(marked >= 1 && marked <= wnotes.length, "notes");
+  await tap("#wfTabs .ui-seg-i:nth-of-type(3)");
+  await W.settle(page);
+  const funnel = await page.evaluate(() => [...document.querySelectorAll("#wfFunnel .wf-fr")].map((r) => [r.querySelector(".wf-fl").textContent, r.querySelectorAll(".n")[0].textContent]));
+  want(funnel.length === FALL_FUNNEL.length, "funnel");
+  want(funnel.reduce((s, [, x]) => s + Number(x.replaceAll(",", "")), 0) === read_, "funnel");
+  want(FALL_FUNNEL.every((k, i) => funnel[i] && Number(funnel[i][1].replaceAll(",", "")) === fun[k]), "funnel");
+  await tap("#wfTabs .ui-seg-i:nth-of-type(1)");
+  await W.settle(page);
+
+  await tap("#wfLevel .ui-seg-i:nth-of-type(2)");
+  await W.settle(page);
+  v = await read(page);
+  want(v.rows.length > 0 && v.rows.every((r) => Number(r.s) >= FALL_RULE.strongAt), "filters");
+  want(v.foot.includes("of " + flaggedRows.filter((r) => r.s >= FALL_RULE.strongAt).length), "filters");
+  await tap("#wfLevel .ui-seg-i:nth-of-type(1)");
+  await W.settle(page);
+  await tap("#wfRight .ui-seg-i:nth-of-type(3)");
+  await W.settle(page);
+  v = await read(page);
+  want(v.rows.length > 0 && v.rows.every((r) => r.side.includes("Put")), "filters");
+  await tap("#wfRight .ui-seg-i:nth-of-type(1)");
+  await W.settle(page);
+  await fill("#wfFind", W.NAMES[6].toLowerCase());
+  await page.waitForTimeout(150);
+  v = await read(page);
+  want(v.rows.length > 0 && v.rows.every((r) => r.t === W.NAMES[6]), "filters");
+  await fill("#wfFind", "");
+  await page.waitForTimeout(150);
+
+  want(await tap(`#wfList .wf-rb[data-id="known-1"]`), "detail");
+  await page.waitForTimeout(150);
+  const comps = await page.evaluate(() => [...document.querySelectorAll("#wfDetail .wf-comp")].map((c) => [c.querySelector(".wf-ch").textContent, c.querySelector(".wf-cw").textContent, c.querySelector(".wf-cv").textContent]));
+  const known = w.rows.find((r) => r.id === "known-1");
+  const ws = Object.values(FALL_RULE.weights).map((x) => Math.round(x * 100));
+  const present = ws.reduce((s, x, i) => s + (Number.isFinite(known.c[i]) ? x : 0), 0);
+  want(comps.length === 5 && comps.every(([, wt, val], i) => (known.c[i] === null ? wt === "out" && val === "—" : wt === Math.round((100 * ws[i]) / present) + "%" && val === String(known.c[i]))), "detail");
+  const notes = await page.evaluate(() => ({ html: document.getElementById("wfDetail").innerHTML, text: document.getElementById("wfDetail").textContent }));
+  want(notes.text.includes("<b>Bold</b> claim & more") && !/<b>Bold<\/b>/.test(notes.html), "text");
+
+  await page.mouse.move(2, 2);
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.waitForTimeout(100);
+  R.now = LATE + 2000;
+  const fresh = W.printOf({ id: "late-1", t: W.NAMES[2], at: LATE + 1600, right: "p", strike: 80, spot: 100, oi: 200, size: 2400, price: 1.5, vol: 3000, dte: 16, delta: -0.4, sweep: true, bid: 1.4, ask: 1.5, iv: 0.5, tags: ["ask_side", "bearish"] });
+  const added = w.book.add(fresh);
+  ok(added.row && flagged(added.row), "the late print is flagged by the rule");
+  const hostile = { ...wnotes[0], ck: added.row.ck, t: added.row.t, r: added.row.r, e: added.row.e, at: LATE + 600000, by: "rule", text: "<b>Bold</b> note on " + added.row.t + ".", model: null };
+  R.send(R.delta([added.row], withNote({ ...w.book.meta(), notes: wnotes }, hostile)));
+  await page.waitForTimeout(500);
+  v = await read(page);
+  want(v.rows[0] && v.rows[0].id === "late-1" && v.rows[0].isNew, "arrival");
+  const said = await page.evaluate(() => ({ status: document.getElementById("wfStatus").textContent, html: document.getElementById("wfNotes").innerHTML, first: (document.querySelector("#wfNotes .wf-nnt") || {}).textContent || "" }));
+  want(said.status.startsWith("Neuron note on " + added.row.t), "announce");
+  want(said.first === hostile.text && !/<b>Bold<\/b>/.test(said.html), "text");
+  want(v.lag === "0.4 s", "lag");
+
+  want(await tap("#wfFreeze"), "freeze");
+  await page.mouse.move(2, 2);
+  R.now = LATE + 5000;
+  const frozen = W.printOf({ id: "late-2", t: W.NAMES[3], at: LATE + 4500, right: "c", strike: 120, spot: 100, oi: 150, size: 2000, price: 0.9, vol: 2600, dte: 9, delta: 0.3, sweep: true, bid: 0.8, ask: 0.9, iv: 0.5 });
+  const held = w.book.add(frozen);
+  R.send(R.delta([held.row], w.book.meta()));
+  await page.waitForTimeout(500);
+  v = await read(page);
+  want(v.rows[0] && v.rows[0].id === "late-1" && /1 new print/.test(v.held), "freeze");
+  want(await tap("#wfResume"), "freeze");
+  await page.waitForTimeout(300);
+  v = await read(page);
+  want(v.rows[0] && v.rows[0].id === "late-2" && !v.held, "freeze");
+  try { await page.focus(`#wfList .wf-rb[data-id="late-2"]`, { timeout: 2500 }); await page.keyboard.press("ArrowDown"); } catch { want(false, "keys"); }
+  const focused = await page.evaluate(() => document.activeElement && document.activeElement.dataset.id);
+  want(focused === "late-1", "keys");
+  want(R.errors.length === 0, "errors");
+  await live.ctx.close();
+
+  const closed = await W.openWaterfall(browser, { rows: [], meta: { ...w.meta, funnel: undefined, levels: undefined, clusters: [] }, state: "closed", served });
+  await closed.page.waitForTimeout(800);
+  v = await read(closed.page);
+  want(/^Market closed/.test(v.stamp) && /market is closed/i.test(v.empty), "closed");
+  await closed.ctx.close();
+
+  const off = await W.openWaterfall(browser, { rail: true, served });
+  await off.page.waitForTimeout(1500);
+  v = await read(off.page);
+  want(/not open to this account/.test(v.empty), "off");
+  await off.ctx.close();
+
+  const linked = await W.openWaterfall(browser, { rows: w.rows, meta: w.meta, served, hash: "#ck=" + encodeURIComponent(known.ck) });
+  await linked.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 }).catch(() => {});
+  await linked.page.waitForTimeout(300);
+  const lk = await linked.page.evaluate(() => {
+    const sel = document.querySelector("#wfList .wf-r.is-sel");
+    return { find: document.getElementById("wfFind").value, sel: sel ? sel.dataset.id : null, names: [...document.querySelectorAll("#wfList .wf-r .wf-t")].map((n) => n.textContent), sides: [...document.querySelectorAll("#wfList .wf-r .wf-side")].map((n) => n.textContent) };
+  });
+  const members = new Set(w.rows.filter((r) => r.ck === known.ck && r.s >= FALL_RULE.flagAt).map((r) => r.id));
+  want(lk.find === known.t && lk.names.length > 0 && lk.names.every((t) => t === known.t) && lk.sides.every((x) => x.includes("Call")) && members.has(lk.sel), "link");
+  await linked.ctx.close();
+  return bad;
+}
+
+const PLANTS = [
+  { id: "oldest-first", why: "order", t: [["    return rows.filter((r) => keep(r, S.filter));", "    return rows.filter((r) => keep(r, S.filter)).reverse();"]] },
+  { id: "flag-line-moved", why: "showing", t: [["  const FLAG_AT = 55;", "  const FLAG_AT = 60;"]] },
+  { id: "strong-line-moved", why: "filters", t: [["  const STRONG_AT = 70;", "  const STRONG_AT = 75;"]] },
+  { id: "weights-not-rescaled", why: "segments", t: [["points: v === null || !(wsum > 0) ? null : (w * v) / wsum };", "points: v === null || !(wsum > 0) ? null : (w * v) / 100 };"]] },
+  { id: "rows-past-the-panel", why: "fit", t: [["const room = Math.max(1, Math.floor((list.clientHeight + 0.5) / rowHeight(list, \"--wf-row\", 40)));", "const room = Math.max(1, Math.ceil(list.clientHeight / rowHeight(list, \"--wf-row\", 40)) + 1);"]] },
+  { id: "freeze-ignored", why: "freeze", t: [["    if (on && !S.held) { S.held = S.data; S.arrived = 0; }", "    if (false) { S.held = S.data; S.arrived = 0; }"]] },
+  { id: "arrivals-unmarked", why: "arrival", t: [["        S.born.set(r.id, at);\n", ""]] },
+  { id: "lag-reversed", why: "lag", t: [["S.lag.push(change.at - r.ts);", "S.lag.push(r.ts - change.at);"]] },
+  { id: "side-filter-ignored", why: "filters", t: [["    if (f.right && row.r !== f.right) return false;\n", ""]] },
+  { id: "funnel-gate-dropped", why: "funnel", t: [["    [\"duplicate\", \"Seen before\"],\n", ""]] },
+  { id: "flagged-without-strong", why: "strip", t: [["{ n: lv.flag.n + lv.strong.n, pc: lv.flag.pc + lv.strong.pc }", "{ n: lv.flag.n, pc: lv.flag.pc }"]] },
+  { id: "headline-as-markup", why: "text", t: [["const note = (t) => { const n = el(\"p\", \"\", t); n.title = t; return n; };", "const note = (t) => { const n = el(\"p\", \"\"); n.innerHTML = t; n.title = t; return n; };"]] },
+  { id: "rail-off-silent", why: "off", t: [["    if (!d && railOff()) return \"The live rail is not open to this account.\";\n", ""]] },
+  { id: "closed-read-as-live", why: "closed", t: [[": fr && fr.state === \"closed\" ? \"closed\"", ": fr && fr.state === \"closed\" ? \"live\""]] },
+  { id: "notes-not-painted", why: "notes", t: [["    if (S.aside === \"notes\") paintNotes(); else if", "    if (false) paintNotes(); else if"]] },
+  { id: "note-left-off-the-card", why: "notes", t: [["    const nn = noteOf(row.ck);\n    if (nn) {", "    const nn = null;\n    if (nn) {"]] },
+  { id: "notes-oldest-first", why: "notes", t: [["    return all.filter((n) => n && typeof n.ck === \"string\"", "    return all.slice().reverse().filter((n) => n && typeof n.ck === \"string\""]] },
+  { id: "note-as-markup", why: "text", t: [["    b.append(h, el(\"span\", \"wf-nnt\", n.text));", "    const tt = el(\"span\", \"wf-nnt\"); tt.innerHTML = n.text; b.append(h, tt);"]] },
+  { id: "new-note-silent", why: "announce", t: [["      if (S.primed) fresh.push(n);", "      if (false) fresh.push(n);"]] },
+  { id: "rule-wording-called-model", why: "notes", t: [["const byText = (n) => (n.by === \"model\" ? \"Model wording\"", "const byText = (n) => (n.by !== \"never\" ? \"Model wording\""]] },
+  { id: "link-ignored", why: "link", t: [["  S.want = hashCluster();\n  window.addEventListener", "  window.addEventListener"]] },
+  { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
+];
+
+const mine = PLANTS.filter((_, k) => k % PART.n === PART.i - 1);
+const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
+try {
+  eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, arrival, announce, lag, freeze, keys, closed, off and link");
+
+  for (const [width, height] of PART.i === 1 ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
+    const w = world();
+    const o = await W.openWaterfall(browser, { viewport: { width, height }, rows: w.rows, meta: w.meta });
+    await o.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 });
+    await o.page.waitForTimeout(400);
+    const views = width < 900 ? ["prints", "session", "detail"] : ["all"];
+    for (const view of views) {
+      if (view !== "all") { await o.page.click(`#wfSeg3 .ui-seg-i:nth-of-type(${["prints", "session", "detail"].indexOf(view) + 1})`); await W.settle(o.page); }
+      const a = await o.page.evaluate(audit, null);
+      eq(a.h1, 1, `one heading at ${width}x${height} ${view}`);
+      ok(a.sh <= a.ih + 1 && a.sw <= a.iw + 1, `no page scroll at ${width}x${height} ${view} (${a.sw}x${a.sh} in ${a.iw}x${a.ih})`);
+      eq(a.clipped, [], `nothing cut at ${width}x${height} ${view}`);
+      eq(a.small, [], `no target under 24 px at ${width}x${height} ${view}`);
+    }
+    eq(o.R.errors, [], `no page error at ${width}x${height}`);
+    await o.ctx.close();
+  }
+
+  if (PART.i === 1) {
+    const w = world();
+    const o = await W.openWaterfall(browser, { rows: w.rows, meta: w.meta, reduced: true });
+    await o.page.waitForTimeout(600);
+    o.R.now = LATE + 2000;
+    const add = w.book.add(W.printOf({ id: "late-r", t: W.NAMES[2], at: LATE + 1600, right: "p", strike: 80, spot: 100, oi: 200, size: 2400, price: 1.5, vol: 3000, dte: 16, delta: -0.4, sweep: true, bid: 1.4, ask: 1.5, tags: ["ask_side", "bearish"] }));
+    o.R.send(o.R.delta([add.row], w.book.meta()));
+    await o.page.waitForTimeout(400);
+    const anim = await o.page.evaluate(() => document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest("#wfList")).length);
+    eq(anim, 0, "under reduced motion an arriving print does not move");
+    ok(await o.page.evaluate(() => document.querySelector('#wfList .wf-r[data-id="late-r"]').classList.contains("is-new")), "and it is still marked as new");
+    await o.ctx.close();
+  }
+
+  for (const p of mine) {
+    let body = SRC;
+    for (const [a, b] of p.t) {
+      assert.equal(body.split(a).length, 2, `planted ${p.id}: its anchor is in the page script exactly once`);
+      body = body.replace(a, b);
+    }
+    const bad = await battery(browser, { [SERVED]: body });
+    ok(bad.includes(p.why), `PLANTED WRONG BUILD ${p.id} is caught by the ${p.why} probe (failed: ${bad.join(", ") || "none"})`);
+  }
+} finally {
+  await browser.close();
+}
+
+console.log(`✓ flows-waterfall-render${PART.n > 1 ? " part " + PART.i + "/" + PART.n : ""}: ${checks} checks — the Waterfall page in Chromium against a synthetic session scored by the real rule and played over a scripted rail: the page's lines, weights and gates equal to the rule's, newest first, rows fitted to the panel with none cut, every score bar's segments equal to its components rescaled over those present, levels, premiums and sides, the strip and the funnel conserved, the Neuron's notes newest first with their wording named, opening their cluster and its card, marked on the cluster rows, a new one announced and printed as text, the level, side and ticker filters, the detail's weights with a missing component left out, a hostile headline printed as text, an arriving print on top and marked, the lag behind the print, Freeze holding the list and counting arrivals, arrow keys, the closed and rail-off states, one screen with nothing cut at four sizes and every phone panel, reduced motion, and ${mine.length} of the ${PLANTS.length} planted wrong builds that each fail`);

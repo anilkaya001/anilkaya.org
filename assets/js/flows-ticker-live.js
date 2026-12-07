@@ -103,7 +103,7 @@
     return out.join("; ") + ".";
   }
 
-  const S = { ctx: null, t: null, live: null, why: null, samples: [], sess: null, dom: null, gx: null, fl: null, tr: null, nf: null, skew: 0, timer: 0, kit: null, lag: null, watch: null };
+  const S = { ctx: null, t: null, live: null, why: null, samples: [], sess: null, dom: null, gx: null, fl: null, tr: null, nf: null, gs: null, gsSig: "", gsAt: 0, gsTimer: 0, skew: 0, timer: 0, kit: null, lag: null, watch: null };
 
   function liveNow() {
     if (!UI.freshness.market().open) return { why: "the regular session is closed" };
@@ -142,6 +142,40 @@
     const p = printsOf(UI.rt.prints(S.t));
     const st = p && p.fresh ? p.fresh.state : null;
     return p && (st === "live" || st === "fresh") ? p : null;
+  }
+
+  const GS_REPAINT_MS = 5000;
+
+  function gsNow() {
+    if (typeof UI.rt.gammaStrikes !== "function") return null;
+    const g = UI.rt.gammaStrikes(S.t);
+    const st = g && g.fresh ? g.fresh.state : null;
+    return g && (st === "live" || st === "fresh") ? g : null;
+  }
+
+  function gsSig(g, expiry) {
+    if (!g || !expiry || !(g.expiries instanceof Map)) return "";
+    const col = g.expiries.get(expiry);
+    if (!col) return expiry + ":none";
+    const parts = [];
+    col.forEach((v, k) => parts.push(k + "=" + v.oi));
+    return expiry + ":" + parts.sort().join(",");
+  }
+
+  function onGs() {
+    S.gs = gsNow();
+    const kit = S.kit;
+    if (!kit || kit.st.dead || document.hidden) return;
+    const sig = gsSig(S.gs, kit.st.expiry);
+    if (sig === S.gsSig) return;
+    const wait = S.gsAt + GS_REPAINT_MS - Date.now();
+    if (wait > 0) {
+      if (!S.gsTimer) S.gsTimer = setTimeout(() => { S.gsTimer = 0; onGs(); }, wait);
+      return;
+    }
+    S.gsSig = sig;
+    S.gsAt = Date.now();
+    kit.paintChart();
   }
 
   function nfNow() {
@@ -348,7 +382,7 @@
     if (!mount || typeof mount.attach !== "function") return null;
     if (S.kit && S.kit.mount === mount) return S.kit;
     const kit = { mount, on: false };
-    Object.assign(kit, mount.attach({ input: () => input(kit), drawn: () => drawn(kit), cards: () => footOnly(kit), said: () => said(kit), update: (next) => update(kit, next) }));
+    Object.assign(kit, mount.attach({ input: () => input(kit), gamma: () => S.gs, drawn: () => drawn(kit), cards: () => footOnly(kit), said: () => said(kit), update: (next) => update(kit, next) }));
     S.kit = kit;
     footOnly(kit);
     return kit;
@@ -408,13 +442,15 @@
     UI.rt.on("fl", onFl);
     UI.rt.on("tr", onTr);
     UI.rt.on("nf", onNf);
+    UI.rt.on("gs", onGs);
     S.gx = gxNow();
     S.fl = flNow();
     S.tr = trNow();
     S.nf = nfNow();
+    S.gs = gsNow();
     syncPx();
   }
 
-  const live = Object.freeze({ start, model: Object.freeze({ geom, pathOf, sentence, flagged, flowFoot, printsSaid, liveFlow, netFlowSaid }), state: () => ({ live: S.live, why: S.why, samples: S.samples.length, lag: S.lag, gx: S.gx, fl: S.fl, tr: S.tr, nf: S.nf, on: !!(S.kit && S.kit.on) }) });
+  const live = Object.freeze({ start, model: Object.freeze({ geom, pathOf, sentence, flagged, flowFoot, printsSaid, liveFlow, netFlowSaid, gsSig }), state: () => ({ live: S.live, why: S.why, samples: S.samples.length, lag: S.lag, gx: S.gx, fl: S.fl, tr: S.tr, nf: S.nf, gs: S.gs ? { at: S.gs.at, n: S.gs.n } : null, gsAt: S.gsAt, on: !!(S.kit && S.kit.on) }) });
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { tickerLive: live }));
 })();

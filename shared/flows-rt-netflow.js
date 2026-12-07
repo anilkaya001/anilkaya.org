@@ -2,7 +2,7 @@ import { centsOf } from "./flows-sides.js";
 import { easternDay } from "./flows-freshness.js";
 
 export const NETFLOW_LIMITS = Object.freeze({
-  namesMax: 3,
+  namesMax: 140,
   staleMs: 120000,
   pendingMax: 400,
 });

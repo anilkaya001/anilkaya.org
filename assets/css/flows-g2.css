@@ -120,7 +120,7 @@
     .bd-flag { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .bd-meter { corner-shape: superellipse(1.6); border-radius: 2.6px; }
     .bd-meter > i { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .bd-px.is-live::before { corner-shape: round; border-radius: 50%; }
+    .bd-px.is-live::before, .bd-n.is-live::before { corner-shape: round; border-radius: 50%; }
     .bd-clear { corner-shape: superellipse(1.6); border-radius: 10.4px; }
     @container bd (max-width: 519.98px) {
       .bd-sg { corner-shape: superellipse(1.6); border-radius: 10.4px; }
@@ -512,6 +512,26 @@
     .dk-tabs button { corner-shape: superellipse(1.6); border-radius: 11.7px; }
     .fv2-destination { corner-shape: superellipse(1.6); border-radius: 15.6px; }
     .fv2-destination-links a { corner-shape: superellipse(1.6); border-radius: 7.8px; }
+    .wf-dot { corner-shape: round; border-radius: 50%; }
+    .wf-chip { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
+    .wf-btn { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
+    .wf-ibtn { corner-shape: superellipse(1.6); border-radius: 13px; }
+    .wf-k { corner-shape: superellipse(1.6); border-radius: 18.2px; }
+    .wf-find input { corner-shape: superellipse(1.6); border-radius: 13px; }
+    .wf-held-b { corner-shape: superellipse(1.6); border-radius: 13px; }
+    .wf-rb { corner-shape: superellipse(1.6); border-radius: 13px; }
+    .wf-sw { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
+    .wf-bar { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
+    .wf-lv { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
+    .wf-more { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
+    .wf-nn { corner-shape: superellipse(1.6); border-radius: 18.2px; }
+    .wf-dnn { corner-shape: superellipse(1.6); border-radius: 18.2px; }
+    .wf-cr { corner-shape: superellipse(1.6); border-radius: 13px; }
+    .wf-fm { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
+    .wf-cm { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
+    .wf-go { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
+    .wf-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
+    .wf-dlg .link { corner-shape: superellipse(1.6); border-radius: 7.8px; }
     .f2-pane { corner-shape: superellipse(1.6); border-radius: 28.6px; }
     .f2-tabs { corner-shape: superellipse(1.6); border-radius: 10.4px; }
     .f2-tabs button { corner-shape: superellipse(1.6); border-radius: 7.8px; }
@@ -894,7 +914,7 @@
     .bd-flag { border-radius: 10.0987px / 7.7683px; --g2-k: initial; --g2-f: initial; }
     .bd-meter { border-radius: 1.3957px; --g2-k: initial; --g2-f: initial; }
     .bd-meter > i { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
-    .bd-px.is-live::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .bd-px.is-live::before, .bd-n.is-live::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .bd-clear { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     @container bd (max-width: 519.98px) {
       .bd-sg { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
@@ -1403,6 +1423,39 @@
     .fv2-destination { border-radius: 10.8865px; --g2-k: initial; --g2-f: initial; }
     .fv2-destination-links a { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
     .fv2-destination-links a:focus-visible { --g2-o: -2px; }
+    .wf button:focus-visible, .wf input:focus-visible, .wf a:focus-visible, .wf-dlg button:focus-visible { --g2-o: 2px; }
+    .wf-dot { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .wf-chip { border-radius: 14.587px / 11.2208px; --g2-k: initial; --g2-f: initial; }
+    .wf-btn { border-radius: 19.0754px / 14.6734px; --g2-k: initial; --g2-f: initial; }
+    @media (pointer: coarse) {
+      .wf-btn { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
+    }
+    .wf-ibtn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    .wf-k { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
+    .wf-find input { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    .wf-held-b { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    .wf-rb { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    .wf-sw { border-radius: 10.0987px / 7.7683px; --g2-k: initial; --g2-f: initial; }
+    .wf-bar { border-radius: 3.3662px / 2.5894px; --g2-k: initial; --g2-f: initial; }
+    .wf-lv { border-radius: 12.3429px / 9.4945px; --g2-k: initial; --g2-f: initial; }
+    .wf-more { border-radius: 16.8312px / 12.9471px; --g2-k: initial; --g2-f: initial; }
+    @media (pointer: coarse) {
+      .wf-more { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
+    }
+    .wf-nn { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
+    .wf-dnn { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
+    .wf-cr { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    .wf-fm { border-radius: 2.8052px / 2.1578px; --g2-k: initial; --g2-f: initial; }
+    .wf-cm { border-radius: 2.8052px / 2.1578px; --g2-k: initial; --g2-f: initial; }
+    .wf-go { border-radius: 16.8312px / 12.9471px; --g2-k: initial; --g2-f: initial; }
+    @media (pointer: coarse) {
+      .wf-go { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
+    }
+    .wf-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
+    .wf-dlg .link { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
+    @media (pointer: coarse) {
+      .wf-btn, .wf-more, .wf-go { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
+    }
     .f2 button:focus-visible, .f2 a:focus-visible { --g2-o: 2px; }
     .f2-pane { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
     .f2-tabs { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
@@ -1837,6 +1890,11 @@
       &.flows-body[data-flows-page="desk"] .tl-find button { --g2-k: initial !important; --g2-f: initial !important; }
       &.flows-body[data-flows-page="desk"] .dk-all { --g2-k: initial !important; --g2-f: initial !important; }
     }
+    .wf-dot[data-state="live"] { --g2-k: initial !important; --g2-f: initial !important; }
+    .wf-dlg { --g2-k: initial !important; --g2-f: initial !important; }
+    @media (max-width: 899px) {
+      .wf-kl { clip-path: inset(50%) !important; }
+    }
     .f2-tabs button[aria-pressed="true"] { --g2-k: initial !important; --g2-f: initial !important; }
     .f2-views button[aria-selected="true"] { --g2-k: initial !important; --g2-f: initial !important; }
     .ak-ask-go { --g2-k: initial !important; --g2-f: initial !important; }
@@ -1890,7 +1948,7 @@
     .ft-gchart { --g2-k: initial !important; --g2-f: initial !important; }
   }
   @scope (.flows-body[data-design="2"]) to (svg > *) {
-    .ak-a, .ak-ask-row, .ak-asked, .ak-compose.ui-card .ak-ask-row, .ak-dock-panel, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile-b, .ak-tile:has(> .ak-tile-tags), .ak-typing, .bd-dlg, .bd-map-plot, .btn, .dk-bp-f, .dk-sc-dialog, .dr-sheet, .ds-mod, .er-chip, .er-sheet, .f2-pane, .fb-dlg, .fd-body:empty, .fd-dlg, .fe-col:not(.fe-labels), .fl-dlg, .fl-tile, .flows-auth__card, :where(:scope).flows-body .flows-auth__card, :where(:scope).flows-body .flows-form input, :where(:scope).flows-body .flows-submit, :where(:scope).flows-body.has-rail > .fx-side, .ft-gchart, .ft-rail, .ft-sheet, .ft-strip, .ftg-card, .fv2-destination, .fx-bar .ui-fresh, .fx-doc > section, .fx-doc-term, .fx-doc:not(:has(> section, > .fx-doc-list)), .hm-kpi, .hm-stage .hm-hero-chips .ui-gchip, .hm-stage[data-bento] > .hm-hero, .mc-hero, .pos-hero, .st-tiles, .ui-card, .ui-pop, :is(.bd-hero, .fd-chips) .ui-chips, dialog, :where(:scope):is(.flows-body[data-design="2"]).has-rail > .fx-side, :where(:scope):is(.flows-body[data-design="2"])[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, :where(:scope).flows-body[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, .flows-signout, .fm-btn, .fm-dlg, .fn-slot, .fn-stage, .ft-claim, .ft-glance[data-glance="on"] .ft-chips .ui-gchip, .ft-idea, .ft-ml-row, .fx-index a, .fx-out button, .hm-ask, .hm-cell, .hm-mlead, .hm-news-open, .hm-sheet, .hm-sheet-x, .hm-stage .hm-hero-in::after, .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-open, .hm-stage > .hm-mod, .hm-stage > .hm-verdict, .lv-b, .mc-cell, .mc-dlg, .mc-tile, .mk-fl-stage, .mk-gt, .mk-hero, .mk-pop, .mk-rv-stage, .mk-tm, .mv-dlg, .mv-note, .mv-panel, .nm-dlg, .nn-calc, .orc-band-c, .orc-card, .orc-home-i, .orc-pill, .orc-restore, .orc-sheet, .orc-toast, .pl-dlg, .pl-note, .pl-panel, .pos-cp, .pos-dlg, .pos-kpi, .rt-dlg, .rt-panel, .sf-checks, .sf-dlg, .sf-note, .st-dlg, .st-tile, .tl .dk-suggest, .tl .tl-tile, .tl-find, .tl-stripw::before, .ui-chips, .ui-defer, .ui-fresh, .ui-logo, .ui-pal, .ui-silent, .ui-tile, .vm .vm-tog { clip-path: var(--g2-k); }
+    .ak-a, .ak-ask-row, .ak-asked, .ak-compose.ui-card .ak-ask-row, .ak-dock-panel, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile-b, .ak-tile:has(> .ak-tile-tags), .ak-typing, .bd-dlg, .bd-map-plot, .btn, .dk-bp-f, .dk-sc-dialog, .dr-sheet, .ds-mod, .er-chip, .er-sheet, .f2-pane, .fb-dlg, .fd-body:empty, .fd-dlg, .fe-col:not(.fe-labels), .fl-dlg, .fl-tile, .flows-auth__card, :where(:scope).flows-body .flows-auth__card, :where(:scope).flows-body .flows-form input, :where(:scope).flows-body .flows-submit, :where(:scope).flows-body.has-rail > .fx-side, .ft-gchart, .ft-rail, .ft-sheet, .ft-strip, .ftg-card, .fv2-destination, .fx-bar .ui-fresh, .fx-doc > section, .fx-doc-term, .fx-doc:not(:has(> section, > .fx-doc-list)), .hm-kpi, .hm-stage .hm-hero-chips .ui-gchip, .hm-stage[data-bento] > .hm-hero, .mc-hero, .pos-hero, .st-tiles, .ui-card, .ui-pop, :is(.bd-hero, .fd-chips) .ui-chips, dialog, :where(:scope):is(.flows-body[data-design="2"]).has-rail > .fx-side, :where(:scope):is(.flows-body[data-design="2"])[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, :where(:scope).flows-body[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, .flows-signout, .fm-btn, .fm-dlg, .fn-slot, .fn-stage, .ft-claim, .ft-glance[data-glance="on"] .ft-chips .ui-gchip, .ft-idea, .ft-ml-row, .fx-index a, .fx-out button, .hm-ask, .hm-cell, .hm-mlead, .hm-news-open, .hm-sheet, .hm-sheet-x, .hm-stage .hm-hero-in::after, .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-open, .hm-stage > .hm-mod, .hm-stage > .hm-verdict, .lv-b, .mc-cell, .mc-dlg, .mc-tile, .mk-fl-stage, .mk-gt, .mk-hero, .mk-pop, .mk-rv-stage, .mk-tm, .mv-dlg, .mv-note, .mv-panel, .nm-dlg, .nn-calc, .orc-band-c, .orc-card, .orc-home-i, .orc-pill, .orc-restore, .orc-sheet, .orc-toast, .pl-dlg, .pl-note, .pl-panel, .pos-cp, .pos-dlg, .pos-kpi, .rt-dlg, .rt-panel, .sf-checks, .sf-dlg, .sf-note, .st-dlg, .st-tile, .tl .dk-suggest, .tl .tl-tile, .tl-find, .tl-stripw::before, .ui-chips, .ui-defer, .ui-fresh, .ui-logo, .ui-pal, .ui-silent, .ui-tile, .vm .vm-tog, .wf-btn, .wf-dlg, .wf-dnn, .wf-go, .wf-k, .wf-more, .wf-nn { clip-path: var(--g2-k); }
     :focus-visible { outline-offset: var(--g2-f, var(--g2-o)) !important; }
   }
 }

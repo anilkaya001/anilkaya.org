@@ -178,7 +178,7 @@ function bookBattery(P) {
   deep(SOCK.wantChannels({ topics: new Set(["tr"]), trades: ["SYX101", "bad name", "SYX202", "SYX303", "SYX404"] }).map((w) => w.channel), ["option_trades:SYX101", "option_trades:SYX202"], "the first three names asked for, valid ones only");
   deep(SOCK.wantChannels({ topics: new Set(["px"]), focus: ["SYX101"], trades: ["SYX101"] }).map((w) => w.channel), ["price:SYX101"], "no print channel unless prints are demanded");
   deep(SOCK.channelTopic("option_trades:BRK.B"), { k: "tr", name: "BRK.B" }, "a print channel is tr");
-  eq(SOCK.channelTopic("option_trades"), null, "the firehose of every print is nobody's");
+  deep(SOCK.channelTopic("option_trades"), { k: "wf", name: null }, "the firehose of every print is the Waterfall's, for no one name");
   ok(SOCK.SOCKET_LIMITS.joinMax >= 3 + SOCK.SOCKET_LIMITS.pxMax + SOCK.SOCKET_LIMITS.gxMax + SOCK.SOCKET_LIMITS.trMax, "room on one connection for every channel the hub can want");
   deep([REAL.notionalAgrees(2000, 10, 2, 100), REAL.notionalAgrees(200, 10, 2, 100), REAL.notionalAgrees(1, 1, 0.01, 100), REAL.notionalAgrees(null, 1, 1, 100)], [true, false, true, false], "a premium agrees with size times price times the multiplier, to the cent");
 }

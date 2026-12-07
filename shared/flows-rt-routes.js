@@ -2,6 +2,7 @@ import { readMembers, memberOf } from "./flows-auth.js";
 import { fixtureHost, isFixtureTicker } from "./flows-fixture-names.js";
 import { RT_OBJECT_NAME, RT_TOPIC_KEYS, RT_DEFAULT_TOPICS, RT_LIMITS, TICKER_RE, rtSwitches, rtIsOwner, rtAdmits } from "./flows-rt.js";
 import { eventRiskHalts, eventRiskOpen } from "./flows-er-switch.js";
+import { FALL_KEEP, fallKeepDue, fallOpen } from "./flows-fall.js";
 
 export const RT_PATHS = Object.freeze(["/api/rt/ws", "/api/rt/snap", "/api/rt/status"]);
 
@@ -24,6 +25,30 @@ export function gateTopics(topics, admitted) {
   return { ok: true, topics: topics.filter((k) => k !== "ht"), dropped: "ht" };
 }
 
+const FALL_GATED = Object.freeze(["wf", "wn"]);
+
+export function gateFall(asked, admitted) {
+  if (!asked || !asked.ok || admitted || !asked.topics.some((k) => FALL_GATED.includes(k))) return asked;
+  const topics = asked.topics.filter((k) => !FALL_GATED.includes(k));
+  if (!topics.length) return { ok: false };
+  const gone = FALL_GATED.filter((k) => asked.topics.includes(k)).join(",");
+  return { ok: true, topics, dropped: asked.dropped ? asked.dropped + "," + gone : gone };
+}
+
+export async function keepFall(env, at) {
+  if (!fallKeepDue(env, at)) return { kept: false, why: "not-due" };
+  const sw = rtSwitches(env);
+  const ns = env && env.PULSE;
+  if (sw.mode !== "on" || !ns || typeof ns.idFromName !== "function" || typeof ns.get !== "function") return { kept: false, why: "rail-off" };
+  const stub = ns.get(ns.idFromName(RT_OBJECT_NAME), sw.hint ? { locationHint: sw.hint } : undefined);
+  const target = new URL("https://pulse.internal/keep");
+  target.searchParams.set("k", FALL_KEEP.topics.join(","));
+  target.searchParams.set("ms", String(FALL_KEEP.ms));
+  const res = await stub.fetch(new Request(target, { method: "POST" }));
+  const body = await res.json().catch(() => null);
+  return { kept: !!(body && body.kept === true), why: res.ok ? "kept" : "refused" };
+}
+
 export async function serveRt(request, env, url, { json, HttpError, getSession, requireSameOrigin }) {
   const sw = rtSwitches(env);
   if (sw.mode !== "on") throw new HttpError(404, "rt_off", "The real-time rail is off");
@@ -43,7 +68,8 @@ export async function serveRt(request, env, url, { json, HttpError, getSession, 
   }
   const parsed = rtTopics(url.searchParams.get("k"));
   if (!parsed.ok) throw new HttpError(400, "invalid_topic", "Unknown topic");
-  const asked = path === "/api/rt/status" ? { ...parsed, dropped: null } : gateTopics(parsed.topics, haltsAdmitted(env, rtIsOwner(sw, session.username)));
+  const owner = rtIsOwner(sw, session.username);
+  const asked = path === "/api/rt/status" ? { ...parsed, dropped: null } : gateFall(gateTopics(parsed.topics, haltsAdmitted(env, owner)), fallOpen(env, owner));
   if (!asked.ok) throw new HttpError(400, "invalid_topic", "Unknown topic");
   const stub = ns.get(ns.idFromName(RT_OBJECT_NAME), sw.hint ? { locationHint: sw.hint } : undefined);
   const target = new URL("https://pulse.internal" + path.slice("/api/rt".length));
@@ -75,7 +101,6 @@ export async function serveRt(request, env, url, { json, HttpError, getSession, 
       }
       res = await stub.fetch(new Request(target, { method: "GET" }));
       if (path === "/api/rt/snap" && res.ok) {
-        const owner = rtIsOwner(sw, session.username);
         res = new Response(res.body, res);
         res.headers.set("X-RT-Poll-Ms", String(owner ? RT_LIMITS.pollOwnerMs : RT_LIMITS.pollMemberMs));
         res.headers.set("X-RT-Poll-Cap-Ms", String(owner ? 0 : RT_LIMITS.pollMemberCapMs));

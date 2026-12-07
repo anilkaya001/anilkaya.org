@@ -35,7 +35,7 @@
 .nn-orb > i:nth-child(3) { left: 6%; bottom: -22%; background: radial-gradient(closest-side, var(--nn-light), transparent); }
 .nn-orb::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 50%; background: radial-gradient(circle, var(--nn-core) 0 26%, transparent 62%); opacity: 0.7; }
 .nn-orb::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 50%; background: radial-gradient(24% 13% at 30% 17%, var(--nn-spec), transparent), radial-gradient(60% 46% at 34% 20%, var(--nn-cap), transparent 70%); opacity: 0.85; }
-.nn-orb > .ui-g { position: relative; z-index: 3; inline-size: calc(var(--s) * 0.7); block-size: calc(var(--s) * 0.7); color: var(--nn-light); stroke-width: 1.9; filter: drop-shadow(0 0 calc(var(--s) * 0.05) var(--nn-glow)); }
+.nn-orb > .ui-g { position: relative; z-index: 3; inline-size: 70%; block-size: auto; aspect-ratio: 1; color: var(--nn-light); stroke-width: 1.9; filter: drop-shadow(0 0 calc(var(--s) * 0.05) var(--nn-glow)); }
 .nn-orb > canvas { position: absolute; inset: 0; z-index: 1; inline-size: 100%; block-size: 100%; border-radius: 50%; pointer-events: none; }
 .nn-orb.has-gl > i, .nn-orb.has-gl::before, .nn-orb.has-gl::after { display: none; }
 .nn-orb.has-gl > .ui-g { opacity: 0; }

@@ -43,10 +43,11 @@ const cpuMs = () => { const u = process.threadCpuUsage(); return (u.user + u.sys
 const rtFlat = (o) => JSON.stringify(Object.keys(o).sort());
 
 {
-  deep(RT.RT_TOPIC_KEYS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf"], "five polled data topics, the halts channel, the prints channel and a name's net flow");
+  deep(RT.RT_TOPIC_KEYS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf", "wn"], "five polled data topics, the halts channel, the prints channel, a name's net flow, its gamma by strike, the waterfall and its strong clusters");
   deep(RT.RT_DEFAULT_TOPICS, ["px", "fl", "gx", "mk", "nw"], "the five polled topics are what a caller that names none is given: the halts channel is asked for by name only");
-  deep(RT.RT_SOCKET_ONLY, ["ht", "tr", "nf"], "the halts, prints and net flow channels are the three topics the socket alone carries");
-  deep(RT.RT_KINDS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "ctl"], "eight data topics and the control channel");
+  deep(RT.RT_SOCKET_ONLY, ["ht", "tr", "nf", "gs", "wf", "wn"], "the halts, prints, net flow, strike gamma and waterfall channels and the waterfall's strong clusters are the six topics the socket alone carries");
+  deep(RT.RT_DERIVED, { wn: "wf" }, "the strong clusters are derived by the hub from the waterfall and read no channel of their own");
+  deep(RT.RT_KINDS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf", "wn", "ctl"], "eleven data topics and the control channel");
   deep(RT.RT_CTL, ["hello", "hb", "resync", "degraded", "closed", "bye"], "six control frames");
   deep(RT.RT_ENVELOPE_KEYS, ["v", "k", "ep", "sq", "at", "snap", "fresh", "meta", "rows"], "the envelope keys, in order");
   for (const [name, v] of Object.entries({ RT_TOPICS: RT.RT_TOPICS, RT_LIMITS: RT.RT_LIMITS, RT_CLOSE: RT.RT_CLOSE, RT_ROW_FIELDS: RT.RT_ROW_FIELDS })) {
@@ -1029,7 +1030,7 @@ const seqOk = (ws) => {
   deep(TOPICS.map((k) => [st.topics[k].window.klass, st.topics[k].window.liveMs, st.topics[k].window.staleMs]),
     TOPICS.map((k) => [RT.RT_TOPICS[k].klass, (FRESH_CLASSES[RT.RT_TOPICS[k].klass].liveS + RT.RT_TOPICS[k].barS) * 1000, (FRESH_CLASSES[RT.RT_TOPICS[k].klass].staleS + RT.RT_TOPICS[k].barS) * 1000]),
     "status: each topic carries its own live and stale windows, the class's line plus the vendor's bar (prices and alerts 15 s and 60 s, gamma 90 s and 180 s, market tide 330 s and 420 s, news 75 s and 300 s)");
-  deep(RT.RT_TOPIC_KEYS.map((k) => st.topics[k].demanded), [true, false, false, false, false, false, false, false], "status: and says which are demanded");
+  deep(RT.RT_TOPIC_KEYS.map((k) => st.topics[k].demanded), [true, false, false, false, false, false, false, false, false, false, false], "status: and says which are demanded");
   deep(Array.from(r.hub.plan.topics), ["px"], "demand: the plan's topics are the union of what sockets ask");
   r.hub.lastBroadcastAt = 0;
   r.hub.beat(r.state.t, false);
@@ -1742,7 +1743,7 @@ const seqOk = (ws) => {
   hub.admit(ws, { u: "anilkaya", exp: Date.now() + 3600e3, f: "NVDA" });
   await hub.tick();
   eq(pushed.started, 1, "seam: a push upstream is started once with the plan");
-  deep(Object.keys(pushed.plan).sort(), ["base", "flows", "focus", "gex", "names", "phase", "ready", "session", "stage", "topics", "trades"], "seam: the plan is the contract's");
+  deep(Object.keys(pushed.plan).sort(), ["base", "fallContext", "flows", "focus", "gex", "names", "phase", "prices", "ready", "session", "stage", "strikes", "topics", "trades"], "seam: the plan is the contract's");
   ok(pushed.plan.ready() && pushed.plan.session() === DAY && pushed.plan.names().length >= 25, "seam: the plan answers without any REST state");
   deep([Array.from(pushed.plan.topics), pushed.plan.gex().names], [TOPICS.slice(), ["NVDA"]], "seam: the plan's topics are the demanded ones and gx names only the focus ticker");
   const names = pushed.plan.names();
@@ -2324,7 +2325,7 @@ const seqOk = (ws) => {
     }
     const toml = read("wrangler.toml");
     const socketTopics = Object.entries(RT.RT_UPSTREAM).filter(([, v]) => v.channels.length > 0).map(([k]) => k);
-    ok(socketTopics.length === RT.RT_TOPIC_KEYS.length && RT.RT_TOPIC_KEYS.length === 8, "redaction: every topic, the halts, prints and net flow channels included, names feed socket channels, so the credential rules apply to the object that will open them");
+    ok(socketTopics.length === RT.RT_TOPIC_KEYS.length && RT.RT_TOPIC_KEYS.length === 11, "redaction: every topic, the halts, prints, net flow, strike gamma and waterfall channels and the waterfall's strong clusters included, names feed socket channels, so the credential rules apply to the object that will open them");
     ok(/\[observability\.traces\]\nenabled = false\n/.test(toml), "redaction: and traces are switched off in wrangler.toml, where a span would record the socket URL's query");
   }
 }
@@ -2404,7 +2405,8 @@ const seqOk = (ws) => {
     ok(!/UW_ONDEMAND/.test(src), `${f}: the on-demand rate limit is never consumed`);
     ok(!/console\.(log|warn|info|debug)/.test(src), `${f}: no chatter; only structured errors`);
   }
-  eq(expect(moduleSource("worker.js"), /export \{ Pulse \} from "\.\/shared\/flows-rt-hub\.js"/, { min: 1, max: 1 }), 1, "worker.js, the entry, exports the Pulse class");
+  eq(expect(moduleSource("worker.js"), /import \{ Pulse as RtPulse \} from "\.\/shared\/flows-rt-hub\.js";/, { min: 1, max: 1 }), 1, "worker.js, the entry, takes the rail's Pulse class");
+  eq(expect(moduleSource("worker.js"), /export class Pulse extends RtPulse \{\n  noteFall\(facts\) \{\n    return fallNoteFor\(this\.env, facts\);\n  \}\n\}/, { min: 1, max: 1 }), 1, "and exports it as Pulse, adding only the Waterfall note's capped model call");
   ok(expect(workerSource(), /path\.startsWith\("\/api\/rt\/"\)/, { min: 1 }) >= 1, "the Worker routes /api/rt/ inside route(), so the finalizer sees every response");
   const toml = read("wrangler.toml");
   ok(/\[\[durable_objects\.bindings\]\]\nname = "PULSE"\nclass_name = "Pulse"/.test(toml), "wrangler.toml binds PULSE to Pulse");
@@ -2543,14 +2545,17 @@ const SKEY = "sock-key-9f8e7d6c5b4a3921";
   deep(["", null, undefined, 7].map((k) => SOCK.socketUrl("https://x.test", k)), [null, null, null, null], "socket: no key, no URL");
   deep(["ftp://x.test", "not a url", null, 5].map((b) => SOCK.socketUrl(b, "k")), [null, null, null, null], "socket: and no URL for a base that is not http or https");
 
-  const names = ["NVDA", "AAPL", "TSLA", "SPY", "QQQ", "AMD", "MSFT", "META", "AMZN", "GOOG", "NFLX"];
+  const names = Array.from({ length: 170 }, (_, i) => "SYA" + String(100 + i));
   const want = SOCK.wantChannels({ topics: new Set(TOPICS), focus: names, gex: names });
   const chans = want.map((w) => w.channel);
-  eq(chans.length, 2 + SOCK.SOCKET_LIMITS.pxMax + SOCK.SOCKET_LIMITS.gxMax, "socket: two global channels, eight price channels and three gex channels at most");
-  deep(chans.filter((c) => c.startsWith("price:")), names.slice(0, 8).map((t) => "price:" + t), "socket: price:<T> for the first eight focus names, in order");
+  eq(SOCK.SOCKET_LIMITS.pxMax, 140, "socket: a hundred and forty price channels at most, the board roster after the members' own names");
+  ok(SOCK.SOCKET_LIMITS.joinMax <= 320, "socket: never more joins on one connection than the 320 the probe of 2026-12-07 saw acknowledged (run 47870634720, a price and a net flow channel for each of 160 tickers)");
+  ok(SOCK.SOCKET_LIMITS.pendingMax.px >= SOCK.SOCKET_LIMITS.pxMax, "socket: one queued tick for every price name fits between two flushes");
+  eq(chans.length, 2 + SOCK.SOCKET_LIMITS.pxMax + SOCK.SOCKET_LIMITS.gxMax, "socket: two global channels, a hundred and forty price channels and three gex channels at most");
+  deep(chans.filter((c) => c.startsWith("price:")), names.slice(0, 140).map((t) => "price:" + t), "socket: price:<T> for the first hundred and forty names, in order");
   deep(chans.filter((c) => c.startsWith("gex:")), names.slice(0, 3).map((t) => "gex:" + t), "socket: gex:<T> for the first three");
   ok(chans.includes("flow-alerts") && chans.includes("news"), "socket: flow-alerts and news");
-  ok(chans.every((c) => /^(flow-alerts|news|price:[A-Z.]+|gex:[A-Z.]+)$/.test(c)), "socket: never a global firehose: no bare price, gex, stock_screener, market_tide or net_flow");
+  ok(chans.every((c) => /^(flow-alerts|news|price:[A-Z][A-Z0-9.]*|gex:[A-Z][A-Z0-9.]*)$/.test(c)), "socket: never a global firehose: no bare price, gex, stock_screener, market_tide or net_flow");
   {
     const JOINABLE = /^(price:[A-Z][A-Z0-9.]{0,9}|gex:[A-Z][A-Z0-9.]{0,9}|flow-alerts|news)$/;
     let seed = 20261011;
@@ -2572,12 +2577,17 @@ const SKEY = "sock-key-9f8e7d6c5b4a3921";
   deep(SOCK.wantChannels({ topics: new Set(["px"]), focus: ["NVDA", "bad ticker", "x"], gex: ["NVDA"] }).map((w) => w.channel), ["price:NVDA"], "socket: only the topics demanded, only valid tickers");
   deep(SOCK.wantChannels({ topics: new Set(), focus: names, gex: names }), [], "socket: nothing demanded, nothing joined");
   for (const k of ["px", "gx", "fl", "nw"]) ok(RT.RT_UPSTREAM[k].channels.includes(SOCK.SOCKET_CHANNELS[k].template), `socket: ${k} joins a channel the topic table already lists (${SOCK.SOCKET_CHANNELS[k].template})`);
-  for (const k of ["ht", "tr", "nf"]) ok(RT.RT_UPSTREAM[k].channels.includes(SOCK.SOCKET_CHANNELS[k].template), `socket: ${k} joins a channel the topic table already lists (${SOCK.SOCKET_CHANNELS[k].template})`);
-  deep(SOCK.SOCKET_TOPICS, ["px", "fl", "gx", "nw", "ht", "tr", "nf"], "socket: seven topics ride the socket; mk stays on REST and the halts, prints and net flow channels ride nothing else");
+  for (const k of ["ht", "tr", "nf", "gs", "wf"]) ok(RT.RT_UPSTREAM[k].channels.includes(SOCK.SOCKET_CHANNELS[k].template), `socket: ${k} joins a channel the topic table already lists (${SOCK.SOCKET_CHANNELS[k].template})`);
+  deep(SOCK.SOCKET_TOPICS, ["px", "fl", "gx", "nw", "ht", "tr", "nf", "gs", "wf"], "socket: nine topics ride the socket; mk stays on REST and the halts, prints, net flow, strike gamma and waterfall channels ride nothing else");
+  deep(SOCK.wantChannels({ topics: new Set(["wf"]), focus: names, gex: names }).map((w) => w.channel), ["option_trades"], "socket: the waterfall joins the all-names prints channel, once, and nothing else");
+  deep(SOCK.channelTopic("option_trades"), { k: "wf", name: null }, "socket: the all-names prints channel is the waterfall's");
+  deep(Object.keys(SOCK.SOCKET_CHANNELS).filter((k) => SOCK.SOCKET_CHANNELS[k].scope === "global").map((k) => SOCK.SOCKET_CHANNELS[k].channel()), ["flow-alerts", "news", "trading_halts", "option_trades"], "socket: the only global channels are flow alerts, news, halts and the waterfall's prints: no price, gex, screener, tide or net-flow firehose");
   deep(SOCK.channelTopic("price:NVDA"), { k: "px", name: "NVDA" }, "socket: a price channel is px");
   deep([SOCK.channelTopic("gex:BRK.B"), SOCK.channelTopic("flow-alerts"), SOCK.channelTopic("news"), SOCK.channelTopic("trading_halts")], [{ k: "gx", name: "BRK.B" }, { k: "fl", name: null }, { k: "nw", name: null }, { k: "ht", name: null }], "socket: gex, flow-alerts, news and trading_halts");
-  deep(["price", "gex", "market_tide", "net_flow", "price:bad ticker", null, 4].map(SOCK.channelTopic), [null, null, null, null, null, null, null], "socket: every other channel is nobody's");
+  deep(["price", "gex", "market_tide", "net_flow", "gex_strike", "gex_strike:SPY", "price:bad ticker", null, 4].map(SOCK.channelTopic), [null, null, null, null, null, null, null, null, null], "socket: every other channel is nobody's");
   deep(SOCK.channelTopic("net_flow:SPY"), { k: "nf", name: "SPY" }, "socket: a name's net flow channel is the nf topic's");
+  deep(SOCK.channelTopic("gex_strike_expiry:SPY"), { k: "gs", name: "SPY" }, "socket: a name's strike and expiry gamma channel is the gs topic's");
+  eq(SOCK.channelTopic("gex_strike_expiry"), null, "socket: the every-ticker strike gamma firehose is nobody's");
 
   deep(SOCK.parseMessage('["flow-alerts",{"response":{},"status":"ok"}]'), { kind: "ack", channel: "flow-alerts", status: "ok", detail: null }, "parse: an ok ack");
   deep(SOCK.parseMessage('["gex:NVDA",{"response":{"error":"not permitted"},"status":"error"}]'), { kind: "ack", channel: "gex:NVDA", status: "error", detail: "not permitted" }, "parse: a refusal carries its reason");
@@ -2724,7 +2734,9 @@ const rowsOfK = (ws, k) => wsFrames(ws, k).flatMap((f) => f.rows);
   deep([members.hub.upstream.kind, members.fake.connectCalls], ["socket", 1], "audience: the socket switch under the members audience is the composite upstream with one outbound socket");
   const ms = members.hub.status();
   deep([ms.upstream.asked, ms.killSwitches.FLOWS_RT_UPSTREAM, ms.killSwitches.FLOWS_RT_AUDIENCE], ["socket", "socket", "members"], "audience: the status shows the ask and the effective value alike");
-  deep(members.fake.joined(), ["flow-alerts", "gex:NVDA", "news", "price:NVDA"], "audience: and the joins are the same under members");
+  const prices = members.hub.priceNames();
+  ok(prices[0] === "NVDA" && prices.length > 1 && prices.length <= SOCK.SOCKET_LIMITS.pxMax, `audience: the member's own name is the first price joined, then the roster's names (${prices.length})`);
+  deep(members.fake.joined(), ["flow-alerts", "gex:NVDA", "news", ...prices.map((t) => "price:" + t)].sort(), "audience: and the joins are the same under members");
 }
 
 {
@@ -2735,10 +2747,12 @@ const rowsOfK = (ws, k) => wsFrames(ws, k).flatMap((f) => f.rows);
   await r.run(6);
   eq(r.fake.connectCalls, 1, "connect: one outbound socket for the whole hub");
   eq(r.fake.urls[0], `ws://uw.test/socket?token=${SKEY}`, "connect: to the feed's socket path, the token as the query parameter");
-  deep(r.fake.joined(), ["flow-alerts", "gex:NVDA", "news", "price:NVDA"], "join: the two global event channels and the focus name's two channels, nothing else");
+  const px = r.hub.priceNames();
+  ok(px[0] === "NVDA" && px.length <= SOCK.SOCKET_LIMITS.pxMax, `join: the focus name's price first, then the roster's (${px.length})`);
+  deep(r.fake.joined(), ["flow-alerts", "gex:NVDA", "news", ...px.map((t) => "price:" + t)].sort(), "join: the two global event channels, the focus name's gamma and the prices of the focus name and the roster, nothing else");
   ok(!r.fake.joins.some((c) => ["price", "gex", "stock_screener", "market_tide", "net_flow:NVDA", "option_trades"].includes(c)), "join: no firehose, no screener, and the market tide stays on REST");
   const st = r.hub.status().upstream;
-  deep([st.kind, st.socket.connected, st.socket.joined, st.socket.acked, st.host], ["socket", true, 4, 4, "uw.test"], "status: the socket is connected with four channels joined and acknowledged, named by host");
+  deep([st.kind, st.socket.connected, st.socket.joined, st.socket.acked, st.host], ["socket", true, 3 + px.length, 3 + px.length, "uw.test"], "status: the socket is connected with every channel joined and acknowledged, named by host");
   ok(!JSON.stringify(r.hub.status()).includes(SKEY) && !JSON.stringify(r.logs).includes(SKEY), "status: the feed key is in neither the status body nor the log");
   eq(r.hub.status().calls.minuteTotal === r.hub.budget.used(r.state.t), true, "budget: the REST call counter is the budget's own");
 
@@ -2758,6 +2772,15 @@ const rowsOfK = (ws, k) => wsFrames(ws, k).flatMap((f) => f.rows);
   eq(pxFrames[0].meta.via, "socket", "px: the frame says it came from the socket");
   ok(pxFrames[0].meta.status === "ok" && RT.checkFrame(pxFrames[0]).length === 0, "px: and passes the envelope check");
   ok(RT.checkFrame(pxFrames[0]).length === 0 && pxFrames[0].fresh.state === "live", "px: live by the tick's own stamp");
+
+  const roster = r.hub.priceNames().find((t) => t !== "NVDA" && rowsOfK(ws, "px").some((x) => x[0] === t && x[1] !== null));
+  ok(typeof roster === "string", "px: a roster name beside the member's own has a REST row to patch");
+  const rosterAt = r.state.t + 21000;
+  const sentRoster = wsFrames(ws, "px").length;
+  eq(r.fake.push("price:" + roster, socketPrice(roster, 77.25, rosterAt, 4242)), 1, "px: a price tick for a roster name the member did not open reaches the hub");
+  await r.run(0.5);
+  const rosterRow = wsFrames(ws, "px").slice(sentRoster).flatMap((f) => f.rows).find((x) => x[0] === roster && x[1] === rosterAt);
+  ok(rosterRow && rosterRow[2] === 77.25, `px: and its strip row carries the socket price, so a board's names tick live (${roster})`);
 
   await r.run(7);
   const later = rowsOfK(ws, "px").filter((x) => x[0] === "NVDA").at(-1);
@@ -2867,7 +2890,7 @@ const rowsOfK = (ws, k) => wsFrames(ws, k).flatMap((f) => f.rows);
   ok(r.hub.status().upstream.socket.connected, "reconnect: and the socket is back");
   ok(r.vendor.count(/flow-alerts/) > flBefore, "reconnect: REST read the alerts while the socket was away");
   eq(r.hub.status().upstream.socket.reconnects, 3, "reconnect: the status counts them");
-  deep(r.fake.joined(), ["flow-alerts", "gex:NVDA", "news", "price:NVDA"], "reconnect: every channel is joined again on the new connection");
+  deep(r.fake.joined(), ["flow-alerts", "gex:NVDA", "news", ...r.hub.priceNames().map((t) => "price:" + t)].sort(), "reconnect: every channel is joined again on the new connection");
   const verdicts = seqOk(ws);
   ok(!verdicts.gap && !verdicts.dup && !verdicts.orphan, `reconnect: sequences stay clean across the outage: ${JSON.stringify(verdicts)}`);
   r.fake.pushRaw(JSON.stringify(["flow-alerts", socketAlert(r.vendor, 3)]));
@@ -3010,7 +3033,7 @@ const rowsOfK = (ws, k) => wsFrames(ws, k).flatMap((f) => f.rows);
   const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
   await up.tick(t.v);
   await settle();
-  const names = Array.from({ length: 30 }, (_, i) => "X" + String.fromCharCode(65 + (i % 26)) + (i > 25 ? "A" : ""));
+  const names = Array.from({ length: SOCK.SOCKET_LIMITS.joinMax + 20 }, (_, i) => "XZ" + String(i));
   let joinedMax = 0;
   for (const name of names) {
     focus = [name];
@@ -3059,7 +3082,7 @@ const rowsOfK = (ws, k) => wsFrames(ws, k).flatMap((f) => f.rows);
   ok(!/\.token\b/.test(read("shared/flows-rt-socket.js")), "scan: the pure half never reads a token field");
   const hub = moduleSource("shared/flows-rt-hub.js");
   expect(hub, /upstream: \{ kind: this\.upstream\.kind, asked: this\.cfg\.upstreamAsked, \.\.\.up \}/, { min: 1, max: 1, why: "the status names the upstream by kind and the ask, then its state, never a URL" });
-  expect(hub, /createCompositeUpstream\(\{ rest: restUp, socket, held,/, { min: 1, max: 1, why: "createHub builds the composite only for the socket upstream" });
+  expect(hub, /createCompositeUpstream\(\{ rest: restUp, socket: createSplitSocket\(main, fall\), held,/, { min: 1, max: 1, why: "createHub builds the composite only for the socket upstream, the all-names prints on a connection of their own" });
 }
 
 console.log(`✓ flows-rt: ${checks} assertions — the real-time rail's pure half: a frozen envelope and topic table whose rows equal the stored live-key shapers' rows value for value, per-topic sequences with a gap detector (and the false gaps a shared counter breeds), latest-wins and append-dedupe merges bounded by construction, three freshness classes with a lag guard, a 240-call budget, a REST adapter proven against a stub feed (deadline, 429 pause with Retry-After and jitter, backoff, no overlap, no key), and a hub driven on a fake clock through demand, closed sessions, degrade and recovery, hibernation and the kill switches, and the feed socket upstream behind FLOWS_RT_UPSTREAM: the URL and channels it joins (per-ticker only, never a firehose), socket payloads shaped into the REST rows, REST covering a silent or refused channel and resuming on silence, dedupe across the two sources, backoff and reconnection, the close on the first tick with no demand and outside the window, the socket under either audience and no joinable firehose over 400 fuzzed plans, a burst shed rather than queued, a message handler inside 0.05 ms, and the token redacted on every path`);

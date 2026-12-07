@@ -1,0 +1,1 @@
+{"name": "flows-waterfall-render-c", "class": "C", "group": "shard", "timing": false, "medianS": 66, "timeoutS": 600, "shard": 6, "command": "node flows-waterfall-render.mjs --part=3/3", "files": ["flows-waterfall-render.mjs"], "covers": ["assets/js/flows-waterfall.js"]}

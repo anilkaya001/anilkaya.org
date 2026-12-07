@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { FLOWS_NAV, FLOWS_PAGES, macroNav, ownerNav, positioningNav, sideShell } from "../shared/flows-pages.js";
+import { FLOWS_NAV, FLOWS_PAGES, fallNav, macroNav, ownerNav, positioningNav, sideShell } from "../shared/flows-pages.js";
 import { flowlabShell } from "../shared/flows-flowlab-shell.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -17,7 +17,7 @@ const RAIL_SIZES = [{ width: 1920, height: 1080 }, { width: 1440, height: 820 },
 const RAIL_SHORT = { width: 1280, height: 600 };
 const RAIL_KEYS = FLOWS_NAV.flatMap((g) => g.items.map((i) => i.href));
 const railPage = (owner) => {
-  const full = positioningNav(macroNav(flowlabShell(FLOWS_PAGES.sidePage({ username: "member", side: "long" }), "long", true)), true, "long");
+  const full = fallNav(positioningNav(macroNav(flowlabShell(FLOWS_PAGES.sidePage({ username: "member", side: "long" }), "long", true)), true, "long"), true, "long");
   return owner ? ownerNav(full) : full;
 };
 

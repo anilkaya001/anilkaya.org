@@ -709,7 +709,13 @@ async function runSocket() {
     await until(() => c1.frames.length > 0, 8000, "the hello");
     deep([c1.frames[0].meta.upstream, c1.frames[0].meta.audience], ["socket", "members"], "socket: the hello names the socket upstream under the members audience");
     await until(() => ["flow-alerts", "news", "price:NVDA", "gex:NVDA"].every((c) => loop.joined().includes(c)), 20000, "the outbound socket to join its four channels");
-    deep(loop.joined().slice().sort(), ["flow-alerts", "gex:NVDA", "news", "price:NVDA"], "socket: real workerd opened one outbound WebSocket to the feed and joined the global event channels and the focus name's two, nothing else");
+    let priced = [];
+    await until(async () => {
+      priced = (await statusOf(base, OWNER)).body.upstream.socket.prices.names;
+      return priced.length > 1 && priced.every((t) => loop.joined().includes("price:" + t));
+    }, 20000, "the outbound socket to join the roster's prices");
+    ok(priced[0] === "NVDA" && priced.length <= 140, `socket: the focus name's price comes first, then the roster's, at most 140 (${priced.length})`);
+    deep(loop.joined().slice().sort(), ["flow-alerts", "gex:NVDA", "news", ...priced.map((t) => "price:" + t)].sort(), "socket: real workerd opened one outbound WebSocket to the feed and joined the global event channels, the focus name's gamma and the prices of the focus name and the roster, nothing else");
     eq(loop.state.connections, 1, "socket: one connection");
     eq(loop.state.rejected, 0, "socket: the token travelled as the query parameter the feed reads");
     ok(loop.state.urls.every((u) => u === "/socket"), "socket: to the feed's socket path");
@@ -748,14 +754,14 @@ async function runSocket() {
     ok(!v.gap && !v.dup && !v.orphan, `socket: per-topic sequences are clean with two sources: ${JSON.stringify(v)}`);
 
     const st = (await statusOf(base, OWNER)).body;
-    deep([st.upstream.kind, st.upstream.asked, st.upstream.socket.connected, st.upstream.socket.joined], ["socket", "socket", true, 4], "socket: status shows the composite, connected, four channels");
+    deep([st.upstream.kind, st.upstream.asked, st.upstream.socket.connected, st.upstream.socket.joined], ["socket", "socket", true, 3 + priced.length], "socket: status shows the composite, connected, with the three global and gamma channels and every price channel joined");
     ok(st.upstream.socket.messages >= 30 && st.upstream.socket.flushes >= 5, `socket: ${st.upstream.socket.messages} messages in ${st.upstream.socket.flushes} flushes`);
     ok(!JSON.stringify(st).includes(KEY), "socket: the feed key appears nowhere in the status body");
     ok(!String(server.output()).includes(KEY), "socket: nor in the Worker's log");
     deep([st.upstream.topics.fl.via, st.upstream.topics.px.via], ["socket", "rest"], "socket: flow alerts ride the socket and the price board stays on REST");
 
     loop.dropAll();
-    await until(() => loop.state.connections >= 2 && loop.joined().length === 4, 20000, "the outbound socket to reconnect and join again");
+    await until(() => loop.state.connections >= 2 && loop.joined().length === 3 + priced.length, 20000, "the outbound socket to reconnect and join again");
     ok(true, "socket: a dropped feed connection is re-opened with every channel joined again");
     const after = seqVerdicts(c1);
     ok(!after.gap && !after.dup && !after.orphan, `socket: and the client's sequences stay clean across it: ${JSON.stringify(after)}`);

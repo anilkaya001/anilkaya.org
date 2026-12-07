@@ -3612,8 +3612,11 @@ client.
   `wss://<vendor host>/socket?token=...` (the vendor refuses the bearer header
   with 401, so the token travels in the URL, built in `socketUrl` alone and kept
   out of the status and every stored message by the redactor) and joins
-  `price:<T>` for at most eight focus names, `gex:<T>` for at most three,
-  `flow-alerts` and `news`; no firehose is joined and `mk` stays on REST. The
+  `price:<T>` for at most a hundred and forty names (since release 2.34.0: the
+  members' own focus names first, then the roster's focus names, then its board
+  names by the size of their score, so a board's prices tick between REST polls;
+  it was eight focus names before), `gex:<T>` for at most three, `flow-alerts` and `news`; no
+  firehose is joined and `mk` stays on REST. The
   message handler only parses and buffers; every 250 ms the buffer becomes the
   ordinary neutral frame through the REST shapers, so a row is the same row from
   either source, and a price tick patches the last REST row of its name. A topic
@@ -3632,18 +3635,36 @@ client.
   it listened (`since`), how long the channel was acknowledged on an open socket
   (`cov`) and how many times the connection dropped (`gaps`), so a reconnect never
   passes for a whole session. The feed documents no leave, so a prints channel
-  nobody reads for two minutes recycles the connection; `joinMax` is 24, room for
-  the three global channels and eight price, three gamma and three prints
-  channels (the probe saw 60 joins acknowledged on one connection). Read it in
+  nobody reads for two minutes recycles the connection; `joinMax` is 320 since
+  release 2.34.0 (160 in 2.33.1), room for the three global channels and a hundred
+  and forty price, three gamma, three prints, a hundred and forty net flow and two
+  strike gamma channels. The probe of 2026-12-07
+  (run 47862384859, 11:26 ET) saw 120 and 160 `price:<T>` joins on one
+  connection all acknowledged, at 33.6 and 41.3 messages and 2.8 and 3.4 KB a
+  second, lag p50/p95 118/334 and 106/324 ms, and three connections of 60 joins
+  each held for 120 s with none closed, so 160 is the measured ceiling and no
+  more is joined. Read it in
   `/api/rt/status`: `roster.trades` names the names listened to,
   `upstream.socket.prints` the book and the recycles, `shed.tr` the prints shed
   past 4,000 in one 250 ms batch. Not measured until the first session with it
   on: the message rate of `option_trades:<T>` for the most active names inside
   the object, and its CPU.
 
-  A name's net flow (`nf`, release 2.32.0). The ticker page also asks for `nf`,
-  and the hub joins `net_flow:<T>` for the same focus names, at most three
-  (`NETFLOW_LIMITS.namesMax` in `shared/flows-rt-netflow.js`). The feed documents
+  A name's net flow (`nf`, release 2.32.0; the board roster since 2.34.0). The
+  ticker page and the boards ask for `nf`, and while any page does the hub joins
+  `net_flow:<T>` for the names members read and then the board roster, in the
+  order prices take, at most 140 (`NETFLOW_LIMITS.namesMax` in
+  `shared/flows-rt-netflow.js`). A name's page is sent its own name's row and a
+  board every name's (`RT_PER_NAME`, `RT_ROSTER_WIDE`, `rowsForName` in
+  `shared/flows-rt.js`). The probe of 2026-12-07 saw a price and a net flow
+  channel for each of 160 tickers, 320 joins, acknowledged and streaming on one
+  connection at 70.9 messages and 8.5 KB a second (run 47870634720), so
+  `joinMax` is 320 and net flow adds about 0.18 messages a second a name. A
+  board's Premium column, its sort, its map and its Net premium chip show the
+  feed's running total of today's session only when every name on the board has
+  one, of a session after the board's own, inside its stale line; until then,
+  and once the stream goes quiet past that line, they show the ranking session's
+  figures and the column's title says how many names are live. The feed documents
   each message as the session's cumulative net call and net put premium and
   volume for the name, with its own update time in milliseconds, so the row is
   that total and nothing is summed in the object: premiums are read into integer
@@ -3651,8 +3672,40 @@ client.
   row of another session is refused. Like the prints channel it is socket-only,
   nothing is stored, and a channel nobody reads for two minutes recycles the
   connection. Read it in `/api/rt/status`: `roster.flows` and
-  `upstream.socket.netflow.names`. The channel is joined only while a member has
-  a name's page open, so it costs no REST call and no D1 row.
+  `upstream.socket.netflow.names`. The channels are joined only while a member has
+  a name's page or a board open, so they cost no REST call and no D1 row.
+
+  A name's gamma by strike (`gs`, release 2.33.0). The ticker page also asks for
+  `gs`, and the hub joins `gex_strike_expiry:<T>` for at most two focus names
+  (`GAMMA_LIMITS.namesMax` in `shared/flows-rt-gamma.js`). Measured on
+  2026-12-07 at 10:11 ET (run 47850810196) it is one name's own book at about 24
+  messages and 25 KB a second, each strike and expiry row refreshed every few
+  seconds; listened to for 60 s at 11:03 ET (run 47861519521) it also sends the
+  whole book once in a burst, 6,106 cells for the index fund and 2,236 for a
+  large single name, at up to 123 messages and 115 KB a second, so the object can
+  carry it for the name a member reads. A row is the
+  book (call plus put gamma on open interest) and the day (the four side legs of
+  today's volume) in integer cents as the feed signs them; the newest row of each
+  name, expiry and strike wins, a row of another session or of an expiry before
+  it is refused, and the object holds at most 8,000 rows a name (the measured
+  whole book with room), dropping the oldest past the cap, and queues up to 8,000
+  between two flushes, so one burst of the whole book is never shed. A name no
+  member reads gives up its rows at the next sweep. Every member of the topic
+  gets every frame, so the sequence has no gap, but a frame and a snapshot carry
+  only the rows of the name that member reads (`RT_PER_NAME`, `rowsForName` in
+  `shared/flows-rt.js`): a member reading another name gets the frame with no
+  row, a member who turns to another name is sent its rows at once, and
+  `/api/rt/snap?k=gs&f=<T>` names that one name's rows. The page draws the chosen expiry's bars from the live book only when the
+  card's rail is on the book basis, the live column covers four in five of the
+  card's strikes and its scale is within a half and twice the nightly book's;
+  otherwise the nightly bars stand and the chart's description says why. Read it
+  in `/api/rt/status`: `roster.strikes` and `upstream.socket.strikes.names`. Like
+  the other per-name channels it is socket-only, nothing is stored and a channel
+  nobody reads for two minutes recycles the connection. That the socket's strike
+  rows are on the scale of the nightly read (`spot-exposures/expiry-strike`,
+  whose fields carry the same names) is checked on every page against the
+  nightly book, not proven offline: a column the check refuses says so, and a
+  run of refusals in production is the sign to look at the units.
 
   Switched on 2026-10-11 with `FLOWS_RT_SOCKET_HOURS = "session"`, so the
   connection can be checked from 04:00 ET (11:00 TRT) on the first session day,
@@ -3798,6 +3851,108 @@ frames uncompressed), then compare the panel's received bytes on that socket wit
 is not needed on bytes' account. If the bytes still matter, the lever is on the
 server: fewer px names, or a slower px cadence for the names no module on the
 page shows.
+
+#### Strong Waterfall clusters on every page (release 2.37.0)
+
+What it does: the Neuron's orb, on every Flows page that loads the rail client and has a top bar,
+joins the strong clusters the
+hub derives from the Waterfall's book (the `wn` topic) when the reader's sidebar carries the
+Waterfall, and turns each cluster that turns strong into a signal: the pill, a toast on a phone,
+one spoken line and a card that links to the cluster on the Waterfall page. The Neuron's note is
+added to the card when it is written.
+
+What it costs: no feed call. The topic reads nothing but the book the Waterfall already keeps, so
+the vendor reads, the object's storage and the AI budget are unchanged. A frame carries only the
+clusters that changed (a row is about 230 bytes, up to about 1 KB with the longest note) and a
+snapshot at most 60 rows.
+
+How to see it working: `/api/rt/status` lists `wn` under `topics` with `demanded` and `held`
+(the strong clusters the hub holds); the orb's sheet lists the session's strong clusters under
+Right now.
+
+How to turn it off: it follows `FLOWS_FALL`; with the Waterfall closed to a reader, the route
+drops `wn` as it drops `wf`, and a reader who hides the Neuron joins nothing.
+
+#### The Neuron's notes on the Waterfall (release 2.36.0)
+
+What it does: when a cluster of the Waterfall's passing prints reaches a cluster score of 70,
+the rail's object asks the model for a note of two or three sentences on it; a second note
+follows only when the cluster's premium has at least doubled. One note is in flight at a time,
+at most 60 a session, and only in the regular session.
+
+How the model is held: the call is `aiCall` on the `fall` surface through its own `cappedAi`,
+which reads the day's spend before the call and refuses once the day's total passes 40% of
+`FLOWS_AI_DAILY_CAP_NEURONS` (12,000 of 30,000). The prompt is about 700 tokens in and the
+answer at most 260 out, so a note on the primary model is tens of neurons; 60 notes a day stay
+inside the free 10,000. Its outcomes are counted under `fall` in the owner's AI block
+(`/api/flows/ops?part=ai`), with the culprit of each refusal in the ring.
+
+What the model may write: slots for every figure, never a digit, and no forecast, modal,
+attribution (insiders, informed, ahead of the news), advice, inference, person, markup or other
+name; a failing sentence is removed, and a reply with nothing left, or an unparsable one, is
+replaced by the rule's own note. The page says which wording each note is.
+
+How to turn it off: `FLOWS_FALL_NOTE = "off"` stops the notes; any value but `model` keeps the
+rule's note and asks no model. Change `wrangler.toml`, since a deploy overwrites the dashboard.
+
+Not proven yet: how often a real model's reply passes the vet, its neurons a note on the
+production edge, and how many clusters reach 70 in a session. The first session with the notes
+on is that evidence: the `fall` row of the owner's AI block and `fall.notes` in `/api/rt/status`
+(asked, model, rule, failed, held).
+
+#### The Waterfall: the one firehose (release 2.35.0)
+
+The Waterfall page reads the feed's all-names prints channel, `option_trades`: every
+option print of every name. Its rate on this key has never been measured: the probe's
+firehose part was never run in a session (10.5j). The one measured name, `option_trades:SPY`,
+carried 2,360 messages and 2.2 MB in 30 s of the regular session on 2026-10-05, about 80
+messages and 73 KB a second; the whole channel is several times that, on the order of a few
+hundred to a thousand messages a second, and the first session will say. It is the one
+channel of that kind the rail joins; every other channel stays per name, and the
+`stock_screener` firehose (about 10 MB a second) is still never joined. The object scores each print by the rule `fall-v1` (`shared/flows-fall.js`: fourteen
+gates in order, then five components and a weighted score) and keeps the session's book: the
+funnel of where every print went, the count and premium of each level, the clusters by name,
+right and expiry, and the headlines by name. Members are sent only the prints that score 55 or
+more.
+
+When it runs: only in the regular session. With `FLOWS_FALL_WATCH = "always"` (shipped) the
+Tier 1 cron posts a seven-minute keep-alive to the object every five minutes, so the book
+covers the whole session whether or not anyone reads it; with `readers` it runs only while a
+member has the page open. The prints ride their own outbound connection
+(`createSplitSocket`), opened when the Waterfall is wanted and parked the moment it is not,
+so a stalled or slow firehose cannot delay the members' price, flow and gamma channels.
+
+What it costs, as the plan was priced on 2026-12-07: the object is held awake by the
+outbound socket for the six and a half hours of the session, about 61,000 GB-s a month at
+128 MB, inside the 400,000 GB-s Workers Paid includes; the feed sends the messages to the
+object and the object sends one frame every five seconds to each reader. If Cloudflare bills
+the messages the object receives as requests at 20 to 1, the month is about $1.1. The CPU is
+a JSON parse and a gate walk per print, tens of microseconds. None of this is measured on the
+production edge yet.
+
+Where it is kept: the object's own storage, `fall:<session>` every minute and an index of the
+last five sessions. A restart in the session restores the book before it saves again, so no
+flag and no funnel count is lost; a member who opens the page after the close is sent the
+stored flags. Nothing is written to D1. The rule reads the universe row's market values and
+report dates once every 30 minutes (`RT_FALL_SQL`).
+
+How to see it working: the owner's `/api/rt/status` carries `upstream.socket.firehose` (the
+second connection: connected, joined, messages, bytes, frames, reconnects, shed) and
+`upstream.socket.fall` (the book's read count and funnel). The page's strip shows the prints
+read, passed, flagged and strong, and the median lag of the object's send behind each
+print's own time.
+
+How to turn it off: `FLOWS_FALL = "off"` closes the page and stops the keep-alive;
+`FLOWS_FALL_WATCH = "readers"` keeps the page and joins the channel only while someone reads
+it. Both are read at once on the next request or tick. A deploy overwrites the dashboard's
+variables, so change `wrangler.toml`.
+
+Not proven yet: that the feed acknowledges `option_trades` without a ticker on this key, the
+message rate on a real session, that the object keeps up with it, and how often the rule
+flags. The first session's status block (`firehose.messages` against the session's seconds,
+`firehose.shed`, and the funnel's `read`) and the page's funnel are the evidence. If the
+object falls behind, `FLOWS_FALL_WATCH = "readers"` limits the channel to the hours someone
+reads it and `FLOWS_FALL = "off"` stops it.
 
 ### 10.5o The live ledger: the switch, what it reads, what the strip says, how to turn it off
 

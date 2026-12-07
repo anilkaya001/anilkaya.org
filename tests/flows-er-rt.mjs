@@ -22,9 +22,9 @@ const iso = (ms) => new Date(ms).toISOString();
 const halt = (ticker, state, reason, time) => ({ ticker, state, reason, time: typeof time === "number" ? iso(time).slice(0, 19) + "Z" : time });
 
 {
-  deep(RT.RT_TOPIC_KEYS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf"], "TOPIC TABLE: the halts channel is the sixth data topic, the prints channel the seventh, a name's net flow the eighth");
+  deep(RT.RT_TOPIC_KEYS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf", "wn"], "TOPIC TABLE: the halts channel is the sixth data topic, the prints channel the seventh, a name's net flow the eighth, its gamma by strike the ninth, the Waterfall the tenth and its strong clusters the eleventh");
   deep(RT.RT_DEFAULT_TOPICS, ["px", "fl", "gx", "mk", "nw"], "and a caller that names no topic is given the five polled ones, never the halts");
-  deep(RT.RT_SOCKET_ONLY, ["ht", "tr", "nf"], "the halts, prints and net flow channels are the three topics only the socket carries");
+  deep(RT.RT_SOCKET_ONLY, ["ht", "tr", "nf", "gs", "wf", "wn"], "the halts, prints, net flow, strike gamma and Waterfall channels and the Waterfall's strong clusters are the six topics only the socket carries");
   ok(RT.RT_KINDS.includes("ht") && RT.RT_KINDS.at(-1) === "ctl", "the envelope admits it as a kind");
   const spec = RT.RT_TOPICS.ht;
   deep([spec.klass, spec.cadenceMs, spec.extendedMs, spec.merge, spec.key, spec.stamp, spec.barS, spec.rowMax], ["rtNews", null, null, "append", null, "event", 0, 200],
@@ -287,7 +287,7 @@ for (const [name, transforms] of hubBuilds) {
 }
 
 const routeBuilds = [
-  ["ht admitted for a closed member", [["gateTopics(parsed.topics, haltsAdmitted(env, rtIsOwner(sw, session.username)))", "gateTopics(parsed.topics, true)"]]],
+  ["ht admitted for a closed member", [["gateTopics(parsed.topics, haltsAdmitted(env, owner))", "gateTopics(parsed.topics, true)"]]],
   ["the dropped topic not said", [["        if (asked.dropped) res.headers.set(\"X-RT-Dropped\", asked.dropped);\n", ""]]],
 ];
 const sameRoutes = (r) => JSON.stringify(r) === JSON.stringify(routes);

@@ -1,5 +1,5 @@
 import {
-  RT_LIMITS, RT_CLOSE, RT_TOPICS, RT_TOPIC_KEYS, RT_DEFAULT_TOPICS, RT_SOCKET_ONLY, RT_UPSTREAM, RT_REST_SHAPE, RT_ROW_FIELDS,
+  RT_LIMITS, RT_CLOSE, RT_TOPICS, RT_TOPIC_KEYS, RT_DEFAULT_TOPICS, RT_SOCKET_ONLY, RT_PER_NAME, rowsForName, RT_UPSTREAM, RT_REST_SHAPE, RT_ROW_FIELDS,
   frame, ctlFrame, pendingStream, socketOnlyStream, streamEntry, worstEntry, entryHeaders, inSession, closedInfo, parseClientMessage,
   createCounter, createBudget, createLagStats, createTopicState, mergeTopic, snapshotRows, setPxNames, keepNames, flowQuery,
   rosterPlan, pickFocus, rtSwitches, rtCadenceMs, createRedactor, rtSecretsOf,
@@ -16,6 +16,10 @@ import {
 } from "./flows-rt-socket.js";
 import { PRINTS_LIMITS, createPrintBook } from "./flows-rt-prints.js";
 import { NETFLOW_LIMITS } from "./flows-rt-netflow.js";
+import { GAMMA_LIMITS, keepGammaNames } from "./flows-rt-gamma.js";
+import { FALL_KEEP, FALL_LIMITS, FALL_STORE, createFallBook, flagged, fallContextOf, fallMode, fallRegular, fallWatch, realDay } from "./flows-fall.js";
+import { FALL_NOTE, alertsOf, noteDue, noteFacts, noteMode, noteOf, notesSent, validNote } from "./flows-fall-note.js";
+import { timeMs } from "./flows-live.js";
 
 const T0 = Date.now();
 
@@ -241,10 +245,10 @@ export function createSocketUpstream({
 }) {
   const redact = createRedactor(cfg.secrets);
   const L = SOCKET_LIMITS;
-  const fresh = () => ({ px: new Map(), fl: [], gx: new Map(), nw: [], ht: [], tr: [], trTouch: false, nf: new Map() });
+  const fresh = () => ({ px: new Map(), fl: [], gx: new Map(), nw: [], ht: [], tr: [], trTouch: false, nf: new Map(), gs: new Map(), wf: [], wfTouch: false });
   const zero = () => ({
     messages: 0, bytes: 0, flushes: 0, frames: 0, joins: 0, connects: 0, reconnects: 0, malformed: 0, oversize: 0, unsolicited: 0,
-    mismatch: 0, noBase: 0, recycles: 0, shed: { px: 0, fl: 0, gx: 0, nw: 0, ht: 0, tr: 0, nf: 0 },
+    mismatch: 0, noBase: 0, recycles: 0, shed: { px: 0, fl: 0, gx: 0, nw: 0, ht: 0, tr: 0, nf: 0, gs: 0, wf: 0 },
   });
   let plan = null;
   let handlers = null;
@@ -265,13 +269,17 @@ export function createSocketUpstream({
   let joined = new Set();
   let acked = new Map();
   let pending = fresh();
-  let lastData = { fl: null, nw: null, px: null, ht: null };
+  let lastData = { fl: null, nw: null, px: null, ht: null, wf: null };
   let lastGx = new Map();
   let counters = zero();
   let book = createPrintBook();
+  let fall = createFallBook();
+  let fallMetaAt = 0;
   let staleSince = new Map();
   const tradeNames = () => (plan && typeof plan.trades === "function" ? plan.trades().names.slice(0, L.trMax) : []);
   const flowNames = () => (plan && typeof plan.flows === "function" ? plan.flows().names.slice(0, L.nfMax) : []);
+  const priceNames = () => (!plan ? [] : (typeof plan.prices === "function" ? plan.prices() : plan.focus()).slice(0, L.pxMax));
+  const strikeNames = () => (plan && typeof plan.strikes === "function" ? plan.strikes().names.slice(0, L.gsMax) : []);
 
   const fail = (at, code, extra = {}) => {
     lastError = { at, code, ...extra };
@@ -345,6 +353,17 @@ export function createSocketUpstream({
       const f = shapeSocketFrame("nf", [...batch.nf.values()], { at, session });
       if (f.items.length) frames.push(f);
     }
+    if (batch.gs.size) {
+      const f = shapeSocketFrame("gs", [...batch.gs.values()], { at, session });
+      if (f.items.length) frames.push(f);
+    }
+    if (batch.wf.length || batch.wfTouch) {
+      if (typeof plan.fallContext === "function") fall.setContext(plan.fallContext());
+      let vendorAt = null;
+      for (const r of batch.wf) if (vendorAt === null || r.ts > vendorAt) vendorAt = r.ts;
+      frames.push({ k: "wf", readAt: at, items: batch.wf, vendorAt, meta: { ...fall.meta(), via: "socket" }, full: {}, answered: true });
+      fallMetaAt = at;
+    }
     for (const f of frames) {
       if (!plan.topics.has(f.k)) continue;
       counters.frames++;
@@ -357,6 +376,33 @@ export function createSocketUpstream({
   }
 
   function ingest(k, name, payload, at) {
+    if (k === "wf") {
+      lastData.wf = at;
+      const session = plan.session();
+      if (!session || !fall.open(session, at)) return;
+      if (typeof plan.fallContext === "function") {
+        const cx = plan.fallContext();
+        if (cx && cx !== fall.context()) fall.setContext(cx);
+      }
+      const r = fall.add(payload);
+      if (!r.row || !flagged(r.row)) return;
+      if (pending.wf.length >= L.pendingMax.wf) { counters.shed.wf++; return; }
+      pending.wf.push(r.row);
+      arm();
+      return;
+    }
+    if (k === "nw") {
+      const ts = timeMs(payload && payload.timestamp);
+      if (Number.isFinite(ts)) fall.headline({ ts, tickers: payload.tickers, headline: payload.headline });
+    }
+    if (k === "gs") {
+      if (tickerOfPayload(payload) !== name) { counters.mismatch++; return; }
+      const key = name + "|" + String(payload.expiry) + "|" + String(payload.strike);
+      if (pending.gs.size >= L.pendingMax.gs && !pending.gs.has(key)) { counters.shed.gs++; return; }
+      pending.gs.set(key, payload);
+      arm();
+      return;
+    }
     if (k === "nf") {
       if (tickerOfPayload(payload) !== name) { counters.mismatch++; return; }
       if (pending.nf.size >= L.pendingMax.nf && !pending.nf.has(name)) { counters.shed.nf++; return; }
@@ -469,7 +515,7 @@ export function createSocketUpstream({
     for (const t of book.names()) if (!keep.has(t)) book.forget(t);
     for (const w of want) if (w.k === "tr" && acked.get(w.channel) === "ok") openPrints(w.name, at);
     for (const channel of joined) {
-      if (!channel.startsWith("option_trades:") && !channel.startsWith("net_flow:")) continue;
+      if (!channel.startsWith("option_trades:") && !channel.startsWith("net_flow:") && !channel.startsWith("gex_strike_expiry:")) continue;
       if (wanted.has(channel)) { staleSince.delete(channel); continue; }
       const since = staleSince.get(channel);
       if (since === undefined) { staleSince.set(channel, at); continue; }
@@ -479,7 +525,7 @@ export function createSocketUpstream({
   }
 
   function reconcile(at) {
-    const want = wantChannels({ topics: plan.topics, focus: plan.focus(), gex: plan.gex().names, trades: tradeNames(), flows: flowNames() });
+    const want = wantChannels({ topics: plan.topics, focus: priceNames(), gex: plan.gex().names, trades: tradeNames(), flows: flowNames(), strikes: strikeNames() });
     wanted = new Map(want.map((w) => [w.channel, w]));
     if (!settlePrints(want, at)) {
       counters.recycles++;
@@ -513,6 +559,7 @@ export function createSocketUpstream({
       return names.length > 0 && names.every((n) => acked.get("gex:" + n) === "ok" && lastGx.has(n) && at - lastGx.get(n) <= L.silentMs.gx);
     }
     if (k === "ht") return acked.get("trading_halts") === "ok" && lastMsgAt !== null && at - lastMsgAt <= L.silentMs.ht;
+    if (k === "wf") return acked.get("option_trades") === "ok" && lastData.wf !== null && at - lastData.wf <= L.silentMs.wf;
     if (k === "tr") {
       const names = tradeNames();
       return names.length > 0 && names.every((n) => acked.get("option_trades:" + n) === "ok") && lastMsgAt !== null && at - lastMsgAt <= L.silentMs.tr;
@@ -520,6 +567,10 @@ export function createSocketUpstream({
     if (k === "nf") {
       const names = flowNames();
       return names.length > 0 && names.every((n) => acked.get("net_flow:" + n) === "ok") && lastMsgAt !== null && at - lastMsgAt <= L.silentMs.nf;
+    }
+    if (k === "gs") {
+      const names = strikeNames();
+      return names.length > 0 && names.every((n) => acked.get("gex_strike_expiry:" + n) === "ok") && lastMsgAt !== null && at - lastMsgAt <= L.silentMs.gs;
     }
     return false;
   }
@@ -533,7 +584,9 @@ export function createSocketUpstream({
       return at;
     }
     if (k === "tr") return lastMsgAt === null ? Infinity : lastMsgAt + L.silentMs.tr + 1;
+    if (k === "wf") return lastData.wf === null ? Infinity : lastData.wf + L.silentMs.wf + 1;
     if (k === "nf") return lastMsgAt === null ? Infinity : lastMsgAt + L.silentMs.nf + 1;
+    if (k === "gs") return lastMsgAt === null ? Infinity : lastMsgAt + L.silentMs.gs + 1;
     return Infinity;
   }
 
@@ -556,10 +609,12 @@ export function createSocketUpstream({
       lastMsgAt = null;
       eligible = false;
       pending = fresh();
-      lastData = { fl: null, nw: null, px: null, ht: null };
+      lastData = { fl: null, nw: null, px: null, ht: null, wf: null };
       lastGx = new Map();
       counters = zero();
       book = createPrintBook();
+      fall = createFallBook();
+      fallMetaAt = 0;
       staleSince = new Map();
     },
     stop() {
@@ -568,6 +623,7 @@ export function createSocketUpstream({
       if (flushTimer !== null) { timers.clear(flushTimer); flushTimer = null; }
       pending = fresh();
       book = createPrintBook();
+      fall = createFallBook();
       plan = null;
       handlers = null;
     },
@@ -581,7 +637,8 @@ export function createSocketUpstream({
     },
     async tick(at) {
       if (!running || !plan) return;
-      if (flushTimer === null && (pending.px.size || pending.fl.length || pending.gx.size || pending.nw.length || pending.ht.length || pending.tr.length || pending.trTouch)) flush(at);
+      if (plan.topics.has("wf") && fall.session() !== null && at - fallMetaAt >= L.fallMetaMs) pending.wfTouch = true;
+      if (flushTimer === null && (pending.px.size || pending.fl.length || pending.gx.size || pending.nw.length || pending.ht.length || pending.tr.length || pending.trTouch || pending.wf.length || pending.wfTouch)) flush(at);
       const phase = typeof plan.phase === "function" ? plan.phase() : null;
       eligible = !!cfg.key && plan.ready() && socketWindowOk(cfg.socketHours, phase);
       if (!eligible) {
@@ -614,8 +671,79 @@ export function createSocketUpstream({
       connects: counters.connects, reconnects: counters.reconnects, malformed: counters.malformed, oversize: counters.oversize,
       unsolicited: counters.unsolicited, mismatch: counters.mismatch, noBase: counters.noBase, shed: { ...counters.shed },
       prints: { names: book.names(), recycles: counters.recycles },
+      prices: { names: plan && plan.topics.has("px") ? priceNames() : [] },
       netflow: { names: flowNames() },
+      strikes: { names: strikeNames() },
+      fall: { session: fall.session(), read: fall.read(), clusters: fall.size(), funnel: fall.funnel() },
     }),
+    fallMeta: () => fall.meta(),
+    fallDump: () => fall.dump(),
+    fallRestore: (saved) => fall.restore(saved),
+  };
+}
+
+const FALL_TOPICS = Object.freeze(["wf", "nw"]);
+
+export function createSplitSocket(main, fall) {
+  let plan = null;
+  let fallOn = false;
+  const derive = (p, pick) => Object.create(p, { topics: { get: () => pick(p.topics), enumerable: true } });
+  const mainPick = (topics) => new Set([...topics].filter((k) => k !== "wf" && k !== "wn"));
+  const fallPick = (topics) => (topics.has("wf") ? new Set(FALL_TOPICS) : new Set());
+  const wants = () => !!plan && plan.topics.has("wf");
+  const fallHandlers = (h) => ({
+    onFrame: (f) => { if (f.k === "wf") h.onFrame(f); },
+    onError: (e) => { if (e.k === "wf") h.onError(e); },
+  });
+  return {
+    kind: "socket",
+    start(p, h) {
+      plan = p;
+      fallOn = false;
+      main.start(derive(p, mainPick), h);
+      fall.start(derive(p, fallPick), fallHandlers(h));
+    },
+    stop() {
+      main.stop();
+      fall.stop();
+      plan = null;
+      fallOn = false;
+    },
+    park() {
+      main.park();
+      fall.park();
+      fallOn = false;
+    },
+    covered: (k, at) => (k === "wf" ? fall.covered(k, at) : main.covered(k, at)),
+    silenceAt: (k) => (k === "wf" ? fall.silenceAt(k) : main.silenceAt(k)),
+    wakeAt: (at) => (fallOn ? Math.min(main.wakeAt(at), fall.wakeAt(at)) : main.wakeAt(at)),
+    paused: () => false,
+    async tick(at) {
+      await main.tick(at);
+      if (wants()) {
+        fallOn = true;
+        await fall.tick(at);
+      } else if (fallOn) {
+        fallOn = false;
+        fall.park();
+      }
+    },
+    state() {
+      const m = main.state();
+      const f = fall.state();
+      return {
+        ...m,
+        fall: f.fall,
+        firehose: {
+          connected: f.connected, connecting: f.connecting, since: f.since, joined: f.joined, acked: f.acked, refused: f.refused,
+          lastMsgAt: f.lastMsgAt, retryAt: f.retryAt, failures: f.failures, lastError: f.lastError,
+          messages: f.messages, bytes: f.bytes, frames: f.frames, connects: f.connects, reconnects: f.reconnects, shed: f.shed.wf,
+        },
+      };
+    },
+    fallMeta: () => fall.fallMeta(),
+    fallDump: () => fall.fallDump(),
+    fallRestore: (saved) => fall.fallRestore(saved),
   };
 }
 
@@ -697,6 +825,8 @@ export function createCompositeUpstream({ rest, socket, held, now = () => Date.n
       socket.park();
     },
     covered: (k, at) => socket.covered(k, at),
+    fallDump: () => (typeof socket.fallDump === "function" ? socket.fallDump() : null),
+    fallRestore: (saved) => (typeof socket.fallRestore === "function" ? socket.fallRestore(saved) : false),
     async tick(at) {
       await socket.tick(at);
       await rest.tick(at);
@@ -751,6 +881,28 @@ export async function loadRosterFromD1(env) {
   return { clock: normalizeClock(first(res[0])), boards, focus };
 }
 
+export const RT_FALL_SQL =
+  "SELECT json_extract(payload, '$.sessionDate') AS session, json_extract(payload, '$.t') AS t, " +
+  "json_extract(payload, '$.cols.ed') AS ed, json_extract(payload, '$.cols.mcap') AS mcap, json_extract(payload, '$.units') AS units " +
+  "FROM flows_payload WHERE id = 'universe' AND json_valid(payload)";
+
+export const FALL_CONTEXT_MS = 30 * 60 * 1000;
+
+export async function loadFallContextFromD1(env) {
+  if (!env || !env.DB) return null;
+  const row = await env.DB.prepare(RT_FALL_SQL).first();
+  if (!row) return null;
+  return fallContextOf({ session: row.session, t: parseJson(row.t, null), ed: parseJson(row.ed, null), mcap: parseJson(row.mcap, null), units: parseJson(row.units, null) });
+}
+
+const within = (promise, ms) => {
+  let timer = null;
+  return Promise.race([
+    Promise.resolve(promise).finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), ms); }),
+  ]);
+};
+
 function newTopic(k) {
   return {
     k, state: createTopicState(k), hasData: false, readAt: null, vendorAt: null, meta: {}, full: {},
@@ -765,14 +917,28 @@ const VENDOR_REASONS = new Set(["vendor-lag", "vendor-skew", "vendor-unstamped"]
 
 const heldCount = (k, s) => (Array.isArray(s.ring) ? s.ring.length : s.rows.size);
 
+const blankNoteStats = () => ({ asked: 0, model: 0, rule: 0, failed: 0 });
+
 export class RtHub {
-  constructor({ env, now, host, loadRoster = loadRosterFromD1, random = Math.random, log = null, upstreamFactory } = {}) {
+  constructor({ env, now, host, loadRoster = loadRosterFromD1, loadFallContext = loadFallContextFromD1, noteFall = null, random = Math.random, log = null, upstreamFactory } = {}) {
     if (typeof upstreamFactory !== "function") throw new Error("an upstream factory is required");
     this.env = env || {};
     this.cfg = hubConfig(this.env);
     this.now = typeof now === "function" ? now : rtClock(this.env);
     this.host = host;
     this.loadRoster = loadRoster;
+    this.loadFallContext = loadFallContext;
+    this.store = host && host.store && typeof host.store.get === "function" && typeof host.store.put === "function" ? host.store : null;
+    this.keepUntil = -Infinity;
+    this.keepTopics = new Set();
+    this.fallCtx = null;
+    this.fallCtxAt = -Infinity;
+    this.fallCtxLoading = null;
+    this.noteFall = typeof noteFall === "function" ? noteFall : null;
+    this.fallNotes = new Map();
+    this.fallNoteSession = null;
+    this.fallNoteBusy = false;
+    this.fallNoteStats = blankNoteStats();
     this.redact = createRedactor(this.cfg.secrets);
     this.log = typeof log === "function" ? log : (entry) => console.error(JSON.stringify(entry));
     this.budget = createBudget({ perMinute: Math.max(1, Math.round(this.cfg.callsPerMinute / this.cfg.scale)) });
@@ -785,9 +951,12 @@ export class RtHub {
       phase: () => (this.phase ? this.phase.phase : null),
       names: () => this.pxNames(),
       focus: () => this.focus.slice(0, SOCKET_LIMITS.pxMax),
+      prices: () => this.priceNames(),
       gex: () => ({ names: this.gxNames.slice() }),
       trades: () => ({ names: this.trNames.slice() }),
       flows: () => ({ names: this.nfNames.slice() }),
+      strikes: () => ({ names: this.gsNames.slice() }),
+      fallContext: () => this.fallCtx,
       base: () => this.base,
       stage: (t) => (this.roster ? this.roster.stage.get(t) || null : null),
     };
@@ -817,6 +986,7 @@ export class RtHub {
     this.gxNames = [];
     this.trNames = [];
     this.nfNames = [];
+    this.gsNames = [];
     this.demanded = new Set();
     this.namesKey = null;
     this.degraded = null;
@@ -830,6 +1000,8 @@ export class RtHub {
     this.acctAt = null;
     this.unobservedMs = 0;
     this.haltsSince = null;
+    this.fallSavedAt = -Infinity;
+    this.fallRestoredFor = null;
   }
 
   logOnce(key, raw) {
@@ -873,7 +1045,174 @@ export class RtHub {
   }
 
   demand(now) {
-    return this.liveSockets().length > 0 || now - this.lastSnapAt < RT_LIMITS.snapLingerMs * this.cfg.scale;
+    return this.liveSockets().length > 0 || now - this.lastSnapAt < RT_LIMITS.snapLingerMs * this.cfg.scale || now < this.keepUntil;
+  }
+
+  keep(ks, ms, now = this.now()) {
+    const topics = (Array.isArray(ks) ? ks : []).filter((k) => FALL_KEEP.topics.includes(k));
+    if (!topics.length || fallMode(this.env) === "off" || fallWatch(this.env) !== "always") return { kept: false, until: null };
+    const span = Number.isFinite(ms) ? Math.min(Math.max(0, ms), FALL_KEEP.maxMs) : FALL_KEEP.ms;
+    this.keepTopics = new Set(topics);
+    this.keepUntil = now + span * this.cfg.scale;
+    return { kept: true, until: this.keepUntil };
+  }
+
+  fallLive(now) {
+    return fallMode(this.env) !== "off" && fallRegular(now, this.clock);
+  }
+
+  ensureFallContext(now) {
+    if (this.fallCtxLoading || now - this.fallCtxAt < FALL_CONTEXT_MS * this.cfg.scale) return;
+    this.fallCtxAt = now;
+    this.fallCtxLoading = within(this.loadFallContext(this.env), 3000)
+      .then((ctx) => { if (ctx && ctx.names instanceof Map) this.fallCtx = ctx; })
+      .catch(() => { this.fallCtxAt = now - FALL_CONTEXT_MS * this.cfg.scale + 60000 * this.cfg.scale; this.logOnce("fall-context", { message: "rt fall context failed" }); })
+      .finally(() => { this.fallCtxLoading = null; });
+  }
+
+  async restoreFall(session) {
+    if (!this.store || typeof session !== "string" || this.fallRestoredFor === session) return false;
+    this.fallRestoredFor = session;
+    let saved = null;
+    try { saved = await within(this.store.get(FALL_STORE.prefix + session), 1500); } catch { this.logOnce("fall-restore", { message: "rt fall restore failed" }); return false; }
+    if (!saved || saved.session !== session || !Array.isArray(saved.rows)) return false;
+    const t = this.topics.wf;
+    const out = mergeTopic("wf", t.state, { items: saved.rows, meta: {}, vendorAt: null });
+    if (typeof this.upstream.fallRestore === "function") this.upstream.fallRestore(saved.book);
+    t.hasData = true;
+    this.takeFallNotes(session, saved.notes, saved.noteStats);
+    t.meta = this.withFallNotes(saved.meta && typeof saved.meta === "object" ? { ...saved.meta, restored: true } : { restored: true });
+    t.readAt = Number.isFinite(saved.at) ? saved.at : null;
+    t.rowsHeld = heldCount("wf", t.state);
+    if (out.rows.length > 0) this.resync(["wf"], "restored");
+    this.deriveAlerts();
+    return out.rows.length > 0;
+  }
+
+  deriveAlerts() {
+    const src = this.topics.wf;
+    const t = this.topics.wn;
+    if (!t || !src.meta || !realDay(src.meta.session)) return false;
+    const session = src.meta.session;
+    const meta = { session, rule: typeof src.meta.rule === "string" ? src.meta.rule : null, restored: src.meta.restored === true };
+    if (this.alertSession !== session) {
+      const had = t.hasData;
+      this.alertSession = session;
+      t.state = createTopicState("wn");
+      if (had) {
+        t.meta = meta;
+        t.rowsHeld = 0;
+        this.resync(["wn"], "session");
+      }
+    }
+    const out = mergeTopic("wn", t.state, { items: alertsOf(src.meta, this.fallNoteSession === session ? this.fallNotes : null), meta: {}, vendorAt: null });
+    const first = !t.hasData;
+    t.hasData = true;
+    t.readAt = this.now();
+    t.meta = meta;
+    t.rowsHeld = heldCount("wn", t.state);
+    if (out.rows.length > 0 || first) this.emit("wn", out.rows);
+    return out.rows.length > 0;
+  }
+
+  noteSession(session) {
+    if (this.fallNoteSession === session) return;
+    this.fallNoteSession = session;
+    this.fallNotes = new Map();
+    this.fallNoteStats = blankNoteStats();
+  }
+
+  takeFallNotes(session, notes, stats) {
+    if (!realDay(session)) return;
+    this.noteSession(session);
+    for (const n of Array.isArray(notes) ? notes : []) {
+      if (!validNote(n)) continue;
+      const held = this.fallNotes.get(n.ck);
+      if (!held || n.at > held.at) this.fallNotes.set(n.ck, n);
+    }
+    if (stats && typeof stats === "object") {
+      for (const k of Object.keys(this.fallNoteStats)) {
+        const v = stats[k];
+        if (Number.isSafeInteger(v) && v > this.fallNoteStats[k]) this.fallNoteStats[k] = v;
+      }
+    }
+    if (this.fallNoteStats.asked < this.fallNotes.size) this.fallNoteStats.asked = this.fallNotes.size;
+  }
+
+  withFallNotes(meta) {
+    if (!meta || typeof meta !== "object") return meta;
+    if (this.fallNoteSession === null || meta.session !== this.fallNoteSession || this.fallNotes.size === 0) {
+      if (!("notes" in meta)) return meta;
+      const { notes, ...rest } = meta;
+      return rest;
+    }
+    return { ...meta, notes: notesSent(this.fallNotes.values()) };
+  }
+
+  pumpFallNotes(now) {
+    const t = this.topics.wf;
+    if (this.fallNoteBusy || !this.running || !t.hasData || !t.meta || !Array.isArray(t.meta.clusters)) return false;
+    const session = t.meta.session;
+    if (!realDay(session) || fallMode(this.env) === "off" || noteMode(this.env) === "off" || !fallRegular(now, this.clock)) return false;
+    this.noteSession(session);
+    const left = FALL_NOTE.dayMax - this.fallNoteStats.asked;
+    let pick = null;
+    for (const c of t.meta.clusters) {
+      if (!c || typeof c.ck !== "string" || !noteDue(c, this.fallNotes.get(c.ck), { dayLeft: left })) continue;
+      if (!pick || c.s > pick.s || (c.s === pick.s && c.pc > pick.pc)) pick = c;
+    }
+    if (!pick) return false;
+    const prev = this.fallNotes.get(pick.ck) || null;
+    const facts = noteFacts(pick, t.state.ring, { ctx: this.fallCtx, session, again: prev !== null });
+    if (!facts) return false;
+    this.fallNoteBusy = true;
+    this.fallNoteStats.asked++;
+    const ask = this.noteFall ? Promise.resolve().then(() => this.noteFall(facts)) : Promise.resolve(null);
+    within(ask, FALL_NOTE.timeoutMs * this.cfg.scale)
+      .then((said) => said, () => { this.fallNoteStats.failed++; this.logOnce("fall-note", { message: "rt fall note failed" }); return null; })
+      .then((said) => {
+        if (this.fallNoteSession !== session) return;
+        const note = noteOf(facts, said, this.now(), prev);
+        this.fallNoteStats[note.by]++;
+        this.fallNotes.set(note.ck, note);
+        if (!this.running || !t.meta || t.meta.session !== session) return;
+        t.meta = this.withFallNotes(t.meta);
+        this.emit("wf", []);
+        this.deriveAlerts();
+      })
+      .catch(() => this.logOnce("fall-note", { message: "rt fall note failed" }))
+      .finally(() => { this.fallNoteBusy = false; });
+    return true;
+  }
+
+  fallFor(now) {
+    if (this.topics.wf.hasData) return;
+    const phase = phaseAt(now, this.clock);
+    const day = phase ? phase.session || phase.lastClosed || null : null;
+    this.restoreFall(day).catch(() => this.logOnce("fall-restore", { message: "rt fall restore failed" }));
+  }
+
+  saveFall(now) {
+    if (!this.store || !this.topics.wf.hasData || now - this.fallSavedAt < FALL_STORE.saveMs * this.cfg.scale) return;
+    const book = typeof this.upstream.fallDump === "function" ? this.upstream.fallDump() : null;
+    if (!book || typeof book.session !== "string") return;
+    this.fallSavedAt = now;
+    const t = this.topics.wf;
+    const mine = this.fallNoteSession === book.session;
+    const value = { v: 1, session: book.session, at: now, meta: t.meta, book, rows: t.state.ring.slice(-FALL_LIMITS.rowsMax),
+      notes: mine ? [...this.fallNotes.values()] : [], noteStats: mine ? { ...this.fallNoteStats } : blankNoteStats() };
+    Promise.resolve()
+      .then(() => this.store.put(FALL_STORE.prefix + book.session, value))
+      .then(() => this.store.get(FALL_STORE.index))
+      .then((list) => {
+        const days = (Array.isArray(list) ? list : []).filter((d) => typeof d === "string" && d !== book.session);
+        days.push(book.session);
+        days.sort();
+        const gone = days.splice(0, Math.max(0, days.length - FALL_STORE.keep));
+        const drops = typeof this.store.delete === "function" ? gone.map((d) => this.store.delete(FALL_STORE.prefix + d)) : [];
+        return Promise.all([this.store.put(FALL_STORE.index, days), ...drops]);
+      })
+      .catch(() => this.logOnce("fall-save", { message: "rt fall save failed" }));
   }
 
   send(ws, text) {
@@ -931,6 +1270,27 @@ export class RtHub {
     return names;
   }
 
+  rosterOrder() {
+    if (!this.roster) return [];
+    return [...((this.roster.focus && this.roster.focus.names) || []), ...(this.roster.ranked || []), ...(this.roster.names || [])];
+  }
+
+  namesFirst(first, max) {
+    const out = [];
+    const seen = new Set();
+    for (const t of [...first, ...this.rosterOrder()]) {
+      if (out.length >= max) break;
+      if (typeof t !== "string" || seen.has(t) || !TICKER_RE.test(t)) continue;
+      seen.add(t);
+      out.push(t);
+    }
+    return out;
+  }
+
+  priceNames() {
+    return this.namesFirst(this.focus, SOCKET_LIMITS.pxMax);
+  }
+
   onError(err) {
     const t = this.topics[err.k];
     if (!t) return;
@@ -953,7 +1313,7 @@ export class RtHub {
     t.hasData = true;
     t.readAt = at;
     t.vendorAt = out.vendorAt;
-    t.meta = up.k === "ht" ? { ...out.meta, since: new Date(this.haltsSince ?? at).toISOString() } : out.meta;
+    t.meta = up.k === "ht" ? { ...out.meta, since: new Date(this.haltsSince ?? at).toISOString() } : up.k === "wf" ? this.withFallNotes(out.meta) : out.meta;
     t.full = out.full;
     t.lastOkAt = at;
     t.fails = 0;
@@ -970,6 +1330,7 @@ export class RtHub {
     }
     if (up.k === "px") for (const r of out.rows) if (r[1] !== null) t.rowLag.add(at - r[1]);
     this.emit(up.k, out.rows);
+    if (up.k === "wf") this.deriveAlerts();
     if (this.waiters.length) for (const w of this.waiters.slice()) w.check();
   }
 
@@ -995,19 +1356,24 @@ export class RtHub {
 
   freshOf(k, now) {
     const t = this.topics[k];
+    if (k === "wn") return { ...this.freshOf("wf", now), klass: RT_TOPICS.wn.klass };
     if (k === "ht") return this.haltsFresh(now);
-    if (k === "tr" || k === "nf") return this.printsFresh(now, k);
+    if (k === "wf" && !fallRegular(now, this.clock)) return socketOnlyStream("wf", this.session, "closed", "market-closed");
+    if (k === "tr" || k === "nf" || k === "gs" || k === "wf") return this.printsFresh(now, k);
     if (!t.hasData) return pendingStream(k);
     return streamEntry({ k, readAt: t.readAt, vendorAt: t.vendorAt, session: this.session, now, clock: this.clock, updatedAt: t.readAt });
   }
 
-  snapshotFrame(k, now) {
+  snapshotFrame(k, now, f = null) {
     const t = this.topics[k];
     const sq = this.counter.peek(k);
-    if (!t.hasData) return frame(k, { ep: this.ep, sq, at: now, snap: true, fresh: pendingStream(k), meta: { cold: true }, rows: [] });
+    if (!t.hasData) {
+      const shut = (k === "wf" || k === "wn") && !fallRegular(now, this.clock);
+      return frame(k, { ep: this.ep, sq, at: now, snap: true, fresh: shut ? socketOnlyStream(k, this.session, "closed", "market-closed") : pendingStream(k), meta: { cold: true }, rows: [] });
+    }
     const meta = { ...t.meta, ...t.full };
     if (RT_ROW_FIELDS[k]) meta.cols = RT_ROW_FIELDS[k];
-    return frame(k, { ep: this.ep, sq, at: now, snap: true, fresh: this.freshOf(k, now), meta, rows: snapshotRows(k, t.state, t.readAt) });
+    return frame(k, { ep: this.ep, sq, at: now, snap: true, fresh: this.freshOf(k, now), meta, rows: rowsForName(k, snapshotRows(k, t.state, t.readAt), f) });
   }
 
   emit(k, rows) {
@@ -1015,22 +1381,39 @@ export class RtHub {
     const now = this.now();
     const sq = this.counter.next(k);
     if (rows.length === 0) t.emptyFrames++;
-    const delta = JSON.stringify(frame(k, { ep: this.ep, sq, at: now, fresh: this.freshOf(k, now), meta: t.meta, rows }));
-    let snap = null;
+    const base = { ep: this.ep, sq, at: now, fresh: this.freshOf(k, now), meta: t.meta };
+    const named = RT_PER_NAME.includes(k);
+    const deltas = new Map();
+    const snaps = new Map();
+    const deltaOf = (f) => {
+      const key = named ? f : "*";
+      let text = deltas.get(key);
+      if (text === undefined) {
+        text = JSON.stringify(frame(k, { ...base, rows: rowsForName(k, rows, f) }));
+        deltas.set(key, text);
+      }
+      return text;
+    };
+    if (!named) deltaOf(null);
     let sent = 0;
     for (const ws of this.liveSockets()) {
       const st = this.sockState(ws);
       if (!st.topics.has(k)) continue;
-      if (st.have.has(k)) this.send(ws, delta);
+      if (st.have.has(k)) this.send(ws, deltaOf(st.f));
       else {
-        if (snap === null) snap = JSON.stringify(this.snapshotFrame(k, now));
+        const key = named ? st.f : "*";
+        let snap = snaps.get(key);
+        if (snap === undefined) {
+          snap = JSON.stringify(this.snapshotFrame(k, now, st.f));
+          snaps.set(key, snap);
+        }
         this.send(ws, snap);
         st.have.add(k);
       }
       sent++;
     }
     t.frames++;
-    t.bytes += delta.length;
+    for (const text of deltas.values()) t.bytes += text.length;
     t.lastFrameAt = now;
     if (sent) this.lastBroadcastAt = now;
   }
@@ -1050,17 +1433,27 @@ export class RtHub {
   resync(ks, reason) {
     const now = this.now();
     this.broadcastCtl("resync", { reason, k: ks });
-    const texts = {};
+    const texts = new Map();
     for (const k of ks) {
       if (!this.topics[k].hasData) continue;
       this.counter.next(k);
-      texts[k] = JSON.stringify(this.snapshotFrame(k, now));
+      texts.set(k, new Map());
     }
+    const textOf = (k, f) => {
+      const byName = texts.get(k);
+      const key = RT_PER_NAME.includes(k) ? f : "*";
+      let text = byName.get(key);
+      if (text === undefined) {
+        text = JSON.stringify(this.snapshotFrame(k, now, f));
+        byName.set(key, text);
+      }
+      return text;
+    };
     for (const ws of this.liveSockets()) {
       const st = this.sockState(ws);
-      for (const k of Object.keys(texts)) {
+      for (const k of texts.keys()) {
         if (!st.topics.has(k)) continue;
-        this.send(ws, texts[k]);
+        this.send(ws, textOf(k, st.f));
         st.have.add(k);
       }
     }
@@ -1069,7 +1462,7 @@ export class RtHub {
   helloFor(ws, st, now) {
     const frames = [];
     for (const k of st.topics) {
-      frames.push(this.snapshotFrame(k, now));
+      frames.push(this.snapshotFrame(k, now, st.f));
       if (this.topics[k].hasData) st.have.add(k);
     }
     const phase = this.phase || phaseAt(now, this.clock);
@@ -1100,6 +1493,7 @@ export class RtHub {
     this.persist(ws, st);
     if (!this.running) this.start(now);
     this.send(ws, JSON.stringify(this.helloFor(ws, st, now)));
+    if (st.topics.has("wf") || st.topics.has("wn")) this.fallFor(now);
     const phase = phaseAt(now, this.clock);
     if (!inSession(phase)) {
       this.closedKey = closedKeyOf(closedInfo(phase));
@@ -1127,13 +1521,15 @@ export class RtHub {
     const m = p.msg;
     if (m.t === "sub") {
       const before = st.topics;
+      const was = st.f;
       st.topics = new Set(m.k);
       if (m.f !== undefined) st.f = m.f;
       for (const k of Array.from(st.have)) if (!st.topics.has(k)) st.have.delete(k);
       this.persist(ws, st);
+      if ((st.topics.has("wf") && !before.has("wf")) || (st.topics.has("wn") && !before.has("wn"))) this.fallFor(now);
       for (const k of st.topics) {
-        if (before.has(k) && st.have.has(k)) continue;
-        this.send(ws, JSON.stringify(this.snapshotFrame(k, now)));
+        if (before.has(k) && st.have.has(k) && !(RT_PER_NAME.includes(k) && st.f !== was)) continue;
+        this.send(ws, JSON.stringify(this.snapshotFrame(k, now, st.f)));
         if (this.topics[k].hasData) st.have.add(k);
       }
       return;
@@ -1150,7 +1546,7 @@ export class RtHub {
     if (!st.topics.has(m.k)) return;
     if (now - (st.lastRs[m.k] || 0) < RT_LIMITS.rsMinGapMs * this.cfg.scale) return;
     st.lastRs[m.k] = now;
-    this.send(ws, JSON.stringify(this.snapshotFrame(m.k, now)));
+    this.send(ws, JSON.stringify(this.snapshotFrame(m.k, now, st.f)));
     if (this.topics[m.k].hasData) st.have.add(m.k);
   }
 
@@ -1166,6 +1562,7 @@ export class RtHub {
     const gx = [];
     const tr = [];
     const nf = [];
+    const gs = [];
     const want = new Set();
     let n = 0;
     for (const ws of list) {
@@ -1178,10 +1575,12 @@ export class RtHub {
         if (st.topics.has("gx")) gx.push(st.f);
         if (st.topics.has("tr")) tr.push(st.f);
         if (st.topics.has("nf")) nf.push(st.f);
+        if (st.topics.has("gs")) gs.push(st.f);
       }
     }
     const linger = RT_LIMITS.snapLingerMs * this.cfg.scale;
     for (const k of RT_TOPIC_KEYS) if (now - (this.snapAt[k] ?? -Infinity) < linger) want.add(k);
+    if (now < this.keepUntil) for (const k of this.keepTopics) want.add(k);
     for (const t of Object.keys(this.snapFocus)) {
       if (now - this.snapFocus[t] < linger) focus.push(t);
       else delete this.snapFocus[t];
@@ -1192,11 +1591,16 @@ export class RtHub {
     if (!this.gxNames.length) want.delete("gx");
     this.trNames = pickFocus(tr).slice(0, PRINTS_LIMITS.namesMax);
     if (!this.trNames.length) want.delete("tr");
-    this.nfNames = pickFocus(nf).slice(0, NETFLOW_LIMITS.namesMax);
+    this.nfNames = want.has("nf") ? this.namesFirst(pickFocus(nf), NETFLOW_LIMITS.namesMax) : [];
     if (!this.nfNames.length) want.delete("nf");
     keepNames(this.topics.tr.state, this.trNames);
     keepNames(this.topics.nf.state, this.nfNames);
+    this.gsNames = pickFocus(gs).slice(0, GAMMA_LIMITS.namesMax);
+    if (!this.gsNames.length) want.delete("gs");
+    keepGammaNames(this.topics.gs.state, this.gsNames);
     if (!this.haltsOn()) want.delete("ht");
+    if (want.has("wn")) want.add("wf");
+    if (!this.fallLive(now)) want.delete("wf");
     this.setDemand(want, now);
     return n;
   }
@@ -1376,8 +1780,14 @@ export class RtHub {
     this.session = session;
     this.refreshSession(session);
     this.refreshNames();
+    if (this.demanded.has("wf")) {
+      this.ensureFallContext(now);
+      await this.restoreFall(session);
+    }
     await this.upstream.tick(now);
     const end = this.now();
+    this.pumpFallNotes(end);
+    this.saveFall(end);
     if (!this.demand(end)) { this.stop(); return null; }
     this.evaluate(end);
     this.account(end);
@@ -1449,12 +1859,13 @@ export class RtHub {
     if (!this.running) this.start(now);
     const phase = phaseAt(now, this.clock);
     const polled = ks.filter((k) => !RT_SOCKET_ONLY.includes(k) && (k !== "gx" || this.gxNames.length > 0));
+    if ((ks.includes("wf") || ks.includes("wn")) && !this.topics.wf.hasData && phase) await this.restoreFall(phase.session || phase.lastClosed || null);
     if (inSession(phase) && polled.some((k) => !this.topics[k].hasData)) {
       this.host.wake(10);
       await this.waitData(polled, RT_LIMITS.snapWaitMs);
     } else this.host.wake(this.cfg.scale * RT_LIMITS.alarmMaxMs);
     const at = this.now();
-    const frames = ks.map((k) => this.snapshotFrame(k, at));
+    const frames = ks.map((k) => this.snapshotFrame(k, at, f));
     const current = phaseAt(at, this.clock);
     if (!inSession(current)) frames.push(this.closedFrame(current, at));
     if (this.degraded) {
@@ -1504,10 +1915,11 @@ export class RtHub {
       lastSnapAt: Number.isFinite(this.lastSnapAt) ? this.lastSnapAt : null,
       roster: {
         n: this.roster ? this.roster.names.length : 0, focus: this.focus, source: this.roster ? this.roster.focus.source : null,
-        at: this.rosterAt || null, error: this.rosterError, gex: this.gxNames, trades: this.trNames, flows: this.nfNames,
+        at: this.rosterAt || null, error: this.rosterError, gex: this.gxNames, trades: this.trNames, flows: this.nfNames, strikes: this.gsNames,
       },
       calls: { minuteTotal: this.budget.used(now), perMinute: this.budget.perMinute },
       degraded: this.degraded,
+      fall: { notes: { ...this.fallNoteStats, held: this.fallNotes.size, busy: this.fallNoteBusy, session: this.fallNoteSession, by: this.noteFall ? "hook" : "rule", dayMax: FALL_NOTE.dayMax } },
       killSwitches: { FLOWS_RT_MODE: this.cfg.mode, FLOWS_RT_AUDIENCE: this.cfg.audience, FLOWS_RT_UPSTREAM: this.cfg.upstream },
       topics,
     });
@@ -1521,8 +1933,9 @@ export function createHub({ fetchImpl, connect, timers, ...rest }) {
       const restUp = createRestUpstream({ ...o, fetchImpl });
       if (o.cfg.upstream !== "socket") return restUp;
       const held = new Map();
-      const socket = createSocketUpstream({ cfg: o.cfg, connect, now: o.now, random: o.random, timers, held });
-      return createCompositeUpstream({ rest: restUp, socket, held, now: o.now });
+      const main = createSocketUpstream({ cfg: o.cfg, connect, now: o.now, random: o.random, timers, held });
+      const fall = createSocketUpstream({ cfg: o.cfg, connect, now: o.now, random: o.random, timers, held: new Map() });
+      return createCompositeUpstream({ rest: restUp, socket: createSplitSocket(main, fall), held, now: o.now });
     },
   });
 }
@@ -1539,7 +1952,16 @@ export class Pulse {
     if (typeof WebSocketRequestResponsePair === "function") ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     this.hub = createHub({
       env,
-      host: { sockets: () => ctx.getWebSockets(), wake: (ms) => this.arm(ms) },
+      noteFall: typeof this.noteFall === "function" ? (facts) => this.noteFall(facts) : null,
+      host: {
+        sockets: () => ctx.getWebSockets(),
+        wake: (ms) => this.arm(ms),
+        store: {
+          get: (key) => ctx.storage.get(key),
+          put: (key, value) => ctx.storage.put(key, value),
+          delete: (key) => ctx.storage.delete(key),
+        },
+      },
     });
     if (this.hub.liveSockets().length) this.arm(50);
   }
@@ -1596,6 +2018,14 @@ export class Pulse {
       return jsonResponse(out.frames, 200, out.headers);
     }
     if (url.pathname === "/status") return jsonResponse(this.hub.status());
+    if (url.pathname === "/keep") {
+      if (request.method !== "POST") return jsonResponse({ error: { code: "method_not_allowed", message: "Method not allowed" } }, 405);
+      const ks = (url.searchParams.get("k") || "").split(",").filter((k) => RT_TOPIC_KEYS.includes(k));
+      const ms = Number(url.searchParams.get("ms"));
+      const out = this.hub.keep(ks, Number.isFinite(ms) ? ms : null, this.hub.now());
+      if (out.kept) this.arm(10);
+      return jsonResponse(out);
+    }
     return jsonResponse({ error: { code: "not_found", message: "Not found" } }, 404);
   }
 
