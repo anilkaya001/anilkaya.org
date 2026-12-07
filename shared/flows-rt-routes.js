@@ -25,10 +25,14 @@ export function gateTopics(topics, admitted) {
   return { ok: true, topics: topics.filter((k) => k !== "ht"), dropped: "ht" };
 }
 
+const FALL_GATED = Object.freeze(["wf", "wn"]);
+
 export function gateFall(asked, admitted) {
-  if (!asked || !asked.ok || !asked.topics.includes("wf") || admitted) return asked;
-  if (asked.topics.length === 1) return { ok: false };
-  return { ok: true, topics: asked.topics.filter((k) => k !== "wf"), dropped: asked.dropped ? asked.dropped + ",wf" : "wf" };
+  if (!asked || !asked.ok || admitted || !asked.topics.some((k) => FALL_GATED.includes(k))) return asked;
+  const topics = asked.topics.filter((k) => !FALL_GATED.includes(k));
+  if (!topics.length) return { ok: false };
+  const gone = FALL_GATED.filter((k) => asked.topics.includes(k)).join(",");
+  return { ok: true, topics, dropped: asked.dropped ? asked.dropped + "," + gone : gone };
 }
 
 export async function keepFall(env, at) {

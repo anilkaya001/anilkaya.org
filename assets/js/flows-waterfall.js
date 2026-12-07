@@ -110,10 +110,12 @@
   const moneyOf = (cents) => (finite(cents) ? F.money(cents / 100) : DASH);
   const rightWord = (r) => (r === "c" ? "Call" : r === "p" ? "Put" : DASH);
 
+  const HASH_CK = /^([A-Z][A-Z0-9.-]{0,9})\|([cp])\|(\d{4}-\d{2}-\d{2})$/;
+
   const S = {
     data: null, filter: { level: "flag", right: "", t: "" }, view: "prints", aside: "notes",
     sel: null, frozen: false, hover: false, held: null, arrived: 0, born: new Map(), lag: [], segs: {}, off: false,
-    noteSeen: new Set(), primed: false, announce: null,
+    noteSeen: new Set(), primed: false, announce: null, want: null,
   };
   const status = $("wfStatus"), list = $("wfList"), empty = $("wfEmpty"), foot = $("wfFoot");
   const stage = $("wfStage"), detail = $("wfDetail"), clu = $("wfClusters"), fun = $("wfFunnel"), nns = $("wfNotes");
@@ -548,11 +550,24 @@
       const n = fresh.sort((a, b) => b.at - a.at)[0];
       S.announce = { text: "Neuron note on " + n.t + " " + rightWord(n.r).toLowerCase() + " " + F.day(n.e) + ". " + n.text, until: Date.now() + 6000 };
     }
+    if (S.want && next && next.rows && next.rows.some((r) => r.ck === S.want.ck)) {
+      const w = S.want;
+      S.want = null;
+      openCluster(w.ck, w.t, w.r);
+      return;
+    }
     if (!S.sel && next && next.rows && next.rows.length) {
       const first = next.rows.find((r) => keep(r, S.filter));
       if (first && window.matchMedia("(min-width: 900px)").matches) S.sel = first.id;
     }
     paint();
+  }
+
+  function hashCluster() {
+    let v = null;
+    try { v = new URLSearchParams(location.hash.slice(1)).get("ck"); } catch (e) { v = null; }
+    const m = typeof v === "string" ? HASH_CK.exec(v) : null;
+    return m ? { ck: v, t: m[1], r: m[2] } : null;
   }
 
   function pickRight(r) {
@@ -689,6 +704,11 @@
     }, 1000);
   }
 
+  S.want = hashCluster();
+  window.addEventListener("hashchange", () => {
+    S.want = hashCluster();
+    if (S.data) take(null);
+  });
   wire();
   if (!UI.rt || typeof UI.rt.connect !== "function") { paint(); return; }
   const rt = UI.rt.connect({ topics: ["wf"], primary: ["wf"] });

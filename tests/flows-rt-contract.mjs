@@ -43,10 +43,11 @@ const cpuMs = () => { const u = process.threadCpuUsage(); return (u.user + u.sys
 const rtFlat = (o) => JSON.stringify(Object.keys(o).sort());
 
 {
-  deep(RT.RT_TOPIC_KEYS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf"], "five polled data topics, the halts channel, the prints channel, a name's net flow, its gamma by strike and the waterfall");
+  deep(RT.RT_TOPIC_KEYS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf", "wn"], "five polled data topics, the halts channel, the prints channel, a name's net flow, its gamma by strike, the waterfall and its strong clusters");
   deep(RT.RT_DEFAULT_TOPICS, ["px", "fl", "gx", "mk", "nw"], "the five polled topics are what a caller that names none is given: the halts channel is asked for by name only");
-  deep(RT.RT_SOCKET_ONLY, ["ht", "tr", "nf", "gs", "wf"], "the halts, prints, net flow, strike gamma and waterfall channels are the five topics the socket alone carries");
-  deep(RT.RT_KINDS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf", "ctl"], "ten data topics and the control channel");
+  deep(RT.RT_SOCKET_ONLY, ["ht", "tr", "nf", "gs", "wf", "wn"], "the halts, prints, net flow, strike gamma and waterfall channels and the waterfall's strong clusters are the six topics the socket alone carries");
+  deep(RT.RT_DERIVED, { wn: "wf" }, "the strong clusters are derived by the hub from the waterfall and read no channel of their own");
+  deep(RT.RT_KINDS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf", "wn", "ctl"], "eleven data topics and the control channel");
   deep(RT.RT_CTL, ["hello", "hb", "resync", "degraded", "closed", "bye"], "six control frames");
   deep(RT.RT_ENVELOPE_KEYS, ["v", "k", "ep", "sq", "at", "snap", "fresh", "meta", "rows"], "the envelope keys, in order");
   for (const [name, v] of Object.entries({ RT_TOPICS: RT.RT_TOPICS, RT_LIMITS: RT.RT_LIMITS, RT_CLOSE: RT.RT_CLOSE, RT_ROW_FIELDS: RT.RT_ROW_FIELDS })) {
@@ -1029,7 +1030,7 @@ const seqOk = (ws) => {
   deep(TOPICS.map((k) => [st.topics[k].window.klass, st.topics[k].window.liveMs, st.topics[k].window.staleMs]),
     TOPICS.map((k) => [RT.RT_TOPICS[k].klass, (FRESH_CLASSES[RT.RT_TOPICS[k].klass].liveS + RT.RT_TOPICS[k].barS) * 1000, (FRESH_CLASSES[RT.RT_TOPICS[k].klass].staleS + RT.RT_TOPICS[k].barS) * 1000]),
     "status: each topic carries its own live and stale windows, the class's line plus the vendor's bar (prices and alerts 15 s and 60 s, gamma 90 s and 180 s, market tide 330 s and 420 s, news 75 s and 300 s)");
-  deep(RT.RT_TOPIC_KEYS.map((k) => st.topics[k].demanded), [true, false, false, false, false, false, false, false, false, false], "status: and says which are demanded");
+  deep(RT.RT_TOPIC_KEYS.map((k) => st.topics[k].demanded), [true, false, false, false, false, false, false, false, false, false, false], "status: and says which are demanded");
   deep(Array.from(r.hub.plan.topics), ["px"], "demand: the plan's topics are the union of what sockets ask");
   r.hub.lastBroadcastAt = 0;
   r.hub.beat(r.state.t, false);
@@ -2324,7 +2325,7 @@ const seqOk = (ws) => {
     }
     const toml = read("wrangler.toml");
     const socketTopics = Object.entries(RT.RT_UPSTREAM).filter(([, v]) => v.channels.length > 0).map(([k]) => k);
-    ok(socketTopics.length === RT.RT_TOPIC_KEYS.length && RT.RT_TOPIC_KEYS.length === 10, "redaction: every topic, the halts, prints, net flow, strike gamma and waterfall channels included, names feed socket channels, so the credential rules apply to the object that will open them");
+    ok(socketTopics.length === RT.RT_TOPIC_KEYS.length && RT.RT_TOPIC_KEYS.length === 11, "redaction: every topic, the halts, prints, net flow, strike gamma and waterfall channels and the waterfall's strong clusters included, names feed socket channels, so the credential rules apply to the object that will open them");
     ok(/\[observability\.traces\]\nenabled = false\n/.test(toml), "redaction: and traces are switched off in wrangler.toml, where a span would record the socket URL's query");
   }
 }

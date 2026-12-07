@@ -13,8 +13,9 @@
   var STATE_NAME = Object.freeze({ calm: "quiet", watching: "watching live", signal: "has a signal", conflict: "sees two readings that disagree", stale: "resting" });
   var PREF = Object.freeze({ on: 2, quiet: 1, off: 0 });
   var PREF_BY = Object.freeze(["off", "quiet", "on"]);
-  var KIND_LABEL = Object.freeze({ surge: "Heavy flow", repeat: "Same strike again", flip: "Flow turned", cluster: "One expiry", sweeps: "Fast windows", size: "Big window", sector: "Sector together" });
-  var KIND_SHORT = Object.freeze({ surge: "heavy flow", repeat: "same strike again", flip: "flow turned", cluster: "flow in one expiry", sweeps: "fast windows", size: "one big window", sector: "sector together" });
+  var KIND_LABEL = Object.freeze({ surge: "Heavy flow", repeat: "Same strike again", flip: "Flow turned", cluster: "One expiry", sweeps: "Fast windows", size: "Big window", sector: "Sector together", fall: "Waterfall" });
+  var KIND_SHORT = Object.freeze({ surge: "heavy flow", repeat: "same strike again", flip: "flow turned", cluster: "flow in one expiry", sweeps: "fast windows", size: "one big window", sector: "sector together", fall: "strong prints" });
+  var NOTE_BY = Object.freeze({ model: "Model wording · every figure printed by the site", rule: "Written from the rule's figures · no model" });
   var VERDICT_GLYPH = Object.freeze({ cheap: "▼", rich: "▲" });
   var WHY_TEXT = Object.freeze({
     ok: "Priced from last night's chain.",
@@ -44,7 +45,8 @@
     pref: "on", mode: host.getAttribute("data-oracle") === "quiet" ? "quiet" : "on", route: "idle",
     top: null, rec: new Map(), recFail: new Map(), msgs: [], open: false, opener: null, behind: [], expanded: new Set(),
     lastFlowAt: null, announceAt: 0, announceQ: null, announceTimer: null, gesture: false, toastTimer: null, undoUntil: 0, undoTimer: null,
-    liveState: L.createState(), unsub: null, hidden: false, asked: new Set(), batchAt: 0, nnState: ""
+    liveState: L.createState(), unsub: null, hidden: false, asked: new Set(), batchAt: 0, nnState: "",
+    fallRt: null, fallOff: null, fallSeen: new Map(), fallPrimed: false
   };
 
   function cookie(name) {
@@ -147,12 +149,17 @@
     var f = rt && typeof rt.fresh === "function" ? rt.fresh("fl") : null;
     return !!f && f.state === "live";
   }
+  function fallLive() {
+    var rt = U.rt;
+    var f = S.fallRt && rt && typeof rt.fresh === "function" ? rt.fresh("wn") : null;
+    return !!f && f.state === "live";
+  }
   function stateNow() {
     if (bestMsg()) return "signal";
     var rec = focusRec();
     if (rec && rec.state === "signal") return "signal";
     if (rec && rec.state === "conflict") return "conflict";
-    if (feedLive()) return "watching";
+    if (feedLive() || fallLive()) return "watching";
     if (S.route === "absent" || S.route === "failed") return "stale";
     if (rec && rec.state === "stale") return "stale";
     return "calm";
@@ -301,7 +308,10 @@
     setCookie("fn_oracle", p);
     S.pref = readPref();
     if (S.pref === "off") { setOpen(false); dropToast(); }
-    else if (S.route === "idle") { loadTop(); loadRec(ticker()); }
+    else {
+      if (S.route === "idle") { loadTop(); loadRec(ticker()); }
+      watchFall();
+    }
     paint();
     if (S.pref === "off" && was !== "off") {
       say("Neuron hidden. Undo brings it back.");
@@ -316,6 +326,7 @@
     if (p === "off") { setOpen(false); dropToast(); }
     else {
       if (S.route === "idle") { loadTop(); loadRec(ticker()); }
+      watchFall();
       if (was === "off") U.defer("nn-orb", { when: "idle" }).then(function () { if (window.FlowsUI.nnOrb) window.FlowsUI.nnOrb.scan(); });
     }
     paint();
@@ -526,11 +537,14 @@
   }
 
   function msgCard(m) {
-    var link = h("a", { class: "orc-open", href: "/flows/ticker/?t=" + encodeURIComponent(m.ticker) }, "Open " + m.ticker);
+    var link = m.kind === "fall" && m.ck
+      ? h("a", { class: "orc-open", href: "/flows/waterfall/#ck=" + encodeURIComponent(m.ck) }, "Open in the Waterfall")
+      : h("a", { class: "orc-open", href: "/flows/ticker/?t=" + encodeURIComponent(m.ticker) }, "Open " + m.ticker);
     var pips = h("span", { class: "orc-pips", role: "img", "aria-label": "Strength " + m.strength + " of 3" }, [1, 2, 3].map(function (n) { return h("i", { class: n <= m.strength ? "on" : "" }); }));
     var card = h("article", { class: "orc-card orc-msg", tabindex: "0", "data-kind": m.kind },
       h("div", { class: "orc-card-h" }, h("span", { class: "orc-kind" }, KIND_LABEL[m.kind] || "Flow"), pips, h("time", { class: "orc-time" }, K.trt(m.at))),
       h("p", { class: "orc-hl" }, m.say || DASH),
+      m.note ? h("p", { class: "orc-note", "data-by": m.note.by }, h("span", { class: "orc-note-by" }, NOTE_BY[m.note.by]), m.note.text) : null,
       h("ul", { class: "orc-facts" }, (m.facts || []).map(function (f) { return h("li", null, h("span", null, f.label), h("b", null, f.display)); })),
       link);
     card.addEventListener("click", function (e) {
@@ -549,6 +563,10 @@
     if (msgs.length) { msgs.forEach(function (m) { box.append(msgCard(m)); }); if (S.liveState.quiet > 0) box.append(h("p", { class: "orc-prov" }, "+" + S.liveState.quiet + " more quiet ones")); return box; }
     if (feedLive() || S.lastFlowAt) {
       box.append(h("p", { class: "orc-quiet" }, feedLive() ? "Watching live. Nothing has cleared its bar." : "Quiet. The last flow was at " + K.trt(S.lastFlowAt) + "."));
+      return box;
+    }
+    if (fallLive()) {
+      box.append(h("p", { class: "orc-quiet" }, "Watching the Waterfall live. No cluster has turned strong in the last hour."));
       return box;
     }
     var m = U.freshness && typeof U.freshness.market === "function" ? U.freshness.market() : null;
@@ -714,6 +732,56 @@
     paint();
   }
 
+  function fallOpen() { return !!document.querySelector('a[href="/flows/waterfall/"]'); }
+
+  function watchFall() {
+    if (S.fallRt || S.pref === "off" || !U.rt || typeof U.rt.connect !== "function" || typeof U.rt.fallAlerts !== "function" || !fallOpen()) return;
+    S.fallRt = U.rt.connect({ topics: ["wn"], primary: [], quiet: true });
+    if (S.fallRt && typeof S.fallRt.on === "function") S.fallOff = S.fallRt.on("wn", onFall);
+  }
+
+  function fallMsg(a) {
+    var F = U.F;
+    return {
+      id: "fall:" + a.id, ck: a.id, ticker: a.t, kind: "fall", strength: a.s >= 90 ? 3 : a.s >= 80 ? 2 : 1, at: a.ts,
+      say: W.liveSay({ kind: "fall", t: a.t, r: a.r, e: a.e, n: a.n, pc: a.pc, s: a.s }),
+      note: a.note && typeof a.note.text === "string" && a.note.text ? { text: a.note.text, by: a.note.by === "model" ? "model" : "rule" } : null,
+      facts: [
+        { label: "Prints", display: F.int(a.n) },
+        { label: "Strikes", display: typeof a.ks === "number" ? F.int(a.ks) : DASH },
+        { label: "Score", display: F.int(a.s) + " of 100" },
+      ],
+    };
+  }
+
+  function onFall() {
+    var got = U.rt && typeof U.rt.fallAlerts === "function" ? U.rt.fallAlerts() : null;
+    if (!got) { paint(); return; }
+    var now = Date.now(), fresh = [], changed = false;
+    got.rows.forEach(function (a) {
+      var sig = a.s + "|" + a.n + "|" + (a.note ? a.note.k + "|" + a.note.by : "");
+      var held = S.fallSeen.get(a.id);
+      if (held === sig) return;
+      S.fallSeen.set(a.id, sig);
+      var m = fallMsg(a);
+      var at = -1;
+      for (var i = 0; i < S.msgs.length; i++) if (S.msgs[i].id === m.id) at = i;
+      if (at >= 0) S.msgs[at] = m; else S.msgs.push(m);
+      changed = true;
+      if (held === undefined && S.fallPrimed) fresh.push(m);
+    });
+    S.fallPrimed = true;
+    S.msgs = S.msgs.filter(function (m) { return now - m.at <= 120 * MIN; });
+    if (fresh.length && S.pref !== "off") {
+      fresh.forEach(function (m) { host.dispatchEvent(new CustomEvent("oracle:signal", { bubbles: true, detail: { id: m.id, ticker: m.ticker } })); });
+      var top = fresh.slice().sort(function (a, b) { return b.strength - a.strength || b.at - a.at; })[0];
+      say("Neuron: " + top.say);
+      if (S.pref === "on" && !S.open && window.matchMedia("(max-width: 767.98px)").matches) showToast(top.ticker + " · " + KIND_SHORT.fall);
+      buzz();
+    }
+    if (changed) paint();
+  }
+
   function placeSay() {
     var sp = document.querySelector("#fxBar .fx-bar-sp");
     var r = sp ? sp.getBoundingClientRect() : null;
@@ -787,6 +855,7 @@
     if (sp && typeof ResizeObserver === "function") { S.ro = new ResizeObserver(placeSay); S.ro.observe(sp); }
     document.addEventListener("pointerdown", function () { S.gesture = true; }, { once: true });
     if (U.rt && typeof U.rt.on === "function") S.unsub = U.rt.on("fl", onFlow);
+    watchFall();
     var tick = setInterval(function () { if (!document.hidden) paintOrb(); }, 60000);
     S.timer = tick;
     paint();
@@ -797,6 +866,10 @@
 
   function destroy() {
     if (S.unsub) S.unsub();
+    if (S.fallOff) S.fallOff();
+    if (S.fallRt && typeof S.fallRt.close === "function") S.fallRt.close();
+    S.fallRt = null;
+    S.fallOff = null;
     clearInterval(S.timer);
     clearTimeout(S.toastTimer);
     clearTimeout(S.announceTimer);

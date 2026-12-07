@@ -53,6 +53,11 @@ function battery(src) {
   for (const k of ["surge", "repeat", "flip", "cluster", "sweeps", "size", "sector"]) {
     msgs.push(words.liveSay({ kind: k, ticker: "SYO001", prem: 960000, usual: 307692, k: 3.1, minutes: 30, strike: 65, side: "call", expiry: "2026-11-20", n: 4, l: 0.5, earlier: -0.5, now: "bullish", before: "bearish", share: 0.8, size: 900, sector: "Technology", names: ["SYO001", "SYO002"], event: true, sessions: 3 }));
   }
+  for (const f of [{ n: 1, r: "c", pc: 4210000 }, { n: 12, r: "p", pc: 98765432 }]) {
+    const said = words.liveSay({ kind: "fall", t: "SYO001", e: "2026-12-19", s: 78, ...f });
+    check(said === `${f.n} ${f.r === "p" ? "put" : "call"} ${f.n === 1 ? "print" : "prints"} on SYO001 for Dec 19 drew ${fmt.money(f.pc / 100)}, bought on the ask side. The Waterfall's rule scores the cluster 78 of 100.`, `the Waterfall words say what the rule measured (${said})`);
+    msgs.push(said);
+  }
   texts.push(...msgs);
   for (const t of texts) {
     check(!banned.test(t), `banned word in: ${t}`);

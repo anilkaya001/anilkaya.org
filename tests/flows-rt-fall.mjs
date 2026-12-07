@@ -167,6 +167,40 @@ function leafBattery(M) {
   want(u.names.get(NAME).ed === 3 && Math.abs(u.names.get(NAME).mc - 25e8) < 1e-3, "the context decodes the stored columns by their own scales");
   want(u.names.get("SYA202").ed === null && u.names.get("SYA202").mc === null, "a report count that is not whole, and a cap of zero, are absent, never zero");
   want(!u.names.has("BAD TICKER") && u.session === PREV, "and a name that is not a ticker is left out");
+
+  const probe = M.createFallBook();
+  probe.open(DAY, T0);
+  probe.setContext(ctx);
+  const single = probe.add(ot({ id: "s-0" })).row;
+  if (!single || !Number.isFinite(single.s)) { want(false, "the informed shape passes and scores, so the strong time can be measured"); return bad; }
+  const line = M.clusterScore({ top: single.s, n: 2 });
+  const rule = { ...M.FALL_RULE, strongAt: line };
+  const sb = M.createFallBook({ rule });
+  sb.open(DAY, T0);
+  sb.setContext(ctx);
+  sb.add(ot({ id: "s-1", executed_at: T0 }));
+  const metaAlerts = (b) => (Array.isArray(b.meta().alerts) ? b.meta().alerts : null);
+  want(sb.alertRows().length === 0 && metaAlerts(sb) !== null && metaAlerts(sb).length === 0, `a cluster under the strong line (${line}) is not an alert`);
+  sb.add(ot({ id: "s-2", executed_at: T0 + 90000 }));
+  const al = sb.alertRows();
+  want(al.length === 1 && al[0].ss === T0 + 90000 && al[0].s === line, `a cluster turns strong at the time of the print that carries it over the line (${al[0] && al[0].ss - T0})`);
+  sb.add(ot({ id: "s-3", executed_at: T0 + 180000 }));
+  const grown = sb.alertRows()[0];
+  want(grown && grown.ss === T0 + 90000 && grown.n === 3, "and keeps that time as it grows");
+  want(metaAlerts(sb) !== null && JSON.stringify(metaAlerts(sb).map((x) => [x.ck, x.ss])) === JSON.stringify(sb.alertRows().map((x) => [x.ck, x.ss])), "the strong clusters travel in the book's meta");
+  const rb = M.createFallBook({ rule });
+  rb.restore(sb.dump());
+  want(rb.alertRows()[0] && rb.alertRows()[0].ss === T0 + 90000, "a restored book keeps the time each cluster turned strong");
+  const old = sb.dump();
+  old.clusters = old.clusters.map(({ ss, ...rest }) => rest);
+  const ob = M.createFallBook({ rule });
+  ob.restore(old);
+  want(ob.alertRows()[0] && ob.alertRows()[0].ss === T0 + 180000, "a save with no strong time dates a strong cluster at its last print");
+  const two = M.createFallBook({ rule: { ...M.FALL_RULE, strongAt: 0 } });
+  two.open(DAY, T0);
+  two.add(ot({ id: "o-1", executed_at: T0 }));
+  two.add(ot({ id: "o-2", executed_at: T0 + 60000, option_symbol: NAME + "261016C00060000", expiry: "2026-10-16" }));
+  want(JSON.stringify(two.alertRows().map((x) => x.e)) === JSON.stringify(["2026-10-16", "2026-10-09"]), `the strong clusters are listed newest first (${two.alertRows().map((x) => x.e).join(",")})`);
   return bad;
 }
 
@@ -445,7 +479,73 @@ function routeBattery(R) {
   const both = R.gateFall({ ok: true, topics: ["px", "wf"], dropped: "ht" }, false);
   want(both.dropped === "ht,wf", "beside a dropped halts topic too");
   want(R.gateFall(asked(["wf"]), true).topics.join() === "wf", "an admitted reader keeps it");
+  want(JSON.stringify(R.gateFall(asked(["wn"]), false)) === JSON.stringify({ ok: false }), "a member the page is closed to cannot ask for its strong clusters alone");
+  const wide = R.gateFall(asked(["px", "wn", "wf"]), false);
+  want(wide.ok && JSON.stringify(wide.topics) === JSON.stringify(["px"]) && wide.dropped === "wf,wn", `and asking for both beside other topics drops both and says so (${wide.dropped})`);
+  want(R.gateFall(asked(["px", "wn"]), true).topics.join() === "px,wn", "an admitted reader keeps the strong clusters");
   return bad;
+}
+
+const wnFrames = (ws) => ws.sent.filter((f) => f.k === "wn");
+const wnRows = (ws) => wnFrames(ws).flatMap((f) => f.rows);
+
+async function alertBattery(H) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const pending = [];
+  const noteFall = (facts) => new Promise((res) => pending.push(() => res({ by: "model", raw: "{{ticker}} {{right}} prints drew {{premium}} in {{prints}} prints.",
+    text: facts.slots.ticker + " call prints drew " + facts.slots.premium + " in " + facts.slots.prints + " prints.", modelName: "Test model", guard: null })));
+  const store = memoryStore();
+  const r = srig(H, { store, ctx: ctxOf(), noteFall });
+  const a = r.join(["wn"]);
+  await r.run(3);
+  want(r.fake.joined().includes("option_trades"), "a member on the strong clusters alone makes the hub join the all-names prints channel");
+  const carriers = r.fake.conns.filter((c) => c.state === "open" && c.joined.has("option_trades"));
+  want(carriers.length === 1 && [...carriers[0].joined].every((ch) => ch === "option_trades" || ch === "news"), "on the Waterfall's own connection");
+  const at = r.state.t - 200;
+  r.fake.push("option_trades", ot({ executed_at: at }));
+  await r.run(2);
+  want(wnFrames(a).length >= 1 && wnFrames(a)[0].snap === true, "the member's first frame of the strong clusters is a snapshot");
+  const first = wnRows(a).filter((x) => x.id === NAME + "|c|2026-10-09");
+  want(first.length >= 1 && first[0].ts === at && first[0].t === NAME && first[0].r === "c" && first[0].e === "2026-10-09" && first[0].n === 1 && first[0].pc === 4000000 && first[0].note === null,
+    `a cluster that turns strong reaches the member as a row of its own, dated by the print that turned it (${JSON.stringify(first[0] && { ts: first[0].ts - at, n: first[0].n, pc: first[0].pc })})`);
+  want(wnFrames(a).every((f) => f.fresh && f.fresh.klass === "rt"), "on the rail's own freshness class");
+  { const go = pending.shift(); if (go) go(); }
+  await flush();
+  await r.run(1);
+  const noted = wnRows(a).filter((x) => x.id === NAME + "|c|2026-10-09" && x.note);
+  want(noted.length >= 1 && noted.at(-1).note.by === "model" && noted.at(-1).note.text.startsWith(NAME + " call prints drew $40.0K") && noted.at(-1).note.k === 1,
+    `and again with the Neuron's note once it is written (${noted.length})`);
+  r.fake.push("option_trades", ot({ id: "p-2", executed_at: r.state.t - 100 }));
+  await r.run(2);
+  const grown = wnRows(a).filter((x) => x.id === NAME + "|c|2026-10-09").at(-1);
+  want(grown && grown.n === 2 && grown.ts === at && grown.pc === 8000000, `a later print grows the row and keeps the time it turned strong (${grown && grown.n})`);
+  want(pending.length === 1, `the doubled premium asks the Neuron its second note (${pending.length})`);
+  { const go = pending.shift(); if (go) go(); }
+  await flush();
+  await r.run(1);
+  const second = wnRows(a).filter((x) => x.id === NAME + "|c|2026-10-09").at(-1);
+  want(second && second.note && second.note.k === 2 && second.note.by === "model", `and the row carries the second note when it is written (${second && second.note && second.note.k})`);
+  const st = r.hub.status().topics.wn;
+  want(st && st.demanded === true && st.held === 1, `the status counts the strong clusters held (${JSON.stringify(st && { d: st.demanded, h: st.held })})`);
+  await r.run(65, 1000);
+
+  const r2 = srig(H, { store, ctx: ctxOf(), noteFall: () => Promise.resolve(null) });
+  const b = r2.join(["wn"]);
+  await r2.run(4);
+  const back = wnRows(b).filter((x) => x.id === NAME + "|c|2026-10-09");
+  want(back.length >= 1 && back.at(-1).ts === at && back.at(-1).n === 2 && back.at(-1).note && back.at(-1).note.by === "model" && back.at(-1).note.k === 2, `a hub that restarts restores the strong clusters with their notes and sends them (${JSON.stringify(back.at(-1) && { n: back.at(-1).n, note: back.at(-1).note })})`);
+
+  const late = srig(H, { store, ctx: ctxOf(), start: easternInstant(DAY, 16 * 60 + 30), env: { FLOWS_RT_SOCKET_HOURS: "session" } });
+  const c = late.join(["wn"]);
+  await late.run(4);
+  const shut = wnFrames(c).at(-1);
+  want(shut && shut.fresh && shut.fresh.state === "closed" && wnRows(c).some((x) => x.id === NAME + "|c|2026-10-09"), `after the close a member is sent the session's strong clusters, marked closed (${shut && shut.fresh && shut.fresh.state})`);
+  return bad;
+}
+
+{
+  deep(await alertBattery(HUB), [], "the hub derives the strong clusters from the Waterfall on its own connection, dates each by the print that turned it, sends it at once, again with its note, restores it after a restart and sends it marked closed after the close");
 }
 
 async function keepBattery(R) {
@@ -498,15 +598,15 @@ const HUB_PLANTS = [
   { id: "keep-alive-ignored", transforms: [["    if (now < this.keepUntil) for (const k of this.keepTopics) want.add(k);\n", ""]] },
   { id: "keep-alive-unfiltered", transforms: [["    const topics = (Array.isArray(ks) ? ks : []).filter((k) => FALL_KEEP.topics.includes(k));", "    const topics = (Array.isArray(ks) ? ks : []).filter((k) => RT_TOPIC_KEYS.includes(k));"]] },
   { id: "firehose-connection-kept", transforms: [["      } else if (fallOn) {\n        fallOn = false;\n        fall.park();\n      }", "      }"]] },
-  { id: "firehose-on-the-members-connection", transforms: [["  const mainPick = (topics) => new Set([...topics].filter((k) => k !== \"wf\"));", "  const mainPick = (topics) => new Set(topics);"]] },
+  { id: "firehose-on-the-members-connection", transforms: [["  const mainPick = (topics) => new Set([...topics].filter((k) => k !== \"wf\" && k !== \"wn\"));", "  const mainPick = (topics) => new Set(topics);"]] },
   { id: "every-passing-print-sent", transforms: [["      if (!r.row || !flagged(r.row)) return;", "      if (!r.row) return;"]] },
   { id: "flags-never-saved", transforms: [["    this.saveFall(end);\n", ""]] },
   { id: "flags-never-restored", transforms: [["      await this.restoreFall(session);\n", ""]] },
   { id: "context-never-handed", transforms: [["      if (typeof plan.fallContext === \"function\") fall.setContext(plan.fallContext());\n", ""], ["        if (cx && cx !== fall.context()) fall.setContext(cx);\n", ""]] },
   { id: "context-only-at-the-flush", transforms: [["        if (cx && cx !== fall.context()) fall.setContext(cx);\n", ""]] },
-  { id: "socket-after-the-close-empty", transforms: [["    if (st.topics.has(\"wf\")) this.fallFor(now);\n", ""]] },
+  { id: "socket-after-the-close-empty", transforms: [["    if (st.topics.has(\"wf\") || st.topics.has(\"wn\")) this.fallFor(now);\n", ""]] },
   { id: "restored-rows-never-pushed", transforms: [["    if (out.rows.length > 0) this.resync([\"wf\"], \"restored\");\n", ""]] },
-  { id: "closed-snapshot-empty", transforms: [["    if (ks.includes(\"wf\") && !this.topics.wf.hasData && phase) await this.restoreFall(phase.session || phase.lastClosed || null);\n", ""]] },
+  { id: "closed-snapshot-empty", transforms: [["    if ((ks.includes(\"wf\") || ks.includes(\"wn\")) && !this.topics.wf.hasData && phase) await this.restoreFall(phase.session || phase.lastClosed || null);\n", ""]] },
 ];
 
 const NOTE_PLANTS = [
@@ -520,9 +620,25 @@ const NOTE_PLANTS = [
   { id: "second-note-not-said", transforms: [["again: prev !== null", "again: false"]] },
 ];
 
+const BOOK_PLANTS = [
+  { id: "strong-time-from-first-print", transforms: [["    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) c.ss = p.at;", "    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) c.ss = c.first;"]] },
+  { id: "strong-clusters-oldest-first", transforms: [["    all.sort((a, b) => b.ss - a.ss ||", "    all.sort((a, b) => a.ss - b.ss ||"]] },
+  { id: "strong-time-lost-on-restore", transforms: [["c.strong, flag: c.flag, ss };", "c.strong, flag: c.flag, ss: null };"]] },
+  { id: "strong-clusters-left-out-of-meta", transforms: [["      alerts: alertRows(),\n", ""]] },
+];
+
+const ALERT_PLANTS = [
+  { id: "strong-clusters-never-derived", transforms: [["    if (up.k === \"wf\") this.deriveAlerts();\n", ""]] },
+  { id: "strong-clusters-without-the-firehose", transforms: [["    if (want.has(\"wn\")) want.add(\"wf\");\n", ""]] },
+  { id: "strong-cluster-note-never-sent", transforms: [["        this.emit(\"wf\", []);\n        this.deriveAlerts();\n", "        this.emit(\"wf\", []);\n"]] },
+  { id: "strong-clusters-not-restored", transforms: [["    this.deriveAlerts();\n    return out.rows.length > 0;", "    return out.rows.length > 0;"]] },
+  { id: "strong-clusters-open-after-the-close", transforms: [["    if (k === \"wn\") return { ...this.freshOf(\"wf\", now), klass: RT_TOPICS.wn.klass };\n", ""]] },
+];
+
 const ROUTE_PLANTS = [
-  { id: "waterfall-to-everyone", transforms: [["  if (!asked || !asked.ok || !asked.topics.includes(\"wf\") || admitted) return asked;", "  return asked;"]] },
+  { id: "waterfall-to-everyone", transforms: [["  if (!asked || !asked.ok || admitted || !asked.topics.some((k) => FALL_GATED.includes(k))) return asked;", "  return asked;"]] },
   { id: "keep-alive-on-get", transforms: [["new Request(target, { method: \"POST\" })", "new Request(target, { method: \"GET\" })"]] },
+  { id: "strong-clusters-to-everyone", transforms: [["const FALL_GATED = Object.freeze([\"wf\", \"wn\"]);", "const FALL_GATED = Object.freeze([\"wf\"]);"]] },
 ];
 
 {
@@ -545,13 +661,25 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the note battery`);
     if (caught) killed++;
   }
+  for (const m of BOOK_PLANTS) {
+    const mod = await loadMutated("shared/flows-fall.js", m.transforms);
+    const caught = leafBattery(mod).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the leaf battery`);
+    if (caught) killed++;
+  }
+  for (const m of ALERT_PLANTS) {
+    const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
+    const caught = (await alertBattery(mod)).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the strong-cluster battery`);
+    if (caught) killed++;
+  }
   for (const m of ROUTE_PLANTS) {
     const mod = await loadMutated("shared/flows-rt-routes.js", m.transforms);
     const caught = routeBattery(mod).length > 0 || (await keepBattery(mod)).length > 0;
     ok(caught, `planted: ${m.id} is caught by the route battery`);
     if (caught) killed++;
   }
-  eq(killed, LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
+  eq(killed, LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + ALERT_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
 }
 
 console.log(`flows-rt-fall: ${checks} checks passed`);

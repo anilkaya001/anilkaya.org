@@ -18,11 +18,13 @@ export const RT_VERSION = 1;
 
 export const RT_OBJECT_NAME = "pulse:1";
 
-export const RT_TOPIC_KEYS = Object.freeze(["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf"]);
+export const RT_TOPIC_KEYS = Object.freeze(["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf", "wn"]);
 
 export const RT_DEFAULT_TOPICS = Object.freeze(["px", "fl", "gx", "mk", "nw"]);
 
-export const RT_SOCKET_ONLY = Object.freeze(["ht", "tr", "nf", "gs", "wf"]);
+export const RT_SOCKET_ONLY = Object.freeze(["ht", "tr", "nf", "gs", "wf", "wn"]);
+
+export const RT_DERIVED = Object.freeze({ wn: "wf" });
 
 export const RT_PER_NAME = Object.freeze(["gs", "nf"]);
 
@@ -98,6 +100,7 @@ export const RT_TOPICS = Object.freeze({
   nf: Object.freeze({ k: "nf", klass: "rt", cadenceMs: null, extendedMs: null, merge: "latest", key: null, stamp: "event", barS: 0, rowMax: NETFLOW_LIMITS.namesMax }),
   gs: Object.freeze({ k: "gs", klass: "rt", cadenceMs: null, extendedMs: null, merge: "latest", key: null, stamp: "event", barS: 0, rowMax: GAMMA_LIMITS.rowsMax * GAMMA_LIMITS.namesMax }),
   wf: Object.freeze({ k: "wf", klass: "rt", cadenceMs: null, extendedMs: null, merge: "append", key: "live:fall", stamp: "event", barS: 0, rowMax: FALL_LIMITS.rowsMax }),
+  wn: Object.freeze({ k: "wn", klass: "rt", cadenceMs: null, extendedMs: null, merge: "latest", key: null, stamp: "event", barS: 0, rowMax: FALL_LIMITS.alertsSent }),
 });
 
 export const rtCadenceMs = (k, phaseName) => {
@@ -151,6 +154,10 @@ export const RT_UPSTREAM = Object.freeze({
     rest: () => [],
   }),
   wf: Object.freeze({
+    scope: "global", channels: Object.freeze(["option_trades"]),
+    rest: () => [],
+  }),
+  wn: Object.freeze({
     scope: "global", channels: Object.freeze(["option_trades"]),
     rest: () => [],
   }),
@@ -535,6 +542,8 @@ const rowSame = (a, b) => {
 
 const sameJson = (value) => (prev) => JSON.stringify(prev) === JSON.stringify(value);
 
+const newestAlert = (a, b) => b.ts - a.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
 const alertTs = (r) => {
   for (const f of ["created_at", "end_time", "start_time"]) {
     const t = timeMs(r && r[f]);
@@ -708,6 +717,7 @@ export function createTopicState(k) {
   if (k === "tr" || k === "nf") return createGexState();
   if (k === "gs") return createGammaState();
   if (k === "wf") return createFallState();
+  if (k === "wn") return createMarketState();
   return createNewsState();
 }
 
@@ -760,6 +770,15 @@ export function mergeTopic(k, state, frame) {
     state.dropped += merged.dropped;
     rows = merged.rows;
     meta.dropped = state.dropped;
+  } else if (k === "wn") {
+    rows = mergeLatest(state.rows, items.filter((it) => it && typeof it.id === "string" && Number.isFinite(it.ts)).map((it) => ({
+      key: it.id, stamp: null, value: it, same: sameJson(it),
+    })), { cap: Infinity }).map((it) => it.value);
+    if (state.rows.size > RT_TOPICS.wn.rowMax) {
+      const keep = new Set(Array.from(state.rows.values(), (h) => h.value).sort(newestAlert).slice(0, RT_TOPICS.wn.rowMax).map((v) => v.id));
+      for (const id of [...state.rows.keys()]) if (!keep.has(id)) state.rows.delete(id);
+      rows = rows.filter((r) => keep.has(r.id));
+    }
   } else if (k === "ht") {
     const merged = mergeAppend(state.ring, state.seen, items.map((it) => ({ id: it.id, ts: it.ts, row: it })), {
       ringMax: RT_TOPICS.ht.rowMax, seenMax: RT_LIMITS.seenMax, frameMax: RT_TOPICS.ht.rowMax,
@@ -788,6 +807,7 @@ export function snapshotRows(k, state, readAt = null) {
   if (k === "gx" || k === "tr" || k === "nf") return Array.from(state.rows.values(), (h) => h.value).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   if (k === "gs") return gammaSnapshot(state);
   if (k === "mk") return Array.from(state.rows.values(), (h) => h.value);
+  if (k === "wn") return Array.from(state.rows.values(), (h) => h.value).sort(newestAlert);
   return state.ring.slice();
 }
 

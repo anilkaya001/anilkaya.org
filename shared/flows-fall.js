@@ -32,6 +32,7 @@ export const FALL_LIMITS = Object.freeze({
   seenMax: 6000,
   clustersMax: 3000,
   clustersSent: 40,
+  alertsSent: 60,
   newsNames: 1500,
   newsPerName: 20,
   headlineMax: 140,
@@ -328,7 +329,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     let c = clusters.get(key);
     if (!c) {
       if (clusters.size >= limits.clustersMax) return null;
-      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0 };
+      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0, ss: null };
       clusters.set(key, c);
     }
     c.n++;
@@ -341,6 +342,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     if (p.sweep) c.sw++;
     if (row.lv === "strong") c.strong++;
     if (row.lv === "flag") c.flag++;
+    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) c.ss = p.at;
     return c;
   }
 
@@ -401,12 +403,21 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     return { nb: before, na: after === null ? null : { ts: after.ts, min: Math.round((after.ts - c.first) / 60000), h: after.h } };
   }
 
+  const shownRow = (c) => ({
+    ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc,
+    ks: c.ks.size, top: c.top, s: clusterScore(c, rule), sw: c.sw, strong: c.strong, flag: c.flag, ...newsFor(c),
+  });
+
   function clusterRows(max = limits.clustersSent) {
-    const all = [...clusters.values()].map((c) => ({
-      ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc,
-      ks: c.ks.size, top: c.top, s: clusterScore(c, rule), sw: c.sw, strong: c.strong, flag: c.flag, ...newsFor(c),
-    }));
+    const all = [...clusters.values()].map(shownRow);
     all.sort((a, b) => b.s - a.s || b.pc - a.pc || (a.ck < b.ck ? -1 : a.ck > b.ck ? 1 : 0));
+    return all.slice(0, max);
+  }
+
+  function alertRows(max = limits.alertsSent) {
+    const all = [];
+    for (const c of clusters.values()) if (c.ss !== null) all.push({ ...shownRow(c), ss: c.ss });
+    all.sort((a, b) => b.ss - a.ss || b.s - a.s || (a.ck < b.ck ? -1 : a.ck > b.ck ? 1 : 0));
     return all.slice(0, max);
   }
 
@@ -443,8 +454,11 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       if (!c || typeof c.ck !== "string" || clusters.size >= limits.clustersMax) continue;
       const held = clusters.get(c.ck);
       const ks = new Set(Array.isArray(c.ks) ? c.ks.filter((k) => Number.isFinite(k)) : []);
+      const ss = Number.isFinite(c.ss) ? c.ss : null;
       if (!held) {
-        clusters.set(c.ck, { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, sw: c.sw, strong: c.strong, flag: c.flag });
+        const fresh = { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, sw: c.sw, strong: c.strong, flag: c.flag, ss };
+        if (fresh.ss === null && clusterScore(fresh, rule) >= rule.strongAt) fresh.ss = Number.isFinite(c.last) ? c.last : null;
+        clusters.set(c.ck, fresh);
         continue;
       }
       held.n += c.n; held.ct += c.ct; held.pc += c.pc; held.sw += c.sw; held.strong += c.strong; held.flag += c.flag;
@@ -452,6 +466,8 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       if (c.first < held.first) held.first = c.first;
       if (c.last > held.last) held.last = c.last;
       if (c.top > held.top) held.top = c.top;
+      if (ss !== null && (held.ss === null || ss < held.ss)) held.ss = ss;
+      if (held.ss === null && clusterScore(held, rule) >= rule.strongAt) held.ss = held.last;
     }
     for (const id of Array.isArray(saved.seen) ? saved.seen : []) if (typeof id === "string") remember(id);
     if (Number.isFinite(saved.lastAt) && (lastAt === null || saved.lastAt > lastAt)) lastAt = saved.lastAt;
@@ -468,6 +484,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       funnel: { ...funnel },
       levels: { watch: { ...levels.watch }, flag: { ...levels.flag }, strong: { ...levels.strong } },
       clusters: clusterRows(),
+      alerts: alertRows(),
       ctx: { names: ctx && ctx.names instanceof Map ? ctx.names.size : 0, session: ctx ? ctx.session : null },
     };
   }
@@ -480,6 +497,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     dump,
     restore,
     clusterRows,
+    alertRows,
     setContext: (next) => { ctx = next && next.names instanceof Map ? next : null; },
     context: () => ctx,
     session: () => session,

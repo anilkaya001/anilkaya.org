@@ -18,7 +18,7 @@ import { PRINTS_LIMITS, createPrintBook } from "./flows-rt-prints.js";
 import { NETFLOW_LIMITS } from "./flows-rt-netflow.js";
 import { GAMMA_LIMITS, keepGammaNames } from "./flows-rt-gamma.js";
 import { FALL_KEEP, FALL_LIMITS, FALL_STORE, createFallBook, flagged, fallContextOf, fallMode, fallRegular, fallWatch, realDay } from "./flows-fall.js";
-import { FALL_NOTE, noteDue, noteFacts, noteMode, noteOf, notesSent, validNote } from "./flows-fall-note.js";
+import { FALL_NOTE, alertsOf, noteDue, noteFacts, noteMode, noteOf, notesSent, validNote } from "./flows-fall-note.js";
 import { timeMs } from "./flows-live.js";
 
 const T0 = Date.now();
@@ -688,7 +688,7 @@ export function createSplitSocket(main, fall) {
   let plan = null;
   let fallOn = false;
   const derive = (p, pick) => Object.create(p, { topics: { get: () => pick(p.topics), enumerable: true } });
-  const mainPick = (topics) => new Set([...topics].filter((k) => k !== "wf"));
+  const mainPick = (topics) => new Set([...topics].filter((k) => k !== "wf" && k !== "wn"));
   const fallPick = (topics) => (topics.has("wf") ? new Set(FALL_TOPICS) : new Set());
   const wants = () => !!plan && plan.topics.has("wf");
   const fallHandlers = (h) => ({
@@ -1085,6 +1085,33 @@ export class RtHub {
     t.readAt = Number.isFinite(saved.at) ? saved.at : null;
     t.rowsHeld = heldCount("wf", t.state);
     if (out.rows.length > 0) this.resync(["wf"], "restored");
+    this.deriveAlerts();
+    return out.rows.length > 0;
+  }
+
+  deriveAlerts() {
+    const src = this.topics.wf;
+    const t = this.topics.wn;
+    if (!t || !src.meta || !realDay(src.meta.session)) return false;
+    const session = src.meta.session;
+    const meta = { session, rule: typeof src.meta.rule === "string" ? src.meta.rule : null, restored: src.meta.restored === true };
+    if (this.alertSession !== session) {
+      const had = t.hasData;
+      this.alertSession = session;
+      t.state = createTopicState("wn");
+      if (had) {
+        t.meta = meta;
+        t.rowsHeld = 0;
+        this.resync(["wn"], "session");
+      }
+    }
+    const out = mergeTopic("wn", t.state, { items: alertsOf(src.meta, this.fallNoteSession === session ? this.fallNotes : null), meta: {}, vendorAt: null });
+    const first = !t.hasData;
+    t.hasData = true;
+    t.readAt = this.now();
+    t.meta = meta;
+    t.rowsHeld = heldCount("wn", t.state);
+    if (out.rows.length > 0 || first) this.emit("wn", out.rows);
     return out.rows.length > 0;
   }
 
@@ -1151,6 +1178,7 @@ export class RtHub {
         if (!this.running || !t.meta || t.meta.session !== session) return;
         t.meta = this.withFallNotes(t.meta);
         this.emit("wf", []);
+        this.deriveAlerts();
       })
       .catch(() => this.logOnce("fall-note", { message: "rt fall note failed" }))
       .finally(() => { this.fallNoteBusy = false; });
@@ -1302,6 +1330,7 @@ export class RtHub {
     }
     if (up.k === "px") for (const r of out.rows) if (r[1] !== null) t.rowLag.add(at - r[1]);
     this.emit(up.k, out.rows);
+    if (up.k === "wf") this.deriveAlerts();
     if (this.waiters.length) for (const w of this.waiters.slice()) w.check();
   }
 
@@ -1327,6 +1356,7 @@ export class RtHub {
 
   freshOf(k, now) {
     const t = this.topics[k];
+    if (k === "wn") return { ...this.freshOf("wf", now), klass: RT_TOPICS.wn.klass };
     if (k === "ht") return this.haltsFresh(now);
     if (k === "wf" && !fallRegular(now, this.clock)) return socketOnlyStream("wf", this.session, "closed", "market-closed");
     if (k === "tr" || k === "nf" || k === "gs" || k === "wf") return this.printsFresh(now, k);
@@ -1338,8 +1368,8 @@ export class RtHub {
     const t = this.topics[k];
     const sq = this.counter.peek(k);
     if (!t.hasData) {
-      const shut = k === "wf" && !fallRegular(now, this.clock);
-      return frame(k, { ep: this.ep, sq, at: now, snap: true, fresh: shut ? socketOnlyStream("wf", this.session, "closed", "market-closed") : pendingStream(k), meta: { cold: true }, rows: [] });
+      const shut = (k === "wf" || k === "wn") && !fallRegular(now, this.clock);
+      return frame(k, { ep: this.ep, sq, at: now, snap: true, fresh: shut ? socketOnlyStream(k, this.session, "closed", "market-closed") : pendingStream(k), meta: { cold: true }, rows: [] });
     }
     const meta = { ...t.meta, ...t.full };
     if (RT_ROW_FIELDS[k]) meta.cols = RT_ROW_FIELDS[k];
@@ -1463,7 +1493,7 @@ export class RtHub {
     this.persist(ws, st);
     if (!this.running) this.start(now);
     this.send(ws, JSON.stringify(this.helloFor(ws, st, now)));
-    if (st.topics.has("wf")) this.fallFor(now);
+    if (st.topics.has("wf") || st.topics.has("wn")) this.fallFor(now);
     const phase = phaseAt(now, this.clock);
     if (!inSession(phase)) {
       this.closedKey = closedKeyOf(closedInfo(phase));
@@ -1496,7 +1526,7 @@ export class RtHub {
       if (m.f !== undefined) st.f = m.f;
       for (const k of Array.from(st.have)) if (!st.topics.has(k)) st.have.delete(k);
       this.persist(ws, st);
-      if (st.topics.has("wf") && !before.has("wf")) this.fallFor(now);
+      if ((st.topics.has("wf") && !before.has("wf")) || (st.topics.has("wn") && !before.has("wn"))) this.fallFor(now);
       for (const k of st.topics) {
         if (before.has(k) && st.have.has(k) && !(RT_PER_NAME.includes(k) && st.f !== was)) continue;
         this.send(ws, JSON.stringify(this.snapshotFrame(k, now, st.f)));
@@ -1569,6 +1599,7 @@ export class RtHub {
     if (!this.gsNames.length) want.delete("gs");
     keepGammaNames(this.topics.gs.state, this.gsNames);
     if (!this.haltsOn()) want.delete("ht");
+    if (want.has("wn")) want.add("wf");
     if (!this.fallLive(now)) want.delete("wf");
     this.setDemand(want, now);
     return n;
@@ -1828,7 +1859,7 @@ export class RtHub {
     if (!this.running) this.start(now);
     const phase = phaseAt(now, this.clock);
     const polled = ks.filter((k) => !RT_SOCKET_ONLY.includes(k) && (k !== "gx" || this.gxNames.length > 0));
-    if (ks.includes("wf") && !this.topics.wf.hasData && phase) await this.restoreFall(phase.session || phase.lastClosed || null);
+    if ((ks.includes("wf") || ks.includes("wn")) && !this.topics.wf.hasData && phase) await this.restoreFall(phase.session || phase.lastClosed || null);
     if (inSession(phase) && polled.some((k) => !this.topics[k].hasData)) {
       this.host.wake(10);
       await this.waitData(polled, RT_LIMITS.snapWaitMs);
