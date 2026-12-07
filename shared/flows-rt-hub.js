@@ -514,13 +514,6 @@ export function createSocketUpstream({
     for (const t of book.names()) if (!keep.has(t)) book.forget(t);
     for (const w of want) if (w.k === "tr" && acked.get(w.channel) === "ok") openPrints(w.name, at);
     for (const channel of joined) {
-      if (channel === "option_trades") {
-        if (wanted.has(channel)) { staleSince.delete(channel); continue; }
-        const idle = staleSince.get(channel);
-        if (idle === undefined) { staleSince.set(channel, at); continue; }
-        if (at - idle >= L.fallIdleMs) return false;
-        continue;
-      }
       if (!channel.startsWith("option_trades:") && !channel.startsWith("net_flow:") && !channel.startsWith("gex_strike_expiry:")) continue;
       if (wanted.has(channel)) { staleSince.delete(channel); continue; }
       const since = staleSince.get(channel);
@@ -685,6 +678,71 @@ export function createSocketUpstream({
     fallMeta: () => fall.meta(),
     fallDump: () => fall.dump(),
     fallRestore: (saved) => fall.restore(saved),
+  };
+}
+
+const FALL_TOPICS = Object.freeze(["wf", "nw"]);
+
+export function createSplitSocket(main, fall) {
+  let plan = null;
+  let fallOn = false;
+  const derive = (p, pick) => Object.create(p, { topics: { get: () => pick(p.topics), enumerable: true } });
+  const mainPick = (topics) => new Set([...topics].filter((k) => k !== "wf"));
+  const fallPick = (topics) => (topics.has("wf") ? new Set(FALL_TOPICS) : new Set());
+  const wants = () => !!plan && plan.topics.has("wf");
+  const fallHandlers = (h) => ({
+    onFrame: (f) => { if (f.k === "wf") h.onFrame(f); },
+    onError: (e) => { if (e.k === "wf") h.onError(e); },
+  });
+  return {
+    kind: "socket",
+    start(p, h) {
+      plan = p;
+      fallOn = false;
+      main.start(derive(p, mainPick), h);
+      fall.start(derive(p, fallPick), fallHandlers(h));
+    },
+    stop() {
+      main.stop();
+      fall.stop();
+      plan = null;
+      fallOn = false;
+    },
+    park() {
+      main.park();
+      fall.park();
+      fallOn = false;
+    },
+    covered: (k, at) => (k === "wf" ? fall.covered(k, at) : main.covered(k, at)),
+    silenceAt: (k) => (k === "wf" ? fall.silenceAt(k) : main.silenceAt(k)),
+    wakeAt: (at) => (fallOn ? Math.min(main.wakeAt(at), fall.wakeAt(at)) : main.wakeAt(at)),
+    paused: () => false,
+    async tick(at) {
+      await main.tick(at);
+      if (wants()) {
+        fallOn = true;
+        await fall.tick(at);
+      } else if (fallOn) {
+        fallOn = false;
+        fall.park();
+      }
+    },
+    state() {
+      const m = main.state();
+      const f = fall.state();
+      return {
+        ...m,
+        fall: f.fall,
+        firehose: {
+          connected: f.connected, connecting: f.connecting, since: f.since, joined: f.joined, acked: f.acked, refused: f.refused,
+          lastMsgAt: f.lastMsgAt, retryAt: f.retryAt, failures: f.failures, lastError: f.lastError,
+          messages: f.messages, bytes: f.bytes, frames: f.frames, connects: f.connects, reconnects: f.reconnects, shed: f.shed.wf,
+        },
+      };
+    },
+    fallMeta: () => fall.fallMeta(),
+    fallDump: () => fall.fallDump(),
+    fallRestore: (saved) => fall.fallRestore(saved),
   };
 }
 
@@ -1752,8 +1810,9 @@ export function createHub({ fetchImpl, connect, timers, ...rest }) {
       const restUp = createRestUpstream({ ...o, fetchImpl });
       if (o.cfg.upstream !== "socket") return restUp;
       const held = new Map();
-      const socket = createSocketUpstream({ cfg: o.cfg, connect, now: o.now, random: o.random, timers, held });
-      return createCompositeUpstream({ rest: restUp, socket, held, now: o.now });
+      const main = createSocketUpstream({ cfg: o.cfg, connect, now: o.now, random: o.random, timers, held });
+      const fall = createSocketUpstream({ cfg: o.cfg, connect, now: o.now, random: o.random, timers, held: new Map() });
+      return createCompositeUpstream({ rest: restUp, socket: createSplitSocket(main, fall), held, now: o.now });
     },
   });
 }

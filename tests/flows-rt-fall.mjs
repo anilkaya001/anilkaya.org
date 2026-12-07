@@ -256,6 +256,9 @@ async function hubBattery(H) {
   const other = r.join(["nw"]);
   await r.run(3);
   want(r.fake.joined().includes("option_trades"), "a member on the waterfall makes the hub join the all-names prints channel");
+  const carriers = r.fake.conns.filter((c) => c.state === "open" && c.joined.has("option_trades"));
+  want(carriers.length === 1 && [...carriers[0].joined].every((ch) => ch === "option_trades" || ch === "news"), `on a connection of its own, which carries the prints and the headlines alone (${carriers.map((c) => [...c.joined].join("+")).join(" | ")})`);
+  want(r.fake.conns.filter((c) => c.state === "open").length === 2, "beside the members' own connection");
   r.fake.push("option_trades", ot({ executed_at: r.state.t - 200 }));
   r.fake.push("option_trades", quiet({ executed_at: r.state.t - 150 }));
   r.fake.push("option_trades", ot({ id: "f-1", tags: ["ask_side", "etf"], executed_at: r.state.t - 100 }));
@@ -276,12 +279,14 @@ async function hubBattery(H) {
   want(store.map.has(savedKey) && store.map.get(savedKey).rows.some((x) => x.id === "p-1"), "the session's flags are saved to the object's own storage within a minute");
   want(Array.isArray(store.map.get(REAL.FALL_STORE.index)) && store.map.get(REAL.FALL_STORE.index).includes(DAY), "and the saved sessions are indexed");
 
+  const st = r.hub.status().upstream.socket;
+  want(st.firehose && st.firehose.connected === true && st.firehose.joined === 2 && st.firehose.messages >= 3, `the status names the firehose connection and what it carried (${JSON.stringify(st.firehose && { c: st.firehose.connected, j: st.firehose.joined, m: st.firehose.messages })})`);
+  want(st.fall && st.fall.read === 3 && st.fall.funnel.pass === 2, "and the book's own count of the prints it read");
+  const mainBefore = r.fake.conns.filter((c) => c.state === "open" && !c.joined.has("option_trades"));
   a.close();
-  const recycles = r.hub.status().upstream.socket.prints.recycles;
-  await r.run(SOCK.SOCKET_LIMITS.fallIdleMs / 1000 + 5, 1000);
-  want(!r.fake.joined().includes("option_trades"), "once nobody reads the waterfall the firehose is left, though another member keeps the hub running");
-  want(r.hub.status().upstream.socket.prints.recycles === recycles + 1, `by recycling the connection once, the only way to leave a channel the feed has no leave for (${r.hub.status().upstream.socket.prints.recycles - recycles})`);
-  want(r.fake.joined().includes("news"), "and the other member's channel is joined again");
+  await r.run(3);
+  want(!r.fake.joined().includes("option_trades"), "once nobody reads the waterfall its connection is closed at once, the only way to leave a channel the feed has no leave for");
+  want(mainBefore.length === 1 && mainBefore[0].state === "open" && mainBefore[0].joined.has("news"), "while the members' own connection stays open with the other member's channel");
   other.close();
 
   const k = srig(H, {});
@@ -386,7 +391,8 @@ const HUB_PLANTS = [
   { id: "firehose-after-the-close", transforms: [["    if (!this.fallLive(now)) want.delete(\"wf\");\n", ""]] },
   { id: "keep-alive-ignored", transforms: [["    if (now < this.keepUntil) for (const k of this.keepTopics) want.add(k);\n", ""]] },
   { id: "keep-alive-unfiltered", transforms: [["    const topics = (Array.isArray(ks) ? ks : []).filter((k) => FALL_KEEP.topics.includes(k));", "    const topics = (Array.isArray(ks) ? ks : []).filter((k) => RT_TOPIC_KEYS.includes(k));"]] },
-  { id: "idle-firehose-kept", transforms: [["        if (at - idle >= L.fallIdleMs) return false;\n", ""]] },
+  { id: "firehose-connection-kept", transforms: [["      } else if (fallOn) {\n        fallOn = false;\n        fall.park();\n      }", "      }"]] },
+  { id: "firehose-on-the-members-connection", transforms: [["  const mainPick = (topics) => new Set([...topics].filter((k) => k !== \"wf\"));", "  const mainPick = (topics) => new Set(topics);"]] },
   { id: "every-passing-print-sent", transforms: [["      if (!r.row || !flagged(r.row)) return;", "      if (!r.row) return;"]] },
   { id: "flags-never-saved", transforms: [["    this.saveFall(end);\n", ""]] },
   { id: "flags-never-restored", transforms: [["      await this.restoreFall(session);\n", ""]] },

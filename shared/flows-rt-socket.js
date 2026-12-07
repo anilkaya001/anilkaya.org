@@ -15,7 +15,6 @@ export const SOCKET_LIMITS = Object.freeze({
   backoffMs: Object.freeze([1000, 2000, 4000, 8000, 16000, 30000]),
   silentMs: Object.freeze({ fl: 8000, gx: 20000, nw: 60000, ht: 120000, tr: 120000, nf: 120000, gs: 120000, wf: 60000 }),
   pendingMax: Object.freeze({ px: 160, fl: 150, gx: 8, nw: 100, ht: 200, tr: PRINTS_LIMITS.pendingMax, nf: NETFLOW_LIMITS.pendingMax, gs: GAMMA_LIMITS.pendingMax, wf: FALL_LIMITS.pendingMax }),
-  fallIdleMs: 30000,
   fallMetaMs: 5000,
   trMax: PRINTS_LIMITS.namesMax,
   nfMax: NETFLOW_LIMITS.namesMax,
