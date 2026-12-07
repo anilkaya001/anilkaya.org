@@ -1,5 +1,5 @@
 import {
-  RT_LIMITS, RT_CLOSE, RT_TOPICS, RT_TOPIC_KEYS, RT_DEFAULT_TOPICS, RT_SOCKET_ONLY, RT_UPSTREAM, RT_REST_SHAPE, RT_ROW_FIELDS,
+  RT_LIMITS, RT_CLOSE, RT_TOPICS, RT_TOPIC_KEYS, RT_DEFAULT_TOPICS, RT_SOCKET_ONLY, RT_PER_NAME, rowsForName, RT_UPSTREAM, RT_REST_SHAPE, RT_ROW_FIELDS,
   frame, ctlFrame, pendingStream, socketOnlyStream, streamEntry, worstEntry, entryHeaders, inSession, closedInfo, parseClientMessage,
   createCounter, createBudget, createLagStats, createTopicState, mergeTopic, snapshotRows, setPxNames, keepNames, flowQuery,
   rosterPlan, pickFocus, rtSwitches, rtCadenceMs, createRedactor, rtSecretsOf,
@@ -1041,13 +1041,13 @@ export class RtHub {
     return streamEntry({ k, readAt: t.readAt, vendorAt: t.vendorAt, session: this.session, now, clock: this.clock, updatedAt: t.readAt });
   }
 
-  snapshotFrame(k, now) {
+  snapshotFrame(k, now, f = null) {
     const t = this.topics[k];
     const sq = this.counter.peek(k);
     if (!t.hasData) return frame(k, { ep: this.ep, sq, at: now, snap: true, fresh: pendingStream(k), meta: { cold: true }, rows: [] });
     const meta = { ...t.meta, ...t.full };
     if (RT_ROW_FIELDS[k]) meta.cols = RT_ROW_FIELDS[k];
-    return frame(k, { ep: this.ep, sq, at: now, snap: true, fresh: this.freshOf(k, now), meta, rows: snapshotRows(k, t.state, t.readAt) });
+    return frame(k, { ep: this.ep, sq, at: now, snap: true, fresh: this.freshOf(k, now), meta, rows: rowsForName(k, snapshotRows(k, t.state, t.readAt), f) });
   }
 
   emit(k, rows) {
@@ -1055,22 +1055,39 @@ export class RtHub {
     const now = this.now();
     const sq = this.counter.next(k);
     if (rows.length === 0) t.emptyFrames++;
-    const delta = JSON.stringify(frame(k, { ep: this.ep, sq, at: now, fresh: this.freshOf(k, now), meta: t.meta, rows }));
-    let snap = null;
+    const base = { ep: this.ep, sq, at: now, fresh: this.freshOf(k, now), meta: t.meta };
+    const named = RT_PER_NAME.includes(k);
+    const deltas = new Map();
+    const snaps = new Map();
+    const deltaOf = (f) => {
+      const key = named ? f : "*";
+      let text = deltas.get(key);
+      if (text === undefined) {
+        text = JSON.stringify(frame(k, { ...base, rows: rowsForName(k, rows, f) }));
+        deltas.set(key, text);
+      }
+      return text;
+    };
+    if (!named) deltaOf(null);
     let sent = 0;
     for (const ws of this.liveSockets()) {
       const st = this.sockState(ws);
       if (!st.topics.has(k)) continue;
-      if (st.have.has(k)) this.send(ws, delta);
+      if (st.have.has(k)) this.send(ws, deltaOf(st.f));
       else {
-        if (snap === null) snap = JSON.stringify(this.snapshotFrame(k, now));
+        const key = named ? st.f : "*";
+        let snap = snaps.get(key);
+        if (snap === undefined) {
+          snap = JSON.stringify(this.snapshotFrame(k, now, st.f));
+          snaps.set(key, snap);
+        }
         this.send(ws, snap);
         st.have.add(k);
       }
       sent++;
     }
     t.frames++;
-    t.bytes += delta.length;
+    for (const text of deltas.values()) t.bytes += text.length;
     t.lastFrameAt = now;
     if (sent) this.lastBroadcastAt = now;
   }
@@ -1090,17 +1107,27 @@ export class RtHub {
   resync(ks, reason) {
     const now = this.now();
     this.broadcastCtl("resync", { reason, k: ks });
-    const texts = {};
+    const texts = new Map();
     for (const k of ks) {
       if (!this.topics[k].hasData) continue;
       this.counter.next(k);
-      texts[k] = JSON.stringify(this.snapshotFrame(k, now));
+      texts.set(k, new Map());
     }
+    const textOf = (k, f) => {
+      const byName = texts.get(k);
+      const key = RT_PER_NAME.includes(k) ? f : "*";
+      let text = byName.get(key);
+      if (text === undefined) {
+        text = JSON.stringify(this.snapshotFrame(k, now, f));
+        byName.set(key, text);
+      }
+      return text;
+    };
     for (const ws of this.liveSockets()) {
       const st = this.sockState(ws);
-      for (const k of Object.keys(texts)) {
+      for (const k of texts.keys()) {
         if (!st.topics.has(k)) continue;
-        this.send(ws, texts[k]);
+        this.send(ws, textOf(k, st.f));
         st.have.add(k);
       }
     }
@@ -1109,7 +1136,7 @@ export class RtHub {
   helloFor(ws, st, now) {
     const frames = [];
     for (const k of st.topics) {
-      frames.push(this.snapshotFrame(k, now));
+      frames.push(this.snapshotFrame(k, now, st.f));
       if (this.topics[k].hasData) st.have.add(k);
     }
     const phase = this.phase || phaseAt(now, this.clock);
@@ -1167,13 +1194,14 @@ export class RtHub {
     const m = p.msg;
     if (m.t === "sub") {
       const before = st.topics;
+      const was = st.f;
       st.topics = new Set(m.k);
       if (m.f !== undefined) st.f = m.f;
       for (const k of Array.from(st.have)) if (!st.topics.has(k)) st.have.delete(k);
       this.persist(ws, st);
       for (const k of st.topics) {
-        if (before.has(k) && st.have.has(k)) continue;
-        this.send(ws, JSON.stringify(this.snapshotFrame(k, now)));
+        if (before.has(k) && st.have.has(k) && !(RT_PER_NAME.includes(k) && st.f !== was)) continue;
+        this.send(ws, JSON.stringify(this.snapshotFrame(k, now, st.f)));
         if (this.topics[k].hasData) st.have.add(k);
       }
       return;
@@ -1190,7 +1218,7 @@ export class RtHub {
     if (!st.topics.has(m.k)) return;
     if (now - (st.lastRs[m.k] || 0) < RT_LIMITS.rsMinGapMs * this.cfg.scale) return;
     st.lastRs[m.k] = now;
-    this.send(ws, JSON.stringify(this.snapshotFrame(m.k, now)));
+    this.send(ws, JSON.stringify(this.snapshotFrame(m.k, now, st.f)));
     if (this.topics[m.k].hasData) st.have.add(m.k);
   }
 
@@ -1499,7 +1527,7 @@ export class RtHub {
       await this.waitData(polled, RT_LIMITS.snapWaitMs);
     } else this.host.wake(this.cfg.scale * RT_LIMITS.alarmMaxMs);
     const at = this.now();
-    const frames = ks.map((k) => this.snapshotFrame(k, at));
+    const frames = ks.map((k) => this.snapshotFrame(k, at, f));
     const current = phaseAt(at, this.clock);
     if (!inSession(current)) frames.push(this.closedFrame(current, at));
     if (this.degraded) {

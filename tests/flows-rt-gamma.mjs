@@ -88,6 +88,12 @@ function leafBattery(M) {
   M.mergeGamma(two, [[NAME, EXP, 1, T0, 1, 1], ["SYA202", EXP, 1, T0, 1, 1], ["SYB303", EXP, 1, T0, 1, 1]]);
   want(M.keepGammaNames(two, [NAME]) === 2 && two.rows.size === 1, "a name no member reads gives up its rows");
   want(JSON.stringify(M.gammaSnapshot(two)) === JSON.stringify([[NAME, EXP, 1, T0, 1, 1]]), "the snapshot is the rows held, in order");
+  const book = M.createGammaState();
+  const cells = [];
+  for (let e = 0; e < 31; e++) for (let k = 0; k < 200; k++) cells.push([NAME, "2026-" + String(10 + Math.floor(e / 28)).padStart(2, "0") + "-" + String(1 + (e % 28)).padStart(2, "0"), 100 + k, T0 + e * 200 + k, k, null]);
+  M.mergeGamma(book, cells);
+  want(book.rows.size === 6200 && book.evicted === 0, `a whole book the size the probe measured for the index fund (6,106 cells) is held without eviction (${book.rows.size}, ${book.evicted})`);
+  want(M.GAMMA_LIMITS.pendingMax >= 6200, "and fits one flush of the socket's queue");
   return bad;
 }
 
@@ -152,7 +158,7 @@ async function hubBattery(H) {
   const want = (cond, msg) => { if (!cond) bad.push(msg); };
   const r = srig(H);
   const a = r.join(NAME);
-  r.join("SYX202", ["px"]);
+  const bystander = r.join("SYX202", ["px"]);
   await r.run(3);
   want(r.fake.joined().includes("gex_strike_expiry:" + NAME), "the hub joins the strike gamma channel of the name a member reads");
   want(!r.fake.joined().includes("gex_strike_expiry:SYX202"), "and not of a name read by a member who did not ask for it");
@@ -199,8 +205,41 @@ async function hubBattery(H) {
   await r.run(2);
   const hello = late.sent.find((f) => f.k === "ctl" && f.t === "hello");
   const snap = hello && Array.isArray(hello.rows) ? hello.rows.find((f) => f && f.k === "gs") : null;
-  const held = snap ? [...new Set(snap.rows.map((x) => x[0]))] : null;
-  want(snap && held.every((t) => t === "SYX401"), `a member who arrives later is sent no row of a name nobody reads (${JSON.stringify(held)})`);
+  const sentNames = snap ? [...new Set(snap.rows.map((x) => x[0]))] : null;
+  want(snap && sentNames.every((t) => t === "SYX401"), `a member who arrives later is sent no row of another name (${JSON.stringify(sentNames)})`);
+  const heldNames = [...new Set([...r.hub.topics.gs.state.rows.values()].map((x) => x[0]))];
+  want(heldNames.every((t) => t === "SYX401"), `and the hub keeps no row of a name nobody reads (${JSON.stringify(heldNames)})`);
+  late.close();
+  bystander.close();
+  await r.run(2);
+
+  const p = r.join("SYX501");
+  const q = r.join("SYX502");
+  const blind = r.join(null, ["px", "gs"]);
+  await r.run(3);
+  r.fake.push("gex_strike_expiry:SYX501", gs({ ticker: "SYX501", timestamp: r.state.t - 100 }));
+  r.fake.push("gex_strike_expiry:SYX502", gs({ ticker: "SYX502", timestamp: r.state.t - 100 }));
+  r.fake.push("gex_strike_expiry:SYX502", gs({ ticker: "SYX502", strike: "310", timestamp: r.state.t - 90 }));
+  await r.run(1);
+  r.fake.push("gex_strike_expiry:SYX501", gs({ ticker: "SYX501", strike: "320", timestamp: r.state.t - 80 }));
+  r.fake.push("gex_strike_expiry:SYX502", gs({ ticker: "SYX502", strike: "330", timestamp: r.state.t - 80 }));
+  await r.run(1);
+  const pNames = [...new Set(gsRows(p).map((x) => x[0]))];
+  const qNames = [...new Set(gsRows(q).map((x) => x[0]))];
+  want(JSON.stringify(pNames) === JSON.stringify(["SYX501"]), `a member is sent the strike rows of the name it reads and of no other (${JSON.stringify(pNames)})`);
+  want(JSON.stringify(qNames) === JSON.stringify(["SYX502"]) && gsRows(q).length >= 2, `whichever name that is (${JSON.stringify(qNames)}, ${gsRows(q).length} rows)`);
+  const seqOf = (ws) => ws.sent.filter((f) => f.k === "gs").map((f) => f.sq).join(",");
+  const deltasOf = (ws) => ws.sent.filter((f) => f.k === "gs" && !f.snap && f.rows.length > 0).length;
+  want(deltasOf(p) >= 1 && deltasOf(q) >= 1, `after the first snapshot the rows travel as deltas (${deltasOf(p)}, ${deltasOf(q)})`);
+  want(seqOf(p).includes(",") && seqOf(p) === seqOf(q) && seqOf(q) === seqOf(blind), `every member of the topic gets every frame, so the sequence has no gap (${seqOf(p)} | ${seqOf(q)} | ${seqOf(blind)})`);
+  want(blind.sent.some((f) => f.k === "gs") && gsRows(blind).length === 0, "a member that reads no name gets the frames with no row");
+  r.hub.onMessage(p, JSON.stringify({ t: "sub", k: ["px", "gs"], f: "SYX502" }));
+  const moved = p.sent.filter((f) => f.k === "gs").at(-1);
+  const movedNames = moved ? [...new Set(moved.rows.map((x) => x[0]))] : null;
+  want(moved && moved.snap === true && JSON.stringify(movedNames) === JSON.stringify(["SYX502"]), `a member that turns to another name is sent that name's rows at once (${JSON.stringify(moved && { snap: moved.snap, names: movedNames })})`);
+  const snapBody = await r.hub.snap(["gs"], "SYX501");
+  const snapNames = [...new Set(snapBody.frames.find((f) => f.k === "gs").rows.map((x) => x[0]))];
+  want(JSON.stringify(snapNames) === JSON.stringify(["SYX501"]), `a snapshot read names its one name's rows (${JSON.stringify(snapNames)})`);
   return bad;
 }
 
@@ -220,6 +259,8 @@ const LEAF_PLANTS = [
   { id: "older-replaces", transforms: [["      if (it[3] < prev[3]) continue;\n", ""]] },
   { id: "no-eviction", transforms: [["  if (state.rows.size > cap) {", "  if (false) {"]] },
   { id: "names-not-forgotten", transforms: [["if (!keep.has(row[0])) { state.rows.delete(key); gone++; }", "if (false) { gone++; }"]] },
+  { id: "book-cap-of-release-2-33-draft", transforms: [["  rowsMax: 8000,", "  rowsMax: 3000,"]] },
+  { id: "queue-of-release-2-33-draft", transforms: [["  pendingMax: 8000,", "  pendingMax: 2400,"]] },
 ];
 
 const HUB_PLANTS = [
@@ -227,6 +268,11 @@ const HUB_PLANTS = [
   { id: "stale-gamma-kept", transforms: [[" && !channel.startsWith(\"gex_strike_expiry:\")) continue;", ") continue;"]] },
   { id: "gamma-another-name", transforms: [["      if (tickerOfPayload(payload) !== name) { counters.mismatch++; return; }\n      const key = name", "      const key = name"]] },
   { id: "rows-of-departed-names-kept", transforms: [["    keepGammaNames(this.topics.gs.state, this.gsNames);\n", ""]] },
+  { id: "deltas-of-every-name", transforms: [["text = JSON.stringify(frame(k, { ...base, rows: rowsForName(k, rows, f) }));", "text = JSON.stringify(frame(k, { ...base, rows }));"]] },
+  { id: "snapshots-of-every-name", transforms: [["rows: rowsForName(k, snapshotRows(k, t.state, t.readAt), f) });", "rows: snapshotRows(k, t.state, t.readAt) });"]] },
+  { id: "one-delta-for-every-member", transforms: [["      const key = named ? f : \"*\";\n      let text = deltas.get(key);", "      const key = \"*\";\n      let text = deltas.get(key);"]] },
+  { id: "turn-to-another-name-not-resent", transforms: [[" && !(RT_PER_NAME.includes(k) && st.f !== was)", ""]] },
+  { id: "snap-read-without-its-name", transforms: [["    const frames = ks.map((k) => this.snapshotFrame(k, at, f));", "    const frames = ks.map((k) => this.snapshotFrame(k, at));"]] },
 ];
 
 {
