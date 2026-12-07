@@ -1609,7 +1609,7 @@ The mathematical-correctness audit (lane 2 of the 2026-10-26 programme) and its 
 | `tests/gen-math-site-fixtures.py` |  | math-site |
 | `tests/gen-math-time-fixtures.py` |  | math-time |
 | `tests/gen-math-vol-fixtures.py` |  | math-vol |
-| `tests/lib/ui-boot.mjs` | `tests/lib/ui-boot.mjs#bootModules`, `tests/lib/ui-boot.mjs#bootUI` | flows-horizon, flows-movelab-render, flows-moves-render, flows-moves-render-b, flows-moves-render-c, flows-skyline-render and 5 more |
+| `tests/lib/ui-boot.mjs` | `tests/lib/ui-boot.mjs#bootModules`, `tests/lib/ui-boot.mjs#bootUI` | flows-horizon, flows-movelab-render, flows-moves-render, flows-moves-render-b, flows-moves-render-c, flows-skyline-render and 8 more |
 | `tests/math-browser.mjs` |  | math-browser |
 | `tests/math-darkpool.mjs` |  | math-darkpool |
 | `tests/math-dealer.mjs` |  | math-dealer |

@@ -5,6 +5,7 @@ import vm from "node:vm";
 import { chromium } from "playwright";
 import * as W from "./lib/waterfall-world.mjs";
 import { audit } from "./lib/design2-audit.mjs";
+import { bootUI } from "./lib/ui-boot.mjs";
 import { FALL_RULE, FALL_FUNNEL, flagged } from "../shared/flows-fall.js";
 
 let checks = 0;
@@ -39,9 +40,14 @@ assert.ok(PART.n >= 1 && PART.i >= 1 && PART.i <= PART.n, "a part is i/n with 1 
   const f = T.funnelOf({ funnel: { small: 10, pass: 3, fund: 2, bogus: 99 } });
   eq(f.read, 15, "the funnel's read is the sum of its gates and never counts a key it does not know");
   ok(T.funnelOf({}) === null, "no funnel is no funnel, never zeros");
-  eq(T.ratioText(600, 100), "6.0×", "volume against open interest is a ratio");
-  eq(T.ratioText(600, 0), "—", "and a ratio over no open interest is a dash");
-  eq(T.lagText(420), "0.4 s", "lag under ten seconds keeps a decimal");
+  const UIF = bootUI().F;
+  const ratioText = T.ratioWith(UIF);
+  const lagText = T.lagWith(UIF);
+  eq(ratioText(600, 100), "6.0×", "volume against open interest is a ratio, through the house formatter");
+  eq(ratioText(1234567, 100), "12,346×", "a large ratio is grouped and whole");
+  eq(ratioText(600, 0), "—", "and a ratio over no open interest is a dash");
+  eq(lagText(420), "0.4 s", "lag under ten seconds keeps a decimal");
+  eq(lagText(12500), "13 s", "and above it is whole seconds, half away from zero");
   eq(T.median([5, 1, 3]), 3, "the median of an odd count");
   eq(T.median([]), null, "no samples is no median");
 }

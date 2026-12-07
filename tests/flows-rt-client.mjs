@@ -402,7 +402,7 @@ try {
     const { ctx, page, R } = await mount(browser, { html: coreHtml() });
     eq(await rt(page, "typeof window.FlowsUI.rt"), "object", "FlowsUI.rt is attached to the allowlisted global, no new global");
     deep(await rt(page, "Object.keys(window.FlowsUI.rt).sort()"),
-      ["alerts", "connect", "feeds", "fresh", "gammaStrikes", "gex", "halts", "market", "measure", "netFlow", "news", "on", "prints", "quote", "status", "strips", "transport"],
+      ["alerts", "connect", "feeds", "fresh", "gammaStrikes", "gex", "halts", "market", "measure", "netFlow", "news", "on", "prints", "quote", "status", "strips", "transport", "waterfall"],
       "and offers connect, on and transport with the adapters the pages read");
     eq(await transport(page), "off", "before any page asks for a topic the rail is off and nothing is opened");
     eq(R.conns.length, 0, "no socket without a connect");
