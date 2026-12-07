@@ -3549,8 +3549,11 @@ client.
   `wss://<vendor host>/socket?token=...` (the vendor refuses the bearer header
   with 401, so the token travels in the URL, built in `socketUrl` alone and kept
   out of the status and every stored message by the redactor) and joins
-  `price:<T>` for at most eight focus names, `gex:<T>` for at most three,
-  `flow-alerts` and `news`; no firehose is joined and `mk` stays on REST. The
+  `price:<T>` for at most a hundred and forty names (since release 2.34.0: the
+  members' own focus names first, then the roster's focus names, then its board
+  names by the size of their score, so a board's prices tick between REST polls;
+  it was eight focus names before), `gex:<T>` for at most three, `flow-alerts` and `news`; no
+  firehose is joined and `mk` stays on REST. The
   message handler only parses and buffers; every 250 ms the buffer becomes the
   ordinary neutral frame through the REST shapers, so a row is the same row from
   either source, and a price tick patches the last REST row of its name. A topic
@@ -3569,9 +3572,14 @@ client.
   it listened (`since`), how long the channel was acknowledged on an open socket
   (`cov`) and how many times the connection dropped (`gaps`), so a reconnect never
   passes for a whole session. The feed documents no leave, so a prints channel
-  nobody reads for two minutes recycles the connection; `joinMax` is 24, room for
-  the three global channels and eight price, three gamma and three prints
-  channels (the probe saw 60 joins acknowledged on one connection). Read it in
+  nobody reads for two minutes recycles the connection; `joinMax` is 160, room
+  for the three global channels and a hundred and forty price, three gamma, three
+  prints, three net flow and two strike gamma channels. The probe of 2026-12-07
+  (run 47862384859, 11:26 ET) saw 120 and 160 `price:<T>` joins on one
+  connection all acknowledged, at 33.6 and 41.3 messages and 2.8 and 3.4 KB a
+  second, lag p50/p95 118/334 and 106/324 ms, and three connections of 60 joins
+  each held for 120 s with none closed, so 160 is the measured ceiling and no
+  more is joined. Read it in
   `/api/rt/status`: `roster.trades` names the names listened to,
   `upstream.socket.prints` the book and the recycles, `shed.tr` the prints shed
   past 4,000 in one 250 ms batch. Not measured until the first session with it
