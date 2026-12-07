@@ -2921,9 +2921,9 @@ the external witness and the vendor checks still have separate owners.
   (91 B a message), lag 102/131 ms; 10 and 30 joins were 101/127 and 98/131.
   `stock_screener` is not in the vendor's channel table and is a firehose: 51,125
   messages and 301,153,494 B in 30 s (about 10 MB/s), which a Durable Object
-  cannot take, so it must never be joined. Still unrun in session: the negative
-  control, the `price`, `option_trades`, `lit_trades` and `off_lit_trades`
-  firehoses, and join counts above 60.
+  cannot take, so it must never be joined. Still unrun in session: the
+  `price`, `option_trades`, `lit_trades` and `off_lit_trades` firehoses (the
+  negative control and join counts above 60 were run on 2026-12-07, below).
   Run 47850810196 (Mon 2026-12-07, 15:11 to 15:20 UTC [10:11 ET], branch
   `claude/probe-strike-gamma`, `only=channels`, 30 s a channel, regular
   session): messages a second, bytes a second, lag p50/p95 in ms, distinct
@@ -2943,6 +2943,43 @@ the external witness and the vendor checks still have separate owners.
   strike-and-expiry channel is therefore one name's own book at about 24
   messages and 25 KB a second, each row refreshed every few seconds, which
   the rail can carry for the name a member is reading.
+  Run 47861519521 (Mon 2026-12-07, 16:03 to 16:26 UTC [11:03 ET], branch
+  `claude/probe-strike-gamma`, `only=channels`, 60 s a channel, regular
+  session), in the same units: the negative control was not acknowledged and
+  sent nothing; `gex_strike_expiry:SPY` 122.6 messages and 115 KB a second,
+  lag 245/458, 6,106 distinct strike and expiry rows, so the channel also sends
+  the whole book once in a burst; `gex_strike_expiry:NVDA` 50.5 and 52 KB, 2,236
+  rows; `gex_strike:SPY` 29.1 and 29 KB, 491 rows; `gex_strike:NVDA` 18.1 and
+  19 KB, 291 rows; `interpolated_iv:SPY` and `:NVDA` nine rows once on join (one
+  a horizon, keys `ticker date days volatility implied_move implied_move_perc
+  is_exact`, no timestamp) and nothing more in 60 s; `iv_term_structure:NVDA` 26
+  rows once on join (one an expiry, keys `ticker date expiry volatility
+  implied_move implied_move_perc`, no timestamp) and `iv_term_structure:SPY`
+  acknowledged and silent for 60 s; `risk_reversal_skew`, a channel of the whole
+  market with no ticker in its name, 835 messages and 147 KB a second (keys
+  `ticker date expiry delta risk_reversal`), a firehose that is not joined;
+  `periscope:SPY` acknowledged and silent for 60 s in the session;
+  `greeks:SPY` 214.5 messages and 122 KB a second, one a contract (12,838 in
+  60 s, the whole chain, keys `option_symbol ticker expiry strike option_type
+  timestamp volatility delta gamma theta vega rho theo vanna vomma veta speed
+  zomma color ultima charm`), 149.6/149.9 s behind its own stamp, so the chain's
+  greeks are recomputed about every two and a half minutes; `contract_screener`
+  140 and 112 KB, 2,874 contracts; `option_trades:SPY` 63.4 and 59 KB;
+  `option_trades:NVDA` 42 and 39 KB; `price:SPY` and `:NVDA` about one a second,
+  lag 106/135 and 100/132; `net_flow:SPY` and `:NVDA` one a second; `gex:SPY`
+  0.7, lag 141/251; `market_tide` one every 2 s, lag 3,066/3,091;
+  `flow-alerts` 1.8 a second, lag 8,236/10,472; `news` two messages. The term
+  structure and the interpolated volatility are therefore snapshots sent on
+  join, with no stamp and no cadence seen inside a minute: a reader cannot say
+  how old they are without a longer listen (`hold_seconds`), so neither is on
+  the rail yet.
+  Run 47862384859 (Mon 2026-12-07, 16:26 to 16:30 UTC [11:26 ET],
+  `only=joins`, 120 s hold): 1, 10, 30, 60, 120 and 160 `price:<T>` joins on one
+  connection were all acknowledged and streamed (at 120 joins 33.6 messages and
+  2.8 KB a second, lag 118/334; at 160, 41.3 and 3.4 KB, lag 106/324), and three
+  connections of 60 joins each held for 120 s with none closed and about 2,435
+  messages each. 160 joins on one connection is therefore the measured
+  ceiling: the rail joins at most that many.
 - **The regression suite** (`regression.yml`) also runs every Monday at 06:17
   UTC, so a fixture date that the real clock overtakes fails within a week,
   not on the next unrelated push.
