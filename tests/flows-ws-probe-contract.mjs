@@ -3,7 +3,7 @@ import http from "node:http";
 import crypto from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
-  run, handshake, session, holdJoined, holdConnections, classify, stampMs, stampOf, redactor, CHANNELS, TICKERS, JOIN_STEPS, CONNECTION_STEPS, CONTROL_CHANNEL, FIREHOSES,
+  run, handshake, session, holdJoined, holdConnections, classify, stampMs, stampOf, identityOf, redactor, CHANNELS, TICKERS, JOIN_STEPS, CONNECTION_STEPS, CONTROL_CHANNEL, FIREHOSES,
   FIREHOSE_SECONDS, PARTS, streamStats, verdictOf, controlTrust, plannedSeconds, createdMinusExecuted, MAX_SECONDS, HOLD_SECONDS, HOLD_CONNECTIONS, HOLD_JOINS,
 } from "../scripts/flows-ws-probe.mjs";
 
@@ -121,7 +121,8 @@ function fakeVendor({ capJoins = 1000, refuse = new Set(["stock_screener"]), con
   eq(CHANNELS[0], CONTROL_CHANNEL, "the negative control is the first channel of the one list");
   eq(CONTROL_CHANNEL, "w03_nonexistent_channel_zz", "and cannot be a real channel");
   eq([...CHANNELS].sort(), ["contract_screener", "flow-alerts", "gex:SPY", "gex_strike:SPY", "market_tide", "net_flow:SPY", "news",
-    "option_trades:NVDA", "option_trades:SPY", "price:NVDA", "price:SPY", "quotes:SPY", CONTROL_CHANNEL].sort(), "one channel list for the rail and the live-flow work");
+    "option_trades:NVDA", "option_trades:SPY", "price:NVDA", "price:SPY", "quotes:SPY", CONTROL_CHANNEL,
+    "gex_strike_expiry:SPY", "gex_strike_expiry:NVDA", "gex_strike:NVDA", "net_flow:NVDA", "iv_term_structure:SPY", "interpolated_iv:SPY"].sort(), "one channel list for the rail and the live-flow work");
   eq([...FIREHOSES], ["price", "option_trades", "lit_trades", "off_lit_trades", "stock_screener"], "the five global firehoses are listed apart");
   eq(FIREHOSE_SECONDS, 5, "and listened to for 5 s each");
   ok(!CHANNELS.some((c) => FIREHOSES.includes(c)), "no firehose is also a per-ticker channel");
@@ -131,6 +132,13 @@ function fakeVendor({ capJoins = 1000, refuse = new Set(["stock_screener"]), con
   eq([st.lagP50, st.lagP95, st.lagSamples, st.cxP50, st.cxP95], [30, 40, 4, 250, 250], "lag and created-minus-executed are percentiles of their own samples");
   eq(streamStats({ arrivals: [], spanMs: 0 }).msgPerS, null, "no span is no rate, never zero");
   eq(streamStats({ arrivals: [5], dataBytes: 9, spanMs: 1000 }).gapP50Ms, null, "one frame has no inter-arrival");
+  const rs = streamStats({ arrivals: [1, 2, 3], spanMs: 1000, rows: 2, rowGaps: [400, 600, 900] });
+  eq([rs.rows, rs.rowGapP50Ms, rs.rowGapP95Ms, rs.rowGapSamples], [2, 600, 900, 3], "rows count the distinct identities and the row gaps are the time between updates of one row");
+  eq([streamStats({ arrivals: [1], spanMs: 10 }).rows, streamStats({ arrivals: [1], spanMs: 10 }).rowGapP50Ms], [0, null], "a stream with no identity has no rows and no row gap, never zero");
+  eq(identityOf({ ticker: "SYX101", strike: "290", expiry: "2025-01-24", call_gamma_oi: "1.5" }), "expiry=2025-01-24|strike=290", "a strike row is known by its expiry and strike, never by a figure");
+  eq(identityOf({ ticker: "SYX101", days: 30, volatility: 0.2 }), "days=30", "an interpolated row is known by its horizon");
+  eq(identityOf({ ticker: "SYX101", price: "1" }), null, "a price frame has no row identity");
+  eq(identityOf(null), null, "nothing is no identity");
   eq(stampOf({ executed_at: 1790000000123, created_at: "2026-10-01T14:00:00Z" }).key, "executed_at", "the frame's own trade stamp outranks the feed's creation stamp");
   eq(stampOf({ created_at: "2026-10-01T14:00:00Z" }).key, "created_at", "a frame with only a creation stamp is measured against it");
   eq(createdMinusExecuted({ executed_at: 1790000000000, created_at: new Date(1790000000250).toISOString() }), 250, "created_at minus executed_at is the feed's own delay");

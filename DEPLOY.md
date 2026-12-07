@@ -2888,10 +2888,13 @@ the external witness and the vendor checks still have separate owners.
   `acked-silent`, `refused` or `no-ack`), messages and bytes a second, the
   median and 95th-percentile gap between frames, the median and
   95th-percentile lag against the frame's own stamp (and the name of the stamp
-  field), `created_at - executed_at` for option prints, and only the key names
-  of a payload, never its values (the repository's logs are public); the token
-  is redacted from every line. The list at 60 s a channel takes about sixteen
-  minutes, which is why the job's timeout is 30 minutes and the start record
+  field), `created_at - executed_at` for option prints, for a channel of rows
+  (a strike, an expiry, a horizon or a contract: `IDENTITY_KEYS`) how many
+  distinct rows it sent and the median and 95th-percentile time between two
+  updates of one row, and only the key names of a payload, never its values
+  (the repository's logs are public); the token is redacted from every line.
+  The list of nineteen channels at 60 s each takes about twenty-five minutes
+  in all, which is why the job's timeout is 35 minutes and the start record
   prints the computed duration. Dispatch it twice on one weekday, at 10:30 and
   15:00 ET, to learn lag and rates in the regular session (`seconds` and `only`
   are inputs; `only` takes `handshake`, `channels`, `firehoses`, `connections`
