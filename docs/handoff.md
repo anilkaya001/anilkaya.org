@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-06, with release 2.25.0.
+Last written: 2026-12-07, with release 2.25.0.
 
 ## The owner's direction, 2026-12-05
 
@@ -35,6 +35,12 @@ Added on 2026-12-06 at 11:36 UTC, with a picture of Home made by another tool. H
 19. "Pass this to the Design workflow."
 20. **The chart takes the price chart's own box** (2026-12-06, with a picture): the candles replace the price line and the month ahead, and the strike rail, the surface, the reading and the cards stay. **Narrow the reading box** so the surface stays beside them.
 21. **Frontier methods for the surface and the other metrics** (2026-12-06): no expiry shown as not fitted or repaired. One arbitrage-free eSSVI surface over every expiry (the no-arbitrage bounds of Hendriks and Martini, the slice-by-slice calibration of Corbetta et al.), local volatility from it by Dupire's formula, a local stochastic volatility model whose leverage function is found by the particle method for path quantities such as the chance of touching a wall, and rough volatility (the Hurst exponent from the at-the-money skew's term structure).
+
+Added on 2026-12-07:
+
+22. **A new Neuron logo, state of the art.**
+23. **A deeply embedded model that is not engaged constantly**, built on Cloudflare's AI after researching how it works. The research, the measurements and the plan are `docs/neuron-ai.md`.
+24. **The correctness of every calculation on the site**: use it, and record every error or incorrect thing.
 
 ## Live
 
@@ -87,7 +93,7 @@ Each line is its own pull request and its own release, so something reaches prod
 | 13 | A price chart with indicators on every asset. | Release 2.20.0 for the owner (`FLOWS_BARS = owner`; `on` opens it to members once the first real intraday reads look right): `GET /api/flows/bars`, the nine indicators held to numpy, and the candles in the price chart's own box. Release 2.22.0 (the owner's 6 December asks): the strike rail keeps a scale of its own and the candles' box, the crosshair reaches it, the chart drags in both directions and its price scale stretches, Month ahead is gone, the tab knob stays on the shown tab, and Price response draws dealer gamma by price from the stored card when no recording is loaded. Left: a live last bar from the rail, a log scale, drawing tools. |
 | 14 | Financials on every asset's page; the engine cross-check gone. | Step one is release 2.15.0: the cross-check is out of the ticker page, and the companion row's line is 76 KiB so that no name loses the stored extras. The module is the design workflow's (D5), drawn from `card-x.dx.parts` and `er.parts`. Release 2.21.0 (the owner's design) is the Financials module on every name's page. |
 | 16 | A volatility map for every asset (the owner, 2026-11-22; the first build was lost in the restart of 2026-11-23). | Shipped as release 2.18.0: `shared/flows-volmap.js` and the deferred group `volmap` on every name's page, from the stored card and companion. Left: the change from the previous session (the nightly would have to keep yesterday's fitted expiries), scenario pricing and export; an index fund's card holds its ten nearest expiries, which are dailies, so its map spans two weeks until the nightly keeps a spread of expiries. |
-| 15 | A Neuron that knows the page and reads from the source. | Not built. Server work: tools over the site's stored payloads first, then the feed's registered operations under the member's gate and the shared budget; every figure in an answer is still a cited fact, and the daily model cap stays the fuse. |
+| 15 | A Neuron that knows the page and reads from the source. | Research and plan are `docs/neuron-ai.md` (2026-12-07). Measured on production: about 1,070 neurons on the busiest of the last ten days, a tenth of the free allowance; no reading passed the checks whole in three days, and stored readings carry 9 to 15 removed parts each. Offline on twelve real dossiers: DeepSeek V4.1 Flash with reasoning off was accepted on all twelve with the slowest under 11 s, against nine accepted and 68 s for GLM-4.7 Flash, at three to four times the neurons; 70% of every model's removals come from figures, the dealer clause and the unknown list, which the server will own (N1). Order: the reading's slot rewrite proved offline, exact metering, event-driven notes, Ask with read-only tools over stored data, then the optional gateway fuse and retrieval. |
 | 17 | Frontier volatility surface. | Stage A is release 2.23.0: one arbitrage-free eSSVI surface for every name's expiries (`shared/flows-quant-essvi.js`, `tests/flows-essvi.mjs`), with each expiry's own SVI fit kept where it fits better and stays free of arbitrage, an earnings expiry kept on its mixture outside the surface, inverted quotes reported with the expiries' own fits, and an own fit blocked by a neighbour approached as far as the exact checks allow over up to three passes (every dry-run curve sound, 56 of 77 ideas at grade 3). Stage B is release 2.24.0: an Implied and Local switch on the surface draws Dupire local volatility (`shared/flows-quant-dupire.js`, `tests/flows-dupire.mjs`), and the details give the rough-volatility reading H from the at-the-money skew. Stage C is release 2.25.0: the Smile column gives the chance of touching the call and put walls before the chosen expiry under a rough local-stochastic volatility model whose leverage is calibrated to the surface by particles, beside local volatility alone and Black-Scholes at each wall's own implied volatility (`shared/flows-quant-lsv.js`, a deferred bundle, `tests/flows-lsv.mjs`); a run that misses the smile by more than a point beyond its own noise is withheld with that reason. Left: H fitted through the rough model itself rather than read from the skew's slope, and the leverage surface as a view. |
 
 ## What the review of the live pages found, 2026-12-05
