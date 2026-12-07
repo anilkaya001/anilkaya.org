@@ -3,6 +3,7 @@ import {
   LOGO_KIND, LOGO_SOURCE_MAX_BYTES, LOGO_STORED_MAX_BYTES, LOGO_TYPES, NAMES_KEY, SOURCE_TYPES,
   buildNames, displayName, dueNames, epochDay, logoKey, logoRow, logoUrlOk, namesIndex, sniffImage, tickersOf,
 } from "../../shared/flows-identity.js";
+import { LOGO_SOURCES, logoSourceOf } from "./logo-sources.mjs";
 
 export const IDENTITY_LANES = 4;
 
@@ -39,24 +40,26 @@ export async function readLogo(url, { fetchImage, resize }) {
   if (typeof resize === "function") {
     let out;
     try { out = await resize(got.bytes, kind); } catch { return { why: "resize" }; }
-    if (!out || !(out.bytes instanceof Uint8Array)) return { why: "resize" };
-    return { bytes: out.bytes, type: out.type, w: out.w, h: out.h };
+    if (!out || !(out.bytes instanceof Uint8Array)) return { why: out && typeof out.why === "string" && /^[a-z-]{1,24}$/.test(out.why) ? out.why : "resize" };
+    return { bytes: out.bytes, type: out.type, w: out.w, h: out.h, framed: out.framed === true };
   }
   if (!LOGO_TYPES.includes(kind)) return { why: "no-resizer" };
   if (got.bytes.length > LOGO_STORED_MAX_BYTES) return { why: "no-resizer" };
-  return { bytes: got.bytes, type: kind, w: null, h: null };
+  return { bytes: got.bytes, type: kind, w: null, h: null, framed: false };
 }
 
-export async function readName(ticker, { uw, fetchImage, resize, publish, now, budget, session, fixture = false }) {
+export async function readName(ticker, { uw, fetchImage, resize, publish, now, budget, session, fixture = false, sources = LOGO_SOURCES }) {
   budget.calls++;
   const info = await uw(pathFor("info", { ticker }));
   let profile = null;
   budget.calls++;
   try { profile = await uw(pathFor("profile", { ticker })); } catch (error) { if (error && error.fixtureLeak) throw error; profile = null; }
   const { name, src } = displayName({ profile: field(profile, "name"), info: field(info, "full_name") });
-  const entry = { nm: name, src, lg: 0, d: epochDay(now()), logo: "none" };
-  const url = logoUrlOk(field(info, "logo"));
-  if (url === null) { entry.logo = field(info, "logo") ? "bad-url" : "none"; return entry; }
+  const entry = { nm: name, src, lg: 0, d: epochDay(now()), logo: "none", fr: 0, from: null, drop: false };
+  const own = logoSourceOf(ticker, sources);
+  const url = own ? logoUrlOk(own.url) : logoUrlOk(field(info, "logo"));
+  if (own) { entry.from = "own"; entry.drop = own.why === "wrong"; } else entry.from = "feed";
+  if (url === null) { entry.logo = own || field(info, "logo") ? "bad-url" : "none"; return entry; }
   const got = await readLogo(url, { fetchImage, resize });
   if (!got.bytes) { entry.logo = got.why; return entry; }
   const made = logoRow({ ticker, at: now(), session, type: got.type, w: got.w, h: got.h, bytes: got.bytes, fixture });
@@ -65,12 +68,13 @@ export async function readName(ticker, { uw, fetchImage, resize, publish, now, b
   entry.lg = made.row.ver;
   entry.logo = "stored";
   entry.bytes = made.row.n;
+  entry.fr = got.framed ? 1 : 0;
   return entry;
 }
 
 export async function runIdentity({
   now = () => Date.now(), uw, fetchImage, resize = null, readUniverse, readRoster = null, readNames, listLogos = null, publish, retire = null,
-  log = () => {}, cap = IDENTITY_MAX_NAMES, lanes = IDENTITY_LANES, fixture = false, deadline = null, all = false,
+  log = () => {}, cap = IDENTITY_MAX_NAMES, lanes = IDENTITY_LANES, fixture = false, deadline = null, all = false, sources = LOGO_SOURCES,
 } = {}) {
   const startedAt = now();
   const universe = await readUniverse();
@@ -89,7 +93,7 @@ export async function runIdentity({
     : dueNames({ names, index: prior, today, cap });
   const out = {
     status: "read", names: names.length, held: names.length - plan.due.length - plan.waiting, todo: plan.due.length, waiting: plan.waiting,
-    named: 0, stored: 0, logoBytes: 0, calls: 0, failed: 0, late: 0, retired: 0, logo: {}, src: {}, first: [], resizer: typeof resize === "function",
+    named: 0, stored: 0, framed: 0, logoBytes: 0, calls: 0, failed: 0, late: 0, retired: 0, logo: {}, src: {}, own: {}, first: [], resizer: typeof resize === "function",
   };
   const updates = new Map();
   const budget = { calls: 0 };
@@ -109,12 +113,13 @@ export async function runIdentity({
       if (expired() || budget.calls + IDENTITY_CALLS_PER_NAME > IDENTITY_MAX_CALLS) { out.late++; continue; }
       const ticker = plan.due[i];
       try {
-        const entry = await readName(ticker, { uw, fetchImage, resize, publish, now, budget, session, fixture });
+        const entry = await readName(ticker, { uw, fetchImage, resize, publish, now, budget, session, fixture, sources });
         const old = prior.get(ticker);
-        if (entry.lg === 0 && old && old.lg > 0 && entry.logo !== "none") entry.lg = old.lg;
-        updates.set(ticker, { nm: entry.nm !== null ? entry.nm : (old ? old.nm : null), lg: entry.lg, d: entry.d });
+        if (entry.lg === 0 && old && old.lg > 0 && entry.logo !== "none" && !entry.drop) { entry.lg = old.lg; entry.fr = old.fr === 1 ? 1 : 0; }
+        updates.set(ticker, { nm: entry.nm !== null ? entry.nm : (old ? old.nm : null), lg: entry.lg, d: entry.d, fr: entry.fr });
         if (entry.nm !== null) out.named++;
-        if (entry.logo === "stored") { out.stored++; out.logoBytes += entry.bytes; }
+        if (entry.logo === "stored") { out.stored++; out.logoBytes += entry.bytes; if (entry.fr === 1) out.framed++; }
+        if (entry.from === "own") out.own[entry.logo] = (out.own[entry.logo] || 0) + 1;
         out.logo[entry.logo] = (out.logo[entry.logo] || 0) + 1;
         if (entry.src) out.src[entry.src] = (out.src[entry.src] || 0) + 1;
       } catch (error) {
@@ -162,7 +167,9 @@ export function identitySaid(out) {
   return `identity: ${out.todo} of ${out.names} name(s) read (${out.held} held, ${out.waiting} waiting), ${out.named} named` +
     (Object.keys(out.src).length ? ` (${tally(out.src)})` : "") + `, ${out.stored} logo(s) stored in ${out.logoBytes} bytes` +
     (Object.keys(out.logo).length ? ` (${tally(out.logo)})` : "") + `, ${out.failed} failed, ${out.late} left at the deadline, ` +
-    `${out.calls} feed call(s) in ${Math.round(out.ms / 1000)} s; the list holds ${out.counts.named} name(s) and ${out.counts.logos} logo(s) for ${out.names}` +
+    `${out.calls} feed call(s) in ${Math.round(out.ms / 1000)} s; ${out.framed} framed to fill their box` +
+    (Object.keys(out.own).length ? `, the site's own sources ${tally(out.own)}` : "") +
+    `; the list holds ${out.counts.named} name(s) and ${out.counts.logos} logo(s) (${out.counts.framed || 0} framed) for ${out.names}` +
     (out.resizer ? "" : "; no resizer was loaded, so only small web images were kept") +
     (out.retired ? `, ${out.retired} retired` : "") + (out.first.length ? ` — first failure: ${out.first[0]}` : "");
 }

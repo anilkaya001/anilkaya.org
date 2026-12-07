@@ -238,6 +238,8 @@ CSS_KIB.tickerPage += ASSET_MARK.tickerCss / 1024;
 CSS_GZIP_KIB.tickerPage += ASSET_MARK.tickerCssGzip / 1024;
 CEILING_KIB.tickerPage += ASSET_MARK.tickerBytes / 1024;
 GZIP_KIB.tickerPage += ASSET_MARK.tickerGzip / 1024;
+const LOGO_FRAME = { od: "DIR-2026-12-07-27", cssBytes: 65, cssGzip: 40, helperBytes: 415, why: "the owner's direction of 2026-12-07, item 27, every logo filling its G2 box: flows.css gains the rule that draws a framed logo edge to edge with no padding (65 B raw on every route), and flows-asset.js reads the names list's framed flag and marks the box (3,779 to 4,194 B raw, on a page only while FLOWS_ASSETS is on)" };
+for (const name of Object.keys(CSS_KIB)) { CSS_KIB[name] += LOGO_FRAME.cssBytes / 1024; CSS_GZIP_KIB[name] += LOGO_FRAME.cssGzip / 1024; }
 for (const name of ["deskPage", "sidePage", "watchPage"]) {
   CEILING_KIB[name] += MEMBER_EXPORT_JS.bytes / 1024;
   GZIP_KIB[name] += MEMBER_EXPORT_JS.gzip / 1024;
@@ -645,7 +647,7 @@ for (const m of measured) {
 }
 
 {
-  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes, gzip: 72969 + RT_HALTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip };
+  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes, gzip: 72969 + RT_HALTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
   eq(judge(base).join("; "), "", "the ledger judge passes today's market route");
   ok(judge({ ...base, gzip: base.gzip + 8 * 1024 }).length > 0,
      "the judge fails a route inflated by 8 KiB of gzip");
@@ -657,7 +659,7 @@ for (const m of measured) {
   ok(judge({ ...base, raw: base.raw - 13 * 1024 }).length > 0,
      "the ratchet fails a route that saved 13 KiB raw and left its ceiling where it was");
   ok(judge({ ...base, name: "nowhere" }).length === 4, "a route with no ceilings fails on all four bases");
-  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes + HOME_PICTURE.kernelBytes, gzip: 40627 + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + LENS_GATE.gzip + EARLY_READS.kernelGzip + HOME_PICTURE.kernelGzip, css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes + ASSET_MARK.cssBytes, cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip + ASSET_MARK.cssGzip };
+  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes + HOME_PICTURE.kernelBytes, gzip: 40627 + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + LENS_GATE.gzip + EARLY_READS.kernelGzip + HOME_PICTURE.kernelGzip, css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
   eq(judge(events).join("; "), "", "events, whose ceiling is held for the earnings strip, passes with its wide raw headroom");
   eq(Object.keys(HELD_RAW_KIB).join(", "), "eventsPage", "events is the only route whose raw ceiling is held above the ratchet");
 }
@@ -914,7 +916,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       eq(PAGES.oracleShell(m.html, "off", "overview"), m.html, `${m.name}: with the switch off the page is untouched`);
     }
     const assetBytes = sizeOf("/assets/js/flows-asset.js");
-    ok(assetBytes > 0 && assetBytes <= ASSET_MARK.helperKib * 1024, `the names-and-logos helper weighs ${assetBytes} B, inside its stated ${ASSET_MARK.helperKib} KiB, and is on a page only while its switch is on`);
+    ok(assetBytes > 0 && assetBytes <= ASSET_MARK.helperKib * 1024 + LOGO_FRAME.helperBytes, `the names-and-logos helper weighs ${assetBytes} B, inside its stated ${ASSET_MARK.helperKib} KiB and the ${LOGO_FRAME.helperBytes} B the framed flag added, and is on a page only while its switch is on`);
     for (const m of measured) {
       eq(PAGES.assetShell(m.html, false), m.html, `${m.name}: with the names-and-logos switch off the page is untouched`);
       const on = PAGES.assetShell(m.html, true);

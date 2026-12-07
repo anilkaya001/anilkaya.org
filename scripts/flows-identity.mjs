@@ -2,6 +2,7 @@ import { appendFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { LOGO_EDGE_PX, LOGO_KIND, NAMES_KEY } from "../shared/flows-identity.js";
 import { identitySaid, runIdentity } from "./flows-legs/identity.mjs";
+import { FRAME, logoFrame } from "./flows-legs/logo-frame.mjs";
 import { fakeIdentityDeps } from "./flows-legs/identity-fake.mjs";
 import { DRY_RUN } from "./flows-nightly/flags.mjs";
 import { listStored, publish, readStored, retire, targetRefusal } from "./flows-nightly/store.mjs";
@@ -28,16 +29,43 @@ export async function fetchImage(url, maxBytes, fetchImpl = fetch) {
   return { bytes };
 }
 
+const LIMIT = { limitInputPixels: 4096 * 4096, animated: false };
+
+export function svgDensity(width, height, probe = FRAME.probe) {
+  const edge = Math.max(Number(width) || 0, Number(height) || 0);
+  return edge > 0 ? Math.max(72, Math.min(2400, Math.round((72 * probe) / edge))) : 72;
+}
+
 export function loadResize(from = new URL("../tests/package.json", import.meta.url)) {
   let sharp;
   try { sharp = createRequire(from)("sharp"); } catch { return null; }
-  return async (bytes) => {
-    const out = await sharp(bytes, { limitInputPixels: 4096 * 4096, animated: false })
+  return async (bytes, kind) => {
+    const svg = kind === "image/svg+xml";
+    const meta = svg ? await sharp(bytes, LIMIT).metadata() : null;
+    const probe = await sharp(bytes, svg ? { ...LIMIT, density: svgDensity(meta.width, meta.height) } : LIMIT)
       .rotate()
-      .resize(LOGO_EDGE_PX, LOGO_EDGE_PX, { fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 86, alphaQuality: 90, effort: 5 })
+      .resize(FRAME.probe, FRAME.probe, { fit: "inside", withoutEnlargement: !svg })
+      .ensureAlpha()
+      .raw()
       .toBuffer({ resolveWithObject: true });
-    return { bytes: new Uint8Array(out.data), type: "image/webp", w: out.info.width, h: out.info.height };
+    const raw = { raw: { width: probe.info.width, height: probe.info.height, channels: 4 } };
+    const plan = logoFrame(probe.data, probe.info.width, probe.info.height);
+    if (plan === null || plan.kind === "blank" || plan.kind === "small") return { why: plan === null ? "blank" : plan.kind };
+    const [left, top, width, height] = plan.box;
+    const [r, g, b] = plan.tile;
+    const ground = { r, g, b, alpha: 1 };
+    const cut = await sharp(probe.data, raw).extract({ left, top, width, height }).raw().toBuffer({ resolveWithObject: true });
+    const [ox, oy] = plan.offset;
+    const square = await sharp(cut.data, { raw: { width: cut.info.width, height: cut.info.height, channels: 4 } })
+      .extend({ top: oy, bottom: plan.side - height - oy, left: ox, right: plan.side - width - ox, background: ground })
+      .flatten({ background: ground })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const out = await sharp(square.data, { raw: { width: square.info.width, height: square.info.height, channels: square.info.channels } })
+      .resize(LOGO_EDGE_PX, LOGO_EDGE_PX, { fit: "fill", kernel: "lanczos3" })
+      .webp({ quality: 88, effort: 5 })
+      .toBuffer({ resolveWithObject: true });
+    return { bytes: new Uint8Array(out.data), type: "image/webp", w: out.info.width, h: out.info.height, framed: true, kind: plan.kind };
   };
 }
 
