@@ -3789,6 +3789,33 @@ is not needed on bytes' account. If the bytes still matter, the lever is on the
 server: fewer px names, or a slower px cadence for the names no module on the
 page shows.
 
+#### The Neuron's notes on the Waterfall (release 2.36.0)
+
+What it does: when a cluster of the Waterfall's passing prints reaches a cluster score of 70,
+the rail's object asks the model for a note of two or three sentences on it; a second note
+follows only when the cluster's premium has at least doubled. One note is in flight at a time,
+at most 60 a session, and only in the regular session.
+
+How the model is held: the call is `aiCall` on the `fall` surface through its own `cappedAi`,
+which reads the day's spend before the call and refuses once the day's total passes 40% of
+`FLOWS_AI_DAILY_CAP_NEURONS` (12,000 of 30,000). The prompt is about 700 tokens in and the
+answer at most 260 out, so a note on the primary model is tens of neurons; 60 notes a day stay
+inside the free 10,000. Its outcomes are counted under `fall` in the owner's AI block
+(`/api/flows/ops?part=ai`), with the culprit of each refusal in the ring.
+
+What the model may write: slots for every figure, never a digit, and no forecast, modal,
+attribution (insiders, informed, ahead of the news), advice, inference, person, markup or other
+name; a failing sentence is removed, and a reply with nothing left, or an unparsable one, is
+replaced by the rule's own note. The page says which wording each note is.
+
+How to turn it off: `FLOWS_FALL_NOTE = "off"` stops the notes; any value but `model` keeps the
+rule's note and asks no model. Change `wrangler.toml`, since a deploy overwrites the dashboard.
+
+Not proven yet: how often a real model's reply passes the vet, its neurons a note on the
+production edge, and how many clusters reach 70 in a session. The first session with the notes
+on is that evidence: the `fall` row of the owner's AI block and `fall.notes` in `/api/rt/status`
+(asked, model, rule, failed, held).
+
 #### The Waterfall: the one firehose (release 2.35.0)
 
 The Waterfall page reads the feed's all-names prints channel, `option_trades`: every

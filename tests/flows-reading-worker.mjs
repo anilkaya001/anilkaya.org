@@ -564,7 +564,8 @@ const isReadTrip = (t) => t.sqls.some((s) => /FROM flows_neuron WHERE scope = \?
   absent(source, /\baskModels\b/, { anchor: /await deps\.call\(/, why: "the reading asks no model itself" });
   eq(expect(source, /await deps\.call\(\{ surface: "read", chain,/, { min: 1, max: 1 }), 1, "it has one call site, through the broker the Worker hands it");
   eq(expect(worker, /deps\.call = \(request\) => aiCall\(env, aiDeps\(env, deps\.ai\), request\);/, { min: 1, max: 1 }), 1, "which the Worker binds to aiCall over the reading's own capped dep");
-  eq(expect(worker, /ai: \(\) => cappedAi\(/, { min: 1, max: 1 }), 1, "which the Worker makes with cappedAi, at the reading's share of the cap");
+  eq(expect(worker, /ai: \(\) => cappedAi\(/, { min: 2, max: 2 }), 2, "which the Worker makes with cappedAi at a share of the cap, the reading's and the Waterfall note's");
+  eq(expect(worker, /ai: \(\) => cappedAi\(\{ \.\.\.env, FLOWS_AI_DAILY_CAP_NEURONS: String\(Math\.floor\(aiCapNeurons\(env\) \* FLOWS_READING\.READ_BUDGET_SHARE\)\) \}, env\.DB \? \(\) => askSpendStrict\(env\) : null\)/, { min: 1, max: 1 }), 1, "the reading's at its own share, with the day's spend read before each call");
   eq(expect(source, /maxTokens: READING_MAX_TOKENS/, { min: 1, max: 1 }), 1, "within the output cap");
   ok(!/retry|attempt\s*[<>]/.test(source.replace(/retryAfterS/g, "")), "and with no retry loop: one logical call per attempt");
 }

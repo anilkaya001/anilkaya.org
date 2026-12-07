@@ -7,6 +7,7 @@ import * as W from "./lib/waterfall-world.mjs";
 import { audit } from "./lib/design2-audit.mjs";
 import { bootUI } from "./lib/ui-boot.mjs";
 import { FALL_RULE, FALL_FUNNEL, flagged } from "../shared/flows-fall.js";
+import { noteFacts, noteOf, notesSent, fillNote } from "../shared/flows-fall-note.js";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -61,8 +62,24 @@ function world() {
   ok(out.row && flagged(out.row) && out.row.c[3] === null, `the known print is flagged with no reach, its name carries no market value (${out.row && out.row.s})`);
   const headline = s.book.headline({ ts: LATE + 120000, tickers: [W.NAMES[6]], headline: "<b>Bold</b> claim & more" });
   ok(headline === 1, "a headline for the known name is kept");
-  return { rows: [...s.rows, out.row], meta: s.book.meta(), book: s.book };
+  const rows = [...s.rows, out.row];
+  const meta = s.book.meta();
+  return { rows, meta: { ...meta, notes: notesFor(meta, rows) }, book: s.book };
 }
+
+const MODEL_RAW = "{{ticker}} {{right}} prints drew {{premium}} in {{prints}} prints, bought on the ask side. The prints alone do not show whether the buyer holds the stock.";
+
+function notesFor(meta, rows) {
+  const strong = meta.clusters.filter((c) => c.s >= FALL_RULE.strongAt).slice(0, 3);
+  ok(strong.length === 3, `the synthetic session has strong clusters to note (${strong.length})`);
+  return notesSent(strong.map((c, i) => {
+    const facts = noteFacts(c, rows, { ctx: W.context(), session: W.DAY });
+    const said = i === 0 ? { by: "model", raw: MODEL_RAW, text: fillNote(MODEL_RAW, facts), modelName: "Test model", guard: null } : null;
+    return noteOf(facts, said, LATE + (3 - i) * 60000, null);
+  }));
+}
+
+const withNote = (meta, note) => ({ ...meta, notes: [note, ...(meta.notes || [])].sort((a, b) => b.at - a.at) });
 
 const expectSegments = (c) => {
   const w = Object.values(FALL_RULE.weights);
@@ -124,7 +141,24 @@ async function battery(browser, served = {}) {
   want(v.flag.startsWith(n(lv.flag.n + lv.strong.n) + " · "), "strip");
   want(v.strong.startsWith(n(lv.strong.n) + " · "), "strip");
 
+  const shown = await page.evaluate(() => [...document.querySelectorAll("#wfNotes .wf-nn")].map((b) => ({ t: b.querySelector(".wf-nnh b").textContent, text: b.querySelector(".wf-nnt").textContent, model: b.classList.contains("is-model"), label: b.getAttribute("aria-label") })));
+  const wnotes = w.meta.notes;
+  want(shown.length >= 1 && shown.every((x, i) => x.text === wnotes[i].text && x.t === wnotes[i].t), "notes");
+  want(shown.length >= 2 && wnotes.some((n) => n.by === "model") && wnotes.some((n) => n.by === "rule"), "notes");
+  want(shown.every((x, i) => x.model === (wnotes[i].by === "model") && /Model wording/.test(x.label) === (wnotes[i].by === "model") && /rule's figures/.test(x.label) === (wnotes[i].by === "rule")), "notes");
+  want(shown.every((x, i) => x.label.includes(wnotes[i].text)), "notes");
+  want(await tap("#wfNotes .wf-nn"), "notes");
+  await page.waitForTimeout(200);
+  const opened = await page.evaluate(() => ({ find: document.getElementById("wfFind").value, note: (document.querySelector("#wfDetail .wf-dnnt") || {}).textContent || "" }));
+  want(opened.find === wnotes[0].t && opened.note === wnotes[0].text, "notes");
+  await fill("#wfFind", "");
+  await tap("#wfRight .ui-seg-i:nth-of-type(1)");
+  await W.settle(page);
   await tap("#wfTabs .ui-seg-i:nth-of-type(2)");
+  await W.settle(page);
+  const marked = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].filter((b) => b.querySelector(".wf-nm")).length);
+  want(marked >= 1 && marked <= wnotes.length, "notes");
+  await tap("#wfTabs .ui-seg-i:nth-of-type(3)");
   await W.settle(page);
   const funnel = await page.evaluate(() => [...document.querySelectorAll("#wfFunnel .wf-fr")].map((r) => [r.querySelector(".wf-fl").textContent, r.querySelectorAll(".n")[0].textContent]));
   want(funnel.length === FALL_FUNNEL.length, "funnel");
@@ -170,10 +204,14 @@ async function battery(browser, served = {}) {
   const fresh = W.printOf({ id: "late-1", t: W.NAMES[2], at: LATE + 1600, right: "p", strike: 80, spot: 100, oi: 200, size: 2400, price: 1.5, vol: 3000, dte: 16, delta: -0.4, sweep: true, bid: 1.4, ask: 1.5, iv: 0.5, tags: ["ask_side", "bearish"] });
   const added = w.book.add(fresh);
   ok(added.row && flagged(added.row), "the late print is flagged by the rule");
-  R.send(R.delta([added.row], w.book.meta()));
+  const hostile = { ...wnotes[0], ck: added.row.ck, t: added.row.t, r: added.row.r, e: added.row.e, at: LATE + 600000, by: "rule", text: "<b>Bold</b> note on " + added.row.t + ".", model: null };
+  R.send(R.delta([added.row], withNote({ ...w.book.meta(), notes: wnotes }, hostile)));
   await page.waitForTimeout(500);
   v = await read(page);
   want(v.rows[0] && v.rows[0].id === "late-1" && v.rows[0].isNew, "arrival");
+  const said = await page.evaluate(() => ({ status: document.getElementById("wfStatus").textContent, html: document.getElementById("wfNotes").innerHTML, first: (document.querySelector("#wfNotes .wf-nnt") || {}).textContent || "" }));
+  want(said.status.startsWith("Neuron note on " + added.row.t), "announce");
+  want(said.first === hostile.text && !/<b>Bold<\/b>/.test(said.html), "text");
   want(v.lag === "0.4 s", "lag");
 
   want(await tap("#wfFreeze"), "freeze");
@@ -224,13 +262,19 @@ const PLANTS = [
   { id: "headline-as-markup", why: "text", t: [["const note = (t) => { const n = el(\"p\", \"\", t); n.title = t; return n; };", "const note = (t) => { const n = el(\"p\", \"\"); n.innerHTML = t; n.title = t; return n; };"]] },
   { id: "rail-off-silent", why: "off", t: [["    if (!d && railOff()) return \"The live rail is not open to this account.\";\n", ""]] },
   { id: "closed-read-as-live", why: "closed", t: [[": fr && fr.state === \"closed\" ? \"closed\"", ": fr && fr.state === \"closed\" ? \"live\""]] },
+  { id: "notes-not-painted", why: "notes", t: [["    if (S.aside === \"notes\") paintNotes(); else if", "    if (false) paintNotes(); else if"]] },
+  { id: "note-left-off-the-card", why: "notes", t: [["    const nn = noteOf(row.ck);\n    if (nn) {", "    const nn = null;\n    if (nn) {"]] },
+  { id: "notes-oldest-first", why: "notes", t: [["    return all.filter((n) => n && typeof n.ck === \"string\"", "    return all.slice().reverse().filter((n) => n && typeof n.ck === \"string\""]] },
+  { id: "note-as-markup", why: "text", t: [["    b.append(h, el(\"span\", \"wf-nnt\", n.text));", "    const tt = el(\"span\", \"wf-nnt\"); tt.innerHTML = n.text; b.append(h, tt);"]] },
+  { id: "new-note-silent", why: "announce", t: [["      if (S.primed) fresh.push(n);", "      if (false) fresh.push(n);"]] },
+  { id: "rule-wording-called-model", why: "notes", t: [["const byText = (n) => (n.by === \"model\" ? \"Model wording\"", "const byText = (n) => (n.by !== \"never\" ? \"Model wording\""]] },
   { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
 ];
 
 const mine = PLANTS.filter((_, k) => k % PART.n === PART.i - 1);
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
-  eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, funnel, filters, detail, text, arrival, lag, freeze, keys, closed and off");
+  eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, arrival, announce, lag, freeze, keys, closed and off");
 
   for (const [width, height] of PART.i === 1 ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
     const w = world();
@@ -277,4 +321,4 @@ try {
   await browser.close();
 }
 
-console.log(`✓ flows-waterfall-render${PART.n > 1 ? " part " + PART.i + "/" + PART.n : ""}: ${checks} checks — the Waterfall page in Chromium against a synthetic session scored by the real rule and played over a scripted rail: the page's lines, weights and gates equal to the rule's, newest first, rows fitted to the panel with none cut, every score bar's segments equal to its components rescaled over those present, levels, premiums and sides, the strip and the funnel conserved, the level, side and ticker filters, the detail's weights with a missing component left out, a hostile headline printed as text, an arriving print on top and marked, the lag behind the print, Freeze holding the list and counting arrivals, arrow keys, the closed and rail-off states, one screen with nothing cut at four sizes and every phone panel, reduced motion, and ${mine.length} of the ${PLANTS.length} planted wrong builds that each fail`);
+console.log(`✓ flows-waterfall-render${PART.n > 1 ? " part " + PART.i + "/" + PART.n : ""}: ${checks} checks — the Waterfall page in Chromium against a synthetic session scored by the real rule and played over a scripted rail: the page's lines, weights and gates equal to the rule's, newest first, rows fitted to the panel with none cut, every score bar's segments equal to its components rescaled over those present, levels, premiums and sides, the strip and the funnel conserved, the Neuron's notes newest first with their wording named, opening their cluster and its card, marked on the cluster rows, a new one announced and printed as text, the level, side and ticker filters, the detail's weights with a missing component left out, a hostile headline printed as text, an arriving print on top and marked, the lag behind the print, Freeze holding the list and counting arrivals, arrow keys, the closed and rail-off states, one screen with nothing cut at four sizes and every phone panel, reduced motion, and ${mine.length} of the ${PLANTS.length} planted wrong builds that each fail`);
