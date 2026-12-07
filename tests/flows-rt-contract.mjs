@@ -2547,7 +2547,7 @@ const SKEY = "sock-key-9f8e7d6c5b4a3921";
   const want = SOCK.wantChannels({ topics: new Set(TOPICS), focus: names, gex: names });
   const chans = want.map((w) => w.channel);
   eq(SOCK.SOCKET_LIMITS.pxMax, 140, "socket: a hundred and forty price channels at most, the board roster after the members' own names");
-  ok(SOCK.SOCKET_LIMITS.joinMax <= 160, "socket: never more joins on one connection than the 160 the probe of 2026-12-07 saw acknowledged");
+  ok(SOCK.SOCKET_LIMITS.joinMax <= 320, "socket: never more joins on one connection than the 320 the probe of 2026-12-07 saw acknowledged (run 47870634720, a price and a net flow channel for each of 160 tickers)");
   ok(SOCK.SOCKET_LIMITS.pendingMax.px >= SOCK.SOCKET_LIMITS.pxMax, "socket: one queued tick for every price name fits between two flushes");
   eq(chans.length, 2 + SOCK.SOCKET_LIMITS.pxMax + SOCK.SOCKET_LIMITS.gxMax, "socket: two global channels, a hundred and forty price channels and three gex channels at most");
   deep(chans.filter((c) => c.startsWith("price:")), names.slice(0, 140).map((t) => "price:" + t), "socket: price:<T> for the first hundred and forty names, in order");

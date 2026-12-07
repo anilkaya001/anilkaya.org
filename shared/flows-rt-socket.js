@@ -7,7 +7,7 @@ import { GAMMA_LIMITS, shapeGamma } from "./flows-rt-gamma.js";
 export const SOCKET_LIMITS = Object.freeze({
   pxMax: 140,
   gxMax: 3,
-  joinMax: 160,
+  joinMax: 320,
   flushMs: 250,
   ackMs: 10000,
   messageBytesMax: 32768,
