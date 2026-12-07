@@ -1585,7 +1585,7 @@ The mathematical-correctness audit (lane 2 of the 2026-10-26 programme) and its 
 |---|---|---|
 | `docs/math-audit.md` |  | flows-decisions-closed |
 | `shared/flows-display-round.js` | `shared/flows-display-round.js#DASH`, `shared/flows-display-round.js#MINUS`, `shared/flows-display-round.js#NOISE`, `shared/flows-display-round.js#SCALE_SUFFIX`, `shared/flows-display-round.js#compactDp`, `shared/flows-display-round.js#fixedHalfUp`, `shared/flows-display-round.js#fixedUnitDp`, `shared/flows-display-round.js#formatFixed`, `shared/flows-display-round.js#formatScaled`, `shared/flows-display-round.js#shortDp`, `shared/flows-display-round.js#unitFloor`, `shared/flows-display-round.js#wholePercent` | academy, architecture, contracts, fixture-guard, flows, flows-ai-broker and 204 more |
-| `shared/flows-event-variance.js` | `shared/flows-event-variance.js#EVENT_BRACKET_DAYS`, `shared/flows-event-variance.js#EVENT_IV_NOISE`, `shared/flows-event-variance.js#EVENT_SE_MIN`, `shared/flows-event-variance.js#eventLocal`, `shared/flows-event-variance.js#eventTerms` | academy, fixture-guard, flows, flows-ai-broker, flows-ai-salvage, flows-ask and 114 more |
+| `shared/flows-event-variance.js` | `shared/flows-event-variance.js#EVENT_BRACKET_DAYS`, `shared/flows-event-variance.js#EVENT_IV_NOISE`, `shared/flows-event-variance.js#EVENT_SE_MIN`, `shared/flows-event-variance.js#eventLocal`, `shared/flows-event-variance.js#eventTerms` | academy, fixture-guard, flows, flows-ai-broker, flows-ai-salvage, flows-ask and 115 more |
 | `tests/fixtures-math-browser.json` |  | math-browser |
 | `tests/fixtures-math-darkpool.json` |  | math-darkpool |
 | `tests/fixtures-math-dealer.json` |  | math-dealer |
@@ -2278,7 +2278,7 @@ The ticker glance's hero chart and six instrument cards, attached as `FlowsUI.ti
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-ticker-glance.js` |  | flows-copy-lint, flows-gate-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep and 7 more |
+| `assets/js/flows-ticker-glance.js` |  | flows-copy-lint, flows-gate-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep and 8 more |
 | `tests/flows-glance-render.mjs` |  | flows-glance-render |
 
 ### `assets/js/flows-ticker-live.js`, `tests/flows-glance-live-render.mjs`
@@ -2374,7 +2374,7 @@ Flows page controllers, one IIFE per page: home, boards, market, ticker, premium
 | `assets/js/flows-market.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-market, flows-market-below-render, flows-market-floor-render, flows-market-onescreen and 9 more |
 | `assets/js/flows-overview.js` |  | flows-copy-lint, flows-home-below-render, flows-home-bento-render, flows-home-composition, flows-home-net-render, flows-home-onescreen and 7 more |
 | `assets/js/flows-strategy.js` |  | flows-defaults-render, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b |
-| `assets/js/flows-ticker.js` |  | fixture-guard, flows, flows-bars-render, flows-copy-lint, flows-deepen, flows-fin-render and 24 more |
+| `assets/js/flows-ticker.js` |  | fixture-guard, flows, flows-bars-render, flows-copy-lint, flows-deepen, flows-fin-render and 25 more |
 | `assets/js/flows-unusual.js` |  | flows-copy-lint, flows-feeds-onescreen, flows-flow-below-render, flows-layout-sweep, flows-layout-sweep-b, flows-net-map-render and 5 more |
 
 ### `assets/js/flows-status.js`, `assets/js/flows-status-latency.js`, `assets/js/flows-status-capacity.js`, `assets/js/flows-status-coverage.js`, `assets/css/flows-status.css`, `tests/flows-status-render.mjs`, `tests/lib/status-world.mjs`
