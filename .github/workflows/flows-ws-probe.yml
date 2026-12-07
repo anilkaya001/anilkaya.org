@@ -8,7 +8,7 @@ on:
         type: string
         default: "60"
       only:
-        description: "Run only these parts, comma-separated: handshake, channels, firehoses, connections, joins, hold (empty runs all)"
+        description: "Run only these parts, comma-separated: handshake, channels, firehoses, connections, joins, mixed, hold (empty runs all)"
         type: string
         required: false
         default: ""
@@ -27,7 +27,7 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:

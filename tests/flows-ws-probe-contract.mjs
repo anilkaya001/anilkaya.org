@@ -3,7 +3,7 @@ import http from "node:http";
 import crypto from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
-  run, handshake, session, holdJoined, holdConnections, classify, stampMs, stampOf, redactor, CHANNELS, TICKERS, JOIN_STEPS, CONNECTION_STEPS, CONTROL_CHANNEL, FIREHOSES,
+  run, handshake, session, holdJoined, holdConnections, classify, stampMs, stampOf, identityOf, redactor, CHANNELS, TICKERS, JOIN_STEPS, MIXED_STEPS, MIXED_KINDS, mixedChannels, CONNECTION_STEPS, CONTROL_CHANNEL, FIREHOSES,
   FIREHOSE_SECONDS, PARTS, streamStats, verdictOf, controlTrust, plannedSeconds, createdMinusExecuted, MAX_SECONDS, HOLD_SECONDS, HOLD_CONNECTIONS, HOLD_JOINS,
 } from "../scripts/flows-ws-probe.mjs";
 
@@ -121,7 +121,9 @@ function fakeVendor({ capJoins = 1000, refuse = new Set(["stock_screener"]), con
   eq(CHANNELS[0], CONTROL_CHANNEL, "the negative control is the first channel of the one list");
   eq(CONTROL_CHANNEL, "w03_nonexistent_channel_zz", "and cannot be a real channel");
   eq([...CHANNELS].sort(), ["contract_screener", "flow-alerts", "gex:SPY", "gex_strike:SPY", "market_tide", "net_flow:SPY", "news",
-    "option_trades:NVDA", "option_trades:SPY", "price:NVDA", "price:SPY", "quotes:SPY", CONTROL_CHANNEL].sort(), "one channel list for the rail and the live-flow work");
+    "option_trades:NVDA", "option_trades:SPY", "price:NVDA", "price:SPY", "quotes:SPY", CONTROL_CHANNEL,
+    "gex_strike_expiry:SPY", "gex_strike_expiry:NVDA", "gex_strike:NVDA", "net_flow:NVDA", "iv_term_structure:SPY", "interpolated_iv:SPY",
+    "iv_term_structure:NVDA", "interpolated_iv:NVDA", "risk_reversal_skew", "periscope:SPY", "greeks:SPY"].sort(), "one channel list for the rail and the live-flow work");
   eq([...FIREHOSES], ["price", "option_trades", "lit_trades", "off_lit_trades", "stock_screener"], "the five global firehoses are listed apart");
   eq(FIREHOSE_SECONDS, 5, "and listened to for 5 s each");
   ok(!CHANNELS.some((c) => FIREHOSES.includes(c)), "no firehose is also a per-ticker channel");
@@ -131,6 +133,13 @@ function fakeVendor({ capJoins = 1000, refuse = new Set(["stock_screener"]), con
   eq([st.lagP50, st.lagP95, st.lagSamples, st.cxP50, st.cxP95], [30, 40, 4, 250, 250], "lag and created-minus-executed are percentiles of their own samples");
   eq(streamStats({ arrivals: [], spanMs: 0 }).msgPerS, null, "no span is no rate, never zero");
   eq(streamStats({ arrivals: [5], dataBytes: 9, spanMs: 1000 }).gapP50Ms, null, "one frame has no inter-arrival");
+  const rs = streamStats({ arrivals: [1, 2, 3], spanMs: 1000, rows: 2, rowGaps: [400, 600, 900] });
+  eq([rs.rows, rs.rowGapP50Ms, rs.rowGapP95Ms, rs.rowGapSamples], [2, 600, 900, 3], "rows count the distinct identities and the row gaps are the time between updates of one row");
+  eq([streamStats({ arrivals: [1], spanMs: 10 }).rows, streamStats({ arrivals: [1], spanMs: 10 }).rowGapP50Ms], [0, null], "a stream with no identity has no rows and no row gap, never zero");
+  eq(identityOf({ ticker: "SYX101", strike: "290", expiry: "2025-01-24", call_gamma_oi: "1.5" }), "expiry=2025-01-24|strike=290", "a strike row is known by its expiry and strike, never by a figure");
+  eq(identityOf({ ticker: "SYX101", days: 30, volatility: 0.2 }), "days=30", "an interpolated row is known by its horizon");
+  eq(identityOf({ ticker: "SYX101", price: "1" }), null, "a price frame has no row identity");
+  eq(identityOf(null), null, "nothing is no identity");
   eq(stampOf({ executed_at: 1790000000123, created_at: "2026-10-01T14:00:00Z" }).key, "executed_at", "the frame's own trade stamp outranks the feed's creation stamp");
   eq(stampOf({ created_at: "2026-10-01T14:00:00Z" }).key, "created_at", "a frame with only a creation stamp is measured against it");
   eq(createdMinusExecuted({ executed_at: 1790000000000, created_at: new Date(1790000000250).toISOString() }), 250, "created_at minus executed_at is the feed's own delay");
@@ -140,6 +149,9 @@ function fakeVendor({ capJoins = 1000, refuse = new Set(["stock_screener"]), con
   eq([controlTrust("refused"), controlTrust("no-ack"), controlTrust("acked-silent"), controlTrust("data")], [true, true, false, false],
     "an acknowledgement is evidence of entitlement only if the control channel was not acknowledged");
   ok(TICKERS.length >= JOIN_STEPS[JOIN_STEPS.length - 1], "enough tickers for the largest join step");
+  ok(TICKERS.length >= MIXED_STEPS[MIXED_STEPS.length - 1], "and for the largest mixed step");
+  eq(mixedChannels(2), ["price:SPY", "net_flow:SPY", "price:QQQ", "net_flow:QQQ"], "a mixed step joins a price and a net flow channel for each ticker, in order");
+  eq(new Set(mixedChannels(MIXED_STEPS[MIXED_STEPS.length - 1])).size, MIXED_STEPS[MIXED_STEPS.length - 1] * MIXED_KINDS.length, "and never one channel twice");
 }
 
 {
@@ -203,6 +215,9 @@ function fakeVendor({ capJoins = 1000, refuse = new Set(["stock_screener"]), con
     const joins = records.filter((r) => r.probe === "joins-per-connection");
     eq(joins.map((j) => j.requested), [...JOIN_STEPS], "every join step is probed");
     eq(joins.map((j) => j.acksOk), [1, 10, 30, 30, 30, 30], "acknowledged joins stop at the feed's cap");
+    const mixed = records.filter((r) => r.probe === "mixed-joins-per-connection");
+    eq(mixed.map((j) => [j.tickers, j.requested]), MIXED_STEPS.map((n) => [n, n * MIXED_KINDS.length]), "every mixed step is probed with a price and a net flow channel a ticker");
+    eq(mixed.map((j) => j.acksOk), MIXED_STEPS.map(() => 30), "and its acknowledgements stop at the feed's cap too");
     const holds = records.filter((r) => r.probe === "hold-connection");
     eq(holds.map((h) => h.connection), Array.from({ length: HOLD_CONNECTIONS }, (_, i) => i + 1), "the hold part runs one record per connection");
     ok(holds.every((h) => h.joined === HOLD_JOINS && h.acksOk === 30 && h.acksRefused === HOLD_JOINS - 30 && h.survived && h.closed === null), "each held connection joins 60 price channels, is capped at 30 and stays up");
