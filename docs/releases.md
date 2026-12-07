@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.26.1 · 2026-12-07 · performance · Correctness fixes: the insider reading, the index-fund tides, the report move, the realised-volatility window
 ## 2.26.0 · 2026-12-07 · feature · The Neuron is clear glass: the N mark lit inside a glass sphere, no rainbow
 ## 2.25.0 · 2026-12-06 · feature · Chance of touching each wall under a rough local-stochastic volatility model
 ## 2.24.0 · 2026-12-06 · feature · Dupire local volatility and a rough-volatility reading on the surface

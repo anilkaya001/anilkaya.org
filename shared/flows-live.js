@@ -307,6 +307,7 @@ export function bucketSeries(rows, {
 }
 
 const TIDE_FIELDS = Object.freeze({ ncp: "net_call_premium", npp: "net_put_premium", nv: "net_volume" });
+export const NO_PREMIUM_BUCKETS = 3;
 const PX_TIDE_FIELDS = Object.freeze({ ...TIDE_FIELDS, px: "underlying_price" });
 
 function rthWindow(day) {
@@ -329,6 +330,10 @@ export function shapeTideFeed(raw, { session, withPx = false, bucketMin = 5, che
   if (!series.n) {
     const blank = series.seen > 0 && series.dropped === series.seen;
     return { status: blank ? "quiet" : "unreadable", reason: blank ? SILENCE.empty : SILENCE.unshaped, date, ...series };
+  }
+  if (Array.isArray(series.net) && !series.net.some((v) => v !== null)) {
+    const long = series.n >= NO_PREMIUM_BUCKETS;
+    return { status: long ? "unreadable" : "quiet", reason: long ? SILENCE.unshaped : SILENCE.empty, date, ...series };
   }
   const prior = typeof session === "string" && date && date < session;
   return { status: prior ? "prior" : "ok", reason: prior ? SILENCE.prior : null, date, ...series };

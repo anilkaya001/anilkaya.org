@@ -83,6 +83,37 @@ function insiderBattery(M) {
   return fails;
 }
 
+function faultWorld(n, { sellVol = (i) => 100 + i, extra = [] } = {}) {
+  const base = Date.UTC(2026, 8, 1);
+  const rows = [];
+  for (let i = 0; rows.length < n; i++) {
+    const d = new Date(base + i * 864e5);
+    if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue;
+    const day = d.toISOString().slice(0, 10);
+    rows.push({ date: day, buy_sell: "buy", transactions: 3, uniq_insiders: 2, volume: 500 + i });
+    if (rows.length < n) rows.push({ date: day, buy_sell: "sell", transactions: 5, uniq_insiders: 4, volume: sellVol(i) });
+  }
+  return { Technology: rows.concat(extra) };
+}
+
+function insiderFaultBattery(M) {
+  const fails = [];
+  const miss = (what) => { if (fails.length < 8) fails.push(what); };
+  const clean = M.insiderFlow(faultWorld(100));
+  if (clean.status !== "partial" || clean.unread.length !== 10 || clean.bad !== 0 || clean.read !== 100 || !clean.sectors.length || clean.sectors[0].sellers === 0) miss("a clean world reads every row and counts its sellers: " + JSON.stringify({ status: clean.status, bad: clean.bad, read: clean.read }));
+  const neg = M.insiderFlow(faultWorld(100, { sellVol: (i) => -(100 + i) }));
+  if (neg.status !== "unavailable" || neg.why !== "rows" || neg.sectors.length !== 0) miss("sell rows with a negative volume withhold the reading: " + JSON.stringify({ status: neg.status, why: neg.why }));
+  if (JSON.stringify(neg.badWhy) !== JSON.stringify({ "sell.volume.negative": 50 }) || neg.bad !== 50 || neg.read !== 100) miss("the reason is counted by side and field: " + JSON.stringify(neg.badWhy));
+  const at = M.insiderFlow(faultWorld(98, { extra: [{ date: "2026-09-01", buy_sell: "sell", transactions: 1, uniq_insiders: 1, volume: "12" }, { date: "2026-09-01", buy_sell: "Sell", transactions: 1, uniq_insiders: 1, volume: 12 }] }));
+  if (at.status !== "partial" || at.bad !== 2 || at.read !== 100) miss("two unreadable rows of a hundred are at the line and do not withhold: " + JSON.stringify({ status: at.status, bad: at.bad, read: at.read }));
+  if (JSON.stringify(at.badWhy) !== JSON.stringify({ "sell.volume.type": 1, side: 1 })) miss("a string count and an unknown side are told apart: " + JSON.stringify(at.badWhy));
+  const over = M.insiderFlow(faultWorld(97, { extra: [1, 2, 3].map((k) => ({ date: "2026-09-0" + k, buy_sell: "buy", transactions: 1, uniq_insiders: 1, volume: 5 * k, ...(k === 3 ? { date: "2026-09-31" } : {}) })).map((r, k) => (k < 2 ? { ...r, uniq_insiders: -1 } : r)) }));
+  if (over.status !== "unavailable" || over.why !== "rows" || over.bad !== 3) miss("three of a hundred pass the line and withhold: " + JSON.stringify({ status: over.status, bad: over.bad }));
+  if (JSON.stringify(over.badWhy) !== JSON.stringify({ "buy.insiders.negative": 2, "buy.day": 1 })) miss("a negative insider count and an impossible date are told apart: " + JSON.stringify(over.badWhy));
+  if (M.rowFault(null) !== "row" || M.rowFault({ buy_sell: "sell", date: "2026-09-01", transactions: 1, uniq_insiders: 1, volume: 1.5 }) !== "sell.volume.type") miss("rowFault names a missing row and a fractional count");
+  return fails;
+}
+
 const NOW = Date.parse("2026-10-26T22:00:00Z");
 
 function shortBattery(M) {
@@ -195,6 +226,7 @@ function handBattery(M13) {
 const battery = (m) => ({
   rotation: rotationBattery(m.P13 || P13),
   insider: insiderBattery(m.PI || PI),
+  insiderFaults: insiderFaultBattery(m.PI || PI),
   short: shortBattery(m.PS || PS),
   layers: layerBattery(m.PL || PL),
   hand: handBattery(m.P13 || P13),
@@ -223,6 +255,10 @@ const failures = (b) => Object.values(b).flat();
     ["a missing insider date read as zero", "shared/flows-pos-insider.js", [["if (!c) { gaps++; out.push([d, null, null]); continue; }", "if (!c) { out.push([d, 0, 0]); continue; }"]], "PI"],
     ["an unread filer read as a zero-weight book in the mean", "shared/flows-pos-13f.js", [["arr.map((v) => (v / used.length) * MICRO)", "arr.map((v) => (v / tracked.length) * MICRO)"]], "P13"],
     ["insider volume including the premium field", "shared/flows-pos-insider.js", [["vol: r.volume };", "vol: r.volume + Number(r.premium || 0) };"]], "PI"],
+    ["an unreadable row dropped and the reading published", "shared/flows-pos-insider.js", [["if (read > 0 && bad > INSIDER_UNREAD_SHARE * read) return", "if (false) return"]], "PI"],
+    ["the unreadable line met when it is reached", "shared/flows-pos-insider.js", [["bad > INSIDER_UNREAD_SHARE * read", "bad >= INSIDER_UNREAD_SHARE * read"]], "PI"],
+    ["the unreadable share taken over the sectors read", "shared/flows-pos-insider.js", [["bad > INSIDER_UNREAD_SHARE * read", "bad > INSIDER_UNREAD_SHARE * maps.size"]], "PI"],
+    ["a negative count filed as a type fault", "shared/flows-pos-insider.js", [["(Number.isSafeInteger(v) ? \".negative\" : \".type\")", "\".type\""]], "PI"],
     ["the insider net not normalised", "shared/flows-pos-insider.js", [["const net = buyers + sellers > 0 ? Math.round(((buyers - sellers) / (buyers + sellers)) * 1e4) / 1e4 : null;", "const net = buyers + sellers > 0 ? buyers - sellers : null;"]], "PI"],
     ["a failure notional with a missing price as zero", "shared/flows-pos-short.js", [["notional: pxC === null ? null : halfAway((r[1] * pxC) / 100),", "notional: halfAway((r[1] * (pxC || 0)) / 100),"]], "PS"],
     ["a share against an advance of zero", "shared/flows-pos-short.js", [["Number.isFinite(a) && a > 0 ? a : null;", "Number.isFinite(a) && a >= 0 ? a : null;"]], "PS"],

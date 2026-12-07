@@ -194,6 +194,59 @@ eq(eventBattery(EV.eventTerms).join("; "), "", `the event move of ${FX.event.len
 eq(eventBattery(V.eventVariance).join("; "), "", "and flows-vol.js answers the same");
 eq(eventBattery(smileTerms, smileShape).join("; "), "", "and so does flows-quant-smile.js, which now carries no formula of its own");
 eq(adapterBattery(SM).join("; "), "", "the two callers return what the one leaf returns, figure for figure, with the smile's reasons mapped one to one");
+function localBattery(fn) {
+  const bad = [];
+  const miss = (m) => { if (bad.length < 8) bad.push(m); };
+  let seed = 20261207;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const E = (s0, t0, s1, t1, s2, t2) => (s1 * s1 * t1 - s0 * s0 * t0) - ((s2 * s2 * t2 - s1 * s1 * t1) / (t2 - t1)) * (t1 - t0);
+  let published = 0, withheld = 0;
+  for (let i = 0; i < 400; i++) {
+    const t0 = (2 + Math.floor(rnd() * 60)) / 365, t1 = t0 + (1 + Math.floor(rnd() * 14)) / 365, t2 = t1 + (5 + Math.floor(rnd() * 40)) / 365;
+    const s2 = 0.15 + rnd() * 0.6, s0 = s2 * (0.85 + rnd() * 0.3), s1 = Math.sqrt((s0 * s0 * t0 + s2 * s2 * (t1 - t0) + (rnd() * 0.12) ** 2) / t1);
+    const want = E(s0, t0, s1, t1, s2, t2);
+    const h = 1e-6;
+    const d = [[0, 1], [2, 3], [4, 5]].map(([k]) => { const a = [s0, t0, s1, t1, s2, t2], b = a.slice(); a[k] += h; b[k] -= h; return (E(...a) - E(...b)) / (2 * h); });
+    const se = 0.005 * Math.hypot(...d);
+    const r = fn({ vol: s0, T: t0 }, { vol: s1, T: t1 }, { vol: s2, T: t2 });
+    if (!(s2 * s2 * t2 > s1 * s1 * t1) || s1 * s1 * t1 < s0 * s0 * t0) { if (r.code !== "calendar-arbitrage" || r.eventSd !== null) miss(`draw ${i}: total variance falls but ${r.code}`); continue; }
+    if (!(want > 0)) { if (r.eventSd !== null || r.code !== "no-premium") miss(`draw ${i}: no premium (${want}) but ${r.code} ${r.eventSd}`); continue; }
+    if (Math.abs(r.se - se) > 1e-9 * Math.max(1, se)) miss(`draw ${i}: se ${r.se} against ${se}`);
+    if (want < 2 * se) { withheld++; if (r.eventSd !== null || r.code !== "noisy") miss(`draw ${i}: E ${want} under twice its error ${se} but ${r.code}`); continue; }
+    published++;
+    if (r.code !== null || Math.abs(r.eventSd - Math.sqrt(want)) > 1e-12) miss(`draw ${i}: sd ${r.eventSd} against ${Math.sqrt(want)}`);
+    if (Math.abs(r.eventMeanAbs - Math.sqrt(want) * Math.sqrt(2 / Math.PI)) > 1e-12) miss(`draw ${i}: mean absolute move`);
+    if (Math.abs(r.diffusiveVol - Math.sqrt((s2 * s2 * t2 - s1 * s1 * t1) / (t2 - t1))) > 1e-12) miss(`draw ${i}: diffusive vol`);
+  }
+  if (published < 50 || withheld < 20) miss(`the draws must exercise both sides of the noise line: ${published} published, ${withheld} withheld`);
+  for (let i = 0; i < 200; i++) {
+    const t1 = (3 + Math.floor(rnd() * 12)) / 365, t2 = t1 + (7 + Math.floor(rnd() * 30)) / 365, s2 = 0.2 + rnd() * 0.5, s1 = s2 * (1 + rnd() * 0.8);
+    const a = fn(null, { vol: s1, T: t1 }, { vol: s2, T: t2 }), b = EV.eventTerms({ vol: s1, T: t1 }, { vol: s2, T: t2 });
+    if (a.code === null && b.code === null ? Math.abs(a.eventSd - b.eventSd) > 1e-12 : a.code === null) miss(`draw ${i}: with no expiry before the report the local move ${a.eventSd} (${a.code}) is not the two-expiry move ${b.eventSd}`);
+  }
+  const cal = fn({ vol: 0.5, T: 30 / 365 }, { vol: 0.3, T: 37 / 365 }, { vol: 0.35, T: 60 / 365 });
+  if (cal.code !== "calendar-arbitrage" || cal.eventSd !== null) miss("a total variance that falls from the expiry before the report is a calendar arbitrage, not a move: " + cal.code);
+  const inv = fn({ vol: 0.3, T: 30 / 365 }, { vol: 0.6, T: 37 / 365 }, { vol: 0.2, T: 60 / 365 });
+  if (inv.code !== "calendar-arbitrage") miss("and so is one that falls after the report: " + inv.code);
+  for (const bad of [[{ vol: 0.3, T: 0 }, { vol: 0.4, T: 0.1 }, { vol: 0.3, T: 0.2 }], [{ vol: 0.3, T: 0.1 }, { vol: 0.4, T: 0.1 }, { vol: 0.3, T: 0.2 }], [null, { vol: 0.4, T: 0.1 }, { vol: NaN, T: 0.2 }]]) {
+    if (fn(...bad).code !== "input-absent") miss("expiries out of order or a missing figure are input-absent: " + JSON.stringify(bad));
+  }
+  return bad;
+}
+eq(localBattery(EV.eventLocal).join("; "), "", "THE LOCAL EVENT MOVE: the event expiry's variance over the last expiry before the report less the diffusive forward variance after it, its error under half a vol point a quote from numerical derivatives, published only at twice that error, and the two-expiry move when no expiry precedes the report");
+ok(EV.EVENT_BRACKET_DAYS === 14 && EV.EVENT_IV_NOISE === 0.005 && EV.EVENT_SE_MIN === 2, "the event move's conventions: a bracket of at most 14 days, half a vol point of quote noise, twice the error");
+{
+  const codes = ["far", "noisy", "no-premium"];
+  const ticker = readFileSync(new URL("../assets/js/flows-ticker.js", import.meta.url), "utf8");
+  const glance = readFileSync(new URL("../assets/js/flows-ticker-glance.js", import.meta.url), "utf8");
+  const block = (src, name) => { const m = src.match(new RegExp("const " + name + " = Object.freeze\\(\\{([\\s\\S]*?)\\}\\);")); return m ? m[1] : ""; };
+  const sentences = [...block(ticker, "EVENT_WHY").matchAll(/"([^"]+)"\s*(?:,|$)/g)].map((m) => m[1]).filter((t) => t.includes(" "));
+  for (const code of codes) {
+    ok(new RegExp("(^|[\\s,{])\"?" + code.replace("-", "\\-") + "\"?:").test(block(ticker, "EVENT_WHY")), `the ticker's Earnings module has a sentence for a move withheld as ${code}`);
+    ok(new RegExp("(^|[\\s,{])\"?" + code.replace("-", "\\-") + "\"?:").test(block(glance, "EVENT_WHY_SHORT")), `and the glance's Earnings card a few words for it`);
+  }
+  ok(sentences.length === 3 && sentences.every((t) => t.split(/\s+/).length <= 14), "each sentence is at most fourteen words: " + sentences.join(" | "));
+}
 const rankBad = [];
 for (const rc of FX.rank) {
   const a = V.ivRankPercentile(rc.history, rc.current);
@@ -259,6 +312,19 @@ for (const [name, transforms] of VOL_MUTANTS) {
   let mod;
   try { mod = await loadMutated("shared/flows-vol.js", transforms, { salt: salt() }); } catch (e) { assert.fail(`the planted build '${name}' did not load: ${e.message}`); }
   ok(volBattery(mod).length > 0, `planted wrong build must fail: ${name}`);
+}
+const LOCAL_MUTANTS = [
+  ["the expiry before the report ignored", [["const s0 = pre ? pre.vol : 0, t0 = pre ? pre.T : 0;", "const s0 = 0, t0 = 0;"]]],
+  ["the diffusive variance taken over the whole bracket from the session", [["const a = (t1 - t0) / (t2 - t1);", "const a = t1 / (t2 - t1);"]]],
+  ["the error without the event expiry's leverage", [["((1 + a) * 2 * s1 * t1) ** 2", "(2 * s1 * t1) ** 2"]]],
+  ["the noise line at one error", [["if (j2 < seMin * se) return", "if (j2 < se) return"]]],
+  ["the noise line ignored", [["if (j2 < seMin * se) return", "if (false) return"]]],
+  ["a falling total variance read as a move", [["if (!(sd2 > 0) || !(v1 >= v0)) return", "if (!(sd2 > 0)) return"]]],
+];
+for (const [name, transforms] of LOCAL_MUTANTS) {
+  let mod;
+  try { mod = await loadMutated("shared/flows-event-variance.js", transforms, { salt: salt() }); } catch (e) { assert.fail(`the planted build '${name}' did not load: ${e.message}`); }
+  ok(localBattery(mod.eventLocal).length > 0, `planted wrong build must fail: ${name}`);
 }
 for (const [name, transforms] of EVENT_MUTANTS) {
   let mod;

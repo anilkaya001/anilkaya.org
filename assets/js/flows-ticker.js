@@ -11,6 +11,11 @@
   const DASH = UI.DASH, MINUS = UI.MINUS, SEP = " " + UI.MID + " ";
   const DEALER_CLAUSE = "on the feed's convention (dealers long calls, short puts)";
   const NOPE_SIGN = { "sign-agrees": "agrees with", "sign-differs": "differs from" };
+  const EVENT_WHY = Object.freeze({
+    far: "No implied earnings move: the expiries around the report are too far apart.",
+    noisy: "No implied earnings move: the report's premium is within the quotes' noise.",
+    "no-premium": "No implied earnings move: the options carry no premium for the report.",
+  });
   const $ = (id) => document.getElementById(id);
   const statusEl = $("ftStatus");
   const gridEl = $("ftGrid");
@@ -2763,7 +2768,7 @@
     const sec = mod({ id: "m-events", title: "Events", span: [12, 5], st: stE, index: 3, body: [
       mets([
         metric("Next report", next && isoOk(next.d) ? day(next.d) : DASH, { sub: next ? (num(next.sessions) !== null ? SESSIONS(next.sessions) : "") + (next.confirmed ? "" : SEP + "est.") : null, state: next ? null : E ? ST("quiet", "No upcoming report on the calendar.") : stE }),
-        metric("Implied", implied === null ? DASH : "±" + F.pct(implied, 1), { key: keyOf("--accent-ink", "ln", ""), state: implied === null ? ST("quiet", "No implied earnings move: the report is not inside the listed expiries or the next five sessions.") : null }),
+        metric("Implied", implied === null ? DASH : "±" + F.pct(implied, 1), { key: keyOf("--accent-ink", "ln", ""), state: implied === null ? ST("quiet", EVENT_WHY[term && term.silent ? term.silent.eventMove : ""] || "No implied earnings move: the report is not inside the listed expiries or the next five sessions.") : null }),
         metric("Realized", E && num(E.medianAbsMove) !== null ? "±" + F.pct(E.medianAbsMove, 1) : DASH, { sub: E && num(E.medianRatio) !== null ? "×" + E.medianRatio.toFixed(2) + " priced" : null, state: E ? null : stE }),
         metric("Beat", E && num(E.beat) !== null ? F.pct(E.beat, 0) : DASH, { sub: (beatOf ? beatOf + " " : "") + "moved > priced", state: E ? null : stE }),
         metric("Straddle", E && num(E.ls1dHit) !== null ? F.pct(E.ls1dHit, 0) : DASH, { sub: ls1dOf ? ls1dOf + " hit, 1d" : "1d hit rate", state: E && num(E.ls1dHit) !== null ? null : E ? ST("quiet", "The feed published no straddle values for these reports.") : stE }),
@@ -3149,7 +3154,7 @@
     convexity: "m-gamma", volatility: "m-vol", tape: "m-flow", signal: "m-signal",
   };
 
-  const LITE = [["Volatility", [["iv30", "IV 30d", "p"], ["ivp", "IV pct", "i"], ["ivRank", "IV rank", "i"], ["rv20", "RV 20d", "p"], ["vrp", "VRP", "v"], ["ts", "Term", "s"], ["im", "Move", "m"], ["dIv1w", "IV 1w", "v"]]],
+  const LITE = [["Volatility", [["iv30", "IV 30d", "p"], ["ivp", "IV pct", "i"], ["ivRank", "IV rank", "i"], ["rv20", "RV 21d", "p"], ["vrp", "VRP", "v"], ["ts", "Term", "s"], ["im", "Move", "m"], ["dIv1w", "IV 1w", "v"]]],
     ["Dealers", [["gexAdv", "γ$ per 1% / ADV", "s", "Dealer gamma per 1% move (the feed's dollars, dealers long calls and short puts) as a share of 30-day average dollar volume, which is average share volume times the last close. Read it as the fraction of a normal day's dollar volume that dealers would trade to re-hedge a 1% move. Positive is long gamma, negative short."], ["gOi", "γ $ per 1%", "$", "Dealer gamma in dollars of delta change for a 1% move: gamma times open interest times 100 shares times spot squared times 0.01, dealers long calls and short puts."], ["gexRatio", "γ ratio (feed)", "x", "The feed's gamma ratio. The feed documents no unit for it, so compare it across names and do not read it as an amount."], ["dDelta", "Flow Δ / ADV", "t", "The feed's cumulative directional delta of the day's option flow over 30-day average share volume. The feed documents no unit for the delta, so compare it across names and do not read it as shares."]]],
     ["Flow", [["net", "Net premium", "$"], ["lean", "Lean", "s"], ["pcr", "P/C", "x"]]],
     ["Trend", [["rsi", "RSI", "i"], ["adx", "ADX", "i"], ["bb", "Band", "p"], ["atr", "ATR", "p"], ["sma50", "vs 50d", "s"], ["rvol", "RVOL", "x"], ["si", "Short float", "p"]]]];

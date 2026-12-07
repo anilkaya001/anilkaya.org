@@ -85,16 +85,20 @@
     const pathOf = (name) => {
       if (!steps.length) return null;
       if (name === FUNDS_LANE) {
-        const e = b.etf && typeof b.etf === "object" ? [...FUNDS].map((T) => b.etf[T]).filter((x) => x && x.status === "ok" && Array.isArray(x.net)) : [];
+        const e = b.etf && typeof b.etf === "object" ? [...FUNDS].map((T) => b.etf[T]).filter((x) => x && x.status === "ok" && Array.isArray(x.net) && x.net.some(isNum)) : [];
         if (!e.length) return null;
         return steps.map((_, k) => e.reduce((a, x) => (a === null || !isNum(x.net[k]) ? null : a + x.net[k]), 0));
       }
       const r = b.sectors.rows[name];
       return r && r.status === "ok" && Array.isArray(r.net) ? steps.map((_, k) => (isNum(r.net[k]) ? r.net[k] : null)) : null;
     };
+    const fundsIn = steps.length && b.etf && typeof b.etf === "object" ? [...FUNDS].filter((T) => b.etf[T] && b.etf[T].status === "ok" && Array.isArray(b.etf[T].net) && b.etf[T].net.some(isNum)) : [];
+    const fundsOut = [...FUNDS].filter((T) => !fundsIn.includes(T));
+    const list = (xs, w) => (xs.length < 3 ? xs.join(" " + w + " ") : xs.slice(0, -1).join(", ") + " " + w + " " + xs[xs.length - 1]);
+    const fundsNote = fundsIn.length && fundsOut.length ? list(fundsIn, "and") + " only; the feed sent no tide for " + list(fundsOut, "or") + "." : null;
     const lanes = [...byLane.values()].sort((a, c) => c.prem - a.prem || (a.name < c.name ? -1 : 1)).map((l, k) => {
       const path = pathOf(l.name);
-      return { ...l, k, path, tide: path && path.length ? path[path.length - 1] : null, tideWhy: path ? null : l.name === NONE_LANE || l.name === UNREAD_LANE ? "No sector, so no sector tide." : steps.length ? "The live breadth key carries no tide for " + l.name + "." : tideWhy };
+      return { ...l, k, path, tideNote: l.name === FUNDS_LANE && path ? fundsNote : null, tide: path && path.length ? path[path.length - 1] : null, tideWhy: path ? null : l.name === NONE_LANE || l.name === UNREAD_LANE ? "No sector, so no sector tide." : steps.length ? "The live breadth key carries no tide for " + l.name + "." : tideWhy };
     });
     lanes.forEach((l) => { l.windows = windows.filter((w) => w.lane === l.name); });
     let readMs = alerts && typeof alerts.readAt === "string" ? Date.parse(alerts.readAt) : NaN;
@@ -309,7 +313,7 @@
       return w.t + MID + laneLabel(w.lane) + MID + trtOf(w.ms) + " TRT" + MID + (w.cp === "C" ? "call" : "put") + (w.side === "nx" ? ", no clear ask or bid lean" : w.side === "up" ? (w.cp === "C" ? " on the ask side" : " on the bid side") : (w.cp === "C" ? " on the bid side" : " on the ask side")) + ", " + SIDE_WORD[w.side] + MID + money(w.prem) + (M.total ? " (" + F.pct(w.prem / M.total, 1) + " of the flagged flow)" : "") + (w.exp ? MID + "expiry " + w.exp : "") + (w.sweep ? MID + "sweep" : "") + (lane && isNum(lane.tide) ? MID + laneLabel(w.lane) + " tide " + moneyS(lane.tide) : "");
     };
     const leanBand = (l) => (l.prem > 0 ? Math.floor((l.up / l.prem) * 100 + 1e-9) + "\u2013" + Math.ceil(((l.prem - l.down) / l.prem) * 100 - 1e-9) + "% bullish, " + Math.round(((l.up + l.down) / l.prem) * 100) + "% sided" : DASH);
-    const laneSentence = (l) => laneLabel(l.name) + " lane" + MID + l.n + (l.n === 1 ? " window" : " windows") + MID + money(l.prem) + " flagged" + (M.total ? " (" + F.pct(l.prem / M.total, 1) + ")" : "") + MID + "bullish " + money(l.up) + ", bearish " + money(l.down) + " (lean " + leanBand(l) + ")" + MID + (isNum(l.tide) ? "net option tide " + moneyS(l.tide) : "no tide: " + (l.tideWhy || "not carried"));
+    const laneSentence = (l) => laneLabel(l.name) + " lane" + MID + l.n + (l.n === 1 ? " window" : " windows") + MID + money(l.prem) + " flagged" + (M.total ? " (" + F.pct(l.prem / M.total, 1) + ")" : "") + MID + "bullish " + money(l.up) + ", bearish " + money(l.down) + " (lean " + leanBand(l) + ")" + MID + (isNum(l.tide) ? "net option tide " + moneyS(l.tide) + (l.tideNote ? " (" + l.tideNote + ")" : "") : "no tide: " + (l.tideWhy || "not carried"));
     const sentence = () => {
       if (!M || !M.windows.length) return "";
       if (sel && sel.kind === "w") return windowSentence(sel.w);
@@ -329,7 +333,7 @@
       const th = (t, c) => h("th", { scope: "col", class: c || null }, t);
       const lanesT = h("table", { class: "mk-tbl mk-rv-t" }, h("caption", null, "Lanes by flagged premium, with each sector's net option tide at the last read"),
         h("thead", null, h("tr", null, th("Lane"), th("Windows", "c-num"), th("Flagged", "c-num"), th("Bullish", "c-num"), th("Bearish", "c-num"), th("Lean range", "c-num"), th("Net tide", "c-num"))),
-        h("tbody", null, M.lanes.map((l) => h("tr", { "data-lane": l.name }, h("th", { scope: "row" }, l.name), h("td", { class: "c-num" }, String(l.n)), h("td", { class: "c-num" }, money(l.prem)), h("td", { class: "c-num" }, money(l.up)), h("td", { class: "c-num" }, money(l.down)), h("td", { class: "c-num" }, leanBand(l)), h("td", { class: "c-num", title: isNum(l.tide) ? null : l.tideWhy || "" }, isNum(l.tide) ? moneyS(l.tide) : DASH)))));
+        h("tbody", null, M.lanes.map((l) => h("tr", { "data-lane": l.name }, h("th", { scope: "row" }, l.name), h("td", { class: "c-num" }, String(l.n)), h("td", { class: "c-num" }, money(l.prem)), h("td", { class: "c-num" }, money(l.up)), h("td", { class: "c-num" }, money(l.down)), h("td", { class: "c-num" }, leanBand(l)), h("td", { class: "c-num", title: isNum(l.tide) ? l.tideNote : l.tideWhy || "" }, isNum(l.tide) ? moneyS(l.tide) : DASH)))));
       const winT = h("table", { class: "mk-tbl mk-rv-t" }, h("caption", null, "The " + Math.min(TOP_HITS, M.largest.length) + " largest flagged windows, each at its minute in TRT"),
         h("thead", null, h("tr", null, th("Name"), th("Lane"), th("Time TRT"), th("Side"), th("Premium", "c-num"), th("Expiry"))),
         h("tbody", null, M.largest.slice(0, TOP_HITS).map((w) => h("tr", { "data-t": w.t }, h("th", { scope: "row" }, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(w.t) }, w.t)), h("td", null, w.lane), h("td", null, trtOf(w.ms)), h("td", { "data-side": w.side }, (w.side === "up" ? "▲ " : w.side === "down" ? "▼ " : "▬ ") + (w.cp === "C" ? "call" : "put") + ", " + SIDE_WORD[w.side]), h("td", { class: "c-num" }, money(w.prem)), h("td", null, w.exp || DASH)))));

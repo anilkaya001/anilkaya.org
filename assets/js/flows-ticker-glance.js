@@ -150,6 +150,7 @@
     return { dUp: up * up / Hs, dDn: dn * dn / Hs, up, dn };
   }
   const SD_OVER_MEAN_ABS = Math.sqrt(Math.PI / 2);
+  const EVENT_WHY_SHORT = Object.freeze({ far: "too far out", noisy: "within quote noise", "no-premium": "none in the options" });
   const MIN_REPORTS = 4;
   const KEEP_REPORTS = 12;
   function eventSdQ(E, term) {
@@ -572,13 +573,16 @@
     const em = E && E.impliedNext && num(E.impliedNext.em) !== null ? E.impliedNext.em : term && term.eventMove && num(term.eventMove.sd) !== null ? term.eventMove.sd : null;
     const evs = E && Array.isArray(E.events) ? E.events.filter((r) => Array.isArray(r) && isoOk(r[0])).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-8).map((r) => ({ d: r[0], em: num(r[2]), mv: num(r[3]) })) : [];
     const beat = evs.filter((r) => r.mv !== null && r.em !== null && r.em > 0 && Math.abs(r.mv) > r.em).length;
+    const absMv = evs.filter((r) => r.mv !== null).map((r) => Math.abs(r.mv)).sort((a, c) => a - c);
+    const realised = absMv.length ? (absMv.length % 2 ? absMv[(absMv.length - 1) / 2] : (absMv[absMv.length / 2 - 1] + absMv[absMv.length / 2]) / 2) : null;
+    const emWhy = em === null && term && term.silent ? EVENT_WHY_SHORT[term.silent.eventMove] || "" : "";
     const both = evs.filter((r) => r.mv !== null && r.em !== null && r.em > 0).length;
     const rp = nx ? null : reportOf(card, E);
     const w = nx ? String(nx.when || "") : "";
     out.push({ id: "earnings", title: "Earnings", sub: /post|after|amc|close/i.test(w) ? "after close" : /pre|before|bmo|open/i.test(w) ? "before open" : nx ? (nx.confirmed ? "confirmed" : "estimated") : "",
       fig: nx ? fig(F.day(nx.d), "warn") : rp ? fig(rp.d ? F.day(rp.d) : rp.sessions + "d", "warn") : fig(DASH), unit: nx ? (num(nx.sessions) === null ? "" : "in " + plural(nx.sessions, "session")) : rp && rp.sessions !== null ? "in " + plural(rp.sessions, "session") : "", events: evs, next: em, bars: evs,
-      foot: !nx ? (rp ? "Report " + (rp.d ? "date" : "timing") + " from the nightly screen; no report history on the card." : E ? "No upcoming report on the calendar." : card && (card.depth === "fund" || card.depth === "index") ? "Not applicable to " + (card.depth === "index" ? "an index" : "a fund") + ": it has no earnings." : "Not on the card: no report history for this name.") : "Priced " + (em === null ? DASH : "±" + F.pct(em, 1)) + MID + "realised " + (E && num(E.medianAbsMove) !== null ? "±" + F.pct(E.medianAbsMove, 1) : DASH) + MID + (both ? beat + " of " + both + " beat it" : DASH + " beat it"),
-      missing: !nx && !rp, parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both } });
+      foot: !nx ? (rp ? "Report " + (rp.d ? "date" : "timing") + " from the nightly screen; no report history on the card." : E ? "No upcoming report on the calendar." : card && (card.depth === "fund" || card.depth === "index") ? "Not applicable to " + (card.depth === "index" ? "an index" : "a fund") + ": it has no earnings." : "Not on the card: no report history for this name.") : "Priced " + (em === null ? DASH + (emWhy ? " " + emWhy : "") : "±" + F.pct(em, 1)) + MID + "realised " + (realised !== null ? "±" + F.pct(realised, 1) : DASH) + MID + (both ? beat + " of " + both + " beat it" : DASH + " beat it"),
+      missing: !nx && !rp, parts: { priced: em, realised, beat, of: both } });
 
     const ctx = okOf(P.context) || {};
     const yr = candles(card).slice(-252);

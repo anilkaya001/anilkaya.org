@@ -1,5 +1,5 @@
 import { rowsOrNull as rowsOf } from "./flows-rows.js";
-import { eventTerms } from "./flows-event-variance.js";
+import { eventTerms, eventLocal, EVENT_BRACKET_DAYS } from "./flows-event-variance.js";
 import { mean, sampleVar, sampleSd, median, quantileSorted, shareAtOrBelow, pearson } from "./flows-stats.js";
 
 export { mean, sampleVar, sampleSd, median, quantileSorted, shareAtOrBelow, pearson };
@@ -59,7 +59,9 @@ export const VOL_WHY = Object.freeze({
   "non-positive-forecast": "the fitted regression forecasts a variance that is not positive, so no volatility is published",
   "few-samples": "the feed's own sample count is under the trust floor",
   "no-event": "no upcoming earnings date falls inside the listed expiries",
-  "no-premium": "the event expiry is not elevated over the one after it, so there is no event variance",
+  "no-premium": "the event expiry carries no variance above the diffusive rate around it, so there is no event variance",
+  far: "no pair of expiries brackets the report within 14 days, so its variance cannot be told apart from the slope of the term structure",
+  noisy: "the report's variance is under twice its error at half a vol point of quote noise per expiry",
   "calendar-arbitrage": "total variance falls from one expiry to the next",
   "single-expiry": "there is no later expiry to pair with",
   "not-mean-reverting": "the AR(1) coefficient is at or above one",
@@ -698,10 +700,12 @@ export function buildTermPanel(body, { sessionDate = null, earnings = null } = {
   });
   const noMove = (code) => ({ diffusiveVol: null, eventSd: null, eventMeanAbs: null, code });
   const eventExpiry = eventIndex >= 0 ? rows[eventIndex].expiry : null;
+  const pre = eventIndex > 0 ? rows[eventIndex - 1] : null;
   const move = eventIndex < 0 ? noMove("no-event")
     : eventIndex + 1 >= rows.length ? noMove("single-expiry")
-      : eventVariance({ vol: rows[eventIndex].iv, T: rows[eventIndex].T },
-        { vol: rows[eventIndex + 1].iv, T: rows[eventIndex + 1].T });
+      : rows[eventIndex].dte - (pre ? pre.dte : 0) > EVENT_BRACKET_DAYS ? noMove("far")
+        : eventLocal(pre ? { vol: pre.iv, T: pre.T } : null, { vol: rows[eventIndex].iv, T: rows[eventIndex].T },
+          { vol: rows[eventIndex + 1].iv, T: rows[eventIndex + 1].T });
   if (move.eventSd === null) silent.eventMove = move.code || "input-absent";
   const eventRead = out.find((r) => r.event && r.pct !== null) || null;
   const eventKink = eventRead && eventRead.kink ? eventRead : null;

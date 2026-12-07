@@ -317,8 +317,12 @@ const CARD_IDS = ["signal", "volatility", "flow", "positioning", "earnings", "ra
   eq(by.earnings.f, fmt.day, "Earnings prints the next report date");
   eq(by.earnings.u, "in 6 sessions", "and the sessions away");
   ok(by.earnings.sub === "after close", "after close");
-  ok(by.earnings.foot.startsWith("Priced ±4.2%") && by.earnings.foot.includes("realised ±1.0%") && /\d of 8 beat it/.test(by.earnings.foot), `with priced, realised and the beat count (${by.earnings.foot})`);
   const evs = X.earnings.events.slice().sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-8);
+  const mv8 = evs.map((r) => Math.abs(r[3])).sort((a, b) => a - b);
+  const med8 = mv8.length % 2 ? mv8[(mv8.length - 1) / 2] : (mv8[mv8.length / 2 - 1] + mv8[mv8.length / 2]) / 2;
+  const med8s = await page.evaluate((v) => window.FlowsUI.F.pct(v, 1), med8);
+  ok(Math.abs(med8 - X.earnings.medianAbsMove) > 0.001, "the fixture's stored median is not the median of the eight reports drawn, so the two can be told apart");
+  ok(by.earnings.foot.startsWith("Priced ±4.2%") && by.earnings.foot.includes("realised ±" + med8s) && /\d of 8 beat it/.test(by.earnings.foot), `WITH PRICED, THE REALISED MEDIAN OF THE SAME EIGHT REPORTS THE CHART DRAWS (${med8s}), AND THE BEAT COUNT (${by.earnings.foot})`);
   const beat = evs.filter((r) => Math.abs(r[3]) > r[2]).length;
   ok(by.earnings.foot.includes(beat + " of 8 beat it"), `and the count agrees with the card's rows (${beat})`);
   eq(by.range.f, fmt.p52, "Range prints the 52-week position");
@@ -577,6 +581,11 @@ async function coreFailures(src) {
         pTiny: (() => { const y = JSON.parse(JSON.stringify(x)); y.earnings.events = y.earnings.events.map((r) => [r[0], r[1], r[2], 0.001, r[4], r[5], r[6], r[7]]); const e = M(card, "1M", { cardX: y }); return { p: e.event.p, why: e.why.eventP, said: M.describe(e) }; })(),
         pFew: (() => { const y = JSON.parse(JSON.stringify(x)); y.earnings.events = y.earnings.events.slice(0, 3); return M(card, "1M", { cardX: y }).event.p; })(),
         qAlt: (() => { const y = JSON.parse(JSON.stringify(x)); delete y.term.eventMove; return M(card, "1M", { cardX: y }).event.q; })(),
+        withheld: Object.fromEntries(["far", "noisy", "no-premium"].map((code) => {
+          const y = JSON.parse(JSON.stringify(x)); y.earnings.impliedNext = null; y.term.eventMove = { sd: null }; y.term.silent = { eventMove: code };
+          return [code, M.cards(card, { cardX: y }).find((c) => c.id === "earnings").foot];
+        })),
+        realised: M.cards(card, { cardX: x }).find((c) => c.id === "earnings").parts.realised,
         h5: m.q.find((o) => o.h === 2), h14: m.q.find((o) => o.h === 6), pair: m.q.filter((o) => o.h === m.event.h), n: m.q.length, gap: ys.slice(1).map((y, i) => y - ys[i]),
         bars: L.bars.map((b) => [b.g, b.w]), mg: m.bars.map((b) => Math.abs(b.g)), sbars: L.score.bars.filter(Boolean).map((b) => [b.v, b.h]), k: L.score.k, gmax: L.profW,
         longs: [...document.querySelectorAll(".ftg-svg .ftg-gl")].length, shorts: [...document.querySelectorAll(".ftg-svg .ftg-gs")].length, signalTone: neg.fig.tone, signalFig: cs[0].fig.text, signalMissing: cs[0].missing, hist: m.hist.length,
@@ -592,6 +601,9 @@ async function coreFailures(src) {
     note(r.pFew === null, "three past reports give the real-world band a step");
     note(r.pTiny.p === null && /no more than an ordinary day/.test(r.pTiny.why || "") && r.pTiny.said.includes(r.pTiny.why), "reports that moved less than an ordinary day give no step, and the chart's description says why");
     note(Math.abs(r.qAlt - Q_FALLBACK) < 1e-12, "the quoted expected move is not scaled to a standard deviation");
+    note(r.withheld.far.startsWith("Priced — too far out") && r.withheld.noisy.startsWith("Priced — within quote noise") && r.withheld["no-premium"].startsWith("Priced — none in the options"), "a withheld report move does not say why: " + JSON.stringify(r.withheld));
+    const mv8 = X.earnings.events.slice().sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-8).map((e) => Math.abs(e[3])).sort((a, b) => a - b);
+    note(Math.abs(r.realised - (mv8[3] + mv8[4]) / 2) < 1e-12, "the realised median is not over the eight reports the card draws: " + r.realised);
     note(r.clusterOverlap >= 12 - 1e-6 && r.gap.every((g) => g >= 12 - 1e-6), "level labels overlap");
     const gmax = Math.max(...r.mg);
     note(r.bars.every((b) => Math.abs(b[1] - Math.abs(b[0]) / gmax * r.gmax * 0.95) < 1e-9), "gamma bar widths are not proportional");
@@ -647,6 +659,8 @@ const MUTANTS = [
   ["score bar height flat", "h: Math.max(1, Math.abs(r.v) * k), v: r.v", "h: 6, v: r.v"],
   ["range control ignored", 'const N = RANGES[range] || RANGES["1M"];', 'const N = RANGES["1M"];'],
   ["absent cards not dashed", "foot: score === null ? \"Scored for board names only.\"", "foot: score === null ? \"\""],
+  ["a withheld report move printed as a bare dash", "(emWhy ? \" \" + emWhy : \"\")", "\"\""],
+  ["the realised median taken over every stored report", "parts: { priced: em, realised, beat, of: both } });", "parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both } });"],
 ];
 const baseline = await coreFailures(SRC);
 eq(baseline, [], "the shipped module passes every core check");

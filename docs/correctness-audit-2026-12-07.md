@@ -1,0 +1,47 @@
+# Correctness audit of the site's calculations, 2026-12-07
+
+Owner's request of 2026-12-07: "focus on the overall correctness of all calculations in the website ... record areas with errors or any incorrect things."
+
+## How it was done
+
+Every Flows page was rendered by the real `worker.js` over a copy of the production rows of the 2026-12-04 session (read-only, kept outside the repository), and each printed figure was traced to the stored row it came from and recomputed independently from that row. Where a figure is the feed's own, it was checked against the feed's document (`docs/uw-openapi.yaml`) and against the site's own data where both exist. No feed call was made.
+
+The repository is public, so no feed figure of a named asset is written here. Findings are given by mechanism, with counts over the rows read.
+
+The earlier audits stand: `docs/math-audit.md` (formulas against independent oracles) and `docs/flows-audit-2026-09.md`. This one looks at what a reader sees.
+
+## Fixed in release 2.26.1
+
+| # | Where | What was wrong | Fix |
+|---|---|---|---|
+| P1 | Positioning, insider tile and tab | The market-wide insider net counted buyers only. On the 2026-12-04 nightly the reducer rejected 713 of the 1,320 sector rows it read and every one of the eleven sectors showed no sellers, so the page printed an insider net of +1.00. The feed's document shows a sale with a positive volume; the rows it sends for sales evidently differ, which cannot be seen offline. | `shared/flows-pos-insider.js` names each rejected row by side and by fault (an unknown side, a date that is not a day, a count that is negative or not an integer) in `basis.insiderBadWhy`, and withholds the reading with the reason `rows` once more than 2% of the rows read could not be read. The next nightly's reasons say which form the feed uses; accepting it is the follow-up. |
+| F2 | Market, the Session river and the index-fund tides | Two of the four index funds' tides came back with a price at every minute and no premium. The live layer stored them as `ok` with every net empty, and the river's fund lane, the sum of the four, lost its whole tide to the two empty series. | `shapeTideFeed` in `shared/flows-live.js` stores a series with prices and no premium as unreadable once it has three buckets (quiet before that, as at the open). The river's fund lane sums the funds that carry a tide and says which it leaves out. |
+| E2 | Ticker, Earnings card and module; the glance cone's report step; the ex-event volatility | The priced report move was the first expiry after the report against the next one, with the diffusive variance assumed flat from the session. On a falling term structure that reads the slope of the curve as part of the report. Of 24 stored names with a dated report and a term structure, 21 printed a move; four of those were more than twice, or less than half, the median priced move of the name's own last eight reports, and the 21 were off by a factor of 1.5 on average (geometric). Most reports were two months or more away and bracketed only by monthly expiries. | `eventLocal` in `shared/flows-event-variance.js`: the event expiry's total variance over the last expiry before the report, less the diffusive forward variance after it. With no expiry before the report it is the old figure exactly. It is published only when the two expiries bracket the report within 14 days (`EVENT_BRACKET_DAYS`) and the variance is at least twice its error under half a vol point of quote noise per expiry (`EVENT_IV_NOISE`, `EVENT_SE_MIN`). Otherwise it is withheld as `far` or `noisy`, and both pages say which. On the same 24 names: 3 published, 18 far, 2 noisy, 1 with no premium. A report's move appears once weekly expiries bracket it. |
+| E1 | Ticker, Earnings card | The card drew the last eight reports and printed a realised median over all twelve stored. | The median is over the same eight reports the card draws. |
+| C1 | Ticker, Move lab | The typical day's facts said report sessions are left out. They are kept in, by the decision recorded in `docs/math-audit.md`: the reports ledger holds one report a name, so an exclusion would be partial. | The facts say report sessions are kept in, as in the counts beside them; the handbook row is corrected. |
+| L1 | Home, Market, Flows 2, the ticker's Volatility block, the dossier | The realised volatility was labelled 20 days. The feed's document gives its realised volatility as 30 calendar days, 21 trading days, and the stored values match a 21-return close-to-close volatility in 23 of 25 names checked against their own closes (the other two within rounding of it). | Labelled RV 21d, and "Realised volatility, 21 sessions" in the dossier. |
+
+## Found and not yet fixed
+
+| # | Where | What is wrong | Planned fix |
+|---|---|---|---|
+| C3 | Home, tide | After the close Home takes the live tide series when it is the session's, even when the nightly series of the same session reaches a later minute. | Of two series of one session, take the one whose last point is later. |
+| R1 | Ticker, the reading | The reading's last price comes from the live strip's last read, which can be older than the page's own last print (the nightly's later read). One page then shows two different last prices, and the reading's carries no time. | The dossier's price packet takes the newer of the two, or the reading states its time. |
+| F1 | Market, the Floor | The class Other funds holds the index option roots, which are not funds, and they are most of its premium: the class's share of fund premium is mostly index options. | A class of its own, Index options, or left out of the fund comparison. |
+| M1 | Macro, Overview rates | Each rate's change is against the value about 21 sessions earlier, and the Overview's rows print it with no interval, beside one-day moves. The 10-year tile says so only on hover. | Name the interval on the rows. |
+| M2 | Macro, Overview commodities | Copper and the other monthly series are monthly averages compared with the month before, printed in the Overview beside daily changes with only a date. The grid view says so; the Overview does not. | The same note in the Overview, or the monthly series left out of it. |
+| L2 | Home and Market, put to call | The ratios are over different populations (the pulse's totals, the session's premium, contracts), and the labels do not say which. | Name the population on each. |
+| L3 | Macro, futures | Contract months are printed as "Dec 26", which reads as a day of the month. | Print the month and the year, "Dec 2026". |
+| P2 | Positioning, insider tab | The window of days is the union of the dates any sector returned, so it holds weekend dates as empty days, and the payload calls the count sessions. | Keep only exchange sessions, or call them days. |
+
+## Checked and consistent
+
+- Boards: the bullish board's net premium tile is the sum over the names shown, the median score and the count of names short gamma match the rows; the percentile columns are percentiles, as labelled.
+- Moves: the move in typical days is the log move over the typical log move; the rarity counts and the significance test (the add-one exceedance rate and Benjamini-Hochberg over every tested name) match the universe's columns.
+- Premium ledger: ask side, side unknown and bid side add to the held premium; the taker share is an interval rounded outward; the net calls and net puts and their ranges, the balancing rows and the sector table foot.
+- Rotation: the gaps of the funds drawn sum to zero, as the centred coordinate requires.
+- Events: the 21-session window, the macro release times in TRT, the session counts to each report.
+- Macro: the dollar breadth count (the dollar against seven majors, the lira left out); the 2s10s spread.
+- Positioning: the sector weights of the two quarters each sum to 100 and the changes are their differences.
+- Ticker: the one-sigma range of the strike rail, the 25-delta strikes and the risk reversal, the forward session counts, the 52-week position and the returns, the implied and real-world ranges at 20 sessions.
+- Home: the network's sums, the breadth colours, the put to call ratio from the pulse totals.

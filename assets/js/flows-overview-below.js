@@ -323,13 +323,13 @@
         const r = lv.index[k];
         const rv20 = isNum(r.rv) === null && curve && curve[k] && curve[k].status === "ok" ? isNum(curve[k].rv20) : null;
         idx[k] = { iv: TEN.map((d) => isNum(r["v" + d])), iv30: isNum(r.iv30), ivp: isNum(r.ivRank), ivpWord: "rank",
-          rv: rv20 ?? isNum(r.rv), rvWord: rv20 === null ? "RV" : "RV 20d",
+          rv: rv20 ?? isNum(r.rv), rvWord: rv20 === null ? "RV" : "RV 21d",
           ts: isNum(r.v30) !== null && isNum(r.v90) ? r.v30 / r.v90 - 1 : null, src: "live:vol" };
       } else if (curve && curve[k] && curve[k].status === "ok" && Array.isArray(curve[k].iv)) {
         const r = curve[k];
         const ten = Array.isArray(r.tenors) ? r.tenors : TEN;
         idx[k] = { iv: TEN.map((d) => { const j = ten.indexOf(d); return j < 0 ? null : isNum(r.iv[j]); }),
-          iv30: isNum(r.iv[ten.indexOf(30)]), ivp: isNum(r.ivp), ivpWord: "pct", rv: isNum(r.rv20), rvWord: "RV 20d",
+          iv30: isNum(r.iv[ten.indexOf(30)]), ivp: isNum(r.ivp), ivpWord: "pct", rv: isNum(r.rv20), rvWord: "RV 21d",
           ts: isNum(r.ts), shape: r.shape || null, src: "regime" };
       }
     }

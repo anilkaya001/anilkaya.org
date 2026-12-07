@@ -75,7 +75,7 @@ const INSPECT = () => {
     label: canvas.getAttribute("aria-label"), paints: api.paints(), reduced: api.reduced(),
     canvas: { w: cr.width, h: cr.height, left: cr.left, top: cr.top }, mod: { bottom: mod.bottom, right: mod.right },
     page: { sh: document.documentElement.scrollHeight, ih: innerHeight, sw: document.documentElement.scrollWidth, iw: innerWidth },
-    model: M && { session: M.session, openMs: M.openMs, readMs: M.readMs, total: M.total, pMax: M.pMax, dropped: M.dropped, tideWhy: M.tideWhy, marketTideWhy: M.marketTideWhy, steps: M.steps, lanes: M.lanes.map((l) => ({ name: l.name, k: l.k, prem: l.prem, n: l.n, up: l.up, down: l.down, nx: l.nx, tide: l.tide, path: l.path, tideWhy: l.tideWhy })) },
+    model: M && { session: M.session, openMs: M.openMs, readMs: M.readMs, total: M.total, pMax: M.pMax, dropped: M.dropped, tideWhy: M.tideWhy, marketTideWhy: M.marketTideWhy, steps: M.steps, lanes: M.lanes.map((l) => ({ name: l.name, k: l.k, prem: l.prem, n: l.n, up: l.up, down: l.down, nx: l.nx, tide: l.tide, path: l.path, tideWhy: l.tideWhy, tideNote: l.tideNote })) },
     scene: SC && { cam: SC.cam, xr: SC.xr, zr: SC.zr, openMs: SC.openMs, endMs: SC.endMs, phone: SC.phone, secMax: SC.secMax, nowZ: SC.nowZ, tide: Boolean(SC.tide),
       spheres: SC.spheres.map((s) => ({ i: s.w.i, t: s.w.t, lane: s.w.lane, ms: s.w.ms, prem: s.w.prem, side: s.w.side, x: s.x, z: s.z, r: s.r, px: s.px, py: s.py, pr: s.pr })),
       tiles: SC.tiles.map((t) => ({ lane: t.lane, k: t.k, v: t.v, pts: t.pts })), ticks: SC.ticks.map((t) => ({ ms: t.ms, text: t.text })) },
@@ -264,6 +264,30 @@ try {
     const read = await page.evaluate(() => document.querySelector(".mk-rv-read").textContent);
     ok(read.includes("net option tide ") && !read.includes("no tide"), "the Tech lane readout names its tide: " + read);
     await context.close();
+  }
+
+  {
+    const dir = nightlyEmit();
+    const lb = emitRead(dir, "live-breadth");
+    const steps = lb.sectors.t.map((s) => Date.parse(s));
+    const richAlerts = JSON.parse(JSON.stringify(alerts).replaceAll(SESSION, RICH_DAY));
+    const blank = (route, body) => {
+      if (route !== "lk" || !body.keys || !body.keys.breadth) return;
+      const e = body.keys.breadth.payload.etf;
+      for (const T of ["IWM", "DIA"]) for (const k of ["net", "ncp", "npp", "nv"]) if (Array.isArray(e[T][k])) e[T][k] = e[T][k].map(() => null);
+    };
+    const want = steps.map((_, k) => lb.etf.SPY.net[k] + lb.etf.QQQ.net[k]);
+    const fundsLane = async (o) => {
+      const { context, page } = await open({ rich: true, alerts: richAlerts, tweak: blank, ...o });
+      const f = await page.evaluate(INSPECT);
+      await context.close();
+      return f.model.lanes.find((l) => l.name === "Index funds") || null;
+    };
+    const lane = await fundsLane({});
+    ok(lane && Array.isArray(lane.path) && lane.path.length === want.length && lane.path.every((v, k) => Math.abs(v - want[k]) < 0.5), "WITH IWM AND DIA SENT WITH PRICES AND NO PREMIUMS, THE FUNDS LANE IS THE SUM OF SPY AND QQQ, NOT A LANE WITH NO TIDE");
+    eq(lane && lane.tideNote, "SPY and QQQ only; the feed sent no tide for IWM or DIA.", "and the lane names the funds it holds");
+    const planted = await fundsLane({ patch: { [JS]: [["x.status === \"ok\" && Array.isArray(x.net) && x.net.some(isNum)) : [];", "x.status === \"ok\" && Array.isArray(x.net)) : [];"]] } });
+    ok(!(planted && Array.isArray(planted.path) && planted.path.every((v, k) => Math.abs(v - want[k]) < 0.5)), "PLANTED WRONG BUILD FAILS: a fund series with no premiums summed into the lane");
   }
 
   {
