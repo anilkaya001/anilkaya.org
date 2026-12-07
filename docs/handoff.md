@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-07, with release 2.33.0.
+Last written: 2026-12-07, with release 2.33.1.
 
 ## The owner's direction, 2026-12-05
 
@@ -50,6 +50,7 @@ Added on 2026-12-07:
 
 | Release | What a reader gets |
 |---|---|
+| 2.33.1 | Board prices tick with the feed's socket. The rail joins `price:<T>` for up to 140 names, the members' own names first and then the roster's focus names and its board names by the size of their score, so a board's prices change between the REST polls as each trade prints. Each tick patches the REST strip row the board already reads, so nothing on the page changes but how soon a price moves. The probe of 2026-12-07 saw 160 price joins on one connection acknowledged and streaming (run 47862384859); the rail joins at most 160. |
 | 2.33.0 | Dealer gamma by strike streams live on a name's page. The strike rail's bars for the chosen expiry are drawn from the feed's live book (`gex_strike_expiry:<T>` on the socket) when it covers four in five of the card's strikes and its scale is within a half and twice the nightly book's; the header says live, and the chart's description says when, how many strikes, or why the nightly bars stand. The rail repaints at most every five seconds. Nothing is stored. |
 | 2.32.0 | A name's net premium streams live. On a name's page the Flow card's figure is the feed's own running total of the session's net premium for that name (calls less puts, each the premium bought less the premium sold), read from the socket as it changes and marked live; its title says whose total it is, when, and its calls and puts parts. When the stream is not live the card shows the session flow it showed before. Nothing is stored. Fixed with it: the rail kept a row for every name it had streamed prints for, three at most, so from the fourth name read in a hub's life the prints (since 2.29.0) and the net flow stopped; a name no member reads now gives up its row at the next sweep. |
 | 2.31.0 | One ground for the whole site. The landing page, the Lab (the catalogue, a course, the review, the placement diagnostic, the skill challenge and the three projects), Articles and the not-found page now stand on the same light field Flows draws under the new design: the same first paint, and the same field drawn once in a worker, value for value. The edge-on atmosphere they stood on before is gone from them; the gold of the landing page and the Lab now sits on the navy field. Reduced transparency, more contrast and forced colours keep the flat base. |
