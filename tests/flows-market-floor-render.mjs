@@ -368,6 +368,8 @@ const EP = expected(AP, UP);
 async function open(o = {}) {
   const r = await openMarket(browser, { alerts, universe, ...o });
   await r.page.waitForFunction(() => { const h = document.getElementById("mkFloor"); return h && window.FlowsUI.floor && window.FlowsUI.floor.of(h) && (window.FlowsUI.floor.of(h).scene() !== null || (h.querySelector(".mk-fl") && h.querySelector(".mk-fl").dataset.state !== "pending" && h.querySelector(".mk-fl").dataset.state !== "ok")); }, null, { timeout: 15000 }).catch(() => {});
+  await r.page.evaluate(() => (document.fonts ? document.fonts.ready : null)).catch(() => {});
+  await r.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))).catch(() => {});
   await r.page.waitForTimeout(300);
   return r;
 }

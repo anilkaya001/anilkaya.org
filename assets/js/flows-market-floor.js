@@ -952,7 +952,7 @@
       const onFace = (id, b) => faces.some((f) => f.id !== id && f.box[0] < b[2] && b[0] < f.box[2] && f.box[1] < b[3] && b[1] < f.box[3]);
       const valTop = (s) => (s.v !== null && (topSet.has(s.id) || hotOf(s)) ? s.py - 6 - (phone ? 9.5 : 11) - 3 : s.py);
       const placed = [], band = SC.pz / 2 - 0.06, subFont = new Map(), headFont = new Map(), subStep = new Map();
-      const tfPx = phone ? 9 : 11, SHRINK = [1, 0.9, 0.82, 0.74];
+      const tfPx = phone ? 9 : 11, SHRINK = phone ? [1, 0.9, 0.82, 0.74] : [1, 0.9, 0.82, 0.74, 0.66];
       const firstOf = (list) => (list.some((x) => x.group === "etf" || x.group === "stocks") ? 0 : 1);
       for (const list of [...lineOf.entries()].sort((a, b) => firstOf(a[1]) - firstOf(b[1]) || a[0] - b[0]).map((e) => e[1])) {
         list.sort((a, b) => a.col - b.col);
@@ -981,7 +981,7 @@
             out: for (const withCap of s.cap ? [true, false] : [false]) {
               const w = Math.max(hw, sw, withCap ? cw : 0) + 6, ex = (s.sub2 ? slK : 0) + (withCap ? lhK + 3 : 0);
               const below = fr.y + (phone ? 10 : 14) * f, above = Math.min(bk.y, vt) - 4 - ex, face = (fr.y + Math.min(bk.y, s.py)) / 2 + 4 - ex / 2;
-              for (const [y, up, onPil, mode] of [[below, 0, 0, 0], [below + stepK, 0, 0, 1], [below + 2 * stepK, 0, 0, 1], [above, 1, 0, 2], [face, 0, s.h > 0 ? 1 : 0, 3]]) for (const k of [0, 1, -1, 2, -2, 3, -3]) {
+              for (const [y, up, onPil, mode] of [[below, 0, 0, 0], [below + stepK, 0, 0, 1], [below + 2 * stepK, 0, 0, 1], [above, 1, 0, 2], [face, 0, s.h > 0 ? 1 : 0, 3], [below + 3 * stepK, 0, 0, 1], [above - stepK, 1, 0, 2]]) for (const k of [0, 1, -1, 2, -2, 3, -3]) {
                 const x = fx + (k * slide) / 3, b = [x - w / 2, y - 10 * f, x + w / 2, y + 3 + ex], tw = Math.min(w / 2, half * 0.5);
                 const cy = (b[1] + b[3]) / 2, near = faces.filter((q) => q.id !== s.id && q.box[0] < b[2] + 4 && b[0] - 4 < q.box[2]);
                 if (cy > fr.y && cy - fr.y >= Math.min(Infinity, ...near.filter((q) => q.box[1] >= fr.y).map((q) => q.box[1])) - cy) continue;
