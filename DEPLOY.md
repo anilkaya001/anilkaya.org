@@ -3600,6 +3600,19 @@ client.
   on: the message rate of `option_trades:<T>` for the most active names inside
   the object, and its CPU.
 
+  A name's net flow (`nf`, release 2.32.0). The ticker page also asks for `nf`,
+  and the hub joins `net_flow:<T>` for the same focus names, at most three
+  (`NETFLOW_LIMITS.namesMax` in `shared/flows-rt-netflow.js`). The feed documents
+  each message as the session's cumulative net call and net put premium and
+  volume for the name, with its own update time in milliseconds, so the row is
+  that total and nothing is summed in the object: premiums are read into integer
+  cents exactly, `net` is calls less puts, the newest row of a name wins, and a
+  row of another session is refused. Like the prints channel it is socket-only,
+  nothing is stored, and a channel nobody reads for two minutes recycles the
+  connection. Read it in `/api/rt/status`: `roster.flows` and
+  `upstream.socket.netflow.names`. The channel is joined only while a member has
+  a name's page open, so it costs no REST call and no D1 row.
+
   Switched on 2026-10-11 with `FLOWS_RT_SOCKET_HOURS = "session"`, so the
   connection can be checked from 04:00 ET (11:00 TRT) on the first session day,
   5.5 hours before the open, instead of at it. After one clean week `rth` is the

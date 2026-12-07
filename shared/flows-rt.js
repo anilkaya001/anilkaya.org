@@ -8,6 +8,7 @@ import { focusStripNames } from "./flows-focus.js";
 import { newsRow } from "./flows-news.js";
 import { pathFor } from "./flows-vendor-ops.js";
 import { PRINT_FIELDS, PRINTS_LIMITS } from "./flows-rt-prints.js";
+import { NETFLOW_FIELDS, NETFLOW_LIMITS } from "./flows-rt-netflow.js";
 
 export { TICKER_RE };
 
@@ -15,11 +16,11 @@ export const RT_VERSION = 1;
 
 export const RT_OBJECT_NAME = "pulse:1";
 
-export const RT_TOPIC_KEYS = Object.freeze(["px", "fl", "gx", "mk", "nw", "ht", "tr"]);
+export const RT_TOPIC_KEYS = Object.freeze(["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf"]);
 
 export const RT_DEFAULT_TOPICS = Object.freeze(["px", "fl", "gx", "mk", "nw"]);
 
-export const RT_SOCKET_ONLY = Object.freeze(["ht", "tr"]);
+export const RT_SOCKET_ONLY = Object.freeze(["ht", "tr", "nf"]);
 
 export const RT_KINDS = Object.freeze([...RT_TOPIC_KEYS, "ctl"]);
 
@@ -82,6 +83,7 @@ export const RT_TOPICS = Object.freeze({
   nw: Object.freeze({ k: "nw", klass: "rtNews", cadenceMs: 30000, extendedMs: 60000, merge: "append", key: "live:news", stamp: "event", barS: 0, rowMax: 60 }),
   ht: Object.freeze({ k: "ht", klass: "rtNews", cadenceMs: null, extendedMs: null, merge: "append", key: null, stamp: "event", barS: 0, rowMax: 200 }),
   tr: Object.freeze({ k: "tr", klass: "rt", cadenceMs: null, extendedMs: null, merge: "latest", key: null, stamp: "event", barS: 0, rowMax: PRINTS_LIMITS.namesMax }),
+  nf: Object.freeze({ k: "nf", klass: "rt", cadenceMs: null, extendedMs: null, merge: "latest", key: null, stamp: "event", barS: 0, rowMax: NETFLOW_LIMITS.namesMax }),
 });
 
 export const rtCadenceMs = (k, phaseName) => {
@@ -93,6 +95,7 @@ export const RT_ROW_FIELDS = Object.freeze({
   px: Object.freeze(["t", "qt", ...STRIP_FIELDS.map(([name]) => name)]),
   gx: Object.freeze(["t", "at", "px", "gOi", "gVol", "gDir", "flow", "lagS"]),
   tr: PRINT_FIELDS,
+  nf: NETFLOW_FIELDS,
 });
 
 export const RT_UPSTREAM = Object.freeze({
@@ -122,6 +125,10 @@ export const RT_UPSTREAM = Object.freeze({
   }),
   tr: Object.freeze({
     scope: "ticker", channels: Object.freeze(["option_trades:<T>"]),
+    rest: () => [],
+  }),
+  nf: Object.freeze({
+    scope: "ticker", channels: Object.freeze(["net_flow:<T>"]),
     rest: () => [],
   }),
 });
@@ -645,6 +652,14 @@ export function createGexState() {
   return { rows: new Map() };
 }
 
+export function keepNames(state, names) {
+  if (!state || !(state.rows instanceof Map)) return 0;
+  const keep = new Set(names);
+  let gone = 0;
+  for (const key of [...state.rows.keys()]) if (!keep.has(key)) { state.rows.delete(key); gone++; }
+  return gone;
+}
+
 export function createMarketState() {
   return { rows: new Map() };
 }
@@ -663,7 +678,7 @@ export function createTopicState(k) {
   if (k === "gx") return createGexState();
   if (k === "mk") return createMarketState();
   if (k === "ht") return createHaltState();
-  if (k === "tr") return createGexState();
+  if (k === "tr" || k === "nf") return createGexState();
   return createNewsState();
 }
 
@@ -684,6 +699,10 @@ export function mergeTopic(k, state, frame) {
     rows = mergeLatest(state.rows, items.map((it) => ({
       key: it[0], stamp: it[1], value: it, same: (prev) => prev[6] === it[6] && prev[22] === it[22] && prev[4] === it[4] && prev[2] === it[2],
     })), { cap: RT_TOPICS.tr.rowMax }).map((it) => it.value);
+  } else if (k === "nf") {
+    rows = mergeLatest(state.rows, items.map((it) => ({
+      key: it[0], stamp: it[1], value: it, same: (prev) => prev[1] === it[1] && prev[2] === it[2] && prev[3] === it[3] && prev[5] === it[5] && prev[6] === it[6],
+    })), { cap: RT_TOPICS.nf.rowMax }).map((it) => it.value);
   } else if (k === "mk") {
     rows = mergeLatest(state.rows, items.map((it) => ({
       key: it.id, stamp: it.id === "tide" ? timeMs(it.t) : null, value: it, same: sameJson(it),
@@ -727,7 +746,7 @@ export function snapshotRows(k, state, readAt = null) {
     }
     return out.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   }
-  if (k === "gx" || k === "tr") return Array.from(state.rows.values(), (h) => h.value).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  if (k === "gx" || k === "tr" || k === "nf") return Array.from(state.rows.values(), (h) => h.value).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   if (k === "mk") return Array.from(state.rows.values(), (h) => h.value);
   return state.ring.slice();
 }
