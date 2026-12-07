@@ -152,30 +152,33 @@ async function battery(browser, served = {}) {
   want(opened.find === wnotes[0].t && opened.note === wnotes[0].text, "notes");
   await fill("#wfFind", "");
   await tap("#wfRight .ui-seg-i:nth-of-type(1)");
-  await page.waitForTimeout(150);
+  await W.settle(page);
   await tap("#wfTabs .ui-seg-i:nth-of-type(2)");
-  await page.waitForTimeout(150);
+  await W.settle(page);
   const marked = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].filter((b) => b.querySelector(".wf-nm")).length);
   want(marked >= 1 && marked <= wnotes.length, "notes");
   await tap("#wfTabs .ui-seg-i:nth-of-type(3)");
-  await page.waitForTimeout(150);
+  await W.settle(page);
   const funnel = await page.evaluate(() => [...document.querySelectorAll("#wfFunnel .wf-fr")].map((r) => [r.querySelector(".wf-fl").textContent, r.querySelectorAll(".n")[0].textContent]));
   want(funnel.length === FALL_FUNNEL.length, "funnel");
   want(funnel.reduce((s, [, x]) => s + Number(x.replaceAll(",", "")), 0) === read_, "funnel");
   want(FALL_FUNNEL.every((k, i) => funnel[i] && Number(funnel[i][1].replaceAll(",", "")) === fun[k]), "funnel");
   await tap("#wfTabs .ui-seg-i:nth-of-type(1)");
+  await W.settle(page);
 
   await tap("#wfLevel .ui-seg-i:nth-of-type(2)");
-  await page.waitForTimeout(150);
+  await W.settle(page);
   v = await read(page);
   want(v.rows.length > 0 && v.rows.every((r) => Number(r.s) >= FALL_RULE.strongAt), "filters");
   want(v.foot.includes("of " + flaggedRows.filter((r) => r.s >= FALL_RULE.strongAt).length), "filters");
   await tap("#wfLevel .ui-seg-i:nth-of-type(1)");
+  await W.settle(page);
   await tap("#wfRight .ui-seg-i:nth-of-type(3)");
-  await page.waitForTimeout(150);
+  await W.settle(page);
   v = await read(page);
   want(v.rows.length > 0 && v.rows.every((r) => r.side.includes("Put")), "filters");
   await tap("#wfRight .ui-seg-i:nth-of-type(1)");
+  await W.settle(page);
   await fill("#wfFind", W.NAMES[6].toLowerCase());
   await page.waitForTimeout(150);
   v = await read(page);
@@ -279,7 +282,7 @@ try {
     await o.page.waitForTimeout(400);
     const views = width < 900 ? ["prints", "session", "detail"] : ["all"];
     for (const view of views) {
-      if (view !== "all") { await o.page.click(`#wfSeg3 .ui-seg-i:nth-of-type(${["prints", "session", "detail"].indexOf(view) + 1})`); await o.page.waitForTimeout(250); }
+      if (view !== "all") { await o.page.click(`#wfSeg3 .ui-seg-i:nth-of-type(${["prints", "session", "detail"].indexOf(view) + 1})`); await W.settle(o.page); }
       const a = await o.page.evaluate(audit, null);
       eq(a.h1, 1, `one heading at ${width}x${height} ${view}`);
       ok(a.sh <= a.ih + 1 && a.sw <= a.iw + 1, `no page scroll at ${width}x${height} ${view} (${a.sw}x${a.sh} in ${a.iw}x${a.ih})`);

@@ -106,6 +106,16 @@ export async function openWaterfall(browser, { viewport = { width: 1440, height:
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: reduced ? "reduce" : "no-preference" });
   const page = await ctx.newPage();
   const R = rail(page, s);
+  await page.addInitScript(() => {
+    const start = document.startViewTransition;
+    if (typeof start !== "function") return;
+    window.__wfTransitions = [];
+    document.startViewTransition = function (...args) {
+      const t = start.apply(document, args);
+      window.__wfTransitions.push(t.updateCallbackDone.catch(() => {}));
+      return t;
+    };
+  });
   page.on("pageerror", (e) => R.errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|WebSocket/.test(m.text())) R.errors.push(m.text()); });
   let html = PAGES.waterfallPage({ username: "test" });
@@ -132,5 +142,7 @@ export async function openWaterfall(browser, { viewport = { width: 1440, height:
   await page.goto(ORIGIN + "/flows/waterfall/");
   return { ctx, page, R, s };
 }
+
+export const settle = (page) => page.evaluate(() => Promise.all((window.__wfTransitions || []).splice(0)).then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
 
 export const fixtureDay = { DAY, PREV, iso };
