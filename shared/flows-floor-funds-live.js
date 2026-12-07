@@ -39,7 +39,7 @@ export function needsSectorRead(raw, session, sectorEtfs = null) {
   return missingAfter({ session, screener, sectorEtfs, tickers: [...FLOOR_FUNDS.funds, ...FLOOR_FUNDS.etf] }).length > 0;
 }
 
-export function shapeFunds(raw, { at, session, writer, sectorEtfs = null, reason = null } = {}) {
+export function shapeFunds(raw, { at, session, writer, sectorEtfs = null, reason = null, sweep = null } = {}) {
   const screener = answered(raw) ? { rows: rowsOf(raw), date: session } : null;
   const reasons = new Map(reason ? readList().map((t) => [t, reason]) : []);
   const { rows, counts } = fundRows(candidatesOf({ screener, sectorEtfs, volume: new Map() }), session, reasons);
@@ -51,6 +51,7 @@ export function shapeFunds(raw, { at, session, writer, sectorEtfs = null, reason
     units: { prem: "usd", vol: "contracts", net: "usd" },
     basis: "whole-session options activity per fund, as the feed reports it",
     counts, rows,
+    ...(sweep ? { sweep } : {}),
   };
 }
 

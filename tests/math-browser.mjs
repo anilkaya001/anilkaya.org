@@ -42,8 +42,8 @@ function floor(patches) {
     for (const k of ["up", "down", "nx", "net", "share"]) j.near(t[k], e[k], `floor ${t.id} ${k}`);
     j.same(t.vol, e.vol, `floor ${t.id} contracts`);
     j.same(t.volN, e.volN, `floor ${t.id} windows with a count`);
-    j.near(t.lean.ratio, e.ratio, `floor ${t.id} lean`);
-    if (e.cat !== null) j.same(t.lean.cat, e.cat, `floor ${t.id} lean word`);
+    if (e.ratio === null) j.same(t.lean, null, `floor ${t.id} lean withheld with no sided premium`);
+    else { j.near(t.lean.ratio, e.ratio, `floor ${t.id} lean over the sided premium`); j.same(t.lean.cat, e.cat, `floor ${t.id} lean word`); }
     j.near(UI.floor.valueOf(t, "lean"), e.net, `floor ${t.id} lean height`);
     j.same(UI.floor.valueOf(t, "volume"), e.volN ? e.vol : null, `floor ${t.id} volume height`);
   }
@@ -240,7 +240,8 @@ const BLOCKS = [
 ];
 for (const [name, run] of BLOCKS) eq(run({}).join("; "), "", `the page model equals the exact oracle: ${name}`);
 
-ok(Object.values(A.floor.tiles).some((t) => t.cat === "mixed") && Object.values(A.floor.tiles).some((t) => t.volN < t.n), "the floor cases hold a mixed class and windows with no contract count");
+ok(Object.values(A.floor.tiles).some((t) => t.ratio !== null && Math.abs(t.ratio) < 0.1 && (t.cat === "up" || t.cat === "down")) && Object.values(A.floor.tiles).some((t) => t.volN < t.n),
+  "the floor cases hold a class that leans by under a tenth and is still named by its side, never Mixed, and windows with no contract count");
 ok(["up", "down", "nx"].every((s) => A.river.sides.includes(s)), "the river cases hold every side");
 ok(["A", "L", "P"].every((l) => Object.values(A.relations.pairs[l]).some((p) => p.passed === true) && Object.values(A.relations.pairs[l]).some((p) => p.passed === false)),
   "each Relations layer holds a pair that passes and one that does not");
