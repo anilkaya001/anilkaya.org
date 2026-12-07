@@ -1075,7 +1075,15 @@ export class RtHub {
     t.meta = saved.meta && typeof saved.meta === "object" ? { ...saved.meta, restored: true } : { restored: true };
     t.readAt = Number.isFinite(saved.at) ? saved.at : null;
     t.rowsHeld = heldCount("wf", t.state);
+    if (out.rows.length > 0) this.resync(["wf"], "restored");
     return out.rows.length > 0;
+  }
+
+  fallFor(now) {
+    if (this.topics.wf.hasData) return;
+    const phase = phaseAt(now, this.clock);
+    const day = phase ? phase.session || phase.lastClosed || null : null;
+    this.restoreFall(day).catch(() => this.logOnce("fall-restore", { message: "rt fall restore failed" }));
   }
 
   saveFall(now) {
@@ -1375,6 +1383,7 @@ export class RtHub {
     this.persist(ws, st);
     if (!this.running) this.start(now);
     this.send(ws, JSON.stringify(this.helloFor(ws, st, now)));
+    if (st.topics.has("wf")) this.fallFor(now);
     const phase = phaseAt(now, this.clock);
     if (!inSession(phase)) {
       this.closedKey = closedKeyOf(closedInfo(phase));
@@ -1407,6 +1416,7 @@ export class RtHub {
       if (m.f !== undefined) st.f = m.f;
       for (const k of Array.from(st.have)) if (!st.topics.has(k)) st.have.delete(k);
       this.persist(ws, st);
+      if (st.topics.has("wf") && !before.has("wf")) this.fallFor(now);
       for (const k of st.topics) {
         if (before.has(k) && st.have.has(k) && !(RT_PER_NAME.includes(k) && st.f !== was)) continue;
         this.send(ws, JSON.stringify(this.snapshotFrame(k, now, st.f)));

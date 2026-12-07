@@ -322,6 +322,24 @@ async function hubBattery(H) {
   const snap = await r3.hub.snap(["wf"]);
   const wf = snap.frames.find((f) => f.k === "wf");
   want(wf && wf.rows.some((x) => x.id === "p-1"), "after the close a snapshot still gives the session's flags from storage");
+
+  const r4 = srig(H, { store, start: easternInstant(DAY, 17 * 60), env: { FLOWS_RT_SOCKET_HOURS: "session" } });
+  const c = r4.join(["wf", "nw"]);
+  await r4.run(2);
+  want(wfRows(c).some((x) => x.id === "p-1"), "and a member who opens the page after the close is sent them over the socket");
+  want(c.sent.some((f) => f.k === "ctl" && f.t === "resync" && Array.isArray(f.meta && f.meta.k) && f.meta.k.includes("wf")), "announced as a resync of the waterfall alone, so the page takes the stored rows whole");
+  const newsOnly = r4.join(["nw"]);
+  await r4.run(1);
+  want(!wfRows(newsOnly).length, "while a member who did not ask for the waterfall is sent none of it");
+
+  const r5 = srig(H, { store, ctx: ctxOf() });
+  r5.hub.keep(["wf", "nw"], 7 * 60 * 1000, r5.state.t);
+  await r5.run(3);
+  r5.fake.push("option_trades", ot({ id: "p-2", executed_at: r5.state.t - 100 }));
+  await r5.run(65, 1000);
+  const again = store.map.get(savedKey);
+  const ids = again && Array.isArray(again.rows) ? again.rows.map((x) => x.id) : [];
+  want(ids.includes("p-1") && ids.includes("p-2"), `a hub that restarts with no reader, kept on by the cron alone, takes up the saved flags before it saves again (${ids.join(",")})`);
   return bad;
 }
 
@@ -398,6 +416,8 @@ const HUB_PLANTS = [
   { id: "flags-never-restored", transforms: [["      await this.restoreFall(session);\n", ""]] },
   { id: "context-never-handed", transforms: [["      if (typeof plan.fallContext === \"function\") fall.setContext(plan.fallContext());\n", ""], ["        if (cx && cx !== fall.context()) fall.setContext(cx);\n", ""]] },
   { id: "context-only-at-the-flush", transforms: [["        if (cx && cx !== fall.context()) fall.setContext(cx);\n", ""]] },
+  { id: "socket-after-the-close-empty", transforms: [["    if (st.topics.has(\"wf\")) this.fallFor(now);\n", ""]] },
+  { id: "restored-rows-never-pushed", transforms: [["    if (out.rows.length > 0) this.resync([\"wf\"], \"restored\");\n", ""]] },
   { id: "closed-snapshot-empty", transforms: [["    if (ks.includes(\"wf\") && !this.topics.wf.hasData && phase) await this.restoreFall(phase.session || phase.lastClosed || null);\n", ""]] },
 ];
 
