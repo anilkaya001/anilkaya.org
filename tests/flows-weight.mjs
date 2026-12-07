@@ -71,6 +71,7 @@ const CEILING_KIB = {
   unusualPage: 191 + (191 + 2327 / 1024) - (191) + (191 + 2327 / 1024 + 265 / 1024) - (191 + 2327 / 1024) + (191 + 2327 / 1024 + 265 / 1024 - 314 / 1024) - (191 + 2327 / 1024 + 265 / 1024) + 2322 / 1024 + 2000 / 1024 + 1300 / 1024 + 2400 / 1024 + 442 / 1024 + NN_KERNEL.bytes / 1024 + 700 / 1024 + 1306 / 1024 + RT_STAMP.bytes / 1024,
   eventsPage: 155 + 5786 / 1024 + (155 + 5786 / 1024 + 2327 / 1024) - (155 + 5786 / 1024) + (155 + 5786 / 1024 + 2327 / 1024 + 265 / 1024) - (155 + 5786 / 1024 + 2327 / 1024) + 2010 / 1024 + NN_KERNEL.bytes / 1024,
   rotationPage: 96,
+  waterfallPage: 153.3,
   flows2Page: 96 + 4,
   atlasPage: 82,
   movesPage: 151 + 5522 / 1024 + 442 / 1024 + 320 / 1024 + 64 / 1024 + NN_KERNEL.bytes / 1024 + MOVES_PARTS.bytes / 1024 + MOVES_SECTORS.bytes / 1024 + 144 / 1024 + MOVES_EARNINGS.bytes / 1024 + RT_STAMP.bytes / 1024 + FLOWLAB_LINK.movesBytes / 1024,
@@ -98,6 +99,7 @@ const GZIP_KIB = {
   unusualPage: 87 - 30788 / 1024 + (87 - 30788 / 1024 + 830 / 1024) - (87 - 30788 / 1024) + (87 - 30788 / 1024 + 830 / 1024 + 101 / 1024) - (87 - 30788 / 1024 + 830 / 1024) + 722 / 1024 + 2000 / 1024 + 149 / 1024 + NN_KERNEL.gzip / 1024 + 200 / 1024 + 531 / 1024 + 100 / 1024,
   eventsPage: 34 + 1932 / 1024 + (34 + 1932 / 1024 + 830 / 1024) - (34 + 1932 / 1024) + (34 + 1932 / 1024 + 830 / 1024 + 101 / 1024) - (34 + 1932 / 1024 + 830 / 1024) + (34 + 1932 / 1024 + 830 / 1024 + 101 / 1024 - 98 / 1024) - (34 + 1932 / 1024 + 830 / 1024 + 101 / 1024) + 641 / 1024 + 2000 / 1024 + 149 / 1024 + 500 / 1024 + NN_KERNEL.gzip / 1024,
   rotationPage: 30.8,
+  waterfallPage: 47.4,
   flows2Page: 29.9 + 1.5,
   atlasPage: 26,
   movesPage: 47.5 + 1122 / 1024 + 149 / 1024 + NN_KERNEL.gzip / 1024 + MOVES_PARTS.gzip / 1024 + MOVES_SECTORS.gzip / 1024 + MOVES_PARTS.gzip / 1024 + MOVES_SECTORS.gzip / 1024 + MOVES_EARNINGS.gzip / 1024,
@@ -125,6 +127,7 @@ const CSS_KIB = {
   unusualPage: 113 + 5007 / 1024 + 1700 / 1024 + 6000 / 1024 + GLASS_BYTES + NN_FLOWS_CSS.bytes / 1024,
   eventsPage: 105 + 565 / 1024 + 160 / 1024 + 367 / 1024 + 367 / 1024 + 1500 / 1024 + 4700 / 1024 + 200 / 1024 + GLASS_BYTES + NN_FLOWS_CSS.bytes / 1024,
   rotationPage: 97.7,
+  waterfallPage: 101,
   flows2Page: 97.7 + 1.1,
   atlasPage: 90,
   movesPage: 95.5 + 1700 / 1024 + GLASS_BYTES + NN_FLOWS_CSS.bytes / 1024 + MOVES_SECTORS.cssBytes / 1024,
@@ -152,6 +155,7 @@ const CSS_GZIP_KIB = {
   unusualPage: 25 + 599 / 1024 + 400 / 1024 + 1800 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024,
   eventsPage: 23 + 64 / 1024 + 400 / 1024 + 1800 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024,
   rotationPage: 23.5,
+  waterfallPage: 22,
   flows2Page: 22.6,
   atlasPage: 21.3,
   movesPage: 21 + 400 / 1024 + (GLASS_V3.gzip + GLASS_REBASE.gzip) / 1024 + NN_FLOWS_CSS.gzip / 1024 + MOVES_SECTORS.cssGzip / 1024,
@@ -273,6 +277,11 @@ for (const name of RT_STRIKES.routes) {
 const TICKER_STRIKES = { od: "DIR-2026-12-07-26", bytes: 2322, gzip: 797, deferredBytes: 1201, why: "the same direction on a name's page: flows-ticker.js asks the rail for gs (6 B eager), the glance draws the chosen expiry's gamma bars from the feed's live book when it covers four in five of the card's strikes and its scale is within a half and twice the nightly book's, and says live, when and how many strikes, or why the nightly book stands (2,316 B eager), and the deferred live layer hands it the live book and repaints the rail at most every five seconds" };
 CEILING_KIB.tickerPage += TICKER_STRIKES.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_STRIKES.gzip / 1024;
+const RT_FALL = { od: "DIR-2026-12-07-30", bytes: 458, gzip: 90, routes: RT_HALTS.routes, why: "the owner's direction of 2026-12-07, item 30, a Waterfall of the option prints with the shape of informed buying: the rail client carries the tenth topic, wf (the flagged prints the hub's rule scores on the all-names prints channel), as an append ring of 500 with its grace, and the waterfall() reader the Waterfall page calls; flows-rt.js is eager on these nine routes, so each carries the same bytes (39,676 to 40,134 raw)" };
+for (const name of RT_FALL.routes) {
+  CEILING_KIB[name] += RT_FALL.bytes / 1024;
+  GZIP_KIB[name] += RT_FALL.gzip / 1024;
+}
 const BOARD_PREMIUM = { od: "DIR-2026-12-07-26", bytes: 3574, gzip: 957, routes: ["sidePage", "watchPage"], why: "the same direction on the boards: flows-board.js asks the rail for nf beside px, and its Premium column, its sort, its map and the Net premium chip turn to today's running total from net_flow:<T> when every name on the board has one, keep the ranking session's figures until then and once the stream goes quiet past its stale line, re-check at that line when no frame comes, and say in the column's title, the summary and the board's line which session they show" };
 for (const name of BOARD_PREMIUM.routes) {
   CEILING_KIB[name] += BOARD_PREMIUM.bytes / 1024;
@@ -437,7 +446,7 @@ const ORACLE_MARKUP_BYTES = 720;
 const NET_SETTLE = { bytes: 667, why: "the flow network waits up to 900 ms for sectors before its first draw, cancels that wait once it has drawn, and glides nodes only when a data arrival follows a complete draw, so a refresh no longer shows nodes sliding into place: flows-net.js 86,276 to 86,943 B raw" };
 const DEFERRED_KIB = {
   tickerPage: 80 + 7.3 + (38836 + 18916) / 1024 + 23400 / 1024 + 15800 / 1024 + NN_ORB.bytes / 1024 + NN_ASK.bytes / 1024 + NETWORK_GROUP.bytes / 1024, overviewPage: 120 + 82272 / 1024 + 24200 / 1024 + NN_ORB.bytes / 1024 + NN_ASK.bytes / 1024 + (260 + 848) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, sidePage: 80 + NN_ASK.bytes / 1024, watchPage: 80 + NN_ASK.bytes / 1024, deskPage: 120 + NN_ASK.bytes / 1024 + DESK_CALLS.bytes / 1024, strategyPage: 80 + NN_ASK.bytes / 1024, marketPage: 323 + LEAN_RULE.bytes / 1024 + NN_ASK.bytes / 1024 + (2240 + 627) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, networkPage: 210 + NN_ASK.bytes / 1024 + NET_SETTLE.bytes / 1024, nowPage: 80 + NN_ASK.bytes / 1024,
-  unusualPage: 196 + 960 / 1024 + NN_ASK.bytes / 1024 + (26400 + 745) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, eventsPage: 80 + NN_ASK.bytes / 1024 + 42, movesPage: 80 + NN_ASK.bytes / 1024, rotationPage: 80 + NN_ASK.bytes / 1024, flows2Page: 80 + NN_ASK.bytes / 1024, atlasPage: 80 + NN_ASK.bytes / 1024, ledgerPage: 80 + NN_ASK.bytes / 1024 + LEDGER_LIVE.bytes / 1024, macroPage: 80 + 15.4 + NN_ASK.bytes / 1024, politicalPage: 80 + NN_ASK.bytes / 1024, loginPage: 0, aboutPage: 0, notFoundPage: 0, statusPage: 80 + 80 + 15 + 4 + STATUS_RAISE.deferredBytes / 1024 + NN_ASK.bytes / 1024 + ASK_STORED_RAISE.bytes / 1024 + FLOWLAB_HEATMAP.bytes / 1024,
+  unusualPage: 196 + 960 / 1024 + NN_ASK.bytes / 1024 + (26400 + 745) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, eventsPage: 80 + NN_ASK.bytes / 1024 + 42, movesPage: 80 + NN_ASK.bytes / 1024, rotationPage: 80 + NN_ASK.bytes / 1024, waterfallPage: 80 + NN_ASK.bytes / 1024, flows2Page: 80 + NN_ASK.bytes / 1024, atlasPage: 80 + NN_ASK.bytes / 1024, ledgerPage: 80 + NN_ASK.bytes / 1024 + LEDGER_LIVE.bytes / 1024, macroPage: 80 + 15.4 + NN_ASK.bytes / 1024, politicalPage: 80 + NN_ASK.bytes / 1024, loginPage: 0, aboutPage: 0, notFoundPage: 0, statusPage: 80 + 80 + 15 + 4 + STATUS_RAISE.deferredBytes / 1024 + NN_ASK.bytes / 1024 + ASK_STORED_RAISE.bytes / 1024 + FLOWLAB_HEATMAP.bytes / 1024,
 };
 const DARK_POOL_TIME = { bytes: 107, why: "lane 2 math audit: the Market page's dark-pool list drops canceled prints, prints its times in TRT through F.time and its prices through F.px, and says how many canceled prints it left out, measured as 58,946 to 59,053 B raw in the deferred flows-market-below.js" };
 DEFERRED_KIB.marketPage += DARK_POOL_TIME.bytes / 1024;
@@ -683,7 +692,7 @@ for (const m of measured) {
 }
 
 {
-  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + RT_STRIKES.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes, gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + RT_STRIKES.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
+  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + RT_STRIKES.bytes + RT_FALL.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes, gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + RT_STRIKES.gzip + RT_FALL.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
   eq(judge(base).join("; "), "", "the ledger judge passes today's market route");
   ok(judge({ ...base, gzip: base.gzip + 8 * 1024 }).length > 0,
      "the judge fails a route inflated by 8 KiB of gzip");
@@ -1054,6 +1063,8 @@ for (const name of Object.keys(CEILING_KIB)) {
   const VOLMAP_CURVES = { od: "MERGE-2.18.0", g2Bytes: 1518, g2Gzip: 162, why: "release 2.18.0 on main added the volatility map's sheet, and the curve sheet mirrors its radii under the switch: flows-g2.css 187,589 to 189,107 B on this branch, the same 1,518 B main's own copy grew by. Main's cap had the room; this branch's had been spent on Home's bento" };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + VOLMAP_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + VOLMAP_CURVES.g2Gzip / 1024 };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + BARS_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + BARS_CURVES.g2Gzip / 1024 };
+  const FALL_CURVES = { od: "DIR-2026-12-07-30", g2Bytes: 3967, g2Gzip: 283, why: "the Waterfall's sheet rounds its stat cells, rows, chips, bars, buttons, the ticker field and its dialogs, and the curve build mirrors every border-radius declaration of a Flows sheet into flows-g2.css under the design switch: 189,972 to 193,939 B raw and 18,188 to 18,471 B gzip, measured by building the sheet on this branch" };
+  DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + FALL_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + FALL_CURVES.g2Gzip / 1024 };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + HOME_PICTURE.d2Kib, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + HOME_PICTURE.d2GzipKib };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + BARS_CURVES.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + BARS_CURVES.d2Gzip / 1024 };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + GLASS_WELLS.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + GLASS_WELLS.d2Gzip / 1024 };

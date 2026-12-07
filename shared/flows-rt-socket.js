@@ -3,6 +3,7 @@ import { RT_REST_SHAPE } from "./flows-rt.js";
 import { PRINTS_LIMITS, shapePrints } from "./flows-rt-prints.js";
 import { NETFLOW_LIMITS, shapeNetFlow } from "./flows-rt-netflow.js";
 import { GAMMA_LIMITS, shapeGamma } from "./flows-rt-gamma.js";
+import { FALL_LIMITS } from "./flows-fall.js";
 
 export const SOCKET_LIMITS = Object.freeze({
   pxMax: 140,
@@ -12,8 +13,9 @@ export const SOCKET_LIMITS = Object.freeze({
   ackMs: 10000,
   messageBytesMax: 32768,
   backoffMs: Object.freeze([1000, 2000, 4000, 8000, 16000, 30000]),
-  silentMs: Object.freeze({ fl: 8000, gx: 20000, nw: 60000, ht: 120000, tr: 120000, nf: 120000, gs: 120000 }),
-  pendingMax: Object.freeze({ px: 160, fl: 150, gx: 8, nw: 100, ht: 200, tr: PRINTS_LIMITS.pendingMax, nf: NETFLOW_LIMITS.pendingMax, gs: GAMMA_LIMITS.pendingMax }),
+  silentMs: Object.freeze({ fl: 8000, gx: 20000, nw: 60000, ht: 120000, tr: 120000, nf: 120000, gs: 120000, wf: 60000 }),
+  pendingMax: Object.freeze({ px: 160, fl: 150, gx: 8, nw: 100, ht: 200, tr: PRINTS_LIMITS.pendingMax, nf: NETFLOW_LIMITS.pendingMax, gs: GAMMA_LIMITS.pendingMax, wf: FALL_LIMITS.pendingMax }),
+  fallMetaMs: 5000,
   trMax: PRINTS_LIMITS.namesMax,
   nfMax: NETFLOW_LIMITS.namesMax,
   gsMax: GAMMA_LIMITS.namesMax,
@@ -21,7 +23,7 @@ export const SOCKET_LIMITS = Object.freeze({
   closeNormal: 1000,
 });
 
-export const SOCKET_TOPICS = Object.freeze(["px", "fl", "gx", "nw", "ht", "tr", "nf", "gs"]);
+export const SOCKET_TOPICS = Object.freeze(["px", "fl", "gx", "nw", "ht", "tr", "nf", "gs", "wf"]);
 
 export const SOCKET_CHANNELS = Object.freeze({
   px: Object.freeze({ scope: "ticker", channel: (t) => `price:${t}`, template: "price:<T>", max: SOCKET_LIMITS.pxMax }),
@@ -32,6 +34,7 @@ export const SOCKET_CHANNELS = Object.freeze({
   tr: Object.freeze({ scope: "ticker", channel: (t) => `option_trades:${t}`, template: "option_trades:<T>", max: PRINTS_LIMITS.namesMax }),
   nf: Object.freeze({ scope: "ticker", channel: (t) => `net_flow:${t}`, template: "net_flow:<T>", max: NETFLOW_LIMITS.namesMax }),
   gs: Object.freeze({ scope: "ticker", channel: (t) => `gex_strike_expiry:${t}`, template: "gex_strike_expiry:<T>", max: GAMMA_LIMITS.namesMax }),
+  wf: Object.freeze({ scope: "global", channel: () => "option_trades", template: "option_trades", max: 1 }),
 });
 
 export const SOCKET_HOURS = Object.freeze({
@@ -70,6 +73,7 @@ export function wantChannels({ topics, focus = [], gex = [], trades = [], flows 
   if (has("fl")) add("fl", null, SOCKET_CHANNELS.fl.channel());
   if (has("nw")) add("nw", null, SOCKET_CHANNELS.nw.channel());
   if (has("ht")) add("ht", null, SOCKET_CHANNELS.ht.channel());
+  if (has("wf")) add("wf", null, SOCKET_CHANNELS.wf.channel());
   if (has("px")) for (const t of focus.slice(0, SOCKET_CHANNELS.px.max)) if (TICKER_RE.test(t)) add("px", t, SOCKET_CHANNELS.px.channel(t));
   if (has("gx")) for (const t of gex.slice(0, SOCKET_CHANNELS.gx.max)) if (TICKER_RE.test(t)) add("gx", t, SOCKET_CHANNELS.gx.channel(t));
   if (has("tr")) for (const t of trades.slice(0, SOCKET_CHANNELS.tr.max)) if (TICKER_RE.test(t)) add("tr", t, SOCKET_CHANNELS.tr.channel(t));
@@ -83,6 +87,7 @@ export function channelTopic(channel) {
   if (channel === "flow-alerts") return { k: "fl", name: null };
   if (channel === "news") return { k: "nw", name: null };
   if (channel === "trading_halts") return { k: "ht", name: null };
+  if (channel === "option_trades") return { k: "wf", name: null };
   const i = channel.indexOf(":");
   if (i <= 0) return null;
   const head = channel.slice(0, i);

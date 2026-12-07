@@ -74,7 +74,7 @@ import * as FLOWS_READING from "./shared/flows-reading-worker.js";
 import { LAB_SESSION_MS, recordSignIn } from "./shared/lab-sign-in.js";
 import { nightlyFreshMeta, STRIP_FIELDS, stripValues, LIVE_BUDGET } from "./shared/flows-live.js";
 import { readExpiryBreakdown } from "./shared/flows-positioning.js";
-import { serveRt, railReadiness } from "./shared/flows-rt-routes.js";
+import { serveRt, railReadiness, keepFall } from "./shared/flows-rt-routes.js";
 import { RT_LIMITS, rtSwitches, rtIsOwner } from "./shared/flows-rt.js";
 import { floorFundsMode } from "./shared/flows-floor-funds.js";
 import { FUNDS_FILL } from "./shared/flows-floor-funds-live.js";
@@ -4095,6 +4095,7 @@ export default {
 
     const job = FLOWS_LIVE.cronJob(event && event.cron, at);
     if (job === "rth") {
+      guard("flows waterfall keep failed", keepFall(env, at));
       guard("flows rth tick failed", (async () => {
         await ensureFlowsTables(env);
         await FLOWS_LIVE.rthTick(env, at, tickVendor(env));

@@ -3,7 +3,7 @@
   var UI = window.FlowsUI;
   if (!UI || UI.rt) return;
 
-  var TOPICS = ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs"];
+  var TOPICS = ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf"];
   var TR_FIELDS = ["t", "at", "since", "cov", "gaps", "session", "n", "used", "prem", "ask", "bid", "mid", "none", "bull", "bear", "dlt", "dltN", "dltOff", "sweep", "dropped", "droppedPrem", "ext", "lastAt", "lagS", "spark"];
   var NF_FIELDS = ["t", "at", "ncp", "npp", "net", "ncv", "npv"];
   var GS_FIELDS = ["t", "e", "k", "at", "oi", "day"];
@@ -25,9 +25,9 @@
   var RS_TRIES = 5;
   var REG_MS = 1000;
   var ROWS_MAX = 2000;
-  var RING = { fl: 200, nw: 60, ht: 200 };
+  var RING = { fl: 200, nw: 60, ht: 200, wf: 500 };
   var SEEN_MAX = 1000;
-  var GRACE = { px: 20000, fl: 20000, gx: 30000, mk: 40000, nw: 120000, ht: 120000 };
+  var GRACE = { px: 20000, fl: 20000, gx: 30000, mk: 40000, nw: 120000, ht: 120000, wf: 120000 };
   var FINAL = { 400: 1, 401: 1, 403: 1, 404: 1 };
   var KEEP_OFF = { 4001: 1, 4003: 1, 4009: 1, 4011: 1, 4012: 1 };
   var LABEL = { socket: "Socket", heartbeat: "Heartbeat" };
@@ -1014,6 +1014,13 @@
     return out;
   }
 
+  function waterfall() {
+    var T = S.topics.wf, fr = T.fresh;
+    if (S.refs.wf <= 0 || !T.synced || T.resync || !fr || fr.state === "pending" || (S.mode !== "socket" && S.mode !== "poll")) return null;
+    var rows = T.ring.slice().sort(function (a, b) { return b.ts - a.ts || (String(a.id) < String(b.id) ? -1 : 1); });
+    return { rows: rows, meta: T.meta || {}, fresh: fr, at: T.at, ver: T.ver };
+  }
+
   function fresh(k) { return S.topics[k] ? S.topics[k].fresh : null; }
 
   function status() {
@@ -1031,7 +1038,7 @@
 
   var api = {
     connect: connect, on: on, transport: transport, feeds: feeds, strips: strips, quote: quote, gex: gex, market: market,
-    alerts: alerts, news: news, halts: halts, prints: prints, netFlow: netFlow, gammaStrikes: gammaStrikes, fresh: fresh, status: status, measure: measure,
+    alerts: alerts, news: news, halts: halts, waterfall: waterfall, prints: prints, netFlow: netFlow, gammaStrikes: gammaStrikes, fresh: fresh, status: status, measure: measure,
   };
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { rt: Object.freeze(api) }));
 })();

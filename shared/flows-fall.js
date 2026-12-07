@@ -1,0 +1,492 @@
+import { FLAGS, classifyPrint, num } from "./flows-tape-stats.js";
+import { centsOf } from "./flows-sides.js";
+import { easternDay, phaseAt } from "./flows-freshness.js";
+import { sessionsBetween } from "./flows-calendar.js";
+import { allTickers } from "./flows-floor-funds.js";
+import { multiplierOf, notionalAgrees } from "./flows-rt-prints.js";
+import { fixedHalfUp } from "./flows-display-round.js";
+
+export const FALL_VERSION = 1;
+
+export const FALL_RULE = Object.freeze({
+  name: "fall-v1",
+  premiumMinCents: 2500000,
+  tenorMin: 1,
+  tenorMax: 60,
+  openSat: 8,
+  crowdSat: 16,
+  leverFloor: 5,
+  leverSat: 100,
+  reachFloor: 1e-8,
+  reachSat: 1e-4,
+  weights: Object.freeze({ open: 0.3, lever: 0.25, urge: 0.15, reach: 0.2, crowd: 0.1 }),
+  urge: Object.freeze({ A: 0.6, a: 0.3, sweep: 0.4 }),
+  flagAt: 55,
+  strongAt: 70,
+  clusterStep: 4,
+  newsBeforeMs: 2 * 60 * 60 * 1000,
+});
+
+export const FALL_LIMITS = Object.freeze({
+  rowsMax: 500,
+  seenMax: 6000,
+  clustersMax: 3000,
+  clustersSent: 40,
+  newsNames: 1500,
+  newsPerName: 20,
+  headlineMax: 140,
+  pendingMax: 400,
+});
+
+export const FALL_STORE = Object.freeze({ prefix: "fall:", index: "fall:sessions", keep: 5, saveMs: 60000, strikesKept: 64 });
+
+export const FALL_KEEP = Object.freeze({ topics: Object.freeze(["wf", "nw"]), ms: 7 * 60 * 1000, maxMs: 10 * 60 * 1000 });
+
+export const FALL_SWITCH = "FLOWS_FALL";
+
+export const FALL_WATCH_SWITCH = "FLOWS_FALL_WATCH";
+
+const word = (v) => String(v ?? "").trim().toLowerCase();
+
+export function fallMode(env) {
+  const v = word(env && env[FALL_SWITCH]);
+  return v === "on" ? "on" : v === "off" ? "off" : "owner";
+}
+
+export const fallOpen = (env, owner) => {
+  const m = fallMode(env);
+  return m === "on" || (m === "owner" && owner === true);
+};
+
+export const fallWatch = (env) => (word(env && env[FALL_WATCH_SWITCH]) === "always" ? "always" : "readers");
+
+export function fallRegular(at, clock = null) {
+  const p = phaseAt(at, clock);
+  return !!p && p.trading === true && p.phase === "rth";
+}
+
+export const fallKeepDue = (env, at, clock = null) => fallMode(env) !== "off" && fallWatch(env) === "always" && fallRegular(at, clock);
+
+export const FALL_COMPONENTS = Object.freeze(["open", "lever", "urge", "reach", "crowd"]);
+
+export const FALL_FUNNEL = Object.freeze([
+  "unshaped", "other-day", "leg", "adjusted", "extended", "fund", "small",
+  "not-bought", "not-otm", "tenor", "seasoned", "report", "duplicate", "pass",
+]);
+
+export const FALL_LEVELS = Object.freeze(["watch", "flag", "strong"]);
+
+export const FALL_FUND_TAGS = Object.freeze(["etf", "index", "volatility"]);
+
+export const FALL_CROSS_FLAG = "cross_trade";
+
+const FUNDS = new Set(allTickers());
+
+const TICKER_RE = /^[A-Z][A-Z0-9.-]{0,9}$/;
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const DAY_MS = 86400000;
+
+const upper = (v) => (typeof v === "string" ? v.trim().toUpperCase() : "");
+
+const words = (v) => {
+  if (Array.isArray(v)) return v.flatMap(words);
+  if (typeof v !== "string") return [];
+  return v.toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean);
+};
+
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+const wholeOrNull = (v) => {
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+};
+
+export function realDay(text) {
+  if (typeof text !== "string" || !DAY_RE.test(text)) return false;
+  const d = new Date(text + "T00:00:00Z");
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === text;
+}
+
+export function daysTo(day, expiry) {
+  if (!realDay(day) || !realDay(expiry)) return null;
+  return Math.round((Date.parse(expiry + "T00:00:00Z") - Date.parse(day + "T00:00:00Z")) / DAY_MS);
+}
+
+export function fallPrintOf(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  const t = upper(payload.underlying_symbol);
+  if (!TICKER_RE.test(t)) return null;
+  const c = classifyPrint(payload);
+  if (c.id === null || c.at === null || !(c.at > 0)) return null;
+  const cv = centsOf(payload.premium);
+  if (cv === null || !Number.isSafeInteger(cv.cents) || cv.cents <= 0) return null;
+  const right = payload.option_type === "call" ? "c" : payload.option_type === "put" ? "p" : null;
+  if (right === null) return null;
+  const strike = num(payload.strike);
+  if (strike === null || !(strike > 0)) return null;
+  const expiry = typeof payload.expiry === "string" ? payload.expiry.trim() : "";
+  if (!realDay(expiry)) return null;
+  const size = wholeOrNull(payload.size);
+  if (size === null || size === 0) return null;
+  const price = num(payload.price);
+  if (price === null || !(price > 0)) return null;
+  const spot = num(payload.underlying_price);
+  const iv = num(payload.implied_volatility);
+  const delta = num(payload.delta);
+  return {
+    id: String(c.id),
+    t,
+    at: c.at,
+    r: right,
+    k: strike,
+    e: expiry,
+    size,
+    price,
+    cents: cv.cents,
+    oi: wholeOrNull(payload.open_interest),
+    vol: wholeOrNull(payload.volume),
+    spot: spot !== null && spot > 0 ? spot : null,
+    iv: iv !== null && iv > 0 ? iv : null,
+    delta: delta !== null && Math.abs(delta) <= 1 ? delta : null,
+    tier: c.tier,
+    side: c.side,
+    flags: c.flags,
+    sweep: (c.flags & FLAGS.sweep) !== 0,
+    fundTag: words(payload.tags).some((w) => FALL_FUND_TAGS.includes(w)),
+    cross: words(payload.report_flags).includes(FALL_CROSS_FLAG),
+  };
+}
+
+export function fallContextOf({ session = null, t = null, ed = null, mcap = null, units = null } = {}) {
+  const names = Array.isArray(t) ? t : [];
+  const scaleOf = (key) => {
+    const u = units && units[key];
+    const s = Array.isArray(u) ? Number(u[1]) : null;
+    return Number.isFinite(s) && s > 0 ? s : null;
+  };
+  const edScale = scaleOf("ed");
+  const mcScale = scaleOf("mcap");
+  const map = new Map();
+  for (let i = 0; i < names.length; i++) {
+    const name = upper(names[i]);
+    if (!TICKER_RE.test(name)) continue;
+    const e = Array.isArray(ed) && edScale !== null && Number.isFinite(ed[i]) ? ed[i] / edScale : null;
+    const m = Array.isArray(mcap) && mcScale !== null && Number.isFinite(mcap[i]) && mcap[i] > 0 ? mcap[i] / mcScale : null;
+    map.set(name, { ed: Number.isSafeInteger(e) && e >= 0 ? e : null, mc: m });
+  }
+  return { session: realDay(session) ? session : null, names: map };
+}
+
+export function reportBefore(ctx, session, t, expiry) {
+  if (!ctx || !(ctx.names instanceof Map)) return { known: false, before: false };
+  const u = ctx.names.get(t);
+  if (!u) return { known: false, before: false };
+  if (u.ed === null) return { known: true, before: false };
+  const elapsed = ctx.session ? sessionsBetween(ctx.session, session) : null;
+  const life = sessionsBetween(session, expiry);
+  if (elapsed === null || life === null) return { known: false, before: false };
+  const lead = u.ed - elapsed;
+  return { known: true, before: lead >= 0 && lead <= life, lead };
+}
+
+export function judge(p, { session, ctx = null, rule = FALL_RULE } = {}) {
+  if (!p) return { bucket: "unshaped" };
+  const day = easternDay(p.at);
+  if (day !== session) return { bucket: "other-day" };
+  if ((p.flags & (FLAGS.multiLeg | FLAGS.excluded | FLAGS.canceled)) !== 0 || p.cross) return { bucket: "leg" };
+  if (!notionalAgrees(p.cents / 100, p.size, p.price, multiplierOf(p.t))) return { bucket: "adjusted" };
+  if ((p.flags & FLAGS.extended) !== 0) return { bucket: "extended" };
+  if (p.fundTag || FUNDS.has(p.t)) return { bucket: "fund" };
+  if (p.cents < rule.premiumMinCents) return { bucket: "small" };
+  if (!(p.side > 0) || (p.tier !== "A" && p.tier !== "a")) return { bucket: "not-bought" };
+  if (p.spot === null || !(p.r === "c" ? p.k > p.spot : p.k < p.spot)) return { bucket: "not-otm" };
+  const dte = daysTo(day, p.e);
+  if (dte === null || dte < rule.tenorMin || dte > rule.tenorMax) return { bucket: "tenor" };
+  if (p.oi === null || p.vol === null || !(p.vol > p.oi)) return { bucket: "seasoned" };
+  const rep = reportBefore(ctx, session, p.t, p.e);
+  if (rep.before) return { bucket: "report" };
+  return { bucket: "pass", dte, reportKnown: rep.known };
+}
+
+export function elasticityOf(p) {
+  if (p.delta === null || p.spot === null || !(p.price > 0)) return null;
+  const om = (Math.abs(p.delta) * p.spot) / p.price;
+  return Number.isFinite(om) && om > 0 ? om : null;
+}
+
+export function componentsOf(p, { mc = null, rule = FALL_RULE } = {}) {
+  const oi = Math.max(p.oi, 1);
+  const open = Math.min(1, Math.log2(1 + p.size / oi) / Math.log2(1 + rule.openSat));
+  const crowd = clamp01(Math.log2(p.vol / oi) / Math.log2(rule.crowdSat));
+  const om = elasticityOf(p);
+  const lever = om === null ? null : clamp01(Math.log(om / rule.leverFloor) / Math.log(rule.leverSat / rule.leverFloor));
+  const urge = Math.min(1, (p.tier === "A" ? rule.urge.A : rule.urge.a) + (p.sweep ? rule.urge.sweep : 0));
+  const share = mc !== null && mc > 0 ? p.cents / 100 / mc : null;
+  const reach = share === null ? null : clamp01(Math.log10(share / rule.reachFloor) / Math.log10(rule.reachSat / rule.reachFloor));
+  return { open, lever, urge, reach, crowd, om };
+}
+
+export function scoreOf(parts, rule = FALL_RULE) {
+  let sum = 0;
+  let weight = 0;
+  for (const key of FALL_COMPONENTS) {
+    const v = parts[key];
+    if (v === null || v === undefined || !Number.isFinite(v)) continue;
+    sum += rule.weights[key] * v;
+    weight += rule.weights[key];
+  }
+  return weight > 0 ? Math.round((100 * sum) / weight) : null;
+}
+
+export function levelOf(score, rule = FALL_RULE) {
+  if (score === null) return null;
+  return score >= rule.strongAt ? "strong" : score >= rule.flagAt ? "flag" : "watch";
+}
+
+export const clusterKey = (p) => p.t + "|" + p.r + "|" + p.e;
+
+const pct = (v) => (v === null || v === undefined ? null : Number(fixedHalfUp(v, 0, 2)));
+
+export function rowOf(p, verdict, parts, score, level) {
+  return {
+    id: p.id,
+    ts: p.at,
+    t: p.t,
+    r: p.r,
+    k: p.k,
+    e: p.e,
+    d: verdict.dte,
+    sz: p.size,
+    px: p.price,
+    pc: p.cents,
+    oi: p.oi,
+    vol: p.vol,
+    sp: p.spot,
+    iv: p.iv,
+    dl: p.delta,
+    om: parts.om === null ? null : Number(fixedHalfUp(parts.om, 1)),
+    sw: p.sweep ? 1 : 0,
+    tr: p.tier,
+    s: score,
+    lv: level,
+    c: [pct(parts.open), pct(parts.lever), pct(parts.urge), pct(parts.reach), pct(parts.crowd)],
+    ck: clusterKey(p),
+    rk: verdict.reportKnown ? 1 : 0,
+  };
+}
+
+const blankFunnel = () => Object.fromEntries(FALL_FUNNEL.map((k) => [k, 0]));
+
+const blankLevels = () => ({ watch: { n: 0, pc: 0 }, flag: { n: 0, pc: 0 }, strong: { n: 0, pc: 0 } });
+
+export function clusterScore(c, rule = FALL_RULE) {
+  const bonus = rule.clusterStep * Math.log2(Math.max(1, c.n));
+  return Math.min(100, Math.round(c.top + bonus));
+}
+
+export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) {
+  let session = null;
+  let since = null;
+  let funnel = blankFunnel();
+  let levels = blankLevels();
+  let seen = new Set();
+  let order = [];
+  let clusters = new Map();
+  let news = new Map();
+  let lastAt = null;
+  let ctx = null;
+
+  function reset(next, at) {
+    session = next;
+    since = at;
+    funnel = blankFunnel();
+    levels = blankLevels();
+    seen = new Set();
+    order = [];
+    clusters = new Map();
+    lastAt = null;
+  }
+
+  function open(next, at) {
+    if (!realDay(next)) return false;
+    if (session !== next) reset(next, at);
+    return true;
+  }
+
+  function remember(id) {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    order.push(id);
+    if (order.length > limits.seenMax) seen.delete(order.shift());
+    return true;
+  }
+
+  function cluster(p, row) {
+    const key = row.ck;
+    let c = clusters.get(key);
+    if (!c) {
+      if (clusters.size >= limits.clustersMax) return null;
+      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0 };
+      clusters.set(key, c);
+    }
+    c.n++;
+    c.ct += p.size;
+    c.pc += p.cents;
+    c.ks.add(p.k);
+    if (p.at < c.first) c.first = p.at;
+    if (p.at > c.last) c.last = p.at;
+    if (row.s > c.top) c.top = row.s;
+    if (p.sweep) c.sw++;
+    if (row.lv === "strong") c.strong++;
+    if (row.lv === "flag") c.flag++;
+    return c;
+  }
+
+  function add(payload) {
+    const p = fallPrintOf(payload);
+    if (session === null) return { bucket: "other-day", row: null };
+    const verdict = judge(p, { session, ctx, rule });
+    if (verdict.bucket !== "pass") {
+      funnel[verdict.bucket]++;
+      return { bucket: verdict.bucket, row: null };
+    }
+    if (!remember(p.id)) {
+      funnel.duplicate++;
+      return { bucket: "duplicate", row: null };
+    }
+    funnel.pass++;
+    if (lastAt === null || p.at > lastAt) lastAt = p.at;
+    const u = ctx && ctx.names instanceof Map ? ctx.names.get(p.t) : null;
+    const parts = componentsOf(p, { mc: u ? u.mc : null, rule });
+    const score = scoreOf(parts, rule);
+    const level = levelOf(score, rule);
+    const row = rowOf(p, verdict, parts, score, level);
+    levels[level].n++;
+    levels[level].pc += p.cents;
+    cluster(p, row);
+    return { bucket: "pass", row };
+  }
+
+  function headline({ ts, tickers, headline: text }) {
+    if (!Number.isFinite(ts) || typeof text !== "string" || !text.trim()) return 0;
+    const names = (Array.isArray(tickers) ? tickers : []).map(upper).filter((t) => TICKER_RE.test(t));
+    const h = text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u2064\ufeff]/g, " ").replace(/\s+/g, " ").trim().slice(0, limits.headlineMax);
+    let kept = 0;
+    for (const t of new Set(names)) {
+      let list = news.get(t);
+      if (!list) {
+        if (news.size >= limits.newsNames) continue;
+        list = [];
+        news.set(t, list);
+      }
+      if (list.some((x) => x.ts === ts && x.h === h)) continue;
+      list.push({ ts, h });
+      list.sort((a, b) => a.ts - b.ts);
+      if (list.length > limits.newsPerName) list.shift();
+      kept++;
+    }
+    return kept;
+  }
+
+  function newsFor(c) {
+    const list = news.get(c.t) || [];
+    let before = 0;
+    let after = null;
+    for (const x of list) {
+      if (x.ts < c.first && x.ts >= c.first - rule.newsBeforeMs) before++;
+      else if (x.ts >= c.first && after === null) after = x;
+    }
+    return { nb: before, na: after === null ? null : { ts: after.ts, min: Math.round((after.ts - c.first) / 60000), h: after.h } };
+  }
+
+  function clusterRows(max = limits.clustersSent) {
+    const all = [...clusters.values()].map((c) => ({
+      ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc,
+      ks: c.ks.size, top: c.top, s: clusterScore(c, rule), sw: c.sw, strong: c.strong, flag: c.flag, ...newsFor(c),
+    }));
+    all.sort((a, b) => b.s - a.s || b.pc - a.pc || (a.ck < b.ck ? -1 : a.ck > b.ck ? 1 : 0));
+    return all.slice(0, max);
+  }
+
+  function dump() {
+    if (session === null) return null;
+    return {
+      session,
+      since,
+      lastAt,
+      funnel: { ...funnel },
+      levels: { watch: { ...levels.watch }, flag: { ...levels.flag }, strong: { ...levels.strong } },
+      clusters: [...clusters.values()]
+        .sort((a, b) => b.top - a.top || b.pc - a.pc || (a.ck < b.ck ? -1 : a.ck > b.ck ? 1 : 0))
+        .slice(0, limits.clustersMax)
+        .map((c) => ({ ...c, ks: [...c.ks].slice(0, FALL_STORE.strikesKept) })),
+      seen: order.slice(-limits.seenMax),
+    };
+  }
+
+  function restore(saved) {
+    if (!saved || typeof saved !== "object" || !realDay(saved.session)) return false;
+    if (session !== null && session !== saved.session) return false;
+    if (session === null) reset(saved.session, Number.isFinite(saved.since) ? saved.since : null);
+    if (Number.isFinite(saved.since) && (since === null || saved.since < since)) since = saved.since;
+    for (const k of FALL_FUNNEL) {
+      const v = saved.funnel && saved.funnel[k];
+      if (Number.isSafeInteger(v) && v > 0) funnel[k] += v;
+    }
+    for (const lv of FALL_LEVELS) {
+      const v = saved.levels && saved.levels[lv];
+      if (v && Number.isSafeInteger(v.n) && Number.isSafeInteger(v.pc)) { levels[lv].n += v.n; levels[lv].pc += v.pc; }
+    }
+    for (const c of Array.isArray(saved.clusters) ? saved.clusters : []) {
+      if (!c || typeof c.ck !== "string" || clusters.size >= limits.clustersMax) continue;
+      const held = clusters.get(c.ck);
+      const ks = new Set(Array.isArray(c.ks) ? c.ks.filter((k) => Number.isFinite(k)) : []);
+      if (!held) {
+        clusters.set(c.ck, { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, sw: c.sw, strong: c.strong, flag: c.flag });
+        continue;
+      }
+      held.n += c.n; held.ct += c.ct; held.pc += c.pc; held.sw += c.sw; held.strong += c.strong; held.flag += c.flag;
+      for (const k of ks) held.ks.add(k);
+      if (c.first < held.first) held.first = c.first;
+      if (c.last > held.last) held.last = c.last;
+      if (c.top > held.top) held.top = c.top;
+    }
+    for (const id of Array.isArray(saved.seen) ? saved.seen : []) if (typeof id === "string") remember(id);
+    if (Number.isFinite(saved.lastAt) && (lastAt === null || saved.lastAt > lastAt)) lastAt = saved.lastAt;
+    return true;
+  }
+
+  function meta() {
+    return {
+      v: FALL_VERSION,
+      rule: rule.name,
+      session,
+      since: since === null ? null : new Date(since).toISOString(),
+      lastAt,
+      funnel: { ...funnel },
+      levels: { watch: { ...levels.watch }, flag: { ...levels.flag }, strong: { ...levels.strong } },
+      clusters: clusterRows(),
+      ctx: { names: ctx && ctx.names instanceof Map ? ctx.names.size : 0, session: ctx ? ctx.session : null },
+    };
+  }
+
+  return {
+    open,
+    add,
+    headline,
+    meta,
+    dump,
+    restore,
+    clusterRows,
+    setContext: (next) => { ctx = next && next.names instanceof Map ? next : null; },
+    context: () => ctx,
+    session: () => session,
+    funnel: () => ({ ...funnel }),
+    read: () => FALL_FUNNEL.reduce((n, k) => n + funnel[k], 0),
+    size: () => clusters.size,
+  };
+}
+
+export const flagged = (row, rule = FALL_RULE) => row && Number.isFinite(row.s) && row.s >= rule.flagAt;

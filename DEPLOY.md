@@ -3789,6 +3789,60 @@ is not needed on bytes' account. If the bytes still matter, the lever is on the
 server: fewer px names, or a slower px cadence for the names no module on the
 page shows.
 
+#### The Waterfall: the one firehose (release 2.35.0)
+
+The Waterfall page reads the feed's all-names prints channel, `option_trades`: every
+option print of every name. Its rate on this key has never been measured: the probe's
+firehose part was never run in a session (10.5j). The one measured name, `option_trades:SPY`,
+carried 2,360 messages and 2.2 MB in 30 s of the regular session on 2026-10-05, about 80
+messages and 73 KB a second; the whole channel is several times that, on the order of a few
+hundred to a thousand messages a second, and the first session will say. It is the one
+channel of that kind the rail joins; every other channel stays per name, and the
+`stock_screener` firehose (about 10 MB a second) is still never joined. The object scores each print by the rule `fall-v1` (`shared/flows-fall.js`: fourteen
+gates in order, then five components and a weighted score) and keeps the session's book: the
+funnel of where every print went, the count and premium of each level, the clusters by name,
+right and expiry, and the headlines by name. Members are sent only the prints that score 55 or
+more.
+
+When it runs: only in the regular session. With `FLOWS_FALL_WATCH = "always"` (shipped) the
+Tier 1 cron posts a seven-minute keep-alive to the object every five minutes, so the book
+covers the whole session whether or not anyone reads it; with `readers` it runs only while a
+member has the page open. The prints ride their own outbound connection
+(`createSplitSocket`), opened when the Waterfall is wanted and parked the moment it is not,
+so a stalled or slow firehose cannot delay the members' price, flow and gamma channels.
+
+What it costs, as the plan was priced on 2026-12-07: the object is held awake by the
+outbound socket for the six and a half hours of the session, about 61,000 GB-s a month at
+128 MB, inside the 400,000 GB-s Workers Paid includes; the feed sends the messages to the
+object and the object sends one frame every five seconds to each reader. If Cloudflare bills
+the messages the object receives as requests at 20 to 1, the month is about $1.1. The CPU is
+a JSON parse and a gate walk per print, tens of microseconds. None of this is measured on the
+production edge yet.
+
+Where it is kept: the object's own storage, `fall:<session>` every minute and an index of the
+last five sessions. A restart in the session restores the book before it saves again, so no
+flag and no funnel count is lost; a member who opens the page after the close is sent the
+stored flags. Nothing is written to D1. The rule reads the universe row's market values and
+report dates once every 30 minutes (`RT_FALL_SQL`).
+
+How to see it working: the owner's `/api/rt/status` carries `upstream.socket.firehose` (the
+second connection: connected, joined, messages, bytes, frames, reconnects, shed) and
+`upstream.socket.fall` (the book's read count and funnel). The page's strip shows the prints
+read, passed, flagged and strong, and the median lag of the object's send behind each
+print's own time.
+
+How to turn it off: `FLOWS_FALL = "off"` closes the page and stops the keep-alive;
+`FLOWS_FALL_WATCH = "readers"` keeps the page and joins the channel only while someone reads
+it. Both are read at once on the next request or tick. A deploy overwrites the dashboard's
+variables, so change `wrangler.toml`.
+
+Not proven yet: that the feed acknowledges `option_trades` without a ticker on this key, the
+message rate on a real session, that the object keeps up with it, and how often the rule
+flags. The first session's status block (`firehose.messages` against the session's seconds,
+`firehose.shed`, and the funnel's `read`) and the page's funnel are the evidence. If the
+object falls behind, `FLOWS_FALL_WATCH = "readers"` limits the channel to the hours someone
+reads it and `FLOWS_FALL = "off"` stops it.
+
 ### 10.5o The live ledger: the switch, what it reads, what the strip says, how to turn it off
 
 `FLOWS_LEDGER_LIVE` (`wrangler.toml` [vars], shipped `owner`) is `on`, `owner` or anything else, and anything else is off. It does not open the page: `FLOWS_LEDGER` does. With the switch off for a member, `/flows/ledger/` is byte for byte the page it was, declares no deferred script, opens no socket and asks for no book, and `GET /api/flows/ledger?part=book` is a 404 `ledger_live_off`. A page that is open when the switch goes off finds out at its next book read (a return from a hidden tab, a heartbeat that saw a change) and stands down to the server's ledger.

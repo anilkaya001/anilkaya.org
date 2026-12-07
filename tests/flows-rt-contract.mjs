@@ -43,10 +43,10 @@ const cpuMs = () => { const u = process.threadCpuUsage(); return (u.user + u.sys
 const rtFlat = (o) => JSON.stringify(Object.keys(o).sort());
 
 {
-  deep(RT.RT_TOPIC_KEYS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs"], "five polled data topics, the halts channel, the prints channel, a name's net flow and its gamma by strike");
+  deep(RT.RT_TOPIC_KEYS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf"], "five polled data topics, the halts channel, the prints channel, a name's net flow, its gamma by strike and the waterfall");
   deep(RT.RT_DEFAULT_TOPICS, ["px", "fl", "gx", "mk", "nw"], "the five polled topics are what a caller that names none is given: the halts channel is asked for by name only");
-  deep(RT.RT_SOCKET_ONLY, ["ht", "tr", "nf", "gs"], "the halts, prints, net flow and strike gamma channels are the four topics the socket alone carries");
-  deep(RT.RT_KINDS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "ctl"], "nine data topics and the control channel");
+  deep(RT.RT_SOCKET_ONLY, ["ht", "tr", "nf", "gs", "wf"], "the halts, prints, net flow, strike gamma and waterfall channels are the five topics the socket alone carries");
+  deep(RT.RT_KINDS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs", "wf", "ctl"], "ten data topics and the control channel");
   deep(RT.RT_CTL, ["hello", "hb", "resync", "degraded", "closed", "bye"], "six control frames");
   deep(RT.RT_ENVELOPE_KEYS, ["v", "k", "ep", "sq", "at", "snap", "fresh", "meta", "rows"], "the envelope keys, in order");
   for (const [name, v] of Object.entries({ RT_TOPICS: RT.RT_TOPICS, RT_LIMITS: RT.RT_LIMITS, RT_CLOSE: RT.RT_CLOSE, RT_ROW_FIELDS: RT.RT_ROW_FIELDS })) {
@@ -1029,7 +1029,7 @@ const seqOk = (ws) => {
   deep(TOPICS.map((k) => [st.topics[k].window.klass, st.topics[k].window.liveMs, st.topics[k].window.staleMs]),
     TOPICS.map((k) => [RT.RT_TOPICS[k].klass, (FRESH_CLASSES[RT.RT_TOPICS[k].klass].liveS + RT.RT_TOPICS[k].barS) * 1000, (FRESH_CLASSES[RT.RT_TOPICS[k].klass].staleS + RT.RT_TOPICS[k].barS) * 1000]),
     "status: each topic carries its own live and stale windows, the class's line plus the vendor's bar (prices and alerts 15 s and 60 s, gamma 90 s and 180 s, market tide 330 s and 420 s, news 75 s and 300 s)");
-  deep(RT.RT_TOPIC_KEYS.map((k) => st.topics[k].demanded), [true, false, false, false, false, false, false, false, false], "status: and says which are demanded");
+  deep(RT.RT_TOPIC_KEYS.map((k) => st.topics[k].demanded), [true, false, false, false, false, false, false, false, false, false], "status: and says which are demanded");
   deep(Array.from(r.hub.plan.topics), ["px"], "demand: the plan's topics are the union of what sockets ask");
   r.hub.lastBroadcastAt = 0;
   r.hub.beat(r.state.t, false);
@@ -1742,7 +1742,7 @@ const seqOk = (ws) => {
   hub.admit(ws, { u: "anilkaya", exp: Date.now() + 3600e3, f: "NVDA" });
   await hub.tick();
   eq(pushed.started, 1, "seam: a push upstream is started once with the plan");
-  deep(Object.keys(pushed.plan).sort(), ["base", "flows", "focus", "gex", "names", "phase", "prices", "ready", "session", "stage", "strikes", "topics", "trades"], "seam: the plan is the contract's");
+  deep(Object.keys(pushed.plan).sort(), ["base", "fallContext", "flows", "focus", "gex", "names", "phase", "prices", "ready", "session", "stage", "strikes", "topics", "trades"], "seam: the plan is the contract's");
   ok(pushed.plan.ready() && pushed.plan.session() === DAY && pushed.plan.names().length >= 25, "seam: the plan answers without any REST state");
   deep([Array.from(pushed.plan.topics), pushed.plan.gex().names], [TOPICS.slice(), ["NVDA"]], "seam: the plan's topics are the demanded ones and gx names only the focus ticker");
   const names = pushed.plan.names();
@@ -2324,7 +2324,7 @@ const seqOk = (ws) => {
     }
     const toml = read("wrangler.toml");
     const socketTopics = Object.entries(RT.RT_UPSTREAM).filter(([, v]) => v.channels.length > 0).map(([k]) => k);
-    ok(socketTopics.length === RT.RT_TOPIC_KEYS.length && RT.RT_TOPIC_KEYS.length === 9, "redaction: every topic, the halts, prints, net flow and strike gamma channels included, names feed socket channels, so the credential rules apply to the object that will open them");
+    ok(socketTopics.length === RT.RT_TOPIC_KEYS.length && RT.RT_TOPIC_KEYS.length === 10, "redaction: every topic, the halts, prints, net flow, strike gamma and waterfall channels included, names feed socket channels, so the credential rules apply to the object that will open them");
     ok(/\[observability\.traces\]\nenabled = false\n/.test(toml), "redaction: and traces are switched off in wrangler.toml, where a span would record the socket URL's query");
   }
 }
@@ -2575,8 +2575,11 @@ const SKEY = "sock-key-9f8e7d6c5b4a3921";
   deep(SOCK.wantChannels({ topics: new Set(["px"]), focus: ["NVDA", "bad ticker", "x"], gex: ["NVDA"] }).map((w) => w.channel), ["price:NVDA"], "socket: only the topics demanded, only valid tickers");
   deep(SOCK.wantChannels({ topics: new Set(), focus: names, gex: names }), [], "socket: nothing demanded, nothing joined");
   for (const k of ["px", "gx", "fl", "nw"]) ok(RT.RT_UPSTREAM[k].channels.includes(SOCK.SOCKET_CHANNELS[k].template), `socket: ${k} joins a channel the topic table already lists (${SOCK.SOCKET_CHANNELS[k].template})`);
-  for (const k of ["ht", "tr", "nf", "gs"]) ok(RT.RT_UPSTREAM[k].channels.includes(SOCK.SOCKET_CHANNELS[k].template), `socket: ${k} joins a channel the topic table already lists (${SOCK.SOCKET_CHANNELS[k].template})`);
-  deep(SOCK.SOCKET_TOPICS, ["px", "fl", "gx", "nw", "ht", "tr", "nf", "gs"], "socket: eight topics ride the socket; mk stays on REST and the halts, prints, net flow and strike gamma channels ride nothing else");
+  for (const k of ["ht", "tr", "nf", "gs", "wf"]) ok(RT.RT_UPSTREAM[k].channels.includes(SOCK.SOCKET_CHANNELS[k].template), `socket: ${k} joins a channel the topic table already lists (${SOCK.SOCKET_CHANNELS[k].template})`);
+  deep(SOCK.SOCKET_TOPICS, ["px", "fl", "gx", "nw", "ht", "tr", "nf", "gs", "wf"], "socket: nine topics ride the socket; mk stays on REST and the halts, prints, net flow, strike gamma and waterfall channels ride nothing else");
+  deep(SOCK.wantChannels({ topics: new Set(["wf"]), focus: names, gex: names }).map((w) => w.channel), ["option_trades"], "socket: the waterfall joins the all-names prints channel, once, and nothing else");
+  deep(SOCK.channelTopic("option_trades"), { k: "wf", name: null }, "socket: the all-names prints channel is the waterfall's");
+  deep(Object.keys(SOCK.SOCKET_CHANNELS).filter((k) => SOCK.SOCKET_CHANNELS[k].scope === "global").map((k) => SOCK.SOCKET_CHANNELS[k].channel()), ["flow-alerts", "news", "trading_halts", "option_trades"], "socket: the only global channels are flow alerts, news, halts and the waterfall's prints: no price, gex, screener, tide or net-flow firehose");
   deep(SOCK.channelTopic("price:NVDA"), { k: "px", name: "NVDA" }, "socket: a price channel is px");
   deep([SOCK.channelTopic("gex:BRK.B"), SOCK.channelTopic("flow-alerts"), SOCK.channelTopic("news"), SOCK.channelTopic("trading_halts")], [{ k: "gx", name: "BRK.B" }, { k: "fl", name: null }, { k: "nw", name: null }, { k: "ht", name: null }], "socket: gex, flow-alerts, news and trading_halts");
   deep(["price", "gex", "market_tide", "net_flow", "gex_strike", "gex_strike:SPY", "price:bad ticker", null, 4].map(SOCK.channelTopic), [null, null, null, null, null, null, null, null, null], "socket: every other channel is nobody's");
@@ -3077,7 +3080,7 @@ const rowsOfK = (ws, k) => wsFrames(ws, k).flatMap((f) => f.rows);
   ok(!/\.token\b/.test(read("shared/flows-rt-socket.js")), "scan: the pure half never reads a token field");
   const hub = moduleSource("shared/flows-rt-hub.js");
   expect(hub, /upstream: \{ kind: this\.upstream\.kind, asked: this\.cfg\.upstreamAsked, \.\.\.up \}/, { min: 1, max: 1, why: "the status names the upstream by kind and the ask, then its state, never a URL" });
-  expect(hub, /createCompositeUpstream\(\{ rest: restUp, socket, held,/, { min: 1, max: 1, why: "createHub builds the composite only for the socket upstream" });
+  expect(hub, /createCompositeUpstream\(\{ rest: restUp, socket: createSplitSocket\(main, fall\), held,/, { min: 1, max: 1, why: "createHub builds the composite only for the socket upstream, the all-names prints on a connection of their own" });
 }
 
 console.log(`✓ flows-rt: ${checks} assertions — the real-time rail's pure half: a frozen envelope and topic table whose rows equal the stored live-key shapers' rows value for value, per-topic sequences with a gap detector (and the false gaps a shared counter breeds), latest-wins and append-dedupe merges bounded by construction, three freshness classes with a lag guard, a 240-call budget, a REST adapter proven against a stub feed (deadline, 429 pause with Retry-After and jitter, backoff, no overlap, no key), and a hub driven on a fake clock through demand, closed sessions, degrade and recovery, hibernation and the kill switches, and the feed socket upstream behind FLOWS_RT_UPSTREAM: the URL and channels it joins (per-ticker only, never a firehose), socket payloads shaped into the REST rows, REST covering a silent or refused channel and resuming on silence, dedupe across the two sources, backoff and reconnection, the close on the first tick with no demand and outside the window, the socket under either audience and no joinable firehose over 400 fuzzed plans, a burst shed rather than queued, a message handler inside 0.05 ms, and the token redacted on every path`);
