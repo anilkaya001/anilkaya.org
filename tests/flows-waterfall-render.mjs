@@ -2,17 +2,22 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
-import { launch } from "./lib/browser.mjs";
+import { chromium } from "playwright";
 import * as W from "./lib/waterfall-world.mjs";
 import { audit } from "./lib/design2-audit.mjs";
 import { FALL_RULE, FALL_FUNNEL, flagged } from "../shared/flows-fall.js";
-import * as RT from "../shared/flows-rt.js";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const SRC = fs.readFileSync(path.join(W.ROOT, "assets/js/flows-waterfall.js"), "utf8");
 const SERVED = "/assets/js/flows-waterfall.js";
+const PART = (() => {
+  const a = process.argv.find((x) => x.startsWith("--part="));
+  const m = a ? /^--part=(\d+)\/(\d+)$/.exec(a) : null;
+  return m ? { i: Number(m[1]), n: Number(m[2]) } : { i: 1, n: 1 };
+})();
+assert.ok(PART.n >= 1 && PART.i >= 1 && PART.i <= PART.n, "a part is i/n with 1 <= i <= n");
 
 {
   const box = {};
@@ -213,11 +218,12 @@ const PLANTS = [
   { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
 ];
 
-const browser = await launch();
+const mine = PLANTS.filter((_, k) => k % PART.n === PART.i - 1);
+const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
   eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, funnel, filters, detail, text, arrival, lag, freeze, keys, closed and off");
 
-  for (const [width, height] of [[1440, 820], [1024, 768], [390, 844], [320, 640]]) {
+  for (const [width, height] of PART.i === 1 ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
     const w = world();
     const o = await W.openWaterfall(browser, { viewport: { width, height }, rows: w.rows, meta: w.meta });
     await o.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 });
@@ -235,7 +241,7 @@ try {
     await o.ctx.close();
   }
 
-  {
+  if (PART.i === 1) {
     const w = world();
     const o = await W.openWaterfall(browser, { rows: w.rows, meta: w.meta, reduced: true });
     await o.page.waitForTimeout(600);
@@ -249,7 +255,7 @@ try {
     await o.ctx.close();
   }
 
-  for (const p of PLANTS) {
+  for (const p of mine) {
     let body = SRC;
     for (const [a, b] of p.t) {
       assert.equal(body.split(a).length, 2, `planted ${p.id}: its anchor is in the page script exactly once`);
@@ -262,5 +268,4 @@ try {
   await browser.close();
 }
 
-void RT;
-console.log(`✓ flows-waterfall-render: ${checks} checks — the Waterfall page in Chromium against a synthetic session scored by the real rule and played over a scripted rail: the page's lines, weights and gates equal to the rule's, newest first, rows fitted to the panel with none cut, every score bar's segments equal to its components rescaled over those present, levels, premiums and sides, the strip and the funnel conserved, the level, side and ticker filters, the detail's weights with a missing component left out, a hostile headline printed as text, an arriving print on top and marked, the lag behind the print, Freeze holding the list and counting arrivals, arrow keys, the closed and rail-off states, one screen with nothing cut at four sizes and every phone panel, reduced motion, and ${PLANTS.length} planted wrong builds that each fail`);
+console.log(`✓ flows-waterfall-render${PART.n > 1 ? " part " + PART.i + "/" + PART.n : ""}: ${checks} checks — the Waterfall page in Chromium against a synthetic session scored by the real rule and played over a scripted rail: the page's lines, weights and gates equal to the rule's, newest first, rows fitted to the panel with none cut, every score bar's segments equal to its components rescaled over those present, levels, premiums and sides, the strip and the funnel conserved, the level, side and ticker filters, the detail's weights with a missing component left out, a hostile headline printed as text, an arriving print on top and marked, the lag behind the print, Freeze holding the list and counting arrivals, arrow keys, the closed and rail-off states, one screen with nothing cut at four sizes and every phone panel, reduced motion, and ${mine.length} of the ${PLANTS.length} planted wrong builds that each fail`);

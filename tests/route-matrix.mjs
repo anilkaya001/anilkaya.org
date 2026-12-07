@@ -63,8 +63,8 @@ const FRESH_PRESENT = ["Read-At", "Live-Until", "Stale-At", "Phase-Ends", "Last-
 const FLOWS_API = ["board", "market", "events", "scoretrack", "calib", "dispersion", "relations", "meta", "flowalerts", "pulse", "news", "lk", "now", "tape", "political",
   "unusual", "movers", "sectors", "sector-premium", "universe", "regime", "ideas", "focus", "roster", "ai-usage", "summary", "dossier",
   "live", "brief", "ask", "record", "card", "card-x", "hist", "chain", "strategy", "ingest", "ready", "dispatch-check", "coverage", "ops", "ledger", "macro", "positioning", "eventrisk", "tide-daily"];
-const FLOWS_PAGES_SLASH = ["", "long", "short", "watch", "market", "network", "now", "history", "desk", "strategy", "ask", "ticker", "unusual", "moves", "rotation", "2", "flowlab", "ledger", "macro", "events", "track", "political", "positioning", "status", "about", "glossary", "atlas", "research"];
-const FLOWS_PAGES_BARE = ["long", "short", "desk", "watch", "history", "market", "network", "now", "ticker", "unusual", "moves", "rotation", "2", "flowlab", "ledger", "macro", "events", "track", "political", "positioning", "status", "strategy", "ask", "about", "glossary", "atlas", "research"];
+const FLOWS_PAGES_SLASH = ["", "long", "short", "watch", "market", "network", "now", "history", "desk", "strategy", "ask", "ticker", "unusual", "moves", "rotation", "waterfall", "2", "flowlab", "ledger", "macro", "events", "track", "political", "positioning", "status", "about", "glossary", "atlas", "research"];
+const FLOWS_PAGES_BARE = ["long", "short", "desk", "watch", "history", "market", "network", "now", "ticker", "unusual", "moves", "rotation", "waterfall", "2", "flowlab", "ledger", "macro", "events", "track", "political", "positioning", "status", "strategy", "ask", "about", "glossary", "atlas", "research"];
 const RETIRED_API = ["health", "wires", "hits", "run", "zz"];
 const RETIRED_PAGES = ["fire", "inbox", "digest", "wires"];
 

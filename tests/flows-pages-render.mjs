@@ -131,6 +131,7 @@ const SPECS = [
   { id: "events", fn: "eventsPage", url: "/flows/events/" },
   { id: "moves", fn: "movesPage", url: "/flows/moves/" },
   { id: "rotation", fn: "rotationPage", url: "/flows/rotation/" },
+  { id: "waterfall", fn: "waterfallPage", url: "/flows/waterfall/" },
   { id: "flows2", fn: "flows2Page", url: "/flows/2/" },
   { id: "atlas", fn: "atlasPage", url: "/flows/atlas/" },
   { id: "political", fn: "politicalPage", url: "/flows/political/" },
