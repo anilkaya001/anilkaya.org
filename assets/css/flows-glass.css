@@ -21,10 +21,10 @@
   --glass-lens: var(--gl-frost-knob);
 }
 :root:where([data-refract="1"]) .flows-body[data-design="2"] {
-  --gl-back-knob-6: var(--gl-frost-knob) url("/assets/img/flows-glass.svg?v=494#knob-6");
-  --gl-back-knob-8: var(--gl-frost-knob) url("/assets/img/flows-glass.svg?v=494#knob-8");
-  --gl-back-float-22: var(--gl-frost-float) url("/assets/img/flows-glass.svg?v=494#float-22");
-  --gl-back-chrome-top: var(--gl-frost-chrome) url("/assets/img/flows-glass.svg?v=494#chrome-top");
+  --gl-back-knob-6: var(--gl-frost-knob) url("/assets/img/flows-glass.svg?v=495#knob-6");
+  --gl-back-knob-8: var(--gl-frost-knob) url("/assets/img/flows-glass.svg?v=495#knob-8");
+  --gl-back-float-22: var(--gl-frost-float) url("/assets/img/flows-glass.svg?v=495#float-22");
+  --gl-back-chrome-top: var(--gl-frost-chrome) url("/assets/img/flows-glass.svg?v=495#chrome-top");
 }
 :root:has(> .flows-body[data-design="2"]) { --aur-1: rgba(120, 168, 255, 0.15); --aur-2: rgba(150, 214, 255, 0.07); --aur-3: rgba(176, 208, 255, 0.08); }
 :root[data-glass="gl"] .flows-body[data-design="2"] [data-gl] { border-image-width: 0 !important; }

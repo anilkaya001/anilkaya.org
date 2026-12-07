@@ -244,6 +244,17 @@ async function battery(browser, served = {}) {
   v = await read(off.page);
   want(/not open to this account/.test(v.empty), "off");
   await off.ctx.close();
+
+  const linked = await W.openWaterfall(browser, { rows: w.rows, meta: w.meta, served, hash: "#ck=" + encodeURIComponent(known.ck) });
+  await linked.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 }).catch(() => {});
+  await linked.page.waitForTimeout(300);
+  const lk = await linked.page.evaluate(() => {
+    const sel = document.querySelector("#wfList .wf-r.is-sel");
+    return { find: document.getElementById("wfFind").value, sel: sel ? sel.dataset.id : null, names: [...document.querySelectorAll("#wfList .wf-r .wf-t")].map((n) => n.textContent), sides: [...document.querySelectorAll("#wfList .wf-r .wf-side")].map((n) => n.textContent) };
+  });
+  const members = new Set(w.rows.filter((r) => r.ck === known.ck && r.s >= FALL_RULE.flagAt).map((r) => r.id));
+  want(lk.find === known.t && lk.names.length > 0 && lk.names.every((t) => t === known.t) && lk.sides.every((x) => x.includes("Call")) && members.has(lk.sel), "link");
+  await linked.ctx.close();
   return bad;
 }
 
@@ -268,13 +279,14 @@ const PLANTS = [
   { id: "note-as-markup", why: "text", t: [["    b.append(h, el(\"span\", \"wf-nnt\", n.text));", "    const tt = el(\"span\", \"wf-nnt\"); tt.innerHTML = n.text; b.append(h, tt);"]] },
   { id: "new-note-silent", why: "announce", t: [["      if (S.primed) fresh.push(n);", "      if (false) fresh.push(n);"]] },
   { id: "rule-wording-called-model", why: "notes", t: [["const byText = (n) => (n.by === \"model\" ? \"Model wording\"", "const byText = (n) => (n.by !== \"never\" ? \"Model wording\""]] },
+  { id: "link-ignored", why: "link", t: [["  S.want = hashCluster();\n  window.addEventListener", "  window.addEventListener"]] },
   { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
 ];
 
 const mine = PLANTS.filter((_, k) => k % PART.n === PART.i - 1);
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
-  eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, arrival, announce, lag, freeze, keys, closed and off");
+  eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, arrival, announce, lag, freeze, keys, closed, off and link");
 
   for (const [width, height] of PART.i === 1 ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
     const w = world();

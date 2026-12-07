@@ -101,7 +101,7 @@ export function rail(page, s, o = {}) {
   return R;
 }
 
-export async function openWaterfall(browser, { viewport = { width: 1440, height: 820 }, design = true, rows = null, meta = null, state = "live", reduced = false, rail: railOff = false, served = {} } = {}) {
+export async function openWaterfall(browser, { viewport = { width: 1440, height: 820 }, design = true, rows = null, meta = null, state = "live", reduced = false, rail: railOff = false, served = {}, hash = "" } = {}) {
   const s = rows && meta ? { rows, meta } : session();
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: reduced ? "reduce" : "no-preference" });
   const page = await ctx.newPage();
@@ -139,7 +139,7 @@ export async function openWaterfall(browser, { viewport = { width: 1440, height:
     ws.onMessage(() => {});
     R.send(R.hello(s.rows, s.meta, state));
   });
-  await page.goto(ORIGIN + "/flows/waterfall/");
+  await page.goto(ORIGIN + "/flows/waterfall/" + hash);
   return { ctx, page, R, s };
 }
 

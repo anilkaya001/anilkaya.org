@@ -308,6 +308,8 @@
 .orc-row dd { margin: 0; font: var(--t-caption); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .orc-as { margin: var(--sp-3) 0 0; padding-left: 16px; color: var(--label-2); font: var(--t-caption); }
 .orc-fine { margin: 0; color: var(--label-3); font: var(--t-caption2); }
+.orc-note { margin: 0; color: var(--label-1); font: var(--t-caption); line-height: 1.45; overflow-wrap: anywhere; }
+.orc-note-by { display: block; color: var(--label-3); font: var(--t-caption2); }
 .orc-facts { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .orc-facts li { display: flex; justify-content: space-between; gap: var(--sp-3); color: var(--label-2); font: var(--t-caption); }
 .orc-facts b { color: var(--label-1); font-weight: 600; font-variant-numeric: tabular-nums; }

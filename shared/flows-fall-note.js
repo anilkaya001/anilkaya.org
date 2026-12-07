@@ -1,5 +1,5 @@
 import { FORECAST_ALT, MODAL_ALT, guardText } from "./flows-ask.js";
-import { FALL_COMPONENTS, FALL_RULE, realDay } from "./flows-fall.js";
+import { FALL_COMPONENTS, FALL_LIMITS, FALL_RULE, realDay } from "./flows-fall.js";
 import { compactDp, fixedHalfUp, formatScaled } from "./flows-display-round.js";
 
 export const FALL_NOTE = Object.freeze({
@@ -397,4 +397,30 @@ export function notesSent(notes, max = FALL_NOTE.sent) {
     .sort((a, b) => b.at - a.at || (a.ck < b.ck ? -1 : a.ck > b.ck ? 1 : 0))
     .slice(0, max)
     .map((n) => ({ ck: n.ck, t: n.t, r: n.r, e: n.e, at: n.at, by: n.by, text: n.text, model: n.model, s: n.s, pc: n.pc, n: n.n, k: n.k }));
+}
+
+export const FALL_ALERT = Object.freeze({ v: 1, rowMax: FALL_LIMITS.alertsSent });
+
+export function alertOf(cluster, note = null, session = null) {
+  const c = cluster;
+  if (!c || typeof c.ck !== "string" || typeof c.t !== "string" || (c.r !== "c" && c.r !== "p") || !realDay(c.e)) return null;
+  if (!finite(c.ss) || !finite(c.s) || !finite(c.pc) || !Number.isSafeInteger(c.n) || c.n < 1) return null;
+  const said = validNote(note) && note.ck === c.ck ? { by: note.by, text: note.text, at: note.at, k: note.k } : null;
+  return {
+    v: FALL_ALERT.v, id: c.ck, ts: c.ss, session: realDay(session) ? session : null,
+    t: c.t, r: c.r, e: c.e, s: c.s, top: finite(c.top) ? c.top : null, n: c.n, ct: finite(c.ct) ? c.ct : null, pc: c.pc,
+    ks: Number.isSafeInteger(c.ks) ? c.ks : null, sw: Number.isSafeInteger(c.sw) ? c.sw : null,
+    first: finite(c.first) ? c.first : null, last: finite(c.last) ? c.last : null, note: said,
+  };
+}
+
+export function alertsOf(meta, notes) {
+  if (!meta || typeof meta !== "object" || !realDay(meta.session) || !Array.isArray(meta.alerts)) return [];
+  const byCk = notes instanceof Map ? notes : new Map();
+  const out = [];
+  for (const c of meta.alerts.slice(0, FALL_ALERT.rowMax)) {
+    const row = alertOf(c, byCk.get(c && c.ck), meta.session);
+    if (row) out.push(row);
+  }
+  return out;
 }
