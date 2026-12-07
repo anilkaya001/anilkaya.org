@@ -652,6 +652,14 @@ export function createGexState() {
   return { rows: new Map() };
 }
 
+export function keepNames(state, names) {
+  if (!state || !(state.rows instanceof Map)) return 0;
+  const keep = new Set(names);
+  let gone = 0;
+  for (const key of [...state.rows.keys()]) if (!keep.has(key)) { state.rows.delete(key); gone++; }
+  return gone;
+}
+
 export function createMarketState() {
   return { rows: new Map() };
 }

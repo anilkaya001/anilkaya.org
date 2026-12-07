@@ -143,6 +143,19 @@ async function hubBattery(H) {
   want(!r.fake.joined().includes("net_flow:" + NAME), "and it is not joined again");
   want(st.netflow.names.length === 0, "and the hub lists no name");
   want(st.connected === true && r.fake.joined().includes("price:SYX202"), "while the other member's channels stay joined");
+
+  const names = ["SYX301", "SYX302", "SYX303", "SYX304", "SYX305"];
+  let got = 0;
+  for (const t of names) {
+    const ws = r.join(t);
+    await r.run(3);
+    r.fake.push("net_flow:" + t, nf({ ticker: t, time: r.state.t - 100 }));
+    await r.run(1);
+    if (Array.isArray(lastRow(ws, t))) got++;
+    ws.close();
+    await r.run(2);
+  }
+  want(got === names.length, `every name read in turn gets its net flow, the fourth and fifth too, because a name nobody reads gives up its row (${got} of ${names.length})`);
   return bad;
 }
 
@@ -163,6 +176,7 @@ const HUB_PLANTS = [
   { id: "net-flow-never-wanted", transforms: [["        if (st.topics.has(\"nf\")) nf.push(st.f);\n", ""]] },
   { id: "stale-net-flow-kept", transforms: [["if (!channel.startsWith(\"option_trades:\") && !channel.startsWith(\"net_flow:\")) continue;", "if (!channel.startsWith(\"option_trades:\")) continue;"]] },
   { id: "net-flow-another-name", transforms: [["      if (tickerOfPayload(payload) !== name) { counters.mismatch++; return; }\n      if (pending.nf.size", "      if (pending.nf.size"]] },
+  { id: "rows-of-departed-names-kept", transforms: [["    keepNames(this.topics.nf.state, this.nfNames);\n", ""]] },
 ];
 
 {

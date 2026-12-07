@@ -1,7 +1,7 @@
 import {
   RT_LIMITS, RT_CLOSE, RT_TOPICS, RT_TOPIC_KEYS, RT_DEFAULT_TOPICS, RT_SOCKET_ONLY, RT_UPSTREAM, RT_REST_SHAPE, RT_ROW_FIELDS,
   frame, ctlFrame, pendingStream, socketOnlyStream, streamEntry, worstEntry, entryHeaders, inSession, closedInfo, parseClientMessage,
-  createCounter, createBudget, createLagStats, createTopicState, mergeTopic, snapshotRows, setPxNames, flowQuery,
+  createCounter, createBudget, createLagStats, createTopicState, mergeTopic, snapshotRows, setPxNames, keepNames, flowQuery,
   rosterPlan, pickFocus, rtSwitches, rtCadenceMs, createRedactor, rtSecretsOf,
 } from "./flows-rt.js";
 import { phaseAt, FRESH_CLASSES } from "./flows-freshness.js";
@@ -1194,6 +1194,8 @@ export class RtHub {
     if (!this.trNames.length) want.delete("tr");
     this.nfNames = pickFocus(nf).slice(0, NETFLOW_LIMITS.namesMax);
     if (!this.nfNames.length) want.delete("nf");
+    keepNames(this.topics.tr.state, this.trNames);
+    keepNames(this.topics.nf.state, this.nfNames);
     if (!this.haltsOn()) want.delete("ht");
     this.setDemand(want, now);
     return n;
