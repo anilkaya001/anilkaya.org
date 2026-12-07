@@ -1121,6 +1121,27 @@ note travels in the frame's meta (`notes`) at once, is saved with the book, and 
 model's wording or the rule's on the page. `FLOWS_FALL_NOTE` is `model` (shipped), `off`, or
 anything else for the rule's note alone.
 
+A strong cluster also reaches the reader wherever they are on the site. The book dates each
+cluster by the print that carried it over the strong line (`ss`, kept through a save and a
+restore; a save without it dates a strong cluster at its last print) and lists the strong
+clusters, newest first, in its meta (`alerts`, at most `FALL_LIMITS.alertsSent`, 60). The hub
+derives an eleventh topic from them, `wn` (`RT_DERIVED`: it reads no channel of its own; asking
+for it makes the hub want `wf`, so the prints connection opens, and the members' connection never
+carries it): one row per cluster (`alertOf` in `shared/flows-fall-note.js`: the cluster's figures,
+the time it turned strong and the Neuron's latest note), merged latest-wins by cluster and capped
+at the 60 newest in the hub and the client, sent on every frame that changes one, after every note
+and after a restore, marked closed outside the regular session, reset with a resync when the
+session changes, and gated like `wf` (`gateFall` drops both for a reader the Waterfall is closed
+to). The Neuron's orb joins it on every page that holds the rail and whose sidebar carries the
+Waterfall, as a quiet subscription (`connect({ topics: ["wn"], primary: [], quiet: true })`,
+which registers no freshness entry, so the topic never moves a page's pill). A cluster already
+strong when the page opened is listed and not announced; a newly strong one is a signal (the
+pill, a phone toast, one spoken line, a card under Right now with its prints, strikes and score
+and the rule's measured words from `oracleWords.liveSay`, strength 1 to 3 at scores 70, 80 and
+90) whose link, `/flows/waterfall/#ck=<cluster>`, opens the cluster on the Waterfall page; the
+Neuron's note is added to the card, with whose wording it is, when it is written, and raises no
+second signal. A reader who hid the Neuron joins nothing.
+
 Credentials never leave the object in text. `createRedactor` (`shared/flows-rt.js`)
 removes the Worker's secrets the object can see (`RT_SECRET_ENV`, eight characters
 or more) in their raw, URL-encoded and base64 spellings, and any `token=`, `api_key=`

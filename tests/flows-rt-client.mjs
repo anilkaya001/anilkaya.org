@@ -402,7 +402,7 @@ try {
     const { ctx, page, R } = await mount(browser, { html: coreHtml() });
     eq(await rt(page, "typeof window.FlowsUI.rt"), "object", "FlowsUI.rt is attached to the allowlisted global, no new global");
     deep(await rt(page, "Object.keys(window.FlowsUI.rt).sort()"),
-      ["alerts", "connect", "feeds", "fresh", "gammaStrikes", "gex", "halts", "market", "measure", "netFlow", "news", "on", "prints", "quote", "status", "strips", "transport", "waterfall"],
+      ["alerts", "connect", "fallAlerts", "feeds", "fresh", "gammaStrikes", "gex", "halts", "market", "measure", "netFlow", "news", "on", "prints", "quote", "status", "strips", "transport", "waterfall"],
       "and offers connect, on and transport with the adapters the pages read");
     eq(await transport(page), "off", "before any page asks for a topic the rail is off and nothing is opened");
     eq(R.conns.length, 0, "no socket without a connect");
@@ -447,6 +447,37 @@ try {
     eq((await page.evaluate(() => window.__ch)).length, 1, "a row that differs only in its read lag (qa) is not a change and wakes nobody");
     eq(R.messages(c1).filter((m) => m.t === "rs").length, 0, "no resync was asked for on a clean run");
     deep(page.errors, [], "nothing threw");
+    await ctx.close();
+  }
+
+  if (want("strong")) {
+    const { ctx, page, R } = await mount(browser, { html: coreHtml() });
+    R.sq.wn = 0;
+    eq(await rt(page, "window.FlowsUI.rt.fallAlerts()"), null, "STRONG: before a page asks for the strong clusters the adapter has nothing to say");
+    await connect(page, { topics: ["wn"], primary: [], quiet: true });
+    const c = await R.nextConn();
+    eq(new URL(c.url).searchParams.get("k"), "wn", "a quiet join of the strong clusters names wn alone");
+    const A = R.now - 60000;
+    const a = { v: 1, id: "SYW101|c|2026-12-19", ts: A, session: DAY, t: "SYW101", r: "c", e: "2026-12-19", s: 78, n: 1, pc: 4000000, note: null };
+    R.send(c, RT.ctlFrame("hello", { ep: R.ep, at: R.now, meta: { transport: "ws", upstream: "socket", mode: "on", audience: "owner", topics: ["wn"], hbS: 5, cold: false, phase: "rth", session: DAY, f: null },
+      rows: [RT.frame("wn", { ep: R.ep, sq: 0, at: R.now, snap: true, fresh: R.fresh("wn"), meta: { session: DAY }, rows: [a] })] }));
+    await R.pump();
+    deep(await rt(page, "window.FlowsUI.rt.fallAlerts().rows.map((r) => [r.id, r.ts, r.n])"), [[a.id, A, 1]], "a snapshot's strong cluster is read back with the time it turned strong");
+    const b = { ...a, id: "SYW102|p|2026-11-20", t: "SYW102", r: "p", e: "2026-11-20", ts: A + 30000, s: 91 };
+    R.send(c, R.delta("wn", [{ ...a, n: 2, pc: 8000000, note: { by: "model", text: "A note.", at: A + 5000, k: 1 } }, b]));
+    await R.pump();
+    deep(await rt(page, "window.FlowsUI.rt.fallAlerts().rows.map((r) => [r.id, r.n, r.note && r.note.by])"), [[b.id, 1, null], [a.id, 2, "model"]],
+      "a delta replaces a cluster's row by its id and adds a new one, newest first by the time each turned strong");
+    const many = Array.from({ length: 70 }, (_, i) => ({ ...a, id: "SYW" + (200 + i) + "|c|2026-12-19", t: "SYW" + (200 + i), ts: A + 60000 + i * 1000 }));
+    R.send(c, R.delta("wn", many));
+    await R.pump();
+    const held = await rt(page, "window.FlowsUI.rt.fallAlerts().rows.map((r) => r.id)");
+    eq(held.length, 60, "the client holds the 60 newest strong clusters and no more");
+    eq(held[0], many[69].id, "the newest first");
+    ok(!held.includes(a.id) && !held.includes(b.id), "and the oldest leave");
+    eq(await rt(page, "window.FlowsUI.rt.measure().reg"), 0, "a quiet join registers no freshness entry, so the topic never moves the page's pill");
+    deep(await rt(page, "window.__html.filter((h) => /SYW/.test(h)).length"), 0, "no strong-cluster row reaches innerHTML");
+    eq(page.errors.length, 0, "no page error");
     await ctx.close();
   }
 

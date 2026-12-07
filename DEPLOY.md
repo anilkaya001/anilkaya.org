@@ -3789,6 +3789,27 @@ is not needed on bytes' account. If the bytes still matter, the lever is on the
 server: fewer px names, or a slower px cadence for the names no module on the
 page shows.
 
+#### Strong Waterfall clusters on every page (release 2.37.0)
+
+What it does: the Neuron's orb, on every Flows page that loads the rail client and has a top bar,
+joins the strong clusters the
+hub derives from the Waterfall's book (the `wn` topic) when the reader's sidebar carries the
+Waterfall, and turns each cluster that turns strong into a signal: the pill, a toast on a phone,
+one spoken line and a card that links to the cluster on the Waterfall page. The Neuron's note is
+added to the card when it is written.
+
+What it costs: no feed call. The topic reads nothing but the book the Waterfall already keeps, so
+the vendor reads, the object's storage and the AI budget are unchanged. A frame carries only the
+clusters that changed (a row is about 230 bytes, up to about 1 KB with the longest note) and a
+snapshot at most 60 rows.
+
+How to see it working: `/api/rt/status` lists `wn` under `topics` with `demanded` and `held`
+(the strong clusters the hub holds); the orb's sheet lists the session's strong clusters under
+Right now.
+
+How to turn it off: it follows `FLOWS_FALL`; with the Waterfall closed to a reader, the route
+drops `wn` as it drops `wf`, and a reader who hides the Neuron joins nothing.
+
 #### The Neuron's notes on the Waterfall (release 2.36.0)
 
 What it does: when a cluster of the Waterfall's passing prints reaches a cluster score of 70,
