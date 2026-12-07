@@ -3989,8 +3989,9 @@ const cronMinutes = (cron) => {
     return JSON.parse(out.trim().split("\n").pop());
   };
   const colds = Array.from({ length: 10 }, () => child(["cold"]));
-  ok(colds.every((c) => c.written && c.calls === 1 && c.read === 72),
-    "the budget child's cold funds ticks each wrote live:funds with all 72 funds read, from one feed call");
+  ok(colds.every((c) => c.written && c.calls === 2 && c.read === 72),
+    "the budget child's cold funds ticks each wrote live:funds with all 72 funds read, from one feed call for the funds and " +
+      "one for the market sweep's first page, which the stub answers empty, so the sweep stops there and no total is asked");
   const coldCpu = colds.reduce((a, c) => a + c.cold, 0) / colds.length;
   const warm = child([]);
   ok(warm.rows === 72 && warm.fields >= 202 && warm.bytes / warm.rows > 6000,
@@ -4005,6 +4006,15 @@ const cronMinutes = (cron) => {
   ok(warm.payloadBytes <= L.LIVE_KEYS["live:funds"].maxBytes, `writing ${warm.payloadBytes} bytes of live:funds`);
   console.log(`  funds CPU: cold ${coldCpu.toFixed(2)} ms (${colds[0].clock}, mean of 10), warm ${warm.median.toFixed(2)} ms median, ` +
     `${warm.worst.toFixed(2)} ms worst window, ${warm.bytes} bytes read, ${warm.payloadBytes} written`);
+  const swept = Array.from({ length: 3 }, () => child(["cold", "10"]));
+  const sweepCpu = swept.reduce((a, c) => a + c.cold, 0) / swept.length;
+  ok(swept.every((c) => c.written && c.calls === 12 && c.sweepBytes > 30e6 && c.payloadBytes <= L.LIVE_KEYS["live:funds"].maxBytes),
+    "A FULL MARKET SWEEP of ten production-size screener pages (4,620 rows, over 30 MB of JSON) is twelve feed calls in one tick " +
+      "(the funds, ten pages, the market total) and still writes live:funds inside its cap");
+  ok(sweepCpu < 1500,
+    `and costs ${sweepCpu.toFixed(0)} ms of ${swept[0].clock} time on a cold isolate, the mean of three processes, under 1,500 ms: ` +
+      "the parse of the pages is nearly all of it, against the Paid plan's 30 s of CPU an invocation, every five minutes in the session");
+  console.log(`  funds sweep CPU: cold ${sweepCpu.toFixed(0)} ms for ${swept[0].sweepBytes} bytes of sweep pages`);
 }
 
 {

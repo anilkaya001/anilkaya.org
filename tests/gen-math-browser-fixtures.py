@@ -107,10 +107,11 @@ def alerts(rng):
     floor = {}
     for k, x in tiles.items():
         net = x["up"] - x["down"]
-        ratio = net / x["prem"]
+        sided = x["up"] + x["down"]
+        ratio = net / sided if sided > 0 else None
         floor[k] = dict(n=x["n"], prem=x["prem"], up=fl(x["up"]), down=fl(x["down"]), nx=fl(x["prem"] - x["up"] - x["down"]), vol=x["vol"], volN=x["volN"],
-                        net=fl(net), share=fl(F(x["prem"], total)), ratio=fl(ratio),
-                        cat=None if abs(abs(ratio) - F(1, 10)) < F(1, 10 ** 9) else ("mixed" if abs(ratio) < F(1, 10) else ("up" if ratio > 0 else "down")))
+                        net=fl(net), share=fl(F(x["prem"], total)), ratio=None if ratio is None else fl(ratio),
+                        cat=None if ratio is None else ("up" if ratio > 0 else ("down" if ratio < 0 else "level")))
 
     def lane(t):
         if t in ("SPY", "QQQ"):

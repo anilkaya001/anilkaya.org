@@ -21,13 +21,20 @@ The earlier audits stand: `docs/math-audit.md` (formulas against independent ora
 | C1 | Ticker, Move lab | The typical day's facts said report sessions are left out. They are kept in, by the decision recorded in `docs/math-audit.md`: the reports ledger holds one report a name, so an exclusion would be partial. | The facts say report sessions are kept in, as in the counts beside them; the handbook row is corrected. |
 | L1 | Home, Market, Flows 2, the ticker's Volatility block, the dossier | The realised volatility was labelled 20 days. The feed's document gives its realised volatility as 30 calendar days, 21 trading days, and the stored values match a 21-return close-to-close volatility in 23 of 25 names checked against their own closes (the other two within rounding of it). | Labelled RV 21d, and "Realised volatility, 21 sessions" in the dossier. |
 
+## Fixed in release 2.27.0
+
+| # | Where | What was wrong | Fix |
+|---|---|---|---|
+| F1 | Market, the Floor | The class Other funds held the index option roots, which are not funds, and they were most of its premium. | Each root is its own pillar in an Index options group, beside the index funds; a weekly root is counted under its parent. |
+| F3 | Market, the Floor, whole session | The view drew the fund table alone and gave its shares of that table: on 2026-12-04, $13.2B of the feed's own market total of $43.8B, with the $20.4B of the universe's stocks and the $10.1B beyond them nowhere on it. | A market sweep reads the feed's screener by premium and adds every stock sector and the ETFs and index roots outside the tables; a last pillar holds the market total less every class read, so the shares add to the whole market. |
+| F4 | Market, the Floor | A class whose net was within 10% of its premium was drawn slate and called Mixed, whatever its sided premium said, and the share was of all premium, sided or not. | The lean is the net over the premium that carries a side, with no band; slate means only that no premium carried a side, and the unsided part is printed as the sided share and the lean's range. |
+
 ## Found and not yet fixed
 
 | # | Where | What is wrong | Planned fix |
 |---|---|---|---|
 | C3 | Home, tide | After the close Home takes the live tide series when it is the session's, even when the nightly series of the same session reaches a later minute. | Of two series of one session, take the one whose last point is later. |
 | R1 | Ticker, the reading | The reading's last price comes from the live strip's last read, which can be older than the page's own last print (the nightly's later read). One page then shows two different last prices, and the reading's carries no time. | The dossier's price packet takes the newer of the two, or the reading states its time. |
-| F1 | Market, the Floor | The class Other funds holds the index option roots, which are not funds, and they are most of its premium: the class's share of fund premium is mostly index options. | A class of its own, Index options, or left out of the fund comparison. |
 | M1 | Macro, Overview rates | Each rate's change is against the value about 21 sessions earlier, and the Overview's rows print it with no interval, beside one-day moves. The 10-year tile says so only on hover. | Name the interval on the rows. |
 | M2 | Macro, Overview commodities | Copper and the other monthly series are monthly averages compared with the month before, printed in the Overview beside daily changes with only a date. The grid view says so; the Overview does not. | The same note in the Overview, or the monthly series left out of it. |
 | L2 | Home and Market, put to call | The ratios are over different populations (the pulse's totals, the session's premium, contracts), and the labels do not say which. | Name the population on each. |

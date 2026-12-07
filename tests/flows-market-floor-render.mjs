@@ -7,6 +7,8 @@ import { launch } from "./lib/browser.mjs";
 import { openMarket, alertsFixture, universeFixture, SESSION } from "./lib/market-fixtures.mjs";
 import * as L from "../shared/flows-floor-funds.js";
 import { nightlyFunds, liveFunds, marketFallback } from "./lib/funds-fixtures.mjs";
+import { FUNDS_FAKE_EMPTY_ROOT } from "../scripts/flows-legs/funds-fake.mjs";
+import { sweepAggregate } from "../shared/flows-sweep.js";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -18,13 +20,93 @@ const SHOTS = process.env.FLOOR_SHOTS || null;
 
 const FUNDS = ["SPY", "QQQ", "IWM", "DIA"];
 const ETFS = new Map([["XLK", "Tech"], ["XLC", "Comms"], ["XLY", "Cyclicals"], ["XLF", "Financials"], ["XLV", "Health care"], ["XLI", "Industrials"], ["XLP", "Staples"], ["XLE", "Energy"], ["XLB", "Materials"], ["XLU", "Utilities"], ["XLRE", "Real estate"]]);
-const OTHERS = new Map([["TLT", "Bonds"], ["HYG", "Bonds"], ["GLD", "Commodities"], ["SLV", "Commodities"], ["VXX", "Volatility"], ["IBIT", "Crypto"], ["EEM", "International"], ["SPX", "Index options"], ["NDX", "Index options"]]);
+const OTHERS = new Map([["TLT", "Bonds"], ["HYG", "Bonds"], ["GLD", "Commodities"], ["SLV", "Commodities"], ["VXX", "Volatility"], ["IBIT", "Crypto"], ["EEM", "International"]]);
+const INDEX_LIST = L.FLOOR_FUNDS.other["Index options"];
+const ROOT_OF = new Map(INDEX_LIST.map((t) => [t, L.ROOT_ALIAS[t] || t]));
+const INDEX_ROOTS = INDEX_LIST.filter((t) => !L.ROOT_ALIAS[t]);
 const SHORT = { "Technology": "Tech", "Consumer Cyclical": "Cyclicals", "Communication Services": "Comms", "Financial Services": "Financials", "Consumer Defensive": "Defensives", "Basic Materials": "Materials", "Real Estate": "Real estate", "Healthcare": "Health care" };
-const GROUPS = ["funds", "etf", "other", "stocks"];
-const GROUP_LABEL = { funds: "Index funds", etf: "Sector ETFs", other: "Other funds", stocks: "Stocks by sector" };
+const GROUPS = ["funds", "index", "other", "stocks", "etf", "rest"];
+const GROUP_LABEL = { funds: "Index funds", index: "Index options", etf: "Sector ETFs", other: "Other funds", stocks: "Stocks by sector", rest: "Not read" };
 const FLOOR_FILL = 0.8;
 const RESIDUAL_LABELS = new Set(["No sector", "Sector unread"]);
 const residualRank = (t) => (RESIDUAL_LABELS.has(t.label) ? 1 : 0);
+const PILLAR_W = 0.58, H_FLOOR = 0.06, HMAX = 2.1, HMAX_PHONE = 1.5, DENSE_H = 0.38, DENSE_LINES = 5, SEG_GAP = 0.6, PHONE_COLS = 6, OFFSETS = [0, 0.5, -0.5];
+const leanRef = (net, prem, sided) => (sided > 0 ? { cat: net > 0 ? "up" : net < 0 ? "down" : "level", ratio: net / sided, cover: prem > 0 ? Math.min(1, sided / prem) : null } : null);
+function linesOf(X, phone) {
+  const of = (g) => X.tiles.filter((t) => t.group === g);
+  const units = [];
+  for (const g of X.groups) {
+    const ts = of(g);
+    if (!phone && g === "index" && of("funds").length) continue;
+    if (!phone && g === "funds" && of("index").length) { units.push([{ tiles: ts.concat(of("index")), seg: ts.length, groups: ["funds", "index"], first: true }]); continue; }
+    const cap = phone ? PHONE_COLS : Infinity, u = [];
+    for (let i = 0; i < ts.length; i += cap) u.push({ tiles: ts.slice(i, i + cap), seg: null, groups: [g], first: i === 0 });
+    units.push(u);
+  }
+  const hOf = premH(X);
+  const tallest = (u) => Math.max(0, ...u.flatMap((l) => l.tiles.map(hOf)));
+  return units.map((u, i) => ({ u, top: tallest(u), i })).sort((a, b) => b.top - a.top || a.i - b.i).flatMap((x) => x.u);
+}
+const headsRef = (X, phone) => linesOf(X, phone).filter((l) => l.first).flatMap((l) => l.groups);
+const sideName = (t) => (t.group === "etf" && ETFS.has(t.label) ? t.label + " · " + ETFS.get(t.label) : t.label);
+const baseX = (ln) => { const span = ln.tiles.length - 1 + (ln.seg === null ? 0 : SEG_GAP); return ln.tiles.map((t, c) => c + (ln.seg !== null && c >= ln.seg ? SEG_GAP : 0) - span / 2); };
+const widthRef = (ln) => ln.tiles.length + (ln.seg === null ? 0 : SEG_GAP);
+function hiddenRef(far, fo, near, no, hOf) {
+  const xa = baseX(far).map((x) => x + fo), xb = baseX(near).map((x) => x + no);
+  let s = 0;
+  far.tiles.forEach((a, i) => near.tiles.forEach((b, j) => { s += (0.05 + hOf(a)) * hOf(b) * Math.max(0, 1 - Math.abs(xa[i] - xb[j]) / PILLAR_W); }));
+  return s;
+}
+function premH(X) {
+  const vs = X.tiles.map((t) => t.value.premium).filter((v) => v !== null && Math.abs(v) > 0).map(Math.abs);
+  const p0 = vs.length ? Math.min(...vs) : 0, p1 = vs.length ? Math.max(...vs) : 0;
+  return (t) => { const v = t.value.premium; if (v === null || !(Math.abs(v) > 0) || !(p1 > 0)) return 0; return p1 > p0 ? H_FLOOR + ((1 - H_FLOOR) * (Math.log(Math.abs(v)) - Math.log(p0))) / (Math.log(p1) - Math.log(p0)) : 1; };
+}
+function heightRef(v, vMin, vMax, hmax, scale) {
+  if (v === null || !(vMax > 0) || !(Math.abs(v) > 0)) return 0;
+  const a = Math.abs(v);
+  if (scale === "linear") return (a / vMax) * hmax;
+  if (!(vMax > vMin)) return hmax;
+  return hmax * (H_FLOOR + ((1 - H_FLOOR) * (Math.log(a) - Math.log(vMin))) / (Math.log(vMax) - Math.log(vMin)));
+}
+const hmaxRef = (lines, W, phone) => (phone ? HMAX_PHONE : HMAX) * (lines >= DENSE_LINES ? (W >= 1400 || phone ? DENSE_H : DENSE_H * 0.7) : 1);
+function scaleRef(X, measure) {
+  const vals = X.tiles.map((t) => t.value[measure]).filter((v) => v !== null).map(Math.abs);
+  const pos = vals.filter((v) => v > 0);
+  return { vMax: vals.length ? Math.max(...vals) : 0, vMin: pos.length ? Math.min(...pos) : 0 };
+}
+function placement(SC, X, phone) {
+  const bad = [];
+  const lines = linesOf(X, phone);
+  const byId = new Map(SC.tiles.map((s) => [s.id, s]));
+  if (SC.lines !== lines.length) bad.push("the floor has " + SC.lines + " lines, the rule gives " + lines.length);
+  const ox = lines.map((ln, ri) => {
+    const bx = baseX(ln);
+    let o = null;
+    ln.tiles.forEach((t, c) => {
+      const s = byId.get(t.id);
+      if (!s) { bad.push(t.id + " is not drawn"); return; }
+      if (s.row !== ri || s.col !== c) bad.push(t.id + " is on line " + s.row + " column " + s.col + ", the rule puts it on line " + ri + " column " + c);
+      const d = s.x - bx[c];
+      if (o === null) o = d; else if (Math.abs(d - o) > 1e-9) bad.push(t.id + " breaks its line's spacing");
+    });
+    return o === null ? 0 : o;
+  });
+  if (bad.length) return bad;
+  for (const o of ox) if (!OFFSETS.some((k) => Math.abs(o - k) < 1e-9)) bad.push("a line is offset by " + o + ", neither half a pitch nor none");
+  const w = lines.map(widthRef), pivot = w.indexOf(Math.max(...w));
+  if (Math.abs(ox[pivot]) > 1e-9) bad.push("the widest line is offset by " + ox[pivot]);
+  const hOf = premH(X);
+  for (let i = 0; i < lines.length; i++) {
+    if (i === pivot) continue;
+    const j = i < pivot ? i + 1 : i - 1;
+    const cost = (o) => (i < j ? hiddenRef(lines[i], o, lines[j], ox[j], hOf) : hiddenRef(lines[j], ox[j], lines[i], o, hOf));
+    const best = Math.min(...OFFSETS.map(cost));
+    if (cost(ox[i]) > best + 1e-9) bad.push("line " + i + " is offset by " + ox[i] + " though another offset hides less of the pillars behind (" + cost(ox[i]).toFixed(4) + " against " + best.toFixed(4) + ")");
+    else if (Math.abs(ox[i]) > 1e-9 && cost(0) <= best + 1e-9) bad.push("line " + i + " is offset by " + ox[i] + " though no offset hides as little");
+  }
+  return bad;
+}
 const NAMES = [
   ["NVDA", "Technology", 1.0, 0.7], ["TSLA", "Consumer Cyclical", 0.92, 0.45], ["AAPL", "Technology", 0.5, 0.62], ["AMZN", "Consumer Cyclical", 0.46, 0.66],
   ["META", "Communication Services", 0.42, 0.7], ["MSFT", "Technology", 0.4, 0.58], ["AMD", "Technology", 0.36, 0.64], ["GOOGL", "Communication Services", 0.27, 0.6],
@@ -48,9 +130,10 @@ function expected(alerts, universe) {
   const sec = new Map();
   if (uniOk) universe.t.forEach((t, i) => sec.set(t, universe.sec[i] >= 0 ? universe.sectors[universe.sec[i]] : null));
   const tiles = new Map();
+  const blank = (id, group, label) => ({ id, group, label, n: 0, prem: 0, up: 0, down: 0, vol: 0, volN: 0, names: new Map() });
   const add = (group, key, label, row) => {
     const id = group + ":" + key;
-    if (!tiles.has(id)) tiles.set(id, { id, group, label, n: 0, prem: 0, up: 0, down: 0, vol: 0, volN: 0, names: new Map() });
+    if (!tiles.has(id)) tiles.set(id, blank(id, group, label));
     const t = tiles.get(id);
     t.n++; t.prem += row.prem;
     const s = dollars(row);
@@ -60,14 +143,15 @@ function expected(alerts, universe) {
     nm.prem += row.prem;
     t.names.set(row.t, nm);
   };
-  for (const t of FUNDS) tiles.set("funds:" + t, { id: "funds:" + t, group: "funds", label: t, n: 0, prem: 0, up: 0, down: 0, vol: 0, volN: 0, names: new Map() });
-  for (const [t] of ETFS) tiles.set("etf:" + t, { id: "etf:" + t, group: "etf", label: t, n: 0, prem: 0, up: 0, down: 0, vol: 0, volN: 0, names: new Map() });
+  for (const t of FUNDS) tiles.set("funds:" + t, blank("funds:" + t, "funds", t));
+  for (const [t] of ETFS) tiles.set("etf:" + t, blank("etf:" + t, "etf", t));
   let total = 0, count = 0;
   for (const r of alerts.rows) {
     if (!(r.prem > 0)) continue;
     total += r.prem; count++;
     if (FUNDS.includes(r.t)) add("funds", r.t, r.t, r);
     else if (ETFS.has(r.t)) add("etf", r.t, r.t, r);
+    else if (ROOT_OF.has(r.t)) add("index", ROOT_OF.get(r.t), ROOT_OF.get(r.t), r);
     else if (OTHERS.has(r.t)) add("other", OTHERS.get(r.t), OTHERS.get(r.t), r);
     else {
       const s = !uniOk ? "Sector unread" : sec.get(r.t) || "No sector";
@@ -81,14 +165,15 @@ function expected(alerts, universe) {
     const ts = list.filter((t) => t.group === g);
     if (g === "funds") ts.sort((a, b) => FUNDS.indexOf(a.label) - FUNDS.indexOf(b.label));
     else if (g === "etf") ts.sort((a, b) => ETF_ORDER.indexOf(a.label) - ETF_ORDER.indexOf(b.label));
+    else if (g === "index") ts.sort((a, b) => INDEX_ROOTS.indexOf(a.label) - INDEX_ROOTS.indexOf(b.label));
     else ts.sort((a, b) => (g === "stocks" ? residualRank(a) - residualRank(b) : 0) || b.prem - a.prem || (a.label < b.label ? -1 : 1));
     ordered.push(...ts);
   }
   for (const t of ordered) {
     t.net = t.up - t.down;
     t.share = t.n ? t.prem / total : null;
-    const r = t.prem ? t.net / t.prem : null;
-    t.lean = r === null ? null : Math.abs(r) < 0.1 ? "mixed" : r > 0 ? "up" : "down";
+    t.lean = t.n ? leanRef(t.net, t.prem, t.up + t.down) : null;
+    t.why = t.n && !(t.up + t.down > 0) ? "none" : null;
     t.value = { premium: t.n ? t.prem : null, volume: t.volN ? t.vol : null, lean: t.n ? t.net : null };
     t.nameList = [...t.names.values()].sort((a, b) => b.prem - a.prem || (a.t < b.t ? -1 : 1));
   }
@@ -123,8 +208,8 @@ const INSPECT = () => {
     canvas: { w: cr.width, h: cr.height, left: cr.left, top: cr.top }, mod: { bottom: mod.bottom, right: mod.right },
     page: { sh: document.documentElement.scrollHeight, ih: innerHeight, sw: document.documentElement.scrollWidth, iw: innerWidth },
     model: M && { total: M.total, count: M.count, uniOk: M.uniOk, groups: M.groups.map((g) => ({ id: g.id, n: g.n, prem: g.prem, vol: g.vol, share: g.share })),
-      tiles: M.tiles.map((t) => ({ id: t.id, group: t.group, label: t.label, n: t.n, prem: t.prem, vol: t.vol, volN: t.volN, net: t.net, share: t.share, lean: t.lean && t.lean.cat, top: t.top.map((x) => x.t), names: t.nameList.map((x) => [x.t, x.prem]) })) },
-    scene: SC && { cam: SC.cam, view: SC.view, hmax: SC.hmax, vMax: SC.vMax, sMax: SC.sMax, xr: SC.xr, zr: SC.zr, phone: SC.phone, lines: SC.lines, heads: SC.heads.map((x) => x.id),
+      tiles: M.tiles.map((t) => ({ id: t.id, group: t.group, label: t.label, n: t.n, prem: t.prem, vol: t.vol, volN: t.volN, net: t.net, share: t.share, lean: t.lean && t.lean.cat, ratio: t.lean ? t.lean.ratio : null, cover: t.lean ? t.lean.cover : null, why: t.leanWhy || null, top: t.top.map((x) => x.t), names: t.nameList.map((x) => [x.t, x.prem]) })) },
+    scene: SC && { cam: SC.cam, view: SC.view, hmax: SC.hmax, vMax: SC.vMax, vMin: SC.vMin, scale: SC.scale, hFloor: SC.hFloor, sMax: SC.sMax, xr: SC.xr, zr: SC.zr, phone: SC.phone, lines: SC.lines, heads: SC.heads.map((x) => x.id),
       W: SC.W, H: SC.H, stretch: SC.stretch, margin: SC.margin, floor: SC.floor.map((q) => [q.x, q.y]),
       tiles: SC.tiles.map((s) => ({ id: s.id, row: s.row, col: s.col, x: s.x, z: s.z, v: s.v, h: s.h, lean: s.lean, stripe: s.stripe, px: s.px, py: s.py, bx: s.bx, by: s.by, pz: s.pz, box: s.box })) },
     labels: api.labels().labels, dropped: api.labels().dropped, cols: api.labels().cols,
@@ -142,7 +227,7 @@ const PIXELS = (pts) => {
 };
 const FMT = (spec) => spec.map(([kind, v]) => (kind === "money" ? window.FlowsUI.F.money(v) : kind === "signed" ? window.FlowsUI.F.money(v, true) : window.FlowsUI.F.num(v)));
 
-function verify(f, EXP, measure, { phone = false, orbit = false } = {}) {
+function verify(f, EXP, measure, { phone = false, orbit = false, scale = "log" } = {}) {
   const bad = [];
   const need = (c, m) => { if (!c) bad.push(m); };
   if (f.none) return ["the floor did not mount: " + f.text.slice(0, 80)];
@@ -150,6 +235,7 @@ function verify(f, EXP, measure, { phone = false, orbit = false } = {}) {
   const SC = f.scene, M = f.model;
   if (!SC || !M) return bad.concat(["no scene"]);
   need(f.measure === measure, "the measure is " + f.measure + " not " + measure);
+  need(SC.phone === phone, "the floor's phone layout is " + SC.phone + " at this width");
   need(M.tiles.map((t) => t.id).join("|") === EXP.tiles.map((t) => t.id).join("|"), "tile order " + M.tiles.map((t) => t.id).join("|") + " is not " + EXP.tiles.map((t) => t.id).join("|"));
   need(Math.abs(M.total - EXP.total) < 1 && M.count === EXP.count, "total " + M.total + "/" + M.count + " against " + EXP.total + "/" + EXP.count);
   for (const t of M.tiles) {
@@ -157,7 +243,9 @@ function verify(f, EXP, measure, { phone = false, orbit = false } = {}) {
     if (!e) { bad.push("tile " + t.id + " is not expected"); continue; }
     need(t.group === e.group && t.label === e.label && t.n === e.n && Math.abs(t.prem - e.prem) < 1e-6 && t.volN === e.volN && Math.abs(t.vol - e.vol) < 1e-6 && Math.abs(t.net - e.net) < 1e-6, "tile " + t.id + " sums " + [t.n, t.prem, t.vol, t.net] + " against " + [e.n, e.prem, e.vol, e.net]);
     need((t.share === null && e.share === null) || Math.abs(t.share - e.share) < 1e-9, "tile " + t.id + " share " + t.share + " against " + e.share);
-    need((t.lean || null) === e.lean, "tile " + t.id + " lean " + t.lean + " against " + e.lean);
+    const el = e.lean;
+    need((t.lean || null) === (el ? el.cat : null) && (!el || (Math.abs(t.ratio - el.ratio) < 1e-9 && Math.abs(t.cover - el.cover) < 1e-9)) && (t.why || null) === e.why,
+      "tile " + t.id + " lean " + JSON.stringify([t.lean, t.ratio, t.cover, t.why]) + " against " + JSON.stringify([el && el.cat, el && el.ratio, el && el.cover, e.why]));
     need(t.names.map((x) => x[0]).join() === e.nameList.map((x) => x.t).join(), "tile " + t.id + " names are not ranked by premium");
     need(t.top.join() === e.nameList.slice(0, 3).map((x) => x.t).join(), "tile " + t.id + " top names");
   }
@@ -168,36 +256,34 @@ function verify(f, EXP, measure, { phone = false, orbit = false } = {}) {
     need((g.vol === null) === !hasVol && (g.vol === null || Math.abs(g.vol - es.reduce((a, t) => a + t.vol, 0)) < 1e-6), "group " + g.id + " volume");
   }
   need(M.groups.map((g) => g.id).join() === EXP.groups.join(), "group order " + M.groups.map((g) => g.id));
-  const vals = EXP.tiles.map((t) => t.value[measure]).filter((v) => v !== null).map(Math.abs);
-  const vMax = vals.length ? Math.max(...vals) : 0;
+  const { vMax, vMin } = scaleRef(EXP, measure);
   const sMax = Math.max(0, ...EXP.tiles.map((t) => t.share || 0));
-  need(Math.abs(SC.vMax - vMax) < 1e-6, "scale " + SC.vMax + " against " + vMax);
+  const hmaxE = hmaxRef(linesOf(EXP, phone).length, SC.W, phone);
+  need(Math.abs(SC.vMax - vMax) < 1e-6 && Math.abs(SC.vMin - vMin) < 1e-6, "scale " + SC.vMin + " to " + SC.vMax + " against " + vMin + " to " + vMax);
+  need(SC.scale === scale && Math.abs(SC.hFloor - H_FLOOR) < 1e-12, "the floor draws the " + SC.scale + " scale with a floor of " + SC.hFloor + ", the rule is " + scale + " with " + H_FLOOR);
+  need(Math.abs(SC.hmax - hmaxE) < 1e-9, "the tallest pillar may rise " + SC.hmax + ", the rule gives " + hmaxE);
+  for (const x of placement(SC, EXP, phone)) bad.push(x);
   const cam = camera(SC.cam);
-  let hBad = 0, nullBad = 0, projBad = 0, stripeBad = 0, leanBad = 0, xBad = 0;
+  let hBad = 0, nullBad = 0, projBad = 0, stripeBad = 0, leanBad = 0;
   for (const s of SC.tiles) {
     const e = EXP.byId.get(s.id);
     if (!e) continue;
     const v = e.value[measure];
     if (v === null) { if (s.v !== null || s.h !== 0) nullBad++; } else {
       if (s.v === null || Math.abs(s.v - v) > 1e-6) hBad++;
-      if (Math.abs(s.h - (Math.abs(v) / vMax) * SC.hmax) > 1e-9) hBad++;
+      if (Math.abs(s.h - heightRef(v, vMin, vMax, hmaxE, scale)) > 1e-9) hBad++;
     }
     const tp = cam(s.x, s.h, s.z), bp = cam(s.x, 0, s.z);
     if (Math.abs(tp.x - s.px) > 0.01 || Math.abs(tp.y - s.py) > 0.01 || Math.abs(bp.x - s.bx) > 0.01 || Math.abs(bp.y - s.by) > 0.01) projBad++;
     if (e.share === null ? s.stripe !== null : sMax === 0 || Math.abs(s.stripe - e.share / sMax) > 1e-9) stripeBad++;
-    if ((s.lean || null) !== e.lean) leanBad++;
-    const line = EXP.tiles.filter((t) => t.group === e.group);
-    if (!phone && Math.abs(s.x - (line.indexOf(e) - (line.length - 1) / 2)) > 1e-9) xBad++;
+    if ((s.lean || null) !== (e.lean ? e.lean.cat : null)) leanBad++;
   }
-  need(!hBad, hBad + " pillars are not at their measure's height on one scale");
+  need(!hBad, hBad + " pillars are not at their measure's height on the " + scale + " scale");
   need(!nullBad, nullBad + " tiles with no value are not a flat dash");
   need(!projBad, projBad + " pillars are not where the camera puts them");
   need(!stripeBad, stripeBad + " share stripes are wrong");
   need(!leanBad, leanBad + " tiles carry the wrong lean");
-  need(!xBad, xBad + " tiles are off their column");
-  need(SC.heads.join() === EXP.groups.join(), "row headers " + SC.heads);
-  const rowsOf = (g) => [...new Set(SC.tiles.filter((s) => s.id.startsWith(g + ":")).map((s) => s.row))];
-  need(EXP.groups.every((g, i) => i === 0 || Math.min(...rowsOf(g)) > Math.max(...rowsOf(EXP.groups[i - 1]))), "rows are not in group order from the back");
+  need(SC.heads.join() === headsRef(EXP, phone).join(), "row headers " + SC.heads + ", the rule gives " + headsRef(EXP, phone));
   for (const s of SC.tiles) for (const u of SC.tiles) if (s.row < u.row && !(s.z > u.z)) { bad.push("an earlier row is not further back"); break; }
   const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   let over = 0, out = 0;
@@ -226,9 +312,7 @@ function verify(f, EXP, measure, { phone = false, orbit = false } = {}) {
   if (!phone && !orbit) {
     for (const t of EXP.tiles) need(f.labels.some((x) => x.text === t.label), "tile " + t.label + " has no label");
     for (const g of EXP.groups) need(f.labels.some((x) => x.text === GROUP_LABEL[g]), "row " + g + " has no header");
-    const top = EXP.tiles.filter((t) => t.value[measure] !== null).sort((a, b) => Math.abs(b.value[measure]) - Math.abs(a.value[measure]))[0];
     need(f.labels.some((x) => /^[−$]?[\d.]+[KMB]?$|^\$/.test(x.text) && x.prio >= 8), "the tallest pillar has no value label");
-    void top;
   }
   need(f.hits.length === EXP.tiles.length && f.hits.filter((x) => x.tab === 0).length === 1, "hit targets " + f.hits.length + ", in tab order " + f.hits.filter((x) => x.tab === 0).length);
   const lead = EXP.tiles.filter((t) => t.value[measure] !== null).sort((a, b) => Math.abs(b.value[measure]) - Math.abs(a.value[measure]) || (a.id < b.id ? -1 : 1))[0];
@@ -236,12 +320,12 @@ function verify(f, EXP, measure, { phone = false, orbit = false } = {}) {
   need(f.hits.every((x) => x.w >= 24 && x.hh >= 24 && x.label.includes(GROUP_LABEL[(x.id.split(":")[0])])), "a hit target is small or unlabelled");
   const best = EXP.groups.map((g) => ({ g, p: EXP.tiles.filter((t) => t.group === g).reduce((a, t) => a + t.prem, 0) })).sort((a, b) => b.p - a.p)[0];
   if (f.side && !f.side.hidden && /^Classes by/.test(f.side.head)) {
-    const rk = EXP.tiles.filter((t) => t.value[measure] !== null).sort((a, b) => Math.abs(b.value[measure]) - Math.abs(a.value[measure]) || (a.id < b.id ? -1 : 1)).map((t) => t.label);
+    const rk = EXP.tiles.filter((t) => t.value[measure] !== null).sort((a, b) => Math.abs(b.value[measure]) - Math.abs(a.value[measure]) || (a.id < b.id ? -1 : 1)).map(sideName);
     need(f.side.items.join() === rk.slice(0, f.side.items.length).join() && f.side.items.length >= 3, "the side list is not ranked by the measure: " + f.side.items);
     need(JSON.stringify(f.side.cols) === JSON.stringify(["Class", { premium: "Premium", volume: "Volume", lean: "Net lean" }[measure], "Share"]), "the side list header does not follow the switch: " + f.side.cols);
   }
   need(f.read.startsWith("Most premium: " + GROUP_LABEL[best.g]), "the readout at rest does not lead with " + GROUP_LABEL[best.g] + ": " + f.read);
-  need(/by convention/.test(f.legend) && /Bullish/.test(f.legend) && /Bearish/.test(f.legend) && /Mixed/.test(f.legend), "the legend does not state the convention");
+  need(/by convention/.test(f.legend) && /Bullish/.test(f.legend) && /Bearish/.test(f.legend) && !/Mixed/.test(f.legend), "the legend does not state the convention, or still names a Mixed band: " + f.legend);
   need(!/\bat ask\b|\bat the ask\b|\bat bid\b|\bat the bid\b/i.test(f.legend + f.read + f.label), "feed wording");
   need(f.page.sh <= f.page.ih + 1 && f.page.sw <= f.page.iw, "the page scrolls " + JSON.stringify(f.page));
   need(f.canvas.top + f.canvas.h <= f.mod.bottom + 1 && f.canvas.left + f.canvas.w <= f.mod.right + 1, "the canvas leaves its module");
@@ -259,6 +343,18 @@ const NAMES3 = NAMES.concat([[OFF, null, 3.5, 0.55]]);
 const A3 = alertsFixture({ n: 360, seed: 11, names: NAMES3 });
 const U3 = universeFixture(NAMES);
 const E3 = expected(A3, U3);
+const NAMES2 = NAMES.concat([["SPX", null, 7.5, 0.5], ["NDX", null, 1.2, 0.5]]);
+const A2 = alertsFixture({ n: 360, seed: 9, names: NAMES2 });
+const U2 = universeFixture(NAMES2);
+const E2 = expected(A2, U2);
+const NAMESP = [["SPY", null, 3.2, 0.35], ["QQQ", null, 1.9, 0.42], ["IWM", null, 0.9, 0.3], ["DIA", null, 0.6, 0.5],
+  ...[...ETFS.keys()].map((t, i) => [t, null, 0.5 + (i % 4) * 0.15, 0.55]),
+  ["SYP101", "Technology", 0.9, 0.6], ["SYP102", "Consumer Cyclical", 0.8, 0.5], ["SYP103", "Communication Services", 0.75, 0.6], ["SYP104", "Financial Services", 0.7, 0.45],
+  ["SYP105", "Energy", 0.65, 0.4], ["SYP106", "Healthcare", 0.6, 0.5], ["SYP107", "Industrials", 0.55, 0.5], ["SYP108", "Consumer Defensive", 0.5, 0.55],
+  ["SYP109", "Basic Materials", 0.5, 0.6], ["SYP110", "Utilities", 0.45, 0.5], ["SYP111", "Real Estate", 0.45, 0.45]];
+const AP = alertsFixture({ n: 900, seed: 21, names: NAMESP, burst: false });
+const UP = universeFixture(NAMESP);
+const EP = expected(AP, UP);
 {
   const html = PAGES.marketPage({ username: "u", owner: true, scenes: true });
   ok(/data-view="floor"/.test(html) && html.indexOf('id="mkP-floor"') < html.indexOf('id="mkP-session"') && html.indexOf('id="mkP-session"') < html.indexOf('id="mkP-tide"') && /data-defer="floor"/.test(html), "THE FLOOR IS THE MARKET PAGE'S FIRST AND DEFAULT VIEW, LOADED AS THE floor DEFER GROUP, WITH THE SESSION KEPT AS THE SECOND TAB");
@@ -272,6 +368,8 @@ const E3 = expected(A3, U3);
 async function open(o = {}) {
   const r = await openMarket(browser, { alerts, universe, ...o });
   await r.page.waitForFunction(() => { const h = document.getElementById("mkFloor"); return h && window.FlowsUI.floor && window.FlowsUI.floor.of(h) && (window.FlowsUI.floor.of(h).scene() !== null || (h.querySelector(".mk-fl") && h.querySelector(".mk-fl").dataset.state !== "pending" && h.querySelector(".mk-fl").dataset.state !== "ok")); }, null, { timeout: 15000 }).catch(() => {});
+  await r.page.evaluate(() => (document.fonts ? document.fonts.ready : null)).catch(() => {});
+  await r.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))).catch(() => {});
   await r.page.waitForTimeout(300);
   return r;
 }
@@ -298,16 +396,16 @@ try {
     const { context, page } = await open({});
     const f = await page.evaluate(INSPECT);
     const rank = EXP.tiles.filter((t) => t.value.premium !== null).sort((a, b) => b.value.premium - a.value.premium || (a.id < b.id ? -1 : 1));
-    eq(f.side.items.slice(0, 5), rank.slice(0, 5).map((t) => t.label), "THE SIDE LIST RANKS THE CLASSES BY THE CHOSEN MEASURE");
+    eq(f.side.items.slice(0, 5), rank.slice(0, 5).map(sideName), "THE SIDE LIST RANKS THE CLASSES BY THE CHOSEN MEASURE");
     eq(f.seg, [["Premium", "true"], ["Volume", "false"], ["Net lean", "false"]], "the height switch starts on Premium");
     await pick(page, "volume");
     const fv = await page.evaluate(INSPECT);
     const rankV = EXP.tiles.filter((t) => t.value.volume !== null).sort((a, b) => b.value.volume - a.value.volume || (a.id < b.id ? -1 : 1));
-    eq(fv.side.items.slice(0, 5), rankV.slice(0, 5).map((t) => t.label), "the side list follows the Volume measure");
+    eq(fv.side.items.slice(0, 5), rankV.slice(0, 5).map(sideName), "the side list follows the Volume measure");
     await pick(page, "lean");
     const fl = await page.evaluate(INSPECT);
     const rankL = EXP.tiles.filter((t) => t.value.lean !== null).sort((a, b) => Math.abs(b.value.lean) - Math.abs(a.value.lean) || (a.id < b.id ? -1 : 1));
-    eq(fl.side.items.slice(0, 5), rankL.slice(0, 5).map((t) => t.label), "and Net lean");
+    eq(fl.side.items.slice(0, 5), rankL.slice(0, 5).map(sideName), "and Net lean");
     await pick(page, "premium");
 
     const lead = rank[0];
@@ -367,18 +465,30 @@ try {
     ok(vc.yaw <= 40.0001 * Math.PI / 180 && vc.pitch <= 62.0001 * Math.PI / 180, "the orbit is clamped");
     await page.locator(".mk-fl-rc").click();
 
-    await page.click(".mk-fl-tb");
+    await page.click('.mk-fl-tb[aria-haspopup="dialog"]');
     const dlg = await page.evaluate(() => { const d = document.querySelector(".mk-fl-dlg"); return { open: d.open, tables: d.querySelectorAll(".mk-fl-t").length, fits: d.getBoundingClientRect().height <= innerHeight + 1 }; });
     eq(dlg, { open: true, tables: 2, fits: true }, "THE TABLES BUTTON OPENS THE TWIN IN A DIALOG THAT FITS THE SCREEN");
     const tb = await page.evaluate(INSPECT);
     const ranked = EXP.tiles.slice().sort((a, b) => b.prem - a.prem || (a.id < b.id ? -1 : 1));
-    eq(tb.tables[0].rows.map((r) => r[0]), ranked.map((t) => t.label), "the class table lists every class by flagged premium");
+    eq(tb.tables[0].rows.map((r) => r[0]), ranked.map(sideName), "the class table lists every class by flagged premium");
     const fmt = await page.evaluate(FMT, ranked.flatMap((t) => [["money", t.prem]]));
     ok(ranked.every((t, i) => (t.n ? tb.tables[0].rows[i][2] === fmt[i] : tb.tables[0].rows[i][2] === "—")), "each premium cell is the formatted sum, a dash where nothing was flagged");
     eq(tb.tables[1].rows.map((r) => r[0]), EXP.tiles.flatMap((t) => t.nameList).sort((a, b) => b.prem - a.prem || (a.t < b.t ? -1 : 1)).slice(0, 40).map((x) => x.t), "the names table holds the largest names by flagged premium");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(150);
     eq(await page.evaluate(() => ({ open: document.querySelector(".mk-fl-dlg").open, hidden: document.querySelector(".mk-fl-tables").hidden })), { open: false, hidden: true }, "and Escape closes it");
+
+    const scaleNow = () => page.evaluate(() => window.FlowsUI.floor.of(document.getElementById("mkFloor")).scene().scale);
+    await page.click(".mk-fl-sc");
+    await page.waitForFunction(() => window.FlowsUI.floor.of(document.getElementById("mkFloor")).scene().scale === "linear", null, { timeout: 8000 });
+    await page.waitForTimeout(250);
+    const fLin = await page.evaluate(INSPECT);
+    eq(verify(fLin, EXP, "premium", { scale: "linear" }), [], "THE LINEAR SCALE: ONE CLICK DRAWS EVERY PILLAR IN PROPORTION TO ITS PREMIUM");
+    ok(/scale=linear/.test(await page.evaluate(() => location.hash)) && /in proportion/.test(fLin.legend) && /Use a log scale/.test(fLin.legend), "and the address and the legend say so: " + fLin.legend);
+    await page.click(".mk-fl-sc");
+    await page.waitForFunction(() => window.FlowsUI.floor.of(document.getElementById("mkFloor")).scene().scale === "log", null, { timeout: 8000 });
+    await page.waitForTimeout(250);
+    eq(verify(await page.evaluate(INSPECT), EXP, "premium"), [], "and a second click returns to the log scale, from the smallest pillar to the largest: " + (await scaleNow()));
 
     const before = await page.evaluate(() => window.FlowsUI.floor.of(document.getElementById("mkFloor")).paints());
     await page.waitForTimeout(2000);
@@ -390,10 +500,10 @@ try {
     const nearer = (s) => f2.scene.tiles.filter((u) => u.pz < s.pz);
     for (const s of f2.scene.tiles) {
       const e = EXP.byId.get(s.id);
-      if (!e || s.v === null || s.h < 0.9 || !e.lean || e.lean === "mixed") continue;
+      if (!e || s.v === null || s.h < 0.9 || !e.lean || e.lean.cat === "level" || Math.abs(e.lean.ratio) < 0.15) continue;
       const pt = [s.bx - 4, (s.by + s.py) / 2];
       if (nearer(s).some((u) => pt[0] >= u.box[0] && pt[0] <= u.box[2] && pt[1] >= u.box[1] && pt[1] <= u.box[3])) continue;
-      pts.push(pt); want.push(e.lean);
+      pts.push(pt); want.push(e.lean.cat);
     }
     const px = await page.evaluate(PIXELS, pts);
     ok(px.length >= 2 && px.every((c, i) => (want[i] === "up" ? c[1] > c[0] + 8 : c[0] > c[1] + 8)), "A TALL BULLISH PILLAR IS GREEN AND A BEARISH ONE RED ON THE CANVAS: " + JSON.stringify(px.map((c, i) => [want[i], c.slice(0, 3)])));
@@ -479,19 +589,25 @@ try {
     ok(g.hits.some((x) => x.pressed === "true") && /SPY/.test(g.read), "a tap selects a pillar and the readout names it: " + g.read);
     await shot(page, "floor-selected-390");
     await context.close();
+    const anchor = "return own ? tileOf(own.id) : b ? b.__t : null;";
+    ok(SRC.includes(anchor), 'mutant "tap-by-button" anchors on the served module');
+    const r = await open({ viewport: { width: 390, height: 844 }, coarse: true, patch: { [JS]: [[anchor, "return b ? b.__t : null;"]] } });
+    await r.page.locator('.mk-fl-hit[data-id="funds:SPY"]').click({ force: true });
+    const g2 = await r.page.evaluate(INSPECT);
+    const caught = /^SPY/.test(g2.read) ? null : "a tap on SPY's own pillar selected " + g2.read.slice(0, 40);
+    console.log("  planted tap-by-button: " + (caught || "NOT CAUGHT"));
+    ok(caught !== null, 'THE PLANTED WRONG BUILD "tap-by-button: a tap picks whichever enlarged target is on top" FAILS');
+    await r.context.close();
   }
 
   {
-    const NAMES2 = NAMES.concat([["SPX", null, 7.5, 0.5], ["NDX", null, 1.2, 0.5]]);
-    const A2 = alertsFixture({ n: 360, seed: 9, names: NAMES2 });
-    const U2 = universeFixture(NAMES2);
-    const E2 = expected(A2, U2);
-    const io = E2.byId.get("other:Index options");
-    ok(io && io.prem === Math.max(...E2.tiles.map((t) => t.prem)), "THE INDEX OPTIONS WORLD: the Index options class is the largest pillar, in the Other funds row in front of the sector ETFs");
+    const spx = E2.byId.get("index:SPX"), ndx = E2.byId.get("index:NDX");
+    ok(spx && ndx && spx.prem === Math.max(...E2.tiles.map((t) => t.prem)) && !E2.byId.has("other:Index options") && E2.groups.join() === "funds,index,other,stocks,etf", "THE INDEX OPTIONS WORLD: each index option root is its own pillar in the Index options group, SPX the largest, and no Other funds class holds them");
     for (const [w, h] of [[1920, 1080], [1440, 820]]) {
       const { context, page, errors } = await open({ viewport: { width: w, height: h }, alerts: A2, universe: U2 });
       const f = await page.evaluate(INSPECT);
-      eq(verify(f, E2, "premium"), [], `${w}x${h} WITH A TALL INDEX OPTIONS PILLAR IN FRONT OF THE SECTOR ETFS NO LABEL IS DRAWN ON A NEARER PILLAR, NONE OVERLAP, AND EVERY CLASS KEEPS ITS LABEL INSIDE ITS ROW`);
+      eq(verify(f, E2, "premium"), [], `${w}x${h} WITH A TALL SPX PILLAR BESIDE THE INDEX FUNDS IN ONE BACK LINE NO LABEL IS DRAWN ON A NEARER PILLAR, NONE OVERLAP, AND EVERY CLASS KEEPS ITS LABEL`);
+      ok(f.scene.tiles.filter((x) => x.id.startsWith("funds:") || x.id.startsWith("index:")).every((x) => x.row === 0), `${w}: the index funds and the index option roots share the back line`);
       console.log(`  index options world ${w}: ${f.labels.length} labels drawn, dropped ${f.dropped.join(", ") || "none"}`);
       await shot(page, `floor-index-options-${w}`);
       eq(errors, [], `${w}: no page error in the index options world`);
@@ -524,14 +640,29 @@ try {
     await context.close();
   }
 
+  {
+    const { context, page, errors } = await open({ viewport: { width: 1440, height: 820 }, alerts: AP, universe: UP });
+    const f = await page.evaluate(INSPECT);
+    ok(EP.tiles.filter((t) => t.group === "stocks").length === 11 && EP.groups.join() === "funds,stocks,etf", "THE PARITY WORLD: eleven sector lines of stocks behind the eleven sector ETFs");
+    eq(verify(f, EP, "premium"), [], "1440x820 IN THE PARITY WORLD EVERY LINE SITS WHERE THE STAGGER RULE PUTS IT");
+    const mean = (g) => { const xs = f.scene.tiles.filter((x) => x.id.startsWith(g + ":")).map((x) => x.x); return xs.reduce((a, v) => a + v, 0) / xs.length; };
+    ok(Math.abs(Math.abs(mean("etf") - mean("stocks")) - 0.5) < 1e-9, "A LINE AS WIDE AS THE LINE BEHIND IT SITS HALF A PITCH OVER, SO ITS PILLARS STAND BETWEEN THOSE BEHIND: " + (mean("etf") - mean("stocks")));
+    eq(errors, [], "no page error in the parity world");
+    await shot(page, "floor-parity-1440");
+    await context.close();
+  }
+
+  const HEIGHT_LINE = "return hmax * (H_FLOOR + ((1 - H_FLOOR) * (Math.log(a) - Math.log(vMin))) / (Math.log(vMax) - Math.log(vMin)));";
   const MUTANTS = [
-    ["the rows keep one pitch whatever the stage", "if (!(slack(1) > 1)) return 1;", "return 1;"],
-  ["the side list header ignores the switch", 'h("span", null, "Class"), h("span", null, meas().label)', 'h("span", null, "Class"), h("span", null, "Premium")'],
+    ["the rows keep one pitch whatever the stage", "if (!(slack(1) > 1)) return 1;", "return 1;", null, null, { width: 1024, height: 768 }],
+    ["the side list header ignores the switch", 'h("span", null, "Class"), h("span", null, meas().label)', 'h("span", null, "Class"), h("span", null, "Premium")'],
     ["volume ignored for height", 'if (measure === "volume") return t.volN ? t.vol : null;', "if (false) return null;"],
     ["a class with no count drawn as zero", "return t.volN ? t.vol : null;", "return t.vol;"],
     ["an empty class drawn as zero", 'return t.n ? (measure === "lean" ? t.net : t.prem) : null;', 'return t.n ? (measure === "lean" ? t.net : t.prem) : 0;'],
     ["net lean height is premium", 'return t.n ? (measure === "lean" ? t.net : t.prem) : null;', "return t.n ? t.prem : null;"],
-    ["height not linear in the measure", "(Math.abs(v) / vMax) * hmax", "Math.sqrt(Math.abs(v) / vMax) * hmax"],
+    ["heights off the log scale", HEIGHT_LINE, "return hmax * (H_FLOOR + ((1 - H_FLOOR) * (a - vMin)) / (vMax - vMin));"],
+    ["heights with no floor", HEIGHT_LINE, "return hmax * ((Math.log(a) - Math.log(vMin)) / (Math.log(vMax) - Math.log(vMin)));"],
+    ["the dense floor keeps its full height", "const hmax = (phone ? HMAX_PHONE : HMAX) * (dense ? (W >= 1400 || phone ? DENSE_H : DENSE_H * 0.7) : 1);", "const hmax = phone ? HMAX_PHONE : HMAX;", null, null, { width: 390, height: 844 }],
     ["sector ETFs counted as index funds", 'else if (ETF_OF.has(T)) tile = tiles.get("etf:" + T);', 'else if (ETF_OF.has(T)) tile = tiles.get("funds:SPY");'],
     ["the whole window goes to one side", "tile.up += up; tile.down += down; tile.nx += nx;", "tile[up > down ? 'up' : down > up ? 'down' : 'nx'] += r.prem;"],
     ["calls and puts swapped", "tile.up += up; tile.down += down; tile.nx += nx;", "tile.up += down; tile.down += up; tile.nx += nx;"],
@@ -539,25 +670,34 @@ try {
     ["stocks split by sector without the universe", 'const sec = !uniOk ? STOCK_UNREAD : secOf.get(T) || STOCK_NONE;', "const sec = secOf.get(T) || STOCK_NONE;", { status: "pending" }],
     ["a pillar drawn off its projection", "Object.assign(s, { ped, px: top.x,", "Object.assign(s, { ped, px: top.x + 6,"],
     ["the side list ranked upward", "Math.abs(valueOf(b, measure)) - Math.abs(valueOf(a, measure)) || (a.id < b.id ? -1 : 1));\n      const rowsR", "Math.abs(valueOf(a, measure)) - Math.abs(valueOf(b, measure)) || (a.id < b.id ? -1 : 1));\n      const rowsR"],
-    ["labels never declutter", "if (kept.some((k) => hit(k, box))) { out.dropped.push(it.text); continue; }", "if (false) { continue; }", null, null, { width: 1024, height: 768 }],
+    ["labels never declutter", "if (kept.some((k) => !(tie && k.tie === tie) && hit(k.box, b))) continue;", "if (false) continue;", null, null, { width: 1024, height: 768 }],
     ["a window without a premium counted", "if (!r || typeof r.t !== \"string\" || !isNum(r.prem) || !(r.prem > 0)) { dropped++; return; }", "if (!r || typeof r.t !== \"string\") { dropped++; return; }"],
-    ["names ranked by name", "t.nameList = [...t.names.values()].map((x) => ({ ...x, net: x.up - x.down, lean: leanOf(x.up - x.down, x.prem) })).sort((a, b) => b.prem - a.prem || (a.t < b.t ? -1 : 1));", "t.nameList = [...t.names.values()].map((x) => ({ ...x, net: x.up - x.down, lean: leanOf(x.up - x.down, x.prem) })).sort((a, b) => (a.t < b.t ? -1 : 1));"],
+    ["names ranked by name", "lean: leanOf(x.up - x.down, x.prem, x.up + x.down) })).sort((a, b) => b.prem - a.prem || (a.t < b.t ? -1 : 1));", "lean: leanOf(x.up - x.down, x.prem, x.up + x.down) })).sort((a, b) => (a.t < b.t ? -1 : 1));"],
     ["residual stocks sorted among the named sectors", "ts.sort((a, b) => lastOf(a) - lastOf(b) || b.prem - a.prem", "ts.sort((a, b) => b.prem - a.prem", U3, A3],
+    ["the lean over the whole premium", "const r = net / sided;", "const r = net / prem;"],
+    ["a mixed band put back", 'cat: r > 0 ? "up" : r < 0 ? "down" : "level"', 'cat: r > 0.1 ? "up" : r < -0.1 ? "down" : "level"'],
+    ["index option roots folded into one class", "else if (OTHER_OF.get(T) === INDEX_CLASS) tile = indexTile(rootOf(T));", "else if (false) tile = null;", U2, A2],
+    ["the index funds and roots on separate lines", 'MERGE = [["funds", "index"]]', "MERGE = []", U2, A2],
+    ["lines never staggered", "lines[i].ox = brick(lines[i], lines[i - 1], hOf);", "lines[i].ox = 0;", UP, AP],
+    ["a line staggered to hide the most", "if (c < bc - 1e-9) { best = o; bc = c; }", "if (c > bc + 1e-9) { best = o; bc = c; }", UP, AP],
+    ["the occlusion of a unit-wide pillar", "Math.max(0, 1 - Math.abs(xa[i] - xb[j]) / PIL)", "Math.max(0, 1 - Math.abs(xa[i] - xb[j]))"],
+    ["rows in group order whatever their height", "sort((a, b) => b.top - a.top || a.i - b.i)", "sort((a, b) => a.i - b.i)"],
+    ["the linear toggle draws the log scale", "if (scale === \"linear\") return (a / vMax) * hmax;", "if (false) return (a / vMax) * hmax;", null, null, null, "linear"],
   ];
   const MA = JSON.parse(JSON.stringify(plainAlerts));
   MA.rows = MA.rows.map((x) => (x.t === "GLD" ? { ...x, size: null } : x));
   MA.rows.push({ ...MA.rows[0], prem: null });
-  for (const [name, from, to, uni, world, vp] of MUTANTS) {
+  for (const [name, from, to, uni, world, vp, scale] of MUTANTS) {
     ok(SRC.includes(from), `mutant "${name}" anchors on the served module`);
     const U = uni || universe, A = world || MA, E = expected(A, U);
     let why = null, context = null;
     try {
-      const r = await open({ patch: { [JS]: [[from, to]] }, alerts: A, universe: U, ...(vp ? { viewport: vp } : {}) });
+      const r = await open({ patch: { [JS]: [[from, to]] }, alerts: A, universe: U, ...(vp ? { viewport: vp } : {}), ...(scale ? { hash: "#view=floor&basis=flagged&scale=" + scale } : {}) });
       context = r.context;
       for (const m of MEASURES) {
         if (why) break;
         if (m !== "premium") await pick(r.page, m);
-        why = verify(await r.page.evaluate(INSPECT), E, m)[0] || null;
+        why = verify(await r.page.evaluate(INSPECT), E, m, { phone: Boolean(vp && vp.width < 640), scale: scale || "log" })[0] || null;
       }
     } catch (e) { why = "threw: " + String(e.message).split("\n")[0]; }
     console.log("  planted " + name + ": " + (why || "NOT CAUGHT").slice(0, 120));
@@ -566,33 +706,74 @@ try {
   }
 
   {
-    const FUND_ROWS = [...FUNDS.map((t) => ["funds:" + t, [t]]), ...[...ETFS.keys()].map((t) => ["etf:" + t, [t]]), ...Object.entries(L.FLOOR_FUNDS.other).map(([c, l]) => ["other:" + c, l])];
+    const FUND_ROWS = [
+      ...FUNDS.map((t) => ["funds:" + t, [t]]),
+      ...INDEX_ROOTS.map((r) => ["index:" + r, INDEX_LIST.filter((t) => ROOT_OF.get(t) === r)]),
+      ...Object.entries(L.FLOOR_FUNDS.other).filter(([c]) => c !== "Index options").map(([c, l]) => ["other:" + c, l]),
+      ...[...ETFS.keys()].map((t) => ["etf:" + t, [t]]),
+    ];
     const NOW = Date.parse("2026-09-29T20:50:00.000Z");
     const sessExpected = (block) => {
       const out = new Map();
       for (const [id, tickers] of FUND_ROWS) {
-        const e = { id, prem: 0, premN: 0, vol: 0, volN: 0, net: 0, gross: 0, netN: 0, read: 0, of: 0, group: id.split(":")[0], label: id.split(":")[1] };
+        const e = { id, prem: 0, premN: 0, vol: 0, volN: 0, net: 0, netN: 0, lnet: 0, lprem: 0, lsided: 0, lN: 0, read: 0, of: 0, partVol: false, group: id.split(":")[0], label: id.split(":")[1] };
         for (const t of tickers) {
           if (L.ROOT_ALIAS[t]) continue;
           e.of++;
           const r = block.rows[t];
           if (!r || r.why || r.alias) continue;
           e.read++;
-          if (r.cp !== null && r.pp !== null) { e.prem += r.cp + r.pp; e.premN++; }
-          if (r.cv !== null && r.pv !== null) { e.vol += r.cv + r.pv; e.volN++; }
-          if (r.bu !== null && r.be !== null) { e.net += r.bu - r.be; e.gross += r.bu + r.be; e.netN++; }
+          const hasP = r.cp !== null && r.pp !== null, hasV = r.cv !== null && r.pv !== null, hasL = r.bu !== null && r.be !== null;
+          if (hasP) { e.prem += r.cp + r.pp; e.premN++; }
+          if (hasV) { e.vol += r.cv + r.pv; e.volN++; }
+          if (hasL) { e.net += r.bu - r.be; e.netN++; }
+          if (hasL && hasP) { e.lnet += r.bu - r.be; e.lprem += r.cp + r.pp; e.lsided += r.bu + r.be; e.lN++; }
         }
         e.value = { premium: e.premN ? e.prem : null, volume: e.volN ? e.vol : null, lean: e.netN ? e.net : null };
-        const ratio = e.netN && e.gross > 0 ? e.net / e.gross : null;
-        e.lean = ratio === null ? null : Math.abs(ratio) < 0.1 ? "mixed" : ratio > 0 ? "up" : "down";
+        e.lean = e.lN ? leanRef(e.lnet, e.lprem, e.lsided) : null;
         out.set(id, e);
       }
-      const total = [...out.values()].reduce((a, e) => a + (e.premN ? e.prem : 0), 0);
+      const sw = block.sweep && block.sweep.session === block.session && block.sweep.classes ? block.sweep : null;
+      if (sw) {
+        for (const [key, c] of Object.entries(sw.classes)) {
+          const id = key.startsWith("stock:") ? "stocks:" + key.slice(6) : key === "etfs" ? "other:Other ETFs" : key === "indices" ? "index:Other indices" : null;
+          if (!id) continue;
+          const prem = c.cp + c.pp;
+          const e = { id, group: id.split(":")[0], label: key.startsWith("stock:") ? SHORT[key.slice(6)] || key.slice(6) : id.split(":")[1], sweep: true, prem, premN: 1, vol: c.vols ? c.cv + c.pv : 0, volN: c.vols ? 1 : 0, partVol: Boolean(c.vols && c.vols < c.n), net: c.sided ? c.bu - c.be : 0, netN: c.sided ? 1 : 0, read: 1, of: 1, names: c.n };
+          e.value = { premium: prem, volume: c.vols ? c.cv + c.pv : null, lean: c.sided ? c.bu - c.be : null };
+          e.lean = c.sided ? leanRef(c.bu - c.be, prem, c.bu + c.be) : null;
+          out.set(id, e);
+        }
+      }
+      const drawnList = [...out.values()];
+      const drawn = drawnList.reduce((a, e) => a + (e.premN ? e.prem : 0), 0);
+      const market = sw && sw.market ? sw.market.cp + sw.market.pp : null;
+      let over = null, rest = null;
+      if (market !== null) {
+        const left = market - drawn;
+        if (left < -0.005 * market) over = -left;
+        else if (left > 0) {
+          const vols = drawnList.every((e) => !e.premN || (e.volN && !e.partVol));
+          const mv = sw.market.cv !== null && sw.market.pv !== null ? sw.market.cv + sw.market.pv : null;
+          const drawnV = drawnList.reduce((a, e) => a + (e.volN ? e.vol : 0), 0);
+          const volOk = vols && mv !== null && mv - drawnV >= -0.005 * mv;
+          rest = { id: "rest:market", group: "rest", label: "Not read", prem: left, premN: 1, read: 1, of: 1, value: { premium: left, volume: volOk ? Math.max(0, mv - drawnV) : null, lean: null }, lean: null, why: "rest" };
+          out.set(rest.id, rest);
+        }
+      }
+      const total = market !== null && over === null ? market : drawn;
       for (const e of out.values()) e.share = total > 0 && e.premN ? e.prem / total : null;
+      const byPrem = (a, b) => residualRank(a) - residualRank(b) || (b.value.premium === null ? -1 : b.value.premium) - (a.value.premium === null ? -1 : a.value.premium) || (a.label < b.label ? -1 : 1);
       const order = [];
-      for (const g of ["funds", "etf"]) order.push(...[...out.values()].filter((e) => e.group === g).map((e) => e.id));
-      order.push(...[...out.values()].filter((e) => e.group === "other").sort((a, b) => (b.value.premium === null ? -1 : b.value.premium) - (a.value.premium === null ? -1 : a.value.premium) || (a.label < b.label ? -1 : 1)).map((e) => e.id));
-      return { byId: out, order, total };
+      const all = [...out.values()];
+      order.push(...all.filter((e) => e.group === "funds").map((e) => e.id));
+      order.push(...all.filter((e) => e.group === "index").sort((a, b) => (INDEX_ROOTS.includes(a.label) ? INDEX_ROOTS.indexOf(a.label) : INDEX_ROOTS.length) - (INDEX_ROOTS.includes(b.label) ? INDEX_ROOTS.indexOf(b.label) : INDEX_ROOTS.length)).map((e) => e.id));
+      order.push(...all.filter((e) => e.group === "other").sort(byPrem).map((e) => e.id));
+      order.push(...all.filter((e) => e.group === "stocks").sort(byPrem).map((e) => e.id));
+      order.push(...all.filter((e) => e.group === "etf").map((e) => e.id));
+      if (rest) order.push(rest.id);
+      const tiles = order.map((id) => out.get(id));
+      return { byId: out, order, total, tiles, groups: GROUPS.filter((g) => tiles.some((t) => t.group === g)), sweep: sw, market, over, rest: rest ? rest.prem : null, drawn };
     };
     const INSPECT_F = () => {
       const host = document.getElementById("mkFloor");
@@ -605,8 +786,9 @@ try {
         readShown: (() => { const n = host.querySelector(".mk-fl-read"); return n.getClientRects().length ? { text: n.innerText, cut: n.scrollHeight > n.clientHeight + 1 } : null; })(), subShown: Boolean(sub && sub.getClientRects().length),
         read: host.querySelector(".mk-fl-read").textContent, note: host.querySelector(".mk-fl-note").textContent, legend: host.querySelector(".mk-fl-leg").textContent, empty: host.querySelector(".mk-fl-empty").textContent,
         funds: M && M.funds ? { src: M.funds.src, previous: M.funds.previous, session: M.funds.session, readAt: M.funds.readAt } : null, fundsWhy: M ? M.fundsWhy : null,
-        tiles: M ? M.tiles.map((t) => ({ id: t.id, group: t.group, label: t.label, basis: t.basis, n: t.n, v: window.FlowsUI.floor.valueOf(t, api.measure_()), lean: t.lean ? t.lean.cat : null, share: t.share, sess: t.sess ? { read: t.sess.read, of: t.sess.of, prem: t.sess.prem, premN: t.sess.premN, vol: t.sess.vol, volN: t.sess.volN, net: t.sess.net, gross: t.sess.gross, netN: t.sess.netN, whys: t.sess.whys, alias: t.sess.alias } : null })) : [],
-        scene: SC ? { hmax: SC.hmax, vMax: SC.vMax, tiles: SC.tiles.map((s) => ({ id: s.id, v: s.v, h: s.h, lean: s.lean, cap: s.cap, box: s.box })) } : null,
+        acct: M ? { market: M.market, rest: M.rest, drawn: M.drawn, over: M.over, total: M.total } : null,
+        tiles: M ? M.tiles.map((t) => ({ id: t.id, group: t.group, label: t.label, basis: t.basis, n: t.n, v: window.FlowsUI.floor.valueOf(t, api.measure_()), lean: t.lean ? t.lean.cat : null, ratio: t.lean ? t.lean.ratio : null, cover: t.lean ? t.lean.cover : null, why: t.leanWhy || null, share: t.share, sess: t.sess ? { read: t.sess.read, of: t.sess.of, prem: t.sess.prem, premN: t.sess.premN, vol: t.sess.vol, volN: t.sess.volN, net: t.sess.net, gross: t.sess.gross, netN: t.sess.netN, whys: t.sess.whys, alias: t.sess.alias } : null })) : [],
+        scene: SC ? { hmax: SC.hmax, vMax: SC.vMax, vMin: SC.vMin, scale: SC.scale, hFloor: SC.hFloor, W: SC.W, phone: SC.phone, lines: SC.lines, tiles: SC.tiles.map((s) => ({ id: s.id, row: s.row, col: s.col, x: s.x, v: s.v, h: s.h, lean: s.lean, cap: s.cap, box: s.box })) } : null,
         labels: api.labels().labels.map((l) => ({ text: l.text, box: l.box })), dropped: api.labels().dropped,
         hits: [...host.querySelectorAll(".mk-fl-hit")].map((b) => ({ id: b.dataset.id, label: b.getAttribute("aria-label") })),
         seg: [...document.querySelectorAll("#mkFloorCard .ui-seg")].map((sg) => [...sg.querySelectorAll(".ui-seg-i")].map((b) => [b.textContent, b.getAttribute("aria-selected"), b.disabled, b.title])),
@@ -616,39 +798,49 @@ try {
         tables: [...host.querySelectorAll(".mk-fl-t")].map((t) => t.querySelector("caption").textContent),
       };
     };
-    const verifyF = (f, block, measure) => {
+    const verifyF = (f, block, measure, { scale = "log" } = {}) => {
       const bad = [];
       const need = (c, m) => { if (!c) bad.push(m); };
       if (f.none || !f.scene) return ["the floor did not mount"];
       const X = sessExpected(block);
+      const phone = f.scene.phone;
       need(f.state === "ok" && f.basis === "session" && f.measure === measure, `state ${f.state}, basis ${f.basis}, measure ${f.measure}`);
-      need(f.tiles.map((t) => t.id).join("|") === X.order.join("|"), "tile order " + f.tiles.map((t) => t.id).join("|"));
-      need(!f.tiles.some((t) => t.group === "stocks"), "a stock tile is drawn in the session basis");
+      need(f.tiles.map((t) => t.id).join("|") === X.order.join("|"), "tile order " + f.tiles.map((t) => t.id).join("|") + " is not " + X.order.join("|"));
+      if (!X.sweep) need(!f.tiles.some((t) => t.group === "stocks"), "a stock tile is drawn in the session basis with no sweep");
       for (const t of f.tiles) {
         const e = X.byId.get(t.id);
         if (!e) { bad.push("unexpected tile " + t.id); continue; }
         need(t.sess && t.sess.read === e.read && t.sess.of === e.of, `${t.id} reads ${t.sess && t.sess.read} of ${t.sess && t.sess.of}, expected ${e.read} of ${e.of}`);
-        need(t.v === e.value[measure] || (t.v === null && e.value[measure] === null), `${t.id} ${measure} ${t.v} against ${e.value[measure]}`);
-        need((t.lean || null) === e.lean, `${t.id} lean ${t.lean} against ${e.lean}`);
+        need(t.v === e.value[measure] || (t.v === null && e.value[measure] === null) || (t.v !== null && e.value[measure] !== null && Math.abs(t.v - e.value[measure]) < 1e-6), `${t.id} ${measure} ${t.v} against ${e.value[measure]}`);
+        const el = e.lean;
+        need((t.lean || null) === (el ? el.cat : null) && (!el || (Math.abs(t.ratio - el.ratio) < 1e-9 && Math.abs(t.cover - el.cover) < 1e-9)) && (e.why ? t.why === e.why : true), `${t.id} lean ${JSON.stringify([t.lean, t.ratio, t.cover, t.why])} against ${JSON.stringify([el && el.cat, el && el.ratio, el && el.cover, e.why || null])}`);
         need((t.share === null && e.share === null) || Math.abs(t.share - e.share) < 1e-9, `${t.id} share ${t.share} against ${e.share}`);
       }
-      const vals = [...X.byId.values()].map((e) => e.value[measure]).filter((v) => v !== null).map(Math.abs);
-      const vMax = vals.length ? Math.max(...vals) : 0;
-      need(Math.abs(f.scene.vMax - vMax) < 1e-6, `the scale is ${f.scene.vMax}, expected ${vMax}`);
+      if (X.market !== null && X.over === null) {
+        const sum = f.tiles.reduce((a, t) => a + (t.share || 0), 0);
+        need(Math.abs(sum - 1) < 1e-9, "THE SHARES OF THE FLOOR ADD TO " + sum + ", NOT TO THE WHOLE MARKET");
+        need(Math.abs(f.acct.market - X.market) < 1 && Math.abs((f.acct.rest || 0) - (X.rest || 0)) < 1 && Math.abs(f.acct.drawn - X.drawn) < 1, "the account " + JSON.stringify(f.acct) + " against market " + X.market + ", drawn " + X.drawn + ", rest " + X.rest);
+      }
+      const { vMax, vMin } = scaleRef(X, measure);
+      const hmaxE = hmaxRef(linesOf(X, phone).length, f.scene.W, phone);
+      need(Math.abs(f.scene.vMax - vMax) < 1e-6 && Math.abs(f.scene.vMin - vMin) < 1e-6, `the scale is ${f.scene.vMin} to ${f.scene.vMax}, expected ${vMin} to ${vMax}`);
+      need(f.scene.scale === scale && Math.abs(f.scene.hFloor - H_FLOOR) < 1e-12 && Math.abs(f.scene.hmax - hmaxE) < 1e-9, `the floor draws ${f.scene.scale} heights to ${f.scene.hmax} with a floor of ${f.scene.hFloor}, the rule is ${scale} to ${hmaxE} with ${H_FLOOR}`);
+      for (const x of placement(f.scene, X, phone)) bad.push(x);
       for (const s of f.scene.tiles) {
         const e = X.byId.get(s.id);
         if (!e) continue;
         const v = e.value[measure];
         if (v === null) need(s.v === null && s.h === 0, `${s.id} has no figure and is not a flat dash`);
-        else need(Math.abs(s.h - (Math.abs(v) / vMax) * f.scene.hmax) < 1e-9, `${s.id} is not at its height on the session scale`);
+        else need(Math.abs(s.h - heightRef(v, vMin, vMax, hmaxE, scale)) < 1e-9, `${s.id} is not at its height on the session scale`);
       }
-      need(/Stocks show flagged windows only\./.test(f.note), "the caption about stocks is missing");
+      const closing = !X.sweep ? /Stocks are not drawn: the market sweep was not read for this session\./ : X.over !== null ? /The classes read add to \S+ more than the feed's own market total, so no remainder is drawn\./ : X.market === null ? /The feed's own market total was not read/ : /Every dollar: the classes drawn hold \S+ of the market's \S+/;
+      need(closing.test(f.note), "the caption does not account for the market: " + f.note);
       need(f.page.sh <= f.page.ih + 1 && f.page.sw <= f.page.iw, "the page scrolls");
       need(f.canvas.top + f.canvas.h <= f.mod.bottom + 1 && f.canvas.left + f.canvas.w <= f.mod.right + 1, "the canvas leaves its module");
       for (const s of f.scene.tiles) need(s.box[0] >= -1 && s.box[2] <= f.canvas.w + 1 && s.box[3] <= f.canvas.h + 1, `${s.id} leaves the canvas`);
-      let over = 0;
-      f.labels.forEach((a, i) => f.labels.forEach((b, j) => { if (j > i && a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3]) over++; }));
-      need(!over, over + " labels overlap");
+      let over = 0, firstPair = "";
+      f.labels.forEach((a, i) => f.labels.forEach((b, j) => { if (j > i && a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3]) { over++; if (!firstPair) firstPair = ` (first: "${a.text}" and "${b.text}")`; } }));
+      need(!over, over + " labels overlap" + firstPair);
       return bad;
     };
     const full = nightlyFunds();
@@ -667,7 +859,7 @@ try {
         if (m !== "premium") await pick(page, m);
         const f = await page.evaluate(INSPECT_F);
         eq(verifyF(f, full, m), [], `${w}x${h} SESSION ${m}: EVERY FUND TILE HAS A FIGURE, AT ITS HEIGHT ON ONE SESSION SCALE, COLOURED BY THE NET RATIO, NOTHING OVERLAPS OR SCROLLS`);
-        ok(f.tiles.every((t) => t.v !== null) && f.tiles.length === 4 + 11 + 6, `${w}x${h} ${m}: all ${f.tiles.length} fund tiles carry a value`);
+        ok(f.tiles.length === 4 + 6 + 5 + 11 && f.tiles.filter((t) => t.v === null).every((t) => t.id === "index:" + FUNDS_FAKE_EMPTY_ROOT), `${w}x${h} ${m}: all ${f.tiles.length} fund tiles carry a value but the index root the feed returned no row for`);
         await shot(page, `floor-session-${m}-${w}`);
       }
       eq(errors, [], `${w}: no page error in the session basis`);
@@ -682,8 +874,9 @@ try {
       ok(!/\bvendor\b|\btape\b|at ask|at bid/i.test(f.read + f.note + f.legend + f.hits.map((x) => x.label).join(" ")), "no provider wording in the readout, the caption or any pillar");
       eq(f.seg.map((g) => g.map((x) => x[0])), [["Flagged", "Session"], ["Premium", "Volume", "Net lean"]], "the Basis control sits beside the Height control");
       eq(f.seg[0].map((x) => x[1]), ["false", "true"], "and starts on Session when the address says so");
-      const alias = f.hits.find((x) => x.id === "other:Index options");
-      ok(/SPXW counted under SPX/.test(alias.label) && /NDXP counted under NDX/.test(alias.label) && /missing XSP/.test(alias.label) && /5 of 6 funds read/.test(alias.label), `a class with weekly roots says what is counted under what, and what is missing: ${alias.label}`);
+      const hitOf = (id) => (f.hits.find((x) => x.id === id) || { label: "" }).label;
+      ok(/SPXW counted under SPX/.test(hitOf("index:SPX")) && /NDXP counted under NDX/.test(hitOf("index:NDX")) && /RUTW counted under RUT/.test(hitOf("index:RUT")) && /MRUT counted under RUT/.test(hitOf("index:RUT")) && hitOf("index:" + FUNDS_FAKE_EMPTY_ROOT).includes(L.FUND_WHY.no_row),
+        `each index option root is its own pillar and says which weekly roots are counted under it, and the root the feed returned no row for says so: ${hitOf("index:SPX").slice(0, 160)} / ${hitOf("index:" + FUNDS_FAKE_EMPTY_ROOT).slice(0, 160)}`);
       const spy = f.hits.find((x) => x.id === "funds:SPY");
       ok(/Fixture Funds/.test(spy.label) && /holdings/.test(spy.label) && /top sectors Technology 30%/.test(spy.label) && /top countries United States 90%/.test(spy.label) && /net (creations|redemptions)/.test(spy.label), `the pillar of a fund with a description prints issuer, holdings, sectors, countries and share change: ${spy.label.slice(0, 220)}`);
       ok(!/assets under|AUM|expense/i.test(spy.label), "and never an amount whose unit the feed does not state");
@@ -711,7 +904,8 @@ try {
       ok(f.tiles.some((t) => t.group === "stocks") && f.tiles.length > 21, "the flagged basis keeps the stock row and draws every class");
       const unflagged = f.tiles.filter((t) => t.group !== "stocks" && t.n === 0);
       ok(unflagged.length >= 5, `${unflagged.length} fund tiles have no flagged window`);
-      ok(unflagged.every((t) => t.v === null) && f.scene.tiles.filter((s) => unflagged.some((t) => t.id === s.id)).every((s) => s.h === 0 && /^Session \$/.test(s.cap)), "and each is the dashed tile with its session figure as a caption, never a pillar");
+      const X0 = sessExpected(full);
+      ok(unflagged.every((t) => t.v === null) && f.scene.tiles.filter((s) => unflagged.some((t) => t.id === s.id)).every((s) => s.h === 0 && (X0.byId.get(s.id).premN ? /^Session \$/.test(s.cap) : s.cap === "Session \u2014")), "and each is the dashed tile with its session figure as a caption, never a pillar, a dash where the session has none");
       const x = unflagged[0], xe = sessExpected(full).byId.get(x.id);
       ok(f.hits.find((h2) => h2.id === x.id).label.includes("Session " + (await page.evaluate((v) => window.FlowsUI.F.money(v), xe.prem))), "and the pillar's sentence carries that figure beside its flagged state");
       ok(f.scene.tiles.filter((s) => !unflagged.some((t) => t.id === s.id) && s.v !== null).length > 0, "tiles with windows keep their flagged heights");
@@ -746,7 +940,7 @@ try {
       const quiet = alertsFixture({ n: 0, seed: 2, names: NAMES });
       const { context, page } = await open({ alerts: quiet, funds: { market: full, live: null, now: NOW } });
       const f = await page.evaluate(INSPECT_F);
-      ok(f.basis === "session" && f.state === "ok" && f.tiles.length === 21, "NO FLAGGED WINDOW AT ALL: the floor opens on the session basis instead of an empty message");
+      ok(f.basis === "session" && f.state === "ok" && f.tiles.length === 26, "NO FLAGGED WINDOW AT ALL: the floor opens on the session basis instead of an empty message");
       eq(verifyF(f, full, "premium"), [], "and it is the same session picture");
       await context.close();
     }
@@ -759,7 +953,7 @@ try {
         const f = await page.evaluate(INSPECT_F);
         eq(verifyF(f, dropped, m), [], `A CLASS WITH NO ROW (${m}): the one dashed fund tile is a flat dash and every other is as expected`);
         const dashed = f.tiles.filter((t) => t.v === null);
-        eq(dashed.map((t) => t.id), ["other:Volatility"], `${m}: Volatility is the only dashed fund tile`);
+        eq(dashed.map((t) => t.id), ["index:" + FUNDS_FAKE_EMPTY_ROOT, "other:Volatility"], `${m}: Volatility and the root with no row are the only dashed fund tiles`);
         ok(f.hits.find((x) => x.id === "other:Volatility").label.includes(L.FUND_WHY.no_row), `${m}: and its readout prints the reason sentence`);
       }
       await pick(page, "premium");
@@ -816,16 +1010,85 @@ try {
       await context.close();
     }
 
+    const sweepRows = () => {
+      const rows = [];
+      const push = (t, type, sector, cp, pp, bu, be, isIndex = false) => rows.push({ ticker: t, issue_type: type, is_index: isIndex, sector, call_premium: String(cp), put_premium: String(pp), call_volume: String(Math.round(cp / 400)), put_volume: String(Math.round(pp / 400)), bullish_premium: String(bu), bearish_premium: String(be) });
+      ["Technology", "Healthcare", "Energy", "Financial Services", ""].forEach((sec, k) => { for (let j = 0; j < 6; j++) { const cp = 4e6 * (k + 1) + j * 3e5, pp = 2.5e6 * (j + 1); push("SYX" + (100 + k * 10 + j), "Common Stock", sec, cp, pp, Math.round(cp * 0.42), Math.round(pp * 0.31)); } });
+      for (let j = 0; j < 4; j++) push("SYE" + (101 + j), "ETF", null, 3e6 + j * 1e6, 2e6, 1.6e6, 1.1e6);
+      for (let j = 0; j < 3; j++) push("SYI" + (101 + j), "Index", null, 9e6 - j * 2e6, 7e6, 4e6, 5e6, true);
+      for (const t of ["SPY", "QQQ", "XLK", "SPXW", "GLD"]) push(t, "ETF", null, 5e7, 4e7, 3e7, 2e7);
+      return rows;
+    };
+    const sweepBlock = (factor, { session = full.session } = {}) => {
+      const rows = sweepRows();
+      const probe = sweepAggregate(rows, { session, totals: null, pages: 1 });
+      const base = sessExpected(full).tiles;
+      const prem = Object.values(probe.classes).reduce((a, c) => a + c.cp + c.pp, 0) + base.reduce((a, e) => a + (e.premN ? e.prem : 0), 0);
+      const vol = Object.values(probe.classes).reduce((a, c) => a + c.cv + c.pv, 0) + base.reduce((a, e) => a + (e.volN ? e.vol : 0), 0);
+      const M = Math.round(prem * factor), V = Math.round(vol * 1.3);
+      const totals = [{ date: "2026-09-26", call_premium: "1", put_premium: "1" }, { date: session, call_premium: String(Math.round(M * 0.47)), put_premium: String(M - Math.round(M * 0.47)), call_volume: String(Math.round(V / 2)), put_volume: String(V - Math.round(V / 2)) }];
+      return { ...full, sweep: sweepAggregate(rows, { session, totals, pages: 1 }) };
+    };
+    const swb = sweepBlock(1.25), swbOver = sweepBlock(0.9);
+    {
+      const X = sessExpected(swb);
+      ok(X.sweep && X.rest > 0 && X.byId.has("stocks:No sector") && X.byId.has("stocks:Technology") && X.byId.has("other:Other ETFs") && X.byId.has("index:Other indices") && X.order[X.order.length - 1] === "rest:market",
+        "THE SWEEP WORLD: every stock sector, the ETFs and index roots outside the tables are classes, and the rest of the market is the last pillar");
+      ok(!X.tiles.some((t) => /^(SPY|QQQ|XLK|SPXW|GLD)$/.test(t.label) && t.sweep), "and the fund-table names the sweep also read are not counted a second time");
+      for (const [w, h] of [[1920, 1080], [1440, 820], [390, 844]]) {
+        const { context, page, errors } = await open({ viewport: { width: w, height: h }, coarse: w < 500, funds: { market: swb, live: null, now: NOW }, hash: "#view=floor&basis=session" });
+        for (const m of MEASURES) {
+          if (m !== "premium") await pick(page, m);
+          const f = await page.evaluate(INSPECT_F);
+          eq(verifyF(f, swb, m), [], `${w}x${h} SWEEP ${m}: EVERY DOLLAR OF THE FEED'S MARKET TOTAL IS A PILLAR, THE SHARES ADD TO THE WHOLE, AND THE REMAINDER STANDS LAST WITH NO LEAN`);
+          if (m === "premium") {
+            const fm = await page.evaluate(FMT, [["money", X.drawn], ["money", X.market], ["money", X.rest]]);
+            ok(f.note.includes("Every dollar: the classes drawn hold " + fm[0] + " of the market's " + fm[1] + "; the other " + fm[2] + " is in names no class read."), `${w}: the caption accounts for the market in dollars: ${f.note}`);
+            const rest = f.hits.find((x) => x.id === "rest:market");
+            ok(rest && /feed's own market total less every class read/.test(rest.label) && rest.label.includes("The feed reports this remainder only as a total, with no side."), `${w}: the remainder's pillar says where it comes from and why it has no lean: ${rest && rest.label.slice(0, 200)}`);
+            const tech = f.hits.find((x) => x.id === "stocks:Technology");
+            ok(tech && /6 names/.test(tech.label) && /the feed's screener, swept by premium/.test(tech.label), `${w}: a sector's pillar counts its names and names its source: ${tech && tech.label.slice(0, 200)}`);
+          }
+          await shot(page, `floor-sweep-${m}-${w}`);
+        }
+        eq(errors, [], `${w}: no page error in the sweep world`);
+        await context.close();
+      }
+      {
+        const XO = sessExpected(swbOver);
+        ok(XO.over > 0 && XO.rest === null, "THE OVER WORLD: the classes read add to more than the feed's market total");
+        const { context, page } = await open({ funds: { market: swbOver, live: null, now: NOW }, hash: "#view=floor&basis=session" });
+        const f = await page.evaluate(INSPECT_F);
+        eq(verifyF(f, swbOver, "premium"), [], "WHEN THE CLASSES READ EXCEED THE MARKET TOTAL NO REMAINDER IS DRAWN AND THE SHARES ARE OF THE FLOOR");
+        const fm = await page.evaluate(FMT, [["money", XO.over]]);
+        ok(f.note.includes("The classes read add to " + fm[0] + " more than the feed's own market total, so no remainder is drawn."), "and the caption says by how much: " + f.note);
+        await context.close();
+      }
+      {
+        const stale = { ...full, sweep: sweepAggregate(sweepRows(), { session: "2026-09-28", totals: null, pages: 1 }) };
+        const { context, page } = await open({ funds: { market: stale, live: null, now: NOW }, hash: "#view=floor&basis=session" });
+        const f = await page.evaluate(INSPECT_F);
+        eq(verifyF(f, stale, "premium"), [], "A SWEEP OF ANOTHER SESSION IS NOT DRAWN: the floor shows the fund table alone and says the stocks were not swept");
+        ok(!f.tiles.some((t) => t.group === "stocks" || t.id === "rest:market"), "and no stock or remainder pillar stands on it");
+        await context.close();
+      }
+    }
+
     const FUNDS_MUTANTS = [
       ["sum-bases: flagged and session premium added", 't.vals = { premium: s.premN ? s.prem : null,', 't.vals = { premium: s.premN ? s.prem + t.prem : null,', {}, "premium"],
       ["one-scale: session values drawn on the flagged scale", "const vMax = vals.length ? Math.max(...vals) : 0;", "const vMax = vals.length ? Math.max(...vals) + (M.flaggedTotal || 0) : 0;", {}, "premium"],
       ["zero-not-dash: a missing figure drawn as zero", "t.vals = { premium: s.premN ? s.prem : null, volume: s.volN ? s.vol : null, lean: s.netN ? s.net : null };", "t.vals = { premium: s.premN ? s.prem : 0, volume: s.volN ? s.vol : 0, lean: s.netN ? s.net : 0 };", { block: nightlyFunds({ drop: L.FLOOR_FUNDS.other.Volatility }) }, "premium"],
       ["fund-dropped-page: one fund missing from the page's table", 'Bonds: ["TLT", "IEF",', 'Bonds: ["TLT",', {}, "premium"],
       ["stale-as-today: an earlier session printed without its label", "previous: Boolean(session) }", "previous: false }", { block: nightlyFunds({ session: "2026-09-28", readAt: "2026-09-28T20:41:00.000Z" }) }, "premium"],
-      ["stocks-in-session: the stock row drawn in the session basis", 'const groups = GROUPS.filter((g) => basis !== "session" || g.id !== "stocks")', "const groups = GROUPS.filter(() => true)", {}, "premium"],
+      ["stocks-in-session: the stock row drawn in the session basis", "const ts = list.filter((t) => t.group === g.id && (basis !== \"session\" || t.sess));", "const ts = list.filter((t) => t.group === g.id);", {}, "premium"],
       ["eastern-stamp: the subtitle in Eastern time", 'const read = M.funds.readAt && F.when(M.funds.readAt, Date.now()) ? MID + "read " + F.when(M.funds.readAt, Date.now()) : "";', 'const read = MID + "read " + new Date(M.funds.readAt).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" }) + " ET";', {}, "premium"],
       ["previous-undated: a previous session drawn without its date and read time", 'return (M.funds.previous ? "Previous session" : "Session") + MID + M.funds.session + read;', 'return M.funds.previous ? "Previous session" : "Session" + read;', { block: nightlyFunds({ session: "2026-09-28", readAt: "2026-09-28T20:41:00.000Z" }) }, "premium"],
       ["session-undated: the session's own figures drawn without naming the session", 'return (M.funds.previous ? "Previous session" : "Session") + MID + M.funds.session + read;', 'return (M.funds.previous ? "Previous session" + MID + M.funds.session : "Whole session") + read;', {}, "premium"],
+      ["rest-dropped: the part of the market no class read left off the floor", "else if (left > 0) {", "else if (false) {", { block: swb }, "premium"],
+      ["over-ignored: classes past the market total drawn as if they fit", "if (left < -0.005 * market) over = -left;", "if (false) over = -left;", { block: swbOver }, "premium"],
+      ["etfs-as-index: the ETFs outside the table filed as index roots", 'else if (key === "etfs") t = ensure("other:" + SWEEP_ETFS, "other",', 'else if (key === "etfs") t = ensure("index:" + SWEEP_ETFS, "index",', { block: swb }, "premium"],
+      ["rest-leans: the remainder given a level lean", 'lnet: 0, lprem: left, lsided: 0, lN: 0, src: ["total"]', 'lnet: 0, lprem: left, lsided: left, lN: 1, src: ["total"]', { block: swb }, "premium"],
+      ["sweep-session-ignored: a sweep of another session drawn", "b.sweep.session === b.session && b.sweep.classes ? b.sweep : null", "b.sweep.classes ? b.sweep : null", { block: { ...full, sweep: sweepAggregate(sweepRows(), { session: "2026-09-28", totals: null, pages: 1 }) } }, "premium"],
     ];
     for (const [name, from, to, extra, measureKey] of FUNDS_MUTANTS) {
       ok(SRC.includes(from), `mutant "${name}" anchors on the served module`);
@@ -836,6 +1099,7 @@ try {
         context = r.context;
         const f = await r.page.evaluate(INSPECT_F);
         why = verifyF(f, block, measureKey)[0] || null;
+        if (!why && r.errors.length) why = "the page threw: " + String(r.errors[0]).slice(0, 100);
         if (!why && block.session !== SESSION) why = /^Previous session · \d{4}-\d{2}-\d{2} · read \d{4}-\d{2}-\d{2} \d{2}:\d{2} TRT$/.test(f.sub || "") ? null : "the previous session is not printed with its date and TRT read time: " + f.sub;
         if (!why && block.session === SESSION && !/^Session · 2026-09-29 · read 23:41 TRT$/.test(f.sub || "")) why = "the subtitle does not name the session in TRT: " + f.sub;
         if (!why) {
@@ -867,7 +1131,7 @@ try {
         if (!/Only the sector fund row could be read; each other fund says why\./.test(f.note)) bad.push("the caption does not say only the sector fund row was read: " + f.note);
         const bonds = f.hits.find((x) => x.id === "other:Bonds");
         if (!bonds || !bonds.label.includes(L.FUND_WHY.limited)) bad.push("a class the sector row lacks does not give its reason: " + (bonds && bonds.label));
-        if (f.tiles.filter((t) => t.group === "other").some((t) => t.v !== null)) bad.push("a class the sector row lacks carries a figure");
+        if (f.tiles.filter((t) => t.group === "other" || t.group === "index").some((t) => t.v !== null)) bad.push("a class the sector row lacks carries a figure");
         if (f.labels.some((l) => /none flagged/.test(l.text)) || (f.canvas.w >= 640 && !f.labels.some((l) => /none read/.test(l.text)))) bad.push("a row of the session floor with nothing read is labelled " + f.labels.filter((l) => /none/.test(l.text)).map((l) => l.text).join(", "));
         return { f, bad };
       };
@@ -908,9 +1172,9 @@ try {
       await r4.context.close();
       console.log("  planted none-flagged-in-session: " + (c4 || "NOT CAUGHT"));
       ok(c4 !== null, 'THE PLANTED WRONG BUILD "none-flagged-in-session: an unread row of the session floor called unflagged" FAILS');
-      const fbAnchor = 'fallback: Boolean(f.live.fallback) });';
+      const fbAnchor = 'fallback: Boolean(f.live.fallback), sweep: sweepOf(f.live) });';
       ok(SRC.includes(fbAnchor), 'mutant "fallback-unsaid" anchors on the served module');
-      const r3 = await open({ patch: { [JS]: [[fbAnchor, "fallback: false });"]] }, funds: { market: unavailable, live: fb, now: NOW } });
+      const r3 = await open({ patch: { [JS]: [[fbAnchor, "fallback: false, sweep: sweepOf(f.live) });"]] }, funds: { market: unavailable, live: fb, now: NOW } });
       const c3 = (await checkFallback(r3.page)).bad[0] || null;
       await r3.context.close();
       console.log("  planted fallback-unsaid: " + (c3 || "NOT CAUGHT"));

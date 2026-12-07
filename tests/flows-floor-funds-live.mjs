@@ -40,11 +40,25 @@ function cacheFake() {
   return { store, restore: () => { if (real === undefined) delete globalThis.caches; else globalThis.caches = real; } };
 }
 
-function feed({ session = DAY, drop = [], fail = false } = {}) {
+const SWEEP_SECTORS = ["Technology", "Healthcare", "Energy", "Financial Services", ""];
+const sweepWorld = (n = 620) => Array.from({ length: n }, (_, i) => {
+  const prem = 1e6 * (n - i), kind = i % 31 === 7 ? "ETF" : i % 97 === 3 ? "Index" : "Common Stock";
+  return { ticker: (kind === "ETF" ? "SYE" : kind === "Index" ? "SYI" : "SYX") + String(i).padStart(3, "0"), issue_type: kind, sector: kind === "Common Stock" ? SWEEP_SECTORS[i % 5] : null,
+    call_premium: String(prem * 0.6), put_premium: String(prem * 0.4), call_volume: 100 + i, put_volume: 50 + i, bullish_premium: String(prem * 0.5), bearish_premium: String(prem * 0.3) };
+});
+const MARKET_TOTAL = { call_premium: "250000000000", put_premium: "150000000000", call_volume: 9000000, put_volume: 8000000 };
+
+function feed({ session = DAY, drop = [], fail = false, sweep = null, sweepFail = false } = {}) {
   const calls = [];
   const fn = async (path, params) => {
     calls.push({ path, params: { ...params } });
     if (fail) throw new Error("feed failed");
+    if (path === "/api/market/total-options-volume") return { data: [{ date: session, ...MARKET_TOTAL }, { date: PREV, ...MARKET_TOTAL }] };
+    if (path === "/api/screener/stocks" && params && params.order === "premium") {
+      if (sweepFail) throw new Error("sweep failed");
+      const page = Number(params.offset) || 0;
+      return { data: (sweep || []).slice(page * 500, page * 500 + 500) };
+    }
     if (path === "/api/market/sector-etfs") return { data: [{ ticker: "XLE", prev_date: PREV, call_premium: "777", put_premium: "333", call_volume: 7, put_volume: 3, bullish_premium: "500", bearish_premium: "200" }] };
     const body = fakeFundsRead(path, params, session);
     return { data: body.data.filter((r) => !drop.includes(r.ticker)) };
@@ -72,8 +86,10 @@ async function tickChecks(W, label) {
     const r = await W.fundsTick(env(f), at("11:02"), { fetchVendor: vendor, log: quiet });
     const held = heldFunds(f);
     out.push(["THE FUNDS TICK WRITES live:funds in the session", r.written === true && held !== null]);
-    out.push(["with one feed call, the screener for every fund by ticker list and no date", vendor.calls.length === 1 && vendor.calls[0].path === "/api/screener/stocks" &&
+    out.push(["the first call is the screener for every fund by ticker list and no date", vendor.calls[0].path === "/api/screener/stocks" &&
       vendor.calls[0].params.ticker === readList().join(",") && vendor.calls[0].params.limit === 500 && !("date" in vendor.calls[0].params)]);
+    out.push(["then one page of the market sweep, which came back empty, and no market total read for it", vendor.calls.length === 2 && vendor.calls[1].params.order === "premium" && vendor.calls[1].params.offset === 0 &&
+      !("ticker" in vendor.calls[1].params) && !!held && held.payload.sweep && held.payload.sweep.status === "unavailable" && held.payload.sweep.why === "not_read"]);
     out.push(["under the Worker's funds writer, for today's session", !!held && held.writer === FUNDS_WRITERS.tick && held.source === "worker" && held.session === DAY && held.payload.session === DAY]);
     const rows = held ? held.payload.rows : {};
     out.push(["every index fund and sector ETF carries all six figures", [...FLOOR_FUNDS.funds, ...FLOOR_FUNDS.etf].every((t) => rows[t] && ["cp", "pp", "cv", "pv", "bu", "be"].every((k) => Number.isInteger(rows[t][k])))]);
@@ -85,7 +101,7 @@ async function tickChecks(W, label) {
     const vendor = feed({ drop: ["XLE", "SPY"] });
     await W.fundsTick(env(f), at("11:02"), { fetchVendor: vendor, log: quiet });
     const rows = (heldFunds(f) || { payload: { rows: {} } }).payload.rows;
-    out.push(["A FUND THE SCREENER MISSED IS FILLED FROM TIER 1'S SECTOR ROW of the same session, with no second call", vendor.calls.length === 1 &&
+    out.push(["A FUND THE SCREENER MISSED IS FILLED FROM TIER 1'S SECTOR ROW of the same session, with no sector call", !vendor.calls.some((c) => c.path === "/api/market/sector-etfs") &&
       rows.XLE && rows.XLE.src === "sector-etfs" && rows.XLE.cp === 9100 && rows.SPY && rows.SPY.src === "sector-etfs" && rows.SPY.pv === 8800]);
   }
   {
@@ -95,6 +111,30 @@ async function tickChecks(W, label) {
     await W.fundsTick(env(f), at("11:02"), { fetchVendor: vendor, log: quiet });
     const rows = (heldFunds(f) || { payload: { rows: {} } }).payload.rows;
     out.push(["an earlier session's sector row is never taken for today's", rows.XLE && rows.XLE.why === "no_row"]);
+  }
+  {
+    const f = fakeD1({ latencyMs: 0 });
+    const world = sweepWorld();
+    const vendor = feed({ sweep: world });
+    await W.fundsTick(env(f), at("11:02"), { fetchVendor: vendor, log: quiet });
+    const held = heldFunds(f), sw = held && held.payload.sweep;
+    const pages = vendor.calls.filter((c) => c.params && c.params.order === "premium");
+    out.push(["THE TICK SWEEPS THE MARKET: premium-ordered pages of 500 from offset 0 until a short page, with no date and no ticker list", pages.length === 2 &&
+      pages.every((c, i) => c.path === "/api/screener/stocks" && c.params.offset === i && c.params.limit === 500 && c.params.order_direction === "desc" && !("date" in c.params) && !("ticker" in c.params))]);
+    out.push(["and reads the feed's own market total once, after the pages", vendor.calls[vendor.calls.length - 1].path === "/api/market/total-options-volume" && vendor.calls.filter((c) => c.path === "/api/market/total-options-volume").length === 1]);
+    const stocks = world.filter((r) => r.issue_type === "Common Stock"), cents = (v) => Math.round(Number(v));
+    const want = {}; for (const r of stocks) { const k = "stock:" + (r.sector || "No sector"); want[k] = (want[k] || 0) + cents(r.call_premium) + cents(r.put_premium); }
+    const read = world.reduce((a, r) => a + cents(r.call_premium) + cents(r.put_premium), 0);
+    out.push(["every stock is in its sector's class, the premium summed exactly", !!sw && sw.session === DAY && sw.status === "ok" && Object.entries(want).every(([k, v]) => sw.classes[k] && sw.classes[k].cp + sw.classes[k].pp === v)]);
+    out.push(["the ETFs and indices outside the fund table are their own classes", !!sw && sw.classes.etfs && sw.classes.etfs.n === world.filter((r) => r.issue_type === "ETF").length && sw.classes.indices && sw.classes.indices.n === world.filter((r) => r.issue_type === "Index").length]);
+    out.push(["and the remainder is the market total less everything read", !!sw && sw.market && sw.rest && sw.rest.prem === cents(MARKET_TOTAL.call_premium) + cents(MARKET_TOTAL.put_premium) - read]);
+  }
+  {
+    const f = fakeD1({ latencyMs: 0 });
+    const vendor = feed({ sweepFail: true });
+    const r = await W.fundsTick(env(f), at("11:02"), { fetchVendor: vendor, log: quiet });
+    const held = heldFunds(f);
+    out.push(["A FAILED SWEEP STILL WRITES THE FUNDS, its sweep marked failed, never a zero", r.written === true && !!held && held.payload.rows.SPY && held.payload.sweep && held.payload.sweep.status === "unavailable" && held.payload.sweep.why === "failed" && Object.keys(held.payload.sweep.classes).length === 0]);
   }
   for (const [what, when] of [["before the open", at("09:20")], ["on a weekend", at("11:02", "2026-09-26")], ["twenty minutes after the close", at("16:20")]]) {
     const f = fakeD1({ latencyMs: 0 });
@@ -358,6 +398,9 @@ const PLANTS = [
   { name: "empty-block-written: a failed read writes a block of dashes over the held row", target: "shared", transforms: [["  if (payload.status === \"unavailable\") {\n    return { statement: null,", "  if (false) {\n    return { statement: null,"]] },
   { name: "stale-sector-row: an earlier session's sector row is taken for today's", target: "shared-leaf", transforms: [["if (!row || row.session !== session || typeof row.sectors !== \"string\") return null;", "if (!row || typeof row.sectors !== \"string\") return null;"]] },
   { name: "no-market-fallback: a refused fill answers pending though the sector row holds the last session", target: "shared", transforms: [["        if (kept) return liveResponse(kept, now, clock, { \"X-Funds-Fill\": why, \"X-Funds-Source\": \"live:market\" });\n", ""]] },
+  { name: "tick-no-sweep: the tick reads the funds and never sweeps the market", target: "shared", transforms: [["    if (writer === FUNDS_WRITERS.tick && answeredRaw(raws.funds)) {", "    if (false) {"]] },
+  { name: "sweep-on-fill: a reader's cold fill also sweeps the market", target: "shared", transforms: [["    if (writer === FUNDS_WRITERS.tick && answeredRaw(raws.funds)) {", "    if (answeredRaw(raws.funds)) {"]] },
+  { name: "sweep-dated: the live sweep asks for a date", target: "shared", transforms: [["const raw = await call(FUNDS_READ.path, sweepParams(page, date));", "const raw = await call(FUNDS_READ.path, sweepParams(page, \"2026-09-22\"));"]] },
   { name: "market-fallback-unexplained: a fund the sector row lacks answered as no row", target: "shared-leaf", transforms: [["  const reasons = new Map(reason ? readList().map((t) => [t, reason]) : []);", "  const reasons = new Map();"]] },
   { name: "no-single-flight: two readers at once run two fills", target: "worker", transforms: [["  if (!state.fundsFill) {\n    const gate = vendorGate(env, session);", "  if (true) {\n    const gate = vendorGate(env, session);"]] },
   { name: "no-member-gate: a member over the rate limit still fills", target: "worker", transforms: [["      if (!(await gate.member())) return { written: false, why: \"throttled\", calls: 0 };\n", ""]] },
