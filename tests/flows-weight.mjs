@@ -282,6 +282,14 @@ for (const name of RT_FALL.routes) {
   CEILING_KIB[name] += RT_FALL.bytes / 1024;
   GZIP_KIB[name] += RT_FALL.gzip / 1024;
 }
+const RT_ALERTS = { od: "DIR-2026-12-07-30", bytes: 1074, gzip: 172, routes: RT_HALTS.routes, why: "the same direction, item 30, strong flags caught on every page: the rail client carries the eleventh topic, wn (the strong Waterfall clusters the hub derives from the book, with the Neuron's note attached), merged latest-wins by cluster and capped at the 60 newest, its grace, the fallAlerts() reader the Neuron's orb calls, and a quiet subscription that registers no freshness entry so the topic never moves a page's pill; flows-rt.js is eager on these nine routes, so each carries the same bytes (40,134 to 41,208 raw)" };
+for (const name of RT_ALERTS.routes) {
+  CEILING_KIB[name] += RT_ALERTS.bytes / 1024;
+  GZIP_KIB[name] += RT_ALERTS.gzip / 1024;
+}
+const FALL_PAGE_ALERTS = { od: "DIR-2026-12-07-30", bytes: 666 + RT_ALERTS.bytes, gzip: 249 + RT_ALERTS.gzip, why: "the Waterfall page opens the cluster its address names (#ck=, the link on an orb card: it sets the page's name and side filters and selects the cluster's best print once the cluster is in a frame), flows-waterfall.js 34,598 to 35,264 B raw, and it loads the rail client eagerly, so it carries the strong-cluster topic's bytes like the nine routes above" };
+CEILING_KIB.waterfallPage += FALL_PAGE_ALERTS.bytes / 1024;
+GZIP_KIB.waterfallPage += FALL_PAGE_ALERTS.gzip / 1024;
 const BOARD_PREMIUM = { od: "DIR-2026-12-07-26", bytes: 3574, gzip: 957, routes: ["sidePage", "watchPage"], why: "the same direction on the boards: flows-board.js asks the rail for nf beside px, and its Premium column, its sort, its map and the Net premium chip turn to today's running total from net_flow:<T> when every name on the board has one, keep the ranking session's figures until then and once the stream goes quiet past its stale line, re-check at that line when no frame comes, and say in the column's title, the summary and the board's line which session they show" };
 for (const name of BOARD_PREMIUM.routes) {
   CEILING_KIB[name] += BOARD_PREMIUM.bytes / 1024;
@@ -441,7 +449,8 @@ const MEMBER_SLUG = { overviewPage: "overview", sidePage: "long", watchPage: "wa
 const ORACLE_FILES = ["/assets/js/flows-oracle-core.js", "/assets/js/flows-oracle.js", "/assets/js/flows-oracle-boot.js"];
 const NEURON_RESTORE = { bytes: 2922, why: "a Neuron hidden by mistake could only come back by a keyboard chord a phone cannot press; Hidden now leaves a restore button that offers Undo for ten seconds and then stays as a small Show the Neuron button, and restoring returns the mode chosen before hiding without pulling focus out of an open sheet, which grew flows-oracle.js from 39,034 to 41,956 B" };
 const ORB_SAY = { bytes: 736, why: "the orb docked in the top bar: placeSay lays the pill, the phone toast and the wide Undo in the bar's free span and marks data-room when it is too narrow, run on paint, on resize and from a ResizeObserver that destroy disconnects, which grew flows-oracle.js from 41,956 to 42,692 B" };
-const ORACLE_DEFERRED_KIB = 60 + (NEURON_RESTORE.bytes + ORB_SAY.bytes) / 1024;
+const ORB_FALL = { od: "DIR-2026-12-07-30", bytes: 3851, why: "the same direction, item 30: the Neuron's orb catches a strong Waterfall cluster on every page that holds the rail and has the Waterfall open to its reader; it joins the strong-cluster topic quietly, turns each newly strong cluster into a signal (the pill, a phone toast, one spoken line, a card under Right now with the prints, strikes and score and a link that opens the cluster on the Waterfall), and adds the Neuron's note to the card when it is written; flows-oracle.js 42,883 to 46,436 B and flows-oracle-core.js 21,770 to 22,068 B raw (the Waterfall wording)" };
+const ORACLE_DEFERRED_KIB = 60 + (NEURON_RESTORE.bytes + ORB_SAY.bytes + ORB_FALL.bytes) / 1024;
 const ORACLE_MARKUP_BYTES = 720;
 const NET_SETTLE = { bytes: 667, why: "the flow network waits up to 900 ms for sectors before its first draw, cancels that wait once it has drawn, and glides nodes only when a data arrival follows a complete draw, so a refresh no longer shows nodes sliding into place: flows-net.js 86,276 to 86,943 B raw" };
 const DEFERRED_KIB = {
@@ -456,6 +465,7 @@ DEFERRED_KIB.tickerPage += TICKER_STRIKES.deferredBytes / 1024;
 DEFERRED_KIB.ledgerPage += RT_PRINTS.bytes / 1024;
 DEFERRED_KIB.ledgerPage += RT_NETFLOW.bytes / 1024;
 DEFERRED_KIB.ledgerPage += RT_STRIKES.bytes / 1024;
+DEFERRED_KIB.ledgerPage += RT_ALERTS.bytes / 1024;
 DEFERRED_KIB.positioningPage = 80 + NN_ASK.bytes / 1024;
 DEFERRED_KIB.tickerPage += TICKER_CHART2.deferBytes / 1024;
 DEFERRED_KIB.tickerPage += TICKER_LOCAL.deferBytes / 1024;
@@ -692,7 +702,7 @@ for (const m of measured) {
 }
 
 {
-  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + RT_STRIKES.bytes + RT_FALL.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes, gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + RT_STRIKES.gzip + RT_FALL.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
+  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + RT_STRIKES.bytes + RT_FALL.bytes + RT_ALERTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes, gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + RT_STRIKES.gzip + RT_FALL.gzip + RT_ALERTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
   eq(judge(base).join("; "), "", "the ledger judge passes today's market route");
   ok(judge({ ...base, gzip: base.gzip + 8 * 1024 }).length > 0,
      "the judge fails a route inflated by 8 KiB of gzip");

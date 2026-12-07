@@ -36,7 +36,7 @@ export function harnessHtml({ mode = "on", slug = "unusual", body = BODY, active
 export async function open(browser, o = {}) {
   const {
     width = 1440, height = 820, reduced = false, mode = "on", slug = "unusual", html = null, records = {}, topBody, oracle = "ok",
-    time = "2026-10-14T15:30:00Z", cookies = [], mutate = {}, url = "/flows/unusual/", touch = false, extraRoutes = null, rt = true, fixtureHost = true,
+    time = "2026-10-14T15:30:00Z", cookies = [], mutate = {}, url = "/flows/unusual/", touch = false, extraRoutes = null, rt = true, fixtureHost = true, rtScript = null,
   } = o;
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: reduced ? "reduce" : "no-preference", hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
   const log = { requests: [], errors: [], vibrate: 0, oracleHits: 0, rafCalls: 0 };
@@ -58,7 +58,7 @@ export async function open(browser, o = {}) {
   await context.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     log.requests.push(u.pathname + u.search);
-    if (u.pathname === "/fx/fake-rt.js") return route.fulfill({ contentType: "text/javascript", body: rt ? FAKE_RT : "" });
+    if (u.pathname === "/fx/fake-rt.js") return route.fulfill({ contentType: "text/javascript", body: rt ? rtScript || FAKE_RT : "" });
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
