@@ -85,7 +85,7 @@ const segDist = ([px, py], [ax, ay], [bx, by]) => {
 const lineDist = (pt, line) => { let m = Infinity; for (let k = 1; k < line.length; k++) m = Math.min(m, segDist(pt, line[k - 1], line[k])); return m; };
 const SPRITE_D = SPRITE.match(/<symbol id="g-neuron" viewBox="0 0 24 24"><path d="([^"]+)"\/><\/symbol>/)[1];
 const LINE = flatten(SPRITE_D);
-const CSS_BOX = Number(NN_CSS.match(/\.nn-orb > \.ui-g \{[^}]*inline-size: calc\(var\(--s\) \* ([\d.]+)\)/)[1]);
+const CSS_BOX = Number(NN_CSS.match(/\.nn-orb > \.ui-g \{[^}]*inline-size: ([\d.]+)%; block-size: auto; aspect-ratio: 1;/)[1]) / 100;
 const PLANE = CSS_BOX * 2 / 24 / BK7.g;
 
 const glass = (page, sel) => page.evaluate(([s, line, plane, ng]) => {

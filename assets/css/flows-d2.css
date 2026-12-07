@@ -1058,7 +1058,7 @@
 .flows-body[data-design="2"] .hm-verdict.is-pending .hm-verdict-text, .flows-body[data-design="2"] .hm-verdict.is-old .hm-verdict-text { color: var(--label-2); }
 .flows-body[data-design="2"] .hm-stage[data-bento] > .hm-verdict { padding: var(--tp, 10px 14px); gap: 0; }
 .flows-body[data-design="2"] .hm-stage[data-bento] .hm-verdict-h { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "g meta more" "line line line"; row-gap: 6px; align-items: center; }
-.flows-body[data-design="2"] .hm-stage[data-bento] .hm-verdict-g { --s: 28px; }
+.flows-body[data-design="2"] .hm-stage[data-bento] > #hmVerdict .hm-verdict-g { --s: 28px; }
 .flows-body[data-design="2"] .hm-stage[data-bento] .hm-verdict-by { color: var(--label-1); font: 600 15px / 1.2 var(--font-text); letter-spacing: -0.01em; }
 .flows-body[data-design="2"] .hm-stage[data-bento] .hm-more { grid-area: more; align-self: center; justify-self: end; display: inline-grid; place-items: center; width: 28px; min-height: 28px; margin: 0 -6px 0 0; padding: 0; color: var(--label-3); }
 .flows-body[data-design="2"] .hm-stage[data-bento] .hm-more .ui-g { display: block; font-size: 14px; }
