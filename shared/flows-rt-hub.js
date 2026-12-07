@@ -14,6 +14,7 @@ import { eventRiskHalts } from "./flows-er-switch.js";
 import {
   SOCKET_LIMITS, socketUrl, socketWindowOk, wantChannels, parseMessage, backoffMs, shapePxTicks, shapeSocketFrame, mergePxRow, tickerOfPayload,
 } from "./flows-rt-socket.js";
+import { PRINTS_LIMITS, createPrintBook } from "./flows-rt-prints.js";
 
 const T0 = Date.now();
 
@@ -239,10 +240,10 @@ export function createSocketUpstream({
 }) {
   const redact = createRedactor(cfg.secrets);
   const L = SOCKET_LIMITS;
-  const fresh = () => ({ px: new Map(), fl: [], gx: new Map(), nw: [], ht: [] });
+  const fresh = () => ({ px: new Map(), fl: [], gx: new Map(), nw: [], ht: [], tr: [], trTouch: false });
   const zero = () => ({
     messages: 0, bytes: 0, flushes: 0, frames: 0, joins: 0, connects: 0, reconnects: 0, malformed: 0, oversize: 0, unsolicited: 0,
-    mismatch: 0, noBase: 0, shed: { px: 0, fl: 0, gx: 0, nw: 0, ht: 0 },
+    mismatch: 0, noBase: 0, recycles: 0, shed: { px: 0, fl: 0, gx: 0, nw: 0, ht: 0, tr: 0 },
   });
   let plan = null;
   let handlers = null;
@@ -266,6 +267,9 @@ export function createSocketUpstream({
   let lastData = { fl: null, nw: null, px: null, ht: null };
   let lastGx = new Map();
   let counters = zero();
+  let book = createPrintBook();
+  let staleSince = new Map();
+  const tradeNames = () => (plan && typeof plan.trades === "function" ? plan.trades().names.slice(0, L.trMax) : []);
 
   const fail = (at, code, extra = {}) => {
     lastError = { at, code, ...extra };
@@ -273,6 +277,8 @@ export function createSocketUpstream({
 
   function release() {
     gen++;
+    book.pause(now());
+    staleSince = new Map();
     const sock = ws;
     ws = null;
     open = false;
@@ -329,6 +335,10 @@ export function createSocketUpstream({
       const f = shapeSocketFrame("ht", batch.ht, { at, session });
       if (f.items.length || f.meta.dropped) frames.push(f);
     }
+    if (batch.tr.length || batch.trTouch) {
+      const f = shapeSocketFrame("tr", batch.tr, { at, session, prints: book, every: batch.trTouch });
+      if (f && f.items.length) frames.push(f);
+    }
     for (const f of frames) {
       if (!plan.topics.has(f.k)) continue;
       counters.frames++;
@@ -341,6 +351,13 @@ export function createSocketUpstream({
   }
 
   function ingest(k, name, payload, at) {
+    if (k === "tr") {
+      if (tickerOfPayload(payload) !== name) { counters.mismatch++; return; }
+      if (pending.tr.length >= L.pendingMax.tr) { counters.shed.tr++; return; }
+      pending.tr.push(payload);
+      arm();
+      return;
+    }
     if (k === "fl" || k === "nw" || k === "ht") {
       lastData[k] = at;
       if (pending[k].length >= L.pendingMax[k]) { counters.shed[k]++; return; }
@@ -370,6 +387,8 @@ export function createSocketUpstream({
       if (m.status === "ok") {
         acked.set(m.channel, "ok");
         attempt = 0;
+        const w = wanted.get(m.channel);
+        if (w && w.k === "tr") openPrints(w.name, at);
       } else acked.set(m.channel, m.detail ? redact(m.detail) : "refused");
       return;
     }
@@ -424,9 +443,37 @@ export function createSocketUpstream({
     sock.addEventListener("error", (event) => onError(g, event));
   }
 
+  function openPrints(name, at) {
+    const session = plan ? plan.session() : null;
+    if (!session) return;
+    const had = book.has(name);
+    if (book.open(name, at, session) && !had) { pending.trTouch = true; arm(); }
+  }
+
+  function settlePrints(want, at) {
+    const keep = new Set();
+    for (const w of want) if (w.k === "tr") keep.add(w.name);
+    for (const t of book.names()) if (!keep.has(t)) book.forget(t);
+    for (const w of want) if (w.k === "tr" && acked.get(w.channel) === "ok") openPrints(w.name, at);
+    for (const channel of joined) {
+      if (!channel.startsWith("option_trades:")) continue;
+      if (wanted.has(channel)) { staleSince.delete(channel); continue; }
+      const since = staleSince.get(channel);
+      if (since === undefined) { staleSince.set(channel, at); continue; }
+      if (at - since >= PRINTS_LIMITS.staleMs) return false;
+    }
+    return true;
+  }
+
   function reconcile(at) {
-    const want = wantChannels({ topics: plan.topics, focus: plan.focus(), gex: plan.gex().names });
+    const want = wantChannels({ topics: plan.topics, focus: plan.focus(), gex: plan.gex().names, trades: tradeNames() });
     wanted = new Map(want.map((w) => [w.channel, w]));
+    if (!settlePrints(want, at)) {
+      counters.recycles++;
+      release();
+      retryAt = at;
+      return false;
+    }
     for (const w of want) {
       if (joined.has(w.channel)) continue;
       if (joined.size >= L.joinMax) { release(); retryAt = at; return false; }
@@ -453,6 +500,10 @@ export function createSocketUpstream({
       return names.length > 0 && names.every((n) => acked.get("gex:" + n) === "ok" && lastGx.has(n) && at - lastGx.get(n) <= L.silentMs.gx);
     }
     if (k === "ht") return acked.get("trading_halts") === "ok" && lastMsgAt !== null && at - lastMsgAt <= L.silentMs.ht;
+    if (k === "tr") {
+      const names = tradeNames();
+      return names.length > 0 && names.every((n) => acked.get("option_trades:" + n) === "ok") && lastMsgAt !== null && at - lastMsgAt <= L.silentMs.tr;
+    }
     return false;
   }
 
@@ -464,6 +515,7 @@ export function createSocketUpstream({
       for (const n of names) if (lastGx.has(n)) at = Math.min(at, lastGx.get(n) + L.silentMs.gx + 1);
       return at;
     }
+    if (k === "tr") return lastMsgAt === null ? Infinity : lastMsgAt + L.silentMs.tr + 1;
     return Infinity;
   }
 
@@ -489,12 +541,15 @@ export function createSocketUpstream({
       lastData = { fl: null, nw: null, px: null, ht: null };
       lastGx = new Map();
       counters = zero();
+      book = createPrintBook();
+      staleSince = new Map();
     },
     stop() {
       running = false;
       release();
       if (flushTimer !== null) { timers.clear(flushTimer); flushTimer = null; }
       pending = fresh();
+      book = createPrintBook();
       plan = null;
       handlers = null;
     },
@@ -508,7 +563,7 @@ export function createSocketUpstream({
     },
     async tick(at) {
       if (!running || !plan) return;
-      if (flushTimer === null && (pending.px.size || pending.fl.length || pending.gx.size || pending.nw.length || pending.ht.length)) flush(at);
+      if (flushTimer === null && (pending.px.size || pending.fl.length || pending.gx.size || pending.nw.length || pending.ht.length || pending.tr.length || pending.trTouch)) flush(at);
       const phase = typeof plan.phase === "function" ? plan.phase() : null;
       eligible = !!cfg.key && plan.ready() && socketWindowOk(cfg.socketHours, phase);
       if (!eligible) {
@@ -540,6 +595,7 @@ export function createSocketUpstream({
       messages: counters.messages, bytes: counters.bytes, flushes: counters.flushes, frames: counters.frames, joins: counters.joins,
       connects: counters.connects, reconnects: counters.reconnects, malformed: counters.malformed, oversize: counters.oversize,
       unsolicited: counters.unsolicited, mismatch: counters.mismatch, noBase: counters.noBase, shed: { ...counters.shed },
+      prints: { names: book.names(), recycles: counters.recycles },
     }),
   };
 }
@@ -711,6 +767,7 @@ export class RtHub {
       names: () => this.pxNames(),
       focus: () => this.focus.slice(0, SOCKET_LIMITS.pxMax),
       gex: () => ({ names: this.gxNames.slice() }),
+      trades: () => ({ names: this.trNames.slice() }),
       base: () => this.base,
       stage: (t) => (this.roster ? this.roster.stage.get(t) || null : null),
     };
@@ -738,6 +795,7 @@ export class RtHub {
     this.session = null;
     this.base = null;
     this.gxNames = [];
+    this.trNames = [];
     this.demanded = new Set();
     this.namesKey = null;
     this.degraded = null;
@@ -906,9 +964,18 @@ export class RtHub {
     return streamEntry({ k: "ht", readAt: now, session: this.session, now, clock: this.clock, updatedAt: this.topics.ht.readAt });
   }
 
+  printsFresh(now) {
+    const phase = this.phase || phaseAt(now, this.clock);
+    if (!inSession(phase)) return socketOnlyStream("tr", this.session, "closed", "market-closed");
+    const covered = typeof this.upstream.covered === "function" && this.upstream.covered("tr", now);
+    if (!covered) return socketOnlyStream("tr", this.session);
+    return streamEntry({ k: "tr", readAt: now, session: this.session, now, clock: this.clock, updatedAt: this.topics.tr.readAt });
+  }
+
   freshOf(k, now) {
     const t = this.topics[k];
     if (k === "ht") return this.haltsFresh(now);
+    if (k === "tr") return this.printsFresh(now);
     if (!t.hasData) return pendingStream(k);
     return streamEntry({ k, readAt: t.readAt, vendorAt: t.vendorAt, session: this.session, now, clock: this.clock, updatedAt: t.readAt });
   }
@@ -1076,6 +1143,7 @@ export class RtHub {
     const list = this.liveSockets();
     const focus = [];
     const gx = [];
+    const tr = [];
     const want = new Set();
     let n = 0;
     for (const ws of list) {
@@ -1086,6 +1154,7 @@ export class RtHub {
       if (st.f) {
         focus.push(st.f);
         if (st.topics.has("gx")) gx.push(st.f);
+        if (st.topics.has("tr")) tr.push(st.f);
       }
     }
     const linger = RT_LIMITS.snapLingerMs * this.cfg.scale;
@@ -1098,6 +1167,8 @@ export class RtHub {
     this.focus = pickFocus(focus);
     this.gxNames = pickFocus(gx).slice(0, GX_NAMES);
     if (!this.gxNames.length) want.delete("gx");
+    this.trNames = pickFocus(tr).slice(0, PRINTS_LIMITS.namesMax);
+    if (!this.trNames.length) want.delete("tr");
     if (!this.haltsOn()) want.delete("ht");
     this.setDemand(want, now);
     return n;
@@ -1406,7 +1477,7 @@ export class RtHub {
       lastSnapAt: Number.isFinite(this.lastSnapAt) ? this.lastSnapAt : null,
       roster: {
         n: this.roster ? this.roster.names.length : 0, focus: this.focus, source: this.roster ? this.roster.focus.source : null,
-        at: this.rosterAt || null, error: this.rosterError, gex: this.gxNames,
+        at: this.rosterAt || null, error: this.rosterError, gex: this.gxNames, trades: this.trNames,
       },
       calls: { minuteTotal: this.budget.used(now), perMinute: this.budget.perMinute },
       degraded: this.degraded,

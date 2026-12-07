@@ -10,7 +10,7 @@ import { attachLoopbackSocket } from "./lib/ws-loopback.mjs";
 import { fakeBoards } from "../scripts/flows-legs/live-fake.mjs";
 import { easternDay, easternInstant, nextTradingDay } from "../shared/flows-freshness.js";
 import { wireSession, summariseWire } from "./lib/ws-wire.mjs";
-const RT_TOPIC_KEYS = ALL_TOPIC_KEYS.filter((k) => k !== "ht");
+const RT_TOPIC_KEYS = ALL_TOPIC_KEYS.filter((k) => k !== "ht" && k !== "tr");
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };

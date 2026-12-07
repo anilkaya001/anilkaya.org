@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.29.0 · 2026-12-07 · feature · Every option print of a name you read streams in live
 ## 2.28.0 · 2026-12-07 · feature · Every logo correct and filling its box
 ## 2.27.0 · 2026-12-07 · feature · Floor accounts for every dollar
 ## 2.26.1 · 2026-12-07 · performance · Correctness fixes: the insider reading, the index-fund tides, the report move, the realised-volatility window

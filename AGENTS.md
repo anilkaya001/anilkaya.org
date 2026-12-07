@@ -368,6 +368,7 @@ full generated index, and `docs/map-2026-10-05.md` is the frozen system map
 | `tests/flows-live-contract.mjs` | Live-layer builders, phases and states, byte ceilings, the one-writer scans, the `--live` dry run and the client helper. |
 | `shared/flows-rt.js` | The real-time rail's pure half: the frozen envelope, topic table, row columns and close codes, the owner switches (`rtSwitches`), `streamEntry` (the `entryOf` shape plus the lag guard), the parse of the 256-byte client messages, per-topic sequence counter and `createSeq` gap detector, the 240-call budget, lag statistics, the latest-wins and append-dedupe merges, the REST shapers `shapePx`, `shapeFl`, `shapeGx`, `shapeMk`, `shapeNw` (vendor body to neutral frame, calling the stored live keys' own shapers), `mergeTopic`, and `RT_UPSTREAM`, the one table from topic to REST request and to vendor socket channels. |
 | `shared/flows-rt-socket.js` | The vendor socket upstream's pure half (P2-30): the socket URL (the only place the token is put in a URL), the channels a demand wants (per-ticker only, at most eight price and three gex), the ack and data parser, the backoff table, and the shapers that turn a socket payload into the same neutral frame and row the REST shapers give (`patchPxRow` and `mergePxRow` keep a focus name's option-flow columns current under a socket price). |
+| `shared/flows-rt-prints.js`, `tests/flows-rt-prints.mjs` | Every option print of the names members are reading, classified live from the feed's socket (the `tr` topic of the rail). The hub joins `option_trades:<T>` for the focus ticker of each member socket that asks for `tr`, at most three names (`PRINTS_LIMITS.namesMax`), and never the all-tickers channel. `createPrintBook` keeps one session record a name in the Durable Object's memory and writes nothing to D1: each print is classified by `classifyPrint` of `shared/flows-tape-stats.js` (the feed's side tag first, the quote where there is none, a tag the quote contradicts counted as no side), deduplicated by its id (the last 6,000 a name), and added in integer cents to the premium at the ask, at the bid, at the midpoint (`atMid`) and with no side; multi-leg, dividend, arbitrage and cancelled prints are counted apart and left out of every total. Calls bought and puts sold (`bull`) and calls sold and puts bought (`bear`) are the lean by the side of the quote, a convention; taker delta dollars are side times size times the contract multiplier (`multiplierOf`: 100, NANOS 1, XSP 10, the feed's own rule) times delta times spot, kept only when the premium agrees with size times price times the multiplier to the cent (`notionalAgrees`) and the print has a spot, else counted in `dltOff`; sweep premium, extended-hours prints and 5-minute lean buckets (at most 24) beside them. Coverage is honest: `since` is when listening began for the session, `cov` the time the channel was acknowledged on an open socket, `gaps` the times the connection dropped, so a reconnect never passes for a full session. A prints channel nobody reads for two minutes (`staleMs`) recycles the connection, because the feed documents no leave. The ticker page subscribes `tr` and its live layer adds `prints <net>` to the Flow card's foot, with the sentence (since when, the share with a side, by side, taker delta, sweeps, gaps, what was left out) in its title and description. `tests/flows-rt-prints.mjs` holds the book to hand-labelled prints, coverage and buckets, the hub joining, booking, marking a gap and leaving the channel against the fake feed socket, and sixteen planted wrong builds. |
 | `shared/flows-rt-hub.js` | `RtHub` (demand, roster, scheduler tick, merge, frames, degrade and resync, hello, status; no REST in it), `createRestUpstream` (the REST adapter: every path, cursor, rotation, deadline and 429 pause lives here), `createSocketUpstream` and `createCompositeUpstream` (the vendor socket upstream behind `FLOWS_RT_UPSTREAM`, shared by every member), `createHub`, `loadRosterFromD1` (one read-only batch) and the `Pulse` Durable Object class wiring hibernatable sockets and alarms to the hub. Imports no `cloudflare:workers`, so Node loads it. |
 | `shared/flows-rt-routes.js` | `serveRt`: `/api/rt/ws`, `/api/rt/snap`, `/api/rt/status` inside `route()`; the kill switches, the audience gate, the origin check, and the forward to the one named object. |
 | `tests/flows-rt-contract.mjs`, `tests/rt-fixtures.mjs` | The rail with no server: envelope, shaper parity with the stored keys, merges, sequences, freshness classes and the lag guard, the adapter against a stub vendor, the hub on a fake clock (demand, closed sessions, degrade and recovery, hibernation, kill switches), the routes against a fake namespace, the roster SQL over `node:sqlite`, and CPU and bytes per poll. `rt-fixtures.mjs` is the shared fake vendor. |
@@ -1701,7 +1702,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 319 suites: 249 that need only Node (N), 56 that also
+`tests/suites/` registers 320 suites: 250 that need only Node (N), 56 that also
 need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1754,25 +1755,25 @@ flows-readers             flows-reading             flows-reading-terminal    fl
 flows-reads               flows-ready               flows-rebuild             flows-record
 flows-registry-contract   flows-relations           flows-relations-daily-render flows-relations-render
 flows-release             flows-reports             flows-rotation            flows-rotation-render
-flows-round               flows-rt                  flows-scores              flows-sfc
-flows-sfc-render          flows-sfc-route           flows-sfc-view            flows-sides
-flows-sign                flows-skyline-render      flows-smile-floor         flows-snow
-flows-snow-render         flows-starts              flows-stats               flows-stock
-flows-sweep               flows-tape-stats          flows-targets             flows-tide-daily
-flows-time                flows-transport           flows-truth               flows-universe
-flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
-flows-verdict             flows-vol                 flows-voldesk             flows-voldesk-render
-flows-volmap              flows-warnings            flows-weight              flows-write-batch
-flows-ws-probe            flows2-render             lab-write                 launch-readiness
-markets                   mastery                   math-browser              math-darkpool
-math-dealer               math-duplicates           math-flow                 math-format
-math-print                math-short                math-sigma                math-site
-math-time                 math-units                math-vol                  pipeline
-route-matrix              server-ai                 server-desk               server-desk-sc
-server-flowlab            server-identity           server-ingest             server-kernel
-server-log                server-macro              server-ops                server-oracle
-server-pages              server-router             server-rt                 server-voldesk
-staging
+flows-round               flows-rt                  flows-rt-prints           flows-scores
+flows-sfc                 flows-sfc-render          flows-sfc-route           flows-sfc-view
+flows-sides               flows-sign                flows-skyline-render      flows-smile-floor
+flows-snow                flows-snow-render         flows-starts              flows-stats
+flows-stock               flows-sweep               flows-tape-stats          flows-targets
+flows-tide-daily          flows-time                flows-transport           flows-truth
+flows-universe            flows-unusual             flows-variation           flows-vendor-budget
+flows-vendor-extras       flows-verdict             flows-vol                 flows-voldesk
+flows-voldesk-render      flows-volmap              flows-warnings            flows-weight
+flows-write-batch         flows-ws-probe            flows2-render             lab-write
+launch-readiness          markets                   mastery                   math-browser
+math-darkpool             math-dealer               math-duplicates           math-flow
+math-format               math-print                math-short                math-sigma
+math-site                 math-time                 math-units                math-vol
+pipeline                  route-matrix              server-ai                 server-desk
+server-desk-sc            server-flowlab            server-identity           server-ingest
+server-kernel             server-log                server-macro              server-ops
+server-oracle             server-pages              server-router             server-rt
+server-voldesk            staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):
