@@ -2543,12 +2543,14 @@ const SKEY = "sock-key-9f8e7d6c5b4a3921";
   deep(["", null, undefined, 7].map((k) => SOCK.socketUrl("https://x.test", k)), [null, null, null, null], "socket: no key, no URL");
   deep(["ftp://x.test", "not a url", null, 5].map((b) => SOCK.socketUrl(b, "k")), [null, null, null, null], "socket: and no URL for a base that is not http or https");
 
-  const names = Array.from({ length: 70 }, (_, i) => "SYA" + String(100 + i));
+  const names = Array.from({ length: 170 }, (_, i) => "SYA" + String(100 + i));
   const want = SOCK.wantChannels({ topics: new Set(TOPICS), focus: names, gex: names });
   const chans = want.map((w) => w.channel);
-  eq(SOCK.SOCKET_LIMITS.pxMax, 60, "socket: sixty price channels at most, the board roster after the members' own names");
-  eq(chans.length, 2 + SOCK.SOCKET_LIMITS.pxMax + SOCK.SOCKET_LIMITS.gxMax, "socket: two global channels, sixty price channels and three gex channels at most");
-  deep(chans.filter((c) => c.startsWith("price:")), names.slice(0, 60).map((t) => "price:" + t), "socket: price:<T> for the first sixty names, in order");
+  eq(SOCK.SOCKET_LIMITS.pxMax, 140, "socket: a hundred and forty price channels at most, the board roster after the members' own names");
+  ok(SOCK.SOCKET_LIMITS.joinMax <= 160, "socket: never more joins on one connection than the 160 the probe of 2026-12-07 saw acknowledged");
+  ok(SOCK.SOCKET_LIMITS.pendingMax.px >= SOCK.SOCKET_LIMITS.pxMax, "socket: one queued tick for every price name fits between two flushes");
+  eq(chans.length, 2 + SOCK.SOCKET_LIMITS.pxMax + SOCK.SOCKET_LIMITS.gxMax, "socket: two global channels, a hundred and forty price channels and three gex channels at most");
+  deep(chans.filter((c) => c.startsWith("price:")), names.slice(0, 140).map((t) => "price:" + t), "socket: price:<T> for the first hundred and forty names, in order");
   deep(chans.filter((c) => c.startsWith("gex:")), names.slice(0, 3).map((t) => "gex:" + t), "socket: gex:<T> for the first three");
   ok(chans.includes("flow-alerts") && chans.includes("news"), "socket: flow-alerts and news");
   ok(chans.every((c) => /^(flow-alerts|news|price:[A-Z][A-Z0-9.]*|gex:[A-Z][A-Z0-9.]*)$/.test(c)), "socket: never a global firehose: no bare price, gex, stock_screener, market_tide or net_flow");

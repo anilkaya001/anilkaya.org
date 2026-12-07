@@ -5,15 +5,15 @@ import { NETFLOW_LIMITS, shapeNetFlow } from "./flows-rt-netflow.js";
 import { GAMMA_LIMITS, shapeGamma } from "./flows-rt-gamma.js";
 
 export const SOCKET_LIMITS = Object.freeze({
-  pxMax: 60,
+  pxMax: 140,
   gxMax: 3,
-  joinMax: 80,
+  joinMax: 160,
   flushMs: 250,
   ackMs: 10000,
   messageBytesMax: 32768,
   backoffMs: Object.freeze([1000, 2000, 4000, 8000, 16000, 30000]),
   silentMs: Object.freeze({ fl: 8000, gx: 20000, nw: 60000, ht: 120000, tr: 120000, nf: 120000, gs: 120000 }),
-  pendingMax: Object.freeze({ px: 96, fl: 150, gx: 8, nw: 100, ht: 200, tr: PRINTS_LIMITS.pendingMax, nf: NETFLOW_LIMITS.pendingMax, gs: GAMMA_LIMITS.pendingMax }),
+  pendingMax: Object.freeze({ px: 160, fl: 150, gx: 8, nw: 100, ht: 200, tr: PRINTS_LIMITS.pendingMax, nf: NETFLOW_LIMITS.pendingMax, gs: GAMMA_LIMITS.pendingMax }),
   trMax: PRINTS_LIMITS.namesMax,
   nfMax: NETFLOW_LIMITS.namesMax,
   gsMax: GAMMA_LIMITS.namesMax,

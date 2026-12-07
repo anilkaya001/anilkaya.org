@@ -1902,7 +1902,7 @@ The real-time rail's pure half: the frozen envelope, topic table, row columns an
 
 ### `shared/flows-rt-socket.js`
 
-The vendor socket upstream's pure half (P2-30): the socket URL (the only place the token is put in a URL), the channels a demand wants (per-ticker only, at most eight price and three gex), the ack and data parser, the backoff table, and the shapers that turn a socket payload into the same neutral frame and row the REST shapers give (`patchPxRow` and `mergePxRow` keep a focus name's option-flow columns current under a socket price).
+The vendor socket upstream's pure half (P2-30): the socket URL (the only place the token is put in a URL), the channels a demand wants (per-ticker only, at most a hundred and forty price (the members' focus names, then the roster's) and three gex, inside the 160 joins the probe saw acknowledged on one connection), the ack and data parser, the backoff table, and the shapers that turn a socket payload into the same neutral frame and row the REST shapers give (`patchPxRow` and `mergePxRow` keep a focus name's option-flow columns current under a socket price).
 
 | File | Exports | Suites |
 |---|---|---|
