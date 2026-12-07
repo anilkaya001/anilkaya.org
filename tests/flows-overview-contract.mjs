@@ -2969,7 +2969,7 @@ try {
       "a rich name with a card links to its reader");
     ok(vol.stale, "an August regime read in September wears the stale mark on the module title");
     eq(vol.zero, "+$12.5M", "and the hero's 0DTE leg falls back to the regime's zero-day net premium");
-    eq(vol.m["RV 20d"], "11.8%", "the regime's realized vol is named by its own 20-day window");
+    eq(vol.m["RV 21d"], "11.8%", "the regime's realized vol is named by its own 21-session window, the feed's thirty days");
     const volSubs = await page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll("#ccVol .ui-metric"), (m) => [
       m.querySelector(".ui-metric-l").textContent.trim(), (m.querySelector(".ui-metric-s") || {}).textContent || ""])));
     eq(volSubs["IV 30d"], "SPY · pct 38", "and its 1-year IV percentile is called a percentile");

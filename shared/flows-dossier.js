@@ -597,7 +597,7 @@ export function buildPricePacket(inp) {
   } else if (uni) {
     if (!parts.some((p) => p.key === "universe")) parts.push({ kind: "nightly", key: "universe" });
     rec.fact("rvol", "Volume against its 30-day average", u.rvol, "ratio", { grade: ng });
-    rec.fact("rv20", "Realised volatility, 20 days", u.rv20, "vol", { grade: ng });
+    rec.fact("rv20", "Realised volatility, 21 sessions", u.rv20, "vol", { grade: ng });
     rec.fact("atr", "Average true range, 14 days", u.atr, "fraction", { grade: ng, note: "as a fraction of the close" });
     rec.fact("rsi", "RSI, 14 days", u.rsi, "index100", { grade: ng });
     rec.fact("adx", "ADX, 14 days (trend strength, not direction)", u.adx, "index100", { grade: ng });

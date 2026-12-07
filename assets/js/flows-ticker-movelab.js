@@ -185,7 +185,7 @@
       info("the typical daily move", () => ({
         title: "Typical daily move",
         lead: "The size of an ordinary day for " + t + ": 1.4826 times the median absolute deviation of its daily log returns over the last " + SESSIONS + " sessions, published by the nightly run.",
-        facts: [["Value", m.sig === null ? null : pctText(m.sig)], ["Window", "the last " + SESSIONS + " sessions, at least " + MIN_RETURNS + " usable"], ["Left out", "report sessions, splits, data breaks and gaps of more than " + MAX_GAP_DAYS + " calendar days"]],
+        facts: [["Value", m.sig === null ? null : pctText(m.sig)], ["Window", "the last " + SESSIONS + " sessions, at least " + MIN_RETURNS + " usable"], ["Left out", "splits, data breaks and gaps of more than " + MAX_GAP_DAYS + " calendar days"], ["Kept in", "report sessions, as in the counts below"]],
         notes: ["It is a median-based scale, so one wild day does not move it. The size is a log move, so a level is the card's price multiplied by e raised to plus or minus the size and a close beyond it is a day the ladder counts. A rise and a fall of the same size differ in percent: a size of 12% is a rise of 12.75% or a fall of 11.31%."],
       })));
   }

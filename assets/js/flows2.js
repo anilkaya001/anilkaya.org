@@ -129,7 +129,7 @@
     if (rows.length) {
       const box = el("div", "f2-rows");
       const head = el("div", "f2-row c4v f2-rh");
-      head.append(el("span", "", "Index"), el("span", "n", "IV 30d"), el("span", "n", "RV 20d"), el("span", "n", "Term"));
+      head.append(el("span", "", "Index"), el("span", "n", "IV 30d"), el("span", "n", "RV 21d"), el("span", "n", "Term"));
       box.append(head);
       for (const k of rows) {
         const x = by[k], i = x.tenors.indexOf(30);
