@@ -1,25 +1,24 @@
 :root {
-  --nn-cyan: #5ad8ff;
-  --nn-blue: #4a8dff;
-  --nn-violet: #9c6dff;
-  --nn-pink: #ff62c9;
-  --nn-ink-cyan: #8ee6ff;
-  --nn-ink-blue: #9dbcff;
-  --nn-ink-violet: #c4a8ff;
-  --nn-ink-pink: #ff9edc;
+  --nn-light: #f4f7ff;
+  --nn-warm: #ffdcbf;
+  --nn-cool: #cfe0ff;
   --nn-core: #070912;
-  --nn-cap: rgba(255, 255, 255, 0.34);
-  --nn-hair: rgba(255, 255, 255, 0.22);
-  --nn-shade: rgba(90, 110, 255, 0.35);
-  --nn-app-1: #2a6cf0;
-  --nn-app-2: #6a3fe0;
-  --nn-app-3: #c23aa8;
-  --nn-app-glow: rgba(90, 216, 255, 0.45);
-  --nn-ribbon-x: linear-gradient(90deg, var(--nn-cyan), var(--nn-blue) 25%, var(--nn-violet) 50%, var(--nn-pink) 75%, var(--nn-cyan));
-  --nn-ribbon-y: linear-gradient(180deg, var(--nn-cyan), var(--nn-blue) 25%, var(--nn-violet) 50%, var(--nn-pink) 75%, var(--nn-cyan));
-  --nn-ring: linear-gradient(135deg, var(--nn-cyan), var(--nn-blue) 35%, var(--nn-violet) 65%, var(--nn-pink));
-  --nn-word: linear-gradient(90deg, var(--nn-ink-cyan), var(--nn-ink-blue) 35%, var(--nn-ink-violet) 70%, var(--nn-ink-pink));
-  --nn-app: radial-gradient(70% 70% at 80% 90%, var(--nn-app-glow), transparent 70%), linear-gradient(140deg, var(--nn-app-1), var(--nn-app-2) 55%, var(--nn-app-3));
+  --nn-glass: #17191f;
+  --nn-cap: #ffffff57;
+  --nn-spec: #ffffff9e;
+  --nn-hair: #ffffff38;
+  --nn-rim: #ffffff80;
+  --nn-glow: #ffffff8c;
+  --nn-shade: #0000008c;
+  --nn-app-1: #272a33;
+  --nn-app-2: #0b0c10;
+  --nn-app-glow: #ffffff33;
+  --nn-run: transparent, var(--nn-cool) 30%, var(--nn-light) 50%, var(--nn-warm) 70%, transparent;
+  --nn-ribbon-x: linear-gradient(90deg, var(--nn-run));
+  --nn-ribbon-y: linear-gradient(180deg, var(--nn-run));
+  --nn-ring: linear-gradient(135deg, var(--nn-cool), var(--nn-light) 50%, var(--nn-warm));
+  --nn-word: linear-gradient(90deg, var(--nn-light), var(--nn-cool), var(--nn-warm));
+  --nn-app: radial-gradient(80% 60% at 30% 0%, var(--nn-app-glow), transparent 70%), linear-gradient(160deg, var(--nn-app-1), var(--nn-app-2));
   --nn-glow-w: 22px;
   --nn-rim-w: 1.5px;
   --nn-r: var(--r-lg);
@@ -29,22 +28,23 @@
   --nn-bloom: 720ms;
 }
 
-.nn-orb { --s: 40px; position: relative; display: inline-grid; place-items: center; flex: none; inline-size: var(--s); block-size: var(--s); border-radius: 50%; overflow: hidden; isolation: isolate; background: var(--nn-core); box-shadow: inset 0 1px 0 var(--nn-cap), inset 0 0 0 0.5px var(--nn-hair), 0 6px 18px -6px var(--nn-shade); }
-.nn-orb > i { position: absolute; inline-size: 82%; aspect-ratio: 1; border-radius: 50%; mix-blend-mode: screen; opacity: 0.62; }
-.nn-orb > i:nth-child(1) { left: -16%; top: -12%; background: radial-gradient(closest-side, var(--nn-cyan), transparent); }
-.nn-orb > i:nth-child(2) { right: -18%; top: 6%; background: radial-gradient(closest-side, var(--nn-violet), transparent); }
-.nn-orb > i:nth-child(3) { left: 6%; bottom: -22%; background: radial-gradient(closest-side, var(--nn-pink), transparent); }
+.nn-orb { --s: 40px; position: relative; display: inline-grid; place-items: center; flex: none; inline-size: var(--s); block-size: var(--s); border-radius: 50%; overflow: hidden; isolation: isolate; background: radial-gradient(circle at 50% 58%, var(--nn-glass), var(--nn-core) 74%); box-shadow: inset 0 0 0 0.5px var(--nn-hair), inset -1px -1.5px 0 -0.5px var(--nn-rim), 0 6px 18px -6px var(--nn-shade); }
+.nn-orb > i { position: absolute; inline-size: 82%; aspect-ratio: 1; border-radius: 50%; mix-blend-mode: screen; opacity: 0.16; }
+.nn-orb > i:nth-child(1) { left: -16%; top: -12%; background: radial-gradient(closest-side, var(--nn-cool), transparent); }
+.nn-orb > i:nth-child(2) { right: -18%; top: 6%; background: radial-gradient(closest-side, var(--nn-warm), transparent); }
+.nn-orb > i:nth-child(3) { left: 6%; bottom: -22%; background: radial-gradient(closest-side, var(--nn-light), transparent); }
 .nn-orb::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 50%; background: radial-gradient(circle, var(--nn-core) 0 26%, transparent 62%); opacity: 0.7; }
-.nn-orb::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 50%; background: radial-gradient(60% 46% at 34% 20%, var(--nn-cap), transparent 70%); }
-.nn-orb > .ui-g { position: relative; z-index: 3; inline-size: calc(var(--s) * 0.56); block-size: calc(var(--s) * 0.56); color: var(--label-1); stroke-width: 2.1; }
+.nn-orb::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 50%; background: radial-gradient(24% 13% at 30% 17%, var(--nn-spec), transparent), radial-gradient(60% 46% at 34% 20%, var(--nn-cap), transparent 70%); opacity: 0.85; }
+.nn-orb > .ui-g { position: relative; z-index: 3; inline-size: calc(var(--s) * 0.7); block-size: calc(var(--s) * 0.7); color: var(--nn-light); stroke-width: 1.9; filter: drop-shadow(0 0 calc(var(--s) * 0.05) var(--nn-glow)); }
 .nn-orb > canvas { position: absolute; inset: 0; z-index: 1; inline-size: 100%; block-size: 100%; border-radius: 50%; pointer-events: none; }
 .nn-orb.has-gl > i, .nn-orb.has-gl::before, .nn-orb.has-gl::after { display: none; }
+.nn-orb.has-gl > .ui-g { opacity: 0; }
 .nn-orb.is-32 { --s: 32px; } .nn-orb.is-44 { --s: 44px; } .nn-orb.is-52 { --s: 52px; } .nn-orb.is-56 { --s: 56px; }
 :is(.nn-host:is([data-nn="plain"], [data-nn="off"]) .nn-orb, .nn-orb:is([data-nn="plain"], [data-nn="off"])) > :is(i, canvas) { display: none; }
 :is(.nn-host[data-nn="plain"] .nn-orb, .nn-orb[data-nn="plain"]) { background: var(--fill-2); box-shadow: inset 0 0 0 0.5px var(--sep-strong); }
 :is(.nn-host[data-nn="plain"] .nn-orb, .nn-orb[data-nn="plain"]) > .ui-g { color: var(--label-2); }
 :is(.nn-host[data-nn="off"] .nn-orb, .nn-orb[data-nn="off"]) { background: transparent; box-shadow: inset 0 0 0 1px var(--sep-strong); }
-:is(.nn-host[data-nn="off"] .nn-orb, .nn-orb[data-nn="off"]) > .ui-g { color: var(--label-3); stroke-width: 1.6; }
+:is(.nn-host[data-nn="off"] .nn-orb, .nn-orb[data-nn="off"]) > .ui-g { color: var(--label-3); stroke-width: 1.6; filter: none; }
 :is(.nn-host:is([data-nn="plain"], [data-nn="off"]) .nn-orb, .nn-orb:is([data-nn="plain"], [data-nn="off"]))::after,
 :is(.nn-host:is([data-nn="plain"], [data-nn="off"]) .nn-orb, .nn-orb:is([data-nn="plain"], [data-nn="off"]))::before { content: none; }
 
@@ -79,7 +79,7 @@
 
 .nn-word { background: var(--nn-word); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; font: 600 20px / 1.1 var(--font-display); letter-spacing: -0.01em; }
 .nn-app { display: inline-grid; place-items: center; inline-size: 26px; block-size: 26px; border-radius: 8px; background: var(--nn-app); color: var(--label-1); box-shadow: inset 0 0 0 0.5px var(--nn-hair); }
-.nn-app .ui-g { inline-size: 62%; block-size: 62%; }
+.nn-app .ui-g { inline-size: 62%; block-size: auto; aspect-ratio: 1; }
 .nn-app.is-plain { background: var(--fill-2); color: var(--label-2); }
 .nn-app.is-off { background: transparent; color: var(--label-3); box-shadow: inset 0 0 0 1px var(--sep-strong); }
 .nn-calc { --s: 44px; flex: none; inline-size: var(--s); block-size: var(--s); display: inline-grid; place-items: center; border-radius: 30%; background: var(--fill-3); color: var(--label-3); box-shadow: var(--mat-edge); }
@@ -122,7 +122,7 @@
 
 @media (prefers-reduced-transparency: reduce) { .nn-orb > canvas { display: none; } }
 
-[data-nn-cite] { box-shadow: inset 0 0 0 1.5px var(--nn-violet), 0 0 0 1px var(--nn-cyan); }
+[data-nn-cite] { box-shadow: inset 0 0 0 1.5px var(--nn-light), 0 0 0 1px var(--nn-cool); }
 
 @media (forced-colors: active) {
   .nn-edge, .nn-veil, .nn-orb > i, .nn-orb > canvas, .nn-orb::before, .nn-orb::after { display: none; }

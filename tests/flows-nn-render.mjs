@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
 import * as PAGES from "../shared/flows-pages.js";
+import { GLASSES, bandIndices } from "../shared/flows-optics.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
@@ -20,8 +21,10 @@ const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
 const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\(|(?<![-\w])(?:white|black|red|green|blue|gray|grey|orange|yellow)(?![-\w])/;
-const GLYPH_NEURON = '<circle cx="12" cy="12" r="8.75"/><path d="M6.74 10.08A5.6 5.6 0 0 1 13.92 6.74"/><circle cx="12.7" cy="12.7" r="1.9" fill="currentColor" stroke="none"/>';
-const GLYPH_NEURON_S = '<circle cx="12" cy="12" r="8.75"/><path d="M6.74 10.08A5.6 5.6 0 0 1 13.92 6.74"/>';
+const MARK_D = "M4.8 19V7.34C4.8 6.72 4.8 5.96 5.28 5.48C5.76 5 6.52 5 7.14 5C7.19 5 8.76 5 10.16 7.59C10.82 8.81 11.57 10.85 12 12C12.43 13.15 13.18 15.19 13.84 16.41C15.24 19 16.81 19 16.86 19C17.48 19 18.24 19 18.72 18.52C19.2 18.04 19.2 17.28 19.2 16.66V5";
+const GLYPH_NEURON = `<path d="${MARK_D}"/>`;
+const GLYPH_NEURON_S = GLYPH_NEURON;
+const BK7 = bandIndices(GLASSES["N-BK7"]);
 const ALLOWED_PROPS = new Set(["offset", "easing", "composite", "computedOffset", "transform", "opacity"]);
 
 const SAMPLE = PAGES.tickerPage({ username: "t" });
@@ -54,7 +57,38 @@ async function open(body, o = {}) {
   return { context, page, errors };
 }
 
-const measure = (page, sel) => page.evaluate((s) => {
+function flatten(dPath) {
+  const tok = dPath.match(/[MLHVC]|-?\d*\.?\d+(?:e-?\d+)?/g);
+  const pts = [];
+  let i = 0, x = 0, y = 0, cmd = "";
+  const num = () => Number(tok[i++]);
+  while (i < tok.length) {
+    if (/[MLHVC]/.test(tok[i])) cmd = tok[i++];
+    if (cmd === "M" || cmd === "L") { x = num(); y = num(); pts.push([x, y]); }
+    else if (cmd === "H") { x = num(); pts.push([x, y]); }
+    else if (cmd === "V") { y = num(); pts.push([x, y]); }
+    else if (cmd === "C") {
+      const [x1, y1, x2, y2, x3, y3] = [num(), num(), num(), num(), num(), num()];
+      for (let k = 1; k <= 48; k++) {
+        const t = k / 48, u = 1 - t;
+        pts.push([u * u * u * x + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3, u * u * u * y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3]);
+      }
+      x = x3; y = y3;
+    } else throw new Error("unexpected path command " + cmd);
+  }
+  return pts;
+}
+const segDist = ([px, py], [ax, ay], [bx, by]) => {
+  const vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1)));
+  return Math.hypot(px - ax - vx * t, py - ay - vy * t);
+};
+const lineDist = (pt, line) => { let m = Infinity; for (let k = 1; k < line.length; k++) m = Math.min(m, segDist(pt, line[k - 1], line[k])); return m; };
+const SPRITE_D = SPRITE.match(/<symbol id="g-neuron" viewBox="0 0 24 24"><path d="([^"]+)"\/><\/symbol>/)[1];
+const LINE = flatten(SPRITE_D);
+const CSS_BOX = Number(NN_CSS.match(/\.nn-orb > \.ui-g \{[^}]*inline-size: calc\(var\(--s\) \* ([\d.]+)\)/)[1]);
+const PLANE = CSS_BOX * 2 / 24 / BK7.g;
+
+const glass = (page, sel) => page.evaluate(([s, line, plane, ng]) => {
   const cv = document.querySelector(s + " canvas");
   if (!cv) return null;
   const w = cv.width, h = cv.height;
@@ -64,33 +98,42 @@ const measure = (page, sel) => page.evaluate((s) => {
   x.drawImage(cv, 0, 0);
   const d = x.getImageData(0, 0, w, h).data;
   const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-  const px = (i, j) => { const k = (j * w + i) * 4; return [d[k], d[k + 1], d[k + 2], d[k + 3]]; };
-  const L = (p) => 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2]);
-  const R = w / 2;
-  let ring = 0, ringN = 0, core = 0, coreN = 0, coreMax = 0, left = 0, leftN = 0, right = 0, rightN = 0, sum = 0;
-  const hues = [];
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const p = px(i, j);
-    sum += p[0] + p[1] + p[2];
-    const dx = (i + 0.5 - R) / R, dy = (j + 0.5 - R) / R, r = Math.hypot(dx, dy);
-    if (r >= 0.85 && r <= 0.98) { ring += L(p); ringN++; }
-    if (r <= 0.45) { const l = L(p); core += l; coreN++; if (r <= 0.36 && l > coreMax) coreMax = l; }
-    if (r < 0.9) { if (dx < 0) { left += L(p); leftN++; } else { right += L(p); rightN++; } }
-    if (r < 0.92 && j >= 0.15 * h && j <= 0.35 * h) {
-      const mx = Math.max(p[0], p[1], p[2]), mn = Math.min(p[0], p[1], p[2]);
-      if (mx > 90 && (mx - mn) / mx > 0.35) {
-        let hh;
-        const dd = mx - mn;
-        if (mx === p[0]) hh = ((p[1] - p[2]) / dd + 6) % 6; else if (mx === p[1]) hh = (p[2] - p[0]) / dd + 2; else hh = (p[0] - p[1]) / dd + 4;
-        hues.push(hh * 60);
-      }
+  const dist = (gx, gy) => {
+    let best = Infinity;
+    for (let k = 1; k < line.length; k++) {
+      const [ax, ay] = line[k - 1], [bx, by] = line[k], vx = bx - ax, vy = by - ay;
+      const t = Math.max(0, Math.min(1, ((gx - ax) * vx + (gy - ay) * vy) / (vx * vx + vy * vy || 1)));
+      const dx = gx - ax - vx * t, dy = gy - ay - vy * t;
+      best = Math.min(best, dx * dx + dy * dy);
     }
+    return Math.sqrt(best);
+  };
+  const eta = 1 / ng;
+  const o = { on: 0, onN: 0, onMin: Infinity, off: 0, offN: 0, offMax: 0, ring: 0, ringN: 0, left: 0, leftN: 0, right: 0, rightN: 0, maxRB: 0, offRB: 0, sat: 0, disc: 0, sum: 0 };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = (j * w + i) * 4, R = d[k], G = d[k + 1], B = d[k + 2];
+    o.sum += R + G + B;
+    const px = (i + 0.5) / w * 2 - 1, py = 1 - (j + 0.5) / h * 2, r2 = px * px + py * py;
+    if (r2 >= 0.97) continue;
+    o.disc++;
+    const L = 0.2126 * lin(R) + 0.7152 * lin(G) + 0.0722 * lin(B), r = Math.sqrt(r2), nz = Math.sqrt(1 - r2);
+    const f = eta * nz - Math.sqrt(1 - eta * eta * (1 - nz * nz));
+    const tz = -eta + f * nz, step = -nz / tz;
+    const g = dist((px + f * px * step) / plane + 12, 12 - (py + f * py * step) / plane);
+    if (g <= 0.25) { o.on += L; o.onN++; o.onMin = Math.min(o.onMin, L); }
+    if (g >= 2.2 && r <= 0.66) { o.off += L; o.offN++; o.offMax = Math.max(o.offMax, L); o.offRB = Math.max(o.offRB, Math.abs(R - B)); }
+    if (r >= 0.9) { o.ring += L; o.ringN++; }
+    if (r < 0.9) { if (px < 0) { o.left += L; o.leftN++; } else { o.right += L; o.rightN++; } }
+    o.maxRB = Math.max(o.maxRB, Math.abs(R - B));
+    const mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+    if (mx > 60 && (mx - mn) / mx > 0.3) o.sat++;
   }
-  hues.sort((a, b) => a - b);
-  let clusters = 0, last = -999;
-  for (const hh of hues) if (hh - last >= 20) { clusters++; last = hh; }
-  return { ring: ring / ringN, core: core / coreN, coreMax, left: left / leftN, right: right / rightN, clusters, sum };
-}, sel);
+  return { on: o.on / o.onN, onN: o.onN, onMin: o.onMin, off: o.off / o.offN, offN: o.offN, offMax: o.offMax, ring: o.ring / o.ringN, left: o.left / o.leftN, right: o.right / o.rightN, maxRB: o.maxRB, offRB: o.offRB, sat: o.sat, disc: o.disc, sum: o.sum };
+}, [sel, LINE, PLANE, BK7.g]);
+const SAT_SHARE = 0.004;
+const IOR_SRC = "ior=vec3(" + [BK7.r, BK7.g, BK7.b].map((v) => Math.round(v * 1e4) / 1e4).join(",") + ")";
+const chroma = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return (Math.max(...v) - Math.min(...v)) / 255; };
+const rootHexes = (css) => [...css.slice(0, css.indexOf("\n}\n")).matchAll(/--nn-[\w-]+: (#[0-9a-fA-F]{6})/g)].map((m) => m[1]);
 
 const contrastOf = (l) => (0.9 + 0.05) / (l + 0.05);
 
@@ -192,7 +235,7 @@ const contrastOf = (l) => (0.9 + 0.05) / (l + 0.05);
   ok(/if \(i > 6\) \{\s*NN\.strip = 0;[\s\S]{0,600}?renderVerdict\(card, done\);/.test(tick), "the strip's think is cleared at the give-up, before the terminal state is drawn");
   ok(/b = "plain"/.test(tick) && /status: "fallback"/.test(tick), "the rail settles by what it shows and stops claiming it is generating");
   const oracle = read("assets/js/flows-oracle.js");
-  ok(!/requestAnimationFrame/.test(oracle) && /U\.nn\(host, want, "oracle"\)/.test(oracle) && /#g-neuron-s/.test(oracle), "the oracle drives its orb through FlowsUI.nn and draws the lens glyph");
+  ok(!/requestAnimationFrame/.test(oracle) && /U\.nn\(host, want, "oracle"\)/.test(oracle) && /#g-neuron-s/.test(oracle), "the oracle drives its orb through FlowsUI.nn and draws the N mark");
 }
 
 {
@@ -255,19 +298,24 @@ const contrastOf = (l) => (0.9 + 0.05) / (l + 0.05);
   const body = `<div id="o">${orbHtml("is-56", "idle", 'style="--s:56px"')}</div><div id="t">${orbHtml("is-56", "think", 'style="--s:56px"')}</div>`;
   const { context, page, errors } = await open(body);
   await page.waitForTimeout(500);
-  const m = await measure(page, "#o .nn-orb");
+  const m = await glass(page, "#o .nn-orb");
   ok(m !== null, "a 56 px idle orb mounts a canvas");
-  ok(m.ring > m.core * 1.2, `the rim is brighter than the centre (Fresnel): ${m.ring.toFixed(3)} against ${m.core.toFixed(3)}`);
-  ok(m.clusters >= 3, `the top band holds ${m.clusters} hues at least 20 degrees apart`);
+  ok(m.onN > 150 && m.offN > 1000, `the oracle places ${m.onN} pixels on the refracted mark and ${m.offN} in the glass between its strokes`);
+  ok(m.on >= 0.6 && m.onMin >= 0.4, `the light lies where Snell's law puts the mark: ${m.on.toFixed(3)} on average, ${m.onMin.toFixed(3)} at the least`);
+  ok(m.off <= 0.05 && contrastOf(m.offMax) >= 3, `the glass between the strokes stays dark: ${m.off.toFixed(3)} on average, ${contrastOf(m.offMax).toFixed(2)}:1 at its brightest`);
+  ok(m.on >= 15 * m.off, `the light stands out from the glass (${(m.on / m.off).toFixed(1)} times)`);
+  ok(m.ring > 2 * m.off, `the rim is brighter than the glass (Fresnel and the surround seen through the edge): ${m.ring.toFixed(3)} against ${m.off.toFixed(3)}`);
+  ok(m.offRB <= 4, `the glass is colourless: red and blue differ by ${m.offRB} at most between the strokes`);
+  ok(m.sat <= SAT_SHARE * m.disc, `no band of hue: ${m.sat} saturated pixels of ${m.disc}, all at the dispersing edge`);
+  ok(m.maxRB >= 20, `each channel takes its own index: red and blue part by ${m.maxRB} at the edges`);
   ok(Math.abs(m.left - m.right) > 0.004, `the key light makes the halves differ (${m.left.toFixed(3)}, ${m.right.toFixed(3)})`);
-  ok(contrastOf(m.coreMax) >= 3, `the centre stays dark enough for the glyph: ${contrastOf(m.coreMax).toFixed(2)}:1`);
-  const a = await measure(page, "#o .nn-orb");
+  const a = await glass(page, "#o .nn-orb");
   await page.waitForTimeout(250);
-  const b = await measure(page, "#o .nn-orb");
+  const b = await glass(page, "#o .nn-orb");
   eq(a.sum, b.sum, "two idle frames are identical");
-  const t1 = await measure(page, "#t .nn-orb");
+  const t1 = await glass(page, "#t .nn-orb");
   await page.waitForTimeout(400);
-  const t2 = await measure(page, "#t .nn-orb");
+  const t2 = await glass(page, "#t .nn-orb");
   ok(t1.sum !== t2.sum, "two think frames 400 ms apart differ");
   const before = await page.evaluate(() => window.__raf);
   await page.evaluate(() => document.querySelector("#t .nn-orb").setAttribute("data-nn", "idle"));
@@ -304,7 +352,20 @@ const contrastOf = (l) => (0.9 + 0.05) / (l + 0.05);
 
   ok(!COLOUR_LITERAL.test(ORB_JS), "the module carries no colour literal");
   ok(!/\/\*|(^|[^:"'`])\/\/\s/m.test(ORB_JS.replace(/https?:\/\/\S+/g, "")), "and no comment");
-  ok(ORB_JS.includes("1.49") && ORB_JS.includes("1.51") && ORB_JS.includes("1.53") && /refract\(I,n,e\)/.test(ORB_JS), "Snell with a separate index for each channel");
+  const ior = (ORB_JS.match(/ior=vec3\(([\d.]+),([\d.]+),([\d.]+)\)/) || []).slice(1).map(Number);
+  eq(ior, [BK7.r, BK7.g, BK7.b].map((v) => Math.round(v * 1e4) / 1e4), "each channel's index is N-BK7's at 650, 550 and 450 nm, from the optics leaf");
+  ok(/refract\(I,n,e\)/.test(ORB_JS) && /float F=fres\(ci,ior\[i\]\)/.test(ORB_JS) && !/pow\(1\.-ci,5\.\)/.test(ORB_JS), "Snell's law and the exact unpolarised Fresnel term per channel, no Schlick approximation");
+  const mark = JSON.parse("[" + ORB_JS.match(/var MARK = \[([^\]]+)\]/)[1] + "]");
+  const scale = Number(ORB_JS.match(/SCALE = ([\d.]+)/)[1]);
+  const pts = [];
+  for (let i = 0; i + 1 < mark.length - 2; i += 2) pts.push([mark[i] + 12, 12 - mark[i + 1]]);
+  eq(pts.length, 41, "the light is drawn from 41 points");
+  const worst = Math.max(...pts.map((q) => lineDist(q, LINE)));
+  ok(worst <= 0.03, `every point of the light lies on the sprite's mark (worst ${worst.toFixed(4)} glyph units)`);
+  ok(Math.hypot(pts[0][0] - LINE[0][0], pts[0][1] - LINE[0][1]) < 0.01 && Math.hypot(pts[40][0] - LINE[LINE.length - 1][0], pts[40][1] - LINE[LINE.length - 1][1]) < 0.01, "and it runs from the mark's first point to its last");
+  const sag = Math.max(...LINE.map((q) => lineDist(q, pts)));
+  ok(sag <= 0.04, `and the mark lies on the light: no point of the path is more than ${sag.toFixed(4)} glyph units from it`);
+  ok(Math.abs(scale * BK7.g * 24 / 2 - CSS_BOX) / CSS_BOX < 0.005, `seen through the glass the light is the CSS glyph's size (${(scale * BK7.g * 12).toFixed(4)} against ${CSS_BOX})`);
   const bytes = Buffer.byteLength(ORB_JS);
   console.log(`    flows-nn-orb.js: ${bytes} bytes`);
 }
@@ -316,6 +377,10 @@ const contrastOf = (l) => (0.9 + 0.05) / (l + 0.05);
   const kf = [...NN_CSS.matchAll(/@keyframes [^{]+\{(?:[^{}]|\{[^{}]*\})*\}/g)].map((m) => m[0]);
   ok(kf.length >= 10 && !kf.some((k) => /linear\(/.test(k)), "no linear() inside a keyframe");
   const rootEnd = NN_CSS.indexOf("\n}\n");
+  const hexes = rootHexes(NN_CSS);
+  ok(hexes.length >= 6 && hexes.every((h) => chroma(h) <= 0.26), `the Neuron's colours are white light and neutral glass: chroma at most ${Math.max(...hexes.map(chroma)).toFixed(2)} over ${hexes.length} tokens`);
+  ok(!/--nn-(cyan|blue|violet|pink)\b/.test(NN_CSS + ORB_JS), "no cyan, blue, violet or pink token is left");
+  ok(/\.nn-app \.ui-g \{[^}]*block-size: auto; aspect-ratio: 1;/.test(NN_CSS), "the app tile's glyph keeps its square without a percentage height");
   ok(!COLOUR_LITERAL.test(NN_CSS.slice(rootEnd)), "no colour literal outside the opening :root block");
   ok(!/\/\*/.test(NN_CSS), "no comment");
   ok(!/--up|--down|--warn|--s-green|--s-red|--s-orange|--s-yellow/.test(NN_CSS), "no up, down, warn or stale colour in the Neuron's ribbons");
@@ -337,19 +402,47 @@ const contrastOf = (l) => (0.9 + 0.05) / (l + 0.05);
     checks++;
   };
   await attempt("vortex restored", () => assert.ok(!PAGES_SRC.replace(GLYPH_NEURON, "M11.29 7.96Q13.75").includes("M11.29 7.96Q13.75")));
-  await attempt("single index", async () => {
-    const src = ORB_JS.replace("vec3(1.49,1.51,1.53)", "vec3(1.51,1.51,1.51)");
+  const plantOrb = async (src) => {
     assert.notEqual(src, ORB_JS);
     const w = await open(`<div id="o">${orbHtml("is-56", "idle")}</div>`, { orbSrc: src });
     await w.page.waitForTimeout(400);
-    const m = await measure(w.page, "#o .nn-orb");
+    const m = await glass(w.page, "#o .nn-orb");
     await w.context.close();
-    const base = await open(`<div id="o">${orbHtml("is-56", "idle")}</div>`);
-    await base.page.waitForTimeout(400);
-    const bm = await measure(base.page, "#o .nn-orb");
-    await base.context.close();
-    assert.ok(m.sum !== bm.sum);
-    assert.ok(m.clusters >= 3 && m.sum === bm.sum);
+    return m;
+  };
+  await attempt("single index", async () => {
+    const m = await plantOrb(ORB_JS.replace(IOR_SRC, "ior=vec3(1.5185,1.5185,1.5185)"));
+    assert.ok(m.maxRB >= 20);
+  });
+  await attempt("rainbow restored", async () => {
+    const m = await plantOrb(ORB_JS.replace('"col=1.-exp(-1.1*col);', '"col+=clamp(abs(fract(p.x*.5+vec3(0.,.6667,.3333))*6.-3.)-1.,0.,1.)*exp(-sq((p.y-.66+.28*p.x*p.x)/.05))*.8;col=1.-exp(-1.1*col);'));
+    assert.ok(m.sat <= SAT_SHARE * m.disc);
+  });
+  await attempt("mirrored mark", async () => {
+    const m = await plantOrb(ORB_JS.replace("NQ[i] = MARK[i] * SCALE;", "NQ[i] = MARK[i] * SCALE * (i % 2 ? 1 : -1);"));
+    assert.ok(m.on >= 0.6 && m.onMin >= 0.4);
+  });
+  await attempt("smoked glass over the light", async () => {
+    const m = await plantOrb(ORB_JS.replace("u[1][i]*em*(1.-F)", "u[1][i]*em*(1.-F)*.2"));
+    assert.ok(m.on >= 0.6 && m.onMin >= 0.4);
+  });
+  await attempt("schlick", () => {
+    const src = ORB_JS.replace("float F=fres(ci,ior[i]);", "float F=.04+.96*pow(1.-ci,5.);");
+    assert.notEqual(src, ORB_JS);
+    assert.ok(/float F=fres\(ci,ior\[i\]\)/.test(src) && !/pow\(1\.-ci,5\.\)/.test(src));
+  });
+  await attempt("mark off the sprite", () => {
+    const src = ORB_JS.replace("var MARK = [-7.2,", "var MARK = [-6.2,");
+    assert.notEqual(src, ORB_JS);
+    const mk = JSON.parse("[" + src.match(/var MARK = \[([^\]]+)\]/)[1] + "]");
+    const q = [];
+    for (let i = 0; i + 1 < mk.length - 2; i += 2) q.push([mk[i] + 12, 12 - mk[i + 1]]);
+    assert.ok(Math.max(...q.map((v) => lineDist(v, LINE))) <= 0.03);
+  });
+  await attempt("cyan restored", () => {
+    const css = NN_CSS.replace("--nn-light: #f4f7ff;", "--nn-light: #5ad8ff;");
+    assert.notEqual(css, NN_CSS);
+    assert.ok(rootHexes(css).every((h) => chroma(h) <= 0.26));
   });
   await attempt("frames at rest", async () => {
     const src = ORB_JS.replace('draw(o, 0, 0);', 'draw(o, 0, 0); requestAnimationFrame(function () {});');
@@ -367,7 +460,11 @@ const contrastOf = (l) => (0.9 + 0.05) / (l + 0.05);
   await attempt("@property angle", () => assert.ok(!/@property/.test(NN_CSS + "\n@property --a { syntax: '<angle>'; }")));
   await attempt("infinite iteration", () => assert.ok(!/infinite/.test(NN_CSS.replace("linear 56;", "linear infinite;"))));
   await attempt("background-position ribbon", () => assert.ok(!/@keyframes[^{]*\{[^@]*background-position/.test(NN_CSS + "\n@keyframes nn-x { to { background-position: 100% 0; } }\n")));
-  await attempt("up colour in ribbon", () => assert.ok(!/--nn-ribbon-x:[^;]*--up/.test(NN_CSS.replace("--nn-ribbon-x: linear-gradient(90deg, var(--nn-cyan)", "--nn-ribbon-x: linear-gradient(90deg, var(--up)"))));
+  await attempt("up colour in ribbon", () => {
+    const css = NN_CSS.replace("--nn-ribbon-x: linear-gradient(90deg, var(--nn-run));", "--nn-ribbon-x: linear-gradient(90deg, var(--up), var(--nn-run));");
+    assert.notEqual(css, NN_CSS);
+    assert.ok(!/--nn-ribbon-x:[^;]*--up/.test(css));
+  });
   await attempt("glow 40px", () => assert.ok(/--nn-glow-w: 22px/.test(NN_CSS.replace("--nn-glow-w: 22px", "--nn-glow-w: 40px"))));
   await attempt("glows visible under forced colours", () => assert.ok(/@media \(forced-colors: active\)[\s\S]*display: none/.test(NN_CSS.replace(".nn-edge, .nn-veil, .nn-orb > i, .nn-orb > canvas, .nn-orb::before, .nn-orb::after { display: none; }", ""))));
   await attempt("spoke on animationend", () => assert.ok(!/animationend/.test(UI_JS.replace("setTimeout(() => { if (el.dataset.nn", "el.addEventListener('animationend', () => { if (el.dataset.nn"))));
@@ -382,4 +479,4 @@ const contrastOf = (l) => (0.9 + 0.05) / (l + 0.05);
 }
 
 await browser.close();
-console.log(`✓ flows-nn-render: ${checks} assertions — the lens icon, the orb and edge states, the physics orb's pixels and frame census, reduced motion, forced colours and the stylesheet scans, with planted wrong builds, no server`);
+console.log(`✓ flows-nn-render: ${checks} assertions — the N mark, the orb and edge states, the glass orb against a refraction oracle and its frame census, reduced motion, forced colours and the stylesheet scans, with planted wrong builds, no server`);

@@ -4,43 +4,35 @@
   var U = window.FlowsUI;
   if (!U || U.nnOrb) return;
 
-  var MIN = 40, FRAME = 33, CAP = 180000, BLOOM = 720, TAU = 6.2832;
+  var MIN = 40, FRAME = 33, CAP = 180000, BLOOM = 720, TAU = 6.2832, SCALE = 0.0384;
+  var MARK = [-7.2,-7,-7.2,4.66,-7.19,5.15,-7.14,5.64,-7,6.11,-6.72,6.52,-6.31,6.8,-5.84,6.94,-5.35,6.99,-4.86,7,-4.35,6.9,-3.88,6.69,-3.45,6.41,-3.06,6.07,-2.7,5.69,-2.39,5.29,-2.1,4.86,-1.84,4.41,-1.16,2.97,-0.56,1.49,0,0,0.56,-1.49,1.16,-2.97,1.84,-4.41,2.1,-4.86,2.39,-5.29,2.7,-5.69,3.06,-6.07,3.45,-6.41,3.88,-6.69,4.35,-6.9,4.86,-7,5.35,-6.99,5.84,-6.94,6.31,-6.8,6.72,-6.52,7,-6.11,7.14,-5.64,7.19,-5.15,7.2,-4.66,7.2,7,0,0];
+  var SLOTS = MARK.length / 4;
   var VS = "attribute vec2 a;varying vec2 p;void main(){p=a;gl_Position=vec4(a,0.,1.);}";
   var FS = [
     "#ifdef GL_FRAGMENT_PRECISION_HIGH", "precision highp float;", "#else", "precision mediump float;", "#endif",
-    "varying vec2 p;uniform vec3 u[7];uniform float t,b,px;",
+    "varying vec2 p;uniform vec3 u[2];uniform vec4 nq[" + SLOTS + "];uniform float t,b,px,k;",
     "float sq(float x){return x*x;}",
-    "vec3 env(vec3 d){float h=d.y*.5+.5;vec3 c=mix(u[2],u[1],smoothstep(0.,.5,h));c=mix(c,u[0],smoothstep(.45,1.,h));",
-    "c+=u[3]*exp(-sq((d.y-.3)*5.))*(.45+.35*d.x);c+=u[0]*smoothstep(.7,1.,h)*.5;return c;}",
-    "vec3 hue(float h){return clamp(abs(fract(h+vec3(0.,.6667,.3333))*6.-3.)-1.,0.,1.);}",
+    "float fres(float c,float n){float s=sqrt(max(1.-(1.-c*c)/(n*n),0.));float a=(c-n*s)/(c+n*s),e=(s-n*c)/(s+n*c);return .5*(a*a+e*e);}",
+    "vec3 env(vec3 d,vec3 L){float c=smoothstep(.47,.31,-d.z),f=smoothstep(.15,-.15,d.z);",
+    "float v=.003+.006*smoothstep(.4,-.6,d.y)+c*(.12+.6*smoothstep(.05,.9,d.y))*mix(.08,1.,f)+14.*smoothstep(.95,.985,dot(d,L));",
+    "return u[0]+u[1]*v;}",
+    "float seg(vec2 P,vec2 a,vec2 c,inout float s,inout float fd,inout float fs){c-=a;float l=length(c);float h=clamp(dot(P-a,c)/max(l*l,1e-8),0.,1.);float d=length(P-a-c*h);if(d<fd){fd=d;fs=s+h*l;}s+=l;return d;}",
+    "float mark(vec2 P,out float fu){float fd=9.,fs=0.,s=0.;for(int i=0;i<" + (SLOTS - 1) + ";i++){vec4 q=nq[i];vec2 z=nq[i+1].xy;seg(P,q.xy,q.zw,s,fd,fs);seg(P,q.zw,z,s,fd,fs);}fu=fs/s;return fd;}",
     "void main(){float r2=dot(p,p),r=sqrt(r2);float aa=1.-smoothstep(1.-px*1.5,1.,r);",
     "if(aa<=0.){gl_FragColor=vec4(0.);return;}",
     "vec3 n=vec3(p,sqrt(max(1.-r2,0.))),I=vec3(0.,0.,-1.);",
-    "vec3 L=normalize(vec3(-.55+.3*sin(t),.62+.15*cos(t*.7),.55));",
-    "float ci=n.z,F=.04+.96*pow(1.-ci,5.);",
-    "vec3 rf=env(reflect(I,n)),tr=vec3(0.),ior=vec3(1.49,1.51,1.53);",
-    "for(int i=0;i<3;i++){float e=1./ior[i];vec3 T=refract(I,n,e);float len=-2.*dot(n,T);vec3 q=n+T*len;",
+    "vec3 L=normalize(vec3(-.68+.22*sin(t),.68+.1*cos(t*.7),-.2));",
+    "float ci=n.z,ph=fract(t*.6046);vec3 rf=env(reflect(I,n),L),ior=vec3(1.5146,1.5185,1.5254),col=vec3(0.);",
+    "for(int i=0;i<3;i++){float e=1./ior[i];vec3 T=refract(I,n,e);float F=fres(ci,ior[i]);float len=-2.*dot(n,T);vec3 q=n+T*len;",
     "vec3 T2=refract(T,-q,ior[i]);if(dot(T2,T2)<.01)T2=reflect(T,-q);",
-    "vec3 col=env(T2)*exp(-len*1.1);tr[i]=col[i];}",
-    "vec3 T=refract(I,n,1./1.51);float len=-2.*dot(n,T);vec3 em=vec3(0.);",
-    "vec3 l0=vec3(-.35,.3,.1)+.18*vec3(sin(t*1.1),cos(t*.9),sin(t*.7));",
-    "vec3 l1=vec3(.4,.1,-.1)+.18*vec3(cos(t),sin(t*1.3),cos(t*.6));",
-    "vec3 l2=vec3(-.05,-.45,.05)+.18*vec3(sin(t*.8),cos(t*1.2),sin(t));",
-    "for(int j=0;j<8;j++){vec3 q=n+T*len*((float(j)+.5)/8.);",
-    "em+=u[4]*exp(-dot(q-l0,q-l0)*9.)+u[5]*exp(-dot(q-l1,q-l1)*9.)+u[6]*exp(-dot(q-l2,q-l2)*9.);}",
-    "em*=len/8.*(1.1+b);",
-    "float arc=exp(-sq((p.y-(.66-.28*p.x*p.x))/.05))*smoothstep(0.,.35,p.y)*smoothstep(1.,.5,abs(p.x));",
-    "float thin=.5+.5*cos(ci*9.+t*.5);vec3 film=hue(.52-(p.x*.5+.5)*.62)*arc*(.6+.4*thin)*(1.+b);",
-    "vec3 H=normalize(L+vec3(0.,0.,1.));float nh=max(dot(n,H),0.);",
-    "vec3 spec=u[3]*(pow(nh,80.)*.9+pow(nh,12.)*.08);",
-    "vec3 col=tr*(1.-F)+rf*F+em+film;",
-    "col*=1.-.78*exp(-r2*3.);",
-    "col+=u[3]*pow(1.-ci,3.)*(.26+.1*b)*(.6+.4*dot(normalize(p+.001),vec2(-.7,.7)));",
-    "col+=spec;",
+    "float fu;float fd=mark((n+T*(-n.z/T.z)).xy,fu);float pu=k*exp(-sq((fu-ph)/.06));",
+    "float em=3.2*exp(-sq(fd/.011))+(.55*exp(-sq(fd/.034))+.07*exp(-sq(fd/.1)))*(1.+2.4*pu+.9*b);",
+    "vec3 tv=env(T2,L);col[i]=rf[i]*F+tv[i]*(1.-F)*(1.-F)+u[1][i]*em*(1.-F);}",
+    "col=1.-exp(-1.1*col);col=mix(12.92*col,1.055*pow(col,vec3(1./2.4))-.055,step(.0031308,col));",
     "gl_FragColor=vec4(col*aa,aa);}"
   ].join("\n");
 
-  var ORBS = new Map(), cx = null, loopOn = false;
+  var ORBS = new Map(), cx = null, NQ = null;
 
   function mq(q) { return !!(window.matchMedia && window.matchMedia(q).matches); }
   function tok(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
@@ -53,12 +45,14 @@
     var m = v.match(/[\d.]+/g) || [0, 0, 0, 1];
     return [m[0] / 255, m[1] / 255, m[2] / 255, m.length > 3 ? +m[3] : 1];
   }
-  function mix(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
-  function envs() {
-    var g = col("--ground-base"), out = [];
-    ["--aur-1", "--aur-2", "--aur-3"].forEach(function (n) { var a = col(n); out.push(mix(g, a, Math.min(1, a[3] * 5))); });
-    ["--label-1", "--nn-cyan", "--nn-violet", "--nn-pink"].forEach(function (n) { out.push(col(n).slice(0, 3)); });
-    return new Float32Array([].concat.apply([], out));
+  function lin(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+  function luma(c) { var y = 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]); return [y, y, y]; }
+  function envs() { return new Float32Array(luma(col("--ground-base")).concat(luma(col("--label-1")))); }
+  function plane() {
+    if (NQ) return NQ;
+    NQ = new Float32Array(MARK.length);
+    for (var i = 0; i < MARK.length; i++) NQ[i] = MARK[i] * SCALE;
+    return NQ;
   }
 
   function stateOf(el) {
@@ -97,7 +91,7 @@
     gl.clearColor(0, 0, 0, 0);
     o.gl = gl;
     o.cv = cv;
-    o.loc = { u: gl.getUniformLocation(pr, "u"), t: gl.getUniformLocation(pr, "t"), b: gl.getUniformLocation(pr, "b"), px: gl.getUniformLocation(pr, "px") };
+    o.loc = { u: gl.getUniformLocation(pr, "u"), nq: gl.getUniformLocation(pr, "nq"), t: gl.getUniformLocation(pr, "t"), b: gl.getUniformLocation(pr, "b"), k: gl.getUniformLocation(pr, "k"), px: gl.getUniformLocation(pr, "px") };
     cv.addEventListener("webglcontextlost", function (e) { e.preventDefault(); teardown(o); });
     var kids = el.children;
     el.insertBefore(cv, kids[3] || null);
@@ -110,6 +104,8 @@
     if (!gl) return;
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform3fv(o.loc.u, o.env);
+    gl.uniform4fv(o.loc.nq, plane());
+    gl.uniform1f(o.loc.k, o.state === "think" ? 1 : o.state === "refresh" ? 0.6 : 0);
     gl.uniform1f(o.loc.t, t);
     gl.uniform1f(o.loc.b, b);
     gl.uniform1f(o.loc.px, 2 / o.cv.width);

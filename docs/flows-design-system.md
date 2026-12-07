@@ -1233,9 +1233,10 @@ client asks the preference itself.
 ### One table
 
 The rims of "Glass optics" take their key and fill lights from the same
-three emitters (`sceneOf`). The Neuron orb reads its environment from
-`--aur-1` to `--aur-3`, which the generated sheet sets to the emitters on a
-designed page. The first paint is fitted to the table by the build, and the
+three emitters (`sceneOf`). The generated sheet sets `--aur-1` to
+`--aur-3` to the emitters on a designed page. The Neuron orb no longer reads
+them: since release 2.26.0 it is clear, colourless glass whose environment is
+the luminance of `--ground-base` and `--label-1`. The first paint is fitted to the table by the build, and the
 client is handed the table as numbers by the same build. The radiance
 functions in the client are the leaf's own source: the build writes them
 between the file's strict opener and its roles (`GLASS_MIRROR`), and
