@@ -4,8 +4,8 @@ import { easternDay } from "./flows-freshness.js";
 export const GAMMA_LIMITS = Object.freeze({
   namesMax: 2,
   staleMs: 120000,
-  pendingMax: 2400,
-  rowsMax: 3000,
+  pendingMax: 8000,
+  rowsMax: 8000,
 });
 
 export const GAMMA_FIELDS = Object.freeze(["t", "e", "k", "at", "oi", "day"]);
