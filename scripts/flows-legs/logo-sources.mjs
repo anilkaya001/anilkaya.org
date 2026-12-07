@@ -49,7 +49,7 @@ export const LOGO_SOURCES = Object.freeze({
   VG: own("https://ventureglobal.com/wp-content/uploads/2024/11/cropped-VG_Favicon-1-180x180.png", "wrong"),
   VNOM: own(s2("www.viperenergy.com"), "missing"),
   VOYG: own("https://voyagertechnologies.com/wp-content/uploads/2025/03/Favicon_64x64.svg", "missing"),
-  VSXY: own("https://www.victoriassecret.com/assets/m6830-U8JMuEQjSoSZGFEaTl6bTg/images/apple-touch-icon.png", "missing"),
+  VSXY: own(s2("victoriassecret.com"), "missing"),
   XE: own("https://cdn.x-energy.com/wp-content/uploads/2026/02/13125906/cropped-symbol_X.png", "missing"),
   YUMC: own("https://www.yumchina.com/logo.png", "wrong"),
 });
