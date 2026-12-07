@@ -1,4 +1,5 @@
 import { SECTION_CAPS, forReading, readIndex, unknownEntries, vetReading } from "./flows-reading.js";
+import { vetSlotted } from "./flows-reading-slots.js";
 import { numeralsIn } from "./flows-ask.js";
 
 export const SALVAGE_NOTE = "the model's reply was cut off; the list of what is not known is the site's own";
@@ -295,9 +296,10 @@ export function salvageReading(text, dossier, tags, opts = {}) {
     salvaged: false, truncated: false, kept: 0, scanned: 0, guard: null, note: null,
   });
   if (raw.length > SECTION_CAPS.reply) return refuse("oversize", raw.length + " characters against " + SECTION_CAPS.reply);
+  const vet = opts.slots === true ? vetSlotted : vetReading;
   const part = parseReadingPartial(raw);
   if (!part.truncated) {
-    const whole = vetReading(raw, dossier, tags, opts);
+    const whole = vet(raw, dossier, tags, opts);
     return { ...whole, salvaged: false, truncated: false, kept: keptCount(whole.sections), scanned: part.kept, guard: null, note: null };
   }
   if (part.value === null) return refuse("unparsable");
@@ -309,7 +311,7 @@ export function salvageReading(text, dossier, tags, opts = {}) {
     const t = trimToCites({ text: part.open.text, cites: part.open.cites }, index);
     if (t) { placeOpen(reply, part.open, { text: t.text, cites: t.cites }); trimmed = true; }
   }
-  const verdict = vetReading(reply, dossier, tags, opts);
+  const verdict = vet(reply, dossier, tags, opts);
   const kept = keptCount(verdict.sections);
   const sections = verdict.ok ? { ...verdict.sections, unknown: unknownEntries(dossier) } : verdict.sections;
   return {

@@ -7,14 +7,36 @@ export const AI_CALL_EPOCH = 2;
 export const AI_LENGTH_RETRY_MS = 60 * 60 * 1000;
 
 const CHAT_COMPLETIONS_SCHEMA = /^@cf\/zai-org\//;
+const REASONING_EFFORT = /^@cf\/deepseek-ai\/deepseek-v4/;
 
-export function modelInput(model, messages, { maxTokens, temperature } = {}) {
+export const SCHEMA_MODELS = /^@cf\/(?:deepseek-ai\/deepseek-v4|openai\/gpt-oss-)/;
+
+export function keepsSchema(model) {
+  return typeof model === "string" && SCHEMA_MODELS.test(model);
+}
+
+function schemaFormat(model, schema) {
+  if (!keepsSchema(model) || !schema || typeof schema !== "object" || typeof schema.name !== "string" || !schema.schema) return null;
+  return { type: "json_schema", json_schema: { name: schema.name, schema: schema.schema, strict: true } };
+}
+
+export function modelInput(model, messages, { maxTokens, temperature, schema } = {}) {
   if (typeof model === "string" && CHAT_COMPLETIONS_SCHEMA.test(model)) {
     return {
       messages,
       max_completion_tokens: maxTokens,
       temperature,
       chat_template_kwargs: { enable_thinking: false },
+    };
+  }
+  if (typeof model === "string" && REASONING_EFFORT.test(model)) {
+    const format = schemaFormat(model, schema);
+    return {
+      messages,
+      max_completion_tokens: maxTokens,
+      temperature,
+      reasoning_effort: "none",
+      ...(format ? { response_format: format } : {}),
     };
   }
   return { messages, max_tokens: maxTokens, temperature };
@@ -83,11 +105,26 @@ export function aiChain(env) {
   return fallback === null || fallback === primary ? [primary] : [primary, fallback];
 }
 
-export function aiCallSignature(env) {
-  const joined = aiChain(env).join("|");
+export function readChain(env) {
+  const read = envModel(env, "FLOWS_READ_MODEL");
+  const ask = aiChain(env);
+  if (read === null || !ask.length) return ask;
+  return [read, ...ask.filter((m) => m !== read)].slice(0, 2);
+}
+
+const signatureOf = (chain) => {
+  const joined = chain.join("|");
   let h = 5381;
   for (let i = 0; i < joined.length; i++) h = (((h << 5) + h) ^ joined.charCodeAt(i)) >>> 0;
   return "ai" + AI_CALL_EPOCH + "." + h.toString(36);
+};
+
+export function aiCallSignature(env) {
+  return signatureOf(aiChain(env));
+}
+
+export function readCallSignature(env) {
+  return signatureOf(readChain(env));
 }
 
 function parseRates(raw) {
@@ -100,6 +137,8 @@ export function modelRates(env, model) {
   const [primary, fallback] = aiChain(env);
   if (model === primary) return parseRates(env && env.FLOWS_ASK_NEURONS);
   if (fallback && model === fallback) return parseRates(env && env.FLOWS_ASK_FALLBACK_NEURONS);
+  const read = envModel(env, "FLOWS_READ_MODEL");
+  if (read !== null && primary !== undefined && model === read) return parseRates(env && env.FLOWS_READ_NEURONS);
   return null;
 }
 
@@ -113,7 +152,7 @@ export const AI_BUDGET_MARK = "FLOWS_AI_BUDGET_SPENT";
 export const AI_SPEND_UNREAD = "the day's spend could not be read";
 export const AI_CAP_DEFAULT_NEURONS = 30000;
 export const AI_CAP_DEFAULT_CALLS = 2500;
-export const AI_WORST_RATES = Object.freeze({ inPerM: 26668, outPerM: 204805 });
+export const AI_WORST_RATES = Object.freeze({ inPerM: 27273, outPerM: 204805 });
 
 const wholeOr = (raw, fallback) => {
   if (raw === undefined || raw === null || String(raw).trim() === "") return fallback;

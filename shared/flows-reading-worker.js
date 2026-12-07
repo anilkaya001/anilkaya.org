@@ -1,10 +1,11 @@
 import {
-  aiChain, aiCallSignature, modelRates, AI_INTRADAY_REFRESH_MS, AI_LENGTH_RETRY_MS, AI_DAILY_NEURONS, aiCapNeurons, aiCapCalls,
+  readChain, readCallSignature, modelRates, AI_INTRADAY_REFRESH_MS, AI_LENGTH_RETRY_MS, AI_DAILY_NEURONS, aiCapNeurons, aiCapCalls,
 } from "./flows-ai.js";
 import {
   READING_VERSION, READING_MAX_TOKENS, READING_TEMPERATURE, heldTags, readingFallback, readingShape, absentShape, hasSubstance, renderForReading, promptForReading,
-  parseReading, vetReading, askPick, ASK_QUOTE_RULE, SECTION_CAPS, readIndex,
+  parseReading, askPick, ASK_QUOTE_RULE, SECTION_CAPS, readIndex, forReading,
 } from "./flows-reading.js";
+import { vetSlotted, readingSchema } from "./flows-reading-slots.js";
 import { emitFailure } from "./flows-log.js";
 import { KINDS } from "./flows-dossier.js";
 import { sessionsBetween } from "./flows-cross.js";
@@ -90,7 +91,7 @@ export const READ_REASON_DEFAULT = "The last request for model wording failed.";
 export const reasonFor = (key) => (Object.hasOwn(READ_REASONS, key) ? READ_REASONS[key] : READ_REASON_DEFAULT);
 
 export function readSignature(env) {
-  return aiCallSignature(env) + "|r" + READING_VERSION;
+  return readCallSignature(env) + "|r" + READING_VERSION;
 }
 
 const fingerprintOf = (dossier, env) => dossier.fingerprint + "|" + readSignature(env);
@@ -179,11 +180,12 @@ async function generate({ env, deps, ticker, dossier, tags, fingerprint, started
     { v: 1, kind: "reading", shape, refused: refused || [] }, llm, model, guard, startedAt).catch(() => {});
   const rendered = renderForReading(dossier);
   const prompt = promptForReading(dossier, tags, rendered);
+  const schema = readingSchema(readIndex(forReading(dossier)), prompt.shown, tags);
   let used = null;
   let billed = null;
   const said = await deps.call({ surface: "read", chain,
     messages: [{ role: "system", content: prompt.system }, { role: "user", content: prompt.user }],
-    opts: { maxTokens: READING_MAX_TOKENS, temperature: READING_TEMPERATURE },
+    opts: { maxTokens: READING_MAX_TOKENS, temperature: READING_TEMPERATURE, schema },
     onUsage: async (model, usage) => {
       billed = model;
       used = usage;
@@ -201,7 +203,7 @@ async function generate({ env, deps, ticker, dossier, tags, fingerprint, started
   }
   const parsed = parseReading(said.text);
   if (parsed === null && cutAtLength(said)) {
-    const kept = salvageReading(said.text, dossier, tags, { shown: prompt.shown, rendered: prompt.user });
+    const kept = salvageReading(said.text, dossier, tags, { shown: prompt.shown, rendered: prompt.user, slots: true });
     if (kept.ok && kept.salvaged && kept.guard) {
       const sections = { ...kept.sections };
       if (sections.identity === null) {
@@ -227,7 +229,7 @@ async function generate({ env, deps, ticker, dossier, tags, fingerprint, started
     await store("", null, false, said.model, "read:unparsable", []);
     return { stored: "failed", guard: "read:unparsable" };
   }
-  const vet = vetReading(parsed, dossier, tags, { shown: prompt.shown, rendered: prompt.user });
+  const vet = vetSlotted(parsed, dossier, tags, { shown: prompt.shown, rendered: prompt.user });
   if (!vet.ok) {
     const first = vet.refused[0];
     await said.call.settle({ llm: false, guard: "read:refused" }, first ? first.detail || first.why : "");
@@ -344,7 +346,7 @@ function absentFrom(dossier, ticker) {
 export async function readingFor(env, ctx, ticker, deps, opts = {}) {
   const now = isNum(opts.now) ? opts.now : Date.now();
   const mode = readMode(env);
-  const chain = aiChain(env);
+  const chain = readChain(env);
   const canModel = mode === "on" && Boolean(env && env.AI) && chain.length > 0 && Boolean(env && env.DB);
   const scope = READ_SCOPE + ticker;
   const signature = readSignature(env);
