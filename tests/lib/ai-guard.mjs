@@ -110,8 +110,8 @@ export function checkModelCalls(report = modelCallReport()) {
   for (const r of report.runs) if (r.file !== AI_HOME) problems.push(`${r.file} runs ai.run( outside ${AI_HOME}`);
   if (report.askSites.length < 1) problems.push("no askModels( call site was found, so the scan reads the wrong tree");
   if (report.metered.length !== 1) problems.push(`const meteredAi = (env) => cappedAi( must appear exactly once (found ${report.metered.length})`);
-  for (const m of report.metered) if (!twoArgs(m.args)) problems.push(`${m.file}:${m.line} builds meteredAi with cappedAi(${(m.args || []).join(", ")}), not with env and a spend reader`);
-  for (const d of report.cappedDeps) if (!twoArgs(d.args)) problems.push(`${d.file}:${d.line} builds deps.ai with cappedAi(${(d.args || []).join(", ")}), not with env and a spend reader`);
+  for (const m of report.metered) if (!twoArgs(m.args)) problems.push(`${m.file}:${m.line} builds meteredAi with cappedAi(${(m.args || []).join(", ")}), not with env and a meter`);
+  for (const d of report.cappedDeps) if (!twoArgs(d.args)) problems.push(`${d.file}:${d.line} builds deps.ai with cappedAi(${(d.args || []).join(", ")}), not with env and a meter`);
   for (const s of report.askSites) {
     const arg = s.arg || "";
     let ok = false;

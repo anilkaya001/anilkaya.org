@@ -114,6 +114,7 @@ export const PLANNED = Object.freeze([
   Object.freeze({ id: "observer", row: "P1-25", written: 4, read: 672, source: "PLAN.final.md 5.3: transitions only; 48 firings of a 14-row batch" }),
   Object.freeze({ id: "ai.counters", row: "P1-08, P1-44", written: 660, read: 0, source: "PLAN.final.md 5.3: about 260 outcome and 400 class rows at about 200 calls" }),
   Object.freeze({ id: "ai.notes", row: "P1-45", written: 40, read: 0, source: "PLAN.final.md 5.3" }),
+  Object.freeze({ id: "ai.meter", row: "N6", written: 1000, read: 3600, source: "docs/neuron-ai.md N6, server/ai-meter.js: at 200 model calls a day each call writes its hold and deletes it (two rows and two index rows) and upserts one meter row (five written, reading one); the reservation reads the day's meter rows, live holds and the old usage row twice (about twelve rows at three models and a call in flight), and a spend view reads about six rows" }),
   Object.freeze({ id: "archive.ideas", row: "P0-42, P3-01", written: 3, read: 0, source: "PLAN.final.md 5.3" }),
   Object.freeze({ id: "lab.attempt-index", row: "P0-10", written: 200, read: 0, source: "PLAN.final.md 5.3: one index row per attempt" }),
   Object.freeze({ id: "dossier.slow-kinds", row: "P3-11", written: 800, read: 0, source: "PLAN.final.md 5.3" }),
@@ -131,13 +132,14 @@ export const PLANNED = Object.freeze([
   Object.freeze({ id: "door.v2", row: "B3", written: 9212, read: 96800, source: "DESIGN.md 2.1 and 12 (B3, warn mode): 2,303 nightly posts (a full deepening night) add one manifest row each through the trigger and read two rows (the key's stored tuple and the universe's name list); the quarantine ring is priced at 2,303 would-have-refused events, each an insert plus its prune and body-clear rows (3), and a brake count of at most 40 rows read" }),
 ]);
 
-export const AI_CAP_WORST_WRITES = 5000;
+export const AI_CAP_WORST_WRITES = 12500;
 
 export const MEASURED_CEILINGS = Object.freeze({ nightlyPostWritten: 1, rosterRead: 190 });
 
 export const D1_USERS = Object.freeze({
   "worker.js": ["engines", "members.pages", "nightly.ingest", "tier2.ingest", "ops.views", "ai.counters"],
   "server/ai.js": ["ai.counters"],
+  "server/ai-meter.js": ["ai.meter"],
   "server/flows-live-tier2.js": ["tier2.ingest", "tier2.native-clock"],
   "server/member-store.js": ["member.state"],
   "server/ops.js": ["ops.views"],

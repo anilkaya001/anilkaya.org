@@ -23,6 +23,15 @@ const AI_OUTCOME_SQL =
 const AI_REJECT_SQL =
   "CREATE TABLE IF NOT EXISTS flows_ai_reject (surface TEXT NOT NULL, slot INTEGER NOT NULL CHECK (slot BETWEEN 0 AND 49), at INTEGER NOT NULL CHECK (at > 0), model TEXT NOT NULL, reason TEXT NOT NULL, culprit TEXT NOT NULL CHECK (length(culprit) <= 40), PRIMARY KEY (surface, slot)) WITHOUT ROWID";
 
+const AI_METER_SQL =
+  "CREATE TABLE IF NOT EXISTS flows_ai_meter (day TEXT NOT NULL, model TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0 CHECK (calls >= 0), " +
+  "exact INTEGER NOT NULL DEFAULT 0 CHECK (exact >= 0), guessed INTEGER NOT NULL DEFAULT 0 CHECK (guessed >= 0), " +
+  "tokens_in INTEGER NOT NULL DEFAULT 0 CHECK (tokens_in >= 0), tokens_cached INTEGER NOT NULL DEFAULT 0 CHECK (tokens_cached >= 0), " +
+  "tokens_out INTEGER NOT NULL DEFAULT 0 CHECK (tokens_out >= 0), milli INTEGER NOT NULL DEFAULT 0 CHECK (milli >= 0), PRIMARY KEY (day, model)) WITHOUT ROWID";
+const AI_HOLD_SQL =
+  "CREATE TABLE IF NOT EXISTS flows_ai_hold (day TEXT NOT NULL, at INTEGER NOT NULL CHECK (at > 0), id TEXT NOT NULL, model TEXT NOT NULL, " +
+  "milli INTEGER NOT NULL CHECK (milli >= 0), PRIMARY KEY (day, at, id)) WITHOUT ROWID";
+
 const QUARANTINE_SQL =
   "CREATE TABLE IF NOT EXISTS flows_quarantine (id INTEGER PRIMARY KEY, payload_key TEXT NOT NULL, chash TEXT, reason TEXT NOT NULL, " +
   "path TEXT NOT NULL DEFAULT '', bytes INTEGER NOT NULL DEFAULT 0 CHECK (bytes >= 0), producer TEXT NOT NULL DEFAULT '', " +
@@ -81,6 +90,8 @@ const META = Object.freeze({
   flows_payload_manifest_i: { table: "flows_payload", migration: "0022_flows_payload_door.sql", owner: "ingest" },
   flows_payload_manifest_u: { table: "flows_payload", migration: "0022_flows_payload_door.sql", owner: "ingest" },
   flows_payload_manifest_d: { table: "flows_payload", migration: "0022_flows_payload_door.sql", owner: "ingest" },
+  flows_ai_meter: { table: "flows_ai_meter", migration: "0027_flows_ai_meter.sql", owner: "ai" },
+  flows_ai_hold: { table: "flows_ai_hold", migration: "0027_flows_ai_meter.sql", owner: "ai" },
 });
 
 export function checkAdded(table, added) {
@@ -124,6 +135,7 @@ export const FLOWS_REGISTRY = registryOf([
   DOSSIER_SCHEMA_SQL,
   AI_OUTCOME_SQL, AI_REJECT_SQL,
   QUARANTINE_SQL, MANIFEST_INSERT_SQL, MANIFEST_UPDATE_SQL, MANIFEST_DELETE_SQL,
+  AI_METER_SQL, AI_HOLD_SQL,
 ]);
 
 export function withAddedColumns(registry, name, added, ddl = null) {

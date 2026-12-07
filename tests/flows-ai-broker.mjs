@@ -185,7 +185,8 @@ const ring = (f) => f.db.prepare("SELECT surface, slot, at, model, reason, culpr
   const spent = harness({ env: { DB: undefined } });
   const f = fakeD1({ latencyMs: 0 });
   const env = { DB: f.D1, AI: aiOf(() => ({ response: "never" })), FLOWS_ASK_MODEL: MODEL };
-  const deps = { ai: () => cappedAi(env, async () => ({ neurons: 99999, calls: 1, tokensIn: 0, tokensOut: 0 })), now: () => NOW, ensureFlowsTables: async () => {} };
+  const full = { reserve: async () => ({ ok: false, reason: "99,999 of 30,000 neurons spent or in flight" }), settle: async () => true, release: async () => true };
+  const deps = { ai: () => cappedAi(env, full), now: () => NOW, ensureFlowsTables: async () => {} };
   const said = await aiCall(env, deps, request());
   eq([said.text, said.call.outcome, env.AI.calls.length], [null, "budget", 0], "BUDGET: a call the cap refuses is counted as budget and the model was never asked");
   ok(said.attempts[0].failed === "budget" && String(said.guard).startsWith("unreachable:"), "saying so in the guard it stores");

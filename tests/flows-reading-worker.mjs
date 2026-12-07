@@ -143,8 +143,9 @@ const isReadTrip = (t) => t.sqls.some((s) => /FROM flows_neuron WHERE scope = \?
   eq(body.kind, "reading", "the row holds the shaped reading");
   eq(body.shape.neurons, NEURONS, "with the neuron cost worked from the usage and the configured rates (" + NEURONS + ")");
   same(body.shape.tokens, { in: 5400, out: 700 }, "and its tokens");
-  const usage = f.db.prepare("SELECT calls, tokens_in, tokens_out FROM flows_ai_usage").get();
-  ok(usage.calls >= 1 && usage.tokens_in >= 5400, "and the spend is recorded where the daily cap reads it (" + JSON.stringify(usage) + ")");
+  const usage = f.db.prepare("SELECT sum(calls) AS calls, sum(tokens_in) AS tokens_in, sum(milli) AS milli FROM flows_ai_meter").get();
+  ok(usage.calls >= 1 && usage.tokens_in >= 5400 && usage.milli > 0, "and the spend is settled in the meter the daily cap reserves against (" + JSON.stringify(usage) + ")");
+  eq(f.db.prepare("SELECT count(*) AS n FROM flows_ai_hold").get().n, 0, "with no hold left behind once the call is settled");
   const first1 = counted(f);
   same(first1.filter((r) => r.surface === "read").map((r) => [r.model, r.outcome, r.reason, r.n]), [[MODEL, "clean", "", 1]],
     "THE COUNTERS: the reading's one model call is counted once under its surface, its model and the outcome clean");
@@ -545,9 +546,9 @@ const isReadTrip = (t) => t.sqls.some((s) => /FROM flows_neuron WHERE scope = \?
   const get = await client(f.D1, { ...AI_ENV, AI: ai });
   await get("/api/flows/meta");
   const day = new Date().toISOString().slice(0, 10);
-  f.db.prepare("INSERT INTO flows_ai_usage (day, calls, tokens_in, tokens_out) VALUES (?, 40, 0, 700000)").run(day);
-  const spent = f.db.prepare("SELECT tokens_out FROM flows_ai_usage").get().tokens_out;
-  ok(Math.ceil(spent * 36400 / 1e6) > 22500 && Math.ceil(spent * 36400 / 1e6) < 30000, "SHARE OF THE DAY'S CAP: the day has spent " + Math.ceil(spent * 36400 / 1e6) + " of 30,000 neurons, past the reading's 75% and short of the cap");
+  f.db.prepare("INSERT INTO flows_ai_meter (day, model, calls, tokens_out, milli) VALUES (?, ?, 40, 700000, ?)").run(day, MODEL, 700000 * 36400 / 1e3);
+  const spent = Math.ceil(f.db.prepare("SELECT milli FROM flows_ai_meter").get().milli / 1e3);
+  ok(spent > 22500 && spent < 29000, "SHARE OF THE DAY'S CAP: the day has spent " + spent + " of 30,000 neurons, past the reading's 75% and short of the cap by more than a call's hold");
   const r = await summary(get);
   eq(ai.log.reads.length, 0, "the reading's model call is refused by the meter");
   eq(genRow(f).guard, "unreachable:budget", "and recorded as a budget refusal");
@@ -565,7 +566,7 @@ const isReadTrip = (t) => t.sqls.some((s) => /FROM flows_neuron WHERE scope = \?
   eq(expect(source, /await deps\.call\(\{ surface: "read", chain,/, { min: 1, max: 1 }), 1, "it has one call site, through the broker the Worker hands it");
   eq(expect(worker, /deps\.call = \(request\) => aiCall\(env, aiDeps\(env, deps\.ai\), request\);/, { min: 1, max: 1 }), 1, "which the Worker binds to aiCall over the reading's own capped dep");
   eq(expect(worker, /ai: \(\) => cappedAi\(/, { min: 2, max: 2 }), 2, "which the Worker makes with cappedAi at a share of the cap, the reading's and the Waterfall note's");
-  eq(expect(worker, /ai: \(\) => cappedAi\(\{ \.\.\.env, FLOWS_AI_DAILY_CAP_NEURONS: String\(Math\.floor\(aiCapNeurons\(env\) \* FLOWS_READING\.READ_BUDGET_SHARE\)\) \}, env\.DB \? \(\) => askSpendStrict\(env\) : null\)/, { min: 1, max: 1 }), 1, "the reading's at its own share, with the day's spend read before each call");
+  eq(expect(worker, /ai: \(\) => cappedAi\(\{ \.\.\.env, FLOWS_AI_DAILY_CAP_NEURONS: String\(Math\.floor\(aiCapNeurons\(env\) \* FLOWS_READING\.READ_BUDGET_SHARE\)\) \}, aiMeter\(env\)\)/, { min: 1, max: 1 }), 1, "the reading's at its own share, with a reservation before each call");
   eq(expect(source, /maxTokens: READING_MAX_TOKENS/, { min: 1, max: 1 }), 1, "within the output cap");
   ok(!/retry|attempt\s*[<>]/.test(source.replace(/retryAfterS/g, "")), "and with no retry loop: one logical call per attempt");
 }
@@ -907,13 +908,16 @@ const isReadTrip = (t) => t.sqls.some((s) => /FROM flows_neuron WHERE scope = \?
   const a = await get("/api/flows/ask", ASK({ question: "what is the market doing" }));
   await a.settle();
   eq(calls.length, 1, "ASK METER: one model call, whose reply carries no usage");
-  const row = f.db.prepare("SELECT calls, tokens_in, tokens_out FROM flows_ai_usage").get();
-  ok(row && row.calls === 1 && row.tokens_in > 0 && row.tokens_out > 0, "raises the day's meter by an estimate rather than by nothing (" + JSON.stringify(row) + ")");
-  ok(a.body.spend && a.body.spend.calls === 1 && a.body.spend.tokensIn === row.tokens_in && a.body.spend.tokensOut === row.tokens_out,
-    "and the meter the answer carries is read after the recording, so the page shows the call it just made");
-  const touching = f.trips.slice(before).filter((t) => t.sqls.some((q) => /^(SELECT|INSERT).*flows_ai_usage/.test(q)));
-  eq(touching.filter((t) => t.sqls.some((q) => /^INSERT INTO flows_ai_usage /.test(q))).length, 1, "the recording is one trip");
-  eq(touching.length, 4, "beside the page's meter read before the call (one batch, two trips before), the cap's read, and the one batch that reads the meter back for the answer (five in all before this change)");
+  const row = f.db.prepare("SELECT calls, guessed, exact, tokens_in, tokens_out, milli FROM flows_ai_meter").get();
+  ok(row && row.calls === 1 && row.guessed === 1 && row.exact === 0 && row.tokens_in > 0 && row.tokens_out > 0 && row.milli > 0,
+    "raises the day's meter by an estimate rather than by nothing, counted as guessed (" + JSON.stringify(row) + ")");
+  ok(a.body.spend && a.body.spend.calls === 1 && a.body.spend.tokensIn === row.tokens_in && a.body.spend.tokensOut === row.tokens_out &&
+    a.body.spend.metered && a.body.spend.metered.guessed === 1,
+    "and the meter the answer carries is read after the settlement, so the page shows the call it just made");
+  const touching = f.trips.slice(before).filter((t) => t.sqls.some((q) => /^(SELECT|INSERT|DELETE)\b.*flows_ai_(usage|meter|hold)/.test(q)));
+  eq(touching.filter((t) => t.sqls.some((q) => /^INSERT INTO flows_ai_meter /.test(q))).length, 1, "the settlement is one trip");
+  eq(touching.filter((t) => t.sqls.some((q) => /^INSERT INTO flows_ai_hold /.test(q))).length, 1, "after one reservation");
+  eq(touching.length, 4, "beside the page's meter read before the call and the one batch that reads the meter back for the answer");
   eq(RW.neuronCost({ FLOWS_ASK_MODEL: MODEL, FLOWS_ASK_NEURONS: RATES }, MODEL, { prompt_tokens: 5400, completion_tokens: 700, estimated: true }), null,
     "an estimated usage is never printed as a reading's reported cost");
   ok(RW.neuronCost({ FLOWS_ASK_MODEL: MODEL, FLOWS_ASK_NEURONS: RATES }, MODEL, USAGE) !== null, "while a reported one still is");

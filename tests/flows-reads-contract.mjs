@@ -120,11 +120,11 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const answers = await Promise.all(HOME.map(get));
   ok(answers.every((a) => a.res.status === 200), "a cold isolate answers all thirteen home-page reads at once");
   eq(f.count(SCHEMA_RE), 1,
-     "SINGLE-FLIGHT SCHEMA: thirteen concurrent requests on a cold isolate run the twenty-statement schema batch once, " +
+     "SINGLE-FLIGHT SCHEMA: thirteen concurrent requests on a cold isolate run the twenty-two-statement schema batch once, " +
      "not once each (the investigation counted 17 redundant batches per cold home load, when the page made 17 requests)");
   eq(f.count(PRAGMA_RE), 1, "and the two column PRAGMAs of the schema bootstrap, the clock's and the ledger's, ride that one batch");
   const schema = f.trips.find((t) => t.sqls.some((s) => SCHEMA_RE.test(s)));
-  ok(schema.kind === "batch" && PRAGMA_RE.test(schema.sqls[schema.sqls.length - 1]) && schema.sqls.length === 23 &&
+  ok(schema.kind === "batch" && PRAGMA_RE.test(schema.sqls[schema.sqls.length - 1]) && schema.sqls.length === 25 &&
      !f.trips.some((t) => t.kind === "all" && PRAGMA_RE.test(t.sqls[0])),
      "THE PRAGMA RIDES THE SCHEMA BATCH as its last statement, after the CREATE of flows_clock, not a trip of its own after it " +
      "(two sequential trips before any read on a cold isolate before, one now)");
@@ -834,7 +834,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/card?t=NVDA", 2], ["/api/flows/hist?t=IDX", 3], ["/api/flows/summary?t=NVDA", 20], ["/api/flows/summary?t=LITE", names.length + 70], ["/api/flows/summary?t=ZZZZ", names.length + 70],
     ["/api/flows/meta", 1], ["/api/flows/universe", 1], ["/api/flows/universe?cols=t,sec,chg,iv30p,ed", 1], ["/api/flows/roster", 1], ["/api/flows/ideas", 3], ["/api/flows/movers", 1],
     ["/api/flows/sectors", 1], ["/api/flows/political", 1], ["/api/flows/unusual", 1], ["/api/flows/record", 1], ["/api/flows/calib", 1], ["/api/flows/dispersion", 1], ["/api/flows/relations", 1], ["/api/flows/relations?t=NVDA", 1], ["/api/flows/tide-daily", 1],
-    ["/api/flows/card-x?t=NVDA", 2], ["/api/flows/card-x?t=ZZZZ", 3], ["/api/flows/brief", 7], ["/api/flows/ai-usage", 3],
+    ["/api/flows/card-x?t=NVDA", 2], ["/api/flows/card-x?t=ZZZZ", 3], ["/api/flows/brief", 7], ["/api/flows/ai-usage", 4],
     ["/api/flows/ask", 9, { init: ASK({ question: "what is the market doing" }) }],
     ["/api/flows/ask", 28, { init: ASK({ question: "what about NVDA", subject: "NVDA" }) }],
     ["/api/flows/live?t=NVDA", 2, { vendor: true }],
@@ -1163,7 +1163,7 @@ class FakeCache {
     ok(scr.trips[1].kind === "batch" && /id = 'roster'/.test(scr.trips[1].sqls[0]) && /id = 'universe'/.test(scr.trips[1].sqls[1]), "in that order, the universe row read once");
     eq(calls.length, 0, "NO MODEL IS CALLED for the screen tier");
     eq(f.db.prepare("SELECT count(*) AS n FROM flows_neuron").get().n, 0, "and nothing is written: no generating marker, no row");
-    eq(f.db.prepare("SELECT count(*) AS n FROM flows_ai_usage").get().n, 0, "and no spend is recorded");
+    eq(f.db.prepare("SELECT (SELECT count(*) FROM flows_ai_usage) + (SELECT count(*) FROM flows_ai_meter) + (SELECT count(*) FROM flows_ai_hold) AS n").get().n, 0, "and no spend is recorded or held");
     ok(cache.puts.filter((u) => u.includes("flows-screen")).join() === "https://flows-screen.internal/SCRN", "the reading is kept under a key of its own for five minutes");
     const again = await route("/api/flows/summary?t=SCRN");
     const lessRead = (b) => { const { read, ...rest } = b; return JSON.stringify(rest); };
@@ -1959,9 +1959,9 @@ class FakeCache {
   const unshift = shiftClock(FIXTURE_NOW);
   const AI_ENV = { FLOWS_ASK_MODEL: "@cf/zai-org/glm-4.7-flash", FLOWS_ASK_FALLBACK_MODEL: "", FLOWS_ASK_NEURONS: "5500,36400" };
   const answer = JSON.stringify({ summary: "NVDA scored 61 this session with conviction 70 of 100.", ideas: [] });
-  const usageRow = (f) => f.db.prepare("SELECT calls, tokens_in, tokens_out FROM flows_ai_usage").get();
-  const modelRow = (f) => f.db.prepare("SELECT model, calls, tokens_in, tokens_out FROM flows_ai_usage_model").get();
-  const spendTrips = (f) => f.trips.filter((t) => t.sqls.some((q) => /^(SELECT|INSERT).*flows_ai_usage/.test(q)));
+  const meterRow = (f) => f.db.prepare("SELECT model, calls, exact, guessed, tokens_in, tokens_out, milli FROM flows_ai_meter").get();
+  const holdCount = (f) => f.db.prepare("SELECT count(*) AS n FROM flows_ai_hold").get().n;
+  const spendTrips = (f) => f.trips.filter((t) => t.sqls.some((q) => /^(SELECT|INSERT|DELETE)\b.*flows_ai_(usage|meter|hold)/.test(q)));
   const stored = (f) => f.db.prepare("SELECT summary, guard FROM flows_neuron WHERE scope = 'ticker:NVDA'").get();
 
   {
@@ -1972,17 +1972,17 @@ class FakeCache {
     const first = await get("/api/flows/summary?t=NVDA");
     await first.settle();
     ok(stored(f).summary.startsWith("NVDA scored 61"), "METER: a reply with no usage still writes the reading");
-    const row = usageRow(f);
-    ok(row && row.calls === 1 && row.tokens_in > 300 && row.tokens_out > 0,
-      "and the day's meter rises by one call with estimated tokens, not by nothing (" + JSON.stringify(row) + ")");
-    const split = modelRow(f);
-    ok(split && split.model === AI_ENV.FLOWS_ASK_MODEL && split.calls === 1 && split.tokens_in === row.tokens_in && split.tokens_out === row.tokens_out,
-      "under the model that answered, in the same amounts");
+    const row = meterRow(f);
+    ok(row && row.calls === 1 && row.guessed === 1 && row.exact === 0 && row.tokens_in > 300 && row.tokens_out > 0 && row.milli > 0,
+      "and the day's meter rises by one call with estimated tokens, counted as guessed, not by nothing (" + JSON.stringify(row) + ")");
+    ok(row.model === AI_ENV.FLOWS_ASK_MODEL, "under the model that answered");
+    eq(holdCount(f), 0, "and the call's hold is gone once it is settled");
     const trips = spendTrips(f);
-    eq(trips.length, 2, "THE METER COSTS ONE TRIP A CALL: the day's spend read before the call and one recording batch after it, with no read back (three trips before)");
+    eq(trips.length, 2, "THE METER COSTS TWO TRIPS A CALL: one reservation before the call and one settlement batch after it, with no read back");
+    ok(trips[0].kind !== "batch" && /^INSERT INTO flows_ai_hold /.test(trips[0].sqls[0]), "the reservation is one conditional insert");
     const recording = trips[trips.length - 1];
-    ok(recording.kind === "batch" && recording.sqls.length === 2 && /^INSERT INTO flows_ai_usage \(/.test(recording.sqls[0]) && /^INSERT INTO flows_ai_usage_model/.test(recording.sqls[1]),
-      "that batch is the two inserts, and it is the last statement to touch the table");
+    ok(recording.kind === "batch" && recording.sqls.length === 2 && /^INSERT INTO flows_ai_meter /.test(recording.sqls[0]) && /^DELETE FROM flows_ai_hold /.test(recording.sqls[1]),
+      "and the settlement batch adds the call to the meter and then drops its hold, the last statement to touch either table");
   }
 
   {
@@ -1991,7 +1991,7 @@ class FakeCache {
     const calls = [];
     const get = await client(f.D1, { ...AI_ENV, AI: { run: async () => { calls.push(1); return { response: answer, usage: { prompt_tokens: 100, completion_tokens: 20 } }; } } });
     await get("/api/flows/meta");
-    f.fail(/^INSERT INTO flows_ai_usage \(/);
+    f.fail(/^INSERT INTO flows_ai_meter /);
     const warn = captureWarn();
     const first = await get("/api/flows/summary?t=NVDA");
     await first.settle();
@@ -1999,12 +1999,13 @@ class FakeCache {
     const again = await get("/api/flows/summary?t=NVDA");
     await again.settle();
     warn.stop();
-    eq(calls.length, 2, "METER FAILURE: two generations ran");
-    ok(stored(f).summary.startsWith("NVDA scored 61"), "and a recorder that cannot write does not cost the reading");
+    eq(calls.length, 1, "METER FAILURE: the first generation ran and the second was refused, because this instance could not record a spend");
+    ok(stored(f).summary.startsWith("NVDA scored 61"), "and a settlement that cannot be written does not cost the reading it paid for");
     const lines = warn.lines.filter((l) => l && typeof l === "object" && l.message === "ai spend not recorded");
     eq(lines.length, 1, "while the failure is logged once for the isolate, not once a call");
     ok(lines[0].model === AI_ENV.FLOWS_ASK_MODEL && /refused/.test(lines[0].error), "naming the model and the store's error");
-    eq(usageRow(f), undefined, "and the meter stayed at zero because nothing could be written");
+    eq(meterRow(f), undefined, "and the meter stayed at zero because nothing could be written");
+    eq(holdCount(f), 1, "while the call's hold stays, counted against the cap at its bound until it lapses");
   }
   unshift();
 }
@@ -2029,8 +2030,8 @@ class FakeCache {
   f.db.prepare("INSERT INTO flows_ai_usage (day, calls, tokens_in, tokens_out) VALUES (?, 7, 1200, 340)").run(spendDay);
   f.db.prepare("INSERT INTO flows_ai_usage_model (day, model, calls, tokens_in, tokens_out) VALUES (?, 'm-seeded', 7, 1200, 340)").run(spendDay);
   const usage = await timed("/api/flows/ai-usage");
-  ok(usage.res.status === 200 && usage.trips.length === 1 && usage.trips[0].kind === "batch" && usage.trips[0].sqls.length === 2,
-    "AI USAGE IS ONE BATCH of the day's total and its split, not two sequential trips");
+  ok(usage.res.status === 200 && usage.trips.length === 1 && usage.trips[0].kind === "batch" && usage.trips[0].sqls.length === 4,
+    "AI USAGE IS ONE BATCH of the day's old total and split, its meter rows and its holds, not sequential trips");
   ok(usage.body.spend.calls === 7 && usage.body.spend.tokensIn === 1200 && usage.body.spend.tokensOut === 340,
     "and the batch's total row is what the answer carries, not a zero");
   ok(Array.isArray(usage.body.spend.byModel) && usage.body.spend.byModel.length === 1 && usage.body.spend.byModel[0].model === "m-seeded" && usage.body.spend.byModel[0].calls === 7,

@@ -17,12 +17,21 @@ import { buildCard } from "../shared/flows-card.js";
 import fs from "node:fs";
 import { aiText, modelInput, askModels, aiChain, aiCallSignature, retryableGuard, repliedGuard, modelRates,
          spendShape, fallbackNote, emptyNote, thrownThenEmptyNote, intradayFloorMs, AI_LENGTH_RETRY_MS, AI_INTRADAY_REFRESH_MS,
-         askFailure, budgetVerdict, cappedAi, neuronsSpent, aiCapNeurons, aiCapCalls, AI_BUDGET_MARK, AI_CAP_DEFAULT_NEURONS,
+         askFailure, budgetVerdict, cappedAi, holdVerdict, neuronsSpent, aiCapNeurons, aiCapCalls, AI_BUDGET_MARK, AI_CAP_DEFAULT_NEURONS,
          AI_CAP_DEFAULT_CALLS, AI_WORST_RATES, estimateUsage, AI_CHARS_PER_TOKEN } from "../shared/flows-ai.js";
 import { readFileSync } from "node:fs";
 import { workerSource, closure, slice, where, count, expect, absent, parseImports } from "./lib/source-scan.mjs";
 import { checkModelCalls, modelCallReport, modelCallFiles, guardAi, aiGuardStats, spendReaderArg, AI_HOME, AI_BROKER } from "./lib/ai-guard.mjs";
 
+const meterOf = (spend) => ({
+  async reserve(ask) {
+    const told = holdVerdict({ spentMilli: spend && Number.isFinite(spend.neurons) ? spend.neurons * 1000 : 0, heldMilli: 0,
+      calls: spend ? spend.calls : 0, holds: 0, ask: ask.milli, capMilli: ask.capMilli, capCalls: ask.capCalls });
+    return told.ok ? { ok: true, id: "h", day: "d" } : told;
+  },
+  async settle() { return true; },
+  async release() { return true; },
+});
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
@@ -1111,7 +1120,7 @@ const CARD = {
   eq(budgetVerdict(capEnv({ FLOWS_AI_DAILY_CAP_NEURONS: "200000" }), unknownRates).spent, true, "so a model that is missing from the rate table cannot walk past the cap");
 
   const raw = { calls: 0, run: async () => { raw.calls++; return { response: "Said." }; } };
-  const gate = (spend) => cappedAi({ AI: raw }, async () => spend);
+  const gate = (spend) => cappedAi({ AI: raw }, meterOf(spend));
   raw.calls = 0;
   const refused = await gate({ neurons: 30000, calls: 1, tokensIn: 0, tokensOut: 0 }).run("m", {}).then(() => null, (e) => e);
   ok(refused && refused.message.startsWith(AI_BUDGET_MARK), "AT THE CAP the wrapper throws the budget mark");
@@ -1123,13 +1132,13 @@ const CARD = {
   const passed = await gate({ neurons: 5, calls: 1, tokensIn: 0, tokensOut: 0 }).run("m", { x: 1 });
   eq(passed.response, "Said.", "under the cap the call goes through");
   eq(raw.calls, 1, "exactly once");
-  const unreadable = cappedAi({ AI: raw }, async () => { throw new Error("D1 gone"); });
+  const unreadable = cappedAi({ AI: raw }, { reserve: async () => { throw new Error("D1 gone"); }, settle: async () => true, release: async () => true });
   raw.calls = 0;
   const gone = await unreadable.run("m", {}).then(() => null, (e) => e);
   ok(gone && gone.message.startsWith(AI_BUDGET_MARK) && raw.calls === 0, "a meter that cannot be read refuses the call");
   raw.calls = 0;
   eq((await cappedAi({ AI: raw }, null).run("m", {})).response, "Said.", "with no meter at all (a bench without a store) the binding is used as it is");
-  eq(cappedAi({ AI: null }, async () => null), null, "and with no binding there is nothing to wrap");
+  eq(cappedAi({ AI: null }, meterOf(null)), null, "and with no binding there is nothing to wrap");
 
   const chainEnv = { FLOWS_ASK_MODEL: "@cf/zai-org/glm-4.7-flash", FLOWS_ASK_FALLBACK_MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast" };
   raw.calls = 0;
@@ -1230,18 +1239,18 @@ const CARD = {
     "MUTATION: the broker asking the raw binding fails it");
   ok(mutate("worker.js", workerText.replace(/const meteredAi = \(env\) => cappedAi\([^\n]*;/, 'const meteredAi = (env) => env["\\x41I"];')).some((p) => /const meteredAi = \(env\) => cappedAi\( must appear exactly once \(found 0\)/.test(p)),
     "MUTATION: meteredAi rebuilt as env[\"\\x41I\"], which no text scan reads as the binding, fails it on the missing cappedAi anchor");
-  ok(mutate("worker.js", workerText.replace(/const meteredAi = \(env\) => cappedAi\([^\n]*;/, "const meteredAi = (env) => cappedAi(env);")).some((p) => /builds meteredAi with cappedAi\(env\), not with env and a spend reader/.test(p)),
-    "MUTATION: meteredAi built by cappedAi(env) with no spend reader fails it");
+  ok(mutate("worker.js", workerText.replace(/const meteredAi = \(env\) => cappedAi\([^\n]*;/, "const meteredAi = (env) => cappedAi(env);")).some((p) => /builds meteredAi with cappedAi\(env\), not with env and a meter/.test(p)),
+    "MUTATION: meteredAi built by cappedAi(env) with no meter fails it");
   for (const reader of ["null", "undefined", "void 0", "(null)", "void (0)"]) {
-    ok(mutate("worker.js", workerText.replace(/const meteredAi = \(env\) => cappedAi\([^\n]*;/, `const meteredAi = (env) => cappedAi(env, ${reader});`)).some((p) => p.includes(`builds meteredAi with cappedAi(env, ${reader}), not with env and a spend reader`)),
+    ok(mutate("worker.js", workerText.replace(/const meteredAi = \(env\) => cappedAi\([^\n]*;/, `const meteredAi = (env) => cappedAi(env, ${reader});`)).some((p) => p.includes(`builds meteredAi with cappedAi(env, ${reader}), not with env and a meter`)),
       `MUTATION: meteredAi built by cappedAi(env, ${reader}), which never reads the day's spend, fails it`);
     ok(mutate("server/flows-mutant.js", `import { askModels, cappedAi } from "../shared/flows-ai.js";\nexport const g = (env, c, m) => askModels(cappedAi(env, ${reader}), c, m, {});\n`).some((p) => p.endsWith(`unmetered binding: cappedAi(env, ${reader})`)),
       `MUTATION: askModels handed cappedAi(env, ${reader}) inline in a new server/ module fails it`);
   }
-  ok(mutate("worker.js", workerText.replace(/(ai: \(\) => cappedAi\(\{[^\n]*\}), env\.DB \? \(\) => askSpendStrict\(env\) : null\)/, "$1, undefined)")).some((p) => /builds deps\.ai with cappedAi\(.*, undefined\), not with env and a spend reader/.test(p)),
-    "MUTATION: the reading's deps.ai built with an undefined spend reader fails it");
-  ok(["() => askSpendStrict(env)", "env.DB ? () => askSpendStrict(env) : null", "readSpend"].every(spendReaderArg) && !["", "null", " undefined ", "void 0", "false", "0", "''"].some(spendReaderArg),
-    "a spend reader is any expression but a literal that cannot be a function");
+  ok(mutate("worker.js", workerText.replace(/(ai: \(\) => cappedAi\(\{[^\n]*\}), aiMeter\(env\)\)/, "$1, undefined)")).some((p) => /builds deps\.ai with cappedAi\(.*, undefined\), not with env and a meter/.test(p)),
+    "MUTATION: the reading's deps.ai built with an undefined meter fails it");
+  ok(["aiMeter(env)", "env.DB ? createMeter(env, deps) : null", "meter"].every(spendReaderArg) && !["", "null", " undefined ", "void 0", "false", "0", "''"].some(spendReaderArg),
+    "a meter is any expression but a literal that cannot be one");
   ok(mutate("shared/flows-quant-mutant.js", 'export const load = (name) => import(name);\n').some((p) => /flows-quant-mutant\.js:1 has a non-literal import\(\)/.test(p)),
     "MUTATION: a computed import() in a shared/ module that no closure walk visits fails it");
   same(mutate("worker.js", workerText), [], "and the unmutated tree passes");
@@ -1253,7 +1262,7 @@ const CARD = {
   const guarded = guardAi(raw);
   eq(guarded.log, calls, "the guarded binding forwards every other property");
   const before = aiGuardStats();
-  eq((await cappedAi({ AI: guarded }, async () => ({ neurons: 0, calls: 0 })).run("m1", {})).response, "ok", "a call through cappedAi passes the runtime guard");
+  eq((await cappedAi({ AI: guarded }, meterOf({ neurons: 0, calls: 0 })).run("m1", {})).response, "ok", "a call through cappedAi passes the runtime guard");
   let refused = null;
   try { await guarded.run("m2", {}); } catch (e) { refused = e; }
   ok(refused && /outside cappedAi in shared\/flows-ai\.js/.test(refused.message) && !calls.includes("m2"),
@@ -1265,7 +1274,7 @@ const CARD = {
   const afterBare = aiGuardStats();
   ok(!calls.includes("m3") && bare.attempts.length === 1 && afterBare.refused - after.refused === 1 && afterBare.allowed === after.allowed,
     "MUTATION: askModels handed the raw binding is refused although askModels lives in shared/flows-ai.js, because only cappedAi's own lines may run it");
-  const metered1 = await askModels(cappedAi({ AI: guarded }, async () => ({ neurons: 0, calls: 0 })), ["m4"], msgs1, {});
+  const metered1 = await askModels(cappedAi({ AI: guarded }, meterOf({ neurons: 0, calls: 0 })), ["m4"], msgs1, {});
   const afterMetered = aiGuardStats();
   ok(calls.includes("m4") && metered1.attempts.length >= 1 && afterMetered.allowed - afterBare.allowed === 1 && afterMetered.refused === afterBare.refused,
     "and askModels handed cappedAi over the same binding is allowed");
