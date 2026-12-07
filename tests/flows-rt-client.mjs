@@ -322,7 +322,7 @@ try {
     const { ctx, page, R } = await mount(browser, { html: coreHtml() });
     eq(await rt(page, "typeof window.FlowsUI.rt"), "object", "FlowsUI.rt is attached to the allowlisted global, no new global");
     deep(await rt(page, "Object.keys(window.FlowsUI.rt).sort()"),
-      ["alerts", "connect", "feeds", "fresh", "gex", "halts", "market", "measure", "news", "on", "quote", "status", "strips", "transport"],
+      ["alerts", "connect", "feeds", "fresh", "gex", "halts", "market", "measure", "news", "on", "prints", "quote", "status", "strips", "transport"],
       "and offers connect, on and transport with the adapters the pages read");
     eq(await transport(page), "off", "before any page asks for a topic the rail is off and nothing is opened");
     eq(R.conns.length, 0, "no socket without a connect");
@@ -722,7 +722,7 @@ try {
     await R.until(() => R.snapHits.length >= 1);
     await R.pump();
     const drops = await page.evaluate(() => window.__drops.slice());
-    deep([...new Set(drops.filter((s) => /^rt:/.test(s)))].sort(), ["rt:fl", "rt:gx", "rt:ht", "rt:mk", "rt:nw", "rt:px"], "WHEN THE SOCKET FALLS every rt:* freshness entry is dropped, so a dead socket cannot leave the pill stale");
+    deep([...new Set(drops.filter((s) => /^rt:/.test(s)))].sort(), TOPICS.map((k) => "rt:" + k).sort(), "WHEN THE SOCKET FALLS every rt:* freshness entry is dropped, so a dead socket cannot leave the pill stale");
     const f2 = await facts(page);
     ok(!f2["Price read"] && !f2.Payloads, `and the price-read claim and the payload count go with them (${JSON.stringify(f2)})`);
     await ctx.close();
@@ -1221,7 +1221,7 @@ try {
     await R.until(() => R.conns.length >= 1, 15000);
     eq(R.conns.length, 1, "the ticker opens one socket");
     const url = new URL(R.conns[0].url);
-    deep([url.searchParams.get("k"), url.searchParams.get("f")], ["px,fl,gx", "NVDA"], "for the quote, the flagged flow and this name's dealer gamma, naming the focus ticker so the hub reads its gamma");
+    deep([url.searchParams.get("k"), url.searchParams.get("f")], ["px,fl,gx,tr", "NVDA"], "for the quote, the flagged flow, this name's dealer gamma and its option prints, naming the focus ticker so the hub reads its gamma and joins its prints");
     const c1 = R.conns[0];
     await page.waitForFunction(() => /400\.00/.test(document.getElementById("ftPx").textContent), null, { timeout: 5000 }).catch(() => {});
     const px = () => page.evaluate(() => document.getElementById("ftPx").textContent);
