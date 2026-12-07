@@ -12,12 +12,13 @@
     var out = new Map();
     if (!body || body.v !== 1 || !Array.isArray(body.t) || !Array.isArray(body.nm) || !Array.isArray(body.lg)) return out;
     if (body.nm.length !== body.t.length || body.lg.length !== body.t.length) return out;
+    var fr = Array.isArray(body.fr) && body.fr.length === body.t.length ? body.fr : null;
     for (var i = 0; i < body.t.length; i++) {
       var t = body.t[i];
       if (typeof t !== "string" || !TICKER.test(t)) continue;
       var nm = typeof body.nm[i] === "string" && body.nm[i] ? body.nm[i] : null;
       var lg = Number.isInteger(body.lg[i]) && body.lg[i] > 0 ? body.lg[i] : 0;
-      out.set(t, [nm, lg]);
+      out.set(t, [nm, lg, lg > 0 && fr !== null && fr[i] === 1 ? 1 : 0]);
     }
     return out;
   }
@@ -30,6 +31,11 @@
   function version(t) {
     var e = S.at.get(t);
     return e ? e[1] : 0;
+  }
+
+  function framed(t) {
+    var e = S.at.get(t);
+    return e ? e[2] === 1 : false;
   }
 
   function monogram(t) {
@@ -51,13 +57,15 @@
     m.className = "ui-logo-mono";
     m.textContent = monogram(el.dataset.t);
     el.dataset.state = "mono";
+    delete el.dataset.fit;
     el.replaceChildren(m);
   }
 
   function fill(el) {
     var t = el.dataset.t, v = version(t);
     if (!v) { if (el.dataset.state !== "mono") mono(el); return; }
-    if (el.dataset.state === "img" && el.dataset.v === String(v)) return;
+    var fit = framed(t) ? "full" : null;
+    if (el.dataset.state === "img" && el.dataset.v === String(v) && (el.dataset.fit || null) === fit) return;
     var img = document.createElement("img");
     var size = Number(el.dataset.size) || 24;
     img.alt = "";
@@ -69,6 +77,8 @@
     img.src = LOGO_URL + "?t=" + encodeURIComponent(t) + "&v=" + v;
     el.dataset.state = "img";
     el.dataset.v = String(v);
+    if (fit) el.dataset.fit = fit;
+    else delete el.dataset.fit;
     el.replaceChildren(img);
   }
 
@@ -111,6 +121,7 @@
     name: name,
     version: version,
     has: function (t) { return version(t) > 0; },
+    framed: framed,
     status: function () { return S.status; },
     mark: mark,
     monogram: monogram,

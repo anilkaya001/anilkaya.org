@@ -22,9 +22,9 @@ const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/wof
 const sharp = createRequire(path.join(ROOT, "tests/package.json"))("sharp");
 const PNG = await sharp({ create: { width: 96, height: 96, channels: 4, background: { r: 20, g: 110, b: 220, alpha: 1 } } }).png().toBuffer();
 const HOSTILE = 'Example <img src=x onerror="window.__pwned=1"> Works';
-const names = (over = {}) => buildNames({ at: NOW, session: "2026-08-24", names: ["AAPL", "SYX101", "SYX102", "SYX103", "SYX104"], updates: new Map([
+const names = (over = {}) => buildNames({ at: NOW, session: "2026-08-24", names: ["AAPL", "SYX101", "SYX102", "SYX103", "SYX104", "SYX105"], updates: new Map([
   ["AAPL", { nm: "Example Orchard Works Inc", lg: 4242, d: epochDay(NOW) }], ["SYX101", { nm: "Larkspur Tooling Inc", lg: 77, d: epochDay(NOW) }],
-  ["SYX102", { nm: "Brindle & Oake", lg: 0, d: epochDay(NOW) }], ["SYX103", { nm: HOSTILE, lg: 404, d: epochDay(NOW) }], ...Object.entries(over),
+  ["SYX102", { nm: "Brindle & Oake", lg: 0, d: epochDay(NOW) }], ["SYX103", { nm: HOSTILE, lg: 404, d: epochDay(NOW) }], ["SYX105", { nm: "Pellam Framed Co", lg: 55, d: epochDay(NOW), fr: 1 }], ...Object.entries(over),
 ]) }).payload;
 
 const browser = await chromium.launch();
@@ -88,6 +88,7 @@ const markFacts = (page, t) => page.evaluate((t) => {
     w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, state: el.dataset.state, hidden: el.getAttribute("aria-hidden"), tint: el.dataset.tint,
     text: el.textContent, img: img ? { src: img.getAttribute("src"), natural: img.naturalWidth, alt: img.alt, w: Number(img.getAttribute("width")), h: Number(img.getAttribute("height")), loading: img.loading } : null,
     bg: cs.backgroundColor, radius: parseFloat(cs.borderTopLeftRadius), overflow: cs.overflow, below: Math.round(document.getElementById("below").getBoundingClientRect().top * 10) / 10,
+    fit: el.dataset.fit || null, imgPad: img ? parseFloat(getComputedStyle(img).paddingTop) : null, imgFit: img ? getComputedStyle(img).objectFit : null,
   };
 }, t);
 
@@ -100,7 +101,7 @@ async function helperBattery(mutate = {}) {
     rule("kernel: the helper is added and the kernel keeps what it had", await w.page.evaluate(() => typeof FlowsUI.asset.mark === "function" && typeof FlowsUI.freshness === "function" && Object.isFrozen(FlowsUI) && Object.isFrozen(FlowsUI.asset)));
     await w.page.evaluate(() => {
       const row = document.getElementById("row");
-      for (const [t, size] of [["SYX101", 40], ["SYX102", 24], ["SYX103", 28], ["SYX104", 20]]) row.append(FlowsUI.asset.mark(t, { size }));
+      for (const [t, size] of [["SYX101", 40], ["SYX102", 24], ["SYX103", 28], ["SYX104", 20], ["SYX105", 40]]) row.append(FlowsUI.asset.mark(t, { size }));
       FlowsUI.asset.load();
       FlowsUI.asset.load();
     });
@@ -119,6 +120,10 @@ async function helperBattery(mutate = {}) {
     rule("arrived: nothing moved and the box is the same square", late.w === 40 && late.h === 40 && late.below === belowBefore);
     rule("arrived: the image is decorative, lazy and states its size", late.img !== null && late.img.alt === "" && late.img.w === 40 && late.img.h === 40 && late.img.loading === "lazy");
     rule("arrived: an image stands on the light tile, not on the tint", late.bg === "rgb(243, 245, 249)");
+    rule("arrived: a logo the pipeline has not framed keeps its padding inside the tile", late.fit === null && late.imgPad > 3 && late.imgFit === "contain");
+    await w.page.waitForFunction(() => { const i = document.querySelector('#row .ui-logo[data-t="SYX105"] img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(() => {});
+    const framed = await markFacts(w.page, "SYX105");
+    rule("arrived: a framed logo fills its box edge to edge, clipped by the box's own curve", framed.state === "img" && framed.fit === "full" && framed.imgPad === 0 && framed.imgFit === "cover" && framed.w === 40 && framed.h === 40 && framed.overflow === "hidden");
     const none = await markFacts(w.page, "SYX102");
     rule("no logo: the monogram stays and no image is asked for", none.state === "mono" && none.text === "SY" && !w.asked.logo.some((x) => x.startsWith("SYX102")));
     const failed = await markFacts(w.page, "SYX103");
@@ -237,6 +242,9 @@ const HELPER_PLANTS = [
   ["the mark is announced to a screen reader", { [HELPER]: (s) => once(s, 'el.setAttribute("aria-hidden", "true");', "") }],
   ["a name is written as markup", { [HELPER]: (s) => once(s, "var nm = typeof body.nm[i] === \"string\" && body.nm[i] ? body.nm[i] : null;", "var nm = typeof body.nm[i] === \"string\" && body.nm[i] ? body.nm[i].replace(/<[^>]*>/g, \"\") : null;") }],
   ["the image is not lazy", { [HELPER]: (s) => once(s, 'img.loading = "lazy";', 'img.loading = "eager";') }],
+  ["a framed logo keeps the padding", { [SHEET]: (s) => once(s, '.ui-logo[data-fit="full"] img { object-fit: cover; padding: 0; }', "") }],
+  ["the framed flag ignored", { [HELPER]: (s) => once(s, 'var fit = framed(t) ? "full" : null;', "var fit = null;") }],
+  ["every logo drawn full-bleed", { [HELPER]: (s) => once(s, 'var fit = framed(t) ? "full" : null;', 'var fit = "full";') }],
 ];
 for (const [title, mutate] of HELPER_PLANTS) {
   planted++;

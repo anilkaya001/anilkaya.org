@@ -8,7 +8,10 @@ import { fileURLToPath } from "node:url";
 import * as LEAF from "../shared/flows-identity.js";
 import * as LEG from "../scripts/flows-legs/identity.mjs";
 import { FAKE_IDENTITY_NAMES, FAKE_PIXEL_PNG, fakeIdentityDeps } from "../scripts/flows-legs/identity-fake.mjs";
-import { fetchImage, loadResize, listLogos } from "../scripts/flows-identity.mjs";
+import { fetchImage, loadResize, listLogos, svgDensity } from "../scripts/flows-identity.mjs";
+import * as FRAMING from "../scripts/flows-legs/logo-frame.mjs";
+import { LOGO_SOURCES, LOGO_SOURCE_WHY, logoSourceOf } from "../scripts/flows-legs/logo-sources.mjs";
+import { VENDOR_BASE_DEFAULT } from "../shared/flows-vendor-core.js";
 import { clearTaint } from "../scripts/flows-legs/taint.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
@@ -39,6 +42,10 @@ const SVG = bytesOf('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><
 const SVG_PROLOG = bytesOf('<?xml version="1.0" encoding="UTF-8"?>\n<!-- drawn -->\n<svg viewBox="0 0 8 8"></svg>');
 const SVG_BOM = bytesOf(0xef, 0xbb, 0xbf, "  <svg viewBox='0 0 8 8'></svg>");
 const TEXT = bytesOf("this is a page of text and nothing else at all");
+const AVIF_MAJOR = pad(bytesOf(0, 0, 0, 28, "ftypavif", 0, 0, 0, 0, "avifmif1miaf"), 64);
+const AVIF_COMPAT = pad(bytesOf(0, 0, 0, 28, "ftypmif1", 0, 0, 0, 0, "mif1avismiaf"), 64);
+const AVIF_MINOR_ONLY = pad(bytesOf(0, 0, 0, 24, "ftypmif1", "avif", "mif1miaf"), 64);
+const MP4 = pad(bytesOf(0, 0, 0, 24, "ftypmp42", 0, 0, 0, 0, "isommp42"), 64);
 const HTML = bytesOf("<!doctype html><html><body><svg></svg></body></html>");
 const SESSION = "2026-08-24";
 const NOW = Date.parse("2026-08-24T22:00:00Z");
@@ -57,6 +64,8 @@ function leafBattery(L) {
   rule("sniff: svg in three openings", () => [SVG, SVG_PROLOG, SVG_BOM].every((b) => L.sniffImage(b) === "image/svg+xml"));
   rule("sniff: text, a page and a sound file are not images", () => L.sniffImage(TEXT) === null && L.sniffImage(HTML) === null && L.sniffImage(WAVE) === null);
   rule("sniff: too short or not bytes", () => L.sniffImage(PIXEL.slice(0, 8)) === null && L.sniffImage("x".repeat(40)) === null && L.sniffImage(null) === null);
+  rule("sniff: an AVIF file by its major or compatible brand", () => L.sniffImage(AVIF_MAJOR) === "image/avif" && L.sniffImage(AVIF_COMPAT) === "image/avif" && L.SOURCE_TYPES.includes("image/avif") && !L.LOGO_TYPES.includes("image/avif"));
+  rule("sniff: an ISO media file that is not AVIF, and AVIF named only in the minor version, are not images", () => L.sniffImage(MP4) === null && L.sniffImage(AVIF_MINOR_ONLY) === null);
 
   rule("name: trimmed and single-spaced", () => L.cleanName("  Larkspur   Tooling\tInc ") === "Larkspur Tooling Inc");
   rule("name: control, bidi and zero-width characters are gone", () => {
@@ -139,11 +148,22 @@ function leafBattery(L) {
     [built.payload.nm, built.payload.lg, built.payload.d].every((a) => a.length === 3));
   rule("names: a new read replaces the held one", () => same2(built.payload.nm, ["Larkspur Tooling", "Brindle & Oake", null]) && same2(built.payload.lg, [11, 22, 0]) && same2(built.payload.d, [TODAY - 3, TODAY, 0]));
   rule("names: a name that left the list leaves the payload", () => !built.payload.t.includes("SYX999"));
-  rule("names: counts are the payload's own", () => same2(built.payload.counts, { named: 2, logos: 2, unnamed: 1, unread: 1 }));
+  rule("names: counts are the payload's own", () => same2(built.payload.counts, { named: 2, logos: 2, framed: 0, unnamed: 1, unread: 1 }));
   rule("names: the door's fields", () => built.payload.v === 1 && built.payload.status === "ok" && built.payload.sessionDate === SESSION && built.payload.generatedAt === new Date(NOW).toISOString());
   rule("names: over the budget is refused, never cut", () => L.buildNames({ at: NOW, session: SESSION, names: ["SYX101"], prior, budgetBytes: 40 }).ok === false && L.buildNames({ at: NOW, session: SESSION, names: ["SYX101"], prior, budgetBytes: 40 }).why === "budget");
   rule("names: no session, no payload", () => L.buildNames({ at: NOW, session: null, names: ["SYX101"], prior }).ok === false);
-  rule("names: read back as written", () => { const ix = L.namesIndex(built.payload); return ix.size === 3 && same2(ix.get("SYX102"), { nm: "Brindle & Oake", lg: 22, d: TODAY }) && same2(ix.get("SYX103"), { nm: null, lg: 0, d: 0 }); });
+  rule("names: read back as written", () => { const ix = L.namesIndex(built.payload); return ix.size === 3 && same2(ix.get("SYX102"), { nm: "Brindle & Oake", lg: 22, d: TODAY, fr: 0 }) && same2(ix.get("SYX103"), { nm: null, lg: 0, d: 0, fr: 0 }); });
+  {
+    const framed = L.buildNames({ at: NOW, session: SESSION, names: ["SYX101", "SYX102", "SYX103"], updates: new Map([["SYX101", { nm: "A", lg: 7, d: TODAY, fr: 1 }], ["SYX102", { nm: "B", lg: 8, d: TODAY, fr: 0 }], ["SYX103", { nm: "C", lg: 0, d: TODAY, fr: 1 }]]) }).payload;
+    rule("names: a framed logo is flagged in the list, one flag a name", () => same2(framed.fr, [1, 0, 0]) && framed.fr.length === framed.t.length && framed.counts.framed === 1);
+    rule("names: a name with no logo is never flagged framed", () => framed.fr[2] === 0 && L.namesIndex(framed).get("SYX103").fr === 0);
+    rule("names: the flag reads back", () => { const ix = L.namesIndex(framed); return ix.get("SYX101").fr === 1 && ix.get("SYX102").fr === 0; });
+    rule("names: a list written before the flag, or with a ragged flag, reads as unframed", () => {
+      const old = { ...framed }; delete old.fr;
+      return [...L.namesIndex(old).values()].every((e) => e.fr === 0) && [...L.namesIndex({ ...framed, fr: [1] }).values()].every((e) => e.fr === 0) && L.namesIndex(old).get("SYX101").lg === 7;
+    });
+    rule("names: only the number one flags a frame", () => L.namesIndex({ ...framed, fr: ["1", true, 1] }).get("SYX101").fr === 0);
+  }
   rule("names: a ragged or foreign payload reads as empty", () => L.namesIndex({ ...built.payload, nm: ["x"] }).size === 0 && L.namesIndex({ ...built.payload, v: 2 }).size === 0 && L.namesIndex(null).size === 0 && L.namesIndex({ v: 1, t: "SYX101" }).size === 0);
   rule("names: a row that is not a ticker is skipped", () => { const ix = L.namesIndex({ v: 1, t: ["SYX101", "not ok"], nm: ["A", "B"], lg: [1, 2], d: [3, 4] }); return ix.size === 1 && ix.has("SYX101"); });
 
@@ -156,6 +176,52 @@ function leafBattery(L) {
     L.dueNames({ names: ["X", "Y"], index: new Map([["X", { nm: "x", lg: 1, d: TODAY - 29 }], ["Y", { nm: "y", lg: 0, d: TODAY - 6 }]]), today: TODAY }).due.length === 0);
 
   rule("monogram and tint", () => L.monogram("NVDA") === "NV" && L.monogram("BRK.B") === "BR" && L.monogram("X") === "X" && L.monogram("") === "?" && [...FAKE_IDENTITY_NAMES].every((t) => Number.isInteger(L.tintOf(t)) && L.tintOf(t) >= 0 && L.tintOf(t) < 12));
+  return bad;
+}
+
+function frameBattery(F) {
+  const bad = [];
+  const rule = (name, fn) => { let pass = false; try { pass = fn() === true; } catch { pass = false; } if (!pass) bad.push(name); };
+  const raster = (w, h, paint) => {
+    const d = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = paint(x, y); const i = (y * w + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = c[3]; }
+    return d;
+  };
+  const inRect = (x, y, x0, y0, w, h) => x >= x0 && x < x0 + w && y >= y0 && y < y0 + h;
+  const CLEAR = [0, 0, 0, 0], INK = [20, 22, 30, 255], LIGHT = [250, 250, 245, 255], PURPLE = [90, 40, 200, 255];
+  const M = F.FRAME.margin, WM = F.FRAME.wideMargin;
+  const sideFor = (long, m) => Math.max(long, Math.ceil(long / (1 - 2 * m)));
+
+  const dark = F.logoFrame(raster(100, 50, (x, y) => (inRect(x, y, 30, 10, 40, 30) ? INK : CLEAR)), 100, 50);
+  rule("frame: a dark mark on a clear ground is boxed to its ink", () => dark.kind === "clear" && same2(dark.box, [30, 10, 40, 30]));
+  rule("frame: and set on a white tile", () => same2(dark.tile, [255, 255, 255]));
+  rule("frame: in a square with the stated margin on its long side", () => dark.side === sideFor(40, M) && same2(dark.offset, [Math.floor((dark.side - 40) / 2), Math.floor((dark.side - 30) / 2)]));
+  const light = F.logoFrame(raster(100, 50, (x, y) => (inRect(x, y, 30, 10, 40, 30) ? LIGHT : CLEAR)), 100, 50);
+  rule("frame: a light mark on a clear ground is set on the dark tile", () => light.kind === "clear" && same2(light.tile, [...F.FRAME.dark]));
+  const half = F.logoFrame(raster(100, 50, (x, y) => (inRect(x, y, 30, 10, 20, 30) ? LIGHT : inRect(x, y, 50, 10, 20, 30) ? INK : CLEAR)), 100, 50);
+  rule("frame: a mark half light and half dark by its ink goes on the dark tile, at the line", () => Math.abs(half.light - 0.5) < 1e-9 && same2(half.tile, [...F.FRAME.dark]));
+  const mostlyDark = F.logoFrame(raster(100, 50, (x, y) => (inRect(x, y, 30, 10, 19, 30) ? LIGHT : inRect(x, y, 49, 10, 21, 30) ? INK : CLEAR)), 100, 50);
+  rule("frame: and just under the line on the white one", () => mostlyDark.light < 0.5 && same2(mostlyDark.tile, [255, 255, 255]));
+  const flat = F.logoFrame(raster(80, 80, (x, y) => (inRect(x, y, 20, 25, 40, 30) ? LIGHT : PURPLE)), 80, 80);
+  rule("frame: a mark on a flat ground is boxed to what differs from the ground", () => flat.kind === "flat" && same2(flat.box, [20, 25, 40, 30]));
+  rule("frame: and keeps its own ground as the tile", () => same2(flat.tile, [90, 40, 200]));
+  const rounded = F.logoFrame(raster(64, 64, (x, y) => { const cx = Math.min(x, 63 - x), cy = Math.min(y, 63 - y); if (cx + cy < 5) return CLEAR; return inRect(x, y, 22, 22, 20, 20) ? LIGHT : PURPLE; }), 64, 64);
+  rule("frame: a tile with clear corners is a flat ground, not a clear one", () => rounded.kind === "flat" && same2(rounded.tile, [90, 40, 200]) && same2(rounded.box, [22, 22, 20, 20]));
+  const touching = F.logoFrame(raster(40, 40, (x, y) => (x < 12 ? INK : CLEAR)), 40, 40);
+  rule("frame: a mark that touches the edge is still on a clear ground when a third of the edge is clear", () => touching.kind === "clear" && same2(touching.box, [0, 0, 12, 40]));
+  let s = 99;
+  const noise = () => { s = (s * 1103515245 + 12345) % 2147483648; return Math.floor((s / 2147483648) * 256); };
+  const photo = F.logoFrame(raster(60, 40, () => [noise(), noise(), noise(), 255]), 60, 40);
+  rule("frame: a picture with no ground is cropped to its centred square", () => photo.kind === "busy" && same2(photo.box, [10, 0, 40, 40]) && photo.side === 40 && same2(photo.offset, [0, 0]) && photo.tile.length === 3);
+  const wide = F.logoFrame(raster(320, 60, (x, y) => (inRect(x, y, 10, 10, 300, 40) ? INK : CLEAR)), 320, 60);
+  rule("frame: a wide wordmark takes the narrow margin", () => wide.side === sideFor(300, WM) && wide.side < sideFor(300, M));
+  const square = F.logoFrame(raster(60, 60, (x, y) => (inRect(x, y, 10, 10, 40, 40) ? INK : CLEAR)), 60, 60);
+  rule("frame: the margin leaves the mark inside the box's own corner curve", () => { const m = (square.offset[0]) / square.side; return m >= 0.1 && m <= 0.12; });
+  rule("frame: nothing on the ground is blank, never a stored square", () => F.logoFrame(raster(40, 40, () => CLEAR), 40, 40).kind === "blank" && F.logoFrame(raster(40, 40, () => PURPLE), 40, 40).kind === "blank");
+  rule("frame: a source under the smallest edge is too small", () => F.logoFrame(raster(15, 15, () => INK), 15, 15).kind === "small" && F.logoFrame(raster(16, 16, (x) => (x < 8 ? INK : CLEAR)), 16, 16).kind === "clear");
+  rule("frame: not a raster is null", () => F.logoFrame([1, 2, 3, 4], 1, 1) === null && F.logoFrame(new Uint8Array(12), 2, 2) === null && F.logoFrame(new Uint8Array(16), 0, 4) === null);
+  rule("frame: contrast against white", () => Math.abs(F.contrastWithWhite(255, 255, 255) - 1) < 1e-9 && Math.abs(F.contrastWithWhite(0, 0, 0) - 21) < 1e-9 && Math.abs(F.luminance(255, 255, 255) - 1) < 1e-9);
+  rule("frame: a faint fringe on a flat ground is not ink", () => { const f = F.logoFrame(raster(50, 50, (x, y) => (inRect(x, y, 15, 15, 20, 20) ? LIGHT : x === 2 ? [100, 50, 205, 255] : PURPLE)), 50, 50); return f.kind === "flat" && same2(f.box, [15, 15, 20, 20]); });
   return bad;
 }
 
@@ -295,10 +361,47 @@ async function legBattery(G, L) {
     const out = await G.runIdentity(w.deps);
     await rule("leg: with no stored universe nothing is read or written", async () => out.status === "failed" && w.calls.length === 0 && w.published.length === 0 && /FAILED/.test(G.identitySaid(out)));
   }
+  {
+    const sources = { SYX101: Object.freeze({ url: "https://own.example.com/a.png", why: "wrong" }), SYX103: Object.freeze({ url: "https://own.example.com/c.png", why: "missing" }) };
+    const w = world({ resize: async () => ({ bytes: WEBP, type: "image/webp", w: 128, h: 128, framed: true }) });
+    const out = await G.runIdentity({ ...w.deps, sources });
+    const ix = L.namesIndex(lastNames(w));
+    await rule("leg: the site's own source replaces the feed's logo for its name", async () => w.fetched.includes("https://own.example.com/a.png") && !w.fetched.includes("https://img.example.com/a.png") && ix.get("SYX101").lg > 0);
+    await rule("leg: and gives a logo to a name the feed has none for", async () => w.fetched.includes("https://own.example.com/c.png") && ix.get("SYX103").lg > 0);
+    await rule("leg: every other name keeps the feed's address", async () => w.fetched.includes("https://img.example.com/b.png") && w.fetched.includes("https://img.example.com/f.png"));
+    await rule("leg: a framed logo is flagged in the list and counted", async () => ix.get("SYX101").fr === 1 && ix.get("SYX102").fr === 1 && out.framed === 4 && lastNames(w).counts.framed === 4 && /4 framed to fill their box/.test(G.identitySaid(out)));
+    await rule("leg: the own sources are counted apart", async () => same2(out.own, { stored: 2 }) && /the site's own sources stored 2/.test(G.identitySaid(out)));
+  }
+  {
+    const sources = { SYX101: Object.freeze({ url: "https://own.example.com/a.png", why: "wrong" }), SYX103: Object.freeze({ url: "https://own.example.com/c.png", why: "missing" }) };
+    const held = L.buildNames({ at: NOW - 40 * 86400000, session: SESSION, names: ["SYX101", "SYX102", "SYX103"],
+      updates: new Map([["SYX101", { nm: "Larkspur", lg: 77, d: TODAY - 40, fr: 1 }], ["SYX102", { nm: "Brindle", lg: 66, d: TODAY - 40, fr: 1 }], ["SYX103", { nm: "Pellam", lg: 88, d: TODAY - 40, fr: 1 }]]) }).payload;
+    const w = world({
+      readUniverse: async () => ({ sessionDate: SESSION, t: ["SYX101", "SYX102", "SYX103"] }), readRoster: async () => null, readNames: async () => held,
+      fetchImage: async () => { throw new Error("socket closed"); },
+    });
+    await G.runIdentity({ ...w.deps, sources });
+    const ix = L.namesIndex(lastNames(w));
+    await rule("leg: a logo known to be wrong is dropped when its own source cannot be read, never kept", async () => ix.get("SYX101").lg === 0 && ix.get("SYX101").fr === 0);
+    await rule("leg: a missing logo's own source that fails keeps the one it gave before, with its frame", async () => ix.get("SYX103").lg === 88 && ix.get("SYX103").fr === 1);
+    await rule("leg: a feed logo that fails keeps the stored one with its frame", async () => ix.get("SYX102").lg === 66 && ix.get("SYX102").fr === 1);
+  }
+  {
+    const w = world({ resize: async () => ({ bytes: WEBP, type: "image/webp", w: 128, h: 128 }) });
+    await G.runIdentity(w.deps);
+    await rule("leg: a logo the resizer did not frame is not flagged", async () => [...L.namesIndex(lastNames(w)).values()].every((e) => e.fr === 0));
+    const blank = world({ resize: async () => ({ why: "blank" }) });
+    const out = await G.runIdentity(blank.deps);
+    await rule("leg: a resizer's named refusal is that name's reason", async () => out.logo.blank === 3 && out.stored === 0);
+    const odd = world({ resize: async () => ({ why: "<b>no</b>" }) });
+    const oddOut = await G.runIdentity(odd.deps);
+    await rule("leg: and an unnamed or strange one is the resizer's", async () => oddOut.logo.resize === 3 && !("<b>no</b>" in oddOut.logo));
+  }
   return bad;
 }
 
 same(leafBattery(LEAF), [], "the leaf passes every rule");
+same(frameBattery(FRAMING), [], "the framing passes every rule");
 same(await legBattery(LEG, LEAF), [], "the leg passes every rule");
 
 {
@@ -343,26 +446,93 @@ same(await legBattery(LEG, LEAF), [], "the leg passes every rule");
   eq(A.mark("not a ticker").children[0].textContent, "?", "and shows a question mark");
   ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(src), "the helper writes text and attributes, never markup");
   ok(!/localStorage|sessionStorage|indexedDB/.test(src), "and keeps nothing in the browser's storage");
+  eq(early.dataset.fit, undefined, "a logo the list does not flag as framed keeps the padded tile");
+}
+
+{
+  const src = readFileSync(path.join(ROOT, "assets/js/flows-asset.js"), "utf8");
+  const el = () => { const e = { dataset: {}, style: { setProperty() {} }, className: "", children: [], setAttribute() {}, addEventListener() {}, replaceChildren(...c) { e.children = c; } }; return e; };
+  const framedList = LEAF.buildNames({ at: NOW, session: SESSION, names: ["SYX101", "SYX102", "SYX103"],
+    updates: new Map([["SYX101", { nm: "Larkspur", lg: 4242, d: TODAY, fr: 1 }], ["SYX102", { nm: "Brindle", lg: 77, d: TODAY, fr: 0 }], ["SYX103", { nm: "Pellam", lg: 0, d: TODAY, fr: 1 }]]) }).payload;
+  const boot = (answer) => {
+    const ctx = vm.createContext({ window: { FlowsUI: Object.freeze({}) }, document: { createElement: el }, fetch: async () => ({ ok: true, json: async () => answer }), Math, String, Number, Array, Object, Map, Promise, encodeURIComponent });
+    vm.runInContext(src, ctx);
+    return ctx.window.FlowsUI.asset;
+  };
+  const A = boot(framedList);
+  const before = A.mark("SYX101", { size: 24 });
+  await A.load();
+  ok(A.framed("SYX101") === true && A.framed("SYX102") === false && A.framed("SYX103") === false && A.framed("SYX999") === false, "THE PAGE READS THE FRAMED FLAG as the leaf does, and never for a name with no logo");
+  eq(before.dataset.fit, "full", "a framed logo fills its box: the mark made before the list arrived is drawn full-bleed when it does");
+  eq(A.mark("SYX102").dataset.fit, undefined, "an unframed logo keeps the padded tile until the pipeline frames it");
+  eq(A.mark("SYX103").dataset.state, "mono", "and a name with no logo keeps its monogram, never a framed box");
+  const old = { ...framedList };
+  delete old.fr;
+  const B = boot(old);
+  await B.load();
+  ok(B.framed("SYX101") === false && B.mark("SYX101").dataset.fit === undefined, "a list written before the flag draws every logo as it did");
+  const C = boot({ ...framedList, fr: [1] });
+  await C.load();
+  ok(C.framed("SYX101") === false, "and a ragged flag list is read as no flags");
 }
 
 {
   const resize = loadResize();
   ok(typeof resize === "function", "THE RESIZER LOADS from the pinned development tree (tests/node_modules)");
   const sharp = createRequire(path.join(ROOT, "tests/package.json"))("sharp");
-  const wide = new Uint8Array(await sharp({ create: { width: 640, height: 320, channels: 4, background: { r: 30, g: 90, b: 200, alpha: 1 } } }).png().toBuffer());
-  const out = await resize(wide);
+  const E = LEAF.LOGO_EDGE_PX;
+  const pixels = async (bytes) => (await sharp(Buffer.from(bytes)).ensureAlpha().raw().toBuffer({ resolveWithObject: true }));
+  const at = (px, x, y) => { const i = (y * px.info.width + x) * 4; return [px.data[i], px.data[i + 1], px.data[i + 2], px.data[i + 3]]; };
+  const near = (a, b, d = 6) => a.slice(0, 3).every((v, k) => Math.abs(v - b[k]) <= d);
+  const svgOf = (body, w, h) => new Uint8Array(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`));
+  const darkMark = svgOf('<rect x="30" y="20" width="240" height="40" fill="#141820"/>', 300, 80);
+  const out = await resize(new Uint8Array(await sharp(Buffer.from(darkMark)).png().toBuffer()), "image/png");
   eq(out.type, "image/webp", "a logo is stored as WebP");
   eq(LEAF.sniffImage(out.bytes), "image/webp", "and the bytes are WebP");
-  ok(out.w === LEAF.LOGO_EDGE_PX && out.h === LEAF.LOGO_EDGE_PX / 2, `a 640 x 320 image comes out ${out.w} x ${out.h}: the longest side is ${LEAF.LOGO_EDGE_PX} px and the shape is kept`);
+  ok(out.w === E && out.h === E && out.framed === true && out.kind === "clear", `a wide dark mark on a clear ground comes out ${out.w} x ${out.h}, framed: every logo is a square that fills its box`);
+  const px = await pixels(out.bytes);
+  ok(near(at(px, 1, 1), [255, 255, 255]) && near(at(px, E - 2, E - 2), [255, 255, 255]) && at(px, 1, 1)[3] === 255, "on an opaque white tile to its corners");
+  ok(near(at(px, E / 2, E / 2), [20, 24, 32], 12), "with the mark at its centre");
+  const across = [];
+  for (let x = 0; x < E; x++) if (!near(at(px, x, E / 2), [255, 255, 255], 40)) across.push(x);
+  ok(across.length && across[0] >= Math.floor(E * FRAMING.FRAME.wideMargin) - 2 && across[0] <= Math.ceil(E * FRAMING.FRAME.wideMargin) + 2 && E - 1 - across[across.length - 1] <= Math.ceil(E * FRAMING.FRAME.wideMargin) + 2,
+    `and the mark spans the box less the wide margin on each side (ink from ${across[0]} to ${across[across.length - 1]} of ${E})`);
   ok(LEAF.logoRow({ ticker: "SYX101", at: NOW, session: SESSION, type: out.type, w: out.w, h: out.h, bytes: out.bytes }).ok, "inside the stored size");
-  const small = await resize(PIXEL);
-  ok(small.w === 1 && small.h === 1, "a small image is never enlarged");
-  const drawn = await resize(SVG);
-  ok(drawn.type === "image/webp" && LEAF.sniffImage(drawn.bytes) === "image/webp", "a drawing is stored as a picture, so no markup is ever served as a logo");
+  const whiteMark = await resize(new Uint8Array(await sharp(Buffer.from(svgOf('<circle cx="40" cy="40" r="30" fill="#fbfbf6"/>', 80, 80))).png().toBuffer()), "image/png");
+  ok(near(at(await pixels(whiteMark.bytes), 1, 1), [...FRAMING.FRAME.dark]), "a white mark on a clear ground is set on the dark tile, so it is never white on white");
+  const tile = await resize(new Uint8Array(await sharp(Buffer.from(svgOf('<rect width="120" height="120" fill="#5a28c8"/><rect x="40" y="30" width="30" height="60" fill="#fff"/>', 120, 120))).png().toBuffer()), "image/png");
+  const tpx = await pixels(tile.bytes);
+  ok(tile.kind === "flat" && near(at(tpx, 1, 1), [90, 40, 200]) && near(at(tpx, E / 2, E / 2), [255, 255, 255], 20), "a mark on its own flat ground keeps that ground to the box's edge");
+  const photo = new Uint8Array(await sharp({ create: { width: 90, height: 60, channels: 3, noise: { type: "gaussian", mean: 128, sigma: 60 } } }).png().toBuffer());
+  const shot = await resize(photo, "image/png");
+  ok(shot.kind === "busy" && shot.w === E && shot.h === E, "a picture with no ground is cropped to its centred square and fills the box");
+  const drawn = await resize(svgOf('<circle cx="4" cy="4" r="3" fill="#c81e1e"/>', 8, 8), "image/svg+xml");
+  ok(drawn.type === "image/webp" && LEAF.sniffImage(drawn.bytes) === "image/webp" && drawn.w === E, "a drawing is stored as a picture, so no markup is ever served as a logo");
+  ok(svgDensity(8, 8) > 72 * 32 && svgDensity(1024, 512) === 72 && svgDensity(0, 0) === 72, "and a small drawing is drawn large before it is read, never upscaled from a few pixels");
+  const avif = new Uint8Array(await sharp(Buffer.from(darkMark)).avif().toBuffer());
+  eq(LEAF.sniffImage(avif), "image/avif", "an AVIF image is known by its bytes");
+  ok((await resize(avif, "image/avif")).framed === true, "and framed like any other");
+  same(await resize(PIXEL, "image/png"), { why: "small" }, "a source under 16 px is too small to be a logo and says so");
+  same(await resize(new Uint8Array(await sharp({ create: { width: 40, height: 40, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer()), "image/png"), { why: "blank" }, "and a blank one is blank, never a stored square");
   let threw = false;
   try { await resize(TEXT); } catch { threw = true; }
   ok(threw, "text is not an image to the resizer either");
   eq(loadResize(new URL("file:///nonexistent/package.json")), null, "where the library is not installed the loader says so with null");
+}
+
+{
+  const keys = Object.keys(LOGO_SOURCES);
+  ok(keys.length >= 43 && keys.every((t) => /^[A-Z][A-Z0-9.-]{0,9}$/.test(t)), `THE SITE'S OWN LOGO SOURCES: ${keys.length} names, each a ticker`);
+  same(keys, keys.slice().sort(), "listed in order, so a change is one reviewed line");
+  ok(Object.isFrozen(LOGO_SOURCES) && keys.every((t) => Object.isFrozen(LOGO_SOURCES[t])), "and frozen");
+  ok(keys.every((t) => LEAF.logoUrlOk(LOGO_SOURCES[t].url) === new URL(LOGO_SOURCES[t].url).href), "every source is an https address the leg would fetch");
+  ok(keys.every((t) => LOGO_SOURCE_WHY.includes(LOGO_SOURCES[t].why)), "and says whether it replaces a wrong logo or gives a missing one");
+  eq(new Set(keys.map((t) => LOGO_SOURCES[t].url)).size, keys.length, "no two names share a source");
+  const feed = new URL(VENDOR_BASE_DEFAULT).hostname.split(".").slice(-2).join(".");
+  ok(keys.every((t) => !new URL(LOGO_SOURCES[t].url).hostname.endsWith(feed)), "no source is the feed's own host");
+  ok(keys.every((t) => !/^SY[A-Z]\d{3}$|^GONE\d$/.test(t)), "and none is a fixture name");
+  ok(logoSourceOf("BNY") === LOGO_SOURCES.BNY && logoSourceOf("SYX101") === null && logoSourceOf("__proto__") === null && logoSourceOf(null) === null, "a lookup finds only a listed name");
+  ok(keys.filter((t) => LOGO_SOURCES[t].why === "wrong").length >= 13 && keys.filter((t) => LOGO_SOURCES[t].why === "missing").length >= 30, "the audit of 2026-12-07: 13 logos replaced and 30 given");
 }
 
 {
@@ -422,7 +592,13 @@ const LEAF_PLANTS = [
   ["fund houses lose their casing", [["  if (Object.hasOwn(HOUSE_CASING, bare)) return lead + HOUSE_CASING[bare] + poss + tail;\n", ""]]],
   ["short tickers-in-names lowered", [["  if (bare.length <= 3 && !PLAIN_SHORT.has(bare) && !SMALL_WORDS.has(bare) && !bare.includes(\"-\")) return lead + bare + poss + tail;\n", ""]]],
   ["an all-capitals profile name passed through", [["  if (fromProfile !== null) return { name: titleName(fromProfile), src: \"profile\" };", "  if (fromProfile !== null) return { name: fromProfile, src: \"profile\" };"]]],
-  ["names that left stay in the list", [["  const list = tickersOf(names);\n  const nm = [], lg = [], d = [];", "  const list = tickersOf(names, [...prior.keys()]);\n  const nm = [], lg = [], d = [];"]]],
+  ["names that left stay in the list", [["  const list = tickersOf(names);\n  const nm = [], lg = [], d = [], fr = [];", "  const list = tickersOf(names, [...prior.keys()]);\n  const nm = [], lg = [], d = [], fr = [];"]]],
+  ["a name with no logo flagged framed", [["    fr.push(ver && e.fr === 1 ? 1 : 0);", "    fr.push(e && e.fr === 1 ? 1 : 0);"]]],
+  ["a ragged frame list trusted", [["Array.isArray(payload.fr) && payload.fr.length === t.length ? payload.fr : null", "Array.isArray(payload.fr) ? payload.fr : null"]]],
+  ["any truthy frame flag read as framed", [["fr !== null && fr[i] === 1 ? 1 : 0", "fr !== null && fr[i] ? 1 : 0"]]],
+  ["AVIF not known", [["for (let at = 8; at + 4 <= end; at += 4) if (at !== 12 && (ascii(bytes, at, \"avif\") || ascii(bytes, at, \"avis\"))) return \"image/avif\";", "for (let at = 8; at + 4 <= end; at += 4) if (false) return \"image/avif\";"]]],
+  ["AVIF read from the minor version", [["if (at !== 12 && (ascii(bytes, at, \"avif\")", "if ((ascii(bytes, at, \"avif\")"]]],
+  ["any ISO media file is a picture", [["    return null;\n  }\n", "    return \"image/avif\";\n  }\n"]]],
 ];
 for (const [title, transforms] of LEAF_PLANTS) {
   const mod = await loadMutated(LEAF_PATH, transforms, { salt: ++planted });
@@ -431,11 +607,19 @@ for (const [title, transforms] of LEAF_PLANTS) {
 
 const LEG_PATH = "scripts/flows-legs/identity.mjs";
 const LEG_PLANTS = [
-  ["a failed fetch drops the stored logo", [["        if (entry.lg === 0 && old && old.lg > 0 && entry.logo !== \"none\") entry.lg = old.lg;\n", ""]]],
-  ["a withdrawn logo is kept", [["old.lg > 0 && entry.logo !== \"none\") entry.lg = old.lg;", "old.lg > 0) entry.lg = old.lg;"]]],
+  ["a failed fetch drops the stored logo", [["        if (entry.lg === 0 && old && old.lg > 0 && entry.logo !== \"none\" && !entry.drop) { entry.lg = old.lg; entry.fr = old.fr === 1 ? 1 : 0; }\n", ""]]],
+  ["a withdrawn logo is kept", [["old.lg > 0 && entry.logo !== \"none\" && !entry.drop) {", "old.lg > 0 && !entry.drop) {"]]],
+  ["a logo known to be wrong is kept when its source fails", [["old.lg > 0 && entry.logo !== \"none\" && !entry.drop) {", "old.lg > 0 && entry.logo !== \"none\") {"]]],
+  ["a kept logo loses its frame", [["entry.lg = old.lg; entry.fr = old.fr === 1 ? 1 : 0; }", "entry.lg = old.lg; entry.fr = 0; }"]]],
+  ["the site's own sources ignored", [["  const own = logoSourceOf(ticker, sources);", "  const own = null;"]]],
+  ["a wrong source never drops", [["entry.drop = own.why === \"wrong\";", "entry.drop = false;"]]],
+  ["a framed logo not flagged", [["  entry.fr = got.framed ? 1 : 0;", "  entry.fr = 0;"]]],
+  ["every logo flagged framed", [["  entry.fr = got.framed ? 1 : 0;", "  entry.fr = 1;"]]],
+  ["a resizer's refusal hidden", [["{ why: out && typeof out.why === \"string\" && /^[a-z-]{1,24}$/.test(out.why) ? out.why : \"resize\" }", "{ why: \"resize\" }"]]],
+  ["a resizer's reason taken as it comes", [["{ why: out && typeof out.why === \"string\" && /^[a-z-]{1,24}$/.test(out.why) ? out.why : \"resize\" }", "{ why: out && out.why ? out.why : \"resize\" }"]]],
   ["a refusal to publish invented data is swallowed", [["      } catch (error) {\n        if (error && error.fixtureLeak) throw error;\n        out.failed++;", "      } catch (error) {\n        out.failed++;"]]],
   ["the deadline is ignored", [["if (expired() || budget.calls + IDENTITY_CALLS_PER_NAME > IDENTITY_MAX_CALLS) { out.late++; continue; }", "if (budget.calls + IDENTITY_CALLS_PER_NAME > IDENTITY_MAX_CALLS) { out.late++; continue; }"]]],
-  ["any address is fetched", [["  const url = logoUrlOk(field(info, \"logo\"));", "  const url = field(info, \"logo\");"]]],
+  ["any address is fetched", [["own ? logoUrlOk(own.url) : logoUrlOk(field(info, \"logo\"))", "own ? own.url : field(info, \"logo\")"]]],
   ["what is not an image goes to the store", [["  if (kind === null || !SOURCE_TYPES.includes(kind)) return { why: \"not-image\" };\n", ""]]],
   ["live names' logos are retired", [["key.startsWith(LOGO_KIND + \":\") && !wanted.has(key)", "key.startsWith(LOGO_KIND + \":\")"]]],
   ["other products are retired", [["key.startsWith(LOGO_KIND + \":\") && !wanted.has(key)", "!wanted.has(key)"]]],
@@ -443,17 +627,40 @@ const LEG_PLANTS = [
   ["roster names are left out", [["const names = tickersOf(isObj(universe) ? universe.t : [], rosterNames(roster));", "const names = tickersOf(isObj(universe) ? universe.t : []);"]]],
   ["a held name is read anyway", [[": dueNames({ names, index: prior, today, cap });", ": { due: names.slice(0, Math.max(0, cap)), waiting: 0, never: 0 };"]]],
   ["the cap is ignored", [[": dueNames({ names, index: prior, today, cap });", ": dueNames({ names, index: prior, today });"]]],
-  ["a resizer's output is trusted as the source's type", [["    return { bytes: out.bytes, type: out.type, w: out.w, h: out.h };", "    return { bytes: out.bytes, type: \"image/png\", w: out.w, h: out.h };"]]],
+  ["a resizer's output is trusted as the source's type", [["    return { bytes: out.bytes, type: out.type, w: out.w, h: out.h, framed: out.framed === true };", "    return { bytes: out.bytes, type: \"image/png\", w: out.w, h: out.h, framed: out.framed === true };"]]],
   ["a source over the limit is resized anyway", [["  if (got.bytes.length > LOGO_SOURCE_MAX_BYTES) return { why: \"source-large\" };\n", ""]]],
   ["a failed profile read fails the name", [["  try { profile = await uw(pathFor(\"profile\", { ticker })); } catch (error) { if (error && error.fixtureLeak) throw error; profile = null; }", "  profile = await uw(pathFor(\"profile\", { ticker }));"]]],
   ["an unreadable universe still runs", [["  if (!names.length) return { status: \"failed\", why: \"the stored universe could not be read\" };\n", ""]]],
-  ["the read day is not recorded", [["const entry = { nm: name, src, lg: 0, d: epochDay(now()), logo: \"none\" };", "const entry = { nm: name, src, lg: 0, d: 0, logo: \"none\" };"]]],
+  ["the read day is not recorded", [["const entry = { nm: name, src, lg: 0, d: epochDay(now()), logo: \"none\",", "const entry = { nm: name, src, lg: 0, d: 0, logo: \"none\","]]],
 ];
 for (const [title, transforms] of LEG_PLANTS) {
   const mod = await loadMutated(LEG_PATH, transforms, { salt: ++planted });
   let failed;
   try { failed = (await legBattery(mod, LEAF)).length > 0; } catch { failed = true; }
   ok(failed, "PLANTED WRONG BUILD in the leg, " + title + ": a rule fails");
+}
+
+const FRAME_PATH = "scripts/flows-legs/logo-frame.mjs";
+const FRAME_PLANTS = [
+  ["no margin", [["const m = long / short >= F.wideAspect ? F.wideMargin : F.margin;", "const m = 0;"]]],
+  ["the wide margin for every mark", [["const m = long / short >= F.wideAspect ? F.wideMargin : F.margin;", "const m = F.wideMargin;"]]],
+  ["the tile always white", [["(ink.light >= F.lightShare ? F.dark : F.white).slice()", "F.white.slice()"]]],
+  ["light and dark tiles swapped", [["(ink.light >= F.lightShare ? F.dark : F.white).slice()", "(ink.light >= F.lightShare ? F.white : F.dark).slice()"]]],
+  ["a clear ground needs a clear edge all round", [["if (clear / ring.length >= F.clearShare)", "if (clear === ring.length)"]]],
+  ["a flat ground never found", [["if (alike.length / ring.length >= F.solidShare) {", "if (false) {"]]],
+  ["a picture cropped from its corner", [["box: [Math.floor((w - side) / 2), Math.floor((h - side) / 2), side, side]", "box: [0, 0, side, side]"]]],
+  ["the box one pixel short", [["return { box: [x0, y0, x1 - x0 + 1, y1 - y0 + 1]", "return { box: [x0, y0, x1 - x0, y1 - y0]"]]],
+  ["the ground counted as ink", [["      if (ground.kind === \"flat\" && near(data, i, ground.colour, F.groundDistance)) continue;\n", ""]]],
+  ["transparency counted as ink", [["      if (a < F.inkAlpha) continue;\n", ""]]],
+  ["a blank square kept", [["  if (ink === null) return { kind: \"blank\" };", "  if (ink === null) return { kind: \"clear\", box: [0, 0, w, h], tile: F.white.slice(), side: Math.max(w, h), offset: [0, 0] };"]]],
+  ["any size accepted", [["  if (Math.max(w, h) < F.minEdge) return { kind: \"small\" };\n", ""]]],
+  ["light ink by the wrong side of the line", [["if (contrastWithWhite(data[i], data[i + 1], data[i + 2]) < F.lightInk) light += a;", "if (contrastWithWhite(data[i], data[i + 1], data[i + 2]) > F.lightInk) light += a;"]]],
+  ["the mark set in a corner", [["offset: [Math.floor((side - bw) / 2), Math.floor((side - bh) / 2)], margin: m", "offset: [0, 0], margin: m"]]],
+  ["a fringe near the ground counted as ink", [["groundDistance: 30,", "groundDistance: 2,"]]],
+];
+for (const [title, transforms] of FRAME_PLANTS) {
+  const mod = await loadMutated(FRAME_PATH, transforms, { salt: ++planted });
+  ok(frameBattery(mod).length > 0, "PLANTED WRONG BUILD in the framing, " + title + ": a rule fails");
 }
 
 {
@@ -470,4 +677,4 @@ for (const [title, transforms] of LEG_PLANTS) {
   ok(/for wf in [^;]*flows-identity\.yml[^;]*; do/.test(nightly), "and the weekly keepalive keeps its schedule enabled");
 }
 
-console.log(`✓ flows-identity: ${checks} assertions, ${planted} planted wrong builds each failed — names and logos for every asset: a name rule that recases an all-capitals name and leaves a proper one alone, images known by their first bytes and never by what a server calls them, a logo stored only from an https address under 20 KiB as the type its bytes are, a list that drops a name that left and keeps a held one, and a leg that keeps last week's logo when tonight's fetch fails`);
+console.log(`✓ flows-identity: ${checks} assertions, ${planted} planted wrong builds each failed — names and logos for every asset: a name rule that recases an all-capitals name and leaves a proper one alone, images known by their first bytes and never by what a server calls them, a logo stored only from an https address under 20 KiB as the type its bytes are, a list that drops a name that left and keeps a held one, a leg that keeps last week's logo when tonight's fetch fails, the site's own sources for the logos the feed gets wrong or lacks, and every logo framed as a square on its own ground that fills its box`);

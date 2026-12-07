@@ -22,7 +22,7 @@ export const NAMES_KEY = "names";
 
 export const LOGO_TYPES = Object.freeze(["image/webp", "image/png", "image/jpeg"]);
 
-export const SOURCE_TYPES = Object.freeze(["image/webp", "image/png", "image/jpeg", "image/gif", "image/svg+xml"]);
+export const SOURCE_TYPES = Object.freeze(["image/webp", "image/png", "image/jpeg", "image/gif", "image/svg+xml", "image/avif"]);
 
 const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
@@ -50,6 +50,12 @@ export function sniffImage(bytes) {
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
   if (ascii(bytes, 0, "RIFF") && ascii(bytes, 8, "WEBP")) return "image/webp";
   if (ascii(bytes, 0, "GIF87a") || ascii(bytes, 0, "GIF89a")) return "image/gif";
+  if (ascii(bytes, 4, "ftyp")) {
+    const size = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
+    const end = Math.min(bytes.length, size >= 16 ? size : 16);
+    for (let at = 8; at + 4 <= end; at += 4) if (at !== 12 && (ascii(bytes, at, "avif") || ascii(bytes, at, "avis"))) return "image/avif";
+    return null;
+  }
   let head = "";
   const n = Math.min(bytes.length, 1024);
   for (let i = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0; i < n; i++) head += String.fromCharCode(bytes[i]);
@@ -209,12 +215,15 @@ export function namesIndex(payload) {
   if (!isObj(payload) || payload.v !== IDENTITY_VERSION || !Array.isArray(payload.t)) return out;
   const { t, nm, lg, d } = payload;
   if (!Array.isArray(nm) || !Array.isArray(lg) || !Array.isArray(d) || nm.length !== t.length || lg.length !== t.length || d.length !== t.length) return out;
+  const fr = Array.isArray(payload.fr) && payload.fr.length === t.length ? payload.fr : null;
   for (let i = 0; i < t.length; i++) {
     if (typeof t[i] !== "string" || !TICKER.test(t[i])) continue;
+    const lgi = isInt(lg[i]) && lg[i] > 0 ? lg[i] : 0;
     out.set(t[i], {
       nm: typeof nm[i] === "string" && nm[i] ? nm[i] : null,
-      lg: isInt(lg[i]) && lg[i] > 0 ? lg[i] : 0,
+      lg: lgi,
       d: isInt(d[i]) && d[i] > 0 ? d[i] : 0,
+      fr: lgi > 0 && fr !== null && fr[i] === 1 ? 1 : 0,
     });
   }
   return out;
@@ -242,8 +251,8 @@ export function dueNames({ names, index, today, refreshDays = IDENTITY_REFRESH_D
 export function buildNames({ at, session, names, prior = new Map(), updates = new Map(), fixture = false, budgetBytes = NAMES_BUDGET_BYTES }) {
   if (typeof session !== "string" || !DAY.test(session)) return { ok: false, why: "session", bytes: 0 };
   const list = tickersOf(names);
-  const nm = [], lg = [], d = [];
-  let named = 0, logos = 0;
+  const nm = [], lg = [], d = [], fr = [];
+  let named = 0, logos = 0, framed = 0;
   for (const t of list) {
     const e = updates.get(t) || prior.get(t) || null;
     const name = e && typeof e.nm === "string" && e.nm ? e.nm : null;
@@ -251,12 +260,14 @@ export function buildNames({ at, session, names, prior = new Map(), updates = ne
     nm.push(name);
     lg.push(ver);
     d.push(e && isInt(e.d) && e.d > 0 ? e.d : 0);
+    fr.push(ver && e.fr === 1 ? 1 : 0);
     if (name !== null) named++;
     if (ver) logos++;
+    if (ver && e.fr === 1) framed++;
   }
   const payload = {
-    v: IDENTITY_VERSION, status: "ok", generatedAt: new Date(at).toISOString(), sessionDate: session, n: list.length, t: list, nm, lg, d,
-    counts: { named, logos, unnamed: list.length - named, unread: d.filter((x) => x === 0).length },
+    v: IDENTITY_VERSION, status: "ok", generatedAt: new Date(at).toISOString(), sessionDate: session, n: list.length, t: list, nm, lg, d, fr,
+    counts: { named, logos, framed, unnamed: list.length - named, unread: d.filter((x) => x === 0).length },
   };
   if (fixture) payload.fixture = true;
   const bytes = new TextEncoder().encode(JSON.stringify(payload)).length;
