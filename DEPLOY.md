@@ -3437,6 +3437,36 @@ anything. The dossier route and the reading share the 3 s vendor deadline, so a 
 for the first time answers `generating` with no sections when its dossier takes longer
 than 1.5 seconds to assemble, and fills in on the next poll.
 
+#### The reading's own model and its slots (release 2.38.0)
+
+**What changes.** The reading asks `FLOWS_READ_MODEL` (DeepSeek V4.1 Flash) first and the
+Ask model (GLM-4.7 Flash) after it, with reasoning off and a strict JSON schema, and the
+model writes `{{id}}` where a figure goes: the site prints every figure, adds the dealer
+clause and lists what is not known (AGENTS.md "Flows reading", Slots). The reading version
+moves to 5 and the reading's signature moves with its model, so every stored reading is
+written again on its next read; until then the deterministic reading is served, as on a
+cold name.
+
+**What it costs.** DeepSeek V4.1 Flash is priced at 27,273 neurons a million tokens in and
+109,091 out (`FLOWS_READ_NEURONS`). On the twelve offline dossiers a reading was about
+6,000 tokens in and 1,000 out: about 228 neurons billed, against about 61 for GLM-4.7
+Flash. The site's own meter does not discount the cached part of the prompt, so it counts
+about 270 a reading: thirty readings a day are about 8,100 on the meter, inside the 10,000
+free a day, and the reading's 75% share of the cap (22,500) holds about eighty. The model needs
+Workers Paid and answers 20 requests a minute; a refusal for capacity goes to the Ask model.
+
+**How to look.** The owner's AI block (`/api/flows/ops?part=ai`) counts the `read` surface
+by model and outcome: `clean`, `trimmed` and `refused` under
+`@cf/deepseek-ai/deepseek-v4.1-flash-1017`, and the fallback's under its own name. A
+reading's provenance names the model and its cost, and `refused` lists every sentence the
+site removed, with `slot` for a figure the model tried to put where only a short figure
+goes. On the first day, read the share of readings that are `clean` or `trimmed` against
+`refused`, and the neurons a reading cost in the usage tables.
+
+**How to turn it off.** Remove `FLOWS_READ_MODEL` and `FLOWS_READ_NEURONS` from
+`wrangler.toml` and deploy: the reading asks the Ask chain again, still with slots. To stop
+model readings altogether, `FLOWS_READ_MODE = "off"`.
+
 ### 10.5m2 Ranking v2: the flag, what it changes, how to look
 
 The engine ranks priced structures by `score`, expected value per dollar of capital
