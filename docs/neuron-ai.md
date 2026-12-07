@@ -1,0 +1,84 @@
+# The Neuron on Cloudflare AI
+
+Research and plan, written 2026-12-07. Every price, limit and behaviour below was read from Cloudflare's documentation on that day or measured by calling the models from this account the same day. The measured figures say how they were measured; nothing here is assumed from memory.
+
+## 1. What Cloudflare offers
+
+| Capability | What it is | Limits and price | Used today |
+|---|---|---|---|
+| Workers AI binding | `env.AI.run(model, input, options)` from the Worker. Chat models take OpenAI-style `messages`. | 10,000 neurons a day free on every plan, then $0.011 per 1,000 neurons, reset 00:00 UTC (03:00 TRT). Text generation 300 requests a minute, 20 for models that need Workers Paid. | Yes, through `cappedAi` |
+| Exact metering | Every reply's `usage` carries `neurons`, `prompt_tokens`, `completion_tokens` and `prompt_tokens_details.cached_tokens`. | Seen on every call on 2026-12-07. | No: the site estimates neurons from its own rate table |
+| Function calling | A `tools` list in the request; the reply carries `tool_calls`. An "embedded" variant runs the loop for you through the `@cloudflare/ai-utils` package. | Billed as ordinary inference; each round is a call. | No |
+| JSON mode | `response_format` of `json_object` or `json_schema`. The model may fail with "JSON Mode couldn't be met"; no streaming. | Same price. | No |
+| Batch API | `env.AI.run(model, { requests: [...] }, { queueRequest: true })` returns a `request_id`; poll it, or subscribe a Queue to the batch events. Usually done within five minutes; it never fails for want of capacity. | Payload under 10 MB; only models marked Batch. | No |
+| Prompt caching | Automatic prefix caching on select models. `extraHeaders: { "x-session-affinity": id }` keeps a session on one instance. Static text must come first. | Cached input is billed at a fraction: DeepSeek V4.1 Flash 545 neurons per million cached tokens against 27,273 uncached. | No |
+| AI Gateway | `{ gateway: { id } }` on `env.AI.run`. Caching, rate limits, logs, spend limits (a dollar budget that answers 429 once spent) and routes with a fallback model. | Core features free; logs follow Workers Logs pricing for gateways made after 2026-09-24. | No |
+| Embeddings | `@cf/baai/bge-m3` (multilingual, 1,024 dimensions), EmbeddingGemma and others. | bge-m3: 1,075 neurons per million tokens. | No |
+| Vectorize | A vector index bound to the Worker; metadata filters; `topK` up to 100. | Workers Paid includes 10 million stored and 50 million queried dimensions a month. Needs one index created in the account. | No |
+| AI Search | Managed retrieval over R2, a website or D1. | Billing began 2026-12-01: 1,000 semantic queries a month included, then $0.75 per 1,000. | No |
+| Agents SDK | Durable-Object agents with state, schedules, WebSockets and MCP, from the `agents` npm package. | Durable Object pricing. | No |
+| Workflows | Durable multi-step jobs with retries and sleeps. | Workers Paid includes 500,000 steps a month. | Only the private nightly container profile |
+
+Model deprecations: twenty-four models stopped answering on 2026-11-20, among them GLM-5.2, GLM-5.3 Flash, Kimi K2.6 and Qwen3 30B. The two models the site names, GLM-4.7 Flash and Llama 3.3 70B fp8-fast, remain.
+
+Sources: developers.cloudflare.com/workers-ai/platform/pricing/, /workers-ai/platform/limits/, /workers-ai/features/function-calling/, /workers-ai/features/json-mode/, /workers-ai/features/batch-api/, /workers-ai/features/prompt-caching/, /ai-gateway/features/spend-limits/, /vectorize/platform/pricing/, /ai-search/platform/limits-pricing/, /agents/, /changelog/post/2026-11-05-planned-model-deprecations/.
+
+## 2. What the site does today
+
+Four surfaces call a model, all through `cappedAi` and `aiCall`: the board summary (a cron firing), the Neuron's per-name read on `/api/flows/summary`, the reading of a name, and the Ask box. The model is GLM-4.7 Flash with thinking off, Llama 3.3 70B behind it. The day's cap is 30,000 neurons and 2,500 calls.
+
+Measured from the production store (read only, 2026-12-07):
+
+- Spend. The largest of the last ten days was 103,545 tokens in and 13,810 out on 2026-12-06: about 1,070 neurons, a tenth of the free allowance and 3.6% of the cap.
+- Readings, 2026-12-05 to 2026-12-07: no reading passed the checks whole. 6 were refused whole, 3 could not be parsed, 10 were kept after removing parts, 8 were salvaged from a reply cut at its length. The stored readings carry 9 to 15 removed parts each (`read:trimmed:14` on NVDA and AMZN). Mean time 12 to 21 seconds.
+- The Neuron's per-name read: 12 of 19 refused on 2026-12-05 and 06, mostly `claim-false` and `unknown-id`.
+- The board summary is clean on most nights; two replies in ten days were refused for an invented figure.
+
+## 3. Offline evaluation
+
+Method: twelve names (NVDA, AAPL, AMZN, GOOGL, MS, CAT, RGTI, SCHW, CSX, TOL, MU, BAC). Each dossier was assembled by the site's own `assembleDossier` from the production store, read only and cache-only, so no feed call was made. The prompt was the production reading prompt. Each model was called through the Workers AI REST API from the owner's account, and every reply was judged by the site's own `parseReading`, `salvageReading` and `vetReading`. The full run cost about 10,000 neurons.
+
+| Setup | Accepted | Refused whole | Parts kept | Parts removed | Neurons per reading | Median time | Slowest |
+|---|---|---|---|---|---|---|---|
+| GLM-4.7 Flash, as in production | 9 of 12 | 3 | 8.2 | 11.2 | 61 | 9.5 s | 67.8 s |
+| GLM-4.7 Flash, JSON object | 10 of 12 | 2 | 6.5 | 12.9 | 60 | 7.3 s | 29.7 s |
+| DeepSeek V4.1 Flash, reasoning off | 12 of 12 | 0 | 10.2 | 8.1 | 204 | 8.5 s | 10.1 s |
+| DeepSeek V4.1 Flash, JSON schema | 12 of 12 | 0 | 10.2 | 7.5 | 252 | 8.7 s | 10.0 s |
+| GPT-OSS 120B, JSON schema | 8 of 12 | 4 | 8.8 | 8.1 | 277 | 18.6 s | 38.4 s |
+
+A probe of strict JSON schemas (an `enum` of allowed ids and a `maxItems`) on 2026-12-07: DeepSeek V4.1 Flash and GPT-OSS 120B kept both; GLM-4.7 Flash and Qwen 3.8 27B fell into runs of whitespace; Gemma 4 26B and GLM-5.3 returned empty content.
+
+Why the parts were removed, DeepSeek V4.1 Flash with a schema, all twelve names: a packet named unknown though it printed figures 37, a dealer sentence without the convention clause 18, a figure not in the cited facts 13, a forecast word 11, a figure under the wrong label 7, other 4. Three of these causes, 68 of the 90 removals (76 per cent), are jobs the model should not be doing: deciding what is unknown, copying the dealer clause word for word, and copying figures. Their share on the other setups: 72 and 66 per cent for GLM-4.7 Flash, most of it an unknown entry that names no packet (36 and 38 removals); 65 per cent for DeepSeek without a schema; 49 per cent for GPT-OSS 120B, whose second cause is a forecast word (30).
+
+A first trial of the remedy (section 4, N1) on the same twelve names kept 54% of DeepSeek's sentences and 56% of GPT-OSS's. It removed the unknown and most of the dealer refusals but brought two new ones that are the trial's own faults, not the method's: the length caps were counted after the figures were filled in, and the clause was added on sentence boundaries other than the checker's.
+
+## 4. Plan
+
+N1. The server owns the facts. The model writes `{{price.last}}` where a figure goes and never types a digit; the server prints the figure exactly. The list of what is not known is built by the server (`unknownEntries` already exists). The dealer clause is added by the server to every sentence that names dealers. What stays the model's job is the prose: which facts belong together, where they agree and where they pull apart. Before it ships, the offline evaluation must show at least 90% of sentences kept on the twelve names, with no invented figure possible by construction.
+
+N2. Structured output. A JSON schema whose `cites` are an `enum` of the ids the dossier printed and the checks accept, and whose `tags` are the held tags, so an unknown id, an unheld tag and a cite past eight cannot be written. Used only on models that keep a schema; the parser stays for the others.
+
+N3. Model. DeepSeek V4.1 Flash with reasoning off for readings: every reply accepted and the slowest under 11 seconds, against 68 seconds today. It costs three to four times more a reading (about 200 to 250 neurons billed). The rules every name shares are one 1,024-token block, about a sixth of the prompt; in the schema run that block was served from the cache from the second call on, with no session affinity set, and the run was billed 89 per cent of its uncached price. Reading calls will send one stable `x-session-affinity` key and put the shared rules first, and N6 measures what that saves; until then the figures here are the billed ones, not a cached estimate. Thirty readings a day stay inside the free allowance. GLM-4.7 Flash stays as the fallback and for the Ask box.
+
+N4. Speak when something happens. Nothing runs on a timer that has nothing to say:
+- after the nightly lands, a short "what changed" note for the names on the boards and on members' lists whose dossier changed, sent as one Batch API request in the 03:00 ET housekeeping firing and collected at the next one, at most 20 names and 5,000 neurons a night;
+- during the session, when the Neuron's live detectors fire on a name a member is watching (a premium surge, a lean that flips, a sweep burst), one two-sentence note with slots, at most 12 a day;
+- each event class has its own share of the cap, and normal operation stays inside the 10,000 free neurons a day.
+
+N5. Ask with tools. Read-only tools over the site's stored data (a name's card, a screen of the universe by its columns, moves beyond k typical days, relations, the events calendar, the Premium ledger), at most three rounds, each tool's result becoming fact lines with ids the existing guard checks. The dock tells the model which page and selection it was opened from. No tool calls the feed.
+
+N6. Exact metering. Record the `neurons` and cached tokens each reply reports instead of estimating them; keep the estimate only for a reply that reports none. Two gaps in today's meter close with it. A spend whose recording fails is lost: `askRecordSpend` logs once and returns, so the next check reads a total that is too low. And the check is a read before the call, so calls that start together each see the same total and can pass the cap together. The fix is a reservation written before the model is called (one conditional upsert that adds the call's largest possible cost only while the day's total stays under the cap, and refuses otherwise), settled to the reported figure afterwards, and a model call refused for the rest of the isolate's life once a settlement cannot be written.
+
+N7. Optional second fuse and retrieval. An AI Gateway spend limit of $0.20 a day above `cappedAi`, with its logs for evaluation. A Vectorize index of company descriptions and headlines embedded with bge-m3 (about a million stored dimensions, a tenth of the included amount) for "names like this one". Both need an account resource created once.
+
+Not now: the Agents SDK, because it adds a runtime npm dependency the Worker does not have and the rail's Durable Object and the cron already hold state and schedules; AI Search, because the corpus is the site's own D1 data and it bills per query beyond 1,000 a month.
+
+## 5. Order
+
+1. N1, N2 and N3 for the reading, proved offline first, behind `FLOWS_READ_MODE`.
+2. N6.
+3. N4.
+4. N5.
+5. N7 when the owner wants it.
+
+The evaluation harness assembles real dossiers read only and spends from the account, so it stays outside the repository; the method above is enough to repeat it.
