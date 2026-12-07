@@ -1,0 +1,1 @@
+{"name": "flows-rt-netflow", "class": "N", "group": "shard", "timing": false, "medianS": 6, "timeoutS": 300, "shard": 14, "command": "node --disable-warning=ExperimentalWarning flows-rt-netflow.mjs", "files": ["flows-rt-netflow.mjs"], "covers": ["shared/flows-evt.js","shared/flows-garch.js","tests/fixtures-truth.json","tests/truth/reference.mjs","tests/truth/runner.mjs"]}

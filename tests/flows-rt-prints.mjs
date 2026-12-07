@@ -265,6 +265,19 @@ async function hubBattery(H) {
   want(!r.fake.joined().includes("option_trades:" + NAME), "and it is not joined again");
   want(st2.prints.names.length === 0, "and the book forgets the name");
   want(st2.connected === true && r.fake.joined().includes("price:SYX202"), "while the other member's channels stay joined");
+
+  const names = ["SYX301", "SYX302", "SYX303", "SYX304", "SYX305"];
+  let got = 0;
+  for (const t of names) {
+    const ws = r.join(t);
+    await r.run(3);
+    r.fake.push("option_trades:" + t, pr({ t, size: 2, price: 1, bid: 0.9, ask: 1, at: r.state.t - 100 }));
+    await r.run(1);
+    if (Array.isArray(lastRow(ws, t))) got++;
+    ws.close();
+    await r.run(2);
+  }
+  want(got === names.length, `every name read in turn gets its prints, the fourth and fifth too, because a name nobody reads gives up its row (${got} of ${names.length})`);
   return bad;
 }
 
@@ -294,6 +307,7 @@ const HUB_PLANTS = [
   { id: "stale-channel-kept", transforms: [["if (at - since >= PRINTS_LIMITS.staleMs) return false;", "if (false) return false;"]] },
   { id: "drop-not-paused", transforms: [["    gen++;\n    book.pause(now());", "    gen++;"]] },
   { id: "prints-never-wanted", transforms: [["if (st.topics.has(\"tr\")) tr.push(st.f);", ""]] },
+  { id: "rows-of-departed-names-kept", transforms: [["    keepNames(this.topics.tr.state, this.trNames);\n", ""]] },
 ];
 
 {

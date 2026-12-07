@@ -66,6 +66,24 @@
     return out;
   }
 
+  function netFlowOf(p) {
+    if (!p || num(p.at) === null || num(p.net) === null || num(p.ncp) === null || num(p.npp) === null) return null;
+    return p;
+  }
+
+  function liveFlow(c, nf) {
+    const n = netFlowOf(nf);
+    if (!c || !n) return c;
+    const tone = n.net > 0 ? "up" : n.net < 0 ? "down" : "flat";
+    return Object.assign({}, c, { fig: { text: F.money(n.net, true), tone }, unit: "net premium, live", missing: false, foot: c.missing ? "The feed's running total of the session" : c.foot });
+  }
+
+  function netFlowSaid(nf, t) {
+    const n = netFlowOf(nf);
+    if (!n) return "";
+    return "Net premium for " + t + " is the feed's own running total of the session, " + F.money(n.net, true) + " at " + F.time(n.at) + ": " + F.money(n.ncp, true) + " on calls less " + F.money(n.npp, true) + " on puts, each the premium bought less the premium sold, by the side of the quote each traded at.";
+  }
+
   function spanSaid(ms) {
     const s = Math.round(ms / 1000);
     return s < 120 ? s + " s" : Math.round(s / 60) + " min";
@@ -85,7 +103,7 @@
     return out.join("; ") + ".";
   }
 
-  const S = { ctx: null, t: null, live: null, why: null, samples: [], sess: null, dom: null, gx: null, fl: null, tr: null, skew: 0, timer: 0, kit: null, lag: null, watch: null };
+  const S = { ctx: null, t: null, live: null, why: null, samples: [], sess: null, dom: null, gx: null, fl: null, tr: null, nf: null, skew: 0, timer: 0, kit: null, lag: null, watch: null };
 
   function liveNow() {
     if (!UI.freshness.market().open) return { why: "the regular session is closed" };
@@ -124,6 +142,13 @@
     const p = printsOf(UI.rt.prints(S.t));
     const st = p && p.fresh ? p.fresh.state : null;
     return p && (st === "live" || st === "fresh") ? p : null;
+  }
+
+  function nfNow() {
+    if (typeof UI.rt.netFlow !== "function") return null;
+    const n = netFlowOf(UI.rt.netFlow(S.t));
+    const st = n && n.fresh ? n.fresh.state : null;
+    return n && (st === "live" || st === "fresh") ? n : null;
   }
 
   function paintLag() {
@@ -249,9 +274,9 @@
 
   function patchFlow(kit) {
     const st = kit.st, el = kit.grid.querySelector('.ftg-card[data-card="flow"]');
-    const c = G.model.cards(st.card, st.x).find((x) => x.id === "flow");
+    const c = liveFlow(G.model.cards(st.card, st.x).find((x) => x.id === "flow"), S.nf);
     if (!el || !c) return;
-    const foot = flowFoot(c, S.fl, S.tr), said = printsSaid(S.tr, S.t);
+    const foot = flowFoot(c, S.fl, S.tr), said = [netFlowSaid(S.nf, S.t), printsSaid(S.tr, S.t)].filter(Boolean).join(" ");
     say(el.querySelector(".ftg-sub"), c.sub);
     const u = el.querySelector(".ftg-u");
     say(u, c.unit);
@@ -290,13 +315,17 @@
 
   function footOnly(kit) {
     const st = kit.st, el = kit.grid.querySelector('.ftg-card[data-card="flow"]');
-    const c = el ? G.model.cards(st.card, st.x).find((x) => x.id === "flow") : null;
+    const c = el ? liveFlow(G.model.cards(st.card, st.x).find((x) => x.id === "flow"), S.nf) : null;
     if (!c) return;
-    const foot = flowFoot(c, S.fl, S.tr), said = printsSaid(S.tr, S.t), p = el.querySelector(".ftg-foot");
+    const foot = flowFoot(c, S.fl, S.tr), said = [netFlowSaid(S.nf, S.t), printsSaid(S.tr, S.t)].filter(Boolean).join(" "), p = el.querySelector(".ftg-foot");
     const title = said ? foot + ". " + said : foot;
-    if (!p || (p.textContent === foot && p.getAttribute("title") === title)) return;
+    const f = el.querySelector(".ftg-f"), u = el.querySelector(".ftg-u");
+    if (!p || (p.textContent === foot && p.getAttribute("title") === title && (!f || (f.textContent === c.fig.text && f.getAttribute("data-tone") === c.fig.tone)) && (!u || u.textContent === c.unit))) return;
     say(p, foot);
     put(p, "title", title);
+    if (f) { say(f, c.fig.text); put(f, "data-tone", c.fig.tone); }
+    if (u) { say(u, c.unit); put(u, "title", c.unit || ""); }
+    if (c.missing) put(el, "data-missing", "1"); else el.removeAttribute("data-missing");
     say(el.querySelector(".visually-hidden"), c.title + ", " + c.sub + ". " + c.fig.text + " " + c.unit + ". " + foot + (said ? ". " + said : ""));
   }
 
@@ -360,6 +389,14 @@
     if (S.kit && !S.kit.st.dead) footOnly(S.kit);
   }
 
+  function onNf() {
+    const n = nfNow();
+    const key = (x) => (x ? [x.at, x.ncp, x.npp, x.net].join(",") : "");
+    if (key(n) === key(S.nf)) return;
+    S.nf = n;
+    if (S.kit && !S.kit.st.dead) footOnly(S.kit);
+  }
+
   function start(ctx) {
     if (S.ctx || !ctx || typeof ctx.glance !== "function") return;
     S.ctx = ctx;
@@ -370,12 +407,14 @@
     UI.rt.on("gx", onGx);
     UI.rt.on("fl", onFl);
     UI.rt.on("tr", onTr);
+    UI.rt.on("nf", onNf);
     S.gx = gxNow();
     S.fl = flNow();
     S.tr = trNow();
+    S.nf = nfNow();
     syncPx();
   }
 
-  const live = Object.freeze({ start, model: Object.freeze({ geom, pathOf, sentence, flagged, flowFoot, printsSaid }), state: () => ({ live: S.live, why: S.why, samples: S.samples.length, lag: S.lag, gx: S.gx, fl: S.fl, tr: S.tr, on: !!(S.kit && S.kit.on) }) });
+  const live = Object.freeze({ start, model: Object.freeze({ geom, pathOf, sentence, flagged, flowFoot, printsSaid, liveFlow, netFlowSaid }), state: () => ({ live: S.live, why: S.why, samples: S.samples.length, lag: S.lag, gx: S.gx, fl: S.fl, tr: S.tr, nf: S.nf, on: !!(S.kit && S.kit.on) }) });
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { tickerLive: live }));
 })();
