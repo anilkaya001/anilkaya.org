@@ -1221,7 +1221,7 @@ try {
     await R.until(() => R.conns.length >= 1, 15000);
     eq(R.conns.length, 1, "the ticker opens one socket");
     const url = new URL(R.conns[0].url);
-    deep([url.searchParams.get("k"), url.searchParams.get("f")], ["px,fl,gx,tr,nf", "NVDA"], "for the quote, the flagged flow, this name's dealer gamma, its option prints and its net flow, naming the focus ticker so the hub reads its gamma and joins its prints");
+    deep([url.searchParams.get("k"), url.searchParams.get("f")], ["px,fl,gx,tr,nf,gs", "NVDA"], "for the quote, the flagged flow, this name's dealer gamma, its option prints, its net flow and its gamma by strike, naming the focus ticker so the hub reads its gamma and joins its prints");
     const c1 = R.conns[0];
     await page.waitForFunction(() => /400\.00/.test(document.getElementById("ftPx").textContent), null, { timeout: 5000 }).catch(() => {});
     const px = () => page.evaluate(() => document.getElementById("ftPx").textContent);
