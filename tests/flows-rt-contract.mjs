@@ -1742,7 +1742,7 @@ const seqOk = (ws) => {
   hub.admit(ws, { u: "anilkaya", exp: Date.now() + 3600e3, f: "NVDA" });
   await hub.tick();
   eq(pushed.started, 1, "seam: a push upstream is started once with the plan");
-  deep(Object.keys(pushed.plan).sort(), ["base", "flows", "focus", "gex", "names", "phase", "ready", "session", "stage", "strikes", "topics", "trades"], "seam: the plan is the contract's");
+  deep(Object.keys(pushed.plan).sort(), ["base", "flows", "focus", "gex", "names", "phase", "prices", "ready", "session", "stage", "strikes", "topics", "trades"], "seam: the plan is the contract's");
   ok(pushed.plan.ready() && pushed.plan.session() === DAY && pushed.plan.names().length >= 25, "seam: the plan answers without any REST state");
   deep([Array.from(pushed.plan.topics), pushed.plan.gex().names], [TOPICS.slice(), ["NVDA"]], "seam: the plan's topics are the demanded ones and gx names only the focus ticker");
   const names = pushed.plan.names();
@@ -2543,14 +2543,15 @@ const SKEY = "sock-key-9f8e7d6c5b4a3921";
   deep(["", null, undefined, 7].map((k) => SOCK.socketUrl("https://x.test", k)), [null, null, null, null], "socket: no key, no URL");
   deep(["ftp://x.test", "not a url", null, 5].map((b) => SOCK.socketUrl(b, "k")), [null, null, null, null], "socket: and no URL for a base that is not http or https");
 
-  const names = ["NVDA", "AAPL", "TSLA", "SPY", "QQQ", "AMD", "MSFT", "META", "AMZN", "GOOG", "NFLX"];
+  const names = Array.from({ length: 70 }, (_, i) => "SYA" + String(100 + i));
   const want = SOCK.wantChannels({ topics: new Set(TOPICS), focus: names, gex: names });
   const chans = want.map((w) => w.channel);
-  eq(chans.length, 2 + SOCK.SOCKET_LIMITS.pxMax + SOCK.SOCKET_LIMITS.gxMax, "socket: two global channels, eight price channels and three gex channels at most");
-  deep(chans.filter((c) => c.startsWith("price:")), names.slice(0, 8).map((t) => "price:" + t), "socket: price:<T> for the first eight focus names, in order");
+  eq(SOCK.SOCKET_LIMITS.pxMax, 60, "socket: sixty price channels at most, the board roster after the members' own names");
+  eq(chans.length, 2 + SOCK.SOCKET_LIMITS.pxMax + SOCK.SOCKET_LIMITS.gxMax, "socket: two global channels, sixty price channels and three gex channels at most");
+  deep(chans.filter((c) => c.startsWith("price:")), names.slice(0, 60).map((t) => "price:" + t), "socket: price:<T> for the first sixty names, in order");
   deep(chans.filter((c) => c.startsWith("gex:")), names.slice(0, 3).map((t) => "gex:" + t), "socket: gex:<T> for the first three");
   ok(chans.includes("flow-alerts") && chans.includes("news"), "socket: flow-alerts and news");
-  ok(chans.every((c) => /^(flow-alerts|news|price:[A-Z.]+|gex:[A-Z.]+)$/.test(c)), "socket: never a global firehose: no bare price, gex, stock_screener, market_tide or net_flow");
+  ok(chans.every((c) => /^(flow-alerts|news|price:[A-Z][A-Z0-9.]*|gex:[A-Z][A-Z0-9.]*)$/.test(c)), "socket: never a global firehose: no bare price, gex, stock_screener, market_tide or net_flow");
   {
     const JOINABLE = /^(price:[A-Z][A-Z0-9.]{0,9}|gex:[A-Z][A-Z0-9.]{0,9}|flow-alerts|news)$/;
     let seed = 20261011;
@@ -2726,7 +2727,9 @@ const rowsOfK = (ws, k) => wsFrames(ws, k).flatMap((f) => f.rows);
   deep([members.hub.upstream.kind, members.fake.connectCalls], ["socket", 1], "audience: the socket switch under the members audience is the composite upstream with one outbound socket");
   const ms = members.hub.status();
   deep([ms.upstream.asked, ms.killSwitches.FLOWS_RT_UPSTREAM, ms.killSwitches.FLOWS_RT_AUDIENCE], ["socket", "socket", "members"], "audience: the status shows the ask and the effective value alike");
-  deep(members.fake.joined(), ["flow-alerts", "gex:NVDA", "news", "price:NVDA"], "audience: and the joins are the same under members");
+  const prices = members.hub.priceNames();
+  ok(prices[0] === "NVDA" && prices.length > 1 && prices.length <= SOCK.SOCKET_LIMITS.pxMax, `audience: the member's own name is the first price joined, then the roster's names (${prices.length})`);
+  deep(members.fake.joined(), ["flow-alerts", "gex:NVDA", "news", ...prices.map((t) => "price:" + t)].sort(), "audience: and the joins are the same under members");
 }
 
 {
@@ -2737,10 +2740,12 @@ const rowsOfK = (ws, k) => wsFrames(ws, k).flatMap((f) => f.rows);
   await r.run(6);
   eq(r.fake.connectCalls, 1, "connect: one outbound socket for the whole hub");
   eq(r.fake.urls[0], `ws://uw.test/socket?token=${SKEY}`, "connect: to the feed's socket path, the token as the query parameter");
-  deep(r.fake.joined(), ["flow-alerts", "gex:NVDA", "news", "price:NVDA"], "join: the two global event channels and the focus name's two channels, nothing else");
+  const px = r.hub.priceNames();
+  ok(px[0] === "NVDA" && px.length <= SOCK.SOCKET_LIMITS.pxMax, `join: the focus name's price first, then the roster's (${px.length})`);
+  deep(r.fake.joined(), ["flow-alerts", "gex:NVDA", "news", ...px.map((t) => "price:" + t)].sort(), "join: the two global event channels, the focus name's gamma and the prices of the focus name and the roster, nothing else");
   ok(!r.fake.joins.some((c) => ["price", "gex", "stock_screener", "market_tide", "net_flow:NVDA", "option_trades"].includes(c)), "join: no firehose, no screener, and the market tide stays on REST");
   const st = r.hub.status().upstream;
-  deep([st.kind, st.socket.connected, st.socket.joined, st.socket.acked, st.host], ["socket", true, 4, 4, "uw.test"], "status: the socket is connected with four channels joined and acknowledged, named by host");
+  deep([st.kind, st.socket.connected, st.socket.joined, st.socket.acked, st.host], ["socket", true, 3 + px.length, 3 + px.length, "uw.test"], "status: the socket is connected with every channel joined and acknowledged, named by host");
   ok(!JSON.stringify(r.hub.status()).includes(SKEY) && !JSON.stringify(r.logs).includes(SKEY), "status: the feed key is in neither the status body nor the log");
   eq(r.hub.status().calls.minuteTotal === r.hub.budget.used(r.state.t), true, "budget: the REST call counter is the budget's own");
 
@@ -2760,6 +2765,15 @@ const rowsOfK = (ws, k) => wsFrames(ws, k).flatMap((f) => f.rows);
   eq(pxFrames[0].meta.via, "socket", "px: the frame says it came from the socket");
   ok(pxFrames[0].meta.status === "ok" && RT.checkFrame(pxFrames[0]).length === 0, "px: and passes the envelope check");
   ok(RT.checkFrame(pxFrames[0]).length === 0 && pxFrames[0].fresh.state === "live", "px: live by the tick's own stamp");
+
+  const roster = r.hub.priceNames().find((t) => t !== "NVDA" && rowsOfK(ws, "px").some((x) => x[0] === t && x[1] !== null));
+  ok(typeof roster === "string", "px: a roster name beside the member's own has a REST row to patch");
+  const rosterAt = r.state.t + 21000;
+  const sentRoster = wsFrames(ws, "px").length;
+  eq(r.fake.push("price:" + roster, socketPrice(roster, 77.25, rosterAt, 4242)), 1, "px: a price tick for a roster name the member did not open reaches the hub");
+  await r.run(0.5);
+  const rosterRow = wsFrames(ws, "px").slice(sentRoster).flatMap((f) => f.rows).find((x) => x[0] === roster && x[1] === rosterAt);
+  ok(rosterRow && rosterRow[2] === 77.25, `px: and its strip row carries the socket price, so a board's names tick live (${roster})`);
 
   await r.run(7);
   const later = rowsOfK(ws, "px").filter((x) => x[0] === "NVDA").at(-1);
@@ -2869,7 +2883,7 @@ const rowsOfK = (ws, k) => wsFrames(ws, k).flatMap((f) => f.rows);
   ok(r.hub.status().upstream.socket.connected, "reconnect: and the socket is back");
   ok(r.vendor.count(/flow-alerts/) > flBefore, "reconnect: REST read the alerts while the socket was away");
   eq(r.hub.status().upstream.socket.reconnects, 3, "reconnect: the status counts them");
-  deep(r.fake.joined(), ["flow-alerts", "gex:NVDA", "news", "price:NVDA"], "reconnect: every channel is joined again on the new connection");
+  deep(r.fake.joined(), ["flow-alerts", "gex:NVDA", "news", ...r.hub.priceNames().map((t) => "price:" + t)].sort(), "reconnect: every channel is joined again on the new connection");
   const verdicts = seqOk(ws);
   ok(!verdicts.gap && !verdicts.dup && !verdicts.orphan, `reconnect: sequences stay clean across the outage: ${JSON.stringify(verdicts)}`);
   r.fake.pushRaw(JSON.stringify(["flow-alerts", socketAlert(r.vendor, 3)]));
@@ -3012,7 +3026,7 @@ const rowsOfK = (ws, k) => wsFrames(ws, k).flatMap((f) => f.rows);
   const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
   await up.tick(t.v);
   await settle();
-  const names = Array.from({ length: 30 }, (_, i) => "X" + String.fromCharCode(65 + (i % 26)) + (i > 25 ? "A" : ""));
+  const names = Array.from({ length: SOCK.SOCKET_LIMITS.joinMax + 20 }, (_, i) => "XZ" + String(i));
   let joinedMax = 0;
   for (const name of names) {
     focus = [name];

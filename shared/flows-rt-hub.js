@@ -493,7 +493,7 @@ export function createSocketUpstream({
   }
 
   function reconcile(at) {
-    const want = wantChannels({ topics: plan.topics, focus: plan.focus(), gex: plan.gex().names, trades: tradeNames(), flows: flowNames(), strikes: strikeNames() });
+    const want = wantChannels({ topics: plan.topics, focus: typeof plan.prices === "function" ? plan.prices() : plan.focus(), gex: plan.gex().names, trades: tradeNames(), flows: flowNames(), strikes: strikeNames() });
     wanted = new Map(want.map((w) => [w.channel, w]));
     if (!settlePrints(want, at)) {
       counters.recycles++;
@@ -805,6 +805,7 @@ export class RtHub {
       phase: () => (this.phase ? this.phase.phase : null),
       names: () => this.pxNames(),
       focus: () => this.focus.slice(0, SOCKET_LIMITS.pxMax),
+      prices: () => this.priceNames(),
       gex: () => ({ names: this.gxNames.slice() }),
       trades: () => ({ names: this.trNames.slice() }),
       flows: () => ({ names: this.nfNames.slice() }),
@@ -951,6 +952,23 @@ export class RtHub {
     const names = this.roster ? this.roster.names.slice() : [];
     for (const f of this.focus) if (!names.includes(f)) names.push(f);
     return names;
+  }
+
+  priceNames() {
+    const out = [];
+    const seen = new Set();
+    const add = (t) => {
+      if (out.length >= SOCKET_LIMITS.pxMax || typeof t !== "string" || seen.has(t) || !TICKER_RE.test(t)) return;
+      seen.add(t);
+      out.push(t);
+    };
+    for (const t of this.focus) add(t);
+    if (this.roster) {
+      for (const t of (this.roster.focus && this.roster.focus.names) || []) add(t);
+      for (const t of this.roster.ranked || []) add(t);
+      for (const t of this.roster.names || []) add(t);
+    }
+    return out;
   }
 
   onError(err) {
