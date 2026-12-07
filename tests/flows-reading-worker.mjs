@@ -1227,5 +1227,46 @@ const isReadTrip = (t) => t.sqls.some((s) => /FROM flows_neuron WHERE scope = \?
   eq(src.split('sessionsBehind(from, expectedNightlySession(now)) > 0').length - 1, 1, "a reading of an earlier session served by an unchanged fingerprint carries a note");
 }
 
+{
+  const DS = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+  const READ_ENV = { FLOWS_READ_MODEL: DS, FLOWS_READ_NEURONS: "27273,109091" };
+  const SLOTTED = {
+    identity: GOOD.identity,
+    now: { text: "The last price is {{price.last}}, {{price.change}} from the previous close. Net option premium today is {{flow.strip.net}}.", cites: ["price.last"] },
+    drivers: [
+      { text: "The implied dealer state is {{options.state}}, with the gamma flip at {{options.engine.level.flip}}.", cites: [] },
+      { text: "The nearest level is {{options.f.levels}}.", cites: ["options.f.levels"] },
+    ],
+    tensions: [], tags: ["dealer-pinned"], watch: [],
+    unknown: [{ text: "Everything is unknown.", missing: ["price"] }],
+  };
+  setNow("2026-10-02T15:00:00Z");
+  const f = world();
+  const ai = rig(SLOTTED);
+  const get = await client(f.D1, { ...AI_ENV, ...READ_ENV, AI: ai });
+  const probe = await get("/api/flows/dossier?t=" + T);
+  const dossier = probe.body.dossier;
+  dropHot();
+  await summary(get);
+  eq(ai.log.reads.length, 1, "SLOTS: the reading asks its model once");
+  const sent = ai.log.reads[0];
+  eq(sent.model, DS, "and asks the reading's own model first");
+  ok(sent.input.reasoning_effort === "none" && sent.input.max_completion_tokens === R.READING_MAX_TOKENS && !("max_tokens" in sent.input), "with reasoning off and its own output field");
+  const fmt = sent.input.response_format;
+  ok(fmt && fmt.type === "json_schema" && fmt.json_schema.strict === true && Array.isArray(fmt.json_schema.schema.properties.now.properties.cites.items.enum) && fmt.json_schema.schema.properties.now.properties.cites.items.enum.includes("price.last"),
+    "and a strict schema whose cites are the ids it was shown");
+  ok(/Write every figure as a \{\{id\}\} slot\./.test(sent.input.messages[1].content) && /^\[options\.f\.levels\] \(cite only\) /m.test(sent.input.messages[1].content), "the prompt asks for slots and marks the sentence lines cite only");
+  const row = readRow(f);
+  ok(row && row.llm === 1 && row.model === DS, "the vetted reading is stored under the reading's model");
+  eq(row.fingerprint, dossier.fingerprint + "|" + RW.readSignature({ ...AI_ENV, ...READ_ENV }), "its fingerprint carries the reading chain's own signature");
+  const shape = JSON.parse(row.ideas).shape;
+  eq(shape.sections.now.text, "The last price is $127.40, +1.27% from the previous close. Net option premium today is +$4.40M.", "THE SITE PRINTS EVERY FIGURE: the model's slots are filled with the facts' own displays");
+  ok(shape.sections.drivers.length === 1 && shape.sections.drivers[0].text === "The implied dealer state is pinned, with the gamma flip at $124.00, " + clause.trim() + ".", "a dealer sentence carries the convention the site added, and the sentence that slotted a whole line is gone");
+  ok(shape.refused.some((x) => x.section === "drivers.1" && x.why === "slot" && x.detail === "options.f.levels"), "the refusal names the model's own item and the line it tried to slot");
+  same(shape.sections.unknown.map((x) => x.missing), R.unknownEntries(dossier).map((x) => x.missing), "what is not known is the site's own list, not the model's");
+  eq(shape.neurons, Math.ceil((5400 * 27273 + 700 * 109091) / 1e6), "the cost is worked from the reading model's own rates");
+  eq(counted(f).filter((r) => r.surface === "read").map((r) => r.model).join(), DS, "and the call is counted under the reading's model");
+}
+
 ok(assertAiGuarded({ minAllowed: 1 }) >= 1, "EVERY SCRIPTED MODEL CALL CAME THROUGH shared/flows-ai.js: the binding handed to worker.js throws on any other caller (" + aiGuardStats().allowed + " calls)");
 console.log("flows-reading-worker: " + checks + " checks");

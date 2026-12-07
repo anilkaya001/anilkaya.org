@@ -9,7 +9,7 @@ export const AI_LENGTH_RETRY_MS = 60 * 60 * 1000;
 const CHAT_COMPLETIONS_SCHEMA = /^@cf\/zai-org\//;
 const REASONING_EFFORT = /^@cf\/deepseek-ai\/deepseek-v4/;
 
-export const SCHEMA_MODELS = /^@cf\/(?:deepseek-ai\/deepseek-v4|openai\/gpt-oss-)/;
+export const SCHEMA_MODELS = /^@cf\/deepseek-ai\/deepseek-v4/;
 
 export function keepsSchema(model) {
   return typeof model === "string" && SCHEMA_MODELS.test(model);
