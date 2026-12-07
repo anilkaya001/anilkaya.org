@@ -6,6 +6,7 @@ import { buildFlowAlerts, mergeAlerts } from "./flows-alerts.js";
 import { rowsOf } from "./flows-rows.js";
 import { pathFor } from "./flows-vendor-ops.js";
 import { capTide } from "./flows-cap-tide.js";
+import { SWEEP_READ } from "./flows-sweep.js";
 
 export const LIVE_KEY_RE = /^live:[a-z]+(?::[a-z]+)?$/;
 
@@ -32,7 +33,7 @@ export const TAPE_SPEC = spec("tape", "ondemand", 32 * 1024, 2);
 
 export const LIVE_BUDGET = Object.freeze({
   tier1Calls: 2,
-  fundsCalls: 1,
+  fundsCalls: 2 + SWEEP_READ.maxPages,
   tier1TimeoutMs: 6000,
   tier2PaceMs: 333,
   tier2MaxCalls: 48,

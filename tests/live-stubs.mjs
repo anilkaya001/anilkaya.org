@@ -316,14 +316,21 @@ export function fundsDb({ market = null } = {}) {
   };
 }
 
-export async function fundsBudget({ windows = 16, perWindow = 5, coldOnly = false } = {}) {
+export async function fundsBudget({ windows = 16, perWindow = 5, coldOnly = false, sweep = 0 } = {}) {
   const W = await import("../shared/flows-live-worker.js");
   const { readList } = await import("../shared/flows-floor-funds.js");
   const session = "2026-09-22";
   const at = easternInstant(session, 15 * 60 + 57);
   const body = JSON.stringify(productionScreenerBody(readList(), { session, readAt: at - 20000 }));
+  const page = (n, k) => JSON.stringify(productionScreenerBody(Array.from({ length: n }, (_, i) => "S" + String.fromCharCode(65 + (k % 26)) + i), { session, readAt: at - 20000 }));
+  const pages = sweep ? Array.from({ length: sweep }, (_, k) => page(k < sweep - 1 ? 500 : 120, k)) : [];
+  const total = JSON.stringify({ data: [{ date: session, call_premium: "9e10", put_premium: "8e10", call_volume: 40000000, put_volume: 35000000 }] });
   const { clock, cpu } = cpuClock();
-  const fetchVendor = async () => JSON.parse(body);
+  const fetchVendor = async (path, params) => {
+    if (sweep && /total/.test(path)) return JSON.parse(total);
+    if (params && Number.isInteger(params.offset)) return JSON.parse(pages[params.offset] || '{"data":[]}');
+    return JSON.parse(body);
+  };
   const env = { DB: fundsDb(), UW_API_KEY: "k" };
   const tick = () => W.fundsTick(env, at, { fetchVendor, log: { error() {} } });
   const w0 = process.hrtime.bigint();
@@ -332,7 +339,7 @@ export async function fundsBudget({ windows = 16, perWindow = 5, coldOnly = fals
   const cold = cpu() - c0;
   const coldWall = Number(process.hrtime.bigint() - w0) / 1e6;
   const shape = { written: first.written === true, calls: first.calls, read: first.report ? first.report.read : null,
-    payloadBytes: first.report ? first.report.bytes : null };
+    payloadBytes: first.report ? first.report.bytes : null, sweepBytes: pages.reduce((a, p) => a + p.length, 0) };
   if (coldOnly) return { clock, cold, coldWall, ...shape };
   for (let i = 0; i < 40; i++) await tick();
   const means = [];
@@ -350,7 +357,7 @@ export async function fundsBudget({ windows = 16, perWindow = 5, coldOnly = fals
 }
 
 if (process.argv[2] === "--funds-budget") {
-  fundsBudget({ coldOnly: process.argv[3] === "cold" }).then((r) => { console.log(JSON.stringify(r)); process.exit(0); },
+  fundsBudget({ coldOnly: process.argv[3] === "cold", sweep: Number(process.argv[4]) || 0 }).then((r) => { console.log(JSON.stringify(r)); process.exit(0); },
     (e) => { console.error(e && e.stack ? e.stack : String(e)); process.exit(1); });
 }
 

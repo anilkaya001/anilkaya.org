@@ -12,6 +12,8 @@ import { pathFor } from "../../../shared/flows-vendor-ops.js";
 import { num } from "../../../shared/flows-features.js";
 import { runSigmaLedger } from "../../flows-legs/sigma-ledger.mjs";
 import { fundsDetail, runFundsLeg, unavailable as fundsUnavailable } from "../../flows-legs/funds.mjs";
+import { runSweepLeg } from "../../flows-legs/sweep.mjs";
+import { SWEEP_BYTES, fitSweep } from "../../../shared/flows-sweep.js";
 import { fakeFundsRead } from "../../flows-legs/funds-fake.mjs";
 import { stampNow } from "../../flows-legs/stamp.mjs";
 import { nightlyFundsOn } from "../../../shared/flows-floor-funds.js";
@@ -42,6 +44,15 @@ export async function runMarket(ctx) {
     });
     console.log(`  funds: ${funds.status}` + (funds.counts ? ` — ${funds.counts.read} of ${funds.counts.listed} read` : ""));
     if (funds.reads) stages.detail(fundsDetail(funds.reads));
+    if (nightlyFundsOn(process.env) && funds && typeof funds === "object") {
+      const sweep = await runSweepLeg({
+        uw: vendor, session: sessionDate, date: screenerDate,
+        stop: () => Date.now() > stats.startedAt + DEADLINE_MS * 0.5 || stats.calls >= CALL_BUDGET * (1 + CALL_OVERRUN_MARGIN),
+      });
+      funds = { ...funds, sweep: fitSweep(sweep, SWEEP_BYTES) };
+      console.log(`  sweep: ${sweep.status}, ${sweep.read.used} names in ${sweep.read.pages} page(s)` + (sweep.why ? ` — ${sweep.why}` : "") +
+        (sweep.rest ? `, remainder ${Math.round(sweep.rest.prem / 1e6)}M` : ""));
+    }
   }, (error) => {
     console.warn(`  funds: ${error.message}`);
   });

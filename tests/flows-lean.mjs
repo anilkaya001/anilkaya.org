@@ -87,11 +87,22 @@ function suite(UI) {
     const rel = UI.relations.model([r], { minWindows: 1, minBins: 1, minActive: 1 });
     ok(rel.series.length === 1 && near(rel.series[0].L.reduce((x, y) => x + y, 0), want.net), "Relations " + name + ": lean series sums to " + (rel.series[0] && rel.series[0].L.reduce((x, y) => x + y, 0)) + " against " + want.net);
   }
-  const tile = (net, prem) => {
-    const rows = [row("SYX101", "C", prem, prem / 2 + net / 2, prem / 2 - net / 2)];
+  const tile = (net, prem, sided = prem) => {
+    const rows = [row("SYX101", "C", prem, sided / 2 + net / 2, sided / 2 - net / 2)];
     return UI.floor.model({ rows, sessionDate: "2026-10-16" }, {}).tiles.find((t) => t.n === 1);
   };
-  ok(tile(99e3, 1e6).lean.cat === "mixed" && tile(100e3, 1e6).lean.cat === "up" && tile(-100e3, 1e6).lean.cat === "down" && tile(-99e3, 1e6).lean.cat === "mixed", "Floor holds the 10% band from both sides");
+  const lean = (t) => (t && t.lean ? [t.lean.cat, +t.lean.ratio.toFixed(9), t.lean.cover === null ? null : +t.lean.cover.toFixed(9)] : null);
+  const want = [
+    ["a 510k against 490k call leans up by 2% of its sided premium", tile(20e3, 1e6), ["up", 0.02, 1]],
+    ["its mirror leans down by 2%", tile(-20e3, 1e6), ["down", -0.02, 1]],
+    ["an exact balance is level, not mixed", tile(0, 1e6), ["level", 0, 1]],
+    ["a 300k ask, 100k bid, 600k between call leans up by half its sided premium, 40% sided", tile(200e3, 1e6, 400e3), ["up", 0.5, 0.4]],
+    ["a lean of 9.9% is a lean, with no band", tile(99e3, 1e6), ["up", 0.099, 1]],
+    ["a lean of -9.9% is a lean, with no band", tile(-99e3, 1e6), ["down", -0.099, 1]],
+  ];
+  for (const [name, t, w] of want) ok(JSON.stringify(lean(t)) === JSON.stringify(w), "Floor: " + name + ": " + JSON.stringify(lean(t)) + " against " + JSON.stringify(w));
+  const unsided = tile(0, 1e6, 0);
+  ok(unsided && unsided.lean === null && unsided.leanWhy === "none", "Floor: a tile with no sided premium has no lean and names why: " + JSON.stringify(unsided && [unsided.lean, unsided.leanWhy]));
 }
 
 function corpus(n, seed) {
@@ -204,7 +215,9 @@ const MUTANTS = [
   ["Floor puts the whole window on its majority side", { "flows-market-floor.js": [["tile.up += up; tile.down += down; tile.nx += nx;", "const side = up > down ? 'up' : down > up ? 'down' : 'nx'; tile[side] += r.prem;"], ["nm.up += up; nm.down += down; nm.nx += nx;", "nm[up > down ? 'up' : down > up ? 'down' : 'nx'] += r.prem;"]] }],
   ["Floor reads puts like calls", { "flows-market-floor.js": [['up = r.cp === "C" ? sp.ask : r.cp === "P" ? sp.bid : 0', 'up = sp.ask']] }],
   ["Floor counts unsided premium as bullish", { "flows-market-floor.js": [["nx = r.prem - up - down;", "nx = 0; tile.up += r.prem - up - down;"]] }],
-  ["Floor has no band", { "flows-market-floor.js": [["const LEAN_EDGE = 0.1,", "const LEAN_EDGE = 0,"]] }],
+  ["Floor leans by the whole premium", { "flows-market-floor.js": [["const r = net / sided;", "const r = net / prem;"]] }],
+  ["Floor puts a band back", { "flows-market-floor.js": [['cat: r > 0 ? "up" : r < 0 ? "down" : "level"', 'cat: r > 0.1 ? "up" : r < -0.1 ? "down" : "level"']] }],
+  ["Floor leans a tile with no side", { "flows-market-floor.js": [["if (!isNum(net) || !isNum(sided) || !(sided > 0)) return null;", "if (!isNum(net) || !isNum(sided)) return null;"]] }],
   ["River lanes put the whole window on its majority side", { "flows-market-river.js": [["l.up += w.split.up; l.down += w.split.down; l.nx += w.split.nx;", "l[w.side] += w.prem;"]] }],
   ["River reads puts like calls", { "flows-market-river.js": [['up = r.cp === "C" ? sp.ask : r.cp === "P" ? sp.bid : 0', 'up = sp.ask']] }],
   ["River sphere by bare majority", { "flows-market-river.js": [['const side = r.cp === "C" || r.cp === "P" ? UI.F.askShare([r]).side : null;', 'const x = UI.F.askSplit(r); const side = r.cp === "C" || r.cp === "P" ? (x.ask > x.bid ? "ask" : x.bid > x.ask ? "bid" : null) : null;']] }],
