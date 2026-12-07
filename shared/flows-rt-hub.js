@@ -273,6 +273,7 @@ export function createSocketUpstream({
   let staleSince = new Map();
   const tradeNames = () => (plan && typeof plan.trades === "function" ? plan.trades().names.slice(0, L.trMax) : []);
   const flowNames = () => (plan && typeof plan.flows === "function" ? plan.flows().names.slice(0, L.nfMax) : []);
+  const priceNames = () => (!plan ? [] : (typeof plan.prices === "function" ? plan.prices() : plan.focus()).slice(0, L.pxMax));
   const strikeNames = () => (plan && typeof plan.strikes === "function" ? plan.strikes().names.slice(0, L.gsMax) : []);
 
   const fail = (at, code, extra = {}) => {
@@ -493,7 +494,7 @@ export function createSocketUpstream({
   }
 
   function reconcile(at) {
-    const want = wantChannels({ topics: plan.topics, focus: typeof plan.prices === "function" ? plan.prices() : plan.focus(), gex: plan.gex().names, trades: tradeNames(), flows: flowNames(), strikes: strikeNames() });
+    const want = wantChannels({ topics: plan.topics, focus: priceNames(), gex: plan.gex().names, trades: tradeNames(), flows: flowNames(), strikes: strikeNames() });
     wanted = new Map(want.map((w) => [w.channel, w]));
     if (!settlePrints(want, at)) {
       counters.recycles++;
@@ -633,6 +634,7 @@ export function createSocketUpstream({
       connects: counters.connects, reconnects: counters.reconnects, malformed: counters.malformed, oversize: counters.oversize,
       unsolicited: counters.unsolicited, mismatch: counters.mismatch, noBase: counters.noBase, shed: { ...counters.shed },
       prints: { names: book.names(), recycles: counters.recycles },
+      prices: { names: plan && plan.topics.has("px") ? priceNames() : [] },
       netflow: { names: flowNames() },
       strikes: { names: strikeNames() },
     }),
