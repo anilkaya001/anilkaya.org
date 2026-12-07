@@ -1,4 +1,5 @@
 import { FLAGS, classifyPrint, num } from "./flows-tape-stats.js";
+import { centsOf } from "./flows-sides.js";
 
 export const PRINTS_LIMITS = Object.freeze({
   namesMax: 3,
@@ -39,9 +40,9 @@ export function printOf(payload) {
   const t = upper(payload.underlying_symbol);
   if (!TICKER_RE.test(t)) return null;
   const c = classifyPrint(payload);
-  if (c.at === null || !(c.at > 0) || c.premium === null || !(c.premium >= 0)) return null;
-  const cents = Math.round(c.premium * 100);
-  if (!Number.isSafeInteger(cents)) return null;
+  const cv = centsOf(payload.premium);
+  if (c.at === null || !(c.at > 0) || cv === null || !Number.isSafeInteger(cv.cents)) return null;
+  const cents = cv.cents;
   const id = c.id === null ? null : String(c.id);
   return { t, at: c.at, cents, id, kind: kindOf(payload.option_type), delta: num(payload.delta), spot: num(payload.underlying_price), c };
 }

@@ -285,7 +285,7 @@ const PRINT_PLANTS = [
   { id: "mid-by-quote-alone", transforms: [["else if (atMid(c)) s.mid += p.cents;", "else if (c.tier === \"m\") s.mid += p.cents;"]] },
   { id: "mid-as-none", transforms: [["else if (atMid(c)) s.mid += p.cents;", ""]] },
   { id: "buckets-unbounded", transforms: [["if (s.buckets.size > limits.bucketsMax) {", "if (false) {"]] },
-  { id: "dollars-not-cents", transforms: [["const cents = Math.round(c.premium * 100);", "const cents = Math.round(c.premium);"]] },
+  { id: "dollars-not-cents", transforms: [["const cents = cv.cents;", "const cents = Math.trunc(cv.cents / 100);"]] },
   { id: "session-kept", transforms: [["if (s && s.session === session) {", "if (s) {"]] },
   { id: "every-ignored", transforms: [["const names = every ? book.names() : [...touched];", "const names = [...touched];"]] },
 ];
