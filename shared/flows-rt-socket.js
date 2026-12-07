@@ -2,6 +2,7 @@ import { STRIP_FIELDS, TICKER_RE, lagSeconds, timeMs } from "./flows-live.js";
 import { RT_REST_SHAPE } from "./flows-rt.js";
 import { PRINTS_LIMITS, shapePrints } from "./flows-rt-prints.js";
 import { NETFLOW_LIMITS, shapeNetFlow } from "./flows-rt-netflow.js";
+import { GAMMA_LIMITS, shapeGamma } from "./flows-rt-gamma.js";
 
 export const SOCKET_LIMITS = Object.freeze({
   pxMax: 8,
@@ -11,15 +12,16 @@ export const SOCKET_LIMITS = Object.freeze({
   ackMs: 10000,
   messageBytesMax: 32768,
   backoffMs: Object.freeze([1000, 2000, 4000, 8000, 16000, 30000]),
-  silentMs: Object.freeze({ fl: 8000, gx: 20000, nw: 60000, ht: 120000, tr: 120000, nf: 120000 }),
-  pendingMax: Object.freeze({ px: 64, fl: 150, gx: 8, nw: 100, ht: 200, tr: PRINTS_LIMITS.pendingMax, nf: NETFLOW_LIMITS.pendingMax }),
+  silentMs: Object.freeze({ fl: 8000, gx: 20000, nw: 60000, ht: 120000, tr: 120000, nf: 120000, gs: 120000 }),
+  pendingMax: Object.freeze({ px: 64, fl: 150, gx: 8, nw: 100, ht: 200, tr: PRINTS_LIMITS.pendingMax, nf: NETFLOW_LIMITS.pendingMax, gs: GAMMA_LIMITS.pendingMax }),
   trMax: PRINTS_LIMITS.namesMax,
   nfMax: NETFLOW_LIMITS.namesMax,
+  gsMax: GAMMA_LIMITS.namesMax,
   handlerBudgetMs: 0.05,
   closeNormal: 1000,
 });
 
-export const SOCKET_TOPICS = Object.freeze(["px", "fl", "gx", "nw", "ht", "tr", "nf"]);
+export const SOCKET_TOPICS = Object.freeze(["px", "fl", "gx", "nw", "ht", "tr", "nf", "gs"]);
 
 export const SOCKET_CHANNELS = Object.freeze({
   px: Object.freeze({ scope: "ticker", channel: (t) => `price:${t}`, template: "price:<T>", max: SOCKET_LIMITS.pxMax }),
@@ -29,6 +31,7 @@ export const SOCKET_CHANNELS = Object.freeze({
   ht: Object.freeze({ scope: "global", channel: () => "trading_halts", template: "trading_halts", max: 1 }),
   tr: Object.freeze({ scope: "ticker", channel: (t) => `option_trades:${t}`, template: "option_trades:<T>", max: PRINTS_LIMITS.namesMax }),
   nf: Object.freeze({ scope: "ticker", channel: (t) => `net_flow:${t}`, template: "net_flow:<T>", max: NETFLOW_LIMITS.namesMax }),
+  gs: Object.freeze({ scope: "ticker", channel: (t) => `gex_strike_expiry:${t}`, template: "gex_strike_expiry:<T>", max: GAMMA_LIMITS.namesMax }),
 });
 
 export const SOCKET_HOURS = Object.freeze({
@@ -55,7 +58,7 @@ export function socketWindowOk(hours, phaseName) {
   return (SOCKET_HOURS[hours] || SOCKET_HOURS.rth).includes(phaseName);
 }
 
-export function wantChannels({ topics, focus = [], gex = [], trades = [], flows = [] }) {
+export function wantChannels({ topics, focus = [], gex = [], trades = [], flows = [], strikes = [] }) {
   const out = [];
   const has = (k) => topics instanceof Set ? topics.has(k) : Array.isArray(topics) && topics.includes(k);
   const seen = new Set();
@@ -71,6 +74,7 @@ export function wantChannels({ topics, focus = [], gex = [], trades = [], flows 
   if (has("gx")) for (const t of gex.slice(0, SOCKET_CHANNELS.gx.max)) if (TICKER_RE.test(t)) add("gx", t, SOCKET_CHANNELS.gx.channel(t));
   if (has("tr")) for (const t of trades.slice(0, SOCKET_CHANNELS.tr.max)) if (TICKER_RE.test(t)) add("tr", t, SOCKET_CHANNELS.tr.channel(t));
   if (has("nf")) for (const t of flows.slice(0, SOCKET_CHANNELS.nf.max)) if (TICKER_RE.test(t)) add("nf", t, SOCKET_CHANNELS.nf.channel(t));
+  if (has("gs")) for (const t of strikes.slice(0, SOCKET_CHANNELS.gs.max)) if (TICKER_RE.test(t)) add("gs", t, SOCKET_CHANNELS.gs.channel(t));
   return out;
 }
 
@@ -88,6 +92,7 @@ export function channelTopic(channel) {
   if (head === "gex") return { k: "gx", name };
   if (head === "option_trades") return { k: "tr", name };
   if (head === "net_flow") return { k: "nf", name };
+  if (head === "gex_strike_expiry") return { k: "gs", name };
   return null;
 }
 
@@ -208,6 +213,7 @@ export function shapeSocketFrame(k, batch, { at, session, stageOf = null, prints
   if (k === "ht") return shapeHalts(batch, { at });
   if (k === "tr") return prints ? shapePrints(prints, batch, { at, session, every }) : null;
   if (k === "nf") return shapeNetFlow(batch, { at, session });
+  if (k === "gs") return shapeGamma(batch, { at, session });
   if (k === "fl") {
     const out = RT_REST_SHAPE.fl({ data: batch }, { stageOf, cursor: null });
     return { k, readAt: at, ...out, meta: { ...out.meta, via: "socket" } };

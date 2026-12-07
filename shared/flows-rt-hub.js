@@ -16,6 +16,7 @@ import {
 } from "./flows-rt-socket.js";
 import { PRINTS_LIMITS, createPrintBook } from "./flows-rt-prints.js";
 import { NETFLOW_LIMITS } from "./flows-rt-netflow.js";
+import { GAMMA_LIMITS, keepGammaNames } from "./flows-rt-gamma.js";
 
 const T0 = Date.now();
 
@@ -241,10 +242,10 @@ export function createSocketUpstream({
 }) {
   const redact = createRedactor(cfg.secrets);
   const L = SOCKET_LIMITS;
-  const fresh = () => ({ px: new Map(), fl: [], gx: new Map(), nw: [], ht: [], tr: [], trTouch: false, nf: new Map() });
+  const fresh = () => ({ px: new Map(), fl: [], gx: new Map(), nw: [], ht: [], tr: [], trTouch: false, nf: new Map(), gs: new Map() });
   const zero = () => ({
     messages: 0, bytes: 0, flushes: 0, frames: 0, joins: 0, connects: 0, reconnects: 0, malformed: 0, oversize: 0, unsolicited: 0,
-    mismatch: 0, noBase: 0, recycles: 0, shed: { px: 0, fl: 0, gx: 0, nw: 0, ht: 0, tr: 0, nf: 0 },
+    mismatch: 0, noBase: 0, recycles: 0, shed: { px: 0, fl: 0, gx: 0, nw: 0, ht: 0, tr: 0, nf: 0, gs: 0 },
   });
   let plan = null;
   let handlers = null;
@@ -272,6 +273,7 @@ export function createSocketUpstream({
   let staleSince = new Map();
   const tradeNames = () => (plan && typeof plan.trades === "function" ? plan.trades().names.slice(0, L.trMax) : []);
   const flowNames = () => (plan && typeof plan.flows === "function" ? plan.flows().names.slice(0, L.nfMax) : []);
+  const strikeNames = () => (plan && typeof plan.strikes === "function" ? plan.strikes().names.slice(0, L.gsMax) : []);
 
   const fail = (at, code, extra = {}) => {
     lastError = { at, code, ...extra };
@@ -345,6 +347,10 @@ export function createSocketUpstream({
       const f = shapeSocketFrame("nf", [...batch.nf.values()], { at, session });
       if (f.items.length) frames.push(f);
     }
+    if (batch.gs.size) {
+      const f = shapeSocketFrame("gs", [...batch.gs.values()], { at, session });
+      if (f.items.length) frames.push(f);
+    }
     for (const f of frames) {
       if (!plan.topics.has(f.k)) continue;
       counters.frames++;
@@ -357,6 +363,14 @@ export function createSocketUpstream({
   }
 
   function ingest(k, name, payload, at) {
+    if (k === "gs") {
+      if (tickerOfPayload(payload) !== name) { counters.mismatch++; return; }
+      const key = name + "|" + String(payload.expiry) + "|" + String(payload.strike);
+      if (pending.gs.size >= L.pendingMax.gs && !pending.gs.has(key)) { counters.shed.gs++; return; }
+      pending.gs.set(key, payload);
+      arm();
+      return;
+    }
     if (k === "nf") {
       if (tickerOfPayload(payload) !== name) { counters.mismatch++; return; }
       if (pending.nf.size >= L.pendingMax.nf && !pending.nf.has(name)) { counters.shed.nf++; return; }
@@ -469,7 +483,7 @@ export function createSocketUpstream({
     for (const t of book.names()) if (!keep.has(t)) book.forget(t);
     for (const w of want) if (w.k === "tr" && acked.get(w.channel) === "ok") openPrints(w.name, at);
     for (const channel of joined) {
-      if (!channel.startsWith("option_trades:") && !channel.startsWith("net_flow:")) continue;
+      if (!channel.startsWith("option_trades:") && !channel.startsWith("net_flow:") && !channel.startsWith("gex_strike_expiry:")) continue;
       if (wanted.has(channel)) { staleSince.delete(channel); continue; }
       const since = staleSince.get(channel);
       if (since === undefined) { staleSince.set(channel, at); continue; }
@@ -479,7 +493,7 @@ export function createSocketUpstream({
   }
 
   function reconcile(at) {
-    const want = wantChannels({ topics: plan.topics, focus: plan.focus(), gex: plan.gex().names, trades: tradeNames(), flows: flowNames() });
+    const want = wantChannels({ topics: plan.topics, focus: plan.focus(), gex: plan.gex().names, trades: tradeNames(), flows: flowNames(), strikes: strikeNames() });
     wanted = new Map(want.map((w) => [w.channel, w]));
     if (!settlePrints(want, at)) {
       counters.recycles++;
@@ -521,6 +535,10 @@ export function createSocketUpstream({
       const names = flowNames();
       return names.length > 0 && names.every((n) => acked.get("net_flow:" + n) === "ok") && lastMsgAt !== null && at - lastMsgAt <= L.silentMs.nf;
     }
+    if (k === "gs") {
+      const names = strikeNames();
+      return names.length > 0 && names.every((n) => acked.get("gex_strike_expiry:" + n) === "ok") && lastMsgAt !== null && at - lastMsgAt <= L.silentMs.gs;
+    }
     return false;
   }
 
@@ -534,6 +552,7 @@ export function createSocketUpstream({
     }
     if (k === "tr") return lastMsgAt === null ? Infinity : lastMsgAt + L.silentMs.tr + 1;
     if (k === "nf") return lastMsgAt === null ? Infinity : lastMsgAt + L.silentMs.nf + 1;
+    if (k === "gs") return lastMsgAt === null ? Infinity : lastMsgAt + L.silentMs.gs + 1;
     return Infinity;
   }
 
@@ -615,6 +634,7 @@ export function createSocketUpstream({
       unsolicited: counters.unsolicited, mismatch: counters.mismatch, noBase: counters.noBase, shed: { ...counters.shed },
       prints: { names: book.names(), recycles: counters.recycles },
       netflow: { names: flowNames() },
+      strikes: { names: strikeNames() },
     }),
   };
 }
@@ -788,6 +808,7 @@ export class RtHub {
       gex: () => ({ names: this.gxNames.slice() }),
       trades: () => ({ names: this.trNames.slice() }),
       flows: () => ({ names: this.nfNames.slice() }),
+      strikes: () => ({ names: this.gsNames.slice() }),
       base: () => this.base,
       stage: (t) => (this.roster ? this.roster.stage.get(t) || null : null),
     };
@@ -817,6 +838,7 @@ export class RtHub {
     this.gxNames = [];
     this.trNames = [];
     this.nfNames = [];
+    this.gsNames = [];
     this.demanded = new Set();
     this.namesKey = null;
     this.degraded = null;
@@ -996,7 +1018,7 @@ export class RtHub {
   freshOf(k, now) {
     const t = this.topics[k];
     if (k === "ht") return this.haltsFresh(now);
-    if (k === "tr" || k === "nf") return this.printsFresh(now, k);
+    if (k === "tr" || k === "nf" || k === "gs") return this.printsFresh(now, k);
     if (!t.hasData) return pendingStream(k);
     return streamEntry({ k, readAt: t.readAt, vendorAt: t.vendorAt, session: this.session, now, clock: this.clock, updatedAt: t.readAt });
   }
@@ -1166,6 +1188,7 @@ export class RtHub {
     const gx = [];
     const tr = [];
     const nf = [];
+    const gs = [];
     const want = new Set();
     let n = 0;
     for (const ws of list) {
@@ -1178,6 +1201,7 @@ export class RtHub {
         if (st.topics.has("gx")) gx.push(st.f);
         if (st.topics.has("tr")) tr.push(st.f);
         if (st.topics.has("nf")) nf.push(st.f);
+        if (st.topics.has("gs")) gs.push(st.f);
       }
     }
     const linger = RT_LIMITS.snapLingerMs * this.cfg.scale;
@@ -1196,6 +1220,9 @@ export class RtHub {
     if (!this.nfNames.length) want.delete("nf");
     keepNames(this.topics.tr.state, this.trNames);
     keepNames(this.topics.nf.state, this.nfNames);
+    this.gsNames = pickFocus(gs).slice(0, GAMMA_LIMITS.namesMax);
+    if (!this.gsNames.length) want.delete("gs");
+    keepGammaNames(this.topics.gs.state, this.gsNames);
     if (!this.haltsOn()) want.delete("ht");
     this.setDemand(want, now);
     return n;
@@ -1504,7 +1531,7 @@ export class RtHub {
       lastSnapAt: Number.isFinite(this.lastSnapAt) ? this.lastSnapAt : null,
       roster: {
         n: this.roster ? this.roster.names.length : 0, focus: this.focus, source: this.roster ? this.roster.focus.source : null,
-        at: this.rosterAt || null, error: this.rosterError, gex: this.gxNames, trades: this.trNames, flows: this.nfNames,
+        at: this.rosterAt || null, error: this.rosterError, gex: this.gxNames, trades: this.trNames, flows: this.nfNames, strikes: this.gsNames,
       },
       calls: { minuteTotal: this.budget.used(now), perMinute: this.budget.perMinute },
       degraded: this.degraded,

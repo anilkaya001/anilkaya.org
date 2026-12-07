@@ -3,9 +3,10 @@
   var UI = window.FlowsUI;
   if (!UI || UI.rt) return;
 
-  var TOPICS = ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf"];
+  var TOPICS = ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs"];
   var TR_FIELDS = ["t", "at", "since", "cov", "gaps", "session", "n", "used", "prem", "ask", "bid", "mid", "none", "bull", "bear", "dlt", "dltN", "dltOff", "sweep", "dropped", "droppedPrem", "ext", "lastAt", "lagS", "spark"];
   var NF_FIELDS = ["t", "at", "ncp", "npp", "net", "ncv", "npv"];
+  var GS_FIELDS = ["t", "e", "k", "at", "oi", "day"];
   var DEFAULTS = ["px", "fl", "gx", "mk", "nw"];
   var FIELDS = ["px", "prev", "chg", "ncp", "npp", "net", "bull", "bear", "lean", "cv", "pv", "cvAsk", "pvAsk", "iv30", "ivRank", "im",
     "gOi", "gVol", "gDir", "pcr", "rvol", "vol", "qa"];
@@ -223,6 +224,7 @@
     if (k === "gx") return Array.isArray(row) && typeof row[0] === "string" && row.length >= 6;
     if (k === "tr") return Array.isArray(row) && typeof row[0] === "string" && row.length === TR_FIELDS.length;
     if (k === "nf") return Array.isArray(row) && typeof row[0] === "string" && row.length === NF_FIELDS.length && typeof row[1] === "number" && typeof row[4] === "number";
+    if (k === "gs") return Array.isArray(row) && typeof row[0] === "string" && row.length === GS_FIELDS.length && typeof row[1] === "string" && typeof row[2] === "number" && typeof row[3] === "number";
     return row && typeof row === "object" && !Array.isArray(row) && row.id !== undefined && row.id !== null;
   }
 
@@ -275,17 +277,20 @@
     return full;
   }
 
+  function rowKey(k, r) { return k === "gs" ? r[0] + "|" + r[1] + "|" + r[2] : k === "mk" ? r.id : r[0]; }
+  function rowStamp(k, r) { return k === "gs" ? r[3] : r[1]; }
+
   function applySnap(k, T, f) {
     var meta = f.meta || {};
     var first = !T.synced;
     var ids = [];
     var fresh = [];
     var i;
-    if (k === "px" || k === "gx" || k === "mk" || k === "tr" || k === "nf") {
+    if (k === "px" || k === "gx" || k === "mk" || k === "tr" || k === "nf" || k === "gs") {
       var next = new Map();
       for (i = 0; i < f.rows.length; i++) {
         var r = f.rows[i];
-        if (validRow(r, k)) next.set(k === "mk" ? r.id : r[0], r);
+        if (validRow(r, k)) next.set(rowKey(k, r), r);
       }
       next.forEach(function (row, id) {
         var old = T.rows.get(id);
@@ -339,12 +344,13 @@
     for (i = 0; i < f.rows.length; i++) {
       var r = f.rows[i];
       if (!validRow(r, k)) continue;
-      if (k === "px" || k === "gx" || k === "tr" || k === "nf") {
-        var old = T.rows.get(r[0]);
-        if (old && old[1] !== null && r[1] !== null && r[1] < old[1]) continue;
+      if (k === "px" || k === "gx" || k === "tr" || k === "nf" || k === "gs") {
+        var key = rowKey(k, r);
+        var old = T.rows.get(key);
+        if (old && rowStamp(k, old) !== null && rowStamp(k, r) !== null && rowStamp(k, r) < rowStamp(k, old)) continue;
         var same = old && (k === "px" ? sameRow(old, r) : k === "gx" ? sameGx(old, r) : sameJson(old, r));
-        T.rows.set(r[0], r);
-        if (!same) ids.push(r[0]);
+        T.rows.set(key, r);
+        if (!same) ids.push(key);
       } else if (k === "mk") {
         var was = T.rows.get(r.id);
         T.rows.set(r.id, r);
@@ -928,6 +934,25 @@
     return { fresh: T.fresh, t: row[0], at: row[1], ncp: row[2] / 100, npp: row[3] / 100, net: row[4] / 100, ncv: row[5], npv: row[6] };
   }
 
+  function gammaStrikes(ticker) {
+    var T = S.topics.gs;
+    var t = String(ticker || "").trim().toUpperCase();
+    if (!T.synced || T.resync) return null;
+    var byExpiry = new Map();
+    var newest = null;
+    var n = 0;
+    T.rows.forEach(function (r) {
+      if (r[0] !== t) return;
+      var col = byExpiry.get(r[1]);
+      if (!col) { col = new Map(); byExpiry.set(r[1], col); }
+      col.set(r[2], { oi: r[4] === null ? null : r[4] / 100, day: r[5] === null ? null : r[5] / 100, at: r[3] });
+      if (newest === null || r[3] > newest) newest = r[3];
+      n++;
+    });
+    if (!n) return null;
+    return { fresh: T.fresh, t: t, at: newest, n: n, expiries: byExpiry };
+  }
+
   function mergeTide(base, rt) {
     var out = { t: [], ncp: [], npp: [], net: [], nv: [] };
     var cols = Object.keys(out);
@@ -1006,7 +1031,7 @@
 
   var api = {
     connect: connect, on: on, transport: transport, feeds: feeds, strips: strips, quote: quote, gex: gex, market: market,
-    alerts: alerts, news: news, halts: halts, prints: prints, netFlow: netFlow, fresh: fresh, status: status, measure: measure,
+    alerts: alerts, news: news, halts: halts, prints: prints, netFlow: netFlow, gammaStrikes: gammaStrikes, fresh: fresh, status: status, measure: measure,
   };
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { rt: Object.freeze(api) }));
 })();

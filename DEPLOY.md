@@ -3591,6 +3591,29 @@ client.
   `upstream.socket.netflow.names`. The channel is joined only while a member has
   a name's page open, so it costs no REST call and no D1 row.
 
+  A name's gamma by strike (`gs`, release 2.33.0). The ticker page also asks for
+  `gs`, and the hub joins `gex_strike_expiry:<T>` for at most two focus names
+  (`GAMMA_LIMITS.namesMax` in `shared/flows-rt-gamma.js`). Measured on
+  2026-12-07 at 10:11 ET (run 47850810196) it is one name's own book at about 24
+  messages and 25 KB a second, each strike and expiry row refreshed every few
+  seconds, so the object can carry it for the name a member reads. A row is the
+  book (call plus put gamma on open interest) and the day (the four side legs of
+  today's volume) in integer cents as the feed signs them; the newest row of each
+  name, expiry and strike wins, a row of another session or of an expiry before
+  it is refused, and the object holds at most 3,000 rows a name, dropping the
+  oldest past the cap. A name no member reads gives up its rows at the next
+  sweep. The page draws the chosen expiry's bars from the live book only when the
+  card's rail is on the book basis, the live column covers four in five of the
+  card's strikes and its scale is within a half and twice the nightly book's;
+  otherwise the nightly bars stand and the chart's description says why. Read it
+  in `/api/rt/status`: `roster.strikes` and `upstream.socket.strikes.names`. Like
+  the other per-name channels it is socket-only, nothing is stored and a channel
+  nobody reads for two minutes recycles the connection. That the socket's strike
+  rows are on the scale of the nightly read (`spot-exposures/expiry-strike`,
+  whose fields carry the same names) is checked on every page against the
+  nightly book, not proven offline: a column the check refuses says so, and a
+  run of refusals in production is the sign to look at the units.
+
   Switched on 2026-10-11 with `FLOWS_RT_SOCKET_HOURS = "session"`, so the
   connection can be checked from 04:00 ET (11:00 TRT) on the first session day,
   5.5 hours before the open, instead of at it. After one clean week `rth` is the

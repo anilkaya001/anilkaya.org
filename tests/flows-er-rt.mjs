@@ -22,9 +22,9 @@ const iso = (ms) => new Date(ms).toISOString();
 const halt = (ticker, state, reason, time) => ({ ticker, state, reason, time: typeof time === "number" ? iso(time).slice(0, 19) + "Z" : time });
 
 {
-  deep(RT.RT_TOPIC_KEYS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf"], "TOPIC TABLE: the halts channel is the sixth data topic, the prints channel the seventh, a name's net flow the eighth");
+  deep(RT.RT_TOPIC_KEYS, ["px", "fl", "gx", "mk", "nw", "ht", "tr", "nf", "gs"], "TOPIC TABLE: the halts channel is the sixth data topic, the prints channel the seventh, a name's net flow the eighth and its gamma by strike the ninth");
   deep(RT.RT_DEFAULT_TOPICS, ["px", "fl", "gx", "mk", "nw"], "and a caller that names no topic is given the five polled ones, never the halts");
-  deep(RT.RT_SOCKET_ONLY, ["ht", "tr", "nf"], "the halts, prints and net flow channels are the three topics only the socket carries");
+  deep(RT.RT_SOCKET_ONLY, ["ht", "tr", "nf", "gs"], "the halts, prints, net flow and strike gamma channels are the four topics only the socket carries");
   ok(RT.RT_KINDS.includes("ht") && RT.RT_KINDS.at(-1) === "ctl", "the envelope admits it as a kind");
   const spec = RT.RT_TOPICS.ht;
   deep([spec.klass, spec.cadenceMs, spec.extendedMs, spec.merge, spec.key, spec.stamp, spec.barS, spec.rowMax], ["rtNews", null, null, "append", null, "event", 0, 200],

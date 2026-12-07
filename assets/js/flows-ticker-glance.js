@@ -6,6 +6,7 @@
   const { F, h, s } = UI;
   const DASH = UI.DASH, MINUS = UI.MINUS, MID = " " + UI.MID + " ";
   const DEALER_CLAUSE = "on the feed's convention (dealers long calls, short puts)";
+  const LIVE_GAMMA = Object.freeze({ cover: 0.8, minCells: 3, ratioLo: 0.5, ratioHi: 2 });
   const RANGES = { "1M": 20, "3M": 63, "6M": 126, "1Y": 252 };
   const CARD_W = 184, CARD_H = 66, CARD_TALL = 170, CHART_TALL = 1100, TALL_CARDS = ["volatility", "flow", "positioning", "earnings"];
   const WIDE = typeof document !== "undefined" && Boolean(document.body) && document.body.dataset.design === "2";
@@ -221,7 +222,28 @@
   }
   const measuredGrid = (a) => Array.isArray(a) && a.some((r) => Array.isArray(r) && r.some((v) => num(v) !== null));
 
-  function expiryModel(card, q) {
+  function liveColumn(row, strikes, basis, gs) {
+    if (!gs || !(gs.expiries instanceof Map) || basis !== "book" || !row.gamma) return null;
+    const col = gs.expiries.get(row.expiry);
+    if (!col) return { why: "the feed has sent no live row for this expiry yet" };
+    let had = 0, hit = 0, sumL = 0, sumN = 0, at = null;
+    const gamma = strikes.map((K, i) => {
+      const v = K === null ? null : col.get(K);
+      const lv = v && num(v.oi) !== null ? v.oi : null;
+      if (row.gamma[i] !== null) {
+        had++;
+        if (lv !== null) { hit++; sumL += Math.abs(lv); sumN += Math.abs(row.gamma[i]); }
+      }
+      if (lv !== null && num(v.at) !== null && (at === null || v.at > at)) at = v.at;
+      return lv;
+    });
+    if (had < LIVE_GAMMA.minCells || hit < LIVE_GAMMA.cover * had) return { why: "the live read covers " + hit + " of the card's " + had + " strikes so far" };
+    const r = sumN > 0 ? sumL / sumN : null;
+    if (r === null || r < LIVE_GAMMA.ratioLo || r > LIVE_GAMMA.ratioHi) return { why: "its scale is " + (r === null ? DASH : F.num(r, false, 2)) + " times the nightly book's, outside one half to two", r };
+    return { gamma, at, n: hit, of: had, r };
+  }
+
+  function expiryModel(card, q, gs) {
     const P = (card && card.panels) || {};
     const eng = card && card.engine && Array.isArray(card.engine.expiries) ? card.engine.expiries.filter((e) => e && isoOk(e.expiry)) : [];
     const sf = okOf(P.surface);
@@ -267,11 +289,21 @@
         quotes, eng: sm ? { rr25: num(sm.rr25), bf25: num(sm.bf25), rmse: num(sm.rmseIvPts), n: num(sm.n), minG: sm.checks ? num(sm.checks.minG) : null } : null,
       });
     });
+    let liveAt = null;
+    for (const r of rows) {
+      const lc = liveColumn(r, strikes, basis, gs);
+      if (!lc) continue;
+      if (lc.gamma) {
+        r.gamma = lc.gamma;
+        r.live = { at: lc.at, n: lc.n, of: lc.of, r: lc.r };
+        if (lc.at !== null && (liveAt === null || lc.at > liveAt)) liveAt = lc.at;
+      } else r.liveWhy = lc.why;
+    }
     const mags = [];
     for (const r of rows) if (r.gamma) for (const g of r.gamma) if (g !== null && g !== 0) mags.push(Math.abs(g));
     mags.sort((a, b) => a - b);
     const cap = mags.length ? mags[Math.min(mags.length - 1, Math.round(0.98 * (mags.length - 1)))] : null;
-    return { rows, strikes, basis, cap, why, asOf, q, spot: spotOf(card || {}), levels: levelsOf(card || {}) };
+    return { rows, strikes, basis, cap, why, asOf, q, liveAt, spot: spotOf(card || {}), levels: levelsOf(card || {}) };
   }
   const defaultExpiry = (rows) => {
     const q = quant();
@@ -348,7 +380,7 @@
     const lv = levelsOf(card || {});
     const levels = LEVEL_KINDS.map(([kind, label]) => (lv[kind] && S !== null && Math.abs(lv[kind].px / S - 1) <= 0.12 ? { kind, label, px: lv[kind].px } : null)).filter(Boolean);
     for (const [kind, label] of LEVEL_KINDS) if (!lv[kind] || (S !== null && Math.abs(lv[kind].px / S - 1) > 0.12)) why[kind] = lv[kind] ? label + " is more than 12% from spot." : "The card carries no " + label.toLowerCase() + " level.";
-    const xp = expiryModel(card || {}, quant());
+    const xp = expiryModel(card || {}, quant(), x.gs || null);
     const sel = x.expiry && xp.rows.some((r) => r.expiry === x.expiry) ? x.expiry : defaultExpiry(xp.rows);
     const vals = hist.map((r) => r.c).concat(S === null ? [] : [S], levels.map((l) => l.px));
     for (const c of [q, p]) if (c) { const e = c[c.length - 1]; if (Math.abs(Math.log(e.up / S)) < 0.25 && Math.abs(Math.log(S / e.lo)) < 0.25) vals.push(e.up, e.lo); }
@@ -871,7 +903,8 @@
     const far = row.sessions !== null && row.sessions > FWD;
     const out = { cx, far, up: null, dn: null };
     if (!L.cdl) s("line", { x1: cx, x2: cx, y1: top, y2: plotB, class: "ftg-xc" }, G.cur);
-    s("text", { x: (R.g0 + R.g1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: (R.gW >= 120 ? "Gamma by strike" : "Gamma") + MID + F.day(row.expiry) }, G.rail);
+    const gHead = (R.gW >= 120 ? "Gamma by strike" : "Gamma") + MID + F.day(row.expiry);
+    s("text", { x: (R.g0 + R.g1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", "data-live": row.live ? "1" : null, text: row.live && textW(gHead + MID + "live") <= R.gW ? gHead + MID + "live" : gHead }, G.rail);
     s("text", { x: (R.s0 + R.s1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) }, G.rail);
     if (row.sd !== null && S !== null) {
       const up = S * Math.exp(row.sd), dn = S * Math.exp(-row.sd);
@@ -967,7 +1000,7 @@
     const step = gaps.length ? gaps[gaps.length >> 1] : null, near = i >= 0 && step !== null && Math.abs(K - xp.strikes[i]) <= 1.5 * step;
     const parts = ["Strike " + F.px(K), iv !== null ? "IV " + F.pct(iv, 1) : "IV " + DASH];
     if (i >= 0 && row.gamma && !near) parts.push("gamma " + DASH + ", no strike near this price");
-    else if (i >= 0 && row.gamma) parts.push("gamma " + (g === null ? DASH + " (not returned)" : GSIGN[Math.sign(g)] + gammaWord(xp, Math.abs(g))) + " at the " + F.px(xp.strikes[i], xp.strikes[i] % 1 ? 1 : 0) + " strike");
+    else if (i >= 0 && row.gamma) parts.push("gamma " + (g === null ? DASH + (row.live ? " (not in the live read)" : " (not returned)") : GSIGN[Math.sign(g)] + gammaWord(xp, Math.abs(g)) + (row.live ? " live" : "")) + " at the " + F.px(xp.strikes[i], xp.strikes[i] % 1 ? 1 : 0) + " strike");
     if (m.S !== null) parts.push(F.pct(K / m.S - 1, 1, true) + " from spot");
     return parts.join(MID);
   }
@@ -979,7 +1012,9 @@
     if (row.sd !== null && m.S !== null) out.push("The priced one-sigma range is " + F.px(m.S * Math.exp(-row.sd)) + " to " + F.px(m.S * Math.exp(row.sd)) + ".");
     if (sk) out.push("The 25-delta put sits at " + F.px(sk.Kp) + " at " + F.pct(sk.ivp, 1) + " and the call at " + F.px(sk.Kc) + " at " + F.pct(sk.ivc, 1) + ", risk reversal (put minus call) " + volPts(sk.rr) + " vol points.");
     else out.push(row.state === "none" ? (row.heldWhy || "No curve was fitted at this expiry.") + (row.atm !== null ? " At-the-money level " + F.pct(row.atm, 1) + "." : "") : xp.why.smile || "");
-    out.push(row.gamma ? "Dealer gamma by strike for this expiry is drawn beside it " + DEALER_CLAUSE + "." : "Gamma by strike: " + (xp.why.gamma || "none for this expiry") + ".");
+    out.push(!row.gamma ? "Gamma by strike: " + (xp.why.gamma || "none for this expiry") + "."
+      : row.live ? "Dealer gamma by strike for this expiry is the feed's live book at " + F.time(row.live.at) + ", " + row.live.n + " of the card's " + row.live.of + " strikes, drawn beside it " + DEALER_CLAUSE + "."
+        : "Dealer gamma by strike for this expiry is drawn beside it " + DEALER_CLAUSE + (row.liveWhy ? ", from the nightly book: live gamma is not drawn because " + row.liveWhy : "") + ".");
     return out.join(" ");
   }
 
@@ -1324,7 +1359,8 @@
     const paintChart = () => {
       if (st.dead || !chartHost || chartHost.hidden) return;
       const W = Math.max(200, Math.floor(chartHost.clientWidth || root.clientWidth || 600));
-      st.m = model(st.card, st.range, Object.assign({}, st.x, { expiry: st.expiry }, st.cdl.on ? { cdl: true, axis: st.cdl.axis } : st.hook && st.hook.input()));
+      const gs = st.hook && typeof st.hook.gamma === "function" ? st.hook.gamma() : null;
+      st.m = model(st.card, st.range, Object.assign({}, st.x, { expiry: st.expiry, gs }, st.cdl.on ? { cdl: true, axis: st.cdl.axis } : st.hook && st.hook.input()));
       st.expiry = st.m.sel;
       legendEl.replaceChildren(...legend(st.m, layout(st.m, W, 400)));
       if (st.cdl.on && st.m.xp.rows.length && !railBox.querySelector(".ftg-xchips")) railBox.replaceChildren(chipRow());
@@ -1490,6 +1526,6 @@
     };
   }
 
-  const glance = Object.freeze({ mount, model: Object.assign(model, { layout, cluster, cards, readout, describe, claims: claimsOf, evidence, evidenceOf: (layer) => EVIDENCE[layer] || null, stepsFor, expiries: expiryModel, levels: levelsOf, defaultExpiry, skew: skewOf, smileAt, railReading, miniRail, quant, pathClock }) });
+  const glance = Object.freeze({ mount, model: Object.assign(model, { layout, cluster, cards, readout, describe, claims: claimsOf, evidence, evidenceOf: (layer) => EVIDENCE[layer] || null, stepsFor, expiries: expiryModel, liveColumn, LIVE_GAMMA, levels: levelsOf, defaultExpiry, skew: skewOf, smileAt, railReading, miniRail, quant, pathClock }) });
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { tickerGlance: glance }));
 })();
