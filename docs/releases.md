@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.34.0 · 2026-12-07 · feature · The boards' net premium goes live, and the Neuron's N fits its orb
 ## 2.33.1 · 2026-12-07 · performance · Board prices tick with the feed's socket
 ## 2.33.0 · 2026-12-07 · feature · Dealer gamma by strike streams live on a name's page
 ## 2.32.0 · 2026-12-07 · feature · A name's net premium streams live

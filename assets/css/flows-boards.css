@@ -291,7 +291,8 @@
 .bd-n { color: var(--tone, var(--label-1)); font: var(--t-footnote); font-variant-numeric: tabular-nums; }
 .bd-body .bd-c[data-col="px"] { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .bd-px { color: var(--label-1); font: var(--t-callout); font-variant-numeric: tabular-nums; }
-.bd-px.is-live::before {
+.bd-px.is-live::before,
+.bd-n.is-live::before {
   content: "";
   display: inline-block;
   width: 5px;

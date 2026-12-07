@@ -116,6 +116,49 @@ try {
     }
   }
 
+  if (on("orb")) {
+    const NN = "/assets/css/flows-nn.css";
+    const orbs = (page) => page.evaluate(() => [...document.querySelectorAll(".nn-orb")].filter((o) => o.getClientRects().length).map((o) => {
+      const r = o.getBoundingClientRect();
+      const g = o.querySelector(":scope > .ui-g");
+      const b = g ? g.getBoundingClientRect() : null;
+      const s = parseFloat(getComputedStyle(o).getPropertyValue("--s"));
+      return { id: o.closest("[id]") ? o.closest("[id]").id : null, w: r.width, h: r.height, s, glyph: b && { w: b.width, h: b.height, dx: b.left + b.width / 2 - (r.left + r.width / 2), dy: b.top + b.height / 2 - (r.top + r.height / 2) } };
+    }));
+    const orbFaults = (list) => {
+      const out = [];
+      for (const o of list) {
+        if (!o.glyph) { out.push(o.id + ": no glyph"); continue; }
+        const lim = o.w * Math.SQRT1_2 + 0.5;
+        if (o.glyph.w > lim || o.glyph.h > lim) out.push(`${o.id}: the N is ${o.glyph.w.toFixed(1)} by ${o.glyph.h.toFixed(1)} px in a ${o.w.toFixed(1)} px circle, past the ${lim.toFixed(1)} px square that fits inside it`);
+        if (Math.abs(o.glyph.dx) > 0.5 || Math.abs(o.glyph.dy) > 0.5) out.push(`${o.id}: the N is off the circle's centre by ${o.glyph.dx.toFixed(1)}, ${o.glyph.dy.toFixed(1)} px`);
+        if (Math.abs(o.s - o.w) > 0.5 || Math.abs(o.w - o.h) > 0.5) out.push(`${o.id}: the orb's --s says ${o.s} px but its box is ${o.w.toFixed(1)} by ${o.h.toFixed(1)} px`);
+      }
+      return out;
+    };
+    for (const [width, height] of [...SIZES, [1440, 820]]) {
+      const { context, page } = await bento(browser, { viewport: { width, height } });
+      await settle(page);
+      const list = await orbs(page);
+      ok(list.some((o) => o.id === "hmVerdict"), `${width}x${height}: the Neuron card carries its orb`);
+      eq(orbFaults(list), [], `${width}x${height}: EVERY NEURON ORB HOLDS ITS N WHOLE: the glyph inside the square that fits the circle, on its centre, and the orb's size the one it is drawn at`);
+      await context.close();
+    }
+    const builds = [
+      ["the N's height left to the SVG's default", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: 70%; block-size: 70%;"]] } }, /past the .* square|off the circle's centre/],
+      ["the N sized from --s while a rule shrinks the box (the build the owner saw)", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: calc(var(--s) * 0.7); block-size: calc(var(--s) * 0.7);"]], [D2]: [["> #hmVerdict .hm-verdict-g { --s: 28px; }", " .hm-verdict-g { --s: 28px; }"]] } }, /past the .* square/],
+      ["the bento's orb size losing the cascade to Home's own", { patch: { [D2]: [["> #hmVerdict .hm-verdict-g { --s: 28px; }", " .hm-verdict-g { --s: 28px; }"]] } }, /--s says/],
+      ["the N off the circle's centre", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: 70%; block-size: auto; aspect-ratio: 1; left: 3px;"]] } }, /off the circle's centre/],
+    ];
+    for (const [title, opts, want] of builds) {
+      const { context, page } = await bento(browser, { viewport: { width: 1920, height: 1080 }, ...opts });
+      await settle(page);
+      const found = orbFaults(await orbs(page));
+      ok(found.some((f) => want.test(f)), `THE PLANTED BUILD "${title}" FAILS THE ORB CHECK (${found.slice(0, 2).join("; ") || "nothing found"})`);
+      await context.close();
+    }
+  }
+
   if (on("planted")) {
     const size = { width: 1672, height: 941 };
     const builds = [

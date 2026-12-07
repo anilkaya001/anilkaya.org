@@ -120,7 +120,7 @@
     .bd-flag { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .bd-meter { corner-shape: superellipse(1.6); border-radius: 2.6px; }
     .bd-meter > i { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .bd-px.is-live::before { corner-shape: round; border-radius: 50%; }
+    .bd-px.is-live::before, .bd-n.is-live::before { corner-shape: round; border-radius: 50%; }
     .bd-clear { corner-shape: superellipse(1.6); border-radius: 10.4px; }
     @container bd (max-width: 519.98px) {
       .bd-sg { corner-shape: superellipse(1.6); border-radius: 10.4px; }
@@ -894,7 +894,7 @@
     .bd-flag { border-radius: 10.0987px / 7.7683px; --g2-k: initial; --g2-f: initial; }
     .bd-meter { border-radius: 1.3957px; --g2-k: initial; --g2-f: initial; }
     .bd-meter > i { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
-    .bd-px.is-live::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .bd-px.is-live::before, .bd-n.is-live::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .bd-clear { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     @container bd (max-width: 519.98px) {
       .bd-sg { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }

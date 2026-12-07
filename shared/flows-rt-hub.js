@@ -956,21 +956,25 @@ export class RtHub {
     return names;
   }
 
-  priceNames() {
+  rosterOrder() {
+    if (!this.roster) return [];
+    return [...((this.roster.focus && this.roster.focus.names) || []), ...(this.roster.ranked || []), ...(this.roster.names || [])];
+  }
+
+  namesFirst(first, max) {
     const out = [];
     const seen = new Set();
-    const add = (t) => {
-      if (out.length >= SOCKET_LIMITS.pxMax || typeof t !== "string" || seen.has(t) || !TICKER_RE.test(t)) return;
+    for (const t of [...first, ...this.rosterOrder()]) {
+      if (out.length >= max) break;
+      if (typeof t !== "string" || seen.has(t) || !TICKER_RE.test(t)) continue;
       seen.add(t);
       out.push(t);
-    };
-    for (const t of this.focus) add(t);
-    if (this.roster) {
-      for (const t of (this.roster.focus && this.roster.focus.names) || []) add(t);
-      for (const t of this.roster.ranked || []) add(t);
-      for (const t of this.roster.names || []) add(t);
     }
     return out;
+  }
+
+  priceNames() {
+    return this.namesFirst(this.focus, SOCKET_LIMITS.pxMax);
   }
 
   onError(err) {
@@ -1264,7 +1268,7 @@ export class RtHub {
     if (!this.gxNames.length) want.delete("gx");
     this.trNames = pickFocus(tr).slice(0, PRINTS_LIMITS.namesMax);
     if (!this.trNames.length) want.delete("tr");
-    this.nfNames = pickFocus(nf).slice(0, NETFLOW_LIMITS.namesMax);
+    this.nfNames = want.has("nf") ? this.namesFirst(pickFocus(nf), NETFLOW_LIMITS.namesMax) : [];
     if (!this.nfNames.length) want.delete("nf");
     keepNames(this.topics.tr.state, this.trNames);
     keepNames(this.topics.nf.state, this.nfNames);

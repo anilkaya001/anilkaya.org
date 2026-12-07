@@ -37,7 +37,7 @@
   const st = {
     payload: null, rows: [], sortKey: null, sortDir: "desc", q: "", view: "list",
     trackState: "loading", uni: null, uniIndex: null, uniState: { state: "pending", reason: "Reading the cross-section." },
-    horizon: null, knowsDeep: false, painted: false, mapChart: null, hasIdea: false, livePx: false,
+    horizon: null, knowsDeep: false, painted: false, mapChart: null, hasIdea: false, livePx: false, prem: { live: false, n: 0, of: 0 },
   };
   const mem = { rows: "absent", status: null, note: null, prior: null };
 
@@ -443,7 +443,7 @@
     { key: "cnv", label: "Conv", title: "Conviction", sort: { first: "desc", get: (row) => num(row.cnv) }, cell: convCell },
     { key: "px", label: "Price", title: "Last price and today's change; sorts by the change", sort: { first: "desc", get: (row) => num(row.chg) }, cell: priceCell },
     { key: "strip", label: "5d", title: "Score over the last five scored sessions", cell: stripCell },
-    { key: "netPrem", label: "Premium", title: "Net premium", sort: { first: "desc", get: (row) => num(row.netPrem) }, cell: (row) => cellText(fmtMoney(row.netPrem), "bd-n", { "data-tone": toneOf(row.netPrem) }) },
+    { key: "netPrem", label: "Premium", title: "Net premium of the ranking session", sort: { first: "desc", get: (row) => num(row.netPrem) }, cell: (row) => cellText(fmtMoney(row.netPrem), "bd-n" + (row.__premLive ? " is-live" : ""), { "data-tone": toneOf(row.netPrem) }) },
     { key: "hm", label: "Move", title: "One standard deviation of 30-day implied volatility over the board's horizon", sort: { first: "desc", get: (row) => num(row.hm) }, cell: moveCell },
     { key: "g", label: "γ", title: "Dealer gamma regime", sort: { first: "asc", text: true, get: (row) => (row.gRegime === "long" || row.gRegime === "short" ? row.gRegime : null) }, cell: gammaCell },
     { key: "ivr", label: "IVR", title: "Implied volatility rank, own year", sort: { first: "desc", get: (row) => num(row.ivr) }, cell: (row) => quietPct(num(row.ivr) === null ? null : row.ivr * 100) },
@@ -658,11 +658,12 @@
       const cell = h("div", { class: "bd-c", role: "columnheader", "data-col": c.key });
       const live = sortable(c);
       const on = live && st.sortKey === c.key;
+      const title = c.key === "netPrem" ? premTitle() : c.title;
       if (c.sort) {
         const ind = h("span", { class: "bd-sort-ind", "aria-hidden": "true" }, on ? (st.sortDir === "asc" ? "↑" : "↓") : "");
         const b = h("button", {
-          class: "bd-hs", type: "button", disabled: !live || null, title: c.title || null,
-          "aria-label": (c.title || c.label) + ": " + (on
+          class: "bd-hs", type: "button", disabled: !live || null, title: title || null,
+          "aria-label": (title || c.label) + ": " + (on
             ? "sorted " + (st.sortDir === "asc" ? "ascending" : "descending") + ", activate to " + (st.sortDir === c.sort.first ? "reverse" : "return to the published rank")
             : live ? "activate to sort" : "not sortable on this board"),
         }, c.label, ind);
@@ -710,7 +711,7 @@
       (hm === null ? "Priced move unavailable. "
         : `The option market prices plus or minus ${(hm * 100).toFixed(1)} percent over ${st.horizon || 10} trading sessions. `) +
       (marks.length ? marks.map((m) => cap(m.say)).join(" ") + " " : "") +
-      (num(row.netPrem) === null ? "Net premium unavailable. " : `Net premium ${fmtMoney(row.netPrem)}. `) +
+      (num(row.netPrem) === null ? "Net premium unavailable. " : `Net premium ${row.__premLive ? "today so far " : ""}${fmtMoney(row.netPrem)}. `) +
       (deep ? `Open the full reader for ${row.t}.` : NO_CARD_SAID);
   }
 
@@ -917,8 +918,11 @@
       label: [h("span", { class: "bd-v-full" }, "Net premium"), h("span", { class: "bd-v-short" }, "Net prem.")],
       tone: prem.length ? toneOf(sum) : null,
       info: () => ({
-        title: "Net premium", asOf,
-        lead: "Call premium bought minus put premium bought, summed across the session and across the " + prem.length + " names that carry it. The ring is that sum over the gross, so a full ring means every dollar leaned one way. " + (side === "long" ? "On the bullish board a negative figure means the options flow leans against the scores." : side === "short" ? "On the bearish board a positive figure means the options flow leans against the scores." : ""),
+        title: "Net premium", asOf: st.prem.live ? "Today's session so far, live" : asOf,
+        lead: (st.prem.live
+          ? "Call premium bought minus put premium bought in today's session so far, the feed's running total for each name, summed across the " + prem.length + " names. "
+          : "Call premium bought minus put premium bought, summed across the session and across the " + prem.length + " names that carry it. ") +
+          "The ring is that sum over the gross, so a full ring means every dollar leaned one way. " + (side === "long" ? "On the bullish board a negative figure means the options flow leans against the scores." : side === "short" ? "On the bearish board a positive figure means the options flow leans against the scores." : ""),
         facts: [["Names", String(prem.length)], ["Gross", F.money(gross)]],
       }),
     });
@@ -1582,8 +1586,90 @@
   }
 
   function streamPrices() {
-    const rt = UI.rt && UI.rt.connect({ topics: ["px"] });
-    if (rt) rt.on("px", () => takeLive(UI.rt.strips()));
+    const rt = UI.rt && UI.rt.connect({ topics: ["px", "nf"] });
+    if (!rt) return;
+    rt.on("px", () => takeLive(UI.rt.strips()));
+    rt.on("nf", takePremium);
+  }
+
+  const premHeld = new Map();
+  const PREM_HERO_MS = 2000;
+  const PREM_MAP_MS = 15000;
+  const premPaint = { map: 0, timer: 0, watch: 0, staleAt: null };
+
+  function liveNet(row, p, now) {
+    const n = typeof UI.rt.netFlow === "function" ? UI.rt.netFlow(row.t) : null;
+    const fr = n && n.fresh;
+    if (!fr || (fr.state !== "live" && fr.state !== "fresh")) return null;
+    const staleAt = Date.parse(fr.staleAt);
+    if (!Number.isFinite(staleAt) || now >= staleAt) return null;
+    const day = F.etDay(n.at);
+    if (!day || day <= p.sessionDate) return null;
+    if (num(n.net) === null) return null;
+    premPaint.staleAt = premPaint.staleAt === null ? staleAt : Math.min(premPaint.staleAt, staleAt);
+    return Math.round(n.net);
+  }
+
+  function premTitle() {
+    const pr = st.prem;
+    if (pr.live) return "Net premium of today's session so far, the feed's running total for each name";
+    const base = "Net premium of the ranking session";
+    return pr.n > 0 ? base + ". Live for " + pr.n + " of " + pr.of + " names; the column turns to today's session when every name has a figure" : base;
+  }
+
+  function takePremium() {
+    const p = st.payload;
+    if (!p || !p.sessionDate || !st.rows.length) return;
+    const now = Date.now();
+    const live = new Map();
+    premPaint.staleAt = null;
+    for (const row of st.rows) {
+      const v = row && typeof row.t === "string" ? liveNet(row, p, now) : null;
+      if (v !== null) live.set(row, v);
+    }
+    clearTimeout(premPaint.watch);
+    premPaint.watch = premPaint.staleAt === null ? 0 : setTimeout(takePremium, Math.max(250, premPaint.staleAt - now + 50));
+    const all = live.size === st.rows.length;
+    const was = { ...st.prem };
+    st.prem = { live: all, n: live.size, of: st.rows.length };
+    if (!all) {
+      if (premHeld.size) {
+        for (const [row, v] of premHeld) { row.netPrem = v; row.__premLive = false; }
+        premHeld.clear();
+        premSwitched();
+      } else if (was.n !== st.prem.n) paintHead();
+      return;
+    }
+    const first = premHeld.size === 0;
+    const touched = new Set();
+    for (const [row, v] of live) {
+      if (!premHeld.has(row)) premHeld.set(row, num(row.netPrem));
+      if (row.netPrem !== v || row.__premLive !== true) touched.add(row);
+      row.netPrem = v;
+      row.__premLive = true;
+    }
+    if (first) { premSwitched(); return; }
+    if (touched.size) refresh(["netPrem"], true, touched);
+    if (!premPaint.timer) premPaint.timer = setTimeout(premLater, PREM_HERO_MS);
+  }
+
+  function premLater() {
+    premPaint.timer = 0;
+    paintHero();
+    const now = Date.now();
+    if (st.view === "map" && now - premPaint.map >= PREM_MAP_MS) { premPaint.map = now; redrawMap(); }
+  }
+
+  function premSwitched() {
+    clearTimeout(premPaint.timer);
+    premPaint.timer = 0;
+    premPaint.map = Date.now();
+    paintBoardMeta();
+    refresh(["netPrem"], true);
+    if (st.sortKey === "netPrem") paintRows(false);
+    paintHead();
+    paintHero();
+    if (st.view === "map") redrawMap();
   }
 
   function paintBoardMeta() {
@@ -1594,7 +1680,7 @@
     if (!d) { meta.textContent = ""; return; }
     const t = Date.parse(d + "T12:00:00Z");
     const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(t).getUTCDay()] + ", " + F.day(d);
-    meta.textContent = (WATCH ? "Scored at the " : "Ranked at the ") + day + " close" + (st.livePx ? " · prices live" : "");
+    meta.textContent = (WATCH ? "Scored at the " : "Ranked at the ") + day + " close" + (st.livePx ? " · prices live" : "") + (st.prem.live ? " · premium live" : "");
   }
 
   function render() {

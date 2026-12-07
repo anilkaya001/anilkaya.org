@@ -273,6 +273,11 @@ for (const name of RT_STRIKES.routes) {
 const TICKER_STRIKES = { od: "DIR-2026-12-07-26", bytes: 2322, gzip: 797, deferredBytes: 1201, why: "the same direction on a name's page: flows-ticker.js asks the rail for gs (6 B eager), the glance draws the chosen expiry's gamma bars from the feed's live book when it covers four in five of the card's strikes and its scale is within a half and twice the nightly book's, and says live, when and how many strikes, or why the nightly book stands (2,316 B eager), and the deferred live layer hands it the live book and repaints the rail at most every five seconds" };
 CEILING_KIB.tickerPage += TICKER_STRIKES.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_STRIKES.gzip / 1024;
+const BOARD_PREMIUM = { od: "DIR-2026-12-07-26", bytes: 3574, gzip: 957, routes: ["sidePage", "watchPage"], why: "the same direction on the boards: flows-board.js asks the rail for nf beside px, and its Premium column, its sort, its map and the Net premium chip turn to today's running total from net_flow:<T> when every name on the board has one, keep the ranking session's figures until then and once the stream goes quiet past its stale line, re-check at that line when no frame comes, and say in the column's title, the summary and the board's line which session they show" };
+for (const name of BOARD_PREMIUM.routes) {
+  CEILING_KIB[name] += BOARD_PREMIUM.bytes / 1024;
+  GZIP_KIB[name] += BOARD_PREMIUM.gzip / 1024;
+}
 
 const VOLDESK_MARKET = { od: "WP3", bytes: 1500, gzip: 600, cssBytes: 110, cssGzip: 120, why: "WP3 volatility structure: flows-market.js opens the Vol desk tab on first use (one optional fetch, the deferred volDesk group and the short sub-switch labels) and flows-market.css shows the tab's panel and sizes eleven tabs on a phone; the desk itself and the cross-check strip are deferred groups with their own sheets and add nothing eager" };
 const VOLDESK_TICKER = { od: "WP3", bytes: 262, gzip: 183, why: "WP3 review fixes: flows-ticker.js joins a late card-x to the card it already holds. The engine cross-check that also took it through setCardX left the reader's pages on 2026-12-06 and took 138 B of the 400 with it" };

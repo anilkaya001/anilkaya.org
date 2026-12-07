@@ -3572,9 +3572,10 @@ client.
   it listened (`since`), how long the channel was acknowledged on an open socket
   (`cov`) and how many times the connection dropped (`gaps`), so a reconnect never
   passes for a whole session. The feed documents no leave, so a prints channel
-  nobody reads for two minutes recycles the connection; `joinMax` is 160, room
-  for the three global channels and a hundred and forty price, three gamma, three
-  prints, three net flow and two strike gamma channels. The probe of 2026-12-07
+  nobody reads for two minutes recycles the connection; `joinMax` is 320 since
+  release 2.34.0 (160 in 2.33.1), room for the three global channels and a hundred
+  and forty price, three gamma, three prints, a hundred and forty net flow and two
+  strike gamma channels. The probe of 2026-12-07
   (run 47862384859, 11:26 ET) saw 120 and 160 `price:<T>` joins on one
   connection all acknowledged, at 33.6 and 41.3 messages and 2.8 and 3.4 KB a
   second, lag p50/p95 118/334 and 106/324 ms, and three connections of 60 joins
@@ -3586,9 +3587,21 @@ client.
   on: the message rate of `option_trades:<T>` for the most active names inside
   the object, and its CPU.
 
-  A name's net flow (`nf`, release 2.32.0). The ticker page also asks for `nf`,
-  and the hub joins `net_flow:<T>` for the same focus names, at most three
-  (`NETFLOW_LIMITS.namesMax` in `shared/flows-rt-netflow.js`). The feed documents
+  A name's net flow (`nf`, release 2.32.0; the board roster since 2.34.0). The
+  ticker page and the boards ask for `nf`, and while any page does the hub joins
+  `net_flow:<T>` for the names members read and then the board roster, in the
+  order prices take, at most 140 (`NETFLOW_LIMITS.namesMax` in
+  `shared/flows-rt-netflow.js`). A name's page is sent its own name's row and a
+  board every name's (`RT_PER_NAME`, `RT_ROSTER_WIDE`, `rowsForName` in
+  `shared/flows-rt.js`). The probe of 2026-12-07 saw a price and a net flow
+  channel for each of 160 tickers, 320 joins, acknowledged and streaming on one
+  connection at 70.9 messages and 8.5 KB a second (run 47870634720), so
+  `joinMax` is 320 and net flow adds about 0.18 messages a second a name. A
+  board's Premium column, its sort, its map and its Net premium chip show the
+  feed's running total of today's session only when every name on the board has
+  one, of a session after the board's own, inside its stale line; until then,
+  and once the stream goes quiet past that line, they show the ranking session's
+  figures and the column's title says how many names are live. The feed documents
   each message as the session's cumulative net call and net put premium and
   volume for the name, with its own update time in milliseconds, so the row is
   that total and nothing is summed in the object: premiums are read into integer
@@ -3596,8 +3609,8 @@ client.
   row of another session is refused. Like the prints channel it is socket-only,
   nothing is stored, and a channel nobody reads for two minutes recycles the
   connection. Read it in `/api/rt/status`: `roster.flows` and
-  `upstream.socket.netflow.names`. The channel is joined only while a member has
-  a name's page open, so it costs no REST call and no D1 row.
+  `upstream.socket.netflow.names`. The channels are joined only while a member has
+  a name's page or a board open, so they cost no REST call and no D1 row.
 
   A name's gamma by strike (`gs`, release 2.33.0). The ticker page also asks for
   `gs`, and the hub joins `gex_strike_expiry:<T>` for at most two focus names

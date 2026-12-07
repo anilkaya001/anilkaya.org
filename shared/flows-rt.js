@@ -23,9 +23,15 @@ export const RT_DEFAULT_TOPICS = Object.freeze(["px", "fl", "gx", "mk", "nw"]);
 
 export const RT_SOCKET_ONLY = Object.freeze(["ht", "tr", "nf", "gs"]);
 
-export const RT_PER_NAME = Object.freeze(["gs"]);
+export const RT_PER_NAME = Object.freeze(["gs", "nf"]);
 
-export const rowsForName = (k, rows, f) => (RT_PER_NAME.includes(k) ? rows.filter((r) => r[0] === f) : rows);
+export const RT_ROSTER_WIDE = Object.freeze(["nf"]);
+
+export function rowsForName(k, rows, f) {
+  if (!RT_PER_NAME.includes(k)) return rows;
+  if (typeof f === "string" && f) return rows.filter((r) => r[0] === f);
+  return RT_ROSTER_WIDE.includes(k) ? rows : [];
+}
 
 export const RT_KINDS = Object.freeze([...RT_TOPIC_KEYS, "ctl"]);
 
