@@ -11,6 +11,11 @@
   const DASH = UI.DASH, MINUS = UI.MINUS, SEP = " " + UI.MID + " ";
   const DEALER_CLAUSE = "on the feed's convention (dealers long calls, short puts)";
   const NOPE_SIGN = { "sign-agrees": "agrees with", "sign-differs": "differs from" };
+  const EVENT_WHY = Object.freeze({
+    far: "No implied earnings move: the expiries around the report are too far apart.",
+    noisy: "No implied earnings move: the report's premium is within the quotes' noise.",
+    "no-premium": "No implied earnings move: the options carry no premium for the report.",
+  });
   const $ = (id) => document.getElementById(id);
   const statusEl = $("ftStatus");
   const gridEl = $("ftGrid");
@@ -2763,7 +2768,7 @@
     const sec = mod({ id: "m-events", title: "Events", span: [12, 5], st: stE, index: 3, body: [
       mets([
         metric("Next report", next && isoOk(next.d) ? day(next.d) : DASH, { sub: next ? (num(next.sessions) !== null ? SESSIONS(next.sessions) : "") + (next.confirmed ? "" : SEP + "est.") : null, state: next ? null : E ? ST("quiet", "No upcoming report on the calendar.") : stE }),
-        metric("Implied", implied === null ? DASH : "±" + F.pct(implied, 1), { key: keyOf("--accent-ink", "ln", ""), state: implied === null ? ST("quiet", "No implied earnings move: the report is not inside the listed expiries or the next five sessions.") : null }),
+        metric("Implied", implied === null ? DASH : "±" + F.pct(implied, 1), { key: keyOf("--accent-ink", "ln", ""), state: implied === null ? ST("quiet", EVENT_WHY[term && term.silent ? term.silent.eventMove : ""] || "No implied earnings move: the report is not inside the listed expiries or the next five sessions.") : null }),
         metric("Realized", E && num(E.medianAbsMove) !== null ? "±" + F.pct(E.medianAbsMove, 1) : DASH, { sub: E && num(E.medianRatio) !== null ? "×" + E.medianRatio.toFixed(2) + " priced" : null, state: E ? null : stE }),
         metric("Beat", E && num(E.beat) !== null ? F.pct(E.beat, 0) : DASH, { sub: (beatOf ? beatOf + " " : "") + "moved > priced", state: E ? null : stE }),
         metric("Straddle", E && num(E.ls1dHit) !== null ? F.pct(E.ls1dHit, 0) : DASH, { sub: ls1dOf ? ls1dOf + " hit, 1d" : "1d hit rate", state: E && num(E.ls1dHit) !== null ? null : E ? ST("quiet", "The feed published no straddle values for these reports.") : stE }),

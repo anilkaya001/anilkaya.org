@@ -368,11 +368,24 @@ function deepEq(a, b) { assert.deepStrictEqual(a, b); n++; }
   eq(weekly.eventExpiry, "2026-10-23", "a fresh weekly is still the first expiry after the event");
   eq(weekly.eventKink && weekly.eventKink.expiry, "2026-11-20",
     "and when its percentile is under the sample floor the premium is read on the next expiry that spans the event");
-  const T1 = dayDiff(S, "2026-10-23") / 365, T2 = dayDiff(S, "2026-11-20") / 365;
+  const T0 = dayDiff(S, "2026-10-16") / 365, T1 = dayDiff(S, "2026-10-23") / 365, T2 = dayDiff(S, "2026-11-20") / 365;
+  const fwd2 = (0.42 ** 2 * T2 - 0.52 ** 2 * T1) / (T2 - T1);
+  const local = Math.sqrt(0.52 ** 2 * T1 - 0.31 ** 2 * T0 - fwd2 * (T1 - T0));
+  near(term.eventMove.sd, local, 1e-4, "THE EVENT MOVE IS THE EVENT EXPIRY'S VARIANCE OVER THE LAST EXPIRY BEFORE THE REPORT, LESS THE DIFFUSIVE FORWARD VARIANCE AFTER IT");
+  near(term.eventMove.meanAbs, local * Math.sqrt(2 / Math.PI), 1e-4, "with its mean absolute move");
   const e = eventVariance({ vol: 0.52, T: T1 }, { vol: 0.42, T: T2 });
-  ok(e.eventSd > 0, "the fixture carries a real event premium");
-  near(term.eventMove.sd, e.eventSd, 1e-4, "the event move is sqrt(w1 - sd^2 T1) from the event expiry and the next");
-  near(term.eventMove.meanAbs, e.eventMeanAbs, 1e-4, "with its mean absolute move");
+  ok(e.eventSd > local, "the two-expiry move from the session reads the rise of the curve before the report as part of the report");
+  const bracket = (preDay) => buildTermPanel({ data: [base(preDay, 0.31, 0.45), base("2026-10-23", 0.52, 0.95), base("2026-11-20", 0.42, 0.42)] },
+    { sessionDate: S, earnings: { date: "2026-10-21", time: "postmarket" } });
+  ok(bracket("2026-10-09").eventMove.sd > 0, "an expiry 14 days before the event expiry brackets the report");
+  const wide = bracket("2026-10-08");
+  eq(wide.eventMove.sd + "|" + wide.silent.eventMove, "null|far", "one 15 days before does not: the move is withheld as far, never read off a slope");
+  const monthly = buildTermPanel({ data: [base("2026-10-02", 0.30, 0.4), base("2026-11-20", 0.52, 0.9), base("2026-12-18", 0.42, 0.4)] },
+    { sessionDate: S, earnings: { date: "2026-10-21", time: "postmarket" } });
+  eq(monthly.silent.eventMove, "far", "a report bracketed only by monthly expiries is far");
+  const faint = buildTermPanel({ data: [base("2026-10-16", 0.40, 0.45), base("2026-10-23", 0.4035, 0.5), base("2026-11-20", 0.40, 0.42)] },
+    { sessionDate: S, earnings: { date: "2026-10-21", time: "postmarket" } });
+  eq(faint.eventMove.sd + "|" + faint.silent.eventMove, "null|noisy", "a premium under twice its quote-noise error is withheld as noisy");
   const f = term.expiries.find((x) => x.expiry === "2026-10-16");
   near(f.fwd, forwardVol({ vol: 0.30, T: dayDiff(S, "2026-10-02") / 365 }, { vol: 0.31, T: dayDiff(S, "2026-10-16") / 365 }).vol, 1e-4,
     "each expiry carries the forward vol from the one before it");
@@ -385,7 +398,7 @@ function deepEq(a, b) { assert.deepStrictEqual(a, b); n++; }
     { sessionDate: S, earnings: { date: "2026-09-10", time: "premarket" } });
   eq(past.earnings, null, "an earnings date already behind the session is not an upcoming event");
   eq(past.silent.eventMove, "no-event", "and the move is silent as no-event");
-  const flat = buildTermPanel({ data: [base("2026-10-23", 0.30, 0.5), base("2026-11-20", 0.36, 0.42)] },
+  const flat = buildTermPanel({ data: [base("2026-10-16", 0.30, 0.5), base("2026-10-23", 0.30, 0.5), base("2026-11-20", 0.36, 0.42)] },
     { sessionDate: S, earnings: { date: "2026-10-21", time: "premarket" } });
   eq(flat.silent.eventMove, "no-premium", "a front below the back carries no event variance");
   eq(eventDayOf({ date: "2026-10-23", time: "postmarket" }), "2026-10-26", "a Friday after-close report moves Monday");

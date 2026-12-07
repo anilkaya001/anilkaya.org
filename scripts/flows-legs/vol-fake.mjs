@@ -162,8 +162,11 @@ function fakeCone(ticker, sessionDate, earnings) {
 function fakeTerm(ticker, sessionDate, earnings) {
   const p = profile(ticker);
   const r = rng(p.seed ^ 0x165667b1);
-  const expiries = fakeListedExpiries(sessionDate, 16);
   const eventDay = eventDayOf(earnings);
+  let weekly = eventDay;
+  while (weekly && new Date(weekly + "T00:00:00Z").getUTCDay() !== 5) weekly = addDays(weekly, 1);
+  const listed = fakeListedExpiries(sessionDate, 16);
+  const expiries = weekly && weekly > sessionDate && dayDiff(sessionDate, weekly) <= 56 && !listed.includes(weekly) ? [...listed, weekly].sort() : listed;
   const jump = eventJump(ticker);
   r();
   const firstEvent = eventDay ? expiries.find((e) => e >= eventDay) : null;

@@ -1,5 +1,5 @@
 import { rowsOrNull as rowsOf } from "./flows-rows.js";
-import { eventTerms } from "./flows-event-variance.js";
+import { eventTerms, eventLocal, EVENT_BRACKET_DAYS } from "./flows-event-variance.js";
 import { mean, sampleVar, sampleSd, median, quantileSorted, shareAtOrBelow, pearson } from "./flows-stats.js";
 
 export { mean, sampleVar, sampleSd, median, quantileSorted, shareAtOrBelow, pearson };
@@ -698,10 +698,12 @@ export function buildTermPanel(body, { sessionDate = null, earnings = null } = {
   });
   const noMove = (code) => ({ diffusiveVol: null, eventSd: null, eventMeanAbs: null, code });
   const eventExpiry = eventIndex >= 0 ? rows[eventIndex].expiry : null;
+  const pre = eventIndex > 0 ? rows[eventIndex - 1] : null;
   const move = eventIndex < 0 ? noMove("no-event")
     : eventIndex + 1 >= rows.length ? noMove("single-expiry")
-      : eventVariance({ vol: rows[eventIndex].iv, T: rows[eventIndex].T },
-        { vol: rows[eventIndex + 1].iv, T: rows[eventIndex + 1].T });
+      : rows[eventIndex].dte - (pre ? pre.dte : 0) > EVENT_BRACKET_DAYS ? noMove("far")
+        : eventLocal(pre ? { vol: pre.iv, T: pre.T } : null, { vol: rows[eventIndex].iv, T: rows[eventIndex].T },
+          { vol: rows[eventIndex + 1].iv, T: rows[eventIndex + 1].T });
   if (move.eventSd === null) silent.eventMove = move.code || "input-absent";
   const eventRead = out.find((r) => r.event && r.pct !== null) || null;
   const eventKink = eventRead && eventRead.kink ? eventRead : null;
