@@ -6,14 +6,14 @@ export const HOLD_SQL =
   "INSERT INTO flows_ai_hold (id, day, model, milli, at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE " +
   "?4 + coalesce((SELECT sum(milli) FROM flows_ai_meter WHERE day = ?2), 0) + " +
   "coalesce((SELECT sum(milli) FROM flows_ai_hold WHERE " + LIVE + "), 0) + " +
-  "coalesce((SELECT (tokens_in * ?7 + tokens_out * ?8 + 999) / 1000 FROM flows_ai_usage WHERE day = ?2), 0) <= ?9 AND " +
+  "coalesce((SELECT CAST((tokens_in * ?7 + tokens_out * ?8 + 999) / 1000 AS INTEGER) FROM flows_ai_usage WHERE day = ?2), 0) <= ?9 AND " +
   "1 + coalesce((SELECT sum(calls) FROM flows_ai_meter WHERE day = ?2), 0) + " +
   "(SELECT count(*) FROM flows_ai_hold WHERE " + LIVE + ") + " +
   "coalesce((SELECT calls FROM flows_ai_usage WHERE day = ?2), 0) <= ?10";
 
 export const TOTALS_SQL =
   "SELECT coalesce((SELECT sum(milli) FROM flows_ai_meter WHERE day = ?1), 0) + " +
-  "coalesce((SELECT (tokens_in * ?3 + tokens_out * ?4 + 999) / 1000 FROM flows_ai_usage WHERE day = ?1), 0) AS spent, " +
+  "coalesce((SELECT CAST((tokens_in * ?3 + tokens_out * ?4 + 999) / 1000 AS INTEGER) FROM flows_ai_usage WHERE day = ?1), 0) AS spent, " +
   "coalesce((SELECT sum(calls) FROM flows_ai_meter WHERE day = ?1), 0) + coalesce((SELECT calls FROM flows_ai_usage WHERE day = ?1), 0) AS calls, " +
   "coalesce((SELECT sum(milli) FROM flows_ai_hold WHERE day = ?1 AND at > ?2), 0) AS held, " +
   "(SELECT count(*) FROM flows_ai_hold WHERE day = ?1 AND at > ?2) AS holds";
