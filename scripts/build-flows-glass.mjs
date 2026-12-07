@@ -1035,6 +1035,23 @@ export function groundCss(field = FIELD) {
 
 export const fieldCss = (field = FIELD) => fieldList(field).map(String).join(" ");
 
+export const GROUND_OUT = "assets/css/ground.css";
+export const GROUND_CANVAS = "body > .fx-ground";
+
+export const siteGroundCss = (field = FIELD) => [
+  ":root {",
+  `  --ground: ${groundCss(field)};`,
+  `  ${GLASS_FIELD}: ${fieldCss(field)};`,
+  "}",
+  `${GROUND_CANVAS} { position: fixed; left: 0; top: 0; z-index: -2; width: 100%; height: 100%; height: 100lvh; max-width: none; pointer-events: none; opacity: 0; transition: opacity var(--dur-fade-slow, 600ms) linear; }`,
+  `body[data-ground="on"] > .fx-ground { opacity: 1; }`,
+  `${GLASS_DROP} {`,
+  `  :root { --ground: var(--ground-base); ${GLASS_FIELD}: initial; }`,
+  `  ${GROUND_CANVAS} { display: none; }`,
+  "}",
+  "",
+].join("\n");
+
 export const GLASS_ROOT = `:root:has(> ${G2_PREFIX})`;
 export const GLASS_POOLS = Object.freeze(["--aur-1", "--aur-2", "--aur-3"]);
 
@@ -1180,7 +1197,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error(`${G2_OUT}: ${report.unmeasured.length} pill selectors have no height the mirror can read; add each to G2_PILL_HEIGHTS or G2_CIRCLES:\n  ${report.unmeasured.join("\n  ")}`);
     process.exit(1);
   }
-  const made = [[GLASS_OUT, optics.css], [GLASS_LENS, optics.svg]];
+  const made = [[GLASS_OUT, optics.css], [GLASS_LENS, optics.svg], [GROUND_OUT, siteGroundCss()]];
   const clientBefore = read(GLASS_CLIENT), client = clientBefore === null ? null : clientWith(clientBefore);
   if (process.argv.includes("--check")) {
     if (before !== css) { console.error(`${G2_OUT} is stale: run node scripts/build-flows-glass.mjs`); process.exit(1); }
