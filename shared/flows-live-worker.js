@@ -16,11 +16,14 @@ import { emitFailure } from "./flows-log.js";
 import { shapeNews } from "./flows-news.js";
 import { FIXTURE_REFUSALS, fixtureHost, fixtureRefusal } from "./flows-fixture-names.js";
 import { nightlyFundsOn } from "./flows-floor-funds.js";
+import { SWEEP_BYTES, SWEEP_READ, fitSweep, sweepAggregate, sweepPages, sweepParams } from "./flows-sweep.js";
 import { FUNDS_KEY, FUNDS_READ, FUNDS_WRITERS, fundsFromMarket, fundsReadParams, marketSectors, needsSectorRead, sectorEtfsOf, shapeFunds } from "./flows-floor-funds-live.js";
 import {
   LEDGER_SCHEMA_SQL, LEDGER_ROWS_SQL, tickWindow, ledgerTickStatement, ledgerOutcomeStatement, ledgerFocusStatement,
   ledgerPassStatement, ledgerNightlyStatement, ledgerView, ledgerPruneCutoff, worstStale,
 } from "./flows-ledger.js";
+
+const answeredRaw = (raw) => Boolean(raw) && !raw.__failed;
 
 export { looksLikeJwt };
 
@@ -283,7 +286,7 @@ export async function tier1Reads(fetchVendor, { timeoutMs = LIVE_BUDGET.tier1Tim
 }
 
 export function fundsStatement(db, raws, { at, session, writer, log = console }) {
-  const payload = shapeFunds(raws.funds, { at, session, writer, sectorEtfs: raws.sectorEtfs });
+  const payload = shapeFunds(raws.funds, { at, session, writer, sectorEtfs: raws.sectorEtfs, sweep: raws.sweep || null });
   const text = JSON.stringify(payload);
   const spec = LIVE_KEYS[FUNDS_KEY];
   const report = { status: payload.status, read: payload.counts.read, listed: payload.counts.listed, bytes: text.length };
@@ -1000,6 +1003,11 @@ async function fundsRead(env, at, { fetchVendor, session, date, marketRow, write
   try {
     raws.funds = await call(FUNDS_READ.path, fundsReadParams(date));
     if (sectorCall && needsSectorRead(raws.funds, session, raws.sectorEtfs)) raws.sectorEtfs = sectorEtfsOf(await call(FUNDS_READ.sectorPath, {})) || raws.sectorEtfs;
+    if (writer === FUNDS_WRITERS.tick && answeredRaw(raws.funds)) {
+      const got = await sweepPages(async (page) => { const raw = await call(FUNDS_READ.path, sweepParams(page, date)); return raw && raw.__failed ? { error: raw.__failed } : { rows: rowsOf(raw) }; });
+      const tot = got.rows.length ? await call(pathFor("total-options-volume"), { limit: SWEEP_READ.totalRows }) : null;
+      raws.sweep = fitSweep(sweepAggregate(got.rows, { session, totals: tot && !tot.__failed ? rowsOf(tot) : null, pages: got.pages, truncated: got.truncated, errors: got.errors }), SWEEP_BYTES);
+    }
   } catch (error) {
     if (isRefusal(error)) return { written: false, why: "throttled", calls };
     throw error;

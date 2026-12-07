@@ -635,6 +635,7 @@ button.mk-hc { width: 100%; margin: 0; border: 0; border-radius: 0; font: inheri
 .mk-fl-k::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; background: var(--label-3); }
 .mk-fl-k[data-k="up"]::before { background: var(--up-mark); }
 .mk-fl-k[data-k="down"]::before { background: var(--down-mark); }
+.mk-fl-k[data-k="ramp"]::before { width: 44px; margin-right: 0; background: linear-gradient(90deg, var(--down-mark), var(--label-3), var(--up-mark)); }
 .mk-fl-heights, .mk-fl-conv { color: var(--label-3); }
 .mk-fl-note, .mk-fl-empty { margin: 0; color: var(--label-3); font: var(--t-caption); }
 .mk-fl-empty[hidden], .mk-fl-note:empty { display: none; }

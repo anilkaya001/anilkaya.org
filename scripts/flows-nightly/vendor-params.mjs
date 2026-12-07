@@ -51,6 +51,7 @@ export const CALL_COST = Object.freeze({
   tideDaily: 12 + 2,
   ivp: 1,
   funds: 1 + 1 + 24 + 12 * 3 + 1,
+  sweep: 16 + 1,
   flowlab: 1 + 1 + 3 + 25 + 2,
   slow: 1500,
   voldesk: 337,
