@@ -52,11 +52,40 @@
     return n ? { n, prem } : null;
   }
 
-  function flowFoot(c, fl) {
-    return c.missing || !fl ? c.foot : c.foot + MID + "flagged " + fl.n + (fl.prem > 0 ? " " + F.money(fl.prem) : "");
+  function printsOf(p) {
+    if (!p || num(p.n) === null || !(p.n > 0) || num(p.bull) === null || num(p.bear) === null || num(p.prem) === null) return null;
+    return p;
   }
 
-  const S = { ctx: null, t: null, live: null, why: null, samples: [], sess: null, dom: null, gx: null, fl: null, skew: 0, timer: 0, kit: null, lag: null, watch: null };
+  function flowFoot(c, fl, tr) {
+    if (c.missing) return c.foot;
+    let out = c.foot;
+    if (fl) out += MID + "flagged " + fl.n + (fl.prem > 0 ? " " + F.money(fl.prem) : "");
+    const p = printsOf(tr);
+    if (p) out += MID + "prints " + F.money((p.bull - p.bear) / 100, true);
+    return out;
+  }
+
+  function spanSaid(ms) {
+    const s = Math.round(ms / 1000);
+    return s < 120 ? s + " s" : Math.round(s / 60) + " min";
+  }
+
+  function printsSaid(tr, t) {
+    const p = printsOf(tr);
+    if (!p) return "";
+    const sided = p.ask + p.bid;
+    const out = ["Every option print the feed sent for " + t + " since " + F.time(p.since) + ": " + F.money(p.prem / 100) + " in " + F.int(p.used) + " prints" + (p.prem > 0 ? ", " + F.pct(sided / p.prem, 0) + " of it with a side" : "")];
+    out.push("calls bought and puts sold " + F.money(p.bull / 100) + ", calls sold and puts bought " + F.money(p.bear / 100) + ", by the side of the quote each traded at");
+    if (num(p.dltN) > 0) out.push("taker delta " + F.money(p.dlt, true) + " of stock over " + F.int(p.dltN) + " prints");
+    if (num(p.sweep) > 0) out.push(F.money(p.sweep / 100) + " in sweeps");
+    const off = num(p.cov) !== null && num(p.at) !== null && num(p.since) !== null ? Math.max(0, p.at - p.since - p.cov) : 0;
+    if (num(p.gaps) > 0) out.push(p.gaps === 1 ? "one gap of " + spanSaid(off) + " while the feed's socket reconnected" : p.gaps + " gaps, " + spanSaid(off) + " in all, while the feed's socket reconnected");
+    if (num(p.dropped) > 0) out.push(F.int(p.dropped) + " multi-leg, dividend or cancelled prints left out");
+    return out.join("; ") + ".";
+  }
+
+  const S = { ctx: null, t: null, live: null, why: null, samples: [], sess: null, dom: null, gx: null, fl: null, tr: null, skew: 0, timer: 0, kit: null, lag: null, watch: null };
 
   function liveNow() {
     if (!UI.freshness.market().open) return { why: "the regular session is closed" };
@@ -88,6 +117,13 @@
   function flNow() {
     const a = UI.rt.alerts();
     return a && a.synced ? flagged(a.rows, S.t) : null;
+  }
+
+  function trNow() {
+    if (typeof UI.rt.prints !== "function") return null;
+    const p = printsOf(UI.rt.prints(S.t));
+    const st = p && p.fresh ? p.fresh.state : null;
+    return p && (st === "live" || st === "fresh") ? p : null;
   }
 
   function paintLag() {
@@ -215,7 +251,7 @@
     const st = kit.st, el = kit.grid.querySelector('.ftg-card[data-card="flow"]');
     const c = G.model.cards(st.card, st.x).find((x) => x.id === "flow");
     if (!el || !c) return;
-    const foot = flowFoot(c, S.fl);
+    const foot = flowFoot(c, S.fl, S.tr), said = printsSaid(S.tr, S.t);
     say(el.querySelector(".ftg-sub"), c.sub);
     const u = el.querySelector(".ftg-u");
     say(u, c.unit);
@@ -225,8 +261,8 @@
     put(f, "data-tone", c.fig.tone);
     const p = el.querySelector(".ftg-foot");
     say(p, foot);
-    put(p, "title", foot);
-    say(el.querySelector(".visually-hidden"), c.title + ", " + c.sub + ". " + c.fig.text + " " + c.unit + ". " + foot);
+    put(p, "title", said ? foot + ". " + said : foot);
+    say(el.querySelector(".visually-hidden"), c.title + ", " + c.sub + ". " + c.fig.text + " " + c.unit + ". " + foot + (said ? ". " + said : ""));
     if (c.missing) put(el, "data-missing", "1"); else el.removeAttribute("data-missing");
     if (!flowChart(el, c)) kit.paintCards();
   }
@@ -256,11 +292,12 @@
     const st = kit.st, el = kit.grid.querySelector('.ftg-card[data-card="flow"]');
     const c = el ? G.model.cards(st.card, st.x).find((x) => x.id === "flow") : null;
     if (!c) return;
-    const foot = flowFoot(c, S.fl), p = el.querySelector(".ftg-foot");
-    if (!p || p.textContent === foot) return;
+    const foot = flowFoot(c, S.fl, S.tr), said = printsSaid(S.tr, S.t), p = el.querySelector(".ftg-foot");
+    const title = said ? foot + ". " + said : foot;
+    if (!p || (p.textContent === foot && p.getAttribute("title") === title)) return;
     say(p, foot);
-    put(p, "title", foot);
-    say(el.querySelector(".visually-hidden"), c.title + ", " + c.sub + ". " + c.fig.text + " " + c.unit + ". " + foot);
+    put(p, "title", title);
+    say(el.querySelector(".visually-hidden"), c.title + ", " + c.sub + ". " + c.fig.text + " " + c.unit + ". " + foot + (said ? ". " + said : ""));
   }
 
   const claimKey = (cl) => (cl || []).map((c) => c.id + ":" + c.cites.join(",")).join("|");
@@ -315,6 +352,14 @@
     if (S.kit && !S.kit.st.dead) footOnly(S.kit);
   }
 
+  function onTr() {
+    const p = trNow();
+    const key = (x) => (x ? [x.n, x.bull, x.bear, x.prem, x.gaps, x.dltN, x.since].join(",") : "");
+    if (key(p) === key(S.tr)) return;
+    S.tr = p;
+    if (S.kit && !S.kit.st.dead) footOnly(S.kit);
+  }
+
   function start(ctx) {
     if (S.ctx || !ctx || typeof ctx.glance !== "function") return;
     S.ctx = ctx;
@@ -324,11 +369,13 @@
     UI.rt.on("px", onPx);
     UI.rt.on("gx", onGx);
     UI.rt.on("fl", onFl);
+    UI.rt.on("tr", onTr);
     S.gx = gxNow();
     S.fl = flNow();
+    S.tr = trNow();
     syncPx();
   }
 
-  const live = Object.freeze({ start, model: Object.freeze({ geom, pathOf, sentence, flagged, flowFoot }), state: () => ({ live: S.live, why: S.why, samples: S.samples.length, lag: S.lag, gx: S.gx, fl: S.fl, on: !!(S.kit && S.kit.on) }) });
+  const live = Object.freeze({ start, model: Object.freeze({ geom, pathOf, sentence, flagged, flowFoot, printsSaid }), state: () => ({ live: S.live, why: S.why, samples: S.samples.length, lag: S.lag, gx: S.gx, fl: S.fl, tr: S.tr, on: !!(S.kit && S.kit.on) }) });
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { tickerLive: live }));
 })();

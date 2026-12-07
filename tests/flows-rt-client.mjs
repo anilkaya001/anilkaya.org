@@ -23,7 +23,7 @@ const PREV = "2026-09-28";
 const T0 = easternInstant(DAY, 10 * 60 + 30);
 const T1 = T0 + 5000;
 const TOPICS = RT.RT_TOPIC_KEYS;
-const POLLED = TOPICS.filter((k) => k !== "ht");
+const POLLED = TOPICS.filter((k) => k !== "ht" && k !== "tr");
 const FIELDS = STRIP_FIELDS.map(([n]) => n);
 const iso = (ms) => new Date(ms).toISOString();
 const RTH = { phase: "rth", session: DAY, trading: true, lastClosed: PREV, endsAt: iso(easternInstant(DAY, 16 * 60)) };

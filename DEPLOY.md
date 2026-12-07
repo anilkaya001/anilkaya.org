@@ -3559,6 +3559,25 @@ client.
   vendor id across the two. `FLOWS_RT_UPSTREAM` unset, or `rest`, is the way
   back.
 
+  Option prints (`tr`, release 2.29.0). The ticker page asks for `tr`, and the
+  hub joins `option_trades:<T>` for the focus name of each socket that asks, at
+  most three (`PRINTS_LIMITS.namesMax` in `shared/flows-rt-prints.js`), never the
+  all-tickers channel, which the feed documents at 6 to 10 million prints a day.
+  Each print is classified by `classifyPrint` and added into one record a name in
+  the object's memory; nothing is written to D1 and no REST read stands in for it
+  (the topic is socket-only, like the halts channel). The record says since when
+  it listened (`since`), how long the channel was acknowledged on an open socket
+  (`cov`) and how many times the connection dropped (`gaps`), so a reconnect never
+  passes for a whole session. The feed documents no leave, so a prints channel
+  nobody reads for two minutes recycles the connection; `joinMax` is 24, room for
+  the three global channels and eight price, three gamma and three prints
+  channels (the probe saw 60 joins acknowledged on one connection). Read it in
+  `/api/rt/status`: `roster.trades` names the names listened to,
+  `upstream.socket.prints` the book and the recycles, `shed.tr` the prints shed
+  past 4,000 in one 250 ms batch. Not measured until the first session with it
+  on: the message rate of `option_trades:<T>` for the most active names inside
+  the object, and its CPU.
+
   Switched on 2026-10-11 with `FLOWS_RT_SOCKET_HOURS = "session"`, so the
   connection can be checked from 04:00 ET (11:00 TRT) on the first session day,
   5.5 hours before the open, instead of at it. After one clean week `rth` is the
