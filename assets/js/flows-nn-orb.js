@@ -6,17 +6,18 @@
 
   var MIN = 40, FRAME = 33, CAP = 180000, BLOOM = 720, TAU = 6.2832, SCALE = 0.0384;
   var MARK = [-7.2,-7,-7.2,4.66,-7.19,5.15,-7.14,5.64,-7,6.11,-6.72,6.52,-6.31,6.8,-5.84,6.94,-5.35,6.99,-4.86,7,-4.35,6.9,-3.88,6.69,-3.45,6.41,-3.06,6.07,-2.7,5.69,-2.39,5.29,-2.1,4.86,-1.84,4.41,-1.16,2.97,-0.56,1.49,0,0,0.56,-1.49,1.16,-2.97,1.84,-4.41,2.1,-4.86,2.39,-5.29,2.7,-5.69,3.06,-6.07,3.45,-6.41,3.88,-6.69,4.35,-6.9,4.86,-7,5.35,-6.99,5.84,-6.94,6.31,-6.8,6.72,-6.52,7,-6.11,7.14,-5.64,7.19,-5.15,7.2,-4.66,7.2,7,0,0];
+  var SLOTS = MARK.length / 4;
   var VS = "attribute vec2 a;varying vec2 p;void main(){p=a;gl_Position=vec4(a,0.,1.);}";
   var FS = [
     "#ifdef GL_FRAGMENT_PRECISION_HIGH", "precision highp float;", "#else", "precision mediump float;", "#endif",
-    "varying vec2 p;uniform vec3 u[2];uniform vec4 nq[21];uniform float t,b,px,k;",
+    "varying vec2 p;uniform vec3 u[2];uniform vec4 nq[" + SLOTS + "];uniform float t,b,px,k;",
     "float sq(float x){return x*x;}",
     "float fres(float c,float n){float s=sqrt(max(1.-(1.-c*c)/(n*n),0.));float a=(c-n*s)/(c+n*s),e=(s-n*c)/(s+n*c);return .5*(a*a+e*e);}",
     "vec3 env(vec3 d,vec3 L){float c=smoothstep(.47,.31,-d.z),f=smoothstep(.15,-.15,d.z);",
     "float v=.003+.006*smoothstep(.4,-.6,d.y)+c*(.12+.6*smoothstep(.05,.9,d.y))*mix(.08,1.,f)+14.*smoothstep(.95,.985,dot(d,L));",
     "return u[0]+u[1]*v;}",
     "float seg(vec2 P,vec2 a,vec2 c,inout float s,inout float fd,inout float fs){c-=a;float l=length(c);float h=clamp(dot(P-a,c)/max(l*l,1e-8),0.,1.);float d=length(P-a-c*h);if(d<fd){fd=d;fs=s+h*l;}s+=l;return d;}",
-    "float mark(vec2 P,out float fu){float fd=9.,fs=0.,s=0.;for(int i=0;i<20;i++){vec4 q=nq[i];vec2 z=nq[i+1].xy;seg(P,q.xy,q.zw,s,fd,fs);seg(P,q.zw,z,s,fd,fs);}fu=fs/s;return fd;}",
+    "float mark(vec2 P,out float fu){float fd=9.,fs=0.,s=0.;for(int i=0;i<" + (SLOTS - 1) + ";i++){vec4 q=nq[i];vec2 z=nq[i+1].xy;seg(P,q.xy,q.zw,s,fd,fs);seg(P,q.zw,z,s,fd,fs);}fu=fs/s;return fd;}",
     "void main(){float r2=dot(p,p),r=sqrt(r2);float aa=1.-smoothstep(1.-px*1.5,1.,r);",
     "if(aa<=0.){gl_FragColor=vec4(0.);return;}",
     "vec3 n=vec3(p,sqrt(max(1.-r2,0.))),I=vec3(0.,0.,-1.);",
