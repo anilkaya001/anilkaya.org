@@ -1995,6 +1995,14 @@ const cronMinutes = (cron) => {
   ok(dteBlank.status === "quiet" && dteBlank.reason === L.SILENCE.empty && dteBlank.expiration === "zero_dte",
     "and so is the 0DTE net flow at 09:30, through the same shaper");
   eq(L.anyAnswered([early]), true, "a quiet feed answered, so the key it feeds is still written with its read time");
+  const priced = (mins) => ({ date: S, data: day(0).map((r, i) => (i < mins ? { ...r, underlying_price: String(200 + i / 100) } : r)) });
+  const fundNoPrem = L.shapeTideFeed(priced(390), { session: S, withPx: true });
+  ok(fundNoPrem.status === "unreadable" && fundNoPrem.reason === L.SILENCE.unshaped && fundNoPrem.n === 78 && fundNoPrem.px.every((v) => v !== null) && fundNoPrem.net.every((v) => v === null),
+    "A FUND TIDE WHOSE MINUTES CARRY A PRICE AND NO PREMIUM IS UNREADABLE (rows-unshaped), NEVER OK: its net is absent at every step, not a tide");
+  const fundOpen = L.shapeTideFeed(priced(10), { session: S, withPx: true });
+  ok(fundOpen.status === "quiet" && fundOpen.reason === L.SILENCE.empty && fundOpen.n < L.NO_PREMIUM_BUCKETS,
+    "while under " + L.NO_PREMIUM_BUCKETS + " buckets of prices with no premium yet is quiet, as at the open: " + fundOpen.status + " " + fundOpen.n);
+  eq(L.anyAnswered([fundNoPrem]), true, "the unreadable fund tide still answered, so the key is written with its read time");
   const garbled = L.shapeTideFeed({ date: S, data: [{ timestamp: "not a time", ncp: 1 }, ...day(0).slice(0, 3)] },
     { session: S });
   eq(garbled.status, "unreadable", "while rows the shaper cannot place (a bad timestamp among them) stay unreadable");

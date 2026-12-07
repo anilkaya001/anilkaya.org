@@ -17,6 +17,7 @@
     stale: "From an older session.",
     absent: "No filing names this stock.",
     calendar: "Outside the session calendar.",
+    rows: "Too many of the feed's rows could not be read, so it is withheld.",
   };
   const STATE = {
     loading: "Loading the positioning read.",

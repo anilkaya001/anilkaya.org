@@ -64,7 +64,7 @@ export function buildPositioning(input) {
     ? { status: "ok", rows }
     : { status: list.length || latest.length ? "quiet" : "unavailable", why: list.length || latest.length ? "window" : sectionWhy(failed, refused, ["inst-list", "inst-latest"]), rows: [] };
   const insiders = insiderFlow(insiderBySector);
-  if (insiders.status === "unavailable") insiders.why = sectionWhy(failed, refused, ["insider-sector"]);
+  if (insiders.status === "unavailable" && insiders.why !== "rows") insiders.why = sectionWhy(failed, refused, ["insider-sector"]);
   const names = Object.keys(universe).sort().map((t) => ({
     t, sec: universe[t], ftd: partOf(psByTicker[t] && psByTicker[t].ftd), svx: partOf(psByTicker[t] && psByTicker[t].svx),
   }));
@@ -74,10 +74,10 @@ export function buildPositioning(input) {
     shorts.why = why;
     if (why !== "unread") shorts.status = "unavailable";
   }
-  const { unread: insiderUnread, bad: insiderBad, ...insidersOut } = insiders;
+  const { unread: insiderUnread, bad: insiderBad, read: insiderRead, badWhy: insiderBadWhy, ...insidersOut } = insiders;
   const payload = {
     v: POSITIONING_VERSION, sessionDate, generatedAt,
-    basis: { calls, refused: { ...refused }, failed: { ...failed }, insiderUnread, insiderBad, tracked: tracked.length, ...(sectorReads ? { sectorReads: { ...sectorReads } } : {}) },
+    basis: { calls, refused: { ...refused }, failed: { ...failed }, insiderUnread, insiderBad, insiderRead, insiderBadWhy, tracked: tracked.length, ...(sectorReads ? { sectorReads: { ...sectorReads } } : {}) },
     rotation: rot,
     filings,
     insiders: insidersOut,
