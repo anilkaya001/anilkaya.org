@@ -159,6 +159,7 @@ export const FLOWS_NAV = [
   { group: "Today", id: "railToday", items: [
     { key: "overview", href: "/flows/", label: "Home", glyph: "home", title: "Today" },
     { key: "watch", href: "/flows/watch/", label: "Watchlist", glyph: "star", count: true },
+    { key: "waterfall", href: "/flows/waterfall/", label: "Waterfall", glyph: "unusual", switched: true },
   ] },
   { group: "Boards", id: "railBoards", items: [
     { key: "long", href: "/flows/long/", label: "Bullish", glyph: "long", count: true },
@@ -467,7 +468,7 @@ ${body}
 </body>
 </html>`;
 
-export function aboutPage({ positioning = false } = {}) {
+export function aboutPage({ positioning = false, waterfall = false } = {}) {
   return doc("Flows — About", "What Flows is: options-flow research for US equities, what it promises about its figures, and what it is not.", `
   <header class="fx-doc-h">
     <span class="fx-mark" aria-hidden="true">&#949;</span>
@@ -489,7 +490,8 @@ export function aboutPage({ positioning = false } = {}) {
   <section aria-labelledby="aWhat">
     <h2 id="aWhat">What it does</h2>
     <ul>
-      <li><strong>Home.</strong> The session on one screen: the tide, the leaders on each side, what the feed flagged, what changed and who reports next.</li>
+      <li><strong>Home.</strong> The session on one screen: the tide, the leaders on each side, what the feed flagged, what changed and who reports next.</li>${waterfall ? `
+      <li><strong>Waterfall.</strong> Option prints scored the moment they print, by a stated rule: bought on the ask side, out of the money, inside sixty days, larger than the open interest, on a single stock with no earnings report before it expires. A flag is a shape in the prints, not a claim about who traded or why.</li>` : ""}
       <li><strong>Boards.</strong> The names whose option flow leans bullish or bearish for the session, and the names that nearly qualified (the Watchlist).</li>
       <li><strong>Market.</strong> The session tide, breadth, sectors, index ETFs, expiries and volatility, with the market-wide feeds.</li>
       <li><strong>Moves.</strong> Every name's move today against its own typical day and against the day its options implied, with how often a move that size has happened in the last year, and each sector&#39;s median move beside the list of names.</li>
@@ -1389,6 +1391,64 @@ export function rotationPage({ username = "" } = {}) {
   });
 }
 
+export function waterfallPage({ username = "" } = {}) {
+  return flowsDocument({
+    title: "Waterfall",
+    description: "Option prints with the shape of informed buying, scored by a stated rule the moment they print.",
+    active: "waterfall",
+    username,
+    chrome: false,
+    styles: ["/assets/css/flows-waterfall.css"],
+    scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-waterfall.js"],
+    body: `
+  <p class="visually-hidden" id="wfStatus" role="status">Connecting to the prints…</p>
+  <div class="wf" id="wf">
+    <div class="wf-title" data-fx-hero>
+      <h1 id="fxTitle">Waterfall</h1>
+      <div class="wf-stamp" id="wfStamp"><span class="wf-dot" data-state="pending" aria-hidden="true"></span><span id="wfStampT">Connecting</span></div>
+      <div class="wf-chips"><span class="wf-chip" title="A print that fits the rule has the shape of informed buying. It says nothing about who traded or why.">A shape, not proof</span></div>
+      <button type="button" class="wf-btn" id="wfFreeze" aria-pressed="false">Freeze</button>
+      <button type="button" class="wf-ibtn" id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog">${glyph("info")}</button>
+    </div>
+    <dl class="wf-strip" id="wfStrip">
+      <div class="wf-k"><dt>Prints read</dt><dd id="wfRead">—</dd></div>
+      <div class="wf-k"><dt>Passed every gate</dt><dd id="wfPass">—</dd></div>
+      <div class="wf-k"><dt>Flagged</dt><dd id="wfFlag">—</dd></div>
+      <div class="wf-k"><dt>Strong</dt><dd id="wfStrong">—</dd></div>
+      <div class="wf-k"><dt>Clusters</dt><dd id="wfClu">—</dd></div>
+      <div class="wf-k"><dt>Behind the print</dt><dd id="wfLag">—</dd></div>
+    </dl>
+    <div class="wf-seg3" id="wfSeg3"></div>
+    <div class="wf-stage" id="wfStage" data-view="prints">
+      <section class="ui-card ui-mod wf-main" id="wfMain" aria-labelledby="wfMainT">
+        <header class="ui-mod-h wf-ph">
+          <h2 class="ui-mod-t" id="wfMainT">Flagged prints</h2>
+          <div class="wf-ctl" id="wfLevel"></div>
+          <div class="wf-ctl" id="wfRight"></div>
+          <label class="wf-find"><span class="visually-hidden">Show one ticker</span><input id="wfFind" type="search" placeholder="Ticker" autocomplete="off" spellcheck="false" maxlength="10" inputmode="text"></label>
+        </header>
+        <div class="wf-held" id="wfHeld" hidden><button type="button" class="wf-held-b" id="wfResume"></button></div>
+        <div class="wf-cols" aria-hidden="true"><span>Time</span><span>Contract</span><span class="n">Premium</span><span class="n">Size</span><span class="n">Vol ÷ OI</span><span>Score</span></div>
+        <ol class="wf-list" id="wfList" aria-labelledby="wfMainT"></ol>
+        <div class="wf-empty" id="wfEmpty" hidden></div>
+        <div class="wf-foot" id="wfFoot"></div>
+      </section>
+      <section class="ui-card ui-mod wf-aside" id="wfAside" aria-labelledby="wfAsideT">
+        <header class="ui-mod-h wf-ph"><h2 class="ui-mod-t visually-hidden" id="wfAsideT">The session</h2><div class="wf-ctl" id="wfTabs"></div></header>
+        <div class="wf-clu" id="wfClusters"></div>
+        <div class="wf-fun" id="wfFunnel" hidden></div>
+      </section>
+      <section class="ui-card ui-mod wf-card" id="wfCard" aria-labelledby="wfCardT">
+        <header class="ui-mod-h wf-ph"><h2 class="ui-mod-t" id="wfCardT">The print</h2></header>
+        <div class="wf-detail" id="wfDetail" aria-live="polite"></div>
+      </section>
+    </div>
+  </div>
+  <dialog class="wf-dlg" id="wfInfoDlg" aria-labelledby="wfInfoT"><div class="dg"><h2 id="wfInfoT">How a print is scored</h2><div class="body" id="wfInfoB"></div><div class="x"><button type="button" class="link" id="wfInfoX">Close</button></div></div></dialog>
+`,
+  });
+}
+
 export function flowlabPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Flow Lab",
@@ -1873,7 +1933,7 @@ const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css
 
 export const DESIGN_PAGES = Object.freeze([
   "flows2", "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
-  "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "desk", "login", "doc",
+  "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "desk", "waterfall", "login", "doc",
 ]);
 
 export function designPageOf(html) {
@@ -1959,10 +2019,19 @@ export function positioningNav(html, on, slug) {
   return html.replace(POSITIONING_NAV_ANCHOR, () => "\n      " + POSITIONING_NAV_ITEM + POSITIONING_NAV_ANCHOR);
 }
 
+const FALL_NAV_ANCHOR = '\n    </div>\n    <p class="rail-group" id="railBoards">';
+const FALL_NAV_ITEM = `<a href="/flows/waterfall/" data-fall-nav>${glyph("unusual")}<span class="rail-label">Waterfall</span></a>`;
+
+export function fallNav(html, on, slug) {
+  if (typeof html !== "string" || on !== true || slug === "waterfall") return html;
+  if (html.includes("data-fall-nav") || !html.includes(FALL_NAV_ANCHOR)) return html;
+  return html.replace(FALL_NAV_ANCHOR, () => "\n      " + FALL_NAV_ITEM + FALL_NAV_ANCHOR);
+}
+
 export const FLOWS_PAGES = {
   atlasPage,
   loginPage, aboutPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
   politicalPage, positioningPage,
-  tickerPage, unusualPage, movesPage, rotationPage, flows2Page, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, ASSET_VERSION,
+  tickerPage, unusualPage, movesPage, rotationPage, flows2Page, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
 };
 

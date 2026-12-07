@@ -1,5 +1,5 @@
 import { HttpError, fixtureRefused, redirect, tickerParam } from "../http.js";
-import { FLOWS_PAGES, assetShell, designShell, ownerNav, macroNav, oracleShell, positioningNav, railShell, sideShell, snowShell } from "../../shared/flows-pages.js";
+import { FLOWS_PAGES, assetShell, designShell, fallNav, ownerNav, macroNav, oracleShell, positioningNav, railShell, sideShell, snowShell } from "../../shared/flows-pages.js";
 import { memberShell } from "../../shared/flows-member-shell.js";
 import { modeOf } from "../../shared/flows-member-state.js";
 import { EXPORT_PAGES, pageHold } from "../../shared/flows-export-build.js";
@@ -11,6 +11,7 @@ import { flowlabShell } from "../../shared/flows-flowlab-shell.js";
 import { floorFundsMode } from "../../shared/flows-floor-funds.js";
 import { TICKER_RE } from "../../shared/flows-live.js";
 import { barsMode } from "../../shared/flows-bars.js";
+import { fallMode, fallOpen } from "../../shared/flows-fall.js";
 
 const floorFundsOn = (env, owner) => {
   const mode = floorFundsMode(env);
@@ -56,6 +57,7 @@ const atlasAccess = (env, owner, macroOn) => ({
   hasLedger: pageGateOpen(gateWord(env, "FLOWS_LEDGER"), owner),
   hasPositioning: pageGateOpen(gateWord(env, "FLOWS_POSITIONING"), owner),
   hasResearch: researchOn(env, owner),
+  hasWaterfall: fallOpen(env, owner),
 });
 
 export const memberOptions = (env, owner, slug) => {
@@ -83,6 +85,7 @@ const PAGES = Object.freeze([
   { slug: "ticker", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.tickerPage({ username, scenes, privateLens: gates.macroOn(env, owner), research: researchOn(env, owner), design: designOn(env, owner), bars: barsMode(env, owner) === "on" }) },
   { slug: "moves", gate: "FLOWS_MOVES", render: (username) => FLOWS_PAGES.movesPage({ username }) },
   { slug: "rotation", gate: "FLOWS_ROTATION", render: (username) => FLOWS_PAGES.rotationPage({ username }) },
+  { slug: "waterfall", gate: "FLOWS_FALL", render: (username) => FLOWS_PAGES.waterfallPage({ username }) },
   { slug: "2", gate: "FLOWS_2", render: (username) => FLOWS_PAGES.flows2Page({ username }) },
   { slug: "flowlab", flowlab: true, render: (username) => FLOWS_PAGES.flowlabPage({ username }) },
   { slug: "ledger", gate: "FLOWS_LEDGER", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.ledgerPage({ username, live: ledgerLiveOn(env, owner) }) },
@@ -95,7 +98,7 @@ const PAGES = Object.freeze([
 ]);
 
 const PUBLIC_PAGES = Object.freeze([
-  { slug: "about", render: (env) => FLOWS_PAGES.aboutPage({ positioning: positioningWord(env) === "on" }) },
+  { slug: "about", render: (env) => FLOWS_PAGES.aboutPage({ positioning: positioningWord(env) === "on", waterfall: fallMode(env) === "on" }) },
 ]);
 
 export const FLOWS_PAGE_SLUGS = Object.freeze(PAGES.map((page) => page.slug));
@@ -164,7 +167,7 @@ export function flowsPageRows(deps) {
         if (page.flowlab && !labOn) throw HttpError.of("not_found");
         const shown = memberShell(oracleShell(flowlabShell(page.render(session.username, summary, owner, scenesOn(env, session.username), env, voldeskOn(env, session.username), { macroOn, macroLiveOn }), slug, labOn), oracleMode(env, owner), slug), memberOptions(env, owner, slug));
         const shelled = macroOn(env, owner) ? macroNav(shown) : shown;
-        const railed = assetShell(positioningNav(shelled, positioningMode(env, owner), slug), assetsOn(env));
+        const railed = assetShell(fallNav(positioningNav(shelled, positioningMode(env, owner), slug), fallOpen(env, owner), slug), assetsOn(env));
         const cookie = request.headers.get("Cookie");
         return html(railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie));
       },

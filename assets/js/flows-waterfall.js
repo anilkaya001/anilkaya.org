@@ -1,0 +1,587 @@
+(() => {
+  "use strict";
+  const DASH = "—";
+  const FLAG_AT = 55;
+  const STRONG_AT = 70;
+  const TRT_MS = 108e5;
+  const COMPONENTS = Object.freeze([
+    { key: "open", label: "Opening size", w: 0.3 },
+    { key: "lever", label: "Leverage", w: 0.25 },
+    { key: "urge", label: "Urgency", w: 0.15 },
+    { key: "reach", label: "Reach", w: 0.2 },
+    { key: "crowd", label: "Crowding", w: 0.1 },
+  ]);
+  const FUNNEL = Object.freeze([
+    ["unshaped", "Not a print the rule can read"],
+    ["other-day", "From another session"],
+    ["leg", "Spread leg, cross, canceled or excluded"],
+    ["adjusted", "Adjusted contract"],
+    ["extended", "Outside the regular session"],
+    ["fund", "Fund or index"],
+    ["small", "Premium under $25,000"],
+    ["not-bought", "Not bought on the ask side"],
+    ["not-otm", "Not out of the money"],
+    ["tenor", "Not 1 to 60 days to expiry"],
+    ["seasoned", "Volume not above open interest"],
+    ["report", "Earnings report before expiry"],
+    ["duplicate", "Seen before"],
+    ["pass", "Passed every gate"],
+  ]);
+  const LAG_KEEP = 64;
+  const NEW_MS = 6000;
+
+  const two = (n) => (n < 10 ? "0" : "") + n;
+  const finite = (v) => typeof v === "number" && Number.isFinite(v);
+  const clock = (ms) => {
+    if (!finite(ms) || ms <= 0) return DASH;
+    const d = new Date(ms + TRT_MS);
+    return two(d.getUTCHours()) + ":" + two(d.getUTCMinutes()) + ":" + two(d.getUTCSeconds());
+  };
+  const levelOf = (s) => (!finite(s) ? null : s >= STRONG_AT ? "strong" : s >= FLAG_AT ? "flag" : "watch");
+  const partsOf = (row) => {
+    const c = row && Array.isArray(row.c) ? row.c : [];
+    let wsum = 0;
+    COMPONENTS.forEach((k, i) => { if (finite(c[i])) wsum += k.w; });
+    return COMPONENTS.map((k, i) => {
+      const v = finite(c[i]) ? c[i] : null;
+      return { key: k.key, label: k.label, w: k.w, value: v, weight: v === null || !(wsum > 0) ? null : k.w / wsum, points: v === null || !(wsum > 0) ? null : (k.w * v) / wsum };
+    });
+  };
+  const keep = (row, f) => {
+    if (!row || !finite(row.s)) return false;
+    if (row.s < (f.level === "strong" ? STRONG_AT : FLAG_AT)) return false;
+    if (f.right && row.r !== f.right) return false;
+    if (f.t && row.t !== f.t) return false;
+    return true;
+  };
+  const funnelOf = (meta) => {
+    const fun = meta && meta.funnel && typeof meta.funnel === "object" ? meta.funnel : null;
+    if (!fun) return null;
+    let read = 0;
+    const rows = FUNNEL.map(([k, label]) => {
+      const n = Number.isSafeInteger(fun[k]) && fun[k] >= 0 ? fun[k] : 0;
+      read += n;
+      return { k, label, n };
+    });
+    return { read, rows: rows.map((r) => ({ ...r, share: read > 0 ? r.n / read : null })) };
+  };
+  const levelsOf = (meta) => {
+    const lv = meta && meta.levels && typeof meta.levels === "object" ? meta.levels : null;
+    const one = (k) => (lv && lv[k] && Number.isSafeInteger(lv[k].n) && Number.isSafeInteger(lv[k].pc) ? { n: lv[k].n, pc: lv[k].pc } : null);
+    return { watch: one("watch"), flag: one("flag"), strong: one("strong") };
+  };
+  const median = (xs) => {
+    const v = xs.filter(finite).slice().sort((a, b) => a - b);
+    if (!v.length) return null;
+    const m = v.length >> 1;
+    return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+  };
+  const ratioText = (num, den) => {
+    if (!finite(num) || !finite(den) || den <= 0) return DASH;
+    const r = num / den;
+    return (r >= 100 ? Math.round(r).toLocaleString("en-US") : r >= 10 ? r.toFixed(0) : r.toFixed(1)) + "×";
+  };
+  const lagText = (ms) => {
+    if (!finite(ms)) return DASH;
+    if (ms < 100) return "under 0.1 s";
+    if (ms < 60000) return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + " s";
+    return Math.round(ms / 60000) + " min";
+  };
+  const daysText = (d) => (Number.isSafeInteger(d) && d >= 0 ? d + (d === 1 ? " day" : " days") : DASH);
+
+  if (typeof document === "undefined") {
+    globalThis.__WaterfallTest = { FLAG_AT, STRONG_AT, COMPONENTS, FUNNEL, clock, levelOf, partsOf, keep, funnelOf, levelsOf, median, ratioText, lagText, daysText };
+    return;
+  }
+
+  const UI = window.FlowsUI;
+  const F = UI.F;
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  };
+  const moneyOf = (cents) => (finite(cents) ? F.money(cents / 100) : DASH);
+  const rightWord = (r) => (r === "c" ? "Call" : r === "p" ? "Put" : DASH);
+
+  const S = {
+    data: null, filter: { level: "flag", right: "", t: "" }, view: "prints", aside: "clusters",
+    sel: null, frozen: false, hover: false, held: null, arrived: 0, born: new Map(), lag: [], painted: false, segs: {},
+  };
+  const status = $("wfStatus"), list = $("wfList"), empty = $("wfEmpty"), foot = $("wfFoot");
+  const stage = $("wfStage"), detail = $("wfDetail"), clu = $("wfClusters"), fun = $("wfFunnel");
+  const heldBox = $("wfHeld"), resume = $("wfResume"), freeze = $("wfFreeze"), find = $("wfFind");
+  const nodes = new Map();
+
+  const say = (text) => { if (status.textContent !== text) status.textContent = text; };
+
+  function stamp(d) {
+    const dot = document.querySelector("#wfStamp .wf-dot");
+    const t = $("wfStampT");
+    const fr = d && d.fresh;
+    const state = !d ? (railOff() ? "held" : "pending") : fr && fr.state === "live" ? "live" : fr && fr.state === "closed" ? "closed" : fr && fr.state === "pending" ? "pending" : "held";
+    dot.dataset.state = state;
+    const session = d && d.meta && d.meta.session ? d.meta.session : null;
+    const text = state === "live" ? "Live · " + clock(d.at) + " TRT"
+      : state === "closed" ? (session ? "Market closed · session of " + F.day(session) : "Market closed")
+      : state === "pending" ? "Connecting"
+      : !d ? "The live rail is not open to this account"
+      : "Not live · the prints channel is not connected" + (d && finite(d.at) ? " · last frame " + clock(d.at) + " TRT" : "");
+    if (t.textContent !== text) t.textContent = text;
+  }
+
+  function strip(d) {
+    const meta = d ? d.meta : null;
+    const f = funnelOf(meta), lv = levelsOf(meta);
+    const set = (id, v, title) => { const e = $(id); if (e.textContent !== v) e.textContent = v; e.title = title || ""; };
+    set("wfRead", f ? F.int(f.read) : DASH, f ? "Every print the rule read this session" : "Not read yet");
+    set("wfPass", f ? F.int(f.rows[f.rows.length - 1].n) : DASH, "Prints that passed every gate, at any score");
+    const flag = lv.flag && lv.strong ? { n: lv.flag.n + lv.strong.n, pc: lv.flag.pc + lv.strong.pc } : null;
+    set("wfFlag", flag ? F.int(flag.n) + " · " + moneyOf(flag.pc) : DASH, "Scored " + FLAG_AT + " or more, with their premium");
+    set("wfStrong", lv.strong ? F.int(lv.strong.n) + " · " + moneyOf(lv.strong.pc) : DASH, "Scored " + STRONG_AT + " or more, with their premium");
+    const cl = meta && Array.isArray(meta.clusters) ? meta.clusters.filter((c) => c && c.n >= 2).length : null;
+    set("wfClu", cl === null ? DASH : F.int(cl), "Names with two or more passing prints on one right and expiry, among the strongest shown");
+    const m = median(S.lag);
+    set("wfLag", m === null ? DASH : lagText(m), m === null ? "No print measured yet" : "Median over the last " + S.lag.length + " prints: the hub's send time less the print's own time");
+  }
+
+  function bar(row) {
+    const b = el("span", "wf-bar");
+    b.setAttribute("aria-hidden", "true");
+    for (const p of partsOf(row)) {
+      const i = el("i", "wf-seg is-" + p.key);
+      i.style.width = (p.points === null ? 0 : Math.max(0, Math.min(100, p.points))) + "%";
+      b.append(i);
+    }
+    return b;
+  }
+
+  function chip(row) {
+    const lv = levelOf(row.s);
+    const c = el("span", "wf-lv is-" + (lv || "none"), lv === "strong" ? "Strong" : lv === "flag" ? "Flag" : DASH);
+    c.title = lv === "strong" ? "Scored " + STRONG_AT + " or more by the rule" : lv === "flag" ? "Scored " + FLAG_AT + " to " + (STRONG_AT - 1) + " by the rule" : "";
+    return c;
+  }
+
+  function labelOf(row) {
+    const bits = [clock(row.ts) + " TRT", row.t, rightWord(row.r).toLowerCase() + " " + F.strike(row.k), F.day(row.e), daysText(row.d) + " to expiry",
+      moneyOf(row.pc) + " premium", F.int(row.sz) + " contracts", "score " + (finite(row.s) ? row.s : DASH)];
+    if (levelOf(row.s) === "strong") bits.push("strong");
+    if (row.sw) bits.push("a sweep");
+    return bits.join(", ");
+  }
+
+  function rowEl(row) {
+    const li = el("li", "wf-r");
+    li.dataset.id = row.id;
+    const b = el("button", "wf-rb");
+    b.type = "button";
+    b.dataset.id = row.id;
+    b.setAttribute("aria-label", labelOf(row));
+    b.tabIndex = -1;
+    const ct = el("span", "wf-ct");
+    if (UI.asset && typeof UI.asset.mark === "function") ct.append(UI.asset.mark(row.t, { size: 22 }));
+    ct.append(el("b", "wf-t", row.t));
+    const side = el("span", "wf-side " + (row.r === "c" ? "is-up" : "is-down"));
+    side.append(el("span", "wf-tri", row.r === "c" ? "▲" : "▼"), document.createTextNode(rightWord(row.r)));
+    side.title = row.r === "c" ? "A bought call: bullish by convention" : "A bought put: bearish by convention";
+    ct.append(side, el("span", "wf-k", F.strike(row.k)), el("span", "wf-e", F.day(row.e) + " · " + (Number.isSafeInteger(row.d) ? row.d + "d" : DASH)));
+    if (row.sw) { const sw = el("span", "wf-sw", "Sweep"); sw.title = "Filled across exchanges in one order"; ct.append(sw); }
+    const sc = el("span", "wf-sc");
+    sc.append(bar(row), el("b", "wf-sv", finite(row.s) ? String(row.s) : DASH), chip(row));
+    b.append(el("span", "wf-tm", clock(row.ts)), ct, el("span", "wf-pm n", moneyOf(row.pc)),
+      el("span", "wf-sz n", F.int(row.sz) + " × $" + F.px(row.px)), el("span", "wf-vo n", ratioText(row.vol, row.oi)), sc);
+    li.append(b);
+    return li;
+  }
+
+  function rowHeight() {
+    const probe = list.querySelector(".wf-r");
+    const h = probe ? probe.getBoundingClientRect().height : 0;
+    return h > 8 ? h : parseFloat(getComputedStyle(list).getPropertyValue("--wf-row")) || 44;
+  }
+
+  function visibleRows() {
+    const d = S.frozen || S.hover ? S.held : S.data;
+    const rows = d && Array.isArray(d.rows) ? d.rows : [];
+    return rows.filter((r) => keep(r, S.filter));
+  }
+
+  function paintList() {
+    const all = visibleRows();
+    const room = Math.max(1, Math.floor(list.clientHeight / rowHeight()));
+    const shown = all.slice(0, room);
+    const want = new Set(shown.map((r) => r.id));
+    for (const [id, node] of nodes) if (!want.has(id)) { node.remove(); nodes.delete(id); }
+    let before = list.firstChild;
+    const now = Date.now();
+    for (const r of shown) {
+      let node = nodes.get(r.id);
+      if (!node) {
+        node = rowEl(r);
+        nodes.set(r.id, node);
+        if (S.painted && !S.born.has(r.id)) S.born.set(r.id, now);
+      }
+      const born = S.born.get(r.id);
+      node.classList.toggle("is-new", born !== undefined && now - born < NEW_MS);
+      node.classList.toggle("is-sel", S.sel === r.id);
+      if (node !== before) list.insertBefore(node, before);
+      before = node.nextSibling;
+    }
+    roving();
+    const d = S.data;
+    const total = all.length;
+    const msg = emptyText(d, total);
+    empty.hidden = !msg;
+    if (msg && empty.textContent !== msg) empty.textContent = msg;
+    const more = Math.max(0, total - shown.length);
+    foot.replaceChildren();
+    if (total) {
+      foot.append(el("span", "", "Showing " + F.int(shown.length) + " of " + F.int(total) + " · newest first"));
+      if (more) {
+        const all = el("button", "wf-more", "Show all " + F.int(total));
+        all.type = "button";
+        all.addEventListener("click", openAll);
+        foot.append(all);
+      }
+    }
+    S.painted = S.painted || !!(d && d.rows);
+  }
+
+  function emptyText(d, total) {
+    if (total) return "";
+    if (!UI.rt) return "The live rail is not on this page.";
+    if (!d && railOff()) return "The live rail is not open to this account.";
+    if (!d) return "Connecting to the prints.";
+    const f = funnelOf(d.meta);
+    const fr = d.fresh || {};
+    if (S.filter.t || S.filter.right || S.filter.level === "strong") return "No flagged print matches these filters yet.";
+    if (fr.state === "closed" && !(d.rows && d.rows.length)) return "The market is closed. No flags are stored for this session.";
+    if (f && f.read) return "No print has passed every gate and scored " + FLAG_AT + " yet. " + F.int(f.read) + " prints read, " + F.int(f.rows[f.rows.length - 1].n) + " passed the gates.";
+    return "No print read yet this session.";
+  }
+
+  function roving() {
+    const btns = [...list.querySelectorAll(".wf-rb")];
+    if (!btns.length) return;
+    const on = btns.find((b) => b.dataset.id === S.sel) || btns.find((b) => b === document.activeElement) || btns[0];
+    for (const b of btns) b.tabIndex = b === on ? 0 : -1;
+  }
+
+  function rowById(id) {
+    const pools = [S.held, S.data];
+    for (const d of pools) if (d && Array.isArray(d.rows)) { const r = d.rows.find((x) => x.id === id); if (r) return r; }
+    return null;
+  }
+
+  function clusterOf(row) {
+    const meta = S.data && S.data.meta;
+    const list = meta && Array.isArray(meta.clusters) ? meta.clusters : [];
+    return row ? list.find((c) => c.ck === row.ck) || null : null;
+  }
+
+  function factLine(label, value) {
+    const p = el("p", "wf-fact");
+    p.append(el("span", "wf-fl", label), el("span", "wf-fv", value));
+    return p;
+  }
+
+  function compRow(p, row) {
+    const r = el("div", "wf-comp");
+    const why = {
+      open: finite(row.sz) && finite(row.oi) ? F.int(row.sz) + " contracts against " + F.int(row.oi) + " open: " + ratioText(row.sz, Math.max(row.oi, 1)) + ", full at 8×" : "Size against open interest",
+      lever: finite(row.om) ? "Ω " + row.om + ": |Δ| × spot ÷ price, from 5 to 100 on a log scale" : "No delta or spot with the print, so left out",
+      urge: (row.tr === "A" ? "Paid the ask or more (0.6)" : "Paid above the midpoint (0.3)") + (row.sw ? ", a sweep (+0.4)" : ""),
+      reach: p.value === null ? "No market value in the nightly universe, so left out" : "Premium against market value, from 10⁻⁸ to 10⁻⁴ on a log scale",
+      crowd: finite(row.vol) && finite(row.oi) ? "Volume " + F.int(row.vol) + " against open interest " + F.int(row.oi) + ": " + ratioText(row.vol, Math.max(row.oi, 1)) + ", full at 16×" : "Volume against open interest",
+    }[p.key];
+    const meter = el("span", "wf-cm");
+    meter.setAttribute("aria-hidden", "true");
+    const fill = el("i", "wf-seg is-" + p.key);
+    fill.style.width = (p.value === null ? 0 : p.value) + "%";
+    meter.append(fill);
+    const head = el("span", "wf-ch");
+    head.append(el("b", "", p.label), el("span", "wf-cw", p.weight === null ? "left out" : "weight " + Math.round(p.weight * 100) + "%"));
+    r.append(head, meter, el("span", "wf-cv", p.value === null ? DASH : String(p.value)), el("span", "wf-cy", why));
+    return r;
+  }
+
+  function paintDetail() {
+    const row = S.sel ? rowById(S.sel) : null;
+    detail.replaceChildren();
+    if (!row) {
+      detail.append(el("p", "wf-hint", "Choose a print to see how the rule scored it."));
+      return;
+    }
+    const top = el("div", "wf-dh");
+    if (UI.asset && typeof UI.asset.mark === "function") top.append(UI.asset.mark(row.t, { size: 32 }));
+    const name = el("div", "wf-dn");
+    name.append(el("b", "", row.t + " " + rightWord(row.r) + " " + F.strike(row.k)), el("span", "", F.day(row.e) + " · " + daysText(row.d) + " to expiry"));
+    const sc = el("div", "wf-ds");
+    sc.append(el("b", "", finite(row.s) ? String(row.s) : DASH), chip(row));
+    top.append(name, sc);
+    detail.append(top);
+    const facts = el("div", "wf-facts");
+    facts.append(
+      factLine("Printed", clock(row.ts) + " TRT"),
+      factLine("Size", F.int(row.sz) + " at $" + F.px(row.px)),
+      factLine("Premium", moneyOf(row.pc)),
+      factLine("Spot", finite(row.sp) ? "$" + F.px(row.sp) : DASH),
+      factLine("Implied vol", finite(row.iv) ? F.pct(row.iv, 1) : DASH),
+      factLine("Delta", finite(row.dl) ? row.dl.toFixed(2) : DASH),
+      factLine("Open interest", finite(row.oi) ? F.int(row.oi) : DASH),
+      factLine("Volume", finite(row.vol) ? F.int(row.vol) : DASH),
+    );
+    detail.append(facts);
+    const comps = el("div", "wf-comps");
+    comps.append(el("p", "wf-sub", "How the score is built"));
+    for (const p of partsOf(row)) comps.append(compRow(p, row));
+    detail.append(comps);
+    const c = clusterOf(row);
+    const notes = el("div", "wf-notes");
+    if (c) {
+      notes.append(el("p", "", "This name, right and expiry: " + F.int(c.n) + (c.n === 1 ? " print" : " prints") + ", " + moneyOf(c.pc) + ", " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + ", cluster score " + c.s + ", " + clock(c.first) + " to " + clock(c.last) + " TRT."));
+      notes.append(el("p", "", headlineText(c)));
+    }
+    notes.append(el("p", "", row.rk ? "No earnings report dated before this expiry in the nightly universe." : "The nightly universe holds no report date for this name, so a report before expiry cannot be ruled out."));
+    detail.append(notes);
+    const go = el("a", "wf-go", "Open " + row.t);
+    go.href = "/flows/ticker/?t=" + encodeURIComponent(row.t);
+    detail.append(go);
+  }
+
+  function headlineText(c) {
+    const before = Number.isSafeInteger(c.nb) ? c.nb : null;
+    const after = c.na && finite(c.na.ts) ? c.na : null;
+    const b = before === null ? "Headlines before the first print were not read." : before === 0 ? "No headline in the two hours before the first print." : before + (before === 1 ? " headline" : " headlines") + " in the two hours before the first print.";
+    const a = after ? " First headline after it: " + after.min + " min later, " + JSON.stringify(String(after.h || "")) + "." : " No headline after it yet.";
+    return b + a;
+  }
+
+  function paintClusters() {
+    const meta = S.data && S.data.meta;
+    const rows = meta && Array.isArray(meta.clusters) ? meta.clusters.filter((c) => c && finite(c.s)) : null;
+    clu.replaceChildren();
+    if (!rows) { clu.append(el("p", "wf-hint", S.data ? "No cluster read yet." : "Connecting to the prints.")); return; }
+    if (!rows.length) { clu.append(el("p", "wf-hint", "No print has passed every gate yet this session.")); return; }
+    const head = el("div", "wf-cr is-h");
+    head.setAttribute("aria-hidden", "true");
+    head.append(el("span", "", "Name"), el("span", "n", "Prints"), el("span", "n", "Premium"), el("span", "", "Score"));
+    clu.append(head);
+    const room = Math.max(1, Math.floor((clu.clientHeight - 28) / 40));
+    for (const c of rows.slice(0, room)) {
+      const b = el("button", "wf-cr");
+      b.type = "button";
+      const nm = el("span", "wf-cn");
+      nm.append(el("b", "", c.t), el("span", "wf-side " + (c.r === "c" ? "is-up" : "is-down"), (c.r === "c" ? "▲ Call " : "▼ Put ") + F.day(c.e)));
+      const sc = el("span", "wf-sc");
+      sc.append(el("b", "wf-sv", String(c.s)), chip({ s: c.s }));
+      b.append(nm, el("span", "n", F.int(c.n)), el("span", "n", moneyOf(c.pc)), sc);
+      b.setAttribute("aria-label", c.t + " " + rightWord(c.r).toLowerCase() + " " + F.day(c.e) + ", " + c.n + " prints, " + moneyOf(c.pc) + ", cluster score " + c.s + ". " + headlineText(c));
+      b.title = headlineText(c);
+      b.addEventListener("click", () => { find.value = c.t; S.filter.t = c.t; S.filter.right = c.r; pickRight(c.r); paint(); });
+      clu.append(b);
+    }
+  }
+
+  function paintFunnel() {
+    const f = funnelOf(S.data && S.data.meta);
+    fun.replaceChildren();
+    if (!f) { fun.append(el("p", "wf-hint", S.data ? "No print read yet." : "Connecting to the prints.")); return; }
+    const top = Math.max(1, ...f.rows.map((r) => r.n));
+    for (const r of f.rows) {
+      const row = el("div", "wf-fr" + (r.k === "pass" ? " is-pass" : ""));
+      const meter = el("span", "wf-fm");
+      meter.setAttribute("aria-hidden", "true");
+      const i = el("i");
+      i.style.width = (r.n > 0 ? Math.max(1.5, (100 * r.n) / top) : 0) + "%";
+      meter.append(i);
+      row.append(el("span", "wf-fl", r.label), meter, el("span", "n", F.int(r.n)), el("span", "n wf-fs", r.share === null ? DASH : F.pct(r.share, r.share < 0.001 && r.n > 0 ? 2 : 1)));
+      fun.append(row);
+    }
+    const lv = levelsOf(S.data.meta);
+    const sum = el("p", "wf-fsum");
+    sum.textContent = "Of " + F.int(f.read) + " prints read: " + (lv.watch ? F.int(lv.watch.n) : DASH) + " under " + FLAG_AT + ", " + (lv.flag ? F.int(lv.flag.n) : DASH) + " flagged, " + (lv.strong ? F.int(lv.strong.n) : DASH) + " strong. Every print is counted once.";
+    fun.append(sum);
+  }
+
+  function paintHeld() {
+    const holding = S.frozen || S.hover;
+    heldBox.hidden = !holding || !S.arrived;
+    if (!heldBox.hidden) resume.textContent = F.int(S.arrived) + (S.arrived === 1 ? " new print" : " new prints") + " · " + (S.frozen ? "Resume" : "Move away to show");
+    freeze.setAttribute("aria-pressed", String(S.frozen));
+    freeze.textContent = S.frozen ? "Resume" : "Freeze";
+  }
+
+  function paint() {
+    stamp(S.data);
+    strip(S.data);
+    paintList();
+    paintHeld();
+    if (S.aside === "clusters") paintClusters(); else paintFunnel();
+    paintDetail();
+    const d = S.data;
+    say(!d ? "Connecting to the prints." : (d.fresh && d.fresh.state === "live" ? "Live. " : "") + F.int(visibleRows().length) + " flagged prints shown.");
+  }
+
+  function hold(on) {
+    if (on && !S.held) { S.held = S.data; S.arrived = 0; }
+    if (!on) { S.held = null; S.arrived = 0; }
+  }
+
+  function setFrozen(on) {
+    S.frozen = on;
+    hold(on || S.hover);
+    paint();
+  }
+
+  function take(change) {
+    const next = UI.rt.waterfall();
+    if (next && change && !change.snap && Array.isArray(change.rows) && finite(change.at)) {
+      for (const r of change.rows) if (r && finite(r.ts)) S.lag.push(change.at - r.ts);
+      if (S.lag.length > LAG_KEEP) S.lag.splice(0, S.lag.length - LAG_KEEP);
+    }
+    if ((S.frozen || S.hover) && S.held && next && change && Array.isArray(change.rows)) S.arrived += change.rows.filter((r) => keep(r, S.filter)).length;
+    S.data = next;
+    if (!S.sel && next && next.rows && next.rows.length) {
+      const first = next.rows.find((r) => keep(r, S.filter));
+      if (first && window.matchMedia("(min-width: 900px)").matches) S.sel = first.id;
+    }
+    paint();
+  }
+
+  function pickRight(r) {
+    const s = S.segs.right;
+    if (s && typeof s.pick === "function") s.pick(r === "c" ? 1 : r === "p" ? 2 : 0);
+  }
+
+  function show(view) {
+    S.view = view;
+    stage.dataset.view = view;
+    const s = S.segs.panels;
+    if (s && typeof s.pick === "function") s.pick(["prints", "session", "detail"].indexOf(view));
+  }
+
+  const railOff = () => !!(UI.rt && typeof UI.rt.transport === "function" && UI.rt.transport() === "off");
+
+  function openAll() {
+    const dlg = el("dialog", "wf-dlg wf-all");
+    dlg.setAttribute("aria-labelledby", "wfAllT");
+    const box = el("div", "dg");
+    box.append(el("h2", "", "Flagged prints today"));
+    box.firstChild.id = "wfAllT";
+    const ol = el("ol", "wf-list is-all");
+    for (const r of visibleRows()) ol.append(rowEl(r));
+    for (const b of ol.querySelectorAll(".wf-rb")) b.tabIndex = 0;
+    ol.addEventListener("click", (e) => {
+      const b = e.target.closest(".wf-rb");
+      if (!b) return;
+      S.sel = b.dataset.id;
+      dlg.close();
+      paint();
+    });
+    const x = el("div", "x");
+    const close = el("button", "link", "Close");
+    close.type = "button";
+    close.addEventListener("click", () => dlg.close());
+    x.append(close);
+    box.append(ol, x);
+    dlg.append(box);
+    dlg.addEventListener("close", () => dlg.remove());
+    document.querySelector(".flows-main").append(dlg);
+    dlg.showModal();
+  }
+
+  function info() {
+    const b = $("wfInfoB");
+    if (!b.childElementCount) {
+      const p = (t) => el("p", "", t);
+      const ul = (items) => { const u = el("ul"); for (const t of items) u.append(el("li", "", t)); return u; };
+      b.append(
+        p("The rule reads every option print the feed sends on its all-names channel while the regular session is open, and scores the prints that pass every gate. Nothing here says who traded or why."),
+        el("h3", "", "Gates, in order"),
+        ul(FUNNEL.filter(([k]) => k !== "pass").map(([, t]) => t + ": not scored.")),
+        el("h3", "", "Components"),
+        ul([
+          "Opening size, weight 30%: size against open interest, log2(1 + size ÷ OI) over log2(9), full at 8×.",
+          "Leverage, weight 25%: Ω = |Δ| × spot ÷ price, ln(Ω ÷ 5) over ln(20), full at 100.",
+          "Urgency, weight 15%: 0.6 for paying the ask or more, 0.3 for paying above the midpoint, plus 0.4 for a sweep, at most 1.",
+          "Reach, weight 20%: premium against the company's market value, log10(share ÷ 10⁻⁸) over 4, full at 10⁻⁴.",
+          "Crowding, weight 10%: volume against open interest, log2(vol ÷ OI) over 4, full at 16×.",
+        ]),
+        p("The score is 100 times the weighted mean of the components the print can supply. A component it cannot supply, such as reach for a name with no market value, is left out and the other weights are scaled up. Flag from " + FLAG_AT + ", strong from " + STRONG_AT + "."),
+        p("A cluster is the session's passing prints on one name, right and expiry. Its score is the best print's plus 4 for every doubling of the count, at most 100. Headlines are counted in the two hours before a cluster's first print, and the first one after it is named."),
+        p("Calls bought are bullish and puts bought bearish by convention. Rule fall-v1."),
+      );
+    }
+    $("wfInfoDlg").showModal();
+  }
+
+  function seg(host, label, items, start, on) {
+    const s = UI.segmented(label, items.map((t) => ({ label: t })), on, start);
+    host.replaceChildren(s);
+    return s;
+  }
+
+  function wire() {
+    S.segs.level = seg($("wfLevel"), "Level", ["Flag and strong", "Strong"], 0, (i) => { S.filter.level = i ? "strong" : "flag"; paint(); });
+    S.segs.right = seg($("wfRight"), "Side", ["Both", "Calls", "Puts"], 0, (i) => { S.filter.right = ["", "c", "p"][i]; paint(); });
+    seg($("wfTabs"), "The session", ["Clusters", "Where prints went"], 0, (i) => {
+      S.aside = i ? "funnel" : "clusters";
+      clu.hidden = S.aside !== "clusters";
+      fun.hidden = S.aside !== "funnel";
+      paint();
+    });
+    S.segs.panels = seg($("wfSeg3"), "Panels", ["Prints", "Session", "Detail"], 0, (i) => { S.view = ["prints", "session", "detail"][i]; stage.dataset.view = S.view; paint(); });
+    find.addEventListener("input", () => {
+      const v = find.value.trim().toUpperCase();
+      S.filter.t = /^[A-Z][A-Z0-9.-]{0,9}$/.test(v) ? v : "";
+      paint();
+    });
+    freeze.addEventListener("click", () => setFrozen(!S.frozen));
+    resume.addEventListener("click", () => { S.hover = false; setFrozen(false); });
+    $("wfInfoBtn").addEventListener("click", info);
+    $("wfInfoX").addEventListener("click", () => $("wfInfoDlg").close());
+    list.addEventListener("click", (e) => {
+      const b = e.target.closest(".wf-rb");
+      if (!b) return;
+      S.sel = b.dataset.id;
+      if (!window.matchMedia("(min-width: 900px)").matches) show("detail");
+      paint();
+    });
+    list.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
+      const btns = [...list.querySelectorAll(".wf-rb")];
+      const at = btns.indexOf(document.activeElement);
+      if (at < 0) return;
+      e.preventDefault();
+      const to = e.key === "Home" ? 0 : e.key === "End" ? btns.length - 1 : Math.max(0, Math.min(btns.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
+      for (const b of btns) b.tabIndex = -1;
+      btns[to].tabIndex = 0;
+      btns[to].focus();
+    });
+    const enter = () => { if (!S.hover) { S.hover = true; hold(true); paintHeld(); } };
+    const leave = () => { if (S.hover) { S.hover = false; hold(S.frozen); paint(); } };
+    list.addEventListener("pointerenter", enter);
+    list.addEventListener("pointerleave", leave);
+    list.addEventListener("focusin", enter);
+    list.addEventListener("focusout", (e) => { if (!list.contains(e.relatedTarget)) leave(); });
+    if (typeof ResizeObserver === "function") new ResizeObserver(() => paint()).observe(stage);
+    setInterval(() => {
+      if (document.hidden) return;
+      const now = Date.now();
+      let any = false;
+      for (const [id, t] of S.born) { if (now - t >= NEW_MS) S.born.delete(id); else any = true; }
+      for (const node of list.querySelectorAll(".wf-r.is-new")) { const t = S.born.get(node.dataset.id); if (t === undefined) node.classList.remove("is-new"); }
+      if (!any && S.born.size > 200) S.born.clear();
+    }, 1000);
+  }
+
+  wire();
+  if (!UI.rt || typeof UI.rt.connect !== "function") { paint(); return; }
+  const rt = UI.rt.connect({ topics: ["wf"], primary: ["wf"] });
+  if (rt && typeof rt.on === "function") rt.on("wf", take);
+  paint();
+})();

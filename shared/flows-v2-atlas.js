@@ -5,7 +5,7 @@ const GROUPS = [
   },
   {
     id: "flow", title: "Flow", detail: "Follow unusual options activity and relationships between names.",
-    links: [["Flagged now", "/flows/now/"], ["Flow network", "/flows/network/"], ["Flow Lab", "/flows/flowlab/", "hasFlowLab"]],
+    links: [["Waterfall", "/flows/waterfall/", "hasWaterfall"], ["Flagged now", "/flows/now/"], ["Flow network", "/flows/network/"], ["Flow Lab", "/flows/flowlab/", "hasFlowLab"]],
   },
   {
     id: "screener", title: "Screener", detail: "Find names of interest and return to your watchlist.",
