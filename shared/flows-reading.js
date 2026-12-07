@@ -119,7 +119,7 @@ const PRICED_BAND = new RegExp("^Options price a one-standard-deviation move of 
 const NEAREST = new RegExp("^Nearest: (call wall|put wall|zero gamma|strike-sum crossing|max pain) at " + NUM + ", " + NUM + "% (above|below) spot " + NUM + "(?: |\\.|$)");
 export const NEAREST_KIND = Object.freeze({ "call wall": "call_wall", "put wall": "put_wall", "zero gamma": "zero_gamma", "strike-sum crossing": "strike_sum_crossing", "max pain": "max_pain" });
 
-const usd = (x) => "$" + Number(x).toFixed(2);
+const usd = (said) => "$" + said;
 const sessionsSaid = (n) => n + (n === "1" ? " session" : " sessions");
 
 export function framedFacts(fact) {
