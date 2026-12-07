@@ -144,8 +144,9 @@ async function battery(browser, served = {}) {
   const shown = await page.evaluate(() => [...document.querySelectorAll("#wfNotes .wf-nn")].map((b) => ({ t: b.querySelector(".wf-nnh b").textContent, text: b.querySelector(".wf-nnt").textContent, model: b.classList.contains("is-model"), label: b.getAttribute("aria-label") })));
   const wnotes = w.meta.notes;
   want(shown.length >= 1 && shown.every((x, i) => x.text === wnotes[i].text && x.t === wnotes[i].t), "notes");
-  want(shown[0] && shown[0].model === (wnotes[0].by === "model") && /Model wording/.test(shown[0].label) === (wnotes[0].by === "model"), "notes");
-  want(shown.every((x, i) => /Model wording|rule's figures/.test(x.label) && x.label.includes(wnotes[i].text)), "notes");
+  want(shown.length >= 2 && wnotes.some((n) => n.by === "model") && wnotes.some((n) => n.by === "rule"), "notes");
+  want(shown.every((x, i) => x.model === (wnotes[i].by === "model") && /Model wording/.test(x.label) === (wnotes[i].by === "model") && /rule's figures/.test(x.label) === (wnotes[i].by === "rule")), "notes");
+  want(shown.every((x, i) => x.label.includes(wnotes[i].text)), "notes");
   want(await tap("#wfNotes .wf-nn"), "notes");
   await page.waitForTimeout(200);
   const opened = await page.evaluate(() => ({ find: document.getElementById("wfFind").value, note: (document.querySelector("#wfDetail .wf-dnnt") || {}).textContent || "" }));
