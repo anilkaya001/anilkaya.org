@@ -257,6 +257,14 @@ for (const name of RT_PRINTS.routes) {
 const TICKER_PRINTS = { od: "DIR-2026-12-07-26", bytes: 6, gzip: 4, deferredBytes: 2477, why: "the same direction on a name's page: flows-ticker.js asks the rail for tr (6 B eager), and the deferred live layer adds the net of calls bought and puts sold to the Flow card's foot, with its sentence in the title and the description (since when the hub listened, the share with a side, by side, taker delta, sweeps, gaps and what was left out): 15,799 to 18,276 B raw in flows-ticker-live.js" };
 CEILING_KIB.tickerPage += TICKER_PRINTS.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_PRINTS.gzip / 1024;
+const RT_NETFLOW = { od: "DIR-2026-12-07-26", bytes: 607, gzip: 106, routes: RT_HALTS.routes, why: "the same direction, the next channel: the rail client carries the eighth topic, nf (the feed's own running total of a name's net premium for the session, net_flow:<T>), as rows keyed by name with the newest kept, and the netFlow() reader the ticker's live layer calls; flows-rt.js is eager on these nine routes, so each carries the same bytes" };
+for (const name of RT_NETFLOW.routes) {
+  CEILING_KIB[name] += RT_NETFLOW.bytes / 1024;
+  GZIP_KIB[name] += RT_NETFLOW.gzip / 1024;
+}
+const TICKER_NETFLOW = { od: "DIR-2026-12-07-26", bytes: 6, gzip: 2, deferredBytes: 2019, why: "the same direction on a name's page: flows-ticker.js asks the rail for nf (6 B eager), and the deferred live layer puts the feed's running session total on the Flow card's figure while the stream is live, with a sentence that says whose total it is, when, and its calls and puts parts: 18,276 to 20,295 B raw in flows-ticker-live.js" };
+CEILING_KIB.tickerPage += TICKER_NETFLOW.bytes / 1024;
+GZIP_KIB.tickerPage += TICKER_NETFLOW.gzip / 1024;
 
 const VOLDESK_MARKET = { od: "WP3", bytes: 1500, gzip: 600, cssBytes: 110, cssGzip: 120, why: "WP3 volatility structure: flows-market.js opens the Vol desk tab on first use (one optional fetch, the deferred volDesk group and the short sub-switch labels) and flows-market.css shows the tab's panel and sizes eleven tabs on a phone; the desk itself and the cross-check strip are deferred groups with their own sheets and add nothing eager" };
 const VOLDESK_TICKER = { od: "WP3", bytes: 262, gzip: 183, why: "WP3 review fixes: flows-ticker.js joins a late card-x to the card it already holds. The engine cross-check that also took it through setCardX left the reader's pages on 2026-12-06 and took 138 B of the 400 with it" };
@@ -421,7 +429,9 @@ const DEFERRED_KIB = {
 const DARK_POOL_TIME = { bytes: 107, why: "lane 2 math audit: the Market page's dark-pool list drops canceled prints, prints its times in TRT through F.time and its prices through F.px, and says how many canceled prints it left out, measured as 58,946 to 59,053 B raw in the deferred flows-market-below.js" };
 DEFERRED_KIB.marketPage += DARK_POOL_TIME.bytes / 1024;
 DEFERRED_KIB.tickerPage += TICKER_PRINTS.deferredBytes / 1024;
+DEFERRED_KIB.tickerPage += TICKER_NETFLOW.deferredBytes / 1024;
 DEFERRED_KIB.ledgerPage += RT_PRINTS.bytes / 1024;
+DEFERRED_KIB.ledgerPage += RT_NETFLOW.bytes / 1024;
 DEFERRED_KIB.positioningPage = 80 + NN_ASK.bytes / 1024;
 DEFERRED_KIB.tickerPage += TICKER_CHART2.deferBytes / 1024;
 DEFERRED_KIB.tickerPage += TICKER_LOCAL.deferBytes / 1024;
@@ -658,7 +668,7 @@ for (const m of measured) {
 }
 
 {
-  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes, gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
+  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes, gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
   eq(judge(base).join("; "), "", "the ledger judge passes today's market route");
   ok(judge({ ...base, gzip: base.gzip + 8 * 1024 }).length > 0,
      "the judge fails a route inflated by 8 KiB of gzip");
