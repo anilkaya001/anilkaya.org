@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "492";
+export const ASSET_VERSION = "493";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -1411,12 +1411,12 @@ export function waterfallPage({ username = "" } = {}) {
       <button type="button" class="wf-ibtn" id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog">${glyph("info")}</button>
     </div>
     <dl class="wf-strip" id="wfStrip">
-      <div class="wf-k"><dt>Prints read</dt><dd id="wfRead">—</dd></div>
-      <div class="wf-k"><dt>Passed every gate</dt><dd id="wfPass">—</dd></div>
-      <div class="wf-k"><dt>Flagged</dt><dd id="wfFlag">—</dd></div>
-      <div class="wf-k"><dt>Strong</dt><dd id="wfStrong">—</dd></div>
-      <div class="wf-k"><dt>Clusters</dt><dd id="wfClu">—</dd></div>
-      <div class="wf-k"><dt>Behind the print</dt><dd id="wfLag">—</dd></div>
+      <div class="wf-k"><dt><span class="wf-kl">Prints read</span><span class="wf-ks" aria-hidden="true">Read</span></dt><dd id="wfRead">—</dd></div>
+      <div class="wf-k"><dt><span class="wf-kl">Passed every gate</span><span class="wf-ks" aria-hidden="true">Passed</span></dt><dd id="wfPass">—</dd></div>
+      <div class="wf-k"><dt><span class="wf-kl">Flagged</span><span class="wf-ks" aria-hidden="true">Flagged</span></dt><dd id="wfFlag">—</dd></div>
+      <div class="wf-k"><dt><span class="wf-kl">Strong</span><span class="wf-ks" aria-hidden="true">Strong</span></dt><dd id="wfStrong">—</dd></div>
+      <div class="wf-k"><dt><span class="wf-kl">Clusters</span><span class="wf-ks" aria-hidden="true">Clusters</span></dt><dd id="wfClu">—</dd></div>
+      <div class="wf-k"><dt><span class="wf-kl">Behind the print</span><span class="wf-ks" aria-hidden="true">Behind</span></dt><dd id="wfLag">—</dd></div>
     </dl>
     <div class="wf-seg3" id="wfSeg3"></div>
     <div class="wf-stage" id="wfStage" data-view="prints">
