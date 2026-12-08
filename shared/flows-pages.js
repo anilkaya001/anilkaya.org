@@ -318,8 +318,10 @@ export function modelName(id) {
   if (!id.startsWith("@cf/")) return id;
   const words = id.split("/").pop().split("-")
     .filter((w) => !/^(fp8|fp16|int8|int4|awq|fast|instruct|it|chat|hf|\d{4})$/i.test(w));
-  return words.map((w) => (/^\d/.test(w) || /^(gpt|oss)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
+  return words.map((w) => MODEL_BRANDS[w.toLowerCase()] || (/^\d/.test(w) || /^(gpt|oss)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
 }
+
+const MODEL_BRANDS = Object.freeze({ deepseek: "DeepSeek", glm: "GLM", qwen: "Qwen", llama: "Llama", gemma: "Gemma", mistral: "Mistral", kimi: "Kimi" });
 
 export function neuronProvenance(summary) {
   if (summary.llm) {
@@ -1433,7 +1435,7 @@ export function waterfallPage({ username = "" } = {}) {
             <div class="wf-live-h"><h3 class="wf-live-t" id="wfLiveT">Neuron live read</h3><span class="wf-live-at" id="wfLiveAt"><i aria-hidden="true"></i><span>Waiting for the first read</span></span></div>
             <p class="wf-live-x" id="wfLiveX">The Neuron reads the windows the feed flags every five minutes in the session and writes what it sees here.</p>
           </div>
-          <button type="button" class="wf-btn wf-live-more" id="wfLiveMore" aria-haspopup="dialog" disabled>Earlier</button>
+          <button type="button" class="wf-btn wf-live-more" id="wfLiveMore" aria-haspopup="dialog" disabled>Reads</button>
         </section>
         <div class="wf-held" id="wfHeld" hidden><button type="button" class="wf-held-b" id="wfResume"></button></div>
         <div class="wf-cols" aria-hidden="true"><span>Time</span><span>Contract</span><span class="n">Premium</span><span class="n">Size</span><span class="n">Vol ÷ OI</span><span>Score</span></div>

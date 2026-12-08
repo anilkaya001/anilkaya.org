@@ -163,8 +163,8 @@ const isReadTrip = (t) => t.sqls.some((s) => /FROM flows_neuron WHERE scope = \?
   eq(r2.generated, true, "generated true");
   eq(r2.label, "Model wording", "labelled model wording");
   eq(r2.neurons, NEURONS, "with its neuron cost");
-  eq(r2.modelName, "Glm 4.7 Flash", "and the model's name");
-  ok(/^Model wording by Glm 4\.7 Flash, checked sentence by sentence/.test(r2.provenance) && r2.provenance.includes("cost " + NEURONS + " neurons"), "the provenance says whose words they are and what they cost: " + r2.provenance);
+  eq(r2.modelName, "GLM 4.7 Flash", "and the model's name");
+  ok(/^Model wording by GLM 4\.7 Flash, checked sentence by sentence/.test(r2.provenance) && r2.provenance.includes("cost " + NEURONS + " neurons"), "the provenance says whose words they are and what they cost: " + r2.provenance);
   eq(r2.held, "floor", "held by the intraday floor, with no dossier assembly");
   eq(ai.log.reads.length, 1, "and no second model call");
   same(r2.tags.map((t) => t.code), GOOD.tags, "the model's tag order is kept");
@@ -565,7 +565,7 @@ const isReadTrip = (t) => t.sqls.some((s) => /FROM flows_neuron WHERE scope = \?
   absent(source, /\baskModels\b/, { anchor: /await deps\.call\(/, why: "the reading asks no model itself" });
   eq(expect(source, /await deps\.call\(\{ surface: "read", chain,/, { min: 1, max: 1 }), 1, "it has one call site, through the broker the Worker hands it");
   eq(expect(worker, /deps\.call = \(request\) => aiCall\(env, aiDeps\(env, deps\.ai\), request\);/, { min: 1, max: 1 }), 1, "which the Worker binds to aiCall over the reading's own capped dep");
-  eq(expect(worker, /ai: \(\) => cappedAi\(/, { min: 2, max: 2 }), 2, "which the Worker makes with cappedAi at a share of the cap, the reading's and the Waterfall note's");
+  eq(expect(worker, /ai: \(\) => cappedAi\(/, { min: 3, max: 3 }), 3, "which the Worker makes with cappedAi at a share of the cap, the reading's, the Waterfall note's and the live read's");
   eq(expect(worker, /ai: \(\) => cappedAi\(\{ \.\.\.env, FLOWS_AI_DAILY_CAP_NEURONS: String\(Math\.floor\(aiCapNeurons\(env\) \* FLOWS_READING\.READ_BUDGET_SHARE\)\) \}, aiMeter\(env\)\)/, { min: 1, max: 1 }), 1, "the reading's at its own share, with a reservation before each call");
   eq(expect(source, /maxTokens: READING_MAX_TOKENS/, { min: 1, max: 1 }), 1, "within the output cap");
   ok(!/retry|attempt\s*[<>]/.test(source.replace(/retryAfterS/g, "")), "and with no retry loop: one logical call per attempt");

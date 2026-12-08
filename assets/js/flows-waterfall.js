@@ -540,7 +540,7 @@
     if (liveX.textContent !== text) liveX.textContent = text;
     liveX.title = n ? liveSource(n) + "." : "";
     liveMore.disabled = notes.length < 1;
-    liveMore.textContent = notes.length > 1 ? "Earlier · " + F.int(notes.length - 1) : "Earlier";
+    liveMore.textContent = notes.length ? "Reads · " + F.int(notes.length) : "Reads";
     const key = n ? n.to + "|" + n.at : null;
     if (key && L.key && key !== L.key && fresh) {
       liveBox.classList.remove("is-new");

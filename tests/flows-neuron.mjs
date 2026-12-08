@@ -592,7 +592,7 @@ const CARD = {
      "a Workers AI id is printed as the model's name, not as the feed path a reader cannot parse");
   eq(modelName("@cf/qwen/qwen2.5-coder-32b-instruct"), "Qwen2.5 Coder 32B", "the humanised name keeps the size and drops the serving flags");
   eq(modelName(null), "a language model", "and no id at all is a language model");
-  eq(modelName("@cf/deepseek-ai/deepseek-v4.1-flash-1017"), "Deepseek V4.1 Flash", "a four-digit release code is a serving detail too, and is dropped");
+  eq(modelName("@cf/deepseek-ai/deepseek-v4.1-flash-1017"), "DeepSeek V4.1 Flash", "a four-digit release code is a serving detail too, and is dropped, and a maker's name keeps its own capitals");
   eq(prov("unreachable:allowance"), "Deterministic reading: the day’s free model allowance is spent, resetting 03:00 TRT (00:00 UTC).",
      "the writers store askFailure().why, so a spent allowance is named by that word and not only by the numeric code nothing writes");
   eq(prov("unreachable:capacity"), "Deterministic reading: the model had no capacity, and nothing was spent.",
@@ -1157,9 +1157,9 @@ const CARD = {
   ok(report.files >= closure("worker.js").length && report.files > 40, `the guard reads ${report.files} modules, the closure of worker.js among them`);
   const outside = report.brokerSites.filter((c) => c.file !== AI_BROKER);
   ok(report.askSites.length === 1 && report.askSites[0].file === AI_BROKER && report.askSites[0].arg === "deps.ai()" && outside.length >= 5 &&
-    report.brokerDeps.length === 1 && report.cappedDeps.length === 2 &&
+    report.brokerDeps.length === 1 && report.cappedDeps.length === 3 &&
     report.metered.length === 1 && report.metered[0].args.length === 2 && report.cappedDeps.every((d) => d.args.length === 2),
-    `and the one askModels call site is the broker's, handed deps.ai(), which the Worker's one aiDeps builds over the metered binding, the reading's capped dep or the Waterfall note's, each built by cappedAi with env and a second argument that is not a null, undefined or void literal, with ${outside.length} aiCall sites over it (that it reads the day's spend is proved by driving worker.js past the cap in flows-reading-worker)`);
+    `and the one askModels call site is the broker's, handed deps.ai(), which the Worker's one aiDeps builds over the metered binding, the reading's capped dep, the Waterfall note's or the live read's, each built by cappedAi with env and a second argument that is not a null, undefined or void literal, with ${outside.length} aiCall sites over it (that it reads the day's spend is proved by driving worker.js past the cap in flows-reading-worker)`);
   const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
   ok(/FLOWS_AI_DAILY_CAP_NEURONS\s*=\s*"\d+"/.test(toml) && /FLOWS_AI_DAILY_CAP_CALLS\s*=\s*"\d+"/.test(toml),
     "and the cap is written down in wrangler.toml, where a deploy shows it");

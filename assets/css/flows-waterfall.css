@@ -232,9 +232,9 @@ button.wf-cr:hover { background: var(--fill-4); }
   .wf-stamp { order: 5; flex-basis: 100%; }
   .wf-btn { margin-left: auto; }
   .wf-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
-  .wf-live { gap: 10px; padding: 7px 8px 7px 8px; min-height: 56px; }
-  .wf-live-g { width: 30px; height: 30px; }
-  .wf-live-t { display: none; }
+  .wf-live { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 7px 8px 7px 10px; min-height: 56px; }
+  .wf-live-g, .wf-live-t { display: none; }
+  .wf-live-x { -webkit-line-clamp: 3; line-clamp: 3; font-size: 13px; }
   .wf-k { padding: 6px 10px; }
   .wf-kl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .wf-ks { display: inline; }
