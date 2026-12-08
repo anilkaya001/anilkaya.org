@@ -36,7 +36,7 @@ function assertAnchors(patch) {
   }
 }
 
-export async function openHome(browser, { viewport = { width: 1440, height: 820 }, net = true, summary = FIX.summary, alerts = null, universe = null, reduced = false, coarse = false, hash = "", patch = null, overrides = {}, rich = false, dock = false, now = RICH_NOW, onRoute = null, shell = false, stale = null, design = false, cookie = "", mutate = null } = {}) {
+export async function openHome(browser, { viewport = { width: 1440, height: 820 }, net = true, summary = FIX.summary, alerts = null, universe = null, reduced = false, coarse = false, hash = "", patch = null, overrides = {}, rich = false, dock = false, now = RICH_NOW, onRoute = null, shell = false, stale = null, design = false, cookie = "", mutate = null, clock = null } = {}) {
   assertAnchors(patch);
   const context = await browser.newContext({ viewport, reducedMotion: reduced ? "reduce" : "no-preference", hasTouch: coarse, isMobile: coarse });
   const page = await context.newPage();
@@ -45,6 +45,7 @@ export async function openHome(browser, { viewport = { width: 1440, height: 820 
   page.errors = errors;
   const dir = rich ? nightlyEmit() : null;
   if (rich) await page.clock.install({ time: now });
+  else if (Number.isFinite(clock)) await page.clock.install({ time: clock });
   const alertRows = alerts || (rich ? emitRead(dir, "flowalerts") : alertsFixture());
   const universeBody = universe || (rich ? emitRead(dir, "universe") : universeFixture());
   const bare = PAGES_MOD.overviewPage({ username: "test", summary, net, design });

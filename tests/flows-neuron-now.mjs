@@ -249,7 +249,7 @@ const SERVER_PLANTS = [
   ["the route gives the oldest note first", [["const notes = state.ring.slice().reverse().map", "const notes = state.ring.slice().map"]]],
   ["the model's note dropped", [["if (said && said.by === \"model\" && typeof said.text === \"string\" && said.text) {", "if (false) {"]]],
   ["rule mode asks the model", [["if (mode === \"model\" && typeof say === \"function\") {", "if (typeof say === \"function\") {"]]],
-  ["a store fault read as pending", [["} catch { return { v: NOW_READ.v, mode, status: \"unavailable\", why: \"store\", session: null, notes: [], sent: 0, debrief: null }; }", "} catch { row = null; }"]]],
+  ["a store fault read as pending", [["  } catch {\n    return { ...(mode === \"off\" ? nowBody(null, { mode, at, label }) : { v: NOW_READ.v, mode, status: \"unavailable\", why: \"store\", session: null, notes: [], sent: 0, debrief: null }),\n      night: night ? nightUnread(nm) : nightBody(null, { mode: nm, at, label }) };\n  }", "  } catch {\n    got = {};\n  }"]]],
 ];
 for (const [title, transforms] of SERVER_PLANTS) {
   const S = await loadMutated("server/neuron-now.js", transforms);

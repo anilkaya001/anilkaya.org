@@ -1617,15 +1617,16 @@
     const built = Date.parse((lng && lng.generatedAt) || (sht && sht.generatedAt) || "");
     if (wrote && Number.isFinite(built) && Date.parse(wrote.dateTime) < built) {
       const box = wrote.closest(".hm-verdict");
-      box.classList.add("is-old");
+      const night = box.getAttribute("data-night") === "on";
+      if (night) box.dataset.oldSummary = "1"; else box.classList.add("is-old");
       const note = " Written before the boards were rebuilt at " + fmtStamp(new Date(built).toISOString()) +
         ", so it reads an earlier publication.";
-      const src = box.querySelector(".hm-verdict-src");
+      const src = box.querySelector(".hm-verdict-src:not(.hm-night-src)");
       if (src) src.append(note);
       const meta = box.querySelector(".hm-verdict-meta");
       if (meta) {
         meta.append(h("button", {
-          class: "ui-state hm-mark", type: "button", "data-state": "stale", title: "Stale", "aria-label": "Stale: Neuron",
+          class: "ui-state hm-mark hm-sum-mark", type: "button", "data-state": "stale", title: "Stale", "aria-label": "Stale: Neuron", hidden: night,
           ...POP, "data-info": disclose("Neuron", note.trim(), { state: "stale" }),
         }, glyph("clock")));
       }
@@ -1671,6 +1672,7 @@
     }
     const key = n.to + "|" + n.at;
     if (NOW.key === key) return;
+    nightRevert();
     if (!NOW.orig) NOW.orig = { line: t.textContent, rest: q(".hm-verdict-rest") ? q(".hm-verdict-rest").textContent : "", src: q(".hm-verdict-src") ? q(".hm-verdict-src").textContent : "", nn: box.dataset.nn || "" };
     const cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(n.text.trim());
     t.textContent = cut ? cut[1] : n.text.trim();
@@ -1690,10 +1692,158 @@
     box.setAttribute("data-live", n.llm ? "model" : "rule");
     if (again && n.llm && UI.nn) UI.nn(box, "spoke"); else box.dataset.nn = n.llm ? "idle" : "plain";
   }
+  const NIGHT = { key: null, until: 0, orig: null, timer: 0 };
+  function nightArm() {
+    clearTimeout(NIGHT.timer);
+    const wait = NIGHT.until - Date.now();
+    if (wait > 0 && wait < 2147483000) NIGHT.timer = setTimeout(nightRevert, wait + 250);
+  }
+  const NIGHT_GROUPS = [["long", "Bullish board"], ["short", "Bearish board"]];
+  const nightTag = (p) => (p.nw === true ? { tone: "new", text: "New" } : !Number.isSafeInteger(p.dr) ? null
+    : p.dr > 0 ? { tone: "up", text: "+" + p.dr } : p.dr < 0 ? { tone: "down", text: "\u2212" + -p.dr } : { tone: "held", text: "Held" });
+  const nightShown = (n) => Boolean(n && n.status === "ok" && Array.isArray(n.picks) && n.picks.length && Number.isSafeInteger(n.lead) &&
+    n.lead >= 0 && n.lead < n.picks.length && Number.isFinite(n.until) && Date.now() < n.until);
+  const splitLead = (text) => {
+    const t = String(text || "").trim();
+    const cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(t);
+    return cut ? [cut[1], t.slice(cut[1].length).trim()] : [t, ""];
+  };
+  function nightSaid(n) {
+    const picks = n.picks;
+    const by = picks.filter((p) => p.llm).length;
+    const day = typeof n.session === "string" && /^\d{4}-\d{2}-\d{2}$/.test(n.session) ? F.day(n.session) : null;
+    const head = "Overnight read of the boards built from " + (day ? "the session of " + day : "the last session") + (isNum(n.at) !== null ? ", written " + F.time(n.at) : "") + ".";
+    if (!picks.length) return head;
+    if (!by) return head + " Written from the boards' figures; no model.";
+    const name = (picks.find((p) => p.llm && p.modelName) || {}).modelName;
+    const model = "Model wording" + (name ? " (" + name + ")" : "");
+    return head + " " + (by === picks.length ? model + " for all " + picks.length + " names" : model + " for " + by + " of " + picks.length + " names, the rule's own for the rest") + "; every figure printed by the site.";
+  }
+  function nightList(n) {
+    const out = [];
+    for (const [side, label] of NIGHT_GROUPS) {
+      const items = n.picks.filter((p) => p.side === side);
+      if (!items.length) continue;
+      out.push(h("h3", { class: "hm-night-g" }, label), h("ol", { class: "hm-night" }, ...items.map((p) => {
+        const tag = nightTag(p);
+        return h("li", { class: "hm-night-i", "data-side": side, "data-why": p.why === "climber" ? "climber" : "leader" },
+          h("div", { class: "hm-night-h" }, h("a", { class: "hm-night-t", href: "/flows/ticker/?t=" + encodeURIComponent(p.t) }, p.t),
+            h("span", { class: "hm-night-k" }, "Rank " + p.r), tag ? h("span", { class: "hm-night-c", "data-tone": tag.tone }, tag.text) : null),
+          h("p", { class: "hm-night-x" }, p.text));
+      })));
+    }
+    return out;
+  }
+  function nightMarks(x) {
+    if (!ASSET || !x) return;
+    for (const a of x.querySelectorAll(".hm-night-t")) if (!a.previousElementSibling) { const m = markOf(a.textContent); if (m) a.before(m); }
+  }
+  function nightOrig(box) {
+    const q = (sel) => box.querySelector(sel);
+    const tpl = $("hmSummaryTpl");
+    if (tpl && tpl.content) {
+      const c = tpl.content;
+      const pick = (sel) => c.querySelector(sel);
+      const o = { line: pick(".hm-verdict-line") ? pick(".hm-verdict-line").textContent : "", rest: pick(".hm-verdict-rest") ? pick(".hm-verdict-rest").textContent : "",
+        src: pick(".hm-verdict-src") ? pick(".hm-verdict-src").textContent : "", llm: tpl.dataset.llm === "1", nn: tpl.dataset.llm === "1" ? "idle" : "plain", old: false };
+      const time = pick("time");
+      const meta = q(".hm-verdict-meta");
+      if (time && meta && !meta.querySelector("time")) { const t = time.cloneNode(true); t.hidden = true; meta.append(t); }
+      const x = $("hmNeuronX");
+      if (x && !x.querySelector(".hm-verdict-src:not(.hm-night-src)")) { const p = h("p", { class: "hm-verdict-src" }, o.src); p.hidden = true; x.append(p); }
+      tpl.remove();
+      return o;
+    }
+    return { line: $("hmVerdictT").textContent, rest: q(".hm-verdict-rest") ? q(".hm-verdict-rest").textContent : "",
+      src: q(".hm-verdict-src:not(.hm-night-src)") ? q(".hm-verdict-src:not(.hm-night-src)").textContent : "",
+      llm: box.classList.contains("is-llm"), nn: box.dataset.nn || "", old: box.classList.contains("is-old") };
+  }
+  function nightRevert() {
+    const box = $("hmVerdict"), t = $("hmVerdictT");
+    if (!box || !t || box.getAttribute("data-night") !== "on") return;
+    const o = NIGHT.orig || (NIGHT.orig = nightOrig(box));
+    const q = (sel) => box.querySelector(sel);
+    t.textContent = o.line;
+    const rest = q(".hm-verdict-rest");
+    if (rest) { if (o.rest) rest.textContent = o.rest; else rest.remove(); }
+    else if (o.rest) {
+      const r = h(q(".hm-verdict-text") ? "span" : "p", { class: "hm-verdict-rest" }, o.rest);
+      if (q(".hm-verdict-text")) q(".hm-verdict-text").append(" ", r); else if ($("hmNeuronX")) $("hmNeuronX").prepend(r);
+    }
+    for (const el of box.querySelectorAll(".hm-live.is-night, .hm-night-g, .hm-night, .hm-night-src")) el.remove();
+    if (q(".hm-verdict-meta time")) q(".hm-verdict-meta time").hidden = false;
+    for (const m of box.querySelectorAll(".hm-sum-mark")) m.hidden = false;
+    const src = q(".hm-verdict-src");
+    if (src) src.hidden = false;
+    box.classList.toggle("is-old", o.old === true || box.dataset.oldSummary === "1");
+    box.classList.toggle("is-llm", o.llm);
+    box.dataset.nn = o.nn;
+    for (const a of ["data-night", "data-night-until", "data-night-key"]) box.removeAttribute(a);
+    clearTimeout(NIGHT.timer);
+    NIGHT.key = null;
+    NIGHT.until = 0;
+    NIGHT.orig = null;
+  }
+  function nightPaint(n) {
+    const box = $("hmVerdict"), t = $("hmVerdictT");
+    if (!box || !t || /is-(pending|computed)/.test(box.className) || box.hasAttribute("data-live")) return;
+    if (box.getAttribute("data-night") === "on" && Date.now() >= NIGHT.until) nightRevert();
+    if (!nightShown(n)) return;
+    const key = String(n.session) + "|" + String(n.built);
+    if (NIGHT.key === key) return;
+    nightRevert();
+    NIGHT.orig = nightOrig(box);
+    const q = (sel) => box.querySelector(sel);
+    const lead = n.picks[n.lead];
+    const [head, more] = splitLead(lead.text);
+    t.textContent = head;
+    let rest = q(".hm-verdict-rest");
+    if (more && !rest) {
+      rest = h(q(".hm-verdict-text") ? "span" : "p", { class: "hm-verdict-rest" });
+      if (q(".hm-verdict-text")) q(".hm-verdict-text").append(" ", rest); else if ($("hmNeuronX")) $("hmNeuronX").prepend(rest);
+    }
+    if (rest) { if (more) rest.textContent = more; else rest.remove(); }
+    const said = nightSaid(n);
+    const meta = q(".hm-verdict-meta");
+    if (q(".hm-verdict-meta time")) q(".hm-verdict-meta time").hidden = true;
+    if (meta) meta.append(h("span", { class: "hm-live is-night", title: said }, h("i", { "aria-hidden": "true" }), h("span", null, "Overnight \u00b7 " + n.picks.length + (n.picks.length === 1 ? " name" : " names"))));
+    const x = $("hmNeuronX");
+    if (x) {
+      const src = x.querySelector(".hm-verdict-src:not(.hm-night-src)");
+      if (src) src.hidden = true;
+      x.append(...nightList(n), h("p", { class: "hm-verdict-src hm-night-src" }, said));
+      nightMarks(x);
+    }
+    for (const m of box.querySelectorAll(".hm-sum-mark")) m.hidden = true;
+    box.classList.remove("is-old");
+    box.classList.toggle("is-llm", lead.llm === true);
+    box.dataset.nn = lead.llm === true ? "idle" : "plain";
+    box.setAttribute("data-night", "on");
+    box.setAttribute("data-night-until", String(n.until));
+    box.setAttribute("data-night-key", key);
+    NIGHT.key = key;
+    NIGHT.until = n.until;
+    nightArm();
+  }
+  function nightBoot() {
+    const box = $("hmVerdict");
+    if (!box || box.getAttribute("data-night") !== "on") return;
+    NIGHT.key = box.getAttribute("data-night-key");
+    NIGHT.until = Number(box.getAttribute("data-night-until")) || 0;
+    NIGHT.orig = nightOrig(box);
+    nightMarks($("hmNeuronX"));
+    if (Date.now() >= NIGHT.until) nightRevert(); else nightArm();
+  }
+  nightBoot();
   function nowRead(force) {
     if (!force && Date.now() - NOW.at < 55000) return;
     NOW.at = Date.now();
-    fetch("/api/flows/neuron-live", OPTS()).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((b) => { if (b) nowPaint(b); });
+    fetch("/api/flows/neuron-live", OPTS()).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((b) => {
+      if (b) nowPaint(b);
+      const box = $("hmVerdict");
+      if (box && box.getAttribute("data-night") === "on" && Date.now() >= NIGHT.until) nightRevert();
+      if (b && b.night) nightPaint(b.night);
+    });
   }
 
   function live(liveVol) {

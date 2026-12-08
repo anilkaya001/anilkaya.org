@@ -222,7 +222,7 @@ const PLANTS = [
   ["a model asked about an empty session", "shared/flows-fall-debrief.js", [["const model = said && said.by === \"model\" && typeof said.text === \"string\" && said.text && facts.n > 0;", "const model = said && said.by === \"model\" && typeof said.text === \"string\" && said.text;"]], "leaf"],
   ["an older debrief replaces a newer one", "server/fall-day.js", [[" WHERE excluded.fingerprint >= flows_neuron.fingerprint", ""]], "store"],
   ["a failed debrief loses the session", "server/fall-day.js", [["    try { brief = await debrief(built); } catch { brief = null; }", "    brief = await debrief(built);"]], "store"],
-  ["the debrief sent to a reader who may not open the Waterfall", "server/neuron-now.js", [["    if (fallOpen(env, owner === true)) {", "    if (true) {"]], "now"],
+  ["the debrief sent to a reader who may not open the Waterfall", "server/neuron-now.js", [["  const debriefOn = mode !== \"off\" && fallOpen(env, owner === true);", "  const debriefOn = mode !== \"off\";"]], "now"],
   ["the debrief left out of the live body", "server/neuron-now.js", [['const base = { v: NOW_READ.v, mode, debrief: mode === "off" ? null : debriefOfRow(debrief, label) };', "const base = { v: NOW_READ.v, mode, debrief: null };"]], "now"],
 ];
 

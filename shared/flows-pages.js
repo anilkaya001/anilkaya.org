@@ -1,9 +1,9 @@
-export const ASSET_VERSION = "513";
+export const ASSET_VERSION = "514";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
 import { RESET_SAID } from "./flows-ai.js";
-import { stamp as trtStamp } from "./flows-time.js";
+import { clock as trtClock, stamp as trtStamp } from "./flows-time.js";
 import { etDayOf, isSession, shiftDay } from "./flows-quant-time.js";
 import { ledgerBody, LEDGER_DESCRIPTION, LEDGER_STYLES, LEDGER_SCRIPTS } from "./flows-page-ledger.js";
 import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_STYLES, POSITIONING_SCRIPTS } from "./flows-page-positioning.js";
@@ -11,6 +11,7 @@ import { HORIZON_SESSIONS } from "./flows-horizon.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
 import { COPY as VD_COPY } from "./flows-voldesk-copy.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
+import { NIGHT_GROUPS, changeTag, nightChip, nightSaid } from "./flows-neuron-night.js";
 
 export const CALENDAR_BACK_DAYS = 14;
 export const CALENDAR_SESSIONS = 60;
@@ -366,6 +367,45 @@ export function neuronProvenance(summary) {
   return "Deterministic reading. No model was asked.";
 }
 
+export function nightShown(summary, now = Date.now()) {
+  const n = summary && summary.night;
+  return Boolean(n && n.status === "ok" && Array.isArray(n.picks) && n.picks.length && Number.isSafeInteger(n.lead) &&
+    n.lead >= 0 && n.lead < n.picks.length && Number.isFinite(n.until) && now < n.until);
+}
+
+const splitLead = (text) => {
+  const t = String(text || "").trim();
+  const cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(t);
+  return cut ? [cut[1], t.slice(cut[1].length).trim()] : [t, ""];
+};
+
+function nightList(night) {
+  return NIGHT_GROUPS.map(([side, label]) => {
+    const items = night.picks.filter((p) => p.side === side);
+    if (!items.length) return "";
+    return `<h3 class="hm-night-g">${label}</h3><ol class="hm-night">${items.map((p) => {
+      const tag = changeTag(p);
+      return `<li class="hm-night-i" data-side="${side}" data-why="${p.why === "climber" ? "climber" : "leader"}"><div class="hm-night-h"><a class="hm-night-t" href="/flows/ticker/?t=${encodeURIComponent(p.t)}">${escapeHTML(p.t)}</a><span class="hm-night-k">Rank ${Number(p.r)}</span>${tag ? `<span class="hm-night-c" data-tone="${tag.tone}">${tag.text}</span>` : ""}</div><p class="hm-night-x">${escapeHTML(p.text)}</p></li>`;
+    }).join("")}</ol>`;
+  }).join("");
+}
+
+function nightParts(summary, { headline, rest, src, at }) {
+  const night = summary.night;
+  const lead = night.picks[night.lead];
+  const [head, more] = splitLead(lead.text);
+  const said = nightSaid(night, trtClock);
+  const tpl = `<template id="hmSummaryTpl" data-llm="${summary.llm ? "1" : "0"}"><h2 class="hm-verdict-line">${escapeHTML(headline)}</h2><span class="hm-verdict-rest">${escapeHTML(rest)}</span><p class="hm-verdict-src">${src}</p>${at ? `<time datetime="${escapeHTML(at)}">${escapeHTML(trtStamp(at) || "")}</time>` : ""}</template>`;
+  return {
+    attrs: ` data-night="on" data-night-until="${Number(night.until)}" data-night-key="${escapeHTML(String(night.session) + "|" + String(night.built))}"`,
+    llm: lead.llm === true, head, more,
+    chip: `<span class="hm-live is-night" title="${escapeHTML(said)}"><i aria-hidden="true"></i><span>${escapeHTML(nightChip(night))}</span></span>`,
+    list: nightList(night),
+    src: `<p class="hm-verdict-src hm-night-src">${escapeHTML(said)}</p>`,
+    tpl,
+  };
+}
+
 function neuronVerdict(summary) {
   const mode = !summary || typeof summary.text !== "string" || !summary.text.trim() ? "off" : summary.llm ? "idle" : "plain";
   const glyphTile = `<span class="hm-verdict-g nn-orb nn-mirror is-44" aria-hidden="true"><i></i><i></i><i></i>${glyph("neuron")}</span>`;
@@ -391,19 +431,22 @@ function neuronVerdict(summary) {
   const when = at
     ? `<time datetime="${escapeHTML(at)}">${escapeHTML(trtStamp(at) || "")}</time>`
     : "";
+  const night = nightShown(summary) ? nightParts(summary, { headline, rest, src: neuronProvenance(summary), at }) : null;
+  const llm = night ? night.llm : summary.llm;
   return `
-  <section class="ui-card hm-verdict nn-host${summary.llm ? " is-llm" : ""}" id="hmVerdict" data-page="now" data-nn="${mode}" aria-labelledby="hmVerdictT">${summary.llm ? '<i class="nn-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></i>' : ""}
+  <section class="ui-card hm-verdict nn-host${llm ? " is-llm" : ""}" id="hmVerdict" data-page="now" data-nn="${night ? (llm ? "idle" : "plain") : mode}"${night ? night.attrs : ""} aria-labelledby="hmVerdictT">${llm ? '<i class="nn-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></i>' : ""}
     <div class="hm-verdict-h">
       ${glyphTile}
       <div class="hm-verdict-b">
-        <h2 class="hm-verdict-line" id="hmVerdictT">${escapeHTML(headline)}</h2>
-        <div class="hm-verdict-meta"><span class="hm-verdict-by${summary.llm ? " nn-word" : ""}">Neuron</span>${when}</div>
+        <h2 class="hm-verdict-line" id="hmVerdictT">${escapeHTML(night ? night.head : headline)}</h2>
+        <div class="hm-verdict-meta"><span class="hm-verdict-by${llm ? " nn-word" : ""}">Neuron</span>${night ? night.chip : when}</div>
       </div>
       <button class="hm-more" type="button" id="hmNeuronMore" aria-expanded="false" aria-controls="hmNeuronX"><span>More</span>${glyph("chev")}</button>
     </div>
     <div class="hm-verdict-x" id="hmNeuronX" hidden>
-      ${rest ? `<p class="hm-verdict-rest">${escapeHTML(rest)}</p>` : ""}
-      <p class="hm-verdict-src"${summary.llm && summary.model ? ` title="${escapeHTML(summary.model)}"` : ""}>${neuronProvenance(summary)}</p>
+      ${night ? (night.more ? `<p class="hm-verdict-rest">${escapeHTML(night.more)}</p>` : "") + night.list + night.src + night.tpl
+    : `${rest ? `<p class="hm-verdict-rest">${escapeHTML(rest)}</p>` : ""}
+      <p class="hm-verdict-src"${summary.llm && summary.model ? ` title="${escapeHTML(summary.model)}"` : ""}>${neuronProvenance(summary)}</p>`}
     </div>
     <button type="button" class="hm-ask" aria-controls="askDockPanel">${glyph("neuron")}<span>Ask Neuron</span></button>
   </section>`;
@@ -620,18 +663,21 @@ function neuronBento(summary) {
   const rest = cut ? text.slice(cut[1].length).trim() : "";
   const at = typeof summary.generatedAt === "string" && summary.generatedAt ? summary.generatedAt : null;
   const when = at ? `<time datetime="${escapeHTML(at)}">${escapeHTML(trtStamp(at) || "")}</time>` : "";
+  const night = nightShown(summary) ? nightParts(summary, { headline, rest, src: neuronProvenance(summary), at }) : null;
+  const llm = night ? night.llm : summary.llm;
+  const said = night ? night.more : rest;
   return `
-    <section class="ui-card hm-verdict nn-host${summary.llm ? " is-llm" : ""}" id="hmVerdict" data-page="now" data-nn="${summary.llm ? "idle" : "plain"}" aria-labelledby="hmVerdictT">${summary.llm ? '<i class="nn-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></i>' : ""}
+    <section class="ui-card hm-verdict nn-host${llm ? " is-llm" : ""}" id="hmVerdict" data-page="now" data-nn="${llm ? "idle" : "plain"}"${night ? night.attrs : ""} aria-labelledby="hmVerdictT">${llm ? '<i class="nn-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></i>' : ""}
       <div class="hm-verdict-h">
         ${orb}
         <div class="hm-verdict-b">
-          <div class="hm-verdict-text"><h2 class="hm-verdict-line" id="hmVerdictT">${escapeHTML(headline)}</h2>${rest ? ` <span class="hm-verdict-rest">${escapeHTML(rest)}</span>` : ""}</div>
-          <div class="hm-verdict-meta"><span class="hm-verdict-by${summary.llm ? " nn-word" : ""}">Neuron</span>${when}</div>
+          <div class="hm-verdict-text"><h2 class="hm-verdict-line" id="hmVerdictT">${escapeHTML(night ? night.head : headline)}</h2>${said ? ` <span class="hm-verdict-rest">${escapeHTML(said)}</span>` : ""}</div>
+          <div class="hm-verdict-meta"><span class="hm-verdict-by${llm ? " nn-word" : ""}">Neuron</span>${night ? night.chip : when}</div>
         </div>
         <button class="hm-more" type="button" id="hmNeuronMore" aria-expanded="false" aria-controls="hmNeuronX" aria-haspopup="dialog" aria-label="More from the Neuron">${glyph("next")}</button>
       </div>
       <div class="hm-verdict-x" id="hmNeuronX" hidden>
-        <p class="hm-verdict-src"${summary.llm && summary.model ? ` title="${escapeHTML(summary.model)}"` : ""}>${neuronProvenance(summary)}</p>
+        ${night ? night.list + night.src + night.tpl : `<p class="hm-verdict-src"${summary.llm && summary.model ? ` title="${escapeHTML(summary.model)}"` : ""}>${neuronProvenance(summary)}</p>`}
       </div>
     </section>`;
 }
