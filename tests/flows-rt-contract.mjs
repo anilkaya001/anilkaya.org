@@ -1743,7 +1743,7 @@ const seqOk = (ws) => {
   hub.admit(ws, { u: "anilkaya", exp: Date.now() + 3600e3, f: "NVDA" });
   await hub.tick();
   eq(pushed.started, 1, "seam: a push upstream is started once with the plan");
-  deep(Object.keys(pushed.plan).sort(), ["base", "fallContext", "flows", "focus", "gex", "names", "phase", "prices", "ready", "session", "stage", "strikes", "topics", "trades"], "seam: the plan is the contract's");
+  deep(Object.keys(pushed.plan).sort(), ["base", "fallContext", "fallEarly", "flows", "focus", "gex", "names", "phase", "prices", "ready", "session", "stage", "strikes", "topics", "trades"], "seam: the plan is the contract's");
   ok(pushed.plan.ready() && pushed.plan.session() === DAY && pushed.plan.names().length >= 25, "seam: the plan answers without any REST state");
   deep([Array.from(pushed.plan.topics), pushed.plan.gex().names], [TOPICS.slice(), ["NVDA"]], "seam: the plan's topics are the demanded ones and gx names only the focus ticker");
   const names = pushed.plan.names();

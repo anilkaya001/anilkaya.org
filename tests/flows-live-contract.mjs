@@ -1050,7 +1050,7 @@ const cronMinutes = (cron) => {
         "handler branches on, or the older */15, no firing lands on a minute ending in 3 or 8, so live:focus is simply " +
         "never written, and the nightly health gate's live:focus check is what says so");
   }
-  ok(/const job = FLOWS_LIVE\.cronJob\(event && event\.cron, at\);\s*if \(job === "rth"\)/.test(worker) &&
+  ok(/const job = FLOWS_LIVE\.cronJob\(event && event\.cron, at\);\s*const keeps = keepOfJob\(job\);\s*if \(keeps\) guard\("flows waterfall keep failed", keepFall\(env, at, keeps\)\);\s*if \(job === "rth"\)/.test(worker) &&
      /if \(job === "focus"\) \{\s*guard\("flows focus tick failed", \(async \(\) => \{\s*await ensureFlowsTables\(env\);\s*return FLOWS_LIVE\.focusTick\(env, at, tickVendor\(env\)\);/.test(worker),
     "the scheduled handler routes by the job a trigger's instant calls for, not by the trigger's exact string, and " +
     "the focus job reads the feed through the same uwFetch as Tier 1");
