@@ -35,7 +35,7 @@ function body(o = {}) {
     alerts: [
       CL({ ck: "SYX101|c|2026-12-18", pc: 60000000 }),
       CL({ ck: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91, pc: 7500000, n: 1, ks: 1, sw: 0, top: null }),
-      CL({ ck: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, pc: 41000000, n: 5, ks: 3, sw: 2, z: 2.36, ivg: 12.34, ivp: 92, ssp: 123.45, ssm: 601.2 }),
+      CL({ ck: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, pc: 41000000, n: 5, ks: 3, sw: 2, z: 2.36, ivg: 12.34, ivp: 92, ssp: 123.45, ssm: 601.2, nb: null, nau: 1 }),
       CL({ ck: "SYX404|c|2026-12-18", t: "SYX404", s: 80, pc: 5000000 }),
       CL({ ck: "SYX101|c|2026-12-18", s: 99, pc: 1 }),
       CL({ ck: "bad-r", t: "SYX505", r: "x" }),
@@ -95,6 +95,7 @@ function leafBattery(M) {
     want(n1 && n1.z === null && n1.ivg === null && n1.ivp === null && n1.ssp === null && n1.ssm === null, "a cluster with no norms keeps none, never zeros");
     want(n3 && n3.ssp === 123.45, "and the stock's price when it turned strong, from which its outcome can be measured (" + (n3 && n3.ssp) + ")");
     want(n3 && n3.ssm === 601.2, "and the market fund's at that moment, from which the market's own move can be taken out (" + (n3 && n3.ssm) + ")");
+    want(n3 && n3.nb === null && n3.na === null && n3.nau === 1 && n1 && n1.nb === 0 && n1.nau === 0, "a stretch of headlines the hub did not hear stays unknown in the kept session, never a count of zero (" + JSON.stringify(n3 && [n3.nb, n3.na, n3.nau]) + ")");
     want(doc && JSON.stringify(doc.funnel) === JSON.stringify({ pass: 410, small: 9000, "not-bought": 12000 }), "the funnel keeps whole counts under its own keys (" + JSON.stringify(doc && doc.funnel) + ")");
     want(doc && doc.levels.strong.n === 9 && doc.levels.flag.pc === 400000000, "and the levels");
     want(doc && doc.n === 4 && doc.cut === 0, "n and cut");
@@ -319,6 +320,7 @@ const PLANTS = [
   ["a fit that sheds everything", "shared/flows-fall-day.js", [["if (bytesOf(JSON.stringify(at(mid))) <= FALL_DAY.capBytes) lo = mid;", "if (false) lo = mid;"]]],
   ["any version read", "shared/flows-fall-day.js", [["doc.v !== FALL_DAY.v || ", ""]]],
   ["strong from the first print", "shared/flows-fall-day.js", [["id: c.id, ts: c.ss,", "id: c.id, ts: c.first,"]]],
+  ["an unheard stretch after kept as heard", "shared/flows-fall-day.js", [[" nau: c.nau === 1 ? 1 : 0,", " nau: 0,"]]],
   ["the market's level when strong dropped from the kept session", "shared/flows-fall-day.js", [["    ssm: finite(c.ssm) && c.ssm > 0 ? c.ssm : null,\n    ssp:", "    ssm: null,\n    ssp:"]]],
   ["the price when strong dropped from the kept session", "shared/flows-fall-day.js", [["    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n  };", "    ssp: null,\n  };"]]],
   ["a row rewritten", "server/fall-day.js", [["INSERT OR IGNORE INTO flows_fall_day", "INSERT OR REPLACE INTO flows_fall_day"], ["  if (held) return { skipped: \"held\", session };\n", ""]]],

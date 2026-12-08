@@ -420,7 +420,7 @@
     const before = Number.isSafeInteger(c.nb) ? c.nb : null;
     const after = c.na && finite(c.na.ts) ? c.na : null;
     const b = before === null ? "Headlines before the first print were not read." : before === 0 ? "No headline in the two hours before the first print." : before + (before === 1 ? " headline" : " headlines") + " in the two hours before the first print.";
-    const a = after ? " First headline after it: " + after.min + " min later, " + JSON.stringify(String(after.h || "")) + "." : " No headline after it yet.";
+    const a = after ? " First headline after it: " + after.min + " min later, " + JSON.stringify(String(after.h || "")) + "." : c.nau === 1 ? " Headlines after it were not read." : " No headline after it yet.";
     return b + a;
   }
 

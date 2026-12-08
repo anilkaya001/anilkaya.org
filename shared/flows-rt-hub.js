@@ -653,6 +653,7 @@ export function createSocketUpstream({
         retryAt = at + SOCKET_REFUSED_RETRY_MS;
         fail(at, "refused");
       }
+      if (ws && open && acked.get("news") === "ok") fall.hear(at, gen);
     },
     paused: () => false,
     covered,
@@ -679,6 +680,8 @@ export function createSocketUpstream({
     fallMeta: () => fall.meta(),
     fallDump: () => fall.dump(),
     fallRestore: (saved) => fall.restore(saved),
+    fallNewsDump: () => fall.newsDump(),
+    fallNewsRestore: (saved) => fall.newsRestore(saved),
     fallAlerts: (max) => ({ session: fall.session(), rows: fall.alertRows(max) }),
   };
 }
@@ -745,6 +748,8 @@ export function createSplitSocket(main, fall) {
     fallMeta: () => fall.fallMeta(),
     fallDump: () => fall.fallDump(),
     fallRestore: (saved) => fall.fallRestore(saved),
+    fallNewsDump: () => (typeof fall.fallNewsDump === "function" ? fall.fallNewsDump() : null),
+    fallNewsRestore: (saved) => (typeof fall.fallNewsRestore === "function" ? fall.fallNewsRestore(saved) : false),
     fallAlerts: (max) => (typeof fall.fallAlerts === "function" ? fall.fallAlerts(max) : null),
   };
 }
@@ -829,6 +834,8 @@ export function createCompositeUpstream({ rest, socket, held, now = () => Date.n
     covered: (k, at) => socket.covered(k, at),
     fallDump: () => (typeof socket.fallDump === "function" ? socket.fallDump() : null),
     fallRestore: (saved) => (typeof socket.fallRestore === "function" ? socket.fallRestore(saved) : false),
+    fallNewsDump: () => (typeof socket.fallNewsDump === "function" ? socket.fallNewsDump() : null),
+    fallNewsRestore: (saved) => (typeof socket.fallNewsRestore === "function" ? socket.fallNewsRestore(saved) : false),
     fallAlerts: (max) => (typeof socket.fallAlerts === "function" ? socket.fallAlerts(max) : null),
     async tick(at) {
       await socket.tick(at);
@@ -1005,6 +1012,7 @@ export class RtHub {
     this.unobservedMs = 0;
     this.haltsSince = null;
     this.fallSavedAt = -Infinity;
+    this.fallNewsRev = null;
     this.fallRestoredFor = null;
   }
 
@@ -1078,7 +1086,11 @@ export class RtHub {
     if (!this.store || typeof session !== "string" || this.fallRestoredFor === session) return false;
     this.fallRestoredFor = session;
     let saved = null;
-    try { saved = await within(this.store.get(FALL_STORE.prefix + session), 1500); } catch { this.logOnce("fall-restore", { message: "rt fall restore failed" }); return false; }
+    let heard = null;
+    try {
+      [saved, heard] = await within(Promise.all([this.store.get(FALL_STORE.prefix + session), this.store.get(FALL_STORE.news + session)]), 1500);
+    } catch { this.logOnce("fall-restore", { message: "rt fall restore failed" }); return false; }
+    if (heard && heard.session === session && typeof this.upstream.fallNewsRestore === "function") this.upstream.fallNewsRestore(heard.news);
     if (!saved || saved.session !== session || !Array.isArray(saved.rows)) return false;
     const t = this.topics.wf;
     const out = mergeTopic("wf", t.state, { items: saved.rows, meta: {}, vendorAt: null });
@@ -1220,15 +1232,18 @@ export class RtHub {
     const mine = this.fallNoteSession === book.session;
     const value = { v: 1, session: book.session, at: now, meta: t.meta, book, rows: t.state.ring.slice(-FALL_LIMITS.rowsMax),
       notes: mine ? [...this.fallNotes.values()] : [], noteStats: mine ? { ...this.fallNoteStats } : blankNoteStats() };
+    const news = typeof this.upstream.fallNewsDump === "function" ? this.upstream.fallNewsDump() : null;
+    const newsDue = !!news && news.rev !== this.fallNewsRev;
     Promise.resolve()
       .then(() => this.store.put(FALL_STORE.prefix + book.session, value))
+      .then(() => (newsDue ? this.store.put(FALL_STORE.news + book.session, { v: 1, session: book.session, at: now, news }).then(() => { this.fallNewsRev = news.rev; }) : null))
       .then(() => this.store.get(FALL_STORE.index))
       .then((list) => {
         const days = (Array.isArray(list) ? list : []).filter((d) => typeof d === "string" && d !== book.session);
         days.push(book.session);
         days.sort();
         const gone = days.splice(0, Math.max(0, days.length - FALL_STORE.keep));
-        const drops = typeof this.store.delete === "function" ? gone.map((d) => this.store.delete(FALL_STORE.prefix + d)) : [];
+        const drops = typeof this.store.delete === "function" ? gone.flatMap((d) => [this.store.delete(FALL_STORE.prefix + d), this.store.delete(FALL_STORE.news + d)]) : [];
         return Promise.all([this.store.put(FALL_STORE.index, days), ...drops]);
       })
       .catch(() => this.logOnce("fall-save", { message: "rt fall save failed" }));

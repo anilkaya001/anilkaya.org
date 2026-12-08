@@ -44,6 +44,10 @@ function leafBattery(M) {
   want(!("last" in lone.slots) && !("span" in lone.slots) && !("sweeps" in lone.slots) && !("strikeLow" in lone.slots), "one print has no last time, span, sweeps or strike range");
   want(!("reach" in lone.slots) && !("mcap" in lone.slots), "a name with no market value has no reach and no market value slot, never a zero");
   want(lone.slots.newsBefore === "2" && !("newsAfter" in lone.slots), "headlines before are counted");
+  const heardNone = M.noteFacts(cluster({ nb: 0, na: null, nau: 0 }), [row()], { ctx: ctx(), session: DAY });
+  const unheard = M.noteFacts(cluster({ nb: null, na: null, nau: 1 }), [row()], { ctx: ctx(), session: DAY });
+  want(heardNone.news.after === false && M.notePrompt(heardNone).user.includes("No headline on this name has come since the first print."), "none after is said when the stretch after was heard");
+  want(unheard.news.after === null && !M.notePrompt(unheard).user.includes("No headline on this name has come since") && !M.notePrompt(unheard).user.includes("No headline came in the two hours before"), "and neither none after nor none before when they were not heard");
   want(lone.report === "unknown" && lone.leads[0] === "crowd" && !lone.leads.includes("reach"), `a missing component is not a lead (${lone.leads})`);
   want(M.noteFacts(cluster({ e: "2027-01-15" }), [], { session: DAY }).slots.expiry === "Jan 15, 2027", "an expiry in another year names its year");
   want(M.noteFacts({ t: NAME }, [], {}) === null && M.noteFacts(null, [], {}) === null, "an unreadable cluster gives no facts");
@@ -194,6 +198,7 @@ const PLANTS = [
   { name: "every ordinal a th", transforms: [["  return n + (t >= 11 && t <= 13 ? \"th\" : n % 10 === 1 ? \"st\" : n % 10 === 2 ? \"nd\" : n % 10 === 3 ? \"rd\" : \"th\");", "  return n + \"th\";"]] },
   { name: "the rule's note without the norms", transforms: [["  if (norm) parts.push(norm);\n", ""]] },
   { name: "the percentile without its gap", transforms: [["    ivPct: top && finite(top.ivg) ? ivPctText(cluster.ivp) : null,", "    ivPct: ivPctText(cluster.ivp),"]] },
+  { name: "an unheard stretch after said to hold no headline", transforms: [["after: na !== null ? true : cluster.nau === 1 ? null : false },", "after: na !== null },"]] },
   { name: "the norms from the cluster's last print", transforms: [["    stretch: top ? stretchText(top.z) : null,", "    stretch: mine.length ? stretchText(mine[mine.length - 1].z) : null,"]] },
 ];
 

@@ -58,6 +58,8 @@ function leafBattery(M) {
   want(unmeasured && !unmeasured.slots.calm, "and never when a cluster's distance or volatility was not measured");
   const unknown = M.debriefFacts(DOC([C({ t: "SYX707", nb: null })]));
   want(unknown && unknown.counts.quiet === 0 && !unknown.slots.quiet, "a cluster whose headlines before were not counted is never called quiet");
+  const unheard = M.debriefFacts(DOC([C({ t: "SYX707", nb: 0, nau: 1 }), C({ t: "SYX808", nb: 2 })]));
+  want(unheard && unheard.counts.quiet === 0 && !unheard.slots.quiet && !unheard.slots.unfollowed, "nor one whose headlines after were not heard, and then no clause says none came after (" + JSON.stringify(unheard && unheard.slots) + ")");
   const none = M.debriefFacts(DOC([]));
   want(none && none.n === 0 && Object.keys(none.slots).join() === "day", "no strong cluster: the day alone");
   want(M.debriefFacts(null) === null && M.debriefFacts({ session: "x", clusters: [] }) === null, "no document, no facts");
@@ -202,8 +204,10 @@ eq((await routeBattery()).join(" | "), "", "the route");
 
 const PLANTS = [
   ["leaders by score", "shared/flows-fall-debrief.js", [["(b.pc - a.pc) || (b.s - a.s)", "(b.s - a.s) || (b.pc - a.pc)"]], "leaf"],
-  ["quiet with a headline after", "shared/flows-fall-debrief.js", [["if (c.nb === 0 && after === null) counts.quiet++;", "if (c.nb === 0) counts.quiet++;"]], "leaf"],
-  ["an unknown count before read as quiet", "shared/flows-fall-debrief.js", [["if (c.nb === 0 && after === null) counts.quiet++;", "if (!c.nb && after === null) counts.quiet++;"]], "leaf"],
+  ["quiet with a headline after", "shared/flows-fall-debrief.js", [["if (c.nb === 0 && after === null && c.nau !== 1) counts.quiet++;", "if (c.nb === 0 && c.nau !== 1) counts.quiet++;"]], "leaf"],
+  ["an unknown count before read as quiet", "shared/flows-fall-debrief.js", [["if (c.nb === 0 && after === null && c.nau !== 1) counts.quiet++;", "if (!c.nb && after === null && c.nau !== 1) counts.quiet++;"]], "leaf"],
+  ["an unknown after read as quiet", "shared/flows-fall-debrief.js", [["if (c.nb === 0 && after === null && c.nau !== 1) counts.quiet++;", "if (c.nb === 0 && after === null) counts.quiet++;"]], "leaf"],
+  ["none followed said with an after unknown", "shared/flows-fall-debrief.js", [["  else if (counts.quiet < n && !cs.some((c) => c.nau === 1)) slots.unfollowed", "  else if (counts.quiet < n) slots.unfollowed"]], "leaf"],
   ["the far line exclusive", "shared/flows-fall-debrief.js", [["c.z >= FALL_DEBRIEF.far", "c.z > FALL_DEBRIEF.far"]], "leaf"],
   ["the soonest by the first in the list", "shared/flows-fall-debrief.js", [["if (soon === null || after < soon.na || (after === soon.na && c.pc > soon.pc))", "if (soon === null)"]], "leaf"],
   ["a line typed into a slot's meaning", "shared/flows-fall-debrief.js", [['  far: "a clause on the strong clusters far from the price, to write as it is",', '  far: "a clause on the strong clusters two typical moves or more from the price, to write as it is",']], "leaf"],
