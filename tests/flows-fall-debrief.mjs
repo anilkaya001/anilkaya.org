@@ -38,15 +38,24 @@ function leafBattery(M) {
   want(s.split === "2 on calls bought and 2 on puts bought", "what was bought (" + s.split + ")");
   want(s.premium === money(410000000 + 120000000 + 51000000 + 2000000), "the premium in all (" + s.premium + ")");
   want(s.leaders === "SYX101 calls at " + money(410000000) + ", then SYX202 puts at " + money(120000000) + " and SYX303 calls at " + money(51000000), "the three leaders by premium, not by score (" + s.leaders + ")");
-  want(f && f.counts.followed === 3 && s.followed === "3 of them", "the clusters a headline followed after their first print (" + s.followed + ")");
-  want(s.followedLead === "SYX303 calls, 12 minutes after its first print", "the soonest, the larger premium on a tie (" + s.followedLead + ")");
-  want(f && f.counts.quiet === 1 && s.quiet === "1 of them", "quiet only with no headline before and none after, an unknown count before not quiet (" + s.quiet + ")");
-  want(f && f.counts.far === 2 && f.counts.rich === 2, "two typical moves and five points are the lines, inclusive (" + f.counts.far + " " + f.counts.rich + ")");
-  want(s.sweeps === "1 of them", "the clusters that swept (" + s.sweeps + ")");
+  want(f && f.counts.followed === 3 && s.followed === "a headline on their name came after the first print of 3 of them, the soonest 12 minutes after, for SYX303 calls", "the clusters a headline followed after their first print, and the soonest, the larger premium on a tie (" + s.followed + ")");
+  want(!s.unfollowed, "no clause that none was followed when some were");
+  want(f && f.counts.quiet === 1 && s.quiet === "1 of them had no headline on its name in the 2 hours before its first print and none after", "quiet only with no headline before and none after, an unknown count before not quiet (" + s.quiet + ")");
+  want(f && f.counts.far === 2 && f.counts.rich === 2 && s.far === "2 of them had a best strike 2 typical moves or more from the price" && s.rich === "2 of them carried a best print priced 5 volatility points or more above the name's 30-day level" && !s.calm, "two typical moves and five points are the lines, inclusive, written by the site (" + s.far + " | " + s.rich + ")");
+  want(s.sweeps === "1 of them held a print that swept several exchanges", "the clusters that swept (" + s.sweeps + ")");
   const one = M.debriefFacts(DOC([C({ t: "SYX505", pc: 9000000, z: 3 })]));
-  want(one && one.slots.clusters === "1 cluster" && one.slots.split === "on calls bought" && one.slots.far === "it" && one.slots.quiet === "it", "one cluster is it, never 1 of 1 (" + JSON.stringify(one && one.slots) + ")");
+  want(one && one.slots.clusters === "1 cluster" && one.slots.split === "on calls bought" && one.slots.far === "it had a best strike 2 typical moves or more from the price"
+    && one.slots.quiet === "it had no headline on its name in the 2 hours before its first print and none after" && !one.slots.unfollowed, "one cluster is it, never 1 of 1, and no second clause that it was not followed (" + JSON.stringify(one && one.slots) + ")");
+  const loud = M.debriefFacts(DOC([C({ t: "SYX505", nb: 3 }), C({ t: "SYX606", nb: 0 })]));
+  want(loud && loud.slots.unfollowed === "no headline on a strong cluster's name came after its first print" && loud.slots.quiet, "none followed is said when not every cluster was quiet before (" + JSON.stringify(loud && loud.slots) + ")");
+  const oneLed = M.debriefFacts(DOC([C({ t: "SYX505", na: 0 })]));
+  want(oneLed && oneLed.slots.followed === "a headline on its name came under a minute after the first print of SYX505 calls", "a single followed cluster is named with how soon (" + (oneLed && oneLed.slots.followed) + ")");
   const allPuts = M.debriefFacts(DOC([C({ t: "SYX505", r: "p" }), C({ t: "SYX606", r: "p" })]));
-  want(allPuts && allPuts.slots.split === "all on puts bought" && allPuts.slots.quiet === "all 2 of them", "all of one right (" + JSON.stringify(allPuts && allPuts.slots) + ")");
+  want(allPuts && allPuts.slots.split === "all on puts bought" && allPuts.slots.quiet === "all 2 of them had no headline on their name in the 2 hours before their first print and none after", "all of one right (" + JSON.stringify(allPuts && allPuts.slots) + ")");
+  const calm = M.debriefFacts(DOC([C({ t: "SYX505", z: 1, ivg: 2 }), C({ t: "SYX606", z: 0.4, ivg: -1 })]));
+  want(calm && calm.slots.calm === "none had a best strike 2 typical moves or more from the price or a best print priced 5 volatility points or more above the name's 30-day level", "none far and none rich is said when every cluster's measures are known (" + (calm && calm.slots.calm) + ")");
+  const unmeasured = M.debriefFacts(DOC([C({ t: "SYX505", z: 1, ivg: 2 }), C({ t: "SYX606", z: null, ivg: null })]));
+  want(unmeasured && !unmeasured.slots.calm, "and never when a cluster's distance or volatility was not measured");
   const unknown = M.debriefFacts(DOC([C({ t: "SYX707", nb: null })]));
   want(unknown && unknown.counts.quiet === 0 && !unknown.slots.quiet, "a cluster whose headlines before were not counted is never called quiet");
   const none = M.debriefFacts(DOC([]));
@@ -56,14 +65,17 @@ function leafBattery(M) {
   const rule = M.ruleDebrief(f);
   const vet = rule ? M.vetDebrief(rule.raw, f) : null;
   want(rule && rule.text.startsWith("4 clusters scored strong on Fri 4 Dec, 2 on calls bought and 2 on puts bought, ") && rule.text.includes("The most premium went to SYX101 calls"), "RULE: the count, the day, the split and the leaders (" + (rule && rule.text) + ")");
-  want(rule && rule.text.includes("A headline on the name followed 3 of them, the soonest SYX303 calls, 12 minutes after its first print, and 1 of them came with no headline before or after."), "and the first two features in order (" + (rule && rule.text) + ")");
+  want(rule && rule.text.includes("A headline on their name came after the first print of 3 of them, the soonest 12 minutes after, for SYX303 calls, and 1 of them had no headline on its name in the 2 hours before its first print and none after."), "and the first two features in order (" + (rule && rule.text) + ")");
   want(vet && vet.ok && vet.text === rule.text, "the rule's debrief passes the model's own vet");
   const r1 = M.ruleDebrief(one);
-  want(r1 && r1.text === "1 cluster scored strong on Fri 4 Dec: SYX505 calls at " + money(9000000) + ". It came with no headline before or after, and it sat two typical moves or more from the price.", "one cluster (" + (r1 && r1.text) + ")");
+  want(r1 && r1.text === "1 cluster scored strong on Fri 4 Dec: SYX505 calls at " + money(9000000) + ". It had no headline on its name in the 2 hours before its first print and none after, and it had a best strike 2 typical moves or more from the price.", "one cluster (" + (r1 && r1.text) + ")");
+  const p1 = M.debriefPrompt(one);
+  const copyable = Object.values(M.FALL_DEBRIEF_SLOTS).join(" ") + " " + p1.user.split("\n").filter((l) => !l.startsWith("{{")).join(" ");
+  want(p1.user.includes("write about it alone") && !/[0-9]/.test(M.DEBRIEF_SYSTEM + copyable) && !/\b(one|two|three|four|five|ten|twenty|thirty)\b/i.test(copyable), "PROMPT: one cluster is written about alone, and no slot meaning or context line holds a figure the model could copy (" + (copyable.match(/[0-9]+|\b(one|two|three|four|five|ten|twenty|thirty)\b/gi) || []).join(",") + ")");
   const r0 = M.ruleDebrief(none);
   want(r0 && r0.text === "No cluster scored strong on Fri 4 Dec.", "none");
 
-  const good = "{{clusters}} scored strong on {{day}}, {{split}}, {{premium}} in all, led by {{leaders}}. A headline followed {{followed}}, the soonest {{followedLead}}.";
+  const good = "{{clusters}} scored strong on {{day}}, {{split}}, {{premium}} in all, led by {{leaders}}. What stood out: {{followed}}, and {{far}}.";
   const v1 = M.vetDebrief(good, f);
   want(v1.ok && v1.text.startsWith("4 clusters scored strong on Fri 4 Dec") && v1.dropped.length === 0, "VET: a reply that writes every figure as a slot is kept (" + JSON.stringify(v1) + ")");
   const mixed = good + " Volume ran 3 times the open interest.";
@@ -194,6 +206,9 @@ const PLANTS = [
   ["an unknown count before read as quiet", "shared/flows-fall-debrief.js", [["if (c.nb === 0 && after === null) counts.quiet++;", "if (!c.nb && after === null) counts.quiet++;"]], "leaf"],
   ["the far line exclusive", "shared/flows-fall-debrief.js", [["c.z >= FALL_DEBRIEF.far", "c.z > FALL_DEBRIEF.far"]], "leaf"],
   ["the soonest by the first in the list", "shared/flows-fall-debrief.js", [["if (soon === null || after < soon.na || (after === soon.na && c.pc > soon.pc))", "if (soon === null)"]], "leaf"],
+  ["a line typed into a slot's meaning", "shared/flows-fall-debrief.js", [['  far: "a clause on the strong clusters far from the price, to write as it is",', '  far: "a clause on the strong clusters two typical moves or more from the price, to write as it is",']], "leaf"],
+  ["none far said with a measure missing", "shared/flows-fall-debrief.js", [["if (!counts.far && !counts.rich && cs.every((c) => finite(c.z) && finite(c.ivg)))", "if (!counts.far && !counts.rich)"]], "leaf"],
+  ["a single followed cluster written as one of them", "shared/flows-fall-debrief.js", [['  if (k === 1) return "a headline on its name came " + when + " after the first print of " + nameOf(soon);\n', ""]], "leaf"],
   ["one cluster said as one of one", "shared/flows-fall-debrief.js", [['if (k === n) return n === 1 ? "it" : "all " + grouped(n) + " of them";', 'if (k === n) return "all " + grouped(n) + " of them";']], "leaf"],
   ["a typed digit let through", "shared/flows-fall-debrief.js", [['  if (DIGIT.test(bare)) return { ok: false, why: "digit", culprit: (/\\S*[0-9]\\S*/.exec(bare) || [""])[0] };\n', ""]], "leaf"],
   ["a typed ticker let through", "shared/flows-fall-debrief.js", [['    if (/^[A-Z]{2,}$/.test(w)) return { ok: false, why: "entity", culprit: w };\n', ""]], "leaf"],

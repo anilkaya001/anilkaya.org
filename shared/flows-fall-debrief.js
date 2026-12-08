@@ -1,14 +1,14 @@
 import { guardText } from "./flows-ask.js";
 import { CHAT, DIGIT, LEXICON, MARKUP, SLOT_RE, parseNote, spanText, splitSentences } from "./flows-fall-note.js";
 import { compactDp, fixedHalfUp, formatScaled } from "./flows-display-round.js";
-import { realDay } from "./flows-fall.js";
+import { FALL_RULE, realDay } from "./flows-fall.js";
 
 export const FALL_DEBRIEF = Object.freeze({
   v: 1,
   maxTokens: 320,
   temperature: 0.2,
   rawMax: 900,
-  sentenceMax: 300,
+  sentenceMax: 340,
   sentencesMax: 3,
   slotsMin: 3,
   textMax: 1400,
@@ -21,16 +21,17 @@ export const FALL_DEBRIEF = Object.freeze({
 export const FALL_DEBRIEF_SLOTS = Object.freeze({
   day: "the session's date",
   clusters: "how many clusters scored strong, with the word cluster or clusters",
-  split: "what was bought: calls, puts or both, with the counts",
+  split: "what was bought, a phrase that follows the count after a comma",
   premium: "premium paid in all the strong clusters",
   names: "how many different names, with the word name or names",
   leaders: "the strong clusters with the most premium, each with its premium",
-  followed: "how many strong clusters a headline on their name followed after their first print",
-  followedLead: "the cluster a headline followed soonest, and how soon",
-  quiet: "how many came with no headline in the two hours before their first print and none after",
-  far: "how many had a best strike two typical moves or more from the price",
-  rich: "how many had a best print priced five volatility points or more above the name's 30-day level",
-  sweeps: "how many held a print that swept several exchanges",
+  followed: "a clause on the strong clusters a headline on their name came after, to write as it is",
+  unfollowed: "a clause saying no headline came after a strong cluster's first print, to write as it is",
+  quiet: "a clause on the strong clusters with no headline on their name before or after, to write as it is",
+  far: "a clause on the strong clusters far from the price, to write as it is",
+  rich: "a clause on the strong clusters priced above their usual volatility, to write as it is",
+  calm: "a clause saying none sat far from the price or was priced above its usual volatility, to write as it is",
+  sweeps: "a clause on the strong clusters that swept several exchanges, to write as it is",
 });
 
 export const FALL_DEBRIEF_ORDER = Object.freeze(["followed", "quiet", "far", "rich", "sweeps"]);
@@ -71,7 +72,26 @@ export function leadersText(rows) {
   return parts[0] + ", then " + parts.slice(1, -1).join(", ") + " and " + parts[parts.length - 1];
 }
 
-const soonText = (min) => (min === 0 ? "within a minute" : spanText(min * 60000));
+const soonText = (min) => (min === 0 ? "under a minute" : spanText(min * 60000));
+
+const FAR_LINE = grouped(FALL_DEBRIEF.far) + " typical moves or more from the price";
+const RICH_LINE = grouped(FALL_DEBRIEF.rich) + " volatility points or more above the name's 30-day level";
+const its = (k) => (k === 1 ? "its" : "their");
+
+function followedText(k, n, soon) {
+  const share = shareText(k, n);
+  const when = soon ? soonText(soon.na) : null;
+  if (!share || !when) return null;
+  if (k === 1) return "a headline on its name came " + when + " after the first print of " + nameOf(soon);
+  return "a headline on their name came after the first print of " + share + ", the soonest " + when + " after, for " + nameOf(soon);
+}
+
+const CLAUSES = Object.freeze({
+  quiet: (k, n) => shareText(k, n) + " had no headline on " + its(k) + " name in the " + spanText(FALL_RULE.newsBeforeMs) + " before " + its(k) + " first print and none after",
+  far: (k, n) => shareText(k, n) + " had a best strike " + FAR_LINE,
+  rich: (k, n) => shareText(k, n) + " carried a best print priced " + RICH_LINE,
+  sweeps: (k, n) => shareText(k, n) + " held a print that swept several exchanges",
+});
 
 export function debriefFacts(doc) {
   if (!doc || typeof doc !== "object" || !realDay(doc.session) || !Array.isArray(doc.clusters)) return null;
@@ -104,24 +124,21 @@ export function debriefFacts(doc) {
   slots.premium = money(pc / 100);
   slots.names = counted(new Set(cs.map((c) => c.t)).size, "name", "names");
   slots.leaders = leadersText(leaders);
-  for (const k of FALL_DEBRIEF_ORDER) {
-    const v = shareText(counts[k], n);
-    if (v) slots[k] = v;
-  }
-  if (soon) {
-    const when = soonText(soon.na);
-    if (when) slots.followedLead = nameOf(soon) + ", " + when + " after its first print";
-  }
+  const followed = counts.followed ? followedText(counts.followed, n, soon) : null;
+  if (followed) slots.followed = followed;
+  else if (counts.quiet < n) slots.unfollowed = "no headline on a strong cluster's name came after its first print";
+  for (const k of Object.keys(CLAUSES)) if (shareText(counts[k], n)) slots[k] = CLAUSES[k](counts[k], n);
+  if (!counts.far && !counts.rich && cs.every((c) => finite(c.z) && finite(c.ivg))) slots.calm = "none had a best strike " + FAR_LINE + " or a best print priced " + RICH_LINE;
   for (const k of Object.keys(slots)) if (slots[k] === null || slots[k] === undefined) delete slots[k];
   return { session: doc.session, n, slots, counts, leaders: leaders.map((c) => c.id) };
 }
 
 export const DEBRIEF_SYSTEM = [
   "You write the Neuron's debrief of one session of the Waterfall, a page that flags option prints by a stated rule.",
-  "Write two sentences in plain English, three at most.",
-  "Write a slot such as {{premium}} wherever a figure, a date or a name goes, using only the slots listed. Never type a digit, a number word or a ticker.",
+  "Write two sentences in plain English, three at most, each of them short.",
+  "Write a slot such as {{premium}} wherever a figure, a date, a span of time or a name goes, using only the slots listed. Never type a digit, a number word or a ticker.",
   "First sentence: how many clusters scored strong on the day, what was bought and the premium, with the leaders.",
-  "Then what stood out among them, using only the slots given: the ones a headline followed after their first print, the ones that came with no headline at all, the ones far from the price, the ones priced above their usual volatility, the ones that swept.",
+  "Then one sentence on what stood out, joining at most three of the clause slots, each written as it is, such as: What stood out: {{followed}}, and {{far}}.",
   "Describe the prints only. Never say who traded, why they traded, or what the price will do.",
   "Never use the words insider, informed, smart money, whale, will, would, could, might, likely, expect, suggest, indicate, signal, imply, prove, confirm, buy, sell, you or we.",
   "No markup, no list, no quotation marks, no heading. Answer with the debrief alone.",
@@ -131,9 +148,7 @@ export function debriefPrompt(facts) {
   const lines = ["Slots (slot, value, meaning):"];
   for (const [k, v] of Object.entries(facts.slots)) lines.push("{{" + k + "}}: " + v + ", " + FALL_DEBRIEF_SLOTS[k]);
   lines.push("");
-  lines.push("Every strong cluster was bought above the midpoint, out of the money, with the day's volume past the contract's open interest.");
-  if (!facts.slots.followed) lines.push("No headline on a strong cluster's name came after its first print.");
-  if (!facts.slots.far && !facts.slots.rich) lines.push("None sat two typical moves from the price or was priced five points above its usual volatility.");
+  if (facts.n === 1) lines.push("No other cluster scored strong that day: write about it alone, never among them.");
   return { system: DEBRIEF_SYSTEM, user: lines.join("\n") };
 }
 
@@ -195,14 +210,6 @@ export function vetDebrief(text, facts) {
   return { ok: true, raw: out, text: filled, dropped: dropped.concat(kept.slice(FALL_DEBRIEF.sentencesMax).map(() => ({ why: "extra", culprit: "" }))) };
 }
 
-const FEATURE_SAID = Object.freeze({
-  followed: (s) => "a headline on the name followed {{followed}}" + (s.followedLead ? ", the soonest {{followedLead}}" : ""),
-  quiet: () => "{{quiet}} came with no headline before or after",
-  far: () => "{{far}} sat two typical moves or more from the price",
-  rich: () => "{{rich}} paid a volatility five points or more above the name's 30-day level",
-  sweeps: () => "{{sweeps}} swept several exchanges",
-});
-
 export function ruleDebrief(facts) {
   if (!facts || !facts.slots || !facts.slots.day) return null;
   const s = facts.slots;
@@ -216,7 +223,7 @@ export function ruleDebrief(facts) {
     parts.push("{{clusters}} scored strong on {{day}}, {{split}}, {{premium}} in all across {{names}}.");
     parts.push("The most premium went to {{leaders}}.");
   }
-  const said = FALL_DEBRIEF_ORDER.filter((k) => s[k]).slice(0, 2).map((k) => FEATURE_SAID[k](s));
+  const said = FALL_DEBRIEF_ORDER.filter((k) => s[k]).slice(0, 2).map((k) => "{{" + k + "}}");
   if (said.length) {
     const line = said.join(", and ") + ".";
     parts.push(line.charAt(0).toUpperCase() + line.slice(1));
