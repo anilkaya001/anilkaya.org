@@ -682,7 +682,7 @@ Numbered D1 migrations, applied by `wrangler d1 execute --file`; `schema.sql` ho
 | `migrations/0023_flows_quarantine.sql` |  |  |
 | `migrations/0024_flows_vendor_meter.sql` |  | flows-ledger, flows-live |
 | `migrations/0025_member_state.sql` |  | flows-member-export, flows-member-since, flows-member-state, flows-member-worker |
-| `migrations/0030_flows_preclose_dispatch.sql` |  |  |
+| `migrations/0030_flows_preclose_dispatch.sql` |  | flows-live |
 
 ### `server/routes/flows-rt.js`, `tests/server-rt.mjs`
 
