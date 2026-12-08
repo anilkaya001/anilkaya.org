@@ -56,6 +56,15 @@ const dec = (k) => UNIVERSE.cols[k].map((v) => (v === null ? null : v / SCALE[k]
 const RELATIONS_OK = Object.freeze({ status: "ok", ticker: "SYX101", generatedAt: "2026-12-07T23:20:00.000Z", n: 120,
   partners: [["SYX202", 0.61], ["SYX303", 0.44], ["SYX404", 0.41], ["SYX505", 0.38], ["SYX606", 0.35], ["SYX707", 0.33], ["SYX808", 0.31]].map(([t, r]) => ({ t, r })),
   group: { size: 4, r: 0.55, sector: "Technology", members: ["SYX101", "SYX202", "SYX303", "SYX404"] } });
+const ALL = ["flagged", "moves", "screen", "reports", "relations", "neuron", "waterfall"];
+const CL = (o) => ({ v: 1, session: DAY, r: "c", e: "2026-12-18", top: 91, ct: 1200, ks: 2, sw: 2, first: Date.parse(iso("15:28:00")), last: Date.parse(iso("15:40:00")), note: null, ...o });
+const FALL_OK = Object.freeze({ status: "ok", session: DAY, rows: [
+  CL({ id: "SYX101|c|2026-12-18", t: "SYX101", s: 86.4, n: 4, pc: 320000000, ts: Date.parse(iso("15:31:00")), note: { by: "model", text: "Four call prints on two strikes, two of them sweeps.", at: Date.parse(iso("15:32:00")), k: 4 } }),
+  CL({ id: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91.2, n: 1, ks: 1, sw: 0, ct: 300, pc: 75000000, ts: Date.parse(iso("16:02:00")), note: { by: "rule", text: "One put print scored strong.", at: Date.parse(iso("16:03:00")), k: 1 } }),
+  CL({ id: "SYX303|c|2027-01-15", t: "SYX303", s: 86.4, n: 3, ks: 3, sw: 1, ct: 900, pc: 410000000, ts: Date.parse(iso("15:50:00")) }),
+  CL({ id: "bad", t: "SYX404", s: 99, n: 0, pc: 100, ts: 1 }),
+  CL({ id: "bad2", t: "SYX505", r: "x", s: 99, n: 2, pc: 100, ts: 1 }),
+] });
 const NOTE = (h, m, text, tickers) => ({ from: Date.parse(iso(h + ":" + m + ":00")) - 300000, to: Date.parse(iso(h + ":" + m + ":00")), at: Date.parse(iso(h + ":" + m + ":20")), n: 4, tickers, text, llm: true, model: "m", modelName: "M" });
 const NEURON_OK = Object.freeze({ v: 1, mode: "model", status: "ok", session: DAY, sent: 4, notes: [
   NOTE("16", "05", "Calls took 81% of $3.2M flagged in SYX101 and SYX202.", ["SYX101", "SYX202"]),
@@ -79,7 +88,9 @@ function leafBattery(M) {
     const s = M.planSchema();
     same(s.name, "lookups", "the plan's schema is named lookups");
     const item = s.schema.properties.tools.items;
-    same(item.properties.name.enum, Object.keys(M.ASK_TOOLS), "the schema names every lookup and no other");
+    same(item.properties.name.enum, ALL.filter((n) => n !== "waterfall"), "a member's schema names every open lookup and not the Waterfall");
+    same(M.planSchema(ALL).schema.properties.tools.items.properties.name.enum, ALL, "an owner's names the Waterfall too");
+    same(M.OPEN_TOOLS, ALL.filter((n) => n !== "waterfall"), "the Waterfall is the one lookup not open to every member");
     same(item.required.slice().sort(), Object.keys(item.properties).sort(), "a strict schema requires every field");
     same([s.schema.additionalProperties, item.additionalProperties, s.schema.properties.tools.maxItems], [false, false, M.ASK_TOOL.max], "no extra field, at most three lookups");
     same(item.properties.column.enum, Object.keys(M.SCREEN_COLUMNS), "the screen's columns are the site's own");
@@ -87,7 +98,8 @@ function leafBattery(M) {
 
   run("prompt", () => {
     const p = M.planPrompt("x".repeat(900), "SYX101");
-    for (const name of Object.keys(M.ASK_TOOLS)) check(p.user.includes("- " + name + ": "), "the planner is told about " + name);
+    for (const name of ALL.filter((n) => n !== "waterfall")) check(p.user.includes("- " + name + ": "), "the planner is told about " + name);
+    check(!p.user.includes("- waterfall: ") && M.planPrompt("q", null, ALL).user.includes("- waterfall: "), "and about the Waterfall only when the asker may open it");
     check(p.user.includes("Page ticker: SYX101") && M.planPrompt("q", null).user.includes("Page ticker: none"), "the planner is told the page's ticker or none");
     check(p.user.endsWith("Question: " + "x".repeat(400)), "and the question, cut at 400 characters");
   });
@@ -104,6 +116,8 @@ function leafBattery(M) {
       [{ name: "moves", k: 2, side: "both" }, { name: "screen", column: "chg", order: "high" }, { name: "reports", days: 5 }], "a value outside its list falls back to the lookup's default");
     same(M.parsePlan(JSON.stringify({ tools: ["flagged", "moves", "reports", "neuron", "screen"].map((name) => full({ name })) })).map((c) => c.name), ["flagged", "moves", "reports"], "at most three lookups");
     same(M.normalizeCall(full({ ticker: " brk.b " })), { name: "flagged", ticker: "BRK.B", right: "both" }, "a class share is a ticker");
+    same([M.parsePlan(JSON.stringify({ tools: [full({ name: "waterfall", ticker: "syx101" })] })), M.parsePlan(JSON.stringify({ tools: [full({ name: "waterfall", ticker: "syx101" })] }), ALL)],
+      [[], [{ name: "waterfall", ticker: "SYX101" }]], "a Waterfall lookup is dropped for a member and kept for an owner");
   });
 
   run("rule", () => {
@@ -115,6 +129,8 @@ function leafBattery(M) {
     same(M.rulePlan("highest implied volatility names", ""), [{ name: "screen", column: "iv30", order: "high" }], "the highest implied volatility");
     same(M.rulePlan("cheapest IV", ""), [{ name: "screen", column: "iv30", order: "low" }], "the lowest implied volatility");
     same(M.rulePlan("hello there", ""), [], "a greeting looks nothing up");
+    same(M.rulePlan("which prints look like insiders in SYX101", "SYX101", ALL), [{ name: "waterfall", ticker: "SYX101" }, { name: "flagged", ticker: "SYX101", right: "both" }], "an owner asking about informed prints: the Waterfall, then the flagged windows");
+    same(M.rulePlan("which prints look like insiders in SYX101", "SYX101"), [{ name: "flagged", ticker: "SYX101", right: "both" }], "a member asking the same: the flagged windows alone");
     check(M.rulePlan("flow, moves, earnings, IV and the neuron today", "").length === M.ASK_TOOL.max, "and the rule keeps to three lookups");
   });
 
@@ -202,8 +218,23 @@ function leafBattery(M) {
     check(/switched off/.test(M.neuronFacts({ status: "off" }).silence) && /no live read/.test(M.neuronFacts({ status: "pending", notes: [] }).silence), "off and pending say so");
   });
 
+  run("waterfall", () => {
+    const usable = FALL_OK.rows.filter((r) => r.n >= 1 && (r.r === "c" || r.r === "p"));
+    const all = M.waterfallFacts(FALL_OK, { ticker: "" });
+    same(all.facts[0].say, "3 clusters of prints have scored strong in the session of " + DAY + " so far, " + money(usable.reduce((n, r) => n + r.pc, 0) / 100) + " of premium in them.", "the count and the premium in dollars of every usable strong cluster");
+    same(all.facts.filter((f) => !/\/note\//.test(f.id)).slice(1).map((f) => f.say.split(" ")[0]), ["SYX202", "SYX303", "SYX101"], "strongest first, the larger premium first on an equal score");
+    same(all.facts.find((f) => f.id === "tool:waterfall/SYX101|c|2026-12-18").say, "SYX101 calls expiring 2026-12-18: a strong cluster of 4 prints on 2 strikes, 1,200 contracts and " + money(3200000) + " of premium, 2 of them sweeps, first print at " + clock(Date.parse(iso("15:28:00"))) + ", strong from " + clock(Date.parse(iso("15:31:00"))) + ", scored 86 of 100 by the Waterfall's rule.", "a cluster says its prints, strikes, contracts, premium, sweeps, first print, when it turned strong and its score");
+    same(all.facts.find((f) => f.id === "tool:waterfall/note/SYX101|c|2026-12-18").say, "The Neuron's note on SYX101 calls expiring 2026-12-18: Four call prints on two strikes, two of them sweeps.", "the Neuron's note follows its cluster");
+    same(all.facts.find((f) => f.id === "tool:waterfall/note/SYX202|p|2026-12-11").say, "The Neuron's note on SYX202 puts expiring 2026-12-11, written by the site's rule: One put print scored strong.", "a note the rule wrote says so");
+    check(!all.facts.some((f) => /SYX404|SYX505/.test(f.say)), "a cluster with no print or no right is not read");
+    const one = M.waterfallFacts(FALL_OK, { ticker: "SYX303" });
+    same([one.facts[0].say, one.facts[0].topic], ["1 cluster of prints has scored strong on SYX303 in the session of " + DAY + " so far, " + money(4100000) + " of premium in them.", ["tool", "SYX303"]], "one name's clusters");
+    same(M.waterfallFacts(FALL_OK, { ticker: "SYX999" }).facts.map((f) => f.say), ["No cluster of prints has scored strong on SYX999 in the session of " + DAY + " so far."], "none on a name is a fact");
+    same([M.waterfallFacts({ status: "closed" }).silence, M.waterfallFacts({ status: "unavailable" }).silence, M.waterfallFacts(null).silence], ["The Waterfall is open to the owner only.", "The Waterfall could not be read.", "The Waterfall could not be read."], "a closed or unread Waterfall is a silence");
+  });
+
   run("run", () => {
-    same(M.toolKeys([{ name: "flagged" }, { name: "moves" }, { name: "screen" }, { name: "reports" }, { name: "relations", ticker: "SYX101" }, { name: "neuron" }]), ["alerts", "neuron", "relations", "universe"], "each lookup's stored key, once");
+    same(M.toolKeys([{ name: "flagged" }, { name: "moves" }, { name: "screen" }, { name: "reports" }, { name: "relations", ticker: "SYX101" }, { name: "neuron" }, { name: "waterfall", ticker: "" }]), ["alerts", "neuron", "relations", "universe", "waterfall"], "each lookup's stored key, once");
     const out = M.runTools([{ name: "flagged", ticker: "", right: "both" }, { name: "flagged", ticker: "", right: "calls" }, { name: "neuron" }], { alerts: ALERTS, neuron: NEURON_OK });
     const ids = out.facts.map((f) => f.id);
     same(ids.length, new Set(ids).size, "a window two lookups both find is one fact");
@@ -214,7 +245,7 @@ function leafBattery(M) {
 
   run("guard", () => {
     const facts = M.runTools([{ name: "flagged", ticker: "", right: "both" }, { name: "moves", k: 2, side: "both" }, { name: "reports", days: 5 }], { alerts: ALERTS, universe: UNIVERSE }).facts
-      .concat(M.relationsFacts(RELATIONS_OK).facts, M.neuronFacts(NEURON_OK).facts, M.screenFacts(UNIVERSE, { column: "dIv1d", order: "low" }).facts);
+      .concat(M.relationsFacts(RELATIONS_OK).facts, M.neuronFacts(NEURON_OK).facts, M.screenFacts(UNIVERSE, { column: "dIv1d", order: "low" }).facts, M.waterfallFacts(FALL_OK, { ticker: "" }).facts);
     for (const f of facts) {
       const g = guardAnswer(f.say, facts, { modals: true });
       check(g.ok, "a model that quotes the fact back passes the answer guard: " + f.say.slice(0, 80) + " " + JSON.stringify(g.rejected));
@@ -243,10 +274,36 @@ const fakeDb = ({ live = null, nowRow = null } = {}) => {
 const liveRow = (doc) => ({ payload: typeof doc === "string" ? doc : JSON.stringify(doc), read_at: Date.parse(iso("16:05:00")), session: DAY, cadence_s: 300, source: "w", writer: "worker", updated_at: 1 });
 const reader = (map, log) => async (env, key) => { log.push(key); if (map[key] instanceof Error) throw map[key]; return map[key] === undefined ? null : { payload: JSON.stringify(map[key]) }; };
 
+const pulse = (answer, log = []) => ({
+  idFromName: (n) => { log.push("id:" + n); return "id"; },
+  get: () => ({ fetch: async (req) => { log.push(new URL(req.url).pathname + new URL(req.url).search); return typeof answer === "function" ? answer() : answer; } }),
+});
+const frames = (rows, session = DAY) => new Response(JSON.stringify([{ v: 1, k: "wn", sq: 3, snap: true, meta: { session }, rows }, { v: 1, k: "ctl", t: "closed" }]), { status: 200 });
+
 async function serverBattery(S) {
   const fails = [];
   const check = (c, m) => { if (!c) fails.push(m); };
   try {
+    {
+      const log = [];
+      const env = { FLOWS_RT_MODE: "on", PULSE: pulse(() => frames(FALL_OK.rows), log) };
+      const got = await S.fallRows(env, { open: true });
+      check(got.status === "ok" && got.session === DAY && got.rows.length === FALL_OK.rows.length, "an owner's Waterfall read is the hub's note topic as it holds it");
+      check(log.join(",") === "id:pulse:1,/snap?k=wn", "one snapshot of the note topic from the one hub, nothing else: " + log.join(","));
+      const closed = [];
+      check((await S.fallRows({ ...env, PULSE: pulse(() => frames([]), closed) }, { open: false })).status === "closed" && closed.length === 0, "a member's question never reaches the hub");
+      check((await S.fallRows({ PULSE: pulse(() => frames([])) }, { open: true })).status === "unavailable", "with the rail off the Waterfall is not read");
+      check((await S.fallRows({ FLOWS_RT_MODE: "on" }, { open: true })).status === "unavailable", "with no hub bound it is not read");
+      check((await S.fallRows({ FLOWS_RT_MODE: "on", PULSE: pulse(() => new Response("{}", { status: 404 })) }, { open: true })).status === "unavailable", "a refused snapshot is unread");
+      check((await S.fallRows({ FLOWS_RT_MODE: "on", PULSE: pulse(() => new Response(JSON.stringify([{ k: "wf", rows: [] }]))) }, { open: true })).status === "unavailable", "a snapshot without the note topic is unread");
+      const t0 = Date.now();
+      const hung = await Promise.race([S.fallRows({ FLOWS_RT_MODE: "on", PULSE: pulse(() => new Promise(() => {})) }, { open: true, timeoutMs: 60 }), new Promise((done) => setTimeout(() => done({ status: "hung" }), 1500))]);
+      check(hung.status === "unavailable" && Date.now() - t0 < 1000, "a hub that does not answer is given up on at the deadline");
+      const viaData = await S.askToolData({ FLOWS_RT_MODE: "on", PULSE: pulse(() => frames(FALL_OK.rows)) }, ["waterfall"], { read: reader({}, []), fallOpen: true });
+      check(viaData.waterfall && viaData.waterfall.status === "ok", "the lookup reads the Waterfall for an owner");
+      const memberData = await S.askToolData({ FLOWS_RT_MODE: "on", PULSE: pulse(() => frames(FALL_OK.rows)) }, ["waterfall"], { read: reader({}, []) });
+      check(memberData.waterfall && memberData.waterfall.status === "closed", "and keeps it closed when the caller may not open it");
+    }
     const nightly = { v: 1, session: "2026-12-04", rows: [{ t: "SYX909", prem: 5 }] };
     {
       const db = fakeDb({ live: liveRow(ALERTS) });
@@ -294,7 +351,7 @@ async function serverBattery(S) {
 }
 
 deep(await serverBattery(SERVER), [], "THE READER: the session's live windows before the nightly, an unreadable row skipped, nothing read twice and nothing the plan did not ask for");
-checks += 13;
+checks += 23;
 
 const LEAF_PLANTS = [
   ["a move as a simple return", [["const z = Math.log(1 + c) / s;", "const z = c / s;"]]],
@@ -314,7 +371,12 @@ const LEAF_PLANTS = [
   ["the same window twice", [["for (const f of out.facts) if (!seen.has(f.id)) facts.push(f);", "for (const f of out.facts) facts.push(f);"]]],
   ["a move without its sign", [["const signedPct = (f, dp = 2) => (finite(f) ? formatFixed(100 * f, { dp, plus: true, suffix: \"%\" }) : null);", "const signedPct = (f, dp = 2) => (finite(f) ? formatFixed(Math.abs(100 * f), { dp, suffix: \"%\" }) : null);"]]],
   ["a typical-day threshold of one", [["if (Math.abs(z) < k ||", "if (Math.abs(z) < 1 ||"]]],
-  ["an unknown lookup accepted", [["if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name)) return null;", "if (!raw || typeof raw !== \"object\") return null;\n  if (!Object.prototype.hasOwnProperty.call(NEEDS, raw.name)) return { name: String(raw.name) };"]]],
+  ["the Waterfall offered to members", [["export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS).filter((n) => n !== \"waterfall\"));", "export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS));"]]],
+  ["clusters by premium, not score", [[".sort((a, c) => (c.s - a.s) || (c.pc - a.pc)", ".sort((a, c) => (c.pc - a.pc) || (c.s - a.s)"]]],
+  ["a rule's note given to the model", [["(r.note.by === \"model\" ? \"\" : \", written by the site's rule\")", "\"\""]]],
+  ["cents read as dollars", [["const total = rows.reduce((n, r) => n + r.pc, 0) / CENTS;", "const total = rows.reduce((n, r) => n + r.pc, 0);"]]],
+  ["an unknown lookup accepted", [["if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !allowedOf(names).includes(raw.name)) return null;", "if (!raw || typeof raw !== \"object\") return null;\n  if (!Object.prototype.hasOwnProperty.call(NEEDS, raw.name)) return { name: String(raw.name) };"]]],
+  ["an owner's lookup let through for a member", [["if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !allowedOf(names).includes(raw.name)) return null;", "if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name)) return null;"]]],
 ];
 for (const [title, transforms] of LEAF_PLANTS) {
   const M = await loadMutated("shared/flows-ask-tools.js", transforms);
@@ -325,6 +387,8 @@ const SERVER_PLANTS = [
   ["the nightly before the live windows", [["  if (doc && Array.isArray(doc.rows)) return doc;\n  const stored", "  const stored"], ["  return night && Array.isArray(night.rows) ? night : null;", "  return night && Array.isArray(night.rows) ? night : doc && Array.isArray(doc.rows) ? doc : null;"]]],
   ["no nightly fallback", [["  const stored = await read(env, \"flowalerts\").catch(() => null);\n  const night = stored ? parse(stored.payload) : null;\n  return night && Array.isArray(night.rows) ? night : null;", "  return null;"]]],
   ["every source read for every plan", [["const want = new Set(Array.isArray(keys) ? keys : []);", "const want = new Set([\"alerts\", \"universe\", \"relations\", \"neuron\"]);"]]],
+  ["a closed Waterfall read anyway", [["  if (!open) return { status: \"closed\" };\n", ""]]],
+  ["a hub that never answers waited on", [["const res = await Promise.race([stub.fetch(new Request(\"https://pulse.internal/snap?k=wn\", { method: \"GET\" })), late]);", "const res = await stub.fetch(new Request(\"https://pulse.internal/snap?k=wn\", { method: \"GET\" }));"]]],
   ["a failed read thrown", [["read(env, \"universe\").then((s) => (s ? parse(s.payload) : null), () => null)", "read(env, \"universe\").then((s) => (s ? parse(s.payload) : null))"]]],
 ];
 for (const [title, transforms] of SERVER_PLANTS) {
@@ -344,7 +408,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
   const PLAN_SYS = LEAF.PLAN_SYSTEM.split("\n")[0];
   const plan = (tools) => JSON.stringify({ tools: tools.map((o) => ({ ticker: "", right: "both", k: 2, side: "both", column: "chg", order: "high", days: 5, ...o })) });
   const ASKREQ = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const world = (mode, script) => {
+  const world = (mode, script, extra = {}) => {
     const f = H.fakeD1();
     F.seed(f, {});
     f.put("brief", { v: 1, sessionDate: F.SESSION, generatedAt: F.GENERATED, facts: [], silences: { pending: [], unreadable: [], quiet: [], unavailable: [] } });
@@ -362,7 +426,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
         return { response: "{}", usage: { prompt_tokens: 10, completion_tokens: 1 } };
       },
     };
-    const env = { AI: ai, FLOWS_ASK_MODEL: ASKM, FLOWS_ASK_FALLBACK_MODEL: "", FLOWS_ASK_NEURONS: "5500,36400", FLOWS_READ_MODEL: READ, FLOWS_READ_NEURONS: "1600,3200", FLOWS_READ_MODE: "off", FLOWS_NOW_READ: "rule", ...(mode === undefined ? {} : { FLOWS_ASK_TOOLS: mode }) };
+    const env = { AI: ai, FLOWS_ASK_MODEL: ASKM, FLOWS_ASK_FALLBACK_MODEL: "", FLOWS_ASK_NEURONS: "5500,36400", FLOWS_READ_MODEL: READ, FLOWS_READ_NEURONS: "1600,3200", FLOWS_READ_MODE: "off", FLOWS_NOW_READ: "rule", ...(mode === undefined ? {} : { FLOWS_ASK_TOOLS: mode }), ...extra };
     const outcomes = () => f.db.prepare("SELECT surface, outcome, n FROM flows_ai_outcome ORDER BY surface, outcome").all().map((r) => [r.surface, r.outcome, r.n]);
     return { f, log, env, outcomes };
   };
@@ -434,6 +498,26 @@ for (const [title, transforms] of SERVER_PLANTS) {
     await a.settle();
     deep(a.body.tools.ran.map((r) => r.name), ["relations", "neuron", "reports"], "three lookups run");
     deep(a.body.tools.silences.map((s) => s.tool), ["relations", "neuron"], "what is not published says so as a silence, never a zero");
+  }
+
+  {
+    const { FIXTURE_ROSTER } = await import("./lib/fixture-roster.mjs");
+    const hub = { FLOWS_RT_MODE: "on", FLOWS_FALL: "owner", PULSE: pulse(() => frames(FALL_OK.rows)) };
+    const owner = world("model", { plan: [{ name: "waterfall", ticker: "" }], answer: () => "SYX202 puts scored 91 of 100 by the Waterfall's rule." }, { ...hub, FLOWS_RT_USERS: FIXTURE_ROSTER[0] });
+    const get = await H.client(owner.f.D1, owner.env);
+    const a = await get("/api/flows/ask", ASKREQ({ question: "which prints look informed today", subject: null }));
+    await a.settle();
+    ok(owner.log.plans[0].input.response_format.json_schema.schema.properties.tools.items.properties.name.enum.includes("waterfall"), "THE OWNER'S PLAN may name the Waterfall");
+    deep(a.body.tools.ran.map((r) => [r.name, r.facts]), [["waterfall", 6]], "and the Waterfall's strong clusters and the Neuron's notes on them are looked up");
+    ok(a.body.facts.some((x) => x.id === "tool:waterfall/note/SYX101|c|2026-12-18"), "the notes are among the picked facts");
+    eq(a.body.llm, true, "and an answer quoting the cluster's score passes the guard");
+    const member = world("model", { plan: [{ name: "waterfall", ticker: "" }], answer: () => "Nothing to add." }, { ...hub, FLOWS_RT_USERS: "someone-else" });
+    const getM = await H.client(member.f.D1, member.env);
+    const b = await getM("/api/flows/ask", ASKREQ({ question: "which prints look informed today", subject: null }));
+    await b.settle();
+    ok(!member.log.plans[0].input.response_format.json_schema.schema.properties.tools.items.properties.name.enum.includes("waterfall"), "A MEMBER'S PLAN cannot name it");
+    deep(b.body.tools.ran.map((r) => r.name), [], "and a plan that names it anyway looks nothing up");
+    ok(!JSON.stringify(b.body.facts).includes("SYX101|c"), "so no cluster reaches a member's answer");
   }
   restore();
 }

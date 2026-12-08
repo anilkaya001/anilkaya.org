@@ -90,6 +90,7 @@ import { gatherPages, chainCacheGet, chainCachePut, singleFlight, SC_PAGE_SIZE, 
 
 import { Pulse as RtPulse } from "./shared/flows-rt-hub.js";
 import * as FLOWS_FALL_NOTE from "./shared/flows-fall-note.js";
+import * as FLOWS_FALL from "./shared/flows-fall.js";
 import * as FLOWS_NOW from "./shared/flows-neuron-now.js";
 import * as FLOWS_TOOLS from "./shared/flows-ask-tools.js";
 
@@ -2105,31 +2106,33 @@ async function askQuestion(request) {
   return { question: raw.slice(0, ASK_QUESTION_MAX), subject: askSubject(body) };
 }
 
-async function askPlan(env, question, subject) {
+async function askPlan(env, question, subject, names) {
   const chain = readChain(env);
   if (!env.AI || !chain.length) return { plan: null, guard: "no-model" };
-  const { system, user } = FLOWS_TOOLS.planPrompt(question, subject);
+  const { system, user } = FLOWS_TOOLS.planPrompt(question, subject, names);
   const said = await aiCall(env, aiDeps(env), { surface: "plan", chain,
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
-    opts: { maxTokens: FLOWS_TOOLS.ASK_TOOL.maxTokens, temperature: FLOWS_TOOLS.ASK_TOOL.temperature, schema: FLOWS_TOOLS.planSchema() } });
+    opts: { maxTokens: FLOWS_TOOLS.ASK_TOOL.maxTokens, temperature: FLOWS_TOOLS.ASK_TOOL.temperature, schema: FLOWS_TOOLS.planSchema(names) } });
   if (!said.text) return { plan: null, guard: typeof said.guard === "string" ? said.guard : "unreachable" };
-  const plan = FLOWS_TOOLS.parsePlan(said.text);
+  const plan = FLOWS_TOOLS.parsePlan(said.text, names);
   await said.call.settle(plan ? { llm: true, guard: null } : { llm: false, guard: "plan:unparsable" }, plan ? null : said.text.slice(0, 40));
   return { plan, guard: plan ? null : "plan:unparsable", model: said.model || null };
 }
 
-async function askTools(env, question, subject) {
+async function askTools(env, question, subject, session) {
   const mode = FLOWS_TOOLS.askToolsMode(env);
   if (mode === "off" || !env.DB) return { by: "off", ran: [], facts: [], silences: [] };
+  const fallOpen = FLOWS_FALL.fallOpen(env, rtIsOwner(rtSwitches(env), session && session.username));
+  const names = fallOpen ? Object.keys(FLOWS_TOOLS.ASK_TOOLS) : FLOWS_TOOLS.OPEN_TOOLS;
   let plan = null;
   let by = "rule";
   let guard = mode === "rule" ? "rule-mode" : null;
   if (mode === "model") {
-    const asked = await askPlan(env, question, subject).catch(() => ({ plan: null, guard: "unreachable" }));
+    const asked = await askPlan(env, question, subject, names).catch(() => ({ plan: null, guard: "unreachable" }));
     if (asked.plan) { plan = asked.plan; by = "model"; } else guard = asked.guard;
   }
-  if (plan === null) plan = FLOWS_TOOLS.rulePlan(question, askTicker(question, subject));
-  const data = plan.length ? await askToolData(env, FLOWS_TOOLS.toolKeys(plan), { read: readFlowsPayload, label: modelName }) : {};
+  if (plan === null) plan = FLOWS_TOOLS.rulePlan(question, askTicker(question, subject), names);
+  const data = plan.length ? await askToolData(env, FLOWS_TOOLS.toolKeys(plan), { read: readFlowsPayload, label: modelName, fallOpen }) : {};
   const out = FLOWS_TOOLS.runTools(plan, data);
   return { by, guard, ran: out.ran, facts: out.facts, silences: out.silences };
 }
@@ -2154,7 +2157,7 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session)
   }
   const sel = FLOWS_ASK.selectFacts(pool, question,
     subject === null ? undefined : { subject: { tickers: [subject] } });
-  const [dossier, tools] = await Promise.all([askDossier(env, ctx, subject, question, session), askTools(env, question, subject)]);
+  const [dossier, tools] = await Promise.all([askDossier(env, ctx, subject, question, session), askTools(env, question, subject, session)]);
   const { picked: selected, withheld, capped } = sel;
   const picked = (dossier.facts.length ? selected.concat(dossier.facts) : selected).concat(tools.facts);
   const why = (dossier.facts.length ? sel.why + " Plus " + dossier.facts.length + (dossier.facts.length === 1 ? " fact" : " facts") + " from the company dossier." : sel.why) +

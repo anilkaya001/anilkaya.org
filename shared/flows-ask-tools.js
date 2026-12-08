@@ -21,6 +21,7 @@ export const ASK_TOOL = Object.freeze({
   reports: 10,
   partners: 5,
   reads: 3,
+  clusters: 6,
 });
 
 export const ASK_TOOLS = Object.freeze({
@@ -30,7 +31,12 @@ export const ASK_TOOLS = Object.freeze({
   reports: "the names whose next earnings report falls within the next few sessions",
   relations: "the names whose daily moves track one ticker's beyond the market",
   neuron: "the Neuron's latest live reads of the session's flagged flow",
+  waterfall: "the Waterfall's clusters of option prints that scored strong in the session, for one ticker or for the whole market: premium, prints, strikes, sweeps, when each turned strong and the Neuron's note on it",
 });
+
+export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS).filter((n) => n !== "waterfall"));
+
+const allowedOf = (names) => (Array.isArray(names) ? Object.keys(ASK_TOOLS).filter((n) => names.includes(n)) : OPEN_TOOLS.slice());
 
 export const SCREEN_COLUMNS = Object.freeze({
   chg: "the move in the last session",
@@ -50,15 +56,16 @@ const ARGS = Object.freeze({
   days: (v) => (Number.isInteger(v) && v >= 1 && v <= 5 ? v : 5),
 });
 const NEEDS = Object.freeze({
-  flagged: ["ticker", "right"], moves: ["k", "side"], screen: ["column", "order"], reports: ["days"], relations: ["ticker"], neuron: [],
+  flagged: ["ticker", "right"], moves: ["k", "side"], screen: ["column", "order"], reports: ["days"], relations: ["ticker"], neuron: [], waterfall: ["ticker"],
 });
 
-export function planSchema() {
+export function planSchema(names) {
+  const allowed = allowedOf(names);
   const item = {
     type: "object",
     additionalProperties: false,
     properties: {
-      name: { type: "string", enum: Object.keys(ASK_TOOLS) },
+      name: { type: "string", enum: allowed },
       ticker: { type: "string" },
       right: { type: "string", enum: ["calls", "puts", "both"] },
       k: { type: "integer", enum: [2, 3, 4] },
@@ -80,9 +87,10 @@ export const PLAN_SYSTEM = [
   "Answer with JSON alone, in the form {\"tools\": [...]}.",
 ].join("\n");
 
-export function planPrompt(question, subject) {
+export function planPrompt(question, subject, names) {
+  const allowed = allowedOf(names);
   const lines = ["Lookups:"];
-  for (const [name, about] of Object.entries(ASK_TOOLS)) lines.push("- " + name + ": " + about + (NEEDS[name].length ? " (fields used: " + NEEDS[name].join(", ") + ")" : ""));
+  for (const [name, about] of Object.entries(ASK_TOOLS).filter(([n]) => allowed.includes(n))) lines.push("- " + name + ": " + about + (NEEDS[name].length ? " (fields used: " + NEEDS[name].join(", ") + ")" : ""));
   lines.push("Columns for screen: " + Object.entries(SCREEN_COLUMNS).map(([k, v]) => k + " (" + v + ")").join(", ") + ".");
   lines.push("");
   lines.push("Page ticker: " + (typeof subject === "string" && subject ? subject : "none"));
@@ -90,8 +98,8 @@ export function planPrompt(question, subject) {
   return { system: PLAN_SYSTEM, user: lines.join("\n") };
 }
 
-export function normalizeCall(raw) {
-  if (!raw || typeof raw !== "object" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name)) return null;
+export function normalizeCall(raw, names) {
+  if (!raw || typeof raw !== "object" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !allowedOf(names).includes(raw.name)) return null;
   const call = { name: raw.name };
   for (const key of NEEDS[raw.name]) call[key] = ARGS[key](raw[key]);
   if (raw.name === "relations" && !call.ticker) return null;
@@ -100,11 +108,11 @@ export function normalizeCall(raw) {
 
 const callKey = (c) => JSON.stringify(c);
 
-export function planOf(calls) {
+export function planOf(calls, names) {
   const out = [];
   const seen = new Set();
   for (const raw of Array.isArray(calls) ? calls : []) {
-    const c = normalizeCall(raw);
+    const c = normalizeCall(raw, names);
     if (!c || seen.has(callKey(c))) continue;
     seen.add(callKey(c));
     out.push(c);
@@ -113,19 +121,20 @@ export function planOf(calls) {
   return out;
 }
 
-export function parsePlan(text) {
+export function parsePlan(text, names) {
   if (typeof text !== "string") return null;
   const body = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   let doc = null;
   try { doc = JSON.parse(body); } catch { doc = null; }
   if (!doc || typeof doc !== "object" || !Array.isArray(doc.tools)) return null;
-  return planOf(doc.tools);
+  return planOf(doc.tools, names);
 }
 
-export function rulePlan(question, subject) {
+export function rulePlan(question, subject, names) {
   const q = String(question || "");
   const ticker = ARGS.ticker(subject);
   const calls = [];
+  if (allowedOf(names).includes("waterfall") && /\b(insider\w*|informed|waterfall|suspicious|strong cluster\w*|before (?:the )?news|ahead of (?:the )?news)\b/i.test(q)) calls.push({ name: "waterfall", ticker });
   if (/\b(flag\w*|unusual|sweep\w*|block\w*|whale\w*|insider\w*|premium|flow\w*|order\w*|bought|buying|sold|selling|calls?|puts?)\b/i.test(q)) {
     calls.push({ name: "flagged", ticker, right: /\bputs?\b/i.test(q) && !/\bcalls?\b/i.test(q) ? "puts" : /\bcalls?\b/i.test(q) && !/\bputs?\b/i.test(q) ? "calls" : "both" });
   }
@@ -136,7 +145,7 @@ export function rulePlan(question, subject) {
   if (ticker && /\b(relat\w*|correl\w*|together|peer\w*|similar|track\w*)\b/i.test(q)) calls.push({ name: "relations", ticker });
   if (/\b(implied vol\w*|\biv\b|volatil\w*)\b/i.test(q)) calls.push({ name: "screen", column: "iv30", order: /\b(low\w*|cheap\w*|least)\b/i.test(q) ? "low" : "high" });
   if (/\b(neuron|live read|right now|so far|this session|today)\b/i.test(q)) calls.push({ name: "neuron" });
-  return planOf(calls);
+  return planOf(calls, names);
 }
 
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
@@ -283,6 +292,38 @@ export function neuronFacts(body) {
   return { facts, used: facts.length };
 }
 
+const CENTS = 100;
+const clusterRow = (r) => Boolean(r) && typeof r === "object" && typeof r.id === "string" && typeof r.t === "string" && (r.r === "c" || r.r === "p")
+  && typeof r.e === "string" && finite(r.s) && finite(r.pc) && r.pc > 0 && Number.isSafeInteger(r.n) && r.n >= 1 && finite(r.ts);
+
+export function waterfallFacts(body, { ticker = "" } = {}) {
+  const b = body && typeof body === "object" ? body : {};
+  if (b.status === "closed") return { facts: [], used: 0, silence: "The Waterfall is open to the owner only." };
+  if (b.status !== "ok") return { facts: [], used: 0, silence: "The Waterfall could not be read." };
+  const session = typeof b.session === "string" ? b.session : null;
+  const rows = (Array.isArray(b.rows) ? b.rows : []).filter(clusterRow).filter((r) => !ticker || r.t === ticker)
+    .sort((a, c) => (c.s - a.s) || (c.pc - a.pc) || (a.id < c.id ? -1 : a.id > c.id ? 1 : 0));
+  const where = (ticker ? " on " + ticker : "") + (session ? " in the session of " + session : " in the session");
+  if (!rows.length) return { facts: [fact("waterfall/none/" + (ticker || "all"), "No cluster of prints has scored strong" + where + " so far.", "waterfall", null, [ticker])], used: 0 };
+  const total = rows.reduce((n, r) => n + r.pc, 0) / CENTS;
+  const facts = [fact("waterfall/sum/" + (ticker || "all"), rows.length + (rows.length === 1 ? " cluster of prints has" : " clusters of prints have") + " scored strong" + where + " so far, " + money(total) + " of premium in them.", "waterfall", null, [ticker])];
+  for (const r of rows.slice(0, ASK_TOOL.clusters)) {
+    const name = r.t + " " + (r.r === "c" ? "calls" : "puts") + " expiring " + r.e;
+    const parts = [name + ": a strong cluster of " + r.n + (r.n === 1 ? " print" : " prints") + (Number.isSafeInteger(r.ks) && r.ks > 0 ? " on " + r.ks + (r.ks === 1 ? " strike" : " strikes") : "")
+      + (finite(r.ct) ? ", " + formatFixed(r.ct, { dp: 0, group: true }) + " contracts" : "") + " and " + money(r.pc / CENTS) + " of premium"];
+    if (Number.isSafeInteger(r.sw) && r.sw > 0) parts.push(r.sw + (r.sw === 1 ? " of them a sweep" : " of them sweeps"));
+    if (finite(r.first)) parts.push("first print at " + clock(r.first));
+    parts.push("strong from " + clock(r.ts));
+    parts.push("scored " + formatFixed(r.s, { dp: 0 }) + " of 100 by the Waterfall's rule");
+    const at = new Date(r.ts).toISOString();
+    facts.push(fact("waterfall/" + r.id, parts.join(", ") + ".", "waterfall", at, [r.t]));
+    if (r.note && typeof r.note.text === "string" && r.note.text) {
+      facts.push(fact("waterfall/note/" + r.id, "The Neuron's note on " + name + (r.note.by === "model" ? "" : ", written by the site's rule") + ": " + r.note.text, "waterfall", finite(r.note.at) ? new Date(r.note.at).toISOString() : at, [r.t]));
+    }
+  }
+  return { facts, used: Math.min(rows.length, ASK_TOOL.clusters) };
+}
+
 export function toolKeys(plan) {
   const keys = new Set();
   for (const c of Array.isArray(plan) ? plan : []) {
@@ -290,6 +331,7 @@ export function toolKeys(plan) {
     else if (c.name === "moves" || c.name === "screen" || c.name === "reports") keys.add("universe");
     else if (c.name === "relations") keys.add("relations");
     else if (c.name === "neuron") keys.add("neuron");
+    else if (c.name === "waterfall") keys.add("waterfall");
   }
   return [...keys].sort();
 }
@@ -307,6 +349,7 @@ export function runTools(plan, data) {
     else if (c.name === "reports") out = reportsFacts(d.universe, c);
     else if (c.name === "relations") out = relationsFacts(d.relations ? d.relations(c.ticker) : null);
     else if (c.name === "neuron") out = neuronFacts(d.neuron);
+    else if (c.name === "waterfall") out = waterfallFacts(d.waterfall, c);
     else continue;
     const seen = new Set(facts.map((f) => f.id));
     for (const f of out.facts) if (!seen.has(f.id)) facts.push(f);

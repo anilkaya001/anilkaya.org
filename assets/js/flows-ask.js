@@ -312,6 +312,7 @@
     reports: (c) => "the reports in the next " + c.days + " sessions",
     relations: (c) => c.ticker + "'s relations",
     neuron: () => "the Neuron's live reads",
+    waterfall: (c) => "the Waterfall's strong clusters" + (c.ticker ? " on " + c.ticker : ""),
   };
   function lookupsSaid(tools) {
     const ran = tools && Array.isArray(tools.ran) ? tools.ran.filter((c) => c && LOOKUP_SAID[c.name]) : [];
