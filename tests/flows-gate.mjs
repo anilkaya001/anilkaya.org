@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { SMILE_GATE, GATE_STATES, OPEN_WINDOW, smileGate, kinkWidth, quoteGap, openingExpiry, pathClock } from "../shared/flows-gate.js";
-import { SMILE_LINES, quoteSpacing, sigmaFloor, ssviPhi } from "../shared/flows-quant-smile.js";
+import { SMILE_GATE, GATE_STATES, OPEN_WINDOW, smileGate, kinkWidth, quoteGap, openingExpiry, pathClock, insideWideQuotes } from "../shared/flows-gate.js";
+import { SMILE_LINES, quoteSpacing, sigmaFloor, ssviPhi, fitStats, twoSidedOf } from "../shared/flows-quant-smile.js";
+import { ENGINE_LINES } from "../shared/flows-quant-engine.js";
 import { loadMutated, ROOT } from "./truth/mutants.mjs";
 
 let checks = 0;
@@ -55,6 +56,16 @@ function battery(G) {
   say(st({ method: "ssvi", n: 4, params: { rho: 0 } }) === "sound" && st({ method: "ssvi", n: 3, params: { rho: 0 } }) === "thin", "an SSVI curve needs four");
   say(st({ method: "mixture", n: 6, params: {} }) === "sound" && st({ method: "mixture", n: 5, params: {} }) === "thin", "a mixture needs six");
   say(st(svi({ rmseIvPts: 3 })) === "sound" && st(svi({ rmseIvPts: 3.001 })) === "loose", "a fit more than three volatility points from its quotes is loose");
+  const wide = (o = {}) => svi({ rmseIvPts: 5, fitInSpread: 1, fitInTwoSided: 0.8, twoSided: 10, ...o });
+  say(st(wide()) === "sound" && G.insideWideQuotes(wide()) === true,
+    "A FIT FIVE POINTS FROM THE MIDS IS DRAWN WHEN IT SITS INSIDE THE SPREAD OF FOUR IN FIVE OF ITS TWO-SIDED QUOTES: the quotes are wide and do not contradict it");
+  say(st(wide({ fitInTwoSided: 0.7999 })) === "loose" && st(wide({ fitInTwoSided: 0.8 })) === "sound", "the share's line is four in five, from both sides");
+  say(st(wide({ rmseIvPts: 8 })) === "sound" && st(wide({ rmseIvPts: 8.001 })) === "loose", "and the mids may be no more than eight points away: past that the quotes say too little about the curve");
+  say(st(wide({ twoSided: 3, fitInTwoSided: 1 })) === "sound" && st(wide({ twoSided: 2, fitInTwoSided: 1 })) === "loose", "three two-sided quotes at least");
+  say(st(wide({ fitInTwoSided: null, twoSided: 0 })) === "loose" && st(wide({ fitInTwoSided: undefined, twoSided: undefined })) === "loose",
+    "A CARD STORED BEFORE THE TWO-SIDED SHARE KEEPS THE OLD RULE, and quotes with one side never count: a curve under an ask with no bid is inside any spread");
+  say(st(wide({ fitInTwoSided: "0.9", twoSided: "10" })) === "loose", "a share written as text is no share");
+  say(st(svi({ rmseIvPts: 1, fitInTwoSided: 0.1, twoSided: 20 })) === "sound", "and the share never withholds a fit close to its mids: tight spreads would fail tight fits");
   say(st(svi({ rmseIvPts: null })) === "sound" && st(svi({ n: null })) === "sound" && st(svi({ n: "3" })) === "sound" && st(withParams({ rho: null, sigma: null })) === "sound" && st(withParams({ m: null, sigma: 0.2 })) === "sound", "A NULL NEVER BECOMES A ZERO: a figure the card does not carry fails nothing");
   say(st(svi({ fitInSpread: 0.1 })) === "sound", "the share of quotes inside their spread is not a check: tight spreads would fail tight fits");
   say(st(withParams({ sigma: 0.001 }, { n: 3, rmseIvPts: 9, dk: 0.02 })) === "bound" && st(svi({ n: 2, rmseIvPts: 9 })) === "thin", "the first failed check names the state: kink, then quotes, then error");
@@ -87,7 +98,7 @@ function battery(G) {
   return out;
 }
 
-eq(battery({ smileGate, kinkWidth, quoteGap, openingExpiry, pathClock }), [], "the gate holds every line from both sides");
+eq(battery({ smileGate, kinkWidth, quoteGap, openingExpiry, pathClock, insideWideQuotes }), [], "the gate holds every line from both sides");
 eq(GATE_STATES.slice().sort(), ["bound", "flat", "loose", "none", "sound", "thin"], "six states, and no other");
 ok(Object.isFrozen(SMILE_GATE) && Object.isFrozen(SMILE_GATE.MIN_QUOTES) && Object.isFrozen(OPEN_WINDOW), "the lines are frozen");
 eq([OPEN_WINDOW.FROM, OPEN_WINDOW.TO], [7, 60], "the opening window is seven to sixty days");
@@ -101,6 +112,21 @@ ok(Math.abs(SMILE_GATE.SIGMA_EDGE - SMILE_LINES.SIGMA_FLOOR * 1.01) < 1e-12, "an
   eq(sigmaFloor([0, 0.001, 0.002]), SMILE_LINES.SIGMA_FLOOR, "never under the absolute floor");
   eq([quoteSpacing([0.1]), quoteSpacing([0.1, 0.1]), sigmaFloor([0.1])], [null, null, SMILE_LINES.SIGMA_FLOOR], "one strike, or one strike twice, has no spacing");
   ok(ssviPhi(0.04, 1.5, 0.3) === PHI, "the gate's phi is the fitter's own");
+}
+
+ok(SMILE_GATE.WIDE_IN_SPREAD === ENGINE_LINES.FIT_CLEAN_IN_SPREAD, "THE WIDE LINE IS THE ENGINE'S OWN LINE FOR A CLEAN FIT: four in five quotes inside their spread");
+{
+  const T = 0.1, params = { a: 0.004, b: 0.02, rho: -0.3, m: 0, sigma: 0.15 };
+  const iv = (k) => Math.sqrt((params.a + params.b * (params.rho * (k - params.m) + Math.sqrt((k - params.m) ** 2 + params.sigma ** 2))) / T);
+  const at = (k, lo, hi, o = {}) => ({ k, iv: iv(k) + 0.06, ivBid: lo === null ? null : iv(k) + lo, ivAsk: hi === null ? null : iv(k) + hi, ...o });
+  const pts = [at(-0.2, -0.1, 0.2), at(-0.1, 0.01, 0.2), at(0, -0.05, 0.05), at(0.1, null, 0.2), at(0.2, -0.02, 0.01), at(0.25, -0.01, null)];
+  const s = fitStats(params, pts, T);
+  ok(s.twoSided === 4 && Math.abs(s.fitInTwoSided - 0.75) < 1e-12 && Math.abs(s.fitInSpread - 5 / 6) < 1e-12,
+    "THE FITTER COUNTS TWO-SIDED QUOTES APART: of four quotes with a bid and an ask the fit sits inside three, while the one-sided ask and bid both count as inside the old share");
+  const zero = fitStats(params, [at(0, null, 0.1), { k: 0.1, iv: iv(0.1), ivBid: 0, ivAsk: iv(0.1) + 0.1 }], T);
+  ok(zero.twoSided === 0 && zero.fitInTwoSided === null, "a zero bid is not a side: with no two-sided quote there is no share, never zero");
+  eq(twoSidedOf(s), { fitInTwoSided: s.fitInTwoSided, twoSided: 4 }, "and the slice takes both figures as the fitter gave them");
+  eq(twoSidedOf(null), { fitInTwoSided: null, twoSided: null }, "a slice with no statistics takes neither");
 }
 
 const PLANTS = [
@@ -117,7 +143,12 @@ const PLANTS = [
   ["rho at its limit fails alone", [["  if (kinked(smile)) return verdicts.bound;\n", "  if (kinked(smile) || Math.abs(fin((smile.params || {}).rho) || 0) >= 0.999) return verdicts.bound;\n"]]],
   ["the quote count is not checked", [["if (n !== null && n < min) return verdicts.thin;", ""]]],
   ["an SVI curve is accepted on four quotes", [["MIN_QUOTES: Object.freeze({ svi: 7,", "MIN_QUOTES: Object.freeze({ svi: 4,"]]],
-  ["the error line is not checked", [["if (rmse !== null && rmse > SMILE_GATE.RMSE_PTS) return verdicts.loose;", ""]]],
+  ["the error line is not checked", [["  if (rmse !== null && rmse > SMILE_GATE.RMSE_PTS && !insideWideQuotes(smile)) return verdicts.loose;\n", ""]]],
+  ["a wide fit is never drawn", [[" && !insideWideQuotes(smile)) return verdicts.loose;", ") return verdicts.loose;"]]],
+  ["a fit inside any share of its spreads is drawn", [["share >= SMILE_GATE.WIDE_IN_SPREAD", "share >= 0"]]],
+  ["no ceiling on a wide fit's error", [["rmse !== null && rmse <= SMILE_GATE.WIDE_RMSE_PTS && two", "rmse !== null && two"]]],
+  ["one two-sided quote is enough", [["two >= SMILE_GATE.WIDE_MIN_TWO_SIDED", "two >= 1"]]],
+  ["quotes with one side counted", [["share = fin(smile && smile.fitInTwoSided)", "share = fin(smile && smile.fitInSpread)"]]],
   ["the error line is at or above", [["rmse > SMILE_GATE.RMSE_PTS", "rmse >= SMILE_GATE.RMSE_PTS"]]],
   ["a flat volatility is a sound curve", [["if (m === \"flat\") return verdicts.flat;", "if (m === \"flat\") return verdicts.sound;"]]],
   ["an unknown method is sound", [["if (min === undefined) return verdicts.none;", ""]]],

@@ -53,6 +53,7 @@ const STRATEGY_BUNDLE = { gzip: 250, why: "Premium Desk decisions 1 and 2: the s
 const DESK_CALLS = { bytes: 2500, why: "Premium Desk decisions 1 and 2: the deferred short-call chunk reads the server's cut and forward records (the lazy engine for cut rows, the bands in the Net delta and Win % cells, the neighbouring-quote range and its information line, the delta floor in the formula, the EV label and the band column of the export), 2.5 KB raw over 8b47e40; it adds nothing to the eager JavaScript" };
 const GLASS_BYTES_PLAIN = (GLASS_V3.bytes + GLASS_LENS.bytes + GLASS_SITE.bytes) / 1024;
 const COLD_GROUND = { bytes: 500, gzip: 150, why: "the cold ground of design 2 and the two edge-fade masks of its top bar are colour values, and the design sheet may hold none, so the three tokens sit in the token block of flows.css, which every Flows route links: 488 B raw and 141 B gzip on each page, measured against cf6b0b73" };
+const GATE_TWO_SIDED = { readBytes: 247, readGzip: 92, quantBytes: 341, quantGzip: 103, why: "the gate draws a fit within eight points of its mids that sits inside the spread of four in five of its two-sided quotes (insideWideQuotes and its three lines in the gate leaf, which rides in the read bundle: 21,776 to 22,023 B raw on the ticker), and the fitter counts two-sided quotes apart (fitStats and twoSidedOf in the browser bundle: 71,852 to 72,193 B raw on the desk and the strategy lab), measured against 67277006" };
 const CURVE_GATE = { bytes: 3759, gzip: 1439, why: "the Fire & Forget gate on the ticker: the gate leaf rides in the read bundle (16,818 to 18,548 B raw, its five reason sentences among them), the glance marks, names and draws a withheld expiry and reads the opening expiry and the path clock from the leaf (91,322 to 92,893 B), and the ticker gates Two worlds, the Smile view and the flow path labels (274,844 to 275,302 B); 1,439 B gzip in all" };
 const GLASS_BYTES = (GLASS_V3.bytes + GLASS_LENS.bytes + GLASS_SITE.bytes + GLASS_REBASE.bytes) / 1024;
 const GLASS_GZIP = (GLASS_V3.gzip + GLASS_LENS.gzip + GLASS_SITE.gzip) / 1024;
@@ -243,6 +244,12 @@ CSS_KIB.tickerPage += ASSET_MARK.tickerCss / 1024;
 CSS_GZIP_KIB.tickerPage += ASSET_MARK.tickerCssGzip / 1024;
 CEILING_KIB.tickerPage += ASSET_MARK.tickerBytes / 1024;
 GZIP_KIB.tickerPage += ASSET_MARK.tickerGzip / 1024;
+CEILING_KIB.tickerPage += GATE_TWO_SIDED.readBytes / 1024;
+GZIP_KIB.tickerPage += GATE_TWO_SIDED.readGzip / 1024;
+for (const page of ["deskPage", "strategyPage"]) {
+  CEILING_KIB[page] += GATE_TWO_SIDED.quantBytes / 1024;
+  GZIP_KIB[page] += GATE_TWO_SIDED.quantGzip / 1024;
+}
 const LOGO_FRAME = { od: "DIR-2026-12-07-27", cssBytes: 65, cssGzip: 40, helperBytes: 415, why: "the owner's direction of 2026-12-07, item 27, every logo filling its G2 box: flows.css gains the rule that draws a framed logo edge to edge with no padding (65 B raw on every route), and flows-asset.js reads the names list's framed flag and marks the box (3,779 to 4,194 B raw, on a page only while FLOWS_ASSETS is on)" };
 for (const name of Object.keys(CSS_KIB)) { CSS_KIB[name] += LOGO_FRAME.cssBytes / 1024; CSS_GZIP_KIB[name] += LOGO_FRAME.cssGzip / 1024; }
 for (const name of ["deskPage", "sidePage", "watchPage"]) {

@@ -1,5 +1,5 @@
 import {
-  SMILE_LINES, sliceSvi, sliceTotalVariance, sviButterflyCheck, sviWingCheck, sliceChecks, fitSviRepaired, fitStats,
+  SMILE_LINES, sliceSvi, sliceTotalVariance, sviButterflyCheck, sviWingCheck, sliceChecks, fitSviRepaired, fitStats, twoSidedOf,
 } from "./flows-quant-smile.js";
 
 export const SURFACE_LINES = Object.freeze({
@@ -140,7 +140,7 @@ function repairable(entry) {
 function repairedSlice(s, params, stats, checks) {
   return {
     T: s.T, F: s.F, D: s.D, method: "svi-repaired", params, n: s.n, kMin: s.kMin, kMax: s.kMax, dk: s.dk,
-    fitInSpread: stats.fitInSpread, rmseIvPts: stats.rmseIv === null ? null : stats.rmseIv * 100, checks, why: "surface.calendar",
+    fitInSpread: stats.fitInSpread, ...twoSidedOf(stats), rmseIvPts: stats.rmseIv === null ? null : stats.rmseIv * 100, checks, why: "surface.calendar",
   };
 }
 

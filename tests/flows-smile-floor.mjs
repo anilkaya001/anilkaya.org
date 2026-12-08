@@ -179,6 +179,43 @@ for (const [name, transforms] of ENGINE_PLANTS) {
   ok(bad.length > 0, `planted wrong build "${name}" is caught (${bad[0] || "NOT CAUGHT"})`);
 }
 
+const WIDE_TRUTH = { a: 0.006, b: 0.06, rho: -0.4, m: 0, sigma: 0.12 };
+const zigzag = (half, swing, oneSided = false) => grid(-0.15, 0.025, 13).map((k, i) => {
+  const mid = ivOf(WIDE_TRUTH)(k) + (i % 2 ? swing : -swing);
+  return { k, iv: mid, ivBid: oneSided ? null : mid - half, ivAsk: mid + half, weight: 1 / Math.pow(2 * half + 0.005, 2) };
+});
+function wideBattery(M, E) {
+  const bad = [];
+  const say = (c, m) => { if (!c) bad.push(m); };
+  const at = (half, swing, oneSided) => M.fitSlice({ F: 100, D: 1, T, points: zigzag(half, swing, oneSided) });
+  const wide = at(0.12, 0.05), tight = at(0.005, 0.05), one = at(0.12, 0.05, true);
+  const sw = E.smileSummary(wide), st = E.smileSummary(tight), so = E.smileSummary(one);
+  say(sw.twoSided === 13 && sw.fitInTwoSided >= 0.8 && sw.rmseIvPts > 3 && sw.rmseIvPts <= 8,
+    "the wide chain's fit sits inside four in five of its two-sided spreads, more than three points from the mids: " + JSON.stringify({ two: sw.twoSided, share: sw.fitInTwoSided, rmse: sw.rmseIvPts }));
+  say(smileGate(sw).sound && E.sliceGate(wide).sound, "so it is drawn, on the page's gate and the engine's alike");
+  say(E.fitGrade(wide, true).g >= 1, "and a structure priced on it is graded");
+  say(smileGate(st).state === "loose" && E.fitGrade(tight, true).g === 0, "the same mids with tight quotes stay withheld: the fit misses their spreads");
+  say(so.twoSided === 0 && so.fitInTwoSided === null && smileGate(so).state === "loose", "quotes with no bid count for nothing, so the three-point rule stands");
+  return bad;
+}
+eq(wideBattery(SMILE, ENGINE), [], "A CURVE INSIDE WIDE TWO-SIDED QUOTES IS DRAWN AND GRADED; tight or one-sided quotes keep the three-point rule");
+const WIDE_SMILE_PLANTS = [
+  ["one-sided quotes counted as two-sided", [["if (fin(p.ivBid) && fin(p.ivAsk) && p.ivBid > 0 && p.ivAsk >= p.ivBid) { two++; if (inside) inTwo++; }\n  }\n  return {\n    n, rmseW", "if (fin(p.ivBid) || fin(p.ivAsk)) { two++; if (inside) inTwo++; }\n  }\n  return {\n    n, rmseW"]]],
+  ["the slice drops the two-sided share", [["fitInSpread: stats.fitInSpread, ...twoSidedOf(stats), rmseIvPts", "fitInSpread: stats.fitInSpread, rmseIvPts"]]],
+];
+const WIDE_ENGINE_PLANTS = [
+  ["the card stores no two-sided share", [["    fitInTwoSided: rpr(slice.fitInTwoSided), twoSided: Number.isInteger(slice.twoSided) ? slice.twoSided : null, rmseIvPts: roundTo(slice.rmseIvPts, 3),", "    rmseIvPts: roundTo(slice.rmseIvPts, 3),"]]],
+  ["the engine's gate reads no two-sided share", [["      fitInTwoSided: rpr(slice.fitInTwoSided), twoSided: Number.isInteger(slice.twoSided) ? slice.twoSided : null,\n", ""]]],
+];
+for (const [name, transforms] of WIDE_SMILE_PLANTS) {
+  const bad = wideBattery(await loadMutated(SMILE_FILE, transforms), ENGINE);
+  ok(bad.length > 0, `planted wrong build "${name}" is caught (${bad[0] || "NOT CAUGHT"})`);
+}
+for (const [name, transforms] of WIDE_ENGINE_PLANTS) {
+  const bad = wideBattery(SMILE, await loadMutated(ENGINE_FILE, transforms));
+  ok(bad.length > 0, `planted wrong build "${name}" is caught (${bad[0] || "NOT CAUGHT"})`);
+}
+
 {
   const dir = nightlyEmit();
   const files = fs.readdirSync(dir).filter((f) => /^-card-[A-Z][A-Z0-9.\-]*\.json$/.test(f));
@@ -209,4 +246,4 @@ for (const [name, transforms] of ENGINE_PLANTS) {
 }
 
 ok(SMILE_GATE.KINK_OVER_SPACING < SMILE.SMILE_LINES.SIGMA_OVER_SPACING, "the gate's line is inside the fitter's floor");
-console.log(`flows-smile-floor: ${checks} checks passed - ${same} smooth fits unchanged to ${worstDrift.toExponential(0)}, ${cured} kinked smiles cured (worst error ${worstRmse.toFixed(2)} points, worst share in spread ${worstFis.toFixed(2)}), no grade on a withheld curve, and ${SMILE_PLANTS.length + ENGINE_PLANTS.length} planted wrong builds`);
+console.log(`flows-smile-floor: ${checks} checks passed - ${same} smooth fits unchanged to ${worstDrift.toExponential(0)}, ${cured} kinked smiles cured (worst error ${worstRmse.toFixed(2)} points, worst share in spread ${worstFis.toFixed(2)}), no grade on a withheld curve, a curve inside wide two-sided quotes drawn, and ${SMILE_PLANTS.length + ENGINE_PLANTS.length + WIDE_SMILE_PLANTS.length + WIDE_ENGINE_PLANTS.length} planted wrong builds`);
