@@ -243,7 +243,11 @@ export function pushable(row) {
 
 const isNewsKey = (k) => typeof k === "string" && k.endsWith(PUSH.newsKey);
 
-const usedOf = (sent, news) => (sent instanceof Set ? [...sent].filter((k) => isNewsKey(k) === news).length : 0);
+const usedOf = (sent, news) => {
+  let n = 0;
+  if (sent instanceof Set) for (const k of sent) if (isNewsKey(k) === news) n++;
+  return n;
+};
 
 export function pushPick(rows, { sent, now, cap = PUSH.perSession }) {
   const out = [];
