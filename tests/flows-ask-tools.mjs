@@ -271,6 +271,7 @@ const fakeDb = ({ live = null, nowRow = null } = {}) => {
       bind: (key) => ({ first: async () => { log.push(key); return key === "live:alerts" ? live : null; } }),
       first: async () => { log.push("now"); return nowRow; },
     }),
+    batch: async () => { log.push("now"); return [{ results: nowRow ? [nowRow] : [] }, { results: [] }]; },
   };
 };
 const liveRow = (doc) => ({ payload: typeof doc === "string" ? doc : JSON.stringify(doc), read_at: Date.parse(iso("16:05:00")), session: DAY, cadence_s: 300, source: "w", writer: "worker", updated_at: 1 });

@@ -537,7 +537,8 @@
   const LIVE_MS = 40 * 60000;
   const LIVE_POLL_MS = 55000;
   const L = { at: 0, body: null, key: null };
-  const liveBox = $("wfLive"), liveAt = $("wfLiveAt"), liveX = $("wfLiveX"), liveMore = $("wfLiveMore");
+  const liveBox = $("wfLive"), liveAt = $("wfLiveAt"), liveX = $("wfLiveX"), liveMore = $("wfLiveMore"), liveT = $("wfLiveT");
+  const briefSource = (d) => (d.by === "model" ? "Model wording" + (d.modelName ? ", " + d.modelName : "") + " · every figure and name printed by the site" : "Written by the site's rule · no model");
   const hhmm = (ms) => clock(ms).slice(0, 5);
   const liveSource = (n) => (n.llm ? "Model wording" + (n.modelName ? ", " + n.modelName : "") + " · every figure, name and side printed by the site" : "Written from the windows' own figures · no model");
   const liveNotes = (b) => (b && b.status === "ok" && Array.isArray(b.notes) ? b.notes.filter((n) => n && typeof n.text === "string" && n.text && finite(n.from) && finite(n.to) && finite(n.at)) : []);
@@ -550,6 +551,21 @@
     const notes = liveNotes(b);
     const n = notes[0] || null;
     const fresh = n && Date.now() - n.at <= LIVE_MS;
+    const brief = !fresh && b && b.debrief && typeof b.debrief.text === "string" && b.debrief.text && typeof b.debrief.session === "string" && (!b.session || b.debrief.session >= b.session) ? b.debrief : null;
+    L.brief = brief;
+    if (brief) {
+      liveBox.dataset.state = "debrief";
+      if (liveT && liveT.textContent !== "Neuron debrief") liveT.textContent = "Neuron debrief";
+      const on = "Session of " + F.day(brief.session);
+      if (liveAt.lastChild.textContent !== on) liveAt.lastChild.textContent = on;
+      if (liveX.textContent !== brief.text) liveX.textContent = brief.text;
+      liveX.title = briefSource(brief) + "." + (brief.record ? " " + brief.record : "");
+      liveMore.disabled = false;
+      liveMore.textContent = "Debrief";
+      L.key = "debrief|" + brief.session;
+      return;
+    }
+    if (liveT && liveT.textContent !== "Neuron live read") liveT.textContent = "Neuron live read";
     const state = !b ? "pending" : b.status === "unavailable" ? "held" : !n ? "pending" : fresh ? (n.llm ? "live" : "rule") : "closed";
     liveBox.dataset.state = state;
     const at = liveAt.lastChild;
@@ -584,6 +600,18 @@
     const notes = liveNotes(L.body);
     const host = $("wfLiveList");
     host.replaceChildren();
+    const head = $("wfLiveDlgT");
+    if (head) head.textContent = L.brief ? "The Neuron's debrief and reads" : "The Neuron's reads this session";
+    if (L.brief) {
+      const d = L.brief;
+      const li = el("li", "wf-lv1 is-debrief" + (d.by === "model" ? " is-model" : ""));
+      const hd = el("div", "wf-lvh");
+      hd.append(el("b", "", "Debrief · session of " + F.day(d.session)));
+      li.append(hd, el("p", "wf-lvt", d.text));
+      if (d.record) li.append(el("p", "wf-lvt", d.record));
+      li.append(el("p", "wf-lvby", briefSource(d)));
+      host.append(li);
+    }
     for (const n of notes) {
       const li = el("li", "wf-lv1" + (n.llm ? " is-model" : ""));
       const h = el("div", "wf-lvh");

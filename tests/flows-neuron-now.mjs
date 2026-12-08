@@ -226,7 +226,7 @@ const SERVER_PLANTS = [
   ["the route gives the oldest note first", [["const notes = state.ring.slice().reverse().map", "const notes = state.ring.slice().map"]]],
   ["the model's note dropped", [["if (said && said.by === \"model\" && typeof said.text === \"string\" && said.text) {", "if (false) {"]]],
   ["rule mode asks the model", [["if (mode === \"model\" && typeof say === \"function\") {", "if (typeof say === \"function\") {"]]],
-  ["a store fault read as pending", [["try { row = await env.DB.prepare(NOW_ROW_SQL).first(); } catch { return { v: NOW_READ.v, mode, status: \"unavailable\", why: \"store\", session: null, notes: [], sent: 0 }; }", "try { row = await env.DB.prepare(NOW_ROW_SQL).first(); } catch { row = null; }"]]],
+  ["a store fault read as pending", [["} catch { return { v: NOW_READ.v, mode, status: \"unavailable\", why: \"store\", session: null, notes: [], sent: 0, debrief: null }; }", "} catch { row = null; }"]]],
 ];
 for (const [title, transforms] of SERVER_PLANTS) {
   const S = await loadMutated("server/neuron-now.js", transforms);

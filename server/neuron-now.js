@@ -1,5 +1,7 @@
 import { NOW_READ, nowDue, nowFacts, nowMode, nowNote, ringOf, ruleNow, validNow } from "../shared/flows-neuron-now.js";
 import { sessionOpen } from "../shared/flows-freshness.js";
+import { validDebrief } from "../shared/flows-fall-debrief.js";
+import { fallOpen } from "../shared/flows-fall.js";
 
 export const NOW_SCOPE = "now";
 
@@ -9,6 +11,8 @@ export const NOW_READ_SQL = Object.freeze([
 ]);
 
 export const NOW_ROW_SQL = "SELECT fingerprint, ideas, generated_at FROM flows_neuron WHERE scope = 'now'";
+
+export const DEBRIEF_ROW_SQL = "SELECT fingerprint, ideas, generated_at FROM flows_neuron WHERE scope = 'debrief'";
 
 export const NOW_WRITE_SQL =
   "INSERT INTO flows_neuron (scope, version, fingerprint, summary, ideas, llm, model, guard, generated_at) " +
@@ -110,8 +114,17 @@ export async function nowReadTick(env, at, { say = null, now = Date.now } = {}) 
   return { wrote: changed, by: note.llm ? "model" : "rule", n: plan.facts.n, why: plan.why, guard: note.guard };
 }
 
-export function nowBody(row, { mode, at, label = (m) => m }) {
-  const base = { v: NOW_READ.v, mode };
+export function debriefOfRow(row, label = (m) => m) {
+  if (!row || typeof row.ideas !== "string") return null;
+  let d = null;
+  try { d = JSON.parse(row.ideas); } catch { return null; }
+  if (!validDebrief(d) || typeof d.session !== "string" || !DAY.test(d.session)) return null;
+  const model = d.by === "model" && typeof d.model === "string" && d.model ? d.model : null;
+  return { session: d.session, by: d.by, text: d.text, record: d.record, at: finite(d.at) ? d.at : null, modelName: model ? label(model) : null };
+}
+
+export function nowBody(row, { mode, at, label = (m) => m, debrief = null }) {
+  const base = { v: NOW_READ.v, mode, debrief: mode === "off" ? null : debriefOfRow(debrief, label) };
   if (mode === "off") return { ...base, status: "off", session: null, notes: [], sent: 0 };
   const state = nowState(row);
   const notes = state.ring.slice().reverse().map((n) => ({
@@ -122,11 +135,18 @@ export function nowBody(row, { mode, at, label = (m) => m }) {
   return { ...base, status: "ok", session: state.session, notes, sent: state.sent, asOf: at };
 }
 
-export async function readNowBody(env, { at = Date.now(), label } = {}) {
+export async function readNowBody(env, { at = Date.now(), label, owner = false } = {}) {
   const mode = nowMode(env);
   if (mode === "off") return nowBody(null, { mode, at, label });
   if (!env || !env.DB) return { v: NOW_READ.v, mode, status: "unavailable", why: "store", session: null, notes: [], sent: 0 };
   let row = null;
-  try { row = await env.DB.prepare(NOW_ROW_SQL).first(); } catch { return { v: NOW_READ.v, mode, status: "unavailable", why: "store", session: null, notes: [], sent: 0 }; }
-  return nowBody(row, { mode, at, label });
+  let debrief = null;
+  try {
+    if (fallOpen(env, owner === true)) {
+      const [a, b] = await env.DB.batch([env.DB.prepare(NOW_ROW_SQL), env.DB.prepare(DEBRIEF_ROW_SQL)]);
+      row = firstRow(a);
+      debrief = firstRow(b);
+    } else row = await env.DB.prepare(NOW_ROW_SQL).first();
+  } catch { return { v: NOW_READ.v, mode, status: "unavailable", why: "store", session: null, notes: [], sent: 0, debrief: null }; }
+  return nowBody(row, { mode, at, label, debrief });
 }

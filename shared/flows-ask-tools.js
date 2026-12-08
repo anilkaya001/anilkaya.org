@@ -3,6 +3,7 @@ import { addEntry, emptyTotals, leanRead, windowEntry } from "./flows-sides.js";
 import { laterCandidate } from "./flows-horizon.js";
 import { clock } from "./flows-time.js";
 import { ivGapText, ivPctText, stretchText } from "./flows-fall-note.js";
+import { validDebrief } from "./flows-fall-debrief.js";
 
 export const ASK_TOOLS_SWITCH = "FLOWS_ASK_TOOLS";
 
@@ -317,10 +318,12 @@ export function waterfallFacts(body, { ticker = "" } = {}) {
   const rows = (Array.isArray(b.rows) ? b.rows : []).filter(clusterRow).filter((r) => !ticker || r.t === ticker)
     .sort((a, c) => (c.s - a.s) || (c.pc - a.pc) || (a.id < c.id ? -1 : a.id > c.id ? 1 : 0));
   const where = (ticker ? " on " + ticker : "") + (session ? " in the session of " + session : " in the session");
-  if (!rows.length) return { facts: [fact("waterfall/none/" + (ticker || "all"), "No cluster of prints " + (b.kept === true ? "scored" : "has scored") + " strong" + where + sofar + ".", "waterfall", null, [ticker])], used: 0 };
+  const d = b.kept === true && !ticker && validDebrief(b.debrief) ? b.debrief : null;
+  const debriefFact = d ? [fact("waterfall/debrief/" + (session || "kept"), "The Neuron's debrief of the session" + (session ? " of " + session : "") + (d.by === "model" ? "" : ", written by the site's rule") + ": " + d.text + (d.record ? " " + d.record : ""), "waterfall", finite(d.at) ? new Date(d.at).toISOString() : null, [])] : [];
+  if (!rows.length) return { facts: [...debriefFact, fact("waterfall/none/" + (ticker || "all"), "No cluster of prints " + (b.kept === true ? "scored" : "has scored") + " strong" + where + sofar + ".", "waterfall", null, [ticker])], used: 0 };
   const total = rows.reduce((n, r) => n + r.pc, 0) / CENTS;
   const verb = b.kept === true ? (rows.length === 1 ? " cluster of prints" : " clusters of prints") : (rows.length === 1 ? " cluster of prints has" : " clusters of prints have");
-  const facts = [fact("waterfall/sum/" + (ticker || "all"), rows.length + verb + " scored strong" + where + sofar + ", " + money(total) + " of premium in them.", "waterfall", null, [ticker])];
+  const facts = [...debriefFact, fact("waterfall/sum/" + (ticker || "all"), rows.length + verb + " scored strong" + where + sofar + ", " + money(total) + " of premium in them.", "waterfall", null, [ticker])];
   for (const r of rows.slice(0, ASK_TOOL.clusters)) {
     const name = r.t + " " + (r.r === "c" ? "calls" : "puts") + " expiring " + r.e;
     const parts = [name + ": a strong cluster of " + r.n + (r.n === 1 ? " print" : " prints") + (Number.isSafeInteger(r.ks) && r.ks > 0 ? " on " + r.ks + (r.ks === 1 ? " strike" : " strikes") : "")

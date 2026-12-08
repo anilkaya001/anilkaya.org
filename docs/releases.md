@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.46.0 · 2026-12-08 · feature · The Neuron debriefs each kept session of the Waterfall
 ## 2.45.0 · 2026-12-08 · feature · The Waterfall's record beyond the market's own move
 ## 2.44.0 · 2026-12-08 · feature · The Waterfall keeps its own track record
 ## 2.43.0 · 2026-12-08 · feature · The Waterfall weighs each print against the name's own past
