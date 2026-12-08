@@ -4,6 +4,7 @@ import vm from "node:vm";
 import { createDecipheriv, createECDH, createHmac } from "node:crypto";
 import * as REAL from "../shared/flows-push.js";
 import * as HUB from "../shared/flows-rt-hub.js";
+import * as POST from "../shared/flows-push-post.js";
 import * as FALL from "../shared/flows-fall.js";
 import * as ROUTES from "../server/routes/flows-push.js";
 import { easternInstant } from "../shared/flows-freshness.js";
@@ -223,7 +224,7 @@ function memoryStore({ failPut = null } = {}) {
 
 const ROSTER = () => ({ clock: null, boards: { long: { rows: [] }, short: { rows: [] }, watch: { rows: [] } }, focus: null });
 
-function rig(H, { start = T1, env = {}, store = memoryStore(), status = () => 201 } = {}) {
+function rig(H, { start = T1, env = {}, store = memoryStore(), status = () => 201, post = null } = {}) {
   const state = { t: start };
   const vendor = createFakeVendor({ session: DAY, clock: () => state.t });
   const fake = createFakeVendorSocket({ clock: () => state.t });
@@ -236,7 +237,7 @@ function rig(H, { start = T1, env = {}, store = memoryStore(), status = () => 20
   };
   const hub = H.createHub({
     env: { FLOWS_RT_MODE: "on", FLOWS_RT_AUDIENCE: "owner", FLOWS_RT_UPSTREAM: "socket", UW_API_KEY: SKEY, UW_BASE: "http://uw.test", FLOWS_FALL: "on", FLOWS_FALL_WATCH: "always", FLOWS_FALL_PUSH: "owner", ...env },
-    now: () => state.t, fetchImpl: fetchFor(vendor), connect: fake.connect, timers, random: () => 0.5, log: () => {}, pushFetch,
+    now: () => state.t, fetchImpl: fetchFor(vendor), connect: fake.connect, timers, random: () => 0.5, log: () => {}, pushSend: pushFetch, ...(post ? { makePost: post.createPushPost } : {}),
     host: { sockets: () => open.filter((x) => x.readyState === 1), wake() {}, store },
     loadRoster: async () => ROSTER(), loadFallContext: async () => ctxOf(),
   });
@@ -279,12 +280,13 @@ const opens = (req, ua) => {
   try { return JSON.parse(td.decode(decrypt(req.init.body, ua.priv, ua.pub, ua.auth).plain)); } catch { return null; }
 };
 
-async function hubBattery(H) {
+async function hubBattery(H, P = null) {
+  const mk = (o = {}) => rig(H, { ...o, post: P });
   const bad = [];
   const want = (cond, msg) => { if (!cond) bad.push(msg); };
   const store = memoryStore();
   let code = 201;
-  const r = rig(H, { store, status: () => code });
+  const r = mk({ store, status: () => code });
   const ua = freshUa();
   const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/dev-1", keys: { p256dh: ua.pub, auth: ua.auth } };
   const gres = await r.route("GET", "/push", "anilkaya");
@@ -320,11 +322,12 @@ async function hubBattery(H) {
   want(r.sent.length === 2 && (store.map.get(REAL.PUSH_STORE.subs) || []).length === 0, `GONE: a device the push service says is gone is dropped (${r.sent.length}, ${(store.map.get(REAL.PUSH_STORE.subs) || []).length})`);
   const st = r.hub.status().fall.push;
   want(st && st.messages === 2 && st.sent === 1 && st.gone === 1 && st.subs === 0, "the rail's status counts the messages and the verdicts (" + JSON.stringify(st && { m: st.messages, s: st.sent, g: st.gone, n: st.subs }) + ")");
+  want(st && st.last && JSON.stringify(st.last.codes) === JSON.stringify({ 410: 1 }) && JSON.stringify(st.last.tally) === JSON.stringify({ gone: 1 }) && !JSON.stringify(st).includes(sub.endpoint), "and the last delivery's status codes, never a device's address (" + JSON.stringify(st && st.last) + ")");
   await r.run(65, 1000);
 
   code = 201;
   await r.route("POST", "/push", "anilkaya", sub);
-  const r2 = rig(H, { store, start: r.state.t + 60000, status: () => 201 });
+  const r2 = mk({ store, start: r.state.t + 60000, status: () => 201 });
   const g2 = await (await r2.route("GET", "/push", "anilkaya")).json();
   want(g2.key === g.key && g2.n === 1, "RESTART: the signing key and the device are the ones kept (" + g2.n + ")");
   r2.join(["wf"]);
@@ -343,23 +346,30 @@ async function hubBattery(H) {
   want(t1.status === 200 && tj.tally && tj.tally.sent === 1 && (opens(r2.sent.at(-1), ua) || {}).tag === "fall:test", "TEST: the owner's test reaches their device");
   want(t2.status === 429 && Number(t2.headers.get("Retry-After")) > 0, "and a second within a minute is refused with its wait");
 
-  const off = rig(H, { env: { FLOWS_FALL_PUSH: "off" } });
+  const offStore = memoryStore();
+  offStore.map.set(REAL.PUSH_STORE.subs, [{ u: "anilkaya", ...REAL.subscriptionOf(sub), at: 0 }]);
+  const off = mk({ store: offStore, env: { FLOWS_FALL_PUSH: "off" } });
   want((await off.route("GET", "/push", "anilkaya")).status === 404, "OFF: with the switch off the routes say not found");
-  off.hub.push.subs = [{ u: "anilkaya", ...REAL.subscriptionOf(sub), at: 0 }];
-  off.hub.push.vapid = await REAL.vapidOf(await REAL.makeVapid());
   off.join(["wf"]);
   await off.run(3);
   off.fake.push("option_trades", ot({ executed_at: off.state.t - 200, created_at: off.state.t - 160 }));
   await off.run(2);
-  want(off.sent.length === 0 && off.hub.status().fall.push.messages === 0 && ![...off.store.map.keys()].some((k) => k.startsWith(REAL.PUSH_STORE.sent)), "and nothing is sent, composed or kept");
+  want(off.sent.length === 0 && off.hub.status().fall.push.messages === 0 && ![...off.store.map.keys()].some((k) => k.startsWith(REAL.PUSH_STORE.sent) || k === REAL.PUSH_STORE.key), "and nothing is sent, composed or kept, nor a signing key made, though a device from an earlier switch is stored");
+
+  const bare = mk();
+  bare.join(["wf"]);
+  await bare.run(3);
+  bare.fake.push("option_trades", ot({ executed_at: bare.state.t - 200, created_at: bare.state.t - 160 }));
+  await bare.run(2);
+  want(bare.sent.length === 0 && bare.hub.status().fall.push.messages === 0 && ![...bare.store.map.keys()].some((k) => k.startsWith(REAL.PUSH_STORE.sent)), "NO DEVICE: with no device turned on a strong cluster composes nothing and writes nothing");
 
   const lateStore = memoryStore();
-  const before = rig(H, { store: lateStore, env: { FLOWS_FALL_PUSH: "off" } });
+  const before = mk({ store: lateStore, env: { FLOWS_FALL_PUSH: "off" } });
   before.join(["wf"]);
   await before.run(3);
   before.fake.push("option_trades", ot({ executed_at: before.state.t - 200, created_at: before.state.t - 160 }));
   await before.run(65, 1000);
-  const after = rig(H, { store: lateStore, start: before.state.t + 30000 });
+  const after = mk({ store: lateStore, start: before.state.t + 30000 });
   await after.route("POST", "/push", "anilkaya", sub);
   after.join(["wf"]);
   await after.run(5);
@@ -368,7 +378,7 @@ async function hubBattery(H) {
   const mixed = memoryStore();
   const mua = freshUa();
   const memberSub = { u: "member1", endpoint: "https://fcm.googleapis.com/fcm/send/dev-2", p256dh: mua.pub, auth: mua.auth, at: 0 };
-  const rm = rig(H, { store: mixed });
+  const rm = mk({ store: mixed });
   await rm.route("POST", "/push", "anilkaya", sub);
   mixed.map.set(REAL.PUSH_STORE.subs, [...mixed.map.get(REAL.PUSH_STORE.subs), memberSub]);
   rm.hub.push.subs = null;
@@ -380,7 +390,7 @@ async function hubBattery(H) {
   want(rm.sent.length === 1 && rm.sent[0].url === sub.endpoint, `OWNER ONLY: a member's device kept from an earlier switch receives nothing while the switch says owner (${rm.sent.map((x) => x.url.slice(-5)).join(",")})`);
 
   const refused = memoryStore({ failPut: (k) => k.startsWith(REAL.PUSH_STORE.sent) });
-  const nr = rig(H, { store: refused });
+  const nr = mk({ store: refused });
   await nr.route("POST", "/push", "anilkaya", sub);
   nr.join(["wf"]);
   await nr.run(3);
@@ -574,15 +584,18 @@ const LEAF_PLANTS = [
 ];
 
 const HUB_PLANTS = [
-  { id: "restored-clusters-sent", transforms: [["    if (out.rows.length > 0 && !meta.restored) this.pushQueue(out.rows, session);", "    if (out.rows.length > 0) this.pushQueue(out.rows, session);"]] },
-  { id: "sent-list-not-kept", transforms: [["      await this.store.put(PUSH_STORE.sent + session, [...sent].slice(-PUSH.sentMax));", "      void PUSH.sentMax;"]] },
-  { id: "gone-device-kept", transforms: [["      this.push.subs = this.push.subs.filter((x) => !gone.has(x.endpoint));\n", ""]] },
-  { id: "every-device-sent", transforms: [["    await this.pushDeliver(message, (u) => pushOpen(this.env, this.isOwner(u)), now);", "    await this.pushDeliver(message, () => true, now);"]] },
-  { id: "signing-key-not-kept", transforms: [["          await this.store.put(PUSH_STORE.key, made);\n", ""]] },
-  { id: "kept-devices-dropped-on-reload", transforms: [["        this.push.subs = (Array.isArray(subs) ? subs : []).map(storedSub).filter(Boolean);", "        this.push.subs = (Array.isArray(subs) ? subs : []).filter((x) => x && typeof x.u === \"string\" && !subscriptionOf(x).error);"]] },
-  { id: "test-without-a-wait", transforms: [["      if (Number.isFinite(last) && now - last < PUSH.testEveryMs) {", "      if (false) {"]] },
-  { id: "route-open-to-members", transforms: [["    if (!u || !pushOpen(this.env, this.isOwner(u)) || !this.store) return fail(404, \"push_off\", \"Not found\");", "    if (!u || !this.store) return fail(404, \"push_off\", \"Not found\");"]] },
-  { id: "switch-off-still-sends", transforms: [["    return pushMode(this.env) !== \"off\" && fallMode(this.env) !== \"off\" && !!this.store;", "    return fallMode(this.env) !== \"off\" && !!this.store;"]] },
+  { id: "restored-clusters-sent", target: "shared/flows-rt-hub.js", transforms: [["    if (out.rows.length > 0 && !meta.restored) this.post.queue(out.rows, session);", "    if (out.rows.length > 0) this.post.queue(out.rows, session);"]] },
+  { id: "sent-list-not-kept", target: "shared/flows-push-post.js", transforms: [["      await store().put(PUSH_STORE.sent + session, [...sent].slice(-PUSH.sentMax));", "      void PUSH.sentMax;"]] },
+  { id: "gone-device-kept", target: "shared/flows-push-post.js", transforms: [["      state.subs = state.subs.filter((x) => !gone.has(x.endpoint));\n", ""]] },
+  { id: "every-device-sent", target: "shared/flows-push-post.js", transforms: [["    await deliverAll(message, admitted, now);", "    await deliverAll(message, () => true, now);"]] },
+  { id: "signing-key-not-kept", target: "shared/flows-push-post.js", transforms: [["          await db.put(PUSH_STORE.key, made);\n", ""]] },
+  { id: "kept-devices-dropped-on-reload", target: "shared/flows-push-post.js", transforms: [["        state.subs = (Array.isArray(subs) ? subs : []).map(storedSub).filter(Boolean);", "        state.subs = (Array.isArray(subs) ? subs : []).filter((x) => x && typeof x.u === \"string\" && !subscriptionOf(x).error);"]] },
+  { id: "test-without-a-wait", target: "shared/flows-push-post.js", transforms: [["      if (Number.isFinite(last) && now - last < PUSH.testEveryMs) {", "      if (false) {"]] },
+  { id: "route-open-to-members", target: "shared/flows-push-post.js", transforms: [["    if (!u || !admitted(u) || !db) return fail(404, \"push_off\", \"Not found\");", "    if (!u || !db) return fail(404, \"push_off\", \"Not found\");"]] },
+  { id: "switch-off-still-sends", target: "shared/flows-push-post.js", transforms: [["  const on = () => pushMode(env) !== \"off\" && fallMode(env) !== \"off\" && !!store();", "  const on = () => fallMode(env) !== \"off\" && !!store();"]] },
+  { id: "status-without-codes", target: "shared/flows-push-post.js", transforms: [["    state.last = { at: now, n: verdicts.length, tally, codes };", "    state.last = { at: now, n: verdicts.length, tally };"]] },
+  { id: "written-for-no-device", target: "shared/flows-push-post.js", transforms: [["    if (!state.subs.some((x) => admitted(x.u))) return;\n", ""]] },
+  { id: "owner-read-from-another-list", target: "shared/flows-push-post.js", transforms: [["  const isOwner = (u) => typeof u === \"string\" && u.length > 0 && rtIsOwner(rtSwitches(env), u);", "  const isOwner = (u) => typeof u === \"string\" && u.length > 0;"]] },
 ];
 
 const ROUTE_PLANTS = [
@@ -597,8 +610,8 @@ const ROUTE_PLANTS = [
 {
   let killed = 0;
   for (const m of HUB_PLANTS) {
-    const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
-    const caught = (await hubBattery(mod)).length > 0;
+    const mod = await loadMutated(m.target, m.transforms);
+    const caught = (await (m.target === "shared/flows-rt-hub.js" ? hubBattery(mod) : hubBattery(HUB, mod))).length > 0;
     ok(caught, `planted: ${m.id} is caught by the hub battery`);
     if (caught) killed++;
   }

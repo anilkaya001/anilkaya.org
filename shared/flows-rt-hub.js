@@ -2,7 +2,7 @@ import {
   RT_LIMITS, RT_CLOSE, RT_TOPICS, RT_TOPIC_KEYS, RT_DEFAULT_TOPICS, RT_SOCKET_ONLY, RT_PER_NAME, rowsForName, RT_UPSTREAM, RT_REST_SHAPE, RT_ROW_FIELDS,
   frame, ctlFrame, pendingStream, socketOnlyStream, streamEntry, worstEntry, entryHeaders, inSession, closedInfo, parseClientMessage,
   createCounter, createBudget, createLagStats, createTopicState, mergeTopic, snapshotRows, setPxNames, keepNames, flowQuery,
-  rosterPlan, pickFocus, rtSwitches, rtIsOwner, rtCadenceMs, createRedactor, rtSecretsOf,
+  rosterPlan, pickFocus, rtSwitches, rtCadenceMs, createRedactor, rtSecretsOf,
 } from "./flows-rt.js";
 import { phaseAt, FRESH_CLASSES } from "./flows-freshness.js";
 import { priorCloseBase, nightlySources, TICKER_RE } from "./flows-live.js";
@@ -20,7 +20,8 @@ import { GAMMA_LIMITS, keepGammaNames } from "./flows-rt-gamma.js";
 import { FALL_KEEP, FALL_LIMITS, FALL_STORE, createFallBook, flagged, fallContextOf, fallEarly, fallMode, fallRegular, fallWatch, realDay } from "./flows-fall.js";
 import { FALL_NOTE, alertsOf, noteDue, noteFacts, noteMode, noteOf, notesSent, validNote } from "./flows-fall-note.js";
 import { timeMs } from "./flows-live.js";
-import { PUSH, PUSH_STORE, makeVapid, pushMessage, pushMode, pushOpen, pushPick, pushRequest, pushTestMessage, pushVerdict, storedSub, subscriptionCheck, subscriptionOf, vapidOf } from "./flows-push.js";
+import { PUSH_STORE } from "./flows-push.js";
+import { createPushPost } from "./flows-push-post.js";
 
 const T0 = Date.now();
 
@@ -945,14 +946,11 @@ const heldCount = (k, s) => (Array.isArray(s.ring) ? s.ring.length : s.rows.size
 const blankNoteStats = () => ({ asked: 0, model: 0, rule: 0, failed: 0 });
 
 export class RtHub {
-  constructor({ env, now, host, loadRoster = loadRosterFromD1, loadFallContext = loadFallContextFromD1, noteFall = null, pushFetch = null, random = Math.random, log = null, upstreamFactory } = {}) {
+  constructor({ env, now, host, loadRoster = loadRosterFromD1, loadFallContext = loadFallContextFromD1, noteFall = null, pushSend = null, makePost = createPushPost, random = Math.random, log = null, upstreamFactory } = {}) {
     if (typeof upstreamFactory !== "function") throw new Error("an upstream factory is required");
     this.env = env || {};
-    this.pushFetch = typeof pushFetch === "function" ? pushFetch : (url, init) => fetch(url, init);
-    this.push = {
-      vapid: null, subs: null, loading: null, sent: new Map(), queue: [], busy: false, tokens: new Map(), testAt: new Map(), last: null,
-      stats: { messages: 0, sent: 0, gone: 0, limited: 0, retry: 0, refused: 0, failed: 0, capped: 0, lost: 0 },
-    };
+    this.post = makePost({ env: this.env, store: () => this.store, clock: () => this.clock, send: pushSend, log: (key, entry) => this.logOnce(key, entry) });
+    this.push = this.post.state;
     this.cfg = hubConfig(this.env);
     this.now = typeof now === "function" ? now : rtClock(this.env);
     this.host = host;
@@ -1143,7 +1141,7 @@ export class RtHub {
       }
     }
     const out = mergeTopic("wn", t.state, { items: alertsOf(src.meta, this.fallNoteSession === session ? this.fallNotes : null), meta: {}, vendorAt: null });
-    if (out.rows.length > 0 && !meta.restored) this.pushQueue(out.rows, session);
+    if (out.rows.length > 0 && !meta.restored) this.post.queue(out.rows, session);
     const first = !t.hasData;
     t.hasData = true;
     t.readAt = this.now();
@@ -1238,158 +1236,8 @@ export class RtHub {
     return true;
   }
 
-  pushOn() {
-    return pushMode(this.env) !== "off" && fallMode(this.env) !== "off" && !!this.store;
-  }
-
-  isOwner(u) {
-    return typeof u === "string" && u.length > 0 && rtIsOwner(rtSwitches(this.env), u);
-  }
-
-  pushLoad() {
-    if (this.push.vapid && Array.isArray(this.push.subs)) return Promise.resolve(true);
-    if (!this.store) return Promise.resolve(false);
-    if (!this.push.loading) {
-      this.push.loading = (async () => {
-        let vapid = await vapidOf(await this.store.get(PUSH_STORE.key));
-        if (!vapid) {
-          const made = await makeVapid();
-          await this.store.put(PUSH_STORE.key, made);
-          vapid = await vapidOf(made);
-        }
-        const subs = await this.store.get(PUSH_STORE.subs);
-        this.push.subs = (Array.isArray(subs) ? subs : []).map(storedSub).filter(Boolean);
-        this.push.vapid = vapid;
-        return !!vapid;
-      })()
-        .catch(() => { this.logOnce("push-load", { message: "rt push state unreadable" }); return false; })
-        .finally(() => { this.push.loading = null; });
-    }
-    return this.push.loading;
-  }
-
-  async pushSentFor(session) {
-    if (this.push.sent.has(session)) return this.push.sent.get(session);
-    let list;
-    try { list = await this.store.get(PUSH_STORE.sent + session); } catch { return null; }
-    const set = new Set(Array.isArray(list) ? list.filter((x) => typeof x === "string") : []);
-    this.push.sent = new Map([[session, set]]);
-    return set;
-  }
-
-  pushQueue(rows, session) {
-    if (!this.pushOn()) return;
-    for (const row of rows) if (row && typeof row.id === "string") this.push.queue.push({ session, row });
-    const cap = PUSH.perSession * 4;
-    if (this.push.queue.length > cap) this.push.queue.splice(0, this.push.queue.length - cap);
-  }
-
-  pumpPush(now) {
-    if (this.push.busy || !this.push.queue.length) return false;
-    if (!this.pushOn() || !fallRegular(now, this.clock)) {
-      this.push.queue = [];
-      return false;
-    }
-    const items = this.push.queue.splice(0);
-    const session = items[items.length - 1].session;
-    const rows = items.filter((x) => x.session === session).map((x) => x.row);
-    this.push.busy = true;
-    this.pushSend(session, rows, now)
-      .catch(() => this.logOnce("push-send", { message: "rt push failed" }))
-      .finally(() => { this.push.busy = false; });
-    return true;
-  }
-
-  async pushSend(session, rows, now) {
-    if (!(await this.pushLoad())) {
-      this.push.stats.lost += rows.length;
-      return;
-    }
-    const sent = await this.pushSentFor(session);
-    if (!sent) {
-      this.push.stats.lost += rows.length;
-      this.logOnce("push-sent", { message: "rt push sent list unreadable" });
-      return;
-    }
-    const { pick, capped } = pushPick(rows, { sent, now });
-    this.push.stats.capped += capped;
-    if (!pick.length) return;
-    for (const r of pick) sent.add(r.id);
-    try {
-      await this.store.put(PUSH_STORE.sent + session, [...sent].slice(-PUSH.sentMax));
-    } catch {
-      this.push.stats.lost += pick.length;
-      this.logOnce("push-sent", { message: "rt push sent list not saved" });
-      return;
-    }
-    const message = pushMessage(pick);
-    if (!message) return;
-    this.push.stats.messages++;
-    await this.pushDeliver(message, (u) => pushOpen(this.env, this.isOwner(u)), now);
-  }
-
-  async pushDeliver(message, allowed, now) {
-    const subs = (this.push.subs || []).filter((x) => allowed(x.u));
-    const verdicts = await Promise.all(subs.map(async (x) => {
-      let status = null;
-      try {
-        const req = await pushRequest(x, message, this.push.vapid, { now, cache: this.push.tokens });
-        const res = await within(Promise.resolve().then(() => this.pushFetch(req.url, { ...req.init, signal: AbortSignal.timeout(PUSH.timeoutMs) })), PUSH.timeoutMs + 500);
-        status = res && Number.isInteger(res.status) ? res.status : null;
-      } catch {
-        status = null;
-      }
-      return { endpoint: x.endpoint, verdict: pushVerdict(status) };
-    }));
-    for (const v of verdicts) this.push.stats[v.verdict]++;
-    const gone = new Set(verdicts.filter((v) => v.verdict === "gone").map((v) => v.endpoint));
-    if (gone.size) {
-      this.push.subs = this.push.subs.filter((x) => !gone.has(x.endpoint));
-      try { await this.store.put(PUSH_STORE.subs, this.push.subs); } catch { this.logOnce("push-subs", { message: "rt push subscriptions not saved" }); }
-    }
-    const tally = {};
-    for (const v of verdicts) tally[v.verdict] = (tally[v.verdict] || 0) + 1;
-    this.push.last = { at: now, n: verdicts.length, tally };
-    return tally;
-  }
-
-  async pushRoute(request, target, u, now = this.now()) {
-    const fail = (status, code, message, headers = {}) => jsonResponse({ error: { code, message } }, status, headers);
-    if (!u || !pushOpen(this.env, this.isOwner(u)) || !this.store) return fail(404, "push_off", "Not found");
-    if (!(await this.pushLoad())) return fail(503, "push_unavailable", "Notifications cannot be read right now");
-    const mine = () => this.push.subs.filter((x) => x.u === u).length;
-    const save = async (next) => {
-      await this.store.put(PUSH_STORE.subs, next);
-      this.push.subs = next;
-    };
-    const body = async () => {
-      try { return await request.json(); } catch { return null; }
-    };
-    if (target === "/push" && request.method === "GET") return jsonResponse({ v: PUSH.v, mode: pushMode(this.env), key: this.push.vapid.pub, n: mine() });
-    if (target === "/push" && request.method === "POST") {
-      const sub = subscriptionOf(await body());
-      if (sub.error || !(await subscriptionCheck(sub))) return fail(400, "invalid_subscription", "Send the browser's push subscription");
-      const others = this.push.subs.filter((x) => x.endpoint !== sub.endpoint);
-      const own = [...others.filter((x) => x.u === u), { u, ...sub, at: now }].slice(-PUSH.subsPerMember);
-      try { await save([...others.filter((x) => x.u !== u), ...own].slice(-PUSH.subsMax)); } catch { return fail(503, "push_unavailable", "Notifications cannot be saved right now"); }
-      return jsonResponse({ ok: true, n: mine() });
-    }
-    if (target === "/push" && request.method === "DELETE") {
-      const b = await body();
-      const endpoint = b && typeof b.endpoint === "string" ? b.endpoint : "";
-      try { await save(this.push.subs.filter((x) => !(x.u === u && x.endpoint === endpoint))); } catch { return fail(503, "push_unavailable", "Notifications cannot be saved right now"); }
-      return jsonResponse({ ok: true, n: mine() });
-    }
-    if (target === "/push/test" && request.method === "POST") {
-      const last = this.push.testAt.get(u);
-      if (Number.isFinite(last) && now - last < PUSH.testEveryMs) {
-        return fail(429, "rate_limited", "Too many requests; try again shortly.", { "Retry-After": String(Math.ceil((last + PUSH.testEveryMs - now) / 1000)) });
-      }
-      this.push.testAt.set(u, now);
-      const tally = await this.pushDeliver(pushTestMessage(now), (x) => x === u, now);
-      return jsonResponse({ ok: true, tally });
-    }
-    return fail(405, "method_not_allowed", "Method not allowed", { Allow: target === "/push" ? "GET, POST, DELETE" : "POST" });
+  pushRoute(request, target, u, now = this.now()) {
+    return this.post.route(request, target, u, now);
   }
 
   fallFor(now) {
@@ -1998,7 +1846,7 @@ export class RtHub {
     await this.upstream.tick(now);
     const end = this.now();
     this.pumpFallNotes(end);
-    this.pumpPush(end);
+    this.post.pump(end);
     this.saveFall(end);
     if (!this.demand(end)) { this.stop(); return null; }
     this.evaluate(end);
@@ -2131,7 +1979,7 @@ export class RtHub {
       },
       calls: { minuteTotal: this.budget.used(now), perMinute: this.budget.perMinute },
       degraded: this.degraded,
-      fall: { early: this.fallEarlyOn, push: { mode: pushMode(this.env), subs: Array.isArray(this.push.subs) ? this.push.subs.length : null, queued: this.push.queue.length, last: this.push.last, ...this.push.stats }, notes: { ...this.fallNoteStats, held: this.fallNotes.size, busy: this.fallNoteBusy, session: this.fallNoteSession, by: this.noteFall ? "hook" : "rule", dayMax: FALL_NOTE.dayMax } },
+      fall: { early: this.fallEarlyOn, push: this.post.status(), notes: { ...this.fallNoteStats, held: this.fallNotes.size, busy: this.fallNoteBusy, session: this.fallNoteSession, by: this.noteFall ? "hook" : "rule", dayMax: FALL_NOTE.dayMax } },
       killSwitches: { FLOWS_RT_MODE: this.cfg.mode, FLOWS_RT_AUDIENCE: this.cfg.audience, FLOWS_RT_UPSTREAM: this.cfg.upstream },
       topics,
     });
