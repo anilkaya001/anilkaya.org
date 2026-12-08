@@ -50,7 +50,8 @@ export function printOf(o) {
 export function context() {
   return fallContextOf({
     session: PREV, t: NAMES, ed: NAMES.map((_, i) => (i % 9 === 4 ? 3 : 30 + i)), mcap: NAMES.map((_, i) => (i % 7 === 6 ? null : (2 + i * 3) * 1e9 * 1e-8)),
-    units: { ed: ["sessions", 1], mcap: ["usd", 1e-8] },
+    sig: NAMES.map((_, i) => (i % 5 === 2 ? null : 1500 + i * 37)), iv30: NAMES.map((_, i) => (i % 5 === 2 ? null : 350 + i * 11)), ivp: NAMES.map((_, i) => (i % 5 === 2 ? null : (i * 13) % 101)),
+    units: { ed: ["sessions", 1], mcap: ["usd", 1e-8], sig: ["fraction", 1e5], iv30: ["vol", 1000], ivp: ["pct100", 1] },
   });
 }
 

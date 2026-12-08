@@ -8,6 +8,7 @@ import { audit } from "./lib/design2-audit.mjs";
 import { bootUI } from "./lib/ui-boot.mjs";
 import { FALL_RULE, FALL_FUNNEL, flagged } from "../shared/flows-fall.js";
 import { noteFacts, noteOf, notesSent, fillNote } from "../shared/flows-fall-note.js";
+import { fixedHalfUp } from "../shared/flows-display-round.js";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -158,6 +159,10 @@ async function battery(browser, served = {}) {
   await W.settle(page);
   const marked = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].filter((b) => b.querySelector(".wf-nm")).length);
   want(marked >= 1 && marked <= wnotes.length, "notes");
+  const cl = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].map((b) => [b.querySelector(".wf-cn b").textContent, b.querySelector(".wf-cl").textContent]));
+  const listed = w.meta.clusters.filter((c) => Number.isFinite(c.s));
+  const reachOfRow = (c) => (Number.isFinite(c.z) && c.z >= 0.05 ? " · " + fixedHalfUp(c.z, 1) + " typical moves out · " : null);
+  want(cl.length > 0 && cl.some((x, i) => reachOfRow(listed[i])) && cl.some((x, i) => !reachOfRow(listed[i])) && cl.every(([t, line], i) => listed[i] && t === listed[i].t && (reachOfRow(listed[i]) ? line.includes(reachOfRow(listed[i])) : !line.includes("typical moves"))), "norms");
   await tap("#wfTabs .ui-seg-i:nth-of-type(3)");
   await W.settle(page);
   const funnel = await page.evaluate(() => [...document.querySelectorAll("#wfFunnel .wf-fr")].map((r) => [r.querySelector(".wf-fl").textContent, r.querySelectorAll(".n")[0].textContent]));
@@ -194,6 +199,11 @@ async function battery(browser, served = {}) {
   const ws = Object.values(FALL_RULE.weights).map((x) => Math.round(x * 100));
   const present = ws.reduce((s, x, i) => s + (Number.isFinite(known.c[i]) ? x : 0), 0);
   want(comps.length === 5 && comps.every(([, wt, val], i) => (known.c[i] === null ? wt === "out" && val === "—" : wt === Math.round((100 * ws[i]) / present) + "%" && val === String(known.c[i]))), "detail");
+  const factsOf = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#wfDetail .wf-fact")].map((f) => { const k = f.querySelector("i").textContent; return [k, f.textContent.slice(k.length + 1)]; })));
+  const reachText = (z) => fixedHalfUp(z, 1) + " typical moves out";
+  const gapText = (g) => (g < 0 ? "\u2212" : "+") + fixedHalfUp(Math.abs(g), 1) + " pts";
+  const fk = await factsOf();
+  want(Number.isFinite(known.z) && known.z > 0 && fk["Distance"] === reachText(known.z) && Number.isFinite(known.ivg) && fk["IV vs 30-day"] === gapText(known.ivg) && Number.isFinite(known.ivp) && fk["IV percentile"] === String(known.ivp), "norms");
   const notes = await page.evaluate(() => ({ html: document.getElementById("wfDetail").innerHTML, text: document.getElementById("wfDetail").textContent }));
   want(notes.text.includes("<b>Bold</b> claim & more") && !/<b>Bold<\/b>/.test(notes.html), "text");
 
@@ -213,6 +223,12 @@ async function battery(browser, served = {}) {
   want(said.status.startsWith("Neuron note on " + added.row.t), "announce");
   want(said.first === hostile.text && !/<b>Bold<\/b>/.test(said.html), "text");
   want(v.lag === "0.4 s", "lag");
+  if (await tap(`#wfList .wf-rb[data-id="late-1"]`)) {
+    await page.waitForTimeout(150);
+    const fb = await factsOf();
+    const why = await page.evaluate(() => [...document.querySelectorAll("#wfDetail .wf-fact")].filter((f) => f.textContent.endsWith("—") && f.title).map((f) => f.querySelector("i").textContent));
+    want(added.row.z === null && added.row.ivp === null && fb["Distance"] === "—" && fb["IV vs 30-day"] === "—" && fb["IV percentile"] === "—" && ["Distance", "IV vs 30-day", "IV percentile"].every((k) => why.includes(k)), "norms");
+  } else want(false, "norms");
 
   want(await tap("#wfFreeze"), "freeze");
   await page.mouse.move(2, 2);
@@ -280,6 +296,11 @@ const PLANTS = [
   { id: "new-note-silent", why: "announce", t: [["      if (S.primed) fresh.push(n);", "      if (false) fresh.push(n);"]] },
   { id: "rule-wording-called-model", why: "notes", t: [["const byText = (n) => (n.by === \"model\" ? \"Model wording\"", "const byText = (n) => (n.by !== \"never\" ? \"Model wording\""]] },
   { id: "link-ignored", why: "link", t: [["  S.want = hashCluster();\n  window.addEventListener", "  window.addEventListener"]] },
+  { id: "distance-as-a-percent", why: "norms", t: [["  const reachOf = (z) => (finite(z) && z >= 0.05 ? F.px(z, 1) + \" typical moves out\" : null);", "  const reachOf = (z) => (finite(z) && z >= 0.05 ? F.px(z * 100, 1) + \" typical moves out\" : null);"]] },
+  { id: "volatility-gap-unsigned", why: "norms", t: [["finite(row.ivg) ? F.signed(row.ivg, 1) + \" pts\" : null", "finite(row.ivg) ? F.px(Math.abs(row.ivg), 1) + \" pts\" : null"]] },
+  { id: "norms-zero-for-a-name-without", why: "norms", t: [["factLine(\"Distance\", distanceOf(row.z),", "factLine(\"Distance\", distanceOf(row.z) || \"0.0 typical moves out\","]] },
+  { id: "percentile-left-off", why: "norms", t: [["finite(row.ivp) ? F.int(row.ivp) : null", "null"]] },
+  { id: "cluster-reach-from-the-score", why: "norms", t: [["const reach = reachOf(c.z);", "const reach = reachOf(c.s / 10);"]] },
   { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
 ];
 
@@ -333,4 +354,4 @@ try {
   await browser.close();
 }
 
-console.log(`✓ flows-waterfall-render${PART.n > 1 ? " part " + PART.i + "/" + PART.n : ""}: ${checks} checks — the Waterfall page in Chromium against a synthetic session scored by the real rule and played over a scripted rail: the page's lines, weights and gates equal to the rule's, newest first, rows fitted to the panel with none cut, every score bar's segments equal to its components rescaled over those present, levels, premiums and sides, the strip and the funnel conserved, the Neuron's notes newest first with their wording named, opening their cluster and its card, marked on the cluster rows, a new one announced and printed as text, the level, side and ticker filters, the detail's weights with a missing component left out, a hostile headline printed as text, an arriving print on top and marked, the lag behind the print, Freeze holding the list and counting arrivals, arrow keys, the closed and rail-off states, one screen with nothing cut at four sizes and every phone panel, reduced motion, and ${mine.length} of the ${PLANTS.length} planted wrong builds that each fail`);
+console.log(`✓ flows-waterfall-render${PART.n > 1 ? " part " + PART.i + "/" + PART.n : ""}: ${checks} checks — the Waterfall page in Chromium against a synthetic session scored by the real rule and played over a scripted rail: the page's lines, weights and gates equal to the rule's, newest first, rows fitted to the panel with none cut, every score bar's segments equal to its components rescaled over those present, levels, premiums and sides, the strip and the funnel conserved, the Neuron's notes newest first with their wording named, opening their cluster and its card, marked on the cluster rows, a new one announced and printed as text, the level, side and ticker filters, the detail's weights with a missing component left out, each print's distance in typical moves, its volatility against the name's 30-day and the IV percentile, with a dash and its reason for a name the nightly universe does not carry, the cluster rows' best strike, a hostile headline printed as text, an arriving print on top and marked, the lag behind the print, Freeze holding the list and counting arrivals, arrow keys, the closed and rail-off states, one screen with nothing cut at four sizes and every phone panel, reduced motion, and ${mine.length} of the ${PLANTS.length} planted wrong builds that each fail`);

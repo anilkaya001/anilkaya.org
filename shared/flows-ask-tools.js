@@ -2,6 +2,7 @@ import { compactDp, formatFixed, formatScaled } from "./flows-display-round.js";
 import { addEntry, emptyTotals, leanRead, windowEntry } from "./flows-sides.js";
 import { laterCandidate } from "./flows-horizon.js";
 import { clock } from "./flows-time.js";
+import { ivGapText, ivPctText, stretchText } from "./flows-fall-note.js";
 
 export const ASK_TOOLS_SWITCH = "FLOWS_ASK_TOOLS";
 
@@ -318,6 +319,9 @@ export function waterfallFacts(body, { ticker = "" } = {}) {
     if (finite(r.first)) parts.push("first print at " + clock(r.first));
     parts.push("strong from " + clock(r.ts));
     parts.push("scored " + formatFixed(r.s, { dp: 0 }) + " of 100 by the Waterfall's rule");
+    const reach = stretchText(r.z), paid = ivGapText(r.ivg), rank = paid ? ivPctText(r.ivp) : null;
+    if (reach) parts.push("the best print's strike " + reach + " from the price over the sessions left");
+    if (paid) parts.push("the best print priced at " + paid + (rank ? ", which stood at " + rank : ""));
     const at = new Date(r.ts).toISOString();
     facts.push(fact("waterfall/" + r.id, parts.join(", ") + ".", "waterfall", at, [r.t]));
     if (r.note && typeof r.note.text === "string" && r.note.text) {

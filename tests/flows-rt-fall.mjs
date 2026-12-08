@@ -204,6 +204,78 @@ function leafBattery(M) {
   return bad;
 }
 
+function normBattery(M) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const close = (a, b, tol = 1e-12) => typeof a === "number" && Math.abs(a - b) < tol;
+  const units = { ed: ["sessions", 1], mcap: ["usd", 1e-8], sig: ["fraction", 1e5], iv30: ["vol", 1000], ivp: ["pct100", 1] };
+  const cx = M.fallContextOf({ session: PREV, t: [NAME, "SYA202", "SYB303"], ed: [12, null, 12], mcap: [10, null, 10], units, sig: [2130, 0, null], iv30: [453, null, 0], ivp: [92, 101, -1] });
+  const u = cx.names.get(NAME);
+  want(u && close(u.sig, 0.0213) && close(u.iv30, 0.453) && u.ivp === 92, `the norms decode by their own scales (${u && u.sig} ${u && u.iv30} ${u && u.ivp})`);
+  const a = cx.names.get("SYA202"), b = cx.names.get("SYB303");
+  want(a.sig === null && a.iv30 === null && a.ivp === null && b.sig === null && b.iv30 === null && b.ivp === null, `a zero or missing typical move, a zero 30-day IV and a percentile outside 0 to 100 are absent, never zero (${JSON.stringify([a, b])})`);
+  const life = (k, n) => Math.abs(Math.log(k / 50)) / (0.0213 * Math.sqrt(n));
+  const p = M.fallPrintOf(ot());
+  const n = M.normsOf(p, u, DAY);
+  want(close(n.z, life(60, 7)), `the strike's distance is |ln(K/S)| over the typical daily move times the root of the seven sessions to Oct 9 (${n.z} vs ${life(60, 7)})`);
+  want(close(n.ivg, (0.60 - 0.453) * 100, 1e-9), `the volatility paid less the name's 30-day IV, in points (${n.ivg})`);
+  const put = M.normsOf(M.fallPrintOf(ot({ option_type: "put", strike: "40", option_symbol: NAME + "261009P00040000" })), u, DAY);
+  want(close(put.z, life(40, 7)), `a put's distance is measured the same way below the price (${put.z})`);
+  const thx = M.normsOf(M.fallPrintOf(ot({ expiry: "2026-11-27", option_symbol: NAME + "261127C00060000" })), u, "2026-11-25");
+  want(close(thx.z, life(60, 1)), `across Thanksgiving one session is left, not two days (${thx.z})`);
+  const wk = M.normsOf(M.fallPrintOf(ot({ expiry: "2026-10-05", option_symbol: NAME + "261005C00060000" })), u, "2026-10-02");
+  want(close(wk.z, life(60, 1)), `over a weekend one session is left, not three days (${wk.z})`);
+  const blank = M.normsOf(p, a, DAY);
+  want(blank.z === null && blank.ivg === null, "a name with no typical move and no 30-day IV has no distance and no gap, never zero");
+  want(M.normsOf(p, null, DAY).z === null && M.normsOf(p, null, DAY).ivg === null, "and a name outside the universe has neither");
+  want([[0, 50, 0.02, 4], [60, 0, 0.02, 4], [60, 50, 0, 4], [60, 50, 0.02, 0], [60, 50, 0.02, 1.5]].every((x) => M.stretchOf(...x) === null), "a distance needs a strike, a price, a typical move and a whole number of sessions");
+
+  const book = M.createFallBook();
+  book.open(DAY, T0);
+  book.setContext(cx);
+  const rA = book.add(ot({ id: "n-1" })).row;
+  const rB = book.add(ot({ id: "n-2", strike: "70.0000000000", option_symbol: NAME + "261009C00070000", size: 2000, premium: "160000.00", volume: 2600, executed_at: T0 + 60000, created_at: T0 + 60040 })).row;
+  const rC = book.add(ot({ id: "n-3", strike: "80.0000000000", option_symbol: NAME + "261009C00080000", size: 400, premium: "32000.00", volume: 2700, executed_at: T0 + 120000, created_at: T0 + 120040 })).row;
+  if (!rA || !rB || !rC) { want(false, "three prints of one cluster pass and score"); return bad; }
+  want(rB.s > rA.s && rB.s > rC.s, `the middle print scores highest (${rA.s} ${rB.s} ${rC.s})`);
+  const r2 = (v) => Number(v.toFixed(2));
+  want(rA.z === r2(life(60, 7)) && rB.z === r2(life(70, 7)) && rC.z === r2(life(80, 7)), `each scored print carries its own distance to two places (${rA.z} ${rB.z} ${rC.z})`);
+  want(rA.ivg === 14.7 && rB.ivg === 14.7, `and its volatility gap in points (${rA.ivg})`);
+  want(rA.ivp === 92 && rB.ivp === 92 && rC.ivp === 92, `and the name's IV percentile (${rA.ivp} ${rB.ivp} ${rC.ivp})`);
+  const cl = book.clusterRows()[0];
+  want(cl && cl.z === rB.z && cl.ivg === rB.ivg && cl.ivp === 92, `the cluster carries its best print's distance and gap and the name's percentile (${cl && cl.z} ${cl && cl.ivg} ${cl && cl.ivp})`);
+  const back = M.createFallBook();
+  back.restore(book.dump());
+  const rc = back.clusterRows()[0];
+  want(rc && rc.z === rB.z && rc.ivg === rB.ivg, `a restored book keeps the best print's norms (${rc && rc.z})`);
+  const out = book.add(ot({ id: "n-4", underlying_symbol: "SYD404", option_symbol: "SYD404261009C00060000" })).row;
+  const oc = book.clusterRows().find((x) => x.t === "SYD404");
+  want(out && out.z === null && out.ivg === null && out.ivp === null && oc && oc.z === null && oc.ivg === null && oc.ivp === null, "a name outside the universe scores but carries no norms, never zeros");
+  const sb = M.createFallBook();
+  sb.open(DAY, T0);
+  sb.setContext(cx);
+  const seen = [["49.00", { report_flags: [] }], ["50.50", {}], ["51.25", {}]].map(([px, o], i) => {
+    sb.add(ot({ id: "s-" + i, underlying_price: px, executed_at: T0 + i * 60000, created_at: T0 + i * 60000 + 40, ...o }));
+    const d = sb.dump().clusters.find((c) => c.t === NAME);
+    return d ? [d.ss, d.ssp] : [null, null];
+  });
+  want(seen[0][0] === null && seen[0][1] === null && seen[1][0] === T0 + 60000 && seen[1][1] === 50.5 && seen[2][1] === 50.5, `the price kept is the stock's when the cluster crossed the strong line, not its first or its last print's (${JSON.stringify(seen)})`);
+  const sr = sb.clusterRows().find((x) => x.t === NAME);
+  want(sr && sr.ssp === 50.5, `and the cluster row carries it (${sr && sr.ssp})`);
+  const sback = M.createFallBook();
+  sback.restore(sb.dump());
+  const sk = sback.dump().clusters.find((c) => c.t === NAME);
+  want(sk && sk.ss === T0 + 60000 && sk.ssp === 50.5, `a restored book keeps it (${sk && sk.ssp})`);
+  const late = M.createFallBook();
+  late.open(DAY, T0);
+  late.setContext(cx);
+  late.add(ot({ id: "s-9", underlying_price: "53.00", executed_at: T0 + 300000, created_at: T0 + 300040 }));
+  late.restore(sb.dump());
+  const lm = late.dump().clusters.find((c) => c.t === NAME);
+  want(lm && lm.ss === T0 + 60000 && lm.ssp === 50.5, `a restore into a book that saw the cluster turn strong later keeps the earlier crossing and its price (${lm && lm.ss} ${lm && lm.ssp})`);
+  return bad;
+}
+
 function switchBattery(M) {
   const bad = [];
   const want = (cond, msg) => { if (!cond) bad.push(msg); };
@@ -221,6 +293,7 @@ function switchBattery(M) {
 {
   deep(leafBattery(REAL), [], "the waterfall leaf sorts every print into one bucket, scores the informed shape by its stated components and keeps clusters, headlines and a restorable book");
   deep(switchBattery(REAL), [], "and its switches");
+  deep(normBattery(REAL), [], "and each scored print and cluster is set against the name's own past: its typical daily move over the sessions left, and its 30-day implied volatility and percentile at the last close");
   deep(REAL.FALL_FUNNEL, ["unshaped", "other-day", "leg", "adjusted", "extended", "fund", "small", "not-bought", "not-otm", "tenor", "seasoned", "report", "duplicate", "pass"], "the funnel's buckets, in the order the gates are tried");
   deep(Object.values(REAL.FALL_RULE.weights).reduce((a, b) => a + b, 0).toFixed(12), "1.000000000000", "the weights sum to one");
   ok(RT.RT_TOPIC_KEYS.includes("wf") && RT.RT_SOCKET_ONLY.includes("wf") && !RT.RT_DEFAULT_TOPICS.includes("wf"), "the waterfall is a socket-only topic asked for by name");
@@ -621,10 +694,24 @@ const NOTE_PLANTS = [
 ];
 
 const BOOK_PLANTS = [
-  { id: "strong-time-from-first-print", transforms: [["    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) c.ss = p.at;", "    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) c.ss = c.first;"]] },
+  { id: "strong-time-from-first-print", transforms: [["rule.strongAt) { c.ss = p.at; c.ssp =", "rule.strongAt) { c.ss = c.first; c.ssp ="]] },
   { id: "strong-clusters-oldest-first", transforms: [["    all.sort((a, b) => b.ss - a.ss ||", "    all.sort((a, b) => a.ss - b.ss ||"]] },
-  { id: "strong-time-lost-on-restore", transforms: [["c.strong, flag: c.flag, ss };", "c.strong, flag: c.flag, ss: null };"]] },
+  { id: "strong-time-lost-on-restore", transforms: [["flag: c.flag, ss, ssp:", "flag: c.flag, ss: null, ssp:"]] },
   { id: "strong-clusters-left-out-of-meta", transforms: [["      alerts: alertRows(),\n", ""]] },
+];
+
+const NORM_PLANTS = [
+  { id: "distance-without-the-root-of-the-sessions", transforms: [["(sig * Math.sqrt(sessions))", "(sig * sessions)"]] },
+  { id: "calendar-days-for-sessions", transforms: [["  const left = sessionsBetween(session, p.e);", "  const left = daysTo(session, p.e);"]] },
+  { id: "volatility-gap-as-a-fraction", transforms: [["(p.iv - u.iv30) * 100 : null", "(p.iv - u.iv30) : null"]] },
+  { id: "cluster-keeps-its-last-print", transforms: [["    if (row.s > c.top) { c.top = row.s; c.z = row.z; c.ivg = row.ivg; }", "    if (row.s > c.top) c.top = row.s;\n    c.z = row.z; c.ivg = row.ivg;"]] },
+  { id: "missing-typical-move-read-as-zero", transforms: [["Number.isFinite(col[i]) && col[i] > 0 ? col[i] / scale : null", "true ? (Number(col[i]) || 0) / scale : null"]] },
+  { id: "norms-lost-on-restore", transforms: [["c.ssp : null, z: Number.isFinite(c.z) ? c.z : null", "c.ssp : null, z: null"]] },
+  { id: "percentile-kept-past-a-hundred", transforms: [["ivp: p !== null && p <= 100 ? p : null", "ivp: p"]] },
+  { id: "strong-price-from-each-print", transforms: [["    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) { c.ss = p.at; c.ssp = Number.isFinite(p.spot) && p.spot > 0 ? p.spot : null; }", "    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) c.ss = p.at;\n    c.ssp = p.spot;"]] },
+  { id: "strong-price-lost-on-restore", transforms: [["ss, ssp: ss !== null && Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null,", "ss, ssp: null,"]] },
+  { id: "restore-keeps-the-later-price", transforms: [["{ held.ss = ss; held.ssp = Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null; }", "held.ss = ss;"]] },
+  { id: "percentile-left-off-the-prints", transforms: [["return { z, ivg, ivp: Number.isFinite(u.ivp) ? Math.round(u.ivp) : null };", "return { z, ivg, ivp: null };"]] },
 ];
 
 const ALERT_PLANTS = [
@@ -667,6 +754,12 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the leaf battery`);
     if (caught) killed++;
   }
+  for (const m of NORM_PLANTS) {
+    const mod = await loadMutated("shared/flows-fall.js", m.transforms);
+    const caught = normBattery(mod).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the norm battery`);
+    if (caught) killed++;
+  }
   for (const m of ALERT_PLANTS) {
     const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
     const caught = (await alertBattery(mod)).length > 0;
@@ -679,7 +772,7 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the route battery`);
     if (caught) killed++;
   }
-  eq(killed, LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + ALERT_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
+  eq(killed, LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
 }
 
 console.log(`flows-rt-fall: ${checks} checks passed`);

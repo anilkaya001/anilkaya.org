@@ -299,6 +299,9 @@ const FALL_LIVE_READ = { od: "N4", bytes: 3548, gzip: 1021, cssBytes: 3154, why:
 CEILING_KIB.waterfallPage += FALL_LIVE_READ.bytes / 1024;
 GZIP_KIB.waterfallPage += FALL_LIVE_READ.gzip / 1024;
 CSS_KIB.waterfallPage += FALL_LIVE_READ.cssBytes / 1024;
+const FALL_NORMS = { od: "DIR-2026-12-07-30", bytes: 1715, gzip: 595, why: "the same direction, each print against the name's own past: flows-waterfall.js prints the selected print's distance in typical moves, its IV against the name's 30-day and the name's IV percentile, each a dash with its reason when the nightly universe lacks it, adds the best strike's distance to each cluster row and its spoken label, sets the cluster line aside first when the detail panel is short, and explains the three measures in the info dialog (1,715 B raw, 595 B gzip: 38,989 to 40,704 B)" };
+CEILING_KIB.waterfallPage += FALL_NORMS.bytes / 1024;
+GZIP_KIB.waterfallPage += FALL_NORMS.gzip / 1024;
 const BOARD_PREMIUM = { od: "DIR-2026-12-07-26", bytes: 3574, gzip: 957, routes: ["sidePage", "watchPage"], why: "the same direction on the boards: flows-board.js asks the rail for nf beside px, and its Premium column, its sort, its map and the Net premium chip turn to today's running total from net_flow:<T> when every name on the board has one, keep the ranking session's figures until then and once the stream goes quiet past its stale line, re-check at that line when no frame comes, and say in the column's title, the summary and the board's line which session they show" };
 for (const name of BOARD_PREMIUM.routes) {
   CEILING_KIB[name] += BOARD_PREMIUM.bytes / 1024;

@@ -160,7 +160,9 @@ export function fallPrintOf(payload) {
   };
 }
 
-export function fallContextOf({ session = null, t = null, ed = null, mcap = null, units = null } = {}) {
+export const FALL_NORM_COLUMNS = Object.freeze(["sig", "iv30", "ivp"]);
+
+export function fallContextOf({ session = null, t = null, ed = null, mcap = null, units = null, sig = null, iv30 = null, ivp = null } = {}) {
   const names = Array.isArray(t) ? t : [];
   const scaleOf = (key) => {
     const u = units && units[key];
@@ -169,16 +171,42 @@ export function fallContextOf({ session = null, t = null, ed = null, mcap = null
   };
   const edScale = scaleOf("ed");
   const mcScale = scaleOf("mcap");
+  const read = (col, key) => {
+    const scale = scaleOf(key);
+    return (i) => (Array.isArray(col) && scale !== null && Number.isFinite(col[i]) && col[i] > 0 ? col[i] / scale : null);
+  };
+  const sigAt = read(sig, "sig"), ivAt = read(iv30, "iv30"), pctAt = read(ivp, "ivp");
   const map = new Map();
   for (let i = 0; i < names.length; i++) {
     const name = upper(names[i]);
     if (!TICKER_RE.test(name)) continue;
     const e = Array.isArray(ed) && edScale !== null && Number.isFinite(ed[i]) ? ed[i] / edScale : null;
     const m = Array.isArray(mcap) && mcScale !== null && Number.isFinite(mcap[i]) && mcap[i] > 0 ? mcap[i] / mcScale : null;
-    map.set(name, { ed: Number.isSafeInteger(e) && e >= 0 ? e : null, mc: m });
+    const p = Array.isArray(ivp) && scaleOf("ivp") !== null && Number.isFinite(ivp[i]) && ivp[i] >= 0 ? ivp[i] / scaleOf("ivp") : null;
+    map.set(name, { ed: Number.isSafeInteger(e) && e >= 0 ? e : null, mc: m, sig: sigAt(i), iv30: ivAt(i), ivp: p !== null && p <= 100 ? p : null });
   }
   return { session: realDay(session) ? session : null, names: map };
 }
+
+export function stretchOf(k, spot, sig, sessions) {
+  if (!(k > 0) || !(spot > 0) || !(sig > 0) || !Number.isSafeInteger(sessions) || sessions < 1) return null;
+  const z = Math.abs(Math.log(k / spot)) / (sig * Math.sqrt(sessions));
+  return Number.isFinite(z) ? z : null;
+}
+
+export function normsOf(p, u, session) {
+  if (!p || !u) return { z: null, ivg: null, ivp: null };
+  const left = sessionsBetween(session, p.e);
+  const z = stretchOf(p.k, p.spot, u.sig, left === null ? null : Math.max(1, left));
+  const ivg = Number.isFinite(p.iv) && p.iv > 0 && Number.isFinite(u.iv30) && u.iv30 > 0 ? (p.iv - u.iv30) * 100 : null;
+  return { z, ivg, ivp: Number.isFinite(u.ivp) ? Math.round(u.ivp) : null };
+}
+
+const signedRound = (v, dp) => {
+  if (v === null || v === undefined || !Number.isFinite(v)) return null;
+  const r = Number(fixedHalfUp(Math.abs(v), dp));
+  return r === 0 ? 0 : v < 0 ? -r : r;
+};
 
 export function reportBefore(ctx, session, t, expiry) {
   if (!ctx || !(ctx.names instanceof Map)) return { known: false, before: false };
@@ -250,7 +278,7 @@ export const clusterKey = (p) => p.t + "|" + p.r + "|" + p.e;
 
 const pct = (v) => (v === null || v === undefined ? null : Number(fixedHalfUp(v, 0, 2)));
 
-export function rowOf(p, verdict, parts, score, level) {
+export function rowOf(p, verdict, parts, score, level, norms = null) {
   return {
     id: p.id,
     ts: p.at,
@@ -275,6 +303,9 @@ export function rowOf(p, verdict, parts, score, level) {
     c: [pct(parts.open), pct(parts.lever), pct(parts.urge), pct(parts.reach), pct(parts.crowd)],
     ck: clusterKey(p),
     rk: verdict.reportKnown ? 1 : 0,
+    z: norms ? signedRound(norms.z, 2) : null,
+    ivg: norms ? signedRound(norms.ivg, 2) : null,
+    ivp: norms && Number.isFinite(norms.ivp) ? norms.ivp : null,
   };
 }
 
@@ -329,7 +360,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     let c = clusters.get(key);
     if (!c) {
       if (clusters.size >= limits.clustersMax) return null;
-      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0, ss: null };
+      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0, ss: null, ssp: null, z: null, ivg: null };
       clusters.set(key, c);
     }
     c.n++;
@@ -338,11 +369,11 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     c.ks.add(p.k);
     if (p.at < c.first) c.first = p.at;
     if (p.at > c.last) c.last = p.at;
-    if (row.s > c.top) c.top = row.s;
+    if (row.s > c.top) { c.top = row.s; c.z = row.z; c.ivg = row.ivg; }
     if (p.sweep) c.sw++;
     if (row.lv === "strong") c.strong++;
     if (row.lv === "flag") c.flag++;
-    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) c.ss = p.at;
+    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) { c.ss = p.at; c.ssp = Number.isFinite(p.spot) && p.spot > 0 ? p.spot : null; }
     return c;
   }
 
@@ -364,7 +395,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     const parts = componentsOf(p, { mc: u ? u.mc : null, rule });
     const score = scoreOf(parts, rule);
     const level = levelOf(score, rule);
-    const row = rowOf(p, verdict, parts, score, level);
+    const row = rowOf(p, verdict, parts, score, level, normsOf(p, u, session));
     levels[level].n++;
     levels[level].pc += p.cents;
     cluster(p, row);
@@ -403,9 +434,16 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     return { nb: before, na: after === null ? null : { ts: after.ts, min: Math.round((after.ts - c.first) / 60000), h: after.h } };
   }
 
+  const ivpOf = (t) => {
+    const u = ctx && ctx.names instanceof Map ? ctx.names.get(t) : null;
+    return u && Number.isFinite(u.ivp) ? Math.round(u.ivp) : null;
+  };
+
   const shownRow = (c) => ({
     ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc,
     ks: c.ks.size, top: c.top, s: clusterScore(c, rule), sw: c.sw, strong: c.strong, flag: c.flag, ...newsFor(c),
+    z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null, ivp: ivpOf(c.t),
+    ssp: Number.isFinite(c.ssp) ? c.ssp : null,
   });
 
   function clusterRows(max = limits.clustersSent) {
@@ -456,7 +494,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       const ks = new Set(Array.isArray(c.ks) ? c.ks.filter((k) => Number.isFinite(k)) : []);
       const ss = Number.isFinite(c.ss) ? c.ss : null;
       if (!held) {
-        const fresh = { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, sw: c.sw, strong: c.strong, flag: c.flag, ss };
+        const fresh = { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, sw: c.sw, strong: c.strong, flag: c.flag, ss, ssp: ss !== null && Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null, z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null };
         if (fresh.ss === null && clusterScore(fresh, rule) >= rule.strongAt) fresh.ss = Number.isFinite(c.last) ? c.last : null;
         clusters.set(c.ck, fresh);
         continue;
@@ -465,9 +503,9 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       for (const k of ks) held.ks.add(k);
       if (c.first < held.first) held.first = c.first;
       if (c.last > held.last) held.last = c.last;
-      if (c.top > held.top) held.top = c.top;
-      if (ss !== null && (held.ss === null || ss < held.ss)) held.ss = ss;
-      if (held.ss === null && clusterScore(held, rule) >= rule.strongAt) held.ss = held.last;
+      if (c.top > held.top) { held.top = c.top; held.z = Number.isFinite(c.z) ? c.z : null; held.ivg = Number.isFinite(c.ivg) ? c.ivg : null; }
+      if (ss !== null && (held.ss === null || ss < held.ss)) { held.ss = ss; held.ssp = Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null; }
+      if (held.ss === null && clusterScore(held, rule) >= rule.strongAt) { held.ss = held.last; held.ssp = null; }
     }
     for (const id of Array.isArray(saved.seen) ? saved.seen : []) if (typeof id === "string") remember(id);
     if (Number.isFinite(saved.lastAt) && (lastAt === null || saved.lastAt > lastAt)) lastAt = saved.lastAt;

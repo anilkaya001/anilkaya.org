@@ -35,7 +35,7 @@ function body(o = {}) {
     alerts: [
       CL({ ck: "SYX101|c|2026-12-18", pc: 60000000 }),
       CL({ ck: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91, pc: 7500000, n: 1, ks: 1, sw: 0, top: null }),
-      CL({ ck: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, pc: 41000000, n: 5, ks: 3, sw: 2 }),
+      CL({ ck: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, pc: 41000000, n: 5, ks: 3, sw: 2, z: 2.36, ivg: 12.34, ivp: 92, ssp: 123.45 }),
       CL({ ck: "SYX404|c|2026-12-18", t: "SYX404", s: 80, pc: 5000000 }),
       CL({ ck: "SYX101|c|2026-12-18", s: 99, pc: 1 }),
       CL({ ck: "bad-r", t: "SYX505", r: "x" }),
@@ -90,6 +90,10 @@ function leafBattery(M) {
     want(by["SYX404|c|2026-12-18"] && by["SYX404|c|2026-12-18"].note === null, "and an empty one");
     want(by["SYX202|p|2026-12-11"] && by["SYX202|p|2026-12-11"].top === null, "an absent top strike stays absent, never zero");
     want(by["SYX303|c|2027-01-15"] && by["SYX303|c|2027-01-15"].ss === CLOSE - 120 * MIN, "the time each turned strong is kept");
+    const n3 = by["SYX303|c|2027-01-15"], n1 = by["SYX101|c|2026-12-18"];
+    want(n3 && n3.z === 2.36 && n3.ivg === 12.34 && n3.ivp === 92, "and the best print's distance, volatility gap and the name's percentile (" + JSON.stringify(n3 && [n3.z, n3.ivg, n3.ivp]) + ")");
+    want(n1 && n1.z === null && n1.ivg === null && n1.ivp === null && n1.ssp === null, "a cluster with no norms keeps none, never zeros");
+    want(n3 && n3.ssp === 123.45, "and the stock's price when it turned strong, from which its outcome can be measured (" + (n3 && n3.ssp) + ")");
     want(doc && JSON.stringify(doc.funnel) === JSON.stringify({ pass: 410, small: 9000, "not-bought": 12000 }), "the funnel keeps whole counts under its own keys (" + JSON.stringify(doc && doc.funnel) + ")");
     want(doc && doc.levels.strong.n === 9 && doc.levels.flag.pc === 400000000, "and the levels");
     want(doc && doc.n === 4 && doc.cut === 0, "n and cut");
@@ -127,6 +131,7 @@ function leafBattery(M) {
     const r = rows.find((x) => x.id === "SYX303|c|2027-01-15");
     want(r && r.ts === CLOSE - 120 * MIN && r.first === CLOSE - 150 * MIN, "turned strong at its own time");
     want(r && r.note && r.note.by === "rule" && r.note.k === null, "with its note");
+    want(r && r.z === 2.36 && r.ivg === 12.34 && r.ivp === 92 && r.ssp === 123.45, "and its norms and its price when strong, for the Ask box's lookup");
     want(M.fallDayRows(null).length === 0 && M.fallDayRows({ session: "x", clusters: [] }).length === 0, "nothing from nothing");
   });
   return bad;
@@ -313,6 +318,7 @@ const PLANTS = [
   ["a fit that sheds everything", "shared/flows-fall-day.js", [["if (bytesOf(JSON.stringify(at(mid))) <= FALL_DAY.capBytes) lo = mid;", "if (false) lo = mid;"]]],
   ["any version read", "shared/flows-fall-day.js", [["doc.v !== FALL_DAY.v || ", ""]]],
   ["strong from the first print", "shared/flows-fall-day.js", [["id: c.id, ts: c.ss,", "id: c.id, ts: c.first,"]]],
+  ["the price when strong dropped from the kept session", "shared/flows-fall-day.js", [["    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n  };", "    ssp: null,\n  };"]]],
   ["a row rewritten", "server/fall-day.js", [["INSERT OR IGNORE INTO flows_fall_day", "INSERT OR REPLACE INTO flows_fall_day"], ["  if (held) return { skipped: \"held\", session };\n", ""]]],
   ["the held check skipped", "server/fall-day.js", [["  if (held) return { skipped: \"held\", session };\n", ""]]],
   ["the snapshot read instead of the whole book", "server/fall-day.js", [["https://pulse.internal/fallday", "https://pulse.internal/snap?k=wf,wn"]]],
