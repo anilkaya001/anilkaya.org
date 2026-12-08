@@ -1410,6 +1410,7 @@ export function waterfallPage({ username = "" } = {}) {
       <div class="wf-stamp" id="wfStamp"><span class="wf-dot" data-state="pending" aria-hidden="true"></span><span id="wfStampT">Connecting</span></div>
       <div class="wf-chips"><span class="wf-chip" title="A print that fits the rule has the shape of informed buying. It says nothing about who traded or why.">A shape, not proof</span></div>
       <button type="button" class="wf-btn" id="wfFreeze" aria-pressed="false">Freeze</button>
+      <button type="button" class="wf-ibtn" id="wfPastBtn" aria-label="Past sessions" aria-haspopup="dialog" title="Past sessions">${glyph("cal")}</button>
       <button type="button" class="wf-ibtn" id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog">${glyph("info")}</button>
     </div>
     <dl class="wf-strip" id="wfStrip">
@@ -1457,6 +1458,9 @@ export function waterfallPage({ username = "" } = {}) {
   </div>
   <dialog class="wf-dlg" id="wfInfoDlg" aria-labelledby="wfInfoT"><div class="dg"><h2 id="wfInfoT">How a print is scored</h2><div class="body" id="wfInfoB"></div><div class="x"><button type="button" class="link" id="wfInfoX">Close</button></div></div></dialog>
   <dialog class="wf-dlg" id="wfLiveDlg" aria-labelledby="wfLiveDlgT"><div class="dg"><h2 id="wfLiveDlgT">The Neuron's reads this session</h2><ol class="wf-lives" id="wfLiveList"></ol><div class="x"><button type="button" class="link" id="wfLiveDlgX">Close</button></div></div></dialog>
+  <dialog class="wf-dlg wf-past" id="wfPastDlg" aria-labelledby="wfPastT"><div class="dg"><h2 id="wfPastT">Past sessions</h2><div class="wf-pb" id="wfPastB"><p class="wf-pmsg" role="status">Reading the kept sessions…</p></div><div class="x"><button type="button" class="link" id="wfPastCsv" disabled>Download CSV</button><button type="button" class="link" id="wfPastX">Close</button></div></div></dialog>
+  <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-export.js")}" data-css="${v("/assets/css/flows-waterfall-past.css")}"></i>
+  <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-waterfall-past.js")}"></i>
 `,
   });
 }

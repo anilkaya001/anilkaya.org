@@ -52,6 +52,9 @@ import { flowsOracleRows } from "./server/routes/flows-oracle.js";
 import { flowsIdentityRows, keepsOwnCache } from "./server/routes/flows-identity.js";
 import { flowsLedgerRows } from "./server/routes/flows-ledger.js";
 import { flowsRotationRows } from "./server/routes/flows-rotation.js";
+import { flowsFallRows } from "./server/routes/flows-fall.js";
+import { fallDayTick, readFallDayDoc, readFallDays } from "./server/fall-day.js";
+import { fallDayDue } from "./shared/flows-fall-day.js";
 import { flowsMacroRows } from "./server/routes/flows-macro.js";
 import { buildLive, BOARD_FUTURES, BOARD_CRYPTO } from "./shared/flows-macro-live.js";
 import { FX_PAIRS } from "./shared/flows-macro.js";
@@ -2132,7 +2135,7 @@ async function askTools(env, question, subject, session) {
     if (asked.plan) { plan = asked.plan; by = "model"; } else guard = asked.guard;
   }
   if (plan === null) plan = FLOWS_TOOLS.rulePlan(question, askTicker(question, subject), names);
-  const data = plan.length ? await askToolData(env, FLOWS_TOOLS.toolKeys(plan), { read: readFlowsPayload, label: modelName, fallOpen }) : {};
+  const data = plan.length ? await askToolData(env, FLOWS_TOOLS.toolKeys(plan), { read: readFlowsPayload, label: modelName, fallOpen, fallDay: FLOWS_TOOLS.askedSession(question) }) : {};
   const out = FLOWS_TOOLS.runTools(plan, data);
   return { by, guard, ran: out.ran, facts: out.facts, silences: out.silences };
 }
@@ -3408,6 +3411,7 @@ flowsOracleRows({ store: FLOWS_STORE, ensureFlowsTables, isOwner: (env, username
 flowsVoldeskRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), passthrough, recallLastGood, storeGone }),
 flowsLedgerRows({ store: FLOWS_STORE, ensureFlowsTables, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsRotationRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
+flowsFallRows({ ensureFlowsTables, readDays: readFallDays, readDay: readFallDayDoc, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMeRows({ store: MEMBER_STORE, flowsStore: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMacroRows({ readServed, passthrough, macroOn, macroLiveOn, serveCachedVendorRead, vendorGate, buildNow: buildMacroNow, nightlyFreshHeaders, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsIdentityRows({ readFlowsPayload, storeGone }),
@@ -4188,6 +4192,13 @@ export default {
       if (!FLOWS_LIVE.premarketNewsOn(env) || !FLOWS_LIVE.premarketNewsDue(at, FLOWS_LIVE.memoizedClock(at))) return;
       await ensureFlowsTables(env);
       return FLOWS_LIVE.premarketNewsTick(env, at, { fetchVendor: (p, params) => uwFetch(env, p, params, { deadlineMs: LIVE_BUDGET.tier1TimeoutMs }) });
+    })());
+
+    guard("flows waterfall archive failed", (async () => {
+      const clock = FLOWS_LIVE.memoizedClock(at);
+      if (!fallDayDue(at, clock)) return;
+      await ensureFlowsTables(env);
+      return fallDayTick(env, at, { clock });
     })());
 
     guard("flows nightly dispatch failed", (async () => {

@@ -299,14 +299,17 @@ const clusterRow = (r) => Boolean(r) && typeof r === "object" && typeof r.id ===
 export function waterfallFacts(body, { ticker = "" } = {}) {
   const b = body && typeof body === "object" ? body : {};
   if (b.status === "closed") return { facts: [], used: 0, silence: "The Waterfall is open to the owner only." };
+  if (b.status === "absent" && typeof b.session === "string") return { facts: [], used: 0, silence: "The Waterfall kept no record of the session of " + b.session + "." };
   if (b.status !== "ok") return { facts: [], used: 0, silence: "The Waterfall could not be read." };
   const session = typeof b.session === "string" ? b.session : null;
+  const sofar = b.kept === true ? "" : " so far";
   const rows = (Array.isArray(b.rows) ? b.rows : []).filter(clusterRow).filter((r) => !ticker || r.t === ticker)
     .sort((a, c) => (c.s - a.s) || (c.pc - a.pc) || (a.id < c.id ? -1 : a.id > c.id ? 1 : 0));
   const where = (ticker ? " on " + ticker : "") + (session ? " in the session of " + session : " in the session");
-  if (!rows.length) return { facts: [fact("waterfall/none/" + (ticker || "all"), "No cluster of prints has scored strong" + where + " so far.", "waterfall", null, [ticker])], used: 0 };
+  if (!rows.length) return { facts: [fact("waterfall/none/" + (ticker || "all"), "No cluster of prints " + (b.kept === true ? "scored" : "has scored") + " strong" + where + sofar + ".", "waterfall", null, [ticker])], used: 0 };
   const total = rows.reduce((n, r) => n + r.pc, 0) / CENTS;
-  const facts = [fact("waterfall/sum/" + (ticker || "all"), rows.length + (rows.length === 1 ? " cluster of prints has" : " clusters of prints have") + " scored strong" + where + " so far, " + money(total) + " of premium in them.", "waterfall", null, [ticker])];
+  const verb = b.kept === true ? (rows.length === 1 ? " cluster of prints" : " clusters of prints") : (rows.length === 1 ? " cluster of prints has" : " clusters of prints have");
+  const facts = [fact("waterfall/sum/" + (ticker || "all"), rows.length + verb + " scored strong" + where + sofar + ", " + money(total) + " of premium in them.", "waterfall", null, [ticker])];
   for (const r of rows.slice(0, ASK_TOOL.clusters)) {
     const name = r.t + " " + (r.r === "c" ? "calls" : "puts") + " expiring " + r.e;
     const parts = [name + ": a strong cluster of " + r.n + (r.n === 1 ? " print" : " prints") + (Number.isSafeInteger(r.ks) && r.ks > 0 ? " on " + r.ks + (r.ks === 1 ? " strike" : " strikes") : "")
@@ -357,4 +360,13 @@ export function runTools(plan, data) {
     ran.push({ ...c, facts: out.facts.length });
   }
   return { facts, silences, ran };
+}
+
+const SESSION_RE = /\b(20\d{2})-(\d{2})-(\d{2})\b/;
+
+export function askedSession(question) {
+  const m = SESSION_RE.exec(typeof question === "string" ? question : "");
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]) ? m[0] : null;
 }

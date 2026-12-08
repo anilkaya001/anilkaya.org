@@ -679,6 +679,7 @@ export function createSocketUpstream({
     fallMeta: () => fall.meta(),
     fallDump: () => fall.dump(),
     fallRestore: (saved) => fall.restore(saved),
+    fallAlerts: (max) => ({ session: fall.session(), rows: fall.alertRows(max) }),
   };
 }
 
@@ -744,6 +745,7 @@ export function createSplitSocket(main, fall) {
     fallMeta: () => fall.fallMeta(),
     fallDump: () => fall.fallDump(),
     fallRestore: (saved) => fall.fallRestore(saved),
+    fallAlerts: (max) => (typeof fall.fallAlerts === "function" ? fall.fallAlerts(max) : null),
   };
 }
 
@@ -827,6 +829,7 @@ export function createCompositeUpstream({ rest, socket, held, now = () => Date.n
     covered: (k, at) => socket.covered(k, at),
     fallDump: () => (typeof socket.fallDump === "function" ? socket.fallDump() : null),
     fallRestore: (saved) => (typeof socket.fallRestore === "function" ? socket.fallRestore(saved) : false),
+    fallAlerts: (max) => (typeof socket.fallAlerts === "function" ? socket.fallAlerts(max) : null),
     async tick(at) {
       await socket.tick(at);
       await rest.tick(at);
@@ -1147,6 +1150,21 @@ export class RtHub {
       return rest;
     }
     return { ...meta, notes: notesSent(this.fallNotes.values()) };
+  }
+
+  async fallDay() {
+    const phase = phaseAt(this.now(), this.clock);
+    const t = this.topics.wf;
+    if (!t.hasData && phase) await this.restoreFall(phase.session || phase.lastClosed || null);
+    const meta = t.meta;
+    if (!t.hasData || !meta || !realDay(meta.session)) return { v: 1, session: null };
+    const got = typeof this.upstream.fallAlerts === "function" ? this.upstream.fallAlerts(FALL_LIMITS.clustersMax) : null;
+    const whole = !!(got && got.session === meta.session && Array.isArray(got.rows));
+    const notes = this.fallNoteSession === meta.session && this.fallNotes instanceof Map ? [...this.fallNotes.values()] : [];
+    return {
+      v: 1, session: meta.session, rule: typeof meta.rule === "string" ? meta.rule : null, funnel: meta.funnel || null, levels: meta.levels || null,
+      alerts: whole ? got.rows : Array.isArray(meta.alerts) ? meta.alerts : [], whole, notes,
+    };
   }
 
   pumpFallNotes(now) {
@@ -2018,6 +2036,7 @@ export class Pulse {
       return jsonResponse(out.frames, 200, out.headers);
     }
     if (url.pathname === "/status") return jsonResponse(this.hub.status());
+    if (url.pathname === "/fallday") return jsonResponse(await this.hub.fallDay());
     if (url.pathname === "/keep") {
       if (request.method !== "POST") return jsonResponse({ error: { code: "method_not_allowed", message: "Method not allowed" } }, 405);
       const ks = (url.searchParams.get("k") || "").split(",").filter((k) => RT_TOPIC_KEYS.includes(k));
