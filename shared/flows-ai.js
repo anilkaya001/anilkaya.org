@@ -1,4 +1,5 @@
 import { emitFailure } from "./flows-log.js";
+import { formatFixed } from "./flows-display-round.js";
 
 export const RESET_SAID = "03:00 TRT (00:00 UTC)";
 
@@ -71,7 +72,7 @@ export function aiText(out) {
 export function askFailure(error) {
   const text = error && error.message ? String(error.message) : "";
   if (text.startsWith(AI_BUDGET_MARK)) {
-    return { why: "budget", unread: text.endsWith(AI_SPEND_UNREAD),
+    return { why: "budget", unread: text.endsWith(AI_SPEND_UNREAD) || text.endsWith(AI_SPEND_UNRECORDED),
       say: "The model budget this site allows itself for one day is spent. It resets at " +
         RESET_SAID + ". The readings below were measured by the pipeline and are unaffected." };
   }
@@ -129,8 +130,8 @@ export function readCallSignature(env) {
 
 function parseRates(raw) {
   const parts = (typeof raw === "string" ? raw : "").split(",").map((x) => Number(x.trim()));
-  if (parts.length !== 2 || !parts.every((x) => Number.isFinite(x) && x >= 0)) return null;
-  return { inPerM: parts[0], outPerM: parts[1] };
+  if ((parts.length !== 2 && parts.length !== 3) || !parts.every((x) => Number.isFinite(x) && x >= 0)) return null;
+  return parts.length === 3 ? { inPerM: parts[0], outPerM: parts[1], cachedPerM: parts[2] } : { inPerM: parts[0], outPerM: parts[1] };
 }
 
 export function modelRates(env, model) {
@@ -150,6 +151,7 @@ export const AI_DAILY_NEURONS = 10000;
 
 export const AI_BUDGET_MARK = "FLOWS_AI_BUDGET_SPENT";
 export const AI_SPEND_UNREAD = "the day's spend could not be read";
+export const AI_SPEND_UNRECORDED = "a model's spend could not be recorded on this instance";
 export const AI_CAP_DEFAULT_NEURONS = 30000;
 export const AI_CAP_DEFAULT_CALLS = 2500;
 export const AI_WORST_RATES = Object.freeze({ inPerM: 27273, outPerM: 204805 });
@@ -192,48 +194,154 @@ export function budgetVerdict(env, spend) {
   return { spent: false, reason: null, neurons, calls, neuronCap, callCap };
 }
 
-export function cappedAi(env, readSpend) {
+export const AI_HOLD = Object.freeze({ ttlMs: 10 * 60 * 1000, overheadTokens: 256, outDefault: 8192 });
+
+const utf8 = (text) => new TextEncoder().encode(text).length;
+
+const whole = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
+};
+
+const outBound = (input) => {
+  const raw = input && typeof input === "object" ? (input.max_completion_tokens ?? input.max_tokens) : undefined;
+  return Number.isInteger(raw) && raw > 0 ? raw : null;
+};
+
+export function holdMilli(env, model, input) {
+  const body = input && typeof input === "object" ? input : {};
+  const prompt = utf8(JSON.stringify(Array.isArray(body.messages) ? body.messages : [])) +
+    (typeof body.prompt === "string" ? utf8(body.prompt) : 0) +
+    (body.response_format ? utf8(JSON.stringify(body.response_format)) : 0) + AI_HOLD.overheadTokens;
+  const own = modelRates(env, model);
+  const inPerM = Math.max(AI_WORST_RATES.inPerM, own ? own.inPerM : 0);
+  const outPerM = Math.max(AI_WORST_RATES.outPerM, own ? own.outPerM : 0);
+  return Math.ceil((prompt * inPerM + (outBound(body) ?? AI_HOLD.outDefault) * outPerM) / 1e3);
+}
+
+export function usageOf(out, input) {
+  if (out && reportedUsage(out.usage)) return out.usage;
+  const body = input && typeof input === "object" ? input : {};
+  return estimateUsage(Array.isArray(body.messages) ? body.messages : [], out, { maxTokens: outBound(body) ?? undefined });
+}
+
+export function chargeOf(env, model, usage) {
+  const u = usage && typeof usage === "object" ? usage : {};
+  const tokensIn = whole(u.prompt_tokens);
+  const tokensOut = whole(u.completion_tokens);
+  const details = u.prompt_tokens_details && typeof u.prompt_tokens_details === "object" ? u.prompt_tokens_details : null;
+  const tokensCached = Math.min(details ? whole(details.cached_tokens) : 0, tokensIn);
+  const guessed = u.estimated === true;
+  if (!guessed && Number.isFinite(u.neurons) && u.neurons >= 0) {
+    return { source: "reported", milli: Math.round(u.neurons * 1000), tokensIn, tokensCached, tokensOut };
+  }
+  const rates = modelRates(env, model) || AI_WORST_RATES;
+  const cachedPerM = Number.isFinite(rates.cachedPerM) ? rates.cachedPerM : rates.inPerM;
+  const raw = (tokensIn - tokensCached) * rates.inPerM + tokensCached * cachedPerM + tokensOut * rates.outPerM;
+  return { source: guessed ? "estimated" : "rated", milli: Math.ceil(raw / 1e3), tokensIn, tokensCached, tokensOut };
+}
+
+const said = (n) => formatFixed(n, { dp: 0, group: true });
+
+export function holdVerdict({ spentMilli, heldMilli, calls, holds, ask, capMilli, capCalls }) {
+  const spent = whole(spentMilli) + whole(heldMilli);
+  const taken = whole(calls) + whole(holds);
+  if (taken + 1 > capCalls) {
+    return { ok: false, reason: said(taken) + " of " + said(capCalls) + " calls spent or in flight" };
+  }
+  if (spent + whole(ask) > capMilli) {
+    return { ok: false, reason: said(Math.ceil(spent / 1000)) + " of " + said(Math.ceil(capMilli / 1000)) +
+      " neurons spent or in flight, and this call may cost up to " + said(Math.ceil(whole(ask) / 1000)) };
+  }
+  return { ok: true, reason: null };
+}
+
+export function cappedAi(env, meter) {
   const ai = env && env.AI;
   if (!ai || typeof ai.run !== "function") return ai;
   return {
     async run(model, input, options) {
-      let spend = null;
-      if (typeof readSpend === "function") {
-        try { spend = await readSpend(); } catch { spend = undefined; }
+      if (!meter) return ai.run(model, input, options);
+      const neuronCap = aiCapNeurons(env);
+      const callCap = aiCapCalls(env);
+      if (neuronCap === 0 || callCap === 0) throw new Error(AI_BUDGET_MARK + ": the daily budget is set to zero");
+      let hold = null;
+      try {
+        hold = await meter.reserve({ model, milli: holdMilli(env, model, input), capMilli: neuronCap * 1000, capCalls: callCap });
+      } catch {
+        hold = null;
       }
-      const verdict = budgetVerdict(env, spend);
-      if (verdict.spent) throw new Error(AI_BUDGET_MARK + ": " + verdict.reason);
-      return ai.run(model, input, options);
+      if (!hold || hold.ok !== true) {
+        throw new Error(AI_BUDGET_MARK + ": " + (hold && typeof hold.reason === "string" && hold.reason ? hold.reason : AI_SPEND_UNREAD));
+      }
+      let out;
+      try {
+        out = await ai.run(model, input, options);
+      } catch (error) {
+        try { await meter.release(hold); } catch { }
+        throw error;
+      }
+      try { await meter.settle(hold, model, chargeOf(env, model, usageOf(out, input))); } catch { }
+      return out;
     },
   };
 }
 
-export function spendShape(env, day, calls, tokensIn, tokensOut, byModel) {
+export function spendShape(env, day, calls, tokensIn, tokensOut, byModel, meter = [], holds = null) {
   const base = primaryRates(env);
   const rows = Array.isArray(byModel) ? byModel : [];
+  const metered = Array.isArray(meter) ? meter : null;
   let raw = 0;
-  let known = base !== null && Array.isArray(byModel);
+  let known = Array.isArray(byModel) && metered !== null;
   let restIn = tokensIn;
   let restOut = tokensOut;
+  const parts = new Map();
   const models = rows.map((r) => {
     const rates = modelRates(env, r.model);
     restIn -= r.tokensIn;
     restOut -= r.tokensOut;
-    if (rates === null) { known = false; return { ...r, neurons: null }; }
+    if (rates === null) { known = false; parts.set(r.model, null); return { ...r, neurons: null }; }
     const part = r.tokensIn * rates.inPerM + r.tokensOut * rates.outPerM;
     raw += part;
+    parts.set(r.model, part);
     return { ...r, neurons: Math.ceil(part / 1e6) };
   });
-  if (known) raw += Math.max(0, restIn) * base.inPerM + Math.max(0, restOut) * base.outPerM;
+  if (known && (restIn > 0 || restOut > 0)) {
+    if (base === null) known = false;
+    else raw += Math.max(0, restIn) * base.inPerM + Math.max(0, restOut) * base.outPerM;
+  }
+  if (known && base === null && rows.length === 0 && metered.length === 0) known = false;
 
-  const neurons = known ? Math.ceil(raw / 1e6) : null;
+  const own = metered || [];
+  const sum = (key) => own.reduce((n, r) => n + whole(r[key]), 0);
+  const milli = sum("milli");
+  for (const r of own) {
+    const model = String(r.model);
+    const at = models.findIndex((m) => m.model === model);
+    const row = { calls: whole(r.calls), tokensIn: whole(r.tokens_in), tokensCached: whole(r.tokens_cached), tokensOut: whole(r.tokens_out),
+      metered: whole(r.calls), exact: whole(r.exact), guessed: whole(r.guessed) };
+    if (at < 0) {
+      models.push({ model, ...row, neurons: Math.ceil(whole(r.milli) / 1e3) });
+      continue;
+    }
+    const was = models[at];
+    const part = parts.get(model);
+    models[at] = { ...was, calls: was.calls + row.calls, tokensIn: was.tokensIn + row.tokensIn, tokensOut: was.tokensOut + row.tokensOut,
+      tokensCached: row.tokensCached, metered: row.metered, exact: row.exact, guessed: row.guessed,
+      neurons: part === null || part === undefined ? null : Math.ceil((part + whole(r.milli) * 1e3) / 1e6) };
+  }
+
+  const neurons = known ? Math.ceil((raw + milli * 1e3) / 1e6) : null;
   return {
-    day, calls, tokensIn, tokensOut,
+    day, calls: calls + sum("calls"), tokensIn: tokensIn + sum("tokens_in"), tokensOut: tokensOut + sum("tokens_out"),
+    tokensCached: sum("tokens_cached"),
     allowanceNeurons: AI_DAILY_NEURONS,
     neurons,
 
     remaining: neurons === null ? null : Math.max(0, AI_DAILY_NEURONS - neurons),
     assumesSoleSpender: true,
+    metered: metered === null ? null : { calls: sum("calls"), exact: sum("exact"), guessed: sum("guessed"), neurons: Math.ceil(milli / 1e3) },
+    held: holds && typeof holds === "object" ? { calls: whole(holds.n), neurons: Math.ceil(whole(holds.milli) / 1e3), lapsed: whole(holds.lapsed) } : null,
     byModel: models,
   };
 }

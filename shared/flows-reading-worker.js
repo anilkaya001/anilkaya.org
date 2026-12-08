@@ -1,5 +1,5 @@
 import {
-  readChain, readCallSignature, modelRates, AI_INTRADAY_REFRESH_MS, AI_LENGTH_RETRY_MS, AI_DAILY_NEURONS, aiCapNeurons, aiCapCalls,
+  readChain, readCallSignature, modelRates, chargeOf, AI_INTRADAY_REFRESH_MS, AI_LENGTH_RETRY_MS, AI_DAILY_NEURONS, aiCapNeurons, aiCapCalls,
 } from "./flows-ai.js";
 import {
   READING_VERSION, READING_MAX_TOKENS, READING_TEMPERATURE, heldTags, readingFallback, readingShape, absentShape, hasSubstance, renderForReading, promptForReading,
@@ -104,11 +104,10 @@ const heldBack = (result) => {
 };
 
 export function neuronCost(env, model, usage) {
-  const rates = modelRates(env, model);
-  if (!rates || !isObj(usage) || usage.estimated === true) return null;
-  const tin = Math.max(0, Math.round(Number(usage.prompt_tokens) || 0));
-  const tout = Math.max(0, Math.round(Number(usage.completion_tokens) || 0));
-  return { neurons: Math.ceil((tin * rates.inPerM + tout * rates.outPerM) / 1e6), tokensIn: tin, tokensOut: tout };
+  if (!isObj(usage) || usage.estimated === true) return null;
+  const charge = chargeOf(env, model, usage);
+  if (charge.source !== "reported" && modelRates(env, model) === null) return null;
+  return { neurons: Math.ceil(charge.milli / 1e3), tokensIn: charge.tokensIn, tokensOut: charge.tokensOut, exact: charge.source === "reported" };
 }
 
 function storedFrom(row) {
@@ -186,10 +185,9 @@ async function generate({ env, deps, ticker, dossier, tags, fingerprint, started
   const said = await deps.call({ surface: "read", chain,
     messages: [{ role: "system", content: prompt.system }, { role: "user", content: prompt.user }],
     opts: { maxTokens: READING_MAX_TOKENS, temperature: READING_TEMPERATURE, schema },
-    onUsage: async (model, usage) => {
+    onUsage: (model, usage) => {
       billed = model;
       used = usage;
-      if (typeof deps.recordSpend === "function") await deps.recordSpend(model, usage);
     } });
   if (!said.text) {
     const guard = said.failure && said.failure.unread === true ? "unreachable:spend" : said.guard || "unreachable:empty";

@@ -73,7 +73,7 @@ function build(f, over = {}) {
   eq(f.trips.length - trips0, 1, "ONE TRIP: the default read is a single batch");
   eq(log, ["ensure"], "after the schema is ensured");
   const rows = f.rowsRead(trips0);
-  ok(rows <= 24, `THE DEFAULT READ COSTS ${rows} ROWS, at most 24: seven ledger days, the clock, the eleven live keys, the model day and its models`);
+  ok(rows <= 26, `THE DEFAULT READ COSTS ${rows} ROWS, at most 26: seven ledger days, the clock, the eleven live keys, the model day, its models, its meter rows and its holds`);
   eq(f.written(trips0), 0, "and writes nothing");
   eq(body.v, 1, "version 1");
   eq(body.owner, true, "owner");
@@ -108,7 +108,7 @@ function build(f, over = {}) {
 
   const ai = await (await table.find("/api/flows/ops").handler(rc("/api/flows/ops?part=ai", {}, "owner.one"))).json();
   const aiTrip = f.trips[f.trips.length - 1];
-  eq(aiTrip.sqls.length, 7, "part=ai appends the two outcome statements to the same batch");
+  eq(aiTrip.sqls.length, 9, "part=ai appends the two outcome statements to the same batch of seven");
   eq(f.trips.length - trips0, 2, "still one trip a read");
   const rowsAi = f.rowsRead(f.trips.length - 1);
   ok(rowsAi <= 280, `part=ai costs ${rowsAi} rows, at most 280 with the ring full`);
@@ -287,7 +287,7 @@ function build(f, over = {}) {
   const body = await (await table.find("/api/flows/ops").handler(rc("/api/flows/ops?part=coverage", {}, "owner.one"))).json();
   eq(f.trips.length - trips0, 1, "COVERAGE IS ONE TRIP, in the same batch as the rest");
   const rows = f.rowsRead(trips0);
-  ok(rows <= 24 + COVERAGE_KEYS.length, `part=coverage costs ${rows} rows, the default 24 plus at most one per key (${COVERAGE_KEYS.length})`);
+  ok(rows <= 26 + COVERAGE_KEYS.length, `part=coverage costs ${rows} rows, the default 26 plus at most one per key (${COVERAGE_KEYS.length})`);
   ok(!("budgetBytes" in body.coverage), "no single budget is applied to every key");
   eq(body.coverage.keys.find((k) => k.key === "universe").capBytes, UNIVERSE_BUDGET_BYTES, "the universe is measured against its shedding budget");
   eq(body.coverage.keys.find((k) => k.key === "events").capBytes, 120 * 1024, "events against the size its fitter keeps under");

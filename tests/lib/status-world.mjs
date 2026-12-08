@@ -134,6 +134,7 @@ export function opsFor(over = {}, { part = null } = {}) {
   const ring = Array.from({ length: 8 }, (_, i) => ({ surface: ["board", "neuron", "ask", "read"][i % 4], slot: i, at: NOW - i * 600000, model: "@cf/zai-org/glm-4.7-flash", reason: "refused:forecast", culprit: "will rise" }));
   const results = [
     { results: over.ledger === null ? [] : [ledgerRow(over.ledgerRow || {})] }, { results: [clock] }, { results: live }, { results: [usage] }, { results: models },
+    { results: [] }, { results: [{ n: 0, milli: 0, lapsed: 0 }] },
     ...(part === "ai" ? [{ results: counters }, { results: ring }] : []),
     ...(part === "coverage" ? [{ results: over.coverage || COVERAGE_ROWS }] : []),
   ];

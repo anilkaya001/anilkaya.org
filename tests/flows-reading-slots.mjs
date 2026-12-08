@@ -245,9 +245,9 @@ async function battery(M) {
 
   await run(() => {
     const toml = readFileSync(path.join(ROOT, "wrangler.toml"), "utf8");
-    const rates = [...toml.matchAll(/^FLOWS_\w*NEURONS\s*=\s*"(\d+),(\d+)"/gm)].map((m) => [Number(m[1]), Number(m[2])]);
-    want(rates.length >= 3 && rates.every(([i, o]) => i <= A.AI_WORST_RATES.inPerM && o <= A.AI_WORST_RATES.outPerM), "rates: the price used for a model with no rate is at least every configured model's");
-    want(/^FLOWS_READ_MODEL\s*=\s*"@cf\/deepseek-ai\/deepseek-v4\.1-flash-1017"$/m.test(toml) && /^FLOWS_READ_NEURONS\s*=\s*"27273,109091"$/m.test(toml), "rates: wrangler.toml names the reading model and its published rates");
+    const rates = [...toml.matchAll(/^FLOWS_\w*NEURONS\s*=\s*"(\d+),(\d+)(?:,(\d+))?"/gm)].map((m) => [Number(m[1]), Number(m[2]), m[3] === undefined ? null : Number(m[3])]);
+    want(rates.length >= 3 && rates.every(([i, o, c]) => i <= A.AI_WORST_RATES.inPerM && o <= A.AI_WORST_RATES.outPerM && (c === null || c <= i)), "rates: the price used for a model with no rate is at least every configured model's, and a cached rate is never above its input rate");
+    want(/^FLOWS_READ_MODEL\s*=\s*"@cf\/deepseek-ai\/deepseek-v4\.1-flash-1017"$/m.test(toml) && /^FLOWS_READ_NEURONS\s*=\s*"27273,109091,545"$/m.test(toml), "rates: wrangler.toml names the reading model and its published rates, cached input included");
   });
 
   return bad;

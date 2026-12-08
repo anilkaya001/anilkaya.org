@@ -67,6 +67,7 @@ import { dressed, flowsPageRows } from "./server/routes/flows-pages.js";
 import { flowsFilmRows } from "./server/routes/flows-film.js";
 import { flowsRtRows } from "./server/routes/flows-rt.js";
 import { aiCall, pruneAiOutcomes } from "./server/ai.js";
+import { createMeter, pruneAiHolds, spendFrom, spendStatements } from "./server/ai-meter.js";
 import { applySchema } from "./server/schema.js";
 import { chainFor } from "./shared/flows-ai-broker.js";
 import { createFlowsStore, storedFrom } from "./server/store.js";
@@ -101,7 +102,7 @@ function createState() {
     lastGoodStamped: new Map(),
     flowsSchemaReady: false,
     flowsSchemaFlight: null,
-    spendRecorderFailed: false,
+    aiSettleFailed: false,
     aiRecorderFailed: false,
     dispatchCheckAt: 0,
     vendorMeter: createCallMeter(),
@@ -1352,42 +1353,33 @@ function aiDay() {
 async function askSpend(env) {
   if (!env.DB) return null;
   await ensureFlowsTables(env);
+  const now = Date.now();
   const day = aiDay();
-  const [row0, split0] = await Promise.resolve().then(() => env.DB.batch([
-    env.DB.prepare("SELECT calls, tokens_in, tokens_out FROM flows_ai_usage WHERE day = ?").bind(day),
-    env.DB.prepare("SELECT model, calls, tokens_in, tokens_out FROM flows_ai_usage_model WHERE day = ? ORDER BY model").bind(day),
-  ])).catch(() => [null, null]);
-  const row = row0 && Array.isArray(row0.results) ? row0.results[0] || null : null;
-  const split = split0;
-
-  const calls = row ? Number(row.calls) || 0 : 0;
-  const tokensIn = row ? Number(row.tokens_in) || 0 : 0;
-  const tokensOut = row ? Number(row.tokens_out) || 0 : 0;
-  const byModel = split && Array.isArray(split.results)
-    ? split.results.map((r) => ({ model: String(r.model), calls: Number(r.calls) || 0,
-        tokensIn: Number(r.tokens_in) || 0, tokensOut: Number(r.tokens_out) || 0 }))
-    : null;
-  return spendShape(env, day, calls, tokensIn, tokensOut, byModel);
+  const results = await Promise.resolve().then(() => env.DB.batch(spendStatements(env, day, now))).catch(() => null);
+  return spendFrom(env, day, results);
 }
 
 async function askSpendStrict(env) {
   if (!env.DB) return null;
   await ensureFlowsTables(env);
+  const now = Date.now();
   const day = aiDay();
-  const [row, split] = await env.DB.batch([
-    env.DB.prepare("SELECT calls, tokens_in, tokens_out FROM flows_ai_usage WHERE day = ?").bind(day),
-    env.DB.prepare("SELECT model, calls, tokens_in, tokens_out FROM flows_ai_usage_model WHERE day = ? ORDER BY model").bind(day),
-  ]);
-  const one = row && Array.isArray(row.results) ? row.results[0] : null;
-  const byModel = split && Array.isArray(split.results)
-    ? split.results.map((r) => ({ model: String(r.model), calls: Number(r.calls) || 0,
-        tokensIn: Number(r.tokens_in) || 0, tokensOut: Number(r.tokens_out) || 0 }))
-    : [];
-  return spendShape(env, day, one ? Number(one.calls) || 0 : 0, one ? Number(one.tokens_in) || 0 : 0,
-    one ? Number(one.tokens_out) || 0 : 0, byModel);
+  return spendFrom(env, day, await env.DB.batch(spendStatements(env, day, now)), { strict: true });
 }
 
-const meteredAi = (env) => cappedAi(env, env.DB ? () => askSpendStrict(env) : null);
+const aiMeter = (env) => (env.DB ? createMeter(env, {
+  now: () => Date.now(),
+  id: () => crypto.randomUUID(),
+  ensureFlowsTables,
+  broken: () => state.aiSettleFailed === true,
+  fail: (error, at) => {
+    if (state.aiSettleFailed) return;
+    state.aiSettleFailed = true;
+    logFailure("warn", "ai spend not recorded", at, error);
+  },
+}) : null);
+
+const meteredAi = (env) => cappedAi(env, aiMeter(env));
 
 const aiDeps = (env, ai) => ({
   ai: ai || (() => meteredAi(env)),
@@ -1399,37 +1391,6 @@ const aiDeps = (env, ai) => ({
     logFailure("warn", "ai outcome not recorded", at, error);
   },
 });
-
-async function askRecordSpend(env, usage, model) {
-  if (!env.DB || !usage) return null;
-  const day = aiDay();
-
-  const inTok = Math.max(0, Math.round(Number(usage.prompt_tokens) || 0));
-  const outTok = Math.max(0, Math.round(Number(usage.completion_tokens) || 0));
-  const billed = typeof model === "string" && model ? model : "unknown";
-  try {
-    await ensureFlowsTables(env);
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO flows_ai_usage (day, calls, tokens_in, tokens_out) VALUES (?, 1, ?, ?) " +
-        "ON CONFLICT(day) DO UPDATE SET calls = calls + 1, " +
-        "tokens_in = tokens_in + excluded.tokens_in, tokens_out = tokens_out + excluded.tokens_out"
-      ).bind(day, inTok, outTok),
-      env.DB.prepare(
-        "INSERT INTO flows_ai_usage_model (day, model, calls, tokens_in, tokens_out) VALUES (?, ?, 1, ?, ?) " +
-        "ON CONFLICT(day, model) DO UPDATE SET calls = calls + 1, " +
-        "tokens_in = tokens_in + excluded.tokens_in, tokens_out = tokens_out + excluded.tokens_out"
-      ).bind(day, billed, inTok, outTok),
-    ]);
-    return { day, model: billed, tokensIn: inTok, tokensOut: outTok, estimated: usage.estimated === true };
-  } catch (error) {
-    if (!state.spendRecorderFailed) {
-      state.spendRecorderFailed = true;
-      logFailure("warn", "ai spend not recorded", { model: billed }, error);
-    }
-    return null;
-  }
-}
 
 function briefFeedsAhead(env) {
   return env.DB ? FLOWS_LIVE.liveBriefFeeds(env.DB).catch(() => ({})) : null;
@@ -1522,8 +1483,7 @@ async function refreshFlowsSummary(env, at = Date.now()) {
   const { system, user } = FLOWS_ASK.promptForSummary(facts, age);
   const said = await aiCall(env, aiDeps(env), { surface: "board", chain,
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
-    opts: { maxTokens: 1024, temperature: 0.2 },
-    onUsage: (billed, usage) => askRecordSpend(env, usage, billed) });
+    opts: { maxTokens: 1024, temperature: 0.2 } });
 
   if (!said.text) {
     await write(plain, false, said.model, said.guard).catch(() => {});
@@ -1748,7 +1708,7 @@ async function generateEngineNeuron(env, scope, ctx, fingerprint, plain, chain, 
   const { system, user } = FLOWS_NEURON.promptForEngine(ctx);
   const said = await aiCall(env, aiDeps(env), { surface: "neuron", chain,
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
-    opts: { maxTokens: 500, temperature: 0.1 }, onUsage: (billed, usage) => askRecordSpend(env, usage, billed) });
+    opts: { maxTokens: 500, temperature: 0.1 } });
   if (!said.text) { await store(fallback, false, said.model, said.guard); return; }
   const parsed = FLOWS_NEURON.parseEngineOutput(said.text);
   if (parsed === null) {
@@ -1792,8 +1752,7 @@ async function generateNeuron(env, ticker, ctx, fingerprint, startedAt) {
   let lastCall = null;
   for (let attempt = 0; attempt < 2 && (parsed === null || parsed.summary === null); attempt++) {
     const said = await aiCall(env, aiDeps(env), { surface: "neuron", chain: attempt === 0 ? chain : chainFor(env, "neuron", model), messages,
-      opts: { maxTokens: 1400, temperature: attempt === 0 ? 0.2 : 0.05 },
-      onUsage: (billed, usage) => askRecordSpend(env, usage, billed) });
+      opts: { maxTokens: 1400, temperature: attempt === 0 ? 0.2 : 0.05 } });
     if (!said.text) {
       if (attempt > 0) {
         if (said.failure) refused = "unreachable:reparse:" + said.failure.why;
@@ -1897,7 +1856,7 @@ function dossierDeps(env, ctx, session) {
 
 function fallNoteDeps(env) {
   return {
-    ai: () => cappedAi({ ...env, FLOWS_AI_DAILY_CAP_NEURONS: String(Math.floor(aiCapNeurons(env) * FLOWS_FALL_NOTE.FALL_NOTE.share)) }, env.DB ? () => askSpendStrict(env) : null),
+    ai: () => cappedAi({ ...env, FLOWS_AI_DAILY_CAP_NEURONS: String(Math.floor(aiCapNeurons(env) * FLOWS_FALL_NOTE.FALL_NOTE.share)) }, aiMeter(env)),
   };
 }
 
@@ -1909,8 +1868,7 @@ async function fallNoteFor(env, facts) {
   const deps = fallNoteDeps(env);
   const said = await aiCall(env, aiDeps(env, deps.ai), { surface: "fall", chain,
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
-    opts: { maxTokens: FLOWS_FALL_NOTE.FALL_NOTE.maxTokens, temperature: FLOWS_FALL_NOTE.FALL_NOTE.temperature },
-    onUsage: (billed, usage) => askRecordSpend(env, usage, billed) });
+    opts: { maxTokens: FLOWS_FALL_NOTE.FALL_NOTE.maxTokens, temperature: FLOWS_FALL_NOTE.FALL_NOTE.temperature } });
   if (!said.text) return { by: "rule", guard: typeof said.guard === "string" ? said.guard : "unreachable", model: said.model || null };
   const vet = FLOWS_FALL_NOTE.vetNote(said.text, facts);
   if (!vet.ok) {
@@ -1929,8 +1887,7 @@ function readingDeps(env, ctx, ticker, session) {
     readRow: (scope) => env.DB.prepare(NEURON_ROW_SQL).bind(scope).first(),
     mark: (scope, fingerprint, model) => markNeuronGenerating(env, scope, fingerprint, model),
     write: (scope, fingerprint, summary, ideas, llm, model, guard, startedAt) => writeNeuron(env, scope, fingerprint, summary, ideas, llm, model, guard, startedAt),
-    ai: () => cappedAi({ ...env, FLOWS_AI_DAILY_CAP_NEURONS: String(Math.floor(aiCapNeurons(env) * FLOWS_READING.READ_BUDGET_SHARE)) }, env.DB ? () => askSpendStrict(env) : null),
-    recordSpend: (billed, usage) => askRecordSpend(env, usage, billed),
+    ai: () => cappedAi({ ...env, FLOWS_AI_DAILY_CAP_NEURONS: String(Math.floor(aiCapNeurons(env) * FLOWS_READING.READ_BUDGET_SHARE)) }, aiMeter(env)),
     modelLabel: modelName,
     describeGuard: (guard) => neuronProvenance({ llm: false, guard }),
   };
@@ -2175,12 +2132,12 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session)
   const system = dossier.facts.length ? built.system + "\n\n" + dossier.rule : built.system;
   const user = dossier.about ? built.user + "\n\n" + dossier.about : built.user;
   let afterCall = null;
-  let recorded = false;
+  let answered = false;
   const said = await aiCall(env, aiDeps(env), { surface: "ask", chain,
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     opts: { maxTokens: 1024, temperature: 0.2 },
-    onUsage: async (billed, usage) => { recorded = (await askRecordSpend(env, usage, billed)) !== null || recorded; } });
-  if (recorded) afterCall = await askSpendStrict(env).catch(() => null);
+    onUsage: () => { answered = true; } });
+  if (answered) afterCall = await askSpendStrict(env).catch(() => null);
   const model = said.model;
   const fallback = fallbackNote(said);
 
@@ -4173,6 +4130,7 @@ export default {
         await FLOWS_LIVE.pruneTape(env, at);
         await FLOWS_LIVE.pruneLedger(env, at);
         await pruneAiOutcomes(env, at);
+        await pruneAiHolds(env, at);
         await pruneAttemptLedgers(env, at);
         await pruneLoginFailures(env, at);
         await MEMBER_STORE.housekeeping(env, at, [env.MEMBER_STATE_KEY, env.MEMBER_STATE_KEY_PREV]);

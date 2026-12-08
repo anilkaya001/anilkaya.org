@@ -5,7 +5,7 @@ import { productOf, PAYLOAD_CAP_BYTES } from "../shared/flows-products.js";
 import { normalizeClock, ingestClockView, NOW_NIGHTLY_KEYS } from "../shared/flows-live-worker.js";
 import { ledgerView } from "../shared/flows-ledger.js";
 import { lines, planOf, renewalState, vendorDay } from "../shared/flows-plan-facts.js";
-import { spendShape } from "../shared/flows-ai.js";
+import { spendFrom, spendStatements } from "./ai-meter.js";
 import { aiCapOf } from "../shared/flows-reading-worker.js";
 import { RT_LIMITS } from "../shared/flows-rt.js";
 import { AI_REJECT_SLOTS, foldCounters } from "../shared/flows-ai-broker.js";
@@ -35,8 +35,6 @@ const LIVE_SQL = "SELECT id, read_at, session, cadence_s, source, writer, update
   "CASE WHEN json_valid(payload) THEN json_extract(payload, '$.fresh.vendorAt') END AS vendor_at " +
   "FROM flows_live WHERE id IN (" + LIVE_IDS.map((k) => `'${k}'`).join(", ") + ")";
 const COVERAGE_SQL = coverageSql(COVERAGE_KEYS);
-const USAGE_SQL = "SELECT calls, tokens_in, tokens_out FROM flows_ai_usage WHERE day = ?1";
-const USAGE_MODEL_SQL = "SELECT model, calls, tokens_in, tokens_out FROM flows_ai_usage_model WHERE day = ?1 ORDER BY model";
 const COUNTERS_SQL = "SELECT day, surface, model, outcome, reason, n, ms_sum, ms_max FROM flows_ai_outcome WHERE day >= ?1 AND day <= ?2";
 const RING_SQL = "SELECT surface, slot, at, model, reason, culprit FROM flows_ai_reject ORDER BY at DESC, slot DESC LIMIT " + AI_REJECT_SLOTS;
 
@@ -161,8 +159,7 @@ export function opsStatements(env, now, { part = null } = {}) {
     env.DB.prepare(LEDGER_SQL).bind(shiftDay(today, 1 - OPS_LEDGER_DAYS)),
     env.DB.prepare(CLOCK_SQL),
     env.DB.prepare(LIVE_SQL),
-    env.DB.prepare(USAGE_SQL).bind(aiDay),
-    env.DB.prepare(USAGE_MODEL_SQL).bind(aiDay),
+    ...spendStatements(env, aiDay, now),
   ];
   if (part === "ai") out.push(env.DB.prepare(COUNTERS_SQL).bind(aiDay, aiDay), env.DB.prepare(RING_SQL));
   if (part === "coverage") out.push(env.DB.prepare(COVERAGE_SQL));
@@ -214,19 +211,14 @@ export function opsBody(env, now, results, { part = null, meter = null } = {}) {
     return { ...base, why: "store", ledger: null, clock: null, live: null, vendor: null,
       ai: { spend: null, cap: aiCapOf(env), block: null }, coverage: null };
   }
-  const [ledgerRes, clockRes, liveRes, usageRes, modelRes, countersRes, ringRes] = results;
+  const [ledgerRes, clockRes, liveRes, usageRes, modelRes, meterRes, holdsRes, countersRes, ringRes] = results;
   const coverageRes = part === "coverage" ? countersRes : null;
   const ledgerRows = rowsOf(ledgerRes);
   const clock = normalizeClock(firstOf(clockRes));
   const clockView = clock ? ingestClockView(clock) : null;
   const ledger = ledgerRows ? ledgerView(ledgerRows) : null;
-  const usage = firstOf(usageRes);
-  const models = rowsOf(modelRes);
   const day = dayOf(now);
-  const spend = spendShape(env, day, usage ? whole(usage.calls) || 0 : 0, usage ? whole(usage.tokens_in) || 0 : 0,
-    usage ? whole(usage.tokens_out) || 0 : 0,
-    models ? models.map((r) => ({ model: String(r.model), calls: whole(r.calls) || 0, tokensIn: whole(r.tokens_in) || 0,
-      tokensOut: whole(r.tokens_out) || 0 })) : []);
+  const spend = spendFrom(env, day, [usageRes, modelRes, meterRes, holdsRes], { strict: true });
   const clockOut = clockView
     ? { ...clockView, vendor: clock && whole(clock.uwDaily) !== null && whole(clock.uwDailyAt) !== null
       ? { daily: whole(clock.uwDaily), at: whole(clock.uwDailyAt) } : null }

@@ -3467,6 +3467,35 @@ goes. On the first day, read the share of readings that are `clean` or `trimmed`
 `wrangler.toml` and deploy: the reading asks the Ask chain again, still with slots. To stop
 model readings altogether, `FLOWS_READ_MODE = "off"`.
 
+#### Exact model metering (release 2.38.1)
+
+**What changes.** Every model call reserves its dearest cost before it runs (one conditional
+insert into `flows_ai_hold`) and is settled into `flows_ai_meter` at the reply's own
+`usage.neurons`, or at its tokens and the configured rates when it reports none, with a
+model that throws releasing its hold (AGENTS.md, the Workers AI paragraph; `docs/neuron-ai.md`
+section 6). The two tables are created on first use and by `migrations/0027_flows_ai_meter.sql`.
+`flows_ai_usage` and `flows_ai_usage_model` are no longer written; the day of the deploy
+reads them, at the dearest rates for the cap and at each model's rate for the view, beside
+the meter. `FLOWS_READ_NEURONS` gains a third figure, the cached-input rate (545).
+
+**What it costs.** Three D1 rows written a model call (the hold, its delete and the
+meter row) and about fifteen read, priced in `tests/lib/d1-budget.mjs` as `ai.meter`. A
+hold is about four times the call's real cost, so near the cap a call that would have fit
+can be refused; a reading holds about 870 neurons.
+
+**How to look.** Read only, through the production store's query tool:
+`SELECT model, calls, exact, guessed, milli FROM flows_ai_meter WHERE day = '<UTC day>'`.
+`exact` counts calls whose reply reported its neurons, `guessed` those priced from an
+estimate, and the rest were priced from their tokens; on the first day, `exact` against
+`calls` says whether the binding reports neurons. `SELECT count(*), sum(milli) FROM
+flows_ai_hold WHERE day = '<UTC day>'` counts calls in flight and holds that never settled.
+The owner view (`/api/flows/ops`) carries the same as `ai.spend.metered` and `ai.spend.held`,
+with `held.lapsed` for holds past ten minutes. A log line `ai spend not recorded` means one
+isolate stopped asking a model; the next isolate asks again.
+
+**How to turn it off.** It has no switch: a deploy of release 2.38.0 restores the read
+before the call. The meter tables stay and are not read by that release.
+
 ### 10.5m2 Ranking v2: the flag, what it changes, how to look
 
 The engine ranks priced structures by `score`, expected value per dollar of capital

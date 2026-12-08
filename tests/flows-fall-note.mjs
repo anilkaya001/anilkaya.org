@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import * as REAL from "../shared/flows-fall-note.js";
+import { holdMilli, modelInput } from "../shared/flows-ai.js";
 import { FALL_RULE } from "../shared/flows-fall.js";
 import { loadMutated } from "./truth/mutants.mjs";
 
@@ -188,7 +189,7 @@ const PLANTS = [
     const store = { get: async () => undefined, put: async () => {}, delete: async () => {}, getAlarm: async () => null, setAlarm: async () => {} };
     const pulse = new W.Pulse({ storage: store, getWebSockets: () => [], setWebSocketAutoResponse: () => {} }, env);
     const outcomes = () => f.db.prepare("SELECT surface, outcome, reason, n FROM flows_ai_outcome ORDER BY outcome").all().map((r) => ({ ...r }));
-    const spend = (tokensIn) => f.db.prepare("INSERT INTO flows_ai_usage (day, calls, tokens_in, tokens_out) VALUES (?, 1, ?, 0)").run(today, tokensIn);
+    const spend = (tokensIn, milli = tokensIn * 5500 / 1e3) => f.db.prepare("INSERT INTO flows_ai_meter (day, model, calls, tokens_in, milli) VALUES (?, ?, 1, ?, ?)").run(today, MODEL, tokensIn, milli);
     return { f, ai, calls, env, pulse, outcomes, spend };
   };
   const before = G.aiGuardStats().allowed;
@@ -201,8 +202,10 @@ const PLANTS = [
     eq(w.calls[0].model, MODEL, "the chain's primary");
     ok(w.calls[0].input.messages[0].content === REAL.NOTE_SYSTEM && w.calls[0].input.messages[1].content === REAL.notePrompt(facts).user, "with the leaf's own prompt");
     deep(w.outcomes(), [{ surface: "fall", outcome: "clean", reason: "", n: 1 }], "and the outcome is recorded under its own surface");
-    const used = ((w.f.db.prepare("SELECT calls, tokens_in, tokens_out FROM flows_ai_usage WHERE day = ?").get(today)));
-    ok(used && used.calls === 1 && used.tokens_in === 600 && used.tokens_out === 80, "the spend is recorded where the cap reads it (" + JSON.stringify(used) + ")");
+    const used = ((w.f.db.prepare("SELECT calls, exact, guessed, tokens_in, tokens_out, milli FROM flows_ai_meter WHERE day = ?").get(today)));
+    ok(used && used.calls === 1 && used.exact === 0 && used.guessed === 0 && used.tokens_in === 600 && used.tokens_out === 80 &&
+      used.milli === Math.ceil((600 * 5500 + 80 * 36400) / 1e3), "the spend is settled where the cap reserves against it, priced at the model's rate (" + JSON.stringify(used) + ")");
+    eq(w.f.db.prepare("SELECT count(*) AS n FROM flows_ai_hold").get().n, 0, "with its hold dropped");
   }
   {
     const w = world("{{ticker}} calls drew {{premium}} in 7 prints. Insiders were buying.");
@@ -232,10 +235,20 @@ const PLANTS = [
     ok(said.by === "rule" && /budget/.test(String(said.guard)), "and the rule's note stands (" + said.guard + ")");
   }
   {
+    const p = REAL.notePrompt(facts);
+    const hold = holdMilli({ FLOWS_ASK_MODEL: MODEL, FLOWS_ASK_NEURONS: "5500,36400" }, MODEL,
+      modelInput(MODEL, [{ role: "system", content: p.system }, { role: "user", content: p.user }], { maxTokens: REAL.FALL_NOTE.maxTokens, temperature: REAL.FALL_NOTE.temperature }));
+    const share = Math.floor(1000 * REAL.FALL_NOTE.share) * 1000;
+    ok(hold > 0 && hold < share, "THE NOTE'S HOLD: the call reserves its largest cost, " + Math.ceil(hold / 1000) + " neurons, before the model is asked");
     const w = world("{{ticker}} calls drew {{premium}} in {{prints}} prints.");
-    w.spend(50000);
+    w.spend(50000, share - hold);
     const said = await w.pulse.noteFall(facts);
-    ok(w.calls.length === 1 && said.by === "model", "under its share (275 of 1,000) the model is asked");
+    ok(w.calls.length === 1 && said.by === "model", "with the spend under its share by exactly the hold, the model is asked");
+    const v = world("{{ticker}} calls drew {{premium}} in {{prints}} prints.");
+    v.spend(50000, share - hold + 1);
+    const refused = await v.pulse.noteFall(facts);
+    ok(v.calls.length === 0 && refused.by === "rule" && /budget/.test(String(refused.guard)),
+      "and one milli-neuron more is refused, although the spend alone is under the share, because the call might not fit (" + refused.guard + ")");
   }
   for (const [mode, label] of [[undefined, "unset"], ["rule", "rule"], ["off", "off"], ["Model", "Model"]]) {
     const w = world("{{ticker}} calls drew {{premium}} in {{prints}} prints.", { FLOWS_FALL_NOTE: mode });
