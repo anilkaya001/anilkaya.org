@@ -297,6 +297,15 @@ const CENTS = 100;
 const clusterRow = (r) => Boolean(r) && typeof r === "object" && typeof r.id === "string" && typeof r.t === "string" && (r.r === "c" || r.r === "p")
   && typeof r.e === "string" && finite(r.s) && finite(r.pc) && r.pc > 0 && Number.isSafeInteger(r.n) && r.n >= 1 && finite(r.ts);
 
+const MOVED = Object.freeze([[0, "by that session's close"], [1, "by the next close"], [5, "by the fifth close"]]);
+const signedMoves = (v) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + formatFixed(Math.abs(v), { dp: 2 });
+
+export function movedText(out) {
+  if (!out || typeof out !== "object") return null;
+  const said = MOVED.filter(([k]) => finite(out[k])).map(([k, label], i) => signedMoves(out[k]) + (i === 0 ? " typical moves the flagged way " : " ") + label);
+  return said.length ? "after it turned strong its stock moved " + said.join(", then ") : null;
+}
+
 export function waterfallFacts(body, { ticker = "" } = {}) {
   const b = body && typeof body === "object" ? body : {};
   if (b.status === "closed") return { facts: [], used: 0, silence: "The Waterfall is open to the owner only." };
@@ -322,6 +331,8 @@ export function waterfallFacts(body, { ticker = "" } = {}) {
     const reach = stretchText(r.z), paid = ivGapText(r.ivg), rank = paid ? ivPctText(r.ivp) : null;
     if (reach) parts.push("the best print's strike " + reach + " from the price over the sessions left");
     if (paid) parts.push("the best print priced at " + paid + (rank ? ", which stood at " + rank : ""));
+    const moved = movedText(r.out);
+    if (moved) parts.push(moved);
     const at = new Date(r.ts).toISOString();
     facts.push(fact("waterfall/" + r.id, parts.join(", ") + ".", "waterfall", at, [r.t]));
     if (r.note && typeof r.note.text === "string" && r.note.text) {

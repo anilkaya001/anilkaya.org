@@ -4,6 +4,7 @@ import { readNowBody } from "./neuron-now.js";
 import { RT_OBJECT_NAME, rtSwitches } from "../shared/flows-rt.js";
 import { fallDayRows } from "../shared/flows-fall-day.js";
 import { readFallDayDoc, readFallDayLast } from "./fall-day.js";
+import { withOutcomes } from "./fall-out.js";
 
 export const FALL_READ_MS = 1500;
 
@@ -24,8 +25,10 @@ async function alertsRecord(env, read) {
 async function fallKept(env, day) {
   if (!env || !env.DB) return null;
   try {
-    const doc = day ? await readFallDayDoc(env, day) : await readFallDayLast(env);
-    return doc && doc.status !== "absent" && doc.status !== "unavailable" ? { status: "ok", session: doc.session, rows: fallDayRows(doc), kept: true } : null;
+    const raw = day ? await readFallDayDoc(env, day) : await readFallDayLast(env);
+    if (!raw || raw.status === "absent" || raw.status === "unavailable") return null;
+    const doc = await withOutcomes(env, { ...raw, status: "ok" });
+    return { status: "ok", session: doc.session, rows: fallDayRows(doc), kept: true };
   } catch {
     return null;
   }

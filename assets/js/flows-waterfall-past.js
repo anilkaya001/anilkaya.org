@@ -40,7 +40,12 @@
   };
   const plural = (n, one, many) => int(n) + " " + (n === 1 ? one : many);
 
-  const S = { days: null, sel: null, docs: new Map(), why: null, busy: null };
+  const S = { days: null, sel: null, docs: new Map(), why: null, busy: null, rec: undefined, recAt: 0, band: 0 };
+  const HORIZONS = Object.freeze([[0, "By the close"], [1, "Next close"], [5, "Fifth close"]]);
+  const BANDS = Object.freeze([["all", "All"], ["70", "70s"], ["80", "80s"], ["90", "90+"]]);
+  const REC_MS = 10 * 60 * 1000;
+  const moves = (v) => (finite(v) ? F.signed(v, 2) : DASH);
+  const pct = (v) => (finite(v) ? F.pct(v, 0) : DASH);
 
   function get(url) {
     return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
@@ -76,7 +81,16 @@
     return ol;
   }
 
-  function clusterItem(c) {
+  function outcomeSaid(c, doc) {
+    const done = doc && Array.isArray(doc.outH) ? doc.outH : null;
+    if (done === null) return doc && doc.outH === null ? "Its outcome could not be read." : null;
+    if (!done.length) return "Its outcome is measured from the nightly closes after the session.";
+    if (!c.out) return "No outcome: the cluster was kept without its price when strong, or its name has no close or typical move.";
+    const parts = HORIZONS.filter(([k]) => done.includes(k)).map(([k, label]) => label.toLowerCase() + " " + moves(c.out[k]));
+    return parts.length ? "Since strong, in typical moves the flagged way: " + parts.join(" · ") + "." : null;
+  }
+
+  function clusterItem(c, doc) {
     const name = c.t + " " + (c.r === "c" ? "calls" : "puts");
     const head = h("div", { class: "wf-pch" },
       h("b", { class: "wf-pct" }, name),
@@ -93,6 +107,8 @@
       "first " + clock(c.first) + ", strong " + clock(c.ss) + " TRT",
     ].filter(Boolean).join(" · ");
     const li = h("li", { class: "wf-pc" + (c.r === "c" ? " is-call" : " is-put") }, head, h("p", { class: "wf-pcf" }, figs));
+    const said = outcomeSaid(c, doc);
+    if (said) li.append(h("p", { class: "wf-pco" }, said));
     if (c.note && typeof c.note.text === "string" && c.note.text) {
       li.append(h("p", { class: "wf-pcn" }, h("span", { class: "wf-pcb" }, c.note.by === "model" ? "Neuron" : "Rule"), c.note.text));
     }
@@ -116,7 +132,7 @@
     ].filter(Boolean).join(" · ");
     const box = h("div", { class: "wf-pview" }, h("p", { class: "wf-psum" }, sum));
     if (!clusters.length) box.append(msg("No cluster scored strong in this session."));
-    else box.append(h("ol", { class: "wf-pcl", "aria-label": "Strong clusters of " + daySaid(doc.session) }, clusters.map(clusterItem)));
+    else box.append(h("ol", { class: "wf-pcl", "aria-label": "Strong clusters of " + daySaid(doc.session) }, clusters.map((c) => clusterItem(c, doc))));
     if (finite(doc.cut) && doc.cut > 0) box.append(h("p", { class: "wf-pcut" }, plural(doc.cut, "weaker cluster was", "weaker clusters were") + " not kept."));
     return box;
   }
@@ -186,11 +202,73 @@
         { label: "First print", unit: "TRT", get: (c) => (finite(c.first) ? clock(c.first, true) : null) },
         { label: "Strong from", unit: "TRT", get: (c) => (finite(c.ss) ? clock(c.ss, true) : null) },
         { label: "Stock price when strong", unit: "$", get: (c) => (finite(c.ssp) ? c.ssp : null) },
+        { label: "Flagged-way move by the close", unit: "typical moves", get: (c) => (c.out && finite(c.out[0]) ? c.out[0] : null) },
+        { label: "Flagged-way move to the next close", unit: "typical moves", get: (c) => (c.out && finite(c.out[1]) ? c.out[1] : null) },
+        { label: "Flagged-way move to the fifth close", unit: "typical moves", get: (c) => (c.out && finite(c.out[5]) ? c.out[5] : null) },
         { label: "Last print", unit: "TRT", get: (c) => (finite(c.last) ? clock(c.last, true) : null) },
         { label: "Note", get: (c) => (c.note && c.note.text ? c.note.text : null) },
         { label: "Note by", get: (c) => (c.note ? (c.note.by === "model" ? "Neuron" : "rule") : null) },
       ],
     });
+  }
+
+  const range = (ci, f) => (Array.isArray(ci) ? f(ci[0]) + " to " + f(ci[1]) : null);
+  const clear = (ci, at) => Array.isArray(ci) && (ci[0] > at || ci[1] < at);
+
+  function recordTable(body) {
+    const band = BANDS[S.band][0];
+    const t = h("table", { class: "wf-rt" });
+    t.append(h("thead", null, h("tr", null, h("th", { scope: "col" }, "Since strong"), h("th", { scope: "col" }, "Flagged way"), h("th", { scope: "col" }, "Mean move"), h("th", { scope: "col" }, "Flags"))));
+    const tb = h("tbody");
+    for (const [k, label] of HORIZONS) {
+      const c = body.cells.find((x) => x.h === k && x.band === band) || null;
+      const share = c && c.n ? pct(c.hit) : DASH;
+      const shareR = c && c.n ? range(c.hitCi, pct) : null;
+      const mean = c && c.n ? moves(c.mean) : DASH;
+      const meanR = c && c.n ? range(c.meanCi, moves) : null;
+      tb.append(h("tr", null,
+        h("th", { scope: "row" }, label),
+        h("td", { class: clear(c && c.hitCi, 0.5) ? "is-clear" : null, title: shareR ? "95% range " + shareR + ", by session" : "No range under two sessions" }, h("b", null, share), shareR ? h("small", null, shareR) : null),
+        h("td", { class: clear(c && c.meanCi, 0) ? "is-clear" : null, title: meanR ? "95% range " + meanR + " typical moves, by session" : "No range under two sessions" }, h("b", null, mean), meanR ? h("small", null, meanR) : null),
+        h("td", null, c && c.n ? int(c.n) + " · " + plural(c.g, "session", "sessions") : DASH)));
+    }
+    t.append(tb);
+    return t;
+  }
+
+  function recordSaid(body) {
+    if (!body.sessions) return "No outcome is measured yet. Each kept session is measured from the nightly closes after it.";
+    const head = "From " + plural(body.sessions, "session", "sessions") + " to " + daySaid(body.through) + ".";
+    return body.sessions < body.minSessions
+      ? head + " Fewer than " + body.minSessions + " sessions: a sketch, not a rate."
+      : head + " Not adjusted for the market's own move.";
+  }
+
+  function paintRecord(host) {
+    if (!host) return;
+    if (S.rec === undefined) { host.replaceChildren(msg("Reading the record…")); return; }
+    if (S.rec === null) { host.replaceChildren(msg("The record could not be read.", () => { S.rec = undefined; S.recAt = 0; record(host); })); return; }
+    const body = S.rec;
+    const table = recordTable(body);
+    const view = host.querySelector(".wf-rv");
+    if (view) {
+      view.querySelector(".wf-rt").replaceWith(table);
+      view.querySelector(".wf-rs").textContent = recordSaid(body);
+      return;
+    }
+    const sw = UI.segmented("Score band", BANDS.map(([, label]) => ({ label })), (i) => { S.band = i; paintRecord(host); }, S.band);
+    host.replaceChildren(h("div", { class: "wf-rv" }, h("div", { class: "wf-rb" }, sw), table, h("p", { class: "wf-rs" }, recordSaid(body))));
+  }
+
+  function record(host) {
+    const fresh = S.rec && Date.now() - S.recAt < REC_MS;
+    if (fresh) { paintRecord(host); return; }
+    if (S.rec === null) S.rec = undefined;
+    paintRecord(host);
+    get("/api/flows/fall-record").then((body) => {
+      S.rec = body && Array.isArray(body.cells) && Number.isSafeInteger(body.sessions) ? body : null;
+      S.recAt = Date.now();
+    }, () => { S.rec = null; }).then(() => ready.then(() => paintRecord(host)));
   }
 
   let wired = false;
@@ -210,5 +288,5 @@
     });
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { fallPast: Object.freeze({ open }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { fallPast: Object.freeze({ open, record }) }));
 })();

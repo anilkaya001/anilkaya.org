@@ -119,9 +119,9 @@
 .wf-empty { flex: none; padding: 14px 10px; color: var(--label-2); font-size: 13.5px; line-height: 1.45; }
 .wf-foot { flex: none; display: flex; align-items: center; gap: 12px; min-height: 30px; padding: 0 10px; font: var(--t-caption); color: var(--label-3); }
 .wf-more { margin-left: auto; min-height: 30px; padding: 0 12px; border-radius: var(--r-pill); background: var(--fill-3); color: var(--accent-ink); font: 600 12.5px / 1 var(--font-text); }
-.wf-clu, .wf-fun, .wf-nns { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.wf-clu, .wf-fun, .wf-nns, .wf-rec { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .wf-clu { --wf-crow: 48px; }
-.wf-clu[hidden], .wf-fun[hidden], .wf-nns[hidden] { display: none; }
+.wf-clu[hidden], .wf-fun[hidden], .wf-nns[hidden], .wf-rec[hidden] { display: none; }
 .wf-nns { --wf-nrow: 86px; --wf-nmore: 24px; gap: 6px; container: wfn / inline-size; }
 .wf-nn { width: 100%; flex: none; height: calc(var(--wf-nrow) - 6px); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 3px; padding: 7px 10px; border-radius: var(--r-md); background: var(--fill-4); box-shadow: inset 0 0 0 1px var(--sep); color: var(--label-1); text-align: left; font-size: 13px; }
 button.wf-nn:hover { background: var(--fill-3); }

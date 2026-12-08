@@ -70,14 +70,14 @@ export const ENGINE_CEILINGS = Object.freeze({
   focus: Object.freeze({ trips: 2, read: 650, written: 2 }),
   funds: Object.freeze({ trips: 2, read: 2, written: 1 }),
   summary: Object.freeze({ trips: 2, read: 5, written: 1 }),
-  housekeeping: Object.freeze({ trips: 11, read: 4, written: 3 }),
+  housekeeping: Object.freeze({ trips: 11, read: 5, written: 3 }),
 });
 
 export const COLD_START = Object.freeze({
   trips: 6,
-  written: 24,
+  written: 25,
   startsPerWeekday: 312,
-  source: "worst case: every one of the 312 Tier 1, focus, housekeeping and summary firings (the funds tick runs no bootstrap) on a fresh isolate runs the schema bootstrap batch (25 statements, 22 of them CREATE, three column probes); whether D1 bills a DDL statement as a row written is unmeasured (PLAN.final.md section 12), so each is counted as one",
+  source: "worst case: every one of the 312 Tier 1, focus, housekeeping and summary firings (the funds tick runs no bootstrap) on a fresh isolate runs the schema bootstrap batch (27 statements, 24 of them CREATE, three column probes); whether D1 bills a DDL statement as a row written is unmeasured (PLAN.final.md section 12), so each is counted as one",
 });
 
 export const TIER2 = Object.freeze({
@@ -116,6 +116,7 @@ export const PLANNED = Object.freeze([
   Object.freeze({ id: "ai.notes", row: "P1-45", written: 40, read: 0, source: "PLAN.final.md 5.3" }),
   Object.freeze({ id: "neuron.now", row: "N4", written: 96, read: 312, source: "server/neuron-now.js: each of a weekday's 108 session firings reads live:alerts and the now row of flows_neuron by primary key in one batch (216 rows), and each of at most 96 notes a session upserts the one now row (one written, reading one); the note's model call is priced with the others in ai.meter" }),
   Object.freeze({ id: "fall.day", row: "W4", written: 1, read: 400, source: "server/fall-day.js: the Waterfall's archive writes one flows_fall_day row a session (an insert that reads one); each of the twelve housekeeping firings of the six hours after the close reads the session's row by primary key (12 rows) and the first asks the hub for the session's book; the owner's past-sessions list reads at most thirty rows a load and a session one row, a few dozen loads a day; the Ask box's Waterfall lookup reads the newest or a named session's row only when the hub cannot be read" }),
+  Object.freeze({ id: "fall.out", row: "W6", written: 6, read: 4000, source: "server/fall-out.js: the Waterfall's track record runs in the archive's window (twelve housekeeping firings after the close); each reads the universe's session and the eight newest kept sessions by primary key and the held outcomes of those sessions (at most 48 rows), about 57 rows a firing; the night the universe lands it reads the universe's columns and at most six kept sessions and writes one flows_fall_out row for each kept session the close measures, at most six; the owner's Record tab reads at most 720 rows of stats a load and a kept session its six horizons, a few loads a day" }),
   Object.freeze({ id: "ai.meter", row: "N6", written: 600, read: 3600, source: "docs/neuron-ai.md section 6, server/ai-meter.js: at 200 model calls a day (production made 9 to 33 a day from 2026-12-02 to 2026-12-07, and the live read adds at most 96 a session) each call inserts its hold and deletes it (two rows; the hold table has no secondary index) and upserts one meter row (three written, reading one), in place of the two usage rows a call wrote before; the reservation reads the day's meter rows, live holds and the old usage row twice (about twelve rows at three models and a call in flight), and a spend view reads about six rows" }),
   Object.freeze({ id: "archive.ideas", row: "P0-42, P3-01", written: 3, read: 0, source: "PLAN.final.md 5.3" }),
   Object.freeze({ id: "lab.attempt-index", row: "P0-10", written: 200, read: 0, source: "PLAN.final.md 5.3: one index row per attempt" }),
@@ -143,6 +144,7 @@ export const D1_USERS = Object.freeze({
   "server/ai.js": ["ai.counters"],
   "server/ai-meter.js": ["ai.meter"],
   "server/fall-day.js": ["fall.day"],
+  "server/fall-out.js": ["fall.out"],
   "server/flows-live-tier2.js": ["tier2.ingest", "tier2.native-clock"],
   "server/member-store.js": ["member.state"],
   "server/neuron-now.js": ["neuron.now"],

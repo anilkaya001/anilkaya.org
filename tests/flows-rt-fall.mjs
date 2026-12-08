@@ -273,6 +273,43 @@ function normBattery(M) {
   late.restore(sb.dump());
   const lm = late.dump().clusters.find((c) => c.t === NAME);
   want(lm && lm.ss === T0 + 60000 && lm.ssp === 50.5, `a restore into a book that saw the cluster turn strong later keeps the earlier crossing and its price (${lm && lm.ss} ${lm && lm.ssp})`);
+  const spy = (id, px, at, o = {}) => ot({ id, underlying_symbol: "SPY", option_symbol: "SPY261009C00600000", strike: "600.0000000000", underlying_price: px, executed_at: at, created_at: at + 40, ...o });
+  const marketBook = (spyPrints, namePrints) => {
+    const b = M.createFallBook();
+    b.open(DAY, T0);
+    b.setContext(cx);
+    for (const s of spyPrints) b.add(s);
+    namePrints.forEach(([px, at, o], i) => b.add(ot({ id: "mk-" + i, underlying_price: px, executed_at: at, created_at: at + 40, ...o })));
+    return b;
+  };
+  const crossing = [["49.00", T0, { report_flags: [] }], ["50.50", T0 + 60000]];
+  const mb = marketBook([
+    spy("m-0", "600.10", T0 - 5000), spy("m-1", "601.20", T0 + 30000), spy("m-late", "599.00", T0 + 20000),
+    spy("m-ext", "620.00", T0 + 50000, { report_flags: ["extended_hours"] }), spy("m-cxl", "630.00", T0 + 55000, { canceled: true }),
+  ], crossing);
+  const md = mb.dump().clusters.find((c) => c.t === NAME);
+  want(md && md.ss === T0 + 60000 && md.ssm === 601.2, `MARKET: the market fund's price kept is its newest regular print within a minute of the crossing, not an older one that arrived later, an extended-hours one or a canceled one (${md && md.ssm})`);
+  const mf = mb.funnel();
+  want(mf.fund === 3 && mf.extended === 1 && mf.leg === 1, `and the market fund's own prints are still set aside: as a fund's, as extended hours and with the legs (${mf.fund} ${mf.extended} ${mf.leg})`);
+  const mr = mb.clusterRows().find((x) => x.t === NAME);
+  const ma = mb.alertRows().find((x) => x.t === NAME);
+  want(mr && mr.ssm === 601.2 && ma && ma.ssm === 601.2, `the cluster row and the strong row carry it (${mr && mr.ssm} ${ma && ma.ssm})`);
+  mb.add(spy("m-after", "605.00", T0 + 70000));
+  mb.add(ot({ id: "mk-after", strike: "70.0000000000", option_symbol: NAME + "261009C00070000", underlying_price: "51.00", executed_at: T0 + 120000, created_at: T0 + 120040 }));
+  const mafter = mb.dump().clusters.find((c) => c.t === NAME);
+  want(mafter && mafter.ssm === 601.2, `a later market print does not move it (${mafter && mafter.ssm})`);
+  const stale = marketBook([spy("m-old", "600.10", T0 - 30000)], crossing).dump().clusters.find((c) => c.t === NAME);
+  want(stale && stale.ss === T0 + 60000 && stale.ssm === null, `a market print more than a minute from the crossing is not kept, never guessed (${stale && stale.ssm})`);
+  const none = marketBook([], crossing).dump().clusters.find((c) => c.t === NAME);
+  want(none && none.ssm === null, "with no market print the level is absent");
+  const mback = M.createFallBook();
+  mback.restore(mb.dump());
+  const mk = mback.dump().clusters.find((c) => c.t === NAME);
+  want(mk && mk.ssm === 601.2, `a restored book keeps it (${mk && mk.ssm})`);
+  const mlate = marketBook([spy("ml-0", "610.00", T0 + 290000)], [["53.00", T0 + 300000]]);
+  mlate.restore(mb.dump());
+  const mlm = mlate.dump().clusters.find((c) => c.t === NAME);
+  want(mlm && mlm.ss === T0 + 60000 && mlm.ssm === 601.2, `a restore into a book that saw the cluster turn strong later keeps the earlier crossing's level (${mlm && mlm.ss} ${mlm && mlm.ssm})`);
   return bad;
 }
 
@@ -708,9 +745,16 @@ const NORM_PLANTS = [
   { id: "missing-typical-move-read-as-zero", transforms: [["Number.isFinite(col[i]) && col[i] > 0 ? col[i] / scale : null", "true ? (Number(col[i]) || 0) / scale : null"]] },
   { id: "norms-lost-on-restore", transforms: [["c.ssp : null, z: Number.isFinite(c.z) ? c.z : null", "c.ssp : null, z: null"]] },
   { id: "percentile-kept-past-a-hundred", transforms: [["ivp: p !== null && p <= 100 ? p : null", "ivp: p"]] },
-  { id: "strong-price-from-each-print", transforms: [["    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) { c.ss = p.at; c.ssp = Number.isFinite(p.spot) && p.spot > 0 ? p.spot : null; }", "    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) c.ss = p.at;\n    c.ssp = p.spot;"]] },
+  { id: "strong-price-from-each-print", transforms: [["    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) { c.ss = p.at; c.ssp = Number.isFinite(p.spot) && p.spot > 0 ? p.spot : null; c.ssm = marketAt(p.at); }", "    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) { c.ss = p.at; c.ssm = marketAt(p.at); }\n    c.ssp = p.spot;"]] },
   { id: "strong-price-lost-on-restore", transforms: [["ss, ssp: ss !== null && Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null,", "ss, ssp: null,"]] },
-  { id: "restore-keeps-the-later-price", transforms: [["{ held.ss = ss; held.ssp = Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null; }", "held.ss = ss;"]] },
+  { id: "restore-keeps-the-later-price", transforms: [["{ held.ss = ss; held.ssp = Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null; held.ssm = Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null; }", "held.ss = ss;"]] },
+  { id: "market-level-from-any-name", transforms: [["if (!p || p.t !== FALL_MARKET.t || p.spot === null", "if (!p || p.spot === null"]] },
+  { id: "market-level-however-old", transforms: [["mkt !== null && Math.abs(at - mkt.at) <= FALL_MARKET.freshMs ? mkt.px : null", "mkt !== null ? mkt.px : null"]] },
+  { id: "market-level-from-the-last-to-arrive", transforms: [["if (mkt === null || p.at >= mkt.at) mkt =", "mkt ="]] },
+  { id: "market-level-from-extended-hours", transforms: [["(p.flags & (FLAGS.extended | FLAGS.canceled)) !== 0) return;", "(p.flags & FLAGS.canceled) !== 0) return;"]] },
+  { id: "market-level-moves-after-the-crossing", transforms: [["    c.n++;\n    c.ct += p.size;", "    c.n++;\n    if (c.ss !== null) c.ssm = marketAt(p.at);\n    c.ct += p.size;"]] },
+  { id: "market-level-lost-on-restore", transforms: [["ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null };", "ssm: null };"]] },
+  { id: "market-level-left-off-the-row", transforms: [["    ssm: Number.isFinite(c.ssm) ? c.ssm : null,\n  });", "    ssm: null,\n  });"]] },
   { id: "percentile-left-off-the-prints", transforms: [["return { z, ivg, ivp: Number.isFinite(u.ivp) ? Math.round(u.ivp) : null };", "return { z, ivg, ivp: null };"]] },
 ];
 

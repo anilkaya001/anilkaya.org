@@ -41,6 +41,7 @@ function clusterOf(c, notes) {
     nb: whole(c.nb) ? c.nb : null, na: c.na && finite(c.na.min) ? c.na.min : null,
     note: note ? { by: note.by, text: note.text, at: note.at } : null,
     z: finite(c.z) ? c.z : null, ivg: finite(c.ivg) ? c.ivg : null, ivp: finite(c.ivp) ? c.ivp : null,
+    ssm: finite(c.ssm) && c.ssm > 0 ? c.ssm : null,
     ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,
   };
 }
@@ -116,6 +117,8 @@ export function fallDayRows(doc) {
       ks: c.ks, sw: c.sw, first: c.first, last: c.last, note: c.note ? { by: c.note.by, text: c.note.text, at: c.note.at, k: null } : null,
       z: finite(c.z) ? c.z : null, ivg: finite(c.ivg) ? c.ivg : null, ivp: finite(c.ivp) ? c.ivp : null,
       ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,
+      ssm: finite(c.ssm) && c.ssm > 0 ? c.ssm : null,
+      out: c.out && typeof c.out === "object" ? c.out : null,
     });
   }
   return out;
