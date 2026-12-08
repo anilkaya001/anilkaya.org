@@ -82,6 +82,29 @@ async function recordOf(page) {
   }));
 }
 
+const FRESH_TEXT = "From 17:30 TRT to 17:35 TRT, 4 flagged windows drew $4.00M, 80% calls.";
+
+async function freshBattery(browser, served = {}) {
+  const bad = [];
+  const want = (c, m) => { if (!c) bad.push(m); };
+  const now = Date.now();
+  const note = (ago) => ({ from: now - ago - 6 * 60000, to: now - ago - 60000, at: now - ago, n: 4, tickers: ["SYX101"], text: FRESH_TEXT, llm: true, model: "m", modelName: "Model M" });
+  const strip = async (live) => {
+    const w = await world(browser, { viewport: { width: 1440, height: 820 }, served: { "/api/flows/neuron-live": JSON.stringify(live), ...served } });
+    try {
+      await w.page.waitForFunction(() => document.querySelector("#wfLive") && document.querySelector("#wfLive").dataset.state && document.querySelector("#wfLive").dataset.state !== "pending", null, { timeout: 8000 }).catch(() => {});
+      return await w.page.evaluate(() => ({ state: document.querySelector("#wfLive").dataset.state, t: document.querySelector("#wfLiveT").textContent, x: document.querySelector("#wfLiveX").textContent }));
+    } finally {
+      await w.ctx.close();
+    }
+  };
+  const fresh = await strip({ ...LIVE, status: "ok", session: "2026-12-04", sent: 1, notes: [note(4 * 60000)] });
+  want(fresh.state === "live" && fresh.t === "Neuron live read" && fresh.x === FRESH_TEXT, "FRESH: a fresh read keeps the strip from the debrief (" + JSON.stringify(fresh) + ")");
+  const next = await strip({ ...LIVE, status: "ok", session: "2026-12-07", sent: 1, notes: [note(3 * 60 * 60000)] });
+  want(next.state === "closed" && next.t === "Neuron live read" && next.x === FRESH_TEXT, "NEXT: once a later session has a read, an older debrief is not shown (" + JSON.stringify(next) + ")");
+  return bad;
+}
+
 async function battery(browser, served = {}) {
   const bad = [];
   const want = (c, m) => { if (!c) bad.push(m); };
@@ -213,6 +236,7 @@ async function battery(browser, served = {}) {
 const browser = await chromium.launch();
 try {
   deep(await battery(browser), [], "THE PAST SESSIONS: opened on demand, the newest session's clusters with their figures and notes, the CSV, quiet and failed sessions, the keys");
+  deep(await freshBattery(browser), [], "THE STRIP: a fresh read, or any read of a later session, takes it back from the debrief");
 
   {
     const w = await world(browser, { viewport: { width: 390, height: 844 } });
@@ -275,7 +299,11 @@ try {
   const PAGE_PLANTS = [
     ["the debrief never shown on the strip", ['const brief = !fresh && b && b.debrief &&', "const brief = false && b && b.debrief &&"]],
   ];
-  planted = PLANTS.length + PAGE_PLANTS.length;
+  const FRESH_PLANTS = [
+    ["the debrief held over a fresh read", ['const brief = !fresh && b && b.debrief &&', "const brief = b && b.debrief &&"]],
+    ["an older session's debrief over a later read", ["(!b.session || b.debrief.session >= b.session) ? b.debrief : null;", "true ? b.debrief : null;"]],
+  ];
+  planted = PLANTS.length + PAGE_PLANTS.length + FRESH_PLANTS.length;
   for (const [title, [from, to]] of PLANTS) {
     ok(src.split(from).length === 2, "the planted build '" + title + "' changes its file exactly once");
     const bad = await battery(browser, { "/assets/js/flows-waterfall-past.js": src.replace(from, to) });
@@ -285,6 +313,11 @@ try {
     ok(page.split(from).length === 2, "the planted build '" + title + "' changes its file exactly once");
     const bad = await battery(browser, { "/assets/js/flows-waterfall.js": page.replace(from, to) });
     ok(bad.length > 0, "PLANTED: " + title + " must fail the battery");
+  }
+  for (const [title, [from, to]] of FRESH_PLANTS) {
+    ok(page.split(from).length === 2, "the planted build '" + title + "' changes its file exactly once");
+    const bad = await freshBattery(browser, { "/assets/js/flows-waterfall.js": page.replace(from, to) });
+    ok(bad.length > 0, "PLANTED: " + title + " must fail the strip's check");
   }
 } finally {
   await browser.close();
