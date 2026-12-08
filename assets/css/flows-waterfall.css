@@ -262,6 +262,7 @@ button.wf-cr:hover { background: var(--fill-4); }
 }
 @media (pointer: coarse) {
   .wf-btn, .wf-more, .wf-go, .wf-held-b, .wf-find input, .wf-dlg .link { min-height: 44px; }
+  .wf-ctl .ui-seg-i { min-height: 44px; }
   .wf-live { min-height: 62px; }
 }
 @media (forced-colors: active) {
