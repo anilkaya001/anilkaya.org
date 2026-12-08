@@ -225,11 +225,15 @@ async function battery(browser, served = {}) {
   await tap("#wfTabs .ui-seg-i:nth-of-type(1)");
   await W.settle(page);
 
-  await tap("#wfLevel .ui-seg-i:nth-of-type(2)");
+  await tap("#wfLevel .ui-seg-i:nth-of-type(3)");
   await W.settle(page);
   v = await read(page);
   want(v.rows.length > 0 && v.rows.every((r) => Number(r.s) >= FALL_RULE.strongAt), "filters");
   want(v.foot.includes("of " + flaggedRows.filter((r) => r.s >= FALL_RULE.strongAt).length), "filters");
+  await tap("#wfLevel .ui-seg-i:nth-of-type(2)");
+  await W.settle(page);
+  v = await read(page);
+  want(v.rows.length > 0 && v.rows.every((r) => Number(r.s) >= FALL_RULE.flagAt), "filters");
   await tap("#wfLevel .ui-seg-i:nth-of-type(1)");
   await W.settle(page);
   await tap("#wfRight .ui-seg-i:nth-of-type(3)");
@@ -300,8 +304,8 @@ async function battery(browser, served = {}) {
     want(added.row.z === null && added.row.ivp === null && fb["Distance"] === "—" && fb["IV vs 30-day"] === "—" && fb["IV percentile"] === "—" && ["Distance", "IV vs 30-day", "IV percentile"].every((k) => why.includes(k)), "norms");
   } else want(false, "norms");
 
-  want(await tap("#wfFreeze"), "freeze");
-  await page.mouse.move(2, 2);
+  want(!(await page.$("#wfFreeze")), "freeze");
+  await page.hover("#wfList");
   R.now = LATE + 5000;
   const frozen = W.printOf({ id: "late-2", t: W.NAMES[3], at: LATE + 4500, right: "c", strike: 120, spot: 100, oi: 150, size: 2000, price: 0.9, vol: 2600, dte: 9, delta: 0.3, sweep: true, bid: 0.8, ask: 0.9, iv: 0.5 });
   const held = w.book.add(frozen);
@@ -309,7 +313,7 @@ async function battery(browser, served = {}) {
   await page.waitForTimeout(500);
   v = await read(page);
   want(v.rows[0] && v.rows[0].id === "late-1" && /1 new print/.test(v.held), "freeze");
-  want(await tap("#wfResume"), "freeze");
+  await page.mouse.move(2, 2);
   await page.waitForTimeout(300);
   v = await read(page);
   want(v.rows[0] && v.rows[0].id === "late-2" && !v.held, "freeze");
@@ -348,7 +352,7 @@ async function battery(browser, served = {}) {
 
 const PLANTS = [
   { id: "oldest-first", why: "order", t: [["    return rows.filter((r) => keep(r, S.filter));", "    return rows.filter((r) => keep(r, S.filter)).reverse();"]] },
-  { id: "flag-line-moved", why: "showing", t: [["  const FLAG_AT = 55;", "  const FLAG_AT = 60;"]] },
+  { id: "flag-line-moved", why: "level", t: [["  const FLAG_AT = 55;", "  const FLAG_AT = 60;"]] },
   { id: "strong-line-moved", why: "filters", t: [["  const STRONG_AT = 70;", "  const STRONG_AT = 75;"]] },
   { id: "weights-not-rescaled", why: "segments", t: [["points: v === null || !(wsum > 0) ? null : (w * v) / wsum };", "points: v === null || !(wsum > 0) ? null : (w * v) / 100 };"]] },
   { id: "rows-past-the-panel", why: "fit", t: [["const room = Math.max(1, Math.floor((list.clientHeight + 0.5) / rowHeight(list, \"--wf-row\", 40)));", "const room = Math.max(1, Math.ceil(list.clientHeight / rowHeight(list, \"--wf-row\", 40)) + 1);"]] },

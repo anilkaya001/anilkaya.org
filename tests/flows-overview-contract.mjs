@@ -182,9 +182,26 @@ await post("scoretrack", scoretrack(TRACK_DAYS));
 }
 
 const NEW_KEYS = /\/api\/flows\/(regime|universe|now|lk)(\?|$)/;
+const CLOSES_ABSENT = { XOM: "no_card" };
+const closesFor = (request) => {
+  const names = (new URL(request.url()).searchParams.get("t") || "").split(",").filter(Boolean);
+  const body = { v: 1, bars: 50, session: SESSION, names: {}, absent: {} };
+  names.forEach((t, i) => {
+    if (CLOSES_ABSENT[t]) { body.absent[t] = CLOSES_ABSENT[t]; return; }
+    const c = Array.from({ length: 50 }, (_, j) => Math.round((100 + i * 7 + 6 * Math.sin(j / 4 + i) + (i % 2 ? -0.15 : 0.15) * j) * 1e4) / 1e4);
+    body.names[t] = { d: SESSION, first: "2026-09-21", cut: 0, c };
+  });
+  return body;
+};
+const closesRoute = (delayMs = 0, onSent = null) => async (route) => {
+  if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+  if (onSent) onSent();
+  await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(closesFor(route.request())) });
+};
 const stubNewKeys = async (target) => {
   await target.route(NEW_KEYS, (route) => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ status: "pending" }) }));
+  await target.route("**/api/flows/closes*", closesRoute());
   return lkMock(target, { stub: true });
 };
 
@@ -590,28 +607,23 @@ try {
       });
       return { bull: read("#ccBull .hm-trk"), bear: read("#ccBear .hm-trk") };
     });
-    eq(strips.bull.length, 5, "every bull row gets a strip cell");
+    eq(strips.bull.length, 5, "every bull row gets a price cell");
     for (const s of strips.bull) {
-      ok(s.drawn, `${s.t} draws its trace beside its score`);
-      ok(s.zero, `and against an always-drawn zero rule (${s.t})`);
+      ok(s.drawn, `${s.t} draws its price line beside its score`);
+      ok(/daily close over the last 50 sessions/.test(s.label || ""), `and names what it draws: the daily close over 50 sessions (${s.label})`);
     }
 
     const xom = strips.bear.find((s) => s.t === "XOM");
     ok(xom && !xom.drawn && xom.text === "—",
-       `a name with no trace says so with an em dash (${xom && xom.text})`);
+       `a name with no stored closes says so with an em dash (${xom && xom.text})`);
+    eq(await page.evaluate(() => document.querySelector('#ccBear .hm-lrow[data-ticker="XOM"] .hm-trk').title), "No stored card for this name.",
+       "and the dash carries the reason");
 
-    const ends = await page.evaluate(() => {
-      const y = (id, name) => {
-        const row = document.querySelector(`#${id} .hm-lrow[data-ticker="${name}"]`);
-        const dots = Array.from(row.querySelectorAll(".hm-trk circle"),
-          (c) => Number(c.getAttribute("cy")));
-        return { min: Math.min(...dots), max: Math.max(...dots) };
-      };
-      return { orcl: y("ccBull", "ORCL"), pfe: y("ccBear", "PFE") };
-    });
-    ok(ends.pfe.min > ends.orcl.max,
-       `both sides are drawn on one scale (PFE ${ends.pfe.min.toFixed(1)} below ` +
-       `ORCL ${ends.orcl.max.toFixed(1)}; y grows downward)`);
+    const tones = await page.evaluate(() => Array.from(document.querySelectorAll("#ccBull .hm-trk svg, #ccBear .hm-trk svg"), (svg) => {
+      const line = svg.querySelector("path[stroke], polyline[stroke]");
+      return line ? line.getAttribute("stroke") : null;
+    }));
+    ok(tones.length >= 8 && tones.every((x) => typeof x === "string" && x.length > 0), `every line has a stroke (${tones.length})`);
   }
 
   {
@@ -828,8 +840,8 @@ try {
     ok(await page.locator("#ccBull .hm-lrow").count() === 5,
        "and the modules that did answer are unaffected");
 
-    eq(await page.locator("#ccBull .hm-trk svg").count(), 0,
-       "with no strip drawn from a payload that never arrived");
+    eq(await page.locator("#ccBull .hm-trk svg").count(), 5,
+       "and the price lines, a separate read, still draw");
 
     const sub = await page.evaluate(() => {
       const el = document.getElementById("ccChgSub");
@@ -896,7 +908,9 @@ try {
       released = Date.now();
       await route.continue();
     };
+    const heldCloses = closesRoute(HOLD_MS, () => { released = Date.now(); });
     await page.route("**/api/flows/scoretrack*", hold);
+    await page.route("**/api/flows/closes*", heldCloses);
     await page.route("**/api/flows/events*", hold);
     await page.goto(url("/flows/"), { waitUntil: "domcontentloaded" });
     await page.waitForSelector("#ccBull a.hm-lrow", { timeout: 15000 });
@@ -915,12 +929,14 @@ try {
     eq(released, 0, "with the score track and events held, the boards filled before either answered");
     ok(early.cells > 0 && early.busy === early.cells,
        `every strip cell waits marked busy (${early.busy} of ${early.cells})`);
-    eq(early.text, "", "and none shows the dash that means no archived series, because nothing has been read yet");
+    eq(early.text, "", "and none shows the dash that means no stored closes, because nothing has been read yet");
     ok(early.focused, "a ranked row takes keyboard focus while the track is out");
 
     await page.waitForSelector("#spinePlot svg", { timeout: 15000 });
     await page.waitForSelector("#ccEvents > *", { timeout: 15000 });
     await page.waitForFunction(() => !document.querySelector("#ccBull [aria-busy], #ccBear [aria-busy]"), null, { timeout: 5000 });
+    await page.waitForSelector("#ccBull .hm-trk svg", { timeout: 5000 });
+    await page.waitForTimeout(300);
     ok(released > 0, "and the held reads did answer");
     const late = await tally();
     const kept = await page.evaluate(() => ({
@@ -933,6 +949,7 @@ try {
     eq(JSON.stringify(late), JSON.stringify(whole),
        `and the late fill reaches the same strips, dashes, crossings and earnings marks as a page whose reads answered together (${JSON.stringify(whole)})`);
     await page.unroute("**/api/flows/scoretrack*", hold);
+    await page.unroute("**/api/flows/closes*", heldCloses);
     await page.unroute("**/api/flows/events*", hold);
   }
 
@@ -1975,12 +1992,8 @@ try {
     const strips = await page.evaluate(() => Array.from(
       document.querySelectorAll(".hm-trk svg"), (s) => ({
         attr: Number(s.getAttribute("width")), rendered: s.getBoundingClientRect().width })));
-    ok(strips.length >= 8, `every ranked row with a trace draws a strip (${strips.length})`);
-    for (const s of strips) {
-      eq(s.attr, Math.round(s.rendered),
-         `a score strip renders at its own width attribute, one viewBox unit per CSS pixel ` +
-         `(${s.attr} units drawn at ${s.rendered}px)`);
-    }
+    ok(strips.length >= 8, `every ranked row with stored closes draws a price line (${strips.length})`);
+    for (const s of strips) ok(s.rendered > 0 && s.rendered <= 400, `a price line has a measured width (${s.rendered}px)`);
 
     await page.setViewportSize({ width: 900, height: 1000 });
     await page.waitForTimeout(450);

@@ -50,7 +50,7 @@
   };
   const keep = (row, f) => {
     if (!row || !finite(row.s)) return false;
-    if (row.s < (f.level === "strong" ? STRONG_AT : FLAG_AT)) return false;
+    if (f.level !== "pass" && row.s < (f.level === "strong" ? STRONG_AT : FLAG_AT)) return false;
     if (f.right && row.r !== f.right) return false;
     if (f.t && row.t !== f.t) return false;
     return true;
@@ -115,13 +115,13 @@
   const HASH_CK = /^([A-Z][A-Z0-9.-]{0,9})\|([cp])\|(\d{4}-\d{2}-\d{2})$/;
 
   const S = {
-    data: null, filter: { level: "flag", right: "", t: "" }, view: "prints", aside: "notes",
+    data: null, filter: { level: "pass", right: "", t: "" }, view: "prints", aside: "notes",
     sel: null, frozen: false, hover: false, held: null, arrived: 0, born: new Map(), lag: [], segs: {}, off: false,
     noteSeen: new Set(), primed: false, announce: null, want: null, asked: null,
   };
   const status = $("wfStatus"), list = $("wfList"), empty = $("wfEmpty"), foot = $("wfFoot");
   const stage = $("wfStage"), detail = $("wfDetail"), clu = $("wfClusters"), fun = $("wfFunnel"), nns = $("wfNotes"), rec = $("wfRecord");
-  const heldBox = $("wfHeld"), resume = $("wfResume"), freeze = $("wfFreeze"), find = $("wfFind");
+  const heldBox = $("wfHeld"), resume = $("wfResume"), freeze = $("wfFreeze") || { setAttribute() {}, addEventListener() {}, set textContent(v) {} }, find = $("wfFind");
   const nodes = new Map();
 
   const say = (text) => { if (status.textContent !== text) status.textContent = text; };
@@ -169,7 +169,7 @@
 
   function chip(row) {
     const lv = levelOf(row.s);
-    const c = el("span", "wf-lv is-" + (lv || "none"), lv === "strong" ? "Strong" : lv === "flag" ? "Flag" : DASH);
+    const c = el("span", "wf-lv is-" + (lv || "none"), lv === "strong" ? "Strong" : lv === "flag" ? "Flag" : lv === "watch" ? "Watch" : DASH);
     c.title = lv === "strong" ? "Scored " + STRONG_AT + " or more by the rule" : lv === "flag" ? "Scored " + FLAG_AT + " to " + (STRONG_AT - 1) + " by the rule" : "";
     return c;
   }
@@ -289,9 +289,9 @@
     if (!d) return "Connecting to the prints.";
     const f = funnelOf(d.meta);
     const fr = d.fresh || {};
-    if (S.filter.t || S.filter.right || S.filter.level === "strong") return "No flagged print matches these filters yet.";
+    if (S.filter.t || S.filter.right || S.filter.level !== "pass") return "No print matches these filters yet.";
     if (fr.state === "closed" && !(d.rows && d.rows.length)) return "The market is closed. No flags are stored for this session.";
-    if (f && f.read) return "No print has passed every gate and scored " + FLAG_AT + " yet. " + F.int(f.read) + " prints read, " + F.int(f.rows[f.rows.length - 1].n) + " passed the gates.";
+    if (f && f.read) return "No print has passed every gate yet. " + F.int(f.read) + " prints read.";
     return "No print read yet this session.";
   }
 
@@ -852,7 +852,7 @@
   }
 
   function wire() {
-    S.segs.level = seg($("wfLevel"), "Level", ["Flag and strong", "Strong"], 0, (i) => { S.filter.level = i ? "strong" : "flag"; paint(); });
+    S.segs.level = seg($("wfLevel"), "Level", ["All passed", "Flag and strong", "Strong"], 0, (i) => { S.filter.level = ["pass", "flag", "strong"][i]; paint(); });
     S.segs.right = seg($("wfRight"), "Side", ["Both", "Calls", "Puts"], 0, (i) => { S.filter.right = ["", "c", "p"][i]; paint(); });
     seg($("wfTabs"), "The session", ["Neuron", "Clusters", "Gates", "Record"], 0, (i) => {
       S.aside = ["notes", "clusters", "funnel", "record"][i];

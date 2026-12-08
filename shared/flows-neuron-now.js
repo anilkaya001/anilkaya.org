@@ -12,13 +12,13 @@ export const NOW_READ = Object.freeze({
   dayMax: 96,
   ring: 8,
   share: 0.9,
-  maxTokens: 280,
+  maxTokens: 340,
   temperature: 0.2,
-  rawMax: 560,
+  rawMax: 700,
   sentenceMax: 260,
-  sentencesMax: 3,
+  sentencesMax: 4,
   slotsMin: 3,
-  textMax: 760,
+  textMax: 960,
   shortDays: 7,
   names: 3,
   leanMargin: 0.05,
@@ -64,6 +64,12 @@ export const NOW_SLOTS = Object.freeze({
   bigPremium: "that window's premium",
   dayWindows: "flagged windows the site holds for the session so far",
   dayPremium: "their premium",
+  dayShare: "the share of the session's flagged premium so far that this stretch carried",
+  dayLeanSaid: "a whole phrase for how the premium with a stated side leaned over the whole session so far, by the same convention; write it right after the words over the session so far it was",
+  vsPrev: "a whole phrase for how this stretch's premium compared with the stretch before; write it right after the words this was",
+  carry: "a whole clause naming the names that also led the stretch before; write it as a sentence of its own",
+  topShare: "the share of the stretch's premium that the three leading names carried together",
+  bigShare: "the share of the stretch's premium that the largest window carried",
 });
 
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
@@ -163,7 +169,16 @@ function byName(rows) {
 
 const strikeSaid = (k) => (finite(k) && k > 0 ? formatFixed(k, { dp: Number.isInteger(k) ? 0 : 2, prefix: "$", group: true }) : null);
 
-export function nowFacts(record, { fromMs, toMs, session }) {
+const joinNames = (list) => (list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1]);
+
+function versus(premium, prev) {
+  if (!prev || !finite(prev.premium) || prev.premium <= 0 || !(premium > 0)) return null;
+  const r = premium / prev.premium;
+  if (r >= 1.25 || r <= 0.8) return formatFixed(r, { dp: 1, suffix: "x" }) + " the premium of the stretch before";
+  return "level with the stretch before in premium";
+}
+
+export function nowFacts(record, { fromMs, toMs, session, prev = null }) {
   const all = record && Array.isArray(record.rows) ? record.rows : [];
   const rows = sliceWindows(all, fromMs, toMs);
   const slots = {};
@@ -201,7 +216,17 @@ export function nowFacts(record, { fromMs, toMs, session }) {
   }
   const held = all.filter((r) => r && typeof r.t === "string" && finite(r.prem) && r.prem > 0 && arrivalOf(r) !== null && arrivalOf(r) <= toMs);
   put("dayWindows", held.length ? count(held.length) : null);
-  put("dayPremium", held.length ? money(held.reduce((n, r) => n + r.prem, 0)) : null);
+  const dayTotal = held.reduce((n, r) => n + r.prem, 0);
+  put("dayPremium", held.length ? money(dayTotal) : null);
+  const earlier = held.length > rows.length;
+  put("dayShare", rows.length && earlier ? pct(premium, dayTotal) : null);
+  put("dayLeanSaid", earlier ? leanPhrase(leanOf(held)) : null);
+  put("topShare", rows.length > 3 ? pct(names.slice(0, NOW_READ.names).reduce((n, x) => n + x.premium, 0), premium) : null);
+  put("bigShare", rows.length > 1 && big ? pct(big.prem, premium) : null);
+  const before = prev && prev.session === session && Array.isArray(prev.tickers) ? prev.tickers.slice(0, NOW_READ.names) : [];
+  put("vsPrev", prev && prev.session === session ? versus(premium, prev) : null);
+  const again = names.slice(0, NOW_READ.names).map((n) => n.t).filter((t) => before.includes(t));
+  put("carry", again.length ? joinNames(again) + " also led the stretch before" : null);
   return {
     v: NOW_READ.v, session: typeof session === "string" ? session : null, fromMs, toMs,
     n: rows.length, premium, keys: rows.map(windowKey).sort(),
@@ -226,6 +251,8 @@ export const NOW_SYSTEM = [
   "First sentence: how much was flagged in the stretch and how it split, using the times, the windows, the premium and the larger side.",
   "Second sentence: where it gathered, using the names with the most premium or the largest single window.",
   "A third sentence may give one more measured share, such as sweeps, opening positions or short expiries, or the lean of the premium with a stated side.",
+  "A fourth sentence may put the stretch in context, using only the context slots that are listed: its share of the session so far, how it compared with the stretch before, the names that led twice, or the lean over the session so far. Skip it when no context slot is listed.",
+  "Say what is new, not only what is large: prefer a name or a share that differs from the stretch before.",
   "Describe the flow only. Never say who traded, why they traded, or what any price will do. Never type the words bullish or bearish: the lean slots carry them.",
   "Never type a share in words, such as most of, the majority or mostly: the share slots carry every share.",
   "Never use the words insider, informed, smart money, whale, will, would, could, might, likely, expect, suggest, indicate, signal, imply, prove, confirm, buy, sell, you or we.",
@@ -237,6 +264,7 @@ export function nowPrompt(facts) {
   for (const [k, v] of Object.entries(facts.slots)) lines.push("{{" + k + "}}: " + v + ", " + NOW_SLOTS[k]);
   lines.push("");
   lines.push("The windows are the feed's flagged windows that the site holds for the session, the largest by premium.");
+  if (facts.slots.dayShare || facts.slots.vsPrev || facts.slots.carry || facts.slots.dayLeanSaid) lines.push("The context slots compare this stretch with the session so far and with the stretch before.");
   lines.push("A side is the trade's side against the quote: the ask side or the bid side. The lean is a convention, not a measure of intent.");
   if (!facts.slots.leanSaid) lines.push("Too little of the premium had a stated side to give a lean.");
   return { system: NOW_SYSTEM, user: lines.join("\n") };
@@ -316,6 +344,10 @@ export function ruleNow(facts) {
     parts.push("The largest window was {{big}}" + (s.bigRight ? " {{bigRight}}" : "") + (s.bigStrike ? " at the {{bigStrike}} strike" : "") + " for {{bigPremium}}.");
   }
   if (s.leanSaid) parts.push("The premium with a stated side was {{leanSaid}}.");
+  if (s.dayShare && s.vsPrev) parts.push("The stretch carried {{dayShare}} of the session's flagged premium so far; this was {{vsPrev}}.");
+  else if (s.dayShare) parts.push("The stretch carried {{dayShare}} of the session's flagged premium so far.");
+  else if (s.vsPrev) parts.push("This was {{vsPrev}}.");
+  if (s.carry) parts.push("{{carry}}.");
   const raw = parts.join(" ");
   return raw ? { raw, text: fillNow(raw, facts) } : null;
 }
@@ -323,7 +355,7 @@ export function ruleNow(facts) {
 export function nowNote(facts, said, at) {
   return {
     v: NOW_READ.v, session: facts.session, from: facts.fromMs, to: facts.toMs, at,
-    n: facts.n, tickers: facts.tickers.slice(0, NOW_READ.names),
+    n: facts.n, premium: finite(facts.premium) ? facts.premium : null, tickers: facts.tickers.slice(0, NOW_READ.names),
     text: said.text, llm: said.llm === true, model: said.llm ? said.model || null : null, guard: said.guard || null,
   };
 }

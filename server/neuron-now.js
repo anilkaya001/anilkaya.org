@@ -61,8 +61,8 @@ export function nowPlan(alertsRow, nowRow, { at }) {
   const fromMs = same && state.lastTo !== null ? state.lastTo : open;
   if (!finite(fromMs)) return { act: false, why: "no-open" };
   if (!(live.toMs > fromMs)) return { act: false, why: "no-new-read" };
-  const facts = nowFacts(live.record, { fromMs, toMs: live.toMs, session: live.session });
   const last = same && state.ring.length ? state.ring[state.ring.length - 1] : null;
+  const facts = nowFacts(live.record, { fromMs, toMs: live.toMs, session: live.session, prev: last });
   const sent = same ? state.sent : 0;
   const due = nowDue(facts, last, { at: finite(at) ? Math.max(at, live.toMs) : live.toMs, sent });
   return { act: due.due, why: due.why, facts, state, same, sent };
