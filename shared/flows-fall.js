@@ -81,6 +81,8 @@ export const FALL_FUND_TAGS = Object.freeze(["etf", "index", "volatility"]);
 
 export const FALL_CROSS_FLAG = "cross_trade";
 
+export const FALL_MARKET = Object.freeze({ t: "SPY", freshMs: 60000 });
+
 const FUNDS = new Set(allTickers());
 
 const TICKER_RE = /^[A-Z][A-Z0-9.-]{0,9}$/;
@@ -329,6 +331,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
   let news = new Map();
   let lastAt = null;
   let ctx = null;
+  let mkt = null;
 
   function reset(next, at) {
     session = next;
@@ -339,6 +342,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     order = [];
     clusters = new Map();
     lastAt = null;
+    mkt = null;
   }
 
   function open(next, at) {
@@ -360,7 +364,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     let c = clusters.get(key);
     if (!c) {
       if (clusters.size >= limits.clustersMax) return null;
-      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0, ss: null, ssp: null, z: null, ivg: null };
+      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0, ss: null, ssp: null, ssm: null, z: null, ivg: null };
       clusters.set(key, c);
     }
     c.n++;
@@ -373,12 +377,20 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     if (p.sweep) c.sw++;
     if (row.lv === "strong") c.strong++;
     if (row.lv === "flag") c.flag++;
-    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) { c.ss = p.at; c.ssp = Number.isFinite(p.spot) && p.spot > 0 ? p.spot : null; }
+    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) { c.ss = p.at; c.ssp = Number.isFinite(p.spot) && p.spot > 0 ? p.spot : null; c.ssm = marketAt(p.at); }
     return c;
   }
 
+  function mark(p) {
+    if (!p || p.t !== FALL_MARKET.t || p.spot === null || !(p.spot > 0) || (p.flags & (FLAGS.extended | FLAGS.canceled)) !== 0) return;
+    if (mkt === null || p.at >= mkt.at) mkt = { at: p.at, px: p.spot };
+  }
+
+  const marketAt = (at) => (mkt !== null && Math.abs(at - mkt.at) <= FALL_MARKET.freshMs ? mkt.px : null);
+
   function add(payload) {
     const p = fallPrintOf(payload);
+    mark(p);
     if (session === null) return { bucket: "other-day", row: null };
     const verdict = judge(p, { session, ctx, rule });
     if (verdict.bucket !== "pass") {
@@ -444,6 +456,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     ks: c.ks.size, top: c.top, s: clusterScore(c, rule), sw: c.sw, strong: c.strong, flag: c.flag, ...newsFor(c),
     z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null, ivp: ivpOf(c.t),
     ssp: Number.isFinite(c.ssp) ? c.ssp : null,
+    ssm: Number.isFinite(c.ssm) ? c.ssm : null,
   });
 
   function clusterRows(max = limits.clustersSent) {
@@ -494,7 +507,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       const ks = new Set(Array.isArray(c.ks) ? c.ks.filter((k) => Number.isFinite(k)) : []);
       const ss = Number.isFinite(c.ss) ? c.ss : null;
       if (!held) {
-        const fresh = { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, sw: c.sw, strong: c.strong, flag: c.flag, ss, ssp: ss !== null && Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null, z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null };
+        const fresh = { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, sw: c.sw, strong: c.strong, flag: c.flag, ss, ssp: ss !== null && Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null, z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null, ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null };
         if (fresh.ss === null && clusterScore(fresh, rule) >= rule.strongAt) fresh.ss = Number.isFinite(c.last) ? c.last : null;
         clusters.set(c.ck, fresh);
         continue;
@@ -504,8 +517,8 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       if (c.first < held.first) held.first = c.first;
       if (c.last > held.last) held.last = c.last;
       if (c.top > held.top) { held.top = c.top; held.z = Number.isFinite(c.z) ? c.z : null; held.ivg = Number.isFinite(c.ivg) ? c.ivg : null; }
-      if (ss !== null && (held.ss === null || ss < held.ss)) { held.ss = ss; held.ssp = Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null; }
-      if (held.ss === null && clusterScore(held, rule) >= rule.strongAt) { held.ss = held.last; held.ssp = null; }
+      if (ss !== null && (held.ss === null || ss < held.ss)) { held.ss = ss; held.ssp = Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null; held.ssm = Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null; }
+      if (held.ss === null && clusterScore(held, rule) >= rule.strongAt) { held.ss = held.last; held.ssp = null; held.ssm = null; }
     }
     for (const id of Array.isArray(saved.seen) ? saved.seen : []) if (typeof id === "string") remember(id);
     if (Number.isFinite(saved.lastAt) && (lastAt === null || saved.lastAt > lastAt)) lastAt = saved.lastAt;
