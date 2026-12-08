@@ -53,7 +53,7 @@ import { flowsIdentityRows, keepsOwnCache } from "./server/routes/flows-identity
 import { flowsLedgerRows } from "./server/routes/flows-ledger.js";
 import { flowsRotationRows } from "./server/routes/flows-rotation.js";
 import { flowsFallRows } from "./server/routes/flows-fall.js";
-import { fallDayTick } from "./server/fall-day.js";
+import { fallDayTick, readFallDayDoc, readFallDays } from "./server/fall-day.js";
 import { fallDayDue } from "./shared/flows-fall-day.js";
 import { flowsMacroRows } from "./server/routes/flows-macro.js";
 import { buildLive, BOARD_FUTURES, BOARD_CRYPTO } from "./shared/flows-macro-live.js";
@@ -3411,7 +3411,7 @@ flowsOracleRows({ store: FLOWS_STORE, ensureFlowsTables, isOwner: (env, username
 flowsVoldeskRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), passthrough, recallLastGood, storeGone }),
 flowsLedgerRows({ store: FLOWS_STORE, ensureFlowsTables, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsRotationRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
-flowsFallRows({ ensureFlowsTables, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
+flowsFallRows({ ensureFlowsTables, readDays: readFallDays, readDay: readFallDayDoc, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMeRows({ store: MEMBER_STORE, flowsStore: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMacroRows({ readServed, passthrough, macroOn, macroLiveOn, serveCachedVendorRead, vendorGate, buildNow: buildMacroNow, nightlyFreshHeaders, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsIdentityRows({ readFlowsPayload, storeGone }),
