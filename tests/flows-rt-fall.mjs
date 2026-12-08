@@ -11,6 +11,7 @@ import { cronStrings, dayFirings } from "./lib/d1-budget.mjs";
 import { expect, moduleSource, slice } from "./lib/source-scan.mjs";
 import { shapeFdaCalendar } from "../shared/flows-catalysts.js";
 import { DatabaseSync } from "node:sqlite";
+import { RELATIONS_VERSION } from "../shared/flows-relations.js";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -510,6 +511,83 @@ function strikeBattery(M) {
   return bad;
 }
 
+const PEER_NAMES = [NAME, "SYA202", "SYB303", "SYC404", "SYD505", "SYE606", "SYF707"];
+const PEER_LISTS = [[0, 90, 1, 60, 2, 55, 3, 50, 1, 45], [0, 60], [], [0, 40], [], [0, 70, 1, 66, 2, 62, 3, 58, 4, 54, 6, 50], []];
+const peerRel = (o = {}) => [RELATIONS_VERSION, "ok", PREV, PEER_NAMES, PEER_LISTS, ...[]].map((v, i) => (Object.hasOwn(o, i) ? o[i] : v));
+const peerCtx = (M, rel = peerRel()) => M.fallContextOf({
+  session: PREV, t: [NAME, "SYA202"], ed: [40, null], mcap: [10, null], units: { ed: ["sessions", 1], mcap: ["usd", 1e-8] }, rel,
+});
+
+function peersBattery(M) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const later = (o, ms) => ({ executed_at: T0 + ms, created_at: T0 + ms + 40, ...o });
+  const of = (name, o = {}) => ({ underlying_symbol: name, option_symbol: name + "261009C00060000", ...o });
+  const put = (name, o = {}) => ({ underlying_symbol: name, option_symbol: name + "261009P00040000", option_type: "put", strike: "40.0000000000", tags: ["ask_side", "bearish"], delta: "-0.20", ...o });
+  const book = M.createFallBook();
+  book.open(DAY, T0);
+  book.setContext(peerCtx(M));
+  const a = book.add(ot({ id: "pe-a" })).row;
+  const b = book.add(ot(later(of("SYA202", { id: "pe-b" }), 30000))).row;
+  const c = book.add(ot(later(put("SYB303", { id: "pe-c" }), 60000))).row;
+  const d = book.add(quiet(later(of("SYC404", { id: "pe-d" }), 90000))).row;
+  const e = book.add(ot(later(of("SYD505", { id: "pe-e" }), 120000))).row;
+  const f = book.add(ot(later(of("SYG808", { id: "pe-f" }), 150000))).row;
+  const g = book.add(ot(later(put(NAME, { id: "pe-g" }), 180000))).row;
+  const r = [a, b, c, d, e, f, g];
+  want(r.every(Boolean) && [a, b, c, e, f, g].every((x) => x.s >= 55) && d.s < 55, `calls on four names, puts on two and one quiet print all score (${r.map((x) => x && x.s).join(" ")})`);
+  if (bad.length) return bad;
+  const rows = new Map(book.clusterRows().map((x) => [x.ck, x]));
+  const at = (x) => rows.get(x.ck) || {};
+  const ra = at(a), rb = at(b), rc = at(c), rd = at(d), re = at(e), rf = at(f), rg = at(g);
+  want(ra.pk === 3 && ra.pf === 1 && JSON.stringify(ra.pn) === JSON.stringify(["SYA202"]), `a cluster counts its partners beyond the market that have a flagged cluster on its side, by name, itself and a repeat left out (${ra.pk} ${ra.pf} ${JSON.stringify(ra.pn)})`);
+  want(rb.pk === 1 && rb.pf === 1 && JSON.stringify(rb.pn) === JSON.stringify([NAME]), `and that partner counts it back (${rb.pk} ${rb.pf} ${JSON.stringify(rb.pn)})`);
+  want(rd.pk === 1 && rd.pf === 1 && JSON.stringify(rd.pn) === JSON.stringify([NAME]), `a cluster under the flag line still says which of its partners are flagged (${rd.pk} ${rd.pf})`);
+  want(rg.pk === 3 && rg.pf === 1 && JSON.stringify(rg.pn) === JSON.stringify(["SYB303"]), `puts count puts and not calls, a partner's quiet calls not counted at all (${rg.pk} ${rg.pf} ${JSON.stringify(rg.pn)})`);
+  want(rc.pk === 0 && rc.pf === 0 && Array.isArray(rc.pn) && rc.pn.length === 0 && re.pk === 0 && re.pf === 0, "a name the relations hold with no partner has none");
+  want(rf.pk === null && rf.pf === null && Array.isArray(rf.pn) && rf.pn.length === 0, `a name the relations do not hold is not known, never none (${rf.pk})`);
+  const al = new Map(book.alertRows().map((x) => [x.ck, x]));
+  want(al.get(a.ck) && al.get(a.ck).pf === 1 && al.get(a.ck).pk === 3 && JSON.stringify(al.get(a.ck).pn) === JSON.stringify(["SYA202"]), "the strong rows carry the same peers");
+  const wide = M.createFallBook();
+  wide.open(DAY, T0);
+  wide.setContext(peerCtx(M));
+  const w = wide.add(ot(of("SYE606", { id: "pe-w" }))).row;
+  const wr = w && wide.clusterRows().find((x) => x.ck === w.ck);
+  want(wr && wr.pk === 5 && wr.pf === 0, `at most five partners are held (${wr && wr.pk})`);
+  const blind = M.createFallBook();
+  blind.open(DAY, T0);
+  blind.setContext(ctxOf(40));
+  const z = blind.add(ot({ id: "pe-z" })).row;
+  const zr = z && blind.clusterRows().find((x) => x.ck === z.ck);
+  want(zr && zr.pk === null && zr.pf === null, "with no relations in the context every peer count is unknown");
+  for (const [why, rel] of [["another version", peerRel({ 0: RELATIONS_VERSION + 1 })], ["a thin night", peerRel({ 1: "thin" })], ["partners that do not line up with the names", peerRel({ 4: [[1, 50]] })], ["no relations", null]]) {
+    const ctx = peerCtx(M, rel);
+    want(ctx.peers === null, `relations of ${why} are not read`);
+  }
+  return bad;
+}
+
+async function peersLoadBattery(H) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE flows_payload (id TEXT PRIMARY KEY, payload TEXT NOT NULL)");
+  const put = (id, v) => db.prepare("INSERT OR REPLACE INTO flows_payload (id, payload) VALUES (?, ?)").run(id, typeof v === "string" ? v : JSON.stringify(v));
+  put("universe", { sessionDate: PREV, t: [NAME, "SYA202"], cols: { ed: [null, null], mcap: [10, 10] }, units: { ed: ["sessions", 1], mcap: ["usd", 1e-8] } });
+  put("relations", { v: RELATIONS_VERSION, status: "ok", sessionDate: PREV, t: PEER_NAMES, p: PEER_LISTS, groups: [], sectors: [] });
+  const env = { DB: { prepare: (sql) => ({ first: async () => db.prepare(sql).get() ?? null }) } };
+  const load = async () => { try { return await H.loadFallContextFromD1(env); } catch (e) { return { failed: String(e && e.message) }; } };
+  const ctx = await load();
+  want(ctx && ctx.peers && ctx.peers.session === PREV && ctx.peers.map instanceof Map && JSON.stringify(ctx.peers.map.get(NAME)) === JSON.stringify(["SYA202", "SYB303", "SYC404"]), `the hub reads the nightly relations' partners in the same statement as the universe (${ctx && ctx.peers && JSON.stringify(ctx.peers.map && ctx.peers.map.get(NAME))})`);
+  for (const [why, rel] of [["a relations payload that is not JSON", "{not json"], ["relations of another version", { v: RELATIONS_VERSION + 1, status: "ok", t: PEER_NAMES, p: PEER_LISTS }], ["no relations row", null]]) {
+    if (rel === null) db.prepare("DELETE FROM flows_payload WHERE id = 'relations'").run();
+    else put("relations", rel);
+    const c = await load();
+    want(c && c.names instanceof Map && c.names.has(NAME) && c.peers === null, `with ${why} the universe still loads and no peer is known`);
+  }
+  return bad;
+}
+
 async function fdaLoadBattery(H, M = REAL) {
   const bad = [];
   const want = (cond, msg) => { if (!cond) bad.push(msg); };
@@ -794,6 +872,7 @@ async function earlyHubBattery(H, M = REAL, jobs = ROUTES.keepOfJob) {
   deep(fdaBattery(REAL), [], "and each scored print and cluster says whether the FDA calendar dates a drug catalyst for its name inside the option's life, only overlaps it, rules one out, or cannot say");
   deep(othersBattery(REAL), [], "and each cluster counts the other expiries of its name and side at the flag line, with their premium, as a floor once the book has refused a cluster");
   deep(strikeBattery(REAL), [], "and each cluster keeps the strike of its best print, through the strong rows, a restore and a merge, and none for a saved strike that is not a positive number");
+  deep(peersBattery(REAL), [], "and each cluster counts the names that move most with it beyond the market that have a flagged cluster on its side, by name, and none when the relations do not hold the name");
   deep(REAL.FALL_FUNNEL, ["unshaped", "other-day", "leg", "adjusted", "extended", "fund", "small", "not-bought", "not-otm", "tenor", "seasoned", "report", "duplicate", "pass"], "the funnel's buckets, in the order the gates are tried");
   deep(Object.values(REAL.FALL_RULE.weights).reduce((a, b) => a + b, 0).toFixed(12), "1.000000000000", "the weights sum to one");
   ok(RT.RT_TOPIC_KEYS.includes("wf") && RT.RT_SOCKET_ONLY.includes("wf") && !RT.RT_DEFAULT_TOPICS.includes("wf"), "the waterfall is a socket-only topic asked for by name");
@@ -1121,6 +1200,7 @@ async function alertBattery(H) {
   deep(await alertBattery(HUB), [], "the hub derives the strong clusters from the Waterfall on its own connection, dates each by the print that turned it, sends it at once, again with its note, restores it after a restart and sends it marked closed after the close");
   deep(await heardHubBattery(HUB), [], "the hub beats the book's listening while the headlines channel is acknowledged, saves its headlines and listening under their own key and restores both, so a restart neither loses a count nor bridges its own gap");
   deep(await fdaLoadBattery(HUB), [], "the hub reads the FDA calendar with the universe, keeps the universe when the calendar cannot be read, and sends the state with the prints and the clusters");
+  deep(await peersLoadBattery(HUB), [], "the hub reads the nightly relations' partners with the universe, and keeps the universe when the relations cannot be read");
   deep(await earlyHubBattery(HUB), [], "from 07:00 ET the hub listens to the headlines alone on the Waterfall's own connection, and the prints join that connection at the open, so a cluster just after the open counts the two hours before it");
 }
 
@@ -1267,8 +1347,26 @@ const STRIKE_PLANTS = [
   { id: "a-held-cluster-refused-at-the-cap", transforms: [["      const held = clusters.get(c.ck);\n      if (!held && clusters.size >= limits.clustersMax) { dropped++; continue; }\n", "      if (clusters.size >= limits.clustersMax) { dropped++; continue; }\n      const held = clusters.get(c.ck);\n"]] },
 ];
 
+const PEERS_PLANTS = [
+  { id: "peers-on-the-other-side-counted", transforms: [["const hit = list.filter((q) => sides.has(sideKey({ t: q, r: c.r })));", "const hit = list.filter((q) => sides.has(sideKey({ t: q, r: \"c\" })) || sides.has(sideKey({ t: q, r: \"p\" })));"]] },
+  { id: "watch-level-peers-counted", transforms: [["const hit = list.filter((q) => sides.has(sideKey({ t: q, r: c.r })));", "const hit = list.filter((q) => [...clusters.values()].some((x) => x.t === q && x.r === c.r));"]] },
+  { id: "peers-left-off-the-rows", transforms: [["    ...peersOf(c, sides),\n", ""]] },
+  { id: "a-name-the-relations-lack-said-to-have-none", transforms: [["if (!Array.isArray(list)) return { pk: null, pf: null, pn: [] };", "if (!Array.isArray(list)) return { pk: 0, pf: 0, pn: [] };"]] },
+  { id: "relations-of-any-version-read", transforms: [["if (v !== RELATIONS_VERSION || status !== \"ok\"", "if (status !== \"ok\""]] },
+  { id: "a-thin-night-read", transforms: [["if (v !== RELATIONS_VERSION || status !== \"ok\" ||", "if (v !== RELATIONS_VERSION ||"]] },
+  { id: "a-name-its-own-peer", transforms: [["if (TICKER_RE.test(q) && q !== name && !list.includes(q)) list.push(q);", "if (TICKER_RE.test(q) && !list.includes(q)) list.push(q);"]] },
+  { id: "a-repeated-partner-counted-twice", transforms: [["if (TICKER_RE.test(q) && q !== name && !list.includes(q)) list.push(q);", "if (TICKER_RE.test(q) && q !== name) list.push(q);"]] },
+  { id: "more-than-five-peers", transforms: [["k + 1 < flat.length && list.length < FALL_PEERS.max;", "k + 1 < flat.length;"]] },
+];
+
+const PEERS_HUB_PLANTS = [
+  { id: "hub-reads-no-relations", transforms: [[", rel: parseJson(row.rel, null) });", " });"]] },
+  { id: "relations-read-without-their-version", transforms: [["json_extract(r.payload, '$.v', '$.status', '$.sessionDate', '$.t', '$.p')", "json_extract(r.payload, '$.status', '$.sessionDate', '$.t', '$.p')"]] },
+  { id: "a-bad-relations-row-loses-the-universe", transforms: [["FROM flows_payload r WHERE r.id = 'relations' AND json_valid(r.payload)) AS rel", "FROM flows_payload r WHERE r.id = 'relations') AS rel"]] },
+];
+
 const FDA_HUB_PLANTS = [
-  { id: "hub-reads-no-calendar", transforms: [["ivp: parseJson(row.ivp, null), ...eventsOf(parseJson(row.ev, null)) });", "ivp: parseJson(row.ivp, null) });"]] },
+  { id: "hub-reads-no-calendar", transforms: [["ivp: parseJson(row.ivp, null), ...eventsOf(parseJson(row.ev, null)), rel:", "ivp: parseJson(row.ivp, null), rel:"]] },
   { id: "calendar-read-without-its-session", transforms: [["json_extract(e.payload, '$.sessionDate', '$.fda')", "json_extract(e.payload, '$.fda')"]] },
   { id: "calendar-session-taken-from-the-universe", transforms: [["? { fdaSession: ev[0], fda: ev[1] }", "? { fdaSession: null, fda: ev[1] }"]] },
   { id: "a-bad-events-row-loses-the-universe", transforms: [["FROM flows_payload e WHERE e.id = 'events' AND json_valid(e.payload)) AS ev", "FROM flows_payload e WHERE e.id = 'events') AS ev"]] },
@@ -1298,7 +1396,7 @@ const NORM_PLANTS = [
   { id: "market-level-from-extended-hours", transforms: [["(p.flags & (FLAGS.extended | FLAGS.canceled)) !== 0) return;", "(p.flags & FLAGS.canceled) !== 0) return;"]] },
   { id: "market-level-moves-after-the-crossing", transforms: [["    c.n++;\n    c.ct += p.size;", "    c.n++;\n    if (c.ss !== null) c.ssm = marketAt(p.at);\n    c.ct += p.size;"]] },
   { id: "market-level-lost-on-restore", transforms: [["ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd:", "ssm: null, fd:"]] },
-  { id: "market-level-left-off-the-row", transforms: [["    ssm: Number.isFinite(c.ssm) ? c.ssm : null,\n    ...othersOf(c, sides),\n  });", "    ssm: null,\n    ...othersOf(c, sides),\n  });"]] },
+  { id: "market-level-left-off-the-row", transforms: [["    ssm: Number.isFinite(c.ssm) ? c.ssm : null,\n    ...othersOf(c, sides),\n    ...peersOf(c, sides),\n  });", "    ssm: null,\n    ...othersOf(c, sides),\n    ...peersOf(c, sides),\n  });"]] },
   { id: "percentile-left-off-the-prints", transforms: [["return { z, ivg, ivp: Number.isFinite(u.ivp) ? Math.round(u.ivp) : null };", "return { z, ivg, ivp: null };"]] },
 ];
 
@@ -1399,6 +1497,18 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the other-expiries battery`);
     if (caught) killed++;
   }
+  for (const m of PEERS_PLANTS) {
+    const mod = await loadMutated("shared/flows-fall.js", m.transforms);
+    const caught = peersBattery(mod).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the peers battery`);
+    if (caught) killed++;
+  }
+  for (const m of PEERS_HUB_PLANTS) {
+    const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
+    const caught = (await peersLoadBattery(mod)).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the hub's peers battery`);
+    if (caught) killed++;
+  }
   for (const m of STRIKE_PLANTS) {
     const mod = await loadMutated("shared/flows-fall.js", m.transforms);
     const caught = strikeBattery(mod).length > 0;
@@ -1447,7 +1557,7 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the route battery`);
     if (caught) killed++;
   }
-  eq(killed, FDA_PLANTS.length + OTHERS_PLANTS.length + STRIKE_PLANTS.length + FDA_HUB_PLANTS.length + LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + EARLY_LEAF_PLANTS.length + EARLY_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
+  eq(killed, FDA_PLANTS.length + OTHERS_PLANTS.length + STRIKE_PLANTS.length + PEERS_PLANTS.length + PEERS_HUB_PLANTS.length + FDA_HUB_PLANTS.length + LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + EARLY_LEAF_PLANTS.length + EARLY_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
 }
 
 console.log(`flows-rt-fall: ${checks} checks passed`);

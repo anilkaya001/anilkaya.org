@@ -341,6 +341,9 @@ GZIP_KIB.waterfallPage += FALL_SELECT.gzip / 1024;
 const FALL_MORE = { od: "DIR-2026-12-07-30", bytes: 958, gzip: 242, why: "the same direction, other expiries beside a strong cluster (W15): flows-waterfall.js marks a cluster row whose name and side scored 55 or more in other expiries with a +N exp chip, its sentence in the chip's title, the row's spoken label and the detail's cluster line, said as a floor where the book was full (46,588 to 47,546 B raw, 14,086 to 14,328 B gzip)" };
 CEILING_KIB.waterfallPage += FALL_MORE.bytes / 1024;
 GZIP_KIB.waterfallPage += FALL_MORE.gzip / 1024;
+const FALL_PEERS = { od: "DIR-2026-12-07-30", bytes: 1466, gzip: 372, why: "the same direction, the names that move most with a strong cluster's name beyond the market (W16): flows-waterfall.js marks a cluster row some of whose partners have its right flagged with an n/k peers chip, its sentence in the chip's title, the row's spoken label and the detail's cluster line, the sentence that none of them has where the count is whole, and a floor where the book was full (47,546 to 49,012 B raw, 14,328 to 14,700 B gzip)" };
+CEILING_KIB.waterfallPage += FALL_PEERS.bytes / 1024;
+GZIP_KIB.waterfallPage += FALL_PEERS.gzip / 1024;
 const BOARD_PREMIUM = { od: "DIR-2026-12-07-26", bytes: 3574, gzip: 957, routes: ["sidePage", "watchPage"], why: "the same direction on the boards: flows-board.js asks the rail for nf beside px, and its Premium column, its sort, its map and the Net premium chip turn to today's running total from net_flow:<T> when every name on the board has one, keep the ranking session's figures until then and once the stream goes quiet past its stale line, re-check at that line when no frame comes, and say in the column's title, the summary and the board's line which session they show" };
 for (const name of BOARD_PREMIUM.routes) {
   CEILING_KIB[name] += BOARD_PREMIUM.bytes / 1024;

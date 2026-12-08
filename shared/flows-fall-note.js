@@ -1,5 +1,5 @@
 import { FORECAST_ALT, MODAL_ALT, guardText } from "./flows-ask.js";
-import { FALL_COMPONENTS, FALL_LIMITS, FALL_RULE, fdaCodeOk, fdaWindowOk, realDay } from "./flows-fall.js";
+import { FALL_COMPONENTS, FALL_LIMITS, FALL_PEERS, FALL_RULE, fdaCodeOk, fdaWindowOk, realDay } from "./flows-fall.js";
 import { compactDp, fixedHalfUp, formatScaled } from "./flows-display-round.js";
 
 export const FALL_NOTE = Object.freeze({
@@ -62,6 +62,8 @@ export const FALL_NOTE_SLOTS = Object.freeze({
   stretch: "how far the best print's strike sits from the stock price, in the name's typical move over the sessions left to expiry (its typical daily move of the past year times the root of those sessions)",
   ivGap: "the volatility the best print was priced at against the name's own at the last close, with its words; write it as: priced at {{ivGap}}",
   ivPct: "where the name's implied volatility at the last close stood within its past year, with its words",
+  otherExpiries: "how many other expiries of the same name and right scored at the flag line so far, with its noun",
+  peers: "how many of the names that move most with this one beyond the market have the same right at the flag line so far, with its verb and the right",
 });
 
 export const FALL_NOTE_LEADS = Object.freeze({
@@ -155,6 +157,12 @@ export function noteFacts(cluster, rows, { ctx = null, session = null, again = f
   const share = premium !== null && mc !== null ? premium / mc : null;
   const na = cluster.na && finite(cluster.na.ts) && finite(cluster.first) ? cluster.na : null;
   const fd = fdaCodeOk(cluster.fd) ? cluster.fd : top && fdaCodeOk(top.fd) ? top.fd : null;
+  const floor = cluster.oxf === 1;
+  const plural = cluster.r === "c" ? "calls" : cluster.r === "p" ? "puts" : null;
+  const ox = Number.isSafeInteger(cluster.ox) && cluster.ox > 0 ? cluster.ox : null;
+  const pk = Number.isSafeInteger(cluster.pk) && cluster.pk >= 2 && cluster.pk <= FALL_PEERS.max ? cluster.pk : null;
+  const pf = pk !== null && Number.isSafeInteger(cluster.pf) && cluster.pf >= 0 && cluster.pf <= pk ? cluster.pf : null;
+  const peers = pf === null || !plural ? null : pf > 0 ? (floor ? "at least " : "") + pf + " of its " + pk + (pf === 1 ? " has " : " have ") + plural : floor ? null : "none of its " + pk + " has " + plural;
   const slots = {
     ticker: cluster.t,
     right: cluster.r === "c" ? "call" : cluster.r === "p" ? "put" : null,
@@ -190,6 +198,8 @@ export function noteFacts(cluster, rows, { ctx = null, session = null, again = f
     stretch: top ? stretchText(top.z) : null,
     ivGap: top ? ivGapText(top.ivg) : null,
     ivPct: top && finite(top.ivg) ? ivPctText(cluster.ivp) : null,
+    otherExpiries: ox !== null && plural ? (floor ? "at least " : "") + ox + (ox === 1 ? " other expiry" : " other expiries") : null,
+    peers,
   };
   for (const k of Object.keys(slots)) if (slots[k] === null || slots[k] === undefined) delete slots[k];
   return {
@@ -211,6 +221,7 @@ export function noteFacts(cluster, rows, { ctx = null, session = null, again = f
     report: top ? (top.rk ? "clear" : "unknown") : "unknown",
     fda: fd === 1 ? "within" : fd === 2 ? "overlap" : fd === 0 ? "clear" : "unknown",
     news: { before: Number.isSafeInteger(cluster.nb) ? cluster.nb : null, after: na !== null ? true : cluster.nau === 1 ? null : false },
+    breadth: Object.hasOwn(slots, "otherExpiries") || Object.hasOwn(slots, "peers"),
     shown: mine.length,
     slots: Object.freeze(slots),
   };
@@ -224,7 +235,7 @@ export const FDA_SAID = Object.freeze({
 export const fdaNamed = (facts) => !!facts && (facts.fda === "within" || facts.fda === "overlap");
 
 export function noteLimits(facts) {
-  const extra = fdaNamed(facts) ? 1 : 0;
+  const extra = (fdaNamed(facts) ? 1 : 0) + (facts && facts.breadth ? 1 : 0);
   return { sentences: FALL_NOTE.sentencesMax + extra, raw: FALL_NOTE.rawMax + extra * FALL_NOTE.sentenceMax };
 }
 
@@ -237,6 +248,19 @@ const REPORT_SAID = Object.freeze({
   clear: "No earnings report is dated before this expiry in the nightly universe.",
   unknown: "The nightly universe carries no report date for this name, so a report before expiry is not ruled out.",
 });
+
+export const BREADTH_SAID = (s) => "One more sentence may set the cluster beside "
+  + [s.otherExpiries ? "the other expiries of the same name and right at the flag line, with the otherExpiries slot" : null, s.peers ? "the names that move most with this one beyond the market, with the peers slot" : null].filter(Boolean).join(", and ")
+  + ", naming none of those names.";
+
+export function breadthSentence(s) {
+  const others = s.otherExpiries && s.right ? "{{otherExpiries}} of {{ticker}} {{right}}s also scored at the flag line so far" : null;
+  const peers = s.peers ? "of the names that move most with {{ticker}} beyond the market, {{peers}} at the flag line" + (others ? "" : " so far") : null;
+  if (others && peers) return others + "; " + peers + ".";
+  if (others) return others + ".";
+  if (peers) return "O" + peers.slice(1) + ".";
+  return null;
+}
 
 export const NOTE_SYSTEM = [
   "You write the Neuron's note on one cluster of option prints for a live page. A stated rule flagged the cluster.",
@@ -264,6 +288,7 @@ export function notePrompt(facts) {
   if (facts.again) lines.push("This is the second note on this cluster: its premium has at least doubled since the first note.");
   if (facts.shown < facts.n) lines.push("The page holds the details of some of the prints only; the counts and the premium cover all of them.");
   if (facts.slots.stretch || facts.slots.ivGap) lines.push("The name's own past comes from the nightly universe: its typical daily move over the past year and its implied volatility at the last close.");
+  if (facts.breadth) lines.push(BREADTH_SAID(facts.slots));
   return { system: NOTE_SYSTEM, user: lines.join("\n") };
 }
 
@@ -418,6 +443,8 @@ export function ruleNote(facts) {
   const norm = normSentence(s);
   if (norm) parts.push(norm);
   if (Object.hasOwn(FDA_RULE_SAID, facts.fda)) parts.push(FDA_RULE_SAID[facts.fda]);
+  const breadth = breadthSentence(s);
+  if (breadth) parts.push(breadth);
   const raw = parts.join(" ");
   return { raw, text: fillNote(raw, facts) };
 }
@@ -484,6 +511,15 @@ export function othersOk(c) {
   return ok ? { ox: c.ox, oxp: c.oxp, oxf: c.oxf === 1 ? 1 : 0 } : { ox: null, oxp: null, oxf: 0 };
 }
 
+const PEER_RE = /^[A-Z][A-Z0-9.-]{0,9}$/;
+
+export function peersOk(c) {
+  const list = c && Array.isArray(c.pn) ? c.pn : null;
+  const ok = !!c && Number.isSafeInteger(c.pk) && c.pk >= 0 && c.pk <= FALL_PEERS.max && Number.isSafeInteger(c.pf) && c.pf >= 0 && c.pf <= c.pk
+    && !!list && list.length === c.pf && list.every((q) => typeof q === "string" && PEER_RE.test(q) && q !== c.t) && new Set(list).size === list.length;
+  return ok ? { pk: c.pk, pf: c.pf, pn: list.slice() } : { pk: null, pf: null, pn: [] };
+}
+
 export function alertOf(cluster, note = null, session = null) {
   const c = cluster;
   if (!c || typeof c.ck !== "string" || typeof c.t !== "string" || (c.r !== "c" && c.r !== "p") || !realDay(c.e)) return null;
@@ -498,6 +534,7 @@ export function alertOf(cluster, note = null, session = null) {
     fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,
     nb: Number.isSafeInteger(c.nb) && c.nb >= 0 ? c.nb : null, na: newsAfterOf(c.na), nau: c.nau === 1 ? 1 : 0,
     ...othersOk(c),
+    ...peersOk(c),
   };
 }
 

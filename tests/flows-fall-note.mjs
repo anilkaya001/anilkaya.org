@@ -202,6 +202,36 @@ function leafBattery(M) {
   const bads = [{ ox: -1, oxp: 0 }, { ox: 1.5, oxp: 10 }, { ox: "2", oxp: 10 }, { ox: 0, oxp: 500 }, { ox: 2, oxp: -1 }, { ox: 2 }, {}];
   want(bads.every((b) => { const r = M.alertOf({ ...cluster(b), ss: at("14:20") }, null, DAY); return r && r.ox === null && r.oxp === null && r.oxf === 0; }), "and drops a count it cannot read, or premium beside no expiry, never as a zero");
   want(M.alertOf({ ...cluster({ ox: 0, oxp: 0, oxf: 7 }), ss: at("14:20") }, null, DAY).oxf === 0, "a floor mark is one or nothing");
+  const wide = (o) => M.noteFacts(cluster(o), [row({ z: 2.36, ivg: 12.34 })], { ctx: ctx(), session: DAY });
+  const both = wide({ ox: 2, oxp: 9, oxf: 0, pk: 5, pf: 2, pn: ["SYA202", "SYB303"] });
+  want(both.slots.otherExpiries === "2 other expiries" && both.slots.peers === "2 of its 5 have calls" && both.breadth === true, "BREADTH: the note's facts carry how many other expiries of the name and right are flagged and how many of its partners have the right flagged (" + both.slots.otherExpiries + " | " + both.slots.peers + ")");
+  const shapes = [
+    [{ ox: 1, oxp: 9, oxf: 0 }, "1 other expiry", undefined],
+    [{ ox: 3, oxp: 9, oxf: 1, pk: 4, pf: 1, pn: ["SYA202"] }, "at least 3 other expiries", "at least 1 of its 4 has calls"],
+    [{ ox: 0, oxp: 0, oxf: 0, pk: 3, pf: 0, pn: [] }, undefined, "none of its 3 has calls"],
+    [{ ox: 0, oxp: 0, oxf: 1, pk: 3, pf: 0, pn: [] }, undefined, undefined],
+    [{ pk: 1, pf: 1, pn: ["SYA202"] }, undefined, undefined],
+    [{ pk: 3, pf: 4, pn: [] }, undefined, undefined],
+    [{ ox: -1, pk: "3", pf: 0 }, undefined, undefined],
+  ];
+  want(shapes.every(([o, ox, pr]) => { const f = wide(o); return f.slots.otherExpiries === ox && f.slots.peers === pr && f.breadth === (ox !== undefined || pr !== undefined); }), "a floor said as at least, none not said from a full book, a single partner and a count it cannot read left out");
+  const puts = M.noteFacts(cluster({ r: "p", ck: NAME + "|p|2026-10-16", pk: 2, pf: 2, pn: ["SYA202", "SYB303"] }), [], { session: DAY });
+  want(puts.slots.peers === "2 of its 2 have puts", "and a put cluster's partners are counted on puts (" + puts.slots.peers + ")");
+  for (const g of [both, wide({ ox: 1, oxp: 9, oxf: 0 }), wide({ pk: 3, pf: 0, pn: [] }), wide({ ox: 2, oxp: 9, oxf: 0, pk: 5, pf: 2, pn: ["SYA202", "SYB303"], fd: 1, fdw: "2026-10-05", ivp: 92 })]) {
+    const r = M.ruleNote(g);
+    const v = M.vetNote(r.raw, g);
+    want(v.ok && v.dropped.length === 0 && r.text.length <= M.FALL_NOTE.textMax && /at the flag line/.test(r.text) && !/SYA202|SYB303/.test(r.text), `the rule's note says the breadth in one sentence that passes every check, names no partner and fits (${v.why} ${JSON.stringify(v.dropped)} ${r.text.slice(-140)})`);
+  }
+  want(M.ruleNote(both).text.endsWith("2 other expiries of " + NAME + " calls also scored at the flag line so far; of the names that move most with " + NAME + " beyond the market, 2 of its 5 have calls at the flag line."), "and reads as the site states it: " + M.ruleNote(both).text.slice(-170));
+  want(M.notePrompt(both).user.includes("{{peers}}: 2 of its 5 have calls") && M.notePrompt(both).user.includes("naming none of those names") && !M.notePrompt(wide({})).user.includes("naming none of those names"), "the model is shown the breadth slots and told to name none of the partners, and only when there is breadth");
+  const partner = M.vetNote("{{prints}} {{right}} prints on {{ticker}} drew {{premium}}. {{otherExpiries}} of {{ticker}} {{right}}s also scored at the flag line, as did SYA202.", both);
+  want(partner.ok && !partner.text.includes("SYA202") && partner.dropped.length === 1 && ["digit", "entity"].includes(partner.dropped[0].why), "a model's sentence that names a partner is dropped (" + JSON.stringify(partner.dropped) + ")");
+  const pe = M.alertOf({ ...cluster({ pk: 4, pf: 2, pn: ["SYA202", "SYB303"] }), ss: at("14:20") }, null, DAY);
+  want(pe && pe.pk === 4 && pe.pf === 2 && JSON.stringify(pe.pn) === JSON.stringify(["SYA202", "SYB303"]), "the strong row carries how many of its partners beyond the market are flagged on its side, and which");
+  const apart = M.alertOf({ ...cluster({ pk: 3, pf: 0, pn: [] }), ss: at("14:20") }, null, DAY);
+  want(apart && apart.pk === 3 && apart.pf === 0 && apart.pn.length === 0, "and a cluster none of whose partners is flagged says so");
+  const peerBads = [{ pk: 6, pf: 1, pn: ["SYA202"] }, { pk: 2, pf: 3, pn: ["SYA202", "SYB303", "SYC404"] }, { pk: 2, pf: 1, pn: [] }, { pk: 2, pf: 1, pn: ["<b>"] }, { pk: 2, pf: 2, pn: ["SYA202", "SYA202"] }, { pk: 2, pf: 1, pn: [NAME] }, { pk: -1, pf: 0, pn: [] }, { pk: "3", pf: 0, pn: [] }, {}];
+  want(peerBads.every((b) => { const r = M.alertOf({ ...cluster(b), ss: at("14:20") }, null, DAY); return r && r.pk === null && r.pf === null && Array.isArray(r.pn) && r.pn.length === 0; }), "and no peers for a count or a list it cannot read, a list with markup, a repeat or the name itself, never a zero");
   const bk = M.alertOf({ ...cluster({ top: 84, bk: 62.5 }), ss: at("14:20") }, null, DAY);
   want(bk && bk.bk === 62.5 && bk.top === 84, "the strong row carries the best print's strike beside that print's score");
   want([-5, 0, "62.5", Infinity, null, undefined].every((v) => { const r = M.alertOf({ ...cluster({ bk: v }), ss: at("14:20") }, null, DAY); return r && r.bk === null; }), "and no strike for one that is not a positive number, never a zero");
@@ -230,17 +260,27 @@ function leafBattery(M) {
 }
 
 const PLANTS = [
+  { name: "the breadth sentence never written", transforms: [["  if (breadth) parts.push(breadth);\n", ""]] },
+  { name: "no room kept for the breadth sentence", transforms: [["(fdaNamed(facts) ? 1 : 0) + (facts && facts.breadth ? 1 : 0)", "(fdaNamed(facts) ? 1 : 0)"]] },
+  { name: "none said from a full book in the note", transforms: [[": floor ? null : \"none of its \" + pk", ": \"none of its \" + pk"]] },
+  { name: "a single partner counted in the note", transforms: [["Number.isSafeInteger(cluster.pk) && cluster.pk >= 2 &&", "Number.isSafeInteger(cluster.pk) && cluster.pk >= 1 &&"]] },
+  { name: "a floor said as an exact count in the note", transforms: [["(floor ? \"at least \" : \"\") + pf + \" of its \"", "pf + \" of its \""]] },
+  { name: "the breadth slots kept from the model", transforms: [["  if (facts.breadth) lines.push(BREADTH_SAID(facts.slots));\n", ""]] },
   { name: "the FDA named whatever the calendar says", transforms: [["(w === \"FDA\" && named)) continue;", "w === \"FDA\") continue;"]] },
   { name: "an overlapping window said as dated", transforms: [["  if (named && facts.fda === \"overlap\" && /\\bFDA\\b/.test(bare) && !/\\bwindow\\b/i.test(bare)) return { ok: false, why: \"fda-window\", culprit: \"FDA\" };\n", ""]] },
   { name: "overlap read as within", transforms: [["fda: fd === 1 ? \"within\" : fd === 2 ? \"overlap\"", "fda: fd === 1 || fd === 2 ? \"within\" : fd === 2 ? \"overlap\""]] },
   { name: "the FDA left out of the rule's note", transforms: [["  if (Object.hasOwn(FDA_RULE_SAID, facts.fda)) parts.push(FDA_RULE_SAID[facts.fda]);\n", ""]] },
   { name: "the FDA left out of the prompt", transforms: [["  if (Object.hasOwn(FDA_SAID, facts.fda)) lines.push(FDA_SAID[facts.fda]);\n", ""]] },
-  { name: "no room for the FDA sentence", transforms: [["  const extra = fdaNamed(facts) ? 1 : 0;", "  const extra = 0;"]] },
+  { name: "no room for the FDA sentence", transforms: [["  const extra = (fdaNamed(facts) ? 1 : 0) + (facts && facts.breadth ? 1 : 0);", "  const extra = facts && facts.breadth ? 1 : 0;"]] },
   { name: "the best print's state over the cluster's", transforms: [["  const fd = fdaCodeOk(cluster.fd) ? cluster.fd : top && fdaCodeOk(top.fd) ? top.fd : null;", "  const fd = top && fdaCodeOk(top.fd) ? top.fd : fdaCodeOk(cluster.fd) ? cluster.fd : null;"]] },
   { name: "a forged window kept on the strong row", transforms: [["    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n    nb:", "    fd: c.fd, fdw: c.fdw,\n    nb:"]] },
   { name: "control characters kept in a headline", transforms: [["  const t = h.replace(HIDDEN_RE, \" \").replace(/\\s+/g, \" \").trim();", "  const t = h.trim();"]] },
   { name: "the headline after left off the strong row", transforms: [["na: newsAfterOf(c.na), nau:", "na: null, nau:"]] },
-  { name: "the other expiries left off the strong row", transforms: [["    ...othersOk(c),\n  };\n}", "  };\n}"]] },
+  { name: "the other expiries left off the strong row", transforms: [["    ...othersOk(c),\n    ...peersOk(c),\n  };\n}", "    ...peersOk(c),\n  };\n}"]] },
+  { name: "the peers left off the strong row", transforms: [["    ...othersOk(c),\n    ...peersOk(c),\n  };\n}", "    ...othersOk(c),\n  };\n}"]] },
+  { name: "more peers flagged than known", transforms: [["&& Number.isSafeInteger(c.pf) && c.pf >= 0 && c.pf <= c.pk", "&& Number.isSafeInteger(c.pf) && c.pf >= 0"]] },
+  { name: "a peer list with markup kept", transforms: [["list.every((q) => typeof q === \"string\" && PEER_RE.test(q) && q !== c.t)", "list.every((q) => typeof q === \"string\" && q !== c.t)"]] },
+  { name: "the name kept as its own peer", transforms: [["PEER_RE.test(q) && q !== c.t)", "PEER_RE.test(q))"]] },
   { name: "the best strike left off the strong row", transforms: [["top: finite(c.top) ? c.top : null, bk: finite(c.bk) && c.bk > 0 ? c.bk : null, n: c.n,", "top: finite(c.top) ? c.top : null, n: c.n,"]] },
   { name: "a negative strike kept on the strong row", transforms: [["bk: finite(c.bk) && c.bk > 0 ? c.bk : null, n: c.n,", "bk: finite(c.bk) ? c.bk : null, n: c.n,"]] },
   { name: "premium kept beside no other expiry", transforms: [["&& (c.ox > 0 || c.oxp === 0);", ";"]] },

@@ -94,6 +94,8 @@ const FALL_NEWS = Object.freeze({ ...FALL_OK, rows: FALL_OK.rows.map((r) => (r.t
 const FALL_NEWS_KEPT = Object.freeze({ ...FALL_NEWS, kept: true, rows: FALL_NEWS.rows.map((r) => (r.t === "SYX202" ? { ...r, na: { min: 30, ts: null } } : r.t === "SYX101" ? { ...r, nau: 1 } : r)) });
 const FALL_MORE = Object.freeze({ ...FALL_OK, rows: FALL_OK.rows.map((r) => (r.t === "SYX101" ? { ...r, ox: 2, oxp: 340000000, oxf: 0 } : r.t === "SYX202" ? { ...r, ox: 0, oxp: 0, oxf: 0 } : r.t === "SYX303" ? { ...r, ox: 1, oxp: 50000000, oxf: 1 } : r)) });
 const FALL_MORE_FULL = Object.freeze({ ...FALL_OK, kept: true, rows: FALL_MORE.rows.map((r) => (r.t === "SYX202" ? { ...r, oxf: 1 } : r)) });
+const FALL_PEERS = Object.freeze({ ...FALL_OK, rows: FALL_OK.rows.map((r) => (r.t === "SYX101" ? { ...r, pk: 5, pf: 2, pn: ["SYA202", "SYB303"], oxf: 0 } : r.t === "SYX202" ? { ...r, pk: 3, pf: 0, pn: [], oxf: 0 } : r.t === "SYX303" ? { ...r, pk: 1, pf: 1, pn: ["SYC404"], oxf: 1 } : r)) });
+const FALL_PEERS_KEPT = Object.freeze({ ...FALL_PEERS, kept: true, rows: FALL_PEERS.rows.map((r) => (r.t === "SYX202" ? { ...r, oxf: 1 } : r.t === "SYX101" ? { ...r, oxf: 1 } : r)) });
 const FALL_FDA_MONTH = Object.freeze({ ...FALL_OK, rows: FALL_OK.rows.map((r) => (r.t === "SYX202" ? { ...r, fd: 1, fdw: "2026-12-01/2026-12-10" } : r.t === "SYX101" ? { ...r, fd: 1, fdw: "2026-12-31/2026-12-01" } : r)) });
 const NOTE = (h, m, text, tickers) => ({ from: Date.parse(iso(h + ":" + m + ":00")) - 300000, to: Date.parse(iso(h + ":" + m + ":00")), at: Date.parse(iso(h + ":" + m + ":20")), n: 4, tickers, text, llm: true, model: "m", modelName: "M" });
 const NEURON_OK = Object.freeze({ v: 1, mode: "model", status: "ok", session: DAY, sent: 4, notes: [
@@ -356,6 +358,20 @@ function leafBattery(M) {
     same([M.othersFact({ t: "SYX1", r: "c", ox: -1, oxp: 0 }), M.othersFact({ t: "SYX1", r: "c", ox: 1.5, oxp: 0 }), M.othersFact(null)], [null, null, null], "a count that is not a whole number says nothing");
   });
 
+  run("peers", () => {
+    const said = (doc, id) => (M.waterfallFacts(doc, { ticker: "" }).facts.find((f) => f.id === "tool:waterfall/" + id) || {}).say || "";
+    const factOf = (doc, id) => M.waterfallFacts(doc, { ticker: "" }).facts.find((f) => f.id === "tool:waterfall/" + id) || {};
+    check(said(FALL_PEERS, "SYX101|c|2026-12-18").includes(", 2 of the 5 names that move most with SYX101 beyond the market also have calls scored " + FALL_RULE.flagAt + " or more so far: SYA202, SYB303"), "a strong cluster says how many of its partners beyond the market have its side flagged, and which: " + said(FALL_PEERS, "SYX101|c|2026-12-18").slice(-160));
+    check(said(FALL_PEERS, "SYX202|p|2026-12-11").includes(", none of the 3 names that move most with SYX202 beyond the market has puts scored " + FALL_RULE.flagAt + " or more so far"), "one none of whose partners is flagged says so where the count is whole");
+    check(said(FALL_PEERS, "SYX303|c|2027-01-15").includes(", the name that moves most with SYX303 beyond the market, SYC404, also has calls scored " + FALL_RULE.flagAt + " or more so far"), "a name with one partner names it");
+    check(said(FALL_PEERS_KEPT, "SYX101|c|2026-12-18").includes(", at least 2 of the 5 names that move most with SYX101 beyond the market also have calls scored " + FALL_RULE.flagAt + " or more in the session: SYA202, SYB303"), "a kept session from a book that refused clusters says at least, and in the session");
+    check(!said(FALL_PEERS_KEPT, "SYX202|p|2026-12-11").includes("move most with"), "and none is not said where the count is a floor");
+    check(!said(FALL_OK, "SYX101|c|2026-12-18").includes("move most with"), "a cluster with no peer count says nothing of peers");
+    const topic = factOf(FALL_PEERS, "SYX101|c|2026-12-18").topic || [];
+    check(topic.includes("SYX101") && topic.includes("SYA202") && topic.includes("SYB303"), "the fact names its peers beside the name, so an answer may name them: " + JSON.stringify(topic));
+    same([M.peersFact({ t: "SYX1", r: "c", pk: 2, pf: 3, pn: ["A", "B", "C"] }), M.peersFact({ t: "SYX1", r: "c", pk: 0, pf: 0, pn: [] }), M.peersFact({ t: "SYX1", r: "c", pk: 3, pf: 1, pn: [] }), M.peersFact(null)], [null, null, null, null], "a count it cannot read, or no partner, says nothing");
+  });
+
   run("events", () => {
     const opts = { today: "2026-12-08", now: NOW };
     const mk = M.eventsFacts(EVENTS, { ticker: "", days: 5 }, opts);
@@ -403,7 +419,7 @@ function leafBattery(M) {
   run("guard", () => {
     const facts = M.runTools([{ name: "flagged", ticker: "", right: "both" }, { name: "moves", k: 2, side: "both" }, { name: "reports", days: 5 }], { alerts: ALERTS, universe: UNIVERSE }).facts
       .concat(M.relationsFacts(RELATIONS_OK).facts, M.neuronFacts(NEURON_OK).facts, M.screenFacts(UNIVERSE, { column: "dIv1d", order: "low" }).facts, M.waterfallFacts(FALL_OK, { ticker: "" }).facts, M.waterfallFacts(FALL_FDA, { ticker: "" }).facts, M.waterfallFacts(FALL_FDA_MONTH, { ticker: "" }).facts, M.waterfallFacts(FALL_NEWS, { ticker: "" }).facts, M.waterfallFacts(FALL_NEWS_KEPT, { ticker: "" }).facts,
-        M.waterfallFacts(FALL_OK, { ticker: "" }, M.selectionOf("waterfall", "SYX303|c|2027-01-15")).facts, M.waterfallFacts(FALL_MORE, { ticker: "" }).facts, M.waterfallFacts(FALL_MORE_FULL, { ticker: "" }).facts, M.waterfallFacts(FALL_OK, { ticker: "SYX909" }, M.selectionOf("waterfall", "SYX909|p|2026-12-18")).facts, M.waterfallFacts({ ...FALL_OK, kept: true }, { ticker: "" }, M.selectionOf("waterfall", "SYX909|p|2026-12-18")).facts,
+        M.waterfallFacts(FALL_OK, { ticker: "" }, M.selectionOf("waterfall", "SYX303|c|2027-01-15")).facts, M.waterfallFacts(FALL_MORE, { ticker: "" }).facts, M.waterfallFacts(FALL_MORE_FULL, { ticker: "" }).facts, M.waterfallFacts(FALL_PEERS, { ticker: "" }).facts, M.waterfallFacts(FALL_PEERS_KEPT, { ticker: "" }).facts, M.waterfallFacts(FALL_OK, { ticker: "SYX909" }, M.selectionOf("waterfall", "SYX909|p|2026-12-18")).facts, M.waterfallFacts({ ...FALL_OK, kept: true }, { ticker: "" }, M.selectionOf("waterfall", "SYX909|p|2026-12-18")).facts,
         M.eventsFacts(EVENTS, { ticker: "", days: 5 }, { today: "2026-12-08", now: NOW }).facts, M.eventsFacts(EVENTS, { ticker: "SYX101", days: 5 }, { today: "2026-12-08", now: NOW }).facts, M.ledgerFacts(LEDGER_OK).facts);
     for (const f of facts) {
       const g = guardAnswer(f.say, facts, { modals: true });
@@ -570,6 +586,10 @@ const LEAF_PLANTS = [
   ["the FDA said for a cluster the calendar clears", [["  if (r.fd === 1) return \"the FDA calendar dates", "  if (r.fd === 1 || r.fd === 0) return \"the FDA calendar dates"]]],
   ["the FDA left out of the Waterfall's facts", [["    if (fda) parts.push(fda);\n", ""]]],
   ["a reversed FDA window passed on", [["  const w = fdaWindowOk(r.fdw) ? r.fdw.split(\"/\") : null;", "  const w = typeof r.fdw === \"string\" ? r.fdw.split(\"/\") : null;"]]],
+  ["the peers left out of the Waterfall's facts", [["    const peers = peersFact(r, b.kept === true);\n    if (peers) parts.push(peers);\n", ""]]],
+  ["a peer floor said as an exact count", [["return (floor ? \"at least \" : \"\") + r.pf + \" of \" + who", "return r.pf + \" of \" + who"]]],
+  ["no peer flagged said where the book was full", [["  if (r.pf === 0) return floor ? null : (r.pk === 1", "  if (r.pf === 0) return (r.pk === 1"]]],
+  ["the peers left out of the fact's names", [["[r.t, ...(peers && Array.isArray(r.pn) ? r.pn : [])]", "[r.t]"]]],
   ["the other expiries left out of the Waterfall's facts", [["    const more = othersFact(r, b.kept === true);\n    if (more) parts.push(more);\n", ""]]],
   ["a floor said as an exact count", [["(r.oxf === 1 ? \"at least \" : \"\") + r.ox", "r.ox"]]],
   ["none said where the book was full", [["  if (r.ox === 0) return r.oxf === 1 ? null : \"no other expiry", "  if (r.ox === 0) return \"no other expiry"]]],
