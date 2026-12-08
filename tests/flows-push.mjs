@@ -632,7 +632,7 @@ const LEAF_PLANTS = [
   { id: "key-info-without-its-zero", transforms: [["te.encode(\"WebPush: info\\u0000\")", "te.encode(\"WebPush: info\")"]] },
   { id: "nonce-from-the-key-info", transforms: [["te.encode(\"Content-Encoding: nonce\\u0000\")", "te.encode(\"Content-Encoding: aes128gcm\\u0000\")"]] },
   { id: "no-record-delimiter", transforms: [["concat(plain, [2])", "concat(plain, [])"]] },
-  { id: "record-size-little-endian", transforms: [["setUint32(16, PUSH.rs)", "setUint32(16, PUSH.rs, true)"]] },
+  { id: "record-size-little-endian", transforms: [["setUint32(rsAt, PUSH.rs)", "setUint32(rsAt, PUSH.rs, true)"]] },
   { id: "one-salt-for-every-message", transforms: [["const s = salt || crypto.getRandomValues(new Uint8Array(PUSH.saltBytes));", "const s = salt || new Uint8Array(PUSH.saltBytes);"]] },
   { id: "token-for-two-days", transforms: [["  jwtS: 12 * 60 * 60,", "  jwtS: 48 * 60 * 60,"]] },
   { id: "token-shared-across-keys", transforms: [["if (held && held.pub === vapid.pub && now - held.at", "if (held && now - held.at"]] },
@@ -649,7 +649,7 @@ const LEAF_PLANTS = [
 
 const HUB_PLANTS = [
   { id: "restored-clusters-sent", target: "shared/flows-rt-hub.js", transforms: [["    if (out.rows.length > 0 && !meta.restored) this.post.queue(out.rows, session);", "    if (out.rows.length > 0) this.post.queue(out.rows, session);"]] },
-  { id: "sent-list-not-kept", target: "shared/flows-push-post.js", transforms: [["      await store().put(PUSH_STORE.sent + session, [...sent].slice(-PUSH.sentMax));", "      void PUSH.sentMax;"]] },
+  { id: "sent-list-not-kept", target: "shared/flows-push-post.js", transforms: [["      await store().put(PUSH_STORE.sent + session, [...kept].slice(-PUSH.sentMax));", "      void PUSH.sentMax;"]] },
   { id: "gone-device-kept", target: "shared/flows-push-post.js", transforms: [["      state.subs = state.subs.filter((x) => !gone.has(x.endpoint));\n", ""]] },
   { id: "every-device-sent", target: "shared/flows-push-post.js", transforms: [["    await deliverAll(message, admitted, now);", "    await deliverAll(message, () => true, now);"]] },
   { id: "signing-key-not-kept", target: "shared/flows-push-post.js", transforms: [["          await db.put(PUSH_STORE.key, made);\n", ""]] },

@@ -101,18 +101,18 @@ export function createPushPost({ env = {}, store = () => null, clock = () => nul
       return;
     }
     if (!state.subs.some((x) => admitted(x.u))) return;
-    const sent = await sentFor(session);
-    if (!sent) {
+    const kept = await sentFor(session);
+    if (!kept) {
       state.stats.lost += rows.length;
       log("push-sent", { message: "rt push sent list unreadable" });
       return;
     }
-    const { pick, capped } = pushPick(rows, { sent, now });
+    const { pick, capped } = pushPick(rows, { sent: kept, now });
     state.stats.capped += capped;
     if (!pick.length) return;
-    for (const r of pick) sent.add(r.id);
+    for (const r of pick) kept.add(r.id);
     try {
-      await store().put(PUSH_STORE.sent + session, [...sent].slice(-PUSH.sentMax));
+      await store().put(PUSH_STORE.sent + session, [...kept].slice(-PUSH.sentMax));
     } catch {
       state.stats.lost += pick.length;
       log("push-sent", { message: "rt push sent list not saved" });

@@ -188,11 +188,14 @@ export async function encrypt(sub, plain, { salt = null, sender = null } = {}) {
   const nonce = (await hmac(prk, concat(te.encode("Content-Encoding: nonce\u0000"), [1]))).slice(0, 12);
   const key = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, key, concat(plain, [2])));
-  const head = new Uint8Array(21 + asPub.length);
+  const rsAt = PUSH.saltBytes;
+  const idAt = rsAt + 4;
+  const keyAt = idAt + 1;
+  const head = new Uint8Array(keyAt + asPub.length);
   head.set(s, 0);
-  new DataView(head.buffer).setUint32(16, PUSH.rs);
-  head[20] = asPub.length;
-  head.set(asPub, 21);
+  new DataView(head.buffer).setUint32(rsAt, PUSH.rs);
+  head[idAt] = asPub.length;
+  head.set(asPub, keyAt);
   return concat(head, ct);
 }
 
