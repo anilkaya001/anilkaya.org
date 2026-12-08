@@ -463,7 +463,21 @@ export function notesSent(notes, max = FALL_NOTE.sent) {
     .map((n) => ({ ck: n.ck, t: n.t, r: n.r, e: n.e, at: n.at, by: n.by, text: n.text, model: n.model, s: n.s, pc: n.pc, n: n.n, k: n.k }));
 }
 
-export const FALL_ALERT = Object.freeze({ v: 1, rowMax: FALL_LIMITS.alertsSent });
+export const FALL_ALERT = Object.freeze({ v: 1, rowMax: FALL_LIMITS.alertsSent, headlineMax: FALL_LIMITS.headlineMax });
+
+const HIDDEN_RE = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
+
+export function plainHeadline(h, max = FALL_ALERT.headlineMax) {
+  if (typeof h !== "string") return null;
+  const t = h.replace(HIDDEN_RE, " ").replace(/\s+/g, " ").trim();
+  if (!t) return null;
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  const at = cut.lastIndexOf(" ");
+  return (at > max / 2 ? cut.slice(0, at) : cut).replace(/[\s.,;:]+$/, "") + "\u2026";
+}
+
+const newsAfterOf = (na) => (na && finite(na.ts) && Number.isSafeInteger(na.min) && na.min >= 0 ? { ts: na.ts, min: na.min, h: plainHeadline(na.h) } : null);
 
 export function alertOf(cluster, note = null, session = null) {
   const c = cluster;
@@ -477,6 +491,7 @@ export function alertOf(cluster, note = null, session = null) {
     first: finite(c.first) ? c.first : null, last: finite(c.last) ? c.last : null, note: said,
     z: finite(c.z) ? c.z : null, ivg: finite(c.ivg) ? c.ivg : null, ivp: finite(c.ivp) ? c.ivp : null,
     fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,
+    nb: Number.isSafeInteger(c.nb) && c.nb >= 0 ? c.nb : null, na: newsAfterOf(c.na), nau: c.nau === 1 ? 1 : 0,
   };
 }
 

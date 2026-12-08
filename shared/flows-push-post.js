@@ -1,4 +1,4 @@
-import { PUSH, PUSH_STORE, makeVapid, pushMessage, pushMode, pushOpen, pushPick, pushRequest, pushTestMessage, pushVerdict, storedSub, subscriptionCheck, subscriptionOf, vapidOf } from "./flows-push.js";
+import { PUSH, PUSH_STORE, makeVapid, newsMessage, newsPick, pushMessage, pushMode, pushOpen, pushPick, pushRequest, pushTestMessage, pushVerdict, storedSub, subscriptionCheck, subscriptionOf, vapidOf } from "./flows-push.js";
 import { fallMode, fallRegular } from "./flows-fall.js";
 import { rtIsOwner, rtSwitches } from "./flows-rt.js";
 
@@ -108,20 +108,23 @@ export function createPushPost({ env = {}, store = () => null, clock = () => nul
       return;
     }
     const { pick, capped } = pushPick(rows, { sent: kept, now });
-    state.stats.capped += capped;
-    if (!pick.length) return;
+    const news = newsPick(rows, { sent: kept, now });
+    state.stats.capped += capped + news.capped;
+    if (!pick.length && !news.pick.length) return;
     for (const r of pick) kept.add(r.id);
+    for (const r of news.pick) kept.add(r.id + PUSH.newsKey);
     try {
       await store().put(PUSH_STORE.sent + session, [...kept].slice(-PUSH.sentMax));
     } catch {
-      state.stats.lost += pick.length;
+      state.stats.lost += pick.length + news.pick.length;
       log("push-sent", { message: "rt push sent list not saved" });
       return;
     }
-    const message = pushMessage(pick);
-    if (!message) return;
-    state.stats.messages++;
-    await deliverAll(message, admitted, now);
+    for (const message of [pushMessage(pick), newsMessage(news.pick)]) {
+      if (!message) continue;
+      state.stats.messages++;
+      await deliverAll(message, admitted, now);
+    }
   }
 
   function pump(now) {

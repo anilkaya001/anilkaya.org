@@ -385,6 +385,8 @@ function fdaBattery(M) {
   const cl = book.clusterRows().find((x) => x.t === NAME);
   const al = book.alertRows().find((x) => x.t === NAME);
   want(cl && cl.fd === 1 && cl.fdw === "2026-10-05" && al && al.fd === 1 && al.fdw === "2026-10-05", `and so do its cluster and its strong row (${cl && cl.fd} ${al && al.fd})`);
+  const strongAt = new Map(book.alertRows().map((x) => [x.ck, x.ss]));
+  want(cl && Number.isFinite(cl.ss) && cl.ss === al.ss && book.clusterRows().every((x) => (strongAt.has(x.ck) ? x.ss === strongAt.get(x.ck) : x.ss === null)), `each cluster row carries the time it turned strong, the strong row's own, and none before it does (${cl && cl.ss})`);
   const ob = book.add(ot({ id: "fd-ov", underlying_symbol: "SYB303", option_symbol: "SYB303261009C00060000", executed_at: T0 + 90000, created_at: T0 + 90040 })).row;
   want(ob && ob.fd === 2 && ob.fdw === "2026-10-01/2026-12-31", `a print whose catalyst window only overlaps carries code 2 and the window (${ob && ob.fd} ${ob && ob.fdw})`);
   const cr = book.add(ot({ id: "fd-cl", underlying_symbol: "SYA202", option_symbol: "SYA202261009C00060000", executed_at: T0 + 95000, created_at: T0 + 95040 })).row;
@@ -1144,7 +1146,8 @@ const FDA_PLANTS = [
   { id: "cluster-keeps-no-state", transforms: [["    if (c.fd === null && fdaCodeOk(row.fd)) {", "    if (false) {"]] },
   { id: "state-lost-on-restore", transforms: [["ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: fdaCodeOk(c.fd) ? c.fd : null,", "ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: null,"]] },
   { id: "restore-merge-ignores-the-state", transforms: [["      if (held.fd === null && fdaCodeOk(c.fd)) { held.fd = c.fd; held.fdw = fdaWindowOk(c.fdw) ? c.fdw : null; }\n", ""]] },
-  { id: "forged-state-kept-on-restore", transforms: [["ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null };", "ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: c.fd, fdw: c.fdw };"], ["    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n    ssp:", "    fd: c.fd, fdw: c.fdw,\n    ssp:"]] },
+  { id: "strong-time-left-off-the-cluster-rows", transforms: [["    ss: Number.isFinite(c.ss) ? c.ss : null,\n    ssp:", "    ss: null,\n    ssp:"]] },
+  { id: "forged-state-kept-on-restore", transforms: [["ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null };", "ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: c.fd, fdw: c.fdw };"], ["    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n    ss: Number.isFinite(c.ss)", "    fd: c.fd, fdw: c.fdw,\n    ss: Number.isFinite(c.ss)"]] },
 ];
 
 const FDA_HUB_PLANTS = [

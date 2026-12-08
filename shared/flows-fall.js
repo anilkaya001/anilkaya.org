@@ -635,6 +635,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     ks: c.ks.size, top: c.top, s: clusterScore(c, rule), sw: c.sw, strong: c.strong, flag: c.flag, ...newsFor(c),
     z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null, ivp: ivpOf(c.t),
     fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,
+    ss: Number.isFinite(c.ss) ? c.ss : null,
     ssp: Number.isFinite(c.ssp) ? c.ssp : null,
     ssm: Number.isFinite(c.ssm) ? c.ssm : null,
   });

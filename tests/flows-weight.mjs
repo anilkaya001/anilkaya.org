@@ -331,6 +331,9 @@ GZIP_KIB.waterfallPage += FALL_NORMS.gzip / 1024;
 const FALL_FDA = { od: "DIR-2026-12-07-30", bytes: 1344, gzip: 423, why: "the same direction, the FDA calendar beside each cluster (W13): flows-waterfall.js marks a print and a cluster row with an FDA chip whose title says whether the calendar dates a drug catalyst for the name inside the option's life (with its day or window) or a window that only overlaps it, puts the same sentence in the print's detail and in both rows' spoken labels, and adds FDA to the phone's sub line (44,028 to 45,372 B raw, 13,406 to 13,829 B gzip)" };
 CEILING_KIB.waterfallPage += FALL_FDA.bytes / 1024;
 GZIP_KIB.waterfallPage += FALL_FDA.gzip / 1024;
+const FALL_NEWS = { od: "DIR-2026-12-07-30", bytes: 684, gzip: 189, why: "the same direction, a headline after a strong cluster (W14): flows-waterfall.js marks a cluster row whose first headline came after the cluster turned strong with a News chip, its title giving the minutes after the strong line and after the first print, and adds the same to the cluster's sentence in the detail and its spoken label (45,372 to 46,056 B raw, 13,829 to 14,018 B gzip)" };
+CEILING_KIB.waterfallPage += FALL_NEWS.bytes / 1024;
+GZIP_KIB.waterfallPage += FALL_NEWS.gzip / 1024;
 const BOARD_PREMIUM = { od: "DIR-2026-12-07-26", bytes: 3574, gzip: 957, routes: ["sidePage", "watchPage"], why: "the same direction on the boards: flows-board.js asks the rail for nf beside px, and its Premium column, its sort, its map and the Net premium chip turn to today's running total from net_flow:<T> when every name on the board has one, keep the ranking session's figures until then and once the stream goes quiet past its stale line, re-check at that line when no frame comes, and say in the column's title, the summary and the board's line which session they show" };
 for (const name of BOARD_PREMIUM.routes) {
   CEILING_KIB[name] += BOARD_PREMIUM.bytes / 1024;

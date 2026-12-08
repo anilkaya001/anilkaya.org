@@ -36,7 +36,7 @@ function body(o = {}) {
       CL({ ck: "SYX101|c|2026-12-18", pc: 60000000 }),
       CL({ ck: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91, pc: 7500000, n: 1, ks: 1, sw: 0, top: null, fd: 5, fdw: "2026-12-31/2026-10-01" }),
       CL({ ck: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, pc: 41000000, n: 5, ks: 3, sw: 2, z: 2.36, ivg: 12.34, ivp: 92, ssp: 123.45, ssm: 601.2, nb: null, nau: 1, fd: 1, fdw: "2026-12-15" }),
-      CL({ ck: "SYX404|c|2026-12-18", t: "SYX404", s: 80, pc: 5000000, fd: 2, fdw: "2026-10-01/2026-12-31" }),
+      CL({ ck: "SYX404|c|2026-12-18", t: "SYX404", s: 80, pc: 5000000, fd: 2, fdw: "2026-10-01/2026-12-31", na: { ts: CLOSE - 90 * MIN, min: 60, h: "A headline" } }),
       CL({ ck: "SYX101|c|2026-12-18", s: 99, pc: 1 }),
       CL({ ck: "bad-r", t: "SYX505", r: "x" }),
       CL({ ck: "bad-n", t: "SYX606", n: 0 }),
@@ -98,6 +98,9 @@ function leafBattery(M) {
     const n4 = by["SYX404|c|2026-12-18"], n2 = by["SYX202|p|2026-12-11"];
     want(n3 && n3.fd === 1 && n3.fdw === "2026-12-15" && n4 && n4.fd === 2 && n4.fdw === "2026-10-01/2026-12-31", "and whether the FDA calendar dated a catalyst inside the option's life, or a window overlapping it, with its day or window (" + JSON.stringify(n3 && [n3.fd, n3.fdw, n4 && n4.fd, n4 && n4.fdw]) + ")");
     want(n1 && n1.fd === null && n1.fdw === null && n2 && n2.fd === null && n2.fdw === null, "a cluster with no state keeps none, and a code outside the three or a reversed window is dropped (" + JSON.stringify(n2 && [n2.fd, n2.fdw]) + ")");
+    const n3n = by["SYX303|c|2027-01-15"], n4n = by["SYX404|c|2026-12-18"];
+    want(n4n && n4n.na === 60 && n4n.nat === CLOSE - 90 * MIN, "the first headline after a cluster is kept with its minutes and its time, so a later read can tell it came after the cluster turned strong (" + JSON.stringify(n4n && [n4n.na, n4n.nat]) + ")");
+    want(n3n && n3n.na === null && n3n.nat === null, "and a cluster whose stretch after was not heard keeps neither");
     want(n3 && n3.nb === null && n3.na === null && n3.nau === 1 && n1 && n1.nb === 0 && n1.nau === 0, "a stretch of headlines the hub did not hear stays unknown in the kept session, never a count of zero (" + JSON.stringify(n3 && [n3.nb, n3.na, n3.nau]) + ")");
     want(doc && JSON.stringify(doc.funnel) === JSON.stringify({ pass: 410, small: 9000, "not-bought": 12000 }), "the funnel keeps whole counts under its own keys (" + JSON.stringify(doc && doc.funnel) + ")");
     want(doc && doc.levels.strong.n === 9 && doc.levels.flag.pc === 400000000, "and the levels");
@@ -137,7 +140,8 @@ function leafBattery(M) {
     want(r && r.ts === CLOSE - 120 * MIN && r.first === CLOSE - 150 * MIN, "turned strong at its own time");
     want(r && r.note && r.note.by === "rule" && r.note.k === null, "with its note");
     want(r && r.z === 2.36 && r.ivg === 12.34 && r.ivp === 92 && r.ssp === 123.45 && r.ssm === 601.2, "and its norms, its price and the market's when strong, for the Ask box's lookup");
-    const r4 = rows.find((x) => x.id === "SYX404|c|2026-12-18");
+    const r4 = rows.find((x) => x.id === "SYX404|c|2026-12-18"), r3 = rows.find((x) => x.id === "SYX303|c|2027-01-15"), r1 = rows.find((x) => x.id === "SYX101|c|2026-12-18");
+    want(r4 && r4.na && r4.na.min === 60 && r4.na.ts === CLOSE - 90 * MIN && r4.nb === 0 && r4.nau === 0 && r3 && r3.na === null && r3.nb === null && r3.nau === 1 && r1 && r1.na === null && r1.nau === 0, "and the session's rows carry the headlines before and after for the Ask box's lookup (" + JSON.stringify(r4 && [r4.na, r4.nb, r4.nau]) + ")");
     want(r && r.fd === 1 && r.fdw === "2026-12-15" && r4 && r4.fd === 2 && r4.fdw === "2026-10-01/2026-12-31", "and its FDA state, for the Ask box's lookup (" + JSON.stringify(r && [r.fd, r.fdw]) + ")");
     want(M.fallDayRows(null).length === 0 && M.fallDayRows({ session: "x", clusters: [] }).length === 0, "nothing from nothing");
   });
@@ -325,11 +329,13 @@ const PLANTS = [
   ["a fit that sheds everything", "shared/flows-fall-day.js", [["if (bytesOf(JSON.stringify(at(mid))) <= FALL_DAY.capBytes) lo = mid;", "if (false) lo = mid;"]]],
   ["any version read", "shared/flows-fall-day.js", [["doc.v !== FALL_DAY.v || ", ""]]],
   ["strong from the first print", "shared/flows-fall-day.js", [["id: c.id, ts: c.ss,", "id: c.id, ts: c.first,"]]],
-  ["an unheard stretch after kept as heard", "shared/flows-fall-day.js", [[" nau: c.nau === 1 ? 1 : 0,", " nau: 0,"]]],
+  ["an unheard stretch after kept as heard", "shared/flows-fall-day.js", [[" nat: c.na && finite(c.na.min) && finite(c.na.ts) ? c.na.ts : null, nau: c.nau === 1 ? 1 : 0,", " nat: c.na && finite(c.na.min) && finite(c.na.ts) ? c.na.ts : null, nau: 0,"]]],
   ["the market's level when strong dropped from the kept session", "shared/flows-fall-day.js", [["    ssm: finite(c.ssm) && c.ssm > 0 ? c.ssm : null,\n    ssp:", "    ssm: null,\n    ssp:"]]],
   ["the FDA state dropped from the kept session", "shared/flows-fall-day.js", [["    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n    ssm:", "    fd: null, fdw: null,\n    ssm:"]]],
   ["a forged FDA window kept in the session", "shared/flows-fall-day.js", [["fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n    ssm:", "fdw: c.fdw,\n    ssm:"], ["    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: c.fdw,", "    fd: c.fd, fdw: c.fdw,"]]],
-  ["the FDA state dropped from the session's rows", "shared/flows-fall-day.js", [["      fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n      ssp:", "      fd: null, fdw: null,\n      ssp:"]]],
+  ["the FDA state dropped from the session's rows", "shared/flows-fall-day.js", [["      fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n      nb:", "      fd: null, fdw: null,\n      nb:"]]],
+  ["the headline's time dropped from the kept session", "shared/flows-fall-day.js", [[" nat: c.na && finite(c.na.min) && finite(c.na.ts) ? c.na.ts : null,", " nat: null,"]]],
+  ["the headlines dropped from the session's rows", "shared/flows-fall-day.js", [["na: Number.isSafeInteger(c.na) && c.na >= 0 ? { min: c.na, ts: finite(c.nat) ? c.nat : null } : null, nau: c.nau === 1 ? 1 : 0,\n      ssp:", "na: null, nau: 0,\n      ssp:"]]],
   ["the price when strong dropped from the kept session", "shared/flows-fall-day.js", [["    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n  };", "    ssp: null,\n  };"]]],
   ["a row rewritten", "server/fall-day.js", [["INSERT OR IGNORE INTO flows_fall_day", "INSERT OR REPLACE INTO flows_fall_day"], ["  if (held) return { skipped: \"held\", session };\n", ""]]],
   ["the held check skipped", "server/fall-day.js", [["  if (held) return { skipped: \"held\", session };\n", ""]]],

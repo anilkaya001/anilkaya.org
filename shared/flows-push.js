@@ -23,6 +23,9 @@ export const PUSH = Object.freeze({
   plainMax: 3000,
   testEveryMs: 60 * 1000,
   namesShown: 4,
+  newsPerSession: 20,
+  newsKey: "|news",
+  headlineShown: 120,
   contact: "https://anilkaya.org/flows/about/",
 });
 
@@ -238,9 +241,17 @@ export function pushable(row) {
     Number.isSafeInteger(row.n) && row.n >= 1 && Number.isFinite(row.ts) && row.ts > 0;
 }
 
+const isNewsKey = (k) => typeof k === "string" && k.endsWith(PUSH.newsKey);
+
+const usedOf = (sent, news) => {
+  let n = 0;
+  if (sent instanceof Set) for (const k of sent) if (isNewsKey(k) === news) n++;
+  return n;
+};
+
 export function pushPick(rows, { sent, now, cap = PUSH.perSession }) {
   const out = [];
-  const room = Math.max(0, cap - (sent instanceof Set ? sent.size : 0));
+  const room = Math.max(0, cap - usedOf(sent, false));
   for (const r of Array.isArray(rows) ? rows : []) {
     if (!pushable(r) || (sent instanceof Set && sent.has(r.id))) continue;
     if (r.ts < now - PUSH.freshMs || r.ts > now + PUSH.aheadMs) continue;
@@ -248,6 +259,23 @@ export function pushPick(rows, { sent, now, cap = PUSH.perSession }) {
     out.push(r);
   }
   out.sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return { pick: out.slice(0, room), capped: Math.max(0, out.length - room) };
+}
+
+export function newsAfter(row) {
+  return pushable(row) && !!row.na && Number.isFinite(row.na.ts) && Number.isSafeInteger(row.na.min) && row.na.min >= 0 && row.na.ts > row.ts;
+}
+
+export function newsPick(rows, { sent, now, cap = PUSH.newsPerSession }) {
+  const out = [];
+  const room = Math.max(0, cap - usedOf(sent, true));
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!newsAfter(r) || (sent instanceof Set && sent.has(r.id + PUSH.newsKey))) continue;
+    if (r.na.ts < now - PUSH.freshMs || r.na.ts > now + PUSH.aheadMs) continue;
+    if (out.some((x) => x.id === r.id)) continue;
+    out.push(r);
+  }
+  out.sort((a, b) => a.na.ts - b.na.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return { pick: out.slice(0, room), capped: Math.max(0, out.length - room) };
 }
 
@@ -263,6 +291,18 @@ const FDA_PUSH = Object.freeze({ 1: "FDA date before expiry", 2: "FDA window ove
 
 const fdaOf = (a) => (a.fd === 1 || a.fd === 2 ? FDA_PUSH[a.fd] : null);
 
+const heardBefore = (a) => !!a.na && Number.isFinite(a.na.ts) && a.na.ts <= a.ts;
+
+const minutesOf = (ms) => Math.max(0, Math.round(ms / 60000));
+
+const shownHeadline = (h) => {
+  if (typeof h !== "string" || !h) return null;
+  if (h.length <= PUSH.headlineShown) return h;
+  const cut = h.slice(0, PUSH.headlineShown - 1);
+  const at = cut.lastIndexOf(" ");
+  return (at > PUSH.headlineShown / 2 ? cut.slice(0, at) : cut).replace(/[\s.,;:]+$/, "") + "\u2026";
+};
+
 export function pushMessage(rows) {
   const list = (Array.isArray(rows) ? rows : []).filter(pushable);
   if (!list.length) return null;
@@ -272,7 +312,7 @@ export function pushMessage(rows) {
     return {
       v: PUSH.v,
       title: a.t + " " + sideOf(a.r) + " turned strong",
-      body: "Score " + scoreOf(a.s) + " · " + moneyOf(a.pc) + " in " + a.n + (a.n === 1 ? " print" : " prints") + " · " + expiryOf(a.e) + " expiry · " + (fdaOf(a) ? fdaOf(a) + " · " : "") + clock(a.ts),
+      body: "Score " + scoreOf(a.s) + " · " + moneyOf(a.pc) + " in " + a.n + (a.n === 1 ? " print" : " prints") + " · " + expiryOf(a.e) + " expiry · " + (fdaOf(a) ? fdaOf(a) + " · " : "") + (heardBefore(a) ? "after a headline · " : "") + clock(a.ts),
       tag: "fall:" + a.id,
       url: "/flows/waterfall/#ck=" + encodeURIComponent(a.id),
       ts: a.ts,
@@ -288,6 +328,35 @@ export function pushMessage(rows) {
     tag: "fall:batch:" + last.id,
     url: "/flows/waterfall/",
     ts: last.ts,
+  };
+}
+
+export function newsMessage(rows) {
+  const list = (Array.isArray(rows) ? rows : []).filter(newsAfter);
+  if (!list.length) return null;
+  const last = list.reduce((a, b) => (b.na.ts > a.na.ts ? b : a));
+  if (list.length === 1) {
+    const a = list[0];
+    const h = shownHeadline(a.na.h);
+    return {
+      v: PUSH.v,
+      title: a.t + " " + sideOf(a.r) + ": a headline after the cluster",
+      body: (h ? h + " · " : "") + minutesOf(a.na.ts - a.ts) + " min after it turned strong, " + a.na.min + " after the first print · " + clock(a.na.ts),
+      tag: "fall:news:" + a.id,
+      url: "/flows/waterfall/#ck=" + encodeURIComponent(a.id),
+      ts: a.na.ts,
+    };
+  }
+  const ranked = list.slice().sort((a, b) => a.na.ts - b.na.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const shown = ranked.slice(0, PUSH.namesShown).map((a) => a.t + " " + sideOf(a.r));
+  const more = ranked.length - shown.length;
+  return {
+    v: PUSH.v,
+    title: list.length + " strong clusters drew a headline",
+    body: shown.join(" · ") + (more > 0 ? " and " + more + " more" : "") + " · " + clock(last.na.ts),
+    tag: "fall:news:batch:" + last.id,
+    url: "/flows/waterfall/",
+    ts: last.na.ts,
   };
 }
 

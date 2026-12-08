@@ -9,7 +9,7 @@ import * as FALL from "../shared/flows-fall.js";
 import * as ROUTES from "../server/routes/flows-push.js";
 import * as PAGES from "../shared/flows-pages.js";
 import { easternInstant } from "../shared/flows-freshness.js";
-import { createFakeVendor, fetchFor, createFakeVendorSocket, createVirtualTimers } from "./rt-fixtures.mjs";
+import { createFakeVendor, fetchFor, createFakeVendorSocket, createVirtualTimers, socketNews } from "./rt-fixtures.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
 let checks = 0;
@@ -187,6 +187,28 @@ async function leafBattery(P) {
   want(!/FDA/.test(P.pushMessage([row({ fd: 0 })]).body) && !/FDA/.test(P.pushMessage([row({ fd: 7 })]).body), "and one the calendar clears, or a code outside the three, says nothing of it");
   const fdaBatch = P.pushMessage([row({ id: "F1", t: "SYA101", s: 71, fd: 1 }), row({ id: "F2", t: "SYA202", r: "p", s: 90, ts: T0 + 60000, fd: 0 })]);
   want(fdaBatch && fdaBatch.body === "SYA202 puts 90 · SYA101 calls 71 (FDA) · 18:05 TRT", "and in a batch the name is marked (" + (fdaBatch && fdaBatch.body) + ")");
+  const after = (o = {}) => row({ na: { ts: T0 + 12 * 60000, min: 35, h: "Acme wins a supply contract" }, ...o });
+  want(P.newsAfter(after()) && !P.newsAfter(row()) && !P.newsAfter(after({ na: { ts: T0, min: 23, h: "x" } })) && !P.newsAfter(after({ na: { ts: T0 - 60000, min: 22, h: "x" } })) && !P.newsAfter(after({ na: { ts: T0 + 60000, min: -1, h: "x" } })) && !P.newsAfter(after({ t: "" })), "NEWS: a strong cluster's first headline counts only when it came after the cluster turned strong");
+  const nn = P.newsPick([after(), after(), after({ id: "N2", ts: T0 - 60000, na: { ts: T0 + 5 * 60000, min: 9, h: "Earlier" } }), after({ id: "N3", ts: T0 - 30 * 60000, na: { ts: T0 - 15 * 60000, min: 20, h: "Old" } }), after({ id: "N4", na: { ts: T0 + 12 * 60000 + 2 * 60000, min: 50, h: "Ahead" } }), row({ id: "N5" })], { sent: new Set([after().id]), now: T0 + 12 * 60000 });
+  want(JSON.stringify(nn.pick.map((x) => x.id)) === JSON.stringify(["N2", "SYX101|c|2026-12-18"]) && nn.capped === 0, "and is picked once, oldest headline first, only within ten minutes of it and never ahead, whatever strong clusters were already sent (" + nn.pick.map((x) => x.id) + ")");
+  want(P.newsPick([after()], { sent: new Set([after().id + "|news"]), now: T0 + 12 * 60000 }).pick.length === 0, "never a headline already sent for that cluster");
+  const fullNews = new Set(Array.from({ length: 20 }, (_, i) => "X" + i + "|news"));
+  const fullStrong = new Set(Array.from({ length: 40 }, (_, i) => "Y" + i));
+  want(P.newsPick([after()], { sent: fullNews, now: T0 + 12 * 60000 }).pick.length === 0 && P.newsPick([after()], { sent: fullStrong, now: T0 + 12 * 60000 }).pick.length === 1 && P.pushPick([row()], { sent: fullNews, now: T0 }).pick.length === 1, "twenty headline messages a session, counted apart from the strong ones");
+  const nm = P.newsMessage([after()]);
+  want(nm && nm.title === "SYX101 calls: a headline after the cluster" && nm.body === "Acme wins a supply contract · 12 min after it turned strong, 35 after the first print · 18:16 TRT", "a headline message names the cluster, gives the headline and how long after it turned strong and after its first print, in TRT (" + (nm && nm.body) + ")");
+  want(nm && nm.tag === "fall:news:SYX101|c|2026-12-18" && nm.url === "/flows/waterfall/#ck=SYX101%7Cc%7C2026-12-18" && nm.ts === T0 + 12 * 60000, "opens the cluster and replaces only its own earlier message");
+  const longH = "Acme " + "rises ".repeat(40);
+  const nl = P.newsMessage([after({ na: { ts: T0 + 12 * 60000, min: 35, h: longH.trim() } })]);
+  want(nl && nl.body.split(" · ")[0].length <= 120 && nl.body.split(" · ")[0].endsWith("\u2026") && !/rise\u2026|ris\u2026/.test(nl.body.split(" · ")[0].slice(-6).replace("rises\u2026", "")), "a long headline is cut at a word with an ellipsis (" + (nl && nl.body.slice(0, 40)) + ")");
+  want(P.newsMessage([after({ na: { ts: T0 + 12 * 60000, min: 35, h: null } })]).body === "12 min after it turned strong, 35 after the first print · 18:16 TRT", "and with no headline text the message gives the times alone");
+  const nb2 = P.newsMessage([after({ id: "B1", t: "SYA101" }), after({ id: "B2", t: "SYA202", r: "p", na: { ts: T0 + 14 * 60000, min: 40, h: "x" } })]);
+  want(nb2 && nb2.title === "2 strong clusters drew a headline" && nb2.body === "SYA101 calls · SYA202 puts · 18:18 TRT" && nb2.url === "/flows/waterfall/", "several are one message (" + (nb2 && nb2.body) + ")");
+  want(P.newsMessage([row()]) === null && P.newsMessage([]) === null, "and a cluster with no later headline makes none");
+  const early = P.pushMessage([row({ na: { ts: T0 - 5 * 60000, min: 3, h: "Before" } })]);
+  want(early && early.body === "Score 82 · $1.23M in 6 prints · 18 Dec expiry · after a headline · 18:04 TRT" && !/after a headline/.test(P.pushMessage([after()]).body), "a cluster that turned strong after a headline on its name says so; one whose headline came later does not (" + (early && early.body) + ")");
+  const newsTexts = [nm, nb2, early].map((m) => m.title + " " + m.body).join(" ");
+  want(!/whale|tape|unusual|insider|informed|leak|ET\b|EST|EDT|UTC/i.test(newsTexts), "and none of them claims who traded or why");
   want(P.pushMessage([]) === null && P.pushMessage([row({ t: "" })]) === null, "nothing readable is no message");
   const texts = [one, batch, P.pushTestMessage(T0)].map((m) => m.title + " " + m.body).join(" ");
   want(!/whale|tape|unusual|insider|ET\b|EST|EDT|UTC/i.test(texts), "the words say the house's: no provider's name, no tape, no insider claim, only TRT");
@@ -405,6 +427,27 @@ async function hubBattery(H, P = null) {
   nr.fake.push("option_trades", ot({ executed_at: nr.state.t - 200, created_at: nr.state.t - 160 }));
   await nr.run(2);
   want(nr.sent.length === 0 && nr.hub.status().fall.push.lost === 1, "LOST: when the sent list cannot be kept nothing is sent, so a restart can never send it twice");
+
+  const nstore = memoryStore();
+  const nh = mk({ store: nstore });
+  await nh.route("POST", "/push", "anilkaya", sub);
+  nh.join(["wf"]);
+  await nh.run(3);
+  const sAt = nh.state.t - 200;
+  nh.fake.push("option_trades", ot({ executed_at: sAt, created_at: sAt + 40 }));
+  await nh.run(2);
+  const isoOf = (ms) => new Date(ms).toISOString().slice(0, 19) + "Z";
+  const hAt = Math.ceil((nh.state.t + 1000) / 1000) * 1000;
+  nh.state.t = hAt;
+  nh.fake.push("news", socketNews("Acme wins a supply contract", isoOf(hAt), [NAME]));
+  await nh.run(8);
+  const nmsg = nh.sent[1] ? opens(nh.sent[1], ua) : null;
+  want(nh.sent.length === 2 && nmsg && nmsg.title === NAME + " calls: a headline after the cluster" && nmsg.body.startsWith("Acme wins a supply contract · ") && nmsg.tag === "fall:news:" + NAME + "|c|2026-10-09" && nmsg.url === "/flows/waterfall/#ck=" + encodeURIComponent(NAME + "|c|2026-10-09"), `NEWS: a headline on the name after its cluster turned strong reaches the device once more, within the Waterfall's five-second refresh (${nh.sent.length} ${JSON.stringify(nmsg && nmsg.body)})`);
+  nh.fake.push("news", socketNews("A second headline", isoOf(nh.state.t), [NAME]));
+  await nh.run(8);
+  want(nh.sent.length === 2, `and a later headline sends nothing more (${nh.sent.length})`);
+  const nsent = nstore.map.get(REAL.PUSH_STORE.sent + DAY);
+  want(Array.isArray(nsent) && nsent.includes(NAME + "|c|2026-10-09") && nsent.includes(NAME + "|c|2026-10-09|news"), "and the session's sent list keeps it under its own key");
   return bad;
 }
 
@@ -649,11 +692,18 @@ const LEAF_PLANTS = [
   { id: "gone-read-as-refused", transforms: [["  if (status === 404 || status === 410) return \"gone\";", ""]] },
   { id: "fda-pushed-for-a-cleared-cluster", transforms: [["const fdaOf = (a) => (a.fd === 1 || a.fd === 2 ? FDA_PUSH[a.fd] : null);", "const fdaOf = (a) => (a.fd === 1 || a.fd === 2 ? FDA_PUSH[a.fd] : a.fd === 0 ? \"FDA clear\" : null);"]] },
   { id: "fda-overlap-pushed-as-a-date", transforms: [["Object.freeze({ 1: \"FDA date before expiry\", 2: \"FDA window overlaps expiry\" });", "Object.freeze({ 1: \"FDA date before expiry\", 2: \"FDA date before expiry\" });"]] },
-  { id: "fda-left-out-of-the-push", transforms: [["\" expiry · \" + (fdaOf(a) ? fdaOf(a) + \" · \" : \"\") + clock(a.ts),", "\" expiry · \" + clock(a.ts),"]] },
+  { id: "fda-left-out-of-the-push", transforms: [["\" expiry · \" + (fdaOf(a) ? fdaOf(a) + \" · \" : \"\") + (heardBefore", "\" expiry · \" + (heardBefore"]] },
+  { id: "headline-before-strong-pushed-as-after", transforms: [["Number.isSafeInteger(row.na.min) && row.na.min >= 0 && row.na.ts > row.ts;", "Number.isSafeInteger(row.na.min) && row.na.min >= 0;"]] },
+  { id: "headline-pushed-twice", transforms: [["(sent instanceof Set && sent.has(r.id + PUSH.newsKey))", "(sent instanceof Set && sent.has(r.id + \"|elsewhere\"))"]] },
+  { id: "headline-cap-counts-strong-messages", transforms: [["  const room = Math.max(0, cap - usedOf(sent, true));", "  const room = Math.max(0, cap - (sent instanceof Set ? sent.size : 0));"]] },
+  { id: "stale-headline-pushed", transforms: [["    if (r.na.ts < now - PUSH.freshMs || r.na.ts > now + PUSH.aheadMs) continue;", "    if (r.na.ts > now + PUSH.aheadMs) continue;"]] },
+  { id: "headline-shown-uncut", transforms: [["  if (h.length <= PUSH.headlineShown) return h;", "  return h;"]] },
+  { id: "earlier-headline-left-unsaid", transforms: [["(heardBefore(a) ? \"after a headline · \" : \"\")", "\"\""]] },
+  { id: "headline-minutes-from-the-first-print", transforms: [["minutesOf(a.na.ts - a.ts) + \" min after it turned strong", "a.na.min + \" min after it turned strong"]] },
   { id: "stale-cluster-pushed", transforms: [["    if (r.ts < now - PUSH.freshMs || r.ts > now + PUSH.aheadMs) continue;", "    if (r.ts > now + PUSH.aheadMs) continue;"]] },
   { id: "sent-cluster-pushed-again", transforms: [["if (!pushable(r) || (sent instanceof Set && sent.has(r.id))) continue;", "if (!pushable(r)) continue;"]] },
-  { id: "no-session-cap", transforms: [["  return { pick: out.slice(0, room), capped: Math.max(0, out.length - room) };", "  return { pick: out, capped: 0 };"]] },
-  { id: "time-in-utc", transforms: [["\" · \" : \"\") + clock(a.ts),", "\" · \" : \"\") + new Date(a.ts).toISOString().slice(11, 16) + \" UTC\","]] },
+  { id: "no-session-cap", transforms: [["  out.sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));\n  return { pick: out.slice(0, room), capped: Math.max(0, out.length - room) };", "  out.sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));\n  return { pick: out, capped: 0 };"]] },
+  { id: "time-in-utc", transforms: [["\"after a headline · \" : \"\") + clock(a.ts),", "\"after a headline · \" : \"\") + new Date(a.ts).toISOString().slice(11, 16) + \" UTC\","]] },
   { id: "owner-switch-open-to-members", transforms: [["  if (m === \"owner\" && owner !== true) return false;\n", ""]] },
 ];
 

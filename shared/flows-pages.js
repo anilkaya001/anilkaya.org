@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "509";
+export const ASSET_VERSION = "510";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
