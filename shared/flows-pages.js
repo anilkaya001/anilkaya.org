@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "495";
+export const ASSET_VERSION = "496";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -1418,14 +1418,6 @@ export function waterfallPage({ username = "" } = {}) {
       <div class="wf-k"><dt><span class="wf-kl">Clusters</span><span class="wf-ks" aria-hidden="true">Clusters</span></dt><dd id="wfClu">—</dd></div>
       <div class="wf-k"><dt><span class="wf-kl">Behind the print</span><span class="wf-ks" aria-hidden="true">Behind</span></dt><dd id="wfLag">—</dd></div>
     </dl>
-    <section class="wf-live" id="wfLive" data-state="pending" aria-labelledby="wfLiveT">
-      <span class="wf-live-g" aria-hidden="true">${glyph("neuron")}</span>
-      <div class="wf-live-b">
-        <div class="wf-live-h"><h2 class="wf-live-t" id="wfLiveT">Neuron live read</h2><span class="wf-live-at" id="wfLiveAt"><i aria-hidden="true"></i><span>Waiting for the first read</span></span></div>
-        <p class="wf-live-x" id="wfLiveX">The Neuron reads the windows the feed flags every five minutes in the session and writes what it sees here.</p>
-      </div>
-      <button type="button" class="wf-btn wf-live-more" id="wfLiveMore" aria-haspopup="dialog" disabled>Earlier</button>
-    </section>
     <div class="wf-seg3" id="wfSeg3"></div>
     <div class="wf-stage" id="wfStage" data-view="prints">
       <section class="ui-card ui-mod wf-main" id="wfMain" aria-labelledby="wfMainT">
@@ -1435,6 +1427,14 @@ export function waterfallPage({ username = "" } = {}) {
           <div class="wf-ctl" id="wfRight"></div>
           <label class="wf-find"><span class="visually-hidden">Show one ticker</span><input id="wfFind" type="search" placeholder="Ticker" autocomplete="off" spellcheck="false" maxlength="10" inputmode="text"></label>
         </header>
+        <section class="wf-live" id="wfLive" data-state="pending" aria-labelledby="wfLiveT">
+          <span class="wf-live-g" aria-hidden="true">${glyph("neuron")}</span>
+          <div class="wf-live-b">
+            <div class="wf-live-h"><h3 class="wf-live-t" id="wfLiveT">Neuron live read</h3><span class="wf-live-at" id="wfLiveAt"><i aria-hidden="true"></i><span>Waiting for the first read</span></span></div>
+            <p class="wf-live-x" id="wfLiveX">The Neuron reads the windows the feed flags every five minutes in the session and writes what it sees here.</p>
+          </div>
+          <button type="button" class="wf-btn wf-live-more" id="wfLiveMore" aria-haspopup="dialog" disabled>Earlier</button>
+        </section>
         <div class="wf-held" id="wfHeld" hidden><button type="button" class="wf-held-b" id="wfResume"></button></div>
         <div class="wf-cols" aria-hidden="true"><span>Time</span><span>Contract</span><span class="n">Premium</span><span class="n">Size</span><span class="n">Vol ÷ OI</span><span>Score</span></div>
         <ol class="wf-list" id="wfList" aria-labelledby="wfMainT"></ol>

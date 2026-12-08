@@ -32,7 +32,7 @@
 .wf-k dt { font: var(--t-caption); color: var(--label-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wf-ks { display: none; }
 .wf-k dd { margin: 0; font: 600 16px / 1.25 var(--font-text); color: var(--label-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wf-live { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 0 0 12px; padding: 9px 12px 9px 10px; border-radius: var(--r-lg); background: var(--fill-4); box-shadow: inset 0 0 0 1px var(--sep); min-height: 62px; }
+.wf-live { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 0 0 4px; padding: 9px 12px 9px 10px; border-radius: var(--r-lg); background: var(--fill-4); box-shadow: inset 0 0 0 1px var(--sep); min-height: 62px; }
 .wf-live[hidden] { display: none; }
 .wf-live-g { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--fill-3); color: var(--label-3); }
 .wf-live-g .ui-g { font-size: 20px; }
@@ -232,7 +232,7 @@ button.wf-cr:hover { background: var(--fill-4); }
   .wf-stamp { order: 5; flex-basis: 100%; }
   .wf-btn { margin-left: auto; }
   .wf-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
-  .wf-live { gap: 10px; margin-bottom: 8px; padding: 7px 8px 7px 8px; min-height: 56px; }
+  .wf-live { gap: 10px; padding: 7px 8px 7px 8px; min-height: 56px; }
   .wf-live-g { width: 30px; height: 30px; }
   .wf-live-t { display: none; }
   .wf-k { padding: 6px 10px; }

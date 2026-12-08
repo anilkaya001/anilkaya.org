@@ -1613,90 +1613,53 @@
     resizeTimer = setTimeout(drawStrips, 150);
   });
 
-  const NOW_LIVE_MS = 40 * 60000;
-  const NOW_POLL_MS = 55000;
   const NOW = { at: 0, key: null, orig: null };
-  const splitFirst = (text) => {
-    const cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(text);
-    return cut ? [cut[1], text.slice(cut[1].length).trim()] : [text, ""];
-  };
-  const nowSpan = (n) => F.time(n.from, false) + " to " + F.time(n.to);
-  const nowSource = (n) => "The Neuron's live read of the windows the feed flagged from " + nowSpan(n) + ". " +
-    (n.llm ? "Model wording" + (n.modelName ? ", " + n.modelName : "") + "; every figure, name and side is printed by the site." : "Written from the windows' own figures; no model was asked.") +
-    " A description of the flow, not a forecast.";
-
-  function nowNode(box, sel, make) {
-    let node = box.querySelector(sel);
-    if (!node && make) node = make();
-    return node;
-  }
-
-  function nowKeep(box) {
-    if (NOW.orig) return;
-    const t = $("hmVerdictT"), rest = box.querySelector(".hm-verdict-rest"), src = box.querySelector(".hm-verdict-src"), time = box.querySelector(".hm-verdict-meta time");
-    NOW.orig = { line: t ? t.textContent : "", rest: rest ? rest.textContent : null, src: src ? src.textContent : null, nn: box.dataset.nn || "", time: time ? time.hidden : null };
-  }
-
-  function nowRestore(box) {
-    if (!NOW.orig || !box.hasAttribute("data-live")) return;
-    const o = NOW.orig;
-    const t = $("hmVerdictT"), rest = box.querySelector(".hm-verdict-rest"), src = box.querySelector(".hm-verdict-src"), time = box.querySelector(".hm-verdict-meta time"), chip = box.querySelector(".hm-live");
-    if (t) t.textContent = o.line;
-    if (rest) { if (o.rest === null) rest.remove(); else rest.textContent = o.rest; }
-    if (src && o.src !== null) src.textContent = o.src;
-    if (time && o.time !== null) time.hidden = o.time;
-    if (chip) chip.remove();
-    box.removeAttribute("data-live");
-    box.dataset.nn = o.nn;
-    NOW.key = null;
-  }
-
+  const nowSaid = (n) => "Live read of the windows flagged " + F.time(n.from, false) + " to " + F.time(n.to) + ". " +
+    (n.llm ? "Model wording" + (n.modelName ? ", " + n.modelName : "") + "; every figure printed by the site." : "Written from the windows' figures; no model.");
   function nowPaint(body) {
     const box = $("hmVerdict"), t = $("hmVerdictT");
-    if (!box || !t || box.classList.contains("is-pending") || box.classList.contains("is-computed")) return;
+    if (!box || !t || /is-(pending|computed)/.test(box.className)) return;
+    const q = (sel) => box.querySelector(sel);
     const n = body && body.status === "ok" && Array.isArray(body.notes) ? body.notes[0] : null;
-    const fresh = n && typeof n.text === "string" && n.text && isNum(n.at) !== null && isNum(n.from) !== null && isNum(n.to) !== null && Date.now() - n.at <= NOW_LIVE_MS;
-    if (!fresh) { nowRestore(box); return; }
+    if (!n || typeof n.text !== "string" || !n.text || !(Date.now() - n.at <= 2400000)) {
+      const o = NOW.orig;
+      if (o && box.hasAttribute("data-live")) {
+        t.textContent = o.line;
+        if (q(".hm-verdict-rest")) q(".hm-verdict-rest").textContent = o.rest;
+        if (q(".hm-verdict-src")) q(".hm-verdict-src").textContent = o.src;
+        if (q(".hm-verdict-meta time")) q(".hm-verdict-meta time").hidden = false;
+        if (q(".hm-live")) q(".hm-live").remove();
+        box.removeAttribute("data-live");
+        box.dataset.nn = o.nn;
+        NOW.key = null;
+      }
+      return;
+    }
     const key = n.to + "|" + n.at;
     if (NOW.key === key) return;
-    nowKeep(box);
-    const [line, more] = splitFirst(n.text.trim());
-    t.textContent = line;
-    const text = box.querySelector(".hm-verdict-text");
-    let rest = box.querySelector(".hm-verdict-rest");
-    if (more) {
-      if (!rest) {
-        rest = text ? h("span", { class: "hm-verdict-rest" }) : h("p", { class: "hm-verdict-rest" });
-        if (text) text.append(" ", rest);
-        else { const x = $("hmNeuronX"); if (x) x.prepend(rest); }
-      }
-      rest.textContent = more;
-    } else if (rest) rest.textContent = "";
-    const meta = box.querySelector(".hm-verdict-meta");
-    const time = meta && meta.querySelector("time");
-    if (time) time.hidden = true;
-    let chip = meta && meta.querySelector(".hm-live");
-    if (meta && !chip) { chip = h("span", { class: "hm-live" }, h("i", { "aria-hidden": "true" }), h("span")); meta.append(chip); }
-    if (chip) {
-      chip.lastChild.textContent = "Live \u00b7 " + F.time(n.to);
-      chip.title = nowSource(n);
+    if (!NOW.orig) NOW.orig = { line: t.textContent, rest: q(".hm-verdict-rest") ? q(".hm-verdict-rest").textContent : "", src: q(".hm-verdict-src") ? q(".hm-verdict-src").textContent : "", nn: box.dataset.nn || "" };
+    const cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(n.text.trim());
+    t.textContent = cut ? cut[1] : n.text.trim();
+    let rest = q(".hm-verdict-rest");
+    if (!rest) {
+      rest = h(q(".hm-verdict-text") ? "span" : "p", { class: "hm-verdict-rest" });
+      if (q(".hm-verdict-text")) q(".hm-verdict-text").append(" ", rest); else if ($("hmNeuronX")) $("hmNeuronX").prepend(rest);
     }
-    const src = box.querySelector(".hm-verdict-src");
-    if (src) src.textContent = nowSource(n);
-    const first = NOW.key === null;
+    rest.textContent = cut ? n.text.trim().slice(cut[1].length).trim() : "";
+    const meta = q(".hm-verdict-meta");
+    if (q(".hm-verdict-meta time")) q(".hm-verdict-meta time").hidden = true;
+    if (meta && !q(".hm-live")) meta.append(h("span", { class: "hm-live" }, h("i", { "aria-hidden": "true" }), h("span")));
+    if (q(".hm-live")) { q(".hm-live").lastChild.textContent = "Live \u00b7 " + F.time(n.to); q(".hm-live").title = nowSaid(n); }
+    if (q(".hm-verdict-src")) q(".hm-verdict-src").textContent = nowSaid(n);
+    const again = NOW.key !== null;
     NOW.key = key;
     box.setAttribute("data-live", n.llm ? "model" : "rule");
-    if (!first && n.llm && typeof UI.nn === "function") UI.nn(box, "spoke");
-    else box.dataset.nn = n.llm ? "idle" : "plain";
+    if (again && n.llm && UI.nn) UI.nn(box, "spoke"); else box.dataset.nn = n.llm ? "idle" : "plain";
   }
-
   function nowRead(force) {
-    if (!force && Date.now() - NOW.at < NOW_POLL_MS) return;
+    if (!force && Date.now() - NOW.at < 55000) return;
     NOW.at = Date.now();
-    fetch("/api/flows/neuron-live", OPTS())
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null)
-      .then((body) => { if (body) nowPaint(body); });
+    fetch("/api/flows/neuron-live", OPTS()).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((b) => { if (b) nowPaint(b); });
   }
 
   function live(liveVol) {
