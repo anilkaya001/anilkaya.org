@@ -247,6 +247,10 @@ button.wf-cr:hover { background: var(--fill-4); }
   .wf-stage[data-view="detail"] > :not(.wf-card) { display: none; }
   .wf-find input { width: 84px; }
 }
+@media (max-width: 899px) and (max-height: 700px) {
+  .wf-live { min-height: 0; padding-block: 5px; }
+  .wf-live-x { -webkit-line-clamp: 1; line-clamp: 1; }
+}
 @media (max-width: 767.98px) {
   .flows-body[data-flows-page="waterfall"] .flows-main { padding-bottom: calc(var(--tab-h) + var(--safe-b) + var(--sp-3)); }
 }
