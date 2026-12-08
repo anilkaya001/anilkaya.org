@@ -90,7 +90,7 @@ Not now: the Agents SDK, because it adds a runtime npm dependency the Worker doe
 
 1. N1, N2 and N3 for the reading, proved offline first, behind `FLOWS_READ_MODE`. Done: release 2.38.0, above.
 2. N6. Done: release 2.38.1, below.
-3. N4.
+3. N4, first part: the live read of the session's flagged windows. Done: release 2.39.0, section 7. Next in N4: the nightly "what changed" notes and the notes on a watched name.
 4. N5.
 5. N7 when the owner wants it.
 
@@ -108,3 +108,15 @@ N6 as built. Every model call is reserved before it runs and settled after it, t
 - **Holds lapse after ten minutes** so a call whose isolate died mid-reply (a `waitUntil` past its 30 seconds) does not hold its bound until midnight. Such a call was billed or not; the meter cannot know, and the owner view counts these holds as `lapsed`.
 
 What is not proven yet: whether the binding's reply carries `usage.neurons` (the REST API's did on every call on 2026-12-07). The meter counts `exact` and `rated` calls apart, so the first day's rows answer it. The owner view (`/api/flows/ops`) carries the day's `metered` and `held` blocks; the Status page does not draw them yet.
+
+## 7. The live read (release 2.39.0)
+
+The first part of N4 as built: the Neuron reads the session as it happens, whether or not a page is open.
+
+- **When.** Every five-minute session firing of the Worker, after the pass that writes `live:alerts` has settled, reads the windows the feed flagged since the last read, by the time the site first saw each one (`firstAt`). A stretch is read when it holds three windows and $1M of premium, or anything at all once thirty minutes have passed since the last read; a thin stretch waits and grows. The session's first stretch starts at the open. At most 96 notes a session; the busiest session so far would give about one every five to fifteen minutes.
+- **What the model sees.** Slots and their meanings only (`shared/flows-neuron-now.js`): the stretch's ends in TRT, the count and premium, the larger right and its share, the share with a stated side and its lean by the one convention, the shares in sweeps, in opening-only windows and within the week, the three names with the most premium with their larger side and lean, the largest window, and the session so far. It writes two or three sentences with a slot wherever a figure, a name, a side or a lean goes.
+- **What the site checks.** Each sentence as the Waterfall note is checked (no digit or number word, no forecast, modal, attribution, advice, inference or person, no markup, no other name), and also no typed bullish or bearish and no share in words: the lean and share slots carry them. A failing sentence is dropped; a note that keeps fewer than three figures, or none, leaves the rule's own note from the same slots.
+- **Model and cost.** The reading's chain, DeepSeek V4.1 Flash first. On the 2026-12-07 session read offline in fifteen-minute stretches, 24 of 25 notes were accepted, at about 15 to 30 neurons and 1.6 seconds each, so a session costs about 2,000 neurons, inside the free allowance. A note asks the model only while the day's spend, holds included, is under 90% of the cap: the owner asked for this layer to be always on, and it is cheap.
+- **Where it shows.** Home's Neuron tile takes the newest note while it is under forty minutes old, with a Live chip, the stretch in TRT and the provenance under More, and gives way to the session summary after. The Waterfall shows it in a band at the top of its prints, with the session's earlier reads in a dialog. `GET /api/flows/neuron-live` is one row read.
+
+Not proven yet: the acceptance rate and the cadence on a live session (the first is Tuesday 2026-12-08), and whether thirty minutes is the right wait for a thin stretch. `FLOWS_NOW_READ = "rule"` keeps the notes and asks no model; `"off"` stops them.

@@ -56,6 +56,10 @@
 .hm-verdict-meta { order: -1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; color: var(--label-2); font: var(--t-footnote); }
 .hm-verdict-meta time { margin-left: auto; color: var(--label-3); font: var(--t-caption); }
 .hm-verdict-by { color: var(--accent-soft); font-weight: 600; }
+.hm-live { display: inline-flex; align-items: center; gap: 6px; min-width: 0; margin-left: auto; color: var(--label-2); font: 500 12px / 1.2 var(--font-text); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-live > i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--up); box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 22%, transparent); }
+.hm-verdict[data-live="rule"] .hm-live > i { background: var(--label-3); box-shadow: none; }
+@media (forced-colors: active) { .hm-live > i { forced-color-adjust: none; background: CanvasText; box-shadow: none; } }
 .hm-more { display: inline-flex; align-items: center; min-height: 32px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--accent-ink); font: 500 13px / 1 var(--font-text); cursor: pointer; }
 .hm-more .ui-g { display: none; }
 .hm-more:hover { background: var(--fill-4); }

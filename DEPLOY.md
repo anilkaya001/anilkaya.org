@@ -3496,6 +3496,33 @@ isolate stopped asking a model; the next isolate asks again.
 **How to turn it off.** It has no switch: a deploy of release 2.38.0 restores the read
 before the call. The meter tables stay and are not read by that release.
 
+#### The Neuron's live read (release 2.39.0)
+
+**What changes.** Every session firing of the Worker (`1-59/5 13-21 * * MON-FRI`), once the
+pass that writes `live:alerts` has settled, reads the windows flagged since the last read
+and, when the stretch is due, writes one note into the `now` row of `flows_neuron`: the note,
+the stretch's end, the session's count and the last eight notes (`server/neuron-now.js`,
+`docs/neuron-ai.md` section 7). The model is the reading's chain, asked on the `now`
+surface while the day's spend is under 90% of the cap; a refused, unreachable or absent model
+leaves the rule's own note. `GET /api/flows/neuron-live` serves the notes, newest first;
+Home's Neuron tile and the Waterfall read it.
+
+**What it costs.** One batch reading two rows a firing (108 a weekday), one row written a
+note (at most 96 a session), priced in `tests/lib/d1-budget.mjs` as `neuron.now`; the model
+call's hold and meter rows are priced with the others in `ai.meter`. About 20 neurons a model
+note.
+
+**How to look.** Read only, through the production store's query tool:
+`SELECT summary, llm, model, guard, generated_at FROM flows_neuron WHERE scope = 'now'` for
+the newest note and whose wording it is (`guard` names a refusal or a trimmed sentence), and
+`SELECT outcome, reason, n FROM flows_ai_outcome WHERE surface = 'now' AND day = '<UTC day>'`
+for the day's outcomes. The owner view's AI block (`/api/flows/ops?part=ai`) lists the `now`
+surface beside the others.
+
+**How to turn it off.** `FLOWS_NOW_READ = "rule"` in `wrangler.toml` keeps the notes and asks
+no model; `"off"` writes no note and the route answers `off`, which hides the Waterfall's band
+and leaves Home's tile on the session summary.
+
 ### 10.5m2 Ranking v2: the flag, what it changes, how to look
 
 The engine ranks priced structures by `score`, expected value per dollar of capital

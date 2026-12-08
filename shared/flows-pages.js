@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "495";
+export const ASSET_VERSION = "496";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -318,8 +318,10 @@ export function modelName(id) {
   if (!id.startsWith("@cf/")) return id;
   const words = id.split("/").pop().split("-")
     .filter((w) => !/^(fp8|fp16|int8|int4|awq|fast|instruct|it|chat|hf|\d{4})$/i.test(w));
-  return words.map((w) => (/^\d/.test(w) || /^(gpt|oss)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
+  return words.map((w) => MODEL_BRANDS[w.toLowerCase()] || (/^\d/.test(w) || /^(gpt|oss)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
 }
+
+const MODEL_BRANDS = Object.freeze({ deepseek: "DeepSeek", glm: "GLM", qwen: "Qwen", llama: "Llama", gemma: "Gemma", mistral: "Mistral", kimi: "Kimi" });
 
 export function neuronProvenance(summary) {
   if (summary.llm) {
@@ -1427,6 +1429,14 @@ export function waterfallPage({ username = "" } = {}) {
           <div class="wf-ctl" id="wfRight"></div>
           <label class="wf-find"><span class="visually-hidden">Show one ticker</span><input id="wfFind" type="search" placeholder="Ticker" autocomplete="off" spellcheck="false" maxlength="10" inputmode="text"></label>
         </header>
+        <section class="wf-live" id="wfLive" data-state="pending" aria-labelledby="wfLiveT">
+          <span class="wf-live-g" aria-hidden="true">${glyph("neuron")}</span>
+          <div class="wf-live-b">
+            <div class="wf-live-h"><h3 class="wf-live-t" id="wfLiveT">Neuron live read</h3><span class="wf-live-at" id="wfLiveAt"><i aria-hidden="true"></i><span>Waiting for the first read</span></span></div>
+            <p class="wf-live-x" id="wfLiveX">The Neuron reads the windows the feed flags every five minutes in the session and writes what it sees here.</p>
+          </div>
+          <button type="button" class="wf-btn wf-live-more" id="wfLiveMore" aria-haspopup="dialog" disabled>Reads</button>
+        </section>
         <div class="wf-held" id="wfHeld" hidden><button type="button" class="wf-held-b" id="wfResume"></button></div>
         <div class="wf-cols" aria-hidden="true"><span>Time</span><span>Contract</span><span class="n">Premium</span><span class="n">Size</span><span class="n">Vol ÷ OI</span><span>Score</span></div>
         <ol class="wf-list" id="wfList" aria-labelledby="wfMainT"></ol>
@@ -1446,6 +1456,7 @@ export function waterfallPage({ username = "" } = {}) {
     </div>
   </div>
   <dialog class="wf-dlg" id="wfInfoDlg" aria-labelledby="wfInfoT"><div class="dg"><h2 id="wfInfoT">How a print is scored</h2><div class="body" id="wfInfoB"></div><div class="x"><button type="button" class="link" id="wfInfoX">Close</button></div></div></dialog>
+  <dialog class="wf-dlg" id="wfLiveDlg" aria-labelledby="wfLiveDlgT"><div class="dg"><h2 id="wfLiveDlgT">The Neuron's reads this session</h2><ol class="wf-lives" id="wfLiveList"></ol><div class="x"><button type="button" class="link" id="wfLiveDlgX">Close</button></div></div></dialog>
 `,
   });
 }

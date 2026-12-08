@@ -6,7 +6,7 @@ const row = (name, methods, handler) => ({ id: "flows." + name, path: "/api/flow
 
 export function flowsAiRows(deps) {
   const { askSpend, summaryResponse, readFlowsSummary, neuronProvenance, ensureFlowsTables, dossierResponse, askQuestion, askAnswer,
-    readFlowsPayload, briefWithLive, askFloodPeriodS, aiCap } = deps;
+    readFlowsPayload, briefWithLive, askFloodPeriodS, aiCap, neuronLive } = deps;
 
   const aiUsage = async ({ env }) => json({ spend: await askSpend(env), cap: aiCap(env) });
 
@@ -31,6 +31,8 @@ export function flowsAiRows(deps) {
       model: board.model, guard: board.guard, generatedAt: board.generatedAt,
       provenance: neuronProvenance(board) });
   };
+
+  const live = async ({ env }) => json(await neuronLive(env));
 
   const dossier = async ({ env, ctx, url, session }) => {
     const ticker = requireTicker(url);
@@ -75,5 +77,6 @@ export function flowsAiRows(deps) {
     row("summary", ["GET"], summary),
     row("dossier", ["GET"], dossier),
     row("ask", ["POST"], ask),
+    row("neuron-live", ["GET"], live),
   ];
 }

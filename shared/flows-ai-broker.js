@@ -1,6 +1,6 @@
 import { aiChain } from "./flows-ai.js";
 
-export const AI_SURFACES = Object.freeze(["board", "neuron", "ask", "read", "fall"]);
+export const AI_SURFACES = Object.freeze(["board", "neuron", "ask", "read", "fall", "now"]);
 
 export const AI_OUTCOMES = Object.freeze([
   "clean", "trimmed", "refused", "unparsable", "overlong", "empty", "length",
@@ -56,11 +56,11 @@ export function guardOutcome(verdict) {
     const t = transportOutcome({ text: null, guard });
     return { outcome: t.outcome, reason: "" };
   }
-  if (/^ideas:\d+ refused$/.test(guard) || /^read:trimmed:\d+$/.test(guard) || /^fall:trimmed:\d+$/.test(guard)) return { outcome: "trimmed", reason: reasonOf(guard) };
-  if (guard === "ideas:unparsable" || guard === "read:unparsable" || guard === "fall:unparsable") return { outcome: "unparsable", reason: llm ? "prose-kept" : "" };
+  if (/^ideas:\d+ refused$/.test(guard) || /^read:trimmed:\d+$/.test(guard) || /^fall:trimmed:\d+$/.test(guard) || /^now:trimmed:\d+$/.test(guard)) return { outcome: "trimmed", reason: reasonOf(guard) };
+  if (guard === "ideas:unparsable" || guard === "read:unparsable" || guard === "fall:unparsable" || guard === "now:unparsable") return { outcome: "unparsable", reason: llm ? "prose-kept" : "" };
   if (guard === "read:overlong") return { outcome: "overlong", reason: "" };
   if (guard === "summary:empty") return { outcome: "empty", reason: "summary" };
-  if (guard === "read:refused" || guard === "engine:refused" || guard === "fall:refused") return { outcome: "refused", reason: reasonOf(guard) };
+  if (guard === "read:refused" || guard === "engine:refused" || guard === "fall:refused" || guard === "now:refused") return { outcome: "refused", reason: reasonOf(guard) };
   if (["invented", "forecast", "mislabeled", "unsafe"].includes(guard)) return { outcome: "refused", reason: guard };
   return { outcome: llm ? "trimmed" : "refused", reason: reasonOf(guard) };
 }

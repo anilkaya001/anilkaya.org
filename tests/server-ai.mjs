@@ -25,7 +25,7 @@ const table = createRouter(flowsAiRows(STUB));
 
 eq(table.rows.map((r) => [r.path, r.methods, r.auth]), [
   ["/api/flows/ai-usage", ["GET"], "flows"], ["/api/flows/summary", ["GET"], "flows"],
-  ["/api/flows/dossier", ["GET"], "flows"], ["/api/flows/ask", ["POST"], "flows"]], "the flows-ai family is ai-usage, summary and dossier by GET and ask by POST, all behind the Flows session");
+  ["/api/flows/dossier", ["GET"], "flows"], ["/api/flows/ask", ["POST"], "flows"], ["/api/flows/neuron-live", ["GET"], "flows"]], "the flows-ai family is ai-usage, summary, dossier and neuron-live by GET and ask by POST, all behind the Flows session");
 ok(table.rows.every((r) => r.id === "flows." + r.path.slice("/api/flows/".length)), "with the ids flows.<name>");
 
 const BRIEFS = {
