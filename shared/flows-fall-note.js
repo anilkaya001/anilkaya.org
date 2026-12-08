@@ -217,14 +217,14 @@ export function notePrompt(facts) {
   return { system: NOTE_SYSTEM, user: lines.join("\n") };
 }
 
-const SLOT_RE = /\{\{\s*([A-Za-z]+)\s*\}\}/g;
-const DIGIT = /[0-9]/;
+export const SLOT_RE = /\{\{\s*([A-Za-z0-9]+)\s*\}\}/g;
+export const DIGIT = /[0-9]/;
 const NUMBER_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|trillions?|dozens?|twice|thrice|double|doubled|triple|tripled|half|halves|single|percent|percentage";
 const WHO = "insiders?|insider trading|informed|smart money|whales?|someone|somebody|anyone|they know|knows|knew|leak(?:s|ed)?|tip(?:s|ped)? off|illegal|unlawful|manipulat\\w*|front[- ]?run\\w*|privileged|non-?public|advance knowledge|foreknowledge|ahead of (?:the )?(?:news|headlines?|announcements?|reports?|earnings|deals?|mergers?|takeovers?|acquisitions?|approvals?)|bet(?:s|ting)?|wager\\w*|conviction|intent\\w*|motive\\w*|on purpose|deliberate\\w*";
 const ADVICE = "buy|sell|consider\\w*|recommend\\w*|opportunit\\w*|attractive|cheap|expensive|bargain|undervalued|overvalued";
 const INFER = "suggest\\w*|indicat\\w*|signal\\w*|impl(?:y|ies|ied)|prov(?:e|es|ed|en)|proof|confirm\\w*|certain\\w*|definite\\w*|clear(?:ly)?|obvious\\w*|undoubtedly|guarantee\\w*|evidence|means that|shows that";
 const PERSON = "you|your|yours|we|our|ours|us|i";
-const LEXICON = [
+export const LEXICON = [
   ["forecast", new RegExp("\\b(?:" + FORECAST_ALT + ")\\b", "i")],
   ["modal", new RegExp("\\b(?:" + MODAL_ALT + ")\\b", "i")],
   ["number-word", new RegExp("\\b(?:" + NUMBER_WORDS + ")\\b", "i")],
@@ -233,8 +233,8 @@ const LEXICON = [
   ["inference", new RegExp("\\b(?:" + INFER + ")\\b", "i")],
   ["person", new RegExp("\\b(?:" + PERSON + ")\\b", "i")],
 ];
-const MARKUP = /[<>[\]{}*_#`|~^\\@$%×"“”]|https?:|www\./i;
-const CHAT = /<\|[^|]*\|>|\[\/?(?:INST|SYS)\]|^(?:assistant|system|user)\s*:/im;
+export const MARKUP = /[<>[\]{}*_#`|~^\\@$%×"“”]|https?:|www\./i;
+export const CHAT = /<\|[^|]*\|>|\[\/?(?:INST|SYS)\]|^(?:assistant|system|user)\s*:/im;
 
 export function splitSentences(text) {
   const out = [];

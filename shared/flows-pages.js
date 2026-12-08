@@ -1418,6 +1418,14 @@ export function waterfallPage({ username = "" } = {}) {
       <div class="wf-k"><dt><span class="wf-kl">Clusters</span><span class="wf-ks" aria-hidden="true">Clusters</span></dt><dd id="wfClu">—</dd></div>
       <div class="wf-k"><dt><span class="wf-kl">Behind the print</span><span class="wf-ks" aria-hidden="true">Behind</span></dt><dd id="wfLag">—</dd></div>
     </dl>
+    <section class="wf-live" id="wfLive" data-state="pending" aria-labelledby="wfLiveT">
+      <span class="wf-live-g" aria-hidden="true">${glyph("neuron")}</span>
+      <div class="wf-live-b">
+        <div class="wf-live-h"><h2 class="wf-live-t" id="wfLiveT">Neuron live read</h2><span class="wf-live-at" id="wfLiveAt"><i aria-hidden="true"></i><span>Waiting for the first read</span></span></div>
+        <p class="wf-live-x" id="wfLiveX">The Neuron reads the windows the feed flags every five minutes in the session and writes what it sees here.</p>
+      </div>
+      <button type="button" class="wf-btn wf-live-more" id="wfLiveMore" aria-haspopup="dialog" disabled>Earlier</button>
+    </section>
     <div class="wf-seg3" id="wfSeg3"></div>
     <div class="wf-stage" id="wfStage" data-view="prints">
       <section class="ui-card ui-mod wf-main" id="wfMain" aria-labelledby="wfMainT">
@@ -1446,6 +1454,7 @@ export function waterfallPage({ username = "" } = {}) {
     </div>
   </div>
   <dialog class="wf-dlg" id="wfInfoDlg" aria-labelledby="wfInfoT"><div class="dg"><h2 id="wfInfoT">How a print is scored</h2><div class="body" id="wfInfoB"></div><div class="x"><button type="button" class="link" id="wfInfoX">Close</button></div></div></dialog>
+  <dialog class="wf-dlg" id="wfLiveDlg" aria-labelledby="wfLiveDlgT"><div class="dg"><h2 id="wfLiveDlgT">The Neuron's reads this session</h2><ol class="wf-lives" id="wfLiveList"></ol><div class="x"><button type="button" class="link" id="wfLiveDlgX">Close</button></div></div></dialog>
 `,
   });
 }

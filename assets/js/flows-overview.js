@@ -1613,12 +1613,98 @@
     resizeTimer = setTimeout(drawStrips, 150);
   });
 
+  const NOW_LIVE_MS = 40 * 60000;
+  const NOW_POLL_MS = 55000;
+  const NOW = { at: 0, key: null, orig: null };
+  const splitFirst = (text) => {
+    const cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(text);
+    return cut ? [cut[1], text.slice(cut[1].length).trim()] : [text, ""];
+  };
+  const nowSpan = (n) => F.time(n.from, false) + " to " + F.time(n.to);
+  const nowSource = (n) => "The Neuron's live read of the windows the feed flagged from " + nowSpan(n) + ". " +
+    (n.llm ? "Model wording" + (n.modelName ? ", " + n.modelName : "") + "; every figure, name and side is printed by the site." : "Written from the windows' own figures; no model was asked.") +
+    " A description of the flow, not a forecast.";
+
+  function nowNode(box, sel, make) {
+    let node = box.querySelector(sel);
+    if (!node && make) node = make();
+    return node;
+  }
+
+  function nowKeep(box) {
+    if (NOW.orig) return;
+    const t = $("hmVerdictT"), rest = box.querySelector(".hm-verdict-rest"), src = box.querySelector(".hm-verdict-src"), time = box.querySelector(".hm-verdict-meta time");
+    NOW.orig = { line: t ? t.textContent : "", rest: rest ? rest.textContent : null, src: src ? src.textContent : null, nn: box.dataset.nn || "", time: time ? time.hidden : null };
+  }
+
+  function nowRestore(box) {
+    if (!NOW.orig || !box.hasAttribute("data-live")) return;
+    const o = NOW.orig;
+    const t = $("hmVerdictT"), rest = box.querySelector(".hm-verdict-rest"), src = box.querySelector(".hm-verdict-src"), time = box.querySelector(".hm-verdict-meta time"), chip = box.querySelector(".hm-live");
+    if (t) t.textContent = o.line;
+    if (rest) { if (o.rest === null) rest.remove(); else rest.textContent = o.rest; }
+    if (src && o.src !== null) src.textContent = o.src;
+    if (time && o.time !== null) time.hidden = o.time;
+    if (chip) chip.remove();
+    box.removeAttribute("data-live");
+    box.dataset.nn = o.nn;
+    NOW.key = null;
+  }
+
+  function nowPaint(body) {
+    const box = $("hmVerdict"), t = $("hmVerdictT");
+    if (!box || !t || box.classList.contains("is-pending") || box.classList.contains("is-computed")) return;
+    const n = body && body.status === "ok" && Array.isArray(body.notes) ? body.notes[0] : null;
+    const fresh = n && typeof n.text === "string" && n.text && isNum(n.at) !== null && isNum(n.from) !== null && isNum(n.to) !== null && Date.now() - n.at <= NOW_LIVE_MS;
+    if (!fresh) { nowRestore(box); return; }
+    const key = n.to + "|" + n.at;
+    if (NOW.key === key) return;
+    nowKeep(box);
+    const [line, more] = splitFirst(n.text.trim());
+    t.textContent = line;
+    const text = box.querySelector(".hm-verdict-text");
+    let rest = box.querySelector(".hm-verdict-rest");
+    if (more) {
+      if (!rest) {
+        rest = text ? h("span", { class: "hm-verdict-rest" }) : h("p", { class: "hm-verdict-rest" });
+        if (text) text.append(" ", rest);
+        else { const x = $("hmNeuronX"); if (x) x.prepend(rest); }
+      }
+      rest.textContent = more;
+    } else if (rest) rest.textContent = "";
+    const meta = box.querySelector(".hm-verdict-meta");
+    const time = meta && meta.querySelector("time");
+    if (time) time.hidden = true;
+    let chip = meta && meta.querySelector(".hm-live");
+    if (meta && !chip) { chip = h("span", { class: "hm-live" }, h("i", { "aria-hidden": "true" }), h("span")); meta.append(chip); }
+    if (chip) {
+      chip.lastChild.textContent = "Live \u00b7 " + F.time(n.to);
+      chip.title = nowSource(n);
+    }
+    const src = box.querySelector(".hm-verdict-src");
+    if (src) src.textContent = nowSource(n);
+    const first = NOW.key === null;
+    NOW.key = key;
+    box.setAttribute("data-live", n.llm ? "model" : "rule");
+    if (!first && n.llm && typeof UI.nn === "function") UI.nn(box, "spoke");
+    else box.dataset.nn = n.llm ? "idle" : "plain";
+  }
+
+  function nowRead(force) {
+    if (!force && Date.now() - NOW.at < NOW_POLL_MS) return;
+    NOW.at = Date.now();
+    fetch("/api/flows/neuron-live", OPTS())
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then((body) => { if (body) nowPaint(body); });
+  }
+
   function live(liveVol) {
     stream();
     if (typeof UI.heartbeat !== "function") return;
     UI.heartbeat({
       keys: ["market", "breadth", "strips", "focus", "news"], nightly: ["pulse", "focus"], page: "overview",
-      onBeat() { if (heroTide && heroTide.live) paintPill(heroTide); for (const k in FOCUS.pills) whenPill(k, ...FOCUS.pills[k]); },
+      onBeat() { if (heroTide && heroTide.live) paintPill(heroTide); for (const k in FOCUS.pills) whenPill(k, ...FOCUS.pills[k]); nowRead(false); },
       onChange(changed, fresh) {
         if (!Array.isArray(changed)) return;
         const has = (re) => changed.some((k) => re.test(String(k)));
@@ -2059,6 +2145,7 @@
     lists();
 
     neuronWire(lng, sht);
+    nowRead(true);
 
     const scored = isNum(meta.scored), neutral = isNum(meta.neutral);
     const sideSaid = (word, rows, pool) => word + " " + (rows === null ? DASH : pool !== null && pool > rows ? rows + " of " + pool : rows);

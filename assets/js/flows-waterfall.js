@@ -514,6 +514,66 @@
     say(a || (!d ? "Connecting to the prints." : (d.fresh && d.fresh.state === "live" ? "Live. " : "") + F.int(visibleRows().length) + " flagged prints shown."));
   }
 
+  const LIVE_MS = 40 * 60000;
+  const LIVE_POLL_MS = 55000;
+  const L = { at: 0, body: null, key: null };
+  const liveBox = $("wfLive"), liveAt = $("wfLiveAt"), liveX = $("wfLiveX"), liveMore = $("wfLiveMore");
+  const hhmm = (ms) => clock(ms).slice(0, 5);
+  const liveSource = (n) => (n.llm ? "Model wording" + (n.modelName ? ", " + n.modelName : "") + " · every figure, name and side printed by the site" : "Written from the windows' own figures · no model");
+  const liveNotes = (b) => (b && b.status === "ok" && Array.isArray(b.notes) ? b.notes.filter((n) => n && typeof n.text === "string" && n.text && finite(n.from) && finite(n.to) && finite(n.at)) : []);
+
+  function paintLive() {
+    if (!liveBox) return;
+    const b = L.body;
+    if (b && b.status === "off") { liveBox.hidden = true; return; }
+    liveBox.hidden = false;
+    const notes = liveNotes(b);
+    const n = notes[0] || null;
+    const fresh = n && Date.now() - n.at <= LIVE_MS;
+    const state = !b ? "pending" : b.status === "unavailable" ? "held" : !n ? "pending" : fresh ? (n.llm ? "live" : "rule") : "closed";
+    liveBox.dataset.state = state;
+    const at = liveAt.lastChild;
+    const said = !b ? "Waiting for the first read" : b.status === "unavailable" ? "The reads could not be loaded" : !n ? "No read yet this session"
+      : (fresh ? "Live · " : "Last read · ") + hhmm(n.from) + " to " + hhmm(n.to) + " TRT";
+    if (at.textContent !== said) at.textContent = said;
+    const text = n ? n.text : b && b.status === "unavailable" ? "The Neuron's reads could not be loaded. The prints below are unaffected." : "The Neuron reads the windows the feed flags every five minutes in the session and writes what it sees here.";
+    if (liveX.textContent !== text) liveX.textContent = text;
+    liveX.title = n ? liveSource(n) + "." : "";
+    liveMore.disabled = notes.length < 1;
+    liveMore.textContent = notes.length > 1 ? "Earlier · " + F.int(notes.length - 1) : "Earlier";
+    const key = n ? n.to + "|" + n.at : null;
+    if (key && L.key && key !== L.key && fresh) {
+      liveBox.classList.remove("is-new");
+      void liveBox.offsetWidth;
+      liveBox.classList.add("is-new");
+      S.announce = { text: "Neuron live read: " + n.text, until: Date.now() + 4000 };
+    }
+    L.key = key;
+  }
+
+  function liveRead(force) {
+    if (!liveBox || (!force && (document.hidden || Date.now() - L.at < LIVE_POLL_MS))) return;
+    L.at = Date.now();
+    fetch("/api/flows/neuron-live", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : r.status === 404 ? { status: "off" } : null))
+      .catch(() => null)
+      .then((body) => { if (body) { L.body = body; paintLive(); } else if (!L.body) { L.body = { status: "unavailable" }; paintLive(); } });
+  }
+
+  function liveDialog() {
+    const notes = liveNotes(L.body);
+    const host = $("wfLiveList");
+    host.replaceChildren();
+    for (const n of notes) {
+      const li = el("li", "wf-lv1" + (n.llm ? " is-model" : ""));
+      const h = el("div", "wf-lvh");
+      h.append(el("b", "", hhmm(n.from) + " to " + hhmm(n.to) + " TRT"), el("span", "wf-lvn", F.int(n.n) + (n.n === 1 ? " window" : " windows")));
+      li.append(h, el("p", "wf-lvt", n.text), el("p", "wf-lvby", liveSource(n)));
+      host.append(li);
+    }
+    $("wfLiveDlg").showModal();
+  }
+
   function hold(on) {
     if (on && !S.held) { S.held = S.data; S.arrived = 0; }
     if (!on) { S.held = null; S.arrived = 0; }
@@ -662,6 +722,8 @@
     freeze.addEventListener("click", () => setFrozen(!S.frozen));
     resume.addEventListener("click", () => { S.hover = false; setFrozen(false); });
     $("wfInfoBtn").addEventListener("click", info);
+    if (liveMore) liveMore.addEventListener("click", liveDialog);
+    if ($("wfLiveDlgX")) $("wfLiveDlgX").addEventListener("click", () => $("wfLiveDlg").close());
     $("wfInfoX").addEventListener("click", () => $("wfInfoDlg").close());
     list.addEventListener("click", (e) => {
       const b = e.target.closest(".wf-rb");
@@ -694,6 +756,7 @@
     }
     setInterval(() => {
       if (document.hidden) return;
+      liveRead(false);
       const off = railOff();
       if (off !== S.off) { S.off = off; paint(); }
       const now = Date.now();
@@ -710,6 +773,7 @@
     if (S.data) take(null);
   });
   wire();
+  liveRead(true);
   if (!UI.rt || typeof UI.rt.connect !== "function") { paint(); return; }
   const rt = UI.rt.connect({ topics: ["wf"], primary: ["wf"] });
   if (rt && typeof rt.on === "function") rt.on("wf", take);
