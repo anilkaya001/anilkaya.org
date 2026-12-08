@@ -1,1 +1,1 @@
-{"name": "flows-fall-past-render", "class": "C", "group": "shard", "timing": false, "medianS": 40, "shard": 5, "command": "node flows-fall-past-render.mjs", "files": ["flows-fall-past-render.mjs"], "covers": ["assets/js/flows-waterfall-past.js"]}
+{"name": "flows-fall-past-render", "class": "C", "group": "shard", "timing": false, "medianS": 40, "shard": 5, "command": "node flows-fall-past-render.mjs", "files": ["flows-fall-past-render.mjs"], "covers": ["assets/js/flows-waterfall-past.js","assets/js/flows-waterfall.js"]}

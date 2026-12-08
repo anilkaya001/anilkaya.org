@@ -134,7 +134,9 @@
       flag ? int(flag.n) + " flagged, " + money(flag.pc) : null,
       "kept " + clock(Date.parse(doc.writtenAt)) + " TRT",
     ].filter(Boolean).join(" · ");
-    const box = h("div", { class: "wf-pview" }, h("p", { class: "wf-psum" }, sum));
+    const d = doc.debrief && typeof doc.debrief.text === "string" && doc.debrief.text ? doc.debrief : null;
+    const box = h("div", { class: "wf-pview" + (d ? " has-db" : "") }, h("p", { class: "wf-psum" }, sum));
+    if (d) box.append(h("p", { class: "wf-pdb" }, h("span", { class: "wf-pcb" }, d.by === "model" ? "Neuron" : "Rule"), d.text + (typeof d.record === "string" && d.record ? " " + d.record : "")));
     if (!clusters.length) box.append(msg("No cluster scored strong in this session."));
     else box.append(h("ol", { class: "wf-pcl", "aria-label": "Strong clusters of " + daySaid(doc.session) }, clusters.map((c) => clusterItem(c, doc))));
     if (finite(doc.cut) && doc.cut > 0) box.append(h("p", { class: "wf-pcut" }, plural(doc.cut, "weaker cluster was", "weaker clusters were") + " not kept."));

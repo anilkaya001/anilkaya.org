@@ -23,6 +23,7 @@ const DOC = {
   v: 1, session: "2026-12-04", rule: "fall-v1", status: "ok", whole: true, writtenAt: "2026-12-04T21:30:00.000Z",
   funnel: { pass: 410 }, levels: { watch: { n: 300, pc: 900000000 }, flag: { n: 40, pc: 400000000 }, strong: { n: 9, pc: 150000000 } },
   n: 3, cut: 2, outH: [0, 1],
+  debrief: { v: 1, by: "model", text: "3 clusters scored strong on Fri 4 Dec, led by SYX303 calls at $41.0M.", record: "So far 61% (51% to 70%) of 36 strong clusters over 11 sessions moved the flagged way beyond the market by the next close.", at: Date.parse("2026-12-04T21:30:00Z"), model: "m", guard: null },
   clusters: [
     C({ id: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, n: 5, ks: 3, ct: 900, pc: 410000000, sw: 2, z: 2.36, ivg: -3.21, ivp: 8, ssp: 123.45, out: { 0: 1.42, 1: -0.37 }, outB: { 0: 0.9, 1: -0.52 }, note: { by: "rule", text: "=Five call prints, on three strikes, scored strong.", at: CLOSE - 100 * MIN } }),
     C({ id: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91, n: 1, ks: 1, ct: 300, pc: 75000000, sw: 0, top: null, out: null }),
@@ -45,8 +46,11 @@ const REC = { v: 1, sessions: 12, through: "2026-12-04", minSessions: 10, cells:
   { h: 1, band: "90", n: 1, g: 1, status: "thin", mean: 0.9, meanCi: null, hit: 1, hitCi: null, beyond: NONE },
 ] };
 
+const LIVE = { v: 1, mode: "model", status: "pending", session: "2026-12-04", notes: [], sent: 0, asOf: 1,
+  debrief: { session: "2026-12-04", by: "model", text: DOC.debrief.text, record: DOC.debrief.record, at: DOC.debrief.at, modelName: "Model M" } };
+
 async function world(browser, { viewport, days = DAYS, served = {}, failDay = "2026-12-02", rec = REC } = {}) {
-  const w = await openWaterfall(browser, { viewport, served });
+  const w = await openWaterfall(browser, { viewport, served: { "/api/flows/neuron-live": JSON.stringify(LIVE), ...served } });
   const asked = [];
   const recAsked = [];
   const state = { failDay, days, rec };
@@ -85,6 +89,17 @@ async function battery(browser, served = {}) {
   const { page } = w;
   try {
     await page.waitForSelector("#wfPastBtn");
+    await page.waitForFunction(() => document.querySelector("#wfLive") && document.querySelector("#wfLive").dataset.state === "debrief", null, { timeout: 8000 }).catch(() => {});
+    const strip = await page.evaluate(() => ({ state: document.querySelector("#wfLive").dataset.state, t: document.querySelector("#wfLiveT").textContent,
+      at: document.querySelector("#wfLiveAt").textContent, x: document.querySelector("#wfLiveX").textContent, title: document.querySelector("#wfLiveX").title,
+      more: document.querySelector("#wfLiveMore").textContent, off: document.querySelector("#wfLiveMore").disabled }));
+    want(strip.state === "debrief" && strip.t === "Neuron debrief" && /^Session of /.test(strip.at) && strip.x === DOC.debrief.text, "STRIP: after the close the Neuron's strip gives the session's debrief (" + JSON.stringify(strip) + ")");
+    want(strip.title.startsWith("Model wording, Model M") && strip.title.endsWith(DOC.debrief.record) && strip.more === "Debrief" && strip.off === false, "with its source and the record in its title, and a Debrief button (" + strip.title + ")");
+    await page.click("#wfLiveMore");
+    await page.waitForSelector("#wfLiveDlg[open] .wf-lv1", { timeout: 8000 }).catch(() => {});
+    const dlg = await page.evaluate(() => ({ h: document.querySelector("#wfLiveDlgT").textContent, first: (document.querySelector("#wfLiveList .wf-lv1") || {}).textContent || "" }));
+    want(dlg.h === "The Neuron's debrief and reads" && dlg.first.includes(DOC.debrief.text) && dlg.first.includes(DOC.debrief.record), "and the full debrief in the reads dialog (" + JSON.stringify(dlg) + ")");
+    await page.evaluate(() => document.querySelector("#wfLiveDlg").close());
     await page.waitForTimeout(300);
     want(w.asked.length === 0, "OPEN: nothing of the past sessions is fetched before the button is pressed (" + w.asked.join(",") + ")");
     await page.click("#wfPastBtn");
@@ -93,6 +108,7 @@ async function battery(browser, served = {}) {
     const s = await page.evaluate(() => ({
       days: [...document.querySelectorAll(".wf-pday")].map((b) => [b.querySelector("b").textContent, b.querySelector("span").textContent, b.getAttribute("aria-current")]),
       sum: document.querySelector(".wf-psum").textContent,
+      db: document.querySelector(".wf-pdb") ? document.querySelector(".wf-pdb").textContent : null,
       rows: [...document.querySelectorAll(".wf-pc")].map((li) => ({ t: li.querySelector(".wf-pct").textContent, e: li.querySelector(".wf-pce").textContent, s: li.querySelector(".wf-pcs").textContent,
         f: li.querySelector(".wf-pcf").textContent, o: li.querySelector(".wf-pco") ? li.querySelector(".wf-pco").textContent : null, by: li.querySelector(".wf-pcb") ? li.querySelector(".wf-pcb").textContent : null, n: li.querySelector(".wf-pcn") ? li.querySelector(".wf-pcn").textContent : null, put: li.classList.contains("is-put") })),
       cut: document.querySelector(".wf-pcut") ? document.querySelector(".wf-pcut").textContent : null,
@@ -101,6 +117,7 @@ async function battery(browser, served = {}) {
     }));
     want(JSON.stringify(s.days) === JSON.stringify([["Fri 4 Dec", "3 strong clusters", "true"], ["Thu 3 Dec", "No strong cluster", null], ["Wed 2 Dec", "2 strong clusters", null]]), "SESSIONS: newest first, named by weekday and date, the newest chosen (" + JSON.stringify(s.days) + ")");
     want(s.sum === "Fri 4 Dec · 9 strong clusters, " + money(150000000) + " · 40 flagged, " + money(400000000) + " · kept " + hm(Date.parse(DOC.writtenAt)) + " TRT", "the session's line: strong, flagged and kept (" + s.sum + ")");
+    want(s.db === "Neuron" + DOC.debrief.text + " " + DOC.debrief.record, "DEBRIEF: the Neuron's debrief of the session and the site's line on the record (" + s.db + ")");
     want(s.rows.length === 3 && s.rows.map((r) => r.t).join("|") === "SYX303 calls|SYX202 puts|SYX101 calls", "CLUSTERS: in the archive's order (" + s.rows.map((r) => r.t).join("|") + ")");
     const a = s.rows[0] || {};
     want(a.e === "Jan 15 · $91" && a.s === "91", "the expiry, top strike and score (" + a.e + ", " + a.s + ")");
@@ -248,15 +265,25 @@ try {
     ["a failed record read as empty", ["}, () => { S.rec = null; })", "}, () => { S.rec = { v: 1, sessions: 0, through: null, minSessions: 10, cells: [] }; S.recAt = Date.now(); })"]],
     ["an outcome line unsigned", ['label.toLowerCase() + " " + moves(c.out[k])', 'label.toLowerCase() + " " + moves(Math.abs(c.out[k]))']],
     ["any range marked clear", ["const clear = (ci, at) => Array.isArray(ci) && (ci[0] > at || ci[1] < at);", "const clear = (ci, at) => Array.isArray(ci);"]],
+    ["the debrief dropped", ['const d = doc.debrief && typeof doc.debrief.text === "string" && doc.debrief.text ? doc.debrief : null;', "const d = null;"]],
     ["the measure switch ignored", ["const c = cell && S.measure === 0 ? cell.beyond || null : cell;", "const c = cell;"]],
     ["the beyond line from the raw moves", ['label.toLowerCase() + " " + moves(c.outB[k])', 'label.toLowerCase() + " " + moves(c.out[k])']],
     ["the beyond column from the raw move", ["get: (c) => (c.outB && finite(c.outB[0]) ? c.outB[0] : null)", "get: (c) => (c.out && finite(c.out[0]) ? c.out[0] : null)"]],
     ["the price when strong from the top strike", ["get: (c) => (finite(c.ssp) ? c.ssp : null)", "get: (c) => (finite(c.top) ? c.top : null)"]],
   ];
-  planted = PLANTS.length;
+  const page = fs.readFileSync(path.join(ROOT, "assets/js/flows-waterfall.js"), "utf8");
+  const PAGE_PLANTS = [
+    ["the debrief never shown on the strip", ['const brief = !fresh && b && b.debrief &&', "const brief = false && b && b.debrief &&"]],
+  ];
+  planted = PLANTS.length + PAGE_PLANTS.length;
   for (const [title, [from, to]] of PLANTS) {
     ok(src.split(from).length === 2, "the planted build '" + title + "' changes its file exactly once");
     const bad = await battery(browser, { "/assets/js/flows-waterfall-past.js": src.replace(from, to) });
+    ok(bad.length > 0, "PLANTED: " + title + " must fail the battery");
+  }
+  for (const [title, [from, to]] of PAGE_PLANTS) {
+    ok(page.split(from).length === 2, "the planted build '" + title + "' changes its file exactly once");
+    const bad = await battery(browser, { "/assets/js/flows-waterfall.js": page.replace(from, to) });
     ok(bad.length > 0, "PLANTED: " + title + " must fail the battery");
   }
 } finally {

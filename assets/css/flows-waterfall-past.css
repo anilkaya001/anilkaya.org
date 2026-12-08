@@ -14,6 +14,8 @@
 .wf-pday[aria-current="true"] span { color: var(--label-2); }
 .wf-pview { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
 .wf-psum { margin: 0; font: 600 13px / 1.4 var(--font-text); color: var(--label-2); font-variant-numeric: tabular-nums; }
+.wf-pview.has-db { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.wf-pdb { margin: 0; font-size: 13px; line-height: 1.5; color: var(--label-1); font-variant-numeric: tabular-nums; }
 .wf-pcl { margin: 0; padding: 0 4px 0 0; list-style: none; display: grid; align-content: start; gap: 8px; overflow-y: auto; min-height: 0; }
 .wf-pc { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r-md); background: var(--fill-4); box-shadow: inset 3px 0 0 var(--up-mark); }
 .wf-pc.is-put { box-shadow: inset 3px 0 0 var(--down-mark); }

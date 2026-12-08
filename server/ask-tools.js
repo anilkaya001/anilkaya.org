@@ -28,7 +28,7 @@ async function fallKept(env, day) {
     const raw = day ? await readFallDayDoc(env, day) : await readFallDayLast(env);
     if (!raw || raw.status === "absent" || raw.status === "unavailable") return null;
     const doc = await withOutcomes(env, { ...raw, status: "ok" });
-    return { status: "ok", session: doc.session, rows: fallDayRows(doc), kept: true };
+    return { status: "ok", session: doc.session, rows: fallDayRows(doc), kept: true, debrief: doc.debrief && typeof doc.debrief === "object" ? doc.debrief : null };
   } catch {
     return null;
   }

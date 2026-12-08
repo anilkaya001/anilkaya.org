@@ -94,6 +94,7 @@ import { gatherPages, chainCacheGet, chainCachePut, singleFlight, SC_PAGE_SIZE, 
 
 import { Pulse as RtPulse } from "./shared/flows-rt-hub.js";
 import * as FLOWS_FALL_NOTE from "./shared/flows-fall-note.js";
+import * as FLOWS_FALL_DEBRIEF from "./shared/flows-fall-debrief.js";
 import * as FLOWS_FALL from "./shared/flows-fall.js";
 import * as FLOWS_NOW from "./shared/flows-neuron-now.js";
 import * as FLOWS_TOOLS from "./shared/flows-ask-tools.js";
@@ -1888,6 +1889,39 @@ async function fallNoteFor(env, facts) {
   const trimmed = vet.dropped.length ? "fall:trimmed:" + vet.dropped.length : null;
   await said.call.settle({ llm: true, guard: trimmed });
   return { by: "model", raw: vet.raw, text: vet.text, model: said.model || null, modelName: said.model ? modelName(said.model) : null, guard: trimmed };
+}
+
+async function fallDebriefSay(env, facts) {
+  if (FLOWS_FALL_NOTE.noteMode(env) !== "model") return { by: "rule", guard: "rule-mode" };
+  const chain = chainFor(env, "fall");
+  if (!env.AI || !chain.length) return { by: "rule", guard: "no-model" };
+  const { system, user } = FLOWS_FALL_DEBRIEF.debriefPrompt(facts);
+  const deps = fallNoteDeps(env);
+  const said = await aiCall(env, aiDeps(env, deps.ai), { surface: "fall", chain,
+    messages: [{ role: "system", content: system }, { role: "user", content: user }],
+    opts: { maxTokens: FLOWS_FALL_DEBRIEF.FALL_DEBRIEF.maxTokens, temperature: FLOWS_FALL_DEBRIEF.FALL_DEBRIEF.temperature } });
+  if (!said.text) return { by: "rule", guard: typeof said.guard === "string" ? said.guard : "unreachable", model: said.model || null };
+  const vet = FLOWS_FALL_DEBRIEF.vetDebrief(said.text, facts);
+  if (!vet.ok) {
+    const guard = vet.why === "unparsable" ? "debrief:unparsable" : "debrief:refused";
+    await said.call.settle({ llm: false, guard }, vet.culprit);
+    return { by: "rule", guard, model: said.model || null };
+  }
+  const trimmed = vet.dropped.length ? "debrief:trimmed:" + vet.dropped.length : null;
+  await said.call.settle({ llm: true, guard: trimmed });
+  return { by: "model", text: vet.text, model: said.model || null, guard: trimmed };
+}
+
+async function fallDebriefOf(env, doc) {
+  const facts = FLOWS_FALL_DEBRIEF.debriefFacts(doc);
+  if (!facts) return null;
+  let record = null;
+  try { record = await readFallRecord(env); } catch { record = null; }
+  let said = null;
+  if (facts.n > 0) {
+    try { said = await fallDebriefSay(env, facts); } catch { said = { by: "rule", guard: "unreachable" }; }
+  }
+  return FLOWS_FALL_DEBRIEF.debriefOf(facts, said, record, Date.now());
 }
 
 function nowSayDeps(env) {
@@ -4199,7 +4233,7 @@ export default {
       const clock = FLOWS_LIVE.memoizedClock(at);
       if (!fallDayDue(at, clock)) return;
       await ensureFlowsTables(env);
-      await fallDayTick(env, at, { clock });
+      await fallDayTick(env, at, { clock, debrief: (doc) => fallDebriefOf(env, doc) });
       return fallOutTick(env, at, { clock });
     })());
 
