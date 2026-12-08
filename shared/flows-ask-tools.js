@@ -300,9 +300,10 @@ const clusterRow = (r) => Boolean(r) && typeof r === "object" && typeof r.id ===
 const MOVED = Object.freeze([[0, "by that session's close"], [1, "by the next close"], [5, "by the fifth close"]]);
 const signedMoves = (v) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + formatFixed(Math.abs(v), { dp: 2 });
 
-export function movedText(out) {
+export function movedText(out, outB = null) {
   if (!out || typeof out !== "object") return null;
-  const said = MOVED.filter(([k]) => finite(out[k])).map(([k, label], i) => signedMoves(out[k]) + (i === 0 ? " typical moves the flagged way " : " ") + label);
+  const beyond = (k) => (outB && typeof outB === "object" && finite(outB[k]) ? " (" + signedMoves(outB[k]) + " beyond the market)" : "");
+  const said = MOVED.filter(([k]) => finite(out[k])).map(([k, label], i) => signedMoves(out[k]) + (i === 0 ? " typical moves the flagged way " : " ") + label + beyond(k));
   return said.length ? "after it turned strong its stock moved " + said.join(", then ") : null;
 }
 
@@ -331,7 +332,7 @@ export function waterfallFacts(body, { ticker = "" } = {}) {
     const reach = stretchText(r.z), paid = ivGapText(r.ivg), rank = paid ? ivPctText(r.ivp) : null;
     if (reach) parts.push("the best print's strike " + reach + " from the price over the sessions left");
     if (paid) parts.push("the best print priced at " + paid + (rank ? ", which stood at " + rank : ""));
-    const moved = movedText(r.out);
+    const moved = movedText(r.out, r.outB);
     if (moved) parts.push(moved);
     const at = new Date(r.ts).toISOString();
     facts.push(fact("waterfall/" + r.id, parts.join(", ") + ".", "waterfall", at, [r.t]));

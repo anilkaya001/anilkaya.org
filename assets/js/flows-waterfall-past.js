@@ -40,9 +40,10 @@
   };
   const plural = (n, one, many) => int(n) + " " + (n === 1 ? one : many);
 
-  const S = { days: null, sel: null, docs: new Map(), why: null, busy: null, rec: undefined, recAt: 0, band: 0 };
+  const S = { days: null, sel: null, docs: new Map(), why: null, busy: null, rec: undefined, recAt: 0, band: 0, measure: 0 };
   const HORIZONS = Object.freeze([[0, "By the close"], [1, "Next close"], [5, "Fifth close"]]);
   const BANDS = Object.freeze([["all", "All"], ["70", "70s"], ["80", "80s"], ["90", "90+"]]);
+  const MEASURES = Object.freeze([["beyond", "Beyond the market"], ["raw", "Raw"]]);
   const REC_MS = 10 * 60 * 1000;
   const moves = (v) => (finite(v) ? F.signed(v, 2) : DASH);
   const pct = (v) => (finite(v) ? F.pct(v, 0) : DASH);
@@ -87,7 +88,10 @@
     if (!done.length) return "Its outcome is measured from the nightly closes after the session.";
     if (!c.out) return "No outcome: the cluster was kept without its price when strong, or its name has no close or typical move.";
     const parts = HORIZONS.filter(([k]) => done.includes(k)).map(([k, label]) => label.toLowerCase() + " " + moves(c.out[k]));
-    return parts.length ? "Since strong, in typical moves the flagged way: " + parts.join(" · ") + "." : null;
+    if (!parts.length) return null;
+    const beyond = c.outB ? HORIZONS.filter(([k]) => done.includes(k) && finite(c.outB[k])).map(([k, label]) => label.toLowerCase() + " " + moves(c.outB[k])) : [];
+    return "Since strong, in typical moves the flagged way: " + parts.join(" · ") + "."
+      + (beyond.length ? " Beyond the market: " + beyond.join(" · ") + "." : " Not measured beyond the market.");
   }
 
   function clusterItem(c, doc) {
@@ -205,6 +209,9 @@
         { label: "Flagged-way move by the close", unit: "typical moves", get: (c) => (c.out && finite(c.out[0]) ? c.out[0] : null) },
         { label: "Flagged-way move to the next close", unit: "typical moves", get: (c) => (c.out && finite(c.out[1]) ? c.out[1] : null) },
         { label: "Flagged-way move to the fifth close", unit: "typical moves", get: (c) => (c.out && finite(c.out[5]) ? c.out[5] : null) },
+        { label: "Beyond the market by the close", unit: "typical moves", get: (c) => (c.outB && finite(c.outB[0]) ? c.outB[0] : null) },
+        { label: "Beyond the market to the next close", unit: "typical moves", get: (c) => (c.outB && finite(c.outB[1]) ? c.outB[1] : null) },
+        { label: "Beyond the market to the fifth close", unit: "typical moves", get: (c) => (c.outB && finite(c.outB[5]) ? c.outB[5] : null) },
         { label: "Last print", unit: "TRT", get: (c) => (finite(c.last) ? clock(c.last, true) : null) },
         { label: "Note", get: (c) => (c.note && c.note.text ? c.note.text : null) },
         { label: "Note by", get: (c) => (c.note ? (c.note.by === "model" ? "Neuron" : "rule") : null) },
@@ -221,7 +228,8 @@
     t.append(h("thead", null, h("tr", null, h("th", { scope: "col" }, "Since strong"), h("th", { scope: "col" }, "Flagged way"), h("th", { scope: "col" }, "Mean move"), h("th", { scope: "col" }, "Flags"))));
     const tb = h("tbody");
     for (const [k, label] of HORIZONS) {
-      const c = body.cells.find((x) => x.h === k && x.band === band) || null;
+      const cell = body.cells.find((x) => x.h === k && x.band === band) || null;
+      const c = cell && S.measure === 0 ? cell.beyond || null : cell;
       const share = c && c.n ? pct(c.hit) : DASH;
       const shareR = c && c.n ? range(c.hitCi, pct) : null;
       const mean = c && c.n ? moves(c.mean) : DASH;
@@ -239,9 +247,8 @@
   function recordSaid(body) {
     if (!body.sessions) return "No outcome is measured yet. Each kept session is measured from the nightly closes after it.";
     const head = "From " + plural(body.sessions, "session", "sessions") + " to " + daySaid(body.through) + ".";
-    return body.sessions < body.minSessions
-      ? head + " Fewer than " + body.minSessions + " sessions: a sketch, not a rate."
-      : head + " Not adjusted for the market's own move.";
+    const thin = body.sessions < body.minSessions ? " Fewer than " + body.minSessions + " sessions: a sketch, not a rate." : "";
+    return head + thin + (S.measure === 0 ? " Each move less its beta times the market fund's move." : " Not adjusted for the market's own move.");
   }
 
   function paintRecord(host) {
@@ -256,8 +263,9 @@
       view.querySelector(".wf-rs").textContent = recordSaid(body);
       return;
     }
+    const ms = UI.segmented("Measure", MEASURES.map(([, label]) => ({ label })), (i) => { S.measure = i; paintRecord(host); }, S.measure);
     const sw = UI.segmented("Score band", BANDS.map(([, label]) => ({ label })), (i) => { S.band = i; paintRecord(host); }, S.band);
-    host.replaceChildren(h("div", { class: "wf-rv" }, h("div", { class: "wf-rb" }, sw), table, h("p", { class: "wf-rs" }, recordSaid(body))));
+    host.replaceChildren(h("div", { class: "wf-rv" }, h("div", { class: "wf-rb" }, ms, sw), table, h("p", { class: "wf-rs" }, recordSaid(body))));
   }
 
   function record(host) {
