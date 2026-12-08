@@ -34,8 +34,8 @@ function body(o = {}) {
     levels: { watch: { n: 300, pc: 900000000 }, flag: { n: 40, pc: 400000000 }, strong: { n: 9, pc: 150000000 } },
     alerts: [
       CL({ ck: "SYX101|c|2026-12-18", pc: 60000000 }),
-      CL({ ck: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91, pc: 7500000, n: 1, ks: 1, sw: 0, top: null, fd: 5, fdw: "2026-12-31/2026-10-01" }),
-      CL({ ck: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, pc: 41000000, n: 5, ks: 3, sw: 2, z: 2.36, ivg: 12.34, ivp: 92, ssp: 123.45, ssm: 601.2, nb: null, nau: 1, fd: 1, fdw: "2026-12-15" }),
+      CL({ ck: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91, pc: 7500000, n: 1, ks: 1, sw: 0, top: null, fd: 5, fdw: "2026-12-31/2026-10-01", ox: -3, oxp: 10 }),
+      CL({ ck: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, pc: 41000000, n: 5, ks: 3, sw: 2, z: 2.36, ivg: 12.34, ivp: 92, ssp: 123.45, ssm: 601.2, nb: null, nau: 1, fd: 1, fdw: "2026-12-15", ox: 2, oxp: 3400000, oxf: 1 }),
       CL({ ck: "SYX404|c|2026-12-18", t: "SYX404", s: 80, pc: 5000000, fd: 2, fdw: "2026-10-01/2026-12-31", na: { ts: CLOSE - 90 * MIN, min: 60, h: "A headline" } }),
       CL({ ck: "SYX101|c|2026-12-18", s: 99, pc: 1 }),
       CL({ ck: "bad-r", t: "SYX505", r: "x" }),
@@ -143,6 +143,8 @@ function leafBattery(M) {
     const r4 = rows.find((x) => x.id === "SYX404|c|2026-12-18"), r3 = rows.find((x) => x.id === "SYX303|c|2027-01-15"), r1 = rows.find((x) => x.id === "SYX101|c|2026-12-18");
     want(r4 && r4.na && r4.na.min === 60 && r4.na.ts === CLOSE - 90 * MIN && r4.nb === 0 && r4.nau === 0 && r3 && r3.na === null && r3.nb === null && r3.nau === 1 && r1 && r1.na === null && r1.nau === 0, "and the session's rows carry the headlines before and after for the Ask box's lookup (" + JSON.stringify(r4 && [r4.na, r4.nb, r4.nau]) + ")");
     want(r && r.fd === 1 && r.fdw === "2026-12-15" && r4 && r4.fd === 2 && r4.fdw === "2026-10-01/2026-12-31", "and its FDA state, for the Ask box's lookup (" + JSON.stringify(r && [r.fd, r.fdw]) + ")");
+    const r2 = rows.find((x) => x.id === "SYX202|p|2026-12-11");
+    want(r && r.ox === 2 && r.oxp === 3400000 && r.oxf === 1 && r2 && r2.ox === null && r2.oxp === null && r2.oxf === 0 && r4 && r4.ox === null, "and the other expiries of its name and side with their premium and floor mark, a forged or missing count kept as none (" + JSON.stringify(r && [r.ox, r.oxp, r.oxf]) + ")");
     want(M.fallDayRows(null).length === 0 && M.fallDayRows({ session: "x", clusters: [] }).length === 0, "nothing from nothing");
   });
   return bad;
@@ -336,7 +338,9 @@ const PLANTS = [
   ["the FDA state dropped from the session's rows", "shared/flows-fall-day.js", [["      fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n      nb:", "      fd: null, fdw: null,\n      nb:"]]],
   ["the headline's time dropped from the kept session", "shared/flows-fall-day.js", [[" nat: c.na && finite(c.na.min) && finite(c.na.ts) ? c.na.ts : null,", " nat: null,"]]],
   ["the headlines dropped from the session's rows", "shared/flows-fall-day.js", [["na: Number.isSafeInteger(c.na) && c.na >= 0 ? { min: c.na, ts: finite(c.nat) ? c.nat : null } : null, nau: c.nau === 1 ? 1 : 0,\n      ssp:", "na: null, nau: 0,\n      ssp:"]]],
-  ["the price when strong dropped from the kept session", "shared/flows-fall-day.js", [["    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n  };", "    ssp: null,\n  };"]]],
+  ["the price when strong dropped from the kept session", "shared/flows-fall-day.js", [["    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n    ...othersOk(c),\n  };", "    ssp: null,\n    ...othersOk(c),\n  };"]]],
+  ["the other expiries dropped from the kept session", "shared/flows-fall-day.js", [["    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n    ...othersOk(c),\n  };", "    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n  };"]]],
+  ["the other expiries dropped from the session's rows", "shared/flows-fall-day.js", [["      outB: c.outB && typeof c.outB === \"object\" ? c.outB : null,\n      ...othersOk(c),", "      outB: c.outB && typeof c.outB === \"object\" ? c.outB : null,"]]],
   ["a row rewritten", "server/fall-day.js", [["INSERT OR IGNORE INTO flows_fall_day", "INSERT OR REPLACE INTO flows_fall_day"], ["  if (held) return { skipped: \"held\", session };\n", ""]]],
   ["the held check skipped", "server/fall-day.js", [["  if (held) return { skipped: \"held\", session };\n", ""]]],
   ["the snapshot read instead of the whole book", "server/fall-day.js", [["https://pulse.internal/fallday", "https://pulse.internal/snap?k=wf,wn"]]],

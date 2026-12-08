@@ -416,6 +416,52 @@ function fdaBattery(M) {
   return bad;
 }
 
+function othersBattery(M) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const book = M.createFallBook();
+  book.open(DAY, T0);
+  book.setContext(ctxOf(40));
+  const later = (o, ms) => ({ executed_at: T0 + ms, created_at: T0 + ms + 40, ...o });
+  const a = book.add(ot({ id: "ox-a" })).row;
+  const b = book.add(ot(later({ id: "ox-b", option_symbol: NAME + "261016C00060000", expiry: "2026-10-16" }, 60000))).row;
+  const q = book.add(quiet(later({ id: "ox-q", option_symbol: NAME + "261023C00060000", expiry: "2026-10-23" }, 90000))).row;
+  const p = book.add(ot(later({ id: "ox-p", option_symbol: NAME + "261009P00040000", option_type: "put", strike: "40.0000000000", tags: ["ask_side", "bearish"], delta: "-0.20" }, 120000))).row;
+  const o = book.add(ot(later({ id: "ox-o", underlying_symbol: "SYA202", option_symbol: "SYA202261016C00060000", expiry: "2026-10-16" }, 150000))).row;
+  want([a, b, q, p, o].every(Boolean) && a.s >= 55 && b.s >= 55 && q.s < 55 && p.s >= 55 && o.s >= 55, `three call expiries of one name, two at the flag line and one under it, its puts and another name's calls all score (${[a, b, q, p, o].map((r) => r && r.s).join(" ")})`);
+  if (bad.length) return bad;
+  const rows = new Map(book.clusterRows().map((r) => [r.ck, r]));
+  const ca = rows.get(a.ck), cb = rows.get(b.ck), cq = rows.get(q.ck), cp = rows.get(p.ck), co = rows.get(o.ck);
+  want(ca && cb && ca.ox === 1 && ca.oxp === cb.pc && ca.oxf === 0, `a cluster counts the one other expiry of its name and side at the flag line, with its premium (${ca && ca.ox} ${ca && ca.oxp})`);
+  want(cb && cb.ox === 1 && cb.oxp === ca.pc, "and that other expiry counts the first");
+  want(cq && cq.ox === 2 && cq.oxp === ca.pc + cb.pc, `a cluster under the flag line counts every flagged expiry of its name and side and not itself (${cq && cq.ox})`);
+  want(cp && cp.ox === 0 && cp.oxp === 0 && cp.oxf === 0, "the other side of the same name is not counted");
+  want(co && co.ox === 0 && co.oxp === 0, "nor is another name");
+  const al = new Map(book.alertRows().map((r) => [r.ck, r]));
+  want(al.get(a.ck) && al.get(a.ck).ox === 1 && al.get(a.ck).oxp === cb.pc && al.get(p.ck) && al.get(p.ck).ox === 0, "the strong rows carry the same counts");
+  const fresh = M.createFallBook();
+  fresh.restore(book.dump());
+  const fr = fresh.clusterRows().find((r) => r.ck === a.ck);
+  want(fr && fr.ox === 1 && fr.oxf === 0, "a restored book counts the same");
+  const small = M.createFallBook({ limits: { ...M.FALL_LIMITS, clustersMax: 2 } });
+  small.open(DAY, T0);
+  small.setContext(ctxOf(40));
+  small.add(ot({ id: "sm-a" }));
+  small.add(ot(later({ id: "sm-b", option_symbol: NAME + "261016C00060000", expiry: "2026-10-16" }, 60000)));
+  small.add(ot(later({ id: "sm-c", option_symbol: NAME + "261030C00060000", expiry: "2026-10-30" }, 90000)));
+  const sr = small.clusterRows();
+  want(sr.length === 2 && sr.every((r) => r.oxf === 1 && r.ox === 1), `a book that refused a cluster at its cap marks every count as a floor (${sr.map((r) => r.ox + "/" + r.oxf).join(" ")})`);
+  const back = M.createFallBook();
+  back.restore(small.dump());
+  want(back.clusterRows().length === 2 && back.clusterRows().every((r) => r.oxf === 1), "and the mark survives a restore");
+  const next = "2026-10-01";
+  small.open(next, easternInstant(next, 10 * 60));
+  small.add(ot({ id: "sm-d", executed_at: easternInstant(next, 10 * 60), created_at: easternInstant(next, 10 * 60) + 40 }));
+  const nr = small.clusterRows();
+  want(nr.length === 1 && nr[0].oxf === 0 && nr[0].ox === 0, "a new session starts with no mark");
+  return bad;
+}
+
 async function fdaLoadBattery(H, M = REAL) {
   const bad = [];
   const want = (cond, msg) => { if (!cond) bad.push(msg); };
@@ -698,6 +744,7 @@ async function earlyHubBattery(H, M = REAL, jobs = ROUTES.keepOfJob) {
   deep(switchBattery(REAL), [], "and its switches");
   deep(normBattery(REAL), [], "and each scored print and cluster is set against the name's own past: its typical daily move over the sessions left, and its 30-day implied volatility and percentile at the last close");
   deep(fdaBattery(REAL), [], "and each scored print and cluster says whether the FDA calendar dates a drug catalyst for its name inside the option's life, only overlaps it, rules one out, or cannot say");
+  deep(othersBattery(REAL), [], "and each cluster counts the other expiries of its name and side at the flag line, with their premium, as a floor once the book has refused a cluster");
   deep(REAL.FALL_FUNNEL, ["unshaped", "other-day", "leg", "adjusted", "extended", "fund", "small", "not-bought", "not-otm", "tenor", "seasoned", "report", "duplicate", "pass"], "the funnel's buckets, in the order the gates are tried");
   deep(Object.values(REAL.FALL_RULE.weights).reduce((a, b) => a + b, 0).toFixed(12), "1.000000000000", "the weights sum to one");
   ok(RT.RT_TOPIC_KEYS.includes("wf") && RT.RT_SOCKET_ONLY.includes("wf") && !RT.RT_DEFAULT_TOPICS.includes("wf"), "the waterfall is a socket-only topic asked for by name");
@@ -1150,6 +1197,16 @@ const FDA_PLANTS = [
   { id: "forged-state-kept-on-restore", transforms: [["ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null };", "ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: c.fd, fdw: c.fdw };"], ["    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n    ss: Number.isFinite(c.ss)", "    fd: c.fd, fdw: c.fdw,\n    ss: Number.isFinite(c.ss)"]] },
 ];
 
+const OTHERS_PLANTS = [
+  { id: "watch-level-expiries-counted", transforms: [["      if (clusterScore(c, rule) < rule.flagAt) continue;\n", ""]] },
+  { id: "the-cluster-counts-itself", transforms: [["ox: all ? all.n - (self ? 1 : 0) : 0, oxp: all ? all.pc - (self ? c.pc : 0) : 0", "ox: all ? all.n : 0, oxp: all ? all.pc : 0"]] },
+  { id: "both-sides-counted-together", transforms: [["  const sideKey = (c) => c.t + \"|\" + c.r;", "  const sideKey = (c) => c.t;"]] },
+  { id: "a-refused-cluster-not-marked", transforms: [["      if (clusters.size >= limits.clustersMax) { dropped++; return null; }", "      if (clusters.size >= limits.clustersMax) return null;"]] },
+  { id: "the-mark-lost-on-restore", transforms: [["    if (Number.isSafeInteger(saved.dropped) && saved.dropped > 0) dropped += saved.dropped;\n", ""]] },
+  { id: "the-mark-kept-into-the-next-session", transforms: [["    mkt = null;\n    dropped = 0;\n  }", "    mkt = null;\n  }"]] },
+  { id: "counts-left-off-the-strong-rows", transforms: [["if (c.ss !== null) all.push({ ...shownRow(c, sides), ss: c.ss });", "if (c.ss !== null) all.push({ ...shownRow(c, new Map()), ss: c.ss });"]] },
+];
+
 const FDA_HUB_PLANTS = [
   { id: "hub-reads-no-calendar", transforms: [["ivp: parseJson(row.ivp, null), ...eventsOf(parseJson(row.ev, null)) });", "ivp: parseJson(row.ivp, null) });"]] },
   { id: "calendar-read-without-its-session", transforms: [["json_extract(e.payload, '$.sessionDate', '$.fda')", "json_extract(e.payload, '$.fda')"]] },
@@ -1181,7 +1238,7 @@ const NORM_PLANTS = [
   { id: "market-level-from-extended-hours", transforms: [["(p.flags & (FLAGS.extended | FLAGS.canceled)) !== 0) return;", "(p.flags & FLAGS.canceled) !== 0) return;"]] },
   { id: "market-level-moves-after-the-crossing", transforms: [["    c.n++;\n    c.ct += p.size;", "    c.n++;\n    if (c.ss !== null) c.ssm = marketAt(p.at);\n    c.ct += p.size;"]] },
   { id: "market-level-lost-on-restore", transforms: [["ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd:", "ssm: null, fd:"]] },
-  { id: "market-level-left-off-the-row", transforms: [["    ssm: Number.isFinite(c.ssm) ? c.ssm : null,\n  });", "    ssm: null,\n  });"]] },
+  { id: "market-level-left-off-the-row", transforms: [["    ssm: Number.isFinite(c.ssm) ? c.ssm : null,\n    ...othersOf(c, sides),\n  });", "    ssm: null,\n    ...othersOf(c, sides),\n  });"]] },
   { id: "percentile-left-off-the-prints", transforms: [["return { z, ivg, ivp: Number.isFinite(u.ivp) ? Math.round(u.ivp) : null };", "return { z, ivg, ivp: null };"]] },
 ];
 
@@ -1276,6 +1333,12 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the FDA battery`);
     if (caught) killed++;
   }
+  for (const m of OTHERS_PLANTS) {
+    const mod = await loadMutated("shared/flows-fall.js", m.transforms);
+    const caught = othersBattery(mod).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the other-expiries battery`);
+    if (caught) killed++;
+  }
   for (const m of FDA_HUB_PLANTS) {
     const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
     const caught = (await fdaLoadBattery(mod)).length > 0;
@@ -1318,7 +1381,7 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the route battery`);
     if (caught) killed++;
   }
-  eq(killed, FDA_PLANTS.length + FDA_HUB_PLANTS.length + LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + EARLY_LEAF_PLANTS.length + EARLY_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
+  eq(killed, FDA_PLANTS.length + OTHERS_PLANTS.length + FDA_HUB_PLANTS.length + LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + EARLY_LEAF_PLANTS.length + EARLY_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
 }
 
 console.log(`flows-rt-fall: ${checks} checks passed`);

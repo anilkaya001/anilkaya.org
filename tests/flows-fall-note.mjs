@@ -197,6 +197,11 @@ function leafBattery(M) {
   want(nws && nws.nb === 2 && nws.na && nws.na.ts === at("14:40") && nws.na.min === 35 && nws.na.h === "Acme wins" && nws.nau === 0, "the strong row carries the headlines before, the first after with its time, its minutes and its cleaned text, and whether the stretch after was heard");
   const nq = M.alertOf({ ...cluster({ nb: -1, na: { ts: "x", min: 3 }, nau: 1 }), ss: at("14:20") }, null, DAY);
   want(nq && nq.nb === null && nq.na === null && nq.nau === 1, "and drops a count or a headline it cannot read, never as a zero");
+  const ox = M.alertOf({ ...cluster({ ox: 2, oxp: 340000000, oxf: 1 }), ss: at("14:20") }, null, DAY);
+  want(ox && ox.ox === 2 && ox.oxp === 340000000 && ox.oxf === 1, "the strong row carries the other expiries of its name and side, their premium and whether the count is a floor");
+  const bads = [{ ox: -1, oxp: 0 }, { ox: 1.5, oxp: 10 }, { ox: "2", oxp: 10 }, { ox: 0, oxp: 500 }, { ox: 2, oxp: -1 }, { ox: 2 }, {}];
+  want(bads.every((b) => { const r = M.alertOf({ ...cluster(b), ss: at("14:20") }, null, DAY); return r && r.ox === null && r.oxp === null && r.oxf === 0; }), "and drops a count it cannot read, or premium beside no expiry, never as a zero");
+  want(M.alertOf({ ...cluster({ ox: 0, oxp: 0, oxf: 7 }), ss: at("14:20") }, null, DAY).oxf === 0, "a floor mark is one or nothing");
   const due = (c, prev, o) => M.noteDue(c, prev, o);
   want(!due({ ck: "x", s: FALL_RULE.strongAt - 1, pc: 1 }, null) && due({ ck: "x", s: FALL_RULE.strongAt, pc: 1 }, null), "a cluster earns a note from the strong line");
   want(!due({ ck: "x", s: 90, pc: 199 }, { k: 1, pc: 100 }) && due({ ck: "x", s: 90, pc: 200 }, { k: 1, pc: 100 }), "a second when its premium has doubled");
@@ -232,6 +237,9 @@ const PLANTS = [
   { name: "a forged window kept on the strong row", transforms: [["    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n    nb:", "    fd: c.fd, fdw: c.fdw,\n    nb:"]] },
   { name: "control characters kept in a headline", transforms: [["  const t = h.replace(HIDDEN_RE, \" \").replace(/\\s+/g, \" \").trim();", "  const t = h.trim();"]] },
   { name: "the headline after left off the strong row", transforms: [["na: newsAfterOf(c.na), nau:", "na: null, nau:"]] },
+  { name: "the other expiries left off the strong row", transforms: [["    ...othersOk(c),\n  };\n}", "  };\n}"]] },
+  { name: "premium kept beside no other expiry", transforms: [["&& (c.ox > 0 || c.oxp === 0);", ";"]] },
+  { name: "a negative count kept", transforms: [["Number.isSafeInteger(c.ox) && c.ox >= 0 &&", "Number.isSafeInteger(c.ox) &&"]] },
   { name: "a long headline kept whole on the strong row", transforms: [["  if (t.length <= max) return t;", "  return t;"]] },
   { name: "digits allowed", transforms: [["const DIGIT = /[0-9]/;", "const DIGIT = /(?!)/;"]] },
   { name: "the forecast words dropped", transforms: [["[\"forecast\", new RegExp(", "[\"forecast\", /(?!)/, new RegExp("]] },

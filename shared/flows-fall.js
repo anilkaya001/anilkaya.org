@@ -422,6 +422,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
   let lastAt = null;
   let ctx = null;
   let mkt = null;
+  let dropped = 0;
 
   function reset(next, at) {
     session = next;
@@ -433,6 +434,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     clusters = new Map();
     lastAt = null;
     mkt = null;
+    dropped = 0;
   }
 
   function open(next, at) {
@@ -453,7 +455,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     const key = row.ck;
     let c = clusters.get(key);
     if (!c) {
-      if (clusters.size >= limits.clustersMax) return null;
+      if (clusters.size >= limits.clustersMax) { dropped++; return null; }
       c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0, ss: null, ssp: null, ssm: null, z: null, ivg: null, fd: null, fdw: null };
       clusters.set(key, c);
     }
@@ -630,7 +632,26 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     return u && Number.isFinite(u.ivp) ? Math.round(u.ivp) : null;
   };
 
-  const shownRow = (c) => ({
+  const sideKey = (c) => c.t + "|" + c.r;
+
+  function sidesOf() {
+    const out = new Map();
+    for (const c of clusters.values()) {
+      if (clusterScore(c, rule) < rule.flagAt) continue;
+      const k = sideKey(c);
+      const x = out.get(k);
+      if (x) { x.n++; x.pc += c.pc; } else out.set(k, { n: 1, pc: c.pc });
+    }
+    return out;
+  }
+
+  function othersOf(c, sides) {
+    const all = sides.get(sideKey(c));
+    const self = clusterScore(c, rule) >= rule.flagAt;
+    return { ox: all ? all.n - (self ? 1 : 0) : 0, oxp: all ? all.pc - (self ? c.pc : 0) : 0, oxf: dropped > 0 ? 1 : 0 };
+  }
+
+  const shownRow = (c, sides) => ({
     ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc,
     ks: c.ks.size, top: c.top, s: clusterScore(c, rule), sw: c.sw, strong: c.strong, flag: c.flag, ...newsFor(c),
     z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null, ivp: ivpOf(c.t),
@@ -638,17 +659,20 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     ss: Number.isFinite(c.ss) ? c.ss : null,
     ssp: Number.isFinite(c.ssp) ? c.ssp : null,
     ssm: Number.isFinite(c.ssm) ? c.ssm : null,
+    ...othersOf(c, sides),
   });
 
   function clusterRows(max = limits.clustersSent) {
-    const all = [...clusters.values()].map(shownRow);
+    const sides = sidesOf();
+    const all = [...clusters.values()].map((c) => shownRow(c, sides));
     all.sort((a, b) => b.s - a.s || b.pc - a.pc || (a.ck < b.ck ? -1 : a.ck > b.ck ? 1 : 0));
     return all.slice(0, max);
   }
 
   function alertRows(max = limits.alertsSent) {
     const all = [];
-    for (const c of clusters.values()) if (c.ss !== null) all.push({ ...shownRow(c), ss: c.ss });
+    const sides = sidesOf();
+    for (const c of clusters.values()) if (c.ss !== null) all.push({ ...shownRow(c, sides), ss: c.ss });
     all.sort((a, b) => b.ss - a.ss || b.s - a.s || (a.ck < b.ck ? -1 : a.ck > b.ck ? 1 : 0));
     return all.slice(0, max);
   }
@@ -666,6 +690,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
         .slice(0, limits.clustersMax)
         .map((c) => ({ ...c, ks: [...c.ks].slice(0, FALL_STORE.strikesKept) })),
       seen: order.slice(-limits.seenMax),
+      dropped,
     };
   }
 
@@ -682,8 +707,10 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       const v = saved.levels && saved.levels[lv];
       if (v && Number.isSafeInteger(v.n) && Number.isSafeInteger(v.pc)) { levels[lv].n += v.n; levels[lv].pc += v.pc; }
     }
+    if (Number.isSafeInteger(saved.dropped) && saved.dropped > 0) dropped += saved.dropped;
     for (const c of Array.isArray(saved.clusters) ? saved.clusters : []) {
-      if (!c || typeof c.ck !== "string" || clusters.size >= limits.clustersMax) continue;
+      if (!c || typeof c.ck !== "string") continue;
+      if (clusters.size >= limits.clustersMax) { dropped++; continue; }
       const held = clusters.get(c.ck);
       const ks = new Set(Array.isArray(c.ks) ? c.ks.filter((k) => Number.isFinite(k)) : []);
       const ss = Number.isFinite(c.ss) ? c.ss : null;
