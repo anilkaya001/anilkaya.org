@@ -90,7 +90,7 @@ Not now: the Agents SDK, because it adds a runtime npm dependency the Worker doe
 
 1. N1, N2 and N3 for the reading, proved offline first, behind `FLOWS_READ_MODE`. Done: release 2.38.0, above.
 2. N6. Done: release 2.38.1, below.
-3. N4, first part: the live read of the session's flagged windows. Done: release 2.39.0, section 7. Next in N4: the nightly "what changed" notes and the notes on a watched name.
+3. N4, first part: the live read of the session's flagged windows. Done: release 2.39.0, section 7. Second part: the overnight read of the boards. Done: release 2.54.0, section 11. Notes on a watched name are not built: a member's watched names never reach a model or a log (Decision 6, `docs/member-state.md`).
 4. N5, first part: the Ask box looks things up before it answers. Done: release 2.40.0, section 8. Second part: the dock tells the planner which page and view it was opened from, and the events calendar and the Premium ledger are lookups. Done: release 2.48.0, section 9. A name's card is not a lookup, because a question that names a ticker already reads the name's dossier and card facts. Third part: the Waterfall's selected cluster reaches the Ask box when the question points at it. Done: release 2.51.0, section 10. A selection on another page (a sector, a strike) is not sent yet.
 5. N7 when the owner wants it.
 
@@ -154,3 +154,16 @@ The third part of N5 as built: on the Waterfall, the Neuron knows which cluster 
 - **Cost.** No new lookup, no new read and no model call: the plan was already one call, and the facts come from the same snapshot of the hub's note topic.
 
 Not proven yet: how often a docked question on the Waterfall points at the selection, and whether the wording rule misses questions the owner asks. The rule is a fixed list of phrases; a question it does not recognise is answered as before.
+
+## 11. The overnight read (release 2.54.0)
+
+The second part of N4 as built: after the nightly lands, the Neuron reads the boards and writes a note on what changed, so Home leads with it until the next session opens.
+
+- **Which names.** Each board's top four and the name that climbed most into its top fifteen, by ten places or more: at most ten names a night. On Monday's stored boards 31 of the 59 Bullish names were new since the previous build, so being new to a board is not a reason to be read; standing at the top of it, or climbing far into it, is.
+- **When.** Every half-hourly housekeeping firing reads the run record's and both boards' session and build stamps and the overnight row in one batch (four rows). It acts once per build of a landed nightly whose boards are of its session, and only before the next session opens; a board rebuilt for the same session is read again. It then reads both boards and the universe and asks the model once a name, in parallel.
+- **What the model sees.** Slots and their meanings (`shared/flows-neuron-night.js`): the name, its board and rank, how the rank changed (new, up or down so many places from a rank, unchanged), the score with its scale, the session's move and its size in the name's own typical daily moves (the log return over the universe's `sig`), the net premium, the implied volatility rank, the sector, and when the next earnings reaction session falls by the universe's own rule, with the report time said when it is not stated.
+- **What the site checks.** The live read's checks, sentence by sentence, and one more: no typed direction (up, down, rose, fell, climbed, gained, dropped and their kin), because every sign and every change of rank is a slot, so a note cannot say that a falling name rose. A note must name the name, its board and its rank. A note that fails keeps the rule's own note from the same slots, which passes the same checks.
+- **Model and cost.** The reading's chain, DeepSeek V4.1 Flash first, through `cappedAi` at half the day's cap; at about 30 to 50 neurons a note, a night costs a few hundred. The outcome table counts it on its own surface, `night`.
+- **Where it shows.** Home's Neuron tile, drawn on the server so the first paint has no swap: the lead note (the first name that is new or climbed) as the headline with an Overnight chip whose title says what wrote it, and both boards' names in the More sheet with their rank, how it changed, their note and a link to their page. The board summary waits in an inert template and comes back at the next open; a fresh live note wins. `GET /api/flows/neuron-live` carries it as `night`, and the Ask box's Neuron lookup quotes the notes.
+
+Not proven yet: how often the model's wording passes the new direction check on real boards, and whether ten names are the right count. The first read runs after tonight's nightly; `FLOWS_NIGHT_READ = "rule"` keeps the notes and asks no model, and `"off"` stops them.
