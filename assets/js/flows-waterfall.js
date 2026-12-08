@@ -120,7 +120,7 @@
     noteSeen: new Set(), primed: false, announce: null, want: null,
   };
   const status = $("wfStatus"), list = $("wfList"), empty = $("wfEmpty"), foot = $("wfFoot");
-  const stage = $("wfStage"), detail = $("wfDetail"), clu = $("wfClusters"), fun = $("wfFunnel"), nns = $("wfNotes");
+  const stage = $("wfStage"), detail = $("wfDetail"), clu = $("wfClusters"), fun = $("wfFunnel"), nns = $("wfNotes"), rec = $("wfRecord");
   const heldBox = $("wfHeld"), resume = $("wfResume"), freeze = $("wfFreeze"), find = $("wfFind");
   const nodes = new Map();
 
@@ -509,6 +509,11 @@
     fun.append(sum);
   }
 
+  function record() {
+    if (!rec.firstChild) rec.append(el("p", "wf-hint", "Reading the record."));
+    UI.defer("fall-past", { when: "now" }).then(() => { if (window.FlowsUI.fallPast && typeof window.FlowsUI.fallPast.record === "function") window.FlowsUI.fallPast.record(rec); });
+  }
+
   function paintHeld() {
     const holding = S.frozen || S.hover;
     heldBox.hidden = !holding || !S.arrived;
@@ -522,7 +527,7 @@
     strip(S.data);
     paintList();
     paintHeld();
-    if (S.aside === "notes") paintNotes(); else if (S.aside === "clusters") paintClusters(); else paintFunnel();
+    if (S.aside === "notes") paintNotes(); else if (S.aside === "clusters") paintClusters(); else if (S.aside === "funnel") paintFunnel();
     paintDetail();
     const d = S.data;
     const a = S.announce && Date.now() < S.announce.until ? S.announce.text : null;
@@ -723,11 +728,13 @@
   function wire() {
     S.segs.level = seg($("wfLevel"), "Level", ["Flag and strong", "Strong"], 0, (i) => { S.filter.level = i ? "strong" : "flag"; paint(); });
     S.segs.right = seg($("wfRight"), "Side", ["Both", "Calls", "Puts"], 0, (i) => { S.filter.right = ["", "c", "p"][i]; paint(); });
-    seg($("wfTabs"), "The session", ["Neuron", "Clusters", "Where prints went"], 0, (i) => {
-      S.aside = ["notes", "clusters", "funnel"][i];
+    seg($("wfTabs"), "The session", ["Neuron", "Clusters", "Gates", "Record"], 0, (i) => {
+      S.aside = ["notes", "clusters", "funnel", "record"][i];
       nns.hidden = S.aside !== "notes";
       clu.hidden = S.aside !== "clusters";
       fun.hidden = S.aside !== "funnel";
+      if (rec) rec.hidden = S.aside !== "record";
+      if (S.aside === "record" && rec) record();
       paint();
     });
     S.segs.panels = seg($("wfSeg3"), "Panels", ["Prints", "Session", "Detail"], 0, (i) => { S.view = ["prints", "session", "detail"][i]; stage.dataset.view = S.view; paint(); });

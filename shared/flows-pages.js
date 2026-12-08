@@ -1449,6 +1449,7 @@ export function waterfallPage({ username = "" } = {}) {
         <div class="wf-nns" id="wfNotes"></div>
         <div class="wf-clu" id="wfClusters" hidden></div>
         <div class="wf-fun" id="wfFunnel" hidden></div>
+        <div class="wf-rec" id="wfRecord" hidden></div>
       </section>
       <section class="ui-card ui-mod wf-card" id="wfCard" aria-labelledby="wfCardT">
         <header class="ui-mod-h wf-ph"><h2 class="ui-mod-t" id="wfCardT">The print</h2></header>

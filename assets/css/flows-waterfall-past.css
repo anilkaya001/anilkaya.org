@@ -36,3 +36,20 @@
   .wf-pday[aria-current="true"] { box-shadow: none; outline: 2px solid Highlight; }
 }
 .wf-past .x { gap: 8px; }
+.wf-rv { flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; align-content: start; }
+.wf-rb { display: flex; }
+.wf-rb .ui-seg { font-size: 12px; }
+.wf-rt { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.wf-rt th, .wf-rt td { padding: 4px 6px; text-align: right; vertical-align: top; font-size: 12.5px; line-height: 1.3; color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wf-rt thead th { padding-top: 0; font: 600 11.5px / 1.3 var(--font-text); color: var(--label-3); }
+.wf-rt thead th:nth-child(1) { width: 27%; }
+.wf-rt thead th:nth-child(2) { width: 24%; }
+.wf-rt thead th:nth-child(3) { width: 28%; }
+.wf-rt thead th:nth-child(1), .wf-rt tbody th { text-align: left; }
+.wf-rt tbody th { font-weight: 600; color: var(--label-1); }
+.wf-rt tbody tr + tr > * { box-shadow: inset 0 1px 0 var(--sep); }
+.wf-rt td b { display: block; font: 600 13.5px / 1.3 var(--font-text); color: var(--label-1); }
+.wf-rt td small { display: block; font: 11.5px / 1.3 var(--font-text); color: var(--label-3); }
+.wf-rt td.is-clear b { color: var(--accent-ink); }
+.wf-rs { margin: 0; align-self: end; font: var(--t-caption); line-height: 1.4; color: var(--label-3); }
+.wf-pco { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--label-1); font-variant-numeric: tabular-nums; }

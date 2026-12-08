@@ -36,6 +36,11 @@ const FALL_DAY_SQL =
   "CREATE TABLE IF NOT EXISTS flows_fall_day (session TEXT PRIMARY KEY, written_at INTEGER NOT NULL CHECK (written_at > 0), " +
   "n INTEGER NOT NULL DEFAULT 0 CHECK (n >= 0), payload TEXT NOT NULL CHECK (length(payload) <= 262144)) WITHOUT ROWID";
 
+const FALL_OUT_SQL =
+  "CREATE TABLE IF NOT EXISTS flows_fall_out (session TEXT NOT NULL, h INTEGER NOT NULL CHECK (h >= 0 AND h <= 5), at TEXT NOT NULL, " +
+  "written_at INTEGER NOT NULL CHECK (written_at > 0), n INTEGER NOT NULL DEFAULT 0 CHECK (n >= 0), stats TEXT NOT NULL CHECK (length(stats) <= 4096), " +
+  "payload TEXT NOT NULL CHECK (length(payload) <= 65536), PRIMARY KEY (session, h)) WITHOUT ROWID";
+
 const QUARANTINE_SQL =
   "CREATE TABLE IF NOT EXISTS flows_quarantine (id INTEGER PRIMARY KEY, payload_key TEXT NOT NULL, chash TEXT, reason TEXT NOT NULL, " +
   "path TEXT NOT NULL DEFAULT '', bytes INTEGER NOT NULL DEFAULT 0 CHECK (bytes >= 0), producer TEXT NOT NULL DEFAULT '', " +
@@ -97,6 +102,7 @@ const META = Object.freeze({
   flows_ai_meter: { table: "flows_ai_meter", migration: "0027_flows_ai_meter.sql", owner: "ai" },
   flows_ai_hold: { table: "flows_ai_hold", migration: "0027_flows_ai_meter.sql", owner: "ai" },
   flows_fall_day: { table: "flows_fall_day", migration: "0028_flows_fall_day.sql", owner: "fall" },
+  flows_fall_out: { table: "flows_fall_out", migration: "0029_flows_fall_out.sql", owner: "fall" },
 });
 
 export function checkAdded(table, added) {
@@ -141,7 +147,7 @@ export const FLOWS_REGISTRY = registryOf([
   AI_OUTCOME_SQL, AI_REJECT_SQL,
   QUARANTINE_SQL, MANIFEST_INSERT_SQL, MANIFEST_UPDATE_SQL, MANIFEST_DELETE_SQL,
   AI_METER_SQL, AI_HOLD_SQL,
-  FALL_DAY_SQL,
+  FALL_DAY_SQL, FALL_OUT_SQL,
 ]);
 
 export function withAddedColumns(registry, name, added, ddl = null) {
