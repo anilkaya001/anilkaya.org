@@ -820,10 +820,11 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const getFunds = await client(f.D1, { FLOWS_FLOOR_FUNDS: "on", UW_API_KEY: "stub-uw-key", UW_BASE: "http://vendor.test" });
   const getPos = await client(f.D1, { FLOWS_POSITIONING: "on" });
   const getBars = await client(f.D1, { FLOWS_BARS: "on", UW_API_KEY: "stub-uw-key", UW_BASE: "http://vendor.test" });
+  const getTools = await client(f.D1, { FLOWS_ASK_TOOLS: "rule" });
   const getOwnerVendor = await client(f.D1, { UW_API_KEY: "stub-uw-key", UW_BASE: "http://vendor.test", FLOWS_RT_USERS: FIXTURE_ROSTER[0] });
-  const cost = async (path, { init, vendor = false, owner = false, coverage = false, book = false, lab = false, labOpen = false, labShut = false, labCorr = false, funds = false, pos = false, ownerVendor = false, bars = false } = {}) => {
+  const cost = async (path, { init, vendor = false, owner = false, coverage = false, book = false, lab = false, labOpen = false, labShut = false, labCorr = false, funds = false, pos = false, ownerVendor = false, bars = false, tools = false } = {}) => {
     const n = f.trips.length;
-    const r = await (bars ? getBars : ownerVendor ? getOwnerVendor : pos ? getPos : funds ? getFunds : labCorr ? getLabCorr : labOpen ? getLabOpen : labShut ? getLabShut : lab ? getLab : book ? getBook : coverage ? getCoverage : owner ? getOwner : vendor ? getVendor : get)(path, init);
+    const r = await (tools ? getTools : bars ? getBars : ownerVendor ? getOwnerVendor : pos ? getPos : funds ? getFunds : labCorr ? getLabCorr : labOpen ? getLabOpen : labShut ? getLabShut : lab ? getLab : book ? getBook : coverage ? getCoverage : owner ? getOwner : vendor ? getVendor : get)(path, init);
     return { rows: f.rowsRead(n), trips: f.trips.length - n, status: r.res.status };
   };
   const CEILING = [
@@ -837,6 +838,8 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/card-x?t=NVDA", 2], ["/api/flows/card-x?t=ZZZZ", 3], ["/api/flows/brief", 7], ["/api/flows/ai-usage", 4], ["/api/flows/neuron-live", 1],
     ["/api/flows/ask", 9, { init: ASK({ question: "what is the market doing" }) }],
     ["/api/flows/ask", 28, { init: ASK({ question: "what about NVDA", subject: "NVDA" }) }],
+    ["/api/flows/ask", 9 + 4, { tools: true, init: ASK({ question: "what flow is flagged today, which names moved and who reports" }) }],
+    ["/api/flows/ask", 28 + 4, { tools: true, init: ASK({ question: "which names move together with NVDA and what has the neuron read", subject: "NVDA" }) }],
     ["/api/flows/live?t=NVDA", 2, { vendor: true }],
     ["/api/flows/chain?t=NVDA", 3, { vendor: true, status: 404 }],
     ["/api/flows/strategy?t=NVDA", 3, { vendor: true, status: 502 }],

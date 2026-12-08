@@ -1,15 +1,15 @@
 {
  "provenance": {
   "nature": "sha256 of every page render of origin/main at a pinned clock, version tokens and the declared renames normalised",
-  "base": "release 2.39.0"
+  "base": "release 2.40.0"
  },
  "pages": {
   "atlasPage:member": "366afbe9fc556354aec72f4374c70d4daf1afc720a2dd4c84480815dc9f0cc54",
   "atlasPage:owner": "366afbe9fc556354aec72f4374c70d4daf1afc720a2dd4c84480815dc9f0cc54",
   "loginPage:member": "b586819713d1aed95238c58f2f80b639b1b74a8764afe63fa6f2edaeb23a079b",
   "loginPage:owner": "b586819713d1aed95238c58f2f80b639b1b74a8764afe63fa6f2edaeb23a079b",
-  "aboutPage:member": "fd78240fb3d9dcae2cfee3641363237f07579d5e75921dc633976e405ff43b48",
-  "aboutPage:owner": "fd78240fb3d9dcae2cfee3641363237f07579d5e75921dc633976e405ff43b48",
+  "aboutPage:member": "2d0083799309b949a287a13b7d15f8e8da9b56b5a49d6e31d2268617cdd3f0ac",
+  "aboutPage:owner": "2d0083799309b949a287a13b7d15f8e8da9b56b5a49d6e31d2268617cdd3f0ac",
   "overviewPage:member": "e54ad5cc00942ff974ebb408bcf947e90763a4539979f432890b17c28fe256b0",
   "overviewPage:owner": "e54ad5cc00942ff974ebb408bcf947e90763a4539979f432890b17c28fe256b0",
   "sidePage:member": "8d1bf6f1454342599dd6458adf0a555a21aea8c43ac2a3e9fae26dc9bd649a20",

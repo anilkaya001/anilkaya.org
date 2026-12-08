@@ -1,0 +1,525 @@
+import assert from "node:assert/strict";
+import * as LEAF from "../shared/flows-ask-tools.js";
+import * as SERVER from "../server/ask-tools.js";
+import { guardAnswer } from "../shared/flows-ask.js";
+import { compactDp, formatFixed, formatScaled } from "../shared/flows-display-round.js";
+import { clock } from "../shared/flows-time.js";
+import { loadMutated } from "./truth/mutants.mjs";
+
+let checks = 0;
+const ok = (c, m) => { assert.ok(c, m); checks++; };
+const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
+const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+
+const DAY = "2026-12-07";
+const iso = (t) => DAY + "T" + t + "Z";
+const money = (v) => formatScaled(v, compactDp, "$");
+const pct = (a, b) => formatFixed((100 * a) / b, { dp: 0, suffix: "%" });
+
+const ROW = (o) => ({ cp: "C", k: 10, exp: "2027-01-15", prem: 100000, askPrem: 60000, bidPrem: 20000, sweep: false, opening: false, spanStart: iso("15:40:00"), firstAt: iso("15:41:00"), ...o });
+const ALERTS = Object.freeze({
+  v: 1, session: DAY, readAt: iso("16:05:00"),
+  rows: [
+    ROW({ t: "SYX101", oc: "SYX101261218C00130000", cp: "C", k: 130, exp: "2026-12-18", prem: 2100000, askPrem: 1700000, bidPrem: 100000, sweep: true, opening: true, spanStart: iso("14:50:00"), firstAt: iso("14:52:30") }),
+    ROW({ t: "SYX101", oc: "SYX101261218P00120000", cp: "P", k: 120, exp: "2026-12-18", prem: 640000, askPrem: 100000, bidPrem: 500000, spanStart: iso("15:10:00"), firstAt: iso("15:11:00") }),
+    ROW({ t: "SYX202", oc: "SYX202270115C00055500", cp: "C", k: 55.5, exp: "2027-01-15", prem: 12345678, askPrem: null, bidPrem: null, sweep: true, spanStart: iso("15:20:00"), firstAt: undefined }),
+    ROW({ t: "SYX303", oc: "SYX303261211P00040000", cp: "P", k: 40, exp: "2026-12-11", prem: 300000, askPrem: 0, bidPrem: 0, opening: true, spanStart: iso("15:30:00"), firstAt: iso("15:31:00") }),
+    ROW({ t: "SYX404", oc: "Z0", prem: 0 }),
+    ROW({ t: 7, oc: "Z1", prem: 500 }),
+    ROW({ t: "SYX505", oc: "Z2", prem: -40 }),
+    ...[11, 12, 13, 14, 15, 16, 17, 18].map((n, i) => ROW({ t: "SYX6" + n, oc: "R" + n, prem: 150000 + 1000 * i, cp: i % 2 ? "P" : "C" })),
+  ],
+});
+
+const UROWS = [
+  { t: "SYX101", chg: 0.0612, sig: 0.02, iv30: 0.45, dIv1d: 0.021, mcap: 5.2e11, ed: 0 },
+  { t: "SYX102", chg: -0.081, sig: 0.025, iv30: 0.62, dIv1d: -0.013, mcap: 1.1e11, ed: 1 },
+  { t: "SYX103", chg: 0.004, sig: 0.01, iv30: 0.22, dIv1d: 0.002, mcap: 9e9, ed: 3 },
+  { t: "SYX104", chg: null, sig: 0.02, iv30: null, dIv1d: null, mcap: 3e9, ed: null },
+  { t: "SYX105", chg: 0.05, sig: null, iv30: 0.33, dIv1d: 0.001, mcap: 2e9, ed: 1 },
+  { t: "SYX106", chg: -1, sig: 0.02, iv30: 0.9, dIv1d: 0.05, mcap: 1e9, ed: 6 },
+  { t: "SYX107", chg: 0.15, sig: 0.03, iv30: 0.81, dIv1d: 0.034, mcap: 7e10, ed: 5 },
+  { t: "SYX108", chg: -0.04, sig: 0.02, iv30: 0.39, dIv1d: -0.004, mcap: 4e10, ed: 2 },
+  { t: "SYX109", chg: 0.0407, sig: 0.02, iv30: 0.3, dIv1d: 0, mcap: 6e9, ed: 4 },
+  { t: "SYX110", chg: 0.0409, sig: 0.02, iv30: 0.3, dIv1d: 0.003, mcap: 5e9, ed: null },
+  { t: "SYX111", chg: 0.0409, sig: 0.02, iv30: 0.3, dIv1d: 0.003, mcap: 4e9, ed: null },
+];
+const SCALE = { chg: 1e4, sig: 1e5, iv30: 1e3, dIv1d: 1e3, mcap: 1e-8, ed: 1 };
+const UNIVERSE = Object.freeze({
+  v: 9, status: "ok", sessionDate: DAY, generatedAt: "2026-12-07T23:10:00.000Z", n: UROWS.length, t: UROWS.map((r) => r.t),
+  units: Object.fromEntries(Object.entries(SCALE).map(([k, s]) => [k, [k === "ed" ? "sessions" : "x", s]])),
+  cols: Object.fromEntries(Object.entries(SCALE).map(([k, s]) => [k, UROWS.map((r) => (r[k] === null ? null : Math.round(r[k] * s)))])),
+  edUnstated: { SYX101: 1, SYX108: 3 }, edUnstatedThrough: 2,
+});
+const dec = (k) => UNIVERSE.cols[k].map((v) => (v === null ? null : v / SCALE[k]));
+
+const RELATIONS_OK = Object.freeze({ status: "ok", ticker: "SYX101", generatedAt: "2026-12-07T23:20:00.000Z", n: 120,
+  partners: [["SYX202", 0.61], ["SYX303", 0.44], ["SYX404", 0.41], ["SYX505", 0.38], ["SYX606", 0.35], ["SYX707", 0.33], ["SYX808", 0.31]].map(([t, r]) => ({ t, r })),
+  group: { size: 4, r: 0.55, sector: "Technology", members: ["SYX101", "SYX202", "SYX303", "SYX404"] } });
+const ALL = ["flagged", "moves", "screen", "reports", "relations", "neuron", "waterfall"];
+const CL = (o) => ({ v: 1, session: DAY, r: "c", e: "2026-12-18", top: 91, ct: 1200, ks: 2, sw: 2, first: Date.parse(iso("15:28:00")), last: Date.parse(iso("15:40:00")), note: null, ...o });
+const FALL_OK = Object.freeze({ status: "ok", session: DAY, rows: [
+  CL({ id: "SYX101|c|2026-12-18", t: "SYX101", s: 86.4, n: 4, pc: 320000000, ts: Date.parse(iso("15:31:00")), note: { by: "model", text: "Four call prints on two strikes, two of them sweeps.", at: Date.parse(iso("15:32:00")), k: 4 } }),
+  CL({ id: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91.2, n: 1, ks: 1, sw: 0, ct: 300, pc: 75000000, ts: Date.parse(iso("16:02:00")), note: { by: "rule", text: "One put print scored strong.", at: Date.parse(iso("16:03:00")), k: 1 } }),
+  CL({ id: "SYX303|c|2027-01-15", t: "SYX303", s: 86.4, n: 3, ks: 3, sw: 1, ct: 900, pc: 410000000, ts: Date.parse(iso("15:50:00")) }),
+  CL({ id: "bad", t: "SYX404", s: 99, n: 0, pc: 100, ts: 1 }),
+  CL({ id: "bad2", t: "SYX505", r: "x", s: 99, n: 2, pc: 100, ts: 1 }),
+] });
+const NOTE = (h, m, text, tickers) => ({ from: Date.parse(iso(h + ":" + m + ":00")) - 300000, to: Date.parse(iso(h + ":" + m + ":00")), at: Date.parse(iso(h + ":" + m + ":20")), n: 4, tickers, text, llm: true, model: "m", modelName: "M" });
+const NEURON_OK = Object.freeze({ v: 1, mode: "model", status: "ok", session: DAY, sent: 4, notes: [
+  NOTE("16", "05", "Calls took 81% of $3.2M flagged in SYX101 and SYX202.", ["SYX101", "SYX202"]),
+  NOTE("16", "00", "Puts led the stretch on SYX303.", ["SYX303"]),
+  NOTE("15", "55", "A quiet stretch of 3 windows.", []),
+  NOTE("15", "50", "The oldest read of the session.", ["SYX404"]),
+] });
+
+function leafBattery(M) {
+  const fails = [];
+  const check = (c, m) => { if (!c) fails.push(m); };
+  const same = (a, b, m) => { try { assert.deepEqual(a, b); } catch { fails.push(m + " (got " + JSON.stringify(a).slice(0, 300) + ")"); } };
+  const run = (name, f) => { try { f(); } catch (e) { fails.push(name + " threw: " + e.message); } };
+
+  run("mode", () => {
+    same(["model", " MODEL ", "rule", "Rule", undefined, "", "on", "yes", "off"].map((v) => M.askToolsMode({ FLOWS_ASK_TOOLS: v })), ["model", "model", "rule", "rule", "off", "off", "off", "off", "off"], "only model and rule turn the lookups on; anything else is off");
+    same(M.askToolsMode(null), "off", "no environment is off");
+  });
+
+  run("schema", () => {
+    const s = M.planSchema();
+    same(s.name, "lookups", "the plan's schema is named lookups");
+    const item = s.schema.properties.tools.items;
+    same(item.properties.name.enum, ALL.filter((n) => n !== "waterfall"), "a member's schema names every open lookup and not the Waterfall");
+    same(M.planSchema(ALL).schema.properties.tools.items.properties.name.enum, ALL, "an owner's names the Waterfall too");
+    same(M.OPEN_TOOLS, ALL.filter((n) => n !== "waterfall"), "the Waterfall is the one lookup not open to every member");
+    same(item.required.slice().sort(), Object.keys(item.properties).sort(), "a strict schema requires every field");
+    same([s.schema.additionalProperties, item.additionalProperties, s.schema.properties.tools.maxItems], [false, false, M.ASK_TOOL.max], "no extra field, at most three lookups");
+    same(item.properties.column.enum, Object.keys(M.SCREEN_COLUMNS), "the screen's columns are the site's own");
+  });
+
+  run("prompt", () => {
+    const p = M.planPrompt("x".repeat(900), "SYX101");
+    for (const name of ALL.filter((n) => n !== "waterfall")) check(p.user.includes("- " + name + ": "), "the planner is told about " + name);
+    check(!p.user.includes("- waterfall: ") && M.planPrompt("q", null, ALL).user.includes("- waterfall: "), "and about the Waterfall only when the asker may open it");
+    check(p.user.includes("Page ticker: SYX101") && M.planPrompt("q", null).user.includes("Page ticker: none"), "the planner is told the page's ticker or none");
+    check(p.user.endsWith("Question: " + "x".repeat(400)), "and the question, cut at 400 characters");
+  });
+
+  run("parse", () => {
+    const full = (o) => ({ name: "flagged", ticker: "", right: "both", k: 2, side: "both", column: "chg", order: "high", days: 5, ...o });
+    same(M.parsePlan(JSON.stringify({ tools: [full({ ticker: "syx101", right: "calls" })] })), [{ name: "flagged", ticker: "SYX101", right: "calls" }], "a lookup keeps only the fields it uses, a ticker in capitals");
+    same(M.parsePlan("```json\n" + JSON.stringify({ tools: [full({ name: "moves", k: 3, side: "down" })] }) + "\n```"), [{ name: "moves", k: 3, side: "down" }], "a fenced reply is read");
+    same([M.parsePlan("sure, here you go"), M.parsePlan(JSON.stringify({ tools: "flagged" })), M.parsePlan("{}"), M.parsePlan(null)], [null, null, null, null], "anything else is no plan");
+    same(M.parsePlan(JSON.stringify({ tools: [] })), [], "an empty list is a plan with no lookup");
+    same(M.parsePlan(JSON.stringify({ tools: [full({ name: "delete" }), full({ name: "neuron" }), full({ name: "neuron" })] })), [{ name: "neuron" }], "an unknown lookup is dropped and a repeat is one");
+    same(M.parsePlan(JSON.stringify({ tools: [full({ name: "relations", ticker: "" }), full({ name: "relations", ticker: "../x" })] })), [], "relations without a usable ticker is dropped");
+    same(M.parsePlan(JSON.stringify({ tools: [full({ name: "moves", k: 7, side: "sideways" }), full({ name: "screen", column: "pe", order: "random" }), full({ name: "reports", days: 9 })] })),
+      [{ name: "moves", k: 2, side: "both" }, { name: "screen", column: "chg", order: "high" }, { name: "reports", days: 5 }], "a value outside its list falls back to the lookup's default");
+    same(M.parsePlan(JSON.stringify({ tools: ["flagged", "moves", "reports", "neuron", "screen"].map((name) => full({ name })) })).map((c) => c.name), ["flagged", "moves", "reports"], "at most three lookups");
+    same(M.normalizeCall(full({ ticker: " brk.b " })), { name: "flagged", ticker: "BRK.B", right: "both" }, "a class share is a ticker");
+    same([M.parsePlan(JSON.stringify({ tools: [full({ name: "waterfall", ticker: "syx101" })] })), M.parsePlan(JSON.stringify({ tools: [full({ name: "waterfall", ticker: "syx101" })] }), ALL)],
+      [[], [{ name: "waterfall", ticker: "SYX101" }]], "a Waterfall lookup is dropped for a member and kept for an owner");
+  });
+
+  run("rule", () => {
+    same(M.rulePlan("who is buying calls in SYX101?", "SYX101"), [{ name: "flagged", ticker: "SYX101", right: "calls" }], "calls bought on a name: the flagged windows in calls");
+    same(M.rulePlan("any big puts sold?", ""), [{ name: "flagged", ticker: "", right: "puts" }], "puts on the market: the flagged windows in puts");
+    same(M.rulePlan("which names fell the most today", ""), [{ name: "moves", k: 2, side: "down" }, { name: "neuron" }], "names that fell today: the moves down and the live reads");
+    same(M.rulePlan("when do they report earnings", ""), [{ name: "reports", days: 5 }], "earnings: the reports");
+    same(M.rulePlan("which names move together with SYX101", "SYX101"), [{ name: "moves", k: 2, side: "both" }, { name: "relations", ticker: "SYX101" }], "together with a name: its relations");
+    same(M.rulePlan("highest implied volatility names", ""), [{ name: "screen", column: "iv30", order: "high" }], "the highest implied volatility");
+    same(M.rulePlan("cheapest IV", ""), [{ name: "screen", column: "iv30", order: "low" }], "the lowest implied volatility");
+    same(M.rulePlan("hello there", ""), [], "a greeting looks nothing up");
+    same(M.rulePlan("which prints look like insiders in SYX101", "SYX101", ALL), [{ name: "waterfall", ticker: "SYX101" }, { name: "flagged", ticker: "SYX101", right: "both" }], "an owner asking about informed prints: the Waterfall, then the flagged windows");
+    same(M.rulePlan("which prints look like insiders in SYX101", "SYX101"), [{ name: "flagged", ticker: "SYX101", right: "both" }], "a member asking the same: the flagged windows alone");
+    check(M.rulePlan("flow, moves, earnings, IV and the neuron today", "").length === M.ASK_TOOL.max, "and the rule keeps to three lookups");
+  });
+
+  run("flagged", () => {
+    const usable = ALERTS.rows.filter((r) => typeof r.t === "string" && Number.isFinite(r.prem) && r.prem > 0);
+    const total = usable.reduce((s, r) => s + r.prem, 0);
+    const calls = usable.filter((r) => r.cp === "C").reduce((s, r) => s + r.prem, 0);
+    const all = M.flaggedFacts(ALERTS, { ticker: "", right: "both" });
+    same(all.facts[0].say, usable.length + " flagged windows on the market are held for the session of " + DAY + " so far, " + money(total) + " of premium, " + pct(calls, total) + " of it in calls.", "the sum counts every usable window, its premium and the calls' share of it");
+    const order = usable.slice().sort((a, b) => b.prem - a.prem || (a.t < b.t ? -1 : 1)).slice(0, 8).map((r) => r.t);
+    same(all.facts.slice(1).map((f) => f.say.split(" ")[0]), order, "the eight largest by premium follow, largest first");
+    same(all.used, 8, "eight windows used");
+    same(all.facts[2].say, "SYX101 call at the $130 strike expiring 2026-12-18: a flagged window of " + money(2100000) + " premium, first seen at " + clock(Date.parse(iso("14:52:30"))) + ", " + pct(1700000, 2100000) + " of it on the ask side and " + pct(100000, 2100000) + " on the bid side, a sweep, opening positions only.", "a window with stated sides says both shares, its sweep and its opening flag");
+    same(all.facts[1].say, "SYX202 call at the $55.50 strike expiring 2027-01-15: a flagged window of " + money(12345678) + " premium, its window opening at " + clock(Date.parse(iso("15:20:00"))) + ", no side stated, a sweep.", "a window with no stated side says so, and its opening time when it has no first sighting");
+    const zero = M.flaggedFacts(ALERTS, { ticker: "SYX303", right: "both" }).facts[1].say;
+    check(zero.includes("no side stated") && !zero.includes("ask side"), "stated sides of zero say no side, never a share of zero");
+    const one = M.flaggedFacts(ALERTS, { ticker: "SYX101", right: "both" });
+    same(one.facts[0].say, "2 flagged windows on SYX101 are held for the session of " + DAY + " so far, " + money(2740000) + " of premium, " + pct(2100000, 2740000) + " of it in calls.", "one name's windows");
+    same(one.facts.map((f) => f.topic), [["tool", "SYX101"], ["tool", "SYX101"], ["tool", "SYX101"]], "every fact about a name carries the name, so the coverage line sees it");
+    const puts = M.flaggedFacts(ALERTS, { ticker: "", right: "puts" });
+    check(puts.facts[0].say.includes(" in puts are held") && !puts.facts[0].say.includes("of it in calls") && puts.facts.slice(1).every((f) => / put /.test(f.say)), "puts alone");
+    const none = M.flaggedFacts(ALERTS, { ticker: "SYX999", right: "both" });
+    same([none.facts.map((f) => f.say), none.used, none.facts[0].topic], [["No flagged window on SYX999 is held for the session of " + DAY + " so far."], 0, ["tool", "SYX999"]], "a name with no window is a fact that it has none");
+    check(all.facts.every((f) => f.id.startsWith("tool:flagged/") && f.grade === 2 && f.source === "flowalerts" && f.at === ALERTS.readAt), "ids, grade, source and the record's read time");
+  });
+
+  run("moves", () => {
+    const chg = dec("chg"), sig = dec("sig");
+    const z = UNIVERSE.t.map((t, i) => (chg[i] === null || sig[i] === null || chg[i] <= -1 ? null : { t, c: chg[i], z: Math.log(1 + chg[i]) / sig[i] })).filter(Boolean);
+    for (const [k, side] of [[2, "both"], [3, "both"], [2, "up"], [2, "down"], [4, "up"]]) {
+      const want = z.filter((h) => Math.abs(h.z) >= k && (side === "both" || (side === "up" ? h.z > 0 : h.z < 0))).sort((a, b) => Math.abs(b.z) - Math.abs(a.z) || (a.t < b.t ? -1 : 1));
+      const got = M.movesFacts(UNIVERSE, { k, side });
+      same(got.facts.slice(1).map((f) => f.say.split(" ")[0]), want.map((h) => h.t), "moves of at least " + k + " typical days, " + side + ", by size");
+      same(got.facts[0].say, want.length + " names moved " + (side === "both" ? "" : side + " ") + "at least " + k + " of their own typical daily moves in the session of " + DAY + ".", "and the count");
+    }
+    const m = M.movesFacts(UNIVERSE, { k: 2, side: "both" }).facts;
+    same(m.find((f) => f.id === "tool:moves/SYX102").say, "SYX102 moved " + formatFixed(-8.1, { dp: 2, plus: true, suffix: "%" }) + " in the session of " + DAY + ", " + formatFixed(Math.abs(Math.log(1 - 0.081) / 0.025), { dp: 1 }) + " of its typical daily moves.", "a move is its signed percent and its size in log terms over the typical day");
+    check(!m.some((f) => /SYX109\b/.test(f.say)) && m.some((f) => /^SYX110\b/.test(f.say)), "a move just under two typical days is not listed and one just over is");
+    same(m.filter((f) => /^SYX11[01]\b/.test(f.say)).map((f) => f.say.split(" ")[0]), ["SYX110", "SYX111"], "equal moves in ticker order");
+    same(M.movesFacts({ status: "pending" }, {}).facts, [], "no universe, no move");
+    check(typeof M.movesFacts({ status: "pending" }, {}).silence === "string", "and it says why");
+  });
+
+  run("screen", () => {
+    const iv = dec("iv30");
+    const have = UNIVERSE.t.map((t, i) => ({ t, v: iv[i] })).filter((r) => r.v !== null);
+    for (const order of ["high", "low"]) {
+      const want = have.slice().sort((a, b) => (order === "low" ? a.v - b.v : b.v - a.v) || (a.t < b.t ? -1 : 1)).slice(0, 8).map((r) => r.t);
+      const got = M.screenFacts(UNIVERSE, { column: "iv30", order });
+      same(got.facts.map((f) => f.say.split(" ")[0]), want, "30-day implied volatility, " + order + " first");
+    }
+    same(M.screenFacts(UNIVERSE, { column: "iv30", order: "high" }).facts[0].say, "SYX106 had a 30-day implied volatility of 90.0% in the session of " + DAY + ", highest number 1 of " + have.length + " names by 30-day implied volatility.", "a ranked line says its rank among the names that carry the column");
+    same(M.screenFacts(UNIVERSE, { column: "dIv1d", order: "high" }).facts[0].say.split(" in the session")[0], "SYX106 saw its 30-day implied volatility change by +5.0 points in a day", "the one-day change is in volatility points with its sign");
+    check(typeof M.screenFacts({ ...UNIVERSE, cols: { chg: UNIVERSE.cols.chg }, units: { chg: UNIVERSE.units.chg } }, { column: "mcap" }).silence === "string", "a column the universe does not carry says so");
+  });
+
+  run("reports", () => {
+    const got = M.reportsFacts(UNIVERSE, { days: 5 });
+    same(got.facts[0].say, "7 names have a next earnings reaction session within 5 sessions of the session of " + DAY + ".", "the count within the window");
+    same(got.facts.slice(1).map((f) => f.say.split("'s ")[0]), ["SYX101", "SYX102", "SYX105", "SYX108", "SYX103", "SYX109", "SYX107"], "nearest first, larger names first on one day");
+    const say = (t) => got.facts.find((f) => f.id === "tool:reports/" + t).say;
+    same(say("SYX101"), "SYX101's next earnings reaction session is the session of " + DAY + " itself or 1 session after it, its report time not stated.", "an unstated time dated on the session is that session or the next");
+    same(say("SYX102"), "SYX102's next earnings reaction session is 1 session after the session of " + DAY + ".", "a stated time is one session");
+    same(say("SYX108"), "SYX108's next earnings reaction session is 2 sessions after the session of " + DAY + " or 3 sessions after it, its report time not stated.", "an unstated time is two candidates");
+    same(say("SYX103"), "SYX103's next earnings reaction session is 3 sessions after the session of " + DAY + ", or 4 sessions after it if its report time is not stated.", "beyond the stated horizon the time is not known to be stated");
+    check(!got.facts.some((f) => /^SYX106/.test(f.say)), "a report beyond the window is not listed");
+    same(M.reportsFacts(UNIVERSE, { days: 1 }).facts.length, 4, "a one-session window");
+  });
+
+  run("relations", () => {
+    const r = M.relationsFacts(RELATIONS_OK);
+    same(r.facts[0].say, "SYX101's daily moves beyond the market track SYX202 (rank correlation 0.61), SYX303 (rank correlation 0.44), SYX404 (rank correlation 0.41), SYX505 (rank correlation 0.38), SYX606 (rank correlation 0.35), over 120 sessions.", "the five strongest partners with their rank correlations");
+    same(r.facts[0].topic, ["tool", "SYX101", "SYX202", "SYX303", "SYX404", "SYX505", "SYX606"], "carrying every name it names");
+    same(r.facts[1].say, "SYX101 belongs to a group of 4 names whose moves track each other beyond the market, mostly Technology, mean rank correlation 0.55.", "and its group");
+    same(M.relationsFacts({ ...RELATIONS_OK, partners: [], group: null }).facts.map((f) => f.say), ["No name's daily moves track SYX101's beyond the market at the site's false discovery line."], "no partner is a fact");
+    same(M.relationsFacts({ status: "market", ticker: "SPY" }).facts.length, 1, "the market fund has none of its own");
+    check(M.relationsFacts({ status: "absent", ticker: "SYX999" }).facts.length === 0 && typeof M.relationsFacts(null).silence === "string", "an absent or unread view says so");
+  });
+
+  run("neuron", () => {
+    const n = M.neuronFacts(NEURON_OK);
+    same(n.facts.map((f) => f.say.split(": ").slice(1).join(": ")), NEURON_OK.notes.slice(0, 3).map((x) => x.text), "the three newest reads, newest first");
+    same(n.facts[0].say.split(": ")[0], "The Neuron's live read of the windows flagged from " + clock(NEURON_OK.notes[0].from) + " to " + clock(NEURON_OK.notes[0].to), "each with its stretch in TRT");
+    same(n.facts[0].topic, ["tool", "SYX101", "SYX202"], "and the names it reads");
+    check(/switched off/.test(M.neuronFacts({ status: "off" }).silence) && /no live read/.test(M.neuronFacts({ status: "pending", notes: [] }).silence), "off and pending say so");
+  });
+
+  run("waterfall", () => {
+    const usable = FALL_OK.rows.filter((r) => r.n >= 1 && (r.r === "c" || r.r === "p"));
+    const all = M.waterfallFacts(FALL_OK, { ticker: "" });
+    same(all.facts[0].say, "3 clusters of prints have scored strong in the session of " + DAY + " so far, " + money(usable.reduce((n, r) => n + r.pc, 0) / 100) + " of premium in them.", "the count and the premium in dollars of every usable strong cluster");
+    same(all.facts.filter((f) => !/\/note\//.test(f.id)).slice(1).map((f) => f.say.split(" ")[0]), ["SYX202", "SYX303", "SYX101"], "strongest first, the larger premium first on an equal score");
+    same(all.facts.find((f) => f.id === "tool:waterfall/SYX101|c|2026-12-18").say, "SYX101 calls expiring 2026-12-18: a strong cluster of 4 prints on 2 strikes, 1,200 contracts and " + money(3200000) + " of premium, 2 of them sweeps, first print at " + clock(Date.parse(iso("15:28:00"))) + ", strong from " + clock(Date.parse(iso("15:31:00"))) + ", scored 86 of 100 by the Waterfall's rule.", "a cluster says its prints, strikes, contracts, premium, sweeps, first print, when it turned strong and its score");
+    same(all.facts.find((f) => f.id === "tool:waterfall/note/SYX101|c|2026-12-18").say, "The Neuron's note on SYX101 calls expiring 2026-12-18: Four call prints on two strikes, two of them sweeps.", "the Neuron's note follows its cluster");
+    same(all.facts.find((f) => f.id === "tool:waterfall/note/SYX202|p|2026-12-11").say, "The Neuron's note on SYX202 puts expiring 2026-12-11, written by the site's rule: One put print scored strong.", "a note the rule wrote says so");
+    check(!all.facts.some((f) => /SYX404|SYX505/.test(f.say)), "a cluster with no print or no right is not read");
+    const one = M.waterfallFacts(FALL_OK, { ticker: "SYX303" });
+    same([one.facts[0].say, one.facts[0].topic], ["1 cluster of prints has scored strong on SYX303 in the session of " + DAY + " so far, " + money(4100000) + " of premium in them.", ["tool", "SYX303"]], "one name's clusters");
+    same(M.waterfallFacts(FALL_OK, { ticker: "SYX999" }).facts.map((f) => f.say), ["No cluster of prints has scored strong on SYX999 in the session of " + DAY + " so far."], "none on a name is a fact");
+    same([M.waterfallFacts({ status: "closed" }).silence, M.waterfallFacts({ status: "unavailable" }).silence, M.waterfallFacts(null).silence], ["The Waterfall is open to the owner only.", "The Waterfall could not be read.", "The Waterfall could not be read."], "a closed or unread Waterfall is a silence");
+  });
+
+  run("run", () => {
+    same(M.toolKeys([{ name: "flagged" }, { name: "moves" }, { name: "screen" }, { name: "reports" }, { name: "relations", ticker: "SYX101" }, { name: "neuron" }, { name: "waterfall", ticker: "" }]), ["alerts", "neuron", "relations", "universe", "waterfall"], "each lookup's stored key, once");
+    const out = M.runTools([{ name: "flagged", ticker: "", right: "both" }, { name: "flagged", ticker: "", right: "calls" }, { name: "neuron" }], { alerts: ALERTS, neuron: NEURON_OK });
+    const ids = out.facts.map((f) => f.id);
+    same(ids.length, new Set(ids).size, "a window two lookups both find is one fact");
+    same(out.ran.map((r) => [r.name, r.facts]), [["flagged", 9], ["flagged", 7], ["neuron", 3]], "every lookup is reported with what it found");
+    const missing = M.runTools([{ name: "flagged", ticker: "", right: "both" }, { name: "moves", k: 2, side: "both" }], {});
+    same([missing.facts.length, missing.silences.map((s) => s.tool)], [0, ["flagged", "moves"]], "an unread source is a silence, never a zero");
+  });
+
+  run("guard", () => {
+    const facts = M.runTools([{ name: "flagged", ticker: "", right: "both" }, { name: "moves", k: 2, side: "both" }, { name: "reports", days: 5 }], { alerts: ALERTS, universe: UNIVERSE }).facts
+      .concat(M.relationsFacts(RELATIONS_OK).facts, M.neuronFacts(NEURON_OK).facts, M.screenFacts(UNIVERSE, { column: "dIv1d", order: "low" }).facts, M.waterfallFacts(FALL_OK, { ticker: "" }).facts);
+    for (const f of facts) {
+      const g = guardAnswer(f.say, facts, { modals: true });
+      check(g.ok, "a model that quotes the fact back passes the answer guard: " + f.say.slice(0, 80) + " " + JSON.stringify(g.rejected));
+    }
+    check(facts.every((f) => !/\btape\b/i.test(f.say)), "no fact says tape");
+  });
+  return fails;
+}
+
+{
+  const fails = leafBattery(LEAF);
+  deep(fails, [], "THE LEAF: modes, the strict schema, the planner's prompt, the plan's parse and its rule twin, the six lookups and their facts, and every fact passes the answer guard");
+  checks += 120;
+}
+
+const fakeDb = ({ live = null, nowRow = null } = {}) => {
+  const log = [];
+  return {
+    log,
+    prepare: (sql) => ({
+      bind: (key) => ({ first: async () => { log.push(key); return key === "live:alerts" ? live : null; } }),
+      first: async () => { log.push("now"); return nowRow; },
+    }),
+  };
+};
+const liveRow = (doc) => ({ payload: typeof doc === "string" ? doc : JSON.stringify(doc), read_at: Date.parse(iso("16:05:00")), session: DAY, cadence_s: 300, source: "w", writer: "worker", updated_at: 1 });
+const reader = (map, log) => async (env, key) => { log.push(key); if (map[key] instanceof Error) throw map[key]; return map[key] === undefined ? null : { payload: JSON.stringify(map[key]) }; };
+
+const pulse = (answer, log = []) => ({
+  idFromName: (n) => { log.push("id:" + n); return "id"; },
+  get: () => ({ fetch: async (req) => { log.push(new URL(req.url).pathname + new URL(req.url).search); return typeof answer === "function" ? answer() : answer; } }),
+});
+const frames = (rows, session = DAY) => new Response(JSON.stringify([{ v: 1, k: "wn", sq: 3, snap: true, meta: { session }, rows }, { v: 1, k: "ctl", t: "closed" }]), { status: 200 });
+
+async function serverBattery(S) {
+  const fails = [];
+  const check = (c, m) => { if (!c) fails.push(m); };
+  try {
+    {
+      const log = [];
+      const env = { FLOWS_RT_MODE: "on", PULSE: pulse(() => frames(FALL_OK.rows), log) };
+      const got = await S.fallRows(env, { open: true });
+      check(got.status === "ok" && got.session === DAY && got.rows.length === FALL_OK.rows.length, "an owner's Waterfall read is the hub's note topic as it holds it");
+      check(log.join(",") === "id:pulse:1,/snap?k=wn", "one snapshot of the note topic from the one hub, nothing else: " + log.join(","));
+      const closed = [];
+      check((await S.fallRows({ ...env, PULSE: pulse(() => frames([]), closed) }, { open: false })).status === "closed" && closed.length === 0, "a member's question never reaches the hub");
+      check((await S.fallRows({ PULSE: pulse(() => frames([])) }, { open: true })).status === "unavailable", "with the rail off the Waterfall is not read");
+      check((await S.fallRows({ FLOWS_RT_MODE: "on" }, { open: true })).status === "unavailable", "with no hub bound it is not read");
+      check((await S.fallRows({ FLOWS_RT_MODE: "on", PULSE: pulse(() => new Response("{}", { status: 404 })) }, { open: true })).status === "unavailable", "a refused snapshot is unread");
+      check((await S.fallRows({ FLOWS_RT_MODE: "on", PULSE: pulse(() => new Response(JSON.stringify([{ k: "wf", rows: [] }]))) }, { open: true })).status === "unavailable", "a snapshot without the note topic is unread");
+      const t0 = Date.now();
+      const hung = await Promise.race([S.fallRows({ FLOWS_RT_MODE: "on", PULSE: pulse(() => new Promise(() => {})) }, { open: true, timeoutMs: 60 }), new Promise((done) => setTimeout(() => done({ status: "hung" }), 1500))]);
+      check(hung.status === "unavailable" && Date.now() - t0 < 1000, "a hub that does not answer is given up on at the deadline");
+      const viaData = await S.askToolData({ FLOWS_RT_MODE: "on", PULSE: pulse(() => frames(FALL_OK.rows)) }, ["waterfall"], { read: reader({}, []), fallOpen: true });
+      check(viaData.waterfall && viaData.waterfall.status === "ok", "the lookup reads the Waterfall for an owner");
+      const memberData = await S.askToolData({ FLOWS_RT_MODE: "on", PULSE: pulse(() => frames(FALL_OK.rows)) }, ["waterfall"], { read: reader({}, []) });
+      check(memberData.waterfall && memberData.waterfall.status === "closed", "and keeps it closed when the caller may not open it");
+    }
+    const nightly = { v: 1, session: "2026-12-04", rows: [{ t: "SYX909", prem: 5 }] };
+    {
+      const db = fakeDb({ live: liveRow(ALERTS) });
+      const reads = [];
+      const got = await S.askToolData({ DB: db }, ["alerts"], { read: reader({ flowalerts: nightly }, reads) });
+      check(got.alerts && got.alerts.readAt === ALERTS.readAt, "the session's live windows are read first");
+      check(reads.length === 0, "and the nightly is not read when they are there");
+    }
+    {
+      const db = fakeDb({ live: null });
+      const reads = [];
+      const got = await S.askToolData({ DB: db }, ["alerts"], { read: reader({ flowalerts: nightly }, reads) });
+      check(got.alerts && got.alerts.session === "2026-12-04", "with no live row the nightly windows stand in");
+    }
+    {
+      const got = await S.askToolData({ DB: fakeDb({ live: liveRow("{not json") }) }, ["alerts"], { read: reader({ flowalerts: nightly }, []) });
+      check(got.alerts && got.alerts.session === "2026-12-04", "an unreadable live row is not used");
+    }
+    {
+      const got = await S.askToolData({ DB: fakeDb({ live: null }) }, ["alerts"], { read: reader({ flowalerts: new Error("store") }, []) });
+      check(got.alerts === null, "nothing readable is null, never an empty list");
+    }
+    {
+      const reads = [];
+      const db = fakeDb({ nowRow: null });
+      const got = await S.askToolData({ DB: db, FLOWS_NOW_READ: "rule" }, ["universe", "relations", "neuron"], { read: reader({ universe: UNIVERSE, relations: { v: 0 } }, reads) });
+      check(got.universe && got.universe.status === "ok", "the universe is read");
+      check(typeof got.relations === "function" && got.relations("SYX101").status === "pending", "relations are read once and viewed per name");
+      check(got.neuron && got.neuron.status === "pending", "the live reads are read through their own route's reader");
+      check(reads.slice().sort().join(",") === "relations,universe" && !db.log.includes("live:alerts"), "only what the plan needs is read");
+    }
+    {
+      const got = await S.askToolData({ DB: fakeDb() }, ["universe", "relations"], { read: reader({ universe: new Error("store"), relations: new Error("store") }, []) }).catch(() => "threw");
+      check(got !== "threw" && got.universe === null && got.relations === null, "a store that refuses a read is null for that source and never fails the question");
+    }
+    {
+      const reads = [];
+      const got = await S.askToolData({ DB: fakeDb() }, [], { read: reader({}, reads) });
+      check(Object.keys(got).length === 0 && reads.length === 0, "an empty plan reads nothing");
+    }
+  } catch (e) {
+    fails.push("the server battery threw: " + e.message);
+  }
+  return fails;
+}
+
+deep(await serverBattery(SERVER), [], "THE READER: the session's live windows before the nightly, an unreadable row skipped, nothing read twice and nothing the plan did not ask for");
+checks += 23;
+
+const LEAF_PLANTS = [
+  ["a move as a simple return", [["const z = Math.log(1 + c) / s;", "const z = c / s;"]]],
+  ["the up and down filters swapped", [["(side === \"up\" && z <= 0) || (side === \"down\" && z >= 0)", "(side === \"up\" && z >= 0) || (side === \"down\" && z <= 0)"]]],
+  ["the screen's order reversed", [["rows.sort((a, b) => (order === \"low\" ? a.v - b.v : b.v - a.v)", "rows.sort((a, b) => (order === \"low\" ? b.v - a.v : a.v - b.v)"]]],
+  ["sides printed with none stated", [["e.ok && e.stated && e.A + e.B > 0", "e.ok"]]],
+  ["the calls' share by count", [["const calls = rows.reduce((n, r) => n + (r.cp === \"C\" ? r.prem : 0), 0);", "const calls = rows.reduce((n, r) => n + (r.cp === \"C\" ? 1 : 0), 0);"]]],
+  ["every window listed", [[".slice(0, ASK_TOOL.flagged);", ".slice(0);"]]],
+  ["facts without their tickers", [["topic: [\"tool\", ...new Set(tickers.filter((t) => typeof t === \"string\" && t))]", "topic: [\"tool\"]"]]],
+  ["reports past the window", [["ed[i] >= 0 && ed[i] <= days", "ed[i] >= 0"]]],
+  ["an unstated report time read as stated", [["const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, r.t, r.ed);", "const later = null;"]]],
+  ["more than three lookups", [["    if (out.length >= ASK_TOOL.max) break;\n", ""]]],
+  ["relations without a ticker", [["  if (raw.name === \"relations\" && !call.ticker) return null;\n", ""]]],
+  ["every partner listed", [[".slice(0, ASK_TOOL.partners)", ".slice(0)"]]],
+  ["the oldest reads", [["notes.slice(0, ASK_TOOL.reads)", "notes.slice(-ASK_TOOL.reads)"]]],
+  ["puts read as calls", [["right: /\\bputs?\\b/i.test(q) && !/\\bcalls?\\b/i.test(q) ? \"puts\" : /\\bcalls?\\b/i.test(q) && !/\\bputs?\\b/i.test(q) ? \"calls\" : \"both\"", "right: /\\bputs?\\b/i.test(q) ? \"calls\" : \"both\""]]],
+  ["the same window twice", [["for (const f of out.facts) if (!seen.has(f.id)) facts.push(f);", "for (const f of out.facts) facts.push(f);"]]],
+  ["a move without its sign", [["const signedPct = (f, dp = 2) => (finite(f) ? formatFixed(100 * f, { dp, plus: true, suffix: \"%\" }) : null);", "const signedPct = (f, dp = 2) => (finite(f) ? formatFixed(Math.abs(100 * f), { dp, suffix: \"%\" }) : null);"]]],
+  ["a typical-day threshold of one", [["if (Math.abs(z) < k ||", "if (Math.abs(z) < 1 ||"]]],
+  ["the Waterfall offered to members", [["export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS).filter((n) => n !== \"waterfall\"));", "export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS));"]]],
+  ["clusters by premium, not score", [[".sort((a, c) => (c.s - a.s) || (c.pc - a.pc)", ".sort((a, c) => (c.pc - a.pc) || (c.s - a.s)"]]],
+  ["a rule's note given to the model", [["(r.note.by === \"model\" ? \"\" : \", written by the site's rule\")", "\"\""]]],
+  ["cents read as dollars", [["const total = rows.reduce((n, r) => n + r.pc, 0) / CENTS;", "const total = rows.reduce((n, r) => n + r.pc, 0);"]]],
+  ["an unknown lookup accepted", [["if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !allowedOf(names).includes(raw.name)) return null;", "if (!raw || typeof raw !== \"object\") return null;\n  if (!Object.prototype.hasOwnProperty.call(NEEDS, raw.name)) return { name: String(raw.name) };"]]],
+  ["an owner's lookup let through for a member", [["if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !allowedOf(names).includes(raw.name)) return null;", "if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name)) return null;"]]],
+];
+for (const [title, transforms] of LEAF_PLANTS) {
+  const M = await loadMutated("shared/flows-ask-tools.js", transforms);
+  ok(leafBattery(M).length > 0, "PLANTED (leaf): " + title + " must fail the leaf battery");
+}
+
+const SERVER_PLANTS = [
+  ["the nightly before the live windows", [["  if (doc && Array.isArray(doc.rows)) return doc;\n  const stored", "  const stored"], ["  return night && Array.isArray(night.rows) ? night : null;", "  return night && Array.isArray(night.rows) ? night : doc && Array.isArray(doc.rows) ? doc : null;"]]],
+  ["no nightly fallback", [["  const stored = await read(env, \"flowalerts\").catch(() => null);\n  const night = stored ? parse(stored.payload) : null;\n  return night && Array.isArray(night.rows) ? night : null;", "  return null;"]]],
+  ["every source read for every plan", [["const want = new Set(Array.isArray(keys) ? keys : []);", "const want = new Set([\"alerts\", \"universe\", \"relations\", \"neuron\"]);"]]],
+  ["a closed Waterfall read anyway", [["  if (!open) return { status: \"closed\" };\n", ""]]],
+  ["a hub that never answers waited on", [["const res = await Promise.race([stub.fetch(new Request(\"https://pulse.internal/snap?k=wn\", { method: \"GET\" })), late]);", "const res = await stub.fetch(new Request(\"https://pulse.internal/snap?k=wn\", { method: \"GET\" }));"]]],
+  ["a failed read thrown", [["read(env, \"universe\").then((s) => (s ? parse(s.payload) : null), () => null)", "read(env, \"universe\").then((s) => (s ? parse(s.payload) : null))"]]],
+];
+for (const [title, transforms] of SERVER_PLANTS) {
+  const S = await loadMutated("server/ask-tools.js", transforms);
+  const got = await serverBattery(S).catch((e) => ["threw " + e.message]);
+  ok(got.length > 0, "PLANTED (reader): " + title + " must fail the reader battery");
+}
+
+{
+  const H = await import("./dossier-harness.mjs");
+  const F = await import("./dossier-fixtures.mjs");
+  const G = await import("./lib/ai-guard.mjs");
+  deep(G.checkModelCalls(G.modelCallReport()), [], "the lookup plan's model call passes the static guard: one capped binding, the broker's aiDeps");
+  const restore = H.shiftClock();
+  const READ = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+  const ASKM = "@cf/zai-org/glm-4.7-flash";
+  const PLAN_SYS = LEAF.PLAN_SYSTEM.split("\n")[0];
+  const plan = (tools) => JSON.stringify({ tools: tools.map((o) => ({ ticker: "", right: "both", k: 2, side: "both", column: "chg", order: "high", days: 5, ...o })) });
+  const ASKREQ = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const world = (mode, script, extra = {}) => {
+    const f = H.fakeD1();
+    F.seed(f, {});
+    f.put("brief", { v: 1, sessionDate: F.SESSION, generatedAt: F.GENERATED, facts: [], silences: { pending: [], unreadable: [], quiet: [], unavailable: [] } });
+    const log = { plans: [], asks: [] };
+    const ai = {
+      run: async (model, input) => {
+        const sys = input.messages[0].content;
+        if (sys.startsWith(PLAN_SYS)) {
+          log.plans.push({ model, input });
+          const r = script.plan;
+          if (r instanceof Error) throw r;
+          return { response: typeof r === "string" ? r : plan(r), usage: { prompt_tokens: 420, completion_tokens: 60 } };
+        }
+        if (sys.startsWith("You answer questions")) { log.asks.push({ model, input }); return { response: script.answer(input), usage: { prompt_tokens: 900, completion_tokens: 60 } }; }
+        return { response: "{}", usage: { prompt_tokens: 10, completion_tokens: 1 } };
+      },
+    };
+    const env = { AI: ai, FLOWS_ASK_MODEL: ASKM, FLOWS_ASK_FALLBACK_MODEL: "", FLOWS_ASK_NEURONS: "5500,36400", FLOWS_READ_MODEL: READ, FLOWS_READ_NEURONS: "1600,3200", FLOWS_READ_MODE: "off", FLOWS_NOW_READ: "rule", ...(mode === undefined ? {} : { FLOWS_ASK_TOOLS: mode }), ...extra };
+    const outcomes = () => f.db.prepare("SELECT surface, outcome, n FROM flows_ai_outcome ORDER BY surface, outcome").all().map((r) => [r.surface, r.outcome, r.n]);
+    return { f, log, env, outcomes };
+  };
+  const stub = H.vendorStub();
+
+  {
+    const w = world("model", { plan: [{ name: "flagged", ticker: "EXMP" }], answer: (input) => "EXMP drew a flagged window of $2.10M premium, a sweep." });
+    const get = await H.client(w.f.D1, w.env);
+    const calls0 = stub.calls.length;
+    const a = await get("/api/flows/ask", ASKREQ({ question: "what flagged flow is there on EXMP today", subject: F.T }));
+    await a.settle();
+    eq(a.res.status, 200, "ASK WITH LOOKUPS: a question answers 200");
+    eq(w.log.plans.length, 1, "the model plans once");
+    const sent = w.log.plans[0];
+    eq(sent.model, READ, "on the reading's model, which keeps a strict schema");
+    ok(sent.input.response_format && sent.input.response_format.type === "json_schema" && sent.input.response_format.json_schema.strict === true && sent.input.response_format.json_schema.name === "lookups", "the plan is asked for under the strict lookups schema");
+    ok(sent.input.messages[1].content.includes("Page ticker: EXMP") && sent.input.messages[1].content.includes("Question: what flagged flow"), "with the page's ticker and the question");
+    deep(a.body.tools.by, "model", "the model's plan is used");
+    deep(a.body.tools.ran.map((r) => [r.name, r.ticker, r.facts > 0]), [["flagged", "EXMP", true]], "it ran the one lookup and found the name's windows");
+    const toolFacts = a.body.facts.filter((x) => x.id.startsWith("tool:flagged/"));
+    ok(toolFacts.length === a.body.tools.facts && toolFacts.length >= 2, "the facts it found are among the picked facts (" + toolFacts.length + ")");
+    ok(toolFacts.every((x) => x.topic.includes("EXMP") || /^No flagged/.test(x.say)), "each carrying the name");
+    ok(/Plus \d+ facts? the Neuron looked up\./.test(a.body.why), "and the why says so: " + a.body.why);
+    const prompt = w.log.asks[0].input.messages[1].content;
+    ok(toolFacts.every((x) => prompt.includes(x.say)), "every looked-up fact is in the answer's prompt");
+    eq(a.body.llm, true, "an answer quoting a looked-up figure passes the guard");
+    eq(stub.calls.length, calls0, "and the lookups made no feed call");
+    deep(w.outcomes().filter(([s]) => s === "plan" || s === "ask"), [["ask", "clean", 1], ["plan", "clean", 1]], "THE COUNTERS: the plan on its own surface, the answer on Ask");
+  }
+
+  {
+    const w = world(undefined, { plan: [{ name: "flagged" }], answer: () => "Nothing to add." });
+    const get = await H.client(w.f.D1, w.env);
+    const a = await get("/api/flows/ask", ASKREQ({ question: "what flagged flow is there on EXMP today", subject: F.T }));
+    await a.settle();
+    deep([w.log.plans.length, w.log.asks.length, a.body.tools.by, a.body.tools.facts], [0, 1, "off", 0], "UNSET: no plan, one model call, no lookup, as before");
+    ok(!a.body.facts.some((x) => x.id.startsWith("tool:")) && !/looked up/.test(a.body.why), "and no looked-up fact");
+  }
+
+  {
+    const w = world("rule", { plan: [{ name: "moves" }], answer: () => "Nothing to add." });
+    const get = await H.client(w.f.D1, w.env);
+    const a = await get("/api/flows/ask", ASKREQ({ question: "who is buying calls in EXMP", subject: F.T }));
+    await a.settle();
+    deep([w.log.plans.length, a.body.tools.by, a.body.tools.guard, a.body.tools.ran.map((r) => [r.name, r.ticker, r.right])], [0, "rule", "rule-mode", [["flagged", "EXMP", "calls"]]], "RULE: no model plans; the rule reads calls on the name");
+  }
+
+  {
+    const w = world("model", { plan: "I would look at the flow.", answer: () => "Nothing to add." });
+    const get = await H.client(w.f.D1, w.env);
+    const a = await get("/api/flows/ask", ASKREQ({ question: "which names fell the most", subject: null }));
+    await a.settle();
+    deep([a.body.tools.by, a.body.tools.guard, a.body.tools.ran.map((r) => r.name)], ["rule", "plan:unparsable", ["moves"]], "AN UNREADABLE PLAN: the rule's plan stands and the guard says why");
+    deep(w.outcomes().filter(([s]) => s === "plan"), [["plan", "unparsable", 1]], "counted as unparsable on the plan surface");
+  }
+
+  {
+    const w = world("model", { plan: new Error("capacity"), answer: () => "Nothing to add." });
+    const get = await H.client(w.f.D1, w.env);
+    const a = await get("/api/flows/ask", ASKREQ({ question: "when do the big names report earnings", subject: null }));
+    await a.settle();
+    deep([a.res.status, a.body.tools.by, a.body.tools.ran.map((r) => r.name)], [200, "rule", ["reports"]], "A FAILED PLAN CALL: the rule's plan stands and the answer still comes");
+  }
+
+  {
+    const w = world("model", { plan: [{ name: "relations", ticker: "EXMP" }, { name: "neuron" }, { name: "reports" }], answer: () => "Nothing to add." });
+    const get = await H.client(w.f.D1, w.env);
+    const a = await get("/api/flows/ask", ASKREQ({ question: "what tracks EXMP and what has the Neuron read", subject: F.T }));
+    await a.settle();
+    deep(a.body.tools.ran.map((r) => r.name), ["relations", "neuron", "reports"], "three lookups run");
+    deep(a.body.tools.silences.map((s) => s.tool), ["relations", "neuron"], "what is not published says so as a silence, never a zero");
+  }
+
+  {
+    const { FIXTURE_ROSTER } = await import("./lib/fixture-roster.mjs");
+    const hub = { FLOWS_RT_MODE: "on", FLOWS_FALL: "owner", PULSE: pulse(() => frames(FALL_OK.rows)) };
+    const owner = world("model", { plan: [{ name: "waterfall", ticker: "" }], answer: () => "SYX202 puts scored 91 of 100 by the Waterfall's rule." }, { ...hub, FLOWS_RT_USERS: FIXTURE_ROSTER[0] });
+    const get = await H.client(owner.f.D1, owner.env);
+    const a = await get("/api/flows/ask", ASKREQ({ question: "which prints look informed today", subject: null }));
+    await a.settle();
+    ok(owner.log.plans[0].input.response_format.json_schema.schema.properties.tools.items.properties.name.enum.includes("waterfall"), "THE OWNER'S PLAN may name the Waterfall");
+    deep(a.body.tools.ran.map((r) => [r.name, r.facts]), [["waterfall", 6]], "and the Waterfall's strong clusters and the Neuron's notes on them are looked up");
+    ok(a.body.facts.some((x) => x.id === "tool:waterfall/note/SYX101|c|2026-12-18"), "the notes are among the picked facts");
+    eq(a.body.llm, true, "and an answer quoting the cluster's score passes the guard");
+    const member = world("model", { plan: [{ name: "waterfall", ticker: "" }], answer: () => "Nothing to add." }, { ...hub, FLOWS_RT_USERS: "someone-else" });
+    const getM = await H.client(member.f.D1, member.env);
+    const b = await getM("/api/flows/ask", ASKREQ({ question: "which prints look informed today", subject: null }));
+    await b.settle();
+    ok(!member.log.plans[0].input.response_format.json_schema.schema.properties.tools.items.properties.name.enum.includes("waterfall"), "A MEMBER'S PLAN cannot name it");
+    deep(b.body.tools.ran.map((r) => r.name), [], "and a plan that names it anyway looks nothing up");
+    ok(!JSON.stringify(b.body.facts).includes("SYX101|c"), "so no cluster reaches a member's answer");
+  }
+  restore();
+}
+
+console.log(`✓ flows-ask-tools: ${checks} assertions, ${LEAF_PLANTS.length + SERVER_PLANTS.length} planted wrong builds each failed — the Ask box looks things up before it answers: a strict-schema plan of at most three lookups over the site's own stored readers (the session's flagged windows, the moves in typical days, a ranked column, the reports ahead with their uncertain times, a name's relations, the Neuron's live reads), every value checked against its list, a rule twin when the model's plan is missing or unreadable, facts that carry their names and pass the answer guard, the live windows before the nightly, nothing read the plan did not ask for, no feed call, and the plan counted on its own surface`);
