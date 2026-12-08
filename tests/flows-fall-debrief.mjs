@@ -130,8 +130,14 @@ async function storeBattery(S, N = NOW) {
       want(doc.debrief && doc.debrief.by === "rule" && doc.debrief.text.startsWith("2 clusters scored strong on Fri 4 Dec"), "the kept session holds it (" + (doc.debrief && doc.debrief.text) + ")");
       const row = f.db.prepare("SELECT scope, fingerprint, summary, ideas, llm FROM flows_neuron WHERE scope = 'debrief'").get();
       want(row && row.fingerprint === DAY && row.summary === doc.debrief.text && row.llm === 0 && JSON.parse(row.ideas).session === DAY, "and the Neuron's latest debrief row (" + JSON.stringify(row) + ")");
-      const body = await N.readNowBody({ DB: f.D1, FLOWS_NOW_READ: "rule" }, { at, label: (m) => "Label " + m });
-      want(body.debrief && body.debrief.session === DAY && body.debrief.text === doc.debrief.text && body.debrief.by === "rule", "READ: the live read's body carries it (" + JSON.stringify(body.debrief) + ")");
+      const body = await N.readNowBody({ DB: f.D1, FLOWS_NOW_READ: "rule" }, { at, label: (m) => "Label " + m, owner: true });
+      want(body.debrief && body.debrief.session === DAY && body.debrief.text === doc.debrief.text && body.debrief.by === "rule", "READ: the live read's body carries it for the owner (" + JSON.stringify(body.debrief) + ")");
+      const member = await N.readNowBody({ DB: f.D1, FLOWS_NOW_READ: "rule" }, { at });
+      want(member.status !== "unavailable" && member.debrief === null, "a member who may not open the Waterfall gets none (" + JSON.stringify(member.debrief) + ")");
+      const open = await N.readNowBody({ DB: f.D1, FLOWS_NOW_READ: "rule", FLOWS_FALL: "on" }, { at });
+      want(open.debrief && open.debrief.session === DAY, "with the Waterfall open to every member, a member reads it");
+      const shut = await N.readNowBody({ DB: f.D1, FLOWS_NOW_READ: "rule", FLOWS_FALL: "off" }, { at, owner: true });
+      want(shut.debrief === null, "and with the Waterfall off, not even the owner");
       const offBody = await N.readNowBody({ DB: f.D1, FLOWS_NOW_READ: "off" }, { at });
       want(offBody.debrief === null || offBody.debrief === undefined, "and not when the live read is off");
       f.db.prepare("INSERT INTO flows_fall_day (session, written_at, n, payload) VALUES (?, ?, ?, ?)").run("2026-12-07", 1, 0, JSON.stringify({ v: 1, session: "2026-12-07", clusters: [] }));
@@ -157,8 +163,30 @@ async function storeBattery(S, N = NOW) {
   return bad;
 }
 
+async function routeBattery() {
+  const bad = [];
+  const want = (c, m) => { if (!c) bad.push(m); };
+  const H = await import("./dossier-harness.mjs");
+  const { FIXTURE_ROSTER } = await import("./lib/fixture-roster.mjs");
+  const [owner, member] = FIXTURE_ROSTER;
+  const at = CLOSE + 30 * MIN;
+  const f = fakeD1();
+  const row = DAYSTORE.debriefRow(DAY, LEAF.debriefOf(LEAF.debriefFacts(DOC(FOUR)), null, null, at));
+  await f.D1.prepare(DAYSTORE.FALL_DAY_SQL.debrief).bind(...row).run();
+  const env = { FLOWS_NOW_READ: "rule", FLOWS_FALL: "owner", FLOWS_RT_USERS: owner };
+  const asOwner = await (await H.client(f.D1, env, owner))("/api/flows/neuron-live");
+  want(asOwner.res.status === 200 && asOwner.body.debrief && asOwner.body.debrief.session === DAY && asOwner.body.debrief.text.startsWith("4 clusters scored strong"),
+    "ROUTE: the owner reads the debrief (" + JSON.stringify(asOwner.body && asOwner.body.debrief) + ")");
+  const asMember = await (await H.client(f.D1, env, member))("/api/flows/neuron-live");
+  want(asMember.res.status === 200 && asMember.body.debrief === null && !asMember.text.includes("SYX101"), "a member gets the live read and no debrief, and no ticker of the Waterfall's clusters");
+  const opened = await (await H.client(f.D1, { ...env, FLOWS_FALL: "on" }, member))("/api/flows/neuron-live");
+  want(opened.body && opened.body.debrief && opened.body.debrief.session === DAY, "with the Waterfall open to every member, a member reads it");
+  return bad;
+}
+
 eq(leafBattery(LEAF).join(" | "), "", "the leaf");
 eq((await storeBattery(DAYSTORE)).join(" | "), "", "the store");
+eq((await routeBattery()).join(" | "), "", "the route");
 
 const PLANTS = [
   ["leaders by score", "shared/flows-fall-debrief.js", [["(b.pc - a.pc) || (b.s - a.s)", "(b.s - a.s) || (b.pc - a.pc)"]], "leaf"],
@@ -175,6 +203,7 @@ const PLANTS = [
   ["a model asked about an empty session", "shared/flows-fall-debrief.js", [["const model = said && said.by === \"model\" && typeof said.text === \"string\" && said.text && facts.n > 0;", "const model = said && said.by === \"model\" && typeof said.text === \"string\" && said.text;"]], "leaf"],
   ["an older debrief replaces a newer one", "server/fall-day.js", [[" WHERE excluded.fingerprint >= flows_neuron.fingerprint", ""]], "store"],
   ["a failed debrief loses the session", "server/fall-day.js", [["    try { brief = await debrief(built); } catch { brief = null; }", "    brief = await debrief(built);"]], "store"],
+  ["the debrief sent to a reader who may not open the Waterfall", "server/neuron-now.js", [["    if (fallOpen(env, owner === true)) {", "    if (true) {"]], "now"],
   ["the debrief left out of the live body", "server/neuron-now.js", [['const base = { v: NOW_READ.v, mode, debrief: mode === "off" ? null : debriefOfRow(debrief, label) };', "const base = { v: NOW_READ.v, mode, debrief: null };"]], "now"],
 ];
 

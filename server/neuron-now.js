@@ -1,6 +1,7 @@
 import { NOW_READ, nowDue, nowFacts, nowMode, nowNote, ringOf, ruleNow, validNow } from "../shared/flows-neuron-now.js";
 import { sessionOpen } from "../shared/flows-freshness.js";
 import { validDebrief } from "../shared/flows-fall-debrief.js";
+import { fallOpen } from "../shared/flows-fall.js";
 
 export const NOW_SCOPE = "now";
 
@@ -134,16 +135,18 @@ export function nowBody(row, { mode, at, label = (m) => m, debrief = null }) {
   return { ...base, status: "ok", session: state.session, notes, sent: state.sent, asOf: at };
 }
 
-export async function readNowBody(env, { at = Date.now(), label } = {}) {
+export async function readNowBody(env, { at = Date.now(), label, owner = false } = {}) {
   const mode = nowMode(env);
   if (mode === "off") return nowBody(null, { mode, at, label });
   if (!env || !env.DB) return { v: NOW_READ.v, mode, status: "unavailable", why: "store", session: null, notes: [], sent: 0 };
   let row = null;
   let debrief = null;
   try {
-    const [a, b] = await env.DB.batch([env.DB.prepare(NOW_ROW_SQL), env.DB.prepare(DEBRIEF_ROW_SQL)]);
-    row = firstRow(a);
-    debrief = firstRow(b);
+    if (fallOpen(env, owner === true)) {
+      const [a, b] = await env.DB.batch([env.DB.prepare(NOW_ROW_SQL), env.DB.prepare(DEBRIEF_ROW_SQL)]);
+      row = firstRow(a);
+      debrief = firstRow(b);
+    } else row = await env.DB.prepare(NOW_ROW_SQL).first();
   } catch { return { v: NOW_READ.v, mode, status: "unavailable", why: "store", session: null, notes: [], sent: 0, debrief: null }; }
   return nowBody(row, { mode, at, label, debrief });
 }

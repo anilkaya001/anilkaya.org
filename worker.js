@@ -3424,7 +3424,7 @@ flowsFlowlabRows({ vendorGate, serveCachedVendorRead, readServed, passthrough, b
   isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsAiRows({ askSpend, summaryResponse, readFlowsSummary, neuronProvenance, ensureFlowsTables, dossierResponse, askQuestion, askAnswer,
   readFlowsPayload, briefWithLive, askFloodPeriodS: ASK_FLOOD_PERIOD_S, aiCap: FLOWS_READING.aiCapOf,
-  neuronLive: (env) => readNowBody(env, { label: modelName }) }),
+  neuronLive: (env, session) => readNowBody(env, { label: modelName, owner: rtIsOwner(rtSwitches(env), session && session.username) }) }),
 flowsIngestRows({ store: FLOWS_STORE, ensureFlowsTables, storeGone, passthrough }),
 flowsReadyRows({ store: FLOWS_STORE, ensureFlowsTables, readClock: FLOWS_LIVE.readClock, railReadiness,
   isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),

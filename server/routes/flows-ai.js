@@ -32,7 +32,7 @@ export function flowsAiRows(deps) {
       provenance: neuronProvenance(board) });
   };
 
-  const live = async ({ env }) => json(await neuronLive(env));
+  const live = async ({ env, session }) => json(await neuronLive(env, session));
 
   const dossier = async ({ env, ctx, url, session }) => {
     const ticker = requireTicker(url);
