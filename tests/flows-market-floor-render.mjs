@@ -311,6 +311,7 @@ function verify(f, EXP, measure, { phone = false, orbit = false, scale = "log" }
   }
   if (!phone && !orbit) {
     for (const t of EXP.tiles) need(f.labels.some((x) => x.text === t.label), "tile " + t.label + " has no label");
+    for (const t of EXP.tiles.filter((x) => x.group === "etf" && ETFS.has(x.label))) need(f.labels.some((x) => x.text === ETFS.get(t.label)), "the sector ETF " + t.label + " has no sector name (" + ETFS.get(t.label) + ") under it");
     for (const g of EXP.groups) need(f.labels.some((x) => x.text === GROUP_LABEL[g]), "row " + g + " has no header");
     need(f.labels.some((x) => /^[−$]?[\d.]+[KMB]?$|^\$/.test(x.text) && x.prio >= 8), "the tallest pillar has no value label");
   }
