@@ -719,7 +719,7 @@ Exact metering of model spend (plan N6 in `docs/neuron-ai.md`). Every model call
 | File | Exports | Suites |
 |---|---|---|
 | `migrations/0027_flows_ai_meter.sql` |  |  |
-| `server/ai-meter.js` | `server/ai-meter.js#DROP_HOLD_SQL`, `server/ai-meter.js#HOLDS_SQL`, `server/ai-meter.js#HOLD_SQL`, `server/ai-meter.js#LEGACY_MODEL_SQL`, `server/ai-meter.js#LEGACY_SQL`, `server/ai-meter.js#METER_SQL`, `server/ai-meter.js#PRUNE_HOLDS_SQL`, `server/ai-meter.js#SETTLE_SQL`, `server/ai-meter.js#TOTALS_SQL`, `server/ai-meter.js#createMeter`, `server/ai-meter.js#meterDay`, `server/ai-meter.js#pruneAiHolds`, `server/ai-meter.js#spendFrom`, `server/ai-meter.js#spendStatements` | flows, flows-ai-meter, flows-bars, flows-basis, flows-d1-budget, flows-design2-render and 17 more |
+| `server/ai-meter.js` | `server/ai-meter.js#DROP_HOLD_SQL`, `server/ai-meter.js#HOLDS_SQL`, `server/ai-meter.js#HOLD_SQL`, `server/ai-meter.js#LEGACY_MODEL_SQL`, `server/ai-meter.js#LEGACY_SQL`, `server/ai-meter.js#METER_SQL`, `server/ai-meter.js#PRUNE_HOLDS_SQL`, `server/ai-meter.js#SETTLE_SQL`, `server/ai-meter.js#TOTALS_SQL`, `server/ai-meter.js#createMeter`, `server/ai-meter.js#meterDay`, `server/ai-meter.js#pruneAiHolds`, `server/ai-meter.js#spendFrom`, `server/ai-meter.js#spendStatements` | flows, flows-ai-meter, flows-bars, flows-basis, flows-d1-budget, flows-design2-render and 18 more |
 | `tests/flows-ai-meter.mjs` |  | flows-ai-meter |
 
 ### `shared/flows-evt.js`, `tests/flows-evt.mjs`, `tests/lib/evt-measure.mjs`, `tests/gen-moves-fixtures.py`, `tests/fixtures-moves-*.json`
