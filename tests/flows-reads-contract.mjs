@@ -22,7 +22,7 @@ import { flowsEventRiskRows, EVENTRISK_ROW_CEILING } from "../server/routes/flow
 import { flowsFlowlabRows } from "../server/routes/flows-flowlab.js";
 import { flowsBarsRows } from "../server/routes/flows-bars.js";
 import { createRouter } from "../server/router.js";
-import { flowsFallRows, FALL_DAYS_ROW_CEILING, FALL_DAY_ROW_CEILING } from "../server/routes/flows-fall.js";
+import { flowsFallRows, FALL_DAYS_ROW_CEILING, FALL_DAY_ROW_CEILING, FALL_RECORD_ROW_CEILING } from "../server/routes/flows-fall.js";
 
 let checks = 0;
 const TIMER_SLACK_MS = 50;
@@ -121,11 +121,11 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const answers = await Promise.all(HOME.map(get));
   ok(answers.every((a) => a.res.status === 200), "a cold isolate answers all thirteen home-page reads at once");
   eq(f.count(SCHEMA_RE), 1,
-     "SINGLE-FLIGHT SCHEMA: thirteen concurrent requests on a cold isolate run the twenty-three-statement schema batch once, " +
+     "SINGLE-FLIGHT SCHEMA: thirteen concurrent requests on a cold isolate run the twenty-four-statement schema batch once, " +
      "not once each (the investigation counted 17 redundant batches per cold home load, when the page made 17 requests)");
   eq(f.count(PRAGMA_RE), 1, "and the two column PRAGMAs of the schema bootstrap, the clock's and the ledger's, ride that one batch");
   const schema = f.trips.find((t) => t.sqls.some((s) => SCHEMA_RE.test(s)));
-  ok(schema.kind === "batch" && PRAGMA_RE.test(schema.sqls[schema.sqls.length - 1]) && schema.sqls.length === 26 &&
+  ok(schema.kind === "batch" && PRAGMA_RE.test(schema.sqls[schema.sqls.length - 1]) && schema.sqls.length === 27 &&
      !f.trips.some((t) => t.kind === "all" && PRAGMA_RE.test(t.sqls[0])),
      "THE PRAGMA RIDES THE SCHEMA BATCH as its last statement, after the CREATE of flows_clock, not a trip of its own after it " +
      "(two sequential trips before any read on a cold isolate before, one now)");
@@ -853,6 +853,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/voldesk", 1, { owner: true }],
     ["/api/flows/fall-days", FALL_DAYS_ROW_CEILING, { owner: true }],
     ["/api/flows/fall-day?d=2026-12-04", FALL_DAY_ROW_CEILING, { owner: true }],
+    ["/api/flows/fall-record", FALL_RECORD_ROW_CEILING, { owner: true }],
     ["/api/flows/ledger", LEDGER_ROW_CEILING],
     ["/api/flows/ledger?part=book&v=1", LEDGER_ROW_CEILING, { book: true }],
     ["/api/flows/ledger?scope=sector%3AEnergy&period=session", LEDGER_ROW_CEILING],

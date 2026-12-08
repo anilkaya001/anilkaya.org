@@ -713,6 +713,8 @@
         p("A cluster is the session's passing prints on one name, right and expiry. Its score is the best print's plus 4 for every doubling of the count, at most 100. Headlines are counted in the two hours before a cluster's first print, and the first one after it is named."),
         el("h3", "", "Against the name's own past"),
         p("Each print is also set against the name's nightly record, which the score does not use. Distance is how far the strike sits from the stock price in the name's typical move over the sessions left: |ln(strike ÷ spot)| ÷ (typical daily move × √sessions), the typical daily move being 1.4826 × the median absolute deviation of the past year's daily log returns. IV vs 30-day is the print's implied volatility less the name's 30-day implied volatility at the last close, in points; the IV percentile is where that 30-day level stood in the past year. A name the nightly universe does not carry shows a dash."),
+        el("h3", "", "The record"),
+        p("Each kept strong cluster is measured from the stock's price when it turned strong to that session's close, the next close and the fifth: the log move over the name's typical daily move times the root of the time left, the rest of that session and the sessions after. A move is counted the flagged way when it is up for calls bought and down for puts bought. The ranges are 95%, clustered by session, because one market day moves many names together. Under ten sessions the record is a sketch, and it is not adjusted for the market's own move."),
         p("Calls bought are bullish and puts bought bearish by convention. Rule fall-v1."),
       );
     }

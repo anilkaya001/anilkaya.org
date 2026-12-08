@@ -544,6 +544,7 @@ full generated index, and `docs/map-2026-10-05.md` is the frozen system map
 | `shared/flows-neuron-now.js`, `server/neuron-now.js`, `tests/flows-neuron-now.mjs` | The Neuron's live read (N4 of `docs/neuron-ai.md`): every session firing of the Worker, right after the pass that writes `live:alerts`, reads the windows the feed flagged since the last read and writes one note on them, so the Neuron is always reading the session whether or not anyone has a page open. `shared/flows-neuron-now.js` is the pure leaf. `sliceWindows` keeps the windows whose first-seen time (`firstAt`, else `spanStart`) falls after the stretch's start and by its end; `nowFacts` turns them into slots the site prints itself: the stretch's ends in TRT, the count and premium, the larger of calls and puts with its share, the share with a stated side and the lean of the stated premium by the one convention (calls on the ask side and puts on the bid side bullish; read through `windowEntry` and `leanRead` of `shared/flows-sides.js`, so a lean is withheld under 40% stated coverage or $250k stated, and called even inside five points of a half), the shares in sweeps, in windows that only opened positions and expiring within seven days, the three names with the most premium with their larger side and lean, the largest window, and the session so far; an absent figure leaves no slot. `nowDue` reads a stretch on flow (three windows and $1M), on anything once thirty minutes have passed since the last read, never on an empty stretch and never past 96 notes a session. `nowPrompt` gives the model the slots and their meanings; `vetNow` holds every sentence to the checks of the Waterfall note (no digit or number word, no forecast, modal, attribution, advice, inference or person, no markup, no other name) plus no typed lean and no share in words, keeps at most three sentences that print at least three slots, and fills the figures last; `ruleNow` is the site's own note from the same slots. `server/neuron-now.js` is the I/O: `nowReadTick` reads `live:alerts` and the `now` row of `flows_neuron` in one batch, starts a session's first stretch at its open and every later one where the last read ended, asks the injected model call only when `FLOWS_NOW_READ` is `model`, keeps the rule's note when the model is refused, unreachable, past its share or absent, and writes the note, the stretch's end, the session's count and a ring of the last eight notes by a compare-and-set on the row's fingerprint, so a firing that lost a race writes nothing; `readNowBody` is the body of `GET /api/flows/neuron-live` (a row of the flows-ai family behind the Flows session; one row read; `off`, `pending`, `ok` with the notes newest first and each model's name, or `unavailable` when the store cannot be read). `worker.js` runs it in its own guard after the pass settles, through `aiCall` on the `now` surface with the reading's model chain (`readChain`) and a `cappedAi` that runs while the day's spend is under 90% of the cap (`NOW_READ.share`; a note costs about 20 neurons). Home's Neuron tile shows the newest note while it is under forty minutes old, with a Live chip and the stretch in TRT, and gives way to the session summary after; the Waterfall shows it in a band above the prints with the session's earlier reads in a dialog. `tests/flows-neuron-now.mjs` holds the leaf to a worked stretch, the due rule, the vet and the rule's note, the server to a session of firings over a counting D1 (the stretch's start, thin stretches that wait, the interval, a new session, the compare-and-set, the switch, the route body), the Worker's session firing against a scripted model (the vetted note stored, a refusal and a trimmed reply, the share of the cap to the milli-neuron, no call with the switch off), the route's gates, and 19 planted wrong builds. |
 | `shared/flows-ask-tools.js`, `server/ask-tools.js`, `tests/flows-ask-tools.mjs` | The Ask box looks things up before it answers (N5 of `docs/neuron-ai.md`). `shared/flows-ask-tools.js` is the pure leaf: `askToolsMode` reads `FLOWS_ASK_TOOLS` (`model` or `rule`; anything else is off and the Ask box is what it was), `planSchema` is the strict JSON schema of at most three lookups (`lookups`: every field required, every value from a fixed list), `planPrompt` the planner's prompt, `parsePlan` and `normalizeCall` read a reply into calls whose every value is checked against its list (a ticker against the ticker pattern, relations refused without one), and `rulePlan` is the rule's own plan from the question's words, used when the model's plan is missing, cannot be read or the switch is `rule`. Six lookups turn a stored payload into fact sentences the site writes with its own figures and the names they are about in `topic`, so the answer guard checks them and the coverage line sees the name: `flaggedFacts` (the session's flagged windows for a name or the market, in calls, puts or both: the count, premium and calls' share, then the eight largest with strike, expiry, first sighting in TRT, the ask and bid shares only when sides are stated, the sweep and opening flags), `movesFacts` (names that moved at least k of their own typical daily moves, the move as its log over the typical day), `screenFacts` (a column of the last session ranked high or low), `reportsFacts` (reports due within one to five sessions, an unstated time said as two candidate sessions through `laterCandidate`), `relationsFacts` (a name's five strongest partners beyond the market and its group) `neuronFacts` (the three newest live reads) and, for the owner alone (`OPEN_TOOLS` is the six a member may plan), `waterfallFacts` (the session's strong clusters of prints, strongest first, with the best print's distance in typical moves, its IV against the name's 30-day with the IV percentile, the Neuron's note on each and who wrote it); a source not published or unreadable is a silence, never a zero. `toolKeys` and `runTools` map a plan to the stored keys it needs and run it, a window two lookups both find kept once. `server/ask-tools.js` is the reader: `askToolData` reads only the keys the plan needs, the session's `live:alerts` before the nightly `flowalerts`, the universe, the relations payload viewed per name through `relationsOf`, the live reads through `readNowBody`, and for an owner the hub's note topic through `fallRows` (one snapshot of `wn` from the one hub, given up at 1.5 s), a refused read being null for that source. In `worker.js`, `askPlan` asks the reading's chain once on the broker's `plan` surface under the schema and `askTools` runs the plan beside the dossier; `askAnswer` adds the facts to the picked facts and the prompt and answers `tools { by, guard, ran, facts, silences }`; the dock shows a Looked up mark with what was looked up, who chose it, that no feed was called and what was not found. `tests/flows-ask-tools.mjs` holds the leaf to independent sums, orders and wordings, every fact to the answer guard, the reader to its order and its refusals, the route through `worker.js` (the schema sent, the plan used, the facts in the prompt, the counters on `plan` and `ask`, the switch unset, rule mode, an unreadable plan and a failed call) with no feed call, and 22 planted wrong builds. |
 | `shared/flows-fall-day.js`, `server/fall-day.js`, `server/routes/flows-fall.js`, `assets/js/flows-waterfall-past.js`, `tests/flows-fall-day.mjs` | The Waterfall's session archive (W4). `shared/flows-fall-day.js` is the pure leaf: `fallDayDue(at, clock)` is the session from five minutes after its close to six hours after it, on trading days and early closes, never on a weekend or a holiday; `fallDayDoc(src, session, at)` turns the hub's whole-session body into the stored document (every strong cluster once, by score then premium then id, with its figures, the time it turned strong, its news counts and the Neuron's note when the note is the model's or the rule's; the funnel's whole counts and the three levels; at most 400 clusters, the rest counted as `cut`; `whole` says the hub handed its whole book and not the sixty newest a page is sent); `fallDayFit` sheds the weakest clusters until the document fits its 256 KiB cap, counting them, `fallDayText`, `readFallDay` and `fallDayRows` (the kept clusters in the hub's note-topic shape, so the Ask box reads an archived session as it reads the live one). `server/fall-day.js` is the I/O: `hubFallDay` asks the rail's object for `/fallday` (the book's every strong cluster through the upstream's `fallAlerts`, the funnel, the levels and the session's notes, restoring the book from the object's storage after a restart), bounded at 4 s; `fallDayTick` runs on the half-hourly housekeeping firing, reads the session's row by primary key and writes it once with `INSERT OR IGNORE` into `flows_fall_day` (migration 0028), never rewriting a kept session; `readFallDays`, `readFallDayDoc` (`ok`, `absent` with its reason, or `unavailable` when the row cannot be read) and `readFallDayLast`. `server/routes/flows-fall.js` is `GET /api/flows/fall-days` and `GET /api/flows/fall-day?d=`, behind the Flows session and the Waterfall's switch (a member the switch does not admit gets the 404 `fall_off`, a date that is not a real day the 400 `invalid_session`). The Waterfall page's Past sessions button loads the deferred group `fall-past` (`flows-export.js` and `assets/js/flows-waterfall-past.js` with its own sheet): a list of the kept sessions, one session's strong clusters with the Neuron's notes, and a CSV of them (session, contract, score, prints, strikes, contracts, premium, sweeps, first print, strong from and last print in TRT, the best print's distance in typical moves, its IV less the name's 30-day in points, the 30-day IV percentile, the stock's price when the cluster turned strong, the note and who wrote it); each kept cluster carries its best print's norms and that price. The Ask box's Waterfall lookup reads the newest kept session when the hub cannot be read and a kept session a question names by its date. `tests/flows-fall-day.mjs` holds the leaf, the store, the hub's whole book past the sixty a page is sent, the Ask lookup over a kept session, and 19 planted wrong builds. `tests/flows-fall-past-render.mjs` (Chromium, `page.route`, no server) holds the dialog: nothing fetched before the button, the sessions newest first, the newest session's clusters with their figures, times in TRT and notes, the CSV read back (its header and units, premium in dollars, times to the second, an absent cell empty, a note quoted and defanged), a quiet and a failed session, the keys, a phone, an empty and an unreadable list, and 9 planted wrong builds. |
+| `shared/flows-fall-out.js`, `server/fall-out.js`, `tests/flows-fall-out.mjs` | The Waterfall's track record (W6): what each kept strong cluster's stock did after the cluster turned strong. `shared/flows-fall-out.js` is the pure leaf: `outcomeOf` measures a cluster from the stock's price when it crossed the strong line (`ssp`, kept since release 2.43.0) to a close, as the log return over the name's typical daily move (`sig`) times the root of the rest of that session (`restOf`: the share of the session left after the crossing, at least fifteen minutes of six and a half hours, an early close counted from its own close) plus the sessions after it, signed by the side bought (calls up, puts down, by convention); a missing side, price, close, typical move or time is named (`FALL_OUT_MISS`) and never measured as zero. `fallOutDue` gives each kept session's horizon from the universe's session on the exchange calendar (0 to 5), `fallOutDoc` writes one horizon of one kept session (rows of id, score, side, log return and z; the misses by reason; and per score band, all, 70s, 80s and 90+, the count, the sum of signed moves and the count the flagged way), and `fallRecord` folds the stored stats by horizon and band: the mean signed move with a t interval clustered by session (CR1, t on sessions less one) and the share the flagged way with a Wilson interval on the effective count the session clustering leaves (never above the flags, never below the sessions), no range under two sessions and a sketch under ten. `attachOutcomes` puts each cluster's signed move by horizon on a kept session. `server/fall-out.js` is the store: `fallOutTick` runs in the archive's window after the archive, reads the universe's session and the eight newest kept sessions, and when the nightly universe has a close each kept session has not been measured against, reads the universe's closes and typical moves and writes one `flows_fall_out` row (migration 0029, write-once) for each; `readFallRecord` reads at most 720 rows of stats and `withOutcomes` adds a kept session's outcomes to `GET /api/flows/fall-day`. `GET /api/flows/fall-record` (behind the Waterfall's switch) is the record. The Waterfall's side panel has a Record tab (`assets/js/flows-waterfall-past.js`, the deferred `fall-past` group): by close, next close and fifth close, the share the flagged way and the mean move with their 95% ranges, the flags and sessions, a band switch, and a line that says how many sessions it rests on and that it is not adjusted for the market's own move; the Past sessions dialog prints each kept cluster's moves since strong and the CSV carries them. `tests/flows-fall-out.mjs` holds the leaf against independent formulas (the rest, the outcome of a call and a put, the misses, the decode, the stats by band, the clustered interval and the effective-count Wilson range, the sketch, the attach), the store on a fake D1 (one row a horizon, held rows never rewritten, the record and the outcomes read back) and the route, and fails 15 planted wrong builds. |
 <!-- /gen:filemap -->
 
 ## Curriculum and stage contracts
@@ -1798,7 +1799,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 335 suites: 260 that need only Node (N), 61 that also
+`tests/suites/` registers 336 suites: 261 that need only Node (N), 61 that also
 need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1821,57 +1822,58 @@ flows-door-v2             flows-dossier             flows-dossier-reads       fl
 flows-early-render        flows-engine-budget       flows-er-leaves           flows-er-nightly
 flows-er-render           flows-er-route            flows-er-rt               flows-er-switch
 flows-essvi               flows-events-odds-render  flows-evt                 flows-fact-ids
-flows-fall-day            flows-fall-note           flows-feed-catalog        flows-feed-spec-refresh
-flows-feeds-onescreen     flows-film                flows-fin-render          flows-floor-funds
-flows-floor-funds-live    flows-flow-below-render   flows-flow-registry       flows-flowlab
-flows-flowlab-nightly     flows-flowlab-onescreen   flows-flowlab-render      flows-forward
-flows-forward-lab         flows-freshness           flows-g2                  flows-garch
-flows-gate                flows-gate-render         flows-glass-render        flows-guard-lexicon
-flows-home-below-render   flows-home-bento-render   flows-home-composition    flows-home-net-render
-flows-home-news-render    flows-home-onescreen      flows-home-reporting-render flows-horizon
-flows-horizon-lint        flows-identity            flows-lean                flows-ledger
-flows-ledger-book         flows-ledger-live         flows-ledger-live-plants-a flows-ledger-live-plants-b
-flows-ledger-live-render  flows-ledger-live-render-b flows-legs                flows-live
-flows-lsv                 flows-macro               flows-macro-render        flows-market-below-render
-flows-market-floor-render flows-market-onescreen    flows-market-onescreen-b  flows-market-river-render
-flows-market-visual       flows-member-export       flows-member-mutants      flows-member-onescreen
-flows-member-render       flows-member-shell        flows-member-since        flows-member-state
-flows-member-worker       flows-meter-worker        flows-mint                flows-moves-render
-flows-moves-render-b      flows-moves-render-c      flows-moves-sig           flows-names-render
-flows-net-map-render      flows-neuron              flows-neuron-now          flows-neuron-screen
-flows-news                flows-nn-render           flows-now-render          flows-optics
-flows-oracle              flows-oracle-core         flows-oracle-fall-render  flows-oracle-home-render
-flows-oracle-live         flows-oracle-render       flows-oracle-restore-render flows-overlay
-flows-payload-shape       flows-permits             flows-pipeline-chaos      flows-pipeline-mutants
-flows-plan-facts          flows-political           flows-political-render    flows-popout-render
-flows-pos-firstpaint      flows-pos-leaves          flows-pos-nightly         flows-pos-plan
-flows-pos-render          flows-pos-route           flows-pos-switch          flows-positioning
-flows-preclose            flows-premium-rank        flows-private-render      flows-probe
-flows-public              flows-pulse               flows-quant               flows-quant-audit
-flows-quant-card          flows-read-failures       flows-readers             flows-reading
-flows-reading-slots       flows-reading-terminal    flows-reading-worker      flows-reads
-flows-ready               flows-rebuild             flows-record              flows-registry-contract
-flows-relations           flows-relations-daily-render flows-relations-render    flows-release
-flows-reports             flows-rotation            flows-rotation-render     flows-round
-flows-rt                  flows-rt-fall             flows-rt-gamma            flows-rt-netflow
-flows-rt-prints           flows-scores              flows-sfc                 flows-sfc-render
-flows-sfc-route           flows-sfc-view            flows-sides               flows-sign
-flows-skyline-render      flows-smile-floor         flows-snow                flows-snow-render
-flows-starts              flows-stats               flows-stock               flows-sweep
-flows-tape-stats          flows-targets             flows-tide-daily          flows-time
-flows-transport           flows-truth               flows-universe            flows-unusual
-flows-variation           flows-vendor-budget       flows-vendor-extras       flows-verdict
-flows-vol                 flows-voldesk             flows-voldesk-render      flows-volmap
-flows-warnings            flows-weight              flows-write-batch         flows-ws-probe
-flows2-render             lab-write                 launch-readiness          markets
-mastery                   math-browser              math-darkpool             math-dealer
-math-duplicates           math-flow                 math-format               math-print
-math-short                math-sigma                math-site                 math-time
-math-units                math-vol                  pipeline                  route-matrix
-server-ai                 server-desk               server-desk-sc            server-flowlab
-server-identity           server-ingest             server-kernel             server-log
-server-macro              server-ops                server-oracle             server-pages
-server-router             server-rt                 server-voldesk            staging
+flows-fall-day            flows-fall-note           flows-fall-out            flows-feed-catalog
+flows-feed-spec-refresh   flows-feeds-onescreen     flows-film                flows-fin-render
+flows-floor-funds         flows-floor-funds-live    flows-flow-below-render   flows-flow-registry
+flows-flowlab             flows-flowlab-nightly     flows-flowlab-onescreen   flows-flowlab-render
+flows-forward             flows-forward-lab         flows-freshness           flows-g2
+flows-garch               flows-gate                flows-gate-render         flows-glass-render
+flows-guard-lexicon       flows-home-below-render   flows-home-bento-render   flows-home-composition
+flows-home-net-render     flows-home-news-render    flows-home-onescreen      flows-home-reporting-render
+flows-horizon             flows-horizon-lint        flows-identity            flows-lean
+flows-ledger              flows-ledger-book         flows-ledger-live         flows-ledger-live-plants-a
+flows-ledger-live-plants-b flows-ledger-live-render  flows-ledger-live-render-b flows-legs
+flows-live                flows-lsv                 flows-macro               flows-macro-render
+flows-market-below-render flows-market-floor-render flows-market-onescreen    flows-market-onescreen-b
+flows-market-river-render flows-market-visual       flows-member-export       flows-member-mutants
+flows-member-onescreen    flows-member-render       flows-member-shell        flows-member-since
+flows-member-state        flows-member-worker       flows-meter-worker        flows-mint
+flows-moves-render        flows-moves-render-b      flows-moves-render-c      flows-moves-sig
+flows-names-render        flows-net-map-render      flows-neuron              flows-neuron-now
+flows-neuron-screen       flows-news                flows-nn-render           flows-now-render
+flows-optics              flows-oracle              flows-oracle-core         flows-oracle-fall-render
+flows-oracle-home-render  flows-oracle-live         flows-oracle-render       flows-oracle-restore-render
+flows-overlay             flows-payload-shape       flows-permits             flows-pipeline-chaos
+flows-pipeline-mutants    flows-plan-facts          flows-political           flows-political-render
+flows-popout-render       flows-pos-firstpaint      flows-pos-leaves          flows-pos-nightly
+flows-pos-plan            flows-pos-render          flows-pos-route           flows-pos-switch
+flows-positioning         flows-preclose            flows-premium-rank        flows-private-render
+flows-probe               flows-public              flows-pulse               flows-quant
+flows-quant-audit         flows-quant-card          flows-read-failures       flows-readers
+flows-reading             flows-reading-slots       flows-reading-terminal    flows-reading-worker
+flows-reads               flows-ready               flows-rebuild             flows-record
+flows-registry-contract   flows-relations           flows-relations-daily-render flows-relations-render
+flows-release             flows-reports             flows-rotation            flows-rotation-render
+flows-round               flows-rt                  flows-rt-fall             flows-rt-gamma
+flows-rt-netflow          flows-rt-prints           flows-scores              flows-sfc
+flows-sfc-render          flows-sfc-route           flows-sfc-view            flows-sides
+flows-sign                flows-skyline-render      flows-smile-floor         flows-snow
+flows-snow-render         flows-starts              flows-stats               flows-stock
+flows-sweep               flows-tape-stats          flows-targets             flows-tide-daily
+flows-time                flows-transport           flows-truth               flows-universe
+flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
+flows-verdict             flows-vol                 flows-voldesk             flows-voldesk-render
+flows-volmap              flows-warnings            flows-weight              flows-write-batch
+flows-ws-probe            flows2-render             lab-write                 launch-readiness
+markets                   mastery                   math-browser              math-darkpool
+math-dealer               math-duplicates           math-flow                 math-format
+math-print                math-short                math-sigma                math-site
+math-time                 math-units                math-vol                  pipeline
+route-matrix              server-ai                 server-desk               server-desk-sc
+server-flowlab            server-identity           server-ingest             server-kernel
+server-log                server-macro              server-ops                server-oracle
+server-pages              server-router             server-rt                 server-voldesk
+staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

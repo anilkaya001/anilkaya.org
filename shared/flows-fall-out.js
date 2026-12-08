@@ -24,6 +24,12 @@ export const FALL_OUT = Object.freeze({
 
 export const FALL_OUT_MISS = Object.freeze(["side", "price", "close", "scale", "time"]);
 
+export const FALL_OUT_UNIVERSE_SQL = Object.freeze({
+  session: "SELECT json_extract(payload, '$.sessionDate') AS session FROM flows_payload WHERE id = 'universe' AND json_valid(payload)",
+  cols: "SELECT json_extract(payload, '$.sessionDate') AS session, json_extract(payload, '$.t') AS t, json_extract(payload, '$.cols.px') AS px, " +
+    "json_extract(payload, '$.cols.sig') AS sig, json_extract(payload, '$.units') AS units FROM flows_payload WHERE id = 'universe' AND json_valid(payload)",
+});
+
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
 const round = (v, dp) => {
   if (!finite(v)) return null;

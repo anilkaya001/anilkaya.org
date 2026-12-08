@@ -1,11 +1,10 @@
-import { FALL_OUT, attachOutcomes, fallOutDoc, fallOutDue, fallOutText, fallRecord, readFallOut, universeCloses } from "../shared/flows-fall-out.js";
+import { FALL_OUT, FALL_OUT_UNIVERSE_SQL, attachOutcomes, fallOutDoc, fallOutDue, fallOutText, fallRecord, readFallOut, universeCloses } from "../shared/flows-fall-out.js";
 import { readFallDay } from "../shared/flows-fall-day.js";
 import { fallMode, realDay } from "../shared/flows-fall.js";
 
 export const FALL_OUT_SQL = Object.freeze({
-  universe: "SELECT json_extract(payload, '$.sessionDate') AS session FROM flows_payload WHERE id = 'universe' AND json_valid(payload)",
-  cols: "SELECT json_extract(payload, '$.sessionDate') AS session, json_extract(payload, '$.t') AS t, json_extract(payload, '$.cols.px') AS px, " +
-    "json_extract(payload, '$.cols.sig') AS sig, json_extract(payload, '$.units') AS units FROM flows_payload WHERE id = 'universe' AND json_valid(payload)",
+  universe: FALL_OUT_UNIVERSE_SQL.session,
+  cols: FALL_OUT_UNIVERSE_SQL.cols,
   kept: "SELECT session FROM flows_fall_day ORDER BY session DESC LIMIT ?",
   held: "SELECT session, h FROM flows_fall_out WHERE session >= ?",
   day: "SELECT session, payload FROM flows_fall_day WHERE session = ?",

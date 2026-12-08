@@ -116,6 +116,7 @@ export function fallDayRows(doc) {
       ks: c.ks, sw: c.sw, first: c.first, last: c.last, note: c.note ? { by: c.note.by, text: c.note.text, at: c.note.at, k: null } : null,
       z: finite(c.z) ? c.z : null, ivg: finite(c.ivg) ? c.ivg : null, ivp: finite(c.ivp) ? c.ivp : null,
       ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,
+      out: c.out && typeof c.out === "object" ? c.out : null,
     });
   }
   return out;
