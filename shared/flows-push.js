@@ -106,6 +106,13 @@ export function subscriptionOf(body) {
   return { endpoint, p256dh: k.p256dh, auth: k.auth };
 }
 
+export function storedSub(x) {
+  if (!x || typeof x !== "object" || typeof x.u !== "string" || !x.u) return null;
+  const sub = subscriptionOf({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } });
+  if (sub.error) return null;
+  return { u: x.u, ...sub, at: Number.isFinite(x.at) ? x.at : 0 };
+}
+
 export async function subscriptionCheck(sub) {
   const p = sub ? unb64u(sub.p256dh) : null;
   if (!p) return false;

@@ -20,7 +20,7 @@ import { GAMMA_LIMITS, keepGammaNames } from "./flows-rt-gamma.js";
 import { FALL_KEEP, FALL_LIMITS, FALL_STORE, createFallBook, flagged, fallContextOf, fallEarly, fallMode, fallRegular, fallWatch, realDay } from "./flows-fall.js";
 import { FALL_NOTE, alertsOf, noteDue, noteFacts, noteMode, noteOf, notesSent, validNote } from "./flows-fall-note.js";
 import { timeMs } from "./flows-live.js";
-import { PUSH, PUSH_STORE, makeVapid, pushMessage, pushMode, pushOpen, pushPick, pushRequest, pushTestMessage, pushVerdict, subscriptionCheck, subscriptionOf, vapidOf } from "./flows-push.js";
+import { PUSH, PUSH_STORE, makeVapid, pushMessage, pushMode, pushOpen, pushPick, pushRequest, pushTestMessage, pushVerdict, storedSub, subscriptionCheck, subscriptionOf, vapidOf } from "./flows-push.js";
 
 const T0 = Date.now();
 
@@ -1258,7 +1258,7 @@ export class RtHub {
           vapid = await vapidOf(made);
         }
         const subs = await this.store.get(PUSH_STORE.subs);
-        this.push.subs = (Array.isArray(subs) ? subs : []).filter((x) => x && typeof x.u === "string" && !subscriptionOf(x).error);
+        this.push.subs = (Array.isArray(subs) ? subs : []).map(storedSub).filter(Boolean);
         this.push.vapid = vapid;
         return !!vapid;
       })()

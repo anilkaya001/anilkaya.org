@@ -155,6 +155,8 @@ async function leafBattery(P) {
   const offCurve = P.b64u(P.concat([4], new Uint8Array(64).fill(7)));
   want(await P.subscriptionCheck({ p256dh: ua.pub }) === true && await P.subscriptionCheck({ p256dh: offCurve }) === false, "a key off the curve is refused when it is imported");
 
+  const kept = P.storedSub({ u: "anilkaya", endpoint: goodHosts[0], p256dh: ua.pub, auth: ua.auth, at: 5 });
+  want(kept && kept.u === "anilkaya" && kept.endpoint === goodHosts[0] && kept.at === 5 && P.storedSub({ endpoint: goodHosts[0], p256dh: ua.pub, auth: ua.auth }) === null && P.storedSub({ u: "x", endpoint: "https://example.com/p", p256dh: ua.pub, auth: ua.auth }) === null, "STORED: a kept device is read back by its member, endpoint and keys, and one without a member or off the allowlist is dropped");
   want(P.unb64u("") !== null && P.unb64u("AA") !== null && P.unb64u("AB") === null && P.unb64u("A") === null && P.unb64u("AA==") === null && P.unb64u("A+/A") === null, "BASE64URL: only the canonical unpadded url-safe form is read");
 
   const verdicts = [[201, "sent"], [202, "sent"], [404, "gone"], [410, "gone"], [429, "limited"], [500, "retry"], [503, "retry"], [400, "refused"], [401, "refused"], [403, "refused"], [413, "refused"], [null, "failed"], [undefined, "failed"]];
@@ -320,12 +322,16 @@ async function hubBattery(H) {
   await r.run(65, 1000);
 
   code = 201;
+  await r.route("POST", "/push", "anilkaya", sub);
   const r2 = rig(H, { store, start: r.state.t + 60000, status: () => 201 });
-  want((await (await r2.route("GET", "/push", "anilkaya")).json()).key === g.key, "RESTART: the signing key is the one kept");
-  await r2.route("POST", "/push", "anilkaya", sub);
+  const g2 = await (await r2.route("GET", "/push", "anilkaya")).json();
+  want(g2.key === g.key && g2.n === 1, "RESTART: the signing key and the device are the ones kept (" + g2.n + ")");
   r2.join(["wf"]);
   await r2.run(5);
   want(r2.sent.length === 0, `and a restored cluster is never sent again (${r2.sent.length})`);
+  r2.fake.push("option_trades", ot({ id: "p-5", executed_at: r2.state.t - 100, created_at: r2.state.t - 60 }));
+  await r2.run(2);
+  want(r2.sent.length === 0, `nor when a later print of it arrives after the restart (${r2.sent.length})`);
   r2.fake.push("option_trades", ot({ id: "p-4", option_symbol: NAME + "261002C00060000", expiry: "2026-10-02", executed_at: r2.state.t - 100, created_at: r2.state.t - 60 }));
   await r2.run(2);
   want(r2.sent.length === 1 && (opens(r2.sent[0], ua) || {}).title === NAME + " calls turned strong", `while a new one after the restart is (${r2.sent.length})`);
@@ -344,7 +350,33 @@ async function hubBattery(H) {
   await off.run(3);
   off.fake.push("option_trades", ot({ executed_at: off.state.t - 200, created_at: off.state.t - 160 }));
   await off.run(2);
-  want(off.sent.length === 0, "and nothing is sent");
+  want(off.sent.length === 0 && off.hub.status().fall.push.messages === 0 && ![...off.store.map.keys()].some((k) => k.startsWith(REAL.PUSH_STORE.sent)), "and nothing is sent, composed or kept");
+
+  const lateStore = memoryStore();
+  const before = rig(H, { store: lateStore, env: { FLOWS_FALL_PUSH: "off" } });
+  before.join(["wf"]);
+  await before.run(3);
+  before.fake.push("option_trades", ot({ executed_at: before.state.t - 200, created_at: before.state.t - 160 }));
+  await before.run(65, 1000);
+  const after = rig(H, { store: lateStore, start: before.state.t + 30000 });
+  await after.route("POST", "/push", "anilkaya", sub);
+  after.join(["wf"]);
+  await after.run(5);
+  want(after.sent.length === 0, `TURNED ON LATER: a cluster that turned strong while notifications were off is not sent when a restart restores it (${after.sent.length})`);
+
+  const mixed = memoryStore();
+  const mua = freshUa();
+  const memberSub = { u: "member1", endpoint: "https://fcm.googleapis.com/fcm/send/dev-2", p256dh: mua.pub, auth: mua.auth, at: 0 };
+  const rm = rig(H, { store: mixed });
+  await rm.route("POST", "/push", "anilkaya", sub);
+  mixed.map.set(REAL.PUSH_STORE.subs, [...mixed.map.get(REAL.PUSH_STORE.subs), memberSub]);
+  rm.hub.push.subs = null;
+  rm.hub.push.vapid = null;
+  rm.join(["wf"]);
+  await rm.run(3);
+  rm.fake.push("option_trades", ot({ executed_at: rm.state.t - 200, created_at: rm.state.t - 160 }));
+  await rm.run(2);
+  want(rm.sent.length === 1 && rm.sent[0].url === sub.endpoint, `OWNER ONLY: a member's device kept from an earlier switch receives nothing while the switch says owner (${rm.sent.map((x) => x.url.slice(-5)).join(",")})`);
 
   const refused = memoryStore({ failPut: (k) => k.startsWith(REAL.PUSH_STORE.sent) });
   const nr = rig(H, { store: refused });
@@ -430,6 +462,44 @@ const LEAF_PLANTS = [
   { id: "time-in-utc", transforms: [["\" expiry · \" + clock(a.ts),", "\" expiry · \" + new Date(a.ts).toISOString().slice(11, 16) + \" UTC\","]] },
   { id: "owner-switch-open-to-members", transforms: [["  if (m === \"owner\" && owner !== true) return false;\n", ""]] },
 ];
+
+const HUB_PLANTS = [
+  { id: "restored-clusters-sent", transforms: [["    if (out.rows.length > 0 && !meta.restored) this.pushQueue(out.rows, session);", "    if (out.rows.length > 0) this.pushQueue(out.rows, session);"]] },
+  { id: "sent-list-not-kept", transforms: [["      await this.store.put(PUSH_STORE.sent + session, [...sent].slice(-PUSH.sentMax));", "      void PUSH.sentMax;"]] },
+  { id: "gone-device-kept", transforms: [["      this.push.subs = this.push.subs.filter((x) => !gone.has(x.endpoint));\n", ""]] },
+  { id: "every-device-sent", transforms: [["    await this.pushDeliver(message, (u) => pushOpen(this.env, this.isOwner(u)), now);", "    await this.pushDeliver(message, () => true, now);"]] },
+  { id: "signing-key-not-kept", transforms: [["          await this.store.put(PUSH_STORE.key, made);\n", ""]] },
+  { id: "kept-devices-dropped-on-reload", transforms: [["        this.push.subs = (Array.isArray(subs) ? subs : []).map(storedSub).filter(Boolean);", "        this.push.subs = (Array.isArray(subs) ? subs : []).filter((x) => x && typeof x.u === \"string\" && !subscriptionOf(x).error);"]] },
+  { id: "test-without-a-wait", transforms: [["      if (Number.isFinite(last) && now - last < PUSH.testEveryMs) {", "      if (false) {"]] },
+  { id: "route-open-to-members", transforms: [["    if (!u || !pushOpen(this.env, this.isOwner(u)) || !this.store) return fail(404, \"push_off\", \"Not found\");", "    if (!u || !this.store) return fail(404, \"push_off\", \"Not found\");"]] },
+  { id: "switch-off-still-sends", transforms: [["    return pushMode(this.env) !== \"off\" && fallMode(this.env) !== \"off\" && !!this.store;", "    return fallMode(this.env) !== \"off\" && !!this.store;"]] },
+];
+
+const ROUTE_PLANTS = [
+  { id: "rail-off-still-asked", transforms: [["  if (sw.mode !== \"on\" || !ns || typeof ns.idFromName !== \"function\"", "  if (!ns || typeof ns.idFromName !== \"function\""]] },
+  { id: "cross-origin-write", transforms: [["    if (request.method === \"GET\") return forward(stub, u, \"GET\", \"/push\");\n    requireSameOrigin(request);\n", "    if (request.method === \"GET\") return forward(stub, u, \"GET\", \"/push\");\n"]] },
+  { id: "member-taken-for-owner", transforms: [["    if (!u || !pushOpen(env, isOwner(env, u) === true)) throw HttpError.of(\"push_off\");", "    if (!u || !pushOpen(env, true)) throw HttpError.of(\"push_off\");"]] },
+  { id: "unknown-code-passed", transforms: [["    if (Object.hasOwn(ERRORS, code)) throw", "    if (code) throw"]] },
+  { id: "worker-without-its-scope", transforms: [[", \"Service-Worker-Allowed\": \"/flows/\"", ""]] },
+  { id: "member-not-forwarded", transforms: [["    const headers = { \"X-RT-User\": u };", "    const headers = {};"]] },
+];
+
+{
+  let killed = 0;
+  for (const m of HUB_PLANTS) {
+    const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
+    const caught = (await hubBattery(mod)).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the hub battery`);
+    if (caught) killed++;
+  }
+  for (const m of ROUTE_PLANTS) {
+    const mod = await loadMutated("server/routes/flows-push.js", m.transforms);
+    const caught = (await routeBattery(mod)).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the route battery`);
+    if (caught) killed++;
+  }
+  eq(killed, HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build of the hub and the routes fails");
+}
 
 {
   let killed = 0;
