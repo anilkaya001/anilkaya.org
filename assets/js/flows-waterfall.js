@@ -447,7 +447,21 @@
     const after = c.na && finite(c.na.ts) ? c.na : null;
     const b = before === null ? "Headlines before the first print were not read." : before === 0 ? "No headline in the two hours before the first print." : before + (before === 1 ? " headline" : " headlines") + " in the two hours before the first print.";
     const a = after ? " First headline after it: " + after.min + " min later, " + JSON.stringify(String(after.h || "")) + "." : c.nau === 1 ? " Headlines after it were not read." : " No headline after it yet.";
-    return b + a;
+    const late = newsLate(c);
+    return b + a + (late === null ? "" : " It came " + late + " min after the cluster turned strong.");
+  }
+
+  function newsLate(c) {
+    const after = c && c.na && finite(c.na.ts) ? c.na : null;
+    return after && finite(c.ss) && after.ts > c.ss ? Math.max(0, Math.round((after.ts - c.ss) / 60000)) : null;
+  }
+
+  function newsChip(c) {
+    const late = newsLate(c);
+    if (late === null) return null;
+    const n = el("span", "wf-sw is-news", "News");
+    n.title = "A headline on " + c.t + " came " + late + " min after this cluster turned strong, " + c.na.min + " min after its first print.";
+    return n;
   }
 
   function paintClusters() {
@@ -464,6 +478,8 @@
       nm.append(el("b", "", c.t), el("span", "wf-side " + (c.r === "c" ? "is-up" : "is-down"), (c.r === "c" ? "▲ Call " : "▼ Put ") + F.day(c.e)));
       const fd = fdaChip(c);
       if (fd) nm.append(fd);
+      const nw = newsChip(c);
+      if (nw) nm.append(nw);
       const sc = el("span", "wf-sc");
       const nn = noteOf(c.ck);
       if (nn) nm.prepend(nmark());

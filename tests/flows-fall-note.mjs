@@ -188,6 +188,15 @@ function leafBattery(M) {
   const blank = M.alertOf({ ...cluster({ fd: 1, fdw: "soon" }), ss: at("14:20") }, null, DAY);
   want(forged && forged.fd === null && forged.fdw === null && blank && blank.fd === 1 && blank.fdw === null, "and drops a code outside the three or a window that is not a span");
 
+  const hl = M.plainHeadline("  Acme\u202e wins\u0007 a\u200b contract\n\n now  ");
+  want(hl === "Acme wins a contract now", `a headline loses control, direction and zero-width characters and keeps one space between words (${JSON.stringify(hl)})`);
+  const cut = M.plainHeadline("word ".repeat(60));
+  want(cut.length <= M.FALL_ALERT.headlineMax && cut.endsWith("\u2026") && !cut.includes("wor\u2026"), `a long one is cut at a word with an ellipsis (${cut.length})`);
+  want(M.plainHeadline("   ") === null && M.plainHeadline(null) === null && M.plainHeadline(5) === null, "and nothing readable is no headline");
+  const nws = M.alertOf({ ...cluster({ nb: 2, na: { ts: at("14:40"), min: 35, h: "Acme\u202e wins" }, nau: 0 }), ss: at("14:20") }, null, DAY);
+  want(nws && nws.nb === 2 && nws.na && nws.na.ts === at("14:40") && nws.na.min === 35 && nws.na.h === "Acme wins" && nws.nau === 0, "the strong row carries the headlines before, the first after with its time, its minutes and its cleaned text, and whether the stretch after was heard");
+  const nq = M.alertOf({ ...cluster({ nb: -1, na: { ts: "x", min: 3 }, nau: 1 }), ss: at("14:20") }, null, DAY);
+  want(nq && nq.nb === null && nq.na === null && nq.nau === 1, "and drops a count or a headline it cannot read, never as a zero");
   const due = (c, prev, o) => M.noteDue(c, prev, o);
   want(!due({ ck: "x", s: FALL_RULE.strongAt - 1, pc: 1 }, null) && due({ ck: "x", s: FALL_RULE.strongAt, pc: 1 }, null), "a cluster earns a note from the strong line");
   want(!due({ ck: "x", s: 90, pc: 199 }, { k: 1, pc: 100 }) && due({ ck: "x", s: 90, pc: 200 }, { k: 1, pc: 100 }), "a second when its premium has doubled");
@@ -220,7 +229,10 @@ const PLANTS = [
   { name: "the FDA left out of the prompt", transforms: [["  if (Object.hasOwn(FDA_SAID, facts.fda)) lines.push(FDA_SAID[facts.fda]);\n", ""]] },
   { name: "no room for the FDA sentence", transforms: [["  const extra = fdaNamed(facts) ? 1 : 0;", "  const extra = 0;"]] },
   { name: "the best print's state over the cluster's", transforms: [["  const fd = fdaCodeOk(cluster.fd) ? cluster.fd : top && fdaCodeOk(top.fd) ? top.fd : null;", "  const fd = top && fdaCodeOk(top.fd) ? top.fd : fdaCodeOk(cluster.fd) ? cluster.fd : null;"]] },
-  { name: "a forged window kept on the strong row", transforms: [["    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n  };", "    fd: c.fd, fdw: c.fdw,\n  };"]] },
+  { name: "a forged window kept on the strong row", transforms: [["    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n    nb:", "    fd: c.fd, fdw: c.fdw,\n    nb:"]] },
+  { name: "control characters kept in a headline", transforms: [["  const t = h.replace(HIDDEN_RE, \" \").replace(/\\s+/g, \" \").trim();", "  const t = h.trim();"]] },
+  { name: "the headline after left off the strong row", transforms: [["na: newsAfterOf(c.na), nau:", "na: null, nau:"]] },
+  { name: "a long headline kept whole on the strong row", transforms: [["  if (t.length <= max) return t;", "  return t;"]] },
   { name: "digits allowed", transforms: [["const DIGIT = /[0-9]/;", "const DIGIT = /(?!)/;"]] },
   { name: "the forecast words dropped", transforms: [["[\"forecast\", new RegExp(", "[\"forecast\", /(?!)/, new RegExp("]] },
   { name: "attribution words dropped", transforms: [["[\"who\", new RegExp(", "[\"who\", /(?!)/, new RegExp("]] },

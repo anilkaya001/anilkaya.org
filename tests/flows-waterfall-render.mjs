@@ -59,11 +59,16 @@ const LATE = W.T0 + 420 * 2500 + 1000;
 function world() {
   const s = W.session();
   s.book.setContext(W.context({ fda: W.fdaBlock() }));
+  const lead = s.book.add(W.printOf({ id: "known-0", t: W.NAMES[6], at: LATE - 300000, right: "c", strike: 112, spot: 100, oi: 300, size: 250, price: 1.2, vol: 600, dte: 9, delta: 0.2, bid: 1.1, ask: 1.2, iv: 0.5 }));
+  ok(lead.row && !flagged(lead.row), `a smaller print five minutes earlier opens the known cluster without flagging it (${lead.row && lead.row.s})`);
   const known = W.printOf({ id: "known-1", t: W.NAMES[6], at: LATE, right: "c", strike: 110, spot: 100, oi: 300, size: 3000, price: 1.2, vol: 3600, dte: 9, delta: 0.35, sweep: true, bid: 1.1, ask: 1.2, iv: 0.55 });
   const out = s.book.add(known);
   ok(out.row && flagged(out.row) && out.row.c[3] === null, `the known print is flagged with no reach, its name carries no market value (${out.row && out.row.s})`);
   const headline = s.book.headline({ ts: LATE + 120000, tickers: [W.NAMES[6]], headline: "<b>Bold</b> claim & more" });
   ok(headline === 1, "a headline for the known name is kept");
+  const between = s.book.meta().clusters.slice(0, 4).find((c) => Number.isFinite(c.ss) && c.ss > c.first + 120000 && c.t !== W.NAMES[6] && c.t !== W.NAMES[2]);
+  ok(between, "one of the strongest clusters turned strong well after its first print");
+  ok(s.book.headline({ ts: Math.floor((between.first + between.ss) / 2), tickers: [between.t], headline: "A headline between" }) === 1, "and a headline on its name comes between its first print and its strong line");
   s.book.hear(LATE + 600000, 1);
   const rows = [...s.rows, out.row];
   const meta = s.book.meta();
@@ -89,6 +94,8 @@ const fdaChip = (page, id) => page.evaluate((id) => {
   const c = li && li.querySelector(".wf-sw.is-fda");
   return { row: !!li, chip: c ? c.textContent : null, title: c ? c.title : null, label: li ? li.querySelector(".wf-rb").getAttribute("aria-label") : "" };
 }, id);
+const newsLate = (c) => (c && c.na && Number.isFinite(c.na.ts) && Number.isFinite(c.ss) && c.na.ts > c.ss ? Math.max(0, Math.round((c.na.ts - c.ss) / 60000)) : null);
+const newsTitle = (c) => (newsLate(c) === null ? null : "A headline on " + c.t + " came " + newsLate(c) + " min after this cluster turned strong, " + c.na.min + " min after its first print.");
 const detailText = (page) => page.evaluate(() => [...document.querySelectorAll("#wfDetail .wf-notes p")].map((p) => p.textContent));
 
 const withNote = (meta, note) => ({ ...meta, notes: [note, ...(meta.notes || [])].sort((a, b) => b.at - a.at) });
@@ -174,6 +181,8 @@ async function battery(browser, served = {}) {
   const listed = w.meta.clusters.filter((c) => Number.isFinite(c.s));
   const cf = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].map((b) => { const c = b.querySelector(".wf-sw.is-fda"); return c ? [c.textContent, c.title] : null; }));
   const cfWant = (c) => (c.fd === 1 && c.t === W.NAMES[6] ? FDA_WITHIN : c.fd === 2 && c.t === W.NAMES[2] ? FDA_OVERLAP : null);
+  const cn = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].map((b) => { const c = b.querySelector(".wf-sw.is-news"); return c ? [c.textContent, c.title] : null; }));
+  want(cn.length > 0 && cn.some((x) => x) && listed.some((c, i) => i < cn.length && c.na && newsLate(c) === null) && cn.every((x, i) => listed[i] && (newsTitle(listed[i]) === null ? x === null : x && x[0] === "News" && x[1] === newsTitle(listed[i]))), "news");
   want(cf.length > 0 && cf.some((x) => x) && cf.every((x, i) => listed[i] && (cfWant(listed[i]) === null ? x === null : x && x[0] === "FDA" && x[1] === cfWant(listed[i]))), "fda");
   const reachOfRow = (c) => (Number.isFinite(c.z) && c.z >= 0.05 ? " · " + fixedHalfUp(c.z, 1) + " typical moves out · " : null);
   want(cl.length > 0 && cl.some((x, i) => reachOfRow(listed[i])) && cl.some((x, i) => !reachOfRow(listed[i])) && cl.every(([t, line], i) => listed[i] && t === listed[i].t && (reachOfRow(listed[i]) ? line.includes(reachOfRow(listed[i])) : !line.includes("typical moves"))), "norms");
@@ -220,6 +229,8 @@ async function battery(browser, served = {}) {
   want(Number.isFinite(known.z) && known.z > 0 && fk["Distance"] === reachText(known.z) && Number.isFinite(known.ivg) && fk["IV vs 30-day"] === gapText(known.ivg) && Number.isFinite(known.ivp) && fk["IV percentile"] === String(known.ivp), "norms");
   const notes = await page.evaluate(() => ({ html: document.getElementById("wfDetail").innerHTML, text: document.getElementById("wfDetail").textContent }));
   want(notes.text.includes("<b>Bold</b> claim & more") && !/<b>Bold<\/b>/.test(notes.html), "text");
+  const kc = w.meta.clusters.find((c) => c.ck === known.ck);
+  want(kc && newsLate(kc) !== null && (await detailText(page)).some((t) => t.endsWith(" It came " + newsLate(kc) + " min after the cluster turned strong.")), "news");
   const kf = await fdaChip(page, "known-1");
   want(kf.chip === "FDA" && kf.title === FDA_WITHIN && kf.label.includes("an FDA catalyst dated within its life") && (await detailText(page)).includes(FDA_WITHIN), "fda");
 
@@ -321,6 +332,10 @@ const PLANTS = [
   { id: "norms-zero-for-a-name-without", why: "norms", t: [["factLine(\"Distance\", distanceOf(row.z),", "factLine(\"Distance\", distanceOf(row.z) || \"0.0 typical moves out\","]] },
   { id: "percentile-left-off", why: "norms", t: [["finite(row.ivp) ? F.int(row.ivp) : null", "null"]] },
   { id: "cluster-reach-from-the-score", why: "norms", t: [["const reach = reachOf(c.z);", "const reach = reachOf(c.s / 10);"]] },
+  { id: "news-chip-for-a-headline-before-strong", why: "news", t: [["return after && finite(c.ss) && after.ts > c.ss ? Math.max(0, Math.round((after.ts - c.ss) / 60000)) : null;", "return after ? Math.max(0, Math.round((after.ts - (finite(c.ss) ? Math.min(c.ss, after.ts) : after.ts)) / 60000)) : null;"]] },
+  { id: "news-chip-left-off", why: "news", t: [["      if (nw) nm.append(nw);\n", ""]] },
+  { id: "news-minutes-from-the-first-print", why: "news", t: [["\" min after this cluster turned strong, \" + c.na.min", "\" min after this cluster turned strong, \" + late"]] },
+  { id: "news-sentence-left-off-the-detail", why: "news", t: [["    return b + a + (late === null ? \"\" : \" It came \" + late + \" min after the cluster turned strong.\");", "    return b + a;"]] },
   { id: "fda-chip-for-a-clear-name", why: "fda", t: [["    if (x.fd === 1) return \"The FDA calendar dates", "    if (x.fd === 1 || x.fd === 0) return \"The FDA calendar dates"]] },
   { id: "fda-overlap-said-as-within", why: "fda", t: [["    if (x.fd === 2) return \"The FDA calendar's window", "    if (x.fd === 2) return \"The FDA calendar dates a drug catalyst for \" + x.t + \" within this expiry's life.\";\n    if (x.fd === 9) return \"The FDA calendar's window"]] },
   { id: "fda-left-off-the-detail", why: "fda", t: [["    if (fda) notes.append(note(fda));\n", ""]] },
@@ -332,7 +347,7 @@ const PLANTS = [
 const mine = PLANTS.filter((_, k) => k % PART.n === PART.i - 1);
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
-  eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, arrival, announce, lag, freeze, keys, closed, off and link");
+  eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, keys, closed, off and link");
 
   for (const [width, height] of PART.i === 1 ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
     const w = world();

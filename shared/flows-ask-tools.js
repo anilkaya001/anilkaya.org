@@ -370,6 +370,16 @@ export function movedText(out, outB = null) {
   return said.length ? "after it turned strong its stock moved " + said.join(", then ") : null;
 }
 
+function newsFact(r, kept) {
+  const na = r.na && Number.isSafeInteger(r.na.min) && r.na.min >= 0 ? r.na : null;
+  if (na) {
+    const late = finite(na.ts) && finite(r.ts) && na.ts > r.ts ? Math.round((na.ts - r.ts) / 60000) : null;
+    return "the first headline on " + r.t + " came " + na.min + (na.min === 1 ? " minute" : " minutes") + " after the cluster's first print" + (late !== null ? " and " + late + (late === 1 ? " minute" : " minutes") + " after it turned strong" : "");
+  }
+  if (r.nau === 0) return "no headline on " + r.t + (kept ? " came after its first print in that session" : " has come since its first print");
+  return null;
+}
+
 function fdaFact(r) {
   const w = fdaWindowOk(r.fdw) ? r.fdw.split("/") : null;
   if (r.fd === 1) return "the FDA calendar dates a drug catalyst for " + r.t + " within its expiry's life" + (w ? (w.length === 1 ? ", dated " + w[0] : ", dated within " + w[0] + " to " + w[1]) : "");
@@ -406,6 +416,8 @@ export function waterfallFacts(body, { ticker = "" } = {}) {
     if (paid) parts.push("the best print priced at " + paid + (rank ? ", which stood at " + rank : ""));
     const fda = fdaFact(r);
     if (fda) parts.push(fda);
+    const news = newsFact(r, b.kept === true);
+    if (news) parts.push(news);
     const moved = movedText(r.out, r.outB);
     if (moved) parts.push(moved);
     const at = new Date(r.ts).toISOString();
