@@ -183,6 +183,10 @@ async function leafBattery(P) {
   want(P.pushMessage([row({ n: 1, pc: 4500000 })]).body.includes("$45.0K in 1 print ·"), "a single print is a print");
   const batch = P.pushMessage([row({ id: "A1", t: "SYA101", s: 71 }), row({ id: "A2", t: "SYA202", r: "p", s: 90, ts: T0 + 60000 }), row({ id: "A3", t: "SYA303", s: 75 }), row({ id: "A4", t: "SYA404", s: 80 }), row({ id: "A5", t: "SYA505", s: 72 }), row({ id: "A6", t: "SYA606", s: 73 })]);
   want(batch && batch.title === "6 clusters turned strong" && batch.body === "SYA202 puts 90 · SYA404 calls 80 · SYA303 calls 75 · SYA606 calls 73 and 2 more · 18:05 TRT" && batch.url === "/flows/waterfall/", "several clusters are one message, the strongest named first (" + (batch && batch.body) + ")");
+  want(P.pushMessage([row({ fd: 1, fdw: "2026-12-15" })]).body === "Score 82 · $1.23M in 6 prints · 18 Dec expiry · FDA date before expiry · 18:04 TRT" && P.pushMessage([row({ fd: 2, fdw: "2026-10-01/2026-12-31" })]).body === "Score 82 · $1.23M in 6 prints · 18 Dec expiry · FDA window overlaps expiry · 18:04 TRT", "a cluster whose name the FDA calendar dates inside the option's life, or a window overlapping it, says so before the time");
+  want(!/FDA/.test(P.pushMessage([row({ fd: 0 })]).body) && !/FDA/.test(P.pushMessage([row({ fd: 7 })]).body), "and one the calendar clears, or a code outside the three, says nothing of it");
+  const fdaBatch = P.pushMessage([row({ id: "F1", t: "SYA101", s: 71, fd: 1 }), row({ id: "F2", t: "SYA202", r: "p", s: 90, ts: T0 + 60000, fd: 0 })]);
+  want(fdaBatch && fdaBatch.body === "SYA202 puts 90 · SYA101 calls 71 (FDA) · 18:05 TRT", "and in a batch the name is marked (" + (fdaBatch && fdaBatch.body) + ")");
   want(P.pushMessage([]) === null && P.pushMessage([row({ t: "" })]) === null, "nothing readable is no message");
   const texts = [one, batch, P.pushTestMessage(T0)].map((m) => m.title + " " + m.body).join(" ");
   want(!/whale|tape|unusual|insider|ET\b|EST|EDT|UTC/i.test(texts), "the words say the house's: no provider's name, no tape, no insider claim, only TRT");
@@ -643,10 +647,13 @@ const LEAF_PLANTS = [
   { id: "suffix-without-its-dot", transforms: [["suffix: Object.freeze([\".notify.windows.com\", \".push.apple.com\"]),", "suffix: Object.freeze([\"notify.windows.com\", \"push.apple.com\"]),"]] },
   { id: "credentials-in-the-endpoint", transforms: [["if (u.protocol !== \"https:\" || u.username || u.password || u.port || u.hash) return null;", "if (u.protocol !== \"https:\" || u.port || u.hash) return null;"]] },
   { id: "gone-read-as-refused", transforms: [["  if (status === 404 || status === 410) return \"gone\";", ""]] },
+  { id: "fda-pushed-for-a-cleared-cluster", transforms: [["const fdaOf = (a) => (a.fd === 1 || a.fd === 2 ? FDA_PUSH[a.fd] : null);", "const fdaOf = (a) => (a.fd === 1 || a.fd === 2 ? FDA_PUSH[a.fd] : a.fd === 0 ? \"FDA clear\" : null);"]] },
+  { id: "fda-overlap-pushed-as-a-date", transforms: [["Object.freeze({ 1: \"FDA date before expiry\", 2: \"FDA window overlaps expiry\" });", "Object.freeze({ 1: \"FDA date before expiry\", 2: \"FDA date before expiry\" });"]] },
+  { id: "fda-left-out-of-the-push", transforms: [["\" expiry · \" + (fdaOf(a) ? fdaOf(a) + \" · \" : \"\") + clock(a.ts),", "\" expiry · \" + clock(a.ts),"]] },
   { id: "stale-cluster-pushed", transforms: [["    if (r.ts < now - PUSH.freshMs || r.ts > now + PUSH.aheadMs) continue;", "    if (r.ts > now + PUSH.aheadMs) continue;"]] },
   { id: "sent-cluster-pushed-again", transforms: [["if (!pushable(r) || (sent instanceof Set && sent.has(r.id))) continue;", "if (!pushable(r)) continue;"]] },
   { id: "no-session-cap", transforms: [["  return { pick: out.slice(0, room), capped: Math.max(0, out.length - room) };", "  return { pick: out, capped: 0 };"]] },
-  { id: "time-in-utc", transforms: [["\" expiry · \" + clock(a.ts),", "\" expiry · \" + new Date(a.ts).toISOString().slice(11, 16) + \" UTC\","]] },
+  { id: "time-in-utc", transforms: [["\" · \" : \"\") + clock(a.ts),", "\" · \" : \"\") + new Date(a.ts).toISOString().slice(11, 16) + \" UTC\","]] },
   { id: "owner-switch-open-to-members", transforms: [["  if (m === \"owner\" && owner !== true) return false;\n", ""]] },
 ];
 

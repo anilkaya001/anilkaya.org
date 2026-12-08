@@ -9,6 +9,8 @@ import { createFakeVendor, fetchFor, createFakeVendorSocket, createVirtualTimers
 import { loadMutated } from "./truth/mutants.mjs";
 import { cronStrings, dayFirings } from "./lib/d1-budget.mjs";
 import { expect, moduleSource, slice } from "./lib/source-scan.mjs";
+import { shapeFdaCalendar } from "../shared/flows-catalysts.js";
+import { DatabaseSync } from "node:sqlite";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -317,6 +319,137 @@ function normBattery(M) {
   return bad;
 }
 
+const fdaRow = (t, target, o = {}) => ({ ticker: t, drug: "Drug " + t, indication: "Indication", catalyst: "PDUFA", status: "Pending", target_date: target, has_options: true, unique_identifier: t + "|" + target, ...o });
+
+const FDA_NAMES = [NAME, "SYA202", "SYB303", "SYC404", "SYD505"];
+
+const fdaCalendar = () => shapeFdaCalendar([
+  fdaRow(NAME, "2026-10-05"), fdaRow(NAME, "2026 Q4"), fdaRow("SYB303", "2026-Q4"), fdaRow("SYC404", "2026-10"), fdaRow("SYD505", "2026-09-29"),
+], { sessionDate: PREV });
+
+const fdaCtx = (M, block = fdaCalendar(), fdaSession = PREV) => M.fallContextOf({
+  session: PREV, t: FDA_NAMES, ed: FDA_NAMES.map(() => null), mcap: FDA_NAMES.map(() => 10), units: { ed: ["sessions", 1], mcap: ["usd", 1e-8] }, fda: block, fdaSession,
+});
+
+function fdaBattery(M) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const cx = fdaCtx(M);
+  const f = cx.fda;
+  want(f && f.known === true && f.session === PREV && f.through === "2027-01-27", `a complete calendar with every target read is known from its own session through its 120-day horizon (${f && f.known} ${f && f.session} ${f && f.through})`);
+  const at = (t, e, s = DAY, c = cx) => M.catalystBefore(c, s, t, e);
+  const w = at(NAME, "2026-10-09");
+  want(w.state === "within" && w.from === "2026-10-05" && w.to === "2026-10-05" && w.p === "day", `a catalyst dated to the day inside the option's life is within it, ahead of a wider window that starts earlier (${JSON.stringify(w)})`);
+  const ov = at("SYB303", "2026-10-09");
+  want(ov.state === "overlap" && ov.from === "2026-10-01" && ov.to === "2026-12-31" && ov.p === "quarter", `a quarter's window that only overlaps the option's life is an overlap, not within (${JSON.stringify(ov)})`);
+  want(at(NAME, "2026-10-04").state === "overlap", "a day after the expiry is no hit, and the quarter still overlaps");
+  const mo = at("SYC404", "2026-11-20");
+  want(mo.state === "within" && mo.p === "month" && mo.from === "2026-10-01" && mo.to === "2026-10-31", `a month wholly inside a longer life is within it (${JSON.stringify(mo)})`);
+  want(at("SYC404", "2026-10-09").state === "overlap", "and the same month only overlaps a life that ends inside it");
+  want(at("SYD505", "2026-10-09").state === "clear", "a catalyst dated before the session is not in the option's life");
+  want(at("SYA202", "2026-10-09").state === "clear", "a name the complete calendar does not list is clear inside its horizon");
+  want(at("SYA202", "2027-01-27").state === "clear" && at("SYA202", "2027-01-28").state === "unknown", "clear up to the last day the calendar covers, and unknown past it");
+  want(at("SYA202", "2026-10-09", "2026-09-28").state === "unknown", "a calendar built after the print's session clears nothing for it");
+  want(at("SYA202", "2026-09-29").state === "unknown" && at("SYA202", "2026-02-30").state === "unknown" && at("SYA202", "2026-10-09", "nope").state === "unknown", "an expiry before the session or an impossible day is unknown");
+  const plain = M.fallContextOf({ session: PREV, t: ["SYA202"], ed: [null], mcap: [10], units: { ed: ["sessions", 1], mcap: ["usd", 1e-8] } });
+  want(at("SYA202", "2026-10-09", DAY, plain).state === "unknown" && at(NAME, "2026-10-09", DAY, null).state === "unknown", "with no calendar the state is unknown, never clear");
+  const cut = shapeFdaCalendar([fdaRow("SYB303", "2026-10-20"), fdaRow("SYC404", "2026-11-10"), fdaRow("SYD505", "2026-12-15")], { sessionDate: PREV, cap: 2 });
+  const cc = fdaCtx(M, cut);
+  want(cut.rows.length === 2 && cut.inWindow === 3 && cc.fda.through === "2026-11-09", `a calendar cut at its row cap is known only up to the day before its last kept row (${cc.fda.through})`);
+  want(at("SYA202", "2026-11-09", DAY, cc).state === "clear" && at("SYA202", "2026-11-10", DAY, cc).state === "unknown", "so a name it does not list is clear before that day and unknown from it");
+  const loose = shapeFdaCalendar([fdaRow("SYB303", "2026-10-20"), fdaRow("SYC404", "sometime soon")], { sessionDate: PREV });
+  const lc = fdaCtx(M, loose);
+  want(loose.unparsed === 1 && lc.fda.through === null && at("SYA202", "2026-10-09", DAY, lc).state === "unknown", "a calendar with a target it could not read clears no name");
+  want(at("SYB303", "2026-10-30", DAY, lc).state === "within", "and still dates the catalysts it could read");
+  const empty = shapeFdaCalendar([], { sessionDate: PREV });
+  want(empty.status === "quiet" && fdaCtx(M, empty).fda.known === false && at("SYA202", "2026-10-09", DAY, fdaCtx(M, empty)).state === "unknown", "an empty calendar read clears no name");
+  want(fdaCtx(M, { status: "unavailable", reason: "not read" }).fda.known === false && fdaCtx(M, null).fda.known === false, "nor does a calendar that was not read");
+  want(fdaCtx(M, fdaCalendar(), null).fda.through === null && at("SYA202", "2026-10-09", DAY, fdaCtx(M, fdaCalendar(), null)).state === "unknown", "nor one whose session is not known");
+  const day = (t, d) => ({ t, tgt: { from: d, to: d, p: "day" } });
+  const unsorted = { status: "ok", rows: [day("SYB303", "2026-11-10"), day("SYC404", "2026-10-20")], inWindow: 3, unparsed: 0, horizonDays: 120 };
+  want(fdaCtx(M, unsorted).fda.through === null, "a cut calendar whose rows are not in date order is known nowhere");
+  for (const [why, row] of [["a bad ticker", { t: "bad ticker!", tgt: { from: "2026-10-05", to: "2026-10-05", p: "day" } }], ["a reversed window", { t: "SYB303", tgt: { from: "2026-10-09", to: "2026-10-05", p: "day" } }], ["an unknown precision", { t: "SYB303", tgt: { from: "2026-10-05", to: "2026-10-05", p: "unparsed" } }], ["an impossible day", { t: "SYB303", tgt: { from: "2026-02-30", to: "2026-03-01", p: "month" } }]]) {
+    const odd = fdaCtx(M, { status: "ok", rows: [day("SYC404", "2026-10-20"), row], inWindow: 2, unparsed: 0, horizonDays: 120 });
+    want(odd.fda.through === null && !odd.fda.names.has("SYB303") && odd.fda.names.has("SYC404") && at("SYB303", "2026-10-09", DAY, odd).state === "unknown", `a row with ${why} dates nothing and leaves every name unknown`);
+  }
+  want(M.fdaCode(w) === 1 && M.fdaWindow(w) === "2026-10-05" && M.fdaCode(ov) === 2 && M.fdaWindow(ov) === "2026-10-01/2026-12-31", "within is code 1 with its day, overlap code 2 with its window");
+  want(M.fdaCode({ state: "clear" }) === 0 && M.fdaWindow({ state: "clear" }) === null && M.fdaCode({ state: "unknown" }) === null && M.fdaCode({ state: "toString" }) === null && M.fdaCode(null) === null, "clear is code 0 with no window, and anything else is no code");
+  want(["2026-10-05", "2026-10-01/2026-12-31"].every(M.fdaWindowOk) && !["2026-10-05/2026-10-05", "2026-12-31/2026-10-01", "2026-02-30", "2026-10-05/", "x", null, 5].some(M.fdaWindowOk), "a window is a real day or a real span in order, and nothing else");
+
+  const book = M.createFallBook();
+  book.open(DAY, T0);
+  book.setContext(cx);
+  const r1 = book.add(ot({ id: "fd-1" })).row;
+  book.add(ot({ id: "fd-2", strike: "70.0000000000", option_symbol: NAME + "261009C00070000", size: 2000, premium: "160000.00", volume: 2600, executed_at: T0 + 60000, created_at: T0 + 60040 }));
+  want(r1 && r1.fd === 1 && r1.fdw === "2026-10-05", `a scored print carries the catalyst within its life (${r1 && r1.fd} ${r1 && r1.fdw})`);
+  const cl = book.clusterRows().find((x) => x.t === NAME);
+  const al = book.alertRows().find((x) => x.t === NAME);
+  want(cl && cl.fd === 1 && cl.fdw === "2026-10-05" && al && al.fd === 1 && al.fdw === "2026-10-05", `and so do its cluster and its strong row (${cl && cl.fd} ${al && al.fd})`);
+  const ob = book.add(ot({ id: "fd-ov", underlying_symbol: "SYB303", option_symbol: "SYB303261009C00060000", executed_at: T0 + 90000, created_at: T0 + 90040 })).row;
+  want(ob && ob.fd === 2 && ob.fdw === "2026-10-01/2026-12-31", `a print whose catalyst window only overlaps carries code 2 and the window (${ob && ob.fd} ${ob && ob.fdw})`);
+  const cr = book.add(ot({ id: "fd-cl", underlying_symbol: "SYA202", option_symbol: "SYA202261009C00060000", executed_at: T0 + 95000, created_at: T0 + 95040 })).row;
+  want(cr && cr.fd === 0 && cr.fdw === null, `a name the complete calendar does not list is clear, code 0 (${cr && cr.fd})`);
+  const late = M.createFallBook();
+  late.open(DAY, T0);
+  const l1 = late.add(ot({ id: "fl-1" })).row;
+  late.setContext(cx);
+  late.add(ot({ id: "fl-2", executed_at: T0 + 60000, created_at: T0 + 60040 }));
+  const lcl = late.clusterRows().find((x) => x.t === NAME);
+  want(l1 && l1.fd === null && lcl && lcl.fd === 1 && lcl.fdw === "2026-10-05", `a print scored before the calendar loaded carries no state, and its cluster takes the first state that comes (${l1 && l1.fd} ${lcl && lcl.fd})`);
+  const back = M.createFallBook();
+  back.restore(book.dump());
+  const bc = back.clusterRows().find((x) => x.t === NAME);
+  want(bc && bc.fd === 1 && bc.fdw === "2026-10-05", "a restored book keeps the state");
+  const held = M.createFallBook();
+  held.open(DAY, T0);
+  held.add(ot({ id: "fh-1", executed_at: T0 + 300000, created_at: T0 + 300040 }));
+  held.restore(book.dump());
+  const hc = held.clusterRows().find((x) => x.t === NAME);
+  want(hc && hc.fd === 1 && hc.fdw === "2026-10-05", `a restore into a book that saw the cluster with no calendar takes the saved state (${hc && hc.fd})`);
+  const forged = book.dump();
+  for (const c of forged.clusters) { c.fd = 7; c.fdw = "<b>"; }
+  const fb = M.createFallBook();
+  fb.restore(forged);
+  want(fb.clusterRows().length > 0 && fb.clusterRows().every((x) => x.fd === null && x.fdw === null), "a saved state that is not a code, or a window that is not a span, is dropped on restore");
+  return bad;
+}
+
+async function fdaLoadBattery(H, M = REAL) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE flows_payload (id TEXT PRIMARY KEY, payload TEXT NOT NULL)");
+  const put = (id, v) => db.prepare("INSERT OR REPLACE INTO flows_payload (id, payload) VALUES (?, ?)").run(id, typeof v === "string" ? v : JSON.stringify(v));
+  put("universe", { sessionDate: PREV, t: [NAME, "SYA202"], cols: { ed: [null, null], mcap: [10, 10] }, units: { ed: ["sessions", 1], mcap: ["usd", 1e-8] } });
+  put("events", { sessionDate: PREV, fda: shapeFdaCalendar([fdaRow(NAME, "2026-10-05")], { sessionDate: PREV }) });
+  const env = { DB: { prepare: (sql) => ({ first: async () => db.prepare(sql).get() ?? null }) } };
+  const load = async () => { try { return await H.loadFallContextFromD1(env); } catch (e) { return { failed: String(e && e.message) }; } };
+  const ctx = await load();
+  want(ctx && ctx.names instanceof Map && ctx.names.has(NAME) && ctx.fda && ctx.fda.known === true && ctx.fda.session === PREV && ctx.fda.through === "2027-01-27" && ctx.fda.names.has(NAME), `the hub reads the events payload's FDA calendar and its session in the same statement as the universe (${ctx && ctx.fda && JSON.stringify({ known: ctx.fda.known, session: ctx.fda.session, through: ctx.fda.through })})`);
+  want(ctx && ctx.fda && M.catalystBefore(ctx, DAY, NAME, "2026-10-09").state === "within" && M.catalystBefore(ctx, DAY, "SYA202", "2026-10-09").state === "clear", "and the context it builds dates the catalyst");
+  for (const [why, ev] of [["an events payload that is not JSON", "{not json"], ["an events payload with no calendar", { sessionDate: PREV }], ["no events row", null]]) {
+    if (ev === null) db.prepare("DELETE FROM flows_payload WHERE id = 'events'").run();
+    else put("events", ev);
+    const c = await load();
+    want(c && c.names instanceof Map && c.names.has(NAME) && c.fda && c.fda.known === false && M.catalystBefore(c, DAY, "SYA202", "2026-10-09").state === "unknown", `with ${why} the universe still loads and every name is unknown`);
+  }
+  db.prepare("DELETE FROM flows_payload WHERE id = 'universe'").run();
+  put("events", { sessionDate: PREV, fda: shapeFdaCalendar([fdaRow(NAME, "2026-10-05")], { sessionDate: PREV }) });
+  want((await load()) === null, "with no universe row there is no context, as before");
+  const r = srig(H, { ctx: fdaCtx(M) });
+  const a = r.join();
+  await r.run(3);
+  r.fake.push("option_trades", ot({ executed_at: r.state.t - 200 }));
+  await r.run(2);
+  const rows = wfRows(a);
+  const row = rows.find((x) => x.t === NAME);
+  want(row && row.fd === 1 && row.fdw === "2026-10-05", `the prints the hub sends carry the state (${row && row.fd} ${row && row.fdw})`);
+  const meta = wfMeta(a);
+  const mc = (meta.clusters || []).find((x) => x.t === NAME);
+  want(mc && mc.fd === 1 && mc.fdw === "2026-10-05", `and so does the cluster in the frame's meta (${mc && mc.fd})`);
+  return bad;
+}
+
 function switchBattery(M) {
   const bad = [];
   const want = (cond, msg) => { if (!cond) bad.push(msg); };
@@ -562,6 +695,7 @@ async function earlyHubBattery(H, M = REAL, jobs = ROUTES.keepOfJob) {
   deep(heardBattery(REAL), [], "and says what headlines came before and after a cluster only over the stretches it was listening, kept across a restart");
   deep(switchBattery(REAL), [], "and its switches");
   deep(normBattery(REAL), [], "and each scored print and cluster is set against the name's own past: its typical daily move over the sessions left, and its 30-day implied volatility and percentile at the last close");
+  deep(fdaBattery(REAL), [], "and each scored print and cluster says whether the FDA calendar dates a drug catalyst for its name inside the option's life, only overlaps it, rules one out, or cannot say");
   deep(REAL.FALL_FUNNEL, ["unshaped", "other-day", "leg", "adjusted", "extended", "fund", "small", "not-bought", "not-otm", "tenor", "seasoned", "report", "duplicate", "pass"], "the funnel's buckets, in the order the gates are tried");
   deep(Object.values(REAL.FALL_RULE.weights).reduce((a, b) => a + b, 0).toFixed(12), "1.000000000000", "the weights sum to one");
   ok(RT.RT_TOPIC_KEYS.includes("wf") && RT.RT_SOCKET_ONLY.includes("wf") && !RT.RT_DEFAULT_TOPICS.includes("wf"), "the waterfall is a socket-only topic asked for by name");
@@ -888,6 +1022,7 @@ async function alertBattery(H) {
 {
   deep(await alertBattery(HUB), [], "the hub derives the strong clusters from the Waterfall on its own connection, dates each by the print that turned it, sends it at once, again with its note, restores it after a restart and sends it marked closed after the close");
   deep(await heardHubBattery(HUB), [], "the hub beats the book's listening while the headlines channel is acknowledged, saves its headlines and listening under their own key and restores both, so a restart neither loses a count nor bridges its own gap");
+  deep(await fdaLoadBattery(HUB), [], "the hub reads the FDA calendar with the universe, keeps the universe when the calendar cannot be read, and sends the state with the prints and the clusters");
   deep(await earlyHubBattery(HUB), [], "from 07:00 ET the hub listens to the headlines alone on the Waterfall's own connection, and the prints join that connection at the open, so a cluster just after the open counts the two hours before it");
 }
 
@@ -995,6 +1130,30 @@ const NOTE_PLANTS = [
   { id: "second-note-not-said", transforms: [["again: prev !== null", "again: false"]] },
 ];
 
+const FDA_PLANTS = [
+  { id: "overlap-read-as-within", transforms: [["  const inside = hits.find((r) => r.from >= session && r.to <= expiry);", "  const inside = hits[0];"]] },
+  { id: "clear-past-the-horizon", transforms: [["f.session > session || expiry > f.through) return { state: \"unknown\" };", "f.session > session) return { state: \"unknown\" };"]] },
+  { id: "cut-calendar-read-as-complete", transforms: [["    if (block.inWindow <= block.rows.length) through = end;", "    if (true) through = end;"]] },
+  { id: "unparsed-targets-ignored", transforms: [["h > 0 && block.unparsed === 0 &&", "h > 0 &&"]] },
+  { id: "empty-calendar-read-as-clear", transforms: [["block.status !== \"ok\" || !Array.isArray(block.rows)) return { known: false,", "(block.status !== \"ok\" && block.status !== \"quiet\") || !Array.isArray(block.rows)) return { known: false,"]] },
+  { id: "window-ended-before-the-session-counted", transforms: [[".filter((r) => r.from <= expiry && r.to >= session)", ".filter((r) => r.from <= expiry)"]] },
+  { id: "unsorted-cut-trusted", transforms: [["    else if (sorted && last !== null) {", "    else if (last !== null) {"]] },
+  { id: "unreadable-row-ignored", transforms: [["  if (day !== null && !odd && Number.isSafeInteger(h)", "  if (day !== null && Number.isSafeInteger(h)"]] },
+  { id: "calendar-built-later-clears", transforms: [["|| f.session === null || f.session > session ||", "|| f.session === null ||"]] },
+  { id: "no-state-on-the-row", transforms: [["    fd: fdaCode(verdict.catalyst),\n", "    fd: null,\n"]] },
+  { id: "cluster-keeps-no-state", transforms: [["    if (c.fd === null && fdaCodeOk(row.fd)) {", "    if (false) {"]] },
+  { id: "state-lost-on-restore", transforms: [["ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: fdaCodeOk(c.fd) ? c.fd : null,", "ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: null,"]] },
+  { id: "restore-merge-ignores-the-state", transforms: [["      if (held.fd === null && fdaCodeOk(c.fd)) { held.fd = c.fd; held.fdw = fdaWindowOk(c.fdw) ? c.fdw : null; }\n", ""]] },
+  { id: "forged-state-kept-on-restore", transforms: [["ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null };", "ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: c.fd, fdw: c.fdw };"], ["    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n    ssp:", "    fd: c.fd, fdw: c.fdw,\n    ssp:"]] },
+];
+
+const FDA_HUB_PLANTS = [
+  { id: "hub-reads-no-calendar", transforms: [["ivp: parseJson(row.ivp, null), ...eventsOf(parseJson(row.ev, null)) });", "ivp: parseJson(row.ivp, null) });"]] },
+  { id: "calendar-read-without-its-session", transforms: [["json_extract(e.payload, '$.sessionDate', '$.fda')", "json_extract(e.payload, '$.fda')"]] },
+  { id: "calendar-session-taken-from-the-universe", transforms: [["? { fdaSession: ev[0], fda: ev[1] }", "? { fdaSession: null, fda: ev[1] }"]] },
+  { id: "a-bad-events-row-loses-the-universe", transforms: [["FROM flows_payload e WHERE e.id = 'events' AND json_valid(e.payload)) AS ev", "FROM flows_payload e WHERE e.id = 'events') AS ev"]] },
+];
+
 const BOOK_PLANTS = [
   { id: "strong-time-from-first-print", transforms: [["rule.strongAt) { c.ss = p.at; c.ssp =", "rule.strongAt) { c.ss = c.first; c.ssp ="]] },
   { id: "strong-clusters-oldest-first", transforms: [["    all.sort((a, b) => b.ss - a.ss ||", "    all.sort((a, b) => a.ss - b.ss ||"]] },
@@ -1018,7 +1177,7 @@ const NORM_PLANTS = [
   { id: "market-level-from-the-last-to-arrive", transforms: [["if (mkt === null || p.at >= mkt.at) mkt =", "mkt ="]] },
   { id: "market-level-from-extended-hours", transforms: [["(p.flags & (FLAGS.extended | FLAGS.canceled)) !== 0) return;", "(p.flags & FLAGS.canceled) !== 0) return;"]] },
   { id: "market-level-moves-after-the-crossing", transforms: [["    c.n++;\n    c.ct += p.size;", "    c.n++;\n    if (c.ss !== null) c.ssm = marketAt(p.at);\n    c.ct += p.size;"]] },
-  { id: "market-level-lost-on-restore", transforms: [["ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null };", "ssm: null };"]] },
+  { id: "market-level-lost-on-restore", transforms: [["ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd:", "ssm: null, fd:"]] },
   { id: "market-level-left-off-the-row", transforms: [["    ssm: Number.isFinite(c.ssm) ? c.ssm : null,\n  });", "    ssm: null,\n  });"]] },
   { id: "percentile-left-off-the-prints", transforms: [["return { z, ivg, ivp: Number.isFinite(u.ivp) ? Math.round(u.ivp) : null };", "return { z, ivg, ivp: null };"]] },
 ];
@@ -1108,6 +1267,18 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the norm battery`);
     if (caught) killed++;
   }
+  for (const m of FDA_PLANTS) {
+    const mod = await loadMutated("shared/flows-fall.js", m.transforms);
+    const caught = fdaBattery(mod).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the FDA battery`);
+    if (caught) killed++;
+  }
+  for (const m of FDA_HUB_PLANTS) {
+    const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
+    const caught = (await fdaLoadBattery(mod)).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the hub's FDA battery`);
+    if (caught) killed++;
+  }
   for (const m of ALERT_PLANTS) {
     const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
     const caught = (await alertBattery(mod)).length > 0;
@@ -1144,7 +1315,7 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the route battery`);
     if (caught) killed++;
   }
-  eq(killed, LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + EARLY_LEAF_PLANTS.length + EARLY_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
+  eq(killed, FDA_PLANTS.length + FDA_HUB_PLANTS.length + LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + EARLY_LEAF_PLANTS.length + EARLY_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
 }
 
 console.log(`flows-rt-fall: ${checks} checks passed`);

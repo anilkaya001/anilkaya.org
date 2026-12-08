@@ -58,6 +58,7 @@ const LATE = W.T0 + 420 * 2500 + 1000;
 
 function world() {
   const s = W.session();
+  s.book.setContext(W.context({ fda: W.fdaBlock() }));
   const known = W.printOf({ id: "known-1", t: W.NAMES[6], at: LATE, right: "c", strike: 110, spot: 100, oi: 300, size: 3000, price: 1.2, vol: 3600, dte: 9, delta: 0.35, sweep: true, bid: 1.1, ask: 1.2, iv: 0.55 });
   const out = s.book.add(known);
   ok(out.row && flagged(out.row) && out.row.c[3] === null, `the known print is flagged with no reach, its name carries no market value (${out.row && out.row.s})`);
@@ -80,6 +81,15 @@ function notesFor(meta, rows) {
     return noteOf(facts, said, LATE + (3 - i) * 60000, null);
   }));
 }
+
+const FDA_WITHIN = "The FDA calendar dates a drug catalyst for " + W.NAMES[6] + " within this expiry's life (dated Oct 6).";
+const FDA_OVERLAP = "The FDA calendar's window for a drug catalyst for " + W.NAMES[2] + ", Oct 1 to Dec 31, overlaps this expiry's life; the calendar does not say whether it falls before the expiry or after.";
+const fdaChip = (page, id) => page.evaluate((id) => {
+  const li = document.querySelector('#wfList .wf-r[data-id="' + id + '"]');
+  const c = li && li.querySelector(".wf-sw.is-fda");
+  return { row: !!li, chip: c ? c.textContent : null, title: c ? c.title : null, label: li ? li.querySelector(".wf-rb").getAttribute("aria-label") : "" };
+}, id);
+const detailText = (page) => page.evaluate(() => [...document.querySelectorAll("#wfDetail .wf-notes p")].map((p) => p.textContent));
 
 const withNote = (meta, note) => ({ ...meta, notes: [note, ...(meta.notes || [])].sort((a, b) => b.at - a.at) });
 
@@ -162,6 +172,9 @@ async function battery(browser, served = {}) {
   want(marked >= 1 && marked <= wnotes.length, "notes");
   const cl = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].map((b) => [b.querySelector(".wf-cn b").textContent, b.querySelector(".wf-cl").textContent]));
   const listed = w.meta.clusters.filter((c) => Number.isFinite(c.s));
+  const cf = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].map((b) => { const c = b.querySelector(".wf-sw.is-fda"); return c ? [c.textContent, c.title] : null; }));
+  const cfWant = (c) => (c.fd === 1 && c.t === W.NAMES[6] ? FDA_WITHIN : c.fd === 2 && c.t === W.NAMES[2] ? FDA_OVERLAP : null);
+  want(cf.length > 0 && cf.some((x) => x) && cf.every((x, i) => listed[i] && (cfWant(listed[i]) === null ? x === null : x && x[0] === "FDA" && x[1] === cfWant(listed[i]))), "fda");
   const reachOfRow = (c) => (Number.isFinite(c.z) && c.z >= 0.05 ? " · " + fixedHalfUp(c.z, 1) + " typical moves out · " : null);
   want(cl.length > 0 && cl.some((x, i) => reachOfRow(listed[i])) && cl.some((x, i) => !reachOfRow(listed[i])) && cl.every(([t, line], i) => listed[i] && t === listed[i].t && (reachOfRow(listed[i]) ? line.includes(reachOfRow(listed[i])) : !line.includes("typical moves"))), "norms");
   await tap("#wfTabs .ui-seg-i:nth-of-type(3)");
@@ -207,6 +220,8 @@ async function battery(browser, served = {}) {
   want(Number.isFinite(known.z) && known.z > 0 && fk["Distance"] === reachText(known.z) && Number.isFinite(known.ivg) && fk["IV vs 30-day"] === gapText(known.ivg) && Number.isFinite(known.ivp) && fk["IV percentile"] === String(known.ivp), "norms");
   const notes = await page.evaluate(() => ({ html: document.getElementById("wfDetail").innerHTML, text: document.getElementById("wfDetail").textContent }));
   want(notes.text.includes("<b>Bold</b> claim & more") && !/<b>Bold<\/b>/.test(notes.html), "text");
+  const kf = await fdaChip(page, "known-1");
+  want(kf.chip === "FDA" && kf.title === FDA_WITHIN && kf.label.includes("an FDA catalyst dated within its life") && (await detailText(page)).includes(FDA_WITHIN), "fda");
 
   await page.mouse.move(2, 2);
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
@@ -228,6 +243,8 @@ async function battery(browser, served = {}) {
     await page.waitForTimeout(150);
     const fb = await factsOf();
     const why = await page.evaluate(() => [...document.querySelectorAll("#wfDetail .wf-fact")].filter((f) => f.textContent.endsWith("—") && f.title).map((f) => f.querySelector("i").textContent));
+    const lf = await fdaChip(page, "late-1");
+    want(added.row.fd === 2 && lf.chip === "FDA" && lf.title === FDA_OVERLAP && lf.label.includes("an FDA window overlapping its life") && (await detailText(page)).includes(FDA_OVERLAP), "fda");
     want(added.row.z === null && added.row.ivp === null && fb["Distance"] === "—" && fb["IV vs 30-day"] === "—" && fb["IV percentile"] === "—" && ["Distance", "IV vs 30-day", "IV percentile"].every((k) => why.includes(k)), "norms");
   } else want(false, "norms");
 
@@ -244,6 +261,8 @@ async function battery(browser, served = {}) {
   await page.waitForTimeout(300);
   v = await read(page);
   want(v.rows[0] && v.rows[0].id === "late-2" && !v.held, "freeze");
+  const cf2 = await fdaChip(page, "late-2");
+  want(held.row && held.row.fd === 0 && cf2.row && cf2.chip === null && !/FDA/.test(cf2.label), "fda");
   try { await page.focus(`#wfList .wf-rb[data-id="late-2"]`, { timeout: 2500 }); await page.keyboard.press("ArrowDown"); } catch { want(false, "keys"); }
   const focused = await page.evaluate(() => document.activeElement && document.activeElement.dataset.id);
   want(focused === "late-1", "keys");
@@ -302,13 +321,18 @@ const PLANTS = [
   { id: "norms-zero-for-a-name-without", why: "norms", t: [["factLine(\"Distance\", distanceOf(row.z),", "factLine(\"Distance\", distanceOf(row.z) || \"0.0 typical moves out\","]] },
   { id: "percentile-left-off", why: "norms", t: [["finite(row.ivp) ? F.int(row.ivp) : null", "null"]] },
   { id: "cluster-reach-from-the-score", why: "norms", t: [["const reach = reachOf(c.z);", "const reach = reachOf(c.s / 10);"]] },
+  { id: "fda-chip-for-a-clear-name", why: "fda", t: [["    if (x.fd === 1) return \"The FDA calendar dates", "    if (x.fd === 1 || x.fd === 0) return \"The FDA calendar dates"]] },
+  { id: "fda-overlap-said-as-within", why: "fda", t: [["    if (x.fd === 2) return \"The FDA calendar's window", "    if (x.fd === 2) return \"The FDA calendar dates a drug catalyst for \" + x.t + \" within this expiry's life.\";\n    if (x.fd === 9) return \"The FDA calendar's window"]] },
+  { id: "fda-left-off-the-detail", why: "fda", t: [["    if (fda) notes.append(note(fda));\n", ""]] },
+  { id: "fda-left-off-the-cluster-rows", why: "fda", t: [["      if (fd) nm.append(fd);\n", ""]] },
+  { id: "fda-days-unformatted", why: "fda", t: [["return w ? (w.length === 1 ? F.day(w[0]) : F.day(w[0]) + \" to \" + F.day(w[1])) : null;", "return w ? w.join(\" to \") : null;"]] },
   { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
 ];
 
 const mine = PLANTS.filter((_, k) => k % PART.n === PART.i - 1);
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
-  eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, arrival, announce, lag, freeze, keys, closed, off and link");
+  eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, arrival, announce, lag, freeze, keys, closed, off and link");
 
   for (const [width, height] of PART.i === 1 ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
     const w = world();

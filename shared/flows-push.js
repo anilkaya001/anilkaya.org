@@ -259,6 +259,10 @@ const expiryOf = (e) => Number(e.slice(8, 10)) + " " + MONTHS[Number(e.slice(5, 
 
 const scoreOf = (s) => String(Math.round(s));
 
+const FDA_PUSH = Object.freeze({ 1: "FDA date before expiry", 2: "FDA window overlaps expiry" });
+
+const fdaOf = (a) => (a.fd === 1 || a.fd === 2 ? FDA_PUSH[a.fd] : null);
+
 export function pushMessage(rows) {
   const list = (Array.isArray(rows) ? rows : []).filter(pushable);
   if (!list.length) return null;
@@ -268,14 +272,14 @@ export function pushMessage(rows) {
     return {
       v: PUSH.v,
       title: a.t + " " + sideOf(a.r) + " turned strong",
-      body: "Score " + scoreOf(a.s) + " · " + moneyOf(a.pc) + " in " + a.n + (a.n === 1 ? " print" : " prints") + " · " + expiryOf(a.e) + " expiry · " + clock(a.ts),
+      body: "Score " + scoreOf(a.s) + " · " + moneyOf(a.pc) + " in " + a.n + (a.n === 1 ? " print" : " prints") + " · " + expiryOf(a.e) + " expiry · " + (fdaOf(a) ? fdaOf(a) + " · " : "") + clock(a.ts),
       tag: "fall:" + a.id,
       url: "/flows/waterfall/#ck=" + encodeURIComponent(a.id),
       ts: a.ts,
     };
   }
   const ranked = list.slice().sort((a, b) => b.s - a.s || a.ts - b.ts);
-  const shown = ranked.slice(0, PUSH.namesShown).map((a) => a.t + " " + sideOf(a.r) + " " + scoreOf(a.s));
+  const shown = ranked.slice(0, PUSH.namesShown).map((a) => a.t + " " + sideOf(a.r) + " " + scoreOf(a.s) + (fdaOf(a) ? " (FDA)" : ""));
   const more = ranked.length - shown.length;
   return {
     v: PUSH.v,

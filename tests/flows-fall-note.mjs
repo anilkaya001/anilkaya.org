@@ -152,6 +152,42 @@ function leafBattery(M) {
   const modelNorm = M.vetNote("{{ticker}} {{right}} buyers took {{premium}} across {{prints}} prints for {{expiry}}. The rule weighed opening size most; the prints alone do not show whether the buyer holds the stock. The best print's strike sits {{stretch}} out and it was priced at {{ivGap}}, which stood at {{ivPct}}.", normed);
   want(modelNorm.ok && modelNorm.dropped.length === 0 && modelNorm.text.includes("2.4 typical moves out") && modelNorm.text.includes("the 92nd percentile"), `a model's third sentence built from the norm slots is kept (${modelNorm.why} ${JSON.stringify(modelNorm.dropped)})`);
 
+  const fdaFacts = (o, rows = [row()], c = ctx()) => M.noteFacts(cluster(o), rows, { ctx: c, session: DAY });
+  const fw = fdaFacts({ fd: 1, fdw: "2026-10-05" });
+  const fo = fdaFacts({ fd: 2, fdw: "2026-10-01/2026-12-31" });
+  const fc = fdaFacts({ fd: 0 });
+  const fu = fdaFacts({});
+  want(fw.fda === "within" && fo.fda === "overlap" && fc.fda === "clear" && fu.fda === "unknown", `the cluster's FDA code is read as within, overlap, clear or unknown (${[fw.fda, fo.fda, fc.fda, fu.fda]})`);
+  want(fdaFacts({}, [row({ fd: 1 })]).fda === "within" && fdaFacts({ fd: 0 }, [row({ fd: 1 })]).fda === "clear" && fdaFacts({ fd: 9 }, [row({ fd: 9 })]).fda === "unknown", "the cluster's own state comes first, the best print's stands in for it, and a code outside the three is unknown");
+  const pw = M.notePrompt(fw).user, po = M.notePrompt(fo).user;
+  want(pw.includes(M.FDA_SAID.within) && !pw.includes(M.FDA_SAID.overlap) && po.includes(M.FDA_SAID.overlap) && !po.includes(M.FDA_SAID.within), "the prompt says within or overlap, whichever holds");
+  want(!/FDA/.test(M.notePrompt(fc).user) && !/FDA/.test(M.notePrompt(fu).user), "and names no FDA when the calendar rules a catalyst out or cannot say");
+  const named = "The FDA calendar dates a drug catalyst for {{ticker}} before {{expiry}}.";
+  want(M.vetSentence(named, fw).ok === true, "a sentence naming the FDA is kept when a catalyst is dated within the life");
+  want(M.vetSentence(named, fc).why === "entity" && M.vetSentence(named, fu).why === "entity", "and refused as a name the site did not give when the calendar rules one out or cannot say");
+  want(M.vetSentence(named, fo).why === "fda-window", "an overlapping window must be said as the calendar's window");
+  want(M.vetSentence("The FDA calendar's window for a drug catalyst for {{ticker}} overlaps the life to {{expiry}}.", fo).ok === true, "and is kept when it is");
+  const fourFda = ["{{ticker}} calls drew {{premium}}.", "They came in {{prints}} prints.", "They used {{strikes}} strikes.", "The FDA calendar dates a drug catalyst for {{ticker}} before {{expiry}}."].join(" ");
+  const kw = M.vetNote(fourFda, fw), kc = M.vetNote(fourFda, fc);
+  want(kw.ok && M.splitSentences(kw.raw).length === 4 && kw.dropped.length === 0, `a fourth sentence is kept when the FDA is named (${kw.why} ${JSON.stringify(kw.dropped)})`);
+  want(kc.ok && M.splitSentences(kc.raw).length === 3 && kc.dropped.some((d) => d.why === "entity"), "and not otherwise");
+  const fdaNormed = (o) => M.noteFacts(cluster({ ivp: 92, ...o }), [row({ z: 2.36, ivg: 12.34 })], { ctx: ctx(), session: DAY });
+  for (const g of [fw, fo, fdaNormed({ fd: 1, fdw: "2026-10-05" }), fdaNormed({ fd: 2, fdw: "2026-10-01/2026-12-31" })]) {
+    for (const lead of ["open", "lever", "urge", "reach", "crowd"]) {
+      const h = { ...g, leads: [lead] };
+      const r = M.ruleNote(h);
+      const v = M.vetNote(r.raw, h);
+      want(v.ok && v.dropped.length === 0 && r.text.length <= M.FALL_NOTE.textMax, `the rule's note with the FDA sentence for a ${lead} lead passes every check and fits (${v.why} ${JSON.stringify(v.dropped)} ${r.text.length})`);
+    }
+  }
+  want(M.ruleNote(fw).text.endsWith("The FDA calendar dates a drug catalyst for " + NAME + " within this expiry's life.") && M.ruleNote(fo).text.endsWith("The FDA calendar's window for a drug catalyst for " + NAME + " overlaps this expiry's life."), `the rule's note ends with the state in words (${M.ruleNote(fo).text.slice(-90)})`);
+  want(!/FDA/.test(M.ruleNote(fc).text) && !/FDA/.test(M.ruleNote(fu).text), "and says nothing of the FDA when the calendar rules a catalyst out or cannot say");
+  const fa = M.alertOf({ ...cluster({ fd: 2, fdw: "2026-10-01/2026-12-31" }), ss: at("14:20") }, null, DAY);
+  want(fa && fa.fd === 2 && fa.fdw === "2026-10-01/2026-12-31", "the strong row carries the state and its window");
+  const forged = M.alertOf({ ...cluster({ fd: 3, fdw: "2026-12-31/2026-10-01" }), ss: at("14:20") }, null, DAY);
+  const blank = M.alertOf({ ...cluster({ fd: 1, fdw: "soon" }), ss: at("14:20") }, null, DAY);
+  want(forged && forged.fd === null && forged.fdw === null && blank && blank.fd === 1 && blank.fdw === null, "and drops a code outside the three or a window that is not a span");
+
   const due = (c, prev, o) => M.noteDue(c, prev, o);
   want(!due({ ck: "x", s: FALL_RULE.strongAt - 1, pc: 1 }, null) && due({ ck: "x", s: FALL_RULE.strongAt, pc: 1 }, null), "a cluster earns a note from the strong line");
   want(!due({ ck: "x", s: 90, pc: 199 }, { k: 1, pc: 100 }) && due({ ck: "x", s: 90, pc: 200 }, { k: 1, pc: 100 }), "a second when its premium has doubled");
@@ -177,6 +213,14 @@ function leafBattery(M) {
 }
 
 const PLANTS = [
+  { name: "the FDA named whatever the calendar says", transforms: [["(w === \"FDA\" && named)) continue;", "w === \"FDA\") continue;"]] },
+  { name: "an overlapping window said as dated", transforms: [["  if (named && facts.fda === \"overlap\" && /\\bFDA\\b/.test(bare) && !/\\bwindow\\b/i.test(bare)) return { ok: false, why: \"fda-window\", culprit: \"FDA\" };\n", ""]] },
+  { name: "overlap read as within", transforms: [["fda: fd === 1 ? \"within\" : fd === 2 ? \"overlap\"", "fda: fd === 1 || fd === 2 ? \"within\" : fd === 2 ? \"overlap\""]] },
+  { name: "the FDA left out of the rule's note", transforms: [["  if (Object.hasOwn(FDA_RULE_SAID, facts.fda)) parts.push(FDA_RULE_SAID[facts.fda]);\n", ""]] },
+  { name: "the FDA left out of the prompt", transforms: [["  if (Object.hasOwn(FDA_SAID, facts.fda)) lines.push(FDA_SAID[facts.fda]);\n", ""]] },
+  { name: "no room for the FDA sentence", transforms: [["  const extra = fdaNamed(facts) ? 1 : 0;", "  const extra = 0;"]] },
+  { name: "the best print's state over the cluster's", transforms: [["  const fd = fdaCodeOk(cluster.fd) ? cluster.fd : top && fdaCodeOk(top.fd) ? top.fd : null;", "  const fd = top && fdaCodeOk(top.fd) ? top.fd : fdaCodeOk(cluster.fd) ? cluster.fd : null;"]] },
+  { name: "a forged window kept on the strong row", transforms: [["    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n  };", "    fd: c.fd, fdw: c.fdw,\n  };"]] },
   { name: "digits allowed", transforms: [["const DIGIT = /[0-9]/;", "const DIGIT = /(?!)/;"]] },
   { name: "the forecast words dropped", transforms: [["[\"forecast\", new RegExp(", "[\"forecast\", /(?!)/, new RegExp("]] },
   { name: "attribution words dropped", transforms: [["[\"who\", new RegExp(", "[\"who\", /(?!)/, new RegExp("]] },

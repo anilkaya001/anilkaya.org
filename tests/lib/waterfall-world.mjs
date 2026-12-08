@@ -5,6 +5,7 @@ import * as PAGES from "../../shared/flows-pages.js";
 import * as RT from "../../shared/flows-rt.js";
 import { createFallBook, fallContextOf, flagged } from "../../shared/flows-fall.js";
 import { easternInstant } from "../../shared/flows-freshness.js";
+import { shapeFdaCalendar } from "../../shared/flows-catalysts.js";
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const DAY = "2026-09-30";
@@ -47,8 +48,14 @@ export function printOf(o) {
   };
 }
 
-export function context() {
+export function fdaBlock() {
+  const row = (t, target) => ({ ticker: t, drug: "Drug " + t, indication: "Indication", catalyst: "PDUFA", status: "Pending", target_date: target, has_options: true, unique_identifier: t + "|" + target });
+  return shapeFdaCalendar([row(NAMES[6], "2026-10-06"), row(NAMES[2], "2026-Q4")], { sessionDate: PREV });
+}
+
+export function context({ fda = null } = {}) {
   return fallContextOf({
+    fda, fdaSession: fda ? PREV : null,
     session: PREV, t: NAMES, ed: NAMES.map((_, i) => (i % 9 === 4 ? 3 : 30 + i)), mcap: NAMES.map((_, i) => (i % 7 === 6 ? null : (2 + i * 3) * 1e9 * 1e-8)),
     sig: NAMES.map((_, i) => (i % 5 === 2 ? null : 1500 + i * 37)), iv30: NAMES.map((_, i) => (i % 5 === 2 ? null : 350 + i * 11)), ivp: NAMES.map((_, i) => (i % 5 === 2 ? null : (i * 13) % 101)),
     units: { ed: ["sessions", 1], mcap: ["usd", 1e-8], sig: ["fraction", 1e5], iv30: ["vol", 1000], ivp: ["pct100", 1] },

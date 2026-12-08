@@ -183,7 +183,71 @@ export function fallPrintOf(payload) {
 
 export const FALL_NORM_COLUMNS = Object.freeze(["sig", "iv30", "ivp"]);
 
-export function fallContextOf({ session = null, t = null, ed = null, mcap = null, units = null, sig = null, iv30 = null, ivp = null } = {}) {
+export const FDA_PRECISIONS = Object.freeze(["day", "month", "quarter", "half", "early", "mid", "late", "year"]);
+
+export const FDA_STATE = Object.freeze({ clear: 0, within: 1, overlap: 2 });
+
+const plusDays = (day, n) => new Date(Date.parse(day + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+
+export function fdaContextOf(block, session = null) {
+  const names = new Map();
+  if (!block || typeof block !== "object" || block.status !== "ok" || !Array.isArray(block.rows)) return { known: false, session: null, through: null, names };
+  let last = null, sorted = true, odd = false;
+  for (const r of block.rows) {
+    const g = r && r.tgt;
+    const from = g && realDay(g.from) ? g.from : null;
+    if (from !== null) {
+      if (last !== null && from < last) sorted = false;
+      last = from;
+    }
+    const t = upper(r && r.t);
+    if (!TICKER_RE.test(t) || from === null || !realDay(g.to) || from > g.to || !FDA_PRECISIONS.includes(g.p)) {
+      odd = true;
+      continue;
+    }
+    if (!names.has(t)) names.set(t, []);
+    names.get(t).push({ from, to: g.to, p: g.p });
+  }
+  const day = realDay(session) ? session : null;
+  const h = block.horizonDays;
+  let through = null;
+  if (day !== null && !odd && Number.isSafeInteger(h) && h > 0 && block.unparsed === 0 && Number.isSafeInteger(block.inWindow)) {
+    const end = plusDays(day, h);
+    if (block.inWindow <= block.rows.length) through = end;
+    else if (sorted && last !== null) {
+      const before = plusDays(last, -1);
+      through = before < end ? before : end;
+    }
+  }
+  return { known: true, session: day, through, names };
+}
+
+const byWindow = (a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.to < b.to ? -1 : a.to > b.to ? 1 : 0);
+
+export function catalystBefore(ctx, session, t, expiry) {
+  const f = ctx && ctx.fda;
+  if (!f || !(f.names instanceof Map) || !realDay(session) || !realDay(expiry) || expiry < session) return { state: "unknown" };
+  const hits = (f.names.get(t) || []).filter((r) => r.from <= expiry && r.to >= session).sort(byWindow);
+  const inside = hits.find((r) => r.from >= session && r.to <= expiry);
+  if (inside) return { state: "within", from: inside.from, to: inside.to, p: inside.p };
+  if (hits.length) return { state: "overlap", from: hits[0].from, to: hits[0].to, p: hits[0].p };
+  if (!f.known || f.through === null || f.session === null || f.session > session || expiry > f.through) return { state: "unknown" };
+  return { state: "clear" };
+}
+
+export const fdaCode = (c) => (c && Object.hasOwn(FDA_STATE, c.state) ? FDA_STATE[c.state] : null);
+
+export const fdaWindow = (c) => (c && (c.state === "within" || c.state === "overlap") ? (c.from === c.to ? c.from : c.from + "/" + c.to) : null);
+
+export const fdaCodeOk = (v) => v === 0 || v === 1 || v === 2;
+
+export function fdaWindowOk(s) {
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}(\/\d{4}-\d{2}-\d{2})?$/.test(s)) return false;
+  const [from, to = from] = s.split("/");
+  return realDay(from) && realDay(to) && from <= to && (to !== from || s.length === 10);
+}
+
+export function fallContextOf({ session = null, t = null, ed = null, mcap = null, units = null, sig = null, iv30 = null, ivp = null, fda = null, fdaSession = null } = {}) {
   const names = Array.isArray(t) ? t : [];
   const scaleOf = (key) => {
     const u = units && units[key];
@@ -206,7 +270,7 @@ export function fallContextOf({ session = null, t = null, ed = null, mcap = null
     const p = Array.isArray(ivp) && scaleOf("ivp") !== null && Number.isFinite(ivp[i]) && ivp[i] >= 0 ? ivp[i] / scaleOf("ivp") : null;
     map.set(name, { ed: Number.isSafeInteger(e) && e >= 0 ? e : null, mc: m, sig: sigAt(i), iv30: ivAt(i), ivp: p !== null && p <= 100 ? p : null });
   }
-  return { session: realDay(session) ? session : null, names: map };
+  return { session: realDay(session) ? session : null, names: map, fda: fdaContextOf(fda, fdaSession) };
 }
 
 export function stretchOf(k, spot, sig, sessions) {
@@ -257,7 +321,7 @@ export function judge(p, { session, ctx = null, rule = FALL_RULE } = {}) {
   if (p.oi === null || p.vol === null || !(p.vol > p.oi)) return { bucket: "seasoned" };
   const rep = reportBefore(ctx, session, p.t, p.e);
   if (rep.before) return { bucket: "report" };
-  return { bucket: "pass", dte, reportKnown: rep.known };
+  return { bucket: "pass", dte, reportKnown: rep.known, catalyst: catalystBefore(ctx, session, p.t, p.e) };
 }
 
 export function elasticityOf(p) {
@@ -324,6 +388,8 @@ export function rowOf(p, verdict, parts, score, level, norms = null) {
     c: [pct(parts.open), pct(parts.lever), pct(parts.urge), pct(parts.reach), pct(parts.crowd)],
     ck: clusterKey(p),
     rk: verdict.reportKnown ? 1 : 0,
+    fd: fdaCode(verdict.catalyst),
+    fdw: fdaWindow(verdict.catalyst),
     z: norms ? signedRound(norms.z, 2) : null,
     ivg: norms ? signedRound(norms.ivg, 2) : null,
     ivp: norms && Number.isFinite(norms.ivp) ? norms.ivp : null,
@@ -388,8 +454,12 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     let c = clusters.get(key);
     if (!c) {
       if (clusters.size >= limits.clustersMax) return null;
-      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0, ss: null, ssp: null, ssm: null, z: null, ivg: null };
+      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0, ss: null, ssp: null, ssm: null, z: null, ivg: null, fd: null, fdw: null };
       clusters.set(key, c);
+    }
+    if (c.fd === null && fdaCodeOk(row.fd)) {
+      c.fd = row.fd;
+      c.fdw = fdaWindowOk(row.fdw) ? row.fdw : null;
     }
     c.n++;
     c.ct += p.size;
@@ -564,6 +634,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc,
     ks: c.ks.size, top: c.top, s: clusterScore(c, rule), sw: c.sw, strong: c.strong, flag: c.flag, ...newsFor(c),
     z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null, ivp: ivpOf(c.t),
+    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,
     ssp: Number.isFinite(c.ssp) ? c.ssp : null,
     ssm: Number.isFinite(c.ssm) ? c.ssm : null,
   });
@@ -616,7 +687,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       const ks = new Set(Array.isArray(c.ks) ? c.ks.filter((k) => Number.isFinite(k)) : []);
       const ss = Number.isFinite(c.ss) ? c.ss : null;
       if (!held) {
-        const fresh = { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, sw: c.sw, strong: c.strong, flag: c.flag, ss, ssp: ss !== null && Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null, z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null, ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null };
+        const fresh = { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, sw: c.sw, strong: c.strong, flag: c.flag, ss, ssp: ss !== null && Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null, z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null, ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null };
         if (fresh.ss === null && clusterScore(fresh, rule) >= rule.strongAt) fresh.ss = Number.isFinite(c.last) ? c.last : null;
         clusters.set(c.ck, fresh);
         continue;
@@ -628,6 +699,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       if (c.top > held.top) { held.top = c.top; held.z = Number.isFinite(c.z) ? c.z : null; held.ivg = Number.isFinite(c.ivg) ? c.ivg : null; }
       if (ss !== null && (held.ss === null || ss < held.ss)) { held.ss = ss; held.ssp = Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null; held.ssm = Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null; }
       if (held.ss === null && clusterScore(held, rule) >= rule.strongAt) { held.ss = held.last; held.ssp = null; held.ssm = null; }
+      if (held.fd === null && fdaCodeOk(c.fd)) { held.fd = c.fd; held.fdw = fdaWindowOk(c.fdw) ? c.fdw : null; }
     }
     for (const id of Array.isArray(saved.seen) ? saved.seen : []) if (typeof id === "string") remember(id);
     if (Number.isFinite(saved.lastAt) && (lastAt === null || saved.lastAt > lastAt)) lastAt = saved.lastAt;

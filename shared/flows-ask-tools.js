@@ -3,6 +3,7 @@ import { addEntry, emptyTotals, leanRead, windowEntry } from "./flows-sides.js";
 import { laterCandidate } from "./flows-horizon.js";
 import { clock } from "./flows-time.js";
 import { ivGapText, ivPctText, stretchText } from "./flows-fall-note.js";
+import { fdaWindowOk } from "./flows-fall.js";
 import { validDebrief } from "./flows-fall-debrief.js";
 import { addSessions } from "./flows-calendar.js";
 import { cleanLabel } from "./flows-dossier.js";
@@ -369,6 +370,13 @@ export function movedText(out, outB = null) {
   return said.length ? "after it turned strong its stock moved " + said.join(", then ") : null;
 }
 
+function fdaFact(r) {
+  const w = fdaWindowOk(r.fdw) ? r.fdw.split("/") : null;
+  if (r.fd === 1) return "the FDA calendar dates a drug catalyst for " + r.t + " within its expiry's life" + (w ? (w.length === 1 ? ", dated " + w[0] : ", dated within " + w[0] + " to " + w[1]) : "");
+  if (r.fd === 2) return "the FDA calendar's window for a drug catalyst for " + r.t + (w && w.length === 2 ? ", " + w[0] + " to " + w[1] + "," : "") + " overlaps its expiry's life, and the calendar does not say whether it falls before the expiry or after";
+  return null;
+}
+
 export function waterfallFacts(body, { ticker = "" } = {}) {
   const b = body && typeof body === "object" ? body : {};
   if (b.status === "closed") return { facts: [], used: 0, silence: "The Waterfall is open to the owner only." };
@@ -396,6 +404,8 @@ export function waterfallFacts(body, { ticker = "" } = {}) {
     const reach = stretchText(r.z), paid = ivGapText(r.ivg), rank = paid ? ivPctText(r.ivp) : null;
     if (reach) parts.push("the best print's strike " + reach + " from the price over the sessions left");
     if (paid) parts.push("the best print priced at " + paid + (rank ? ", which stood at " + rank : ""));
+    const fda = fdaFact(r);
+    if (fda) parts.push(fda);
     const moved = movedText(r.out, r.outB);
     if (moved) parts.push(moved);
     const at = new Date(r.ts).toISOString();
