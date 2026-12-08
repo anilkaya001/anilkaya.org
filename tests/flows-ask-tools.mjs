@@ -303,6 +303,45 @@ function leafBattery(M) {
     same(M.rulePlan("what did takers buy by sector in the ledger", ""), [{ name: "ledger" }], "the ledger by its name");
   });
 
+  run("selection", () => {
+    const SEL = "SYX303|c|2027-01-15";
+    const sel = M.selectionOf("waterfall", SEL);
+    same(sel, { kind: "cluster", id: SEL, ticker: "SYX303", right: "c", expiry: "2027-01-15" }, "a cluster key on the Waterfall is a selection");
+    same([M.selectionOf("waterfall", " " + SEL + " ").id, M.selectionOf("ticker", SEL), M.selectionOf("waterfall", "SYX303|x|2027-01-15"), M.selectionOf("waterfall", "SYX303|c|2026-02-30"), M.selectionOf("waterfall", "syx303|c|2027-01-15"), M.selectionOf("waterfall", SEL + "|x"), M.selectionOf("waterfall", 7), M.selectionOf("waterfall", null)],
+      [SEL, null, null, null, null, null, null, null], "only a cluster key with a real expiry, and only on a page that has selections");
+    same(M.ASK_SELECTIONS, { waterfall: "cluster" }, "the Waterfall is the one page whose selection is read");
+    const points = ["what is this?", "Why is this cluster flagged", "explain this", "tell me about this one", "is the selected cluster opening?", "what was that print", "why did this score so high", "explain it"];
+    const markets = ["what is flagged across the market?", "how was this session", "why is it so quiet today", "what is the tide", "which prints look informed today", "what changed"];
+    check(points.every((q) => M.pointsAtSelection(q)), "a question that points at the selection is read as one: " + points.filter((q) => !M.pointsAtSelection(q)).join(" | "));
+    check(!markets.some((q) => M.pointsAtSelection(q)), "and a question about the market is not: " + markets.filter((q) => M.pointsAtSelection(q)).join(" | "));
+    same(M.askPage("waterfall", "stream", SEL, "what is this cluster?"), { page: "waterfall", view: "stream", sel }, "a docked question that points at the selection keeps it");
+    same([M.askPage("waterfall", "stream", SEL, "what is flagged today?"), M.askPage("waterfall", null, "SYX303|c|2026-02-30", "what is this cluster?"), M.askPage("market", null, SEL, "what is this?"), M.askPage("waterfall", null, SEL)],
+      [{ page: "waterfall", view: "stream" }, { page: "waterfall", view: null }, { page: "market", view: null }, { page: "waterfall", view: null }], "a question that does not point at it, a forged key, a page with no selections and no question keep none");
+    const page = M.askPage("waterfall", null, SEL, "why is this cluster flagged?");
+    const told = M.planPrompt("why is this cluster flagged?", "SYX303", ALL, page).user;
+    check(told.includes("; the question points at the page's selection, the cluster of SYX303 calls expiring 2027-01-15") && told.includes("Page ticker: SYX303"), "the planner is told the selection and its ticker");
+    check(!M.planPrompt("what is flagged today?", null, ALL, M.askPage("waterfall", null, SEL, "what is flagged today?")).user.includes("selection"), "and nothing of it for a question that does not point at it");
+    check(M.PLAN_SYSTEM.includes("When the question points at the page's selection, use the selection's ticker."), "the planner's rules say what a selection means");
+    same(M.rulePlan("why is this cluster flagged?", "SYX303", ALL, page), [{ name: "waterfall", ticker: "SYX303" }, { name: "flagged", ticker: "SYX303", right: "both" }], "the rule reads the selected cluster's name on the Waterfall and its flagged windows");
+    same(M.rulePlan("tell me about this one", "SYX303", ALL, page), [{ name: "waterfall", ticker: "SYX303" }, { name: "flagged", ticker: "SYX303", right: "both" }], "even when the question names no lookup of its own");
+    same(M.rulePlan("why is this cluster flagged?", "SYX303", undefined, page), [{ name: "flagged", ticker: "SYX303", right: "both" }], "a member's plan never reads the Waterfall, even for a selection");
+    const many = { ...FALL_OK, rows: Array.from({ length: 9 }, (_, i) => CL({ id: "SYX6" + i + "0|c|2026-12-18", t: "SYX6" + i + "0", s: 95 - i, n: 2, pc: 100000000, ts: Date.parse(iso("15:31:00")) })) };
+    const last = M.selectionOf("waterfall", "SYX680|c|2026-12-18");
+    const out = M.waterfallFacts(many, { ticker: "" }, last);
+    same(out.facts.slice(0, 3).map((f) => f.id), ["tool:waterfall/sel/SYX680|c|2026-12-18", "tool:waterfall/sum/all", "tool:waterfall/SYX680|c|2026-12-18"], "the selected cluster comes first, ahead of the six it would rank behind");
+    same(out.facts[0].say, "The cluster selected on the Waterfall is SYX680 calls expiring 2026-12-18.", "and is named as the selection");
+    same([out.used, out.facts.filter((f) => /^tool:waterfall\/SYX/.test(f.id)).length], [6, 6], "the cap of six still holds");
+    same(M.waterfallFacts(many, { ticker: "" }).facts.some((f) => f.id === "tool:waterfall/SYX680|c|2026-12-18"), false, "without the selection that cluster falls past the cap");
+    const unseen = M.selectionOf("waterfall", "SYX909|p|2026-12-18");
+    same(M.waterfallFacts(FALL_OK, { ticker: "SYX909" }, unseen).facts.map((f) => f.say),
+      ["The cluster selected on the Waterfall, SYX909 puts expiring 2026-12-18, has not scored strong in the session of " + DAY + " so far.", "No cluster of prints has scored strong on SYX909 in the session of " + DAY + " so far."], "a selection that has not scored strong says so");
+    same(M.waterfallFacts({ ...FALL_OK, kept: true }, { ticker: "" }, unseen).facts[0].say, "The cluster selected on the Waterfall, SYX909 puts expiring 2026-12-18, did not score strong in the session of " + DAY + ".", "and in a kept session that it did not");
+    same(M.waterfallFacts(FALL_OK, { ticker: "SYX101" }, sel).facts.some((f) => f.id.startsWith("tool:waterfall/sel/")), false, "a lookup of another name says nothing of the selection");
+    same(M.waterfallFacts(FALL_OK, { ticker: "" }, sel).facts.slice(0, 3).map((f) => f.id), ["tool:waterfall/sel/" + SEL, "tool:waterfall/sum/all", "tool:waterfall/" + SEL], "a market-wide lookup puts the selection first");
+    same(M.runTools([{ name: "waterfall", ticker: "SYX303" }], { waterfall: FALL_OK, sel }).facts[0].id, "tool:waterfall/sel/" + SEL, "the lookups hand the selection to the Waterfall's facts");
+    same(M.runTools([{ name: "waterfall", ticker: "SYX303" }], { waterfall: FALL_OK }).facts.some((f) => f.id.startsWith("tool:waterfall/sel/")), false, "and say nothing of one that was not sent");
+  });
+
   run("events", () => {
     const opts = { today: "2026-12-08", now: NOW };
     const mk = M.eventsFacts(EVENTS, { ticker: "", days: 5 }, opts);
@@ -350,6 +389,7 @@ function leafBattery(M) {
   run("guard", () => {
     const facts = M.runTools([{ name: "flagged", ticker: "", right: "both" }, { name: "moves", k: 2, side: "both" }, { name: "reports", days: 5 }], { alerts: ALERTS, universe: UNIVERSE }).facts
       .concat(M.relationsFacts(RELATIONS_OK).facts, M.neuronFacts(NEURON_OK).facts, M.screenFacts(UNIVERSE, { column: "dIv1d", order: "low" }).facts, M.waterfallFacts(FALL_OK, { ticker: "" }).facts, M.waterfallFacts(FALL_FDA, { ticker: "" }).facts, M.waterfallFacts(FALL_FDA_MONTH, { ticker: "" }).facts, M.waterfallFacts(FALL_NEWS, { ticker: "" }).facts, M.waterfallFacts(FALL_NEWS_KEPT, { ticker: "" }).facts,
+        M.waterfallFacts(FALL_OK, { ticker: "" }, M.selectionOf("waterfall", "SYX303|c|2027-01-15")).facts, M.waterfallFacts(FALL_OK, { ticker: "SYX909" }, M.selectionOf("waterfall", "SYX909|p|2026-12-18")).facts, M.waterfallFacts({ ...FALL_OK, kept: true }, { ticker: "" }, M.selectionOf("waterfall", "SYX909|p|2026-12-18")).facts,
         M.eventsFacts(EVENTS, { ticker: "", days: 5 }, { today: "2026-12-08", now: NOW }).facts, M.eventsFacts(EVENTS, { ticker: "SYX101", days: 5 }, { today: "2026-12-08", now: NOW }).facts, M.ledgerFacts(LEDGER_OK).facts);
     for (const f of facts) {
       const g = guardAnswer(f.say, facts, { modals: true });
@@ -516,6 +556,16 @@ const LEAF_PLANTS = [
   ["the FDA said for a cluster the calendar clears", [["  if (r.fd === 1) return \"the FDA calendar dates", "  if (r.fd === 1 || r.fd === 0) return \"the FDA calendar dates"]]],
   ["the FDA left out of the Waterfall's facts", [["    if (fda) parts.push(fda);\n", ""]]],
   ["a reversed FDA window passed on", [["  const w = fdaWindowOk(r.fdw) ? r.fdw.split(\"/\") : null;", "  const w = typeof r.fdw === \"string\" ? r.fdw.split(\"/\") : null;"]]],
+  ["a selection kept for any question", [["  const pointed = pointsAtSelection(question) ? selectionOf(p, sel) : null;", "  const pointed = selectionOf(p, sel);"]]],
+  ["a selection taken on any page", [["  if (ASK_SELECTIONS[page] !== \"cluster\" || typeof raw !== \"string\") return null;", "  if (typeof raw !== \"string\") return null;"]]],
+  ["an impossible expiry selected", [["  if (at.getUTCFullYear() !== y || at.getUTCMonth() !== mo - 1 || at.getUTCDate() !== d) return null;\n", ""]]],
+  ["the selected cluster left in its rank", [["  if (held > 0) rows.unshift(rows.splice(held, 1)[0]);\n", ""]]],
+  ["a selection said of another name's lookup", [["(!ticker || ticker === sel.ticker) ? sel : null;", "true ? sel : null;"]]],
+  ["a selection that did not score strong said as one that did", [["const selFact = mine ? [fact(\"waterfall/sel/\" + mine.id, held >= 0", "const selFact = mine ? [fact(\"waterfall/sel/\" + mine.id, true"]]],
+  ["the rule plan blind to the selection", [["  if (own.length && page.sel) return planOf(own.concat([{ name: \"flagged\", ticker, right: \"both\" }], calls), names);\n", ""]]],
+  ["the planner not told of the selection", [["    + (page.sel ? \"; the question points at the page's selection, the cluster of \" + selectionName(page.sel) : \"\");", "    + \"\";"]]],
+  ["the lookups drop the selection", [["out = waterfallFacts(d.waterfall, c, d.sel || null);", "out = waterfallFacts(d.waterfall, c, null);"]]],
+  ["a market question read as pointing at the selection", [["const SEL_POINT = /", "const SEL_POINT = /\\b(?:it|today)\\b|"]]],
   ["an owner's lookup let through for a member", [["if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !allowedOf(names).includes(raw.name)) return null;", "if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name)) return null;"]]],
 ];
 for (const [title, transforms] of LEAF_PLANTS) {
@@ -681,6 +731,19 @@ for (const [title, transforms] of SERVER_PLANTS) {
     ok(!member.log.plans[0].input.response_format.json_schema.schema.properties.tools.items.properties.name.enum.includes("waterfall"), "A MEMBER'S PLAN cannot name it");
     deep(b.body.tools.ran.map((r) => r.name), [], "and a plan that names it anyway looks nothing up");
     ok(!JSON.stringify(b.body.facts).includes("SYX101|c"), "so no cluster reaches a member's answer");
+    const picked = world("rule", { plan: [], answer: () => "Nothing to add." }, { ...hub, FLOWS_RT_USERS: FIXTURE_ROSTER[0] });
+    const getP = await H.client(picked.f.D1, picked.env);
+    const c = await getP("/api/flows/ask", ASKREQ({ question: "why is this cluster flagged?", page: "waterfall", sel: "SYX303|c|2027-01-15" }));
+    await c.settle();
+    deep([c.body.subject, c.body.selected], ["SYX303", "SYX303 calls expiring 2027-01-15"], "THE SELECTION: a docked question that points at the selected cluster is answered about its name");
+    deep(c.body.tools.ran.map((r) => [r.name, r.ticker]), [["waterfall", "SYX303"], ["flagged", "SYX303"]], "and reads that cluster on the Waterfall and the name's flagged windows");
+    ok(c.body.facts.some((x) => x.id === "tool:waterfall/sel/SYX303|c|2027-01-15") && c.body.facts.some((x) => x.id === "tool:waterfall/SYX303|c|2027-01-15"), "the selection and its cluster are among the picked facts");
+    const d = await getP("/api/flows/ask", ASKREQ({ question: "what is flagged across the market?", page: "waterfall", sel: "SYX303|c|2027-01-15" }));
+    await d.settle();
+    deep([d.body.subject, d.body.selected, d.body.facts.some((x) => x.id.startsWith("tool:waterfall/sel/"))], [null, null, false], "a question that does not point at it is not narrowed to it");
+    const e = await getP("/api/flows/ask", ASKREQ({ question: "why is this cluster flagged?", page: "waterfall", sel: "SYX303|c|2027-02-30" }));
+    await e.settle();
+    deep([e.body.subject, e.body.selected], [null, null], "and a forged key is no selection");
   }
   restore();
 }

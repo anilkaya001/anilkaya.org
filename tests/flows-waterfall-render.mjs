@@ -222,6 +222,10 @@ async function battery(browser, served = {}) {
   const ws = Object.values(FALL_RULE.weights).map((x) => Math.round(x * 100));
   const present = ws.reduce((s, x, i) => s + (Number.isFinite(known.c[i]) ? x : 0), 0);
   want(comps.length === 5 && comps.every(([, wt, val], i) => (known.c[i] === null ? wt === "out" && val === "—" : wt === Math.round((100 * ws[i]) / present) + "%" && val === String(known.c[i]))), "detail");
+  const askSel = () => page.evaluate(() => ({ sel: document.body.getAttribute("data-ask-sel"), label: document.body.getAttribute("data-ask-sel-label") }));
+  const askLabel = (r) => page.evaluate((x) => x.t + " " + (x.r === "c" ? "calls" : "puts") + " · " + window.FlowsUI.F.day(x.e), r);
+  const ks = await askSel();
+  want(typeof known.ck === "string" && ks.sel === known.ck && ks.label === await askLabel(known), "asksel");
   const factsOf = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#wfDetail .wf-fact")].map((f) => { const k = f.querySelector("i").textContent; return [k, f.textContent.slice(k.length + 1)]; })));
   const reachText = (z) => fixedHalfUp(z, 1) + " typical moves out";
   const gapText = (g) => (g < 0 ? "\u2212" : "+") + fixedHalfUp(Math.abs(g), 1) + " pts";
@@ -252,6 +256,8 @@ async function battery(browser, served = {}) {
   want(v.lag === "0.4 s", "lag");
   if (await tap(`#wfList .wf-rb[data-id="late-1"]`)) {
     await page.waitForTimeout(150);
+    const ls = await askSel();
+    want(ls.sel === added.row.ck && ls.label === await askLabel(added.row) && ls.sel !== ks.sel, "asksel");
     const fb = await factsOf();
     const why = await page.evaluate(() => [...document.querySelectorAll("#wfDetail .wf-fact")].filter((f) => f.textContent.endsWith("—") && f.title).map((f) => f.querySelector("i").textContent));
     const lf = await fdaChip(page, "late-1");
@@ -341,6 +347,8 @@ const PLANTS = [
   { id: "fda-left-off-the-detail", why: "fda", t: [["    if (fda) notes.append(note(fda));\n", ""]] },
   { id: "fda-left-off-the-cluster-rows", why: "fda", t: [["      if (fd) nm.append(fd);\n", ""]] },
   { id: "fda-days-unformatted", why: "fda", t: [["return w ? (w.length === 1 ? F.day(w[0]) : F.day(w[0]) + \" to \" + F.day(w[1])) : null;", "return w ? w.join(\" to \") : null;"]] },
+  { id: "selection-not-marked-for-the-dock", why: "asksel", t: [["    paintDetail();\n    markAsk();\n", "    paintDetail();\n"]] },
+  { id: "first-selection-marked-for-good", why: "asksel", t: [["    if (!b || ck === S.asked) return;", "    if (!b || S.asked !== null) return;"]] },
   { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
 ];
 
