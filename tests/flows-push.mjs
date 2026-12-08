@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { createDecipheriv, createECDH, createHmac } from "node:crypto";
 import * as REAL from "../shared/flows-push.js";
 import * as HUB from "../shared/flows-rt-hub.js";
@@ -441,6 +442,115 @@ async function routeBattery(R) {
   return bad;
 }
 
+const SW_SOURCE = readFileSync(new URL("../assets/js/flows-push-sw.js", import.meta.url), "utf8");
+const ORIGIN = "https://anilkaya.org";
+
+async function swBattery(source) {
+  const bad = [];
+  const want = (c, m) => { if (!c) bad.push(m); };
+  const world = (clients = []) => {
+    const W = { on: {}, shown: [], skipped: 0, claimed: 0, focused: [], navigated: [], opened: [], waits: [] };
+    const self = {
+      location: { origin: ORIGIN },
+      addEventListener: (type, fn) => { W.on[type] = fn; },
+      skipWaiting: () => { W.skipped++; return Promise.resolve(); },
+      registration: { showNotification: (title, options) => { W.shown.push({ title, options }); return Promise.resolve(); } },
+      clients: {
+        claim: () => { W.claimed++; return Promise.resolve(); },
+        matchAll: async () => clients.map((url) => ({ url, focus: async () => { W.focused.push(url); }, navigate: async (to) => { W.navigated.push([url, to]); } })),
+        openWindow: async (url) => { W.opened.push(url); },
+      },
+    };
+    try {
+      vm.runInNewContext(source, { self, URL, Date, Number, JSON, String, Object, Promise }, { timeout: 1000 });
+    } catch (e) {
+      bad.push("the service worker does not run: " + String(e && e.message));
+    }
+    W.fire = async (type, event) => {
+      const fn = W.on[type];
+      if (typeof fn !== "function") { bad.push("no " + type + " handler"); return; }
+      const e = { waitUntil: (p) => { W.waits.push(p); }, ...event };
+      fn(e);
+      await Promise.all(W.waits.splice(0));
+    };
+    return W;
+  };
+  const pushOf = (value) => ({ data: value === undefined ? null : { json: () => (typeof value === "function" ? value() : value) } });
+  {
+    const W = world();
+    await W.fire("install", {});
+    await W.fire("activate", {});
+    want(W.skipped === 1 && W.claimed === 1, "INSTALL: a new worker takes over at once and claims the open pages");
+  }
+  {
+    const W = world();
+    const m = { v: 1, title: "SYX101 calls turned strong", body: "Score 82 · $1.2M in 6 prints · 18 Dec expiry · 18:04 TRT", tag: "fall:SYX101|c|2026-12-18", ts: T0, url: "/flows/waterfall/#ck=SYX101%7Cc%7C2026-12-18" };
+    await W.fire("push", pushOf(m));
+    const n = W.shown[0];
+    want(W.shown.length === 1 && n.title === m.title && n.options.body === m.body && n.options.tag === m.tag && n.options.renotify === true && n.options.timestamp === T0 && n.options.data.url === m.url, "PUSH: the message is shown as sent, tagged by its cluster, timed by the cluster and linked to it (" + JSON.stringify(n) + ")");
+  }
+  {
+    const W = world();
+    let waited = false;
+    const fn = W.on.push;
+    if (typeof fn === "function") {
+      fn({ data: { json: () => ({ v: 1, title: "x", body: "y", tag: "t", ts: T0, url: "/flows/waterfall/" }) }, waitUntil: () => { waited = true; } });
+    }
+    want(waited, "WAIT: the push event is kept alive until the notification is shown");
+  }
+  {
+    const W = world();
+    await W.fire("push", pushOf(undefined));
+    await W.fire("push", pushOf(() => { throw new SyntaxError("x"); }));
+    await W.fire("push", pushOf({ v: 2, title: "Other", body: "b", url: "/flows/x/" }));
+    const ok3 = W.shown.length === 3 && W.shown.every((n) => n.title === "Waterfall" && n.options.body === "A cluster turned strong." && n.options.data.url === "/flows/waterfall/" && n.options.tag === "fall");
+    want(ok3, "UNREADABLE: an empty, malformed or other-version message is still shown, with the plain words and the Waterfall's address (" + JSON.stringify(W.shown.map((n) => [n.title, n.options.data.url])) + ")");
+  }
+  {
+    const W = world();
+    const long = "A".repeat(400);
+    await W.fire("push", pushOf({ v: 1, title: long, body: long, tag: long, ts: T0, url: "https://evil.example/flows/waterfall/" }));
+    await W.fire("push", pushOf({ v: 1, title: "t", body: "b", tag: "g", ts: T0, url: "//evil.example/flows/" }));
+    await W.fire("push", pushOf({ v: 1, title: "t", body: "b", tag: "g", ts: T0, url: "/elsewhere/" }));
+    const n = W.shown[0];
+    want(n && n.title.length === 120 && n.options.body.length === 300 && n.options.tag.length === 120, "CLIPPED: a long title, body and tag are cut to their limits");
+    want(W.shown.length === 3 && W.shown.every((x) => x.options.data.url === "/flows/waterfall/"), "CONFINED: a link off the site, protocol-relative, or outside /flows/ becomes the Waterfall's address (" + JSON.stringify(W.shown.map((x) => x.options.data.url)) + ")");
+  }
+  {
+    const W = world([ORIGIN + "/flows/long/", ORIGIN + "/flows/waterfall/"]);
+    let closed = 0;
+    await W.fire("notificationclick", { notification: { close: () => { closed++; }, data: { url: "/flows/waterfall/#ck=SYX101%7Cc%7C2026-12-18" } } });
+    want(closed === 1 && JSON.stringify(W.focused) === JSON.stringify([ORIGIN + "/flows/waterfall/"]) && JSON.stringify(W.navigated) === JSON.stringify([[ORIGIN + "/flows/waterfall/", ORIGIN + "/flows/waterfall/#ck=SYX101%7Cc%7C2026-12-18"]]) && W.opened.length === 0, "TAP: an open Waterfall is brought forward and moved to the cluster, and no second window opens (" + JSON.stringify(W) + ")");
+  }
+  {
+    const W = world([ORIGIN + "/flows/long/"]);
+    await W.fire("notificationclick", { notification: { close: () => {}, data: { url: "https://evil.example/" } } });
+    want(JSON.stringify(W.opened) === JSON.stringify([ORIGIN + "/flows/waterfall/"]) && W.focused.length === 0, "TAP WITH NONE OPEN: the Waterfall opens in a new window, never an address off the site (" + JSON.stringify(W.opened) + ")");
+  }
+  return bad;
+}
+
+deep(await swBattery(SW_SOURCE), [], "the service worker shows each message as sent, kept to the site's own pages, and a tap brings the Waterfall forward on the cluster");
+
+{
+  const SW_PLANTS = [
+    { id: "any-address-opened", from: "const target = (v) => (typeof v === \"string\" && v.startsWith(\"/flows/\") && !v.startsWith(\"//\") ? v : home);", to: "const target = (v) => (typeof v === \"string\" ? v : home);" },
+    { id: "shown-without-waiting", from: "event.waitUntil(self.registration.showNotification(title, options));", to: "self.registration.showNotification(title, options);" },
+    { id: "new-window-every-tap", from: "      for (const c of open) {", to: "      for (const c of []) {" },
+    { id: "silent-replacement", from: "renotify: true,", to: "renotify: false," },
+    { id: "unreadable-dropped", from: "    const title = (ok && text(d.title, 120)) || \"Waterfall\";", to: "    if (!ok) return;\n    const title = text(d.title, 120);" },
+    { id: "no-takeover", from: "self.addEventListener(\"install\", () => { self.skipWaiting(); });", to: "self.addEventListener(\"install\", () => {});" },
+  ];
+  let killed = 0;
+  for (const p of SW_PLANTS) {
+    eq(SW_SOURCE.split(p.from).length, 2, `planted ${p.id}: its target is in the service worker once`);
+    const caught = (await swBattery(SW_SOURCE.replace(p.from, p.to))).length > 0;
+    ok(caught, `planted: ${p.id} is caught by the service worker battery`);
+    if (caught) killed++;
+  }
+  eq(killed, SW_PLANTS.length, "every planted wrong build of the service worker fails");
+}
+
 deep(await hubBattery(HUB), [], "the rail object sends one encrypted, signed notification when a cluster turns strong, to the devices the switch admits, never twice across a restart, and drops a device that is gone");
 deep(await routeBattery(ROUTES), [], "the Worker's push routes forward the signed-in member to the rail object and keep its refusals' codes");
 
@@ -449,7 +559,7 @@ const LEAF_PLANTS = [
   { id: "nonce-from-the-key-info", transforms: [["te.encode(\"Content-Encoding: nonce\\u0000\")", "te.encode(\"Content-Encoding: aes128gcm\\u0000\")"]] },
   { id: "no-record-delimiter", transforms: [["concat(plain, [2])", "concat(plain, [])"]] },
   { id: "record-size-little-endian", transforms: [["setUint32(16, PUSH.rs)", "setUint32(16, PUSH.rs, true)"]] },
-  { id: "one-salt-for-every-message", transforms: [["const s = salt || crypto.getRandomValues(new Uint8Array(16));", "const s = salt || new Uint8Array(16);"]] },
+  { id: "one-salt-for-every-message", transforms: [["const s = salt || crypto.getRandomValues(new Uint8Array(PUSH.saltBytes));", "const s = salt || new Uint8Array(PUSH.saltBytes);"]] },
   { id: "token-for-two-days", transforms: [["  jwtS: 12 * 60 * 60,", "  jwtS: 48 * 60 * 60,"]] },
   { id: "token-shared-across-keys", transforms: [["if (held && held.pub === vapid.pub && now - held.at", "if (held && now - held.at"]] },
   { id: "any-https-host", transforms: [["  return PUSH_HOSTS.exact.includes(h) || PUSH_HOSTS.suffix.some((s) => h.length > s.length && h.endsWith(s));", "  return true;"]] },

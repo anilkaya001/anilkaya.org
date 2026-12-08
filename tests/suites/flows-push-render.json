@@ -1,0 +1,1 @@
+{"name": "flows-push-render", "class": "C", "group": "shard", "timing": false, "medianS": 80, "shard": 8, "command": "node flows-push-render.mjs", "files": ["flows-push-render.mjs"], "covers": ["assets/css/flows-waterfall.css","assets/js/flows-waterfall-push.js","assets/js/flows-waterfall.js"]}

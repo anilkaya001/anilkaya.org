@@ -7,6 +7,7 @@ const te = new TextEncoder();
 export const PUSH = Object.freeze({
   v: 1,
   rs: 4096,
+  saltBytes: 16,
   ttlS: 600,
   urgency: "high",
   jwtS: 12 * 60 * 60,
@@ -174,8 +175,8 @@ export async function encrypt(sub, plain, { salt = null, sender = null } = {}) {
   const secret = unb64u(sub && sub.auth);
   if (!ua || ua.length !== 65 || !secret || secret.length !== 16) throw new Error("push: the subscription's keys are unreadable");
   if (!(plain instanceof Uint8Array) || plain.length + 17 > PUSH.rs) throw new Error("push: the message does not fit one record");
-  const s = salt || crypto.getRandomValues(new Uint8Array(16));
-  if (s.length !== 16) throw new Error("push: the salt is not sixteen bytes");
+  const s = salt || crypto.getRandomValues(new Uint8Array(PUSH.saltBytes));
+  if (s.length !== PUSH.saltBytes) throw new Error("push: the salt is not sixteen bytes");
   const pair = sender || await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
   const asPub = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
   const uaKey = await crypto.subtle.importKey("raw", ua, { name: "ECDH", namedCurve: "P-256" }, false, []);

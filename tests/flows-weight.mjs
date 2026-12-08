@@ -313,6 +313,10 @@ CSS_KIB.waterfallPage += FALL_DEBRIEF.cssBytes / 1024;
 const FALL_HEARD = { od: "DIR-2026-12-07-30", bytes: 53, gzip: 16, why: "the same direction, headlines said only where they were heard (W9): flows-waterfall.js says a cluster's headlines after its first print were not read when the hub did not listen over that stretch, beside the sentence it already had for the stretch before (43,786 to 43,839 B)" };
 CEILING_KIB.waterfallPage += FALL_HEARD.bytes / 1024;
 GZIP_KIB.waterfallPage += FALL_HEARD.gzip / 1024;
+const FALL_PUSH = { od: "DIR-2026-12-07-30", bytes: 189, gzip: 40, cssBytes: 243, deferredBytes: 6469, why: "the same direction, a notification on the owner's phone or desktop when a cluster turns strong (W11): flows-waterfall.js opens the deferred fall-push group from the bell in the title row (189 B raw, 40 B gzip: 43,839 to 44,028 B), flows-waterfall.css sizes the notifications dialog and its 44 px buttons (243 B); the deferred flows-waterfall-push.js reads this device's state, asks the browser for permission, registers the service worker under /flows/, subscribes with the rail object's key, sends a test and turns the device off (6,469 B), fetched only when the bell is pressed; the service worker itself (flows-push-sw.js, 1,663 B) is served at /flows/push-sw.js to the browser's worker and never to a page" };
+CEILING_KIB.waterfallPage += FALL_PUSH.bytes / 1024;
+GZIP_KIB.waterfallPage += FALL_PUSH.gzip / 1024;
+CSS_KIB.waterfallPage += FALL_PUSH.cssBytes / 1024;
 const FALL_NORMS = { od: "DIR-2026-12-07-30", bytes: 1715, gzip: 595, why: "the same direction, each print against the name's own past: flows-waterfall.js prints the selected print's distance in typical moves, its IV against the name's 30-day and the name's IV percentile, each a dash with its reason when the nightly universe lacks it, adds the best strike's distance to each cluster row and its spoken label, sets the cluster line aside first when the detail panel is short, and explains the three measures in the info dialog (1,715 B raw, 595 B gzip: 38,989 to 40,704 B)" };
 CEILING_KIB.waterfallPage += FALL_NORMS.bytes / 1024;
 GZIP_KIB.waterfallPage += FALL_NORMS.gzip / 1024;
@@ -453,7 +457,7 @@ const DEFERRED = {
   unusualPage: { groups: { net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js", "flow-below": "/assets/js/flows-unusual-below.js" }, modules: ["uaTimelineCard", "uaNamesCard", "uaUrgencyCard", "uaFeedCard", "uaSurpriseCard"] },
   marketPage: { groups: { voldesk: "/assets/js/flows-voldesk.js", floor: "/assets/js/flows-market-floor.js", river: "/assets/js/flows-market-river.js", "market-below": "/assets/js/flows-market-below.js", net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js" }, modules: ["mkSectorsCard", "mkGroupsCard", "mkExpiryCard", "mkVolCard", "mkRadarCard", "mkAdvCard", "mkVolumeCard", "mkAgainstCard", "mkMoversCard", "mkOiCard", "mkDarkCard", "mkImpactCard", "mkInsidersCard", "mkSeasonCard"] },
   eventsPage: { groups: { er: "/assets/js/flows-er.js" } },
-  waterfallPage: { groups: { "fall-past": ["/assets/js/flows-export.js", "/assets/js/flows-waterfall-past.js"] } },
+  waterfallPage: { groups: { "fall-past": ["/assets/js/flows-export.js", "/assets/js/flows-waterfall-past.js"], "fall-push": ["/assets/js/flows-waterfall-push.js"] } },
   networkPage: { groups: { net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js" } },
   deskPage: { groups: { "desk-calls": "/assets/js/flows-desk-calls.js" } },
   macroPage: { groups: { "macro-charts": ["/assets/js/flows-macro-charts.js"] } },
@@ -482,7 +486,7 @@ const ORACLE_MARKUP_BYTES = 720;
 const NET_SETTLE = { bytes: 667, why: "the flow network waits up to 900 ms for sectors before its first draw, cancels that wait once it has drawn, and glides nodes only when a data arrival follows a complete draw, so a refresh no longer shows nodes sliding into place: flows-net.js 86,276 to 86,943 B raw" };
 const DEFERRED_KIB = {
   tickerPage: 80 + 7.3 + (38836 + 18916) / 1024 + 23400 / 1024 + 15800 / 1024 + NN_ORB.bytes / 1024 + NN_ASK.bytes / 1024 + NETWORK_GROUP.bytes / 1024, overviewPage: 120 + 82272 / 1024 + 24200 / 1024 + NN_ORB.bytes / 1024 + NN_ASK.bytes / 1024 + (260 + 848) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, sidePage: 80 + NN_ASK.bytes / 1024, watchPage: 80 + NN_ASK.bytes / 1024, deskPage: 120 + NN_ASK.bytes / 1024 + DESK_CALLS.bytes / 1024, strategyPage: 80 + NN_ASK.bytes / 1024, marketPage: 323 + LEAN_RULE.bytes / 1024 + NN_ASK.bytes / 1024 + (2240 + 627) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, networkPage: 210 + NN_ASK.bytes / 1024 + NET_SETTLE.bytes / 1024, nowPage: 80 + NN_ASK.bytes / 1024,
-  unusualPage: 196 + 960 / 1024 + NN_ASK.bytes / 1024 + (26400 + 745) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, eventsPage: 80 + NN_ASK.bytes / 1024 + 42, movesPage: 80 + NN_ASK.bytes / 1024, rotationPage: 80 + NN_ASK.bytes / 1024, waterfallPage: 80 + NN_ASK.bytes / 1024 + FALL_PAST.bytes / 1024 + FALL_RECORD.deferredBytes / 1024 + FALL_BEYOND.deferredBytes / 1024 + FALL_DEBRIEF.deferredBytes / 1024, flows2Page: 80 + NN_ASK.bytes / 1024, atlasPage: 80 + NN_ASK.bytes / 1024, ledgerPage: 80 + NN_ASK.bytes / 1024 + LEDGER_LIVE.bytes / 1024, macroPage: 80 + 15.4 + NN_ASK.bytes / 1024, politicalPage: 80 + NN_ASK.bytes / 1024, loginPage: 0, aboutPage: 0, notFoundPage: 0, statusPage: 80 + 80 + 15 + 4 + STATUS_RAISE.deferredBytes / 1024 + NN_ASK.bytes / 1024 + ASK_STORED_RAISE.bytes / 1024 + FLOWLAB_HEATMAP.bytes / 1024,
+  unusualPage: 196 + 960 / 1024 + NN_ASK.bytes / 1024 + (26400 + 745) / 1024 + HOME_FIT.deferred / 1024 + NET_SETTLE.bytes / 1024, eventsPage: 80 + NN_ASK.bytes / 1024 + 42, movesPage: 80 + NN_ASK.bytes / 1024, rotationPage: 80 + NN_ASK.bytes / 1024, waterfallPage: 80 + NN_ASK.bytes / 1024 + FALL_PAST.bytes / 1024 + FALL_RECORD.deferredBytes / 1024 + FALL_BEYOND.deferredBytes / 1024 + FALL_DEBRIEF.deferredBytes / 1024 + FALL_PUSH.deferredBytes / 1024, flows2Page: 80 + NN_ASK.bytes / 1024, atlasPage: 80 + NN_ASK.bytes / 1024, ledgerPage: 80 + NN_ASK.bytes / 1024 + LEDGER_LIVE.bytes / 1024, macroPage: 80 + 15.4 + NN_ASK.bytes / 1024, politicalPage: 80 + NN_ASK.bytes / 1024, loginPage: 0, aboutPage: 0, notFoundPage: 0, statusPage: 80 + 80 + 15 + 4 + STATUS_RAISE.deferredBytes / 1024 + NN_ASK.bytes / 1024 + ASK_STORED_RAISE.bytes / 1024 + FLOWLAB_HEATMAP.bytes / 1024,
 };
 const DARK_POOL_TIME = { bytes: 107, why: "lane 2 math audit: the Market page's dark-pool list drops canceled prints, prints its times in TRT through F.time and its prices through F.px, and says how many canceled prints it left out, measured as 58,946 to 59,053 B raw in the deferred flows-market-below.js" };
 DEFERRED_KIB.marketPage += DARK_POOL_TIME.bytes / 1024;
@@ -644,7 +648,7 @@ const measured = [];
 for (const name of pageNames) {
   let html;
   try {
-    html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", bars: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" || name === "tickerPage" }));
+    html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", bars: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", push: name === "waterfallPage", design: name === "overviewPage" || name === "tickerPage" }));
   } catch (error) {
     assert.fail(`${name} threw while rendering: ${error && error.message}`);
   }
@@ -836,7 +840,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       ok(pageNames.includes(name) && !chartRoutes.includes(name), `${name} does not link flows-chart.js`);
     }
     for (const name of CHART_ROUTES) {
-      const html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", bars: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", design: name === "overviewPage" || name === "tickerPage" }));
+      const html = String(PAGES[name]({ username: "tester", ticker: "AAPL", net: true, live: name === "ledgerPage", eventrisk: name === "eventsPage", scenes: name === "tickerPage", research: name === "tickerPage", bars: name === "tickerPage", privateLens: name === "tickerPage", voldesk: name === "marketPage", push: name === "waterfallPage", design: name === "overviewPage" || name === "tickerPage" }));
       const order = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1].split("?")[0]);
       const at = order.indexOf("/assets/js/flows-ui.js");
       ok(at >= 0 && order[at + 1] === "/assets/js/flows-chart.js",

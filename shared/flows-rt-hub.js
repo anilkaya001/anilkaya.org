@@ -1353,7 +1353,7 @@ export class RtHub {
     return tally;
   }
 
-  async pushRoute(request, path, u, now = this.now()) {
+  async pushRoute(request, target, u, now = this.now()) {
     const fail = (status, code, message, headers = {}) => jsonResponse({ error: { code, message } }, status, headers);
     if (!u || !pushOpen(this.env, this.isOwner(u)) || !this.store) return fail(404, "push_off", "Not found");
     if (!(await this.pushLoad())) return fail(503, "push_unavailable", "Notifications cannot be read right now");
@@ -1365,8 +1365,8 @@ export class RtHub {
     const body = async () => {
       try { return await request.json(); } catch { return null; }
     };
-    if (path === "/push" && request.method === "GET") return jsonResponse({ v: PUSH.v, mode: pushMode(this.env), key: this.push.vapid.pub, n: mine() });
-    if (path === "/push" && request.method === "POST") {
+    if (target === "/push" && request.method === "GET") return jsonResponse({ v: PUSH.v, mode: pushMode(this.env), key: this.push.vapid.pub, n: mine() });
+    if (target === "/push" && request.method === "POST") {
       const sub = subscriptionOf(await body());
       if (sub.error || !(await subscriptionCheck(sub))) return fail(400, "invalid_subscription", "Send the browser's push subscription");
       const others = this.push.subs.filter((x) => x.endpoint !== sub.endpoint);
@@ -1374,13 +1374,13 @@ export class RtHub {
       try { await save([...others.filter((x) => x.u !== u), ...own].slice(-PUSH.subsMax)); } catch { return fail(503, "push_unavailable", "Notifications cannot be saved right now"); }
       return jsonResponse({ ok: true, n: mine() });
     }
-    if (path === "/push" && request.method === "DELETE") {
+    if (target === "/push" && request.method === "DELETE") {
       const b = await body();
       const endpoint = b && typeof b.endpoint === "string" ? b.endpoint : "";
       try { await save(this.push.subs.filter((x) => !(x.u === u && x.endpoint === endpoint))); } catch { return fail(503, "push_unavailable", "Notifications cannot be saved right now"); }
       return jsonResponse({ ok: true, n: mine() });
     }
-    if (path === "/push/test" && request.method === "POST") {
+    if (target === "/push/test" && request.method === "POST") {
       const last = this.push.testAt.get(u);
       if (Number.isFinite(last) && now - last < PUSH.testEveryMs) {
         return fail(429, "rate_limited", "Too many requests; try again shortly.", { "Retry-After": String(Math.ceil((last + PUSH.testEveryMs - now) / 1000)) });
@@ -1389,7 +1389,7 @@ export class RtHub {
       const tally = await this.pushDeliver(pushTestMessage(now), (x) => x === u, now);
       return jsonResponse({ ok: true, tally });
     }
-    return fail(405, "method_not_allowed", "Method not allowed", { Allow: path === "/push" ? "GET, POST, DELETE" : "POST" });
+    return fail(405, "method_not_allowed", "Method not allowed", { Allow: target === "/push" ? "GET, POST, DELETE" : "POST" });
   }
 
   fallFor(now) {
