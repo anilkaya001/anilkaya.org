@@ -422,6 +422,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
   let lastAt = null;
   let ctx = null;
   let mkt = null;
+  let dropped = 0;
 
   function reset(next, at) {
     session = next;
@@ -433,6 +434,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     clusters = new Map();
     lastAt = null;
     mkt = null;
+    dropped = 0;
   }
 
   function open(next, at) {
@@ -453,8 +455,8 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     const key = row.ck;
     let c = clusters.get(key);
     if (!c) {
-      if (clusters.size >= limits.clustersMax) return null;
-      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0, ss: null, ssp: null, ssm: null, z: null, ivg: null, fd: null, fdw: null };
+      if (clusters.size >= limits.clustersMax) { dropped++; return null; }
+      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, bk: null, sw: 0, strong: 0, flag: 0, ss: null, ssp: null, ssm: null, z: null, ivg: null, fd: null, fdw: null };
       clusters.set(key, c);
     }
     if (c.fd === null && fdaCodeOk(row.fd)) {
@@ -467,7 +469,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     c.ks.add(p.k);
     if (p.at < c.first) c.first = p.at;
     if (p.at > c.last) c.last = p.at;
-    if (row.s > c.top) { c.top = row.s; c.z = row.z; c.ivg = row.ivg; }
+    if (row.s > c.top) { c.top = row.s; c.bk = strikeOk(row.k); c.z = row.z; c.ivg = row.ivg; }
     if (p.sweep) c.sw++;
     if (row.lv === "strong") c.strong++;
     if (row.lv === "flag") c.flag++;
@@ -630,25 +632,49 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     return u && Number.isFinite(u.ivp) ? Math.round(u.ivp) : null;
   };
 
-  const shownRow = (c) => ({
+  const strikeOk = (k) => (Number.isFinite(k) && k > 0 ? k : null);
+
+  const sideKey = (c) => c.t + "|" + c.r;
+
+  function sidesOf() {
+    const out = new Map();
+    for (const c of clusters.values()) {
+      if (clusterScore(c, rule) < rule.flagAt) continue;
+      const k = sideKey(c);
+      const x = out.get(k);
+      if (x) { x.n++; x.pc += c.pc; } else out.set(k, { n: 1, pc: c.pc });
+    }
+    return out;
+  }
+
+  function othersOf(c, sides) {
+    const all = sides.get(sideKey(c));
+    const self = clusterScore(c, rule) >= rule.flagAt;
+    return { ox: all ? all.n - (self ? 1 : 0) : 0, oxp: all ? all.pc - (self ? c.pc : 0) : 0, oxf: dropped > 0 ? 1 : 0 };
+  }
+
+  const shownRow = (c, sides) => ({
     ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc,
-    ks: c.ks.size, top: c.top, s: clusterScore(c, rule), sw: c.sw, strong: c.strong, flag: c.flag, ...newsFor(c),
+    ks: c.ks.size, top: c.top, bk: strikeOk(c.bk), s: clusterScore(c, rule), sw: c.sw, strong: c.strong, flag: c.flag, ...newsFor(c),
     z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null, ivp: ivpOf(c.t),
     fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,
     ss: Number.isFinite(c.ss) ? c.ss : null,
     ssp: Number.isFinite(c.ssp) ? c.ssp : null,
     ssm: Number.isFinite(c.ssm) ? c.ssm : null,
+    ...othersOf(c, sides),
   });
 
   function clusterRows(max = limits.clustersSent) {
-    const all = [...clusters.values()].map(shownRow);
+    const sides = sidesOf();
+    const all = [...clusters.values()].map((c) => shownRow(c, sides));
     all.sort((a, b) => b.s - a.s || b.pc - a.pc || (a.ck < b.ck ? -1 : a.ck > b.ck ? 1 : 0));
     return all.slice(0, max);
   }
 
   function alertRows(max = limits.alertsSent) {
     const all = [];
-    for (const c of clusters.values()) if (c.ss !== null) all.push({ ...shownRow(c), ss: c.ss });
+    const sides = sidesOf();
+    for (const c of clusters.values()) if (c.ss !== null) all.push({ ...shownRow(c, sides), ss: c.ss });
     all.sort((a, b) => b.ss - a.ss || b.s - a.s || (a.ck < b.ck ? -1 : a.ck > b.ck ? 1 : 0));
     return all.slice(0, max);
   }
@@ -666,6 +692,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
         .slice(0, limits.clustersMax)
         .map((c) => ({ ...c, ks: [...c.ks].slice(0, FALL_STORE.strikesKept) })),
       seen: order.slice(-limits.seenMax),
+      dropped,
     };
   }
 
@@ -682,13 +709,15 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       const v = saved.levels && saved.levels[lv];
       if (v && Number.isSafeInteger(v.n) && Number.isSafeInteger(v.pc)) { levels[lv].n += v.n; levels[lv].pc += v.pc; }
     }
+    if (Number.isSafeInteger(saved.dropped) && saved.dropped > 0) dropped += saved.dropped;
     for (const c of Array.isArray(saved.clusters) ? saved.clusters : []) {
-      if (!c || typeof c.ck !== "string" || clusters.size >= limits.clustersMax) continue;
+      if (!c || typeof c.ck !== "string") continue;
       const held = clusters.get(c.ck);
+      if (!held && clusters.size >= limits.clustersMax) { dropped++; continue; }
       const ks = new Set(Array.isArray(c.ks) ? c.ks.filter((k) => Number.isFinite(k)) : []);
       const ss = Number.isFinite(c.ss) ? c.ss : null;
       if (!held) {
-        const fresh = { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, sw: c.sw, strong: c.strong, flag: c.flag, ss, ssp: ss !== null && Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null, z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null, ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null };
+        const fresh = { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, bk: strikeOk(c.bk), sw: c.sw, strong: c.strong, flag: c.flag, ss, ssp: ss !== null && Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null, z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null, ssm: ss !== null && Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null, fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null };
         if (fresh.ss === null && clusterScore(fresh, rule) >= rule.strongAt) fresh.ss = Number.isFinite(c.last) ? c.last : null;
         clusters.set(c.ck, fresh);
         continue;
@@ -697,7 +726,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       for (const k of ks) held.ks.add(k);
       if (c.first < held.first) held.first = c.first;
       if (c.last > held.last) held.last = c.last;
-      if (c.top > held.top) { held.top = c.top; held.z = Number.isFinite(c.z) ? c.z : null; held.ivg = Number.isFinite(c.ivg) ? c.ivg : null; }
+      if (c.top > held.top) { held.top = c.top; held.bk = strikeOk(c.bk); held.z = Number.isFinite(c.z) ? c.z : null; held.ivg = Number.isFinite(c.ivg) ? c.ivg : null; }
       if (ss !== null && (held.ss === null || ss < held.ss)) { held.ss = ss; held.ssp = Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null; held.ssm = Number.isFinite(c.ssm) && c.ssm > 0 ? c.ssm : null; }
       if (held.ss === null && clusterScore(held, rule) >= rule.strongAt) { held.ss = held.last; held.ssp = null; held.ssm = null; }
       if (held.fd === null && fdaCodeOk(c.fd)) { held.fd = c.fd; held.fdw = fdaWindowOk(c.fdw) ? c.fdw : null; }

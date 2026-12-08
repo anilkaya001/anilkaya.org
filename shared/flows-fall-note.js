@@ -479,6 +479,11 @@ export function plainHeadline(h, max = FALL_ALERT.headlineMax) {
 
 const newsAfterOf = (na) => (na && finite(na.ts) && Number.isSafeInteger(na.min) && na.min >= 0 ? { ts: na.ts, min: na.min, h: plainHeadline(na.h) } : null);
 
+export function othersOk(c) {
+  const ok = c && Number.isSafeInteger(c.ox) && c.ox >= 0 && Number.isSafeInteger(c.oxp) && c.oxp >= 0 && (c.ox > 0 || c.oxp === 0);
+  return ok ? { ox: c.ox, oxp: c.oxp, oxf: c.oxf === 1 ? 1 : 0 } : { ox: null, oxp: null, oxf: 0 };
+}
+
 export function alertOf(cluster, note = null, session = null) {
   const c = cluster;
   if (!c || typeof c.ck !== "string" || typeof c.t !== "string" || (c.r !== "c" && c.r !== "p") || !realDay(c.e)) return null;
@@ -486,12 +491,13 @@ export function alertOf(cluster, note = null, session = null) {
   const said = validNote(note) && note.ck === c.ck ? { by: note.by, text: note.text, at: note.at, k: note.k } : null;
   return {
     v: FALL_ALERT.v, id: c.ck, ts: c.ss, session: realDay(session) ? session : null,
-    t: c.t, r: c.r, e: c.e, s: c.s, top: finite(c.top) ? c.top : null, n: c.n, ct: finite(c.ct) ? c.ct : null, pc: c.pc,
+    t: c.t, r: c.r, e: c.e, s: c.s, top: finite(c.top) ? c.top : null, bk: finite(c.bk) && c.bk > 0 ? c.bk : null, n: c.n, ct: finite(c.ct) ? c.ct : null, pc: c.pc,
     ks: Number.isSafeInteger(c.ks) ? c.ks : null, sw: Number.isSafeInteger(c.sw) ? c.sw : null,
     first: finite(c.first) ? c.first : null, last: finite(c.last) ? c.last : null, note: said,
     z: finite(c.z) ? c.z : null, ivg: finite(c.ivg) ? c.ivg : null, ivp: finite(c.ivp) ? c.ivp : null,
     fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,
     nb: Number.isSafeInteger(c.nb) && c.nb >= 0 ? c.nb : null, na: newsAfterOf(c.na), nau: c.nau === 1 ? 1 : 0,
+    ...othersOk(c),
   };
 }
 

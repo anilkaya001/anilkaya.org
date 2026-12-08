@@ -17,7 +17,7 @@ const money = (cents) => formatScaled(cents / 100, compactDp, "$");
 const hms = (ms) => clock(ms).replace(" TRT", "") + ":" + String(new Date(ms).getUTCSeconds()).padStart(2, "0");
 const hm = (ms) => clock(ms).replace(" TRT", "");
 
-const C = (o) => ({ id: "SYX101|c|2026-12-18", t: "SYX101", r: "c", e: "2026-12-18", s: 80, top: 91, n: 3, ct: 1200, pc: 6000000, ks: 2, sw: 1,
+const C = (o) => ({ id: "SYX101|c|2026-12-18", t: "SYX101", r: "c", e: "2026-12-18", s: 80, top: 91, bk: 105, n: 3, ct: 1200, pc: 6000000, ks: 2, sw: 1,
   first: CLOSE - 150 * MIN + 7000, last: CLOSE - 100 * MIN + 9000, ss: CLOSE - 120 * MIN + 3000, nb: 0, na: null, note: null, ...o });
 const DOC = {
   v: 1, session: "2026-12-04", rule: "fall-v1", status: "ok", whole: true, writtenAt: "2026-12-04T21:30:00.000Z",
@@ -25,8 +25,8 @@ const DOC = {
   n: 3, cut: 2, outH: [0, 1],
   debrief: { v: 1, by: "model", text: "3 clusters scored strong on Fri 4 Dec, led by SYX303 calls at $41.0M.", record: "So far 61% (51% to 70%) of 36 strong clusters over 11 sessions moved the flagged way beyond the market by the next close.", at: Date.parse("2026-12-04T21:30:00Z"), model: "m", guard: null },
   clusters: [
-    C({ id: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, n: 5, ks: 3, ct: 900, pc: 410000000, sw: 2, z: 2.36, ivg: -3.21, ivp: 8, ssp: 123.45, out: { 0: 1.42, 1: -0.37 }, outB: { 0: 0.9, 1: -0.52 }, note: { by: "rule", text: "=Five call prints, on three strikes, scored strong.", at: CLOSE - 100 * MIN } }),
-    C({ id: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91, n: 1, ks: 1, ct: 300, pc: 75000000, sw: 0, top: null, out: null }),
+    C({ id: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, top: 84, bk: 142.5, n: 5, ks: 3, ct: 900, pc: 410000000, sw: 2, z: 2.36, ivg: -3.21, ivp: 8, ssp: 123.45, out: { 0: 1.42, 1: -0.37 }, outB: { 0: 0.9, 1: -0.52 }, note: { by: "rule", text: "=Five call prints, on three strikes, scored strong.", at: CLOSE - 100 * MIN } }),
+    C({ id: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91, n: 1, ks: 1, ct: 300, pc: 75000000, sw: 0, top: null, bk: null, out: null }),
     C({ note: { by: "model", text: "Three call prints on two strikes, one of them a sweep.", at: CLOSE - 110 * MIN } }),
   ],
 };
@@ -143,12 +143,12 @@ async function battery(browser, served = {}) {
     want(s.db === "Neuron" + DOC.debrief.text + " " + DOC.debrief.record, "DEBRIEF: the Neuron's debrief of the session and the site's line on the record (" + s.db + ")");
     want(s.rows.length === 3 && s.rows.map((r) => r.t).join("|") === "SYX303 calls|SYX202 puts|SYX101 calls", "CLUSTERS: in the archive's order (" + s.rows.map((r) => r.t).join("|") + ")");
     const a = s.rows[0] || {};
-    want(a.e === "Jan 15 · $91" && a.s === "91", "the expiry, top strike and score (" + a.e + ", " + a.s + ")");
+    want(a.e === "Jan 15 · $142.5" && a.s === "91", "the expiry, the best print's strike and the cluster's score (" + a.e + ", " + a.s + ")");
     want(a.f === "5 prints · 3 strikes · 900 contracts · " + money(410000000) + " · 2 sweeps · 2.4 typical moves out · −3.2 pts vs 30-day IV · first " + hm(DOC.clusters[0].first) + ", strong " + hm(DOC.clusters[0].ss) + " TRT", "the figures, the best print against the name's own past, first print and strong time in TRT (" + a.f + ")");
     want(a.by === "Rule" && a.n === "Rule=Five call prints, on three strikes, scored strong.", "the rule's note, as text (" + a.n + ")");
     want(a.o === "Since strong, in typical moves the flagged way: by the close +1.42 · next close \u22120.37. Beyond the market: by the close +0.90 · next close \u22120.52.", "OUTCOME: the moves since strong, signed the flagged way, for the horizons measured, and beyond the market (" + a.o + ")");
     const b = s.rows[1] || {};
-    want(b.put === true && b.e === "Dec 11" && b.by === null && b.f.startsWith("1 print · 1 strike · 300 contracts · " + money(75000000)) && !b.f.includes("sweep") && !/typical moves|30-day/.test(b.f), "a put with no top strike, no sweep, no norms and no note (" + b.e + "; " + b.f + ")");
+    want(b.put === true && b.e === "Dec 11" && b.by === null && b.f.startsWith("1 print · 1 strike · 300 contracts · " + money(75000000)) && !b.f.includes("sweep") && !/typical moves|30-day/.test(b.f), "a put with no best strike, no sweep, no norms and no note (" + b.e + "; " + b.f + ")");
     want((s.rows[2] || {}).by === "Neuron", "the Neuron's note is marked as the Neuron's");
     want(b.o === "No outcome: the cluster was kept without its price when strong, or its name has no close or typical move.", "a cluster with no outcome says why there is none (" + b.o + ")");
     want(s.cut === "2 weaker clusters were not kept.", "the cut is said (" + s.cut + ")");
@@ -157,10 +157,10 @@ async function battery(browser, served = {}) {
     const file = fs.readFileSync(await dl.path(), "utf8");
     want(dl.suggestedFilename() === "waterfall-2026-12-04.csv", "CSV: named for the session (" + dl.suggestedFilename() + ")");
     const lines = file.split("\r\n");
-    want(file.startsWith("﻿") && lines[0] === "﻿Session,Ticker,Right,Expiry,Top strike ($),Score (of 100),Prints,Strikes,Contracts,Premium ($),Sweeps,Best strike's distance (typical moves),Best print's IV less 30-day IV (points),30-day IV percentile (of 100),First print (TRT),Strong from (TRT),Stock price when strong ($),Flagged-way move by the close (typical moves),Flagged-way move to the next close (typical moves),Flagged-way move to the fifth close (typical moves),Beyond the market by the close (typical moves),Beyond the market to the next close (typical moves),Beyond the market to the fifth close (typical moves),Last print (TRT),Note,Note by", "with a byte order mark and a header that names each unit (" + JSON.stringify(lines[0]) + ")");
+    want(file.startsWith("﻿") && lines[0] === "﻿Session,Ticker,Right,Expiry,Best print's strike ($),Score (of 100),Best print's score (of 100),Prints,Strikes,Contracts,Premium ($),Sweeps,Best strike's distance (typical moves),Best print's IV less 30-day IV (points),30-day IV percentile (of 100),First print (TRT),Strong from (TRT),Stock price when strong ($),Flagged-way move by the close (typical moves),Flagged-way move to the next close (typical moves),Flagged-way move to the fifth close (typical moves),Beyond the market by the close (typical moves),Beyond the market to the next close (typical moves),Beyond the market to the fifth close (typical moves),Last print (TRT),Note,Note by", "with a byte order mark and a header that names each unit (" + JSON.stringify(lines[0]) + ")");
     const c0 = DOC.clusters[0];
-    want(lines[1] === ["2026-12-04", "SYX303", "call", "2027-01-15", "91", "91", "5", "3", "900", "4100000", "2", "2.36", "-3.21", "8", hms(c0.first), hms(c0.ss), "123.45", "1.42", "-0.37", "", "0.9", "-0.52", "", hms(c0.last), "\"'=Five call prints, on three strikes, scored strong.\"", "rule"].join(","), "a row of figures, the premium in dollars, times to the second in TRT, a note quoted and defanged (" + lines[1] + ")");
-    want(lines[2].startsWith("2026-12-04,SYX202,put,2026-12-11,,91,1,1,300,750000,0,,,,") && lines[2].endsWith(",,") && lines[2].split(",")[16] === "" && lines[2].split(",").slice(17, 23).join("") === "" && lines[2].split(",").length === 26, "an absent top strike, absent norms, an absent price when strong and an absent note are empty cells, never zero (" + lines[2] + ")");
+    want(lines[1] === ["2026-12-04", "SYX303", "call", "2027-01-15", "142.5", "91", "84", "5", "3", "900", "4100000", "2", "2.36", "-3.21", "8", hms(c0.first), hms(c0.ss), "123.45", "1.42", "-0.37", "", "0.9", "-0.52", "", hms(c0.last), "\"'=Five call prints, on three strikes, scored strong.\"", "rule"].join(","), "a row of figures, the premium in dollars, times to the second in TRT, a note quoted and defanged (" + lines[1] + ")");
+    want(lines[2].startsWith("2026-12-04,SYX202,put,2026-12-11,,91,,1,1,300,750000,0,,,,") && lines[2].endsWith(",,") && lines[2].split(",")[17] === "" && lines[2].split(",").slice(18, 24).join("") === "" && lines[2].split(",").length === 27, "an absent best strike and its score, absent norms, an absent price when strong and an absent note are empty cells, never zero (" + lines[2] + ")");
     want(lines[3].endsWith(",Three call prints on two strikes, one of them a sweep.,Neuron") === false && lines[3].endsWith(",\"Three call prints on two strikes, one of them a sweep.\",Neuron"), "the Neuron's note by name (" + lines[3] + ")");
     want(/^Source: the Waterfall's rule fall-v1 over the feed's option prints; times in TRT; as of 2026-12-04/.test(lines[4]) && /^Exported \d{4}-\d{2}-\d{2} \d{2}:\d{2} TRT \(/.test(lines[5]), "and the source and export time in TRT (" + lines[4] + " | " + lines[5] + ")");
     await page.click('.wf-pday[data-day="2026-12-03"]');
@@ -293,7 +293,9 @@ try {
     ["the measure switch ignored", ["const c = cell && S.measure === 0 ? cell.beyond || null : cell;", "const c = cell;"]],
     ["the beyond line from the raw moves", ['label.toLowerCase() + " " + moves(c.outB[k])', 'label.toLowerCase() + " " + moves(c.out[k])']],
     ["the beyond column from the raw move", ["get: (c) => (c.outB && finite(c.outB[0]) ? c.outB[0] : null)", "get: (c) => (c.out && finite(c.out[0]) ? c.out[0] : null)"]],
-    ["the price when strong from the top strike", ["get: (c) => (finite(c.ssp) ? c.ssp : null)", "get: (c) => (finite(c.top) ? c.top : null)"]],
+    ["the price when strong from the best print's score", ["get: (c) => (finite(c.ssp) ? c.ssp : null)", "get: (c) => (finite(c.top) ? c.top : null)"]],
+    ["the best print's score shown as its strike", ['" · " + strike(c.bk) : "")', '" · " + strike(c.top) : "")']],
+    ["the CSV's strike column from the best print's score", ["get: (c) => (finite(c.bk) && c.bk > 0 ? c.bk : null) }", "get: (c) => (finite(c.top) ? c.top : null) }"]],
   ];
   const page = fs.readFileSync(path.join(ROOT, "assets/js/flows-waterfall.js"), "utf8");
   const PAGE_PLANTS = [

@@ -3,7 +3,7 @@ import { addEntry, emptyTotals, leanRead, windowEntry } from "./flows-sides.js";
 import { laterCandidate } from "./flows-horizon.js";
 import { clock } from "./flows-time.js";
 import { ivGapText, ivPctText, stretchText } from "./flows-fall-note.js";
-import { fdaWindowOk } from "./flows-fall.js";
+import { FALL_RULE, fdaWindowOk } from "./flows-fall.js";
 import { validDebrief } from "./flows-fall-debrief.js";
 import { addSessions } from "./flows-calendar.js";
 import { cleanLabel } from "./flows-dossier.js";
@@ -411,6 +411,14 @@ function fdaFact(r) {
   return null;
 }
 
+export function othersFact(r, kept = false) {
+  if (!r || !Number.isSafeInteger(r.ox) || r.ox < 0 || !Number.isSafeInteger(r.oxp) || r.oxp < 0) return null;
+  const side = r.r === "c" ? "calls" : "puts";
+  const when = kept ? " in the session" : " so far";
+  if (r.ox === 0) return r.oxf === 1 ? null : "no other expiry of " + r.t + " " + side + " scored " + FALL_RULE.flagAt + " or more" + when;
+  return r.t + " " + side + " in " + (r.oxf === 1 ? "at least " : "") + r.ox + (r.ox === 1 ? " other expiry" : " other expiries") + " also scored " + FALL_RULE.flagAt + " or more" + when + ", " + (r.oxf === 1 ? "at least " : "") + money(r.oxp / CENTS) + " of premium in them";
+}
+
 export function waterfallFacts(body, { ticker = "" } = {}, sel = null) {
   const b = body && typeof body === "object" ? body : {};
   if (b.status === "closed") return { facts: [], used: 0, silence: "The Waterfall is open to the owner only." };
@@ -446,6 +454,8 @@ export function waterfallFacts(body, { ticker = "" } = {}, sel = null) {
     if (paid) parts.push("the best print priced at " + paid + (rank ? ", which stood at " + rank : ""));
     const fda = fdaFact(r);
     if (fda) parts.push(fda);
+    const more = othersFact(r, b.kept === true);
+    if (more) parts.push(more);
     const news = newsFact(r, b.kept === true);
     if (news) parts.push(news);
     const moved = movedText(r.out, r.outB);

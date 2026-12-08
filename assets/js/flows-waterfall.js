@@ -414,7 +414,7 @@
     const notes = el("div", "wf-notes");
     const note = (t) => { const n = el("p", "", t); n.title = t; return n; };
     if (c) {
-      notes.append(clusterLine("Cluster: " + F.int(c.n) + (c.n === 1 ? " print" : " prints") + ", " + moneyOf(c.pc) + ", " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + ", score " + c.s + ", " + (c.last > c.first ? clock(c.first) + " to " + clock(c.last) : "at " + clock(c.first)) + " TRT."));
+      notes.append(clusterLine("Cluster: " + F.int(c.n) + (c.n === 1 ? " print" : " prints") + ", " + moneyOf(c.pc) + ", " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + ", score " + c.s + ", " + (c.last > c.first ? clock(c.first) + " to " + clock(c.last) : "at " + clock(c.first)) + " TRT." + (othersText(c) ? " " + othersText(c) : "")));
       notes.append(note(headlineText(c)));
     }
     notes.append(note(row.rk ? "No earnings report dated before this expiry in the nightly universe." : "No report date for this name in the nightly universe, so one before expiry is not ruled out."));
@@ -456,6 +456,21 @@
     return after && finite(c.ss) && after.ts > c.ss ? Math.max(0, Math.round((after.ts - c.ss) / 60000)) : null;
   }
 
+  function othersText(c) {
+    if (!c || !Number.isSafeInteger(c.ox) || c.ox < 0 || !Number.isSafeInteger(c.oxp) || c.oxp < 0) return null;
+    const side = c.r === "c" ? "calls" : "puts";
+    const floor = c.oxf === 1 ? "at least " : "";
+    if (c.ox === 0) return floor ? null : "No other expiry of " + c.t + " " + side + " has scored " + FLAG_AT + " or more.";
+    return (floor ? "At least " : "") + F.int(c.ox) + (c.ox === 1 ? " other expiry" : " other expiries") + " of " + c.t + " " + side + " also scored " + FLAG_AT + " or more, " + floor + moneyOf(c.oxp) + " of premium.";
+  }
+
+  function othersChip(c) {
+    if (!c || !Number.isSafeInteger(c.ox) || c.ox < 1) return null;
+    const n = el("span", "wf-sw is-more", "+" + c.ox + " exp");
+    n.title = othersText(c);
+    return n;
+  }
+
   function newsChip(c) {
     const late = newsLate(c);
     if (late === null) return null;
@@ -480,6 +495,8 @@
       if (fd) nm.append(fd);
       const nw = newsChip(c);
       if (nw) nm.append(nw);
+      const ox = othersChip(c);
+      if (ox) nm.append(ox);
       const sc = el("span", "wf-sc");
       const nn = noteOf(c.ck);
       if (nn) nm.prepend(nmark());
@@ -487,7 +504,7 @@
       const reach = reachOf(c.z);
       const line = el("span", "wf-cl", F.int(c.n) + (c.n === 1 ? " print" : " prints") + " · " + moneyOf(c.pc) + (reach ? " · " + reach : "") + " · " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + " · " + clock(c.first).slice(0, 5) + (c.n > 1 ? "–" + clock(c.last).slice(0, 5) : "") + " TRT" + (c.na ? " · headline " + c.na.min + " min after" : ""));
       b.append(nm, sc, line);
-      b.setAttribute("aria-label", c.t + " " + rightWord(c.r).toLowerCase() + " " + F.day(c.e) + ", " + c.n + " prints, " + moneyOf(c.pc) + ", cluster score " + c.s + (reach ? ", best strike " + reach : "") + ". " + headlineText(c) + (fdaText(c) ? " " + fdaText(c) : "") + (nn ? " Neuron note: " + nn.text : ""));
+      b.setAttribute("aria-label", c.t + " " + rightWord(c.r).toLowerCase() + " " + F.day(c.e) + ", " + c.n + " prints, " + moneyOf(c.pc) + ", cluster score " + c.s + (reach ? ", best strike " + reach : "") + ". " + headlineText(c) + (fdaText(c) ? " " + fdaText(c) : "") + (c.ox > 0 && othersText(c) ? " " + othersText(c) : "") + (nn ? " Neuron note: " + nn.text : ""));
       b.title = headlineText(c);
       b.addEventListener("click", () => openCluster(c.ck, c.t, c.r));
       clu.append(b);
