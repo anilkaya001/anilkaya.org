@@ -28,10 +28,8 @@ const stamp = (url, at) => {
   return n <= at + 60000 ? n : null;
 };
 
-export function flowsLedgerRows(deps) {
-  const { store, ensureFlowsTables, readLiveRows, isOwner = () => false, now = Date.now, view: build = ledgerView } = deps;
-
-  const gather = async (env, at) => {
+export function ledgerGather({ store, ensureFlowsTables, readLiveRows }) {
+  return async (env, at) => {
     if (!env.DB) throw HttpError.of("store_unreadable");
     await ensureFlowsTables(env);
     const [stored, live] = await Promise.all([store.readMany(env, ["flowalerts", "universe"]), readLiveRows(env.DB, ["live:alerts", "live:breadth"], at)]);
@@ -62,6 +60,21 @@ export function flowsLedgerRows(deps) {
       updated: Math.max(0, ...[alertsRow && Number(alertsRow.updated_at), breadthRow && Number(breadthRow.updated_at), nightlyRow && nightlyRow.updatedAt].filter((v) => Number.isFinite(v))),
     };
   };
+}
+
+export function ledgerReader(deps) {
+  const gather = ledgerGather(deps);
+  const build = deps.view || ledgerView;
+  return async (env, at) => {
+    const read = await gather(env, at);
+    return build({ now: at, scope: ALL_SCOPE, period: null, live: read.live, nightly: read.nightly, breadth: read.breadth, universe: read.universe, clock: read.clock });
+  };
+}
+
+export function flowsLedgerRows(deps) {
+  const { store, ensureFlowsTables, readLiveRows, isOwner = () => false, now = Date.now, view: build = ledgerView } = deps;
+
+  const gather = ledgerGather({ store, ensureFlowsTables, readLiveRows });
 
   const headersOf = (read, at) => {
     const base = read.alertsRow

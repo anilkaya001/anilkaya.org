@@ -42,7 +42,7 @@ export function flowsAiRows(deps) {
 
   const ask = async ({ request, env, ctx, session }) => {
     requireSameOrigin(request);
-    const { question: asked, subject: onPage } = await askQuestion(request);
+    const { question: asked, subject: onPage, page } = await askQuestion(request);
     if (!(await memberAllowed(env.AI_ASK, session))) {
       throw new HttpError(429, "rate_limited", "Too many questions in the last minute; ask again shortly.",
         { "Retry-After": String(askFloodPeriodS) });
@@ -69,7 +69,7 @@ export function flowsAiRows(deps) {
         "The briefing was published and could not be read, so no answer is offered. " +
         "That is a fault on this site rather than a fact about the session.");
     }
-    return askAnswer(asked, env, (await briefWithLive(env, index)).index, stored.updatedAt, onPage, ctx, session);
+    return askAnswer(asked, env, (await briefWithLive(env, index)).index, stored.updatedAt, onPage, ctx, session, page);
   };
 
   return [

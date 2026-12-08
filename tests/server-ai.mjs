@@ -55,7 +55,7 @@ function scenario({ brief = "none", board = "none", questionFails = false, askBo
       if (questionFails) throw new K.HttpError(400, "invalid_question", "Ask a question");
       return askBody || { question: "what is the market doing", subject: "" };
     },
-    askAnswer: async (asked, env, index, updatedAt, subject, ctx, session) => { rec("askAnswer", asked, index, updatedAt, subject, ctx && ctx.tag, session && session.username); return K.json({ answered: asked }); },
+    askAnswer: async (asked, env, index, updatedAt, subject, ctx, session, page) => { rec("askAnswer", asked, index, updatedAt, subject, ctx && ctx.tag, session && session.username, page); return K.json({ answered: asked }); },
     readFlowsPayload: async (env, key, trace) => {
       rec("readFlowsPayload", key);
       if (brief === "failed") { trace.failed = true; return null; }
@@ -103,7 +103,7 @@ async function reference(path, rc, d) {
   }
   if (path === "/api/flows/ask") {
     requireSameOrigin(request);
-    const { question: asked, subject: onPage } = await d.askQuestion(request);
+    const { question: asked, subject: onPage, page } = await d.askQuestion(request);
     if (!(await memberAllowed(env.AI_ASK, session))) {
       throw new HttpError(429, "rate_limited", "Too many questions in the last minute; ask again shortly.",
         { "Retry-After": String(d.askFloodPeriodS) });
@@ -130,7 +130,7 @@ async function reference(path, rc, d) {
         "The briefing was published and could not be read, so no answer is offered. " +
         "That is a fault on this site rather than a fact about the session.");
     }
-    return d.askAnswer(asked, env, (await d.briefWithLive(env, index)).index, stored.updatedAt, onPage, ctx, session);
+    return d.askAnswer(asked, env, (await d.briefWithLive(env, index)).index, stored.updatedAt, onPage, ctx, session, page);
   }
   throw new Error("no reference for " + path);
 }
@@ -174,6 +174,7 @@ for (const brief of Object.keys(BRIEFS)) {
   }
 }
 CASES.push({ path: "/api/flows/ask", q: "", method: "POST", init: ASK_INIT.plain, sc: { brief: "good", askBody: { question: "what about NVDA", subject: "NVDA" } }, env: {}, label: "subject" });
+CASES.push({ path: "/api/flows/ask", q: "", method: "POST", init: ASK_INIT.plain, sc: { brief: "good", askBody: { question: "what is this", subject: null, page: { page: "ledger", view: "flow" } } }, env: {}, label: "page" });
 
 {
   let compared = 0;
