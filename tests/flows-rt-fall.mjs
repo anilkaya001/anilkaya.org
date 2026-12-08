@@ -5,7 +5,7 @@ import * as REAL from "../shared/flows-fall.js";
 import * as HUB from "../shared/flows-rt-hub.js";
 import * as ROUTES from "../shared/flows-rt-routes.js";
 import { easternInstant } from "../shared/flows-freshness.js";
-import { createFakeVendor, fetchFor, createFakeVendorSocket, createVirtualTimers } from "./rt-fixtures.mjs";
+import { createFakeVendor, fetchFor, createFakeVendorSocket, createVirtualTimers, socketNews } from "./rt-fixtures.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
 let checks = 0;
@@ -144,9 +144,11 @@ function leafBattery(M) {
   c.open(DAY, T0);
   c.add(ot({ id: "c-1" }));
   c.add(ot({ id: "c-2", strike: "65", executed_at: T0 + 60000 }));
+  c.hear(T0 - 3 * 3600000, 1);
   c.headline({ ts: T0 - 30 * 60000, tickers: [NAME], headline: "An earlier headline" });
   c.headline({ ts: T0 + 14 * 60000, tickers: [NAME, "SYA202"], headline: "A later headline about the company" });
   c.headline({ ts: T0 + 20 * 60000, tickers: ["SYA202"], headline: "Not about it" });
+  c.hear(T0 + 30 * 60000, 1);
   const cl = c.clusterRows();
   want(cl.length === 1 && cl[0].n === 2 && cl[0].ct === 1000 && cl[0].pc === 8000000 && cl[0].ks === 2, `two prints of one name, right and expiry make one cluster (${JSON.stringify(cl[0] && { n: cl[0].n, ct: cl[0].ct, pc: cl[0].pc, ks: cl[0].ks })})`);
   want(cl[0] && cl[0].s === Math.min(100, Math.round(cl[0].top + 4)), `a cluster scores its best print plus four points for each doubling of its prints (${cl[0] && cl[0].s})`);
@@ -327,8 +329,124 @@ function switchBattery(M) {
   return bad;
 }
 
+function heardBattery(M) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const HOUR = 3600000;
+  const MIN = 60000;
+  const book = (fn, limits = null) => {
+    const b = limits ? M.createFallBook({ limits }) : M.createFallBook();
+    b.open(DAY, T0);
+    b.add(ot({ id: "h-1" }));
+    fn(b);
+    return b;
+  };
+  const row = (b) => b.clusterRows().find((x) => x.t === NAME) || {};
+  const before = (b) => b.headline({ ts: T0 - 30 * MIN, tickers: [NAME], headline: "Before" });
+  const after = (b) => b.headline({ ts: T0 + 14 * MIN, tickers: [NAME], headline: "After" });
+  const said = (r) => JSON.stringify({ nb: r.nb, na: r.na ? r.na.min : null, nau: r.nau });
+
+  let r = row(book((b) => { before(b); after(b); }));
+  want(r.nb === null && r.na === null && r.nau === 1, "NOT HEARD: headlines held while nobody listened give no count before and no after, never a zero (" + said(r) + ")");
+  r = row(book((b) => { b.hear(T0 - 3 * HOUR, 1); before(b); after(b); b.hear(T0 + 30 * MIN, 1); }));
+  want(r.nb === 1 && r.na && r.na.min === 14 && r.nau === 0, "HEARD: listening across both stretches gives the count before and the first after (" + said(r) + ")");
+  r = row(book((b) => { b.hear(T0 - HOUR, 1); before(b); after(b); b.hear(T0 + 30 * MIN, 1); }));
+  want(r.nb === null && r.na && r.na.min === 14 && r.nau === 0, "LATE START: listening that began inside the two hours before leaves that count unknown, and the after known (" + said(r) + ")");
+  r = row(book((b) => { b.hear(T0 - 3 * HOUR, 1); b.hear(T0 + 5 * MIN, 1); b.hear(T0 + 6 * MIN, 2); before(b); after(b); b.hear(T0 + 30 * MIN, 2); }));
+  want(r.nb === 1 && r.na === null && r.nau === 1, "RECONNECT: a new connection between the first print and the headline after leaves the after unknown, however short the gap (" + said(r) + ")");
+  r = row(book((b) => { b.hear(T0 - 3 * HOUR, 1); before(b); b.hear(T0 + 60 * MIN, 1); }));
+  want(r.nb === 1 && r.na === null && r.nau === 0, "NONE AFTER: listening up to the last beat with no headline after is none after (" + said(r) + ")");
+  r = row(book((b) => { b.hear(T0 - 3 * HOUR, 1); b.hear(T0 - 10 * MIN, 1); before(b); }));
+  want(r.nb === null && r.na === null && r.nau === 1, "STOPPED: listening that stopped before the first print says nothing of either stretch (" + said(r) + ")");
+  r = row(book((b) => { b.hear(T0 - 3 * HOUR, 7); b.hear(T0 + 2 * HOUR, 7); before(b); after(b); }));
+  want(r.nb === 1 && r.na && r.na.min === 14, "ONE CONNECTION: beats far apart on one connection are one stretch of listening (" + said(r) + ")");
+
+  const live = book((b) => { b.hear(T0 - 3 * HOUR, 1); before(b); b.hear(T0 + 5 * MIN, 1); });
+  const saved = JSON.parse(JSON.stringify(live.newsDump()));
+  want(saved.rows.some((x) => x[1] === NAME && x[2] === "Before") && saved.heard.length === 1 && saved.heard[0][0] === T0 - 3 * HOUR && saved.heard[0][1] === T0 + 5 * MIN, "SAVE: the book's headlines and its stretch of listening are saved together");
+  const back = M.createFallBook();
+  back.open(DAY, T0);
+  back.add(ot({ id: "h-1" }));
+  want(back.newsRestore(saved) === true, "and restored");
+  back.hear(T0 + 6 * MIN, 9);
+  after(back);
+  back.hear(T0 + 30 * MIN, 9);
+  r = row(back);
+  want(r.nb === 1, "RESTART: the restored headlines and listening keep the count before (" + said(r) + ")");
+  want(r.na === null && r.nau === 1 && back.heard().length === 2, "and the after across the restart is unknown, the gap a minute long and never bridged (" + said(r) + ", " + JSON.stringify(back.heard()) + ")");
+  const late = M.createFallBook();
+  late.open(DAY, T0);
+  late.add(ot({ id: "h-1" }));
+  late.hear(T0 + 6 * MIN, 9);
+  late.newsRestore(saved);
+  after(late);
+  late.hear(T0 + 30 * MIN, 9);
+  r = row(late);
+  want(r.nb === 1 && r.na === null && r.nau === 1 && late.heard().length === 2, "RESTORED LATE: a save restored after the new connection's first beat is never joined to it (" + said(r) + ", " + JSON.stringify(late.heard()) + ")");
+  want(M.createFallBook().newsRestore({ v: 2, rows: [], heard: [] }) === false && M.createFallBook().newsRestore(null) === false, "a save of another version, or none, restores nothing");
+
+  r = row(book((b) => { b.hear(T0 - 3 * HOUR, 1); for (let i = 0; i < 21; i++) b.headline({ ts: T0 - 100 * MIN + i * MIN, tickers: [NAME], headline: "H" + i }); b.hear(T0 + 30 * MIN, 1); }));
+  want(r.nb === null && r.nau === 0, "CUT: a name whose headline in the two hours before was dropped by the per-name limit has no count before (" + said(r) + ")");
+  r = row(book((b) => { b.hear(T0 - 3 * HOUR, 1); b.headline({ ts: T0 - 50 * MIN, tickers: ["SYA202"], headline: "Other" }); b.headline({ ts: T0 - 40 * MIN, tickers: [NAME], headline: "Skipped" }); b.hear(T0 + 30 * MIN, 1); }, { ...M.FALL_LIMITS, newsNames: 1 }));
+  want(r.nb === null && r.na === null && r.nau === 1, "FULL: a name left out because the book held as many names as it may says nothing of either stretch (" + said(r) + ")");
+
+  const many = M.createFallBook();
+  many.hear(T0 - 5 * HOUR, 1);
+  const N = M.FALL_HEARD.keep + 5;
+  for (let i = 0; i < N; i++) many.headline({ ts: T0 - 90 * MIN + i * 1000, tickers: ["SYB" + (100 + (i % 600))], headline: "N" + i });
+  many.hear(T0 + 30 * MIN, 1);
+  const d = JSON.parse(JSON.stringify(many.newsDump()));
+  want(d.rows.length === M.FALL_HEARD.keep && d.floor === T0 - 90 * MIN + 4000, "FLOOR: the save keeps the newest headlines it may and names the newest it left out (" + d.rows.length + ", " + (d.floor - T0) + ")");
+  const kept = M.createFallBook();
+  kept.open(DAY, T0);
+  kept.add(ot({ id: "h-1" }));
+  kept.newsRestore(d);
+  r = row(kept);
+  want(kept.heard().length === 1 && kept.heard()[0][0] === d.floor + 1 && r.nb === null, "and a restore claims no listening at or before it, so a count over it is unknown (" + JSON.stringify(kept.heard()) + ", " + said(r) + ")");
+  return bad;
+}
+
+async function heardHubBattery(H) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const store = memoryStore();
+  const open = easternInstant(DAY, 9 * 60 + 30);
+  const r = srig(H, { store, ctx: ctxOf(), start: open });
+  r.join(["wf"]);
+  await r.run(3);
+  await r.run(2 * 3600 + 15 * 60, 60000);
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 19) + "Z";
+  r.fake.push("news", socketNews("A headline before", iso(r.state.t - 30 * 60000), [NAME]));
+  await r.run(2);
+  const first = r.state.t;
+  r.fake.push("option_trades", ot({ executed_at: first, created_at: first + 40 }));
+  await r.run(65, 1000);
+  const savedNews = store.map.get(REAL.FALL_STORE.news + DAY);
+  want(savedNews && savedNews.session === DAY && savedNews.news && savedNews.news.rows.some((x) => x[1] === NAME && x[2] === "A headline before"), "SAVE: the hub saves the book's headlines under their own key");
+  want(savedNews && savedNews.news && savedNews.news.heard.length >= 1 && savedNews.news.heard[0][0] <= open + 4000 && savedNews.news.heard.at(-1)[1] >= first, "with the stretch it listened over, from the first acknowledged beat to the save (" + JSON.stringify(savedNews && savedNews.news && savedNews.news.heard) + ")");
+  const day1 = await r.hub.fallDay();
+  const c1 = (day1.alerts || []).find((x) => x.t === NAME) || {};
+  want(c1.nb === 1 && c1.na === null && c1.nau === 0, "LIVE: the strong cluster counts the headline before, and none after while listening (" + JSON.stringify({ nb: c1.nb, na: c1.na, nau: c1.nau }) + ")");
+
+  const r2 = srig(H, { store, ctx: ctxOf(), start: r.state.t + 2 * 60000 });
+  r2.join(["wf"]);
+  await r2.run(3);
+  r2.fake.push("news", socketNews("A headline after the restart", iso(r2.state.t), [NAME]));
+  await r2.run(3);
+  const day2 = await r2.hub.fallDay();
+  const c2 = (day2.alerts || []).find((x) => x.t === NAME) || {};
+  want(c2.nb === 1, "RESTART: a hub that restarts restores the headlines and the listening, so the count before stands (" + JSON.stringify({ nb: c2.nb, na: c2.na, nau: c2.nau }) + ")");
+  want(c2.na === null && c2.nau === 1, "and a headline after it, across the restart, is not called the first after");
+
+  const r3 = srig(H, { ctx: ctxOf(), start: first + 10 * 60000 });
+  const day3 = await r3.hub.fallDay();
+  want(!day3.alerts || !day3.alerts.length || day3.alerts.every((x) => x.nb === null), "a hub with nothing saved claims no count");
+  return bad;
+}
+
 {
   deep(leafBattery(REAL), [], "the waterfall leaf sorts every print into one bucket, scores the informed shape by its stated components and keeps clusters, headlines and a restorable book");
+  deep(heardBattery(REAL), [], "and says what headlines came before and after a cluster only over the stretches it was listening, kept across a restart");
   deep(switchBattery(REAL), [], "and its switches");
   deep(normBattery(REAL), [], "and each scored print and cluster is set against the name's own past: its typical daily move over the sessions left, and its 30-day implied volatility and percentile at the last close");
   deep(REAL.FALL_FUNNEL, ["unshaped", "other-day", "leg", "adjusted", "extended", "fund", "small", "not-bought", "not-otm", "tenor", "seasoned", "report", "duplicate", "pass"], "the funnel's buckets, in the order the gates are tried");
@@ -656,6 +774,7 @@ async function alertBattery(H) {
 
 {
   deep(await alertBattery(HUB), [], "the hub derives the strong clusters from the Waterfall on its own connection, dates each by the print that turned it, sends it at once, again with its note, restores it after a restart and sends it marked closed after the close");
+  deep(await heardHubBattery(HUB), [], "the hub beats the book's listening while the headlines channel is acknowledged, saves its headlines and listening under their own key and restores both, so a restart neither loses a count nor bridges its own gap");
 }
 
 async function keepBattery(R) {
@@ -766,6 +885,25 @@ const ALERT_PLANTS = [
   { id: "strong-clusters-open-after-the-close", transforms: [["    if (k === \"wn\") return { ...this.freshOf(\"wf\", now), klass: RT_TOPICS.wn.klass };\n", ""]] },
 ];
 
+const HEARD_PLANTS = [
+  { id: "headlines-counted-with-nobody-listening", transforms: [["    const knownBefore = heardOver(from, c.first) && !lost(from);", "    const knownBefore = !lost(from);"]] },
+  { id: "after-claimed-across-a-gap", transforms: [["after !== null ? heardOver(c.first, after.ts) && !lost(c.first) :", "after !== null ? !lost(c.first) :"]] },
+  { id: "none-after-beyond-the-listening", transforms: [[": end !== null && end >= c.first && heardOver(c.first, end) && !lost(c.first);", ": !lost(c.first);"]] },
+  { id: "a-reconnect-read-as-one-listening", transforms: [["    if (last && heardGen === gen && at >= last[0]) {", "    if (last && at >= last[0]) {"]] },
+  { id: "restored-listening-joined-to-the-live", transforms: [["      if (last && x[0] <= last[1]) { if (x[1] > last[1]) last[1] = x[1]; }", "      if (last && x[0] - last[1] <= 120000) { if (x[1] > last[1]) last[1] = x[1]; }"]] },
+  { id: "the-floor-ignored", transforms: [[".map((x) => [floor === null ? x[0] : Math.max(x[0], floor + 1), x[1]]);", ".map((x) => [x[0], x[1]]);"]] },
+  { id: "a-dropped-headline-ignored", transforms: [["const lost = (a) => (cut !== null && cut >= a) || (!news.has(c.t) && skipFrom !== null);", "const lost = (a) => !news.has(c.t) && skipFrom !== null;"]] },
+  { id: "a-skipped-name-read-as-heard", transforms: [["const lost = (a) => (cut !== null && cut >= a) || (!news.has(c.t) && skipFrom !== null);", "const lost = (a) => cut !== null && cut >= a;"]] },
+  { id: "headlines-left-out-of-the-save", transforms: [["cuts: [...cuts.entries()], rows: kept,", "cuts: [...cuts.entries()], rows: [],"]] },
+  { id: "listening-left-out-of-the-save", transforms: [["      heard: heard.map((x) => [x[0], x[1]]), cuts:", "      heard: [], cuts:"]] },
+];
+
+const HEARD_HUB_PLANTS = [
+  { id: "headlines-never-saved-by-the-hub", transforms: [[".then(() => (newsDue ? this.store.put(FALL_STORE.news + book.session, { v: 1, session: book.session, at: now, news }).then(() => { this.fallNewsRev = news.rev; }) : null))", ".then(() => null)"]] },
+  { id: "headlines-never-restored-by-the-hub", transforms: [["    if (heard && heard.session === session && typeof this.upstream.fallNewsRestore === \"function\") this.upstream.fallNewsRestore(heard.news);\n", ""]] },
+  { id: "no-beat-from-the-news-channel", transforms: [["      if (ws && open && acked.get(\"news\") === \"ok\") fall.hear(at, gen);\n", ""]] },
+];
+
 const ROUTE_PLANTS = [
   { id: "waterfall-to-everyone", transforms: [["  if (!asked || !asked.ok || admitted || !asked.topics.some((k) => FALL_GATED.includes(k))) return asked;", "  return asked;"]] },
   { id: "keep-alive-on-get", transforms: [["new Request(target, { method: \"POST\" })", "new Request(target, { method: \"GET\" })"]] },
@@ -810,13 +948,25 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the strong-cluster battery`);
     if (caught) killed++;
   }
+  for (const m of HEARD_PLANTS) {
+    const mod = await loadMutated("shared/flows-fall.js", m.transforms);
+    const caught = heardBattery(mod).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the listening battery`);
+    if (caught) killed++;
+  }
+  for (const m of HEARD_HUB_PLANTS) {
+    const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
+    const caught = (await heardHubBattery(mod)).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the hub's listening battery`);
+    if (caught) killed++;
+  }
   for (const m of ROUTE_PLANTS) {
     const mod = await loadMutated("shared/flows-rt-routes.js", m.transforms);
     const caught = routeBattery(mod).length > 0 || (await keepBattery(mod)).length > 0;
     ok(caught, `planted: ${m.id} is caught by the route battery`);
     if (caught) killed++;
   }
-  eq(killed, LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
+  eq(killed, LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
 }
 
 console.log(`flows-rt-fall: ${checks} checks passed`);

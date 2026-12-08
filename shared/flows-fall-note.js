@@ -208,7 +208,7 @@ export function noteFacts(cluster, rows, { ctx = null, session = null, again = f
     },
     again: again === true,
     report: top ? (top.rk ? "clear" : "unknown") : "unknown",
-    news: { before: Number.isSafeInteger(cluster.nb) ? cluster.nb : null, after: na !== null },
+    news: { before: Number.isSafeInteger(cluster.nb) ? cluster.nb : null, after: na !== null ? true : cluster.nau === 1 ? null : false },
     shown: mine.length,
     slots: Object.freeze(slots),
   };
@@ -240,7 +240,7 @@ export function notePrompt(facts) {
   lines.push("Every print in the cluster was bought on the ask side, out of the money, and exceeded the contract's open interest in the day's volume.");
   lines.push(REPORT_SAID[facts.report]);
   if (facts.news.before === 0) lines.push("No headline came in the two hours before the first print.");
-  if (!facts.news.after) lines.push("No headline on this name has come since the first print.");
+  if (facts.news.after === false) lines.push("No headline on this name has come since the first print.");
   if (facts.again) lines.push("This is the second note on this cluster: its premium has at least doubled since the first note.");
   if (facts.shown < facts.n) lines.push("The page holds the details of some of the prints only; the counts and the premium cover all of them.");
   if (facts.slots.stretch || facts.slots.ivGap) lines.push("The name's own past comes from the nightly universe: its typical daily move over the past year and its implied volatility at the last close.");

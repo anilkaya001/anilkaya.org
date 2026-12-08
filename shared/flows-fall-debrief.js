@@ -113,7 +113,7 @@ export function debriefFacts(doc) {
       counts.followed++;
       if (soon === null || after < soon.na || (after === soon.na && c.pc > soon.pc)) soon = { ...c, na: after };
     }
-    if (c.nb === 0 && after === null) counts.quiet++;
+    if (c.nb === 0 && after === null && c.nau !== 1) counts.quiet++;
     if (finite(c.z) && c.z >= FALL_DEBRIEF.far) counts.far++;
     if (finite(c.ivg) && c.ivg >= FALL_DEBRIEF.rich) counts.rich++;
     if (Number.isSafeInteger(c.sw) && c.sw > 0) counts.sweeps++;
@@ -126,7 +126,7 @@ export function debriefFacts(doc) {
   slots.leaders = leadersText(leaders);
   const followed = counts.followed ? followedText(counts.followed, n, soon) : null;
   if (followed) slots.followed = followed;
-  else if (counts.quiet < n) slots.unfollowed = "no headline on a strong cluster's name came after its first print";
+  else if (counts.quiet < n && !cs.some((c) => c.nau === 1)) slots.unfollowed = "no headline on a strong cluster's name came after its first print";
   for (const k of Object.keys(CLAUSES)) if (shareText(counts[k], n)) slots[k] = CLAUSES[k](counts[k], n);
   if (!counts.far && !counts.rich && cs.every((c) => finite(c.z) && finite(c.ivg))) slots.calm = "none had a best strike " + FAR_LINE + " or a best print priced " + RICH_LINE;
   for (const k of Object.keys(slots)) if (slots[k] === null || slots[k] === undefined) delete slots[k];

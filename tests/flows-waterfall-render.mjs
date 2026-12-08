@@ -63,6 +63,7 @@ function world() {
   ok(out.row && flagged(out.row) && out.row.c[3] === null, `the known print is flagged with no reach, its name carries no market value (${out.row && out.row.s})`);
   const headline = s.book.headline({ ts: LATE + 120000, tickers: [W.NAMES[6]], headline: "<b>Bold</b> claim & more" });
   ok(headline === 1, "a headline for the known name is kept");
+  s.book.hear(LATE + 600000, 1);
   const rows = [...s.rows, out.row];
   const meta = s.book.meta();
   return { rows, meta: { ...meta, notes: notesFor(meta, rows) }, book: s.book };

@@ -38,7 +38,7 @@ function clusterOf(c, notes) {
     id: c.ck, t: c.t, r: c.r, e: c.e, s: c.s, top: finite(c.top) ? c.top : null, n: c.n,
     ct: finite(c.ct) ? c.ct : null, pc: c.pc, ks: whole(c.ks) ? c.ks : null, sw: whole(c.sw) ? c.sw : null,
     first: finite(c.first) ? c.first : null, last: finite(c.last) ? c.last : null, ss: c.ss,
-    nb: whole(c.nb) ? c.nb : null, na: c.na && finite(c.na.min) ? c.na.min : null,
+    nb: whole(c.nb) ? c.nb : null, na: c.na && finite(c.na.min) ? c.na.min : null, nau: c.nau === 1 ? 1 : 0,
     note: note ? { by: note.by, text: note.text, at: note.at } : null,
     z: finite(c.z) ? c.z : null, ivg: finite(c.ivg) ? c.ivg : null, ivp: finite(c.ivp) ? c.ivp : null,
     ssm: finite(c.ssm) && c.ssm > 0 ? c.ssm : null,

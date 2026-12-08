@@ -60,6 +60,7 @@ export function session({ seed = 7, count = 420, start = T0, stepMs = 2500 } = {
   const book = createFallBook();
   book.open(DAY, start);
   book.setContext(context());
+  book.hear(start - 3 * 3600000, 1);
   const prints = [];
   const rows = [];
   for (let i = 0; i < count; i++) {
@@ -83,6 +84,7 @@ export function session({ seed = 7, count = 420, start = T0, stepMs = 2500 } = {
     const out = book.add(p);
     if (out.row && flagged(out.row)) rows.push(out.row);
   }
+  book.hear(start + count * stepMs, 1);
   return { book, prints, rows, meta: book.meta() };
 }
 

@@ -39,7 +39,9 @@ export const FALL_LIMITS = Object.freeze({
   pendingMax: 400,
 });
 
-export const FALL_STORE = Object.freeze({ prefix: "fall:", index: "fall:sessions", keep: 5, saveMs: 60000, strikesKept: 64 });
+export const FALL_STORE = Object.freeze({ prefix: "fall:", news: "fall:news:", index: "fall:sessions", keep: 5, saveMs: 60000, strikesKept: 64 });
+
+export const FALL_HEARD = Object.freeze({ v: 1, intervals: 48, keep: 3000 });
 
 export const FALL_KEEP = Object.freeze({ topics: Object.freeze(["wf", "nw"]), ms: 7 * 60 * 1000, maxMs: 10 * 60 * 1000 });
 
@@ -329,6 +331,11 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
   let order = [];
   let clusters = new Map();
   let news = new Map();
+  let heard = [];
+  let heardGen;
+  let cuts = new Map();
+  let skipFrom = null;
+  let newsRev = 0;
   let lastAt = null;
   let ctx = null;
   let mkt = null;
@@ -414,26 +421,68 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     return { bucket: "pass", row };
   }
 
+  function keepHeadline(t, ts, h) {
+    let list = news.get(t);
+    if (!list) {
+      if (news.size >= limits.newsNames) {
+        if (skipFrom === null || ts < skipFrom) skipFrom = ts;
+        return false;
+      }
+      list = [];
+      news.set(t, list);
+    }
+    if (list.some((x) => x.ts === ts && x.h === h)) return false;
+    list.push({ ts, h });
+    list.sort((a, b) => a.ts - b.ts);
+    if (list.length > limits.newsPerName) {
+      const gone = list.shift();
+      const cut = cuts.get(t);
+      if (cut === undefined || gone.ts > cut) cuts.set(t, gone.ts);
+    }
+    newsRev++;
+    return true;
+  }
+
   function headline({ ts, tickers, headline: text }) {
     if (!Number.isFinite(ts) || typeof text !== "string" || !text.trim()) return 0;
     const names = (Array.isArray(tickers) ? tickers : []).map(upper).filter((t) => TICKER_RE.test(t));
     const h = text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u2064\ufeff]/g, " ").replace(/\s+/g, " ").trim().slice(0, limits.headlineMax);
     let kept = 0;
-    for (const t of new Set(names)) {
-      let list = news.get(t);
-      if (!list) {
-        if (news.size >= limits.newsNames) continue;
-        list = [];
-        news.set(t, list);
-      }
-      if (list.some((x) => x.ts === ts && x.h === h)) continue;
-      list.push({ ts, h });
-      list.sort((a, b) => a.ts - b.ts);
-      if (list.length > limits.newsPerName) list.shift();
-      kept++;
-    }
+    for (const t of new Set(names)) if (keepHeadline(t, ts, h)) kept++;
     return kept;
   }
+
+  function hear(at, gen = null) {
+    if (!Number.isFinite(at)) return false;
+    const last = heard[heard.length - 1];
+    if (last && heardGen === gen && at >= last[0]) {
+      if (at <= last[1]) return true;
+      last[1] = at;
+    } else {
+      if (last && at <= last[1]) return false;
+      heard.push([at, at]);
+      heardGen = gen;
+      if (heard.length > FALL_HEARD.intervals) heard.shift();
+    }
+    newsRev++;
+    return true;
+  }
+
+  function addHeard(list) {
+    const live = heard.length ? heard[heard.length - 1] : null;
+    const all = heard.concat(list).filter((x) => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1]) && x[0] <= x[1]).map((x) => [x[0], x[1]]);
+    all.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const out = [];
+    for (const x of all) {
+      const last = out[out.length - 1];
+      if (last && x[0] <= last[1]) { if (x[1] > last[1]) last[1] = x[1]; }
+      else out.push(x);
+    }
+    heard = out.slice(-FALL_HEARD.intervals);
+    if (!live || heard[heard.length - 1][1] !== live[1]) heardGen = undefined;
+  }
+
+  const heardOver = (a, b) => heard.some((x) => x[0] <= a && b <= x[1]);
 
   function newsFor(c) {
     const list = news.get(c.t) || [];
@@ -443,7 +492,50 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       if (x.ts < c.first && x.ts >= c.first - rule.newsBeforeMs) before++;
       else if (x.ts >= c.first && after === null) after = x;
     }
-    return { nb: before, na: after === null ? null : { ts: after.ts, min: Math.round((after.ts - c.first) / 60000), h: after.h } };
+    const cut = cuts.has(c.t) ? cuts.get(c.t) : null;
+    const lost = (a) => (cut !== null && cut >= a) || (!news.has(c.t) && skipFrom !== null);
+    const from = c.first - rule.newsBeforeMs;
+    const end = heard.length ? heard[heard.length - 1][1] : null;
+    const knownBefore = heardOver(from, c.first) && !lost(from);
+    const knownAfter = after !== null ? heardOver(c.first, after.ts) && !lost(c.first) : end !== null && end >= c.first && heardOver(c.first, end) && !lost(c.first);
+    return {
+      nb: knownBefore ? before : null,
+      na: after !== null && knownAfter ? { ts: after.ts, min: Math.round((after.ts - c.first) / 60000), h: after.h } : null,
+      nau: knownAfter ? 0 : 1,
+    };
+  }
+
+  function newsDump() {
+    const rows = [];
+    for (const [t, list] of news) for (const x of list) rows.push([x.ts, t, x.h]);
+    rows.sort((a, b) => b[0] - a[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+    const kept = rows.slice(0, FALL_HEARD.keep);
+    const floor = rows.length > kept.length ? rows[kept.length][0] : null;
+    return {
+      v: FALL_HEARD.v, rev: newsRev, floor, skip: skipFrom,
+      heard: heard.map((x) => [x[0], x[1]]), cuts: [...cuts.entries()], rows: kept,
+    };
+  }
+
+  function newsRestore(saved) {
+    if (!saved || typeof saved !== "object" || saved.v !== FALL_HEARD.v || !Array.isArray(saved.rows) || !Array.isArray(saved.heard)) return false;
+    for (const r of saved.rows) {
+      if (!Array.isArray(r) || !Number.isFinite(r[0]) || typeof r[1] !== "string" || !TICKER_RE.test(r[1]) || typeof r[2] !== "string") continue;
+      keepHeadline(r[1], r[0], r[2].slice(0, limits.headlineMax));
+    }
+    for (const c of Array.isArray(saved.cuts) ? saved.cuts : []) {
+      if (!Array.isArray(c) || typeof c[0] !== "string" || !Number.isFinite(c[1])) continue;
+      const cut = cuts.get(c[0]);
+      if (cut === undefined || c[1] > cut) cuts.set(c[0], c[1]);
+    }
+    if (Number.isFinite(saved.skip) && (skipFrom === null || saved.skip < skipFrom)) skipFrom = saved.skip;
+    const floor = Number.isFinite(saved.floor) ? saved.floor : null;
+    const kept = saved.heard
+      .filter((x) => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1]) && x[0] <= x[1] && (floor === null || x[1] > floor))
+      .map((x) => [floor === null ? x[0] : Math.max(x[0], floor + 1), x[1]]);
+    addHeard(kept);
+    newsRev++;
+    return true;
   }
 
   const ivpOf = (t) => {
@@ -544,6 +636,10 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     open,
     add,
     headline,
+    hear,
+    heard: () => heard.map((x) => [x[0], x[1]]),
+    newsDump,
+    newsRestore,
     meta,
     dump,
     restore,
