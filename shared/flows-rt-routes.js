@@ -2,7 +2,7 @@ import { readMembers, memberOf } from "./flows-auth.js";
 import { fixtureHost, isFixtureTicker } from "./flows-fixture-names.js";
 import { RT_OBJECT_NAME, RT_TOPIC_KEYS, RT_DEFAULT_TOPICS, RT_LIMITS, TICKER_RE, rtSwitches, rtIsOwner, rtAdmits } from "./flows-rt.js";
 import { eventRiskHalts, eventRiskOpen } from "./flows-er-switch.js";
-import { FALL_KEEP, fallKeepDue, fallOpen } from "./flows-fall.js";
+import { fallKeepOf, fallOpen } from "./flows-fall.js";
 
 export const RT_PATHS = Object.freeze(["/api/rt/ws", "/api/rt/snap", "/api/rt/status"]);
 
@@ -35,15 +35,24 @@ export function gateFall(asked, admitted) {
   return { ok: true, topics, dropped: asked.dropped ? asked.dropped + "," + gone : gone };
 }
 
-export async function keepFall(env, at) {
-  if (!fallKeepDue(env, at)) return { kept: false, why: "not-due" };
+export const KEEP_JOBS = Object.freeze({
+  rth: Object.freeze({ earlyOnly: false }),
+  summary: Object.freeze({ earlyOnly: true }),
+  housekeeping: Object.freeze({ earlyOnly: true }),
+});
+
+export const keepOfJob = (job) => (typeof job === "string" && Object.hasOwn(KEEP_JOBS, job) ? KEEP_JOBS[job] : null);
+
+export async function keepFall(env, at, { earlyOnly = false } = {}) {
+  const keep = fallKeepOf(env, at);
+  if (!keep || (earlyOnly && !keep.early)) return { kept: false, why: "not-due" };
   const sw = rtSwitches(env);
   const ns = env && env.PULSE;
   if (sw.mode !== "on" || !ns || typeof ns.idFromName !== "function" || typeof ns.get !== "function") return { kept: false, why: "rail-off" };
   const stub = ns.get(ns.idFromName(RT_OBJECT_NAME), sw.hint ? { locationHint: sw.hint } : undefined);
   const target = new URL("https://pulse.internal/keep");
-  target.searchParams.set("k", FALL_KEEP.topics.join(","));
-  target.searchParams.set("ms", String(FALL_KEEP.ms));
+  target.searchParams.set("k", keep.topics.join(","));
+  target.searchParams.set("ms", String(keep.ms));
   const res = await stub.fetch(new Request(target, { method: "POST" }));
   const body = await res.json().catch(() => null);
   return { kept: !!(body && body.kept === true), why: res.ok ? "kept" : "refused" };

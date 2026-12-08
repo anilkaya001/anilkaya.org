@@ -7,6 +7,8 @@ import * as ROUTES from "../shared/flows-rt-routes.js";
 import { easternInstant } from "../shared/flows-freshness.js";
 import { createFakeVendor, fetchFor, createFakeVendorSocket, createVirtualTimers, socketNews } from "./rt-fixtures.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
+import { cronStrings, dayFirings } from "./lib/d1-budget.mjs";
+import { expect, moduleSource, slice } from "./lib/source-scan.mjs";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -322,10 +324,65 @@ function switchBattery(M) {
   want(M.fallOpen({ FLOWS_FALL: "owner" }, true) && !M.fallOpen({ FLOWS_FALL: "owner" }, false) && M.fallOpen({ FLOWS_FALL: "on" }, false) && !M.fallOpen({ FLOWS_FALL: "off" }, true), "owner opens it to owners alone");
   want(M.fallWatch({ FLOWS_FALL_WATCH: "always" }) === "always" && M.fallWatch({}) === "readers" && M.fallWatch({ FLOWS_FALL_WATCH: "alway" }) === "readers", "the stream is always on only when the watch switch says always");
   const env = { FLOWS_FALL: "on", FLOWS_FALL_WATCH: "always" };
-  want(M.fallKeepDue(env, T0) === true, "the keep-alive is due in the regular session");
-  want(M.fallKeepDue(env, easternInstant(DAY, 9 * 60)) === false && M.fallKeepDue(env, easternInstant(DAY, 16 * 60 + 5)) === false, "and not before the open or after the close");
-  want(M.fallKeepDue(env, easternInstant("2026-10-03", 11 * 60)) === false, "nor on a Saturday");
-  want(M.fallKeepDue({ ...env, FLOWS_FALL: "off" }, T0) === false && M.fallKeepDue({ FLOWS_FALL: "on" }, T0) === false, "nor with the page off or the watch not always");
+  const keep = (m, day = DAY, e = env) => M.fallKeepOf(e, easternInstant(day, m));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  want(M.fallKeepDue(env, T0) === true && same(keep(10 * 60), { topics: ["wf", "nw"], ms: 12 * 60000, early: false }), "the keep-alive is due in the regular session, for twelve minutes of prints and headlines, so one missed five-minute firing does not let the hub stop");
+  want(same(keep(7 * 60), { topics: ["wf"], ms: 32 * 60000, early: true }) && keep(6 * 60 + 59) === null, "and from 07:00 ET, two and a half hours before the open, for thirty-two minutes of the Waterfall alone, so one missed quarter-hour firing does not let it stop");
+  want(keep(9 * 60 + 29)?.early === true && keep(9 * 60 + 30)?.early === false, "the early keep gives way to the regular one at the open");
+  want(M.fallEarly(easternInstant(DAY, 9 * 60)) === true && M.fallEarly(easternInstant(DAY, 9 * 60 + 30)) === false && M.fallEarly(easternInstant(DAY, 6 * 60 + 59)) === false && M.fallEarly(easternInstant(DAY, 7 * 60)) === true, "the early window is from 07:00 ET to the open");
+  want(REAL.FALL_RULE.newsBeforeMs + M.FALL_KEEP.early.marginMs === 150 * 60000, "the two hours a cluster's count reads, and half an hour more");
+  want(keep(16 * 60 + 5) === null && keep(4 * 60) === null, "nothing after the close or before the early window");
+  want(keep(11 * 60, "2026-10-03") === null && keep(8 * 60, "2026-10-03") === null, "nor on a Saturday");
+  want(keep(8 * 60, "2026-11-26") === null && keep(10 * 60, "2026-11-26") === null, "nor on a holiday");
+  want(keep(7 * 60, "2026-11-27")?.early === true && keep(12 * 60 + 30, "2026-11-27")?.early === false && keep(13 * 60 + 5, "2026-11-27") === null, "and on an early-close day it opens as usual and ends at the early close");
+  want(new Date(easternInstant("2026-12-08", 7 * 60)).toISOString().slice(11, 16) === "12:00" && keep(7 * 60, "2026-12-08")?.early === true && keep(6 * 60 + 59, "2026-12-08") === null, "on a winter day the early window opens at 12:00 UTC");
+  want(M.fallKeepDue({ ...env, FLOWS_FALL: "off" }, T0) === false && M.fallKeepDue({ FLOWS_FALL: "on" }, T0) === false && keep(8 * 60, DAY, { FLOWS_FALL: "on" }) === null, "nor with the page off or the watch not always");
+  return bad;
+}
+
+const KEEP_ENV = Object.freeze({ FLOWS_FALL: "on", FLOWS_FALL_WATCH: "always" });
+
+function keepsOfDay(M, jobs, day) {
+  const out = [];
+  for (const f of dayFirings(cronStrings(), day)) {
+    const plan = jobs(f.job);
+    const k = plan ? M.fallKeepOf(KEEP_ENV, f.at) : null;
+    if (k && !(plan.earlyOnly && !k.early)) out.push({ at: f.at, ms: k.ms, early: k.early, topics: k.topics.slice() });
+  }
+  return out;
+}
+
+function keptOver(keeps, from, to) {
+  const spans = keeps.map((k, i) => [k.at, i + 1 < keeps.length ? Math.min(k.at + k.ms, keeps[i + 1].at) : k.at + k.ms]);
+  const runs = [];
+  for (const [a, b] of spans) {
+    const run = runs.at(-1);
+    if (run && a <= run[1]) run[1] = Math.max(run[1], b);
+    else runs.push([a, b]);
+  }
+  return runs.some(([a, b]) => a <= from && b >= to);
+}
+
+function cronKeepBattery(M, jobs) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const days = [["summer", DAY, 16 * 60], ["winter", "2026-12-08", 16 * 60], ["early close", "2026-11-27", 13 * 60]];
+  for (const [label, day, closeMin] of days) {
+    const keeps = keepsOfDay(M, jobs, day);
+    const from = easternInstant(day, 9 * 60 + 30) - REAL.FALL_RULE.newsBeforeMs;
+    const to = easternInstant(day, closeMin);
+    want(keeps.length > 0 && keeps[0].at === easternInstant(day, 7 * 60) && keeps[0].early === true, `${label}: the first keep is the 07:00 ET firing, before the open (${keeps[0] && new Date(keeps[0].at).toISOString()})`);
+    want(keptOver(keeps, from, to), `${label}: the crons keep the Waterfall from two hours before the open to the close`);
+    const open = easternInstant(day, 9 * 60 + 30);
+    want(keeps.every((k) => (k.at < open ? k.early && k.topics.join() === "wf" : !k.early && k.topics.join() === "wf,nw")), `${label}: before the open every keep is the Waterfall alone, from the open its prints and headlines`);
+    const holes = [];
+    for (let i = 0; i < keeps.length; i++) {
+      const rest = keeps.filter((_, j) => j !== i);
+      if (!keptOver(rest, from, to)) holes.push(new Date(keeps[i].at).toISOString().slice(11, 16));
+    }
+    want(holes.length === 0, `${label}: and any one firing can be missed with no gap (gaps without ${holes.join(", ")})`);
+  }
+  want(keepsOfDay(M, jobs, "2026-10-03").length === 0 && keepsOfDay(M, jobs, "2026-11-26").length === 0, "no keep is sent on a Saturday or a holiday");
   return bad;
 }
 
@@ -441,6 +498,62 @@ async function heardHubBattery(H) {
   const r3 = srig(H, { ctx: ctxOf(), start: first + 10 * 60000 });
   const day3 = await r3.hub.fallDay();
   want(!day3.alerts || !day3.alerts.length || day3.alerts.every((x) => x.nb === null), "a hub with nothing saved claims no count");
+  return bad;
+}
+
+async function earlyHubBattery(H, M = REAL, jobs = ROUTES.keepOfJob) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const keeps = keepsOfDay(M, jobs, DAY);
+  const hours = { FLOWS_RT_SOCKET_HOURS: "session" };
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 19) + "Z";
+  const walker = (rig) => async (to) => {
+    while (rig.state.t < to) {
+      for (const k of keeps) if (k.at === rig.state.t) rig.hub.keep(k.topics, k.ms, k.at);
+      await rig.run(60, 60000);
+    }
+  };
+  const r = srig(H, { ctx: ctxOf(), start: easternInstant(DAY, 6 * 60 + 50), env: hours });
+  const walk = walker(r);
+  await walk(easternInstant(DAY, 6 * 60 + 59));
+  want(r.fake.connectCalls === 0, "BEFORE THE WINDOW: nothing is joined before 07:00 ET");
+  await walk(easternInstant(DAY, 8 * 60));
+  r.fake.push("news", socketNews("A headline before the open", iso(r.state.t), [NAME]));
+  await walk(easternInstant(DAY, 9 * 60 + 29));
+  const before = r.fake.conns.filter((c) => c.state === "open");
+  want(before.length === 1 && [...before[0].joined].join() === "news", "EARLY: before the open the Waterfall's connection holds the headlines channel alone (" + JSON.stringify(before.map((c) => [...c.joined])) + ")");
+  want(!r.fake.joins.includes("option_trades"), "and the all-names prints are not joined before the open");
+  want(r.fake.connectCalls === 1, "on one connection, held from 07:00 ET (" + r.fake.connectCalls + " connects)");
+  want(r.hub.status().fall.early === true, "the rail's status says it is listening early");
+  await walk(easternInstant(DAY, 9 * 60 + 32));
+  want(before.length === 1 && before[0].state === "open" && before[0].joined.has("option_trades"), "OPEN: at the open the prints join that same connection");
+  want(r.hub.status().fall.early === false, "and the status no longer says early");
+  const first = r.state.t;
+  r.fake.push("option_trades", ot({ id: "p-early", executed_at: first, created_at: first + 40 }));
+  await r.run(65, 1000);
+  const dump = r.hub.upstream.fallNewsDump();
+  const heard = dump ? dump.heard : [];
+  want(heard.length === 1 && heard[0][0] <= easternInstant(DAY, 7 * 60 + 2) && heard[0][1] >= first, "ONE STRETCH: the listening runs from 07:00 ET through the open as one stretch (" + JSON.stringify(heard) + ")");
+  const day = await r.hub.fallDay();
+  const c = (day.alerts || []).find((x) => x.t === NAME) || {};
+  want(c.nb === 1 && c.na === null && c.nau === 0, "COUNT: a strong cluster two minutes after the open counts the headline at 08:00 in the two hours before it (" + JSON.stringify({ nb: c.nb, na: c.na, nau: c.nau }) + ")");
+
+  const m = srig(H, { ctx: ctxOf(), start: easternInstant(DAY, 8 * 60), env: hours });
+  m.join(["px"]);
+  await m.run(30, 1000);
+  want(!m.fake.joins.includes("news") && m.hub.status().fall.early === false, "MEMBERS: a member's prices before the open do not open the Waterfall's headlines");
+
+  const q = srig(H, { ctx: ctxOf(), start: easternInstant(DAY, 6 * 60 + 50) });
+  const qwalk = walker(q);
+  await qwalk(easternInstant(DAY, 8 * 60));
+  q.fake.push("news", socketNews("A headline nobody heard", iso(q.state.t), [NAME]));
+  await qwalk(easternInstant(DAY, 9 * 60 + 32));
+  want(q.fake.times.length > 0 && q.fake.times.every((t) => t >= easternInstant(DAY, 9 * 60 + 30)), "REGULAR HOURS ONLY: with the feed's connection held to the regular session nothing is joined before the open (" + q.fake.times.map((t) => new Date(t).toISOString().slice(11, 16)).join(",") + ")");
+  q.fake.push("option_trades", ot({ id: "p-late", executed_at: q.state.t, created_at: q.state.t + 40 }));
+  await q.run(65, 1000);
+  const qd = await q.hub.fallDay();
+  const qc = (qd.alerts || []).find((x) => x.t === NAME) || {};
+  want(qc.nb === null, "and the cluster just after the open has no count before it, never zero (" + JSON.stringify({ nb: qc.nb }) + ")");
   return bad;
 }
 
@@ -775,32 +888,65 @@ async function alertBattery(H) {
 {
   deep(await alertBattery(HUB), [], "the hub derives the strong clusters from the Waterfall on its own connection, dates each by the print that turned it, sends it at once, again with its note, restores it after a restart and sends it marked closed after the close");
   deep(await heardHubBattery(HUB), [], "the hub beats the book's listening while the headlines channel is acknowledged, saves its headlines and listening under their own key and restores both, so a restart neither loses a count nor bridges its own gap");
+  deep(await earlyHubBattery(HUB), [], "from 07:00 ET the hub listens to the headlines alone on the Waterfall's own connection, and the prints join that connection at the open, so a cluster just after the open counts the two hours before it");
 }
 
 async function keepBattery(R) {
   const bad = [];
   const want = (cond, msg) => { if (!cond) bad.push(msg); };
-  const calls = [];
-  const ns = {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const stub = (calls) => ({
     idFromName: (n) => "id:" + n,
     get: (id, opts) => ({ fetch: async (req) => { calls.push({ id, hint: opts && opts.locationHint, url: req.url, method: req.method }); return new Response(JSON.stringify({ kept: true, until: 1 }), { status: 200 }); } }),
-  };
-  const env = { FLOWS_RT_MODE: "on", FLOWS_RT_HINT: "enam", FLOWS_FALL: "owner", FLOWS_FALL_WATCH: "always", PULSE: ns };
+  });
+  const calls = [];
+  const env = { FLOWS_RT_MODE: "on", FLOWS_RT_HINT: "enam", FLOWS_FALL: "owner", FLOWS_FALL_WATCH: "always", PULSE: stub(calls) };
   const out = await R.keepFall(env, T0);
   want(out.kept === true && calls.length === 1, "the cron keeps the waterfall on in the regular session");
   const c = calls[0] || {};
-  want(c.method === "POST" && c.url === "https://pulse.internal/keep?k=wf%2Cnw&ms=420000" && c.id === "id:" + RT.RT_OBJECT_NAME && c.hint === "enam", `with one POST to the one rail object for seven minutes of prints and headlines (${c.url})`);
+  want(c.method === "POST" && c.url === "https://pulse.internal/keep?k=wf%2Cnw&ms=720000" && c.id === "id:" + RT.RT_OBJECT_NAME && c.hint === "enam", `with one POST to the one rail object for twelve minutes of prints and headlines (${c.url})`);
+  const early = easternInstant(DAY, 7 * 60 + 30);
+  await R.keepFall(env, early);
+  want(calls.length === 2 && calls[1].url === "https://pulse.internal/keep?k=wf&ms=1920000", `before the open it keeps the Waterfall alone for thirty-two minutes (${calls[1] && calls[1].url})`);
+  await R.keepFall(env, early, { earlyOnly: true });
+  want(calls.length === 3, "and a quarter-hour firing sends that early keep too");
+  await R.keepFall(env, T0, { earlyOnly: true });
+  want(calls.length === 3, "but a quarter-hour firing in the session sends nothing: the five-minute firing keeps it");
   await R.keepFall(env, easternInstant(DAY, 17 * 60));
+  await R.keepFall(env, easternInstant(DAY, 6 * 60 + 45));
   await R.keepFall({ ...env, FLOWS_FALL: "off" }, T0);
   await R.keepFall({ ...env, FLOWS_FALL_WATCH: "" }, T0);
   await R.keepFall({ ...env, FLOWS_RT_MODE: "off" }, T0);
-  want(calls.length === 1, `and never after the close, with the page off, without the watch or with the rail off (${calls.length})`);
+  want(calls.length === 3, `and never after the close, before 07:00 ET, with the page off, without the watch or with the rail off (${calls.length})`);
+  want(same(R.keepOfJob("rth"), { earlyOnly: false }) && same(R.keepOfJob("summary"), { earlyOnly: true }) && same(R.keepOfJob("housekeeping"), { earlyOnly: true }), "the five-minute firing keeps before and in the session, the quarter-hour firings only before it");
+  want(R.keepOfJob("focus") === null && R.keepOfJob("funds") === null && R.keepOfJob(undefined) === null && R.keepOfJob("__proto__") === null && R.keepOfJob("toString") === null, "and no other job keeps it");
+  for (const day of [DAY, "2026-12-08"]) {
+    const sent = [];
+    const denv = { ...env, PULSE: stub(sent) };
+    const wanted = [];
+    const at = [];
+    for (const f of dayFirings(cronStrings(), day)) {
+      const plan = R.keepOfJob(f.job);
+      if (!plan) continue;
+      const before = sent.length;
+      await R.keepFall(denv, f.at, plan);
+      if (sent.length > before) at.push(f.at);
+      const k = REAL.fallKeepOf(KEEP_ENV, f.at);
+      if (k && !(plan.earlyOnly && !k.early)) wanted.push([f.at, "https://pulse.internal/keep?k=" + k.topics.join("%2C") + "&ms=" + k.ms]);
+    }
+    want(same(sent.map((x, i) => [at[i], x.url]), wanted), `${day}: every firing of the day sends exactly the keep the leaf decides (${sent.length} sent, ${wanted.length} wanted)`);
+  }
   return bad;
 }
 
 {
   deep(routeBattery(ROUTES), [], "the rail's routes give the waterfall only to the readers its page admits");
   deep(await keepBattery(ROUTES), [], "and the cron's keep-alive reaches the rail object only when it is due");
+  deep(cronKeepBattery(REAL, ROUTES.keepOfJob), [], "and the day's firings keep the Waterfall from two hours before the open to the close, on a summer, a winter and an early-close day, with any one firing missed");
+  const worker = moduleSource("worker.js");
+  const handler = slice(worker, "const job = FLOWS_LIVE.cronJob(event && event.cron, at);", "if (job === \"rth\") {");
+  ok(expect(handler, /const keeps = keepOfJob\(job\);\n\s+if \(keeps\) guard\("flows waterfall keep failed", keepFall\(env, at, keeps\)\);/, { min: 1, max: 1 }) === 1, "the Worker sends the keep from every firing whose job keeps, before any job's own work");
+  ok(expect(worker, /keepFall\(/, { min: 1, max: 1 }) === 1, "and from nowhere else");
 }
 
 const LEAF_PLANTS = [
@@ -819,7 +965,7 @@ const LEAF_PLANTS = [
   { id: "small-in-dollars", transforms: [["if (p.cents < rule.premiumMinCents) return { bucket: \"small\" };", "if (p.cents / 100 < rule.premiumMinCents / 10000) return { bucket: \"small\" };"]] },
   { id: "adjusted-not-checked", transforms: [["if (!notionalAgrees(p.cents / 100, p.size, p.price, multiplierOf(p.t))) return { bucket: \"adjusted\" };", ""]] },
   { id: "cap-of-zero-read-as-tiny", transforms: [["mcap[i] > 0 ? mcap[i] / mcScale : null", "mcap[i] >= 0 ? mcap[i] / mcScale : null"]] },
-  { id: "keep-without-always", transforms: [["export const fallKeepDue = (env, at, clock = null) => fallMode(env) !== \"off\" && fallWatch(env) === \"always\" && fallRegular(at, clock);", "export const fallKeepDue = (env, at, clock = null) => fallMode(env) !== \"off\" && fallRegular(at, clock);"]] },
+  { id: "keep-without-always", transforms: [["  if (fallMode(env) === \"off\" || fallWatch(env) !== \"always\") return null;", "  if (fallMode(env) === \"off\") return null;"]] },
 ];
 
 const HUB_PLANTS = [
@@ -904,7 +1050,27 @@ const HEARD_HUB_PLANTS = [
   { id: "no-beat-from-the-news-channel", transforms: [["      if (ws && open && acked.get(\"news\") === \"ok\") fall.hear(at, gen);\n", ""]] },
 ];
 
+const EARLY_LEAF_PLANTS = [
+  { id: "no-early-window", transforms: [["  return !!p && p.trading === true && p.phase === \"pre\" && Number.isFinite(p.open) && Number(at) >= p.open - FALL_RULE.newsBeforeMs - FALL_KEEP.early.marginMs;", "  return false;"]] },
+  { id: "early-window-without-its-margin", transforms: [["ms: 32 * 60 * 1000, marginMs: 30 * 60 * 1000 }),", "ms: 32 * 60 * 1000, marginMs: 0 }),"]] },
+  { id: "early-keep-shorter-than-its-firings", transforms: [["ms: 32 * 60 * 1000, marginMs: 30 * 60 * 1000 }),", "ms: 17 * 60 * 1000, marginMs: 30 * 60 * 1000 }),"]] },
+  { id: "regular-keep-of-seven-minutes", transforms: [["  ms: 12 * 60 * 1000,\n", "  ms: 7 * 60 * 1000,\n"]] },
+  { id: "early-keep-opens-the-members-headlines", transforms: [["  early: Object.freeze({ topics: Object.freeze([\"wf\"]),", "  early: Object.freeze({ topics: Object.freeze([\"wf\", \"nw\"]),"]] },
+];
+
+const EARLY_HUB_PLANTS = [
+  { id: "no-early-listening", transforms: [["    this.fallEarlyOn = want.has(\"wf\") && fallMode(this.env) !== \"off\" && fallEarly(now, this.clock);", "    this.fallEarlyOn = false;"]] },
+  { id: "early-listening-for-any-reader", transforms: [["    this.fallEarlyOn = want.has(\"wf\") && fallMode(this.env) !== \"off\" && fallEarly(now, this.clock);", "    this.fallEarlyOn = fallMode(this.env) !== \"off\" && fallEarly(now, this.clock);"]] },
+  { id: "prints-joined-before-the-open", transforms: [["  const fallPick = (topics) => new Set(topics.has(\"wf\") ? FALL_TOPICS : early() ? FALL_EARLY_TOPICS : []);", "  const fallPick = (topics) => new Set(topics.has(\"wf\") || early() ? FALL_TOPICS : []);"]] },
+  { id: "an-empty-members-connection", transforms: [["      if (plan && mainPick(plan.topics).size) {", "      if (plan) {"]] },
+  { id: "a-reconnect-to-add-the-prints", transforms: [["    if (!settlePrints(want, at)) {", "    if (!settlePrints(want, at) || (joined.size > 0 && want.some((w) => !joined.has(w.channel)))) {"]] },
+  { id: "keep-capped-at-ten-minutes", transforms: [["    const span = Number.isFinite(ms) ? Math.min(Math.max(0, ms), FALL_KEEP.maxMs) : FALL_KEEP.ms;", "    const span = Number.isFinite(ms) ? Math.min(Math.max(0, ms), 10 * 60 * 1000) : FALL_KEEP.ms;"]] },
+];
+
 const ROUTE_PLANTS = [
+  { id: "early-keeps-from-the-five-minute-firing-only", transforms: [["  summary: Object.freeze({ earlyOnly: true }),\n  housekeeping: Object.freeze({ earlyOnly: true }),\n", ""]] },
+  { id: "keep-span-not-forwarded", transforms: [["  target.searchParams.set(\"ms\", String(keep.ms));", "  target.searchParams.set(\"ms\", String(420000));"]] },
+  { id: "quarter-hour-firings-keep-the-session", transforms: [["  if (!keep || (earlyOnly && !keep.early)) return { kept: false, why: \"not-due\" };", "  if (!keep) return { kept: false, why: \"not-due\" };"]] },
   { id: "waterfall-to-everyone", transforms: [["  if (!asked || !asked.ok || admitted || !asked.topics.some((k) => FALL_GATED.includes(k))) return asked;", "  return asked;"]] },
   { id: "keep-alive-on-get", transforms: [["new Request(target, { method: \"POST\" })", "new Request(target, { method: \"GET\" })"]] },
   { id: "strong-clusters-to-everyone", transforms: [["const FALL_GATED = Object.freeze([\"wf\", \"wn\"]);", "const FALL_GATED = Object.freeze([\"wf\"]);"]] },
@@ -960,13 +1126,25 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the hub's listening battery`);
     if (caught) killed++;
   }
+  for (const m of EARLY_LEAF_PLANTS) {
+    const mod = await loadMutated("shared/flows-fall.js", m.transforms);
+    const caught = cronKeepBattery(mod, ROUTES.keepOfJob).length > 0 || (await earlyHubBattery(HUB, mod)).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the day's keeps or the hub's early listening`);
+    if (caught) killed++;
+  }
+  for (const m of EARLY_HUB_PLANTS) {
+    const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
+    const caught = (await earlyHubBattery(mod)).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the hub's early listening battery`);
+    if (caught) killed++;
+  }
   for (const m of ROUTE_PLANTS) {
     const mod = await loadMutated("shared/flows-rt-routes.js", m.transforms);
-    const caught = routeBattery(mod).length > 0 || (await keepBattery(mod)).length > 0;
+    const caught = routeBattery(mod).length > 0 || (await keepBattery(mod)).length > 0 || cronKeepBattery(REAL, mod.keepOfJob).length > 0;
     ok(caught, `planted: ${m.id} is caught by the route battery`);
     if (caught) killed++;
   }
-  eq(killed, LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
+  eq(killed, LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + EARLY_LEAF_PLANTS.length + EARLY_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
 }
 
 console.log(`flows-rt-fall: ${checks} checks passed`);

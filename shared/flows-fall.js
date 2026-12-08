@@ -43,7 +43,12 @@ export const FALL_STORE = Object.freeze({ prefix: "fall:", news: "fall:news:", i
 
 export const FALL_HEARD = Object.freeze({ v: 1, intervals: 48, keep: 3000 });
 
-export const FALL_KEEP = Object.freeze({ topics: Object.freeze(["wf", "nw"]), ms: 7 * 60 * 1000, maxMs: 10 * 60 * 1000 });
+export const FALL_KEEP = Object.freeze({
+  topics: Object.freeze(["wf", "nw"]),
+  ms: 12 * 60 * 1000,
+  maxMs: 35 * 60 * 1000,
+  early: Object.freeze({ topics: Object.freeze(["wf"]), ms: 32 * 60 * 1000, marginMs: 30 * 60 * 1000 }),
+});
 
 export const FALL_SWITCH = "FLOWS_FALL";
 
@@ -68,7 +73,19 @@ export function fallRegular(at, clock = null) {
   return !!p && p.trading === true && p.phase === "rth";
 }
 
-export const fallKeepDue = (env, at, clock = null) => fallMode(env) !== "off" && fallWatch(env) === "always" && fallRegular(at, clock);
+export function fallEarly(at, clock = null) {
+  const p = phaseAt(at, clock);
+  return !!p && p.trading === true && p.phase === "pre" && Number.isFinite(p.open) && Number(at) >= p.open - FALL_RULE.newsBeforeMs - FALL_KEEP.early.marginMs;
+}
+
+export function fallKeepOf(env, at, clock = null) {
+  if (fallMode(env) === "off" || fallWatch(env) !== "always") return null;
+  if (fallRegular(at, clock)) return { topics: FALL_KEEP.topics, ms: FALL_KEEP.ms, early: false };
+  if (fallEarly(at, clock)) return { topics: FALL_KEEP.early.topics, ms: FALL_KEEP.early.ms, early: true };
+  return null;
+}
+
+export const fallKeepDue = (env, at, clock = null) => fallKeepOf(env, at, clock) !== null;
 
 export const FALL_COMPONENTS = Object.freeze(["open", "lever", "urge", "reach", "crowd"]);
 

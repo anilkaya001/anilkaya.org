@@ -17,7 +17,7 @@ import {
 import { PRINTS_LIMITS, createPrintBook } from "./flows-rt-prints.js";
 import { NETFLOW_LIMITS } from "./flows-rt-netflow.js";
 import { GAMMA_LIMITS, keepGammaNames } from "./flows-rt-gamma.js";
-import { FALL_KEEP, FALL_LIMITS, FALL_STORE, createFallBook, flagged, fallContextOf, fallMode, fallRegular, fallWatch, realDay } from "./flows-fall.js";
+import { FALL_KEEP, FALL_LIMITS, FALL_STORE, createFallBook, flagged, fallContextOf, fallEarly, fallMode, fallRegular, fallWatch, realDay } from "./flows-fall.js";
 import { FALL_NOTE, alertsOf, noteDue, noteFacts, noteMode, noteOf, notesSent, validNote } from "./flows-fall-note.js";
 import { timeMs } from "./flows-live.js";
 
@@ -688,13 +688,17 @@ export function createSocketUpstream({
 
 const FALL_TOPICS = Object.freeze(["wf", "nw"]);
 
+const FALL_EARLY_TOPICS = Object.freeze(["nw"]);
+
 export function createSplitSocket(main, fall) {
   let plan = null;
+  let mainOn = false;
   let fallOn = false;
   const derive = (p, pick) => Object.create(p, { topics: { get: () => pick(p.topics), enumerable: true } });
+  const early = () => !!plan && typeof plan.fallEarly === "function" && plan.fallEarly() === true;
   const mainPick = (topics) => new Set([...topics].filter((k) => k !== "wf" && k !== "wn"));
-  const fallPick = (topics) => (topics.has("wf") ? new Set(FALL_TOPICS) : new Set());
-  const wants = () => !!plan && plan.topics.has("wf");
+  const fallPick = (topics) => new Set(topics.has("wf") ? FALL_TOPICS : early() ? FALL_EARLY_TOPICS : []);
+  const wants = () => !!plan && (plan.topics.has("wf") || early());
   const fallHandlers = (h) => ({
     onFrame: (f) => { if (f.k === "wf") h.onFrame(f); },
     onError: (e) => { if (e.k === "wf") h.onError(e); },
@@ -703,6 +707,7 @@ export function createSplitSocket(main, fall) {
     kind: "socket",
     start(p, h) {
       plan = p;
+      mainOn = false;
       fallOn = false;
       main.start(derive(p, mainPick), h);
       fall.start(derive(p, fallPick), fallHandlers(h));
@@ -711,11 +716,13 @@ export function createSplitSocket(main, fall) {
       main.stop();
       fall.stop();
       plan = null;
+      mainOn = false;
       fallOn = false;
     },
     park() {
       main.park();
       fall.park();
+      mainOn = false;
       fallOn = false;
     },
     covered: (k, at) => (k === "wf" ? fall.covered(k, at) : main.covered(k, at)),
@@ -723,7 +730,13 @@ export function createSplitSocket(main, fall) {
     wakeAt: (at) => (fallOn ? Math.min(main.wakeAt(at), fall.wakeAt(at)) : main.wakeAt(at)),
     paused: () => false,
     async tick(at) {
-      await main.tick(at);
+      if (plan && mainPick(plan.topics).size) {
+        mainOn = true;
+        await main.tick(at);
+      } else if (mainOn) {
+        mainOn = false;
+        main.park();
+      }
       if (wants()) {
         fallOn = true;
         await fall.tick(at);
@@ -968,6 +981,7 @@ export class RtHub {
       flows: () => ({ names: this.nfNames.slice() }),
       strikes: () => ({ names: this.gsNames.slice() }),
       fallContext: () => this.fallCtx,
+      fallEarly: () => this.fallEarlyOn === true,
       base: () => this.base,
       stage: (t) => (this.roster ? this.roster.stage.get(t) || null : null),
     };
@@ -1014,6 +1028,7 @@ export class RtHub {
     this.fallSavedAt = -Infinity;
     this.fallNewsRev = null;
     this.fallRestoredFor = null;
+    this.fallEarlyOn = false;
   }
 
   logOnce(key, raw) {
@@ -1634,6 +1649,7 @@ export class RtHub {
     keepGammaNames(this.topics.gs.state, this.gsNames);
     if (!this.haltsOn()) want.delete("ht");
     if (want.has("wn")) want.add("wf");
+    this.fallEarlyOn = want.has("wf") && fallMode(this.env) !== "off" && fallEarly(now, this.clock);
     if (!this.fallLive(now)) want.delete("wf");
     this.setDemand(want, now);
     return n;
@@ -1953,7 +1969,7 @@ export class RtHub {
       },
       calls: { minuteTotal: this.budget.used(now), perMinute: this.budget.perMinute },
       degraded: this.degraded,
-      fall: { notes: { ...this.fallNoteStats, held: this.fallNotes.size, busy: this.fallNoteBusy, session: this.fallNoteSession, by: this.noteFall ? "hook" : "rule", dayMax: FALL_NOTE.dayMax } },
+      fall: { early: this.fallEarlyOn, notes: { ...this.fallNoteStats, held: this.fallNotes.size, busy: this.fallNoteBusy, session: this.fallNoteSession, by: this.noteFall ? "hook" : "rule", dayMax: FALL_NOTE.dayMax } },
       killSwitches: { FLOWS_RT_MODE: this.cfg.mode, FLOWS_RT_AUDIENCE: this.cfg.audience, FLOWS_RT_UPSTREAM: this.cfg.upstream },
       topics,
     });
