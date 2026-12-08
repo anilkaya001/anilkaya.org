@@ -421,6 +421,34 @@ define("a read is stopped when its time is up", async ({ mod, need }) => {
     try { reading(() => { ran = true; }); } catch (error) { again = error; }
     need(!ran && again instanceof mod.SlowDocument, "THE TIME ALLOWED IS FOR THE WHOLE RUN: once it is spent, another read is started all the same");
   }
+  const stall = () => { const end = performance.now() + 2000; while (performance.now() < end); };
+  const frozen = mod.readBudget(50);
+  const clock = Date.now;
+  const still = clock();
+  let stopped = null;
+  let after = null;
+  let ranAfter = false;
+  Date.now = () => still;
+  try {
+    try { frozen(stall); } catch (error) { stopped = error; }
+    try { frozen(() => { ranAfter = true; }); } catch (error) { after = error; }
+  } finally {
+    Date.now = clock;
+  }
+  need(stopped instanceof mod.SlowDocument && !ranAfter && after instanceof mod.SlowDocument, "A STOPPED READ SPENDS THE WHOLE TIME, whatever the clock measured: with the clock reading that no time passed, the next read is started all the same");
+  let fake = still;
+  let third = false;
+  let refused = null;
+  const metered = mod.readBudget(50);
+  Date.now = () => fake;
+  try {
+    metered(() => { fake += 40; });
+    metered(() => { fake += 40; });
+    try { metered(() => { third = true; }); } catch (error) { refused = error; }
+  } finally {
+    Date.now = clock;
+  }
+  need(!third && refused instanceof mod.SlowDocument, "THE TIME A READ TAKES IS TAKEN FROM WHAT IS LEFT: two reads of 40 ms leave nothing of 50 for a third, and it is started all the same");
 });
 
 define("a document that takes too long to read", async ({ mod, run, need, feedServer, base, edited, editedYaml, editedJson }) => {
@@ -883,6 +911,7 @@ const MUTANTS = [
   ["the environment's own git configuration overwritten", ["the token travels in the environment, never on the command line"], [["  const slot = Number.isInteger(held) && held > 0 ? held : 0;", "  const slot = 0;"]]],
   ["a push without a token tried", ["the token travels in the environment, never on the command line"], [["  if (/^https:/.test(remote) && !token) throw new RefreshError(\"no token to push with\");\n", ""]]],
   ["another remote taken while the token is present", ["the token travels in the environment, never on the command line"], [["  if (override && token) throw new RefreshError(\"another remote is taken only when there is no token to send it\");\n", ""]]],
+  ["a stopped read that leaves time on the budget", ["a read is stopped when its time is up"], [["if (error && error.code === STOPPED) { left = 0; throw new SlowDocument(", "if (error && error.code === STOPPED) { throw new SlowDocument("]]],
   ["the branch changed here before it is read on the remote", ["the token travels in the environment, never on the command line"], [["  const ref = `refs/heads/${BRANCH}`;\n", "  const ref = `refs/heads/${BRANCH}`;\n  git([\"checkout\", \"-B\", BRANCH]);\n"]]],
 ];
 
