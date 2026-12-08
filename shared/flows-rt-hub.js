@@ -20,6 +20,8 @@ import { GAMMA_LIMITS, keepGammaNames } from "./flows-rt-gamma.js";
 import { FALL_KEEP, FALL_LIMITS, FALL_STORE, createFallBook, flagged, fallContextOf, fallEarly, fallMode, fallRegular, fallWatch, realDay } from "./flows-fall.js";
 import { FALL_NOTE, alertsOf, noteDue, noteFacts, noteMode, noteOf, notesSent, validNote } from "./flows-fall-note.js";
 import { timeMs } from "./flows-live.js";
+import { PUSH_STORE } from "./flows-push.js";
+import { createPushPost } from "./flows-push-post.js";
 
 const T0 = Date.now();
 
@@ -944,9 +946,11 @@ const heldCount = (k, s) => (Array.isArray(s.ring) ? s.ring.length : s.rows.size
 const blankNoteStats = () => ({ asked: 0, model: 0, rule: 0, failed: 0 });
 
 export class RtHub {
-  constructor({ env, now, host, loadRoster = loadRosterFromD1, loadFallContext = loadFallContextFromD1, noteFall = null, random = Math.random, log = null, upstreamFactory } = {}) {
+  constructor({ env, now, host, loadRoster = loadRosterFromD1, loadFallContext = loadFallContextFromD1, noteFall = null, pushSend = null, makePost = createPushPost, random = Math.random, log = null, upstreamFactory } = {}) {
     if (typeof upstreamFactory !== "function") throw new Error("an upstream factory is required");
     this.env = env || {};
+    this.post = makePost({ env: this.env, store: () => this.store, clock: () => this.clock, send: pushSend, log: (key, entry) => this.logOnce(key, entry) });
+    this.push = this.post.state;
     this.cfg = hubConfig(this.env);
     this.now = typeof now === "function" ? now : rtClock(this.env);
     this.host = host;
@@ -1137,6 +1141,7 @@ export class RtHub {
       }
     }
     const out = mergeTopic("wn", t.state, { items: alertsOf(src.meta, this.fallNoteSession === session ? this.fallNotes : null), meta: {}, vendorAt: null });
+    if (out.rows.length > 0 && !meta.restored) this.post.queue(out.rows, session);
     const first = !t.hasData;
     t.hasData = true;
     t.readAt = this.now();
@@ -1231,6 +1236,10 @@ export class RtHub {
     return true;
   }
 
+  pushRoute(request, target, u, now = this.now()) {
+    return this.post.route(request, target, u, now);
+  }
+
   fallFor(now) {
     if (this.topics.wf.hasData) return;
     const phase = phaseAt(now, this.clock);
@@ -1258,7 +1267,7 @@ export class RtHub {
         days.push(book.session);
         days.sort();
         const gone = days.splice(0, Math.max(0, days.length - FALL_STORE.keep));
-        const drops = typeof this.store.delete === "function" ? gone.flatMap((d) => [this.store.delete(FALL_STORE.prefix + d), this.store.delete(FALL_STORE.news + d)]) : [];
+        const drops = typeof this.store.delete === "function" ? gone.flatMap((d) => [this.store.delete(FALL_STORE.prefix + d), this.store.delete(FALL_STORE.news + d), this.store.delete(PUSH_STORE.sent + d)]) : [];
         return Promise.all([this.store.put(FALL_STORE.index, days), ...drops]);
       })
       .catch(() => this.logOnce("fall-save", { message: "rt fall save failed" }));
@@ -1837,6 +1846,7 @@ export class RtHub {
     await this.upstream.tick(now);
     const end = this.now();
     this.pumpFallNotes(end);
+    this.post.pump(end);
     this.saveFall(end);
     if (!this.demand(end)) { this.stop(); return null; }
     this.evaluate(end);
@@ -1969,7 +1979,7 @@ export class RtHub {
       },
       calls: { minuteTotal: this.budget.used(now), perMinute: this.budget.perMinute },
       degraded: this.degraded,
-      fall: { early: this.fallEarlyOn, notes: { ...this.fallNoteStats, held: this.fallNotes.size, busy: this.fallNoteBusy, session: this.fallNoteSession, by: this.noteFall ? "hook" : "rule", dayMax: FALL_NOTE.dayMax } },
+      fall: { early: this.fallEarlyOn, push: this.post.status(), notes: { ...this.fallNoteStats, held: this.fallNotes.size, busy: this.fallNoteBusy, session: this.fallNoteSession, by: this.noteFall ? "hook" : "rule", dayMax: FALL_NOTE.dayMax } },
       killSwitches: { FLOWS_RT_MODE: this.cfg.mode, FLOWS_RT_AUDIENCE: this.cfg.audience, FLOWS_RT_UPSTREAM: this.cfg.upstream },
       topics,
     });
@@ -2069,6 +2079,7 @@ export class Pulse {
     }
     if (url.pathname === "/status") return jsonResponse(this.hub.status());
     if (url.pathname === "/fallday") return jsonResponse(await this.hub.fallDay());
+    if (url.pathname === "/push" || url.pathname === "/push/test") return this.hub.pushRoute(request, url.pathname, request.headers.get("X-RT-User") || "");
     if (url.pathname === "/keep") {
       if (request.method !== "POST") return jsonResponse({ error: { code: "method_not_allowed", message: "Method not allowed" } }, 405);
       const ks = (url.searchParams.get("k") || "").split(",").filter((k) => RT_TOPIC_KEYS.includes(k));

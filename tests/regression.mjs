@@ -65,9 +65,23 @@ async function downloadText(download) {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+async function settleFrames(page) {
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
 async function waitForAcademy(page) {
   await page.waitForFunction(() => window.Auth && window.Auth.status() !== "checking" &&
     document.querySelector("#academyDashboard")?.getAttribute("aria-busy") === "false");
+  await settleFrames(page);
+}
+
+async function settledBox(locator) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const box = await locator.boundingBox({ timeout: 2000 }).catch(() => null);
+    if (box) return box;
+    await settleFrames(locator.page());
+  }
+  return null;
 }
 
 async function waitForCourse(page, position) {
@@ -226,11 +240,11 @@ try {
           `[${width}px] nav tab off-screen on ${route}: ${offscreen.map((t) => `${t.label}@${Math.round(t.right)}`).join(", ")}`);
       }
       if (route === "/lab/") {
-        const today = await page.locator(".today").boundingBox();
-        const heroAction = await page.locator("#heroPrimaryCta").boundingBox();
-        const session = await page.locator(".session-control").boundingBox();
-        const resumeCard = await page.locator(".dashboard-resume").boundingBox();
-        const resumeAction = await page.locator(".dashboard-resume .btn").boundingBox();
+        const today = await settledBox(page.locator(".today"));
+        const heroAction = await settledBox(page.locator("#heroPrimaryCta"));
+        const session = await settledBox(page.locator(".session-control"));
+        const resumeCard = await settledBox(page.locator(".dashboard-resume"));
+        const resumeAction = await settledBox(page.locator(".dashboard-resume .btn"));
 
         const firstCourseEl = page.locator("#labGrid .model-card").first();
         await firstCourseEl.waitFor({ state: "visible", timeout: 10000 }).catch(() => {});

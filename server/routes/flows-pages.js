@@ -12,6 +12,7 @@ import { floorFundsMode } from "../../shared/flows-floor-funds.js";
 import { TICKER_RE } from "../../shared/flows-live.js";
 import { barsMode } from "../../shared/flows-bars.js";
 import { fallMode, fallOpen } from "../../shared/flows-fall.js";
+import { pushOpen } from "../../shared/flows-push.js";
 
 const floorFundsOn = (env, owner) => {
   const mode = floorFundsMode(env);
@@ -85,7 +86,7 @@ const PAGES = Object.freeze([
   { slug: "ticker", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.tickerPage({ username, scenes, privateLens: gates.macroOn(env, owner), research: researchOn(env, owner), design: designOn(env, owner), bars: barsMode(env, owner) === "on" }) },
   { slug: "moves", gate: "FLOWS_MOVES", render: (username) => FLOWS_PAGES.movesPage({ username }) },
   { slug: "rotation", gate: "FLOWS_ROTATION", render: (username) => FLOWS_PAGES.rotationPage({ username }) },
-  { slug: "waterfall", gate: "FLOWS_FALL", render: (username) => FLOWS_PAGES.waterfallPage({ username }) },
+  { slug: "waterfall", gate: "FLOWS_FALL", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.waterfallPage({ username, push: pushOpen(env, owner) }) },
   { slug: "2", gate: "FLOWS_2", render: (username) => FLOWS_PAGES.flows2Page({ username }) },
   { slug: "flowlab", flowlab: true, render: (username) => FLOWS_PAGES.flowlabPage({ username }) },
   { slug: "ledger", gate: "FLOWS_LEDGER", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.ledgerPage({ username, live: ledgerLiveOn(env, owner) }) },

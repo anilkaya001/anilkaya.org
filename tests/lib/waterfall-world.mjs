@@ -104,7 +104,7 @@ export function rail(page, s, o = {}) {
   return R;
 }
 
-export async function openWaterfall(browser, { viewport = { width: 1440, height: 820 }, design = true, rows = null, meta = null, state = "live", reduced = false, rail: railOff = false, served = {}, hash = "" } = {}) {
+export async function openWaterfall(browser, { viewport = { width: 1440, height: 820 }, design = true, rows = null, meta = null, state = "live", reduced = false, rail: railOff = false, served = {}, hash = "", push = false, before = null } = {}) {
   const s = rows && meta ? { rows, meta } : session();
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: reduced ? "reduce" : "no-preference" });
   const page = await ctx.newPage();
@@ -121,7 +121,7 @@ export async function openWaterfall(browser, { viewport = { width: 1440, height:
   });
   page.on("pageerror", (e) => R.errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|WebSocket/.test(m.text())) R.errors.push(m.text()); });
-  let html = PAGES.waterfallPage({ username: "test" });
+  let html = PAGES.waterfallPage({ username: "test", push });
   if (design) html = PAGES.designShell(html, true);
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
@@ -142,6 +142,7 @@ export async function openWaterfall(browser, { viewport = { width: 1440, height:
     ws.onMessage(() => {});
     R.send(R.hello(s.rows, s.meta, state));
   });
+  if (typeof before === "function") await before(page);
   await page.goto(ORIGIN + "/flows/waterfall/" + hash);
   return { ctx, page, R, s };
 }
