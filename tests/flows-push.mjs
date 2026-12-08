@@ -210,6 +210,13 @@ async function leafBattery(P) {
   const oneMore = P.pushMessage([row({ ox: 1, oxp: 90000000, oxf: 1 })]);
   want(more && more.body === "Score 82 · $1.23M in 6 prints · 18 Dec expiry · 2 more expiries flagged · FDA date before expiry · 18:04 TRT" && oneMore && oneMore.body === "Score 82 · $1.23M in 6 prints · 18 Dec expiry · at least 1 more expiry flagged · 18:04 TRT", "a cluster whose name and side also scored in other expiries says how many, as a floor where the book was full (" + (more && more.body) + " | " + (oneMore && oneMore.body) + ")");
   want(!/more expir/.test(P.pushMessage([row({ ox: 0, oxp: 0, oxf: 0 })]).body) && !/more expir/.test(P.pushMessage([row({ ox: null })]).body), "and none, or an unknown count, says nothing");
+  const wave = P.pushMessage([row({ ox: 1, oxp: 90000000, oxf: 0, pk: 5, pf: 2, pn: ["SYA202", "SYB303"] })]);
+  const apart = P.pushMessage([row({ pk: 4, pf: 0, pn: [] })]);
+  const full = P.pushMessage([row({ ox: 0, oxp: 0, oxf: 1, pk: 4, pf: 0, pn: [] })]);
+  const floorWave = P.pushMessage([row({ ox: 0, oxp: 0, oxf: 1, pk: 3, pf: 1, pn: ["SYA202"] })]);
+  want(wave && wave.body === "Score 82 · $1.23M in 6 prints · 18 Dec expiry · 1 more expiry flagged · 2 of 5 peers flagged · 18:04 TRT" && apart && apart.body === "Score 82 · $1.23M in 6 prints · 18 Dec expiry · no peer of 4 flagged · 18:04 TRT", "a cluster says how many of its partners beyond the market are flagged on its side, or that none is (" + (wave && wave.body) + " | " + (apart && apart.body) + ")");
+  want(full && !/peer/.test(full.body) && floorWave && /· at least 1 of 3 peers flagged ·/.test(floorWave.body), "once the book has refused a cluster, none is not said and a count is a floor (" + (floorWave && floorWave.body) + ")");
+  want([{ pk: null, pf: null }, { pk: 0, pf: 0 }, { pk: 2, pf: 3 }, { pk: "4", pf: 0 }].every((o) => !/peer/.test(P.pushMessage([row(o)]).body)), "and no relations, no partner or a count it cannot read says nothing");
   want(early && early.body === "Score 82 · $1.23M in 6 prints · 18 Dec expiry · after a headline · 18:04 TRT" && !/after a headline/.test(P.pushMessage([after()]).body), "a cluster that turned strong after a headline on its name says so; one whose headline came later does not (" + (early && early.body) + ")");
   const newsTexts = [nm, nb2, early].map((m) => m.title + " " + m.body).join(" ");
   want(!/whale|tape|unusual|insider|informed|leak|ET\b|EST|EDT|UTC/i.test(newsTexts), "and none of them claims who traded or why");
@@ -697,7 +704,11 @@ const LEAF_PLANTS = [
   { id: "fda-pushed-for-a-cleared-cluster", transforms: [["const fdaOf = (a) => (a.fd === 1 || a.fd === 2 ? FDA_PUSH[a.fd] : null);", "const fdaOf = (a) => (a.fd === 1 || a.fd === 2 ? FDA_PUSH[a.fd] : a.fd === 0 ? \"FDA clear\" : null);"]] },
   { id: "fda-overlap-pushed-as-a-date", transforms: [["Object.freeze({ 1: \"FDA date before expiry\", 2: \"FDA window overlaps expiry\" });", "Object.freeze({ 1: \"FDA date before expiry\", 2: \"FDA date before expiry\" });"]] },
   { id: "fda-left-out-of-the-push", transforms: [["(fdaOf(a) ? fdaOf(a) + \" · \" : \"\") + (heardBefore", "(heardBefore"]] },
-  { id: "other-expiries-left-out-of-the-push", transforms: [["\" expiry · \" + (othersOf(a) ? othersOf(a) + \" · \" : \"\") + (fdaOf(a)", "\" expiry · \" + (fdaOf(a)"]] },
+  { id: "peers-left-out-of-the-push", transforms: [["(peersOf(a) ? peersOf(a) + \" · \" : \"\") + ", ""]] },
+  { id: "none-said-when-the-book-was-full", transforms: [["  return a.oxf === 1 ? null : \"no peer of \" + a.pk + \" flagged\";", "  return \"no peer of \" + a.pk + \" flagged\";"]] },
+  { id: "peers-floor-unsaid", transforms: [["if (a.pf > 0) return (a.oxf === 1 ? \"at least \" : \"\") + a.pf", "if (a.pf > 0) return a.pf"]] },
+  { id: "more-peers-flagged-than-known-pushed", transforms: [["|| a.pf < 0 || a.pf > a.pk) return null;", "|| a.pf < 0) return null;"]] },
+  { id: "other-expiries-left-out-of-the-push", transforms: [["\" expiry · \" + (othersOf(a) ? othersOf(a) + \" · \" : \"\") + (peersOf(a)", "\" expiry · \" + (peersOf(a)"]] },
   { id: "other-expiries-floor-unsaid", transforms: [["(a.oxf === 1 ? \"at least \" : \"\") + a.ox", "a.ox"]] },
   { id: "headline-before-strong-pushed-as-after", transforms: [["Number.isSafeInteger(row.na.min) && row.na.min >= 0 && row.na.ts > row.ts;", "Number.isSafeInteger(row.na.min) && row.na.min >= 0;"]] },
   { id: "headline-pushed-twice", transforms: [["(sent instanceof Set && sent.has(r.id + PUSH.newsKey))", "(sent instanceof Set && sent.has(r.id + \"|elsewhere\"))"]] },

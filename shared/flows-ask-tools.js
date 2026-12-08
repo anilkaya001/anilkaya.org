@@ -419,6 +419,18 @@ export function othersFact(r, kept = false) {
   return r.t + " " + side + " in " + (r.oxf === 1 ? "at least " : "") + r.ox + (r.ox === 1 ? " other expiry" : " other expiries") + " also scored " + FALL_RULE.flagAt + " or more" + when + ", " + (r.oxf === 1 ? "at least " : "") + money(r.oxp / CENTS) + " of premium in them";
 }
 
+export function peersFact(r, kept = false) {
+  const list = r && Array.isArray(r.pn) ? r.pn : null;
+  if (!r || !Number.isSafeInteger(r.pk) || r.pk < 1 || !Number.isSafeInteger(r.pf) || r.pf < 0 || r.pf > r.pk || !list || list.length !== r.pf) return null;
+  const side = r.r === "c" ? "calls" : "puts";
+  const when = kept ? " in the session" : " so far";
+  const floor = r.oxf === 1;
+  const who = r.pk === 1 ? "the name that moves most with " + r.t + " beyond the market" : "the " + r.pk + " names that move most with " + r.t + " beyond the market";
+  if (r.pf === 0) return floor ? null : (r.pk === 1 ? who + " has no " + side + " scored " : "none of " + who + " has " + side + " scored ") + FALL_RULE.flagAt + " or more" + when;
+  if (r.pk === 1) return who + ", " + list[0] + ", also has " + side + " scored " + FALL_RULE.flagAt + " or more" + when;
+  return (floor ? "at least " : "") + r.pf + " of " + who + " also " + (r.pf === 1 ? "has " : "have ") + side + " scored " + FALL_RULE.flagAt + " or more" + when + ": " + list.join(", ");
+}
+
 export function waterfallFacts(body, { ticker = "" } = {}, sel = null) {
   const b = body && typeof body === "object" ? body : {};
   if (b.status === "closed") return { facts: [], used: 0, silence: "The Waterfall is open to the owner only." };
@@ -456,12 +468,14 @@ export function waterfallFacts(body, { ticker = "" } = {}, sel = null) {
     if (fda) parts.push(fda);
     const more = othersFact(r, b.kept === true);
     if (more) parts.push(more);
+    const peers = peersFact(r, b.kept === true);
+    if (peers) parts.push(peers);
     const news = newsFact(r, b.kept === true);
     if (news) parts.push(news);
     const moved = movedText(r.out, r.outB);
     if (moved) parts.push(moved);
     const at = new Date(r.ts).toISOString();
-    facts.push(fact("waterfall/" + r.id, parts.join(", ") + ".", "waterfall", at, [r.t]));
+    facts.push(fact("waterfall/" + r.id, parts.join(", ") + ".", "waterfall", at, [r.t, ...(peers && Array.isArray(r.pn) ? r.pn : [])]));
     if (r.note && typeof r.note.text === "string" && r.note.text) {
       facts.push(fact("waterfall/note/" + r.id, "The Neuron's note on " + name + (r.note.by === "model" ? "" : ", written by the site's rule") + ": " + r.note.text, "waterfall", finite(r.note.at) ? new Date(r.note.at).toISOString() : at, [r.t]));
     }

@@ -295,6 +295,12 @@ const heardBefore = (a) => !!a.na && Number.isFinite(a.na.ts) && a.na.ts <= a.ts
 
 const othersOf = (a) => (Number.isSafeInteger(a.ox) && a.ox > 0 ? (a.oxf === 1 ? "at least " : "") + a.ox + (a.ox === 1 ? " more expiry" : " more expiries") + " flagged" : null);
 
+const peersOf = (a) => {
+  if (!Number.isSafeInteger(a.pk) || a.pk < 1 || !Number.isSafeInteger(a.pf) || a.pf < 0 || a.pf > a.pk) return null;
+  if (a.pf > 0) return (a.oxf === 1 ? "at least " : "") + a.pf + " of " + a.pk + " peers flagged";
+  return a.oxf === 1 ? null : "no peer of " + a.pk + " flagged";
+};
+
 const minutesOf = (ms) => Math.max(0, Math.round(ms / 60000));
 
 const shownHeadline = (h) => {
@@ -314,7 +320,7 @@ export function pushMessage(rows) {
     return {
       v: PUSH.v,
       title: a.t + " " + sideOf(a.r) + " turned strong",
-      body: "Score " + scoreOf(a.s) + " · " + moneyOf(a.pc) + " in " + a.n + (a.n === 1 ? " print" : " prints") + " · " + expiryOf(a.e) + " expiry · " + (othersOf(a) ? othersOf(a) + " · " : "") + (fdaOf(a) ? fdaOf(a) + " · " : "") + (heardBefore(a) ? "after a headline · " : "") + clock(a.ts),
+      body: "Score " + scoreOf(a.s) + " · " + moneyOf(a.pc) + " in " + a.n + (a.n === 1 ? " print" : " prints") + " · " + expiryOf(a.e) + " expiry · " + (othersOf(a) ? othersOf(a) + " · " : "") + (peersOf(a) ? peersOf(a) + " · " : "") + (fdaOf(a) ? fdaOf(a) + " · " : "") + (heardBefore(a) ? "after a headline · " : "") + clock(a.ts),
       tag: "fall:" + a.id,
       url: "/flows/waterfall/#ck=" + encodeURIComponent(a.id),
       ts: a.ts,

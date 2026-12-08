@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import * as PAGES from "../../shared/flows-pages.js";
 import * as RT from "../../shared/flows-rt.js";
 import { createFallBook, fallContextOf, flagged } from "../../shared/flows-fall.js";
+import { RELATIONS_VERSION } from "../../shared/flows-relations.js";
 import { easternInstant } from "../../shared/flows-freshness.js";
 import { shapeFdaCalendar } from "../../shared/flows-catalysts.js";
 
@@ -53,9 +54,23 @@ export function fdaBlock() {
   return shapeFdaCalendar([row(NAMES[6], "2026-10-06"), row(NAMES[2], "2026-Q4")], { sessionDate: PREV });
 }
 
-export function context({ fda = null } = {}) {
+export const QUIET_PEERS = Object.freeze(["SYZ901", "SYY902", "SYW903"]);
+
+export function relBlock() {
+  const t = NAMES.filter((_, i) => i % 6 !== 5).concat(QUIET_PEERS);
+  const at = (name) => t.indexOf(name);
+  const p = t.map((name) => {
+    const i = NAMES.indexOf(name);
+    if (i < 0) return [];
+    const peers = i % 3 === 0 ? QUIET_PEERS : [(i + 1) % NAMES.length, (i + 2) % NAMES.length, (i + 7) % NAMES.length].map((j) => NAMES[j]);
+    return peers.filter((q) => at(q) >= 0).flatMap((q, k) => [at(q), 60 - k * 5]);
+  });
+  return [RELATIONS_VERSION, "ok", PREV, t, p];
+}
+
+export function context({ fda = null, rel = null } = {}) {
   return fallContextOf({
-    fda, fdaSession: fda ? PREV : null,
+    fda, fdaSession: fda ? PREV : null, rel,
     session: PREV, t: NAMES, ed: NAMES.map((_, i) => (i % 9 === 4 ? 3 : 30 + i)), mcap: NAMES.map((_, i) => (i % 7 === 6 ? null : (2 + i * 3) * 1e9 * 1e-8)),
     sig: NAMES.map((_, i) => (i % 5 === 2 ? null : 1500 + i * 37)), iv30: NAMES.map((_, i) => (i % 5 === 2 ? null : 350 + i * 11)), ivp: NAMES.map((_, i) => (i % 5 === 2 ? null : (i * 13) % 101)),
     units: { ed: ["sessions", 1], mcap: ["usd", 1e-8], sig: ["fraction", 1e5], iv30: ["vol", 1000], ivp: ["pct100", 1] },

@@ -34,8 +34,8 @@ function body(o = {}) {
     levels: { watch: { n: 300, pc: 900000000 }, flag: { n: 40, pc: 400000000 }, strong: { n: 9, pc: 150000000 } },
     alerts: [
       CL({ ck: "SYX101|c|2026-12-18", pc: 60000000 }),
-      CL({ ck: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91, pc: 7500000, n: 1, ks: 1, sw: 0, top: null, bk: -5, fd: 5, fdw: "2026-12-31/2026-10-01", ox: -3, oxp: 10 }),
-      CL({ ck: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, pc: 41000000, n: 5, ks: 3, sw: 2, top: 84, bk: 142.5, z: 2.36, ivg: 12.34, ivp: 92, ssp: 123.45, ssm: 601.2, nb: null, nau: 1, fd: 1, fdw: "2026-12-15", ox: 2, oxp: 3400000, oxf: 1 }),
+      CL({ ck: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91, pc: 7500000, n: 1, ks: 1, sw: 0, top: null, bk: -5, fd: 5, fdw: "2026-12-31/2026-10-01", ox: -3, oxp: 10, pk: 2, pf: 3, pn: ["SYA101", "SYB202", "SYC303"] }),
+      CL({ ck: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, pc: 41000000, n: 5, ks: 3, sw: 2, top: 84, bk: 142.5, z: 2.36, ivg: 12.34, ivp: 92, ssp: 123.45, ssm: 601.2, nb: null, nau: 1, fd: 1, fdw: "2026-12-15", ox: 2, oxp: 3400000, oxf: 1, pk: 4, pf: 2, pn: ["SYA202", "SYB303"] }),
       CL({ ck: "SYX404|c|2026-12-18", t: "SYX404", s: 80, pc: 5000000, fd: 2, fdw: "2026-10-01/2026-12-31", na: { ts: CLOSE - 90 * MIN, min: 60, h: "A headline" } }),
       CL({ ck: "SYX101|c|2026-12-18", s: 99, pc: 1 }),
       CL({ ck: "bad-r", t: "SYX505", r: "x" }),
@@ -147,6 +147,7 @@ function leafBattery(M) {
     want(r && r.ox === 2 && r.oxp === 3400000 && r.oxf === 1 && r2 && r2.ox === null && r2.oxp === null && r2.oxf === 0 && r4 && r4.ox === null, "and the other expiries of its name and side with their premium and floor mark, a forged or missing count kept as none (" + JSON.stringify(r && [r.ox, r.oxp, r.oxf]) + ")");
     const d3 = doc.clusters.find((c) => c.id === "SYX303|c|2027-01-15"), d2 = doc.clusters.find((c) => c.id === "SYX202|p|2026-12-11");
     want(d3 && d3.bk === 142.5 && d3.top === 84 && d2 && d2.bk === null && r && r.bk === 142.5 && r.top === 84 && r2 && r2.bk === null && r4 && r4.bk === null, "and the best print's strike beside that print's score, a forged or missing strike kept as none (" + JSON.stringify([d3 && d3.bk, d2 && d2.bk, r && r.bk, r2 && r2.bk]) + ")");
+    want(d3 && d3.pk === 4 && d3.pf === 2 && JSON.stringify(d3.pn) === JSON.stringify(["SYA202", "SYB303"]) && d2 && d2.pk === null && d2.pf === null && d2.pn.length === 0 && r && r.pk === 4 && r.pf === 2 && JSON.stringify(r.pn) === JSON.stringify(["SYA202", "SYB303"]) && r2 && r2.pk === null && r4 && r4.pk === null && r4.pn.length === 0, "and how many of its partners beyond the market were flagged on its side, and which, a forged or missing count kept as none (" + JSON.stringify([d3 && d3.pk, d3 && d3.pf, d2 && d2.pk, r && r.pf]) + ")");
     want(M.fallDayRows(null).length === 0 && M.fallDayRows({ session: "x", clusters: [] }).length === 0, "nothing from nothing");
   });
   return bad;
@@ -340,8 +341,10 @@ const PLANTS = [
   ["the FDA state dropped from the session's rows", "shared/flows-fall-day.js", [["      fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n      nb:", "      fd: null, fdw: null,\n      nb:"]]],
   ["the headline's time dropped from the kept session", "shared/flows-fall-day.js", [[" nat: c.na && finite(c.na.min) && finite(c.na.ts) ? c.na.ts : null,", " nat: null,"]]],
   ["the headlines dropped from the session's rows", "shared/flows-fall-day.js", [["na: Number.isSafeInteger(c.na) && c.na >= 0 ? { min: c.na, ts: finite(c.nat) ? c.nat : null } : null, nau: c.nau === 1 ? 1 : 0,\n      ssp:", "na: null, nau: 0,\n      ssp:"]]],
-  ["the price when strong dropped from the kept session", "shared/flows-fall-day.js", [["    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n    ...othersOk(c),\n  };", "    ssp: null,\n    ...othersOk(c),\n  };"]]],
-  ["the other expiries dropped from the kept session", "shared/flows-fall-day.js", [["    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n    ...othersOk(c),\n  };", "    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n  };"]]],
+  ["the price when strong dropped from the kept session", "shared/flows-fall-day.js", [["    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n    ...othersOk(c),\n    ...peersOk(c),\n  };", "    ssp: null,\n    ...othersOk(c),\n    ...peersOk(c),\n  };"]]],
+  ["the other expiries dropped from the kept session", "shared/flows-fall-day.js", [["    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n    ...othersOk(c),\n    ...peersOk(c),\n  };", "    ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,\n    ...peersOk(c),\n  };"]]],
+  ["the peers dropped from the kept session", "shared/flows-fall-day.js", [["    ...othersOk(c),\n    ...peersOk(c),\n  };", "    ...othersOk(c),\n  };"]]],
+  ["the peers dropped from the session's rows", "shared/flows-fall-day.js", [["      ...othersOk(c),\n      ...peersOk(c),\n    });", "      ...othersOk(c),\n    });"]]],
   ["the best strike dropped from the kept session", "shared/flows-fall-day.js", [["e: c.e, s: c.s, top: finite(c.top) ? c.top : null, bk: finite(c.bk) && c.bk > 0 ? c.bk : null, n: c.n,", "e: c.e, s: c.s, top: finite(c.top) ? c.top : null, n: c.n,"]]],
   ["a forged strike kept in the session", "shared/flows-fall-day.js", [["e: c.e, s: c.s, top: finite(c.top) ? c.top : null, bk: finite(c.bk) && c.bk > 0 ? c.bk : null, n: c.n,", "e: c.e, s: c.s, top: finite(c.top) ? c.top : null, bk: c.bk, n: c.n,"]]],
   ["the best strike dropped from the session's rows", "shared/flows-fall-day.js", [["top: c.top, bk: finite(c.bk) && c.bk > 0 ? c.bk : null, n: c.n,", "top: c.top, n: c.n,"]]],

@@ -5,6 +5,7 @@ import { sessionsBetween } from "./flows-calendar.js";
 import { allTickers } from "./flows-floor-funds.js";
 import { multiplierOf, notionalAgrees } from "./flows-rt-prints.js";
 import { fixedHalfUp } from "./flows-display-round.js";
+import { RELATIONS_VERSION } from "./flows-relations.js";
 
 export const FALL_VERSION = 1;
 
@@ -247,7 +248,29 @@ export function fdaWindowOk(s) {
   return realDay(from) && realDay(to) && from <= to && (to !== from || s.length === 10);
 }
 
-export function fallContextOf({ session = null, t = null, ed = null, mcap = null, units = null, sig = null, iv30 = null, ivp = null, fda = null, fdaSession = null } = {}) {
+export const FALL_PEERS = Object.freeze({ max: 5 });
+
+export function peersContextOf(rel) {
+  if (!Array.isArray(rel) || rel.length !== 5) return null;
+  const [v, status, session, t, p] = rel;
+  if (v !== RELATIONS_VERSION || status !== "ok" || !Array.isArray(t) || !Array.isArray(p) || p.length !== t.length) return null;
+  const map = new Map();
+  for (let i = 0; i < t.length; i++) {
+    const name = upper(t[i]);
+    if (!TICKER_RE.test(name)) continue;
+    const flat = Array.isArray(p[i]) ? p[i] : [];
+    const list = [];
+    for (let k = 0; k + 1 < flat.length && list.length < FALL_PEERS.max; k += 2) {
+      const j = flat[k];
+      const q = Number.isSafeInteger(j) && j >= 0 && j < t.length ? upper(t[j]) : "";
+      if (TICKER_RE.test(q) && q !== name && !list.includes(q)) list.push(q);
+    }
+    map.set(name, list);
+  }
+  return { session: realDay(session) ? session : null, map };
+}
+
+export function fallContextOf({ session = null, t = null, ed = null, mcap = null, units = null, sig = null, iv30 = null, ivp = null, fda = null, fdaSession = null, rel = null } = {}) {
   const names = Array.isArray(t) ? t : [];
   const scaleOf = (key) => {
     const u = units && units[key];
@@ -270,7 +293,7 @@ export function fallContextOf({ session = null, t = null, ed = null, mcap = null
     const p = Array.isArray(ivp) && scaleOf("ivp") !== null && Number.isFinite(ivp[i]) && ivp[i] >= 0 ? ivp[i] / scaleOf("ivp") : null;
     map.set(name, { ed: Number.isSafeInteger(e) && e >= 0 ? e : null, mc: m, sig: sigAt(i), iv30: ivAt(i), ivp: p !== null && p <= 100 ? p : null });
   }
-  return { session: realDay(session) ? session : null, names: map, fda: fdaContextOf(fda, fdaSession) };
+  return { session: realDay(session) ? session : null, names: map, fda: fdaContextOf(fda, fdaSession), peers: peersContextOf(rel) };
 }
 
 export function stretchOf(k, spot, sig, sessions) {
@@ -647,6 +670,13 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     return out;
   }
 
+  function peersOf(c, sides) {
+    const list = ctx && ctx.peers && ctx.peers.map instanceof Map ? ctx.peers.map.get(c.t) : undefined;
+    if (!Array.isArray(list)) return { pk: null, pf: null, pn: [] };
+    const hit = list.filter((q) => sides.has(sideKey({ t: q, r: c.r })));
+    return { pk: list.length, pf: hit.length, pn: hit };
+  }
+
   function othersOf(c, sides) {
     const all = sides.get(sideKey(c));
     const self = clusterScore(c, rule) >= rule.flagAt;
@@ -662,6 +692,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     ssp: Number.isFinite(c.ssp) ? c.ssp : null,
     ssm: Number.isFinite(c.ssm) ? c.ssm : null,
     ...othersOf(c, sides),
+    ...peersOf(c, sides),
   });
 
   function clusterRows(max = limits.clustersSent) {

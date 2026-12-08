@@ -1,5 +1,5 @@
 import { FALL_RULE, fdaCodeOk, fdaWindowOk, realDay } from "./flows-fall.js";
-import { FALL_ALERT, FALL_NOTE, othersOk } from "./flows-fall-note.js";
+import { FALL_ALERT, FALL_NOTE, othersOk, peersOk } from "./flows-fall-note.js";
 import { easternDay, isTradingDay, sessionClose } from "./flows-freshness.js";
 
 export const FALL_DAY = Object.freeze({
@@ -45,6 +45,7 @@ function clusterOf(c, notes) {
     ssm: finite(c.ssm) && c.ssm > 0 ? c.ssm : null,
     ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,
     ...othersOk(c),
+    ...peersOk(c),
   };
 }
 
@@ -125,6 +126,7 @@ export function fallDayRows(doc) {
       out: c.out && typeof c.out === "object" ? c.out : null,
       outB: c.outB && typeof c.outB === "object" ? c.outB : null,
       ...othersOk(c),
+      ...peersOk(c),
     });
   }
   return out;
