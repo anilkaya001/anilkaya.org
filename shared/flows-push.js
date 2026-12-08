@@ -293,6 +293,8 @@ const fdaOf = (a) => (a.fd === 1 || a.fd === 2 ? FDA_PUSH[a.fd] : null);
 
 const heardBefore = (a) => !!a.na && Number.isFinite(a.na.ts) && a.na.ts <= a.ts;
 
+const othersOf = (a) => (Number.isSafeInteger(a.ox) && a.ox > 0 ? (a.oxf === 1 ? "at least " : "") + a.ox + (a.ox === 1 ? " more expiry" : " more expiries") + " flagged" : null);
+
 const minutesOf = (ms) => Math.max(0, Math.round(ms / 60000));
 
 const shownHeadline = (h) => {
@@ -312,7 +314,7 @@ export function pushMessage(rows) {
     return {
       v: PUSH.v,
       title: a.t + " " + sideOf(a.r) + " turned strong",
-      body: "Score " + scoreOf(a.s) + " · " + moneyOf(a.pc) + " in " + a.n + (a.n === 1 ? " print" : " prints") + " · " + expiryOf(a.e) + " expiry · " + (fdaOf(a) ? fdaOf(a) + " · " : "") + (heardBefore(a) ? "after a headline · " : "") + clock(a.ts),
+      body: "Score " + scoreOf(a.s) + " · " + moneyOf(a.pc) + " in " + a.n + (a.n === 1 ? " print" : " prints") + " · " + expiryOf(a.e) + " expiry · " + (othersOf(a) ? othersOf(a) + " · " : "") + (fdaOf(a) ? fdaOf(a) + " · " : "") + (heardBefore(a) ? "after a headline · " : "") + clock(a.ts),
       tag: "fall:" + a.id,
       url: "/flows/waterfall/#ck=" + encodeURIComponent(a.id),
       ts: a.ts,

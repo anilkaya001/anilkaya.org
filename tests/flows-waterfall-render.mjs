@@ -71,7 +71,10 @@ function world() {
   ok(s.book.headline({ ts: Math.floor((between.first + between.ss) / 2), tickers: [between.t], headline: "A headline between" }) === 1, "and a headline on its name comes between its first print and its strong line");
   s.book.hear(LATE + 600000, 1);
   const rows = [...s.rows, out.row];
-  const meta = s.book.meta();
+  const built = s.book.meta();
+  const floored = built.clusters.slice(0, 6).find((c) => c.ox > 0 && c.t !== W.NAMES[6]);
+  ok(floored, "one of the first clusters has other expiries, to be shown as counted from a full book");
+  const meta = { ...built, clusters: built.clusters.map((c) => (c === floored ? { ...c, oxf: 1 } : c)) };
   return { rows, meta: { ...meta, notes: notesFor(meta, rows) }, book: s.book };
 }
 
@@ -184,6 +187,10 @@ async function battery(browser, served = {}) {
   const cn = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].map((b) => { const c = b.querySelector(".wf-sw.is-news"); return c ? [c.textContent, c.title] : null; }));
   want(cn.length > 0 && cn.some((x) => x) && listed.some((c, i) => i < cn.length && c.na && newsLate(c) === null) && cn.every((x, i) => listed[i] && (newsTitle(listed[i]) === null ? x === null : x && x[0] === "News" && x[1] === newsTitle(listed[i]))), "news");
   want(cf.length > 0 && cf.some((x) => x) && cf.every((x, i) => listed[i] && (cfWant(listed[i]) === null ? x === null : x && x[0] === "FDA" && x[1] === cfWant(listed[i]))), "fda");
+  const cm = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].map((b) => { const c = b.querySelector(".wf-sw.is-more"); return c ? [c.textContent, c.title, b.getAttribute("aria-label")] : null; }));
+  const moreMoney = await page.evaluate((xs) => xs.map((c) => window.FlowsUI.F.money(c.oxp / 100)), listed.slice(0, cm.length));
+  const moreWant = (c, i) => (c.ox > 0 ? ["+" + c.ox + " exp", (c.oxf === 1 ? "At least " : "") + c.ox + (c.ox === 1 ? " other expiry" : " other expiries") + " of " + c.t + " " + (c.r === "c" ? "calls" : "puts") + " also scored " + FALL_RULE.flagAt + " or more, " + (c.oxf === 1 ? "at least " : "") + moreMoney[i] + " of premium."] : null);
+  want(cm.length > 0 && cm.some((x) => x) && cm.some((x) => !x) && cm.every((x, i) => { const m = listed[i] && moreWant(listed[i], i); return !listed[i] ? false : m === null ? x === null : x && x[0] === m[0] && x[1] === m[1] && x[2].includes(m[1]); }), "more");
   const reachOfRow = (c) => (Number.isFinite(c.z) && c.z >= 0.05 ? " · " + fixedHalfUp(c.z, 1) + " typical moves out · " : null);
   want(cl.length > 0 && cl.some((x, i) => reachOfRow(listed[i])) && cl.some((x, i) => !reachOfRow(listed[i])) && cl.every(([t, line], i) => listed[i] && t === listed[i].t && (reachOfRow(listed[i]) ? line.includes(reachOfRow(listed[i])) : !line.includes("typical moves"))), "norms");
   await tap("#wfTabs .ui-seg-i:nth-of-type(3)");
@@ -234,6 +241,9 @@ async function battery(browser, served = {}) {
   const notes = await page.evaluate(() => ({ html: document.getElementById("wfDetail").innerHTML, text: document.getElementById("wfDetail").textContent }));
   want(notes.text.includes("<b>Bold</b> claim & more") && !/<b>Bold<\/b>/.test(notes.html), "text");
   const kc = w.meta.clusters.find((c) => c.ck === known.ck);
+  const kMoney = kc ? await page.evaluate((v) => window.FlowsUI.F.money(v / 100), kc.oxp) : null;
+  const kMore = kc && kc.ox === 0 ? "No other expiry of " + kc.t + " calls has scored " + FALL_RULE.flagAt + " or more." : kc ? kc.ox + (kc.ox === 1 ? " other expiry" : " other expiries") + " of " + kc.t + " calls also scored " + FALL_RULE.flagAt + " or more, " + kMoney + " of premium." : null;
+  want(kc && kc.oxf === 0 && (await detailText(page)).some((t) => t.startsWith("Cluster: ") && t.endsWith(" TRT. " + kMore)), "more");
   want(kc && newsLate(kc) !== null && (await detailText(page)).some((t) => t.endsWith(" It came " + newsLate(kc) + " min after the cluster turned strong.")), "news");
   const kf = await fdaChip(page, "known-1");
   want(kf.chip === "FDA" && kf.title === FDA_WITHIN && kf.label.includes("an FDA catalyst dated within its life") && (await detailText(page)).includes(FDA_WITHIN), "fda");
@@ -349,6 +359,10 @@ const PLANTS = [
   { id: "fda-days-unformatted", why: "fda", t: [["return w ? (w.length === 1 ? F.day(w[0]) : F.day(w[0]) + \" to \" + F.day(w[1])) : null;", "return w ? w.join(\" to \") : null;"]] },
   { id: "selection-not-marked-for-the-dock", why: "asksel", t: [["    paintDetail();\n    markAsk();\n", "    paintDetail();\n"]] },
   { id: "first-selection-marked-for-good", why: "asksel", t: [["    if (!b || ck === S.asked) return;", "    if (!b || S.asked !== null) return;"]] },
+  { id: "other-expiries-chip-left-off", why: "more", t: [["      if (ox) nm.append(ox);\n", ""]] },
+  { id: "other-expiries-floor-unsaid-on-the-page", why: "more", t: [["    const floor = c.oxf === 1 ? \"at least \" : \"\";", "    const floor = \"\";"]] },
+  { id: "other-expiries-left-off-the-detail", why: "more", t: [[" + \" TRT.\" + (othersText(c) ? \" \" + othersText(c) : \"\")));", " + \" TRT.\"));"]] },
+  { id: "other-expiries-premium-in-cents", why: "more", t: [["floor + moneyOf(c.oxp) + \" of premium.\"", "floor + F.int(c.oxp) + \" of premium.\""]] },
   { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
 ];
 
