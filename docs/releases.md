@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.47.2 · 2026-12-08 · performance · A curve the market's own two-sided spreads hold is drawn, where it was withheld as missing its mid quotes
 ## 2.47.1 · 2026-12-08 · performance · The Worker starts the pre-close quote read on time, where GitHub's schedule delivered it half a day late
 ## 2.47.0 · 2026-12-08 · feature · The Waterfall tells the owner's phone or desktop when a cluster turns strong
 ## 2.46.2 · 2026-12-08 · performance · The Waterfall listens for headlines from two hours before the open
