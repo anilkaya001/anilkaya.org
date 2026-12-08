@@ -1,5 +1,5 @@
 import { FORECAST_ALT, MODAL_ALT, guardText } from "./flows-ask.js";
-import { FALL_COMPONENTS, FALL_LIMITS, FALL_RULE, realDay } from "./flows-fall.js";
+import { FALL_COMPONENTS, FALL_LIMITS, FALL_RULE, fdaCodeOk, fdaWindowOk, realDay } from "./flows-fall.js";
 import { compactDp, fixedHalfUp, formatScaled } from "./flows-display-round.js";
 
 export const FALL_NOTE = Object.freeze({
@@ -154,6 +154,7 @@ export function noteFacts(cluster, rows, { ctx = null, session = null, again = f
   const premium = finite(cluster.pc) && cluster.pc > 0 ? cluster.pc / 100 : null;
   const share = premium !== null && mc !== null ? premium / mc : null;
   const na = cluster.na && finite(cluster.na.ts) && finite(cluster.first) ? cluster.na : null;
+  const fd = fdaCodeOk(cluster.fd) ? cluster.fd : top && fdaCodeOk(top.fd) ? top.fd : null;
   const slots = {
     ticker: cluster.t,
     right: cluster.r === "c" ? "call" : cluster.r === "p" ? "put" : null,
@@ -208,11 +209,29 @@ export function noteFacts(cluster, rows, { ctx = null, session = null, again = f
     },
     again: again === true,
     report: top ? (top.rk ? "clear" : "unknown") : "unknown",
+    fda: fd === 1 ? "within" : fd === 2 ? "overlap" : fd === 0 ? "clear" : "unknown",
     news: { before: Number.isSafeInteger(cluster.nb) ? cluster.nb : null, after: na !== null ? true : cluster.nau === 1 ? null : false },
     shown: mine.length,
     slots: Object.freeze(slots),
   };
 }
+
+export const FDA_SAID = Object.freeze({
+  within: "The FDA calendar dates a drug catalyst for this name within this expiry's life; one more sentence may say so, and it may name the FDA.",
+  overlap: "The FDA calendar's window for a drug catalyst for this name overlaps this expiry's life, so the catalyst may fall before or after the expiry; one more sentence may say so, naming the FDA and calling it the calendar's window.",
+});
+
+export const fdaNamed = (facts) => !!facts && (facts.fda === "within" || facts.fda === "overlap");
+
+export function noteLimits(facts) {
+  const extra = fdaNamed(facts) ? 1 : 0;
+  return { sentences: FALL_NOTE.sentencesMax + extra, raw: FALL_NOTE.rawMax + extra * FALL_NOTE.sentenceMax };
+}
+
+export const FDA_RULE_SAID = Object.freeze({
+  within: "The FDA calendar dates a drug catalyst for {{ticker}} within this expiry's life.",
+  overlap: "The FDA calendar's window for a drug catalyst for {{ticker}} overlaps this expiry's life.",
+});
 
 const REPORT_SAID = Object.freeze({
   clear: "No earnings report is dated before this expiry in the nightly universe.",
@@ -239,6 +258,7 @@ export function notePrompt(facts) {
   lines.push(leads.length ? "The best print's score rests most on " + leads.slice(0, 2).join(", then ") + "." : "The best print's parts are not available.");
   lines.push("Every print in the cluster was bought on the ask side, out of the money, and exceeded the contract's open interest in the day's volume.");
   lines.push(REPORT_SAID[facts.report]);
+  if (Object.hasOwn(FDA_SAID, facts.fda)) lines.push(FDA_SAID[facts.fda]);
   if (facts.news.before === 0) lines.push("No headline came in the two hours before the first print.");
   if (facts.news.after === false) lines.push("No headline on this name has come since the first print.");
   if (facts.again) lines.push("This is the second note on this cluster: its premium has at least doubled since the first note.");
@@ -314,11 +334,13 @@ export function vetSentence(sentence, facts) {
     const m = re.exec(bare);
     if (m) return { ok: false, why, culprit: m[0] };
   }
+  const named = fdaNamed(facts);
+  if (named && facts.fda === "overlap" && /\bFDA\b/.test(bare) && !/\bwindow\b/i.test(bare)) return { ok: false, why: "fda-window", culprit: "FDA" };
   const words = bare.match(/[A-Za-z][A-Za-z'’-]*/g) || [];
   const startsBare = !/^\s*\{\{/.test(sentence);
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
-    if (w === facts.t || w === "TRT" || w === "Neuron") continue;
+    if (w === facts.t || w === "TRT" || w === "Neuron" || (w === "FDA" && named)) continue;
     if (/^[A-Z]{2,}$/.test(w)) return { ok: false, why: "entity", culprit: w };
     if (/^[A-Z]/.test(w) && !(i === 0 && startsBare)) return { ok: false, why: "entity", culprit: w };
   }
@@ -335,7 +357,8 @@ export function vetNote(text, facts) {
   const raw = parseNote(text);
   if (raw === null) return { ok: false, why: "unparsable", culprit: "", dropped: [] };
   if (CHAT.test(raw)) return { ok: false, why: "chat", culprit: "", dropped: [] };
-  if (raw.length > FALL_NOTE.rawMax * 2) return { ok: false, why: "overlong", culprit: "", dropped: [] };
+  const lim = noteLimits(facts);
+  if (raw.length > lim.raw * 2) return { ok: false, why: "overlong", culprit: "", dropped: [] };
   const sentences = splitSentences(raw);
   const kept = [];
   const dropped = [];
@@ -344,16 +367,16 @@ export function vetNote(text, facts) {
     if (v.ok) kept.push({ s, used: v.used });
     else dropped.push({ why: v.why, culprit: v.culprit });
   }
-  const chosen = kept.slice(0, FALL_NOTE.sentencesMax);
+  const chosen = kept.slice(0, lim.sentences);
   const out = chosen.map((k) => k.s).join(" ");
   const slots = new Set(chosen.flatMap((k) => k.used));
   const first = dropped[0] || { why: "", culprit: "" };
   if (!chosen.length) return { ok: false, why: first.why || "empty", culprit: first.culprit, dropped };
   if (slots.size < FALL_NOTE.slotsMin) return { ok: false, why: "ungrounded", culprit: [...slots].join(","), dropped };
-  if (out.length > FALL_NOTE.rawMax) return { ok: false, why: "overlong", culprit: "", dropped };
+  if (out.length > lim.raw) return { ok: false, why: "overlong", culprit: "", dropped };
   const filled = fillNote(out, facts);
   if (filled.length > FALL_NOTE.textMax) return { ok: false, why: "overlong", culprit: "", dropped };
-  return { ok: true, raw: out, text: filled, dropped: dropped.concat(kept.slice(FALL_NOTE.sentencesMax).map(() => ({ why: "extra", culprit: "" }))) };
+  return { ok: true, raw: out, text: filled, dropped: dropped.concat(kept.slice(lim.sentences).map(() => ({ why: "extra", culprit: "" }))) };
 }
 
 const LEAD_SAID = Object.freeze({
@@ -394,6 +417,7 @@ export function ruleNote(facts) {
   parts.push(said + "; the prints alone do not show whether the buyer holds the stock or closes other positions.");
   const norm = normSentence(s);
   if (norm) parts.push(norm);
+  if (Object.hasOwn(FDA_RULE_SAID, facts.fda)) parts.push(FDA_RULE_SAID[facts.fda]);
   const raw = parts.join(" ");
   return { raw, text: fillNote(raw, facts) };
 }
@@ -452,6 +476,7 @@ export function alertOf(cluster, note = null, session = null) {
     ks: Number.isSafeInteger(c.ks) ? c.ks : null, sw: Number.isSafeInteger(c.sw) ? c.sw : null,
     first: finite(c.first) ? c.first : null, last: finite(c.last) ? c.last : null, note: said,
     z: finite(c.z) ? c.z : null, ivg: finite(c.ivg) ? c.ivg : null, ivp: finite(c.ivp) ? c.ivp : null,
+    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,
   };
 }
 

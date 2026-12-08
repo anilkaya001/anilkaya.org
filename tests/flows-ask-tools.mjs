@@ -88,6 +88,8 @@ const FALL_OK = Object.freeze({ status: "ok", session: DAY, rows: [
   CL({ id: "bad", t: "SYX404", s: 99, n: 0, pc: 100, ts: 1 }),
   CL({ id: "bad2", t: "SYX505", r: "x", s: 99, n: 2, pc: 100, ts: 1 }),
 ] });
+const FALL_FDA = Object.freeze({ ...FALL_OK, rows: FALL_OK.rows.map((r) => (r.t === "SYX202" ? { ...r, fd: 1, fdw: "2026-12-09" } : r.t === "SYX303" ? { ...r, fd: 2, fdw: "2026-10-01/2026-12-31" } : r.t === "SYX101" ? { ...r, fd: 0 } : r)) });
+const FALL_FDA_MONTH = Object.freeze({ ...FALL_OK, rows: FALL_OK.rows.map((r) => (r.t === "SYX202" ? { ...r, fd: 1, fdw: "2026-12-01/2026-12-10" } : r.t === "SYX101" ? { ...r, fd: 1, fdw: "2026-12-31/2026-12-01" } : r)) });
 const NOTE = (h, m, text, tickers) => ({ from: Date.parse(iso(h + ":" + m + ":00")) - 300000, to: Date.parse(iso(h + ":" + m + ":00")), at: Date.parse(iso(h + ":" + m + ":20")), n: 4, tickers, text, llm: true, model: "m", modelName: "M" });
 const NEURON_OK = Object.freeze({ v: 1, mode: "model", status: "ok", session: DAY, sent: 4, notes: [
   NOTE("16", "05", "Calls took 81% of $3.2M flagged in SYX101 and SYX202.", ["SYX101", "SYX202"]),
@@ -255,6 +257,12 @@ function leafBattery(M) {
     const one = M.waterfallFacts(FALL_OK, { ticker: "SYX303" });
     same([one.facts[0].say, one.facts[0].topic], ["1 cluster of prints has scored strong on SYX303 in the session of " + DAY + " so far, " + money(4100000) + " of premium in them.", ["tool", "SYX303"]], "one name's clusters");
     same(M.waterfallFacts(FALL_OK, { ticker: "SYX999" }).facts.map((f) => f.say), ["No cluster of prints has scored strong on SYX999 in the session of " + DAY + " so far."], "none on a name is a fact");
+    const fda = M.waterfallFacts(FALL_FDA, { ticker: "" });
+    const said = (doc, id) => (M.waterfallFacts(doc, { ticker: "" }).facts.find((f) => f.id === "tool:waterfall/" + id) || {}).say || "";
+    check(said(FALL_FDA, "SYX202|p|2026-12-11").endsWith("scored 91 of 100 by the Waterfall's rule, the FDA calendar dates a drug catalyst for SYX202 within its expiry's life, dated 2026-12-09."), "a cluster whose catalyst the FDA calendar dates inside the option's life says so with its day: " + said(FALL_FDA, "SYX202|p|2026-12-11").slice(-120));
+    check(said(FALL_FDA, "SYX303|c|2027-01-15").includes(", the FDA calendar's window for a drug catalyst for SYX303, 2026-10-01 to 2026-12-31, overlaps its expiry's life, and the calendar does not say whether it falls before the expiry or after, after it turned strong"), "a window that only overlaps is said as the calendar's window, before the record");
+    check(!/FDA/.test(said(FALL_FDA, "SYX101|c|2026-12-18")) && !fda.facts.some((f) => /FDA/.test(f.say) && /SYX101/.test(f.say)), "a cluster the calendar clears says nothing of the FDA");
+    check(said(FALL_FDA_MONTH, "SYX202|p|2026-12-11").endsWith("within its expiry's life, dated within 2026-12-01 to 2026-12-10.") && said(FALL_FDA_MONTH, "SYX101|c|2026-12-18").endsWith("within its expiry's life."), "a window inside the life is said as dated within it, and a reversed window gives no dates");
     same([M.waterfallFacts({ status: "closed" }).silence, M.waterfallFacts({ status: "unavailable" }).silence, M.waterfallFacts(null).silence], ["The Waterfall is open to the owner only.", "The Waterfall could not be read.", "The Waterfall could not be read."], "a closed or unread Waterfall is a silence");
   });
 
@@ -335,7 +343,7 @@ function leafBattery(M) {
 
   run("guard", () => {
     const facts = M.runTools([{ name: "flagged", ticker: "", right: "both" }, { name: "moves", k: 2, side: "both" }, { name: "reports", days: 5 }], { alerts: ALERTS, universe: UNIVERSE }).facts
-      .concat(M.relationsFacts(RELATIONS_OK).facts, M.neuronFacts(NEURON_OK).facts, M.screenFacts(UNIVERSE, { column: "dIv1d", order: "low" }).facts, M.waterfallFacts(FALL_OK, { ticker: "" }).facts,
+      .concat(M.relationsFacts(RELATIONS_OK).facts, M.neuronFacts(NEURON_OK).facts, M.screenFacts(UNIVERSE, { column: "dIv1d", order: "low" }).facts, M.waterfallFacts(FALL_OK, { ticker: "" }).facts, M.waterfallFacts(FALL_FDA, { ticker: "" }).facts, M.waterfallFacts(FALL_FDA_MONTH, { ticker: "" }).facts,
         M.eventsFacts(EVENTS, { ticker: "", days: 5 }, { today: "2026-12-08", now: NOW }).facts, M.eventsFacts(EVENTS, { ticker: "SYX101", days: 5 }, { today: "2026-12-08", now: NOW }).facts, M.ledgerFacts(LEDGER_OK).facts);
     for (const f of facts) {
       const g = guardAnswer(f.say, facts, { modals: true });
@@ -495,6 +503,10 @@ const LEAF_PLANTS = [
   ["the page line offers a lookup the asker cannot open", [["const tools = (PAGE_TOOLS[page.page] || []).filter((n) => allowed.includes(n));", "const tools = PAGE_TOOLS[page.page] || [];"]]],
   ["any page name accepted", [["  if (!Object.prototype.hasOwnProperty.call(ASK_PAGES, p)) return null;\n", ""]]],
   ["the ledger's period left unsaid", [["const head = \"In the Premium ledger\" + (label ? \" for \" + label : \"\") + (asOf ? \", as of \" + asOf : \"\") + \": \";", "const head = \"In the Premium ledger: \";"]]],
+  ["an FDA overlap said as a dated catalyst", [["  if (r.fd === 2) return \"the FDA calendar's window", "  if (r.fd === 2) return \"the FDA calendar dates a drug catalyst for \" + r.t + \" within its expiry's life\";\n  if (r.fd === 9) return \"the FDA calendar's window"]]],
+  ["the FDA said for a cluster the calendar clears", [["  if (r.fd === 1) return \"the FDA calendar dates", "  if (r.fd === 1 || r.fd === 0) return \"the FDA calendar dates"]]],
+  ["the FDA left out of the Waterfall's facts", [["    if (fda) parts.push(fda);\n", ""]]],
+  ["a reversed FDA window passed on", [["  const w = fdaWindowOk(r.fdw) ? r.fdw.split(\"/\") : null;", "  const w = typeof r.fdw === \"string\" ? r.fdw.split(\"/\") : null;"]]],
   ["an owner's lookup let through for a member", [["if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !allowedOf(names).includes(raw.name)) return null;", "if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name)) return null;"]]],
 ];
 for (const [title, transforms] of LEAF_PLANTS) {

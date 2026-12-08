@@ -174,11 +174,33 @@
     return c;
   }
 
+  function fdaSpan(x) {
+    const w = typeof x.fdw === "string" && /^\d{4}-\d{2}-\d{2}(\/\d{4}-\d{2}-\d{2})?$/.test(x.fdw) ? x.fdw.split("/") : null;
+    return w ? (w.length === 1 ? F.day(w[0]) : F.day(w[0]) + " to " + F.day(w[1])) : null;
+  }
+
+  function fdaText(x) {
+    const span = fdaSpan(x);
+    if (x.fd === 1) return "The FDA calendar dates a drug catalyst for " + x.t + " within this expiry's life" + (span ? " (" + (span.indexOf(" to ") === -1 ? "dated " : "dated within ") + span + ")" : "") + ".";
+    if (x.fd === 2) return "The FDA calendar's window for a drug catalyst for " + x.t + (span ? ", " + span + "," : "") + " overlaps this expiry's life; the calendar does not say whether it falls before the expiry or after.";
+    return null;
+  }
+
+  function fdaChip(x) {
+    const text = fdaText(x);
+    if (!text) return null;
+    const c = el("span", "wf-sw is-fda", "FDA");
+    c.title = text;
+    return c;
+  }
+
   function labelOf(row) {
     const bits = [clock(row.ts) + " TRT", row.t, rightWord(row.r).toLowerCase() + " " + F.strike(row.k), F.day(row.e), daysText(row.d) + " to expiry",
       moneyOf(row.pc) + " premium", F.int(row.sz) + " contracts", "score " + (finite(row.s) ? row.s : DASH)];
     if (levelOf(row.s) === "strong") bits.push("strong");
     if (row.sw) bits.push("a sweep");
+    if (row.fd === 1) bits.push("an FDA catalyst dated within its life");
+    if (row.fd === 2) bits.push("an FDA window overlapping its life");
     return bits.join(", ");
   }
 
@@ -198,9 +220,11 @@
     side.title = row.r === "c" ? "A bought call: bullish by convention" : "A bought put: bearish by convention";
     ct.append(side, el("span", "wf-strike", F.strike(row.k)), el("span", "wf-e", F.day(row.e)), el("span", "wf-d", "· " + (Number.isSafeInteger(row.d) ? row.d + "d" : DASH)));
     if (row.sw) { const sw = el("span", "wf-sw", "Sweep"); sw.title = "Filled across exchanges in one order"; ct.append(sw); }
+    const fd = fdaChip(row);
+    if (fd) ct.append(fd);
     const sc = el("span", "wf-sc");
     sc.append(bar(row), el("b", "wf-sv", finite(row.s) ? String(row.s) : DASH), chip(row));
-    const sub = el("span", "wf-sub2", clock(row.ts) + " · " + (Number.isSafeInteger(row.d) ? row.d + "d · " : "") + F.int(row.sz) + " × $" + F.px(row.px) + (row.sw ? " · Sweep" : ""));
+    const sub = el("span", "wf-sub2", clock(row.ts) + " · " + (Number.isSafeInteger(row.d) ? row.d + "d · " : "") + F.int(row.sz) + " × $" + F.px(row.px) + (row.sw ? " · Sweep" : "") + (row.fd === 1 || row.fd === 2 ? " · FDA" : ""));
     sub.setAttribute("aria-hidden", "true");
     b.append(el("span", "wf-tm", clock(row.ts)), ct, el("span", "wf-pm n", moneyOf(row.pc)),
       el("span", "wf-sz n", F.int(row.sz) + " × $" + F.px(row.px)), el("span", "wf-vo n", ratioText(row.vol, row.oi)), sc, sub);
@@ -394,6 +418,8 @@
       notes.append(note(headlineText(c)));
     }
     notes.append(note(row.rk ? "No earnings report dated before this expiry in the nightly universe." : "No report date for this name in the nightly universe, so one before expiry is not ruled out."));
+    const fda = fdaText(row);
+    if (fda) notes.append(note(fda));
     detail.append(notes);
     fitDetail();
     const go = el("a", "wf-go", "Open " + row.t);
@@ -436,6 +462,8 @@
       b.type = "button";
       const nm = el("span", "wf-cn");
       nm.append(el("b", "", c.t), el("span", "wf-side " + (c.r === "c" ? "is-up" : "is-down"), (c.r === "c" ? "▲ Call " : "▼ Put ") + F.day(c.e)));
+      const fd = fdaChip(c);
+      if (fd) nm.append(fd);
       const sc = el("span", "wf-sc");
       const nn = noteOf(c.ck);
       if (nn) nm.prepend(nmark());
@@ -443,7 +471,7 @@
       const reach = reachOf(c.z);
       const line = el("span", "wf-cl", F.int(c.n) + (c.n === 1 ? " print" : " prints") + " · " + moneyOf(c.pc) + (reach ? " · " + reach : "") + " · " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + " · " + clock(c.first).slice(0, 5) + (c.n > 1 ? "–" + clock(c.last).slice(0, 5) : "") + " TRT" + (c.na ? " · headline " + c.na.min + " min after" : ""));
       b.append(nm, sc, line);
-      b.setAttribute("aria-label", c.t + " " + rightWord(c.r).toLowerCase() + " " + F.day(c.e) + ", " + c.n + " prints, " + moneyOf(c.pc) + ", cluster score " + c.s + (reach ? ", best strike " + reach : "") + ". " + headlineText(c) + (nn ? " Neuron note: " + nn.text : ""));
+      b.setAttribute("aria-label", c.t + " " + rightWord(c.r).toLowerCase() + " " + F.day(c.e) + ", " + c.n + " prints, " + moneyOf(c.pc) + ", cluster score " + c.s + (reach ? ", best strike " + reach : "") + ". " + headlineText(c) + (fdaText(c) ? " " + fdaText(c) : "") + (nn ? " Neuron note: " + nn.text : ""));
       b.title = headlineText(c);
       b.addEventListener("click", () => openCluster(c.ck, c.t, c.r));
       clu.append(b);
