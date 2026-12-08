@@ -3815,6 +3815,7 @@ try {
     const np = await nost.newPage();
     np.on("pageerror", (e) => errors.push("no-storage: " + e.message));
     await signIn(np);
+    await np.goto("about:blank");
     const nNavs = [], nApi = [];
     np.on("framenavigated", (f) => { if (f === np.mainFrame()) nNavs.push(strip(f.url())); });
     np.on("request", (r) => { if (/\/api\/flows\//.test(r.url())) nApi.push(strip(r.url())); });
