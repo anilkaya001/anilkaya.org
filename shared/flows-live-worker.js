@@ -12,6 +12,7 @@ import { LIVE_OIDC, looksLikeJwt, rsaKeys, verifyLiveOidc, claimsBrief } from ".
 import { focusStripNames } from "./flows-focus.js";
 import { pathFor } from "./flows-vendor-ops.js";
 import { readLabActiveAt } from "./lab-sign-in.js";
+import { precloseDispatchDue, precloseDispatchMode } from "./flows-preclose.js";
 import { emitFailure } from "./flows-log.js";
 import { shapeNews } from "./flows-news.js";
 import { FIXTURE_REFUSALS, fixtureHost, fixtureRefusal } from "./flows-fixture-names.js";
@@ -37,7 +38,7 @@ export const LIVE_SCHEMA_SQL = Object.freeze([
     "early_close INTEGER, tape_at INTEGER, tape_moved_at INTEGER, live_dispatched_at INTEGER, live_done_at INTEGER, " +
     "live_redispatched_at INTEGER, nightly_day TEXT, nightly_dispatched_at INTEGER, nightly_redispatched_at INTEGER, " +
     "summary_stamp TEXT, updated_at INTEGER, tier1_at INTEGER, tier1_ok_at INTEGER, tier1_why TEXT, " +
-    "closed_probe_at INTEGER, closed_days TEXT, dispatch_why TEXT, summary_at INTEGER, uw_daily INTEGER, uw_daily_at INTEGER)",
+    "closed_probe_at INTEGER, closed_days TEXT, dispatch_why TEXT, summary_at INTEGER, uw_daily INTEGER, uw_daily_at INTEGER, preclose_day TEXT, preclose_dispatched_at INTEGER)",
   LEDGER_SCHEMA_SQL,
   "CREATE TRIGGER IF NOT EXISTS flows_archive_immutable BEFORE UPDATE ON flows_payload " +
     "WHEN OLD.id GLOB 'board:*:[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' " +
@@ -57,6 +58,7 @@ export const CLOCK_ADDED_COLUMNS = Object.freeze([
   Object.freeze(["tier1_at", "INTEGER"]), Object.freeze(["tier1_ok_at", "INTEGER"]), Object.freeze(["tier1_why", "TEXT"]),
   Object.freeze(["closed_probe_at", "INTEGER"]), Object.freeze(["closed_days", "TEXT"]), Object.freeze(["dispatch_why", "TEXT"]),
   Object.freeze(["summary_at", "INTEGER"]), Object.freeze(["uw_daily", "INTEGER"]), Object.freeze(["uw_daily_at", "INTEGER"]),
+  Object.freeze(["preclose_day", "TEXT"]), Object.freeze(["preclose_dispatched_at", "INTEGER"]),
 ]);
 
 export const RTH_CRON = "1-59/5 13-21 * * MON-FRI";
@@ -97,7 +99,7 @@ const CLOCK_COLUMNS = Object.freeze({
   nightlyRedispatchedAt: "nightly_redispatched_at", summaryStamp: "summary_stamp",
   tier1At: "tier1_at", tier1OkAt: "tier1_ok_at", tier1Why: "tier1_why",
   closedProbeAt: "closed_probe_at", closedDays: "closed_days", dispatchWhy: "dispatch_why", summaryAt: "summary_at",
-  uwDaily: "uw_daily", uwDailyAt: "uw_daily_at",
+  uwDaily: "uw_daily", uwDailyAt: "uw_daily_at", precloseDay: "preclose_day", precloseDispatchedAt: "preclose_dispatched_at",
 });
 
 export function tier1Why(value) {
@@ -758,6 +760,30 @@ export async function nightlyTick(env, at, { fetchImpl = fetch, log = console } 
     }
   }
   return { due: true, redispatch: !!due.redispatch, sent, metaSession };
+}
+
+export const PRECLOSE_WORKFLOW = "flows-preclose.yml";
+
+export function precloseDispatchOn(env) {
+  return precloseDispatchMode(env && env.FLOWS_PRECLOSE_DISPATCH) === "on";
+}
+
+export async function precloseTick(env, at, { fetchImpl = fetch, log = console } = {}) {
+  if (!env || !env.DB || !precloseDispatchOn(env)) return { skipped: "off" };
+  const gate = precloseDispatchDue(at, memoizedClock(at));
+  if (!gate.due) return { due: false, why: gate.why };
+  const clock = await readClock(env.DB);
+  const due = precloseDispatchDue(at, clock, clock ? clock.precloseDay : null);
+  if (!due.due) return { due: false, why: due.why };
+  const sent = await dispatchWorkflow(env, PRECLOSE_WORKFLOW, {}, fetchImpl);
+  let recorded = false;
+  if (sent.sent) {
+    recorded = await clockPatchStatement(env.DB, { precloseDay: due.day, precloseDispatchedAt: at }, at).run().then(() => true, () => false);
+    if (!recorded) emitFailure(log, "error", "preclose dispatch not recorded", { day: due.day });
+  } else if (sent.why !== "no-token") {
+    emitFailure(log, "error", "preclose dispatch failed", { status: Number.isInteger(sent.status) ? sent.status : null, why: sent.why });
+  }
+  return { due: true, day: due.day, sent, recorded };
 }
 
 export function pruneDue(at) {

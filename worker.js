@@ -4240,6 +4240,12 @@ export default {
       return fallOutTick(env, at, { clock });
     })());
 
+    guard("flows preclose dispatch failed", (async () => {
+      if (!FLOWS_LIVE.precloseDispatchOn(env)) return;
+      await ensureFlowsTables(env);
+      return FLOWS_LIVE.precloseTick(env, at);
+    })());
+
     guard("flows nightly dispatch failed", (async () => {
       await ensureFlowsTables(env);
       await FLOWS_LIVE.nightlyTick(env, at);

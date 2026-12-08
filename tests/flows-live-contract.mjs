@@ -927,6 +927,7 @@ const cronMinutes = (cron) => {
   const verdictMigration = read("migrations/0012_flows_clock_verdict.sql");
   const summaryMigration = read("migrations/0014_flows_clock_summary.sql");
   const meterMigration = read("migrations/0024_flows_vendor_meter.sql");
+  const precloseMigration = read("migrations/0030_flows_preclose_dispatch.sql");
   const schema = read("schema.sql");
   const clockBlock = /CREATE TABLE IF NOT EXISTS flows_clock \([\s\S]*?\n\);\n/;
   ok(schema.includes(migration.replace(clockBlock, "").trim().split("\n\n")[0].trim()) &&
@@ -938,10 +939,11 @@ const cronMinutes = (cron) => {
     "and a trigger makes the dated archive immutable at the storage layer");
   ok(!/ALTER TABLE/.test(migration), "every statement is IF NOT EXISTS, so applying it twice is safe");
   const alters = (sql) => [...sql.matchAll(/ALTER TABLE flows_clock ADD COLUMN (\w+) (\w+);/g)].map((m) => [m[1], m[2]]);
-  const added = [...alters(clockMigration), ...alters(verdictMigration), ...alters(summaryMigration), ...alters(meterMigration)];
+  const added = [...alters(clockMigration), ...alters(verdictMigration), ...alters(summaryMigration), ...alters(meterMigration), ...alters(precloseMigration)];
   deep(added, W.CLOCK_ADDED_COLUMNS.map((c) => [...c]),
     "TIER 1 TELEMETRY, THE VERDICT AND THE SUMMARY FIRING: 0011 adds tier1_at, tier1_ok_at and tier1_why, 0012 adds " +
-    "closed_probe_at, closed_days and dispatch_why, 0014 adds summary_at, 0022 adds uw_daily and uw_daily_at, and the Worker's first-use path adds exactly " +
+    "closed_probe_at, closed_days and dispatch_why, 0014 adds summary_at, 0024 adds uw_daily and uw_daily_at, 0030 adds preclose_day and preclose_dispatched_at, " +
+    "and the Worker's first-use path adds exactly " +
     "those columns to a production table that predates them");
   eq(clockMigration.trim().split("\n").length, alters(clockMigration).length, "and 0011 does nothing else");
   eq(verdictMigration.trim().split("\n").length, alters(verdictMigration).length, "nor does 0012");
@@ -2156,14 +2158,15 @@ const cronMinutes = (cron) => {
     },
   });
   const CLOCK = (db, known) => upgradeColumns(db, "flows_clock", W.CLOCK_ADDED_COLUMNS, known);
-  const later = ["closed_probe_at", "closed_days", "dispatch_why", "summary_at", "uw_daily", "uw_daily_at"];
+  const later = ["closed_probe_at", "closed_days", "dispatch_why", "summary_at", "uw_daily", "uw_daily_at", "preclose_day", "preclose_dispatched_at"];
   deep(await CLOCK(fakeDb(["id", "day", "tier1_at", "closed_days"])),
-    ["tier1_ok_at", "tier1_why", "closed_probe_at", "dispatch_why", "summary_at", "uw_daily", "uw_daily_at"],
+    ["tier1_ok_at", "tier1_why", "closed_probe_at", "dispatch_why", "summary_at", "uw_daily", "uw_daily_at", "preclose_day", "preclose_dispatched_at"],
     "THE PRODUCTION TABLE UPGRADES ITSELF: the first-use path adds only the columns flows_clock lacks");
   deep(upgrades, ["ALTER TABLE flows_clock ADD COLUMN tier1_ok_at INTEGER", "ALTER TABLE flows_clock ADD COLUMN tier1_why TEXT",
     "ALTER TABLE flows_clock ADD COLUMN closed_probe_at INTEGER", "ALTER TABLE flows_clock ADD COLUMN dispatch_why TEXT",
     "ALTER TABLE flows_clock ADD COLUMN summary_at INTEGER", "ALTER TABLE flows_clock ADD COLUMN uw_daily INTEGER",
-    "ALTER TABLE flows_clock ADD COLUMN uw_daily_at INTEGER"],
+    "ALTER TABLE flows_clock ADD COLUMN uw_daily_at INTEGER", "ALTER TABLE flows_clock ADD COLUMN preclose_day TEXT",
+    "ALTER TABLE flows_clock ADD COLUMN preclose_dispatched_at INTEGER"],
   "with one ALTER TABLE ADD COLUMN each");
   deep(await CLOCK(fakeDb(["id"], ["tier1_at", "duplicate column name: tier1_at"])),
     ["tier1_ok_at", "tier1_why", ...later], "a racing isolate that added a column first is tolerated (duplicate column)");

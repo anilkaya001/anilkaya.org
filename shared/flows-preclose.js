@@ -14,6 +14,9 @@ export const PRECLOSE = Object.freeze({
   MAX_CALLS: 4000,
   DONE_SHARE: 0.5,
   MODES: Object.freeze(["off", "shadow"]),
+  DISPATCH_FROM_MIN: 45,
+  DISPATCH_UNTIL_MIN: 5,
+  DISPATCH_MODES: Object.freeze(["off", "on"]),
   SPREAD_BINS: Object.freeze([0.05, 0.1, 0.15, 0.25, 0.5, 1]),
 });
 
@@ -45,6 +48,20 @@ export function precloseAction(nowMs, clock = null) {
   if (nowMs >= w.startMs) return { act: "read", ...w };
   if (w.startMs - nowMs > PRECLOSE.EARLY_MIN * 60000) return { act: "leave", why: "too early", ...w };
   return { act: "wait", waitMs: w.startMs - nowMs, ...w };
+}
+
+export function precloseDispatchMode(value) {
+  return String(value ?? "").trim().toLowerCase() === "on" ? "on" : "off";
+}
+
+export function precloseDispatchDue(nowMs, clock = null, dispatchedDay = null) {
+  const day = Number.isFinite(nowMs) ? easternDay(nowMs) : null;
+  const w = day ? precloseWindow(day, clock) : null;
+  if (!w) return { due: false, why: "no session today", day: day || null };
+  if (nowMs < w.startMs - PRECLOSE.DISPATCH_FROM_MIN * 60000) return { due: false, why: "before", ...w };
+  if (nowMs >= w.startMs - PRECLOSE.DISPATCH_UNTIL_MIN * 60000) return { due: false, why: "late", ...w };
+  if (dispatchedDay === day) return { due: false, why: "dispatched", ...w };
+  return { due: true, why: "due", ...w };
 }
 
 export function snapQuotes(rows) {
