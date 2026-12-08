@@ -8,6 +8,7 @@ import { audit } from "./lib/design2-audit.mjs";
 import { bootUI } from "./lib/ui-boot.mjs";
 import { FALL_RULE, FALL_FUNNEL, flagged } from "../shared/flows-fall.js";
 import { noteFacts, noteOf, notesSent, fillNote } from "../shared/flows-fall-note.js";
+import { fixedHalfUp } from "../shared/flows-display-round.js";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -194,6 +195,14 @@ async function battery(browser, served = {}) {
   const ws = Object.values(FALL_RULE.weights).map((x) => Math.round(x * 100));
   const present = ws.reduce((s, x, i) => s + (Number.isFinite(known.c[i]) ? x : 0), 0);
   want(comps.length === 5 && comps.every(([, wt, val], i) => (known.c[i] === null ? wt === "out" && val === "—" : wt === Math.round((100 * ws[i]) / present) + "%" && val === String(known.c[i]))), "detail");
+  const factsOf = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#wfDetail .wf-fact")].map((f) => { const k = f.querySelector("i").textContent; return [k, f.textContent.slice(k.length + 1)]; })));
+  const reachText = (z) => fixedHalfUp(z, 1) + " typical moves out";
+  const gapText = (g) => (g < 0 ? "\u2212" : "+") + fixedHalfUp(Math.abs(g), 1) + " pts";
+  const fk = await factsOf();
+  want(Number.isFinite(known.z) && known.z > 0 && fk["Distance"] === reachText(known.z) && Number.isFinite(known.ivg) && fk["IV vs 30-day"] === gapText(known.ivg), "norms");
+  const kc = w.meta.clusters.find((c) => c.ck === known.ck);
+  const normLine = await page.evaluate(() => [...document.querySelectorAll("#wfDetail .wf-notes p")].map((p) => p.textContent).find((t) => t.startsWith("Best print against")) || "");
+  want(kc && normLine === "Best print against the name's own past: " + reachText(kc.z) + ", " + gapText(kc.ivg) + " vs 30-day IV, IV percentile " + kc.ivp + ".", "norms");
   const notes = await page.evaluate(() => ({ html: document.getElementById("wfDetail").innerHTML, text: document.getElementById("wfDetail").textContent }));
   want(notes.text.includes("<b>Bold</b> claim & more") && !/<b>Bold<\/b>/.test(notes.html), "text");
 
@@ -213,6 +222,11 @@ async function battery(browser, served = {}) {
   want(said.status.startsWith("Neuron note on " + added.row.t), "announce");
   want(said.first === hostile.text && !/<b>Bold<\/b>/.test(said.html), "text");
   want(v.lag === "0.4 s", "lag");
+  if (await tap(`#wfList .wf-rb[data-id="late-1"]`)) {
+    await page.waitForTimeout(150);
+    const fb = await factsOf();
+    want(added.row.z === null && fb["Distance"] === "—" && fb["IV vs 30-day"] === "—", "norms");
+  } else want(false, "norms");
 
   want(await tap("#wfFreeze"), "freeze");
   await page.mouse.move(2, 2);
@@ -280,6 +294,9 @@ const PLANTS = [
   { id: "new-note-silent", why: "announce", t: [["      if (S.primed) fresh.push(n);", "      if (false) fresh.push(n);"]] },
   { id: "rule-wording-called-model", why: "notes", t: [["const byText = (n) => (n.by === \"model\" ? \"Model wording\"", "const byText = (n) => (n.by !== \"never\" ? \"Model wording\""]] },
   { id: "link-ignored", why: "link", t: [["  S.want = hashCluster();\n  window.addEventListener", "  window.addEventListener"]] },
+  { id: "distance-as-a-percent", why: "norms", t: [["  const reachOf = (z) => (finite(z) && z >= 0.05 ? F.px(z, 1) + \" typical moves out\" : null);", "  const reachOf = (z) => (finite(z) && z >= 0.05 ? F.px(z * 100, 1) + \" typical moves out\" : null);"]] },
+  { id: "volatility-gap-unsigned", why: "norms", t: [["      factLine(\"IV vs 30-day\", finite(row.ivg) ? F.signed(row.ivg, 1) + \" pts\" : DASH),", "      factLine(\"IV vs 30-day\", finite(row.ivg) ? F.px(Math.abs(row.ivg), 1) + \" pts\" : DASH),"]] },
+  { id: "norms-zero-for-a-name-without", why: "norms", t: [["      factLine(\"Distance\", reachOf(row.z) || DASH),", "      factLine(\"Distance\", reachOf(row.z) || \"0.0 typical moves out\"),"]] },
   { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
 ];
 

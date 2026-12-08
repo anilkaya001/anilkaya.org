@@ -88,6 +88,8 @@
       finite(c.ct) ? plural(c.ct, "contract", "contracts") : null,
       money(c.pc),
       finite(c.sw) && c.sw > 0 ? plural(c.sw, "sweep", "sweeps") : null,
+      finite(c.z) && c.z >= 0.05 ? F.px(c.z, 1) + " typical moves out" : null,
+      finite(c.ivg) && Math.abs(c.ivg) >= 0.05 ? F.signed(c.ivg, 1) + " pts vs 30-day IV" : null,
       "first " + clock(c.first) + ", strong " + clock(c.ss) + " TRT",
     ].filter(Boolean).join(" · ");
     const li = h("li", { class: "wf-pc" + (c.r === "c" ? " is-call" : " is-put") }, head, h("p", { class: "wf-pcf" }, figs));
@@ -178,6 +180,9 @@
         { label: "Contracts", get: (c) => (finite(c.ct) ? c.ct : null) },
         { label: "Premium", unit: "$", get: (c) => (finite(c.pc) ? c.pc / 100 : null) },
         { label: "Sweeps", get: (c) => (finite(c.sw) ? c.sw : null) },
+        { label: "Best strike's distance", unit: "typical moves", get: (c) => (finite(c.z) ? c.z : null) },
+        { label: "Best print's IV less 30-day IV", unit: "points", get: (c) => (finite(c.ivg) ? c.ivg : null) },
+        { label: "30-day IV percentile", unit: "of 100", get: (c) => (finite(c.ivp) ? c.ivp : null) },
         { label: "First print", unit: "TRT", get: (c) => (finite(c.first) ? clock(c.first, true) : null) },
         { label: "Strong from", unit: "TRT", get: (c) => (finite(c.ss) ? clock(c.ss, true) : null) },
         { label: "Last print", unit: "TRT", get: (c) => (finite(c.last) ? clock(c.last, true) : null) },

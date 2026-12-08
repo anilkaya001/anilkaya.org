@@ -13,11 +13,11 @@ export const FALL_NOTE = Object.freeze({
   timeoutMs: 25000,
   maxTokens: 260,
   temperature: 0.2,
-  rawMax: 480,
+  rawMax: 640,
   sentenceMax: 260,
   sentencesMax: 3,
   slotsMin: 2,
-  textMax: 720,
+  textMax: 900,
 });
 
 export const FALL_NOTE_SWITCH = "FLOWS_FALL_NOTE";
@@ -59,6 +59,9 @@ export const FALL_NOTE_SLOTS = Object.freeze({
   mcap: "the company's market value",
   newsBefore: "headlines in the two hours before the first print",
   newsAfter: "time from the first print to the first headline after it",
+  stretch: "how far the best print's strike sits from the stock price, in the name's typical move over the sessions left to expiry (its typical daily move of the past year times the root of those sessions)",
+  ivGap: "the volatility the best print was priced at against the name's own at the last close, with its words; write it as: priced at {{ivGap}}",
+  ivPct: "where the name's implied volatility at the last close stood within its past year, with its words",
 });
 
 export const FALL_NOTE_LEADS = Object.freeze({
@@ -81,6 +84,28 @@ const strikeOf = (v) => (finite(v) && v > 0 ? "$" + trim(fixedHalfUp(v, 2)) : nu
 const times = (v) => (finite(v) && v > 0 ? (v < 10 ? fixedHalfUp(v, 1) : grouped(fixedHalfUp(v, 0))) + "×" : null);
 const percent = (fraction, dp = 1) => (finite(fraction) && fraction >= 0 ? fixedHalfUp(fraction * 100, dp) + "%" : null);
 const clockOf = (ms) => (finite(ms) ? new Date(ms + TRT_MS).toISOString().slice(11, 16) + " TRT" : null);
+const ordinal = (n) => {
+  const t = n % 100;
+  return n + (t >= 11 && t <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th");
+};
+
+export function stretchText(z) {
+  if (!finite(z) || z < 0) return null;
+  const v = fixedHalfUp(z, 1);
+  return v === "0.0" ? null : v + " typical moves";
+}
+
+export function ivGapText(gap) {
+  if (!finite(gap)) return null;
+  const v = fixedHalfUp(Math.abs(gap), 1);
+  if (v === "0.0") return null;
+  return "a volatility " + v + (v === "1.0" ? " point " : " points ") + (gap > 0 ? "above" : "below") + " the name's 30-day implied volatility at the last close";
+}
+
+export function ivPctText(p) {
+  if (!finite(p) || p < 0 || p > 100) return null;
+  return "the " + ordinal(Math.round(p)) + " percentile of its past year";
+}
 
 export function expiryText(e, session) {
   if (!realDay(e)) return null;
@@ -161,6 +186,9 @@ export function noteFacts(cluster, rows, { ctx = null, session = null, again = f
     mcap: money(mc),
     newsBefore: countOf(cluster.nb),
     newsAfter: na ? spanText(Math.max(0, na.ts - cluster.first)) || "under a minute" : null,
+    stretch: top ? stretchText(top.z) : null,
+    ivGap: top ? ivGapText(top.ivg) : null,
+    ivPct: top && finite(top.ivg) ? ivPctText(cluster.ivp) : null,
   };
   for (const k of Object.keys(slots)) if (slots[k] === null || slots[k] === undefined) delete slots[k];
   return {
@@ -197,6 +225,7 @@ export const NOTE_SYSTEM = [
   "Write a slot such as {{premium}} wherever a figure goes, using only the slots listed. Never type a digit or a number word.",
   "First sentence: what was bought and how, using the right, the name, the expiry, the premium, the prints, the strikes and the time.",
   "Second sentence: what the rule weighed most, then what the prints alone cannot show, such as whether the buyer holds the stock or is closing other positions.",
+  "When the stretch, ivGap or ivPct slots are listed, a third sentence sets the best print against the name's own past with them, and says nothing more. The ivGap and ivPct slots carry their own words: write priced at {{ivGap}}, and stood at {{ivPct}}.",
   "Describe the shape of the prints only. Never say who traded, why they traded, or what the price will do.",
   "Never use the words insider, informed, smart money, whale, will, would, could, might, likely, expect, suggest, indicate, signal, imply, prove, confirm, buy, sell, you or we.",
   "No markup, no list, no quotation marks, no heading, and no other company or ticker. Answer with the note alone.",
@@ -214,6 +243,7 @@ export function notePrompt(facts) {
   if (!facts.news.after) lines.push("No headline on this name has come since the first print.");
   if (facts.again) lines.push("This is the second note on this cluster: its premium has at least doubled since the first note.");
   if (facts.shown < facts.n) lines.push("The page holds the details of some of the prints only; the counts and the premium cover all of them.");
+  if (facts.slots.stretch || facts.slots.ivGap) lines.push("The name's own past comes from the nightly universe: its typical daily move over the past year and its implied volatility at the last close.");
   return { system: NOTE_SYSTEM, user: lines.join("\n") };
 }
 
@@ -340,6 +370,14 @@ const LEAD_SAID = Object.freeze({
   crowd: (f) => (f.slots.volOi ? "The day's volume reached {{volOi}} the open interest" : "The day's volume ran above the open interest"),
 });
 
+export function normSentence(s) {
+  const iv = s.ivGap ? "the best print was priced at {{ivGap}}" + (s.ivPct ? ", which stood at {{ivPct}}" : "") : null;
+  if (s.stretch && iv) return "Its strike sits {{stretch}} from the price over the sessions left, and " + iv + ".";
+  if (s.stretch) return "Its strike sits {{stretch}} from the price over the sessions left.";
+  if (iv) return iv.charAt(0).toUpperCase() + iv.slice(1) + ".";
+  return null;
+}
+
 export function ruleNote(facts) {
   const s = facts.slots;
   const what = s.right ? "{{right}} " : "";
@@ -354,6 +392,8 @@ export function ruleNote(facts) {
   const lead = facts.leads[0];
   const said = lead ? LEAD_SAID[lead](facts) : "The rule scored it from the parts it could read";
   parts.push(said + "; the prints alone do not show whether the buyer holds the stock or closes other positions.");
+  const norm = normSentence(s);
+  if (norm) parts.push(norm);
   const raw = parts.join(" ");
   return { raw, text: fillNote(raw, facts) };
 }
@@ -411,6 +451,7 @@ export function alertOf(cluster, note = null, session = null) {
     t: c.t, r: c.r, e: c.e, s: c.s, top: finite(c.top) ? c.top : null, n: c.n, ct: finite(c.ct) ? c.ct : null, pc: c.pc,
     ks: Number.isSafeInteger(c.ks) ? c.ks : null, sw: Number.isSafeInteger(c.sw) ? c.sw : null,
     first: finite(c.first) ? c.first : null, last: finite(c.last) ? c.last : null, note: said,
+    z: finite(c.z) ? c.z : null, ivg: finite(c.ivg) ? c.ivg : null, ivp: finite(c.ivp) ? c.ivp : null,
   };
 }
 

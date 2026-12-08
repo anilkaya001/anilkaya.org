@@ -40,6 +40,7 @@ function clusterOf(c, notes) {
     first: finite(c.first) ? c.first : null, last: finite(c.last) ? c.last : null, ss: c.ss,
     nb: whole(c.nb) ? c.nb : null, na: c.na && finite(c.na.min) ? c.na.min : null,
     note: note ? { by: note.by, text: note.text, at: note.at } : null,
+    z: finite(c.z) ? c.z : null, ivg: finite(c.ivg) ? c.ivg : null, ivp: finite(c.ivp) ? c.ivp : null,
   };
 }
 
@@ -112,6 +113,7 @@ export function fallDayRows(doc) {
     out.push({
       v: FALL_ALERT.v, id: c.id, ts: c.ss, session: doc.session, t: c.t, r: c.r, e: c.e, s: c.s, top: c.top, n: c.n, ct: c.ct, pc: c.pc,
       ks: c.ks, sw: c.sw, first: c.first, last: c.last, note: c.note ? { by: c.note.by, text: c.note.text, at: c.note.at, k: null } : null,
+      z: finite(c.z) ? c.z : null, ivg: finite(c.ivg) ? c.ivg : null, ivp: finite(c.ivp) ? c.ivp : null,
     });
   }
   return out;

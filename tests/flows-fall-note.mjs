@@ -118,6 +118,36 @@ function leafBattery(M) {
   want(M.ruleNote(one).text.startsWith("A call print on " + NAME) && M.vetNote(M.ruleNote(one).raw, one).ok, `a single print reads as one print (${M.ruleNote(one).text})`);
   want(!/sweep/.test(M.ruleNote({ ...one, leads: ["urge"] }).text), "no sweep is claimed when none swept");
 
+  const normed = M.noteFacts(cluster({ ivp: 92 }), [row({ z: 2.36, ivg: 12.34 }), row({ id: "b", s: 70, pc: 50000000, k: 125, sz: 900, z: 1.1, ivg: -3 })], { ctx: ctx(), session: DAY });
+  const ns = normed.slots;
+  want(ns.stretch === "2.4 typical moves", `the best print's distance in the name's typical moves, from the best print (${ns.stretch})`);
+  want(ns.ivGap === "a volatility 12.3 points above the name's 30-day implied volatility at the last close", `the volatility gap carries its own words and sign (${ns.ivGap})`);
+  want(ns.ivPct === "the 92nd percentile of its past year", `the percentile is an ordinal of the past year (${ns.ivPct})`);
+  const below = M.noteFacts(cluster({ ivp: 11 }), [row({ z: 0.04, ivg: -1 })], { ctx: ctx(), session: DAY });
+  want(below.slots.ivGap === "a volatility 1.0 point below the name's 30-day implied volatility at the last close" && below.slots.ivPct === "the 11th percentile of its past year", `a gap below the 30-day level says below (${below.slots.ivGap})`);
+  want(!("stretch" in below.slots), "a distance that rounds to nothing has no slot");
+  const rankOnly = M.noteFacts(cluster({ ivp: 50 }), [row({ z: 1.5 })], { ctx: ctx(), session: DAY });
+  want(rankOnly.slots.stretch === "1.5 typical moves" && !("ivGap" in rankOnly.slots) && !("ivPct" in rankOnly.slots), "the percentile is said only beside the gap it qualifies");
+  const plain = M.noteFacts(cluster(), [row()], { ctx: ctx(), session: DAY });
+  want(!("stretch" in plain.slots) && !("ivGap" in plain.slots) && !("ivPct" in plain.slots), "a print with no norms has no norm slots, never a zero");
+  want([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 100].map((v) => M.ivPctText(v).split(" ")[1]).join(",") === "1st,2nd,3rd,4th,11th,12th,13th,21st,22nd,23rd,100th", "the ordinals are English ones");
+  want(M.ivPctText(101) === null && M.ivPctText(-1) === null && M.ivGapText(0.04) === null && M.stretchText(0.04) === null, "out-of-range and vanishing figures give no wording");
+  const np = M.notePrompt(normed);
+  for (const k of ["stretch", "ivGap", "ivPct"]) want(np.user.includes("{{" + k + "}}: " + ns[k] + ", " + M.FALL_NOTE_SLOTS[k]), "the norm slot " + k + " is offered with its value and meaning");
+  want(np.user.includes("The name's own past comes from the nightly universe") && /third sentence/.test(np.system), "the prompt says where the norms come from and where they go");
+  for (const lead of ["open", "lever", "urge", "reach", "crowd"]) {
+    const g = { ...normed, leads: [lead] };
+    const r = M.ruleNote(g);
+    const v = M.vetNote(r.raw, g);
+    want(v.ok && v.dropped.length === 0 && M.splitSentences(r.raw).length === 3, `the rule's note with the norms for a ${lead} lead passes every check in three sentences (${v.why} ${JSON.stringify(v.dropped)})`);
+    want(r.text.length <= M.FALL_NOTE.textMax, `and fits the note's length (${r.text.length})`);
+  }
+  const rn = M.ruleNote(normed).text;
+  want(rn.endsWith("Its strike sits 2.4 typical moves from the price over the sessions left, and the best print was priced at a volatility 12.3 points above the name's 30-day implied volatility at the last close, which stood at the 92nd percentile of its past year."), `the rule's third sentence sets the best print against the name's own past (${rn.slice(-140)})`);
+  want(M.splitSentences(M.ruleNote(plain).raw).length === 2 && !/typical moves|30-day/.test(M.ruleNote(plain).text), "and a print with no norms keeps the two sentences");
+  const modelNorm = M.vetNote("{{ticker}} {{right}} buyers took {{premium}} across {{prints}} prints for {{expiry}}. The rule weighed opening size most; the prints alone do not show whether the buyer holds the stock. The best print's strike sits {{stretch}} out and it was priced at {{ivGap}}, which stood at {{ivPct}}.", normed);
+  want(modelNorm.ok && modelNorm.dropped.length === 0 && modelNorm.text.includes("2.4 typical moves out") && modelNorm.text.includes("the 92nd percentile"), `a model's third sentence built from the norm slots is kept (${modelNorm.why} ${JSON.stringify(modelNorm.dropped)})`);
+
   const due = (c, prev, o) => M.noteDue(c, prev, o);
   want(!due({ ck: "x", s: FALL_RULE.strongAt - 1, pc: 1 }, null) && due({ ck: "x", s: FALL_RULE.strongAt, pc: 1 }, null), "a cluster earns a note from the strong line");
   want(!due({ ck: "x", s: 90, pc: 199 }, { k: 1, pc: 100 }) && due({ ck: "x", s: 90, pc: 200 }, { k: 1, pc: 100 }), "a second when its premium has doubled");
@@ -159,6 +189,12 @@ const PLANTS = [
   { name: "a reply without its slots kept", transforms: [[" && typeof said.raw === \"string\";", ";"]] },
   { name: "premium read as dollars", transforms: [["  const premium = finite(cluster.pc) && cluster.pc > 0 ? cluster.pc / 100 : null;", "  const premium = finite(cluster.pc) && cluster.pc > 0 ? cluster.pc : null;"]] },
   { name: "times in UTC", transforms: [["new Date(ms + TRT_MS).toISOString()", "new Date(ms).toISOString()"]] },
+  { name: "above and below swapped", transforms: [["(gap > 0 ? \"above\" : \"below\")", "(gap > 0 ? \"below\" : \"above\")"]] },
+  { name: "the gap read as a fraction", transforms: [["const v = fixedHalfUp(Math.abs(gap), 1);", "const v = fixedHalfUp(Math.abs(gap) * 100, 1);"]] },
+  { name: "every ordinal a th", transforms: [["  return n + (t >= 11 && t <= 13 ? \"th\" : n % 10 === 1 ? \"st\" : n % 10 === 2 ? \"nd\" : n % 10 === 3 ? \"rd\" : \"th\");", "  return n + \"th\";"]] },
+  { name: "the rule's note without the norms", transforms: [["  if (norm) parts.push(norm);\n", ""]] },
+  { name: "the percentile without its gap", transforms: [["    ivPct: top && finite(top.ivg) ? ivPctText(cluster.ivp) : null,", "    ivPct: ivPctText(cluster.ivp),"]] },
+  { name: "the norms from the cluster's last print", transforms: [["    stretch: top ? stretchText(top.z) : null,", "    stretch: mine.length ? stretchText(mine[mine.length - 1].z) : null,"]] },
 ];
 
 {

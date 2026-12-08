@@ -886,7 +886,8 @@ export async function loadRosterFromD1(env) {
 
 export const RT_FALL_SQL =
   "SELECT json_extract(payload, '$.sessionDate') AS session, json_extract(payload, '$.t') AS t, " +
-  "json_extract(payload, '$.cols.ed') AS ed, json_extract(payload, '$.cols.mcap') AS mcap, json_extract(payload, '$.units') AS units " +
+  "json_extract(payload, '$.cols.ed') AS ed, json_extract(payload, '$.cols.mcap') AS mcap, json_extract(payload, '$.units') AS units, " +
+  "json_extract(payload, '$.cols.sig') AS sig, json_extract(payload, '$.cols.iv30') AS iv30, json_extract(payload, '$.cols.ivp') AS ivp " +
   "FROM flows_payload WHERE id = 'universe' AND json_valid(payload)";
 
 export const FALL_CONTEXT_MS = 30 * 60 * 1000;
@@ -895,7 +896,7 @@ export async function loadFallContextFromD1(env) {
   if (!env || !env.DB) return null;
   const row = await env.DB.prepare(RT_FALL_SQL).first();
   if (!row) return null;
-  return fallContextOf({ session: row.session, t: parseJson(row.t, null), ed: parseJson(row.ed, null), mcap: parseJson(row.mcap, null), units: parseJson(row.units, null) });
+  return fallContextOf({ session: row.session, t: parseJson(row.t, null), ed: parseJson(row.ed, null), mcap: parseJson(row.mcap, null), units: parseJson(row.units, null), sig: parseJson(row.sig, null), iv30: parseJson(row.iv30, null), ivp: parseJson(row.ivp, null) });
 }
 
 const within = (promise, ms) => {

@@ -23,7 +23,7 @@ const DOC = {
   funnel: { pass: 410 }, levels: { watch: { n: 300, pc: 900000000 }, flag: { n: 40, pc: 400000000 }, strong: { n: 9, pc: 150000000 } },
   n: 3, cut: 2,
   clusters: [
-    C({ id: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, n: 5, ks: 3, ct: 900, pc: 410000000, sw: 2, note: { by: "rule", text: "=Five call prints, on three strikes, scored strong.", at: CLOSE - 100 * MIN } }),
+    C({ id: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, n: 5, ks: 3, ct: 900, pc: 410000000, sw: 2, z: 2.36, ivg: -3.21, ivp: 8, note: { by: "rule", text: "=Five call prints, on three strikes, scored strong.", at: CLOSE - 100 * MIN } }),
     C({ id: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91, n: 1, ks: 1, ct: 300, pc: 75000000, sw: 0, top: null }),
     C({ note: { by: "model", text: "Three call prints on two strikes, one of them a sweep.", at: CLOSE - 110 * MIN } }),
   ],
@@ -78,10 +78,10 @@ async function battery(browser, served = {}) {
     want(s.rows.length === 3 && s.rows.map((r) => r.t).join("|") === "SYX303 calls|SYX202 puts|SYX101 calls", "CLUSTERS: in the archive's order (" + s.rows.map((r) => r.t).join("|") + ")");
     const a = s.rows[0] || {};
     want(a.e === "Jan 15 · $91" && a.s === "91", "the expiry, top strike and score (" + a.e + ", " + a.s + ")");
-    want(a.f === "5 prints · 3 strikes · 900 contracts · " + money(410000000) + " · 2 sweeps · first " + hm(DOC.clusters[0].first) + ", strong " + hm(DOC.clusters[0].ss) + " TRT", "the figures, first print and strong time in TRT (" + a.f + ")");
+    want(a.f === "5 prints · 3 strikes · 900 contracts · " + money(410000000) + " · 2 sweeps · 2.4 typical moves out · −3.2 pts vs 30-day IV · first " + hm(DOC.clusters[0].first) + ", strong " + hm(DOC.clusters[0].ss) + " TRT", "the figures, the best print against the name's own past, first print and strong time in TRT (" + a.f + ")");
     want(a.by === "Rule" && a.n === "Rule=Five call prints, on three strikes, scored strong.", "the rule's note, as text (" + a.n + ")");
     const b = s.rows[1] || {};
-    want(b.put === true && b.e === "Dec 11" && b.by === null && b.f.startsWith("1 print · 1 strike · 300 contracts · " + money(75000000)) && !b.f.includes("sweep"), "a put with no top strike, no sweep and no note (" + b.e + "; " + b.f + ")");
+    want(b.put === true && b.e === "Dec 11" && b.by === null && b.f.startsWith("1 print · 1 strike · 300 contracts · " + money(75000000)) && !b.f.includes("sweep") && !/typical moves|30-day/.test(b.f), "a put with no top strike, no sweep, no norms and no note (" + b.e + "; " + b.f + ")");
     want((s.rows[2] || {}).by === "Neuron", "the Neuron's note is marked as the Neuron's");
     want(s.cut === "2 weaker clusters were not kept.", "the cut is said (" + s.cut + ")");
     want(s.csv === false && s.css === true, "the download is offered and the dialog's own sheet is loaded");
@@ -89,10 +89,10 @@ async function battery(browser, served = {}) {
     const file = fs.readFileSync(await dl.path(), "utf8");
     want(dl.suggestedFilename() === "waterfall-2026-12-04.csv", "CSV: named for the session (" + dl.suggestedFilename() + ")");
     const lines = file.split("\r\n");
-    want(file.startsWith("﻿") && lines[0] === "﻿Session,Ticker,Right,Expiry,Top strike ($),Score (of 100),Prints,Strikes,Contracts,Premium ($),Sweeps,First print (TRT),Strong from (TRT),Last print (TRT),Note,Note by", "with a byte order mark and a header that names each unit (" + JSON.stringify(lines[0]) + ")");
+    want(file.startsWith("﻿") && lines[0] === "﻿Session,Ticker,Right,Expiry,Top strike ($),Score (of 100),Prints,Strikes,Contracts,Premium ($),Sweeps,Best strike's distance (typical moves),Best print's IV less 30-day IV (points),30-day IV percentile (of 100),First print (TRT),Strong from (TRT),Last print (TRT),Note,Note by", "with a byte order mark and a header that names each unit (" + JSON.stringify(lines[0]) + ")");
     const c0 = DOC.clusters[0];
-    want(lines[1] === ["2026-12-04", "SYX303", "call", "2027-01-15", "91", "91", "5", "3", "900", "4100000", "2", hms(c0.first), hms(c0.ss), hms(c0.last), "\"'=Five call prints, on three strikes, scored strong.\"", "rule"].join(","), "a row of figures, the premium in dollars, times to the second in TRT, a note quoted and defanged (" + lines[1] + ")");
-    want(lines[2].startsWith("2026-12-04,SYX202,put,2026-12-11,,91,1,1,300,750000,0,") && lines[2].endsWith(",,"), "an absent top strike and an absent note are empty cells, never zero (" + lines[2] + ")");
+    want(lines[1] === ["2026-12-04", "SYX303", "call", "2027-01-15", "91", "91", "5", "3", "900", "4100000", "2", "2.36", "-3.21", "8", hms(c0.first), hms(c0.ss), hms(c0.last), "\"'=Five call prints, on three strikes, scored strong.\"", "rule"].join(","), "a row of figures, the premium in dollars, times to the second in TRT, a note quoted and defanged (" + lines[1] + ")");
+    want(lines[2].startsWith("2026-12-04,SYX202,put,2026-12-11,,91,1,1,300,750000,0,,,,") && lines[2].endsWith(",,"), "an absent top strike, absent norms and an absent note are empty cells, never zero (" + lines[2] + ")");
     want(lines[3].endsWith(",Three call prints on two strikes, one of them a sweep.,Neuron") === false && lines[3].endsWith(",\"Three call prints on two strikes, one of them a sweep.\",Neuron"), "the Neuron's note by name (" + lines[3] + ")");
     want(/^Source: the Waterfall's rule fall-v1 over the feed's option prints; times in TRT; as of 2026-12-04/.test(lines[4]) && /^Exported \d{4}-\d{2}-\d{2} \d{2}:\d{2} TRT \(/.test(lines[5]), "and the source and export time in TRT (" + lines[4] + " | " + lines[5] + ")");
     await page.click('.wf-pday[data-day="2026-12-03"]');

@@ -108,6 +108,9 @@
   };
   const NS = "http://www.w3.org/2000/svg";
   const moneyOf = (cents) => (finite(cents) ? F.money(cents / 100) : DASH);
+  const reachOf = (z) => (finite(z) && z >= 0.05 ? F.px(z, 1) + " typical moves out" : null);
+  const paidOf = (g) => (finite(g) && Math.abs(g) >= 0.05 ? F.signed(g, 1) + " pts vs 30-day IV" : null);
+  const rankOf = (p) => (finite(p) ? "IV percentile " + F.int(p) : null);
   const rightWord = (r) => (r === "c" ? "Call" : r === "p" ? "Put" : DASH);
 
   const HASH_CK = /^([A-Z][A-Z0-9.-]{0,9})\|([cp])\|(\d{4}-\d{2}-\d{2})$/;
@@ -362,6 +365,8 @@
       factLine("Premium", moneyOf(row.pc)),
       factLine("Spot", finite(row.sp) ? "$" + F.px(row.sp) : DASH),
       factLine("IV", finite(row.iv) ? F.pct(row.iv, 1) : DASH),
+      factLine("Distance", reachOf(row.z) || DASH),
+      factLine("IV vs 30-day", finite(row.ivg) ? F.signed(row.ivg, 1) + " pts" : DASH),
       factLine("Δ", finite(row.dl) ? F.px(row.dl, 2) : DASH),
       factLine("OI", finite(row.oi) ? F.int(row.oi) : DASH),
       factLine("Volume", finite(row.vol) ? F.int(row.vol) : DASH),
@@ -385,6 +390,8 @@
     const note = (t) => { const n = el("p", "", t); n.title = t; return n; };
     if (c) {
       notes.append(clusterLine("Cluster: " + F.int(c.n) + (c.n === 1 ? " print" : " prints") + ", " + moneyOf(c.pc) + ", " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + ", score " + c.s + ", " + (c.last > c.first ? clock(c.first) + " to " + clock(c.last) : "at " + clock(c.first)) + " TRT."));
+      const norms = [reachOf(c.z), paidOf(c.ivg), rankOf(c.ivp)].filter(Boolean);
+      if (norms.length) notes.append(note("Best print against the name's own past: " + norms.join(", ") + "."));
       notes.append(note(headlineText(c)));
     }
     notes.append(note(row.rk ? "No earnings report dated before this expiry in the nightly universe." : "No report date for this name in the nightly universe, so one before expiry is not ruled out."));
@@ -426,9 +433,10 @@
       const nn = noteOf(c.ck);
       if (nn) nm.prepend(nmark());
       sc.append(el("b", "wf-sv", String(c.s)), chip({ s: c.s }));
-      const line = el("span", "wf-cl", F.int(c.n) + (c.n === 1 ? " print" : " prints") + " · " + moneyOf(c.pc) + " · " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + " · " + clock(c.first).slice(0, 5) + (c.n > 1 ? "–" + clock(c.last).slice(0, 5) : "") + " TRT" + (c.na ? " · headline " + c.na.min + " min after" : ""));
+      const reach = reachOf(c.z);
+      const line = el("span", "wf-cl", F.int(c.n) + (c.n === 1 ? " print" : " prints") + " · " + moneyOf(c.pc) + (reach ? " · " + reach : "") + " · " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + " · " + clock(c.first).slice(0, 5) + (c.n > 1 ? "–" + clock(c.last).slice(0, 5) : "") + " TRT" + (c.na ? " · headline " + c.na.min + " min after" : ""));
       b.append(nm, sc, line);
-      b.setAttribute("aria-label", c.t + " " + rightWord(c.r).toLowerCase() + " " + F.day(c.e) + ", " + c.n + " prints, " + moneyOf(c.pc) + ", cluster score " + c.s + ". " + headlineText(c) + (nn ? " Neuron note: " + nn.text : ""));
+      b.setAttribute("aria-label", c.t + " " + rightWord(c.r).toLowerCase() + " " + F.day(c.e) + ", " + c.n + " prints, " + moneyOf(c.pc) + ", cluster score " + c.s + (reach ? ", best strike " + reach : "") + ". " + headlineText(c) + (nn ? " Neuron note: " + nn.text : ""));
       b.title = headlineText(c);
       b.addEventListener("click", () => openCluster(c.ck, c.t, c.r));
       clu.append(b);
@@ -691,6 +699,8 @@
         ]),
         p("The score is 100 times the weighted mean of the components the print can supply. A component it cannot supply, such as reach for a name with no market value, is left out and the other weights are scaled up. Flag from " + FLAG_AT + ", strong from " + STRONG_AT + "."),
         p("A cluster is the session's passing prints on one name, right and expiry. Its score is the best print's plus 4 for every doubling of the count, at most 100. Headlines are counted in the two hours before a cluster's first print, and the first one after it is named."),
+        el("h3", "", "Against the name's own past"),
+        p("Each print is also set against the name's nightly record, which the score does not use. Distance is how far the strike sits from the stock price in the name's typical move over the sessions left: |ln(strike ÷ spot)| ÷ (typical daily move × √sessions), the typical daily move being 1.4826 × the median absolute deviation of the past year's daily log returns. IV vs 30-day is the print's implied volatility less the name's 30-day implied volatility at the last close, in points; the IV percentile is where that 30-day level stood in the past year. A name the nightly universe does not carry shows a dash."),
         p("Calls bought are bullish and puts bought bearish by convention. Rule fall-v1."),
       );
     }
