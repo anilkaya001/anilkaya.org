@@ -355,6 +355,13 @@ CREATE TABLE IF NOT EXISTS flows_ai_hold (
   PRIMARY KEY (day, at, id)
 ) WITHOUT ROWID;
 
+CREATE TABLE IF NOT EXISTS flows_fall_day (
+  session TEXT PRIMARY KEY,
+  written_at INTEGER NOT NULL CHECK (written_at > 0),
+  n INTEGER NOT NULL DEFAULT 0 CHECK (n >= 0),
+  payload TEXT NOT NULL CHECK (length(payload) <= 65536)
+) WITHOUT ROWID;
+
 CREATE TRIGGER IF NOT EXISTS flows_payload_manifest_i
 AFTER INSERT ON flows_payload
 WHEN NEW.chash IS NOT NULL

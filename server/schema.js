@@ -32,6 +32,10 @@ const AI_HOLD_SQL =
   "CREATE TABLE IF NOT EXISTS flows_ai_hold (day TEXT NOT NULL, at INTEGER NOT NULL CHECK (at > 0), id TEXT NOT NULL, model TEXT NOT NULL, " +
   "milli INTEGER NOT NULL CHECK (milli >= 0), PRIMARY KEY (day, at, id)) WITHOUT ROWID";
 
+const FALL_DAY_SQL =
+  "CREATE TABLE IF NOT EXISTS flows_fall_day (session TEXT PRIMARY KEY, written_at INTEGER NOT NULL CHECK (written_at > 0), " +
+  "n INTEGER NOT NULL DEFAULT 0 CHECK (n >= 0), payload TEXT NOT NULL CHECK (length(payload) <= 65536)) WITHOUT ROWID";
+
 const QUARANTINE_SQL =
   "CREATE TABLE IF NOT EXISTS flows_quarantine (id INTEGER PRIMARY KEY, payload_key TEXT NOT NULL, chash TEXT, reason TEXT NOT NULL, " +
   "path TEXT NOT NULL DEFAULT '', bytes INTEGER NOT NULL DEFAULT 0 CHECK (bytes >= 0), producer TEXT NOT NULL DEFAULT '', " +
@@ -92,6 +96,7 @@ const META = Object.freeze({
   flows_payload_manifest_d: { table: "flows_payload", migration: "0022_flows_payload_door.sql", owner: "ingest" },
   flows_ai_meter: { table: "flows_ai_meter", migration: "0027_flows_ai_meter.sql", owner: "ai" },
   flows_ai_hold: { table: "flows_ai_hold", migration: "0027_flows_ai_meter.sql", owner: "ai" },
+  flows_fall_day: { table: "flows_fall_day", migration: "0028_flows_fall_day.sql", owner: "fall" },
 });
 
 export function checkAdded(table, added) {
@@ -136,6 +141,7 @@ export const FLOWS_REGISTRY = registryOf([
   AI_OUTCOME_SQL, AI_REJECT_SQL,
   QUARANTINE_SQL, MANIFEST_INSERT_SQL, MANIFEST_UPDATE_SQL, MANIFEST_DELETE_SQL,
   AI_METER_SQL, AI_HOLD_SQL,
+  FALL_DAY_SQL,
 ]);
 
 export function withAddedColumns(registry, name, added, ddl = null) {
