@@ -26,6 +26,7 @@ export const ASK_TOOL = Object.freeze({
   reports: 10,
   partners: 5,
   reads: 3,
+  nights: 10,
   clusters: 6,
   macro: 8,
   fda: 6,
@@ -372,12 +373,22 @@ export function relationsFacts(view) {
   return { facts, used: facts.length };
 }
 
+const NIGHT_BOARD = Object.freeze({ long: "Bullish", short: "Bearish" });
+
+function nightFacts(night) {
+  const picks = night && night.status === "ok" && Array.isArray(night.picks) ? night.picks : [];
+  const at = night && finite(night.at) ? new Date(night.at).toISOString() : null;
+  return picks.slice(0, ASK_TOOL.nights).filter((p) => p && typeof p.t === "string" && typeof p.text === "string" && NIGHT_BOARD[p.side] && Number.isSafeInteger(p.r))
+    .map((p) => fact("night/" + p.side + "/" + p.t, "The Neuron's overnight note on " + p.t + ", rank " + p.r + " on the " + NIGHT_BOARD[p.side] + " board built from the session of " + night.session + ": " + p.text, "board:" + p.side, at, [p.t]));
+}
+
 export function neuronFacts(body) {
   const notes = body && body.status === "ok" && Array.isArray(body.notes) ? body.notes : [];
-  if (!notes.length) return { facts: [], used: 0, silence: body && body.status === "off" ? "The Neuron's live read is switched off." : "The Neuron has written no live read this session yet." };
+  const night = nightFacts(body && body.night);
+  if (!notes.length && !night.length) return { facts: [], used: 0, silence: body && body.status === "off" ? "The Neuron's live read is switched off." : "The Neuron has written no live read this session yet." };
   const facts = notes.slice(0, ASK_TOOL.reads).filter((n) => n && typeof n.text === "string" && finite(n.from) && finite(n.to)).map((n) =>
     fact("neuron/" + n.to, "The Neuron's live read of the windows flagged from " + clock(n.from) + " to " + clock(n.to) + ": " + n.text, "flowalerts", finite(n.at) ? new Date(n.at).toISOString() : null, Array.isArray(n.tickers) ? n.tickers : []));
-  return { facts, used: facts.length };
+  return { facts: facts.concat(night), used: facts.length + night.length };
 }
 
 const CENTS = 100;

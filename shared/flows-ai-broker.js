@@ -1,6 +1,6 @@
 import { aiChain } from "./flows-ai.js";
 
-export const AI_SURFACES = Object.freeze(["board", "neuron", "ask", "read", "fall", "now", "plan"]);
+export const AI_SURFACES = Object.freeze(["board", "neuron", "ask", "read", "fall", "now", "plan", "night"]);
 
 export const AI_OUTCOMES = Object.freeze([
   "clean", "trimmed", "refused", "unparsable", "overlong", "empty", "length",

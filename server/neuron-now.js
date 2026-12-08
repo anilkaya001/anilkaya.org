@@ -2,6 +2,8 @@ import { NOW_READ, nowDue, nowFacts, nowMode, nowNote, ringOf, ruleNow, validNow
 import { sessionOpen } from "../shared/flows-freshness.js";
 import { validDebrief } from "../shared/flows-fall-debrief.js";
 import { fallOpen } from "../shared/flows-fall.js";
+import { nightMode } from "../shared/flows-neuron-night.js";
+import { NIGHT_ROW_SQL, nightBody } from "./neuron-night.js";
 
 export const NOW_SCOPE = "now";
 
@@ -135,18 +137,28 @@ export function nowBody(row, { mode, at, label = (m) => m, debrief = null }) {
   return { ...base, status: "ok", session: state.session, notes, sent: state.sent, asOf: at };
 }
 
+const nightUnread = (mode) => ({ v: 1, mode, status: "unavailable", why: "store", session: null, picks: [], show: false });
+
 export async function readNowBody(env, { at = Date.now(), label, owner = false } = {}) {
   const mode = nowMode(env);
-  if (mode === "off") return nowBody(null, { mode, at, label });
-  if (!env || !env.DB) return { v: NOW_READ.v, mode, status: "unavailable", why: "store", session: null, notes: [], sent: 0 };
-  let row = null;
-  let debrief = null;
+  const nm = nightMode(env);
+  const night = nm !== "off";
+  if (mode === "off" && !night) return { ...nowBody(null, { mode, at, label }), night: nightBody(null, { mode: nm, at, label }) };
+  if (!env || !env.DB) {
+    return { ...(mode === "off" ? nowBody(null, { mode, at, label }) : { v: NOW_READ.v, mode, status: "unavailable", why: "store", session: null, notes: [], sent: 0 }),
+      night: night ? nightUnread(nm) : nightBody(null, { mode: nm, at, label }) };
+  }
+  const debriefOn = mode !== "off" && fallOpen(env, owner === true);
+  const asked = [mode !== "off" ? "now" : null, debriefOn ? "debrief" : null, night ? "night" : null].filter(Boolean);
+  const sql = { now: NOW_ROW_SQL, debrief: DEBRIEF_ROW_SQL, night: NIGHT_ROW_SQL };
+  let got = null;
   try {
-    if (fallOpen(env, owner === true)) {
-      const [a, b] = await env.DB.batch([env.DB.prepare(NOW_ROW_SQL), env.DB.prepare(DEBRIEF_ROW_SQL)]);
-      row = firstRow(a);
-      debrief = firstRow(b);
-    } else row = await env.DB.prepare(NOW_ROW_SQL).first();
-  } catch { return { v: NOW_READ.v, mode, status: "unavailable", why: "store", session: null, notes: [], sent: 0, debrief: null }; }
-  return nowBody(row, { mode, at, label, debrief });
+    const res = await env.DB.batch(asked.map((k) => env.DB.prepare(sql[k])));
+    got = Object.fromEntries(asked.map((k, i) => [k, firstRow(res[i])]));
+  } catch {
+    return { ...(mode === "off" ? nowBody(null, { mode, at, label }) : { v: NOW_READ.v, mode, status: "unavailable", why: "store", session: null, notes: [], sent: 0, debrief: null }),
+      night: night ? nightUnread(nm) : nightBody(null, { mode: nm, at, label }) };
+  }
+  const body = mode === "off" ? nowBody(null, { mode, at, label }) : nowBody(got.now || null, { mode, at, label, debrief: got.debrief || null });
+  return { ...body, night: nightBody(night ? got.night || null : null, { mode: nm, at, label }) };
 }

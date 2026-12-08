@@ -74,6 +74,7 @@ import { flowsRtRows } from "./server/routes/flows-rt.js";
 import { aiCall, pruneAiOutcomes } from "./server/ai.js";
 import { createMeter, pruneAiHolds, spendFrom, spendStatements } from "./server/ai-meter.js";
 import { nowReadTick, readNowBody } from "./server/neuron-now.js";
+import { NIGHT_ROW_SQL, nightBody, nightReadTick } from "./server/neuron-night.js";
 import { askToolData } from "./server/ask-tools.js";
 import { applySchema } from "./server/schema.js";
 import { chainFor } from "./shared/flows-ai-broker.js";
@@ -98,6 +99,7 @@ import * as FLOWS_FALL_NOTE from "./shared/flows-fall-note.js";
 import * as FLOWS_FALL_DEBRIEF from "./shared/flows-fall-debrief.js";
 import * as FLOWS_FALL from "./shared/flows-fall.js";
 import * as FLOWS_NOW from "./shared/flows-neuron-now.js";
+import * as FLOWS_NIGHT from "./shared/flows-neuron-night.js";
 import * as FLOWS_TOOLS from "./shared/flows-ask-tools.js";
 
 export class Pulse extends RtPulse {
@@ -1539,6 +1541,15 @@ async function readFlowsSummary(env, scope) {
 
 const HOME_SUMMARY_TTL_S = 60;
 
+async function readHomeNight(env) {
+  const mode = FLOWS_NIGHT.nightMode(env);
+  if (mode === "off" || !env.DB) return null;
+  try {
+    const body = nightBody(await env.DB.prepare(NIGHT_ROW_SQL).first(), { mode, at: Date.now(), label: modelName });
+    return body.status === "ok" ? body : null;
+  } catch { return null; }
+}
+
 async function readHomeSummary(env, scope) {
   const key = internalKey("home-summary", scope || "board");
   const hit = await edgeCache.get(key);
@@ -1546,7 +1557,8 @@ async function readHomeSummary(env, scope) {
     const cached = await hit.json().catch(() => null);
     if (cached && typeof cached === "object" && typeof cached.text === "string") return cached;
   }
-  const row = await readFlowsSummary(env, scope);
+  const [read, night] = await Promise.all([readFlowsSummary(env, scope), (scope || "board") === "board" ? readHomeNight(env) : null]);
+  const row = read && night ? { ...read, night } : read;
   if (row && edgeCache.handle()) {
     await edgeCache.put(key, new Response(JSON.stringify(row), { headers: {
       "Content-Type": "application/json; charset=utf-8", "Cache-Control": `max-age=${HOME_SUMMARY_TTL_S}` } }));
@@ -1948,6 +1960,32 @@ async function nowSayFor(env, facts) {
     return { by: "rule", guard, model: said.model || null };
   }
   const trimmed = vet.dropped.length ? "now:trimmed:" + vet.dropped.length : null;
+  await said.call.settle({ llm: true, guard: trimmed });
+  return { by: "model", raw: vet.raw, text: vet.text, model: said.model || null, guard: trimmed };
+}
+
+function nightSayDeps(env) {
+  return {
+    ai: () => cappedAi({ ...env, FLOWS_AI_DAILY_CAP_NEURONS: String(Math.floor(aiCapNeurons(env) * FLOWS_NIGHT.NIGHT_READ.share)) }, aiMeter(env)),
+  };
+}
+
+async function nightSayFor(env, facts) {
+  const chain = readChain(env);
+  if (!env.AI || !chain.length) return { by: "rule", guard: "no-model" };
+  const { system, user } = FLOWS_NIGHT.nightPrompt(facts);
+  const deps = nightSayDeps(env);
+  const said = await aiCall(env, aiDeps(env, deps.ai), { surface: "night", chain,
+    messages: [{ role: "system", content: system }, { role: "user", content: user }],
+    opts: { maxTokens: FLOWS_NIGHT.NIGHT_READ.maxTokens, temperature: FLOWS_NIGHT.NIGHT_READ.temperature } });
+  if (!said.text) return { by: "rule", guard: typeof said.guard === "string" ? said.guard : "unreachable", model: said.model || null };
+  const vet = FLOWS_NIGHT.vetNight(said.text, facts);
+  if (!vet.ok) {
+    const guard = vet.why === "unparsable" ? "night:unparsable" : "night:refused";
+    await said.call.settle({ llm: false, guard }, vet.culprit);
+    return { by: "rule", guard, model: said.model || null };
+  }
+  const trimmed = vet.dropped.length ? "night:trimmed:" + vet.dropped.length : null;
   await said.call.settle({ llm: true, guard: trimmed });
   return { by: "model", raw: vet.raw, text: vet.text, model: said.model || null, guard: trimmed };
 }
@@ -4235,6 +4273,12 @@ export default {
       if (!FLOWS_LIVE.premarketNewsOn(env) || !FLOWS_LIVE.premarketNewsDue(at, FLOWS_LIVE.memoizedClock(at))) return;
       await ensureFlowsTables(env);
       return FLOWS_LIVE.premarketNewsTick(env, at, { fetchVendor: (p, params) => uwFetch(env, p, params, { deadlineMs: LIVE_BUDGET.tier1TimeoutMs }) });
+    })());
+
+    guard("flows neuron overnight read failed", (async () => {
+      if (FLOWS_NIGHT.nightMode(env) === "off") return;
+      await ensureFlowsTables(env);
+      return nightReadTick(env, at, { say: (facts) => nightSayFor(env, facts) });
     })());
 
     guard("flows waterfall archive failed", (async () => {

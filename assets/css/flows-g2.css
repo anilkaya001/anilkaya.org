@@ -1838,6 +1838,7 @@
     .fd-stage > .fd-mod[data-free] > .fn-host > .fn-lede, .fd-stage > .fd-mod[data-free] > .fn-host > .fn-legend, .fd-stage > .fd-mod[data-free] > .fn-host > .fn-paths { clip-path: inset(50%) !important; }
     .hm-pill { --g2-k: initial !important; --g2-f: initial !important; }
     .hm-live > i { --g2-k: initial !important; --g2-f: initial !important; }
+    .hm-live.is-night > i { --g2-k: initial !important; --g2-f: initial !important; }
     .hm-pager button[aria-current="true"] { --g2-k: initial !important; --g2-f: initial !important; }
     :is(.hm-stage, .hm-sheet) .fn-host > .fn-lede, :is(.hm-stage, .hm-sheet) .fn-host > .fn-legend, :is(.hm-stage, .hm-sheet) .fn-host > .fn-paths { clip-path: inset(50%) !important; }
     @container mod (max-height: 79.98px) {
