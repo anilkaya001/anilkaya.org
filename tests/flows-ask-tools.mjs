@@ -61,7 +61,7 @@ const CL = (o) => ({ v: 1, session: DAY, r: "c", e: "2026-12-18", top: 91, ct: 1
 const FALL_OK = Object.freeze({ status: "ok", session: DAY, rows: [
   CL({ id: "SYX101|c|2026-12-18", t: "SYX101", s: 86.4, n: 4, pc: 320000000, ts: Date.parse(iso("15:31:00")), note: { by: "model", text: "Four call prints on two strikes, two of them sweeps.", at: Date.parse(iso("15:32:00")), k: 4 } }),
   CL({ id: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91.2, n: 1, ks: 1, sw: 0, ct: 300, pc: 75000000, ts: Date.parse(iso("16:02:00")), note: { by: "rule", text: "One put print scored strong.", at: Date.parse(iso("16:03:00")), k: 1 } }),
-  CL({ id: "SYX303|c|2027-01-15", t: "SYX303", s: 86.4, n: 3, ks: 3, sw: 1, ct: 900, pc: 410000000, ts: Date.parse(iso("15:50:00")), z: 2.36, ivg: -3.21, ivp: 8 }),
+  CL({ id: "SYX303|c|2027-01-15", t: "SYX303", s: 86.4, n: 3, ks: 3, sw: 1, ct: 900, pc: 410000000, ts: Date.parse(iso("15:50:00")), z: 2.36, ivg: -3.21, ivp: 8, out: { 0: 1.42, 1: -0.37 } }),
   CL({ id: "bad", t: "SYX404", s: 99, n: 0, pc: 100, ts: 1 }),
   CL({ id: "bad2", t: "SYX505", r: "x", s: 99, n: 2, pc: 100, ts: 1 }),
 ] });
@@ -227,8 +227,8 @@ function leafBattery(M) {
     same(all.facts.find((f) => f.id === "tool:waterfall/note/SYX101|c|2026-12-18").say, "The Neuron's note on SYX101 calls expiring 2026-12-18: Four call prints on two strikes, two of them sweeps.", "the Neuron's note follows its cluster");
     same(all.facts.find((f) => f.id === "tool:waterfall/note/SYX202|p|2026-12-11").say, "The Neuron's note on SYX202 puts expiring 2026-12-11, written by the site's rule: One put print scored strong.", "a note the rule wrote says so");
     check(!all.facts.some((f) => /SYX404|SYX505/.test(f.say)), "a cluster with no print or no right is not read");
-    check(all.facts.find((f) => f.id === "tool:waterfall/SYX303|c|2027-01-15").say.endsWith("scored 86 of 100 by the Waterfall's rule, the best print's strike 2.4 typical moves from the price over the sessions left, the best print priced at a volatility 3.2 points below the name's 30-day implied volatility at the last close, which stood at the 8th percentile of its past year."), "a cluster with norms says its best print's distance and volatility against the name's own past, in the note's own words");
-    check(!/typical moves|30-day/.test(all.facts.find((f) => f.id === "tool:waterfall/SYX101|c|2026-12-18").say), "and one without says nothing of them");
+    check(all.facts.find((f) => f.id === "tool:waterfall/SYX303|c|2027-01-15").say.endsWith("scored 86 of 100 by the Waterfall's rule, the best print's strike 2.4 typical moves from the price over the sessions left, the best print priced at a volatility 3.2 points below the name's 30-day implied volatility at the last close, which stood at the 8th percentile of its past year, after it turned strong its stock moved +1.42 typical moves the flagged way by that session's close, then \u22120.37 by the next close."), "a cluster with norms says its best print's distance and volatility against the name's own past, in the note's own words, and a kept one what its stock did after it turned strong");
+    check(!/typical moves|30-day|turned strong its stock/.test(all.facts.find((f) => f.id === "tool:waterfall/SYX101|c|2026-12-18").say), "and one without says nothing of them");
     const one = M.waterfallFacts(FALL_OK, { ticker: "SYX303" });
     same([one.facts[0].say, one.facts[0].topic], ["1 cluster of prints has scored strong on SYX303 in the session of " + DAY + " so far, " + money(4100000) + " of premium in them.", ["tool", "SYX303"]], "one name's clusters");
     same(M.waterfallFacts(FALL_OK, { ticker: "SYX999" }).facts.map((f) => f.say), ["No cluster of prints has scored strong on SYX999 in the session of " + DAY + " so far."], "none on a name is a fact");
@@ -356,6 +356,7 @@ deep(await serverBattery(SERVER), [], "THE READER: the session's live windows be
 checks += 23;
 
 const LEAF_PLANTS = [
+  ["an outcome said unsigned", [["const signedMoves = (v) => (v > 0 ? \"+\" : v < 0 ? \"\\u2212\" : \"\") + formatFixed(Math.abs(v), { dp: 2 });", "const signedMoves = (v) => formatFixed(Math.abs(v), { dp: 2 });"]]],
   ["a move as a simple return", [["const z = Math.log(1 + c) / s;", "const z = c / s;"]]],
   ["the up and down filters swapped", [["(side === \"up\" && z <= 0) || (side === \"down\" && z >= 0)", "(side === \"up\" && z >= 0) || (side === \"down\" && z <= 0)"]]],
   ["the screen's order reversed", [["rows.sort((a, b) => (order === \"low\" ? a.v - b.v : b.v - a.v)", "rows.sort((a, b) => (order === \"low\" ? b.v - a.v : a.v - b.v)"]]],

@@ -161,6 +161,20 @@ async function battery(browser, served = {}) {
       ["Fifth close", "—", "—", "—"],
     ]), "BANDS: the 90+ band, with no range under two sessions (" + JSON.stringify(r90.rows) + ")");
     want(w.recAsked.length === 1, "and the record is read once (" + w.recAsked.length + ")");
+    const w2 = await world(browser, { viewport: { width: 1440, height: 820 }, served, rec: null });
+    try {
+      await w2.page.waitForSelector("#wfTabs .ui-seg-i");
+      await w2.page.click("#wfTabs .ui-seg-i:nth-of-type(4)");
+      await w2.page.waitForFunction(() => /The record could not be read\./.test(document.querySelector("#wfRecord").textContent), null, { timeout: 8000 });
+      want((await recordOf(w2.page)).rows.length === 0, "FAILED: a record that cannot be read says so and draws no table");
+      w2.state.rec = { ...REC, sessions: 4 };
+      await w2.page.click("#wfRecord .wf-pmsg .link");
+      await w2.page.waitForSelector("#wfRecord .wf-rs", { timeout: 8000 });
+      const thin = await recordOf(w2.page);
+      want(thin.said === "From 4 sessions to Fri 4 Dec. Fewer than 10 sessions: a sketch, not a rate.", "THIN: Retry reads it, and under ten sessions it is a sketch (" + thin.said + ")");
+    } finally {
+      await w2.ctx.close();
+    }
   } catch (e) {
     bad.push("threw " + e.message.split("\n")[0]);
   } finally {
@@ -219,6 +233,11 @@ try {
     ["times in UTC", ["const d = new Date(ms + TRT_MS);", "const d = new Date(ms);"]],
     ["the cut not said", ["if (finite(doc.cut) && doc.cut > 0)", "if (false)"]],
     ["calls and puts swapped", ['const name = c.t + " " + (c.r === "c" ? "calls" : "puts");', 'const name = c.t + " " + (c.r === "c" ? "puts" : "calls");']],
+    ["the band switch ignored", ["const band = BANDS[S.band][0];", 'const band = "all";']],
+    ["a sketch read as a rate", ["return body.sessions < body.minSessions", "return false"]],
+    ["a failed record read as empty", ["}, () => { S.rec = null; })", "}, () => { S.rec = { v: 1, sessions: 0, through: null, minSessions: 10, cells: [] }; S.recAt = Date.now(); })"]],
+    ["an outcome line unsigned", ['label.toLowerCase() + " " + moves(c.out[k])', 'label.toLowerCase() + " " + moves(Math.abs(c.out[k]))']],
+    ["any range marked clear", ["const clear = (ci, at) => Array.isArray(ci) && (ci[0] > at || ci[1] < at);", "const clear = (ci, at) => Array.isArray(ci);"]],
     ["the price when strong from the top strike", ["get: (c) => (finite(c.ssp) ? c.ssp : null)", "get: (c) => (finite(c.top) ? c.top : null)"]],
   ];
   planted = PLANTS.length;
