@@ -2,6 +2,8 @@ import { relationsOf } from "../shared/flows-relations.js";
 import { readLive } from "../shared/flows-live-worker.js";
 import { readNowBody } from "./neuron-now.js";
 import { RT_OBJECT_NAME, rtSwitches } from "../shared/flows-rt.js";
+import { fallDayRows } from "../shared/flows-fall-day.js";
+import { readFallDayDoc, readFallDayLast } from "./fall-day.js";
 
 export const FALL_READ_MS = 1500;
 
@@ -19,8 +21,30 @@ async function alertsRecord(env, read) {
   return night && Array.isArray(night.rows) ? night : null;
 }
 
-export async function fallRows(env, { open = false, timeoutMs = FALL_READ_MS } = {}) {
+async function fallKept(env, day) {
+  if (!env || !env.DB) return null;
+  try {
+    const doc = day ? await readFallDayDoc(env, day) : await readFallDayLast(env);
+    return doc && doc.status !== "absent" && doc.status !== "unavailable" ? { status: "ok", session: doc.session, rows: fallDayRows(doc), kept: true } : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fallRows(env, { open = false, timeoutMs = FALL_READ_MS, day = null } = {}) {
   if (!open) return { status: "closed" };
+  if (day) {
+    const kept = await fallKept(env, day);
+    if (kept) return kept;
+    const now = await fallLive(env, timeoutMs);
+    return now.status === "ok" && now.session === day ? now : { status: "absent", session: day };
+  }
+  const now = await fallLive(env, timeoutMs);
+  if (now.status === "ok") return now;
+  return (await fallKept(env, null)) || now;
+}
+
+async function fallLive(env, timeoutMs) {
   const ns = env && env.PULSE;
   const sw = rtSwitches(env);
   if (!ns || typeof ns.get !== "function" || sw.mode !== "on") return { status: "unavailable" };
@@ -43,7 +67,7 @@ export async function fallRows(env, { open = false, timeoutMs = FALL_READ_MS } =
   }
 }
 
-export async function askToolData(env, keys, { read, label, fallOpen = false } = {}) {
+export async function askToolData(env, keys, { read, label, fallOpen = false, fallDay = null } = {}) {
   const want = new Set(Array.isArray(keys) ? keys : []);
   const jobs = [];
   if (want.has("alerts")) jobs.push(["alerts", alertsRecord(env, read)]);
@@ -55,7 +79,7 @@ export async function askToolData(env, keys, { read, label, fallOpen = false } =
     }, () => null)]);
   }
   if (want.has("neuron")) jobs.push(["neuron", readNowBody(env, { label }).catch(() => null)]);
-  if (want.has("waterfall")) jobs.push(["waterfall", fallRows(env, { open: fallOpen })]);
+  if (want.has("waterfall")) jobs.push(["waterfall", fallRows(env, { open: fallOpen, day: fallDay })]);
   const vals = await Promise.all(jobs.map(([, p]) => p));
   return Object.fromEntries(jobs.map(([k], i) => [k, vals[i]]));
 }

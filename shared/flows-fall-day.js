@@ -1,14 +1,14 @@
-import { FALL_LIMITS, FALL_RULE, realDay } from "./flows-fall.js";
-import { FALL_NOTE } from "./flows-fall-note.js";
+import { FALL_RULE, realDay } from "./flows-fall.js";
+import { FALL_ALERT, FALL_NOTE } from "./flows-fall-note.js";
 import { easternDay, isTradingDay, sessionClose } from "./flows-freshness.js";
 
 export const FALL_DAY = Object.freeze({
   v: 1,
-  rowsMax: FALL_LIMITS.alertsSent,
+  rowsMax: 400,
   dueAfterMs: 5 * 60 * 1000,
   windowMs: 6 * 60 * 60 * 1000,
   listMax: 30,
-  capBytes: 64 * 1024,
+  capBytes: 256 * 1024,
 });
 
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
@@ -43,21 +43,17 @@ function clusterOf(c, notes) {
   };
 }
 
-export function fallDayDoc(frames, session, at) {
-  if (!realDay(session) || !Array.isArray(frames)) return null;
-  const wf = frames.find((f) => f && f.k === "wf");
-  const meta = wf && wf.meta && typeof wf.meta === "object" ? wf.meta : null;
-  if (!meta || meta.session !== session || !Array.isArray(meta.alerts)) return null;
-  const wn = frames.find((f) => f && f.k === "wn");
+export function fallDayDoc(src, session, at) {
+  if (!realDay(session) || !finite(at) || !src || typeof src !== "object" || src.session !== session || !Array.isArray(src.alerts)) return null;
   const notes = new Map();
-  for (const r of wn && Array.isArray(wn.rows) ? wn.rows : []) {
-    if (!r || typeof r.id !== "string" || r.session !== session) continue;
-    const n = noteOf(r.note, r.id);
-    if (n) notes.set(r.id, n);
+  for (const n of Array.isArray(src.notes) ? src.notes : []) {
+    if (!n || typeof n.ck !== "string" || !n.ck) continue;
+    const v = noteOf(n, n.ck);
+    if (v) notes.set(n.ck, v);
   }
   const clusters = [];
   const seen = new Set();
-  for (const c of meta.alerts) {
+  for (const c of src.alerts) {
     const row = clusterOf(c, notes);
     if (!row || seen.has(row.id)) continue;
     seen.add(row.id);
@@ -65,23 +61,40 @@ export function fallDayDoc(frames, session, at) {
   }
   clusters.sort((a, b) => (b.s - a.s) || (b.pc - a.pc) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const funnel = {};
-  for (const [k, v] of Object.entries(meta.funnel && typeof meta.funnel === "object" ? meta.funnel : {})) if (/^[a-z][a-zA-Z]{0,23}$/.test(k) && whole(v)) funnel[k] = v;
+  for (const [k, v] of Object.entries(src.funnel && typeof src.funnel === "object" ? src.funnel : {})) if (/^[a-z][a-zA-Z-]{0,23}$/.test(k) && whole(v)) funnel[k] = v;
   const levels = {};
   for (const k of LEVELS) {
-    const l = meta.levels && meta.levels[k];
-    levels[k] = l && whole(l.n) && finite(l.pc) ? { n: l.n, pc: l.pc } : null;
+    const l = src.levels && src.levels[k];
+    levels[k] = l && whole(l.n) && whole(l.pc) ? { n: l.n, pc: l.pc } : null;
   }
   const kept = clusters.slice(0, FALL_DAY.rowsMax);
   return {
-    v: FALL_DAY.v, session, rule: typeof meta.rule === "string" ? meta.rule : FALL_RULE.name,
-    writtenAt: new Date(at).toISOString(), funnel, levels,
+    v: FALL_DAY.v, session, rule: typeof src.rule === "string" && src.rule ? src.rule : FALL_RULE.name,
+    writtenAt: new Date(at).toISOString(), whole: src.whole === true, funnel, levels,
     n: kept.length, cut: clusters.length - kept.length, clusters: kept,
   };
 }
 
+const bytesOf = (text) => new TextEncoder().encode(text).length;
+
+export function fallDayFit(doc) {
+  if (!doc || typeof doc !== "object" || !Array.isArray(doc.clusters)) return null;
+  const at = (k) => ({ ...doc, n: k, cut: doc.cut + (doc.clusters.length - k), clusters: doc.clusters.slice(0, k) });
+  if (bytesOf(JSON.stringify(doc)) <= FALL_DAY.capBytes) return doc;
+  let lo = 0;
+  let hi = doc.clusters.length;
+  if (bytesOf(JSON.stringify(at(0))) > FALL_DAY.capBytes) return null;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (bytesOf(JSON.stringify(at(mid))) <= FALL_DAY.capBytes) lo = mid;
+    else hi = mid - 1;
+  }
+  return at(lo);
+}
+
 export function fallDayText(doc) {
   const text = JSON.stringify(doc);
-  return new TextEncoder().encode(text).length <= FALL_DAY.capBytes ? text : null;
+  return bytesOf(text) <= FALL_DAY.capBytes ? text : null;
 }
 
 export function readFallDay(text, session) {
@@ -89,4 +102,17 @@ export function readFallDay(text, session) {
   try { doc = JSON.parse(text); } catch { return null; }
   if (!doc || typeof doc !== "object" || doc.v !== FALL_DAY.v || doc.session !== session || !Array.isArray(doc.clusters)) return null;
   return doc;
+}
+
+export function fallDayRows(doc) {
+  if (!doc || typeof doc !== "object" || !realDay(doc.session) || !Array.isArray(doc.clusters)) return [];
+  const out = [];
+  for (const c of doc.clusters) {
+    if (!c || typeof c.id !== "string" || !finite(c.ss)) continue;
+    out.push({
+      v: FALL_ALERT.v, id: c.id, ts: c.ss, session: doc.session, t: c.t, r: c.r, e: c.e, s: c.s, top: c.top, n: c.n, ct: c.ct, pc: c.pc,
+      ks: c.ks, sw: c.sw, first: c.first, last: c.last, note: c.note ? { by: c.note.by, text: c.note.text, at: c.note.at, k: null } : null,
+    });
+  }
+  return out;
 }

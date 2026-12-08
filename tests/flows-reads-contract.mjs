@@ -22,6 +22,7 @@ import { flowsEventRiskRows, EVENTRISK_ROW_CEILING } from "../server/routes/flow
 import { flowsFlowlabRows } from "../server/routes/flows-flowlab.js";
 import { flowsBarsRows } from "../server/routes/flows-bars.js";
 import { createRouter } from "../server/router.js";
+import { flowsFallRows, FALL_DAYS_ROW_CEILING, FALL_DAY_ROW_CEILING } from "../server/routes/flows-fall.js";
 
 let checks = 0;
 const TIMER_SLACK_MS = 50;
@@ -850,6 +851,8 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/ops", 24, { owner: true }],
     ["/api/flows/ops?part=ai", 280, { owner: true }],
     ["/api/flows/voldesk", 1, { owner: true }],
+    ["/api/flows/fall-days", FALL_DAYS_ROW_CEILING, { owner: true }],
+    ["/api/flows/fall-day?d=2026-12-04", FALL_DAY_ROW_CEILING, { owner: true }],
     ["/api/flows/ledger", LEDGER_ROW_CEILING],
     ["/api/flows/ledger?part=book&v=1", LEDGER_ROW_CEILING, { book: true }],
     ["/api/flows/ledger?scope=sector%3AEnergy&period=session", LEDGER_ROW_CEILING],
@@ -906,7 +909,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const source = workerSource();
   expect(source, /path === "(\/api\/flows\/[a-z-]+)"/, { min: 3, why: "the Flows routes not yet in the table are declared in the Worker chain" });
   const stub = new Proxy({}, { get: () => () => null });
-  const routerPaths = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsIngestRows(stub), flowsReadyRows(stub), flowsPipelineRows(stub), flowsOpsRows(stub), flowsLedgerRows(stub), flowsVoldeskRows(stub), flowsFlowlabRows(stub), flowsPositioningRows(stub), flowsEventRiskRows(stub), flowsBarsRows(stub))
+  const routerPaths = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsIngestRows(stub), flowsReadyRows(stub), flowsPipelineRows(stub), flowsOpsRows(stub), flowsLedgerRows(stub), flowsVoldeskRows(stub), flowsFlowlabRows(stub), flowsPositioningRows(stub), flowsEventRiskRows(stub), flowsBarsRows(stub), flowsFallRows(stub))
     .rows.map((r) => r.path).filter((path) => path.startsWith("/api/flows/"));
   ok(routerPaths.length >= 24 && routerPaths.every((path) => /^\/api\/flows\/[a-z-]+(?:\/[a-z-]+)?$/.test(path)), "the router table holds the flows-read, flows-desk, flows-ai, ingest, ready and ops families: " + routerPaths.length + " rows");
   ok(routerPaths.includes("/api/flows/ready") && routerPaths.includes("/api/flows/ops"), "and the ready and ops routes are among them, so neither can escape the enumeration");

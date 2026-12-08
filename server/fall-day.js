@@ -1,4 +1,4 @@
-import { FALL_DAY, fallDayDoc, fallDayDue, fallDayText, readFallDay } from "../shared/flows-fall-day.js";
+import { FALL_DAY, fallDayDoc, fallDayDue, fallDayFit, fallDayText, readFallDay } from "../shared/flows-fall-day.js";
 import { fallMode, realDay } from "../shared/flows-fall.js";
 import { RT_OBJECT_NAME, rtSwitches } from "../shared/flows-rt.js";
 
@@ -7,23 +7,24 @@ export const FALL_DAY_SQL = Object.freeze({
   write: "INSERT OR IGNORE INTO flows_fall_day (session, written_at, n, payload) VALUES (?, ?, ?, ?)",
   list: "SELECT session, written_at, n FROM flows_fall_day ORDER BY session DESC LIMIT ?",
   day: "SELECT session, written_at, n, payload FROM flows_fall_day WHERE session = ?",
+  last: "SELECT session, written_at, n, payload FROM flows_fall_day ORDER BY session DESC LIMIT 1",
 });
 
-export const FALL_SNAP_MS = 4000;
+export const FALL_HUB_MS = 4000;
 
-export async function hubFrames(env, topics, { timeoutMs = FALL_SNAP_MS } = {}) {
+export async function hubFallDay(env, { timeoutMs = FALL_HUB_MS } = {}) {
   const ns = env && env.PULSE;
   const sw = rtSwitches(env);
-  if (!ns || typeof ns.get !== "function" || sw.mode !== "on") return null;
+  if (!ns || typeof ns.get !== "function" || typeof ns.idFromName !== "function" || sw.mode !== "on") return null;
   let timer = null;
   try {
     const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error("late")), timeoutMs); });
     late.catch(() => {});
     const stub = ns.get(ns.idFromName(RT_OBJECT_NAME), sw.hint ? { locationHint: sw.hint } : undefined);
-    const res = await Promise.race([stub.fetch(new Request("https://pulse.internal/snap?k=" + topics.join(","), { method: "GET" })), late]);
+    const res = await Promise.race([stub.fetch(new Request("https://pulse.internal/fallday", { method: "GET" })), late]);
     if (!res || !res.ok) return null;
-    const frames = await Promise.race([res.json(), late]);
-    return Array.isArray(frames) ? frames : null;
+    const body = await Promise.race([res.json(), late]);
+    return body && typeof body === "object" && !Array.isArray(body) ? body : null;
   } catch {
     return null;
   } finally {
@@ -31,16 +32,16 @@ export async function hubFrames(env, topics, { timeoutMs = FALL_SNAP_MS } = {}) 
   }
 }
 
-export async function fallDayTick(env, at, { clock = null, frames = hubFrames } = {}) {
+export async function fallDayTick(env, at, { clock = null, hub = hubFallDay } = {}) {
   if (fallMode(env) === "off") return { skipped: "off" };
   if (!env || !env.DB) return { skipped: "unconfigured" };
   const session = fallDayDue(at, clock);
   if (!session) return { skipped: "not-due" };
   const held = await env.DB.prepare(FALL_DAY_SQL.held).bind(session).first();
   if (held) return { skipped: "held", session };
-  const got = await frames(env, ["wf", "wn"]);
+  const got = await hub(env);
   if (!got) return { skipped: "no-hub", session };
-  const doc = fallDayDoc(got, session, at);
+  const doc = fallDayFit(fallDayDoc(got, session, at));
   if (!doc) return { skipped: "no-book", session };
   const text = fallDayText(doc);
   if (text === null) return { skipped: "too-large", session };
@@ -58,5 +59,12 @@ export async function readFallDays(env, { limit = FALL_DAY.listMax } = {}) {
 export async function readFallDayDoc(env, session) {
   if (!realDay(session)) return null;
   const row = await env.DB.prepare(FALL_DAY_SQL.day).bind(session).first();
-  return row && typeof row.payload === "string" ? readFallDay(row.payload, session) : null;
+  if (!row) return { v: FALL_DAY.v, session, status: "absent", why: "not-kept" };
+  const doc = typeof row.payload === "string" ? readFallDay(row.payload, session) : null;
+  return doc ? { ...doc, status: "ok" } : { v: FALL_DAY.v, session, status: "unavailable", why: "unreadable" };
+}
+
+export async function readFallDayLast(env) {
+  const row = await env.DB.prepare(FALL_DAY_SQL.last).first();
+  return row && typeof row.payload === "string" && realDay(row.session) ? readFallDay(row.payload, row.session) : null;
 }

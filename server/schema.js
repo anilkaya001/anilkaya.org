@@ -34,7 +34,7 @@ const AI_HOLD_SQL =
 
 const FALL_DAY_SQL =
   "CREATE TABLE IF NOT EXISTS flows_fall_day (session TEXT PRIMARY KEY, written_at INTEGER NOT NULL CHECK (written_at > 0), " +
-  "n INTEGER NOT NULL DEFAULT 0 CHECK (n >= 0), payload TEXT NOT NULL CHECK (length(payload) <= 65536)) WITHOUT ROWID";
+  "n INTEGER NOT NULL DEFAULT 0 CHECK (n >= 0), payload TEXT NOT NULL CHECK (length(payload) <= 262144)) WITHOUT ROWID";
 
 const QUARANTINE_SQL =
   "CREATE TABLE IF NOT EXISTS flows_quarantine (id INTEGER PRIMARY KEY, payload_key TEXT NOT NULL, chash TEXT, reason TEXT NOT NULL, " +
