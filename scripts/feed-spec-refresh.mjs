@@ -57,7 +57,7 @@ export function readBudget(ms) {
       if (!(left >= 1)) throw Object.assign(new Error("spent"), { code: STOPPED });
       vm.runInNewContext("value = work()", box, { timeout: Math.ceil(left) });
     } catch (error) {
-      if (error && error.code === STOPPED) throw new SlowDocument(`reading what the address answered took longer than the ${ms / 1000} seconds a document may take, so nothing was written`);
+      if (error && error.code === STOPPED) { left = 0; throw new SlowDocument(`reading what the address answered took longer than the ${ms / 1000} seconds a document may take, so nothing was written`); }
       throw error;
     } finally {
       left -= Date.now() - started;
