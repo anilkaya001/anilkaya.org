@@ -239,15 +239,49 @@
   }
 
   const drawn = [];
-  function trackInto({ t, trk, name }, track) {
-    trk.removeAttribute("aria-busy");
-    const series = track.byName[t];
-    const measured = (series || []).filter((v) => isNum(v) !== null).length;
-    if (series && measured) strips.push({ cell: trk, series, track, t, measured, w: 0 });
-    else trk.textContent = DASH;
+  function trackInto({ t, name }, track) {
     const mv = track.moveBy[t];
     const cross = mv && mv.current && typeof mv.d1.cross === "string" ? mv.d1.cross : null;
     if (cross) name.querySelector(".hm-t").after(h("span", { class: "hm-tag cc-cross", "data-cross": cross, title: CROSS_SAID[cross] || null }, CROSS_WORDS[cross]));
+  }
+
+  const PRICE = { map: new Map(), why: new Map(), failed: false, asking: false };
+  const PRICE_WHY = { no_card: "No stored card for this name.", no_closes: "The stored card holds no daily closes.", short: "Fewer than 20 daily closes since the last split or break." };
+
+  function priceInto(d) {
+    const trk = d.trk;
+    if (!trk || !trk.isConnected) return;
+    const got = PRICE.map.get(d.t);
+    if (!got && !PRICE.why.has(d.t) && !PRICE.failed) return;
+    trk.removeAttribute("aria-busy");
+    trk.replaceChildren();
+    if (!got) {
+      trk.textContent = DASH;
+      trk.title = PRICE.why.has(d.t) ? PRICE_WHY[PRICE.why.get(d.t)] || "No daily closes." : "The daily closes could not be read.";
+      return;
+    }
+    trk.removeAttribute("title");
+    const c = got.c, up = c[c.length - 1] >= c[0];
+    C.sparkline(trk, c, { height: 24, color: up ? "--up" : "--down",
+      label: d.t + ", daily close over the last " + c.length + " sessions to " + got.d + ", " + pct(c[c.length - 1] / c[0] - 1) });
+  }
+
+  function loadPrices() {
+    const live = drawn.filter((d) => d.t && d.trk && d.trk.isConnected);
+    const names = [...new Set(live.map((d) => d.t))].sort().slice(0, 30);
+    const need = names.filter((t) => !PRICE.map.has(t) && !PRICE.why.has(t));
+    for (const d of live) priceInto(d);
+    if (!need.length || PRICE.asking) return;
+    PRICE.asking = true;
+    fetch("/api/flows/closes?t=" + names.join(","), OPTS()).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((body) => {
+      PRICE.asking = false;
+      if (!body || typeof body !== "object" || !body.names) { PRICE.failed = true; } else {
+        PRICE.failed = false;
+        for (const [t, v] of Object.entries(body.names)) if (v && Array.isArray(v.c) && v.c.length > 1) PRICE.map.set(t, v);
+        for (const [t, why] of Object.entries(body.absent || {})) PRICE.why.set(t, String(why));
+      }
+      for (const d of drawn) priceInto(d);
+    });
   }
 
   function sideList(into, rows, knowsDeep, label) {
@@ -2231,9 +2265,9 @@
       sideList(into, rows, isNum(payload && payload.deep) !== null, label);
       infoInto("hm" + id.slice(2), all + " leaders", () => ({
         title: cap1(all), lead: "Names past the dead band on the " + all + " board, in the board's published rank order.",
-        facts: [["Pool", String(poolCount(payload) ?? rows.length)], ["Drawn", String(Math.min(rows.length, ROW_MAX))], ["Strip", readTrack(ans(R.track)).label]],
+        facts: [["Pool", String(poolCount(payload) ?? rows.length)], ["Drawn", String(Math.min(rows.length, ROW_MAX))], ["Line", "Daily close, last 50 sessions"]],
         notes: ["Scores are a ranked attention signal on a fixed −100 to +100 scale, not a return forecast. Names inside the dead band are not published on either side.",
-          "Each strip draws the name's score by archived session on one scale shared by both sides, against an always-drawn zero rule.",
+          "Each line draws the name's daily close over its last 50 sessions, ending at the last split so no line crosses one, green when the last close is above the first. A name with no stored closes shows a dash and says why.",
           "The percentage is the session's price return: close over the prior close. It is not the score move.",
           NO_CARD_SAID],
       }));
@@ -2248,6 +2282,7 @@
       }
     }
     drawStrips();
+    loadPrices();
   }
 
   P.b = when([], ({ lng, sht }) => {

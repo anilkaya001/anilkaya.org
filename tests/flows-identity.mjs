@@ -522,7 +522,7 @@ same(await legBattery(LEG, LEAF), [], "the leg passes every rule");
 
 {
   const keys = Object.keys(LOGO_SOURCES);
-  ok(keys.length >= 43 && keys.every((t) => /^[A-Z][A-Z0-9.-]{0,9}$/.test(t)), `THE SITE'S OWN LOGO SOURCES: ${keys.length} names, each a ticker`);
+  ok(keys.length >= 54 && keys.every((t) => /^[A-Z][A-Z0-9.-]{0,9}$/.test(t)), `THE SITE'S OWN LOGO SOURCES: ${keys.length} names, each a ticker`);
   same(keys, keys.slice().sort(), "listed in order, so a change is one reviewed line");
   ok(Object.isFrozen(LOGO_SOURCES) && keys.every((t) => Object.isFrozen(LOGO_SOURCES[t])), "and frozen");
   ok(keys.every((t) => LEAF.logoUrlOk(LOGO_SOURCES[t].url) === new URL(LOGO_SOURCES[t].url).href), "every source is an https address the leg would fetch");
@@ -532,7 +532,8 @@ same(await legBattery(LEG, LEAF), [], "the leg passes every rule");
   ok(keys.every((t) => !new URL(LOGO_SOURCES[t].url).hostname.endsWith(feed)), "no source is the feed's own host");
   ok(keys.every((t) => !/^SY[A-Z]\d{3}$|^GONE\d$/.test(t)), "and none is a fixture name");
   ok(logoSourceOf("BNY") === LOGO_SOURCES.BNY && logoSourceOf("SYX101") === null && logoSourceOf("__proto__") === null && logoSourceOf(null) === null, "a lookup finds only a listed name");
-  ok(keys.filter((t) => LOGO_SOURCES[t].why === "wrong").length >= 13 && keys.filter((t) => LOGO_SOURCES[t].why === "missing").length >= 30, "the audit of 2026-12-07: 13 logos replaced and 30 given");
+  ok(keys.filter((t) => LOGO_SOURCES[t].why === "wrong").length >= 24 && keys.filter((t) => LOGO_SOURCES[t].why === "missing").length >= 30, "the audits of 2026-12-07 and 2026-12-08: 24 logos replaced and 30 given");
+  same(["AMD", "CDNS", "CHTR", "DHT", "HL", "JPM", "MAR", "NEXT", "RF", "WYNN", "XYZ"].map((t) => LOGO_SOURCES[t] && LOGO_SOURCES[t].why), Array(11).fill("wrong"), "the eleven replaced on 2026-12-08: photographs, a banner, clipped wordmarks, a project's mark and a loyalty brand where the company's own mark belongs");
 }
 
 {

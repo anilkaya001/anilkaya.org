@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "514";
+export const ASSET_VERSION = "516";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -1463,11 +1463,6 @@ export function waterfallPage({ username = "", push = false } = {}) {
     <div class="wf-title" data-fx-hero>
       <h1 id="fxTitle">Waterfall</h1>
       <div class="wf-stamp" id="wfStamp"><span class="wf-dot" data-state="pending" aria-hidden="true"></span><span id="wfStampT">Connecting</span></div>
-      <div class="wf-chips"><span class="wf-chip" title="A print that fits the rule has the shape of informed buying. It says nothing about who traded or why.">A shape, not proof</span></div>
-      <button type="button" class="wf-btn" id="wfFreeze" aria-pressed="false">Freeze</button>
-      <button type="button" class="wf-ibtn" id="wfPastBtn" aria-label="Past sessions" aria-haspopup="dialog" title="Past sessions">${glyph("cal")}</button>${bell ? `
-      <button type="button" class="wf-ibtn" id="wfPushBtn" aria-label="Notifications" aria-haspopup="dialog" title="Notifications">${glyph("bell")}</button>` : ""}
-      <button type="button" class="wf-ibtn" id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog">${glyph("info")}</button>
     </div>
     <dl class="wf-strip" id="wfStrip">
       <div class="wf-k"><dt><span class="wf-kl">Prints read</span><span class="wf-ks" aria-hidden="true">Read</span></dt><dd id="wfRead">—</dd></div>
@@ -1481,7 +1476,7 @@ export function waterfallPage({ username = "", push = false } = {}) {
     <div class="wf-stage" id="wfStage" data-view="prints">
       <section class="ui-card ui-mod wf-main" id="wfMain" aria-labelledby="wfMainT">
         <header class="ui-mod-h wf-ph">
-          <h2 class="ui-mod-t" id="wfMainT">Flagged prints</h2>
+          <h2 class="ui-mod-t" id="wfMainT">Prints</h2>
           <div class="wf-ctl" id="wfLevel"></div>
           <div class="wf-ctl" id="wfRight"></div>
           <label class="wf-find"><span class="visually-hidden">Show one ticker</span><input id="wfFind" type="search" placeholder="Ticker" autocomplete="off" spellcheck="false" maxlength="10" inputmode="text"></label>
@@ -1498,7 +1493,11 @@ export function waterfallPage({ username = "", push = false } = {}) {
         <div class="wf-cols" aria-hidden="true"><span>Time</span><span>Contract</span><span class="n">Premium</span><span class="n">Size</span><span class="n">Vol ÷ OI</span><span>Score</span></div>
         <ol class="wf-list" id="wfList" aria-labelledby="wfMainT"></ol>
         <div class="wf-empty" id="wfEmpty" hidden></div>
-        <div class="wf-foot" id="wfFoot"></div>
+        <div class="wf-footrow"><div class="wf-foot" id="wfFoot"></div><div class="wf-tools">
+      <button type="button" class="wf-ibtn" id="wfPastBtn" aria-label="Past sessions" aria-haspopup="dialog" title="Past sessions">${glyph("cal")}</button>${bell ? `
+      <button type="button" class="wf-ibtn" id="wfPushBtn" aria-label="Notifications" aria-haspopup="dialog" title="Notifications">${glyph("bell")}</button>` : ""}
+      <button type="button" class="wf-ibtn" id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog">${glyph("info")}</button>
+        </div></div>
       </section>
       <section class="ui-card ui-mod wf-aside" id="wfAside" aria-labelledby="wfAsideT">
         <header class="ui-mod-h wf-ph"><h2 class="ui-mod-t visually-hidden" id="wfAsideT">The session</h2><div class="wf-ctl" id="wfTabs"></div></header>
