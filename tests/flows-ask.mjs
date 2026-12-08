@@ -1396,6 +1396,22 @@ import { chromium } from "playwright";
     ok(/What is new for SYN046\?/.test(await page.evaluate(() => document.getElementById("askExamples").textContent)),
        "and the examples above the field are rebuilt from the names this answer proves the " +
        "index holds readings for, rather than from a list written into the renderer");
+
+    const looked = await ask(await mount("dock", "https://x.test/flows/ticker/?t=syn046"), {
+      answer: "SYN046 leads the long board.", llm: true, guard: null, capped: false,
+      facts, silences: null, why: "", model: null, subject: "SYN046", subjectApplied: false,
+      tools: { by: "model", guard: null, facts: 3, ran: [{ name: "flagged", ticker: "SYN046", right: "calls", facts: 3 }, { name: "neuron", facts: 0 }],
+        silences: [{ tool: "neuron", say: "The Neuron has written no live read this session yet." }] },
+    }, "who is buying calls in SYN046");
+    ok(/Looked up/.test(looked.visible), "AN ANSWER THE NEURON LOOKED THINGS UP FOR says so on its surface");
+    ok(/Before answering, the Neuron looked up the session's flagged windows on SYN046 in calls and the Neuron's live reads, chosen by the model\. Each lookup reads what the site already stores and calls no feed\. The Neuron has written no live read this session yet\./.test(looked.info),
+       "and the mark opens onto what it looked up, who chose it, that no feed was called, and what it did not find: " + looked.info.slice(0, 400));
+    const plain = await ask(await mount("dock", "https://x.test/flows/ticker/?t=syn046"), {
+      answer: "SYN046 leads the long board.", llm: true, guard: null, capped: false,
+      facts, silences: null, why: "", model: null, subject: "SYN046", subjectApplied: false,
+      tools: { by: "off", guard: null, facts: 0, ran: [], silences: [] },
+    }, "what changed");
+    ok(!/Looked up/.test(plain.visible), "an answer with no lookup carries no such mark");
   }
 
   {

@@ -91,7 +91,7 @@ Not now: the Agents SDK, because it adds a runtime npm dependency the Worker doe
 1. N1, N2 and N3 for the reading, proved offline first, behind `FLOWS_READ_MODE`. Done: release 2.38.0, above.
 2. N6. Done: release 2.38.1, below.
 3. N4, first part: the live read of the session's flagged windows. Done: release 2.39.0, section 7. Next in N4: the nightly "what changed" notes and the notes on a watched name.
-4. N5.
+4. N5, first part: the Ask box looks things up before it answers. Done: release 2.40.0, section 8. Next in N5: a name's card, the events calendar and the Premium ledger as lookups, and the dock telling the model which page and selection it was opened from.
 5. N7 when the owner wants it.
 
 The evaluation harness assembles real dossiers read only and spends from the account, so it stays outside the repository; the method above is enough to repeat it.
@@ -120,3 +120,15 @@ The first part of N4 as built: the Neuron reads the session as it happens, wheth
 - **Where it shows.** Home's Neuron tile takes the newest note while it is under forty minutes old, with a Live chip, the stretch in TRT and the provenance under More, and gives way to the session summary after. The Waterfall shows it in a band at the top of its prints, with the session's earlier reads in a dialog. `GET /api/flows/neuron-live` is one row read.
 
 Not proven yet: the acceptance rate and the cadence on a live session (the first is Tuesday 2026-12-08), and whether thirty minutes is the right wait for a thin stretch. `FLOWS_NOW_READ = "rule"` keeps the notes and asks no model; `"off"` stops them.
+
+## 8. Ask with lookups (release 2.40.0)
+
+The first part of N5 as built: before the Ask box answers, the Neuron decides what to look up, and the site looks it up.
+
+- **The plan.** One model call on a new broker surface, `plan`, asks the reading's chain (DeepSeek V4.1 Flash first) for at most three lookups under a strict JSON schema (`lookups`, `shared/flows-ask-tools.js`): every field required, every value from a fixed list, a ticker checked against the ticker pattern. The call holds about 220 output tokens and costs a few neurons. A plan that cannot be read, a model that fails or a site with no model falls back to the rule's own plan from the question's words (`rulePlan`), so a question is never left without its lookups. `FLOWS_ASK_TOOLS = "rule"` uses the rule alone and asks no model for the plan; anything but `model` or `rule` turns the lookups off and the Ask box is what it was.
+- **The lookups.** Six, each over a payload the site already stores, so none calls the feed: the session's flagged windows for a name or the market, in calls, puts or both (`live:alerts`, else the nightly `flowalerts`); the names that moved at least two, three or four of their own typical daily moves, up, down or both (the universe); the names ranked by the move, 30-day implied volatility, its one-day change or market value (the universe); the reports due within one to five sessions, with an unstated report time said as two candidate sessions (the universe and its unstated-time map); a name's relations beyond the market (`relations`); and the Neuron's three newest live reads (section 7). A question reads at most four stored rows more.
+- **What the model is given.** Each lookup's result is a set of sentences written by the site with the site's own figures, each fact carrying the names it is about, so the existing guard checks the answer against them and the coverage line sees the name. A source that is not published or cannot be read is a sentence that says so, never a zero.
+- **Where it shows.** The answer carries a Looked up mark that says what was looked up, whether the model or the rule chose it, that no feed was called, and what was not found. The response's `tools` block (`by`, `guard`, `ran`, `facts`, `silences`) is for the owner and the tests.
+- **Counted.** The plan call is counted on the `plan` surface of the outcome table, so a plan that cannot be read shows as `unparsable` there and never as an Ask failure.
+
+Not proven yet: how often the model's plan differs from the rule's on real questions, and whether three lookups are enough. The first live questions are the first evidence; the `plan` surface's counters on the owner view say how often the plan was read.

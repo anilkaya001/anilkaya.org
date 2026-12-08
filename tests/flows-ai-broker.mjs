@@ -19,7 +19,7 @@ const MODEL = "@cf/zai-org/glm-4.7-flash";
 const FALLBACK = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const NOW = Date.parse("2026-10-07T15:00:00Z");
 
-eq(AI_SURFACES, ["board", "neuron", "ask", "read", "fall", "now"], "six surfaces ask a model, the Waterfall's notes the fifth and the live read the sixth");
+eq(AI_SURFACES, ["board", "neuron", "ask", "read", "fall", "now", "plan"], "seven surfaces ask a model, the Waterfall's notes the fifth, the live read the sixth and the Ask box's lookup plan the seventh");
 eq(AI_OUTCOMES.length, 14, "fourteen outcomes");
 ok(new Set(AI_OUTCOMES).size === 14 && AI_OUTCOMES.every((o) => /^[a-z]+$/.test(o)), "each unique and a bare word");
 eq(chainFor({ FLOWS_ASK_MODEL: MODEL, FLOWS_ASK_FALLBACK_MODEL: FALLBACK }, "ask"), [MODEL, FALLBACK], "a surface asks the configured chain");
@@ -55,6 +55,7 @@ for (const [verdict, want] of [
   [{ llm: false, guard: "ideas:unparsable" }, { outcome: "unparsable", reason: "" }],
   [{ llm: true, guard: "ideas:unparsable" }, { outcome: "unparsable", reason: "prose-kept" }],
   [{ llm: false, guard: "read:unparsable" }, { outcome: "unparsable", reason: "" }],
+  [{ llm: false, guard: "plan:unparsable" }, { outcome: "unparsable", reason: "" }],
   [{ llm: false, guard: "read:overlong" }, { outcome: "overlong", reason: "" }],
   [{ llm: false, guard: "summary:empty" }, { outcome: "empty", reason: "summary" }],
   [{ llm: false, guard: "unreachable:reparse:allowance" }, { outcome: "allowance", reason: "reparse" }],
@@ -228,11 +229,11 @@ const ring = (f) => f.db.prepare("SELECT surface, slot, at, model, reason, culpr
   const n0 = h.f.trips.length;
   const one = await readAiBlock(h.env, hOf, { days: 1 });
   const rowsNow = h.f.rowsRead(n0);
-  eq([h.f.trips.length - n0, one.days, one.today, Object.keys(one.surfaces)], [1, 1, "2026-10-07", ["ask", "board", "fall", "neuron", "now", "read"]], "THE OWNER'S AI BLOCK for today is one trip");
+  eq([h.f.trips.length - n0, one.days, one.today, Object.keys(one.surfaces)], [1, 1, "2026-10-07", ["ask", "board", "fall", "neuron", "now", "plan", "read"]], "THE OWNER'S AI BLOCK for today is one trip");
   eq(one.surfaces.ask.calls, 3 * AI_OUTCOMES.length * 3, "counting every row of today");
   const ringRows = h.f.db.prepare("SELECT count(*) AS n FROM flows_ai_reject").get().n;
   eq([rowsNow - ringRows, ringRows], [today, AI_SURFACES.length * AI_REJECT_SLOTS], "reading " + rowsNow + " rows: the day's " + today + " counters by key range and the ring, which is scanned whole to be ordered");
-  ok(today <= 252, "and a day with every surface, three models and every outcome counted is " + today + " counter rows, inside the ceiling of 252 (six surfaces since the live read)");
+  ok(today <= 294, "and a day with every surface, three models and every outcome counted is " + today + " counter rows, inside the ceiling of 294 (seven surfaces since the Ask box's lookup plan)");
   ok(one.recent.length === AI_REJECT_SLOTS && one.recent[0].at >= one.recent[1].at, "with the fifty latest refusals, newest first");
   const n1 = h.f.trips.length;
   const week = await readAiBlock(h.env, hOf, { days: 7 });
@@ -265,7 +266,7 @@ const ring = (f) => f.db.prepare("SELECT surface, slot, at, model, reason, culpr
   absent(w, /\baskModels\(/, { anchor: /\baiCall\(env/, why: "worker.js no longer asks a model itself" });
   absent(moduleSource("shared/flows-reading-worker.js"), /\baskModels\b/, { anchor: /deps\.call\(/, why: "nor does the reading" });
   eq(checkModelCalls(), [], "and the model-call guard reads the tree clean");
-  eq(count(w, /await aiCall\(env, aiDeps\(env\)/), 4, "four Worker sites go through the broker: the board summary, the engine Neuron, the legacy Neuron and Ask");
+  eq(count(w, /await aiCall\(env, aiDeps\(env\)/), 5, "five Worker sites go through the broker: the board summary, the engine Neuron, the legacy Neuron, Ask and its lookup plan");
   eq(count(moduleSource("shared/flows-reading-worker.js"), /await deps\.call\(/), 1, "and the reading through the dependency the Worker hands it");
   for (const surface of AI_SURFACES) ok(new RegExp('surface: "' + surface + '"').test(w + moduleSource("shared/flows-reading-worker.js")), "surface " + surface + " is asked for by name");
 }

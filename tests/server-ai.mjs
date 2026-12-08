@@ -256,7 +256,7 @@ CASES.push({ path: "/api/flows/ask", q: "", method: "POST", init: ASK_INIT.plain
   const src = moduleSource("server/routes/flows-ai.js");
   ok(!/\benv\.AI\b|\bcappedAi\b|\bmeteredAi\b|\baskModels\b|\bai\.run\b/.test(src), "the family never touches the model binding: every model call stays behind the injected helpers and cappedAi");
   ok(!/from "\.\.\/\.\.\/worker\.js"|cloudflare:/.test(src), "and imports neither the Worker nor the platform");
-  expect(w, /await aiCall\(env, aiDeps\(env\)/, { min: 4, max: 4, why: "all four Worker call sites go through the broker and are still found in the Worker's closure after the move" });
+  expect(w, /await aiCall\(env, aiDeps\(env\)/, { min: 5, max: 5, why: "all five Worker call sites (the Ask box's lookup plan the fifth) go through the broker and are still found in the Worker's closure after the move" });
   expect(w, /async function summaryResponse\(/, { min: 1, max: 1, why: "the helpers the rows call stay one copy each in the Worker" });
   expect(w, /aiCap: FLOWS_READING\.aiCapOf/, { min: 1, max: 1, why: "the usage row is handed the enforced cap, so the page never measures spend against the free allowance" });
   expect(src, /cap: aiCap\(env\)/, { min: 1, max: 1, why: "and the usage body carries it beside the spend" });

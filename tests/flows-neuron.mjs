@@ -846,7 +846,7 @@ const CARD = {
   const worker = workerSource();
   same(checkModelCalls(), [],
     "no call site reaches the binding directly: every one goes through askModels, so none can drop the thinking switch or the fallback");
-  eq(expect(worker, /await aiCall\(env, aiDeps\(env\)/, { min: 4, max: 4 }), 4, "and all four Worker call sites (summary, Neuron, Neuron over the engine, Ask) go through the broker, each over the metered binding");
+  eq(expect(worker, /await aiCall\(env, aiDeps\(env\)/, { min: 5, max: 5 }), 5, "and all five Worker call sites (summary, Neuron, Neuron over the engine, Ask and its lookup plan) go through the broker, each over the metered binding");
   eq(expect(worker, /askModels\(deps\.ai\(\)/, { min: 1, max: 1 }), 1, "whose one askModels call is server/ai.js's, handed the capped binding");
   same(where(closure("worker.js"), /max_tokens/), [AI_HOME], "the only max_tokens literal the Worker runs is modelInput's, so no call site carries one of its own");
   ok(/if \(attempt > 0\) \{\s*if \(said\.failure\) refused = "unreachable:reparse:" \+ said\.failure\.why;\s*break;/.test(worker) &&

@@ -305,11 +305,30 @@
     return "The fields each sentence was built from, named and quoted as published: " + parts.join("; ") + ". These are the measured fields behind the sentences, not the whole set of figures written in them — a ticker or a date carries digits of its own — and the guard checks the answer against those sentences rather than against these values.";
   }
 
+  const LOOKUP_SAID = {
+    flagged: (c) => "the session's flagged windows" + (c.ticker ? " on " + c.ticker : "") + (c.right === "calls" ? " in calls" : c.right === "puts" ? " in puts" : ""),
+    moves: (c) => "the moves of at least " + c.k + " typical days" + (c.side === "up" ? " up" : c.side === "down" ? " down" : ""),
+    screen: (c) => "the names ranked by " + ({ chg: "the move", iv30: "30-day implied volatility", dIv1d: "its one-day change", mcap: "market value" }[c.column] || "a column"),
+    reports: (c) => "the reports in the next " + c.days + " sessions",
+    relations: (c) => c.ticker + "'s relations",
+    neuron: () => "the Neuron's live reads",
+  };
+  function lookupsSaid(tools) {
+    const ran = tools && Array.isArray(tools.ran) ? tools.ran.filter((c) => c && LOOKUP_SAID[c.name]) : [];
+    if (!ran.length) return null;
+    const list = ran.map((c) => LOOKUP_SAID[c.name](c));
+    const joined = list.length === 1 ? list[0] : list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+    const quiet = Array.isArray(tools.silences) ? tools.silences.map((x) => x && text(x.say)).filter(Boolean) : [];
+    return "Before answering, the Neuron looked up " + joined + (tools.by === "model" ? ", chosen by the model" : ", chosen by the site's rule") + ". Each lookup reads what the site already stores and calls no feed." + (quiet.length ? " " + quiet.join(" ") : "");
+  }
+
   function answerHow(payload, block, guard) {
     const lines = [];
     const fired = guardFired(guard);
     if (text(payload.why)) lines.push(payload.why);
-    lines.push("Selection is deterministic and carries no model: the same question over the same published payloads picks the same facts on every machine. A ticker named in the question outweighs a topic word, and recency only ever breaks a tie.");
+    const looked = lookupsSaid(payload.tools);
+    if (looked) lines.push(looked);
+    lines.push("The briefing's facts are selected with no model: the same question over the same published payloads picks the same facts on every machine. A ticker named in the question outweighs a topic word, and recency only ever breaks a tie.");
     const tokens = guardTokens(guard);
     if (tokens.length) lines.push("The tokens the guard refused, listed as data rather than as readings: " + tokens.join(", ") + ". None of them appears in any fact the answer was given.");
     else if (!fired && guard && Array.isArray(guard.numerals)) {
@@ -563,6 +582,11 @@
       const why = text(payload.note) || (guard && text(guard.reason));
       firedSaid = "The generated wording was discarded before it reached this page and what you are reading is the measured facts in a fixed order. " + (why === null ? "The route did not state which rule it failed." : why);
       qualLines.push(firedSaid);
+    }
+    const looked = lookupsSaid(payload.tools);
+    if (looked) {
+      quals.push(qualifier("Looked up", looked, { glyph: "search" }));
+      qualLines.push(looked);
     }
     if (payload.capped === true) {
       const s = "The facts below were cut at this page's own cap, so they are a selection rather than everything published. How many were selected out of how many exist is stated in the method note of this answer.";
