@@ -202,6 +202,9 @@ function leafBattery(M) {
   const bads = [{ ox: -1, oxp: 0 }, { ox: 1.5, oxp: 10 }, { ox: "2", oxp: 10 }, { ox: 0, oxp: 500 }, { ox: 2, oxp: -1 }, { ox: 2 }, {}];
   want(bads.every((b) => { const r = M.alertOf({ ...cluster(b), ss: at("14:20") }, null, DAY); return r && r.ox === null && r.oxp === null && r.oxf === 0; }), "and drops a count it cannot read, or premium beside no expiry, never as a zero");
   want(M.alertOf({ ...cluster({ ox: 0, oxp: 0, oxf: 7 }), ss: at("14:20") }, null, DAY).oxf === 0, "a floor mark is one or nothing");
+  const bk = M.alertOf({ ...cluster({ top: 84, bk: 62.5 }), ss: at("14:20") }, null, DAY);
+  want(bk && bk.bk === 62.5 && bk.top === 84, "the strong row carries the best print's strike beside that print's score");
+  want([-5, 0, "62.5", Infinity, null, undefined].every((v) => { const r = M.alertOf({ ...cluster({ bk: v }), ss: at("14:20") }, null, DAY); return r && r.bk === null; }), "and no strike for one that is not a positive number, never a zero");
   const due = (c, prev, o) => M.noteDue(c, prev, o);
   want(!due({ ck: "x", s: FALL_RULE.strongAt - 1, pc: 1 }, null) && due({ ck: "x", s: FALL_RULE.strongAt, pc: 1 }, null), "a cluster earns a note from the strong line");
   want(!due({ ck: "x", s: 90, pc: 199 }, { k: 1, pc: 100 }) && due({ ck: "x", s: 90, pc: 200 }, { k: 1, pc: 100 }), "a second when its premium has doubled");
@@ -238,6 +241,8 @@ const PLANTS = [
   { name: "control characters kept in a headline", transforms: [["  const t = h.replace(HIDDEN_RE, \" \").replace(/\\s+/g, \" \").trim();", "  const t = h.trim();"]] },
   { name: "the headline after left off the strong row", transforms: [["na: newsAfterOf(c.na), nau:", "na: null, nau:"]] },
   { name: "the other expiries left off the strong row", transforms: [["    ...othersOk(c),\n  };\n}", "  };\n}"]] },
+  { name: "the best strike left off the strong row", transforms: [["top: finite(c.top) ? c.top : null, bk: finite(c.bk) && c.bk > 0 ? c.bk : null, n: c.n,", "top: finite(c.top) ? c.top : null, n: c.n,"]] },
+  { name: "a negative strike kept on the strong row", transforms: [["bk: finite(c.bk) && c.bk > 0 ? c.bk : null, n: c.n,", "bk: finite(c.bk) ? c.bk : null, n: c.n,"]] },
   { name: "premium kept beside no other expiry", transforms: [["&& (c.ox > 0 || c.oxp === 0);", ";"]] },
   { name: "a negative count kept", transforms: [["Number.isSafeInteger(c.ox) && c.ox >= 0 &&", "Number.isSafeInteger(c.ox) &&"]] },
   { name: "a long headline kept whole on the strong row", transforms: [["  if (t.length <= max) return t;", "  return t;"]] },

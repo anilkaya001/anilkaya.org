@@ -98,7 +98,7 @@
     const name = c.t + " " + (c.r === "c" ? "calls" : "puts");
     const head = h("div", { class: "wf-pch" },
       h("b", { class: "wf-pct" }, name),
-      h("span", { class: "wf-pce" }, F.day(c.e) + (finite(c.top) ? " · " + strike(c.top) : "")),
+      h("span", { class: "wf-pce" }, F.day(c.e) + (finite(c.bk) && c.bk > 0 ? " · " + strike(c.bk) : "")),
       h("span", { class: "wf-pcs", title: "Scored " + int(c.s) + " of 100 by the rule" }, int(c.s)));
     const figs = [
       plural(c.n, "print", "prints"),
@@ -195,8 +195,9 @@
         { label: "Ticker", get: (c) => c.t },
         { label: "Right", get: (c) => right(c.r) },
         { label: "Expiry", get: (c) => c.e },
-        { label: "Top strike", unit: "$", get: (c) => (finite(c.top) ? c.top : null) },
+        { label: "Best print's strike", unit: "$", get: (c) => (finite(c.bk) && c.bk > 0 ? c.bk : null) },
         { label: "Score", unit: "of 100", get: (c) => (finite(c.s) ? c.s : null) },
+        { label: "Best print's score", unit: "of 100", get: (c) => (finite(c.top) ? c.top : null) },
         { label: "Prints", get: (c) => (finite(c.n) ? c.n : null) },
         { label: "Strikes", get: (c) => (finite(c.ks) ? c.ks : null) },
         { label: "Contracts", get: (c) => (finite(c.ct) ? c.ct : null) },

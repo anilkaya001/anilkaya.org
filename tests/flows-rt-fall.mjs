@@ -462,6 +462,54 @@ function othersBattery(M) {
   return bad;
 }
 
+function strikeBattery(M) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const later = (o, ms) => ({ executed_at: T0 + ms, created_at: T0 + ms + 40, ...o });
+  const P1 = ot({ id: "bk-1", strike: "55.0000000000", option_symbol: NAME + "261009C00055000" });
+  const P2 = ot(later({ id: "bk-2", strike: "62.5000000000", option_symbol: NAME + "261009C00062500", size: 2000, premium: "160000.00", volume: 2100 }, 60000));
+  const P3 = ot(later({ id: "bk-3", strike: "70.0000000000", option_symbol: NAME + "261009C00070000", size: 400, premium: "32000.00", report_flags: [] }, 120000));
+  const bookOf = (prints, limits = M.FALL_LIMITS) => {
+    const b = M.createFallBook({ limits });
+    b.open(DAY, T0);
+    b.setContext(ctxOf(40));
+    return [b, prints.map((p) => b.add(p).row)];
+  };
+  const [book, [r1, r2, r3]] = bookOf([P1, P2, P3]);
+  want(r1 && r2 && r3 && r1.ck === r2.ck && r2.ck === r3.ck && r2.s > r1.s && r2.s > r3.s, `three prints of one cluster on three strikes, the middle one scoring best (${[r1, r2, r3].map((r) => r && r.s).join(" ")})`);
+  if (bad.length) return bad;
+  const row = book.clusterRows().find((r) => r.ck === r2.ck);
+  want(row && row.bk === 62.5 && row.top === r2.s, `the cluster keeps the strike of its best print beside that print's score (${row && row.bk} ${row && row.top})`);
+  const al = book.alertRows().find((r) => r.ck === r2.ck);
+  want(al && al.bk === 62.5, `and the strong row carries it (${al && al.bk})`);
+  const fresh = M.createFallBook();
+  fresh.restore(book.dump());
+  const fr = fresh.clusterRows().find((r) => r.ck === r2.ck);
+  want(fr && fr.bk === 62.5, `a restored book keeps it (${fr && fr.bk})`);
+  const [low] = bookOf([P1]);
+  low.restore(book.dump());
+  const lr = low.clusterRows().find((r) => r.ck === r2.ck);
+  want(lr && lr.bk === 62.5 && lr.n === 4, `a held cluster takes the strike of a better print it is restored with (${lr && lr.bk} ${lr && lr.n})`);
+  const [high] = bookOf([P2]);
+  const [weak] = bookOf([P3]);
+  high.restore(weak.dump());
+  const hr = high.clusterRows().find((r) => r.ck === r2.ck);
+  want(hr && hr.bk === 62.5, `and keeps its own when the restored print is weaker (${hr && hr.bk})`);
+  const [full] = bookOf([P1], { ...M.FALL_LIMITS, clustersMax: 1 });
+  full.restore(book.dump());
+  const ur = full.clusterRows().find((r) => r.ck === r2.ck);
+  want(ur && ur.bk === 62.5 && ur.n === 4 && ur.oxf === 0, `a full book still merges a cluster it already holds, and refuses nothing (${ur && ur.bk} ${ur && ur.n} ${ur && ur.oxf})`);
+  const saved = book.dump();
+  for (const v of [-5, 0, "62.5", Infinity, null]) {
+    const forged = M.createFallBook();
+    forged.restore({ ...saved, clusters: saved.clusters.map((c) => ({ ...c, bk: v })) });
+    const fv = forged.clusterRows().find((r) => r.ck === r2.ck);
+    const kept = (forged.dump().clusters || []).find((c) => c.ck === r2.ck);
+    want(fv && fv.bk === null && kept && kept.bk === null, `a saved strike that is not a positive number is restored as none, and saved again as none (${String(v)} -> ${fv && fv.bk}, ${kept && kept.bk})`);
+  }
+  return bad;
+}
+
 async function fdaLoadBattery(H, M = REAL) {
   const bad = [];
   const want = (cond, msg) => { if (!cond) bad.push(msg); };
@@ -745,6 +793,7 @@ async function earlyHubBattery(H, M = REAL, jobs = ROUTES.keepOfJob) {
   deep(normBattery(REAL), [], "and each scored print and cluster is set against the name's own past: its typical daily move over the sessions left, and its 30-day implied volatility and percentile at the last close");
   deep(fdaBattery(REAL), [], "and each scored print and cluster says whether the FDA calendar dates a drug catalyst for its name inside the option's life, only overlaps it, rules one out, or cannot say");
   deep(othersBattery(REAL), [], "and each cluster counts the other expiries of its name and side at the flag line, with their premium, as a floor once the book has refused a cluster");
+  deep(strikeBattery(REAL), [], "and each cluster keeps the strike of its best print, through the strong rows, a restore and a merge, and none for a saved strike that is not a positive number");
   deep(REAL.FALL_FUNNEL, ["unshaped", "other-day", "leg", "adjusted", "extended", "fund", "small", "not-bought", "not-otm", "tenor", "seasoned", "report", "duplicate", "pass"], "the funnel's buckets, in the order the gates are tried");
   deep(Object.values(REAL.FALL_RULE.weights).reduce((a, b) => a + b, 0).toFixed(12), "1.000000000000", "the weights sum to one");
   ok(RT.RT_TOPIC_KEYS.includes("wf") && RT.RT_SOCKET_ONLY.includes("wf") && !RT.RT_DEFAULT_TOPICS.includes("wf"), "the waterfall is a socket-only topic asked for by name");
@@ -1207,6 +1256,17 @@ const OTHERS_PLANTS = [
   { id: "counts-left-off-the-strong-rows", transforms: [["if (c.ss !== null) all.push({ ...shownRow(c, sides), ss: c.ss });", "if (c.ss !== null) all.push({ ...shownRow(c, new Map()), ss: c.ss });"]] },
 ];
 
+const STRIKE_PLANTS = [
+  { id: "the-best-strike-never-kept", transforms: [["if (row.s > c.top) { c.top = row.s; c.bk = strikeOk(row.k);", "if (row.s > c.top) { c.top = row.s;"]] },
+  { id: "the-latest-print-s-strike", transforms: [["if (row.s > c.top) { c.top = row.s; c.bk = strikeOk(row.k);", "c.bk = strikeOk(row.k); if (row.s > c.top) { c.top = row.s;"]] },
+  { id: "the-first-print-s-strike", transforms: [["top: 0, bk: null, sw: 0", "top: 0, bk: strikeOk(p.k), sw: 0"], ["if (row.s > c.top) { c.top = row.s; c.bk = strikeOk(row.k);", "if (row.s > c.top) { c.top = row.s;"]] },
+  { id: "the-best-strike-left-off-the-rows", transforms: [["ks: c.ks.size, top: c.top, bk: strikeOk(c.bk),", "ks: c.ks.size, top: c.top, bk: null,"]] },
+  { id: "the-best-strike-lost-on-restore", transforms: [["ks, top: c.top, bk: strikeOk(c.bk), sw: c.sw,", "ks, top: c.top, bk: null, sw: c.sw,"]] },
+  { id: "the-better-strike-not-merged", transforms: [["held.top = c.top; held.bk = strikeOk(c.bk);", "held.top = c.top;"]] },
+  { id: "a-forged-strike-restored", transforms: [["ks, top: c.top, bk: strikeOk(c.bk), sw: c.sw,", "ks, top: c.top, bk: c.bk, sw: c.sw,"]] },
+  { id: "a-held-cluster-refused-at-the-cap", transforms: [["      const held = clusters.get(c.ck);\n      if (!held && clusters.size >= limits.clustersMax) { dropped++; continue; }\n", "      if (clusters.size >= limits.clustersMax) { dropped++; continue; }\n      const held = clusters.get(c.ck);\n"]] },
+];
+
 const FDA_HUB_PLANTS = [
   { id: "hub-reads-no-calendar", transforms: [["ivp: parseJson(row.ivp, null), ...eventsOf(parseJson(row.ev, null)) });", "ivp: parseJson(row.ivp, null) });"]] },
   { id: "calendar-read-without-its-session", transforms: [["json_extract(e.payload, '$.sessionDate', '$.fda')", "json_extract(e.payload, '$.fda')"]] },
@@ -1225,7 +1285,7 @@ const NORM_PLANTS = [
   { id: "distance-without-the-root-of-the-sessions", transforms: [["(sig * Math.sqrt(sessions))", "(sig * sessions)"]] },
   { id: "calendar-days-for-sessions", transforms: [["  const left = sessionsBetween(session, p.e);", "  const left = daysTo(session, p.e);"]] },
   { id: "volatility-gap-as-a-fraction", transforms: [["(p.iv - u.iv30) * 100 : null", "(p.iv - u.iv30) : null"]] },
-  { id: "cluster-keeps-its-last-print", transforms: [["    if (row.s > c.top) { c.top = row.s; c.z = row.z; c.ivg = row.ivg; }", "    if (row.s > c.top) c.top = row.s;\n    c.z = row.z; c.ivg = row.ivg;"]] },
+  { id: "cluster-keeps-its-last-print", transforms: [["    if (row.s > c.top) { c.top = row.s; c.bk = strikeOk(row.k); c.z = row.z; c.ivg = row.ivg; }", "    if (row.s > c.top) { c.top = row.s; c.bk = strikeOk(row.k); }\n    c.z = row.z; c.ivg = row.ivg;"]] },
   { id: "missing-typical-move-read-as-zero", transforms: [["Number.isFinite(col[i]) && col[i] > 0 ? col[i] / scale : null", "true ? (Number(col[i]) || 0) / scale : null"]] },
   { id: "norms-lost-on-restore", transforms: [["c.ssp : null, z: Number.isFinite(c.z) ? c.z : null", "c.ssp : null, z: null"]] },
   { id: "percentile-kept-past-a-hundred", transforms: [["ivp: p !== null && p <= 100 ? p : null", "ivp: p"]] },
@@ -1339,6 +1399,12 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the other-expiries battery`);
     if (caught) killed++;
   }
+  for (const m of STRIKE_PLANTS) {
+    const mod = await loadMutated("shared/flows-fall.js", m.transforms);
+    const caught = strikeBattery(mod).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the best-strike battery`);
+    if (caught) killed++;
+  }
   for (const m of FDA_HUB_PLANTS) {
     const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
     const caught = (await fdaLoadBattery(mod)).length > 0;
@@ -1381,7 +1447,7 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the route battery`);
     if (caught) killed++;
   }
-  eq(killed, FDA_PLANTS.length + OTHERS_PLANTS.length + FDA_HUB_PLANTS.length + LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + EARLY_LEAF_PLANTS.length + EARLY_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
+  eq(killed, FDA_PLANTS.length + OTHERS_PLANTS.length + STRIKE_PLANTS.length + FDA_HUB_PLANTS.length + LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + EARLY_LEAF_PLANTS.length + EARLY_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
 }
 
 console.log(`flows-rt-fall: ${checks} checks passed`);

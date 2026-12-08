@@ -491,7 +491,7 @@ export function alertOf(cluster, note = null, session = null) {
   const said = validNote(note) && note.ck === c.ck ? { by: note.by, text: note.text, at: note.at, k: note.k } : null;
   return {
     v: FALL_ALERT.v, id: c.ck, ts: c.ss, session: realDay(session) ? session : null,
-    t: c.t, r: c.r, e: c.e, s: c.s, top: finite(c.top) ? c.top : null, n: c.n, ct: finite(c.ct) ? c.ct : null, pc: c.pc,
+    t: c.t, r: c.r, e: c.e, s: c.s, top: finite(c.top) ? c.top : null, bk: finite(c.bk) && c.bk > 0 ? c.bk : null, n: c.n, ct: finite(c.ct) ? c.ct : null, pc: c.pc,
     ks: Number.isSafeInteger(c.ks) ? c.ks : null, sw: Number.isSafeInteger(c.sw) ? c.sw : null,
     first: finite(c.first) ? c.first : null, last: finite(c.last) ? c.last : null, note: said,
     z: finite(c.z) ? c.z : null, ivg: finite(c.ivg) ? c.ivg : null, ivp: finite(c.ivp) ? c.ivp : null,

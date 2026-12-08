@@ -35,7 +35,7 @@ function clusterOf(c, notes) {
   if ((c.r !== "c" && c.r !== "p") || !realDay(c.e) || !finite(c.s) || !finite(c.ss) || !finite(c.pc) || c.pc <= 0 || !Number.isSafeInteger(c.n) || c.n < 1) return null;
   const note = notes.get(c.ck) || null;
   return {
-    id: c.ck, t: c.t, r: c.r, e: c.e, s: c.s, top: finite(c.top) ? c.top : null, n: c.n,
+    id: c.ck, t: c.t, r: c.r, e: c.e, s: c.s, top: finite(c.top) ? c.top : null, bk: finite(c.bk) && c.bk > 0 ? c.bk : null, n: c.n,
     ct: finite(c.ct) ? c.ct : null, pc: c.pc, ks: whole(c.ks) ? c.ks : null, sw: whole(c.sw) ? c.sw : null,
     first: finite(c.first) ? c.first : null, last: finite(c.last) ? c.last : null, ss: c.ss,
     nb: whole(c.nb) ? c.nb : null, na: c.na && finite(c.na.min) ? c.na.min : null, nat: c.na && finite(c.na.min) && finite(c.na.ts) ? c.na.ts : null, nau: c.nau === 1 ? 1 : 0,
@@ -115,7 +115,7 @@ export function fallDayRows(doc) {
   for (const c of doc.clusters) {
     if (!c || typeof c.id !== "string" || !finite(c.ss)) continue;
     out.push({
-      v: FALL_ALERT.v, id: c.id, ts: c.ss, session: doc.session, t: c.t, r: c.r, e: c.e, s: c.s, top: c.top, n: c.n, ct: c.ct, pc: c.pc,
+      v: FALL_ALERT.v, id: c.id, ts: c.ss, session: doc.session, t: c.t, r: c.r, e: c.e, s: c.s, top: c.top, bk: finite(c.bk) && c.bk > 0 ? c.bk : null, n: c.n, ct: c.ct, pc: c.pc,
       ks: c.ks, sw: c.sw, first: c.first, last: c.last, note: c.note ? { by: c.note.by, text: c.note.text, at: c.note.at, k: null } : null,
       z: finite(c.z) ? c.z : null, ivg: finite(c.ivg) ? c.ivg : null, ivp: finite(c.ivp) ? c.ivp : null,
       fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,
