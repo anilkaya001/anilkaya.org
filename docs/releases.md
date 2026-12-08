@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.55.0 · 2026-12-08 · feature · The Waterfall flows faster, Home draws 50-day price lines and the live note reads in context
 ## 2.54.0 · 2026-12-08 · feature · The Neuron's overnight read of the boards
 ## 2.53.0 · 2026-12-08 · feature · Each strong Waterfall cluster says whether the names that move most with it beyond the market are flagged too, and the Neuron's note weighs it
 ## 2.52.0 · 2026-12-08 · feature · Each strong Waterfall cluster says how many other expiries of its name and side also scored at the flag line, and the Past sessions dialog prints the best print's strike
