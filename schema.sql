@@ -240,7 +240,9 @@ CREATE TABLE IF NOT EXISTS flows_clock (
   dispatch_why            TEXT,
   summary_at              INTEGER,
   uw_daily                INTEGER,
-  uw_daily_at             INTEGER
+  uw_daily_at             INTEGER,
+  preclose_day            TEXT,
+  preclose_dispatched_at  INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS flows_ledger (

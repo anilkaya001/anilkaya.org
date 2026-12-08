@@ -16,6 +16,8 @@ import { STAGES, ISOLATION } from "../scripts/flows-nightly/stages.mjs";
 import { WRITE_BATCH } from "../scripts/flows-nightly/store.mjs";
 import { FAKE_PRECLOSE, fakePreclose } from "../scripts/flows-nightly/fixtures.mjs";
 import { loadMutated, ROOT } from "./truth/mutants.mjs";
+import * as LIVE from "../shared/flows-live-worker.js";
+import { fakeD1 } from "./lib/d1-fake.mjs";
 
 let checks = 0;
 let said = 0;
@@ -396,13 +398,129 @@ function storeBattery(S, D) {
   return out;
 }
 
+const utc = (day, hhmm) => Date.parse(`${day}T${hhmm}:00Z`);
+const DISPATCH_URL = "https://api.github.com/repos/anilkaya001/anilkaya.org/actions/workflows/flows-preclose.yml/dispatches";
+
+async function dispatchBattery(L, W) {
+  const out = [];
+  const say = (c, m) => { said++; if (!c) out.push(m); };
+  const modes = ["on", " ON ", "On"].map(L.precloseDispatchMode);
+  const offs = [undefined, null, "", "off", "yes", "true", "1", "onn", "shadow"].map(L.precloseDispatchMode);
+  say(modes.every((m) => m === "on") && offs.every((m) => m === "off"), "THE DISPATCH IS ON ONLY FOR THE WORD on: unset, misspelt or any other word is off");
+  const due = (ms, day = null, clock = null) => L.precloseDispatchDue(ms, clock, day);
+  say(due(START - L.PRECLOSE.DISPATCH_FROM_MIN * MIN - 1).why === "before" && due(START - L.PRECLOSE.DISPATCH_FROM_MIN * MIN).due === true,
+    "a dispatch is due from forty-five minutes before the window opens, and not a millisecond earlier");
+  say(due(START - L.PRECLOSE.DISPATCH_UNTIL_MIN * MIN - 1).due === true && due(START - L.PRECLOSE.DISPATCH_UNTIL_MIN * MIN).why === "late" && due(CLOSE).why === "late",
+    "and until five minutes before it opens: later, the run could not be up in time, so none is sent");
+  say(due(utc(DAY, "20:00"), DAY).why === "dispatched" && due(utc(DAY, "20:00"), "2026-12-04").due === true,
+    "A SESSION ALREADY DISPATCHED IS NOT DISPATCHED AGAIN, and the day recorded for an earlier session does not stop today's");
+  say(due(utc("2026-12-25", "20:00")).why === "no session today" && due(utc("2026-12-05", "20:00")).why === "no session today" && due(NaN).why === "no session today",
+    "a holiday, a Saturday and no time start nothing");
+  say(due(utc("2026-11-27", "17:00")).due === true && due(utc("2026-11-27", "17:30")).due === true && due(utc("2026-11-27", "20:00")).why === "late",
+    "an early close moves the dispatch with its window: 17:00 and 17:30 UTC on the day after Thanksgiving");
+  say(due(utc("2026-08-24", "19:00")).due === true && due(utc("2026-08-24", "19:30")).due === true && due(utc("2026-08-24", "20:00")).why === "late",
+    "and summer time moves it an hour earlier");
+  let sessions = 0;
+  let short = [];
+  for (let ms = Date.parse("2026-01-01T12:00:00Z"); ms <= Date.parse("2027-12-31T12:00:00Z"); ms += 86400000) {
+    const day = new Date(ms).toISOString().slice(0, 10);
+    const w = L.precloseWindow(day);
+    if (!w) continue;
+    sessions++;
+    const firings = [];
+    for (let m = 12 * 60; m < 24 * 60; m += 30) {
+      const at = Date.parse(`${day}T00:00:00Z`) + m * MIN;
+      if (L.precloseDispatchDue(at).due) firings.push(at);
+    }
+    const reaches = firings.every((f) => [0, 1, 5, 10, 15].every((d) => ["wait", "read"].includes(L.precloseAction(f + d * MIN).act)));
+    if (firings.length !== 2 || w.startMs - firings[0] < 30 * MIN || !reaches) short.push(day);
+  }
+  say(sessions > 495 && short.length === 0,
+    `EVERY SESSION OF 2026 AND 2027 HAS TWO HALF-HOURLY FIRINGS THAT DISPATCH, the first at least thirty minutes before the window, and a run that starts up to fifteen minutes after either reaches it: ${sessions} sessions, ${short.length} short (${short.slice(0, 3).join(", ")})`);
+
+  const world = ({ token = "t0ken", mode = "on", answer = () => 204, fail = false } = {}) => {
+    const f = fakeD1();
+    const posts = [];
+    const errors = [];
+    if (fail) {
+      const down = async () => { throw new Error("store down"); };
+      f.D1.prepare = () => ({ bind() { return this; }, first: down, run: down, all: down });
+    }
+    const env = { DB: f.D1, ...(mode === null ? {} : { FLOWS_PRECLOSE_DISPATCH: mode }), ...(token ? { GITHUB_DISPATCH_TOKEN: token } : {}) };
+    const fetchImpl = async (url, init) => {
+      posts.push({ url: String(url), method: init && init.method, auth: init && init.headers && init.headers.Authorization, body: init && init.body ? JSON.parse(init.body) : null });
+      return { status: answer(posts.length) };
+    };
+    const log = { error: (line) => errors.push(JSON.parse(line).message), warn: () => {} };
+    const tick = (at) => W.precloseTick(env, at, { fetchImpl, log }).catch((error) => ({ threw: String(error && error.message) }));
+    const row = () => f.db.prepare("SELECT preclose_day AS d, preclose_dispatched_at AS at FROM flows_clock WHERE id = 1").get() || null;
+    return { f, env, posts, errors, tick, row };
+  };
+  W.memoClock(null, 0);
+  {
+    const w = world({ mode: null });
+    const r = await w.tick(utc(DAY, "20:00"));
+    say(r.skipped === "off" && w.f.trips.length === 0 && w.posts.length === 0, "WITH THE SWITCH UNSET THE WORKER STARTS NOTHING, and reads nothing");
+    say(W.precloseDispatchOn({ FLOWS_PRECLOSE_DISPATCH: " On " }) === true && W.precloseDispatchOn({ FLOWS_PRECLOSE_DISPATCH: "yes" }) === false && W.precloseDispatchOn(null) === false,
+      "the Worker reads the switch through the leaf's rule");
+  }
+  {
+    const w = world();
+    const before = await w.tick(utc(DAY, "19:30"));
+    say(before.why === "before" && w.f.trips.length === 0 && w.posts.length === 0, "OUTSIDE ITS MINUTES THE TICK MAKES NO STORE TRIP AND NO CALL: the other forty-six firings of a day cost nothing");
+    const first = await w.tick(utc(DAY, "20:00"));
+    const p = w.posts[0];
+    say(first.due === true && first.recorded === true && w.posts.length === 1 && p && p.url === DISPATCH_URL && p.method === "POST" && p.auth === "Bearer t0ken" &&
+      JSON.stringify(p.body) === JSON.stringify({ ref: "main", inputs: {} }),
+      "AT 20:00 UTC THE WORKER DISPATCHES THE PRE-CLOSE READER, once, on main, with no input, so the run reads the feed");
+    say(JSON.stringify(w.row()) === JSON.stringify({ d: DAY, at: utc(DAY, "20:00") }), "and records the session and the time it did");
+    const second = await w.tick(utc(DAY, "20:30"));
+    say(second.why === "dispatched" && w.posts.length === 1, "THE SECOND FIRING SEES THE RECORD AND SENDS NOTHING");
+    const late = await w.tick(utc(DAY, "21:00"));
+    say(late.why === "late" && w.posts.length === 1, "and the firing at the close sends nothing");
+    const next = await w.tick(utc("2026-12-08", "20:00"));
+    say(next.due === true && w.posts.length === 2 && JSON.stringify(w.row()) === JSON.stringify({ d: "2026-12-08", at: utc("2026-12-08", "20:00") }),
+      "the next session is dispatched and recorded in its turn");
+    say(w.errors.length === 0, "and none of it logs a failure");
+  }
+  {
+    const w = world({ answer: (n) => (n === 1 ? 403 : 204) });
+    const refused = await w.tick(utc(DAY, "20:00"));
+    say(refused.sent && refused.sent.sent === false && w.row() === null && w.errors.length === 1 && w.errors[0] === "preclose dispatch failed",
+      "A REFUSED DISPATCH IS NOT RECORDED AS SENT, and it is logged once");
+    const retry = await w.tick(utc(DAY, "20:30"));
+    say(retry.recorded === true && w.posts.length === 2 && w.row() && w.row().d === DAY, "SO THE SECOND FIRING TRIES AGAIN, and records the day when GitHub takes it");
+  }
+  {
+    const w = world({ token: "" });
+    const r = await w.tick(utc(DAY, "20:00"));
+    say(r.sent && r.sent.why === "no-token" && w.posts.length === 0 && w.row() === null && w.errors.length === 0,
+      "with no dispatch token nothing is sent, nothing recorded and nothing logged: GitHub's schedule is the backstop");
+  }
+  {
+    const w = world({ fail: true });
+    const r = await w.tick(utc(DAY, "20:00"));
+    say(r.due === true && w.posts.length === 1 && r.recorded === false && w.errors.includes("preclose dispatch not recorded"),
+      "A STORE THAT CANNOT BE READ OR WRITTEN STILL DISPATCHES: a second start costs a run, a missed one costs the session; the lost record is logged");
+  }
+  {
+    const w = world();
+    const r = await w.tick(utc("2026-12-25", "20:00"));
+    say(r.why === "no session today" && w.f.trips.length === 0 && w.posts.length === 0, "a holiday makes no trip and no call");
+    const early = await w.tick(utc("2026-11-27", "17:00"));
+    say(early.due === true && w.posts.length === 1, "and an early close is dispatched at its own hour");
+  }
+  return out;
+}
+
 eq(leafBattery(LEAF), [], "the leaf holds its rules");
 eq(await legBattery(LEG), [], "the reader holds its rules");
 eq(await sectionBattery(SECTION), [], "the nightly's loader holds its rules");
 eq(storeBattery(STORE, DOOR), [], "the door knows the key");
+eq(await dispatchBattery(LEAF, LIVE), [], "the Worker starts the reader before the window");
 checks += said;
 const RULES = said;
-ok(RULES > 120, `the four batteries hold ${RULES} rules`);
+ok(RULES > 140, `the five batteries hold ${RULES} rules`);
 
 const LEAF_SRC = read("shared/flows-preclose.js");
 ok(!/Date\.now|new Date\(\)|Math\.random|process\.env/.test(LEAF_SRC), "the leaf reads no clock, no environment and draws no number: every time is handed to it");
@@ -496,6 +614,41 @@ ok(/blockTally\(early\.tally\.post, block\);\s+blockTally\(early\.tally\.pre, be
   ok(/for wf in [^;]*flows-preclose\.yml[^;]*; do/.test(nightly), "and the weekly keepalive keeps the reader's schedule enabled");
 }
 
+{
+  globalThis.HTMLRewriter ??= class { on() { return this; } transform(r) { return r; } };
+  const realFetch = globalThis.fetch;
+  const run = async (extra) => {
+    const posts = [];
+    globalThis.fetch = async (url, init) => {
+      if (init && init.method === "POST") posts.push(String(url));
+      return init && init.method === "POST" ? new Response(null, { status: 204 }) : new Response("{}", { status: 404 });
+    };
+    const worker = (await import("../worker.js?preclose=" + JSON.stringify(extra).length + posts.length)).default;
+    const f = fakeD1();
+    const background = [];
+    const quiet = { error: console.error, warn: console.warn, log: console.log };
+    console.error = console.warn = console.log = () => {};
+    try {
+      await worker.scheduled({ cron: "*/30 * * * *", scheduledTime: utc(DAY, "20:00") }, { DB: f.D1, GITHUB_DISPATCH_TOKEN: "t0ken", ...extra },
+        { waitUntil: (p) => background.push(Promise.resolve(p).catch(() => {})) });
+      await Promise.all(background);
+    } finally {
+      Object.assign(console, quiet);
+      globalThis.fetch = realFetch;
+    }
+    return { posts, row: f.db.prepare("SELECT preclose_day AS d FROM flows_clock WHERE id = 1").get() || null };
+  };
+  LIVE.memoClock(null, 0);
+  const on = await run({ FLOWS_PRECLOSE_DISPATCH: "on" });
+  ok(on.posts.filter((u) => u === DISPATCH_URL).length === 1 && on.row && on.row.d === DAY,
+    "THE WORKER'S HALF-HOURLY FIRING AT 20:00 UTC SENDS THE ONE DISPATCH AND RECORDS IT (worker.js scheduled, a scripted GitHub)");
+  const off = await run({});
+  ok(off.posts.every((u) => u !== DISPATCH_URL), "and with the switch unset that firing sends none");
+  const shipped = /^FLOWS_PRECLOSE_DISPATCH = "on"$/m.test(read("wrangler.toml"));
+  const staging = /FLOWS_PRECLOSE_DISPATCH/.test(read("wrangler.staging.toml"));
+  ok(shipped && !staging, "the switch ships on in production and is not set on staging, which has no dispatch token");
+}
+
 const LEAF_PATH = "shared/flows-preclose.js";
 const LEAF_PLANTS = [
   ["the window opens after the close", [["startMs: closeMs - PRECLOSE.LEAD_MIN * 60000", "startMs: closeMs + PRECLOSE.LEAD_MIN * 60000"]]],
@@ -556,6 +709,23 @@ const SECTION_PLANTS = [
   ["a body the leaf refused held", [["if (verdict.ok) bodies.set(ticker, got.payload);\n    else no(verdict.why);", "bodies.set(ticker, got.payload);"]]],
 ];
 
+const DISPATCH_LEAF_PLANTS = [
+  ["a dispatch long before the window", [["  if (nowMs < w.startMs - PRECLOSE.DISPATCH_FROM_MIN * 60000) return { due: false, why: \"before\", ...w };\n", ""]]],
+  ["a dispatch once the window has nearly opened", [["  if (nowMs >= w.startMs - PRECLOSE.DISPATCH_UNTIL_MIN * 60000) return { due: false, why: \"late\", ...w };\n", ""]]],
+  ["a dispatched session dispatched again", [["  if (dispatchedDay === day) return { due: false, why: \"dispatched\", ...w };\n", ""]]],
+  ["unset means on", [["=== \"on\" ? \"on\" : \"off\"", "=== \"off\" ? \"off\" : \"on\""]]],
+];
+const WORKER_PATH = "shared/flows-live-worker.js";
+const DISPATCH_WORKER_PLANTS = [
+  ["the switch ignored", [["if (!env || !env.DB || !precloseDispatchOn(env)) return { skipped: \"off\" };", "if (!env || !env.DB) return { skipped: \"off\" };"]]],
+  ["the store read on every firing", [["  const gate = precloseDispatchDue(at, memoizedClock(at));\n  if (!gate.due) return { due: false, why: gate.why };\n", ""]]],
+  ["the recorded day ignored", [["clock ? clock.precloseDay : null", "null"]]],
+  ["the day never recorded", [["recorded = await clockPatchStatement(env.DB, { precloseDay: due.day, precloseDispatchedAt: at }, at).run().then(() => true, () => false);", "recorded = true;"]]],
+  ["a refused dispatch recorded as sent", [["  if (sent.sent) {\n    recorded", "  if (sent.sent || sent.why === \"refused\") {\n    recorded"]]],
+  ["the nightly's workflow started", [["export const PRECLOSE_WORKFLOW = \"flows-preclose.yml\";", "export const PRECLOSE_WORKFLOW = \"flows-pipeline.yml\";"]]],
+  ["a store that cannot be read stops the dispatch", [["  const clock = await readClock(env.DB);\n", "  const clock = normalizeClock(await env.DB.prepare(\"SELECT * FROM flows_clock WHERE id = 1\").first());\n"]]],
+];
+
 const SHOW = process.env.PRECLOSE_SHOW === "1";
 const failedBy = (title, failures) => {
   if (SHOW) console.log(`  ${title}: ${failures.length} failed; first: ${failures[0] || "none"}`);
@@ -565,6 +735,7 @@ eq(leafBattery(await loadMutated(LEAF_PATH, [])), [], "an unchanged copy of the 
 eq(await legBattery(await loadMutated(LEG_PATH, [])), [], "so does an unchanged copy of the reader");
 eq(await sectionBattery(await loadMutated(SECTION_PATH, [])), [], "and of the nightly's loader");
 eq(storeBattery(await loadMutated("server/store.js", []), await loadMutated("shared/flows-door.js", [])), [], "and of the store and the door");
+eq(await dispatchBattery(await loadMutated(LEAF_PATH, []), await loadMutated(WORKER_PATH, [])), [], "and of the dispatch's rule and the Worker's tick");
 
 let planted = 0;
 for (const [title, transforms] of LEAF_PLANTS) {
@@ -582,6 +753,16 @@ for (const [title, transforms] of SECTION_PLANTS) {
   ok(failedBy(title, await sectionBattery(M)), `PLANTED, the nightly's loader: ${title}; the battery fails it`);
   planted++;
 }
+for (const [title, transforms] of DISPATCH_LEAF_PLANTS) {
+  const M = await loadMutated(LEAF_PATH, transforms);
+  ok(failedBy(title, await dispatchBattery(M, LIVE)), `PLANTED, the dispatch rule: ${title}; the battery fails it`);
+  planted++;
+}
+for (const [title, transforms] of DISPATCH_WORKER_PLANTS) {
+  const M = await loadMutated(WORKER_PATH, transforms);
+  ok(failedBy(title, await dispatchBattery(LEAF, M)), `PLANTED, the Worker's tick: ${title}; the battery fails it`);
+  planted++;
+}
 {
   const S = await loadMutated("server/store.js", [["/^(card|card-x|hist|oracle|quotes|logo):/", "/^(card|card-x|hist|oracle|logo):/"]]);
   ok(storeBattery(S, DOOR).length > 0, "PLANTED, the door: the key grammar without the kind; the battery fails it");
@@ -594,4 +775,4 @@ for (const [title, transforms] of SECTION_PLANTS) {
   planted += 4;
 }
 
-console.log(`flows-preclose: ${checks} checks, ${RULES} rules in four batteries, ${planted} planted wrong builds each failed`);
+console.log(`flows-preclose: ${checks} checks, ${RULES} rules in five batteries, ${planted} planted wrong builds each failed`);
