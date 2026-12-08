@@ -1949,7 +1949,7 @@ The Waterfall's track record (W6): what each kept strong cluster's stock did aft
 | File | Exports | Suites |
 |---|---|---|
 | `migrations/0029_flows_fall_out.sql` |  |  |
-| `server/fall-out.js` | `server/fall-out.js#FALL_OUT_SQL`, `server/fall-out.js#fallOutTick`, `server/fall-out.js#readFallOuts`, `server/fall-out.js#readFallRecord`, `server/fall-out.js#withOutcomes` | flows, flows-ask-tools, flows-bars, flows-basis, flows-d1-budget, flows-design2-render and 15 more |
+| `server/fall-out.js` | `server/fall-out.js#FALL_OUT_SQL`, `server/fall-out.js#fallOutTick`, `server/fall-out.js#readFallOuts`, `server/fall-out.js#readFallRecord`, `server/fall-out.js#withOutcomes` | flows, flows-ask-tools, flows-bars, flows-basis, flows-d1-budget, flows-design2-render and 16 more |
 | `shared/flows-fall-out.js` | `shared/flows-fall-out.js#FALL_OUT`, `shared/flows-fall-out.js#FALL_OUT_MISS`, `shared/flows-fall-out.js#FALL_OUT_UNIVERSE_SQL`, `shared/flows-fall-out.js#attachOutcomes`, `shared/flows-fall-out.js#fallOutDoc`, `shared/flows-fall-out.js#fallOutDue`, `shared/flows-fall-out.js#fallOutText`, `shared/flows-fall-out.js#fallRecord`, `shared/flows-fall-out.js#meanInterval`, `shared/flows-fall-out.js#outcomeOf`, `shared/flows-fall-out.js#readFallOut`, `shared/flows-fall-out.js#restOf`, `shared/flows-fall-out.js#shareInterval`, `shared/flows-fall-out.js#sideOf`, `shared/flows-fall-out.js#statsOf`, `shared/flows-fall-out.js#universeCloses` | flows, flows-ask-tools, flows-bars, flows-basis, flows-design2-render, flows-desk-audit and 14 more |
 | `tests/flows-fall-out.mjs` |  | flows-fall-out |
 
