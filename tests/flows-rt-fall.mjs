@@ -241,6 +241,7 @@ function normBattery(M) {
   const r2 = (v) => Number(v.toFixed(2));
   want(rA.z === r2(life(60, 7)) && rB.z === r2(life(70, 7)) && rC.z === r2(life(80, 7)), `each scored print carries its own distance to two places (${rA.z} ${rB.z} ${rC.z})`);
   want(rA.ivg === 14.7 && rB.ivg === 14.7, `and its volatility gap in points (${rA.ivg})`);
+  want(rA.ivp === 92 && rB.ivp === 92 && rC.ivp === 92, `and the name's IV percentile (${rA.ivp} ${rB.ivp} ${rC.ivp})`);
   const cl = book.clusterRows()[0];
   want(cl && cl.z === rB.z && cl.ivg === rB.ivg && cl.ivp === 92, `the cluster carries its best print's distance and gap and the name's percentile (${cl && cl.z} ${cl && cl.ivg} ${cl && cl.ivp})`);
   const back = M.createFallBook();
@@ -249,7 +250,29 @@ function normBattery(M) {
   want(rc && rc.z === rB.z && rc.ivg === rB.ivg, `a restored book keeps the best print's norms (${rc && rc.z})`);
   const out = book.add(ot({ id: "n-4", underlying_symbol: "SYD404", option_symbol: "SYD404261009C00060000" })).row;
   const oc = book.clusterRows().find((x) => x.t === "SYD404");
-  want(out && out.z === null && out.ivg === null && oc && oc.z === null && oc.ivg === null && oc.ivp === null, "a name outside the universe scores but carries no norms, never zeros");
+  want(out && out.z === null && out.ivg === null && out.ivp === null && oc && oc.z === null && oc.ivg === null && oc.ivp === null, "a name outside the universe scores but carries no norms, never zeros");
+  const sb = M.createFallBook();
+  sb.open(DAY, T0);
+  sb.setContext(cx);
+  const seen = [["49.00", { report_flags: [] }], ["50.50", {}], ["51.25", {}]].map(([px, o], i) => {
+    sb.add(ot({ id: "s-" + i, underlying_price: px, executed_at: T0 + i * 60000, created_at: T0 + i * 60000 + 40, ...o }));
+    const d = sb.dump().clusters.find((c) => c.t === NAME);
+    return d ? [d.ss, d.ssp] : [null, null];
+  });
+  want(seen[0][0] === null && seen[0][1] === null && seen[1][0] === T0 + 60000 && seen[1][1] === 50.5 && seen[2][1] === 50.5, `the price kept is the stock's when the cluster crossed the strong line, not its first or its last print's (${JSON.stringify(seen)})`);
+  const sr = sb.clusterRows().find((x) => x.t === NAME);
+  want(sr && sr.ssp === 50.5, `and the cluster row carries it (${sr && sr.ssp})`);
+  const sback = M.createFallBook();
+  sback.restore(sb.dump());
+  const sk = sback.dump().clusters.find((c) => c.t === NAME);
+  want(sk && sk.ss === T0 + 60000 && sk.ssp === 50.5, `a restored book keeps it (${sk && sk.ssp})`);
+  const late = M.createFallBook();
+  late.open(DAY, T0);
+  late.setContext(cx);
+  late.add(ot({ id: "s-9", underlying_price: "53.00", executed_at: T0 + 300000, created_at: T0 + 300040 }));
+  late.restore(sb.dump());
+  const lm = late.dump().clusters.find((c) => c.t === NAME);
+  want(lm && lm.ss === T0 + 60000 && lm.ssp === 50.5, `a restore into a book that saw the cluster turn strong later keeps the earlier crossing and its price (${lm && lm.ss} ${lm && lm.ssp})`);
   return bad;
 }
 
@@ -671,9 +694,9 @@ const NOTE_PLANTS = [
 ];
 
 const BOOK_PLANTS = [
-  { id: "strong-time-from-first-print", transforms: [["    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) c.ss = p.at;", "    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) c.ss = c.first;"]] },
+  { id: "strong-time-from-first-print", transforms: [["rule.strongAt) { c.ss = p.at; c.ssp =", "rule.strongAt) { c.ss = c.first; c.ssp ="]] },
   { id: "strong-clusters-oldest-first", transforms: [["    all.sort((a, b) => b.ss - a.ss ||", "    all.sort((a, b) => a.ss - b.ss ||"]] },
-  { id: "strong-time-lost-on-restore", transforms: [["flag: c.flag, ss, z:", "flag: c.flag, ss: null, z:"]] },
+  { id: "strong-time-lost-on-restore", transforms: [["flag: c.flag, ss, ssp:", "flag: c.flag, ss: null, ssp:"]] },
   { id: "strong-clusters-left-out-of-meta", transforms: [["      alerts: alertRows(),\n", ""]] },
 ];
 
@@ -683,8 +706,12 @@ const NORM_PLANTS = [
   { id: "volatility-gap-as-a-fraction", transforms: [["(p.iv - u.iv30) * 100 : null", "(p.iv - u.iv30) : null"]] },
   { id: "cluster-keeps-its-last-print", transforms: [["    if (row.s > c.top) { c.top = row.s; c.z = row.z; c.ivg = row.ivg; }", "    if (row.s > c.top) c.top = row.s;\n    c.z = row.z; c.ivg = row.ivg;"]] },
   { id: "missing-typical-move-read-as-zero", transforms: [["Number.isFinite(col[i]) && col[i] > 0 ? col[i] / scale : null", "true ? (Number(col[i]) || 0) / scale : null"]] },
-  { id: "norms-lost-on-restore", transforms: [["ss, z: Number.isFinite(c.z) ? c.z : null", "ss, z: null"]] },
+  { id: "norms-lost-on-restore", transforms: [["c.ssp : null, z: Number.isFinite(c.z) ? c.z : null", "c.ssp : null, z: null"]] },
   { id: "percentile-kept-past-a-hundred", transforms: [["ivp: p !== null && p <= 100 ? p : null", "ivp: p"]] },
+  { id: "strong-price-from-each-print", transforms: [["    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) { c.ss = p.at; c.ssp = Number.isFinite(p.spot) && p.spot > 0 ? p.spot : null; }", "    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) c.ss = p.at;\n    c.ssp = p.spot;"]] },
+  { id: "strong-price-lost-on-restore", transforms: [["ss, ssp: ss !== null && Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null,", "ss, ssp: null,"]] },
+  { id: "restore-keeps-the-later-price", transforms: [["{ held.ss = ss; held.ssp = Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null; }", "held.ss = ss;"]] },
+  { id: "percentile-left-off-the-prints", transforms: [["return { z, ivg, ivp: Number.isFinite(u.ivp) ? Math.round(u.ivp) : null };", "return { z, ivg, ivp: null };"]] },
 ];
 
 const ALERT_PLANTS = [

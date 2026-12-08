@@ -185,6 +185,7 @@
         { label: "30-day IV percentile", unit: "of 100", get: (c) => (finite(c.ivp) ? c.ivp : null) },
         { label: "First print", unit: "TRT", get: (c) => (finite(c.first) ? clock(c.first, true) : null) },
         { label: "Strong from", unit: "TRT", get: (c) => (finite(c.ss) ? clock(c.ss, true) : null) },
+        { label: "Stock price when strong", unit: "$", get: (c) => (finite(c.ssp) ? c.ssp : null) },
         { label: "Last print", unit: "TRT", get: (c) => (finite(c.last) ? clock(c.last, true) : null) },
         { label: "Note", get: (c) => (c.note && c.note.text ? c.note.text : null) },
         { label: "Note by", get: (c) => (c.note ? (c.note.by === "model" ? "Neuron" : "rule") : null) },

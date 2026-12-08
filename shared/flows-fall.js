@@ -195,11 +195,11 @@ export function stretchOf(k, spot, sig, sessions) {
 }
 
 export function normsOf(p, u, session) {
-  if (!p || !u) return { z: null, ivg: null };
+  if (!p || !u) return { z: null, ivg: null, ivp: null };
   const left = sessionsBetween(session, p.e);
   const z = stretchOf(p.k, p.spot, u.sig, left === null ? null : Math.max(1, left));
   const ivg = Number.isFinite(p.iv) && p.iv > 0 && Number.isFinite(u.iv30) && u.iv30 > 0 ? (p.iv - u.iv30) * 100 : null;
-  return { z, ivg };
+  return { z, ivg, ivp: Number.isFinite(u.ivp) ? Math.round(u.ivp) : null };
 }
 
 const signedRound = (v, dp) => {
@@ -305,6 +305,7 @@ export function rowOf(p, verdict, parts, score, level, norms = null) {
     rk: verdict.reportKnown ? 1 : 0,
     z: norms ? signedRound(norms.z, 2) : null,
     ivg: norms ? signedRound(norms.ivg, 2) : null,
+    ivp: norms && Number.isFinite(norms.ivp) ? norms.ivp : null,
   };
 }
 
@@ -359,7 +360,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     let c = clusters.get(key);
     if (!c) {
       if (clusters.size >= limits.clustersMax) return null;
-      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0, ss: null, z: null, ivg: null };
+      c = { ck: key, t: p.t, r: p.r, e: p.e, first: p.at, last: p.at, n: 0, ct: 0, pc: 0, ks: new Set(), top: 0, sw: 0, strong: 0, flag: 0, ss: null, ssp: null, z: null, ivg: null };
       clusters.set(key, c);
     }
     c.n++;
@@ -372,7 +373,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     if (p.sweep) c.sw++;
     if (row.lv === "strong") c.strong++;
     if (row.lv === "flag") c.flag++;
-    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) c.ss = p.at;
+    if (c.ss === null && clusterScore(c, rule) >= rule.strongAt) { c.ss = p.at; c.ssp = Number.isFinite(p.spot) && p.spot > 0 ? p.spot : null; }
     return c;
   }
 
@@ -442,6 +443,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
     ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc,
     ks: c.ks.size, top: c.top, s: clusterScore(c, rule), sw: c.sw, strong: c.strong, flag: c.flag, ...newsFor(c),
     z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null, ivp: ivpOf(c.t),
+    ssp: Number.isFinite(c.ssp) ? c.ssp : null,
   });
 
   function clusterRows(max = limits.clustersSent) {
@@ -492,7 +494,7 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       const ks = new Set(Array.isArray(c.ks) ? c.ks.filter((k) => Number.isFinite(k)) : []);
       const ss = Number.isFinite(c.ss) ? c.ss : null;
       if (!held) {
-        const fresh = { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, sw: c.sw, strong: c.strong, flag: c.flag, ss, z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null };
+        const fresh = { ck: c.ck, t: c.t, r: c.r, e: c.e, first: c.first, last: c.last, n: c.n, ct: c.ct, pc: c.pc, ks, top: c.top, sw: c.sw, strong: c.strong, flag: c.flag, ss, ssp: ss !== null && Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null, z: Number.isFinite(c.z) ? c.z : null, ivg: Number.isFinite(c.ivg) ? c.ivg : null };
         if (fresh.ss === null && clusterScore(fresh, rule) >= rule.strongAt) fresh.ss = Number.isFinite(c.last) ? c.last : null;
         clusters.set(c.ck, fresh);
         continue;
@@ -502,8 +504,8 @@ export function createFallBook({ limits = FALL_LIMITS, rule = FALL_RULE } = {}) 
       if (c.first < held.first) held.first = c.first;
       if (c.last > held.last) held.last = c.last;
       if (c.top > held.top) { held.top = c.top; held.z = Number.isFinite(c.z) ? c.z : null; held.ivg = Number.isFinite(c.ivg) ? c.ivg : null; }
-      if (ss !== null && (held.ss === null || ss < held.ss)) held.ss = ss;
-      if (held.ss === null && clusterScore(held, rule) >= rule.strongAt) held.ss = held.last;
+      if (ss !== null && (held.ss === null || ss < held.ss)) { held.ss = ss; held.ssp = Number.isFinite(c.ssp) && c.ssp > 0 ? c.ssp : null; }
+      if (held.ss === null && clusterScore(held, rule) >= rule.strongAt) { held.ss = held.last; held.ssp = null; }
     }
     for (const id of Array.isArray(saved.seen) ? saved.seen : []) if (typeof id === "string") remember(id);
     if (Number.isFinite(saved.lastAt) && (lastAt === null || saved.lastAt > lastAt)) lastAt = saved.lastAt;

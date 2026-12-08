@@ -109,8 +109,7 @@
   const NS = "http://www.w3.org/2000/svg";
   const moneyOf = (cents) => (finite(cents) ? F.money(cents / 100) : DASH);
   const reachOf = (z) => (finite(z) && z >= 0.05 ? F.px(z, 1) + " typical moves out" : null);
-  const paidOf = (g) => (finite(g) && Math.abs(g) >= 0.05 ? F.signed(g, 1) + " pts vs 30-day IV" : null);
-  const rankOf = (p) => (finite(p) ? "IV percentile " + F.int(p) : null);
+  const distanceOf = (z) => (!finite(z) || z < 0 ? null : z === 0 ? "at the spot" : z < 0.05 ? "under 0.1 typical moves out" : reachOf(z));
   const rightWord = (r) => (r === "c" ? "Call" : r === "p" ? "Put" : DASH);
 
   const HASH_CK = /^([A-Z][A-Z0-9.-]{0,9})\|([cp])\|(\d{4}-\d{2}-\d{2})$/;
@@ -313,9 +312,10 @@
     return row ? list.find((c) => c.ck === row.ck) || null : null;
   }
 
-  function factLine(label, value) {
+  function factLine(label, value, why) {
     const p = el("span", "wf-fact");
-    p.append(el("i", "", label), document.createTextNode(" " + value));
+    p.append(el("i", "", label), document.createTextNode(" " + (value === null ? DASH : value)));
+    if (value === null && why) p.title = why;
     return p;
   }
 
@@ -364,9 +364,10 @@
       factLine("Size", F.int(row.sz) + " × $" + F.px(row.px)),
       factLine("Premium", moneyOf(row.pc)),
       factLine("Spot", finite(row.sp) ? "$" + F.px(row.sp) : DASH),
+      factLine("Distance", distanceOf(row.z), "No typical move or spot for this name in the nightly universe"),
       factLine("IV", finite(row.iv) ? F.pct(row.iv, 1) : DASH),
-      factLine("Distance", reachOf(row.z) || DASH),
-      factLine("IV vs 30-day", finite(row.ivg) ? F.signed(row.ivg, 1) + " pts" : DASH),
+      factLine("IV vs 30-day", finite(row.ivg) ? F.signed(row.ivg, 1) + " pts" : null, "No 30-day IV for this name at the last close, or no IV with the print"),
+      factLine("IV percentile", finite(row.ivp) ? F.int(row.ivp) : null, "No IV percentile for this name in the nightly universe"),
       factLine("Δ", finite(row.dl) ? F.px(row.dl, 2) : DASH),
       factLine("OI", finite(row.oi) ? F.int(row.oi) : DASH),
       factLine("Volume", finite(row.vol) ? F.int(row.vol) : DASH),
@@ -390,17 +391,23 @@
     const note = (t) => { const n = el("p", "", t); n.title = t; return n; };
     if (c) {
       notes.append(clusterLine("Cluster: " + F.int(c.n) + (c.n === 1 ? " print" : " prints") + ", " + moneyOf(c.pc) + ", " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + ", score " + c.s + ", " + (c.last > c.first ? clock(c.first) + " to " + clock(c.last) : "at " + clock(c.first)) + " TRT."));
-      const norms = [reachOf(c.z), paidOf(c.ivg), rankOf(c.ivp)].filter(Boolean);
-      if (norms.length) notes.append(note("Best print against the name's own past: " + norms.join(", ") + "."));
       notes.append(note(headlineText(c)));
     }
     notes.append(note(row.rk ? "No earnings report dated before this expiry in the nightly universe." : "No report date for this name in the nightly universe, so one before expiry is not ruled out."));
     detail.append(notes);
+    fitDetail();
     const go = el("a", "wf-go", "Open " + row.t);
     go.href = "/flows/ticker/?t=" + encodeURIComponent(row.t);
     const hd = $("wfCard").querySelector(".wf-ph");
     const old = hd.querySelector(".wf-go");
     if (old) old.replaceWith(go); else hd.append(go);
+  }
+
+  function fitDetail() {
+    for (const n of detail.querySelectorAll(".wf-notes .is-cluster")) {
+      if (detail.scrollHeight <= detail.clientHeight + 0.5) break;
+      n.hidden = true;
+    }
   }
 
   function clusterLine(t) {
