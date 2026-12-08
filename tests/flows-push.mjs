@@ -256,10 +256,13 @@ function rig(H, { start = T1, env = {}, store = memoryStore(), status = () => 20
   };
   const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
   const drain = async () => {
-    for (let i = 0; i < 600; i++) {
+    const until = Date.now() + 20000;
+    while (Date.now() < until) {
       await new Promise((res) => setImmediate(res));
-      if (!hub.push.busy && !hub.push.loading && !hub.push.queue.length) return;
+      if (!hub.push.busy && !hub.push.loading) return;
+      await new Promise((res) => setTimeout(res, 2));
     }
+    throw new Error("the mailroom did not settle within 20 s: " + JSON.stringify({ busy: hub.push.busy, loading: !!hub.push.loading, queued: hub.push.queue.length, t: state.t, subs: hub.push.subs && hub.push.subs.length }));
   };
   const run = async (seconds, stepMs = 250) => {
     for (let i = 0; i < seconds * 1000 / stepMs; i++) {
