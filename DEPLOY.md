@@ -3938,6 +3938,43 @@ is not needed on bytes' account. If the bytes still matter, the lever is on the
 server: fewer px names, or a slower px cadence for the names no module on the
 page shows.
 
+#### Notifications from the Waterfall (release 2.47.0)
+
+What it does: when a cluster turns strong in the regular session, the rail's object sends a
+Web Push message to every device the owner turned on from the bell in the Waterfall's title
+row: the ticker and side, score, premium, prints, expiry and the time in TRT, opening the
+Waterfall on the cluster when tapped. Several clusters at one moment go as one message. Each
+cluster is sent at most once a session (it is written into the session's sent list in the
+object's storage before it is sent), none older than ten minutes, at most 40 a session; a
+cluster restored after a restart is never sent.
+
+What it holds: an ES256 signing key, made the first time it is needed, and the devices (at most
+8 a member, 32 in all), both in the object's own storage, never in D1 and never in the
+dashboard. A device is accepted only with an https address on the browsers' push services
+(Google, Mozilla, Microsoft, Apple). Each message is encrypted for its device (RFC 8291) and
+signed (RFC 8292); no third-party notification service is involved. The object makes no HTTP
+call itself: its mailroom, `shared/flows-push-post.js`, is handed the sender.
+
+On an iPhone: a push reaches only a site opened from the Home Screen as an app. While
+notifications are open to the reader, the Waterfall's head names the Flows app manifest
+(`assets/data/flows-app.webmanifest`, scope `/flows/`) and its touch icon, and the dialog says
+to use Share, then Add to Home Screen. The service worker is served at `/flows/push-sw.js`.
+
+How to look: `fall.push` in `/api/rt/status` (owner only) counts messages, sent, gone, limited,
+retry, refused, failed, capped and lost, and `last.codes` holds the push services' answers to the
+last delivery (201 delivered to the service; 401 or 403 the signature refused; 400 or 413 the
+message; 404 or 410 a subscription that ended, after which the device is dropped; `none` no
+answer within 5 s). The bell's Send a test sends one message to the reader's own devices, at
+most once a minute.
+
+How to turn it off: `FLOWS_FALL_PUSH = "off"` stops every message and hides the bell; `on` opens
+it to every member the Waterfall admits; any other value is off. The stored key and devices stay
+in the object's storage and are used again when it is turned back on. Change `wrangler.toml`,
+since a deploy overwrites the dashboard.
+
+Not proven yet: a message through a real push service to a real device, and the app on a real
+iPhone. The first is the owner's test from the bell after the deploy.
+
 #### Strong Waterfall clusters on every page (release 2.37.0)
 
 What it does: the Neuron's orb, on every Flows page that loads the rail client and has a top bar,
