@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import * as B from "../scripts/build-flows-glass.mjs";
 import * as O from "../shared/flows-optics.js";
+import { G2_ROLES } from "../shared/flows-g2.js";
+import { measureText, low } from "./lib/glass-world.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ORIGIN = "https://example.test";
@@ -16,6 +18,7 @@ const eq = (a, b, msg) => { checks++; assert.deepStrictEqual(a, b, msg); };
 
 const SHEET = "/assets/css/ground.css", CLIENT = "/assets/js/flows-glass.js";
 const FIELD = O.fieldOf(O.fieldList());
+const OPTICS = B.buildOptics();
 const VERSION = readFileSync(path.join(ROOT, "assets/version.txt"), "utf8").trim();
 const CANVAS = `<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="${CLIENT}?v=${VERSION}"></canvas>`;
 const SCRIPT = `<script src="${CLIENT}?v=${VERSION}" defer></script>`;
@@ -40,7 +43,7 @@ function markupProblems(html) {
   eq(tracked.filter((f) => !SITE.includes(f)), ["lab/lesson.html"], "and the one tracked page outside Flows that does not is the legacy lesson redirect, which draws nothing");
   for (const f of SITE) eq(markupProblems(readFileSync(path.join(ROOT, f), "utf8")), [], `${f}: THE SAME GROUND AS FLOWS: the generated ground sheet is its last stylesheet, the ground's canvas the first child of its body with the client as its worker, and the client the last element of the body, deferred`);
   const sheet = readFileSync(path.join(ROOT, SHEET.slice(1)), "utf8");
-  eq(sheet, B.siteGroundCss(), "the ground sheet is the build's, written by node scripts/build-flows-glass.mjs from the one field table");
+  eq(sheet, OPTICS.site, "the ground sheet is the build's, written by node scripts/build-flows-glass.mjs from the one field table and the one glass");
   ok(sheet.includes(`--ground: ${B.groundCss(FIELD)};`) && sheet.includes(`--gl-field: ${B.fieldCss(FIELD)};`), "it sets the site's ground to the field's first paint, the same gradient Flows paints under its canvas, and hands the client the field's table");
   const glass = readFileSync(path.join(ROOT, "assets/css/flows-glass.css"), "utf8");
   ok(glass.includes(`--gl-ground: ${B.groundCss(FIELD)};`) && glass.includes(`--gl-field: ${B.fieldCss(FIELD)};`), "and Flows' own glass sheet carries the same first paint and the same table, so there is one ground");
@@ -74,7 +77,7 @@ function compare(image, frame) {
   return { differ, worst, of: frame.cols * frame.rows * 3 };
 }
 
-async function open(browser, url, { viewport = DESK, opaque = false, contrast = false, forced = false, patch = null, wait = true } = {}) {
+async function open(browser, url, { viewport = DESK, opaque = false, contrast = false, forced = false, patch = null, wait = true, caveat = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: "reduce", forcedColors: forced ? "active" : "none" });
   const page = await ctx.newPage();
   const asked = [], errors = [];
@@ -93,6 +96,7 @@ async function open(browser, url, { viewport = DESK, opaque = false, contrast = 
     if (existsSync(f) && statSync(f).isDirectory()) f = path.join(f, "index.html");
     if (!existsSync(f)) return route.fulfill({ status: 404, body: "" });
     const key = path.relative(ROOT, f);
+    if (caveat && key.endsWith(".html")) return route.fulfill({ body: readFileSync(f, "utf8").replace('id="fxGround"', 'id="fxGround" data-caveat="ok"'), contentType: MIME[".html"] });
     if (patch && patch[key]) {
       let src = readFileSync(f, "utf8");
       for (const [from, to] of patch[key]) {
@@ -129,6 +133,47 @@ async function judge(world) {
 
 const PAGES = [["the landing page", "/"], ["the Lab", "/lab/"], ["Articles", "/articles/"], ["the not-found page", "/404.html"], ["the Daily Mastery Review", "/lab/review/"], ["the placement diagnostic", "/lab/placement/"], ["the skill challenge", "/lab/challenge/"], ["a Lab project", "/lab/projects/factor-pricing-lab/"]];
 
+
+const SHELL = readFileSync(path.join(ROOT, "assets/css/flows.css"), "utf8");
+const tokenIn = (css, name) => new RegExp(`(?:^|[\\s;{])${name}:\\s*([^;]+);`).exec(css)[1].trim();
+const TINT = { pane: tokenIn(SHELL, "--mat-regular"), control: tokenIn(SHELL, "--glass-ctl") };
+const FROST = { pane: OPTICS.report.frost.pane, control: OPTICS.report.frost.control };
+const CORNER = G2_ROLES.pane;
+const GLASS_PAGES = [["the Lab", "/lab/", [DESK, PHONE]], ["the Daily Mastery Review", "/lab/review/", [DESK]], ["the placement diagnostic", "/lab/placement/", [DESK]], ["the skill challenge", "/lab/challenge/", [DESK]], ["a Lab project", "/lab/projects/factor-pricing-lab/", [DESK]], ["Articles", "/articles/", [DESK]]];
+const ALL_GLASS = B.SITE_GLASS.flatMap((g) => g.selectors);
+const SHADED = B.SITE_GLASS.filter((g) => g.shade).flatMap((g) => g.selectors);
+const n4 = (n) => String(Number(n.toFixed(4)));
+
+const glassOf = (page) => page.evaluate(({ table, tint, frost }) => {
+  const probe = document.createElement("div");
+  probe.style.position = "absolute";
+  document.body.append(probe);
+  const want = {};
+  for (const slab of Object.keys(tint)) {
+    probe.style.background = tint[slab];
+    probe.style.backdropFilter = frost[slab];
+    const cs = getComputedStyle(probe);
+    want[slab] = { bg: cs.backgroundColor, frost: cs.backdropFilter };
+  }
+  probe.remove();
+  const body = getComputedStyle(document.body);
+  const urlOf = (v) => { const m = /url\("?([^")]+)"?\)/.exec(v || ""); return m ? m[1] : ""; };
+  const out = [];
+  table.forEach((g, gi) => {
+    for (const sel of g.selectors) for (const el of document.querySelectorAll(sel)) {
+      if (table.findIndex((h) => h.selectors.some((q) => el.matches(q))) !== gi) continue;
+      const cs = getComputedStyle(el), rim = urlOf(body.getPropertyValue("--gl-rim-" + g.rim));
+      out.push({
+        sel, slab: g.slab, rim: g.rim, radius: g.radius,
+        bg: cs.backgroundColor, wantBg: want[g.slab].bg, frost: cs.backdropFilter, wantFrost: want[g.slab].frost,
+        shape: cs.cornerTopLeftShape, radii: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius],
+        rim: urlOf(cs.borderImageSource) === rim && rim.startsWith("data:image/png;base64,"), source: cs.borderImageSource.slice(0, 40), edge: cs.boxShadow,
+      });
+    }
+  });
+  return out;
+}, { table: B.SITE_GLASS, tint: TINT, frost: FROST });
+
 const browser = await chromium.launch();
 try {
   for (const [name, url] of PAGES) for (const viewport of url === "/" || url === "/lab/" ? [DESK, PHONE] : [DESK]) {
@@ -158,6 +203,99 @@ try {
     await w.ctx.close();
   }
 
+
+  const met = new Set();
+  for (const [name, url, sizes] of GLASS_PAGES) for (const viewport of sizes) {
+    const w = await open(browser, url, { viewport });
+    const got = await glassOf(w.page);
+    ok(got.length > 0, `${name} at ${viewport.width}: the page carries glass surfaces`);
+    for (const g of got) {
+      met.add(g.sel);
+      const r = `${n4(g.radius * CORNER.scale)}px`;
+      eq([g.bg, g.frost], [g.wantBg, g.wantFrost], `${name} at ${viewport.width}: ${g.sel} IS THE ${g.slab.toUpperCase()} SLAB OF FLOWS, its tint (${TINT[g.slab]}) absorbed through the stated thickness and its frost scattered by it`);
+      eq([g.shape, g.radii], [`superellipse(${CORNER.k})`, [r, r, r, r]], `${name} at ${viewport.width}: ${g.sel} has the house G2 corner of a ${g.radius} px design radius, a superellipse on a corner box ${CORNER.scale} times it`);
+      ok(g.rim, `${name} at ${viewport.width}: ${g.sel} carries the ${g.rim} rim the build cut from the optics leaf for that slab and radius (${g.source})`);
+      ok(/inset/.test(g.edge), `${name} at ${viewport.width}: ${g.sel} keeps an inside edge (${g.edge.slice(0, 60)})`);
+    }
+    const lifted = await w.page.evaluate((seek) => {
+      let n = 0;
+      for (const el of document.body.querySelectorAll("*")) {
+        const p = getComputedStyle(el).position;
+        if ((p === "fixed" || p === "sticky") && el.id !== "fxGround" && !el.querySelector(seek) && !el.closest(seek)) { el.style.setProperty("visibility", "hidden", "important"); n++; }
+      }
+      return n;
+    }, ALL_GLASS.join(", "));
+    ok(lifted >= 1, `${name} at ${viewport.width}: the fixed bar that scrolls over the cards is set aside while the text under it is measured (${lifted})`);
+    const runs = await measureText(w.page, { within: ALL_GLASS.join(", "), scrollSteps: 6 });
+    ok(runs.length > 0, `${name} at ${viewport.width}: text on the glass is measured (${runs.length} runs)`);
+    eq(low(runs), [], `${name} at ${viewport.width}: EVERY TEXT RUN ON THE GLASS READS AT 4.5:1 (3:1 when large) over the pixels under it`);
+    eq(w.errors, [], `${name}: no page error`);
+    await w.ctx.close();
+  }
+  eq(ALL_GLASS.filter((sel) => !met.has(sel)), [], "every surface the build lists for the site is met on one of its pages, so no row of the table is dead");
+
+  for (const [mode, how] of [["reduced transparency", { opaque: true }], ["more contrast", { contrast: true }], ["forced colours", { forced: true }]]) {
+    const w = await open(browser, "/lab/", { ...how, wait: false });
+    await w.page.waitForTimeout(600);
+    const got = await glassOf(w.page);
+    ok(got.length > 0 && got.every((g) => g.frost === "none" && !g.rim && /^none/.test(g.source)), `UNDER ${mode.toUpperCase()} no site surface is frosted or carries a rim`);
+    if (mode !== "forced colours") ok(got.every((g) => !/, 0\.\d+\)$/.test(g.bg)), `and every one stands on an opaque colour (${[...new Set(got.map((g) => g.bg))].join(", ")})`);
+    await w.ctx.close();
+  }
+
+  const gl = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+  try {
+    for (const [name, url] of [["the Lab", "/lab/"], ["the Daily Mastery Review", "/lab/review/"], ["Articles", "/articles/"]]) {
+      const w = await open(gl, url, { caveat: true });
+      const on = await w.page.waitForFunction(() => document.documentElement.dataset.glass === "gl", null, { timeout: 30000 }).then(() => true, () => false);
+      ok(on, `${name}: THE SHADER TAKES THE SITE'S GLASS, the same WebGL2 rim Flows draws, once the page accepts the software rasteriser`);
+      await w.page.waitForTimeout(400);
+      const lit = await w.page.evaluate((seek) => {
+        const vh = innerHeight, vw = innerWidth, out = { want: 0, lit: 0, zero: 0, tiles: 0, other: 0 };
+        for (const el of document.querySelectorAll(seek)) {
+          const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+          if (cs.display === "none" || r.width < 12 || r.height < 12 || r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) continue;
+          out.want++;
+          if (el.hasAttribute("data-gl")) { out.lit++; if (cs.borderImageWidth.split(" ").every((v) => parseFloat(v) === 0)) out.zero++; out.tiles += (el.shadowRoot || el).querySelectorAll("canvas.fx-rim").length; }
+        }
+        out.other = [...document.querySelectorAll("[data-gl]")].filter((el) => !el.matches(seek)).length;
+        return out;
+      }, SHADED.join(", "));
+      ok(lit.want > 0 && lit.lit === lit.want && lit.zero === lit.lit && lit.tiles >= lit.lit, `${name}: every sought surface in view is drawn by the shader, its stylesheet rim handed over and its strips in place (${JSON.stringify(lit)})`);
+      eq(lit.other, 0, `${name}: and the shader draws nothing the build did not list`);
+      await w.ctx.close();
+    }
+    const broken = { "assets/css/ground.css": [[/    --gl-rim-chrome-22: url\("data:image\/png;base64,[^"]+"\) \d+ \/ \d+px;\n/.exec(readFileSync(path.join(ROOT, "assets/css/ground.css"), "utf8"))[0], ""]] };
+    const w = await open(gl, "/lab/", { caveat: true, patch: broken });
+    const on = await w.page.waitForFunction(() => document.documentElement.dataset.glass === "gl", null, { timeout: 8000 }).then(() => true, () => false);
+    ok(!on, "PLANTED WRONG BUILD FAILS: a site sheet that hands the shader its kinds without one of their rims leaves the stylesheet rim in place");
+    await w.ctx.close();
+  } finally {
+    await gl.close();
+  }
+
+  const glassPlants = [
+    ["a card left out of the glass", { "assets/css/ground.css": [[":is(.today, .path-card, .model-card, .project-card, .review-app, .review-brief, .placement-app, .project-workbench, .method-grid, .review-explainer ol, .account,", ":is(.path-card, .model-card, .project-card, .review-app, .review-brief, .placement-app, .project-workbench, .method-grid, .review-explainer ol, .account,"]] }],
+    ["the pane-14 rim on a 22 px card", { "assets/css/ground.css": [["{ border-image: var(--gl-rim-pane-22, none);", "{ border-image: var(--gl-rim-pane-14, none);"]] }],
+    ["the frost of a thinner slab", { "assets/css/ground.css": [["--site-frost-pane: blur(24px)", "--site-frost-pane: blur(12px)"]] }],
+    ["a circular corner", { "assets/css/ground.css": [["corner-shape: superellipse(1.6); border-radius: 28.6px;", "border-radius: 22px;"]] }],
+  ];
+  for (const [title, patch] of glassPlants) {
+    const w = await open(browser, "/lab/", { patch });
+    const got = await glassOf(w.page);
+    const r = (g) => `${n4(g.radius * CORNER.scale)}px`;
+    const fine = got.every((g) => g.bg === g.wantBg && g.frost === g.wantFrost && g.shape === `superellipse(${CORNER.k})` && g.radii.every((v) => v === r(g)) && g.rim);
+    ok(!fine, "PLANTED WRONG BUILD FAILS: " + title);
+    await w.ctx.close();
+  }
+  {
+    const w = await open(browser, "/lab/", { opaque: true, wait: false, patch: { "assets/css/ground.css": [[/\n@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\), \(forced-colors: active\) \{\n  body:not\(\.flows-body\) \{[^\n]+\n\}/.exec(readFileSync(path.join(ROOT, "assets/css/ground.css"), "utf8"))[0], ""]] } });
+    await w.page.waitForTimeout(600);
+    const got = await glassOf(w.page);
+    ok(!got.every((g) => g.frost === "none" && !g.rim), "PLANTED WRONG BUILD FAILS: the glass's drop block deleted, so reduced transparency keeps the frost");
+    await w.ctx.close();
+  }
+
   const plants = [
     ["the landing page's own ground layer over the canvas", "/", { "assets/css/home.css": [["  z-index: -3;\n  pointer-events: none;\n  background: var(--ground);", "  z-index: -1;\n  pointer-events: none;\n  background: var(--ground);"]] }],
     ["a page without the ground sheet", "/articles/", { "articles/index.html": [[`<link rel="stylesheet" href="${SHEET}?v=${VERSION}">`, ""]] }],
@@ -174,4 +312,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`✓ site-ground-render: ${checks} checks — every page of the site outside Flows links the generated ground sheet last, carries the ground's canvas first and the client last; the landing page, the Lab, Articles, the not-found page, the review, the placement, the challenge and a project draw the same field Flows draws, value for value against the leaf; the three reader preferences keep the flat base; and the planted wrong builds each fail`);
+console.log(`✓ site-ground-render: ${checks} checks — every page of the site outside Flows links the generated ground sheet last, carries the ground's canvas first and the client last; the landing page, the Lab, Articles, the not-found page, the review, the placement, the challenge and a project draw the same field Flows draws, value for value against the leaf; the site's cards are the same glass as Flows' panes and controls (the slab's tint and frost, the rim the build cut for each slab and radius, the house G2 corner), every text run on them reads at 4.5:1, the WebGL2 rim shader takes the cards the build lists and nothing else, and the three reader preferences keep the flat base and opaque cards; and the planted wrong builds each fail`);
