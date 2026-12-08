@@ -5,6 +5,7 @@ import { RT_OBJECT_NAME, rtSwitches } from "../shared/flows-rt.js";
 import { fallDayRows } from "../shared/flows-fall-day.js";
 import { readFallDayDoc, readFallDayLast } from "./fall-day.js";
 import { withOutcomes } from "./fall-out.js";
+import { easternDay } from "../shared/flows-freshness.js";
 
 export const FALL_READ_MS = 1500;
 
@@ -70,7 +71,7 @@ async function fallLive(env, timeoutMs) {
   }
 }
 
-export async function askToolData(env, keys, { read, label, fallOpen = false, fallDay = null } = {}) {
+export async function askToolData(env, keys, { read, label, fallOpen = false, fallDay = null, ledger = null, now = Date.now() } = {}) {
   const want = new Set(Array.isArray(keys) ? keys : []);
   const jobs = [];
   if (want.has("alerts")) jobs.push(["alerts", alertsRecord(env, read)]);
@@ -83,6 +84,10 @@ export async function askToolData(env, keys, { read, label, fallOpen = false, fa
   }
   if (want.has("neuron")) jobs.push(["neuron", readNowBody(env, { label }).catch(() => null)]);
   if (want.has("waterfall")) jobs.push(["waterfall", fallRows(env, { open: fallOpen, day: fallDay })]);
+  if (want.has("events")) jobs.push(["events", read(env, "events").then((s) => (s ? parse(s.payload) : null), () => null)]);
+  if (want.has("ledger")) jobs.push(["ledger", typeof ledger === "function" ? Promise.resolve().then(() => ledger(env, now)).catch(() => null) : Promise.resolve(null)]);
   const vals = await Promise.all(jobs.map(([, p]) => p));
-  return Object.fromEntries(jobs.map(([k], i) => [k, vals[i]]));
+  const out = Object.fromEntries(jobs.map(([k], i) => [k, vals[i]]));
+  if (want.has("events")) Object.assign(out, { now, today: easternDay(now) });
+  return out;
 }

@@ -50,7 +50,7 @@ import { flowsEventRiskRows } from "./server/routes/flows-eventrisk.js";
 import { eventRiskOpen } from "./shared/flows-er-switch.js";
 import { flowsOracleRows } from "./server/routes/flows-oracle.js";
 import { flowsIdentityRows, keepsOwnCache } from "./server/routes/flows-identity.js";
-import { flowsLedgerRows } from "./server/routes/flows-ledger.js";
+import { flowsLedgerRows, ledgerReader } from "./server/routes/flows-ledger.js";
 import { flowsRotationRows } from "./server/routes/flows-rotation.js";
 import { flowsFallRows } from "./server/routes/flows-fall.js";
 import { flowsPushRows } from "./server/routes/flows-push.js";
@@ -984,6 +984,7 @@ function flowsLoginLimited(env) {
 }
 
 const FLOWS_STORE = createFlowsStore({ ensureFlowsTables: (env) => ensureFlowsTables(env) });
+const readLedgerView = ledgerReader({ store: FLOWS_STORE, ensureFlowsTables: (env) => ensureFlowsTables(env), readLiveRows: (db, ids, at) => FLOWS_LIVE.readLiveRows(db, ids, at) });
 const MEMBER_STORE = createMemberStore({ schemaSql: MEMBER_STATE_SCHEMA_SQL });
 const readFlowsPayload = (env, key, trace) => FLOWS_STORE.read(env, key, trace);
 
@@ -2142,13 +2143,13 @@ async function askQuestion(request) {
   if (raw === "") {
     throw new HttpError(400, "no_question", "Ask a question in the `question` field.");
   }
-  return { question: raw.slice(0, ASK_QUESTION_MAX), subject: askSubject(body) };
+  return { question: raw.slice(0, ASK_QUESTION_MAX), subject: askSubject(body), page: FLOWS_TOOLS.askPage(body && body.page, body && body.view) };
 }
 
-async function askPlan(env, question, subject, names) {
+async function askPlan(env, question, subject, names, page = null) {
   const chain = readChain(env);
   if (!env.AI || !chain.length) return { plan: null, guard: "no-model" };
-  const { system, user } = FLOWS_TOOLS.planPrompt(question, subject, names);
+  const { system, user } = FLOWS_TOOLS.planPrompt(question, subject, names, page);
   const said = await aiCall(env, aiDeps(env), { surface: "plan", chain,
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     opts: { maxTokens: FLOWS_TOOLS.ASK_TOOL.maxTokens, temperature: FLOWS_TOOLS.ASK_TOOL.temperature, schema: FLOWS_TOOLS.planSchema(names) } });
@@ -2158,7 +2159,7 @@ async function askPlan(env, question, subject, names) {
   return { plan, guard: plan ? null : "plan:unparsable", model: said.model || null };
 }
 
-async function askTools(env, question, subject, session) {
+async function askTools(env, question, subject, session, page = null) {
   const mode = FLOWS_TOOLS.askToolsMode(env);
   if (mode === "off" || !env.DB) return { by: "off", ran: [], facts: [], silences: [] };
   const fallOpen = FLOWS_FALL.fallOpen(env, rtIsOwner(rtSwitches(env), session && session.username));
@@ -2167,16 +2168,16 @@ async function askTools(env, question, subject, session) {
   let by = "rule";
   let guard = mode === "rule" ? "rule-mode" : null;
   if (mode === "model") {
-    const asked = await askPlan(env, question, subject, names).catch(() => ({ plan: null, guard: "unreachable" }));
+    const asked = await askPlan(env, question, subject, names, page).catch(() => ({ plan: null, guard: "unreachable" }));
     if (asked.plan) { plan = asked.plan; by = "model"; } else guard = asked.guard;
   }
-  if (plan === null) plan = FLOWS_TOOLS.rulePlan(question, askTicker(question, subject), names);
-  const data = plan.length ? await askToolData(env, FLOWS_TOOLS.toolKeys(plan), { read: readFlowsPayload, label: modelName, fallOpen, fallDay: FLOWS_TOOLS.askedSession(question) }) : {};
+  if (plan === null) plan = FLOWS_TOOLS.rulePlan(question, askTicker(question, subject), names, page);
+  const data = plan.length ? await askToolData(env, FLOWS_TOOLS.toolKeys(plan), { read: readFlowsPayload, label: modelName, fallOpen, fallDay: FLOWS_TOOLS.askedSession(question), ledger: readLedgerView }) : {};
   const out = FLOWS_TOOLS.runTools(plan, data);
   return { by, guard, ran: out.ran, facts: out.facts, silences: out.silences };
 }
 
-async function askAnswer(question, env, index, updatedAt, subject, ctx, session) {
+async function askAnswer(question, env, index, updatedAt, subject, ctx, session, page = null) {
 
   let pool = index;
   let neuronFacts = 0;
@@ -2196,7 +2197,7 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session)
   }
   const sel = FLOWS_ASK.selectFacts(pool, question,
     subject === null ? undefined : { subject: { tickers: [subject] } });
-  const [dossier, tools] = await Promise.all([askDossier(env, ctx, subject, question, session), askTools(env, question, subject, session)]);
+  const [dossier, tools] = await Promise.all([askDossier(env, ctx, subject, question, session), askTools(env, question, subject, session, page)]);
   const { picked: selected, withheld, capped } = sel;
   const picked = (dossier.facts.length ? selected.concat(dossier.facts) : selected).concat(tools.facts);
   const why = (dossier.facts.length ? sel.why + " Plus " + dossier.facts.length + (dossier.facts.length === 1 ? " fact" : " facts") + " from the company dossier." : sel.why) +

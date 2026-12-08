@@ -4,6 +4,8 @@ import { laterCandidate } from "./flows-horizon.js";
 import { clock } from "./flows-time.js";
 import { ivGapText, ivPctText, stretchText } from "./flows-fall-note.js";
 import { validDebrief } from "./flows-fall-debrief.js";
+import { addSessions } from "./flows-calendar.js";
+import { cleanLabel } from "./flows-dossier.js";
 
 export const ASK_TOOLS_SWITCH = "FLOWS_ASK_TOOLS";
 
@@ -24,6 +26,8 @@ export const ASK_TOOL = Object.freeze({
   partners: 5,
   reads: 3,
   clusters: 6,
+  macro: 8,
+  fda: 6,
 });
 
 export const ASK_TOOLS = Object.freeze({
@@ -34,6 +38,8 @@ export const ASK_TOOLS = Object.freeze({
   relations: "the names whose daily moves track one ticker's beyond the market",
   neuron: "the Neuron's latest live reads of the session's flagged flow",
   waterfall: "the Waterfall's clusters of option prints that scored strong in the session, for one ticker or for the whole market: premium, prints, strikes, sweeps, when each turned strong and the Neuron's note on it",
+  events: "the macro releases and the drug catalysts on the FDA calendar dated in the next few sessions, for the whole market or one ticker",
+  ledger: "the session's Premium ledger: the premium in the held flagged windows, the share takers bought with its bounds, net call and net put premium, and the sectors above or below their share",
 });
 
 export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS).filter((n) => n !== "waterfall"));
@@ -59,7 +65,53 @@ const ARGS = Object.freeze({
 });
 const NEEDS = Object.freeze({
   flagged: ["ticker", "right"], moves: ["k", "side"], screen: ["column", "order"], reports: ["days"], relations: ["ticker"], neuron: [], waterfall: ["ticker"],
+  events: ["ticker", "days"], ledger: [],
 });
+
+export const ASK_PAGES = Object.freeze({
+  overview: "Home, the day at a glance",
+  watch: "the reader's watchlist",
+  waterfall: "the Waterfall, the session's option prints scored by the site's rule",
+  long: "the Bullish board",
+  short: "the Bearish board",
+  ticker: "one name's page",
+  market: "the Market page",
+  moves: "Moves, every name's last move in its own typical days",
+  rotation: "Rotation, twelve funds placed by price",
+  flowlab: "the Flow Lab",
+  ledger: "the Premium ledger, the session's option premium by sector",
+  macro: "Macro, rates, currencies and commodities",
+  events: "Events, the reports, macro releases and drug catalysts ahead",
+  political: "Political, the stock trades members of Congress disclosed",
+  positioning: "Positioning, holdings, insider trades and short interest",
+  strategy: "Strategy",
+  desk: "the Premium desk",
+});
+
+export const PAGE_TOOLS = Object.freeze({
+  overview: Object.freeze(["neuron", "flagged"]),
+  waterfall: Object.freeze(["waterfall"]),
+  ticker: Object.freeze(["flagged", "relations"]),
+  market: Object.freeze(["flagged", "neuron"]),
+  moves: Object.freeze(["moves"]),
+  ledger: Object.freeze(["ledger"]),
+  events: Object.freeze(["events", "reports"]),
+});
+
+const VIEW = /^[a-z0-9-]{1,24}$/;
+
+export function askPage(page, view) {
+  const p = typeof page === "string" ? page.trim().toLowerCase() : "";
+  if (!Object.prototype.hasOwnProperty.call(ASK_PAGES, p)) return null;
+  const v = typeof view === "string" ? view.trim().toLowerCase() : "";
+  return { page: p, view: VIEW.test(v) ? v : null };
+}
+
+const pageLine = (page, allowed) => {
+  if (!page || !Object.prototype.hasOwnProperty.call(ASK_PAGES, page.page)) return "Page: none";
+  const tools = (PAGE_TOOLS[page.page] || []).filter((n) => allowed.includes(n));
+  return "Page: " + ASK_PAGES[page.page] + (page.view ? " (view " + page.view + ")" : "") + (tools.length ? "; what it shows is read by: " + tools.join(", ") : "");
+};
 
 export function planSchema(names) {
   const allowed = allowedOf(names);
@@ -85,17 +137,19 @@ export const PLAN_SYSTEM = [
   "You choose which stored readings of an options-flow site to look up before a question about the market is answered.",
   "Choose at most three lookups that bear on the question, and none when the question is about something else.",
   "When a lookup takes a ticker, use the ticker the question names, else the page's ticker, else leave it empty for the whole market.",
+  "When the question is about what the page shows, choose the lookups that read it.",
   "Fill every field of a lookup; fields a lookup does not use take any allowed value.",
   "Answer with JSON alone, in the form {\"tools\": [...]}.",
 ].join("\n");
 
-export function planPrompt(question, subject, names) {
+export function planPrompt(question, subject, names, page = null) {
   const allowed = allowedOf(names);
   const lines = ["Lookups:"];
   for (const [name, about] of Object.entries(ASK_TOOLS).filter(([n]) => allowed.includes(n))) lines.push("- " + name + ": " + about + (NEEDS[name].length ? " (fields used: " + NEEDS[name].join(", ") + ")" : ""));
   lines.push("Columns for screen: " + Object.entries(SCREEN_COLUMNS).map(([k, v]) => k + " (" + v + ")").join(", ") + ".");
   lines.push("");
   lines.push("Page ticker: " + (typeof subject === "string" && subject ? subject : "none"));
+  lines.push(pageLine(page, allowed));
   lines.push("Question: " + String(question || "").slice(0, 400));
   return { system: PLAN_SYSTEM, user: lines.join("\n") };
 }
@@ -132,7 +186,9 @@ export function parsePlan(text, names) {
   return planOf(doc.tools, names);
 }
 
-export function rulePlan(question, subject, names) {
+const DEICTIC = /\b(this page|this view|this tab|this chart|this screen|on here|here|what am i looking at|what (?:does|do) (?:this|these|it) show|explain (?:this|these|it)|what is this|what are these)\b/i;
+
+export function rulePlan(question, subject, names, page = null) {
   const q = String(question || "");
   const ticker = ARGS.ticker(subject);
   const calls = [];
@@ -147,6 +203,11 @@ export function rulePlan(question, subject, names) {
   if (ticker && /\b(relat\w*|correl\w*|together|peer\w*|similar|track\w*)\b/i.test(q)) calls.push({ name: "relations", ticker });
   if (/\b(implied vol\w*|\biv\b|volatil\w*)\b/i.test(q)) calls.push({ name: "screen", column: "iv30", order: /\b(low\w*|cheap\w*|least)\b/i.test(q) ? "low" : "high" });
   if (/\b(neuron|live read|right now|so far|this session|today)\b/i.test(q)) calls.push({ name: "neuron" });
+  if (/\b(macro|cpi|inflation|payroll\w*|jobs report|jobless|fomc|fed|economic|data release\w*|fda|drug\w*|catalyst\w*|trial\w*|calendar)\b/i.test(q)) calls.push({ name: "events", ticker, days: 5 });
+  if (/\b(ledger|takers?|sector shares?|(?:above|below) (?:its|their) share)\b/i.test(q)) calls.push({ name: "ledger" });
+  const own = page && PAGE_TOOLS[page.page] ? PAGE_TOOLS[page.page].map((name) => ({ name, ticker, right: "both", k: 2, side: "both", days: 5 })) : [];
+  if (own.length && DEICTIC.test(q)) return planOf(own.concat(calls), names);
+  if (own.length && !planOf(calls, names).length) return planOf(own, names);
   return planOf(calls, names);
 }
 
@@ -346,6 +407,81 @@ export function waterfallFacts(body, { ticker = "" } = {}) {
   return { facts, used: Math.min(rows.length, ASK_TOOL.clusters) };
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const PCT_RAW = /^[+\u2212-]?\d{1,6}(?:\.\d{1,4})?%$/;
+const PRECISION = Object.freeze({ month: "the month", quarter: "the quarter", half: "the half-year", early: "the early part of the year", mid: "the middle of the year", late: "the late part of the year", year: "the year" });
+
+const macroKey = (r) => r.at + "|" + r.event + "|" + (r.period || "");
+
+export function eventsFacts(payload, { ticker = "", days = 5 } = {}, { today = null, now = null } = {}) {
+  const doc = payload && typeof payload === "object" ? payload : null;
+  if (!doc) return { facts: [], used: 0, silence: "The events calendar is not published." };
+  if (typeof today !== "string" || !ISO_DAY.test(today) || !finite(now)) return { facts: [], used: 0, silence: "The session's date could not be read, so no event was placed." };
+  const end = addSessions(today, days);
+  if (end === null) return { facts: [], used: 0, silence: "The exchange calendar does not reach the next " + days + " sessions." };
+  const at = typeof doc.generatedAt === "string" ? doc.generatedAt : null;
+  const facts = [];
+  const silences = [];
+  if (!ticker) {
+    const macro = doc.macro && typeof doc.macro === "object" ? doc.macro : null;
+    if (!macro || macro.status !== "ok" || !Array.isArray(macro.rows)) silences.push("The macro calendar was not read for the session.");
+    else {
+      const seen = new Set();
+      const rows = [];
+      for (const r of macro.rows) {
+        if (!r || typeof r.at !== "string" || typeof r.day !== "string" || !ISO_DAY.test(r.day)) continue;
+        const ms = Date.parse(r.at);
+        const event = cleanLabel(r.event, 60);
+        if (!event || !Number.isFinite(ms) || ms <= now || r.day < today || r.day > end) continue;
+        const row = { at: r.at, ms, day: r.day, event, period: cleanLabel(r.period, 24), prev: typeof r.prevRaw === "string" && PCT_RAW.test(r.prevRaw.trim()) ? r.prevRaw.trim() : null };
+        if (seen.has(macroKey(row))) continue;
+        seen.add(macroKey(row));
+        rows.push(row);
+      }
+      rows.sort((a, b) => (a.ms - b.ms) || (a.event < b.event ? -1 : a.event > b.event ? 1 : 0));
+      facts.push(fact("events/macro/" + today + "/" + days, rows.length + (rows.length === 1 ? " macro release is" : " macro releases are") + " dated from " + today + " to " + end + ", the next " + days + " sessions.", "events", at));
+      for (const r of rows.slice(0, ASK_TOOL.macro)) {
+        facts.push(fact("events/macro/" + r.at + "/" + r.event, r.event + (r.period ? " for " + r.period : "") + " is due on " + r.day + " at " + clock(r.ms) + (r.prev ? ", its previous reading " + r.prev : "") + ".", "events", at));
+      }
+    }
+  }
+  const fda = doc.fda && typeof doc.fda === "object" ? doc.fda : null;
+  if (!fda || fda.status !== "ok" || !Array.isArray(fda.rows)) silences.push("The FDA calendar was not read for the session.");
+  else {
+    const rows = fda.rows.filter((r) => r && typeof r.t === "string" && r.tgt && typeof r.tgt.from === "string" && ISO_DAY.test(r.tgt.from))
+      .filter((r) => (ticker ? r.t === ticker : r.tgt.p === "day" && r.tgt.from >= today && r.tgt.from <= end));
+    const where = ticker ? " names " + ticker : " is dated from " + today + " to " + end;
+    facts.push(fact("events/fda/" + (ticker || today + "/" + days), rows.length + (rows.length === 1 ? " drug catalyst on the FDA calendar" : " drug catalysts on the FDA calendar") + where + (ticker && finite(fda.horizonDays) ? " in its next " + fda.horizonDays + " days" : "") + ".", "events", at, [ticker]));
+    for (const r of rows.slice(0, ASK_TOOL.fda)) {
+      const what = cleanLabel(r.cat, 40), drug = cleanLabel(r.drug, 60), ind = cleanLabel(r.ind, 60), stage = cleanLabel(r.st, 24);
+      const when = r.tgt.p === "day" ? "dated " + r.tgt.from : PRECISION[r.tgt.p] && typeof r.tgt.to === "string" ? "dated within " + PRECISION[r.tgt.p] + " from " + r.tgt.from + " to " + r.tgt.to : null;
+      if (!when) continue;
+      const parts = [r.t + ": " + (what || "a catalyst") + (drug ? " for " + drug : "") + (ind ? " in " + ind : "")];
+      if (stage && !/^unknown$/i.test(stage)) parts.push(stage);
+      parts.push(when);
+      facts.push(fact("events/fda/" + r.t + "/" + r.tgt.from + "/" + (drug || what || "x"), parts.join(", ") + ".", "events", at, [r.t]));
+    }
+  }
+  return { facts, used: facts.length, silence: silences.length ? silences.join(" ") : undefined };
+}
+
+export function ledgerFacts(view) {
+  const v = view && typeof view === "object" ? view : null;
+  if (!v) return { facts: [], used: 0, silence: "The Premium ledger could not be read." };
+  if (v.status !== "ok") return { facts: [], used: 0, silence: "The Premium ledger has no reading" + (typeof v.why === "string" && v.why ? ": " + v.why.replace(/\.?$/, ".") : ".") };
+  const label = v.period && typeof v.period.label === "string" ? v.period.label : null;
+  const asOf = v.period && typeof v.period.asOfText === "string" ? v.period.asOfText : null;
+  const at = v.period && typeof v.period.asOf === "string" ? v.period.asOf : null;
+  const head = "In the Premium ledger" + (label ? " for " + label : "") + (asOf ? ", as of " + asOf : "") + ": ";
+  const lines = [];
+  if (v.scope && typeof v.scope.line === "string") lines.push(["scope", v.scope.line]);
+  if (v.lean && v.lean.line && typeof v.lean.line.text === "string") lines.push(["lean", v.lean.line.text]);
+  (Array.isArray(v.reading) ? v.reading : []).forEach((t, i) => { if (typeof t === "string" && t) lines.push(["reading/" + i, t]); });
+  if (!lines.length) return { facts: [], used: 0, silence: "The Premium ledger has no reading." };
+  const facts = lines.map(([id, text]) => fact("ledger/" + id, head + text, "ledger", at));
+  return { facts, used: facts.length };
+}
+
 export function toolKeys(plan) {
   const keys = new Set();
   for (const c of Array.isArray(plan) ? plan : []) {
@@ -354,6 +490,8 @@ export function toolKeys(plan) {
     else if (c.name === "relations") keys.add("relations");
     else if (c.name === "neuron") keys.add("neuron");
     else if (c.name === "waterfall") keys.add("waterfall");
+    else if (c.name === "events") keys.add("events");
+    else if (c.name === "ledger") keys.add("ledger");
   }
   return [...keys].sort();
 }
@@ -372,6 +510,8 @@ export function runTools(plan, data) {
     else if (c.name === "relations") out = relationsFacts(d.relations ? d.relations(c.ticker) : null);
     else if (c.name === "neuron") out = neuronFacts(d.neuron);
     else if (c.name === "waterfall") out = waterfallFacts(d.waterfall, c);
+    else if (c.name === "events") out = eventsFacts(d.events, c, { today: d.today, now: d.now });
+    else if (c.name === "ledger") out = ledgerFacts(d.ledger);
     else continue;
     const seen = new Set(facts.map((f) => f.id));
     for (const f of out.facts) if (!seen.has(f.id)) facts.push(f);

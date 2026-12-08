@@ -220,7 +220,8 @@ const looseNum = (v) => {
 export function shapeEconomicCalendar(rows, { sessionDate = null, cap = MACRO_ROWS } = {}) {
   const close = sessionDate ? sessionCloseInstant(sessionDate) : null;
   const out = [];
-  let past = 0;
+  const byKey = new Map();
+  let past = 0, dup = 0;
   for (const r of Array.isArray(rows) ? rows : []) {
     if (!r || typeof r !== "object") continue;
     const at = vstr(r.time);
@@ -229,7 +230,7 @@ export function shapeEconomicCalendar(rows, { sessionDate = null, cap = MACRO_RO
     if (!event || !Number.isFinite(ms)) continue;
     if (close !== null && ms <= close) { past++; continue; }
     const day = easternDayOfInstant(at);
-    out.push({
+    const row = {
       at: new Date(ms).toISOString(),
       day,
       sd: sessionDate && day ? sessionsBetween(sessionDate, day) : null,
@@ -239,14 +240,26 @@ export function shapeEconomicCalendar(rows, { sessionDate = null, cap = MACRO_RO
       prev: looseNum(r.prev), prevRaw: r.prev === undefined ? null : r.prev,
       forecast: looseNum(r.forecast), forecastRaw: r.forecast === undefined ? null : r.forecast,
       period: vstr(r.reported_period),
-    });
+    };
+    const key = row.at + "|" + event + "|" + (row.period || "");
+    const held = byKey.get(key);
+    if (held !== undefined) {
+      dup++;
+      if (held.forecast === null && row.forecast !== null) {
+        out[out.indexOf(held)] = row;
+        byKey.set(key, row);
+      }
+      continue;
+    }
+    byKey.set(key, row);
+    out.push(row);
   }
   out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   return {
     status: out.length ? "ok" : "quiet",
     ...(out.length ? {} : { reason: SILENCE.absent }),
     rows: out.slice(0, cap),
-    seen: out.length + past, past,
+    seen: out.length + past + dup, past, dup,
     tags: out.reduce((m, r) => { if (r.tag) m[r.tag] = (m[r.tag] || 0) + 1; return m; }, {}),
     rule: "events after the session's 16:00 ET close; the route takes no date, so earlier rows are dropped",
   };

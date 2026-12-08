@@ -313,6 +313,8 @@
     relations: (c) => c.ticker + "'s relations",
     neuron: () => "the Neuron's live reads",
     waterfall: (c) => "the Waterfall's strong clusters" + (c.ticker ? " on " + c.ticker : ""),
+    events: (c) => (c.ticker ? c.ticker + "'s drug catalysts on the FDA calendar" : "the macro releases and FDA dates of the next " + c.days + " sessions"),
+    ledger: () => "the session's Premium ledger",
   };
   function lookupsSaid(tools) {
     const ran = tools && Array.isArray(tools.ran) ? tools.ran.filter((c) => c && LOOKUP_SAID[c.name]) : [];
@@ -476,6 +478,12 @@
     return /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t) ? t : null;
   }
   const ON_PAGE = pageTicker();
+  function pageContext() {
+    const slug = document.body ? String(document.body.getAttribute("data-flows-page") || "") : "";
+    let view = null;
+    try { view = new URLSearchParams(String(location.hash || "").replace(/^#/, "")).get("view"); } catch (e) { view = null; }
+    return { page: /^[a-z0-9-]{1,24}$/.test(slug) ? slug : null, view: typeof view === "string" && /^[a-z0-9-]{1,24}$/.test(view) ? view : null };
+  }
   paintExamples([]);
   if (ON_PAGE !== null) {
     onPageHost.append(h("div", { class: "ak-onpage" },
@@ -842,7 +850,7 @@
     return fetch("/api/flows/ask", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ question, subject }),
+      body: JSON.stringify({ question, subject, ...(DOCKED ? pageContext() : {}) }),
     }).then((r) => {
       if (r.status === 401) { gated = true; location.replace("/flows/"); return null; }
       if (r.ok) return r.json();

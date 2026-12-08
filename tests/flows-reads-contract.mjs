@@ -841,6 +841,8 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/ask", 28, { init: ASK({ question: "what about NVDA", subject: "NVDA" }) }],
     ["/api/flows/ask", 9 + 4, { tools: true, init: ASK({ question: "what flow is flagged today, which names moved and who reports" }) }],
     ["/api/flows/ask", 28 + 4, { tools: true, init: ASK({ question: "which names move together with NVDA and what has the neuron read", subject: "NVDA" }) }],
+    ["/api/flows/ask", 9 + 1 + LEDGER_ROW_CEILING, { tools: true, init: ASK({ question: "what macro data is due and what did takers buy in the ledger" }) }],
+    ["/api/flows/ask", 9 + 1 + LEDGER_ROW_CEILING, { tools: true, init: ASK({ question: "explain this", page: "ledger", view: "flow" }) }],
     ["/api/flows/live?t=NVDA", 2, { vendor: true }],
     ["/api/flows/chain?t=NVDA", 3, { vendor: true, status: 404 }],
     ["/api/flows/strategy?t=NVDA", 3, { vendor: true, status: 502 }],
