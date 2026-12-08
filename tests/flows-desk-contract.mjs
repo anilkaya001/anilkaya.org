@@ -1219,9 +1219,14 @@ try {
     await showView(stepper, "lines");
     const settled = asked.length;
     ok(settled > 0, "the first load spends its calls, so the count below is a measurement of the re-ranking rather than of an empty page");
-    await stepper.selectOption("#deskRank", "premium");
-    await stepper.selectOption("#deskRank", "cushionSigmas");
-    await stepper.selectOption("#deskRank", "yieldOnCollateral");
+    await stepper.evaluate((keys) => {
+      const sel = document.getElementById("deskRank");
+      for (const key of keys) {
+        sel.value = key;
+        sel.dispatchEvent(new Event("input", { bubbles: true }));
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }, ["premium", "cushionSigmas", "yieldOnCollateral"]);
     eq(await stepper.locator("#deskRank").inputValue(), "yieldOnCollateral", "the select holds the key the reader landed on");
     ok(/rank=yieldOnCollateral/.test(stepper.url()), `and the URL already tracks it, without waiting for any refetch (${stepper.url()})`);
     await stepper.waitForTimeout(700);
