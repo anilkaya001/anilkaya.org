@@ -90,6 +90,15 @@ export function ingestListSql(kinds) {
     kinds.map((k) => `(id >= '${k}:' AND id < '${k};')`).join(" OR ") + ` LIMIT ${INGEST_LIST_MAX + 1}`;
 }
 
+export const NIGHT_STAMPS_SQL = "SELECT id, json_extract(payload, '$.sessionDate') AS session, json_extract(payload, '$.generatedAt') AS built " +
+  "FROM flows_payload WHERE id IN ('meta', 'board:long', 'board:short') AND json_valid(payload)";
+
+export const NIGHT_BOARDS_SQL = Object.freeze([
+  "SELECT payload FROM flows_payload WHERE id = 'board:long'",
+  "SELECT payload FROM flows_payload WHERE id = 'board:short'",
+  "SELECT payload FROM flows_payload WHERE id = 'universe'",
+]);
+
 export const NAME_LIST_MAX_NAMES = 1000;
 
 export const NAME_LIST_CHUNK = 90;

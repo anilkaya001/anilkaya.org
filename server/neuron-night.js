@@ -1,20 +1,16 @@
 import { NIGHT_READ, leadOf, nightFacts, nightMode, nightNote, nightPicks, realDay, ruleNight, validNight } from "../shared/flows-neuron-night.js";
 import { nextSession } from "../shared/flows-calendar.js";
 import { nextTradingDay, sessionOpen } from "../shared/flows-freshness.js";
+import { NIGHT_BOARDS_SQL, NIGHT_STAMPS_SQL } from "./store.js";
 
 export const NIGHT_SCOPE = "night";
 
 export const NIGHT_PLAN_SQL = Object.freeze([
-  "SELECT id, json_extract(payload, '$.sessionDate') AS session, json_extract(payload, '$.generatedAt') AS built " +
-    "FROM flows_payload WHERE id IN ('meta', 'board:long', 'board:short') AND json_valid(payload)",
+  NIGHT_STAMPS_SQL,
   "SELECT fingerprint, ideas, generated_at FROM flows_neuron WHERE scope = 'night'",
 ]);
 
-export const NIGHT_LOAD_SQL = Object.freeze([
-  "SELECT payload FROM flows_payload WHERE id = 'board:long'",
-  "SELECT payload FROM flows_payload WHERE id = 'board:short'",
-  "SELECT payload FROM flows_payload WHERE id = 'universe'",
-]);
+export const NIGHT_LOAD_SQL = NIGHT_BOARDS_SQL;
 
 export const NIGHT_ROW_SQL = "SELECT fingerprint, ideas, generated_at FROM flows_neuron WHERE scope = 'night'";
 
