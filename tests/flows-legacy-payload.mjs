@@ -52,6 +52,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
+page.on("response", (r) => { if (r.status() >= 400) errors.push("response: " + r.status() + " " + new URL(r.url()).pathname); });
 
 await page.goto(url("/flows/"), { waitUntil: "networkidle" });
 await page.fill("#u", FLOWS_TEST_USER);

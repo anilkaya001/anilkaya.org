@@ -3,6 +3,9 @@ export const SMILE_GATE = Object.freeze({
   SIGMA_EDGE: 0.00505,
   MIN_QUOTES: Object.freeze({ svi: 7, "svi-repaired": 7, ssvi: 4, mixture: 6, essvi: 3, "essvi-interp": 0, "svi-af": 7 }),
   RMSE_PTS: 3,
+  WIDE_RMSE_PTS: 8,
+  WIDE_IN_SPREAD: 0.8,
+  WIDE_MIN_TWO_SIDED: 3,
 });
 
 export const GATE_STATES = Object.freeze(["sound", "flat", "bound", "thin", "loose", "none"]);
@@ -44,6 +47,12 @@ function kinked(smile) {
   return gap === null ? smile.method !== "ssvi" && width <= SMILE_GATE.SIGMA_EDGE : width < SMILE_GATE.KINK_OVER_SPACING * gap;
 }
 
+export function insideWideQuotes(smile) {
+  const rmse = fin(smile && smile.rmseIvPts), share = fin(smile && smile.fitInTwoSided), two = fin(smile && smile.twoSided);
+  return rmse !== null && rmse <= SMILE_GATE.WIDE_RMSE_PTS && two !== null && two >= SMILE_GATE.WIDE_MIN_TWO_SIDED &&
+    share !== null && share >= SMILE_GATE.WIDE_IN_SPREAD;
+}
+
 export function smileGate(smile) {
   if (!smile || typeof smile !== "object" || typeof smile.method !== "string") return verdicts.none;
   const m = smile.method;
@@ -53,7 +62,7 @@ export function smileGate(smile) {
   const n = fin(smile.n), rmse = fin(smile.rmseIvPts);
   if (kinked(smile)) return verdicts.bound;
   if (n !== null && n < min) return verdicts.thin;
-  if (rmse !== null && rmse > SMILE_GATE.RMSE_PTS) return verdicts.loose;
+  if (rmse !== null && rmse > SMILE_GATE.RMSE_PTS && !insideWideQuotes(smile)) return verdicts.loose;
   return verdicts.sound;
 }
 

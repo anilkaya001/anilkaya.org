@@ -404,6 +404,7 @@ export function sliceGate(slice) {
   if (!verdict) {
     verdict = smileGate({
       method: slice.method, params: slice.params, n: slice.n || null, rmseIvPts: roundTo(slice.rmseIvPts, 3),
+      fitInTwoSided: rpr(slice.fitInTwoSided), twoSided: Number.isInteger(slice.twoSided) ? slice.twoSided : null,
       kq: fin(slice.kMin) && fin(slice.kMax) ? [roundTo(slice.kMin, 3), roundTo(slice.kMax, 3)] : null,
       dk: fin(slice.dk) ? roundTo(slice.dk, 4) : null,
     });
@@ -1152,7 +1153,8 @@ function strikeFrom(slice, strikes, absDelta, type) {
 export function smileSummary(slice) {
   const sk = slice.method === "mixture" ? null : skewMetrics(slice);
   return {
-    method: slice.method, n: slice.n || null, fitInSpread: rpr(slice.fitInSpread), rmseIvPts: roundTo(slice.rmseIvPts, 3),
+    method: slice.method, n: slice.n || null, fitInSpread: rpr(slice.fitInSpread),
+    fitInTwoSided: rpr(slice.fitInTwoSided), twoSided: Number.isInteger(slice.twoSided) ? slice.twoSided : null, rmseIvPts: roundTo(slice.rmseIvPts, 3),
     atmIv: rv(sliceVolK(slice, 0)),
     params: isRawSvi(slice.method)
       ? Object.fromEntries(["a", "b", "rho", "m", "sigma"].map((k) => [k, roundTo(slice.params[k], 8)]))

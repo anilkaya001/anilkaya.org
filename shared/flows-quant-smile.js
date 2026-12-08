@@ -646,7 +646,7 @@ function outsideSpread(params, points, T) {
 }
 
 export function fitStats(params, points, T) {
-  let sw = 0, sw2 = 0, siv = 0, n = 0, inSpread = 0, wsum = 0;
+  let sw = 0, sw2 = 0, siv = 0, n = 0, inSpread = 0, wsum = 0, two = 0, inTwo = 0;
   for (const p of points) {
     const w = sviW(params, p.k);
     const target = fin(p.w) ? p.w : p.iv * p.iv * T;
@@ -656,11 +656,20 @@ export function fitStats(params, points, T) {
     const wt = fin(p.weight) ? p.weight : 1;
     siv += wt * (ivFit - ivQ) * (ivFit - ivQ); wsum += wt;
     const lo = fin(p.ivBid) ? p.ivBid : 0, hi = fin(p.ivAsk) ? p.ivAsk : Infinity;
-    if (fin(p.ivBid) || fin(p.ivAsk)) { if (ivFit >= lo - 1e-12 && ivFit <= hi + 1e-12) inSpread++; sw++; }
+    const inside = ivFit >= lo - 1e-12 && ivFit <= hi + 1e-12;
+    if (fin(p.ivBid) || fin(p.ivAsk)) { if (inside) inSpread++; sw++; }
+    if (fin(p.ivBid) && fin(p.ivAsk) && p.ivBid > 0 && p.ivAsk >= p.ivBid) { two++; if (inside) inTwo++; }
   }
   return {
     n, rmseW: n ? Math.sqrt(sw2 / n) : null, rmseIv: wsum > 0 ? Math.sqrt(siv / wsum) : null,
-    fitInSpread: sw ? inSpread / sw : null,
+    fitInSpread: sw ? inSpread / sw : null, twoSided: two, fitInTwoSided: two ? inTwo / two : null,
+  };
+}
+
+export function twoSidedOf(stats) {
+  return {
+    fitInTwoSided: stats && fin(stats.fitInTwoSided) ? stats.fitInTwoSided : null,
+    twoSided: stats && Number.isInteger(stats.twoSided) ? stats.twoSided : null,
   };
 }
 
@@ -862,15 +871,17 @@ export function fitMixture(input) {
   const r = nelderMead(f, [j0, sd0], [0.5, 0.3], { maxIt: 400, ftol: 1e-13, xtol: 1e-9 });
   const q = unpack(r.x);
   const slice = { method: "mixture", T, F, D: fin(input.D) ? input.D : 1, params: { J: q.J, sigmaD: q.sigmaD } };
-  let inSpread = 0, n = 0, siv = 0, wsum = 0;
+  let inSpread = 0, n = 0, siv = 0, wsum = 0, two = 0, inTwo = 0;
   for (const p of points) {
     const iv = sliceVolK(slice, p.k);
     if (iv === null) continue;
     const wt = fin(p.weight) ? p.weight : 1;
     siv += wt * (iv - p.iv) * (iv - p.iv); wsum += wt;
-    if (fin(p.ivBid) || fin(p.ivAsk)) { n++; if (iv >= (fin(p.ivBid) ? p.ivBid : 0) - 1e-12 && iv <= (fin(p.ivAsk) ? p.ivAsk : Infinity) + 1e-12) inSpread++; }
+    const inside = iv >= (fin(p.ivBid) ? p.ivBid : 0) - 1e-12 && iv <= (fin(p.ivAsk) ? p.ivAsk : Infinity) + 1e-12;
+    if (fin(p.ivBid) || fin(p.ivAsk)) { n++; if (inside) inSpread++; }
+    if (fin(p.ivBid) && fin(p.ivAsk) && p.ivBid > 0 && p.ivAsk >= p.ivBid) { two++; if (inside) inTwo++; }
   }
-  return { params: slice.params, fitInSpread: n ? inSpread / n : null, rmseIv: wsum ? Math.sqrt(siv / wsum) : null, n: points.length };
+  return { params: slice.params, fitInSpread: n ? inSpread / n : null, twoSided: two, fitInTwoSided: two ? inTwo / two : null, rmseIv: wsum ? Math.sqrt(siv / wsum) : null, n: points.length };
 }
 
 function atmConcave(points) {
@@ -887,7 +898,7 @@ function flatSlice(F, D, T, points, why) {
   let iv = null, best = Infinity;
   for (const p of points) if (Math.abs(p.k) < best && fin(p.iv)) { best = Math.abs(p.k); iv = p.iv; }
   if (iv === null) return null;
-  return { method: "flat", T, F, D, params: { sigma: iv }, n: points.length, dk: quoteSpacing(points.map((p) => p.k)), fitInSpread: null, rmseIvPts: null, why };
+  return { method: "flat", T, F, D, params: { sigma: iv }, n: points.length, dk: quoteSpacing(points.map((p) => p.k)), fitInSpread: null, fitInTwoSided: null, twoSided: null, rmseIvPts: null, why };
 }
 
 export function fitSlice(input) {
@@ -903,7 +914,7 @@ export function fitSlice(input) {
   const dk = quoteSpacing(points.map((p) => p.k));
   const finish = (method, params, stats, checks, extra) => ({
     ...base, method, params, n: points.length, kMin, kMax, dk,
-    fitInSpread: stats.fitInSpread, rmseIvPts: stats.rmseIv === null ? null : stats.rmseIv * 100,
+    fitInSpread: stats.fitInSpread, ...twoSidedOf(stats), rmseIvPts: stats.rmseIv === null ? null : stats.rmseIv * 100,
     checks, ...extra,
   });
   const trySsvi = () => {
@@ -924,7 +935,7 @@ export function fitSlice(input) {
     if (event && event.firstAfter && ((svi.fitInSpread !== null && svi.fitInSpread < SMILE_LINES.MIXTURE_FIT_IN_SPREAD) || atmConcave(points))) {
       const mix = fitMixture({ F, T, D, points, sigmaD: event.sigmaD });
       if (mix && (mix.fitInSpread || 0) >= (svi.fitInSpread || 0)) {
-        return { ...base, method: "mixture", params: mix.params, n: points.length, kMin, kMax, dk, fitInSpread: mix.fitInSpread,
+        return { ...base, method: "mixture", params: mix.params, n: points.length, kMin, kMax, dk, fitInSpread: mix.fitInSpread, ...twoSidedOf(mix),
           rmseIvPts: mix.rmseIv === null ? null : mix.rmseIv * 100, checks: { ok: true } };
       }
     }

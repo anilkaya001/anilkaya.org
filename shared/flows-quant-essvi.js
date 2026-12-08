@@ -1,4 +1,4 @@
-import { atmTotalVariance, calendarCheck, fitStats, fitSviRepaired, pava, pointsToArrays, quoteSpacing, sliceChecks, SMILE_LINES, sviButterflyCheck, sviWingCheck } from "./flows-quant-smile.js";
+import { atmTotalVariance, calendarCheck, fitStats, fitSviRepaired, pava, pointsToArrays, quoteSpacing, sliceChecks, SMILE_LINES, sviButterflyCheck, sviWingCheck, twoSidedOf } from "./flows-quant-smile.js";
 import { SMILE_GATE, smileGate } from "./flows-gate.js";
 
 export const ESSVI_LINES = Object.freeze({
@@ -219,12 +219,12 @@ export function sliceOf(q, input, method) {
   const raw = essviToSvi(q);
   const points = input.points || [];
   const ks = points.map((p) => p.k);
-  const stats = points.length ? fitStats(raw, points, input.T) : { n: 0, rmseIv: null, fitInSpread: null };
+  const stats = points.length ? fitStats(raw, points, input.T) : { n: 0, rmseIv: null, fitInSpread: null, twoSided: 0, fitInTwoSided: null };
   return {
     method, T: input.T, F: input.F, D: fin(input.D) ? input.D : 1,
     params: raw, q: { theta: q.theta, rho: q.rho, psi: q.psi }, raw,
     n: points.length, kMin: ks.length ? Math.min(...ks) : null, kMax: ks.length ? Math.max(...ks) : null,
-    dk: quoteSpacing(ks), fitInSpread: stats.fitInSpread, rmseIvPts: stats.rmseIv === null ? null : stats.rmseIv * 100,
+    dk: quoteSpacing(ks), fitInSpread: stats.fitInSpread, ...twoSidedOf(stats), rmseIvPts: stats.rmseIv === null ? null : stats.rmseIv * 100,
   };
 }
 
@@ -347,7 +347,7 @@ export function refineSlice(cur, orig, points, prev, next) {
   const take = (method, params) => {
     const st = fitStats(params, pts, T);
     if (!betterFit(st, bs)) return false;
-    if (!smileGate({ method, n: pts.length, rmseIvPts: st.rmseIv === null ? null : st.rmseIv * 100, params, dk, kq: [kMin, kMax] }).sound) return false;
+    if (!smileGate({ method, n: pts.length, rmseIvPts: st.rmseIv === null ? null : st.rmseIv * 100, ...twoSidedOf(st), params, dk, kq: [kMin, kMax] }).sound) return false;
     best = { method, params, st }; bs = st;
     return true;
   };
@@ -366,7 +366,7 @@ export function refineSlice(cur, orig, points, prev, next) {
     if (r && r.params) toward("svi-af", r.params);
   }
   if (!best) return null;
-  return { ...cur, method: best.method, params: best.params, raw: best.params, fitInSpread: best.st.fitInSpread, rmseIvPts: best.st.rmseIv === null ? null : best.st.rmseIv * 100, base: cur.base || cur.q || null };
+  return { ...cur, method: best.method, params: best.params, raw: best.params, fitInSpread: best.st.fitInSpread, ...twoSidedOf(best.st), rmseIvPts: best.st.rmseIv === null ? null : best.st.rmseIv * 100, base: cur.base || cur.q || null };
 }
 
 export function refineChain(chain) {
