@@ -119,6 +119,7 @@ export function fallDayRows(doc) {
       ssp: finite(c.ssp) && c.ssp > 0 ? c.ssp : null,
       ssm: finite(c.ssm) && c.ssm > 0 ? c.ssm : null,
       out: c.out && typeof c.out === "object" ? c.out : null,
+      outB: c.outB && typeof c.outB === "object" ? c.outB : null,
     });
   }
   return out;

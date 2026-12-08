@@ -16,6 +16,7 @@ const D1 = "2026-12-09";
 const MIN = 60000;
 const close = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol;
 const r3 = (v) => Math.round(v * 1000) / 1000;
+const r5 = (v) => Math.round(v * 1e5) / 1e5;
 
 const CL = (o) => ({ id: "SYX101|c|2026-12-18", t: "SYX101", r: "c", e: "2026-12-18", s: 91, ss: easternInstant(D, 13 * 60), ssp: 100, ...o });
 const UNI = (session, rows) => ({
@@ -119,11 +120,81 @@ function leafBattery(M) {
   want(a101 && a101.out && a101.out[1] === r3(want1) && a101.out[0] === 0.5, "ATTACH: each kept cluster gets its signed move by horizon");
   want(a202 && a202.out && a202.out[1] > 0 && a202.out[0] === -0.5, "a put's move is signed the flagged way");
   want(JSON.stringify(att.outH) === "[0,1]" && att.clusters.find((c) => c.id === "SYX606|c|2026-12-18").out === null, "and the horizons measured are listed, a cluster with none has none");
+
+  const fits = M.relationsFits({ status: "ok", market: "SPY", t: ["SYX101", "SYX202", "SYX606", "SYX707"], bm: [150, 80, 100, null], r2: [36, 97, 50, 20] });
+  want(fits && fits.names.size === 3 && fits.names.get("SYX101").beta === 1.5 && fits.names.get("SYX101").r2 === 0.36 && !fits.names.has("SYX707"), "FITS: beta and R squared from the relations payload by their scale, a name missing either left out");
+  want(M.relationsFits({ status: "thin", market: "SPY", t: [], bm: [], r2: [] }) === null && M.relationsFits({ status: "ok", market: "QQQ", t: ["SYX101"], bm: [100], r2: [50] }) === null, "a thin payload, or one fitted against another fund, gives none");
+  const cb = CL({ ssm: 600 });
+  const ob = M.outcomeOf(cb, { session: D, h: 1, close: 102, sig: 0.02 });
+  const bb = M.beyondOf(cb, ob, { h: 1, sig: 0.02, mclose: 606, fit: { beta: 1.5, r2: 0.36 } });
+  const wantB = (Math.log(1.02) - 1.5 * Math.log(1.01)) / (0.02 * Math.sqrt(1 - 0.36) * Math.sqrt(3 / 6.5 + 1));
+  want(bb && close(bb.z, wantB) && close(bb.signed, wantB), `BEYOND: the move less beta times the market fund's, over the part of the typical move the market does not explain (${bb && bb.z} vs ${wantB})`);
+  const capB = M.beyondOf(cb, ob, { h: 1, sig: 0.02, mclose: 606, fit: { beta: 1.5, r2: 0.97 } });
+  want(capB && close(capB.z, (Math.log(1.02) - 1.5 * Math.log(1.01)) / (0.02 * Math.sqrt(1 - 0.9) * Math.sqrt(3 / 6.5 + 1))), "an R squared above nine in ten is held there, so the residual scale is never near zero");
+  const pb = CL({ r: "p", ssp: 50, ssm: 600 });
+  const po = M.outcomeOf(pb, { session: D, h: 0, close: 49, sig: 0.015 });
+  const pB = M.beyondOf(pb, po, { h: 0, sig: 0.015, mclose: 594, fit: { beta: 1, r2: 0.5 } });
+  const wantP = (Math.log(49 / 50) - Math.log(594 / 600)) / (0.015 * Math.sqrt(0.5) * Math.sqrt(3 / 6.5));
+  want(pB && close(pB.z, wantP) && close(pB.signed, -wantP), `a put's move beyond the market is signed the flagged way (${pB && pB.signed})`);
+  const fit1 = { beta: 1, r2: 0.5 };
+  want(M.beyondOf(CL(), ob, { h: 1, sig: 0.02, mclose: 606, fit: fit1 }).why === "market" && M.beyondOf(cb, ob, { h: 1, sig: 0.02, mclose: null, fit: fit1 }).why === "market"
+    && M.beyondOf(cb, ob, { h: 1, sig: 0.02, mclose: 606, fit: null }).why === "beta" && M.beyondOf(cb, { why: "close" }, { h: 1, sig: 0.02, mclose: 606, fit: fit1 }).why === "outcome",
+  "with no market level, no market close or no fit there is no beyond, never a guess");
+
+  const ub = closes(UNI(D1, [["SYX101", 10200, 2000], ["SYX202", 4900, 1500], ["SYX505", 3000, 1000], ["SYX606", 4000, 1000], ["SPY", 60600, 1000]]));
+  const dayB = { session: D, clusters: [
+    CL({ ssm: 600 }), CL({ id: "SYX202|p|2026-12-18", t: "SYX202", r: "p", s: 76, ssp: 50, ssm: 600 }), CL({ id: "SYX303|c|2026-12-18", t: "SYX303", s: 84, ssm: 600 }),
+    CL({ id: "SYX505|c|2026-12-18", t: "SYX505", s: 88, ssp: 29, ssm: 600 }), CL({ id: "SYX606|c|2026-12-18", t: "SYX606", s: 80, ssp: 41 }),
+  ] };
+  const docB = M.fallOutDoc(dayB, ub, { h: 1, at: D1, fits });
+  want(docB && docB.n === 4 && docB.nb === 2 && JSON.stringify(docB.missB) === JSON.stringify({ outcome: 1, market: 1, beta: 1 }), `DOC: beyond measured where the level, the close and the fit are all known, the rest counted by reason (${docB && docB.nb} ${docB && JSON.stringify(docB.missB)})`);
+  want(docB && docB.nb + Object.values(docB.missB).reduce((a, b) => a + b, 0) === dayB.clusters.length, "every kept cluster is measured beyond the market or counted once by its reason");
+  const b101 = docB && docB.rows.find((r) => r[0] === "SYX101|c|2026-12-18");
+  const b606 = docB && docB.rows.find((r) => r[0] === "SYX606|c|2026-12-18");
+  want(b101 && b101[5] === r5(Math.log(1.02) - 1.5 * Math.log(1.01)) && b101[6] === r3(wantB) && b606 && b606[5] === null && b606[6] === null, `a row adds the move beyond the market and its typical moves, null when not measured (${JSON.stringify(b101)} ${JSON.stringify(b606)})`);
+  const sB = docB && docB.stats;
+  const beyondSigned = docB ? docB.rows.filter((r) => Number.isFinite(r[6])).map((r) => r[2] * r[6]) : [];
+  want(sB && sB.all.bn === 2 && close(sB.all.bsum, r3(beyondSigned[0] + beyondSigned[1]), 1e-9) && sB.all.bhits === beyondSigned.filter((v) => v > 0).length && sB.all.n === 4, `STATS: the beyond sums beside the raw ones (${JSON.stringify(sB && sB.all)})`);
+
+  const shift = (xs) => xs.map((x) => r3(x - 0.3));
+  const sessionsB = sessions.map(([s, xs]) => [s, shift(xs)]);
+  const withB = statRows.map((row, i) => {
+    const xb = sessionsB[i][1];
+    return { ...row, stats: { ...row.stats, all: { ...row.stats.all, bn: xb.length, bsum: r3(xb.reduce((a, b) => a + b, 0)), bhits: xb.filter((x) => x > 0).length } } };
+  });
+  const recB = M.fallRecord(withB).cells.find((c) => c.h === 1 && c.band === "all");
+  const xsB = sessionsB.flatMap(([, v]) => v);
+  const meanB = xsB.reduce((a, b) => a + b, 0) / N;
+  let ssB = 0;
+  for (const [, v] of sessionsB) { const e = v.reduce((a, b) => a + (b - meanB), 0); ssB += e * e; }
+  const seB = Math.sqrt((G / (G - 1)) * ssB) / N;
+  const pB2 = xsB.filter((x) => x > 0).length / N;
+  let spB = 0;
+  for (const [, v] of sessionsB) { const e = v.filter((x) => x > 0).length - v.length * pB2; spB += e * e; }
+  const vcB = ((G / (G - 1)) * spB) / (N * N);
+  const wB = wilson(pB2, Math.min(N, Math.max(G, (pB2 * (1 - pB2)) / vcB)));
+  const cbx = recB && recB.beyond;
+  want(cbx && cbx.n === N && cbx.g === G && cbx.status === "ok" && close(cbx.mean, r3(meanB), 1e-12) && close(cbx.meanCi[0], r3(meanB - t * seB)) && close(cbx.meanCi[1], r3(meanB + t * seB)), `RECORD: the beyond cell's mean and its clustered range (${cbx && JSON.stringify([cbx.mean, cbx.meanCi])})`);
+  want(cbx && close(cbx.hit, Math.round(pB2 * 1e4) / 1e4) && close(cbx.hitCi[0], Math.round(wB[0] * 1e4) / 1e4) && close(cbx.hitCi[1], Math.round(wB[1] * 1e4) / 1e4), "and its share the flagged way with its Wilson range on the clustered count");
+  want(recB && close(recB.mean, r3(mean), 1e-12) && recB.n === N, "the raw cell beside it is unchanged");
+  const oldCell = rec.cells.find((c) => c.h === 1 && c.band === "all");
+  want(oldCell && oldCell.beyond && oldCell.beyond.status === "none" && oldCell.beyond.n === 0 && oldCell.beyond.mean === null, "stats kept without beyond sums give a beyond cell of none, never zero");
+
+  const attB = M.attachOutcomes({ session: D, clusters: dayB.clusters }, [docB]);
+  const ab101 = attB.clusters.find((c) => c.id === "SYX101|c|2026-12-18");
+  const ab202 = attB.clusters.find((c) => c.id === "SYX202|p|2026-12-18");
+  const ab606 = attB.clusters.find((c) => c.id === "SYX606|c|2026-12-18");
+  want(ab101 && ab101.outB && ab101.outB[1] === r3(wantB) && ab606 && ab606.out && ab606.outB === null, "ATTACH: each kept cluster gets its move beyond the market by horizon, none where it was not measured");
+  want(ab202 && ab202.outB && ab202.outB[1] === r3(-1 * docB.rows.find((r) => r[0] === "SYX202|p|2026-12-18")[6]), "a put's beyond move is signed the flagged way");
   return bad;
 }
 
 function universeRow(f, session, rows) {
   f.db.prepare("INSERT OR REPLACE INTO flows_payload (id, payload, updated_at) VALUES ('universe', ?, ?)").run(JSON.stringify(UNI(session, rows)), Date.parse(session + "T23:00:00Z"));
+}
+
+function relationsRow(f, rel) {
+  f.db.prepare("INSERT OR REPLACE INTO flows_payload (id, payload, updated_at) VALUES ('relations', ?, ?)").run(JSON.stringify({ v: 1, status: "ok", sessionDate: D, basis: { market: "SPY" }, ...rel }), Date.parse(D + "T23:00:00Z"));
 }
 
 function keep(f, session, clusters) {
@@ -142,14 +213,19 @@ async function storeBattery(S, L = LEAF) {
       want(off.skipped === "off" && f.trips.length === 0, "TICK: off reads nothing");
       const empty = await S.fallOutTick(env, at);
       want(empty.skipped === "no-universe", "no universe, nothing to measure");
-      keep(f, D, [CL(), CL({ id: "SYX202|p|2026-12-18", t: "SYX202", r: "p", s: 76, ssp: 50 })]);
-      universeRow(f, D, [["SYX101", 10100, 2000], ["SYX202", 4950, 1500]]);
+      keep(f, D, [CL({ ssm: 600 }), CL({ id: "SYX202|p|2026-12-18", t: "SYX202", r: "p", s: 76, ssp: 50 })]);
+      universeRow(f, D, [["SYX101", 10100, 2000], ["SYX202", 4950, 1500], ["SPY", 60600, 1000]]);
+      relationsRow(f, { t: ["SYX101", "SYX202"], bm: [150, 80], r2: [36, 40] });
       const t0 = f.trips.length;
       const first = await S.fallOutTick(env, at);
       want(JSON.stringify(first.wrote) === JSON.stringify([D + "+0"]) && first.at === D, `the session's own close is horizon zero (${JSON.stringify(first)})`);
       want(f.trips.length - t0 <= 4, `in at most four trips (${f.trips.length - t0})`);
       const row = f.db.prepare("SELECT session, h, at, n, stats, payload FROM flows_fall_out WHERE session = ? AND h = 0").get(D);
       want(row && row.at === D && row.n === 2 && JSON.parse(row.stats).all.n === 2, "its row: session, horizon, the close's session, count and stats");
+      const p0 = row ? JSON.parse(row.payload) : null;
+      const r0 = p0 && p0.rows.find((x) => x[0] === "SYX101|c|2026-12-18");
+      const want0 = (Math.log(1.01) - 1.5 * Math.log(1.01)) / (0.02 * Math.sqrt(1 - 0.36) * Math.sqrt(3 / 6.5));
+      want(r0 && r0[6] === r3(want0) && p0.nb === 1 && p0.missB.market === 1 && JSON.parse(row.stats).all.bn === 1, `and beyond the market, from the relations row's beta and the universe's close of the market fund (${r0 && r0[6]} vs ${r3(want0)})`);
       const again = await S.fallOutTick(env, at + 30 * MIN);
       want(again.skipped === "held", "a later tick finds it held");
       want(f.db.prepare("SELECT count(*) AS n FROM flows_fall_out").get().n === 1, "and writes nothing");
@@ -219,6 +295,16 @@ const PLANTS = [
   ["the share's range on every flag", "shared/flows-fall-out.js", [["const nEff = iid > 0 && vc > 0 ? Math.min(N, Math.max(G, iid * N / vc)) : iid > 0 ? N : G;", "const nEff = N;"]], "leaf"],
   ["a sketch read as a rate", "shared/flows-fall-out.js", [['status: G < FALL_OUT.minSessions ? "thin" : "ok"', 'status: "ok"']], "leaf"],
   ["outcomes unsigned on the kept session", "shared/flows-fall-out.js", [["by.get(r[0])[o.h] = round(r[2] * r[4], 3);", "by.get(r[0])[o.h] = round(r[4], 3);"]], "leaf"],
+  ["beta ignored", "shared/flows-fall-out.js", [["const aret = o.ret - fit.beta * mret;", "const aret = o.ret - mret;"]], "leaf"],
+  ["the market's move added", "shared/flows-fall-out.js", [["const aret = o.ret - fit.beta * mret;", "const aret = o.ret + fit.beta * mret;"]], "leaf"],
+  ["the whole typical move for the residual", "shared/flows-fall-out.js", [["const scale = sig * Math.sqrt(1 - Math.min(FALL_OUT.r2Cap, fit.r2));", "const scale = sig;"]], "leaf"],
+  ["R squared uncapped", "shared/flows-fall-out.js", [["Math.min(FALL_OUT.r2Cap, fit.r2)", "fit.r2"]], "leaf"],
+  ["betas against another fund", "shared/flows-fall-out.js", [['if (status !== "ok" || market !== FALL_OUT.market ||', 'if (status !== "ok" ||']], "leaf"],
+  ["a missing market level read as no move", "shared/flows-fall-out.js", [['  if (!finite(c.ssm) || !(c.ssm > 0) || !finite(mclose) || !(mclose > 0)) return { why: "market" };\n', ""], ["const mret = Math.log(mclose / c.ssm);", "const mret = finite(c.ssm) && c.ssm > 0 && finite(mclose) && mclose > 0 ? Math.log(mclose / c.ssm) : 0;"]], "leaf"],
+  ["beyond counted from the raw move", "shared/flows-fall-out.js", [["const beyond = finite(r[6]) ? r[2] * r[6] : null;", "const beyond = finite(r[6]) ? r[2] * r[4] : null;"]], "leaf"],
+  ["the beyond record from the raw sums", "shared/flows-fall-out.js", [["beyond.push({ n: s.bn, sum: s.bsum, hits: s.bhits })", "beyond.push({ n: s.bn, sum: s.sum, hits: s.bhits })"]], "leaf"],
+  ["beyond unsigned on the kept session", "shared/flows-fall-out.js", [["byB.get(r[0])[o.h] = round(r[2] * r[6], 3);", "byB.get(r[0])[o.h] = round(r[6], 3);"]], "leaf"],
+  ["the relations row not read", "server/fall-out.js", [["  const fits = r ? relationsFits(", "  const fits = false ? relationsFits("]], "store"],
   ["a held outcome rewritten", "server/fall-out.js", [["INSERT OR IGNORE INTO flows_fall_out", "INSERT OR REPLACE INTO flows_fall_out"], ["  if (!todo.length) return { skipped: \"held\", at: U };\n", ""], ["const todo = due.filter(([d, h]) => !held.has(d + \"|\" + h));", "const todo = due;"]], "store"],
   ["the held check skipped", "server/fall-out.js", [["const todo = due.filter(([d, h]) => !held.has(d + \"|\" + h));", "const todo = due;"]], "store"],
   ["the record reads the wrong column", "server/fall-out.js", [["stats: parse(r.stats, null)", "stats: null"]], "store"],

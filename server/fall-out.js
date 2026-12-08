@@ -1,10 +1,11 @@
-import { FALL_OUT, FALL_OUT_UNIVERSE_SQL, attachOutcomes, fallOutDoc, fallOutDue, fallOutText, fallRecord, readFallOut, universeCloses } from "../shared/flows-fall-out.js";
+import { FALL_OUT, FALL_OUT_UNIVERSE_SQL, attachOutcomes, fallOutDoc, fallOutDue, fallOutText, fallRecord, readFallOut, relationsFits, universeCloses } from "../shared/flows-fall-out.js";
 import { readFallDay } from "../shared/flows-fall-day.js";
 import { fallMode, realDay } from "../shared/flows-fall.js";
 
 export const FALL_OUT_SQL = Object.freeze({
   universe: FALL_OUT_UNIVERSE_SQL.session,
   cols: FALL_OUT_UNIVERSE_SQL.cols,
+  rel: FALL_OUT_UNIVERSE_SQL.rel,
   kept: "SELECT session FROM flows_fall_day ORDER BY session DESC LIMIT ?",
   held: "SELECT session, h FROM flows_fall_out WHERE session >= ?",
   day: "SELECT session, payload FROM flows_fall_day WHERE session = ?",
@@ -33,16 +34,18 @@ export async function fallOutTick(env, at, { clock = null } = {}) {
   const held = new Set(rowsOf(await db.prepare(FALL_OUT_SQL.held).bind(oldest).all()).map((r) => r.session + "|" + r.h));
   const todo = due.filter(([d, h]) => !held.has(d + "|" + h));
   if (!todo.length) return { skipped: "held", at: U };
-  const [cols, ...days] = await db.batch([db.prepare(FALL_OUT_SQL.cols), ...todo.map(([d]) => db.prepare(FALL_OUT_SQL.day).bind(d))]);
+  const [cols, rel, ...days] = await db.batch([db.prepare(FALL_OUT_SQL.cols), db.prepare(FALL_OUT_SQL.rel), ...todo.map(([d]) => db.prepare(FALL_OUT_SQL.day).bind(d))]);
   const c = rowsOf(cols)[0];
   const uni = c ? universeCloses({ session: c.session, t: parse(c.t, null), px: parse(c.px, null), sig: parse(c.sig, null), units: parse(c.units, null) }) : null;
   if (!uni || uni.session !== U) return { skipped: "universe-moved", at: U };
+  const r = rowsOf(rel)[0];
+  const fits = r ? relationsFits({ status: r.status, market: r.market, t: parse(r.t, null), bm: parse(r.bm, null), r2: parse(r.r2, null) }) : null;
   const writes = [];
   const wrote = [];
   todo.forEach(([d, h], i) => {
     const row = rowsOf(days[i])[0];
     const day = row && typeof row.payload === "string" ? readFallDay(row.payload, d) : null;
-    const doc = day ? fallOutDoc(day, uni, { h, at: U, writtenAt: at, clock }) : null;
+    const doc = day ? fallOutDoc(day, uni, { h, at: U, writtenAt: at, clock, fits }) : null;
     const text = fallOutText(doc);
     if (!text) return;
     writes.push(db.prepare(FALL_OUT_SQL.write).bind(d, h, U, at, doc.n, JSON.stringify(doc.stats), text));

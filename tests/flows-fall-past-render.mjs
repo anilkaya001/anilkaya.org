@@ -24,7 +24,7 @@ const DOC = {
   funnel: { pass: 410 }, levels: { watch: { n: 300, pc: 900000000 }, flag: { n: 40, pc: 400000000 }, strong: { n: 9, pc: 150000000 } },
   n: 3, cut: 2, outH: [0, 1],
   clusters: [
-    C({ id: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, n: 5, ks: 3, ct: 900, pc: 410000000, sw: 2, z: 2.36, ivg: -3.21, ivp: 8, ssp: 123.45, out: { 0: 1.42, 1: -0.37 }, note: { by: "rule", text: "=Five call prints, on three strikes, scored strong.", at: CLOSE - 100 * MIN } }),
+    C({ id: "SYX303|c|2027-01-15", t: "SYX303", e: "2027-01-15", s: 91, n: 5, ks: 3, ct: 900, pc: 410000000, sw: 2, z: 2.36, ivg: -3.21, ivp: 8, ssp: 123.45, out: { 0: 1.42, 1: -0.37 }, outB: { 0: 0.9, 1: -0.52 }, note: { by: "rule", text: "=Five call prints, on three strikes, scored strong.", at: CLOSE - 100 * MIN } }),
     C({ id: "SYX202|p|2026-12-11", t: "SYX202", r: "p", e: "2026-12-11", s: 91, n: 1, ks: 1, ct: 300, pc: 75000000, sw: 0, top: null, out: null }),
     C({ note: { by: "model", text: "Three call prints on two strikes, one of them a sweep.", at: CLOSE - 110 * MIN } }),
   ],
@@ -36,12 +36,13 @@ const DAYS = { v: 1, days: [
 ] };
 const QUIET = { v: 1, session: "2026-12-03", rule: "fall-v1", status: "ok", whole: true, writtenAt: "2026-12-03T21:30:00.000Z", funnel: {}, levels: { watch: null, flag: null, strong: null }, n: 0, cut: 0, clusters: [] };
 
+const NONE = { n: 0, g: 0, status: "none", mean: null, meanCi: null, hit: null, hitCi: null };
 const REC = { v: 1, sessions: 12, through: "2026-12-04", minSessions: 10, cells: [
-  { h: 0, band: "all", n: 48, g: 12, status: "ok", mean: 0.214, meanCi: [-0.052, 0.48], hit: 0.5833, hitCi: [0.49, 0.67] },
-  { h: 1, band: "all", n: 45, g: 11, status: "ok", mean: 0.31, meanCi: [0.05, 0.57], hit: 0.62, hitCi: [0.52, 0.71] },
-  { h: 5, band: "all", n: 0, g: 0, status: "none", mean: null, meanCi: null, hit: null, hitCi: null },
-  { h: 0, band: "90", n: 9, g: 6, status: "thin", mean: -0.4, meanCi: [-1.1, 0.3], hit: 0.3333, hitCi: [0.12, 0.65] },
-  { h: 1, band: "90", n: 1, g: 1, status: "thin", mean: 0.9, meanCi: null, hit: 1, hitCi: null },
+  { h: 0, band: "all", n: 48, g: 12, status: "ok", mean: 0.214, meanCi: [-0.052, 0.48], hit: 0.5833, hitCi: [0.49, 0.67], beyond: { n: 40, g: 12, status: "ok", mean: 0.12, meanCi: [-0.14, 0.38], hit: 0.55, hitCi: [0.44, 0.66] } },
+  { h: 1, band: "all", n: 45, g: 11, status: "ok", mean: 0.31, meanCi: [0.05, 0.57], hit: 0.62, hitCi: [0.52, 0.71], beyond: { n: 38, g: 11, status: "ok", mean: 0.26, meanCi: [0.04, 0.48], hit: 0.61, hitCi: [0.51, 0.7] } },
+  { h: 5, band: "all", ...NONE, beyond: NONE },
+  { h: 0, band: "90", n: 9, g: 6, status: "thin", mean: -0.4, meanCi: [-1.1, 0.3], hit: 0.3333, hitCi: [0.12, 0.65], beyond: { n: 8, g: 6, status: "thin", mean: -0.5, meanCi: [-1.2, 0.2], hit: 0.25, hitCi: [0.07, 0.59] } },
+  { h: 1, band: "90", n: 1, g: 1, status: "thin", mean: 0.9, meanCi: null, hit: 1, hitCi: null, beyond: NONE },
 ] };
 
 async function world(browser, { viewport, days = DAYS, served = {}, failDay = "2026-12-02", rec = REC } = {}) {
@@ -105,7 +106,7 @@ async function battery(browser, served = {}) {
     want(a.e === "Jan 15 · $91" && a.s === "91", "the expiry, top strike and score (" + a.e + ", " + a.s + ")");
     want(a.f === "5 prints · 3 strikes · 900 contracts · " + money(410000000) + " · 2 sweeps · 2.4 typical moves out · −3.2 pts vs 30-day IV · first " + hm(DOC.clusters[0].first) + ", strong " + hm(DOC.clusters[0].ss) + " TRT", "the figures, the best print against the name's own past, first print and strong time in TRT (" + a.f + ")");
     want(a.by === "Rule" && a.n === "Rule=Five call prints, on three strikes, scored strong.", "the rule's note, as text (" + a.n + ")");
-    want(a.o === "Since strong, in typical moves the flagged way: by the close +1.42 · next close \u22120.37.", "OUTCOME: the moves since strong, signed the flagged way, for the horizons measured (" + a.o + ")");
+    want(a.o === "Since strong, in typical moves the flagged way: by the close +1.42 · next close \u22120.37. Beyond the market: by the close +0.90 · next close \u22120.52.", "OUTCOME: the moves since strong, signed the flagged way, for the horizons measured, and beyond the market (" + a.o + ")");
     const b = s.rows[1] || {};
     want(b.put === true && b.e === "Dec 11" && b.by === null && b.f.startsWith("1 print · 1 strike · 300 contracts · " + money(75000000)) && !b.f.includes("sweep") && !/typical moves|30-day/.test(b.f), "a put with no top strike, no sweep, no norms and no note (" + b.e + "; " + b.f + ")");
     want((s.rows[2] || {}).by === "Neuron", "the Neuron's note is marked as the Neuron's");
@@ -116,10 +117,10 @@ async function battery(browser, served = {}) {
     const file = fs.readFileSync(await dl.path(), "utf8");
     want(dl.suggestedFilename() === "waterfall-2026-12-04.csv", "CSV: named for the session (" + dl.suggestedFilename() + ")");
     const lines = file.split("\r\n");
-    want(file.startsWith("﻿") && lines[0] === "﻿Session,Ticker,Right,Expiry,Top strike ($),Score (of 100),Prints,Strikes,Contracts,Premium ($),Sweeps,Best strike's distance (typical moves),Best print's IV less 30-day IV (points),30-day IV percentile (of 100),First print (TRT),Strong from (TRT),Stock price when strong ($),Flagged-way move by the close (typical moves),Flagged-way move to the next close (typical moves),Flagged-way move to the fifth close (typical moves),Last print (TRT),Note,Note by", "with a byte order mark and a header that names each unit (" + JSON.stringify(lines[0]) + ")");
+    want(file.startsWith("﻿") && lines[0] === "﻿Session,Ticker,Right,Expiry,Top strike ($),Score (of 100),Prints,Strikes,Contracts,Premium ($),Sweeps,Best strike's distance (typical moves),Best print's IV less 30-day IV (points),30-day IV percentile (of 100),First print (TRT),Strong from (TRT),Stock price when strong ($),Flagged-way move by the close (typical moves),Flagged-way move to the next close (typical moves),Flagged-way move to the fifth close (typical moves),Beyond the market by the close (typical moves),Beyond the market to the next close (typical moves),Beyond the market to the fifth close (typical moves),Last print (TRT),Note,Note by", "with a byte order mark and a header that names each unit (" + JSON.stringify(lines[0]) + ")");
     const c0 = DOC.clusters[0];
-    want(lines[1] === ["2026-12-04", "SYX303", "call", "2027-01-15", "91", "91", "5", "3", "900", "4100000", "2", "2.36", "-3.21", "8", hms(c0.first), hms(c0.ss), "123.45", "1.42", "-0.37", "", hms(c0.last), "\"'=Five call prints, on three strikes, scored strong.\"", "rule"].join(","), "a row of figures, the premium in dollars, times to the second in TRT, a note quoted and defanged (" + lines[1] + ")");
-    want(lines[2].startsWith("2026-12-04,SYX202,put,2026-12-11,,91,1,1,300,750000,0,,,,") && lines[2].endsWith(",,") && lines[2].split(",")[16] === "" && lines[2].split(",").slice(17, 20).join("") === "" && lines[2].split(",").length === 23, "an absent top strike, absent norms, an absent price when strong and an absent note are empty cells, never zero (" + lines[2] + ")");
+    want(lines[1] === ["2026-12-04", "SYX303", "call", "2027-01-15", "91", "91", "5", "3", "900", "4100000", "2", "2.36", "-3.21", "8", hms(c0.first), hms(c0.ss), "123.45", "1.42", "-0.37", "", "0.9", "-0.52", "", hms(c0.last), "\"'=Five call prints, on three strikes, scored strong.\"", "rule"].join(","), "a row of figures, the premium in dollars, times to the second in TRT, a note quoted and defanged (" + lines[1] + ")");
+    want(lines[2].startsWith("2026-12-04,SYX202,put,2026-12-11,,91,1,1,300,750000,0,,,,") && lines[2].endsWith(",,") && lines[2].split(",")[16] === "" && lines[2].split(",").slice(17, 23).join("") === "" && lines[2].split(",").length === 26, "an absent top strike, absent norms, an absent price when strong and an absent note are empty cells, never zero (" + lines[2] + ")");
     want(lines[3].endsWith(",Three call prints on two strikes, one of them a sweep.,Neuron") === false && lines[3].endsWith(",\"Three call prints on two strikes, one of them a sweep.\",Neuron"), "the Neuron's note by name (" + lines[3] + ")");
     want(/^Source: the Waterfall's rule fall-v1 over the feed's option prints; times in TRT; as of 2026-12-04/.test(lines[4]) && /^Exported \d{4}-\d{2}-\d{2} \d{2}:\d{2} TRT \(/.test(lines[5]), "and the source and export time in TRT (" + lines[4] + " | " + lines[5] + ")");
     await page.click('.wf-pday[data-day="2026-12-03"]');
@@ -143,8 +144,17 @@ async function battery(browser, served = {}) {
     want(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("#wfTabs .ui-seg-i")].map((b) => b.textContent))) === JSON.stringify(["Neuron", "Clusters", "Gates", "Record"]), "the side panel's four tabs");
     await page.click("#wfTabs .ui-seg-i:nth-of-type(4)");
     await page.waitForSelector("#wfRecord .wf-rt tbody tr", { timeout: 8000 });
-    const r = await recordOf(page);
+    const rb = await recordOf(page);
     const M = "\u2212";
+    want(JSON.stringify(rb.rows) === JSON.stringify([
+      ["By the close", "55%44% to 66%", "+0.12" + M + "0.14 to +0.38", "40 · 12 sessions"],
+      ["Next close", "61%51% to 70%", "+0.26+0.04 to +0.48", "38 · 11 sessions"],
+      ["Fifth close", "—", "—", "—"],
+    ]), "BEYOND: the record opens beyond the market's own move (" + JSON.stringify(rb.rows) + ")");
+    want(rb.said === "From 12 sessions to Fri 4 Dec. Each move less its beta times the market fund's move.", "and says what it takes out (" + rb.said + ")");
+    await page.click('#wfRecord [aria-label="Measure"] .ui-seg-i:nth-of-type(2)');
+    await page.waitForFunction(() => /^By the close58%/.test((document.querySelector("#wfRecord .wf-rt tbody tr") || {}).textContent || ""), null, { timeout: 4000 }).catch(() => {});
+    const r = await recordOf(page);
     want(JSON.stringify(r.rows) === JSON.stringify([
       ["By the close", "58%49% to 67%", "+0.21" + M + "0.05 to +0.48", "48 · 12 sessions"],
       ["Next close", "62%52% to 71%", "+0.31+0.05 to +0.57", "45 · 11 sessions"],
@@ -152,7 +162,7 @@ async function battery(browser, served = {}) {
     ]), "each horizon: the share the flagged way and the mean move with their ranges, the flags and sessions, a dash where none is measured (" + JSON.stringify(r.rows) + ")");
     want(JSON.stringify(r.clear) === JSON.stringify([[false, false, false, false], [false, true, true, false], [false, false, false, false]]), "a range that excludes even odds or no move is marked (" + JSON.stringify(r.clear) + ")");
     want(r.said === "From 12 sessions to Fri 4 Dec. Not adjusted for the market's own move.", "the record names its sessions and what it is not (" + r.said + ")");
-    await page.click("#wfRecord .wf-rb .ui-seg-i:nth-of-type(4)");
+    await page.click('#wfRecord [aria-label="Score band"] .ui-seg-i:nth-of-type(4)');
     await page.waitForFunction(() => /^By the close33%/.test((document.querySelector("#wfRecord .wf-rt tbody tr") || {}).textContent || ""), null, { timeout: 4000 }).catch(() => {});
     const r90 = await recordOf(page);
     want(JSON.stringify(r90.rows) === JSON.stringify([
@@ -171,7 +181,7 @@ async function battery(browser, served = {}) {
       await w2.page.click("#wfRecord .wf-pmsg .link");
       await w2.page.waitForSelector("#wfRecord .wf-rs", { timeout: 8000 });
       const thin = await recordOf(w2.page);
-      want(thin.said === "From 4 sessions to Fri 4 Dec. Fewer than 10 sessions: a sketch, not a rate.", "THIN: Retry reads it, and under ten sessions it is a sketch (" + thin.said + ")");
+      want(thin.said === "From 4 sessions to Fri 4 Dec. Fewer than 10 sessions: a sketch, not a rate. Each move less its beta times the market fund's move.", "THIN: Retry reads it, and under ten sessions it is a sketch (" + thin.said + ")");
     } finally {
       await w2.ctx.close();
     }
@@ -234,10 +244,13 @@ try {
     ["the cut not said", ["if (finite(doc.cut) && doc.cut > 0)", "if (false)"]],
     ["calls and puts swapped", ['const name = c.t + " " + (c.r === "c" ? "calls" : "puts");', 'const name = c.t + " " + (c.r === "c" ? "puts" : "calls");']],
     ["the band switch ignored", ["const band = BANDS[S.band][0];", 'const band = "all";']],
-    ["a sketch read as a rate", ["return body.sessions < body.minSessions", "return false"]],
+    ["a sketch read as a rate", ["const thin = body.sessions < body.minSessions ?", "const thin = false ?"]],
     ["a failed record read as empty", ["}, () => { S.rec = null; })", "}, () => { S.rec = { v: 1, sessions: 0, through: null, minSessions: 10, cells: [] }; S.recAt = Date.now(); })"]],
     ["an outcome line unsigned", ['label.toLowerCase() + " " + moves(c.out[k])', 'label.toLowerCase() + " " + moves(Math.abs(c.out[k]))']],
     ["any range marked clear", ["const clear = (ci, at) => Array.isArray(ci) && (ci[0] > at || ci[1] < at);", "const clear = (ci, at) => Array.isArray(ci);"]],
+    ["the measure switch ignored", ["const c = cell && S.measure === 0 ? cell.beyond || null : cell;", "const c = cell;"]],
+    ["the beyond line from the raw moves", ['label.toLowerCase() + " " + moves(c.outB[k])', 'label.toLowerCase() + " " + moves(c.out[k])']],
+    ["the beyond column from the raw move", ["get: (c) => (c.outB && finite(c.outB[0]) ? c.outB[0] : null)", "get: (c) => (c.out && finite(c.out[0]) ? c.out[0] : null)"]],
     ["the price when strong from the top strike", ["get: (c) => (finite(c.ssp) ? c.ssp : null)", "get: (c) => (finite(c.top) ? c.top : null)"]],
   ];
   planted = PLANTS.length;
