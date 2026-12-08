@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.51.0 · 2026-12-08 · feature · The Neuron's Ask box on the Waterfall knows the selected cluster and answers a question about it from its own facts
 ## 2.50.0 · 2026-12-08 · feature · A notification when a headline follows a strong Waterfall cluster
 ## 2.49.0 · 2026-12-08 · feature · The Waterfall says whether the FDA calendar dates a drug catalyst inside each strong cluster's option life
 ## 2.48.0 · 2026-12-08 · feature · The Neuron's Ask box knows the page it is opened on and looks up the events calendar and the Premium ledger

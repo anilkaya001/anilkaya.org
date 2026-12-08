@@ -1467,6 +1467,30 @@ import { chromium } from "playwright";
   }
 
   {
+    const page = await mount("dock", "https://x.test/flows/waterfall/");
+    ok(await page.evaluate(() => !document.querySelector("#askSel .ak-onpage")), "THE SELECTION: a page that marks none shows none");
+    await page.evaluate(() => { document.body.setAttribute("data-ask-sel-label", "SYX303 calls · Jan 15"); document.body.setAttribute("data-ask-sel", "SYX303|c|2027-01-15"); });
+    await page.waitForSelector("#askSel .ak-onpage");
+    const shown = await read(page, "#askSel");
+    ok(/SYX303 calls · Jan 15/.test(shown.visible) && /selected/.test(shown.visible), "a selection the page makes is shown in the dock as it is made: " + shown.visible);
+    ok(/Selected on this page: SYX303 calls · Jan 15\. A question that points at it, such as what is this, is answered about it\./.test(shown.open), "with the sentence that says what it does");
+    const host = await ask(page, { answer: "A reading.", llm: false, guard: null, capped: false, facts: [], silences: null, why: "", model: null, note: null,
+      subject: "SYX303", subjectApplied: true, selected: "SYX303 calls expiring 2027-01-15" }, "what is this cluster?");
+    eq(sentBody.sel, "SYX303|c|2027-01-15", "and travels with the question");
+    ok(/the name of the cluster selected on the page, SYX303 calls expiring 2027-01-15/.test(host.info), "the answer says its name came from the selection");
+    await page.evaluate(() => { document.body.setAttribute("data-ask-sel", "SYX303|c|2027-01-15\"><b>x</b>"); });
+    await ask(page, { answer: "A reading.", llm: false, guard: null, capped: false, facts: [], silences: null, why: "", model: null, note: null }, "what is this?");
+    eq(sentBody.sel, null, "a selection that is not a plain key is not sent");
+    await page.evaluate(() => { document.body.removeAttribute("data-ask-sel"); document.body.removeAttribute("data-ask-sel-label"); });
+    await page.waitForFunction(() => !document.querySelector("#askSel .ak-onpage"));
+    ok(true, "and a cleared selection leaves the dock");
+    await page.evaluate(() => { document.body.setAttribute("data-ask-sel-label", "<img src=x onerror=alert(1)>"); document.body.setAttribute("data-ask-sel", "SYX101|p|2026-12-18"); });
+    await page.waitForSelector("#askSel .ak-onpage");
+    ok(await page.evaluate(() => !document.querySelector("#askSel img") && /<img src=x/.test(document.getElementById("askSel").textContent)), "a label is printed as text");
+    same(page._errors, [], "with no page error");
+  }
+
+  {
     const page = await mount();
     await ask(page, {
       answer: "Readings.", llm: false, guard: null, capped: false, silences: null, why: "", model: null, note: null,

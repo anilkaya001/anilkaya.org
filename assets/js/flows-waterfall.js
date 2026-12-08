@@ -117,7 +117,7 @@
   const S = {
     data: null, filter: { level: "flag", right: "", t: "" }, view: "prints", aside: "notes",
     sel: null, frozen: false, hover: false, held: null, arrived: 0, born: new Map(), lag: [], segs: {}, off: false,
-    noteSeen: new Set(), primed: false, announce: null, want: null,
+    noteSeen: new Set(), primed: false, announce: null, want: null, asked: null,
   };
   const status = $("wfStatus"), list = $("wfList"), empty = $("wfEmpty"), foot = $("wfFoot");
   const stage = $("wfStage"), detail = $("wfDetail"), clu = $("wfClusters"), fun = $("wfFunnel"), nns = $("wfNotes"), rec = $("wfRecord");
@@ -566,6 +566,17 @@
     freeze.textContent = S.frozen ? "Resume" : "Freeze";
   }
 
+  function markAsk() {
+    const b = document.body;
+    const row = S.sel ? rowById(S.sel) : null;
+    const ck = row && typeof row.ck === "string" && HASH_CK.test(row.ck) ? row.ck : null;
+    if (!b || ck === S.asked) return;
+    S.asked = ck;
+    if (!ck) { b.removeAttribute("data-ask-sel"); b.removeAttribute("data-ask-sel-label"); return; }
+    b.setAttribute("data-ask-sel-label", row.t + " " + rightWord(row.r).toLowerCase() + "s · " + F.day(row.e));
+    b.setAttribute("data-ask-sel", ck);
+  }
+
   function paint() {
     stamp(S.data);
     strip(S.data);
@@ -573,6 +584,7 @@
     paintHeld();
     if (S.aside === "notes") paintNotes(); else if (S.aside === "clusters") paintClusters(); else if (S.aside === "funnel") paintFunnel();
     paintDetail();
+    markAsk();
     const d = S.data;
     const a = S.announce && Date.now() < S.announce.until ? S.announce.text : null;
     say(a || (!d ? "Connecting to the prints." : (d.fresh && d.fresh.state === "live" ? "Live. " : "") + F.int(visibleRows().length) + " flagged prints shown."));

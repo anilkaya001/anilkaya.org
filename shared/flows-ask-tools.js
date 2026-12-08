@@ -101,17 +101,39 @@ export const PAGE_TOOLS = Object.freeze({
 
 const VIEW = /^[a-z0-9-]{1,24}$/;
 
-export function askPage(page, view) {
+export const ASK_SELECTIONS = Object.freeze({ waterfall: "cluster" });
+
+const CLUSTER_SEL = /^([A-Z][A-Z0-9.-]{0,9})\|([cp])\|(\d{4})-(\d{2})-(\d{2})$/;
+
+const SEL_POINT = /\b(?:this|that) (?:cluster|print|trade|order|one|name|ticker|stock|option|contract|position|flag|alert|row)s?\b|\bselect(?:ed|ion)\b|\bwhat (?:is|was|are) (?:this|that)\b|\bexplain (?:this|that|it)\b|\bwhy (?:is|was|did|does|has) (?:this|that)\b|\bwhy (?:is|was|did|does|has) it (?:flagged|strong|scored|scoring|rated|marked|unusual)\b|\btell me (?:more )?about (?:this|that|it)\b/i;
+
+export const pointsAtSelection = (question) => SEL_POINT.test(String(question || ""));
+
+export function selectionOf(page, raw) {
+  if (ASK_SELECTIONS[page] !== "cluster" || typeof raw !== "string") return null;
+  const m = CLUSTER_SEL.exec(raw.trim());
+  if (!m) return null;
+  const y = Number(m[3]), mo = Number(m[4]), d = Number(m[5]);
+  const at = new Date(Date.UTC(y, mo - 1, d));
+  if (at.getUTCFullYear() !== y || at.getUTCMonth() !== mo - 1 || at.getUTCDate() !== d) return null;
+  return { kind: "cluster", id: m[0], ticker: m[1], right: m[2], expiry: m[3] + "-" + m[4] + "-" + m[5] };
+}
+
+export const selectionName = (sel) => sel.ticker + " " + (sel.right === "c" ? "calls" : "puts") + " expiring " + sel.expiry;
+
+export function askPage(page, view, sel = null, question = "") {
   const p = typeof page === "string" ? page.trim().toLowerCase() : "";
   if (!Object.prototype.hasOwnProperty.call(ASK_PAGES, p)) return null;
   const v = typeof view === "string" ? view.trim().toLowerCase() : "";
-  return { page: p, view: VIEW.test(v) ? v : null };
+  const pointed = pointsAtSelection(question) ? selectionOf(p, sel) : null;
+  return pointed ? { page: p, view: VIEW.test(v) ? v : null, sel: pointed } : { page: p, view: VIEW.test(v) ? v : null };
 }
 
 const pageLine = (page, allowed) => {
   if (!page || !Object.prototype.hasOwnProperty.call(ASK_PAGES, page.page)) return "Page: none";
   const tools = (PAGE_TOOLS[page.page] || []).filter((n) => allowed.includes(n));
-  return "Page: " + ASK_PAGES[page.page] + (page.view ? " (view " + page.view + ")" : "") + (tools.length ? "; what it shows is read by: " + tools.join(", ") : "");
+  return "Page: " + ASK_PAGES[page.page] + (page.view ? " (view " + page.view + ")" : "") + (tools.length ? "; what it shows is read by: " + tools.join(", ") : "")
+    + (page.sel ? "; the question points at the page's selection, the cluster of " + selectionName(page.sel) : "");
 };
 
 export function planSchema(names) {
@@ -139,6 +161,7 @@ export const PLAN_SYSTEM = [
   "Choose at most three lookups that bear on the question, and none when the question is about something else.",
   "When a lookup takes a ticker, use the ticker the question names, else the page's ticker, else leave it empty for the whole market.",
   "When the question is about what the page shows, choose the lookups that read it.",
+  "When the question points at the page's selection, use the selection's ticker.",
   "Fill every field of a lookup; fields a lookup does not use take any allowed value.",
   "Answer with JSON alone, in the form {\"tools\": [...]}.",
 ].join("\n");
@@ -207,6 +230,7 @@ export function rulePlan(question, subject, names, page = null) {
   if (/\b(macro|cpi|inflation|payroll\w*|jobs report|jobless|fomc|fed|economic|data release\w*|fda|drug\w*|catalyst\w*|trial\w*|calendar)\b/i.test(q)) calls.push({ name: "events", ticker, days: 5 });
   if (/\b(ledger|takers?|sector shares?|(?:above|below) (?:its|their) share)\b/i.test(q)) calls.push({ name: "ledger" });
   const own = page && PAGE_TOOLS[page.page] ? PAGE_TOOLS[page.page].map((name) => ({ name, ticker, right: "both", k: 2, side: "both", days: 5 })) : [];
+  if (own.length && page.sel) return planOf(own.concat([{ name: "flagged", ticker, right: "both" }], calls), names);
   if (own.length && DEICTIC.test(q)) return planOf(own.concat(calls), names);
   if (own.length && !planOf(calls, names).length) return planOf(own, names);
   return planOf(calls, names);
@@ -387,7 +411,7 @@ function fdaFact(r) {
   return null;
 }
 
-export function waterfallFacts(body, { ticker = "" } = {}) {
+export function waterfallFacts(body, { ticker = "" } = {}, sel = null) {
   const b = body && typeof body === "object" ? body : {};
   if (b.status === "closed") return { facts: [], used: 0, silence: "The Waterfall is open to the owner only." };
   if (b.status === "absent" && typeof b.session === "string") return { facts: [], used: 0, silence: "The Waterfall kept no record of the session of " + b.session + "." };
@@ -396,13 +420,19 @@ export function waterfallFacts(body, { ticker = "" } = {}) {
   const sofar = b.kept === true ? "" : " so far";
   const rows = (Array.isArray(b.rows) ? b.rows : []).filter(clusterRow).filter((r) => !ticker || r.t === ticker)
     .sort((a, c) => (c.s - a.s) || (c.pc - a.pc) || (a.id < c.id ? -1 : a.id > c.id ? 1 : 0));
+  const mine = sel && sel.kind === "cluster" && typeof sel.id === "string" && (!ticker || ticker === sel.ticker) ? sel : null;
+  const held = mine ? rows.findIndex((r) => r.id === mine.id) : -1;
+  if (held > 0) rows.unshift(rows.splice(held, 1)[0]);
   const where = (ticker ? " on " + ticker : "") + (session ? " in the session of " + session : " in the session");
   const d = b.kept === true && !ticker && validDebrief(b.debrief) ? b.debrief : null;
   const debriefFact = d ? [fact("waterfall/debrief/" + (session || "kept"), "The Neuron's debrief of the session" + (session ? " of " + session : "") + (d.by === "model" ? "" : ", written by the site's rule") + ": " + d.text + (d.record ? " " + d.record : ""), "waterfall", finite(d.at) ? new Date(d.at).toISOString() : null, [])] : [];
-  if (!rows.length) return { facts: [...debriefFact, fact("waterfall/none/" + (ticker || "all"), "No cluster of prints " + (b.kept === true ? "scored" : "has scored") + " strong" + where + sofar + ".", "waterfall", null, [ticker])], used: 0 };
+  const selFact = mine ? [fact("waterfall/sel/" + mine.id, held >= 0
+    ? "The cluster selected on the Waterfall is " + selectionName(mine) + "."
+    : "The cluster selected on the Waterfall, " + selectionName(mine) + ", " + (b.kept === true ? "did not score" : "has not scored") + " strong" + (session ? " in the session of " + session : " in the session") + sofar + ".", "waterfall", null, [mine.ticker])] : [];
+  if (!rows.length) return { facts: [...debriefFact, ...selFact, fact("waterfall/none/" + (ticker || "all"), "No cluster of prints " + (b.kept === true ? "scored" : "has scored") + " strong" + where + sofar + ".", "waterfall", null, [ticker])], used: 0 };
   const total = rows.reduce((n, r) => n + r.pc, 0) / CENTS;
   const verb = b.kept === true ? (rows.length === 1 ? " cluster of prints" : " clusters of prints") : (rows.length === 1 ? " cluster of prints has" : " clusters of prints have");
-  const facts = [...debriefFact, fact("waterfall/sum/" + (ticker || "all"), rows.length + verb + " scored strong" + where + sofar + ", " + money(total) + " of premium in them.", "waterfall", null, [ticker])];
+  const facts = [...debriefFact, ...selFact, fact("waterfall/sum/" + (ticker || "all"), rows.length + verb + " scored strong" + where + sofar + ", " + money(total) + " of premium in them.", "waterfall", null, [ticker])];
   for (const r of rows.slice(0, ASK_TOOL.clusters)) {
     const name = r.t + " " + (r.r === "c" ? "calls" : "puts") + " expiring " + r.e;
     const parts = [name + ": a strong cluster of " + r.n + (r.n === 1 ? " print" : " prints") + (Number.isSafeInteger(r.ks) && r.ks > 0 ? " on " + r.ks + (r.ks === 1 ? " strike" : " strikes") : "")
@@ -531,7 +561,7 @@ export function runTools(plan, data) {
     else if (c.name === "reports") out = reportsFacts(d.universe, c);
     else if (c.name === "relations") out = relationsFacts(d.relations ? d.relations(c.ticker) : null);
     else if (c.name === "neuron") out = neuronFacts(d.neuron);
-    else if (c.name === "waterfall") out = waterfallFacts(d.waterfall, c);
+    else if (c.name === "waterfall") out = waterfallFacts(d.waterfall, c, d.sel || null);
     else if (c.name === "events") out = eventsFacts(d.events, c, { today: d.today, now: d.now });
     else if (c.name === "ledger") out = ledgerFacts(d.ledger);
     else continue;

@@ -2143,7 +2143,10 @@ async function askQuestion(request) {
   if (raw === "") {
     throw new HttpError(400, "no_question", "Ask a question in the `question` field.");
   }
-  return { question: raw.slice(0, ASK_QUESTION_MAX), subject: askSubject(body), page: FLOWS_TOOLS.askPage(body && body.page, body && body.view) };
+  const question = raw.slice(0, ASK_QUESTION_MAX);
+  const page = FLOWS_TOOLS.askPage(body && body.page, body && body.view, body && body.sel, question);
+  const subject = askSubject(body);
+  return { question, subject: subject === null && page && page.sel ? page.sel.ticker : subject, page };
 }
 
 async function askPlan(env, question, subject, names, page = null) {
@@ -2173,7 +2176,7 @@ async function askTools(env, question, subject, session, page = null) {
   }
   if (plan === null) plan = FLOWS_TOOLS.rulePlan(question, askTicker(question, subject), names, page);
   const data = plan.length ? await askToolData(env, FLOWS_TOOLS.toolKeys(plan), { read: readFlowsPayload, label: modelName, fallOpen, fallDay: FLOWS_TOOLS.askedSession(question), ledger: readLedgerView }) : {};
-  const out = FLOWS_TOOLS.runTools(plan, data);
+  const out = FLOWS_TOOLS.runTools(plan, page && page.sel ? { ...data, sel: page.sel } : data);
   return { by, guard, ran: out.ran, facts: out.facts, silences: out.silences };
 }
 
@@ -2217,6 +2220,7 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session,
 
     subject: sel.subjectApplied && subject ? subject : null,
     subjectApplied: sel.subjectApplied === true,
+    selected: page && page.sel ? FLOWS_TOOLS.selectionName(page.sel) : null,
     neuronFacts,
     dossierFacts: dossier.facts.length,
     tools: { by: tools.by, guard: tools.guard || null, ran: tools.ran, facts: tools.facts.length, silences: tools.silences },

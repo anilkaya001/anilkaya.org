@@ -91,7 +91,7 @@ Not now: the Agents SDK, because it adds a runtime npm dependency the Worker doe
 1. N1, N2 and N3 for the reading, proved offline first, behind `FLOWS_READ_MODE`. Done: release 2.38.0, above.
 2. N6. Done: release 2.38.1, below.
 3. N4, first part: the live read of the session's flagged windows. Done: release 2.39.0, section 7. Next in N4: the nightly "what changed" notes and the notes on a watched name.
-4. N5, first part: the Ask box looks things up before it answers. Done: release 2.40.0, section 8. Second part: the dock tells the planner which page and view it was opened from, and the events calendar and the Premium ledger are lookups. Done: release 2.48.0, section 9. A name's card is not a lookup, because a question that names a ticker already reads the name's dossier and card facts; a selection inside a page (a cluster, a sector, a strike) is not sent yet.
+4. N5, first part: the Ask box looks things up before it answers. Done: release 2.40.0, section 8. Second part: the dock tells the planner which page and view it was opened from, and the events calendar and the Premium ledger are lookups. Done: release 2.48.0, section 9. A name's card is not a lookup, because a question that names a ticker already reads the name's dossier and card facts. Third part: the Waterfall's selected cluster reaches the Ask box when the question points at it. Done: release 2.51.0, section 10. A selection on another page (a sector, a strike) is not sent yet.
 5. N7 when the owner wants it.
 
 The evaluation harness assembles real dossiers read only and spends from the account, so it stays outside the repository; the method above is enough to repeat it.
@@ -143,3 +143,14 @@ The second part of N5 as built.
 - **The stored calendar.** Every macro release the stored payload of 2026-12-04 held appeared twice (22 rows, 11 releases). The Events page already dropped the repeats as it drew them; the nightly now stores each release once (one time, one name, one period), the copy that states a forecast kept and the repeats counted in `dup`, so every reader of the payload sees the same rows, the lookup above among them.
 
 Not proven yet: how often a docked question takes the page's lookups on real questions, and whether the model's plan uses the page line. The `plan` surface's counters say how often a plan was read.
+
+## 10. The selection (release 2.51.0)
+
+The third part of N5 as built: on the Waterfall, the Neuron knows which cluster the reader has selected.
+
+- **The page.** When a print is selected, the Waterfall writes its cluster's key (ticker, side and expiry) on the page's body as `data-ask-sel`, with a label such as "NVDA calls · Dec 18", once a change. The dock shows it as a Selected chip that follows the page, and sends the key with each question.
+- **When it counts.** The Worker keeps the selection only on a page that has selections (`ASK_SELECTIONS`: the Waterfall alone), only for a key with a real expiry, and only when the question points at it: this cluster, this print, this one, the selected one, what is this, explain this, why is this, or why is it flagged (`pointsAtSelection`). A question about the market ("what is flagged across the market?", "why is it so quiet today?") is not narrowed to it, because on a wide screen the page always selects its first print.
+- **What it changes.** The selection's ticker becomes the question's subject when the question names none, so the name's dossier and card facts are read as on its own page, and the answer says the name came from the selection. The planner's page line names the selected cluster. The rule's plan reads the Waterfall for that name and its flagged windows first. The Waterfall's facts put the selected cluster first, past the cap of six, with one fact that names it as the selection; a selection that has not scored strong is said so, because the Waterfall lookup holds strong clusters alone.
+- **Cost.** No new lookup, no new read and no model call: the plan was already one call, and the facts come from the same snapshot of the hub's note topic.
+
+Not proven yet: how often a docked question on the Waterfall points at the selection, and whether the wording rule misses questions the owner asks. The rule is a fixed list of phrases; a question it does not recognise is answered as before.

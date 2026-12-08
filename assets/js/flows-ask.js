@@ -411,6 +411,7 @@
   const box = h("section", { class: "ak-compose" + (DOCKED ? " is-docked" : " ui-card"), id: "askBox", "aria-label": "Ask" });
   const exampleHost = h("div", { class: "ak-examples", id: "askExamples" });
   const onPageHost = h("div", { class: "ak-onpage-host", id: "askOnPage" });
+  const selHost = h("div", { class: "ak-onpage-host", id: "askSel" });
   const meterHost = h("div", { class: "ak-meter-host", id: "askMeter" });
   const input = h("textarea", { class: "ak-ask-in", id: "askQ", rows: "1", placeholder: "Ask about a name or the session", autocomplete: "off", spellcheck: "false", "aria-describedby": "askHint" });
   const send = h("button", { class: "ak-ask-go", type: "submit", "aria-label": "Ask" }, UI.glyph("next"));
@@ -422,7 +423,7 @@
   guarantee.classList.add("ak-guarantee");
   const greetHost = h("div", { class: "ak-greet", id: "askGreet" });
   const foot = h("div", { class: "ak-foot" }, meterHost, h("span", { class: "ak-foot-sp" }), DOCKED ? guarantee : null);
-  if (DOCKED) box.append(exampleHost, onPageHost, form, foot);
+  if (DOCKED) box.append(exampleHost, onPageHost, selHost, form, foot);
   else box.append(greetHost, form, onPageHost, exampleHost, foot);
   const answerHost = h("div", { class: "ak-answer", id: "askAnswer", "aria-live": "polite" });
   const briefHost = h("div", { class: "ak-brief ui-grid", id: "askBrief" });
@@ -480,9 +481,23 @@
   const ON_PAGE = pageTicker();
   function pageContext() {
     const slug = document.body ? String(document.body.getAttribute("data-flows-page") || "") : "";
+    const sel = document.body ? String(document.body.getAttribute("data-ask-sel") || "") : "";
     let view = null;
     try { view = new URLSearchParams(String(location.hash || "").replace(/^#/, "")).get("view"); } catch (e) { view = null; }
-    return { page: /^[a-z0-9-]{1,24}$/.test(slug) ? slug : null, view: typeof view === "string" && /^[a-z0-9-]{1,24}$/.test(view) ? view : null };
+    return { page: /^[a-z0-9-]{1,24}$/.test(slug) ? slug : null, view: typeof view === "string" && /^[a-z0-9-]{1,24}$/.test(view) ? view : null, sel: /^[A-Za-z0-9.|-]{1,40}$/.test(sel) ? sel : null };
+  }
+  function paintSel() {
+    const b = document.body;
+    const id = b ? String(b.getAttribute("data-ask-sel") || "") : "";
+    const label = b ? String(b.getAttribute("data-ask-sel-label") || "").trim() : "";
+    selHost.replaceChildren(...(id && label && label.length <= 48 ? [h("div", { class: "ak-onpage" },
+      UI.tag(label, { accent: true }),
+      h("span", { class: "ak-onpage-l", "aria-hidden": "true" }, "selected"),
+      h("span", { class: "visually-hidden" }, "Selected on this page: " + label + ". A question that points at it, such as what is this, is answered about it."))] : []));
+  }
+  if (DOCKED && document.body) {
+    paintSel();
+    if (typeof MutationObserver === "function") new MutationObserver(paintSel).observe(document.body, { attributes: true, attributeFilter: ["data-ask-sel", "data-ask-sel-label"] });
   }
   paintExamples([]);
   if (ON_PAGE !== null) {
@@ -576,7 +591,7 @@
     const age = payload.session && typeof payload.session === "object" ? payload.session : null;
     if (age && age.stale === true && text(age.say)) { quals.push(qualifier("Stale", age.say.trim(), { state: "stale", glyph: "stale", tone: "warn" })); qualLines.push(age.say.trim()); }
     if (payload.subjectApplied === true && text(payload.subject)) {
-      const s = "Nothing in the question named a ticker, so " + payload.subject + " — the name on the page this was asked from — was added to it before the readings were selected. Typing a name of your own is what overrides that; this page's name is not added to a question that already has one.";
+      const s = "Nothing in the question named a ticker, so " + payload.subject + (text(payload.selected) ? " — the name of the cluster selected on the page, " + payload.selected.trim() + " —" : " — the name on the page this was asked from —") + " was added to it before the readings were selected. Typing a name of your own is what overrides that; this page's name is not added to a question that already has one.";
       quals.push(qualifier(payload.subject + " added", s, { glyph: "search" }));
       qualLines.push(s);
     }
