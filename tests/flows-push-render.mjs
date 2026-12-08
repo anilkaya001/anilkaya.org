@@ -16,6 +16,7 @@ const raw = (s) => Array.from(Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"
 
 const SAID = {
   unsupported: "This browser cannot show notifications from a page.",
+  home: "On an iPhone, use Share, then Add to Home Screen. Open the Waterfall from there to turn notifications on.",
   denied: "Notifications are blocked for this site in the browser's settings.",
   off: "Off on this device.",
   on: "On for this device.",
@@ -24,9 +25,10 @@ const SAID = {
   later: "A test was sent a moment ago. Try again in a minute.",
 };
 
-function stubs({ permission = "default", grant = "granted", supported = true, existing = null }) {
-  return ({ permission, grant, supported, existing }) => {
+function stubs() {
+  return ({ permission, grant, supported, existing, ios }) => {
     const P = (window.__push = { asked: 0, subscribeCalls: [], unsubscribed: 0, registered: [], permission, grant, sub: null });
+    if (ios) Object.defineProperty(navigator, "standalone", { configurable: true, value: ios === "app" });
     if (!supported) {
       try { delete window.PushManager; } catch {}
       window.PushManager = undefined;
@@ -63,7 +65,7 @@ async function open(browser, { push = true, viewport, init = {}, server = {}, se
   const calls = [];
   const state = { n: server.n ?? 0, testCount: 0 };
   const before = async (page) => {
-    await page.addInitScript(stubs(init), { permission: "default", grant: "granted", supported: true, existing: null, ...init });
+    await page.addInitScript(stubs(init), { permission: "default", grant: "granted", supported: true, existing: null, ios: null, ...init });
     await page.route("**/api/flows/push**", async (route) => {
       const req = route.request();
       const u = new URL(req.url());
@@ -109,7 +111,7 @@ const press = async (page, id) => {
 const SCENES = [
   ["no bell when the switch does not admit the member", { push: false }, async ({ page }, want) => {
     const html = await page.content();
-    want(!(await page.$("#wfPushBtn")) && !(await page.$("#wfPushDlg")) && !html.includes('data-defer="fall-push"'), "OFF: a page the switch does not admit carries no bell, no dialog and no deferred control");
+    want(!(await page.$("#wfPushBtn")) && !(await page.$("#wfPushDlg")) && !html.includes('data-defer="fall-push"') && !(await page.$('link[rel="manifest"]')), "OFF: a page the switch does not admit carries no bell, no dialog, no deferred control and no app manifest");
   }],
   ["turn on, test, turn off", {}, async ({ page, calls }, want) => {
     const btn = await page.$("#wfPushBtn");
@@ -141,6 +143,20 @@ const SCENES = [
     want(del && del.body && del.body.endpoint === "https://fcm.googleapis.com/fcm/send/fake-1" && P2.unsubscribed === 1 && (await msg(page)) === SAID.off, "OFF AGAIN: the site forgets this device and the browser lets go of it");
     await press(page, "wfPushX");
     want(!(await page.$eval("#wfPushDlg", (d) => d.open)), "Close closes the dialog");
+  }],
+  ["an iPhone tab", { init: { supported: false, ios: "tab" } }, async ({ page }, want) => {
+    await openDialog(page);
+    await settled(page, SAID.home);
+    want((await msg(page)) === SAID.home && JSON.stringify(await shown(page)) === JSON.stringify(["wfPushX"]), `IPHONE TAB: an iPhone tab, which has no push, is told to add the Waterfall to the Home Screen first (${await msg(page)})`);
+    const links = await page.evaluate(() => ({ m: (document.querySelector('link[rel="manifest"]') || {}).href || null, i: (document.querySelector('link[rel="apple-touch-icon"]') || {}).href || null }));
+    want(/\/assets\/data\/flows-app\.webmanifest\?v=\d+$/.test(links.m || "") && /\/assets\/img\/flows-icon-180\.png\?v=\d+$/.test(links.i || ""), "and the page carries the app manifest and the touch icon that Add to Home Screen reads (" + JSON.stringify(links) + ")");
+    const manifest = await page.evaluate(async (u) => { try { const r = await fetch(u); return r.ok ? await r.json() : null; } catch { return null; } }, links.m);
+    want(manifest && manifest.display === "standalone" && manifest.scope === "/flows/", "and the manifest it names is served, standalone over /flows/");
+  }],
+  ["an iPhone Home Screen app", { init: { ios: "app" } }, async ({ page }, want) => {
+    await openDialog(page);
+    await settled(page, SAID.off);
+    want((await msg(page)) === SAID.off && JSON.stringify(await shown(page)) === JSON.stringify(["wfPushOn", "wfPushX"]), `IPHONE APP: opened from the Home Screen, the Waterfall can turn notifications on (${await msg(page)})`);
   }],
   ["a browser with no push", { init: { supported: false } }, async ({ page }, want) => {
     await openDialog(page);
@@ -221,6 +237,8 @@ try {
     { id: "denied-offers-turn-on", from: "if (Notification.permission === \"denied\") return set(\"denied\");", to: "" },
     { id: "old-key-kept", from: "if (sub && !sameKey(sub)) { await sub.unsubscribe(); sub = null; }", to: "" },
     { id: "scope-of-the-page", from: "const SCOPE = \"/flows/\";", to: "const SCOPE = \"/flows/waterfall/\";" },
+    { id: "iphone-told-unsupported", from: "if (!supported()) return set(homeScreen() ? \"home\" : \"unsupported\");", to: "if (!supported()) return set(\"unsupported\");" },
+    { id: "desktop-told-iphone-steps", from: "const homeScreen = () => typeof navigator !== \"undefined\" && navigator.standalone === false;", to: "const homeScreen = () => true;" },
     { id: "unavailable-read-as-off", from: "if (!r || !r.ok || !r.value || typeof r.value.key !== \"string\") return set(\"unavailable\");", to: "if (!r || !r.ok || !r.value || typeof r.value.key !== \"string\") return set(\"off\");" },
   ];
   let killed = 0;

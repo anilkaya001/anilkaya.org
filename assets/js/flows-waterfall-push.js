@@ -9,6 +9,7 @@
   const SAID = Object.freeze({
     reading: "Reading this device.",
     unsupported: "This browser cannot show notifications from a page.",
+    home: "On an iPhone, use Share, then Add to Home Screen. Open the Waterfall from there to turn notifications on.",
     denied: "Notifications are blocked for this site in the browser's settings.",
     off: "Off on this device.",
     on: "On for this device.",
@@ -33,6 +34,7 @@
     return out;
   };
   const supported = () => typeof navigator !== "undefined" && "serviceWorker" in navigator && typeof window.PushManager === "function" && typeof window.Notification === "function";
+  const homeScreen = () => typeof navigator !== "undefined" && navigator.standalone === false;
 
   const state = { view: "reading", key: null, n: null, busy: false };
 
@@ -80,7 +82,7 @@
   };
 
   async function refresh() {
-    if (!supported()) return set("unsupported");
+    if (!supported()) return set(homeScreen() ? "home" : "unsupported");
     set("reading");
     let r;
     try { r = await api("GET", API); } catch { r = null; }

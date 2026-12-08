@@ -7,6 +7,7 @@ import * as HUB from "../shared/flows-rt-hub.js";
 import * as POST from "../shared/flows-push-post.js";
 import * as FALL from "../shared/flows-fall.js";
 import * as ROUTES from "../server/routes/flows-push.js";
+import * as PAGES from "../shared/flows-pages.js";
 import { easternInstant } from "../shared/flows-freshness.js";
 import { createFakeVendor, fetchFor, createFakeVendorSocket, createVirtualTimers } from "./rt-fixtures.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
@@ -538,6 +539,69 @@ async function swBattery(source) {
     want(JSON.stringify(W.opened) === JSON.stringify([ORIGIN + "/flows/waterfall/"]) && W.focused.length === 0, "TAP WITH NONE OPEN: the Waterfall opens in a new window, never an address off the site (" + JSON.stringify(W.opened) + ")");
   }
   return bad;
+}
+
+const MANIFEST_PATH = "assets/data/flows-app.webmanifest";
+const MANIFEST_TEXT = readFileSync(new URL("../" + MANIFEST_PATH, import.meta.url), "utf8");
+const CONTROL_SOURCE = readFileSync(new URL("../assets/js/flows-waterfall-push.js", import.meta.url), "utf8");
+const fileAt = (p) => { try { return readFileSync(new URL(".." + p, import.meta.url)); } catch { return null; } };
+const pngSize = (buf) => (buf && buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47 && buf.toString("ascii", 12, 16) === "IHDR" ? buf.readUInt32BE(16) + "x" + buf.readUInt32BE(20) : null);
+
+function appBattery(P, text) {
+  const bad = [];
+  const want = (c, m) => { if (!c) bad.push(m); };
+  let m = null;
+  try { m = JSON.parse(text); } catch { return ["the app manifest is not JSON"]; }
+  const inScope = (u) => typeof u === "string" && typeof m.scope === "string" && u.startsWith(m.scope);
+  want(m.display === "standalone", "APP: the manifest opens standalone, which an iPhone needs before a page may receive a push");
+  want(m.scope === "/flows/" && CONTROL_SOURCE.includes('const SCOPE = "' + m.scope + '";') && ROUTES.PUSH_SW_PATH.startsWith(m.scope), "its scope is the service worker's, /flows/, so the app and its worker cover the same pages");
+  want(m.start_url === "/flows/waterfall/" && inScope(m.start_url) && inScope(m.id), "it starts at the Waterfall, inside that scope");
+  want(typeof m.short_name === "string" && m.short_name.length > 0 && m.short_name.length <= 12, "its short name fits under an iPhone icon whole");
+  const icons = Array.isArray(m.icons) ? m.icons : [];
+  const sizes = icons.map((ic) => ic && ic.sizes);
+  want(sizes.includes("192x192") && sizes.includes("512x512"), "it lists the 192 and 512 px icons a browser asks for");
+  for (const ic of icons) want(ic && ic.type === "image/png" && pngSize(fileAt(ic.src)) === ic.sizes, `icon ${ic && ic.src} is a PNG of the size it states (${pngSize(fileAt(ic && ic.src))})`);
+  const on = P.waterfallPage({ username: "u", push: true });
+  const off = P.waterfallPage({ username: "u" });
+  const man = /<link rel="manifest" href="([^"?]+)\?v=\d+">/.exec(on);
+  const ico = /<link rel="apple-touch-icon" href="([^"?]+)\?v=\d+">/.exec(on);
+  want(man && man[1] === "/" + MANIFEST_PATH, "HEAD: the Waterfall links this manifest when notifications are open to the reader");
+  want(ico && pngSize(fileAt(ico[1])) === "180x180", "and a 180 px touch icon");
+  want(on.includes('<meta name="theme-color" content="' + m.theme_color + '">') && on.includes('<meta name="apple-mobile-web-app-title" content="' + m.short_name + '">'), "with the manifest's colour and short name");
+  want(!/rel="manifest"|apple-touch-icon/.test(off), "and neither when notifications are not open to the reader");
+  want(!/rel="manifest"|apple-touch-icon/.test(P.overviewPage({ username: "u" })), "nor on another Flows page");
+  return bad;
+}
+
+deep(appBattery(PAGES, MANIFEST_TEXT), [], "the Waterfall installs as a Home Screen app with its own manifest and icons, the only way an iPhone receives its notifications");
+
+{
+  const MANIFEST_PLANTS = [
+    { id: "app-in-a-browser-tab", from: '"display": "standalone"', to: '"display": "browser"' },
+    { id: "app-over-the-whole-site", from: '"scope": "/flows/"', to: '"scope": "/"' },
+    { id: "app-starting-outside-flows", from: '"start_url": "/flows/waterfall/"', to: '"start_url": "/lab/"' },
+    { id: "small-icon-pointing-at-the-large", from: '"src": "/assets/img/flows-icon-192.png"', to: '"src": "/assets/img/flows-icon-512.png"' },
+    { id: "short-name-cut-under-the-icon", from: '"short_name": "Waterfall"', to: '"short_name": "Flows Waterfall"' },
+  ];
+  const PAGE_PLANTS = [
+    { id: "app-links-on-every-waterfall", transforms: [['${app === true ? APP_HEAD() : ""}', "${APP_HEAD()}"]] },
+    { id: "app-links-never", transforms: [['${app === true ? APP_HEAD() : ""}', ""]] },
+    { id: "touch-icon-at-the-large-size", transforms: [['<link rel="apple-touch-icon" href="${v("/assets/img/flows-icon-180.png")}">', '<link rel="apple-touch-icon" href="${v("/assets/img/flows-icon-512.png")}">']] },
+  ];
+  let killed = 0;
+  for (const p of MANIFEST_PLANTS) {
+    eq(MANIFEST_TEXT.split(p.from).length, 2, `planted ${p.id}: its target is in the manifest once`);
+    const caught = appBattery(PAGES, MANIFEST_TEXT.replace(p.from, p.to)).length > 0;
+    ok(caught, `planted: ${p.id} is caught by the app battery`);
+    if (caught) killed++;
+  }
+  for (const p of PAGE_PLANTS) {
+    const mod = await loadMutated("shared/flows-pages.js", p.transforms);
+    const caught = appBattery(mod, MANIFEST_TEXT).length > 0;
+    ok(caught, `planted: ${p.id} is caught by the app battery`);
+    if (caught) killed++;
+  }
+  eq(killed, MANIFEST_PLANTS.length + PAGE_PLANTS.length, "every planted wrong build of the app manifest and its links fails");
 }
 
 deep(await swBattery(SW_SOURCE), [], "the service worker shows each message as sent, kept to the site's own pages, and a tap brings the Waterfall forward on the cluster");

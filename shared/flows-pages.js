@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "505";
+export const ASSET_VERSION = "506";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -50,7 +50,13 @@ export const FIRST_READS = Object.freeze({
 });
 const early = (key) => (FIRST_READS[key] ? `<script id="fxEarly" src="${v("/assets/js/flows-early.js")}" data-reads="${FIRST_READS[key].join(" ")}"></script>\n` : "");
 
-const head = (title, description, styles = [], first = "") => `<!doctype html>
+const APP_HEAD = () => `<link rel="manifest" href="${v("/assets/data/flows-app.webmanifest")}">
+<link rel="apple-touch-icon" href="${v("/assets/img/flows-icon-180.png")}">
+<meta name="apple-mobile-web-app-title" content="Waterfall">
+<meta name="mobile-web-app-capable" content="yes">
+`;
+
+const head = (title, description, styles = [], first = "", app = false) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -61,7 +67,7 @@ const head = (title, description, styles = [], first = "") => `<!doctype html>
 <title>${title}</title>
 <meta name="description" content="${description}">
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-${early(first)}<link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=${FONTS_VERSION}" as="font" type="font/woff2" crossorigin>
+${app === true ? APP_HEAD() : ""}${early(first)}<link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=${FONTS_VERSION}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${v("/assets/css/base.css")}">
 <link rel="stylesheet" href="${v("/assets/css/flows.css")}">
 ${styles.map((href) => `<link rel="stylesheet" href="${v(String(href))}">`).join("\n")}
@@ -1402,6 +1408,7 @@ export function waterfallPage({ username = "", push = false } = {}) {
     active: "waterfall",
     username,
     chrome: false,
+    app: bell,
     styles: ["/assets/css/flows-waterfall.css"],
     scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-waterfall.js"],
     body: `
@@ -1905,10 +1912,10 @@ ${card("kDeep", "Deepening rotation", "Rotation", later, [["stDeep", "Deepening 
 }
 
 export function flowsDocument({
-  title = "Flows", description = "", active = "", username = "", body = "", scripts = [], styles = [], chrome = true, chart = false, first = "",
+  title = "Flows", description = "", active = "", username = "", body = "", scripts = [], styles = [], chrome = true, chart = false, first = "", app = false,
 } = {}) {
   const t = escapeHTML(String(title));
-  return `${head("Flows — " + t, escapeHTML(String(description)), styles, first)}
+  return `${head("Flows — " + t, escapeHTML(String(description)), styles, first, app)}
 ${shell(t, String(active), username, String(body), { chrome })}
 ${chart ? UI_CHART_SCRIPTS : UI_SCRIPT}
 ${scripts.map((src) => `<script src="${v(String(src))}" defer></script>`).join("\n")}
