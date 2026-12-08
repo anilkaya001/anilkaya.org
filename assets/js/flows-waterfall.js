@@ -777,6 +777,7 @@
     resume.addEventListener("click", () => { S.hover = false; setFrozen(false); });
     $("wfInfoBtn").addEventListener("click", info);
     if ($("wfPastBtn")) $("wfPastBtn").addEventListener("click", () => UI.defer("fall-past", { when: "now" }).then(() => { if (window.FlowsUI.fallPast) window.FlowsUI.fallPast.open(); }));
+    if ($("wfPushBtn")) $("wfPushBtn").addEventListener("click", () => UI.defer("fall-push", { when: "now" }).then(() => { if (window.FlowsUI.fallPush) window.FlowsUI.fallPush.open(); }));
     if (liveMore) liveMore.addEventListener("click", liveDialog);
     if ($("wfLiveDlgX")) $("wfLiveDlgX").addEventListener("click", () => $("wfLiveDlg").close());
     $("wfInfoX").addEventListener("click", () => $("wfInfoDlg").close());

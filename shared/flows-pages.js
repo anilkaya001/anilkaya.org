@@ -115,6 +115,7 @@ const GLYPHS = {
   bars: '<path d="M6 18v-3M12 18v-7M18 18V7"/>',
   globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/><path d="M3 12h18"/>',
   fire: '<path d="M12 4.5c.75 3.6 4.8 5.55 4.8 9.75a4.8 4.8 0 0 1-9.6 0c0-2.25 1.2-3.3 2.1-4.8.75 1.05 1.5 1.35 1.95 1.35C11.55 9.6 11.85 7.8 12 4.5z"/>',
+  bell: '<path d="M6.2 16.8V11a5.8 5.8 0 0 1 11.6 0v5.8l1.7 1.7H4.5z"/><path d="M10 20.6a2.2 2.2 0 0 0 4 0"/>',
 };
 
 const SPRITE = `<svg class="ui-sprite" aria-hidden="true" focusable="false" width="0" height="0">${
@@ -1393,7 +1394,8 @@ export function rotationPage({ username = "" } = {}) {
   });
 }
 
-export function waterfallPage({ username = "" } = {}) {
+export function waterfallPage({ username = "", push = false } = {}) {
+  const bell = push === true;
   return flowsDocument({
     title: "Waterfall",
     description: "Option prints with the shape of informed buying, scored by a stated rule the moment they print.",
@@ -1410,7 +1412,8 @@ export function waterfallPage({ username = "" } = {}) {
       <div class="wf-stamp" id="wfStamp"><span class="wf-dot" data-state="pending" aria-hidden="true"></span><span id="wfStampT">Connecting</span></div>
       <div class="wf-chips"><span class="wf-chip" title="A print that fits the rule has the shape of informed buying. It says nothing about who traded or why.">A shape, not proof</span></div>
       <button type="button" class="wf-btn" id="wfFreeze" aria-pressed="false">Freeze</button>
-      <button type="button" class="wf-ibtn" id="wfPastBtn" aria-label="Past sessions" aria-haspopup="dialog" title="Past sessions">${glyph("cal")}</button>
+      <button type="button" class="wf-ibtn" id="wfPastBtn" aria-label="Past sessions" aria-haspopup="dialog" title="Past sessions">${glyph("cal")}</button>${bell ? `
+      <button type="button" class="wf-ibtn" id="wfPushBtn" aria-label="Notifications" aria-haspopup="dialog" title="Notifications">${glyph("bell")}</button>` : ""}
       <button type="button" class="wf-ibtn" id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog">${glyph("info")}</button>
     </div>
     <dl class="wf-strip" id="wfStrip">
@@ -1461,7 +1464,9 @@ export function waterfallPage({ username = "" } = {}) {
   <dialog class="wf-dlg" id="wfLiveDlg" aria-labelledby="wfLiveDlgT"><div class="dg"><h2 id="wfLiveDlgT">The Neuron's reads this session</h2><ol class="wf-lives" id="wfLiveList"></ol><div class="x"><button type="button" class="link" id="wfLiveDlgX">Close</button></div></div></dialog>
   <dialog class="wf-dlg wf-past" id="wfPastDlg" aria-labelledby="wfPastT"><div class="dg"><h2 id="wfPastT">Past sessions</h2><div class="wf-pb" id="wfPastB"><p class="wf-pmsg" role="status">Reading the kept sessions…</p></div><div class="x"><button type="button" class="link" id="wfPastCsv" disabled>Download CSV</button><button type="button" class="link" id="wfPastX">Close</button></div></div></dialog>
   <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-export.js")}" data-css="${v("/assets/css/flows-waterfall-past.css")}"></i>
-  <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-waterfall-past.js")}"></i>
+  <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-waterfall-past.js")}"></i>${bell ? `
+  <dialog class="wf-dlg wf-push" id="wfPushDlg" aria-labelledby="wfPushT"><div class="dg"><h2 id="wfPushT">Notifications</h2><div class="body"><p class="wf-pmsg" id="wfPushMsg" role="status">Reading this device.</p><p>When a cluster turns strong in the session, this device is told its ticker, side, score, premium and time in TRT. The message is encrypted for this device and passes through its browser's push service.</p></div><div class="x"><button type="button" class="link" id="wfPushOn" hidden>Turn on</button><button type="button" class="link" id="wfPushOff" hidden>Turn off</button><button type="button" class="link" id="wfPushTest" hidden>Send a test</button><button type="button" class="link" id="wfPushX">Close</button></div></div></dialog>
+  <i hidden data-defer="fall-push" data-src="${v("/assets/js/flows-waterfall-push.js")}"></i>` : ""}
 `,
   });
 }

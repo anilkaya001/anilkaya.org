@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createDecipheriv, createECDH, createHmac } from "node:crypto";
 import * as REAL from "../shared/flows-push.js";
+import * as HUB from "../shared/flows-rt-hub.js";
+import * as FALL from "../shared/flows-fall.js";
+import * as ROUTES from "../server/routes/flows-push.js";
+import { easternInstant } from "../shared/flows-freshness.js";
+import { createFakeVendor, fetchFor, createFakeVendorSocket, createVirtualTimers } from "./rt-fixtures.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
 let checks = 0;
@@ -184,6 +189,228 @@ async function leafBattery(P) {
 }
 
 deep(await leafBattery(REAL), [], "the push leaf encrypts to RFC 8291's worked example, signs RFC 8292 tokens, admits only the browsers' push services and picks and words each notification by its rules");
+
+const DAY = "2026-09-30";
+const PREV = "2026-09-29";
+const NAME = "SYX101";
+const SKEY = "sock-key-push-4b3a2c1d0e9f";
+const T1 = easternInstant(DAY, 10 * 60);
+
+const ot = (o = {}) => ({
+  id: "p-1", underlying_symbol: NAME, executed_at: T1, nbbo_bid: "0.70", nbbo_ask: "0.80", size: 500, price: "0.80",
+  option_symbol: NAME + "261009C00060000", created_at: T1 + 40, report_flags: ["intermarket_sweep"], tags: ["ask_side", "bullish"],
+  expiry: "2026-10-09", option_type: "call", open_interest: 100, strike: "60.0000000000", premium: "40000.00", volume: 600,
+  underlying_price: "50.00", implied_volatility: "0.60", delta: "0.20", theta: "-0.05", gamma: "0.03", vega: "0.02", rho: "0.001",
+  ...o,
+});
+
+const ctxOf = () => FALL.fallContextOf({
+  session: PREV, t: [NAME, "SYA202"], ed: [9, null], mcap: [10, null], units: { ed: ["sessions", 1], mcap: ["usd", 1e-8] },
+});
+
+function memoryStore({ failPut = null } = {}) {
+  const map = new Map();
+  return {
+    map,
+    get: async (k) => (map.has(k) ? JSON.parse(JSON.stringify(map.get(k))) : undefined),
+    put: async (k, v) => { if (failPut && failPut(k)) throw new Error("storage refused"); map.set(k, JSON.parse(JSON.stringify(v))); },
+    delete: async (k) => map.delete(k),
+  };
+}
+
+const ROSTER = () => ({ clock: null, boards: { long: { rows: [] }, short: { rows: [] }, watch: { rows: [] } }, focus: null });
+
+function rig(H, { start = T1, env = {}, store = memoryStore(), status = () => 201 } = {}) {
+  const state = { t: start };
+  const vendor = createFakeVendor({ session: DAY, clock: () => state.t });
+  const fake = createFakeVendorSocket({ clock: () => state.t });
+  const timers = createVirtualTimers(() => state.t);
+  const open = [];
+  const sent = [];
+  const pushFetch = async (url, init) => {
+    sent.push({ url, init, at: state.t });
+    return new Response(null, { status: status(url, sent.length) });
+  };
+  const hub = H.createHub({
+    env: { FLOWS_RT_MODE: "on", FLOWS_RT_AUDIENCE: "owner", FLOWS_RT_UPSTREAM: "socket", UW_API_KEY: SKEY, UW_BASE: "http://uw.test", FLOWS_FALL: "on", FLOWS_FALL_WATCH: "always", FLOWS_FALL_PUSH: "owner", ...env },
+    now: () => state.t, fetchImpl: fetchFor(vendor), connect: fake.connect, timers, random: () => 0.5, log: () => {}, pushFetch,
+    host: { sockets: () => open.filter((x) => x.readyState === 1), wake() {}, store },
+    loadRoster: async () => ROSTER(), loadFallContext: async () => ctxOf(),
+  });
+  const join = (topics = ["wf"]) => {
+    const ws = {
+      readyState: 1, att: null, sent: [], exp: Date.now() + 3600e3,
+      send(text) { ws.sent.push(JSON.parse(text)); },
+      close() { ws.readyState = 3; },
+      serializeAttachment(a) { ws.att = JSON.parse(JSON.stringify(a)); },
+      deserializeAttachment() { return ws.att; },
+    };
+    open.push(ws);
+    hub.admit(ws, { u: "anilkaya", exp: ws.exp, uep: null, topics, f: null });
+    return ws;
+  };
+  const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+  const drain = async () => {
+    for (let i = 0; i < 600; i++) {
+      await new Promise((res) => setImmediate(res));
+      if (!hub.push.busy && !hub.push.loading && !hub.push.queue.length) return;
+    }
+  };
+  const run = async (seconds, stepMs = 250) => {
+    for (let i = 0; i < seconds * 1000 / stepMs; i++) {
+      await hub.tick();
+      await settle();
+      state.t += stepMs;
+      timers.fire(state.t);
+      await settle();
+      await drain();
+    }
+  };
+  const route = (method, path, u, body) => hub.pushRoute(new Request("https://pulse.internal" + path, {
+    method, headers: body === undefined ? {} : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body),
+  }), path, u, state.t);
+  return { hub, state, fake, join, run, drain, sent, route, store };
+}
+
+const opens = (req, ua) => {
+  try { return JSON.parse(td.decode(decrypt(req.init.body, ua.priv, ua.pub, ua.auth).plain)); } catch { return null; }
+};
+
+async function hubBattery(H) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const store = memoryStore();
+  let code = 201;
+  const r = rig(H, { store, status: () => code });
+  const ua = freshUa();
+  const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/dev-1", keys: { p256dh: ua.pub, auth: ua.auth } };
+  const gres = await r.route("GET", "/push", "anilkaya");
+  const g = await gres.json();
+  want(gres.status === 200 && typeof g.key === "string" && g.n === 0 && store.map.has(REAL.PUSH_STORE.key), "GET: the object makes its signing key once and keeps it in its own storage");
+  want((await r.route("GET", "/push", "member1")).status === 404, "a member the switch does not admit is not told it exists");
+  want((await r.route("POST", "/push", "anilkaya", { ...sub, endpoint: "https://example.com/push/1" })).status === 400 && (await r.route("POST", "/push", "anilkaya", { endpoint: sub.endpoint, keys: { p256dh: ua.pub } })).status === 400, "SUBSCRIBE: an endpoint off the allowlist or a subscription without its keys is refused");
+  const pres = await r.route("POST", "/push", "anilkaya", sub);
+  const p = await pres.json();
+  want(pres.status === 200 && p.n === 1 && Array.isArray(store.map.get(REAL.PUSH_STORE.subs)) && store.map.get(REAL.PUSH_STORE.subs).length === 1, "and the owner's device is kept");
+  want((await (await r.route("POST", "/push", "anilkaya", sub)).json()).n === 1, "a second subscribe of the same device keeps one");
+
+  r.join(["wf"]);
+  await r.run(3);
+  const at = r.state.t - 200;
+  r.fake.push("option_trades", ot({ executed_at: at, created_at: at + 40 }));
+  await r.run(2);
+  want(r.sent.length === 1 && r.sent[0].url === sub.endpoint, `STRONG: the cluster that turns strong reaches the device once (${r.sent.length})`);
+  const m1 = r.sent[0] ? opens(r.sent[0], ua) : null;
+  want(m1 && m1.title === NAME + " calls turned strong" && m1.url === "/flows/waterfall/#ck=" + encodeURIComponent(NAME + "|c|2026-10-09") && m1.ts === at, "encrypted for that device, naming the cluster and opening it (" + JSON.stringify(m1 && m1.title) + ")");
+  const authz = r.sent[0] ? /^vapid t=([^,]+), k=(.+)$/.exec(r.sent[0].init.headers.Authorization) : null;
+  want(authz && authz[2] === g.key && (await verifyToken(authz[1], g.key)).good && r.sent[0].init.headers.Urgency === "high", "signed with the key the page was given");
+
+  r.fake.push("option_trades", ot({ id: "p-2", executed_at: r.state.t - 100, created_at: r.state.t - 60 }));
+  await r.run(2);
+  want(r.sent.length === 1, `ONCE: a later print of the same cluster sends nothing more (${r.sent.length})`);
+  const savedSent = store.map.get(REAL.PUSH_STORE.sent + DAY);
+  want(Array.isArray(savedSent) && savedSent.includes(NAME + "|c|2026-10-09"), "and the session's sent list is kept before the send");
+
+  code = 410;
+  r.fake.push("option_trades", ot({ id: "p-3", option_symbol: NAME + "261009P00040000", option_type: "put", strike: "40.0000000000", tags: ["ask_side", "bearish"], delta: "-0.20", executed_at: r.state.t - 100, created_at: r.state.t - 60 }));
+  await r.run(2);
+  want(r.sent.length === 2 && (store.map.get(REAL.PUSH_STORE.subs) || []).length === 0, `GONE: a device the push service says is gone is dropped (${r.sent.length}, ${(store.map.get(REAL.PUSH_STORE.subs) || []).length})`);
+  const st = r.hub.status().fall.push;
+  want(st && st.messages === 2 && st.sent === 1 && st.gone === 1 && st.subs === 0, "the rail's status counts the messages and the verdicts (" + JSON.stringify(st && { m: st.messages, s: st.sent, g: st.gone, n: st.subs }) + ")");
+  await r.run(65, 1000);
+
+  code = 201;
+  const r2 = rig(H, { store, start: r.state.t + 60000, status: () => 201 });
+  want((await (await r2.route("GET", "/push", "anilkaya")).json()).key === g.key, "RESTART: the signing key is the one kept");
+  await r2.route("POST", "/push", "anilkaya", sub);
+  r2.join(["wf"]);
+  await r2.run(5);
+  want(r2.sent.length === 0, `and a restored cluster is never sent again (${r2.sent.length})`);
+  r2.fake.push("option_trades", ot({ id: "p-4", option_symbol: NAME + "261002C00060000", expiry: "2026-10-02", executed_at: r2.state.t - 100, created_at: r2.state.t - 60 }));
+  await r2.run(2);
+  want(r2.sent.length === 1 && (opens(r2.sent[0], ua) || {}).title === NAME + " calls turned strong", `while a new one after the restart is (${r2.sent.length})`);
+
+  const t1 = await r2.route("POST", "/push/test", "anilkaya");
+  const tj = await t1.json();
+  const t2 = await r2.route("POST", "/push/test", "anilkaya");
+  want(t1.status === 200 && tj.tally && tj.tally.sent === 1 && (opens(r2.sent.at(-1), ua) || {}).tag === "fall:test", "TEST: the owner's test reaches their device");
+  want(t2.status === 429 && Number(t2.headers.get("Retry-After")) > 0, "and a second within a minute is refused with its wait");
+
+  const off = rig(H, { env: { FLOWS_FALL_PUSH: "off" } });
+  want((await off.route("GET", "/push", "anilkaya")).status === 404, "OFF: with the switch off the routes say not found");
+  off.hub.push.subs = [{ u: "anilkaya", ...REAL.subscriptionOf(sub), at: 0 }];
+  off.hub.push.vapid = await REAL.vapidOf(await REAL.makeVapid());
+  off.join(["wf"]);
+  await off.run(3);
+  off.fake.push("option_trades", ot({ executed_at: off.state.t - 200, created_at: off.state.t - 160 }));
+  await off.run(2);
+  want(off.sent.length === 0, "and nothing is sent");
+
+  const refused = memoryStore({ failPut: (k) => k.startsWith(REAL.PUSH_STORE.sent) });
+  const nr = rig(H, { store: refused });
+  await nr.route("POST", "/push", "anilkaya", sub);
+  nr.join(["wf"]);
+  await nr.run(3);
+  nr.fake.push("option_trades", ot({ executed_at: nr.state.t - 200, created_at: nr.state.t - 160 }));
+  await nr.run(2);
+  want(nr.sent.length === 0 && nr.hub.status().fall.push.lost === 1, "LOST: when the sent list cannot be kept nothing is sent, so a restart can never send it twice");
+  return bad;
+}
+
+async function routeBattery(R) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const asked = [];
+  let reply = () => new Response(JSON.stringify({ v: 1, mode: "owner", key: "K", n: 0 }), { status: 200 });
+  const ns = { idFromName: (n) => "id:" + n, get: (id, opts) => ({ fetch: async (req) => { asked.push({ id, hint: opts && opts.locationHint, url: req.url, method: req.method, user: req.headers.get("X-RT-User"), body: req.body ? await req.text() : null }); return reply(); } }) };
+  const env = { FLOWS_RT_MODE: "on", FLOWS_RT_HINT: "enam", FLOWS_FALL: "owner", FLOWS_FALL_PUSH: "owner", PULSE: ns };
+  const rows = R.flowsPushRows({ isOwner: (e, u) => u === "anilkaya" });
+  const row = (id) => rows.find((x) => x.id === id);
+  want(rows.map((x) => x.path).join() === "/api/flows/push,/api/flows/push/test,/flows/push-sw.js" && row("flows.push").auth === "flows" && row("flows.push-sw").auth === "none", "ROWS: the push routes behind the Flows session, the service worker open");
+  const session = { username: "anilkaya" };
+  const call = async (id, req, e = env, s = session) => {
+    try { return await row(id).handler({ request: req, env: e, url: new URL(req.url), session: s }); } catch (error) { return error; }
+  };
+  const site = "https://anilkaya.org";
+  const json = (method, body, headers = {}) => new Request(site + "/api/flows/push", { method, headers: { "Content-Type": "application/json", Origin: site, ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const got = await call("flows.push", new Request(site + "/api/flows/push"));
+  want(got instanceof Response && got.status === 200 && asked.at(-1).url === "https://pulse.internal/push" && asked.at(-1).method === "GET" && asked.at(-1).user === "anilkaya" && asked.at(-1).id === "id:pulse:1" && asked.at(-1).hint === "enam", "GET: forwarded to the one rail object as the signed-in member");
+  const posted = await call("flows.push", json("POST", { endpoint: "https://fcm.googleapis.com/fcm/send/x", keys: { p256dh: "a", auth: "b" } }));
+  want(posted instanceof Response && asked.at(-1).method === "POST" && JSON.parse(asked.at(-1).body).endpoint === "https://fcm.googleapis.com/fcm/send/x", "POST: the subscription is forwarded as sent");
+  const cross = await call("flows.push", json("POST", {}, { Origin: "https://evil.example" }));
+  want(cross && cross.code === "forbidden" && cross.status === 403, "a cross-origin write is refused");
+  const plain = await call("flows.push", new Request(site + "/api/flows/push", { method: "POST", headers: { Origin: site, "Content-Type": "text/plain" }, body: "{}" }));
+  want(plain && plain.status === 415, "a body that is not JSON is refused");
+  const member = await call("flows.push", new Request(site + "/api/flows/push"), env, { username: "member1" });
+  want(member && member.code === "push_off" && member.status === 404, "a member the switch does not admit gets not found");
+  const before = asked.length;
+  const offs = [{ ...env, FLOWS_FALL_PUSH: "off" }, { ...env, FLOWS_RT_MODE: "off" }, { ...env, PULSE: undefined }, { ...env, FLOWS_FALL: "off" }];
+  const offed = [];
+  for (const e of offs) offed.push(await call("flows.push", new Request(site + "/api/flows/push"), e));
+  want(offed.every((x) => x && x.code === "push_off") && asked.length === before, "with the switch, the rail or the Waterfall off it is not found and nothing is asked");
+  reply = () => new Response(JSON.stringify({ error: { code: "invalid_subscription", message: "x" } }), { status: 400 });
+  const inv = await call("flows.push", json("POST", {}));
+  want(inv && inv.code === "invalid_subscription" && inv.status === 400, "ERRORS: the object's refusal keeps its code");
+  reply = () => new Response(JSON.stringify({ error: { code: "rate_limited", message: "x" } }), { status: 429, headers: { "Retry-After": "41" } });
+  const lim = await call("flows.push-test", new Request(site + "/api/flows/push/test", { method: "POST", headers: { Origin: site } }));
+  want(lim && lim.code === "rate_limited" && lim.status === 429 && lim.headers && new Headers(lim.headers).get("Retry-After") === "41", "and its wait");
+  reply = () => new Response(JSON.stringify({ error: { code: "made_up", message: "x" } }), { status: 418 });
+  const odd = await call("flows.push", new Request(site + "/api/flows/push"));
+  reply = () => { throw new Error("down"); };
+  const down = await call("flows.push", new Request(site + "/api/flows/push"));
+  reply = () => new Response("not json", { status: 200 });
+  const junk = await call("flows.push", new Request(site + "/api/flows/push"));
+  want([odd, down, junk].every((x) => x && x.code === "push_unavailable" && x.status === 503), "an unknown code, an object that throws or a body that is not JSON is unavailable, never passed through");
+  const assets = { fetch: async (req) => (new URL(req.url).pathname === "/assets/js/flows-push-sw.js" ? new Response("self.x=1;", { status: 200 }) : new Response("no", { status: 404 })) };
+  const sw = await call("flows.push-sw", new Request(site + "/flows/push-sw.js"), { ...env, ASSETS: assets });
+  want(sw instanceof Response && sw.status === 200 && sw.headers.get("Content-Type").startsWith("text/javascript") && sw.headers.get("Service-Worker-Allowed") === "/flows/" && (await sw.text()) === "self.x=1;", "WORKER: the service worker is served under /flows/ as JavaScript");
+  const swOff = await call("flows.push-sw", new Request(site + "/flows/push-sw.js"), { ...env, FLOWS_FALL_PUSH: "off", ASSETS: assets });
+  want(swOff && swOff.code === "not_found", "and not found with the switch off");
+  return bad;
+}
+
+deep(await hubBattery(HUB), [], "the rail object sends one encrypted, signed notification when a cluster turns strong, to the devices the switch admits, never twice across a restart, and drops a device that is gone");
+deep(await routeBattery(ROUTES), [], "the Worker's push routes forward the signed-in member to the rail object and keep its refusals' codes");
 
 const LEAF_PLANTS = [
   { id: "key-info-without-its-zero", transforms: [["te.encode(\"WebPush: info\\u0000\")", "te.encode(\"WebPush: info\")"]] },
