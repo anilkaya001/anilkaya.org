@@ -2081,6 +2081,7 @@
     if (fitNow === "s" && page === "glance") askLower();
     if (BENTO && fitNow === "s" && page === "now") askLower();
     if (!quiet) { try { history.replaceState(null, "", "#page=" + page); } catch (error) { void error; } }
+    if (fitNow === "s") netDecide();
   }
   const turn = (p, focus) => {
     setPage(p, focus);
@@ -2162,6 +2163,7 @@
   const netWant = () => {
     if (!netHost) return null;
     const sheeted = Boolean(netHost.closest("[data-sheet]")), flat = fitOf() === "flat";
+    if (!sheeted && fitNow === "s" && netCard.dataset.page !== page) return null;
     if (!sheeted && fitGlance(netCard)) return "glance";
     const w = sheeted || flat ? netHost.clientWidth : netCard.clientWidth;
     const hh = sheeted || flat ? netHost.clientHeight : netCard.clientHeight - NET_CHROME;
@@ -2175,7 +2177,7 @@
     if (!netHost || !UI.defer) return;
     const want = netWant();
     if (!netHost.closest("[data-sheet]")) netCard.classList.toggle("is-glance", fitGlance(netCard) || want === "glance");
-    if (want === netMode) return;
+    if (want === null || want === netMode) return;
     const tok = ++netTok;
     if (want === "glance") {
       if (netNow) { netNow.destroy(); netNow = null; }

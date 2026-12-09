@@ -43,7 +43,7 @@
 
   var S = {
     pref: "on", mode: host.getAttribute("data-oracle") === "quiet" ? "quiet" : "on", route: "idle",
-    top: null, rec: new Map(), recFail: new Map(), msgs: [], open: false, opener: null, behind: [], expanded: new Set(),
+    top: null, rec: new Map(), recFail: new Map(), recFlight: new Map(), msgs: [], open: false, opener: null, behind: [], expanded: new Set(),
     lastFlowAt: null, announceAt: 0, announceQ: null, announceTimer: null, gesture: false, toastTimer: null, undoUntil: 0, undoTimer: null,
     liveState: L.createState(), unsub: null, hidden: false, asked: new Set(), batchAt: 0, nnState: "",
     fallRt: null, fallOff: null, fallSeen: new Map(), fallPrimed: false
@@ -90,10 +90,15 @@
   }
   function loadRec(t) {
     if (!t || refuses(t)) return Promise.resolve();
-    return get("/api/flows/oracle?t=" + encodeURIComponent(t)).then(function (r) {
+    var held = S.recFlight.get(t);
+    if (held) return held;
+    var flight = get("/api/flows/oracle?t=" + encodeURIComponent(t)).then(function (r) {
+      S.recFlight.delete(t);
       if (r.kind === "ok" && r.body && typeof r.body === "object" && r.body.state) { S.rec.set(t, r.body); S.recFail.delete(t); } else S.recFail.set(t, r.kind === "ok" ? "failed" : r.kind);
       paint();
     });
+    S.recFlight.set(t, flight);
+    return flight;
   }
 
   function loadBatch(list) {
