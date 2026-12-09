@@ -626,6 +626,20 @@
     const out = v !== null ? (g !== null ? Math.min(v, g) : v) : g;
     return out !== null && sessionBehind() ? Math.min(out, 1) : out;
   }
+  const NIGHT_SAID = {
+    absent: "no quote of this name was stored before the close",
+    unusable: "the quotes stored before the close could not be used",
+    thin: "under half of its contracts were quoted before the close",
+    unpriced: "the quotes read before the close could not be priced",
+    none: "no quotes read before the close were usable this run",
+  };
+  function quotesSaid(eng) {
+    const q = eng && eng.quotes;
+    if (q && q.basis === "preclose" && num(q.px) !== null && q.at) return "read " + F.time(q.at) + (num(q.before) !== null ? SEP + q.before + " min before the close" : "") + SEP + "spot " + F.px(q.px);
+    if (q && q.basis === "night" && Object.prototype.hasOwnProperty.call(NIGHT_SAID, q.why)) return "read after the close" + SEP + NIGHT_SAID[q.why];
+    return "read after the close";
+  }
+
   function ideaFacts(st, n, eng) {
     const pr = st.prob || {}, ev = st.ev || {}, pc = (v) => (num(v) === null ? DASH : (v * 100).toFixed(0) + "%");
     const factMap = new Map((eng.facts || []).map((f) => [f.id, f]));
@@ -635,6 +649,7 @@
       ["Legs", (st.legs || []).map(legText).join(" ")],
       ["Expiry", st.expiry + SEP + st.dte + "d"],
       ["Price", st.price ? "mid " + F.px(st.price.mid) + SEP + "natural " + F.px(st.price.natural) + SEP + "fill " + F.px(st.price.fill) + SEP + "model " + F.px(st.price.model) : null],
+      ["Quotes", quotesSaid(eng)],
       ["Chance of profit", "Q " + pc(pr.popQ) + SEP + "P " + pc(pr.popP)],
       ["Expected P&L", usd0(ev.p) + " real world" + SEP + usd0(ev.q) + " on the smile"],
       ["Edge", num(ev.edge) === null ? null : usd0(ev.edge)],

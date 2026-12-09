@@ -1,6 +1,9 @@
 import { appendFileSync } from "node:fs";
-import { QUOTES_KIND } from "../shared/flows-preclose.js";
+import { PRECLOSE, QUOTES_KIND } from "../shared/flows-preclose.js";
 import { precloseSaid, runPrecloseRead } from "./flows-legs/preclose.mjs";
+import { harvestScreener } from "./flows-legs/universe.mjs";
+import { eligible } from "./flows-nightly/rank.mjs";
+import { UNIVERSE } from "./flows-nightly/vendor-params.mjs";
 import { fakePrecloseDeps } from "./flows-legs/preclose-fake.mjs";
 import { DRY_RUN } from "./flows-nightly/flags.mjs";
 import { listStored, publish, readStored, retire, targetRefusal } from "./flows-nightly/store.mjs";
@@ -13,6 +16,20 @@ export async function listQuotes(list = listStored) {
     for (const [key, row] of Object.entries(listing.keys)) out.set(key, row && typeof row.sessionDate === "string" ? row.sessionDate : null);
   }
   return out;
+}
+
+export const TODAY_FILTERS = Object.freeze({
+  min_underlying_price: UNIVERSE.minPrice,
+  min_volume: Math.floor(UNIVERSE.minOptionVolume * PRECLOSE.TODAY_VOLUME_SHARE),
+  min_oi: UNIVERSE.minOpenInterest,
+  min_marketcap: UNIVERSE.minMarketCap,
+});
+
+export async function readToday(harvest = (filters) => harvestScreener(uw, { filters })) {
+  const read = await harvest(TODAY_FILTERS);
+  if (!read || !Array.isArray(read.rows) || !read.rows.length || read.truncated || read.repeated || (read.errors && read.errors.length)) return null;
+  const minOptionVolume = TODAY_FILTERS.min_volume;
+  return read.rows.filter((row) => row && typeof row.ticker === "string" && eligible(row, { minOptionVolume })).map((row) => row.ticker);
 }
 
 function summaryLine(line) {
@@ -32,6 +49,7 @@ async function main() {
   const deps = DRY_RUN ? fakePrecloseDeps() : {
     sleep, uw, listQuotes,
     readUniverse: async () => (await readStored("universe")).payload,
+    readToday: () => readToday(),
   };
   const out = await runPrecloseRead({ ...deps, publish, retire, log: (line) => console.log(line) });
   const line = precloseSaid(out);

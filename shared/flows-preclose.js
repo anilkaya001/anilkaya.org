@@ -13,7 +13,9 @@ export const PRECLOSE = Object.freeze({
   CALLS_PER_NAME: 4,
   MAX_CALLS: 4000,
   DONE_SHARE: 0.5,
-  MODES: Object.freeze(["off", "shadow"]),
+  MODES: Object.freeze(["off", "shadow", "cards"]),
+  NIGHT_WHY: Object.freeze(["absent", "unusable", "thin", "unpriced", "none"]),
+  TODAY_VOLUME_SHARE: 0.7,
   DISPATCH_FROM_MIN: 45,
   DISPATCH_UNTIL_MIN: 5,
   DISPATCH_MODES: Object.freeze(["off", "on"]),
@@ -30,7 +32,8 @@ const num = (v) => {
 };
 
 export function precloseMode(value) {
-  return String(value ?? "").trim().toLowerCase() === "off" ? "off" : "shadow";
+  const word = String(value ?? "").trim().toLowerCase();
+  return word === "off" ? "off" : word === "cards" ? "cards" : "shadow";
 }
 
 export function precloseWindow(day, clock = null) {
@@ -120,6 +123,42 @@ export function overlayQuotes(rows, body) {
   return { rows: out, matched, quoted, held: held.size, share, usable: matched > 0 && share >= PRECLOSE.MIN_SHARE };
 }
 
+export function precloseStamp({ at = null, px = null, closeMs = null } = {}) {
+  const atMs = typeof at === "string" ? Date.parse(at) : typeof at === "number" ? at : NaN;
+  const spot = num(px);
+  if (!Number.isFinite(atMs) || !Number.isFinite(closeMs) || !(atMs < closeMs) || closeMs - atMs > PRECLOSE.MAX_AGE_MIN * 60000) return null;
+  if (spot === null || !(spot > 0)) return null;
+  return { basis: "preclose", at: new Date(atMs).toISOString(), px: spot, before: Math.round((closeMs - atMs) / 60000) };
+}
+
+export function nightStamp(why) {
+  return { basis: "night", why: PRECLOSE.NIGHT_WHY.includes(why) ? why : "absent" };
+}
+
+const isBlock = (b) => !!b && typeof b === "object" && !Array.isArray(b);
+
+export function pickEngine({ mode, night = null, pre = null, stamp = null, why = null } = {}) {
+  if (mode !== "cards") return { block: isBlock(night) ? night : null, basis: isBlock(night) ? "night" : null };
+  if (isBlock(pre) && stamp && stamp.basis === "preclose") return { block: { ...pre, quotes: stamp }, basis: "preclose" };
+  if (!isBlock(night)) return { block: null, basis: null };
+  return { block: { ...night, quotes: nightStamp(why) }, basis: "night" };
+}
+
+export function emptyCards() {
+  return { preclose: 0, night: 0, why: Object.fromEntries(PRECLOSE.NIGHT_WHY.map((k) => [k, 0])) };
+}
+
+export function countCard(acc, picked) {
+  if (!acc || !picked || !picked.block) return acc;
+  if (picked.basis === "preclose") acc.preclose++;
+  else if (picked.basis === "night") {
+    acc.night++;
+    const why = picked.block.quotes && picked.block.quotes.why;
+    if (typeof why === "string" && Object.prototype.hasOwnProperty.call(acc.why, why)) acc.why[why]++;
+  }
+  return acc;
+}
+
 export function emptyTally() {
   return { names: 0, withIdeas: 0, structures: 0, graded: 0, legs: 0, legsPass: 0, spread: new Array(PRECLOSE.SPREAD_BINS.length + 1).fill(0), gate: { sound: 0, flat: 0, bound: 0, thin: 0, loose: 0, none: 0 } };
 }
@@ -161,7 +200,19 @@ export function medianSpread(tally) {
   return null;
 }
 
-export function precloseSummary({ mode, sessionDate, names, post, pre }) {
+export function precloseSummary({ mode, sessionDate, names, post, pre, cards = null }) {
   const view = (t) => ({ names: t.names, withIdeas: t.withIdeas, structures: t.structures, graded: t.graded, legs: t.legs, legsPass: t.legsPass, spread: t.spread.slice(), gate: { ...t.gate } });
-  return { v: PRECLOSE.V, mode, sessionDate, names: { ...names }, post: view(post), pre: view(pre) };
+  const out = { v: PRECLOSE.V, mode, sessionDate, names: { ...names }, post: view(post), pre: view(pre) };
+  if (mode === "cards" && cards) out.cards = { preclose: cards.preclose, night: cards.night, why: { ...cards.why } };
+  return out;
+}
+
+export function orderNames({ today = null, stored = [] } = {}) {
+  const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
+  const seen = new Set();
+  const out = [];
+  const add = (list) => { for (const t of Array.isArray(list) ? list : []) if (typeof t === "string" && TICKER.test(t) && !seen.has(t)) { seen.add(t); out.push(t); } };
+  add(today);
+  add(stored);
+  return out;
 }

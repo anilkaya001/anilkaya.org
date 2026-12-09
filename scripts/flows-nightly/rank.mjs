@@ -41,7 +41,7 @@ export function describeTickFields(ticker, row, { max = 12, valueChars = 40 } = 
   return lines;
 }
 
-export function eligible(row, { skipCap = false } = {}) {
+export function eligible(row, { skipCap = false, minOptionVolume = UNIVERSE.minOptionVolume } = {}) {
   const price = num(row.close);
   const cap = num(row.marketcap);
   const callVol = num(row.call_volume);
@@ -53,7 +53,7 @@ export function eligible(row, { skipCap = false } = {}) {
   if (UNIVERSE.excludeIssueTypes.includes(row.issue_type)) return false;
   if (!(price >= UNIVERSE.minPrice)) return false;
   if (!skipCap && !(cap >= UNIVERSE.minMarketCap)) return false;
-  if (!(callVol + putVol >= UNIVERSE.minOptionVolume)) return false;
+  if (!(callVol + putVol >= minOptionVolume)) return false;
   if (!(oi >= UNIVERSE.minOpenInterest)) return false;
   return true;
 }
