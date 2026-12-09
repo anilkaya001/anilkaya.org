@@ -111,7 +111,7 @@ export function richAnswer(dir, route, u) {
   }
 }
 
-export async function openMarket(browser, { rich = false, tweak = null, now = RICH_NOW, viewport = { width: 1440, height: 820 }, alerts = alertsFixture(), universe = universeFixture(), alertsStatus = 200, relations = undefined, relationsStatus = 200, scenes = true, owner = true, reduced = false, coarse = false, patch = null, hash = "", hold = false, voldesk = null, voldeskStatus = 200, funds = null } = {}) {
+export async function openMarket(browser, { rich = false, tweak = null, now = RICH_NOW, viewport = { width: 1440, height: 820 }, alerts = alertsFixture(), universe = universeFixture(), alertsStatus = 200, relations = undefined, relationsStatus = 200, scenes = true, owner = true, reduced = false, coarse = false, patch = null, hash = "", hold = false, voldesk = null, voldeskStatus = 200, funds = null, onRoute = null, clock = null } = {}) {
   let release = () => {};
   const gate = hold ? new Promise((r) => { release = r; }) : null;
   const context = await browser.newContext({ viewport, reducedMotion: reduced ? "reduce" : "no-preference", hasTouch: coarse, isMobile: coarse });
@@ -123,10 +123,12 @@ export async function openMarket(browser, { rich = false, tweak = null, now = RI
   const dir = rich ? nightlyEmit() : null;
   if (rich) await page.clock.install({ time: now });
   else if (funds && funds.now) await page.clock.install({ time: funds.now });
+  else if (Number.isFinite(clock)) await page.clock.install({ time: clock });
   const html = PAGES.marketPage({ username: "test", owner, scenes, voldesk: voldesk !== null, funds: Boolean(funds) });
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
+    if (onRoute) { const done = await onRoute(route, u); if (done) return; }
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });

@@ -29,16 +29,21 @@ The earlier audits stand: `docs/math-audit.md` (formulas against independent ora
 | F3 | Market, the Floor, whole session | The view drew the fund table alone and gave its shares of that table: on 2026-12-04, $13.2B of the feed's own market total of $43.8B, with the $20.4B of the universe's stocks and the $10.1B beyond them nowhere on it. | A market sweep reads the feed's screener by premium and adds every stock sector and the ETFs and index roots outside the tables; a last pillar holds the market total less every class read, so the shares add to the whole market. |
 | F4 | Market, the Floor | A class whose net was within 10% of its premium was drawn slate and called Mixed, whatever its sided premium said, and the share was of all premium, sided or not. | The lean is the net over the premium that carries a side, with no band; slate means only that no premium carried a side, and the unsided part is printed as the sided share and the lean's range. |
 
+## Fixed in release 2.58.2
+
+| # | Where | What was wrong | Fix |
+|---|---|---|---|
+| C3 | Home and Market, the tide | After the close both pages drew the live tide series of the session even when the nightly series of the same session reached a later minute. On the 2026-12-08 session the live series held 78 points from 09:30 to 15:55 ET and the nightly 105 from 07:30 to 16:10 ET, and the next morning Home drew the shorter. | Of two series of one session, each page draws the one whose last point carrying a net is later; a tie keeps the live series, and a live series of an older session never displaces the nightly. The nightly tide keeps the 0DTE line the live layer read for the same session and borrows none of another. |
+| M1 | Macro, Overview rates | Each rate's change was against the value 21 points of the treasury series earlier, printed with no interval beside one-day moves; the 10-year tile said so only on hover, as a count of sessions. | The Overview's rates end with the date their changes are measured from ("Changes are since Nov 4."), each change carries that date in its title, and the 10-year tile's title names the date rather than a count. |
+| M2 | Macro, Overview commodities | Copper, a monthly series compared with the month before, stood beside daily changes with only a date. | The Overview's commodities say "Monthly series: compared with the previous month, not the previous day." whenever a monthly series is drawn, and the series' tile carries it in its title, as the grid already did. |
+| L3 | Macro, futures | Contract months were printed as "Dec 26", which reads as a day of the month. | The nightly writes "Dec 2026", the page prints a payload stored before the change the same way, and the contract curve's ticks print "Dec ’26". |
+
 ## Found and not yet fixed
 
 | # | Where | What is wrong | Planned fix |
 |---|---|---|---|
-| C3 | Home, tide | After the close Home takes the live tide series when it is the session's, even when the nightly series of the same session reaches a later minute. | Of two series of one session, take the one whose last point is later. |
 | R1 | Ticker, the reading | The reading's last price comes from the live strip's last read, which can be older than the page's own last print (the nightly's later read). One page then shows two different last prices, and the reading's carries no time. | The dossier's price packet takes the newer of the two, or the reading states its time. |
-| M1 | Macro, Overview rates | Each rate's change is against the value about 21 sessions earlier, and the Overview's rows print it with no interval, beside one-day moves. The 10-year tile says so only on hover. | Name the interval on the rows. |
-| M2 | Macro, Overview commodities | Copper and the other monthly series are monthly averages compared with the month before, printed in the Overview beside daily changes with only a date. The grid view says so; the Overview does not. | The same note in the Overview, or the monthly series left out of it. |
 | L2 | Home and Market, put to call | The ratios are over different populations (the pulse's totals, the session's premium, contracts), and the labels do not say which. | Name the population on each. |
-| L3 | Macro, futures | Contract months are printed as "Dec 26", which reads as a day of the month. | Print the month and the year, "Dec 2026". |
 | P2 | Positioning, insider tab | The window of days is the union of the dates any sector returned, so it holds weekend dates as empty days, and the payload calls the count sessions. | Keep only exchange sessions, or call them days. |
 
 ## Checked and consistent

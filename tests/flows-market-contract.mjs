@@ -1773,11 +1773,13 @@ await showTab(pg, "#mkSeason");
       cols: { chg: [312, -120, 0, 45, -610, 88, null, 205, -33, 0, 510, -75] },
     };
     const liveT = Array.from({ length: 8 }, (_, i) => new Date(Date.parse(EXPECTED + "T13:30:00Z") + i * 300000).toISOString());
+    const lateT = liveT.map((t) => new Date(Date.parse(t) + 2 * 3600000).toISOString());
     const series = (a, b) => ({ status: "ok", t: liveT, ncp: liveT.map((_, i) => a * (i + 1)), npp: liveT.map((_, i) => b * (i + 1)),
       net: liveT.map((_, i) => (a - b) * (i + 1)) });
     const LIVE = {
       status: "ok", session: EXPECTED, fresh: { readAt: new Date().toISOString() },
-      tide: series(4e7, 1e7), zeroDte: series(4e6, 3e6), etf: { SPY: series(2e6, 5e6), QQQ: series(1e6, 1e6) },
+      tide: { ...series(4e7, 1e7), t: lateT },
+      zeroDte: series(4e6, 3e6), etf: { SPY: series(2e6, 5e6), QQQ: series(1e6, 1e6) },
     };
     const json = (body, headers) => (route) => route.fulfill({ status: 200,
       headers: { "Content-Type": "application/json", ...(headers || {}) }, body: JSON.stringify(body) });
@@ -1820,7 +1822,7 @@ await showTab(pg, "#mkSeason");
 
     deep(depth.tideTabs, ["Market", "0DTE", "SPY", "QQQ"],
       "a live market layer newer than the pulse gives the tide four views: the market, the zero-day, SPY and QQQ");
-    eq(depth.tideNet, "+$240.0M", "and the market view's net is the live layer's, not the pulse's");
+    eq(depth.tideNet, "+$240.0M", "and the market view's net is the live layer's, whose series runs later than the pulse's");
 await showTab(deepPage, "#mkTideSeg");
     await deepPage.locator("#mkTideSeg .ui-seg-i", { hasText: "0DTE" }).click();
     await deepPage.waitForFunction(() => /\+\$8\.0M/.test((document.querySelector("#mkTideLegs .ui-metric .ui-metric-v") || {}).textContent || ""),
@@ -2109,7 +2111,7 @@ await showTab(deepPage, "#mkRadarSeg");
     const BREADTH_THIN = { v: 1, key: "live:breadth", session: EXPECTED, fresh: { readAt: liveT[0] },
       sectors: { t: [], rows: {} }, etf: { SPY: oneSer(9e6, 1e6) }, dte: { zero: oneSer(3e6, 1e6), share: { value: null } } };
     const LIVE_FULL = { status: "ok", session: EXPECTED, fresh: { readAt: liveT[7] },
-      tide: series(4e7, 1e7), zeroDte: series(4e6, 3e6), etf: { SPY: series(2e6, 5e6), QQQ: series(1e6, 1e6) } };
+      tide: { ...series(4e7, 1e7), t: lateT }, zeroDte: series(4e6, 3e6), etf: { SPY: series(2e6, 5e6), QQQ: series(1e6, 1e6) } };
     const thin = await openMarket({ viewport: { width: 1440, height: 1000 }, routes: [
       ["**/api/flows/regime", json(REGIME)],
       ["**/api/flows/lk?k=market", json(LIVE_FULL)],
