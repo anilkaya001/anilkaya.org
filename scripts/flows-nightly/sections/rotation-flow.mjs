@@ -1,4 +1,4 @@
-import { runRotationFlow } from "../../flows-legs/rotation-flow.mjs";
+import { ROTATION_FLOW_CALLS, runRotationFlow } from "../../flows-legs/rotation-flow.mjs";
 import { fakeRotationFlowFeed } from "../../flows-legs/rotation-flow-fake.mjs";
 import { DRY_RUN } from "../flags.mjs";
 import { ARCHIVE_DATE_RE, publish } from "../store.mjs";
@@ -19,7 +19,8 @@ export async function runRotationFlowStage(ctx) {
       stop: () => Date.now() > deadline,
     });
     const p = built.payload;
-    stages.detail({ funds: p ? Object.values(p.read).filter((r) => r === "ok").length : 0, days: p ? p.d.length : 0, failed: built.out.failed });
+    const funds = p ? Object.values(p.read).filter((r) => r === "ok").length : 0;
+    if (built.out.failed || funds < ROTATION_FLOW_CALLS) stages.detail({ funds, failed: built.out.failed });
     (built.state === "published" ? console.log : console.warn)(built.line);
   }, (error) => {
     if (error && error.fixtureLeak) throw error;
