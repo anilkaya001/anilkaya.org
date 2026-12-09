@@ -1901,9 +1901,15 @@ async function fallNoteFor(env, facts) {
     await said.call.settle({ llm: false, guard }, vet.culprit);
     return { by: "rule", guard, model: said.model || null };
   }
-  const trimmed = vet.dropped.length ? "fall:trimmed:" + vet.dropped.length : null;
+  const trimmed = trimmedGuard("fall", vet.dropped);
   await said.call.settle({ llm: true, guard: trimmed });
   return { by: "model", raw: vet.raw, text: vet.text, model: said.model || null, modelName: said.model ? modelName(said.model) : null, guard: trimmed };
+}
+
+function trimmedGuard(surface, dropped) {
+  if (!dropped.length) return null;
+  const why = (dropped.find((d) => d.why !== "extra") || dropped[0]).why;
+  return surface + ":trimmed:" + dropped.length + ":" + why;
 }
 
 async function fallDebriefSay(env, facts) {
@@ -1922,7 +1928,7 @@ async function fallDebriefSay(env, facts) {
     await said.call.settle({ llm: false, guard }, vet.culprit);
     return { by: "rule", guard, model: said.model || null };
   }
-  const trimmed = vet.dropped.length ? "debrief:trimmed:" + vet.dropped.length : null;
+  const trimmed = trimmedGuard("debrief", vet.dropped);
   await said.call.settle({ llm: true, guard: trimmed });
   return { by: "model", text: vet.text, model: said.model || null, guard: trimmed };
 }
@@ -1986,7 +1992,7 @@ async function nightSayFor(env, facts) {
     await said.call.settle({ llm: false, guard }, vet.culprit);
     return { by: "rule", guard, model: said.model || null };
   }
-  const trimmed = vet.dropped.length ? "night:trimmed:" + vet.dropped.length + ":" + vet.dropped[0].why : null;
+  const trimmed = trimmedGuard("night", vet.dropped);
   await said.call.settle({ llm: true, guard: trimmed });
   return { by: "model", raw: vet.raw, text: vet.text, model: said.model || null, guard: trimmed };
 }

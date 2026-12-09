@@ -76,6 +76,21 @@ function leafBattery(M) {
   const article = vet("{{ticker}} sits on the {{board}} at rank {{rank}}, with a score of {{score}}.");
   want(article.ok && article.text === "SYN101 sits on the Bullish board at rank 1, with a score of 72 of 100.", "a board slot that already names the board is not given a second article (" + article.text + ")");
   want(M.NIGHT_SYSTEM.includes("never write the before it"), "the prompt tells the model the board slot carries its article");
+  const implied = vet("{{ticker}} ranks {{rank}} on {{board}}, with a score of {{score}}. It moved {{moved}} on an implied volatility rank of {{ivRank}}.");
+  want(implied.ok && implied.dropped.length === 0 && /implied volatility rank of 94%/.test(implied.text), "implied volatility is a measure the note may name (" + implied.text + " " + JSON.stringify(implied.dropped) + ")");
+  const infers = vet("{{ticker}} ranks {{rank}} on {{board}}, with a score of {{score}}. That implied a move in {{premium}}.");
+  want(infers.ok && infers.dropped.some((d) => d.why === "inference"), "implied as a claim is still dropped (" + JSON.stringify(infers.dropped) + ")");
+  const typed = vet("SYN101 ranks {{rank}} on {{board}}, with a score of {{score}}.");
+  want(typed.ok && typed.text === "SYN101 ranks 1 on the Bullish board, with a score of 72 of 100." && typed.dropped.length === 0, "the name typed bare is the name the slot prints (" + typed.text + ")");
+  const other = vet("ZQX ranks {{rank}} on {{board}}, with a score of {{score}}.");
+  want(other.ok === false && other.why === "entity", "another name typed bare is still refused (" + other.why + ")");
+  const glued = vet("SYN1011 ranks {{rank}} on {{board}}, with a score of {{score}}.");
+  want(glued.ok === false, "a name that only starts with the ticker is not read as it (" + glued.why + ")");
+  want(M.ownTickerSlotted("XSYN101 ranks {{rank}} and SYN101X does not.", f0) === "XSYN101 ranks {{rank}} and SYN101X does not.", "a name inside a longer word is not read as the ticker (" + M.ownTickerSlotted("XSYN101 ranks {{rank}} and SYN101X does not.", f0) + ")");
+  const one = { ...f0, slots: { ...f0.slots, ticker: "A" } };
+  want(M.ownTickerSlotted("A name ranks {{rank}} on {{board}}.", one) === "A name ranks {{rank}} on {{board}}.", "a one-letter ticker is never matched in running text");
+  const dotted = { ...f0, slots: { ...f0.slots, ticker: "BRK.B" } };
+  want(M.ownTickerSlotted("BRK.B ranks {{rank}} and BRK.B.X does not.", dotted) === "{{ticker}} ranks {{rank}} and BRK.B.X does not.", "a dotted ticker is matched whole (" + M.ownTickerSlotted("BRK.B ranks {{rank}} and BRK.B.X does not.", dotted) + ")");
   const third = vet("{{ticker}} ranks {{rank}} on {{board}}, {{changed}}. Its score is {{score}}. Its sector is {{sector}}.");
   want(third.ok && third.dropped.some((d) => d.why === "extra") && !/sector/.test(third.text), "a third sentence is dropped");
   for (const [text, why] of [
@@ -286,6 +301,8 @@ const LEAF_PLANTS = [
   ["climbers taken from the leaders", [["filter((row) => !taken.has(row.t) && row.r <= NIGHT_READ.climbRank", "filter((row) => row.r <= NIGHT_READ.climbRank"]]],
   ["the climb line dropped", [["whole(row.dr) && row.dr >= NIGHT_READ.climbMin)", "whole(row.dr) && row.dr > 0)"]]],
   ["a doubled article printed", [[".replace(/\\b(the)\\s+the\\b/gi, \"$1\")", ""]]],
+  ["the name typed bare refused", [["  const raw = ownTickerSlotted(parsed, facts);", "  const raw = parsed;"]]],
+  ["a one-letter ticker matched in running text", [["slotTyped(raw, own, \"ticker\", { min: 2 })", "slotTyped(raw, own, \"ticker\", { min: 1 })"]]],
   ["a fifth leader", [["if (row.r > NIGHT_READ.leaders) break;", "if (row.r > NIGHT_READ.leaders + 1) break;"]]],
   ["the climber by rank alone", [[".sort((a, b) => (b.dr - a.dr) || (a.r - b.r) || tie(a, b))[0];", ".sort((a, b) => (a.r - b.r) || tie(a, b))[0];"]]],
   ["a typed direction kept", [["  if (dir) return { ok: false, why: \"direction-typed\", culprit: dir[0] };\n", ""]]],

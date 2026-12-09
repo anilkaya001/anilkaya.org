@@ -33,7 +33,7 @@ const W = Object.freeze({
 const record = (rows, session = DAY) => ({ v: 2, key: "live:alerts", session, rows });
 const ALL = [W.pre, W.w1, W.w2, W.w3, W.w4, W.w5, W.w6, W.w7, W.w8];
 
-const FIRST_TEXT = "From 17:30 TRT to 17:35 TRT, 4 flagged windows drew $4.00M, 80% calls. The largest window was SYX101 call at the $130 strike for $2.00M. The premium with a stated side was 85% bullish by convention. The stretch carried 31% of the session's flagged premium so far.";
+const FIRST_TEXT = "From 17:30 TRT to 17:35 TRT, 4 flagged windows drew $4.00M, led by SYX101 at $2.50M. The larger side was 80% calls, and the largest window was SYX101 call at the $130 strike for $2.00M. The premium with a stated side was 85% bullish by convention. This was 31% of the session's flagged premium so far.";
 
 function leafBattery(M) {
   const bad = [];
@@ -73,7 +73,12 @@ function leafBattery(M) {
   want(!("vsPrev" in other.slots) && !("carry" in other.slots), "a note of another session is no comparison");
   want(M.vetNow("From {{from}} to {{to}}, {{windows}} windows drew {{premium}}. {{carry}}. The stretch carried {{dayShare}} of the session so far; this was {{vsPrev}}.", h).ok, "a context sentence made of the context slots passes the vet");
   const ctxRule = M.ruleNow(h);
-  want(ctxRule && /carried 9% of the session's flagged premium so far; this was 0\.3x the premium of the stretch before\./.test(ctxRule.text) && /SYX202 also led the stretch before\./.test(ctxRule.text) && M.vetNow(ctxRule.raw, h).ok, "the rule's note carries the context and passes the vet (" + (ctxRule && ctxRule.text) + ")");
+  want(ctxRule && /^From 17:35 TRT to 17:45 TRT, 2 flagged windows drew \$1\.30M, 0\.3x the premium of the stretch before, led by SYX202 at \$900K\./.test(ctxRule.text) && /This was 9% of the session's flagged premium so far; SYX202 also led the stretch before\.$/.test(ctxRule.text) && M.vetNow(ctxRule.raw, h).ok, "the rule's note leads with the comparison and the leader, carries the context and passes the vet (" + (ctxRule && ctxRule.text) + ")");
+  const lone = M.vetNow("From {{from}} to {{to}}, {{windows}} flagged windows drew {{premium}}, led by {{name1}} at {{name1Premium}}. {{carry}}", h);
+  want(lone.ok && /SYX202 also led the stretch before\.$/.test(lone.text), "a carry slot left without its full stop is closed (" + lone.text + ")");
+  want(M.NOW_SYSTEM.includes("never more than four") && M.NOW_SYSTEM.includes("led by {{name1}} at {{name1Premium}}") && M.NOW_SYSTEM.includes("{{vsPrev}}") && M.NOW_SYSTEM.includes("Put the full stop right after the last slot"), "the prompt asks for four sentences at most, a first sentence that can be read alone and its frames");
+  const one = M.nowFacts(record([win({ prem: 2000000 })]), { fromMs: OPEN, toMs: ms("14:35:00"), session: DAY });
+  want(/^From 17:30 TRT to 17:35 TRT, 1 flagged window drew \$2\.00M/.test(M.ruleNow(one).text), "one window is said in the singular (" + M.ruleNow(one).text + ")");
   want(M.nowNote(h, { text: "x.", llm: false }, 1).premium === h.premium, "the note keeps its premium for the next stretch");
   const even = M.nowFacts(record([win({ t: "SYX707", prem: 1000000, askPrem: 520000, bidPrem: 480000 })]), { fromMs: OPEN, toMs: ms("14:35:00"), session: DAY });
   want(even.slots.leanSaid === "evenly by convention" && even.slots.name1Lean === "balanced", "a 52% share is inside the margin and read as even (" + even.slots.leanSaid + ")");
@@ -233,6 +238,9 @@ const LEAF_PLANTS = [
   ["a note of another session read as the stretch before", [["const before = prev && prev.session === session && Array.isArray(prev.tickers)", "const before = prev && Array.isArray(prev.tickers)"], ["put(\"vsPrev\", prev && prev.session === session ? versus(premium, prev) : null);", "put(\"vsPrev\", prev ? versus(premium, prev) : null);"]]],
   ["the comparison upside down", [["const r = premium / prev.premium;", "const r = prev.premium / premium;"]]],
   ["a share of the session with nothing held before", [["const earlier = held.length > rows.length;", "const earlier = true;"]]],
+  ["a lone carry slot left without its full stop", [["    const s = /^\\{\\{\\s*carry\\s*\\}\\}$/.test(part) ? part + \".\" : part;", "    const s = part;"]]],
+  ["one window said in the plural", [[".replace(/\\b1 (flagged )?windows\\b/g, \"1 $1window\")", ""]]],
+  ["the comparison left out of the rule's first sentence", [["(s.vsPrev ? \", {{vsPrev}}\" : \"\") + (s.name1", "(s.name1"]]],
   ["the lean margin dropped", [["if (read.share >= 0.5 + NOW_READ.leanMargin) return \"bullish\";", "if (read.share >= 0.5) return \"bullish\";"]]],
   ["the week counted from the expiry backwards", [["exp >= base && (exp - base) / 86400000 <= NOW_READ.shortDays", "(exp - base) / 86400000 <= NOW_READ.shortDays"]]],
 ];

@@ -66,9 +66,9 @@ export const NOW_SLOTS = Object.freeze({
   dayPremium: "their premium",
   dayShare: "the share of the session's flagged premium so far that this stretch carried",
   dayLeanSaid: "a whole phrase for how the premium with a stated side leaned over the whole session so far, by the same convention; write it right after the words over the session so far it was",
-  vsPrev: "a whole phrase for how this stretch's premium compared with the stretch before; write it right after the words this was",
+  vsPrev: "a whole phrase for how this stretch's premium compared with the stretch before; write it after a comma that follows the premium",
   carry: "a whole clause naming the names that also led the stretch before; write it as a sentence of its own",
-  topShare: "the share of the stretch's premium that the three leading names carried together",
+  topShare: "the share of the stretch's premium that the leading names listed above carried together",
   bigShare: "the share of the stretch's premium that the largest window carried",
 });
 
@@ -245,13 +245,13 @@ export function nowDue(facts, prev, { at, sent = 0 }) {
 
 export const NOW_SYSTEM = [
   "You write the Neuron's live note on the option flow that a feed flagged in one stretch of the session, for a live page.",
-  "Write two sentences in plain English, three at most.",
+  "Write three or four sentences in plain English, one after another with no blank line, and never more than four. The first sentence may be read alone on a small card, so it carries the most important facts.",
   "Write a slot such as {{premium}} wherever a figure, a name, a side or a lean goes, using only the slots listed. Never type a digit, a ticker or a number word, and that includes words such as single, one, seven, dozen and half.",
   "Keep each sentence under forty words and use at most six slots in a sentence.",
-  "First sentence: how much was flagged in the stretch and how it split, using the times, the windows, the premium and the larger side.",
-  "Second sentence: where it gathered, using the names with the most premium or the largest single window.",
-  "A third sentence may give one more measured share, such as sweeps, opening positions or short expiries, or the lean of the premium with a stated side.",
-  "A fourth sentence may put the stretch in context, using only the context slots that are listed: its share of the session so far, how it compared with the stretch before, the names that led twice, or the lean over the session so far. Skip it when no context slot is listed.",
+  "First sentence: how much was flagged and when, how it compared with the stretch before when the slot vsPrev is listed, and the name with the most premium, for example: From {{from}} to {{to}}, {{windows}} flagged windows carried {{premium}}, {{vsPrev}}, led by {{name1}} at {{name1Premium}}. Leave the comparison out when vsPrev is not listed.",
+  "Second sentence: how it split and where else it gathered, using the larger side, the next names with the most premium and the largest single window.",
+  "Third sentence: the lean of the premium with a stated side, for example: The premium with a stated side leaned {{leanSaid}}, with {{sided}} of it on a stated side. When the slot dayLeanSaid is listed, end that sentence with: and over the session so far it was {{dayLeanSaid}}. When the lean is not listed, give one more measured share instead, such as sweeps, opening positions or short expiries.",
+  "Fourth sentence, only when a context slot is listed: the stretch's place in the session so far, for example: This was {{dayShare}} of the session's flagged premium so far. When the slot carry is listed, end that sentence with a semicolon and the slot, as in: ...so far; {{carry}}. Put the full stop right after the last slot of a sentence.",
   "Say what is new, not only what is large: prefer a name or a share that differs from the stretch before.",
   "Describe the flow only. Never say who traded, why they traded, or what any price will do. Never type the words bullish or bearish: the lean slots carry them.",
   "Never type a share in words, such as most of, the majority or mostly: the share slots carry every share.",
@@ -307,7 +307,7 @@ export function vetNowSentence(sentence, facts) {
 }
 
 export function fillNow(raw, facts) {
-  const text = raw.replace(SLOT_RE, (_, name) => facts.slots[name]);
+  const text = raw.replace(SLOT_RE, (_, name) => facts.slots[name]).replace(/\b1 (flagged )?windows\b/g, "1 $1window");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -318,7 +318,8 @@ export function vetNow(text, facts) {
   if (raw.length > NOW_READ.rawMax * 2) return { ok: false, why: "overlong", culprit: "", dropped: [] };
   const kept = [];
   const dropped = [];
-  for (const s of splitSentences(raw)) {
+  for (const part of splitSentences(raw)) {
+    const s = /^\{\{\s*carry\s*\}\}$/.test(part) ? part + "." : part;
     const v = vetNowSentence(s, facts);
     if (v.ok) kept.push({ s, used: v.used });
     else dropped.push({ why: v.why, culprit: v.culprit });
@@ -338,16 +339,18 @@ export function ruleNow(facts) {
   const s = facts.slots;
   const parts = [];
   if (s.windows && s.premium) {
-    parts.push("From {{from}} to {{to}}, {{windows}} flagged windows drew {{premium}}" + (s.rightSaid ? ", {{rightSaid}}." : "."));
+    parts.push("From {{from}} to {{to}}, {{windows}} flagged windows drew {{premium}}" + (s.vsPrev ? ", {{vsPrev}}" : "") + (s.name1 && s.name1Premium ? ", led by {{name1}} at {{name1Premium}}" : "") + ".");
   }
-  if (s.big && s.bigPremium) {
-    parts.push("The largest window was {{big}}" + (s.bigRight ? " {{bigRight}}" : "") + (s.bigStrike ? " at the {{bigStrike}} strike" : "") + " for {{bigPremium}}.");
-  }
-  if (s.leanSaid) parts.push("The premium with a stated side was {{leanSaid}}.");
-  if (s.dayShare && s.vsPrev) parts.push("The stretch carried {{dayShare}} of the session's flagged premium so far; this was {{vsPrev}}.");
-  else if (s.dayShare) parts.push("The stretch carried {{dayShare}} of the session's flagged premium so far.");
-  else if (s.vsPrev) parts.push("This was {{vsPrev}}.");
-  if (s.carry) parts.push("{{carry}}.");
+  const side = s.rightSaid ? "The larger side was {{rightSaid}}" : "";
+  const big = s.big && s.bigPremium
+    ? "the largest window was {{big}}" + (s.bigRight ? " {{bigRight}}" : "") + (s.bigStrike ? " at the {{bigStrike}} strike" : "") + " for {{bigPremium}}"
+    : "";
+  if (side && big) parts.push(side + ", and " + big + ".");
+  else if (side) parts.push(side + ".");
+  else if (big) parts.push(big.charAt(0).toUpperCase() + big.slice(1) + ".");
+  if (s.leanSaid) parts.push("The premium with a stated side was {{leanSaid}}" + (s.dayLeanSaid ? ", and over the session so far it was {{dayLeanSaid}}" : "") + ".");
+  if (s.dayShare) parts.push("This was {{dayShare}} of the session's flagged premium so far" + (s.carry ? "; {{carry}}" : "") + ".");
+  else if (s.carry) parts.push("{{carry}}.");
   const raw = parts.join(" ");
   return raw ? { raw, text: fillNow(raw, facts) } : null;
 }
