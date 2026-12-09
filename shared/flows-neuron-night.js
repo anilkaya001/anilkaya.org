@@ -170,6 +170,7 @@ export const NIGHT_SYSTEM = [
   "Write a slot such as {{rank}} wherever a figure, a name, a board, a phrase or a date goes, using only the slots listed. Never type a digit, a ticker or a number word, and that includes words such as single, one, seven, dozen and half.",
   "Keep each sentence under forty words and use at most six slots in a sentence.",
   "First sentence: the name, its board and rank, how its rank changed, and its score.",
+  "The board slot already begins with the word the, so never write the before it.",
   "Second sentence: one or two measured facts of the session, such as its move and the size of that move in its typical daily moves, its net premium, its implied volatility rank, or when its next earnings reaction session falls.",
   "Describe only. Never say who traded, why they traded, or what any price will do. Never type the words bullish or bearish: the board slot carries the board's name.",
   "Never type a direction such as up, down, rose, fell, climbed, gained or dropped: the slots carry every sign and every change of rank.",
@@ -193,7 +194,7 @@ const SHARE_TYPED = /\b(?:most of|majority|bulk|mostly|nearly all|almost all|pre
 const NAMED = new Set(["TRT", "Neuron", "Flows"]);
 
 export function fillNight(raw, facts) {
-  const text = raw.replace(SLOT_RE, (_, name) => facts.slots[name]);
+  const text = raw.replace(SLOT_RE, (_, name) => facts.slots[name]).replace(/\b(the)\s+the\b/gi, "$1");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

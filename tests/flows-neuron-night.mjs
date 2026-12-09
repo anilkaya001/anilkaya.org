@@ -73,6 +73,9 @@ function leafBattery(M) {
   const vet = (text, f = f0) => M.vetNight(JSON.stringify(text), f);
   const good = vet("{{ticker}} ranks {{rank}} on {{board}}, {{changed}}, with a score of {{score}}. In the session it moved {{moved}}, {{typical}} of its typical daily moves.");
   want(good.ok && good.text === "SYN101 ranks 1 on the Bullish board, new to the board since its previous build, with a score of 72 of 100. In the session it moved +2.31%, 1.4 of its typical daily moves.", "a slotted note is filled with the site's figures (" + (good.text || good.why) + ")");
+  const article = vet("{{ticker}} sits on the {{board}} at rank {{rank}}, with a score of {{score}}.");
+  want(article.ok && article.text === "SYN101 sits on the Bullish board at rank 1, with a score of 72 of 100.", "a board slot that already names the board is not given a second article (" + article.text + ")");
+  want(M.NIGHT_SYSTEM.includes("never write the before it"), "the prompt tells the model the board slot carries its article");
   const third = vet("{{ticker}} ranks {{rank}} on {{board}}, {{changed}}. Its score is {{score}}. Its sector is {{sector}}.");
   want(third.ok && third.dropped.some((d) => d.why === "extra") && !/sector/.test(third.text), "a third sentence is dropped");
   for (const [text, why] of [
@@ -282,6 +285,7 @@ checks += 40;
 const LEAF_PLANTS = [
   ["climbers taken from the leaders", [["filter((row) => !taken.has(row.t) && row.r <= NIGHT_READ.climbRank", "filter((row) => row.r <= NIGHT_READ.climbRank"]]],
   ["the climb line dropped", [["whole(row.dr) && row.dr >= NIGHT_READ.climbMin)", "whole(row.dr) && row.dr > 0)"]]],
+  ["a doubled article printed", [[".replace(/\\b(the)\\s+the\\b/gi, \"$1\")", ""]]],
   ["a fifth leader", [["if (row.r > NIGHT_READ.leaders) break;", "if (row.r > NIGHT_READ.leaders + 1) break;"]]],
   ["the climber by rank alone", [[".sort((a, b) => (b.dr - a.dr) || (a.r - b.r) || tie(a, b))[0];", ".sort((a, b) => (a.r - b.r) || tie(a, b))[0];"]]],
   ["a typed direction kept", [["  if (dir) return { ok: false, why: \"direction-typed\", culprit: dir[0] };\n", ""]]],
