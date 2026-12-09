@@ -56,6 +56,7 @@ const ALLOWED = [
   ["shared/flows-fact-ids.js", 10, "month"],
   ["shared/flows-garch.js", 1, "month"],
   ["shared/flows-rotation.js", 1, "month"],
+  ["shared/flows-rotation-flow.js", 1, "month"],
   ["shared/flows-live-worker.js", 1, "clock"],
   ["shared/flows-macro.js", 1, "month"],
   ["shared/flows-neuron-screen.js", 1, "month"],
