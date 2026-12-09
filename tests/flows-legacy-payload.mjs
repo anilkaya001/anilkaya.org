@@ -37,6 +37,12 @@ await post("card:INTC", legacyCard);
   const { signFlowsSession } = await import("../shared/flows-auth.js");
   const { SESSION_SECRET } = await import("./worker-server.mjs");
   const cookie = { Cookie: "flows_session=" + await signFlowsSession(FLOWS_TEST_USER, SESSION_SECRET, 600, "1") };
+  const bars = await fetch(url("/api/flows/bars?t=INTC&tf=1d"), { headers: cookie });
+  const barsCode = (await bars.json().catch(() => ({}))).error?.code;
+  if (bars.status !== 503 || barsCode !== "chain_unconfigured") {
+    throw new Error("the price chart's feed read is answered 503 chain_unconfigured in a world with no feed key, " +
+      "the one failed load this suite expects: got " + bars.status + " " + barsCode);
+  }
   const served = await fetch(url("/api/flows/board?side=long"), { headers: cookie });
   const body = await served.json();
   if (body.rows.length !== 2) throw new Error("the legacy board is served whole");
@@ -51,8 +57,15 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
-page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
-page.on("response", (r) => { if (r.status() >= 400) errors.push("response: " + r.status() + " " + new URL(r.url()).pathname); });
+const NO_FEED = "/api/flows/bars";
+const noFeed = (status, at) => status === 503 && typeof at === "string" && at !== "" && new URL(at).pathname === NO_FEED;
+page.on("console", (m) => {
+  if (m.type() !== "error") return;
+  const at = m.location() && m.location().url;
+  if (/status of 503\b/.test(m.text()) && noFeed(503, at)) return;
+  errors.push("console: " + m.text() + (at ? " @ " + new URL(at).pathname : ""));
+});
+page.on("response", (r) => { if (r.status() >= 400 && !noFeed(r.status(), r.url())) errors.push("response: " + r.status() + " " + new URL(r.url()).pathname); });
 
 await page.goto(url("/flows/"), { waitUntil: "networkidle" });
 await page.fill("#u", FLOWS_TEST_USER);
