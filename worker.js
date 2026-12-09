@@ -107,6 +107,10 @@ export class Pulse extends RtPulse {
   noteFall(facts) {
     return fallNoteFor(this.env, facts);
   }
+
+  loadFallRepeat() {
+    return readFallRepeat(this.env);
+  }
 }
 
 function createState() {

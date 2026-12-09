@@ -12,6 +12,7 @@ import { expect, moduleSource, slice } from "./lib/source-scan.mjs";
 import { shapeFdaCalendar } from "../shared/flows-catalysts.js";
 import { DatabaseSync } from "node:sqlite";
 import { RELATIONS_VERSION } from "../shared/flows-relations.js";
+import { repeatIndex } from "../shared/flows-fall-repeat.js";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -893,7 +894,7 @@ function memoryStore() {
   };
 }
 
-function srig(H, { start = T0, env = {}, store = null, ctx = null, noteFall = null } = {}) {
+function srig(H, { start = T0, env = {}, store = null, ctx = null, noteFall = null, loadFallRepeat = null } = {}) {
   const state = { t: start };
   const vendor = createFakeVendor({ session: DAY, clock: () => state.t });
   const fake = createFakeVendorSocket({ clock: () => state.t });
@@ -903,7 +904,7 @@ function srig(H, { start = T0, env = {}, store = null, ctx = null, noteFall = nu
     env: { FLOWS_RT_MODE: "on", FLOWS_RT_AUDIENCE: "owner", FLOWS_RT_UPSTREAM: "socket", UW_API_KEY: SKEY, UW_BASE: "http://uw.test", FLOWS_FALL: "on", FLOWS_FALL_WATCH: "always", ...env },
     now: () => state.t, fetchImpl: fetchFor(vendor), connect: fake.connect, timers, random: () => 0.5, log: () => {},
     host: { sockets: () => open.filter((s) => s.readyState === 1), wake() {}, ...(store ? { store } : {}) },
-    loadRoster: async () => ROSTER(), loadFallContext: async () => ctx, noteFall,
+    loadRoster: async () => ROSTER(), loadFallContext: async () => ctx, noteFall, loadFallRepeat,
   });
   const join = (topics = ["wf"]) => {
     const ws = {
@@ -1120,6 +1121,71 @@ async function noteBattery(H) {
 {
   deep(await noteBattery(HUB), [], "the hub puts each strong cluster to the Neuron once, once more when its premium doubles, one at a time, pushes the note at once and on every later frame, saves and restores it, falls back to the rule's note, and asks nothing when the switch is off or the session has closed");
 }
+
+const REPEAT_INDEX = repeatIndex([
+  { session: "2026-09-29", cut: 0, clusters: [{ t: NAME, r: "c" }] },
+  { session: "2026-09-28", cut: 0, clusters: [{ t: NAME, r: "p" }] },
+]);
+
+async function repeatHubBattery(H) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond) bad.push(msg); };
+  const asked = [];
+  let loads = 0;
+  const r = srig(H, { ctx: ctxOf(), noteFall: (f) => { asked.push(f); return Promise.resolve(null); }, loadFallRepeat: async () => { loads++; return REPEAT_INDEX; } });
+  const a = r.join();
+  await r.run(3);
+  r.fake.push("option_trades", ot({ executed_at: r.state.t - 200 }));
+  await r.run(3);
+  await flush();
+  want(asked.length === 1 && asked[0].slots.keptStrong === "1 of the 2 kept sessions before this one" && asked[0].slots.keptDays === "Sep 29" && asked[0].repeat && asked[0].repeat.of === 2,
+    "REPEAT: a strong cluster is put to the Neuron with the kept sessions in which its name and right were strong (" + JSON.stringify(asked[0] && { k: asked[0].slots.keptStrong, d: asked[0].slots.keptDays }) + ")");
+  const said = notesIn(a);
+  want(said.length === 1 && said[0].by === "rule" && said[0].text.endsWith(NAME + " calls were also strong in 1 of the 2 kept sessions before this one: Sep 29."), "and the rule's note the member is sent says so (" + (said[0] && said[0].text.slice(-90)) + ")");
+  await r.run(330, 1000);
+  want(loads === 1, "the index is read once for the session, also past the five minutes a failed read waits (" + loads + " reads)");
+  const st = r.hub.status().fall.repeat;
+  want(st && st.session === DAY && st.kept === 2, "the status names the session it was read for and how many sessions it keeps (" + JSON.stringify(st) + ")");
+
+  const asked2 = [];
+  let tries = 0;
+  const f2 = srig(H, { ctx: ctxOf(), noteFall: (f) => { asked2.push(f); return Promise.resolve(null); }, loadFallRepeat: async () => { tries++; if (tries === 1) throw new Error("store down"); return REPEAT_INDEX; } });
+  f2.join();
+  await f2.run(3);
+  f2.fake.push("option_trades", ot({ executed_at: f2.state.t - 200 }));
+  await f2.run(3);
+  await flush();
+  want(asked2.length === 1 && !("keptStrong" in asked2[0].slots) && asked2[0].repeat === null, "a read that fails leaves the note without a repeat, never a guess");
+  await f2.run(200, 1000);
+  want(tries === 1, "and is not read again at once (" + tries + " reads)");
+  await f2.run(120, 1000);
+  want(tries === 2 && f2.hub.status().fall.repeat.session === DAY, "but again after five minutes (" + tries + " reads)");
+
+  let junk = 0;
+  const g = srig(H, { ctx: ctxOf(), noteFall: () => Promise.resolve(null), loadFallRepeat: async () => { junk++; return { v: 9, sessions: "x" }; } });
+  g.join();
+  await g.run(4);
+  want(junk === 1 && g.hub.status().fall.repeat.session === null && g.hub.status().fall.repeat.kept === null, "an index that does not read is refused and nothing is kept for the session");
+
+  const none = srig(H, { ctx: ctxOf(), noteFall: () => Promise.resolve(null) });
+  none.join();
+  await none.run(3);
+  want(none.hub.status().fall.repeat.session === null, "and a hub with no loader keeps none");
+  return bad;
+}
+
+{
+  deep(await repeatHubBattery(HUB), [], "the hub reads the kept sessions' repeat index once a session, hands each strong cluster's note how often its name and right were strong before, keeps no guess when the read fails or does not read, and reads again after five minutes");
+}
+
+const REPEAT_HUB_PLANTS = [
+  { id: "repeat-never-read", transforms: [["      this.ensureFallRepeat(now, session);\n", ""]] },
+  { id: "repeat-read-every-tick", transforms: [[" || this.fallRepeatFor === session) return;", ") return;"]] },
+  { id: "repeat-retried-at-once", transforms: [["    if (this.fallRepeatTried.session === session && now - this.fallRepeatTried.at < FALL_REPEAT_RETRY_MS * this.cfg.scale) return;\n", ""]] },
+  { id: "repeat-never-retried", transforms: [["now - this.fallRepeatTried.at < FALL_REPEAT_RETRY_MS * this.cfg.scale) return;", "true) return;"]] },
+  { id: "unreadable-index-kept", transforms: [["        if (!index) throw new Error(\"unreadable\");\n", ""]] },
+  { id: "repeat-not-handed-to-the-note", transforms: [["again: prev !== null, repeat });", "again: prev !== null });"]] },
+];
 
 function routeBattery(R) {
   const bad = [];
@@ -1551,13 +1617,19 @@ const ROUTE_PLANTS = [
     ok(caught, `planted: ${m.id} is caught by the hub's early listening battery`);
     if (caught) killed++;
   }
+  for (const m of REPEAT_HUB_PLANTS) {
+    const mod = await loadMutated("shared/flows-rt-hub.js", m.transforms);
+    const caught = (await repeatHubBattery(mod)).length > 0;
+    ok(caught, `planted: ${m.id} is caught by the hub's repeat battery`);
+    if (caught) killed++;
+  }
   for (const m of ROUTE_PLANTS) {
     const mod = await loadMutated("shared/flows-rt-routes.js", m.transforms);
     const caught = routeBattery(mod).length > 0 || (await keepBattery(mod)).length > 0 || cronKeepBattery(REAL, mod.keepOfJob).length > 0;
     ok(caught, `planted: ${m.id} is caught by the route battery`);
     if (caught) killed++;
   }
-  eq(killed, FDA_PLANTS.length + OTHERS_PLANTS.length + STRIKE_PLANTS.length + PEERS_PLANTS.length + PEERS_HUB_PLANTS.length + FDA_HUB_PLANTS.length + LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + EARLY_LEAF_PLANTS.length + EARLY_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
+  eq(killed, REPEAT_HUB_PLANTS.length + FDA_PLANTS.length + OTHERS_PLANTS.length + STRIKE_PLANTS.length + PEERS_PLANTS.length + PEERS_HUB_PLANTS.length + FDA_HUB_PLANTS.length + LEAF_PLANTS.length + HUB_PLANTS.length + NOTE_PLANTS.length + BOOK_PLANTS.length + NORM_PLANTS.length + ALERT_PLANTS.length + HEARD_PLANTS.length + HEARD_HUB_PLANTS.length + EARLY_LEAF_PLANTS.length + EARLY_HUB_PLANTS.length + ROUTE_PLANTS.length, "every planted wrong build fails");
 }
 
 console.log(`flows-rt-fall: ${checks} checks passed`);

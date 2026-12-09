@@ -69,20 +69,31 @@ export function repeatOf(index, ticker, right, session) {
   return { n: days.length, of: before.length, days, other, cut };
 }
 
+export function repeatKept(rep) {
+  if (!rep || !Number.isSafeInteger(rep.n) || rep.n < 1 || !Number.isSafeInteger(rep.of) || rep.of < 1) return null;
+  if (rep.of === 1) return "the kept session before this one";
+  return (rep.cut > 0 ? "at least " : "") + rep.n + " of the " + rep.of + " kept sessions before this one";
+}
+
+export function repeatDays(rep) {
+  if (!rep || !Array.isArray(rep.days) || !rep.days.length) return null;
+  const shown = rep.days.slice(0, FALL_REPEAT.daysSaid).map(repeatDay).join(", ");
+  return shown + (rep.days.length > FALL_REPEAT.daysSaid ? " and " + (rep.days.length - FALL_REPEAT.daysSaid) + " more" : "");
+}
+
+export const repeatJoin = (rep) => (rep && rep.of === 1 ? ", " : ": ");
+
 export function repeatSaid(rep, ticker, right) {
   if (!rep || !Number.isSafeInteger(rep.n) || !Number.isSafeInteger(rep.of) || rep.of < 1 || typeof ticker !== "string") return null;
   const side = right === "c" ? "calls" : "puts";
   const otherSide = right === "c" ? "puts" : "calls";
-  const kept = rep.of === 1 ? "the kept session before this one" : "the " + rep.of + " kept sessions before this one";
   if (rep.n === 0) {
     if (rep.cut > 0) return null;
+    const kept = rep.of === 1 ? "the kept session before this one" : "the " + rep.of + " kept sessions before this one";
     const also = rep.other > 0 ? (rep.of === 1 ? "; its " + otherSide + " were" : "; its " + otherSide + " were, in " + rep.other + " of them") : "";
     return ticker + " " + side + " were not strong in " + kept + also + ".";
   }
-  const shown = rep.days.slice(0, FALL_REPEAT.daysSaid).map(repeatDay).join(", ");
-  const more = rep.days.length > FALL_REPEAT.daysSaid ? " and " + (rep.days.length - FALL_REPEAT.daysSaid) + " more" : "";
-  if (rep.of === 1) return ticker + " " + side + " were also strong in " + kept + ", " + shown + ".";
-  return ticker + " " + side + " were also strong in " + (rep.cut > 0 ? "at least " : "") + rep.n + " of " + kept + ": " + shown + more + ".";
+  return ticker + " " + side + " were also strong in " + repeatKept(rep) + repeatJoin(rep) + repeatDays(rep) + ".";
 }
 
 export function repeatChip(rep) {

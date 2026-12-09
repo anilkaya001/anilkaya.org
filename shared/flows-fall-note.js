@@ -1,6 +1,7 @@
 import { FORECAST_ALT, MODAL_ALT, guardText } from "./flows-ask.js";
 import { FALL_COMPONENTS, FALL_LIMITS, FALL_PEERS, FALL_RULE, fdaCodeOk, fdaWindowOk, realDay } from "./flows-fall.js";
 import { compactDp, fixedHalfUp, formatScaled } from "./flows-display-round.js";
+import { repeatDays, repeatJoin, repeatKept } from "./flows-fall-repeat.js";
 
 export const FALL_NOTE = Object.freeze({
   v: 1,
@@ -64,6 +65,8 @@ export const FALL_NOTE_SLOTS = Object.freeze({
   ivPct: "where the name's implied volatility at the last close stood within its past year, with its words",
   otherExpiries: "how many other expiries of the same name and right scored at the flag line so far, with its noun",
   peers: "how many of the names that move most with this one beyond the market have the same right at the flag line so far, with its verb and the right",
+  keptStrong: "in how many of the sessions the Waterfall kept before this one the same name and right had a strong cluster, with its words",
+  keptDays: "the dates of those kept sessions, newest first",
 });
 
 export const FALL_NOTE_LEADS = Object.freeze({
@@ -146,7 +149,15 @@ export function leadsOf(row, rule = FALL_RULE) {
     .map((x) => x.key);
 }
 
-export function noteFacts(cluster, rows, { ctx = null, session = null, again = false } = {}) {
+export function repeatOk(rep, session) {
+  if (!rep || typeof rep !== "object" || !realDay(session) || !Array.isArray(rep.days)) return null;
+  const { n, of, cut, days } = rep;
+  if (!Number.isSafeInteger(n) || !Number.isSafeInteger(of) || !Number.isSafeInteger(cut) || n < 1 || of < n || cut < 0 || cut > of || days.length !== n) return null;
+  for (let i = 0; i < days.length; i++) if (!realDay(days[i]) || !(days[i] < session) || (i > 0 && !(days[i] < days[i - 1]))) return null;
+  return { n, of, cut, days: days.slice() };
+}
+
+export function noteFacts(cluster, rows, { ctx = null, session = null, again = false, repeat = null } = {}) {
   if (!cluster || typeof cluster.ck !== "string" || typeof cluster.t !== "string") return null;
   const mine = (Array.isArray(rows) ? rows : []).filter((r) => r && r.ck === cluster.ck);
   const top = topRow(mine);
@@ -163,6 +174,7 @@ export function noteFacts(cluster, rows, { ctx = null, session = null, again = f
   const pk = Number.isSafeInteger(cluster.pk) && cluster.pk >= 2 && cluster.pk <= FALL_PEERS.max ? cluster.pk : null;
   const pf = pk !== null && Number.isSafeInteger(cluster.pf) && cluster.pf >= 0 && cluster.pf <= pk ? cluster.pf : null;
   const peers = pf === null || !plural ? null : pf > 0 ? (floor ? "at least " : "") + pf + " of its " + pk + (pf === 1 ? " has " : " have ") + plural : floor ? null : "none of its " + pk + " has " + plural;
+  const kept = plural ? repeatOk(repeat, session) : null;
   const slots = {
     ticker: cluster.t,
     right: cluster.r === "c" ? "call" : cluster.r === "p" ? "put" : null,
@@ -200,6 +212,8 @@ export function noteFacts(cluster, rows, { ctx = null, session = null, again = f
     ivPct: top && finite(top.ivg) ? ivPctText(cluster.ivp) : null,
     otherExpiries: ox !== null && plural ? (floor ? "at least " : "") + ox + (ox === 1 ? " other expiry" : " other expiries") : null,
     peers,
+    keptStrong: kept ? repeatKept(kept) : null,
+    keptDays: kept ? repeatDays(kept) : null,
   };
   for (const k of Object.keys(slots)) if (slots[k] === null || slots[k] === undefined) delete slots[k];
   return {
@@ -222,6 +236,7 @@ export function noteFacts(cluster, rows, { ctx = null, session = null, again = f
     fda: fd === 1 ? "within" : fd === 2 ? "overlap" : fd === 0 ? "clear" : "unknown",
     news: { before: Number.isSafeInteger(cluster.nb) ? cluster.nb : null, after: na !== null ? true : cluster.nau === 1 ? null : false },
     breadth: Object.hasOwn(slots, "otherExpiries") || Object.hasOwn(slots, "peers"),
+    repeat: kept && Object.hasOwn(slots, "keptStrong") && Object.hasOwn(slots, "keptDays") ? { n: kept.n, of: kept.of, cut: kept.cut } : null,
     shown: mine.length,
     slots: Object.freeze(slots),
   };
@@ -235,7 +250,7 @@ export const FDA_SAID = Object.freeze({
 export const fdaNamed = (facts) => !!facts && (facts.fda === "within" || facts.fda === "overlap");
 
 export function noteLimits(facts) {
-  const extra = (fdaNamed(facts) ? 1 : 0) + (facts && facts.breadth ? 1 : 0);
+  const extra = (fdaNamed(facts) ? 1 : 0) + (facts && facts.breadth ? 1 : 0) + (facts && facts.repeat ? 1 : 0);
   return { sentences: FALL_NOTE.sentencesMax + extra, raw: FALL_NOTE.rawMax + extra * FALL_NOTE.sentenceMax };
 }
 
@@ -252,6 +267,12 @@ const REPORT_SAID = Object.freeze({
 export const BREADTH_SAID = (s) => "One more sentence may set the cluster beside "
   + [s.otherExpiries ? "the other expiries of the same name and right at the flag line, with the otherExpiries slot" : null, s.peers ? "the names that move most with this one beyond the market, with the peers slot" : null].filter(Boolean).join(", and ")
   + ", naming none of those names.";
+
+export const REPEAT_SAID = (rep) => "The same name and right had a strong cluster in " + (rep.of === 1 ? "the one session" : "some of the sessions")
+  + " the Waterfall kept before this one; one more sentence may say so with the keptStrong and keptDays slots, as in: {{ticker}} {{right}}s were also strong in {{keptStrong}}"
+  + repeatJoin(rep) + "{{keptDays}}. It says when the prints came, never who placed them.";
+
+export const repeatSentence = (facts) => (facts && facts.repeat && facts.slots.right ? "{{ticker}} {{right}}s were also strong in {{keptStrong}}" + repeatJoin(facts.repeat) + "{{keptDays}}." : null);
 
 export function breadthSentence(s) {
   const others = s.otherExpiries && s.right ? "{{otherExpiries}} of {{ticker}} {{right}}s also scored at the flag line so far" : null;
@@ -270,7 +291,7 @@ export const NOTE_SYSTEM = [
   "Second sentence: what the rule weighed most, then what the prints alone cannot show, such as whether the buyer holds the stock or is closing other positions.",
   "When the stretch, ivGap or ivPct slots are listed, a third sentence sets the best print against the name's own past with them, and says nothing more. The ivGap and ivPct slots carry their own words: write priced at {{ivGap}}, and stood at {{ivPct}}.",
   "Describe the shape of the prints only. Never say who traded, why they traded, or what the price will do.",
-  "Never use the words insider, informed, smart money, whale, will, would, could, might, likely, expect, suggest, indicate, signal, imply, prove, confirm, buy, sell, you or we.",
+  "Never use the words insider, informed, smart money, whale, accumulation, the same buyer, will, would, could, might, likely, expect, suggest, indicate, signal, imply, prove, confirm, buy, sell, you or we.",
   "No markup, no list, no quotation marks, no heading, and no other company or ticker. Answer with the note alone.",
 ].join("\n");
 
@@ -289,13 +310,14 @@ export function notePrompt(facts) {
   if (facts.shown < facts.n) lines.push("The page holds the details of some of the prints only; the counts and the premium cover all of them.");
   if (facts.slots.stretch || facts.slots.ivGap) lines.push("The name's own past comes from the nightly universe: its typical daily move over the past year and its implied volatility at the last close.");
   if (facts.breadth) lines.push(BREADTH_SAID(facts.slots));
+  if (facts.repeat) lines.push(REPEAT_SAID(facts.repeat));
   return { system: NOTE_SYSTEM, user: lines.join("\n") };
 }
 
 export const SLOT_RE = /\{\{\s*([A-Za-z0-9]+)\s*\}\}/g;
 export const DIGIT = /[0-9]/;
 const NUMBER_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|trillions?|dozens?|twice|thrice|double|doubled|triple|tripled|half|halves|single|percent|percentage";
-const WHO = "insiders?|insider trading|informed|smart money|whales?|someone|somebody|anyone|they know|knows|knew|leak(?:s|ed)?|tip(?:s|ped)? off|illegal|unlawful|manipulat\\w*|front[- ]?run\\w*|privileged|non-?public|advance knowledge|foreknowledge|ahead of (?:the )?(?:news|headlines?|announcements?|reports?|earnings|deals?|mergers?|takeovers?|acquisitions?|approvals?)|bet(?:s|ting)?|wager\\w*|conviction|intent\\w*|motive\\w*|on purpose|deliberate\\w*";
+const WHO = "insiders?|insider trading|informed|smart money|whales?|someone|somebody|anyone|they know|knows|knew|leak(?:s|ed)?|tip(?:s|ped)? off|illegal|unlawful|manipulat\\w*|front[- ]?run\\w*|privileged|non-?public|advance knowledge|foreknowledge|ahead of (?:the )?(?:news|headlines?|announcements?|reports?|earnings|deals?|mergers?|takeovers?|acquisitions?|approvals?)|bet(?:s|ting)?|wager\\w*|conviction|intent\\w*|motive\\w*|on purpose|deliberate\\w*|accumulat\\w*|same (?:buyers?|traders?|accounts?|part(?:y|ies)|desks?|funds?|hands?)|build(?:s|ing|t)? (?:up )?(?:a |an |the |its )?(?:positions?|stakes?)|(?:position|stake)[- ]building|repeat(?:ed)? buy(?:ers?|ing)|returning buyers?";
 const ADVICE = "buy|sell|consider\\w*|recommend\\w*|opportunit\\w*|attractive|cheap|expensive|bargain|undervalued|overvalued";
 const INFER = "suggest\\w*|indicat\\w*|signal\\w*|impl(?:y|ies)|implied(?!\\s+(?:volatility|vol|move)\\b)|prov(?:e|es|ed|en)|proof|confirm\\w*|certain\\w*|definite\\w*|clear(?:ly)?|obvious\\w*|undoubtedly|guarantee\\w*|evidence|means that|shows that";
 const PERSON = "you|your|yours|we|our|ours|us|i";
@@ -405,7 +427,12 @@ export function vetNote(text, facts) {
     if (v.ok) kept.push({ s, used: v.used });
     else dropped.push({ why: v.why, culprit: v.culprit });
   }
-  const chosen = kept.slice(0, lim.sentences);
+  const fits = (list) => {
+    const joined = list.map((k) => k.s).join(" ");
+    return joined.length <= lim.raw && fillNote(joined, facts).length <= FALL_NOTE.textMax;
+  };
+  let chosen = kept.slice(0, lim.sentences);
+  while (chosen.length > 1 && !fits(chosen)) chosen = chosen.slice(0, -1);
   const out = chosen.map((k) => k.s).join(" ");
   const slots = new Set(chosen.flatMap((k) => k.used));
   const first = dropped[0] || { why: "", culprit: "" };
@@ -414,7 +441,7 @@ export function vetNote(text, facts) {
   if (out.length > lim.raw) return { ok: false, why: "overlong", culprit: "", dropped };
   const filled = fillNote(out, facts);
   if (filled.length > FALL_NOTE.textMax) return { ok: false, why: "overlong", culprit: "", dropped };
-  return { ok: true, raw: out, text: filled, dropped: dropped.concat(kept.slice(lim.sentences).map(() => ({ why: "extra", culprit: "" }))) };
+  return { ok: true, raw: out, text: filled, dropped: dropped.concat(kept.slice(chosen.length).map(() => ({ why: "extra", culprit: "" }))) };
 }
 
 const LEAD_SAID = Object.freeze({
@@ -453,14 +480,25 @@ export function ruleNote(facts) {
   const lead = facts.leads[0];
   const said = lead ? LEAD_SAID[lead](facts) : "The rule scored it from the parts it could read";
   parts.push(said + "; the prints alone do not show whether the buyer holds the stock or closes other positions.");
+  const more = [];
   const norm = normSentence(s);
-  if (norm) parts.push(norm);
-  if (Object.hasOwn(FDA_RULE_SAID, facts.fda)) parts.push(FDA_RULE_SAID[facts.fda]);
+  if (norm) more.push({ key: "norm", raw: norm });
+  if (Object.hasOwn(FDA_RULE_SAID, facts.fda)) more.push({ key: "fda", raw: FDA_RULE_SAID[facts.fda] });
   const breadth = breadthSentence(s);
-  if (breadth) parts.push(breadth);
-  const raw = parts.join(" ");
+  if (breadth) more.push({ key: "breadth", raw: breadth });
+  const again = repeatSentence(facts);
+  if (again) more.push({ key: "repeat", raw: again });
+  const joined = (list) => parts.concat(list.map((m) => m.raw)).join(" ");
+  let keep = more;
+  for (const key of RULE_SHED) {
+    if (fillNote(joined(keep), facts).length <= FALL_NOTE.textMax) break;
+    keep = keep.filter((m) => m.key !== key);
+  }
+  const raw = joined(keep);
   return { raw, text: fillNote(raw, facts) };
 }
+
+export const RULE_SHED = Object.freeze(["breadth", "norm", "repeat", "fda"]);
 
 export function noteDue(cluster, prev, { dayLeft = Infinity } = {}) {
   if (!cluster || !Number.isSafeInteger(cluster.s) || cluster.s < FALL_NOTE.at || !(dayLeft > 0)) return false;
