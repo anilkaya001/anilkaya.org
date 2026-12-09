@@ -19,6 +19,7 @@ import { NETFLOW_LIMITS } from "./flows-rt-netflow.js";
 import { GAMMA_LIMITS, keepGammaNames } from "./flows-rt-gamma.js";
 import { FALL_KEEP, FALL_LIMITS, FALL_STORE, createFallBook, flagged, fallContextOf, fallEarly, fallMode, fallRegular, fallWatch, realDay } from "./flows-fall.js";
 import { FALL_NOTE, alertsOf, noteDue, noteFacts, noteMode, noteOf, notesSent, validNote } from "./flows-fall-note.js";
+import { readRepeat, repeatOf } from "./flows-fall-repeat.js";
 import { timeMs } from "./flows-live.js";
 import { PUSH_STORE } from "./flows-push.js";
 import { createPushPost } from "./flows-push-post.js";
@@ -916,6 +917,8 @@ export const RT_FALL_SQL =
 
 export const FALL_CONTEXT_MS = 30 * 60 * 1000;
 
+export const FALL_REPEAT_RETRY_MS = 5 * 60 * 1000;
+
 const eventsOf = (ev) => (Array.isArray(ev) && ev.length === 2 ? { fdaSession: ev[0], fda: ev[1] } : { fdaSession: null, fda: null });
 
 export async function loadFallContextFromD1(env) {
@@ -950,7 +953,7 @@ const heldCount = (k, s) => (Array.isArray(s.ring) ? s.ring.length : s.rows.size
 const blankNoteStats = () => ({ asked: 0, model: 0, rule: 0, failed: 0 });
 
 export class RtHub {
-  constructor({ env, now, host, loadRoster = loadRosterFromD1, loadFallContext = loadFallContextFromD1, noteFall = null, pushSend = null, makePost = createPushPost, random = Math.random, log = null, upstreamFactory } = {}) {
+  constructor({ env, now, host, loadRoster = loadRosterFromD1, loadFallContext = loadFallContextFromD1, loadFallRepeat = null, noteFall = null, pushSend = null, makePost = createPushPost, random = Math.random, log = null, upstreamFactory } = {}) {
     if (typeof upstreamFactory !== "function") throw new Error("an upstream factory is required");
     this.env = env || {};
     this.post = makePost({ env: this.env, store: () => this.store, clock: () => this.clock, send: pushSend, log: (key, entry) => this.logOnce(key, entry) });
@@ -966,6 +969,11 @@ export class RtHub {
     this.fallCtx = null;
     this.fallCtxAt = -Infinity;
     this.fallCtxLoading = null;
+    this.loadFallRepeat = typeof loadFallRepeat === "function" ? loadFallRepeat : null;
+    this.fallRepeat = null;
+    this.fallRepeatFor = null;
+    this.fallRepeatTried = { session: null, at: -Infinity };
+    this.fallRepeatLoading = null;
     this.noteFall = typeof noteFall === "function" ? noteFall : null;
     this.fallNotes = new Map();
     this.fallNoteSession = null;
@@ -1105,6 +1113,21 @@ export class RtHub {
       .finally(() => { this.fallCtxLoading = null; });
   }
 
+  ensureFallRepeat(now, session) {
+    if (!this.loadFallRepeat || this.fallRepeatLoading || !realDay(session) || this.fallRepeatFor === session) return;
+    if (this.fallRepeatTried.session === session && now - this.fallRepeatTried.at < FALL_REPEAT_RETRY_MS * this.cfg.scale) return;
+    this.fallRepeatTried = { session, at: now };
+    this.fallRepeatLoading = within(Promise.resolve().then(() => this.loadFallRepeat(this.env)), 3000)
+      .then((raw) => {
+        const index = readRepeat(raw);
+        if (!index) throw new Error("unreadable");
+        this.fallRepeat = index;
+        this.fallRepeatFor = session;
+      })
+      .catch(() => this.logOnce("fall-repeat", { message: "rt fall repeat failed" }))
+      .finally(() => { this.fallRepeatLoading = null; });
+  }
+
   async restoreFall(session) {
     if (!this.store || typeof session !== "string" || this.fallRestoredFor === session) return false;
     this.fallRestoredFor = session;
@@ -1218,7 +1241,8 @@ export class RtHub {
     }
     if (!pick) return false;
     const prev = this.fallNotes.get(pick.ck) || null;
-    const facts = noteFacts(pick, t.state.ring, { ctx: this.fallCtx, session, again: prev !== null });
+    const repeat = this.fallRepeatFor === session ? repeatOf(this.fallRepeat, pick.t, pick.r, session) : null;
+    const facts = noteFacts(pick, t.state.ring, { ctx: this.fallCtx, session, again: prev !== null, repeat });
     if (!facts) return false;
     this.fallNoteBusy = true;
     this.fallNoteStats.asked++;
@@ -1845,6 +1869,7 @@ export class RtHub {
     this.refreshNames();
     if (this.demanded.has("wf")) {
       this.ensureFallContext(now);
+      this.ensureFallRepeat(now, session);
       await this.restoreFall(session);
     }
     await this.upstream.tick(now);
@@ -1983,7 +2008,7 @@ export class RtHub {
       },
       calls: { minuteTotal: this.budget.used(now), perMinute: this.budget.perMinute },
       degraded: this.degraded,
-      fall: { early: this.fallEarlyOn, push: this.post.status(), notes: { ...this.fallNoteStats, held: this.fallNotes.size, busy: this.fallNoteBusy, session: this.fallNoteSession, by: this.noteFall ? "hook" : "rule", dayMax: FALL_NOTE.dayMax } },
+      fall: { early: this.fallEarlyOn, push: this.post.status(), notes: { ...this.fallNoteStats, held: this.fallNotes.size, busy: this.fallNoteBusy, session: this.fallNoteSession, by: this.noteFall ? "hook" : "rule", dayMax: FALL_NOTE.dayMax }, repeat: { session: this.fallRepeatFor, kept: this.fallRepeat ? this.fallRepeat.sessions.length : null } },
       killSwitches: { FLOWS_RT_MODE: this.cfg.mode, FLOWS_RT_AUDIENCE: this.cfg.audience, FLOWS_RT_UPSTREAM: this.cfg.upstream },
       topics,
     });
@@ -2017,6 +2042,7 @@ export class Pulse {
     this.hub = createHub({
       env,
       noteFall: typeof this.noteFall === "function" ? (facts) => this.noteFall(facts) : null,
+      loadFallRepeat: typeof this.loadFallRepeat === "function" ? () => this.loadFallRepeat() : null,
       host: {
         sockets: () => ctx.getWebSockets(),
         wake: (ms) => this.arm(ms),

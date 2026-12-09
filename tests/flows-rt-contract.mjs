@@ -2406,7 +2406,7 @@ const seqOk = (ws) => {
     ok(!/console\.(log|warn|info|debug)/.test(src), `${f}: no chatter; only structured errors`);
   }
   eq(expect(moduleSource("worker.js"), /import \{ Pulse as RtPulse \} from "\.\/shared\/flows-rt-hub\.js";/, { min: 1, max: 1 }), 1, "worker.js, the entry, takes the rail's Pulse class");
-  eq(expect(moduleSource("worker.js"), /export class Pulse extends RtPulse \{\n  noteFall\(facts\) \{\n    return fallNoteFor\(this\.env, facts\);\n  \}\n\}/, { min: 1, max: 1 }), 1, "and exports it as Pulse, adding only the Waterfall note's capped model call");
+  eq(expect(moduleSource("worker.js"), /export class Pulse extends RtPulse \{\n  noteFall\(facts\) \{\n    return fallNoteFor\(this\.env, facts\);\n  \}\n\n  loadFallRepeat\(\) \{\n    return readFallRepeat\(this\.env\);\n  \}\n\}/, { min: 1, max: 1 }), 1, "and exports it as Pulse, adding only the Waterfall note's capped model call and the read of the kept sessions' repeat index");
   ok(expect(workerSource(), /path\.startsWith\("\/api\/rt\/"\)/, { min: 1 }) >= 1, "the Worker routes /api/rt/ inside route(), so the finalizer sees every response");
   const toml = read("wrangler.toml");
   ok(/\[\[durable_objects\.bindings\]\]\nname = "PULSE"\nclass_name = "Pulse"/.test(toml), "wrangler.toml binds PULSE to Pulse");
