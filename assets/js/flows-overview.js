@@ -679,17 +679,30 @@
     };
   }
 
+  const endOf = (s) => {
+    const t = Array.isArray(s.t) ? s.t : [], net = Array.isArray(s.net) ? s.net : [];
+    for (let i = t.length - 1; i >= 0; i--) {
+      if (isNum(net[i]) === null) continue;
+      const ms = Date.parse(t[i]);
+      if (Number.isFinite(ms)) return ms;
+    }
+    return null;
+  };
+  const laterOf = (a, b) => {
+    const ea = endOf(a), eb = endOf(b);
+    return eb !== null && (ea === null || eb > ea) ? b : a;
+  };
+
   function zeroOf(tide, S) {
-    const lb = ans(S.liveBreadth) && S.liveBreadth.dte ? S.liveBreadth.dte.zero : null;
-    const lm = ans(S.liveMkt) ? S.liveMkt.zeroDte : null;
+    const lbf = ans(S.liveBreadth), lmf = ans(S.liveMkt);
     const reg = ans(S.regime) && S.regime.zeroDte && S.regime.zeroDte.status === "ok" ? S.regime.zeroDte : null;
     const same = (d) => !d || !tide.session || d === tide.session;
-    if (tide.live) {
-      for (const z of [lb, lm]) {
-        if (z && z.status === "ok" && Array.isArray(z.t) && z.t.length && same(z.date)) {
-          return { series: onBuckets(tide.t, z.t, z.net || []), last: lastOf(z.net) };
-        }
-      }
+    const fits = (z, f) => (tide.live ? same(z.date) : Boolean(tide.session) && (z.date || (f && f.session) || null) === tide.session);
+    const found = [[lbf && lbf.dte ? lbf.dte.zero : null, lbf], [lmf ? lmf.zeroDte : null, lmf]]
+      .filter(([z, f]) => z && z.status === "ok" && Array.isArray(z.t) && z.t.length && fits(z, f)).map(([z]) => z);
+    if (found.length) {
+      const z = found.reduce(laterOf);
+      return { series: onBuckets(tide.t, z.t, z.net || []), last: lastOf(z.net) };
     }
     return { series: null, last: reg && same(reg.date || S.regime.sessionDate) ? isNum(reg.np0) : null };
   }
@@ -700,8 +713,10 @@
     const lm = ans(S.liveMkt);
     const l = lm && (!pulseDay || !lm.session || lm.session >= pulseDay)
       ? liveSeries(lm.tide, lm.session, lm.__ff, lm.fresh && lm.fresh.readAt) : null;
-    const tide = [l, p].find((x) => x && x.t.length >= 2) || [l, p].find(Boolean) || null;
+    const both = Boolean(l && p && l.t.length >= 2 && p.t.length >= 2 && l.session && l.session === p.session);
+    const tide = both ? laterOf(l, p) : [l, p].find((x) => x && x.t.length >= 2) || [l, p].find(Boolean) || null;
     if (tide) {
+      tide.over = both && tide === p;
       const z = zeroOf(tide, S);
       tide.zero = z.series && z.series.some((x) => x !== null) ? z.series : null;
       tide.zeroLast = lastOf(tide.zero) ?? z.last;
@@ -778,7 +793,7 @@
         const c = capOf(S), held = capHeld(c);
         return {
           title: "Market tide", state: UI.STATES[state] ? state : "closed",
-          lead: !tide ? "No tide is published yet." : tide.live ? "Read live during the session." : "The nightly record of this session; no live read is newer.",
+          lead: !tide ? "No tide is published yet." : tide.live ? "Read live during the session." : tide.over ? "The nightly record of this session; it runs later than the live read." : "The nightly record of this session; no live read is newer.",
           facts: [["Source", !tide ? DASH : tide.live ? "live:market" : "pulse"], ["Session", tide && tide.session],
             ["Read", tide && tide.readAt ? fmtStamp(tide.readAt) : null], ["Points", tide ? String(tide.t.length) : null],
             ["Cap-weighted tide", !c ? null : c.value === null ? DASH : F.pct(c.value, 1, true)], ["Cap-weighted from", c ? capShown(c) : null],

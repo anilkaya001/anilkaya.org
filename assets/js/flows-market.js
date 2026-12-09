@@ -118,6 +118,19 @@
   const newer = (day, reg) => !reg || !reg.sessionDate || (Boolean(day) && day >= reg.sessionDate);
   const readSeries = (s) => Boolean(s && s.status === "ok" && Array.isArray(s.net) && nums(s.net).some((x) => x !== null));
   const readAtOf = (f) => (f && f.fresh && typeof f.fresh.readAt === "string" ? f.fresh.readAt : f && typeof f.readAt === "string" ? f.readAt : null);
+  const endOf = (s) => {
+    const t = Array.isArray(s.t) ? s.t : [], net = Array.isArray(s.net) ? s.net : [];
+    for (let i = t.length - 1; i >= 0; i--) {
+      if (isNum(net[i]) === null) continue;
+      const ms = Date.parse(t[i]);
+      if (Number.isFinite(ms)) return ms;
+    }
+    return null;
+  };
+  const laterOf = (a, b) => {
+    const ea = endOf(a), eb = endOf(b);
+    return eb !== null && (ea === null || eb > ea) ? b : a;
+  };
   const recent = (at) => UI.freshness.market().open && Date.now() - Date.parse(at) <= 15 * 60000;
 
   function liveSer(live, breadth, pick, minDay) {
@@ -393,10 +406,15 @@
       return { status: tide && (tide.status || "ok"), t: pts.map((p) => p && p.t), ncp: c, npp: q, net: c.map((x, i) => (x === null || q[i] === null ? null : x - q[i])) };
     };
     const lv = liveSer(live, null, (f) => f.tide, pulseDay);
+    const pv = P ? fromPts(P.tide) : null;
+    const pulseSrc = P && P.live ? "pulse + live:market" : "pulse";
+    const nightFirst = Boolean(lv && pv && lv.session && lv.session === pulseDay && Array.isArray(lv.s.t) && lv.s.t.length >= 2 &&
+      pv.t.length >= 2 && laterOf(lv.s, pv) === pv);
     const prior = P && P.tide && P.tide.prior;
     for (const min of [2, 1]) {
+      if (nightFirst) series("Market", pv, pulseSrc, pulseDay, min);
       if (lv) series("Market", lv.s, "live:market", lv.session, min);
-      if (P) series("Market", fromPts(P.tide), P.live ? "pulse + live:market" : "pulse", pulseDay, min);
+      if (P) series("Market", pv, pulseSrc, pulseDay, min);
       if (prior && min === 2) series("Market", fromPts(prior), "pulse", prior.date || null, 2);
     }
     const zero = liveSer(live, breadth, (f, src) => (src === "live:market" ? f.zeroDte : f.dte && f.dte.zero), pulseDay);
