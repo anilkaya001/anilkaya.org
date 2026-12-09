@@ -60,8 +60,40 @@ function leafBattery(L) {
   say(act(Date.parse("2026-12-05T20:40:00Z")).act === "leave" && act(NaN).act === "leave", "so are a Saturday and a clock that cannot be read");
   say(act(START).day === DAY && act(START).endMs === END, "the action carries the session and the window's end");
 
-  say(L.precloseMode(undefined) === "shadow" && L.precloseMode("") === "shadow" && L.precloseMode("shadow") === "shadow" && L.precloseMode("on") === "shadow", "unset, shadow and any other word run the comparison");
+  say(L.precloseMode(undefined) === "shadow" && L.precloseMode("") === "shadow" && L.precloseMode("shadow") === "shadow" && L.precloseMode("on") === "shadow" && L.precloseMode("card") === "shadow", "unset, shadow and any other word run the comparison");
   say(L.precloseMode("off") === "off" && L.precloseMode(" OFF ") === "off", "and only off turns it off");
+  say(L.precloseMode("cards") === "cards" && L.precloseMode(" CARDS ") === "cards", "THE WORD cards PRICES THE CARDS ON THE QUOTES READ BEFORE THE CLOSE, and only that word");
+  say(JSON.stringify(P.MODES) === JSON.stringify(["off", "shadow", "cards"]) && JSON.stringify(P.NIGHT_WHY) === JSON.stringify(["absent", "unusable", "thin", "unpriced", "none"]), "the modes and the reasons a card stands on the night's quotes are named once");
+
+  const stampAt = (o) => L.precloseStamp({ at: new Date(CLOSE - 15 * MIN).toISOString(), px: 50.25, closeMs: CLOSE, ...o });
+  const st = stampAt({});
+  say(!!st && st.basis === "preclose" && st.at === new Date(CLOSE - 15 * MIN).toISOString() && st.px === 50.25 && st.before === 15 && Object.keys(st).length === 4, "a stamp names its basis, its read time, the spot it was read against and how many minutes before the close");
+  say(stampAt({ at: CLOSE - 15 * MIN })?.at === st?.at && stampAt({ at: CLOSE - 15 * MIN - 20000 })?.before === 15 && stampAt({ at: CLOSE - 15 * MIN - 40000 })?.before === 16, "a read time in milliseconds is the same stamp, and the minutes are rounded");
+  say(stampAt({ at: new Date(CLOSE).toISOString() }) === null && stampAt({ at: CLOSE + MIN }) === null, "A READ AT OR AFTER THE CLOSE IS NO PRE-CLOSE STAMP");
+  say(stampAt({ at: CLOSE - P.MAX_AGE_MIN * MIN }) !== null && stampAt({ at: CLOSE - P.MAX_AGE_MIN * MIN - 1 }) === null, "one older than the usable age is none either");
+  say(stampAt({ px: null }) === null && stampAt({ px: 0 }) === null && stampAt({ px: "abc" }) === null && stampAt({ px: "50.25" })?.px === 50.25, "NOR ONE WITH NO SPOT: quotes are never stamped against a price of another time");
+  say(stampAt({ at: "soon" }) === null && stampAt({ at: null }) === null && stampAt({ closeMs: NaN }) === null && L.precloseStamp() === null, "an unreadable time or close is none");
+  say(JSON.stringify(L.nightStamp("thin")) === JSON.stringify({ basis: "night", why: "thin" }) && L.nightStamp("weird").why === "absent" && L.nightStamp(undefined).why === "absent", "a night stamp keeps a named reason and calls any other one absent");
+
+  const night = { spot: 100, ideas: ["S1"], structures: [] }, pre = { spot: 99.5, ideas: ["S2"], structures: [] };
+  const frozenNight = JSON.stringify(night), frozenPre = JSON.stringify(pre);
+  for (const mode of ["shadow", "off"]) {
+    const kept = L.pickEngine({ mode, night, pre, stamp: st, why: "thin" });
+    say(kept.block === night && kept.basis === "night" && !("quotes" in (kept.block || {})), `IN ${mode.toUpperCase()} MODE THE CARD STANDS ON THE NIGHT'S BLOCK, UNSTAMPED, whatever was read before the close`);
+  }
+  const chose = L.pickEngine({ mode: "cards", night, pre, stamp: st, why: "thin" });
+  say(chose.basis === "preclose" && chose.block?.spot === 99.5 && chose.block?.ideas?.[0] === "S2" && JSON.stringify(chose.block?.quotes) === JSON.stringify(st), "in cards mode a priced snapshot with its stamp is the card's block");
+  say(JSON.stringify(night) === frozenNight && JSON.stringify(pre) === frozenPre && chose.block !== pre, "as a copy: neither block is written to");
+  const fell = L.pickEngine({ mode: "cards", night, pre, stamp: null, why: "unusable" });
+  say(fell.basis === "night" && fell.block?.spot === 100 && JSON.stringify(fell.block?.quotes) === JSON.stringify({ basis: "night", why: "unusable" }), "with no stamp it is the night's block, stamped with the reason");
+  const nopre = L.pickEngine({ mode: "cards", night, pre: null, stamp: st, why: "thin" });
+  say(nopre.basis === "night" && nopre.block?.quotes?.why === "thin", "a stamp with no priced block is the night's block too");
+  say(L.pickEngine({ mode: "cards", night: null, pre: null, stamp: st }).block === null && L.pickEngine({ mode: "cards", night: null, pre: null }).basis === null && L.pickEngine({ mode: "shadow", night: null, pre }).block === null, "and no block at all is no block, never the other mode's");
+  say(L.pickEngine({ mode: "cards", night, pre: [], stamp: st }).basis === "night" && L.pickEngine({ mode: "cards", night, pre: "x", stamp: st }).basis === "night", "a block that is not an object is not one");
+  const tallied = L.emptyCards();
+  for (const picked of [chose, fell, nopre, L.pickEngine({ mode: "cards", night, why: "thin" }), L.pickEngine({ mode: "cards" })]) L.countCard(tallied, picked);
+  say(tallied.preclose === 1 && tallied.night === 3 && tallied.why.unusable === 1 && tallied.why.thin === 2 && tallied.why.absent === 0, "the cards are counted by basis and the night's by reason");
+  say(L.countCard(null, chose) === null && L.countCard(L.emptyCards(), null).night === 0, "a missing count or choice counts nothing");
   say(L.quotesKey("SYX001") === "quotes:SYX001" && L.QUOTES_KIND === "quotes", "the key is quotes:<ticker>");
 
   const mixed = [
@@ -144,6 +176,14 @@ function leafBattery(L) {
   say(again.names === 2 && again.withIdeas === 1, "tallies add up over names");
   const sum = L.precloseSummary({ mode: "shadow", sessionDate: DAY, names: { used: 3 }, post: L.emptyTally(), pre: tally });
   say(sum.v === 1 && sum.mode === "shadow" && sum.sessionDate === DAY && sum.names.used === 3 && sum.pre.legs === 7 && sum.post.legs === 0, "the run record holds both sets side by side");
+  const counted = L.emptyCards(); counted.preclose = 4; counted.night = 2; counted.why.thin = 2;
+  say(!("cards" in sum) && !("cards" in L.precloseSummary({ mode: "shadow", sessionDate: DAY, names: {}, post: L.emptyTally(), pre: L.emptyTally(), cards: counted })), "IN SHADOW MODE THE RUN RECORD CARRIES NO CARD COUNT: no card stood on the earlier quotes");
+  const cardsSum = L.precloseSummary({ mode: "cards", sessionDate: DAY, names: {}, post: L.emptyTally(), pre: L.emptyTally(), cards: counted });
+  say(!!cardsSum.cards && cardsSum.cards.preclose === 4 && cardsSum.cards.night === 2 && cardsSum.cards.why.thin === 2, "in cards mode it says how many cards stood on each set of quotes and why");
+  counted.why.thin = 9;
+  say(cardsSum.cards?.why?.thin === 2, "as a copy");
+  say(JSON.stringify(L.orderNames({ today: ["SYX003", "SYX001", "bad name"], stored: ["SYX001", "SYX002", 7, "SYX002"] })) === JSON.stringify(["SYX003", "SYX001", "SYX002"]), "TODAY'S SCREENER NAMES ARE READ FIRST, then the stored universe's, each once and only tickers");
+  say(JSON.stringify(L.orderNames({ today: null, stored: ["SYX002", "SYX001"] })) === JSON.stringify(["SYX002", "SYX001"]) && L.orderNames().length === 0, "with no screener read the stored universe is the list, as it stands");
   sum.pre.spread[0] = 99; sum.pre.gate.sound = 99;
   say(tally.spread[0] === 1 && tally.gate.sound === 1, "as a copy");
   return out;
@@ -206,6 +246,24 @@ async function legBattery(M) {
     const f = world({ names: NAMES.slice(0, 2) });
     await run(f, { fixture: true });
     say(f.published.length === 2 && f.published.every((p) => p.body.fixture === true), "a fixture run marks every body");
+  }
+
+  {
+    const w = world({ names: NAMES });
+    const r = await run(w, { readToday: async () => ["SYX009", "SYX003", "SYX001"] });
+    const order = w.calls.filter((c) => c.op === "state").map((c) => c.ticker);
+    say(r.status === "read" && r.names === 6 && r.today === 3 && r.stored === 5 && r.written === 6 && JSON.stringify(order.slice(0, 3)) === JSON.stringify(["SYX009", "SYX003", "SYX001"]),
+      "TODAY'S SCREENER NAMES ARE READ FIRST: a name the stored universe lacks is read too, and the stored names follow");
+    say(/6 of 6 name\(s\) written/.test(M.precloseSaid(r)) && /3 on today's screener, 5 in the stored universe/.test(M.precloseSaid(r)), "the line says where the names came from");
+    for (const readToday of [async () => { throw new Error("screener down"); }, async () => null, async () => []]) {
+      const f = world({ names: NAMES });
+      const rr = await run(f, { readToday });
+      say(rr.status === "read" && rr.names === 5 && rr.today === null && rr.written === 5 && /no screener read today/.test(M.precloseSaid(rr)),
+        "A SCREENER READ THAT FAILS OR COMES BACK EMPTY LEAVES THE STORED UNIVERSE AS THE LIST, never a failed run");
+    }
+    const g = world({ names: NAMES });
+    const rg = await run(g, { readToday: async (day) => (day === DAY ? ["SYX002"] : ["SYX008"]) });
+    say(rg.today === 1 && g.calls[0].ticker === "SYX002", "the screener is asked for the session the window belongs to");
   }
 
   {
@@ -356,12 +414,15 @@ async function sectionBattery(S) {
     "each name not used is counted under its reason: listed for another session, not listed, no spot, a failed read");
   say(JSON.stringify(reads.slice().sort()) === JSON.stringify(["quotes:SYX001", "quotes:SYX002", "quotes:SYX003", "quotes:SYX006"]), "A KEY LISTED FOR ANOTHER SESSION, OR NOT LISTED, IS NEVER READ");
   say(got.listed === 4, "the listing's count is kept");
+  say(got.whyOf instanceof Map && got.whyOf.get("SYX005") === "absent" && got.whyOf.get("SYX004") === "absent" && got.whyOf.get("SYX002") === "unusable" && got.whyOf.get("SYX003") === "unusable" && !got.whyOf.has("SYX001") && !got.whyOf.has("SYX006"),
+    "EACH NAME NOT USED KEEPS ITS OWN REASON for the card: none stored for the session, or one stored that could not be used");
 
   for (const broken of [async () => null, async () => ({ keys: null, failed: true }), async () => { throw new Error("down"); }]) {
     const seen = [];
     let r = null;
     try { r = await S.loadPreclose({ tickers, sessionDate: DAY, list: broken, read: async (k) => { seen.push(k); return { payload: stored[k.slice(7)] || null }; } }); } catch { r = null; }
     say(r !== null && r.bodies.size === 0 && r.why["list-failed"] === tickers.length && seen.length === 0 && r.listed === null, "a listing that fails ends the load: no key is read and every name is counted");
+    say(r !== null && tickers.every((t) => r.whyOf.get(t) === "none"), "and every name's reason is that no snapshot was usable this run");
   }
 
   const quantRows = new Map([
@@ -373,6 +434,8 @@ async function sectionBattery(S) {
   const laid = S.overlayAll(quantRows, bodies);
   say(JSON.stringify([...laid.rows.keys()]) === JSON.stringify(["SYX001"]) && laid.thin === 1, "A THIN SNAPSHOT IS NOT USED: twelve of forty quoted contracts is under the share line");
   say(laid.px.get("SYX001") === 50 && !laid.px.has("SYX006"), "a used name carries its own spot, an unused one none");
+  say(laid.at.get("SYX001") === new Date(CLOSE - 15 * MIN).toISOString() && !laid.at.has("SYX006"), "and its own read time");
+  say(laid.thinned instanceof Set && laid.thinned.has("SYX006") && laid.thinned.size === 1, "a thin one is named, so its card can say why");
   say(laid.matched === 12 && laid.quoted === 12 && laid.first === CLOSE - 15 * MIN && laid.last === CLOSE - 15 * MIN, "the matches and the read times are those of the names used");
   say(S.overlayAll(quantRows, new Map()).rows.size === 0 && S.overlayAll(quantRows, new Map()).first === null, "no body is no overlay");
   return out;
@@ -550,9 +613,15 @@ ok(/allowFixture: DRY_RUN/.test(SECTION_SRC) && !/allowFixture: true/.test(SECTI
 ok(/spotOf: \(t\) => laid\.px\.get\(t\) \|\| null/.test(SECTION_SRC), "the second fit prices each name against its snapshot's own spot and never the close");
 ok(!/\buw\(|\bpublish\(/.test(SECTION_SRC), "the stage reads the store and neither calls the feed nor publishes");
 const CARDS_SRC = read("scripts/flows-nightly/sections/cards.mjs");
-ok(/const block = blockOf\(quantPrep, spotPx, quantPass\.crossSection\.get\(ticker\) \|\| null\);/.test(CARDS_SRC) && /engineOut = QP\.attachEngine\(card, block\);/.test(CARDS_SRC),
-  "THE CARD'S ENGINE BLOCK IS STILL BUILT FROM TONIGHT'S QUOTES: the earlier quotes feed the comparison alone");
-ok(/blockTally\(early\.tally\.post, block\);\s+blockTally\(early\.tally\.pre, before\);/.test(CARDS_SRC), "and both blocks of a name are tallied together or not at all");
+ok(/blockOf\(quantPrep, spotPx, quantPass\.crossSection\.get\(ticker\) \|\| null, onCard\)/.test(CARDS_SRC) && /pre = blockOf\(earlyPrep, early\.px\.get\(ticker\), early\.pass\.crossSection\.get\(ticker\) \|\| null, card\);/.test(CARDS_SRC),
+  "the card stage prices a name on the night's quotes against the close and on the earlier quotes against their own spot");
+ok(/let picked = pickEngine\(\{ mode: quoteMode, night, pre, stamp: earlyStamp, why: nightWhy \}\);/.test(CARDS_SRC) && /const block = picked\.block;\n\s*engineOut = QP\.attachEngine\(card, block\);/.test(CARDS_SRC),
+  "THE LEAF'S CHOICE IS THE BLOCK THE CARD CARRIES: the earlier quotes only in cards mode, the night's otherwise");
+ok(/const enginePrep = earlyStamp \? earlyPrep : quantPrep;/.test(CARDS_SRC) && /let card = makeCard\(enginePrep\);/.test(CARDS_SRC) && (CARDS_SRC.match(/card = makeCard\(quantPrep\);/g) || []).length === 2,
+  "the card's own levels come from the quotes its engine is priced on, and a block that fails puts both back on the night's quotes");
+ok(/quoteMode = preclose && preclose\.mode \? preclose\.mode : precloseMode\(process\.env\.FLOWS_PRECLOSE\)/.test(CARDS_SRC), "with no comparison tonight the mode is still the switch's");
+ok(!/FLOWS_PRECLOSE\b/.test(read("wrangler.toml").replace(/FLOWS_PRECLOSE_DISPATCH/g, "")), "and the switch is the nightly's alone, not the Worker's");
+ok(/if \(pre && night\) \{\s+blockTally\(early\.tally\.post, night\);\s+blockTally\(early\.tally\.pre, pre\);/.test(CARDS_SRC), "and both blocks of a name are tallied together or not at all");
 
 {
   const fake = (t) => fakePreclose(t, chainRows(t, 30, { bid: 1, ask: 1.4 }), { sessionDate: DAY, closeMs: CLOSE, px: 50 });
@@ -610,7 +679,7 @@ ok(/blockTally\(early\.tally\.post, block\);\s+blockTally\(early\.tally\.pre, be
   ok(/UW_API_KEY: \$\{\{ secrets\.UW_API_KEY \}\}/.test(yml) && /FLOWS_INGEST_TOKEN: \$\{\{ secrets\.FLOWS_INGEST_TOKEN \}\}/.test(yml) && !/FLOWS_UW_PLAN/.test(yml), "it reads with the nightly's own credentials, and names no plan: it runs no governor");
   ok(/FLOWS_UW_TIMEOUT_MS: "15000"/.test(yml), "each feed call is bounded at fifteen seconds, so one stalled call cannot eat the window");
   ok(/run: node scripts\/flows-preclose\.mjs --dry-run/.test(yml) && /run: node scripts\/flows-preclose\.mjs\n/.test(yml), "and proves itself on fixtures before it reads");
-  ok(/FLOWS_PRECLOSE: \$\{\{ vars\.FLOWS_PRECLOSE \|\| 'shadow' \}\}/.test(nightly), "the nightly runs the comparison unless the repository variable says off");
+  ok(/FLOWS_PRECLOSE: \$\{\{ vars\.FLOWS_PRECLOSE \|\| 'cards' \}\}/.test(nightly), "the nightly prices the cards on the earlier quotes, and runs the comparison beside them, unless the repository variable says otherwise");
   ok(/for wf in [^;]*flows-preclose\.yml[^;]*; do/.test(nightly), "and the weekly keepalive keeps the reader's schedule enabled");
 }
 
@@ -656,7 +725,22 @@ const LEAF_PLANTS = [
   ["a start at any hour waits", [["  if (w.startMs - nowMs > PRECLOSE.EARLY_MIN * 60000) return { act: \"leave\", why: \"too early\", ...w };\n", ""]]],
   ["the reader reads an hour early", [["if (nowMs >= w.startMs) return { act: \"read\", ...w };", "if (nowMs >= w.startMs - 3600000) return { act: \"read\", ...w };"]]],
   ["a holiday has a window", [["if (typeof day !== \"string\" || !isTradingDay(day, clock)) return null;", "if (typeof day !== \"string\") return null;"]]],
-  ["unset means off", [["=== \"off\" ? \"off\" : \"shadow\"", "=== \"shadow\" ? \"shadow\" : \"off\""]]],
+  ["unset means off", [["return word === \"off\" ? \"off\" : word === \"cards\" ? \"cards\" : \"shadow\";", "return word === \"shadow\" ? \"shadow\" : word === \"cards\" ? \"cards\" : \"off\";"]]],
+  ["the cards mode read as the comparison", [["word === \"cards\" ? \"cards\" : \"shadow\"", "word === \"cards\" ? \"shadow\" : \"shadow\""]]],
+  ["any word that starts with card prices the cards", [["word === \"cards\" ? \"cards\"", "word.startsWith(\"card\") ? \"cards\""]]],
+  ["a stamp read after the close", [["!(atMs < closeMs) || ", ""]]],
+  ["a stamp of any age", [[" || closeMs - atMs > PRECLOSE.MAX_AGE_MIN * 60000) return null;", ") return null;"]]],
+  ["a stamp with no spot", [["  if (spot === null || !(spot > 0)) return null;\n", ""]]],
+  ["the minutes cut, not rounded", [["before: Math.round((closeMs - atMs) / 60000)", "before: Math.floor((closeMs - atMs) / 60000)"]]],
+  ["an unknown reason kept", [["why: PRECLOSE.NIGHT_WHY.includes(why) ? why : \"absent\"", "why: why || \"absent\""]]],
+  ["the earlier block published in shadow mode", [["if (mode !== \"cards\") return", "if (mode === \"off\") return"]]],
+  ["the night's block published in cards mode", [["if (isBlock(pre) && stamp && stamp.basis === \"preclose\") return", "if (false && isBlock(pre)) return"]]],
+  ["a block priced with no stamp published as the earlier one", [["if (isBlock(pre) && stamp && stamp.basis === \"preclose\") return { block: { ...pre, quotes: stamp }, basis: \"preclose\" };", "if (isBlock(pre)) return { block: { ...pre, quotes: stamp }, basis: \"preclose\" };"]]],
+  ["the stamp written into the engine's own block", [["return { block: { ...pre, quotes: stamp }, basis: \"preclose\" };", "return { block: Object.assign(pre, { quotes: stamp }), basis: \"preclose\" };"]]],
+  ["the night's block left unstamped in cards mode", [["return { block: { ...night, quotes: nightStamp(why) }, basis: \"night\" };", "return { block: night, basis: \"night\" };"]]],
+  ["the night's reasons not counted", [["    if (typeof why === \"string\" && Object.prototype.hasOwnProperty.call(acc.why, why)) acc.why[why]++;\n", ""]]],
+  ["the card count carried in shadow mode", [["if (mode === \"cards\" && cards) out.cards", "if (cards) out.cards"]]],
+  ["the stored universe read before today's names", [["  add(today);\n  add(stored);", "  add(stored);\n  add(today);"]]],
   ["crossed quotes kept", [["bid < 0 || !(ask > 0) || ask < bid) continue;", "bid < 0 || !(ask > 0)) continue;"]]],
   ["one-sided quotes dropped", [["ask === null || bid < 0 ||", "ask === null || !(bid > 0) ||"]]],
   ["the order follows the feed's pages", [[".sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))", ""]]],
@@ -691,7 +775,7 @@ const LEG_PLANTS = [
   ["a repeated first page ends the read", [["    if (next === 2 && rows.length && mergeChainPages([first, rows]).duplicates === rows.length) continue;\n", ""]]],
   ["a failed page fails the name", [["try { rows = await readPage(next); } catch { break; }", "rows = await readPage(next);"]]],
   ["the wait oversleeps the window", [["await sleep(Math.min(act.waitMs, PRECLOSE_BEAT_MS));", "await sleep(act.waitMs + 3600000);"]]],
-  ["an empty universe is called done", [["  if (!names.length) return { status: \"failed\", why: \"the stored universe could not be read\", day };\n", ""]]],
+  ["an empty universe is called done", [["  if (!stored.length) return { status: \"failed\", why: \"the stored universe could not be read\", day };\n", ""]]],
   ["a fixture refusal counted as one failed name", [["        if (error && error.fixtureLeak) throw error;\n", ""]]],
   ["names still in the universe retired", [["&& !wanted.has(key)).sort()", "&& wanted.has(key)).sort()"]]],
   ["keys of other kinds retired", [["key.startsWith(QUOTES_KIND + \":\") && ", ""]]],
@@ -699,14 +783,21 @@ const LEG_PLANTS = [
   ["a refused retire counted", [["if (gone && gone.ok) out.retired++;", "out.retired++;"]]],
   ["a fixture run leaves its bodies unmarked", [["rows: chain.rows, fixture });", "rows: chain.rows });"]]],
   ["done whatever was written", [["out.done = (out.already + out.written) / names.length >= PRECLOSE.DONE_SHARE;", "out.done = true;"]]],
+  ["today's screener names ignored", [["const names = orderNames({ today, stored });", "const names = orderNames({ today: null, stored });"]]],
+  ["a failed screener read fails the run", [["try { today = await readToday(day); } catch { today = null; }", "today = await readToday(day);"]]],
+  ["the screener asked for no day", [["today = await readToday(day);", "today = await readToday();"]]],
 ];
 const SECTION_PATH = "scripts/flows-nightly/sections/preclose.mjs";
 const SECTION_PLANTS = [
-  ["a key listed for another session read", [["    else if (row.sessionDate !== sessionDate) no(\"session\");\n", ""]]],
-  ["a failed listing reads every key", [["  if (!keys) {\n    no(\"list-failed\", tickers.length);\n    return { bodies, why, listed: null };\n  }\n", "  if (!keys) no(\"list-failed\", tickers.length);\n"], ["const row = keys[quotesKey(ticker)];", "const row = keys ? keys[quotesKey(ticker)] : { present: true, sessionDate };"]]],
-  ["a failed read called a refusal of the body", [["if (!got || got.failed) { no(\"read-failed\"); return; }", "if (!got) { no(\"read-failed\"); return; }"]]],
-  ["a thin snapshot used", [["if (!out.usable) { thin++; continue; }", "if (!out.usable) thin++;"]]],
-  ["a body the leaf refused held", [["if (verdict.ok) bodies.set(ticker, got.payload);\n    else no(verdict.why);", "bodies.set(ticker, got.payload);"]]],
+  ["a key listed for another session read", [["    else if (row.sessionDate !== sessionDate) { no(\"session\"); whyOf.set(ticker, \"absent\"); }\n", ""]]],
+  ["a failed listing reads every key", [["  if (!keys) {\n    no(\"list-failed\", tickers.length);\n    for (const ticker of tickers) whyOf.set(ticker, \"none\");\n    return { bodies, why, listed: null, whyOf };\n  }\n", "  if (!keys) no(\"list-failed\", tickers.length);\n"], ["const row = keys[quotesKey(ticker)];", "const row = keys ? keys[quotesKey(ticker)] : { present: true, sessionDate };"]]],
+  ["a failed read called a refusal of the body", [["if (!got || got.failed) { no(\"read-failed\"); whyOf.set(ticker, \"unusable\"); return; }", "if (!got) { no(\"read-failed\"); whyOf.set(ticker, \"unusable\"); return; }"]]],
+  ["a thin snapshot used", [["if (!out.usable) { thin++; thinned.add(ticker); continue; }", "if (!out.usable) { thin++; thinned.add(ticker); }"]]],
+  ["a body the leaf refused held", [["if (verdict.ok) bodies.set(ticker, got.payload);\n    else { no(verdict.why); whyOf.set(ticker, \"unusable\"); }", "bodies.set(ticker, got.payload);"]]],
+  ["a name not listed given no reason", [["{ no(\"absent\"); whyOf.set(ticker, \"absent\"); }", "no(\"absent\");"]]],
+  ["a refused body called absent", [["else { no(verdict.why); whyOf.set(ticker, \"unusable\"); }", "else { no(verdict.why); whyOf.set(ticker, \"absent\"); }"]]],
+  ["the read time not kept", [["    at.set(ticker, body.generatedAt);\n", ""]]],
+  ["a thin name not named", [["thin++; thinned.add(ticker); continue;", "thin++; continue;"]]],
 ];
 
 const DISPATCH_LEAF_PLANTS = [

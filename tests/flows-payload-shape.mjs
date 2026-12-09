@@ -998,6 +998,21 @@ assert.deepEqual(missingReport, [],
      "the heartbeat is the run's ledger: calls, bytes per key, and when it finished");
 }
 
+{
+  const names = readdirSync(dir).filter((f) => /^-card-(?!x-)[A-Z0-9.]+\.json$/.test(f));
+  const blocks = names.map((f) => {
+    const card = JSON.parse(readFileSync(join(dir, f), "utf8"));
+    const eng = card.engine && card.engine.status === "split" ? (emitted("card-x:" + card.ticker) || {}).engine : card.engine;
+    return eng || null;
+  }).filter(Boolean);
+  ok(blocks.length > 0 && blocks.every((b) => !("quotes" in b)), "THE DRY RUN STANDS EVERY CARD ON THE NIGHT'S QUOTES, UNSTAMPED: it runs the pre-close comparison in shadow mode");
+  const meta = emitted("meta");
+  ok(meta && meta.preclose && meta.preclose.mode === "shadow" && !("cards" in meta.preclose), "and its run record carries the comparison and no card count");
+  const archive = readdirSync(dir).find((f) => /^-ideas-\d{4}-\d{2}-\d{2}\.json$/.test(f));
+  const trials = archive ? (JSON.parse(readFileSync(join(dir, archive), "utf8")).rows || []).filter((r) => r && r.trial) : [];
+  ok(trials.length > 0 && trials.every((r) => !("quotes" in r.trial)), "and no archived trial names a basis");
+}
+
 console.log(`✓ flows-payload-shape: ${checks} assertions — the publisher and the renderers ` +
   `checked against each other rather than against a fixture that agrees with both, every root ` +
   `field extracted from the renderer's own source so the two cannot drift, absences allowed ` +

@@ -1,7 +1,7 @@
 import { CHAIN_MAX_PAGES, CHAIN_PAGE_SIZE, mergeChainPages } from "../../shared/flows-chain.js";
 import { printOf } from "../../shared/flows-basis.js";
 import { pathFor } from "../../shared/flows-vendor-ops.js";
-import { PRECLOSE, QUOTES_KIND, precloseAction, quotesKey, snapBody } from "../../shared/flows-preclose.js";
+import { PRECLOSE, QUOTES_KIND, orderNames, precloseAction, quotesKey, snapBody } from "../../shared/flows-preclose.js";
 
 export const PRECLOSE_LANES = 6;
 
@@ -58,7 +58,7 @@ export async function readName(ticker, { day, uw, publish, now, budget, expired,
 
 export async function runPrecloseRead({
   now = () => Date.now(), sleep, uw, readUniverse, listQuotes, publish, retire = null, log = () => {}, clock = null, fixture = false,
-  lanes = PRECLOSE_LANES,
+  lanes = PRECLOSE_LANES, readToday = null,
 } = {}) {
   let act = precloseAction(now(), clock);
   if (act.act === "leave") return { status: "left", why: act.why, day: act.day || null };
@@ -71,14 +71,21 @@ export async function runPrecloseRead({
   const { day, endMs } = act;
   const startedAt = now();
 
-  const names = universeNames(await readUniverse());
-  if (!names.length) return { status: "failed", why: "the stored universe could not be read", day };
+  const stored = universeNames(await readUniverse());
+  if (!stored.length) return { status: "failed", why: "the stored universe could not be read", day };
+  let today = null;
+  if (readToday) {
+    try { today = await readToday(day); } catch { today = null; }
+    if (!Array.isArray(today) || !today.length) today = null;
+  }
+  const names = orderNames({ today, stored });
 
   const listed = await listQuotes();
   const already = listed instanceof Map ? listed : new Map();
   const todo = names.filter((t) => already.get(quotesKey(t)) !== day);
   const out = {
-    status: "read", day, names: names.length, already: names.length - todo.length, todo: todo.length,
+    status: "read", day, names: names.length, today: today ? today.length : null, stored: stored.length,
+    already: names.length - todo.length, todo: todo.length,
     written: 0, noPrint: 0, noQuotes: 0, failed: 0, late: 0, calls: 0, contracts: 0, twoSided: 0, retired: 0, first: [],
   };
   if (!todo.length) return { ...out, status: "left", why: "already read for this session" };
@@ -123,7 +130,9 @@ export async function runPrecloseRead({
 export function precloseSaid(out) {
   if (out.status === "left") return `preclose: nothing to do (${out.why})`;
   if (out.status === "failed") return `preclose: FAILED — ${out.why}`;
-  return `preclose ${out.day}: ${out.written} of ${out.todo} name(s) written (${out.contracts} contract(s), ${out.twoSided} two-sided), ` +
+  const from = `of ${out.names} name(s): ` + (out.today === null ? "no screener read today, " : `${out.today} on today's screener, `) +
+    `${out.stored} in the stored universe`;
+  return `preclose ${out.day}: ${out.written} of ${out.todo} name(s) written (${out.contracts} contract(s), ${out.twoSided} two-sided) ${from}; ` +
     `${out.already} already held, ${out.noPrint} without a regular-session print, ${out.noQuotes} without a two-sided quote, ` +
     `${out.failed} failed, ${out.late} left when the window shut, ${out.calls} feed call(s) in ${Math.round(out.ms / 1000)} s` +
     (out.retired ? `, ${out.retired} retired` : "") + (out.first.length ? ` — first failure: ${out.first[0]}` : "");

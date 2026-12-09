@@ -1,5 +1,5 @@
 import { sessionClose } from "../../../shared/flows-freshness.js";
-import { QUOTES_KIND, emptyTally, overlayQuotes, precloseMode, quotesKey, usableSnap } from "../../../shared/flows-preclose.js";
+import { QUOTES_KIND, emptyCards, emptyTally, overlayQuotes, precloseMode, quotesKey, usableSnap } from "../../../shared/flows-preclose.js";
 import * as QP from "../../flows-quant-pipeline.mjs";
 import { DRY_RUN } from "../flags.mjs";
 import { fakePreclose } from "../fixtures.mjs";
@@ -19,35 +19,39 @@ export async function loadPreclose({
   const closeMs = sessionClose(sessionDate);
   const bodies = new Map();
   const why = {};
+  const whyOf = new Map();
   const no = (reason, n = 1) => { why[reason] = (why[reason] || 0) + n; };
   let listing = null;
   try { listing = await list(); } catch { listing = null; }
   const keys = listing && listing.keys && typeof listing.keys === "object" ? listing.keys : null;
   if (!keys) {
     no("list-failed", tickers.length);
-    return { bodies, why, listed: null };
+    for (const ticker of tickers) whyOf.set(ticker, "none");
+    return { bodies, why, listed: null, whyOf };
   }
   const held = [];
   for (const ticker of tickers) {
     const row = keys[quotesKey(ticker)];
-    if (!row || row.present === false) no("absent");
-    else if (row.sessionDate !== sessionDate) no("session");
+    if (!row || row.present === false) { no("absent"); whyOf.set(ticker, "absent"); }
+    else if (row.sessionDate !== sessionDate) { no("session"); whyOf.set(ticker, "absent"); }
     else held.push(ticker);
   }
   await pooled(held, width, async (ticker) => {
     let got = null;
     try { got = await read(quotesKey(ticker)); } catch { got = null; }
-    if (!got || got.failed) { no("read-failed"); return; }
+    if (!got || got.failed) { no("read-failed"); whyOf.set(ticker, "unusable"); return; }
     const verdict = usableSnap(got.payload, { ticker, sessionDate, closeMs, allowFixture });
     if (verdict.ok) bodies.set(ticker, got.payload);
-    else no(verdict.why);
+    else { no(verdict.why); whyOf.set(ticker, "unusable"); }
   });
-  return { bodies, why, listed: held.length };
+  return { bodies, why, listed: held.length, whyOf };
 }
 
 export function overlayAll(quantRows, bodies) {
   const rows = new Map();
   const px = new Map();
+  const at = new Map();
+  const thinned = new Set();
   let matched = 0, quoted = 0, thin = 0;
   let first = null, last = null;
   for (const ticker of [...bodies.keys()].sort()) {
@@ -55,16 +59,17 @@ export function overlayAll(quantRows, bodies) {
     const mine = quantRows.get(ticker);
     if (!mine) continue;
     const out = overlayQuotes(mine, body);
-    if (!out.usable) { thin++; continue; }
+    if (!out.usable) { thin++; thinned.add(ticker); continue; }
     rows.set(ticker, out.rows);
     px.set(ticker, body.px);
+    at.set(ticker, body.generatedAt);
     matched += out.matched;
     quoted += out.quoted;
     const ms = Date.parse(body.generatedAt);
     if (first === null || ms < first) first = ms;
     if (last === null || ms > last) last = ms;
   }
-  return { rows, px, matched, quoted, thin, first, last };
+  return { rows, px, at, thinned, matched, quoted, thin, first, last };
 }
 
 function dryPreclose(tickers, { quantRows, sessionDate, spotOf }) {
@@ -89,8 +94,10 @@ export async function runPreclose(ctx) {
   await stages.run("preclose", async () => {
     const tickers = [...quantRows.keys()].sort();
     const source = DRY_RUN ? dryPreclose(tickers, { quantRows, sessionDate, spotOf: quantInputs.spotOf }) : {};
-    const { bodies, why, listed } = await loadPreclose({ tickers, sessionDate, allowFixture: DRY_RUN, ...source });
+    const { bodies, why, listed, whyOf } = await loadPreclose({ tickers, sessionDate, allowFixture: DRY_RUN, ...source });
     const laid = overlayAll(quantRows, bodies);
+    for (const ticker of laid.thinned) whyOf.set(ticker, "thin");
+    const closeMs = sessionClose(sessionDate);
     const names = {
       chains: tickers.length, listed, held: bodies.size, used: laid.rows.size, thin: laid.thin, matched: laid.matched, quoted: laid.quoted,
       first: laid.first === null ? null : new Date(laid.first).toISOString(), last: laid.last === null ? null : new Date(laid.last).toISOString(), refused: why,
@@ -99,7 +106,7 @@ export async function runPreclose(ctx) {
     const said = Object.entries(why).map(([k, v]) => k + " " + v).join(", ");
     if (!laid.rows.size) {
       console.warn(`  preclose: no usable snapshot for ${tickers.length} name(s)${said ? " (" + said + ")" : ""} — the comparison is empty tonight`);
-      Object.assign(ctx, { preclose: { mode, pass: null, px: laid.px, names, tally: null } });
+      Object.assign(ctx, { preclose: { mode, pass: null, px: laid.px, at: laid.at, closeMs, whyOf, names, tally: null, cards: emptyCards() } });
       return;
     }
     const pass = QP.preparePass({
@@ -108,7 +115,7 @@ export async function runPreclose(ctx) {
     });
     console.log(`  preclose (${mode}): ${laid.rows.size} of ${tickers.length} name(s) carry quotes read before the close, ` +
       `${laid.matched} of ${laid.quoted} quoted contract(s) matched, ${pass.preps.size} name(s) fitted from them` + (said ? `; not used: ${said}` : ""));
-    Object.assign(ctx, { preclose: { mode, pass, px: laid.px, names, tally: { post: emptyTally(), pre: emptyTally() } } });
+    Object.assign(ctx, { preclose: { mode, pass, px: laid.px, at: laid.at, closeMs, whyOf, names, tally: { post: emptyTally(), pre: emptyTally() }, cards: emptyCards() } });
   }, (error) => {
     console.warn(`  preclose: ${error.message} — the cards stand on the quotes read tonight`);
   });

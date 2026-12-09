@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.57.0 · 2026-12-09 · feature · The options engine prices each card on the quotes read before the close
 ## 2.56.0 · 2026-12-09 · feature · The Waterfall says when a name comes back strong
 ## 2.55.3 · 2026-12-09 · performance · A name's Neuron reads on the read model, sees which verdicts hold and keeps an idea without a false code
 ## 2.55.2 · 2026-12-09 · performance · The Neuron's notes keep their implied volatility and their own typed name, and the live note holds to four sentences
