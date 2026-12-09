@@ -204,7 +204,7 @@ export async function runClose(ctx) {
   const early = ctx.preclose || null;
   const precloseBlock = early ? precloseSummary({
     mode: early.mode, sessionDate, names: { ...early.names, failed: early.failed || 0 },
-    post: early.tally ? early.tally.post : emptyTally(), pre: early.tally ? early.tally.pre : emptyTally(),
+    post: early.tally ? early.tally.post : emptyTally(), pre: early.tally ? early.tally.pre : emptyTally(), cards: early.cards || null,
   }) : null;
 
   let metaBody = null;

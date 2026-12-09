@@ -4,6 +4,7 @@ import { runFlowLeg } from "../../flows-legs/flow.mjs";
 import { makeFlowFakeVendor, makeFlowFakeStore } from "../../flows-legs/flow-fake.mjs";
 import { buildChainPanels, CHAIN_PAGE_SIZE, CHAIN_MAX_PAGES, mergeChainPages } from "../../../shared/flows-chain.js";
 import { regimeState } from "../../../shared/flows-neuron.js";
+import { countCard, pickEngine, precloseMode } from "../../../shared/flows-preclose.js";
 import * as QP from "../../flows-quant-pipeline.mjs";
 import {
   FOCUS_FUNDS, focusTickers, focusGroups, focusCloses, FOCUS_BUDGET_BYTES,
@@ -28,7 +29,7 @@ import {
   fakeTermStructure, tickerSeed,
 } from "../fixtures.mjs";
 
-function indexDossierDeps({ sessionDate, dating, generatedAt, screenerReadAt, congressState, marketCross, variationRun, volLeg = null, quantRate = null, deadline = null }) {
+function indexDossierDeps({ sessionDate, dating, generatedAt, screenerReadAt, congressState, marketCross, variationRun, volLeg = null, quantRate = null, deadline = null, stamp = null }) {
   const preps = new Map();
   const engineStats = { built: 0, withIdeas: 0, failed: 0, pages: 0 };
   const onSession = ARCHIVE_DATE_RE.test(String(sessionDate || "")) ? { date: sessionDate } : {};
@@ -130,7 +131,7 @@ function indexDossierDeps({ sessionDate, dating, generatedAt, screenerReadAt, co
         if (!block) return null;
         engineStats.built++;
         if (block.ideas && block.ideas.length) engineStats.withIdeas++;
-        return QP.attachEngine(card, block);
+        return QP.attachEngine(card, stamp ? stamp(block) : block);
       } catch (error) {
         engineStats.failed++;
         console.warn(`  engine ${ticker}: ${error.message} — the card publishes without it`);
@@ -206,7 +207,13 @@ export async function runFocus(ctx) {
     const roster = dossierRoster({ index: INDEX_TICKERS, funds: FOCUS_FUNDS });
     const rows = new Map(marketLegs ? marketLegs.indexRows : []);
     for (const [t, row] of fundRows) if (!rows.has(t)) rows.set(t, row);
-    const deps = indexDossierDeps({ sessionDate, dating, generatedAt, screenerReadAt, congressState, marketCross, variationRun, volLeg, quantRate: ctx.quantRate || null, deadline });
+    const quoteMode = ctx.preclose && ctx.preclose.mode ? ctx.preclose.mode : precloseMode(process.env.FLOWS_PRECLOSE);
+    const stamp = quoteMode === "cards" ? (block) => {
+      const picked = pickEngine({ mode: quoteMode, night: block, why: "absent" });
+      if (ctx.preclose && ctx.preclose.cards) countCard(ctx.preclose.cards, picked);
+      return picked.block;
+    } : null;
+    const deps = indexDossierDeps({ sessionDate, dating, generatedAt, screenerReadAt, congressState, marketCross, variationRun, volLeg, quantRate: ctx.quantRate || null, deadline, stamp });
     const dossiers = await buildIndexDossiers({
       tickers: roster.tickers, depthOf: (t) => roster.depth.get(t), indexRows: rows, deadline,
       ...deps,

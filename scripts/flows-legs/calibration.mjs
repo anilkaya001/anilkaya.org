@@ -72,6 +72,7 @@ export function ideaRecord(block, ticker) {
     popQ: num(prob.popQ), popP: num(prob.popP), pMaxQ: num(prob.pMaxProfitQ), pMaxP: num(prob.pMaxProfitP),
     touchQ: Array.isArray(prob.touchShortQ) ? prob.touchShortQ.map(num) : [],
     evQ: num(ev.q), evP: num(ev.p), capital: num(s.capital && s.capital.value),
+    ...(block.quotes && (block.quotes.basis === "preclose" || block.quotes.basis === "night") ? { quotes: block.quotes.basis } : {}),
   };
 }
 

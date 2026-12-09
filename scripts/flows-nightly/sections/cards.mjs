@@ -4,7 +4,7 @@ import { sessionPrints } from "../../../shared/flows-positioning.js";
 import { holdingsStocks } from "../../../shared/flows-focus.js";
 import { regimeState } from "../../../shared/flows-neuron.js";
 import { cardTier } from "../../../shared/flows-neuron-coverage.js";
-import { blockTally } from "../../../shared/flows-preclose.js";
+import { blockTally, countCard, pickEngine, precloseMode, precloseStamp } from "../../../shared/flows-preclose.js";
 import * as QP from "../../flows-quant-pipeline.mjs";
 import { attachVol, coneThinOf } from "../../flows-legs/vol.mjs";
 import { runDispersion } from "../../flows-legs/dispersion.mjs";
@@ -91,6 +91,7 @@ export async function runCards(ctx) {
     quantRate, crossSectionTickers, dating, screener, holdings, marketLegs, deepen, preclose,
   } = ctx;
   const early = preclose && preclose.pass ? preclose : null;
+  const quoteMode = preclose && preclose.mode ? preclose.mode : precloseMode(process.env.FLOWS_PRECLOSE);
   const rotation = deepen ? deepen.set : new Set();
   stages.step("cards");
   let surfaceReported = false;
@@ -119,15 +120,21 @@ export async function runCards(ctx) {
 
       const congress = congressRows(ticker, congressState);
       const quantPrep = quantPass.preps.get(ticker) || null;
+      const earlyPrep = early ? early.pass.preps.get(ticker) || null : null;
+      const earlyStamp = quoteMode === "cards" && earlyPrep
+        ? precloseStamp({ at: early.at.get(ticker), px: early.px.get(ticker), closeMs: early.closeMs })
+        : null;
+      const nightWhy = (preclose && preclose.whyOf && preclose.whyOf.get(ticker)) || (early ? (earlyPrep ? "unusable" : "unpriced") : "none");
+      const enginePrep = earlyStamp ? earlyPrep : quantPrep;
       let lost = [...(e.raw.readFailures || [])];
       let feeds;
       if (DRY_RUN) {
         feeds = [fakeMaxPain(ticker, spotPx), fakeSurface(ticker, spotPx, surfaceExpiries),
           fakeStockDarkpool(ticker, spotPx), fakeStockOiChange(ticker, spotPx),
           fakeTermStructure(ticker, spotPx, sessionDate ? { date: sessionDate } : {}),
-          fakeIvRank(ticker, spotPx, IV_RANK_PARAMS), quantPrep ? fakeEarnings(ticker, sessionDate) : null];
+          fakeIvRank(ticker, spotPx, IV_RANK_PARAMS), enginePrep ? fakeEarnings(ticker, sessionDate) : null];
       } else {
-        const read = await readDeepFeeds({ ticker, sessionDate, surfaceExpiries, spotPx, quantPrep, carried: lost });
+        const read = await readDeepFeeds({ ticker, sessionDate, surfaceExpiries, spotPx, quantPrep: enginePrep, carried: lost });
         lost = read.lost;
         feeds = [read.maxPain, read.surface, read.dpRaw, read.oiRaw, read.termRaw, read.rankRaw, read.earnRaw];
       }
@@ -162,81 +169,94 @@ export async function runCards(ctx) {
         }
       }
 
-      const earnings = quantPrep ? QP.earningsFromVendor(earnRaw, { sessionDate }) : null;
+      const earnings = enginePrep ? QP.earningsFromVendor(earnRaw, { sessionDate }) : null;
       const garch = earnings ? QP.refitGarch(e.features, earnings.mask) : e.features.garch;
-      const card = buildCard({
-        ticker,
-        row: sessionRow(e.row, e.features),
-        features: { ...e.features, ...(scoredByTicker.get(ticker) || {}), garch },
-        strikes: e.raw.strikes,
-        ticks: e.raw.ticks,
-        quant: quantPrep ? { zeroGamma: quantPrep.zero } : null,
+      const makeCard = (prep) => {
+        const card = buildCard({
+          ticker,
+          row: sessionRow(e.row, e.features),
+          features: { ...e.features, ...(scoredByTicker.get(ticker) || {}), garch },
+          strikes: e.raw.strikes,
+          ticks: e.raw.ticks,
+          quant: prep ? { zeroGamma: prep.zero } : null,
 
-        expiries: e.raw.expiries,
+          expiries: e.raw.expiries,
 
-        surface,
-        chain: chainByTicker.get(ticker) || null,
-        chainMissing: chainMiss.get(ticker) || null,
+          surface,
+          chain: chainByTicker.get(ticker) || null,
+          chainMissing: chainMiss.get(ticker) || null,
 
-        scoreHistory: scoreTrack
-          ? {
-            sessions: scoreTrack.sessions,
-            scores: (scoreTrack.names.find((n) => n && n.t === ticker) || {}).s,
-            deadBand: scoreTrack.deadBand,
+          scoreHistory: scoreTrack
+            ? {
+              sessions: scoreTrack.sessions,
+              scores: (scoreTrack.names.find((n) => n && n.t === ticker) || {}).s,
+              deadBand: scoreTrack.deadBand,
 
-            premium: scoreTrackPremium ? scoreTrackPremium.get(ticker) : undefined,
-          }
-          : null,
-        weights: first.weights || null,
-        maxPain, congress, generatedAt, sessionDate,
-        darkpool: darkpoolRth, oiDeltas: oiRaw, termStructure: termRaw, ivRank: rankCut.raw,
+              premium: scoreTrackPremium ? scoreTrackPremium.get(ticker) : undefined,
+            }
+            : null,
+          weights: first.weights || null,
+          maxPain, congress, generatedAt, sessionDate,
+          darkpool: darkpoolRth, oiDeltas: oiRaw, termStructure: termRaw, ivRank: rankCut.raw,
 
-        marketCross,
-        variation: variationOptions(variationRun),
-        readFailures: lost,
-      });
-      card.readPx = readPxOf(e, screenerReadAt);
-      if (rotation.has(ticker)) card.depth = "deepened";
-      else if (!deepSet.has(ticker)) card.depth = "focus";
-      markGate(card, e);
-      attachVol(card, volLeg, ticker, { ivRank: rankCut.raw });
-      if (card.panels.darkpool && darkpoolRth && darkpoolRth.session) card.panels.darkpool.session = darkpoolRth.session;
+          marketCross,
+          variation: variationOptions(variationRun),
+          readFailures: lost,
+        });
+        card.readPx = readPxOf(e, screenerReadAt);
+        if (rotation.has(ticker)) card.depth = "deepened";
+        else if (!deepSet.has(ticker)) card.depth = "focus";
+        markGate(card, e);
+        attachVol(card, volLeg, ticker, { ivRank: rankCut.raw });
+        if (card.panels.darkpool && darkpoolRth && darkpoolRth.session) card.panels.darkpool.session = darkpoolRth.session;
 
-      const { body, dropped } = shedCardToCap(card);
-      if (dropped.length) {
-        console.warn(`  card ${ticker}: shed ${dropped.join(", ")} to fit the cap`);
-      }
+        const { body, dropped } = shedCardToCap(card);
+        if (dropped.length) {
+          console.warn(`  card ${ticker}: shed ${dropped.join(", ")} to fit the cap`);
+        }
 
-      if (body.length > CARD_SELF_CHECK_BYTES) {
-        throw new Error(`card is ${(body.length / 1024).toFixed(0)}KB after shedding ` +
-          `${dropped.length} panel(s), still over the ingest cap`);
-      }
+        if (body.length > CARD_SELF_CHECK_BYTES) {
+          throw new Error(`card is ${(body.length / 1024).toFixed(0)}KB after shedding ` +
+            `${dropped.length} panel(s), still over the ingest cap`);
+        }
+        return card;
+      };
+      let card = makeCard(enginePrep);
       let engineOut = { card, extra: null, split: false };
       let engineBlock = null;
-      if (quantPrep) {
+      if (enginePrep) {
         try {
           const closes = Array.isArray(e.features.candles) ? e.features.candles.map((c) => c && c[4]) : e.features.closes;
           const law = QP.garchLaw({ garch, ticker, sessionDate, closes, rate: quantRate ? quantRate.r : undefined });
-          const state = regimeState(card, {});
-          const blockOf = (prep, spot, crossSection) => QP.engineBlock({
-            ticker, sessionDate, spot, atr: e.features.atr, card, prep, rate: quantRate,
-            garch, law, event: earnings ? earnings.next : null, state, strikes: e.raw.strikes,
+          const blockOf = (prep, spot, crossSection, onCard) => QP.engineBlock({
+            ticker, sessionDate, spot, atr: e.features.atr, card: onCard, prep, rate: quantRate,
+            garch, law, event: earnings ? earnings.next : null, state: regimeState(onCard, {}), strikes: e.raw.strikes,
             crossSection, coneThin: coneThinOf(volLeg, ticker),
           });
-          const block = blockOf(quantPrep, spotPx, quantPass.crossSection.get(ticker) || null);
-          const earlyPrep = early ? early.pass.preps.get(ticker) || null : null;
+          const nightOf = (onCard) => (quantPrep ? blockOf(quantPrep, spotPx, quantPass.crossSection.get(ticker) || null, onCard) : null);
+          let night = nightOf(card);
+          let pre = null;
           if (earlyPrep) {
             try {
-              const before = blockOf(earlyPrep, early.px.get(ticker), early.pass.crossSection.get(ticker) || null);
-              if (before) {
-                blockTally(early.tally.post, block);
-                blockTally(early.tally.pre, before);
+              pre = blockOf(earlyPrep, early.px.get(ticker), early.pass.crossSection.get(ticker) || null, card);
+              if (pre && night) {
+                blockTally(early.tally.post, night);
+                blockTally(early.tally.pre, pre);
               }
             } catch (error) {
+              pre = null;
               early.failed = (early.failed || 0) + 1;
-              console.warn(`  preclose ${ticker}: ${error.message} — left out of the comparison`);
+              console.warn(`  preclose ${ticker}: ${error.message} — ` + (earlyStamp ? "the card stands on the quotes read tonight" : "left out of the comparison"));
             }
           }
+          let picked = pickEngine({ mode: quoteMode, night, pre, stamp: earlyStamp, why: nightWhy });
+          if (earlyStamp && picked.basis !== "preclose") {
+            card = makeCard(quantPrep);
+            night = nightOf(card);
+            picked = pickEngine({ mode: quoteMode, night, pre: null, stamp: null, why: "unpriced" });
+          }
+          if (preclose && preclose.cards) countCard(preclose.cards, picked);
+          const block = picked.block;
           engineOut = QP.attachEngine(card, block);
           engineBlock = block;
           const idea = rotation.has(ticker) ? null : QP.leadIdea(block);
@@ -251,6 +271,11 @@ export async function runCards(ctx) {
         } catch (error) {
           quantStats.failed++;
           console.warn(`  engine ${ticker}: ${error.message} — the card publishes without it`);
+          if (enginePrep !== quantPrep) {
+            card = makeCard(quantPrep);
+            engineOut = { card, extra: null, split: false };
+            engineBlock = null;
+          }
         }
       }
       if (engineOut.extra) await publish("card-x:" + ticker, engineOut.extra);
