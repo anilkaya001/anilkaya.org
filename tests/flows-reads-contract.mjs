@@ -22,7 +22,7 @@ import { flowsEventRiskRows, EVENTRISK_ROW_CEILING } from "../server/routes/flow
 import { flowsFlowlabRows } from "../server/routes/flows-flowlab.js";
 import { flowsBarsRows } from "../server/routes/flows-bars.js";
 import { createRouter } from "../server/router.js";
-import { flowsFallRows, FALL_DAYS_ROW_CEILING, FALL_DAY_ROW_CEILING, FALL_RECORD_ROW_CEILING } from "../server/routes/flows-fall.js";
+import { flowsFallRows, FALL_DAYS_ROW_CEILING, FALL_DAY_ROW_CEILING, FALL_RECORD_ROW_CEILING, FALL_REPEAT_ROW_CEILING } from "../server/routes/flows-fall.js";
 
 let checks = 0;
 const TIMER_SLACK_MS = 50;
@@ -856,6 +856,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/fall-days", FALL_DAYS_ROW_CEILING, { owner: true }],
     ["/api/flows/fall-day?d=2026-12-04", FALL_DAY_ROW_CEILING, { owner: true }],
     ["/api/flows/fall-record", FALL_RECORD_ROW_CEILING, { owner: true }],
+    ["/api/flows/fall-repeat", FALL_REPEAT_ROW_CEILING, { owner: true }],
     ["/api/flows/ledger", LEDGER_ROW_CEILING],
     ["/api/flows/ledger?part=book&v=1", LEDGER_ROW_CEILING, { book: true }],
     ["/api/flows/ledger?scope=sector%3AEnergy&period=session", LEDGER_ROW_CEILING],
