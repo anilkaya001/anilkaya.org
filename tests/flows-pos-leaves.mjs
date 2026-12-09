@@ -102,8 +102,24 @@ function insiderFaultBattery(M) {
   const clean = M.insiderFlow(faultWorld(100));
   if (clean.status !== "partial" || clean.unread.length !== 10 || clean.bad !== 0 || clean.read !== 100 || !clean.sectors.length || clean.sectors[0].sellers === 0) miss("a clean world reads every row and counts its sellers: " + JSON.stringify({ status: clean.status, bad: clean.bad, read: clean.read }));
   const neg = M.insiderFlow(faultWorld(100, { sellVol: (i) => -(100 + i) }));
-  if (neg.status !== "unavailable" || neg.why !== "rows" || neg.sectors.length !== 0) miss("sell rows with a negative volume withhold the reading: " + JSON.stringify({ status: neg.status, why: neg.why }));
-  if (JSON.stringify(neg.badWhy) !== JSON.stringify({ "sell.volume.negative": 50 }) || neg.bad !== 50 || neg.read !== 100) miss("the reason is counted by side and field: " + JSON.stringify(neg.badWhy));
+  const sold = clean.sectors[0];
+  if (neg.status !== "partial" || neg.bad !== 0 || neg.read !== 100 || !neg.sectors.length) miss("THE FEED SIGNS A SALE'S SHARES NEGATIVE, SO A SELL ROW WITH A NEGATIVE VOLUME IS READ, NOT REFUSED: " + JSON.stringify({ status: neg.status, bad: neg.bad, why: neg.badWhy }));
+  else if (neg.sectors[0].sellVol !== sold.sellVol || neg.sectors[0].sellers !== sold.sellers || neg.sectors[0].net !== sold.net) miss("and it counts as a sale of that many shares, the same reading as the unsigned form: " + JSON.stringify({ vol: neg.sectors[0].sellVol, want: sold.sellVol }));
+  const negBuy = M.insiderFlow(faultWorld(100, { extra: [1, 2, 3].map((k) => ({ date: "2026-09-0" + k, buy_sell: "buy", transactions: 1, uniq_insiders: 1, volume: -5 })) }));
+  if (negBuy.status !== "unavailable" || negBuy.why !== "rows" || JSON.stringify(negBuy.badWhy) !== JSON.stringify({ "buy.volume.negative": 3 })) miss("a buy row with a negative volume is still a fault, counted by side and field: " + JSON.stringify(negBuy.badWhy));
+  const negCount = M.rowFault({ date: "2026-09-01", buy_sell: "sell", transactions: -1, uniq_insiders: 1, volume: -5 });
+  if (negCount !== "sell.transactions.negative") miss("only a sale's volume may carry the sign: a negative transaction count on a sale is a fault (" + negCount + ")");
+  const weekend = M.insiderFlow({ Technology: [
+    { date: "2026-09-04", buy_sell: "buy", transactions: 1, uniq_insiders: 1, volume: 10 },
+    { date: "2026-09-05", buy_sell: "sell", transactions: 2, uniq_insiders: 2, volume: -20 },
+    { date: "2026-09-07", buy_sell: "sell", transactions: 3, uniq_insiders: 3, volume: 30 },
+    { date: "2026-09-08", buy_sell: "sell", transactions: 4, uniq_insiders: 4, volume: 40 },
+    { date: "2026-09-08", buy_sell: "buy", transactions: 1, uniq_insiders: 1, volume: 5 },
+  ] });
+  const wd = weekend.sectors.length ? weekend.sectors[0].days : [];
+  if (JSON.stringify(wd) !== JSON.stringify([["2026-09-04", 1, 0], ["2026-09-08", 1, 9]]) || weekend.window.sessions !== 2 || weekend.folded !== 2) miss("A SATURDAY AND A LABOR DAY ROW COUNT ON THE NEXT SESSION, SO THE WINDOW HOLDS ONLY EXCHANGE SESSIONS: " + JSON.stringify({ wd, w: weekend.window, folded: weekend.folded }));
+  if (weekend.sectors.length && weekend.sectors[0].sellVol !== 90) miss("and the folded rows keep their size: " + weekend.sectors[0].sellVol);
+  if (M.sessionOf("2026-09-05") !== "2026-09-08" || M.sessionOf("2026-09-08") !== "2026-09-08" || M.sessionOf("2031-01-04") !== "2031-01-04") miss("sessionOf moves a closed day to the next session, leaves a session, and leaves a day past the calendar as it is");
   const at = M.insiderFlow(faultWorld(98, { extra: [{ date: "2026-09-01", buy_sell: "sell", transactions: 1, uniq_insiders: 1, volume: "12" }, { date: "2026-09-01", buy_sell: "Sell", transactions: 1, uniq_insiders: 1, volume: 12 }] }));
   if (at.status !== "partial" || at.bad !== 2 || at.read !== 100) miss("two unreadable rows of a hundred are at the line and do not withhold: " + JSON.stringify({ status: at.status, bad: at.bad, read: at.read }));
   if (JSON.stringify(at.badWhy) !== JSON.stringify({ "sell.volume.type": 1, side: 1 })) miss("a string count and an unknown side are told apart: " + JSON.stringify(at.badWhy));
@@ -254,7 +270,13 @@ const failures = (b) => Object.values(b).flat();
     ["the insider window per sector instead of the common one", "shared/flows-pos-insider.js", [["const from = mins.sort().pop();", "const from = mins.sort()[0];"]], "PI"],
     ["a missing insider date read as zero", "shared/flows-pos-insider.js", [["if (!c) { gaps++; out.push([d, null, null]); continue; }", "if (!c) { out.push([d, 0, 0]); continue; }"]], "PI"],
     ["an unread filer read as a zero-weight book in the mean", "shared/flows-pos-13f.js", [["arr.map((v) => (v / used.length) * MICRO)", "arr.map((v) => (v / tracked.length) * MICRO)"]], "P13"],
-    ["insider volume including the premium field", "shared/flows-pos-insider.js", [["vol: r.volume };", "vol: r.volume + Number(r.premium || 0) };"]], "PI"],
+    ["insider volume including the premium field", "shared/flows-pos-insider.js", [["vol: Math.abs(r.volume) });", "vol: Math.abs(r.volume) + Number(r.premium || 0) });"]], "PI"],
+    ["a sale's signed volume refused as a fault", "shared/flows-pos-insider.js", [["if (isCount(v) || signedSale(k, side, v)) continue;", "if (isCount(v)) continue;"]], "PI"],
+    ["a sale's volume summed with its sign", "shared/flows-pos-insider.js", [["vol: Math.abs(r.volume) });", "vol: r.volume });"]], "PI"],
+    ["any negative count read as its size", "shared/flows-pos-insider.js", [["const signedSale = (k, side, v) => k === \"volume\" && side === \"sell\" && Number.isSafeInteger(v) && v < 0;", "const signedSale = (k, side, v) => Number.isSafeInteger(v) && v < 0;"]], "PI"],
+    ["a closed day kept as its own day", "shared/flows-pos-insider.js", [["const d = sessionOf(r.date);", "const d = r.date;"]], "PI"],
+    ["a folded row replacing the session's own", "shared/flows-pos-insider.js", [["for (const c of cell[side].values()) { tx += c.tx; ins += c.ins; vol += c.vol; }", "for (const c of [...cell[side].values()].slice(-1)) { tx += c.tx; ins += c.ins; vol += c.vol; }"]], "PI"],
+    ["a repeated date summed instead of the last row kept", "shared/flows-pos-insider.js", [["dates.set(r.date, {", "dates.set(r.date + \"|\" + dates.size, {"]], "PI"],
     ["an unreadable row dropped and the reading published", "shared/flows-pos-insider.js", [["if (read > 0 && bad > INSIDER_UNREAD_SHARE * read) return", "if (false) return"]], "PI"],
     ["the unreadable line met when it is reached", "shared/flows-pos-insider.js", [["bad > INSIDER_UNREAD_SHARE * read", "bad >= INSIDER_UNREAD_SHARE * read"]], "PI"],
     ["the unreadable share taken over the sectors read", "shared/flows-pos-insider.js", [["bad > INSIDER_UNREAD_SHARE * read", "bad > INSIDER_UNREAD_SHARE * maps.size"]], "PI"],

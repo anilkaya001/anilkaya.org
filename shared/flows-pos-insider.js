@@ -1,4 +1,5 @@
 import { SECTOR_ORDER, isDay } from "./flows-pos-13f.js";
+import { isSession, nextSession } from "./flows-calendar.js";
 
 export const INSIDER_DAYS = 60;
 export const INSIDER_UNREAD_SHARE = 0.02;
@@ -7,6 +8,10 @@ const COUNTS = [["transactions", "transactions"], ["uniq_insiders", "insiders"],
 
 const isCount = (v) => Number.isSafeInteger(v) && v >= 0;
 
+const signedSale = (k, side, v) => k === "volume" && side === "sell" && Number.isSafeInteger(v) && v < 0;
+
+export const sessionOf = (d) => (isSession(d) === false ? nextSession(d) || d : d);
+
 export function rowFault(r) {
   if (!r || typeof r !== "object") return "row";
   const side = r.buy_sell === "buy" || r.buy_sell === "sell" ? r.buy_sell : null;
@@ -14,7 +19,7 @@ export function rowFault(r) {
   if (!isDay(r.date)) return side + ".day";
   for (const [k, name] of COUNTS) {
     const v = r[k];
-    if (isCount(v)) continue;
+    if (isCount(v) || signedSale(k, side, v)) continue;
     return side + "." + name + (Number.isSafeInteger(v) ? ".negative" : ".type");
   }
   return null;
@@ -23,16 +28,28 @@ export function rowFault(r) {
 function dayMap(rows) {
   const by = new Map();
   const why = {};
-  let bad = 0, read = 0;
+  let bad = 0, read = 0, folded = 0;
   for (const r of Array.isArray(rows) ? rows : []) {
     read++;
     const fault = rowFault(r);
     if (fault) { bad++; why[fault] = (why[fault] || 0) + 1; continue; }
-    const cell = by.get(r.date) || { buy: null, sell: null };
-    cell[r.buy_sell] = { tx: r.transactions, ins: r.uniq_insiders, vol: r.volume };
-    by.set(r.date, cell);
+    const d = sessionOf(r.date);
+    if (d !== r.date) folded++;
+    const cell = by.get(d) || { buy: null, sell: null };
+    const dates = cell[r.buy_sell] || new Map();
+    dates.set(r.date, { tx: r.transactions, ins: r.uniq_insiders, vol: Math.abs(r.volume) });
+    cell[r.buy_sell] = dates;
+    by.set(d, cell);
   }
-  return { by, bad, read, why };
+  for (const cell of by.values()) {
+    for (const side of ["buy", "sell"]) {
+      if (!cell[side]) continue;
+      let tx = 0, ins = 0, vol = 0;
+      for (const c of cell[side].values()) { tx += c.tx; ins += c.ins; vol += c.vol; }
+      cell[side] = { tx, ins, vol };
+    }
+  }
+  return { by, bad, read, folded, why };
 }
 
 const sorted = (o) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)));
@@ -40,18 +57,19 @@ const sorted = (o) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] -
 export function insiderFlow(bySector, days = INSIDER_DAYS) {
   const maps = new Map();
   const badWhy = {};
-  let bad = 0, read = 0;
+  let bad = 0, read = 0, folded = 0;
   for (const s of SECTOR_ORDER) {
     const rows = bySector && bySector[s];
     if (!Array.isArray(rows)) continue;
     const m = dayMap(rows);
     bad += m.bad;
     read += m.read;
+    folded += m.folded;
     for (const [k, n] of Object.entries(m.why)) badWhy[k] = (badWhy[k] || 0) + n;
     if (m.by.size) maps.set(s, m.by);
   }
   const unread = SECTOR_ORDER.filter((s) => !maps.has(s));
-  const counts = { unread, bad, read, badWhy: sorted(badWhy) };
+  const counts = { unread, bad, read, folded, badWhy: sorted(badWhy) };
   if (read > 0 && bad > INSIDER_UNREAD_SHARE * read) return { status: "unavailable", why: "rows", window: null, sectors: [], ...counts };
   if (!maps.size) return { status: "unavailable", why: "failed", window: null, sectors: [], ...counts };
   const mins = [...maps.values()].map((m) => [...m.keys()].sort()[0]);
