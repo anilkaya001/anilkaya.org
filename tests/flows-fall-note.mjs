@@ -81,6 +81,10 @@ function leafBattery(M) {
     ["{{ticker}} calls drew {{premium}}; consider the calls.", "advice"],
     ["{{ticker}} calls drew {{premium}}, which suggests a move.", "inference"],
     ["{{ticker}} calls drew {{premium}}, which proves nothing.", "inference"],
+    ["{{ticker}} calls drew {{premium}}, which implied a move.", "inference"],
+    ["{{ticker}} calls drew {{premium}}, and the volatility implies a move.", "inference"],
+    ["{{ticker}} calls drew {{premium}} in {{prints}} prints, with its implied volatility at the last close shown beside them.", true],
+    ["{{ticker}} calls drew {{premium}} in {{prints}} prints against the implied move for the week.", true],
     ["{{ticker}} calls drew {{premium}} for you.", "person"],
     ["{{ticker}} calls drew {{premium}} at <b>{{first}}</b>.", "markup"],
     ["{{ticker}} calls drew {{premium}}, see https://example.test.", "markup"],
@@ -118,6 +122,19 @@ function leafBattery(M) {
   want(!/cannot close|can close/.test(M.ruleNote({ ...small, leads: ["open"] }).text.replace("not all of it can close", "")), "a print under its open interest is not said to open positions");
   want(!M.ruleNote({ ...small, leads: ["open"] }).text.includes("not all of it can close"), "the claim needs a print larger than the open interest");
   want(M.ruleNote(f).text.includes("not all of it can close"), "and is made when the print is larger");
+  const own = M.vetNote(NAME + " calls drew {{premium}} in {{prints}} prints.", f);
+  want(own.ok && own.text.startsWith(NAME + " calls drew ") && own.dropped.length === 0, "the name typed bare is the name the slot prints (" + own.why + ")");
+  const exp = f.slots.expiry;
+  const dated = M.vetNote("{{ticker}} calls expiring " + exp + " drew {{premium}} in {{prints}} prints.", f);
+  want(dated.ok && dated.text.includes("expiring " + exp + " drew") && dated.dropped.length === 0, "the expiry typed exactly as its slot prints is the slot (" + exp + " " + dated.why + ")");
+  const wrongDate = M.vetNote("{{ticker}} calls expiring Jan 3, 2031 drew {{premium}} in {{prints}} prints.", f);
+  want(wrongDate.ok === false && wrongDate.why === "digit", "another date typed is still refused (" + wrongDate.why + ")");
+  const longer = M.vetNote("{{ticker}} calls drew {{premium}} in {{prints}} prints on " + exp + "th.", f);
+  want(longer.ok === false, "a number that only starts with the date is not read as it (" + longer.why + ")");
+  const glued = M.vetNote("X" + NAME + " calls drew {{premium}} in {{prints}} prints.", f);
+  want(glued.ok === false, "a longer word that only ends with the name is not read as it (" + glued.why + ")");
+  const otherName = M.vetNote("ZQX calls drew {{premium}} in {{prints}} prints.", f);
+  want(otherName.ok === false && otherName.why === "entity", "another name typed bare is still refused (" + otherName.why + ")");
   const one = M.noteFacts(cluster({ n: 1, last: at("14:05"), sw: 0 }), [row()], { ctx: ctx(), session: DAY });
   want(M.ruleNote(one).text.startsWith("A call print on " + NAME) && M.vetNote(M.ruleNote(one).raw, one).ok, `a single print reads as one print (${M.ruleNote(one).text})`);
   want(!/sweep/.test(M.ruleNote({ ...one, leads: ["urge"] }).text), "no sweep is claimed when none swept");
@@ -260,6 +277,11 @@ function leafBattery(M) {
 }
 
 const PLANTS = [
+  { name: "the name typed bare refused", transforms: [["  const raw = slotKnown(parsed, facts);", "  const raw = parsed;"]] },
+  { name: "the expiry typed bare refused", transforms: [[", s.expiry, \"expiry\", { min: 5 });", ", undefined, \"expiry\", { min: 5 });"]] },
+  { name: "a name matched at the end of a longer one", transforms: [["(?<![A-Za-z0-9.{-])", ""]] },
+  { name: "a date that only starts with the expiry read as it", transforms: [["(?![A-Za-z0-9}-]|\\\\.[A-Za-z0-9])", "(?![}])"]] },
+  { name: "implied volatility refused as an inference", transforms: [["implied(?!\\\\s+(?:volatility|vol|move)\\\\b)", "implied"]] },
   { name: "the breadth sentence never written", transforms: [["  if (breadth) parts.push(breadth);\n", ""]] },
   { name: "no room kept for the breadth sentence", transforms: [["(fdaNamed(facts) ? 1 : 0) + (facts && facts.breadth ? 1 : 0)", "(fdaNamed(facts) ? 1 : 0)"]] },
   { name: "none said from a full book in the note", transforms: [[": floor ? null : \"none of its \" + pk", ": \"none of its \" + pk"]] },
@@ -374,8 +396,8 @@ const PLANTS = [
   {
     const w = world("{{ticker}} calls drew {{premium}} in {{prints}} prints. Traders will chase it. The prints alone do not show the buyer's other positions.");
     const said = await w.pulse.noteFall(facts);
-    ok(said.by === "model" && said.guard === "fall:trimmed:1" && !/will/.test(said.text), "a reply with one failing sentence keeps the rest (" + said.guard + ")");
-    deep(w.outcomes(), [{ surface: "fall", outcome: "trimmed", reason: "fall:trimmed:N", n: 1 }], "recorded as trimmed");
+    ok(said.by === "model" && said.guard === "fall:trimmed:1:forecast" && !/will/.test(said.text), "a reply with one failing sentence keeps the rest (" + said.guard + ")");
+    deep(w.outcomes(), [{ surface: "fall", outcome: "trimmed", reason: "fall:trimmed:N:forecast", n: 1 }], "recorded as trimmed");
   }
   {
     const w = world("{{ticker}} calls drew {{premium}} in {{prints}} prints.");

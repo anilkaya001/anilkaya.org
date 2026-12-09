@@ -1,4 +1,4 @@
-import { CHAT, DIGIT, LEXICON, MARKUP, SLOT_RE, parseNote, splitSentences } from "./flows-fall-note.js";
+import { CHAT, DIGIT, LEXICON, MARKUP, SLOT_RE, parseNote, slotTyped, splitSentences } from "./flows-fall-note.js";
 import { guardText } from "./flows-ask.js";
 import { compactDp, formatFixed, formatScaled } from "./flows-display-round.js";
 import { laterCandidate } from "./flows-horizon.js";
@@ -232,8 +232,14 @@ export function vetNightSentence(sentence, facts) {
   return { ok: true, used };
 }
 
+export function ownTickerSlotted(raw, facts) {
+  const own = facts && facts.slots && facts.slots.ticker;
+  return typeof own === "string" && TICKER.test(own) ? slotTyped(raw, own, "ticker", { min: 2 }) : raw;
+}
+
 export function vetNight(text, facts) {
-  const raw = parseNote(text);
+  const parsed = parseNote(text);
+  const raw = ownTickerSlotted(parsed, facts);
   if (raw === null) return { ok: false, why: "unparsable", culprit: "", dropped: [] };
   if (CHAT.test(raw)) return { ok: false, why: "chat", culprit: "", dropped: [] };
   if (raw.length > NIGHT_READ.rawMax * 2) return { ok: false, why: "overlong", culprit: "", dropped: [] };

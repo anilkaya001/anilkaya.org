@@ -297,7 +297,7 @@ export const DIGIT = /[0-9]/;
 const NUMBER_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|trillions?|dozens?|twice|thrice|double|doubled|triple|tripled|half|halves|single|percent|percentage";
 const WHO = "insiders?|insider trading|informed|smart money|whales?|someone|somebody|anyone|they know|knows|knew|leak(?:s|ed)?|tip(?:s|ped)? off|illegal|unlawful|manipulat\\w*|front[- ]?run\\w*|privileged|non-?public|advance knowledge|foreknowledge|ahead of (?:the )?(?:news|headlines?|announcements?|reports?|earnings|deals?|mergers?|takeovers?|acquisitions?|approvals?)|bet(?:s|ting)?|wager\\w*|conviction|intent\\w*|motive\\w*|on purpose|deliberate\\w*";
 const ADVICE = "buy|sell|consider\\w*|recommend\\w*|opportunit\\w*|attractive|cheap|expensive|bargain|undervalued|overvalued";
-const INFER = "suggest\\w*|indicat\\w*|signal\\w*|impl(?:y|ies|ied)|prov(?:e|es|ed|en)|proof|confirm\\w*|certain\\w*|definite\\w*|clear(?:ly)?|obvious\\w*|undoubtedly|guarantee\\w*|evidence|means that|shows that";
+const INFER = "suggest\\w*|indicat\\w*|signal\\w*|impl(?:y|ies)|implied(?!\\s+(?:volatility|vol|move)\\b)|prov(?:e|es|ed|en)|proof|confirm\\w*|certain\\w*|definite\\w*|clear(?:ly)?|obvious\\w*|undoubtedly|guarantee\\w*|evidence|means that|shows that";
 const PERSON = "you|your|yours|we|our|ours|us|i";
 export const LEXICON = [
   ["forecast", new RegExp("\\b(?:" + FORECAST_ALT + ")\\b", "i")],
@@ -309,6 +309,18 @@ export const LEXICON = [
   ["person", new RegExp("\\b(?:" + PERSON + ")\\b", "i")],
 ];
 export const MARKUP = /[<>[\]{}*_#`|~^\\@$%×"“”]|https?:|www\./i;
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export function slotTyped(raw, value, slot, { min = 1 } = {}) {
+  if (typeof raw !== "string" || typeof value !== "string" || value.length < min) return raw;
+  return raw.replace(new RegExp("(?<![A-Za-z0-9.{-])" + escapeRe(value) + "(?![A-Za-z0-9}-]|\\.[A-Za-z0-9])", "g"), "{{" + slot + "}}");
+}
+
+export const slotKnown = (raw, facts) => {
+  const s = (facts && facts.slots) || {};
+  return slotTyped(slotTyped(raw, s.ticker, "ticker", { min: 2 }), s.expiry, "expiry", { min: 5 });
+};
 export const CHAT = /<\|[^|]*\|>|\[\/?(?:INST|SYS)\]|^(?:assistant|system|user)\s*:/im;
 
 export function splitSentences(text) {
@@ -379,7 +391,8 @@ export function fillNote(raw, facts) {
 }
 
 export function vetNote(text, facts) {
-  const raw = parseNote(text);
+  const parsed = parseNote(text);
+  const raw = slotKnown(parsed, facts);
   if (raw === null) return { ok: false, why: "unparsable", culprit: "", dropped: [] };
   if (CHAT.test(raw)) return { ok: false, why: "chat", culprit: "", dropped: [] };
   const lim = noteLimits(facts);
