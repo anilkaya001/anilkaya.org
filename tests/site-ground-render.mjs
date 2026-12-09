@@ -139,7 +139,7 @@ const tokenIn = (css, name) => new RegExp(`(?:^|[\\s;{])${name}:\\s*([^;]+);`).e
 const TINT = { pane: tokenIn(SHELL, "--mat-regular"), control: tokenIn(SHELL, "--glass-ctl") };
 const FROST = { pane: OPTICS.report.frost.pane, control: OPTICS.report.frost.control };
 const CORNER = G2_ROLES.pane;
-const GLASS_PAGES = [["the Lab", "/lab/", [DESK, PHONE]], ["the Daily Mastery Review", "/lab/review/", [DESK]], ["the placement diagnostic", "/lab/placement/", [DESK]], ["the skill challenge", "/lab/challenge/", [DESK]], ["a Lab project", "/lab/projects/factor-pricing-lab/", [DESK]], ["Articles", "/articles/", [DESK]]];
+const GLASS_PAGES = [["the Lab", "/lab/", [DESK, PHONE]], ["the Daily Mastery Review", "/lab/review/", [DESK]], ["the placement diagnostic", "/lab/placement/", [DESK]], ["the skill challenge", "/lab/challenge/", [DESK]], ["a Lab project", "/lab/projects/factor-pricing-lab/", [DESK]], ["Articles", "/articles/", [DESK]], ["a course's reading", "/lab/course.html?m=ols#s0", [DESK, PHONE], ".stage__solo .stage__guide .callout"], ["a course's editor", "/lab/course.html?m=ols#s1", [DESK, PHONE], ".stage__work .cell"], ["a course's question", "/lab/course.html?m=ols#s3", [DESK], ".stage__work .quiz"]];
 const ALL_GLASS = B.SITE_GLASS.flatMap((g) => g.selectors);
 const SHADED = B.SITE_GLASS.filter((g) => g.shade).flatMap((g) => g.selectors);
 const n4 = (n) => String(Number(n.toFixed(4)));
@@ -205,8 +205,9 @@ try {
 
 
   const met = new Set();
-  for (const [name, url, sizes] of GLASS_PAGES) for (const viewport of sizes) {
+  for (const [name, url, sizes, ready] of GLASS_PAGES) for (const viewport of sizes) {
     const w = await open(browser, url, { viewport });
+    if (ready) await w.page.waitForSelector(ready, { timeout: 15000 });
     const got = await glassOf(w.page);
     ok(got.length > 0, `${name} at ${viewport.width}: the page carries glass surfaces`);
     for (const g of got) {
@@ -275,7 +276,7 @@ try {
   }
 
   const glassPlants = [
-    ["a card left out of the glass", { "assets/css/ground.css": [[":is(.today, .path-card, .model-card, .project-card, .review-app, .review-brief, .placement-app, .project-workbench, .method-grid, .review-explainer ol, .account,", ":is(.path-card, .model-card, .project-card, .review-app, .review-brief, .placement-app, .project-workbench, .method-grid, .review-explainer ol, .account,"]] }],
+    ["a card left out of the glass", { "assets/css/ground.css": [[":is(.today, .path-card, .model-card, .project-card, .review-app, .review-brief, .placement-app, .project-workbench, .course-head, .course-nav, .method-grid, .review-explainer ol, .stage__guide, .account,", ":is(.path-card, .model-card, .project-card, .review-app, .review-brief, .placement-app, .project-workbench, .course-head, .course-nav, .method-grid, .review-explainer ol, .stage__guide, .account,"]] }],
     ["the pane-14 rim on a 22 px card", { "assets/css/ground.css": [["{ border-image: var(--gl-rim-pane-22, none);", "{ border-image: var(--gl-rim-pane-14, none);"]] }],
     ["the frost of a thinner slab", { "assets/css/ground.css": [["--site-frost-pane: blur(24px)", "--site-frost-pane: blur(12px)"]] }],
     ["a circular corner", { "assets/css/ground.css": [["corner-shape: superellipse(1.6); border-radius: 28.6px;", "border-radius: 22px;"]] }],

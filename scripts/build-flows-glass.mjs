@@ -1042,13 +1042,13 @@ export const GROUND_CANVAS = "body > .fx-ground";
 export const SITE_PREFIX = "body:not(.flows-body)";
 const SITE_SURFACE = (rim, slab, radius, shade, selectors) => Object.freeze({ rim, slab, radius, shade, selectors: Object.freeze(selectors) });
 export const SITE_GLASS = Object.freeze([
-  SITE_SURFACE("pane-22", "pane", 22, true, [".today", ".path-card", ".model-card", ".project-card", ".review-app", ".review-brief", ".placement-app", ".project-workbench"]),
-  SITE_SURFACE("pane-22", "pane", 22, false, [".method-grid", ".review-explainer ol"]),
+  SITE_SURFACE("pane-22", "pane", 22, true, [".today", ".path-card", ".model-card", ".project-card", ".review-app", ".review-brief", ".placement-app", ".project-workbench", ".course-head", ".course-nav"]),
+  SITE_SURFACE("pane-22", "pane", 22, false, [".method-grid", ".review-explainer ol", ".stage__guide"]),
   SITE_SURFACE("pane-14", "pane", 14, true, [".account", ".dashboard-review", ".today__project", ".post-empty"]),
-  SITE_SURFACE("pane-14", "pane", 14, false, [".skill-course", ".placement-bands li"]),
+  SITE_SURFACE("pane-14", "pane", 14, false, [".skill-course", ".placement-bands li", ".stage__work .cell", ".stage__work .quiz"]),
   SITE_SURFACE("control-10", "control", 10, false, [".skill-chip", ".global-search", ".course-search", ".session-control", ".project-task label"]),
 ]);
-export const SITE_CLEAR = Object.freeze([".project-workbench__bar", ".project-workbench .cell__bar"]);
+export const SITE_CLEAR = Object.freeze([".project-workbench__bar", ".project-workbench .cell__bar", ".stage__work .cell__bar", ".stage__guide .callout"]);
 export const SITE_LINKS = Object.freeze([".model-card", ".project-card", ".dashboard-review", ".today__project"]);
 export const SITE_LIFT = Object.freeze([".model-card", ".project-card", ".path-card", ".dashboard-review", ".today__project"]);
 export const SITE_STATUS = Object.freeze([
