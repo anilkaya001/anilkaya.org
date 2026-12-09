@@ -456,6 +456,14 @@ const PLANTS = [
     ok(typeof w.pulse.hub.loadFallRepeat === "function", "and hands the hub that loader");
   }
   {
+    const READ = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+    const w = world("{{ticker}} {{right}} prints drew {{premium}} in {{prints}} prints.", { FLOWS_READ_MODEL: READ, FLOWS_READ_NEURONS: "27273,109091,545" });
+    const said = await w.pulse.noteFall(facts);
+    ok(w.calls.length === 1 && w.calls[0].model === READ && said.by === "model" && said.model === READ,
+      "THE NOTE'S MODEL: the note is asked of the read chain's model first, as the live read and the overnight read are (" + (w.calls[0] && w.calls[0].model) + ")");
+    deep(w.outcomes(), [{ surface: "fall", outcome: "clean", reason: "", n: 1 }], "and its outcome stays under the note's own surface");
+  }
+  {
     const w = world("{{ticker}} calls drew {{premium}} in 7 prints. Insiders were buying.");
     const said = await w.pulse.noteFall(facts);
     ok(said.by === "rule" && said.guard === "fall:refused", "a reply that types a figure and names who traded is refused (" + said.guard + ")");
@@ -509,7 +517,7 @@ const PLANTS = [
     const said = await w.pulse.noteFall(facts);
     ok(w.calls.length === 0 && said.by === "rule" && said.guard === "no-model", "with no model configured the rule's note stands");
   }
-  ok(G.aiGuardStats().allowed - before === 6 && G.aiGuardStats().refused === 0, "every model call went through cappedAi (" + JSON.stringify(G.aiGuardStats()).slice(0, 80) + ")");
+  ok(G.aiGuardStats().allowed - before === 7 && G.aiGuardStats().refused === 0, "every model call went through cappedAi (" + JSON.stringify(G.aiGuardStats()).slice(0, 80) + ")");
 }
 
 console.log(`✓ flows-fall-note: ${checks} checks — the Neuron's Waterfall note: every figure printed by the site from slots, no headline text shown to the model, digits, number words, forecasts, attributions, advice, inference, markup and other names refused sentence by sentence, the rule's own note passing the same checks for every lead, a note once at the strong line and once more on a doubled premium, and ${PLANTS.length} planted wrong builds that each fail`);

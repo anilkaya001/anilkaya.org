@@ -1895,7 +1895,7 @@ function fallNoteDeps(env) {
 
 async function fallNoteFor(env, facts) {
   if (FLOWS_FALL_NOTE.noteMode(env) !== "model") return { by: "rule", guard: "rule-mode" };
-  const chain = chainFor(env, "fall");
+  const chain = readChain(env);
   if (!env.AI || !chain.length) return { by: "rule", guard: "no-model" };
   const { system, user } = FLOWS_FALL_NOTE.notePrompt(facts);
   const deps = fallNoteDeps(env);
@@ -1922,7 +1922,7 @@ function trimmedGuard(surface, dropped) {
 
 async function fallDebriefSay(env, facts) {
   if (FLOWS_FALL_NOTE.noteMode(env) !== "model") return { by: "rule", guard: "rule-mode" };
-  const chain = chainFor(env, "fall");
+  const chain = readChain(env);
   if (!env.AI || !chain.length) return { by: "rule", guard: "no-model" };
   const { system, user } = FLOWS_FALL_DEBRIEF.debriefPrompt(facts);
   const deps = fallNoteDeps(env);
