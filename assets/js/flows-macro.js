@@ -72,6 +72,7 @@
   const sparkOf = (pts) => (S.painters ? S.painters.spark(pts) : `<svg class="mc-svg s" aria-hidden="true"></svg>`);
   const pointsOf = (spark) => (Array.isArray(spark) ? spark.map((p) => (Array.isArray(p) ? p[1] : p)).filter((v) => num(v) !== null) : []);
   const put = (m, html) => { const b = $("mcB-" + m); if (b) b.innerHTML = html; };
+  const monthOf = (label) => (typeof label === "string" ? label.replace(/^([A-Z][a-z]{2}) (\d{2})$/, "$1 20$2") : "");
   const srcSet = (m, text) => { const s = $("mcS-" + m); if (s) s.textContent = text; };
 
   function tile(k, valueHtml, chgHtml, date, spark, title) {
@@ -82,7 +83,7 @@
     if (!s) return tile(name, DASH, "", "", null);
     if (s.status !== "ok") return tile(name, dashEl(s.why || s.status), "", "", null);
     const ch = s.chg1 !== undefined ? chg(s.chg1) : chg(s.chgPrev);
-    return tile(name, px(s.last[1], dp), ch, F.day(s.last[0]), pointsOf(s.spark));
+    return tile(name, px(s.last[1], dp), ch, F.day(s.last[0]), pointsOf(s.spark), s.chg1 === undefined && s.interval === "monthly" ? say("commodities.monthly") : "");
   };
 
   function paintHero() {
@@ -97,10 +98,10 @@
     };
     if (!m) { return; }
     const es = m.futures && m.futures.products ? m.futures.products.ES : null;
-    set("es", es && es.status === "ok" ? px(es.last[1], 2) : dashEl(es ? es.why || es.status : "failed"), es && es.status === "ok" ? chg(es.chg1) : "", srcNightly(), es && es.label ? "Most active contract " + es.label : "");
+    set("es", es && es.status === "ok" ? px(es.last[1], 2) : dashEl(es ? es.why || es.status : "failed"), es && es.status === "ok" ? chg(es.chg1) : "", srcNightly(), es && es.label ? "Most active contract " + monthOf(es.label) : "");
     const c10 = m.rates && m.rates.curve ? m.rates.curve.find((r) => r[0] === "10year") : null;
     const m1 = c10 && num(c10[3]) !== null ? (c10[1] - c10[3]) * 100 : null;
-    set("ty", c10 ? px(c10[1], 2) + "%" : dashEl(m.rates ? m.rates.why || m.rates.status : "failed"), c10 ? bp(m1) : "", c10 ? say("src.nightly", { date: F.day(c10[2]) }) : "", "Change against 21 sessions back");
+    set("ty", c10 ? px(c10[1], 2) + "%" : dashEl(m.rates ? m.rates.why || m.rates.status : "failed"), c10 ? bp(m1) : "", c10 ? say("src.nightly", { date: F.day(c10[2]) }) : "", c10 && c10[4] ? say("rates.since", { date: F.day(c10[4]) }) : "");
     const sp = m.rates && m.rates.spreads ? m.rates.spreads.s2s10 : null;
     set("sp", num(sp) === null ? dashEl(m.rates && m.rates.spreads ? "dates" : "failed") : F.signed(sp, 0) + " bp", num(sp) === null ? "" : `<span class="mc-chg mut">${esc(m.rates.spreads.state || "")}</span>`, srcNightly(), "");
     const w = m.commodities ? m.commodities.wti : null;
@@ -132,7 +133,7 @@
     const rows = ["ES", "NQ", "RTY", "YM"].map((p) => {
       const x = m.futures.products[p];
       if (!x || x.status !== "ok") return tile(PRODUCT_NAMES[p], dashEl(x ? x.why || x.status : "failed"), "", "", null);
-      return tile(PRODUCT_NAMES[p] + " · " + x.label, px(x.last[1], 2), chg(x.chg1), F.day(x.last[0]), pointsOf(x.spark), say("futures.active"));
+      return tile(PRODUCT_NAMES[p] + " · " + monthOf(x.label), px(x.last[1], 2), chg(x.chg1), F.day(x.last[0]), pointsOf(x.spark), say("futures.active"));
     });
     put("eq", `<div class="mc-tiles">${rows.join("")}</div>`);
     srcSet("eq", srcNightly());
@@ -147,11 +148,14 @@
       const row = r.curve.find((c) => c[0] === k);
       if (!row) return `<div class="mc-row"><span>${MATS[k]}</span><span class="r">${DASH}</span><span class="r"></span><span></span></div>`;
       const d = num(row[3]) === null ? null : (row[1] - row[3]) * 100;
-      return `<div class="mc-row"><span><b>${MATS[k]}</b></span><span class="r">${px(row[1], 2)}%</span><span class="r">${bp(d)}</span><span class="r"><small>${esc(F.day(row[2]))}</small></span></div>`;
+      const since = row[4] ? say("rates.since", { date: F.day(row[4]) }) : "";
+      return `<div class="mc-row"><span><b>${MATS[k]}</b></span><span class="r">${px(row[1], 2)}%</span><span class="r" title="${esc(since)}">${bp(d)}</span><span class="r"><small>${esc(F.day(row[2]))}</small></span></div>`;
     });
+    const froms = [...new Set(["2year", "10year", "30year"].map((k) => r.curve.find((c) => c[0] === k)).filter((c) => c && num(c[3]) !== null && c[4]).map((c) => c[4]))];
     const sp = num(r.spreads.s2s10);
     rows.push(`<div class="mc-row"><span><b>2s10s</b></span><span class="r">${sp === null ? dashEl("dates") : F.signed(sp, 0) + " bp"}</span><span class="r"><span class="mc-chip">${esc(r.spreads.state || "")}</span></span><span></span></div>`);
-    put("rt", `<div class="mc-rows">${rows.join("")}</div><p class="mc-note">${esc(say("rates.state." + (r.spreads.state || "flat")))}</p>`);
+    const since = froms.length === 1 ? " " + say("rates.since", { date: F.day(froms[0]) }) : "";
+    put("rt", `<div class="mc-rows">${rows.join("")}</div><p class="mc-note">${esc(say("rates.state." + (r.spreads.state || "flat")) + since)}</p>`);
     srcSet("rt", srcNightly());
   }
 
@@ -181,9 +185,10 @@
     const c = m.commodities;
     const gc = m.futures.products.GC;
     const tiles = [seriesTile("WTI crude", c.wti), seriesTile("Brent crude", c.brent),
-      gc && gc.status === "ok" ? tile("Gold · " + gc.label, px(gc.last[1], 2), chg(gc.chg1), F.day(gc.last[0]), pointsOf(gc.spark), say("commodities.gold")) : tile("Gold", dashEl(gc ? gc.why || gc.status : "failed"), "", "", null),
+      gc && gc.status === "ok" ? tile("Gold · " + monthOf(gc.label), px(gc.last[1], 2), chg(gc.chg1), F.day(gc.last[0]), pointsOf(gc.spark), say("commodities.gold")) : tile("Gold", dashEl(gc ? gc.why || gc.status : "failed"), "", "", null),
       seriesTile("Copper", c.copper)];
-    put("cm", `<div class="mc-tiles">${tiles.join("")}</div>`);
+    const monthly = [c.wti, c.brent, c.copper].some((x) => x && x.status === "ok" && x.interval === "monthly");
+    put("cm", `<div class="mc-tiles">${tiles.join("")}</div>${monthly ? `<p class="mc-note">${esc(say("commodities.monthly"))}</p>` : ""}`);
     srcSet("cm", srcNightly());
   }
 
@@ -314,7 +319,7 @@
     if (!m) return put("cmg", pend());
     const tiles = COMMOD.map(([k, name]) => seriesTile(name, m.commodities[k]));
     const gc = m.futures.products.GC;
-    tiles.splice(2, 0, gc && gc.status === "ok" ? tile("Gold · " + gc.label, px(gc.last[1], 2), chg(gc.chg1), F.day(gc.last[0]), pointsOf(gc.spark), say("commodities.gold")) : tile("Gold", dashEl(gc ? gc.why || gc.status : "failed"), "", "", null));
+    tiles.splice(2, 0, gc && gc.status === "ok" ? tile("Gold · " + monthOf(gc.label), px(gc.last[1], 2), chg(gc.chg1), F.day(gc.last[0]), pointsOf(gc.spark), say("commodities.gold")) : tile("Gold", dashEl(gc ? gc.why || gc.status : "failed"), "", "", null));
     const bw = m.commodities.brentWti;
     put("cmg", `<div class="mc-tiles">${tiles.join("")}</div><p class="mc-note">${esc(say("commodities.gold"))} ${esc(say("commodities.monthly"))}${bw ? " Brent less WTI " + px(bw.value, 2) + "." : ""}</p>`);
     srcSet("cmg", srcNightly());
@@ -380,7 +385,7 @@
         const l = live[p];
         if (!x || x.status !== "ok") return `<div class="mc-row"><span><b>${esc(PRODUCT_NAMES[p])}</b></span><span class="r">${dashEl(x ? x.why || x.status : "failed")}</span><span></span><span></span></div>`;
         const extra = l && l.status === "ok" ? `OI ${l.oi === null ? DASH : F.int(l.oi)}` : "";
-        return `<div class="mc-row" title="${esc(say("futures.active"))}"><span><b>${esc(PRODUCT_NAMES[p])}</b> <small>${esc(x.label)}</small></span><span class="r">${px(x.last[1], 2)}</span><span class="r">${chg(x.chg1)}</span><span class="r"><small>${esc(extra)}</small></span></div>`;
+        return `<div class="mc-row" title="${esc(say("futures.active"))}"><span><b>${esc(PRODUCT_NAMES[p])}</b> <small>${esc(monthOf(x.label))}</small></span><span class="r">${px(x.last[1], 2)}</span><span class="r">${chg(x.chg1)}</span><span class="r"><small>${esc(extra)}</small></span></div>`;
       }).join("") + `</div>`;
     }
     put("fub", html);

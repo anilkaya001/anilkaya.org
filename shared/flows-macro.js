@@ -238,7 +238,7 @@ export function parseContract(sym, product, session) {
   }
   if (y === null) return null;
   if (y < sy || (y === sy && mi + 1 < sm)) return null;
-  return { sym, product, y, m: mi + 1, label: MONTH_NAMES[mi] + " " + String(y).slice(2) };
+  return { sym, product, y, m: mi + 1, label: MONTH_NAMES[mi] + " " + y };
 }
 
 export function frontOf(contracts, product, session) {
