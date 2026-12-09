@@ -711,6 +711,80 @@ function checkDossier(d, label, ticker = T) {
   eq(other.packets.price.facts.find((f) => f.k === "last").label, "Last price", "an equal price and previous close that is not the nightly close is left as the feed gave it");
 }
 
+{
+  const uni0 = heldUniverse(T);
+  const px = uni0.u.px;
+  const failed = { ok: false, reason: "failed", transient: true };
+  const base = heldAll({}).strip;
+  const strip = (session, readIso, qa, mult = 1.003) => ({ readAt: Date.parse(readIso), session, values: { ...base.values, px: px * mult, qa, chg: 0.004 } });
+  const night = Date.parse("2026-10-02T03:00:00.000Z");
+  const run = (o, mod = D) => mod.buildDossier({ ticker: T, now: o.now || night, expectedSession: SESSION,
+    held: heldAll({ universe: o.universe, strip: o.strip }), vendor: reduceAll({ quote: o.quote || failed }) });
+  const lastOf = (d) => d.packets.price.facts.find((f) => f.k === "last");
+  const upsideOf = (d) => {
+    const fs = d.packets.analysts.facts;
+    const med = fs.find((f) => f.k === "target.median");
+    const up = fs.find((f) => f.k === "target.upside");
+    return med && up ? { med: med.v, up: up.v } : null;
+  };
+  const after = strip(SESSION, "2026-10-01T20:21:00.000Z", 0);
+  const checkClose = (d, tag) => {
+    const last = lastOf(d);
+    const ups = upsideOf(d);
+    return last && last.label === "Last close" && last.v === px && d.packets.price.asOf === "2026-10-01T20:00:00.000Z" &&
+      d.packets.price.source.key === "universe" && d.packets.price.klass === "nightly" &&
+      last.note === "the nightly screen's close for " + SESSION + "; read after the live strip's last read, 2026-10-01 23:21 TRT" &&
+      ups !== null && Math.abs(ups.up - (ups.med / px - 1)) < 5e-6 && tag;
+  };
+  const a = run({ strip: after });
+  ok(checkClose(a, true), "R1: THE NIGHTLY READ THE SESSION'S CLOSE AFTER THE LIVE STRIP'S LAST READ, SO THE READING'S LAST PRICE IS THAT CLOSE, the price the page prints, with the close's own instant and the strip's read named");
+  eq(a.packets.price.facts.find((f) => f.k === "change").label, "Change on the session", "R1: with the session's own change beside it");
+  eq(a.packets.price.facts.find((f) => f.k === "change").v, uni0.u.chg, "R1: from the nightly screen");
+  eq(a.packets.price.session, SESSION, "R1: of the session the close belongs to");
+  ok(a.packets.price.withheld.some((w) => w.k === "live"), "R1: and the quote route that did not answer is still named as withheld");
+  const later = run({ strip: strip(SESSION, "2026-10-02T00:40:00.000Z", 0) });
+  eq(lastOf(later).label, "Last price", "R1: a strip read after the nightly keeps the strip's price");
+  ok(Math.abs(lastOf(later).v - px * 1.003) < 1e-6, "R1: its own price");
+  eq(later.packets.price.asOf, "2026-10-02T00:40:00.000Z", "R1: at its own quote time");
+  eq(lastOf(later).note, "from the live strip; quoted outside the regular session, 2026-10-02 03:40 TRT", "R1: and it says the quote is outside the regular session, at its TRT time");
+  const next = run({ now: NOW, strip: undefined, universe: undefined });
+  eq(lastOf(next).label, "Last price", "R1: in the next session the strip describes a later session than the nightly, so it is the newer read");
+  eq(lastOf(next).note, "from the live strip", "R1: a quote inside the regular session says nothing more than its source");
+  const before = run({ strip: after, universe: { ...heldUniverse(T, { sessionDate: "2026-09-30" }), generatedAt: "2026-10-01T00:10:00.000Z" } });
+  eq(lastOf(before).label, "Last price", "R1: after the close and before that session's nightly, the strip is the newer read");
+  eq(lastOf(before).note, "from the live strip; quoted outside the regular session, 2026-10-01 23:21 TRT", "R1: and its after-close quote says so");
+  const unstamped = run({ now: NOW, strip: strip(F.TODAY, "2026-10-02T14:25:00.000Z", null), universe: undefined });
+  eq(unstamped.packets.price.asOf, null, "R1: a strip row with no quote time has no source time");
+  eq(lastOf(unstamped).note, "from the live strip, read 2026-10-02 17:25 TRT; the feed stamped no quote time", "R1: and its note names when it was read");
+  eq(lastOf(unstamped).grade, 1, "R1: at grade 1");
+  const undated = run({ strip: after, universe: { ...uni0, generatedAt: null } });
+  eq(lastOf(undated).label, "Last price", "R1: a nightly row with no read time cannot be shown to be the later read, so the strip stands");
+  const quoted = (tape, mult = 1.002) => V.quoteExtract({ status: "ok", price: px * mult, prevClose: px * 0.99, changePct: mult / 0.99 - 1, tapeTime: tape });
+  const late = run({ strip: after, quote: quoted("2026-10-02 01:30:00+00:00") });
+  eq(lastOf(late).label, "Last price", "R1: a quote is the newest read and keeps its own price");
+  eq(lastOf(late).note, "quoted outside the regular session, 2026-10-02 04:30 TRT", "R1: a quote outside the regular session says so, at its TRT time");
+  eq(late.packets.price.session, SESSION, "R1: and its session is its Eastern day, not the UTC date");
+  const bell = run({ strip: after, quote: quoted("2026-10-01 20:00:00+00:00") });
+  eq(lastOf(bell).note, null, "R1: a quote stamped at the closing bell is inside the regular session");
+  eq(run({ strip: after, quote: quoted("2026-10-01 20:00:01+00:00") }).packets.price.facts.find((f) => f.k === "last").note, "quoted outside the regular session, 2026-10-01 23:00 TRT", "R1: one second after it is not");
+  eq(run({ strip: after, quote: quoted("2026-10-03 15:00:00+00:00") }).packets.price.facts.find((f) => f.k === "last").note, "quoted outside the regular session, 2026-10-03 18:00 TRT", "R1: nor is a quote on a Saturday");
+  eq(lastOf(run({ now: NOW, strip: undefined, quote: quoted("2026-10-02 14:29:40+00:00") })).note, null, "R1: a quote in the session carries no note");
+  const plants = [
+    ["the strip first, whatever was read later", [["const later = Boolean(", "const later = false && Boolean("]], (m) => checkClose(run({ strip: after }, m), true)],
+    ["the read times compared the wrong way", [["nightAt > strip.readAt", "nightAt < strip.readAt"]], (m) => checkClose(run({ strip: after }, m), true)],
+    ["the close with no time of its own", [["asOf = isoOf(sessionClose(uni.sessionDate));", "asOf = null;"]], (m) => checkClose(run({ strip: after }, m), true)],
+    ["no word for a quote outside the session", [["(regularAt(ms) === false ?", "(regularAt(ms) === null ?"]], (m) => lastOf(run({ strip: after, quote: quoted("2026-10-02 01:30:00+00:00") }, m)).note === "quoted outside the regular session, 2026-10-02 04:30 TRT"],
+    ["the quote's session as its UTC date", [["session = asOf ? easternDay(at) : null;", "session = asOf ? asOf.slice(0, 10) : null;"]], (m) => run({ strip: after, quote: quoted("2026-10-02 01:30:00+00:00") }, m).packets.price.session === SESSION],
+    ["the analysts' target against the strip", [["const { q, strip, u } = priceBasis(inp, ctxOf(inp));", "const { q, strip: s0, passed, u } = priceBasis(inp, ctxOf(inp)); const strip = s0 || passed;"]], (m) => checkClose(run({ strip: after }, m), true)],
+    ["the closing bell outside the session", [["ms >= p.open && ms <= p.close", "ms >= p.open && ms < p.close"]], (m) => lastOf(run({ strip: after, quote: quoted("2026-10-01 20:00:00+00:00") }, m)).note === null],
+    ["no read time for an unstamped strip", [['"from the live strip" + (read ? ", read " + read : "")', '"from the live strip"']], (m) => lastOf(run({ now: NOW, strip: strip(F.TODAY, "2026-10-02T14:25:00.000Z", null), universe: undefined }, m)).note === "from the live strip, read 2026-10-02 17:25 TRT; the feed stamped no quote time"],
+  ];
+  for (const [name, transforms, holds] of plants) {
+    const mod = await loadMutated("shared/flows-dossier.js", transforms);
+    ok(!holds(mod), "PLANTED WRONG BUILD FAILS THE LAST-PRICE CHECKS: " + name);
+  }
+}
+
 console.log(`✓ flows-dossier: ${checks} assertions — twelve typed packets built from the documented fields of thirteen feed routes and the nightly's own payloads, every field the code reads proven against the spec by a recording proxy and carried in the weekly probe's strict list, ` +
   `a sanitiser that refuses or cleans instruction-shaped, markup, URL, bidi and role-marker text in headlines, descriptions, firm and holder names, a prompt renderer that quotes it inside delimiters and sheds by priority to a token budget, ` +
   `a fingerprint stable under price and age noise and sensitive to every fact a reading rests on, and dossierFacts in the entry shape Ask already indexes`);

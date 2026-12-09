@@ -171,16 +171,43 @@ def insider_world(rng, i):
                 n = rng.randint(0, 12)
                 rows.append({"date": days[idx], "buy_sell": side, "transactions": n + rng.randint(0, 4), "uniq_insiders": n, "volume": n * rng.randint(10, 900)})
         if rows:
+            extra = random.Random(1000003 + i * 31 + SECTORS.index(s))
+            for r in rows:
+                if r["buy_sell"] == "sell" and extra.random() < 0.4:
+                    r["volume"] = -r["volume"]
+            for _ in range(extra.randint(0, 3)):
+                at = day(days[extra.randint(lo, hi - 1)])
+                at += datetime.timedelta(days=(5 - at.weekday()) % 7 + extra.randint(0, 1))
+                n = extra.randint(1, 6)
+                rows.append({"date": at.isoformat(), "buy_sell": extra.choice(["buy", "sell"]), "transactions": n, "uniq_insiders": n, "volume": n * extra.randint(10, 900)})
+            if extra.random() < 0.3:
+                first = dict(rows[extra.randint(0, len(rows) - 1)])
+                first["uniq_insiders"] += 1
+                first["transactions"] += 1
+                rows.append(first)
             world[s] = rows
     return world
+
+
+def session_of(d):
+    x = day(d)
+    while not is_session(x):
+        x += datetime.timedelta(days=1)
+    return x.isoformat()
 
 
 def insider_expect(world, keep=60):
     maps = {}
     for s, rows in world.items():
-        m = {}
+        raw = {}
         for r in rows:
-            m.setdefault(r["date"], {})[r["buy_sell"]] = r
+            raw.setdefault(session_of(r["date"]), {}).setdefault(r["buy_sell"], {})[r["date"]] = r
+        m = {}
+        for d, sides in raw.items():
+            m[d] = {}
+            for side, by in sides.items():
+                m[d][side] = {"transactions": sum(x["transactions"] for x in by.values()), "uniq_insiders": sum(x["uniq_insiders"] for x in by.values()),
+                              "volume": sum(abs(x["volume"]) for x in by.values())}
         if m:
             maps[s] = m
     if not maps:

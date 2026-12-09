@@ -438,7 +438,7 @@
       let last = heat.clientWidth;
       new ResizeObserver(() => { if (Math.abs(heat.clientWidth - last) > 24) { last = heat.clientWidth; draw(); } }).observe(heat);
     }
-    foot(body, ins.window ? "Window " + ins.window.from + " to " + ins.window.to + " · " + ins.window.sessions + " days · insider-days, so one insider can count twice." : null);
+    foot(body, ins.window ? "Window " + ins.window.from + " to " + ins.window.to + " · " + ins.window.sessions + " sessions · insider-days, so one insider can count twice." : null);
   }
 
   function sectorBars(rows, valueOf, textOf, maxOf) {

@@ -4,6 +4,8 @@ import { askShareRead } from "./flows-tape-stats.js";
 import { opById } from "./flows-vendor-ops.js";
 import { formatScaled, wholePercent } from "./flows-display-round.js";
 import { usableX, exSplit, ETF_TOP } from "./flows-vendor-extras.js";
+import { easternDay, phaseAt, sessionClose } from "./flows-freshness.js";
+import { stamp as trtStamp } from "./flows-time.js";
 
 export const DOSSIER_VERSION = 1;
 
@@ -530,18 +532,33 @@ export function buildIdentityPacket(inp) {
 
 const SERIES_HORIZONS = Object.freeze([[63, "r63", "3 months"], [126, "r126", "6 months"], [252, "r252", "12 months"]]);
 
+const regularAt = (ms) => {
+  const p = Number.isFinite(ms) ? phaseAt(ms) : null;
+  return p ? Boolean(p.trading && ms >= p.open && ms <= p.close) : null;
+};
+
+const hoursNote = (ms) => (regularAt(ms) === false ? "quoted outside the regular session, " + trtStamp(ms) : null);
+
+function priceBasis(inp, ctx) {
+  const h = held(inp);
+  const strip = h.strip && isObj(h.strip.values) && isNum(h.strip.values.px) ? h.strip : null;
+  const uni = h.universe || null;
+  const u = uni && isObj(uni.u) ? uni.u : {};
+  const gap = uni ? behindBy(uni.sessionDate, ctx.expected) : 0;
+  const nightlyUsable = uni !== null && gap < 2;
+  const nightAt = uni ? tms(uni.generatedAt) : NaN;
+  const later = Boolean(strip && nightlyUsable && isNum(u.px) && typeof strip.session === "string" && strip.session === uni.sessionDate &&
+    Number.isFinite(nightAt) && isNum(strip.readAt) && nightAt > strip.readAt);
+  return { q: okOf(vend(inp, "quote")), strip: later ? null : strip, passed: later ? strip : null, uni, u, gap, nightlyUsable };
+}
+
 export function buildPricePacket(inp) {
   const ctx = ctxOf(inp);
   const rec = recorder();
   const h = held(inp);
-  const q = okOf(vend(inp, "quote"));
+  const { q, strip, passed, uni, u, gap, nightlyUsable } = priceBasis(inp, ctx);
   const prof = okOf(vend(inp, "profile"));
-  const strip = h.strip && isObj(h.strip.values) ? h.strip : null;
-  const uni = h.universe || null;
-  const u = uni && isObj(uni.u) ? uni.u : {};
   const card = h.card || null;
-  const gap = uni ? behindBy(uni.sessionDate, ctx.expected) : 0;
-  const nightlyUsable = uni !== null && gap < 2;
   const ng = gradeBySession(gap);
 
   let asOf = null;
@@ -562,30 +579,37 @@ export function buildPricePacket(inp) {
   } else if (q) {
     last = q.price;
     asOf = q.tapeTime || null;
+    const at = tms(asOf);
     parts.push({ kind: "live", key: "quote" });
-    rec.fact("last", "Last price", q.price, "usd/share", { grade: asOf ? 3 : 1, note: asOf ? null : "the feed stamped no print time on this quote" });
+    rec.fact("last", "Last price", q.price, "usd/share", { grade: asOf ? 3 : 1, note: asOf ? hoursNote(at) : "the feed stamped no print time on this quote" });
     rec.fact("change", "Change from the previous close", q.change, "fraction", { signed: true, grade: asOf ? 3 : 1 });
     rec.fact("open", "Open", q.open, "usd/share", { silent: true });
     rec.fact("high", "Day high", q.high, "usd/share", { silent: true });
     rec.fact("low", "Day low", q.low, "usd/share", { silent: true });
     rec.fact("volume", "Volume today", q.volume, "shares", { silent: true });
-    session = asOf ? asOf.slice(0, 10) : null;
-  } else if (strip && isNum(strip.values.px)) {
+    session = asOf ? easternDay(at) : null;
+  } else if (strip) {
     const qa = strip.values.qa;
+    const at = isNum(qa) && isNum(strip.readAt) ? strip.readAt - qa * 1000 : NaN;
     last = strip.values.px;
-    asOf = isNum(qa) && isNum(strip.readAt) ? isoOf(strip.readAt - qa * 1000) : null;
+    asOf = isoOf(at);
     session = strip.session || null;
     parts.push({ kind: "live", key: "live:strips" });
-    const note = asOf ? "from the live strip" : "from the live strip; the feed stamped no quote time";
+    const read = isNum(strip.readAt) ? trtStamp(strip.readAt) : null;
+    const note = asOf ? ["from the live strip", hoursNote(at)].filter(Boolean).join("; ")
+      : "from the live strip" + (read ? ", read " + read : "") + "; the feed stamped no quote time";
     rec.fact("last", "Last price", strip.values.px, "usd/share", { grade: asOf ? 3 : 1, note });
     rec.fact("change", "Change from the previous close", strip.values.chg, "fraction", { signed: true, grade: asOf ? 3 : 1 });
     rec.fact("volume", "Volume today", strip.values.vol, "shares", { silent: true });
     miss(rec, inp, "quote", "quote route");
   } else if (nightlyUsable && isNum(u.px)) {
     last = u.px;
+    asOf = isoOf(sessionClose(uni.sessionDate));
     session = uni.sessionDate;
     parts.push({ kind: "nightly", key: "universe" });
-    rec.fact("last", "Last close", u.px, "usd/share", { grade: ng, note: "the nightly screen's close for " + uni.sessionDate });
+    const read = passed && isNum(passed.readAt) ? trtStamp(passed.readAt) : null;
+    const note = "the nightly screen's close for " + uni.sessionDate + (read ? "; read after the live strip's last read, " + read : "");
+    rec.fact("last", "Last close", u.px, "usd/share", { grade: ng, note });
     rec.fact("change", "Change on the session", isNum(u.chg) ? u.chg : null, "fraction", { signed: true, grade: ng });
     rec.hold("live", miss(rec, inp, "quote", "quote route"));
   } else {
@@ -652,12 +676,10 @@ const dayOf = (iso) => (typeof iso === "string" ? iso.slice(0, 10) : null);
 const sum = (xs) => xs.reduce((a, x) => a + x, 0);
 
 function lastPrice(inp) {
-  const q = okOf(vend(inp, "quote"));
-  const h = held(inp);
+  const { q, strip, u } = priceBasis(inp, ctxOf(inp));
   if (q && isNum(q.price)) return q.price;
-  if (h.strip && isObj(h.strip.values) && isNum(h.strip.values.px)) return h.strip.values.px;
-  const u = h.universe && isObj(h.universe.u) ? h.universe.u : null;
-  return u && isNum(u.px) ? u.px : null;
+  if (strip) return strip.values.px;
+  return isNum(u.px) ? u.px : null;
 }
 
 export const RETIRED_ENGINE_FACTS = Object.freeze(["iv.pct.30"]);

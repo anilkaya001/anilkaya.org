@@ -100,7 +100,7 @@ function audit(f, { phone, small = false }) {
     for (const s of b.bar) need(Math.abs(s.w - want[s.cls]) < (phone ? 0.08 : 0.03), "a breadth segment is not its share of the priced names: " + s.cls);
   }
   need(b && b.tone === (market.breadth.tilt < 0 ? "down" : "up"), "the hero breadth tone does not follow its sign");
-  const pc = H["Put / call"];
+  const pc = H["P/C premium"];
   need(pc && pc.v === market.pcr.premium.toFixed(2), "the hero put to call is not the premium ratio");
   need(phone ? pc && !pc.shown : pc && pc.shown, "the hero put to call cell is " + (phone ? "shown on a phone, where the first three cells are the hero" : "missing"));
   need(phone || (pc && pc.fill !== null && Math.abs(pc.fill - Math.min(market.pcr.premium / 2, 1)) < 0.02), "the put to call meter is not on a 0 to 2 scale");
