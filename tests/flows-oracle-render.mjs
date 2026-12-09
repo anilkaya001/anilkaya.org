@@ -456,5 +456,49 @@ async function sheetFit(mutate) {
   ]) ok((await sheetFit(mutate)).length > 0, `planted wrong build "${name}" is caught`);
 }
 
+async function oneRead(mutate) {
+  const fails = [];
+  const need = (c, m) => { if (!c) fails.push(m); };
+  const html = harnessHtml({ mode: "on", slug: "ticker", active: "ticker", body: `<section id="ftHero"><div id="ftReadRail" style="display:flex;flex-direction:column;width:360px;height:300px"><p class="ft-rail-lead">The reading.</p><div class="ft-foot">foot</div></div></section>` });
+  const w = await open(browser, { url: TICKER_URL("SYO001"), slug: "ticker", html, records: RECORDS, topBody: FX.top(), holdRec: true, mutate });
+  await waitOracle(w.page);
+  await w.page.evaluate(() => { const rail = document.getElementById("ftReadRail"); window.FlowsUI.oracle.glance(rail, "SYO001"); window.FlowsUI.oracle.glance(rail, "SYO001"); });
+  await settle(w.page, 300);
+  w.state.release();
+  await settle(w.page, 600);
+  const asked = w.log.requests.filter((r) => r === "/api/flows/oracle?t=SYO001").length;
+  need(asked === 1, `the ticker page asks for its name's view once while the first answer is on its way (${asked} requests)`);
+  const gl = await w.page.evaluate(() => { const b = document.querySelector("#ftReadRail .orc-glance"); return b ? b.textContent : ""; });
+  need(gl.includes("The 65 call for Nov 20 looks cheap."), "and the glance is drawn from that one answer");
+  await w.close();
+  return fails;
+}
+
+async function againRead(mutate) {
+  const fails = [];
+  const need = (c, m) => { if (!c) fails.push(m); };
+  const w = await open(browser, { url: TICKER_URL("SYO001"), slug: "ticker", html: harnessHtml({ mode: "on", slug: "ticker", active: "ticker" }), records: RECORDS, topBody: FX.top(), oracle: "failed", mutate });
+  await waitOracle(w.page);
+  await settle(w.page, 600);
+  w.state.oracle = "ok";
+  await w.page.evaluate(() => { window.__flState.state = "closed"; window.FlowsUI.oracle.open(); });
+  await settle(w.page, 600);
+  const asked = w.log.requests.filter((r) => r === "/api/flows/oracle?t=SYO001").length;
+  need(asked === 2, `a read that failed is asked again when the sheet opens (${asked} requests)`);
+  const text = await w.page.evaluate(() => document.querySelector(".orc-list").innerText);
+  need(text.includes("The 65 call for Nov 20 looks cheap."), "and the sheet shows the view it brings");
+  await w.close();
+  return fails;
+}
+
+{
+  eq(await oneRead({}), [], "ONE READ: the ticker page asks for its name's view once, however often the reading rail asks for its glance while the answer is on its way");
+  eq(await againRead({}), [], "and a read that failed is asked again later, never held as a settled flight");
+  for (const [name, mutate] of [
+    ["a read for every glance", { "flows-oracle.js": (t) => t.replace("    if (held) return held;\n", "") }],
+    ["a flight never let go", { "flows-oracle.js": (t) => t.replace("      S.recFlight.delete(t);\n", "") }],
+  ]) ok((await oneRead(mutate)).length + (await againRead(mutate)).length > 0, `planted wrong build "${name}" is caught`);
+}
+
 await browser.close();
 console.log(`flows-oracle-render: ${checks} checks`);

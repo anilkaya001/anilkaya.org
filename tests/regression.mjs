@@ -29,6 +29,8 @@ const stageRoute = (topic, index, nonce = index) => `${courseRoute(topic)}?test=
 
 function watch(page, ignored = () => false) {
   const errors = [];
+  const issued = new WeakMap();
+  page.on("request", (request) => issued.set(request, page.url()));
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error" && !ignored(message.text())) errors.push("console: " + message.text());
@@ -38,8 +40,10 @@ function watch(page, ignored = () => false) {
     const target = new URL(request.url());
     const navigationAborted = reason === "net::ERR_ABORTED" && request.method() === "GET" && target.origin === new URL(BASE).origin &&
       (target.pathname.startsWith("/assets/data/") || target.pathname.startsWith("/assets/fonts/") || target.pathname.startsWith("/api/"));
+    const groundLeft = (reason === "net::ERR_ABORTED" || reason === "net::ERR_BLOCKED_BY_RESPONSE") && request.method() === "GET" &&
+      target.origin === new URL(BASE).origin && target.pathname === "/assets/js/flows-glass.js" && issued.has(request) && issued.get(request) !== page.url();
     const detail = `request failed: ${request.url()} (${reason})`;
-    if (!navigationAborted && !ignored(detail)) errors.push(detail);
+    if (!navigationAborted && !groundLeft && !ignored(detail)) errors.push(detail);
   });
   return () => assert.deepEqual([...new Set(errors)], [], "unexpected browser errors");
 }
@@ -192,6 +196,24 @@ try {
     }
     for (const foreign of ["http://127.0.0.1:1/api/me", "https://example.com/assets/data/placement-bank.json", "https://cdn.jsdelivr.net/api/me"]) {
       assert.equal(failure(aborted, foreign), true, `${foreign}: another origin is not ours to forgive`);
+    }
+    const left = (reason, moved, target = BASE + "/assets/js/flows-glass.js?v=1") => {
+      const handlers = {};
+      let at = BASE + "/lab/ordinary-least-squares/?test=1#s1";
+      const clean = watch({ on: (event, handler) => { handlers[event] = handler; }, url: () => at });
+      const request = { url: () => target, method: () => "GET", failure: () => ({ errorText: reason }) };
+      handlers.request(request);
+      if (moved) at = BASE + "/lab/ordinary-least-squares/?test=2#s2";
+      handlers.requestfailed(request);
+      try { clean(); return false; } catch { return true; }
+    };
+    for (const reason of [aborted, "net::ERR_BLOCKED_BY_RESPONSE"]) {
+      assert.equal(left(reason, true), false, `the ground's worker script cut off by the next page (${reason}) is not a browser error`);
+      assert.equal(left(reason, false), true, `the same failure on a page the test has not left (${reason}) is still reported`);
+      assert.equal(left(reason, true, BASE + "/assets/js/lab-core.js?v=1"), true, `another script cut off by the next page (${reason}) is still reported`);
+    }
+    for (const reason of ["net::ERR_CONNECTION_REFUSED", "net::ERR_FAILED", "unknown"]) {
+      assert.equal(left(reason, true), true, `the ground's worker script failing with ${reason} is still reported after a navigation`);
     }
   }
 

@@ -386,8 +386,8 @@ try {
     {
       const { context, page, errors } = await openUnusual({ flowStatus: 500 });
       await page.goto("https://example.test/flows/unusual/");
-      await page.waitForSelector("#uaNet .fn-slot-n");
       await mounted(page);
+      await page.waitForSelector("#uaNet .fn-empty:not([hidden])");
       const fn = await page.evaluate(() => document.querySelector("#uaNet .fn-empty") && document.querySelector("#uaNet .fn-empty").textContent);
       ok(/Unavailable|could not be loaded/.test(fn || ""), `a failed read still reaches the network once it mounts (${fn})`);
       eq(errors, [], "and nothing throws");

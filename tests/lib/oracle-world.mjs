@@ -36,7 +36,7 @@ export function harnessHtml({ mode = "on", slug = "unusual", body = BODY, active
 export async function open(browser, o = {}) {
   const {
     width = 1440, height = 820, reduced = false, mode = "on", slug = "unusual", html = null, records = {}, topBody, oracle = "ok",
-    time = "2026-10-14T15:30:00Z", cookies = [], mutate = {}, url = "/flows/unusual/", touch = false, extraRoutes = null, rt = true, fixtureHost = true, rtScript = null,
+    time = "2026-10-14T15:30:00Z", cookies = [], mutate = {}, url = "/flows/unusual/", touch = false, extraRoutes = null, rt = true, fixtureHost = true, rtScript = null, holdRec = false,
   } = o;
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: reduced ? "reduce" : "no-preference", hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
   const log = { requests: [], errors: [], vibrate: 0, oracleHits: 0, rafCalls: 0 };
@@ -50,7 +50,8 @@ export async function open(browser, o = {}) {
     window.requestAnimationFrame = (f) => { window.__raf++; return raf(f); };
   });
   if (cookies.length) await context.addCookies(cookies.map((c) => ({ domain: "oracle.test", ...c })));
-  const state = { oracle, records, topBody };
+  const state = { oracle, records, topBody, held: null, release: () => {} };
+  if (holdRec) state.held = new Promise((r) => { state.release = r; });
   const page = await context.newPage();
   page.on("pageerror", (e) => log.errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) log.errors.push(m.text()); });
@@ -77,6 +78,7 @@ export async function open(browser, o = {}) {
         return route.fulfill({ contentType: "application/json", body: JSON.stringify({ v: 1, records: Object.fromEntries(list.map((t) => [t, state.records[t] || null])) }) });
       }
       const t = u.searchParams.get("t");
+      if (state.held) await state.held;
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(state.records[t] || state.records["*"]) });
     }
     if (extraRoutes) { const r = await extraRoutes(route, u, state); if (r !== false) return r; }

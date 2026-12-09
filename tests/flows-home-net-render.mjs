@@ -49,9 +49,9 @@ ok(ON.includes("/assets/css/flows-net.css"), "and its stylesheet is linked");
   ok(/^FLOWS_HOME_NET\s*=\s*"on"/m.test(read("wrangler.toml")), "wrangler.toml ships the switch on: the owner opened the Home network to every member on 2026-10-12");
 }
 
-async function open(browser, { viewport = { width: 1440, height: 900 }, html = ON, alerts = FIX.overview.flowalerts, status = 200, netStatus = 200, netMutate = null } = {}) {
+async function open(browser, { viewport = { width: 1440, height: 900 }, html = ON, alerts = FIX.overview.flowalerts, status = 200, netStatus = 200, netMutate = null, homeMutate = null, flat = true } = {}) {
   const context = await browser.newContext({ viewport });
-  await context.addInitScript(BELOW_NOW);
+  if (flat) await context.addInitScript(BELOW_NOW);
   await context.addInitScript(() => {
     window.__ls = new Set();
     window.__src = new Map();
@@ -84,6 +84,7 @@ async function open(browser, { viewport = { width: 1440, height: 900 }, html = O
     log.push(u.pathname);
     if (u.pathname === NET_JS && netStatus !== 200) return route.fulfill({ status: netStatus, body: "" });
     if (u.pathname === NET_JS && netMutate) return route.fulfill({ contentType: "text/javascript", body: netMutate(fs.readFileSync(path.join(ROOT, NET_JS), "utf8")) });
+    if (u.pathname === "/assets/js/flows-overview.js" && homeMutate) return route.fulfill({ contentType: "text/javascript", body: homeMutate(fs.readFileSync(path.join(ROOT, u.pathname), "utf8")) });
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
@@ -211,6 +212,35 @@ try {
     ok(o.host - o.hostC <= r.host - r.hostC + 1, `and the scene overflows its slot no more than the same module does on the Unusual page at ${width} (${o.host - o.hostC} against ${r.host - r.hostC}): one module, one behaviour`);
     await ref.context.close();
     await context.close();
+  }
+
+  {
+    const pager = (p) => p.waitForFunction(() => document.getElementById("hmPager") && !document.getElementById("hmPager").hidden, null, { timeout: 20000 });
+    for (const width of [320, 390]) {
+      const { context, page, errors, log } = await open(browser, { viewport: { width, height: 900 }, flat: false });
+      await page.goto("https://example.test/flows/");
+      await pager(page);
+      await page.waitForTimeout(1500);
+      ok(!log.includes(NET_JS) && !log.some((u) => /flows-net-map\.js$/.test(u)), `ON A PHONE THE NETWORK IS NOT LOADED UNTIL ITS PAGE OPENS, at ${width}`);
+      await page.click("#hmPager button[data-page='flow']");
+      await page.waitForSelector("#hmNetHost .nm, #hmNetHost canvas", { state: "attached", timeout: 20000 });
+      ok(log.includes(NET_JS), `and is loaded once the Flow page opens, at ${width}`);
+      eq(errors, [], `no page error on the phone at ${width}`);
+      await context.close();
+    }
+    const early = await open(browser, { viewport: { width: 390, height: 900 }, flat: false, homeMutate: (t) => t.replace('    if (!sheeted && fitNow === "s" && netCard.dataset.page !== page) return null;\n', "") });
+    await early.page.goto("https://example.test/flows/");
+    await pager(early.page);
+    await early.page.waitForTimeout(1500);
+    ok(early.log.includes(NET_JS), 'planted wrong build "the network loaded behind a closed page" is caught: the module was requested on the Now page');
+    await early.context.close();
+    const never = await open(browser, { viewport: { width: 390, height: 900 }, flat: false, homeMutate: (t) => t.replace('    if (fitNow === "s") netDecide();\n', "") });
+    await never.page.goto("https://example.test/flows/");
+    await pager(never.page);
+    await never.page.click("#hmPager button[data-page='flow']");
+    await never.page.waitForTimeout(2500);
+    ok(!never.log.includes(NET_JS), 'planted wrong build "a page turn that never loads the network" is caught: nothing was requested once the Flow page opened');
+    await never.context.close();
   }
 
   {
