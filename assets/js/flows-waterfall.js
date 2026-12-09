@@ -416,6 +416,8 @@
     if (c) {
       notes.append(clusterLine("Cluster: " + F.int(c.n) + (c.n === 1 ? " print" : " prints") + ", " + moneyOf(c.pc) + ", " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") + ", score " + c.s + ", " + (c.last > c.first ? clock(c.first) + " to " + clock(c.last) : "at " + clock(c.first)) + " TRT." + (othersText(c) ? " " + othersText(c) : "") + (peersText(c) ? " " + peersText(c) : "")));
       notes.append(note(headlineText(c)));
+      const again = repeatText(c);
+      if (again) notes.append(note(again));
     }
     notes.append(note(row.rk ? "No earnings report dated before this expiry in the nightly universe." : "No report date for this name in the nightly universe, so one before expiry is not ruled out."));
     const fda = fdaText(row);
@@ -500,6 +502,85 @@
     return n;
   }
 
+  const REPEAT = Object.freeze({ v: 1, sessions: 20, daysSaid: 5 });
+  const REPEAT_TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
+  const R = { index: null, asked: false };
+
+  function repeatValid(raw) {
+    if (!raw || typeof raw !== "object" || raw.v !== REPEAT.v || !Array.isArray(raw.sessions) || !Array.isArray(raw.cut)) return null;
+    const { sessions, cut } = raw;
+    if (sessions.length > REPEAT.sessions || cut.length !== sessions.length) return null;
+    for (let i = 0; i < sessions.length; i++) {
+      if (typeof sessions[i] !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(sessions[i]) || (i > 0 && !(sessions[i] < sessions[i - 1])) || (cut[i] !== 0 && cut[i] !== 1)) return null;
+    }
+    if (!raw.names || typeof raw.names !== "object" || Array.isArray(raw.names)) return null;
+    const names = {};
+    for (const [t, list] of Object.entries(raw.names)) {
+      if (!REPEAT_TICKER.test(t) || !Array.isArray(list)) return null;
+      let last = -1;
+      for (const e of list) {
+        if (!Array.isArray(e) || e.length !== 2 || !Number.isSafeInteger(e[0]) || e[0] <= last || e[0] >= sessions.length || ![1, 2, 3].includes(e[1])) return null;
+        last = e[0];
+      }
+      names[t] = list.map((e) => [e[0], e[1]]);
+    }
+    return { v: raw.v, sessions: [...sessions], cut: [...cut], names };
+  }
+
+  function repeatOf(c) {
+    const session = S.data && S.data.meta && typeof S.data.meta.session === "string" ? S.data.meta.session : null;
+    const index = R.index;
+    if (!index || !c || typeof c.t !== "string" || (c.r !== "c" && c.r !== "p") || !session || !/^\d{4}-\d{2}-\d{2}$/.test(session)) return null;
+    const before = [];
+    index.sessions.forEach((s, i) => { if (s < session) before.push(i); });
+    if (!before.length) return null;
+    const bit = c.r === "c" ? 1 : 2;
+    const at = new Map(Array.isArray(index.names[c.t]) ? index.names[c.t] : []);
+    const days = [];
+    let other = 0;
+    for (const i of before) {
+      const b = at.get(i) || 0;
+      if (b & bit) days.push(index.sessions[i]);
+      else if (b & (3 ^ bit)) other++;
+    }
+    const cut = before.reduce((n, i) => n + (index.cut[i] === 1 ? 1 : 0), 0);
+    return { n: days.length, of: before.length, days, other, cut };
+  }
+
+  function repeatText(c) {
+    const rep = repeatOf(c);
+    if (!rep) return null;
+    const side = c.r === "c" ? "calls" : "puts";
+    const otherSide = c.r === "c" ? "puts" : "calls";
+    const kept = rep.of === 1 ? "the kept session before this one" : "the " + rep.of + " kept sessions before this one";
+    if (rep.n === 0) {
+      if (rep.cut > 0) return null;
+      const also = rep.other > 0 ? (rep.of === 1 ? "; its " + otherSide + " were" : "; its " + otherSide + " were, in " + rep.other + " of them") : "";
+      return c.t + " " + side + " were not strong in " + kept + also + ".";
+    }
+    const shown = rep.days.slice(0, REPEAT.daysSaid).map((d) => F.day(d)).join(", ");
+    const more = rep.days.length > REPEAT.daysSaid ? " and " + (rep.days.length - REPEAT.daysSaid) + " more" : "";
+    if (rep.of === 1) return c.t + " " + side + " were also strong in " + kept + ", " + shown + ".";
+    return c.t + " " + side + " were also strong in " + (rep.cut > 0 ? "at least " : "") + rep.n + " of " + kept + ": " + shown + more + ".";
+  }
+
+  function againChip(c) {
+    const rep = repeatOf(c);
+    if (!rep || rep.n < 1) return null;
+    const n = el("span", "wf-sw is-again", "Again " + (rep.cut > 0 ? "\u2265" : "") + rep.n + "/" + rep.of);
+    n.title = repeatText(c);
+    return n;
+  }
+
+  function repeatRead() {
+    if (R.asked) return;
+    R.asked = true;
+    fetch("/api/flows/fall-repeat", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then((body) => { const index = repeatValid(body); if (index) { R.index = index; paint(); } });
+  }
+
   function paintClusters() {
     const meta = S.data && S.data.meta;
     const rows = meta && Array.isArray(meta.clusters) ? meta.clusters.filter((c) => c && finite(c.s)) : null;
@@ -520,6 +601,8 @@
       if (ox) nm.append(ox);
       const pr = peersChip(c);
       if (pr) nm.append(pr);
+      const ag = againChip(c);
+      if (ag) nm.append(ag);
       const sc = el("span", "wf-sc");
       const nn = noteOf(c.ck);
       if (nn) nm.prepend(nmark());
@@ -926,6 +1009,7 @@
   });
   wire();
   liveRead(true);
+  repeatRead();
   if (!UI.rt || typeof UI.rt.connect !== "function") { paint(); return; }
   const rt = UI.rt.connect({ topics: ["wf"], primary: ["wf"] });
   if (rt && typeof rt.on === "function") rt.on("wf", take);

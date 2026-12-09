@@ -1,5 +1,6 @@
 import { FALL_DAY, fallDayDoc, fallDayDue, fallDayFit, fallDayText, readFallDay } from "../shared/flows-fall-day.js";
 import { FALL_DEBRIEF, validDebrief } from "../shared/flows-fall-debrief.js";
+import { FALL_REPEAT, repeatIndex } from "../shared/flows-fall-repeat.js";
 import { fallMode, realDay } from "../shared/flows-fall.js";
 import { RT_OBJECT_NAME, rtSwitches } from "../shared/flows-rt.js";
 
@@ -9,6 +10,7 @@ export const FALL_DAY_SQL = Object.freeze({
   list: "SELECT session, written_at, n FROM flows_fall_day ORDER BY session DESC LIMIT ?",
   day: "SELECT session, written_at, n, payload FROM flows_fall_day WHERE session = ?",
   last: "SELECT session, written_at, n, payload FROM flows_fall_day ORDER BY session DESC LIMIT 1",
+  repeat: "SELECT session, payload FROM flows_fall_day ORDER BY session DESC LIMIT ?",
   debrief: "INSERT INTO flows_neuron (scope, version, fingerprint, summary, ideas, llm, model, guard, generated_at) VALUES ('debrief', ?, ?, ?, ?, ?, ?, ?, ?) " +
     "ON CONFLICT(scope) DO UPDATE SET version = excluded.version, fingerprint = excluded.fingerprint, summary = excluded.summary, ideas = excluded.ideas, " +
     "llm = excluded.llm, model = excluded.model, guard = excluded.guard, generated_at = excluded.generated_at WHERE excluded.fingerprint >= flows_neuron.fingerprint",
@@ -87,4 +89,16 @@ export async function readFallDayDoc(env, session) {
 export async function readFallDayLast(env) {
   const row = await env.DB.prepare(FALL_DAY_SQL.last).first();
   return row && typeof row.payload === "string" && realDay(row.session) ? readFallDay(row.payload, row.session) : null;
+}
+
+export async function readFallRepeat(env) {
+  const res = await env.DB.prepare(FALL_DAY_SQL.repeat).bind(FALL_REPEAT.sessions).all();
+  const rows = res && Array.isArray(res.results) ? res.results : [];
+  const days = [];
+  for (const r of rows) {
+    if (!r || !realDay(r.session) || typeof r.payload !== "string") continue;
+    const doc = readFallDay(r.payload, r.session);
+    if (doc) days.push({ session: doc.session, cut: doc.cut, clusters: doc.clusters.map((c) => ({ t: c && c.t, r: c && c.r })) });
+  }
+  return repeatIndex(days);
 }
