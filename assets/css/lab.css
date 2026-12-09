@@ -212,8 +212,8 @@
   border: 1px solid transparent; background: transparent; color: var(--ink-dim);
   font: inherit; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s;
 }
-.course-nav__mod:hover { color: var(--ink); background: var(--bg-elev); }
-.course-nav__mod.is-current { color: var(--ink); background: var(--bg-elev); border-color: color-mix(in srgb, var(--gold-harvest) 40%, transparent); }
+.course-nav__mod:hover { color: var(--ink); background: var(--site-ctl, var(--bg-elev)); }
+.course-nav__mod.is-current { color: var(--ink); background: var(--site-ctl, var(--bg-elev)); border-color: color-mix(in srgb, var(--gold-harvest) 40%, transparent); }
 .course-nav__name { font-size: 0.9rem; line-height: 1.25; }
 .course-nav__count { font-size: 0.72rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .course-nav__mod.is-done .course-nav__count { color: var(--gold-celadon); }
@@ -225,7 +225,7 @@
 .stage__kicker { font-size: 0.74rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold-harvest); margin-bottom: 1rem; }
 .stage__split { display: flex; align-items: stretch; }
 .stage__solo { max-width: 46rem; }
-.stage__guide { flex: 0 0 var(--guideW, 38%); min-width: 0; padding-right: 0.7rem; }
+.stage__guide { flex: 0 0 var(--guideW, 38%); min-width: 0; padding: 1.15rem 1.3rem; }
 .stage__guide > * + * { margin-top: 1.05em; }
 .stage__work { flex: 1 1 0; min-width: 0; padding-left: 0.7rem; container: labwork / inline-size; }
 
@@ -254,7 +254,7 @@
 }
 @media (max-width: 900px) {
   .stage__split { flex-direction: column; }
-  .stage__guide { flex-basis: auto; padding-right: 0; }
+  .stage__guide { flex-basis: auto; }
   .stage__work { padding-left: 0; margin-top: 1.2rem; }
   .stage__handle { display: none; }
 
