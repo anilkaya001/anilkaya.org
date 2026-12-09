@@ -1986,7 +1986,7 @@ async function nightSayFor(env, facts) {
     await said.call.settle({ llm: false, guard }, vet.culprit);
     return { by: "rule", guard, model: said.model || null };
   }
-  const trimmed = vet.dropped.length ? "night:trimmed:" + vet.dropped.length : null;
+  const trimmed = vet.dropped.length ? "night:trimmed:" + vet.dropped.length + ":" + vet.dropped[0].why : null;
   await said.call.settle({ llm: true, guard: trimmed });
   return { by: "model", raw: vet.raw, text: vet.text, model: said.model || null, guard: trimmed };
 }
