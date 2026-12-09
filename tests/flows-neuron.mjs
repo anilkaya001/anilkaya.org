@@ -15,7 +15,7 @@ import { gammaReading } from "../shared/flows-neuron.js";
 import { aggressorGamma, openInterestGammaBook } from "../shared/flows-features.js";
 import { buildCard } from "../shared/flows-card.js";
 import fs from "node:fs";
-import { aiText, modelInput, askModels, aiChain, aiCallSignature, retryableGuard, repliedGuard, modelRates,
+import { aiText, modelInput, askModels, aiChain, aiCallSignature, readCallSignature, retryableGuard, repliedGuard, modelRates,
          spendShape, fallbackNote, emptyNote, thrownThenEmptyNote, intradayFloorMs, AI_LENGTH_RETRY_MS, AI_INTRADAY_REFRESH_MS,
          askFailure, budgetVerdict, cappedAi, holdVerdict, neuronsSpent, aiCapNeurons, aiCapCalls, AI_BUDGET_MARK, AI_CAP_DEFAULT_NEURONS,
          AI_CAP_DEFAULT_CALLS, AI_WORST_RATES, estimateUsage, AI_CHARS_PER_TOKEN } from "../shared/flows-ai.js";
@@ -947,6 +947,97 @@ const CARD = {
   ok(/the volatility premium vrp\.rel\.21; the IV percentile iv\.pctile\.30\.1y; the term slope term\.slope\.30_90\.exEvent; the skew skew\.rr25\.30\.pct; or the event ratio move\.event\.ratio\)/.test(system) &&
      /the state's level level\.magnet when pinned, else level\.flip, and its book gex\.book/.test(system) && !/\brank\b/i.test(system),
      "and names each axis the rules rest on by the one id the vet accepts for it: the IV percentile is iv.pctile.30.1y, the id RULE_FACT.iv holds, never a rank and never the iv.pct.30 or iv.rank.1y lines beside it");
+  {
+    const { loadMutated } = await import("./truth/mutants.mjs");
+    const REAL = await import("../shared/flows-neuron.js");
+    const verdictFaults = (M) => {
+      const faults = [];
+      const card = JSON.parse(JSON.stringify(ecard));
+      card.engine.ideas = [...card.engine.ideas, "S4"];
+      const cx = M.buildContext(card, { expectedSession: "2026-09-15" });
+      const eng = cx.engine;
+      const { system: sys, user: usr } = M.promptForEngine(cx);
+      const lines = usr.split("\n");
+      if (!/after the word verdicts/.test(sys) || !/still an idea you keep, with no verdict/.test(sys) || !/what the line top verdict allows/.test(sys) ||
+          !/lists after the words rests on/.test(sys) || !/keep at least one of them/.test(sys)) faults.push("the rules do not say where the codes that hold and the facts each structure rests on are listed");
+      let some = 0, none = 0;
+      for (const st of eng.structures) {
+        const line = lines.find((l) => l.startsWith("  " + st.id + " ")) || "";
+        const m = /; verdicts ([a-z -]+)$/.exec(line);
+        if (!eng.ideas.includes(st.id)) { if (/verdicts/.test(line)) faults.push(st.id + " is not ranked and lists verdicts"); continue; }
+        const truth = M.VERDICTS.filter((c) => c !== "stand-aside" && M.verdictHolds(c, st, eng));
+        const listed = m ? (m[1] === "none" ? [] : m[1].split(" ")) : null;
+        if (JSON.stringify(listed) !== JSON.stringify(truth)) faults.push(st.id + " lists " + JSON.stringify(listed) + " where " + JSON.stringify(truth) + " hold");
+        if (truth.length) some++; else none++;
+      }
+      if (!some || !none) faults.push("the card does not exercise both a listed code and verdicts none (" + some + ", " + none + ")");
+      const topOf = (c) => (M.promptForEngine(c).user.split("\n").find((l) => l.startsWith("[engine] top verdict: ")) || "").slice("[engine] top verdict: ".length);
+      const union = M.VERDICTS.filter((code) => code !== "stand-aside" && eng.ideas.some((id) => M.verdictHolds(code, eng.structures.find((x) => x.id === id), eng)));
+      if (topOf(cx) !== "one of " + union.join(" ") + " for an idea you keep, or null") faults.push("the top verdict line is " + JSON.stringify(topOf(cx)) + " where " + union.join(" ") + " hold");
+      const aside = JSON.parse(JSON.stringify(card));
+      aside.engine.ideas = [];
+      aside.engine.noTrade = { code: "ev.none-positive" };
+      if (topOf(M.buildContext(aside, { expectedSession: "2026-09-15" })) !== "stand-aside, with no ideas") faults.push("an engine that stands aside is not told so on the top verdict line");
+      const bare = JSON.parse(JSON.stringify(card));
+      bare.engine.ideas = ["S4"];
+      if (topOf(M.buildContext(bare, { expectedSession: "2026-09-15" })) !== "null") faults.push("ranked ideas with no code that holds are not told null");
+      const restFaults = (c) => {
+        const e = c.engine;
+        const ls = M.promptForEngine(c).user.split("\n");
+        const usable = e.facts.filter((f) => f.v !== null && f.g > 0).map((f) => f.id);
+        let pos = 0, neg = 0;
+        for (const id of e.ideas) {
+          const line = ls.find((l) => l.startsWith("  " + id + " ")) || "";
+          const r = /; rests on ([A-Za-z0-9._ -]+?); verdicts /.exec(line);
+          if (!r) { faults.push(id + " names no facts it rests on: " + line.slice(-80)); continue; }
+          const rests = r[1] === "none" ? [] : r[1].split(" ");
+          const outside = usable.filter((x) => !rests.includes(x));
+          for (const fid of rests) {
+            if (!usable.includes(fid)) faults.push(id + " rests on " + fid + ", which is withheld");
+            const v = M.vetEngineReply({ ideas: [{ structure: id, because: [fid, outside[0]] }] }, c).refused.map((x) => x.code);
+            if (v.includes("off-rules")) faults.push(id + " lists " + fid + " but citing it is refused off-rules");
+            else if (!v.length) pos++;
+          }
+          for (const fid of outside) {
+            const v = M.vetEngineReply({ ideas: [{ structure: id, because: [fid, outside.find((x) => x !== fid)] }] }, c).refused.map((x) => x.code);
+            if (!v.length) faults.push(id + " leaves out " + fid + ", a fact its rules rest on");
+            else if (v.join() === "off-rules") neg++;
+          }
+        }
+        if (!pos || !neg) faults.push("the rests-on check was not exercised both ways (" + pos + ", " + neg + ")");
+      };
+      restFaults(cx);
+      const thin = JSON.parse(JSON.stringify(card));
+      thin.engine.facts.find((f) => f.id === "iv.pctile.30.1y").g = 0;
+      const tx = M.buildContext(thin, { expectedSession: "2026-09-15" });
+      const s1 = M.promptForEngine(tx).user.split("\n").find((l) => l.startsWith("  S1 ")) || "";
+      if (/; rests on [^;]*iv\.pctile\.30\.1y/.test(s1)) faults.push("a withheld rule fact is listed: " + s1.slice(-90));
+      restFaults(tx);
+      const r = M.vetEngineReply({ ideas: [{ structure: "S1", verdict: "buy-cheap-convexity", because: ["vrp.rel.21", "iv.pctile.30.1y"] }] }, cx);
+      if (!(r.ok && r.ideas.length === 1 && r.ideas[0].structure === "S1" && r.ideas[0].verdict === null)) faults.push("an idea with a false code is not kept without it: " + JSON.stringify(r.ideas));
+      if (r.refused.map((x) => x.code).join() !== "verdict-false") faults.push("the false code is not recorded: " + JSON.stringify(r.refused));
+      const kept = M.vetEngineReply({ ideas: [{ structure: "S1", verdict: "harvest-rich-premium", because: ["vrp.rel.21", "iv.pctile.30.1y"] }] }, cx);
+      if (!(kept.ok && kept.ideas[0].verdict === "harvest-rich-premium" && kept.refused.length === 0)) faults.push("a code that holds is not kept");
+      return faults;
+    };
+    same(verdictFaults(REAL), [], "EACH RANKED STRUCTURE'S LINE ENDS WITH EXACTLY THE VERDICT CODES THAT HOLD FOR IT (verdicts none for a ranked long straddle on rich premium), an unranked one lists none, rule 2 says so, and an idea whose code is false keeps its place without the code");
+    const LEAF = [
+      ["the verdict list left off the lines", [["\"; verdicts \" + (heldVerdicts(st, eng).join(\" \") || \"none\")", "\"\""]]],
+      ["every code listed whether or not it holds", [["VERDICTS.filter((code) => code !== \"stand-aside\" && verdictHolds(code, st, eng))", "VERDICTS.filter((code) => code !== \"stand-aside\")"]]],
+      ["an idea with a false code dropped", [["refuse(\"verdict-false\", at); said = null; }", "refuse(\"verdict-false\", at); continue; }"]]],
+      ["a false code kept on the idea", [["refuse(\"verdict-false\", at); said = null; }", "refuse(\"verdict-false\", at); }"]]],
+      ["the rule facts left off the lines", [["\"; rests on \" + (restsOn(st, eng).join(\" \") || \"none\") + ", ""]]],
+      ["a fact the rules do not rest on listed", [["return [...ruleFactIds(st, eng)].filter(", "return [...ruleFactIds(st, eng), \"gex.book\", \"level.flip\"].filter("]]],
+      ["a withheld rule fact listed", [["return !!f && f.v !== null && f.g > 0; });", "return !!f; });"]]],
+      ["the top verdict line left off", [["  out.push(\"[engine] top verdict: \" + topVerdictSaid(eng));\n", ""]]],
+      ["stand-aside offered over ranked ideas", [["  if (eng.noTrade) return \"stand-aside, with no ideas\";", "  if (eng.noTrade || true) return \"stand-aside, with no ideas\";"]]],
+      ["a code offered that holds for no ranked idea", [["ranked.some((st) => verdictHolds(code, st, eng)));", "true);"]]],
+    ];
+    for (const [name, edits] of LEAF) {
+      const faults = verdictFaults(await loadMutated("shared/flows-neuron.js", edits));
+      ok(faults.length > 0, "planted wrong build fails: " + name);
+    }
+  }
   same(parseEngineOutput("```json\n{\"verdict\":\"stand-aside\"}\n```"), { verdict: "stand-aside" }, "a fenced JSON reply parses");
   eq(parseEngineOutput("no json here"), null, "and prose is not a reply");
 
@@ -982,8 +1073,14 @@ const CARD = {
   }
   same(code({ ideas: [{ structure: "S3", because: ["vrp.rel.21", "iv.pctile.30.1y"] }] }), ["undefined-first"],
        "an undefined-risk first idea is refused while a defined-risk structure is listed");
-  same(code({ ideas: [{ structure: "S5", verdict: "buy-cheap-convexity", because: ["vrp.rel.21", "term.front.7_30"] }] }),
-       ["verdict-false"], "a verdict whose preconditions fail on the facts is refused: premium is rich, not cheap");
+  {
+    const r = vetEngineReply({ ideas: [{ structure: "S5", verdict: "buy-cheap-convexity", because: ["term.slope.30_90.exEvent", "vrp.rel.21"] }] }, ectx);
+    same(r.refused.map((x) => x.code), ["verdict-false"], "a verdict whose preconditions fail on the facts is refused: premium is rich, not cheap");
+    ok(r.ok && r.ideas.length === 1 && r.ideas[0].structure === "S5" && r.ideas[0].verdict === null,
+       "and the idea keeps its place without the code, because its structure and its reasons still hold");
+    same(code({ ideas: [{ structure: "S5", verdict: "buy-cheap-convexity", because: ["vrp.rel.21", "term.front.7_30"] }] }),
+       ["verdict-false", "off-rules"], "an idea that loses its code is still judged on every other rule: these reasons are not the facts its rules rest on");
+  }
   same(code({ ideas: [{ structure: "S1", because: ["vrp.rel.21", "iv.pctile.30.1y"] }, { structure: "S1", because: ["vrp.rel.21", "iv.pctile.30.1y"] }] }),
        ["dup"], "a repeated structure is refused");
   same(code({ claims: [{ a: "iv.cm.30", rel: "lt", b: "garch.avg.21" }] }), ["claim-false"],
@@ -2044,6 +2141,39 @@ const CARD = {
       const b3 = board();
       ok(b3.llm === 1 && b3.model === MODEL && b3.guard === null,
         "and that answer becomes the board summary (" + tag + ")");
+    }
+  }
+
+  {
+    const { loadMutated } = await import("./truth/mutants.mjs");
+    const READ = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+    const RENV = { ...ENV, FLOWS_READ_MODEL: READ, FLOWS_READ_NEURONS: "27273,109091,545" };
+    const readFaults = async (mod) => {
+      const faults = [];
+      const { f, ai, calls } = world(agree);
+      const get = await H.client(f.D1, { ...RENV, AI: ai }, undefined, mod);
+      const first = await get("/api/flows/summary?t=" + F.T);
+      const claim = f.db.prepare("SELECT model, guard FROM flows_neuron WHERE scope = ?").get("gen:ticker:" + F.T);
+      await first.settle();
+      const second = await get("/api/flows/summary?t=" + F.T);
+      await second.settle();
+      const stored = f.db.prepare("SELECT model, fingerprint, llm FROM flows_neuron WHERE scope = ?").get("ticker:" + F.T);
+      if (JSON.stringify(calls) !== JSON.stringify([READ])) faults.push("the engine read was asked of " + JSON.stringify(calls));
+      if (!claim || claim.guard !== "generating" || claim.model !== READ) faults.push("the claim names " + JSON.stringify(claim));
+      if (!stored || stored.llm !== 1 || stored.model !== READ) faults.push("the stored reading is " + JSON.stringify(stored && { model: stored.model, llm: stored.llm }));
+      if (!stored || !stored.fingerprint.endsWith("|" + readCallSignature(RENV)) || readCallSignature(RENV) === aiCallSignature(RENV)) faults.push("the fingerprint is not signed by the read chain");
+      if (!(second.body && second.body.status === "ok" && second.body.llm === true)) faults.push("the vetted reading is not served: " + (second.body && second.body.status));
+      return faults;
+    };
+    same(await readFaults(null), [], "THE TICKER NEURON'S ENGINE READ IS ASKED OF THE READ CHAIN'S MODEL FIRST: the claim names it, the stored reading is its, and the fingerprint is signed by the read chain, so a change of that chain is a new model configuration");
+    const WORKER = [
+      ["the engine read on the ask chain", [["  const chain = neuronChain(env, ctx);", "  const chain = chainFor(env, \"neuron\");"]]],
+      ["the fingerprint signed by the ask chain", [["contextFingerprint(context) + \"|\" + neuronSignature(env, context);", "contextFingerprint(context) + \"|\" + aiCallSignature(env);"]]],
+      ["the claim recorded under the ask model", [["fingerprint, neuronChain(env, context)[0] || null);", "fingerprint, askModel(env));"]]],
+    ];
+    for (const [name, edits] of WORKER) {
+      const faults = await readFaults(await loadMutated("worker.js", edits));
+      ok(faults.length > 0, "planted wrong build fails: " + name);
     }
   }
 
