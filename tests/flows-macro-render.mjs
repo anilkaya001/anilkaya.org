@@ -241,5 +241,63 @@ await planted("the word tape in the text", plantText("From the tape."), async (p
 await planted("an address rendered", plantText("0x" + "ab".repeat(20)), async (page) => ok(!ADDRESS.test((await scanTabs(page)).text), "address"));
 await planted("a module with no source tag", { [MACRO_JS]: [['const srcSet = (m, text) => { const s = $("mcS-" + m); if (s) s.textContent = text; };', 'const srcSet = () => {};']] }, async (page) => eq((await scanTabs(page)).missingSrc, [], "src"));
 
+
+const CHARTS_JS = "/assets/js/flows-macro-charts.js";
+const twoDigit = (body) => {
+  const c = structuredClone(body);
+  const cut = (l) => (typeof l === "string" ? l.replace(/^([A-Z][a-z]{2}) 20(\d{2})$/, "$1 $2") : l);
+  for (const x of Object.values(c.futures.products || {})) if (x && x.label) x.label = cut(x.label);
+  for (const cv of Object.values(c.futures.curves || {})) for (const pt of cv.points || []) pt[1] = cut(pt[1]);
+  return c;
+};
+const OLD = twoDigit(base);
+const labelsOf = async (page, payload) => {
+  const out = await page.evaluate((m) => {
+    const F = window.FlowsUI.F;
+    const pick = (k) => m.rates.curve.find((c) => c[0] === k);
+    const froms = [...new Set(["2year", "10year", "30year"].map(pick).filter((c) => c && c[3] !== null && c[4]).map((c) => c[4]))];
+    const rt = document.getElementById("mcB-rt"), cm = document.getElementById("mcB-cm");
+    return {
+      since: froms.length === 1 ? "Changes are since " + F.day(froms[0]) + "." : null,
+      rtNote: rt ? (rt.querySelector(".mc-note") || {}).textContent || "" : "",
+      rtTitles: rt ? [...rt.querySelectorAll(".mc-row > span.r[title]")].map((e) => e.getAttribute("title")).filter(Boolean) : [],
+      tyTitle: (document.getElementById("mcH-ty") || {}).title || "",
+      tySince: "Changes are since " + F.day(pick("10year")[4]) + ".",
+      cmNote: cm ? [...cm.querySelectorAll(".mc-note")].map((e) => e.textContent).join(" ") : "",
+      copper: cm ? ([...cm.querySelectorAll(".mc-tile")].find((t) => t.querySelector(".k").textContent === "Copper") || { getAttribute: () => null }).getAttribute("title") : null,
+      eq: [...document.querySelectorAll("#mcB-eq .mc-tile .k")].map((e) => e.textContent),
+    };
+  }, payload);
+  await page.click("#mcT-futures");
+  await page.waitForFunction(() => document.querySelectorAll("#mcFuChart svg text").length > 0, null, { timeout: 8000 }).catch(() => {});
+  out.ticks = await page.evaluate(() => [...document.querySelectorAll("#mcFuChart svg text")].map((t) => t.textContent).filter((t) => /^[A-Z][a-z]{2}\b/.test(t)));
+  out.board = await page.evaluate(() => [...document.querySelectorAll("#mcB-fub .mc-row small")].map((e) => e.textContent).filter((t) => /^[A-Z][a-z]{2} /.test(t)));
+  return out;
+};
+const MONTH_FULL = /^[A-Z][a-z]{2} 20\d{2}$/;
+const labelsHold = (r) => {
+  eq(r.rtNote.endsWith(r.since), true, `the Overview's rates name the date their changes are measured from (${r.rtNote})`);
+  ok(r.rtTitles.length === 3 && r.rtTitles.every((t) => /^Changes are since /.test(t)), `each rate's change carries its date in its title (${r.rtTitles.join(" | ")})`);
+  eq(r.tyTitle, r.tySince, "the 10-year tile's title names the date its change is from, not a count of sessions");
+  ok(/Monthly series/.test(r.cmNote), `the Overview's commodities say that copper is a monthly series (${r.cmNote})`);
+  ok(/Monthly series/.test(r.copper || ""), `and the copper tile says so in its title (${r.copper})`);
+  ok(r.eq.length === 4 && r.eq.every((k) => MONTH_FULL.test(k.split(" · ")[1] || "")), `every index future names its contract month and full year (${r.eq.join(" | ")})`);
+  ok(r.ticks.length >= 2 && r.ticks.every((t) => /^[A-Z][a-z]{2} ’\d{2}$/.test(t)), `the contract curve's ticks print the year with an apostrophe, never as a day (${r.ticks.join(" | ")})`);
+  ok(r.board.length >= 4 && r.board.every((t) => MONTH_FULL.test(t)), `the futures board names each contract's month and full year (${r.board.join(" | ")})`);
+};
+for (const [label, payload] of [["a payload with full years", base], ["a payload stored before the change, with two-digit years", OLD]]) {
+  const { page, context } = await openMacro(browser, { payload });
+  await settle(page);
+  const r = await labelsOf(page, payload);
+  labelsHold(r);
+  ok(true, `the labels hold for ${label}`);
+  await context.close();
+}
+const labelCheck = async (page) => labelsHold(await labelsOf(page, OLD));
+await planted("a stored two-digit year printed as it came", { [MACRO_JS]: [['const monthOf = (label) => (typeof label === "string" ? label.replace(/^([A-Z][a-z]{2}) (\\d{2})$/, "$1 20$2") : "");', "const monthOf = (label) => label;"]] }, labelCheck, OLD);
+await planted("the Overview's rates with no date of comparison", { [MACRO_JS]: [['const since = froms.length === 1 ? " " + say("rates.since", { date: F.day(froms[0]) }) : "";', 'const since = "";']] }, labelCheck, OLD);
+await planted("copper in the Overview with no monthly note", { [MACRO_JS]: [['const monthly = [c.wti, c.brent, c.copper].some((x) => x && x.status === "ok" && x.interval === "monthly");', "const monthly = false;"]] }, labelCheck, OLD);
+await planted("the contract curve's ticks as a day of the month", { [CHARTS_JS]: [['const monthTick = (l) => monthFull(l).replace(/^([A-Z][a-z]{2}) 20(\\d{2})$/, "$1 \\u2019$2");', 'const monthTick = (l) => monthFull(l).replace(/^([A-Z][a-z]{2}) 20(\\d{2})$/, "$1 $2");']] }, labelCheck, OLD);
+
 await browser.close();
 console.log(`flows-macro-render: ${checks} checks`);

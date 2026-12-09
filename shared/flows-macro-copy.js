@@ -20,6 +20,7 @@ export const COPY = Object.freeze({
   "rates.state.flat": "Flat: within 5 bp.",
   "rates.state.normal": "Normal: the 10-year yields more than the 2-year.",
   "rates.asof": "This maturity is as of {date}.",
+  "rates.since": "Changes are since {date}.",
   "series.prevrelease": "{chg} against the previous release of {date}.",
   "series.unit": "The feed states no unit, so no value is printed.",
   "series.age": "Last release {date}, {days} days ago.",

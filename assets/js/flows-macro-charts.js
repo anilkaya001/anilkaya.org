@@ -11,6 +11,8 @@
   const MATS = { "3month": 0.25, "2year": 2, "5year": 5, "7year": 7, "10year": 10, "30year": 30 };
   const LABELS = { "3month": "3M", "2year": "2Y", "5year": "5Y", "7year": "7Y", "10year": "10Y", "30year": "30Y" };
   const NAMES = { "3month": "3-month", "2year": "2-year", "5year": "5-year", "7year": "7-year", "10year": "10-year", "30year": "30-year" };
+  const monthFull = (l) => String(l === null || l === undefined ? "" : l).replace(/^([A-Z][a-z]{2}) (\d{2})$/, "$1 20$2");
+  const monthTick = (l) => monthFull(l).replace(/^([A-Z][a-z]{2}) 20(\d{2})$/, "$1 \u2019$2");
 
   function mount(host, draw) {
     if (!host) return;
@@ -173,7 +175,7 @@
       const x = (i) => L + (i / (pts.length - 1)) * (w - L - R);
       const y = (a) => T + (1 - (a - lo) / (hi - lo)) * (h - T - B);
       let g = nt.ticks.map((tk) => `<line class="grid" x1="${L}" x2="${w - R}" y1="${r1(y(tk))}" y2="${r1(y(tk))}"/><text x="${L - 6}" y="${r1(y(tk)) + 3}" text-anchor="end">${F.px(tk, Math.max(2, dpFor(nt.step)))}</text>`).join("");
-      g += pts.map((p, i) => `<text x="${r1(x(i))}" y="${h - 5}" text-anchor="middle">${esc(p[1])}</text>`).join("");
+      g += pts.map((p, i) => `<text x="${r1(x(i))}" y="${h - 5}" text-anchor="middle">${esc(monthTick(p[1]))}</text>`).join("");
       g += `<path class="ln now" d="${pts.map((p, i) => (i ? "L" : "M") + r1(x(i)) + " " + r1(y(p[2]))).join("")}"/>`;
       g += pts.map((p, i) => `<circle class="dot${p[6] ? " hol" : ""}" cx="${r1(x(i))}" cy="${r1(y(p[2]))}" r="3.5"/>`).join("");
       host.innerHTML = `<svg class="mc-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" tabindex="0" aria-label="Settlement by contract month. Arrow keys move across months." focusable="true"><g>${g}</g><g class="cur"></g></svg>`;
@@ -182,7 +184,7 @@
       const say = () => {
         const p = pts[cur];
         svg.querySelector(".cur").innerHTML = `<circle cx="${r1(x(cur))}" cy="${r1(y(p[2]))}" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
-        read.textContent = `${p[1]}: ${F.px(p[2], 2)}, settled ${F.day(p[3])}${p[4] === null ? "" : ", open interest " + F.int(p[4])}.${p[6] ? " Not the last session." : ""}`;
+        read.textContent = `${monthFull(p[1])}: ${F.px(p[2], 2)}, settled ${F.day(p[3])}${p[4] === null ? "" : ", open interest " + F.int(p[4])}.${p[6] ? " Not the last session." : ""}`;
       };
       svg.addEventListener("keydown", (e) => {
         if (e.key === "ArrowRight") cur = Math.min(pts.length - 1, cur + 1);

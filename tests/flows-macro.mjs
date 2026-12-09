@@ -152,6 +152,8 @@ for (let mi = 0; mi < 12; mi++) {
 eq(M.parseContract("NQH9", "NQ", "2026-10-27").y, 2029, "a one-digit year resolves forward, never back");
 eq(M.parseContract("NQH5", "NQ", "2026-10-27").y, 2035, "past the decade end it wraps to the next decade");
 eq(M.parseContract("ESZ27", "ES", "2026-10-27").y, 2027, "a two-digit year is 2000 plus it");
+eq(M.parseContract("ESZ6", "ES", "2026-10-27").label, "Dec 2026", "a contract month prints its year in full, never as a day of the month");
+eq(M.parseContract("NQH9", "NQ", "2026-10-27").label, "Mar 2029", "and a one-digit year resolved forward prints it in full");
 eq(M.parseContract("ESH6", "ES", "2026-10-27"), null, "an expired month is refused");
 for (const bad of ["ESZ", "ES-Z6", "ESA6", "esz6", "ZNZ6"]) eq(M.parseContract(bad, "ES", "2026-10-27"), null, `${bad} is no ES contract`);
 {
@@ -310,7 +312,7 @@ eq(M.cryptoCheck({ status: "ok", points: [["2026-10-01", 1]] }, { data: [{ start
 {
   const p = build(M, "ok");
   eq(p.v, 1, "the payload has a version"); eq(p.fixture, true, "a test payload carries the fixture stamp");
-  eq(p.futures.products.ES.label, "Oct 26", "the most active contract label");
+  eq(p.futures.products.ES.label, "Oct 2026", "the most active contract label names its year in full");
   eq(p.rates.status, "ok", "the curve is read");
   ok(M.addressFree(p), "the payload holds no address");
   for (const name of Object.keys(FX.worlds)) {
@@ -514,6 +516,8 @@ const MUTANTS = [
     (m) => !("index" in build(m, "ok").fx)],
   ["futures-year-back", "shared/flows-macro.js", [["for (let c = sy; c <= sy + 9; c++)", "for (let c = sy - 9; c <= sy; c++)"]],
     (m) => (m.parseContract("NQH9", "NQ", "2026-10-27") || {}).y === 2029],
+  ["futures-two-digit-year", "shared/flows-macro.js", [['label: MONTH_NAMES[mi] + " " + y };', 'label: MONTH_NAMES[mi] + " " + String(y).slice(2) };']],
+    (m) => (m.parseContract("ESZ6", "ES", "2026-10-27") || {}).label === "Dec 2026"],
   ["front-month-word", "shared/flows-macro-copy.js", [['"futures.active": "Most active contract, as the feed ranks them."', '"futures.active": "Front month contract, as the feed ranks them."']],
     (m) => /most active/i.test(m.COPY["futures.active"]) && !/front month/i.test(m.COPY["futures.active"])],
   ["crossed-on-side", "shared/flows-macro.js", [['const key = r.crossed === true ? "crossed" : r.side === "buy" ? "buy" : r.side === "sell" ? "sell" : "none";', 'const key = r.side === "buy" ? "buy" : r.side === "sell" ? "sell" : "none";']],

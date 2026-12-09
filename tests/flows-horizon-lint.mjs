@@ -29,7 +29,7 @@ const REASONS = {
 const ALLOWED = [
   ["assets/js/flows-ask.js", 1, "month"],
   ["assets/js/flows-board.js", 1, "pace"],
-  ["assets/js/flows-macro.js", 2, "month"],
+  ["assets/js/flows-macro.js", 1, "month"],
   ["assets/js/flows-moves.js", 4, "chart"],
   ["assets/js/flows-pos.js", 1, "age"],
   ["assets/js/flows-strategy.js", 1, "dte"],

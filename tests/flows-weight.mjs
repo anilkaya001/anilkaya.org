@@ -315,6 +315,9 @@ CEILING_KIB.overviewPage += HOME_NIGHT_READ.bytes / 1024;
 GZIP_KIB.overviewPage += HOME_NIGHT_READ.gzip / 1024;
 CSS_KIB.overviewPage += HOME_NIGHT_READ.cssBytes / 1024;
 CSS_GZIP_KIB.overviewPage += HOME_NIGHT_READ.cssGzip / 1024;
+const HOME_TIDE_LATER = { od: "C3", bytes: 859, gzip: 267, why: "of a live and a nightly tide series of one session the hero draws the one whose last point carrying a net is later, a tie keeping the live series, and the nightly tide keeps the 0DTE line the live layer read for its own session and borrows none of another (the correctness audit's C3; 129,700 to 130,559 B raw before the phone's network wait)" };
+CEILING_KIB.overviewPage += HOME_TIDE_LATER.bytes / 1024;
+GZIP_KIB.overviewPage += HOME_TIDE_LATER.gzip / 1024;
 const FALL_LIVE_READ = { od: "N4", bytes: 3548, gzip: 1021, cssBytes: 3154, why: "the same live read on the Waterfall: flows-waterfall.js draws a band above the prints with the newest note, its stretch in TRT and a Live or Last read mark, announces a new note, keeps the band's place when there is none yet, opens the session's earlier reads in a dialog and asks the route once on load and then at most once in 55 s while the tab is shown (3,548 B raw, 1,021 B gzip: 35,264 to 38,812 B); flows-waterfall.css lays out the band, its phone and forced-colours forms and the dialog's list (3,154 B)" };
 CEILING_KIB.waterfallPage += FALL_LIVE_READ.bytes / 1024;
 GZIP_KIB.waterfallPage += FALL_LIVE_READ.gzip / 1024;
@@ -457,6 +460,8 @@ CEILING_KIB.marketPage += CAP_TIDE.market.bytes / 1024;
 GZIP_KIB.marketPage += CAP_TIDE.market.gzip / 1024;
 CSS_KIB.marketPage += CAP_TIDE.market.cssBytes / 1024;
 CSS_GZIP_KIB.marketPage += CAP_TIDE.market.cssGzip / 1024;
+const MARKET_TIDE_LATER = { od: "C3", bytes: 760, gzip: 217, why: "the Market view of the tide takes the same series by the same rule, of a live and a nightly series of one session the one whose last point carrying a net is later (71,980 to 72,740 B raw); the route's gzip ceiling already held its 217 B, so only the raw ceiling moves" };
+CEILING_KIB.marketPage += MARKET_TIDE_LATER.bytes / 1024;
 const ORB_CORNER_MARKET = { bytes: 307, why: "the orb docked in the top bar: flows-market.css no longer holds the stage's right margin and phone bottom margin that kept the floating orb's corner clear, 39,360 to 39,053 B raw" };
 CSS_KIB.marketPage -= ORB_CORNER_MARKET.bytes / 1024;
 
@@ -773,7 +778,7 @@ for (const m of measured) {
 }
 
 {
-  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + RT_STRIKES.bytes + RT_FALL.bytes + RT_ALERTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes, gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + RT_STRIKES.gzip + RT_FALL.gzip + RT_ALERTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
+  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + RT_STRIKES.bytes + RT_FALL.bytes + RT_ALERTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes + MARKET_TIDE_LATER.bytes, gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + RT_STRIKES.gzip + RT_FALL.gzip + RT_ALERTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
   eq(judge(base).join("; "), "", "the ledger judge passes today's market route");
   ok(judge({ ...base, gzip: base.gzip + 8 * 1024 }).length > 0,
      "the judge fails a route inflated by 8 KiB of gzip");
