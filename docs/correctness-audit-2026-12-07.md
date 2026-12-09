@@ -38,13 +38,18 @@ The earlier audits stand: `docs/math-audit.md` (formulas against independent ora
 | M2 | Macro, Overview commodities | Copper, a monthly series compared with the month before, stood beside daily changes with only a date. | The Overview's commodities say "Monthly series: compared with the previous month, not the previous day." whenever a monthly series is drawn, and the series' tile carries it in its title, as the grid already did. |
 | L3 | Macro, futures | Contract months were printed as "Dec 26", which reads as a day of the month. | The nightly writes "Dec 2026", the page prints a payload stored before the change the same way, and the contract curve's ticks print "Dec ’26". |
 
+## Fixed in release 2.58.3
+
+| # | Where | What was wrong | Fix |
+|---|---|---|---|
+| R1 | Ticker, the reading | When the quote route gave no price, the reading's last price was the live strip's last read, even after the nightly had read the session's close. On the 2026-12-08 rows that read was 21 minutes after the close, and 79 of the 115 names it priced carried an after-hours price there, a median of 0.19% from the close the page prints. The nightly close carried no time. | Of the live strip and the nightly close of one session, the price packet takes the later read, so after the nightly the reading prints the close the page prints. The nightly close carries the close's own instant; a price quoted outside the regular session says so at its TRT time; an unstamped strip names when it was read; a quote's session is its Eastern day; and the analysts' target is set against the same price. |
+| L2 | Market, put to call | The hero printed "Put / call" for the screened names' premium ratio, the label Home gives the whole market's contract ratio, so the two pages printed different figures under one name. | The hero says "P/C premium" over the screened names, the Tape tile's two ratios name the screened names, and the pulse module's "Market P/C" says it counts contracts. Home's "Put/Call" stays the whole market's contracts, as its disclosure says. |
+| P1b | Positioning, insider tab | Release 2.26.1 named the rows the reader refused. On the 2026-12-08 nightly they were 713 of 1,320, every one a sale whose share count the feed signs negative, so the insider reading has been withheld since. | A sale's negative volume is read as its size. A negative volume on a purchase, and a negative count of any other kind, is still refused. |
+| P2 | Positioning, insider tab | The window was the union of the dates any sector returned, so a weekend or holiday date stood as a column with the other sectors empty, and the payload called the count sessions. | A row dated on a day the exchange is closed counts on the next session (`insiderFolded` in the basis counts them), so the window holds exchange sessions only and the page says sessions. |
+
 ## Found and not yet fixed
 
-| # | Where | What is wrong | Planned fix |
-|---|---|---|---|
-| R1 | Ticker, the reading | The reading's last price comes from the live strip's last read, which can be older than the page's own last print (the nightly's later read). One page then shows two different last prices, and the reading's carries no time. | The dossier's price packet takes the newer of the two, or the reading states its time. |
-| L2 | Home and Market, put to call | The ratios are over different populations (the pulse's totals, the session's premium, contracts), and the labels do not say which. | Name the population on each. |
-| P2 | Positioning, insider tab | The window of days is the union of the dates any sector returned, so it holds weekend dates as empty days, and the payload calls the count sessions. | Keep only exchange sessions, or call them days. |
+None. Every finding above has its fix in a release.
 
 ## Checked and consistent
 

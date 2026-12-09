@@ -74,10 +74,10 @@ export function buildPositioning(input) {
     shorts.why = why;
     if (why !== "unread") shorts.status = "unavailable";
   }
-  const { unread: insiderUnread, bad: insiderBad, read: insiderRead, badWhy: insiderBadWhy, ...insidersOut } = insiders;
+  const { unread: insiderUnread, bad: insiderBad, read: insiderRead, folded: insiderFolded, badWhy: insiderBadWhy, ...insidersOut } = insiders;
   const payload = {
     v: POSITIONING_VERSION, sessionDate, generatedAt,
-    basis: { calls, refused: { ...refused }, failed: { ...failed }, insiderUnread, insiderBad, insiderRead, insiderBadWhy, tracked: tracked.length, ...(sectorReads ? { sectorReads: { ...sectorReads } } : {}) },
+    basis: { calls, refused: { ...refused }, failed: { ...failed }, insiderUnread, insiderBad, insiderRead, insiderFolded, insiderBadWhy, tracked: tracked.length, ...(sectorReads ? { sectorReads: { ...sectorReads } } : {}) },
     rotation: rot,
     filings,
     insiders: insidersOut,

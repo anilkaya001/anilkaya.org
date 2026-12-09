@@ -437,7 +437,7 @@
     const z = pv ? isNum(pv.z) : null;
     const volPct = hist && hist.volume ? isNum(hist.volume.pct) : null;
     host.append(UI.metrics([
-      UI.metric("Market P/C", pcNow === null ? DASH : pcNow.toFixed(2), { sub: newest.date ? F.day(newest.date) : null }),
+      UI.metric("Market P/C", pcNow === null ? DASH : pcNow.toFixed(2), { sub: "contracts" + (newest.date ? ", " + F.day(newest.date) : "") }),
       UI.metric("z vs 1Y", z === null ? DASH : F.signed(z, 1), { tone: z === null ? null : z > 1 ? "down" : z < -1 ? "up" : null, state: gap(z, pulse, pv, "The one-year z") }),
       UI.metric("Volume pct", volPct === null ? DASH : F.pct(volPct > 1 ? volPct / 100 : volPct, 0), { state: gap(volPct, pulse, hist && hist.volume, "The volume percentile") }),
     ], { min: 90 }));

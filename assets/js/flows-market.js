@@ -334,8 +334,8 @@
     const pcrVol = isNum(pcr.volume), pcrPrem = isNum(pcr.premium);
     const rows = [
       ["Net premium", "Net premium, signed", usdS(p.net), p.priced, toneOf(p.net)],
-      ["P/C contracts", "Put contracts per call", pcrVol === null ? DASH : pcrVol.toFixed(3), pcr.quotedVolume, null],
-      ["P/C premium", "Put premium per call", pcrPrem === null ? DASH : pcrPrem.toFixed(3), pcr.quotedPremium, null],
+      ["P/C contracts", "Put contracts per call, screened names", pcrVol === null ? DASH : pcrVol.toFixed(3), pcr.quotedVolume, null],
+      ["P/C premium", "Put premium per call, screened names", pcrPrem === null ? DASH : pcrPrem.toFixed(3), pcr.quotedPremium, null],
       ["Call offer share", "Share of sided call volume that traded at the offer; volume at the midpoint or without a side is left out", pct(ag.callLift), ag.quoted, null],
       ["Put offer share", "Share of sided put volume that traded at the offer; volume at the midpoint or without a side is left out", pct(ag.putLift), ag.quoted, null],
       ["IV 30d median", "Median 30-day implied vol", pct(vol.iv30dMedian), vol.iv30dQuoted, null],
@@ -536,8 +536,8 @@
       node: bt ? h("span", { class: "mk-hc-b", role: "img", "aria-label": bull + " names net bought, " + flat + " level, " + bear + " net sold" },
         h("i", { class: "is-pos", style: { width: (bull / bt * 100) + "%" } }), h("i", { class: "is-flat", style: { width: (flat / bt * 100) + "%" } }), h("i", { class: "is-neg", style: { width: (bear / bt * 100) + "%" } })) : null }));
     const pp = isNum(pcr.premium), pv = isNum(pcr.volume);
-    cells.push(cell({ k: "Put / call", v: pp === null ? DASH : pp.toFixed(2), s: pv === null ? "premium" : "contracts " + pv.toFixed(2),
-      node: pp === null ? null : h("span", { class: "mk-mt", role: "img", "aria-label": "Put to call premium " + pp.toFixed(2) + ", parity at 1.0", title: "Parity at 1.0, scale 0 to 2" },
+    cells.push(cell({ k: "P/C premium", v: pp === null ? DASH : pp.toFixed(2), s: pv === null ? "screened names" : "screened; contracts " + pv.toFixed(2),
+      node: pp === null ? null : h("span", { class: "mk-mt", role: "img", "aria-label": "Put to call premium of the screened names " + pp.toFixed(2) + ", parity at 1.0", title: "Parity at 1.0, scale 0 to 2" },
         h("i", { class: "mk-mt-f", style: { width: (Math.min(pp / 2, 1) * 100) + "%" } }), h("i", { class: "mk-mt-m", style: { left: "50%" } })) }));
     for (const T of ["SPY", "QQQ", "IWM"]) {
       const t = HERO.etf && HERO.etf[T];
