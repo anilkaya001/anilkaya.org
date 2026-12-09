@@ -1206,9 +1206,22 @@ function engineLines(eng) {
   for (const st of eng.structures) {
     out.push("  " + st.id + " " + st.family + " " + st.risk + " " + st.expiry + " " + st.legs + ": popQ " + st.popQ + ", popP " + st.popP +
       ", evP " + st.evP + ", edge " + st.edge + ", max loss " + (st.maxLoss === null ? "unbounded" : st.maxLoss) + ", grade " + st.grade +
-      (st.gradeWhy.length ? " (" + st.gradeWhy.join(", ") + ")" : "") + (st.rules.length ? "; rules " + st.rules.join(" ") : ""));
+      (st.gradeWhy.length ? " (" + st.gradeWhy.join(", ") + ")" : "") + (st.rules.length ? "; rules " + st.rules.join(" ") : "") +
+      (eng.ideas.includes(st.id) ? "; rests on " + (restsOn(st, eng).join(" ") || "none") + "; verdicts " + (heldVerdicts(st, eng).join(" ") || "none") : ""));
   }
+  out.push("[engine] top verdict: " + topVerdictSaid(eng));
   return out;
+}
+
+export function topVerdictSaid(eng) {
+  if (eng.noTrade) return "stand-aside, with no ideas";
+  const ranked = eng.ideas.map((id) => structureAt(eng, id)).filter(Boolean);
+  const codes = VERDICTS.filter((code) => code !== "stand-aside" && ranked.some((st) => verdictHolds(code, st, eng)));
+  return codes.length ? "one of " + codes.join(" ") + " for an idea you keep, or null" : "null";
+}
+
+export function heldVerdicts(st, eng) {
+  return VERDICTS.filter((code) => code !== "stand-aside" && verdictHolds(code, st, eng));
 }
 
 function factIndex(eng) {
@@ -1365,6 +1378,11 @@ function ruleFactIds(st, eng) {
   return new Set(weighedRules(st, eng).flatMap((w) => w.ids));
 }
 
+export function restsOn(st, eng) {
+  const m = factIndex(eng);
+  return [...ruleFactIds(st, eng)].filter((id) => { const f = m.get(id); return !!f && f.v !== null && f.g > 0; });
+}
+
 function becauseOf(st, eng) {
   const m = factIndex(eng);
   const out = [];
@@ -1399,24 +1417,26 @@ export function promptForEngine(context) {
     "You are Neuron, the reader of one name's options engine for " + t + ". Every number has already been computed by a " +
       "deterministic engine and is listed as a numbered fact or a priced structure. You choose, order and justify; you never compute.",
     "",
-    "Answer with ONE JSON object and nothing else, in this shape: {\"verdict\": \"<code>\", \"claims\": [{\"a\": \"<fact id or spot>\", " +
+    "Answer with ONE JSON object and nothing else, in this shape: {\"verdict\": \"<code>\" or null, \"claims\": [{\"a\": \"<fact id or spot>\", " +
       "\"rel\": \"<relation>\", \"b\": \"<fact id or spot>\"}], \"ideas\": [{\"structure\": \"<structure id>\", \"verdict\": \"<code>\", " +
       "\"because\": [\"<fact id>\", \"<fact id>\"]}]}.",
     "1. Write NO digits anywhere except inside the ids you copy. No prose fields, no numbers, no percentages.",
-    "2. verdict codes: " + VERDICTS.join(", ") + ". Each code has preconditions the server checks against the facts; a code whose " +
-      "preconditions do not hold is refused.",
+    "2. verdict codes: " + VERDICTS.join(", ") + ". Each code has preconditions the server checks against the facts, and each ranked " +
+      "structure's line ends with the codes that hold for it after the word verdicts. An idea's verdict, when you give one, is one of " +
+      "those codes; an idea whose line says verdicts none is still an idea you keep, with no verdict. The top verdict is what the line " +
+      "top verdict allows, copied as it is written there.",
     "3. relations: " + CLAIM_RELS.join(", ") + ". A claim compares two facts of the same unit (or a price fact with spot); " +
       "'between' takes a third id as \"c\". The server evaluates every claim on the facts and refuses a false one.",
     "4. ideas use only the structure ids on the line 'ranked ideas', which the engine has already chosen: you may reorder them and " +
       "drop them, never add one. At most " + ENGINE_LINES.MAX_IDEAS + ", no repeats, never a structure whose family " +
       "the state avoids, and the first idea is defined-risk whenever a defined-risk structure is listed.",
-    "5. because names at least two fact ids with grade above zero, at least one of them a fact the structure's own rules rest on " +
-      "(the state's level " + STATE_FACT.pinned + " when pinned, else " + STATE_FACT.other + ", and its book " + STATE_FACT.book +
+    "5. because names at least two fact ids with grade above zero, at least one of them a fact the structure's own rules rest on, " +
+      "which its line lists after the words rests on (the state's level " + STATE_FACT.pinned + " when pinned, else " + STATE_FACT.other + ", and its book " + STATE_FACT.book +
       "; the volatility premium " + RULE_FACT.vrp + "; the IV percentile " + RULE_FACT.iv + "; the term slope " + RULE_FACT.term +
       "; the skew " + RULE_FACT.skew + "; or the event ratio " + RULE_FACT.event + "), cited by exactly those ids; " +
       "an idea ranks no higher than its weakest fact.",
     "6. Answer verdict stand-aside with no ideas only when that line says the engine stands aside; a stand-aside over ranked " +
-      "ideas is refused.",
+      "ideas is refused, so when the engine ranks ideas, keep at least one of them.",
   ].join("\n");
   const user = "Engine read for " + t + (ctx.sessionDate ? ", session " + ctx.sessionDate : "") + ":\n" + engineLines(eng).join("\n");
   return { system, user };
@@ -1467,7 +1487,8 @@ export function vetEngineReply(reply, context) {
     const because = [...new Set(idea.because.filter((x) => typeof x === "string"))];
     if (because.length < 2 || because.some((id) => !m.has(id) || id === "spot")) { refuse("unknown-id", at); continue; }
     if (because.some((id) => m.get(id).g === 0 || m.get(id).v === null)) { refuse("withheld", at); continue; }
-    if (idea.verdict && !verdictHolds(idea.verdict, st, eng)) { refuse("verdict-false", at); continue; }
+    let said = idea.verdict || null;
+    if (said && !verdictHolds(said, st, eng)) { refuse("verdict-false", at); said = null; }
     if (!kept.length && st.risk !== "defined" && definedListed) { refuse("undefined-first", at); continue; }
     if (!eng.ideas.includes(st.id)) { refuse("not-ranked", at); continue; }
     if (families.has(st.family)) { refuse("dup", at); continue; }
@@ -1475,7 +1496,7 @@ export function vetEngineReply(reply, context) {
     seen.add(st.id);
     families.add(st.family);
     const grade = Math.min(num(st.grade) === null ? 0 : st.grade, ...because.map((id) => m.get(id).g));
-    kept.push({ structure: st.id, verdict: idea.verdict || null, because, grade, from: "model" });
+    kept.push({ structure: st.id, verdict: said, because, grade, from: "model" });
     if (kept.length >= ENGINE_LINES.MAX_IDEAS) break;
   }
   let verdict = typeof reply.verdict === "string" ? reply.verdict : null;

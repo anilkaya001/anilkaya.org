@@ -11,7 +11,7 @@ import * as FLOWS_SCREEN from "./shared/flows-neuron-screen.js";
 import { sessionsBetween } from "./shared/flows-cross.js";
 import { bookRows, runCardEngine, rankModeOf, engineState, engineStale, QUANT_CARD_VERSION } from "./shared/flows-quant-card.js";
 import { cardCarry } from "./shared/flows-quant-engine.js";
-import { RESET_SAID, aiCapNeurons, aiChain, aiCallSignature, cappedAi, emptyNote, fallbackNote, intradayFloorMs, readChain, repliedGuard, retryableGuard, spendShape, thrownThenEmptyNote } from "./shared/flows-ai.js";
+import { RESET_SAID, aiCapNeurons, aiChain, aiCallSignature, cappedAi, readCallSignature, emptyNote, fallbackNote, intradayFloorMs, readChain, repliedGuard, retryableGuard, spendShape, thrownThenEmptyNote } from "./shared/flows-ai.js";
 import { COURSE_STAGE_POINTS } from "./shared/course-points.js";
 import { COURSE_BY_ID, COURSE_BY_SLUG, COURSE_TOPICS, SITE_ORIGIN } from "./shared/course-seo.js";
 import { REVIEW_ITEM_BY_ID } from "./shared/review-manifest.js";
@@ -1285,6 +1285,10 @@ function passthrough(stored) {
 
 const askModel = (env) => aiChain(env)[0] || null;
 
+const neuronChain = (env, context) => (context && context.engine ? readChain(env) : chainFor(env, "neuron"));
+
+const neuronSignature = (env, context) => (context && context.engine ? readCallSignature(env) : aiCallSignature(env));
+
 const ASK_QUESTION_MAX = 400;
 const ASK_BODY_MAX_BYTES = 4096;
 const ASK_FLOOD_PERIOD_S = 60;
@@ -1754,7 +1758,7 @@ async function generateEngineNeuron(env, scope, ctx, fingerprint, plain, chain, 
 
 async function generateNeuron(env, ticker, ctx, fingerprint, startedAt) {
   const scope = "ticker:" + ticker;
-  const chain = chainFor(env, "neuron");
+  const chain = neuronChain(env, ctx);
   const plain = FLOWS_NEURON.deterministicSummary(ctx);
   if (ctx.engine) return generateEngineNeuron(env, scope, ctx, fingerprint, plain, chain, startedAt);
   const stateIdea = FLOWS_NEURON.stateIdea(ctx);
@@ -2096,7 +2100,7 @@ async function tickerNeuron(env, ctx, ticker) {
       { note: "The card for " + ticker + " publishes no feature with a reading this session, " +
         "which is a fact about the card and not about the name." }));
   }
-  const fingerprint = FLOWS_NEURON.contextFingerprint(context) + "|" + aiCallSignature(env);
+  const fingerprint = FLOWS_NEURON.contextFingerprint(context) + "|" + neuronSignature(env, context);
   const prior = neuronFrom(firstRow(n));
   const attempt = neuronFrom(firstRow(g));
   const now = Date.now();
@@ -2129,7 +2133,7 @@ async function tickerNeuron(env, ctx, ticker) {
     }
   }
 
-  const { startedAt, failed } = await markNeuronGenerating(env, NEURON_GEN + scope, fingerprint, askModel(env));
+  const { startedAt, failed } = await markNeuronGenerating(env, NEURON_GEN + scope, fingerprint, neuronChain(env, context)[0] || null);
   if (failed) {
     return stillHolds() ? held(false) : json(shape("unavailable", null,
       { ...STORE_GONE, note: "The store could not record that a reading was started, so none was started." }));

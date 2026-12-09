@@ -177,11 +177,11 @@ export function vendorStub(o = {}) {
 }
 
 let instance = 0;
-export async function client(D1, extra = {}, who = FIXTURE_ROSTER[0]) {
+export async function client(D1, extra = {}, who = FIXTURE_ROSTER[0], mod = null) {
   const env = { DB: D1, SESSION_SECRET, UW_API_KEY: "test-key", UW_BASE: "https://uw.test", FLOWS_CREDENTIALS: JSON.stringify({ [who]: "x".repeat(43) }), ...extra };
   if (env.AI) env.AI = guardAi(env.AI);
   const token = await signFlowsSession(who, env.SESSION_SECRET, 3600, sessionEpoch(env));
-  const worker = (await import("../worker.js?dossier=" + (++instance))).default;
+  const worker = mod ? mod.default : (await import("../worker.js?dossier=" + (++instance))).default;
   return async (route, init = {}) => {
     const background = [];
     const ctx = { waitUntil: (p) => background.push(Promise.resolve(p).catch(() => {})) };
