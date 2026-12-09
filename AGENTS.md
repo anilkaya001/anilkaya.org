@@ -1804,7 +1804,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 344 suites: 266 that need only Node (N), 64 that also
+`tests/suites/` registers 346 suites: 266 that need only Node (N), 66 that also
 need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1894,13 +1894,14 @@ flows-flow-net-render     flows-glance-frame-render flows-glance-live-render  fl
 flows-ground-render       flows-index               flows-kit                 flows-layout-sweep
 flows-layout-sweep-b      flows-link                flows-movelab-render      flows-moves0
 flows-net-render          flows-optics-render       flows-orb-clear-render-a  flows-orb-clear-render-b
-flows-orb-clear-render-c  flows-orb-clear-render-d  flows-pages-render        flows-preclose-cards
-flows-push-render         flows-readers-render      flows-reading-render      flows-render
-flows-response-render     flows-rim-render          flows-rt-client           flows-sfc-firstpaint
-flows-side-keep-render    flows-status-render       flows-strip               flows-surface-render
-flows-ticker              flows-ticker-age-render   flows-ticker-firstpaint-render flows-volmap-render
-flows-waterfall-render-a  flows-waterfall-render-b  flows-waterfall-render-c  flows-wide-render
-landing-motion            market-ticker             placement                 site-ground-render
+flows-orb-clear-render-c  flows-orb-clear-render-d  flows-pages-render        flows-preclose-cards-a
+flows-preclose-cards-b    flows-preclose-cards-c    flows-push-render         flows-readers-render
+flows-reading-render      flows-render              flows-response-render     flows-rim-render
+flows-rt-client           flows-sfc-firstpaint      flows-side-keep-render    flows-status-render
+flows-strip               flows-surface-render      flows-ticker              flows-ticker-age-render
+flows-ticker-firstpaint-render flows-volmap-render       flows-waterfall-render-a  flows-waterfall-render-b
+flows-waterfall-render-c  flows-wide-render         landing-motion            market-ticker
+placement                 site-ground-render
 ```
 <!-- /gen:suites-local -->
 
