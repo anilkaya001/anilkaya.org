@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import * as REAL from "../shared/flows-fall-note.js";
 import { holdMilli, modelInput } from "../shared/flows-ai.js";
 import { FALL_RULE } from "../shared/flows-fall.js";
+import { repeatSaid } from "../shared/flows-fall-repeat.js";
 import { loadMutated } from "./truth/mutants.mjs";
 
 let checks = 0;
@@ -269,6 +270,57 @@ function leafBattery(M) {
   deep(sent.map((n) => n.ck), ["b", "c"], "the notes sent are the newest first, capped");
   want(!("guard" in sent[0]), "and carry no guard text");
   want(M.noteMode({ FLOWS_FALL_NOTE: "model" }) === "model" && M.noteMode({ FLOWS_FALL_NOTE: "off" }) === "off" && M.noteMode({}) === "rule" && M.noteMode({ FLOWS_FALL_NOTE: "Model " }) === "model" && M.noteMode({ FLOWS_FALL_NOTE: "modle" }) === "rule", "the switch is model, off, or the rule's note");
+  const REP = { n: 2, of: 4, cut: 1, days: ["2026-09-29", "2026-09-25"], other: 1 };
+  const rf = (rep, o = {}, rows = [row({ z: 2.36, ivg: 12.34 })]) => M.noteFacts(cluster(o), rows, { ctx: ctx(), session: DAY, repeat: rep });
+  const r1 = rf(REP);
+  want(r1.slots.keptStrong === "at least 2 of the 4 kept sessions before this one" && r1.slots.keptDays === "Sep 29, Sep 25" && JSON.stringify(r1.repeat) === JSON.stringify({ n: 2, of: 4, cut: 1 }),
+    "REPEAT: the note's facts carry in how many of the kept sessions before this one the same name and right were strong, a floor when a kept session was cut, and their dates (" + r1.slots.keptStrong + " | " + r1.slots.keptDays + ")");
+  const r2 = rf({ n: 1, of: 1, cut: 0, days: ["2026-09-29"], other: 0 });
+  want(r2.slots.keptStrong === "the kept session before this one" && r2.slots.keptDays === "Sep 29", "one kept session is the kept session before this one (" + r2.slots.keptStrong + ")");
+  const many = rf({ n: 7, of: 12, cut: 0, days: ["2026-09-29", "2026-09-28", "2026-09-25", "2026-09-24", "2026-09-23", "2026-09-22", "2026-09-19"], other: 0 });
+  want(many.slots.keptStrong === "7 of the 12 kept sessions before this one" && many.slots.keptDays === "Sep 29, Sep 28, Sep 25, Sep 24, Sep 23 and 2 more", "five dates are named and the rest counted (" + many.slots.keptDays + ")");
+  const repBads = [null, {}, { n: 0, of: 4, cut: 0, days: [], other: 1 }, { ...REP, days: ["2026-09-30", "2026-09-25"] }, { ...REP, days: ["2026-09-25", "2026-09-29"] }, { ...REP, days: ["2026-09-29"] },
+    { ...REP, of: 1 }, { ...REP, cut: 5 }, { ...REP, n: 2.5 }, { ...REP, days: ["2026-09-29", "2026-13-01"] }, { ...REP, days: ["2026-09-29", "2026-09-29"] }];
+  want(repBads.every((b) => { const g = rf(b); return !("keptStrong" in g.slots) && !("keptDays" in g.slots) && g.repeat === null; }),
+    "and no repeat for none, a day on the session, days out of order, a count its days disagree with, more strong than kept, a floor past the kept, a fraction, an impossible or repeated date");
+  want(rf(REP, { r: "x" }).repeat === null && M.noteFacts(cluster(), [row()], { ctx: ctx(), session: null, repeat: REP }).repeat === null, "nor for a cluster with no right or no session to count before");
+  const plainRep = rf(REP, {}, [row()]);
+  const plainNone = rf(null, {}, [row()]);
+  const rr = M.ruleNote(plainRep);
+  const vr = M.vetNote(rr.raw, plainRep);
+  want(vr.ok && vr.dropped.length === 0 && rr.text.endsWith(" " + repeatSaid(REP, NAME, "c")), "the rule's note ends with the site's own repeat sentence and passes every check (" + rr.text.slice(-110) + ")");
+  const lone1 = rf({ n: 1, of: 1, cut: 0, days: ["2026-09-29"], other: 0 }, {}, [row()]);
+  want(M.ruleNote(lone1).text.endsWith(" " + repeatSaid({ n: 1, of: 1, cut: 0, days: ["2026-09-29"], other: 0 }, NAME, "c")), "and its one-session form (" + M.ruleNote(lone1).text.slice(-70) + ")");
+  want(!/kept session/.test(M.ruleNote(plainNone).text), "and says nothing of kept sessions without a repeat");
+  want(M.noteLimits(plainRep).sentences === M.FALL_NOTE.sentencesMax + 1 && M.noteLimits(plainNone).sentences === M.FALL_NOTE.sentencesMax, "a repeat makes room for one more sentence");
+  const pr = M.notePrompt(plainRep).user;
+  want(pr.includes("{{keptStrong}}: at least 2 of the 4 kept sessions before this one, " + M.FALL_NOTE_SLOTS.keptStrong) && pr.includes("{{keptDays}}: Sep 29, Sep 25, " + M.FALL_NOTE_SLOTS.keptDays)
+    && pr.includes("were also strong in {{keptStrong}}: {{keptDays}}") && /never who placed them/.test(pr), "the model is shown the repeat slots, the sentence they make, and that it says nothing of who placed the prints");
+  want(!M.notePrompt(plainNone).user.includes("keptStrong"), "and nothing of kept sessions without a repeat");
+  const fourth = "{{ticker}} {{right}} prints drew {{premium}} in {{prints}} prints. The prints alone do not show whether the buyer holds the stock. The best print alone was {{sizeOi}} the contract's open interest. {{ticker}} {{right}}s were also strong in {{keptStrong}}: {{keptDays}}.";
+  const k4 = M.vetNote(fourth, plainRep);
+  want(k4.ok && k4.dropped.length === 0 && k4.text.endsWith("were also strong in at least 2 of the 4 kept sessions before this one: Sep 29, Sep 25."), "a model's fourth sentence on the repeat is kept (" + (k4.ok ? k4.text.slice(-60) : k4.why) + ")");
+  for (const text of ["{{ticker}} {{right}} prints drew {{premium}}, the same buyer as before.", "{{ticker}} {{right}} prints drew {{premium}} in an accumulation.", "{{ticker}} {{right}} prints drew {{premium}}, building a position.",
+    "{{ticker}} {{right}} prints drew {{premium}}, repeat buying.", "{{ticker}} {{right}} prints drew {{premium}} in a stake-building pattern.", "{{ticker}} {{right}} prints drew {{premium}} from the same desk."]) {
+    const v = M.vetNote(text, plainRep);
+    want(!v.ok && v.why === "who", "a repeat read as one holder is refused as who: " + text.slice(34) + " (" + (v.ok ? "kept" : v.why) + ")");
+  }
+  const long = "{{ticker}} {{right}} prints drew {{premium}} across {{prints}} prints and {{strikes}} strikes between {{first}} and {{last}}, the largest of them paid on the ask side and sized well above the open interest of each contract the prints used through the session.";
+  const lng = M.vetNote([long, long, long].join(" "), f);
+  want(lng.ok && M.splitSentences(lng.raw).length === 2 && lng.dropped.length === 1 && lng.dropped[0].why === "extra" && lng.text.length <= M.FALL_NOTE.textMax,
+    "a reply past the note's length keeps the leading sentences that fit and counts the rest as extra (" + (lng.ok ? M.splitSentences(lng.raw).length + " " + JSON.stringify(lng.dropped) : lng.why) + ")");
+  const fat = M.noteFacts(cluster({ ox: 2, oxp: 9, oxf: 0, pk: 5, pf: 2, pn: ["SYA202", "SYB303"], fd: 1, fdw: "2026-10-05", ivp: 92 }), [row({ z: 2.36, ivg: 12.34 })], { ctx: ctx(), session: DAY, repeat: REP });
+  const fit = M.noteFacts(cluster({ ox: 2, oxp: 9, oxf: 0, fd: 1, fdw: "2026-10-05", ivp: 92 }), [row({ z: 2.36, ivg: 12.34 })], { ctx: ctx(), session: DAY, repeat: REP });
+  const ft = M.ruleNote(fit);
+  want(ft.text.length <= M.FALL_NOTE.textMax && /were also strong in/.test(ft.text) && /FDA/.test(ft.text) && /at the flag line/.test(ft.text) && /typical moves/.test(ft.text) && M.vetNote(ft.raw, fit).ok,
+    "the rule's note keeps every sentence when they fit (" + ft.text.length + " characters)");
+  const fr = M.ruleNote(fat);
+  want(fr.text.length <= M.FALL_NOTE.textMax && /were also strong in/.test(fr.text) && /FDA/.test(fr.text) && /typical moves/.test(fr.text) && !/at the flag line/.test(fr.text) && M.vetNote(fr.raw, fat).ok,
+    "and when they do not, sheds the breadth first (" + fr.text.length + " characters)");
+  const over = { ...fat, slots: Object.freeze({ ...fat.slots, keptDays: fat.slots.keptDays + ", " + "Sep 1, ".repeat(60) + "Sep 1" }) };
+  const ov = M.ruleNote(over);
+  want(ov.text.length <= M.FALL_NOTE.textMax && /FDA/.test(ov.text) && !/at the flag line/.test(ov.text) && !/typical moves/.test(ov.text) && !/kept sessions/.test(ov.text),
+    "past the note's length the rule sheds the breadth, then the norms, then the repeat, and keeps the FDA (" + ov.text.length + ": " + ov.text.slice(-90) + ")");
   return bad;
 }
 
@@ -282,7 +334,7 @@ const PLANTS = [
   { name: "a name matched at the end of a longer one", transforms: [["(?<![A-Za-z0-9.{-])", ""]] },
   { name: "a date that only starts with the expiry read as it", transforms: [["(?![A-Za-z0-9}-]|\\\\.[A-Za-z0-9])", "(?![}])"]] },
   { name: "implied volatility refused as an inference", transforms: [["implied(?!\\\\s+(?:volatility|vol|move)\\\\b)", "implied"]] },
-  { name: "the breadth sentence never written", transforms: [["  if (breadth) parts.push(breadth);\n", ""]] },
+  { name: "the breadth sentence never written", transforms: [["  if (breadth) more.push({ key: \"breadth\", raw: breadth });\n", ""]] },
   { name: "no room kept for the breadth sentence", transforms: [["(fdaNamed(facts) ? 1 : 0) + (facts && facts.breadth ? 1 : 0)", "(fdaNamed(facts) ? 1 : 0)"]] },
   { name: "none said from a full book in the note", transforms: [[": floor ? null : \"none of its \" + pk", ": \"none of its \" + pk"]] },
   { name: "a single partner counted in the note", transforms: [["Number.isSafeInteger(cluster.pk) && cluster.pk >= 2 &&", "Number.isSafeInteger(cluster.pk) && cluster.pk >= 1 &&"]] },
@@ -291,9 +343,9 @@ const PLANTS = [
   { name: "the FDA named whatever the calendar says", transforms: [["(w === \"FDA\" && named)) continue;", "w === \"FDA\") continue;"]] },
   { name: "an overlapping window said as dated", transforms: [["  if (named && facts.fda === \"overlap\" && /\\bFDA\\b/.test(bare) && !/\\bwindow\\b/i.test(bare)) return { ok: false, why: \"fda-window\", culprit: \"FDA\" };\n", ""]] },
   { name: "overlap read as within", transforms: [["fda: fd === 1 ? \"within\" : fd === 2 ? \"overlap\"", "fda: fd === 1 || fd === 2 ? \"within\" : fd === 2 ? \"overlap\""]] },
-  { name: "the FDA left out of the rule's note", transforms: [["  if (Object.hasOwn(FDA_RULE_SAID, facts.fda)) parts.push(FDA_RULE_SAID[facts.fda]);\n", ""]] },
+  { name: "the FDA left out of the rule's note", transforms: [["  if (Object.hasOwn(FDA_RULE_SAID, facts.fda)) more.push({ key: \"fda\", raw: FDA_RULE_SAID[facts.fda] });\n", ""]] },
   { name: "the FDA left out of the prompt", transforms: [["  if (Object.hasOwn(FDA_SAID, facts.fda)) lines.push(FDA_SAID[facts.fda]);\n", ""]] },
-  { name: "no room for the FDA sentence", transforms: [["  const extra = (fdaNamed(facts) ? 1 : 0) + (facts && facts.breadth ? 1 : 0);", "  const extra = facts && facts.breadth ? 1 : 0;"]] },
+  { name: "no room for the FDA sentence", transforms: [["  const extra = (fdaNamed(facts) ? 1 : 0) + (facts && facts.breadth ? 1 : 0) + (facts && facts.repeat ? 1 : 0);", "  const extra = (facts && facts.breadth ? 1 : 0) + (facts && facts.repeat ? 1 : 0);"]] },
   { name: "the best print's state over the cluster's", transforms: [["  const fd = fdaCodeOk(cluster.fd) ? cluster.fd : top && fdaCodeOk(top.fd) ? top.fd : null;", "  const fd = top && fdaCodeOk(top.fd) ? top.fd : fdaCodeOk(cluster.fd) ? cluster.fd : null;"]] },
   { name: "a forged window kept on the strong row", transforms: [["    fd: fdaCodeOk(c.fd) ? c.fd : null, fdw: fdaCodeOk(c.fd) && fdaWindowOk(c.fdw) ? c.fdw : null,\n    nb:", "    fd: c.fd, fdw: c.fdw,\n    nb:"]] },
   { name: "control characters kept in a headline", transforms: [["  const t = h.replace(HIDDEN_RE, \" \").replace(/\\s+/g, \" \").trim();", "  const t = h.trim();"]] },
@@ -327,10 +379,27 @@ const PLANTS = [
   { name: "above and below swapped", transforms: [["(gap > 0 ? \"above\" : \"below\")", "(gap > 0 ? \"below\" : \"above\")"]] },
   { name: "the gap read as a fraction", transforms: [["const v = fixedHalfUp(Math.abs(gap), 1);", "const v = fixedHalfUp(Math.abs(gap) * 100, 1);"]] },
   { name: "every ordinal a th", transforms: [["  return n + (t >= 11 && t <= 13 ? \"th\" : n % 10 === 1 ? \"st\" : n % 10 === 2 ? \"nd\" : n % 10 === 3 ? \"rd\" : \"th\");", "  return n + \"th\";"]] },
-  { name: "the rule's note without the norms", transforms: [["  if (norm) parts.push(norm);\n", ""]] },
+  { name: "the rule's note without the norms", transforms: [["  if (norm) more.push({ key: \"norm\", raw: norm });\n", ""]] },
   { name: "the percentile without its gap", transforms: [["    ivPct: top && finite(top.ivg) ? ivPctText(cluster.ivp) : null,", "    ivPct: ivPctText(cluster.ivp),"]] },
   { name: "an unheard stretch after said to hold no headline", transforms: [["after: na !== null ? true : cluster.nau === 1 ? null : false },", "after: na !== null },"]] },
   { name: "the norms from the cluster's last print", transforms: [["    stretch: top ? stretchText(top.z) : null,", "    stretch: mine.length ? stretchText(mine[mine.length - 1].z) : null,"]] },
+  { name: "the repeat never offered", transforms: [["  const kept = plural ? repeatOk(repeat, session) : null;", "  const kept = null;"]] },
+  { name: "a repeat for a cluster with no right", transforms: [["  const kept = plural ? repeatOk(repeat, session) : null;", "  const kept = repeatOk(repeat, session);"]] },
+  { name: "a kept day on the session counted", transforms: [[" || !(days[i] < session)", ""]] },
+  { name: "kept days out of order accepted", transforms: [[" || (i > 0 && !(days[i] < days[i - 1]))", ""]] },
+  { name: "more strong than kept", transforms: [["n < 1 || of < n || cut", "n < 1 || cut"]] },
+  { name: "no room for the repeat sentence", transforms: [["  const extra = (fdaNamed(facts) ? 1 : 0) + (facts && facts.breadth ? 1 : 0) + (facts && facts.repeat ? 1 : 0);", "  const extra = (fdaNamed(facts) ? 1 : 0) + (facts && facts.breadth ? 1 : 0);"]] },
+  { name: "the repeat left out of the prompt", transforms: [["  if (facts.repeat) lines.push(REPEAT_SAID(facts.repeat));\n", ""]] },
+  { name: "the repeat left out of the rule's note", transforms: [["  if (again) more.push({ key: \"repeat\", raw: again });\n", ""]] },
+  { name: "accumulation allowed", transforms: [["|accumulat\\\\w*", ""]] },
+  { name: "the same buyer allowed", transforms: [["|same (?:buyers?|traders?|accounts?|part(?:y|ies)|desks?|funds?|hands?)", ""]] },
+  { name: "position building allowed", transforms: [["|build(?:s|ing|t)? (?:up )?(?:a |an |the |its )?(?:positions?|stakes?)|(?:position|stake)[- ]building", ""]] },
+  { name: "repeat buying allowed", transforms: [["|repeat(?:ed)? buy(?:ers?|ing)", ""]] },
+  { name: "a long reply refused whole", transforms: [["  while (chosen.length > 1 && !fits(chosen)) chosen = chosen.slice(0, -1);\n", ""]] },
+  { name: "the trimmed sentences not counted", transforms: [["dropped.concat(kept.slice(chosen.length).map(", "dropped.concat(kept.slice(lim.sentences).map("]] },
+  { name: "the rule's note never shed", transforms: [["    if (fillNote(joined(keep), facts).length <= FALL_NOTE.textMax) break;\n    keep = keep.filter((m) => m.key !== key);\n", "    break;\n"]] },
+  { name: "the FDA shed before the repeat", transforms: [["[\"breadth\", \"norm\", \"repeat\", \"fda\"]", "[\"breadth\", \"norm\", \"fda\", \"repeat\"]"]] },
+  { name: "the repeat shed before the breadth", transforms: [["[\"breadth\", \"norm\", \"repeat\", \"fda\"]", "[\"repeat\", \"breadth\", \"norm\", \"fda\"]"]] },
 ];
 
 {
@@ -378,6 +447,21 @@ const PLANTS = [
     ok(used && used.calls === 1 && used.exact === 0 && used.guessed === 0 && used.tokens_in === 600 && used.tokens_out === 80 &&
       used.milli === Math.ceil((600 * 5500 + 80 * 36400) / 1e3), "the spend is settled where the cap reserves against it, priced at the model's rate (" + JSON.stringify(used) + ")");
     eq(w.f.db.prepare("SELECT count(*) AS n FROM flows_ai_hold").get().n, 0, "with its hold dropped");
+  }
+  {
+    const w = world("{{ticker}} calls drew {{premium}} in {{prints}} prints.");
+    w.f.db.prepare("INSERT INTO flows_fall_day (session, written_at, n, payload) VALUES (?, ?, ?, ?)").run("2026-09-29", 1, 1, JSON.stringify({ v: 1, session: "2026-09-29", cut: 0, clusters: [{ t: NAME, r: "c" }] }));
+    const index = await w.pulse.loadFallRepeat();
+    deep(index, { v: 1, sessions: ["2026-09-29"], cut: [0], names: { [NAME]: [[0, 1]] } }, "THE WORKER'S PULSE reads the kept sessions' repeat index for the hub's notes");
+    ok(typeof w.pulse.hub.loadFallRepeat === "function", "and hands the hub that loader");
+  }
+  {
+    const READ = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+    const w = world("{{ticker}} {{right}} prints drew {{premium}} in {{prints}} prints.", { FLOWS_READ_MODEL: READ, FLOWS_READ_NEURONS: "27273,109091,545" });
+    const said = await w.pulse.noteFall(facts);
+    ok(w.calls.length === 1 && w.calls[0].model === READ && said.by === "model" && said.model === READ,
+      "THE NOTE'S MODEL: the note is asked of the read chain's model first, as the live read and the overnight read are (" + (w.calls[0] && w.calls[0].model) + ")");
+    deep(w.outcomes(), [{ surface: "fall", outcome: "clean", reason: "", n: 1 }], "and its outcome stays under the note's own surface");
   }
   {
     const w = world("{{ticker}} calls drew {{premium}} in 7 prints. Insiders were buying.");
@@ -433,7 +517,7 @@ const PLANTS = [
     const said = await w.pulse.noteFall(facts);
     ok(w.calls.length === 0 && said.by === "rule" && said.guard === "no-model", "with no model configured the rule's note stands");
   }
-  ok(G.aiGuardStats().allowed - before === 6 && G.aiGuardStats().refused === 0, "every model call went through cappedAi (" + JSON.stringify(G.aiGuardStats()).slice(0, 80) + ")");
+  ok(G.aiGuardStats().allowed - before === 7 && G.aiGuardStats().refused === 0, "every model call went through cappedAi (" + JSON.stringify(G.aiGuardStats()).slice(0, 80) + ")");
 }
 
 console.log(`✓ flows-fall-note: ${checks} checks — the Neuron's Waterfall note: every figure printed by the site from slots, no headline text shown to the model, digits, number words, forecasts, attributions, advice, inference, markup and other names refused sentence by sentence, the rule's own note passing the same checks for every lead, a note once at the strong line and once more on a doubled premium, and ${PLANTS.length} planted wrong builds that each fail`);
