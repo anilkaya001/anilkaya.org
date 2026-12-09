@@ -250,6 +250,28 @@ function tideRules(payload, structural) {
   if (at >= 0) structural.push({ code: CODES.badShape, path: "days[" + at + "]" });
 }
 
+function rotationFlowRules(payload, structural) {
+  if (payload.v !== 1) structural.push({ code: CODES.schemaVersion, path: "v" });
+  const d = payload.d;
+  if (!Array.isArray(d) || d.length === 0) { structural.push({ code: CODES.badShape, path: "d" }); return; }
+  let before = "";
+  const at = d.findIndex((day) => {
+    const bad = typeof day !== "string" || !DAY_GRAMMAR.test(day) || day <= before;
+    before = day;
+    return bad;
+  });
+  if (at >= 0) structural.push({ code: CODES.badShape, path: "d[" + at + "]" });
+  for (const col of ["g", "n"]) {
+    const m = payload[col];
+    if (!m || typeof m !== "object" || Array.isArray(m)) { structural.push({ code: CODES.badShape, path: col }); continue; }
+    for (const [t, arr] of Object.entries(m)) {
+      const bad = !TICKER_GRAMMAR.test(t) || !Array.isArray(arr) || arr.length !== d.length ||
+        arr.some((v) => v !== null && !(Number.isSafeInteger(v) && (col === "n" || v >= 0)));
+      if (bad) structural.push({ code: CODES.badShape, path: col + "." + t });
+    }
+  }
+}
+
 function quotesRules(payload, structural) {
   if (payload.v !== 1) structural.push({ code: CODES.schemaVersion, path: "v" });
   if (!(typeof payload.px === "number" && payload.px > 0)) structural.push({ code: CODES.badShape, path: "px" });
@@ -327,6 +349,7 @@ export function validate(key, payload, ctx = {}) {
     } else if (p.id.startsWith("flowlab-")) flowlabRules(p.id, payload, structural);
     else if (p.id === "names") namesRules(payload, structural);
     else if (p.id === "tide-daily") tideRules(payload, structural);
+    else if (p.id === "rotation-flow") rotationFlowRules(payload, structural);
     else if (p.id === "universe") universeRules(payload, structural, flags);
     else if (p.id === "roster") rosterRules(payload, structural);
     else if (p.id === "meta") {
