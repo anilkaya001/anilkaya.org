@@ -220,3 +220,4 @@ Closed: pull request 358 (the wires pages showing what was measured), withdrawn 
 - A working tree is snapshotted to `claude/wip/<branch>` after each milestone and before a long wait. The snapshot is built from a temporary index, so it never touches the tree it copies.
 - Production payloads pulled for review stay outside the repository and are never committed.
 - `scripts/deploy.mjs` deploys only when the checkout is `origin/main` and the `test` check on that commit succeeded.
+- The file map lives in `docs/file-map.md`, generated with `docs/index.md` by `node scripts/gen-docs.mjs`; `AGENTS.md` keeps the standing rules, the architecture and a pointer (713,781 to 143,442 bytes, 80% less to read at the start of a session).
