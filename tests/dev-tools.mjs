@@ -161,6 +161,6 @@ await bad("scripts/dev/gh.mjs", 'r.conclusion !== "skipped" && ', "", (m) => ok(
 await bad("scripts/dev/pr-wait.mjs", 'last.green ? "green" : "red"', '"green"', async (m) => { const r = await m.waitForChecks(SHA, { read: () => summarize([run("a", "completed", "failure")]), ...clock() }); ok(r.state === "red"); }, "a red wait reports green");
 await bad("scripts/dev/worktrees.mjs", "if (dirty) return", "if (false) return", (m) => ok(m.classify({ dirty: true, ahead: 0, mergedIntoMain: true, hasRemote: true }).keep), "dirty work is not kept");
 await bad("scripts/prepush.mjs", "(s.medianS || 0) < CHEAP_SECONDS", "(s.medianS || 0) < 0", (m) => ok(m.plan({ suites, changed: [], selected: [], withBrowser: false }).run.includes("tiny")), "the cheap set is empty");
-await bad("scripts/prepush.mjs", 'const run = known.filter((n) => byName.get(n).class === "N" || withBrowser);', "const run = known;", (m) => ok(!m.plan({ suites, changed: [], selected: ["page"], withBrowser: false }).run.includes("page")), "browser suites run by default");
+await bad("scripts/prepush.mjs", 'const run = known.filter((n) => withBrowser || (byName.get(n).class === "N" && !usesBrowser(byName.get(n))));', "const run = known;", (m) => ok(!m.plan({ suites, changed: [], selected: ["page"], withBrowser: false }).run.includes("page")), "browser suites run by default");
 
 console.log(`dev-tools: ${checks} checks`);

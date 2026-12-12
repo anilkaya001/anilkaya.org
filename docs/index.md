@@ -3577,7 +3577,7 @@ Shared test helpers: source scans, the browser launcher, the served-tree walk, t
 | File | Exports | Suites |
 |---|---|---|
 | `tests/lib/ai-guard.mjs` | `tests/lib/ai-guard.mjs#AI_BROKER`, `tests/lib/ai-guard.mjs#AI_HOME`, `tests/lib/ai-guard.mjs#aiGuardStats`, `tests/lib/ai-guard.mjs#assertAiGuarded`, `tests/lib/ai-guard.mjs#bindingReads`, `tests/lib/ai-guard.mjs#callArgs`, `tests/lib/ai-guard.mjs#cappedAiSpan`, `tests/lib/ai-guard.mjs#checkModelCalls`, `tests/lib/ai-guard.mjs#guardAi`, `tests/lib/ai-guard.mjs#insideCappedAi`, `tests/lib/ai-guard.mjs#modelCallFiles`, `tests/lib/ai-guard.mjs#modelCallReport`, `tests/lib/ai-guard.mjs#spendReaderArg` | flows-ai-broker, flows-ask-tools, flows-card-pack, flows-dossier-reads, flows-fall-debrief, flows-fall-note and 8 more |
-| `tests/lib/browser.mjs` | `tests/lib/browser.mjs#CHROMIUM_PATH_VAR`, `tests/lib/browser.mjs#launch`, `tests/lib/browser.mjs#launchOptions` | approval-frames, architecture, ci-affected, contracts, docs, flows-board-hit-render and 69 more |
+| `tests/lib/browser.mjs` | `tests/lib/browser.mjs#CHROMIUM_PATH_VAR`, `tests/lib/browser.mjs#launch`, `tests/lib/browser.mjs#launchOptions` | approval-frames, architecture, ci-affected, contracts, dev-tools, docs and 70 more |
 | `tests/lib/cpu-budget.mjs` | `tests/lib/cpu-budget.mjs#CPU_CLOCK`, `tests/lib/cpu-budget.mjs#assertBudget`, `tests/lib/cpu-budget.mjs#checkBudget`, `tests/lib/cpu-budget.mjs#clockResolution`, `tests/lib/cpu-budget.mjs#compare`, `tests/lib/cpu-budget.mjs#cpuClock`, `tests/lib/cpu-budget.mjs#cpuNow`, `tests/lib/cpu-budget.mjs#measure`, `tests/lib/cpu-budget.mjs#referenceKernel`, `tests/lib/cpu-budget.mjs#summarize` | contracts, flows-ai-salvage, flows-conviction, flows-premium-rank, flows-quant, flows-targets and 1 more |
 | `tests/lib/d1-fake.mjs` | `tests/lib/d1-fake.mjs#SCHEMA`, `tests/lib/d1-fake.mjs#fakeD1` | contracts, flows-ai-broker, flows-design2-render, flows-dispatch-check, flows-door-v2, flows-engine-budget and 22 more |
 | `tests/lib/fixture-roster.mjs` | `tests/lib/fixture-roster.mjs#FIXTURE_MEMBER`, `tests/lib/fixture-roster.mjs#FIXTURE_MEMBER_2`, `tests/lib/fixture-roster.mjs#FIXTURE_OWNER`, `tests/lib/fixture-roster.mjs#FIXTURE_ROSTER` | browser, flows, flows-ask-tools, flows-bars, flows-basis, flows-board-render and 37 more |
@@ -4210,7 +4210,7 @@ The local gate before a push, a ladder: `node scripts/prepush.mjs [--base=<ref>]
 
 | File | Exports | Suites |
 |---|---|---|
-| `scripts/prepush.mjs` | `scripts/prepush.mjs#ALWAYS`, `scripts/prepush.mjs#CHEAP_SECONDS`, `scripts/prepush.mjs#ROOT`, `scripts/prepush.mjs#RULES`, `scripts/prepush.mjs#emitDirFor`, `scripts/prepush.mjs#main`, `scripts/prepush.mjs#parseArgs`, `scripts/prepush.mjs#plan` | dev-tools |
+| `scripts/prepush.mjs` | `scripts/prepush.mjs#ALWAYS`, `scripts/prepush.mjs#CHEAP_SECONDS`, `scripts/prepush.mjs#ROOT`, `scripts/prepush.mjs#RULES`, `scripts/prepush.mjs#emitDirFor`, `scripts/prepush.mjs#launchesBrowser`, `scripts/prepush.mjs#main`, `scripts/prepush.mjs#parseArgs`, `scripts/prepush.mjs#plan` | dev-tools |
 
 ### `.github/workflows/flows-pipeline.yml`, `.github/workflows/flows-probe.yml`
 
