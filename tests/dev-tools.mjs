@@ -7,6 +7,7 @@ import { waitForChecks, exitCode } from "../scripts/dev/pr-wait.mjs";
 import { windowRefusal, gapRefusal, deployRefusals, mergeRefusals, releaseOf, verifyLive, merge, deploy, markerPath, DEPLOY_GAP_MS } from "../scripts/dev/ship.mjs";
 import { parseList, classify, safeToRemove } from "../scripts/dev/worktrees.mjs";
 import { plan, parseArgs, emitDirFor, launchesBrowser, ALWAYS, CHEAP_SECONDS } from "../scripts/prepush.mjs";
+import { keyOf, inputsOf, load, lookup, record, passedNames, cachePath } from "./lib/result-cache.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
 let checks = 0;
@@ -162,5 +163,51 @@ await bad("scripts/dev/pr-wait.mjs", 'last.green ? "green" : "red"', '"green"', 
 await bad("scripts/dev/worktrees.mjs", "if (dirty) return", "if (false) return", (m) => ok(m.classify({ dirty: true, ahead: 0, mergedIntoMain: true, hasRemote: true }).keep), "dirty work is not kept");
 await bad("scripts/prepush.mjs", "(s.medianS || 0) < CHEAP_SECONDS", "(s.medianS || 0) < 0", (m) => ok(m.plan({ suites, changed: [], selected: [], withBrowser: false }).run.includes("tiny")), "the cheap set is empty");
 await bad("scripts/prepush.mjs", 'const run = known.filter((n) => withBrowser || (byName.get(n).class === "N" && !usesBrowser(byName.get(n))));', "const run = known;", (m) => ok(!m.plan({ suites, changed: [], selected: ["page"], withBrowser: false }).run.includes("page")), "browser suites run by default");
+
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "rc-"));
+  const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
+  put("tests/package.json", JSON.stringify({ scripts: { "test:a": "node a.mjs" } }));
+  put("tests/package-lock.json", "{}");
+  put("tests/a.mjs", 'import "./lib/h.mjs";');
+  put("tests/lib/h.mjs", "export const h = 1;");
+  put("data/x.json", "1");
+  put("tests/suites/a.json", "{}");
+  const suite = { name: "a", class: "N", covers: ["data/*.json"], timing: false };
+  const tracked = ["tests/package.json", "tests/package-lock.json", "tests/a.mjs", "tests/lib/h.mjs", "data/x.json", "tests/suites/a.json", "other.txt"];
+  const key = (extra = {}, s2 = suite) => keyOf(root, s2, { tracked, env: {}, ...extra });
+  const base = key();
+  eq(key(), base, "the same inputs give the same key");
+  ok(inputsOf(root, suite, tracked).includes("tests/lib/h.mjs") && inputsOf(root, suite, tracked).includes("data/x.json") && !inputsOf(root, suite, tracked).includes("other.txt"), "the closure, the covers and the lockfile are inputs and an unrelated file is not");
+  put("tests/lib/h.mjs", "export const h = 2;");
+  ok(key() !== base, "an edit to a file in the closure moves the key");
+  put("tests/lib/h.mjs", "export const h = 1;");
+  eq(key(), base, "putting the edit back restores the key");
+  put("data/x.json", "2");
+  ok(key() !== base, "an edit to a covered file moves the key");
+  put("data/x.json", "1");
+  put("tests/package-lock.json", '{"a":1}');
+  ok(key() !== base, "the lockfile moves the key");
+  put("tests/package-lock.json", "{}");
+  put("other.txt", "z");
+  eq(key(), base, "a file the suite does not read leaves the key alone");
+  ok(key({ version: "v0.0.0" }) !== base && key({ env: { FLOWS_TEST_SANDBOX: "1" } }) !== base, "the Node version and the sandbox flag move the key");
+  const file = path.join(root, "cache.json");
+  eq(load(file), {}, "no cache file is an empty table");
+  let table = record(file, {}, suite, base, { now: 5, head: "h" });
+  ok(lookup(table, suite, base) !== null && lookup(load(file), suite, base) !== null, "a recorded green is found again, from disk too");
+  ok(lookup(table, suite, "other") === null && lookup(table, { name: "b" }, base) === null, "another key or another suite is never a hit");
+  const timing = { ...suite, timing: true };
+  ok(Object.keys(record(file, {}, timing, base)).length === 0 && lookup({ a: { key: base } }, timing, base) === null, "a timing suite is never cached nor reused");
+  fs.writeFileSync(file, "not json");
+  eq(load(file), {}, "a corrupt cache file is an empty table");
+  eq(passedNames("  1  run  passed  5.0  12\n2  dev-tools  failed (exit 1)  0.1\n3  docs  passed  4.7  2914\n"), ["run", "docs"], "only passed rows are read from the table");
+  ok(cachePath("/a", "/t") !== cachePath("/b", "/t") && cachePath("/a", "/t").startsWith("/t/"), "each checkout has its own cache file");
+}
+await bad("tests/lib/result-cache.mjs", "return !suite.timing && hit && hit.key === key ? hit : null;", "return hit ? hit : null;", (m) => ok(m.lookup({ a: { key: "x" } }, { name: "a" }, "y") === null), "a stale key is reused");
+await bad("tests/lib/result-cache.mjs", "if (suite.timing) return table;", "", (m) => ok(Object.keys(m.record(path.join(os.tmpdir(), "rc-x.json"), {}, { name: "t", timing: true }, "k")).length === 0), "a timing suite is cached");
+await bad("tests/lib/result-cache.mjs", 'for (const f of tracked) if ((suite.covers || []).some((c) => globMatches(c, f))) files.add(f);', "", (m) => ok(m.inputsOf(process.cwd(), { name: "dev-tools", covers: ["scripts/dev/*.mjs"] }).includes("scripts/dev/ship.mjs")), "covers are not inputs");
+await bad("tests/lib/result-cache.mjs", 'sandbox ${env.FLOWS_TEST_SANDBOX === "1"}', "sandbox false", (m) => ok(m.keyOf(process.cwd(), { name: "dev-tools" }, { env: { FLOWS_TEST_SANDBOX: "1" } }) !== m.keyOf(process.cwd(), { name: "dev-tools" }, { env: {} })), "the sandbox flag is ignored");
+await bad("tests/lib/result-cache.mjs", "passed\\b", "(?:passed|failed)\\b", (m) => ok(m.passedNames("1  x  failed (exit 1)  1").length === 0), "a failed row is recorded");
 
 console.log(`dev-tools: ${checks} checks`);

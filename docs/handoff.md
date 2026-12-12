@@ -221,3 +221,4 @@ Closed: pull request 358 (the wires pages showing what was measured), withdrawn 
 - Production payloads pulled for review stay outside the repository and are never committed.
 - `scripts/deploy.mjs` deploys only when the checkout is `origin/main` and the `test` check on that commit succeeded.
 - The file map lives in `docs/file-map.md`, generated with `docs/index.md` by `node scripts/gen-docs.mjs`; `AGENTS.md` keeps the standing rules, the architecture and a pointer (713,781 to 143,442 bytes, 80% less to read at the start of a session).
+- `node scripts/prepush.mjs` reuses a suite's last green result when every input is byte-identical (its import closure, covers files, lockfile, Node version, sandbox flag; timing suites never): `run.mjs --reuse`, cache under the temporary directory, `--no-cache` to turn it off. Measured on 179 suites: 289 s cold, 111 s with 173 reused. Local only; CI never reuses a result.

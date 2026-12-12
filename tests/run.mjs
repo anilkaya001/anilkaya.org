@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { readQuarantine, recordedFor, todayUtc } from "./lib/quarantine.mjs";
 import { SUITES_DIR, FIELD_ORDER, formatSuite, walkImports, entriesOf, LAUNCHER, ROOT as REPO_ROOT } from "./lib/suite-registry.mjs";
 import { changedFiles, selectAffected, describeSelection, rootOf, versionOnlyFile } from "./lib/affected.mjs";
+import { cachePath, keyOf, load as loadCache, lookup, record } from "./lib/result-cache.mjs";
 import { foldMedians, planMedians } from "./lib/ci-medians.mjs";
 export { SUITES_DIR, formatSuite };
 
@@ -78,6 +79,7 @@ export function parseArgs(argv) {
     } else if (flag === "--affected-list") opts.affectedList = true;
     else if (flag === "--affected-reach") opts.affectedReach = true;
     else if (flag === "--affected-worktree") opts.affectedWorktree = true;
+    else if (flag === "--reuse") opts.reuse = true;
     else throw new UsageError(`unknown argument ${raw}`);
   }
   if (opts.affectedList && !opts.affected) throw new UsageError("--affected-list needs --affected <base-ref>");
@@ -525,6 +527,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   let opts;
   let suites;
   let quarantine = [];
+  let reuse = null;
   try {
     opts = parseArgs(argv);
     if (opts.medians) {
@@ -555,6 +558,19 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
       affected = sel.full ? null : sel.names;
     }
     suites = chooseSuites(all, opts, affected);
+    if (opts.reuse) {
+      const root = rootOf(opts.dir);
+      reuse = { file: cachePath(root), keys: new Map(), reused: [] };
+      reuse.table = loadCache(reuse.file);
+      suites = suites.filter((s) => {
+        const key = keyOf(root, s, { env });
+        reuse.keys.set(s.name, key);
+        if (!lookup(reuse.table, s, key)) return true;
+        reuse.reused.push(s.name);
+        return false;
+      });
+      if (reuse.reused.length) io.stdout.write(`run.mjs: reused, not run (green on these exact inputs): ${reuse.reused.join(" ")}\n`);
+    }
     const q = readQuarantine(opts.dir);
     if (q.problems.length) throw new UsageError(q.problems.join("\n"));
     quarantine = q.entries;
@@ -565,6 +581,10 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   }
   if (opts.needsBrowser) {
     io.stdout.write(`${needsBrowser(suites)}\n`);
+    return 0;
+  }
+  if (reuse && !suites.length) {
+    io.stdout.write(`run.mjs: ${reuse.reused.length} suites reused, none run\n`);
     return 0;
   }
   const started = process.hrtime.bigint();
@@ -596,6 +616,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
       out.stderr.write(`\n⏱ ${suite.script} took ${fmtSeconds(r.seconds)} s against a medianS of ${suite.medianS}; refresh tests/suites/${suite.name}.json before the ${TIMEOUT_MEDIAN_FACTOR}x timeout catches it\n`);
       if (env.GITHUB_ACTIONS) out.stdout.write(`::warning title=SLOW ${suite.name}::${suite.script} took ${fmtSeconds(r.seconds)} s against a medianS of ${suite.medianS}; refresh tests/suites/${suite.name}.json\n`);
     }
+    if (reuse && r.status === "pass" && !r.flaky && reuse.keys.has(suite.name)) reuse.table = record(reuse.file, reuse.table, suite, reuse.keys.get(suite.name), {});
     if (r.status !== "pass") {
       out.stderr.write(`\n✗ ${suite.script} ${resultWord(r)} after ${fmtSeconds(r.seconds)} s\n`);
       if (opts.bail) stop = true;
