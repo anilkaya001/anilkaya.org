@@ -15,12 +15,13 @@ const t0 = process.hrtime.bigint();
 const disk = (rel) => readFileSync(path.join(ROOT, rel), "utf8");
 const tracked = trackedFiles(ROOT);
 const manifest = { suites: tracked.filter((f) => /^tests\/suites\/[^/]+\.json$/.test(f)).sort().map((f) => JSON.parse(disk(f))).sort((a, b) => (a.group === "fast" ? 0 : 1) - (b.group === "fast" ? 0 : 1) || (a.name < b.name ? -1 : 1)) };
-const matrix = suiteMatrix(ROOT, manifest, new Set([...tracked, "docs/index.md"]));
+const matrix = suiteMatrix(ROOT, manifest, new Set([...tracked, "docs/index.md", "docs/file-map.md"]));
 const real = buildAll({ root: ROOT, tracked, matrix });
 
 deep(real.problems, [], "docs/modules.json names every tracked file, has no dead row, and AGENTS.md carries every generated region");
 eq(disk("AGENTS.md"), real.agents, "AGENTS.md equals what scripts/gen-docs.mjs writes; run node scripts/gen-docs.mjs");
 eq(disk("docs/index.md"), real.index, "docs/index.md equals what scripts/gen-docs.mjs writes; run node scripts/gen-docs.mjs");
+eq(disk("docs/file-map.md"), real.fileMap, "docs/file-map.md equals what scripts/gen-docs.mjs writes; run node scripts/gen-docs.mjs");
 eq(buildAll({ root: ROOT, tracked, matrix }).index, real.index, "the index is deterministic");
 
 const overlay = (edits, extra = {}) => buildAll({
@@ -53,8 +54,13 @@ agentsEdit("review count 106 to 96", (t) => t.replace(/review bank holds \d+ ite
 agentsEdit("a course count", (t) => t.replace(/holds \d+ courses/, "holds 7 courses"));
 agentsEdit("a global dropped from the allowlist", (t) => t.replace("`Lab`, ", ""));
 agentsEdit("a suite name dropped from the list", (t) => t.replace(/^contracts( +)run/m, "run"));
-agentsEdit("a file-map row removed", (t) => t.replace(/^\| `index\.html` \|.*\n/m, ""));
-agentsEdit("a file-map role reworded", (t) => t.replace("Landing page and particle-field hero.", "The landing page."));
+const mapEdit = (label, edit) => {
+  const text = edit(disk("docs/file-map.md"));
+  ok(text !== disk("docs/file-map.md"), `${label}: the edit changed docs/file-map.md`);
+  ok(overlay({}).fileMap !== text, `${label}: a hand edit to the generated file map is not left standing`);
+};
+mapEdit("a file-map row removed", (t) => t.replace(/^\| `index\.html` \|.*\n/m, ""));
+mapEdit("a file-map role reworded", (t) => t.replace("Landing page and particle-field hero.", "The landing page."));
 agentsEdit("a suite count", (t) => t.replace(/registers \d+ suites/, "registers 100 suites"));
 agentsEdit("a region marker deleted", (t) => t.replace("<!-- gen:courses -->", ""));
 agentsEdit("a region duplicated", (t) => t.replace("<!-- /gen:globals -->", "<!-- /gen:globals -->\n<!-- gen:globals --><!-- /gen:globals -->"));
@@ -136,7 +142,7 @@ inputMoves("a file moved to another domain", "docs/modules.json", (t) => t.repla
 {
   const rows = JSON.parse(disk("docs/modules.json"));
   const shown = rows.filter((r) => r.show);
-  const table = agents.slice(agents.indexOf("<!-- gen:filemap -->"), agents.indexOf("<!-- /gen:filemap -->")).split("\n").filter((l) => l.startsWith("| ") && !l.startsWith("| Path"));
+  const table = disk("docs/file-map.md").split("\n").filter((l) => l.startsWith("| ") && !l.startsWith("| Path"));
   eq(table.length, shown.length, "the file map has one line per row that carries a show cell");
   for (const r of rows) ok(!/\|/.test(r.role) && !(r.show && /\|/.test(r.show)), `row ${r.paths[0]} has no pipe in a cell`);
   for (const r of rows) eq(new Set(r.paths).size, r.paths.length, `row ${r.paths[0]} names no path twice`);
@@ -146,7 +152,7 @@ inputMoves("a file moved to another domain", "docs/modules.json", (t) => t.repla
 
 {
   const idx = real.index;
-  const all = [...new Set([...tracked, "docs/index.md"])];
+  const all = [...new Set([...tracked, "docs/index.md", "docs/file-map.md"])];
   for (const f of all) ok(idx.includes(`| \`${f}\` |`), `the index lists ${f}`);
   const rows = idx.split("\n").filter((l) => l.startsWith("| `"));
   eq(rows.length, all.length, "the index lists every file once");
