@@ -49,7 +49,7 @@ export function verifyLive({ html, version, health }, expected) {
   if (String(version).trim() !== String(expected.assets)) problems.push(`assets/version.txt is ${String(version).trim()} live and ${expected.assets} in the repository`);
   let ok = false;
   try { ok = JSON.parse(health).ok === true; } catch { ok = false; }
-  if (!ok) problems.push("/api/health is not ok");
+  if (!ok) problems.push("the health check is not ok");
   return problems;
 }
 
