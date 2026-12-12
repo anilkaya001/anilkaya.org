@@ -6,7 +6,7 @@ import { FULL_SHA, summarize, checkRuns } from "../scripts/dev/gh.mjs";
 import { waitForChecks, exitCode } from "../scripts/dev/pr-wait.mjs";
 import { windowRefusal, gapRefusal, deployRefusals, mergeRefusals, releaseOf, verifyLive, merge, deploy, markerPath, DEPLOY_GAP_MS } from "../scripts/dev/ship.mjs";
 import { parseList, classify, safeToRemove } from "../scripts/dev/worktrees.mjs";
-import { plan, parseArgs, emitDirFor, ALWAYS, CHEAP_SECONDS } from "../scripts/prepush.mjs";
+import { plan, parseArgs, emitDirFor, launchesBrowser, ALWAYS, CHEAP_SECONDS } from "../scripts/prepush.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
 let checks = 0;
@@ -129,6 +129,11 @@ const suites = [
   eq([q.run.includes("slow"), q.run.includes("page"), q.left.sort()], [true, false, ["page", "srv"]], "an affected slow Node suite runs and an affected browser suite is left to CI");
   const w = plan({ suites, changed: [], selected: ["page"], withBrowser: true });
   ok(w.run.includes("page") && w.left.length === 0, "--with-browser runs the browser suites");
+  const lb = plan({ suites: [...suites, { name: "shot", class: "N", medianS: 3, files: ["x"] }], changed: [], selected: [], withBrowser: false, usesBrowser: (s) => s.name === "shot" });
+  ok(!lb.run.includes("shot") && lb.left.includes("shot") && lb.run.includes("tiny"), "a Node-class suite that launches a browser through the optional launcher is not run without one");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lb-")); fs.mkdirSync(path.join(dir, "tests"));
+  fs.writeFileSync(path.join(dir, "tests", "a.mjs"), 'import { launch } from "./lib/browser.mjs";'); fs.writeFileSync(path.join(dir, "tests", "b.mjs"), "export const x = 1;");
+  ok(launchesBrowser({ files: ["a.mjs"] }, dir) && !launchesBrowser({ files: ["b.mjs"] }, dir) && !launchesBrowser({ files: ["gone.mjs"] }, dir), "the launcher import is read from the suite's own files");
   const r = plan({ suites: [...suites, { name: "flows-now-render", class: "C", medianS: 9 }], changed: ["shared/flows-pages.js"], selected: [], withBrowser: false });
   ok(r.left.includes("flows-now-render"), "a path rule names a render suite, which stays with CI by default");
 }

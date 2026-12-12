@@ -37,7 +37,7 @@ export function parseArgs(argv) {
   return opts;
 }
 
-export function plan({ suites, changed, selected, withBrowser }) {
+export function plan({ suites, changed, selected, withBrowser, usesBrowser = () => false }) {
   const byName = new Map(suites.map((s) => [s.name, s]));
   const picked = new Set(ALWAYS);
   for (const s of suites) if (s.class === "N" && (s.medianS || 0) < CHEAP_SECONDS) picked.add(s.name);
@@ -45,9 +45,15 @@ export function plan({ suites, changed, selected, withBrowser }) {
   for (const name of selected) picked.add(name);
   const known = [...picked].filter((n) => byName.has(n));
   const unknown = [...picked].filter((n) => !byName.has(n));
-  const run = known.filter((n) => byName.get(n).class === "N" || withBrowser);
+  const run = known.filter((n) => withBrowser || (byName.get(n).class === "N" && !usesBrowser(byName.get(n))));
   const left = known.filter((n) => !run.includes(n));
   return { run, left, unknown };
+}
+
+export function launchesBrowser(suite, root = ROOT) {
+  return (suite.files || []).some((f) => {
+    try { return /lib\/browser\.mjs|from "playwright"/.test(fs.readFileSync(path.join(root, "tests", f), "utf8")); } catch { return false; }
+  });
 }
 
 const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
@@ -81,7 +87,7 @@ export function main(argv) {
     selected = opts.all ? suites.map((s) => s.name) : [];
     why = "the selection failed, so only the cheap set runs: " + String(error && error.message ? error.message : error).split("\n")[0];
   }
-  const { run, left, unknown } = plan({ suites, changed, selected, withBrowser: opts.withBrowser });
+  const { run, left, unknown } = plan({ suites, changed, selected, withBrowser: opts.withBrowser, usesBrowser: launchesBrowser });
   if (why) console.log(why);
   if (unknown.length) console.error(`not in the registry, skipped: ${unknown.join(", ")}`);
   console.log(`${changed.length} changed files against ${opts.base}; running ${run.length} suites${left.length ? `, leaving ${left.length} browser or server suites to CI (--with-browser runs them)` : ""}`);

@@ -9,7 +9,7 @@ import { exitCode, waitForChecks } from "./pr-wait.mjs";
 export const ROOT = import.meta.url.startsWith("file:") ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..") : process.cwd();
 export const DEPLOY_GAP_MS = 15 * 60 * 1000;
 export const BLOCKED_FROM_MINUTE = 12 * 60;
-export const BLOCKED_UNTIL_MINUTE = 21 * 60 + 35;
+export const BLOCKED_UNTIL_MINUTE = (20 + 1) * 60 + 35;
 export const SITE = "https://anilkaya.org";
 export const markerPath = (tmp = os.tmpdir()) => path.join(tmp, "flows-last-deploy.json");
 
@@ -17,7 +17,7 @@ export function windowRefusal(now) {
   const d = new Date(now);
   const weekday = d.getUTCDay() >= 1 && d.getUTCDay() <= 5;
   const minute = d.getUTCHours() * 60 + d.getUTCMinutes();
-  if (weekday && minute >= BLOCKED_FROM_MINUTE && minute < BLOCKED_UNTIL_MINUTE) return "no deploy on a weekday from 12:00 until the archive is done at 21:35 UTC";
+  if (weekday && minute >= BLOCKED_FROM_MINUTE && minute < BLOCKED_UNTIL_MINUTE) return "no deploy on a weekday from 12:00 until the archive is done, 35 minutes past the hour before 22:00 UTC";
   return null;
 }
 
