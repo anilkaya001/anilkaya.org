@@ -114,7 +114,7 @@ ok(classify({ dirty: true, ahead: 0, mergedIntoMain: true, hasRemote: true }).ke
 ok(classify({ dirty: false, ahead: 2, mergedIntoMain: false, hasRemote: true }).keep, "commits not on main are kept");
 ok(classify({ dirty: false, ahead: 0, mergedIntoMain: false, hasRemote: false }).keep, "a branch with no remote copy is kept");
 ok(!classify({ dirty: false, ahead: 0, mergedIntoMain: true, hasRemote: false }).keep, "a clean merged worktree can go");
-ok(!safeToRemove("/a/b", "/x/y/z/w") && safeToRemove("/tmp/scratch/deep/wt", "/home/u/repo") && !safeToRemove("/home/u/repo", "/home/u/repo"), "a shallow path and the root itself are never removed");
+ok(!safeToRemove("/a/b", "/x/y/z/w") && safeToRemove("/tmp/scratch/deep/wt", "/var/tmp/r/repo") && !safeToRemove("/var/tmp/r/repo", "/var/tmp/r/repo"), "a shallow path and the root itself are never removed");
 
 const suites = [
   { name: "tiny", class: "N", medianS: 1 }, { name: "mid", class: "N", medianS: CHEAP_SECONDS - 1 }, { name: "slow", class: "N", medianS: 200 },
