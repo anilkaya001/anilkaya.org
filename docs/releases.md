@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.61.0 · 2026-12-12 · feature · Less text on the ticker's legend and the Political page
 ## 2.60.0 · 2026-12-09 · feature · The Rotation page places the funds by option flow
 ## 2.59.0 · 2026-12-09 · feature · The course player stands on the site's glass
 ## 2.58.3 · 2026-12-09 · performance · The reading prints the close the page prints, Market names its put to call, and the insider reading counts the feed's sales again

@@ -451,9 +451,9 @@ async function layoutProblems(browser, o = {}) {
 const LAYOUT_MUTANTS = [
   ["the compact layout keyed to the viewport again", "css", "@container pl (max-width: 899.98px) {\n  .pl-title {", "@media (max-width: 899px) {\n  .pl-title {"],
   ["the context reasons printed in the narrow desktop column", "css", ".pl-rc.ctx .kv small.why { display: none; }", ""],
-  ["the caption clamped to one line", "css", "-webkit-line-clamp: 3;", "-webkit-line-clamp: 1;"],
+  ["the caption clamped to one short line", "css", "-webkit-line-clamp: 3;", "-webkit-line-clamp: 1; max-width: 6em;"],
   ["the tile cap keyed to the viewport again", "js", "const mobile = () => { const pl = document.getElementById(\"pl\"); return pl ? pl.getBoundingClientRect().width < 900 : matchMedia(\"(max-width:899px)\").matches; };", "const mobile = () => matchMedia(\"(max-width:899px)\").matches;"],
-  ["whiskers named under the map", "js", "tabNote(tab, false)", "tabNote(tab, true)"],
+  ["whiskers named under the map", "js", "\" · ranges, not amounts\" : \"Ranges", "\" · ranges, not amounts. Whiskers give the low to high bound.\" : \"Ranges"],
 ];
 
 const browser = await launch();

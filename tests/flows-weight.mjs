@@ -213,9 +213,12 @@ CSS_GZIP_KIB.eventsPage += ER_HALTS_CSS.cssGzip / 1024;
 GZIP_KIB.eventsPage += 190 / 1024;
 CEILING_KIB.tickerPage += (TICKER_DEALER_LABELS.bytes + TICKER_PRINTS_MOVE.bytes) / 1024;
 GZIP_KIB.tickerPage += (TICKER_DEALER_LABELS.gzip + TICKER_PRINTS_MOVE.gzip) / 1024;
+const TICKER_LEGEND_TIPS = { bytes: 130, gzip: 105, why: "less text: the ticker chart legend names each layer in a word or two and the longer wording moves into the item's title, so the sentences are still in the file and the file is a few words heavier; the face lost 13 words and a row." };
 const TICKER_QUOTES = { od: "DIR-2026-12-05-5", bytes: 858, gzip: 245, why: "the feed in full, the quotes read before the close on the cards: each engine idea's details say when its quotes were read in TRT, how many minutes before the close and against what price, or that they were read after the close and why (858 B raw, 245 B gzip in flows-ticker.js)" };
 CEILING_KIB.tickerPage += TICKER_QUOTES.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_QUOTES.gzip / 1024;
+CEILING_KIB.tickerPage += TICKER_LEGEND_TIPS.bytes / 1024;
+GZIP_KIB.tickerPage += TICKER_LEGEND_TIPS.gzip / 1024;
 for (const name of ["sidePage", "watchPage"]) {
   CEILING_KIB[name] += BOARD_MOVE_LABEL.bytes / 1024;
   GZIP_KIB[name] += BOARD_MOVE_LABEL.gzip / 1024;

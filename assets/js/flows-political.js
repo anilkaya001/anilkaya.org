@@ -323,7 +323,7 @@
 
   function drawTabs() {
     const base = pool();
-    $("plTabs").innerHTML = TABS.map((t) => '<button type="button" role="tab" id="plTab-' + t.id + '" aria-selected="' + (t.id === S.tab) + '" tabindex="' + (t.id === S.tab ? 0 : -1) + '" data-id="' + t.id + '" aria-controls="plMain">' + t.label + " <em>" + base.filter(t.f).length + "</em></button>").join("");
+    $("plTabs").innerHTML = TABS.map((t) => '<button type="button" role="tab" id="plTab-' + t.id + '" aria-selected="' + (t.id === S.tab) + '" tabindex="' + (t.id === S.tab ? 0 : -1) + '" data-id="' + t.id + '" title="' + esc(tabNote(t, false)) + '" aria-controls="plMain">' + t.label + " <em>" + base.filter(t.f).length + "</em></button>").join("");
   }
 
   function renderMain() {
@@ -341,7 +341,7 @@
     $("plLegend").innerHTML = ["accF", "accM", "mix", "redM"].map((k) => '<span><i class="sw ' + k + '"></i>' + STS[k] + "</span>").join("") + "<span>◔ share still unfiled</span>";
     const fnote = isMap ? (S.size === "usd" ? "Area ∝ √ disclosed $" : "Area ∝ distinct filers") + " · ring = share of window still unfiled · ranges, not amounts. " + tabNote(tab, false) : tabNote(tab, true);
     $("plFnote").title = fnote;
-    $("plFnote").textContent = fnote;
+    $("plFnote").textContent = isMap ? (S.size === "usd" ? "Area ∝ √ disclosed $" : "Area ∝ filers") + " · ranges, not amounts" : "Ranges, not amounts. Whiskers give the low to high bound.";
     if (isMap) renderMap(rows); else renderList(rows);
     const mapH = $("plMap").clientHeight;
     const fundN = ALL.filter((x) => x.fund).length;
@@ -599,7 +599,8 @@
     if (f) f.tabIndex = 0;
     const un = recent.length - feedNamed.length;
     $("plFeedNote").textContent = recent.length + " latest · " + feedNamed.length + " name a stock";
-    $("plFeedFoot").textContent = un + " of " + recent.length + " carry no ticker (bonds, funds, private assets).";
+    $("plFeedNote").title = un ? un + " of " + recent.length + " carry no ticker: bonds, funds, private assets." : "";
+    $("plFeedFoot").textContent = "";
     $("plFeedAll").textContent = "Show all " + recent.length;
     $("plFeedAll").style.display = recent.length ? "" : "none";
   }
@@ -845,6 +846,7 @@
     if (!layerReady(d) || !Array.isArray(d.rows) || !d.rows.length) {
       box.innerHTML = '<div class="pl-empty">' + esc(layerReason(d)) + "</div>";
       $("plFeedNote").textContent = "";
+      $("plFeedNote").title = "";
       $("plFeedFoot").textContent = layer === "late" ? LAYER_LINE.late : LAYER_LINE.flags;
       $("plFeedAll").style.display = "none";
       return true;
@@ -855,6 +857,7 @@
     const f = box.querySelector(".pl-trow");
     if (f) f.tabIndex = 0;
     $("plFeedNote").textContent = d.rows.length + (layer === "late" ? " late" : " flagged");
+    $("plFeedNote").title = "";
     $("plFeedFoot").textContent = layer === "late" ? LAYER_LINE.late + " " + LAYER_LINE.lag : LAYER_LINE.flags + " " + LAYER_LINE.since;
     $("plFeedAll").textContent = "Show all " + d.rows.length;
     $("plFeedAll").style.display = "";

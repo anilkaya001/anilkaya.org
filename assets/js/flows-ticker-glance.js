@@ -1076,23 +1076,23 @@
   function legend(m, L) {
     const sw = (inner, w, hh) => { const e = s("svg", { width: w || 18, height: hh || 10, "aria-hidden": "true" }); inner(e); return e; };
     const items = [];
-    const add = (svgEl, text) => items.push(h("span", { class: "ftg-key" }, svgEl, text));
+    const add = (svgEl, text, title) => items.push(h("span", { class: "ftg-key", title }, svgEl, text));
     const miss = (t) => items.push(h("span", { class: "ftg-miss" }, t));
     if (!L.cdl) {
       add(sw((e) => s("line", { x1: 0, y1: 4, x2: 18, y2: 4, class: "ftg-px" }, e), 18, 8), "Price");
-      if (m.q) add(sw((e) => s("rect", { x: 0.5, y: 0.5, width: 17, height: 9, rx: 2, class: "ftg-sw-q" }, e)), "Q · what options price");
+      if (m.q) add(sw((e) => s("rect", { x: 0.5, y: 0.5, width: 17, height: 9, rx: 2, class: "ftg-sw-q" }, e)), "Q · options", "Q: the range the options market prices");
       else miss("Q: " + m.why.q);
-      if (m.p) add(sw((e) => s("line", { x1: 0, y1: 4, x2: 18, y2: 4, class: "ftg-p" }, e), 18, 8), "P · real-world model");
+      if (m.p) add(sw((e) => s("line", { x1: 0, y1: 4, x2: 18, y2: 4, class: "ftg-p" }, e), 18, 8), "P · model", "P: the range the site's real-world model gives");
       else if (m.q) miss("P: " + (m.why.p || m.why.q));
     }
     if (m.levels.some((l) => l.kind === "gamma_flip")) add(sw((e) => s("line", { x1: 0, y1: 4, x2: 18, y2: 4, class: "ftg-lv ftg-lv-gamma_flip" }, e), 18, 8), "Flip");
-    if (m.levels.some((l) => l.kind === "call_wall" || l.kind === "put_wall")) add(sw((e) => { s("line", { x1: 0, y1: 2, x2: 18, y2: 2, class: "ftg-lv ftg-lv-call_wall" }, e); s("line", { x1: 0, y1: 6, x2: 18, y2: 6, class: "ftg-lv ftg-lv-put_wall" }, e); }, 18, 8), "Call and put walls");
+    if (m.levels.some((l) => l.kind === "call_wall" || l.kind === "put_wall")) add(sw((e) => { s("line", { x1: 0, y1: 2, x2: 18, y2: 2, class: "ftg-lv ftg-lv-call_wall" }, e); s("line", { x1: 0, y1: 6, x2: 18, y2: 6, class: "ftg-lv ftg-lv-put_wall" }, e); }, 18, 8), "Walls", "The call wall and the put wall");
     if (!m.levels.length) miss("Levels: none near spot on this card.");
     if (L.rail) {
-      add(sw((e) => s("rect", { x: 0.5, y: 0.5, width: 17, height: 9, rx: 2, class: "ftg-sig" }, e)), "±1 SD to the expiry");
-      if (m.xp.rows.some((r) => r.state !== "none")) add(sw((e) => { s("circle", { cx: 5, cy: 5, r: 3.6, class: "ftg-d25p" }, e); s("circle", { cx: 14, cy: 5, r: 3.6, class: "ftg-d25c" }, e); }), "25Δ put, call");
+      add(sw((e) => s("rect", { x: 0.5, y: 0.5, width: 17, height: 9, rx: 2, class: "ftg-sig" }, e)), "±1 SD", "One standard deviation to the chosen expiry, from its at-the-money volatility");
+      if (m.xp.rows.some((r) => r.state !== "none")) add(sw((e) => { s("circle", { cx: 5, cy: 5, r: 3.6, class: "ftg-d25p" }, e); s("circle", { cx: 14, cy: 5, r: 3.6, class: "ftg-d25c" }, e); }), "25Δ", "The 25-delta put and call strikes of the chosen expiry");
     }
-    if ((m.bars.length && !L.phone && !L.rail) || (L.rail && m.xp.basis)) add(sw((e) => { s("rect", { x: 0, y: 1, width: 8, height: 8, class: "ftg-gl" }, e); s("rect", { x: 10, y: 1, width: 8, height: 8, class: "ftg-gs ftg-gs-sw" }, e); }), "Dealer γ long, short");
+    if ((m.bars.length && !L.phone && !L.rail) || (L.rail && m.xp.basis)) add(sw((e) => { s("rect", { x: 0, y: 1, width: 8, height: 8, class: "ftg-gl" }, e); s("rect", { x: 10, y: 1, width: 8, height: 8, class: "ftg-gs ftg-gs-sw" }, e); }), "Dealer γ", "Dealer gamma by strike: long, then short (hatched)");
     else if (L.rail ? !m.xp.basis : !m.bars.length) miss("Dealer γ: " + (L.rail ? m.xp.why.gamma : m.why.gamma));
     if (!m.score.has && !L.cdl) miss("Score: " + m.why.score);
     if (m.why.event && m.q && !L.cdl) miss(m.why.event);
