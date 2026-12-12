@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { readQuarantine, recordedFor, todayUtc } from "./lib/quarantine.mjs";
 import { SUITES_DIR, FIELD_ORDER, formatSuite, walkImports, entriesOf, LAUNCHER, ROOT as REPO_ROOT } from "./lib/suite-registry.mjs";
-import { changedFiles, selectAffected, describeSelection, rootOf } from "./lib/affected.mjs";
+import { changedFiles, selectAffected, describeSelection, rootOf, versionOnlyFile } from "./lib/affected.mjs";
 import { foldMedians, planMedians } from "./lib/ci-medians.mjs";
 export { SUITES_DIR, formatSuite };
 
@@ -34,7 +34,7 @@ const GROUPS = new Set(["fast", "shard"]);
 export class UsageError extends Error {}
 
 export function parseArgs(argv) {
-  const opts = { dir: DEFAULT_DIR, bail: false, only: null, timeoutScale: 1, jobs: 1, shard: null, group: null, needsBrowser: false, repin: false, medians: null, affected: null, affectedList: false, affectedReach: false };
+  const opts = { dir: DEFAULT_DIR, bail: false, only: null, timeoutScale: 1, jobs: 1, shard: null, group: null, needsBrowser: false, repin: false, medians: null, affected: null, affectedList: false, affectedReach: false, affectedWorktree: false };
   for (let i = 0; i < argv.length; i++) {
     const raw = argv[i];
     const eqAt = raw.indexOf("=");
@@ -77,9 +77,11 @@ export function parseArgs(argv) {
       opts.affected = v;
     } else if (flag === "--affected-list") opts.affectedList = true;
     else if (flag === "--affected-reach") opts.affectedReach = true;
+    else if (flag === "--affected-worktree") opts.affectedWorktree = true;
     else throw new UsageError(`unknown argument ${raw}`);
   }
   if (opts.affectedList && !opts.affected) throw new UsageError("--affected-list needs --affected <base-ref>");
+  if (opts.affectedWorktree && !opts.affected) throw new UsageError("--affected-worktree adds the uncommitted files to what --affected reads, so it needs --affected <base-ref>");
   if (opts.affectedReach && !opts.affectedList) throw new UsageError("--affected-reach widens what --affected-list prints, so it needs --affected-list");
   if (opts.affected && (opts.only || opts.repin)) throw new UsageError("--affected selects suites itself, so it takes no --only and no --repin");
   if (opts.repin && (opts.only || opts.shard || opts.group || opts.needsBrowser)) throw new UsageError("--repin rewrites the pins and takes no other selection");
@@ -544,7 +546,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     const all = loadManifest(opts.dir);
     let affected = null;
     if (opts.affected) {
-      const sel = selectAffected({ root: rootOf(opts.dir), suites: all, changed: changedFiles(rootOf(opts.dir), opts.affected), ...(opts.affectedReach ? { fanOut: 1 } : {}) });
+      const sel = selectAffected({ root: rootOf(opts.dir), suites: all, changed: changedFiles(rootOf(opts.dir), opts.affected, undefined, { worktree: opts.affectedWorktree }), versionOnly: (file) => versionOnlyFile(rootOf(opts.dir), opts.affected, file, undefined, { worktree: opts.affectedWorktree }), ...(opts.affectedReach ? { fanOut: 1 } : {}) });
       if (opts.affectedList) {
         io.stdout.write(describeSelection(sel, all).join("\n") + "\n");
         return 0;
