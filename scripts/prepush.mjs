@@ -29,6 +29,7 @@ export function parseArgs(argv) {
   for (const a of argv) {
     if (a === "--list") opts.list = true;
     else if (a === "--with-browser") opts.withBrowser = true;
+    else if (a === "--no-cache") opts.noCache = true;
     else if (a === "--all") opts.all = true;
     else if (a.startsWith("--base=")) opts.base = a.slice(7);
     else if (a.startsWith("--jobs=")) opts.jobs = Math.max(1, Math.min(8, Number(a.slice(7)) || opts.jobs));
@@ -100,7 +101,7 @@ export function main(argv) {
   env.FLOWS_EMIT_DIR = env.FLOWS_EMIT_DIR || emitDirFor(ROOT);
   if (!env.NODE_PATH && fs.existsSync(path.join(TESTS, "node_modules", "axe-core"))) env.NODE_PATH = path.join(TESTS, "node_modules");
   const started = Date.now();
-  const result = spawnSync("node", ["run.mjs", "--only", run.join(","), "--jobs", String(opts.jobs)], { cwd: TESTS, env, stdio: "inherit" });
+  const result = spawnSync("node", ["run.mjs", "--only", run.join(","), "--jobs", String(opts.jobs), ...(opts.noCache ? [] : ["--reuse"])], { cwd: TESTS, env, stdio: "inherit" });
   console.log(`\nprepush: ${run.length} suites in ${Math.round((Date.now() - started) / 1000)} s, ${result.status === 0 ? "all passed" : "FAILED"}`);
   return result.status === 0 ? 0 : 1;
 }
