@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "522";
+export const ASSET_VERSION = "523";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -1408,7 +1408,7 @@ export function flows2Page({ username = "" } = {}) {
 export function rotationPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Rotation",
-    description: "Each fund's price against the other funds: how far it sits from its own norm and how fast that gap is moving, from stored daily closes.",
+    description: "Each fund's price, or its option flow, against the other funds: how far it sits from its own norm and how fast that gap is moving.",
     active: "rotation",
     username,
     chrome: false,
@@ -1429,7 +1429,7 @@ export function rotationPage({ username = "" } = {}) {
     <div class="rt-stage" id="rtStage" data-view="plane">
       <section class="rt-panel rt-main" id="rtMain" aria-label="The plane">
         <div class="rt-ph">
-          <div class="rt-ctl"><span id="rtLensL">Lens</span><div class="rt-seg" role="group" aria-labelledby="rtLensL" id="rtLens"><button type="button" data-lens="prices" aria-pressed="true">Prices</button><button type="button" data-lens="flows" aria-pressed="false" disabled title="Flow history not stored yet">Flows</button></div></div>
+          <div class="rt-ctl"><span id="rtLensL">Lens</span><div class="rt-seg" role="group" aria-labelledby="rtLensL" id="rtLens"><button type="button" data-lens="prices" aria-pressed="true">Prices</button><button type="button" data-lens="flows" aria-pressed="false" disabled title="Flows: loading the stored flow">Flows</button></div></div>
           <div class="rt-ctl"><span id="rtNormL">Norm</span><div class="rt-seg" role="group" aria-labelledby="rtNormL" id="rtNorm"></div></div>
           <div class="rt-ctl"><span id="rtVelL">Velocity</span><div class="rt-seg" role="group" aria-labelledby="rtVelL" id="rtVel"></div></div>
           <div class="rt-ctl rt-wk"><span id="rtWkL">Week</span><button type="button" class="rt-step" id="rtPrev" aria-label="Earlier week">\u2039</button><input type="range" id="rtWeek" min="0" max="0" value="0" aria-labelledby="rtWkL"><button type="button" class="rt-step" id="rtNext" aria-label="Later week">\u203a</button><span class="rt-wkt" id="rtWkT"></span></div>

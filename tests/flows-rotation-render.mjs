@@ -7,7 +7,7 @@ import { launch } from "./lib/browser.mjs";
 import * as PAGES from "../shared/flows-pages.js";
 import * as R from "../shared/flows-rotation.js";
 import { rotationBody, rotationMode, rotationOpen, flowsRotationRows, ROTATION_ROW_CEILING } from "../server/routes/flows-rotation.js";
-import { rotationSeries, rotationCard } from "./lib/rotation-fixture.mjs";
+import { rotationSeries, rotationCard, rotationFlow } from "./lib/rotation-fixture.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -24,7 +24,8 @@ const FORBID = /\b(buy|sell|will rise|will fall|tape|vendor)\b/i;
 
 const cardsOf = (S) => new Map(Object.entries(S).map(([t, s]) => [t, rotationCard(s)]));
 const SERIES = rotationSeries({ drift: { GLD: 0.002, COPX: -0.002 } });
-const BODY = rotationBody(cardsOf(SERIES));
+const FLOW = rotationFlow({ tilt: { GLD: 0.04, COPX: -0.04 } });
+const BODY = rotationBody(cardsOf(SERIES), FLOW);
 const SHORT = (() => { const S = rotationSeries(); S.SIL = { d: S.SIL.d.slice(-150), c: S.SIL.c.slice(-150) }; delete S.IAU; return rotationBody(cardsOf(S)); })();
 
 {
@@ -41,16 +42,17 @@ const SHORT = (() => { const S = rotationSeries(); S.SIL = { d: S.SIL.d.slice(-1
   eq(SHORT.absent.map((a) => a.t).sort(), ["IAU", "SIL"], "a fund with no card and one with too few closes are set aside");
   eq(SHORT.absent.find((a) => a.t === "IAU").say, R.ROTATION_WHY.no_card, "each with the leaf's own sentence");
   ok(JSON.stringify(BODY).length < 40 * 1024, "the answer stays under 40 KiB");
-  eq(ROTATION_ROW_CEILING, 12, "the route reads at most twelve rows");
+  eq(ROTATION_ROW_CEILING, 13, "the route reads at most thirteen rows: the twelve cards and the stored flow");
+  eq([BODY.flow.status, BODY.flow.funds.length, SHORT.flow.status], ["ok", 12, "pending"], "the body carries the flow plane, or says it is pending when none is stored");
   eq([rotationMode({}), rotationMode({ FLOWS_ROTATION: "on" }), rotationMode({ FLOWS_ROTATION: "ON " }), rotationMode({ FLOWS_ROTATION: "off" }), rotationMode({ FLOWS_ROTATION: "onn" })], ["owner", "on", "on", "off", "owner"], "SWITCH: unset or misspelt is owner only");
   ok(rotationOpen({ FLOWS_ROTATION: "on" }, false) && !rotationOpen({ FLOWS_ROTATION: "onn" }, false) && rotationOpen({}, true) && !rotationOpen({ FLOWS_ROTATION: "off" }, true), "and a member is admitted only by the exact word on");
   let trips = 0, asked = null;
-  const store = { readMany: async (env, keys) => { trips++; asked = keys; return new Map(Object.entries(SERIES).map(([t, s]) => ["card:" + t, { payload: JSON.stringify(rotationCard(s)) }])); } };
+  const store = { readMany: async (env, keys) => { trips++; asked = keys; return new Map([...Object.entries(SERIES).map(([t, s]) => ["card:" + t, { payload: JSON.stringify(rotationCard(s)) }]), ["rotation-flow", { payload: JSON.stringify(FLOW) }]]); } };
   const [row] = flowsRotationRows({ store, isOwner: () => false });
   eq([row.path, row.methods, row.auth], ["/api/flows/rotation", ["GET"], "flows"], "ROUTE: one GET row behind the Flows session");
   const res = await row.handler({ env: { FLOWS_ROTATION: "on" }, ctx: null, session: { username: "m" } });
   eq(await res.json(), JSON.parse(JSON.stringify(BODY)), "the handler answers the plane of the stored cards");
-  eq([trips, asked.length, asked[0]], [1, 12, "card:SPY"], "in one trip of twelve primary keys");
+  eq([trips, asked.length, asked[0], asked[12]], [1, 13, "card:SPY", "rotation-flow"], "in one trip of thirteen primary keys");
   let refused = null;
   try { await row.handler({ env: { FLOWS_ROTATION: "off" }, ctx: null, session: { username: "m" } }); } catch (e) { refused = e; }
   ok(refused && refused.status === 404 && trips === 1, "switched off it is a 404 before any read");
@@ -66,7 +68,7 @@ const SHORT = (() => { const S = rotationSeries(); S.SIL = { d: S.SIL.d.slice(-1
   ok(/href="\/flows\/rotation\/"[^>]*aria-current="page"/.test(HTML), "the rail marks Rotation on its own page");
   ok(/href="\/flows\/rotation\/"/.test(PAGES.FLOWS_PAGES.marketPage({ username: "t" })), "and every other page links it");
   ok(/\/assets\/js\/flows-rotation\.js\?v=\d+/.test(HTML) && /\/assets\/css\/flows-rotation\.css\?v=\d+/.test(HTML), "script and sheet are versioned");
-  ok(/data-lens="flows"[^>]*disabled[^>]*title="Flow history not stored yet"/.test(HTML), "the Flows lens is disabled with its reason");
+  ok(/data-lens="flows"[^>]*disabled[^>]*title="Flows: loading the stored flow"/.test(HTML), "the Flows lens waits for the page's data before it can be pressed");
   ok(!COLOUR.test(JS) && !COLOUR.test(CSS), "no colour literal in the script or the sheet");
   ok(!/\/\/ |\/\*/.test(JS) && !/\/\*/.test(CSS), "no comment in either");
   ok(!/localStorage|sessionStorage|innerHTML/.test(JS), "no browser storage and no innerHTML");
@@ -209,7 +211,7 @@ async function audit(page, body, norm, vel, week, label) {
   const back = await audit(m.page, BODY, 63, 21, last - 2, "two weeks back");
   eq(back.week, "Fri 23 Oct 2026", "the week label is that week's last session");
   eq(back.tails, 12, "paths end at the chosen week");
-  ok(await m.page.isDisabled("#rtNext") === false && await m.page.isDisabled('#rtLens button[data-lens="flows"]'), "the Flows lens cannot be pressed");
+  ok(await m.page.isDisabled("#rtNext") === false && !(await m.page.isDisabled('#rtLens button[data-lens="flows"]')), "the Flows lens can be pressed once the flow is stored");
   await m.page.fill("#rtWeek", "0");
   await m.page.dispatchEvent("#rtWeek", "input");
   const first = await audit(m.page, BODY, 63, 21, 0, "first week");
@@ -224,6 +226,12 @@ async function audit(page, body, norm, vel, week, label) {
   await m.page.click('#rtList button[data-t="COPX"]');
   eq((await read(m.page)).card, "COPX", "a list row selects too");
   eq(await m.page.getAttribute("#rtCard a.link", "href"), "/flows/ticker/?t=COPX", "the card links the fund's page");
+  await m.page.click('#rtLens button[data-lens="flows"]');
+  const fl = await auditFlow(m.page, BODY.flow, "flows lens", 63, 21);
+  eq(await m.page.getAttribute('#rtLens button[data-lens="flows"]', "aria-pressed"), "true", "the Flows lens is marked pressed");
+  await m.page.click('#rtLens button[data-lens="prices"]');
+  await audit(m.page, BODY, 63, 21, BODY.weeks.length - 1, "back to prices");
+  ok(fl.stamp.startsWith("Option flow through"), "the flow lens's stamp names the option flow");
   await m.page.click("#rtInfoBtn");
   ok(await m.page.evaluate(() => document.getElementById("rtInfoDlg").open && /states, not a forecast/.test(document.getElementById("rtInfoB").textContent)), "the info dialog opens and says what the page is not");
   await m.page.keyboard.press("Escape");
@@ -235,6 +243,9 @@ for (const [w, h] of [[1024, 768], [390, 844], [320, 640]]) {
   eq(m.errors, [], `${w}x${h}: no page error`);
   await audit(m.page, BODY, 126, 10, BODY.weeks.length - 1, `${w}x${h}`);
   eq(await fits(m.page), { v: true, h: true, out: [] }, `${w}x${h}: no page scroll and nothing clipped on the plane`);
+  await m.page.click('#rtLens button[data-lens="flows"]');
+  await audit(m.page, BODY.flow, 126, 10, BODY.flow.weeks.length - 1, `${w}x${h} flows`);
+  eq(await fits(m.page), { v: true, h: true, out: [] }, `${w}x${h}: the flow plane fits too`);
   if (w < 900) {
     await m.page.click('#rtSeg3 button[data-v="funds"]');
     eq(await fits(m.page), { v: true, h: true, out: [] }, `${w}x${h}: the Funds panel fits`);
@@ -254,6 +265,10 @@ for (const [w, h] of [[1024, 768], [390, 844], [320, 640]]) {
   ok(d.abs.length === 2 && d.abs.some((t) => t.includes("IAU") && t.includes(DASH) && t.includes(R.ROTATION_WHY.no_card)) && d.abs.some((t) => t.includes("SIL") && t.includes(R.ROTATION_WHY.short)), "each listed with a dash and its reason, never a zero");
   eq(await fits(m.page), { v: true, h: true, out: [] }, "and the list still fits");
   await m.ctx.close();
+  const pend = await mount(1440, 820, { body: SHORT });
+  ok(await pend.page.isDisabled('#rtLens button[data-lens="flows"]') && (await pend.page.getAttribute('#rtLens button[data-lens="flows"]', "title")) === "Flows: stored from the next nightly", "PENDING: with no stored flow the Flows lens is disabled and says when it comes");
+  ok((await pend.page.evaluate(() => document.getElementById("rtFoot").textContent)).includes("Flows lens: " + DASH + " stored from the next nightly."), "and the legend says so with a dash");
+  await pend.ctx.close();
   const none = await mount(1440, 820, { body: { v: 1, status: "unavailable", why: "too_few", funds: [], absent: [], dates: [], weeks: [] } });
   ok(/Too few funds have stored closes/.test((await read0(none.page)).plot) && (await none.page.$$(".rt-dot")).length === 0, "UNAVAILABLE: too few funds says so and draws nothing");
   await none.ctx.close();
@@ -268,7 +283,48 @@ for (const [w, h] of [[1024, 768], [390, 844], [320, 640]]) {
   await fail.ctx.close();
 }
 
+async function auditFlow(page, body, label, norm = 126, vel = 10) {
+  const last = body.weeks.length - 1;
+  const d = await audit(page, body, norm, vel, last, label);
+  const axes = await page.evaluate(() => [...document.querySelectorAll("#rtPlot .rt-at")].map((t) => t.textContent));
+  ok(axes.length === 2 && axes.every((t) => t.endsWith(", typical days")) && axes[0].startsWith("Excess against its norm"), `${label}: both axes say the flow is in typical days`);
+  const pos = body.funds.find((f) => f.last.x > 0);
+  await page.click(`#rtList button[data-t="${pos.t}"]`);
+  const c = await read(page);
+  eq(c.card, pos.t, `${label}: a row selects its fund`);
+  const p = pos.tails[norm + "|" + vel][last];
+  eq(c.kv[0], fmt(p[0]) + " typical days", `${label}: the card prints the excess against its norm in typical days`);
+  eq(c.kv[1], fmt(p[1]) + " typical days", `${label}: and its change per five sessions`);
+  ok(/^\+\$[\d.]+[KMB]? of \$[\d.]+[KMB]?$/.test(c.kv[2]) && /^[+−]\$/.test(c.kv[3]), `${label}: the last session's excess of its premium and the 21-session excess are signed dollars (${c.kv[2]}, ${c.kv[3]})`);
+  const lean = (n, g) => (g > 0 ? (n / g * 100 >= 0 ? "+" : MINUS) + Math.abs(Math.round(n / g * 1000) / 10).toFixed(1) + "%" : DASH);
+  eq(c.kv[4], lean(pos.last.n, pos.last.g) + " · " + lean(body.group.n, body.group.g), `${label}: the fund's lean beside the group's`);
+  eq(c.kv.length, 5, `${label}: five figures in the card`);
+  eq(await fits(page), { v: true, h: true, out: [] }, `${label}: nothing clipped with the flow card open`);
+  const foot = await page.evaluate(() => document.getElementById("rtFoot").textContent);
+  ok(foot.includes("In dollars the funds' excess flows add to zero each session."), `${label}: the legend says the excesses add to zero`);
+  return { ...c, axes };
+}
+
 async function read0(page) { return page.evaluate(() => ({ plot: document.getElementById("rtPlot").textContent })); }
+
+const FLOW_MUTANTS = [
+  ["flow-lens-reads-prices", [["const cur = () => (flows() ? S.data.flow : S.data);", "const cur = () => S.data;"]]],
+  ["flow-unit-dropped", [['const unit = flows() ? "typical days" : "log %";', 'const unit = "log %";']]],
+  ["flow-excess-unsigned", [["F.money(L.x, true)", "F.money(L.x)"]]],
+];
+for (const [name, transforms] of FLOW_MUTANTS) {
+  let js = JS;
+  for (const [a, b] of transforms) { assert.equal(js.split(a).length, 2, `mutant ${name} applies once`); js = js.replace(a, () => b); }
+  let why = null;
+  const m = await mount(1440, 820, { js });
+  try {
+    await m.page.click('#rtLens button[data-lens="flows"]');
+    await auditFlow(m.page, BODY.flow, name);
+  } catch (e) { why = String(e.message).slice(0, 110); }
+  await m.ctx.close();
+  console.log(`  planted ${name}: ${why || "NOT CAUGHT"}`);
+  ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS`);
+}
 
 const MUTANTS = [
   ["wrong-convention-read", [['const key = () => S.norm + "|" + S.vel;', 'const key = () => S.norm + "|10";']]],

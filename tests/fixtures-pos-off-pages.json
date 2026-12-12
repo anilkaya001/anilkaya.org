@@ -1,15 +1,15 @@
 {
  "provenance": {
   "nature": "sha256 of every page render of origin/main at a pinned clock, version tokens and the declared renames normalised",
-  "base": "release 2.59.0"
+  "base": "release 2.60.0"
  },
  "pages": {
   "atlasPage:member": "dedab3965cf1811927f8c6c2590d823a156eee07b06b5ccc11658048df5104cd",
   "atlasPage:owner": "dedab3965cf1811927f8c6c2590d823a156eee07b06b5ccc11658048df5104cd",
   "loginPage:member": "b586819713d1aed95238c58f2f80b639b1b74a8764afe63fa6f2edaeb23a079b",
   "loginPage:owner": "b586819713d1aed95238c58f2f80b639b1b74a8764afe63fa6f2edaeb23a079b",
-  "aboutPage:member": "24491e423f8af23176a620a0978eea754f260ef41d28eda0b745eae1d826ecff",
-  "aboutPage:owner": "24491e423f8af23176a620a0978eea754f260ef41d28eda0b745eae1d826ecff",
+  "aboutPage:member": "c8c8c4badb71b8a6d9ce4a83cbbc86df992aa810052e342453e105be5cb90b95",
+  "aboutPage:owner": "c8c8c4badb71b8a6d9ce4a83cbbc86df992aa810052e342453e105be5cb90b95",
   "overviewPage:member": "7f53493192b5577b689e208b3e286750595fa8c6c1c1ffcd5cd967eab079cbc1",
   "overviewPage:owner": "7f53493192b5577b689e208b3e286750595fa8c6c1c1ffcd5cd967eab079cbc1",
   "sidePage:member": "6e005887a42d7156f02fca119df5493ad5a0e07f4b97bd30727c34053ded4e93",
@@ -32,8 +32,8 @@
   "unusualPage:owner": "fe909839d5220259c73ae9fca8cd161cc872959b2c0ae8ec385e5cacf518bf53",
   "movesPage:member": "a36d92f0d75e2e861bf98f7d05263060ee90ae572fa9de31f56c8aafb56c6272",
   "movesPage:owner": "a36d92f0d75e2e861bf98f7d05263060ee90ae572fa9de31f56c8aafb56c6272",
-  "rotationPage:member": "e4da4d9159db7c59821196ea62cd95bcac865df4ab2d79088066a8f3cefc0608",
-  "rotationPage:owner": "e4da4d9159db7c59821196ea62cd95bcac865df4ab2d79088066a8f3cefc0608",
+  "rotationPage:member": "3d5b0278ef4a9dfb52b2b34ca2b6e4000ec01e908fc8d2233eb00449ad07564f",
+  "rotationPage:owner": "3d5b0278ef4a9dfb52b2b34ca2b6e4000ec01e908fc8d2233eb00449ad07564f",
   "flows2Page:member": "f038c4ef0ea9cbca351037c19417762879b9f7839b9a4d2ec39c0b9c975b6d43",
   "flows2Page:owner": "f038c4ef0ea9cbca351037c19417762879b9f7839b9a4d2ec39c0b9c975b6d43",
   "flowlabPage:member": "2dfd67a4c8fc81b33f3a07300fabb39917fe75dfaffd314784db78d1946077ab",

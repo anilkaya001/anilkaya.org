@@ -52,6 +52,7 @@ const GLOBALS = [
   global("dispersion"),
   global("relations", { capBytes: 112 * 1024, required: ["v", "sessionDate", "status", "basis", "t"] }),
   global("tide-daily", { capBytes: 32 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "cols", "days"] }),
+  global("rotation-flow", { capBytes: 96 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "d", "g", "n"] }),
   global("macro", { capBytes: 96 * 1024, required: ["v", "session"] }),
   global("pm", { capBytes: 64 * 1024, required: ["v", "session"] }),
   global("voldesk", { capBytes: 64 * 1024, dueByMin: 120, volatile: frozen(["generatedAt"]), required: ["v", "session", "term"] }),

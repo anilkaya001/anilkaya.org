@@ -1,9 +1,10 @@
 import { HttpError, json, internalKey, edgeCache } from "../http.js";
 import { ROTATION_FUNDS, ROTATION_WHY, closesOf, plane } from "../../shared/flows-rotation.js";
+import { ROTATION_FLOW_KEY, ROTATION_FLOW_WHY, flowPlane, flowProblems } from "../../shared/flows-rotation-flow.js";
 
 export const ROTATION_TTL_S = 900;
 
-export const ROTATION_ROW_CEILING = ROTATION_FUNDS.length;
+export const ROTATION_ROW_CEILING = ROTATION_FUNDS.length + 1;
 
 const parse = (text) => {
   try {
@@ -26,19 +27,31 @@ export const rotationOpen = (env, owner) => {
   return mode === "on" || (mode === "owner" && owner === true);
 };
 
-export function rotationBody(cards) {
+const groupOf = (t) => ROTATION_FUNDS.find((f) => f.t === t).group;
+
+const rounded = (p) => p.funds.map((f) => ({
+  ...f,
+  tails: Object.fromEntries(Object.entries(f.tails).map(([k, tail]) => [k, tail.map((pt) => (pt ? [round(pt.x), round(pt.y)] : null))])),
+}));
+
+export function flowBody(stored) {
+  if (stored === null) return { status: "pending", why: "not_stored" };
+  if (flowProblems(stored).length) return { status: "unavailable", why: "unreadable" };
+  const p = flowPlane(stored);
+  const absent = Object.entries(p.absent).map(([t, why]) => ({ t, group: groupOf(t), why, say: ROTATION_FLOW_WHY[why] }));
+  if (p.status !== "ok") return { status: p.status, why: p.why, absent };
+  return { ...p, funds: rounded(p), absent, stored: { session: stored.sessionDate, at: stored.generatedAt || null } };
+}
+
+export function rotationBody(cards, flow = null) {
   const series = {};
   for (const f of ROTATION_FUNDS) {
     const card = cards.get(f.t);
     if (card) series[f.t] = closesOf(card) || { d: [], c: [] };
   }
   const p = plane(series);
-  const funds = p.funds.map((f) => ({
-    ...f,
-    tails: Object.fromEntries(Object.entries(f.tails).map(([k, tail]) => [k, tail.map((pt) => (pt ? [round(pt.x), round(pt.y)] : null))])),
-  }));
-  const absent = Object.entries(p.absent).map(([t, why]) => ({ t, group: ROTATION_FUNDS.find((f) => f.t === t).group, why, say: ROTATION_WHY[why] }));
-  return { ...p, funds, absent };
+  const absent = Object.entries(p.absent).map(([t, why]) => ({ t, group: groupOf(t), why, say: ROTATION_WHY[why] }));
+  return { ...p, funds: rounded(p), absent, flow: flowBody(flow) };
 }
 
 export function flowsRotationRows(deps) {
@@ -49,7 +62,7 @@ export function flowsRotationRows(deps) {
     const key = internalKey("rotation", "plane");
     const hit = await edgeCache.get(key);
     if (hit) return new Response(hit.body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "X-Rotation-Cache": "hit" } });
-    const stored = await store.readMany(env, ROTATION_FUNDS.map((f) => "card:" + f.t));
+    const stored = await store.readMany(env, [...ROTATION_FUNDS.map((f) => "card:" + f.t), ROTATION_FLOW_KEY]);
     if (stored === null) throw HttpError.of("store_unreadable");
     const cards = new Map();
     for (const f of ROTATION_FUNDS) {
@@ -57,7 +70,9 @@ export function flowsRotationRows(deps) {
       const card = row && typeof row.payload === "string" ? parse(row.payload) : null;
       if (card) cards.set(f.t, card);
     }
-    const text = JSON.stringify(rotationBody(cards));
+    const flowRow = stored.get(ROTATION_FLOW_KEY);
+    const flow = flowRow && typeof flowRow.payload === "string" ? (parse(flowRow.payload) || {}) : null;
+    const text = JSON.stringify(rotationBody(cards, flow));
     const keep = edgeCache.put(key, new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=" + ROTATION_TTL_S } }));
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(keep);
     return new Response(text, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "X-Rotation-Cache": "miss" } });

@@ -29,6 +29,7 @@ export const STAGES = Object.freeze([
   stage("events", ISOLATION.isolated, ["market-legs"], ["events"]),
   stage("macro", ISOLATION.isolated, ["events"], ["macro"]),
   stage("tide-daily", ISOLATION.isolated, ["boards"], ["tide-daily"]),
+  stage("rotation-flow", ISOLATION.isolated, ["boards"], ["rotation-flow"]),
   stage("record", ISOLATION.isolated, ["boards"], ["record"]),
   stage("scoretrack", ISOLATION.isolated, ["record"], ["scoretrack"]),
   stage("sector-trix", ISOLATION.isolated, ["boards"], ["sector:trix"]),
