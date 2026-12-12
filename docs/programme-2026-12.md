@@ -457,3 +457,22 @@ The shard packing, the parts rule and the median refresh are the fourth line (`r
 The removal of the wires product (the third line above): `server-pages` holds that its four addresses have no row and no page function and that `wrangler.toml` names none of its switches or limiters; `route-matrix` that its addresses and `/api/ff/*` are the 404 for every caller whatever the old switches say; `academy` that its sixteen tables are still declared and that no runtime source names one. The bundle: `./tests/node_modules/.bin/wrangler deploy --dry-run --outdir <dir>` from the root prints the upload size.
 
 The production reads behind section 1 need the account's API token and are not part of any suite.
+
+## Dev speed, 2026-12-12 (pull requests 447, 448 and 449)
+
+The machine is 4 vCPU Xeon at 2.1 GHz, 16 GB, no swap, Node 22.23.5; CPU is the one bottleneck. CI is 24 shards with two lanes each.
+
+| Measure | Before | After | How |
+|---|---|---|---|
+| Two emit-reading suites started apart | 60.0 s + 62.2 s | 61.6 s then 1.5 s (0.7 s on a repeat) | measured: one persistent emit directory per checkout (`emitDirFor`) |
+| Release pull request that moves only version tokens (2.61.0, 26 files) | full: `shared/flows-pages.js` reaches 163 of 348 suites | partial: 25 of 348 | measured on that diff: token-aware selection (`versionOnlyDiff`) |
+| Local pre-push, 179 suites | no ladder: every affected suite, browser suites included | 289 s cold, 111 s on the second run with 173 reused | measured: `scripts/prepush.mjs` with `run.mjs --reuse` |
+| Reading AGENTS.md at session start | 713,781 bytes | 143,442 bytes (80% less) | measured: file map moved to `docs/file-map.md` |
+| A repo-wide scan failing | found by CI after about 11 minutes | found in 0.2 s (`flows-horizon-lint`) and 3.3 s (`run`) in the cheap set | backtested on commits 3c61222a and b613b8f7 |
+| Pull request that goes red at least once | 18 of 53 branches (34%), 1.60 runs a branch | not yet measurable | CI history of the last 100 pull request runs; the effect shows only in later pull requests |
+
+Measured and rejected: a browser pool. Chromium launch, context and page cost 123 ms on average across about 145 launch sites in 56 suites, at most 18 s of 5,590 s of browser time (0.3%). Splitting the 252 s pipeline contract would not shorten CI either: the heaviest shards (8, 3 and 6) are not the one that holds it (10), and a shard's wall time is set by its sum of suites over two lanes.
+
+Found along the way: 24 suites that import only the optional browser launcher are registered as Node-only, so the ladder now reads their files for the launcher and treats them as browser suites; `route-matrix` runs at 29.9 s against its own 30 s wall-clock gate when the machine is idle.
+
+Commands: `node scripts/prepush.mjs` (`--with-browser`, `--all`, `--no-cache`), `node scripts/dev/pr-wait.mjs <sha> [minutes]`, `node scripts/dev/ship.mjs merge <pr> <sha> | deploy | wait <sha>`, `node scripts/dev/worktrees.mjs [--remove]`.
