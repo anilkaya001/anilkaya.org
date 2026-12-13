@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-12, with release 2.61.0.
+Last written: 2026-12-13, with release 2.62.0.
 
 ## The owner's direction, 2026-12-05
 
@@ -57,6 +57,7 @@ Added on the evening of 2026-12-07, with a picture of Home's Neuron card:
 
 | Release | What a reader gets |
 |---|---|
+| 2.62.0 | Empty states say why. The Waterfall's Neuron, Clusters and Gates panels and its six stat tiles name the closed rail (the live rail is not open to this account) where they said they were connecting, and Rotation drops its two blank side cards and its panel switch while there is no plane to draw. From the UX sweep of 2026-12-13, which leaves a list of confirmed findings in `docs/programme-2026-12.md`. |
 | 2.61.0 | Less text on the ticker and the Political page. The ticker chart's legend names each layer in a word or two (Q · options, P · model, Walls, ±1 SD, 25Δ, Dealer γ) with the longer wording in each item's tooltip: on the dry-run card it falls from 27 words on two rows to 14 on one row at 1440 and 1024 px. The Political caption says only the size rule and that figures are ranges, with the full caption and each tab's note in tooltips, and the feed's foot sentence about filings with no ticker is the note's tooltip. |
 | 2.60.0 | The Rotation page's Flows lens: the same twelve funds placed by their option flow instead of their price, from the first nightly after the deploy. Each session a fund's excess flow is its directional premium (net calls less net puts) less its share of the twelve funds' directional premium in proportion to its gross premium, allocated exactly, so the twelve excesses of a session add to zero dollars. Across is that excess accumulated against its own norm, in typical days of the fund's own premium, and up is its change per five sessions, under the price plane's six windows; the detail card prints the last session's excess of the fund's premium, the excess over the last 21 sessions and the fund's lean beside the group's. Until the nightly stores the flow the lens is disabled and says it comes with the next nightly. The plane's labels are placed by their measured size, so a wide ticker no longer meets its neighbour on a phone. The new stage's twelve calls raise the nightly's nominal budget to 7,655, so the deepening rotation's reserved baseline rises from 7,644 to 7,656 calls. |
 | 2.59.0 | A course page stands on the site's glass: its head, the module list, the reading pane, the code editor and the question are the pane glass of the rest of the Lab (the same tint, frost, rim and G2 corner, cut from the one table `assets/css/ground.css` is generated from), the head and the module list take the WebGL2 rim where it runs, and the editor's bar and a callout inside the reading pane are clear so no opaque block sits inside glass. Reduced transparency, more contrast and forced colours keep the opaque cards. |
@@ -222,3 +223,4 @@ Closed: pull request 358 (the wires pages showing what was measured), withdrawn 
 - `scripts/deploy.mjs` deploys only when the checkout is `origin/main` and the `test` check on that commit succeeded.
 - The file map lives in `docs/file-map.md`, generated with `docs/index.md` by `node scripts/gen-docs.mjs`; `AGENTS.md` keeps the standing rules, the architecture and a pointer (713,781 to 143,442 bytes, 80% less to read at the start of a session).
 - `node scripts/prepush.mjs` reuses a suite's last green result when every input is byte-identical (its import closure, covers files, lockfile, Node version, sandbox flag; timing suites never): `run.mjs --reuse`, cache under the temporary directory, `--no-cache` to turn it off. Measured on 179 suites: 289 s cold, 111 s with 173 reused. Local only; CI never reuses a result.
+- The UX sweep of 2026-12-13 (docs/programme-2026-12.md) leaves a list of confirmed, unfixed findings; release 2.62.0 fixed the empty states of the Waterfall and Rotation.

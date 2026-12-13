@@ -476,3 +476,15 @@ Measured and rejected: a browser pool. Chromium launch, context and page cost 12
 Found along the way: 24 suites that import only the optional browser launcher are registered as Node-only, so the ladder now reads their files for the launcher and treats them as browser suites; `route-matrix` runs at 29.9 s against its own 30 s wall-clock gate when the machine is idle.
 
 Commands: `node scripts/prepush.mjs` (`--with-browser`, `--all`, `--no-cache`), `node scripts/dev/pr-wait.mjs <sha> [minutes]`, `node scripts/dev/ship.mjs merge <pr> <sha> | deploy | wait <sha>`, `node scripts/dev/worktrees.mjs [--remove]`.
+
+## UX sweep, 2026-12-13 (release 2.62.0)
+
+Method: the layout sweep's screenshots of every page view from the invented-data world (409 images, 20 pages, four sizes) were looked at as a first-time user by 34 reviewers on the smallest model, 224 images at 1440x820 and 390x844 (and 1920x1080 for Home, sign-in, About and the atlas); one verifier a page on the middle model then looked at each finding's image itself. 55 agents, 14 minutes. Result: 285 raw findings, 219 confirmed (42 bugs, 177 polish; 66 rejected by the verifiers). Confirmed by page: market 24, unusual 21, events 17, overview 17, positioning 17, political 14, waterfall 12, desk 11, short 10, flows2 9, macro 9, long 8, moves 8, about 7, ledger 7, now 6, rotation 6, atlas 5, network 4, watch 4, login 3.
+
+Read with care: a share of the confirmed findings are limits of the capture and not of the site (a shot named for a sub-view that shows the default view, the rail closed in the invented-data world, no rotation closes stored). Each one is checked against the code before a fix.
+
+Fixed in 2.62.0: the Waterfall's Neuron, Clusters and Gates panels and its six stat tiles say why they are empty (the rail is not open to this account) where they said it was connecting; Rotation's two side cards and its panel switch are gone while there is no plane to draw, so the page is one message and not three blank boxes.
+
+Open, confirmed and not yet fixed (look at the image before each): phone text cut by an ellipsis where the figure matters (Market hero sub-lines, Unusual stat strip, Events macro names, Moves detail interval, Now table lean cell, Positioning subtitles, Short list search); the flow network readout sliced at the bottom on a phone (Market, Unusual, Network); the Unusual Calls and Puts filter leaves the network and Largest-by-premium untouched while the count says 23 of 60 shown; Market Session's time axis labels out of order; Positioning's Failures and Volume switch with no active state on a phone; Political's phone switches at 32 px; Overview's header pill says Closed while the tide line says Live; list rows with unlabelled columns (Moves, Short); About's video at a narrow column on wide screens.
+
+Reproduce: `SHOTS=<dir> REPORT_ONLY=1 node flows-layout-sweep.mjs --part=a` and `--part=b` from `tests/`.
