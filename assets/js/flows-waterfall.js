@@ -144,8 +144,8 @@
   function strip(d) {
     const meta = d ? d.meta : null;
     const f = funnelOf(meta), lv = levelsOf(meta);
-    const set = (id, v, title) => { const e = $(id); if (e.textContent !== v) e.textContent = v; e.title = title || ""; };
-    set("wfRead", f ? F.int(f.read) : DASH, f ? "Every print the rule read this session" : "Not read yet");
+    const set = (id, v, title) => { const e = $(id); if (e.textContent !== v) e.textContent = v; e.title = v === DASH ? (d ? "Not read yet" : waiting()) : title || ""; };
+    set("wfRead", f ? F.int(f.read) : DASH, "Every print the rule read this session");
     set("wfPass", f ? F.int(f.rows[f.rows.length - 1].n) : DASH, "Prints that passed every gate, at any score");
     const flag = lv.flag && lv.strong ? { n: lv.flag.n + lv.strong.n, pc: lv.flag.pc + lv.strong.pc } : null;
     set("wfFlag", flag ? F.int(flag.n) + " · " + moneyOf(flag.pc) : DASH, "Scored " + FLAG_AT + " or more, with their premium");
@@ -282,11 +282,13 @@
     }
   }
 
+  function waiting() {
+    return !UI.rt ? "The live rail is not on this page." : railOff() ? "The live rail is not open to this account." : "Connecting to the prints.";
+  }
+
   function emptyText(d, total) {
     if (total) return "";
-    if (!UI.rt) return "The live rail is not on this page.";
-    if (!d && railOff()) return "The live rail is not open to this account.";
-    if (!d) return "Connecting to the prints.";
+    if (!UI.rt || !d) return waiting();
     const f = funnelOf(d.meta);
     const fr = d.fresh || {};
     if (S.filter.t || S.filter.right || S.filter.level !== "pass") return "No print matches these filters yet.";
@@ -585,7 +587,7 @@
     const meta = S.data && S.data.meta;
     const rows = meta && Array.isArray(meta.clusters) ? meta.clusters.filter((c) => c && finite(c.s)) : null;
     clu.replaceChildren();
-    if (!rows) { clu.append(el("p", "wf-hint", S.data ? "No cluster read yet." : "Connecting to the prints.")); return; }
+    if (!rows) { clu.append(el("p", "wf-hint", S.data ? "No cluster read yet." : waiting())); return; }
     if (!rows.length) { clu.append(el("p", "wf-hint", "No print has passed every gate yet this session.")); return; }
     const room = Math.max(1, Math.floor((clu.clientHeight + 0.5) / rowHeight(clu, "--wf-crow", 48)));
     for (const c of rows.slice(0, room)) {
@@ -645,7 +647,7 @@
   function paintNotes() {
     const notes = notesOf(S.data && S.data.meta);
     nns.replaceChildren();
-    if (!S.data) { nns.append(el("p", "wf-hint", "Connecting to the prints.")); return; }
+    if (!S.data) { nns.append(el("p", "wf-hint", waiting())); return; }
     if (!notes.length) { nns.append(el("p", "wf-hint", "No cluster has scored " + STRONG_AT + " yet this session. The Neuron writes a note on each one that does.")); return; }
     const each = rowHeight(nns, "--wf-nrow", 104);
     let room = Math.max(1, Math.floor((nns.clientHeight + 0.5) / each));
@@ -658,7 +660,7 @@
   function paintFunnel() {
     const f = funnelOf(S.data && S.data.meta);
     fun.replaceChildren();
-    if (!f) { fun.append(el("p", "wf-hint", S.data ? "No print read yet." : "Connecting to the prints.")); return; }
+    if (!f) { fun.append(el("p", "wf-hint", S.data ? "No print read yet." : waiting())); return; }
     const top = Math.max(1, ...f.rows.map((r) => r.n));
     for (const r of f.rows) {
       const row = el("div", "wf-fr" + (r.k === "pass" ? " is-pass" : ""));
@@ -710,7 +712,7 @@
     markAsk();
     const d = S.data;
     const a = S.announce && Date.now() < S.announce.until ? S.announce.text : null;
-    say(a || (!d ? "Connecting to the prints." : (d.fresh && d.fresh.state === "live" ? "Live. " : "") + F.int(visibleRows().length) + " flagged prints shown."));
+    say(a || (!d ? waiting() : (d.fresh && d.fresh.state === "live" ? "Live. " : "") + F.int(visibleRows().length) + " flagged prints shown."));
   }
 
   const LIVE_MS = 40 * 60000;

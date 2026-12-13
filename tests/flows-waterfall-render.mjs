@@ -363,7 +363,7 @@ const PLANTS = [
   { id: "funnel-gate-dropped", why: "funnel", t: [["    [\"duplicate\", \"Seen before\"],\n", ""]] },
   { id: "flagged-without-strong", why: "strip", t: [["{ n: lv.flag.n + lv.strong.n, pc: lv.flag.pc + lv.strong.pc }", "{ n: lv.flag.n, pc: lv.flag.pc }"]] },
   { id: "headline-as-markup", why: "text", t: [["const note = (t) => { const n = el(\"p\", \"\", t); n.title = t; return n; };", "const note = (t) => { const n = el(\"p\", \"\"); n.innerHTML = t; n.title = t; return n; };"]] },
-  { id: "rail-off-silent", why: "off", t: [["    if (!d && railOff()) return \"The live rail is not open to this account.\";\n", ""]] },
+  { id: "rail-off-silent", why: "off", t: [["railOff() ? \"The live rail is not open to this account.\" : ", ""]] },
   { id: "closed-read-as-live", why: "closed", t: [[": fr && fr.state === \"closed\" ? \"closed\"", ": fr && fr.state === \"closed\" ? \"live\""]] },
   { id: "notes-not-painted", why: "notes", t: [["    if (S.aside === \"notes\") paintNotes(); else if", "    if (false) paintNotes(); else if"]] },
   { id: "note-left-off-the-card", why: "notes", t: [["    const nn = noteOf(row.ck);\n    if (nn) {", "    const nn = null;\n    if (nn) {"]] },
