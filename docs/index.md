@@ -1906,7 +1906,7 @@ Release numbers and the deploy command. `shared/flows-release.js` is a leaf hold
 | File | Exports | Suites |
 |---|---|---|
 | `docs/releases.md` |  | flows-release |
-| `scripts/deploy.mjs` | `scripts/deploy.mjs#gate` | flows-release |
+| `scripts/deploy.mjs` | `scripts/deploy.mjs#GATING`, `scripts/deploy.mjs#gate` | dev-tools, flows-release |
 | `scripts/release.mjs` |  | flows-release |
 | `shared/flows-release.js` | `shared/flows-release.js#RELEASE`, `shared/flows-release.js#RELEASE_KINDS`, `shared/flows-release.js#logProblems`, `shared/flows-release.js#nextRelease`, `shared/flows-release.js#parseLog`, `shared/flows-release.js#parseRelease` | contracts, dev-tools, flows, flows-asset-render, flows-bars, flows-bars-render and 141 more |
 | `tests/flows-release.mjs` |  | flows-release |
@@ -4246,7 +4246,7 @@ The staging Worker's complete, separate configuration (own D1 and `PULSE`, names
 
 | File | Exports | Suites |
 |---|---|---|
-| `scripts/ops-probe.mjs` | `scripts/ops-probe.mjs#DEFAULT_FAIL_AFTER`, `scripts/ops-probe.mjs#DEFAULT_HEALTH_PATH`, `scripts/ops-probe.mjs#DEFAULT_PAGE_PATH`, `scripts/ops-probe.mjs#DEFAULT_TIMEOUT_MS`, `scripts/ops-probe.mjs#DEFAULT_WEBHOOK_ENV`, `scripts/ops-probe.mjs#SECURITY_HEADERS`, `scripts/ops-probe.mjs#baseOf`, `scripts/ops-probe.mjs#checkHealth`, `scripts/ops-probe.mjs#checkPage`, `scripts/ops-probe.mjs#main`, `scripts/ops-probe.mjs#messageFor`, `scripts/ops-probe.mjs#nextState`, `scripts/ops-probe.mjs#notify`, `scripts/ops-probe.mjs#parseArgs`, `scripts/ops-probe.mjs#probeOnce`, `scripts/ops-probe.mjs#readState`, `scripts/ops-probe.mjs#smoke` | flows-release, staging |
+| `scripts/ops-probe.mjs` | `scripts/ops-probe.mjs#DEFAULT_FAIL_AFTER`, `scripts/ops-probe.mjs#DEFAULT_HEALTH_PATH`, `scripts/ops-probe.mjs#DEFAULT_PAGE_PATH`, `scripts/ops-probe.mjs#DEFAULT_TIMEOUT_MS`, `scripts/ops-probe.mjs#DEFAULT_WEBHOOK_ENV`, `scripts/ops-probe.mjs#SECURITY_HEADERS`, `scripts/ops-probe.mjs#baseOf`, `scripts/ops-probe.mjs#checkHealth`, `scripts/ops-probe.mjs#checkPage`, `scripts/ops-probe.mjs#main`, `scripts/ops-probe.mjs#messageFor`, `scripts/ops-probe.mjs#nextState`, `scripts/ops-probe.mjs#notify`, `scripts/ops-probe.mjs#parseArgs`, `scripts/ops-probe.mjs#probeOnce`, `scripts/ops-probe.mjs#readState`, `scripts/ops-probe.mjs#smoke` | dev-tools, flows-release, staging |
 | `scripts/staging-load.mjs` | `scripts/staging-load.mjs#DEFAULTS`, `scripts/staging-load.mjs#FREE_BUDGET_SHARE`, `scripts/staging-load.mjs#FREE_DAILY_REQUESTS`, `scripts/staging-load.mjs#LOGIN_PER_MINUTE`, `scripts/staging-load.mjs#PRODUCTION_HOSTS`, `scripts/staging-load.mjs#SNAP_TOPICS`, `scripts/staging-load.mjs#checkTarget`, `scripts/staging-load.mjs#frameTracker`, `scripts/staging-load.mjs#main`, `scripts/staging-load.mjs#parseArgs`, `scripts/staging-load.mjs#parseUsers`, `scripts/staging-load.mjs#pct`, `scripts/staging-load.mjs#plan`, `scripts/staging-load.mjs#run`, `scripts/staging-load.mjs#signIn`, `scripts/staging-load.mjs#tally` | staging |
 | `tests/staging-contract.mjs` |  | staging |
 | `wrangler.staging.toml` |  | flows-card-pack, flows-design2-render, flows-member-state, flows-member-worker, flows-preclose, flows-snow-render and 3 more |

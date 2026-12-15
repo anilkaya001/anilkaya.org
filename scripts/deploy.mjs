@@ -13,10 +13,14 @@ const DRY = process.argv.includes("--dry-run");
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...opts }).trim();
 const stop = (why) => { console.error("deploy: refused: " + why); process.exit(1); };
 
+export const GATING = /^(plan|reuse|fast|test|shard \(\d+\))$/;
+
 export function gate({ dirty, head, main, checks }) {
   if (dirty) return "the working tree has changes that are not committed";
   if (!head || head !== main) return "HEAD is not origin/main";
   if (!Array.isArray(checks) || !checks.length) return "no check has run on this commit";
+  checks = checks.filter((c) => GATING.test(c.name));
+  if (!checks.length) return "no check of the regression workflow has run on this commit";
   const open = checks.filter((c) => c.status !== "completed");
   if (open.length) return `${open.length} check(s) still running: ${open.map((c) => c.name).slice(0, 4).join(", ")}`;
   const bad = checks.filter((c) => c.conclusion !== "success" && c.conclusion !== "skipped");

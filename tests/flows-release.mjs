@@ -74,6 +74,10 @@ eq(detect(R), null, "THE CORRECT BUILD PASSES EVERY CHECK OF THE DETECTOR");
   ok(/still running/.test(gate({ dirty: false, head: "a", main: "a", checks: [...green, { name: "shard (2)", status: "in_progress", conclusion: null }] })), "a commit whose checks are still running is refused");
   ok(/did not pass/.test(gate({ dirty: false, head: "a", main: "a", checks: [...green, { name: "shard (9)", status: "completed", conclusion: "failure" }] })), "a failed check is refused");
   ok(/did not pass/.test(gate({ dirty: false, head: "a", main: "a", checks: [...green, { name: "shard (9)", status: "completed", conclusion: "cancelled" }] })), "a cancelled check is refused");
+  const scheduled = [{ name: "build", status: "completed", conclusion: "failure" }, { name: "probe", status: "completed", conclusion: "failure" }, { name: "build", status: "in_progress", conclusion: null }];
+  eq(gate({ dirty: false, head: "a", main: "a", checks: [...green, ...scheduled] }), null, "DEPLOY: a scheduled workflow's failed or running job on the commit does not stop a deploy the regression workflow has passed");
+  ok(/no check of the regression/.test(gate({ dirty: false, head: "a", main: "a", checks: scheduled })), "a commit only scheduled jobs ran on is refused");
+  ok(/did not pass/.test(gate({ dirty: false, head: "a", main: "a", checks: [...green, ...scheduled, { name: "shard (9)", status: "completed", conclusion: "failure" }] })), "a failed shard is still refused beside scheduled jobs");
   ok(/test check/.test(gate({ dirty: false, head: "a", main: "a", checks: green.slice(0, 2) })), "passing checks without the final test check are refused");
 }
 
