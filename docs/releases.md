@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.62.1 · 2026-12-15 · performance · Stuck states end and the network follows the filter
 ## 2.62.0 · 2026-12-13 · feature · Empty states say why: the Waterfall's panels and tiles name the closed rail, and Rotation drops its blank side cards
 ## 2.61.0 · 2026-12-12 · feature · Less text on the ticker's legend and the Political page
 ## 2.60.0 · 2026-12-09 · feature · The Rotation page places the funds by option flow

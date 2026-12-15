@@ -271,6 +271,10 @@ for (const [w, h] of [[1024, 768], [390, 844], [320, 640]]) {
   await pend.ctx.close();
   const none = await mount(1440, 820, { body: { v: 1, status: "unavailable", why: "too_few", funds: [], absent: [], dates: [], weeks: [] } });
   ok(/Too few funds have stored closes/.test((await read0(none.page)).plot) && (await none.page.$$(".rt-dot")).length === 0, "UNAVAILABLE: too few funds says so and draws nothing");
+  const poke = () => none.page.evaluate(() => { for (const b of document.querySelectorAll("#rtLens button, #rtPrev, #rtNext")) b.click(); const w = document.getElementById("rtWeek"); w.value = "0"; w.dispatchEvent(new Event("input", { bubbles: true })); });
+  await poke();
+  eq(none.errors, [], "UNAVAILABLE: the lens, week buttons and slider do nothing and throw nothing");
+  ok(await none.page.evaluate(() => ["#rtLens", "#rtWeek", "#rtPrev", "#rtNext"].every((q) => getComputedStyle(document.querySelector(q).closest(".rt-ctl")).display === "none")), "and the lens and week controls are not drawn when there is no plane");
   await none.ctx.close();
   const off = await mount(1440, 820, { status: 404 });
   ok(/switched off/.test((await read0(off.page)).plot), "OFF: a 404 says the page is switched off");
@@ -335,6 +339,7 @@ const MUTANTS = [
   ["sign-dropped", [["Number.isFinite(v) ? F.signed(v, dp) : DASH", "Number.isFinite(v) ? F.px(v, dp) : DASH"]]],
   ["absent-as-zero", [['r.append(el("b", "", a.t), el("span", "q", DASH + " " + a.say));', 'r.append(el("b", "", a.t), el("span", "q", "0.00"));']]],
   ["list-unsorted", [["return (pb ? pb[0] : -Infinity) - (pa ? pa[0] : -Infinity);", "return 0;"]]],
+  ["lens-unguarded", [["if (!S.data || (v === \"flows\" && !flowOk())) return;", "if (v === \"flows\" && !flowOk()) return;"]]],
   ["labels-pile-up", [["if (placed.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;", ""]]],
 ];
 for (const [name, transforms] of MUTANTS) {
@@ -343,7 +348,12 @@ for (const [name, transforms] of MUTANTS) {
   let why = null;
   const m = await mount(1440, 820, { js, body: name === "absent-as-zero" ? SHORT : BODY });
   try {
-    if (name === "absent-as-zero") {
+    if (name === "lens-unguarded") {
+      const n = await mount(1440, 820, { js, body: { v: 1, status: "unavailable", why: "too_few", funds: [], absent: [], dates: [], weeks: [] } });
+      await n.page.evaluate(() => document.querySelector('#rtLens button[data-lens="prices"]').click());
+      assert.deepEqual(n.errors, [], "a lens click with no plane throws nothing");
+      await n.ctx.close();
+    } else if (name === "absent-as-zero") {
       const d = await read(m.page);
       assert.ok(d.abs.every((t) => t.includes(DASH)), "an absent fund shows a dash");
     } else {

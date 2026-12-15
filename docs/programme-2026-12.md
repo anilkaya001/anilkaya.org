@@ -488,3 +488,20 @@ Fixed in 2.62.0: the Waterfall's Neuron, Clusters and Gates panels and its six s
 Open, confirmed and not yet fixed (look at the image before each): phone text cut by an ellipsis where the figure matters (Market hero sub-lines, Unusual stat strip, Events macro names, Moves detail interval, Now table lean cell, Positioning subtitles, Short list search); the flow network readout sliced at the bottom on a phone (Market, Unusual, Network); the Unusual Calls and Puts filter leaves the network and Largest-by-premium untouched while the count says 23 of 60 shown; Market Session's time axis labels out of order; Positioning's Failures and Volume switch with no active state on a phone; Political's phone switches at 32 px; Overview's header pill says Closed while the tide line says Live; list rows with unlabelled columns (Moves, Short); About's video at a narrow column on wide screens.
 
 Reproduce: `SHOTS=<dir> REPORT_ONLY=1 node flows-layout-sweep.mjs --part=a` and `--part=b` from `tests/`.
+
+## User swarm, 2026-12-15 (release 2.62.1)
+
+Method: 28 simulated users on the smallest model each held one ordinary task (find the strongest bullish name, price a covered call, read a rotation, filter the flow feed, save a watch list) and drove the real pages from the dry-run emit, one Chromium with a context a user, through click, type, key, scroll and resize commands. Their notes were checked by verifiers that tried to refute each; 117 findings survived (6 broken, 1 task-blocked, 57 friction, 53 polish), 33 were rejected and 44 were limits of the invented-data world. Ten users finished, fourteen finished in part, four were stuck. The driver and the raw results stay outside the repository.
+
+Read with care: the invented-data world has the rail off, no model answers and empty routes for several pages, and the verifiers' `new` flag is not reliable (115 of 117 were marked new, many were already on the open list above).
+
+Fixed in 2.62.1: Rotation's lens, week buttons and slider threw when no plane was drawn and now do nothing, and the controls are not drawn while the page is empty; the Premium desk left Frontier and Lines on Pricing after the last symbol finished with no sellable line (the last pool step now redraws); the Unusual network, its paths table and totals follow the Calls and Puts filter (a filter change does not flare windows that merely come back, and a filter that hides every window says so); the Range card's high and low are drawn from the closes the stored position is measured on.
+
+Left, with the reason:
+- The Range card printed the stored 52-week position (a close basis) beside a high and low drawn from candle highs and lows, so a name near its high could read 100% against a bar that was not full. Fixed in 2.62.1 by drawing the card's high and low from the closes, the stored figure's own basis.
+- The Timeline dims off-filter bubbles by design; the swarm read the dimming as ignoring the filter. Vol/OI's exchange-code list under the main contract list is not filtered by side and shows calls under Puts: open, to be filtered by `passes` in `assets/js/flows-unusual-below.js`.
+- Two stuck users (Strategy lists no expiries for NVDA; Watchlist has no add control) were limits of the invented-data world: its Strategy chain route is empty and its page mount does not apply the member-state shell. Not read as site faults; to be re-run against a world that serves them.
+- `/flows/now/` is the Now list's pop-out, opened from its button, and has no sidebar entry on purpose; adding it means the About table and the atlas move with `FLOWS_NAV`.
+- The Ledger's sign convention was read as backwards by one user; the label, not the convention, is the fix and is open.
+- Open for the owner: the sign-in page asks for pricing, terms and a request-access path that the site does not state anywhere; no copy was written for them.
+- Ask dock open on the ticker page leaves the main column near 660 px and the chart cramped; the fit should follow the width beside the dock. Its own change.

@@ -165,22 +165,16 @@
     if (view.side === "all" && !view.both) {
       text = (S.alertsKind === "ok" && S.feedKind === "ok"
         ? "Both tables show every row published."
-        : "No filter is on: " + aT + " and " + fT + ".") +
-        " Narrowing either is a filter on what is drawn and never a second read of the market.";
+        : "No filter is on: " + aT + " and " + fT + ".");
     } else {
       const bits = [];
       if (view.side !== "all") bits.push(view.side === "C" ? "calls only" : "puts only");
       if (view.both) {
         const dead = S.feedKind === "absent" ? "the contract rows are not on this payload"
           : ["failed", "withheld"].includes(S.alertsKind) || ["failed", "withheld"].includes(S.feedKind) ? "one of the two payloads could not be read" : null;
-        bits.push(S.alertsKind === "ok" && S.feedKind === "ok" ? "contracts in both feeds"
-          : dead ? "contracts in both feeds — which cannot be resolved at all, because " + dead
-            : S.alertsKind === "unpublished" || S.feedKind === "unpublished"
-              ? "contracts in both feeds — which cannot be resolved, because the pipeline has not published one of the two"
-              : "contracts in both feeds, which cannot be resolved until both payloads have loaded");
+        bits.push("contracts in both feeds" + (S.alertsKind === "ok" && S.feedKind === "ok" ? "" : ", which cannot be resolved yet" + (dead ? ", because " + dead : "")));
       }
-      text = "Filtered to " + bits.join(" and ") + ": " + aT + " and " + fT + ". " +
-        "Anything hidden is published and hidden, not absent from the read.";
+      text = "Filtered to " + bits.join(" and ") + ": " + aT + " and " + fT + ".";
     }
     host.note.textContent = text + vendorCeilingSaid();
     host.filters.inert = S.alertsKind !== "ok" && S.feedKind !== "ok";
@@ -212,8 +206,16 @@
     host.filters.replaceChildren(seg, both, pop, h("span", { class: "fu-count", "aria-hidden": "true" }));
   }
 
+  const netRows = () => (S.alertsKind === "ok" ? { ...S.alerts, rows: S.alerts.rows.filter((r) => passes(r, "exp")) } : null);
+  const netTake = (re) => {
+    if (!net) return;
+    const rows = netRows(), hid = rows && !rows.rows.length && S.alerts.rows.length;
+    net.take(rows, hid ? { state: "quiet", reason: "The filter hides every window." } : S.alertsState, { refilter: re });
+  };
+
   function repaint() {
     later("repaint", (b) => { b.paintTimeline(false); b.paintNames(); b.paintFeed(); });
+    netTake(true);
     syncNote();
   }
 
@@ -368,7 +370,7 @@
       netMode = want;
       if (want === "3d") net = loaded.net.mount(host.net, host.net.dataset.ambient === "1" ? { ambient: true, fit: true, barInHead: true } : { fit: true, barInHead: true });
       else { net = loaded.netMap.mount(host.net, {}); netSectors(net); }
-      if (net) net.take(S.alertsKind === "ok" ? S.alerts : null, S.alertsState);
+      netTake();
     });
   }
   if (host.net && UI.defer) {
@@ -397,7 +399,7 @@
       };
     }
     paintNetSlot();
-    if (net) net.take(kind === "ok" ? alerts : null, S.alertsState);
+    netTake();
     if (kind !== "ok" || !alerts.rows.length) {
       for (const el of [host.timeline, host.names, host.urgency]) silence(el, S.alertsState, el === host.timeline ? "Timeline" : el === host.names ? "Names" : "Urgency", el === host.timeline ? 250 : 200);
     } else {

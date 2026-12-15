@@ -1444,7 +1444,7 @@
 
     const keyOf = (r) => [r.t, r.oc || "", r.spanStart || "", r.rule || ""].join("\u0000");
 
-    function take(alerts, st) {
+    function take(alerts, st, opt) {
       const ok = !!(alerts && Array.isArray(alerts.rows));
       S.st = st || (ok ? { state: "ok" } : { state: "pending", reason: "Reading the flagged windows." });
       S.rows = ok ? alerts.rows : [];
@@ -1453,7 +1453,7 @@
       for (const r of S.rows) if (r && typeof r.lastAt === "string" && (!read || r.lastAt > read)) read = r.lastAt;
       S.readAt = read;
       const keys = new Set(S.rows.map(keyOf));
-      const fresh = S.keys ? S.rows.filter((r) => !S.keys.has(keyOf(r))) : [];
+      const fresh = S.keys && !(opt && opt.refilter) ? S.rows.filter((r) => !S.keys.has(keyOf(r))) : [];
       if (ok) S.keys = keys;
       glideNext = ok;
       rebuild();

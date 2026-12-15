@@ -100,7 +100,7 @@
   }
 
   function lens(v) {
-    if (v === "flows" && !flowOk()) return;
+    if (!S.data || (v === "flows" && !flowOk())) return;
     S.lens = v;
     const d = cur();
     S.week = d.weeks.length - 1;
@@ -324,8 +324,8 @@
     paint();
   }
 
-  $("rtWeek").addEventListener("input", (e) => { S.week = Number(e.target.value); paint(); });
-  $("rtPrev").addEventListener("click", () => { if (S.week > 0) { S.week--; paint(); } });
+  $("rtWeek").addEventListener("input", (e) => { if (!S.data) return; S.week = Number(e.target.value); paint(); });
+  $("rtPrev").addEventListener("click", () => { if (S.data && S.week > 0) { S.week--; paint(); } });
   $("rtNext").addEventListener("click", () => { if (S.data && S.week < cur().weeks.length - 1) { S.week++; paint(); } });
   for (const b of $("rtLens").querySelectorAll("button")) b.addEventListener("click", () => lens(b.dataset.lens));
   for (const b of $("rtSeg3").querySelectorAll("button")) b.addEventListener("click", () => view(b.dataset.v));
