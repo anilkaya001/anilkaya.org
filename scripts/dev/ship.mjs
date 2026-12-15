@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FULL_SHA, REPO, checkRuns, gh } from "./gh.mjs";
 import { exitCode, waitForChecks } from "./pr-wait.mjs";
+import { GATING } from "../deploy.mjs";
 
 export const ROOT = import.meta.url.startsWith("file:") ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..") : process.cwd();
 export const DEPLOY_GAP_MS = 15 * 60 * 1000;
@@ -75,7 +76,7 @@ export async function deploy({ now = Date.now(), tmp = os.tmpdir(), root = ROOT,
   let lastDeployAt = null;
   try { lastDeployAt = JSON.parse(fs.readFileSync(markerPath(tmp), "utf8")).at; } catch { lastDeployAt = null; }
   const sha = head();
-  const state = (await wait(sha, { deadlineMs: 10 * 60 * 1000, log })).state;
+  const state = (await wait(sha, { deadlineMs: 10 * 60 * 1000, log, read: (at) => checkRuns(at, execFileSync, GATING) })).state;
   const refusals = deployRefusals({ now, lastDeployAt, mainGreen: state === "green" });
   if (refusals.length) return { ok: false, refusals };
   runDeploy();

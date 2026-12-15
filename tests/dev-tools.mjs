@@ -95,8 +95,8 @@ ok(verifyLive({ html: "Release 2.61.0.", version: "524", health: "not json" }, {
   const first = await deploy(base);
   ok(first.ok && ran === 1 && JSON.parse(fs.readFileSync(markerPath(tmp), "utf8")).sha === SHA, "a deploy runs once, verifies the live site and records itself");
   const marker = JSON.parse(fs.readFileSync(markerPath(tmp), "utf8"));
-  fs.writeFileSync(markerPath(tmp), JSON.stringify({ at: Date.now(), sha: SHA }));
-  const soon = await deploy({ ...base, now: Date.now() + 60000 });
+  fs.writeFileSync(markerPath(tmp), JSON.stringify({ at: base.now, sha: SHA }));
+  const soon = await deploy({ ...base, now: base.now + 60000 });
   ok(!soon.ok && ran === 1 && soon.refusals.length === 1, "a second deploy a minute later is refused without running");
   fs.rmSync(markerPath(tmp));
   const red = await deploy({ ...base, wait: async () => ({ state: "red" }) });
@@ -149,6 +149,10 @@ const bad = async (rel, from, to, probe, why) => {
   try { await probe(m); } catch { caught = true; }
   ok(caught, `planted wrong build caught: ${why}`);
 };
+{
+  const runs = [{ name: "test", status: "completed", conclusion: "success" }, { name: "build", status: "completed", conclusion: "failure" }, { name: "probe", status: "in_progress", conclusion: null }];
+  ok(!summarize(runs).green && summarize(runs, /^(test|fast)$/).green && summarize(runs, /^(test|fast)$/).total === 1, "a scheduled workflow's failed or running job counts only when the filter lets it");
+}
 await bad("scripts/dev/ship.mjs", "lastDeployAt + DEPLOY_GAP_MS - now", "lastDeployAt - now", (m) => ok(m.gapRefusal(t("2026-12-12T10:05:00Z"), t("2026-12-12T10:00:00Z")) !== null), "the gap never fires");
 await bad("scripts/dev/ship.mjs", "const weekday = d.getUTCDay() >= 1 && d.getUTCDay() <= 5;", "const weekday = true;", (m) => ok(m.windowRefusal(t("2026-12-12T15:00:00Z")) === null), "the weekend is closed too");
 await bad("scripts/dev/ship.mjs", "minute < BLOCKED_UNTIL_MINUTE", "minute <= BLOCKED_UNTIL_MINUTE", (m) => ok(m.windowRefusal(t("2026-12-15T21:35:00Z")) === null), "the window runs a minute long");
