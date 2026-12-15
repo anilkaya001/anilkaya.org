@@ -350,7 +350,18 @@ try {
     await page.click('button[role="tab"]:text-is("All")');
     await page.waitForFunction(() => window.FlowsUI.net.of(document.getElementById("uaNet")).model().layers.flat().some((d) => d.id === "i:pa"), null, { timeout: 5000 });
     near((await kindsNow()).reduce((a, c) => a + c[1], 0), want.kinds.ca + want.kinds.cb + want.kinds.pa + want.kinds.pb, "and All brings the puts back");
-    await page.waitForTimeout(2500);
+    {
+      const callsOnly = alerts();
+      callsOnly.rows = callsOnly.rows.filter((r) => r.cp === "C");
+      const empty = await mount(browser, { width: 1440, height: 900, flow: callsOnly });
+      await empty.page.click('button[role="tab"]:text-is("Puts")');
+      await empty.page.waitForFunction(() => /The filter hides every window/.test(document.getElementById("uaNet").textContent), null, { timeout: 5000 });
+      await empty.page.click('button[role="tab"]:text-is("All")');
+      await empty.page.waitForFunction(() => (window.FlowsUI.net.of(document.getElementById("uaNet")).model() || { layers: [] }).layers.flat().length > 0 && ![...document.getElementById("uaNet").querySelectorAll("*")].some((e) => !e.children.length && !e.closest("[hidden]") && /The filter hides every window/.test(e.textContent)), null, { timeout: 5000 });
+      deep(empty.page.errors, [], "a filter that hides every window says so in the network, throws nothing, and All draws it again");
+      await empty.ctx.close();
+    }
+    await page.waitForFunction(() => { const n = window.FlowsUI.net.of(document.getElementById("uaNet")); return n.model().layers.flat().every((d) => { const k = n.node(d.id); return Math.abs(k.x - k.sx) < 0.6 && Math.abs(k.y - k.sy) < 0.6; }); }, null, { timeout: 15000, polling: 100 });
     await ranked(page, "at rest");
     const lim = (await camera(page)).limits;
     for (const [y, p] of [[-lim[0], 10], [lim[0], 10], [-20, lim[1]], [30, -lim[1]], [lim[0], lim[1]]]) {

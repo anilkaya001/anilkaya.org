@@ -619,7 +619,7 @@
     const ctx = okOf(P.context) || {};
     const yr = candles(card).slice(-252);
     const S = spotOf(card);
-    const lo = yr.length ? Math.min(...yr.map((r) => numOr(r.l, r.c))) : null, hi = yr.length ? Math.max(...yr.map((r) => numOr(r.h, r.c))) : null;
+    const lo = yr.length ? Math.min(...yr.map((r) => r.c)) : null, hi = yr.length ? Math.max(...yr.map((r) => r.c)) : null;
     const pos = num(ctx.week52Pos) !== null ? ctx.week52Pos : hi !== null && hi > lo && S !== null ? (S - lo) / (hi - lo) : null;
     const r63 = yr.length > 63 ? yr[yr.length - 1].c / yr[yr.length - 64].c - 1 : null;
     const cg = okOf(P.congress);
