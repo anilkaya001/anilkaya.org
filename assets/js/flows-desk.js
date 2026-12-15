@@ -444,6 +444,7 @@
           inflight++;
           updateStatus();
           try { await fetchOne(next, opts); } finally { inflight--; }
+          if (!inflight) render();
           updateStatus();
         }
       })());

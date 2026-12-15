@@ -418,6 +418,22 @@ try {
   }
 
   {
+    const none = nvdaAfter();
+    none.rows = [];
+    none.priced = 0;
+    none.screened = 0;
+    delete none.sessionDate; delete none.asOf;
+    const page = await openDesk(browser, { payloads: { NVDA: none }, query: "?t=NVDA&strategy=put&rank=annualized", errors });
+    await page.waitForFunction(() => !/Pricing/.test(document.getElementById("deskStatus")?.textContent || "") && document.querySelector("#dkList .ui-silent"), null, { timeout: 15000 });
+    await page.waitForTimeout(400);
+    const lines = flat(await page.locator("#dkList .ui-silent").first().getAttribute("aria-label"));
+    ok(/^Quiet/.test(lines), `a priced chain with no sellable line leaves Lines quiet, not pricing (${lines})`);
+    const front = flat((await page.locator("#dkScatter .ui-silent").first().getAttribute("aria-label")) || "");
+    ok(!/^Pending/.test(front), `and the Frontier is not left pricing (${front})`);
+    await page.close();
+  }
+
+  {
     const near = [["C", 100, "2026-10-04"], ["C", 105, "2026-10-14"], ["C", 105, "2026-10-13"], ["C", 105, "2026-11-10"], ["C", 105, "2026-11-11"]];
     const spot = 100, asOf = "2026-09-29";
     const lines = [

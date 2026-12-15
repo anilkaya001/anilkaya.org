@@ -26,7 +26,7 @@
 .rt-panel { background: var(--mat-regular); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); box-shadow: var(--mat-edge); border-radius: var(--r-lg); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .rt-main { grid-row: 1 / -1; }
 .rt[data-ready="empty"] .rt-stage, .rt[data-ready="failed"] .rt-stage { grid-template-columns: minmax(0, 1fr); }
-.rt[data-ready="empty"] .rt-stage > .rt-list, .rt[data-ready="empty"] .rt-stage > .rt-card, .rt[data-ready="failed"] .rt-stage > .rt-list, .rt[data-ready="failed"] .rt-stage > .rt-card, .rt[data-ready="empty"] #rtSeg3, .rt[data-ready="failed"] #rtSeg3 { display: none; }
+.rt[data-ready="empty"] .rt-stage > .rt-list, .rt[data-ready="empty"] .rt-stage > .rt-card, .rt[data-ready="failed"] .rt-stage > .rt-list, .rt[data-ready="failed"] .rt-stage > .rt-card, .rt[data-ready="empty"] #rtSeg3, .rt[data-ready="failed"] #rtSeg3, .rt[data-ready="empty"] .rt-ctl, .rt[data-ready="failed"] .rt-ctl { display: none; }
 .rt[data-ready="empty"] .rt-stage > .rt-main, .rt[data-ready="failed"] .rt-stage > .rt-main { display: flex; }
 .rt-ph { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; padding: 8px 12px 4px; flex: none; min-height: 50px; }
 .rt-ctl { display: flex; align-items: center; gap: 8px; min-width: 0; }
