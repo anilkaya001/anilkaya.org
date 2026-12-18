@@ -745,7 +745,7 @@
     }
     if (L.phone && !L.cdl && byKind.gamma_flip) {
       const fl = byKind.gamma_flip;
-      s("text", { x: XT + 4, y: y(fl.px) - 5, class: "ftg-tx ftg-lt ftg-lv-gamma_flip", "data-layer": "flip", text: "Flip " + F.px(fl.px) }, svg);
+      s("text", { x: XR - 2, y: y(fl.px) - 5, "text-anchor": "end", class: "ftg-tx ftg-lt ftg-lv-gamma_flip", "data-layer": "flip", text: "Flip " + F.px(fl.px) }, svg);
     }
 
     if (L.hasProf) {
@@ -793,7 +793,7 @@
       const ev = st.ev;
       const seen = {};
       const anchor = {
-        flip: () => [XT + (XR - XT) * 0.6, L.levelY.gamma_flip],
+        flip: () => [XT + (XR - XT) * 0.6, L.phone && !L.cdl && L.levelY.gamma_flip !== undefined ? Math.min(L.levelY.gamma_flip + 16, plotB - 9) : L.levelY.gamma_flip],
         event: () => (m.event ? [xf(m.event.h), top + 6] : null),
         gamma: () => (L.rail ? [L.rail.g1 - 12, top + 16] : L.hasProf ? [Math.min(W - 12, L.profX + L.profW + 8), top + 34] : null),
         walls: () => { const k = ["call_wall", "put_wall", "max_pain"].find((q) => L.levelY[q] !== undefined); return k ? [XT + (XR - XT) * 0.8, L.levelY[k] - 12] : null; },
@@ -1092,7 +1092,7 @@
       add(sw((e) => s("rect", { x: 0.5, y: 0.5, width: 17, height: 9, rx: 2, class: "ftg-sig" }, e)), "±1 SD", "One standard deviation to the chosen expiry, from its at-the-money volatility");
       if (m.xp.rows.some((r) => r.state !== "none")) add(sw((e) => { s("circle", { cx: 5, cy: 5, r: 3.6, class: "ftg-d25p" }, e); s("circle", { cx: 14, cy: 5, r: 3.6, class: "ftg-d25c" }, e); }), "25Δ", "The 25-delta put and call strikes of the chosen expiry");
     }
-    if ((m.bars.length && !L.phone && !L.rail) || (L.rail && m.xp.basis)) add(sw((e) => { s("rect", { x: 0, y: 1, width: 8, height: 8, class: "ftg-gl" }, e); s("rect", { x: 10, y: 1, width: 8, height: 8, class: "ftg-gs ftg-gs-sw" }, e); }), "Dealer γ", "Dealer gamma by strike: long, then short (hatched)");
+    if ((m.bars.length && !L.phone && !L.rail) || ((L.rail || L.stack) && m.xp.basis)) add(sw((e) => { s("rect", { x: 0, y: 1, width: 8, height: 8, class: "ftg-gl" }, e); s("rect", { x: 10, y: 1, width: 8, height: 8, class: "ftg-gs ftg-gs-sw" }, e); }), "Long/short γ", "Dealer gamma by strike: long, then short (hatched)");
     else if (L.rail ? !m.xp.basis : !m.bars.length) miss("Dealer γ: " + (L.rail ? m.xp.why.gamma : m.why.gamma));
     if (!m.score.has && !L.cdl) miss("Score: " + m.why.score);
     if (m.why.event && m.q && !L.cdl) miss(m.why.event);

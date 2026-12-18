@@ -532,7 +532,7 @@
 
   function paintNews(into, payload, cards, now, names) {
     const sub = $("ccNewsSub");
-    if (sub) sub.textContent = "";
+    if (sub) { sub.textContent = ""; delete sub.dataset.of; }
     if (silent(into, payload, "headlines feed", 64)) return;
     if (payload.status === "quiet") {
       hush(into, "empty",
@@ -667,8 +667,11 @@
       })));
       infoInto("hmNews", "headlines", () => ({ title: "Headlines", lead: coverage.join(" \u00b7 "), notes: said }));
       if (sub) {
-        sub.textContent = countSaid(shown, kept === null ? rows.length : kept);
-        sub.setAttribute("aria-label", capSaid(shown, kept === null ? rows.length : kept) + (readAge === null ? "" : " \u00b7 fetched " + readAge));
+        const total = kept === null ? rows.length : kept, tail = readAge === null ? "" : " \u00b7 fetched " + readAge;
+        sub.dataset.of = String(total);
+        sub.dataset.tail = tail;
+        sub.textContent = countSaid(shown, total);
+        sub.setAttribute("aria-label", capSaid(shown, total) + tail);
       }
       return;
     }

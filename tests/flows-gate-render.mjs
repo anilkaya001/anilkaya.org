@@ -235,6 +235,29 @@ async function marks(o = {}) {
   ok(got.anchors.includes("end"), "with the label on the side the markers used to stack on: " + got.anchors.join(","));
 }
 
+async function legendFailures(o = {}) {
+  const out = [];
+  for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    const page = await boot(BASE, { ...o, vp, read: READ, cardX: X });
+    const g = await page.evaluate(() => ({
+      keys: [...document.querySelectorAll(".ftg-legend .ftg-key")].map((k) => k.textContent.trim()),
+      long: document.querySelectorAll(".ftg-legend rect.ftg-gl").length,
+      short: document.querySelectorAll(".ftg-legend rect.ftg-gs-sw").length,
+      strip: document.querySelectorAll(".ftg-mini .ftg-gl, .ftg-mini .ftg-gs").length,
+      over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
+    const tag = vp.width + " px: ";
+    if (vp.width < 600 && g.strip === 0) out.push(tag + "the stacked chart draws no gamma strip, so there is nothing for the legend to name");
+    if (g.keys.filter((k) => k === "Long/short γ").length !== 1) out.push(tag + "the legend names the long and short gamma once (" + g.keys.join(" | ") + ")");
+    if (g.long !== 1 || g.short !== 1) out.push(tag + "the legend carries one long and one short swatch (" + g.long + ", " + g.short + ")");
+    if (g.keys.includes("Dealer γ")) out.push(tag + "the old legend word is gone");
+    if (g.over > 0) out.push(tag + "the page scrolls sideways by " + g.over + " px");
+    await page.context().close();
+  }
+  return out;
+}
+eq(await legendFailures(), [], "the gamma legend names its long and short swatches on the stacked chart as on the wide one");
+
 const GL = "/assets/js/flows-ticker-glance.js", TK = "/assets/js/flows-ticker.js";
 const PLANTS = [
   ["a curve that failed the gate is drawn", GL, (s) => s.replace("const held = gate && !gate.sound ? HELD[gate.state] || HELD.none : null;", "const held = null;")],
@@ -254,6 +277,13 @@ for (const [name, file, fn] of PLANTS) {
   ok(fn(src) !== src, `planted wrong build "${name}" changes the module`);
   const failed = await judge({ mutate: { [file]: fn } });
   ok(failed.length > 0, `planted wrong build "${name}" is caught (${failed[0] || "NOT CAUGHT"})`);
+}
+{
+  const fn = (s) => s.replace("((L.rail || L.stack) && m.xp.basis)) add(", "(L.rail && m.xp.basis)) add(");
+  const src = fs.readFileSync(path.join(ROOT, GL.slice(1)), "utf8");
+  ok(fn(src) !== src, "planted wrong build \"the stacked chart's legend left out\" changes the module");
+  const failed = await legendFailures({ mutate: { [GL]: fn } });
+  ok(failed.length > 0, `planted wrong build "the stacked chart's legend left out" is caught (${failed[0] || "NOT CAUGHT"})`);
 }
 {
   const fn = (s) => s.replace("const away = layerName === \"event\" && evLeft;", "const away = false;");
