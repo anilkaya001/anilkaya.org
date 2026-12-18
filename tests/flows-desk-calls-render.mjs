@@ -115,6 +115,8 @@ try {
     await page.waitForFunction(() => document.querySelectorAll("#dkList .dk-row[data-strategy='cc']").length >= 48, null, { timeout: 20000 });
     const labels = await page.$$eval("#deskStrategy .ui-seg-i", (b) => b.map((x) => x.textContent.trim()));
     same(labels, ["Puts", "Calls", "Both", "Short calls"], "Sell has four items and the first three keep their names");
+    same(await page.$$eval("#deskStrategy .ui-seg-i", (b) => b.map((x) => x.title)), ["Cash-secured put", "Covered call: 100 shares bought at the spot price", "Cash-secured puts and covered calls", "Calls sold, uncovered unless Shares held"], "each Sell tab says in its title what it sells");
+    same(await page.$$eval("#dkList .dk-row[data-strategy='cc'] .dk-k span", (s) => [...new Set(s.map((x) => x.textContent.trim()))]), ["covered call"], "and a row of the covered-call tab is called a covered call");
     const covered = await readRows(page);
     const askedBefore = page.asked.length;
     await page.locator("#deskStrategy .ui-seg-i", { hasText: "Short calls" }).click();

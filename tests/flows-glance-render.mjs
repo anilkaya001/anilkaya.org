@@ -588,7 +588,7 @@ async function coreFailures(src) {
         realised: M.cards(card, { cardX: x }).find((c) => c.id === "earnings").parts.realised,
         h5: m.q.find((o) => o.h === 2), h14: m.q.find((o) => o.h === 6), pair: m.q.filter((o) => o.h === m.event.h), n: m.q.length, gap: ys.slice(1).map((y, i) => y - ys[i]),
         bars: L.bars.map((b) => [b.g, b.w]), mg: m.bars.map((b) => Math.abs(b.g)), sbars: L.score.bars.filter(Boolean).map((b) => [b.v, b.h]), k: L.score.k, gmax: L.profW,
-        longs: [...document.querySelectorAll(".ftg-svg .ftg-gl")].length, shorts: [...document.querySelectorAll(".ftg-svg .ftg-gs")].length, signalTone: neg.fig.tone, signalFig: cs[0].fig.text, signalMissing: cs[0].missing, hist: m.hist.length,
+        longs: [...document.querySelectorAll(".ftg-svg .ftg-gl")].length, shorts: [...document.querySelectorAll(".ftg-svg .ftg-gs")].length, signalTone: neg.fig.tone, signalFoot: neg.foot, signalFig: cs[0].fig.text, signalMissing: cs[0].missing, hist: m.hist.length,
         marksBare: 0, clusterOverlap: (() => { const ys2 = M.cluster([100, 101, 102, 103], 12, 0, 400).sort((a, b) => a - b); return Math.min(...ys2.slice(1).map((y, i) => y - ys2[i])); })(), bareFig: bare.map((c) => c.fig.text), bareFoot: bare.map((c) => c.foot),
         gammaClaims: document.querySelector('[data-layer="gamma"]').getAttribute("data-claims"), coneClaims: document.querySelector('[data-layer="cone"]').getAttribute("data-claims"), marks: document.querySelectorAll(".ftg-mk").length,
       };
@@ -613,6 +613,7 @@ async function coreFailures(src) {
     note(r.signalFig === "—" && r.signalMissing === true, "an absent score is not an em dash");
     note(r.bareFig.every((f) => f === "—"), "an empty card prints something other than dashes");
     note(r.bareFoot.every((f) => f.length > 10), "an empty card gives no reason in its footer");
+    note(r.signalFoot === "Volatility is not in the score", "the Signal card's footer says volatility is not in the score (" + r.signalFoot + ")");
     note(r.gammaClaims === "1" && r.coneClaims === "", "layers carry the wrong claims");
     await boot2(page, bad, note);
   } catch (e) {
@@ -659,6 +660,7 @@ const MUTANTS = [
   ["score bar height flat", "h: Math.max(1, Math.abs(r.v) * k), v: r.v", "h: 6, v: r.v"],
   ["range control ignored", 'const N = RANGES[range] || RANGES["1M"];', 'const N = RANGES["1M"];'],
   ["absent cards not dashed", "foot: score === null ? \"Scored for board names only.\"", "foot: score === null ? \"\""],
+  ["the Signal footer back to the unsigned wording", '"Volatility is not in the score"', '"Volatility, quality unsigned"'],
   ["a withheld report move printed as a bare dash", "(emWhy ? \" \" + emWhy : \"\")", "\"\""],
   ["the realised median taken over every stored report", "parts: { priced: em, realised, beat, of: both } });", "parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both } });"],
 ];

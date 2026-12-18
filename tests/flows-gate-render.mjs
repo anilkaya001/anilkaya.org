@@ -114,6 +114,7 @@ const facts = (page, card) => page.evaluate(({ card }) => {
     title: (() => { const n = [...svg.querySelectorAll("text.ftg-rh")].pop(); const t = n && n.querySelector("title"); return t ? t.textContent : null; })(),
     desc: document.getElementById(svg.getAttribute("aria-describedby")).textContent,
     flowLabels: flow ? [...flow.querySelectorAll("text.ftg-ct")].map((n) => n.textContent) : null,
+    ticks: [...svg.querySelectorAll('.ftg-xt[role="radio"]')].map((n) => [n.dataset.expiry, n.getAttribute("aria-label")]),
     errors: [],
   };
 }, { card });
@@ -155,6 +156,11 @@ async function judge(o = {}) {
     say(held.every((r) => typeof r.why === "string" && r.why.length > 12), "and carries the leaf's sentence");
     say(f.rows.filter((r) => r.gate === "sound").every((r) => r.state !== "none" && r.slice && r.sk), "a sound curve is drawn as before");
     say(f.open === want.open && f.open === "2026-09-25", "the page opens on the nearest sound curve inside the window (" + f.open + ")");
+    const tickOf = Object.fromEntries(f.ticks);
+    say(f.ticks.length >= 5 && f.ticks.every(([, t]) => /^Expiry [A-Z][a-z]{2} \d{1,2}, \d+ days?, (fitted|kinked fit|no fit|few quotes|loose fit)$/.test(t)), "every expiry tick is named by its date, its days and a fit word, never a fitting method: " + JSON.stringify(f.ticks.map((t) => t[1])));
+    say(f.rows.filter((r) => tickOf[r.e]).every((r) => r.gate === "sound" ? /, fitted$/.test(tickOf[r.e]) : r.gate ? tickOf[r.e].endsWith(", " + r.label.toLowerCase()) : true) && f.rows.filter((r) => tickOf[r.e] && r.gate === "sound").length >= 2, "a sound row is said to be fitted and a withheld one by its reason, as the volatility map's table says them");
+    say(/days, fitted\./.test(f.desc), "the chart's description says the opening expiry is fitted, with no method token: " + f.desc.slice(0, 200));
+    say(!/essvi|svi|mixture/i.test(f.desc), "and names no fitting method");
     say(f.heads.join("|") === "Gamma · Sep 25|Smile · Sep 25" && f.curve === 1 && f.d25 === 2 && f.tags.length === 0, "and draws that curve with its 25-delta markers: " + f.heads.join("|"));
     say(JSON.stringify(f.flowLabels) === JSON.stringify([TRT(START)]), "WITH NO END ON THE CARD THE FLOW CARD NAMES ONLY ITS START: " + JSON.stringify(f.flowLabels));
     const lw = await lower(page);
@@ -266,6 +272,8 @@ const PLANTS = [
   ["the row does not tell the leaf which curves are sound", GL, (s) => s.replace("sound: !!(gate && gate.sound), held:", "sound: true, held:")],
   ["the flow card invents its end from the active minutes", GL, (s) => s.replace("t1: ck.end === null ? null : F.time(ck.end), net: num(path.netPremium)", "t1: F.time((ck.end === null ? ck.start + 60000 * path.minutes : ck.end)), net: num(path.netPremium)")],
   ["the flow card drops the end it was given", GL, (s) => s.replace("t1: ck.end === null ? null : F.time(ck.end), net: num(path.netPremium)", "t1: null, net: num(path.netPremium)")],
+  ["an expiry tick named by its fitting method", GL, (s) => s.replace('"aria-label": "Expiry " + F.day(e.r.expiry) + ", " + e.r.dte + " days, " + fitSaid(e.r) }, G.ticks);', '"aria-label": "Expiry " + F.day(e.r.expiry) + ", " + e.r.dte + " days, " + e.r.label.toLowerCase() }, G.ticks);')],
+  ["the rail described by its fitting method", GL, (s) => s.replace('row.dte + " days, " + fitSaid(row) + "."]', 'row.dte + " days, " + row.label.toLowerCase() + "."]')],
   ["the held label is drawn across its line", GL, (s) => s.replace("const tx = start ? Math.min(ax + 4, R.s1 - wd) : Math.max(ax - 4, R.s0 + wd);", "const tx = start ? ax - wd / 2 : ax + wd / 2;")],
   ["the description keeps the old sentence for a withheld curve", GL, (s) => s.replace("(row.heldWhy || \"No curve was fitted at this expiry.\")", "\"No fitted smile.\"")],
   ["Two worlds draws a density from a curve that failed", TK, (s) => s.replace("const drawable = (e) => { const g = curveOf(e); return g.sound || g.state === \"flat\"; };", "const drawable = () => true;")],

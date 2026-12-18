@@ -211,6 +211,7 @@
   const MSTATE = { "svi-af": ["fit", "SVI, ARB-FREE"], essvi: ["fit", "ESSVI"], "essvi-interp": ["fit", "ESSVI, INTERPOLATED"], svi: ["fit", "FITTED SVI"], "svi-repaired": ["repaired", "SVI, REPAIRED"], ssvi: ["fit", "FITTED SSVI"], mixture: ["fit", "FITTED MIXTURE"], flat: ["none", "NO FIT"] };
   const QUOTE_SPAN = [0.4, 1.8];
   const HELD = { bound: "KINKED FIT", thin: "FEW QUOTES", loose: "LOOSE FIT", flat: "NO FIT", none: "NO FIT" };
+  const fitSaid = (r) => (r.state === "none" ? r.label.toLowerCase() : "fitted");
 
   const dayMs = (d) => Date.parse(String(d).slice(0, 10) + "T12:00:00Z");
   const daysBetween = (a, b) => Math.round((dayMs(b) - dayMs(a)) / 86400000);
@@ -570,7 +571,7 @@
     out.push({ id: "signal", title: "Signal", sub: conv === null ? (score === null ? "" : "no conviction") : "conviction " + conv,
       fig: score === null ? fig(DASH) : fig(F.signed(score), tone(score)), unit: score === null ? "" : "score" + (chg ? ", " + F.signed(chg.v) + " in " + plural(chg.gap, "session") : ""),
       rows: FAMS.map(([k, label, signed]) => { const v = famOf(card, k); return { k: label, v, signed, text: v === null ? DASH : F.num(v, signed) }; }),
-      foot: score === null ? "Scored for board names only." : "Volatility, quality unsigned", missing: score === null });
+      foot: score === null ? "Scored for board names only." : "Volatility is not in the score", missing: score === null });
 
     const cone = okOf(X.cone), vrp = okOf(X.vrp), skew = okOf(X.skew), sk = okOf(P.skewTerm);
     const iv30 = cone ? numOr(cone.iv30, pm.iv30) : num(pm.iv30);
@@ -876,7 +877,7 @@
       const prev = ents[i - 1] ? e.x - ents[i - 1].x : Infinity, next = ents[i + 1] ? ents[i + 1].x - e.x : Infinity;
       const wd = clamp(Math.min(prev, next) - 1, 14, 30);
       const g = s("g", { class: "ftg-xt" + (e.on ? " ftg-xt-on" : ""), role: "radio", "aria-checked": String(e.on), tabindex: e.on ? 0 : -1, "data-expiry": e.r.expiry,
-        "aria-label": "Expiry " + F.day(e.r.expiry) + ", " + e.r.dte + " days, " + e.r.label.toLowerCase() }, G.ticks);
+        "aria-label": "Expiry " + F.day(e.r.expiry) + ", " + e.r.dte + " days, " + fitSaid(e.r) }, G.ticks);
       s("rect", { x: e.x - wd / 2, y: L.plotB - 2, width: wd, height: 22, class: "ftg-xt-hit" }, g);
       s("line", { x1: e.x, x2: e.x, y1: L.plotB, y2: L.plotB + (e.on ? 7 : 4), class: "ftg-xt-l" }, g);
       if (kept.includes(e)) s("text", { x: e.x, y: ay, "text-anchor": "middle", class: "ftg-tx ftg-xt-t", text: String(+e.r.expiry.slice(8, 10)) }, g);
@@ -1008,7 +1009,7 @@
   function railDescribe(m, row) {
     if (!row) return "";
     const xp = m.xp, q = xp.q, sk = skewOf(row, q);
-    const out = ["Strike rail for the " + F.day(row.expiry) + " expiry, " + row.dte + " days, " + row.label.toLowerCase() + "."];
+    const out = ["Strike rail for the " + F.day(row.expiry) + " expiry, " + row.dte + " days, " + fitSaid(row) + "."];
     if (row.sd !== null && m.S !== null) out.push("The priced one-sigma range is " + F.px(m.S * Math.exp(-row.sd)) + " to " + F.px(m.S * Math.exp(row.sd)) + ".");
     if (sk) out.push("The 25-delta put sits at " + F.px(sk.Kp) + " at " + F.pct(sk.ivp, 1) + " and the call at " + F.px(sk.Kc) + " at " + F.pct(sk.ivc, 1) + ", risk reversal (put minus call) " + volPts(sk.rr) + " vol points.");
     else out.push(row.state === "none" ? (row.heldWhy || "No curve was fitted at this expiry.") + (row.atm !== null ? " At-the-money level " + F.pct(row.atm, 1) + "." : "") : xp.why.smile || "");

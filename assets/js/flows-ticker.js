@@ -16,6 +16,7 @@
     noisy: "No implied earnings move: the report's premium is within the quotes' noise.",
     "no-premium": "No implied earnings move: the options carry no premium for the report.",
   });
+  const EVENT_WHY_SHORT = Object.freeze({ far: "too far out", noisy: "within quote noise", "no-premium": "none in the options" });
   const $ = (id) => document.getElementById(id);
   const statusEl = $("ftStatus");
   const gridEl = $("ftGrid");
@@ -263,8 +264,8 @@
   const FAMS = [["F", "Flow", true], ["P", "Positioning", true], ["D", "Path", true], ["V", "Volatility", false], ["O", "Quality", false]];
   const legacyFam = (card, k) => (k === "V" || k === "O") && (num(card.v) === null ? 1 : card.v) < 2;
   const famOf = (card, k) => (legacyFam(card, k) ? null : num((card.fam || {})[k]));
-  const famFacts = (card) => FAMS.map(([k, l, sg]) => [l, legacyFam(card, k) ? "withheld on a card built before it was a gauge" : famOf(card, k) === null ? "no reading" : F.num(card.fam[k], sg)]);
-  const convFacts = (card) => { const c = card.conv || {}; return [["Agreement", F.pct(c.agreement, 0)], ["Coverage", F.pct(c.coverage, 0)], ["Persistence", F.pct(c.persistence, 0)], ["Breadth", num(c.breadth) === null ? null : String(c.breadth)], ["Gate", num(c.gate) === null ? null : c.gate.toFixed(2)]]; };
+  const famFacts = (card) => FAMS.map(([k, l, sg]) => [l, legacyFam(card, k) ? "withheld on a card built before it was a gauge" : famOf(card, k) === null ? (k === "P" ? "not scored" : "no reading") : F.num(card.fam[k], sg)]);
+  const convFacts = (card) => { const c = card.conv || {}; return [["Agreement", F.pct(c.agreement, 0)], ["Coverage", F.pct(c.coverage, 0)], ["Persistence", F.pct(c.persistence, 0)], ["Breadth", num(c.breadth) === null ? null : String(c.breadth)], ["Quality gate on score", num(c.gate) === null ? null : c.gate.toFixed(2)]]; };
 
   function ivRankOf(card) {
     const pm = (card.panels || {}).pricedMove;
@@ -521,7 +522,7 @@
       gate ? UI.gaugeChip({ icon: "cal", color: "--lvl-flip", value: day(gate.earnings), label: "Earnings", info: () => ({ title: "Earnings gate", lead: card.ticker + " reports " + gate.earnings + ", inside the earnings gate, so this session carries no score." }) }) :
       isIndex(card) && score === null ? null : UI.gaugeChip({ diverging: score, value: score === null ? chipDash("unavailable") : F.signed(score), label: "Score", tone: tone(score),
         info: () => ({ title: "Options score", lead: score === null ? "No score was published on this card." : card.ticker + " scores " + F.signed(score) + " of ±100 this session, with conviction " + (num(card.conviction) === null ? DASH : card.conviction) + " of 100.",
-          facts: famFacts(card), notes: ["The score is a weighted sum of signed family readings; conviction gates it by agreement, coverage and persistence."] }) }),
+          facts: famFacts(card), notes: ["Flow and Path are blended, then scaled by the Quality gate.", "Sector and size are then taken out of the result.", "So the rows do not add up to the score.", "Volatility is context, not part of the score.", "Conviction is a separate number."] }) }),
       isIndex(card) && num(card.conviction) === null ? null : UI.gaugeChip({ ring: num(card.conviction) === null ? null : card.conviction / 100, color: "--label-1", value: num(card.conviction) === null ? chipDash("unavailable") : String(card.conviction), label: "Conviction",
         info: () => ({ title: "Conviction", lead: "How far the families agree, how much of the card was measured, and how long the flow persisted.", facts: convFacts(card), notes: [convMath(card)] }) }),
       UI.gaugeChip({ icon: "gamma", color: gl === "short" ? "--g-short-ink" : "--g-long-ink", value: gl ? (gl === "short" ? MINUS : "+") + "γ" : chipDash("unavailable"), label: "Dealer γ", tone: gl,
@@ -1175,7 +1176,8 @@
   function paintRange() {
     const host = $("ftGRange");
     if (!host || host.firstChild) return;
-    host.append(UI.segmented("Range", RANGES.map(([l]) => ({ label: l })), (i) => { rangePick = i; if (GLANCE.mount && GLANCE.mount.setRange) GLANCE.mount.setRange(RANGES[i][0]); }, rangePick));
+    host.title = "Chart range";
+    host.append(UI.segmented("Chart range", RANGES.map(([l]) => ({ label: l })), (i) => { rangePick = i; if (GLANCE.mount && GLANCE.mount.setRange) GLANCE.mount.setRange(RANGES[i][0]); }, rangePick));
   }
 
   function surfaceInput() {
@@ -1419,7 +1421,7 @@
     });
     seat(id);
     const on = tabs.find((t) => t.dataset.mod === id);
-    if (on) on.focus({ preventScroll: true });
+    if (on) on.focus();
   }
 
   const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
@@ -2783,7 +2785,7 @@
     const sec = mod({ id: "m-events", title: "Events", span: [12, 5], st: stE, index: 3, body: [
       mets([
         metric("Next report", next && isoOk(next.d) ? day(next.d) : DASH, { sub: next ? (num(next.sessions) !== null ? SESSIONS(next.sessions) : "") + (next.confirmed ? "" : SEP + "est.") : null, state: next ? null : E ? ST("quiet", "No upcoming report on the calendar.") : stE }),
-        metric("Implied", implied === null ? DASH : "±" + F.pct(implied, 1), { key: keyOf("--accent-ink", "ln", ""), state: implied === null ? ST("quiet", EVENT_WHY[term && term.silent ? term.silent.eventMove : ""] || "No implied earnings move: the report is not inside the listed expiries or the next five sessions.") : null }),
+        metric("Implied", implied === null ? DASH : "±" + F.pct(implied, 1), { key: keyOf("--accent-ink", "ln", ""), sub: implied === null ? EVENT_WHY_SHORT[term && term.silent ? term.silent.eventMove : ""] || "not on card" : null, state: implied === null ? ST("quiet", EVENT_WHY[term && term.silent ? term.silent.eventMove : ""] || "No implied earnings move: the report is not inside the listed expiries or the next five sessions.") : null }),
         metric("Realized", E && num(E.medianAbsMove) !== null ? "±" + F.pct(E.medianAbsMove, 1) : DASH, { sub: E && num(E.medianRatio) !== null ? "×" + E.medianRatio.toFixed(2) + " priced" : null, state: E ? null : stE }),
         metric("Beat", E && num(E.beat) !== null ? F.pct(E.beat, 0) : DASH, { sub: (beatOf ? beatOf + " " : "") + "moved > priced", state: E ? null : stE }),
         metric("Straddle", E && num(E.ls1dHit) !== null ? F.pct(E.ls1dHit, 0) : DASH, { sub: ls1dOf ? ls1dOf + " hit, 1d" : "1d hit rate", state: E && num(E.ls1dHit) !== null ? null : E ? ST("quiet", "The feed published no straddle values for these reports.") : stE }),
@@ -3004,7 +3006,7 @@
       info: () => ({ title: "Signal", lead: score === null ? null : "Score " + F.signed(score) + " with conviction " + card.conviction + ".",
         facts: famFacts(card).concat(convFacts(card)).concat(qualityOf(card).facts),
         sections: [{ title: "What changed", lines: [said.lead].concat(said.lines) }, { title: "Conviction", lines: [math] }, { title: "Quality", lines: qualityOf(card).lines }, { title: "Score history", lines: [leadOf((card.panels || {}).scoreOverlay)] }],
-        notes: ["Flow, positioning and path are signed and drawn from the centre; volatility and quality are unsigned multipliers drawn from the left. A family with no reading shows its glyph, not a zero."] }) });
+        notes: ["Flow, positioning and path are signed, from the centre.", "Volatility and quality are unsigned, from the left.", "Flow and path enter the score; quality scales it; volatility does not.", "A family with no reading shows its glyph, not a zero."] }) });
   }
 
   function feedSection(f, cov) {

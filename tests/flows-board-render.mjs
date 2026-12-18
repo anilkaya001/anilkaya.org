@@ -265,6 +265,20 @@ ok(warmOptions.includes(""),
   const back = await sortState();
   eq(back.on.length, 0, "a third click returns to the published rank, and no header claims a sort");
   eq(back.first, "NVDA", "with the rank-one name back on top");
+  const heads = await page.evaluate(() => [...document.querySelectorAll("#bdHead .bd-hs")].map((b) => ({ say: b.firstChild.textContent, name: b.getAttribute("aria-label"), title: b.getAttribute("title"), col: b.parentNode.dataset.col })));
+  ok(heads.length >= 4 && heads.every((x) => x.say && x.name.startsWith(x.say + ", ")), `every sort header is named by the word it shows, then its state (${JSON.stringify(heads.map((x) => x.name))})`);
+  ok(heads.every((x) => !/Net call less net put|standard deviation/i.test(x.name)), "and no definition is part of a header's name");
+  const prem = heads.find((x) => x.col === "netPrem");
+  ok(prem && /Net call less net put/.test(prem.title || ""), "the long definition stays on the header as its title, so it is still its description");
+  const premName = () => page.getAttribute('#bdHead [data-col="netPrem"] .bd-hs', "aria-label");
+  eq(await premName(), "Premium, activate to sort", "the Premium header at rest says what pressing it does");
+  await page.click('#bdHead [data-col="netPrem"] .bd-hs');
+  eq(await premName(), "Premium, sorted descending, activate to reverse", "after one press it names the order and the next step");
+  await page.click('#bdHead [data-col="netPrem"] .bd-hs');
+  eq(await premName(), "Premium, sorted ascending, activate to return to the published rank", "after two it names the other order");
+  await page.click('#bdHead [data-col="netPrem"] .bd-hs');
+  eq(await premName(), "Premium, activate to sort", "and after three it is back at rest");
+  eq(await page.$eval('#fbSort option[value="netPrem:desc"]', (o) => o.textContent), "Premium", "the Order menu calls the same column by the word its header shows");
 }
 
 await page.goto(url("/flows/short/"), { waitUntil: "networkidle" });
