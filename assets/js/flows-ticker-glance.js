@@ -1254,7 +1254,8 @@
     const railBox = h("div", { class: "ftg-railbox" });
     const cdlHost = h("div", { class: "ftg-cdl", hidden: "" });
     svgBox.append(cdlHost);
-    root.append(svgBox, railBox, h("div", { class: "ftg-lrow" }, legendEl, readEl), descEl);
+    const lrow = h("div", { class: "ftg-lrow" }, legendEl, readEl);
+    root.append(svgBox, railBox, lrow, descEl);
     if (chartHost) { chartHost.classList.add("ftg-host"); chartHost.replaceChildren(root); }
     const grid = h("div", { class: "ftg-cards-in" });
     if (cardsHost) { cardsHost.classList.add("ftg-host"); cardsHost.replaceChildren(grid); }
@@ -1375,6 +1376,7 @@
       const old = svgBox.querySelector(":scope > svg.ftg-svg");
       if (old) old.replaceWith(c.svg); else svgBox.append(c.svg);
       root.classList.toggle("is-cdl", st.cdl.on);
+      root.insertBefore(lrow, W < 520 ? railBox : descEl);
       cdlHost.hidden = !st.cdl.on;
       if (st.cdl.on) { cdlHost.style.width = c.L.cw + "px"; cdlHost.style.height = Hh + "px"; }
       if (!st.entered) { st.entered = true; animateRail(c.svg, null); }
@@ -1393,10 +1395,9 @@
         c.svg.addEventListener("focus", () => { if (st.cur === null) showCross(st.m.hist.length - 1); });
         c.svg.addEventListener("blur", () => showCross(null));
       }
-      c.svg.addEventListener("pointermove", (e) => {
-        if (e.pointerType !== "mouse") return;
+      const point = (e) => {
         const r = c.svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-        if (c.L.rail && px >= c.L.XR && py >= c.L.top && py <= c.L.plotB) {
+        if (e.pointerType === "mouse" && c.L.rail && px >= c.L.XR && py >= c.L.top && py <= c.L.plotB) {
           const K = st.m.y1 - (py - c.L.top) * (st.m.y1 - st.m.y0) / (c.L.plotB - c.L.top);
           c.cross.setAttribute("hidden", "");
           c.rl.removeAttribute("hidden");
@@ -1412,8 +1413,10 @@
         if (c.rlt) c.rlt.setAttribute("hidden", "");
         if (c.L.cdl) { readEl.textContent = ""; return; }
         showCross(nearest(px));
-      });
-      c.svg.addEventListener("pointerleave", () => { st.railHover = false; if (c.rl) c.rl.setAttribute("hidden", ""); if (c.rlt) c.rlt.setAttribute("hidden", ""); if (c.L.cdl) readEl.textContent = ""; showCross(null); });
+      };
+      c.svg.addEventListener("pointermove", point);
+      c.svg.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") point(e); });
+      c.svg.addEventListener("pointerleave", (e) => { if (e.pointerType !== "mouse") return; st.railHover = false; if (c.rl) c.rl.setAttribute("hidden", ""); if (c.rlt) c.rlt.setAttribute("hidden", ""); if (c.L.cdl) readEl.textContent = ""; showCross(null); });
       apply();
       if (had !== null && !c.L.cdl) showCross(had);
       if (st.hook && !st.cdl.on) st.hook.drawn();

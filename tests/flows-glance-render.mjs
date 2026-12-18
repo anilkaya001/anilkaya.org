@@ -698,6 +698,49 @@ for (const [why, from, to] of [
   ok(bad.length > 0, `the phone check fails the planted build "${why}" (${bad[0] || "nothing failed"})`);
 }
 
+async function touchScrubFailures(src) {
+  const bad = [];
+  const page = await boot({ width: 390, height: 844 }, { chartW: 0, pad: 30, reading: READING, touch: true, src });
+  const read = () => page.evaluate(() => document.querySelector(".ftg-readout").textContent);
+  const geo = await page.evaluate(() => { const r = document.querySelector(".ftg-svg").getBoundingClientRect(); return { l: r.left, t: r.top + window.scrollY, w: r.width, h: r.height }; });
+  await page.evaluate((y) => window.scrollTo(0, Math.max(0, y - 80)), geo.t);
+  const box = await page.evaluate(() => { const r = document.querySelector(".ftg-svg").getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; });
+  const first = await page.evaluate((c) => window.FlowsUI.F.day(c[c.length - 21][0]), card.panels.context.candles);
+  await page.touchscreen.tap(box.l + 3, box.t + box.h * 0.4);
+  const left = await read();
+  if (left.split(" · ")[0] !== first) bad.push("a tap at the left edge reads the first session of the window: " + left);
+  await page.touchscreen.tap(box.l + box.w - 3, box.t + box.h * 0.4);
+  const right = await read();
+  if (!/\+20 sessions/.test(right)) bad.push("a tap at the right edge reads the last forward session: " + right);
+  const cdp = await page.context().newCDPSession(page);
+  const y = box.t + box.h * 0.4, from = box.l + box.w * 0.8, to = box.l + 4;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from, y }] });
+  const mid = [];
+  for (let i = 1; i <= 8; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from + (to - from) * i / 8, y }] });
+    mid.push(await read());
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  if (new Set(mid).size < 4) bad.push("a drag moves the crosshair through the sessions: " + new Set(mid).size + " readings");
+  const after = await read();
+  if (after.split(" · ")[0] !== first) bad.push("the drag ends on the first session: " + after);
+  if (after === "") bad.push("the reading stays after the finger lifts");
+  await page.context().close();
+  return bad;
+}
+
+eq(await touchScrubFailures(SRC), [], "on a phone a tap or a drag along the chart moves the crosshair and its reading stays under the plot after the finger lifts");
+for (const [why, from, to] of [
+  ["touch ignored by the move handler", 'c.svg.addEventListener("pointermove", point);\n      c.svg.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") point(e); });', 'c.svg.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") point(e); });'],
+  ["a touch tap not read", 'c.svg.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") point(e); });', ''],
+  ["the crosshair cleared when the finger lifts", 'c.svg.addEventListener("pointerleave", (e) => { if (e.pointerType !== "mouse") return; st.railHover = false;', 'c.svg.addEventListener("pointerleave", (e) => { st.railHover = false;'],
+]) {
+  const src = SRC.replace(from, to);
+  ok(src !== SRC, `the planted build "${why}" changes the module`);
+  const bad = await touchScrubFailures(src);
+  ok(bad.length > 0, `the touch check fails the planted build "${why}" (${bad[0] || "nothing failed"})`);
+}
+
 const baseline = await coreFailures(SRC);
 eq(baseline, [], "the shipped module passes every core check");
 for (const [why, from, to] of MUTANTS) {
