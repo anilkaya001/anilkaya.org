@@ -611,6 +611,8 @@ for (const name of ["sidePage", "watchPage"]) { CEILING_KIB[name] += NAMES_ROWS.
 const SWARM_LABELS = { od: "UX-2026-12-15", why: "the user swarm of 2026-12-15, friction findings answered with a label, a title or a reason where the page said nothing: an empty board filter names the other board, the Premium column says what its sign means, the Events headers and the Macro count say what they hold, the Home and Market wording says which population a figure covers, and a dash carries its reason; each route's growth is measured here", routes: {"sidePage": {"raw": 270, "gzip": 110}, "watchPage": {"raw": 270, "gzip": 110}, "eventsPage": {"gzip": 85}, "ledgerPage": {"raw": 64}, "waterfallPage": {"raw": 137}} };
 SWARM_LABELS.deferred = {"overviewPage": 75, "statusPage": 2};
 for (const [name, n] of Object.entries(SWARM_LABELS.deferred)) DEFERRED_KIB[name] += n / 1024;
+const ADDRESS_STATE = { od: "UX-2026-12-18", why: "the Moves filters and the selected name, and the Flow page's Calls and Puts choice, are kept in the address, so Back from a ticker page returns to the same view (flows-moves.js 745 B, flows-unusual.js 278 B, flows-feed-os.js 41 B)", routes: { movesPage: { raw: 745, gzip: 293 }, unusualPage: { raw: 319, gzip: 185 }, eventsPage: { raw: 41, gzip: 32 } } };
+for (const [name, d] of Object.entries(ADDRESS_STATE.routes)) { CEILING_KIB[name] += d.raw / 1024; GZIP_KIB[name] += d.gzip / 1024; }
 for (const [name, d] of Object.entries(SWARM_LABELS.routes)) { CEILING_KIB[name] += (d.raw || 0) / 1024; GZIP_KIB[name] += (d.gzip || 0) / 1024; CSS_KIB[name] += (d.css || 0) / 1024; CSS_GZIP_KIB[name] += (d.cssGzip || 0) / 1024; }
 CEILING_KIB.overviewPage += NAMES_ROWS.homeBytes / 1024;
 GZIP_KIB.overviewPage += NAMES_ROWS.homeGzip / 1024;
