@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.62.3 · 2026-12-18 · performance · The dated exchange-code list follows the side filter
 ## 2.62.2 · 2026-12-18 · performance · Labels and reasons answer the swarm's friction findings
 ## 2.62.1 · 2026-12-15 · performance · Stuck states end and the network follows the filter
 ## 2.62.0 · 2026-12-13 · feature · Empty states say why: the Waterfall's panels and tiles name the closed rail, and Rotation drops its blank side cards
