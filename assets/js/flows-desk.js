@@ -587,7 +587,7 @@
 
   function ensureModules() {
     if (mods.scatter) return;
-    mods.sideSeg = UI.segmented("Sell", [{ label: "Puts" }, { label: "Calls" }, { label: "Both" }, { label: "Short calls" }], (i) => setSide(SIDES[i]), SIDES.indexOf(side));
+    mods.sideSeg = UI.segmented("Sell", [{ label: "Puts", title: "Cash-secured put" }, { label: "Calls", title: "Covered call: 100 shares bought at the spot price" }, { label: "Both", title: "Cash-secured puts and covered calls" }, { label: "Short calls", title: "Calls sold, uncovered unless Shares held" }], (i) => setSide(SIDES[i]), SIDES.indexOf(side));
     mods.sideSeg.id = "deskStrategy";
     mods.tenorSeg = UI.segmented("Days to expiry", TENORS.map(([l]) => ({ label: l })), (i) => { tenor = i; writeURL(); render(); }, tenor);
     mods.tenorSeg.id = "dkTenor";
@@ -794,7 +794,7 @@
       plan.className = "dk-plan";
       putKids(plan, [
         h("div", { class: "dk-plan-h" }, h("span", null, "Best deployment"), UI.infoButton("the best deployment", () => ({ title: "Best deployment", lead: sentence }), { small: true })),
-        h("div", { class: "dk-plan-v" }, h("b", null, z.contracts + "× " + best.ticker + " " + kf(best.strike) + (best.strategy === "cc" ? " call" : " put")), h("span", null, F.day(best.expiry))),
+        h("div", { class: "dk-plan-v" }, h("b", null, z.contracts + "× " + best.ticker + " " + kf(best.strike) + (best.strategy === "cc" ? " covered call" : " put")), h("span", null, F.day(best.expiry))),
         UI.metrics([UI.metric("Earns", fmtMoney(z.timeValue), { tone: "up" }), UI.metric("Deploys", fmtMoney(z.deployed)), UI.metric("Idle", fmtMoney(z.idle)), UI.metric("Prem. ÷ coll.", planRatio(best))], { min: 72 }),
         UI.split([{ color: "--accent", value: z.deployed / buyingPower }, { color: "--fill-2", value: z.idle / buyingPower }], "Deploys " + fmtMoney(z.deployed) + " of " + fmtMoney(buyingPower) + ", " + fmtMoney(z.idle) + " idle"),
         h("p", { class: "dk-hint" }, affordable + " of " + rows.length + " lines affordable"),
@@ -803,7 +803,7 @@
       if (next.length) {
         mods.best.append(h("div", { class: "dk-alts", role: "list", "aria-label": "Next best deployments" }, h("span", { class: "dk-alts-h" }, "Next best"),
           next.map((r) => h("div", { class: "dk-alt", role: "listitem" },
-            h("span", null, r.__sizing.contracts + "× " + r.ticker + " " + kf(r.strike) + (r.strategy === "cc" ? " call" : " put")),
+            h("span", null, r.__sizing.contracts + "× " + r.ticker + " " + kf(r.strike) + (r.strategy === "cc" ? " covered call" : " put")),
             h("span", { class: "dk-alt-d" }, F.day(r.expiry)), h("span", { class: "dk-alt-r" }, planRatio(r)), h("b", null, fmtMoney(r.__sizing.timeValue))))));
       }
     }
@@ -902,7 +902,7 @@
     h("span", { class: "dk-main" },
       h("a", { class: "dk-t", href: "/flows/ticker/?t=" + encodeURIComponent(r.ticker), title: T("t-link", { t: r.ticker }) }, r.ticker),
       h("a", { class: "dk-k", href: labHref(r), "aria-label": T("lab-a", { t: r.ticker, k: kf(r.strike), w: r.strategy === "cc" ? "covered call" : "cash-secured put", e: r.expiry }) },
-        h("b", null, kf(r.strike)), h("span", null, r.strategy === "cc" ? "call" : "put")),
+        h("b", null, kf(r.strike)), h("span", null, r.strategy === "cc" ? "covered call" : "put")),
       earn === "clear" ? null : h("span", { class: "dk-earn" + (earn === "unknown" ? " is-unknown" : ""), role: "img", "aria-label": T("earn-" + earn), title: T("earn-" + earn) }, glyph(earn === "crosses" ? "cal" : "pending")),
       h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d" + (away ? " · " + away : ""))),
     h("span", { class: "dk-cells" },

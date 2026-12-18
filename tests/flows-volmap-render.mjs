@@ -253,6 +253,14 @@ const WORLDS = {
       rule("on a phone the map opens in standard deviations with its table open and no side columns", f.layout.view === "grid" && f.layout.rail === false && f.twinOpen === true && f.heads.length === 0 && f.table.length === MODEL.rows.length);
       rule("on a phone the map is as wide as the screen allows, nothing is clipped and nothing runs past the page", f.stageW <= 390 && f.stageW >= 280 && f.clipped.length === 0 && f.overflow === false && f.sizes.join() === "11px" && near(f.vbW, f.stageW, 1) && f.cells.length === cellCount(MODEL), f.stageW + " clipped " + JSON.stringify(f.clipped) + " sizes " + f.sizes.join() + " over " + f.overflow + " vb " + f.vbW + " cells " + f.cells.length);
       rule("on a phone a row is named by its expiry alone", JSON.stringify(f.rowLabels) === JSON.stringify(MODEL.rows.map((r) => dayOf(r.expiry))), JSON.stringify(f.rowLabels) + " at " + f.stageW);
+      const segs = await w.page.evaluate(() => [...document.querySelectorAll("#m-volmap .vm-bar .ui-seg")].map((sg) => {
+        const knob = sg.querySelector(".ui-seg-knob").getBoundingClientRect();
+        const items = [...sg.querySelectorAll(".ui-seg-i")].map((b) => { const cs = getComputedStyle(b); const r = document.createRange(); r.selectNodeContents(b); const bb = b.getBoundingClientRect(); return { w: bb.width, l: bb.left, t: r.getBoundingClientRect().width, pl: parseFloat(cs.paddingLeft), pr: parseFloat(cs.paddingRight), on: b.getAttribute("aria-selected") === "true" }; });
+        return { items, knobL: knob.left, knobW: knob.width, total: sg.getBoundingClientRect().width };
+      }));
+      rule("on a phone no segmented label fills its knob edge to edge", segs.length === 2 && segs.every((sg) => sg.items.every((b) => b.pl >= 8 && b.pr >= 8 && b.w >= b.t + 16)), JSON.stringify(segs));
+      rule("on a phone each segment is as wide as its own label asks", segs.length === 2 && segs[0].items[1].w >= segs[0].items[0].w + 30 && segs[1].total < 140, JSON.stringify(segs));
+      rule("on a phone the knob sits on the selected segment and the controls fit their bar", segs.length === 2 && segs.every((sg) => { const on = sg.items.find((b) => b.on); return on && Math.abs(sg.knobL - on.l) <= 2 && Math.abs(sg.knobW - on.w) <= 2; }) && await w.page.evaluate(() => { const bar = document.querySelector("#m-volmap .vm-bar"); return bar.scrollWidth <= bar.clientWidth + 1; }), JSON.stringify(segs));
       return w.errors;
     } finally { await w.close(); }
   },
@@ -349,6 +357,8 @@ const PLANTS = [
   ["a word drawn at another anchor than the layout's", { [SCRIPT]: (s) => once(s, "if (R.word) s(\"text\", { class: \"vm-why\", x: R.word.x, y: R.mid + 4, \"text-anchor\": R.word.anchor, text: WORD[r.state] || WORD.none }, gWord).append(s(\"title\", { text: r.why || \"\" }));", "if (R.word) s(\"text\", { class: \"vm-why\", x: R.word.x, y: R.mid + 4, \"text-anchor\": \"middle\", text: WORD[r.state] || WORD.none }, gWord).append(s(\"title\", { text: r.why || \"\" }));") }],
   ["a word drawn under the dots, with no group of its own", { [SCRIPT]: (s) => once(s, "if (R.word) s(\"text\", { class: \"vm-why\", x: R.word.x, y: R.mid + 4, \"text-anchor\": R.word.anchor, text: WORD[r.state] || WORD.none }, gWord).append(s(\"title\", { text: r.why || \"\" }));", "if (R.word) s(\"text\", { class: \"vm-why\", x: R.word.x, y: R.mid + 4, \"text-anchor\": R.word.anchor, text: WORD[r.state] || WORD.none }, gRows).append(s(\"title\", { text: r.why || \"\" }));") }],
   ["a word with no halo", { [SHEET]: (s) => once(s, ".vm-svg .vm-why { fill: var(--label-2); paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }", ".vm-svg .vm-why { fill: var(--label-2); }") }],
+  ["the narrow-container padding rule removed", { [SHEET]: (s) => once(s, "@container mod (max-width: 460px) { .vm-bar .ui-seg .ui-seg-i { padding: 0 10px; } }\n", "") }],
+  ["equal columns kept", { [SHEET]: (s) => once(s, ".vm-bar .ui-seg { grid-auto-columns: auto; }\n", "") }],
   ["the dock offers a map the card cannot draw", { [TICKER_JS]: (s) => once(s, 'if (!UI.defer || !$("ftVolMap") || !engine || !Array.isArray(engine.expiries) || !engine.expiries.length) return;', 'if (!UI.defer || !$("ftVolMap")) return;') }],
   ["the page declares no sheet", { html: (h) => h }],
 ];

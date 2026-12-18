@@ -245,6 +245,7 @@ ok(EV.EVENT_BRACKET_DAYS === 14 && EV.EVENT_IV_NOISE === 0.005 && EV.EVENT_SE_MI
     ok(new RegExp("(^|[\\s,{])\"?" + code.replace("-", "\\-") + "\"?:").test(block(ticker, "EVENT_WHY")), `the ticker's Earnings module has a sentence for a move withheld as ${code}`);
     ok(new RegExp("(^|[\\s,{])\"?" + code.replace("-", "\\-") + "\"?:").test(block(glance, "EVENT_WHY_SHORT")), `and the glance's Earnings card a few words for it`);
   }
+  ok(block(ticker, "EVENT_WHY_SHORT").trim() !== "" && block(ticker, "EVENT_WHY_SHORT").trim() === block(glance, "EVENT_WHY_SHORT").trim(), "the Events tile's few words for each withheld move are the glance card's own");
   ok(sentences.length === 3 && sentences.every((t) => t.split(/\s+/).length <= 14), "each sentence is at most fourteen words: " + sentences.join(" | "));
 }
 const rankBad = [];

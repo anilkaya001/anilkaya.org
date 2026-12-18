@@ -490,7 +490,7 @@
     { key: "dr", dir: "desc", label: "Climb" },
     { key: "nw", dir: "desc", label: "New first" },
     { key: "edte", dir: "asc", label: "Earnings" },
-    { key: "netPrem", dir: "desc", label: "Net premium" },
+    { key: "netPrem", dir: "desc", label: "Premium" },
     { key: "t", dir: "asc", label: "Ticker" },
   ];
 
@@ -663,7 +663,7 @@
         const ind = h("span", { class: "bd-sort-ind", "aria-hidden": "true" }, on ? (st.sortDir === "asc" ? "↑" : "↓") : "");
         const b = h("button", {
           class: "bd-hs", type: "button", disabled: !live || null, title: title || null,
-          "aria-label": (title || c.label) + ": " + (on
+          "aria-label": c.label + ", " + (on
             ? "sorted " + (st.sortDir === "asc" ? "ascending" : "descending") + ", activate to " + (st.sortDir === c.sort.first ? "reverse" : "return to the published rank")
             : live ? "activate to sort" : "not sortable on this board"),
         }, c.label, ind);

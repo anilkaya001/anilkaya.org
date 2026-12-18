@@ -218,6 +218,7 @@ async function scenario(page) {
   await page.waitForTimeout(100);
   r.scrimCloses = (await page.evaluate(() => !document.querySelector(".ft-sheet"))) && (await page.evaluate(() => document.getElementById("m-movelab").parentNode === document.getElementById("ftGrid")));
 
+  r.rangeNamed = await page.evaluate(() => { const host = document.getElementById("ftGRange"), list = host && host.querySelector('[role="tablist"]'); return !!list && list.getAttribute("aria-label") === "Chart range" && host.title === "Chart range" && ![...document.querySelectorAll('[role="tablist"]')].some((x) => x.getAttribute("aria-label") === "Range"); });
   await page.click('#ftGRange [role="tab"]:nth-child(3)');
   await page.waitForFunction(() => window.__glance.ranges.length > 0, null, { timeout: 4000 }).catch(() => {});
   const g = await page.evaluate(() => window.__glance);
@@ -336,6 +337,27 @@ try {
     ok(m.dock.every((x) => x >= 44) && m.claim.every((x) => x >= 44), `${w}: dock and claim targets are at least 44 px`);
     ok(m.cols === "block", `${w}: the cards host is a plain block, so the glance module is the only grid that lays the cards out`);
     ok(m.order.every((v, i, a) => !i || v > a[i - 1]), `${w}: verdict, chart and reading, cards, dock stack in order`);
+    const reach = async (p, from) => {
+      await p.evaluate((from) => { const bs = [...document.querySelectorAll("#ftDock .ft-dock-b")].filter((x) => x.getAttribute("aria-disabled") !== "true"); bs[bs.length - 1 - from].click(); }, from);
+      await p.waitForSelector('.ft-sheet-tab[aria-selected="true"]');
+      return p.evaluate(() => { const on = document.querySelector('.ft-sheet-tab[aria-selected="true"]'); const sc = on.parentNode.parentNode; const a = on.getBoundingClientRect(), s = sc.getBoundingClientRect(); return { mod: on.dataset.mod, over: sc.scrollWidth > sc.clientWidth + 1, left: a.left - s.left, right: s.right - a.right, focused: document.activeElement === on }; });
+    };
+    const reached = (r) => r.over && r.left >= -0.5 && r.right >= -0.5 && r.focused;
+    const first = await reach(page, 0);
+    ok(reached(first), `${w}: the sheet opens with its selected tab (${first.mod}) inside the scrolling strip (${JSON.stringify(first)})`);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".ft-sheet-tab", { state: "detached" });
+    const second = await reach(page, 1);
+    ok(reached(second), `${w}: and a second opening lands the next module's tab in view too (${JSON.stringify(second)})`);
+    if (w === 320) {
+      const planted = await newPage(320, 800, true);
+      const js = (s) => s.replace("if (on) on.focus();", "if (on) on.focus({ preventScroll: true });");
+      ok(js(SRC_JS) !== SRC_JS, "the planted sheet build changes the source");
+      await mount(planted, READ, { js });
+      const bad = await reach(planted, 0);
+      ok(!reached(bad), `PLANTED: focusing the selected tab without scrolling leaves it off screen (${JSON.stringify(bad)})`);
+      await planted.close();
+    }
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `glance-${w}.png`) });
     await page.close();
   }
@@ -418,6 +440,7 @@ try {
     ["the model name is printed in the rail", { js: (s) => s.replace('"as of " + F.time(read.asOf) }) : null));', '"as of " + F.time(read.asOf) + " " + read.modelName + " " + read.neurons + " neurons" }) : null));') }, ["noModelInRail"]],
     ["the layout outgrows the viewport", { css: (s) => s.replace("--ft-main-h: clamp(340px, calc(100dvh - 224px - var(--ft-cards-h)), 720px);", "--ft-main-h: 900px;") }, ["geoFits"]],
     ["the placeholder is not kept", { js: (s) => s.replace('style: { height: m.getBoundingClientRect().height + "px" }', "style: { height: '0px' }") }, ["placeholder", "noShift"]],
+    ["the range switch named Range again", { js: (s) => s.replace('host.title = "Chart range";\n    host.append(UI.segmented("Chart range"', 'host.append(UI.segmented("Range"') }, ["rangeNamed"]],
     ["the dock opens no tab list", { js: (s) => s.replace('if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;\n        e.preventDefault();\n        const n = tabs', 'if (true) return;\n        const n = tabs') }, ["arrowRight"]],
   ];
   for (const [name, o, expect] of MUTANTS) {

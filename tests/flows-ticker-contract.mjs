@@ -620,6 +620,18 @@ try {
     const noWeights = await readMath(mutate((c) => { delete c.conv.weights; }));
     ok(!hasMath(noWeights.sig), "nor a card published before the weights shipped");
     ok(await page.evaluate(() => /\d/.test(document.querySelector("#ftChips .ui-gchip:nth-child(2) .ui-chip-v").textContent)), "though the composite itself still prints");
+    const scoreText = async (card) => { await mount(page, card); return (await infoText(page, "#ftChips .ui-gchip:nth-child(1)")) || ""; };
+    const scoreSays = (t) => /scaled by the Quality gate/.test(t) && /Sector and size are then taken out of the result/.test(t) && /do not add up to the score/.test(t) && /Volatility is context, not part of the score/.test(t) && !/weighted sum/.test(t);
+    const sc = await scoreText(base);
+    ok(scoreSays(sc), "the Score disclosure says the blend is scaled by the gate, sector and size are taken out and volatility is outside the score");
+    ok(!scoreSays(sc.replace("Flow and Path are blended, then scaled by the Quality gate.", "The score is a weighted sum of signed family readings; conviction gates it by agreement, coverage and persistence.")), "and the old weighted-sum sentence fails that check");
+    const unscored = await scoreText(mutate((c) => { c.fam = { ...(c.fam || {}), P: null }; }));
+    ok(/Positioning\s+not scored/.test(unscored) && !/Positioning\s+no reading/.test(unscored), "a Positioning reading the nightly never scores says not scored and not no reading");
+    ok(/Flow\s+(no reading|[+\u2212-]?\d)/.test(unscored), "while the other families keep their own words");
+    const scored = await scoreText(mutate((c) => { c.fam = { ...(c.fam || {}), P: 12 }; }));
+    ok(!/Positioning\s+not scored/.test(scored) && /Positioning\s+\+?12/.test(scored), "a card that does carry a Positioning reading prints it");
+    ok(/Quality gate on score/.test(good.chip) && !/(^|\n)Gate\b/.test(good.chip), "the Conviction disclosure names the gate as a factor of the score and not of conviction");
+    ok(/volatility does not/.test(good.sig) && !/multipliers/.test(good.sig), "the Signal disclosure says volatility does not enter the score");
     eq(errors.length, 0, `none of the conviction states throws (${errors.join("; ")})`);
     await page.close();
   }
@@ -2597,6 +2609,16 @@ try {
     eq(oldSubs && oldSubs.Straddle, "1d hit rate", "a card-x written before the denominators were published, whose event rows were shed, prints no count rather than one over the rows that are left");
     const oldInfo = (await modInfo(page, "m-events")).replace(/\s+/g, " ");
     ok(/Long straddle 1d \/ 1w 58% \/ 50% profitable/.test(oldInfo) && !/of 8/.test(oldInfo) && !/profitable \(/.test(oldInfo), `and its popover keeps the shares and drops the count (${oldInfo.slice(0, 600)})`);
+    const impliedSub = async (term, impliedNext) => {
+      await mount(page, clone(full), { cardX: { ...(cardXOf(full.ticker) || {}), earnings: { ...earnings, impliedNext }, term } });
+      const subs = await evSubs();
+      return subs ? subs.Implied : undefined;
+    };
+    for (const [code, said] of [["far", "too far out"], ["noisy", "within quote noise"], ["no-premium", "none in the options"]]) {
+      eq(await impliedSub({ status: "ok", eventMove: { sd: null }, silent: { eventMove: code } }, null), said, `a dash on the Implied tile says why in words under the figure (${code})`);
+    }
+    eq(await impliedSub({ status: "ok", eventMove: { sd: null } }, null), "not on card", "and a dash with no reason on the card says it is not on the card");
+    eq(await impliedSub({ status: "ok", eventMove: { sd: null }, silent: { eventMove: "far" } }, { em: 0.05 }), null, "while a priced move carries no reason");
     eq(errors.length, 0, `the honesty copy throws nothing (${errors.join("; ")})`);
     await page.close();
   }

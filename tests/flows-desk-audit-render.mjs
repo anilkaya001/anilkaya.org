@@ -144,13 +144,15 @@ try {
       await showView(page, "lines");
       out.order = await page.$$eval("#dkList .dk-row", (rs) => rs.map((r) => r.dataset.strike));
       out.collectTip = await page.$$eval("#dkList .dk-row .dk-col", (cs) => cs.map((c) => c.title));
+      out.kinds = await page.$$eval("#dkList .dk-row .dk-k span", (ss) => ss.map((x) => x.textContent.trim()));
       await page.close();
       return out;
     };
     const both = mk([line("C", 80, 20.05), line("C", 105, 0.6)]);
     const good = await probe(both);
     ok(/earns \$300 of time value/.test(good.sentence) && /call expiring 2026-10-09/.test(good.sentence), "the best deployment is the 105 call that earns $300 of time value: " + good.sentence.slice(0, 150));
-    eq(good.head, "5× SYX101 105 call", "not the 80 call that brings in $10,025 of cash");
+    eq(good.head, "5× SYX101 105 covered call", "not the 80 call that brings in $10,025 of cash");
+    ok(good.kinds.length === 2 && good.kinds.every((k) => k === "covered call"), "and the Calls tab's lines are called covered calls: " + good.kinds.join(", "));
     eq(good.itm, null, "an out-of-the-money best line carries no in-the-money note");
     const only = await probe(mk([line("C", 80, 20.05)]));
     ok(/earns \$25 of time value/.test(only.sentence), "a deep in-the-money line earns its time value only: " + only.sentence.slice(0, 120));

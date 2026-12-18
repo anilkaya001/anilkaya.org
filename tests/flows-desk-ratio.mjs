@@ -440,8 +440,8 @@ try {
     const m = /Prem\. ÷ coll\.\s*([\d.,<]+%)/.exec(flat(plan.text));
     ok(m, `the Best deployment card carries a Premium ÷ collateral metric (${flat(plan.text).slice(0, 160)})`);
     const desc = await page.$eval("#deskPlan .dk-plan-v b", (n) => n.textContent);
-    const mm = /^(\d+)× (\w+) ([\d.]+) (call|put)$/.exec(desc);
-    const row = pl[mm[2]].rows.find((x) => x.strike === Number(mm[3]) && x.type === (mm[4] === "call" ? "C" : "P"));
+    const mm = /^(\d+)× (\w+) ([\d.]+) (covered call|put)$/.exec(desc);
+    const row = pl[mm[2]].rows.find((x) => x.strike === Number(mm[3]) && x.type === (mm[4] !== "put" ? "C" : "P"));
     const w = wantOf(pl[mm[2]], row);
     eq(m[1], w.text, `and it is the best line's own ratio, ${w.text}, the same for ${mm[1]} contracts as for one`);
     ok(plan.alts.length > 0 && plan.alts.every((a) => /\d%/.test(a)), "the next best lines print theirs");

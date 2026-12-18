@@ -10,6 +10,8 @@
 .vm-tile[data-absent] dd b { color: var(--label-3); }
 .vm-bar { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; min-height: 32px; }
 .vm-togs { display: flex; gap: 6px; margin-left: auto; }
+.vm-bar .ui-seg { grid-auto-columns: auto; }
+@container mod (max-width: 460px) { .vm-bar .ui-seg .ui-seg-i { padding: 0 10px; } }
 .vm .vm-tog { min-height: 30px; padding: 0 12px; border: 1px solid var(--sep-strong); border-radius: 999px; background: transparent; color: var(--label-2); font: var(--t-caption); cursor: pointer; }
 .vm .vm-tog[aria-pressed="true"] { border-color: var(--accent); color: var(--label-1); background: var(--fill-4); }
 .vm .vm-tog:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
