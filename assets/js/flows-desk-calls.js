@@ -378,7 +378,7 @@
     const uncovered = terms.cv === "shares" ? [] : [h("p", { class: "dk-hint dk-uncovered" }, T("sc-uncovered"))];
     if (bp === null || !rows.length) {
       const top = lines[0];
-      if (!top) { plan.hidden = true; plan.replaceChildren(); mods.best.append(h("p", { class: "dk-hint" }, rows.length ? "" : T(st.bpBad ? "bp-bad" : "bp-ask")), ...uncovered); return; }
+      if (!top) { plan.hidden = true; plan.replaceChildren(); mods.best.append(h("p", { class: "dk-hint" }, rows.length || bp !== null ? "" : T(st.bpBad ? "bp-bad" : "bp-ask")), ...uncovered); return; }
       const z = top.__sc;
       plan.hidden = false;
       plan.className = "dk-plan";

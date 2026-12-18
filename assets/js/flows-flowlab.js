@@ -265,7 +265,9 @@
     for (const el of document.querySelectorAll("[data-n]")) {
       const key = "screen:" + el.getAttribute("data-n") + ":" + (S.t || "*");
       const rec = DATA[key];
-      el.textContent = rec && rec.body && rec.body.x ? String(rec.body.x.n) : DASH;
+      const ok = rec && rec.body && rec.body.x;
+      el.textContent = ok ? String(rec.body.x.n) : DASH;
+      el.parentNode.title = ok ? "" : rec ? fill(STATES[why(rec) || "quiet"] || "", varsOf(rec.error ? rec : rec.body)) : "Not read yet";
     }
   }
 
@@ -813,6 +815,7 @@
     b.append(h("span", { class: "fl-tile-n", title: titleCase(g) }, titleCase(g)));
     const st = entry ? groupState(entry.status) : "failed";
     if (st) {
+      b.title = STATES[st] || "";
       b.append(chipEl(st));
       b.setAttribute("aria-label", titleCase(g) + ", " + (CHIPS[st] || st));
       return b;
@@ -835,7 +838,7 @@
   function groupLine(rec) {
     const b = rec.body;
     const text = b.source === "read" ? fill(NOTES.groupRead, { TRT: b.asOf ? F.time(b.asOf) : DASH }) : fill(NOTES.groupSession, { date: sessionOf(b) });
-    return h("p", { class: "fl-read" }, text + (b.expiry ? " " + (LAB.expiry || "Expiry") + " " + F.day(b.expiry) + "." : ""));
+    return h("p", { class: "fl-read" }, text + (b.expiry ? " " + (LAB.expiry || "Expiry") + " " + F.day(b.expiry) + "." : "") + " " + NOTES.groupAll);
   }
 
   async function loadGroups(refresh) {
@@ -848,7 +851,7 @@
     const grid = h("div", { class: "fl-tiles" });
     for (const g of GROUP_NAMES) grid.append(tile(g, groups[g]));
     const wrap = h("div", { class: "fl-groups" }, groupLine(rec), grid);
-    const m = put("flGroups", wrap, spaced(h("span", null, NOTES.groupNet), h("span", null, NOT_SIDED), h("span", null, STATES["no-unit"])));
+    const m = put("flGroups", wrap, spaced(h("span", null, NOTES.groupNet), h("span", null, NOT_SIDED), h("span", null, NOTES.groupSpark)));
     banners(m, rec);
     fit("flGroups");
     ALL.flGroups = () => table([{ label: "Group" }, { label: "Net", cls: "num" }, { label: "Status" }], GROUP_NAMES.map((g) => {
@@ -871,7 +874,7 @@
     if (st) { $("flAllB").replaceChildren(blockOf(live)); return; }
     const x = live.body.x;
     const host = h("div", { class: "fl-plot fl-greek" });
-    $("flAllB").replaceChildren(host, h("p", { class: "fl-note" }, NOTES.groupNet + ": " + money(x.net.callC - x.net.putC, true) + ". " + NOT_SIDED + " " + STATES["no-unit"]));
+    $("flAllB").replaceChildren(host, h("p", { class: "fl-note" }, NOTES.groupNet + ": " + money(x.net.callC - x.net.putC, true) + ". " + NOT_SIDED + " " + NOTES.groupSpark));
     const draw = () => {
       const W = host.clientWidth || 520, H = 200;
       host.replaceChildren();

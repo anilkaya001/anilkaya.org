@@ -505,3 +505,18 @@ Left, with the reason:
 - The Ledger's sign convention was read as backwards by one user; the label, not the convention, is the fix and is open.
 - Open for the owner: the sign-in page asks for pricing, terms and a request-access path that the site does not state anywhere; no copy was written for them.
 - Ask dock open on the ticker page leaves the main column near 660 px and the chart cramped; the fit should follow the width beside the dock. Its own change.
+
+## User swarm, friction batch (release 2.62.2)
+
+The 110 friction and polish findings of the 2026-12-15 swarm were each read by one read-only agent against the code, which proposed an exact edit or a reason not to. Sixty-seven edits were applied by exact-once anchors, one release: labels, titles and reasons where a page said nothing. Examples: an empty board filter names the other board, the Premium column says what its sign means, Home's boards line says boards and not premium, Moves counts the names it measured, a dash on the Range card says it is not on the card, and the dealer-gamma chip prints its sign. Six were already fixed, two were limits of the invented-data world.
+
+Taken out on review: the sidebar's hover hints and footer titles (they change every page's chrome and the Events byte-for-byte route check holds that), the search palette's placeholder (eager bytes), and the Moves header edit that would have said two things.
+
+Weight: the swarm's own named raise in `tests/flows-weight.mjs` (`SWARM_LABELS`, per route, raw 270 and gzip 110 B on the Watchlist and boards, gzip 85 B on Events, raw 64 B on the Ledger, raw 137 B on the Waterfall, 75 and 2 B of deferred code on Home and Status).
+
+Left, for the owner:
+- Pricing, terms and a request-access path on the sign-in and About pages (findings 106 to 109): no copy written.
+- The Ledger's sign convention (69, 70): the Sectors table and the matrix use opposite signs for the same flow. One of them should change; label only so far.
+- A sidebar entry for Premium ledger (115) and for the Now pop-out.
+- Rows with no deep card are plain text, not links (14); the earnings tag's visible words (6); Moves and the ticker disagree on which names have a report date (79).
+- Too big for a label: the Neuron headline's wording (4), Headlines' count against rows shown (96), Floor label sizes (98), Unusual's address on Back (32) and Moves' filters on Back (82), a name's share of its sector (103), a name filter in the Network table (104), the info popovers (39), a card-less name's report date (43), the phone Network table (49), the Flip label on a phone (52), per-name evidence dialogs on Political (59), Outside-held cells (72), one roving tab stop in the sidebar (90), a heading row in search (101).

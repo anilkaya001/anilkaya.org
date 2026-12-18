@@ -443,7 +443,7 @@
     el.innerHTML =
       '<div class="pl-rhead" data-t="' + esc(x.t) + '"><span class="big">' + esc(x.t) + '</span><span class="pl-st ' + x.st + '">' + GLY[x.st] + ' <span class="l">' + STL[x.st] + '</span><span class="s">' + STS[x.st] + '</span></span><span class="why">' + WHY[x.st] + " " + plural(x.filers, "filer", "filers") + (x.filers >= minFilers ? ", broad" : ", narrow") + '.</span><a class="pl-open" href="/flows/ticker/?t=' + encodeURIComponent(x.t) + '" aria-label="Open the ' + esc(x.t) + ' ticker page">Open ticker ↗</a></div>' +
       '<div class="pl-rc first"><h3>Disclosed dollars</h3>' + kv("Buys", '<span class="up-t">' + usd(x.B) + "</span>") + kv("Range", usd(x.r.boughtLo) + "–" + usd(x.r.boughtHi)) + kv("Sells mid", '<span class="down-t">' + usd(x.S) + "</span>") + kv("Net mid", '<span class="' + tone + '-t">' + smoney(x.net) + "</span>") + kv("Net low bound", smoney(x.lo)) + "</div>" +
-      '<div class="pl-rc"><h3>Breadth, freshness</h3>' + kv("Distinct filers", x.filers) + kv("Filings buy / sell", '<span class="up-t">' + x.buys + '</span> / <span class="down-t">' + x.sells + "</span>") + kv("Median lag", x.lag === null ? DASH : Math.round(x.lag) + " d") + kv("Filed " + (ASOF ? fday(ASOF) : DASH), x.buys && x.fresh !== null ? x.fresh + " of " + x.buys + " buys" : DASH) + "</div>" +
+      '<div class="pl-rc"><h3>Breadth, freshness</h3>' + kv("Distinct filers", x.filers) + kv("Filings buy / sell", '<span class="up-t">' + x.buys + '</span> / <span class="down-t">' + x.sells + "</span>") + kv("Median lag", x.lag === null ? DASH : Math.round(x.lag) + " d") + kv("Buys filed " + (ASOF ? fday(ASOF) : DASH), x.buys && x.fresh !== null ? x.fresh + " of " + x.buys : DASH) + "</div>" +
       '<div class="pl-rc chart"><h3>Traded vs filed<span class="pl-seg sm" role="group" aria-label="Chart window"><button type="button" data-w="30" aria-pressed="' + (S.win === 30) + '">30 d</button><button type="button" data-w="90" aria-pressed="' + (S.win === 90) + '">90 d</button></span></h3><div class="pl-svgwrap" id="plSvg" role="img" aria-label=""></div><span class="sub c" id="plStNote"></span></div>' +
       '<div class="pl-rc ctx"><h3>Flows context<span class="tx">' + esc(cx.head) + "</span></h3>" + cx.html + "</div>" +
       '<div class="pl-rc ev"><h3>Evidence<span class="tx">' + (ev.evs.length ? ev.evs.length + " rows" : "names not in feed") + "</span></h3>" + evHTML(x, ev) + "</div>";
@@ -486,7 +486,7 @@
     s += "</svg>";
     wrap.innerHTML = s;
     const filedAgo = evs.length ? Math.round((asMs - Math.max(...evs.map((e) => dms(e.filed)))) / DAY) : null;
-    const msg = evs.length ? "▲▼ traded, dots filed, size by band · " + inWin.length + " of " + evs.length + " in view · newest filed " + filedAgo + " d before the cut. " + bw : "No per-filing rows for this name. " + bw;
+    const msg = evs.length ? "▲▼ traded, dots filed, size by band · " + (inWin.length ? inWin.length + " of " + evs.length + " in view" : evs.length + " traded before this window") + " · newest filed " + filedAgo + " d before the cut. " + bw : "No per-filing rows for this name. " + bw;
     $("plStNote").textContent = msg;
     wrap.setAttribute("aria-label", "Trade and filing dates for " + x.t + ". " + msg);
   }
@@ -585,8 +585,8 @@
     const buy = r.side === "buy", sell = r.side === "sell";
     const inAll = ALL.some((a) => a.t === r.t);
     const act = inAll ? "Select " + r.t : "Open the " + r.t + " ticker page";
-    const side = buy ? "bought" : sell ? "sold" : "filed";
-    return '<button type="button" class="pl-trow" data-t="' + esc(r.t) + '" tabindex="-1" aria-label="' + esc(r.t + " " + side + ", " + usd(r.lo) + " to " + usd(r.hi) + ", traded " + fday(r.txnDate) + ", filed " + fday(r.filedDate) + ", " + (r.lagDays === null || r.lagDays === undefined ? "lag unknown" : r.lagDays + " days late") + ". " + act) + '" title="' + esc(act) + '"><span class="pl-tk"><span class="gl ' + (buy ? "up" : sell ? "down" : "mut") + '-t">' + (buy ? "▲" : sell ? "▼" : "◆") + "</span>" + esc(r.t) + '</span><span class="bd"><span>' + usd(r.lo) + "–" + usd(r.hi) + "</span><small>" + fday(r.txnDate) + " → " + fday(r.filedDate) + '</small></span><span class="lg2">' + (r.lagDays === null || r.lagDays === undefined ? DASH : r.lagDays + " d") + '</span><span class="pl-mono t" title="' + esc((r.who || "") + ", " + CHAMBER[chOf(r.memberType)]) + '"><b aria-hidden="true">' + esc(initials(r.who)) + "</b></span></button>";
+    const side = buy ? "bought" : sell ? "sold" : "filed, side not stated";
+    return '<button type="button" class="pl-trow" data-t="' + esc(r.t) + '" tabindex="-1" aria-label="' + esc(r.t + " " + side + ", " + usd(r.lo) + " to " + usd(r.hi) + ", traded " + fday(r.txnDate) + ", filed " + fday(r.filedDate) + ", " + (r.lagDays === null || r.lagDays === undefined ? "lag unknown" : r.lagDays + " days late") + ". " + act) + '" title="' + esc(act) + '"><span class="pl-tk"><span class="gl ' + (buy ? "up" : sell ? "down" : "mut") + '-t"' + (buy || sell ? "" : ' title="Side not stated"') + ">" + (buy ? "▲" : sell ? "▼" : "◆") + "</span>" + esc(r.t) + '</span><span class="bd"><span>' + usd(r.lo) + "–" + usd(r.hi) + "</span><small>" + fday(r.txnDate) + " → " + fday(r.filedDate) + '</small></span><span class="lg2">' + (r.lagDays === null || r.lagDays === undefined ? DASH : r.lagDays + " d") + '</span><span class="pl-mono t" title="' + esc((r.who || "") + ", " + CHAMBER[chOf(r.memberType)]) + '"><b aria-hidden="true">' + esc(initials(r.who)) + "</b></span></button>";
   }
 
   function renderFeed() {
@@ -612,7 +612,7 @@
     $("plFeedL").innerHTML = recent.map((r) => {
       const g = r.side === "buy" ? '<span class="up-t">▲</span>' : r.side === "sell" ? '<span class="down-t">▼</span>' : '<span class="mut-t">◆</span>';
       const nm = r.t || (r.notes ? String(r.notes).replace(/\s*\[[A-Z]+\]\s*$/, "") : "Unnamed asset");
-      return "<li>" + g + "<div><span><b>" + esc(nm) + "</b></span><small>" + fday(r.txnDate) + " → " + fday(r.filedDate) + '<span class="ch"> · ' + esc(CHAMBER[chOf(r.memberType)]) + "</span></small></div><span>" + usd(r.lo) + "–" + usd(r.hi) + "</span></li>";
+      return "<li>" + g + "<div><span><b>" + esc(nm) + "</b></span><small>" + fday(r.txnDate) + " → " + fday(r.filedDate) + '<span class="ch"> · ' + esc(CHAMBER[chOf(r.memberType)]) + "</span>" + (r.who ? " · " + esc(initials(r.who)) : "") + (r.lagDays === null || r.lagDays === undefined ? "" : " · " + r.lagDays + " d") + "</small></div><span>" + usd(r.lo) + (typeof r.hi === "number" ? "–" + usd(r.hi) : " and over") + "</span></li>";
     }).join("");
     $("plFeedDlg").showModal();
     $("plFeedX").focus();

@@ -396,7 +396,7 @@
     const src = h("button", {
       type: "button", class: "tl-src", "aria-haspopup": "dialog", "aria-controls": "fxPop",
       "aria-label": live ? "Live print" : "Prior close", "data-info": UI.info(contextInfo),
-    }, glyph(live ? "live" : "closed"), h("span", null, live ? ageText() : "Close"));
+    }, glyph(live ? "live" : "closed"), h("span", null, live ? ageText() : "Prior close"));
     pxEl.append(src);
     const eng = engineOf(st.books.get(st.expiry));
     if (eng && eng.state && eng.state.state && eng.state.state !== "undetermined") {
@@ -699,7 +699,7 @@
     if (!expiries().length) {
       const t = st.t + " " + T("st-none");
       status(t, "quiet");
-      showSilence({ state: "quiet", reason: t }, "Expiries");
+      showSilence({ state: "quiet", word: "No expiries listed", reason: t }, "Expiries");
       return;
     }
     const failed = needed().find((e) => st.bookErr.has(e));

@@ -148,7 +148,7 @@
     const csv = $("wfPastCsv");
     if (!body) return;
     const doc = S.sel ? S.docs.get(S.sel) : null;
-    if (csv) csv.disabled = !(doc && doc.status === "ok" && Array.isArray(doc.clusters) && doc.clusters.length);
+    if (csv) { csv.disabled = !(doc && doc.status === "ok" && Array.isArray(doc.clusters) && doc.clusters.length); csv.title = csv.disabled ? "Needs a kept session with a strong cluster" : ""; }
     if (S.days === null) { body.replaceChildren(S.why ? msg("The kept sessions could not be read.", load) : msg("Reading the kept sessions…")); return; }
     if (!S.days.length) { body.replaceChildren(msg("No session is kept yet. The Waterfall keeps each session five minutes after its close.")); return; }
     const focusDay = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.day : null;

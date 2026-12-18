@@ -1596,7 +1596,7 @@
     const up = isNum(b.bull), dn = isNum(b.bear);
     const names = up === null || dn === null ? null
       : dn > up ? dn + " names net sold against " + up + " bought" : up + " names net bought against " + dn + " sold";
-    const line = pt !== null ? (pt > 0.02 ? "Bullish" : pt < -0.02 ? "Bearish" : "Balanced") + " premium: flow bias " + pct(pt, 1) +
+    const line = pt !== null ? (pt > 0.02 ? "Bullish" : pt < -0.02 ? "Bearish" : "Balanced") + " boards: flow bias " + pct(pt, 1) +
       (names ? ", " + names : "") + "." : names ? cap1(names) + "." : null;
     if (!line) return;
     t.textContent = line;
@@ -2313,7 +2313,7 @@
     nowRead(true);
 
     const scored = isNum(meta.scored), neutral = isNum(meta.neutral);
-    const sideSaid = (word, rows, pool) => word + " " + (rows === null ? DASH : pool !== null && pool > rows ? rows + " of " + pool : rows);
+    const sideSaid = (word, rows, pool) => word + " " + (rows === null ? DASH : pool !== null && pool > rows ? "top " + rows + " of " + pool : rows);
     const parts = [sideSaid("Bullish", rowCount(lng), poolCount(lng)), sideSaid("Bearish", rowCount(sht), poolCount(sht))];
     if (scored !== null && neutral) parts.push("Band " + neutral + " of " + scored);
     const unread = [lng ? null : "bullish", sht ? null : "bearish"].filter(Boolean);

@@ -306,7 +306,7 @@
     }
     const list = el("div", "pos-fil");
     const head = el("div", "pos-frow pos-fhead");
-    for (const t of ["Filer", "Filed", "Report", "Lag", "Largest changes"]) head.append(el("span", null, t));
+    for (const t of ["Filer", "Filed", "Report", "Lag", "Largest changes"]) head.append(el("span", null, t, t === "Lag" ? { title: "Days from report to filing" } : null));
     list.append(head);
     for (const r of f.rows) {
       const row = el("div", "pos-frow");
@@ -314,7 +314,7 @@
       const open = el("button", "pos-open", null, { type: "button", "aria-haspopup": "dialog" });
       open.append(el("b", null, r.filer));
       who.append(open);
-      if (r.hf) who.append(el("span", "pos-hf", "HF", { title: "Hedge fund, as the feed tags it" }));
+      if (r.hf) who.append(el("span", "pos-hf", "HF", { title: "Hedge fund, as the feed tags it", "aria-label": "Hedge fund, as the feed tags it" }));
       open.addEventListener("click", () => filerSheet(r));
       const lag = el("span", null, null);
       if (r.lagD === null || r.lagD === undefined) lag.textContent = DASH;
@@ -383,7 +383,8 @@
   function netList(sectors) {
     const list = el("div", "pos-net");
     const head = el("div", "pos-nrow pos-nhead");
-    for (const t of ["Sector", "Buyers", "Sellers", "Net", "Trades"]) head.append(el("span", t === "Sector" ? null : "n", t));
+    const tip = { Net: "(Buyers - sellers) / (buyers + sellers), from -1 to +1", Trades: "Filed transactions, buys and sells" };
+    for (const t of ["Sector", "Buyers", "Sellers", "Net", "Trades"]) head.append(el("span", t === "Sector" ? null : "n", t, tip[t] ? { title: tip[t] } : null));
     list.append(head);
     for (const s of sectors) {
       const row = el("div", "pos-nrow");
@@ -438,7 +439,7 @@
       let last = heat.clientWidth;
       new ResizeObserver(() => { if (Math.abs(heat.clientWidth - last) > 24) { last = heat.clientWidth; draw(); } }).observe(heat);
     }
-    foot(body, ins.window ? "Window " + ins.window.from + " to " + ins.window.to + " · " + ins.window.sessions + " sessions · insider-days, so one insider can count twice." : null);
+    foot(body, ins.window ? "Window " + ins.window.from + " to " + ins.window.to + " · " + ins.window.sessions + " sessions · insider-days, so one insider can count twice. Net is (buyers - sellers) / (buyers + sellers); Trades counts filings." : null);
   }
 
   function sectorBars(rows, valueOf, textOf, maxOf) {
@@ -477,7 +478,7 @@
     if (!f || !f.names) { pane.append(el("div", "pos-state", WHY.unread)); return pane; }
     const max = Math.max(0, ...f.sectors.map((s) => (num(s.notional) === null ? 0 : s.notional)));
     pane.append(sectorBars(f.sectors, (s) => (num(s.notional) === null ? null : s.notional),
-      (s) => [num(s.notional) === null ? DASH : money(s.notional), s.heavy ? s.heavy + " heavy" : ""], max));
+      (s) => (num(s.notional) === null ? [DASH, s.unpriced ? "no price" : "none read"] : [money(s.notional), s.heavy ? s.heavy + " heavy" : ""]), max));
     pane.append(topRows(f.top, (r) => [dayText(r.date).slice(5), whole(r.q), fmtRatio(r.share, 2), r.notional === null ? DASH : money(r.notional)].slice(0, 4),
       ["Name", "Sector", "Settled", "Shares", "Of volume", "Notional"], "ftd"));
     const unread = f.sectors.reduce((a, s) => a + (s.unread || 0), 0);
@@ -504,7 +505,7 @@
       leg.append(el("span", null, (i + 1) + " " + name + " " + fmtRatio(total > 0 ? val / total : null, 0)));
     });
     pane.append(mix, leg);
-    pane.append(sectorBars(v.sectors, (s) => (num(s.ratio) === null ? null : s.ratio), (s) => [fmtRatio(s.ratio, 1), ""], Math.max(0, ...v.sectors.map((s) => (num(s.ratio) === null ? 0 : s.ratio)))));
+    pane.append(sectorBars(v.sectors, (s) => (num(s.ratio) === null ? null : s.ratio), (s) => [fmtRatio(s.ratio, 1), num(s.ratio) === null ? "none read" : ""], Math.max(0, ...v.sectors.map((s) => (num(s.ratio) === null ? 0 : s.ratio)))));
     pane.append(topRows(v.top, (r) => [fmtRatio(r.ratio, 1), fmtRatio(r.ratio10, 1), String(r.venues)], ["Name", "Sector", "Today", "10 days", "Venues"], "vol"));
     pane.append(el("p", "pos-foot", FOOT.shortVolume));
     return pane;
@@ -551,13 +552,14 @@
         hidden++;
       }
       if (hidden) {
-        const more = el("span", "more", "+" + hidden);
+        const more = el("span", "more", "+" + hidden, { "aria-label": hidden + " more changes" });
         more.title = chips.slice(chips.length - hidden).map((c) => c.textContent).join(", ");
         wrap.append(more);
         while (hidden < chips.length - 1 && wrap.scrollWidth > wrap.clientWidth + 1) {
           chips[chips.length - 1 - hidden].hidden = true;
           hidden++;
           more.textContent = "+" + hidden;
+          more.setAttribute("aria-label", hidden + " more changes");
         }
       }
     }

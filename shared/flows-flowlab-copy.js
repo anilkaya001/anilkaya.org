@@ -176,6 +176,8 @@ export const NOTES = Object.freeze({
   greekOpen: "Minutes before the open are left out.",
   greekNeeds: "Greek flow takes its expiry from Premium by expiry.",
   groupSided: "The feed sends no sided share for a group.",
+  groupAll: "Groups cover the whole market; the ticker box does not apply.",
+  groupSpark: "Sparkline: relative shape only; the feed states no unit.",
 });
 
 export const EMPTY_TITLES = Object.freeze({

@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "526";
+export const ASSET_VERSION = "528";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -1021,6 +1021,7 @@ export function deskPage({ username = "" } = {}) {
       <p data-k="bp-ask">Enter a balance to size every line.</p>
       <p data-k="e-win">No line on the desk expires inside this window.</p>
       <p data-k="e-sel">Select a symbol to see its lines.</p>
+      <p data-k="e-none">No sellable line for the selected symbols at these quotes.</p>
       <p data-k="e-add">Add a symbol to see its option sales.</p>
       <p data-k="col-none">This line has no quotable collateral or premium to size against.</p>
       <p data-k="col-no">One contract ties up {c}, which is more than {b}. Nothing to collect here.</p>
@@ -1756,7 +1757,7 @@ export function politicalPage({ username = "", layers = false } = {}) {
         <div class="pl-foot"><div class="pl-lg" id="plLegend"></div><span class="pl-fnote" id="plFnote"></span><span class="pl-acts"><button type="button" class="link q" id="plFundBtn" aria-pressed="false"></button><button type="button" class="link" id="plAllBtn" aria-haspopup="dialog"></button></span></div>
       </section>
       <section class="pl-panel" id="plFeed" aria-label="Newest filings">
-        <div class="pl-ph"><h2>Newest filings</h2><span class="note" id="plFeedNote"></span></div>
+        <div class="pl-ph"><h2>Newest filings, all stocks</h2><span class="note" id="plFeedNote"></span></div>
         <div class="pl-listbox" id="plFeedList" role="group" aria-label="Newest filings that name a stock"></div>
         <div class="pl-foot"><span class="pl-fnote" id="plFeedFoot"></span><span class="pl-acts"><button type="button" class="link" id="plFeedAll" aria-haspopup="dialog"></button></span></div>
       </section>
@@ -1901,7 +1902,7 @@ export function statusPage({ username = "" } = {}) {
     </dialog>`;
   const card = (id, title, short, body, parts, host = id) => `
     <section class="ui-card st-card" id="${id}Card" data-short="${short}" aria-labelledby="${id}T">
-      <header class="st-ch"><h2 id="${id}T">${title}</h2><span class="st-asof" id="${host}Asof"></span>${parts.length ? `<button type="button" class="st-more" data-dlg="${id}Dlg" aria-haspopup="dialog">Details</button>` : ""}</header>
+      <header class="st-ch"><h2 id="${id}T">${title}</h2><span class="st-asof" id="${host}Asof"></span>${parts.length ? `<button type="button" class="st-more" data-dlg="${id}Dlg" aria-haspopup="dialog" aria-label="Details, ${title}">Details</button>` : ""}</header>
       <div class="st-cb" id="${host}">${wait}</div>
     </section>${parts.length ? dlg(id, title, parts) : ""}`;
   const tile = (id, label) => `

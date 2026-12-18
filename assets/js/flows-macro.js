@@ -96,7 +96,11 @@
       el.querySelector(".mc-cs").textContent = s || "";
       el.title = title || "";
     };
-    if (!m) { return; }
+    if (!m) {
+      const p = esc(say("state.pending"));
+      for (const el of document.querySelectorAll("#mcHero .mc-cv")) el.innerHTML = `<span class="mc-why" title="${p}">${DASH}<span class="visually-hidden"> ${p}</span></span>`;
+      return;
+    }
     const es = m.futures && m.futures.products ? m.futures.products.ES : null;
     set("es", es && es.status === "ok" ? px(es.last[1], 2) : dashEl(es ? es.why || es.status : "failed"), es && es.status === "ok" ? chg(es.chg1) : "", srcNightly(), es && es.label ? "Most active contract " + monthOf(es.label) : "");
     const c10 = m.rates && m.rates.curve ? m.rates.curve.find((r) => r[0] === "10year") : null;

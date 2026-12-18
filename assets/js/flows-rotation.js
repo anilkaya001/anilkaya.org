@@ -313,7 +313,12 @@
     let d;
     try { d = await res.json(); } catch { return whole("The stored closes could not be read. Try again.", true); }
     if (!d || d.status !== "ok" || !Array.isArray(d.funds) || !d.funds.length) {
-      return whole(d && d.why === "short_history" ? "Too few sessions are stored to draw the plane yet." : "Too few funds have stored closes to draw the plane.", false);
+      const gone = d && Array.isArray(d.absent) ? d.absent : [];
+      whole((d && d.why === "short_history" ? "Too few sessions are stored to draw the plane yet." : "Too few funds have stored closes to draw the plane.") + (gone.length ? ` ${gone.length} set aside.` : ""), false);
+      const rows = el("div", "rt-rows");
+      for (const a of gone) { const r = el("div", "rt-row abs"); r.append(el("b", "", a.t), el("span", "q", DASH + " " + (a.say || ""))); rows.append(r); }
+      if (gone.length) plot.append(rows);
+      return;
     }
     S.data = d;
     S.lens = "prices";

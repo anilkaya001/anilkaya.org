@@ -197,7 +197,7 @@
         h("span", { class: "mk-mv-m", "aria-hidden": "true" }, h("i", { "data-tone": toneOf(x.m), style: { width: Math.abs(x.m) / top * 100 + "%" } })),
         h("span", { class: "mk-mv-v", "data-tone": toneOf(x.m) }, signed(x.m, 1)))));
     };
-    box.querySelector("h3").append(h("span", { class: "mk-movers-n" }, " · " + Math.min(8, ranked[0].length) + " of " + ranked[0].length));
+    box.querySelector("h3").append(h("span", { class: "mk-movers-n" }, " · top " + Math.min(8, ranked[0].length) + " of " + ranked[0].length + " · IV-days"));
     if (ranked[0].length) box.append(rows(ranked[0].slice(0, 8), ""));
     else if (!ranked[1].length) box.append(emptyLine("quiet", "No name with a prior-close implied volatility closed on this side.", said, 64));
     if (ranked[1].length) box.append(h("p", { class: "mk-apart" }, LENS.words.apart), rows(ranked[1].slice(0, 3), " is-apart"));
@@ -528,7 +528,7 @@
         h("span", { class: "ui-meter" }, h("i", { style: { "--w": (Math.abs(d || 0) / top * 100).toFixed(1) + "%", "--i": String(i), "--c": UI.cssVar("--s-blue") } })),
         h("span", { class: "ui-row-v", "data-tone": toneOf(d) }, signedGrouped(r.diff)),
         h("span", { class: "ui-row-v mk-growth", title: why }, growth));
-    }), { visible: 6, label: "Contracts by open-interest change" }));
+    }), { visible: 6, label: "Contracts by open-interest change" }), h("p", { class: "mk-apart" }, "Strike · expiry · change in contracts · multiple of earlier open interest"));
     const detail = table("Contracts the feed ranked by open-interest change", [["Contract"], ["Change", true], ["Growth", true], ["Curr OI", true], ["Volume", true]],
       rows.map((r) => { const [g, why] = growthSaid(r); return [contractLabel(r), signedGrouped(r.diff), [g, "c-num", why], grouped(r.currOi), grouped(r.vol)]; }));
     const notes = pulse.notes || {};
@@ -603,7 +603,7 @@
     host.append(UI.list(ranked.map((r, i) => h("div", { class: "ui-row mk-dprow", role: "listitem" },
       h("span", { class: "ui-row-m" }, h("b", null, r.t || DASH), h("span", null, price(r.px) + " · " + grouped(r.size))),
       h("span", { class: "ui-meter" }, h("i", { style: { "--w": ((isNum(r.prem) || 0) / top * 100).toFixed(1) + "%", "--i": String(i), "--c": UI.cssVar("--s-purple") } })),
-      h("span", { class: "ui-row-v" }, usd(r.prem)))), { visible: 6, label: "Largest off-exchange prints" }));
+      h("span", { class: "ui-row-v" }, usd(r.prem)))), { visible: 6, label: "Largest off-exchange prints" }), h("p", { class: "mk-apart" }, "Price · size · premium"));
     const detail = table("Off-exchange equity trades reported to the print feed, as the feed surfaces them", [["Name"], ["Time (TRT)", true], ["Price", true], ["Size", true], ["Premium", true]],
       rows.map((r) => [r.t || DASH, F.time(r.at, false), price(r.px), grouped(r.size), usd(r.prem)]));
     const notes = pulse.notes || {};
@@ -822,7 +822,7 @@
       body.append(UI.list(side.rows.map((r, i) => {
         const kids = [
           h("span", { class: "ui-row-m" }, h("b", null, r.t), h("span", null, key === "rich" || key === "cheap"
-            ? (isNum(r.n) === null ? "" : r.n + " signals") : "sentiment")),
+            ? (isNum(r.n) === null ? "" : r.n + " samples") : "sentiment")),
           h("span", { class: "ui-meter" }, h("i", { style: { "--w": (Math.abs(isNum(r.score) || 0) / top * 100).toFixed(1) + "%", "--i": String(i),
             "--c": UI.cssVar(tone === "short" ? "--g-short" : tone === "long" ? "--g-long" : tone === "up" ? "--up-mark" : "--down-mark") } })),
           h("span", { class: "ui-row-v", "data-tone": tone }, signed(r.score, 1)),
@@ -836,7 +836,7 @@
     infoInto("mkRadarCard", "radar", () => ({
       title: "Volatility radar", lead: "The feed's anomaly screen ranks names whose options are rich or cheap against their own history; its sentiment screen ranks bullish and bearish positioning.",
       facts: [["As of", radar.asOf], ["Kept per side", count(radar.keep)]],
-      notes: ["Rich and cheap use the dealer-regime colours rather than green and red: rich volatility is not bearish.", "A linked name has a card today and opens its reader."],
+      notes: ["Rich and cheap use the dealer-regime colours rather than green and red: rich volatility is not bearish.", "A linked name has a card today and opens its reader.", "Score is the feed's own anomaly score; samples is its sample size."],
     }));
   }
 

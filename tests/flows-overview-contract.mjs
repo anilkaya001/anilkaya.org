@@ -450,7 +450,7 @@ try {
     eq(head.title, "Last session",
        "a session that is not today's Eastern trading day is titled as the last session, never as Today over an older date");
     eq(head.bar, "Last session", "and the compact toolbar title that replaces the heading on scroll says the same");
-    eq(head.line, "Bearish premium: flow bias \u22122.1%, 12 names net sold against 9 bought.",
+    eq(head.line, "Bearish boards: flow bias \u22122.1%, 12 names net sold against 9 bought.",
        "with no written summary the verdict line is computed from the page's own flow bias and breadth");
     eq(head.by, "Computed", "and is attributed to the arithmetic rather than to Neuron");
     eq(head.mark, "quiet", "under a quiet mark");
@@ -1489,7 +1489,7 @@ try {
     eq(tiles.Cleared.halves[0], pooled.long,
        "and the same on the bullish side");
 
-    ok(/^Bullish 5 of 12 · Bearish 4 of 9\b/.test(onePop.status),
+    ok(/^Bullish top 5 of 12 · Bearish top 4 of 9\b/.test(onePop.status),
        `the status line reconciles the rows it drew against the same pool, a word and a count per side (${onePop.status})`);
     eq(onePop.bullText, "12", "the pole count is the pool its link opens, not the excerpt on the wire");
     eq(onePop.bullSub, "top 5 of 12",
