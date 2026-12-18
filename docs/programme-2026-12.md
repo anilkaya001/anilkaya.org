@@ -499,7 +499,7 @@ Fixed in 2.62.1: Rotation's lens, week buttons and slider threw when no plane wa
 
 Left, with the reason:
 - The Range card printed the stored 52-week position (a close basis) beside a high and low drawn from candle highs and lows, so a name near its high could read 100% against a bar that was not full. Fixed in 2.62.1 by drawing the card's high and low from the closes, the stored figure's own basis.
-- The Timeline dims off-filter bubbles by design; the swarm read the dimming as ignoring the filter. Vol/OI's exchange-code list under the main contract list is not filtered by side and shows calls under Puts: open, to be filtered by `passes` in `assets/js/flows-unusual-below.js`.
+- The Timeline dims off-filter bubbles by design; the swarm read the dimming as ignoring the filter. Vol/OI's exchange-code list under the main contract list was not filtered by side and showed calls under Puts: fixed in 2.62.3 by running it through `passes` in `assets/js/flows-unusual-below.js`.
 - Two stuck users (Strategy lists no expiries for NVDA; Watchlist has no add control) were limits of the invented-data world: its Strategy chain route is empty and its page mount does not apply the member-state shell. Not read as site faults; to be re-run against a world that serves them.
 - `/flows/now/` is the Now list's pop-out, opened from its button, and has no sidebar entry on purpose; adding it means the About table and the atlas move with `FLOWS_NAV`.
 - The Ledger's sign convention was read as backwards by one user; the label, not the convention, is the fix and is open.

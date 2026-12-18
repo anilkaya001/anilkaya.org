@@ -385,11 +385,12 @@
 
   function activityRows() {
     const a = activityOf();
-    if (!a || a.status !== "ok" || !Array.isArray(a.rows) || !a.rows.length) return [];
+    const rows = a && a.status === "ok" && Array.isArray(a.rows) ? a.rows.filter((r) => passes(r, "expiry")) : [];
+    if (!rows.length) return [];
     return [
       h("div", { class: "fu-arow fu-head", "aria-hidden": "true" }, h("span"), h("span", null, "Largest by premium, " + F.day(String(a.asOf || ""))),
         h("span", { class: "fu-v" }, "Premium"), h("span", { class: "fu-v fu-wide" }, "Main code")),
-      listOf(a.rows.slice(0, 8).map((r) => {
+      listOf(rows.slice(0, 8).map((r) => {
         const top = codeShares(r).sort((x, y) => y[1] - x[1])[0];
         return h("div", { class: "fu-arow", role: "listitem", title: String(r.t) + " " + contractText(r).trim() + " " + MID + " volume " + count(r.vol) + " " + MID + " " + codeText(r) },
           h("span", { class: "ui-badge", "data-tone": r.cp === "P" ? "down" : "up", "aria-label": r.cp === "P" ? "Put" : "Call" }, r.cp === "P" ? "P" : "C"),

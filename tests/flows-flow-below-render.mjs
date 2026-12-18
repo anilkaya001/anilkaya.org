@@ -57,6 +57,7 @@ const feedPayload = () => ({
   v: 1, status: "ok", generatedAt: "2026-09-29T18:41:05.000Z", sessionDate: SESSION, readAt: "2026-09-29T18:41:00.000Z", namesSeen: 12, dteAnchor: "sessionDate",
   contracts: { shown: 6, eligible: 9, capBound: "eligible", rows: NAMES.slice(0, 6).map((x, i) => ({ t: x[0], cp: i % 2 ? "P" : "C", k: 100 + i, expiry: "2026-10-16", vol: 9000 + i, oi: 900 + i, vor: 10 - i, doi: 50 * (i - 2), lift: 0.6, nlo: 1e5, nhi: 4e5, st: null })) },
   names: { universe: 670, ranked: 6, unranked: 664, shown: 6, rows: NAMES.slice(0, 6).map((x, i) => ({ t: x[0], sc: 4 - i * 0.4, sp: 2 + i * 0.3, st: 3 + i * 0.1, chg: 0.01 * (i - 2), putCallRatio: 0.8 })) },
+  activity: { status: "ok", asOf: SESSION, matched: 4, of: 6, rows: [["NVDA", "C", 110], ["SPY", "P", 120], ["TSLA", "P", 130], ["AAPL", "C", 140]].map(([t, cp, k], i) => ({ t, cp, k, expiry: "2026-10-16", vol: 6000 - i * 100, av: 6000 - i * 100, pm: 900000 - i * 50000, cls: [4000, 0, 0, 0, 0] })) },
   coverage: NAMES.slice(0, 4).map((x) => ({ t: x[0] })), basis: { unit: { line: "A counter, not a trade." }, date: { line: "The session date." } },
 });
 
@@ -165,6 +166,7 @@ try {
     const expected = [...new Set(alertsPayload().rows.filter((r) => r.cp === "P").map((r) => r.t))];
     eq(names.slice().sort(), expected.slice().sort(), "A FILTER PRESSED BEFORE THE CHUNK IS APPLIED WHEN IT LANDS: Names lists exactly the names with a flagged put");
     ok(/puts only/i.test(await page.evaluate(() => document.getElementById("uaFilterNote").textContent)), "and the filter note says puts only");
+    eq(await page.evaluate(() => [...document.querySelectorAll("#uaFeed .fu-arow:not(.fu-head) .ui-badge")].map((x) => x.textContent)), ["P", "P"], "THE DATED EXCHANGE-CODE LIST FOLLOWS THE SIDE FILTER: with Puts on, only the two puts of the dated screen are listed under the contract list");
     eq(requested(log).length, 1, "one request for the chunk");
     eq(errors, [], "no page error");
     await context.close();
