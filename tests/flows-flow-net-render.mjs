@@ -372,6 +372,7 @@ async function open(w, h, o = {}) {
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname === "/assets/js/flows-ticker-network.js" && o.src) return route.fulfill({ contentType: "text/javascript", body: o.src });
+    if (u.pathname === "/assets/css/flows-ticker-network.css" && o.css) return route.fulfill({ contentType: "text/css", body: o.css });
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
@@ -499,6 +500,21 @@ const MODEL_CTX = () => {
     ok(/^The \d+ largest of the name's \d+ flagged windows, \d+% of its flagged premium\./.test(cover) || /^All \d+ flagged windows/.test(cover), w + ": the coverage line is stated: " + cover);
     const sc = await page.evaluate(() => ({ x: document.documentElement.scrollWidth - document.documentElement.clientWidth, y: document.documentElement.scrollHeight - innerHeight }));
     ok(sc.x <= 0, w + ": no sideways scroll (" + sc.x + ")");
+    const cue = await page.$eval(".fnw-tbl", (e) => {
+      const last = () => e.querySelector("thead th:last-child").getBoundingClientRect().right;
+      const edge = e.getBoundingClientRect().right + 0.5;
+      const cs = getComputedStyle(e);
+      const rest = last() <= edge;
+      e.scrollLeft = e.scrollWidth;
+      return { over: e.scrollWidth - e.clientWidth, mask: cs.maskImage || cs.webkitMaskImage || "none", rest, end: last() <= edge };
+    });
+    if (w < 600) {
+      ok(cue.mask !== "none", w + ": the phone table carries an edge fade as its sideways-scroll cue");
+      ok(cue.end, w + ": the Share heading scrolls fully into view");
+      ok(cue.rest || cue.mask !== "none", w + ": a table cut off at rest says it scrolls");
+    } else {
+      ok(cue.mask === "none" && cue.over <= 0, w + ": a wide table has no fade and no sideways scroll");
+    }
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "net-" + w + ".png") });
     ok(errors.length === 0, w + ": no page error " + errors.join(" | "));
     await ctx.close();
@@ -597,6 +613,18 @@ for (const [name, from, to] of DOM_MUTANTS) {
     void first;
   } catch (e) { caught = true; }
   ok(caught, "PLANTED WRONG BUILD CAUGHT: " + name);
+  await ctx.close();
+}
+
+{
+  const NOCUE = CSS.split("mask-image:").join("x-mask-image:");
+  ok(NOCUE !== CSS, "the planted sheet changes the file");
+  const { ctx, page } = await open(390, 844, { css: NOCUE });
+  await openModule(page);
+  await page.evaluate(() => { const b = document.querySelectorAll(".fnw .ui-seg-i")[1]; if (b) b.click(); });
+  await page.waitForTimeout(150);
+  const m = await page.$eval(".fnw-tbl", (e) => getComputedStyle(e).maskImage || getComputedStyle(e).webkitMaskImage || "none");
+  ok(m === "none", "PLANTED WRONG BUILD CAUGHT: the phone table without its scroll cue reads as no mask, which the 390 px check refuses");
   await ctx.close();
 }
 

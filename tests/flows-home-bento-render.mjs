@@ -231,7 +231,14 @@ try {
     ok(news.filter((r) => r.kind !== "mark").every((r) => r.glyph && !r.logo) && news.every((r) => r.img === 0), "no thumbnail is a photograph");
     ok(news.filter((r) => !r.hidden).length >= 2 && news.filter((r) => !r.hidden).length <= 4, "the fitter decides how many rows show");
     eq(news.length, 8, "the tile keeps eight headlines, as the picture does");
-    eq(await page.evaluate(() => document.getElementById("ccNewsSub").textContent), "8 of 12", "and its count says eight of the rows stored");
+    const nsub = await page.evaluate(() => ({ n: document.querySelectorAll("#ccNews .hm-nws-r:not([hidden])").length, text: document.getElementById("ccNewsSub").textContent, label: document.getElementById("ccNewsSub").getAttribute("aria-label") }));
+    eq(nsub.text, nsub.n + " of 12", "and its count says the rows the fitter leaves of the rows stored, not the eight it drew");
+    ok(nsub.n < 8 && nsub.label.startsWith(nsub.n + " of 12"), "and its spoken label says the same");
+    await page.evaluate(() => document.querySelector("#hmNews > .hm-open").click());
+    await page.waitForFunction(() => document.getElementById("ccNewsSub").textContent === "8 of 12", null, { timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction((n) => document.getElementById("ccNewsSub").textContent === n + " of 12", nsub.n, { timeout: 5000 });
+    ok(true, "the Show all sheet counts all eight and the tile returns to its own count when it closes");
     const overflow = await page.evaluate(() => { const b = document.getElementById("ccNews"); return b.scrollHeight - b.clientHeight; });
     ok(overflow <= 1, "and no headline row is cut by its tile");
     const kpi = await page.evaluate(() => Object.fromEntries(["hmKpiBias", "hmKpiBreadth", "hmKpiPc"].map((id) => { const b = document.getElementById(id); return [id, { label: b.querySelector(".hm-kpi-k").textContent, value: b.querySelector(".hm-kpi-v").textContent.replace(/\s+/g, " ").trim(), tone: b.querySelector(".hm-kpi-v").dataset.tone, info: b.hasAttribute("data-info") }]; })));

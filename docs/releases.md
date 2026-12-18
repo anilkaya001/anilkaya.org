@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.64.0 · 2026-12-18 · feature · The Ledger says why Outside is a dash, Headlines count the rows shown, the phone Flip label and Network table fit
 ## 2.63.0 · 2026-12-18 · feature · Back keeps the Moves filters and the Flow page's side
 ## 2.62.3 · 2026-12-18 · performance · The dated exchange-code list follows the side filter
 ## 2.62.2 · 2026-12-18 · performance · Labels and reasons answer the swarm's friction findings

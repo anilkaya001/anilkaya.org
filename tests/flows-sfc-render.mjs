@@ -301,12 +301,19 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   await m.page.click(`.sf-drill[data-scope="name:${first.ticker}"]`);
   await m.page.waitForFunction(() => document.getElementById("sfSideT").textContent === "Windows");
   const nv = expected(world, "/api/flows/ledger?scope=name%3A" + first.ticker + "&period=intraday");
+  const goneOf = (view) => view.ledger.rows.concat(view.ledger.net).flatMap((r) => r.cells).find((c) => c.s === "absent");
+  const lineNow = () => m.page.textContent("#sfCellLine");
+  const nameGone = goneOf(nv);
+  ok(nameGone !== undefined, "a name's matrix has outside columns the tide cannot fill");
+  ok((await lineNow()).startsWith("Outside held: " + nameGone.r), "and the resting line under it says why they are a dash");
   eq((await tableCells(m.page, ".sf-wt")).map((r) => r.cells[0].t), nv.windows.rows.map((r) => r.label), "a name's windows are listed by time in TRT");
   ok(nv.windows.rows.every((r) => /^\d\d:\d\d TRT–\d\d:\d\d TRT/.test(r.label) || /^Other \d+ windows$/.test(r.label)), "every time is written in TRT");
   eq(await audit(m.page), [], "and the name view is one clean screen");
   await m.page.click('#sfCrumbs button[data-scope="all"]');
   await m.page.waitForFunction(() => document.getElementById("sfSideT").textContent === "Sectors");
   eq(await m.page.evaluate(() => location.hash), "#period=intraday", "back at all sectors the address holds only the period that was chosen");
+  const allGone = goneOf(expected(world, "/api/flows/ledger?scope=all&period=intraday"));
+  ok((await lineNow()).startsWith("Outside held: ") === (allGone !== undefined), "the resting line names the outside reason exactly when a cell is a dash");
   await m.page.click('#sfView [data-w="flow"]');
   await m.page.waitForSelector(".sf-fl");
   const fv = expected(world, "/api/flows/ledger?scope=all");
@@ -710,6 +717,7 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
     ["a new view flashes like a refresh", "js", [["const quiet = S.key !== key || first;", "const quiet = false;"]], async (page) => { await page.click('.sf-drill[data-scope="sector:Energy"]'); await page.waitForFunction(() => document.getElementById("sfSideT").textContent === "Names"); return (await page.$$eval("td.chg", (a) => a.length)) === 0; }],
     ["a see-through strip floats over the panels and takes no clicks", "css", [[".sf-strip { display: flex; flex: none;", ".sf-strip { position: fixed; right: 12px; bottom: 140px; width: 70%; pointer-events: none; z-index: 4; display: flex; flex: none;"]], async (page) => (await obscured(page)).length === 0],
     ["the strip floats over the panels and covers what can take focus", "css", [[".sf-strip { display: flex; flex: none;", ".sf-strip { position: fixed; right: 12px; bottom: 140px; width: 70%; background: var(--mat-opaque); z-index: 4; display: flex; flex: none;"]], async (page) => (await obscured(page)).length === 0],
+    ["the reason left out of the resting line", "js", [["const zero = gone ? WORDS.outsideWhy + gone.r + \" \" + L.zeroLine : L.zeroLine;", "const zero = L.zeroLine;"]], async (page) => (await page.textContent("#sfCellLine")).startsWith("Outside held: "), "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
     ["a rebuilt sector table drops the keyboard's place", "js", [["if (back) back.focus({ preventScroll: true });", ""]], async (page) => { await page.focus('.sf-drill[data-scope="sector:Energy"]'); const before = await page.$eval("#sfBody", (e) => e.innerHTML); flipped = true; await page.evaluate(() => { location.hash = "#period=intraday"; }); await page.waitForFunction((b) => document.getElementById("sfBody").innerHTML !== b, before); await page.waitForTimeout(200); return (await page.evaluate(() => document.activeElement && document.activeElement.dataset.scope)) === "sector:Energy"; }, "", { mount: { respond: (u) => respondWith(flipped ? BUMPED : world)(u) } }],
     ["an undecided sign left silent for a screen reader", "js", [["'</span><span class=\"visually-hidden\">, ' + esc(pf[1].toLowerCase()) + \"</span>\" : \"\") + \"</td>\";", "'</span>' : \"\") + \"</td>\";"]], async (page) => (await page.$$eval(".sf-st td.c-taker .visually-hidden", (a) => a.length)) > 0],
     ["the ledger slot scrolls but tells no keyboard", "js", [['attr(mat, "tabindex", "0");', 'mat.removeAttribute("tabindex");']], async (page) => { await page.setViewportSize({ width: 1000, height: 540 }); await page.waitForTimeout(300); return (await page.$eval("#sfMatrix", (e) => e.scrollHeight > e.clientHeight + 1 && e.getAttribute("tabindex") === "0")); }],

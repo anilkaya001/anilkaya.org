@@ -431,6 +431,9 @@ const TICKER_TOUCH = { od: "OWNER-2026-12-06", bytes: 18, gzip: 0, cssBytes: 680
 CEILING_KIB.tickerPage += TICKER_TOUCH.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_TOUCH.gzip / 1024;
 CSS_KIB.tickerPage += TICKER_TOUCH.cssBytes / 1024;
+const TICKER_PHONE_CLEAR = { bytes: 144, gzip: 65, why: "the phone chart keeps the flip label, its claim marker and the spot dot apart, and the stacked chart's legend names the long and short gamma swatches" };
+CEILING_KIB.tickerPage += TICKER_PHONE_CLEAR.bytes / 1024;
+GZIP_KIB.tickerPage += TICKER_PHONE_CLEAR.gzip / 1024;
 const SESSION_SHARE = { bytes: 904, gzip: 217, why: "Home reads the whole-session option premium the nightly publishes beside the alerts and says what share of it the alerts are, measured as 904 B raw and 217 B gzip of flows-overview.js with node tests/flows-weight.mjs" };
 CEILING_KIB.overviewPage += SESSION_SHARE.bytes / 1024;
 GZIP_KIB.overviewPage += SESSION_SHARE.gzip / 1024;
@@ -613,6 +616,9 @@ SWARM_LABELS.deferred = {"overviewPage": 75, "statusPage": 2};
 for (const [name, n] of Object.entries(SWARM_LABELS.deferred)) DEFERRED_KIB[name] += n / 1024;
 const ADDRESS_STATE = { od: "UX-2026-12-18", why: "the Moves filters and the selected name, and the Flow page's Calls and Puts choice, are kept in the address, so Back from a ticker page returns to the same view (flows-moves.js 745 B, flows-unusual.js 278 B, flows-feed-os.js 41 B)", routes: { movesPage: { raw: 745, gzip: 293 }, unusualPage: { raw: 319, gzip: 185 }, eventsPage: { raw: 41, gzip: 32 } } };
 for (const [name, d] of Object.entries(ADDRESS_STATE.routes)) { CEILING_KIB[name] += d.raw / 1024; GZIP_KIB[name] += d.gzip / 1024; }
+const COUNT_AND_CUE = { od: "UX-2026-12-18b", why: "the Premium ledger's resting line names why the outside columns are a dash (flows-sfc.js 192 B), the Home Headlines count follows the rows the fitter leaves (flows-overview.js 338 B, and 111 B of the deferred chunk)", routes: { ledgerPage: { raw: 192, gzip: 83 }, overviewPage: { raw: 338, gzip: 253 } }, deferred: { overviewPage: 111 } };
+for (const [name, d] of Object.entries(COUNT_AND_CUE.routes)) { CEILING_KIB[name] += d.raw / 1024; GZIP_KIB[name] += d.gzip / 1024; }
+for (const [name, n] of Object.entries(COUNT_AND_CUE.deferred)) DEFERRED_KIB[name] += n / 1024;
 for (const [name, d] of Object.entries(SWARM_LABELS.routes)) { CEILING_KIB[name] += (d.raw || 0) / 1024; GZIP_KIB[name] += (d.gzip || 0) / 1024; CSS_KIB[name] += (d.css || 0) / 1024; CSS_GZIP_KIB[name] += (d.cssGzip || 0) / 1024; }
 CEILING_KIB.overviewPage += NAMES_ROWS.homeBytes / 1024;
 GZIP_KIB.overviewPage += NAMES_ROWS.homeGzip / 1024;

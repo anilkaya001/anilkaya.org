@@ -662,6 +662,42 @@ const MUTANTS = [
   ["a withheld report move printed as a bare dash", "(emWhy ? \" \" + emWhy : \"\")", "\"\""],
   ["the realised median taken over every stored report", "parts: { priced: em, realised, beat, of: both } });", "parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both } });"],
 ];
+async function phoneClearFailures(src) {
+  const bad = [];
+  for (const [w, hgt, cw] of [[390, 844, 330], [320, 700, 260]]) {
+    const page = await boot({ width: w, height: hgt }, { chartW: 0, pad: (w - cw) / 2, reading: READING, touch: true, src });
+    const g = await page.evaluate(() => {
+      const box = (e) => { const b = e.getBBox(); return { l: b.x, r: b.x + b.width, t: b.y, b: b.y + b.height }; };
+      const svg = document.querySelector(".ftg-svg");
+      const label = svg.querySelector(".ftg-lt.ftg-lv-gamma_flip");
+      const halo = svg.querySelector(".ftg-dot-halo");
+      return { vw: svg.viewBox.baseVal.width, label: label ? box(label) : null, halo: halo ? box(halo) : null, cores: [...svg.querySelectorAll(".ftg-mk-c")].map(box), rings: [...svg.querySelectorAll(".ftg-mk-halo")].map(box) };
+    });
+    const hit = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+    const tag = w + "x" + hgt + ": ";
+    if (!g.label) bad.push(tag + "the flip label is missing");
+    else {
+      if (g.label.l < 0 || g.label.r > g.vw) bad.push(tag + "the flip label leaves the chart");
+      if (g.cores.concat(g.rings).some((b) => hit(g.label, b))) bad.push(tag + "a claim marker sits on the flip label");
+      if (g.halo && hit(g.label, g.halo)) bad.push(tag + "the flip label sits on the spot dot");
+    }
+    await page.context().close();
+  }
+  return bad;
+}
+
+eq(await phoneClearFailures(SRC), [], "on a phone the flip label, its claim marker and the spot dot keep apart at 390 and 320 px");
+for (const [why, from, to] of [
+  ["the flip label back at the plot's left edge", 'x: XR - 2, y: y(fl.px) - 5, "text-anchor": "end"', "x: XT + 4, y: y(fl.px) - 5"],
+  ["the flip marker back on its level line", "Math.min(L.levelY.gamma_flip + 16, plotB - 9)", "L.levelY.gamma_flip"],
+  ["the flip marker lifted too little to clear the label", "Math.min(L.levelY.gamma_flip + 16, plotB - 9)", "Math.min(L.levelY.gamma_flip + 2, plotB - 9)"],
+]) {
+  const src = SRC.replace(from, to);
+  ok(src !== SRC, `the planted build "${why}" changes the module`);
+  const bad = await phoneClearFailures(src);
+  ok(bad.length > 0, `the phone check fails the planted build "${why}" (${bad[0] || "nothing failed"})`);
+}
+
 const baseline = await coreFailures(SRC);
 eq(baseline, [], "the shipped module passes every core check");
 for (const [why, from, to] of MUTANTS) {

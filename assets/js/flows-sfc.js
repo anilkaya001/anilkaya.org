@@ -28,6 +28,7 @@
     sellers: "Sellers",
     noside: "held",
     outside: "outside",
+    outsideWhy: "Outside held: ",
     held: "held",
     checksShort: "Checks",
     valve: "Ledger, scrollable",
@@ -277,8 +278,10 @@
     fitText($("sfCap"), capSteps(L.caption));
     fitText($("sfKey"), [L.keyLine, WORDS.keyShort]);
     const line = $("sfCellLine");
-    data(line, "zero", L.zeroLine);
-    fits.set(line, { steps: [L.zeroLine, firstSentence(L.zeroLine)], hide: false });
+    const gone = L.rows.concat(L.net).flatMap((r) => r.cells).find((c) => c.s === "absent");
+    const zero = gone ? WORDS.outsideWhy + gone.r + " " + L.zeroLine : L.zeroLine;
+    data(line, "zero", zero);
+    fits.set(line, { steps: [zero, firstSentence(zero)], hide: false });
     if (!line.dataset.on) settle(line, fits.get(line));
     paintGroups();
     const table = $("sfMatrix").querySelector("table.sf-lt");

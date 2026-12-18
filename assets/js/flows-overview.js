@@ -1937,6 +1937,13 @@
   document.body.append(sheet);
   let held = null;
   const fitBody = (mod) => mod.querySelector(":scope > .hm-body") || mod.querySelector(":scope > div:not(.ui-mod-h)");
+  const newsCount = (mod) => {
+    const s = mod.querySelector("#ccNewsSub");
+    if (!s || !s.dataset.of) return;
+    const n = mod.querySelectorAll(".hm-nws-r:not([hidden])").length, of = Number(s.dataset.of);
+    s.textContent = countSaid(n, of);
+    s.setAttribute("aria-label", capSaid(n, of) + s.dataset.tail);
+  };
   function openSheet(mod, expand) {
     if (held || typeof sheet.showModal !== "function") return;
     const ph = h("div", { class: "hm-ph", "aria-hidden": "true" });
@@ -2015,7 +2022,7 @@
   const FITTING = new Map();
   function scheduleFit(mod) {
     if (FITTING.get(mod)) return;
-    FITTING.set(mod, requestAnimationFrame(() => { FITTING.set(mod, 0); try { fit(mod); } catch (error) { void error; } }));
+    FITTING.set(mod, requestAnimationFrame(() => { FITTING.set(mod, 0); try { fit(mod); newsCount(mod); } catch (error) { void error; } }));
   }
   const tiles = () => [...stage.querySelectorAll(":scope > .hm-mod")];
   for (const mod of tiles()) {
