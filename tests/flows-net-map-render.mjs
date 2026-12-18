@@ -128,6 +128,8 @@ async function audit(page, exp, label) {
     }
   }
   if (!/ of \$[\d.,]+[KMB]? sided premium, \d+%|<1%/.test(read) || !/ from /.test(read) || !/ to /.test(read) || !/window/.test(read) || !/convention/.test(read)) note("the readout does not state share, from, to, windows and the convention: " + read);
+  const topName = layers[2][0];
+  if (topName && topName.id !== "n:~") { const fault = sectorShareFault(read, topName.id.slice(2), layers, exp); if (fault) note(fault); }
   if (exp.byLean) {
     const stats = await page.evaluate(() => document.querySelector("#mkNet .nm-stats").textContent);
     const F = exp.flagged, bull = exp.byLean.Bullish, bear = exp.byLean.Bearish;
@@ -140,6 +142,19 @@ async function audit(page, exp, label) {
   return bad;
 }
 const eqCheck = (a, b, fail) => { if (JSON.stringify(a) !== JSON.stringify(b)) fail(); };
+
+function sectorShareFault(read, t, layers, exp) {
+  const raw = (NAMES.find((n) => n[0] === t) || [])[1];
+  const has = /\d+% of [^\u2014]*\(\$[\d.,]+[KMB]?\)/.test(read);
+  if (!raw) return has ? "readout of " + t + " gives a sector share where it has no sector chip: " + read : null;
+  const secV = exp.bySector.get(raw);
+  const node = layers[0].find((n) => n.id !== "s:~" && Math.abs(n.v - secV) <= 1e-6 * secV);
+  if (!node) return has ? "readout of " + t + " gives a sector share though its sector is folded: " + read : null;
+  const frac = exp.byName.get(t) / secV;
+  const want = frac > 0 && frac < 0.005 ? "<1%" : Math.round(frac * 100) + "%";
+  const head = want + " of " + node.label + " (";
+  return read.includes(head) && read.indexOf(head) < read.indexOf(" from ") ? null : "readout of " + t + " lacks its share of its sector, " + head + "...): " + read;
+}
 
 async function legendOf(page) {
   return page.evaluate(() => document.querySelector("#mkNet .nm-legend").textContent);
@@ -172,6 +187,38 @@ async function focusFaults(page, id, viewport) {
 const browser = await launch();
 const ALERTS = alertsFixture({ n: 170, seed: 23 });
 const EXP = expectedOf(ALERTS);
+const TOP_NAME = [...EXP.byName.entries()].sort((a, b) => b[1] - a[1])[0][0];
+
+async function tableLead(page) {
+  return page.evaluate((nm) => {
+    const rows = [...document.querySelectorAll("#mkNet .nm-stage .nm-tbl tbody tr")];
+    const marked = rows.map((r) => r.classList.contains("is-sel"));
+    return {
+      prefix: marked.length > 0 && marked[0] && /^(true,)*(false,)*$/.test(marked.join(",") + ","),
+      named: rows.some((r, i) => marked[i]) && rows.every((r, i) => !marked[i] || r.children[2].textContent.startsWith(nm)),
+      current: rows.every((r, i) => (r.getAttribute("aria-current") === "true") === marked[i]),
+    };
+  }, TOP_NAME);
+}
+
+async function filterFaults(page) {
+  await page.click("#mkNet .nm-stage .nm-link");
+  await page.waitForSelector("#mkNet dialog[open] tbody tr");
+  const rowsOf = () => page.evaluate(() => [...document.querySelectorAll("#mkNet dialog[open] tbody tr")].map((tr) => tr.textContent));
+  const full = await rowsOf();
+  await page.fill("#mkNet dialog[open] .nm-find", TOP_NAME.toLowerCase());
+  const some = await rowsOf();
+  await page.fill("#mkNet dialog[open] .nm-find", "zzzzq");
+  const none = await rowsOf();
+  await page.fill("#mkNet dialog[open] .nm-find", "");
+  const back = await rowsOf();
+  await page.keyboard.press("Escape");
+  const bad = [];
+  if (!(some.length > 0 && some.length < full.length && some.every((t) => t.toLowerCase().includes(TOP_NAME.toLowerCase())))) bad.push("the filter does not narrow to the typed name");
+  if (!(none.length === 1 && /No path matches/.test(none[0]))) bad.push("a filter with no match does not say so");
+  if (back.length !== full.length) bad.push("clearing the filter does not bring every path back");
+  return bad;
+}
 
 async function open(opts = {}) {
   const r = await openMarket(browser, { alerts: ALERTS, ...opts });
@@ -204,6 +251,7 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
   ok(read1.startsWith(pick.slice(2)), `${w}: a click selects ${pick} and the readout follows`);
   const want = EXP.byName.get(pick.slice(2));
   ok(read1.includes(" of $") && new RegExp("\\b" + Math.round((want / EXP.total) * 100) + "%").test(read1), `${w}: with its share of the total, ${Math.round((want / EXP.total) * 100)}%`);
+  eq(sectorShareFault(read1, pick.slice(2), (await sceneOf(page)).layers, EXP), null, `${w}: A NAME'S READOUT GIVES ITS SHARE OF ITS OWN SECTOR beside its share of the total`);
   const lit = await page.evaluate(() => ({ on: document.querySelectorAll("#mkNet .nm-band.is-on").length, off: document.querySelectorAll("#mkNet .nm-band.is-off").length }));
   ok(lit.on > 0 && lit.off > 0, `${w}: the selected node's paths are lit and the rest stepped back`);
   eq(await focusFaults(page, pick, { width: w, height: h }), [], `${w}: A REBUILD OF THE NETWORK KEEPS KEYBOARD FOCUS ON THE CHIP THAT HAD IT`);
@@ -260,6 +308,9 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
     const all = await page.evaluate(() => [...document.querySelectorAll("#mkNet dialog[open] tbody tr")].map((tr) => tr.children[4].textContent));
     ok(all.length > tb.rows.length, `${w}: Show all lists more paths than the table`);
     await page.keyboard.press("Escape");
+    const lead = await tableLead(page);
+    ok(lead.prefix && lead.named && lead.current, `${w}: THE TABLE LEADS WITH THE SELECTED NAME'S PATHS, marked and in order, and the rest follow (${JSON.stringify(lead)})`);
+    eq(await filterFaults(page), [], `${w}: Show all has a filter that narrows by what is typed, says when nothing matches and restores every path when cleared`);
   }
   eq(errors, [], `${w}: no page error`);
   await context.close();
@@ -313,6 +364,12 @@ const MUTANTS = [
   ["Other chips have no member drill", [["if (r.d.other) readEl.append", "if (false) readEl.append"]]],
   ["the readout drops where the premium goes", [["parts.push(\"to \" + d.to);", ""]]],
   ["the readout drops where it comes from", [["parts.push(\"from \" + d.from);", ""]]],
+  ["a name's sector share is taken of the total", [["pct(n.v / sec.v)", "pct(n.v / M.total)"]]],
+  ["the table does not move the selected paths first", [["const rows = all.filter((r) => hit.has(r)).concat(all.filter((r) => !hit.has(r)));", "const rows = all;"]]],
+  ["the selected rows carry no current mark", [["const SELROW = { class: \"is-sel\", \"aria-current\": \"true\" };", "const SELROW = { class: \"is-sel\" };"]]],
+  ["the filter ignores what is typed", [["!q || r.join(\" \").toLowerCase().includes(q)", "true"]]],
+  ["a name's readout drops its sector share", [["if (sec) parts.push", "if (false) parts.push"]]],
+  ["a name's sector share is counted against the wrong sector", [["s.label === n.sec", "s.label !== n.sec"]]],
   ["share printed at twice its value", [["const figs = [money(d.v) + \" \\u00b7 \" + pct(d.share), money(d.v)];", "const figs = [money(d.v) + \" \\u00b7 \" + pct(d.share * 2), money(d.v)];"]]],
   ["labels cut to six characters", [["const t = chipText(d, G, nd.w - 18);", "const t = chipText(d, G, nd.w - 18); t.label = t.label.slice(0, 6);"]]],
   ["bands all one width", [["const sw = (e) => Math.max(1.4, e.v * k);", "const sw = (e) => 3;"]]],
@@ -352,6 +409,9 @@ async function mutantFails(name, edits) {
       const lost = await focusFaults(page, id, { width: 1440, height: 820 });
       return others === 0 && lost.length === 3 && lost.every((m) => /dropped focus/.test(m));
     }
+    const mLead = await tableLead(page);
+    if (!(mLead.prefix && mLead.named && mLead.current)) bad.push("the table does not lead with the selected name's paths");
+    if ((await page.evaluate(() => !!document.querySelector("#mkNet .nm-stage .nm-link")))) bad.push(...(await filterFaults(page)));
     return bad.length > 0;
   } finally {
     await context.close();

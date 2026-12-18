@@ -394,6 +394,24 @@ try {
   }
 
   {
+    const tickerPx = (f) => { const name = new Map(f.model.tiles.map((t) => [t.id, t.label])); return f.labels.filter((l) => l.own && name.get(l.own) === l.text).map((l) => l.box[3] - l.box[1] - 2); };
+    const grown = (px) => px.length === EXP.tiles.length && px.filter((x) => x >= 14).length * 2 >= px.length;
+    const wide = await open({ viewport: { width: 2560, height: 1440 } });
+    const fw = await wide.page.evaluate(INSPECT);
+    eq(verify(fw, EXP, "premium"), [], "2560x1440: every pillar keeps its label, none overlap, none sit on a nearer pillar");
+    ok(grown(tickerPx(fw)), "2560x1440: at least half the tile tickers are drawn at 14 px or more");
+    await wide.context.close();
+    const desk = await open({ viewport: { width: 1440, height: 820 } });
+    ok(Math.max(...tickerPx(await desk.page.evaluate(INSPECT))) <= 11.01, "1440x820: the tile tickers stay at 11 px");
+    await desk.context.close();
+    const scaleLine = "const u = phone ? 1 : clamp(Math.floor(W / 70) / 20, 1, 1.45);";
+    ok(SRC.includes(scaleLine), "the label scale anchors on the served module");
+    const flat = await open({ viewport: { width: 2560, height: 1440 }, patch: { [JS]: [[scaleLine, "const u = 1;"]] } });
+    ok(!grown(tickerPx(await flat.page.evaluate(INSPECT))), "THE PLANTED WRONG BUILD THAT KEEPS THE LABELS AT 11 PX AT 2560 FAILS THE LABEL SIZE CHECK");
+    await flat.context.close();
+  }
+
+  {
     const { context, page } = await open({});
     const f = await page.evaluate(INSPECT);
     const rank = EXP.tiles.filter((t) => t.value.premium !== null).sort((a, b) => b.value.premium - a.value.premium || (a.id < b.id ? -1 : 1));

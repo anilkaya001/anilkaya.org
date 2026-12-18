@@ -971,6 +971,22 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
         };
       });
       read.about = await disclose(page, "#evAboutSlot .ui-info");
+      read.earnPop = await page.evaluate(async () => {
+        const b = document.querySelector("#evEarnCard .ui-info");
+        if (!b) return null;
+        b.click();
+        await new Promise((r) => setTimeout(r, 30));
+        const pop = document.getElementById("fxPop");
+        const d = pop && pop.querySelector("details.fe-how");
+        const out = pop ? {
+          lead: (pop.querySelector(".ui-lead") || {}).textContent || "",
+          dts: [...pop.querySelectorAll("dt")].map((n) => n.textContent),
+          how: d ? { open: d.open, summary: d.querySelector("summary").textContent, paras: d.querySelectorAll("p").length } : null,
+          fits: pop.scrollHeight <= pop.clientHeight,
+        } : null;
+        window.FlowsUI.closeInfo();
+        return out;
+      });
       read.stalePop = read.stale && !read.stale.hidden ? await disclose(page, "#evStale") : null;
       read.why = await disclose(page, "#evEarn .ui-silent button");
       await page.close();
@@ -1034,6 +1050,20 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
        `"${String(wide.about).slice(0, 120)}"`);
     ok(!/\d+\/\d+\/\d{4}/.test(wide.about || ""),
        "and no slashed locale date survives anywhere in it");
+
+    ok(wide.earnPop && /^Names reporting inside the window, nearest first\./.test(wide.earnPop.lead) &&
+       wide.earnPop.lead.length < 140 && wide.earnPop.lead.split(/(?<=\.)\s+/).every((t) => t.split(/\s+/).length <= 14),
+       `the Earnings popover opens on one short lead of sentences of at most 14 words: "${wide.earnPop && wide.earnPop.lead}"`);
+    ok(wide.earnPop && wide.earnPop.dts.includes("Typical") && !wide.earnPop.dts.includes("Hit"),
+       "it defines Typical beside the counts, and Hit only when the payload carries the history rule");
+    ok(wide.earnPop && wide.earnPop.how === null, "with no notes on the payload there is no fold to open and no empty one is drawn");
+    const noted = await render({ ...CAL, notes: EVENTS_NOTES, historyRule: "Long one-day straddles opened at the close before each report." }, { css: true });
+    ok(noted.earnPop && noted.earnPop.dts.includes("Hit") && noted.earnPop.dts.includes("Typical"),
+       "with the history rule on the payload Hit is defined beside Typical");
+    ok(noted.earnPop && noted.earnPop.how && noted.earnPop.how.open === false && noted.earnPop.how.summary === "How it is measured" && noted.earnPop.how.paras === 4,
+       `the payload's own notes are kept behind one closed How it is measured fold (${noted.earnPop && noted.earnPop.how && noted.earnPop.how.paras} paragraphs of four)`);
+    ok(noted.earnPop && noted.earnPop.lead === wide.earnPop.lead, "and the lead above it is the same short one");
+    ok(wide.earnPop && wide.earnPop.fits, "and the popover does not scroll inside its own box");
 
     const pending = await render({ status: "pending" }, { css: true });
     const quiet = await render(
@@ -1237,6 +1267,7 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
         macroRows: document.querySelectorAll("#evMacro .fe-mrow:not(.fu-head)").length,
         weekMacro: document.querySelectorAll("#evWeek .fe-c-macro > :not(.fe-none)").length,
         forecast: (document.querySelector("#evMacro .fe-mrow:not(.fu-head) .fu-strong") || {}).textContent,
+        heads: [...document.querySelectorAll("#evMacro .fe-mrow.fu-head span")].map((e) => [e.textContent, e.title]),
         listTimes: [...document.querySelectorAll("#evMacro .fe-mrow:not(.fu-head) .fe-edate small")].map((n) => n.textContent.trim()),
         weekTimes: [...document.querySelectorAll("#evWeek .fe-c-macro .fe-time")].map((n) => n.textContent.trim()),
         text: document.getElementById("evMacro").textContent + document.getElementById("evWeek").textContent,
@@ -1254,6 +1285,8 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
       eq(r.macroRows, 2, `[${width}] the feed's doubled prints are drawn once each in the Macro list`);
       eq(r.weekMacro, 2, `[${width}] and once each in the week`);
       eq(r.forecast, "\u22120.3%", `[${width}] and a negative raw forecast keeps the true minus sign`);
+      deep(r.heads.filter(([t]) => t === "Forecast" || t === "Prior"), [["Forecast", "Consensus forecast"], ["Prior", "Previous reading"]],
+        `[${width}] the Forecast and Prior headers carry their definitions where the lead no longer does`);
       ok(r.over <= 1, `[${width}] and nothing overflows (${r.over}px)`);
       await page.close();
     }

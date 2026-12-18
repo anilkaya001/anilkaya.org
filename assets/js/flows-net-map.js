@@ -23,6 +23,7 @@
 
   const LAYER = { lean: ["Sector", "Side", "Name", "Lean"], dte: ["Sector", "Side", "Name", "Expiry"] };
   const LEAN_WORD = { bull: "bullish", bear: "bearish" };
+  const SELROW = { class: "is-sel", "aria-current": "true" };
   const NS = (tag, attrs, ...kids) => {
     const n = document.createElementNS(SVG, tag);
     if (attrs) for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined && attrs[k] !== false) n.setAttribute(k, attrs[k]);
@@ -61,6 +62,8 @@
   function readout(M, n) {
     const d = describe(M, n);
     const parts = [d.title + " · " + d.layer + ": " + money(d.total) + " of " + money(M.total) + " sided premium, " + pct(d.share)];
+    const sec = n.layer === 2 && n.sec ? M.layers[0].find((s) => s.id !== "s:~" && s.resid < 3 && s.v > 0 && s.label === n.sec) : null;
+    if (sec) parts.push(pct(n.v / sec.v) + " of " + sec.label + " (" + money(sec.v) + ")");
     parts.push("from " + d.from);
     parts.push("to " + d.to);
     const bits = [count(d.windows) + plural(d.windows, " window", " windows")];
@@ -96,14 +99,21 @@
     host.replaceChildren(wrap);
 
     function openList(title, lead, rows) {
+      const tb = h("tbody");
+      const fill = (q) => {
+        const keep = rows.body.filter((r) => !q || r.join(" ").toLowerCase().includes(q));
+        tb.replaceChildren(...(keep.length ? keep.map((r) => h("tr", rows.hit && rows.hit.has(r) ? SELROW : null, r.map((c, i) => h(i ? "td" : "th", { scope: i ? null : "row", class: i && /^[−$\d<]/.test(c) ? "c-num" : null }, c)))) : [h("tr", null, h("td", { colspan: rows.heads.length }, "No path matches."))]));
+      };
+      fill("");
       dlg.replaceChildren(
         h("div", { class: "nm-dg" },
           h("h3", { id: "nmDlgT" }, title),
           lead ? h("p", null, lead) : null,
+          rows.find ? h("input", { type: "search", class: "nm-find", placeholder: "Filter by name, sector or side", "aria-label": "Filter paths", oninput: (ev) => fill(ev.target.value.trim().toLowerCase()) }) : null,
           h("div", { class: "nm-dtw" }, h("table", { class: "nm-tbl" },
             h("thead", null, h("tr", null, rows.heads.map((c, i) => h("th", { scope: "col", class: i ? "c-num" : null }, c)))),
-            h("tbody", null, rows.body.map((r) => h("tr", null, r.map((c, i) => h(i ? "td" : "th", { scope: i ? null : "row", class: i && /^[−$\d<]/.test(c) ? "c-num" : null }, c))))))),
-          h("div", { class: "nm-dx" }, h("button", { type: "button", class: "nm-link", onclick: () => dlg.close() }, "Close"))));
+            tb)),
+          h("div", { class: "nm-dx" }, h("button", { type: "button", class: "nm-link", autofocus: true, onclick: () => dlg.close() }, "Close"))));
       if (typeof dlg.showModal === "function") dlg.showModal();
     }
 
@@ -280,14 +290,16 @@
     const defaultSel = () => (M.layers[2][0] ? M.layers[2][0].id : M.layers[0][0] ? M.layers[0][0].id : null);
 
     function drawTable() {
-      const rows = pathRows();
+      const all = pathRows();
+      const hit = new Set(all.filter((r, i) => M.paths[i].ids.includes(sel)));
+      const rows = all.filter((r) => hit.has(r)).concat(all.filter((r) => !hit.has(r)));
       const cap = Math.max(4, Math.floor((H - 40) / 30));
       const shown = rows.slice(0, cap);
       const tb = h("div", { class: "nm-tw" }, h("table", { class: "nm-tbl" },
         h("thead", null, h("tr", null, ["Sector", "Side", "Name", LAYER[mode][3], "Premium", "Share"].map((c, i) => h("th", { scope: "col", class: i > 3 ? "c-num" : null }, c)))),
-        h("tbody", null, shown.map((r) => h("tr", null, r.map((c, i) => h(i === 0 ? "th" : "td", { scope: i === 0 ? "row" : null, class: i > 3 ? "c-num" : null }, c)))))));
+        h("tbody", null, shown.map((r) => h("tr", hit.has(r) ? SELROW : null, r.map((c, i) => h(i === 0 ? "th" : "td", { scope: i === 0 ? "row" : null, class: i > 3 ? "c-num" : null }, c)))))));
       const more = rows.length > shown.length
-        ? h("button", { type: "button", class: "nm-link", "aria-haspopup": "dialog", onclick: () => openList("All " + rows.length + " paths", "Each path runs from a sector through a side and a name to its " + LAYER[mode][3].toLowerCase() + ".", { heads: ["Sector", "Side", "Name", LAYER[mode][3], "Premium", "Share"], body: rows }) }, "Show all " + rows.length)
+        ? h("button", { type: "button", class: "nm-link", "aria-haspopup": "dialog", onclick: () => openList("All " + rows.length + " paths", "Each path runs from a sector through a side and a name to its " + LAYER[mode][3].toLowerCase() + ".", { heads: ["Sector", "Side", "Name", LAYER[mode][3], "Premium", "Share"], body: rows, hit, find: true }) }, "Show all " + rows.length)
         : null;
       stage.replaceChildren(...[tb, more].filter(Boolean));
     }

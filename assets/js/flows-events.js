@@ -431,21 +431,18 @@
     const notes = payload.notes && typeof payload.notes === "object" ? payload.notes : {};
     const rows = Array.isArray(payload.rows) ? payload.rows : [];
     const shown = n(payload.shown) ?? rows.length, inWindow = n(payload.inWindow);
+    const more = [notes.vendorMove, notes.priced, payload.historyRule, notes.coverage].filter((t) => typeof t === "string" && t);
     return {
       title: "Earnings",
-      lead: "Every name reporting inside the window, nearest first. The blue bar is the move the option market prices for the report; the gray bar is the median absolute one-day move over the name's past reports. A blue bar longer than the gray one is a report priced richer than this name usually moves.",
+      lead: "Names reporting inside the window, nearest first. Blue is the priced move; gray is the median past move.",
       facts: [
         ["Names", count(shown) + (inWindow !== null && inWindow > shown ? " of " + count(inWindow) : "")],
         ["Priced moves", n(payload.evMeasured) === null ? null : count(payload.evMeasured) + " of " + count(shown)],
         ["Realized volatility", n(payload.rvMeasured) === null ? null : count(payload.rvMeasured) + " of " + count(shown)],
-        ["Hit", payload.historyRule ? "share of long one-day straddles that paid" : null],
+        ["Typical", "median past one-day move"],
+        ["Hit", payload.historyRule ? "past reports where a long straddle gained" : null],
       ],
-      sections: [
-        { title: "The implied move", lines: ["The feed's expected earnings move where its calendar states one, otherwise the feed's implied move to its next expiry, which is a different horizon.", notes.vendorMove] },
-        { title: "The priced move", lines: [notes.priced, "A name with no sessions left prints 0s: a horizon of zero, not a zero move. One with no implied volatility is not measured, and one whose move was not published is not zero."] },
-        { title: "Past reports", lines: [payload.historyRule ? String(payload.historyRule) : "The past-report history is not on this payload yet."] },
-        { title: "Coverage", lines: [notes.coverage] },
-      ],
+      node: more.length ? h("details", { class: "fe-how" }, h("summary", null, "How it is measured"), more.map((t) => h("p", null, String(t)))) : null,
     };
   }
 
@@ -466,7 +463,7 @@
         oddsOn() ? oddsCell(m) : null);
     });
     host.macro.replaceChildren(
-      h("div", { class: "fe-mrow fu-head", ...HIDE }, h("span", null, "When"), h("span", null, "Release"), h("span", V, "Forecast"), h("span", V, "Prior"), oddsOn() ? h("span", V, "Market price") : null),
+      h("div", { class: "fe-mrow fu-head", ...HIDE }, h("span", null, "When"), h("span", null, "Release"), h("span", { ...V, title: "Consensus forecast" }, "Forecast"), h("span", { ...V, title: "Previous reading" }, "Prior"), oddsOn() ? h("span", V, "Market price") : null),
       ...(oddsOn() && S.oddsFail ? [h("button", { type: "button", class: "fe-modd-retry", onclick: () => { S.oddsAsked = false; S.odds = null; S.oddsFail = null; if (S.payload) paintMacro(S.payload); loadOdds(); } }, "Retry market prices")] : []),
       withList(UI.list(items, { visible: 7, label: "Economic prints after the close" })));
   }
@@ -475,7 +472,7 @@
     const m = (S.payload || {}).macro || {};
     return {
       title: "Macro",
-      lead: "Economic prints scheduled after the session's close, with the consensus forecast and the prior reading. Times are T\u00fcrkiye time (TRT).",
+      lead: "Economic prints after the close. Times are T\u00fcrkiye time (TRT).",
       facts: [["Seen", n(m.seen) === null ? null : count(m.seen)], ["Already past", n(m.past) === null ? null : count(m.past)], ["Listed", Array.isArray(m.rows) ? count(m.rows.length) : null]],
       notes: [m.rule ? String(m.rule) : null],
     };
@@ -511,7 +508,7 @@
     });
     host.fda.replaceChildren(
       h("div", { class: "fe-frow fu-head", ...HIDE }, h("span", null, "Name"),
-        h("span", { class: "fe-axis" }, months.map((d) => h("span", { style: { left: (at(d) * 100).toFixed(2) + "%" } }, F.day(d).slice(0, 3)))), h("span", V, "Target")),
+        h("span", { class: "fe-axis" }, months.map((d) => h("span", { style: { left: (at(d) * 100).toFixed(2) + "%" } }, F.day(d).slice(0, 3)))), h("span", { ...V, title: "Day or window the sponsor states" }, "Target")),
       withList(UI.list(items, { visible: 6, label: "FDA target dates" })),
       UI.legend([key(h("i", { class: "is-dia", style: { "--c": UI.cssVar("--lvl-pain") } }), "Dated"), key(h("i", { class: "fe-key-span" }), "Window")]));
   }
@@ -531,7 +528,7 @@
     const f = (S.payload || {}).fda || {};
     return {
       title: "FDA",
-      lead: "Optionable names with an FDA target inside the horizon. A diamond is a stated day; a bar is a window parsed from the sponsor's own wording, such as a quarter or \"late\" in the year. Tags: PDUFA decision, AdCom meeting, Data readout.",
+      lead: "Optionable names with an FDA target inside the horizon. A diamond is a stated day; a bar is a window. Tags: PDUFA decision, AdCom meeting, Data readout.",
       facts: [["In window", n(f.inWindow) === null ? null : count(f.inWindow)], ["Unparsed", n(f.unparsed) === null ? null : count(f.unparsed)], ["Outside", n(f.outside) === null ? null : count(f.outside)], ["No options", n(f.noOptions) === null ? null : count(f.noOptions)], ["Horizon", n(f.horizonDays) === null ? null : days(n(f.horizonDays))]],
       notes: [f.rule ? String(f.rule) : null],
     };

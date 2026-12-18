@@ -566,6 +566,11 @@ const VOLDESK_DEFERRED = { od: "WP3", marketBytes: 37700, why: "WP3 volatility s
 DEFERRED_KIB.marketPage += VOLDESK_DEFERRED.marketBytes / 1024;
 const NETMAP_FOCUS = { bytes: 596, why: "shell follow-ups: flows-net-map.js finds the focused chip again by id after every repaint, falls back to the selected chip and keeps the phone layer switch focused (25,222 to 25,818 B raw); a deferred group on every page that draws the condensed map" };
 for (const name of Object.keys(DEFERRED_KIB)) if (DEFERRED[name] && JSON.stringify(DEFERRED[name]).includes("flows-net-map.js")) DEFERRED_KIB[name] += NETMAP_FOCUS.bytes / 1024;
+const NETMAP_FIND = { od: "UX-2026-12-18c", bytes: 821, cssBytes: 377, why: "the user swarm finding 104: the condensed map's table pulls the selected node's paths first and marks them, and its Show all dialog gets a filter field (flows-net-map.js 26,215 to 27,036 B raw after the share clause, flows-net-map.css 9,092 to 9,469 B raw), deferred on every page that draws the map" };
+for (const name of Object.keys(DEFERRED_KIB)) if (DEFERRED[name] && JSON.stringify(DEFERRED[name]).includes("flows-net-map.js")) DEFERRED_KIB[name] += NETMAP_FIND.bytes / 1024;
+for (const name of ["marketPage", "overviewPage", "networkPage"]) CSS_KIB[name] += NETMAP_FIND.cssBytes / 1024;
+const FLOOR_LABEL_SCALE = { od: "UX-2026-12-18c", bytes: 129, why: "the user swarm finding 98: the Floor's tile labels grow with the stage past 1,995 px so they are about 14 px at 2560 x 1440 (flows-market-floor.js 88,157 to 88,286 B raw), deferred on the Market page" };
+DEFERRED_KIB.marketPage += FLOOR_LABEL_SCALE.bytes / 1024;
 DEFERRED_KIB.tickerPage += FLOWLAB_LINK.networkBytes / 1024;
 const RESPONSE_DEFERRED = { bytes: 40201 + 15827, why: "price response: the research model bundle (40,201 B) and its panel (15,827 B) load only when a reader the research switch admits opens the Price response tab; 1,148 B of the panel came with release 2.17.1, where it links its own sheet, draws nothing until that sheet has loaded and sizes the price axis to its widest label" };
 DEFERRED_KIB.tickerPage += RESPONSE_DEFERRED.bytes / 1024;
@@ -639,6 +644,10 @@ for (const name of ["marketPage", "unusualPage", "networkPage"]) if (DEFERRED_KI
 const HEADLINES_FIRST = { od: "DIR-2026-12-05-9", belowBytes: 1694, why: "the owner's direction of 2026-12-05, item 9, a finding of the review of the live Home page: the Headlines tile led with the newest row whatever it was, and 51 of the 60 rows stored on 2026-12-04 came from three release wires. The feed's major flag does not separate the two kinds (seven of the nine rows it flagged that day were release-wire rows), so the tile and the eight rows behind All are picked by source tier: a newsroom row that is major or names a screened or carded name, a newsroom row, a release that is major or names one, a release, and a law-firm notice on a release wire last, shown in stored order with the rule stated in the list's lead only when it changed the list (the ten release wires, the notice pattern, newsTier, newsPick and one clause of the cap sentence, in the deferred Home chunk; the list and the pattern are held equal to the leaf's by the Home headlines render test). The first-paint file's 102 bytes, the set of universe names it hands the painter and the repaint when the universe lands, fit the headroom it had." };
 DEFERRED_KIB.overviewPage += HEADLINES_FIRST.belowBytes / 1024;
 for (const name of ["marketPage", "overviewPage", "networkPage"]) CSS_KIB[name] += RELATIONS_DAILY.mapCssBytes / 1024;
+const NETMAP_SHARE = { od: "UX-2026-12-18c", bytes: 228, why: "the condensed network's readout of a name says its share of its own sector where the sector has its own chip (flows-net-map.js 25,987 to 26,215 B raw), deferred on every page that draws the map" };
+for (const name of Object.keys(DEFERRED_KIB)) if (DEFERRED[name] && JSON.stringify(DEFERRED[name]).includes("flows-net-map.js")) DEFERRED_KIB[name] += NETMAP_SHARE.bytes / 1024;
+const EVENTS_POPOVERS = { od: "UX-2026-12-18c", gzip: -135, why: "the Earnings, Macro and FDA About popovers are shorter and the long notes sit behind one closed fold (flows-events.js 57,706 to 57,128 B raw, 16,241 to 16,106 B gzip)" };
+GZIP_KIB.eventsPage += EVENTS_POPOVERS.gzip / 1024;
 
 const FLOOR_BYTES = 1024;
 const EAGER_KERNEL = [
@@ -796,7 +805,7 @@ for (const m of measured) {
 }
 
 {
-  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + RT_STRIKES.bytes + RT_FALL.bytes + RT_ALERTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes + MARKET_TIDE_LATER.bytes, gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + RT_STRIKES.gzip + RT_FALL.gzip + RT_ALERTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
+  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + RT_STRIKES.bytes + RT_FALL.bytes + RT_ALERTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes + MARKET_TIDE_LATER.bytes, gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + RT_STRIKES.gzip + RT_FALL.gzip + RT_ALERTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + NETMAP_FIND.cssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
   eq(judge(base).join("; "), "", "the ledger judge passes today's market route");
   ok(judge({ ...base, gzip: base.gzip + 8 * 1024 }).length > 0,
      "the judge fails a route inflated by 8 KiB of gzip");

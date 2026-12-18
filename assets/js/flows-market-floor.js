@@ -939,30 +939,31 @@
         void t;
       }
       ctx.globalAlpha = 1;
-      const tf = "600 " + (phone ? 9 : 11) + "px " + FONT, vf = "600 " + (phone ? 9.5 : 11) + "px " + FONT, sf = "500 " + (phone ? 8.5 : 10) + "px " + FONT;
+      const u = phone ? 1 : clamp(Math.floor(W / 70) / 20, 1, 1.45);
+      const tf = "600 " + (phone ? 9 : 11 * u) + "px " + FONT, vf = "600 " + (phone ? 9.5 : 11 * u) + "px " + FONT, sf = "500 " + (phone ? 8.5 : 10 * u) + "px " + FONT;
       const ranked = SC.tiles.filter((s) => s.v !== null).sort((a, b) => b.h - a.h);
       const topSet = new Set(ranked.slice(0, phone ? 3 : 7).map((s) => s.id));
       ctx.font = tf;
       const lineOf = new Map();
       for (const s of SC.tiles) { if (!lineOf.has(s.row)) lineOf.set(s.row, []); lineOf.get(s.row).push(s); }
       const level = new Map();
-      const step = phone ? 11 : 14, lh = phone ? 11 : 13, sl = phone ? 10 : 12;
+      const step = phone ? 11 : 14 * u, lh = phone ? 11 : 13 * u, sl = phone ? 10 : 12 * u;
       const extraOf = (s) => (s.sub2 ? sl : 0) + (s.cap ? lh + 3 : 0);
       const faces = SC.tiles.map((s) => { const q = s.ped.map((p) => cam(p[0], p[1], p[2])); return { id: s.id, box: [Math.min(...q.map((v) => v.x)) + 1, Math.min(...q.map((v) => v.y)) + 1, Math.max(...q.map((v) => v.x)) - 1, Math.max(...q.map((v) => v.y)) - 1] }; });
       const onFace = (id, b) => faces.some((f) => f.id !== id && f.box[0] < b[2] && b[0] < f.box[2] && f.box[1] < b[3] && b[1] < f.box[3]);
-      const valTop = (s) => (s.v !== null && (topSet.has(s.id) || hotOf(s)) ? s.py - 6 - (phone ? 9.5 : 11) - 3 : s.py);
+      const valTop = (s) => (s.v !== null && (topSet.has(s.id) || hotOf(s)) ? s.py - 6 - (phone ? 9.5 : 11 * u) - 3 : s.py);
       const placed = [], band = SC.pz / 2 - 0.06, subFont = new Map(), headFont = new Map(), subStep = new Map();
-      const tfPx = phone ? 9 : 11, SHRINK = phone ? [1, 0.9, 0.82, 0.74] : [1, 0.9, 0.82, 0.74, 0.66];
+      const tfPx = phone ? 9 : 11 * u, SHRINK = phone ? [1, 0.9, 0.82, 0.74] : [1, 0.9, 0.82, 0.74, 0.66];
       const firstOf = (list) => (list.some((x) => x.group === "etf" || x.group === "stocks") ? 0 : 1);
       for (const list of [...lineOf.entries()].sort((a, b) => firstOf(a[1]) - firstOf(b[1]) || a[0] - b[0]).map((e) => e[1])) {
         list.sort((a, b) => a.col - b.col);
-        let subPx = phone ? 8.5 : 10;
+        let subPx = phone ? 8.5 : 10 * u;
         if (list.some((x) => x.sub2) && list.length > 1) {
           let pitchPx = Infinity;
           for (let i = 1; i < list.length; i++) { const zf = list[i].z - PED / 2; pitchPx = Math.min(pitchPx, Math.abs(cam(list[i].x, 0, zf).x - cam(list[i - 1].x, 0, zf).x)); }
           ctx.font = "500 10px " + FONT;
           const widest = Math.max(...list.filter((x) => x.sub2).map((x) => ctx.measureText(x.sub2).width));
-          subPx = clamp(Math.floor((10 * (pitchPx - 7)) / Math.max(widest, 1) * 2) / 2, phone ? 7.5 : 8, phone ? 8.5 : 10);
+          subPx = clamp(Math.floor((10 * (pitchPx - 7)) / Math.max(widest, 1) * 2) / 2, phone ? 7.5 : 8, phone ? 8.5 : 10 * u);
         }
         let pick = null;
         for (const f of SHRINK) {
@@ -981,9 +982,9 @@
             let at = null;
             out: for (const withCap of s.cap ? [true, false] : [false]) {
               const w = Math.max(hw, sw, withCap ? cw : 0) + 6, ex = (s.sub2 ? slK : 0) + (withCap ? lhK + 3 : 0);
-              const below = fr.y + (phone ? 10 : 14) * f, above = Math.min(bk.y, vt) - 4 - ex, face = (fr.y + Math.min(bk.y, s.py)) / 2 + 4 - ex / 2;
+              const below = fr.y + (phone ? 10 : 14 * u) * f, above = Math.min(bk.y, vt) - 4 - ex, face = (fr.y + Math.min(bk.y, s.py)) / 2 + 4 - ex / 2;
               for (const [y, up, onPil, mode] of [[below, 0, 0, 0], [below + stepK, 0, 0, 1], [below + 2 * stepK, 0, 0, 1], [above, 1, 0, 2], [face, 0, s.h > 0 ? 1 : 0, 3], [below + 3 * stepK, 0, 0, 1], [above - stepK, 1, 0, 2]]) for (const k of [0, 1, -1, 2, -2, 3, -3]) {
-                const x = fx + (k * slide) / 3, b = [x - w / 2, y - 10 * f, x + w / 2, y + 3 + ex], tw = Math.min(w / 2, half * 0.5);
+                const x = fx + (k * slide) / 3, b = [x - w / 2, y - 10 * u * f, x + w / 2, y + 3 + ex], tw = Math.min(w / 2, half * 0.5);
                 const cy = (b[1] + b[3]) / 2, near = faces.filter((q) => q.id !== s.id && q.box[0] < b[2] + 4 && b[0] - 4 < q.box[2]);
                 if (cy > fr.y && cy - fr.y >= Math.min(Infinity, ...near.filter((q) => q.box[1] >= fr.y).map((q) => q.box[1])) - cy) continue;
                 if (!(tall && up) && cy < bk.y && bk.y - cy >= cy - Math.max(-Infinity, ...near.filter((q) => q.box[3] <= bk.y).map((q) => q.box[3]))) continue;
@@ -1018,10 +1019,10 @@
         const slK = subStep.get(s.id) || sl, hfK = headFont.get(s.id) || tf;
         if (at) lab.add(s.label, lx, ly, "center", hot ? 30 : 25, s.v === null ? TOK.faint : TOK.body, hfK, { id: s.id, z: s.pz, tie: s.id });
         if (at && s.sub2) lab.add(s.sub2, lx, ly + slK, "center", hot ? 29.5 : 24.5, TOK.faint, subFont.get(s.id) || sf, { id: s.id, z: s.pz, tie: s.id, needs: true });
-        if (at && at[2] && s.cap) lab.add(s.cap.slice(8), lx, ly + (s.sub2 ? slK : 0) + (slK / sl) * (phone ? 14 : 16), "center", 7, TOK.faint, hfK, { id: s.id, z: s.pz, tie: s.id, needs: true });
+        if (at && at[2] && s.cap) lab.add(s.cap.slice(8), lx, ly + (s.sub2 ? slK : 0) + (slK / sl) * (phone ? 14 : 16 * u), "center", 7, TOK.faint, hfK, { id: s.id, z: s.pz, tie: s.id, needs: true });
         if (s.v !== null && (topSet.has(s.id) || hot)) {
           const t = tileOf(s.id), val = measure === "volume" ? F.num(s.v) : measure === "lean" ? moneyS(s.v) : money(s.v);
-          lab.add(val, s.px, s.py - 6, "center", hot ? 29 : 8 + s.h / (SC.hmax || 1), TOK.strong, vf, { id: s.id, z: s.pz, alts: [0, -13, -26] });
+          lab.add(val, s.px, s.py - 6, "center", hot ? 29 : 8 + s.h / (SC.hmax || 1), TOK.strong, vf, { id: s.id, z: s.pz, alts: [0, -13 * u, -26 * u] });
           void t;
         }
       }
