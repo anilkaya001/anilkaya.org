@@ -89,7 +89,7 @@
 .ft-more[aria-expanded="true"] .ui-g { transform: rotate(180deg); }
 .ft-more:hover { background: var(--fill-2); }
 @media (pointer: coarse) {
-  .ft-more { position: relative; }
+  .ft-more { position: relative; } .ft-sheet-k { display: none; }
   .ft-more::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: 0; right: 0; }
 }
 .ft-v-x { display: grid; grid-template-rows: 0fr; margin-top: calc(-1 * var(--sp-5)); transition: grid-template-rows var(--dur-smooth) var(--spring-smooth), margin var(--dur-smooth) var(--spring-smooth); }

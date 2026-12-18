@@ -317,7 +317,7 @@
     const readAt = S.generatedAt;
     const read = readAt && F.trtDay(readAt) ? fday(F.trtDay(readAt)) + " " + F.time(readAt) : DASH;
     const parts = M.live ? [["Live roster, session "], [fday(M.live.session), true]] : [["Nightly, session "], [S.day ? fday(S.day) : DASH, true], [" · read " + read]];
-    parts.push([" · " + M.plotted.length + " of " + M.rows.length + " names with a typical day"]);
+    parts.push([" · " + M.plotted.length + " of " + M.all.length + " names with a typical day"]);
     if (S.frozen) parts.push([" · "], ["Frozen at " + F.time(S.frozenAt), true], [" · " + FROZEN_LINE]);
     const stamp = $("mvStamp");
     stamp.replaceChildren(...parts.map(([text, bold]) => {

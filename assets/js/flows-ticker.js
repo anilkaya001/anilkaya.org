@@ -475,7 +475,7 @@
     const dTone = tone(d, 0.00005);
     const chgText = chg === null ? null : F.px(Math.abs(chg)) + "  " + F.pct(Math.abs(pct), 2);
     const chgLabel = chg === null ? null : (pp.live ? "Change against the previous close " : "Session change ") + F.px(chg) + ", " + F.pct(pct, 2, true);
-    const cells = mode === "live" ? [F.time(at)] : mode === "close" ? [day(pp.day), S !== null && pp.px !== null && Math.abs(pp.px - S) >= 0.005 ? "Session close " + F.px(S) : ""] : mode === "read" ? [F.px(lastPx), F.pct(d, 2, true), F.time(at)] : [];
+    const cells = mode === "live" ? [F.time(at)] : mode === "close" ? [day(pp.day), S !== null && pp.px !== null && Math.abs(pp.px - S) >= 0.005 ? "Session close " + F.px(S) : ""] : mode === "read" ? [F.px(lastPx), F.pct(d, 2, true) + " vs close", F.time(at)] : [];
     const key = [text, mode, t, chgText, chgLabel, dTone, ...cells].join("\n");
     Object.assign(PX, { card, pp, q, S, rp, lastPx, at });
     const fresh = !$("ftPxV") || STATE.pxShown === null;
@@ -524,7 +524,7 @@
           facts: famFacts(card), notes: ["The score is a weighted sum of signed family readings; conviction gates it by agreement, coverage and persistence."] }) }),
       isIndex(card) && num(card.conviction) === null ? null : UI.gaugeChip({ ring: num(card.conviction) === null ? null : card.conviction / 100, color: "--label-1", value: num(card.conviction) === null ? chipDash("unavailable") : String(card.conviction), label: "Conviction",
         info: () => ({ title: "Conviction", lead: "How far the families agree, how much of the card was measured, and how long the flow persisted.", facts: convFacts(card), notes: [convMath(card)] }) }),
-      UI.gaugeChip({ icon: "gamma", color: gl === "short" ? "--g-short-ink" : "--g-long-ink", value: gl ? (gl === "short" ? "Short" : "Long") : chipDash("unavailable"), label: "Dealer γ", tone: gl,
+      UI.gaugeChip({ icon: "gamma", color: gl === "short" ? "--g-short-ink" : "--g-long-ink", value: gl ? (gl === "short" ? MINUS : "+") + "γ" : chipDash("unavailable"), label: "Dealer γ", tone: gl,
         info: () => ({ title: "Dealer gamma", lead: gl ? "Dealers are " + gl + " gamma " + DEALER_CLAUSE + ": their hedging " + (gl === "short" ? "buys rallies and sells dips, which amplifies moves." : "sells rallies and buys dips, which dampens moves.") : "No regime reading on this card.",
           facts: [["Book γ per 1%", F.money(reg.bookGamma, true)], ["Added today per 1%", F.money(numOr(reg.flowGamma, reg.netGamma), true)], ["Read from", reg.labelFrom || null], ["Zero crossings", num(reg.crossings) === null ? null : String(reg.crossings)], ["Zero-gamma level", card.panels.levels && card.panels.levels.zeroGamma && num(card.panels.levels.zeroGamma.px) !== null ? F.px(card.panels.levels.zeroGamma.px) + flipCount(card.panels.levels) : null],
             ["1Y z", cx && num(cx.z) !== null ? F.signed(cx.z, 2) : null], ["Same sign for", cx && num(cx.persist) !== null ? SESSIONS(cx.persist) : null], ["Long share of the year", cx ? F.pct(cx.longShare, 0) : null]],
@@ -3184,7 +3184,7 @@
     return [
       UI.gaugeChip({ ring: iv === null ? null : iv / 100, color: "--s-blue", value: iv === null ? chipDash("unavailable") : String(Math.round(iv)), label: il, info: why(il, ik === "ivp" ? "Share of the past year's sessions with implied volatility below today's. The feed does not document which tenor it reads." : "Where implied volatility sits between its one-year low and high. The feed does not document which tenor it ranks.") }),
       UI.gaugeChip({ icon: "vega", color: "--s-blue", value: num(u.iv30) === null ? chipDash("unavailable") : F.pct(u.iv30, 0), label: "IV 30d", info: why("IV 30d", "Thirty-day implied volatility.") }),
-      g === null && card.depth === "quote" ? null : UI.gaugeChip({ icon: "gamma", color: gs === "short" ? "--g-short-ink" : "--g-long-ink", value: g === null ? chipDash("unavailable") : gs ? (gs === "short" ? "Short" : "Long") : "Zero", label: "Dealer γ", tone: gs,
+      g === null && card.depth === "quote" ? null : UI.gaugeChip({ icon: "gamma", color: gs === "short" ? "--g-short-ink" : "--g-long-ink", value: g === null ? chipDash("unavailable") : gs ? (gs === "short" ? MINUS : "+") + "γ" : "Zero", label: "Dealer γ", tone: gs,
         info: why("Dealer gamma", g === null ? "No dealer-gamma reading." : "The sign of the feed's dealer gamma for " + card.ticker + ".") }),
       gate || ed !== null ? UI.gaugeChip({ icon: "cal", color: "--lvl-flip", value: gate ? day(gate.earnings) : ed + "d", label: "Earnings",
         info: why("Earnings", gate ? card.ticker + " reports " + gate.earnings + ", inside the earnings gate." : ed + " sessions to the next report.") }) : null,

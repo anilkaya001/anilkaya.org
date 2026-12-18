@@ -46,7 +46,7 @@
   const TAGS = { fomc: ["FOMC", "--s-purple"], cpi: ["CPI", "--s-orange"], ppi: ["PPI", "--s-yellow"], nfp: ["Jobs", "--s-teal"], pce: ["PCE", "--s-orange"], gdp: ["GDP", "--s-blue"], claims: ["Claims", "--s-teal"] };
 
   const STAGE = {
-    gated: { lane: "gated", word: "Gated", what: "The board was FORBIDDEN from scoring this name: it reports inside the gate window, so there is no score under it, not a low one." },
+    gated: { lane: "gated", word: "Gated", what: "Reports inside the gate window, so the board does not score it." },
     "board:long": { lane: "long", word: "Long", what: "Passed the gate, was scored, and published on the long side of the board." },
     "board:short": { lane: "short", word: "Short", what: "Passed the gate, was scored, and published on the short side of the board." },
     liquid: { lane: "open", word: "Liquid", what: "Passed the gate and cleared the liquidity screen, but did not reach the board." },
@@ -418,7 +418,7 @@
     const open = !!host.earn.querySelector('.ui-disclose[aria-expanded="true"]');
     host.earn.classList.toggle("is-still", animate === false);
     host.earn.replaceChildren(
-      h("div", { class: "fe-erow fu-head", ...HIDE }, h("span", null, "Day"), h("span", null, "Name"), h("span", null, "Implied vs typical"), h("span", V, "Implied"), h("span", V, "Typical"), h("span", { class: "fu-v fu-wide" }, "Hit")),
+      h("div", { class: "fe-erow fu-head", ...HIDE }, h("span", null, "Day"), h("span", null, "Name"), h("span", null, "Implied vs typical"), h("span", { ...V, title: "Implied move" }, "Implied"), h("span", { ...V, title: "Median past move" }, "Typical"), h("span", { class: "fu-v fu-wide", title: "Hit rate: past long one-day straddles that paid" }, "Hit")),
       box,
       UI.legend([["--accent", "", "Implied move"], ["--s-gray", "", "Median past move"]]));
     if (open) box.querySelector(".ui-disclose").click();
@@ -466,7 +466,7 @@
         oddsOn() ? oddsCell(m) : null);
     });
     host.macro.replaceChildren(
-      h("div", { class: "fe-mrow fu-head", ...HIDE }, h("span", null, "When"), h("span", null, "Print"), h("span", V, "Forecast"), h("span", V, "Prior"), oddsOn() ? h("span", V, "Market price") : null),
+      h("div", { class: "fe-mrow fu-head", ...HIDE }, h("span", null, "When"), h("span", null, "Release"), h("span", V, "Forecast"), h("span", V, "Prior"), oddsOn() ? h("span", V, "Market price") : null),
       ...(oddsOn() && S.oddsFail ? [h("button", { type: "button", class: "fe-modd-retry", onclick: () => { S.oddsAsked = false; S.odds = null; S.oddsFail = null; if (S.payload) paintMacro(S.payload); loadOdds(); } }, "Retry market prices")] : []),
       withList(UI.list(items, { visible: 7, label: "Economic prints after the close" })));
   }
@@ -476,7 +476,7 @@
     return {
       title: "Macro",
       lead: "Economic prints scheduled after the session's close, with the consensus forecast and the prior reading. Times are T\u00fcrkiye time (TRT).",
-      facts: [["Seen", n(m.seen) === null ? null : count(m.seen)], ["Already past", n(m.past) === null ? null : count(m.past)]],
+      facts: [["Seen", n(m.seen) === null ? null : count(m.seen)], ["Already past", n(m.past) === null ? null : count(m.past)], ["Listed", Array.isArray(m.rows) ? count(m.rows.length) : null]],
       notes: [m.rule ? String(m.rule) : null],
     };
   }
@@ -501,7 +501,7 @@
       const a = at(f.tgt.from), b = at(f.tgt.to || f.tgt.from);
       const point = f.tgt.p === "day";
       return h(f.carded ? "a" : "div", { class: "fe-frow", href: f.carded ? tickerHref(f.t) : null, role: f.carded ? null : "listitem",
-        title: String(f.t) + " " + MID + " " + String(f.cat || "") + " " + MID + " " + String(f.st || "") + " " + MID + " target " + String(f.tgt.raw || f.tgt.from) },
+        title: String(f.t) + " " + MID + " " + String(f.cat || "") + " " + MID + " " + String(f.st || "") + " " + MID + " target " + String(f.tgt.raw || f.tgt.from) + (f.carded ? "" : " " + MID + " no card yet") },
       h("span", { class: "fu-tk is-2" }, h("b", null, String(f.t || DASH)), h("small", null, FDA_CAT(f.cat))),
       h("span", { class: "fe-track", ...HIDE },
         months.map((d) => h("i", { class: "fe-tick", style: { left: (at(d) * 100).toFixed(2) + "%" } })),
@@ -531,7 +531,7 @@
     const f = (S.payload || {}).fda || {};
     return {
       title: "FDA",
-      lead: "Optionable names with an FDA target inside the horizon. A diamond is a stated day; a bar is a window parsed from the sponsor's own wording, such as a quarter or \"late\" in the year.",
+      lead: "Optionable names with an FDA target inside the horizon. A diamond is a stated day; a bar is a window parsed from the sponsor's own wording, such as a quarter or \"late\" in the year. Tags: PDUFA decision, AdCom meeting, Data readout.",
       facts: [["In window", n(f.inWindow) === null ? null : count(f.inWindow)], ["Unparsed", n(f.unparsed) === null ? null : count(f.unparsed)], ["Outside", n(f.outside) === null ? null : count(f.outside)], ["No options", n(f.noOptions) === null ? null : count(f.noOptions)], ["Horizon", n(f.horizonDays) === null ? null : days(n(f.horizonDays))]],
       notes: [f.rule ? String(f.rule) : null],
     };
@@ -574,7 +574,7 @@
           h("span", { class: "fu-v fu-strong", "data-tone": chg === null ? null : chg > 0 ? "up" : chg < 0 ? "down" : null }, chg === null ? DASH : F.pct(chg, 1, true)),
           h("span", { class: "fu-v" }, typical(x[2])));
       });
-      box.append(h("div", { class: "fe-rrow fu-head", ...HIDE }, h("span", null, "Name"), h("span", V, "Move"), h("span", V, "Typical days")),
+      box.append(h("div", { class: "fe-rrow fu-head", ...HIDE }, h("span", null, "Name"), h("span", V, "Day move"), h("span", V, "Typical days")),
         withList(UI.list(items, { visible: typeof matchMedia === "function" && matchMedia("(max-width: 420px)").matches ? 2 : 3, label: "Names in their reaction session, largest move in typical days first" })));
     }
     const later = (Array.isArray(rc.laterRows) ? rc.laterRows : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && n(x[1]) !== null);
@@ -625,7 +625,7 @@
         UI.metric("Realized ÷ implied", n(r0.medianRatio) === null ? DASH : n(r0.medianRatio).toFixed(2) + "×", { sub: "median of " + (n(r0.n) ?? rows.length) }),
         UI.metric("Moved more", n(r0.beat) === null ? DASH : Math.round(n(r0.beat) * 100) + "%", { sub: "than implied" }),
       ], { min: 120 }),
-      h("div", { class: "fe-rrow fu-head", ...HIDE }, h("span", null, "Name"), h("span", { class: "fe-dv-axis" }, h("span", null, "Less"), h("span", null, "Priced"), h("span", null, "More")), h("span", V, "Ratio")),
+      h("div", { class: "fe-rrow fu-head", ...HIDE }, h("span", null, "Name"), h("span", { class: "fe-dv-axis" }, h("span", null, "Less"), h("span", null, "Priced"), h("span", null, "More")), h("span", { ...V, title: "Realized ÷ implied move" }, "Ratio")),
       withList(UI.list(items, { visible: 6, label: "Last reporters, realized over implied" })),
       UI.legend([["--g-long", "", "Moved more than priced"], ["--g-short", "", "Moved less"]]));
   }
@@ -654,7 +654,7 @@
       UI.gaugeChip({ icon: "cal", color: "--accent-ink", value: inWindow === null ? String(rows.length) : String(inWindow), label: "Reporting",
         info: { title: "Reporting", lead: "Names reporting inside the window.", facts: [["Window", windowText(payload)], ["Screened", n(payload.universe) === null ? null : count(payload.universe)], ["Undated", n(payload.undated) === null ? null : count(payload.undated)]] } }),
       UI.gaugeChip({ icon: "shield", color: "--label-2", value: gated === null ? DASH : String(gated), label: "Gated",
-        info: { title: "Gated", lead: stageOf("gated").what } }),
+        info: { title: "Gated", lead: stageOf("gated").what + (n(payload.gateDays) === null ? "" : " The gate is " + days(n(payload.gateDays)) + ".") } }),
       UI.gaugeChip({ g: macroN === null ? muted(macroSt) : undefined, icon: "wave", color: "--s-purple", value: macroN === null ? DASH : String(macroN), label: "Macro",
         info: { title: "Macro prints", state: macroSt.state === "ok" ? null : macroSt.state, lead: macroSt.state === "ok" ? "Economic prints in the next five sessions." : macroSt.reason } }),
       UI.gaugeChip({ g: fdaN === null ? muted(fdaSt) : undefined, icon: "flask", color: "--lvl-pain", value: fdaN === null ? DASH : String(fdaN), label: "FDA",

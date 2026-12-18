@@ -793,7 +793,7 @@ async function exercise(browser, js, early, only) {
       P(d.shapes === 0, "no boundary curve is drawn");
       const stamp = await page.locator("#mvStamp").innerText();
       P(/Oct 16/.test(stamp) && /read Oct 17 00:31 TRT/.test(stamp), "the stamp prints the read in TRT: " + stamp);
-      P(new RegExp(M0.plotted.length + " of " + DEC.length + " names with a typical day").test(stamp), "and the number of names measured");
+      P(new RegExp(M0.plotted.length + " of " + M0.all.length + " names with a typical day").test(stamp), "and the number of names measured");
       P(!/UTC|GMT/.test(await page.locator("body").innerText()), "no other zone is named");
       P((await page.locator("#mvCount").innerText()) === M0.plotted.length + " of " + M0.plotted.length + " shown", "the count reads every drawn name");
       const fn = await page.locator("#mvFnote").innerText();

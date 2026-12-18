@@ -182,7 +182,7 @@
     }
     const open = points().pts.some((pt) => pt.ask.classified === null);
     const legend = () => UI.legend([
-      ["--up-mark", "dot", "Call"], ["--down-mark", "dot", "Put"],
+      ["--up-mark", "dot", "Call"], ["--down-mark", "dot", "Put"], h("span", { class: "ui-key" }, "Farther from the line is more premium"),
       UI.key("--label-1", "dot", "Mostly ask side"), UI.key("--label-1", "ring", "Mostly bid side"),
       h("span", { class: "ui-key" }, h("i", { class: "fu-key-half", "aria-hidden": "true" }), "Mixed or thinly sided"),
       open ? h("span", { class: "ui-key" }, h("i", { class: "fu-key-open", "aria-hidden": "true" }), "Side not stated") : null,
@@ -243,7 +243,7 @@
     }
     const max = groups[0].prem;
     const head = h("div", { class: "fu-nrow fu-head", "aria-hidden": "true" },
-      h("span", null, "Name"), h("span", null, "Calls · puts"), h("span", { class: "fu-v" }, "Premium"),
+      h("span", null, "Name"), h("span", { title: "Bar: premium against the largest name, by side. Count: windows." }, "Calls · puts"), h("span", { class: "fu-v" }, "Premium"),
       h("span", { class: "fu-v" }, "Ask"), h("span", { class: "fu-v fu-wide" }, "Sweep"), h("span", { class: "fu-v fu-wide" }, "Open"));
     const items = groups.map((g, i) => {
       const tag = linkable(g.st) ? "a" : "div";

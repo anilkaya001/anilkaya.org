@@ -804,7 +804,7 @@
       const clear = h("button", { type: "button", class: "bd-clear" }, "Clear");
       clear.addEventListener("click", () => { searchEl.value = ""; st.q = ""; paintRows(false); if (st.view === "map") redrawMap(); searchEl.focus(); });
       body.replaceChildren(h("div", { class: "bd-row bd-none", role: "row", "data-empty": "filtered" },
-        h("div", { class: "bd-c", role: "cell" }, h("span", null, "No match"), clear)));
+        h("div", { class: "bd-c", role: "cell" }, h("span", null, "No match on this board" + (side === "long" ? ". Try Bearish." : side === "short" ? ". Try Bullish." : "")), clear)));
       fitRows();
       return;
     }
@@ -1058,7 +1058,7 @@
     return {
       title: "Board map",
       lead: "Every name on the board, grouped by sector. A tile's area is its net premium and its color is its score, deeper for stronger.",
-      notes: ["Names whose premium is under one percent of the board's gross are drawn at that floor so every name stays visible; the readout and the list carry the exact figure.",
+      notes: ["Small tiles show the score only. Hover or focus a tile for its premium.", "Names whose premium is under one percent of the board's gross are drawn at that floor so every name stays visible; the readout and the list carry the exact figure.",
         "A tile marked with a triangle carries premium against the board's direction; the triangle points the way that premium leans."],
     };
   }
@@ -1307,7 +1307,7 @@
       else if (k === "ArrowLeft" || k === "ArrowUp") { e.preventDefault(); mapShow(Math.max(0, cur < 0 ? 0 : cur - 1), true); }
       else if (k === "Home") { e.preventDefault(); mapShow(0, true); }
       else if (k === "End") { e.preventDefault(); mapShow(n - 1, true); }
-      else if (k === "Enter" && cur >= 0) { e.preventDefault(); open(cur); }
+      else if (k === "Enter") { e.preventDefault(); if (cur >= 0) open(cur); else mapShow(0, true); }
       else if (k === "Escape") mapHide();
     });
   }
@@ -1612,8 +1612,9 @@
 
   function premTitle() {
     const pr = st.prem;
-    if (pr.live) return "Net premium of today's session so far, the feed's running total for each name";
-    const base = "Net premium of the ranking session";
+    const note = ". Net call less net put premium; one score input, so bearish names can show positive";
+    if (pr.live) return "Net premium of today's session so far, the feed's running total for each name" + note;
+    const base = "Net premium of the ranking session" + note;
     return pr.n > 0 ? base + ". Live for " + pr.n + " of " + pr.of + " names; the column turns to today's session when every name has a figure" : base;
   }
 

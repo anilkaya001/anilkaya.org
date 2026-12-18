@@ -607,7 +607,7 @@
     const beat = evs.filter((r) => r.mv !== null && r.em !== null && r.em > 0 && Math.abs(r.mv) > r.em).length;
     const absMv = evs.filter((r) => r.mv !== null).map((r) => Math.abs(r.mv)).sort((a, c) => a - c);
     const realised = absMv.length ? (absMv.length % 2 ? absMv[(absMv.length - 1) / 2] : (absMv[absMv.length / 2 - 1] + absMv[absMv.length / 2]) / 2) : null;
-    const emWhy = em === null && term && term.silent ? EVENT_WHY_SHORT[term.silent.eventMove] || "" : "";
+    const emWhy = em === null ? (term && term.silent && EVENT_WHY_SHORT[term.silent.eventMove]) || "not on card" : "";
     const both = evs.filter((r) => r.mv !== null && r.em !== null && r.em > 0).length;
     const rp = nx ? null : reportOf(card, E);
     const w = nx ? String(nx.when || "") : "";

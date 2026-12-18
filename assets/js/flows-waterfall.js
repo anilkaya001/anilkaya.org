@@ -742,6 +742,7 @@
       if (liveX.textContent !== brief.text) liveX.textContent = brief.text;
       liveX.title = briefSource(brief) + "." + (brief.record ? " " + brief.record : "");
       liveMore.disabled = false;
+      liveMore.title = "";
       liveMore.textContent = "Debrief";
       L.key = "debrief|" + brief.session;
       return;
@@ -757,6 +758,7 @@
     if (liveX.textContent !== text) liveX.textContent = text;
     liveX.title = n ? liveSource(n) + "." : "";
     liveMore.disabled = notes.length < 1;
+    liveMore.title = notes.length ? "" : "Opens once the Neuron has written a read";
     liveMore.textContent = notes.length ? "Reads · " + F.int(notes.length) : "Reads";
     const key = n ? n.to + "|" + n.at : null;
     if (key && L.key && key !== L.key && fresh) {
@@ -937,7 +939,7 @@
   }
 
   function wire() {
-    S.segs.level = seg($("wfLevel"), "Level", ["All passed", "Flag and strong", "Strong"], 0, (i) => { S.filter.level = ["pass", "flag", "strong"][i]; paint(); });
+    S.segs.level = seg($("wfLevel"), "Level", ["All passed", "Flag " + FLAG_AT + "+", "Strong " + STRONG_AT + "+"], 0, (i) => { S.filter.level = ["pass", "flag", "strong"][i]; paint(); });
     S.segs.right = seg($("wfRight"), "Side", ["Both", "Calls", "Puts"], 0, (i) => { S.filter.right = ["", "c", "p"][i]; paint(); });
     seg($("wfTabs"), "The session", ["Neuron", "Clusters", "Gates", "Record"], 0, (i) => {
       S.aside = ["notes", "clusters", "funnel", "record"][i];

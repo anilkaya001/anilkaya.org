@@ -67,7 +67,7 @@
     if (x < 36e5) return Math.round(x / 6e4) + " min";
     return (x / 36e5).toFixed(1) + " h";
   };
-  const ago = (ms, now) => (Number.isFinite(ms) ? span(Math.max(0, now - ms)) + " ago" : DASH);
+  const ago = (ms, now) => (!Number.isFinite(ms) ? DASH : ms - now > 1e4 ? "ahead of this clock" : span(Math.max(0, now - ms)) + " ago");
   const share = (a, b) => (num(a) === null || !(num(b) > 0) ? DASH : Math.round((100 * num(a)) / num(b)) + "%");
   const bytes = (n) => {
     const x = num(n);
@@ -268,8 +268,8 @@
   function paintReady(r) {
     if (!host.ready) return true;
     const why = $("stWhy");
-    if (!r || !r.ok || !r.body || typeof r.body !== "object") {
-      host.ready.textContent = "Readiness: " + DASH + " (" + (r && r.reason ? r.reason : "not read") + ").";
+    if (!r || !r.ok || !r.body || typeof r.body !== "object" || typeof r.body.ok !== "boolean" || !Array.isArray(r.body.blockers)) {
+      host.ready.textContent = "Readiness: " + DASH + " (" + (r && r.reason ? r.reason : r && r.ok ? "unexpected shape" : "not read") + ").";
       if (why) why.hidden = true;
       return false;
     }
@@ -610,7 +610,7 @@
     const wait = next.length ? Math.max(0, Math.ceil((Math.min(...next) - now) / 1000)) : null;
     const total = asked.length;
     host.meta.textContent = (S.lastRound ? "Read at " + clockSec(S.lastRound) : "Not read yet") + (wait === null ? "" : " · next read in " + wait + " s") +
-      " · the page reads " + total + " existing routes and calls no feed and no model";
+      " · this tab reads " + total + " existing routes and calls no feed and no model";
     host.note.textContent = failed ? failed + " of " + total + " sources could not be read." : "All " + total + " sources read.";
   }
 

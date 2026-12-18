@@ -333,7 +333,7 @@
     const p = m.premium || {}, pcr = m.pcr || {}, ag = m.aggressor || {}, vol = m.vol || {};
     const pcrVol = isNum(pcr.volume), pcrPrem = isNum(pcr.premium);
     const rows = [
-      ["Net premium", "Net premium, signed", usdS(p.net), p.priced, toneOf(p.net)],
+      ["Net premium", "Net premium, signed; summed over names, not the market tide", usdS(p.net), p.priced, toneOf(p.net)],
       ["P/C contracts", "Put contracts per call, screened names", pcrVol === null ? DASH : pcrVol.toFixed(3), pcr.quotedVolume, null],
       ["P/C premium", "Put premium per call, screened names", pcrPrem === null ? DASH : pcrPrem.toFixed(3), pcr.quotedPremium, null],
       ["Call offer share", "Share of sided call volume that traded at the offer; volume at the midpoint or without a side is left out", pct(ag.callLift), ag.quoted, null],
@@ -490,8 +490,8 @@
       info: disclose("Cap-weighted tide", CAP_COPY.define, {
         state: c.value === null ? "withheld" : c.src === "live" ? "live" : null,
         facts: [["Showing", capShown(c)], ["Names", c.n === null || c.of === null ? null : c.n + " of " + c.of],
-          ["Market value covered", c.coverage === null ? null : F.pct(c.coverage, 0)], ["Effective names", c.effN === null ? null : F.num(c.effN, false, 1)],
-          ["Equal weights", c.equal === null ? null : F.pct(c.equal, 1, true)], ["Net premium, these names", c.dollarNet === null ? null : usdS(c.dollarNet)]],
+          ["Market value covered", c.coverage === null ? null : F.pct(c.coverage, 0)], ["Names carrying the weight", c.effN === null ? null : F.num(c.effN, false, 1)],
+          ["Equal weights", c.equal === null ? null : F.pct(c.equal, 1, true)], ["Net premium of these names, not the net tide", c.dollarNet === null ? null : usdS(c.dollarNet)]],
         notes: [why, c.liveWhy ? "The live read was withheld, so the nightly figure stands." : c.liveHeld ? "The live read is not current, so the nightly figure stands." : null,
           CAP_COPY.net, CAP_COPY.outside, CAP_COPY.scope, CAP_COPY.withheld],
       }),
@@ -536,7 +536,7 @@
       node: bt ? h("span", { class: "mk-hc-b", role: "img", "aria-label": bull + " names net bought, " + flat + " level, " + bear + " net sold" },
         h("i", { class: "is-pos", style: { width: (bull / bt * 100) + "%" } }), h("i", { class: "is-flat", style: { width: (flat / bt * 100) + "%" } }), h("i", { class: "is-neg", style: { width: (bear / bt * 100) + "%" } })) : null }));
     const pp = isNum(pcr.premium), pv = isNum(pcr.volume);
-    cells.push(cell({ k: "P/C premium", v: pp === null ? DASH : pp.toFixed(2), s: pv === null ? "screened names" : "screened; contracts " + pv.toFixed(2),
+    cells.push(cell({ k: "P/C premium", v: pp === null ? DASH : pp.toFixed(2), s: pv === null ? "screened names" : "contracts " + pv.toFixed(2), title: "Put premium per $1 of call premium, screened names; 1.0 is equal.",
       node: pp === null ? null : h("span", { class: "mk-mt", role: "img", "aria-label": "Put to call premium of the screened names " + pp.toFixed(2) + ", parity at 1.0", title: "Parity at 1.0, scale 0 to 2" },
         h("i", { class: "mk-mt-f", style: { width: (Math.min(pp / 2, 1) * 100) + "%" } }), h("i", { class: "mk-mt-m", style: { left: "50%" } })) }));
     for (const T of ["SPY", "QQQ", "IWM"]) {
@@ -712,7 +712,7 @@
         "data-share": c.net === null || !total ? null : String(Math.abs(c.net) / total), style: { "--str": strength.toFixed(3) } },
       h("div", { class: "mk-small-h" }, h("span", { class: "mk-small-n", title: c.name }, TIDE_SHORT[c.name] || c.name),
         h("span", { class: "mk-small-g", "aria-hidden": "true" }, c.net === null ? "" : c.net > 0 ? "\u25b2" : c.net < 0 ? "\u25bc" : "\u25ac"), tb(c.net),
-        c.net === null || !total ? null : h("small", { class: "mk-small-s" }, Math.round(Math.abs(c.net) / total * 100) + "% of the flow")));
+        c.net === null || !total ? null : h("small", { class: "mk-small-s" }, Math.round(Math.abs(c.net) / total * 100) + "% of all sectors' net")));
       const plot = h("div", { class: "mk-small-p" });
       cell.append(plot);
       tm.append(cell);
@@ -740,7 +740,7 @@
     infoInto("mkSecTidesCard", "sector tides", () => ({
       title: "Sector tides", lead: "Net option premium through the session for each of the eleven sectors, on one shared scale so heights compare.",
       facts: [["Source", useLive ? "live:breadth" : "regime"], ["Session", session || null], ["Scale", "±" + usd(peak)]],
-      notes: ["Net is net call premium minus net put premium, cumulative; the feed's sector tide is assumed cumulative, and the session value is the last row.", "Tile area is the net size, floored at " + Math.round(TM_FLOOR * 100) + "% of the largest so a small sector stays readable; colour is the strength, and the triangle gives the sign."],
+      notes: ["Net is net call premium minus net put premium, cumulative; the feed's sector tide is assumed cumulative, and the session value is the last row.", "Tile area is the net size, floored at " + Math.round(TM_FLOOR * 100) + "% of the largest so a small sector stays readable; colour is the strength, and the triangle gives the sign. The percent is a sector's share of all sectors' absolute net premium."],
     }));
   }
 
@@ -796,7 +796,7 @@
         title: T, lead: "The ETF's own options tide, its creation and redemption flow, and its fixed-tenor implied volatility.",
         facts: [["Tide source", src || DASH], ["Session", session], ["Scale", "shared by SPY, QQQ and IWM, " + usdS(shared[0]) + " to " + usdS(shared[1])], ["Own net premium", regRow ? usdS(regRow.ownNet) : null],
           ["Constituents agree", regRow && typeof regRow.agree === "boolean" ? (regRow.agree ? "yes" : "no") : null],
-          ["Creations today", flow && flow.status === "ok" ? usdS(flow.changeUsd) : null], ["20-session z", z20 === null ? (flow && flow.reason) || null : F.signed(z20, 2)]],
+          ["Creations today", flow && flow.status === "ok" ? usdS(flow.changeUsd) : null], ["20-session z, vs its own history", z20 === null ? (flow && flow.reason) || null : F.signed(z20, 2)]],
         notes: [net === null && own !== null ? "No " + T + " tide was carried, so Own net is the premium in " + T + "'s own options, not its holdings." : null,
           "The dossier opens the full reader for " + T + "."],
       }));

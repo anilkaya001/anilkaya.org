@@ -153,7 +153,7 @@
       h("b", null, num(r[1]) === null ? DASH : whole(r[1])))));
     fill(host, list,
       table("Feed calls by consumer", ["Consumer", "Calls today", "Basis"], rows.map((r) => [r[0], num(r[1]) === null ? DASH : whole(r[1]), r[2]]), true),
-      h("p", { class: "st-foot" }, "The rail made " + (railHour === null ? DASH : whole(railHour)) + " calls in the last hour; it keeps no day total, so it is not in the sum. " +
+      h("p", { class: "st-foot" }, (railHour === null ? "The rail's calls in the last hour were not read (" + ((S.D.rail && S.D.rail.reason) || "not read") + "); it" : "The rail made " + whole(railHour) + " calls in the last hour; it") + " keeps no day total, so it is not in the sum. " +
         (total === null ? "The feed's own count was not read, so there is no remainder." : "The feed's count was " + whole(total) + ", read " + trt(reading.at, now, true) + ".")));
   }
 

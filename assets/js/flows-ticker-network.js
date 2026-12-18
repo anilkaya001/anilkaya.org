@@ -431,7 +431,8 @@
     function relayout() {
       if (S.dead || stage.hidden || !stage.clientWidth) return;
       build();
-      if (!geo.ok) { S.narrow = true; S.view = "table"; seg.pick(1); paint(); } else S.narrow = false;
+      const mb = seg.querySelector("[role=tab]");
+      if (!geo.ok) { S.narrow = true; S.view = "table"; seg.pick(1); paint(); if (mb) { mb.setAttribute("aria-disabled", "true"); mb.title = "Needs a wider screen"; } } else { S.narrow = false; if (mb) { mb.removeAttribute("aria-disabled"); mb.removeAttribute("title"); } }
     }
     table();
     let ro = null;

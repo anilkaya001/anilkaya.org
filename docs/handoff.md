@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-15, with release 2.62.1.
+Last written: 2026-12-18, with release 2.62.2.
 
 ## The owner's direction, 2026-12-05
 
@@ -57,6 +57,7 @@ Added on the evening of 2026-12-07, with a picture of Home's Neuron card:
 
 | Release | What a reader gets |
 |---|---|
+| 2.62.2 | Labels and reasons answer the swarm's friction findings: sixty-seven small edits where a page said nothing (an empty board filter names the other board, the Premium column says what its sign means, Home's boards line, Moves' measured count, a dash with its reason). The open items are in docs/programme-2026-12.md. |
 | 2.62.1 | Stuck states end. Rotation's lens, week buttons and slider no longer throw when no plane is drawn, the Premium desk no longer stays on Pricing after the last symbol has no sellable line, and the Unusual network follows the Calls and Puts filter. From the user swarm of 2026-12-15 (docs/programme-2026-12.md). Merged after the 2.62.0 deploy. |
 | 2.62.0 | Empty states say why. The Waterfall's Neuron, Clusters and Gates panels and its six stat tiles name the closed rail (the live rail is not open to this account) where they said they were connecting, and Rotation drops its two blank side cards and its panel switch while there is no plane to draw. From the UX sweep of 2026-12-13, which leaves a list of confirmed findings in `docs/programme-2026-12.md`. |
 | 2.61.0 | Less text on the ticker and the Political page. The ticker chart's legend names each layer in a word or two (Q · options, P · model, Walls, ±1 SD, 25Δ, Dealer γ) with the longer wording in each item's tooltip: on the dry-run card it falls from 27 words on two rows to 14 on one row at 1440 and 1024 px. The Political caption says only the size rule and that figures are ranges, with the full caption and each tab's note in tooltips, and the feed's foot sentence about filings with no ticker is the note's tooltip. |

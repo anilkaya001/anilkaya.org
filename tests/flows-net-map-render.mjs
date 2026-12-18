@@ -252,7 +252,7 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
     ok(tb.rows.length >= 4 && tb.rows.every((r) => r.every((c) => c.length > 0)), `${w}: no empty identification cell`);
     const topPath = EXP.paths[0];
     const [kk, , nm, ln] = topPath[0].split("|");
-    eq(tb.rows[0].slice(0, 4).map((c) => c.replace(/ \(\d+\)$/, "")).join("|"), [tb.rows[0][0], KIND[kk], nm, ln].join("|"), `${w}: the first table row is the largest path`);
+    eq(tb.rows[0].slice(0, 4).map((c) => c.replace(/ \(\d+( folded)?\)$/, "")).join("|"), [tb.rows[0][0], KIND[kk], nm, ln].join("|"), `${w}: the first table row is the largest path`);
     ok(tb.more && /Show all \d+/.test(tb.more), `${w}: the table lists the top paths and offers Show all (${tb.more})`);
     ok(tb.sh <= tb.ih + 1, `${w}: the table view does not scroll the page`);
     await page.click("#mkNet .nm-stage .nm-link");
