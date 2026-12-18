@@ -1351,6 +1351,7 @@ try {
     page.on("pageerror", (e) => errors.push(String(e)));
     await mount(page, base);
     await pickView(page, "m-hedge", "Greeks");
+    await page.waitForFunction(() => { const rows = [...document.querySelectorAll("#m-hedge .ft-greek")]; return rows.length === 3 && rows.every((row) => row.querySelector(".ft-greek-c svg, .ft-greek-c .ui-silent")); }, null, { timeout: 10000 });
     const got = await page.evaluate(() => [...document.querySelectorAll("#m-hedge .ft-greek")].map((row) => {
       const bars = [...row.querySelectorAll("rect.ft-gl")];
       const z = row.querySelector(".ft-glz");
