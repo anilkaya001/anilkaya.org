@@ -649,7 +649,7 @@
       if (W < 640 && M.fundsOn && M.basis === "session" && M.funds) {
         return (M.funds.previous ? "Previous session" : "Session") + MID + M.funds.session + (M.funds.fallback ? MID + "sector funds only" : "") + ". " + (best ? "Most premium: " + best.label + MID + money(best.prem) + "." : "");
       }
-      return (best ? "Most premium: " + groupSentence(best) + ". " : "") + (l ? (W < 640 ? "Top: " : "Tallest pillar: ") + l.label + MID + (measure === "volume" ? F.num(valueOf(l, measure)) + " contracts" : measure === "lean" ? "net lean " + moneyS(valueOf(l, measure)) : money(valueOf(l, measure))) + "." : "");
+      return (best ? "Most premium: " + groupSentence(best) + ". " : "") + (W < 640 ? "" : l ? "Tallest pillar: " + l.label + MID + (measure === "volume" ? F.num(valueOf(l, measure)) + " contracts" : measure === "lean" ? "net lean " + moneyS(valueOf(l, measure)) : money(valueOf(l, measure))) + "." : "");
     };
     const paintRead = () => { read.textContent = sentence(); };
 

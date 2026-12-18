@@ -510,9 +510,9 @@ Left, with the reason:
 
 The 110 friction and polish findings of the 2026-12-15 swarm were each read by one read-only agent against the code, which proposed an exact edit or a reason not to. Sixty-seven edits were applied by exact-once anchors, one release: labels, titles and reasons where a page said nothing. Examples: an empty board filter names the other board, the Premium column says what its sign means, Home's boards line says boards and not premium, Moves counts the names it measured, a dash on the Range card says it is not on the card, and the dealer-gamma chip prints its sign. Six were already fixed, two were limits of the invented-data world.
 
-Taken out on review: the sidebar's hover hints and footer titles (they change every page's chrome and the Events byte-for-byte route check holds that), the search palette's placeholder (eager bytes), and the Moves header edit that would have said two things.
+Taken out on review: the sidebar's hover hints and footer titles (they change every page's chrome and the Events byte-for-byte route check holds that), the search palette's placeholder (eager bytes), the Moves header edit that would have said two things, the atlas's missing Flagged now link (CI's contrast check failed the page it re-flowed; the pop-out stays listed) and the Floor's phone line (it clipped the one sentence it was meant to add to). CI also held the open-interest caption to six words: it now reads "Contracts added, × earlier open interest".
 
-Weight: the swarm's own named raise in `tests/flows-weight.mjs` (`SWARM_LABELS`, per route, raw 270 and gzip 110 B on the Watchlist and boards, gzip 85 B on Events, raw 64 B on the Ledger, raw 137 B on the Waterfall, 75 and 2 B of deferred code on Home and Status).
+Weight: the swarm's own named raise in `tests/flows-weight.mjs` (`SWARM_LABELS`, per route, raw 270 and gzip 110 B on the Watchlist and boards, gzip 85 B on Events, raw 64 B on the Ledger, raw 137 B on the Waterfall, 75 and 2 B of deferred code on Home and Status; the Market page's first-paint and chunk allowances in `flows-market-below-render`, 234 and 225 B).
 
 Left, for the owner:
 - Pricing, terms and a request-access path on the sign-in and About pages (findings 106 to 109): no copy written.

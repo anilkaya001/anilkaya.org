@@ -528,7 +528,7 @@
         h("span", { class: "ui-meter" }, h("i", { style: { "--w": (Math.abs(d || 0) / top * 100).toFixed(1) + "%", "--i": String(i), "--c": UI.cssVar("--s-blue") } })),
         h("span", { class: "ui-row-v", "data-tone": toneOf(d) }, signedGrouped(r.diff)),
         h("span", { class: "ui-row-v mk-growth", title: why }, growth));
-    }), { visible: 6, label: "Contracts by open-interest change" }), h("p", { class: "mk-apart" }, "Strike · expiry · change in contracts · multiple of earlier open interest"));
+    }), { visible: 6, label: "Contracts by open-interest change" }), h("p", { class: "mk-apart" }, "Contracts added, × earlier open interest"));
     const detail = table("Contracts the feed ranked by open-interest change", [["Contract"], ["Change", true], ["Growth", true], ["Curr OI", true], ["Volume", true]],
       rows.map((r) => { const [g, why] = growthSaid(r); return [contractLabel(r), signedGrouped(r.diff), [g, "c-num", why], grouped(r.currOi), grouped(r.vol)]; }));
     const notes = pulse.notes || {};
