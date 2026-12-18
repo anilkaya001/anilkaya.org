@@ -1119,7 +1119,7 @@
     .mk-stack .mk-seg { border-radius: 3.6288px; --g2-k: initial; --g2-f: initial; }
     .mk-conc-t { border-radius: 2.7914px; --g2-k: initial; --g2-f: initial; }
     button.mk-hc { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
-    .mk-hc.is-cw:focus-visible { --g2-o: -2px; }
+    button.mk-hc:focus-visible { --g2-o: -2px; }
     .mk-mt-b { border-radius: inherit; --g2-k: initial; --g2-f: initial; }
     .mk-fl-stage { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
     .mk-fl-hit { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }

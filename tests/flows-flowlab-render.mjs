@@ -400,10 +400,12 @@ CHECKS["groups"] = async (browser, mutate) => {
   nightly["flowlab-groups"].groups.uranium = { status: "plan" };
   const s = await open(browser, { mutate, nightly, url: "/flows/flowlab/#view=groups" });
   await until(s.page, () => document.querySelectorAll(".fl-tile").length === 25);
-  const r = await s.page.evaluate(() => ({ n: document.querySelectorAll(".fl-tile").length, u: (() => { const t = document.querySelector('.fl-tile[data-g="uranium"]'); return t ? { chip: !!t.querySelector(".ds-st"), figure: !!t.querySelector(".ds-sg"), text: t.textContent } : null; })() }));
+  const r = await s.page.evaluate(() => ({ n: document.querySelectorAll(".fl-tile").length, u: (() => { const t = document.querySelector('.fl-tile[data-g="uranium"]'); return t ? { chip: !!t.querySelector(".ds-st"), figure: !!t.querySelector(".ds-sg"), text: t.textContent, name: t.getAttribute("aria-label"), title: t.title } : null; })() }));
   if (r.n !== 25) bad.push("tiles " + r.n);
   if (!r.u || !r.u.chip || r.u.figure) bad.push("a refused group shows a figure or no state: " + JSON.stringify(r.u));
   if (r.u && /\$0|0\.00/.test(r.u.text)) bad.push("a refused group prints a zero");
+  if (r.u && (!/Not covered/.test(r.u.text) || r.u.name !== "Uranium, Not covered")) bad.push("a refused group is not named as not covered: " + JSON.stringify(r.u));
+  if (r.u && /plan/i.test(r.u.text + " " + r.u.name + " " + r.u.title)) bad.push("a refused group names a plan: " + JSON.stringify(r.u));
   if (s.log.errors.length) bad.push("page errors " + s.log.errors[0]);
   await s.close();
   const t = await open(browser, { mutate, url: "/flows/flowlab/#view=groups" });

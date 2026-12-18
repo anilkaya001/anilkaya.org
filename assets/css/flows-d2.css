@@ -404,7 +404,7 @@
 .flows-body[data-design="2"] .mk-hc { background: linear-gradient(160deg, color-mix(in srgb, var(--tone, var(--label-3)) 10%, transparent), transparent 72%); }
 .flows-body[data-design="2"] .mk-hc + .mk-hc { box-shadow: inset 1px 0 0 var(--sep); }
 .flows-body[data-design="2"] .mk-hc.is-etf:hover { background: color-mix(in srgb, var(--tone, var(--label-3)) 14%, transparent); }
-.flows-body[data-design="2"] .mk-hc.is-cw:hover { background: color-mix(in srgb, var(--tone, var(--label-3)) 14%, transparent); }
+.flows-body[data-design="2"] button.mk-hc:hover { background: color-mix(in srgb, var(--tone, var(--label-3)) 14%, transparent); }
 .flows-body[data-design="2"] .mk-fl-stage { background: none; }
 .flows-body[data-design="2"] .mk-rv-stage { background: none; }
 .flows-body[data-design="2"] .fn-stage { background: none; box-shadow: none; }

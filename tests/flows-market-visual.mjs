@@ -89,9 +89,11 @@ function audit(f, { phone, small = false }) {
   need(netCell && netCell.tone === (EXPECT.net > 0 ? "up" : "down"), "the hero net tide tone does not follow its sign");
   need(phone || (netCell && netCell.spark), "the hero net tide has no path drawn");
   need(netCell && /^Calls /.test(netCell.s) && netCell.s.includes(" · Puts "), "the hero net tide does not name calls and puts");
+  need(netCell && netCell.button && netCell.info && netCell.pop === "dialog" && f.pops["Net tide"].includes("Not a sum over names"), "the hero net tide does not open a disclosure that says it is not the sum over names");
   const parts = netCell ? netCell.s.replace("Calls ", "").split(" · Puts ") : [];
   need(parts.length === 2 && near(parts[0], EXPECT.calls) && near(parts[1], EXPECT.puts), "the hero calls and puts are not the last bucket's legs");
   const b = H["Breadth"];
+  need(b && b.button && b.info && b.pop === "dialog" && f.pops.Breadth.includes("net-sold names"), "the hero breadth does not open its disclosure");
   const tot = market.breadth.bull + market.breadth.bear + market.breadth.flat;
   need(b && b.v === (market.breadth.tilt < 0 ? MINUS : "+") + Math.abs(market.breadth.tilt).toFixed(2), "the hero breadth is not the signed tilt by names");
   need(b && b.bar && b.bar.length === 3, "the breadth bar is not three segments");
@@ -102,6 +104,7 @@ function audit(f, { phone, small = false }) {
   need(b && b.tone === (market.breadth.tilt < 0 ? "down" : "up"), "the hero breadth tone does not follow its sign");
   const pc = H["P/C premium"];
   need(pc && pc.v === market.pcr.premium.toFixed(2), "the hero put to call is not the premium ratio");
+  need(phone || (pc && pc.button && pc.info && pc.pop === "dialog" && f.pops["P/C premium"].includes("Above 1.0")), "the hero put to call does not open its disclosure");
   need(phone ? pc && !pc.shown : pc && pc.shown, "the hero put to call cell is " + (phone ? "shown on a phone, where the first three cells are the hero" : "missing"));
   need(phone || (pc && pc.fill !== null && Math.abs(pc.fill - Math.min(market.pcr.premium / 2, 1)) < 0.02), "the put to call meter is not on a 0 to 2 scale");
   need(phone || (pc && pc.mark !== null && Math.abs(pc.mark - 0.5) < 0.02), "the put to call parity mark is not at 1.0");
@@ -149,7 +152,7 @@ function audit(f, { phone, small = false }) {
   need(f.leak === 0, "a sector tile chart stays visible on another tab: " + f.leak);
   const G = Object.fromEntries(f.gts.map((g) => [g.label, g]));
   const split = market.premium.netPositive / (Math.abs(market.premium.netPositive) + Math.abs(market.premium.netNegative));
-  need(G["Net premium"] && G["Net premium"].up !== null && Math.abs(G["Net premium"].up - split) < 0.03, "the net premium split is not bullish-leaning names over bullish plus bearish");
+  need(G["Net by name"] && G["Net by name"].up !== null && Math.abs(G["Net by name"].up - split) < 0.03, "the net premium split is not bullish-leaning names over bullish plus bearish");
   need(G["P/C contracts"] && Math.abs(G["P/C contracts"].fill - Math.min(market.pcr.volume / 2, 1)) < 0.02, "the P/C contracts meter is not on a 0 to 2 scale");
   need(G["Call offer share"] && Math.abs(G["Call offer share"].fill - market.aggressor.callLift) < 0.02, "the call offer share meter is not the share");
   need(G["IV rank median"] && Math.abs(G["IV rank median"].fill - market.vol.ivRankMedian) < 0.02, "the IV rank tile meter is not the rank");
@@ -162,6 +165,17 @@ async function run(browser, { phone, patch = null, small = false }) {
   await page.waitForSelector("#mkHero .mk-hc");
   await page.waitForTimeout(1500);
   const first = await page.evaluate(FACTS);
+  const pops = {};
+  for (const k of phone ? ["Net tide", "Breadth"] : ["Net tide", "Breadth", "P/C premium"]) {
+    pops[k] = "";
+    const cell = page.locator("#mkHero button.mk-hc", { has: page.locator(".mk-hc-k", { hasText: k }) });
+    if (!(await cell.count())) continue;
+    await cell.first().click();
+    await page.waitForTimeout(250);
+    pops[k] = await page.evaluate(() => (document.getElementById("fxPop") || { innerText: "" }).innerText);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+  }
   await page.click("#mkT-sectors");
   if (phone) await page.locator("#mkSub button").nth(0).click();
   await page.waitForSelector("#mkSecTides .mk-small");
@@ -172,13 +186,14 @@ async function run(browser, { phone, patch = null, small = false }) {
   await page.waitForTimeout(600);
   const third = await page.evaluate(FACTS);
   await context.close();
-  return { facts: { hero: first.hero, tm: second.tm, tiles: second.tiles, gts: third.gts, leak: third.leak }, errors };
+  return { facts: { hero: first.hero, pops, tm: second.tm, tiles: second.tiles, gts: third.gts, leak: third.leak }, errors };
 }
 
 const DASH = "\u2014";
 const CAP_SCALE = 0.25;
 const CAP_DEFINE = "Each stock's net premium over its total premium, averaged by market value.";
 const CAP_OUTSIDE = "Index options and funds have no market value and are outside it.";
+const CAP_TIDE = "The net tide is the feed's own market-wide measure.";
 const signedPct = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "") + (Math.round(Math.abs(v) * 1000) / 10).toFixed(1) + "%";
 const wholePct = (v) => Math.round(v * 100) + "%";
 const liveOf = (body) => (body && body.keys && body.keys.breadth && body.keys.breadth.payload ? body.keys.breadth : null);
@@ -224,6 +239,7 @@ function capAudit(f, pop, want, { w }) {
   need(c.src === want.src, "the cell is marked " + c.src + ", not " + want.src);
   need(!/UTC|GMT|\bET\b|Eastern|\btape\b/i.test(c.title + " " + pop), "the cell names another zone or the banned word");
   need(pop.includes(CAP_DEFINE) && pop.includes(CAP_OUTSIDE), "the disclosure does not define the measure and say what is outside it");
+  need(want.src === null || pop.includes(CAP_TIDE), "the disclosure does not say what the net tide is");
   if (want.value === null) {
     need(c.v === DASH, "a withheld figure prints " + c.v + ", not a dash");
     need(c.tone === null, "a withheld figure is toned " + c.tone);
@@ -299,7 +315,8 @@ const CAP_MUTANTS = [
   ["coverage is counted by names, not by market value", [["\", \" + F.pct(c.coverage, 0) + \" of market value\"]", "\", \" + F.pct(c.n / c.of, 0) + \" of market value\"]"]], 1],
   ["the cell sits after breadth", [["      capCell(cell),\n    ];", "    ];"], ["    const pp = isNum(pcr.premium), pv = isNum(pcr.volume);", "    cells.push(capCell(cell));\n    const pp = isNum(pcr.premium), pv = isNum(pcr.volume);"]], 0],
   ["the cell does not say which figure it shows", [["tag: h(\"span\", { class: \"mk-hc-src\", \"data-src\": c.src }, word),", "tag: null,"], ["h(\"span\", { class: \"mk-cw-w\" }, word + \" \\u00b7 \")", "null"]], 0],
-  ["the disclosure leaves out what is outside the measure", [["CAP_COPY.net, CAP_COPY.outside, CAP_COPY.scope, CAP_COPY.withheld],", "CAP_COPY.net, CAP_COPY.scope, CAP_COPY.withheld],"]], 0],
+  ["the disclosure leaves out what is outside the measure", [["CAP_COPY.net, CAP_COPY.outside, CAP_COPY.scope, CAP_COPY.tide, CAP_COPY.withheld],", "CAP_COPY.net, CAP_COPY.scope, CAP_COPY.tide, CAP_COPY.withheld],"]], 0],
+  ["the disclosure leaves out what the net tide is", [["CAP_COPY.scope, CAP_COPY.tide, CAP_COPY.withheld],", "CAP_COPY.scope, CAP_COPY.withheld],"]], 0],
 ];
 const MUTANTS = [
   ["tile charts leak onto other tabs", CSS, [["{ .mk-small-p { visibility: inherit; } }", "{ .mk-small-p { visibility: visible; } }"]]],
@@ -311,6 +328,9 @@ const MUTANTS = [
   ["net tide path dropped", JS, [["vals: tv && tideNet !== null ? tv.net : null,", "vals: null,"]]],
   ["net tide from the wrong leg", JS, [["const tideNet = tv ? lastNum(tv.net) : null;", "const tideNet = tv ? lastNum(tv.call) : null;"]]],
   ["tile tone from the wrong sign", JS, [['"data-tone": toneOf(c.net), "data-nil"', '"data-tone": toneOf(-c.net), "data-nil"']]],
+  ["the net tide cell has no disclosure", JS, [["info: tv && tideNet !== null ? disclose(\"Net tide\",", "info: null ? disclose(\"Net tide\","]]],
+  ["the breadth cell has no disclosure", JS, [["info: disclose(\"Breadth\",", "info: null && disclose(\"Breadth\","]]],
+  ["the put to call cell has no disclosure", JS, [["info: disclose(\"P/C premium\",", "info: null && disclose(\"P/C premium\","]]],
   ["ETF cell opens the wrong page", JS, [['href: "/flows/ticker/?t=" + T, cls: "is-etf"', 'href: "/flows/market/?t=" + T, cls: "is-etf"']]],
 ];
 

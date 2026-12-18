@@ -172,6 +172,12 @@ for (const [route, name] of [["/flows/about/", "about"]]) {
   const link = '<a class="flows-skip" href="#docMain">Skip to content</a>';
   const pill = /<header class="topbar">[\s\S]*?<\/header>/.exec(about);
   ok(pill !== null && bypass(about.replace(link, "").replace(pill[0], pill[0] + link)).length > 0, "and a skip link placed after the navigation it should bypass");
+  const signIn = await (await call("/flows/")).text();
+  const aboutLink = (h) => /<a href="\/flows\/about\/"([^>]*)>What Flows is<\/a>/.exec(h);
+  const tall = (h) => { const m = aboutLink(h); return m !== null && /display:inline-flex/.test(m[1]) && /min-height:(2[4-9]|[3-9]\d)px/.test(m[1]); };
+  ok(tall(signIn), "the sign-in card's What Flows is link is at least 24 px high for every reader, not only under the design switch");
+  ok(!tall(signIn.replace(/ style="[^"]*"(>What Flows is)/, "$1")), "PLANTED WRONG BUILD caught: the link with no height");
+  ok(!tall(signIn.replace("min-height:24px", "min-height:18px")), "and a link held to 18 px");
   const css = readRepo("assets/css/flows.css");
   ok(/\.flows-skip\s*\{[^}]*top:-5rem/.test(css) && /\.flows-skip:focus\s*\{[^}]*top:1rem/.test(css), "the skip link is off screen until it is focused");
   ok(/\.flows-auth:focus, \.fx-doc:focus \{ outline: 0; \}/.test(css), "and the main it lands on draws no outline of its own");

@@ -333,7 +333,7 @@
     const p = m.premium || {}, pcr = m.pcr || {}, ag = m.aggressor || {}, vol = m.vol || {};
     const pcrVol = isNum(pcr.volume), pcrPrem = isNum(pcr.premium);
     const rows = [
-      ["Net premium", "Net premium, signed; summed over names, not the market tide", usdS(p.net), p.priced, toneOf(p.net)],
+      ["Net by name", "Net premium, signed; summed over names, not the market tide", usdS(p.net), p.priced, toneOf(p.net)],
       ["P/C contracts", "Put contracts per call, screened names", pcrVol === null ? DASH : pcrVol.toFixed(3), pcr.quotedVolume, null],
       ["P/C premium", "Put premium per call, screened names", pcrPrem === null ? DASH : pcrPrem.toFixed(3), pcr.quotedPremium, null],
       ["Call offer share", "Share of sided call volume that traded at the offer; volume at the midpoint or without a side is left out", pct(ag.callLift), ag.quoted, null],
@@ -435,6 +435,7 @@
     net: "Net premium is net calls minus net puts.",
     outside: "Index options and funds have no market value and are outside it.",
     scope: "So it is not an index of the whole options market.",
+    tide: "The net tide is the feed's own market-wide measure.",
     withheld: "It is withheld under 30 names or under half the market value.",
   };
   const CAP_WHY = {
@@ -493,7 +494,7 @@
           ["Market value covered", c.coverage === null ? null : F.pct(c.coverage, 0)], ["Names carrying the weight", c.effN === null ? null : F.num(c.effN, false, 1)],
           ["Equal weights", c.equal === null ? null : F.pct(c.equal, 1, true)], ["Net premium of these names, not the net tide", c.dollarNet === null ? null : usdS(c.dollarNet)]],
         notes: [why, c.liveWhy ? "The live read was withheld, so the nightly figure stands." : c.liveHeld ? "The live read is not current, so the nightly figure stands." : null,
-          CAP_COPY.net, CAP_COPY.outside, CAP_COPY.scope, CAP_COPY.withheld],
+          CAP_COPY.net, CAP_COPY.outside, CAP_COPY.scope, CAP_COPY.tide, CAP_COPY.withheld],
       }),
     });
   }
@@ -526,17 +527,17 @@
     const cells = [
       cell({ k: tv && tideNet !== null ? "Net tide" : "Net premium", v: usdS(net), tone: toneOf(net),
         s: tv && tideNet !== null ? "Calls " + usdS(lastNum(tv.call)) + " \u00b7 Puts " + usdS(lastNum(tv.put)) : "Session total, all screened names",
-        vals: tv && tideNet !== null ? tv.net : null, title: net === null ? "No net premium was carried this session." : null }),
+        vals: tv && tideNet !== null ? tv.net : null, info: tv && tideNet !== null ? disclose("Net tide", "The feed's own market tide series, last reading. Not a sum over names.") : null, title: net === null ? "No net premium was carried this session." : null }),
       capCell(cell),
     ];
     const bull = isNum(br.bull), bear = isNum(br.bear), flat = isNum(br.flat);
     const bt = bull === null || bear === null || flat === null ? 0 : bull + bear + flat;
-    cells.push(cell({ k: "Breadth", v: signed(br.tilt, 2), tone: toneOf(br.tilt),
+    cells.push(cell({ k: "Breadth", v: signed(br.tilt, 2), tone: toneOf(br.tilt), info: disclose("Breadth", "Net-bought names less net-sold names, over their sum. \u22121 to +1."),
       s: bt ? bull + " bought \u00b7 " + bear + " sold" : "No priced names",
       node: bt ? h("span", { class: "mk-hc-b", role: "img", "aria-label": bull + " names net bought, " + flat + " level, " + bear + " net sold" },
         h("i", { class: "is-pos", style: { width: (bull / bt * 100) + "%" } }), h("i", { class: "is-flat", style: { width: (flat / bt * 100) + "%" } }), h("i", { class: "is-neg", style: { width: (bear / bt * 100) + "%" } })) : null }));
     const pp = isNum(pcr.premium), pv = isNum(pcr.volume);
-    cells.push(cell({ k: "P/C premium", v: pp === null ? DASH : pp.toFixed(2), s: pv === null ? "screened names" : "contracts " + pv.toFixed(2), title: "Put premium per $1 of call premium, screened names; 1.0 is equal.",
+    cells.push(cell({ k: "P/C premium", v: pp === null ? DASH : pp.toFixed(2), s: pv === null ? "screened names" : "contracts " + pv.toFixed(2), info: disclose("P/C premium", "Put premium per $1 of call premium, screened names. Above 1.0, puts lead."),
       node: pp === null ? null : h("span", { class: "mk-mt", role: "img", "aria-label": "Put to call premium of the screened names " + pp.toFixed(2) + ", parity at 1.0", title: "Parity at 1.0, scale 0 to 2" },
         h("i", { class: "mk-mt-f", style: { width: (Math.min(pp / 2, 1) * 100) + "%" } }), h("i", { class: "mk-mt-m", style: { left: "50%" } })) }));
     for (const T of ["SPY", "QQQ", "IWM"]) {
@@ -712,7 +713,7 @@
         "data-share": c.net === null || !total ? null : String(Math.abs(c.net) / total), style: { "--str": strength.toFixed(3) } },
       h("div", { class: "mk-small-h" }, h("span", { class: "mk-small-n", title: c.name }, TIDE_SHORT[c.name] || c.name),
         h("span", { class: "mk-small-g", "aria-hidden": "true" }, c.net === null ? "" : c.net > 0 ? "\u25b2" : c.net < 0 ? "\u25bc" : "\u25ac"), tb(c.net),
-        c.net === null || !total ? null : h("small", { class: "mk-small-s" }, Math.round(Math.abs(c.net) / total * 100) + "% of all sectors' net")));
+        c.net === null || !total ? null : h("small", { class: "mk-small-s" }, Math.round(Math.abs(c.net) / total * 100) + "% of absolute net")));
       const plot = h("div", { class: "mk-small-p" });
       cell.append(plot);
       tm.append(cell);
@@ -738,7 +739,7 @@
     const session = useLive ? lb.session : reg && reg.sessionDate;
     staleMark("mkSecTidesCard", session, "sector tides", calmOf({ opening, fellBack, session, at: liveTs[liveTs.length - 1] }, "sector tide"));
     infoInto("mkSecTidesCard", "sector tides", () => ({
-      title: "Sector tides", lead: "Net option premium through the session for each of the eleven sectors, on one shared scale so heights compare.",
+      title: "Sector net tides", lead: "Net option premium through the session for each of the eleven sectors, on one shared scale so heights compare.",
       facts: [["Source", useLive ? "live:breadth" : "regime"], ["Session", session || null], ["Scale", "±" + usd(peak)]],
       notes: ["Net is net call premium minus net put premium, cumulative; the feed's sector tide is assumed cumulative, and the session value is the last row.", "Tile area is the net size, floored at " + Math.round(TM_FLOOR * 100) + "% of the largest so a small sector stays readable; colour is the strength, and the triangle gives the sign. The percent is a sector's share of all sectors' absolute net premium."],
     }));
@@ -766,7 +767,8 @@
       if (!host) continue;
       const { regRow, path, net, src, session } = tides[T];
       const curve = reg && reg.volCurve && reg.volCurve.byIndex ? reg.volCurve.byIndex[T] : null;
-      const iv30 = curve && Array.isArray(curve.iv) && Array.isArray(curve.tenors) ? isNum(curve.iv[curve.tenors.indexOf(30)]) : null;
+      const lvr = okFeed(HERO.lv) && HERO.lv.index && newer(HERO.lv.session, reg) ? HERO.lv.index[T] : null;
+      const iv30 = lvr && lvr.status === "ok" ? isNum(lvr.iv30) : curve && Array.isArray(curve.iv) && Array.isArray(curve.tenors) ? isNum(curve.iv[curve.tenors.indexOf(30)]) : null;
       const flow = reg && reg.fundFlows && reg.fundFlows.byEtf ? reg.fundFlows.byEtf[T] : null;
       const f20 = flow && flow.status === "ok" ? isNum(flow.cum20Usd) : null;
       const z20 = flow && flow.status === "ok" ? isNum(flow.z20) : null;
@@ -778,7 +780,7 @@
         continue;
       }
       const tideMetric = net !== null || own === null
-        ? UI.metric("Net premium", usdS(net), { tone: toneOf(net), state: gap(net, regime, regRow, "The " + T + " tide") })
+        ? UI.metric("Net premium", usdS(net), { tone: toneOf(net), sub: net === null ? null : "its holdings", state: gap(net, regime, regRow, "The " + T + " tide") })
         : UI.metric("Own net", usdS(own), { tone: toneOf(own), sub: T + " options" });
       host.append(UI.metrics([
         tideMetric,
@@ -789,12 +791,12 @@
       host.append(plot);
       if (drawn(path) >= 2) {
         C.line(plot, { series: [{ values: path, format: usdS }], twoTone: true, zero: true, yDomain: shared, height: roomH(plot, 240, 64, 4), xAxis: false, yTicks: false,
-          label: T + " options tide", readout: (i) => [C.part(T, "k"), tb(path[i])] });
+          label: T + " holdings' options tide", readout: (i) => [C.part(T, "k"), tb(path[i])] });
       }
       staleMark("mkEtf" + T + "Card", session, T, calmOf(tides[T], T + " tide"));
       infoInto("mkEtf" + T + "Card", T.toLowerCase(), () => ({
-        title: T, lead: "The ETF's own options tide, its creation and redemption flow, and its fixed-tenor implied volatility.",
-        facts: [["Tide source", src || DASH], ["Session", session], ["Scale", "shared by SPY, QQQ and IWM, " + usdS(shared[0]) + " to " + usdS(shared[1])], ["Own net premium", regRow ? usdS(regRow.ownNet) : null],
+        title: T, lead: "Net premium of the options on its holdings, its creation and redemption flow, and its fixed-tenor implied volatility.",
+        facts: [["Tide source", src || DASH], ["IV 30d source", iv30 === null ? null : lvr && lvr.status === "ok" ? "live read" : "nightly"], ["Session", session], ["Scale", "shared by SPY, QQQ and IWM, " + usdS(shared[0]) + " to " + usdS(shared[1])], ["Own net premium", regRow ? usdS(regRow.ownNet) : null],
           ["Constituents agree", regRow && typeof regRow.agree === "boolean" ? (regRow.agree ? "yes" : "no") : null],
           ["Creations today", flow && flow.status === "ok" ? usdS(flow.changeUsd) : null], ["20-session z, vs its own history", z20 === null ? (flow && flow.reason) || null : F.signed(z20, 2)]],
         notes: [net === null && own !== null ? "No " + T + " tide was carried, so Own net is the premium in " + T + "'s own options, not its holdings." : null,
@@ -1064,6 +1066,7 @@
     let live = lk.market, breadth = lk.breadth;
     HERO.lb = breadth;
     const liveVol = lk.vol;
+    HERO.lv = liveVol;
     if (!m) return;
     if (typeof m === "object") m.__updatedAt = marketUpdatedAt;
     const n = unreadable(m) ? null : isNum(m.n);
@@ -1127,7 +1130,7 @@
       LENS.day = LENS.uni ? universe.sessionDate : null;
       if (lk.strips && okFeed(lk.strips)) LENS.strips = lk.strips;
       b.paintMovers(movers);
-      textInfo("mkMoversCard", "extremes", $("mktMovers"), "Extremes", () => ({ notes: [($("mktMovers") || {}).dataset && $("mktMovers").dataset.pop,
+      textInfo("mkMoversCard", "extremes", $("mktMovers"), "Extremes", () => ({ notes: [($("mktMovers") || {}).dataset && $("mktMovers").dataset.pop, $("mktMovers").dataset.note,
         "Ranked over the whole screened universe, not over the board. Only names the board went deep on have a card."] }));
       b.paintAgainst([boardLong, boardShort], movers);
       textInfo("mkAgainstCard", "against the prints", $("mktAgainst"), "Against the prints", () => ({ notes: [

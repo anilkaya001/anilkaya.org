@@ -760,6 +760,9 @@ try {
   ok(!read.movers.includes("AI9"),
      "the ninth riser is the one cut, which is what makes the 8 of 9 a measurement");
   const moverNote = sayAll(moversWhy);
+  ok(/IV-days \(m\): the day's change over the daily move the prior close's IV implies\./.test(moverNote), `the disclosure defines IV-days (${moverNote.slice(0, 200)})`);
+  ok(/Calls and Puts rank names by net premium, calls less puts\. Negative means puts lead\./.test(moverNote), "and says what the sign of the Puts column means");
+  ok(/ \u00b7 net premium$/.test((head("Calls") || {}).cut || "") && / \u00b7 net premium$/.test((head("Puts") || {}).cut || ""), "the Calls and Puts titles name the figure they rank");
   ok(/254 of 260 screened names could be ranked by change and 250 by net premium/.test(moverNote),
      `the population line reads the publisher's own denominators (${read.moverPop})`);
   ok(/6 quoted no change and 10 no net premium, and those names are in no column/.test(moverNote),
@@ -1796,14 +1799,17 @@ await showTab(pg, "#mkSeason");
         [m.querySelector(".ui-metric-l").textContent.trim(), m.querySelector(".ui-metric-v").textContent.trim()]));
       return {
         tideTabs: [...document.querySelectorAll("#mkTideSeg .ui-seg-i")].map((b) => b.textContent.trim()),
+        secTitle: document.getElementById("mkSecTidesCardT").textContent, secShort: document.getElementById("mkSecTidesCard").dataset.short || null,
         tideNet: metrics("mkTideLegs").Net,
         smalls: [...document.querySelectorAll("#mkSecTides .mk-small")].map((c) => ({
           n: c.querySelector(".mk-small-n").textContent, full: c.querySelector(".mk-small-n").getAttribute("title"),
-          v: c.querySelector(".mk-small-h b").textContent,
+          v: c.querySelector(".mk-small-h b").textContent, s: c.querySelector(".mk-small-s") ? c.querySelector(".mk-small-s").textContent : null,
           chart: Boolean(c.querySelector("svg[role=img]")), empty: c.querySelector("[data-empty]") ? c.querySelector("[data-empty]").getAttribute("data-empty") : null,
           svgH: c.querySelector("svg[role=img]") ? Number(c.querySelector("svg[role=img]").getAttribute("height")) : null,
         })),
         spy: metrics("mkEtfSPY"), qqq: metrics("mkEtfQQQ"), iwm: metrics("mkEtfIWM"),
+        subs: Object.fromEntries(["SPY", "IWM"].map((t) => [t, Object.fromEntries([...document.querySelectorAll("#mkEtf" + t + " .ui-metric")].map((m) => [m.querySelector(".ui-metric-l").textContent.trim(), (m.querySelector(".ui-metric-s") || {}).textContent || null]))])),
+        spyChart: (document.querySelector("#mkEtfSPY svg[role=img]") || { getAttribute: () => null }).getAttribute("aria-label"),
         etfCharts: ["SPY", "QQQ", "IWM"].map((t) => document.querySelectorAll("#mkEtf" + t + " svg[role=img]").length),
         expiry: metrics("mkExpiry"),
         gauge: (document.querySelector("#mkExpiry .mk-gauge") || {}).textContent || "",
@@ -1830,6 +1836,8 @@ await showTab(deepPage, "#mkTideSeg");
     eq(await deepPage.evaluate(() => document.querySelector("#mkTideLegs .ui-metric .ui-metric-v").textContent.trim()), "+$8.0M",
       "and switching to the zero-day view redraws the legs off the zero-day series");
 
+    eq(depth.secTitle, "Sector net tides", "the heat map's heading names its measure, the net tide the hero uses the word for");
+    eq(depth.secShort, "Net tides", "and the phone's module switch gives it a short label");
     eq(depth.smalls.length, 11, "the sector tides are eleven small multiples, one per sector");
     ok(depth.smalls.filter((c) => c.chart).length === 10 && depth.smalls.some((c) => c.empty === "unavailable"),
        "ten draw their session path, and the one the feed refused says it is unavailable rather than drawing flat");
@@ -1840,7 +1848,15 @@ await showTab(deepPage, "#mkTideSeg");
     ok(depth.smalls.some((c) => c.n === "Cyclicals" && c.full === "Consumer Cyclical"),
        "with the long feed sector names shortened to fit a small cell, and the full name kept on the cell");
     ok(depth.smalls.every((c) => c.n.length <= 13), `and no short name longer than a small cell holds (${depth.smalls.map((c) => c.n).join(", ")})`);
+    const absNets = SECTOR_NAMES.map((_, k) => (k === 8 ? 0 : Math.abs((k - 5) * 2)));
+    const absTotal = absNets.reduce((x, y) => x + y, 0);
+    const shareOf = Object.fromEntries(SECTOR_NAMES.map(([name], k) => [name, k === 8 ? null : Math.round(absNets[k] / absTotal * 100) + "% of absolute net"]));
+    ok(depth.smalls.every((c) => c.s === shareOf[c.full]), `each tile's share names its base, the sector's net over the sum of absolute nets (${depth.smalls.map((c) => c.full + ": " + c.s).join("; ")})`);
+    ok(!depth.smalls.some((c) => /all sectors/.test(c.s || "")), "and none calls it a share of all sectors' net, which the printed nets do not add up to");
 
+    eq(depth.subs.SPY["Net premium"], "its holdings", "the ETF's Net premium says whose options it covers: the fund's holdings, not the fund");
+    ok(depth.spyChart && depth.spyChart.startsWith("SPY holdings' options tide") && !/SPY options tide/.test(depth.spyChart), `and so does the chart's own name (${depth.spyChart})`);
+    ok(depth.subs.IWM["Net premium"] === "its holdings", "an ETF whose tide is carried reads the same");
     eq(depth.spy["Net premium"], "−$24.0M",
       "the SPY module reads its own options tide off the live layer's ETF series, which is as new as the regime's");
     eq(depth.iwm["Net premium"], "+$50.0M", "IWM, which the live market layer does not carry, falls back to the regime's ETF tide");
@@ -1864,6 +1880,27 @@ await showTab(deepPage, "#mkTideSeg");
     eq(depth.vol.Term, "Contango", "and names the term shape in one word");
     eq(depth.vol.Correlation, "0.12", "with the implied correlation");
     eq(depth.volChart, 1, "over the three index curves on one sqrt-tenor chart");
+
+    const LIVE_VOL = (session) => ({ status: "ok", session, fresh: { readAt: new Date().toISOString() },
+      index: { SPY: { status: "ok", iv30: 0.158, rv: 0.12, ivRank: 33 }, QQQ: { status: "ok", iv30: 0.19 }, IWM: { status: "ok", iv30: 0.21 } } });
+    for (const [session, want] of [[EXPECTED, "15.8%"], ["2000-01-03", "13.0%"]]) {
+      const ivPage = await openMarket({ viewport: { width: 1440, height: 1000 }, routes: [
+        ["**/api/flows/regime", json(REGIME)],
+        ["**/api/flows/universe", json(UNIVERSE)],
+        ["**/api/flows/lk?k=vol", json(LIVE_VOL(session))],
+      ] });
+      await ivPage.waitForSelector("#mkVol .ui-metric", { state: "attached" });
+      await painted(ivPage);
+      const ivs = await ivPage.evaluate(() => {
+        const val = (id) => { const m = [...document.querySelectorAll("#" + id + " .ui-metric")].find((n) => n.querySelector(".ui-metric-l").textContent.trim() === "IV 30d"); return m ? m.querySelector(".ui-metric-v").textContent.trim() : null; };
+        const hero = [...document.querySelectorAll("#mkHero .mk-hc")].find((c) => c.querySelector(".mk-hc-k").textContent === "SPY");
+        return { hero: hero ? hero.querySelector(".mk-hc-s").textContent : null, card: val("mkEtfSPY"), vol: val("mkVol") };
+      });
+      eq(ivs.vol, want, "the Volatility card reads " + want + " for a live read dated " + session);
+      eq(ivs.card, want, "and the SPY card reads the same source");
+      ok(ivs.hero && ivs.hero.includes("IV 30d " + want), "and so does the hero SPY tile (" + ivs.hero + ")");
+      await ivPage.close();
+    }
 
     deep(depth.radarTabs, [["Rich", false], ["Cheap", false], ["Bullish", false], ["Bearish", false]],
       "the radar offers all four screens");
@@ -2032,6 +2069,7 @@ await showTab(deepPage, "#mkRadarSeg");
     eq(b.iwm["Own net"], "+$5.5M",
        "an IWM tide the feed did not carry shows the ETF's own options net premium, labelled as such, instead of a pending dash");
     eq(b.iwm["Net premium"], undefined, "and does not print it under the tide's label");
+    eq(await openB.evaluate(() => { const m = [...document.querySelectorAll("#mkEtfIWM .ui-metric")].find((x) => x.querySelector(".ui-metric-l").textContent.trim() === "Own net"); return m ? (m.querySelector(".ui-metric-s") || {}).textContent : null; }), "IWM options", "the own-options figure keeps its own sub, so the two measures stay told apart");
     deep(b.waiting.filter((id) => id !== "mkTideCard"), [], "no ETF or sector-tide module waits on data that exists");
     const overB = await openB.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     ok(overB <= 1, `no horizontal overflow at 390px with the opening chips drawn (${overB}px)`);

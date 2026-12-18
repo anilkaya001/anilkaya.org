@@ -466,7 +466,7 @@
     const short = EXAMPLE_SHORT.slice(0);
     if (names.length) { said[0] = "What is new for " + names[0] + "?"; short[0] = "New for " + names[0]; }
     exampleHost.replaceChildren(...said.map((q, i) => h("button", {
-      type: "button", class: "ak-example", title: q, "aria-label": q,
+      type: "button", class: "ak-example", title: q,
       onclick: () => { input.value = q; grow(); try { input.focus(); } catch (e) { } },
     }, h("span", { class: "ak-example-s" }, short[i]), h("span", { class: "visually-hidden" }, q))));
   }

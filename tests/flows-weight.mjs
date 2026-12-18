@@ -635,6 +635,10 @@ for (const [name, d] of Object.entries(COUNT_AND_CUE.routes)) { CEILING_KIB[name
 for (const [name, n] of Object.entries(COUNT_AND_CUE.deferred)) DEFERRED_KIB[name] += n / 1024;
 for (const [name, d] of Object.entries(SWARM_LABELS.routes)) { CEILING_KIB[name] += (d.raw || 0) / 1024; GZIP_KIB[name] += (d.gzip || 0) / 1024; CSS_KIB[name] += (d.css || 0) / 1024; CSS_GZIP_KIB[name] += (d.cssGzip || 0) / 1024; }
 CEILING_KIB.overviewPage += NAMES_ROWS.homeBytes / 1024;
+const MARKET_WORDS = { od: "UX-2026-12-18c", bytes: 718, gzip: 230, deferredBytes: 350, why: "the 2026-12-18 user swarm on the Market page: the hero's net tide, breadth and put to call open a disclosure, the ETF cells and the Volatility card take one source for implied volatility and say whose options the tide covers, the cap-weighted sheet says what the net tide is, the Extremes columns and the Floor legend say what they rank (flows-market.js 718 B raw and 230 B gzip, the deferred chunk 243 B and the Floor 107 B raw, measured with node tests/flows-weight.mjs); no CSS byte moves" };
+CEILING_KIB.marketPage += MARKET_WORDS.bytes / 1024;
+GZIP_KIB.marketPage += MARKET_WORDS.gzip / 1024;
+DEFERRED_KIB.marketPage += MARKET_WORDS.deferredBytes / 1024;
 GZIP_KIB.overviewPage += NAMES_ROWS.homeGzip / 1024;
 const NAMES_MOVES = { od: "DIR-2026-12-06-D3", bytes: 1483, gzip: 475, d2Bytes: 634, d2Gzip: 91, why: "the owner's direction of 2026-12-06, names and logos wherever a ticker is the subject, on Moves: under the design switch flows-moves.js puts a 16 px mark before the ticker of every row of its two lists and before the selected name in its panel, and writes the company's name into the row's title and spoken label and beside the sector in the panel (1,483 B raw); the design sheet makes the ticker's column room for the mark at three widths (634 B)" };
 CEILING_KIB.movesPage += NAMES_MOVES.bytes / 1024;
@@ -814,7 +818,7 @@ for (const m of measured) {
 }
 
 {
-  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + RT_STRIKES.bytes + RT_FALL.bytes + RT_ALERTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes + MARKET_TIDE_LATER.bytes, gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + RT_STRIKES.gzip + RT_FALL.gzip + RT_ALERTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + NETMAP_FIND.cssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
+  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + RT_STRIKES.bytes + RT_FALL.bytes + RT_ALERTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes + MARKET_TIDE_LATER.bytes + MARKET_WORDS.bytes, gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + RT_STRIKES.gzip + RT_FALL.gzip + RT_ALERTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip + MARKET_WORDS.gzip, css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + NETMAP_FIND.cssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes, cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip };
   eq(judge(base).join("; "), "", "the ledger judge passes today's market route");
   ok(judge({ ...base, gzip: base.gzip + 8 * 1024 }).length > 0,
      "the judge fails a route inflated by 8 KiB of gzip");
