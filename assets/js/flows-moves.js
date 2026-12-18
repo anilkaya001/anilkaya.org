@@ -688,6 +688,7 @@
 
   function select(t, o = {}) {
     S.sel = t;
+    keep({ t });
     const host = $("mvPlot");
     for (const el of host.querySelectorAll(".pt")) {
       const on = el.dataset.t === t;
@@ -762,8 +763,16 @@
     paint();
   }
 
+  function keep(o) {
+    const q = new URLSearchParams(location.hash.slice(1));
+    for (const k in o) { if (o[k]) q.set(k, o[k]); else q.delete(k); }
+    const h = String(q);
+    try { history.replaceState(null, "", location.pathname + location.search + (h ? "#" + h : "")); } catch (e) { return; }
+  }
+
   function redraw() {
     if (!S.model) return;
+    keep({ dir: S.dir, earn: S.earn ? "1" : "", sector: S.sector });
     paintFilters(S.model);
     drawPlot();
     paintLists();
@@ -962,6 +971,11 @@
     S.day = u.sessionDate || null;
     S.generatedAt = typeof u.generatedAt === "string" ? u.generatedAt : null;
     UI.freshness({ sessionDate: u.sessionDate, generatedAt: u.generatedAt, updatedAt: u.__updatedAt, source: "universe" });
+    const hq = new URLSearchParams(location.hash.slice(1)), hs = hq.get("sector"), ht = (hq.get("t") || "").toUpperCase();
+    S.dir = ["up", "down"].includes(hq.get("dir")) ? hq.get("dir") : null;
+    S.earn = hq.get("earn") === "1";
+    S.sector = hs && S.rows.some((r) => (r.sector || "__none") === hs) ? hs : "";
+    if (S.known.has(ht)) S.sel = ht;
     paint();
     if (ASSET) ASSET.load().then(() => { named($("mvApart")); named($("mvNow")); named($("mvRail")); }).catch(() => {});
     const rt = UI.rt && UI.rt.connect({ topics: ["px"] });

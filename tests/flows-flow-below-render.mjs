@@ -17,13 +17,14 @@ const HTML = PAGES.unusualPage({ username: "test" });
 const CHUNK = "/assets/js/flows-unusual-below.js";
 const SINGLE_FILE_BYTES = 60177;
 const FLOWLAB_DRILL_BYTES = 1203;
+const SIDE_KEPT = { bytes: 278, why: "the Flow page keeps its Calls and Puts choice in the address beside the tab, reads it before the first paint and writes it on a pick, so Back from a ticker page returns to the same list (flows-unusual.js 278 B)" };
 const SESSION = "2026-09-29";
 
 {
   const eager = fs.statSync(path.join(ROOT, "assets/js/flows-unusual.js")).size;
   const chunk = fs.statSync(path.join(ROOT, "assets/js/flows-unusual-below.js")).size;
   ok(SINGLE_FILE_BYTES - eager >= 29 * 1024, `THE FIRST-PAINT FILE IS AT LEAST 29 KB SMALLER THAN THE SINGLE FILE IT REPLACED, the head chips that state the whole session costing 958 B of the first paint: ${eager} B against ${SINGLE_FILE_BYTES} B (${SINGLE_FILE_BYTES - eager} B freed)`);
-  ok(chunk + eager < SINGLE_FILE_BYTES + 7424 + FLOWLAB_DRILL_BYTES + 958, `and the two files together are within 7.25 KB of it, plus the ${FLOWLAB_DRILL_BYTES} B of the Flow Lab contract button the feed rows carry when the drill is on the page and the 958 B of the whole-session chips (${chunk + eager} B): a visit pays the same bytes`);
+  ok(chunk + eager < SINGLE_FILE_BYTES + 7424 + FLOWLAB_DRILL_BYTES + 958 + SIDE_KEPT.bytes, `and the two files together are within 7.25 KB of it, plus the ${FLOWLAB_DRILL_BYTES} B of the Flow Lab contract button the feed rows carry when the drill is on the page and the 958 B of the whole-session chips (${chunk + eager} B): a visit pays the same bytes`);
   ok(!new RegExp(`<script[^>]+${CHUNK.replace(/\./g, "\\.")}`).test(HTML), "the chunk is not a script src of the page");
   eq(HTML.match(/<i\b[^>]*data-defer="flow-below"[^>]*>/g).length, 1, "the page declares the flow-below group once");
   const first = read("assets/js/flows-unusual.js");
@@ -170,6 +171,42 @@ try {
     eq(requested(log).length, 1, "one request for the chunk");
     eq(errors, [], "no page error");
     await context.close();
+  }
+
+  {
+    const side = (page) => page.evaluate(() => [...document.querySelectorAll("#uaFilters [role=tab]")].map((b) => b.textContent.trim() + ":" + b.getAttribute("aria-selected")).join(" "));
+    const total = alertsPayload().rows.length;
+    const puts = alertsPayload().rows.filter((r) => r.cp === "P").length;
+    const { context, page, errors } = await open(browser, {});
+    await page.goto("https://example.test/flows/unusual/#view=voi&f=P", { waitUntil: "commit" });
+    await firstPaintReady(page);
+    await page.waitForFunction(() => document.querySelector("#uaFilterNote") && /puts only/i.test(document.getElementById("uaFilterNote").textContent), null, { timeout: 15000 });
+    eq(await side(page), "All:false Calls:false Puts:true", "AN ADDRESS WITH THE SIDE IN IT OPENS ON THAT SIDE: Puts is the pressed button");
+    eq(await page.evaluate(() => location.hash), "#view=voi&f=P", "and the load leaves the address as it was");
+    ok(new RegExp("^" + puts + " of " + total + " shown$").test(await page.evaluate(() => document.querySelector(".fu-count").textContent.trim())), "the count agrees with the side");
+    await page.click('#uaFilters [role=tab]:has-text("Calls")');
+    eq(await page.evaluate(() => location.hash), "#view=voi&f=C", "pressing Calls rewrites the side in the address");
+    await page.click('#uaFilters [role=tab]:has-text("All")');
+    eq(await page.evaluate(() => location.hash), "#view=voi", "All takes it out");
+    await page.click('#uaFilters [role=tab]:has-text("Puts")');
+    await page.click('#fdTabs [data-tab="names"]');
+    eq(await page.evaluate(() => location.hash), "#view=names&f=P", "a change of tab keeps the side");
+    await page.reload({ waitUntil: "commit" });
+    await firstPaintReady(page);
+    eq(await side(page), "All:false Calls:false Puts:true", "AND SO DOES A RELOAD, WHICH IS WHAT BACK FROM A TICKER PAGE IS");
+    await context.close();
+    const fresh = await open(browser, {});
+    await fresh.page.goto("https://example.test/flows/unusual/", { waitUntil: "commit" });
+    await firstPaintReady(fresh.page);
+    await fresh.page.click('#uaFilters [role=tab]:has-text("Puts")');
+    eq(await fresh.page.evaluate(() => location.hash), "#view=network&f=P", "with no address yet the first pick writes the tab it is on");
+    await fresh.context.close();
+    const odd = await open(browser, {});
+    await odd.page.goto("https://example.test/flows/unusual/#view=voi&f=X", { waitUntil: "commit" });
+    await firstPaintReady(odd.page);
+    eq(await side(odd.page), "All:true Calls:false Puts:false", "a side the page does not know is All");
+    eq([...errors, ...odd.errors], [], "no page error");
+    await odd.context.close();
   }
 
   {

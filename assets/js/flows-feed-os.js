@@ -118,7 +118,7 @@
     for (const t of TABS) { const on = t === tab; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; }
     for (const m of MODS) { const on = m.dataset.tab === key; m.toggleAttribute("data-on", on); m.inert = !on; }
     if (focus) tab.focus();
-    if (!quiet) { try { history.replaceState(null, "", "#view=" + key); } catch (error) { void error; } }
+    if (!quiet) { try { history.replaceState(null, "", "#view=" + key + (/&.*/.exec(location.hash) || [""])[0]); } catch (error) { void error; } }
     later();
   }
   for (const [i, t] of TABS.entries()) {

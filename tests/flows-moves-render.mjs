@@ -294,6 +294,7 @@ const FAKE_RT = `(() => { const UI = window.FlowsUI; const cbs = {};
 
 async function mount(browser, w, h, o = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce", ...(o.context || {}) });
+  if (o.init) await ctx.addInitScript(o.init);
   const page = await ctx.newPage();
   if (o.now) await page.clock.setFixedTime(new Date(o.now));
   const errors = [];
@@ -328,7 +329,7 @@ async function mount(browser, w, h, o = {}) {
     if (u.pathname === "/flows/ticker/") return r.fulfill({ contentType: "text/html", body: "<title>ticker</title><p>ticker stub</p>" });
     return r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML });
   });
-  await page.goto("https://example.test/flows/moves/");
+  await page.goto("https://example.test/flows/moves/" + (o.hash || ""));
   await page.waitForSelector("#mv[data-ready]", { timeout: 15000 });
   await page.waitForTimeout(o.settle === undefined ? 350 : o.settle);
   return { ctx, page, errors, asked, cardHits };
@@ -683,6 +684,97 @@ async function sectorsBlock(browser, js, P, same) {
 const VIEWPORTS = [[1440, 820, {}], [1024, 768, {}], [390, 844, { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]];
 
 class Stop extends Error {}
+async function hashBlock(browser, js, P, same) {
+  const M0 = model(DEC);
+  const ranked = M0.all.filter((x) => !x.event).sort(byA);
+  const riser = M0.plotted.filter((x) => x.event && x.m > 0).sort(byA)[0];
+  const shown = (f) => M0.plotted.filter((x) => !(f.dir === "up" && !(x.m > 0)) && !(f.dir === "down" && !(x.m < 0)) && !(f.earn && x.event !== true) && !(f.sector && (x.sector || "__none") !== f.sector)).length;
+  const countOf = (f) => shown(f) + " of " + M0.plotted.length + " shown";
+  const params = async (page) => Object.fromEntries(new URLSearchParams(await page.evaluate(() => location.hash.slice(1))));
+  const read = (page) => page.evaluate(() => ({
+    up: document.querySelector('#mvDir [data-dir="up"]').getAttribute("aria-pressed"),
+    down: document.querySelector('#mvDir [data-dir="down"]').getAttribute("aria-pressed"),
+    earn: document.getElementById("mvEarn").getAttribute("aria-pressed"),
+    sector: document.getElementById("mvSector").value,
+    count: document.getElementById("mvCount").textContent,
+    clear: !document.getElementById("mvClear").hidden,
+  }));
+  const idle = { up: "false", down: "false", earn: "false", sector: "", count: countOf({}), clear: false };
+  P(riser !== undefined, "the universe holds a riser that reports soon");
+  {
+    const { ctx, page, errors } = await mount(browser, 1440, 820, { js });
+    const len = await page.evaluate(() => history.length);
+    same(await params(page), {}, "a fresh page has no address state: nothing is pinned at load");
+    await page.click('#mvNow .mv-row[data-t="' + ranked[1].t + '"]');
+    same(await params(page), { t: ranked[1].t }, "picking a name writes it alone");
+    await page.click('#mvDir [data-dir="up"]');
+    await page.click("#mvEarn");
+    await page.selectOption("#mvSector", "Financials");
+    same(await params(page), { t: ranked[1].t, dir: "up", earn: "1", sector: "Financials" }, "each filter is added beside the name");
+    await page.click("#mvClear");
+    same(await params(page), { t: ranked[1].t }, "Clear takes the filters out and keeps the name");
+    await page.click('#mvDir [data-dir="down"]');
+    await page.click('#mvDir [data-dir="down"]');
+    same(await params(page), { t: ranked[1].t }, "pressing a direction twice leaves no direction");
+    P(await page.evaluate(() => history.length) === len, "none of it adds a history entry");
+    P(errors.length === 0, "and no page error: " + errors.join("; "));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await mount(browser, 1440, 820, { js });
+    await page.click("#mvEarn");
+    same(await page.evaluate(() => location.hash), "#earn=1", "the default selection is never pinned: only the pressed filter is in the address");
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await mount(browser, 1440, 820, { js, hash: "#dir=up&earn=1&t=" + riser.t });
+    same(await read(page), { ...idle, up: "true", earn: "true", count: countOf({ dir: "up", earn: true }), clear: true }, "an address with Up and Earnings week opens with both pressed and the count they give");
+    same((await railKv(page)).big, riser.t, "and the name in the address is the one selected");
+    await page.goto("https://example.test/flows/ticker/?t=" + riser.t);
+    await page.goBack();
+    await page.waitForSelector("#mv[data-ready]", { timeout: 15000 });
+    await page.waitForTimeout(350);
+    same(await read(page), { ...idle, up: "true", earn: "true", count: countOf({ dir: "up", earn: true }), clear: true }, "after Back from the ticker page the filters are still on");
+    same((await railKv(page)).big, riser.t, "and so is the name");
+    await page.click("#mvClear");
+    same((await read(page)).count, countOf({}), "Clear still shows every name");
+    P(errors.length === 0, "no page error: " + errors.join("; "));
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await mount(browser, 1440, 820, { js, hash: "#dir=sideways&earn=yes&sector=Nonexistent&t=ZZZZ" });
+    same(await read(page), idle, "an address with values the page does not know leaves every filter off");
+    same((await railKv(page)).big, ranked[0].t, "and the first name is selected");
+    P(errors.length === 0, "no page error: " + errors.join("; "));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await mount(browser, 1440, 820, { js, hash: "#t=" + ranked[2].t.toLowerCase() });
+    same((await railKv(page)).big, ranked[2].t, "a name in lower case in the address is found");
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await mount(browser, 1440, 820, { js, hash: "#x=1&dir=up" });
+    await page.click('#mvDir [data-dir="down"]');
+    same(await params(page), { x: "1", dir: "down" }, "a parameter the page does not own survives a change of filter");
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await mount(browser, 1440, 820, { js, init: "history.replaceState = () => { throw new DOMException('too many calls', 'SecurityError'); };" });
+    await page.click('#mvDir [data-dir="up"]');
+    same((await read(page)).count, countOf({ dir: "up" }), "a refused address change leaves the filter working");
+    P(errors.length === 0, "and throws nothing: " + errors.join("; "));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await mount(browser, 390, 844, { js, context: VIEWPORTS[2][2], hash: "#dir=down&earn=1" });
+    same(await read(page), { ...idle, down: "true", earn: "true", count: countOf({ dir: "down", earn: true }), clear: true }, "on a phone the same address restores the same filters");
+    await page.click("#mvEarn");
+    same(await params(page), { dir: "down" }, "and a change is written back");
+    await ctx.close();
+  }
+}
+
 async function exercise(browser, js, early, only) {
   const problems = [];
   const P = (c, m) => { if (c) { checks++; return; } problems.push(m); if (early) throw new Stop(m); };
@@ -693,6 +785,7 @@ async function exercise(browser, js, early, only) {
   try {
     if (only === "sectors") { await sectorsBlock(browser, js, P, same); return problems; }
     if (only === "parts") { await partsBlock(browser, js, P, same); return problems; }
+    if (only === "hash") { await hashBlock(browser, js, P, same); return problems; }
     for (const [w, h, extra] of VIEWPORTS) {
       const phone = w < 900;
       const { ctx, page, errors, asked } = await mount(browser, w, h, { context: extra, js });
@@ -1185,6 +1278,11 @@ if (PART[0] === 0) {
   eq(bad, [], "the page passes the whole exercise: " + bad.slice(0, 3).join(" | "));
 }
 
+if (PART[0] === 2) {
+  const bad = await exercise(browser, undefined, false, "hash");
+  eq(bad, [], "the address keeps the filters and the name: " + bad.slice(0, 3).join(" | "));
+}
+
 const rungFailures = (src) => {
   const bad = [];
   const sb = { globalThis: null };
@@ -1337,6 +1435,23 @@ for (const [i, [name, from, to]] of SEC_MUTANTS.entries()) {
   ok(JS.split(from).length === 2, "the planted build changes the module exactly once: " + name);
   if (!mine(i)) continue;
   const problems = await exercise(browser, JS.replace(from, to), true, "sectors").catch((e) => ["threw: " + String(e.message).split("\n")[0]]);
+  ok(problems.length > 0, "PLANTED WRONG BUILD CAUGHT: " + name + " (first: " + problems[0] + ")");
+}
+
+const HASH_MUTANTS = [
+  ["a filter change never writes the address", 'keep({ dir: S.dir, earn: S.earn ? "1" : "", sector: S.sector });', ""],
+  ["a pick never writes the name", "keep({ t });", ""],
+  ["Earnings week is not read from the address", 'S.earn = hq.get("earn") === "1";', "S.earn = false;"],
+  ["a sector the universe lacks is trusted", 'S.sector = hs && S.rows.some((r) => (r.sector || "__none") === hs) ? hs : "";', 'S.sector = hs || "";'],
+  ["a direction the page lacks is trusted", 'S.dir = ["up", "down"].includes(hq.get("dir")) ? hq.get("dir") : null;', 'S.dir = hq.get("dir");'],
+  ["every change adds a history entry", 'history.replaceState(null, "", location.pathname + location.search', 'history.pushState(null, "", location.pathname + location.search'],
+  ["a refused address change breaks the filter", 'try { history.replaceState(null, "", location.pathname + location.search + (h ? "#" + h : "")); } catch (e) { return; }', 'history.replaceState(null, "", location.pathname + location.search + (h ? "#" + h : ""));'],
+  ["a filter change drops the other parameters", "const q = new URLSearchParams(location.hash.slice(1));\n    for (const k in o)", "const q = new URLSearchParams();\n    for (const k in o)"],
+];
+for (const [i, [name, from, to]] of HASH_MUTANTS.entries()) {
+  ok(JS.split(from).length === 2, "the planted build changes the module exactly once: " + name);
+  if (!mine(i)) continue;
+  const problems = await exercise(browser, JS.replace(from, to), true, "hash").catch((e) => ["threw: " + String(e.message).split("\n")[0]]);
   ok(problems.length > 0, "PLANTED WRONG BUILD CAUGHT: " + name + " (first: " + problems[0] + ")");
 }
 

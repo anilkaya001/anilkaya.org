@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-18, with release 2.62.3.
+Last written: 2026-12-18, with release 2.63.0.
 
 ## The owner's direction, 2026-12-05
 
@@ -57,6 +57,7 @@ Added on the evening of 2026-12-07, with a picture of Home's Neuron card:
 
 | Release | What a reader gets |
 |---|---|
+| 2.63.0 | Back keeps the view. The Moves filters and the open name, and the Flow page's Calls or Puts choice, are kept in the page address, so Back from a ticker page returns to the same list. |
 | 2.62.3 | The Unusual page's dated exchange-code list follows the side filter: with Puts on it no longer lists calls under the contract list. |
 | 2.62.2 | Labels and reasons answer the swarm's friction findings: sixty-seven small edits where a page said nothing (an empty board filter names the other board, the Premium column says what its sign means, Home's boards line, Moves' measured count, a dash with its reason). The open items are in docs/programme-2026-12.md. |
 | 2.62.1 | Stuck states end. Rotation's lens, week buttons and slider no longer throw when no plane is drawn, the Premium desk no longer stays on Pricing after the last symbol has no sellable line, and the Unusual network follows the Calls and Puts filter. From the user swarm of 2026-12-15 (docs/programme-2026-12.md). Merged after the 2.62.0 deploy. |

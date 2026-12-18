@@ -55,7 +55,8 @@
     return String(t) + "|" + String(cp) + "|" + strike + "|" + String(expiry);
   };
 
-  const view = { side: "all", both: false };
+  const SIDES = ["all", "C", "P"];
+  const view = { side: (/&f=([CP])/.exec(location.hash) || [0, "all"])[1], both: false };
   const S = {
     alerts: null, alertsState: { state: "pending", reason: "Reading the flagged windows." }, alertsKind: "pending",
     payload: null, feedState: { state: "pending", reason: "Reading the counter feed." }, feedKind: "pending",
@@ -188,9 +189,10 @@
 
   function buildFilters() {
     const seg = UI.segmented("Side", [{ label: "All" }, { label: "Calls" }, { label: "Puts" }], (i) => {
-      view.side = ["all", "C", "P"][i];
+      view.side = SIDES[i];
+      try { history.replaceState(null, "", (location.hash.replace(/&f=[CP]/, "") || "#view=" + $("fdStage").dataset.view) + (i ? "&f=" + view.side : "")); } catch (error) { void error; }
       repaint();
-    }, 0);
+    }, SIDES.indexOf(view.side));
     const both = h("button", {
       class: "fu-toggle", type: "button", "aria-pressed": "false",
       title: "Contracts the feed's rules flagged and that also cleared this page's own floors",
