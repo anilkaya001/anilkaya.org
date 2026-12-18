@@ -465,7 +465,8 @@ async function oneRead(mutate) {
   await w.page.evaluate(() => { const rail = document.getElementById("ftReadRail"); window.FlowsUI.oracle.glance(rail, "SYO001"); window.FlowsUI.oracle.glance(rail, "SYO001"); });
   await settle(w.page, 300);
   w.state.release();
-  await settle(w.page, 600);
+  await w.page.waitForFunction(() => { const b = document.querySelector("#ftReadRail .orc-glance"); return b !== null && b.textContent.includes("The 65 call for Nov 20 looks cheap."); }, null, { timeout: 15000 }).catch(() => null);
+  await settle(w.page, 100);
   const asked = w.log.requests.filter((r) => r === "/api/flows/oracle?t=SYO001").length;
   need(asked === 1, `the ticker page asks for its name's view once while the first answer is on its way (${asked} requests)`);
   const gl = await w.page.evaluate(() => { const b = document.querySelector("#ftReadRail .orc-glance"); return b ? b.textContent : ""; });
@@ -482,7 +483,8 @@ async function againRead(mutate) {
   await settle(w.page, 600);
   w.state.oracle = "ok";
   await w.page.evaluate(() => { window.__flState.state = "closed"; window.FlowsUI.oracle.open(); });
-  await settle(w.page, 600);
+  await w.page.waitForFunction(() => { const l = document.querySelector(".orc-list"); return l !== null && l.innerText.includes("The 65 call for Nov 20 looks cheap."); }, null, { timeout: 15000 }).catch(() => null);
+  await settle(w.page, 100);
   const asked = w.log.requests.filter((r) => r === "/api/flows/oracle?t=SYO001").length;
   need(asked === 2, `a read that failed is asked again when the sheet opens (${asked} requests)`);
   const text = await w.page.evaluate(() => document.querySelector(".orc-list").innerText);
