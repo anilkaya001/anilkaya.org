@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.66.0 · 2026-12-18 · feature · On a phone a finger moves the price chart's crosshair and its reading sits under the plot
 ## 2.65.0 · 2026-12-18 · feature · Shorter Events notes, a Network table that follows the selection, sector shares in its readout, larger Floor labels at 2560
 ## 2.64.0 · 2026-12-18 · feature · The Ledger says why Outside is a dash, Headlines count the rows shown, the phone Flip label and Network table fit
 ## 2.63.0 · 2026-12-18 · feature · Back keeps the Moves filters and the Flow page's side

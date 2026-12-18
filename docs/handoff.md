@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-18, with release 2.65.0.
+Last written: 2026-12-18, with release 2.66.0.
 
 ## The owner's direction, 2026-12-05
 
@@ -57,6 +57,7 @@ Added on the evening of 2026-12-07, with a picture of Home's Neuron card:
 
 | Release | What a reader gets |
 |---|---|
+| 2.66.0 | A finger can read the ticker's price chart on a phone. Touch moves the crosshair, the reading stays after the finger lifts, and it sits under the plot, before the expiry chips. |
 | 2.65.0 | Shorter notes and a better table. The Events About popovers are short with the long notes folded away, the condensed Network table follows the selected node and its Show all has a filter, a name's readout says its share of its sector, and the Floor's labels grow on a 2560 by 1440 screen. |
 | 2.64.0 | Four rough edges from the swarm. The Premium ledger says why its outside columns are a dash, Home's Headlines count follows the rows shown, the phone ticker's Flip label and legend fit, and the phone Network table fades at its edge so a cut column reads as scrolling. |
 | 2.63.0 | Back keeps the view. The Moves filters and the open name, and the Flow page's Calls or Puts choice, are kept in the page address, so Back from a ticker page returns to the same list. |
