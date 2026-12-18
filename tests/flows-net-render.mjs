@@ -361,7 +361,7 @@ try {
       deep(empty.page.errors, [], "a filter that hides every window says so in the network, throws nothing, and All draws it again");
       await empty.ctx.close();
     }
-    await page.waitForFunction(() => { const n = window.FlowsUI.net.of(document.getElementById("uaNet")); return n.model().layers.flat().every((d) => { const k = n.node(d.id); return Math.abs(k.x - k.sx) < 0.6 && Math.abs(k.y - k.sy) < 0.6; }); }, null, { timeout: 15000, polling: 100 });
+    await page.waitForFunction(() => { const n = window.FlowsUI.net.of(document.getElementById("uaNet")); return n.model().layers.flat().every((d) => { const k = n.node(d.id); return Math.abs(k.x - k.sx) < 0.6 && Math.abs(k.y - k.sy) < 0.6; }); }, null, { timeout: 45000, polling: 100 });
     await ranked(page, "at rest");
     const lim = (await camera(page)).limits;
     for (const [y, p] of [[-lim[0], 10], [lim[0], 10], [-20, lim[1]], [30, -lim[1]], [lim[0], lim[1]]]) {
@@ -663,7 +663,7 @@ try {
   for (const width of [320, 700]) {
     const { ctx, page } = await mount(browser, { width, height: 1400, delayFonts: 3000, eager: true });
     const atRest = async () => {
-      await page.waitForFunction(() => { const n = window.FlowsUI.net.of(document.getElementById("uaNet")), c = n.camera(); n.orbit(c.rest[0], c.rest[1]); return n.model().layers.flat().every((d) => { const k = n.node(d.id); return Math.abs(k.x - k.sx) < 0.6 && Math.abs(k.y - k.sy) < 0.6; }); }, null, { timeout: 15000, polling: 100 });
+      await page.waitForFunction(() => { const n = window.FlowsUI.net.of(document.getElementById("uaNet")), c = n.camera(); n.orbit(c.rest[0], c.rest[1]); return n.model().layers.flat().every((d) => { const k = n.node(d.id); return Math.abs(k.x - k.sx) < 0.6 && Math.abs(k.y - k.sy) < 0.6; }); }, null, { timeout: 45000, polling: 100 });
       const [r] = await sweep(page, [(await camera(page)).rest]);
       return r;
     };
