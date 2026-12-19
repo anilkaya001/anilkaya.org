@@ -741,9 +741,9 @@ async function altProbe(body, viewport = { width: 1440, height: 820 }, itmWorld 
     await showView(page, viewport.width < 600 ? "plan" : "frontier");
     await page.waitForSelector(".dk-alts .dk-alt", { timeout: 8000 }).catch(() => {});
     const got = await page.$$eval(".dk-alts .dk-alt", (as) => as.map((a) => {
-      const r = a.querySelector(".dk-alt-r"), b = a.querySelector("b");
+      const r = a.querySelector(".dk-alt-r"), b = a.querySelector("b"), cap = a.querySelector(".dk-alt-rp");
       const hid = (n) => (n.querySelector(".visually-hidden") || {}).textContent;
-      return { st: a.getAttribute("style"), pos: getComputedStyle(a).position, text: a.children[0].textContent, rt: r.getAttribute("title"), rh: hid(r), bt: b.getAttribute("title"), bh: hid(b), all: a.textContent, h: a.offsetHeight, rw: [r.scrollWidth, r.clientWidth], bw: [b.scrollWidth, b.clientWidth] };
+      return { st: a.getAttribute("style"), pos: getComputedStyle(a).position, text: a.children[0].textContent, rt: r.getAttribute("title"), rh: hid(r), bt: b.getAttribute("title"), bh: hid(b), all: a.textContent, h: a.offsetHeight - (cap ? cap.offsetHeight + parseFloat(getComputedStyle(a).rowGap || "0") : 0), rw: [r.scrollWidth, r.clientWidth], bw: [b.scrollWidth, b.clientWidth] };
     }));
     const head = await page.$eval(".dk-alts-h", (n) => n.textContent);
     if (head !== "Next best, by Earns") bad.push("heading " + head);

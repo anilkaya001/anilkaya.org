@@ -226,7 +226,7 @@ try {
 
   const SRC = (rel) => fs.readFileSync(new URL(rel, REPO), "utf8");
   const MUT = [
-    ["an unfitted lines list", "assets/js/flows-desk.js", [["while (shown > 1 && box.scrollHeight > box.clientHeight + 1) rows[--shown].hidden = true;", "void shown;"]]],
+    ["an unfitted lines list", "assets/js/flows-desk.js", [["while (kept > 1 && over()) rows[--kept].hidden = true;", "void kept;"]]],
     ["a Premium sub-line that spells the buying-power limit out", "assets/js/flows-desk-calls.js", [["sc.limited ? groupN(sc.n) + \" of \" + groupN(sc.asked) + \" · cash\" : groupN(sc.n) + \" × · bid \"", "sc.limited ? sc.n + \" × of \" + sc.asked + \" · limited by buying power\" : groupN(sc.n) + \" × · bid \""]]],
     ["an active panel left inert", "assets/js/flows-desk.js", [["panels[x].inert = !on;", "panels[x].inert = true;"]]],
     ["inactive panels stay interactive", "assets/js/flows-desk.js", [["panels[x].inert = !on;", "panels[x].inert = false;"]]],

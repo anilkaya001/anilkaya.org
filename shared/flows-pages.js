@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "539";
+export const ASSET_VERSION = "540";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -1033,15 +1033,37 @@ export function deskPage({ username = "" } = {}) {
       <p data-k="col-tv-none">This line carries no time value figure, so it is not sized rather than sized on its whole premium.</p>
       <p data-k="t-link">Open {t} on the analysis page. Cards are built only for the names on today&#39;s board; if this one is not among them the page says so.</p>
       <p data-k="lab-a">Open the {t} {k} {w} expiring {e} in the strategy lab</p>
-      <p data-k="earn-crosses">Expires after the next earnings report: the cushion on this line is a diffusion number priced against a jump.</p>
-      <p data-k="earn-unknown">Whether this contract outlives the next earnings report could not be determined. Treat the cushion with that in mind.</p>
+      <p data-k="rp-label">Earnings report against the expiry</p>
+      <p data-k="rp-short">Report {d} · {c}</p>
+      <p data-k="rp-inside">inside the expiry</p>
+      <p data-k="rp-outside">not inside the expiry</p>
+      <p data-k="rp-fund">not inside the expiry (a fund reports none)</p>
+      <p data-k="rp-unknown">not known: {why}</p>
+      <p data-k="rq-inside">inside it</p>
+      <p data-k="rq-outside">not inside it</p>
+      <p data-k="rq-unknown">not known</p>
+      <p data-k="rq-one">its one line</p>
+      <p data-k="rq-allunk">inside the expiry? Not known</p>
+      <p data-k="rq-every">every line</p>
+      <p data-k="rw-unread">the feed&#39;s company read did not answer</p>
+      <p data-k="rw-nodate">the feed lists no next report date</p>
+      <p data-k="rw-past">the last report date, {md}, has passed and no next one is listed</p>
+      <p data-k="rw-printed">the {md} report comes before the next sale and no next date is listed</p>
+      <p data-k="rw-sale">{md} is the sale day and the feed gives no time of day</p>
+      <p data-k="rw-expiry">{md} is the expiry day and the feed gives no time of day</p>
+      <p data-k="rw-unstated">the line was not checked against the report date</p>
+      <p data-k="rs-inside">{sym}&#39;s next report, {md}, is inside the expiry ({exp}): this line outlives it, so the cushion on it is a diffusion number priced against a jump.</p>
+      <p data-k="rs-outside">{sym}&#39;s next report, {md}, is not inside the expiry ({exp}): it comes after this line expires.</p>
+      <p data-k="rs-fund">{sym} is a fund ({issue}) and reports no earnings, so no report is inside the expiry ({exp}).</p>
+      <p data-k="rs-unknown">Whether {sym}&#39;s next report is inside the expiry ({exp}) is not known: {why}. Treat the cushion with that in mind.</p>
+      <p data-k="rb-unknown">{who}: report inside the expiry? Not known — {why}.</p>
+      <p data-k="rb-fund">{who}: no earnings report — a fund ({issue}) reports none, so no report is inside the expiry.</p>
+      <p data-k="rb-dated">{who} reports {md}: {parts}.</p>
+      <p data-k="rb-dated0">{who} reports {md}; no line is listed to place it against.</p>
       <p data-k="stale-q">Quotes are older than this desk will call a price, so treat the list as a record of the market rather than one you can trade.</p>
       <p data-k="stale-r">Refresh requotes it.</p>
       <p data-k="kept-throttled">{who} is shown from the copy kept at {at}: the rate limit refused a fresh read, so Refresh returns the same copy until it lifts.</p>
       <p data-k="kept-other">{who} is shown from the copy kept at {at}: a fresh read could not be made just now. Refresh asks again.</p>
-      <p data-k="earn-past">{sym}: its last listed report date, {md}, has passed and the next one is not published, so whether a line outlives the next report is not determined.</p>
-      <p data-k="earn-printed">{sym}: the report dated {md} comes before the next sale can be made and the next date is not published, so whether a line outlives the next report is not determined.</p>
-      <p data-k="earn-undetermined">{sym} reports {md} — whether a line expires after it is not determined, for {n} line{s}.</p>
       <p data-k="fwd-parity">{f}, the chain&#39;s own put-call parity over {n} strikes. The cushion&#39;s volatility is inverted at it.</p>
       <p data-k="fwd-carry">{f}, from the card&#39;s implied carry: the chain placed no parity forward for this expiry.</p>
       <p data-k="fwd-rate">the interest rate alone: the chain placed no parity forward for this expiry and the card holds no usable carry.</p>
@@ -1077,6 +1099,7 @@ export function deskPage({ username = "" } = {}) {
       <p data-k="sm-ex">Contracts on this expiry outlive the next earnings report — the level here is priced against a jump, not a diffusion.</p>
       <p data-k="sm-ex0">No earnings report falls before this expiry.</p>
       <p data-k="sm-exu">Whether this expiry outlives the next earnings report is not determined: no contract on it survived the sale gates, so nothing on this column was dated.</p>
+      <p data-k="sm-exn">Whether this expiry outlives the next earnings report is not known, so the column is not marked either way.</p>
       <p data-k="sm-lv0">{e} has no at-the-money level: {r}.</p>
       <p data-k="sm-lv">{e} at the money: {v}% feed volatility, from the {k} {w} — {m} from spot and traded today.</p>
       <p data-k="sm-past">Past the shade cap of {c} vol points, so the shade understates it. Marked with a slash.</p>
