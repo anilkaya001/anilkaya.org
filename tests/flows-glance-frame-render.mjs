@@ -363,30 +363,38 @@ try {
   }
 
   {
+    const read = (p) => p.evaluate(() => { const on = document.querySelector('.ft-sheet-tab[aria-selected="true"]'); const sc = on.parentNode.parentNode; const a = on.getBoundingClientRect(), s = sc.getBoundingClientRect(); return { mod: on.dataset.mod, over: sc.scrollWidth > sc.clientWidth + 1, left: a.left - s.left, right: s.right - a.right }; });
     const open = async (p, mod) => {
       await p.evaluate((m) => { document.querySelector('#ftDock .ft-dock-b[data-mod="' + m + '"]').click(); }, mod);
       await p.waitForSelector('.ft-sheet-tab[aria-selected="true"]');
-      return p.evaluate(() => { const on = document.querySelector('.ft-sheet-tab[aria-selected="true"]'); const sc = on.parentNode.parentNode; const a = on.getBoundingClientRect(), s = sc.getBoundingClientRect(); return { mod: on.dataset.mod, over: sc.scrollWidth > sc.clientWidth + 1, left: a.left - s.left, right: s.right - a.right }; });
+      return read(p);
+    };
+    const tap = async (p) => {
+      const mod = await p.evaluate(() => { const t = [...document.querySelectorAll(".ft-sheet-tab")]; const last = t[t.length - 1]; last.click(); return last.dataset.mod; });
+      await p.waitForFunction((m) => { const on = document.querySelector('.ft-sheet-tab[aria-selected="true"]'); return on && on.dataset.mod === m; }, mod);
+      await p.waitForFunction(() => new Promise((done) => { const sc = document.querySelector(".ft-sheet-tab").parentNode.parentNode; let last = sc.scrollLeft, still = 0; const tick = () => { if (sc.scrollLeft === last) still++; else { last = sc.scrollLeft; still = 0; } if (still >= 6) done(true); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }));
+      return read(p);
     };
     const whole = (r, mod) => r.mod === mod && r.over && r.left >= -0.5 && r.right >= -0.5;
     const noSeat = (s) => s.replace('    tab.scrollIntoView({ inline: "center", block: "nearest" });\n', "");
     ok(noSeat(SRC_JS) !== SRC_JS, "the planted sheet build without the scroll changes the source");
-    let cut = 0;
     for (const w of [390, 375, 360, 320]) {
       for (const mod of ["m-worlds", "m-tape"]) {
         const page = await newPage(w, 800, true);
         await mount(page, READ);
         const r = await open(page, mod);
         ok(whole(r, mod), `${w}: opening ${mod} leaves its whole tab inside the scrolling strip (${JSON.stringify(r)})`);
+        const t = await tap(page);
+        ok(whole(t, t.mod), `${w}: tapping the last tab from ${mod} brings the whole tab into the strip (${JSON.stringify(t)})`);
         await page.close();
         const planted = await newPage(w, 800, true);
         await mount(planted, READ, { js: noSeat });
-        const bad = await open(planted, mod);
-        if (!whole(bad, mod)) cut++;
+        await open(planted, mod);
+        const bad = await tap(planted);
+        ok(!whole(bad, bad.mod), `PLANTED: tapping the last tab without seating it leaves it cut at ${w} px from ${mod} (${JSON.stringify(bad)})`);
         await planted.close();
       }
     }
-    ok(cut >= 4, `PLANTED: seating a module without scrolling its tab into view leaves a tab partly cut at several widths (${cut} of 8 cases)`);
   }
 
   {

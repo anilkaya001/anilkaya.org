@@ -875,11 +875,12 @@
     const x = live.body.x;
     const host = h("div", { class: "fl-plot fl-greek" });
     const key = [x.rel.dirDelta ? "Solid: delta flow." : "", x.rel.dirVega ? "Dashed: vega flow." : ""].filter(Boolean).join(" ");
+    const named = [x.rel.dirDelta ? "delta flow (solid)" : "", x.rel.dirVega ? "vega flow (dashed)" : ""].filter(Boolean).join(" and ") || "flow";
     $("flAllB").replaceChildren(host, h("p", { class: "fl-note" }, NOTES.groupNet.replace(/\.$/, "") + ": " + money(x.net.callC - x.net.putC, true) + ". " + NOT_SIDED + " " + NOTES.groupSpark + (key ? " " + key : "")));
     const draw = () => {
       const W = host.clientWidth || 520, H = 200;
       host.replaceChildren();
-      const svg = s("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": titleCase(g) + " delta flow (solid) and vega flow (dashed), relative shape only" }, host);
+      const svg = s("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": titleCase(g) + " " + named + ", relative shape only" }, host);
       s("line", { x1: 8, x2: W - 8, y1: H / 2, y2: H / 2, class: "axis" }, svg);
       if (x.rel.dirDelta) s("path", { d: linePath(x.rel.dirDelta, 8, W - 8, 8, H - 8, x.t), class: "ln a", fill: "none" }, svg);
       if (x.rel.dirVega) s("path", { d: linePath(x.rel.dirVega, 8, W - 8, 8, H - 8, x.t), class: "ln b", fill: "none" }, svg);
@@ -1058,7 +1059,7 @@
     presetBox.setAttribute("role", "radiogroup");
     presetBox.setAttribute("aria-label", "Screener preset");
     presetBox.replaceChildren(...Object.keys(COPY.presets || {}).map((id) => h("button", { type: "button", role: "radio", class: "fl-pre", "data-p": id, "aria-checked": String(id === S.preset), tabindex: id === S.preset ? "0" : "-1" },
-      h("span", { class: "fl-pre-l" }, COPY.presets[id]), h("span", { class: "fl-pre-n", "data-n": id }, DASH))));
+      h("span", { class: "fl-pre-l" }, COPY.presets[id]), h("span", { class: "fl-pre-n", "data-n": id }))));
     const pickPreset = (b) => {
       S.preset = b.getAttribute("data-p");
       for (const q of presetBox.querySelectorAll("[data-p]")) { const on = q === b; q.setAttribute("aria-checked", String(on)); q.tabIndex = on ? 0 : -1; }

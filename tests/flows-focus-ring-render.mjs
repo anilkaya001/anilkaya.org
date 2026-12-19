@@ -76,15 +76,16 @@ async function sweep(browser, { w, h, design, patch = null }) {
   const { page, context } = await openHome(browser, { viewport: { width: w, height: h }, rich: true, design, patch });
   await settled(page);
   const stops = [];
+  let wrapped = false;
   for (let i = 0; i < STOPS; i++) {
     await page.keyboard.press("Tab");
     const r = await page.evaluate(RING);
-    if (!r) break;
+    if (!r) { wrapped = true; break; }
     stops.push(r);
-    if (stops.length > 30 && r.id === stops[0].id) break;
+    if (stops.length > 30 && r.id === stops[0].id) { wrapped = true; break; }
   }
   await context.close();
-  return stops;
+  return { stops, wrapped };
 }
 
 async function skip(browser, { w, h, design, patch = null, coarse = false }) {
@@ -116,8 +117,9 @@ const browser = await launch();
 try {
   const results = await Promise.all(VIEWS.map((v) => sweep(browser, v)));
   VIEWS.forEach((v, i) => {
-    const stops = results[i];
+    const { stops, wrapped } = results[i];
     const tag = `${v.design ? "design 2" : "current design"} ${v.w}x${v.h}`;
+    ok(wrapped, `${tag}: reached the ${STOPS}-stop cap before focus wrapped`);
     ok(stops.length >= 30, `${tag}: only ${stops.length} keyboard stops were reached`);
     ok(stops.some((s) => /hm-lrow|hm-qrow|hm-mlead/.test(s.id)), `${tag}: no Home list row took focus`);
     const bad = stops.filter((s) => !s.none && s.seen && s.worst > 0.5);
@@ -135,7 +137,7 @@ try {
   for (const [name, patch, v, kind] of PLANTS) {
     let caught = false;
     if (kind === "sweep") {
-      const stops = await sweep(browser, { ...v, patch });
+      const { stops } = await sweep(browser, { ...v, patch });
       caught = stops.some((s) => !s.none && s.seen && s.worst > 0.5);
     } else {
       const { ring } = await skip(browser, { ...v, patch });

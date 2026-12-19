@@ -320,6 +320,12 @@ const failures = (b) => Object.values(b).flat();
   const pol = fs.readFileSync(path.join(ROOT, "assets/js/flows-political.js"), "utf8");
   const html = positioningBody((g) => g, ["2026-10-26"]);
   for (const sentence of [...Object.values(COPY.WHY), ...Object.values(COPY.STATE_SENTENCES), ...Object.values(COPY.FOOTERS)]) ok(pos.includes(JSON.stringify(sentence)), `THE BROWSER'S COPY EQUALS THE LEAF'S (flows-pos.js): ${sentence}`);
+  const footBlock = /const FOOT = \{([\s\S]*?)\n  \};/.exec(pos);
+  ok(footBlock !== null, "the browser's footer table is found");
+  const footStrings = footBlock ? [...footBlock[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse('"' + m[1] + '"')) : [];
+  ok(footStrings.length >= 4, "the browser's footer table holds its sentences: " + footStrings.length);
+  for (const sentence of footStrings) ok(Object.values(COPY.FOOTERS).includes(sentence), `EVERY BROWSER FOOTER IS IN THE LEAF (flows-pos.js): ${sentence}`);
+  for (const sentence of Object.values(COPY.HEADS)) ok(html.includes(sentence.replace(/'/g, "&#39;")), `the served page prints the header title: ${sentence}`);
   for (const sentence of COPY.INFO_SENTENCES) ok(html.includes(sentence.replace(/'/g, "&#39;")), `the served page prints the info sentence: ${sentence}`);
   for (const sentence of Object.values(COPY.LAYER_SENTENCES)) ok(pol.includes(JSON.stringify(sentence)), `THE BROWSER'S COPY EQUALS THE LEAF'S (flows-political.js): ${sentence}`);
   for (const [file, text] of [["flows-pos.js", pos], ["flows-pos.css", fs.readFileSync(path.join(ROOT, "assets/css/flows-pos.css"), "utf8")], ["page", html]]) {

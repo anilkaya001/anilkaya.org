@@ -1241,7 +1241,7 @@
     svg.classList.add("has-on");
     const row = t.row;
     readout.replaceChildren(
-      h("span", { class: "bd-ro-1" }, h("b", null, String(row.t || DASH)), h("span", { class: "k" }, (sectorOf(row) || "") + (isDeep(row) ? "" : " · no detail card"))),
+      h("span", { class: "bd-ro-1" }, h("b", null, String(row.t || DASH)), h("span", { class: "k" }, [sectorOf(row), isDeep(row) ? null : "no detail card"].filter(Boolean).join(" · "))),
       h("span", { class: "bd-ro-2" },
         h("span", { class: "k" }, "Score"), h("b", { "data-tone": toneOf(row.s) }, signedInt(row.s)),
         h("span", { class: "k" }, "Premium"), h("b", { "data-tone": toneOf(row.netPrem) }, fmtMoney(row.netPrem)),

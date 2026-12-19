@@ -325,10 +325,14 @@ const cases = {
   dropped: { onRoute: async (route, u) => { if (u.pathname === MACRO_URL) { await route.abort(); return true; } return false; } },
   unreadable: { onRoute: async (route, u) => { if (u.pathname === MACRO_URL) { await route.fulfill({ contentType: "application/json", body: JSON.stringify({ status: "unreadable", why: "not_published" }) }); return true; } return false; } },
 };
+const settled = (page) => page.waitForFunction(([lack, pend]) => {
+  const t = document.querySelector("#mcStatus").textContent.trim();
+  const u = window.FlowsUI && window.FlowsUI.macro && window.FlowsUI.macro.state();
+  return (t === "Macro board loaded." || t === lack || t === pend) && Boolean(u && u.painters) && !u.pending;
+}, [LACK, PENDING], { timeout: 8000 });
 const openCase = async (opts, patch) => {
   const o = await openMacro(browser, { ...opts, patch });
-  await o.page.waitForFunction(() => document.querySelector("#mcStatus") && document.querySelector("#mcStatus").textContent.trim() !== "" && !/Loading/i.test(document.querySelector("#mcStatus").textContent), null, { timeout: 8000 }).catch(() => {});
-  await o.page.waitForTimeout(250);
+  await settled(o.page);
   return o;
 };
 const failedFaults = async (page) => {
@@ -341,7 +345,7 @@ const failedFaults = async (page) => {
   if (!heroTitles.length || !heroTitles.every((t) => t === LACK)) bad.push("hero titles: " + heroTitles.join("|"));
   for (const tab of ["overview", "rates", "fx", "odds"]) {
     await page.click("#mcT-" + tab);
-    await page.waitForTimeout(120);
+    await page.waitForFunction((t) => { const v = document.querySelector(".mc-view:not([inert])"); return v && v.dataset.v === t && v.querySelector(".mc-body"); }, tab);
     const v = await page.evaluate(() => { const view = document.querySelector(".mc-view:not([inert])"); return { text: view.innerText, bodies: [...view.querySelectorAll(".mc-body")].map((b) => ({ text: b.innerText, buttons: [...b.querySelectorAll("button.mc-all")].map((x) => x.textContent) })) }; });
     if (/has not published/.test(v.text)) bad.push(tab + ": wording of an unpublished key");
     const lacking = v.bodies.filter((b) => b.text.includes(LACK));
@@ -370,8 +374,7 @@ const retryFaults = async () => {
   if ((await btn.count()) !== 1) bad.push("no Retry in the equity module");
   else {
     await btn.click();
-    await page.waitForFunction(() => /loaded/.test(document.querySelector("#mcStatus").textContent), null, { timeout: 8000 }).catch(() => {});
-    await page.waitForTimeout(250);
+    await page.waitForFunction(() => /loaded/.test(document.querySelector("#mcStatus").textContent), null, { timeout: 8000 });
     if (reads() !== 2) bad.push("reads after retry: " + reads());
     if (!/loaded/.test(await page.textContent("#mcStatus"))) bad.push("the retry did not load the board");
     const cells = await page.$$eval("#mcHero .mc-cv", (a) => a.filter((e) => !e.querySelector(".mc-why")).length);
@@ -379,6 +382,39 @@ const retryFaults = async () => {
     if ((await page.locator(".mc-body button.mc-all").filter({ hasText: "Retry" }).count()) !== 0) bad.push("Retry still shown after recovery");
   }
   await context.close();
+  return bad;
+};
+
+const inflightFaults = async (patch) => {
+  const bad = [];
+  let release = () => {};
+  const gate = new Promise((res) => { release = res; });
+  const o = await openMacro(browser, { patch, onRoute: async (route, u) => { if (u.pathname === MACRO_URL) await gate; return false; } });
+  await o.page.waitForFunction(() => { const u = window.FlowsUI && window.FlowsUI.macro && window.FlowsUI.macro.state(); return Boolean(u && u.painters && u.pending); }, null, { timeout: 8000 });
+  const v = await o.page.evaluate(() => ({ text: document.getElementById("mc").innerText, buttons: [...document.querySelectorAll("#mc .mc-body button")].map((b) => b.textContent), bodies: [...document.querySelectorAll(".mc-view:not([inert]) .mc-body")].map((b) => b.innerText), hero: [...document.querySelectorAll("#mcHero .mc-cv")].map((e) => e.textContent) }));
+  if (v.text.includes(LACK)) bad.push("the failed-read wording while the read is in flight");
+  if (v.buttons.length) bad.push("a button in a module while the read is in flight: " + v.buttons.join("|"));
+  if (!v.bodies.some((t) => t.includes(PENDING))) bad.push("no module says the board is loading");
+  if (v.hero.some((t) => t.includes(LACK))) bad.push("the hero says the read failed while it is in flight");
+  release();
+  await settled(o.page);
+  if (!/loaded/.test(await o.page.textContent("#mcStatus"))) bad.push("the board did not load after the read");
+  await o.context.close();
+  eq(patchMisses.splice(0), [], "the planted build applied exactly once");
+  return bad;
+};
+const focusFaults = async (patch) => {
+  const bad = [];
+  const { page, context } = await openCase({ macroStatus: 500 }, patch);
+  const names = await page.$$eval("#mc .mc-body button.mc-all", (a) => a.map((b) => b.getAttribute("aria-label")));
+  if (!names.length || !names.every((n) => /^Retry\b/.test(n || "") && /macro/i.test(n || ""))) bad.push("a Retry without a name that says what it retries: " + names.join("|"));
+  await page.locator("#mcB-eq button.mc-all").focus();
+  await page.keyboard.press("Enter");
+  await settled(page);
+  const where = await page.evaluate(() => { const a = document.activeElement; return { inside: Boolean(a && a.closest("#mc")), kind: a && (a.matches(".mc-body .mc-all") ? "retry" : a.id) }; });
+  if (!where.inside) bad.push("focus fell out of the board after a failed retry: " + where.kind);
+  await context.close();
+  eq(patchMisses.splice(0), [], "the planted build applied exactly once");
   return bad;
 };
 
@@ -394,6 +430,8 @@ for (const [name, opts] of Object.entries(cases)) {
   await context.close();
 }
 eq(await retryFaults(), [], "Retry re-runs the read and the board then draws");
+eq(await inflightFaults(null), [], "while the read is in flight no module says it failed or offers Retry");
+eq(await focusFaults(null), [], "every Retry names what it retries and focus stays in the board after a failed retry");
 
 const caseWith = async (opts, patch, faults) => {
   const o = await openCase(opts, patch);
@@ -402,17 +440,20 @@ const caseWith = async (opts, patch, faults) => {
   eq(patchMisses.splice(0), [], "the planted build applied exactly once");
   return bad;
 };
-const LACK_FN = 'const lack = () => (S.bad ? "The figures could not be read just now." : say("state.pending"));';
+const LACK_FN = 'const lack = () => (S.bad && !S.pending ? "The figures could not be read just now." : say("state.pending"));';
 ok((await caseWith(cases.http500, { [MACRO_JS]: [[LACK_FN, 'const lack = () => say("state.pending");']] }, failedFaults)).length > 0, "PLANTED WRONG BUILD caught: a failed read worded as unpublished");
-ok((await caseWith({ pending: true }, { [MACRO_JS]: [['S.bad = !body || body.status === "unreadable";', ""]] }, pendingFaults)).length > 0, "PLANTED WRONG BUILD caught: an unpublished key worded as a failed read");
-ok((await caseWith({ pending: true }, { [MACRO_JS]: [["${S.bad ? ' <button type=\"button\" class=\"mc-all\">Retry</button>' : \"\"}", " <button type=\"button\" class=\"mc-all\">Retry</button>"]] }, pendingFaults)).length > 0, "PLANTED WRONG BUILD caught: Retry offered for an unpublished key");
+ok((await caseWith({ pending: true }, { [MACRO_JS]: [['S.bad = !body || body.status === "unreadable";', "S.bad = true;"]] }, pendingFaults)).length > 0, "PLANTED WRONG BUILD caught: an unpublished key worded as a failed read");
+ok((await caseWith({ pending: true }, { [MACRO_JS]: [["${S.bad && !S.pending ? ' <button type=\"button\" class=\"mc-all\" aria-label=\"Retry the macro read\">Retry</button>' : \"\"}", " <button type=\"button\" class=\"mc-all\">Retry</button>"]] }, pendingFaults)).length > 0, "PLANTED WRONG BUILD caught: Retry offered for an unpublished key");
 ok((await caseWith(cases.unreadable, { [MACRO_JS]: [['S.bad = !body || body.status === "unreadable";', "S.bad = !body;"]] }, failedFaults)).length > 0, "PLANTED WRONG BUILD caught: an unreadable stored row worded as unpublished");
+ok((await inflightFaults({ [MACRO_JS]: [["S.pending = true;\n    S.bad = false;", "S.pending = true;\n    S.bad = true;"], ["S.bad && !S.pending ? ' <button", "S.bad ? ' <button"], ['(S.bad && !S.pending ?', "(S.bad ?"]] })).length > 0, "PLANTED WRONG BUILD caught: the failed-read wording and Retry while the read is in flight");
+ok((await focusFaults({ [MACRO_JS]: [["S.refocus = true; boot();", "boot();"]] })).length > 0, "PLANTED WRONG BUILD caught: focus lost after a failed retry");
+ok((await focusFaults({ [MACRO_JS]: [[' aria-label="Retry the macro read"', ""]] })).length > 0, "PLANTED WRONG BUILD caught: a Retry with no name of its own");
 {
-  const plant = { [MACRO_JS]: [['root.addEventListener("click", (e) => { if (!S.pending && e.target.closest(".mc-body .mc-all")) boot(); });', ""]] };
+  const plant = { [MACRO_JS]: [['root.addEventListener("click", (e) => { if (!S.pending && e.target.closest(".mc-body .mc-all")) { S.refocus = true; boot(); } });', ""]] };
   let served = 0;
   const { page, context, requests } = await openCase({ onRoute: async (route, u) => { if (u.pathname === MACRO_URL && served++ === 0) { await route.fulfill({ status: 500, contentType: "application/json", body: "{}" }); return true; } return false; } }, plant);
   await page.locator("#mcB-eq button.mc-all").click();
-  await page.waitForTimeout(600);
+  await page.evaluate(() => fetch("/api/flows/macro/now?part=barrier", { credentials: "same-origin" }).then((x) => x.text(), () => ""));
   const reads = requests.filter((r) => r === MACRO_URL).length;
   await context.close();
   eq(patchMisses.splice(0), [], "the planted build applied exactly once");

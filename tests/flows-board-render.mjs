@@ -812,7 +812,7 @@ ok(!/all of them|inside the band|±/.test(quietBare),
     }
     await p.goto(url("/flows/long/?view=map"), { waitUntil: "networkidle" });
     await p.waitForSelector(".bd-map-plot svg .tile");
-    const read = () => p.evaluate(() => ({ ro: document.querySelector(".bd-map-plot .bd-readout").textContent, live: (document.getElementById("fxLive") || {}).textContent || "" }));
+    const read = () => p.evaluate(() => ({ ro: document.querySelector(".bd-map-plot .bd-readout").textContent, k1: document.querySelector(".bd-map-plot .bd-readout .bd-ro-1 .k").textContent, live: (document.getElementById("fxLive") || {}).textContent || "" }));
     await p.click("#bdMod .ui-mod-h .ui-info");
     await p.waitForSelector("#fxPop:popover-open");
     const lead = await p.$eval("#fxPop", (el) => el.innerText);
@@ -822,8 +822,8 @@ ok(!/all of them|inside the band|±/.test(quietBare),
     await p.keyboard.press("Home");
     const first = await read();
     await p.keyboard.press("Enter");
-    await p.waitForTimeout(300);
-    const stayed = /\/flows\/long\//.test(p.url());
+    const left = await p.waitForURL(/\/flows\/ticker\//, { timeout: 400 }).then(() => true, () => false);
+    const stayed = !left && /\/flows\/long\//.test(p.url());
     await p.keyboard.press("ArrowRight");
     const second = await read();
     let opened = false;
@@ -850,12 +850,21 @@ ok(!/all of them|inside the band|±/.test(quietBare),
   ok(good.opened, "Enter on a tile with a card opens its reader");
   ok(good.lead.includes("A row with a detail card opens that name's reader."), `the board's lead no longer claims every row opens the reader (${good.lead})`);
   const plants = [
-    ["the readout clause dropped", [`(isDeep(row) ? "" : " · no detail card")`, `""`]],
+    ["the readout clause dropped", [`isDeep(row) ? null : "no detail card"`, `null`]],
     ["the announcement clause dropped", [`(isDeep(row) ? "" : ", no detail card")`, `""`]],
     ["the lead reverted", [`A row with a detail card opens that name's reader.`, `A row opens that name's reader.`]],
-    ["the clause put on every tile", [`(isDeep(row) ? "" : " · no detail card")`, `" · no detail card"`]],
+    ["the clause put on every tile", [`isDeep(row) ? null : "no detail card"`, `"no detail card"`]],
   ];
   for (const [title, m] of plants) ok(faults(await probe(m)).length > 0, "PLANTED WRONG BUILD FAILS: " + title);
+  const bare = board("long", true);
+  bare.deep = 2;
+  bare.rows.forEach((r, i) => { r.dp = i === 1 || i === 2 ? 1 : 0; delete r.sector; });
+  await put("board:long", bare);
+  const sectorless = await probe();
+  ok(sectorless.first.k1 === NOCARD, `a tile with no sector and no card reads the clause alone, with no leading separator (${JSON.stringify(sectorless.first.k1)})`);
+  ok(good.first.k1.endsWith(" · " + NOCARD) && good.first.k1.length > NOCARD.length + 3, `and with a sector it still reads sector, separator, clause (${JSON.stringify(good.first.k1)})`);
+  const plain = await probe([`[sectorOf(row), isDeep(row) ? null : "no detail card"].filter(Boolean).join(" · ")`, `(sectorOf(row) || "") + (isDeep(row) ? "" : " · no detail card")`]);
+  ok(plain.first.k1 !== NOCARD, "PLANTED WRONG BUILD FAILS: the readout clause with a leading separator when there is no sector");
   await put("board:long", board("long", true));
 }
 

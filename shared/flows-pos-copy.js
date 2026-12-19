@@ -44,12 +44,17 @@ export const STATE_SENTENCES = Object.freeze({
 
 export const FOOTERS = Object.freeze({
   rotation: "Weights move with prices as well as trades; this is the book, not the buying.",
+  breadth: "Breadth tick: positions raised less cut, over positions held.",
   shortVolume: "Short-sale volume is not short interest; a market maker's hedge is a short sale.",
   ftd: "Failures to deliver are published with a lag of about two weeks.",
+});
+
+export const HEADS = Object.freeze({
+  breadth: "Positions raised less cut, over positions held; \u2212100% to +100%.",
 });
 
 export const wordCount = (s) => String(s).trim().split(/\s+/).filter(Boolean).length;
 
 export const ALL_SENTENCES = Object.freeze([
-  ...INFO_SENTENCES, ...Object.values(LAYER_SENTENCES), ...Object.values(WHY), ...Object.values(STATE_SENTENCES), ...Object.values(FOOTERS),
+  ...INFO_SENTENCES, ...Object.values(LAYER_SENTENCES), ...Object.values(WHY), ...Object.values(STATE_SENTENCES), ...Object.values(FOOTERS), ...Object.values(HEADS),
 ]);

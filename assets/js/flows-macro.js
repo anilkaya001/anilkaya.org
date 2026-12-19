@@ -46,7 +46,7 @@
   const LIVE_EVERY_MS = 300000;
 
   const S = {
-    macro: null, pending: false, view: "overview", solo: null, fit: "L", seg: { curve: "ES", season: "this" }, pair: "EURUSD", oddId: null,
+    macro: null, pending: false, bad: false, refocus: false, view: "overview", solo: null, fit: "L", seg: { curve: "ES", season: "this" }, pair: "EURUSD", oddId: null,
     live: { board: null, futures: null, crypto: null, fx: {} }, liveOn: root.dataset.live === "on", liveAt: 0, timer: 0, painters: null, held: [],
   };
 
@@ -68,8 +68,8 @@
     return `<span class="mc-chg ${toneOf(x)}">${glyphOf(x)} ${F.signed(x, 0)} bp</span>`;
   };
   const dashEl = (code) => `<span class="mc-why" title="${esc(say("state.withheld", { reason: why(code) }))}">${DASH}<span class="visually-hidden"> ${esc(say("state.withheld", { reason: why(code) }))}</span></span>`;
-  const lack = () => (S.bad ? "The figures could not be read just now." : say("state.pending"));
-  const pend = () => `<p class="mc-pend">${esc(lack())}${S.bad ? ' <button type="button" class="mc-all">Retry</button>' : ""}</p>`;
+  const lack = () => (S.bad && !S.pending ? "The figures could not be read just now." : say("state.pending"));
+  const pend = () => `<p class="mc-pend">${esc(lack())}${S.bad && !S.pending ? ' <button type="button" class="mc-all" aria-label="Retry the macro read">Retry</button>' : ""}</p>`;
   const sparkOf = (pts) => (S.painters ? S.painters.spark(pts) : `<svg class="mc-svg s" aria-hidden="true"></svg>`);
   const pointsOf = (spark) => (Array.isArray(spark) ? spark.map((p) => (Array.isArray(p) ? p[1] : p)).filter((v) => num(v) !== null) : []);
   const put = (m, html) => { const b = $("mcB-" + m); if (b) b.innerHTML = html; };
@@ -601,17 +601,26 @@
 
   async function loadMacro() {
     S.pending = true;
-    S.bad = true;
+    S.bad = false;
     try {
       const res = await fetch("/api/flows/macro", { credentials: "same-origin" });
       const body = res.ok ? await res.json() : null;
       S.macro = body && body.v === 1 ? body : null;
       S.bad = !body || body.status === "unreadable";
       if (!S.macro) put("eq", `<p class="mc-note">${esc(say("state.pending"))}</p>`);
-    } catch { S.macro = null; }
+    } catch { S.macro = null; S.bad = true; }
     S.pending = false;
     paintAll();
     $("mcStatus").textContent = S.macro ? "Macro board loaded." : lack();
+  }
+
+  function restoreFocus() {
+    if (!S.refocus) return;
+    S.refocus = false;
+    const next = document.querySelector(".mc-view:not([inert]) .mc-body .mc-all");
+    const status = $("mcStatus");
+    if (next) next.focus();
+    else if (status) { status.setAttribute("tabindex", "-1"); status.focus(); }
   }
 
   async function loadLive(parts) {
@@ -666,8 +675,8 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden && S.liveOn && Date.now() - S.liveAt >= LIVE_EVERY_MS) loadLive(needed()); });
     selectView(start, false);
     U.defer("macro-charts", { when: "idle" });
-    const boot = () => loadMacro().then(() => { loadLive(needed()); schedule(); });
-    root.addEventListener("click", (e) => { if (!S.pending && e.target.closest(".mc-body .mc-all")) boot(); });
+    const boot = () => loadMacro().then(() => loadLive(needed())).then(() => { schedule(); restoreFocus(); });
+    root.addEventListener("click", (e) => { if (!S.pending && e.target.closest(".mc-body .mc-all")) { S.refocus = true; boot(); } });
     boot();
   }
 

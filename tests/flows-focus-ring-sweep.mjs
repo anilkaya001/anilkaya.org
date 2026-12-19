@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ONLY = process.env.RING_SWEEP_ONLY ? new RegExp(process.env.RING_SWEEP_ONLY) : null;
 const PLANTS_ONLY = process.env.RING_SWEEP_PLANTS === "1";
 const REPORT = process.env.REPORT_ONLY === "1";
-const CUT_LIMIT = 2;
+const CUT_LIMIT = 0.5;
 const STOPS = 90;
 const OWNER = "anilkaya";
 
@@ -116,7 +116,9 @@ const RING = () => {
   const seen = r.width > 0 && r.height > 0;
   const own = sig(el);
   window.__ringPrev = { el, sig: own };
-  if (cs.outlineStyle === "none" || w === 0) return { id, seen, again, none: true, worst: 0, by: "", side: "", own, prevSig, nowSig };
+  const strip = el.closest(".ftg-xchips");
+  const xo = strip ? strip.scrollWidth > strip.clientWidth + 1 : null;
+  if (cs.outlineStyle === "none" || w === 0) return { id, seen, again, none: true, worst: 0, hid: 0, xo, by: "", side: "", own, prevSig, nowSig };
   const out = w + o;
   const box = { l: r.left - out, t: r.top - out, r: r.right + out, b: r.bottom + out };
   const clip = { l: -Infinity, t: -Infinity, r: Infinity, b: Infinity };
@@ -147,7 +149,8 @@ const RING = () => {
   const cut = { l: Math.max(0, clip.l - box.l), t: Math.max(0, clip.t - box.t), r: Math.max(0, box.r - clip.r), b: Math.max(0, box.b - clip.b) };
   const worst = Math.max(cut.l, cut.t, cut.r, cut.b);
   const side = worst === cut.l ? "l" : worst === cut.t ? "t" : worst === cut.r ? "r" : "b";
-  return { id, seen, again, none: false, worst, by: by[side], side, own, prevSig, nowSig };
+  const hid = Math.max(0, clip.l - r.left, clip.t - r.top, r.right - clip.r, r.bottom - clip.b);
+  return { id, seen, again, none: false, worst, hid, xo, by: by[side], side, own, prevSig, nowSig };
 };
 
 const SETTLED = () => new Promise((done) => {
@@ -169,8 +172,8 @@ const FREEZE = "*, *::before, *::after { transition: none !important; animation:
 let browser;
 const specs = SPECS.filter((s) => !Object.keys(FLOWS_GONE).includes(s.id));
 
-async function sweep(spec, design, patch = null, early = false) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 820 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
+async function sweep(spec, design, patch = null, early = false, view = { width: 1440, height: 820 }) {
+  const ctx = await browser.newContext({ viewport: view, deviceScaleFactor: 1, reducedMotion: "reduce" });
   const raw = await ctx.newPage();
   const me = MRW.fakeMe({ member: OWNER, universe: memberUniverse });
   const page = new Proxy(raw, {
@@ -192,23 +195,27 @@ async function sweep(spec, design, patch = null, early = false) {
     await raw.addStyleTag({ content: FREEZE });
     await raw.waitForFunction(SETTLED, null, { timeout: 60000 });
     const stops = [];
+    let wrapped = false;
     for (let i = 0; i < STOPS; i++) {
       await raw.keyboard.press("Tab");
       await raw.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const r = await raw.evaluate(RING).catch(() => null);
-      if (!r || r.again) break;
+      if (!r || r.again) { wrapped = true; break; }
       const last = stops[stops.length - 1];
       if (last && last.none && r.prevSig !== null) last.indicated = r.nowSig !== last.own;
       stops.push(r);
-      if (early && !r.none && r.seen && r.worst >= CUT_LIMIT) break;
+      if (early && !r.none && r.seen && r.worst > CUT_LIMIT) break;
     }
-    return stops;
+    return { stops, wrapped };
   } finally {
     await ctx.close().catch(() => {});
   }
 }
 
-const cutOf = (stops) => stops.filter((s) => !s.none && s.seen && s.worst >= CUT_LIMIT);
+const CHIP = /ftg-xchip/;
+const chipsOf = (stops) => stops.filter((s) => CHIP.test(s.id) && s.seen && s.xo === true);
+const chipHidOf = (stops) => chipsOf(stops).filter((s) => s.hid > CUT_LIMIT);
+const cutOf = (stops) => stops.filter((s) => !s.none && s.seen && s.worst > CUT_LIMIT);
 const bareOf = (stops) => stops.filter((s) => s.none && s.seen && s.indicated === false && !NATIVE.test(s.id));
 const NATIVE = /^video$/;
 const said = (list) => list.slice(0, 6).map((s) => `${s.id} (${s.side || "no ring"} ${s.worst ? s.worst.toFixed(1) + "px by " + s.by : ""})`).join("; ");
@@ -222,29 +229,33 @@ const PLANTS = [
   ["Moves list rows keep the outside ring", "moves", 0, false, { "/assets/css/flows-moves.css": [[".mv #mvNow :focus-visible, .mv #mvApart :focus-visible { outline-offset: -2px; }", ""]] }],
   ["the Market Floor tool buttons keep the outside ring", "market", 0, false, { "/assets/css/flows-market.css": [["#mkFloor .mk-fl-tb:focus-visible { outline-offset: -2px; }", ""]] }],
   ["the first Market Floor tool button keeps its negative margin", "market", 0, false, { "/assets/css/flows-market.css": [["#mkFloor .mk-fl-tb:first-child, #mkFloor .mk-fl-sc { margin-left: 0; padding-left: 4px; }", ""]] }],
+  ["the Market Floor scale button keeps its negative right margin", "market", 0, false, { "/assets/css/flows-market.css": [["#mkFloor .mk-fl-sc { margin-right: 0; padding-right: 4px; }", ""]] }],
+  ["the board header sort buttons keep the outside ring", "long", 0, false, { "/assets/css/flows-boards.css": [[".bd-mod > .bd-table .bd-hs:focus-visible { outline-offset: 1px; }", ""]] }],
   ["Ledger drill buttons keep the outside ring", "ledger", 1, false, { "/assets/css/flows-sfc.css": [[".sf th .sf-drill:focus-visible { outline-offset: -2px; }", ""]] }],
   ["Flow Lab presets keep the outside ring", "flowlab", 0, false, { "/assets/css/flows-flowlab.css": [["#flPresetB :focus-visible, #flRank :focus-visible { outline-offset: -2px; }", ""]] }],
   ["Strategy strip tiles keep the outside ring", "strategy", 1, false, { "/assets/css/flows-tools.css": [[".tl-strip :is(.tl-tile, .tl-chip):focus-visible { outline-offset: -2px; }\n.tl-strip :is(.tl-tile, .tl-chip).is-on:focus-visible { outline-offset: -4px; }", ""]] }],
   ["the ticker expiry chips keep the outside ring", "ticker", 0, false, { "/assets/css/flows-ticker.css": [[".ftg-xchips .ftg-xchip:focus-visible { outline-offset: -2px; }\n.ftg-xchips .ftg-xchip[aria-pressed=\"true\"]:focus-visible { outline-offset: -4px; }", ""]] }],
   ["a half hidden expiry chip is not scrolled into view", "ticker", 0, false, { "/assets/js/flows-ticker-glance.js": [['onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })', "onfocus: () => {}"]] }],
+  ["a half hidden expiry chip stays half hidden on a phone", "ticker", 0, false, { "/assets/js/flows-ticker-glance.js": [['onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })', "onfocus: () => {}"]] }, { width: 390, height: 844 }, true],
   ["the ticker cards draw an invalid outline", "ticker", 0, true, { "/assets/css/flows-ticker.css": [[".ftg-svg:focus-visible, .ftg-card:focus-visible, .ftg-mk:focus-visible { outline: var(--focus-ring);", ".ftg-svg:focus-visible, .ftg-card:focus-visible, .ftg-mk:focus-visible { outline: 2px solid var(--focus-ring);"]] }],
 ];
 
 const jobs = [];
 for (const spec of specs) for (const design of DESIGNS) if (!PLANTS_ONLY && (!ONLY || ONLY.test(spec.id + "@" + design.tag))) jobs.push({ spec, design });
 if (!ONLY || PLANTS_ONLY) {
-  for (const [name, id, d, bare, patch] of PLANTS) {
+  for (const [name, id, d, bare, patch, view, chip] of PLANTS) {
     const spec = specs.find((s) => s.id === id);
     assert.ok(spec, "planted build names an unknown page: " + id);
-    jobs.push({ spec, design: DESIGNS[d], plant: { name, bare, patch } });
+    jobs.push({ spec, design: DESIGNS[d], view, plant: { name, bare, patch, chip: Boolean(chip) } });
   }
 }
+if (!ONLY || PLANTS_ONLY) jobs.push({ spec: specs.find((s) => s.id === "ticker"), design: DESIGNS[0], view: { width: 390, height: 844 }, chip: true });
 let next = 0;
 const lane = async () => {
   while (next < jobs.length) {
     const job = jobs[next++];
-    const stops = await sweep(job.spec, job.design, job.plant ? job.plant.patch : null, Boolean(job.plant) && !job.plant.bare);
-    results.push({ ...job, stops });
+    const { stops, wrapped } = await sweep(job.spec, job.design, job.plant ? job.plant.patch : null, Boolean(job.plant) && !job.plant.bare && !job.plant.chip, job.view);
+    results.push({ ...job, stops, wrapped });
   }
 };
 
@@ -257,10 +268,19 @@ try {
     }
   }
   await Promise.all([lane(), lane()]);
-  for (const { spec, design, stops, plant } of results) {
+  for (const { spec, design, stops, wrapped, plant, chip } of results) {
     const tag = `${spec.id} ${design.tag}`;
     const cut = cutOf(stops);
     const bare = bareOf(stops);
+    if (chip) {
+      ok(chipsOf(stops).length > 0, `${tag}: no overflowing expiry chip took focus on a phone`);
+      ok(chipHidOf(stops).length === 0, `${tag}: ${chipHidOf(stops).length} focused expiry chips are left partly hidden in their strip`);
+      continue;
+    }
+    if (plant && plant.chip) {
+      ok(chipHidOf(stops).length > 0, `PLANTED WRONG BUILD IS CAUGHT BY THE RING SWEEP: ${plant.name}`);
+      continue;
+    }
     if (plant) {
       ok(cut.length + bare.length > 0, `PLANTED WRONG BUILD IS CAUGHT BY THE RING SWEEP: ${plant.name}`);
       continue;
@@ -269,11 +289,12 @@ try {
       console.log(tag, "stops", stops.length, "cut", cut.length, "bare", bare.length, said(cut), "|", bare.slice(0, 12).map((b) => b.id).join(" "));
       continue;
     }
+    ok(wrapped, `${tag}: reached the ${STOPS}-stop cap before focus wrapped`);
     ok(stops.length >= 3, `${tag}: only ${stops.length} keyboard stops were reached`);
     ok(cut.length === 0, `${tag}: ${cut.length} focus rings are cut by an ancestor: ${said(cut)}`);
     ok(bare.length === 0, `${tag}: ${bare.length} stops show no focus indicator: ${said(bare)}`);
   }
-  console.log(`flows-focus-ring-sweep: ${checks} checks, ${results.filter((r) => !r.plant).length} page sweeps, ${results.filter((r) => r.plant).length} planted wrong builds`);
+  console.log(`flows-focus-ring-sweep: ${checks} checks, ${results.filter((r) => !r.plant && !r.chip).length} page sweeps, ${results.filter((r) => r.plant).length} planted wrong builds`);
 } finally {
   await browser.close();
   dropEmit();
