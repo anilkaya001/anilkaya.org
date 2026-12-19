@@ -298,6 +298,19 @@ const throws = (f, type, m) => { assert.throws(f, type, m); checks++; };
   ok(views.get("sector").hero.cells.slice(1).every((c) => /bought$/.test(c.label)), "each net cell's label ends with bought");
   const single = views.get("sector");
   eq(single.checks.items.find((i) => i.id === "sectors"), { id: "sectors", label: COPY.CHECKS.sectors.label, state: "absent", text: COPY.CHECKS.sectors.single, hover: COPY.CHECKS.sectors.hover }, "one scope has nothing to compare, so the check is not claimed");
+  eq(single.checks.items.find((i) => i.id === "sectors").text, "Not checked: sectors are only summed in the all-sectors view.", "the sector check's reason is a plain sentence naming the view");
+  ok(!single.checks.items.find((i) => i.id === "sectors").text.startsWith("—"), "and it does not open with a table-cell dash");
+  eq(views.get("name").checks.items.find((i) => i.id === "sectors").text, single.checks.items.find((i) => i.id === "sectors").text, "a name's view says the same");
+  {
+    const feet = [...views].filter(([, v]) => v.status === "ok" && v.tilt && typeof v.tilt.footer === "string").map(([id, v]) => [id, v.tilt.footer]);
+    ok(feet.length >= 3, "several views carry a tilt footer");
+    for (const [id, f] of feet) {
+      ok(f.endsWith(" · tilts sum to 0"), `${id}: the tilt footer ends by naming what sums to zero (${f})`);
+      ok(!/\bbars\b/.test(f), `${id}: and never calls the tilts bars`);
+    }
+    ok(feet.some(([, f]) => /^Over \+/.test(f)), "a view with sectors over or under their share prints both sums");
+    ok(feet.some(([, f]) => f === "Every sector is within its band · tilts sum to 0"), "a view with none beyond its band says every sector is within it");
+  }
   eq(views.get("all").checks.items.find((i) => i.id === "stock").text, "Not checked: open interest is not stored.", "the stock identity is neutral wording, not a pass");
   ok(/^Windows and tide are both from Fri 23 Oct\. Tide at \d\d:\d\d TRT, windows at \d\d:\d\d TRT\.$/.test(views.get("all").checks.items.find((i) => i.id === "session").text), "the session check names both stamps");
   ok(/^Rows foot over 11 rows, exactly and as displayed\.$/.test(views.get("all").checks.items[0].text), "rows foot exactly and as displayed");
@@ -395,6 +408,24 @@ const failClosedTilt = (V, input) => {
   ok(failClosedTilt(leakSectors, input).length > 0, "planted: a withheld tilt that still shows in the sector table is caught");
   const leakNames = await loadVariant([TILT_SUM, LEAKS.tiltNames], "leak-names");
   ok(failClosedTilt(leakNames, sectorInput).length > 0, "planted: a withheld tilt that still shows in the names table is caught");
+  const wordFaults = (V) => {
+    const bad = [];
+    const all = new Map(viewsOf(V.view.ledgerView));
+    const feet = [...all].filter(([, v]) => v.status === "ok" && v.tilt && typeof v.tilt.footer === "string").map(([id, v]) => [id, v.tilt.footer]);
+    for (const [id, f] of feet) if (!f.endsWith(" · tilts sum to 0") || /\bbars\b/.test(f)) bad.push(id + " tilt footer: " + f);
+    if (!feet.some(([, f]) => /^Over \+/.test(f))) bad.push("no over and under footer");
+    if (!feet.some(([, f]) => f === "Every sector is within its band · tilts sum to 0")) bad.push("no within-band footer");
+    const sc = all.get("sector").checks.items.find((i) => i.id === "sectors").text;
+    if (sc !== "Not checked: sectors are only summed in the all-sectors view.") bad.push("sector check reason: " + sc);
+    return bad;
+  };
+  eq(wordFaults(await loadVariant(null, "words-good")), [], "the tilt footers name the tilts and the single-scope check says why in a sentence");
+  const WORDS = [
+    ["the footer calling the tilts bars", { file: "shared/flows-sfc-view.js", transforms: [["unit)} · tilts sum to 0`", "unit)} · bars sum to 0`"]] }],
+    ["the within-band footer reverted", { file: "shared/flows-sfc-view.js", transforms: [["\"Every sector is within its band · tilts sum to 0\"", "\"No sector is over or under beyond its band · bars sum to 0\""]] }],
+    ["the sector check's reason as a table-cell fragment", { file: "shared/flows-sfc-copy.js", transforms: [["single: \"Not checked: sectors are only summed in the all-sectors view.\",", "single: \"— · one scope: the sector table is not summed\","]] }],
+  ];
+  for (const [title, plant] of WORDS) ok(wordFaults(await loadVariant(plant, "words-" + title)).length > 0, "PLANTED WRONG BUILD FAILS: " + title);
 }
 
 {

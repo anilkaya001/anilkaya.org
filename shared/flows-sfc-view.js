@@ -153,8 +153,8 @@ function tiltView(columns, uni, shed) {
   return {
     ...base, status: "ok", unit, caption: caption(unit, "delta"), rows: out, unweighted, sum, sumText: formatUnits(rounded.total, unit), coverage,
     footer: overRows.length || underRows.length
-      ? `Over +${formatUnits(Math.round(over / unit.unitCents), unit)} · Under ${MINUS}${formatUnits(Math.abs(Math.round(under / unit.unitCents)), unit)} · bars sum to 0`
-      : "No sector is over or under beyond its band · bars sum to 0",
+      ? `Over +${formatUnits(Math.round(over / unit.unitCents), unit)} · Under ${MINUS}${formatUnits(Math.abs(Math.round(under / unit.unitCents)), unit)} · tilts sum to 0`
+      : "Every sector is within its band · tilts sum to 0",
   };
 }
 

@@ -145,7 +145,7 @@ export const CHECKS = Object.freeze({
     pass: "The sector table adds to the ledger, to the cent.",
     fail: (x) => `Sector table differs from the ledger by ${centsText(x)}.`,
     absent: "— · no held windows in this scope",
-    single: "— · one scope: the sector table is not summed",
+    single: "Not checked: sectors are only summed in the all-sectors view.",
     hover: "The thirteen sector rows add to the ledger's taker and side-unknown totals.",
   }),
   tilt: Object.freeze({

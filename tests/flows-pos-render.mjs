@@ -154,6 +154,38 @@ try {
   }
 
   {
+    const KEY = "Breadth tick: positions raised less cut, over positions held.";
+    const nob = payload();
+    const withBreadth = nob.rotation.sectors.filter((s) => s.n > 0 && s.dW !== null && typeof s.breadth === "number");
+    ok(withBreadth.length >= 2, "the fixture has sectors with a breadth to print");
+    const blank = withBreadth[0].s;
+    withBreadth[0].breadth = null;
+    for (const [w, h] of [[1440, 820], [1024, 768], [390, 844]]) {
+      const { ctx, page } = await openPos(browser, w, h, { body: nob });
+      await view(page, "rotation");
+      const g = await page.evaluate(() => ({
+        head: [...document.querySelectorAll(".pos-rot-head span")].filter((e) => e.textContent === "Breadth").map((e) => e.title),
+        foot: (document.querySelector("#posRotCardB .pos-foot") || {}).textContent || "",
+        bars: [...document.querySelectorAll("#posRot .pos-row")].map((r) => ({ s: r.dataset.s, brd: r.querySelector(".brd").textContent, title: r.querySelector(".bar").title })),
+      }));
+      eq(g.head.length, 1, `${w}: one Breadth header`);
+      ok(/raised less cut/.test(g.head[0]) && /100%/.test(g.head[0]), `${w}: the Breadth header says what it measures and its range (${g.head[0]})`);
+      ok(g.foot.includes(KEY), `${w}: the foot carries the key sentence for the tick (${g.foot})`);
+      for (const r of g.bars) {
+        if (r.brd === "—") eq(r.title, "", `${w} ${r.s}: no breadth, no bar title`);
+        else eq(r.title, KEY, `${w} ${r.s}: the bar title is the key sentence`);
+      }
+      ok(g.bars.some((r) => r.s === blank && r.brd === "—" && r.title === ""), `${w}: a sector with a null breadth is a dash with no tick title`);
+      ok(g.bars.some((r) => r.title === KEY), `${w}: at least one tick carries the key`);
+      const f = await fit(page);
+      eq([f.page <= 0, f.side <= 0, f.problems], [true, true, []], `${w}: the longer foot overflows nothing ${JSON.stringify(f)}`);
+      const foot = await page.evaluate(() => { const f = document.querySelector("#posRotCardB .pos-foot"); const m = document.getElementById("posRotCard").getBoundingClientRect(); const r = f.getBoundingClientRect(); return { inside: r.bottom <= m.bottom + 1, scroll: f.scrollHeight - f.clientHeight }; });
+      eq([foot.inside, foot.scroll <= 1], [true, true], `${w}: the foot sits inside the Rotation card, uncut`);
+      await ctx.close();
+    }
+  }
+
+  {
     const { ctx, page } = await openPos(browser, 1440, 820);
     await view(page, "insiders");
     await page.focus(".pos-heatg");
@@ -178,6 +210,8 @@ try {
     out.heatX = await page.evaluate(() => document.querySelectorAll(".pos-heatg .pos-hc[data-t=\"x\"]").length);
     await view(page, "rotation");
     out.chg = await page.evaluate(() => [...document.querySelectorAll("#posRot .pos-row")].map((r) => [r.dataset.s, r.querySelector(".chg").textContent]));
+    out.brdTitles = await page.evaluate(() => [...document.querySelectorAll("#posRot .pos-row .bar")].map((b) => b.title));
+    out.rotFoot = await page.evaluate(() => (document.querySelector("#posRotCardB .pos-foot") || {}).textContent || "");
     await view(page, "filings");
     out.hfFoot = await page.evaluate(() => { const f = document.querySelector("#posFilCardB .pos-foot"); return f ? f.textContent : null; });
     out.chips = await page.evaluate(() => [...document.querySelectorAll("#posFilCardB .pos-cp")].map((c) => ({ t: c.dataset.t, text: c.textContent, title: c.title })));
@@ -377,6 +411,8 @@ try {
     ["the cut strip not said in the footer", { js: [["      foot(body, note(shown, total));\n", ""]] }],
     ["the footer always says the strip is cut", { js: [["(shown < total ? \", strip shows last \" + shown : \"\")", "\", strip shows last \" + shown"]] }],
     ["the stage scrolling", { css: ".pos-hero { min-height: 1000px; }\n" }],
+    ["the breadth tick without a title", { js: [["    bar.title = has && num(s.breadth) !== null ? FOOT.breadth : \"\";\n", ""]] }],
+    ["the breadth key missing from the foot", { js: [["FOOT.rotation + \" \" + FOOT.breadth : FOOT.rotation + \" \" + FOOT.breadth", "FOOT.rotation : FOOT.rotation"]] }],
     ["stale counted in weekdays", { js: [["return list.filter((d) => d > session && d <= expected).length;", "let n = 0; for (let t = Date.parse(session + \"T00:00:00Z\") + 864e5; t <= Date.parse(expected + \"T00:00:00Z\"); t += 864e5) { const w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) n++; } return n;"]] }],
   ];
   for (const [title, kind] of plantedMore) {
@@ -400,6 +436,7 @@ try {
       if (!o.stamp.includes(trtOf(P.generatedAt) + " TRT") || /vendor/i.test(o.info) || o.heatX === 0) bad = true;
       if (!o.chg.filter((r) => r[1] !== "—").every((r) => /^[▲▼◆] /.test(r[1]))) bad = true;
       if (o.focus !== o.label) bad = true;
+      if (!o.brdTitles.some((t) => t === "Breadth tick: positions raised less cut, over positions held.") || !o.rotFoot.includes("Breadth tick: positions raised less cut, over positions held.")) bad = true;
       if (o.legend.length !== six) bad = true;
       if (o.volHead.cols[2] !== "Latest" || !/ \u00b7 to \d{4}-\d{2}-\d{2}$/.test(o.volHead.title)) bad = true;
       if (o.hfFoot !== "HF: hedge fund, as the feed tags it.") bad = true;

@@ -249,6 +249,7 @@
   }
 
   const selectedSymbols = () => [...book.entries()].filter(([, e]) => e.selected).map(([k]) => k);
+  const emptyKey = () => (view.rows.length ? "e-win" : book.size ? (selectedSymbols().length ? "e-none" : "e-sel") : "e-add");
   const colorOf = (sym) => SERIES[[...book.keys()].indexOf(sym) % SERIES.length];
 
   function renderChips() {
@@ -679,7 +680,8 @@
     const off = basisLines(priceable.filter((s0) => mismatched(book.get(s0).payload)), true);
     if (!v.rows.length && off.length) mods.empty = off.join(" ");
     else if (!v.rows.length && priceable.length && v.screened > 0) {
-      mods.empty = T("e-gate", { who: priceable.join(", "), n: v.screened });
+      const g = gateList(v);
+      mods.empty = T("e-gate", { who: priceable.join(", "), n: v.screened, list: g.length ? ": " + g.join(", ") : "" });
     } else mods.empty = null;
     renderList();
     drawScatter();
@@ -691,7 +693,7 @@
 
   function footText(v, chosen) {
     if (!v.rows.length) return "";
-    const dropped = Object.entries(v.gated).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([k, n]) => n + " " + reasonWord(k));
+    const dropped = gateList(v);
     const cut = chosen.filter((s0) => { const p = (book.get(s0) || {}).payload; return p && p.truncated && !p.cut; });
     const one = (n, a, b) => (n === 1 ? a : b);
     const below = v.slices.reduce((t, c) => t + (c.sell - c.kept), 0);
@@ -736,6 +738,10 @@
     const r = RANKS.find(([x]) => x === k);
     return k === null || k === undefined ? "an ordering the payload did not name" : r ? r[1].toLowerCase() : String(k);
   }
+  function gateList(v) {
+    return Object.entries(v.gated).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([k, n]) => n + " " + reasonWord(k));
+  }
+
   function reasonWord(r) {
     return { spread: "too wide", openInterest: "too thin", premium: "paying too little", expiry: "outside the tenor window", strategy: "on the other side", unpriceable: "with no quotable bid", offMarket: "with an ask below intrinsic value", nonStandard: "on a non-standard contract" }[r] || r;
   }
@@ -767,7 +773,7 @@
     if (buyingPower === null || !rows.length) {
       plan.hidden = true;
       plan.replaceChildren();
-      mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : ""));
+      mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !inflight ? T(emptyKey()) : ""));
       return;
     }
     let best = null, affordable = 0;
@@ -855,7 +861,7 @@
     const box = mods.list;
     box.replaceChildren();
     if (!rows.length) {
-      box.append(UI.silent(inflight && !mods.empty ? { state: "pending", reason: "Pricing…" } : { state: "quiet", word: book.size ? undefined : "Add a symbol to begin", reason: mods.empty || T(view.rows.length ? "e-win" : book.size ? (selectedSymbols().length ? "e-none" : "e-sel") : "e-add") }, "Lines", 120));
+      box.append(UI.silent(inflight && !mods.empty ? { state: "pending", reason: "Pricing…" } : { state: "quiet", word: book.size ? undefined : "Add a symbol to begin", reason: mods.empty || T(emptyKey()) }, "Lines", 120));
       mods.more.hidden = true;
       return;
     }
@@ -1029,7 +1035,7 @@
     if (!(stage > 0)) return w < 600 ? 240 : 300;
     return w < 600 ? clampN(stage - 190, 150, 240) : clampN(stage - (side === "sc" ? 112 : 92), 200, 480);
   };
-  const emptyFrontier = (host, H, phone) => host.append(UI.silent(inflight && !mods.empty ? { state: "pending", reason: "Pricing the desk…" } : { state: "quiet", word: book.size ? undefined : "Add a symbol to begin", reason: mods.empty || T(view.rows.length ? "e-win" : book.size ? (selectedSymbols().length ? "e-none" : "e-sel") : "e-add") }, "Frontier", book.size ? H : phone ? 140 : 180));
+  const emptyFrontier = (host, H, phone) => host.append(UI.silent(inflight && !mods.empty ? { state: "pending", reason: "Pricing the desk…" } : { state: "quiet", word: book.size ? undefined : "Add a symbol to begin", reason: mods.empty || T(emptyKey()) }, "Frontier", book.size ? H : phone ? 140 : 180));
 
   function drawScatterInto(host, w, animate) {
     const phone = w < 600;

@@ -621,6 +621,7 @@ td.c-num { white-space: nowrap; }
   background: var(--ground);
 }
 .flows-body :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.flows-main:focus-visible { outline-offset: -3px; }
 .flows-body :is(p, li, dd, td, figcaption) a:not([class]):focus-visible { border-radius: var(--r-xs); }
 .flows-body ::selection { background: var(--accent-fill); color: var(--label-1); }
 .flows-body button { font: inherit; letter-spacing: inherit; }
@@ -798,6 +799,7 @@ td.c-num { white-space: nowrap; }
 .flows-rail a:hover { background: var(--fill-4); color: var(--label-1); }
 .flows-rail a.is-on { background: var(--fill-2); font-weight: 600; }
 .flows-rail a:active { background: var(--fill-3); }
+.flows-rail a:focus-visible { outline-offset: -2px; }
 @media (pointer: coarse) { .flows-rail .rail-items { grid-auto-rows: 44px; flex: none; min-height: 0; } }
 .rail-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rail-count {

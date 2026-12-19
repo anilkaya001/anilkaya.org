@@ -1,15 +1,15 @@
 {
  "provenance": {
   "nature": "sha256 of every page render of origin/main at a pinned clock, version tokens and the declared renames normalised",
-  "base": "release 2.69.0"
+  "base": "release 2.70.0"
  },
  "pages": {
   "atlasPage:member": "dedab3965cf1811927f8c6c2590d823a156eee07b06b5ccc11658048df5104cd",
   "atlasPage:owner": "dedab3965cf1811927f8c6c2590d823a156eee07b06b5ccc11658048df5104cd",
   "loginPage:member": "25a3c0046686e92377e68406d466a13037319ed9680932c9517baa917c3616df",
   "loginPage:owner": "25a3c0046686e92377e68406d466a13037319ed9680932c9517baa917c3616df",
-  "aboutPage:member": "aa069d110fdec8dace9ecc8725d8f75056454fc46a31a54c9f894f400b3c2542",
-  "aboutPage:owner": "aa069d110fdec8dace9ecc8725d8f75056454fc46a31a54c9f894f400b3c2542",
+  "aboutPage:member": "20c7eea04e638e8d14d7720781fa26f6d7583650e7becf4512450a1256c2f631",
+  "aboutPage:owner": "20c7eea04e638e8d14d7720781fa26f6d7583650e7becf4512450a1256c2f631",
   "overviewPage:member": "7f53493192b5577b689e208b3e286750595fa8c6c1c1ffcd5cd967eab079cbc1",
   "overviewPage:owner": "7f53493192b5577b689e208b3e286750595fa8c6c1c1ffcd5cd967eab079cbc1",
   "sidePage:member": "6e005887a42d7156f02fca119df5493ad5a0e07f4b97bd30727c34053ded4e93",
@@ -22,8 +22,8 @@
   "networkPage:owner": "aa87735bd8a29984f3cf60aa0a9656f2b2408a31374230d0c6321dd8c4a60e15",
   "nowPage:member": "bac9a13bca30e29fe540d1dd4f9bdeca37bac638d7fc95e4565084327c59ff6c",
   "nowPage:owner": "bac9a13bca30e29fe540d1dd4f9bdeca37bac638d7fc95e4565084327c59ff6c",
-  "deskPage:member": "0e123ddf0e65f9eec14722a9101da43d67309a59ae28876a9765a54e68cbd608",
-  "deskPage:owner": "0e123ddf0e65f9eec14722a9101da43d67309a59ae28876a9765a54e68cbd608",
+  "deskPage:member": "2bf3b6032fed222a4ec6efe14384e1ab57a19b10258e2d27a1020f10dbf9cd01",
+  "deskPage:owner": "2bf3b6032fed222a4ec6efe14384e1ab57a19b10258e2d27a1020f10dbf9cd01",
   "politicalPage:member": "f89306f91d293fc237f15896416e1d0d11d28660b308ed97d578f4949e598301",
   "politicalPage:owner": "f89306f91d293fc237f15896416e1d0d11d28660b308ed97d578f4949e598301",
   "tickerPage:member": "880d63a2d34a13dda55ce048d0c56a1c62472b890ac4b5a9119717e5ee1f4dd1",

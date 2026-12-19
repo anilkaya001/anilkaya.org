@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "536";
+export const ASSET_VERSION = "537";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -526,8 +526,8 @@ export function aboutPage({ positioning = false, waterfall = false } = {}) {
     <span class="fx-mark" aria-hidden="true">&#949;</span>
     <h1>Flows</h1>
     ${brandMark(null)}
-    <p class="fx-doc-release" id="fxRelease"><strong>Release ${RELEASE}.</strong> The middle number counts visual and feature updates; the last counts performance and data updates.</p>
     <p class="fx-doc-lede">Options-flow research for US equities. Flows reads what the options market did, writes down what it found, and shows how old each figure is and how it was measured.</p>
+    <p class="fx-doc-release" id="fxRelease"><strong>Release ${RELEASE}.</strong> The middle number counts visual and feature updates; the last counts performance and data updates.</p>
   </header>
   <section aria-labelledby="aFilm">
     <h2 id="aFilm">The walkthrough</h2>
@@ -871,7 +871,7 @@ export function deskPage({ username = "" } = {}) {
         </form>
         <div class="tl-stripw dk-chipw"><div class="dk-chips" id="deskList" role="group" aria-label="Watchlist"></div></div>
         <div class="dk-acts">
-          <label class="dk-all"><input type="checkbox" id="deskAll"><span>All names</span></label>
+          <label class="dk-all" title="Show every symbol in the list"><input type="checkbox" id="deskAll"><span>All symbols</span></label>
           <button type="button" class="dk-pill" id="deskRefresh">Refresh</button>
           <button type="button" class="dk-pill" id="deskClear">Remove all</button>
           <button type="button" class="dk-pill dk-filter-btn" id="dkFilterBtn" aria-haspopup="dialog">Filters</button>
@@ -1081,7 +1081,7 @@ export function deskPage({ username = "" } = {}) {
       <p data-k="sm-cap">The shade is capped at {c} vol points; {n} cell{s} past it and {is} marked with a slash.</p>
       <p data-k="iv-old">this contract has not traded today, so its implied volatility is the last transaction&#39;s, of unknown age</p>
       <p data-k="no-cap">a cash-secured put has no upside cap; its best case is keeping the premium</p>
-      <p data-k="e-gate">Nothing on {who} clears the liquidity gates right now. {n} quoted contracts were screened.</p>
+      <p data-k="e-gate">Nothing on {who} clears the liquidity gates right now. {n} quoted contracts were screened{list}.</p>
       <p data-k="unaged1">one symbol&#39;s quote age was not stated by the route</p>
       <p data-k="unagedN">{n} symbols&#39; quote ages were not stated by the route</p>
       <p data-k="full">The desk holds {n} symbols; each one is a live lookup. {dropped}Remove one to add another.</p>

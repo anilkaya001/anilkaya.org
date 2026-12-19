@@ -146,6 +146,42 @@ for (const [w, h] of [[1440, 820], [1024, 768], [390, 844]]) {
   await context.close();
 }
 
+async function printsPopFaults(patch, viewport, coarse) {
+  const { context, page } = await openMarket(browser, { viewport, coarse, hash: "#view=tide", ...(patch ? { patch } : {}) });
+  try {
+    await page.waitForFunction(() => { const t = document.getElementById("mktTape"); return t && t.dataset.rows; }, null, { timeout: 15000 });
+    if (viewport.width < 900) {
+      const at = await page.evaluate(() => [...document.querySelectorAll("#mkP-tide > .mk-mod")].findIndex((m) => m.id === "mkTapeCard"));
+      if (at > 0) { await page.locator("#mkSub button").nth(at).click(); await page.waitForFunction(() => { const c = document.getElementById("mkTapeCard"); return c && !c.closest("[inert]") && getComputedStyle(c).visibility !== "hidden"; }); }
+    }
+    await page.click('#mkTapeCard button[aria-label="About prints"]');
+    await page.waitForFunction(() => document.getElementById("fxPop") && document.getElementById("fxPop").matches(":popover-open") && document.querySelector("#fxPop .mk-tbl"), null, { timeout: 8000 });
+    await page.evaluate(() => Promise.all(document.getElementById("fxPop").getAnimations({ subtree: true }).map((a) => a.finished)));
+    return await page.evaluate(() => {
+      const pop = document.getElementById("fxPop"), bad = [];
+      const wrap = pop.querySelector(".mk-tw"), rows = JSON.parse(document.getElementById("mktTape").dataset.rows || "[]");
+      const heads = [...pop.querySelectorAll(".mk-tbl tbody th")];
+      if (heads.length < 3) bad.push("the table has " + heads.length + " body rows");
+      if (wrap && wrap.scrollWidth > wrap.clientWidth + 1) bad.push("the table scrolls sideways (" + wrap.scrollWidth + " against " + wrap.clientWidth + ")");
+      const cut = [...pop.querySelectorAll(".mk-tbl th, .mk-tbl td")].filter((c) => c.scrollWidth > c.clientWidth + 1).length;
+      if (cut) bad.push(cut + " cells are cut");
+      heads.forEach((th, i) => { if (rows[i] && th.textContent !== rows[i][0]) bad.push("row " + i + " header is not the full definition"); });
+      const r = pop.getBoundingClientRect();
+      for (const c of pop.querySelectorAll(".mk-tbl td")) { const q = c.getBoundingClientRect(); if (q.right > r.right + 1) { bad.push("a value cell leaves the popover"); break; } }
+      return bad;
+    });
+  } finally {
+    await context.close();
+  }
+}
+if (mine(0)) for (const [w, h, coarse] of [[1440, 820, false], [390, 844, true]]) {
+  eq(await printsPopFaults(null, { width: w, height: h }, coarse), [], `${w}: THE ABOUT PRINTS POPOVER FITS ITS WIDTH, EVERY DEFINITION IN FULL WITH ITS VALUE AND NAMES AND NO SIDEWAYS SCROLL`);
+}
+if (mine(0)) {
+  const bad = await printsPopFaults({ [CSS]: [[".ui-pop .mk-tbl tbody th { white-space: normal; }", ""]] }, { width: 1440, height: 820 }, false);
+  ok(bad.length > 0, "PLANTED WRONG BUILD IS CAUGHT: the stylesheet without the popover row-header rule leaves the table cut (" + bad.join("; ") + ")");
+}
+
 {
   const { context, page, errors } = await openMarket(browser, { scenes: false });
   await page.waitForTimeout(1500);

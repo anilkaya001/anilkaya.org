@@ -50,8 +50,17 @@ async function sample(browser, w, h, o = {}) {
   await page.waitForTimeout(500);
   const after = await read();
   const shift = await page.evaluate(() => window.__shift);
+  const foot = await page.evaluate(() => {
+    const f = document.querySelector("#posRotCardB .pos-foot");
+    const m = document.getElementById("posRotCard").getBoundingClientRect();
+    const r = f.getBoundingClientRect();
+    const rot = document.getElementById("posRot");
+    const rows = [...rot.querySelectorAll(".pos-row")].map((x) => x.getBoundingClientRect().bottom);
+    const rb = rot.getBoundingClientRect();
+    return { text: f.textContent, inside: r.bottom <= m.bottom + 1 && Math.max(...rows) <= r.top + 1 && Math.max(...rows) <= rb.bottom + 1, clipped: f.scrollHeight - f.clientHeight > 1, head: [...document.querySelectorAll(".pos-rot-head span")].filter((e) => e.textContent === "Breadth").map((e) => e.title) };
+  });
   await ctx.close();
-  return { before, after, shift, skeletonPaint };
+  return { before, after, shift, skeletonPaint, foot };
 }
 
 const moved = (a, b) => BOXES.filter((s) => !a[s] || !b[s] || a[s].some((v, i) => Math.abs(v - b[s][i]) > 1));
@@ -66,12 +75,16 @@ try {
     assert.deepEqual(m, [], `${w}x${h}: nothing moves when the data lands: ${JSON.stringify(m.map((s) => [s, r.before[s], r.after[s]]))}`);
     checks++;
     ok(r.shift < 0.02, `${w}x${h}: layout shift ${r.shift.toFixed(4)} stays under 0.02`);
+    ok(r.foot.text.includes("Breadth tick: positions raised less cut, over positions held."), `${w}x${h}: the Rotation foot carries the breadth key`);
+    ok(r.foot.inside && !r.foot.clipped, `${w}x${h}: the longer foot stays inside the Rotation card, uncut`);
+    ok(r.foot.head.length === 1 && /raised less cut/.test(r.foot.head[0]), `${w}x${h}: the Breadth header carries its definition in the served skeleton`);
   }
 
   const plants = [
     ["a banner added above the hero when the data lands", { js: js.replace("    paintStamp(p);\n", "    paintStamp(p);\n    $(\"pos\").prepend(Object.assign(document.createElement(\"p\"), { textContent: \"late\", style: \"height:30px;margin:0\" }));\n") }],
     ["a hero that grows once ready", { css: css + "\n#pos[data-ready] .pos-hero { margin-bottom: 40px; }\n" }],
     ["a stage that changes height once ready", { css: css + "\n#pos[data-ready] .fd-stage { margin-top: 24px; }\n" }],
+    ["a breadth key twelve times as long", { js: js.replace("Breadth tick: positions raised less cut, over positions held.", "Breadth tick: positions raised less cut, over positions held. ".repeat(12)) }],
   ];
   for (const [title, o] of plants) {
     assert.ok((o.js && o.js !== js) || (o.css && o.css !== css), "plant applies: " + title);
@@ -79,6 +92,7 @@ try {
     for (const [w, h] of [[1440, 820], [390, 844]]) {
       const r = await sample(browser, w, h, o);
       if (moved(r.before, r.after).length || r.shift >= 0.02) any = true;
+      if (!r.foot.inside || r.foot.clipped) any = true;
     }
     ok(any, "PLANTED WRONG BUILD FAILS: " + title);
   }

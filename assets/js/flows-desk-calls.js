@@ -579,7 +579,7 @@
     ui.h.disabled = ui.f.disabled = terms.cv !== "delta";
     if (ui.h.dataset.dirty !== "1") ui.h.value = String(+(terms.h * 100).toFixed(2));
     if (ui.f.dataset.dirty !== "1") ui.f.value = String(+(terms.f * 100).toFixed(2));
-    ui.formula.textContent = formulaText();
+    ui.formula.textContent = formulaText() + (terms.cv === "delta" ? "" : " Haircut and floor apply to delta-adjusted only.");
   }
 
   function buildDialog() {
@@ -629,6 +629,7 @@
     done.addEventListener("click", () => dlg.close());
     dlg.addEventListener("close", () => { if (pill) pill.focus(); });
     dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close(); });
+    for (const i of [hh.input, ff.input]) i.setAttribute("aria-describedby", i.getAttribute("aria-describedby") + " dkScFormula");
     ui = { n: n.input, h: hh.input, f: ff.input, hint, radios, formula };
     document.body.append(dlg);
     return dlg;

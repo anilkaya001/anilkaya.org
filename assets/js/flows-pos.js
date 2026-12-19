@@ -30,6 +30,7 @@
   };
   const FOOT = {
     rotation: "Weights move with prices as well as trades; this is the book, not the buying.",
+    breadth: "Breadth tick: positions raised less cut, over positions held.",
     shortVolume: "Short-sale volume is not short interest; a market maker's hedge is a short sale.",
     ftd: "Failures to deliver are published with a lag of about two weeks.",
   };
@@ -228,6 +229,7 @@
       ? s.s + ": weight " + fmtPts(s.wNow) + " percent, was " + fmtPts(s.wPrior) + ", change " + fmtPts(s.dW, true) + " points, breadth " + fmtRatio(s.breadth, 1, true) + ", " + s.n + " filers"
       : s.s + ": " + DASH + ", no compared filer held it");
     bar.replaceChildren();
+    bar.title = has && num(s.breadth) !== null ? FOOT.breadth : "";
     if (!has) return;
     const svg = sv("svg", { "aria-hidden": "true", focusable: "false", preserveAspectRatio: "none" });
     const w = (Math.abs(s.dW) / axis) * 50;
@@ -261,7 +263,7 @@
     const by = new Map(rot.sectors.map((s) => [s.s, s]));
     for (const r of rows.querySelectorAll(".pos-row")) barRow(r, by.get(r.dataset.s) || null, axis);
     const f = rot.filers;
-    foot(body, f ? f.compared + " filers compared · " + f.notFiled + " not yet filed for " + (quarterLabel(rot.quarter && rot.quarter.now) || "the quarter") + " · " + f.unread + " not read. " + FOOT.rotation : FOOT.rotation);
+    foot(body, f ? f.compared + " filers compared · " + f.notFiled + " not yet filed for " + (quarterLabel(rot.quarter && rot.quarter.now) || "the quarter") + " · " + f.unread + " not read. " + FOOT.rotation + " " + FOOT.breadth : FOOT.rotation + " " + FOOT.breadth);
     $("posRotCardS").textContent = "Mean book weight of the same filers, " + (quarterLabel(rot.quarter && rot.quarter.now) || "last quarter") + " against " + (quarterLabel(rot.quarter && rot.quarter.prior) || "the one before") + ".";
   }
 

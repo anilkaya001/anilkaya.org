@@ -122,7 +122,8 @@ const rarityFull = (x) => {
   if (!level || hits === null || !Number.isInteger(hits) || hits < 0 || hits > 252) return null;
   return rarityText({ k: level, sigmaRef: x.sig, route: "empirical", hits });
 };
-const chipOf = (full) => (full === null ? DASH : /rarer than 1 in 250/.test(full) ? "beyond 1 in 250" : /about (1 in \d+)/.exec(full)[1]);
+const whyOf = (x) => (!(x.sig > 0) ? "no typical day" : x.chg === null || x.chg <= -1 ? "no move" : Math.abs(Math.log1p(x.chg)) < 2 * x.sig ? "under 2x" : "no count");
+const chipOf = (full, x) => (full === null ? DASH + " " + whyOf(x) : /rarer than 1 in 250/.test(full) ? "beyond 1 in 250" : /about (1 in \d+)/.exec(full)[1]);
 
 {
   const sandbox = { globalThis: null };
@@ -907,7 +908,7 @@ async function exercise(browser, js, early, only) {
         const x = ranked.find((y) => y.t === r.t);
         P(r.m === sgn1(x.m) && r.chg === pctT(x.chg), r.t + " prints its IV-days and its day's change");
         const full = rarityFull(x);
-        P(r.how === chipOf(full), r.t + " chip is the rarityText phrase: " + r.how + " vs " + chipOf(full));
+        P(r.how === chipOf(full, x), r.t + " chip is the rarityText phrase or the dash with its reason: " + r.how + " vs " + chipOf(full, x));
         P(r.title === (full === null ? ("" + r.title) : full), r.t + " title is exactly rarityText");
         P(full === null || r.label.includes(full), r.t + " spoken label carries the sentence");
       }
@@ -1213,6 +1214,39 @@ async function exercise(browser, js, early, only) {
     }
 
     {
+      const list = [
+        ["NOSIG", 0.03, 0.05, null, "Technology", 1e10, null, null, null],
+        ["UNDER", 0.015, 0.05, null, "Technology", 1e10, 0.01, 9, 2],
+        ["NOCNT", 0.03, 0.05, null, "Technology", 1e10, 0.01, null, null],
+        ["NOMOV", -1, 0.05, null, "Technology", 1e10, 0.01, 9, 2],
+        ["HASCT", 0.035, 0.05, null, "Technology", 1e10, 0.01, 5, 2],
+      ];
+      const dash = await mount(browser, 1440, 820, { js, body: FX.universe(list) });
+      const rows = await listRows(dash.page, "mvNow");
+      const wantWhy = { NOSIG: "no typical day", UNDER: "under 2x", NOCNT: "no count", NOMOV: "no move" };
+      same(rows.map((r) => r.t).sort(), ["HASCT", "NOCNT", "NOMOV", "NOSIG", "UNDER"], "the dash scenario lists all five names in Large now");
+      for (const r of rows) {
+        if (r.t === "HASCT") { P(!r.how.startsWith(DASH) && /1 in \d+/.test(r.how), "a name with a count keeps its phrase: " + r.how); continue; }
+        P(r.how === DASH + " " + wantWhy[r.t], r.t + " prints its dash with the short reason beside it: " + r.how);
+        P(r.title === { NOSIG: "No typical day is published for this name.", UNDER: "No count is kept below 2 typical days.", NOCNT: "The count of days beyond that is not published.", NOMOV: "No usable move is published for this name." }[r.t], r.t + " keeps the full sentence in its title: " + r.title);
+      }
+      P(await dash.page.evaluate(() => [...document.querySelectorAll("#mvNow .mv-row")].every((r) => r.scrollWidth <= r.clientWidth + 1)), "no dash row overflows its box");
+      const chipCut = (page) => page.evaluate(() => [...document.querySelectorAll("#mvNow .mv-chip2")].filter((c) => c.getClientRects().length && c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent));
+      same(await chipCut(dash.page), [], "no reason chip is cut by its ellipsis at 1440");
+      await dash.ctx.close();
+      const mid = await mount(browser, 1024, 768, { js, body: FX.universe(list) });
+      same(await chipCut(mid.page), [], "no reason chip is cut by its ellipsis at 1024");
+      await mid.ctx.close();
+      const phone = await mount(browser, 390, 844, { js, body: FX.universe(list), context: VIEWPORTS[2][2] });
+      await phone.page.click('#mvSeg5 [data-v="lists"]');
+      await phone.page.waitForTimeout(150);
+      const prow = await listRows(phone.page, "mvNow");
+      P(prow.some((r) => r.t === "NOSIG" && r.how === DASH + " no typical day") && prow.some((r) => r.t === "UNDER" && r.how === DASH + " under 2x"), "on a phone the reason is in the cell text, no hover needed: " + JSON.stringify(prow.map((r) => r.how)));
+      P(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1), "and the page still fits the phone screen");
+      await phone.ctx.close();
+    }
+
+    {
       const nowhere = await mount(browser, 1440, 820, { js, body: FX.universe(FX.names(), { hz: null }) });
       same((await listRows(nowhere.page, "mvApart")).map((r) => r.t), [], "a payload with no earnings window sets nothing apart");
       P((await nowhere.page.locator("#mvFnote").innerText()).includes("Earnings are not separated: this payload does not state the earnings window."), "and says so in the foot");
@@ -1388,6 +1422,8 @@ const MUTANTS = [
   ["the old muted note back", "<span class=\"sub c\" data-k=\"sig\">' + esc(sigLine(x)) + \"</span>\"", "<span class=\"sub c\" data-k=\"sig\">Significance test: not yet published.</span>\""],
   ["the adjusted p shown as the raw p", "kv(\"p, adjusted\", x.sg.adj.toFixed(3))", "kv(\"p, adjusted\", x.sg.p.toFixed(3))"],
   ["a dash with no reason beside it", "const dashWhy = (why) => DASH + \" \" + why;", "const dashWhy = () => DASH;"],
+  ["a list dash with no reason beside it", "rr ? rr.short : DASH + \" \" + whyShort(x)", "rr ? rr.short : DASH"],
+  ["a list dash with one reason for every name", "return lm === null ? \"no move\" : Math.abs(lm) < 2 * x.sig ? \"under 2x\" : \"no count\"; };", "return \"no typical day\"; };"],
   ["the percentile called a rank", "kv(\"IV percentile\", cf.ivRank === null ? dashWhy(\"not published\") : String(cf.ivRank))", "kv(\"IV rank\", cf.ivRank === null ? dashWhy(\"not published\") : String(cf.ivRank))"],
   ["a ring on every name", "if (x.event) s += '<circle", "if (true) s += '<circle"],
   ["the name counted among its own peers", "if (r !== me && r.t !== t && !PINS.includes(r.t) && r.sector === me.sector && num(r.chg) !== null) v.push(r.chg);", "if (!PINS.includes(r.t) && r.sector === me.sector && num(r.chg) !== null) v.push(r.chg);"],

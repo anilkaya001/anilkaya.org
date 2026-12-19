@@ -321,14 +321,17 @@ function verify(f, EXP, measure, { phone = false, orbit = false, scale = "log" }
   need(f.hits.every((x) => x.w >= 24 && x.hh >= 24 && x.label.includes(GROUP_LABEL[(x.id.split(":")[0])])), "a hit target is small or unlabelled");
   const best = EXP.groups.map((g) => ({ g, p: EXP.tiles.filter((t) => t.group === g).reduce((a, t) => a + t.prem, 0) })).sort((a, b) => b.p - a.p)[0];
   if (f.side && !f.side.hidden && /^Classes by/.test(f.side.head)) {
-    const rk = EXP.tiles.filter((t) => t.value[measure] !== null).sort((a, b) => Math.abs(b.value[measure]) - Math.abs(a.value[measure]) || (a.id < b.id ? -1 : 1)).map(sideName);
+    const rk = EXP.tiles.filter((t) => t.value[measure] !== null).sort((a, b) => Math.abs(b.value[measure]) - Math.abs(a.value[measure]) || (a.id < b.id ? -1 : 1)).concat(EXP.tiles.filter((t) => t.value[measure] === null)).map(sideName);
     need(f.side.items.join() === rk.slice(0, f.side.items.length).join() && f.side.items.length >= 3, "the side list is not ranked by the measure: " + f.side.items);
     need(JSON.stringify(f.side.cols) === JSON.stringify(["Class", { premium: "Premium", volume: "Volume", lean: "Net lean" }[measure], "Share"]), "the side list header does not follow the switch: " + f.side.cols);
   }
-  need(f.read.startsWith("Most premium: " + GROUP_LABEL[best.g]), "the readout at rest does not lead with " + GROUP_LABEL[best.g] + ": " + f.read);
+  const tail = measure === "volume" ? /contracts flagged\.$/ : measure === "lean" ? /net lean [^f]*$/ : /flagged\.$/;
+  need(phone ? (!lead || (f.read.startsWith("Tallest pillar: " + lead.label) && tail.test(f.read))) : f.read.startsWith("Most premium: " + GROUP_LABEL[best.g]), "the readout at rest does not lead with " + (phone ? "the " + measure + " pillar" : GROUP_LABEL[best.g]) + ": " + f.read);
+  need(!phone || !/% of all/.test(f.read), "the phone line still carries the share of all: " + f.read);
   need(/by convention/.test(f.legend) && /Bullish/.test(f.legend) && /Bearish/.test(f.legend) && !/Mixed/.test(f.legend), "the legend does not state the convention, or still names a Mixed band: " + f.legend);
   need(!/\bat ask\b|\bat the ask\b|\bat bid\b|\bat the bid\b/i.test(f.legend + f.read + f.label), "feed wording");
-  need(/the log of/.test(f.legend) === /heights rank, not ratios/.test(f.legend), "the legend does not say that log heights rank and are not ratios: " + f.legend);
+  need(/squeezed to show small classes/.test(f.legend) === /Heights rank, not ratios/.test(f.legend) && !/the log of/.test(f.legend), "the legend does not give the reason for a squeezed scale beside 'heights rank, not ratios': " + f.legend);
+  need(!/squeezed/.test(f.legend) || (/Height: .*?squeezed to show small classes\./.exec(f.legend) || [""])[0].split(/\s+/).length <= 14, "the legend's height sentence runs past 14 words, or is not one sentence: " + f.legend);
   need(f.page.sh <= f.page.ih + 1 && f.page.sw <= f.page.iw, "the page scrolls " + JSON.stringify(f.page));
   need(f.canvas.top + f.canvas.h <= f.mod.bottom + 1 && f.canvas.left + f.canvas.w <= f.mod.right + 1, "the canvas leaves its module");
   for (const s of SC.tiles) need(s.box[0] >= -1 && s.box[2] <= f.canvas.w + 1 && s.box[3] <= f.canvas.h + 1, "tile " + s.id + " leaves the canvas " + s.box.map(Math.round));
@@ -410,6 +413,39 @@ try {
     const flat = await open({ viewport: { width: 2560, height: 1440 }, patch: { [JS]: [[scaleLine, "const u = 1;"]] } });
     ok(!grown(tickerPx(await flat.page.evaluate(INSPECT))), "THE PLANTED WRONG BUILD THAT KEEPS THE LABELS AT 11 PX AT 2560 FAILS THE LABEL SIZE CHECK");
     await flat.context.close();
+    const flagged = await open({ viewport: { width: 2560, height: 1440 } });
+    const SIDE = () => {
+      const side = document.querySelector(".mk-fl-side");
+      const lis = [...side.querySelectorAll(".mk-fl-list li")];
+      const sn = side.querySelector(".mk-fl-sn");
+      return { n: lis.length, names: lis.map((li) => li.children[0].textContent), vals: lis.map((li) => li.children[1].textContent), titles: lis.map((li) => li.children[1].getAttribute("title") || ""), more: sn ? sn.textContent : "" };
+    };
+    const fs = await flagged.page.evaluate(SIDE);
+    const withVal = EXP.tiles.filter((t) => t.value.premium !== null).length;
+    const none = EXP.tiles.filter((t) => t.value.premium === null);
+    ok(none.length >= 3 && withVal >= 3, "the flagged world has ranked classes and classes with nothing flagged");
+    ok(fs.n === EXP.tiles.length, `2560x1440 flagged basis: the side list holds every class, ${EXP.tiles.length}, and not only the ${withVal} that have a flagged window (${fs.n})`);
+    eq(fs.names.slice(withVal), none.map(sideName), "the classes with nothing flagged follow the ranked ones, in the floor's order");
+    ok(fs.vals.slice(0, withVal).every((v) => v !== "\u2014") && fs.vals.slice(withVal).every((v) => v === "\u2014"), "a ranked class prints its figure and an empty one an em dash");
+    ok(fs.titles.slice(0, withVal).every((t) => t === "") && fs.titles.slice(withVal).every((t) => t.length > 0), "an empty class carries its reason in the title, a ranked one none");
+    eq(fs.more, EXP.tiles.length - fs.n > 0 ? "+" + (EXP.tiles.length - fs.n) + " more in the tables" : "", "the count is the classes not drawn");
+    await flagged.context.close();
+    const phoneSide = await open({ viewport: { width: 1440, height: 820 } });
+    const ps = await phoneSide.page.evaluate(SIDE);
+    ok(ps.n > 0 && ps.n < EXP.tiles.length && ps.more === "+" + (EXP.tiles.length - ps.n) + " more in the tables", `1440x820: where rows run out the count is the classes not drawn (${ps.n} drawn, "${ps.more}")`);
+    await phoneSide.context.close();
+    for (const [name, from, to] of [
+      ["empty classes dropped from the list", "const rows = rank.concat(M.tiles.filter((t) => !isNum(valueOf(t, measure))));", "const rows = rank;"],
+      ["the count from every class", "const left = rows.length - Math.min(rowsR, rows.length);", "const left = M.tiles.length - Math.min(rowsR, rank.length);"],
+      ["no reason on an empty class", "title: isNum(v) ? null : whyNull(t, measure)", "title: null"],
+    ]) {
+      ok(SRC.includes(from), `planted build "${name}" anchors on the served module`);
+      const r = await open({ viewport: { width: 2560, height: 1440 }, patch: { [JS]: [[from, to]] } });
+      const x = await r.page.evaluate(SIDE);
+      const caught = x.n !== EXP.tiles.length || x.more !== "" || x.titles.slice(withVal).some((t) => t.length === 0);
+      ok(caught, `THE PLANTED WRONG BUILD "${name}" FAILS THE FLAGGED SIDE LIST CHECK`);
+      await r.context.close();
+    }
   }
 
   {
@@ -504,7 +540,7 @@ try {
     await page.waitForTimeout(250);
     const fLin = await page.evaluate(INSPECT);
     eq(verify(fLin, EXP, "premium", { scale: "linear" }), [], "THE LINEAR SCALE: ONE CLICK DRAWS EVERY PILLAR IN PROPORTION TO ITS PREMIUM");
-    ok(/scale=linear/.test(await page.evaluate(() => location.hash)) && /in proportion/.test(fLin.legend) && /Use a log scale/.test(fLin.legend), "and the address and the legend say so: " + fLin.legend);
+    ok(/scale=linear/.test(await page.evaluate(() => location.hash)) && /in proportion/.test(fLin.legend) && !/squeezed/.test(fLin.legend) && /Use a log scale/.test(fLin.legend), "and the address and the legend say so: " + fLin.legend);
     await page.click(".mk-fl-sc");
     await page.waitForFunction(() => window.FlowsUI.floor.of(document.getElementById("mkFloor")).scene().scale === "log", null, { timeout: 8000 });
     await page.waitForTimeout(250);
@@ -608,6 +644,15 @@ try {
     const g = await page.evaluate(INSPECT);
     ok(g.hits.some((x) => x.pressed === "true") && /SPY/.test(g.read), "a tap selects a pillar and the readout names it: " + g.read);
     await shot(page, "floor-selected-390");
+    await page.focus('.mk-fl-hit[data-id="funds:SPY"]');
+    await page.keyboard.press("Escape");
+    await page.mouse.move(2, 2);
+    await page.waitForFunction(() => /^Tallest pillar: /.test(document.querySelector(".mk-fl-read").textContent));
+    const g1 = await page.evaluate(INSPECT);
+    ok(g1.hits.every((x) => x.pressed === "false") && /^Tallest pillar: /.test(g1.read) && /flagged\.$/.test(g1.read), "on a phone Escape returns the readout to the leading pillar of the measure: " + g1.read);
+    await pick(page, "lean");
+    const g3 = await page.evaluate(INSPECT);
+    ok(/^Tallest pillar: .*net lean /.test(g3.read) && g3.read !== g1.read, "and the phone line follows the measure switch: " + g3.read);
     await context.close();
     const anchor = "return own ? tileOf(own.id) : b ? b.__t : null;";
     ok(SRC.includes(anchor), 'mutant "tap-by-button" anchors on the served module');
@@ -689,7 +734,7 @@ try {
     ["share of the wrong total", "t.share = total > 0 && t.n ? t.prem / total : null;", "t.share = total > 0 && t.n ? t.prem / (2 * total) : null;"],
     ["stocks split by sector without the universe", 'const sec = !uniOk ? STOCK_UNREAD : secOf.get(T) || STOCK_NONE;', "const sec = secOf.get(T) || STOCK_NONE;", { status: "pending" }],
     ["a pillar drawn off its projection", "Object.assign(s, { ped, px: top.x,", "Object.assign(s, { ped, px: top.x + 6,"],
-    ["the side list ranked upward", "Math.abs(valueOf(b, measure)) - Math.abs(valueOf(a, measure)) || (a.id < b.id ? -1 : 1));\n      const rowsR", "Math.abs(valueOf(a, measure)) - Math.abs(valueOf(b, measure)) || (a.id < b.id ? -1 : 1));\n      const rowsR"],
+    ["the side list ranked upward", "Math.abs(valueOf(b, measure)) - Math.abs(valueOf(a, measure)) || (a.id < b.id ? -1 : 1));\n      const rows = rank.concat", "Math.abs(valueOf(a, measure)) - Math.abs(valueOf(b, measure)) || (a.id < b.id ? -1 : 1));\n      const rows = rank.concat"],
     ["labels never declutter", "if (kept.some((k) => !(tie && k.tie === tie) && hit(k.box, b))) continue;", "if (false) continue;", null, null, { width: 1024, height: 768 }],
     ["a window without a premium counted", "if (!r || typeof r.t !== \"string\" || !isNum(r.prem) || !(r.prem > 0)) { dropped++; return; }", "if (!r || typeof r.t !== \"string\") { dropped++; return; }"],
     ["names ranked by name", "lean: leanOf(x.up - x.down, x.prem, x.up + x.down) })).sort((a, b) => b.prem - a.prem || (a.t < b.t ? -1 : 1));", "lean: leanOf(x.up - x.down, x.prem, x.up + x.down) })).sort((a, b) => (a.t < b.t ? -1 : 1));"],
@@ -702,6 +747,8 @@ try {
     ["a line staggered to hide the most", "if (c < bc - 1e-9) { best = o; bc = c; }", "if (c > bc + 1e-9) { best = o; bc = c; }", UP, AP],
     ["the occlusion of a unit-wide pillar", "Math.max(0, 1 - Math.abs(xa[i] - xb[j]) / PIL)", "Math.max(0, 1 - Math.abs(xa[i] - xb[j]))"],
     ["rows in group order whatever their height", "sort((a, b) => b.top - a.top || a.i - b.i)", "sort((a, b) => a.i - b.i)"],
+    ["the phone line drops the leading pillar", "return W < 640 && top ? top : (best ?", "return (best ?", null, null, { width: 390, height: 844 }],
+    ["the legend loses its reason", ", squeezed to show small classes. Heights rank, not ratios", ". Heights rank, not ratios"],
     ["the linear toggle draws the log scale", "if (scale === \"linear\") return (a / vMax) * hmax;", "if (false) return (a / vMax) * hmax;", null, null, null, "linear"],
   ];
   const MA = JSON.parse(JSON.stringify(plainAlerts));

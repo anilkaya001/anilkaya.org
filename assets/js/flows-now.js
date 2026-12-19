@@ -9,20 +9,25 @@
   const OWNER = "now-popout";
   const DASH = "\u2014";
   const SIDE = { call: "Call", put: "Put" };
-  const LEAN = { bullish: "Bullish", bearish: "Bearish", nosd: "Side not stated" };
+  const LEAN = { bullish: "Bullish", bearish: "Bearish", mixed: "Mixed", thin: "Thinly sided" };
   const HEAD = [["Ticker", "pw-c-t", ""], ["Side", "pw-c-s", ""], ["Strike", "pw-c-k pw-num", ""], ["Expiry", "pw-c-e", ""], ["Premium", "pw-c-p pw-num", ""], ["Lean", "pw-c-l", ""], ["TRT", "pw-c-m pw-num", "Start of the window, Turkey time (TRT)"]];
   const CLOCK = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const YEAR = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", year: "numeric" });
-  const DAY = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "2-digit", month: "short" });
+  const DAY = (d) => window.FlowsUI.F.day(d.toISOString().slice(0, 10));
   const STRIKE = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
   const say = (text) => { if (statusEl) statusEl.textContent = text; };
   const why = (error) => (error && error.message ? error.message : "no message");
   const real = (x) => (typeof x === "number" ? x : typeof x === "string" && x.trim() !== "" ? Number(x) : NaN);
-  const tail = (m) => "+" + m + " more, smaller by premium";
+  const tail = (m) => "Show all +" + m;
+
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "pw-more";
 
   let view = null;
   let fitH = -1;
   let want = null;
+  let carry = "";
 
   function count(text, title) {
     if (!countEl) return;
@@ -59,10 +64,10 @@
     if (ms === null || !Number.isFinite(ms)) return null;
     const d = new Date(ms);
     const y = String(d.getUTCFullYear());
-    return y === YEAR.format(Date.now()) ? DAY.format(d) : DAY.format(d) + " " + y.slice(2);
+    return y === YEAR.format(Date.now()) ? DAY(d) : DAY(d) + " " + y.slice(2);
   }
 
-  const moneyDp = (n, i) => [0, 0, 1, 1, 1][i];
+  const moneyDp = (n, i) => (i === 2 && n < 100 ? 2 : [0, 0, 1, 1, 1][i]);
 
   function money(v) {
     return window.FlowsUI.F.scaled(v, moneyDp, "$");
@@ -77,8 +82,9 @@
     if (!side) return { key: null, why: "The window carries no call or put, so it has no lean." };
     const x = window.FlowsUI.F.askShare([r]);
     if (x.share === null) return { key: null, why: "The window carries no premium split into ask and bid, so it has no lean." };
-    if (x.side !== "ask" && x.side !== "bid") return { key: "nosd", why: "" };
-    return { key: (side === "call") === (x.side === "ask") ? "bullish" : "bearish", why: "" };
+    const why = window.FlowsUI.F.askSaid(x);
+    if (x.side !== "ask" && x.side !== "bid") return { key: x.side, why };
+    return { key: (side === "call") === (x.side === "ask") ? "bullish" : "bearish", why };
   }
 
   function shape(rows) {
@@ -139,10 +145,16 @@
     td(tr, w.side ? SIDE[w.side] : DASH, "", w.side ? "" : "The window carries no call or put.");
     td(tr, w.k === null ? DASH : STRIKE.format(w.k), "pw-num", w.k === null ? "The window carries no strike." : "");
     td(tr, w.exp === null ? DASH : w.exp, "", w.exp === null ? "The window carries no expiry." : "");
-    td(tr, w.prem === null ? DASH : money(w.prem), "pw-num", w.prem === null ? "The window carries no premium." : "");
-    td(tr, w.lean.key ? LEAN[w.lean.key] : DASH, w.lean.key ? "pw-lean is-" + w.lean.key : "pw-lean", w.lean.key ? "" : w.lean.why);
+    td(tr, w.prem === null ? DASH : money(w.prem), "pw-num", w.prem === null ? "The window carries no premium." : "$" + window.FlowsUI.F.int(w.prem));
+    td(tr, w.lean.key ? LEAN[w.lean.key] : DASH, w.lean.key ? "pw-lean is-" + w.lean.key : "pw-lean", w.lean.why);
     td(tr, w.at === null ? DASH : CLOCK.format(w.at), "pw-num", w.at === null ? "The window carries no start time." : "");
     return tr;
+  }
+
+  function everything(list) {
+    const { table, body } = frame();
+    for (const w of list) body.appendChild(rowEl(w)).removeAttribute("tabindex");
+    return { title: "All " + list.length + " flagged windows", lead: (carry ? carry + ". " : "") + "Largest premium first.", node: table };
   }
 
   function frame() {
@@ -184,10 +196,11 @@
     const active = document.activeElement;
     const was = active && host.contains(active) && typeof active.closest === "function" ? active.closest("tr") : null;
     const keep = was ? was.dataset.key : null;
+    const hadFocus = active === more;
+    const pop = document.getElementById("fxPop");
+    const popped = Boolean(pop && pop.matches(":popover-open") && more.getAttribute("aria-expanded") === "true");
     const total = view.length;
     const { table, body } = frame();
-    const more = document.createElement("p");
-    more.className = "pw-more";
     more.textContent = tail(total);
     host.replaceChildren(table, more);
     body.appendChild(rowEl(view[0]));
@@ -206,11 +219,19 @@
         n -= 1;
       }
       more.textContent = tail(total - n);
+      more.setAttribute("aria-haspopup", "dialog");
+      more.setAttribute("data-info", window.FlowsUI.info(() => everything(view)));
     }
-    count(n === total ? total + (total === 1 ? " window" : " windows") : n + " of " + total + " shown", "");
+    count(n === total ? total + (total === 1 ? " window" : " windows") : n + " of " + total + " shown", carry);
     if (keep) {
       const back = [...body.rows].find((tr) => tr.dataset.key === keep);
       if (back) back.focus({ preventScroll: true });
+    }
+    if (more.isConnected) {
+      if (hadFocus) more.focus({ preventScroll: true });
+      if (popped) window.FlowsUI.openInfo(more);
+    } else if (popped) {
+      window.FlowsUI.closeInfo();
     }
     return mark();
   }
@@ -227,8 +248,11 @@
       return;
     }
     view = next;
+    const sn = real(a.seen);
+    carry = Number.isFinite(sn) && sn > next.length ? "Carried " + next.length + " of " + (a.vendorTruncated === true || a.readTruncated === true ? "at least " : "") + sn + " seen" : "";
     paint(true);
-    say(next.length + (next.length === 1 ? " flagged window" : " flagged windows") + " read at " + CLOCK.format(Date.now()) + " TRT, largest premium first.");
+    const at = window.FlowsUI.F.when(a.readAt, Date.now());
+    say(next.length + (next.length === 1 ? " flagged window" : " flagged windows") + (at ? " read " + at : "") + ", largest premium first." + (carry ? " " + carry + "." : ""));
   }
 
   note("pending", "Reading", "the flagged windows are loading.");

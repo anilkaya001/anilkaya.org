@@ -125,6 +125,9 @@ const expectSegments = (c) => {
   return c.map((v, i) => (Number.isFinite(v) ? (w[i] * v) / sum : 0));
 };
 
+const tiles = (page) => page.evaluate(() => Object.fromEntries(["wfRead", "wfPass", "wfFlag", "wfStrong", "wfClu", "wfLag"].map((id) => { const e = document.getElementById(id), h = e.querySelector(".visually-hidden"); return [id, { text: e.textContent, title: e.title, hidden: h ? h.textContent.trim() : null }]; })));
+const dashesSay = (t, sentence) => Object.values(t).every((x) => x.text === "\u2014 " + sentence && x.title === sentence && x.hidden === sentence);
+
 async function read(page) {
   return page.evaluate(() => {
     const list = document.getElementById("wfList");
@@ -251,6 +254,14 @@ async function battery(browser, served = {}) {
   await page.click("#wfInfoBtn");
   const lead = await page.evaluate(() => [...document.querySelectorAll("#wfInfoB p")].map((p) => p.textContent));
   want(lead[0].includes("from 0 to 100.") && lead[0].includes("Flag from " + FALL_RULE.flagAt + ", strong from " + FALL_RULE.strongAt + ".") && lead[0].split(" ").length < 45 && !lead.slice(1).some((t) => t.includes("Flag from ")), "info");
+  const parts = await page.evaluate(() => [...document.querySelectorAll("#wfInfoB > *")].map((e) => [e.tagName, e.textContent]));
+  const after = (h) => { const i = parts.findIndex(([tag, t]) => tag === "H3" && t === h); return i >= 0 && parts[i + 1] && parts[i + 1][0] === "P" ? parts[i + 1][1] : ""; };
+  const words = (t) => t.split(/\s+/).filter(Boolean).length;
+  const plainLead = (t) => t.length > 0 && words(t) < 45 && !/[|\u00f7\u221a]|ln\(|beta|R squared|absolute deviation/.test(t);
+  const infoText = parts.map(([, t]) => t).join(" ");
+  want(plainLead(after("Against the name's own past")) && plainLead(after("The record")), "info");
+  want(parts.filter(([tag]) => tag === "P").every(([, t]) => words(t) <= 100), "info");
+  want(["1.4826", "nine in ten", "clustered by session", "beta"].every((k) => infoText.includes(k)), "info");
   await page.keyboard.press("Escape");
   want(await tap(`#wfList .wf-rb[data-id="known-1"]`), "detail");
   await page.waitForTimeout(150);
@@ -296,6 +307,8 @@ async function battery(browser, served = {}) {
   want(said.status.startsWith("Neuron note on " + added.row.t), "announce");
   want(said.first === hostile.text && !/<b>Bold<\/b>/.test(said.html), "text");
   want(v.lag === "0.4 s", "lag");
+  const lagTile = (await tiles(page)).wfLag;
+  want(lagTile.hidden === null && lagTile.text === "0.4 s" && lagTile.title.startsWith("Median over the last "), "dash");
   if (await tap(`#wfList .wf-rb[data-id="late-1"]`)) {
     await page.waitForTimeout(150);
     const ls = await askSel();
@@ -333,6 +346,7 @@ async function battery(browser, served = {}) {
   v = await read(closed.page);
   want(/^Market closed/.test(v.stamp) && /market is closed/i.test(v.empty), "closed");
   want((await closed.page.evaluate(() => document.getElementById("wfDetail").textContent)) === v.empty, "closed");
+  want((await tiles(closed.page)).wfRead.hidden === "No print read yet.", "dash");
   await closed.ctx.close();
 
   const quiet = await W.openWaterfall(browser, { rows: [], meta: w.meta, served });
@@ -340,6 +354,9 @@ async function battery(browser, served = {}) {
   v = await read(quiet.page);
   want(Number(v.pass.replaceAll(",", "")) > 0 && v.empty === "No print has scored " + FALL_RULE.flagAt + " yet. " + v.pass + " passed every gate.", "quiet");
   want((await quiet.page.evaluate(() => document.getElementById("wfDetail").textContent)) === v.empty, "quiet");
+  const qt = await tiles(quiet.page);
+  const LAGWHY = "Timed only on prints that arrive while this page is open.";
+  want(qt.wfRead.hidden === null && /^[\d,]+$/.test(qt.wfRead.text) && qt.wfRead.title !== "" && qt.wfLag.text === "\u2014 " + LAGWHY && qt.wfLag.title === LAGWHY && qt.wfLag.hidden === LAGWHY, "dash");
   await quiet.ctx.close();
 
   const off = await W.openWaterfall(browser, { rail: true, served });
@@ -347,6 +364,7 @@ async function battery(browser, served = {}) {
   v = await read(off.page);
   want(/not open to this account/.test(v.empty), "off");
   want((await off.page.evaluate(() => document.getElementById("wfDetail").textContent)) === v.empty, "off");
+  want(dashesSay(await tiles(off.page), "The live rail is not open to this account."), "dash");
   await off.ctx.close();
 
   const linked = await W.openWaterfall(browser, { rows: w.rows, meta: w.meta, served, hash: "#ck=" + encodeURIComponent(known.ck) });
@@ -413,6 +431,12 @@ const PLANTS = [
   { id: "peers-left-off-the-detail", why: "peers", t: [[" + (othersText(c) ? \" \" + othersText(c) : \"\") + (peersText(c) ? \" \" + peersText(c) : \"\")));", " + (othersText(c) ? \" \" + othersText(c) : \"\")));"]] },
   { id: "other-expiries-left-off-the-detail", why: "more", t: [[" + \" TRT.\" + (othersText(c) ? \" \" + othersText(c) : \"\") + (peersText(c)", " + \" TRT.\" + (peersText(c)"]] },
   { id: "other-expiries-premium-in-cents", why: "more", t: [["floor + moneyOf(c.oxp) + \" of premium.\"", "floor + F.int(c.oxp) + \" of premium.\""]] },
+  { id: "info-formulas-first", why: "info", t: [["p(\"Each print is set against the name's nightly record. The score does not use it. Distance says", "p(\"|ln(strike \u00f7 spot)| \u00f7 (typical daily move \u00d7 \u221asessions). Distance says"]] },
+  { id: "info-record-one-block", why: "info", t: [["p(\"The record shows what the stock did after each strong cluster. A move counts when it went the way the buyers bet: up for calls bought, down for puts bought. It is read at that session's close, the next close and the fifth.\"),\n        ", ""]] },
+  { id: "info-convention-dropped", why: "info", t: [["R squared held at nine in ten at most", "R squared held at its cap"]] },
+  { id: "strip-reason-fixed", why: "dash", t: [["e.title = dash ? why : title || \"\"; };", "e.title = dash ? \"Not read yet\" : title || \"\"; };"]] },
+  { id: "strip-reason-hover-only", why: "dash", t: [["if (dash) e.append(el(\"span\", \"visually-hidden\", \" \" + why)); ", ""]] },
+  { id: "strip-lag-reason-dropped", why: "dash", t: [["d ? \"Timed only on prints that arrive while this page is open.\" : waiting());", "undefined);"]] },
   { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
 ];
 

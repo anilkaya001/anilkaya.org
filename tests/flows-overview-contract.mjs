@@ -759,9 +759,12 @@ try {
     eq(al.rows.length, 3, "and its disclosure tabulates the same three");
 
     deep(al.rows[0],
-      ["20:47", "ORCL", "C 250 09-18", "$3.0M", "75% ask side \u00b7 100% sided", "RepeatedHits"],
+      ["20:47", "ORCL", "C 250 Sep 18", "$3.0M", "75% ask side \u00b7 100% sided", "RepeatedHits"],
       "each flagged window names when it opened, the contract, the premium, its ask share of the premium " +
       "sided with the sided coverage printed beside it, and the rule that fired");
+    const orclLabel = await page.locator("#ccAlerts .hm-arow").first().getAttribute("aria-label");
+    ok(/ORCL C 250 Sep 18/.test(orclLabel || ""),
+       `the spoken label writes the expiry as the page does, Sep 18, not 09-18 (${orclLabel})`);
     eq(al.rows[1][4], "24% ask side \u00b7 100% sided",
        "and a window mostly at the bid prints its ask share, the same figure the Unusual page prints for it, " +
        "rather than flipping to a bid share the other page never shows");
@@ -1206,13 +1209,18 @@ try {
     await page.waitForSelector("#ccAlerts .hm-arow", { timeout: 15000 });
     const ceiling = { chip: (await chipsOf(page)).Alerts,
       sub: (await page.locator("#ccAlertsSub").textContent()).trim(),
-      label: await page.locator("#ccAlertsSub").getAttribute("aria-label") };
+      label: await page.locator("#ccAlertsSub").getAttribute("aria-label"),
+      href: await page.locator("#ccAlertsSub").getAttribute("href") };
     eq(ceiling.chip.v, "≥44",
        "a read that hit the feed's ceiling prints the count as a floor, never as a census");
     const floorWhy = await chipWhy(page, "Alerts");
     ok(/floor and never a census/.test(floorWhy.lead),
        `and the chip carries the floor's sentence behind its disclosure, not under the value (${floorWhy.lead})`);
+    eq(floorWhy.title, "Alerts", "the chip's sheet is titled with the list's one name");
     await shut(page);
+    ok(/open Flagged now$/.test(ceiling.label || "") && !/unusual/i.test(ceiling.label || ""),
+       `the link's accessible name ends open Flagged now and names no retired page (${ceiling.label})`);
+    eq(ceiling.href, "/flows/now/", "and the link opens the Flagged now page");
     eq(ceiling.sub, "8 of ≥44",
        "the module count carries the same floor, so the two cannot disagree");
     ok(/at least 44/.test(ceiling.label || ""), `and says it in words to assistive tech (${ceiling.label})`);
@@ -1225,6 +1233,29 @@ try {
     eq((await chipsOf(page)).Alerts?.v, "44", "a read published as NOT truncated prints the bare count");
     eq((await page.locator("#ccAlertsSub").textContent()).trim(), "8 of 44",
        "on the chip and in the module count alike");
+    ok(/ alerts — open Flagged now$/.test(await page.locator("#ccAlertsSub").getAttribute("aria-label") || ""),
+       "and the link's name ends alerts, open Flagged now");
+    eq((await page.locator("#hmAlerts .hm-big-c").textContent()).trim(), "alerts this session",
+       "and the big number's caption uses the list's one name");
+
+    const heroLine = async (body, tag) => {
+      await post("flowalerts", body);
+      await page.goto(url("/flows/"), { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#ccAlerts .hm-arow", { timeout: 15000 });
+      await page.waitForFunction(() => /traded$/.test((document.querySelector("#hmAlertsN .hm-big-c") || {}).textContent || ""), null, { timeout: 15000 });
+      return (await page.locator("#hmAlertsN .hm-big-c").textContent()).trim();
+    };
+    await post("market", { ...market, session: { total: 500000000 } });
+    ok(/^alerts, ≥4\.0% of \$/.test(await heroLine({ ...alerts, seen: 44, rows: alertMany, vendorLimit: 44, vendorTruncated: false })),
+       "the hero share of ten carried windows out of 44 seen is a floor, so it leads with ≥");
+    ok(/^alerts, ≥4\.0% of \$/.test(await heroLine({ ...alerts, seen: 44, rows: alertMany, vendorLimit: 44, vendorTruncated: true })),
+       "and so is one whose read hit the feed's ceiling");
+    ok(/^alerts, ≥1\.1% of \$/.test(await heroLine(alerts)),
+       "and so is the base payload's, three carried windows out of seven seen");
+    ok(/^alerts, 4\.0% of \$/.test(await heroLine({ ...alerts, seen: 10, rows: alertMany })),
+       "while ten carried out of ten seen is the whole share, with no ≥");
+    await post("market", market);
+    await post("flowalerts", { ...alerts, seen: 44, rows: alertMany, vendorLimit: 44, vendorTruncated: false });
 
     const noCadence = { ...alerts };
     delete noCadence.refreshed;
@@ -2624,11 +2655,11 @@ try {
     ok(d.leadFirst && d.leadBeforeTable, "and it is the first thing in the disclosure");
     await shut(page);
 
-    eq((await page.locator("#ccLeanSub").textContent()).trim(), "8 of 11 leaned",
+    eq((await page.locator("#ccLeanSub").textContent()).trim(), "8/11 leaned, % of own premium",
        "the count states the baskets that produced a lean against the eleven asked about");
 
     await page.locator("#ccLeanSeg .ui-seg-i", { hasText: "Premium" }).click();
-    await page.waitForFunction(() => document.getElementById("ccLeanSub").textContent.trim() !== "8 of 11 leaned",
+    await page.waitForFunction(() => document.getElementById("ccLeanSub").textContent.trim() !== "8/11 leaned, % of own premium",
       null, { timeout: 5000 });
     const prem = await page.evaluate(() => ({
       sub: document.getElementById("ccLeanSub").textContent.trim(),
@@ -2642,9 +2673,9 @@ try {
        "and re-ranks on the dollars, where the largest basket leads");
     eq(prem.quiet, "$0", "and the quiet basket prints the $0 it measured");
     await page.locator("#ccLeanSeg .ui-seg-i", { hasText: "Ratio" }).click();
-    await page.waitForFunction(() => document.getElementById("ccLeanSub").textContent.trim() === "8 of 11 leaned",
+    await page.waitForFunction(() => document.getElementById("ccLeanSub").textContent.trim() === "8/11 leaned, % of own premium",
       null, { timeout: 5000 }).catch(() => {});
-    eq((await page.locator("#ccLeanSub").textContent()).trim(), "8 of 11 leaned",
+    eq((await page.locator("#ccLeanSub").textContent()).trim(), "8/11 leaned, % of own premium",
        "and switching back restores the ratio's own count");
   }
 

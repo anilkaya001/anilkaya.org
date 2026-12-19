@@ -144,7 +144,8 @@
   function strip(d) {
     const meta = d ? d.meta : null;
     const f = funnelOf(meta), lv = levelsOf(meta);
-    const set = (id, v, title) => { const e = $(id); if (e.textContent !== v) e.textContent = v; e.title = v === DASH ? (d ? "Not read yet" : waiting()) : title || ""; };
+    const none = d ? "No print read yet." : waiting();
+    const set = (id, v, title, why = none) => { const e = $(id), dash = v === DASH, want = dash ? v + " " + why : v; if (e.textContent !== want) { e.replaceChildren(v); if (dash) e.append(el("span", "visually-hidden", " " + why)); } e.title = dash ? why : title || ""; };
     set("wfRead", f ? F.int(f.read) : DASH, "Every print the rule read this session");
     set("wfPass", f ? F.int(f.rows[f.rows.length - 1].n) : DASH, "Prints that passed every gate, at any score");
     const flag = lv.flag && lv.strong ? { n: lv.flag.n + lv.strong.n, pc: lv.flag.pc + lv.strong.pc } : null;
@@ -153,7 +154,7 @@
     const cl = meta && Array.isArray(meta.clusters) ? meta.clusters.filter((c) => c && c.n >= 2).length : null;
     set("wfClu", cl === null ? DASH : F.int(cl), "Names with two or more passing prints on one right and expiry, among the strongest shown");
     const m = median(S.lag);
-    set("wfLag", m === null ? DASH : lagText(m), m === null ? "No print measured yet" : "Median over the last " + S.lag.length + " prints: the hub's send time less the print's own time");
+    set("wfLag", m === null ? DASH : lagText(m), "Median over the last " + S.lag.length + " prints: the hub's send time less the print's own time", d ? "Timed only on prints that arrive while this page is open." : waiting());
   }
 
   function bar(row) {
@@ -926,9 +927,12 @@
         p("The score is 100 times the weighted mean of the components the print can supply. A component it cannot supply, such as reach for a name with no market value, is left out and the other weights are scaled up."),
         p("A cluster is the session's passing prints on one name, right and expiry. Its score is the best print's plus 4 for every doubling of the count, at most 100. Headlines are counted in the two hours before a cluster's first print, and the first one after it is named."),
         el("h3", "", "Against the name's own past"),
-        p("Each print is also set against the name's nightly record, which the score does not use. Distance is how far the strike sits from the stock price in the name's typical move over the sessions left: |ln(strike ÷ spot)| ÷ (typical daily move × √sessions), the typical daily move being 1.4826 × the median absolute deviation of the past year's daily log returns. IV vs 30-day is the print's implied volatility less the name's 30-day implied volatility at the last close, in points; the IV percentile is where that 30-day level stood in the past year. A name the nightly universe does not carry shows a dash."),
+        p("Each print is set against the name's nightly record. The score does not use it. Distance says how far the strike is from the price, in the name's typical moves. IV vs 30-day says how high the print's volatility is against the name's usual."),
+        p("Distance is how far the strike sits from the stock price in the name's typical move over the sessions left: |ln(strike ÷ spot)| ÷ (typical daily move × √sessions), the typical daily move being 1.4826 × the median absolute deviation of the past year's daily log returns. IV vs 30-day is the print's implied volatility less the name's 30-day implied volatility at the last close, in points; the IV percentile is where that 30-day level stood in the past year. A name the nightly universe does not carry shows a dash."),
         el("h3", "", "The record"),
-        p("Each kept strong cluster is measured from the stock's price when it turned strong to that session's close, the next close and the fifth: the log move over the name's typical daily move times the root of the time left, the rest of that session and the sessions after. A move is counted the flagged way when it is up for calls bought and down for puts bought. The ranges are 95%, clustered by session, because one market day moves many names together. Beyond the market, each move first loses its beta times the market fund's move over the same time (beta and R squared from the nightly's fit to SPY over 126 sessions) and is scaled by the part of the typical move the market does not explain: the typical move times the root of one less R squared, with R squared held at nine in ten at most. Raw is the move as it was. Under ten sessions the record is a sketch."),
+        p("The record shows what the stock did after each strong cluster. A move counts when it went the way the buyers bet: up for calls bought, down for puts bought. It is read at that session's close, the next close and the fifth."),
+        p("Each kept strong cluster is measured from the stock's price when it turned strong to that session's close, the next close and the fifth: the log move over the name's typical daily move times the root of the time left, the rest of that session and the sessions after. The ranges are 95%, clustered by session, because one market day moves many names together."),
+        p("Beyond the market takes the market's own move out of each move. Each move first loses its beta times the market fund's move over the same time (beta and R squared from the nightly's fit to SPY over 126 sessions) and is scaled by the part of the typical move the market does not explain: the typical move times the root of one less R squared, with R squared held at nine in ten at most. Raw is the move as it was. Under ten sessions the record is a sketch."),
         p("Calls bought are bullish and puts bought bearish by convention. Rule fall-v1."),
       );
     }

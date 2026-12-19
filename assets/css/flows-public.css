@@ -6,6 +6,7 @@
 .fx-doc h1 { margin: var(--sp-4) 0 var(--sp-3); font: var(--t-large); letter-spacing: var(--t-large-track); }
 .fx-doc h2 { margin: var(--sp-8) 0 var(--sp-3); font: var(--t-title3); letter-spacing: var(--t-title3-track); }
 .fx-doc-lede { margin: 0; color: var(--label-2); font: var(--t-body); }
+.fx-doc .fx-doc-release { margin: var(--sp-3) 0 0; color: var(--label-2); font: var(--t-footnote); }
 .fx-doc p, .fx-doc li, .fx-doc dd { font: var(--t-body); color: var(--label-1); }
 .fx-doc ul { margin: 0; padding-left: var(--sp-6); display: grid; gap: var(--sp-3); }
 .fx-doc a { color: var(--accent-soft); }

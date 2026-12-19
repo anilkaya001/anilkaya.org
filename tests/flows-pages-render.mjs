@@ -217,15 +217,41 @@ const measure = () => {
   }
   const interactive = [...document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=link]")]
     .filter((e) => visible(e) && !e.closest("[inert]") && !e.closest(".visually-hidden") && !e.disabled);
-  const small = interactive.filter((e) => {
+  const hit = (e) => {
+    const own = e.getBoundingClientRect();
+    const after = getComputedStyle(e, "::after");
+    if (after.content === "none" || after.position !== "absolute" || after.display === "none") return own;
+    if (after.top !== "0px" || after.right !== "0px" || after.bottom !== "0px" || after.left !== "0px") return own;
+    let host = e;
+    while (host && getComputedStyle(host).position === "static") host = host.parentElement;
+    const box = host && host !== document.body && host !== document.documentElement ? host.getBoundingClientRect() : own;
+    return box.width > own.width || box.height > own.height ? box : own;
+  };
+  const ownSmall = interactive.filter((e) => {
     const r = e.getBoundingClientRect();
     return r.width < 44 || r.height < 44;
   });
-  const tiny = interactive.filter((e) => {
+  const ownTiny = interactive.filter((e) => {
     const r = e.getBoundingClientRect();
     return r.width < 24 || r.height < 24;
   });
+  const small = interactive.filter((e) => {
+    const r = hit(e);
+    return r.width < 44 || r.height < 44;
+  });
+  const tiny = interactive.filter((e) => {
+    const r = hit(e);
+    return r.width < 24 || r.height < 24;
+  });
+  const describe = (e) => {
+    const r = e.getBoundingClientRect();
+    const cls = typeof e.className === "string" ? e.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).join(".") : "";
+    const label = (e.getAttribute("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 24);
+    return `${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}${cls ? "." + cls : ""} ${Math.round(r.width)}x${Math.round(r.height)} "${label}"`;
+  };
   return {
+    tinyAt: tiny.slice(0, 12).map(describe),
+    smallAt: small.slice(0, 24).map(describe),
     h1: heads.filter((h) => h.tagName === "H1").length,
     h1Visible: shown.filter((h) => h.tagName === "H1").length,
     skippedLevels: skipped,
@@ -233,6 +259,8 @@ const measure = () => {
     targets: interactive.length,
     targetsUnder44: small.length,
     targetsUnder24: tiny.length,
+    ownUnder44: ownSmall.length,
+    ownUnder24: ownTiny.length,
     nodes: document.getElementsByTagName("*").length,
   };
 };
@@ -372,7 +400,8 @@ try {
             const metrics = coarse ? [...RATCHET, "targetsUnder44"] : RATCHET;
             for (const metric of metrics) {
               const now = measured[key][metric];
-              const where = a.detail.filter((v) => (RULES[metric] || []).includes(v.id)).map((v) => ({ id: v.id, sample: v.sample }));
+              const where = metric === "targetsUnder24" ? measured[key].tinyAt : metric === "targetsUnder44" ? measured[key].smallAt : a.detail.filter((v) => (RULES[metric] || []).includes(v.id)).map((v) => ({ id: v.id, sample: v.sample }));
+              if (process.env.PAGES_RENDER_DEBUG === "1" && (metric === "targetsUnder24" || metric === "targetsUnder44")) console.log(`${key} ${metric} ${now}: ${JSON.stringify(where)}`);
               if (now > base[metric]) failures.push(`${key}: ${metric} ${now} is over its baseline ${base[metric]} ${JSON.stringify(where)}`);
               else if (now < base[metric]) notes.push(`${key}: ${metric} ${now} is under its baseline ${base[metric]}; lower it with PAGES_RENDER_UPDATE=1`);
             }
@@ -390,6 +419,7 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
+if (process.env.PAGES_RENDER_DUMP) writeFileSync(process.env.PAGES_RENDER_DUMP, JSON.stringify(measured));
 if (UPDATE && ONLY) {
   console.error("PAGES_RENDER_UPDATE rewrites the whole baseline and cannot be combined with PAGES_RENDER_ONLY");
   process.exit(1);

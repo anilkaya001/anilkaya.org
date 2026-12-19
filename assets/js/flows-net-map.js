@@ -33,6 +33,11 @@
 
   const dom = (n) => (n.bull >= n.bear ? "bull" : "bear");
   const layerName = (mode, i) => LAYER[mode][i];
+  const secWord = (M, label, full) => {
+    if (full) return full;
+    const s = label ? M.layers[0].find((x) => x.resid === 0 && x.label === label) : null;
+    return s && s.full ? s.full : label;
+  };
 
   function describe(M, n) {
     const other = n.id === "s:~" || n.id === "n:~";
@@ -46,7 +51,7 @@
     const outs = edgesOut.filter((e) => e.a === n.id).sort((a, b) => b.v - a.v);
     const list = (es, key) => es.slice(0, 3).map((e) => label(e[key]) + " " + money(e.v)).join(", ") + (es.length > 3 ? ", and " + (es.length - 3) + " more" : "");
     return {
-      title: (n.full || n.label) + (n.sec ? " (" + n.sec + ")" : ""),
+      title: (n.full || n.label) + (n.sec ? " (" + secWord(M, n.sec, n.secFull) + ")" : ""),
       layer: layerName(M.mode, n.layer),
       share: n.share,
       total: n.v,
@@ -63,7 +68,9 @@
     const d = describe(M, n);
     const parts = [d.title + " · " + d.layer + ": " + money(d.total) + " of " + money(M.total) + " sided premium, " + pct(d.share)];
     const sec = n.layer === 2 && n.sec ? M.layers[0].find((s) => s.id !== "s:~" && s.resid < 3 && s.v > 0 && s.label === n.sec) : null;
-    if (sec) parts.push(pct(n.v / sec.v) + " of " + sec.label + " (" + money(sec.v) + ")");
+    if (sec) parts.push(pct(n.v / sec.v) + " of " + secWord(M, sec.label) + " (" + money(sec.v) + ")");
+    const kin = n.layer === 1 && n.kind ? M.layers[1].filter((x) => x.kind && x.kind[0] === n.kind[0]) : [];
+    if (kin.length > 1) { const all = kin.reduce((a, x) => a + x.v, 0); parts.push((n.kind[0] === "c" ? "calls" : "puts") + " on both sides " + money(all) + ", " + pct(all / M.total)); }
     parts.push("from " + d.from);
     parts.push("to " + d.to);
     const bits = [count(d.windows) + plural(d.windows, " window", " windows")];
@@ -98,11 +105,12 @@
     const wrap = h("div", { class: "nm", "data-state": "pending" }, bar, readEl, stage, legend, dlg);
     host.replaceChildren(wrap);
 
-    function openList(title, lead, rows) {
+    function openList(title, lead, rows, back) {
+      const again = () => openList(title, lead, rows, back);
       const tb = h("tbody");
       const fill = (q) => {
         const keep = rows.body.filter((r) => !q || r.join(" ").toLowerCase().includes(q));
-        tb.replaceChildren(...(keep.length ? keep.map((r) => h("tr", rows.hit && rows.hit.has(r) ? SELROW : null, r.map((c, i) => h(i ? "td" : "th", { scope: i ? null : "row", class: i && /^[−$\d<]/.test(c) ? "c-num" : null }, c)))) : [h("tr", null, h("td", { colspan: rows.heads.length }, "No path matches."))]));
+        tb.replaceChildren(...(keep.length ? keep.map((r) => h("tr", rows.hit && rows.hit.has(r) ? SELROW : null, r.map((c, i) => h(i ? "td" : "th", { scope: i ? null : "row", class: i && /^[−$\d<]/.test(c) ? "c-num" : null }, i === 2 && r.fold ? foldBtn(r, again) : c)))) : [h("tr", null, h("td", { colspan: rows.heads.length }, "No path matches."))]));
       };
       fill("");
       dlg.replaceChildren(
@@ -113,8 +121,11 @@
           h("div", { class: "nm-dtw" }, h("table", { class: "nm-tbl" },
             h("thead", null, h("tr", null, rows.heads.map((c, i) => h("th", { scope: "col", class: i ? "c-num" : null }, c)))),
             tb)),
-          h("div", { class: "nm-dx" }, h("button", { type: "button", class: "nm-link", autofocus: true, onclick: () => dlg.close() }, "Close"))));
-      if (typeof dlg.showModal === "function") dlg.showModal();
+          h("div", { class: "nm-dx" },
+            back ? h("button", { type: "button", class: "nm-link", autofocus: true, onclick: back }, "Back") : null,
+            h("button", { type: "button", class: "nm-link", autofocus: !back, onclick: () => dlg.close() }, "Close"))));
+      if (typeof dlg.showModal === "function" && !dlg.open) dlg.showModal();
+      else if (dlg.open) dlg.querySelector("button[autofocus]").focus();
     }
 
     function membersOf(n) {
@@ -132,6 +143,14 @@
       openList(n.label + ": " + rows.length + " " + kind, "Every " + kind.slice(0, -1) + " folded into this chip, largest first, with its flagged premium and its share of the total.",
         { heads: [kind === "sectors" ? "Sector" : "Name", "Premium", "Share"], body: rows.map(([m, v]) => [m, money(v), pct(M.total ? v / M.total : 0)]) });
     }
+    function foldOf(ns, back) {
+      const names = new Set(ns[2].members);
+      const secs = new Set(ns[0].id === "s:~" ? ns[0].members : [ns[0].label]);
+      const rows = M.top.filter((r) => r.k === ns[1].kind && names.has(r.t) && secs.has(r.sector));
+      openList(rows.length + plural(rows.length, " name", " names") + " folded in " + (ns[0].full || ns[0].label) + " \u00b7 " + ns[1].label, mode === "lean" ? "Largest first, with its premium on this path." : "Premium on this sector and side across every expiry.",
+        { heads: ["Name", "Premium", "Share"], body: rows.map((r) => [r.t, money(r.v), pct(M.total ? r.v / M.total : 0)]) }, back);
+    }
+    const foldBtn = (r, back) => h("button", { type: "button", class: "nm-fold", "aria-haspopup": "dialog", onclick: () => foldOf(r.fold, back) }, r[2]);
 
     function pathRows() {
       const by = (id) => {
@@ -140,7 +159,9 @@
       };
       return M.paths.map((p) => {
         const ns = p.ids.map(by);
-        return [ns[0].full || ns[0].label, ns[1].label, ns[2].ticker ? ns[2].label : ns[2].label + " (" + ns[2].members.length + " folded)", ns[3].label, money(p.v), pct(M.total ? p.v / M.total : 0)];
+        const r = [ns[0].full || ns[0].label, ns[1].label, ns[2].ticker ? ns[2].label : ns[2].label + " (" + ns[2].members.length + " folded)", ns[3].label, money(p.v), pct(M.total ? p.v / M.total : 0)];
+        if (!ns[2].ticker) r.fold = ns;
+        return r;
       });
     }
 
@@ -263,7 +284,7 @@
           "aria-pressed": String(sel === id), "data-id": id,
           "aria-label": (d.full || d.label) + ", " + layerName(mode, nd.i) + " layer, " + money(d.v) + ", " + pct(d.share) + " of " + money(M.total) + (isOther ? ", folds in " + d.members.length + " " + (id === "s:~" ? "sectors" : "names") + "; press for the path, then Show members" : ""),
         },
-          NS("title", null, (d.full || d.label) + (d.sec ? " (" + d.sec + ")" : "") + ": " + money(d.v) + ", " + pct(d.share) + (isOther ? ". Members: " + d.members.join(", ") : "")),
+          NS("title", null, (d.full || d.label) + (d.sec ? " (" + secWord(M, d.sec, d.secFull) + ")" : "") + ": " + money(d.v) + ", " + pct(d.share) + (isOther ? ". Members: " + d.members.join(", ") : "")),
           NS("rect", { class: "nm-box", width: nd.w, height: nd.h, rx: 7 }));
         const mix = [["bull", d.bull], ["bear", d.bear]];
         let mx = 0;
@@ -287,19 +308,31 @@
       for (const l of M.layers) for (const x of l) if (x.id === id) return x.full || x.label;
       return id;
     };
+    const shortOf = (id) => {
+      for (const l of M.layers) for (const x of l) if (x.id === id) return x.label;
+      return id;
+    };
     const defaultSel = () => (M.layers[2][0] ? M.layers[2][0].id : M.layers[0][0] ? M.layers[0][0].id : null);
 
     function drawTable() {
       const all = pathRows();
       const hit = new Set(all.filter((r, i) => M.paths[i].ids.includes(sel)));
       const rows = all.filter((r) => hit.has(r)).concat(all.filter((r) => !hit.has(r)));
-      const cap = Math.max(4, Math.floor((H - 40) / 30));
-      const shown = rows.slice(0, cap);
-      const tb = h("div", { class: "nm-tw" }, h("table", { class: "nm-tbl" },
+      const note = sel && hit.size && hit.size < all.length ? "Paths through " + shortOf(sel) + " first, then by premium" : null;
+      const cap = Math.max(4, Math.floor((H - 40) / 30) - (note ? 1 : 0));
+      const tall = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+      const shown = [];
+      for (let used = 0; shown.length < rows.length; ) {
+        const cost = tall && rows[shown.length].fold ? 45 : 30;
+        if (shown.length >= (tall ? 2 : 4) && used + cost > cap * 30 - (tall ? 14 : 0)) break;
+        shown.push(rows[shown.length]);
+        used += cost;
+      }
+      const tb = h("div", { class: "nm-tw" }, h("table", { class: "nm-tbl" }, note ? h("caption", null, note) : null,
         h("thead", null, h("tr", null, ["Sector", "Side", "Name", LAYER[mode][3], "Premium", "Share"].map((c, i) => h("th", { scope: "col", class: i > 3 ? "c-num" : null }, c)))),
-        h("tbody", null, shown.map((r) => h("tr", hit.has(r) ? SELROW : null, r.map((c, i) => h(i === 0 ? "th" : "td", { scope: i === 0 ? "row" : null, class: i > 3 ? "c-num" : null }, c)))))));
+        h("tbody", null, shown.map((r) => h("tr", hit.has(r) ? SELROW : null, r.map((c, i) => h(i === 0 ? "th" : "td", { scope: i === 0 ? "row" : null, class: i > 3 ? "c-num" : null }, i === 2 && r.fold ? foldBtn(r) : c)))))));
       const more = rows.length > shown.length
-        ? h("button", { type: "button", class: "nm-link", "aria-haspopup": "dialog", onclick: () => openList("All " + rows.length + " paths", "Each path runs from a sector through a side and a name to its " + LAYER[mode][3].toLowerCase() + ".", { heads: ["Sector", "Side", "Name", LAYER[mode][3], "Premium", "Share"], body: rows, hit, find: true }) }, "Show all " + rows.length)
+        ? h("button", { type: "button", class: "nm-link", "aria-haspopup": "dialog", onclick: () => openList("All " + rows.length + " paths", note ? note + "." : "Each path runs from a sector through a side and a name to its " + LAYER[mode][3].toLowerCase() + ".", { heads: ["Sector", "Side", "Name", LAYER[mode][3], "Premium", "Share"], body: rows, hit, find: true }) }, "Show all " + rows.length)
         : null;
       stage.replaceChildren(...[tb, more].filter(Boolean));
     }
@@ -384,7 +417,7 @@
       if (!M || !M.total) { const fl = M && M.flagged; M = null; silent({ state: "quiet", reason: fl > 0 ? "No flagged premium has a stated side to route." : "The flagged windows carry no premium to route." }); return; }
       const ok = (id) => M.layers.some((l) => l.some((n) => n.id === id));
       if (!sel || !ok(sel)) sel = defaultSel();
-      stats.textContent = count(M.windows) + plural(M.windows, " window", " windows") + " · " + money(M.total) + " sided of " + money(M.flagged) + " flagged (" + pct(M.cover.share) + ") · lean " + band(M.cover.bullLo, M.cover.bullHi) + " bullish, " + band(M.cover.bearLo, M.cover.bearHi) + " bearish · " + count(M.names) + plural(M.names, " name", " names") + (S.readAt ? " · read " + F.time(S.readAt) : "") +
+      stats.textContent = count(M.windows) + plural(M.windows, " window", " windows") + " · " + money(M.total) + " sided of " + money(M.flagged) + " flagged (" + pct(M.cover.share) + ") · lean " + band(M.cover.bullLo, M.cover.bullHi) + " bullish, " + band(M.cover.bearLo, M.cover.bearHi) + " bearish of all flagged · " + count(M.names) + plural(M.names, " name", " names") + (S.readAt ? " · read " + F.time(S.readAt) : "") +
         (U.state === "fail" ? " · sectors unread" : "");
       paint();
     }

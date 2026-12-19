@@ -60,6 +60,8 @@
       btn.addEventListener("click", () => {
         const copy = body.cloneNode(true);
         for (const el of copy.querySelectorAll(".fd-cut")) el.classList.remove("fd-cut");
+        for (const el of copy.querySelectorAll(".ui-disclose, .fe-more")) el.remove();
+        for (const el of copy.querySelectorAll(".ui-list > [hidden], .fe-cell > [hidden]")) el.hidden = false;
         for (const el of copy.querySelectorAll("[id]")) el.removeAttribute("id");
         const t = mod.querySelector(".ui-mod-t");
         dlg.querySelector("h2").textContent = t ? t.textContent : "All rows";
@@ -75,10 +77,10 @@
     const body = mod.querySelector(":scope > .fd-body");
     if (!body || mod.hasAttribute("data-free") || mod.inert || !body.clientHeight) return;
     for (const el of body.querySelectorAll(".fd-cut")) el.classList.remove("fd-cut");
-    const groups = repeated(body);
-    let cut = false, hid = 0;
+    const groups = repeated(body).sort((a, b) => !!a[0].closest("[data-keep]") - !!b[0].closest("[data-keep]"));
+    for (const kids of groups) for (const k of kids) if (k.hidden && !k.dataset.fit) { k.hidden = false; k.dataset.fit = "1"; }
+    let cut = false, hid = 0, lists = 0;
     for (const kids of groups) {
-      for (const k of kids) if (k.hidden && !k.dataset.fit) { k.hidden = false; k.dataset.fit = "1"; }
       let n = kids.length;
       while (n > 1 && body.scrollHeight > body.clientHeight + 1) {
         const over = body.scrollHeight - body.clientHeight;
@@ -89,13 +91,16 @@
         n -= step;
         cut = true;
       }
+      const more = kids[0].parentElement.querySelector(":scope > .fe-more");
+      if (more) { const t = "+" + (kids.length - n), l = t + " more, show all"; more.hidden = n === kids.length; if (more.textContent !== t) more.textContent = t; if (more.getAttribute("aria-label") !== l) more.setAttribute("aria-label", l); }
+      if (n < kids.length) lists++;
     }
     for (const aux of body.querySelectorAll(":scope > .fe-beyond, :scope > .ui-legend")) {
       if (body.scrollHeight <= body.clientHeight + 1) break;
       aux.classList.add("fd-cut");
       cut = true;
     }
-    allButton(mod, cut, body, hid);
+    allButton(mod, cut, body, lists > 1 ? 0 : hid);
   }
 
   let queued = 0;

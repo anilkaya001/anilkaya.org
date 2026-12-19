@@ -1,4 +1,4 @@
-import { INFO_SENTENCES, STATE_SENTENCES } from "./flows-pos-copy.js";
+import { INFO_SENTENCES, STATE_SENTENCES, HEADS } from "./flows-pos-copy.js";
 import { SECTOR_ORDER } from "./flows-pos-13f.js";
 
 export const POSITIONING_DESCRIPTION = "How a fixed set of 13F filers moved their book between sectors, what insiders did by sector, and where failures to deliver and short-sale volume sit.";
@@ -54,7 +54,7 @@ export function positioningBody(glyph, sessions = []) {
     <div class="pos-hero" id="posHero">${HERO_CELLS.map(heroCell).join("")}</div>
 ${tabs()}
     <div class="fd-stage" id="fdStage" data-view="rotation">
-${module_("posRotCard", "Rotation by sector", "rotation", `<div class="pos-rot-head" aria-hidden="true"><span>Sector</span><span>Change in weight</span><span>Now</span><span>Before</span><span>Change</span><span>Breadth</span><span>Filers</span></div><div class="pos-rot" id="posRot">${sectorRows(`<span class="bar" aria-hidden="true"></span><span class="n now">${DASH}</span><span class="n was">${DASH}</span><span class="n chg">${DASH}</span><span class="n brd">${DASH}</span><span class="n fil">${DASH}</span>`)}</div><p class="pos-foot">&nbsp;</p>`, "Mean book weight of the same filers, last quarter against the one before.")}
+${module_("posRotCard", "Rotation by sector", "rotation", `<div class="pos-rot-head" aria-hidden="true"><span>Sector</span><span>Change in weight</span><span>Now</span><span>Before</span><span>Change</span><span title="${HEADS.breadth}">Breadth</span><span>Filers</span></div><div class="pos-rot" id="posRot">${sectorRows(`<span class="bar" aria-hidden="true"></span><span class="n now">${DASH}</span><span class="n was">${DASH}</span><span class="n chg">${DASH}</span><span class="n brd">${DASH}</span><span class="n fil">${DASH}</span>`)}</div><p class="pos-foot">&nbsp;</p>`, "Mean book weight of the same filers, last quarter against the one before.")}
 ${module_("posFilCard", "Newest 13F filings", "filings", `<div class="pos-fil" id="posFil">${loading}</div>`, "Each filer's largest changes in its latest report.")}
 ${module_("posInsCard", "Insiders by sector", "insiders", `<div class="pos-ins" id="posIns">${loading}</div>`, "Buyers against sellers, counted in insider-days.")}
 ${module_("posShCard", "Short side", "short", `<div class="pos-sh" id="posSh">${loading}</div>`, "Failures to deliver and short-sale volume, by sector and by name.")}

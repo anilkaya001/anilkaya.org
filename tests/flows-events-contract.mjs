@@ -817,6 +817,7 @@ async function openEvents(browser, payload, opts = {}) {
   if (opts.now) await page.clock.setFixedTime(opts.now);
   await page.goto("https://x.test/flows/events/", { waitUntil: "domcontentloaded" });
   if (opts.css) for (const sheet of SHEETS) await page.addStyleTag({ path: path.join(ROOT, sheet) });
+  if (opts.css && opts.extraCss) await page.addStyleTag({ content: opts.extraCss });
   await page.addScriptTag({ path: path.join(ROOT, "assets/js/flows-ui.js") });
   if (opts.js) await page.addScriptTag({ content: opts.js });
   else await page.addScriptTag({ path: path.join(ROOT, "assets/js/flows-events.js") });
@@ -1167,6 +1168,29 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     eq(wide.stale && wide.stale.hidden, true, "while a fresh payload raises no pill");
     ok(!/that run's, not today's/.test(wide.status.text),
        "and adds no qualifier, so the day counts are stated flat only when they ARE today's");
+
+    const NEXT_ORIGIN = "2026-08-25";
+    const nextCal = buildEvents([nameAt("NXT", plusDays(NEXT_ORIGIN, 9))], { gateOrigin: NEXT_ORIGIN, sessionDate: SESSION_DATE });
+    eq(nextCal.gateOrigin, NEXT_ORIGIN, "a calendar whose origin is the session after its session date");
+    const nextRead = await render(nextCal, { width: 1440 });
+    ok(/prices are the 2026-08-24 session's closes; day counts start at Aug 25(\.| \u00b7|$)/.test(nextRead.status.text),
+       `the status line says day counts start at the origin's date: "${nextRead.status.text.slice(-90)}"`);
+    ok(!/run's own session date|earnings gate|every day count is measured/.test(nextRead.status.text),
+       "and drops the clause that called the next session the run's own session date");
+    const STATUS_SRC = fs.readFileSync(path.join(ROOT, "assets/js/flows-events.js"), "utf8");
+    const STATUS_FROM = 'day counts start at " + (go ? F.day(go) : "the run\'s date")';
+    ok(STATUS_SRC.split(STATUS_FROM).length === 2, "the planted status builds change the page exactly once");
+    const oldStatus = 'every day count is measured from " + (go ? go + ", the run\'s own session date and the origin the earnings gate used" : "the run\'s own session date")';
+    const oldRead = await openEvents(browser, nextCal, { width: 1440, js: STATUS_SRC.replace(STATUS_FROM, () => oldStatus) });
+    const oldText = await oldRead.page.evaluate(() => document.getElementById("evStatus").textContent);
+    await oldRead.page.close();
+    ok(/run's own session date/.test(oldText) && !/day counts start at Aug 25/.test(oldText),
+       "PLANTED WRONG BUILD, the old clause: the wording assertions above fail on it");
+    const rawStatus = await openEvents(browser, nextCal, { width: 1440, js: STATUS_SRC.replace(STATUS_FROM, () => 'day counts start at " + (go ? go : "the run\'s date")') });
+    const rawText = await rawStatus.page.evaluate(() => document.getElementById("evStatus").textContent);
+    await rawStatus.page.close();
+    ok(!/day counts start at Aug 25/.test(rawText) && /day counts start at 2026-08-25/.test(rawText),
+       "PLANTED WRONG BUILD, the date left as an ISO string: the date assertion above fails on it");
   } finally {
     await browser.close();
   }
@@ -1565,8 +1589,8 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
       ok(/ \u00b7 Sat Aug 29$/.test(at("2026-08-31").fda[0].title), `[${width}] and its own date in the title (${at("2026-08-31").fda[0].title})`);
       deep(at("2026-08-28").fda.map((p) => [p.t, /Sat|Sun/.test(p.text)]), [["SYF102", false]], `[${width}] a date on a listed session stays in its column with no weekday suffix`);
       eq(at("2026-08-28").fda[0].title.includes("Aug 28 \u00b7"), false, `[${width}] and no second date in its title`);
-      eq(at("2026-08-31").none, false, `[${width}] the Monday FDA lane no longer reads No date`);
-      eq(at("2026-08-26").none && at("2026-08-27").none && at("2026-09-01").none, true, `[${width}] and the empty days still say No date`);
+      eq(at("2026-08-31").none, false, `[${width}] the Monday FDA lane no longer reads No FDA date`);
+      eq(at("2026-08-26").none && at("2026-08-27").none && at("2026-09-01").none, true, `[${width}] and the empty days still say No FDA date`);
       eq(r.cols.filter((c) => c.fda.some((p) => p.t === "SYF101")).length, 1, `[${width}] the weekend date is in one column only`);
       eq(r.cols.filter((c) => c.fda.some((p) => p.t === "SYF103" || p.t === "SYF104")).length, 0, `[${width}] a date after the last session and one before the first are in no column`);
       ok(/next FDA date Sat Sep 5/.test(r.beyond || ""), `[${width}] the date after the five sessions is in the footer (${r.beyond})`);
@@ -1585,6 +1609,159 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
       const bad = await read(1440, SRC.replace(from, () => to));
       ok(caught(bad), "PLANTED WRONG BUILD, " + title + ": the week or the FDA tab differ from the real page's");
     }
+  } finally {
+    await browser.close();
+  }
+}
+
+{
+  const SRC = fs.readFileSync(path.join(ROOT, "assets/js/flows-events.js"), "utf8");
+  const day = (n) => plusDays(GATE_ORIGIN, n);
+  const names = [];
+  for (let i = 0; i < 7; i++) names.push(nameAt("WK" + i, day(1)));
+  for (let i = 0; i < 5; i++) names.push(nameAt("WF" + i, day(2)));
+  for (let i = 0; i < 2; i++) names.push(nameAt("WM" + i, day(5)));
+  const CAL = buildEvents(names, { gateOrigin: GATE_ORIGIN, sessionDate: SESSION_DATE });
+  CAL.macro = { status: "ok", rows: [], seen: 0, past: 0 };
+  CAL.catalysts = { status: "ok", rows: [] };
+  CAL.fda = { status: "ok", inWindow: 1, rows: [{ t: "SYF201", cat: "PDUFA date", st: "PDUFA", carded: false, tgt: { p: "day", from: day(2), raw: "Aug 28" } }] };
+  const browser = await chromium.launch();
+  try {
+    const read = async (js = null) => {
+      const { page, errors } = await openEvents(browser, CAL, { width: 1440, css: true, js });
+      const out = await page.evaluate(() => {
+        const cols = [...document.querySelectorAll("#evWeek .fe-col:not(.fe-labels)")].map((c) => {
+          const more = c.querySelector(".fe-c-earn .fe-more");
+          return {
+            day: c.dataset.day,
+            chips: c.querySelectorAll(".fe-c-earn .fe-chip").length,
+            hiddenChips: c.querySelectorAll(".fe-c-earn .fe-chip[hidden]").length,
+            more: more ? { hidden: more.hidden, shown: more.getClientRects().length > 0, text: more.textContent, popup: more.getAttribute("aria-haspopup"), expanded: more.getAttribute("aria-expanded"), label: more.getAttribute("aria-label") } : null,
+            macroNone: (c.querySelector(".fe-c-macro .fe-none") || {}).textContent || null,
+            fdaNone: (c.querySelector(".fe-c-fda .fe-none") || {}).textContent || null,
+          };
+        });
+        const mod = document.querySelector("#evWeek").closest(".fd-mod");
+        const probe = document.createElement("button");
+        probe.className = "fd-all";
+        probe.type = "button";
+        window.__allClicks = 0;
+        probe.addEventListener("click", () => { window.__allClicks++; });
+        mod.append(probe);
+        const seven = document.querySelector('#evWeek .fe-col[data-day="' + document.querySelector("#evWeek .fe-c-earn .fe-more").closest(".fe-col").dataset.day + '"] .fe-more');
+        seven.click();
+        return {
+          cols, clicks: window.__allClicks, afterText: seven.textContent, afterExpanded: seven.getAttribute("aria-expanded"),
+          afterHidden: document.querySelectorAll("#evWeek .fe-chip[hidden]").length, fewer: /Fewer/.test(document.getElementById("evWeek").textContent),
+        };
+      });
+      await page.close();
+      return { ...out, errors };
+    };
+    const r = await read();
+    deep(r.errors, [], "the week with crowded days renders without throwing");
+    const at = (d) => r.cols.find((c) => c.day === d);
+    eq(at(day(1)).chips, 7, "a day with seven reporting names draws seven chips");
+    eq(at(day(1)).hiddenChips, 1, "and holds the seventh back behind the cap");
+    deep(at(day(1)).more, { hidden: false, shown: true, text: "+1", popup: "dialog", expanded: null, label: "+1 more, show all" }, "its cell writes its own +1 on a button that opens a dialog, not a toggle");
+    eq(at(day(2)).chips, 5, "a day with five names draws five chips");
+    ok(at(day(2)).more !== null && at(day(2)).more.hidden && !at(day(2)).more.shown, "and carries a marker the fitter can write into, hidden until it cuts");
+    eq(at(day(5)).more, null, "a day with two names carries no marker");
+    eq(r.clicks, 1, "pressing +1 presses the module's Show all button");
+    eq(r.afterText, "+1", "and the marker does not become Fewer");
+    eq(r.afterExpanded, null, "and carries no expanded state");
+    eq(r.afterHidden, 1, "and shows no name of its own accord");
+    eq(r.fewer, false, "and no Fewer is written in the week");
+    eq(at(day(1)).macroNone, "No macro print", "an empty macro cell names its lane");
+    eq(at(day(1)).fdaNone, "No FDA date", "and an empty FDA cell names its lane");
+    eq(at(day(2)).fdaNone, null, "a day with an FDA date has no such line");
+    eq(r.cols.every((c) => c.macroNone === "No macro print"), true, "every empty macro cell reads the same");
+    for (const [title, from, to, caught] of [
+      ["the marker toggles in place again", 'more.addEventListener("click", () => more.closest(".fd-mod")?.querySelector(".fd-all")?.click());', 'more.addEventListener("click", () => { more.textContent = "Fewer"; });', (x) => x.clicks !== 1 || x.afterText !== "+1"],
+      ["a marker that is never hidden", "more.hidden = earn.length <= cap;", "more.hidden = false;", (x) => !x.cols.find((c) => c.day === day(2)).more.hidden],
+      ["no marker below the cap", "if (earn.length > 3) {", "if (earn.length > cap) {", (x) => x.cols.find((c) => c.day === day(2)).more === null],
+      ["the marker keeps its aria-expanded toggle", '"aria-haspopup": "dialog", "aria-label"', '"aria-expanded": "false", "aria-label"', (x) => x.cols.find((c) => c.day === day(1)).more.popup !== "dialog"],
+      ["the marker has no name beyond its count", ', "aria-label": "+" + (earn.length - cap) + " more, show all"', "", (x) => x.cols.find((c) => c.day === day(1)).more.label !== "+1 more, show all"],
+      ["the macro lane is not named", '"No macro print")', '"No print")', (x) => x.cols.some((c) => c.macroNone !== "No macro print")],
+      ["the FDA lane is not named", '"No FDA date")', '"No date")', (x) => x.cols.some((c) => c.fdaNone !== null && c.fdaNone !== "No FDA date")],
+    ]) {
+      ok(SRC.split(from).length === 2, "the planted build changes the page exactly once: " + title);
+      const bad = await read(SRC.replace(from, () => to));
+      ok(caught(bad), "PLANTED WRONG BUILD, " + title + ": the week differs from the real page's");
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+{
+  const SRC = fs.readFileSync(path.join(ROOT, "assets/js/flows-events.js"), "utf8");
+  const fda = { status: "ok", inWindow: 2, rows: [
+    { t: "SYF301", cat: "PDUFA date", st: "PDUFA", carded: false, tgt: { p: "day", from: "2026-08-31", raw: "Aug 31" } },
+    { t: "SYF302", cat: "PDUFA date", st: "PDUFA", carded: false, tgt: { p: "day", from: "2026-09-05", raw: "Sep 5" } },
+  ] };
+  const make = (sessionDate) => {
+    const c = buildEvents([nameAt("WEEK", plusDays(GATE_ORIGIN, 1))], { gateOrigin: GATE_ORIGIN, sessionDate });
+    c.catalysts = { status: "ok", rows: [] };
+    c.fda = fda;
+    return c;
+  };
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const expected = (sessionDate, horizon) => {
+    const t0 = Date.parse(sessionDate + "T00:00:00Z"), t1 = t0 + horizon * 86400000;
+    const labels = [];
+    const first = new Date(t0);
+    for (let y = first.getUTCFullYear(), m = first.getUTCMonth() + 1; ; m++) {
+      const t = Date.UTC(y, m, 1);
+      if (t > t1) break;
+      labels.push({ text: MON[new Date(t).getUTCMonth()], frac: (t - t0) / (t1 - t0) });
+    }
+    return { labels, lead: labels.length === 0 || labels[0].frac > 0.2 ? MON[first.getUTCMonth()] : null };
+  };
+  const browser = await chromium.launch();
+  try {
+    const read = async (payload, width, js = null, extraCss = null) => {
+      const { page, errors } = await openEvents(browser, payload, { width, css: true, js, extraCss });
+      const out = await page.evaluate(() => {
+        const axis = document.querySelector("#evFda .fe-axis");
+        const row = document.querySelector("#evFda .fe-frow:not(.fu-head)");
+        return {
+          axisLeft: axis.getBoundingClientRect().left,
+          axisRight: axis.getBoundingClientRect().right,
+          labels: [...axis.children].map((s) => ({ text: s.textContent, left: parseFloat(s.style.left), transform: getComputedStyle(s).transform, x: s.getBoundingClientRect().left, w: s.getBoundingClientRect().width })),
+          ticks: [...row.querySelectorAll(".fe-tick")].map((t) => t.getBoundingClientRect().left + t.getBoundingClientRect().width / 2),
+        };
+      });
+      await page.close();
+      return { ...out, errors };
+    };
+    for (const [sessionDate, width] of [["2026-08-24", 1440], ["2026-08-24", 390], ["2026-08-03", 1440], ["2026-08-03", 390]]) {
+      const want = expected(sessionDate, 120);
+      const r = await read(make(sessionDate), width);
+      const tag = `[${sessionDate} at ${width}]`;
+      deep(r.errors, [], `${tag} the FDA tab renders`);
+      deep(r.labels.map((l) => l.text), (want.lead ? [want.lead] : []).concat(want.labels.map((l) => l.text)), `${tag} the axis labels the month lines inside the horizon, and the session's own month only when its stretch is wide enough`);
+      eq(want.lead !== null, sessionDate === "2026-08-03", `${tag} the leading label belongs to the early session date alone`);
+      ok(r.labels.every((l) => l.transform === "none"), `${tag} no label is centred on its line (${r.labels.map((l) => l.transform).join(",")})`);
+      const months = r.labels.slice(want.lead ? 1 : 0);
+      eq(months.length, r.ticks.length, `${tag} every month line has a label`);
+      ok(r.labels.every((l) => l.x >= r.axisLeft - 0.5 && l.x + l.w <= r.axisRight + 0.5), `${tag} every label lies inside the axis (${r.labels.map((l) => l.text + " " + (l.x + l.w - r.axisRight).toFixed(1)).join(", ")})`);
+      months.forEach((l, i) => {
+        const fits = r.ticks[i] + l.w <= r.axisRight + 0.5;
+        ok(fits ? Math.abs(l.x - r.ticks[i]) <= 1.5 : Math.abs(l.x + l.w - r.axisRight) <= 1.5, `${tag} ${l.text} starts on its month line, or ends at the axis edge when it would run past it (${l.x.toFixed(1)} against ${r.ticks[i].toFixed(1)})`);
+      });
+      if (sessionDate === "2026-08-03") ok(months.some((l, i) => r.ticks[i] + l.w > r.axisRight + 0.5), `${tag} the month line on the horizon's end is one that would run past the axis`);
+      if (want.lead) ok(Math.abs(r.labels[0].x - r.axisLeft) <= 1, `${tag} and the leading label starts at the axis's left edge`);
+    }
+    const lead = 'h("span", { class: "fe-axis" }, [...(at(months[0] || end) > 0.2 ? [start] : []), ...months]';
+    const centred = ".fe-axis > span { transform: translateX(-50%); }";
+    ok(SRC.split(lead).length === 2, "the planted build changes the page exactly once: no leading label");
+    const noLead = await read(make("2026-08-03"), 1440, SRC.replace(lead, () => 'h("span", { class: "fe-axis" }, [...months]'));
+    ok(noLead.labels[0].text !== "Aug", "PLANTED WRONG BUILD, no leading label: the early session's own month goes unlabelled");
+    const spill = await read(make("2026-08-03"), 390, null, ".fe-axis > span { translate: none; }");
+    ok(spill.labels.some((l) => l.x + l.w > spill.axisRight + 0.5), "PLANTED WRONG BUILD, no shift at the end: the last label runs past the axis");
+    const centredRead = await read(make("2026-08-24"), 1440, null, centred);
+    ok(centredRead.labels.some((l) => l.transform === "none") === false && centredRead.labels.some((l) => Math.abs(l.x - centredRead.ticks[0]) > 1.5), "PLANTED WRONG BUILD, labels centred on their lines: the transform and the start differ from the real page's");
   } finally {
     await browser.close();
   }

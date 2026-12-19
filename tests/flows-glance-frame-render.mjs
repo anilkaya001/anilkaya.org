@@ -351,7 +351,7 @@ try {
     ok(reached(second), `${w}: and a second opening lands the next module's tab in view too (${JSON.stringify(second)})`);
     if (w === 320) {
       const planted = await newPage(320, 800, true);
-      const js = (s) => s.replace("if (on) on.focus();", "if (on) on.focus({ preventScroll: true });");
+      const js = (s) => s.replace("if (on) on.focus();", "if (on) on.focus({ preventScroll: true });").replace('    tab.scrollIntoView({ inline: "center", block: "nearest" });\n', "");
       ok(js(SRC_JS) !== SRC_JS, "the planted sheet build changes the source");
       await mount(planted, READ, { js });
       const bad = await reach(planted, 0);
@@ -360,6 +360,41 @@ try {
     }
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `glance-${w}.png`) });
     await page.close();
+  }
+
+  {
+    const read = (p) => p.evaluate(() => { const on = document.querySelector('.ft-sheet-tab[aria-selected="true"]'); const sc = on.parentNode.parentNode; const a = on.getBoundingClientRect(), s = sc.getBoundingClientRect(); return { mod: on.dataset.mod, over: sc.scrollWidth > sc.clientWidth + 1, left: a.left - s.left, right: s.right - a.right }; });
+    const open = async (p, mod) => {
+      await p.evaluate((m) => { document.querySelector('#ftDock .ft-dock-b[data-mod="' + m + '"]').click(); }, mod);
+      await p.waitForSelector('.ft-sheet-tab[aria-selected="true"]');
+      return read(p);
+    };
+    const tap = async (p) => {
+      const mod = await p.evaluate(() => { const t = [...document.querySelectorAll(".ft-sheet-tab")]; const last = t[t.length - 1]; last.click(); return last.dataset.mod; });
+      await p.waitForFunction((m) => { const on = document.querySelector('.ft-sheet-tab[aria-selected="true"]'); return on && on.dataset.mod === m; }, mod);
+      await p.waitForFunction(() => new Promise((done) => { const sc = document.querySelector(".ft-sheet-tab").parentNode.parentNode; let last = sc.scrollLeft, still = 0; const tick = () => { if (sc.scrollLeft === last) still++; else { last = sc.scrollLeft; still = 0; } if (still >= 6) done(true); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }));
+      return read(p);
+    };
+    const whole = (r, mod) => r.mod === mod && r.over && r.left >= -0.5 && r.right >= -0.5;
+    const noSeat = (s) => s.replace('    tab.scrollIntoView({ inline: "center", block: "nearest" });\n', "");
+    ok(noSeat(SRC_JS) !== SRC_JS, "the planted sheet build without the scroll changes the source");
+    for (const w of [390, 375, 360, 320]) {
+      for (const mod of ["m-worlds", "m-tape"]) {
+        const page = await newPage(w, 800, true);
+        await mount(page, READ);
+        const r = await open(page, mod);
+        ok(whole(r, mod), `${w}: opening ${mod} leaves its whole tab inside the scrolling strip (${JSON.stringify(r)})`);
+        const t = await tap(page);
+        ok(whole(t, t.mod), `${w}: tapping the last tab from ${mod} brings the whole tab into the strip (${JSON.stringify(t)})`);
+        await page.close();
+        const planted = await newPage(w, 800, true);
+        await mount(planted, READ, { js: noSeat });
+        await open(planted, mod);
+        const bad = await tap(planted);
+        ok(!whole(bad, bad.mod), `PLANTED: tapping the last tab without seating it leaves it cut at ${w} px from ${mod} (${JSON.stringify(bad)})`);
+        await planted.close();
+      }
+    }
   }
 
   {
@@ -423,6 +458,63 @@ try {
     ok(j.focused && j.sy > 0, `A JUMP TO #ftGrid opens every module, scrolls to them and focuses the grid (${JSON.stringify(j)})`);
     ok(j.top >= j.under - 0.5 && (j.dive === null || j.dive >= -0.5), `and lands the first module's header and the Dive heading below the sticky section index, not under it (${JSON.stringify(j)})`);
     ok(j.outline === "none", "and the focused grid draws no ring around every module");
+    await page.close();
+  }
+
+  const fiveCard = () => {
+    const c = clone(card);
+    c.engine = { expiries: [], ...clone(F.ENGINE) };
+    const base = c.engine.structures[0];
+    c.engine.structures = [1, 2, 3, 4, 5].map((i) => ({ ...clone(base), id: "S" + i }));
+    c.engine.ideas = ["S1", "S2", "S3"];
+    return c;
+  };
+  const twoCard = () => { const c = clone(card); c.engine = { expiries: [], ...clone(F.ENGINE) }; return c; };
+  const chipOf = (page) => page.evaluate(() => { const b = document.querySelector("#ftStrip .ft-eng"); return b ? { word: b.textContent, title: b.getAttribute("title"), tag: b.tagName } : null; });
+  const chipCases = async (page, o = {}) => {
+    const out = {};
+    await mount(page, READ, { ...o, card: fiveCard() });
+    const five = await chipOf(page);
+    out.fiveWord = !!five && five.word === "Engine: 3 of 5 priced";
+    out.fiveTitle = !!five && five.title === "Open ideas";
+    await page.click("#ftStrip .ft-eng");
+    await page.waitForSelector(".ft-sheet-tab");
+    out.sheetCards = (await page.evaluate(() => document.querySelectorAll("#m-ideas article.ft-idea[data-structure]").length)) === 3;
+    await mount(page, READ, { ...o, card: twoCard() });
+    const two = await chipOf(page);
+    out.twoWord = !!two && two.word === "Engine: 2 priced";
+    await mount(page, READ, { ...o, card: fiveCard(), neuron: { tier: "expired" } });
+    const gone = await chipOf(page);
+    out.expiredWord = !!gone && gone.word === "Engine: 5 priced";
+    out.expiredPlain = !!gone && gone.tag === "SPAN" && gone.title === null;
+    return out;
+  };
+  {
+    const page = await newPage(1440, 820);
+    const r = await chipCases(page);
+    ok(r.fiveWord, "the engine chip counts what its sheet opens: 5 priced, 3 ideas read 'Engine: 3 of 5 priced'");
+    ok(r.fiveTitle, "and the chip's title names the action");
+    ok(r.sheetCards, "and the Ideas sheet it opens holds three idea cards");
+    ok(r.twoWord, "a card whose every priced structure is an idea reads 'Engine: 2 priced' with no 'of'");
+    ok(r.expiredWord, "an expired name draws no idea, so its chip counts none: 'Engine: 5 priced'");
+    ok(r.expiredPlain, "and its chip is plain text, with no title and no dialog it cannot open");
+    await mount(page, READ);
+    const stands = await page.evaluate(() => document.querySelector("#ftStrip .ft-eng").textContent);
+    ok(stands === "Engine: not priced", `a card with no engine block keeps its word (${stands})`);
+    await page.close();
+  }
+  for (const [name, js, expect] of [
+    ["the chip counts every priced structure", (s) => s.replace('(k && k < eng.structures.length ? k + " of " : "")', '""'), "fiveWord"],
+    ["the chip has no title", (s) => s.replace('"aria-haspopup": "dialog", title: "Open ideas" }', '"aria-haspopup": "dialog" }'), "fiveTitle"],
+    ["the chip counts the ideas of an expired name", (s) => s.replace('neuron && neuron.tier === "expired" ? [] : ideaEntries(card, neuron)', "ideaEntries(card, neuron)"), "expiredWord"],
+    ["the chip is a button with no ideas to open", (s) => s.replace('if (!word || !verdictEl.querySelector(".ft-ideas"))', "if (!word)"), "expiredPlain"],
+    ["the chip says of for equal counts", (s) => s.replace("k && k < eng.structures.length", "k"), "twoWord"],
+  ]) {
+    const page = await newPage(1440, 820);
+    const src = js(SRC_JS);
+    ok(src !== SRC_JS, `planted build "${name}" changed the source`);
+    const r = await chipCases(page, { js });
+    ok(!r[expect], `planted build "${name}" fails the chip check ${expect} (${JSON.stringify(r)})`);
     await page.close();
   }
 

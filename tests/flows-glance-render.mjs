@@ -65,6 +65,7 @@ async function boot(vp, o = {}) {
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname === "/assets/js/flows-ticker-glance.js") return route.fulfill({ contentType: "text/javascript", body: o.src || SRC });
+    if (o.css && u.pathname === "/assets/css/flows-ticker.css") return route.fulfill({ contentType: "text/css", body: o.css });
     if (BLANK.test(u.pathname)) return route.fulfill({ contentType: "text/javascript", body: "" });
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
@@ -741,6 +742,48 @@ for (const [why, from, to] of [
   ok(src !== SRC, `the planted build "${why}" changes the module`);
   const bad = await touchScrubFailures(src);
   ok(bad.length > 0, `the touch check fails the planted build "${why}" (${bad[0] || "nothing failed"})`);
+}
+
+const TICKER_CSS = fs.readFileSync(path.join(ROOT, "assets/css/flows-ticker.css"), "utf8");
+const CUE = "Tap or drag to read a session";
+
+async function cueFailures(css) {
+  const bad = [];
+  const probe = (page) => page.evaluate(() => {
+    const ro = document.querySelector(".ftg-readout"), lg = document.querySelector(".ftg-legend"), sv = document.querySelector(".ftg-svg");
+    const r = ro.getBoundingClientRect(), l = lg.getBoundingClientRect(), s = sv.getBoundingClientRect(), row = document.querySelector(".ftg-lrow").getBoundingClientRect();
+    return { cue: getComputedStyle(ro, "::before").content, text: ro.textContent, aboveLegend: r.bottom <= l.top + 0.5, belowPlot: r.top >= s.bottom - 0.5, full: r.width >= row.width - 1, gap: r.top - s.bottom };
+  });
+  const phone = await boot({ width: 390, height: 844 }, { chartW: 0, pad: 30, reading: READING, touch: true, css });
+  const rest = await probe(phone);
+  if (rest.cue !== '"' + CUE + '"') bad.push("the empty readout carries the cue on a phone: " + rest.cue);
+  if (!rest.aboveLegend) bad.push("the readout sits on its own line above the legend on a phone");
+  if (!rest.belowPlot || !rest.full) bad.push("the readout takes the full line directly under the plot: " + JSON.stringify(rest));
+  const box = await phone.evaluate(() => { const r = document.querySelector(".ftg-svg").getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; });
+  await phone.touchscreen.tap(box.l + box.w * 0.5, box.t + box.h * 0.4);
+  const read = await probe(phone);
+  if (read.text === "") bad.push("a touch fills the readout");
+  if (read.cue !== "none") bad.push("no cue once a touch reading is shown: " + read.cue);
+  if (!read.aboveLegend) bad.push("the touch reading stays above the legend");
+  await phone.context().close();
+  const desk = await boot({ width: 1440, height: 900 }, { chartW: 0, pad: 30, reading: READING, css });
+  const wide = await probe(desk);
+  if (wide.cue !== "none") bad.push("no cue at 1440 with a fine pointer: " + wide.cue);
+  await desk.context().close();
+  return bad;
+}
+
+eq(await cueFailures(TICKER_CSS), [], "on a touch screen the readout is on its own line above the legend with the cue while empty and none after a reading, and no cue on a desktop");
+for (const [why, from, to] of [
+  ["the cue deleted", 'content: "' + CUE + '"; color: var(--label-2);', 'content: ""; color: var(--label-2);'],
+  ["the cue shown on every pointer", "@media (hover: none) and (pointer: coarse) { .ftg-readout { order: -1; flex: 1 0 100%; margin-left: 0; } .ftg-chart:not(.is-cdl) .ftg-readout:empty::before", "@media all { .ftg-readout { order: -1; flex: 1 0 100%; margin-left: 0; } .ftg-chart:not(.is-cdl) .ftg-readout:empty::before"],
+  ["the readout left under the legend", "{ order: -1; flex: 1 0 100%; margin-left: 0; }", "{ margin-left: 0; }"],
+  ["the cue kept after a reading", ".ftg-chart:not(.is-cdl) .ftg-readout:empty::before", ".ftg-chart:not(.is-cdl) .ftg-readout::before"],
+]) {
+  const css = TICKER_CSS.replace(from, to);
+  ok(css !== TICKER_CSS, `the planted build "${why}" changes the sheet`);
+  const bad = await cueFailures(css);
+  ok(bad.length > 0, `the cue check fails the planted build "${why}" (${bad[0] || "nothing failed"})`);
 }
 
 const baseline = await coreFailures(SRC);

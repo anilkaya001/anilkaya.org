@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.70.0 · 2026-12-19 · feature · Keyboard focus rings on every page and the third round of swarm fixes
 ## 2.69.0 · 2026-12-19 · feature · Show all counts the rows it cut, Events dashes say why, Political filings say what a row holds, the Waterfall opens on flags, and the Status banner names what it could not read
 ## 2.68.0 · 2026-12-18 · feature · The Market hero explains its tides, the ETF cards and the hero read one volatility, Extremes defines IV-days, and a Flow Lab read the feed does not cover says Not covered
 ## 2.67.0 · 2026-12-18 · feature · The score says how it is made, the Events tile says why it is empty, and tabs, sort headers and expiry ticks carry names that match what they show

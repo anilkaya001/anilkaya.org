@@ -92,28 +92,28 @@
     };
     function apply() {
       if (!want) return;
-      const list = layerOf(want.kind === "ticker" ? 2 : 1);
+      const list = layerOf(want.kind === "ticker" ? 2 : 0);
       if (!list) return;
       const n = list.find((x) => (want.kind === "ticker" ? x.id === "n:" + want.value : x.id !== "s:~" && (x.full === want.value || x.label === want.value)));
       if (!n) return;
       last = n.id;
       const sc = api.scene();
       if (!sc || sc.selected !== n.id) api.select(n.id);
+      want = null;
     }
     function check() {
+      want = null;
       const sc = api.scene();
       const id = sc ? sc.selected : null;
       if (!id || id === last) return;
       last = id;
       if (id.startsWith("n:") && id !== "n:~") {
         const value = id.slice(2);
-        want = { kind: "ticker", value };
         L.emit(OWNER, { kind: "ticker", value, source: "network" });
       } else if (id.startsWith("s:") && id !== "s:~") {
-        const n = (layerOf(1) || []).find((x) => x.id === id);
+        const n = (layerOf(0) || []).find((x) => x.id === id);
         const value = n ? n.full || n.label : null;
         if (!value) return;
-        want = { kind: "sector", value };
         L.emit(OWNER, { kind: "sector", value, source: "network" });
       }
     }

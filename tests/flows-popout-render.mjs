@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { launch } from "./lib/browser.mjs";
 import * as PAGES from "../shared/flows-pages.js";
-import { ROOT, openMarket, alertsFixture, universeFixture } from "./lib/market-fixtures.mjs";
+import { ROOT, openMarket, alertsFixture, universeFixture, NAMES } from "./lib/market-fixtures.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -12,6 +12,7 @@ const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
 const TOKEN = "0123456789abcdef";
 const POPOUT = "/assets/js/flows-popout.js";
+const NETMAP = "/assets/js/flows-net-map.js";
 const POPOUT_CSS = "/assets/css/flows-popout.css";
 const ALERTS = alertsFixture({ n: 170, seed: 23 });
 const BY_NAME = new Map();
@@ -265,6 +266,216 @@ async function popProblems() {
   return bad;
 }
 
+const NAME_SECTORS = new Set(NAMES.map((n) => n[1]).filter(Boolean));
+
+async function settle(page) {
+  await page.evaluate(() => new Promise((resolve) => {
+    const sig = () => [...document.querySelectorAll("#pnNetHost .nm-chip")].map((c) => { const b = c.getBoundingClientRect(); return c.dataset.id + "@" + b.left.toFixed(1) + "," + b.top.toFixed(1); }).join(";");
+    let prev = null, same = 0;
+    const tick = () => {
+      const now = sig();
+      same = now === prev ? same + 1 : 0;
+      prev = now;
+      if (same >= 3) resolve();
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
+}
+
+async function repainted(page, action) {
+  await page.evaluate(() => { window.__mark = document.querySelector("#pnNetHost .nm-chip"); });
+  await action();
+  await page.waitForFunction(() => { const c = document.querySelector("#pnNetHost .nm-chip"); return Boolean(c) && c !== window.__mark; }, null, { timeout: 8000 });
+  await settle(page);
+}
+
+async function churn(page) {
+  const size = page.viewportSize();
+  await repainted(page, async () => {
+    const got = page.waitForResponse((r) => r.url().includes("/api/flows/flowalerts"));
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await got;
+  });
+  await repainted(page, () => page.setViewportSize({ width: size.width - 24, height: size.height }));
+  await repainted(page, () => page.setViewportSize(size));
+}
+
+const chosen = (page) => page.evaluate(() => {
+  const host = document.getElementById("pnNetHost");
+  const sc = window.FlowsUI.netMap.of(host).scene();
+  return { id: sc ? sc.selected : null, read: (host.querySelector(".nm-read") || {}).textContent || "" };
+});
+
+async function peerOf(context, token) {
+  const peer = await context.newPage();
+  await peer.goto("https://example.test/peer.html");
+  await peer.evaluate((t) => {
+    window.__got = [];
+    window.__bc = new BroadcastChannel("flows-link:" + t);
+    window.__bc.onmessage = (e) => window.__got.push(e.data);
+  }, token);
+  return peer;
+}
+
+async function peerPick(page, peer, kind, value, want) {
+  for (let i = 0; i < 60; i++) {
+    await peer.evaluate((m) => window.__bc.postMessage({ v: 1, id: "peer0001", s: { A: { kind: m.kind, value: m.value, source: "peer" } } }), { kind, value });
+    await page.waitForTimeout(250);
+    if ((await chosen(page)).id === want) return true;
+  }
+  return false;
+}
+
+async function modelOf(page) {
+  return page.evaluate(() => {
+    const M = window.FlowsUI.netMap.of(document.getElementById("pnNetHost")).model();
+    return {
+      sectors: M.layers[0].filter((n) => n.id !== "s:~" && n.resid === 0).map((n) => ({ id: n.id, label: n.label, full: n.full || n.label })),
+      sides: M.layers[1].map((n) => n.id),
+      names: M.layers[2].filter((n) => n.id !== "n:~").map((n) => ({ id: n.id, sec: n.sec })),
+      leans: M.layers[3].map((n) => n.id),
+      other: M.layers[2].some((n) => n.id === "n:~"),
+    };
+  });
+}
+
+async function pickProblems({ patch = null, only = null } = {}) {
+  const bad = [];
+  const { context, page, errors } = await openNet({ patch, hash: "#l=w=" + TOKEN });
+  try {
+    if (!(await waitChips(page))) return ["no chip was drawn"];
+    const M = await modelOf(page);
+    const stays = async (tag, id) => {
+      await churn(page);
+      const now = await chosen(page);
+      if (now.id !== id) bad.push(tag + ": the pick " + id + " became " + now.id + " after a refresh and a resize");
+    };
+    const click = (id) => page.click(`#pnNetHost .nm-chip[data-id="${id}"]`);
+    const A = M.names[0].id;
+    const B = M.names[1].id;
+    const sect = M.sectors.find((s) => s.full !== s.label) || M.sectors[0];
+    const runs = {
+      A: async () => {
+        await click(A);
+        await click(sect.id);
+        if ((await chosen(page)).id !== sect.id) bad.push("A: the sector chip click did not select it");
+        await stays("A name then sector", sect.id);
+        await click(A);
+        await click(sect.id);
+        await click(B);
+        await stays("A sector then name, before any refresh", B);
+      },
+      B: async () => {
+        await click(A);
+        for (const id of [M.sides[0], M.leans[0], ...(M.other ? ["n:~"] : [])]) {
+          await click(id);
+          await stays("B " + id, id);
+        }
+      },
+      C: async () => {
+        const T = M.names[2].id.slice(2);
+        if (!(await peerPick(page, await peerOf(context, TOKEN), "ticker", T, "n:" + T))) { bad.push("C: the peer's " + T + " never landed"); return; }
+        await stays("C the peer's name alone", "n:" + T);
+        await click(sect.id);
+        await stays("C the reader's sector after the peer's name", sect.id);
+        await click(M.sides[0]);
+        await stays("C the reader's side after the peer's name", M.sides[0]);
+      },
+      D: async () => {
+        const peer = await peerOf(context, TOKEN);
+        if (!(await peerPick(page, peer, "sector", sect.full, sect.id))) { bad.push("D: the peer's sector " + sect.full + " never landed on the sector chip"); return; }
+        await stays("D the peer's sector alone", sect.id);
+        await click(A);
+        await stays("D the reader's name after the peer's sector", A);
+      },
+      E: async () => {
+        const peer = await peerOf(context, TOKEN);
+        await click(sect.id);
+        await page.waitForTimeout(900);
+        const got = await peer.evaluate(() => window.__got);
+        const sent = got.filter((m) => m && m.s && Object.values(m.s).some((x) => x && x.kind === "sector" && x.value === sect.full));
+        if (sent.length !== 1) bad.push("E: a click on the sector chip reached the peer " + sent.length + " times, as " + JSON.stringify(got).slice(0, 160));
+        if (!NAME_SECTORS.has(sect.full)) bad.push("E: the sector value " + sect.full + " is not a sector name of the feed's universe");
+      },
+      G: async () => {
+        const peer = await peerOf(context, TOKEN);
+        const shown = new Set(M.names.map((n) => n.id));
+        const hidden = await page.evaluate(() => { const n = window.FlowsUI.netMap.of(document.getElementById("pnNetHost")).model().layers[2].find((x) => x.id === "n:~"); return n ? [...n.members] : []; });
+        if (!hidden.length) { bad.push("G: the fixture folds no name into Other names"); return; }
+        const T = hidden[0];
+        if (shown.has("n:" + T)) { bad.push("G: " + T + " already has a chip"); return; }
+        await peer.evaluate((v) => window.__bc.postMessage({ v: 1, id: "peer0001", s: { A: { kind: "ticker", value: v, source: "peer" } } }), T);
+        await page.waitForFunction((v) => JSON.stringify(window.FlowsUI.link.describe()).includes(v), T, { timeout: 8000 }).catch(() => bad.push("G: the peer's pick never reached the page"));
+        await settle(page);
+        await click(B);
+        await stays("G the reader's name after a peer's name with no chip", B);
+        const size = page.viewportSize();
+        await repainted(page, () => page.setViewportSize({ width: size.width, height: size.height + 520 }));
+        await page.waitForSelector(`#pnNetHost .nm-chip[data-id="n:${T}"]`, { timeout: 8000 }).catch(() => bad.push("G: " + T + " never got a chip on the taller screen"));
+        await settle(page);
+        if ((await chosen(page)).id !== B) bad.push("G: a peer's name with no chip, drawn later, took the selection from the reader's " + B + ": " + (await chosen(page)).id);
+      },
+      F: async () => {
+        const peer = await peerOf(context, TOKEN);
+        const before = (await chosen(page)).id;
+        for (let i = 0; i < 6; i++) { await peer.evaluate(() => window.__bc.postMessage({ v: 1, id: "peer0001", s: { A: { kind: "ticker", value: "ZZZQ", source: "peer" } } })); await page.waitForTimeout(200); }
+        if ((await chosen(page)).id !== before) bad.push("F: a peer name that has no chip moved the selection");
+        await churn(page);
+        if ((await chosen(page)).id !== before) bad.push("F: a refresh moved the selection for a peer name with no chip");
+        await click(B);
+        await stays("F the reader's name after an unknown peer name", B);
+      },
+    };
+    for (const [k, run] of Object.entries(runs)) if (!only || only === k) await run();
+    if (errors.length) bad.push("page errors " + errors.join(" | "));
+  } finally {
+    await context.close();
+  }
+  return bad;
+}
+
+async function wordingProblems({ patch = null } = {}) {
+  const bad = [];
+  const { context, page, errors } = await openNet({ patch });
+  try {
+    if (!(await waitChips(page))) return ["no chip was drawn"];
+    const M = await modelOf(page);
+    const odd = M.names.filter((n) => n.sec && NAME_SECTORS.has(((NAMES.find((x) => x[0] === n.id.slice(2)) || [])[1]) || "") && n.sec !== (NAMES.find((x) => x[0] === n.id.slice(2)) || [])[1]);
+    if (!odd.length) bad.push("the fixture has no name whose sector wording differs between the model and the feed");
+    for (const n of M.names) {
+      const raw = (NAMES.find((x) => x[0] === n.id.slice(2)) || [])[1];
+      if (!raw || !NAME_SECTORS.has(raw)) continue;
+      await page.click(`#pnNetHost .nm-chip[data-id="${n.id}"]`);
+      const t = await page.evaluate((id) => ({ read: document.querySelector("#pnNetHost .nm-read").textContent, title: document.querySelector(`#pnNetHost .nm-chip[data-id="${id}"] title`).textContent, sec: [...document.querySelectorAll("#pnNetHost .nm-chip.l0 title")].map((x) => x.textContent) }), n.id);
+      const tk = n.id.slice(2);
+      if (!t.read.startsWith(tk + " (" + raw + ")")) bad.push(tk + ": the readout names its sector other than as the feed does, " + raw + ": " + t.read.slice(0, 70));
+      if (/ of [^(]*\(\$/.test(t.read) && !t.read.includes("% of " + raw + " (")) bad.push(tk + ": the readout's share of its sector uses other words than " + raw + ": " + t.read.slice(0, 120));
+      if (!t.title.includes(" (" + raw + "):")) bad.push(tk + ": the chip's title names its sector other than as the feed does: " + t.title);
+      if (!t.sec.some((s) => s.startsWith(raw + ":"))) bad.push(tk + ": no sector chip is titled " + raw + ", so the words differ from the chip: " + t.sec.join(" | "));
+    }
+    if (errors.length) bad.push("page errors " + errors.join(" | "));
+  } finally {
+    await context.close();
+  }
+  return bad;
+}
+
+const PICK_MUTANTS = [
+  ["a reader's pick leaves a peer's pending name in force", { [POPOUT]: [["function check() {\n      want = null;\n", "function check() {\n"]] }, "G"],
+  ["a received name is never cleared, so a refresh brings it back", { [POPOUT]: [["      want = null;\n", ""]] }, "C"],
+  ["the reader's own name pick is recorded and re-asserted", { [POPOUT]: [["function check() {\n      want = null;\n", "function check() {\n"], ["const value = id.slice(2);\n", "const value = id.slice(2);\n        want = { kind: \"ticker\", value };\n"]] }, "A"],
+  ["the reader's own sector pick is recorded and re-asserted", { [POPOUT]: [["function check() {\n      want = null;\n", "function check() {\n"], ["if (!value) return;\n", "if (!value) return;\n        want = { kind: \"sector\", value };\n"]] }, "A"],
+  ["a sector is looked up in the side layer when the reader picks it", { [POPOUT]: [["const n = (layerOf(0) || []).find((x) => x.id === id);", "const n = (layerOf(1) || []).find((x) => x.id === id);"]] }, "E"],
+  ["a peer's sector is looked up in the side layer", { [POPOUT]: [["want.kind === \"ticker\" ? 2 : 0", "want.kind === \"ticker\" ? 2 : 1"]] }, "D"],
+];
+
+const WORD_MUTANTS = [
+  ["the readout title names the sector in the model's words", { [NETMAP]: [["title: (n.full || n.label) + (n.sec ? \" (\" + secWord(M, n.sec, n.secFull) + \")\" : \"\"),", "title: (n.full || n.label) + (n.sec ? \" (\" + n.sec + \")\" : \"\"),"]] }],
+  ["the readout's share of the sector names it in the model's words", { [NETMAP]: [["\" of \" + secWord(M, sec.label) + \" (\"", "\" of \" + sec.label + \" (\""]] }],
+  ["the chip's title names the sector in the model's words", { [NETMAP]: [["(d.sec ? \" (\" + secWord(M, d.sec, d.secFull) + \")\" : \"\") + \": \"", "(d.sec ? \" (\" + d.sec + \")\" : \"\") + \": \""]] }],
+];
+
 const MUTANTS = [
   ["a received selection is sent back to the peer", () => linkProblems({ patch: anchored({ [POPOUT]: [["want = { kind: s.kind, value: s.value };", "want = { kind: s.kind, value: s.value }; L.emit(OWNER, { kind: s.kind, value: s.value, source: \"network\" });"]] }) })],
   ["a failed alerts read is swallowed", () => stateProblems({ only: "a failed read", patch: anchored({ [POPOUT]: [[".catch((error) => ALERTS.emit(null, {", ".catch((error) => error || ALERTS.emit(null, {"]] }) })],
@@ -276,12 +487,16 @@ try {
     eq(await paintProblems({ viewport: { width: w, height: h }, coarse }), [], `${w}x${h}: THE NETWORK PAINTS FROM THE FIXTURE ALERTS ON ONE SCREEN, NO PAGE SCROLL AND NOTHING CLIPPED`);
   }
   eq(await linkProblems(), [], "A SELECTION FROM A BROADCASTCHANNEL PEER APPEARS ONCE WITH NO ECHO, AND A CHIP CHOSEN HERE REACHES THE PEER ONCE");
+  eq(await pickProblems(), [], "A READER'S PICK OF A SECTOR, SIDE, LEAN, EXPIRY OR OTHER CHIP STAYS THROUGH A REFRESH AND A RESIZE; A PEER'S PICK LANDS ONCE AND THE READER'S OWN PICK IS NEVER UNDONE; A SECTOR CLICK REACHES THE PEER ONCE BY ITS FEED NAME");
+  eq(await wordingProblems(), [], "THE READOUT AND THE CHIP TITLE NAME A NAME'S SECTOR WITH THE SAME WORDS AS THE SECTOR CHIP AND THE FEED");
   eq(await stateProblems(), [], "A FAILED, AN UNPUBLISHED AND AN EMPTY FEED EACH SAY WHAT THEY ARE WITH THEIR REASON");
   eq(await popProblems(), [], "THE MARKET NETWORK'S POP OUT BUTTON OPENS /flows/network/ ON THE CURRENT SELECTION, FROM THE KEYBOARD, 44 PX ON A COARSE POINTER");
+  for (const [name, patch, scene] of PICK_MUTANTS) ok((await pickProblems({ patch: anchored(patch), only: scene })).length > 0, `PLANTED WRONG BUILD FAILS ITS SCENARIO ${scene}: ${name}`);
+  for (const [name, patch] of WORD_MUTANTS) ok((await wordingProblems({ patch: anchored(patch) })).length > 0, `PLANTED WRONG BUILD FAILS THE SECTOR WORDING: ${name}`);
   for (const [name, run] of MUTANTS) ok((await run()).length > 0, `PLANTED WRONG BUILD FAILS: ${name}`);
 } finally {
   await browser.close();
 }
 
-console.log(`flows-popout-render: ${checks} checks, the Network pop-out painted at 1440x820, 1024x768 and 390x844, linked to a peer window without echo, its three feed states, the Market button, and ${MUTANTS.length} planted wrong builds`);
+console.log(`flows-popout-render: ${checks} checks, the Network pop-out painted at 1440x820, 1024x768 and 390x844, linked to a peer window without echo, a reader's picks kept through refreshes, one wording for each sector, its three feed states, the Market button, and ${MUTANTS.length + PICK_MUTANTS.length + WORD_MUTANTS.length} planted wrong builds`);
 

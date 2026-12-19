@@ -402,11 +402,24 @@ try {
     await page.waitForSelector("#dkScDialog[open]");
     eq(await page.$eval("#dkScN", (n) => n.value), "250", "the dialog shows contracts");
     eq(await page.$eval("#dkScCv-regt", (n) => n.checked), true, "and the convention");
+    eq(await page.$eval("#dkTerms", (n) => getComputedStyle(n, "::before").content), '"Terms: "', "the pill is labelled Terms by generated content");
+    ok(await page.getByRole("button", { name: /Terms: 250/ }).count() === 1, "and its accessible name starts with the label");
+    const box = await page.evaluate(() => { const d = document.querySelector("#dkScDialog"), r = d.getBoundingClientRect(); return { dx: r.left + r.width / 2 - innerWidth / 2, dy: r.top + r.height / 2 - innerHeight / 2, bg: getComputedStyle(d).backgroundColor }; });
+    ok(Math.abs(box.dx) <= 2 && Math.abs(box.dy) <= 2, `the terms dialog opens centred (${Math.round(box.dx)}, ${Math.round(box.dy)})`);
+    ok(/^rgb\(/.test(box.bg), `and on an opaque surface (${box.bg})`);
+    const note = "Haircut and floor apply to delta-adjusted only.";
+    ok(flat(await page.locator("#dkScFormula").textContent()).includes(note), "choosing a convention other than delta says why the haircut and floor are disabled");
+    for (const id of ["dkScH", "dkScF"]) ok((await page.getAttribute("#" + id, "aria-describedby")).split(/\s+/).includes("dkScFormula"), `${id} points at that sentence`);
+    await page.locator("#dkScCv-shares").check();
+    ok(flat(await page.locator("#dkScFormula").textContent()).includes(note), "Shares held says it too");
+    await page.locator("#dkScCv-regt").check();
     eq(await page.$eval("#dkScH", (n) => n.disabled), true, "the haircut is disabled outside delta");
     const modalFocus = await page.evaluate(() => document.querySelector("#dkScDialog").contains(document.activeElement));
     ok(modalFocus, "focus is inside the modal");
     await page.locator("#dkScCv-delta").check();
     await page.waitForFunction(() => /Delta 25% \/ floor 5%/.test(document.querySelector("#dkTerms").textContent));
+    ok(!flat(await page.locator("#dkScFormula").textContent()).includes("apply to delta-adjusted only"), "and the sentence is gone once Delta-adjusted is chosen");
+    eq(await page.$eval("#dkScH", (n) => n.disabled), false, "with the haircut enabled again");
     ok(true, "the pill follows the dialog at once, never stale");
     await page.fill("#dkScN", "");
     for (const bad of ["0", "1e2", "2.5", "1,00"]) {

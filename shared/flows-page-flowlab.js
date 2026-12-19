@@ -29,7 +29,7 @@ function screenTable() {
 }
 
 function presetRows() {
-  return PRESET_IDS.map((id, i) => `<button type="button" role="radio" class="fl-pre" data-p="${id}" aria-checked="${i === 0 ? "true" : "false"}" tabindex="${i === 0 ? "0" : "-1"}"><span class="fl-pre-l">${esc(PRESET_LABELS[id])}</span><span class="fl-pre-n" data-n="${id}">${DASH}</span></button>`).join("");
+  return PRESET_IDS.map((id, i) => `<button type="button" role="radio" class="fl-pre" data-p="${id}" aria-checked="${i === 0 ? "true" : "false"}" tabindex="${i === 0 ? "0" : "-1"}"><span class="fl-pre-l">${esc(PRESET_LABELS[id])}</span><span class="fl-pre-n" data-n="${id}"></span></button>`).join("");
 }
 
 function groupTiles() {
