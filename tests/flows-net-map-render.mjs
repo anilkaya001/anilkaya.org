@@ -686,7 +686,7 @@ const NEW_MUTANTS = [
 const FOCUS_MUTANT = "a rebuild drops keyboard focus to the body";
 
 async function mutantFails(name, edits) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { [MAP]: edits } });
+  const { context, page } = await openMarket(browser, { alerts: ALERTS, nokeep: name === FOCUS_MUTANT, patch: { [MAP]: edits } });
   try {
     await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip, #mkNet .nm-empty", { timeout: 20000 });

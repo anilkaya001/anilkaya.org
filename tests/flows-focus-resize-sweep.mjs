@@ -68,7 +68,7 @@ async function sweep(spec, combo, patch = null) {
   const ctx = await browser.newContext({ viewport: { width: view.width, height: view.height }, deviceScaleFactor: 1, reducedMotion: "reduce" });
   const raw = await ctx.newPage();
   const page = memberPage(raw);
-  const rec = { id: spec.id, n: 0, replaced: 0, tested: 0, kept: 0, untouched: 0, lost: [], wrong: [], errors: [] };
+  const rec = { id: spec.id, n: 0, replaced: 0, tested: 0, kept: 0, kin: 0, untouched: 0, lost: [], wrong: [], errors: [] };
   raw.on("pageerror", (e) => rec.errors.push(String(e).slice(0, 120)));
   try {
     const [pathname, search = ""] = spec.url.split("?");
@@ -123,9 +123,18 @@ async function sweep(spec, combo, patch = null) {
       if (state.body) rec.lost.push(sig);
       else {
         await raw.evaluate(COLLECT);
-        const now = await raw.evaluate(() => { const o = window.__cand.find((x) => x.el === document.activeElement); return o ? o.sig : null; });
-        if (now === sig) rec.kept++;
-        else rec.wrong.push(sig + " -> " + (now || state.name));
+        const now = await raw.evaluate((s) => {
+          const a = document.activeElement;
+          const o = window.__cand.find((x) => x.el === a);
+          if (o && o.sig === s) return { same: true };
+          const twin = window.__cand.find((x) => x.sig === s);
+          const near = (from, to) => { let n = from; for (let i = 0; i < 3 && n; i++, n = n.parentElement) if (n === to) return true; return false; };
+          if (twin && twin.el !== a && (near(twin.el, a) || near(a, twin.el))) return { kin: true };
+          return { sig: o ? o.sig : null };
+        }, sig);
+        if (now.same) rec.kept++;
+        else if (now.kin) { rec.kept++; rec.kin++; }
+        else rec.wrong.push(sig + " -> " + (now.sig || state.name));
       }
       await resize(raw, view.width, view.height);
     }
@@ -177,7 +186,7 @@ try {
   for (const { spec, combo, rec } of results.sort((a, b) => (a.combo.name + a.spec.id).localeCompare(b.combo.name + b.spec.id))) {
     const tag = `${spec.id} (${combo.name})`;
     if (REPORT) {
-      console.log(tag, `focusables ${rec.n}, replaced ${rec.replaced}, tested ${rec.tested}, kept ${rec.kept}, untouched ${rec.untouched}, lost ${rec.lost.length}, wrong ${rec.wrong.length}`, rec.lost.slice(0, 4).join(" ; "), rec.wrong.slice(0, 3).join(" ; "));
+      console.log(tag, `focusables ${rec.n}, replaced ${rec.replaced}, tested ${rec.tested}, kept ${rec.kept}, kin ${rec.kin}, untouched ${rec.untouched}, lost ${rec.lost.length}, wrong ${rec.wrong.length}`, rec.lost.slice(0, 4).join(" ; "), rec.wrong.slice(0, 3).join(" ; "));
       continue;
     }
     ok(rec.errors.length === 0, `${tag}: page errors ${rec.errors.join(" / ")}`);

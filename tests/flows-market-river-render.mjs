@@ -203,6 +203,7 @@ try {
     console.log(`  ${w}: ${f.scene.spheres.length} spheres, ${f.labels.length} labels drawn, ${f.dropped} dropped, canvas ${Math.round(f.canvas.w)}x${Math.round(f.canvas.h)}`);
     if (w === 1440) {
       await page.focus('.mk-rv-hit[tabindex="0"]');
+      await page.waitForFunction(() => document.documentElement.dataset.focusKeep === "on");
       const act = await page.evaluate(() => document.activeElement.className);
       const first = await page.evaluate(() => ({ t: document.activeElement.dataset.t, read: document.querySelector(".mk-rv-read").textContent }));
       const top = EXP.windows.slice().sort((a, b) => b.prem - a.prem || a.i - b.i);
@@ -220,8 +221,9 @@ try {
       const held = await riverFocusRun(page);
       ok(riverFocusOk(held), `A REFRESH OF THE FLAGGED WINDOWS KEEPS FOCUS ON THE SAME WINDOW LINK AND THE SAME OPENED LANE (${JSON.stringify(held)})`);
       await page.keyboard.press("Escape");
+      await page.evaluate(() => { const a = document.activeElement; if (a && a !== document.body) a.blur(); });
       await page.waitForFunction(() => document.querySelector(".mk-rv-read").textContent.startsWith("Largest window"), null, { timeout: 5000 });
-      ok((await page.evaluate(() => document.querySelector(".mk-rv-read").textContent)).startsWith("Largest window"), "Escape clears the selection");
+      ok((await page.evaluate(() => document.querySelector(".mk-rv-read").textContent)).startsWith("Largest window"), "Escape clears the selection: nothing but the largest window is read once focus leaves");
       await page.click(".mk-rv-tb");
       const dlgState = await page.evaluate(() => { const d = document.querySelector(".mk-rv-dlg"); return { open: d.open, tables: d.querySelectorAll(".mk-rv-t").length, fits: d.getBoundingClientRect().height <= innerHeight + 1 }; });
       eq(dlgState, { open: true, tables: 2, fits: true }, "THE TABLES BUTTON OPENS THE TWIN IN A DIALOG THAT FITS THE SCREEN");
@@ -387,7 +389,7 @@ try {
     ["focus kept only while a window or lane is selected", "on = ae && hits.contains(ae) && ae.closest", "on = sel && ae && hits.contains(ae) && ae.closest"],
   ]) {
     ok(SRC.includes(from), `focus mutant "${name}" anchors on the served module`);
-    const r = await open({ patch: { [JS]: [[from, to]] } });
+    const r = await open({ nokeep: true, patch: { [JS]: [[from, to]] } });
     const x = await riverFocusRun(r.page);
     ok(!riverFocusOk(x), `THE PLANTED WRONG BUILD "${name}" FAILS THE REFRESH FOCUS CHECK`);
     await r.context.close();

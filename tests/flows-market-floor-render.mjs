@@ -534,6 +534,7 @@ try {
 
     const lead = rank[0];
     await page.focus('.mk-fl-hit[tabindex="0"]');
+    await page.waitForFunction(() => document.documentElement.dataset.focusKeep === "on");
     eq(await page.evaluate(() => document.activeElement.dataset.id), lead.id, "THE ONE HIT IN THE TAB ORDER IS THE TALLEST PILLAR");
     ok((await page.evaluate(() => document.querySelector(".mk-fl-read").textContent)).startsWith(lead.label), "and the readout names it");
     const order = EXP.tiles.map((t) => t.id);
@@ -550,7 +551,11 @@ try {
     ok(g.read.startsWith(EXP.byId.get(order[0]).label) && /top names/.test(g.read), "and the readout gives its lines: " + g.read);
     await page.keyboard.press("Escape");
     g = await page.evaluate(INSPECT);
-    ok(g.read.startsWith("Most premium") && g.hits.every((x) => x.pressed === "false"), "Escape clears the selection");
+    ok(g.hits.every((x) => x.pressed === "false"), "Escape clears the selection");
+    eq(await page.evaluate(() => document.activeElement.dataset.id), order[0], "and the keyboard stays on the same pillar");
+    await page.evaluate(() => document.activeElement.blur());
+    g = await page.evaluate(INSPECT);
+    ok(g.read.startsWith("Most premium"), "and the readout at rest is the market's, with nothing selected: " + g.read);
     const stock = EXP.tiles.filter((t) => t.group === "stocks").sort((a, b) => b.prem - a.prem)[0];
     await page.focus(`.mk-fl-hit[data-id="${stock.id}"]`);
     await page.keyboard.press("Enter");
