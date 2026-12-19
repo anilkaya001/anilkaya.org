@@ -2829,7 +2829,7 @@ The premium desk's Short calls view (`strategy=sc`, the fourth item of Sell) and
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-desk.css` |  | flows-design2-render, flows-desk, flows-desk-calls-render, flows-desk-client, flows-desk-onescreen, flows-desk-wiring and 10 more |
+| `assets/css/flows-desk.css` |  | flows-design2-render, flows-desk, flows-desk-audit-render, flows-desk-calls-render, flows-desk-client, flows-desk-onescreen and 11 more |
 | `assets/js/flows-desk-calls.js` |  | flows-design2-render, flows-desk, flows-desk-calls, flows-desk-calls-render, flows-desk-client, flows-desk-onescreen and 5 more |
 | `tests/fixtures-shortcall.json` |  | flows-desk-calls |
 | `tests/flows-desk-calls-render.mjs` |  | flows-desk-calls-render |

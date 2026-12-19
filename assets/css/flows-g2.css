@@ -504,6 +504,7 @@
     .tl .dk-chip-x { corner-shape: round; border-radius: 50%; }
     .tl .dk-pill { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .dk-bp-f { corner-shape: superellipse(1.6); border-radius: 18.2px; }
+    .dk-rep { corner-shape: superellipse(1.6); border-radius: 13px; }
     .tl .dk-select { corner-shape: superellipse(1.6); border-radius: 13px; }
     .dk-head { corner-shape: superellipse(1.6); border-radius: 13px; }
     .tl .dk-suggest { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
@@ -1430,6 +1431,7 @@
       .tl .dk-pill { border-radius: 20.1975px / 15.5365px; --g2-k: initial; --g2-f: initial; }
     }
     .dk-bp-f { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
+    .dk-rep { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .tl .dk-select { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .dk-head { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .tl .dk-suggest { border-radius: 20.1975px / 15.5365px; --g2-k: initial; --g2-f: initial; }

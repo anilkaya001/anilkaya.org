@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import vm from "node:vm";
 import { chromium } from "playwright";
-import { openDesk, showView, chain, syxChain, engineBlock, REPO } from "./desk-fixtures.mjs";
+import { hasNoEarnings } from "../shared/flows-premium.js";
+import { openDesk, showView, chain, syxChain, engineBlock, nvdaAfter, REPO } from "./desk-fixtures.mjs";
 
 const require = createRequire(import.meta.url);
 const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -16,7 +18,8 @@ const DESK = "assets/js/flows-desk.js";
 const serve = (rel, edits) => {
   let text = fs.readFileSync(new URL(rel, REPO), "utf8");
   for (const [a, b] of edits) { assert.equal(text.split(a).length - 1, 1, "mutant applies once: " + a.slice(0, 50)); text = text.replace(a, () => b); }
-  return async (p) => { await p.route(new RegExp("/" + rel.replace(/[.]/g, "\\.") + "(\\?.*)?$"), (r) => r.fulfill({ contentType: "text/javascript", body: text })); };
+  const contentType = rel.endsWith(".css") ? "text/css" : "text/javascript";
+  return async (p) => { await p.route(new RegExp("/" + rel.replace(/[.]/g, "\\.") + "(\\?.*)?$"), (r) => r.fulfill({ contentType, body: text })); };
 };
 const withContext = (ctx) => ({ newPage: () => ctx.newPage() });
 const ready = (page, n) => page.waitForFunction((k) => document.querySelectorAll(".desk-chip.is-ok").length >= k, n, { timeout: 20000 });
@@ -100,32 +103,337 @@ try {
   }
 
   {
-    const mkChain = (earnings, lineEarn, extra = {}) => chain({ ticker: "SYX101", spot: 100, asOf: "2026-09-29", earnings,
-      lines: lineEarn.map((e, i) => ({ type: "C", strike: 100 + i * 5, expiry: "2026-10-09", bid: 2.5 - i * 0.5, earnings: e })), engine: engineBlock("SYX101", "2026-09-29", 50), source: "stock-state", extra });
-    const status = async (payload, before = null) => {
-      const page = await openDesk(browser, { payloads: { SYX101: payload }, query: "?t=SYX101&strategy=cc", errors, before });
-      await ready(page, 1);
-      const t = flat(await page.locator("#deskStatus").textContent());
-      await page.close();
-      return t;
-    };
+    const vmBox = {};
+    vm.createContext(vmBox);
+    vm.runInContext(fs.readFileSync(new URL(DESK, REPO), "utf8"), vmBox, { filename: DESK });
+    const D = vmBox.__FlowsDeskTest;
+    const plain = (x) => JSON.parse(JSON.stringify(x));
     const E = (over) => ({ date: "2026-10-20", announceTime: "premarket", issueType: "Common Stock", past: false, precedesSale: false, ...over });
-    const cases = [
-      ["a date that has passed", mkChain(E({ date: "2026-09-15", past: true, precedesSale: true }), [null, null]), /SYX101: its last listed report date, 09-15, has passed and the next one is not published, so whether a line outlives the next report is not determined\./, /reports 09-15/],
-      ["a report that precedes the next sale", mkChain(E({ date: "2026-09-29", precedesSale: true }), [null, null]), /SYX101: the report dated 09-29 comes before the next sale can be made/, /no line expires after it/],
-      ["every line clear", mkChain(E({ date: "2026-10-20" }), [false, false]), /SYX101 reports 10-20 — no line expires after it/, /not determined/],
-      ["a mix of clear and undetermined lines", mkChain(E({ date: "2026-10-20" }), [false, null]), /SYX101 reports 10-20 — whether a line expires after it is not determined, for 1 line\./, /no line expires after it/],
-      ["no company read at all", mkChain(null, [null, null]), /SYX101 earnings date not read: the data provider's company read did not answer/, /no known earnings date|no line expires after it/],
-      ["a line that crosses", mkChain(E({ date: "2026-10-05" }), [true, false]), /SYX101 reports 10-05 — 1 of 2 lines expire after it/, /not determined/],
+    const lineOf = (crossesEarnings, expiry = "2026-10-09") => ({ crossesEarnings, expiry });
+    const FLAGS = [true, false, null, undefined];
+
+    ok(Object.isFrozen(D.REPORT_STATES) && plain(D.REPORT_STATES).join() === "inside,outside,unknown", "a report date is read as one of three states and no other: inside the expiry, not inside it, not known");
+    ok(Object.isFrozen(D.REPORT_WHYS) && plain(D.REPORT_WHYS).join() === "unread,nodate,past,printed,sale,expiry,unstated", "and an unknown always carries one of seven named reasons");
+
+    const READ = [
+      ["no company read, the line says it is clear", null, lineOf(false), "unknown", "unread", null],
+      ["no company read, the line says it crosses", null, lineOf(true), "unknown", "unread", null],
+      ["a read that is not an object", "n/a", lineOf(false), "unknown", "unread", null],
+      ["no date on an ordinary issue, the line says it is clear", E({ date: null }), lineOf(false), "unknown", "nodate", null],
+      ["no date on a fund, the line says it is clear", E({ date: null, issueType: "ETF" }), lineOf(false), "outside", "fund", null],
+      ["no date on a fund, the line was not checked", E({ date: null, issueType: "ETF" }), lineOf(null), "unknown", "nodate", null],
+      ["a date that is not a day", E({ date: "2026-02-30" }), lineOf(false), "unknown", "nodate", null],
+      ["a date that has passed", E({ date: "2026-09-15", past: true, precedesSale: true }), lineOf(false), "unknown", "past", null],
+      ["a passed date on a line that says it crosses", E({ date: "2026-09-15", past: true }), lineOf(true), "unknown", "past", null],
+      ["a report before the next sale", E({ date: "2026-09-29", precedesSale: true }), lineOf(false), "unknown", "printed", null],
+      ["a report inside the line's life", E({ date: "2026-10-05" }), lineOf(true), "inside", "before", "2026-10-05"],
+      ["a report after the line expires", E({ date: "2026-10-20" }), lineOf(false), "outside", "after", "2026-10-20"],
+      ["the sale day with no time of day", E({ date: "2026-09-29", precedesSale: null }), lineOf(null), "unknown", "sale", "2026-09-29"],
+      ["the expiry day with no time of day", E({ date: "2026-10-09" }), lineOf(null), "unknown", "expiry", "2026-10-09"],
+      ["a dated report and a line that was never checked", E({ date: "2026-10-20" }), lineOf(undefined), "unknown", "unstated", "2026-10-20"],
     ];
-    for (const [label, payload, want, never] of cases) {
-      const t = await status(payload);
-      ok(want.test(t) && !never.test(t), `${label}: ${t.slice(0, 160)}`);
+    for (const [label, e, r, state, why, next] of READ) {
+      const got = plain(D.reportReading(e, r));
+      eq([got.state, got.why, got.next], [state, why, next], `${label}: ${state} (${why}), next report ${next === null ? "—" : next}`);
     }
-    const mixed = await status(cases[3][1], serve(DESK, [['if (unknown) return T("earn-undetermined"', 'if (unknown === rows.length) return T("earn-undetermined"']]));
-    ok(/no line expires after it/.test(mixed), "PLANTED WRONG BUILD IS CAUGHT: reading 'all lines undetermined' instead of 'any' claims no line expires after the report");
-    const stale = await status(cases[0][1], serve(DESK, [['if (e.past === true) return T("earn-past", { sym, md });\n', ""]]));
-    ok(!/has passed/.test(stale), "PLANTED WRONG BUILD IS CAUGHT: ignoring the passed date prints a present-tense report date and no sentence about it having passed");
+
+    const NO_DATE = [null, undefined, 0, "x", E({ date: null }), E({ date: "" }), E({ date: "2026-02-30" }), E({ date: "10/20/2026" }), E({ date: 20261020 }), E({ date: null, issueType: null }), E({ date: null, issueType: 5 })];
+    const rogue = [];
+    NO_DATE.forEach((e, i) => FLAGS.forEach((f) => {
+      const g = plain(D.reportReading(e, lineOf(f)));
+      if (g.state !== "unknown" || g.next !== null || !["unread", "nodate"].includes(g.why)) rogue.push(`read ${i} with the line saying ${f}: ${g.state}/${g.why}`);
+    }));
+    eq(rogue, [], "WHATEVER THE LINES SAY, a read with no usable report date is not known and carries no date: a clear flag on a line never turns a missing date into 'not inside the expiry'");
+    const fundRogue = [];
+    for (const issue of ["ETF", "Index", "Mutual Fund", "etf", "Closed-End Fund", "Common Stock", "ADR", "REIT", ""]) {
+      for (const f of FLAGS) {
+        const g = plain(D.reportReading(E({ date: null, issueType: issue }), lineOf(f)));
+        const want = hasNoEarnings(issue) && f === false ? ["outside", "fund"] : ["unknown", "nodate"];
+        if (g.state !== want[0] || g.why !== want[1]) fundRogue.push(`${JSON.stringify(issue)} with ${f}: ${g.state}/${g.why}`);
+      }
+    }
+    eq(fundRogue, [], "a fund reports no earnings only where the server's own fund test says so and the line was checked clear: the client agrees with hasNoEarnings on every issue type");
+    const litOf = (src) => (src.match(/const FUND_ISSUE = (\/[^/\n]+\/[a-z]*);/) || [])[1] || null;
+    const clientLit = litOf(fs.readFileSync(new URL(DESK, REPO), "utf8")), serverLit = litOf(fs.readFileSync(new URL("shared/flows-premium.js", REPO), "utf8"));
+    ok(clientLit !== null && clientLit === serverLit, `the client's fund pattern is the server's (${clientLit} / ${serverLit})`);
+    const gated = [];
+    for (const f of FLAGS) {
+      if (plain(D.reportReading(E({ date: "2026-09-15", past: true }), lineOf(f))).why !== "past") gated.push("past with " + f);
+      if (plain(D.reportReading(E({ date: "2026-09-29", precedesSale: true }), lineOf(f))).why !== "printed") gated.push("printed with " + f);
+    }
+    eq(gated, [], "a date that has passed and a report that precedes the next sale are never judged by a line's flag, true or false");
+
+    const briefOf = (e, flags, expiries = []) => plain(D.reportBrief(e, flags.map((f, i) => lineOf(f, expiries[i]))));
+    eq(briefOf(null, [false, false]), { kind: "unread", date: null, issue: "", total: 2, inside: 0, outside: 0, unknown: 2, why: "unread" }, "no company read: every line is not known, whatever the lines' own flags say");
+    eq(briefOf(E({ date: "2026-10-05" }), [true, false]), { kind: "dated", date: "2026-10-05", issue: "Common Stock", total: 2, inside: 1, outside: 1, unknown: 0, why: null }, "a dated report: one line inside, one not inside, none unknown");
+    eq(briefOf(E({ date: "2026-10-20" }), [false, null]), { kind: "dated", date: "2026-10-20", issue: "Common Stock", total: 2, inside: 0, outside: 1, unknown: 1, why: "unstated" }, "a clear line beside one that was not checked keeps the unknown and says why");
+    eq(briefOf(E({ date: "2026-10-09" }), [null, undefined], ["2026-10-09", "2026-10-16"]).why, null, "two different reasons for not knowing are not collapsed into one");
+    eq([briefOf(E({ date: null, issueType: "ETF" }), [false, false]).kind, briefOf(E({ date: null, issueType: "ETF" }), [false, null]).kind], ["fund", "nodate"], "a fund is stated as reporting none only when every line was checked clear");
+    eq([briefOf(E({ date: "2026-09-15", past: true }), [null]).kind, briefOf(E({ date: "2026-09-29", precedesSale: true }), [null]).kind, briefOf(E({ date: "2026-10-20" }), []).total], ["past", "printed", 0], "a passed date, a report before the sale and a symbol with no lines each have their own kind");
+  }
+
+  {
+    const E = (over) => ({ date: "2026-10-20", announceTime: "premarket", issueType: "Common Stock", past: false, precedesSale: false, ...over });
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const mdOf = (iso) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8))}`;
+    const WHY = {
+      unread: "the feed's company read did not answer",
+      nodate: "the feed lists no next report date",
+      past: (md) => `the last report date, ${md}, has passed and no next one is listed`,
+      printed: (md) => `the ${md} report comes before the next sale and no next date is listed`,
+      sale: (md) => `${md} is the sale day and the feed gives no time of day`,
+      expiry: (md) => `${md} is the expiry day and the feed gives no time of day`,
+      unstated: "the line was not checked against the report date",
+    };
+    const why = (key, iso) => (typeof WHY[key] === "function" ? WHY[key](mdOf(iso)) : WHY[key]);
+    const unk = (s, key, { date = null, next = null, exp = "Oct 9" } = {}) => ({ state: "unknown", why: key, svgs: 1, text: `Report ${next === null ? "—" : mdOf(next)} · not known: ${why(key, date)}`, title: `Whether ${s}'s next report is inside the expiry (${exp}) is not known: ${why(key, date)}. Treat the cushion with that in mind.` });
+    const ins = (s, date, exp) => ({ state: "inside", why: "before", svgs: 1, text: `Report ${mdOf(date)} · inside the expiry`, title: `${s}'s next report, ${mdOf(date)}, is inside the expiry (${exp}): this line outlives it, so the cushion on it is a diffusion number priced against a jump.` });
+    const out = (s, date, exp) => ({ state: "outside", why: "after", svgs: 0, text: `Report ${mdOf(date)} · not inside the expiry`, title: `${s}'s next report, ${mdOf(date)}, is not inside the expiry (${exp}): it comes after this line expires.` });
+    const fundRow = (s, issue, exp = "Oct 9") => ({ state: "outside", why: "fund", svgs: 0, text: "Report — · not inside the expiry (a fund reports none)", title: `${s} is a fund (${issue}) and reports no earnings, so no report is inside the expiry (${exp}).` });
+    const leftovers = (texts) => texts.filter((t) => /\{\w+\}/.test(t) || /undefined|null|NaN/.test(t));
+    const readMarks = (page, scope = "#dkList") => page.$$eval(scope + " .dk-row .dk-earn", (ns) => ns.map((n) => ({ t: n.closest(".dk-row").dataset.t, strike: n.closest(".dk-row").dataset.strike, earn: n.closest(".dk-row").dataset.earn, state: n.dataset.state, why: n.dataset.why, text: n.textContent.replace(/\s+/g, " ").trim(), title: n.title, svgs: n.querySelectorAll("svg").length })));
+    const readSays = (page, scope = "#dkReport") => page.$$eval(scope + " .dk-rep-l", (ps) => ps.map((p) => ({ kind: p.dataset.kind, syms: p.dataset.syms, inside: p.dataset.inside, outside: p.dataset.outside, unknown: p.dataset.unknown, text: p.textContent.replace(/\s+/g, " ").trim() })));
+    const mkLines = (t, earnings, flags, { expiries = [], bids = [] } = {}) => chain({ ticker: t, spot: 100, asOf: "2026-09-29", earnings, lines: flags.map((f, i) => ({ type: "C", strike: 100 + i * 5, expiry: expiries[i] || "2026-10-09", bid: bids[i] || 2.5 - i * 0.5, earnings: f })), engine: engineBlock(t, "2026-09-29", 50), source: "stock-state" });
+    const unflagged = (p) => { for (const r of p.rows) delete r.crossesEarnings; return p; };
+
+    const REPRO = "?t=SYX101,SYX102,SYX103&strategy=cc";
+    const reproPayloads = () => Object.fromEntries(["SYX101", "SYX102", "SYX103"].map((t) => [t, syxChain(t, { spot: 100 })]));
+    const UNREAD_MARK = `Report — · not known: ${WHY.unread}`;
+    const UNREAD_SAYS = `SYX101, SYX102, SYX103: report inside the expiry? Not known — ${WHY.unread}.`;
+    const UNREAD_LONG = new RegExp(`^Whether SYX10[123]'s next report is inside the expiry \\([A-Z][a-z]{2} \\d+\\) is not known: ${WHY.unread}\\. Treat the cushion with that in mind\\.$`);
+
+    const repro = async (before = null) => {
+      const page = await openDesk(browser, { payloads: reproPayloads(), query: REPRO, errors, before, viewport: { width: 1440, height: 900 } });
+      await ready(page, 3);
+      await showView(page, "lines");
+      const read = { marks: await readMarks(page), says: await readSays(page), hidden: await page.$eval("#dkReport", (n) => n.hidden) };
+      await page.close();
+      return read;
+    };
+    const reproFailures = (r) => {
+      const bad = [];
+      if (!r.marks.length) bad.push("no line carries a report mark");
+      for (const m of r.marks) {
+        if (m.state !== "unknown" || m.why !== "unread") bad.push(`a line is read as ${m.state}/${m.why}`);
+        if (m.text !== UNREAD_MARK) bad.push(`a line says ${JSON.stringify(m.text)}`);
+      }
+      if (r.hidden) bad.push("the statement is hidden");
+      if (r.says.length !== 1 || r.says[0].text !== UNREAD_SAYS) bad.push(`the statement says ${JSON.stringify(r.says.map((s) => s.text))}`);
+      return [...new Set(bad)];
+    };
+
+    const good = await repro();
+    eq(reproFailures(good), [], `USER REPRO, THREE SYMBOLS WHOSE COMPANY READ DID NOT ANSWER (${good.marks.length} lines): every line says "${UNREAD_MARK}" and the Lines card says "${UNREAD_SAYS}"`);
+    ok(good.marks.every((m) => m.svgs === 1 && m.earn === "unknown") && good.marks.length === Number(good.says[0].unknown) && good.says[0].inside === "0" && good.says[0].outside === "0", "each unknown line has its one glyph, and the statement counts every one of them as not known and none as inside or outside");
+    ok(!good.marks.some((m) => /no report|no earnings|not inside|none/i.test(m.text)) && !/no report|not inside|no earnings/i.test(good.says[0].text), "an unknown is never worded as no report, no earnings or not inside the expiry");
+
+    const badFlags = await repro(serve(DESK, [['if (!e || typeof e !== "object") return unknown("unread");', 'if (!e || typeof e !== "object") return r && r.crossesEarnings === false ? { state: "outside", why: "after", date: null, next: null, issue: "" } : unknown("unread");']]));
+    ok(reproFailures(badFlags).some((f) => /read as outside/.test(f)), "PLANTED WRONG BUILD IS CAUGHT: taking a line's own clear flag as the answer turns a company read that never came into 'not inside the expiry'");
+    const badDash = await repro(serve(DESK, [['return T("rp-short", { d: F.day(rd.next), c: clause });', 'return T("rp-short", { d: rd.next === null ? "none" : F.day(rd.next), c: clause });']]));
+    ok(reproFailures(badDash).some((f) => /says "Report none/.test(f)), "PLANTED WRONG BUILD IS CAUGHT: an unknown date printed as 'none' instead of a dash shows on every line");
+    const badWhy = await repro(serve(DESK, [['T("rp-unknown", { why: reportWhy(rd.why, rd.date) })', 'T("rp-unknown", { why: "" })']]));
+    ok(reproFailures(badWhy).some((f) => /says "Report — · not known:"$/.test(f)), "PLANTED WRONG BUILD IS CAUGHT: a line that drops its reason says only 'not known'");
+    const badSay = await repro(serve(DESK, [["    renderReport(v.shown);\n", ""]]));
+    ok(reproFailures(badSay).some((f) => /statement is hidden/.test(f)), "PLANTED WRONG BUILD IS CAUGHT: a Lines view that never fills its statement says nothing about the report");
+
+    const phone = async (before = null, query = REPRO) => {
+      const page = await openDesk(browser, { payloads: reproPayloads(), query, errors, before, viewport: { width: 320, height: 568 } });
+      await ready(page, 3);
+      await showView(page, "lines");
+      return page;
+    };
+    const firstScreen = (page) => page.evaluate(() => {
+      const card = document.getElementById("dkLinesM").getBoundingClientRect(), rep = document.getElementById("dkReport"), r = rep.getBoundingClientRect();
+      return { hidden: rep.hidden, seen: !rep.hidden && r.height > 0 && r.top >= card.top - 1 && r.bottom <= card.bottom + 1 && r.bottom <= innerHeight, text: rep.textContent.replace(/\s+/g, " ").trim(), sideways: document.documentElement.scrollWidth - innerWidth };
+    });
+    const screenOf = async (before) => { const page = await phone(before); const f = await firstScreen(page); await page.close(); return f; };
+    {
+      const page = await phone();
+      const f = await firstScreen(page);
+      eq([f.hidden, f.seen, f.text], [false, true, UNREAD_SAYS], "AT 320x568, THE USER'S VIEWPORT, the Lines card opens on its statement, whole and inside the card without scrolling it: " + UNREAD_SAYS);
+      ok(f.sideways <= 0, "and the page does not scroll sideways");
+      ok((await readMarks(page)).every((m) => m.state === "unknown" && m.text === UNREAD_MARK), "every line under it says the same, a dash and its reason");
+      await page.locator("#dkShowAll").click();
+      await page.waitForSelector(".dk-all-dlg[open]");
+      const dlg = await page.evaluate(() => {
+        const d = document.querySelector(".dk-all-dlg").getBoundingClientRect(), n = document.querySelector(".dk-all-dlg .dk-row:not([hidden]) .dk-earn"), q = n.getBoundingClientRect();
+        return { says: document.getElementById("dkAllReport").textContent.replace(/\s+/g, " ").trim(), mark: n.textContent.replace(/\s+/g, " ").trim(), state: n.dataset.state, seen: q.top >= d.top && q.bottom <= d.bottom && q.bottom <= innerHeight && q.height > 0, count: document.querySelectorAll(".dk-all-dlg .dk-row").length };
+      });
+      eq([dlg.says, dlg.mark, dlg.state, dlg.seen], [UNREAD_SAYS, UNREAD_MARK, "unknown", true], `the Show all list, where a phone reads every line (${dlg.count}), opens on the same statement and its first line shows its dash and reason in full`);
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector(".dk-all-dlg[open]"));
+      await showView(page, "plan");
+      const plan = await page.evaluate(() => { const n = document.querySelector("#dkSizingM .dk-best .dk-rep"); return { says: [...n.querySelectorAll(".dk-rep-l")].map((p) => p.textContent.replace(/\s+/g, " ").trim()), role: n.getAttribute("role"), label: n.getAttribute("aria-label"), sideways: document.documentElement.scrollWidth - innerWidth }; });
+      eq(plan.says, [UNREAD_SAYS], "THE PLAN VIEW with no buying power entered states it too: " + UNREAD_SAYS);
+      eq([plan.role, plan.label], ["note", "Earnings report against the expiry"], "as a labelled note");
+      ok(plan.sideways <= 0, "with no sideways scroll at 320 px");
+      await page.close();
+    }
+    const noOrder = await screenOf(serve("assets/css/flows-desk.css", [["@media (max-width: 639.98px) and (max-height: 720px) { .dk-panel #dkLinesM .dk-rep { order: -1; } }\n", ""]]));
+    ok(!noOrder.seen, "PLANTED WRONG BUILD IS CAUGHT: with the statement left below the Lines header, a 320x568 reader's card opens on the header and the statement is out of sight");
+    const overFolded = await screenOf(serve(DESK, [["      if (over()) mods.rep.hidden = false;\n      else shown = place();\n", "      shown = place();\n"]]));
+    ok(overFolded.hidden, "PLANTED WRONG BUILD IS CAUGHT: a fitter that hides the statement even when that frees no room leaves a 320x568 reader without it");
+
+    {
+      const page = await openDesk(browser, { payloads: reproPayloads(), query: REPRO + "&bp=50000", errors, viewport: { width: 320, height: 568 } });
+      await ready(page, 3);
+      await showView(page, "plan");
+      await page.waitForFunction(() => document.getElementById("deskPlan").dataset.plan, null, { timeout: 15000 });
+      const plan = await page.evaluate(() => ({
+        caption: [...document.querySelectorAll("#deskPlan .dk-rp")].map((n) => ({ state: n.dataset.state, why: n.dataset.why, text: n.textContent.replace(/\s+/g, " ").trim() })),
+        alts: [...document.querySelectorAll("#dkSizingM .dk-best .dk-alt")].map((a) => { const n = a.querySelector(".dk-alt-rp"); return n ? { state: n.dataset.state, why: n.dataset.why, text: n.textContent.replace(/\s+/g, " ").trim() } : null; }),
+        sideways: document.documentElement.scrollWidth - innerWidth,
+      }));
+      eq(plan.caption.length, 1, "THE PLAN VIEW AT 320x568 WITH A BEST LINE: one report caption sits under the headline");
+      ok(plan.caption[0].state === "unknown" && plan.caption[0].why === "unread" && UNREAD_LONG.test(plan.caption[0].text), "and it says the report is not known and why: " + plan.caption[0].text);
+      ok(plan.alts.length >= 2 && plan.alts.every((a) => a && a.state === "unknown" && a.text === UNREAD_MARK), `every next-best line carries its own dash and reason (${plan.alts.length} lines)`);
+      ok(plan.sideways <= 0, "with no sideways scroll");
+      await page.close();
+    }
+
+    const CASES = [
+      ["SYX201", mkLines("SYX201", null, [false, false]), [unk("SYX201", "unread"), unk("SYX201", "unread")]],
+      ["SYX202", mkLines("SYX202", E({ date: null, precedesSale: null }), [null, false]), [unk("SYX202", "nodate"), unk("SYX202", "nodate")]],
+      ["SYX203", mkLines("SYX203", E({ date: null, precedesSale: null, issueType: "ETF" }), [false, false]), [fundRow("SYX203", "ETF"), fundRow("SYX203", "ETF")]],
+      ["SYX204", mkLines("SYX204", E({ date: "2026-09-15", past: true, precedesSale: true }), [true, false]), [unk("SYX204", "past", { date: "2026-09-15" }), unk("SYX204", "past", { date: "2026-09-15" })]],
+      ["SYX205", mkLines("SYX205", E({ date: "2026-09-29", precedesSale: true }), [false, true]), [unk("SYX205", "printed", { date: "2026-09-29" }), unk("SYX205", "printed", { date: "2026-09-29" })]],
+      ["SYX206", mkLines("SYX206", E({ date: "2026-09-29", precedesSale: null }), [null, null]), [unk("SYX206", "sale", { date: "2026-09-29", next: "2026-09-29" }), unk("SYX206", "sale", { date: "2026-09-29", next: "2026-09-29" })]],
+      ["SYX207", mkLines("SYX207", E({ date: "2026-10-09" }), [null, null]), [unk("SYX207", "expiry", { date: "2026-10-09", next: "2026-10-09" }), unk("SYX207", "expiry", { date: "2026-10-09", next: "2026-10-09" })]],
+      ["SYX208", unflagged(mkLines("SYX208", E({ date: "2026-10-20" }), [null, null])), [unk("SYX208", "unstated", { date: "2026-10-20", next: "2026-10-20" }), unk("SYX208", "unstated", { date: "2026-10-20", next: "2026-10-20" })]],
+      ["SYX209", mkLines("SYX209", E({ date: "2026-10-05" }), [false, true], { expiries: ["2026-10-02", "2026-10-16"] }), [out("SYX209", "2026-10-05", "Oct 2"), ins("SYX209", "2026-10-05", "Oct 16")]],
+      ["SYX210", mkLines("SYX210", E({ date: "2026-10-20" }), [false, false]), [out("SYX210", "2026-10-20", "Oct 9"), out("SYX210", "2026-10-20", "Oct 9")]],
+      ["SYX211", mkLines("SYX211", E({ date: "2026-10-20" }), [false, null]), [out("SYX211", "2026-10-20", "Oct 9"), unk("SYX211", "unstated", { date: "2026-10-20", next: "2026-10-20" })]],
+      ["SYX212", mkLines("SYX212", null, [null, null]), [unk("SYX212", "unread"), unk("SYX212", "unread")]],
+    ];
+    const SAYS = [
+      { kind: "unread", syms: "SYX201 SYX212", inside: "0", outside: "0", unknown: "4", text: `SYX201, SYX212: report inside the expiry? Not known — ${why("unread")}.` },
+      { kind: "nodate", syms: "SYX202", inside: "0", outside: "0", unknown: "2", text: `SYX202: report inside the expiry? Not known — ${why("nodate")}.` },
+      { kind: "fund", syms: "SYX203", inside: "0", outside: "2", unknown: "0", text: "SYX203: no earnings report — a fund (ETF) reports none, so no report is inside the expiry." },
+      { kind: "past", syms: "SYX204", inside: "0", outside: "0", unknown: "2", text: `SYX204: report inside the expiry? Not known — ${why("past", "2026-09-15")}.` },
+      { kind: "printed", syms: "SYX205", inside: "0", outside: "0", unknown: "2", text: `SYX205: report inside the expiry? Not known — ${why("printed", "2026-09-29")}.` },
+      { kind: "dated", syms: "SYX206", inside: "0", outside: "0", unknown: "2", text: `SYX206 reports Sep 29: inside the expiry? Not known (${why("sale", "2026-09-29")}).` },
+      { kind: "dated", syms: "SYX207", inside: "0", outside: "0", unknown: "2", text: `SYX207 reports Oct 9: inside the expiry? Not known (${why("expiry", "2026-10-09")}).` },
+      { kind: "dated", syms: "SYX208", inside: "0", outside: "0", unknown: "2", text: `SYX208 reports Oct 20: inside the expiry? Not known (${why("unstated")}).` },
+      { kind: "dated", syms: "SYX209", inside: "1", outside: "1", unknown: "0", text: "SYX209 reports Oct 5: inside the expiry on 1 of 2 lines, not inside it on 1." },
+      { kind: "dated", syms: "SYX210", inside: "0", outside: "2", unknown: "0", text: "SYX210 reports Oct 20: not inside the expiry on every line." },
+      { kind: "dated", syms: "SYX211", inside: "0", outside: "1", unknown: "1", text: `SYX211 reports Oct 20: not inside the expiry on 1 of 2 lines, not known on 1 (${why("unstated")}).` },
+    ];
+    const WANT = {};
+    for (const [t, , rows] of CASES) rows.forEach((spec, i) => { WANT[`${t}|${100 + i * 5}`] = spec; });
+    const matrix = async (before = null, extras = false) => {
+      const names = CASES.map(([t]) => t);
+      const page = await openDesk(browser, { payloads: Object.fromEntries(CASES.map(([t, p]) => [t, p])), query: "?t=" + names.join(",") + "&strategy=cc", errors, before, viewport: { width: 1440, height: 1000 } });
+      await ready(page, names.length);
+      await showView(page, "lines");
+      const read = { marks: await readMarks(page), says: await readSays(page), hidden: await page.$eval("#dkReport", (n) => n.hidden) };
+      if (extras) {
+        read.status = await page.$$eval("#deskStatus .flows-status-l", (ns) => ns.map((n) => ({ text: n.textContent.replace(/\s+/g, " ").trim(), quiet: n.classList.contains("visually-hidden") })));
+        read.firstTitle = await page.$eval("#dkList .dk-row .dk-earn", (n) => n.title);
+        read.facts = await rowFacts(page, "#dkList .dk-row");
+        read.copy = await page.$$eval("#dkCopy [data-k]", (ns) => Object.fromEntries(ns.map((n) => [n.dataset.k, n.textContent.replace(/\s+/g, " ").trim()])));
+        read.html = await page.content();
+      }
+      await page.close();
+      return read;
+    };
+    const matrixFailures = (read) => {
+      const bad = [], seen = {};
+      for (const m of read.marks) seen[`${m.t}|${m.strike}`] = m;
+      for (const [key, spec] of Object.entries(WANT)) {
+        const m = seen[key];
+        if (!m) { bad.push(`${key}: no mark`); continue; }
+        if (m.earn !== spec.state) bad.push(`${key} data-earn: ${m.earn}`);
+        for (const f of ["state", "why", "text", "title", "svgs"]) if (m[f] !== spec[f]) bad.push(`${key} ${f}: ${JSON.stringify(m[f])}, wanted ${JSON.stringify(spec[f])}`);
+      }
+      if (JSON.stringify(read.says) !== JSON.stringify(SAYS)) bad.push("statements: " + JSON.stringify(read.says.map((s) => s.text)));
+      return bad;
+    };
+
+    const full = await matrix(null, true);
+    eq(matrixFailures(full), [], "TWELVE SYMBOLS, EVERY WAY A REPORT DATE CAN BE KNOWN OR NOT: each line's mark, its long sentence and its glyph, and the eleven statements above them, are exactly the wording below");
+    eq(full.marks.length, 24, "all twenty-four lines are marked");
+    const unknownDash = full.marks.filter((m) => m.state === "unknown" && ["unread", "nodate", "past", "printed"].includes(m.why));
+    ok(unknownDash.length === 10 && unknownDash.every((m) => /^Report — · not known: \S/.test(m.text)), `an unknown with no next date is a dash with its reason on every one of its lines (${unknownDash.length})`);
+    ok(full.marks.filter((m) => m.state === "unknown").every((m) => /^Report (—|[A-Z][a-z]{2} \d+) · not known: \S.+[^:]$/.test(m.text) && /^Whether SYX2\d\d's next report is inside the expiry \(Oct \d+\) is not known: .+\. Treat the cushion with that in mind\.$/.test(m.title)), "and every unknown line names its reason in both its mark and its long sentence");
+    eq(leftovers([...full.marks.flatMap((m) => [m.text, m.title]), ...full.says.map((s) => s.text), ...full.status.map((s) => s.text)]), [], "no placeholder, undefined or null is left in any report wording");
+    const wanted = SAYS.map((s) => s.text);
+    ok(wanted.every((w) => full.status.some((s) => s.text === w && s.quiet)) && full.status.filter((s) => !s.quiet).every((s) => !wanted.includes(s.text)), "the same statements are in the status line for a screen reader, each as its own visually hidden line, so the bar does not say it twice");
+    eq(full.facts.Earnings, full.firstTitle, "the first line's disclosure carries its report sentence: " + full.facts.Earnings);
+    const keys = ["rp-label", "rp-short", "rp-inside", "rp-outside", "rp-fund", "rp-unknown", "rq-inside", "rq-outside", "rq-unknown", "rq-one", "rq-every", "rq-allunk", "rs-inside", "rs-outside", "rs-fund", "rs-unknown", "rb-dated", "rb-dated0", "rb-fund", "rb-unknown", "sm-ex", "sm-ex0", "sm-exn", "sm-exu"];
+    const vmReasons = (() => { const b = {}; vm.createContext(b); vm.runInContext(fs.readFileSync(new URL(DESK, REPO), "utf8"), b); return [...b.__FlowsDeskTest.REPORT_WHYS]; })();
+    const missing = [...keys, ...vmReasons.map((w) => "rw-" + w)].filter((k) => !full.copy[k]);
+    eq(missing, [], "every report sentence the desk can ask for, including the seven reasons it builds by name, has its copy");
+    ok(!/data provider/i.test(full.html) && !/data provider/i.test(JSON.stringify(full.copy)), "no page text names the data provider: it is the feed");
+
+    const wrongFund = await matrix(serve(DESK, [['return crosses === false && FUND_ISSUE.test(issue) ? {', 'return crosses === false ? {']]));
+    ok(matrixFailures(wrongFund).some((f) => /^SYX202\|\d+ state: "outside"/.test(f)), "PLANTED WRONG BUILD IS CAUGHT: a missing date is called 'not inside the expiry' once a line says clear, though the symbol is no fund");
+    const wrongNull = await matrix(serve(DESK, [['if (crosses === false) return { state: "outside", why: "after", date, next: date, issue: "" };', 'if (crosses !== true) return { state: "outside", why: "after", date, next: date, issue: "" };']]));
+    ok(matrixFailures(wrongNull).some((f) => /^SYX206\|\d+ state: "outside"/.test(f)), "PLANTED WRONG BUILD IS CAUGHT: a line that was never checked is called 'not inside the expiry'");
+    const wrongCount = await matrix(serve(DESK, [["unknown: unknown.length, why:", "unknown: 0, why:"]]));
+    ok(matrixFailures(wrongCount).some((f) => /^statements:/.test(f)), "PLANTED WRONG BUILD IS CAUGHT: a statement that counts no line as not known drops the unknown and its reason");
+
+    const SPEC = { SYX301: ins("SYX301", "2026-10-05", "Oct 9"), SYX302: out("SYX302", "2026-10-20", "Oct 9"), SYX303: unk("SYX303", "unread") };
+    const SAYS_TRIO = ["SYX301 reports Oct 5: inside the expiry on its one line.", "SYX302 reports Oct 20: not inside the expiry on its one line.", `SYX303: report inside the expiry? Not known — ${why("unread")}.`];
+    const trio = async (before = null, whole = true) => {
+      const page = await openDesk(browser, { payloads: { SYX301: mkLines("SYX301", E({ date: "2026-10-05" }), [true], { bids: [2.5] }), SYX302: mkLines("SYX302", E({ date: "2026-10-20" }), [false], { bids: [2] }), SYX303: mkLines("SYX303", null, [false], { bids: [1.5] }) }, query: "?t=SYX301,SYX302,SYX303&strategy=cc", errors, before, viewport: { width: 1440, height: 900 } });
+      await ready(page, 3);
+      const says = () => page.$$eval("#dkSizingM .dk-best .dk-rep .dk-rep-l", (ps) => ps.map((p) => p.textContent.replace(/\s+/g, " ").trim()));
+      const read = {};
+      if (whole) {
+        await page.waitForSelector("#dkSizingM .dk-best .dk-rep .dk-rep-l");
+        read.noBp = await says();
+        await page.fill("#deskBP", "100");
+        await page.waitForSelector("#deskPlan.dk-plan.is-empty");
+        await page.waitForSelector("#dkSizingM .dk-best .dk-rep .dk-rep-l");
+        read.noBest = await says();
+      }
+      await page.fill("#deskBP", "50000");
+      await page.waitForSelector("#deskPlan.dk-plan:not(.is-empty) .dk-plan-v b");
+      read.head = flat(await page.locator("#deskPlan .dk-plan-v b").textContent());
+      read.caption = await page.$$eval("#deskPlan .dk-rp", (ns) => ns.map((n) => ({ state: n.dataset.state, why: n.dataset.why, text: n.textContent.replace(/\s+/g, " ").trim() })));
+      read.alts = await page.$$eval("#dkSizingM .dk-best .dk-alt", (as) => as.map((a) => { const n = a.querySelector(".dk-alt-rp"); return n ? { state: n.dataset.state, text: n.textContent.replace(/\s+/g, " ").trim(), title: n.title } : null; }));
+      await page.close();
+      return read;
+    };
+    const trioFailures = (read) => {
+      const bad = [], sym = (/(SYX30[123])/.exec(read.head) || [])[1];
+      if (!sym) return ["no best line: " + read.head];
+      if (read.caption.length !== 1) bad.push(`${read.caption.length} captions under the best line`);
+      else if (read.caption[0].text !== SPEC[sym].title || read.caption[0].state !== SPEC[sym].state) bad.push(`the caption for ${sym} says ${JSON.stringify(read.caption[0].text)}`);
+      const others = Object.keys(SPEC).filter((k) => k !== sym);
+      if (read.alts.length !== 2 || read.alts.some((a) => a === null)) bad.push(`next-best lines carry ${read.alts.map((a) => (a ? a.state : "nothing")).join(", ")}`);
+      else if (JSON.stringify(read.alts.map((a) => a.text).sort()) !== JSON.stringify(others.map((k) => SPEC[k].text).sort())) bad.push("next-best lines say " + JSON.stringify(read.alts.map((a) => a.text)));
+      return bad;
+    };
+    const plan = await trio();
+    eq(plan.noBp, SAYS_TRIO, "THE PLAN VIEW WITH NO BUYING POWER states the report for each symbol: " + SAYS_TRIO.join(" "));
+    eq(plan.noBest, SAYS_TRIO, "and when nothing is affordable it still does, so the empty plan does not hide the report");
+    eq(trioFailures(plan), [], `a plan with a best line (${plan.head}) captions it with its own sentence, and each of its two next-best lines carries its report state, whichever of inside, not inside and not known it is`);
+    const noCaption = await trio(serve(DESK, [["        reportCaption(best),\n", ""]]), false);
+    ok(trioFailures(noCaption).some((f) => /0 captions/.test(f)), "PLANTED WRONG BUILD IS CAUGHT: a best deployment with no report caption says nothing about the report");
+    const noAlt = await trio(serve(DESK, [["            reportAlt(r)))));", "            null))));"]]), false);
+    ok(trioFailures(noAlt).some((f) => /carry nothing/.test(f)), "PLANTED WRONG BUILD IS CAUGHT: next-best lines with no report state cannot be told apart from clean ones");
+
+    const crowded = (withStale) => ({ SYX401: mkLines("SYX401", E({ date: "2026-10-05" }), [true, false]), SYX402: mkLines("SYX402", E({ date: "2026-10-20" }), [false, false]), SYX403: mkLines("SYX403", null, [false, false]), SYX404: mkLines("SYX404", E({ date: "2026-10-07" }), [true, true]), ...(withStale ? { NVDA: nvdaAfter() } : {}) });
+    const crowd = async (withStale, before = null) => {
+      const payloads = crowded(withStale), names = Object.keys(payloads);
+      const page = await openDesk(browser, { payloads, query: "?t=" + names.join(",") + "&strategy=cc", errors, before, viewport: { width: 390, height: 844 } });
+      await ready(page, names.length);
+      await showView(page, "lines");
+      await page.waitForTimeout(300);
+      const read = await page.evaluate(() => {
+        const card = document.getElementById("dkLinesM").getBoundingClientRect(), list = document.getElementById("dkList"), rep = document.getElementById("dkReport");
+        const rows = [...document.querySelectorAll("#dkList .dk-row:not([hidden])")].map((r) => r.getBoundingClientRect());
+        return { hidden: rep.hidden, kids: rep.childElementCount, inCard: !rep.hidden && rep.getBoundingClientRect().bottom <= card.bottom + 1, whole: list.scrollHeight <= list.clientHeight + 1, rows: rows.length, rowsIn: rows.length > 0 && rows.every((q) => q.bottom <= card.bottom + 1) };
+      });
+      await page.close();
+      return read;
+    };
+    const roomy = await crowd(false), tight = await crowd(true);
+    eq([roomy.hidden, roomy.kids, roomy.inCard, roomy.whole, roomy.rowsIn], [false, 4, true, true, true], "AT 390x844, four statements and one whole line share the Lines card when it has the room");
+    eq([tight.hidden, tight.kids, tight.whole, tight.rowsIn], [true, 4, true, true], "and when a stale-priced name's notices leave the card too short for both, the statements give way and the line stays whole: they remain in the Show all list and the status line");
+    const unfitted = await crowd(true, serve(DESK, [["    if (shown === 1 && over() && !mods.rep.hidden) {\n      mods.rep.hidden = true;\n      if (over()) mods.rep.hidden = false;\n      else shown = place();\n    }\n", ""]]));
+    ok(!unfitted.whole || !unfitted.rowsIn, "PLANTED WRONG BUILD IS CAUGHT: statements that never give way to the line it is about leave that line cut off at the bottom of its card");
   }
 
   {
@@ -311,4 +619,4 @@ try {
   await browser.close();
 }
 
-console.log(`✓ flows-desk-audit-render: ${checks} assertions — a late response for the old side never reaches the list, a kept copy served under the rate limit says so in TRT, the earnings line never claims what it cannot know, the best deployment is the line that earns the most time value, the short-call rank asks the server for the metric it ranks by, the forward each line used is named, no signed zero, one answer in six time zones, and the targets keep their 2.5.8 spacing with axe clean`);
+console.log(`✓ flows-desk-audit-render: ${checks} assertions — a late response for the old side never reaches the list, a kept copy served under the rate limit says so in TRT, an unknown report date is a dash with its reason on every line and the Lines and Plan views say whether the report is inside the expiry, not inside it or not known, the best deployment is the line that earns the most time value, the short-call rank asks the server for the metric it ranks by, the forward each line used is named, no signed zero, one answer in six time zones, and the targets keep their 2.5.8 spacing with axe clean`);

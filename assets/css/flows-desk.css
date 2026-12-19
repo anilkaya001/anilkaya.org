@@ -82,6 +82,11 @@
 .dk-panel .dk-smile { min-height: 0; overflow: auto; }
 .dk-panel .dk-size { overflow: auto; }
 .dk-panel #dkLinesM .dk-list { flex: 1; min-height: 0; overflow: hidden; }
+.dk-panel #dkLinesM { overflow-x: hidden; overflow-y: auto; }
+.dk-panel #dkLinesM > .ui-mod-h, .dk-panel #dkLinesM .dk-rep { flex: none; }
+.dk-panel #dkLinesM .dk-rep { margin: 0; }
+.dk-sc-body .dk-rep { margin: 0; }
+@media (max-width: 639.98px) and (max-height: 720px) { .dk-panel #dkLinesM .dk-rep { order: -1; } }
 .dk-panel .dk-head { top: 0; }
 .dk-all-dlg { width: min(1100px, calc(100vw - 2 * var(--sp-5))); }
 .dk-all-dlg .dk-sc-body { max-height: calc(100dvh - 2 * var(--sp-5)); }
