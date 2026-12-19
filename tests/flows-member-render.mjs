@@ -266,7 +266,7 @@ const MUTANTS = [
   ["a repeat inside one entry called already listed", "flows-member.js", [["if (had.has(n.name) && !skip.has(n.name)) { skip.add(n.name); out.dup.push(n.name); }", "if (!skip.has(n.name)) { skip.add(n.name); out.dup.push(n.name); }"]], ["paste"]],
   ["nothing new claimed for a cut or failed group", "flows-member.js", [['(part.length ? "Nothing found for " : "Nothing new for ")', '"Nothing new for "']], ["handoff"]],
   ["the old empty sentence for one name", "flows-member.js", [['(part.length ? "Nothing found for " : "Nothing new for ") + (names.length === 1 ? names[0] : "your " + names.length + " names") + "."', '(names.length === 1 ? "Your name is not in the lists below." : "None of your " + names.length + " names appear below.")']], ["handoff"]],
-  ["the old export labels", "flows-member.js", [['label: "CSV, all rows, nightly figures"', 'label: "CSV, nightly figures"'], ['label: "JSON, all rows, nightly figures"', 'label: "JSON, nightly figures"']], ["menu"]],
+  ["the old export labels", "flows-member.js", [['label: "CSV, up to 1,000 rows, nightly figures"', 'label: "CSV, all rows, nightly figures"'], ['label: "JSON, up to 1,000 rows, nightly figures"', 'label: "JSON, all rows, nightly figures"']], ["menu"]],
   ["the incompleteness disclosure dropped", "flows-member.js", [['for (const t of part) sec.append(h("p", { class: "fm-note" }, t));', ""]], ["partial"]],
   ["every overflow sent to the Moves page", "flows-member.js", [['h("a", { href: g.href, class: "fm-pl" }, g.place)', 'h("a", { href: "/flows/moves/", class: "fm-pl" }, "the Moves page")']], ["paging"]],
   ["fifty lines a step turned into five hundred", "flows-member.js", [["const STEP = 50;", "const STEP = 500;"]], ["paging"]],

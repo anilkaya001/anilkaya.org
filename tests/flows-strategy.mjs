@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import http from "node:http";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { signSession } from "../shared/session.js";
 import { startWorker, SESSION_SECRET, FLOWS_TEST_USER } from "./worker-server.mjs";
@@ -530,6 +531,30 @@ try {
          "the odds disclosure prints each grade reason as its sentence");
       ok(!/edge\.none|model\.none|risk\.undefined/.test(od), "and never the raw reason code");
       ok(/^\d of 3$/.test(og.Grade), `and the grade fact is the number alone (${og.Grade})`);
+      {
+        const extra = ["fit.flat", "fit.in-spread", "fit.out-of-spread", "fit.repaired", "fit.none", "fit.withheld.kinked", "fit.svi", "liq.spread", "liq.oi", "liq.one-sided", "liq.slippage", "zzz.unknown"];
+        const p2 = await context.newPage();
+        let patched = 0;
+        await p2.route(/\/assets\/js\/flows-strategy\.js/, async (route) => {
+          const res = await route.fetch();
+          const src = await res.text();
+          const out = src.replace("r && r.gradeWhy ? r.gradeWhy.map(", () => { patched++; return "r && r.gradeWhy ? [...r.gradeWhy, ...EXTRA].map("; });
+          await route.fulfill({ response: res, body: "window.EXTRA = " + JSON.stringify(extra) + ";\n" + out });
+        });
+        await p2.goto(page.url(), { waitUntil: "domcontentloaded" });
+        await p2.waitForFunction(() => !!document.querySelector("#sgPayoffM [data-slot='Max loss'] .ui-metric-v") && !document.querySelector("#sgGrid[data-busy]"), null, { timeout: 30000 });
+        await p2.click('[aria-label="About odds"]');
+        await p2.waitForSelector("#fxPop:popover-open");
+        const forced = flat(await p2.locator("#fxPop").textContent());
+        await p2.close();
+        eq(patched, 1, "the probe reached the odds popover's grade list");
+        const gw = readFileSync(new URL("../assets/js/flows-strategy.js", import.meta.url), "utf8").match(/const GRADE_WHY = \{([\s\S]*?)\n  \};/);
+        const gwLines = gw ? [...gw[1].matchAll(/^\s*"[\w.-]+": "((?:[^"\\]|\\.)*)",?$/gm)].map((m) => m[1]) : [];
+        ok(gwLines.length >= 20 && gwLines.every((w) => w.split(/\s+/).length <= 14), `every grade sentence is at most 14 words (${gwLines.filter((w) => w.split(/\s+/).length > 14).join(" | ")})`);
+        ok(!gwLines.some((w) => /Selling into the bid/.test(w)), "and no sentence says a debit is sold into the bid");
+        ok(!/\b(fit|liq|edge|model|risk|event|card|world|zzz)\.[a-z]/.test(forced), `no raw reason code reaches the grade list (${forced.slice(-300)})`);
+        ok(/fit\.flat/.test(forced) === false && /One volatility was published/.test(forced) && /liquidity gate/.test(forced), "and a flat fit and a failed liquidity gate each read as a sentence");
+      }
       const cu = await page.$eval('.tl-tile[data-family="custom"]', (n) => ({ label: n.getAttribute("aria-label"), risk: !!n.querySelector(".tl-risk") }));
       eq(cu.label, "Custom, 1 leg, uncovered", "an uncovered custom tile says so in its name");
       ok(cu.risk, "and carries the uncovered mark the catalogue tiles carry");

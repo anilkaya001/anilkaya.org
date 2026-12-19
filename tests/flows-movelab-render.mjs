@@ -552,8 +552,8 @@ function expectFull(world, got, w) {
     const hits = published !== null ? published : cardCounts[k].hits;
     note(r.bold === `${hits} of 252 sessions`, `size ${k} counts ${r.bold}, expected ${hits} of 252 sessions`);
     note(r.how === frequencyText({ route: "empirical", hits, sessions: SESSIONS }), `size ${k} says "${r.how}"`);
-    const basis = published !== null ? "nightly count" : `counted on this card's closes${cardCounts[k].n === SESSIONS ? "" : `, ${cardCounts[k].n} held`}`;
-    note(!/report days kept in|scaled/.test(r.n), `size ${k} leaves the method to the counts popover: ${r.n}`);
+    const basis = published !== null ? "nightly count" : `counted on this card's closes${cardCounts[k].n === SESSIONS ? "" : `, ${cardCounts[k].n} returns, scaled`}`;
+    note(!/report days kept in/.test(r.n), `size ${k} leaves the method to the counts popover: ${r.n}`);
     note(r.n === `${hits} of 252 sessions ${basis}`, `size ${k} names its basis: ${r.n}`);
   });
   const m = Math.round(s.movePerc * 1e5);
@@ -695,7 +695,7 @@ try {
   await scenario("a short history on the card", { f2: null, f3: null, closes: series({ end: SESSION, sigInt: 1230, plan: SPEC.plan }).slice(-231) }, (got) => {
     const want = oracleCounts(series({ end: SESSION, sigInt: 1230, plan: SPEC.plan }).slice(-231), 1230, [1, 2, 3, 4]);
     eq(got.rows.map((r) => r.bold), [1, 2, 3, 4].map((k) => `${want[k].hits} of 252 sessions`), "230 returns are scaled to 252 as the nightly scales them");
-    ok(got.rows.every((r) => /counted on this card's closes, 230 held$/.test(r.n)), "and each says how many returns are held");
+    ok(got.rows.every((r) => /counted on this card's closes, 230 returns, scaled$/.test(r.n)), "and each says how many returns it was scaled from");
   });
 
   await scenario("no closes on the card", { closes: null }, (got) => {
@@ -962,7 +962,7 @@ try {
   };
   const REL_MUTANTS = [
     ['h("b", null, c.hits + " of " + SESSIONS + " sessions"),', 'h("b", null, c.hits + " per " + SESSIONS + " sessions"),', "the count read per 252 sessions", {}],
-    ['c.basis === "nightly" ? " nightly count" : " counted on this card\'s closes" + (c.n === SESSIONS ? "" : ", " + c.n + " held")', 'c.basis === "nightly" ? " nightly count, report days kept in" : " counted on this card\'s closes" + (c.n === SESSIONS ? "" : " (" + c.n + " returns, scaled)") + ", report days kept in"', "the method repeated under every rung", {}],
+    ['c.basis === "nightly" ? " nightly count" : " counted on this card\'s closes" + (c.n === SESSIONS ? "" : ", " + c.n + " returns, scaled")', 'c.basis === "nightly" ? " nightly count, report days kept in" : " counted on this card\'s closes" + (c.n === SESSIONS ? "" : " (" + c.n + " held)") + ", report days kept in"', "the method repeated under every rung", {}],
     ["v.partners.map((q) => {", "v.partners.slice().reverse().map((q) => {", "partners listed weakest first", {}],
     ['h("span", { class: "ft-ml-v" }, F.px(q.r, 2))', 'h("span", { class: "ft-ml-v" }, F.pct(q.r, 0))', "a partner's figure printed as a percent", {}],
     ['bar.firstChild.style.setProperty("--w", String(Math.max(0, Math.min(1, q.r)) * 100));', 'bar.firstChild.style.setProperty("--w", "100");', "every bar drawn full", {}],

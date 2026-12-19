@@ -739,17 +739,18 @@ async function altProbe(body, viewport = { width: 1440, height: 820 }, itmWorld 
   try {
     await waitRows(page, itmWorld ? 3 : 6);
     await showView(page, viewport.width < 600 ? "plan" : "frontier");
-    await page.waitForTimeout(300);
+    await page.waitForSelector(".dk-alts .dk-alt", { timeout: 8000 }).catch(() => {});
     const got = await page.$$eval(".dk-alts .dk-alt", (as) => as.map((a) => {
       const r = a.querySelector(".dk-alt-r"), b = a.querySelector("b");
       const hid = (n) => (n.querySelector(".visually-hidden") || {}).textContent;
-      return { text: a.children[0].textContent, rt: r.getAttribute("title"), rh: hid(r), bt: b.getAttribute("title"), bh: hid(b), all: a.textContent, h: a.offsetHeight, rw: [r.scrollWidth, r.clientWidth], bw: [b.scrollWidth, b.clientWidth] };
+      return { st: a.getAttribute("style"), pos: getComputedStyle(a).position, text: a.children[0].textContent, rt: r.getAttribute("title"), rh: hid(r), bt: b.getAttribute("title"), bh: hid(b), all: a.textContent, h: a.offsetHeight, rw: [r.scrollWidth, r.clientWidth], bw: [b.scrollWidth, b.clientWidth] };
     }));
     const head = await page.$eval(".dk-alts-h", (n) => n.textContent);
     if (head !== "Next best, by Earns") bad.push("heading " + head);
     if (got.length === 0) bad.push("no alts");
     let itmSeen = 0;
     for (const g of got) {
+      if (g.st || g.pos !== "relative") bad.push("row anchor " + g.st + " " + g.pos);
       const m = /^(\d+)× (\w+) ([\d.]+) (covered call|put)$/.exec(g.text);
       if (!m) { bad.push("row text " + g.text); continue; }
       const row = pl[m[2]].rows.find((x) => x.strike === Number(m[3]) && x.type === (m[4] !== "put" ? "C" : "P") && P.sizeToBuyingPower(x, 25000) && P.sizeToBuyingPower(x, 25000).contracts === Number(m[1]));

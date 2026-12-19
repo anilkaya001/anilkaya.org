@@ -256,7 +256,7 @@
     if (!sc.ok) return "";
     if (terms.cv === "shares") return groupN(100 * sc.n) + " shares";
     if (terms.cv === "regt") return sc.binding === "regt-otm" ? "20% rule" : "10% floor";
-    return sc.binding === "delta" ? "delta " + sc.delta.toFixed(3) + " × " + pctWord(terms.h) : pctWord(terms.f) + " floor";
+    return sc.binding === "delta" ? "delta " + Math.max(sc.delta, SC_DELTA_FLOOR).toFixed(3) + " × " + pctWord(terms.h) : pctWord(terms.f) + " floor";
   };
 
   function head() {
@@ -333,7 +333,7 @@
       if (!sc.ok) return sc.why ? whyText(sc.why) : DASH;
       if (terms.cv === "shares") return money(sc.collateralC) + " of stock for " + groupN(n) + " contract" + (n === 1 ? "" : "s") + ": 100 × " + fmt2(S) + " each; shares assumed held, not bought";
       if (terms.cv === "regt") return money(sc.collateralC) + " on " + groupN(n) + " (" + money(sc.m1C, 2) + " each): 100 × max(20% × " + fmt2(S) + " − " + fmt2(Math.max(0, r.strike - S)) + ", 10% × " + fmt2(S) + ") = " + BIND_WORD[sc.binding === "regt-otm" ? "regt-otm" : "floor"] + " bound";
-      return money(sc.collateralC) + " on " + groupN(n) + " (" + money(sc.m1C, 2) + " each): 100 × " + fmt2(S) + " × max(" + pctWord(terms.h) + " × " + sc.delta.toFixed(4) + ", " + pctWord(terms.f) + ") = " + (sc.binding === "delta" ? "delta-bound" : "floor-bound");
+      return money(sc.collateralC) + " on " + groupN(n) + " (" + money(sc.m1C, 2) + " each): 100 × " + fmt2(S) + " × max(" + pctWord(terms.h) + " × " + Math.max(sc.delta, SC_DELTA_FLOOR).toFixed(4) + ", " + pctWord(terms.f) + ") = " + (sc.binding === "delta" ? "delta-bound" : "floor-bound");
     };
     const lab = sc.ok && sc.bidC !== null ? usdC(sc.bidC) : DASH;
     const early = sc.early || {};
@@ -418,7 +418,7 @@
       const next = lines.filter((r) => r !== bestRow && r.__sc.affordable && r.__sc.timeValueC > 0).sort((a, b) => (betterDeployment(a.__sc, b.__sc) ? -1 : betterDeployment(b.__sc, a.__sc) ? 1 : 0)).slice(0, 2);
       if (next.length) {
         mods.best.append(h("div", { class: "dk-alts", role: "list", "aria-label": "Next best deployments" }, h("span", { class: "dk-alts-h" }, "Next best, by Earns"),
-          next.map((r) => h("div", { class: "dk-alt", role: "listitem", style: { position: "relative" } }, h("span", null, r.__sc.n + "× " + r.ticker + " " + kf(r.strike) + " call"), h("span", { class: "dk-alt-d" }, F.day(r.expiry)), h("span", { class: "dk-alt-r", title: "Premium ÷ collateral" + (r.__sc.premiumC > r.__sc.timeValueC ? ", incl. " + usdC(r.__sc.premiumC - r.__sc.timeValueC) + " in the money" : "") }, h("span", { class: "visually-hidden" }, "Premium over collateral "), pcOf(r.__sc)), h("b", { title: "Earns: time value" }, h("span", { class: "visually-hidden" }, "Earns "), usdC(r.__sc.timeValueC))))));
+          next.map((r) => h("div", { class: "dk-alt", role: "listitem" }, h("span", null, r.__sc.n + "× " + r.ticker + " " + kf(r.strike) + " call"), h("span", { class: "dk-alt-d" }, F.day(r.expiry)), h("span", { class: "dk-alt-r", title: "Premium ÷ collateral" + (r.__sc.premiumC > r.__sc.timeValueC ? ", incl. " + usdC(r.__sc.premiumC - r.__sc.timeValueC) + " in the money" : "") }, h("span", { class: "visually-hidden" }, "Premium over collateral "), pcOf(r.__sc)), h("b", { title: "Earns: time value" }, h("span", { class: "visually-hidden" }, "Earns "), usdC(r.__sc.timeValueC))))));
       }
     }
     mods.best.append(...uncovered);

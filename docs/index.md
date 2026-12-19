@@ -2557,7 +2557,7 @@ Flows page controllers, one IIFE per page: home, boards, market, ticker, premium
 | `assets/js/flows-events.js` |  | flows-design2-render, flows-er-leaves, flows-events, flows-events-odds-render, flows-feeds-onescreen, flows-focus-ring-sweep and 3 more |
 | `assets/js/flows-market.js` |  | flows-design2-render, flows-focus-ring-sweep, flows-layout-sweep, flows-layout-sweep-b, flows-market, flows-market-below-render and 11 more |
 | `assets/js/flows-overview.js` |  | flows-copy-lint, flows-design2-render, flows-focus-ring-render, flows-focus-ring-sweep, flows-home-below-render, flows-home-bento-render and 11 more |
-| `assets/js/flows-strategy.js` |  | flows-defaults-render, flows-design2-render, flows-focus-ring-sweep, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-strategy.js` |  | flows-defaults-render, flows-design2-render, flows-focus-ring-sweep, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b and 1 more |
 | `assets/js/flows-ticker.js` |  | fixture-guard, flows, flows-bars-render, flows-copy-lint, flows-deepen, flows-design2-render and 30 more |
 | `assets/js/flows-unusual.js` |  | flows-copy-lint, flows-design2-render, flows-feeds-onescreen, flows-flow-below-render, flows-focus-ring-sweep, flows-layout-sweep and 7 more |
 

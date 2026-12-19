@@ -808,7 +808,7 @@
       const next = rows.filter((r) => r !== best && r.__sizing && r.__sizing.affordable && r.__sizing.timeValueC > 0).sort((a, b) => (betterDeployment(a.__sizing, b.__sizing) ? -1 : betterDeployment(b.__sizing, a.__sizing) ? 1 : 0)).slice(0, 2);
       if (next.length) {
         mods.best.append(h("div", { class: "dk-alts", role: "list", "aria-label": "Next best deployments" }, h("span", { class: "dk-alts-h" }, "Next best, by Earns"),
-          next.map((r) => h("div", { class: "dk-alt", role: "listitem", style: { position: "relative" } },
+          next.map((r) => h("div", { class: "dk-alt", role: "listitem" },
             h("span", null, r.__sizing.contracts + "× " + r.ticker + " " + kf(r.strike) + (r.strategy === "cc" ? " covered call" : " put")),
             h("span", { class: "dk-alt-d" }, F.day(r.expiry)), h("span", { class: "dk-alt-r", title: "Premium ÷ collateral" + (r.__sizing.intrinsicValue > 0 ? ", incl. " + fmtMoney(r.__sizing.intrinsicValue) + " in the money" : "") }, h("span", { class: "visually-hidden" }, "Premium over collateral "), planRatio(r)), h("b", { title: "Earns: time value" }, h("span", { class: "visually-hidden" }, "Earns "), fmtMoney(r.__sizing.timeValue))))));
       }

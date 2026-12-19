@@ -9,18 +9,28 @@
 
   const $ = (id) => document.getElementById(id);
   const GRADE_WHY = {
-    "risk.undefined": "A short option's loss is not fenced by a spread, so the grade stops at 2.",
+    "risk.undefined": "A short option's loss is not capped, so grade stops at 2.",
     "edge.none": "No edge can be computed without a real-world figure.",
     "edge.small": "The real-world expected value is under twice the cost of trading.",
     "edge.sign-flips": "The edge changes sign between the real-world laws tried.",
     "model.none": "This name's card publishes no real-world law.",
     "card.stale": "The card is older than the session it describes, which caps the grade.",
     "liq.not-tight": "The spread is over 5% of the mid or open interest is under 500.",
-    "liq.slippage": "Selling into the bid gives up over a fifth of the most it can make.",
+    "liq.slippage": "Crossing the spread costs over a fifth of the debit or maximum profit.",
+    "liq.spread": "A leg's spread is wider than the liquidity gate allows.",
+    "liq.oi": "A leg's open interest is under the liquidity gate.",
+    "liq.one-sided": "A leg has no two-sided quote, so it fails the liquidity gate.",
+    "fit.flat": "One volatility was published for this expiry, not a curve.",
+    "fit.in-spread": "Fewer fitted quotes than ideal sit inside their spread.",
+    "fit.out-of-spread": "Many quotes sit outside the spread of the fitted curve.",
+    "fit.repaired": "The curve was repaired to remove arbitrage, so the grade stops at 2.",
+    "fit.one-sided": "Quotes lie on one side of the money only, so the fit is loose.",
+    "fit.none": "No smile could be fitted to this expiry.",
     "event.smooth-slice": "A report falls inside this expiry and the smile does not separate its jump.",
     "event.few-moves": "Only three to five past report moves are on record to weigh the event.",
-    "event.q-equals-p": "Fewer than three past report moves are on record, so the event cannot be weighed.",
+    "event.q-equals-p": "Fewer than three past report moves are on record to weigh the event.",
   };
+  const gradeText = (c) => GRADE_WHY[c] || Q.codeText(c) || (/^fit\.withheld\./.test(c) ? "The smile fit failed its quality gate, so none is used." : /^fit\./.test(c) ? "The smile fit is sound but not clean enough for grade 3." : /^liq\./.test(c) ? "A leg fails the liquidity gate." : "No wording is written for this grade reason.");
   const T = (k, o) => { const n = document.querySelector('#sgCopy [data-k="' + k + '"]'); const t = n ? n.textContent.replace(/\s+/g, " ").trim() : ""; return o ? t.replace(/\{(\w+)\}/g, (m, x) => (x in o ? o[x] : m)) : t; };
   const entry = $("sgEntry"), input = $("sgTicker"), statusEl = $("sgStatus"), pickHost = $("sgPick"), grid = $("sgGrid");
   const titleEl = $("sgTitle"), subEl = $("sgSub"), pxEl = $("sgPx"), hero = $("sgHero");
@@ -1462,7 +1472,7 @@
       ] : [],
       sections: [
         { title: "Expected value", lines: [T("odds-ev")] },
-        { title: "Grade", lines: [T("odds-grade"), ...(r && r.gradeWhy ? r.gradeWhy.map((c) => GRADE_WHY[c] || Q.codeText(c) || c) : [])] },
+        { title: "Grade", lines: [T("odds-grade"), ...(r && r.gradeWhy ? r.gradeWhy.map(gradeText) : [])] },
       ],
       notes: [es.state !== "ok" ? es.reason : r && p.popP === null ? "No real-world figure: " + lawWhy() + "." : null],
     };

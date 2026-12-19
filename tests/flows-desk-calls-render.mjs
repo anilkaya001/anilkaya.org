@@ -105,13 +105,13 @@ const parseCsv = (text) => {
 };
 
 const groupN = (v) => Number(v).toLocaleString("en-US");
-const evText = (p) => (p < 0 ? "−" : p > 0 ? "+" : "") + "$" + Math.abs(Math.round(p)).toLocaleString("en-US");
+const evText = (p) => { const n = Math.round(p); return (n < 0 ? "−" : n > 0 ? "+" : "") + "$" + Math.abs(n).toLocaleString("en-US"); };
 const ANN_SC = "Time value ÷ collateral, annualised on 365 days. A ratio, not a cash yield.";
 const basisFaults = (r, w, t) => {
   const l = w.line, out = [];
   if (!l.ok) return out;
   if (r.titles.ann !== ANN_SC) out.push("ann title " + key(r));
-  if (t.cv === "delta" && l.binding === "delta" && w.delta !== null && r.subs.collat !== "delta " + w.delta.toFixed(3) + " × " + +(t.h * 100).toFixed(2) + "%") out.push("collateral sub " + key(r));
+  if (t.cv === "delta" && l.binding === "delta" && w.delta !== null && r.subs.collat !== "delta " + Math.max(w.delta, 0.05).toFixed(3) + " × " + +(t.h * 100).toFixed(2) + "%") out.push("collateral sub " + key(r));
   if (w.e && w.e.ev.p !== null && l.n > 0) {
     if (r.subs.ev !== "on " + groupN(l.n)) out.push("ev sub " + key(r));
     if (r.titles.ev !== "Expected profit on the contracts sold into the bid: " + evText(w.e.ev.p) + " each. Real-world law, not a forecast.") out.push("ev title " + key(r));
@@ -593,7 +593,7 @@ try {
       await page.waitForSelector("#fxPop:popover-open");
       ok(flat(await page.locator("#fxPop").textContent()).includes("Ranked from 4,210 eligible calls; 48 sent. Top 25 exact for annualised time value over collateral; other orders rank sent rows only."), "the Lines information carries the whole sentence, with what is exact and what is not");
       const linesText = flat(await page.locator("#fxPop").textContent());
-      ok(linesText.includes("Expected profit per contract sold into the bid, per share times 100") && linesText.includes("Lines follow the Rank by menu, not EV; a top line can be negative."), "and defines EV and says the list is not ranked by it");
+      ok(linesText.includes("Expected profit per contract sold into the bid, per share times 100") && linesText.includes("Lines follow the Rank by menu, not always EV; the top may be negative."), "and defines EV and says the list is not ranked by it");
       await page.keyboard.press("Escape");
       await page.locator("#deskStrategy .ui-seg-i", { hasText: /^Calls$/ }).click();
       await page.waitForFunction(() => document.querySelectorAll("#dkList .dk-row[data-strategy='cc']").length >= 48, null, { timeout: 10000 });
@@ -630,7 +630,7 @@ try {
       ["Short calls asks for the covered-call ranking", CORE, [["both: \"both\", sc: \"sc\" };", "both: \"both\", sc: \"cc\" };"]], "reuse"],
       ["EV title per contract only", CALLS, [["T(\"ev-cell\", { c: K.usd(sc.eng.ev.p) })", "T(\"ev-measure\")"]], "rows"],
       ["Ann. hover keeps the yield wording", CALLS, [["T(\"t-ann-sc\")", "T(\"t-ann\")"]], "rows"],
-      ["delta shown to two places", CALLS, [["sc.delta.toFixed(3)", "sc.delta.toFixed(2)"]], "rows"],
+      ["delta shown to two places", CALLS, [["Math.max(sc.delta, SC_DELTA_FLOOR).toFixed(3)", "sc.delta.toFixed(2)"]], "rows"],
       ["EV cell has no contracts sub-line", CALLS, [[", evOn ? \"on \" + groupN(sc.n) : null)),", ")),"]], "rows"],
       ["limited line keeps the cut sub-line", CALLS, [[" · cash\" : groupN(sc.n) + \" × · bid \"", " · limited by buying power\" : groupN(sc.n) + \" × · bid \""]], "bp"],
       ["Next best Earns unlabelled", CALLS, [["h(\"b\", { title: \"Earns: time value\" }, h(\"span\", { class: \"visually-hidden\" }, \"Earns \"), usdC(r.__sc.timeValueC))", "h(\"b\", null, usdC(r.__sc.timeValueC))"]], "alts"],
@@ -665,7 +665,7 @@ try {
           await infoClick(page, '#dkLinesM [aria-label="About lines"]');
           await page.waitForSelector("#fxPop:popover-open");
           const text = flat(await page.locator("#fxPop").textContent());
-          if (!text.includes("Lines follow the Rank by menu, not EV; a top line can be negative.")) bad.push("no ev-rank sentence");
+          if (!text.includes("Lines follow the Rank by menu, not always EV; the top may be negative.")) bad.push("no ev-rank sentence");
           if (!text.includes("Expected profit per contract sold into the bid, per share times 100")) bad.push("no ev definition");
         } else {
           await page.locator("#dkTerms").click();

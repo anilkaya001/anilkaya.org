@@ -1201,7 +1201,7 @@ export const SCENARIOS = {
       await p.page.waitForSelector(".ui-exp-i");
       await until(p.page, () => document.querySelector(".ui-exp-n") && document.querySelector(".ui-exp-n").textContent.includes("exports left"));
       eq(await tc(p.page, ".ui-exp-n"), "38 of 50 exports left in 24 hours.", "the quota note");
-      eq(await p.page.evaluate(() => [...document.querySelectorAll(".ui-exp-i")].map((x) => x.textContent)), ["CSV, all rows, nightly figures", "JSON, all rows, nightly figures", "Export history"], "the three items");
+      eq(await p.page.evaluate(() => [...document.querySelectorAll(".ui-exp-i")].map((x) => x.textContent)), ["CSV, up to 1,000 rows, nightly figures", "JSON, up to 1,000 rows, nightly figures", "Export history"], "the three items");
       eq(await p.page.evaluate(() => { const id = document.querySelector(".ui-exp-n").id; return [id.length > 0, ...[...document.querySelectorAll(".ui-exp-i")].map((x) => x.getAttribute("aria-describedby") === id ? "note" : x.getAttribute("aria-describedby"))]; }), [true, "note", "note", null], "the two file items are described by the limit line, the history item is not");
       eq(await junk(p.page), [], "and the menu says nothing like null");
       eq(p.state.count("GET /api/me/exports"), 1, "one read of the limit for one opening");

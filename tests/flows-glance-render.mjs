@@ -595,6 +595,18 @@ async function coreFailures(src) {
           box.remove();
           return out;
         }),
+        miniBare: [60, 80, 100, 118, 140, 170, 200].flatMap((sh) => [{ expiry: "2026-09-18", gamma: null, state: "none", held: null, quotes: [[m.S * 0.95, 0.2], [m.S, 0.3], [m.S * 1.05, 0.4]], atm: 0.3, sd: null }, { expiry: "2026-09-18", gamma: null, state: "none", held: null, quotes: [[m.S * 0.95, 0.31], [m.S, 0.33], [m.S * 1.05, 0.36]], atm: 0.33, sd: null }].map((row) => {
+          const box = M.miniRail(Object.assign({}, m, { xp: Object.assign({}, m.xp, { strikes: [m.S * 0.95, m.S, m.S * 1.05], basis: null, why: {} }) }), row, 330, { titles: false, sh });
+          document.body.append(box);
+          const sv = [...box.querySelectorAll(".ftg-msvg")].find((n) => /^Volatility smile/.test(n.getAttribute("aria-label") || ""));
+          const grid = sv ? [...sv.querySelectorAll("path.ftg-grid")].map((n) => (n.getAttribute("d").match(/M[\d.]+,([\d.]+)H/g) || []).map((t) => parseFloat(t.split(",")[1]))).flat() : [];
+          const ys = sv ? [...sv.querySelectorAll("text.ftg-xt-t")].map((t) => parseFloat(t.getAttribute("y"))) : [];
+          const room = grid.filter((g) => g - 2 > 9);
+          const out = { missed: room.filter((g) => !ys.some((y) => Math.abs(y - (g - 2)) < 0.01)).length, tight: grid.filter((g) => g - 2 > 9 && g - 2 <= 20).length };
+          box.remove();
+          return out;
+        })),
+        cdlBareSaid: M.describe(Object.assign({}, m, { cdl: true, xp: Object.assign({}, m.xp, { rows: [] }) })),
         pFew: (() => { const y = JSON.parse(JSON.stringify(x)); y.earnings.events = y.earnings.events.slice(0, 3); return M(card, "1M", { cardX: y }).event.p; })(),
         qAlt: (() => { const y = JSON.parse(JSON.stringify(x)); delete y.term.eventMove; return M(card, "1M", { cardX: y }).event.q; })(),
         withheld: Object.fromEntries(["far", "noisy", "no-premium"].map((code) => {
@@ -616,6 +628,8 @@ async function coreFailures(src) {
     note(Math.abs(r.pairP - P_JUMP * P_JUMP) < 1e-9, "the real-world report step is not the root mean square of the past moves");
     note(r.mini.some((o) => o.has && o.labs > 0) && r.mini.every((o) => o.clash === 0), "no axis label of the smile sits on its heading: " + JSON.stringify(r.mini));
     note(r.mini.some((o) => o.flipped > 0), "a smile whose top gridline is under the heading puts its label below the line: " + JSON.stringify(r.mini));
+    note(r.miniBare.every((o) => o.missed === 0) && r.miniBare.some((o) => o.tight > 0), "a smile with no heading puts its top label above its line wherever there is room: " + JSON.stringify(r.miniBare));
+    note(/^Levels?:|^No levels/.test(r.cdlBareSaid) && r.cdlBareSaid.includes("Strike rail:") && !r.cdlBareSaid.includes("on the right edge"), "the candle view with no expiry rows does not describe a gamma profile it does not draw: " + r.cdlBareSaid);
     note(r.baseSaid.includes("steps both bands"), "a report priced in both ranges steps both bands: " + r.baseSaid);
     note(r.qNullSaid.includes("steps the real-world band") && !r.qNullSaid.includes("steps both bands") && !r.qNullSaid.includes("options price a one-sigma"), "a report the options do not price steps only the real-world band, and the description says so: " + r.qNullSaid);
     note(r.pTiny.said.includes("steps the options band") && !r.pTiny.said.includes("steps both bands") && r.pTiny.said.includes(r.pTiny.why), "a report the past reports do not size steps only the options band: " + r.pTiny.said);
@@ -684,7 +698,9 @@ const MUTANTS = [
   ["absent cards not dashed", "foot: score === null ? \"Scored for board names only.\"", "foot: score === null ? \"\""],
   ["the Signal footer back to the unsigned wording", '"Volatility is not in the score"', '"Volatility, quality unsigned"'],
   ["a withheld report move printed as a bare dash", "(emWhy ? \" \" + emWhy : \"\")", "\"\""],
-  ["the smile's top tick label drawn on the heading", "y: Y(v) - 2 > 20 ?", "y: Y(v) - 2 > 9 ?"],
+  ["the smile's top tick label drawn on the heading", "y: Y(v) - 2 > (o.titles === false ? 9 : 20) ?", "y: Y(v) - 2 > 9 ?"],
+  ["a smile with no heading keeping the heading's label room", "y: Y(v) - 2 > (o.titles === false ? 9 : 20) ?", "y: Y(v) - 2 > 20 ?"],
+  ["the profile sentence kept under the candles", "if (!m.xp.rows.length && !m.cdl) out.push(", "if (!m.xp.rows.length) out.push("],
   ["a report step claimed for both bands whichever is drawn", "\" steps \" + (m.event.q === null ? (m.event.p === null ? \"no band\" : \"the real-world band\") : m.event.p === null ? \"the options band\" : \"both bands\") + (m.event.q", "\" steps both bands\" + (m.event.q"],
   ["a withheld report move said to be too far out", 'far: "expiries far apart"', 'far: "too far out"'],
   ["the realised median taken over every stored report", "parts: { priced: em, realised, beat, of: both } });", "parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both } });"],

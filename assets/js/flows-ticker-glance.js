@@ -534,7 +534,7 @@
     out.push(lv.length ? "Levels: " + lv.join(", ") + "." : "No levels near spot on this card.");
     if (m.xp.rows.length) out.push(railDescribe(m, m.xp.rows.find((r) => r.expiry === m.sel) || null) + (m.cdl ? "" : " Click an expiry tick under the forward axis, or focus one and use the arrow keys, to move the cursor."));
     else out.push("Strike rail: " + (m.xp.why.gamma || m.xp.why.smile || "the card carries no expiries") + ".");
-    if (!m.xp.rows.length) out.push(m.bars.length ? "Dealer gamma by strike is on the right edge: long bars to the right in blue, short bars hatched in orange" + (m.book !== null ? ", book " + F.money(m.book, true) + " per 1%" : "") + ", " + DEALER_CLAUSE + "." : "Dealer gamma by strike: " + m.why.gamma);
+    if (!m.xp.rows.length && !m.cdl) out.push(m.bars.length ? "Dealer gamma by strike is on the right edge: long bars to the right in blue, short bars hatched in orange" + (m.book !== null ? ", book " + F.money(m.book, true) + " per 1%" : "") + ", " + DEALER_CLAUSE + "." : "Dealer gamma by strike: " + m.why.gamma);
     const last = m.score.rows.length ? m.score.rows[m.score.rows.length - 1].v : null;
     out.push(m.score.has ? "Flows score by session under the price" + (last !== null ? ", today " + F.signed(last) : "") + "." : "Flows score: " + m.why.score);
     out.push("Use the left and right arrow keys to move through sessions.");
@@ -1060,7 +1060,7 @@
       if (row.sd !== null && S !== null) s("rect", { x: X(S * Math.exp(-row.sd)), y: ST, width: Math.max(0, X(S * Math.exp(row.sd)) - X(S * Math.exp(-row.sd))), height: SB - ST, class: "ftg-sig" }, sv);
       const ticks = ivTicks(dm.lo, dm.hi, 3);
       s("path", { d: ticks.map((v) => "M" + PL + "," + f1(Y(v)) + "H" + (W - PR)).join(""), class: "ftg-grid" }, sv);
-      for (const v of ticks) s("text", { x: PL + 2, y: Y(v) - 2 > 20 ? Y(v) - 2 : Y(v) + 10, class: "ftg-tx ftg-xt-t", text: fmtPct(v) }, sv);
+      for (const v of ticks) s("text", { x: PL + 2, y: Y(v) - 2 > (o.titles === false ? 9 : 20) ? Y(v) - 2 : Y(v) + 10, class: "ftg-tx ftg-xt-t", text: fmtPct(v) }, sv);
       const run = dm.pts.filter((p) => p[1] !== null);
       if (run.length > 1) s("polyline", { points: poly(run.map((p) => [X(p[0]), clamp(Y(p[1]), ST, SB)])), class: "ftg-sm" }, sv);
       else if (row.atm !== null) s("line", { x1: PL, x2: W - PR, y1: Y(row.atm), y2: Y(row.atm), class: "ftg-nf" }, sv);

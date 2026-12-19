@@ -290,12 +290,29 @@ const rateWorld = macroPayload("ok", (w) => {
   d[d.length - 2].value = 4.1;
   d[d.length - 1].value = 4.2;
 });
+const wideWorld = macroPayload("ok", (w) => {
+  const d = w.economy.unemployment.body.data.data;
+  d[d.length - 2].value = 16.4;
+  d[d.length - 1].value = 4.1;
+});
+const cutOf = (page) => page.evaluate(() => [...document.querySelectorAll("#mcM-ind .mc-eco")].flatMap((r) => [...r.children].filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => r.children[0].textContent.trim() + ": " + c.textContent.trim())));
 const pointsCheck = async (page) => {
   await ratesCheck(page);
   const u = await page.evaluate(() => { const r = [...document.querySelectorAll("#mcM-ind .mc-eco")].find((x) => x.children[0].textContent.trim() === "Unemployment"); return { chg: r.children[2].textContent.trim(), title: r.getAttribute("title") }; });
   eq(u.chg, "\u25b2 +0.10 pt", "a rate going from 4.1 to 4.2 percent prints +0.10 pt");
   ok(u.title.includes("+0.10 pt against the previous point"), "and its title says so");
 };
+for (const [w, h] of [[1920, 1080], [1440, 820], [1024, 768]]) {
+  const { page, context } = await openMacro(browser, { payload: wideWorld, viewport: { width: w, height: h } });
+  await settle(page);
+  await page.click("#mcT-rates");
+  await page.waitForFunction(() => document.querySelectorAll("#mcM-ind .mc-eco").length >= 6);
+  await page.waitForTimeout(200);
+  const u = await page.evaluate(() => { const r = [...document.querySelectorAll("#mcM-ind .mc-eco")].find((x) => x.children[0].textContent.trim() === "Unemployment"); return r.children[2].textContent.trim(); });
+  eq(u, "\u25bc \u221212.30 pt", `${w}x${h}: the widest change prints in full`);
+  eq(await cutOf(page), [], `${w}x${h}: no cell of an economy row is cut by its column`);
+  await context.close();
+}
 {
   const { page, context } = await openMacro(browser, { payload: rateWorld });
   await settle(page);
@@ -420,6 +437,12 @@ await planted("an odds chip with no question", { [MACRO_JS]: [['${mk ? `<small>$
 await planted("the seasonality tables with no header", { [MACRO_JS]: [['const seHead = (a, b) => `<div class="mc-int mc-h"', 'const seHead = (a, b) => `<div hidden class="mc-int mc-h"']] }, seasonCheck);
 await planted("the futures note dropping the counts key", { [MACRO_JS]: [['say("futures.crossed"))} ${esc(say("futures.none"))}', 'say("futures.none"))}']] }, futuresCheck);
 await planted("an age without its word", { [MACRO_JS]: [["${e.ageDays} d old</small>", "${e.ageDays} d</small>"]] }, ratesCheck);
+await planted("a change column too narrow for its figure", { "/assets/css/flows-macro.css": [["minmax(0, 1.35fr) 76px minmax(0, 1.15fr) 72px", "minmax(0, 1.35fr) 40px minmax(0, 1.15fr) 72px"]] }, async (page) => {
+  await page.click("#mcT-rates");
+  await page.waitForFunction(() => document.querySelectorAll("#mcM-ind .mc-eco").length >= 6);
+  await page.waitForTimeout(200);
+  eq(await cutOf(page), [], "cut");
+}, wideWorld);
 await planted("a rate change printed as a relative percent", { [MACRO_JS]: [['/percent/i.test(e.unit || "")', "false"]] }, pointsCheck, rateWorld);
 await planted("the first segment called Board", { [MACRO_JS]: [['[["", "Main modules"],', '[["", "Board"],']] }, async (page) => {
   const labels = await page.$$eval("#mcSub button", (a) => a.map((b) => b.textContent.trim()));

@@ -217,7 +217,7 @@
         c.hits === undefined
           ? h("p", { class: "ft-ml-n" }, DASH + " ", h("span", { class: "ft-ml-cap" }, c.why))
           : [h("p", { class: "ft-ml-n" }, h("b", null, c.hits + " of " + SESSIONS + " sessions"),
-            h("span", { class: "ft-ml-cap" }, c.basis === "nightly" ? " nightly count" : " counted on this card's closes" + (c.n === SESSIONS ? "" : ", " + c.n + " held"))),
+            h("span", { class: "ft-ml-cap" }, c.basis === "nightly" ? " nightly count" : " counted on this card's closes" + (c.n === SESSIONS ? "" : ", " + c.n + " returns, scaled"))),
           h("p", { class: "ft-ml-how" }, c.how)]);
     })));
     return box;

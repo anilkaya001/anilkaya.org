@@ -112,7 +112,7 @@
   function controls() {
     const d = cur();
     lensButtons();
-    const norms = [...new Set(d.conventions.map((c) => c.norm))], vels = [...new Set(d.conventions.map((c) => c.vel))].sort((a, b) => a - b);
+    const norms = [...new Set(d.conventions.map((c) => c.norm))].sort((a, b) => a - b), vels = [...new Set(d.conventions.map((c) => c.vel))].sort((a, b) => a - b);
     seg($("rtNorm"), norms, S.norm, (v) => v + " sessions", (v) => { S.norm = v; paint(); });
     seg($("rtVel"), vels, S.vel, (v) => v + " sessions", (v) => { S.vel = v; paint(); });
     const r = $("rtWeek");
@@ -251,7 +251,7 @@
       add("Change per 5 sessions", p ? signed(p[1]) + " typical days" : DASH);
       add(`Excess, ${F.day(d.asOf)}`, typeof L.x === "number" ? F.money(L.x, true) + (typeof L.g === "number" ? " of " + F.money(L.g) + " premium" : "") : DASH);
       add(`Excess, ${G.stockSessions || DASH} sessions to ${F.day(d.asOf)}`, typeof L.stock === "number" ? F.money(L.stock, true) : DASH);
-      add(`Lean ${F.day(d.asOf)}, it · all funds`, share(L.n, L.g) + " · " + share(G.n, G.g));
+      add(`Lean ${F.day(d.asOf)}, fund · all funds`, share(L.n, L.g) + " · " + share(G.n, G.g));
     } else {
       add("Gap from its own norm", p ? signed(p[0]) + " log %" : DASH);
       add("Change of the gap per 5 sessions", p ? signed(p[1]) + " log %" : DASH);
@@ -346,9 +346,10 @@
       for (const t of [
         "Each dot is a fund. Its price is compared with the other funds drawn, so the plane shows who is ahead of the group and who is behind, never the market's direction.",
         "Across is the gap between that relative price and its own norm, a weighted average of earlier sessions. Up is the gap's change per five sessions, measured over the Velocity span.",
-        "The norm has two half-lives to choose from and the change three spans, as the buttons show. A dot is filled only when every one of those six windows gives the same state; a hollow dot depends on the window.",
+        "The norm has two half-lives to choose from and the change three spans, as the buttons show. A dot is filled only when every one of those six windows gives the same state. A hollow dot is window-dependent.",
         "The path behind a dot is its last weeks. The Prices lens reads stored daily closes only.",
-        "The Flows lens reads each fund's option premium. Each session a fund's excess is its premium times its lean less all funds' lean, so in dollars the excesses add to zero.",
+        "The Flows lens reads each fund's option premium. A fund's excess is its premium times its lean above all funds' lean.",
+        "In dollars, the excesses add to zero each session.",
         "Directional premium is calls bought less calls sold, less puts bought less puts sold. Lean is that as a share of the fund's total option premium. Across is the excess accumulated against its own norm, in typical days of the fund's own premium.",
         "This page shows states, not a forecast.",
       ]) body.append(el("p", "", t));

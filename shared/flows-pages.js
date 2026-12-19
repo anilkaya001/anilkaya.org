@@ -906,7 +906,7 @@ export function deskPage({ username = "" } = {}) {
       <p data-k="t-pq">Chance the position ends in profit under the risk-neutral density of the card&#39;s smile shape levelled to this contract&#39;s implied volatility, or flat at it where the card lists no smile near the expiry. Not a forecast.</p>
       <p data-k="t-pp">Chance the position ends in profit under the real-world law this name&#39;s card publishes.</p>
       <p data-k="t-ev">Expected profit per contract sold into the bid, under the real-world law: the card&#39;s published volatility model with the forward as drift. Not a forecast.</p>
-      <p data-k="ev-rank">Lines follow the Rank by menu, not EV; a top line can be negative.</p>
+      <p data-k="ev-rank">Lines follow the Rank by menu, not always EV; the top may be negative.</p>
       <p data-k="why-q">The engine bundle did not load.</p>
       <p data-k="why-fit">No implied volatility inverts from this contract&#39;s mid.</p>
       <p data-k="why-eng">The engine could not price this line.</p>

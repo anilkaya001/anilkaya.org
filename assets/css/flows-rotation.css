@@ -97,6 +97,8 @@ button.rt-row[aria-pressed="true"] { background: var(--fill-3); }
 @media (max-width: 1180px) {
   .rt-stage { grid-template-columns: minmax(0, 1fr) 320px; }
   .rt-wk input { width: 84px; }
+}
+@media (min-width: 900px) and (max-width: 1180px) {
   .rt-row { grid-template-columns: 40px minmax(0, 1fr) 48px 48px; gap: 6px; }
 }
 @media (max-width: 899px) {

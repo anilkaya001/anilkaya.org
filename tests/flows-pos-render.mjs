@@ -50,6 +50,16 @@ async function view(page, name) {
   await page.waitForTimeout(250);
 }
 
+const frames = (page, n = 2) => page.evaluate((k) => new Promise((done) => { let left = k; const step = () => (--left <= 0 ? done() : requestAnimationFrame(step)); requestAnimationFrame(step); }), n);
+const closed = async (page) => { await page.waitForFunction(() => !document.getElementById("posDrill").open, null, { timeout: 5000 }); await frames(page, 2); };
+const settled = (page, sign) => page.evaluate((src) => new Promise((done) => {
+  const read = new Function("return " + src)();
+  let last = null, same = 0;
+  const step = () => { const now = JSON.stringify(read()); same = now === last ? same + 1 : 0; last = now; if (same >= 4) done(); else requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}), sign);
+const SHOWN = "() => [...document.querySelectorAll('.pos-tops')].map((b) => [[...b.querySelectorAll('.pos-trow:not(.pos-thead):not([hidden])')].length, b.nextElementSibling.textContent])";
+
 const sources = fs.readFileSync(path.join(ROOT, "assets/js/flows-pos.js"), "utf8");
 
 const browser = await launch();
@@ -225,20 +235,18 @@ try {
     const chev = page.locator("#posFilCardB .pos-chev").first();
     if (await chev.count()) {
       await chev.evaluate((e) => e.click());
-      await page.waitForSelector("#posDrill[open]");
-      await page.waitForTimeout(250);
+      await page.waitForSelector("#posDrill[open] #posDrillB .pos-dsec");
       out.chevLines = await page.evaluate(() => [...document.querySelectorAll("#posDrillB .pos-dline")].map((l) => l.textContent).filter((t) => /shares/.test(t)));
       await page.keyboard.press("Escape");
-      await page.waitForTimeout(100);
+      await closed(page);
     }
     const chip = page.locator("#posFilCardB .pos-cp").first();
     const label = await chip.getAttribute("data-t");
     await chip.click();
-    await page.waitForSelector("#posDrill[open]");
-    await page.waitForTimeout(250);
+    await page.waitForSelector("#posDrill[open] #posDrillB .pos-dsec");
     out.drillText = await page.evaluate(() => document.querySelector("#posDrillB").innerText);
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(100);
+    await closed(page);
     out.focus = await page.evaluate(() => (document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.t : null));
     out.label = label;
     await view(page, "short");
@@ -267,7 +275,7 @@ try {
   eq(clean.focus, clean.label, "closing the drill returns focus to the chip");
   eq(clean.legend.length, six, "the venue legend lists the six largest venues and Other venues, none dropped");
   eq(clean.volHead, { title: "Short-sale volume \u00b7 to " + P.shorts.venues.asOf, cols: ["Name", "Sector", "Latest", "10 days", "Venues"] }, "THE SHORT-SALE VOLUME PANE NAMES ITS DAY AND HEADS THE COLUMN AS EACH NAME'S LATEST DAY, NOT TODAY");
-  const HF_FOOT = "HF: hedge fund, as the feed tags it. ▲ raised, ▼ cut; dollars at the report-date price.";
+  const HF_FOOT = "HF: hedge fund, as the feed tags it. ▲ raised, ▼ cut; dollars at the report-date price, else shares.";
   eq(clean.hfFoot, HF_FOOT, "THE FILINGS CARD DEFINES THE HF BADGE AND THE ARROWS WHERE A KEYBOARD OR TOUCH READER CAN SEE IT");
   for (const c of clean.chips) {
     const up = c.text.startsWith("\u25b2");
@@ -284,14 +292,15 @@ try {
   ok(/\d+ purchases and \d+ sales over \d+ filing dates\.\s*$/m.test(clean.drillText) && !/no unit/i.test(clean.drillText), "THE INSIDER COUNTS CARRY NO PASTED DOLLAR CAVEAT");
   eq(clean.ftdHead.cols[4], "Of avg. day", "THE FAILURES COLUMN NAMES ITS DENOMINATOR AS ONE AVERAGE DAY");
   ok(/average daily volume/.test(clean.ftdHead.title || ""), `and its header title says what it is divided by (${clean.ftdHead.title})`);
-  ok(clean.ftdFoot.endsWith("Over 100% means more shares failed than trade on an average day."), "THE FAILURES FOOT SAYS WHAT A FIGURE OVER 100% MEANS");
+  ok((clean.ftdHead.title || "").endsWith("Over 100% means more shares failed than trade on an average day."), "THE FAILURES HEADER TITLE SAYS WHAT A FIGURE OVER 100% MEANS");
+  ok(!/Over 100%/.test(clean.ftdFoot), "and the foot leaves it out, so a phone keeps room for a whole row");
   ok("Over 100% means more shares failed than trade on an average day.".split(" ").length <= 14, "that clause is at most fourteen words");
   {
     const noHf = payload();
     for (const r of noHf.filings.rows) r.hf = false;
     const { ctx, page } = await openPos(browser, 1440, 820, { body: noHf });
     await view(page, "filings");
-    eq(await page.locator("#posFilCardB .pos-foot").textContent(), "\u25b2 raised, \u25bc cut; dollars at the report-date price.", "with no badge drawn the filings card prints the arrow key and no legend for the badge");
+    eq(await page.locator("#posFilCardB .pos-foot").textContent(), "\u25b2 raised, \u25bc cut; dollars at the report-date price, else shares.", "with no badge drawn the filings card prints the arrow key and no legend for the badge");
     await ctx.close();
   }
   const insProbe = async (o = {}) => {
@@ -372,8 +381,7 @@ try {
         need((a[k].foot.match(/Showing /g) || []).length === 1, k + ": one count line only");
       }
       await page.setViewportSize({ width: 1920, height: 1080 });
-      await page.waitForFunction(([f, v]) => [...document.querySelectorAll("#posFtdPane .pos-trow:not(.pos-thead):not([hidden])")].length !== f || [...document.querySelectorAll("#posVolPane .pos-trow:not(.pos-thead):not([hidden])")].length !== v, [a.ftd.shown, a.vol.shown], { timeout: 5000 }).catch(() => {});
-      await page.waitForTimeout(300);
+      await settled(page, SHOWN);
       const b = await cutRead(page);
       for (const k of ["ftd", "vol"]) {
         need(b[k].shown > a[k].shown, k + ": more rows show at 1920x1080");
@@ -387,14 +395,48 @@ try {
       await view(page, "short");
       const a = await cutRead(page);
       await page.setViewportSize({ width: 1920, height: 1080 });
-      await page.waitForFunction(() => ![...document.querySelectorAll("#posFtdPane .pos-trow, #posVolPane .pos-trow")].some((r) => r.hidden), null, { timeout: 5000 }).catch(() => {});
-      await page.waitForTimeout(300);
+      await settled(page, SHOWN);
       const b = await cutRead(page);
       for (const k of ["ftd", "vol"]) {
         need(a[k].shown < 12 && a[k].foot.startsWith("Showing "), k + ": twelve rows are cut at 1440x820");
         need(b[k].shown === 12 && !b[k].foot.includes("Showing") && b[k].foot === a[k].foot.replace(/^Showing \d+ of the top \d+\. /, ""), k + ": once every row shows the foot is its own sentence again: " + b[k].foot.slice(0, 80));
       }
       await ctx.close();
+    }
+    {
+      const probe = await openPos(browser, 1440, 1080, { ...o, body: slice(12) });
+      await view(probe.page, "short");
+      await settled(probe.page, SHOWN);
+      const reach = await probe.page.evaluate(() => {
+        const foot = document.querySelector("#posVolPane .pos-foot");
+        const width = (txt) => { const m = document.createElement("span"); m.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font:" + getComputedStyle(foot).font; m.textContent = txt; foot.parentNode.append(m); const w = m.getBoundingClientRect().width; m.remove(); return w; };
+        const base = foot.textContent;
+        return [width(base), width("Showing 11 of the top 12. " + base)];
+      });
+      await probe.ctx.close();
+      const squeeze = Math.ceil((reach[0] + reach[1]) / 2);
+      need(reach[1] - reach[0] > 40, "the count line makes the foot wider than its sentence (" + reach.join(" to ") + ")");
+      const narrow = cssSrc + "\n#posVolPane .pos-foot, #posFtdPane .pos-foot { max-width: " + squeeze + "px; }\n";
+      const at = async (h, from) => {
+        const r = await openPos(browser, 1440, h, { ...o, css: narrow, body: slice(12) });
+        await view(r.page, "short");
+        await settled(r.page, SHOWN);
+        if (from) return r;
+        const got = (await cutRead(r.page)).vol;
+        await r.ctx.close();
+        return got;
+      };
+      let lo = 820, hi = 1500;
+      need((await at(lo)).shown < 12 && (await at(hi)).shown === 12, "twelve rows are cut at 1440x820 and all show at 1440x1500 with the narrow foot");
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if ((await at(mid)).shown === 12) hi = mid; else lo = mid; }
+      const r = await at(hi - 150, true);
+      const before = (await cutRead(r.page)).vol;
+      need(before.shown < 12 && before.foot.startsWith("Showing "), "the narrow foot is cut and carries the count line two lines tall: " + before.foot.slice(0, 50));
+      await r.page.setViewportSize({ width: 1440, height: hi });
+      await settled(r.page, SHOWN);
+      const after = (await cutRead(r.page)).vol;
+      need(after.shown === 12 && !after.foot.includes("Showing"), "a resize to the least height that holds every row shows every row, measured with the plain foot: " + after.shown + " of 12, " + after.foot.slice(0, 50));
+      await r.ctx.close();
     }
     {
       const { ctx, page } = await openPos(browser, 1440, 820, { ...o, body: slice(3) });
@@ -534,23 +576,26 @@ try {
     ["the volume column headed Today", { js: [["\"Latest\", \"10 days\"", "\"Today\", \"10 days\""]] }],
     ["no date in the volume pane title", { js: [["(v && v.names ? \" \u00b7 to \" + dayText(v.asOf) : \"\")", "\"\""]] }],
     ["no HF legend", { js: [["(f.rows.some((r) => r.hf) ? \"HF: hedge fund, as the feed tags it. \" : \"\")", "\"\""]] }],
-    ["no arrow key in the foot", { js: [[" + \"\u25b2 raised, \u25bc cut; dollars at the report-date price.\"", " + \"\""]] }],
+    ["no arrow key in the foot", { js: [[" + FOOT.filings);", " + \"\");"]] }],
+    ["the filings key promising dollars alone", { js: [["dollars at the report-date price, else shares.\",\n    heat", "dollars at the report-date price.\",\n    heat"]] }],
     ["a chip without an aria-label", { js: [["\"aria-label\": (c.du > 0 ? \"Raised \" : \"Cut \") + c.t + \" \" + label, ", ""]] }],
     ["the filer dialog with bare arrows", { js: [["(c.du > 0 ? \"\u25b2 raised \" : \"\u25bc cut \")", "(c.du > 0 ? \"\u25b2 \" : \"\u25bc \")"]] }],
     ["the unit caveat pasted on the insider counts", { js: [["\" filing dates.\"));", "\" filing dates. \" + WHY.unit));"]] }],
     ["the failures column headed Of volume", { js: [["\"Of avg. day\", \"Notional\"]", "\"Of volume\", \"Notional\"]"]] }],
-    ["the failures column header with no title", { js: [["t === \"Of avg. day\" ? { title: \"Failed shares over 30-day average daily volume\" } : null", "null"]] }],
-    ["no clause on figures over 100 percent", { js: [[" + \" Over 100% means more shares failed than trade on an average day.\"", ""]] }],
+    ["the failures column header with no title", { js: [["t === \"Of avg. day\" ? { title: \"Failed shares over 30-day average daily volume. \" + FOOT.ftdOver } : null", "null"]] }],
+    ["no clause on figures over 100 percent", { js: [["{ title: \"Failed shares over 30-day average daily volume. \" + FOOT.ftdOver }", "{ title: \"Failed shares over 30-day average daily volume\" }"]] }],
+    ["the clause back in the foot", { js: [["FOOT.ftd));", "FOOT.ftd + \" \" + FOOT.ftdOver));"]] }],
     ["the hero failures sub on the 30-day total", { js: [["\"Failures at least 0.5% of average daily volume\", null);", "\"Failures at least 0.5% of 30-day volume\", null);"]] }],
     ["the hero rotation sub on points", { js: [["\"Change in mean book weight, pp\"", "\"Mean book weight, points\""]] }],
     ["the rotation header without its unit", { html: [["<span title=\"Percentage points of book weight\">Change, pp</span>", "<span>Change</span>"]] }],
     ["the heat reading left visually hidden", { probe: "ins", js: [["el(\"p\", \"pos-sub\", \"\", { \"aria-live\": \"polite\" })", "el(\"p\", \"visually-hidden\", \"\", { \"aria-live\": \"polite\" })"]] }],
     ["a heat cell without a title", { probe: "ins", js: [[" c.title = c.dataset.say;", ""]] }],
     ["a click that selects nothing", { probe: "ins", js: [["heat.addEventListener(\"click\", (ev) => {", "heat.addEventListener(\"clickx\", (ev) => {"]] }],
-    ["the heat key missing", { probe: "ins", js: [[" Green: more buyers than sellers. Red: more sellers. Deeper is lopsided. Hatched: no row.", ""]] }],
-    ["the heat key printed on a phone", { probe: "ins", js: [["(heat.clientWidth ? \" Green: more buyers than sellers. Red: more sellers. Deeper is lopsided. Hatched: no row.\" : \"\")", "\" Green: more buyers than sellers. Red: more sellers. Deeper is lopsided. Hatched: no row.\""]] }],
-    ["the cut count never written", { probe: "cut", js: [["note.textContent = (n < rows.length ? \"Showing \" + n + \" of the top \" + rows.length + \". \" : \"\") + base;", "note.textContent = base;"]] }],
-    ["the cut count naming the total", { probe: "cut", js: [["\"Showing \" + n + \" of the top \"", "\"Showing \" + rows.length + \" of the top \""]] }],
+    ["the heat key missing", { probe: "ins", js: [["(heat.clientWidth ? \" \" + FOOT.heat : \"\")", "\"\""]] }],
+    ["the heat key printed on a phone", { probe: "ins", js: [["(heat.clientWidth ? \" \" + FOOT.heat : \"\")", "\" \" + FOOT.heat"]] }],
+    ["the cut count never written", { probe: "cut", js: [["note.textContent = (n < rows.length ? FOOT.showing.replace(\"{n}\", n).replace(\"{m}\", rows.length) + \" \" : \"\") + base;", "note.textContent = base;"]] }],
+    ["the cut count naming the total", { probe: "cut", js: [[".replace(\"{n}\", n)", ".replace(\"{n}\", rows.length)"]] }],
+    ["the cut measured with the last count still in the foot", { probe: "cut", js: [["      note.textContent = base;\n      let n", "      let n"]] }],
     ["the cut count stacked on each redraw", { probe: "cut", js: [["const base = note.dataset.base || (note.dataset.base = note.textContent);", "const base = note.textContent;"]] }],
     ["the cut strip not said in the footer", { js: [["      foot(body, note(shown, total));\n", ""]] }],
     ["the footer always says the strip is cut", { js: [["(shown < total ? \", strip shows last \" + shown : \"\")", "\", strip shows last \" + shown"]] }],
@@ -592,7 +637,7 @@ try {
       if (!o.chevLines || o.chevLines.some((l) => !/\u25b2 raised |\u25bc cut /.test(l))) bad = true;
       if (!/filing dates\.\s*$/m.test(o.drillText) || /no unit/i.test(o.drillText)) bad = true;
       if (o.ftdHead.cols[4] !== "Of avg. day" || !/average daily volume/.test(o.ftdHead.title || "")) bad = true;
-      if (!o.ftdFoot.endsWith("Over 100% means more shares failed than trade on an average day.")) bad = true;
+      if (!(o.ftdHead.title || "").endsWith("Over 100% means more shares failed than trade on an average day.") || /Over 100%/.test(o.ftdFoot)) bad = true;
       if (o.heroSubs.fails !== "Failures at least 0.5% of average daily volume" || o.heroSubs.rotation !== "Change in mean book weight, pp") bad = true;
       if (o.rotHead[0] !== "Change, pp" || o.rotHead[1] !== "Percentage points of book weight") bad = true;
       for (const c of o.chips) if (c.title.startsWith("No price on the report date") ? c.text.includes("$") : !c.text.includes("$")) bad = true;

@@ -33,6 +33,10 @@
     breadth: "Breadth tick: positions raised less cut, over positions held.",
     shortVolume: "Short-sale volume is not short interest; a market maker's hedge is a short sale.",
     ftd: "Failures to deliver are published with a lag of about two weeks.",
+    filings: "▲ raised, ▼ cut; dollars at the report-date price, else shares.",
+    heat: "Green: more buyers than sellers. Red: more sellers. Deeper is lopsided. Hatched: no row.",
+    ftdOver: "Over 100% means more shares failed than trade on an average day.",
+    showing: "Showing {n} of the top {m}.",
   };
 
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -338,7 +342,7 @@
       list.append(row);
     }
     body.append(list);
-    foot(body, (f.rows.some((r) => r.hf) ? "HF: hedge fund, as the feed tags it. " : "") + "▲ raised, ▼ cut; dollars at the report-date price.");
+    foot(body, (f.rows.some((r) => r.hf) ? "HF: hedge fund, as the feed tags it. " : "") + FOOT.filings);
   }
 
   function heatGrid(sectors, days, hostW) {
@@ -417,7 +421,7 @@
     heat.append(host);
     wrap.append(heat, netList(ins.sectors));
     body.append(wrap, live);
-    const note = (shown, total) => ins.window ? "Window " + ins.window.from + " to " + ins.window.to + " · " + ins.window.sessions + " sessions" + (shown < total ? ", strip shows last " + shown : "") + " · insider-days, so one insider can count twice. Net is (buyers - sellers) / (buyers + sellers); Trades counts filings." + (heat.clientWidth ? " Green: more buyers than sellers. Red: more sellers. Deeper is lopsided. Hatched: no row." : "") : null;
+    const note = (shown, total) => ins.window ? "Window " + ins.window.from + " to " + ins.window.to + " · " + ins.window.sessions + " sessions" + (shown < total ? ", strip shows last " + shown : "") + " · insider-days, so one insider can count twice. Net is (buyers - sellers) / (buyers + sellers); Trades counts filings." + (heat.clientWidth ? " " + FOOT.heat : "") : null;
     const draw = () => {
       const w = heat.clientWidth;
       const days = Math.max(10, Math.min(60, Math.floor((w - LABEL_W - 8) / CELL_MIN)));
@@ -468,7 +472,7 @@
   function topRows(list, cols, head, cls) {
     const box = el("div", "pos-tops");
     const h = el("div", "pos-trow pos-thead" + (cls ? " " + cls : ""));
-    for (const t of head) h.append(el("span", t === "Name" || t === "Sector" ? null : "n", t, t === "Of avg. day" ? { title: "Failed shares over 30-day average daily volume" } : null));
+    for (const t of head) h.append(el("span", t === "Name" || t === "Sector" ? null : "n", t, t === "Of avg. day" ? { title: "Failed shares over 30-day average daily volume. " + FOOT.ftdOver } : null));
     box.append(h);
     for (const r of list) {
       const row = el("div", "pos-trow" + (cls ? " " + cls : ""));
@@ -492,7 +496,7 @@
     pane.append(topRows(f.top, (r) => [dayText(r.date).slice(5), whole(r.q), fmtRatio(r.share, 2), r.notional === null ? DASH : money(r.notional)].slice(0, 4),
       ["Name", "Sector", "Settled", "Shares", "Of avg. day", "Notional"], "ftd"));
     const unread = f.sectors.reduce((a, s) => a + (s.unread || 0), 0);
-    pane.append(el("p", "pos-foot", unread + " names with no failure row in 21 days. " + FOOT.ftd + " Over 100% means more shares failed than trade on an average day."));
+    pane.append(el("p", "pos-foot", unread + " names with no failure row in 21 days. " + FOOT.ftd));
     return pane;
   }
 
@@ -582,10 +586,11 @@
       for (const r of rows) r.hidden = false;
       const note = box.nextElementSibling;
       const base = note.dataset.base || (note.dataset.base = note.textContent);
+      note.textContent = base;
       let n = rows.length;
       const cut = () => {
         while (n > 1 && box.scrollHeight > box.clientHeight + 1) { rows[--n].hidden = true; }
-        note.textContent = (n < rows.length ? "Showing " + n + " of the top " + rows.length + ". " : "") + base;
+        note.textContent = (n < rows.length ? FOOT.showing.replace("{n}", n).replace("{m}", rows.length) + " " : "") + base;
       };
       cut();
       cut();

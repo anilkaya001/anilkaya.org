@@ -366,6 +366,7 @@ async function battery(mutate = {}) {
     await settle(page);
     const s2 = await facts(page);
     await rule("trying again reads once more and draws", async () => s2.why === null && s2.state.n === 120 && s2.state.tf === "1w" && w.asked.bars.filter((q) => q.endsWith("tf=1w")).length === 3);
+    await rule("a retry that works leaves the keyboard focus on the chart, not on the page", async () => page.evaluate(() => { const a = document.activeElement; return !!a && a.matches(".fb-canvas"); }));
     await size(page, "4h");
     await drawn(page);
     const s3 = await facts(page);
@@ -482,6 +483,7 @@ const PLANTS = [
   ["a failed read called Not on card", { [UI_JS]: [['unavailable: { g: "unavailable", word: "Unavailable" },', 'unavailable: { g: "unavailable", word: "Not on card" },']] }],
   ["the month-ahead description under the candles", { [GLANCE_JS]: [['(m.cdl ? out.slice(4, -2) : out).join(" ")', 'out.join(" ")']] }],
   ["a retry that loses the keyboard focus", { [BARS_JS]: [["      if (had) (stateEl.querySelector(\"button.ft-gbtn\") || stateEl.querySelector(\"button\")).focus();\n", ""]] }],
+  ["a retry that works drops the focus to the page", { [BARS_JS]: [["; if (had) canvas.focus(); }", "; }"]] }],
   ["a refused read drawn as an empty chart with no reason", { [BARS_JS]: [["      showState(\"unavailable\", why, status !== 404);\n", ""]] }],
   ["every size read again on every visit", { [BARS_JS]: [["      if (hit && Date.now() - hit.at < 60000) { S.failed = null; take(hit.p, false); return; }\n", ""]] }],
   ["the same line allowed twice", { [BARS_JS]: [["if (S.list.some((x, q) => q !== k && IND.keyOf(x) === IND.keyOf(cand))) { e.target.value = String(it.params[j]); return; }", "if (false) return;"]] }],

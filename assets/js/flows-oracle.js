@@ -200,7 +200,7 @@
     pillText = h("span", { class: "orc-pill-t" });
     pill = h("span", { class: "orc-pill", "aria-hidden": "true" }, pillGlyph, pillText);
     badge = h("span", { class: "orc-badge", "aria-hidden": "true", hidden: "" });
-    orb = h("button", { type: "button", class: "orc-orb", title: "Neuron’s view: live flow and this name’s read. Questions go in Ask.", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": SHEET_ID },
+    orb = h("button", { type: "button", class: "orc-orb", title: "Neuron: live flow and priced calls. Questions go in Ask.", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": SHEET_ID },
       pill, h("span", { class: "orc-disc nn-orb nn-mirror is-44" }, h("i"), h("i"), h("i"), h("span", { class: "orc-rim", "aria-hidden": "true" }), spark()), badge);
     restoreTxt = h("span", { class: "orc-restore-t" }, "Neuron hidden");
     restoreUndo = h("span", { class: "orc-restore-u" }, "Undo");

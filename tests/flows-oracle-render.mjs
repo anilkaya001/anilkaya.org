@@ -184,7 +184,7 @@ for (const [key, rec, want] of [["SYO002", FX.CALM(), "Nothing stands out."], ["
 }
 
 const RAIL = `<section id="ftHero"><div id="ftReadRail" style="display:flex;flex-direction:column;width:360px;height:300px"><p class="ft-rail-lead">The reading.</p><div class="ft-foot">foot</div></div></section>`;
-const TITLE = "Neuron\u2019s view: live flow and this name\u2019s read. Questions go in Ask.";
+const TITLE = "Neuron: live flow and priced calls. Questions go in Ask.";
 
 async function failedGlance(mode, want, mutate) {
   const fails = [];
@@ -224,7 +224,7 @@ async function orbTitle(mutate) {
   eq(o.title, TITLE, "the round Neuron button says what it opens and where questions go");
   ok(o.title.split(/\s+/).length <= 14 && o.title.includes("Ask") && !/\b(will|should|expect|forecast|predict|buy|sell)\b/i.test(o.title), "in at most fourteen words, with no forecast or advice word");
   ok(/^Neuron, /.test(o.label), `and keeps its accessible name (${o.label})`);
-  ok((await orbTitle({ "flows-oracle.js": (t) => t.replace(/title: "Neuron\u2019s view[^"]*", /, "") })).title === null, 'planted wrong build "a button with no title" is caught');
+  ok((await orbTitle({ "flows-oracle.js": (t) => t.replace(/title: "Neuron: [^"]*", /, "") })).title === null, 'planted wrong build "a button with no title" is caught');
 }
 
 {

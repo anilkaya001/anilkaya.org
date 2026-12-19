@@ -286,7 +286,7 @@
       over.hidden = true;
       read.textContent = "";
     }
-    function hideState() { stateEl.hidden = true; stateEl.replaceChildren(); canvas.hidden = false; over.hidden = false; }
+    function hideState() { const had = stateEl.contains(document.activeElement); stateEl.hidden = true; stateEl.replaceChildren(); canvas.hidden = false; over.hidden = false; if (had) canvas.focus(); }
 
     function fail(status, body) {
       const code = body && body.error && body.error.code;

@@ -127,13 +127,41 @@ const read = (page) => page.evaluate(() => {
     state: (document.getElementById("rtState") || {}).textContent || null, kv: [...document.querySelectorAll("#rtCard dd")].map((d) => d.textContent),
     card: (document.querySelector("#rtCard h2") || {}).textContent || null, stamp: document.getElementById("rtStamp").textContent, week: document.getElementById("rtWkT").textContent,
     status: document.getElementById("rtStatus").textContent, quads: [...svg.querySelectorAll(".rt-qn")].map((t) => t.textContent),
-    vels: [...document.querySelectorAll("#rtVel button")].map((b) => b.dataset.v), valuetext: document.getElementById("rtWeek").getAttribute("aria-valuetext"),
+    norms: [...document.querySelectorAll("#rtNorm button")].map((b) => b.dataset.v), vels: [...document.querySelectorAll("#rtVel button")].map((b) => b.dataset.v), valuetext: document.getElementById("rtWeek").getAttribute("aria-valuetext"),
     note: (document.querySelector("#rtList .rt-lh .note") || {}).textContent, untitled: [...document.querySelectorAll("#rtList button.rt-row .q")].filter((q) => q.title !== q.textContent).length };
 });
 
+const colsOk = async (page, w, label) => {
+  const cols = await page.evaluate(() => getComputedStyle(document.querySelector("#rtList .rt-row.h")).gridTemplateColumns.split(" "));
+  const want = w >= 900 && w <= 1180 ? ["40px", "48px", "48px"] : ["52px", "64px", "64px"];
+  assert.deepEqual([cols[0], cols[2], cols[3]], want, `${label}: the list's fixed columns at ${w} px`);
+  checks++;
+};
 const qcut = (page) => page.evaluate(() => [...document.querySelectorAll("#rtList button.rt-row .q")].filter((q) => q.scrollWidth > q.clientWidth + 0.5).map((q) => q.textContent));
 const DD = (iso) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+iso.slice(5, 7) - 1] + " " + +iso.slice(8, 10);
 const LONG = (iso) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(iso + "T00:00:00Z").getUTCDay()] + " " + DD(iso).split(" ").reverse().join(" ") + " " + iso.slice(0, 4);
+
+const DROPPED = [0, 1, 5];
+const GAPPED = (() => {
+  const keep = BODY.flow.weeks.map((_, i) => i).filter((i) => !DROPPED.includes(i));
+  const thin = (tails) => Object.fromEntries(Object.entries(tails).map(([k, v]) => [k, keep.map((i) => v[i])]));
+  return { ...BODY, flow: { ...BODY.flow, weeks: keep.map((i) => BODY.flow.weeks[i]), funds: BODY.flow.funds.map((f) => ({ ...f, tails: thin(f.tails) })) } };
+})();
+const FLOW_WEEK_FOR = [0, 0, 0, 1, 2, 2, 3, 4];
+async function lensWeeks(page) {
+  const seen = [];
+  for (let p = 0; p < BODY.weeks.length; p++) {
+    await page.click('#rtLens button[data-lens="prices"]');
+    await page.fill("#rtWeek", String(p));
+    await page.dispatchEvent("#rtWeek", "input");
+    await page.click('#rtLens button[data-lens="flows"]');
+    const want = LONG(GAPPED.flow.weeks[FLOW_WEEK_FOR[p]]);
+    const got = (await read(page)).week;
+    assert.equal(got, want, `price week ${p} (${BODY.weeks[p]}) lands on the flow week ${FLOW_WEEK_FOR[p]}: ${got} against ${want}`);
+    seen.push(got);
+  }
+  return seen;
+}
 
 const fits = (page) => page.evaluate(() => {
   const se = document.scrollingElement;
@@ -181,6 +209,7 @@ async function audit(page, body, norm, vel, week, label) {
     checks += 5;
   }
   eq(d.vels, ["5", "10", "21"], `${label}: the Velocity buttons run in order`);
+  eq(d.norms, ["63", "126"], `${label}: and the Norm buttons run the same way`);
   eq(d.valuetext, d.week, `${label}: the week slider announces the date, not its index`);
   ok(/ · figures in (log %|typical days)$/.test(d.note), `${label}: the list head names the unit of its figures`);
   eq(d.untitled, 0, `${label}: every State cell carries its full text as its title`);
@@ -264,8 +293,19 @@ async function audit(page, body, norm, vel, week, label) {
   ok(await m.page.evaluate(() => document.getElementById("rtInfoDlg").open && /states, not a forecast/.test(document.getElementById("rtInfoB").textContent)), "the info dialog opens and says what the page is not");
   const info = await m.page.evaluate(() => document.getElementById("rtInfoB").textContent);
   ok(info.includes("measured over the Velocity span") && !info.includes("changed over five sessions"), "the dialog says the change is measured over the Velocity span");
-  ok(/Lean is that as a share of the fund's total option premium/.test(info) && /premium times its lean less all funds' lean/.test(info) && !/share of the group's/.test(info), "and defines lean and the excess identity");
+  ok(/Lean is that as a share of the fund's total option premium/.test(info) && /premium times its lean above all funds' lean/.test(info) && /In dollars, the excesses add to zero each session\./.test(info) && !/share of the group's/.test(info), "and defines lean and the excess identity in short sentences");
+  ok(/A hollow dot is window-dependent\./.test(info) && !/depends on the window/.test(info), "and names the hollow dot with the one phrase the page uses everywhere");
   await m.page.keyboard.press("Escape");
+  await m.ctx.close();
+}
+
+{
+  eq(GAPPED.flow.weeks.length, BODY.weeks.length - 3, "LENS WEEKS: the stored flow has three weeks fewer than the prices");
+  eq([GAPPED.flow.weeks.includes(BODY.weeks[5]), GAPPED.flow.weeks.includes(BODY.weeks[0]), GAPPED.flow.weeks.includes(BODY.weeks[7])], [false, false, true], "one price week has no flow week and two precede the first flow week");
+  const m = await mount(1440, 820, { body: GAPPED });
+  const seen = await lensWeeks(m.page);
+  eq(seen.length, 8, "LENS WEEKS: every price week lands on the flow week that held that date, the nearest earlier one, or the first");
+  eq(m.errors, [], "and nothing throws");
   await m.ctx.close();
 }
 
@@ -273,7 +313,7 @@ for (const [w, h] of [[1280, 720], [1024, 768], [390, 844], [320, 640]]) {
   const m = await mount(w, h, { touch: w < 500 });
   eq(m.errors, [], `${w}x${h}: no page error`);
   await audit(m.page, BODY, 126, 10, BODY.weeks.length - 1, `${w}x${h}`);
-  if (w >= 900) eq(await qcut(m.page), [], `${w}x${h}: no State text is cut in the list`);
+  if (w >= 900) { eq(await qcut(m.page), [], `${w}x${h}: no State text is cut in the list`); await colsOk(m.page, w, `${w}x${h}`); }
   eq(await fits(m.page), { v: true, h: true, out: [] }, `${w}x${h}: no page scroll and nothing clipped on the plane`);
   if (w < 900) eq(await m.page.evaluate(() => { const r = document.querySelector(".rt-chip").getBoundingClientRect(); return r.width * r.height; }), 0, `${w}x${h}: the chip is not drawn under 900 px, so the info button holds the only explanation there`);
   await m.page.click('#rtLens button[data-lens="flows"]');
@@ -283,6 +323,7 @@ for (const [w, h] of [[1280, 720], [1024, 768], [390, 844], [320, 640]]) {
   if (w >= 900) await auditFlow(m.page, BODY.flow, `${w}x${h} flow card`);
   if (w < 900) {
     await m.page.click('#rtSeg3 button[data-v="funds"]');
+    await colsOk(m.page, w, `${w}x${h} funds tab`);
     ok(/ · figures in typical days$/.test(await m.page.textContent("#rtList .rt-lh .note")) && await m.page.isVisible("#rtList .rt-lh .note"), `${w}x${h}: the Funds tab states the unit of its figures`);
     eq(await fits(m.page), { v: true, h: true, out: [] }, `${w}x${h}: the Funds panel fits`);
     await m.page.click('#rtList button[data-t="QQQ"]');
@@ -341,7 +382,7 @@ async function auditFlow(page, body, label, norm = 126, vel = 10) {
   eq(c.kv[4], lean(pos.last.n, pos.last.g) + " · " + lean(body.group.n, body.group.g), `${label}: the fund's lean beside the group's`);
   eq(c.kv.length, 5, `${label}: five figures in the card`);
   const dts = () => page.evaluate(() => [...document.querySelectorAll("#rtCard dt")].map((t) => t.textContent));
-  const wantDts = ["Excess, " + DD(body.asOf), "Excess, " + body.group.stockSessions + " sessions to " + DD(body.asOf), "Lean " + DD(body.asOf) + ", it · all funds"];
+  const wantDts = ["Excess, " + DD(body.asOf), "Excess, " + body.group.stockSessions + " sessions to " + DD(body.asOf), "Lean " + DD(body.asOf) + ", fund · all funds"];
   eq((await dts()).slice(2), wantDts, `${label}: the excess and lean rows name the session they describe`);
   await page.click("#rtPrev");
   eq([(await dts()).slice(2), await page.evaluate(() => document.querySelector("#rtCard .sub").textContent.includes("week ending " + document.getElementById("rtWkT").textContent)), (await read(page)).week === LONG(body.weeks[last - 1])], [wantDts, true, true], `${label}: on an earlier week the header moves and the dated rows do not claim it`);
@@ -373,7 +414,8 @@ const FLOW_MUTANTS = [
   ["flow-lens-reads-prices", [["const cur = () => (flows() ? S.data.flow : S.data);", "const cur = () => S.data;"]]],
   ["flow-unit-dropped", [['const unit = flows() ? "typical days" : "log %";', 'const unit = "log %";']]],
   ["flow-excess-unsigned", [["F.money(L.x, true)", "F.money(L.x)"]]],
-  ["flow-lean-undated", [["Lean ${F.day(d.asOf)}, it · all funds", "Its lean, the group's"]]],
+  ["flow-lean-undated", [["Lean ${F.day(d.asOf)}, fund · all funds", "Its lean, the group's"]]],
+  ["flow-lean-unnamed", [["Lean ${F.day(d.asOf)}, fund · all funds", "Lean ${F.day(d.asOf)}, it · all funds"]]],
   ["flow-base-unnamed", [[' + " premium" : ""', ' : ""']]],
   ["flow-sessions-undated", [["Excess, ${G.stockSessions || DASH} sessions to ${F.day(d.asOf)}", "Excess, last ${G.stockSessions || DASH} sessions"]]],
   ["flow-state-long", [["`Window-dependent: ${QUADS[q]} in ${agree(st, q)} of ${d.conventions.length} windows.`", "`Depends on the window: ${QUADS[q]} here, under ${agree(st, q)} of ${d.conventions.length} windows.`"]]],
@@ -397,9 +439,27 @@ for (const [name, transforms] of FLOW_MUTANTS) {
   ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS`);
 }
 
+const LENS_MUTANTS = [
+  ["lens-keeps-index", [["S.week = Math.max(0, d.weeks.filter((w) => w <= was).length - 1);", "S.week = Math.min(S.week, d.weeks.length - 1);"]]],
+  ["lens-exact-date-only", [["S.week = Math.max(0, d.weeks.filter((w) => w <= was).length - 1);", "S.week = Math.max(0, d.weeks.indexOf(was));"]]],
+  ["lens-no-first-week-floor", [["S.week = Math.max(0, d.weeks.filter((w) => w <= was).length - 1);", "S.week = d.weeks.filter((w) => w <= was).length - 1;"]]],
+  ["lens-strictly-earlier", [["S.week = Math.max(0, d.weeks.filter((w) => w <= was).length - 1);", "S.week = Math.max(0, d.weeks.filter((w) => w < was).length - 1);"]]],
+];
+for (const [name, transforms] of LENS_MUTANTS) {
+  let js = JS;
+  for (const [a, b] of transforms) { assert.equal(js.split(a).length, 2, `mutant ${name} applies once`); js = js.replace(a, () => b); }
+  let why = null;
+  const m = await mount(1440, 820, { js, body: GAPPED });
+  try { await lensWeeks(m.page); } catch (e) { why = String(e.message).slice(0, 110); }
+  await m.ctx.close();
+  console.log(`  planted ${name}: ${why || "NOT CAUGHT"}`);
+  ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS`);
+}
+
 const CSS_MUTANTS = [
   ["flow-card-fixed-row", [["minmax(236px, auto)", "236px"]], 1280, 720, "flows"],
   ["state-narrow-columns-dropped", [["  .rt-row { grid-template-columns: 40px minmax(0, 1fr) 48px 48px; gap: 6px; }\n", ""]], 1024, 768, "prices"],
+  ["narrow-columns-on-phones", [["}\n@media (min-width: 900px) and (max-width: 1180px) {\n", ""]], 390, 844, "phone-cols"],
 ];
 for (const [name, transforms, w, h, lensName] of CSS_MUTANTS) {
   let css = CSS;
@@ -410,6 +470,9 @@ for (const [name, transforms, w, h, lensName] of CSS_MUTANTS) {
     if (lensName === "flows") {
       await m.page.click('#rtLens button[data-lens="flows"]');
       await auditFlow(m.page, BODY.flow, name);
+    } else if (lensName === "phone-cols") {
+      await m.page.click('#rtSeg3 button[data-v="funds"]');
+      await colsOk(m.page, w, name);
     } else {
       assert.deepEqual(await qcut(m.page), [], "no State text is cut in the list");
     }
@@ -427,6 +490,9 @@ const MUTANTS = [
   ["dot-label-long", [['QUADS[q] : "window-dependent"', 'QUADS[q] : "depends on the window"']]],
   ["card-state-long", [["`Window-dependent: ${QUADS[q]} in ${agree(st, q)} of ${d.conventions.length} windows.`", "`Depends on the window: ${QUADS[q]} here, under ${agree(st, q)} of ${d.conventions.length} windows.`"]]],
   ["legend-state-long", [['k("h", "Window-dependent")', 'k("h", "Depends on the window")']]],
+  ["norm-unsorted", [[".map((c) => c.norm))].sort((a, b) => a - b)", ".map((c) => c.norm))]"]]],
+  ["info-hollow-old", [["A hollow dot is window-dependent.", "A hollow dot depends on the window."]]],
+  ["info-excess-ambiguous", [["A fund's excess is its premium times its lean above all funds' lean.", "Each session a fund's excess is its premium times its lean less all funds' lean."]]],
   ["wrong-convention-read", [['const key = () => S.norm + "|" + S.vel;', 'const key = () => S.norm + "|10";']]],
   ["y-axis-upside-down", [["((ry.max - v) / (2 * ry.max))", "((v + ry.max) / (2 * ry.max))"]]],
   ["robust-from-default", [["robust: quads[0] !== null && quads.every((q) => q === quads[0])", "robust: quads[0] !== null"]]],
@@ -449,6 +515,10 @@ for (const [name, transforms] of MUTANTS) {
       await n.page.evaluate(() => document.querySelector('#rtLens button[data-lens="prices"]').click());
       assert.deepEqual(n.errors, [], "a lens click with no plane throws nothing");
       await n.ctx.close();
+    } else if (name.startsWith("info-")) {
+      await m.page.click("#rtInfoBtn");
+      const info = await m.page.evaluate(() => document.getElementById("rtInfoB").textContent);
+      assert.ok(/premium times its lean above all funds' lean/.test(info) && /A hollow dot is window-dependent\./.test(info), "the info dialog's wording");
     } else if (name === "card-state-long" || name === "legend-state-long") {
       const hollow = (await read(m.page)).dots.find((o) => o.robust === "0");
       await wdPrices(m.page, hollow.t, name);
