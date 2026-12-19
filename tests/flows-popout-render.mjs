@@ -269,7 +269,18 @@ async function popProblems() {
 const NAME_SECTORS = new Set(NAMES.map((n) => n[1]).filter(Boolean));
 
 async function settle(page) {
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120)))));
+  await page.evaluate(() => new Promise((resolve) => {
+    const sig = () => [...document.querySelectorAll("#pnNetHost .nm-chip")].map((c) => { const b = c.getBoundingClientRect(); return c.dataset.id + "@" + b.left.toFixed(1) + "," + b.top.toFixed(1); }).join(";");
+    let prev = null, same = 0;
+    const tick = () => {
+      const now = sig();
+      same = now === prev ? same + 1 : 0;
+      prev = now;
+      if (same >= 3) resolve();
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
 }
 
 async function repainted(page, action) {
@@ -387,6 +398,24 @@ async function pickProblems({ patch = null, only = null } = {}) {
         if (sent.length !== 1) bad.push("E: a click on the sector chip reached the peer " + sent.length + " times, as " + JSON.stringify(got).slice(0, 160));
         if (!NAME_SECTORS.has(sect.full)) bad.push("E: the sector value " + sect.full + " is not a sector name of the feed's universe");
       },
+      G: async () => {
+        const peer = await peerOf(context, TOKEN);
+        const shown = new Set(M.names.map((n) => n.id));
+        const hidden = await page.evaluate(() => { const n = window.FlowsUI.netMap.of(document.getElementById("pnNetHost")).model().layers[2].find((x) => x.id === "n:~"); return n ? [...n.members] : []; });
+        if (!hidden.length) { bad.push("G: the fixture folds no name into Other names"); return; }
+        const T = hidden[0];
+        if (shown.has("n:" + T)) { bad.push("G: " + T + " already has a chip"); return; }
+        await peer.evaluate((v) => window.__bc.postMessage({ v: 1, id: "peer0001", s: { A: { kind: "ticker", value: v, source: "peer" } } }), T);
+        await page.waitForFunction((v) => JSON.stringify(window.FlowsUI.link.describe()).includes(v), T, { timeout: 8000 }).catch(() => bad.push("G: the peer's pick never reached the page"));
+        await settle(page);
+        await click(B);
+        await stays("G the reader's name after a peer's name with no chip", B);
+        const size = page.viewportSize();
+        await repainted(page, () => page.setViewportSize({ width: size.width, height: size.height + 520 }));
+        await page.waitForSelector(`#pnNetHost .nm-chip[data-id="n:${T}"]`, { timeout: 8000 }).catch(() => bad.push("G: " + T + " never got a chip on the taller screen"));
+        await settle(page);
+        if ((await chosen(page)).id !== B) bad.push("G: a peer's name with no chip, drawn later, took the selection from the reader's " + B + ": " + (await chosen(page)).id);
+      },
       F: async () => {
         const peer = await peerOf(context, TOKEN);
         const before = (await chosen(page)).id;
@@ -433,17 +462,18 @@ async function wordingProblems({ patch = null } = {}) {
 }
 
 const PICK_MUTANTS = [
+  ["a reader's pick leaves a peer's pending name in force", { [POPOUT]: [["function check() {\n      want = null;\n", "function check() {\n"]] }, "G"],
   ["a received name is never cleared, so a refresh brings it back", { [POPOUT]: [["      want = null;\n", ""]] }, "C"],
-  ["the reader's own name pick is recorded and re-asserted", { [POPOUT]: [["const value = id.slice(2);\n", "const value = id.slice(2);\n        want = { kind: \"ticker\", value };\n"]] }, "A"],
-  ["the reader's own sector pick is recorded and re-asserted", { [POPOUT]: [["if (!value) return;\n", "if (!value) return;\n        want = { kind: \"sector\", value };\n"]] }, "A"],
+  ["the reader's own name pick is recorded and re-asserted", { [POPOUT]: [["function check() {\n      want = null;\n", "function check() {\n"], ["const value = id.slice(2);\n", "const value = id.slice(2);\n        want = { kind: \"ticker\", value };\n"]] }, "A"],
+  ["the reader's own sector pick is recorded and re-asserted", { [POPOUT]: [["function check() {\n      want = null;\n", "function check() {\n"], ["if (!value) return;\n", "if (!value) return;\n        want = { kind: \"sector\", value };\n"]] }, "A"],
   ["a sector is looked up in the side layer when the reader picks it", { [POPOUT]: [["const n = (layerOf(0) || []).find((x) => x.id === id);", "const n = (layerOf(1) || []).find((x) => x.id === id);"]] }, "E"],
   ["a peer's sector is looked up in the side layer", { [POPOUT]: [["want.kind === \"ticker\" ? 2 : 0", "want.kind === \"ticker\" ? 2 : 1"]] }, "D"],
 ];
 
 const WORD_MUTANTS = [
-  ["the readout title names the sector in the model's words", { [NETMAP]: [["title: (n.full || n.label) + (n.sec ? \" (\" + secWord(M, n.sec) + \")\" : \"\"),", "title: (n.full || n.label) + (n.sec ? \" (\" + n.sec + \")\" : \"\"),"]] }],
+  ["the readout title names the sector in the model's words", { [NETMAP]: [["title: (n.full || n.label) + (n.sec ? \" (\" + secWord(M, n.sec, n.secFull) + \")\" : \"\"),", "title: (n.full || n.label) + (n.sec ? \" (\" + n.sec + \")\" : \"\"),"]] }],
   ["the readout's share of the sector names it in the model's words", { [NETMAP]: [["\" of \" + secWord(M, sec.label) + \" (\"", "\" of \" + sec.label + \" (\""]] }],
-  ["the chip's title names the sector in the model's words", { [NETMAP]: [["(d.sec ? \" (\" + secWord(M, d.sec) + \")\" : \"\") + \": \"", "(d.sec ? \" (\" + d.sec + \")\" : \"\") + \": \""]] }],
+  ["the chip's title names the sector in the model's words", { [NETMAP]: [["(d.sec ? \" (\" + secWord(M, d.sec, d.secFull) + \")\" : \"\") + \": \"", "(d.sec ? \" (\" + d.sec + \")\" : \"\") + \": \""]] }],
 ];
 
 const MUTANTS = [

@@ -1366,6 +1366,7 @@
     .nm-read { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .nm-sw { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
     .nm-sw.s-band { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
+    .nm-tbl .nm-fold:focus-visible { --g2-o: -2px; }
     .nm-find { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .nm-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
     .rl-seg { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }

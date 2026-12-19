@@ -330,7 +330,8 @@ function verify(f, EXP, measure, { phone = false, orbit = false, scale = "log" }
   need(!phone || !/% of all/.test(f.read), "the phone line still carries the share of all: " + f.read);
   need(/by convention/.test(f.legend) && /Bullish/.test(f.legend) && /Bearish/.test(f.legend) && !/Mixed/.test(f.legend), "the legend does not state the convention, or still names a Mixed band: " + f.legend);
   need(!/\bat ask\b|\bat the ask\b|\bat bid\b|\bat the bid\b/i.test(f.legend + f.read + f.label), "feed wording");
-  need(/squeezed so small classes show/.test(f.legend) === /heights rank, not ratios/.test(f.legend) && !/the log of/.test(f.legend), "the legend does not give the reason for a squeezed scale beside 'heights rank, not ratios': " + f.legend);
+  need(/squeezed to show small classes/.test(f.legend) === /Heights rank, not ratios/.test(f.legend) && !/the log of/.test(f.legend), "the legend does not give the reason for a squeezed scale beside 'heights rank, not ratios': " + f.legend);
+  need(!/squeezed/.test(f.legend) || (/Height: .*?squeezed to show small classes\./.exec(f.legend) || [""])[0].split(/\s+/).length <= 14, "the legend's height sentence runs past 14 words, or is not one sentence: " + f.legend);
   need(f.page.sh <= f.page.ih + 1 && f.page.sw <= f.page.iw, "the page scrolls " + JSON.stringify(f.page));
   need(f.canvas.top + f.canvas.h <= f.mod.bottom + 1 && f.canvas.left + f.canvas.w <= f.mod.right + 1, "the canvas leaves its module");
   for (const s of SC.tiles) need(s.box[0] >= -1 && s.box[2] <= f.canvas.w + 1 && s.box[3] <= f.canvas.h + 1, "tile " + s.id + " leaves the canvas " + s.box.map(Math.round));
@@ -646,7 +647,7 @@ try {
     await page.focus('.mk-fl-hit[data-id="funds:SPY"]');
     await page.keyboard.press("Escape");
     await page.mouse.move(2, 2);
-    await page.waitForTimeout(150);
+    await page.waitForFunction(() => /^Tallest pillar: /.test(document.querySelector(".mk-fl-read").textContent));
     const g1 = await page.evaluate(INSPECT);
     ok(g1.hits.every((x) => x.pressed === "false") && /^Tallest pillar: /.test(g1.read) && /flagged\.$/.test(g1.read), "on a phone Escape returns the readout to the leading pillar of the measure: " + g1.read);
     await pick(page, "lean");
@@ -747,7 +748,7 @@ try {
     ["the occlusion of a unit-wide pillar", "Math.max(0, 1 - Math.abs(xa[i] - xb[j]) / PIL)", "Math.max(0, 1 - Math.abs(xa[i] - xb[j]))"],
     ["rows in group order whatever their height", "sort((a, b) => b.top - a.top || a.i - b.i)", "sort((a, b) => a.i - b.i)"],
     ["the phone line drops the leading pillar", "return W < 640 && top ? top : (best ?", "return (best ?", null, null, { width: 390, height: 844 }],
-    ["the legend loses its reason", ", squeezed so small classes show; heights rank, not ratios", "; heights rank, not ratios"],
+    ["the legend loses its reason", ", squeezed to show small classes. Heights rank, not ratios", ". Heights rank, not ratios"],
     ["the linear toggle draws the log scale", "if (scale === \"linear\") return (a / vMax) * hmax;", "if (false) return (a / vMax) * hmax;", null, null, null, "linear"],
   ];
   const MA = JSON.parse(JSON.stringify(plainAlerts));

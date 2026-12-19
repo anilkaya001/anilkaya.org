@@ -152,11 +152,11 @@ async function printsPopFaults(patch, viewport, coarse) {
     await page.waitForFunction(() => { const t = document.getElementById("mktTape"); return t && t.dataset.rows; }, null, { timeout: 15000 });
     if (viewport.width < 900) {
       const at = await page.evaluate(() => [...document.querySelectorAll("#mkP-tide > .mk-mod")].findIndex((m) => m.id === "mkTapeCard"));
-      if (at > 0) { await page.locator("#mkSub button").nth(at).click(); await page.waitForTimeout(350); }
+      if (at > 0) { await page.locator("#mkSub button").nth(at).click(); await page.waitForFunction(() => { const c = document.getElementById("mkTapeCard"); return c && !c.closest("[inert]") && getComputedStyle(c).visibility !== "hidden"; }); }
     }
     await page.click('#mkTapeCard button[aria-label="About prints"]');
     await page.waitForFunction(() => document.getElementById("fxPop") && document.getElementById("fxPop").matches(":popover-open") && document.querySelector("#fxPop .mk-tbl"), null, { timeout: 8000 });
-    await page.waitForTimeout(300);
+    await page.evaluate(() => Promise.all(document.getElementById("fxPop").getAnimations({ subtree: true }).map((a) => a.finished)));
     return await page.evaluate(() => {
       const pop = document.getElementById("fxPop"), bad = [];
       const wrap = pop.querySelector(".mk-tw"), rows = JSON.parse(document.getElementById("mktTape").dataset.rows || "[]");

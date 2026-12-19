@@ -102,6 +102,7 @@
       want = null;
     }
     function check() {
+      want = null;
       const sc = api.scene();
       const id = sc ? sc.selected : null;
       if (!id || id === last) return;

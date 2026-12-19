@@ -118,7 +118,7 @@
       const ns = [
         node(sid, 0, sid === "s:~" ? { label: "Other", tok: "--sect-none" } : { label: p.g.label, short: p.g.short, full: p.g.full, tok: p.g.tok }),
         node(ids[1], 1, { label: KINDS[p.k].label, short: KINDS[p.k].short, shortW: 1100, lean: KINDS[p.k].lean, kind: p.k }),
-        node(nid, 2, nid === "n:~" ? { label: "Other names" } : { label: p.t, ticker: p.t, sec: p.g.label }),
+        node(nid, 2, nid === "n:~" ? { label: "Other names" } : { label: p.t, ticker: p.t, sec: p.g.label, secFull: p.g.short !== undefined || /^x:/.test(p.g.k) ? p.g.full : undefined }),
         node(oid, 3, mode === "lean" ? { label: LEANS[p.lean], lean: p.lean } : { label: DTE[p.x], bucket: p.x }),
       ];
       for (const n of ns) {

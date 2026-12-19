@@ -1081,7 +1081,7 @@
       SC = layout(M, measure, W, H, { phone: W < 640, yaw, pitch, scale: scaleId });
       canvas.setAttribute("aria-label", describe());
       const noun = M.basis === "session" ? meas().nounS : meas().noun, fmt = (v) => (measure === "volume" ? F.num(v) + " contracts" : money(v));
-      legend.querySelector(".mk-fl-heights").textContent = "Height: " + (SC.scale === "log" && SC.vMax > SC.vMin && SC.vMin > 0 ? noun + ", from " + fmt(SC.vMin) + " to " + fmt(SC.vMax) + ", squeezed so small classes show; heights rank, not ratios" : noun + ", in proportion") + "." + (M.basis !== "session" && M.fundsOn ? " Under a dashed tile: its whole-session premium, not flagged." : "");
+      legend.querySelector(".mk-fl-heights").textContent = "Height: " + (SC.scale === "log" && SC.vMax > SC.vMin && SC.vMin > 0 ? noun + ", from " + fmt(SC.vMin) + " to " + fmt(SC.vMax) + ", squeezed to show small classes. Heights rank, not ratios" : noun + ", in proportion") + "." + (M.basis !== "session" && M.fundsOn ? " Under a dashed tile: its whole-session premium, not flagged." : "");
       scaleBtn.textContent = SC.scale === "log" ? "Use a linear scale" : "Use a log scale";
       if (!scaleBtn.isConnected) legend.append(scaleBtn);
       paint();
