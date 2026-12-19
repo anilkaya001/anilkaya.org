@@ -283,6 +283,33 @@ for (const [w, h] of [[1440, 820], [390, 844]]) {
   await context.close();
 }
 
+const HERO_WIDTHS = [1025, 1060, 1100, 1121, 1122, 1180, 1280];
+async function heroFaults(patch) {
+  const bad = [];
+  for (const w of HERO_WIDTHS) {
+    const { context, page } = await openMarket(browser, { viewport: { width: w, height: 820 }, patch });
+    try {
+      await page.waitForFunction(() => document.querySelectorAll("#mkHero .mk-hc").length >= 4, null, { timeout: 20000 });
+      const r = await page.evaluate(() => {
+        const h = document.getElementById("mkHero");
+        const hr = h.getBoundingClientRect();
+        const out = [...h.querySelectorAll(".mk-hc")].filter((c) => getComputedStyle(c).display !== "none").map((c) => { const b = c.getBoundingClientRect(); return { k: (c.className.match(/is-\w+/) || [c.className])[0], over: Math.round(Math.max(b.right - hr.right, hr.left - b.left)) }; });
+        return { wide: h.scrollWidth - h.clientWidth, cells: out.length, out: out.filter((c) => c.over > 1) };
+      });
+      if (r.wide > 1) bad.push(`${w}: the hero is ${r.wide} px wider than its box`);
+      for (const c of r.out) bad.push(`${w}: the ${c.k} cell leaves the hero by ${c.over} px`);
+      if (r.cells < 4) bad.push(`${w}: only ${r.cells} hero cells are shown`);
+    } finally {
+      await context.close();
+    }
+  }
+  return bad;
+}
+if (mine(0)) {
+  eq(await heroFaults(null), [], "THE HERO STRIP KEEPS EVERY SHOWN CELL INSIDE ITS BOX AT EVERY WIDTH FROM 1025 TO 1280 PX, WHERE THE SIDEBAR IS PINNED");
+  ok((await heroFaults({ [CSS]: [["@media (max-width: 1121.98px) and (min-width: 1025px) {", "@media (max-width: 0px) {"]] })).length > 0, "PLANTED WRONG BUILD IS CAUGHT: a hero cell is cut by its strip at 1100 px");
+}
+
 await finish(await plants());
 
 async function plants() {

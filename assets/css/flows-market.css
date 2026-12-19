@@ -552,6 +552,10 @@
   .mk-hero { grid-template-columns: minmax(124px, 1.5fr) minmax(166px, 1.3fr) minmax(94px, 1.1fr) minmax(86px, 0.85fr) repeat(3, minmax(114px, 0.95fr)); }
   .mk-hc.is-vol { display: none; }
 }
+@media (max-width: 1121.98px) and (min-width: 1025px) {
+  .mk-hero { grid-template-columns: minmax(124px, 1.5fr) minmax(166px, 1.3fr) minmax(94px, 1.1fr) minmax(86px, 0.85fr) repeat(2, minmax(114px, 0.95fr)); }
+  .mk-hc:nth-child(n+7) { display: none; }
+}
 @media (max-width: 1180px) and (min-width: 900px) {
   .mk-hc-v, .mk-hc:first-child .mk-hc-v { font-size: 20px; }
   .mk-gts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
