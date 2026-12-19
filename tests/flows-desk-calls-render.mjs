@@ -104,6 +104,44 @@ const parseCsv = (text) => {
   return rows;
 };
 
+const groupN = (v) => Number(v).toLocaleString("en-US");
+const evText = (p) => (p < 0 ? "−" : p > 0 ? "+" : "") + "$" + Math.abs(Math.round(p)).toLocaleString("en-US");
+const ANN_SC = "Time value ÷ collateral, annualised on 365 days. A ratio, not a cash yield.";
+const basisFaults = (r, w, t) => {
+  const l = w.line, out = [];
+  if (!l.ok) return out;
+  if (r.titles.ann !== ANN_SC) out.push("ann title " + key(r));
+  if (t.cv === "delta" && l.binding === "delta" && w.delta !== null && r.subs.collat !== "delta " + w.delta.toFixed(3) + " × " + +(t.h * 100).toFixed(2) + "%") out.push("collateral sub " + key(r));
+  if (w.e && w.e.ev.p !== null && l.n > 0) {
+    if (r.subs.ev !== "on " + groupN(l.n)) out.push("ev sub " + key(r));
+    if (r.titles.ev !== "Expected profit on the contracts sold into the bid: " + evText(w.e.ev.p) + " each. Real-world law, not a forecast.") out.push("ev title " + key(r));
+  }
+  if (l.limited) {
+    if (r.subs.prem !== groupN(l.n) + " of " + groupN(l.asked) + " · cash") out.push("prem sub " + key(r));
+    if (l.n > 0 && !(r.titles.prem || "").startsWith("Buying power limits this line to " + groupN(l.n) + " of " + groupN(l.asked) + " contracts. ")) out.push("prem title " + key(r));
+  } else if (r.subs.prem && /cash$/.test(r.subs.prem)) out.push("unlimited line says cash " + key(r));
+  return out;
+};
+const altFaults = async (page, want, t) => {
+  const out = [];
+  const lines = [...want.values()].filter((w) => w.line.ok);
+  const { best } = P.planShortCalls(lines.map((w) => w.line));
+  const next = lines.filter((w) => w.line !== best && w.line.affordable && w.line.timeValueC > 0).sort((a, b) => (P.betterDeployment(a.line, b.line) ? -1 : P.betterDeployment(b.line, a.line) ? 1 : 0)).slice(0, 2);
+  const got = await page.$$eval(".dk-alts .dk-alt", (as) => as.map((a) => ({ r: a.querySelector(".dk-alt-r"), b: a.querySelector("b") })).map((x) => ({ rt: x.r.getAttribute("title"), rh: (x.r.querySelector(".visually-hidden") || {}).textContent, bt: x.b.getAttribute("title"), bh: (x.b.querySelector(".visually-hidden") || {}).textContent })));
+  const head = await page.$eval(".dk-alts-h", (n) => n.textContent);
+  if (head !== "Next best, by Earns") out.push("heading " + head);
+  if (got.length !== next.length || got.length === 0) out.push("alt count " + got.length + " of " + next.length);
+  got.forEach((g, i) => {
+    const l = next[i] && next[i].line;
+    if (!l) return;
+    const itm = l.premiumC > l.timeValueC ? ", incl. " + usdC(l.premiumC - l.timeValueC) + " in the money" : "";
+    if (g.rt !== "Premium ÷ collateral" + itm) out.push("ratio title " + g.rt);
+    if (g.rh !== "Premium over collateral ") out.push("ratio hidden word " + g.rh);
+    if (g.bt !== "Earns: time value" || g.bh !== "Earns ") out.push("earns label " + g.bt + "|" + g.bh);
+  });
+  return out;
+};
+
 const errors = [];
 const browser = await chromium.launch();
 const payloads = PAYLOADS();
@@ -162,9 +200,11 @@ try {
     const rows = await readRows(page);
     const want = expectedOf(payloads, SYMS, t);
     let bad = 0, shown = 0;
+    const basis = [];
     for (const r of rows) {
       const w = want.get(key(r)), l = w.line;
       shown++;
+      basis.push(...basisFaults(r, w, t));
       const dash = !!(w.band && w.band.band === "dash");
       if (!l.ok) {
         if (!(dash && t.cv === "delta" && r.cells.ratio === "—" && r.cells.nd === "—" && r.cells.pq === "—" && r.cells.ev === "—")) bad++;
@@ -191,6 +231,7 @@ try {
       if (Math.abs(Number(r.ratio) - l.ratio) > 1e-6) bad++;
     }
     eq(bad, 0, `${label}: all ${shown} rows show the oracle's premium, collateral, ratio, annualised ratio, net delta, win and EV`);
+    same(basis, [], `${label}: every row says its basis (contracts on EV, cash limit on Premium, delta to three places, the annualised-ratio hover)`);
     const pts = await page.$$eval("#dkScatter svg g > [data-bind]", (ns) => ns.map((n) => (n.tagName === "circle" ? [n.getAttribute("cx"), n.getAttribute("cy")] : [n.getAttribute("x"), n.getAttribute("y")]).map(Number)));
     marks.set(label, pts);
     if (t.bp === null) {
@@ -218,6 +259,7 @@ try {
     ok(plan.includes(`${affordable} of ${lines.length} lines affordable`) && plan.includes("counts at most 100 contracts"), "with its affordable count and the ask as a ceiling");
     ok(/Delta 30% of notional, floor 10%/.test(plan), "and the convention in its sentence");
     ok((await page.$eval("#dkP-frontier, #dkP-plan", (n) => n.textContent)).includes("Uncovered: loss has no cap."), "the uncovered chip is on the page");
+    same(await altFaults(page, want, t), [], "Next best rows say they are ordered by Earns and name their ratio and Earns, with the in-the-money part in the ratio's title");
     await page.close();
   }
 
@@ -419,6 +461,7 @@ try {
     await page.locator("#dkScCv-delta").check();
     await page.waitForFunction(() => /Delta 25% \/ floor 5%/.test(document.querySelector("#dkTerms").textContent));
     ok(!flat(await page.locator("#dkScFormula").textContent()).includes("apply to delta-adjusted only"), "and the sentence is gone once Delta-adjusted is chosen");
+    eq(flat(await page.locator("#dkScFormula").textContent()), "Collateral per contract = 100 × spot × max(25% × max(|delta|, 0.05), 5%). Delta under 0.05 counts as 0.05. The floor is a share of 100 × spot.", "the delta formula says what the 0.05 and the floor are");
     eq(await page.$eval("#dkScH", (n) => n.disabled), false, "with the haircut enabled again");
     ok(true, "the pill follows the dialog at once, never stale");
     await page.fill("#dkScN", "");
@@ -549,6 +592,8 @@ try {
       await infoClick(page, '#dkLinesM [aria-label="About lines"]');
       await page.waitForSelector("#fxPop:popover-open");
       ok(flat(await page.locator("#fxPop").textContent()).includes("Ranked from 4,210 eligible calls; 48 sent. Top 25 exact for annualised time value over collateral; other orders rank sent rows only."), "the Lines information carries the whole sentence, with what is exact and what is not");
+      const linesText = flat(await page.locator("#fxPop").textContent());
+      ok(linesText.includes("Expected profit per contract sold into the bid, per share times 100") && linesText.includes("Lines follow the Rank by menu, not EV; a top line can be negative."), "and defines EV and says the list is not ranked by it");
       await page.keyboard.press("Escape");
       await page.locator("#deskStrategy .ui-seg-i", { hasText: /^Calls$/ }).click();
       await page.waitForFunction(() => document.querySelectorAll("#dkList .dk-row[data-strategy='cc']").length >= 48, null, { timeout: 10000 });
@@ -583,6 +628,16 @@ try {
       ["collateral shown on one contract", CALLS, [["cellOf(\"dk-collat\", \"Collateral\", usdC(sc.collateralC)", "cellOf(\"dk-collat\", \"Collateral\", usdC(sc.m1C)"]], "rows"],
       ["export carries the premium", CALLS, [["{ label: \"Contracts used\", unit: \"contracts\"", "{ label: \"Premium\", unit: \"USD\", get: (r) => r.premium },\n    { label: \"Contracts used\", unit: \"contracts\""]], "export"],
       ["Short calls asks for the covered-call ranking", CORE, [["both: \"both\", sc: \"sc\" };", "both: \"both\", sc: \"cc\" };"]], "reuse"],
+      ["EV title per contract only", CALLS, [["T(\"ev-cell\", { c: K.usd(sc.eng.ev.p) })", "T(\"ev-measure\")"]], "rows"],
+      ["Ann. hover keeps the yield wording", CALLS, [["T(\"t-ann-sc\")", "T(\"t-ann\")"]], "rows"],
+      ["delta shown to two places", CALLS, [["sc.delta.toFixed(3)", "sc.delta.toFixed(2)"]], "rows"],
+      ["EV cell has no contracts sub-line", CALLS, [[", evOn ? \"on \" + groupN(sc.n) : null)),", ")),"]], "rows"],
+      ["limited line keeps the cut sub-line", CALLS, [[" · cash\" : groupN(sc.n) + \" × · bid \"", " · limited by buying power\" : groupN(sc.n) + \" × · bid \""]], "bp"],
+      ["Next best Earns unlabelled", CALLS, [["h(\"b\", { title: \"Earns: time value\" }, h(\"span\", { class: \"visually-hidden\" }, \"Earns \"), usdC(r.__sc.timeValueC))", "h(\"b\", null, usdC(r.__sc.timeValueC))"]], "alts"],
+      ["Next best ratio without the in-the-money clause", CALLS, [[" + (r.__sc.premiumC > r.__sc.timeValueC ? \", incl. \" + usdC(r.__sc.premiumC - r.__sc.timeValueC) + \" in the money\" : \"\")", ""]], "alts"],
+      ["Next best heading unchanged", CALLS, [["\"Next best, by Earns\"", "\"Next best\""]], "alts"],
+      ["Lines information without the EV section", CALLS, [[", { title: \"EV (real-world)\", lines: [T(\"ev-measure\"), T(\"ev-rank\")] }", ""]], "info"],
+      ["delta formula without the floor sentence", CALLS, [["\". Delta under 0.05 counts as 0.05. The floor is a share of 100 × spot.\"", "\"\""]], "terms"],
       ["shares convention keeps the naked pricing", CALLS, [["function engFor(r) {\n    if (terms.cv === \"shares\") {", "function engFor(r) {\n    if (false) {"]], "shares"],
     ];
     const serve = (rel, edits) => {
@@ -602,11 +657,40 @@ try {
         await page.close();
         return bad;
       }
-      const t = TERMS(kind === "shares" ? { cv: "shares" } : {});
+      if (kind === "info" || kind === "terms") {
+        const page = await openDesk(browser, { payloads, query: queryOf(TERMS()), errors: [], before, viewport: { width: 1440, height: 900 } });
+        await ready(page, 48);
+        if (kind === "info") {
+          await showView(page, "lines");
+          await infoClick(page, '#dkLinesM [aria-label="About lines"]');
+          await page.waitForSelector("#fxPop:popover-open");
+          const text = flat(await page.locator("#fxPop").textContent());
+          if (!text.includes("Lines follow the Rank by menu, not EV; a top line can be negative.")) bad.push("no ev-rank sentence");
+          if (!text.includes("Expected profit per contract sold into the bid, per share times 100")) bad.push("no ev definition");
+        } else {
+          await page.locator("#dkTerms").click();
+          await page.waitForSelector("#dkScDialog[open]");
+          if (!flat(await page.locator("#dkScFormula").textContent()).endsWith("The floor is a share of 100 × spot.")) bad.push("no floor sentence");
+        }
+        await page.close();
+        return bad;
+      }
+      if (kind === "alts") {
+        const ta = TERMS({ bp: 400000 });
+        const page = await openDesk(browser, { payloads, query: queryOf(ta), errors: [], before, viewport: { width: 1440, height: 900 } });
+        await ready(page, 48);
+        bad.push(...(await altFaults(page, expectedOf(payloads, SYMS, ta), ta)));
+        await page.close();
+        return bad;
+      }
+      const t = TERMS(kind === "shares" ? { cv: "shares" } : kind === "bp" ? { bp: 25000 } : {});
       const page = await openDesk(browser, { payloads, query: queryOf(t), errors: [], before, viewport: { width: 1440, height: 900 } });
       await ready(page, 48);
       const want = expectedOf(payloads, SYMS, t);
       const rows = await readRows(page);
+      if (kind === "rows" || kind === "bp") {
+        for (const r of rows) bad.push(...basisFaults(r, want.get(key(r)), t));
+      }
       if (kind === "rows" || kind === "shares") {
         for (const r of rows) {
           const w = want.get(key(r)), l = w.line;
@@ -646,7 +730,7 @@ try {
       await page.close();
       return bad;
     };
-    for (const kind of ["rows", "order", "geometry", "export", "reuse", "shares"]) {
+    for (const kind of ["rows", "order", "geometry", "export", "reuse", "shares", "bp", "alts", "info", "terms"]) {
       const good = await probe(kind, null);
       same(good, [], `the unmutated build passes the ${kind} probe`);
     }

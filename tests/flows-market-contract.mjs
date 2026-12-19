@@ -807,6 +807,8 @@ await showTab(page, "#mkVolumeSeg");
   ok(/200 screened names/.test(read.status) && /260/.test(read.status),
      "reporting both the eligible count and what the ladder returned");
   ok(/200 screened/.test(read.meta), `and the caption states the eligible count (${read.meta})`);
+  ok(/\d · 200 screened$/.test(read.meta) && !/\d200 screened/.test(read.meta), `and the date and the count read apart as text, never run together (${read.meta})`);
+  ok(!/ladder/i.test(read.status) && /200 screened names \(the feed returned 260\)/.test(read.status), `and the status line names the feed and not an internal word (${read.status})`);
 
   eq(read.stale.hidden, true,
      "a session written yesterday raises no stale banner");
@@ -1683,7 +1685,7 @@ await showTab(pg, "#mkSeason");
     ok(!/no session has been measured yet/i.test(drawn.status),
        `and the reader is not told the pipeline has never run (${drawn.status}). That ` +
        "sentence is a claim about the STORE, and here the store had been written to");
-    ok(/^0 screened names of 0 returned by the ladder/.test(drawn.status),
+    ok(/^0 screened names \(the feed returned 0\)/.test(drawn.status),
        `the status line keeps its denominator on a measured zero (${drawn.status}). It read ` +
        "`isNum(m.screened) ? … : \"\"`, so `screened: 0` dropped the clause entirely and left " +
        "no way to tell a ladder that returned nothing from a payload that never published " +
@@ -1799,7 +1801,7 @@ await showTab(pg, "#mkSeason");
         [m.querySelector(".ui-metric-l").textContent.trim(), m.querySelector(".ui-metric-v").textContent.trim()]));
       return {
         tideTabs: [...document.querySelectorAll("#mkTideSeg .ui-seg-i")].map((b) => b.textContent.trim()),
-        secTitle: document.getElementById("mkSecTidesCardT").textContent, secShort: document.getElementById("mkSecTidesCard").dataset.short || null,
+        secTitle: document.getElementById("mkSecTidesCardT").textContent, secShort: document.getElementById("mkSecTidesCard").dataset.short || null, tmKey: [...document.querySelectorAll("#mkSecTides .mk-tm-key .mk-tm-n")].map((n) => n.textContent),
         tideNet: metrics("mkTideLegs").Net,
         smalls: [...document.querySelectorAll("#mkSecTides .mk-small")].map((c) => ({
           n: c.querySelector(".mk-small-n").textContent, full: c.querySelector(".mk-small-n").getAttribute("title"),
@@ -1853,6 +1855,7 @@ await showTab(deepPage, "#mkTideSeg");
     const shareOf = Object.fromEntries(SECTOR_NAMES.map(([name], k) => [name, k === 8 ? null : Math.round(absNets[k] / absTotal * 100) + "% of absolute net"]));
     ok(depth.smalls.every((c) => c.s === shareOf[c.full]), `each tile's share names its base, the sector's net over the sum of absolute nets (${depth.smalls.map((c) => c.full + ": " + c.s).join("; ")})`);
     ok(!depth.smalls.some((c) => /all sectors/.test(c.s || "")), "and none calls it a share of all sectors' net, which the printed nets do not add up to");
+    deep(depth.tmKey, ["area = net size", "% of all sectors' absolute net"], "and the legend row says once what the percent is a share of: all sectors' absolute net");
 
     eq(depth.subs.SPY["Net premium"], "its holdings", "the ETF's Net premium says whose options it covers: the fund's holdings, not the fund");
     ok(depth.spyChart && depth.spyChart.startsWith("SPY holdings' options tide") && !/SPY options tide/.test(depth.spyChart), `and so does the chart's own name (${depth.spyChart})`);
@@ -1928,6 +1931,8 @@ await showTab(deepPage, "#mkRadarSeg");
 
     const deepWhy = await cardWhy(deepPage, "mkVolCard");
     ok(/VIX/.test(deepWhy.lead), `the volatility disclosure says what stands in for the VIX curve (${deepWhy.lead})`);
+    eq(deepWhy.facts["Implied correlation SPY"], depth.vol.Correlation, "the disclosure lists SPY's own implied correlation, the figure the tile prints, beside QQQ's");
+    ok(/RV is SPY's realized volatility/.test(deepWhy.text) && /IV − RV is implied less realized/.test(deepWhy.text) && /tiles read SPY/.test(deepWhy.text), "and spells out RV, says what IV − RV measures and which index the tiles belong to");
 
     const wordy = await deepPage.evaluate(() => {
       const grid = document.querySelector(".mk-stage");

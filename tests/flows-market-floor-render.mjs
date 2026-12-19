@@ -209,7 +209,7 @@ const INSPECT = () => {
     page: { sh: document.documentElement.scrollHeight, ih: innerHeight, sw: document.documentElement.scrollWidth, iw: innerWidth },
     model: M && { total: M.total, count: M.count, uniOk: M.uniOk, groups: M.groups.map((g) => ({ id: g.id, n: g.n, prem: g.prem, vol: g.vol, share: g.share })),
       tiles: M.tiles.map((t) => ({ id: t.id, group: t.group, label: t.label, n: t.n, prem: t.prem, vol: t.vol, volN: t.volN, net: t.net, share: t.share, lean: t.lean && t.lean.cat, ratio: t.lean ? t.lean.ratio : null, cover: t.lean ? t.lean.cover : null, why: t.leanWhy || null, top: t.top.map((x) => x.t), names: t.nameList.map((x) => [x.t, x.prem]) })) },
-    scene: SC && { cam: SC.cam, view: SC.view, hmax: SC.hmax, vMax: SC.vMax, vMin: SC.vMin, scale: SC.scale, hFloor: SC.hFloor, sMax: SC.sMax, xr: SC.xr, zr: SC.zr, phone: SC.phone, lines: SC.lines, heads: SC.heads.map((x) => x.id),
+    scene: SC && { cam: SC.cam, view: SC.view, hmax: SC.hmax, vMax: SC.vMax, vMin: SC.vMin, scale: SC.scale, hFloor: SC.hFloor, sMax: SC.sMax, xr: SC.xr, zr: SC.zr, phone: SC.phone, lines: SC.lines, heads: SC.heads.map((x) => x.id), headRi: SC.heads.map((x) => x.ri),
       W: SC.W, H: SC.H, stretch: SC.stretch, margin: SC.margin, floor: SC.floor.map((q) => [q.x, q.y]),
       tiles: SC.tiles.map((s) => ({ id: s.id, row: s.row, col: s.col, x: s.x, z: s.z, v: s.v, h: s.h, lean: s.lean, stripe: s.stripe, px: s.px, py: s.py, bx: s.bx, by: s.by, pz: s.pz, box: s.box })) },
     labels: api.labels().labels, dropped: api.labels().dropped, cols: api.labels().cols,
@@ -338,6 +338,48 @@ function verify(f, EXP, measure, { phone = false, orbit = false, scale = "log" }
   return bad;
 }
 
+const headGaps = (f) => f.scene.heads.map((id, k) => {
+  const first = Math.min(...f.scene.tiles.filter((s) => s.row === f.scene.headRi[k]).map((s) => s.box[0]));
+  const ls = f.labels.filter((l) => l.tie === "row:" + id);
+  return ls.length ? first - Math.max(...ls.map((l) => l.box[2])) : null;
+});
+const headsNear = (f) => {
+  const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const g = headGaps(f).filter((x) => x !== null);
+  const heads = f.labels.filter((l) => /^row:/.test(l.tie || ""));
+  return {
+    n: g.length,
+    next: g.filter((x) => x >= 11 && x <= 13).length,
+    inside: heads.every((l) => l.box[0] >= 0 && l.box[2] <= f.canvas.w + 0.5 && l.box[1] >= 0 && l.box[3] <= f.canvas.h + 0.5),
+    clear: heads.every((l) => !f.cols.some((c) => hit(l.box, c.box))),
+  };
+};
+const FOCUS_OF = () => { const a = document.activeElement; const k = a && ["mk-fl-pick", "mk-fl-x", "mk-fl-hit"].find((c) => a.classList.contains(c)); return k ? k + ":" + (a.dataset.id || "") : null; };
+const HEAD_OF = () => (document.querySelector("#mkFloor .mk-fl-side h3") || {}).textContent || "";
+async function focusRun(page) {
+  const out = {};
+  const take = () => page.evaluate((a) => window.FlowsUI.floor.of(document.getElementById("mkFloor")).take(a, { state: "ok" }), alerts);
+  const id0 = await page.evaluate(() => document.querySelectorAll(".mk-fl-pick")[1].dataset.id);
+  out.id0 = id0;
+  await page.focus('.mk-fl-pick[data-id="' + id0 + '"]');
+  await page.keyboard.press("Enter");
+  out.opened = await page.evaluate(FOCUS_OF);
+  out.openedHead = await page.evaluate(HEAD_OF);
+  await take();
+  out.heldOpen = await page.evaluate(FOCUS_OF);
+  out.heldHead = await page.evaluate(HEAD_OF);
+  await page.keyboard.press("Enter");
+  out.back = await page.evaluate(FOCUS_OF);
+  out.backHead = await page.evaluate(HEAD_OF);
+  await take();
+  out.heldPick = await page.evaluate(FOCUS_OF);
+  out.heldPickHead = await page.evaluate(HEAD_OF);
+  const hid = await page.evaluate(() => document.querySelector(".mk-fl-hit").dataset.id);
+  await page.focus('.mk-fl-hit[data-id="' + hid + '"]');
+  await take();
+  out.hit = [hid, await page.evaluate(FOCUS_OF)];
+  return out;
+}
 const browser = await launch();
 const alerts = alertsFixture({ n: 320, seed: 5, names: NAMES, lean: { SPY: 0.1, QQQ: 0.92, NVDA: 0.9, TSLA: 0.12 } });
 const plainAlerts = alertsFixture({ n: 320, seed: 5, names: NAMES });
@@ -404,15 +446,41 @@ try {
     const fw = await wide.page.evaluate(INSPECT);
     eq(verify(fw, EXP, "premium"), [], "2560x1440: every pillar keeps its label, none overlap, none sit on a nearer pillar");
     ok(grown(tickerPx(fw)), "2560x1440: at least half the tile tickers are drawn at 14 px or more");
+    const nearW = headsNear(fw);
+    ok(nearW.n >= 3 && nearW.next * 2 >= nearW.n, `2560x1440: AT LEAST HALF THE ROW HEADS STAND 11 TO 13 PX FROM THEIR ROW'S FIRST PILLAR (${nearW.next} of ${nearW.n}; gaps ${headGaps(fw).map((x) => x === null ? "none" : Math.round(x))})`);
+    ok(nearW.inside && nearW.clear, "and every head stays inside the canvas and clear of every pillar");
     await wide.context.close();
     const desk = await open({ viewport: { width: 1440, height: 820 } });
-    ok(Math.max(...tickerPx(await desk.page.evaluate(INSPECT))) <= 11.01, "1440x820: the tile tickers stay at 11 px");
+    const fd = await desk.page.evaluate(INSPECT);
+    ok(Math.max(...tickerPx(fd)) <= 11.01, "1440x820: the tile tickers stay at 11 px");
+    const nearD = headsNear(fd);
+    ok(nearD.next >= 1 && nearD.inside && nearD.clear, `1440x820: at least one head stands next to its row, none leaves the canvas or meets a pillar (${nearD.next} of ${nearD.n})`);
     await desk.context.close();
     const scaleLine = "const u = phone ? 1 : clamp(Math.floor(W / 70) / 20, 1, 1.45);";
     ok(SRC.includes(scaleLine), "the label scale anchors on the served module");
     const flat = await open({ viewport: { width: 2560, height: 1440 }, patch: { [JS]: [[scaleLine, "const u = 1;"]] } });
     ok(!grown(tickerPx(await flat.page.evaluate(INSPECT))), "THE PLANTED WRONG BUILD THAT KEEPS THE LABELS AT 11 PX AT 2560 FAILS THE LABEL SIZE CHECK");
     await flat.context.close();
+    {
+      const from = "near > 14 && ";
+      ok(SRC.includes(from), "the head placement mutant anchors on the served module");
+      const r = await open({ viewport: { width: 2560, height: 1440 }, patch: { [JS]: [[from, "false && "]] } });
+      const x = headsNear(await r.page.evaluate(INSPECT));
+      ok(!(x.n >= 3 && x.next * 2 >= x.n), "THE PLANTED WRONG BUILD THAT KEEPS EVERY ROW HEAD AT THE CANVAS EDGE FAILS THE HEAD DISTANCE CHECK");
+      await r.context.close();
+    }
+    for (const [name, from, to, check] of [
+      ["an opened class that snaps back on refresh", "sel = id && M.tiles.find((t) => t.id === id) || null;", "sel = null;", (r) => r.heldHead !== r.openedHead],
+      ["focus lost on refresh", "const b = q && wrap.querySelector(q);\n      if (b) b.focus({ preventScroll: true });", "const b = q && wrap.querySelector(q);\n      void b;", (r) => r.heldPick !== "mk-fl-pick:" + r.id0 || r.hit[1] !== "mk-fl-hit:" + r.hit[0]],
+      ["focus lost on a side button", "if (inSide) { const b = side.querySelector(", "if (false) { const b = side.querySelector(", (r) => r.opened !== "mk-fl-x:"],
+      ["Back to classes focuses the first row", "prev ? '.mk-fl-pick[data-id=\"' + CSS.escape(prev.id) + '\"]' : \".mk-fl-pick\"", "\".mk-fl-pick\"", (r) => r.back !== "mk-fl-pick:" + r.id0],
+    ]) {
+      ok(SRC.includes(from), `planted build "${name}" anchors on the served module`);
+      const r = await open({ patch: { [JS]: [[from, to]] } });
+      const x = await focusRun(r.page);
+      ok(check(x), `THE PLANTED WRONG BUILD "${name}" FAILS THE FOCUS CHECKS`);
+      await r.context.close();
+    }
     const flagged = await open({ viewport: { width: 2560, height: 1440 } });
     const SIDE = () => {
       const side = document.querySelector(".mk-fl-side");
@@ -493,6 +561,15 @@ try {
     await page.locator(".mk-fl-x").click();
     g = await page.evaluate(INSPECT);
     ok(/Classes by/.test(g.side.head), "Back to classes returns to the ranking");
+    {
+      const r = await focusRun(page);
+      ok(r.opened === "mk-fl-x:" && r.openedHead !== "" && !/Classes by/.test(r.openedHead), `ENTER ON A CLASS ROW LEAVES FOCUS ON THE NEW BACK TO CLASSES BUTTON, NOT ON THE BODY (${r.opened})`);
+      eq(r.back, "mk-fl-pick:" + r.id0, "and Enter on Back to classes puts focus on the class row it came from");
+      ok(/Classes by/.test(r.backHead), "with the ranking showing");
+      eq([r.heldOpen, r.heldHead], [r.opened, r.openedHead], "A REFRESH OF THE FLAGGED WINDOWS KEEPS THE OPENED CLASS AND FOCUS ON ITS BACK BUTTON");
+      eq([r.heldPick, /Classes by/.test(r.heldPickHead)], ["mk-fl-pick:" + r.id0, true], "a refresh keeps focus on the same class row and the ranking");
+      eq(r.hit, [r.hit[0], "mk-fl-hit:" + r.hit[0]], "and on the same pillar");
+    }
     await page.locator('.mk-fl-hit[data-id="funds:SPY"]').click({ force: true });
     g = await page.evaluate(INSPECT);
     ok(g.hits.some((x) => x.pressed === "true") && g.side.head !== "" && !/Classes by/.test(g.side.head), "a click selects a pillar and drills");

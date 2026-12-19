@@ -278,7 +278,7 @@ const SQRT252 = 15.874507866387544;
   eq(M.context([{ t: "X", chg: 3 * 0.3 / SQRT252, iv30p: 0.3 }]).beyond, 0, "a move of exactly 3 is not beyond 3");
   const wrong = rows.map((r) => Math.abs(r.chg * SQRT252 / (r.iv30p * 1.4))).sort((a, b) => a - b);
   ok(Math.abs((wrong[1] + wrong[2]) / 2 - ctx.median) > 0.1, "a median on a current IV 40% higher differs, so the fixture has teeth");
-  eq(M.contextLine(ctx), `Median |m| ${want.toFixed(1)} IV-days; 2 of 4 beyond 3.`, "the line reads as the plan words it");
+  eq(M.contextLine(ctx), `Median move ${want.toFixed(1)} IV-days; 2 of 4 beyond 3 IV-days.`, "the line reads as the plan words it");
   eq(M.contextLine(M.context([])), null, "an empty population prints no line");
   eq(M.median([]), null, "an empty median is null");
   eq(M.median([3, 1, 2]), 2, "an odd median");

@@ -256,7 +256,7 @@
     if (!sc.ok) return "";
     if (terms.cv === "shares") return groupN(100 * sc.n) + " shares";
     if (terms.cv === "regt") return sc.binding === "regt-otm" ? "20% rule" : "10% floor";
-    return sc.binding === "delta" ? "delta " + sc.delta.toFixed(2) + " × " + pctWord(terms.h) : pctWord(terms.f) + " floor";
+    return sc.binding === "delta" ? "delta " + sc.delta.toFixed(3) + " × " + pctWord(terms.h) : pctWord(terms.f) + " floor";
   };
 
   function head() {
@@ -277,9 +277,10 @@
     const bad = sc.ok ? null : whyText(sc.why);
     const noEng = sc.eng ? null : r.__why || T("sc-no-delta");
     const ev = sc.ok ? sc.evN : null;
+    const evOn = ev !== null && sc.n > 0;
     const premium = sc.premiumC === null ? cellOf("dk-prem", "Premium", DASH, "silent", bad || T("sc-premium"))
-      : sc.n === 0 ? cellOf("dk-prem is-unaffordable", "Premium", "$0", "silent", T("col-no", { c: usdC(sc.m1C), b: K.fmtMoney(st.buyingPower) }), sc.limited ? "limited by buying power" : null)
-        : cellOf("dk-prem", "Premium", usdC(sc.premiumC), "up", T("sc-premium"), sc.limited ? sc.n + " × of " + sc.asked + " · limited by buying power" : groupN(sc.n) + " × · bid " + fmt2(r.bid));
+      : sc.n === 0 ? cellOf("dk-prem is-unaffordable", "Premium", "$0", "silent", T("col-no", { c: usdC(sc.m1C), b: K.fmtMoney(st.buyingPower) }), sc.limited ? groupN(sc.n) + " of " + groupN(sc.asked) + " · cash" : null)
+        : cellOf("dk-prem", "Premium", usdC(sc.premiumC), "up", (sc.limited ? "Buying power limits this line to " + groupN(sc.n) + " of " + groupN(sc.asked) + " contracts. " : "") + T("sc-premium"), sc.limited ? groupN(sc.n) + " of " + groupN(sc.asked) + " · cash" : groupN(sc.n) + " × · bid " + fmt2(r.bid));
     const collat = sc.ok ? cellOf("dk-collat", "Collateral", usdC(sc.collateralC), null, T("t-collat"), collateralSub(sc)) : cellOf("dk-collat", "Collateral", DASH, "silent", bad);
     const nd = sc.netDelta;
     const band = r.__band && r.__band.band === "pm" ? " ± " + fmt2(r.__band.half) : "";
@@ -299,11 +300,11 @@
       h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d" + (away ? " · " + away : ""))),
     h("span", { class: "dk-cells" },
       sc.ok ? cellOf("dk-ratio", "Premium ÷ collateral", pcOf(sc), sc.intrC * 2 > sc.bidC ? "silent" : null, sc.intrC * 2 > sc.bidC ? T("t-pc-itm") : T("t-ratio"), centsText(sc.bidC, true) + " ÷ " + centsText(sc.m1C)) : cellOf("dk-ratio", "Premium ÷ collateral", DASH, "silent", bad),
-      sc.ok ? cellOf("dk-ann", "Ann.", fmtAnn(sc.annRatio), null, T("t-ann")) : cellOf("dk-ann", "Ann.", DASH, "silent", bad),
+      sc.ok ? cellOf("dk-ann", "Ann.", fmtAnn(sc.annRatio), null, T("t-ann-sc")) : cellOf("dk-ann", "Ann.", DASH, "silent", bad),
       premium, collat,
       cellOf("dk-nd", "Net Δ", nd === null ? DASH : signedD(nd) + band, null, ndTitle),
       cellOf("dk-pq", WIN_Q, wq.text, null, wq.title || noEng || T("t-pq")),
-      cellOf("dk-ev", EV_P, ev === null ? DASH : K.usd(ev), ev === null ? "silent" : TONES[Math.sign(ev)], noEng || T("ev-measure"))),
+      cellOf("dk-ev", EV_P, ev === null ? DASH : K.usd(ev), ev === null ? "silent" : TONES[Math.sign(ev)], noEng || (evOn ? T("ev-cell", { c: K.usd(sc.eng.ev.p) }) : T("ev-measure")), evOn ? "on " + groupN(sc.n) : null)),
     UI.infoButton(r.ticker + " " + kf(r.strike) + " call", () => rowInfo(r), { small: true }));
   }
 
@@ -416,8 +417,8 @@
         z.premiumC > z.timeValueC ? h("p", { class: "dk-hint dk-itm" }, T("plan-itm", { x: usdC(z.premiumC - z.timeValueC), t: usdC(z.timeValueC) })) : null]);
       const next = lines.filter((r) => r !== bestRow && r.__sc.affordable && r.__sc.timeValueC > 0).sort((a, b) => (betterDeployment(a.__sc, b.__sc) ? -1 : betterDeployment(b.__sc, a.__sc) ? 1 : 0)).slice(0, 2);
       if (next.length) {
-        mods.best.append(h("div", { class: "dk-alts", role: "list", "aria-label": "Next best deployments" }, h("span", { class: "dk-alts-h" }, "Next best"),
-          next.map((r) => h("div", { class: "dk-alt", role: "listitem" }, h("span", null, r.__sc.n + "× " + r.ticker + " " + kf(r.strike) + " call"), h("span", { class: "dk-alt-d" }, F.day(r.expiry)), h("span", { class: "dk-alt-r" }, pcOf(r.__sc)), h("b", null, usdC(r.__sc.timeValueC))))));
+        mods.best.append(h("div", { class: "dk-alts", role: "list", "aria-label": "Next best deployments" }, h("span", { class: "dk-alts-h" }, "Next best, by Earns"),
+          next.map((r) => h("div", { class: "dk-alt", role: "listitem", style: { position: "relative" } }, h("span", null, r.__sc.n + "× " + r.ticker + " " + kf(r.strike) + " call"), h("span", { class: "dk-alt-d" }, F.day(r.expiry)), h("span", { class: "dk-alt-r", title: "Premium ÷ collateral" + (r.__sc.premiumC > r.__sc.timeValueC ? ", incl. " + usdC(r.__sc.premiumC - r.__sc.timeValueC) + " in the money" : "") }, h("span", { class: "visually-hidden" }, "Premium over collateral "), pcOf(r.__sc)), h("b", { title: "Earns: time value" }, h("span", { class: "visually-hidden" }, "Earns "), usdC(r.__sc.timeValueC))))));
       }
     }
     mods.best.append(...uncovered);
@@ -553,7 +554,7 @@
     return { title: "Frontier", lead: T("sc-frontier"), sections: [{ title: "Axes", lines: [T("sc-frontier-x")] }, { title: "Collateral", lines: [conv, T("sc-contracts")] }, { title: "Engine", lines: [T("engine")] }], notes: [T("sc-leaves-out"), T("sc-slice"), T("refuse")] };
   }
   function linesInfo(foot) {
-    return { title: "Lines", lead: T("sc-premium"), sections: [{ title: "What is on this list", lines: [foot] }, { title: "Engine", lines: [T("engine")] }], notes: [T("annualized"), T("sc-slice"), T("refuse")] };
+    return { title: "Lines", lead: T("sc-premium"), sections: [{ title: "What is on this list", lines: [foot] }, { title: "EV (real-world)", lines: [T("ev-measure"), T("ev-rank")] }, { title: "Engine", lines: [T("engine")] }], notes: [T("annualized"), T("sc-slice"), T("refuse")] };
   }
 
   let pill = null, dialog = null, ui = null;
@@ -579,7 +580,7 @@
     ui.h.disabled = ui.f.disabled = terms.cv !== "delta";
     if (ui.h.dataset.dirty !== "1") ui.h.value = String(+(terms.h * 100).toFixed(2));
     if (ui.f.dataset.dirty !== "1") ui.f.value = String(+(terms.f * 100).toFixed(2));
-    ui.formula.textContent = formulaText() + (terms.cv === "delta" ? "" : " Haircut and floor apply to delta-adjusted only.");
+    ui.formula.textContent = formulaText() + (terms.cv === "delta" ? ". Delta under 0.05 counts as 0.05. The floor is a share of 100 × spot." : " Haircut and floor apply to delta-adjusted only.");
   }
 
   function buildDialog() {

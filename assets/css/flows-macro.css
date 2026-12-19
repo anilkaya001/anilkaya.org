@@ -64,6 +64,7 @@
 .mc-row.is-cut { display: none; }
 .mc-row b { font-weight: 600; }
 .mc-row small { color: var(--label-3); font-size: 11px; }
+.mc-row .nm small { display: block; overflow: hidden; text-overflow: ellipsis; }
 .mc-row .sp { display: block; width: 96px; height: 24px; }
 .mc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; align-content: start; }
 .mc-tile { display: grid; grid-template-columns: minmax(0, 1fr) 54px; grid-template-rows: auto auto auto; column-gap: 8px; padding: 6px 10px; border-radius: var(--r-md); background: var(--fill-4); min-width: 0; height: 68px; align-content: center; }

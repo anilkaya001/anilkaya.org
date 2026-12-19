@@ -463,6 +463,15 @@
     const hit = (a, b) => a[0] < b[2] + 3 && b[0] < a[2] + 3 && a[1] < b[3] + 2 && b[1] < a[3] + 2;
     return {
       add(text, x, y, align, prio, color, font, own) { q.push({ text, x, y, align, prio, color, font, own }); },
+      free(box, over) {
+        return q.every((it) => {
+          if (!(it.prio > over)) return true;
+          ctx.font = it.font;
+          const tw = ctx.measureText(it.text).width, th = parseFloat((/([\d.]+)px/.exec(it.font) || [0, 11])[1]);
+          const x0 = clamp(it.align === "center" ? it.x - tw / 2 : it.align === "right" ? it.x - tw : it.x, 3, Math.max(3, w - tw - 3));
+          return ((it.own && it.own.alts) || [0]).every((dy) => { const yy = clamp(it.y + dy - th, 2, hh - th - 2); return !hit([x0, yy, x0 + tw, yy + th + 2], box); });
+        });
+      },
       flush(halo) {
         const kept = [];
         q.sort((a, b) => b.prio - a.prio);
@@ -1042,16 +1051,17 @@
         }
         else {
           const sub = g.n ? money(g.prem) + MID + F.pct(g.share, 0) : DASH + " " + none;
-          if (hd.of > 1) {
-            const y = hd.p.y + 4 + (hd.k - (hd.of - 1) / 2) * 17;
-            ctx.font = hf;
-            const hw = ctx.measureText(head).width;
-            lab.add(head, 14, y, "left", 20, TOK.strong, hf, { tie: "row:" + hd.id });
-            lab.add(sub, 14 + hw + 6, y, "left", 19, TOK.body, hs, { tie: "row:" + hd.id, needs: true });
-          } else {
-            lab.add(head, 14, hd.p.y - 2, "left", 20, TOK.strong, hf, { tie: "row:" + hd.id });
-            lab.add(sub, 14, hd.p.y + 13, "left", 19, TOK.body, hs, { tie: "row:" + hd.id, needs: true });
-          }
+          const multi = hd.of > 1;
+          ctx.font = hf;
+          const hw = ctx.measureText(head).width;
+          ctx.font = hs;
+          const sw = ctx.measureText(sub).width, span = multi ? hw + 6 + sw : Math.max(hw, sw);
+          const y = multi ? hd.p.y + 4 + (hd.k - (hd.of - 1) / 2) * 17 : hd.p.y - 2;
+          const near = SC.tiles.reduce((m, s) => (s.row === hd.ri ? Math.min(m, s.box[0]) : m), Infinity) - 12 - span;
+          const box = [near, y - 12, near + span, y + (multi ? 4 : 17)];
+          const x = near > 14 && lab.free(box, 19) && !onFace(null, box) && !cols.some((c) => c.box[0] < box[2] && box[0] < c.box[2] && c.box[1] < box[3] && box[1] < c.box[3]) ? near : 14;
+          lab.add(head, x, y, "left", 20, TOK.strong, hf, { tie: "row:" + hd.id });
+          lab.add(sub, multi ? x + hw + 6 : x, multi ? y : hd.p.y + 13, "left", 19, TOK.body, hs, { tie: "row:" + hd.id, needs: true });
         }
       });
       lab.flush(TOK.halo);
@@ -1121,6 +1131,7 @@
     }
 
     function select(t) {
+      const prev = sel, inSide = side.contains(document.activeElement);
       sel = t;
       hover = null;
       paint();
@@ -1128,6 +1139,7 @@
       paintRead();
       paintSide(Math.floor((stage.clientHeight - 74) / 31));
       if (t) { const b = hits.querySelector('.mk-fl-hit[data-id="' + CSS.escape(t.id) + '"]'); if (b && document.activeElement && hits.contains(document.activeElement)) b.focus(); }
+      if (inSide) { const b = side.querySelector(t ? ".mk-fl-x" : prev ? '.mk-fl-pick[data-id="' + CSS.escape(prev.id) + '"]' : ".mk-fl-pick") || side.querySelector(".mk-fl-pick"); if (b) b.focus({ preventScroll: true }); }
     }
 
     let drag = null, moved = false;
@@ -1207,23 +1219,27 @@
 
     const today = () => { const mk = UI.freshness && typeof UI.freshness.market === "function" ? UI.freshness.market() : null; return mk && mk.open && typeof mk.today === "string" ? mk.today : null; };
     const build = () => model(S.alerts, { universe: S.universe, funds: S.funds, basis, today: today() });
-    const rebuild = () => {
+    const rebuild = (keep) => {
+      const id = keep && sel ? sel.id : null, a = document.activeElement, k = a && wrap.contains(a) ? [".mk-fl-hit", ".mk-fl-pick", ".mk-fl-x"].find((c) => a.matches(c)) : null;
+      const q = k && k + (a.dataset.id ? '[data-id="' + CSS.escape(a.dataset.id) + '"]' : "");
       M = build();
-      sel = null;
+      sel = id && M.tiles.find((t) => t.id === id) || null;
       hover = null;
       paintBasis();
       render();
+      const b = q && wrap.querySelector(q);
+      if (b) b.focus({ preventScroll: true });
     };
     const api = {
       take(alerts, st) {
         S.alerts = alerts && Array.isArray(alerts.rows) ? alerts : null;
         S.st = st || (S.alerts ? { state: "ok" } : { state: "pending", reason: "Reading the flagged windows." });
-        rebuild();
+        rebuild(true);
       },
       update(o) {
         if (o.universe !== undefined) S.universe = o.universe;
         if (o.funds !== undefined) S.funds = o.funds;
-        if (S.alerts || S.st.state !== "pending" || S.funds) rebuild();
+        if (S.alerts || S.st.state !== "pending" || S.funds) rebuild(true);
       },
       basis: () => (M ? M.basis : basis),
       setBasis(id) { if (!BASES.some((b) => b.id === id)) return; basis = id; setHash(); rebuild(); },

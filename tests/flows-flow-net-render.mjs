@@ -478,6 +478,13 @@ const MODEL_CTX = () => {
       eq(await page.$eval('.fnw-chip[aria-pressed="true"]', (e) => e.dataset.id), moved, w + ": the selection follows focus");
     } else {
       ok(!view.stage && view.table && view.narrow, w + ": a narrow module shows the table and says why");
+      await page.setViewportSize({ width: 1440, height: 820 });
+      await page.waitForFunction(() => !document.querySelector(".fnw-stage").hidden, null, { timeout: 4000 });
+      const grown = await page.evaluate(() => ({ table: document.querySelector(".fnw-table").hidden, said: !document.querySelectorAll(".fnw-cover")[1].hidden, off: document.querySelector(".fnw .ui-seg [role=tab]").getAttribute("aria-disabled"), chips: document.querySelectorAll(".fnw-chip").length }));
+      ok(grown.table && !grown.said && grown.off === null && grown.chips > 0, w + ": a module that was narrow shows the map again when it grows");
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForFunction(() => document.querySelector(".fnw-stage").hidden, null, { timeout: 4000 });
+      ok(await page.evaluate(() => document.querySelector(".fnw .ui-seg [role=tab]").getAttribute("aria-disabled") === "true" && !document.querySelectorAll(".fnw-cover")[1].hidden), w + ": and falls back to the table, with the line, when it narrows again");
     }
     if (SHOTS && wide) await page.screenshot({ path: path.join(SHOTS, "net-map-" + w + ".png") });
     await page.evaluate(() => { const b = document.querySelectorAll(".fnw .ui-seg-i")[1]; if (b) b.click(); });
@@ -625,6 +632,18 @@ for (const [name, from, to] of DOM_MUTANTS) {
   await page.waitForTimeout(150);
   const m = await page.$eval(".fnw-tbl", (e) => getComputedStyle(e).maskImage || getComputedStyle(e).webkitMaskImage || "none");
   ok(m === "none", "PLANTED WRONG BUILD CAUGHT: the phone table without its scroll cue reads as no mask, which the 390 px check refuses");
+  await ctx.close();
+}
+
+{
+  const FROM = "ro.observe(wrap);";
+  ok(SRC.split(FROM).length === 2, "the planted build changes the module exactly once: the observer on the hidden stage");
+  const { ctx, page } = await open(390, 844, { src: SRC.replace(FROM, "ro.observe(stage);") });
+  await openModule(page);
+  ok(await page.evaluate(() => document.querySelector(".fnw-stage").hidden), "the planted build starts narrow, as the real one does");
+  await page.setViewportSize({ width: 1440, height: 820 });
+  const shown = await page.waitForFunction(() => !document.querySelector(".fnw-stage").hidden, null, { timeout: 2500 }).then(() => true, () => false);
+  ok(!shown, "PLANTED WRONG BUILD CAUGHT: a module watched on its hidden stage stays on the table when it grows");
   await ctx.close();
 }
 

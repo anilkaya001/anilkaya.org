@@ -1049,7 +1049,7 @@
         { title: "Columns", lines: COLUMN_NOTES },
         { title: "Reading", lines: WATCH
           ? ["Read this list for what is stirring, never for what to do: proximity to the edge is the absence of a signal, measured.", statusEl.textContent]
-          : ["Scores are a ranked attention signal, not a return forecast. Whether this side has been right is measured, session by session, on the track record.", statusEl.textContent] },
+          : ["Scores are a ranked attention signal, not a return forecast. Whether this side has been right is measured, session by session, on the track record."] },
       ],
     };
   }

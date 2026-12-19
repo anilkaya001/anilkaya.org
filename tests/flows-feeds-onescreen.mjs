@@ -469,8 +469,8 @@ try {
   for (const [name, edits] of FEATURE_MUTANTS) {
     const seen = { both: 0, one: 0, cells: 0, multi: 0 };
     const bad = [];
-    for (const tweak of [null, NAMES_HEAVY]) {
-      const { context, page } = await open(browser, "events", SIZES[0], { "/assets/js/flows-feed-os.js": edits }, tweak);
+    for (const [size, tweak] of [[SIZES[0], null], [SIZES[0], NAMES_HEAVY], [SIZES[1], NAMES_HEAVY]]) {
+      const { context, page } = await open(browser, "events", size, { "/assets/js/flows-feed-os.js": edits }, tweak);
       bad.push(...await reactProblems(page, name, seen), ...(tweak ? [] : await weekProblems(page, name, seen)));
       await context.close();
     }

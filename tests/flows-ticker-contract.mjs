@@ -2673,7 +2673,7 @@ try {
       const subs = await evSubs();
       return subs ? subs.Implied : undefined;
     };
-    for (const [code, said] of [["far", "too far out"], ["noisy", "within quote noise"], ["no-premium", "none in the options"]]) {
+    for (const [code, said] of [["far", "expiries far apart"], ["noisy", "within quote noise"], ["no-premium", "none in the options"]]) {
       eq(await impliedSub({ status: "ok", eventMove: { sd: null }, silent: { eventMove: code } }, null), said, `a dash on the Implied tile says why in words under the figure (${code})`);
     }
     eq(await impliedSub({ status: "ok", eventMove: { sd: null } }, null), "not on card", "and a dash with no reason on the card says it is not on the card");

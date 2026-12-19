@@ -167,6 +167,21 @@ async function sideFaults(page, exp) {
   }
   return bad;
 }
+async function showAllFaults(page, label, tall) {
+  const r = await page.evaluate(() => {
+    const st = document.querySelector("#mkNet .nm-stage"), b = st && st.querySelector(".nm-link");
+    if (!st) return { none: true };
+    const sr = st.getBoundingClientRect(), br = b ? b.getBoundingClientRect() : null;
+    return { link: Boolean(b), top: br ? br.top - sr.top : null, bottom: br ? sr.bottom - br.bottom : null, h: br ? br.height : null, scroll: st.scrollTop, rows: st.querySelectorAll(".nm-tbl tbody tr").length, all: b ? Number((/\d+/.exec(b.textContent) || [0])[0]) : null };
+  });
+  const bad = [];
+  if (r.none) return [label + ": no stage"];
+  if (r.link && (r.bottom < -0.5 || r.top < -0.5)) bad.push(label + ": Show all is cut by the stage (" + Math.round(r.top) + " from the top, " + Math.round(r.bottom) + " from the bottom)");
+  if (r.scroll !== 0) bad.push(label + ": the stage scrolled by itself");
+  if (r.link && tall && r.h < 43.5) bad.push(label + ": the touch button is " + r.h + " px tall");
+  if (!r.link && r.rows === 0) bad.push(label + ": the table has neither rows nor a Show all");
+  return bad;
+}
 const eqCheck = (a, b, fail) => { if (JSON.stringify(a) !== JSON.stringify(b)) fail(); };
 
 function sectorShareFault(read, t, layers, exp) {
@@ -530,6 +545,12 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
     const [kk, , nm, ln] = topPath[0].split("|");
     eq(tb.rows[0].slice(0, 4).map((c) => c.replace(/ \(\d+( folded)?\)$/, "")).join("|"), [tb.rows[0][0], KIND[kk], nm, ln].join("|"), `${w}: the first table row is the largest path`);
     ok(tb.more && /Show all \d+/.test(tb.more), `${w}: the table lists the top paths and offers Show all (${tb.more})`);
+    eq(await showAllFaults(page, `${w}x${h}`, false), [], `${w}: SHOW ALL IS WHOLLY INSIDE THE STAGE AND THE TABLE DOES NOT SCROLL BY ITSELF`);
+    for (const vh of [900, 768, 720, 820]) {
+      await page.setViewportSize({ width: w, height: vh });
+      await page.waitForFunction(() => { const st = document.querySelector("#mkNet .nm-stage"), b = st && st.querySelector(".nm-link"); if (!b) return true; const sr = st.getBoundingClientRect(), br = b.getBoundingClientRect(); return br.bottom <= sr.bottom + 0.5 && br.top >= sr.top - 0.5; }, null, { timeout: 4000 }).catch(() => {});
+      eq(await showAllFaults(page, `${w}x${vh}`, false), [], `${w}x${vh}: Show all is not cut, whatever the window's height`);
+    }
     ok(tb.sh <= tb.ih + 1, `${w}: the table view does not scroll the page`);
     await page.click("#mkNet .nm-stage .nm-link");
     await page.waitForSelector("#mkNet dialog[open] tbody tr");
@@ -559,6 +580,15 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
     eq(await page.evaluate(() => { const a = document.activeElement; return a && a.parentNode && a.parentNode.classList.contains("nm-layers") ? [a.textContent, a.getAttribute("aria-pressed")] : [a ? a.tagName : null]; }), [name, "true"], `390: the layer switch keeps focus on ${name} when it redraws itself`);
     const n = await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-chip")].map((g) => [g.querySelector(".nm-lb").textContent, g.querySelector(".nm-fg").textContent, g.getBoundingClientRect().left >= 0 && g.getBoundingClientRect().right <= innerWidth]));
     ok(n.length > 0 && n.every((c) => c[0] && c[1] && c[2]), `390: layer ${name} shows every chip with its label and figure inside the screen (${n.length})`);
+  }
+  {
+    const view = await page.$("#mkNet .nm-seg button[data-view='table']");
+    if (view && await view.isVisible()) {
+      await view.click();
+      await page.waitForSelector("#mkNet .nm-stage .nm-tbl");
+      eq(await showAllFaults(page, "390x844 touch", true), [], "390: Show all is wholly inside the stage and 44 px tall, or the whole table fits without it");
+      await page.click("#mkNet .nm-seg button[data-view='map']");
+    }
   }
   await page.click(`#mkNet .nm-layers button:nth-child(3)`);
   await page.click('#mkNet .nm-chip[data-id="n:~"]');
@@ -627,6 +657,7 @@ const MUTANTS = [
 ];
 
 const NEW_MUTANTS = [
+  ["Show all is reserved a flat 40 px", [["const budget = whole <= room ? whole : room - btn;", "const budget = Math.max(4, Math.floor((H - 40) / 30) - (note ? 1 : 0)) * 30;"]], async (page) => { await page.click("#mkNet .nm-seg button[data-view='table']"); const out = []; for (const vh of [820, 900, 768, 720]) { await page.setViewportSize({ width: 1440, height: vh }); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); out.push(...(await showAllFaults(page, "1440x" + vh, false))); } return out; }],
   ["the table does not say its order", [["note ? h(\"caption\", null, note) : null,", ""]], captionFaults],
   ["the caption names the chip by its id", [["\"Paths through \" + shortOf(sel) + \" first", "\"Paths through \" + sel + \" first"]], captionFaults],
   ["the caption names a sector chip by the feed's long text", [["\"Paths through \" + shortOf(sel) + \" first", "\"Paths through \" + labelOf(sel) + \" first"]], captionFaults],
@@ -634,7 +665,7 @@ const NEW_MUTANTS = [
   ["the Show all fold list drops keyboard focus", [["else if (dlg.open) dlg.querySelector(\"button[autofocus]\").focus();", ""]], foldFaults],
   ["the fold list ignores where it was opened from", [["foldBtn(r, again)", "foldBtn(r)"]], foldFaults],
   ["the Show all lead drops the order", [["note ? note + \".\" : \"Each path", "\"Each path"]], captionFaults],
-  ["the caption row takes a row's room without giving one up", [[" - (note ? 1 : 0));", ");"]], captionFaults],
+  ["the caption row takes a row's room without giving one up", [["const room = H - 31 - (note ? 22 : 0)", "const room = H - 31"]], captionFaults],
   ["a folded path row is plain text", [["class: i > 3 ? \"c-num\" : null }, i === 2 && r.fold ? foldBtn(r) : c)", "class: i > 3 ? \"c-num\" : null }, c)"]], foldFaults],
   ["the fold button opens nothing", [["onclick: () => foldOf(r.fold, back)", "onclick: () => {}"]], foldFaults],
   ["the fold list ignores the path's side", [["M.top.filter((r) => r.k === ns[1].kind && names.has(r.t)", "M.top.filter((r) => names.has(r.t)"]], foldFaults],
@@ -755,12 +786,12 @@ for (const [name, edits] of [
 }
 
 {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { [MAP]: [["tall && rows[shown.length].fold ? 45 : 30", "30"], ["shown.length >= (tall ? 2 : 4)", "shown.length >= 4"]] } });
+  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { [MAP]: [["const costOf = (r) => (tall && r.fold ? 45 : 30);", "const costOf = (r) => 30;"], ["btn = tall ? 44 : 28;", "btn = 28;"]] } });
   try {
     await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await foldCoarseFaults(page);
-    ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE FOLD CHECK: the rows are counted at 30 px beside 44 px buttons (${bad[0] || "not caught"})`);
+    ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE FOLD CHECK: the phone table is budgeted at the desktop row and button heights (${bad[0] || "not caught"})`);
   } finally {
     await context.close();
   }

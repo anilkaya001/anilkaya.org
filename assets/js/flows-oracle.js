@@ -200,7 +200,7 @@
     pillText = h("span", { class: "orc-pill-t" });
     pill = h("span", { class: "orc-pill", "aria-hidden": "true" }, pillGlyph, pillText);
     badge = h("span", { class: "orc-badge", "aria-hidden": "true", hidden: "" });
-    orb = h("button", { type: "button", class: "orc-orb", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": SHEET_ID },
+    orb = h("button", { type: "button", class: "orc-orb", title: "Neuron’s view: live flow and this name’s read. Questions go in Ask.", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": SHEET_ID },
       pill, h("span", { class: "orc-disc nn-orb nn-mirror is-44" }, h("i"), h("i"), h("i"), h("span", { class: "orc-rim", "aria-hidden": "true" }), spark()), badge);
     restoreTxt = h("span", { class: "orc-restore-t" }, "Neuron hidden");
     restoreUndo = h("span", { class: "orc-restore-u" }, "Undo");
@@ -680,11 +680,11 @@
     var btn = h("button", { type: "button", class: "orc-gl-b" });
     if (!rec) {
       var fail = S.recFail.get(t);
-      btn.append(h("span", { class: "orc-gl-k" }, h("span", { class: "orc-gl-s", "aria-hidden": "true" }, spark()), "Neuron"), h("span", { class: "orc-gl-t" }, fail ? "Resting. No view for this name." : "Reading…"));
+      btn.append(h("span", { class: "orc-gl-k" }, h("span", { class: "orc-gl-s", "aria-hidden": "true" }, spark()), "Priced calls"), h("span", { class: "orc-gl-t" }, fail === "absent" ? "No view published yet." : fail ? "The view could not be read." : "Reading…"));
     } else {
       var c = Array.isArray(rec.calls) ? rec.calls[0] : null;
       var words = c ? (c.say && c.say.head ? c.say : W.callSay(c)) : null;
-      btn.append(h("span", { class: "orc-gl-k" }, h("span", { class: "orc-gl-s", "aria-hidden": "true" }, spark()), "Neuron"), chipFor(rec),
+      btn.append(h("span", { class: "orc-gl-k" }, h("span", { class: "orc-gl-s", "aria-hidden": "true" }, spark()), "Priced calls"), chipFor(rec),
         h("span", { class: "orc-gl-t" }, words && words.head ? words.head : (!noView(rec) && rec.stance && rec.stance.line) || (rec.state === "calm" ? CLEAR_TEXT : WHY_TEXT[rec.stateWhy] || CLEAR_TEXT)));
     }
     btn.setAttribute("aria-haspopup", "dialog");

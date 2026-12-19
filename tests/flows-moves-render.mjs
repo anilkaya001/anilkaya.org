@@ -689,7 +689,18 @@ async function hashBlock(browser, js, P, same) {
   const M0 = model(DEC);
   const ranked = M0.all.filter((x) => !x.event).sort(byA);
   const riser = M0.plotted.filter((x) => x.event && x.m > 0).sort(byA)[0];
-  const shown = (f) => M0.plotted.filter((x) => !(f.dir === "up" && !(x.m > 0)) && !(f.dir === "down" && !(x.m < 0)) && !(f.earn && x.event !== true) && !(f.sector && (x.sector || "__none") !== f.sector)).length;
+  const passes = (f, x) => !(f.dir === "up" && !(x.m > 0)) && !(f.dir === "down" && !(x.m < 0)) && !(f.earn && x.event !== true) && !(f.sector && (x.sector || "__none") !== f.sector);
+  const shown = (f) => M0.plotted.filter((x) => passes(f, x)).length;
+  const pick = (f) => {
+    const ok = M0.all.filter((x) => passes(f, x));
+    const now = ok.filter((x) => !x.event).sort(byA), ap = ok.filter((x) => x.event).sort(byA);
+    return [...now, ...ap].find((x) => x.z !== null) || ok[0] || null;
+  };
+  const panelOf = (page) => page.evaluate(() => {
+    const sel = document.querySelector("#mvPlot .pt[data-sel]");
+    const row = document.querySelector("#mvNow .mv-row[aria-current], #mvApart .mv-row[aria-current]");
+    return { big: (document.querySelector("#mvRail .big") || {}).innerText || null, dot: sel ? sel.dataset.t : null, row: row ? row.dataset.t : null, hash: location.hash };
+  });
   const countOf = (f) => shown(f) + " of " + M0.plotted.length + " shown";
   const params = async (page) => Object.fromEntries(new URLSearchParams(await page.evaluate(() => location.hash.slice(1))));
   const read = (page) => page.evaluate(() => ({
@@ -708,15 +719,22 @@ async function hashBlock(browser, js, P, same) {
     same(await params(page), {}, "a fresh page has no address state: nothing is pinned at load");
     await page.click('#mvNow .mv-row[data-t="' + ranked[1].t + '"]');
     same(await params(page), { t: ranked[1].t }, "picking a name writes it alone");
+    let cur = ranked[1];
+    const follow = (f) => { if (!passes(f, cur)) cur = pick(f); return cur.t; };
+    const fUp = { dir: "up" }, fEarn = { dir: "up", earn: true }, fSec = { dir: "up", earn: true, sector: "Financials" };
+    P(pick(fSec) !== null && [fUp, fEarn, fSec].every((f) => pick(f) !== null), "the fixture has a Financials riser that reports soon, so no filter below leaves nothing");
     await page.click('#mvDir [data-dir="up"]');
+    same(await params(page), { t: follow(fUp), dir: "up" }, "Up keeps the name when it is a riser and moves to the first riser when it is not");
     await page.click("#mvEarn");
+    same(await params(page), { t: follow(fEarn), dir: "up", earn: "1" }, "Earnings week moves a name that is not reporting soon to one that is");
     await page.selectOption("#mvSector", "Financials");
-    same(await params(page), { t: ranked[1].t, dir: "up", earn: "1", sector: "Financials" }, "each filter is added beside the name");
+    same(await params(page), { t: follow(fSec), dir: "up", earn: "1", sector: "Financials" }, "each filter is added beside the name, and the name always passes them");
     await page.click("#mvClear");
-    same(await params(page), { t: ranked[1].t }, "Clear takes the filters out and keeps the name");
+    same(await params(page), { t: cur.t }, "Clear takes the filters out and keeps the name");
     await page.click('#mvDir [data-dir="down"]');
+    follow({ dir: "down" });
     await page.click('#mvDir [data-dir="down"]');
-    same(await params(page), { t: ranked[1].t }, "pressing a direction twice leaves no direction");
+    same(await params(page), { t: cur.t }, "pressing a direction twice leaves no direction");
     P(await page.evaluate(() => history.length) === len, "none of it adds a history entry");
     P(errors.length === 0, "and no page error: " + errors.join("; "));
     await ctx.close();
@@ -725,6 +743,59 @@ async function hashBlock(browser, js, P, same) {
     const { ctx, page } = await mount(browser, 1440, 820, { js });
     await page.click("#mvEarn");
     same(await page.evaluate(() => location.hash), "#earn=1", "the default selection is never pinned: only the pressed filter is in the address");
+    await ctx.close();
+  }
+  {
+    const wrongWay = ranked[0].m > 0 ? "down" : "up";
+    const f = { dir: wrongWay }, want = pick(f);
+    P(!passes(f, ranked[0]) && want !== null && want.z !== null, "the default name is on the side the filter hides");
+    const { ctx, page, errors } = await mount(browser, 1440, 820, { js });
+    const len = await page.evaluate(() => history.length);
+    same((await panelOf(page)).big, ranked[0].t, "the page opens on its first name");
+    await page.click('#mvDir [data-dir="' + wrongWay + '"]');
+    const at = await panelOf(page);
+    same([at.big, at.dot, at.row], [want.t, want.t, want.t], "a filter that hides the selected name moves the panel, the lit dot and the marked row to the first name it allows");
+    same(at.hash, "#dir=" + wrongWay, "and the default pick is still never pinned in the address");
+    P((await page.evaluate(() => document.getElementById("mvCount").textContent)) === countOf(f), "the count still counts the name on show");
+    P(await page.evaluate(() => history.length) === len && errors.length === 0, "with no history entry and no page error: " + errors.join("; "));
+    await page.click("#mvClear");
+    same((await panelOf(page)).big, want.t, "Clear keeps the new name");
+    await ctx.close();
+  }
+  {
+    const f = { sector: "Energy" }, want = pick(f);
+    const top = M0.all.filter((x) => passes(f, x) && !x.event).sort(byA)[0];
+    P(top.z === null && want.z !== null && want.t !== top.t, "the fixture's biggest Energy name has no typical day, so it is passed over");
+    const { ctx, page } = await mount(browser, 1440, 820, { js });
+    await page.selectOption("#mvSector", "Energy");
+    same((await panelOf(page)).big, want.t, "the pick skips a name with no typical day while one with a typical day passes");
+    await ctx.close();
+  }
+  {
+    const riserRow = ranked.find((x) => x.m > 0 && x.t !== ranked[0].t), faller = ranked.find((x) => x.m < 0);
+    const { ctx, page, errors } = await mount(browser, 1440, 820, { js });
+    const len = await page.evaluate(() => history.length);
+    await page.click('#mvNow .mv-row[data-t="' + riserRow.t + '"]');
+    await page.click('#mvDir [data-dir="up"]');
+    same((await panelOf(page)).big, riserRow.t, "Up leaves a riser selected where it is");
+    same(await params(page), { t: riserRow.t, dir: "up" }, "and rewrites nothing");
+    await page.click('#mvDir [data-dir="up"]');
+    await page.click('#mvNow .mv-row[data-t="' + faller.t + '"]');
+    await page.click('#mvDir [data-dir="up"]');
+    const first = pick({ dir: "up" });
+    same(await params(page), { t: first.t, dir: "up" }, "a pinned faller under Up is replaced in the address by the first riser");
+    same((await panelOf(page)).big, first.t, "and in the panel");
+    P(await page.evaluate(() => history.length) === len && errors.length === 0, "with no history entry and no page error: " + errors.join("; "));
+    await ctx.close();
+  }
+  {
+    const wrongWay = ranked[0].m > 0 ? "down" : "up", want = pick({ dir: wrongWay });
+    const { ctx, page, errors } = await mount(browser, 390, 844, { js, context: VIEWPORTS[2][2] });
+    await page.click('#mvDir [data-dir="' + wrongWay + '"]');
+    await page.click('#mvSeg5 [data-v="detail"]');
+    await page.waitForTimeout(150);
+    same((await railKv(page)).big, want.t, "on a phone the Detail tab shows a name the filter allows");
+    P(errors.length === 0, "and throws nothing: " + errors.join("; "));
     await ctx.close();
   }
   {
@@ -1483,6 +1554,10 @@ const HASH_MUTANTS = [
   ["a direction the page lacks is trusted", 'S.dir = ["up", "down"].includes(hq.get("dir")) ? hq.get("dir") : null;', 'S.dir = hq.get("dir");'],
   ["every change adds a history entry", 'history.replaceState(null, "", location.pathname + location.search', 'history.pushState(null, "", location.pathname + location.search'],
   ["a refused address change breaks the filter", 'try { history.replaceState(null, "", location.pathname + location.search + (h ? "#" + h : "")); } catch (e) { return; }', 'history.replaceState(null, "", location.pathname + location.search + (h ? "#" + h : ""));'],
+  ["the panel stays on a name the filter hides", "if (cur && !match(cur)) {", "if (false) {"],
+  ["the re-picked name is pinned in the address", 'if (!pinned) keep({ t: "" });', ""],
+  ["the re-pick takes a name with no typical day", ".find((x) => x.z !== null) || L.ok[0];", ".find((x) => true) || L.ok[0];"],
+  ["the re-pick ignores a pinned address", 'const pinned = /(^|&)t=/.test(location.hash.slice(1));', "const pinned = false;"],
   ["a filter change drops the other parameters", "const q = new URLSearchParams(location.hash.slice(1));\n    for (const k in o)", "const q = new URLSearchParams();\n    for (const k in o)"],
 ];
 for (const [i, [name, from, to]] of HASH_MUTANTS.entries()) {

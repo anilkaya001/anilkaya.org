@@ -327,6 +327,9 @@ const failures = (b) => Object.values(b).flat();
   for (const sentence of footStrings) ok(Object.values(COPY.FOOTERS).includes(sentence), `EVERY BROWSER FOOTER IS IN THE LEAF (flows-pos.js): ${sentence}`);
   for (const sentence of Object.values(COPY.HEADS)) ok(html.includes(sentence.replace(/'/g, "&#39;")), `the served page prints the header title: ${sentence}`);
   for (const sentence of COPY.INFO_SENTENCES) ok(html.includes(sentence.replace(/'/g, "&#39;")), `the served page prints the info sentence: ${sentence}`);
+  ok(html.includes("Failures at least 0.5% of average daily volume") && !html.includes("30-day volume"), "THE HEAVY FAILS CELL NAMES ITS DENOMINATOR AS AN AVERAGE DAY IN THE SERVED PAGE");
+  ok(html.includes("Change in mean book weight, pp") && html.includes("Change, pp") && html.includes("Percentage points of book weight"), "THE ROTATION CELL AND ITS CHANGE COLUMN CARRY THE UNIT IN THE SERVED PAGE");
+  ok(pos.includes("Failures at least 0.5% of average daily volume") && pos.includes("Change in mean book weight, pp"), "the browser's hero subs equal the served page's");
   for (const sentence of Object.values(COPY.LAYER_SENTENCES)) ok(pol.includes(JSON.stringify(sentence)), `THE BROWSER'S COPY EQUALS THE LEAF'S (flows-political.js): ${sentence}`);
   for (const [file, text] of [["flows-pos.js", pos], ["flows-pos.css", fs.readFileSync(path.join(ROOT, "assets/css/flows-pos.css"), "utf8")], ["page", html]]) {
     ok(!/\bTape\b|\btape\b|plTape/.test(text), `no tape in ${file}`);

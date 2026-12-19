@@ -128,7 +128,7 @@ export function context(rows) {
 
 export function contextLine(ctx) {
   if (!ctx || ctx.median === null || ctx.median === undefined) return null;
-  return "Median |m| " + ctx.median.toFixed(1) + " " + UNIT + "; " + ctx.beyond + " of " + ctx.ranked + " beyond " + BEYOND + ".";
+  return "Median move " + ctx.median.toFixed(1) + " " + UNIT + "; " + ctx.beyond + " of " + ctx.ranked + " beyond " + BEYOND + " " + UNIT + ".";
 }
 
 export function signedIvDays(m) {

@@ -154,6 +154,162 @@ for (const [w, h] of SIZES) {
 }
 
 {
+  const { page, context } = await openMacro(browser, { viewport: { width: 1440, height: 900 } });
+  await settle(page);
+  const labels = await page.$$eval("#mcSub button", (a) => a.map((b) => b.textContent.trim()));
+  ok(labels.length >= 2, "at a width that drops a module the view shows a switch");
+  eq(labels[0], "Main modules", "whose first segment says it holds the main modules");
+  ok(!labels.includes("Board"), "and no segment is called Board");
+  await context.close();
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dayWord = (iso) => MONTHS[Number(iso.slice(5, 7)) - 1] + " " + Number(iso.slice(8, 10));
+const signedPct = (x) => (x < 0 ? "\u2212" : "+") + Math.abs(x * 100).toFixed(2) + "%";
+const sourceLines = (page) => page.evaluate(() => ({ mv: document.getElementById("mcS-mv").textContent.trim(), eq: document.getElementById("mcS-eq").textContent.trim() }));
+const moversCheck = async (page) => {
+  const s = await sourceLines(page);
+  ok(/^Nightly, as of /.test(s.eq), "the equity module names its nightly source");
+  eq(s.mv, s.eq, "the movers module carries the same nightly source line as the equity module");
+  ok(!/Read |refreshed/.test(s.mv), "and does not claim a read time or a refresh");
+};
+const oddsCheck = async (page) => {
+  const rows = await page.evaluate(() => [...document.querySelectorAll("#mcM-cal .mc-row")].filter((r) => r.offsetParent !== null).map((r) => {
+    const nm = r.querySelector(".nm");
+    const sm = nm.querySelector("small");
+    return { name: nm.querySelector("b").textContent, small: sm ? sm.textContent : null, title: nm.getAttribute("title"), over: nm.scrollHeight > nm.clientHeight + 1, height: Math.round(r.getBoundingClientRect().height) };
+  }));
+  ok(rows.length >= 2, "the calendar and odds module shows event rows");
+  let withMarket = 0;
+  for (const row of rows) {
+    const ev = base.odds.events.find((e) => e.event === row.name);
+    ok(!!ev, "the row " + row.name + " is an event of the payload");
+    const mk = ev.markets[0];
+    if (mk) {
+      withMarket++;
+      eq(row.small, (mk.outcome ? mk.outcome + ": " : "") + mk.question, "the " + row.name + " row prints its market's outcome and question under the name");
+      eq(row.title, mk.question, "and carries the whole question in its title");
+    } else {
+      eq(row.small, null, "the " + row.name + " row has no market and prints no question");
+    }
+    ok(!row.over, "the " + row.name + " row's name cell does not overflow vertically");
+    eq(row.height, 36, "the " + row.name + " row stays 36 px tall");
+  }
+  ok(withMarket >= 2, "at least two rows carry a market question");
+};
+for (const [w, h] of [[1440, 820], [1920, 1080]]) {
+  const { page, context } = await openMacro(browser, { viewport: { width: w, height: h } });
+  await settle(page);
+  await oddsCheck(page);
+  const chips = await page.$$eval("#mcM-cal .mc-chip", (a) => a.map((c) => c.textContent.trim()));
+  ok(chips.length >= 2 && chips.every((t) => /\d+%/.test(t)), `${w}x${h}: the chips still print the market's percentage`);
+  await context.close();
+}
+{
+  const { page, context } = await openMacro(browser, { viewport: { width: 1920, height: 1080 } });
+  await settle(page);
+  await moversCheck(page);
+  await context.close();
+}
+const seasonCheck = async (page) => {
+  await page.click("#mcT-season");
+  await page.waitForTimeout(200);
+  const r = await page.evaluate(() => {
+    const out = {};
+    for (const id of ["sef", "sep"]) {
+      const body = document.getElementById("mcB-" + id);
+      const heads = [...body.querySelectorAll(".mc-int.mc-h")];
+      const rows = body.querySelector(".mc-rows");
+      const h = heads[0];
+      const data = rows ? [...rows.querySelectorAll(".mc-int")].find((x) => x.children.length === 6 && x.offsetParent !== null) : null;
+      const right = (el, i) => Math.round(el.children[i].getBoundingClientRect().right);
+      out[id] = {
+        count: heads.length,
+        before: !!h && !!rows && h.nextElementSibling === rows,
+        hidden: h ? h.getAttribute("aria-hidden") : null,
+        cells: h ? [...h.children].map((c) => c.textContent) : [],
+        inRows: rows ? rows.querySelectorAll(".mc-h").length : 0,
+        gap2: h && data ? Math.abs(right(h, 1) - right(data, 1)) : 99,
+        gap4: h && data ? Math.abs(right(h, 3) - right(data, 3)) : 99,
+        note: [...body.querySelectorAll(".mc-note")].map((n) => n.textContent).join(" "),
+      };
+    }
+    return out;
+  });
+  eq(r.sef.count, 1, "the funds table has one header row");
+  ok(r.sef.before, "and it sits directly above the rows");
+  eq(r.sef.hidden, "true", "and is hidden from assistive technology, the rows carrying their own labels");
+  eq(r.sef.inRows, 0, "and is not one of the rows the fitter trims");
+  eq(r.sef.cells, ["Ticker", "Yrs", "Share up, 95%", "Up", "Average, 95%", ""], "the funds header names each column");
+  ok(r.sef.note.includes(COPY["season.key"]), "the funds note carries the key to the tags");
+  ok(r.sef.gap2 <= 2 && r.sef.gap4 <= 2, "the funds header's right-aligned columns line up with the rows");
+  eq(r.sep.count, 1, "the screen table has one header row");
+  ok(r.sep.before, "and it sits directly above the rows");
+  eq(r.sep.hidden, "true", "and is hidden from assistive technology");
+  eq(r.sep.inRows, 0, "and is not one of the rows the fitter trims");
+  eq(r.sep.cells, ["Ticker", "Yrs", "Share up, 95%", "Up", "Sector", "Passes"], "the screen header names each column");
+  ok(r.sep.gap2 <= 2 && r.sep.gap4 <= 2, "the screen header's right-aligned columns line up with the rows");
+};
+{
+  const { page, context } = await openMacro(browser);
+  await settle(page);
+  await seasonCheck(page);
+  ok(COPY["season.key"].split(/\s+/).length <= 14, "the seasonality key is at most fourteen words");
+  await context.close();
+}
+const futuresCheck = async (page) => {
+  await page.click("#mcT-futures");
+  await page.waitForTimeout(200);
+  const r = await page.evaluate(() => {
+    const notes = [...document.querySelectorAll("#mcB-ful .mc-note")];
+    return { last: notes.length ? notes[notes.length - 1].textContent : "", counts: [...document.querySelectorAll("#mcB-ful .mc-bar2 small")].map((s) => s.textContent) };
+  });
+  eq(r.last, COPY["futures.crossed"] + " " + COPY["futures.none"], "the large prints note explains the counts first and the dash second");
+  ok(!/aggressor/i.test(r.last), "and does not claim the feed reports no side");
+  ok(r.counts.length >= 1 && r.counts.every((t) => /^\d+\/\d+\/\d+( \+\d+x)?$/.test(t)), "the counts the key explains are buy/sell/no-side with an optional crossed tally");
+};
+const ratesCheck = async (page) => {
+  await page.click("#mcT-rates");
+  await page.waitForTimeout(200);
+  const rows = await page.evaluate(() => [...document.querySelectorAll("#mcM-ind .mc-eco")].map((r) => ({ name: r.children[0].textContent.trim(), chg: r.children[2] ? r.children[2].textContent.trim() : "", age: r.children[3] ? r.children[3].textContent.trim() : "", title: r.getAttribute("title") || "" })));
+  const named = rows.filter((r) => r.age !== "");
+  ok(named.length >= 6, "the economy rows carry an age column");
+  for (const r of named) {
+    ok(/^[A-Z][a-z]{2} \d{1,2} \u00b7 \d+ d old$/.test(r.age), `${r.name}: the age reads as an age (${r.age})`);
+    ok(!/release/i.test(r.title) && /days before the session/.test(r.title), `${r.name}: the title says days before the session and never a release`);
+  }
+  const by = Object.fromEntries(rows.map((r) => [r.name, r]));
+  const econ = (k) => base.economy[k];
+  eq(by.CPI.age, dayWord(econ("cpi").last[0]) + " \u00b7 " + econ("cpi").ageDays + " d old", "the CPI row prints the payload's date and age");
+  eq(by.CPI.chg, (econ("cpi").chgPrev < 0 ? "\u25bc " : "\u25b2 ") + signedPct(econ("cpi").chgPrev), "an index series keeps its relative percent");
+  eq(by.Inflation.chg.includes("%"), false, "a percent-unit series prints no percent sign in its change column");
+  ok(/ pt$/.test(by.Inflation.chg), "but prints points");
+};
+const rateWorld = macroPayload("ok", (w) => {
+  const d = w.economy.unemployment.body.data.data;
+  d[d.length - 2].value = 4.1;
+  d[d.length - 1].value = 4.2;
+});
+const pointsCheck = async (page) => {
+  await ratesCheck(page);
+  const u = await page.evaluate(() => { const r = [...document.querySelectorAll("#mcM-ind .mc-eco")].find((x) => x.children[0].textContent.trim() === "Unemployment"); return { chg: r.children[2].textContent.trim(), title: r.getAttribute("title") }; });
+  eq(u.chg, "\u25b2 +0.10 pt", "a rate going from 4.1 to 4.2 percent prints +0.10 pt");
+  ok(u.title.includes("+0.10 pt against the previous point"), "and its title says so");
+};
+{
+  const { page, context } = await openMacro(browser, { payload: rateWorld });
+  await settle(page);
+  await pointsCheck(page);
+  await context.close();
+}
+{
+  const { page, context } = await openMacro(browser);
+  await settle(page);
+  await futuresCheck(page);
+  await context.close();
+}
+
+{
   const { page, context } = await openMacro(browser, { reduced: true });
   await settle(page);
   const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length);
@@ -161,8 +317,8 @@ for (const [w, h] of SIZES) {
   await context.close();
 }
 
-async function planted(name, patch, check, payload = null) {
-  const { page, context } = await openMacro(browser, { patch, payload });
+async function planted(name, patch, check, payload = null, extra = {}) {
+  const { page, context } = await openMacro(browser, { patch, payload, ...extra });
   await settle(page).catch(() => {});
   let failed = false;
   try { await check(page); } catch { failed = true; }
@@ -258,6 +414,17 @@ await planted("the word tape in the text", plantText("From the tape."), async (p
 await planted("an address rendered", plantText("0x" + "ab".repeat(20)), async (page) => ok(!ADDRESS.test((await scanTabs(page)).text), "address"));
 await planted("a module with no source tag", { [MACRO_JS]: [['const srcSet = (m, text) => { const s = $("mcS-" + m); if (s) s.textContent = text; };', 'const srcSet = () => {};']] }, async (page) => eq((await scanTabs(page)).missingSrc, [], "src"));
 
+
+await planted("movers stamped as a live read", { [MACRO_JS]: [['srcSet("mv", srcNightly());', 'srcSet("mv", say("src.live.hero", { time: F.time(mv.asOf) }));']] }, moversCheck, null, { viewport: { width: 1920, height: 1080 } });
+await planted("an odds chip with no question", { [MACRO_JS]: [['${mk ? `<small>${esc((mk.outcome ? mk.outcome + ": " : "") + mk.question)}</small>` : ""}', ""]] }, oddsCheck);
+await planted("the seasonality tables with no header", { [MACRO_JS]: [['const seHead = (a, b) => `<div class="mc-int mc-h"', 'const seHead = (a, b) => `<div hidden class="mc-int mc-h"']] }, seasonCheck);
+await planted("the futures note dropping the counts key", { [MACRO_JS]: [['say("futures.crossed"))} ${esc(say("futures.none"))}', 'say("futures.none"))}']] }, futuresCheck);
+await planted("an age without its word", { [MACRO_JS]: [["${e.ageDays} d old</small>", "${e.ageDays} d</small>"]] }, ratesCheck);
+await planted("a rate change printed as a relative percent", { [MACRO_JS]: [['/percent/i.test(e.unit || "")', "false"]] }, pointsCheck, rateWorld);
+await planted("the first segment called Board", { [MACRO_JS]: [['[["", "Main modules"],', '[["", "Board"],']] }, async (page) => {
+  const labels = await page.$$eval("#mcSub button", (a) => a.map((b) => b.textContent.trim()));
+  eq(labels[0], "Main modules", "first segment");
+}, null, { viewport: { width: 1440, height: 900 } });
 
 const CHARTS_JS = "/assets/js/flows-macro-charts.js";
 const twoDigit = (body) => {

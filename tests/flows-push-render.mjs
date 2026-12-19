@@ -21,6 +21,10 @@ const SAID = {
   off: "Off on this device.",
   on: "On for this device.",
   unavailable: "Notifications cannot be reached right now.",
+  closed: "Notifications are not open for this site right now.",
+  failOn: "Could not turn on. Try again.",
+  failOff: "Could not turn off. Try again.",
+  failTest: "The test was not sent. Try again.",
   sent: "A test was sent to this device.",
   later: "A test was sent a moment ago. Try again in a minute.",
 };
@@ -61,7 +65,8 @@ function stubs() {
   };
 }
 
-async function open(browser, { push = true, viewport, init = {}, server = {}, served = {} } = {}) {
+async function open(browser, { push = true, viewport, init = {}, server: serverIn = {}, served = {} } = {}) {
+  const server = { ...serverIn };
   const calls = [];
   const state = { n: server.n ?? 0, testCount: 0 };
   const before = async (page) => {
@@ -73,13 +78,17 @@ async function open(browser, { push = true, viewport, init = {}, server = {}, se
       calls.push({ method: req.method(), path: u.pathname, body });
       const reply = (status, value, headers = {}) => route.fulfill({ status, contentType: "application/json", headers, body: JSON.stringify(value) });
       if (server.down) return reply(503, { error: { code: "push_unavailable", message: "x" } });
+      if (server.gone && u.pathname === "/api/flows/push" && req.method() === "GET") return reply(404, { error: { code: "push_off", message: "x" } });
       if (u.pathname === "/api/flows/push" && req.method() === "GET") return reply(200, { v: 1, mode: "owner", key: server.key || KEY, n: state.n });
       if (u.pathname === "/api/flows/push" && req.method() === "POST") {
+        if (server.failPost) return reply(503, { error: { code: "push_unavailable", message: "x" } });
         if (server.refuse) return reply(400, { error: { code: "invalid_subscription", message: "x" } });
         state.n = Math.max(state.n, 1);
         return reply(200, { ok: true, n: state.n });
       }
+      if (u.pathname === "/api/flows/push" && req.method() === "DELETE" && server.abortDelete) return route.abort();
       if (u.pathname === "/api/flows/push" && req.method() === "DELETE") { state.n = Math.max(0, state.n - 1); return reply(200, { ok: true, n: state.n }); }
+      if (u.pathname === "/api/flows/push/test" && server.failTest) return reply(503, { error: { code: "push_unavailable", message: "x" } });
       if (u.pathname === "/api/flows/push/test") {
         state.testCount++;
         return state.testCount > 1 ? reply(429, { error: { code: "rate_limited", message: "x" } }, { "Retry-After": "50" }) : reply(200, { ok: true, tally: { sent: 1 } });
@@ -88,7 +97,7 @@ async function open(browser, { push = true, viewport, init = {}, server = {}, se
     });
   };
   const w = await openWaterfall(browser, { push, viewport, before, served });
-  return { ...w, calls };
+  return { ...w, calls, server };
 }
 
 const msg = (page) => page.$eval("#wfPushMsg", (e) => e.textContent);
@@ -176,10 +185,45 @@ const SCENES = [
     const P = await page.evaluate(() => window.__push);
     want((await msg(page)) === SAID.denied && P.subscribeCalls.length === 0 && !calls.some((c) => c.method === "POST"), "REFUSED AT THE PROMPT: nothing is subscribed or sent");
   }],
-  ["a server that cannot answer", { server: { down: true } }, async ({ page }, want) => {
+  ["a server that cannot answer", { server: { down: true } }, async ({ page, server }, want) => {
     await openDialog(page);
     await settled(page, SAID.unavailable);
-    want((await msg(page)) === SAID.unavailable && JSON.stringify(await shown(page)) === JSON.stringify(["wfPushX"]), "UNAVAILABLE: a server that cannot answer is said, never shown as off");
+    want((await msg(page)) === SAID.unavailable && JSON.stringify(await shown(page)) === JSON.stringify(["wfPushRetry", "wfPushX"]), "UNAVAILABLE: a server that cannot answer is said, never shown as off, and a way to try again is offered (" + (await msg(page)) + " " + (await shown(page)) + ")");
+    server.down = false;
+    await press(page, "wfPushRetry");
+    want(await page.evaluate(() => document.activeElement && document.activeElement.id) === "wfPushX", "RETRY: focus moves to Close at once, before the button hides");
+    await settled(page, SAID.off);
+    want((await msg(page)) === SAID.off && JSON.stringify(await shown(page)) === JSON.stringify(["wfPushOn", "wfPushX"]), "and the read is made again and shows this device off (" + (await msg(page)) + ")");
+  }],
+  ["a route that is closed", { server: { gone: true } }, async ({ page }, want) => {
+    await openDialog(page);
+    await settled(page, SAID.closed);
+    want((await msg(page)) === SAID.closed && JSON.stringify(await shown(page)) === JSON.stringify(["wfPushX"]), "CLOSED: a route that answers it is switched off says so and offers nothing but Close (" + (await msg(page)) + " " + (await shown(page)) + ")");
+  }],
+  ["a failed test keeps the controls", { init: { permission: "granted", existing: { endpoint: "https://fcm.googleapis.com/fcm/send/old", key: raw(KEY) } }, server: { n: 1, failTest: true } }, async ({ page, server }, want) => {
+    await openDialog(page);
+    await settled(page, SAID.on);
+    await press(page, "wfPushTest");
+    await settled(page, SAID.on + " " + SAID.failTest);
+    want((await msg(page)) === SAID.on + " " + SAID.failTest && JSON.stringify(await shown(page)) === JSON.stringify(["wfPushOff", "wfPushTest", "wfPushX"]), "FAILED TEST: one failed action keeps the controls and names the action (" + (await msg(page)) + " " + (await shown(page)) + ")");
+    server.failTest = false;
+    await press(page, "wfPushTest");
+    await settled(page, SAID.sent);
+    want((await msg(page)) === SAID.sent, "and the next try clears the note (" + (await msg(page)) + ")");
+  }],
+  ["a failed turn on", { server: { failPost: true } }, async ({ page }, want) => {
+    await openDialog(page);
+    await settled(page, SAID.off);
+    await press(page, "wfPushOn");
+    await settled(page, SAID.off + " " + SAID.failOn);
+    want((await msg(page)) === SAID.off + " " + SAID.failOn && JSON.stringify(await shown(page)) === JSON.stringify(["wfPushOn", "wfPushX"]), "FAILED TURN ON: this device is still off, with Turn on, and the line says what failed (" + (await msg(page)) + " " + (await shown(page)) + ")");
+  }],
+  ["a failed turn off", { init: { permission: "granted", existing: { endpoint: "https://fcm.googleapis.com/fcm/send/old", key: raw(KEY) } }, server: { n: 1, abortDelete: true } }, async ({ page }, want) => {
+    await openDialog(page);
+    await settled(page, SAID.on);
+    await press(page, "wfPushOff");
+    await settled(page, SAID.on + " " + SAID.failOff);
+    want((await msg(page)) === SAID.on + " " + SAID.failOff && JSON.stringify(await shown(page)) === JSON.stringify(["wfPushOff", "wfPushTest", "wfPushX"]), "FAILED TURN OFF: this device is still on, with its controls, and the line says what failed (" + (await msg(page)) + " " + (await shown(page)) + ")");
   }],
   ["a device already on", { init: { permission: "granted", existing: { endpoint: "https://fcm.googleapis.com/fcm/send/old", key: raw(KEY) } }, server: { n: 2 } }, async ({ page, calls }, want) => {
     await openDialog(page);
@@ -239,6 +283,11 @@ try {
     { id: "scope-of-the-page", from: "const SCOPE = \"/flows/\";", to: "const SCOPE = \"/flows/waterfall/\";" },
     { id: "iphone-told-unsupported", from: "if (!supported()) return set(homeScreen() ? \"home\" : \"unsupported\");", to: "if (!supported()) return set(\"unsupported\");" },
     { id: "desktop-told-iphone-steps", from: "const homeScreen = () => typeof navigator !== \"undefined\" && navigator.standalone === false;", to: "const homeScreen = () => true;" },
+    { id: "retry-not-offered", from: "    show(\"wfPushRetry\", state.view === \"unavailable\");\n", to: "" },
+    { id: "failed-test-hides-controls", from: "set(\"on\", SAID.failTest)", to: "set(\"unavailable\")" },
+    { id: "failed-off-hides-controls", from: "set(\"on\", SAID.failOff)", to: "set(\"unavailable\")" },
+    { id: "closed-read-as-unavailable", from: "return set(\"closed\");", to: "return set(\"unavailable\");" },
+    { id: "failed-on-hides-controls", from: "set(\"off\", SAID.failOn)", to: "set(\"unavailable\")" },
     { id: "unavailable-read-as-off", from: "if (!r || !r.ok || !r.value || typeof r.value.key !== \"string\") return set(\"unavailable\");", to: "if (!r || !r.ok || !r.value || typeof r.value.key !== \"string\") return set(\"off\");" },
   ];
   let killed = 0;

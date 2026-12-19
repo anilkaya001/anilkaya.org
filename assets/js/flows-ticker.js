@@ -16,7 +16,7 @@
     noisy: "No implied earnings move: the report's premium is within the quotes' noise.",
     "no-premium": "No implied earnings move: the options carry no premium for the report.",
   });
-  const EVENT_WHY_SHORT = Object.freeze({ far: "too far out", noisy: "within quote noise", "no-premium": "none in the options" });
+  const EVENT_WHY_SHORT = Object.freeze({ far: "expiries far apart", noisy: "within quote noise", "no-premium": "none in the options" });
   const $ = (id) => document.getElementById(id);
   const statusEl = $("ftStatus");
   const gridEl = $("ftGrid");

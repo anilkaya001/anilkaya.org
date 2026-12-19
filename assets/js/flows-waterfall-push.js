@@ -16,6 +16,10 @@
     turning: "Turning on.",
     stopping: "Turning off.",
     unavailable: "Notifications cannot be reached right now.",
+    closed: "Notifications are not open for this site right now.",
+    failOn: "Could not turn on. Try again.",
+    failOff: "Could not turn off. Try again.",
+    failTest: "The test was not sent. Try again.",
     refused: "The browser did not give this device a push address.",
     sent: "A test was sent to this device.",
     later: "A test was sent a moment ago. Try again in a minute.",
@@ -36,22 +40,24 @@
   const supported = () => typeof navigator !== "undefined" && "serviceWorker" in navigator && typeof window.PushManager === "function" && typeof window.Notification === "function";
   const homeScreen = () => typeof navigator !== "undefined" && navigator.standalone === false;
 
-  const state = { view: "reading", key: null, n: null, busy: false };
+  const state = { view: "reading", key: null, n: null, busy: false, note: null };
 
   function render() {
     const msg = $("wfPushMsg");
     if (!msg) return;
     let line = SAID[state.view] || SAID.unavailable;
     if (state.view === "on" && Number.isSafeInteger(state.n) && state.n > 1) line += " " + (state.n - 1) + (state.n === 2 ? " other device also receives them." : " other devices also receive them.");
+    if (state.note) line += " " + state.note;
     msg.textContent = line;
     const show = (id, on) => { const b = $(id); if (b) { b.hidden = !on; b.disabled = state.busy; } };
     const on = state.view === "on" || state.view === "sent" || state.view === "later";
     show("wfPushOn", state.view === "off" || state.view === "refused");
+    show("wfPushRetry", state.view === "unavailable");
     show("wfPushOff", on);
     show("wfPushTest", on);
   }
 
-  const set = (view) => { state.view = view; render(); };
+  const set = (view, note = null) => { state.view = view; state.note = note; render(); };
 
   async function api(method, path, body) {
     const init = { method, credentials: "same-origin", headers: { Accept: "application/json" } };
@@ -86,6 +92,7 @@
     set("reading");
     let r;
     try { r = await api("GET", API); } catch { r = null; }
+    if (r && r.status === 404) return set("closed");
     if (!r || !r.ok || !r.value || typeof r.value.key !== "string") return set("unavailable");
     state.key = r.value.key;
     state.n = Number.isSafeInteger(r.value.n) ? r.value.n : null;
@@ -117,7 +124,7 @@
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(state.key) });
       const r = await api("POST", API, sub.toJSON());
       state.busy = false;
-      if (!r.ok) return set(r.status === 400 ? "refused" : "unavailable");
+      if (!r.ok) return r.status === 400 ? set("refused") : set("off", SAID.failOn);
       state.n = Number.isSafeInteger(r.value && r.value.n) ? r.value.n : state.n;
       return set("on");
     } catch {
@@ -140,19 +147,20 @@
       return set("off");
     } catch {
       state.busy = false;
-      return set("unavailable");
+      return set("on", SAID.failOff);
     }
   }
 
   async function test() {
     if (state.busy) return;
     state.busy = true;
+    state.note = null;
     render();
     let r = null;
     try { r = await api("POST", API + "/test"); } catch { r = null; }
     state.busy = false;
     if (r && r.status === 429) return set("later");
-    return set(r && r.ok ? "sent" : "unavailable");
+    return r && r.ok ? set("sent") : set("on", SAID.failTest);
   }
 
   let wired = false;
@@ -163,6 +171,7 @@
     on("wfPushOn", enable);
     on("wfPushOff", disable);
     on("wfPushTest", test);
+    on("wfPushRetry", () => { const x = $("wfPushX"); if (x) x.focus(); refresh(); });
     on("wfPushX", () => { const d = $("wfPushDlg"); if (d && d.open) d.close(); });
   }
 

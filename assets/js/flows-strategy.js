@@ -8,6 +8,19 @@
   const C = UI.chart;
 
   const $ = (id) => document.getElementById(id);
+  const GRADE_WHY = {
+    "risk.undefined": "A short option's loss is not fenced by a spread, so the grade stops at 2.",
+    "edge.none": "No edge can be computed without a real-world figure.",
+    "edge.small": "The real-world expected value is under twice the cost of trading.",
+    "edge.sign-flips": "The edge changes sign between the real-world laws tried.",
+    "model.none": "This name's card publishes no real-world law.",
+    "card.stale": "The card is older than the session it describes, which caps the grade.",
+    "liq.not-tight": "The spread is over 5% of the mid or open interest is under 500.",
+    "liq.slippage": "Selling into the bid gives up over a fifth of the most it can make.",
+    "event.smooth-slice": "A report falls inside this expiry and the smile does not separate its jump.",
+    "event.few-moves": "Only three to five past report moves are on record to weigh the event.",
+    "event.q-equals-p": "Fewer than three past report moves are on record, so the event cannot be weighed.",
+  };
   const T = (k, o) => { const n = document.querySelector('#sgCopy [data-k="' + k + '"]'); const t = n ? n.textContent.replace(/\s+/g, " ").trim() : ""; return o ? t.replace(/\{(\w+)\}/g, (m, x) => (x in o ? o[x] : m)) : t; };
   const entry = $("sgEntry"), input = $("sgTicker"), statusEl = $("sgStatus"), pickHost = $("sgPick"), grid = $("sgGrid");
   const titleEl = $("sgTitle"), subEl = $("sgSub"), pxEl = $("sgPx"), hero = $("sgHero");
@@ -526,13 +539,15 @@
       return b;
     }));
     if (st.custom) {
-      const b = h("button", { type: "button", class: "tl-tile is-on", role: "radio", "aria-checked": "true", "data-family": "custom", tabindex: "0" },
-        C.payoff(null, { shape: customShape() }), h("span", { class: "tl-tile-n" }, "Custom"), h("span", { class: "tl-tile-m" }, st.legs.length + (st.legs.length === 1 ? " leg" : " legs")));
+      const n = st.legs.length + (st.legs.length === 1 ? " leg" : " legs"), unc = riskOf(st.legs) === "undefined";
+      const b = h("button", { type: "button", class: "tl-tile is-on", role: "radio", "aria-checked": "true", "aria-label": "Custom, " + n + (unc ? ", uncovered" : ""), "data-family": "custom", tabindex: "0" },
+        C.payoff(null, { shape: customShape() }), h("span", { class: "tl-tile-n" }, "Custom"), h("span", { class: "tl-tile-m" }, n),
+        unc ? h("span", { class: "tl-risk", title: "Uncovered: a sold option no other leg covers", "aria-hidden": "true" }, glyph("uncovered")) : null);
       el.tiles.prepend(b);
     }
     el.tiles.scrollLeft = keep;
     const on = el.tiles.querySelector(".is-on");
-    if (on && on.dataset.family !== "custom" && st.tileShown !== on.dataset.family) {
+    if (on && st.tileShown !== on.dataset.family) {
       st.tileShown = on.dataset.family;
       requestAnimationFrame(() => centre(el.tiles));
     }
@@ -974,7 +989,7 @@
     put(m.vg, gusd(g && g.vegaPt), { state: stt, unit: "/pt", tone: t(g && g.vegaPt), animate });
     put(m.th, gusd(g && g.thetaDay), { state: stt, unit: "/day", tone: t(g && g.thetaDay), animate });
     const capv = r ? r.capital : null;
-    put(m.cap, usd(capv && capv.value), { state: stt, sub: capv ? (capv.kind === "reg-t" ? "Reg-T proxy" : capv.kind === "stock" ? "With stock" : "Max loss") : null, animate });
+    put(m.cap, usd(capv && capv.value), { state: stt, sub: capv ? (capv.kind === "reg-t" ? "Reg-T, not max loss" : capv.kind === "stock" ? "With stock" : "Max loss") : null, animate });
     put(m.ror, r && isNum(r.score) !== null ? F.pct(r.score, 1, true) : DASH, { state: stt || (r && isNum(r.score) === null ? { state: "unavailable", reason: "Return on capital needs the real-world expected value: " + lawWhy() + "." } : null), sub: "EV ÷ capital", tone: t(r && r.score), animate });
   }
 
@@ -1030,7 +1045,7 @@
         h("button", { type: "button", class: "tl-ib", "aria-label": "One more of " + legName(l), onclick: () => bump(i, 1) }, "+"));
       return h("div", { class: "tl-leg", role: "listitem", "data-leg": String(i) },
         h("span", { class: "ui-badge", "data-tone": l.type === "C" ? "up" : l.type === "P" ? "down" : null, "aria-label": l.type === "C" ? "Call" : l.type === "P" ? "Put" : "Stock" }, badge),
-        h("button", { type: "button", class: "tl-bs", "data-side": l.side > 0 ? "long" : "short", "aria-label": (l.side > 0 ? "Long" : "Short") + ": switch " + legName(l) + " to " + (l.side > 0 ? "short" : "long"), onclick: () => flip(i) }, l.side > 0 ? "Buy" : "Sell"),
+        h("button", { type: "button", class: "tl-bs", "data-side": l.side > 0 ? "long" : "short", "aria-label": (l.side > 0 ? "Buy" : "Sell") + ": " + legName(l) + ", switch to " + (l.side > 0 ? "sell" : "buy"), onclick: () => flip(i) }, l.side > 0 ? "Buy" : "Sell"),
         h("span", { class: "tl-leg-m" }, h("b", { class: "tl-num" }, l.type === "S" ? String(l.qty * LOT) : kf(l.K)), h("span", null, l.type === "S" ? "shares at " + F.px(S) : (l.type === "C" ? "call" : "put") + " " + UI.MID + " " + F.day(l.expiry))),
         h("span", { class: "tl-leg-x" },
           h("span", { class: "tl-leg-c tl-num", title: "Delta per share, signed by side" }, h("small", null, "Δ"), del === null ? DASH : sg(del) + Math.abs(del).toFixed(2)),
@@ -1055,7 +1070,17 @@
     toCustom();
     reprice();
   }
-  function flip(i) { const l = st.legs[i]; if (!l) return; l.side = -l.side; toCustom(); reprice(); }
+  function flip(i) {
+    const l = st.legs[i];
+    if (!l) return;
+    l.side = -l.side;
+    toCustom();
+    reprice();
+    const m = st.mods, v = (w) => { const n = w.querySelector(".ui-metric-n"); return n ? n.dataset.value || n.textContent : DASH; };
+    UI.announce(legName(l) + ". " + m.cost._label + " " + v(m.cost) + ", max loss " + v(m.maxL) + ".");
+    const b = m.legs.querySelector('[data-leg="' + i + '"] .tl-bs');
+    if (b) b.focus({ preventScroll: true });
+  }
   function removeLeg(i) { st.legs.splice(i, 1); toCustom(); reprice(); }
   function addLeg() {
     const e = st.setup && st.setup.expiries.get(st.expiry);
@@ -1433,11 +1458,11 @@
         ["EV at natural, real world", usd(e.pNatural, true)],
         ["EV range across laws", e.pBand ? usd(e.pBand[0], true) + " to " + usd(e.pBand[2], true) : DASH],
         ["Tail, worst 5%", r.tail ? usd(r.tail.cvar5P, true) : DASH],
-        ["Grade", r.grade + " of 3" + (r.gradeWhy && r.gradeWhy.length ? " " + UI.MID + " " + r.gradeWhy.join(", ") : "")],
+        ["Grade", r.grade + " of 3"],
       ] : [],
       sections: [
         { title: "Expected value", lines: [T("odds-ev")] },
-        { title: "Grade", lines: [T("odds-grade")] },
+        { title: "Grade", lines: [T("odds-grade"), ...(r && r.gradeWhy ? r.gradeWhy.map((c) => GRADE_WHY[c] || Q.codeText(c) || c) : [])] },
       ],
       notes: [es.state !== "ok" ? es.reason : r && p.popP === null ? "No real-world figure: " + lawWhy() + "." : null],
     };
@@ -1460,14 +1485,14 @@
         ["Beta-weighted delta", bw === null ? DASH : sg(bw) + Math.abs(bw).toFixed(1) + " " + idxName + " share-equivalents"],
         ["Gamma", usd(g.gamma$1pct, true) + " of delta per 1% move"], ["Vega", usd(g.vegaPt, true) + " per volatility point"],
         ["Theta", usd(g.thetaDay, true) + " per day"], ["Vanna", usd(g.vannaPt$, true) + " of delta per vol point"], ["Charm", usd(g.charmDay$, true) + " of delta per day"],
-        ["Capital", r.capital ? usd(r.capital.value) + " " + UI.MID + " " + r.capital.kind : DASH],
+        ["Capital", r.capital ? usd(r.capital.value) + " " + UI.MID + " " + ({ "reg-t": "Reg-T estimate", stock: "with stock", defined: "max loss" }[r.capital.kind] || r.capital.kind) : DASH],
       ] : [],
       sections: [{
         title: "Beta-weighted delta",
         lines: [bw === null
           ? T("greeks-bw")
           : "delta × beta × (this name's price ÷ " + idxName + "'s price) = " + sg(sh) + Math.abs(sh).toFixed(1) + " × " + beta.toFixed(2) + " × (" + F.px(S) + " ÷ " + F.px(idx) + "). Weighted to " + idxName + "; against a different index it is a different number."],
-      }, { title: "Return", lines: [T("greeks-ror")] }],
+      }, { title: "Capital", lines: ["Defined risk: the most it can lose. Uncovered: Reg-T estimate, not the worst case."] }, { title: "Return", lines: [T("greeks-ror")] }],
     };
   }
 

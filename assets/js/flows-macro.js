@@ -225,7 +225,7 @@
     if (!ev.length) return put("cal", `<p class="mc-note">${esc(say("odds.none"))}</p>`);
     const rows = ev.map((e) => {
       const mk = e.markets[0];
-      return `<div class="mc-row c3"><span class="nm"><b>${esc(e.event)}</b></span><span class="r"><small>${esc(evWhen(e))}</small></span><span class="r">${mk ? priceOf(mk) : `<span class="mc-why" title="${esc(say("odds.none"))}">${DASH}<span class="visually-hidden"> ${esc(say("odds.none"))}</span></span>`}</span></div>`;
+      return `<div class="mc-row c3"><span class="nm"${mk ? ` title="${esc(mk.question)}"` : ""}><b>${esc(e.event)}</b>${mk ? `<small>${esc((mk.outcome ? mk.outcome + ": " : "") + mk.question)}</small>` : ""}</span><span class="r"><small>${esc(evWhen(e))}</small></span><span class="r">${mk ? priceOf(mk) : `<span class="mc-why" title="${esc(say("odds.none"))}">${DASH}<span class="visually-hidden"> ${esc(say("odds.none"))}</span></span>`}</span></div>`;
     });
     put("cal", `<div class="mc-rows">${rows.join("")}</div><p class="mc-note">${esc(say("odds.price", { p: "" }).replace(/\s+:/, ":"))}</p>`);
     srcSet("cal", srcNightly());
@@ -238,7 +238,7 @@
     const row = (r) => `<div class="mc-row"><span><a href="/flows/ticker/?t=${encodeURIComponent(r[0])}"><b>${esc(r[0])}</b></a></span><span class="r">${px(r[1], 2)}</span><span class="r">${num(r[2]) === null ? dashEl("unit") : chg(r[2])}</span><span class="r"><small>${r[3] === null ? DASH : esc(F.int(r[3]))}</small></span></div>`;
     const list = (name, rows) => `<p class="mc-line"><b>${name}</b></p><div class="mc-rows">${rows.slice(0, 3).map(row).join("")}</div>`;
     put("mv", list("Gainers", mv.gainers) + list("Losers", mv.losers) + (mv.unit === "unknown" ? `<p class="mc-note">${esc(say("movers.unit"))}</p>` : ""));
-    srcSet("mv", mv.asOf ? say("src.live", { time: F.time(mv.asOf) }) : srcNightly());
+    srcSet("mv", srcNightly());
   }
 
   function paintCurve() {
@@ -284,8 +284,11 @@
     const rows = ECON.map(([k, name]) => {
       const e = m.economy[k];
       if (!e || e.status !== "ok") return `<div class="mc-eco"><span><b>${esc(name)}</b></span><span class="r">${dashEl(e ? e.why || e.status : "failed")}</span><span></span><span class="r"><small>${esc(say("series.unit"))}</small></span><span></span></div>`;
-      const ch = num(e.chgPrev);
-      return `<div class="mc-eco" title="${esc(say("series.age", { date: F.day(e.last[0]), days: e.ageDays }) + " " + say("series.prevrelease", { chg: ch === null ? DASH : F.pct(ch, 2, true), date: F.day(e.prev[0]) }))}"><span><b>${esc(name)}</b></span><span class="r">${px(e.last[1], 2)} <small>${esc(e.unit)}</small></span><span class="r">${ch === null ? DASH : chg(ch)}</span><span class="r"><small>${esc(F.day(e.last[0]))} · ${e.ageDays} d</small></span><span class="r">${sparkOf(pointsOf(e.spark))}</span></div>`;
+      const pt = /percent/i.test(e.unit || "") && num(e.last[1]) !== null && num(e.prev[1]) !== null;
+      const dpt = pt ? e.last[1] - e.prev[1] : null;
+      const ch = pt ? (Math.abs(dpt) < 1e-9 ? 0 : dpt) : num(e.chgPrev);
+      const said = ch === null ? DASH : pt ? F.signed(ch, 2) + " pt" : F.pct(ch, 2, true);
+      return `<div class="mc-eco" title="${esc(say("series.age", { date: F.day(e.last[0]), days: e.ageDays }) + " " + say("series.prevrelease", { chg: said, date: F.day(e.prev[0]) }))}"><span><b>${esc(name)}</b></span><span class="r">${px(e.last[1], 2)} <small>${esc(e.unit)}</small></span><span class="r">${ch === null ? DASH : pt ? `<span class="mc-chg ${toneOf(ch)}">${glyphOf(ch)} ${said}</span>` : chg(ch)}</span><span class="r"><small>${esc(F.day(e.last[0]))} · ${e.ageDays} d old</small></span><span class="r">${sparkOf(pointsOf(e.spark))}</span></div>`;
     });
     put("ind", `<div class="mc-rows">${rows.join("")}</div>`);
     srcSet("ind", srcNightly());
@@ -426,7 +429,7 @@
       return `<div class="mc-bar2"><span><b>${p}</b></span><span class="mc-bar3" data-p="${p}">${S.painters ? S.painters.split(b) : ""}</span><span class="r"><small>${b.buy[0]}/${b.sell[0]}/${b.none[0]}${b.crossed[0] ? " +" + b.crossed[0] + "x" : ""}</small></span></div>`;
     });
     const top = (lg.top || []).slice(0, 6).map((t) => `<div class="mc-row"><span><small>${esc(F.time(t[0]))}</small> <b>${esc(t[1])}</b></span><span class="r">${t[3] === "buy" ? "▲" : t[3] === "sell" ? "▼" : "–"} ${esc(F.int(t[4]))}</span><span class="r">${px(t[5], 2)}</span><span></span></div>`);
-    put("ful", `<p class="mc-line">${esc(say("futures.window", { from: F.time(lg.window[0]), to: F.time(lg.window[1]) }))}</p>${rows.join("")}<div class="mc-rows">${top.join("")}</div><p class="mc-note">${esc(say("futures.none"))} ${esc(say("futures.crossed"))}</p>`);
+    put("ful", `<p class="mc-line">${esc(say("futures.window", { from: F.time(lg.window[0]), to: F.time(lg.window[1]) }))}</p>${rows.join("")}<div class="mc-rows">${top.join("")}</div><p class="mc-note">${esc(say("futures.crossed"))} ${esc(say("futures.none"))}</p>`);
     srcSet("ful", S.live.futures ? srcLive(S.live.futures) : srcNightly());
   }
 
@@ -461,6 +464,8 @@
     if (S.painters) S.painters.histBig($("mcOddHist"), mk.history);
   }
 
+  const seHead = (a, b) => `<div class="mc-int mc-h" aria-hidden="true"><span>Ticker</span><span class="r">Yrs</span><span>Share up, 95%</span><span class="r">Up</span><span>${a}</span><span class="r">${b}</span></div>`;
+
   function seasonRow(r) {
     const t = r[0];
     if (r[2] === null) return `<div class="mc-int"><span><b>${esc(t)}</b></span><span class="r">${r[1]}</span><span class="r" style="grid-column: 3 / 7">${esc(say("season.few"))}</span></div>`;
@@ -477,7 +482,7 @@
     const slot = S.seg.season;
     const seg = `<div class="mc-seg" role="group" aria-label="Month">${[["this", "This month"], ["next", "Next month"]].map(([k, l]) => `<button type="button" data-se="${k}" aria-pressed="${k === slot}">${l}</button>`).join("")}</div>`;
     const rows = (m.seasonality.funds[slot] || []).map(seasonRow);
-    put("sef", `${seg}<p class="mc-note">${esc(say("season.def"))}</p><div class="mc-rows">${rows.join("")}</div>`);
+    put("sef", `${seg}<p class="mc-note">${esc(say("season.def"))} ${esc(say("season.key"))}</p>${seHead("Average, 95%", "")}<div class="mc-rows">${rows.join("")}</div>`);
     srcSet("sef", srcNightly());
     $("mcB-sef").querySelectorAll("[data-se]").forEach((b) => b.addEventListener("click", () => { S.seg.season = b.dataset.se; paintSeasonFunds(); paintSeasonScreen(); }));
   }
@@ -493,7 +498,7 @@
       const lo = r[4], hi = r[5];
       return `<div class="mc-int" role="group" aria-label="${esc(r[0] + ". " + say("season.cell", { k: r[3], n: r[2], lo: F.pct(lo, 0), hi: F.pct(hi, 0) }))}"><span><a href="/flows/ticker/?t=${encodeURIComponent(r[0])}"><b>${esc(r[0])}</b></a></span><span class="r">${r[2]}</span><span class="r">${S.painters ? S.painters.interval(lo, hi, r[3] / r[2]) : ""}</span><span class="r">${r[3]}/${r[2]}</span><span><small>${esc(r[1] || "")}</small></span><span class="r">${ok ? "✓" : ""}</span></div>`;
     });
-    put("sep", head + `<div class="mc-rows">${rows.join("")}</div>`);
+    put("sep", head + seHead("Sector", "Passes") + `<div class="mc-rows">${rows.join("")}</div>`);
     srcSet("sep", srcNightly());
   }
 
@@ -561,7 +566,7 @@
     const sub = $("mcSub");
     let entries = [];
     if (fit === "XS") entries = kept.map((m) => [m.dataset.m, m.dataset.short]);
-    else if (hidden.length) entries = [["", "Board"], ...hidden.map((m) => [m.dataset.m, m.dataset.short])];
+    else if (hidden.length) entries = [["", "Main modules"], ...hidden.map((m) => [m.dataset.m, m.dataset.short])];
     if (fit === "XS" && (S.solo === null || !kept.some((m) => m.dataset.m === S.solo))) S.solo = kept.length ? kept[0].dataset.m : null;
     if (fit !== "XS" && S.solo !== null && !hidden.some((m) => m.dataset.m === S.solo)) S.solo = null;
     mods.forEach((m) => { m.classList.toggle("is-off", (fit !== "XS" && S.solo === null && !shown.includes(m)) || (S.solo !== null && S.solo !== m.dataset.m) || DROPPED[fit].includes(m.dataset.m)); if (S.solo === m.dataset.m) m.setAttribute("data-on", ""); else m.removeAttribute("data-on"); });

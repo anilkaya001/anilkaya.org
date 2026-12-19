@@ -142,6 +142,7 @@ for (const [w, h] of VIEWS) {
   ok(gl.h <= 44.5 && gl.h >= 43.5, "and is one fixed line of 44 px");
   ok(gl.text.includes("The 65 call for Nov 20 looks cheap."), "it carries the lead call's headline");
   ok(gl.text.includes("Up") && gl.text.includes("Leaning"), "and the stance chip");
+  ok(gl.text.startsWith("Priced calls"), "under the label Priced calls");
   await g.page.click("#ftReadRail .orc-gl-b");
   await sleep(450);
   const sheet = await g.page.evaluate(() => ({ open: !document.querySelector(".orc-sheet").hidden, cards: document.querySelectorAll(".orc-sec[aria-label='SYO001'] .orc-card").length, hl: [...document.querySelectorAll(".orc-sec[aria-label='SYO001'] .orc-hl")].map((n) => n.textContent) }));
@@ -178,7 +179,52 @@ for (const [key, rec, want] of [["SYO002", FX.CALM(), "Nothing stands out."], ["
   eq((gl.text.match(/No view/g) || []).length, 1, `${key} ${rec.stance.lean}/${rec.stance.conviction}: a name with no view says No view once, not three times (${gl.text})`);
   ok(gl.chip.endsWith("No view") && gl.i === 0 && gl.lean === "none", `and the chip carries no second conviction word nor a lean it does not hold (${gl.chip})`);
   ok(gl.text.includes(want), `the line says why there is no view instead (${gl.text})`);
+  ok(gl.text.startsWith("Priced calls"), `the block is labelled by what it judges (${gl.text})`);
   await g.close();
+}
+
+const RAIL = `<section id="ftHero"><div id="ftReadRail" style="display:flex;flex-direction:column;width:360px;height:300px"><p class="ft-rail-lead">The reading.</p><div class="ft-foot">foot</div></div></section>`;
+const TITLE = "Neuron\u2019s view: live flow and this name\u2019s read. Questions go in Ask.";
+
+async function failedGlance(mode, want, mutate) {
+  const fails = [];
+  const need = (c, m) => { if (!c) fails.push(m); };
+  const w = await open(browser, { url: TICKER_URL("SYO001"), slug: "ticker", html: harnessHtml({ mode: "on", slug: "ticker", active: "ticker", body: RAIL }), records: RECORDS, topBody: FX.top(), oracle: mode, mutate });
+  await waitOracle(w.page);
+  await w.page.evaluate(() => window.FlowsUI.oracle.glance(document.getElementById("ftReadRail"), "SYO001"));
+  await w.page.waitForFunction(() => { const t = document.querySelector("#ftReadRail .orc-gl-t"); return t !== null && t.textContent !== "Reading\u2026"; }, null, { timeout: 15000 }).catch(() => null);
+  await settle(w.page, 300);
+  const text = await w.page.evaluate(() => { const b = document.querySelector("#ftReadRail .orc-glance"); return b ? b.textContent : ""; });
+  need(text === "Priced calls" + want, `the ${mode} read says ${want} under its own label (${text})`);
+  need(!text.includes("Resting") && !text.includes("No view for this name"), `and no longer says there is no view (${text})`);
+  await w.page.click("#ftReadRail .orc-gl-b");
+  await sleep(450);
+  const sec = await w.page.evaluate(() => { const n = document.querySelector(".orc-sec[aria-label='SYO001']"); return n ? { text: n.innerText, retry: !!n.querySelector(".orc-retry") } : null; });
+  if (mode === "failed") need(!!sec && /could not be read/.test(sec.text) && sec.retry, "the sheet it opens says the same and offers Retry");
+  else need(!!sec && /not published a view/.test(sec.text), "the sheet it opens says no view is published");
+  await w.close();
+  return fails;
+}
+
+async function orbTitle(mutate) {
+  const w = await open(browser, { mutate, records: RECORDS, topBody: FX.top() });
+  await waitOracle(w.page);
+  const o = await w.page.evaluate(() => { const b = document.querySelector(".orc-orb"); return { title: b.getAttribute("title"), label: b.getAttribute("aria-label") }; });
+  await w.close();
+  return o;
+}
+
+{
+  for (const [mode, want] of [["failed", "The view could not be read."], ["absent", "No view published yet."]]) {
+    eq(await failedGlance(mode, want, {}), [], `the rail's block words a ${mode} read as a ${mode} read, under the label Priced calls`);
+    ok((await failedGlance(mode, want, { "flows-oracle.js": (t) => t.replace(want, "Resting. No view for this name.") })).length > 0, `planted wrong build "the old ${mode} line" is caught`);
+  }
+  ok((await failedGlance("failed", "The view could not be read.", { "flows-oracle.js": (t) => t.split('"Priced calls"').join('"Neuron"') })).length > 0, 'planted wrong build "the rail block labelled Neuron again" is caught');
+  const o = await orbTitle({});
+  eq(o.title, TITLE, "the round Neuron button says what it opens and where questions go");
+  ok(o.title.split(/\s+/).length <= 14 && o.title.includes("Ask") && !/\b(will|should|expect|forecast|predict|buy|sell)\b/i.test(o.title), "in at most fourteen words, with no forecast or advice word");
+  ok(/^Neuron, /.test(o.label), `and keeps its accessible name (${o.label})`);
+  ok((await orbTitle({ "flows-oracle.js": (t) => t.replace(/title: "Neuron\u2019s view[^"]*", /, "") })).title === null, 'planted wrong build "a button with no title" is caught');
 }
 
 {

@@ -410,6 +410,10 @@ eq(said && said[1], String(capped.rows),
 const capInfo = await readInfo("#bdMod .ui-mod-h .ui-info");
 ok(/Shown\s*8 of 12/.test(capInfo),
    `and the board's disclosure states the same excerpt as a fact, so a sighted reader gets it too (${capInfo.slice(0, 200)})`);
+ok(!/95th pct/.test(capInfo) && !/ \u00b7 built /.test(capInfo) && !/inside the \u00b1/.test(capInfo),
+   `the board's disclosure does not repeat its status line under Reading (${capInfo.slice(-260)})`);
+ok(/Inside the band\s*118 of 130/.test(capInfo) && /Built\s/.test(capInfo) && /Scores are a ranked attention signal/.test(capInfo),
+   `while the facts table and the reading sentence stay (${capInfo.slice(0, 400)})`);
 
 await put("board:short", {
   ...board("short", false), rows: [], deadBand: 1, scored: 130, neutral: 130,
@@ -588,6 +592,13 @@ ok(/spread 0\.71 composite units \(95th pct of \|residual\|, not the score's sca
 ok(/1 new to this side since the previously published board/.test(foot.status),
    "the warm board's memory clause is unchanged: one name new, against the row count this same line opens with");
 eq(foot.statusKind, null, "a board with rows carries no silence mark on its status line");
+{
+  const info = await readInfo("#bdMod .ui-mod-h .ui-info");
+  ok(!/95th pct/.test(info) && !/ \u00b7 built /.test(info) && !/inside the \u00b1/.test(info),
+     `a board with a spread keeps the jargon out of its disclosure's Reading (${info.slice(-300)})`);
+  ok(/Spread\s*0\.71 composite units/.test(info) && /Built\s/.test(info) && /Scores are a ranked attention signal/.test(info),
+     `while the Spread row, the Built row and the reading sentence stay (${info.slice(0, 500)})`);
+}
 
 {
   const strip = await page.evaluate(() => [...document.querySelectorAll('#flowsBody [data-col="strip"]')]

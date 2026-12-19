@@ -251,6 +251,8 @@ async function battery(browser, served = {}) {
   await fill("#wfFind", "");
   await page.waitForTimeout(150);
 
+  const tools = await page.evaluate(() => [...document.querySelectorAll(".wf-ibtn")].map((b) => [b.id, b.getAttribute("aria-label"), b.getAttribute("title")]));
+  want(tools.length >= 2 && tools.every(([, name, title]) => !!name && title === name), "icons");
   await page.click("#wfInfoBtn");
   const lead = await page.evaluate(() => [...document.querySelectorAll("#wfInfoB p")].map((p) => p.textContent));
   want(lead[0].includes("from 0 to 100.") && lead[0].includes("Flag from " + FALL_RULE.flagAt + ", strong from " + FALL_RULE.strongAt + ".") && lead[0].split(" ").length < 45 && !lead.slice(1).some((t) => t.includes("Flag from ")), "info");
@@ -455,6 +457,17 @@ try {
       if (view !== "all") { await o.page.click(`#wfSeg3 .ui-seg-i:nth-of-type(${["prints", "session", "detail"].indexOf(view) + 1})`); await W.settle(o.page); }
       const a = await o.page.evaluate(audit, null);
       eq(a.h1, 1, `one heading at ${width}x${height} ${view}`);
+      const sub = await o.page.evaluate(() => {
+        const e = document.querySelector(".wf-sub");
+        if (!e) return null;
+        const r = e.getBoundingClientRect();
+        const st = document.getElementById("wfStamp").getBoundingClientRect();
+        const order = [...document.querySelector(".wf-title").children].map((c) => c.id || c.className);
+        return { text: e.textContent, w: r.width, cut: e.scrollWidth > e.clientWidth, above: r.top < st.top, order };
+      });
+      ok(sub && sub.text === "Option prints scored as they print" && sub.w > 0 && !sub.cut, `the title row says what the page is, uncut, at ${width}x${height} ${view} (${JSON.stringify(sub)})`);
+      eq(sub.order.indexOf("fxTitle") < sub.order.indexOf("wf-sub") && sub.order.indexOf("wf-sub") < sub.order.indexOf("wfStamp"), true, `after the heading and before the stamp at ${width}x${height} ${view}`);
+      if (width < 900) ok(sub.above, `and on its own line above the stamp at ${width}x${height} ${view}`);
       ok(a.sh <= a.ih + 1 && a.sw <= a.iw + 1, `no page scroll at ${width}x${height} ${view} (${a.sw}x${a.sh} in ${a.iw}x${a.ih})`);
       eq(a.clipped, [], `nothing cut at ${width}x${height} ${view}`);
       eq(a.small, [], `no target under 24 px at ${width}x${height} ${view}`);

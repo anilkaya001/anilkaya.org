@@ -778,6 +778,11 @@
     drawPlot();
     paintLists();
     renderSel();
+    const cur = S.model.all.find((x) => x.t === S.sel);
+    if (cur && !match(cur)) {
+      const L = lists(S.model), top = [...L.now, ...L.apart].find((x) => x.z !== null) || L.ok[0];
+      if (top) { const pinned = /(^|&)t=/.test(location.hash.slice(1)); select(top.t); if (!pinned) keep({ t: "" }); }
+    }
   }
 
   function openMore() {

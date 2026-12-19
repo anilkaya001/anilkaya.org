@@ -29,6 +29,7 @@ function shellBattery(S) {
     const on = S.memberShell(raw, { slug, on: true, exportOpen: false });
     eq(count(on, S.MEMBER_ROOT), 1, slug + ": one member root");
     eq(count(on, 'data-member-open="since"'), 1, slug + ": one Since button in the toolbar");
+    ok(on.includes('data-member-open="since" aria-haspopup="dialog" aria-label="Since your last visit" title="Since your last visit"'), slug + ": the Since button has a title, so the icon-only form has a tooltip");
     eq(count(on, 'data-member-open="list"'), slug === "watch" ? 2 : 1, slug + ": the list button in the toolbar" + (slug === "watch" ? " and the board header" : ""));
     ok(on.indexOf('data-member-open="since"') < on.indexOf(FRESH), slug + ": the buttons stand before the freshness pill");
     eq(count(on, FRESH), 1, slug + ": the pill anchor is still there once");
@@ -165,6 +166,7 @@ const STYLE_MUTANTS = [
 ];
 
 const SHELL_MUTANTS = [
+  ["the Since button without a title", [[' title="Since your last visit"', ""]]],
   ["the idempotence guard dropped", [[" || html.includes(MEMBER_ROOT)", ""]]],
   ["every slug allowed", [[" || !SLUGS.has(slug)", ""]]],
   ["a string read as on", [["on !== true", "on !== true && on !== 'on'"]]],

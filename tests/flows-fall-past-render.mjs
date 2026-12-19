@@ -53,17 +53,21 @@ async function world(browser, { viewport, days = DAYS, served = {}, failDay = "2
   const w = await openWaterfall(browser, { viewport, served: { "/api/flows/neuron-live": JSON.stringify(LIVE), ...served } });
   const asked = [];
   const recAsked = [];
-  const state = { failDay, days, rec };
+  const state = { failDay, days, rec, recStatus: 503, recAbort: false, daysStatus: 503, daysAbort: false };
   await w.page.route("**/api/flows/fall-record", (route) => {
     recAsked.push(1);
+    if (state.rec === null && state.recAbort) return route.abort();
     return state.rec === null
-      ? route.fulfill({ status: 503, contentType: "application/json", body: '{"error":{"code":"store_unreadable","message":"x"}}' })
+      ? route.fulfill({ status: state.recStatus, contentType: "application/json", body: '{"error":{"code":"store_unreadable","message":"x"}}' })
       : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state.rec) });
   });
   w.page.on("request", (r) => { const u = new URL(r.url()); if (/fall-day|flows-waterfall-past|flows-export/.test(u.pathname)) asked.push(u.pathname + u.search); });
-  await w.page.route("**/api/flows/fall-days", (route) => (state.days === null
-    ? route.fulfill({ status: 503, contentType: "application/json", body: '{"error":{"code":"store_unreadable","message":"x"}}' })
-    : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state.days) })));
+  await w.page.route("**/api/flows/fall-days", (route) => {
+    if (state.days === null && state.daysAbort) return route.abort();
+    return state.days === null
+      ? route.fulfill({ status: state.daysStatus, contentType: "application/json", body: '{"error":{"code":"store_unreadable","message":"x"}}' })
+      : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state.days) });
+  });
   await w.page.route("**/api/flows/fall-day?*", (route) => {
     const d = new URL(route.request().url()).searchParams.get("d");
     if (d === state.failDay) return route.fulfill({ status: 503, contentType: "application/json", body: '{"error":{"code":"store_unreadable","message":"x"}}' });
@@ -217,10 +221,12 @@ async function battery(browser, served = {}) {
       await w2.page.click("#wfTabs .ui-seg-i:nth-of-type(4)");
       await w2.page.waitForFunction(() => /The record could not be read\./.test(document.querySelector("#wfRecord").textContent), null, { timeout: 8000 });
       want((await recordOf(w2.page)).rows.length === 0, "FAILED: a record that cannot be read says so and draws no table");
+      want((await recordOf(w2.page)).msg === "The record could not be read. The store did not answer. Retry", "CAUSE: the first failure says what failed and has no repeat (" + (await recordOf(w2.page)).msg + ")");
       await w2.page.focus("#wfRecord .wf-pmsg .link");
       await w2.page.keyboard.press("Enter");
       await w2.page.waitForFunction(() => /Still failing\./.test(document.querySelector("#wfRecord").textContent), null, { timeout: 8000 });
       want(await w2.page.evaluate(() => !!document.activeElement && document.activeElement.matches("#wfRecord .wf-pmsg .link")), "FOCUS: after Retry fails again focus is on the new Retry and the line says it is a repeat");
+      want((await recordOf(w2.page)).msg === "The record could not be read. The store did not answer. Still failing. Retry", "and keeps the cause (" + (await recordOf(w2.page)).msg + ")");
       w2.state.rec = { ...REC, sessions: 4 };
       await w2.page.click("#wfRecord .wf-pmsg .link");
       await w2.page.waitForSelector("#wfRecord .wf-rs", { timeout: 8000 });
@@ -233,6 +239,7 @@ async function battery(browser, served = {}) {
     try {
       await w3.page.click("#wfPastBtn");
       await w3.page.waitForFunction(() => /The kept sessions could not be read\./.test(document.querySelector("#wfPastB").textContent), null, { timeout: 8000 });
+      want(await w3.page.evaluate(() => document.querySelector("#wfPastB .wf-pmsg").textContent) === "The kept sessions could not be read. The store did not answer. Retry", "CAUSE: the kept sessions say what failed");
       w3.state.days = DAYS;
       await w3.page.focus("#wfPastB .wf-pmsg .link");
       await w3.page.keyboard.press("Enter");
@@ -276,6 +283,46 @@ try {
     await w.page.click("#wfPastBtn");
     await w.page.waitForFunction(() => /No session is kept yet/.test(document.querySelector("#wfPastB").textContent));
     ok(await w.page.evaluate(() => document.querySelector("#wfPastCsv").disabled), "EMPTY: with no kept session the dialog says so");
+    const dead = await w.page.evaluate(() => {
+      const a = getComputedStyle(document.querySelector("#wfPastCsv"));
+      const b = getComputedStyle(document.querySelector("#wfPastX"));
+      return { cursor: a.cursor, color: a.color, live: b.color, liveCursor: b.cursor };
+    });
+    ok(dead.cursor === "default" && dead.color !== dead.live && dead.liveCursor === "pointer", "DISABLED LOOK: a dead download is dimmed and has no pointer, the live Close beside it keeps both (" + JSON.stringify(dead) + ")");
+    await w.ctx.close();
+  }
+
+  {
+    const w = await world(browser, { viewport: { width: 1440, height: 820 } });
+    await w.page.click("#wfPastBtn");
+    await w.page.waitForSelector("#wfPastDlg .wf-pc", { timeout: 8000 });
+    const live = await w.page.evaluate(() => {
+      const a = getComputedStyle(document.querySelector("#wfPastCsv"));
+      const b = getComputedStyle(document.querySelector("#wfPastX"));
+      return { enabled: !document.querySelector("#wfPastCsv").disabled, same: a.color === b.color, cursor: a.cursor };
+    });
+    ok(live.enabled && live.same && live.cursor === "pointer", "a live download looks like Close and has a pointer (" + JSON.stringify(live) + ")");
+    await w.page.click('.wf-pday[data-day="2026-12-03"]');
+    await w.page.waitForFunction(() => /No cluster scored strong/.test(document.querySelector("#wfPastB").textContent));
+    const quiet = await w.page.evaluate(() => ({ off: document.querySelector("#wfPastCsv").disabled, dim: getComputedStyle(document.querySelector("#wfPastCsv")).color !== getComputedStyle(document.querySelector("#wfPastX")).color }));
+    ok(quiet.off && quiet.dim, "a quiet session dims it again (" + JSON.stringify(quiet) + ")");
+    await w.ctx.close();
+  }
+
+  for (const [status, abort, why] of [[404, false, "It is closed for this account."], [500, false, "HTTP 500."], [503, false, "The store did not answer."], [0, true, "No connection."]]) {
+    const w = await world(browser, { viewport: { width: 1440, height: 820 }, rec: null });
+    w.state.recStatus = status;
+    w.state.recAbort = abort;
+    w.state.days = null;
+    w.state.daysStatus = status;
+    w.state.daysAbort = abort;
+    await w.page.waitForSelector("#wfTabs .ui-seg-i");
+    await w.page.click("#wfTabs .ui-seg-i:nth-of-type(4)");
+    await w.page.waitForFunction(() => /The record could not be read\./.test((document.querySelector("#wfRecord") || {}).textContent || ""), null, { timeout: 8000 });
+    ok((await recordOf(w.page)).msg === "The record could not be read. " + why + " Retry", "CAUSE " + (abort ? "abort" : status) + ": the record says " + why + " (" + (await recordOf(w.page)).msg + ")");
+    await w.page.click("#wfPastBtn");
+    await w.page.waitForFunction(() => /The kept sessions could not be read\./.test(document.querySelector("#wfPastB").textContent), null, { timeout: 8000 });
+    ok(await w.page.evaluate(() => document.querySelector("#wfPastB .wf-pmsg").textContent) === "The kept sessions could not be read. " + why + " Retry", "and so do the kept sessions: " + why);
     await w.ctx.close();
   }
 
@@ -302,7 +349,7 @@ try {
     ["calls and puts swapped", ['const name = c.t + " " + (c.r === "c" ? "calls" : "puts");', 'const name = c.t + " " + (c.r === "c" ? "puts" : "calls");']],
     ["the band switch ignored", ["const band = BANDS[S.band][0];", 'const band = "all";']],
     ["a sketch read as a rate", ["const thin = body.sessions < body.minSessions ?", "const thin = false ?"]],
-    ["a failed record read as empty", ["}, () => { S.rec = null; })", "}, () => { S.rec = { v: 1, sessions: 0, through: null, minSessions: 10, cells: [] }; S.recAt = Date.now(); })"]],
+    ["a failed record read as empty", ["}, (e) => { S.rec = null; S.recWhy = \" \" + whyOf(e); })", "}, () => { S.rec = { v: 1, sessions: 0, through: null, minSessions: 10, cells: [] }; S.recAt = Date.now(); })"]],
     ["an outcome line unsigned", ['label.toLowerCase() + " " + moves(c.out[k])', 'label.toLowerCase() + " " + moves(Math.abs(c.out[k]))']],
     ["any range marked clear", ["const clear = (ci, at) => Array.isArray(ci) && (ci[0] > at || ci[1] < at);", "const clear = (ci, at) => Array.isArray(ci);"]],
     ["the debrief dropped", ['const d = doc.debrief && typeof doc.debrief.text === "string" && doc.debrief.text ? doc.debrief : null;', "const d = null;"]],
@@ -312,12 +359,27 @@ try {
     ["the price when strong from the best print's score", ["get: (c) => (finite(c.ssp) ? c.ssp : null)", "get: (c) => (finite(c.top) ? c.top : null)"]],
     ["the best print's score shown as its strike", ['" · " + strike(c.bk) : "")', '" · " + strike(c.top) : "")']],
     ["the CSV's strike column from the best print's score", ["get: (c) => (finite(c.bk) && c.bk > 0 ? c.bk : null) }", "get: (c) => (finite(c.top) ? c.top : null) }"]],
-    ["the kept sessions' Retry loses focus", ["{ body.replaceChildren(S.why ? msg(\"The kept sessions could not be read.\", load) : msg(\"Reading the kept sessions…\")); keep(body, had); return; }", "{ body.replaceChildren(S.why ? msg(\"The kept sessions could not be read.\", load) : msg(\"Reading the kept sessions…\")); return; }"]],
+    ["the kept sessions' Retry loses focus", ["{ body.replaceChildren(S.why ? msg(\"The kept sessions could not be read. \" + S.why, load) : msg(\"Reading the kept sessions…\")); keep(body, had); return; }", "{ body.replaceChildren(S.why ? msg(\"The kept sessions could not be read. \" + S.why, load) : msg(\"Reading the kept sessions…\")); return; }"]],
     ["the kept sessions' list takes no focus after a Retry", ["    } else keep(body, had);", "    }"]],
     ["Retry loses focus after the second failure", ["record(host, true); })); keep(host, had); return; }", "record(host, true); })); return; }"]],
+    ["the cause dropped on the record", ['S.recWhy = " " + whyOf(e);', 'S.recWhy = "";']],
+    ["every status read as no connection", ["return WHYS[m] ||", 'return "" ||']],
+    ["the kept sessions' cause dropped", ["(e) => { S.why = whyOf(e); paint(); }", '(e) => { S.why = "failed"; paint(); }']],
     ["a repeat failure not said", ["(S.again ? \" Still failing.\" : \"\")", "\"\""]],
     ["the repeat flag never set", ["S.again = again === true;", "S.again = false;"]],
   ];
+  {
+    const css = fs.readFileSync(path.join(ROOT, "assets/css/flows-waterfall.css"), "utf8");
+    const rule = ".wf-dlg .link:disabled { color: var(--label-3); cursor: default; }\n";
+    ok(css.split(rule).length === 2, "the planted build 'no disabled look' changes its file exactly once");
+    planted++;
+    const w = await world(browser, { viewport: { width: 1440, height: 820 }, days: { v: 1, days: [] }, served: { "/assets/css/flows-waterfall.css": css.replace(rule, "") } });
+    await w.page.click("#wfPastBtn");
+    await w.page.waitForFunction(() => /No session is kept yet/.test(document.querySelector("#wfPastB").textContent));
+    const look = await w.page.evaluate(() => getComputedStyle(document.querySelector("#wfPastCsv")).cursor);
+    ok(look !== "default", "PLANTED: a dead download that looks live must fail the disabled look");
+    await w.ctx.close();
+  }
   const page = fs.readFileSync(path.join(ROOT, "assets/js/flows-waterfall.js"), "utf8");
   const PAGE_PLANTS = [
     ["the debrief never shown on the strip", ['const brief = !fresh && b && b.debrief &&', "const brief = false && b && b.debrief &&"]],
@@ -326,7 +388,7 @@ try {
     ["the debrief held over a fresh read", ['const brief = !fresh && b && b.debrief &&', "const brief = b && b.debrief &&"]],
     ["an older session's debrief over a later read", ["(!b.session || b.debrief.session >= b.session) ? b.debrief : null;", "true ? b.debrief : null;"]],
   ];
-  planted = PLANTS.length + PAGE_PLANTS.length + FRESH_PLANTS.length;
+  planted += PLANTS.length + PAGE_PLANTS.length + FRESH_PLANTS.length;
   for (const [title, [from, to]] of PLANTS) {
     ok(src.split(from).length === 2, "the planted build '" + title + "' changes its file exactly once");
     const bad = await battery(browser, { "/assets/js/flows-waterfall-past.js": src.replace(from, to) });

@@ -16,9 +16,9 @@ export const POSITIONING_TABS = Object.freeze([
 
 export const HERO_CELLS = Object.freeze([
   Object.freeze({ id: "filers", label: "Filers compared", sub: "Quarter over quarter" }),
-  Object.freeze({ id: "rotation", label: "Largest rotation", sub: "Mean book weight" }),
+  Object.freeze({ id: "rotation", label: "Largest rotation", sub: "Change in mean book weight, pp" }),
   Object.freeze({ id: "insiders", label: "Insider net, 60 days", sub: "Buyers against sellers, insider-days" }),
-  Object.freeze({ id: "fails", label: "Heavy fails", sub: "Failures at least 0.5% of 30-day volume" }),
+  Object.freeze({ id: "fails", label: "Heavy fails", sub: "Failures at least 0.5% of average daily volume" }),
 ]);
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -54,7 +54,7 @@ export function positioningBody(glyph, sessions = []) {
     <div class="pos-hero" id="posHero">${HERO_CELLS.map(heroCell).join("")}</div>
 ${tabs()}
     <div class="fd-stage" id="fdStage" data-view="rotation">
-${module_("posRotCard", "Rotation by sector", "rotation", `<div class="pos-rot-head" aria-hidden="true"><span>Sector</span><span>Change in weight</span><span>Now</span><span>Before</span><span>Change</span><span title="${HEADS.breadth}">Breadth</span><span>Filers</span></div><div class="pos-rot" id="posRot">${sectorRows(`<span class="bar" aria-hidden="true"></span><span class="n now">${DASH}</span><span class="n was">${DASH}</span><span class="n chg">${DASH}</span><span class="n brd">${DASH}</span><span class="n fil">${DASH}</span>`)}</div><p class="pos-foot">&nbsp;</p>`, "Mean book weight of the same filers, last quarter against the one before.")}
+${module_("posRotCard", "Rotation by sector", "rotation", `<div class="pos-rot-head" aria-hidden="true"><span>Sector</span><span>Change in weight</span><span>Now</span><span>Before</span><span title="Percentage points of book weight">Change, pp</span><span title="${HEADS.breadth}">Breadth</span><span>Filers</span></div><div class="pos-rot" id="posRot">${sectorRows(`<span class="bar" aria-hidden="true"></span><span class="n now">${DASH}</span><span class="n was">${DASH}</span><span class="n chg">${DASH}</span><span class="n brd">${DASH}</span><span class="n fil">${DASH}</span>`)}</div><p class="pos-foot">&nbsp;</p>`, "Mean book weight of the same filers, last quarter against the one before.")}
 ${module_("posFilCard", "Newest 13F filings", "filings", `<div class="pos-fil" id="posFil">${loading}</div>`, "Each filer's largest changes in its latest report.")}
 ${module_("posInsCard", "Insiders by sector", "insiders", `<div class="pos-ins" id="posIns">${loading}</div>`, "Buyers against sellers, counted in insider-days.")}
 ${module_("posShCard", "Short side", "short", `<div class="pos-sh" id="posSh">${loading}</div>`, "Failures to deliver and short-sale volume, by sector and by name.")}

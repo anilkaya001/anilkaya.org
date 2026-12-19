@@ -53,6 +53,9 @@
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
   }
 
+  const WHYS = Object.freeze({ 404: "It is closed for this account.", 503: "The store did not answer." });
+  const whyOf = (e) => { const m = e && e.message; return WHYS[m] || (/^\d+$/.test(m) ? "HTTP " + m + "." : "No connection."); };
+
   function msg(text, retry) {
     const p = h("p", { class: "wf-pmsg", role: "status" }, text);
     if (retry) p.append(" ", h("button", { type: "button", class: "link", onclick: retry }, "Retry"));
@@ -150,7 +153,7 @@
     const doc = S.sel ? S.docs.get(S.sel) : null;
     if (csv) { csv.disabled = !(doc && doc.status === "ok" && Array.isArray(doc.clusters) && doc.clusters.length); csv.title = csv.disabled ? "Needs a kept session with a strong cluster" : ""; }
     const had = body.contains(document.activeElement);
-    if (S.days === null) { body.replaceChildren(S.why ? msg("The kept sessions could not be read.", load) : msg("Reading the kept sessions…")); keep(body, had); return; }
+    if (S.days === null) { body.replaceChildren(S.why ? msg("The kept sessions could not be read. " + S.why, load) : msg("Reading the kept sessions…")); keep(body, had); return; }
     if (!S.days.length) { body.replaceChildren(msg("No session is kept yet. The Waterfall keeps each session five minutes after its close.")); return; }
     const focusDay = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.day : null;
     body.replaceChildren(h("div", { class: "wf-pgrid" }, sessionList(), sessionView()));
@@ -178,7 +181,7 @@
       S.days = body && Array.isArray(body.days) ? body.days.filter((d) => d && DAY_RE.test(d.session)) : [];
       if (S.days.length) pick(S.sel && S.days.some((d) => d.session === S.sel) ? S.sel : S.days[0].session);
       else paint();
-    }, () => { S.why = "failed"; paint(); });
+    }, (e) => { S.why = whyOf(e); paint(); });
   }
 
   function exportCsv() {
@@ -267,7 +270,7 @@
     if (!host) return;
     const had = host.contains(document.activeElement);
     if (S.rec === undefined) { host.replaceChildren(msg("Reading the record…")); keep(host, had); return; }
-    if (S.rec === null) { host.replaceChildren(msg("The record could not be read." + (S.again ? " Still failing." : ""), () => { S.rec = undefined; S.recAt = 0; record(host, true); })); keep(host, had); return; }
+    if (S.rec === null) { host.replaceChildren(msg("The record could not be read." + (S.recWhy || "") + (S.again ? " Still failing." : ""), () => { S.rec = undefined; S.recAt = 0; record(host, true); })); keep(host, had); return; }
     const body = S.rec;
     const table = recordTable(body);
     const view = host.querySelector(".wf-rv");
@@ -291,7 +294,8 @@
     get("/api/flows/fall-record").then((body) => {
       S.rec = body && Array.isArray(body.cells) && Number.isSafeInteger(body.sessions) ? body : null;
       S.recAt = Date.now();
-    }, () => { S.rec = null; }).then(() => ready.then(() => paintRecord(host)));
+      S.recWhy = "";
+    }, (e) => { S.rec = null; S.recWhy = " " + whyOf(e); }).then(() => ready.then(() => paintRecord(host)));
   }
 
   let wired = false;

@@ -443,8 +443,8 @@
     el.innerHTML =
       '<div class="pl-rhead" data-t="' + esc(x.t) + '"><span class="big">' + esc(x.t) + '</span><span class="pl-st ' + x.st + '">' + GLY[x.st] + ' <span class="l">' + STL[x.st] + '</span><span class="s">' + STS[x.st] + '</span></span><span class="why">' + WHY[x.st] + " " + plural(x.filers, "filer", "filers") + (x.filers >= minFilers ? ", broad" : ", narrow") + '.</span><a class="pl-open" href="/flows/ticker/?t=' + encodeURIComponent(x.t) + '" aria-label="Open the ' + esc(x.t) + ' ticker page">Open ticker ↗</a></div>' +
       '<div class="pl-rc first"><h3>Disclosed dollars</h3>' + kv("Buys", '<span class="up-t">' + usd(x.B) + "</span>") + kv("Range", usd(x.r.boughtLo) + "–" + usd(x.r.boughtHi)) + kv("Sells mid", '<span class="down-t">' + usd(x.S) + "</span>") + kv("Net mid", '<span class="' + tone + '-t">' + smoney(x.net) + "</span>") + kv("Net low bound", smoney(x.lo)) + "</div>" +
-      '<div class="pl-rc"><h3>Breadth, freshness</h3>' + kv("Distinct filers", x.filers) + kv("Filings buy / sell", '<span class="up-t">' + x.buys + '</span> / <span class="down-t">' + x.sells + "</span>") + kv("Median lag", x.lag === null ? DASH : Math.round(x.lag) + " d") + kv("Buys filed " + (ASOF ? fday(ASOF) : DASH), x.buys && x.fresh !== null ? x.fresh + " of " + x.buys : DASH) + "</div>" +
-      '<div class="pl-rc chart"><h3>Traded vs filed<span class="pl-seg sm" role="group" aria-label="Chart window"><button type="button" data-w="30" aria-pressed="' + (S.win === 30) + '">30 d</button><button type="button" data-w="90" aria-pressed="' + (S.win === 90) + '">90 d</button></span></h3><div class="pl-svgwrap" id="plSvg" role="img" aria-label=""></div><span class="sub c" id="plStNote"></span></div>' +
+      '<div class="pl-rc"><h3>Breadth, freshness</h3>' + kv("Distinct filers", x.filers) + kv("Filings buy / sell", '<span class="up-t">' + x.buys + '</span> / <span class="down-t">' + x.sells + "</span>") + kv("Median lag", x.lag === null ? DASH : Math.round(x.lag) + " d") + kv("Buys, last day", x.buys && x.fresh !== null ? x.fresh + " of " + x.buys : DASH) + "</div>" +
+      '<div class="pl-rc chart"><h3>Traded vs filed<span class="pl-seg sm" role="group" aria-label="Traded in the last"><button type="button" data-w="30" aria-pressed="' + (S.win === 30) + '">30 d</button><button type="button" data-w="90" aria-pressed="' + (S.win === 90) + '">90 d</button></span></h3><div class="pl-svgwrap" id="plSvg" role="img" aria-label=""></div><span class="sub c" id="plStNote"></span></div>' +
       '<div class="pl-rc ctx"><h3>Flows context<span class="tx">' + esc(cx.head) + "</span></h3>" + cx.html + "</div>" +
       '<div class="pl-rc ev"><h3>Evidence<span class="tx">' + (ev.evs.length ? ev.evs.length + " rows" : "names not in feed") + "</span></h3>" + evHTML(x, ev) + "</div>";
     $("plSelbar").innerHTML = "<b>" + esc(x.t) + '</b><span><span class="' + tone + '-t">' + GLY[x.st] + "</span> " + STS[x.st] + '</span><span style="margin-left:auto">' + smoney(x.net) + " ›</span>";
@@ -486,7 +486,7 @@
     s += "</svg>";
     wrap.innerHTML = s;
     const filedAgo = evs.length ? Math.round((asMs - Math.max(...evs.map((e) => dms(e.filed)))) / DAY) : null;
-    const msg = evs.length ? "▲▼ traded, dots filed, size by band · " + (inWin.length ? inWin.length + " of " + evs.length + " in view" : evs.length + " traded before this window") + " · newest filed " + filedAgo + " d before the cut. " + bw : "No per-filing rows for this name. " + bw;
+    const msg = evs.length ? "▲▼ traded, dots filed, size by band · " + (inWin.length ? inWin.length + " of " + evs.length + " traded in the last " + win + " d" : evs.length + " traded more than " + win + " d ago") + " · newest filing " + filedAgo + " d before " + fday(ASOF) + ". " + bw : "No per-filing rows for this name. " + bw;
     $("plStNote").textContent = msg;
     wrap.setAttribute("aria-label", "Trade and filing dates for " + x.t + ". " + msg);
   }
@@ -510,6 +510,7 @@
   function refreshList() {
     if (S.view !== "list") return;
     renderList(rowsOf());
+    layerPass();
   }
 
   function select(t) {
@@ -586,7 +587,7 @@
     const inAll = ALL.some((a) => a.t === r.t);
     const act = inAll ? "Select " + r.t : "Open the " + r.t + " ticker page";
     const side = buy ? "bought" : sell ? "sold" : "filed, side not stated";
-    return '<button type="button" class="pl-trow" data-t="' + esc(r.t) + '" tabindex="-1" aria-label="' + esc(r.t + " " + side + ", " + usd(r.lo) + " to " + usd(r.hi) + ", traded " + fday(r.txnDate) + ", filed " + fday(r.filedDate) + ", " + (r.lagDays === null || r.lagDays === undefined ? "lag unknown" : r.lagDays + " days late") + ". " + act) + '" title="' + esc(act) + '"><span class="pl-tk"><span class="gl ' + (buy ? "up" : sell ? "down" : "mut") + '-t"' + (buy || sell ? "" : ' title="Side not stated; not in the dollars"') + ">" + (buy ? "▲" : sell ? "▼" : "◆") + "</span>" + esc(r.t) + '</span><span class="bd"><span>' + usd(r.lo) + "–" + usd(r.hi) + "</span><small>" + fday(r.txnDate) + " → " + fday(r.filedDate) + '</small></span><span class="lg2">' + (r.lagDays === null || r.lagDays === undefined ? DASH : r.lagDays + " d") + '</span><span class="pl-mono t" title="' + esc((r.who || "") + ", " + CHAMBER[chOf(r.memberType)]) + '"><b aria-hidden="true">' + esc(initials(r.who)) + "</b></span></button>";
+    return '<button type="button" class="pl-trow" data-t="' + esc(r.t) + '" tabindex="-1" aria-label="' + esc(r.t + " " + side + ", " + usd(r.lo) + " to " + usd(r.hi) + ", traded " + fday(r.txnDate) + ", filed " + fday(r.filedDate) + ", " + (r.lagDays === null || r.lagDays === undefined ? "lag unknown" : r.lagDays + " days to file") + ". " + act) + '" title="' + esc(act) + '"><span class="pl-tk"><span class="gl ' + (buy ? "up" : sell ? "down" : "mut") + '-t"' + (buy || sell ? "" : ' title="Side not stated; not in the dollars"') + ">" + (buy ? "▲" : sell ? "▼" : "◆") + "</span>" + esc(r.t) + '</span><span class="bd"><span>' + usd(r.lo) + "–" + usd(r.hi) + "</span><small>" + fday(r.txnDate) + " → " + fday(r.filedDate) + '</small></span><span class="lg2">' + (r.lagDays === null || r.lagDays === undefined ? DASH : r.lagDays + " d") + '</span><span class="pl-mono t" title="' + esc((r.who || "") + ", " + CHAMBER[chOf(r.memberType)]) + '"><b aria-hidden="true">' + esc(initials(r.who)) + "</b></span></button>";
   }
 
   function renderFeed() {
@@ -600,7 +601,7 @@
     const un = recent.length - feedNamed.length;
     $("plFeedNote").textContent = recent.length + " latest · " + feedNamed.length + " name a stock";
     $("plFeedNote").title = un ? un + " of " + recent.length + " carry no ticker: bonds, funds, private assets." : "";
-    $("plFeedFoot").textContent = "Size · traded → filed · days late · filer";
+    $("plFeedFoot").textContent = "Size · traded → filed · days to file · filer";
     $("plFeedAll").textContent = "Show all " + recent.length;
     $("plFeedAll").style.display = recent.length ? "" : "none";
   }
@@ -609,7 +610,7 @@
     $("plFeedT").textContent = "All " + recent.length + " newest filings";
     const first = recent.reduce((a, r) => (r.filedDate && r.filedDate < a ? r.filedDate : a), "9999");
     const last = recent.reduce((a, r) => (r.filedDate && r.filedDate > a ? r.filedDate : a), "");
-    $("plFeedP").textContent = "The " + recent.length + " newest disclosures, filed " + fday(first) + " to " + fday(last) + (isNum(P && P.filings) === null || P.filings <= 0 ? "" : " (" + UI.F.int(P.filings) + " read in all)") + ". Each row: size, traded → filed, days late, filer.";
+    $("plFeedP").textContent = "The " + recent.length + " newest disclosures, filed " + fday(first) + " to " + fday(last) + (isNum(P && P.filings) === null || P.filings <= 0 ? "" : " (" + UI.F.int(P.filings) + " read in all)") + ". Each row: size, traded → filed, days to file, filer.";
     $("plFeedL").innerHTML = recent.map((r) => {
       const g = r.side === "buy" ? '<span class="up-t">▲</span>' : r.side === "sell" ? '<span class="down-t">▼</span>' : '<span class="mut-t">◆</span>';
       const nm = r.t || (r.notes ? String(r.notes).replace(/\s*\[[A-Z]+\]\s*$/, "") : "Unnamed asset");
@@ -806,6 +807,7 @@
   const layerReady = (d) => d && (d.status === "ok" || d.status === "partial");
   const layerReason = (d) => (!d ? LAYER_WHY.pending : d.status === "quiet" ? LAYER_WHY.quiet : LAYER_WHY[d.why] || (d.status === "pending" ? LAYER_WHY.pending : LAYER_WHY.failed));
   const sessText = (v) => (v === null || v === undefined ? DASH : String(v));
+  const lagSaid = (s) => (s === null || s === undefined ? "lag outside the session calendar" : "lag " + s + " sessions");
   const pctSigned = (v) => (finite(v) === null ? DASH : F.pct(v, 1, true));
 
   function badgeFor(t) {
@@ -830,7 +832,8 @@
       span.textContent = b.text;
       span.title = b.title;
       (el.classList.contains("pl-row") ? el.querySelector(".pl-tk") : el).append(span);
-      el.setAttribute("aria-label", (el.getAttribute("aria-label") || "") + ". " + b.title);
+      const spoken = el.getAttribute("aria-label") || "", add = ". " + b.title;
+      if (!spoken.endsWith(add)) el.setAttribute("aria-label", spoken + add);
     }
     const seg = document.getElementById("plLayerSeg");
     for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.layer === layer));
@@ -842,7 +845,7 @@
     let extra;
     if (layer === "late") extra = fday(r.txn) + " \u2192 " + fday(r.filed) + " \u00b7 " + (r.lagD === null ? DASH : r.lagD + " d");
     else extra = (r.tags || []).map((c) => TAG_WORD[c] || TAG_WORD.other).join(", ") + " \u00b7 since the trade " + pctSigned(r.r) + " \u00b7 against SPY " + pctSigned(r.ex);
-    const label = r.t + " " + (buy ? "bought" : sell ? "sold" : "filed") + ", " + usd(r.lo) + " to " + usd(r.hi) + ", traded " + fday(r.txn) + ", filed " + fday(r.filed) + ", " + (layer === "late" ? "lag " + sessText(r.lagS) + " sessions" : extra);
+    const label = r.t + " " + (buy ? "bought" : sell ? "sold" : "filed") + ", " + usd(r.lo) + " to " + usd(r.hi) + ", traded " + fday(r.txn) + ", filed " + fday(r.filed) + ", " + (layer === "late" ? lagSaid(r.lagS) : extra);
     return '<button type="button" class="pl-trow pl-lrow" data-t="' + esc(r.t) + '" tabindex="-1" aria-label="' + esc(label) + '"><span class="pl-tk"><span class="gl ' + (buy ? "up" : sell ? "down" : "mut") + '-t">' + (buy ? "\u25b2" : sell ? "\u25bc" : "\u25c6") + "</span>" + esc(r.t) + '</span><span class="bd"><span>' + usd(r.lo) + "\u2013" + usd(r.hi) + "</span><small>" + esc(extra) + '</small></span><span class="lg2">' + esc(lag) + '</span><span class="pl-mono t" title="' + esc((r.who ? whoOf(r.who) : "") + (r.ch ? ", " + (CHAMBER[r.ch] || "") : "")) + '"><b aria-hidden="true">' + esc(r.who ? whoOf(r.who) : "?") + "</b></span></button>";
   }
 
@@ -885,11 +888,11 @@
     if (layer === "late") {
       box.innerHTML = "<h3>Late filers</h3>";
       const e = layerReady(d) && d.byT ? d.byT[S.sel] : null;
-      if (!e) box.innerHTML += kv("Late filers", esc(layerReady(d) ? LAYER_WHY.quiet : layerReason(d)));
+      if (!e) box.innerHTML += kv("Late filers", esc(layerReady(d) ? (d.window ? "Not among the late filings, " + fday(d.window.from) + " to " + fday(d.window.to) + "." : LAYER_WHY.quiet) : layerReason(d)));
       else {
         for (const w of Array.isArray(e.who) ? e.who : []) {
           const f = (d.filers || []).find((x) => x.who === w);
-          box.innerHTML += kv(whoOf(w), f && f.all ? esc(f.late + " of " + f.all + " late this year") : DASH);
+          box.innerHTML += kv(whoOf(w), f && f.all ? esc(f.late + " of " + f.all + " late this year") : DASH + " share not read");
         }
         box.innerHTML += kv("Longest lag", esc(sessText(e.maxS) + (e.maxS === null ? "" : " sessions")));
       }
@@ -941,7 +944,7 @@
       const rows = layerReady(d) && Array.isArray(d.rows) ? d.rows : [];
       $("plFeedT").textContent = (layer === "late" ? "All late filings" : "All flagged disclosures") + ": " + rows.length;
       $("plFeedP").textContent = layer === "late" ? LAYER_LINE.late + " " + LAYER_LINE.lag : LAYER_LINE.flags + " " + LAYER_LINE.since;
-      $("plFeedL").innerHTML = rows.map((r) => "<li><span>" + esc(r.t) + "</span><div><span><b>" + usd(r.lo) + "\u2013" + usd(r.hi) + "</b></span><small>" + fday(r.txn) + " \u2192 " + fday(r.filed) + " \u00b7 " + esc(layer === "late" ? "lag " + sessText(r.lagS) + " sessions" : "since the trade " + pctSigned(r.r) + ", against SPY " + pctSigned(r.ex)) + "</small></div><span>" + esc(r.who || "?") + "</span></li>").join("");
+      $("plFeedL").innerHTML = rows.map((r) => "<li><span>" + esc(r.t) + "</span><div><span><b>" + usd(r.lo) + "\u2013" + usd(r.hi) + "</b></span><small>" + fday(r.txn) + " \u2192 " + fday(r.filed) + " \u00b7 " + esc(layer === "late" ? lagSaid(r.lagS) : "since the trade " + pctSigned(r.r) + ", against SPY " + pctSigned(r.ex)) + "</small></div><span>" + esc(r.who || "?") + "</span></li>").join("");
       $("plFeedDlg").showModal();
       feedTop();
     };

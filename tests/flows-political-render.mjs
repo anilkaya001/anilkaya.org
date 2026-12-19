@@ -216,6 +216,7 @@ const railText = (page) => page.evaluate(() => {
     big: g(".big"), st: g(".pl-st"), why: g(".why"), dollars: kv(".first"), ctx: kv(".ctx"),
     ctxSub: g(".ctx .sub"), ctxHead: g(".ctx h3"), evSub: g(".ev .sub"), evHead: g(".ev h3"), monos: Array.from(document.querySelectorAll("#plRail .pl-mono"), (e) => e.textContent.replace(/\s+/g, " ").trim()),
     open: document.querySelector("#plRail .pl-open") ? document.querySelector("#plRail .pl-open").getAttribute("href") : null,
+    breadth: Array.from(document.querySelectorAll("#plRail .kv"), (e) => [e.children[0].textContent, e.children[1].textContent]).filter(([k]) => k === "Buys, last day" || /^Buys filed/.test(k)),
     stNote: g("#plStNote"), svgLabel: document.getElementById("plSvg") ? document.getElementById("plSvg").getAttribute("aria-label") : null,
   };
 });
@@ -314,6 +315,17 @@ async function exercise(browser, js, full) {
   chk(/card Oct 16/.test(rt.ctxHead), "the card date is printed");
   chk(rt.monos.length === 3 && /From the card's disclosure list: 4 filings, 3 filers\. H House 1 \u00b7 S Senate 1 \u00b7 E Exec 1\. \u25b2 buys, \u25bc sales\./.test(rt.evSub), "evidence names filers by initials and splits House, Senate and Executive apart: " + rt.evSub);
   chk(rt.monos.some((m) => /^LT\s?E/.test(m)) && !rt.monos.some((m) => /^LT\s?H/.test(m)), "an executive filer is marked E, never counted as a chamber");
+  chk(rt.breadth.length === 1 && rt.breadth[0][0] === "Buys, last day" && (/^\d+ of \d+$/.test(rt.breadth[0][1]) || rt.breadth[0][1] === DASH), "the one-day count of buys is named for what it counts, not by a date: " + JSON.stringify(rt.breadth));
+  const filedAll = c.panels.congress.trades.map((x) => Date.parse(x.filedDate + "T00:00:00Z"));
+  const filedAgo = Math.round((Date.parse(ASOF + "T00:00:00Z") - Math.max(...filedAll)) / DAY);
+  chk((rt.stNote || "").includes("traded in the last 90 d") && (rt.stNote || "").includes("newest filing " + filedAgo + " d before " + dayT(ASOF) + ".") && !/the cut|newest filed/.test(rt.stNote || ""), "the note names its window, the newest filing and the date it counts back from: " + rt.stNote);
+  const grp = await page.evaluate(() => { const g = document.querySelector('#plRail .pl-seg.sm[role="group"]'); return g ? { label: g.getAttribute("aria-label"), texts: Array.from(g.querySelectorAll("button"), (b) => b.textContent.trim()) } : null; });
+  chk(grp && grp.label === "Traded in the last" && JSON.stringify(grp.texts) === JSON.stringify(["30 d", "90 d"]), "the 30 d and 90 d toggle is named for what it windows: " + JSON.stringify(grp));
+  await page.click('#plRail [data-w="30"]');
+  const n30 = c.panels.congress.trades.filter((x) => Date.parse(x.txnDate + "T00:00:00Z") >= Date.parse(ASOF + "T00:00:00Z") - 30 * DAY).length;
+  const note30 = await page.locator("#plStNote").innerText();
+  chk(note30.includes(n30 ? n30 + " of " + c.panels.congress.trades.length + " traded in the last 30 d" : c.panels.congress.trades.length + " traded more than 30 d ago"), "the 30 d window is named in the note: " + note30);
+  await page.click('#plRail [data-w="90"]');
   const st = await strip(page);
   chk(st && st.tris.length === 4, "the strip draws every filing in the window");
   if (st) {
@@ -740,6 +752,9 @@ const MUTANTS = [
   ["the Accumulating note back to the old sentence", "acc: \"Net purchases by band midpoint, firm or leaning.\",", "acc: \"Disclosed purchases exceed disclosed sales, by band midpoint.\","],
   ["the evidence chips left without a key", "\". \u25b2 buys, \u25bc sales.</span>\"", "\".</span>\""],
   ["the info dialog without the side-not-stated paragraph", "\"<p><b>Side not stated.</b> Filings with no stated side show \u25c6 and add nothing to the dollars.</p>\" +\n      ", ""],
+  ["the one-day count back under a date label", "kv(\"Buys, last day\",", "kv(\"Buys filed \" + (ASOF ? fday(ASOF) : DASH),"],
+  ["the note back to the cut", " d before \" + fday(ASOF) + \". \"", " d before the cut. \""],
+  ["the toggle's generic name back", "aria-label=\"Traded in the last\"", "aria-label=\"Chart window\""],
   ["every hover asks for a card at once", "if (now) run(); else cardTimer = setTimeout(() => { if (S.sel === t) run(); }, 220);", "run();"],
 ];
 for (const [name, from, to] of MUTANTS) {
@@ -794,6 +809,30 @@ const layerProbe = async (browser, js, o = {}) => {
   }
   const feed = await m.page.evaluate(() => document.getElementById("plFeedL") ? document.getElementById("plFeedL").innerText : "");
   need(lateRows.every((r) => feed.includes(r.t)) || (await m.page.locator("#plFeed").innerText()).includes(lateRows[0].t), "the feed lists the late filings");
+  const wide = (o.w || 1440) >= 900;
+  const spoken = await m.page.evaluate(() => [...document.querySelectorAll(".pl-tile[data-t]")].filter((t) => t.querySelector(".pl-bdg")).map((t) => [t.dataset.t, t.getAttribute("aria-label").split(t.querySelector(".pl-bdg").title).length - 1]));
+  need(spoken.length > 0 && spoken.every(([, n]) => n === 1), "a badge sentence is spoken once in a tile's name: " + JSON.stringify(spoken));
+  if (wide) {
+    const layerCounts = () => m.page.evaluate(() => ({ dim: document.querySelectorAll(".pl-row.dim").length, bdg: document.querySelectorAll(".pl-row .pl-bdg").length }));
+    await m.page.click('#plViewSeg [data-view="list"]');
+    await m.page.waitForTimeout(200);
+    const before = await layerCounts();
+    need(before.dim > 0 && before.bdg > 0, "the Late layer fades and badges the list rows: " + JSON.stringify(before));
+    await m.page.click('.pl-row[data-t="' + LT[3] + '"]');
+    await m.page.waitForTimeout(800);
+    need((m.cardHits[LT[3]] || 0) > 0, "the selected stock's card was read");
+    const after = await layerCounts();
+    need(after.dim === before.dim && after.bdg === before.bdg, "a card read keeps the layer's fade and badges on the list: " + JSON.stringify([before, after]));
+    const absent = await m.page.evaluate(() => { const b = document.querySelector("#plRail .pl-rc.layer"); return b ? b.textContent : ""; });
+    need(absent.includes("Not among the late filings, " + dayT("2020-01-10") + " to " + dayT(ASOF) + ".") && !absent.includes("Nothing in the window"), "a stock the late read does not name says which window was checked: " + absent);
+    await m.page.click('#plViewSeg [data-view="map"]');
+    await m.page.waitForTimeout(200);
+    await m.page.click('.pl-tile[data-t="' + LT[0] + '"]');
+    await m.page.waitForTimeout(200);
+    const named = await m.page.evaluate(() => { const b = document.querySelector("#plRail .pl-rc.layer"); return { text: b ? b.textContent : "", vals: b ? [...b.querySelectorAll(".kv")].map((k) => k.children[1].textContent.trim()) : [] }; });
+    need(named.text.split("share not read").length - 1 === 2, "a filer whose late share was not read says so, for each filer: " + named.text);
+    need(named.vals.length > 0 && named.vals.every((v) => v !== "\u2014"), "no value in the Late block is a bare dash: " + JSON.stringify(named.vals));
+  }
   await m.page.click('#plLayerSeg [data-layer="unusual"]');
   await m.page.waitForTimeout(200);
   const un = await m.page.evaluate(() => [...document.querySelectorAll(".pl-tile[data-t]")].map((t) => [t.dataset.t, (t.querySelector(".pl-bdg") || {}).textContent || null]));
@@ -849,6 +888,20 @@ const initialsProbe = async (browser, js) => {
   await m.ctx.close();
   return problems;
 };
+const windowProbe = async (browser, js) => {
+  const payload = { ...LAYERED, late: { ...LAYERED.late, window: null } };
+  const m = await mount(browser, 1440, 820, { html: LAYER_HTML, payload, js });
+  const problems = [];
+  const need = (c, msg) => { if (!c && problems.length < 6) problems.push(msg); };
+  await m.page.click('#plLayerSeg [data-layer="late"]');
+  await m.page.waitForTimeout(200);
+  await m.page.click('.pl-tile[data-t="' + LT[3] + '"]');
+  await m.page.waitForTimeout(300);
+  const text = await m.page.evaluate(() => { const b = document.querySelector("#plRail .pl-rc.layer"); return b ? b.textContent : ""; });
+  need(text.includes("Nothing in the window qualifies.") && !text.includes("Not among the late filings"), "a late read with no window falls back to the plain sentence: " + text);
+  await m.ctx.close();
+  return problems;
+};
 const noLayerProbe = async (browser, js) => {
   const m = await mount(browser, 1440, 820, { html: HTML, payload: LAYERED, js });
   await m.page.evaluate(() => { location.hash = "layer=late"; });
@@ -869,6 +922,7 @@ const noLayerProbe = async (browser, js) => {
   await withL.ctx.close();
   for (const [w, h] of [[1920, 1080], [1440, 820], [1024, 768], [390, 844]]) eq(await layerProbe(browser, undefined, { w, h }), [], `THE LAYERS AT ${w}x${h}: badges, the Unusual figures, the Money rail and the page fit`);
   eq(await initialsProbe(browser, undefined), [], "a name the payload should never carry is printed as initials only, in every text node and attribute of both layers");
+  eq(await windowProbe(browser, undefined), [], "a late read that names no window answers with the plain sentence");
   eq(await noLayerProbe(browser, undefined), [0, 0, 0], "a page served without layers ignores #layer= in the address");
   eq(await layerProbe(browser, undefined), [], "THE LAYERS: Late and Unusual badge the named stocks and dim the rest, the feed lists the filings, Money adds no badge, None clears, the address follows");
   const wrongBuilds = [
@@ -876,6 +930,10 @@ const noLayerProbe = async (browser, js) => {
     ["an unnamed stock left undimmed", "el.classList.toggle(\"dim\", active && layerReady(layerData()) && !b);", "el.classList.toggle(\"dim\", false);"],
     ["a missing lag drawn as zero", "const sessText = (v) => (v === null || v === undefined ? DASH : String(v));", "const sessText = (v) => (v === null || v === undefined ? \"0\" : String(v));"],
     ["the Late badge in days", "text: \"L \" + sessText(e.maxS)", "text: \"L \" + sessText(e.maxS === null ? null : e.maxS * 1.4)"],
+    ["the list not re-badged after a card read", "    renderList(rowsOf());\n    layerPass();", "    renderList(rowsOf());"],
+    ["the empty Late rail back to the unqualified sentence", "layerReady(d) ? (d.window ? \"Not among the late filings, \" + fday(d.window.from) + \" to \" + fday(d.window.to) + \".\" : LAYER_WHY.quiet) : layerReason(d)", "layerReady(d) ? LAYER_WHY.quiet : layerReason(d)"],
+    ["a late share not read shown as a bare dash", "DASH + \" share not read\"", "DASH"],
+    ["a badge sentence appended on every pass", "      const spoken = el.getAttribute(\"aria-label\") || \"\", add = \". \" + b.title;\n      if (!spoken.endsWith(add)) el.setAttribute(\"aria-label\", spoken + add);", "      el.setAttribute(\"aria-label\", (el.getAttribute(\"aria-label\") || \"\") + \". \" + b.title);"],
     ["the address never written", "if (!quiet) { try { history.replaceState(null, \"\", layer === \"none\" ? location.pathname + location.search : \"#layer=\" + layer); } catch (error) { void error; } }", ""],
   ];
   for (const [name, from, to] of wrongBuilds) {
@@ -894,6 +952,10 @@ const noLayerProbe = async (browser, js) => {
     ok(JS.split(whoFrom).length === 2, "the planted build changes the module exactly once: names printed as sent");
     const names = await initialsProbe(browser, JS.replace(whoFrom, "const whoOf = (v) => v;"));
     ok(names.length > 0, "PLANTED WRONG BUILD CAUGHT: a full name printed as sent (first: " + names[0] + ")");
+    const winFrom = "d.window ? \"Not among the late filings, \"";
+    ok(JS.split(winFrom).length === 2, "the planted build changes the module exactly once: the window sentence without a window");
+    const winBad = await windowProbe(browser, JS.replace(winFrom, "true ? \"Not among the late filings, \"")).catch((e) => ["threw: " + String(e.message).split("\n")[0]]);
+    ok(winBad.length > 0, "PLANTED WRONG BUILD CAUGHT: the window sentence printed with no window (first: " + winBad[0] + ")");
     const on = "const LAYERS_ON = typeof document !== \"undefined\" && !!document.getElementById(\"plLayerSeg\");";
     ok(JS.split(on).length === 2, "the planted build changes the module exactly once: layers on without the switch");
     const shown = await noLayerProbe(browser, JS.replace(on, "const LAYERS_ON = typeof document !== \"undefined\";")).catch(() => [1, 0, 0]);
@@ -926,8 +988,8 @@ const noLayerProbe = async (browser, js) => {
   }
 }
 
-const FEED_KEY = "Size \u00b7 traded \u2192 filed \u00b7 days late \u00b7 filer";
-const FEED_TAIL = ". Each row: size, traded \u2192 filed, days late, filer.";
+const FEED_KEY = "Size \u00b7 traded \u2192 filed \u00b7 days to file \u00b7 filer";
+const FEED_TAIL = ". Each row: size, traded \u2192 filed, days to file, filer.";
 const feedSpan = (() => {
   const d = RECENT.map((r) => r.filedDate).sort();
   return dayT(d[0]) + " to " + dayT(d[d.length - 1]);
@@ -945,9 +1007,10 @@ const feedProbe = async (browser, o = {}) => {
     const pre = await m.page.evaluate(() => {
       const f = document.getElementById("plFeedFoot");
       const r = f.getBoundingClientRect();
-      return { text: f.textContent, shown: getComputedStyle(f).display !== "none" && r.height > 0 && r.width > 0, glyphs: [...document.querySelectorAll("#plFeedList .gl.mut-t")].map((g) => g.title) };
+      return { text: f.textContent, shown: getComputedStyle(f).display !== "none" && r.height > 0 && r.width > 0, glyphs: [...document.querySelectorAll("#plFeedList .gl.mut-t")].map((g) => g.title), labels: [...document.querySelectorAll("#plFeedList .pl-trow")].map((b) => b.getAttribute("aria-label")) };
     });
     need(pre.text === FEED_KEY && pre.shown, tag + ": the key under the newest filings is printed and visible: " + JSON.stringify([pre.text, pre.shown]));
+    need(pre.labels.length > 0 && !pre.labels.some((l) => /days late/.test(l)) && /\d+ days to file\./.test(pre.labels[0]), tag + ": a row's spoken name calls the trade-to-filing gap days to file: " + JSON.stringify(pre.labels.slice(0, 2)));
     need(pre.glyphs.length > 0 && pre.glyphs.every((t) => t === "Side not stated; not in the dollars"), tag + ": a filing with no stated side says it is not in the dollars: " + JSON.stringify(pre.glyphs));
     await m.page.click("#plFeedAll");
     await m.page.waitForTimeout(120);
@@ -998,6 +1061,10 @@ const feedProbe = async (browser, o = {}) => {
     const d = await m.page.evaluate(() => ({ top: document.getElementById("plFeedDlg").scrollTop, active: document.activeElement.id, sub: document.getElementById("plFeedP").textContent }));
     need(d.top === 0 && d.active === "plFeedT", "the Late layer's dialog opens on its title: " + JSON.stringify([d.top, d.active]));
     need(!d.sub.includes("Each row:"), "and keeps its own subtitle: " + d.sub);
+    const lag = await m.page.evaluate((t) => ({ dlg: document.getElementById("plFeedL").innerText, label: (document.querySelector('#plFeedList .pl-lrow[data-t="' + t + '"]') || { getAttribute: () => "" }).getAttribute("aria-label") }), LT[2]);
+    need(lag.dlg.includes("lag outside the session calendar") && !/lag \u2014/.test(lag.dlg) && !/sessions\s*$/m.test(lag.dlg.split("\n").filter((l) => /outside the session calendar/.test(l)).join("\n")), "a late row with no session count says it is outside the calendar: " + lag.dlg);
+    need(lag.dlg.includes("lag 38 sessions"), "and a row with a count still reads its sessions");
+    need(lag.label.includes("lag outside the session calendar"), "the row's spoken name says it too: " + lag.label);
     await m.ctx.close();
   }
   return problems;
@@ -1005,7 +1072,9 @@ const feedProbe = async (browser, o = {}) => {
 {
   eq(await feedProbe(browser), [], "THE NEWEST FILINGS: the key sits under the list at every size, the dialog opens on its title with a subtitle that counts the list and the total read, and a filing with no stated side says so");
   const feedPlants = [
-    ["the key under the list left empty", "js", "$(\"plFeedFoot\").textContent = \"Size \u00b7 traded \u2192 filed \u00b7 days late \u00b7 filer\";", "$(\"plFeedFoot\").textContent = \"\";"],
+    ["the key under the list left empty", "js", "$(\"plFeedFoot\").textContent = \"Size \u00b7 traded \u2192 filed \u00b7 days to file \u00b7 filer\";", "$(\"plFeedFoot\").textContent = \"\";"],
+    ["a missing lag read as a dash of sessions", "js", "esc(layer === \"late\" ? lagSaid(r.lagS) : \"since", "esc(layer === \"late\" ? \"lag \" + sessText(r.lagS) + \" sessions\" : \"since"],
+    ["the base list back to days late", "js", "\" days to file\") + \". \" + act)", "\" days late\") + \". \" + act)"],
     ["the key hidden on a phone", "css", "  #plFeedFoot { display: -webkit-box; }\n", ""],
     ["the subtitle hidden on a phone", "css", "  .pl-tl .ch { display: none; }", "  .pl-tl .ch, #plFeedP { display: none; }"],
     ["the dialog focused on Close at the bottom", "js", "$(\"plFeedDlg\").showModal();\n    feedTop();\n  }\n\n  function feedTop", "$(\"plFeedDlg\").showModal();\n    $(\"plFeedX\").focus();\n  }\n\n  function feedTop"],

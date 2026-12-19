@@ -92,6 +92,7 @@ async function mount(w, h, o = {}) {
   await page.route("**/*", async (r) => {
     const u = new URL(r.request().url());
     if (u.pathname === "/assets/js/flows-rotation.js" && o.js) return r.fulfill({ contentType: "text/javascript", body: o.js });
+    if (u.pathname === "/assets/css/flows-rotation.css" && o.css) return r.fulfill({ contentType: "text/css", body: o.css });
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       return fs.existsSync(f) ? r.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" }) : r.fulfill({ status: 404, body: "" });
@@ -103,7 +104,7 @@ async function mount(w, h, o = {}) {
       return r.fulfill({ status: o.status || 200, contentType: "application/json", body: JSON.stringify(o.body || BODY) });
     }
     if (u.pathname.startsWith("/api/")) return r.fulfill({ status: 404, contentType: "application/json", body: "{}" });
-    return r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML });
+    return r.fulfill({ contentType: "text/html; charset=utf-8", body: o.html || HTML });
   });
   await page.goto("https://example.test/flows/rotation/");
   await page.waitForSelector("#rt[data-ready]", { timeout: 15000 });
@@ -125,8 +126,14 @@ const read = (page) => page.evaluate(() => {
   return { x0: num(v, "x1"), y0: num(h, "y1"), ticksX, ticksY, dots, labs, rows, abs, tails: svg.querySelectorAll(".rt-tail").length,
     state: (document.getElementById("rtState") || {}).textContent || null, kv: [...document.querySelectorAll("#rtCard dd")].map((d) => d.textContent),
     card: (document.querySelector("#rtCard h2") || {}).textContent || null, stamp: document.getElementById("rtStamp").textContent, week: document.getElementById("rtWkT").textContent,
-    status: document.getElementById("rtStatus").textContent, quads: [...svg.querySelectorAll(".rt-qn")].map((t) => t.textContent) };
+    status: document.getElementById("rtStatus").textContent, quads: [...svg.querySelectorAll(".rt-qn")].map((t) => t.textContent),
+    vels: [...document.querySelectorAll("#rtVel button")].map((b) => b.dataset.v), valuetext: document.getElementById("rtWeek").getAttribute("aria-valuetext"),
+    note: (document.querySelector("#rtList .rt-lh .note") || {}).textContent, untitled: [...document.querySelectorAll("#rtList button.rt-row .q")].filter((q) => q.title !== q.textContent).length };
 });
+
+const qcut = (page) => page.evaluate(() => [...document.querySelectorAll("#rtList button.rt-row .q")].filter((q) => q.scrollWidth > q.clientWidth + 0.5).map((q) => q.textContent));
+const DD = (iso) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+iso.slice(5, 7) - 1] + " " + +iso.slice(8, 10);
+const LONG = (iso) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(iso + "T00:00:00Z").getUTCDay()] + " " + DD(iso).split(" ").reverse().join(" ") + " " + iso.slice(0, 4);
 
 const fits = (page) => page.evaluate(() => {
   const se = document.scrollingElement;
@@ -170,9 +177,13 @@ async function audit(page, body, norm, vel, week, label) {
     assert.equal(dot.robust, robust ? "1" : "0", `${label}: ${f.t} is filled only when all six windows agree`);
     const row = d.rows.find((r) => r.t === f.t);
     assert.deepEqual(row.cells, [f.t, robust ? R.ROTATION_QUADRANTS[quads[0]] : "Window-dependent", fmt(p[0]), fmt(p[1])], `${label}: ${f.t}'s row prints its state, gap and change`);
-    assert.ok(dot.label.includes(fmt(p[0])) && dot.label.includes(robust ? R.ROTATION_QUADRANTS[q] : "depends on the window"), `${label}: ${f.t}'s spoken label says the same`);
+    assert.ok(dot.label.includes(fmt(p[0])) && dot.label.includes(robust ? R.ROTATION_QUADRANTS[q] : "window-dependent"), `${label}: ${f.t}'s spoken label says the same`);
     checks += 5;
   }
+  eq(d.vels, ["5", "10", "21"], `${label}: the Velocity buttons run in order`);
+  eq(d.valuetext, d.week, `${label}: the week slider announces the date, not its index`);
+  ok(/ · figures in (log %|typical days)$/.test(d.note), `${label}: the list head names the unit of its figures`);
+  eq(d.untitled, 0, `${label}: every State cell carries its full text as its title`);
   const order = d.rows.map((r) => Number(r.cells[2].replace(MINUS, "-")));
   ok(order.every((v, i) => i === 0 || v <= order[i - 1]), `${label}: the list runs from the widest gap above its norm down`);
   for (let i = 0; i < d.labs.length; i++) for (let j = i + 1; j < d.labs.length; j++) {
@@ -191,7 +202,15 @@ async function audit(page, body, norm, vel, week, label) {
   const last = BODY.weeks.length - 1;
   const d = await audit(m.page, BODY, 126, 10, last, "default");
   ok(d.stamp.includes("Fri 6 Nov 2026") && d.stamp.includes("251 sessions") && d.stamp.includes("12 funds"), "the stamp names the last close, the sessions and the funds");
+  const chipOf = (page) => page.evaluate(() => { const c = document.querySelector(".rt-chip"), r = c.getBoundingClientRect(); return { text: c.textContent, w: r.width, h: r.height }; });
+  const chip = await chipOf(m.page);
+  ok(chip.text === "Funds vs each other \u00b7 not a forecast" && chip.text.split(/\s+/).length <= 14 && !/States/.test(chip.text) && chip.w > 0, `THE TITLE ROW'S CHIP SAYS WHAT THE PAGE COMPARES AND THAT IT IS NOT A FORECAST (${chip.text})`);
+  const old = await mount(1440, 820, { html: HTML.replace("Funds vs each other \u00b7 not a forecast", "States, not a forecast") });
+  ok((await chipOf(old.page)).text !== chip.text, "THE PLANTED WRONG BUILD THAT KEEPS THE OLD CHIP WORDS FAILS THE CHIP CHECK");
+  await old.ctx.close();
   eq(d.dots.length, 12, "twelve dots");
+  ok(/ · figures in log %$/.test(d.note), "the list head names the unit of its figures on the Prices lens");
+  eq(await m.page.getAttribute('#rtVel button[data-v="10"]', "aria-pressed"), "true", "the default velocity span is 10 sessions");
   eq(d.tails, 12, "each with its weekly path");
   const far = BODY.funds.slice().sort((a, b) => Math.abs(b.tails["126|10"][last][0]) - Math.abs(a.tails["126|10"][last][0]))[0];
   eq(d.card, far.t, "the fund farthest from its norm is selected at rest");
@@ -201,6 +220,7 @@ async function audit(page, body, norm, vel, week, label) {
   const up = d.dots.find((o) => o.q === "0" && o.robust === "1"), hollow = d.dots.find((o) => o.robust === "0");
   ok(up && hollow && up.fill !== hollow.fill && /rgba?\(0, 0, 0, 0\)|transparent/.test(hollow.fill), "a window-dependent dot is hollow and an agreed one is filled");
   eq(await fits(m.page), { v: true, h: true, out: [] }, "no page scroll and nothing clipped at 1440x820");
+  await wdPrices(m.page, hollow.t, "default");
 
   await m.page.click('#rtNorm button[data-v="63"]');
   await m.page.click('#rtVel button[data-v="21"]');
@@ -212,6 +232,11 @@ async function audit(page, body, norm, vel, week, label) {
   eq(back.week, "Fri 23 Oct 2026", "the week label is that week's last session");
   eq(back.tails, 12, "paths end at the chosen week");
   ok(await m.page.isDisabled("#rtNext") === false && !(await m.page.isDisabled('#rtLens button[data-lens="flows"]')), "the Flows lens can be pressed once the flow is stored");
+  ok(BODY.flow.weeks.includes(BODY.weeks[last - 2]), "the two lenses share the week the test steps back to");
+  await m.page.click('#rtLens button[data-lens="flows"]');
+  eq([(await read(m.page)).week, await m.page.isDisabled("#rtNext")], [back.week, false], "LENS: the Flows lens keeps the week the reader chose");
+  await m.page.click('#rtLens button[data-lens="prices"]');
+  eq([(await read(m.page)).week, await m.page.isDisabled("#rtNext")], [back.week, false], "and the Prices lens keeps it too");
   await m.page.fill("#rtWeek", "0");
   await m.page.dispatchEvent("#rtWeek", "input");
   const first = await audit(m.page, BODY, 63, 21, 0, "first week");
@@ -222,10 +247,13 @@ async function audit(page, body, norm, vel, week, label) {
   await m.page.keyboard.press("Enter");
   const sel = await read(m.page);
   eq([sel.card, sel.rows.find((r) => r.t === "SPY").pressed], ["SPY", "true"], "KEYBOARD: Enter on a dot selects its fund, in the card and the list");
+  await m.page.waitForFunction(() => document.activeElement && document.activeElement.dataset && document.activeElement.dataset.t === "SPY", null, { timeout: 5000 });
   eq(await m.page.evaluate(() => document.activeElement.dataset.t), "SPY", "and focus stays on that dot");
   await m.page.click('#rtList button[data-t="COPX"]');
   eq((await read(m.page)).card, "COPX", "a list row selects too");
   eq(await m.page.getAttribute("#rtCard a.link", "href"), "/flows/ticker/?t=COPX", "the card links the fund's page");
+  await m.page.fill("#rtWeek", String(last));
+  await m.page.dispatchEvent("#rtWeek", "input");
   await m.page.click('#rtLens button[data-lens="flows"]');
   const fl = await auditFlow(m.page, BODY.flow, "flows lens", 63, 21);
   eq(await m.page.getAttribute('#rtLens button[data-lens="flows"]', "aria-pressed"), "true", "the Flows lens is marked pressed");
@@ -234,20 +262,28 @@ async function audit(page, body, norm, vel, week, label) {
   ok(fl.stamp.startsWith("Option flow through"), "the flow lens's stamp names the option flow");
   await m.page.click("#rtInfoBtn");
   ok(await m.page.evaluate(() => document.getElementById("rtInfoDlg").open && /states, not a forecast/.test(document.getElementById("rtInfoB").textContent)), "the info dialog opens and says what the page is not");
+  const info = await m.page.evaluate(() => document.getElementById("rtInfoB").textContent);
+  ok(info.includes("measured over the Velocity span") && !info.includes("changed over five sessions"), "the dialog says the change is measured over the Velocity span");
+  ok(/Lean is that as a share of the fund's total option premium/.test(info) && /premium times its lean less all funds' lean/.test(info) && !/share of the group's/.test(info), "and defines lean and the excess identity");
   await m.page.keyboard.press("Escape");
   await m.ctx.close();
 }
 
-for (const [w, h] of [[1024, 768], [390, 844], [320, 640]]) {
+for (const [w, h] of [[1280, 720], [1024, 768], [390, 844], [320, 640]]) {
   const m = await mount(w, h, { touch: w < 500 });
   eq(m.errors, [], `${w}x${h}: no page error`);
   await audit(m.page, BODY, 126, 10, BODY.weeks.length - 1, `${w}x${h}`);
+  if (w >= 900) eq(await qcut(m.page), [], `${w}x${h}: no State text is cut in the list`);
   eq(await fits(m.page), { v: true, h: true, out: [] }, `${w}x${h}: no page scroll and nothing clipped on the plane`);
+  if (w < 900) eq(await m.page.evaluate(() => { const r = document.querySelector(".rt-chip").getBoundingClientRect(); return r.width * r.height; }), 0, `${w}x${h}: the chip is not drawn under 900 px, so the info button holds the only explanation there`);
   await m.page.click('#rtLens button[data-lens="flows"]');
   await audit(m.page, BODY.flow, 126, 10, BODY.flow.weeks.length - 1, `${w}x${h} flows`);
+  if (w >= 900) eq(await qcut(m.page), [], `${w}x${h} flows: no State text is cut in the list`);
   eq(await fits(m.page), { v: true, h: true, out: [] }, `${w}x${h}: the flow plane fits too`);
+  if (w >= 900) await auditFlow(m.page, BODY.flow, `${w}x${h} flow card`);
   if (w < 900) {
     await m.page.click('#rtSeg3 button[data-v="funds"]');
+    ok(/ · figures in typical days$/.test(await m.page.textContent("#rtList .rt-lh .note")) && await m.page.isVisible("#rtList .rt-lh .note"), `${w}x${h}: the Funds tab states the unit of its figures`);
     eq(await fits(m.page), { v: true, h: true, out: [] }, `${w}x${h}: the Funds panel fits`);
     await m.page.click('#rtList button[data-t="QQQ"]');
     eq(await m.page.getAttribute("#rtStage", "data-view"), "detail", "a tapped row opens Detail on a phone");
@@ -263,6 +299,7 @@ for (const [w, h] of [[1024, 768], [390, 844], [320, 640]]) {
   const d = await read(m.page);
   eq(d.dots.length, 10, "ABSENT: ten funds drawn when two are set aside");
   ok(d.abs.length === 2 && d.abs.some((t) => t.includes("IAU") && t.includes(DASH) && t.includes(R.ROTATION_WHY.no_card)) && d.abs.some((t) => t.includes("SIL") && t.includes(R.ROTATION_WHY.short)), "each listed with a dash and its reason, never a zero");
+  eq(d.note, "10 drawn, 2 set aside · figures in log %", "and the list head says how many are drawn and the unit");
   eq(await fits(m.page), { v: true, h: true, out: [] }, "and the list still fits");
   await m.ctx.close();
   const pend = await mount(1440, 820, { body: SHORT });
@@ -299,14 +336,35 @@ async function auditFlow(page, body, label, norm = 126, vel = 10) {
   const p = pos.tails[norm + "|" + vel][last];
   eq(c.kv[0], fmt(p[0]) + " typical days", `${label}: the card prints the excess against its norm in typical days`);
   eq(c.kv[1], fmt(p[1]) + " typical days", `${label}: and its change per five sessions`);
-  ok(/^\+\$[\d.]+[KMB]? of \$[\d.]+[KMB]?$/.test(c.kv[2]) && /^[+−]\$/.test(c.kv[3]), `${label}: the last session's excess of its premium and the 21-session excess are signed dollars (${c.kv[2]}, ${c.kv[3]})`);
+  ok(/^\+\$[\d.]+[KMB]? of \$[\d.]+[KMB]? premium$/.test(c.kv[2]) && /^[+−]\$/.test(c.kv[3]), `${label}: the last session's excess of its premium and the 21-session excess are signed dollars (${c.kv[2]}, ${c.kv[3]})`);
   const lean = (n, g) => (g > 0 ? (n / g * 100 >= 0 ? "+" : MINUS) + Math.abs(Math.round(n / g * 1000) / 10).toFixed(1) + "%" : DASH);
   eq(c.kv[4], lean(pos.last.n, pos.last.g) + " · " + lean(body.group.n, body.group.g), `${label}: the fund's lean beside the group's`);
   eq(c.kv.length, 5, `${label}: five figures in the card`);
+  const dts = () => page.evaluate(() => [...document.querySelectorAll("#rtCard dt")].map((t) => t.textContent));
+  const wantDts = ["Excess, " + DD(body.asOf), "Excess, " + body.group.stockSessions + " sessions to " + DD(body.asOf), "Lean " + DD(body.asOf) + ", it · all funds"];
+  eq((await dts()).slice(2), wantDts, `${label}: the excess and lean rows name the session they describe`);
+  await page.click("#rtPrev");
+  eq([(await dts()).slice(2), await page.evaluate(() => document.querySelector("#rtCard .sub").textContent.includes("week ending " + document.getElementById("rtWkT").textContent)), (await read(page)).week === LONG(body.weeks[last - 1])], [wantDts, true, true], `${label}: on an earlier week the header moves and the dated rows do not claim it`);
+  await page.click("#rtNext");
+  const wd = body.funds.find((f) => !f.robust);
+  ok(wd, `${label}: the fixture holds a window-dependent fund`);
+  await page.click(`#rtList button[data-t="${wd.t}"]`);
+  const w = await read(page);
+  ok(/^Window-dependent: (Above|Below) norm, (gaining|losing) in [1-5] of 6 windows\.$/.test(w.state), `${label}: a window-dependent fund's state reads in one phrase (${w.state})`);
   eq(await fits(page), { v: true, h: true, out: [] }, `${label}: nothing clipped with the flow card open`);
   const foot = await page.evaluate(() => document.getElementById("rtFoot").textContent);
   ok(foot.includes("In dollars the funds' excess flows add to zero each session."), `${label}: the legend says the excesses add to zero`);
   return { ...c, axes };
+}
+
+async function wdPrices(page, t, label) {
+  await page.click(`#rtList button[data-t="${t}"]`);
+  const d = await read(page);
+  ok(/^Window-dependent: (Above|Below) norm, (gaining|losing) in [1-5] of 6 windows\.$/.test(d.state), `${label}: the card names the state in one phrase (${d.state})`);
+  eq(d.rows.find((r) => r.t === t).cells[1], "Window-dependent", `${label}: the list says the same`);
+  ok(d.dots.find((o) => o.t === t).label.includes(", window-dependent,"), `${label}: and the dot's spoken label`);
+  const foot = await page.evaluate(() => document.getElementById("rtFoot").textContent);
+  ok(foot.includes("Window-dependent") && !foot.includes("Depends on the window"), `${label}: and the legend`);
 }
 
 async function read0(page) { return page.evaluate(() => ({ plot: document.getElementById("rtPlot").textContent })); }
@@ -315,6 +373,11 @@ const FLOW_MUTANTS = [
   ["flow-lens-reads-prices", [["const cur = () => (flows() ? S.data.flow : S.data);", "const cur = () => S.data;"]]],
   ["flow-unit-dropped", [['const unit = flows() ? "typical days" : "log %";', 'const unit = "log %";']]],
   ["flow-excess-unsigned", [["F.money(L.x, true)", "F.money(L.x)"]]],
+  ["flow-lean-undated", [["Lean ${F.day(d.asOf)}, it · all funds", "Its lean, the group's"]]],
+  ["flow-base-unnamed", [[' + " premium" : ""', ' : ""']]],
+  ["flow-sessions-undated", [["Excess, ${G.stockSessions || DASH} sessions to ${F.day(d.asOf)}", "Excess, last ${G.stockSessions || DASH} sessions"]]],
+  ["flow-state-long", [["`Window-dependent: ${QUADS[q]} in ${agree(st, q)} of ${d.conventions.length} windows.`", "`Depends on the window: ${QUADS[q]} here, under ${agree(st, q)} of ${d.conventions.length} windows.`"]]],
+  ["lens-resets-week", [["S.week = Math.max(0, d.weeks.filter((w) => w <= was).length - 1);", "S.week = d.weeks.length - 1;"]]],
 ];
 for (const [name, transforms] of FLOW_MUTANTS) {
   let js = JS;
@@ -322,7 +385,11 @@ for (const [name, transforms] of FLOW_MUTANTS) {
   let why = null;
   const m = await mount(1440, 820, { js });
   try {
+    await m.page.click("#rtPrev");
+    const chosen = (await read(m.page)).week;
     await m.page.click('#rtLens button[data-lens="flows"]');
+    assert.equal((await read(m.page)).week, chosen, "the lens press keeps the chosen week");
+    await m.page.click("#rtNext");
     await auditFlow(m.page, BODY.flow, name);
   } catch (e) { why = String(e.message).slice(0, 110); }
   await m.ctx.close();
@@ -330,7 +397,36 @@ for (const [name, transforms] of FLOW_MUTANTS) {
   ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS`);
 }
 
+const CSS_MUTANTS = [
+  ["flow-card-fixed-row", [["minmax(236px, auto)", "236px"]], 1280, 720, "flows"],
+  ["state-narrow-columns-dropped", [["  .rt-row { grid-template-columns: 40px minmax(0, 1fr) 48px 48px; gap: 6px; }\n", ""]], 1024, 768, "prices"],
+];
+for (const [name, transforms, w, h, lensName] of CSS_MUTANTS) {
+  let css = CSS;
+  for (const [a, b] of transforms) { assert.equal(css.split(a).length, 2, `mutant ${name} applies once`); css = css.replace(a, () => b); }
+  let why = null;
+  const m = await mount(w, h, { css });
+  try {
+    if (lensName === "flows") {
+      await m.page.click('#rtLens button[data-lens="flows"]');
+      await auditFlow(m.page, BODY.flow, name);
+    } else {
+      assert.deepEqual(await qcut(m.page), [], "no State text is cut in the list");
+    }
+  } catch (e) { why = String(e.message).slice(0, 110); }
+  await m.ctx.close();
+  console.log(`  planted ${name}: ${why || "NOT CAUGHT"}`);
+  ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS`);
+}
+
 const MUTANTS = [
+  ["state-title-dropped", [["qc.title = say;", ""]]],
+  ["velocity-unsorted", [[".map((c) => c.vel))].sort((a, b) => a - b);", ".map((c) => c.vel))];"]]],
+  ["week-valuetext-dropped", [['r.setAttribute("aria-valuetext", $("rtWkT").textContent);', ""]]],
+  ["unit-note-dropped", [[' + " · figures in " + (flows() ? "typical days" : "log %")', ""]]],
+  ["dot-label-long", [['QUADS[q] : "window-dependent"', 'QUADS[q] : "depends on the window"']]],
+  ["card-state-long", [["`Window-dependent: ${QUADS[q]} in ${agree(st, q)} of ${d.conventions.length} windows.`", "`Depends on the window: ${QUADS[q]} here, under ${agree(st, q)} of ${d.conventions.length} windows.`"]]],
+  ["legend-state-long", [['k("h", "Window-dependent")', 'k("h", "Depends on the window")']]],
   ["wrong-convention-read", [['const key = () => S.norm + "|" + S.vel;', 'const key = () => S.norm + "|10";']]],
   ["y-axis-upside-down", [["((ry.max - v) / (2 * ry.max))", "((v + ry.max) / (2 * ry.max))"]]],
   ["robust-from-default", [["robust: quads[0] !== null && quads.every((q) => q === quads[0])", "robust: quads[0] !== null"]]],
@@ -353,6 +449,9 @@ for (const [name, transforms] of MUTANTS) {
       await n.page.evaluate(() => document.querySelector('#rtLens button[data-lens="prices"]').click());
       assert.deepEqual(n.errors, [], "a lens click with no plane throws nothing");
       await n.ctx.close();
+    } else if (name === "card-state-long" || name === "legend-state-long") {
+      const hollow = (await read(m.page)).dots.find((o) => o.robust === "0");
+      await wdPrices(m.page, hollow.t, name);
     } else if (name === "absent-as-zero") {
       const d = await read(m.page);
       assert.ok(d.abs.every((t) => t.includes(DASH)), "an absent fund shows a dash");

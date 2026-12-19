@@ -442,7 +442,23 @@
       wrap.append(h("p", { class: "fnw-thin" }, net.reason));
     } else {
       paint();
-      if (window.ResizeObserver) { ro = new ResizeObserver(() => relayout()); ro.observe(stage); }
+      if (window.ResizeObserver) {
+        let lw = 0;
+        ro = new ResizeObserver(() => {
+          const w = wrap.clientWidth;
+          if (w === lw) return;
+          lw = w;
+          if (S.narrow && stage.hidden) {
+            stage.hidden = false;
+            relayout();
+            if (S.narrow) stage.hidden = true;
+            else { S.view = "map"; seg.pick(0); paint(); }
+            return;
+          }
+          relayout();
+        });
+        ro.observe(wrap);
+      }
     }
     const api = { destroy() { S.dead = true; if (ro) ro.disconnect(); }, net, select(id) { S.sel = id; paintSel(); }, state: S };
     MAPS.set(host, api);

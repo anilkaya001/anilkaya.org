@@ -398,7 +398,7 @@
       const reSt = x.med === null ? (x.re.st.state === "ok" ? { state: "unavailable", reason: "This name's earnings history carries no median move." } : x.re.st) : null;
       return h("a", {
         class: "fe-erow" + (i && data[i - 1].r.d === x.r.d ? " is-cont" : ""), href: tickerHref(x.r.t), "data-t": String(x.r.t || ""), "data-realized": reSt ? reSt.state : "ok",
-        title: String(x.r.t) + " " + MID + " reports " + (x.r.d || DASH) + " " + MID + " priced " + pricedText(x.r) + " " + MID + " IV " + pct(x.r.iv) +
+        title: String(x.r.t) + " " + MID + " reports " + (x.r.d || DASH) + (when === "premarket" ? " before the open" : when === "postmarket" ? " after the close" : "") + " " + MID + " priced " + pricedText(x.r) + " " + MID + " IV " + pct(x.r.iv) +
           (n(x.r.ivr) === null ? "" : ", rank " + Math.round(n(x.r.ivr) * 100)) + " " + MID + " " + stageOf(x.r.st).word,
       },
       h("span", { class: "fe-edate" }, h("b", null, x.r.d ? weekday(x.r.d) : DASH), h("small", null, F.day(x.r.d))),
@@ -438,6 +438,7 @@
         ["Realized volatility", n(payload.rvMeasured) === null ? null : count(payload.rvMeasured) + " of " + count(shown)],
         ["Typical", "median past one-day move"],
         ["Hit", payload.historyRule ? "past reports where a long straddle gained" : null],
+        ["Sun, moon", "before the open, after the close, where the feed states it"],
       ],
       node: more.length ? h("details", { class: "fe-how" }, h("summary", null, "How it is measured"), more.map((t) => h("p", null, String(t)))) : null,
     };
@@ -538,6 +539,7 @@
     no_window: "This universe does not state the earnings window, so who reacted lately is not listed.",
   };
   const typical = (z) => (n(z) === null ? DASH : (z > 0 ? "+" : z < 0 ? "\u2212" : "") + Math.abs(z).toFixed(1));
+  const sub = (t) => h("p", { class: "fe-beyond" }, h("b", null, t));
 
   function recentBlock(payload) {
     const rc = payload.recent;
@@ -554,7 +556,7 @@
     const counts = Array.isArray(rc.counts) ? rc.counts : [];
     const cut = Array.isArray(rc.cut) ? rc.cut : [];
     const tile = (value, label, off) => UI.metric(label, off || n(value) === null ? DASH : count(value), { sub: off || n(value) === null ? "report ledger cut that day" : null });
-    box.append(UI.metrics([
+    box.append(sub("Reacted lately"), UI.metrics([
       tile(counts[0], "Reaction session", cut.includes(0)),
       tile(counts[1], "Reacted one session ago", cut.includes(1)),
       tile(rc.unstated, "Report time not stated", cut.includes(0) || cut.includes(1)),
@@ -615,6 +617,7 @@
     });
     host.react.replaceChildren(
       ...(recent ? recent.parts : []),
+      sub("Realized against the priced move"),
       UI.metrics([
         UI.metric("Realized ÷ implied", n(r0.medianRatio) === null ? DASH : n(r0.medianRatio).toFixed(2) + "×", { sub: "median of " + (n(r0.n) ?? rows.length) }),
         UI.metric("Moved more", n(r0.beat) === null ? DASH : Math.round(n(r0.beat) * 100) + "%", { sub: "than implied" }),

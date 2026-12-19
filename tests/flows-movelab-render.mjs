@@ -550,10 +550,11 @@ function expectFull(world, got, w) {
     note(r.upPct === simplePct(s.sigInt, k, 1) && r.downPct === simplePct(s.sigInt, k, -1), `size ${k} prints its simple percent beside each level, ${r.upPct} and ${r.downPct}`);
     const published = k === 2 ? s.f2 : k === 3 ? s.f3 : null;
     const hits = published !== null ? published : cardCounts[k].hits;
-    note(r.bold === `${hits} per 252 sessions`, `size ${k} counts ${r.bold}, expected ${hits} per 252 sessions`);
+    note(r.bold === `${hits} of 252 sessions`, `size ${k} counts ${r.bold}, expected ${hits} of 252 sessions`);
     note(r.how === frequencyText({ route: "empirical", hits, sessions: SESSIONS }), `size ${k} says "${r.how}"`);
-    const basis = published !== null ? "nightly count, report days kept in" : `counted on this card's closes${cardCounts[k].n === SESSIONS ? "" : ` (${cardCounts[k].n} returns, scaled)`}, report days kept in`;
-    note(r.n === `${hits} per 252 sessions ${basis}`, `size ${k} names its basis: ${r.n}`);
+    const basis = published !== null ? "nightly count" : `counted on this card's closes${cardCounts[k].n === SESSIONS ? "" : `, ${cardCounts[k].n} held`}`;
+    note(!/report days kept in|scaled/.test(r.n), `size ${k} leaves the method to the counts popover: ${r.n}`);
+    note(r.n === `${hits} of 252 sessions ${basis}`, `size ${k} names its basis: ${r.n}`);
   });
   const m = Math.round(s.movePerc * 1e5);
   note(got.impliedBig === `±${fracText(m)} to ${s.rule}`, `the market's move reads ${got.impliedBig}`);
@@ -687,18 +688,18 @@ try {
   await scenario("no nightly counts", { f2: null, f3: null }, (got, world) => {
     const rows = series({ end: SESSION, sigInt: 1230, plan: SPEC.plan });
     const want = oracleCounts(rows, 1230, [1, 2, 3, 4]);
-    eq(got.rows.map((r) => r.bold), [1, 2, 3, 4].map((k) => `${want[k].hits} per 252 sessions`), "all four sizes are counted on the card's closes");
-    ok(got.rows.every((r) => /counted on this card's closes, report days kept in$/.test(r.n)), "each says so");
+    eq(got.rows.map((r) => r.bold), [1, 2, 3, 4].map((k) => `${want[k].hits} of 252 sessions`), "all four sizes are counted on the card's closes");
+    ok(got.rows.every((r) => /counted on this card's closes$/.test(r.n)), "each says so");
   });
 
   await scenario("a short history on the card", { f2: null, f3: null, closes: series({ end: SESSION, sigInt: 1230, plan: SPEC.plan }).slice(-231) }, (got) => {
     const want = oracleCounts(series({ end: SESSION, sigInt: 1230, plan: SPEC.plan }).slice(-231), 1230, [1, 2, 3, 4]);
-    eq(got.rows.map((r) => r.bold), [1, 2, 3, 4].map((k) => `${want[k].hits} per 252 sessions`), "230 returns are scaled to 252 as the nightly scales them");
-    ok(got.rows.every((r) => /counted on this card's closes \(230 returns, scaled\), report days kept in$/.test(r.n)), "and each says it was scaled from 230");
+    eq(got.rows.map((r) => r.bold), [1, 2, 3, 4].map((k) => `${want[k].hits} of 252 sessions`), "230 returns are scaled to 252 as the nightly scales them");
+    ok(got.rows.every((r) => /counted on this card's closes, 230 held$/.test(r.n)), "and each says how many returns are held");
   });
 
   await scenario("no closes on the card", { closes: null }, (got) => {
-    eq(got.rows.map((r) => r.bold), [null, "11 per 252 sessions", "5 per 252 sessions", null], "one and four typical days have no count, two and three keep the nightly's");
+    eq(got.rows.map((r) => r.bold), [null, "11 of 252 sessions", "5 of 252 sessions", null], "one and four typical days have no count, two and three keep the nightly's");
     ok(/^— This card carries no daily closes/.test(got.rows[0].n) && /^— This card carries no daily closes/.test(got.rows[3].n), "and say why");
     ok(got.rows[0].how === null && got.rows[3].how === null, "with no frequency sentence under a missing count");
     ok(got.rows.every((r) => /^\$[\d,]+\.\d\d$/.test(r.up) && /^\$[\d,]+\.\d\d$/.test(r.down)), "the levels still print");
@@ -712,7 +713,7 @@ try {
   await scenario("a count of zero and a count of one", { f2: 0, f3: 1 }, (got) => {
     eq(got.rows[1].how, "rarer than 1 in 250 sessions for this name over the last year, and fewer than 1 in 80 at 95%", "zero reads rarer than 1 in 250 with the bound");
     eq(got.rows[2].how, "rarer than 1 in 250 sessions for this name over the last year", "one reads rarer than 1 in 250, never 1 in 252");
-    eq(got.rows[1].bold, "0 per 252 sessions", "and the zero is printed as a published zero");
+    eq(got.rows[1].bold, "0 of 252 sessions", "and the zero is printed as a published zero");
   });
 
   await scenario("no priced move", { pm: null }, (got) => {
@@ -756,7 +757,7 @@ try {
   await scenario("a break and a gap in the closes", { breaks: [{ date: series({ end: SESSION, sigInt: 1230, plan: SPEC.plan })[100][0] }], f2: null, f3: null }, (got) => {
     const rows = series({ end: SESSION, sigInt: 1230, plan: SPEC.plan });
     const want = oracleCounts(rows, 1230, [1, 4], [rows[100][0]]);
-    eq([got.rows[0].bold, got.rows[3].bold], [`${want[1].hits} per 252 sessions`, `${want[4].hits} per 252 sessions`], "the break is left out of the count");
+    eq([got.rows[0].bold, got.rows[3].bold], [`${want[1].hits} of 252 sessions`, `${want[4].hits} of 252 sessions`], "the break is left out of the count");
   });
 
   {
@@ -827,6 +828,7 @@ try {
       const pop = await page.evaluate(() => ({ title: document.getElementById("fxPopT").textContent, body: document.getElementById("fxPopB").textContent }));
       ok(pop.title.length > 0 && pop.body.length > 20, `Enter opens an explanation titled "${pop.title}"`);
       ok(!/sigma|\u03c3|standard deviation/i.test(pop.title + pop.body), "which uses no sigma wording");
+      if (label === "About the counts") ok(pop.body.includes("report days kept in") && /scaled to 252 sessions/.test(pop.body), "and the counts popover is where the method is stated");
       await page.keyboard.press("Escape");
       await page.waitForFunction((l) => document.activeElement && document.activeElement.getAttribute("aria-label") === l, label, { timeout: 5000 });
       const back = await page.evaluate(() => ({ closed: !document.getElementById("fxPop").matches(":popover-open"), label: document.activeElement && document.activeElement.getAttribute("aria-label") }));
@@ -959,6 +961,8 @@ try {
     return bad;
   };
   const REL_MUTANTS = [
+    ['h("b", null, c.hits + " of " + SESSIONS + " sessions"),', 'h("b", null, c.hits + " per " + SESSIONS + " sessions"),', "the count read per 252 sessions", {}],
+    ['c.basis === "nightly" ? " nightly count" : " counted on this card\'s closes" + (c.n === SESSIONS ? "" : ", " + c.n + " held")', 'c.basis === "nightly" ? " nightly count, report days kept in" : " counted on this card\'s closes" + (c.n === SESSIONS ? "" : " (" + c.n + " returns, scaled)") + ", report days kept in"', "the method repeated under every rung", {}],
     ["v.partners.map((q) => {", "v.partners.slice().reverse().map((q) => {", "partners listed weakest first", {}],
     ['h("span", { class: "ft-ml-v" }, F.px(q.r, 2))', 'h("span", { class: "ft-ml-v" }, F.pct(q.r, 0))', "a partner's figure printed as a percent", {}],
     ['bar.firstChild.style.setProperty("--w", String(Math.max(0, Math.min(1, q.r)) * 100));', 'bar.firstChild.style.setProperty("--w", "100");', "every bar drawn full", {}],

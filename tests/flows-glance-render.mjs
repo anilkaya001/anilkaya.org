@@ -580,6 +580,21 @@ async function coreFailures(src) {
         })(),
         pairP: (() => { const pp = m.p.filter((o) => o.h === m.event.h); return Math.log(pp[1].up / m.S) ** 2 - Math.log(pp[0].up / m.S) ** 2; })(),
         pTiny: (() => { const y = JSON.parse(JSON.stringify(x)); y.earnings.events = y.earnings.events.map((r) => [r[0], r[1], r[2], 0.001, r[4], r[5], r[6], r[7]]); const e = M(card, "1M", { cardX: y }); return { p: e.event.p, why: e.why.eventP, said: M.describe(e) }; })(),
+        qNullSaid: (() => { const y = JSON.parse(JSON.stringify(x)); y.earnings.impliedNext = null; y.term.eventMove = { sd: null }; y.term.silent = { eventMove: "far" }; return M.describe(M(card, "1M", { cardX: y })); })(),
+        bothNullSaid: (() => { const y = JSON.parse(JSON.stringify(x)); y.earnings.impliedNext = null; y.term.eventMove = { sd: null }; y.term.silent = { eventMove: "far" }; y.earnings.events = y.earnings.events.map((r) => [r[0], r[1], r[2], 0.001, r[4], r[5], r[6], r[7]]); return M.describe(M(card, "1M", { cardX: y })); })(),
+        baseSaid: M.describe(m),
+        mini: [{ expiry: "2026-09-18", gamma: null, state: "none", held: null, quotes: [[m.S * 0.95, 0.2], [m.S, 0.3], [m.S * 1.05, 0.4]], atm: 0.3, sd: null }, { expiry: "2026-09-18", gamma: null, state: "none", held: null, quotes: [[m.S * 0.95, 0.31], [m.S, 0.33], [m.S * 1.05, 0.36]], atm: 0.33, sd: null }].map((row) => {
+          const box = M.miniRail(Object.assign({}, m, { xp: Object.assign({}, m.xp, { strikes: [m.S * 0.95, m.S, m.S * 1.05], basis: null, why: {} }) }), row, 330);
+          document.body.append(box);
+          const sv = [...box.querySelectorAll(".ftg-msvg")].find((n) => /^Volatility smile/.test(n.getAttribute("aria-label") || ""));
+          const cap = sv && sv.querySelector("text.ftg-cap");
+          const head = cap ? cap.getBBox() : null;
+          const grid = sv ? [...sv.querySelectorAll("path.ftg-grid")].map((n) => (n.getAttribute("d").match(/M[\d.]+,([\d.]+)H/g) || []).map((t) => parseFloat(t.split(",")[1]))).flat() : [];
+          const labs = sv ? [...sv.querySelectorAll("text.ftg-xt-t")].map((t) => { const b = t.getBBox(); return { y: parseFloat(t.getAttribute("y")), top: b.y, x: b.x, r: b.x + b.width }; }).filter((l) => l.y < 40) : [];
+          const out = { has: !!head, labs: labs.length, clash: head ? labs.filter((l) => l.top < head.y + head.height - 0.5 && l.x < head.x + head.width && l.r > head.x).length : 0, flipped: labs.filter((l) => grid.some((g) => l.y > g)).length };
+          box.remove();
+          return out;
+        }),
         pFew: (() => { const y = JSON.parse(JSON.stringify(x)); y.earnings.events = y.earnings.events.slice(0, 3); return M(card, "1M", { cardX: y }).event.p; })(),
         qAlt: (() => { const y = JSON.parse(JSON.stringify(x)); delete y.term.eventMove; return M(card, "1M", { cardX: y }).event.q; })(),
         withheld: Object.fromEntries(["far", "noisy", "no-premium"].map((code) => {
@@ -599,10 +614,16 @@ async function coreFailures(src) {
     note(Math.abs(Math.log(r.h14.up / S) / Math.log(r.h5.up / S) - Math.sqrt(6 / 2)) < 1e-9, "cone half-width is not the square root of time");
     note(r.pair.length === 2 && r.n === 23 && Math.abs(Math.log(r.pair[1].up / S) ** 2 - Math.log(r.pair[0].up / S) ** 2 - 0.042 ** 2) < 1e-9, "the report step is missing or the wrong size");
     note(Math.abs(r.pairP - P_JUMP * P_JUMP) < 1e-9, "the real-world report step is not the root mean square of the past moves");
+    note(r.mini.some((o) => o.has && o.labs > 0) && r.mini.every((o) => o.clash === 0), "no axis label of the smile sits on its heading: " + JSON.stringify(r.mini));
+    note(r.mini.some((o) => o.flipped > 0), "a smile whose top gridline is under the heading puts its label below the line: " + JSON.stringify(r.mini));
+    note(r.baseSaid.includes("steps both bands"), "a report priced in both ranges steps both bands: " + r.baseSaid);
+    note(r.qNullSaid.includes("steps the real-world band") && !r.qNullSaid.includes("steps both bands") && !r.qNullSaid.includes("options price a one-sigma"), "a report the options do not price steps only the real-world band, and the description says so: " + r.qNullSaid);
+    note(r.pTiny.said.includes("steps the options band") && !r.pTiny.said.includes("steps both bands") && r.pTiny.said.includes(r.pTiny.why), "a report the past reports do not size steps only the options band: " + r.pTiny.said);
+    note(r.bothNullSaid.includes("steps no band") && !r.bothNullSaid.includes("steps both bands"), "a report neither range prices steps no band: " + r.bothNullSaid);
     note(r.pFew === null, "three past reports give the real-world band a step");
     note(r.pTiny.p === null && /no more than an ordinary day/.test(r.pTiny.why || "") && r.pTiny.said.includes(r.pTiny.why), "reports that moved less than an ordinary day give no step, and the chart's description says why");
     note(Math.abs(r.qAlt - Q_FALLBACK) < 1e-12, "the quoted expected move is not scaled to a standard deviation");
-    note(r.withheld.far.startsWith("Priced — too far out") && r.withheld.noisy.startsWith("Priced — within quote noise") && r.withheld["no-premium"].startsWith("Priced — none in the options"), "a withheld report move does not say why: " + JSON.stringify(r.withheld));
+    note(r.withheld.far.startsWith("Priced — expiries far apart") && r.withheld.noisy.startsWith("Priced — within quote noise") && r.withheld["no-premium"].startsWith("Priced — none in the options"), "a withheld report move does not say why: " + JSON.stringify(r.withheld));
     const mv8 = X.earnings.events.slice().sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-8).map((e) => Math.abs(e[3])).sort((a, b) => a - b);
     note(Math.abs(r.realised - (mv8[3] + mv8[4]) / 2) < 1e-12, "the realised median is not over the eight reports the card draws: " + r.realised);
     note(r.clusterOverlap >= 12 - 1e-6 && r.gap.every((g) => g >= 12 - 1e-6), "level labels overlap");
@@ -663,6 +684,9 @@ const MUTANTS = [
   ["absent cards not dashed", "foot: score === null ? \"Scored for board names only.\"", "foot: score === null ? \"\""],
   ["the Signal footer back to the unsigned wording", '"Volatility is not in the score"', '"Volatility, quality unsigned"'],
   ["a withheld report move printed as a bare dash", "(emWhy ? \" \" + emWhy : \"\")", "\"\""],
+  ["the smile's top tick label drawn on the heading", "y: Y(v) - 2 > 21 ?", "y: Y(v) - 2 > 9 ?"],
+  ["a report step claimed for both bands whichever is drawn", "\" steps \" + (m.event.q === null ? (m.event.p === null ? \"no band\" : \"the real-world band\") : m.event.p === null ? \"the options band\" : \"both bands\") + (m.event.q", "\" steps both bands\" + (m.event.q"],
+  ["a withheld report move said to be too far out", 'far: "expiries far apart"', 'far: "too far out"'],
   ["the realised median taken over every stored report", "parts: { priced: em, realised, beat, of: both } });", "parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both } });"],
 ];
 async function phoneClearFailures(src) {
