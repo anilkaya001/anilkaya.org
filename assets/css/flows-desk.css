@@ -5,6 +5,7 @@
 .dk-list.is-sc .dk-sub { text-align: right; max-width: 14ch; white-space: normal; line-height: 1.2; }
 .tl .dk-terms { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl .dk-terms[hidden] { display: none; }
+.tl .dk-terms::before { content: "Terms: "; color: var(--label-2); }
 .dk-scload:empty { display: none; }
 .dk-assume { margin: var(--sp-2) 0 0; color: var(--label-2); font: var(--t-caption); }
 .dk-scatter .dk-floor { stroke: var(--label-3); stroke-width: 1; stroke-dasharray: 4 4; }
@@ -15,7 +16,8 @@
   padding: 0;
   border: 0;
   border-radius: var(--r-lg, 16px);
-  background: var(--bg-2, var(--fill-1));
+  margin: auto;
+  background: var(--mat-opaque);
   color: var(--label-1);
   box-shadow: var(--mat-edge);
 }

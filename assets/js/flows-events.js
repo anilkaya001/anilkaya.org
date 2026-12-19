@@ -237,25 +237,21 @@
       const col = h("section", { class: "fe-col", "aria-label": weekday(d) + " " + F.day(d), "data-day": d });
       col.append(h("div", { class: "fe-dh" }, h("b", null, weekday(d)), h("span", null, F.day(d)), d === mark ? h("i", { class: "fe-next" }, d === nowDay ? "Today" : "Next") : null));
       const mac = macroSt.state === "ok" ? (payload.macro.rows || []).filter((m) => m && m.day === d).sort((a, b) => String(a.at).localeCompare(String(b.at))) : [];
-      col.append(h("div", { class: "fe-cell fe-c-macro", "data-lane": "Macro" }, mac.length ? mac.map((m) => macroPill(m, mac.filter((x) => x.tag && x.tag === m.tag && x.at === m.at).length > 1)) : macroSt.state === "ok" ? h("span", { class: "fe-none", title: "No scheduled economic print for this day in the feed calendar" }, "No print") : null));
+      col.append(h("div", { class: "fe-cell fe-c-macro", "data-lane": "Macro" }, mac.length ? mac.map((m) => macroPill(m, mac.filter((x) => x.tag && x.tag === m.tag && x.at === m.at).length > 1)) : macroSt.state === "ok" ? h("span", { class: "fe-none", title: "No scheduled economic print for this day in the feed calendar" }, "No macro print") : null));
       const earn = rows.filter((r) => r && r.d === d).map((r) => ({ r, c: cal.get(r.t) || null }))
         .sort((a, b) => laneRank(a.r) - laneRank(b.r) || (n(b.c && b.c.mcap) ?? -1) - (n(a.c && a.c.mcap) ?? -1) || String(a.r.t).localeCompare(String(b.r.t)));
       const cell = h("div", { class: "fe-cell fe-c-earn", "data-lane": "Earnings" });
       const cap = 6;
       earn.forEach((x, i) => { const chip = earnChip(x.r, x.c, maxEm, i + k * 6); if (i >= cap) chip.hidden = true; cell.append(chip); });
-      if (earn.length > cap) {
-        const more = h("button", { class: "fe-more", type: "button", "aria-expanded": "false" }, "+" + (earn.length - cap));
-        more.addEventListener("click", () => {
-          const open = more.getAttribute("aria-expanded") !== "true";
-          more.setAttribute("aria-expanded", String(open));
-          [...cell.querySelectorAll(".fe-chip")].forEach((c, i) => { if (i >= cap) c.hidden = !open; });
-          more.textContent = open ? "Fewer" : "+" + (earn.length - cap);
-        });
+      if (earn.length > 3) {
+        const more = h("button", { class: "fe-more", type: "button", "aria-haspopup": "dialog" }, "+" + (earn.length - cap));
+        more.hidden = earn.length <= cap;
+        more.addEventListener("click", () => more.closest(".fd-mod")?.querySelector(".fd-all")?.click());
         cell.append(more);
       }
       col.append(cell);
       const fd = fdaSt.state === "ok" ? (payload.fda.rows || []).filter((f) => f && f.tgt && f.tgt.p === "day" && (f.tgt.from === d || (k > 0 && f.tgt.from > list[k - 1] && f.tgt.from < d))) : [];
-      col.append(h("div", { class: "fe-cell fe-c-fda", "data-lane": "FDA" }, fd.length ? fd.map((f) => fdaPill(f, d)) : fdaSt.state === "ok" ? h("span", { class: "fe-none", title: "No FDA date falls on this day in the feed calendar" }, "No date") : null));
+      col.append(h("div", { class: "fe-cell fe-c-fda", "data-lane": "FDA" }, fd.length ? fd.map((f) => fdaPill(f, d)) : fdaSt.state === "ok" ? h("span", { class: "fe-none", title: "No FDA date falls on this day in the feed calendar" }, "No FDA date") : null));
       if (divSt) col.append(h("div", { class: "fe-cell fe-c-div", "data-lane": "Ex-div" }, divRows.filter((c) => c.date === d).map((c) => h("a", { class: "fe-pill", href: tickerHref(c.t) }, h("b", null, String(c.t || DASH))))));
       grid.append(col);
     });
@@ -332,7 +328,7 @@
       asOf: payload.gateOrigin || null,
       lead: "The next five sessions: economic prints, earnings and FDA dates, day by day. Each name is a link to its page; the bar under it is its implied move against the largest this week, so the names that can move the most stand out.",
       facts: [
-        ["Day zero", payload.gateOrigin ? payload.gateOrigin + ", the run's own session date" : null],
+        ["Day zero", payload.gateOrigin || null],
         ["Prices", payload.sessionDate ? "closes of " + payload.sessionDate : null],
         ["Gate", n(payload.gateDays) === null ? null : "day 0 to day " + payload.gateDays + ", calendar days"],
         ["Window", windowText(payload)],
@@ -509,7 +505,7 @@
     });
     host.fda.replaceChildren(
       h("div", { class: "fe-frow fu-head", ...HIDE }, h("span", null, "Name"),
-        h("span", { class: "fe-axis" }, months.map((d) => h("span", { style: { left: (at(d) * 100).toFixed(2) + "%" } }, F.day(d).slice(0, 3)))), h("span", { ...V, title: "Day or window the sponsor states" }, "Target")),
+        h("span", { class: "fe-axis" }, [...(at(months[0] || end) > 0.2 ? [start] : []), ...months].map((d) => h("span", { style: { left: (at(d) * 100).toFixed(2) + "%" } }, F.day(d).slice(0, 3)))), h("span", { ...V, title: "Day or window the sponsor states" }, "Target")),
       withList(UI.list(items, { visible: 6, label: "FDA target dates" })),
       UI.legend([key(h("i", { class: "is-dia", style: { "--c": UI.cssVar("--lvl-pain") } }), "Dated"), key(h("i", { class: "fe-key-span" }), "Window")]));
   }
@@ -546,7 +542,7 @@
   function recentBlock(payload) {
     const rc = payload.recent;
     if (!rc || typeof rc !== "object") return null;
-    const box = h("section", { class: "fe-recent", "aria-label": "Reacted lately" });
+    const box = h("section", { class: "fe-recent", "aria-label": "Reacted lately", "data-keep": "1" });
     if (rc.status === "unavailable") {
       box.append(UI.silent({ state: "unavailable", reason: RECENT_WHY[rc.reason] || "Who reacted lately was not measured." }, "Reacted lately", 96));
       return { parts: [box] };
@@ -676,8 +672,7 @@
     if (undated !== null && undated > 0) parts.push(undated + (universe === null ? "" : " of the " + universe) + " carry no earnings date at all");
     if (cap !== null && inWindow !== null && inWindow > shown) parts.push("the cap holds the list to " + cap);
     const sd = payload.sessionDate, go = payload.gateOrigin;
-    parts.push("prices are the " + (sd || "last completed") + " session's closes; every day count is measured from " +
-      (go ? go + ", the run's own session date and the origin the earnings gate used" : "the run's own session date") +
+    parts.push("prices are the " + (sd || "last completed") + " session's closes; day counts start at " + (go ? F.day(go) : "the run's date") +
       (S.staleDays === null ? "" : ", which was " + S.staleDays + " " + plural(S.staleDays, "day", "days") + " ago — these counts are that run's, not today's"));
     statusEl.textContent = parts.join(" " + MID + " ") + ".";
     if (rows.length) delete statusEl.dataset.empty; else statusEl.dataset.empty = "quiet";

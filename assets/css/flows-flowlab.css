@@ -7,6 +7,7 @@
   overflow: hidden;
 }
 .flows-body[data-flows-page="flowlab"] .flows-main > * { max-width: none; }
+.flows-body[data-flows-page="flowlab"] .flows-main > dialog { width: min(860px, calc(100vw - 24px)); max-width: calc(100vw - 24px); }
 .flows-body[data-flows-page="flowlab"] .flows-main > .visually-hidden { width: 1px; max-width: 1px; margin: -1px; }
 .fl { flex: 1; min-height: 0; display: flex; flex-direction: column; min-width: 0; font-variant-numeric: tabular-nums; }
 :where(.fl, .fl-dlg, .dr-sheet) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }

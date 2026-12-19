@@ -440,7 +440,7 @@
     const hb = okBody("hb");
     const run = hb && hb.run ? hb.run : null;
     const t2 = [];
-    let t2State = chip("pending", "not read");
+    let t2State = chip("pending", hb ? "no pass yet" : "not read");
     if (!hb) t2.push(DASH + " the Tier 2 heartbeat was not read: " + whyOf("hb"));
     else if (!run) t2.push(DASH + " the heartbeat carries no pass yet");
     else {

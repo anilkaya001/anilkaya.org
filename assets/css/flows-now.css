@@ -115,7 +115,13 @@ body[data-flows-page="now"] .flows-main {
 }
 
 .pw-more {
-  padding-top: 6px;
+  padding: 10px 0 8px;
+  background: none;
+  border: 0;
+  font-family: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -150,6 +156,18 @@ body[data-flows-page="now"] .flows-main {
   .pw-table tbody td {
     padding-top: 14px;
     padding-bottom: 14px;
+  }
+
+  .pw-table tbody td.pw-tk {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .pw-table .pw-tk a {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 14px 0;
   }
 }
 

@@ -389,8 +389,8 @@
       const d = S - prev;
       pxEl.append(UI.capsule(sg(d) + Math.abs(d).toFixed(2) + "  " + F.pct(d / prev, 2, true), { tone: d > 0 ? "up" : d < 0 ? "down" : "flat" }));
     } else if (S !== null) {
-      const none = UI.capsule(DASH, { tone: "flat", glyph: false });
-      none.append(h("span", { class: "visually-hidden" }, " Previous close not reported"));
+      const none = UI.capsule(DASH + " no prior close", { tone: "flat", glyph: false });
+      none.title = "Previous close not reported, so no day change is shown";
       pxEl.append(none);
     }
     const src = h("button", {
@@ -615,8 +615,9 @@
 
   function paintExpiries() {
     const list = expiries();
-    el.expRow.hidden = !list.length;
-    if (!list.length) { el.exp.replaceChildren(); return; }
+    const none = !list.length && st.ctx && st.ctx.expiryStatus === "quiet";
+    el.expRow.hidden = !list.length && !none;
+    if (!list.length) { el.exp.replaceChildren(...(none ? [h("span", { class: "tl-lbl" }, "None listed. Try another symbol.")] : [])); return; }
     const fam = !st.custom && st.family ? FAM[st.family] : null;
     const w = fam && fam.window;
     const maxN = Math.max(1, ...list.map((e) => isNum(e.chains) || 0));

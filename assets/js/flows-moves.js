@@ -88,6 +88,7 @@
     }
     return { level, hits, short, text: "a " + level + "x typical-day move: typical day " + pctText(x.sig) + "; " + how };
   }
+  const whyShort = (x) => { if (x.sig === null || !(x.sig > 0)) return "no typical day"; const lm = logMove(x.chg); return lm === null ? "no move" : Math.abs(lm) < 2 * x.sig ? "under 2x" : "no count"; };
   function rarityWhy(x) {
     if (x.sig === null || !(x.sig > 0)) return "No typical day is published for this name.";
     const lm = logMove(x.chg);
@@ -485,7 +486,7 @@
     const rr = rarityParts(x);
     const how = rr ? rr.text : rarityWhy(x);
     const label = x.t + " " + (dir === "up" ? "up" : dir === "dn" ? "down" : "flat") + " " + signed(x.m) + " IV-days, " + pct(x.chg) + " on the day. " + (rr ? "Days like this: " + rr.text + "." : how);
-    return '<button type="button" class="mv-row" data-t="' + esc(x.t) + '" tabindex="-1" aria-label="' + esc(label) + '" title="' + esc(rr ? rr.text : how) + '"><span class="mv-rk" aria-hidden="true">' + (i + 1) + '</span><span class="mv-tk"><span class="gl ' + toneOf(dir) + '-t">' + SHAPE[dir] + "</span>" + esc(x.t) + '</span><span class="mv-v" data-k="m">' + signed(x.m) + '</span><span class="mv-chg" data-k="chg">' + pct(x.chg) + '</span><span class="mv-chip2" data-k="how">' + (x.event ? (x.state === "reaction" ? "Reaction day" : x.state === "after" ? "Day after" : x.state === "unstated" ? "Time unstated" : "") : rr ? rr.short : DASH) + "</span></button>";
+    return '<button type="button" class="mv-row" data-t="' + esc(x.t) + '" tabindex="-1" aria-label="' + esc(label) + '" title="' + esc(rr ? rr.text : how) + '"><span class="mv-rk" aria-hidden="true">' + (i + 1) + '</span><span class="mv-tk"><span class="gl ' + toneOf(dir) + '-t">' + SHAPE[dir] + "</span>" + esc(x.t) + '</span><span class="mv-v" data-k="m">' + signed(x.m) + '</span><span class="mv-chg" data-k="chg">' + pct(x.chg) + '</span><span class="mv-chip2" data-k="how">' + (x.event ? (x.state === "reaction" ? "Reaction day" : x.state === "after" ? "Day after" : x.state === "unstated" ? "Time unstated" : "") : rr ? rr.short : DASH + " " + whyShort(x)) + "</span></button>";
   }
 
   function paintLists() {

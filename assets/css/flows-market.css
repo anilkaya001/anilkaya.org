@@ -274,6 +274,7 @@
 .mk-tbl th, .mk-tbl td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--sep); white-space: nowrap; text-align: left; }
 .mk-tbl thead th { border-bottom-color: var(--sep-strong); color: var(--label-2); font: var(--t-caption); font-weight: 500; }
 .mk-tbl tbody th { font-weight: 600; }
+.ui-pop .mk-tbl tbody th { white-space: normal; }
 .mk-tbl .c-num { text-align: right; }
 .mk-tbl tr:last-child > * { border-bottom: 0; }
 

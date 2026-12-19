@@ -531,7 +531,7 @@
         silence: flSilence, stamp: stamps.flagged,
         g: UI.iconChip("unusual", "--s-orange"),
         info: () => ({
-          title: "Unusual-activity alerts",
+          title: "Alerts",
           lead: flSilence ? silenceSaid(flSilence, "the flagged-window count") : "An alert is a window of activity in one contract that the feed's unusual-activity rules picked out. This counts the alerts in this read; it is not the market's volume." +
             (atLimit ? " The read hit the feed's ceiling, so the count is a floor and never a census." : ""),
           facts: [["Seen", seen === null ? DASH : (atLimit ? "≥" : "") + seen], ["Carried", alertRows === null ? DASH : String(alertRows)], sessionFact(aDay)],
@@ -961,7 +961,7 @@
         : ", and the biggest is " + (share * 100).toFixed(1) + "% of the premium across them.");
 
     const contract = (row) => (row.cp || DASH) + " " + (isNum(row.k) === null ? DASH : row.k) +
-      (row.exp ? " " + String(row.exp).slice(5) : "");
+      (row.exp ? " " + F.day(String(row.exp)) : "");
 
     const list = drawn.map((row, i) => {
       const a = F.askShare(row), s = a.share;
@@ -1149,7 +1149,7 @@
     const brief = (r) => SHORT[basket(r)] || basket(r);
     const MODES = [
       { label: "Ratio", noun: "share of its own premium", val: (r) => isNum(r && r.leanRatio), fmt: (v) => pct(v, 1), axis: 1,
-        said: (n, d) => n + " of " + d + " leaned",
+        said: (n, d) => n + " of " + d + " leaned · % of own premium",
         two: (bh, vh, bl, vl) => bh + " leans most bullish at " + pct(vh, 1) + " of its own premium; " + bl + " most bearish at " + pct(vl, 1) + ".",
         one: (b, v) => b + " is the only basket with a readable lean, at " + pct(v, 1) + " of its own premium." },
       { label: "Premium", noun: "net option premium", val: (r) => isNum(r && r.netPremiumUsd), fmt: usdS, axis: null,
@@ -2014,8 +2014,9 @@
         btn.addEventListener("click", () => openSheet(mod));
         if (head) head.append(btn);
       }
-      btn.textContent = "Show all";
-      btn.setAttribute("aria-label", "Show all");
+      const said = hid ? "Show all +" + hid : "Show all";
+      btn.textContent = said;
+      btn.setAttribute("aria-label", said);
       btn.hidden = false;
     } else if (btn) btn.hidden = true;
   }
@@ -2390,12 +2391,12 @@
     const of = seen === null ? rows && rows.length : seen;
     const floor = rows && (alerts.vendorTruncated === true || alerts.readTruncated === true);
     const off = rows ? null : gone(alerts, "flagged windows") || ["unavailable", "The flagged windows were read and carry no rows, so no figure is shown.", "flagged windows", "not on this payload"];
-    big("hmAlerts", rows ? (floor ? "≥" : "") + of : null, "unusual-activity alerts this session", "ice", off);
+    big("hmAlerts", rows ? (floor ? "≥" : "") + of : null, "alerts this session", "ice", off);
     const premSum = rows ? rows.reduce((a, r) => a + (isNum(r && r.prem) ?? 0), 0) : null;
     big("hmNet", rows && rows.length ? (floor ? "≥" : "") + usd(premSum) : null, floor ? "premium in carried windows" : "flagged premium routed", "ice",
       rows && !rows.length ? ["quiet", "Nothing was flagged in this read, so no premium was routed.", "flagged premium", "nothing flagged"] : off);
     subSaid($("ccAlertsSub"), rows ? floor ? shown + " of ≥" + of : countSaid(shown, of) : "",
-      rows && (floor ? shown + " of at least " + of : capSaid(shown, of)) + " alerts — open the unusual flow page");
+      rows && (floor ? shown + " of at least " + of : capSaid(shown, of)) + " alerts — open Flagged now");
   });
 
   when(["alerts", "market"], ({ alerts, market }) => {
@@ -2407,7 +2408,7 @@
     if (!(whole > 0) || !(prem > 0)) return;
     const floor = alerts.vendorTruncated === true || alerts.readTruncated === true;
     const seen = isNum(alerts.seen);
-    big("hmAlerts", (floor ? "≥" : "") + (seen === null ? rows.length : seen), "alerts, " + F.pct(prem / whole, prem / whole < 0.1 ? 1 : 0) + " of " + usd(whole) + " traded", "ice", null);
+    big("hmAlerts", (floor ? "≥" : "") + (seen === null ? rows.length : seen), "alerts, " + (floor || (seen !== null && seen > rows.length) ? "≥" : "") + F.pct(prem / whole, prem / whole < 0.1 ? 1 : 0) + " of " + usd(whole) + " traded", "ice", null);
   });
 
   when(["b", "events"], ({ events }) => {

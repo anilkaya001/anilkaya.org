@@ -133,9 +133,10 @@ const CUTS = () => {
   const btn = m.querySelector(".fd-all");
   const rows = [...b.querySelectorAll(".fd-cut")].filter((e) => !e.matches(".fe-beyond, .ui-legend")).length;
   const all = b.querySelectorAll(".fd-cut").length;
-  return { rows, all, text: btn ? btn.textContent : null, shown: !!btn && !btn.hidden };
+  const lists = new Set([...b.querySelectorAll(".fd-cut")].filter((e) => !e.matches(".fe-beyond, .ui-legend")).map((e) => e.parentElement)).size;
+  return { rows, all, lists, text: btn ? btn.textContent : null, shown: !!btn && !btn.hidden };
 };
-const wantLabel = (c) => (c.rows ? "Show all +" + c.rows : "Show all");
+const wantLabel = (c) => (c.rows && c.lists < 2 ? "Show all +" + c.rows : "Show all");
 
 async function labelProblems(page, label) {
   const bad = [];

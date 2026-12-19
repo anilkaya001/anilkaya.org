@@ -238,7 +238,7 @@
     if (!cell || cell.s === "blank") return '<td class="' + cls + '"></td>';
     if (cell.s === "absent") return '<td class="' + cls + ' a" data-s="absent" title="' + esc(cell.r) + '"><span aria-hidden="true">' + DASH + '</span><span class="visually-hidden">' + esc(cell.r) + "</span></td>";
     const pf = proof && WORDS.proof[proof] ? WORDS.proof[proof] : null;
-    return '<td class="' + cls + '" data-s="' + cell.s + '"' + (pf ? ' data-proof="' + proof + '"' : "") + ' title="' + esc(cell.x + (pf ? " · " + pf[1] : "")) + '">' + esc(cell.t) + (pf && proof !== "even" ? '<span class="pf" aria-hidden="true">' + pf[0] + '</span><span class="visually-hidden">, ' + esc(pf[1].toLowerCase()) + "</span>" : "") + "</td>";
+    return '<td class="' + cls + '" data-s="' + cell.s + '"' + (pf ? ' data-proof="' + proof + '"' : "") + ' title="' + esc(cell.x + (pf ? " · " + pf[1] : id === "tilt" ? " · tilts sum to zero" : "")) + '">' + esc(cell.t) + (pf && proof !== "even" ? '<span class="pf" aria-hidden="true">' + pf[0] + '</span><span class="visually-hidden">, ' + esc(pf[1].toLowerCase()) + "</span>" : "") + "</td>";
   }
 
   const compact = () => small() || $("sfSide").clientWidth < 560;
@@ -558,7 +558,7 @@
       const chip = host.querySelector('[data-id="' + i.id + '"]');
       if (!chip) continue;
       data(chip, "state", i.state);
-      attr(chip, "title", i.hover);
+      attr(chip, "title", i.state === "absent" ? i.text.replace(/^— · /, "") : i.hover);
       put(chip.firstElementChild, GLYPH[i.state]);
       if (chip.childNodes[1].nodeValue !== i.label) chip.childNodes[1].nodeValue = i.label;
       put(chip.lastElementChild, " " + STATE_WORD[i.state]);

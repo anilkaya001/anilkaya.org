@@ -3,7 +3,7 @@ export const INFO_SENTENCES = Object.freeze([
   "13F filings report holdings at a quarter's end, up to 45 days later.",
   "Rotation compares each filer's book weights between the last two quarter ends.",
   "Weights move with prices as well as trades; this is the book, not the buying.",
-  "Breadth counts positions raised against positions cut, by sector.",
+  "Breadth is positions raised less cut, over positions held, by sector.",
   "Insider figures count insiders per day, so one insider can count twice.",
   "The feed states no unit for insider dollars, so none are shown.",
   "Failures to deliver are published about two weeks after settlement.",

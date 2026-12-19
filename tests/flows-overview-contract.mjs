@@ -759,7 +759,7 @@ try {
     eq(al.rows.length, 3, "and its disclosure tabulates the same three");
 
     deep(al.rows[0],
-      ["20:47", "ORCL", "C 250 09-18", "$3.0M", "75% ask side \u00b7 100% sided", "RepeatedHits"],
+      ["20:47", "ORCL", "C 250 Sep 18", "$3.0M", "75% ask side \u00b7 100% sided", "RepeatedHits"],
       "each flagged window names when it opened, the contract, the premium, its ask share of the premium " +
       "sided with the sided coverage printed beside it, and the rule that fired");
     eq(al.rows[1][4], "24% ask side \u00b7 100% sided",

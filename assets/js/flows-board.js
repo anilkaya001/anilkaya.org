@@ -1043,7 +1043,7 @@
       asOf: p.sessionDate ? "Session " + F.day(p.sessionDate) : null,
       lead: WATCH
         ? "Scored names that did not clear the band on either side, ranked by how close they came. Nothing here is a candidate."
-        : "Names leaning " + (side === "short" ? "bearish" : "bullish") + " this session, ranked by score. A row opens that name's reader.",
+        : "Names leaning " + (side === "short" ? "bearish" : "bullish") + " this session, ranked by score. A row with a detail card opens that name's reader.",
       facts: statusFacts(),
       sections: [
         { title: "Columns", lines: COLUMN_NOTES },
@@ -1241,7 +1241,7 @@
     svg.classList.add("has-on");
     const row = t.row;
     readout.replaceChildren(
-      h("span", { class: "bd-ro-1" }, h("b", null, String(row.t || DASH)), h("span", { class: "k" }, sectorOf(row) || "")),
+      h("span", { class: "bd-ro-1" }, h("b", null, String(row.t || DASH)), h("span", { class: "k" }, (sectorOf(row) || "") + (isDeep(row) ? "" : " · no detail card"))),
       h("span", { class: "bd-ro-2" },
         h("span", { class: "k" }, "Score"), h("b", { "data-tone": toneOf(row.s) }, signedInt(row.s)),
         h("span", { class: "k" }, "Premium"), h("b", { "data-tone": toneOf(row.netPrem) }, fmtMoney(row.netPrem)),
@@ -1250,7 +1250,7 @@
     const W = host.clientWidth, rw = readout.offsetWidth, rh = readout.offsetHeight;
     readout.style.left = Math.max(0, Math.min(W - rw, t.x + t.w / 2 - rw / 2)) + "px";
     readout.style.top = (t.y > rh + 10 ? t.y - rh - 6 : Math.min(t.y + t.h + 6, host.clientHeight - rh)) + "px";
-    if (speak) UI.announce(row.t + ", " + (sectorOf(row) || "") + ", score " + signedInt(row.s) + ", net premium " + fmtMoney(row.netPrem));
+    if (speak) UI.announce(row.t + ", " + (sectorOf(row) || "") + ", score " + signedInt(row.s) + ", net premium " + fmtMoney(row.netPrem) + (isDeep(row) ? "" : ", no detail card"));
   }
 
   function mapHide() {

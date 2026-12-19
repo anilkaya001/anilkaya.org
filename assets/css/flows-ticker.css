@@ -428,6 +428,7 @@ button.ft-idea-t:hover { color: var(--accent-ink); }
 .ftg-key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ftg-miss { color: var(--label-3); }
 .ftg-readout { margin-left: auto; color: var(--label-1); font: var(--t-footnote); font-variant-numeric: tabular-nums; }
+@media (hover: none) and (pointer: coarse) { .ftg-readout { order: -1; flex: 1 0 100%; margin-left: 0; } .ftg-chart:not(.is-cdl) .ftg-readout:empty::before { content: "Tap or drag to read a session"; color: var(--label-2); } }
 .ftg-tx { fill: var(--label-2); font-family: var(--font-text); font-size: var(--fs-micro); font-variant-numeric: tabular-nums; }
 .ftg-st-px { stop-color: var(--label-1); }
 .ftg-st-q { stop-color: var(--warn); }
