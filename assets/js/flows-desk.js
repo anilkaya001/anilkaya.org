@@ -249,6 +249,7 @@
   }
 
   const selectedSymbols = () => [...book.entries()].filter(([, e]) => e.selected).map(([k]) => k);
+  const emptyKey = () => (view.rows.length ? "e-win" : book.size ? (selectedSymbols().length ? "e-none" : "e-sel") : "e-add");
   const colorOf = (sym) => SERIES[[...book.keys()].indexOf(sym) % SERIES.length];
 
   function renderChips() {
@@ -772,7 +773,7 @@
     if (buyingPower === null || !rows.length) {
       plan.hidden = true;
       plan.replaceChildren();
-      mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !inflight ? T(view.rows.length ? "e-win" : "e-none") : ""));
+      mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !inflight ? T(emptyKey()) : ""));
       return;
     }
     let best = null, affordable = 0;
@@ -860,7 +861,7 @@
     const box = mods.list;
     box.replaceChildren();
     if (!rows.length) {
-      box.append(UI.silent(inflight && !mods.empty ? { state: "pending", reason: "Pricing…" } : { state: "quiet", word: book.size ? undefined : "Add a symbol to begin", reason: mods.empty || T(view.rows.length ? "e-win" : book.size ? (selectedSymbols().length ? "e-none" : "e-sel") : "e-add") }, "Lines", 120));
+      box.append(UI.silent(inflight && !mods.empty ? { state: "pending", reason: "Pricing…" } : { state: "quiet", word: book.size ? undefined : "Add a symbol to begin", reason: mods.empty || T(emptyKey()) }, "Lines", 120));
       mods.more.hidden = true;
       return;
     }
@@ -1034,7 +1035,7 @@
     if (!(stage > 0)) return w < 600 ? 240 : 300;
     return w < 600 ? clampN(stage - 190, 150, 240) : clampN(stage - (side === "sc" ? 112 : 92), 200, 480);
   };
-  const emptyFrontier = (host, H, phone) => host.append(UI.silent(inflight && !mods.empty ? { state: "pending", reason: "Pricing the desk…" } : { state: "quiet", word: book.size ? undefined : "Add a symbol to begin", reason: mods.empty || T(view.rows.length ? "e-win" : book.size ? (selectedSymbols().length ? "e-none" : "e-sel") : "e-add") }, "Frontier", book.size ? H : phone ? 140 : 180));
+  const emptyFrontier = (host, H, phone) => host.append(UI.silent(inflight && !mods.empty ? { state: "pending", reason: "Pricing the desk…" } : { state: "quiet", word: book.size ? undefined : "Add a symbol to begin", reason: mods.empty || T(emptyKey()) }, "Frontier", book.size ? H : phone ? 140 : 180));
 
   function drawScatterInto(host, w, animate) {
     const phone = w < 600;

@@ -473,10 +473,11 @@
     const lastPx = mode === "read" ? (q ? q.price : rp.px) : null;
     const at = mode === "read" ? (q ? q.readAt : rp.readAt) : pp.readAt;
     const d = mode === "read" ? lastPx / S - 1 : null;
-    const dTone = tone(d, 0.00005);
+    const same = mode === "read" && S !== null && Math.abs(lastPx - S) < 0.005;
+    const dTone = same ? "flat" : tone(d, 0.00005);
     const chgText = chg === null ? null : F.px(Math.abs(chg)) + "  " + F.pct(Math.abs(pct), 2);
     const chgLabel = chg === null ? null : (pp.live ? "Change against the previous close " : "Session change ") + F.px(chg) + ", " + F.pct(pct, 2, true);
-    const cells = mode === "live" ? [F.time(at)] : mode === "close" ? [day(pp.day), S !== null && pp.px !== null && Math.abs(pp.px - S) >= 0.005 ? "Session close " + F.px(S) : ""] : mode === "read" ? [F.px(lastPx), Math.abs(lastPx - S) < 0.005 ? "same as close" : F.pct(d, 2, true) + " vs session close", F.time(at)] : [];
+    const cells = mode === "live" ? [F.time(at)] : mode === "close" ? [day(pp.day), S !== null && pp.px !== null && Math.abs(pp.px - S) >= 0.005 ? "Session close " + F.px(S) : ""] : mode === "read" ? [F.px(lastPx), same ? "same as close" : F.pct(d, 2, true) + " vs session close", F.time(at)] : [];
     const key = [text, mode, t, chgText, chgLabel, dTone, ...cells].join("\n");
     Object.assign(PX, { card, pp, q, S, rp, lastPx, at });
     const fresh = !$("ftPxV") || STATE.pxShown === null;
@@ -566,6 +567,8 @@
   const legText = (l) => (l.side > 0 ? "+" : l.side < 0 ? MINUS : "") + (l.qty > 1 ? l.qty : "") + l.type + (num(l.k) === null ? "" : K(l.k));
 
   function engineOf(card) { return card && card.engine && Array.isArray(card.engine.structures) ? card.engine : null; }
+
+  function shownIdeas(card, neuron) { return neuron && neuron.tier === "expired" ? [] : ideaEntries(card, neuron); }
 
   function ideaEntries(card, neuron) {
     const eng = engineOf(card);
@@ -912,12 +915,12 @@
   function engineWord(card, neuron) {
     const eng = engineOf(card);
     if (eng && eng.noTrade) return "Engine: stand aside";
-    if (eng && eng.structures.length) { const k = ideaEntries(card, neuron).length; return "Engine: " + (k && k < eng.structures.length ? k + " of " : "") + eng.structures.length + " priced"; }
+    if (eng && eng.structures.length) { const k = shownIdeas(card, neuron).length; return "Engine: " + (k && k < eng.structures.length ? k + " of " : "") + eng.structures.length + " priced"; }
     return neuron && neuron.tier && neuron.tier !== "none" ? "Engine: not priced" : "";
   }
 
   function engineChip(word) {
-    if (!word) return h("span", { class: "ft-eng" }, word);
+    if (!word || !verdictEl.querySelector(".ft-ideas")) return h("span", { class: "ft-eng" }, word);
     const b = h("button", { class: "ft-eng", type: "button", "aria-haspopup": "dialog", title: "Open ideas" }, word);
     b.addEventListener("click", () => { if ($("m-ideas") || (GLANCE.sheet && GLANCE.sheet.cur === "m-ideas")) openSheet("m-ideas", b); });
     return b;
@@ -1495,7 +1498,7 @@
     const head = h("div", { class: "ft-v-h" }, nnOrb());
     const mid = h("div", { class: "ft-v-m" });
     const gone = n.tier === "expired";
-    const entries = gone ? [] : ideaEntries(card, n);
+    const entries = shownIdeas(card, n);
     verdictEl.dataset.read = ok ? "neuron" : own ? "card" : "none";
     if (ok || own) {
       const said = ok ? n.summary.trim() : own.text;

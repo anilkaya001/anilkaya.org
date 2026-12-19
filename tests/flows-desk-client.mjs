@@ -463,15 +463,21 @@ try {
     ok(/28 quoted contracts were screened\./.test(bareSaid) && !/screened:/.test(bareSaid), `with no gate counted the sentence ends without a colon (${bareSaid})`);
     await bare.close();
 
-    let release;
+    let release, arrived;
     const held = new Promise((r) => { release = r; });
-    const slow = await openDesk(browser, { payloads: { SYX101: gatedBody({ spread: 20, openInterest: 8 }) }, query: "?t=SYX101&strategy=put&rank=annualized", errors, onChain: async () => { await held; return false; } });
+    const seen = new Promise((r) => { arrived = r; });
+    const slow = await openDesk(browser, { payloads: { SYX101: gatedBody({ spread: 20, openInterest: 8 }) }, query: "?t=SYX101&strategy=put&rank=annualized", errors, onChain: async () => { arrived(); await held; return false; } });
+    await seen;
     await slow.waitForFunction(() => document.getElementById("deskBP"), null, { timeout: 15000 });
     await slow.locator("#deskBP").fill("25000");
-    await slow.waitForTimeout(300);
-    ok(!/No sellable line/.test((await slow.locator("#dkSizingM .dk-hint").first().textContent().catch(() => "")) || ""), "while the read is in flight Sizing does not claim there is no line");
+    await slow.waitForFunction(() => { const t = document.querySelector("#dkSizingM .dk-hint"); return !!t && !/Enter a balance/.test(t.textContent); }, null, { timeout: 5000 });
+    ok(!/No sellable line/.test(await slow.locator("#dkSizingM .dk-hint").first().textContent()), "while the read is in flight Sizing does not claim there is no line");
     release();
     await slow.waitForFunction(() => /No sellable line/.test(document.querySelector("#dkSizingM .dk-hint")?.textContent || ""), null, { timeout: 15000 });
+    await slow.locator(".desk-chip .dk-chip-t").first().click();
+    await slow.waitForFunction(() => /Select a symbol/.test(document.querySelector("#dkSizingM .dk-hint")?.textContent || ""), null, { timeout: 5000 });
+    eq(flat(await slow.locator("#dkSizingM .dk-hint").first().textContent()), "Select a symbol to see its lines.", "with a balance set and every symbol unchecked, Sizing asks for a symbol as Lines does");
+    ok(/Select a symbol to see its lines\./.test(await silenceInfo(slow)), "and Lines says the same");
     await slow.close();
   }
 

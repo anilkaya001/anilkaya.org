@@ -1636,7 +1636,7 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
             day: c.dataset.day,
             chips: c.querySelectorAll(".fe-c-earn .fe-chip").length,
             hiddenChips: c.querySelectorAll(".fe-c-earn .fe-chip[hidden]").length,
-            more: more ? { hidden: more.hidden, shown: more.getClientRects().length > 0, text: more.textContent, popup: more.getAttribute("aria-haspopup"), expanded: more.getAttribute("aria-expanded") } : null,
+            more: more ? { hidden: more.hidden, shown: more.getClientRects().length > 0, text: more.textContent, popup: more.getAttribute("aria-haspopup"), expanded: more.getAttribute("aria-expanded"), label: more.getAttribute("aria-label") } : null,
             macroNone: (c.querySelector(".fe-c-macro .fe-none") || {}).textContent || null,
             fdaNone: (c.querySelector(".fe-c-fda .fe-none") || {}).textContent || null,
           };
@@ -1663,7 +1663,7 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     const at = (d) => r.cols.find((c) => c.day === d);
     eq(at(day(1)).chips, 7, "a day with seven reporting names draws seven chips");
     eq(at(day(1)).hiddenChips, 1, "and holds the seventh back behind the cap");
-    deep(at(day(1)).more, { hidden: false, shown: true, text: "+1", popup: "dialog", expanded: null }, "its cell writes its own +1 on a button that opens a dialog, not a toggle");
+    deep(at(day(1)).more, { hidden: false, shown: true, text: "+1", popup: "dialog", expanded: null, label: "+1 more, show all" }, "its cell writes its own +1 on a button that opens a dialog, not a toggle");
     eq(at(day(2)).chips, 5, "a day with five names draws five chips");
     ok(at(day(2)).more !== null && at(day(2)).more.hidden && !at(day(2)).more.shown, "and carries a marker the fitter can write into, hidden until it cuts");
     eq(at(day(5)).more, null, "a day with two names carries no marker");
@@ -1680,7 +1680,8 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
       ["the marker toggles in place again", 'more.addEventListener("click", () => more.closest(".fd-mod")?.querySelector(".fd-all")?.click());', 'more.addEventListener("click", () => { more.textContent = "Fewer"; });', (x) => x.clicks !== 1 || x.afterText !== "+1"],
       ["a marker that is never hidden", "more.hidden = earn.length <= cap;", "more.hidden = false;", (x) => !x.cols.find((c) => c.day === day(2)).more.hidden],
       ["no marker below the cap", "if (earn.length > 3) {", "if (earn.length > cap) {", (x) => x.cols.find((c) => c.day === day(2)).more === null],
-      ["the marker keeps its aria-expanded toggle", '"aria-haspopup": "dialog" }', '"aria-expanded": "false" }', (x) => x.cols.find((c) => c.day === day(1)).more.popup !== "dialog"],
+      ["the marker keeps its aria-expanded toggle", '"aria-haspopup": "dialog", "aria-label"', '"aria-expanded": "false", "aria-label"', (x) => x.cols.find((c) => c.day === day(1)).more.popup !== "dialog"],
+      ["the marker has no name beyond its count", ', "aria-label": "+" + (earn.length - cap) + " more, show all"', "", (x) => x.cols.find((c) => c.day === day(1)).more.label !== "+1 more, show all"],
       ["the macro lane is not named", '"No macro print")', '"No print")', (x) => x.cols.some((c) => c.macroNone !== "No macro print")],
       ["the FDA lane is not named", '"No FDA date")', '"No date")', (x) => x.cols.some((c) => c.fdaNone !== null && c.fdaNone !== "No FDA date")],
     ]) {
@@ -1726,7 +1727,8 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
         const row = document.querySelector("#evFda .fe-frow:not(.fu-head)");
         return {
           axisLeft: axis.getBoundingClientRect().left,
-          labels: [...axis.children].map((s) => ({ text: s.textContent, left: parseFloat(s.style.left), transform: getComputedStyle(s).transform, x: s.getBoundingClientRect().left })),
+          axisRight: axis.getBoundingClientRect().right,
+          labels: [...axis.children].map((s) => ({ text: s.textContent, left: parseFloat(s.style.left), transform: getComputedStyle(s).transform, x: s.getBoundingClientRect().left, w: s.getBoundingClientRect().width })),
           ticks: [...row.querySelectorAll(".fe-tick")].map((t) => t.getBoundingClientRect().left + t.getBoundingClientRect().width / 2),
         };
       });
@@ -1743,7 +1745,12 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
       ok(r.labels.every((l) => l.transform === "none"), `${tag} no label is centred on its line (${r.labels.map((l) => l.transform).join(",")})`);
       const months = r.labels.slice(want.lead ? 1 : 0);
       eq(months.length, r.ticks.length, `${tag} every month line has a label`);
-      months.forEach((l, i) => ok(Math.abs(l.x - r.ticks[i]) <= 1.5, `${tag} ${l.text} starts on its month line (${l.x.toFixed(1)} against ${r.ticks[i].toFixed(1)})`));
+      ok(r.labels.every((l) => l.x >= r.axisLeft - 0.5 && l.x + l.w <= r.axisRight + 0.5), `${tag} every label lies inside the axis (${r.labels.map((l) => l.text + " " + (l.x + l.w - r.axisRight).toFixed(1)).join(", ")})`);
+      months.forEach((l, i) => {
+        const fits = r.ticks[i] + l.w <= r.axisRight + 0.5;
+        ok(fits ? Math.abs(l.x - r.ticks[i]) <= 1.5 : Math.abs(l.x + l.w - r.axisRight) <= 1.5, `${tag} ${l.text} starts on its month line, or ends at the axis edge when it would run past it (${l.x.toFixed(1)} against ${r.ticks[i].toFixed(1)})`);
+      });
+      if (sessionDate === "2026-08-03") ok(months.some((l, i) => r.ticks[i] + l.w > r.axisRight + 0.5), `${tag} the month line on the horizon's end is one that would run past the axis`);
       if (want.lead) ok(Math.abs(r.labels[0].x - r.axisLeft) <= 1, `${tag} and the leading label starts at the axis's left edge`);
     }
     const lead = 'h("span", { class: "fe-axis" }, [...(at(months[0] || end) > 0.2 ? [start] : []), ...months]';
@@ -1751,6 +1758,8 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     ok(SRC.split(lead).length === 2, "the planted build changes the page exactly once: no leading label");
     const noLead = await read(make("2026-08-03"), 1440, SRC.replace(lead, () => 'h("span", { class: "fe-axis" }, [...months]'));
     ok(noLead.labels[0].text !== "Aug", "PLANTED WRONG BUILD, no leading label: the early session's own month goes unlabelled");
+    const spill = await read(make("2026-08-03"), 390, null, ".fe-axis > span { translate: none; }");
+    ok(spill.labels.some((l) => l.x + l.w > spill.axisRight + 0.5), "PLANTED WRONG BUILD, no shift at the end: the last label runs past the axis");
     const centredRead = await read(make("2026-08-24"), 1440, null, centred);
     ok(centredRead.labels.some((l) => l.transform === "none") === false && centredRead.labels.some((l) => Math.abs(l.x - centredRead.ticks[0]) > 1.5), "PLANTED WRONG BUILD, labels centred on their lines: the transform and the start differ from the real page's");
   } finally {

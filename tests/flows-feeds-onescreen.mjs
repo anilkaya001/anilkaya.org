@@ -216,13 +216,26 @@ const REACT = () => {
 const WEEK = () => [...document.querySelectorAll("#evWeek .fe-cell.fe-c-earn")].map((c) => {
   const chips = [...c.querySelectorAll(":scope > .fe-chip")];
   const m = c.querySelector(":scope > .fe-more");
-  return { day: c.closest(".fe-col").dataset.day, total: chips.length, cut: chips.filter((x) => x.classList.contains("fd-cut")).length, more: m ? { text: m.textContent, shown: m.getClientRects().length > 0 } : null };
+  return { day: c.closest(".fe-col").dataset.day, total: chips.length, cut: chips.filter((x) => x.classList.contains("fd-cut")).length, more: m ? { text: m.textContent, shown: m.getClientRects().length > 0, label: m.getAttribute("aria-label") } : null };
 });
+
+const settle = async (page, tab) => {
+  await page.evaluate(() => { window.__settle = null; });
+  await page.waitForFunction((t) => {
+    const m = document.querySelector('.fd-mod[data-tab="' + t + '"]');
+    if (!m || !m.hasAttribute("data-on")) return false;
+    const sig = document.querySelectorAll(".fd-cut").length + "|" + [...document.querySelectorAll(".fd-all")].map((b) => b.textContent + b.hidden).join(",") + "|" + m.getBoundingClientRect().height;
+    const w = window.__settle || (window.__settle = { sig: "", n: 0 });
+    if (w.sig === sig) w.n++;
+    else { w.sig = sig; w.n = 0; }
+    return w.n >= 3;
+  }, tab, { polling: "raf" });
+};
 
 async function reactProblems(page, label, seen) {
   const bad = [];
   await page.click("#fdT-react");
-  await page.waitForTimeout(450);
+  await settle(page, "react");
   const a = await page.evaluate(REACT);
   const shown = a.ratio.all - a.ratio.cut;
   if (shown > 1 && a.names.cut) bad.push(`${label}: the names list is cut by ${a.names.cut} while the ratio list still shows ${shown} rows`);
@@ -232,9 +245,9 @@ async function reactProblems(page, label, seen) {
   seen.both += both ? 1 : 0;
   seen.one += !both && want ? 1 : 0;
   await page.click("#fdT-week");
-  await page.waitForTimeout(450);
+  await settle(page, "week");
   await page.click("#fdT-react");
-  await page.waitForTimeout(450);
+  await settle(page, "react");
   const b = await page.evaluate(REACT);
   if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(`${label}: leaving Reaction and coming back changes the cut from ${JSON.stringify(a)} to ${JSON.stringify(b)}`);
   const btn = page.locator("#evReactCard .fd-all:not([hidden])");
@@ -251,10 +264,11 @@ async function reactProblems(page, label, seen) {
 async function weekProblems(page, label, seen) {
   const bad = [];
   await page.click("#fdT-week");
-  await page.waitForTimeout(450);
+  await settle(page, "week");
   const cells = await page.evaluate(WEEK);
   for (const c of cells) {
     if (c.cut) {
+      if (c.more && c.more.shown && c.more.label !== "+" + c.cut + " more, show all") bad.push(`${label}: ${c.day} marker is named ${JSON.stringify(c.more.label)} beside its ${c.more.text}`);
       if (!c.more || !c.more.shown || c.more.text !== "+" + c.cut) bad.push(`${label}: ${c.day} cuts ${c.cut} names and its marker reads ${JSON.stringify(c.more)}`);
     } else if (c.more && c.more.shown) bad.push(`${label}: ${c.day} cuts no name and shows ${c.more.text}`);
   }
@@ -399,7 +413,7 @@ try {
     const { context, page } = await open(browser, "events", size, patch);
     try {
       await page.click("#fdT-" + tab);
-      await page.waitForTimeout(800);
+      await settle(page, tab);
       await page.evaluate(() => {
         window.__moves = 0;
         new MutationObserver((list) => { window.__moves += list.length; }).observe(document.getElementById("fdStage"), { childList: true, subtree: true, characterData: true });
@@ -446,7 +460,8 @@ try {
   const HOIST = '    for (const kids of groups) for (const k of kids) if (k.hidden && !k.dataset.fit) { k.hidden = false; k.dataset.fit = "1"; }\n';
   const FEATURE_MUTANTS = [
     ["the summed count is back when several lists are cut", [["lists > 1 ? 0 : hid", "hid"]]],
-    ["the Week marker is never written", [['      if (more) { const t = "+" + (kids.length - n); more.hidden = n === kids.length; if (more.textContent !== t) more.textContent = t; }\n', ""]]],
+    ["the Week marker is never written", [['      if (more) { const t = "+" + (kids.length - n), l = t + " more, show all"; more.hidden = n === kids.length; if (more.textContent !== t) more.textContent = t; if (more.getAttribute("aria-label") !== l) more.setAttribute("aria-label", l); }\n', ""]]],
+    ["the Week marker's name is never rewritten", [[' if (more.getAttribute("aria-label") !== l) more.setAttribute("aria-label", l);', ""]]],
     ["the names list is not cut last", [['.sort((a, b) => !!a[0].closest("[data-keep]") - !!b[0].closest("[data-keep]"))', ""]]],
     ["the dead disclosures stay in the dialog", [['        for (const el of copy.querySelectorAll(".ui-disclose, .fe-more")) el.remove();\n', ""]]],
     ["each list is unhidden only when its turn comes", [[HOIST, ""], ["      let n = kids.length;", '      for (const k of kids) if (k.hidden && !k.dataset.fit) { k.hidden = false; k.dataset.fit = "1"; }\n      let n = kids.length;']]],

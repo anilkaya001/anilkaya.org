@@ -2307,6 +2307,41 @@ try {
 
   {
     const card = clone(full);
+    card.panels.pricedMove = { ...card.panels.pricedMove, status: "ok", spot: 50 };
+    const at = Date.parse(card.sessionDate + "T15:30:00Z");
+    const t1 = new Date(at - 150e3).toISOString(), t2 = new Date(at - 30e3).toISOString();
+    let now = at;
+    const quote = (price, t = t2) => ({ ticker: card.ticker, status: "ok", readAt: t, price, prevClose: 49, changePct: price / 49 - 1, open: 49.5, high: 51, low: 48.5, volume: 1e6, marketTime: "r", tapeTime: t });
+    let served = quote(50, t1);
+    const nowOf = (q) => ({ serverNow: now, phase: { phase: "rth", session: card.sessionDate, trading: true, endsAt: new Date(at + 3600e3).toISOString() }, keys: {}, quote: q });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    await mount(page, card, { now: nowOf(served), at });
+    await page.waitForFunction(() => document.querySelector("#ftLast .ft-live"), null, { timeout: 8000 });
+    await page.route("**/api/flows/now*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(nowOf(served)) }));
+    const beat = async () => {
+      const done = page.waitForResponse((r) => r.url().includes("/api/flows/now"));
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await done;
+      await page.waitForTimeout(200);
+    };
+    const lastState = () => page.evaluate(() => { const s = [...document.querySelectorAll("#ftLast [data-c]")]; return { text: document.getElementById("ftLast").innerText.replace(/\s+/g, " ").trim(), tone: s[1] && s[1].dataset.tone }; });
+    {
+      now = at + 6 * 60e3;
+      await page.clock.setFixedTime(new Date(now));
+      served = quote(50.004);
+      await beat();
+      const low = await lastState();
+      ok(/same as close/.test(low.text) && low.tone === "flat", `on a close of 50 a last read 0.4 cent above says same as close and its tone is flat, not up (${low.text} / ${low.tone})`);
+      served = quote(50.01);
+      await beat();
+      const up = await lastState();
+      ok(/vs session close/.test(up.text) && up.tone === "up", `a cent above the close shows the percent in the up tone (${up.text} / ${up.tone})`);
+    }
+    await page.close();
+  }
+
+  {
+    const card = clone(full);
     const at = Date.parse(card.sessionDate + "T15:30:00Z");
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const errors = [];

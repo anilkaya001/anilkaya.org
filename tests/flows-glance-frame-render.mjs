@@ -475,6 +475,10 @@ try {
     await mount(page, READ, { ...o, card: twoCard() });
     const two = await chipOf(page);
     out.twoWord = !!two && two.word === "Engine: 2 priced";
+    await mount(page, READ, { ...o, card: fiveCard(), neuron: { tier: "expired" } });
+    const gone = await chipOf(page);
+    out.expiredWord = !!gone && gone.word === "Engine: 5 priced";
+    out.expiredPlain = !!gone && gone.tag === "SPAN" && gone.title === null;
     return out;
   };
   {
@@ -484,6 +488,8 @@ try {
     ok(r.fiveTitle, "and the chip's title names the action");
     ok(r.sheetCards, "and the Ideas sheet it opens holds three idea cards");
     ok(r.twoWord, "a card whose every priced structure is an idea reads 'Engine: 2 priced' with no 'of'");
+    ok(r.expiredWord, "an expired name draws no idea, so its chip counts none: 'Engine: 5 priced'");
+    ok(r.expiredPlain, "and its chip is plain text, with no title and no dialog it cannot open");
     await mount(page, READ);
     const stands = await page.evaluate(() => document.querySelector("#ftStrip .ft-eng").textContent);
     ok(stands === "Engine: not priced", `a card with no engine block keeps its word (${stands})`);
@@ -492,6 +498,8 @@ try {
   for (const [name, js, expect] of [
     ["the chip counts every priced structure", (s) => s.replace('(k && k < eng.structures.length ? k + " of " : "")', '""'), "fiveWord"],
     ["the chip has no title", (s) => s.replace('"aria-haspopup": "dialog", title: "Open ideas" }', '"aria-haspopup": "dialog" }'), "fiveTitle"],
+    ["the chip counts the ideas of an expired name", (s) => s.replace('neuron && neuron.tier === "expired" ? [] : ideaEntries(card, neuron)', "ideaEntries(card, neuron)"), "expiredWord"],
+    ["the chip is a button with no ideas to open", (s) => s.replace('if (!word || !verdictEl.querySelector(".ft-ideas"))', "if (!word)"), "expiredPlain"],
     ["the chip says of for equal counts", (s) => s.replace("k && k < eng.structures.length", "k"), "twoWord"],
   ]) {
     const page = await newPage(1440, 820);

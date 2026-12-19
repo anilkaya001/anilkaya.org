@@ -244,7 +244,7 @@
       const cap = 6;
       earn.forEach((x, i) => { const chip = earnChip(x.r, x.c, maxEm, i + k * 6); if (i >= cap) chip.hidden = true; cell.append(chip); });
       if (earn.length > 3) {
-        const more = h("button", { class: "fe-more", type: "button", "aria-haspopup": "dialog" }, "+" + (earn.length - cap));
+        const more = h("button", { class: "fe-more", type: "button", "aria-haspopup": "dialog", "aria-label": "+" + (earn.length - cap) + " more, show all" }, "+" + (earn.length - cap));
         more.hidden = earn.length <= cap;
         more.addEventListener("click", () => more.closest(".fd-mod")?.querySelector(".fd-all")?.click());
         cell.append(more);
@@ -505,7 +505,7 @@
     });
     host.fda.replaceChildren(
       h("div", { class: "fe-frow fu-head", ...HIDE }, h("span", null, "Name"),
-        h("span", { class: "fe-axis" }, [...(at(months[0] || end) > 0.2 ? [start] : []), ...months].map((d) => h("span", { style: { left: (at(d) * 100).toFixed(2) + "%" } }, F.day(d).slice(0, 3)))), h("span", { ...V, title: "Day or window the sponsor states" }, "Target")),
+        h("span", { class: "fe-axis" }, [...(at(months[0] || end) > 0.2 ? [start] : []), ...months].map((d) => h("span", { style: { left: (at(d) * 100).toFixed(2) + "%", "--at": String(at(d)) } }, F.day(d).slice(0, 3)))), h("span", { ...V, title: "Day or window the sponsor states" }, "Target")),
       withList(UI.list(items, { visible: 6, label: "FDA target dates" })),
       UI.legend([key(h("i", { class: "is-dia", style: { "--c": UI.cssVar("--lvl-pain") } }), "Dated"), key(h("i", { class: "fe-key-span" }), "Window")]));
   }

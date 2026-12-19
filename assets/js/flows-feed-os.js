@@ -92,7 +92,7 @@
         cut = true;
       }
       const more = kids[0].parentElement.querySelector(":scope > .fe-more");
-      if (more) { const t = "+" + (kids.length - n); more.hidden = n === kids.length; if (more.textContent !== t) more.textContent = t; }
+      if (more) { const t = "+" + (kids.length - n), l = t + " more, show all"; more.hidden = n === kids.length; if (more.textContent !== t) more.textContent = t; if (more.getAttribute("aria-label") !== l) more.setAttribute("aria-label", l); }
       if (n < kids.length) lists++;
     }
     for (const aux of body.querySelectorAll(":scope > .fe-beyond, :scope > .ui-legend")) {

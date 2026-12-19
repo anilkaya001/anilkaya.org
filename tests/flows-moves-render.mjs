@@ -1231,7 +1231,12 @@ async function exercise(browser, js, early, only) {
         P(r.title === { NOSIG: "No typical day is published for this name.", UNDER: "No count is kept below 2 typical days.", NOCNT: "The count of days beyond that is not published.", NOMOV: "No usable move is published for this name." }[r.t], r.t + " keeps the full sentence in its title: " + r.title);
       }
       P(await dash.page.evaluate(() => [...document.querySelectorAll("#mvNow .mv-row")].every((r) => r.scrollWidth <= r.clientWidth + 1)), "no dash row overflows its box");
+      const chipCut = (page) => page.evaluate(() => [...document.querySelectorAll("#mvNow .mv-chip2")].filter((c) => c.getClientRects().length && c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent));
+      same(await chipCut(dash.page), [], "no reason chip is cut by its ellipsis at 1440");
       await dash.ctx.close();
+      const mid = await mount(browser, 1024, 768, { js, body: FX.universe(list) });
+      same(await chipCut(mid.page), [], "no reason chip is cut by its ellipsis at 1024");
+      await mid.ctx.close();
       const phone = await mount(browser, 390, 844, { js, body: FX.universe(list), context: VIEWPORTS[2][2] });
       await phone.page.click('#mvSeg5 [data-v="lists"]');
       await phone.page.waitForTimeout(150);
