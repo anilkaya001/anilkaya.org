@@ -1486,6 +1486,9 @@
     return api;
   })();
 
+  const keepSrc = document.currentScript && document.currentScript.src;
+  if (keepSrc) onDoc("focusin", () => loadJs(keepSrc.replace("flows-ui.js", "flows-focus-keep.js")).catch(() => {}), { capture: true, once: true });
+
   window.FlowsUI = Object.freeze({
     MINUS, DASH, MID,
     isNum,

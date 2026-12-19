@@ -532,6 +532,7 @@ const DEFERRED = {
 const SHARED_DEFERRED = {
   dock: { file: "/assets/js/flows-ask.js", declared: /<aside[^>]*\bid="askDock"[^>]*\bdata-src="([^"?]+)/ },
   link: { file: "/assets/js/flows-link.js", declared: null },
+  keep: { file: "/assets/js/flows-focus-keep.js", declared: null },
 };
 const GPU_ONLY = {};
 const SHARED_GROUPS = new Set(["oracle", "member", "drill"]);
@@ -667,6 +668,9 @@ for (const [name, d] of Object.entries(SWARM_R3.routes)) { CEILING_KIB[name] += 
 const SWARM_R4 = { od: "UX-2026-12-19r4", why: "the user swarm of 2026-12-19, round 4: the ticker's rail and failed-read wording, the Since and My list buttons, the Market Funds and Relations tabs, Macro's stamps and CPI, the Strategy lab's strip and custom name, the desk's sizing and short-call wording, the Rotation units and legend, the Status, Waterfall and atlas labels, the Positioning key and counts, the Political, Flow Lab and board readouts, and the Events and Moves headings", routes: { deskPage: { raw: 374, gzip: 91, css: 149, cssGzip: 26 }, eventsPage: { raw: 318, gzip: 84, css: 9, cssGzip: 7 }, flowlabPage: { raw: 140, gzip: 32 }, macroPage: { raw: 719, gzip: 243, css: 81, cssGzip: 11 }, marketPage: { raw: 70, gzip: 5, css: 296, cssGzip: 28 }, movesPage: { raw: 310, gzip: 84 }, politicalPage: { raw: 329, gzip: 118 }, positioningPage: { raw: 1192, gzip: 383, css: 61, cssGzip: 21 }, rotationPage: { raw: 507, gzip: 128, css: 146, cssGzip: 36 }, statusPage: { raw: 249, gzip: 91 }, strategyPage: { raw: 2831, gzip: 1048, css: 149, cssGzip: 26 }, tickerPage: { raw: 225, gzip: 74 }, unusualPage: { css: 9, cssGzip: 7 }, waterfallPage: { css: 281, cssGzip: 24 } } };
 for (const [name, d] of Object.entries(SWARM_R4.routes)) { CEILING_KIB[name] += (d.raw || 0) / 1024; GZIP_KIB[name] += (d.gzip || 0) / 1024; CSS_KIB[name] += (d.css || 0) / 1024; CSS_GZIP_KIB[name] += (d.cssGzip || 0) / 1024; }
 CEILING_KIB.overviewPage += NAMES_ROWS.homeBytes / 1024;
+const FOCUS_KEEP = { od: "UX-2026-12-19r5", kernelBytes: 222, kernelGzip: 47, fileBytes: 3184, why: "a repaint that rebuilds the focused control dropped a keyboard reader to the top of the page on the Desk, Macro, Market, Moves, Home, Political, Strategy, Rotation and the ticker: flows-ui.js carries a two-line stub (222 B raw, 47 B gzip, on every route that loads the kernel) that loads flows-focus-keep.js, the file that puts focus back on the rebuilt control, on the first focus of the page, so a reader who never focuses anything downloads nothing; the file (3,184 B) is counted as a deferred file of each of those routes" };
+const KERNEL_FREE = new Set(["aboutPage", "loginPage", "notFoundPage"]);
+for (const name of Object.keys(CEILING_KIB)) if (!KERNEL_FREE.has(name)) { CEILING_KIB[name] += FOCUS_KEEP.kernelBytes / 1024; GZIP_KIB[name] += FOCUS_KEEP.kernelGzip / 1024; }
 const MARKET_WORDS = { od: "UX-2026-12-18c", bytes: 718, gzip: 230, deferredBytes: 350, why: "the 2026-12-18 user swarm on the Market page: the hero's net tide, breadth and put to call open a disclosure, the ETF cells and the Volatility card take one source for implied volatility and say whose options the tide covers, the cap-weighted sheet says what the net tide is, the Extremes columns and the Floor legend say what they rank (flows-market.js 718 B raw and 230 B gzip, the deferred chunk 243 B and the Floor 107 B raw, measured with node tests/flows-weight.mjs); no CSS byte moves" };
 CEILING_KIB.marketPage += MARKET_WORDS.bytes / 1024;
 GZIP_KIB.marketPage += MARKET_WORDS.gzip / 1024;
@@ -964,7 +968,7 @@ for (const name of Object.keys(CEILING_KIB)) {
     }
     const core = sizeOf("/assets/js/flows-ui.js"), lib = sizeOf("/assets/js/flows-chart.js");
     console.log("  flows-ui.js " + core + " B, flows-chart.js " + lib + " B");
-    ok(core < 71000 + NN_KERNEL.uiBytes + 64 + FORMAT_CORE.bytes + HORIZON_CORE.bytes + CALIB_READ.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + HOME_PICTURE.kernelBytes, `flows-ui.js is the core alone (${core} B): the chart library is not in it`);
+    ok(core < 71000 + FOCUS_KEEP.kernelBytes + NN_KERNEL.uiBytes + 64 + FORMAT_CORE.bytes + HORIZON_CORE.bytes + CALIB_READ.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + HOME_PICTURE.kernelBytes, `flows-ui.js is the core alone (${core} B): the chart library is not in it`);
     ok(!/const chart = Object\.freeze|function (drawLine|diverging|heatmap|payoff|sparkline)\(/.test(readFileSync(new URL("assets/js/flows-ui.js", REPO), "utf8")),
        "and none of the chart drawing functions is left behind in the core");
   }
@@ -984,6 +988,7 @@ for (const name of Object.keys(CEILING_KIB)) {
   const sizes = new Map();
   const bytesOf = (src) => { if (!sizes.has(src)) sizes.set(src, sizeOf(src)); return sizes.get(src); };
 
+  for (const name of Object.keys(DEFERRED_KIB)) if (!KERNEL_FREE.has(name)) DEFERRED_KIB[name] += FOCUS_KEEP.fileBytes / 1024;
   console.log("  deferred JavaScript, uncompressed (allowance in KiB is stated, not derived):");
   for (const m of measured) {
     const table = DEFERRED[m.name] || { groups: {} };
@@ -997,7 +1002,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       eq(dockMatch[1], SHARED_DEFERRED.dock.file, `${m.name}'s dock declares ${SHARED_DEFERRED.dock.file} and nothing else`);
       files.push({ f: dockMatch[1], how: "dock" });
     }
-    if (m.srcs.includes("/assets/js/flows-ui.js")) files.push({ f: SHARED_DEFERRED.link.file, how: "link" });
+    if (m.srcs.includes("/assets/js/flows-ui.js")) { files.push({ f: SHARED_DEFERRED.link.file, how: "link" }); files.push({ f: SHARED_DEFERRED.keep.file, how: "keep" }); }
     for (const f of GPU_ONLY[m.name] || []) files.push({ f, how: "gpu" });
 
     let total = 0;
