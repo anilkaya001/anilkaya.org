@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.68.0 · 2026-12-18 · feature · The Market hero explains its tides, the ETF cards and the hero read one volatility, Extremes defines IV-days, and a Flow Lab read the feed does not cover says Not covered
 ## 2.67.0 · 2026-12-18 · feature · The score says how it is made, the Events tile says why it is empty, and tabs, sort headers and expiry ticks carry names that match what they show
 ## 2.66.0 · 2026-12-18 · feature · On a phone a finger moves the price chart's crosshair and its reading sits under the plot
 ## 2.65.0 · 2026-12-18 · feature · Shorter Events notes, a Network table that follows the selection, sector shares in its readout, larger Floor labels at 2560

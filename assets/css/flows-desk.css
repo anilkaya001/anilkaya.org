@@ -83,7 +83,7 @@
 .dk-panel .dk-head { top: 0; }
 .dk-all-dlg { width: min(1100px, calc(100vw - 2 * var(--sp-5))); }
 .dk-all-dlg .dk-sc-body { max-height: calc(100dvh - 2 * var(--sp-5)); }
-.dk-all-dlg .dk-all-list { overflow: auto; min-height: 0; }
+.dk-all-dlg .dk-all-list { overflow: auto; min-height: 0; container: mod / inline-size; }
 .dk-all-dlg .dk-head { top: 0; }
 .dk-all-btn { flex: none; }
 .dk-all-btn[hidden] { display: none; }
