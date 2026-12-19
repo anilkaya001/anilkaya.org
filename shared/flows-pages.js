@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "534";
+export const ASSET_VERSION = "535";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -492,7 +492,7 @@ ${sitePill()}
     <span class="fx-mark" aria-hidden="true">&#949;</span>
     <h1>Flows</h1>
     <p class="flows-auth__lede">Options-flow intelligence. Access is by assigned credential.</p>
-    <p class="flows-auth__lede"><a href="/flows/about/">What Flows is</a></p>
+    <p class="flows-auth__lede"><a href="/flows/about/" style="display:inline-flex;align-items:center;min-height:24px">What Flows is</a></p>
     ${message}
     <form method="POST" action="/flows/login" class="flows-form">
       <label for="u">Username</label>
@@ -1150,7 +1150,7 @@ ${marketModule("mkTideCard", "Tide", "mkTide", { seg: `<div class="mk-segc" id="
 ${marketModule("mkBreadthCard", "Breadth", "", { body: `<div class="mk-body"><div id="mktTilt"></div><div id="mktBreadth"></div></div>` })}
 ${marketModule("mkTapeCard", "Prints", "mktTape")}`)}
 ${panel("sectors", `
-${marketModule("mkSecTidesCard", "Sector tides", "mkSecTides")}
+${marketModule("mkSecTidesCard", "Sector net tides", "mkSecTides", { short: "Net tides" })}
 ${marketModule("mkSectorsCard", "Momentum", "mktSectors")}
 ${marketModule("mkGroupsCard", "Groups", "mkGroups")}`)}
 ${panel("indices", `
@@ -1169,16 +1169,16 @@ ${marketModule("mkMoversCard", "Extremes", "mktMovers", { seg: `<div class="mk-s
 ${scenes ? marketModule("mkSkylineCard", "Move skyline", "mkSkyline") : ""}`)}${scenes ? panel("relations", `
 ${marketModule("mkRelationsCard", "Relations", "mkRelations")}`) : ""}
 ${panel("prints", `
-${marketModule("mkOiCard", "Open interest", "mkOi")}
+${marketModule("mkOiCard", "Open interest", "mkOi", { short: "Open int" })}
 ${marketModule("mkDarkCard", "Dark pool", "mkDark")}
 ${marketModule("mkImpactCard", "Net impact", "mkImpact")}
 ${marketModule("mkVolumeCard", "Volume", "mkVolume", { seg: `<div class="mk-segc" id="mkVolumeSeg"></div>` })}`)}
 ${panel("context", `
-${marketModule("mkAgainstCard", "Against the prints", "mktAgainst")}
-${marketModule("mkAdvCard", "Advancers", "mkAdv")}
+${marketModule("mkAgainstCard", "Against the prints", "mktAgainst", { short: "Against" })}
+${marketModule("mkAdvCard", "Advancers", "mkAdv", { short: "Adv/Dec" })}
 ${marketModule("mkRadarCard", "Radar", "mkRadar", { seg: `<div class="mk-segc" id="mkRadarSeg"></div>` })}
 ${marketModule("mkInsidersCard", "Insiders", "mkInsiders")}
-${marketModule("mkSeasonCard", "Seasonality", "mkSeason", { seg: `<div class="mk-segc" id="mkSeasonSeg"></div>` })}`)}
+${marketModule("mkSeasonCard", "Seasonality", "mkSeason", { short: "Season", seg: `<div class="mk-segc" id="mkSeasonSeg"></div>` })}`)}
   </div>
   </div>
   <i hidden data-defer="floor" data-src="${v("/assets/js/flows-market-floor.js")}"></i>

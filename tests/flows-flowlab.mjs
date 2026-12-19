@@ -514,6 +514,13 @@ for (const [id, transforms, expect] of PLANTS) {
   for (const code of Object.values(BUILD.HARD_CODES)) ok(code === "chain_upstream" || COPY.STATES[COPY.ERROR_STATES[code]], "error " + code + " has a sentence");
   eq(COPY.fill(COPY.STATES.status_5xx, { status: 503 }), "The feed answered with an error, status 503.", "the 5xx sentence names its status");
   eq(COPY.fill(COPY.STATES.status_4xx, { status: 400 }), "The feed refused this request, status 400.", "the 4xx sentence names its status");
+  const planWord = (copy) => /\bplan\b/i.test(copy.STATES.plan + " " + copy.STATE_CHIPS.plan);
+  ok(!planWord(COPY), "a refused read is not called a plan: the site shows no plans and a 401 is a rejected key");
+  eq(COPY.STATE_CHIPS.plan, "Not covered", "a read the feed does not serve is chipped as not covered");
+  const plantedPlan = await loadMutated("shared/flows-flowlab-copy.js", [["plan: \"Not covered\", unshaped", "plan: \"Plan\", unshaped"]]);
+  ok(planWord(plantedPlan), "planted build: the chip reads Plan again and is caught");
+  const plantedSentence = await loadMutated("shared/flows-flowlab-copy.js", [["The feed does not cover this read.", "This read is not on the site's plan."]]);
+  ok(planWord(plantedSentence), "planted build: the sentence names the site's plan again and is caught");
   eq(COPY.TABS.map((t) => t.label), ["Screen", "Strikes", "Greeks", "Ladders", "Routing", "Lit prints", "Groups", "Relations"], "the eight tabs");
   eq(COPY.DRILL_TABS.map((t) => t.label), ["Prints", "Minutes", "Profile", "Alerts", "Structure", "Routing"], "the six drill tabs");
 }

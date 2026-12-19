@@ -35,7 +35,7 @@ const MEASURE = () => {
   const visibleMods = [...document.querySelectorAll(".mk-mod")].filter((m) => !m.closest("[inert]") && getComputedStyle(m).visibility !== "hidden" && m.getBoundingClientRect().height > 40).map((m) => m.id);
   const painted = [...document.querySelectorAll(".mk-mod")].filter((m) => getComputedStyle(m).visibility !== "hidden" && m.getBoundingClientRect().height > 40).map((m) => m.id);
   const sub = document.getElementById("mkSub");
-  return { sh: d.scrollHeight, ih: innerHeight, sw: d.scrollWidth, iw: innerWidth, clip, panels, sel, view: document.getElementById("mkStage").dataset.view, hash: location.hash, visibleMods, painted, subCount: sub ? sub.children.length : 0, subHidden: sub ? sub.hidden : true };
+  return { sh: d.scrollHeight, ih: innerHeight, sw: d.scrollWidth, iw: innerWidth, clip, panels, sel, view: document.getElementById("mkStage").dataset.view, hash: location.hash, visibleMods, painted, subCount: sub ? sub.children.length : 0, subHidden: sub ? sub.hidden : true, subCut: sub ? [...sub.children].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent.trim()) : [] };
 };
 
 async function sweep(page, label, { phone }) {
@@ -62,6 +62,7 @@ async function sweep(page, label, { phone }) {
       if (m.panels.some((p) => p.k !== t && !p.hidden)) bad.push(`${at}: an inactive panel is visible`);
       if (!m.visibleMods.length) bad.push(`${at}: no module is visible`);
       if (phone && mods.length > 1 && (m.subHidden || m.subCount !== mods.length)) bad.push(`${at}: the module switch is missing`);
+      if (phone && m.subCut.length) bad.push(`${at}: module switch labels are cut: ${m.subCut.join(", ")}`);
       if (phone && m.painted.length !== 1) bad.push(`${at}: ${m.painted.length} modules share the phone screen`);
       if (m.hash !== "#view=" + t) bad.push(`${at}: the address says ${m.hash}`);
     }

@@ -579,9 +579,9 @@
 .mk-hc.is-etf .mk-hc-v { font-size: 20px; }
 .mk-hc.is-etf .mk-hc-p { width: 34px; }
 button.mk-hc { width: 100%; margin: 0; border: 0; border-radius: 0; font: inherit; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; }
-.mk-hc.is-cw:hover { background: color-mix(in srgb, var(--tone, var(--label-3)) 16%, var(--surface-2)); }
-.mk-hc.is-cw:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-.mk-hc.is-cw .mk-hc-k::after { content: " \24d8"; color: var(--label-3); }
+button.mk-hc:hover { background: color-mix(in srgb, var(--tone, var(--label-3)) 16%, var(--surface-2)); }
+button.mk-hc:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+button.mk-hc .mk-hc-k::after { content: " \24d8"; color: var(--label-3); }
 .mk-hc-src { grid-column: 2; align-self: center; margin-top: 2px; color: var(--label-2); font: 600 10px / 1.2 var(--font-text); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
 .mk-hc-src[data-src="live"] { color: var(--up); }
 .mk-cw-w { display: none; }

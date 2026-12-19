@@ -74,8 +74,8 @@ Stylesheets of the articles and the landing page.
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/article.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a, flows-orb-clear-render-b and 2 more |
-| `assets/css/home.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a, flows-orb-clear-render-b and 4 more |
+| `assets/css/article.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a and 3 more |
+| `assets/css/home.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a and 5 more |
 
 ### `assets/fonts/*`
 
@@ -440,10 +440,10 @@ Design system and Lab/course/review/placement UI.
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/base.css` |  | contracts, flows, flows-events, flows-events-odds-render, flows-fin-render, flows-g2 and 25 more |
-| `assets/css/lab.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a, flows-orb-clear-render-b and 2 more |
-| `assets/css/placement.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a, flows-orb-clear-render-b and 2 more |
-| `assets/css/review.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a, flows-orb-clear-render-b and 2 more |
+| `assets/css/base.css` |  | contracts, flows, flows-design2-render, flows-events, flows-events-odds-render, flows-fin-render and 26 more |
+| `assets/css/lab.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a and 3 more |
+| `assets/css/placement.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a and 3 more |
+| `assets/css/review.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a and 3 more |
 
 ### `assets/data/courses/*.json`
 
@@ -1703,10 +1703,10 @@ The member state's page half (Decision 6). `memberShell(html, { slug, on, export
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-member.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-motion and 4 more |
-| `assets/js/flows-member-boot.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-orb-clear-render-a, flows-orb-clear-render-b, flows-orb-clear-render-c and 1 more |
-| `assets/js/flows-member-ui.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-orb-clear-render-a, flows-orb-clear-render-b, flows-orb-clear-render-c and 1 more |
-| `assets/js/flows-member.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-orb-clear-render-a, flows-orb-clear-render-b, flows-orb-clear-render-c and 1 more |
+| `assets/css/flows-member.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell and 5 more |
+| `assets/js/flows-member-boot.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-orb-clear-render-a, flows-orb-clear-render-b and 2 more |
+| `assets/js/flows-member-ui.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-orb-clear-render-a, flows-orb-clear-render-b and 2 more |
+| `assets/js/flows-member.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-orb-clear-render-a, flows-orb-clear-render-b and 2 more |
 | `docs/member-state.md` |  |  |
 | `shared/flows-member-shell.js` | `shared/flows-member-shell.js#EXPORT_ANCHORS`, `shared/flows-member-shell.js#MEMBER_ROOT`, `shared/flows-member-shell.js#MEMBER_SLUGS`, `shared/flows-member-shell.js#memberShell` | flows, flows-bars, flows-basis, flows-board-hit-render, flows-design2-render, flows-desk-audit and 42 more |
 | `tests/flows-member-render.mjs` |  | flows-member-mutants, flows-member-onescreen, flows-member-render |
@@ -1752,8 +1752,8 @@ The Positioning package (WP4): institutional holdings and rotation, insider buyi
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-pos.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 6 more |
-| `assets/js/flows-pos.js` |  | flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-pos-firstpaint, flows-pos-leaves, flows-pos-render |
+| `assets/css/flows-pos.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 7 more |
+| `assets/js/flows-pos.js` |  | flows-design2-render, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-pos-firstpaint, flows-pos-leaves and 1 more |
 | `scripts/flows-legs/pol-layers.mjs` | `scripts/flows-legs/pol-layers.mjs#CONTRIB_MAX`, `scripts/flows-legs/pol-layers.mjs#HELD_REFRESH_DAYS`, `scripts/flows-legs/pol-layers.mjs#LATE_PAGES`, `scripts/flows-legs/pol-layers.mjs#LATE_PAGE_LIMIT`, `scripts/flows-legs/pol-layers.mjs#MONEY_PAGES`, `scripts/flows-legs/pol-layers.mjs#MONEY_REFRESH_DAYS`, `scripts/flows-legs/pol-layers.mjs#TICKERS_MAX`, `scripts/flows-legs/pol-layers.mjs#TRADER_MAX`, `scripts/flows-legs/pol-layers.mjs#cycleOf`, `scripts/flows-legs/pol-layers.mjs#lateFilers`, `scripts/flows-legs/pol-layers.mjs#readPoliticalLayers` | flows, flows-engine-budget, flows-events, flows-garch, flows-live, flows-sections and 4 more |
 | `scripts/flows-legs/positioning-fake.mjs` | `scripts/flows-legs/positioning-fake.mjs#fakePositioningUw`, `scripts/flows-legs/positioning-fake.mjs#positioningFixture`, `scripts/flows-legs/positioning-fake.mjs#positioningRoute` | flows, flows-engine-budget, flows-events, flows-garch, flows-legs, flows-live and 5 more |
 | `scripts/flows-legs/positioning.mjs` | `scripts/flows-legs/positioning.mjs#ACTIVITY_MAX`, `scripts/flows-legs/positioning.mjs#ACTIVITY_V1_MAX`, `scripts/flows-legs/positioning.mjs#PLAN_STATUSES`, `scripts/flows-legs/positioning.mjs#REFUSAL_DAYS`, `scripts/flows-legs/positioning.mjs#carryRefusals`, `scripts/flows-legs/positioning.mjs#kindOf`, `scripts/flows-legs/positioning.mjs#makeAsker`, `scripts/flows-legs/positioning.mjs#readPositioning` | flows, flows-engine-budget, flows-events, flows-garch, flows-live, flows-pos-leaves and 5 more |
@@ -1784,7 +1784,7 @@ The Vol desk (WP3), behind FLOWS_VOLDESK: a Market tab of index term structure, 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-voldesk.js` |  | flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-voldesk-render |
+| `assets/js/flows-voldesk.js` |  | flows-design2-render, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-voldesk-render |
 | `server/routes/flows-voldesk.js` | `server/routes/flows-voldesk.js#VOLDESK_PENDING`, `server/routes/flows-voldesk.js#flowsVoldeskRows` | flows, flows-bars, flows-basis, flows-design2-render, flows-desk-audit, flows-dossier-reads and 14 more |
 | `shared/flows-voldesk-copy.js` | `shared/flows-voldesk-copy.js#COPY`, `shared/flows-voldesk-copy.js#NC_WORDS`, `shared/flows-voldesk-copy.js#ROW_LABELS`, `shared/flows-voldesk-copy.js#say` | contracts, flows, flows-asset-render, flows-bars, flows-bars-render, flows-basis and 141 more |
 | `shared/flows-voldesk.js` | `shared/flows-voldesk.js#AUDIT_CALLS_PER_NAME`, `shared/flows-voldesk.js#AUDIT_KEEP_SESSIONS`, `shared/flows-voldesk.js#AUDIT_MIN_DTE`, `shared/flows-voldesk.js#AUDIT_MIN_STRIKES`, `shared/flows-voldesk.js#AUDIT_STRIKES`, `shared/flows-voldesk.js#AUDIT_TARGET_DTE`, `shared/flows-voldesk.js#CHARACTER_LIMIT`, `shared/flows-voldesk.js#CORR_TICKERS`, `shared/flows-voldesk.js#CORR_WINDOWS`, `shared/flows-voldesk.js#EXPOSURE_SIGN_KNOWN`, `shared/flows-voldesk.js#FUND_TICKERS`, `shared/flows-voldesk.js#MARKET_CALLS`, `shared/flows-voldesk.js#MOVER_CAP`, `shared/flows-voldesk.js#MOVER_RATIO`, `shared/flows-voldesk.js#NC_REASONS`, `shared/flows-voldesk.js#NEVER_READ`, `shared/flows-voldesk.js#ROW_IDS`, `shared/flows-voldesk.js#ROW_OPS`, `shared/flows-voldesk.js#SECTOR_PAIRS_MIN`, `shared/flows-voldesk.js#SHAPE`, `shared/flows-voldesk.js#STANCE_CAP`, `shared/flows-voldesk.js#STANCE_DTE`, `shared/flows-voldesk.js#STANCE_RING`, `shared/flows-voldesk.js#STANCE_TOP`, `shared/flows-voldesk.js#TERM_FLAT_PTS`, `shared/flows-voldesk.js#VA_CAP`, `shared/flows-voldesk.js#VOLAUDIT_CAP`, `shared/flows-voldesk.js#VOLAUDIT_CAP_MAX`, `shared/flows-voldesk.js#VOLDESK_CAP`, `shared/flows-voldesk.js#VOLDESK_VERSION`, `shared/flows-voldesk.js#WITHHELD`, `shared/flows-voldesk.js#XCHECK_TOL`, `shared/flows-voldesk.js#auditCap`, `shared/flows-voldesk.js#auditName`, `shared/flows-voldesk.js#auditSummary`, `shared/flows-voldesk.js#buildStance`, `shared/flows-voldesk.js#buildVa`, `shared/flows-voldesk.js#buildVoldesk`, `shared/flows-voldesk.js#carryVa`, `shared/flows-voldesk.js#characterMovers`, `shared/flows-voldesk.js#characterSection`, `shared/flows-voldesk.js#chooseExpiry`, `shared/flows-voldesk.js#corrMatrix`, `shared/flows-voldesk.js#fitStance`, `shared/flows-voldesk.js#fitVa`, `shared/flows-voldesk.js#fitVoldesk`, `shared/flows-voldesk.js#futuresCurve`, `shared/flows-voldesk.js#gammaSpot`, `shared/flows-voldesk.js#intOf`, `shared/flows-voldesk.js#interpolateIv`, `shared/flows-voldesk.js#ivrvFund`, `shared/flows-voldesk.js#marketCalls`, `shared/flows-voldesk.js#numOf`, `shared/flows-voldesk.js#pairIndex`, `shared/flows-voldesk.js#rangedOf`, `shared/flows-voldesk.js#realizedRow`, `shared/flows-voldesk.js#reduceCharacterTop`, `shared/flows-voldesk.js#rowsOfBody`, `shared/flows-voldesk.js#shapeKnown`, `shared/flows-voldesk.js#siteDispersion`, `shared/flows-voldesk.js#stanceExtract`, `shared/flows-voldesk.js#statsRow`, `shared/flows-voldesk.js#symbolExpiry`, `shared/flows-voldesk.js#termFund`, `shared/flows-voldesk.js#termState`, `shared/flows-voldesk.js#voldeskBuildOn` | flows, flows-design2-render, flows-engine-budget, flows-events, flows-garch, flows-horizon-lint and 20 more |
@@ -1796,8 +1796,8 @@ The event-risk console: switch leaf, report-risk, issue, policy and halt leaves,
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-er.css` |  | flows-er-leaves, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 4 more |
-| `assets/js/flows-er.js` |  | flows-er-leaves, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/css/flows-er.css` |  | flows-design2-render, flows-er-leaves, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b and 5 more |
+| `assets/js/flows-er.js` |  | flows-design2-render, flows-er-leaves, flows-layout-sweep, flows-layout-sweep-b |
 | `scripts/flows-legs/eventrisk-fake.mjs` | `scripts/flows-legs/eventrisk-fake.mjs#eventRiskHandlers` | flows, flows-engine-budget, flows-er-leaves, flows-events, flows-garch, flows-legs and 6 more |
 | `scripts/flows-legs/eventrisk.mjs` | `scripts/flows-legs/eventrisk.mjs#ALERT_TYPES`, `scripts/flows-legs/eventrisk.mjs#DELISTED_MAX`, `scripts/flows-legs/eventrisk.mjs#NATR_NAMES`, `scripts/flows-legs/eventrisk.mjs#PULSE_NAMES`, `scripts/flows-legs/eventrisk.mjs#REFUSED_RETRY_S`, `scripts/flows-legs/eventrisk.mjs#ROUTES`, `scripts/flows-legs/eventrisk.mjs#SCHEDULE_AHEAD_DAYS`, `scripts/flows-legs/eventrisk.mjs#SECTOR_ENUM`, `scripts/flows-legs/eventrisk.mjs#WEEKLY_S`, `scripts/flows-legs/eventrisk.mjs#deliveryPlan`, `scripts/flows-legs/eventrisk.mjs#failureOf`, `scripts/flows-legs/eventrisk.mjs#refusedNow`, `scripts/flows-legs/eventrisk.mjs#runEventRiskReads`, `scripts/flows-legs/eventrisk.mjs#sectorList`, `scripts/flows-legs/eventrisk.mjs#sectorsPayload` | flows, flows-engine-budget, flows-er-leaves, flows-events, flows-garch, flows-live and 5 more |
 | `scripts/flows-nightly/sections/eventrisk.mjs` | `scripts/flows-nightly/sections/eventrisk.mjs#PULSE_REPORT_SESSIONS`, `scripts/flows-nightly/sections/eventrisk.mjs#runEventRisk`, `scripts/flows-nightly/sections/eventrisk.mjs#windowNamesOf` | flows, flows-engine-budget, flows-er-leaves, flows-events, flows-garch, flows-horizon-lint and 6 more |
@@ -1877,7 +1877,7 @@ Stage C of the frontier surface: the chance of touching each wall before an expi
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-quant-lsv.bundle.js` |  | flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-quant-lsv.bundle.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
 | `shared/flows-quant-lsv-browser.js` | `shared/flows-quant-lsv-browser.js#LSV`, `shared/flows-quant-lsv-browser.js#LSV_WHY`, `shared/flows-quant-lsv-browser.js#lsvRunner`, `shared/flows-quant-lsv-browser.js#lsvTouch` |  |
 | `shared/flows-quant-lsv.js` | `shared/flows-quant-lsv.js#LSV`, `shared/flows-quant-lsv.js#LSV_WHY`, `shared/flows-quant-lsv.js#kernelAt`, `shared/flows-quant-lsv.js#lsvParams`, `shared/flows-quant-lsv.js#lsvRunner`, `shared/flows-quant-lsv.js#lsvTouch`, `shared/flows-quant-lsv.js#repriceVerdict`, `shared/flows-quant-lsv.js#roughKernel`, `shared/flows-quant-lsv.js#surfaceInputs` | flows-lsv, flows-surface-render |
 | `tests/flows-lsv.mjs` |  | flows-lsv |
@@ -1959,8 +1959,8 @@ The Waterfall's session archive (W4). `shared/flows-fall-day.js` is the pure lea
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-waterfall-past.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 3 more |
-| `assets/js/flows-waterfall-past.js` |  | flows-fall-past-render, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/css/flows-waterfall-past.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 4 more |
+| `assets/js/flows-waterfall-past.js` |  | flows-design2-render, flows-fall-past-render, flows-layout-sweep, flows-layout-sweep-b |
 | `migrations/0028_flows_fall_day.sql` |  |  |
 | `server/fall-day.js` | `server/fall-day.js#FALL_DAY_SQL`, `server/fall-day.js#FALL_HUB_MS`, `server/fall-day.js#debriefRow`, `server/fall-day.js#fallDayTick`, `server/fall-day.js#hubFallDay`, `server/fall-day.js#readFallDayDoc`, `server/fall-day.js#readFallDayLast`, `server/fall-day.js#readFallDays`, `server/fall-day.js#readFallRepeat` | flows, flows-ask-tools, flows-bars, flows-basis, flows-d1-budget, flows-design2-render and 18 more |
 | `server/routes/flows-fall.js` | `server/routes/flows-fall.js#FALL_DAYS_ROW_CEILING`, `server/routes/flows-fall.js#FALL_DAY_ROW_CEILING`, `server/routes/flows-fall.js#FALL_RECORD_ROW_CEILING`, `server/routes/flows-fall.js#FALL_REPEAT_ROW_CEILING`, `server/routes/flows-fall.js#FALL_REPEAT_TTL_S`, `server/routes/flows-fall.js#flowsFallRows` | flows, flows-bars, flows-basis, flows-design2-render, flows-desk-audit, flows-dossier-reads and 14 more |
@@ -2004,8 +2004,8 @@ Waterfall notifications (W11): a message on the owner's phone or desktop when a 
 | File | Exports | Suites |
 |---|---|---|
 | `assets/data/flows-app.webmanifest` |  | flows-push |
-| `assets/js/flows-push-sw.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-push |
-| `assets/js/flows-waterfall-push.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-push, flows-push-render |
+| `assets/js/flows-push-sw.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-push |
+| `assets/js/flows-waterfall-push.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-push, flows-push-render |
 | `scripts/render-flows-icons.mjs` | `scripts/render-flows-icons.mjs#FLOWS_ICON_GROUND`, `scripts/render-flows-icons.mjs#FLOWS_ICON_SIZES`, `scripts/render-flows-icons.mjs#FLOWS_ICON_SOURCE`, `scripts/render-flows-icons.mjs#iconPath`, `scripts/render-flows-icons.mjs#renderIcons` |  |
 | `server/routes/flows-push.js` | `server/routes/flows-push.js#PUSH_INTERNAL`, `server/routes/flows-push.js#PUSH_SW_ASSET`, `server/routes/flows-push.js#PUSH_SW_PATH`, `server/routes/flows-push.js#flowsPushRows`, `server/routes/flows-push.js#pushStub` | flows, flows-bars, flows-basis, flows-design2-render, flows-desk-audit, flows-dossier-reads and 12 more |
 | `shared/flows-push-post.js` | `shared/flows-push-post.js#createPushPost` | flows, flows-bars, flows-basis, flows-design2-render, flows-desk-audit, flows-dossier-reads and 20 more |
@@ -2083,7 +2083,7 @@ The rail's browser half, attached as `FlowsUI.rt`: one WebSocket per tab with re
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-rt.js` |  | fixture-guard, flows-fixture-guard-render, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-rt.js` |  | fixture-guard, flows-design2-render, flows-fixture-guard-render, flows-layout-sweep, flows-layout-sweep-b |
 
 ### `shared/flows-fall.js`, `tests/flows-rt-fall.mjs`
 
@@ -2304,7 +2304,7 @@ Names and logos for every asset (the owner's direction of 2026-12-06). `shared/f
 | File | Exports | Suites |
 |---|---|---|
 | `.github/workflows/flows-identity.yml` |  |  |
-| `assets/js/flows-asset.js` |  | flows-home-bento-render, flows-identity, flows-layout-sweep, flows-layout-sweep-b, flows-names-render |
+| `assets/js/flows-asset.js` |  | flows-design2-render, flows-home-bento-render, flows-identity, flows-layout-sweep, flows-layout-sweep-b, flows-names-render |
 | `scripts/flows-identity.mjs` | `scripts/flows-identity.mjs#IDENTITY_RUN_MS`, `scripts/flows-identity.mjs#IMAGE_TIMEOUT_MS`, `scripts/flows-identity.mjs#fetchImage`, `scripts/flows-identity.mjs#listLogos`, `scripts/flows-identity.mjs#loadResize`, `scripts/flows-identity.mjs#svgDensity` | flows-identity |
 | `scripts/flows-legs/identity-fake.mjs` | `scripts/flows-legs/identity-fake.mjs#FAKE_IDENTITY_NAMES`, `scripts/flows-legs/identity-fake.mjs#FAKE_PIXEL_PNG`, `scripts/flows-legs/identity-fake.mjs#fakeIdentityDeps` | flows-identity, server-identity |
 | `scripts/flows-legs/identity.mjs` | `scripts/flows-legs/identity.mjs#IDENTITY_CALLS_PER_NAME`, `scripts/flows-legs/identity.mjs#IDENTITY_DONE_SHARE`, `scripts/flows-legs/identity.mjs#IDENTITY_LANES`, `scripts/flows-legs/identity.mjs#IDENTITY_MAX_CALLS`, `scripts/flows-legs/identity.mjs#IDENTITY_MAX_NAMES`, `scripts/flows-legs/identity.mjs#IDENTITY_RETIRE_MAX`, `scripts/flows-legs/identity.mjs#IDENTITY_SAVE_EVERY`, `scripts/flows-legs/identity.mjs#identitySaid`, `scripts/flows-legs/identity.mjs#readLogo`, `scripts/flows-legs/identity.mjs#readName`, `scripts/flows-legs/identity.mjs#rosterNames`, `scripts/flows-legs/identity.mjs#runIdentity` | flows-identity |
@@ -2385,7 +2385,7 @@ The client freshness helper (`FlowsUI.freshFrom`, `heartbeat`); every key a hear
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-fresh.js` |  | docs, flows-freshness, flows-layout-sweep, flows-layout-sweep-b, flows-live, flows-rt |
+| `assets/js/flows-fresh.js` |  | docs, flows-design2-render, flows-freshness, flows-layout-sweep, flows-layout-sweep-b, flows-live and 1 more |
 
 ### `assets/js/flows-link.js`, `tests/flows-link.mjs`
 
@@ -2393,7 +2393,7 @@ The client freshness helper (`FlowsUI.freshFrom`, `heartbeat`); every key a hear
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-link.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-link, flows-now-render, flows-popout-render |
+| `assets/js/flows-link.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-link, flows-now-render, flows-popout-render |
 | `tests/flows-link.mjs` |  | flows-link |
 
 ### `assets/js/flows-popout.js`, `assets/css/flows-popout.css`, `tests/flows-popout-render.mjs`
@@ -2402,8 +2402,8 @@ The Network pop-out, `/flows/network/` (`networkPage` in `shared/flows-pages.js`
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-popout.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-now-render and 5 more |
-| `assets/js/flows-popout.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-popout-render |
+| `assets/css/flows-popout.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 6 more |
+| `assets/js/flows-popout.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-popout-render |
 | `tests/flows-popout-render.mjs` |  | flows-popout-render |
 
 ### `assets/js/flows-now.js`, `assets/css/flows-now.css`, `tests/flows-now-render.mjs`
@@ -2412,8 +2412,8 @@ The Flagged now pop-out, `/flows/now/` (`nowPage` in `shared/flows-pages.js`, a 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-now.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-now-render and 4 more |
-| `assets/js/flows-now.js` |  | flows-copy-lint, flows-layout-sweep, flows-layout-sweep-b, flows-lean, flows-now-render |
+| `assets/css/flows-now.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 5 more |
+| `assets/js/flows-now.js` |  | flows-copy-lint, flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-lean, flows-now-render |
 | `tests/flows-now-render.mjs` |  | flows-now-render |
 
 ### `tests/flows-weight.mjs`, `tests/flows-defer-render.mjs`
@@ -2431,7 +2431,7 @@ The Home page's deferred chunk (F-08 part a). `flows-overview.js` keeps the firs
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-overview-below.js` |  | flows-home-below-render, flows-home-bento-render, flows-home-composition, flows-home-net-render, flows-home-onescreen, flows-layout-sweep and 4 more |
+| `assets/js/flows-overview-below.js` |  | flows-design2-render, flows-home-below-render, flows-home-bento-render, flows-home-composition, flows-home-net-render, flows-home-onescreen and 5 more |
 | `tests/flows-home-below-render.mjs` |  | flows-home-below-render |
 | `tests/flows-home-news-render.mjs` |  | flows-home-news-render |
 | `tests/flows-home-reporting-render.mjs` |  | flows-home-reporting-render |
@@ -2443,7 +2443,7 @@ Home under the design switch: the bento, and the rail hidden at rest. `overviewP
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-overview-tide.js` |  | flows-home-below-render, flows-home-bento-render, flows-home-composition, flows-home-net-render, flows-home-onescreen, flows-layout-sweep and 3 more |
+| `assets/js/flows-overview-tide.js` |  | flows-design2-render, flows-home-below-render, flows-home-bento-render, flows-home-composition, flows-home-net-render, flows-home-onescreen and 4 more |
 | `tests/flows-home-bento-render.mjs` |  | flows-home-bento-render |
 
 ### `assets/js/flows-ticker-surface.js`, `tests/flows-surface-render.mjs`, `tests/lib/surface-card.mjs`
@@ -2452,7 +2452,7 @@ The ticker's Surface & terrain view, the second tab of the chart panel (`FlowsUI
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-ticker-surface.js` |  | flows-copy-lint, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep, flows-layout-sweep-b and 5 more |
+| `assets/js/flows-ticker-surface.js` |  | flows-copy-lint, flows-design2-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep and 6 more |
 | `tests/flows-surface-render.mjs` |  | flows-surface-render |
 | `tests/lib/surface-card.mjs` | `tests/lib/surface-card.mjs#SURFACE_EXPIRIES`, `tests/lib/surface-card.mjs#SURFACE_GAMMA_DATES`, `tests/lib/surface-card.mjs#engineExpiry`, `tests/lib/surface-card.mjs#surfaceCard`, `tests/lib/surface-card.mjs#sviParams` | flows-gate-render, flows-surface-render |
 
@@ -2462,7 +2462,7 @@ The ticker glance's hero chart and six instrument cards, attached as `FlowsUI.ti
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-ticker-glance.js` |  | flows-copy-lint, flows-gate-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep and 8 more |
+| `assets/js/flows-ticker-glance.js` |  | flows-copy-lint, flows-design2-render, flows-gate-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render and 9 more |
 | `tests/flows-glance-render.mjs` |  | flows-glance-render |
 
 ### `assets/js/flows-ticker-live.js`, `tests/flows-glance-live-render.mjs`
@@ -2471,7 +2471,7 @@ The ticker glance's live layer, the deferred group `live`. `tickerPage` always d
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-ticker-live.js` |  | flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep, flows-layout-sweep-b, flows-movelab-render and 5 more |
+| `assets/js/flows-ticker-live.js` |  | flows-design2-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep, flows-layout-sweep-b and 6 more |
 | `tests/flows-glance-live-render.mjs` |  | flows-glance-live-render |
 
 ### `assets/js/flows-ticker-movelab.js`, `tests/flows-movelab-render.mjs`
@@ -2480,7 +2480,7 @@ The Move lab on the ticker page, for every member. `tickerPage` always declares 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-ticker-movelab.js` |  | flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep, flows-layout-sweep-b, flows-movelab-render and 6 more |
+| `assets/js/flows-ticker-movelab.js` |  | flows-design2-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep, flows-layout-sweep-b and 7 more |
 | `tests/flows-movelab-render.mjs` |  | flows-movelab-render |
 
 ### `assets/js/flows-unusual-below.js`, `tests/flows-flow-below-render.mjs`
@@ -2489,7 +2489,7 @@ The Flow page's deferred chunk (F-08 part b), built the way the Home one is. `fl
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-unusual-below.js` |  | flows-feeds-onescreen, flows-flow-below-render, flows-layout-sweep, flows-layout-sweep-b, flows-net-map-render, flows-net-render and 2 more |
+| `assets/js/flows-unusual-below.js` |  | flows-design2-render, flows-feeds-onescreen, flows-flow-below-render, flows-layout-sweep, flows-layout-sweep-b, flows-net-map-render and 3 more |
 | `tests/flows-flow-below-render.mjs` |  | flows-flow-below-render |
 
 ### `assets/js/flows-market-below.js`, `tests/flows-market-below-render.mjs`
@@ -2498,7 +2498,7 @@ The Market page's deferred chunk (F-08 part c), built the way Home's and Flow's 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-market-below.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-market-below-render, flows-market-floor-render, flows-market-onescreen, flows-market-onescreen-b and 4 more |
+| `assets/js/flows-market-below.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-market-below-render, flows-market-floor-render, flows-market-onescreen and 5 more |
 | `tests/flows-market-below-render.mjs` |  | flows-market-below-render |
 
 ### `assets/js/flows-net.js`, `assets/css/flows-net.css`
@@ -2507,8 +2507,8 @@ The flow network, attached as `FlowsUI.net` (`model`, `mount`, `of`) and loaded 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-net.css` |  | flows-feeds-onescreen, flows-flow-below-render, flows-g2, flows-glass-render, flows-home-bento-render, flows-layout-sweep and 9 more |
-| `assets/js/flows-net.js` |  | flows-copy-lint, flows-feeds-onescreen, flows-flow-below-render, flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b and 7 more |
+| `assets/css/flows-net.css` |  | flows-design2-render, flows-feeds-onescreen, flows-flow-below-render, flows-g2, flows-glass-render, flows-home-bento-render and 10 more |
+| `assets/js/flows-net.js` |  | flows-copy-lint, flows-design2-render, flows-feeds-onescreen, flows-flow-below-render, flows-home-bento-render, flows-layout-sweep and 8 more |
 
 ### `assets/js/flows-export.js`, `tests/flows-export.mjs`
 
@@ -2516,7 +2516,7 @@ The export menu, attached to `FlowsUI` the way `flows-fresh.js` does (a re-froze
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-export.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-member-shell |
+| `assets/js/flows-export.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell |
 | `tests/flows-export.mjs` |  | flows-export |
 
 ### `assets/css/flows*.css`
@@ -2525,16 +2525,16 @@ Stylesheets of the Flows pages: the shared system, boards, home, market, ticker,
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-ask.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 3 more |
-| `assets/css/flows-boards.css` |  | flows-board-hit-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 5 more |
-| `assets/css/flows-feeds.css` |  | flows-events, flows-events-odds-render, flows-feeds-onescreen, flows-flow-below-render, flows-g2, flows-glass-render and 13 more |
-| `assets/css/flows-home.css` |  | flows-g2, flows-glass-render, flows-home-below-render, flows-home-bento-render, flows-home-composition, flows-home-net-render and 11 more |
-| `assets/css/flows-market.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-market-below-render, flows-market-floor-render and 11 more |
-| `assets/css/flows-ticker-response.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 4 more |
-| `assets/css/flows-ticker.css` |  | flows-bars-render, flows-g2, flows-gate-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render and 14 more |
-| `assets/css/flows-tools.css` |  | flows-defaults-render, flows-desk-ratio, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b and 5 more |
-| `assets/css/flows-voldesk.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 4 more |
-| `assets/css/flows.css` |  | contracts, flows-brand-render, flows-events, flows-events-odds-render, flows-fin-render, flows-g2 and 32 more |
+| `assets/css/flows-ask.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 4 more |
+| `assets/css/flows-boards.css` |  | flows-board-hit-render, flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b and 6 more |
+| `assets/css/flows-feeds.css` |  | flows-design2-render, flows-events, flows-events-odds-render, flows-feeds-onescreen, flows-flow-below-render, flows-g2 and 14 more |
+| `assets/css/flows-home.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-home-below-render, flows-home-bento-render, flows-home-composition and 12 more |
+| `assets/css/flows-market.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-market-below-render and 12 more |
+| `assets/css/flows-ticker-response.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 5 more |
+| `assets/css/flows-ticker.css` |  | flows-bars-render, flows-design2-render, flows-g2, flows-gate-render, flows-glance-frame-render, flows-glance-live-render and 15 more |
+| `assets/css/flows-tools.css` |  | flows-defaults-render, flows-design2-render, flows-desk-ratio, flows-g2, flows-glass-render, flows-layout-sweep and 6 more |
+| `assets/css/flows-voldesk.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 5 more |
+| `assets/css/flows.css` |  | contracts, flows-brand-render, flows-design2-render, flows-events, flows-events-odds-render, flows-fin-render and 33 more |
 
 ### `assets/js/flows-ui.js`, `assets/js/flows-dock.js`
 
@@ -2542,8 +2542,8 @@ Flows UI primitives published as `FlowsUI` (formatters, the score strip chart, t
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-dock.js` |  | contracts, flows-layout-sweep, flows-layout-sweep-b, flows-oracle-fall-render, flows-oracle-render, flows-oracle-restore-render and 1 more |
-| `assets/js/flows-ui.js` |  | fixture-guard, flows-events, flows-events-odds-render, flows-fin-render, flows-fixture-guard-render, flows-freshness and 26 more |
+| `assets/js/flows-dock.js` |  | contracts, flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-oracle-fall-render, flows-oracle-render and 2 more |
+| `assets/js/flows-ui.js` |  | fixture-guard, flows-design2-render, flows-events, flows-events-odds-render, flows-fin-render, flows-fixture-guard-render and 27 more |
 
 ### `assets/js/flows-overview.js`, `assets/js/flows-board.js`, `assets/js/flows-market.js`, `assets/js/flows-ticker.js`, `assets/js/flows-desk.js`, `assets/js/flows-strategy.js`, `assets/js/flows-events.js`, `assets/js/flows-unusual.js`, `assets/js/flows-ask.js`
 
@@ -2551,15 +2551,15 @@ Flows page controllers, one IIFE per page: home, boards, market, ticker, premium
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-ask.js` |  | flows-brief, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-nn-render |
-| `assets/js/flows-board.js` |  | flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-names-render, flows-payload-shape, flows-public and 1 more |
-| `assets/js/flows-desk.js` |  | flows-defaults-render, flows-desk, flows-desk-audit-render, flows-desk-calls-render, flows-desk-client, flows-desk-onescreen and 5 more |
-| `assets/js/flows-events.js` |  | flows-er-leaves, flows-events, flows-events-odds-render, flows-feeds-onescreen, flows-layout-sweep, flows-layout-sweep-b and 1 more |
-| `assets/js/flows-market.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-market, flows-market-below-render, flows-market-floor-render, flows-market-onescreen and 9 more |
-| `assets/js/flows-overview.js` |  | flows-copy-lint, flows-home-below-render, flows-home-bento-render, flows-home-composition, flows-home-net-render, flows-home-onescreen and 8 more |
-| `assets/js/flows-strategy.js` |  | flows-defaults-render, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b |
-| `assets/js/flows-ticker.js` |  | fixture-guard, flows, flows-bars-render, flows-copy-lint, flows-deepen, flows-fin-render and 28 more |
-| `assets/js/flows-unusual.js` |  | flows-copy-lint, flows-feeds-onescreen, flows-flow-below-render, flows-layout-sweep, flows-layout-sweep-b, flows-net-map-render and 5 more |
+| `assets/js/flows-ask.js` |  | flows-brief, flows-design2-render, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell and 1 more |
+| `assets/js/flows-board.js` |  | flows-design2-render, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-names-render, flows-payload-shape and 2 more |
+| `assets/js/flows-desk.js` |  | flows-defaults-render, flows-design2-render, flows-desk, flows-desk-audit-render, flows-desk-calls-render, flows-desk-client and 6 more |
+| `assets/js/flows-events.js` |  | flows-design2-render, flows-er-leaves, flows-events, flows-events-odds-render, flows-feeds-onescreen, flows-layout-sweep and 2 more |
+| `assets/js/flows-market.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-market, flows-market-below-render, flows-market-floor-render and 10 more |
+| `assets/js/flows-overview.js` |  | flows-copy-lint, flows-design2-render, flows-home-below-render, flows-home-bento-render, flows-home-composition, flows-home-net-render and 9 more |
+| `assets/js/flows-strategy.js` |  | flows-defaults-render, flows-design2-render, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-ticker.js` |  | fixture-guard, flows, flows-bars-render, flows-copy-lint, flows-deepen, flows-design2-render and 29 more |
+| `assets/js/flows-unusual.js` |  | flows-copy-lint, flows-design2-render, flows-feeds-onescreen, flows-flow-below-render, flows-layout-sweep, flows-layout-sweep-b and 6 more |
 
 ### `assets/js/flows-status.js`, `assets/js/flows-status-latency.js`, `assets/js/flows-status-capacity.js`, `assets/js/flows-status-coverage.js`, `assets/css/flows-status.css`, `tests/flows-status-render.mjs`, `tests/lib/status-world.mjs`
 
@@ -2567,11 +2567,11 @@ The owner-only Status and Capacity page, `/flows/status/` (`statusPage`, a row i
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-status.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 4 more |
-| `assets/js/flows-status-capacity.js` |  | flows-layout-sweep, flows-layout-sweep-b |
-| `assets/js/flows-status-coverage.js` |  | flows-layout-sweep, flows-layout-sweep-b |
-| `assets/js/flows-status-latency.js` |  | flows-layout-sweep, flows-layout-sweep-b |
-| `assets/js/flows-status.js` |  | flows-layout-sweep, flows-layout-sweep-b |
+| `assets/css/flows-status.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 5 more |
+| `assets/js/flows-status-capacity.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-status-coverage.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-status-latency.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-status.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
 | `tests/flows-status-render.mjs` |  | flows-status-render |
 | `tests/lib/status-world.mjs` | `tests/lib/status-world.mjs#COVERAGE_ROWS`, `tests/lib/status-world.mjs#DAY`, `tests/lib/status-world.mjs#HEARTBEAT`, `tests/lib/status-world.mjs#META`, `tests/lib/status-world.mjs#NOW`, `tests/lib/status-world.mjs#RAIL`, `tests/lib/status-world.mjs#READY`, `tests/lib/status-world.mjs#ROOT`, `tests/lib/status-world.mjs#SERIES`, `tests/lib/status-world.mjs#SPEND`, `tests/lib/status-world.mjs#opsFor`, `tests/lib/status-world.mjs#serve`, `tests/lib/status-world.mjs#world` | flows-film, flows-status-render |
 
@@ -2581,8 +2581,8 @@ Generated `FlowsQuant` bundles from `scripts/build-flows-quant-bundle.mjs`: the 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-quant-read.bundle.js` |  | flows-gate-render, flows-layout-sweep, flows-layout-sweep-b |
-| `assets/js/flows-quant.bundle.js` |  | flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-quant-read.bundle.js` |  | flows-design2-render, flows-gate-render, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-quant.bundle.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
 
 ### `docs/flows-design-system.md`, `tests/flows-kit-render.mjs`
 
@@ -2608,8 +2608,8 @@ The sticky section index on Market and Ticker: an empty hidden `nav#fxIndex` in 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-index.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 3 more |
-| `assets/js/flows-index.js` |  | flows-index, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/css/flows-index.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 4 more |
+| `assets/js/flows-index.js` |  | flows-design2-render, flows-index, flows-layout-sweep, flows-layout-sweep-b |
 
 ### `assets/css/flows-public.css`, `tests/flows-public-contract.mjs`
 
@@ -2617,7 +2617,7 @@ The public front door: `aboutPage` in `shared/flows-pages.js`, served signed out
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-public.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 3 more |
+| `assets/css/flows-public.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 4 more |
 | `tests/flows-public-contract.mjs` |  | flows-public |
 
 ### `assets/js/flows-chart.js`
@@ -2626,7 +2626,7 @@ The Flows chart library and kernel (`FlowsUI.chart`: `mount`, `line`, `bars`, `d
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-chart.js` |  | flows-chart-kernel, flows-gate-render, flows-layout-sweep, flows-layout-sweep-b, flows-live, flows-movelab-render and 2 more |
+| `assets/js/flows-chart.js` |  | flows-chart-kernel, flows-design2-render, flows-gate-render, flows-layout-sweep, flows-layout-sweep-b, flows-live and 3 more |
 
 ### `assets/js/flows-skyline.js`, `tests/flows-skyline-render.mjs`
 
@@ -2634,7 +2634,7 @@ The move skyline (F-95, placement 3) on the Market page. `FLOWS_SCENES` (`wrangl
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-skyline.js` |  | flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-skyline-render, math-browser |
+| `assets/js/flows-skyline.js` |  | flows-design2-render, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-skyline-render, math-browser |
 | `tests/flows-skyline-render.mjs` |  | flows-skyline-render |
 
 ### `assets/js/flows-moves.js`, `assets/css/flows-moves.css`, `tests/flows-moves-render.mjs`, `tests/lib/moves-fixture.mjs`
@@ -2643,8 +2643,8 @@ The Moves page (`/flows/moves/`, F-57), a one-screen field of every name in the 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-moves.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-moves-render and 6 more |
-| `assets/js/flows-moves.js` |  | flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-moves-render, flows-moves-render-b, flows-moves-render-c and 2 more |
+| `assets/css/flows-moves.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 7 more |
+| `assets/js/flows-moves.js` |  | flows-design2-render, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-moves-render, flows-moves-render-b and 3 more |
 | `tests/flows-moves-render.mjs` |  | flows-moves-render, flows-moves-render-b, flows-moves-render-c |
 | `tests/lib/moves-fixture.mjs` | `tests/lib/moves-fixture.mjs#CARD`, `tests/lib/moves-fixture.mjs#GENERATED_AT`, `tests/lib/moves-fixture.mjs#NIGHT`, `tests/lib/moves-fixture.mjs#SPECIAL`, `tests/lib/moves-fixture.mjs#decoded`, `tests/lib/moves-fixture.mjs#names`, `tests/lib/moves-fixture.mjs#universe` | flows-moves-render, flows-moves-render-b, flows-moves-render-c, flows-names-render |
 
@@ -2654,8 +2654,8 @@ The ticker's Flow network, the dock's last module (its button used to say it was
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-ticker-network.css` |  | flows-flow-net-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 4 more |
-| `assets/js/flows-ticker-network.js` |  | flows-copy-lint, flows-flow-net-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep and 6 more |
+| `assets/css/flows-ticker-network.css` |  | flows-design2-render, flows-flow-net-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b and 5 more |
+| `assets/js/flows-ticker-network.js` |  | flows-copy-lint, flows-design2-render, flows-flow-net-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render and 7 more |
 | `shared/flows-flow-net.js` | `shared/flows-flow-net.js#COLUMN_KEYS`, `shared/flows-flow-net.js#DAYS_PER_YEAR`, `shared/flows-flow-net.js#EXPIRY_NODES`, `shared/flows-flow-net.js#FACE_LINES`, `shared/flows-flow-net.js#FIXED_BAND`, `shared/flows-flow-net.js#FLAG_NODES`, `shared/flows-flow-net.js#MIN_WINDOWS`, `shared/flows-flow-net.js#MONEY_NODES`, `shared/flows-flow-net.js#NEAR_Z`, `shared/flows-flow-net.js#SESSION_CAP`, `shared/flows-flow-net.js#SIDE_NODES`, `shared/flows-flow-net.js#TITLES`, `shared/flows-flow-net.js#buildNet`, `shared/flows-flow-net.js#calendarDays`, `shared/flows-flow-net.js#expiryBucket`, `shared/flows-flow-net.js#flagNode`, `shared/flows-flow-net.js#moneyness`, `shared/flows-flow-net.js#readoutFor`, `shared/flows-flow-net.js#shares`, `shared/flows-flow-net.js#sideSplit`, `shared/flows-flow-net.js#volFor` | flows-copy-lint, flows-flow-net-render |
 | `tests/flows-flow-net-render.mjs` |  | flows-flow-net-render |
 
@@ -2665,8 +2665,8 @@ The ticker's Volatility map, a dock module (`m-volmap`, after Two worlds) for ev
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-ticker-volmap.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 4 more |
-| `assets/js/flows-ticker-volmap.js` |  | flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b and 7 more |
+| `assets/css/flows-ticker-volmap.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 5 more |
+| `assets/js/flows-ticker-volmap.js` |  | flows-design2-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-horizon-lint, flows-layout-sweep and 8 more |
 | `shared/flows-volmap.js` | `shared/flows-volmap.js#VOLMAP`, `shared/flows-volmap.js#VOLMAP_WHY`, `shared/flows-volmap.js#buildVolMap`, `shared/flows-volmap.js#cellSaid`, `shared/flows-volmap.js#eventExpiry`, `shared/flows-volmap.js#zGrid`, `shared/flows-volmap.js#zOf` | flows-horizon-lint, flows-volmap, flows-volmap-render |
 | `tests/flows-volmap-render.mjs` |  | flows-volmap-render |
 | `tests/flows-volmap.mjs` |  | flows-volmap |
@@ -2677,9 +2677,9 @@ The price chart with indicators, in the price chart's own box on the ticker page
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-bars.css` |  | flows-bars-chart, flows-bars-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b and 5 more |
-| `assets/js/flows-bars-ind.js` |  | flows-bars-chart, flows-bars-ind, flows-bars-render, flows-layout-sweep, flows-layout-sweep-b |
-| `assets/js/flows-bars.js` |  | flows-bars-chart, flows-bars-render, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/css/flows-bars.css` |  | flows-bars-chart, flows-bars-render, flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep and 6 more |
+| `assets/js/flows-bars-ind.js` |  | flows-bars-chart, flows-bars-ind, flows-bars-render, flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-bars.js` |  | flows-bars-chart, flows-bars-render, flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
 | `server/routes/flows-bars.js` | `server/routes/flows-bars.js#BARS_DEADLINE_MS`, `server/routes/flows-bars.js#BARS_MAX_BYTES`, `server/routes/flows-bars.js#capOf`, `server/routes/flows-bars.js#flowsBarsRows` | flows, flows-bars, flows-basis, flows-design2-render, flows-desk-audit, flows-dossier-reads and 13 more |
 | `shared/flows-bars.js` | `shared/flows-bars.js#BARS`, `shared/flows-bars.js#BARS_WHY`, `shared/flows-bars.js#barDay`, `shared/flows-bars.js#barInstant`, `shared/flows-bars.js#barsMode`, `shared/flows-bars.js#barsPayload`, `shared/flows-bars.js#barsQuery`, `shared/flows-bars.js#parseTf`, `shared/flows-bars.js#phaseOf`, `shared/flows-bars.js#reduceBars` | flows, flows-bars, flows-bars-chart, flows-bars-render, flows-basis, flows-design2-render and 24 more |
 | `tests/fixtures-bars.json` |  | flows-bars |
@@ -2706,8 +2706,8 @@ The Political page (`/flows/political/`), stock first and one screen with no pag
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-political.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 4 more |
-| `assets/js/flows-political.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-payload-shape, flows-political-render, flows-pos-leaves |
+| `assets/css/flows-political.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 5 more |
+| `assets/js/flows-political.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-payload-shape, flows-political-render, flows-pos-leaves |
 | `tests/flows-political-render.mjs` |  | flows-political-render |
 
 ### `assets/js/flows-relations.js`, `tests/flows-relations-render.mjs`, `tests/flows-relations-daily-render.mjs`, `tests/lib/relations-world.mjs`, `tests/fixtures-relations.json`, `tests/gen-relations-fixtures.py`
@@ -2716,7 +2716,7 @@ The Relations tab on the Market page (`FlowsUI.relations`: `mount`, `model`, `pe
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-relations.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-lean, flows-relations-daily-render, flows-relations-render, math-browser and 1 more |
+| `assets/js/flows-relations.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-lean, flows-relations-daily-render, flows-relations-render and 2 more |
 | `tests/fixtures-relations.json` |  | flows-relations-render |
 | `tests/flows-relations-daily-render.mjs` |  | flows-relations-daily-render |
 | `tests/flows-relations-render.mjs` |  | flows-relations-render |
@@ -2729,8 +2729,8 @@ The Market page's flow network, condensed (`FlowsUI.netMap`: `mount`, `of`, `rea
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-net-map.css` |  | flows-feeds-onescreen, flows-flow-below-render, flows-g2, flows-glass-render, flows-home-bento-render, flows-layout-sweep and 11 more |
-| `assets/js/flows-net-map.js` |  | flows-copy-lint, flows-feeds-onescreen, flows-flow-below-render, flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b and 4 more |
+| `assets/css/flows-net-map.css` |  | flows-design2-render, flows-feeds-onescreen, flows-flow-below-render, flows-g2, flows-glass-render, flows-home-bento-render and 12 more |
+| `assets/js/flows-net-map.js` |  | flows-copy-lint, flows-design2-render, flows-feeds-onescreen, flows-flow-below-render, flows-home-bento-render, flows-layout-sweep and 5 more |
 | `tests/flows-net-map-render.mjs` |  | flows-net-map-render |
 
 ### `tests/flows-market-onescreen.mjs`, `tests/lib/market-fixtures.mjs`
@@ -2756,7 +2756,7 @@ The Market page's opening scene, the Session (`FlowsUI.river`: `model`, `layout`
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-market-river.js` |  | flows-copy-lint, flows-layout-sweep, flows-layout-sweep-b, flows-lean, flows-market-below-render, flows-market-floor-render and 6 more |
+| `assets/js/flows-market-river.js` |  | flows-copy-lint, flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-lean, flows-market-below-render and 7 more |
 | `tests/flows-market-river-render.mjs` |  | flows-market-river-render |
 
 ### `assets/js/flows-market-floor.js`, `tests/flows-market-floor-render.mjs`, `tests/flows-floor-funds.mjs`, `tests/lib/funds-fixtures.mjs`
@@ -2765,7 +2765,7 @@ The Market page's opening view, the Floor (`FlowsUI.floor`: `model`, `layout`, `
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-market-floor.js` |  | flows-copy-lint, flows-floor-funds, flows-layout-sweep, flows-layout-sweep-b, flows-lean, flows-market-below-render and 7 more |
+| `assets/js/flows-market-floor.js` |  | flows-copy-lint, flows-design2-render, flows-floor-funds, flows-layout-sweep, flows-layout-sweep-b, flows-lean and 8 more |
 | `tests/flows-floor-funds.mjs` |  | flows-floor-funds |
 | `tests/flows-market-floor-render.mjs` |  | flows-market-floor-render |
 | `tests/lib/funds-fixtures.mjs` | `tests/lib/funds-fixtures.mjs#FUNDS_SESSION`, `tests/lib/funds-fixtures.mjs#liveFunds`, `tests/lib/funds-fixtures.mjs#marketFallback`, `tests/lib/funds-fixtures.mjs#nightlyFunds`, `tests/lib/funds-fixtures.mjs#screenerBody` | flows-floor-funds, flows-market-floor-render |
@@ -2818,8 +2818,8 @@ The premium desk's Short calls view (`strategy=sc`, the fourth item of Sell) and
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-desk.css` |  | flows-desk, flows-desk-calls-render, flows-desk-client, flows-desk-onescreen, flows-desk-wiring, flows-g2 and 8 more |
-| `assets/js/flows-desk-calls.js` |  | flows-desk, flows-desk-calls, flows-desk-calls-render, flows-desk-client, flows-desk-onescreen, flows-desk-ratio and 3 more |
+| `assets/css/flows-desk.css` |  | flows-design2-render, flows-desk, flows-desk-calls-render, flows-desk-client, flows-desk-onescreen, flows-desk-wiring and 9 more |
+| `assets/js/flows-desk-calls.js` |  | flows-design2-render, flows-desk, flows-desk-calls, flows-desk-calls-render, flows-desk-client, flows-desk-onescreen and 4 more |
 | `tests/fixtures-shortcall.json` |  | flows-desk-calls |
 | `tests/flows-desk-calls-render.mjs` |  | flows-desk-calls-render |
 | `tests/flows-desk-calls.mjs` |  | flows-desk-calls |
@@ -2832,7 +2832,7 @@ The one-screen stage for Unusual and Events (`/flows/unusual/`, `/flows/events/`
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-feed-os.js` |  | flows-feeds-onescreen, flows-flow-below-render, flows-layout-sweep, flows-layout-sweep-b, flows-net-map-render, flows-net-render and 1 more |
+| `assets/js/flows-feed-os.js` |  | flows-design2-render, flows-feeds-onescreen, flows-flow-below-render, flows-layout-sweep, flows-layout-sweep-b, flows-net-map-render and 2 more |
 | `tests/flows-feeds-onescreen.mjs` |  | flows-feeds-onescreen |
 
 ### `scripts/build-flows-oracle-bundle.mjs`, `assets/js/flows-oracle-live.bundle.js`, `assets/js/flows-oracle-words.bundle.js`
@@ -2841,8 +2841,8 @@ Generated bundles of the live detectors and the wording tables, built to attach 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-oracle-live.bundle.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a, flows-orb-clear-render-b, flows-orb-clear-render-c, flows-orb-clear-render-d |
-| `assets/js/flows-oracle-words.bundle.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a, flows-orb-clear-render-b, flows-orb-clear-render-c, flows-orb-clear-render-d |
+| `assets/js/flows-oracle-live.bundle.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a, flows-orb-clear-render-b, flows-orb-clear-render-c and 1 more |
+| `assets/js/flows-oracle-words.bundle.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a, flows-orb-clear-render-b, flows-orb-clear-render-c and 1 more |
 | `scripts/build-flows-oracle-bundle.mjs` | `scripts/build-flows-oracle-bundle.mjs#ORACLE_BUNDLES`, `scripts/build-flows-oracle-bundle.mjs#buildOracleBundle` |  |
 
 ### `assets/css/flows-nn.css`, `assets/js/flows-nn-orb.js`
@@ -2851,8 +2851,8 @@ The Neuron identity (design v3 Lane 2). `flows-nn.css` holds the `--nn-*` tokens
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-nn.css` |  | flows-g2, flows-glass-render, flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 5 more |
-| `assets/js/flows-nn-orb.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-nn-render |
+| `assets/css/flows-nn.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b and 6 more |
+| `assets/js/flows-nn-orb.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-nn-render |
 
 ### `docs/design/neuron-icon.svg`
 
@@ -2876,10 +2876,10 @@ The Neuron's always-on presence in the Flows shell (the client lane of the Oracl
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-oracle.css` |  | flows-g2, flows-glass-render, flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 8 more |
-| `assets/js/flows-oracle-boot.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-oracle-core, flows-orb-clear-render-a, flows-orb-clear-render-b and 2 more |
-| `assets/js/flows-oracle-core.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-oracle, flows-oracle-core, flows-oracle-fall-render and 8 more |
-| `assets/js/flows-oracle.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-nn-render, flows-oracle-core, flows-oracle-fall-render and 6 more |
+| `assets/css/flows-oracle.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b and 9 more |
+| `assets/js/flows-oracle-boot.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-oracle-core, flows-orb-clear-render-a and 3 more |
+| `assets/js/flows-oracle-core.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-oracle, flows-oracle-core and 9 more |
+| `assets/js/flows-oracle.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-member-shell, flows-nn-render, flows-oracle-core and 7 more |
 
 ### `assets/js/flows-early.js`, `tests/flows-early-render.mjs`
 
@@ -2887,7 +2887,7 @@ A page's first reads leave before its scripts have run. `FIRST_READS` in `shared
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-early.js` |  | flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-early.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
 | `tests/flows-early-render.mjs` |  | flows-early-render |
 
 ### `shared/flows-page-ledger.js`, `assets/js/flows-sfc.js`, `assets/css/flows-sfc.css`, `tests/flows-sfc-render.mjs`, `tests/flows-sfc-firstpaint.mjs`, `tests/lib/sfc-render-world.mjs`
@@ -2909,9 +2909,9 @@ The live Premium ledger, behind `FLOWS_LEDGER_LIVE` (`wrangler.toml`, shipped `o
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-sfc-live.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-ledger-live-plants-a, flows-ledger-live-plants-b and 7 more |
-| `assets/js/flows-ledger.bundle.js` |  | flows-layout-sweep, flows-layout-sweep-b |
-| `assets/js/flows-sfc-live.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-ledger-live-plants-a, flows-ledger-live-plants-b, flows-ledger-live-render, flows-ledger-live-render-b and 1 more |
+| `assets/css/flows-sfc-live.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-ledger-live-plants-a and 8 more |
+| `assets/js/flows-ledger.bundle.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-sfc-live.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-ledger-live-plants-a, flows-ledger-live-plants-b, flows-ledger-live-render and 2 more |
 | `scripts/build-flows-ledger-bundle.mjs` | `scripts/build-flows-ledger-bundle.mjs#LEDGER_BUNDLE_ENTRY`, `scripts/build-flows-ledger-bundle.mjs#LEDGER_BUNDLE_OUT`, `scripts/build-flows-ledger-bundle.mjs#buildLedgerBundle` | flows-ledger-live |
 | `shared/flows-ledger-book.js` | `shared/flows-ledger-book.js#GONE_ROWS`, `shared/flows-ledger-book.js#HELD_ROWS`, `shared/flows-ledger-book.js#LIVE_FIELDS`, `shared/flows-ledger-book.js#SEEN_ROWS`, `shared/flows-ledger-book.js#columnOfUniverse`, `shared/flows-ledger-book.js#createLedgerBook`, `shared/flows-ledger-book.js#diffBooks`, `shared/flows-ledger-book.js#fingerprintOf`, `shared/flows-ledger-book.js#newerVersion`, `shared/flows-ledger-book.js#projectWindow`, `shared/flows-ledger-book.js#rankOrder`, `shared/flows-ledger-book.js#retain` | flows, flows-bars, flows-basis, flows-design2-render, flows-desk-audit, flows-dossier-reads and 33 more |
 | `shared/flows-ledger-browser.js` | `shared/flows-ledger-browser.js#ledgerKit` |  |
@@ -2953,9 +2953,9 @@ The Macro page (`/flows/macro/`): eight tabs on one screen at four sizes with a 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-macro.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 3 more |
-| `assets/js/flows-macro-charts.js` |  | flows-layout-sweep, flows-layout-sweep-b |
-| `assets/js/flows-macro.js` |  | flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-macro |
+| `assets/css/flows-macro.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 4 more |
+| `assets/js/flows-macro-charts.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-macro.js` |  | flows-design2-render, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-macro |
 | `shared/flows-page-macro.js` | `shared/flows-page-macro.js#HERO_CELLS`, `shared/flows-page-macro.js#MACRO_DEFER`, `shared/flows-page-macro.js#MACRO_DESCRIPTION`, `shared/flows-page-macro.js#MACRO_MODULES`, `shared/flows-page-macro.js#MACRO_SCRIPTS`, `shared/flows-page-macro.js#MACRO_STYLES`, `shared/flows-page-macro.js#MACRO_TABS`, `shared/flows-page-macro.js#macroBody` | contracts, flows, flows-asset-render, flows-bars, flows-bars-render, flows-basis and 139 more |
 | `tests/flows-macro-render.mjs` |  | flows-macro-render |
 | `tests/lib/macro-world.mjs` | `tests/lib/macro-world.mjs#FX`, `tests/lib/macro-world.mjs#NOW`, `tests/lib/macro-world.mjs#ROOT`, `tests/lib/macro-world.mjs#liveBodies`, `tests/lib/macro-world.mjs#macroPayload`, `tests/lib/macro-world.mjs#openMacro`, `tests/lib/macro-world.mjs#patchMisses`, `tests/lib/macro-world.mjs#settle`, `tests/lib/macro-world.mjs#symbolsOf`, `tests/lib/macro-world.mjs#world` | flows-macro-render, flows-private-render |
@@ -2966,8 +2966,8 @@ The ticker's Private markets module: whether the company is a disclosed investor
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-ticker-private.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 3 more |
-| `assets/js/flows-ticker-private.js` |  | flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep, flows-layout-sweep-b, flows-movelab-render and 5 more |
+| `assets/css/flows-ticker-private.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 4 more |
+| `assets/js/flows-ticker-private.js` |  | flows-design2-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep, flows-layout-sweep-b and 6 more |
 | `tests/flows-private-render.mjs` |  | flows-private-render |
 
 ### `assets/js/flows-ticker-fin.js`, `assets/css/flows-ticker-fin.css`, `tests/flows-fin-render.mjs`
@@ -2976,8 +2976,8 @@ The Financials module of a name's page, declared only under the design switch (`
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-ticker-fin.css` |  | flows-fin-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 4 more |
-| `assets/js/flows-ticker-fin.js` |  | flows-fin-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep, flows-layout-sweep-b and 5 more |
+| `assets/css/flows-ticker-fin.css` |  | flows-design2-render, flows-fin-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b and 5 more |
+| `assets/js/flows-ticker-fin.js` |  | flows-design2-render, flows-fin-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep and 6 more |
 | `tests/flows-fin-render.mjs` |  | flows-fin-render |
 
 ### `tests/flows-names-render.mjs`
@@ -2994,9 +2994,9 @@ The Flow Lab page (`/flows/flowlab/`) and the contract drill. The page is one sc
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-flowlab.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 3 more |
-| `assets/js/flows-drill.js` |  | flows-layout-sweep, flows-layout-sweep-b |
-| `assets/js/flows-flowlab.js` |  | flows-layout-sweep, flows-layout-sweep-b |
+| `assets/css/flows-flowlab.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 4 more |
+| `assets/js/flows-drill.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-flowlab.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b |
 | `shared/flows-flowlab-shell.js` | `shared/flows-flowlab-shell.js#ENTRY_PAGES`, `shared/flows-flowlab-shell.js#flowlabShell` | flows, flows-bars, flows-basis, flows-design2-render, flows-desk-audit, flows-dossier-reads and 23 more |
 | `shared/flows-page-flowlab.js` | `shared/flows-page-flowlab.js#FLOWLAB_DESCRIPTION`, `shared/flows-page-flowlab.js#FLOWLAB_SCRIPTS`, `shared/flows-page-flowlab.js#FLOWLAB_STYLES`, `shared/flows-page-flowlab.js#copyScript`, `shared/flows-page-flowlab.js#flowlabBody` | contracts, flows, flows-asset-render, flows-bars, flows-bars-render, flows-basis and 140 more |
 | `tests/flows-flowlab-onescreen.mjs` |  | flows-flowlab-onescreen |
@@ -3009,8 +3009,8 @@ Price response is a role-gated Ticker tab. It lazily loads a provider-neutral mo
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-research-model.bundle.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-response-render |
-| `assets/js/flows-ticker-response.js` |  | flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep, flows-layout-sweep-b, flows-movelab-render and 5 more |
+| `assets/js/flows-research-model.bundle.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-response-render |
+| `assets/js/flows-ticker-response.js` |  | flows-design2-render, flows-glance-frame-render, flows-glance-live-render, flows-glance-render, flows-layout-sweep, flows-layout-sweep-b and 6 more |
 | `docs/flows-research.md` |  |  |
 | `scripts/build-flows-research-bundle.mjs` |  | flows-response-render |
 | `shared/flows-research-model.js` | `shared/flows-research-model.js#load` | flows-response-render, server-pages |
@@ -3023,7 +3023,7 @@ The authenticated All pages view maps the preview’s destinations to currently 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-v2-atlas.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 3 more |
+| `assets/css/flows-v2-atlas.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 4 more |
 | `shared/flows-v2-atlas.js` | `shared/flows-v2-atlas.js#flowsV2AtlasBody` | contracts, flows, flows-asset-render, flows-bars, flows-bars-render, flows-basis and 139 more |
 
 ### `shared/flows-rotation.js`, `shared/flows-rotation-flow.js`, `server/routes/flows-rotation.js`, `assets/js/flows-rotation.js`, `assets/css/flows-rotation.css`, `scripts/flows-legs/rotation-flow.mjs`, `scripts/flows-legs/rotation-flow-fake.mjs`, `scripts/flows-nightly/sections/rotation-flow.mjs`, `tests/flows-rotation.mjs`, `tests/flows-rotation-flow.mjs`, `tests/flows-rotation-render.mjs`, `tests/lib/rotation-fixture.mjs`
@@ -3032,8 +3032,8 @@ The Rotation page (`/flows/rotation/`, switch `FLOWS_ROTATION`, shipped `on`; `o
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-rotation.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 4 more |
-| `assets/js/flows-rotation.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-rotation-render |
+| `assets/css/flows-rotation.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 5 more |
+| `assets/js/flows-rotation.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-rotation-render |
 | `scripts/flows-legs/rotation-flow-fake.mjs` | `scripts/flows-legs/rotation-flow-fake.mjs#FAKE_FLOW_GROSS`, `scripts/flows-legs/rotation-flow-fake.mjs#fakeFlowRow`, `scripts/flows-legs/rotation-flow-fake.mjs#fakeFlowRows`, `scripts/flows-legs/rotation-flow-fake.mjs#fakeRotationFlowFeed` | flows, flows-engine-budget, flows-events, flows-garch, flows-live, flows-rotation-flow and 5 more |
 | `scripts/flows-legs/rotation-flow.mjs` | `scripts/flows-legs/rotation-flow.mjs#ROTATION_FLOW_CALLS`, `scripts/flows-legs/rotation-flow.mjs#flowParams`, `scripts/flows-legs/rotation-flow.mjs#runRotationFlow` | flows, flows-engine-budget, flows-events, flows-garch, flows-live, flows-rotation-flow and 5 more |
 | `scripts/flows-nightly/sections/rotation-flow.mjs` | `scripts/flows-nightly/sections/rotation-flow.mjs#runRotationFlowStage` | flows, flows-engine-budget, flows-events, flows-garch, flows-live, flows-sections and 4 more |
@@ -3051,7 +3051,7 @@ Flows 2, first view: the Now page at `/flows/2/` (switch `FLOWS_2`, shipped `on`
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows2.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a, flows-orb-clear-render-b and 3 more |
+| `assets/css/flows2.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a and 4 more |
 | `assets/js/flows2.js` |  | flows2-render |
 | `tests/flows2-render.mjs` |  | flows2-render |
 
@@ -3084,7 +3084,7 @@ The glass optics of design 2: the material is computed from a stated optical mod
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-glass.css` |  | flows-g2, flows-glass-render, flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 6 more |
+| `assets/css/flows-glass.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b and 7 more |
 | `assets/img/flows-glass.svg` |  |  |
 | `shared/flows-optics.js` | `shared/flows-optics.js#ATLAS`, `shared/flows-optics.js#BANDS`, `shared/flows-optics.js#ENCODE_STEPS`, `shared/flows-optics.js#EYE`, `shared/flows-optics.js#FIELD`, `shared/flows-optics.js#FIELD_LIST`, `shared/flows-optics.js#FINISHES`, `shared/flows-optics.js#FRAUNHOFER`, `shared/flows-optics.js#GLASSES`, `shared/flows-optics.js#LENSES`, `shared/flows-optics.js#LIGHTING`, `shared/flows-optics.js#RIM`, `shared/flows-optics.js#RIM_FRAGMENT`, `shared/flows-optics.js#RIM_MODES`, `shared/flows-optics.js#RIM_PROBE`, `shared/flows-optics.js#RIM_VERTEX`, `shared/flows-optics.js#SLABS`, `shared/flows-optics.js#VIEW`, `shared/flows-optics.js#ambient`, `shared/flows-optics.js#atlasOf`, `shared/flows-optics.js#bandIndices`, `shared/flows-optics.js#baseMean`, `shared/flows-optics.js#bend`, `shared/flows-optics.js#bodyOver`, `shared/flows-optics.js#brewster`, `shared/flows-optics.js#cauchy`, `shared/flows-optics.js#codeOf`, `shared/flows-optics.js#cornerFoot`, `shared/flows-optics.js#cover`, `shared/flows-optics.js#critical`, `shared/flows-optics.js#decode`, `shared/flows-optics.js#displacement`, `shared/flows-optics.js#dot`, `shared/flows-optics.js#eaveGrid`, `shared/flows-optics.js#eavePainter`, `shared/flows-optics.js#eaveRadiance`, `shared/flows-optics.js#eaveScene`, `shared/flows-optics.js#encode`, `shared/flows-optics.js#encodeTable`, `shared/flows-optics.js#fieldList`, `shared/flows-optics.js#fieldOf`, `shared/flows-optics.js#fieldUniforms`, `shared/flows-optics.js#fresnel`, `shared/flows-optics.js#fresnelParts`, `shared/flows-optics.js#frost`, `shared/flows-optics.js#glassPath`, `shared/flows-optics.js#grade`, `shared/flows-optics.js#gridOf`, `shared/flows-optics.js#hash`, `shared/flows-optics.js#height`, `shared/flows-optics.js#hung`, `shared/flows-optics.js#indexAt`, `shared/flows-optics.js#lamp`, `shared/flows-optics.js#layout`, `shared/flows-optics.js#leading`, `shared/flows-optics.js#lensOf`, `shared/flows-optics.js#linear`, `shared/flows-optics.js#lobe`, `shared/flows-optics.js#lookOf`, `shared/flows-optics.js#mirror`, `shared/flows-optics.js#normal`, `shared/flows-optics.js#normalReflectance`, `shared/flows-optics.js#outlineField`, `shared/flows-optics.js#painter`, `shared/flows-optics.js#peak`, `shared/flows-optics.js#profile`, `shared/flows-optics.js#profileSlope`, `shared/flows-optics.js#radiance`, `shared/flows-optics.js#reflect`, `shared/flows-optics.js#reflected`, `shared/flows-optics.js#refract`, `shared/flows-optics.js#rimLight`, `shared/flows-optics.js#rimPixel`, `shared/flows-optics.js#rimPixelAt`, `shared/flows-optics.js#rimProbe`, `shared/flows-optics.js#rimShade`, `shared/flows-optics.js#rimTerms`, `shared/flows-optics.js#sceneOf`, `shared/flows-optics.js#sky`, `shared/flows-optics.js#slabFrost`, `shared/flows-optics.js#slabIndex`, `shared/flows-optics.js#slabTint`, `shared/flows-optics.js#slope`, `shared/flows-optics.js#spread`, `shared/flows-optics.js#sprig`, `shared/flows-optics.js#stripsOf`, `shared/flows-optics.js#threshold`, `shared/flows-optics.js#tint`, `shared/flows-optics.js#toward`, `shared/flows-optics.js#transmission`, `shared/flows-optics.js#twinkle`, `shared/flows-optics.js#unit`, `shared/flows-optics.js#yardOf`, `shared/flows-optics.js#yardScene` | architecture, flows-design2-render, flows-g2, flows-ground-render, flows-nn-render, flows-optics and 3 more |
 | `tests/flows-optics-render.mjs` |  | flows-optics-render |
@@ -3097,8 +3097,8 @@ The winter scene of design 2: falling snow, snow that settles on the top edge an
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-snow-worker.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-snow, flows-snow-render |
-| `assets/js/flows-snow.js` |  | flows-layout-sweep, flows-layout-sweep-b, flows-snow, flows-snow-render |
+| `assets/js/flows-snow-worker.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-snow, flows-snow-render |
+| `assets/js/flows-snow.js` |  | flows-design2-render, flows-layout-sweep, flows-layout-sweep-b, flows-snow, flows-snow-render |
 | `tests/flows-snow-render.mjs` |  | flows-snow-render |
 | `tests/flows-snow.mjs` |  | flows-snow |
 
@@ -3108,7 +3108,7 @@ One ground and one glass for the whole site. `assets/css/ground.css` is generate
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/ground.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a, flows-orb-clear-render-b and 3 more |
+| `assets/css/ground.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-orb-clear-render-a and 4 more |
 | `tests/site-ground-render.mjs` |  | site-ground-render |
 
 ### `assets/js/flows-glass.js`, `tests/flows-ground-render.mjs`
@@ -3117,7 +3117,7 @@ The ground of design 2, drawn as a light field in linear light, and the eave ove
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-glass.js` |  | flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b, site-ground-render |
+| `assets/js/flows-glass.js` |  | flows-design2-render, flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b, site-ground-render |
 | `tests/flows-ground-render.mjs` |  | flows-ground-render |
 
 ### `tests/flows-rim-render.mjs`
@@ -3154,8 +3154,8 @@ The Waterfall page (`/flows/waterfall/`, gated by `FLOWS_FALL`, a sidebar entry 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-waterfall.css` |  | flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion, flows-orb-clear-render-a and 4 more |
-| `assets/js/flows-waterfall.js` |  | flows-fall-past-render, flows-fall-repeat, flows-layout-sweep, flows-layout-sweep-b, flows-push-render, flows-waterfall-render-a and 2 more |
+| `assets/css/flows-waterfall.css` |  | flows-design2-render, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b, flows-motion and 5 more |
+| `assets/js/flows-waterfall.js` |  | flows-design2-render, flows-fall-past-render, flows-fall-repeat, flows-layout-sweep, flows-layout-sweep-b, flows-push-render and 3 more |
 | `tests/flows-waterfall-render.mjs` |  | flows-waterfall-render-a, flows-waterfall-render-b, flows-waterfall-render-c |
 | `tests/lib/waterfall-world.mjs` | `tests/lib/waterfall-world.mjs#DAY`, `tests/lib/waterfall-world.mjs#NAMES`, `tests/lib/waterfall-world.mjs#ORIGIN`, `tests/lib/waterfall-world.mjs#PREV`, `tests/lib/waterfall-world.mjs#QUIET_PEERS`, `tests/lib/waterfall-world.mjs#ROOT`, `tests/lib/waterfall-world.mjs#T0`, `tests/lib/waterfall-world.mjs#context`, `tests/lib/waterfall-world.mjs#fdaBlock`, `tests/lib/waterfall-world.mjs#fixtureDay`, `tests/lib/waterfall-world.mjs#openWaterfall`, `tests/lib/waterfall-world.mjs#printOf`, `tests/lib/waterfall-world.mjs#rail`, `tests/lib/waterfall-world.mjs#relBlock`, `tests/lib/waterfall-world.mjs#rng`, `tests/lib/waterfall-world.mjs#session`, `tests/lib/waterfall-world.mjs#settle` | flows-fall-past-render, flows-fall-repeat, flows-push-render, flows-waterfall-render-a, flows-waterfall-render-b, flows-waterfall-render-c |
 

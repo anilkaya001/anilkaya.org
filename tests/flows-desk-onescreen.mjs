@@ -59,6 +59,16 @@ async function sweep(page, label, w) {
     }
     if (w >= 1024 && m.bar > 112) bad.push(`${label} ${v}: bar ${m.bar}px over 112`);
     if (w < 640 && m.bar > 150) bad.push(`${label} ${v}: bar ${m.bar}px over 150`);
+    if (v === "lines" && await page.locator("#dkShowAll").isVisible()) {
+      await page.locator("#dkShowAll").click();
+      await page.waitForSelector(".dk-all-dlg[open]");
+      await page.waitForTimeout(150);
+      const d = await page.evaluate(() => { const l = document.querySelector(".dk-all-dlg .dk-all-list"); const k = l.querySelector(".dk-row:not([hidden]) .dk-main"); const t = k && k.querySelector(".dk-t"); const u = k && k.querySelector(".dk-k"); return { sw: l.scrollWidth, cw: l.clientWidth, stacked: !!(t && u) && u.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1 }; });
+      if (d.sw > d.cw + 1) bad.push(`${label} ${v}: the Show all list scrolls sideways ${d.sw} > ${d.cw}`);
+      if (d.stacked) bad.push(`${label} ${v}: the Show all rows stack the ticker over the strike`);
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector(".dk-all-dlg[open]"));
+    }
   }
   return bad;
 }
@@ -192,6 +202,7 @@ try {
     ["a fixed 300 px chart on a short stage", "assets/js/flows-desk.js", [["if (!(stage > 0)) return w < 600 ? 240 : 300;", "return 420;"]]],
     ["the bar grows past its budget", "assets/css/flows-desk.css", [[".flows-body[data-flows-page=\"desk\"] .dk-bar { flex: none;", ".flows-body[data-flows-page=\"desk\"] .dk-bar { min-height: 220px; flex: none;"]]],
     ["panels stack in the flow", "assets/css/flows-desk.css", [[".dk-panel { position: absolute; inset: 0;", ".dk-panel { position: relative;"]]],
+    ["a Show all list that keeps the wide table on a phone", "assets/css/flows-desk.css", [[".dk-all-dlg .dk-all-list { overflow: auto; min-height: 0; container: mod / inline-size; }", ".dk-all-dlg .dk-all-list { overflow: auto; min-height: 0; }"]]],
   ];
   for (const [name, rel, edits] of MUT) {
     let text = SRC(rel);

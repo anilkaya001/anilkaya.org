@@ -132,7 +132,7 @@
       return box;
     }
     const shown = rows.slice(0, o.max || 8);
-    head.append(h("span", { class: "mk-movers-n" }, " · " + shown.length + " of " + rows.length));
+    head.append(h("span", { class: "mk-movers-n" }, " · " + shown.length + " of " + rows.length + (o.net ? " \u00b7 net premium" : "")));
     const top = Math.max(...shown.map((r) => Math.abs(isNum(key === "chg" ? r.chg : r.netPrem) || 0)), 1e-12);
     box.append(h("ul", { class: "mk-movers" }, shown.map((r) => {
       const v = isNum(key === "chg" ? r.chg : r.netPrem);
@@ -227,6 +227,7 @@
     const seg = clear("mkMoversSeg");
     if (!host) return;
     host.dataset.pop = "";
+    host.dataset.note = "IV-days (m): the day's change over the daily move the prior close's IV implies. Calls and Puts rank names by net premium, calls less puts. Negative means puts lead.";
     if (unreadable(movers)) { host.append(unreadableLine(movers, "the session's extremes (/api/flows/movers)")); return; }
     if (!movers || movers.status === "pending") {
       host.append(pendingLine("the session's extremes", "They are cut from the screener rows and appear with the next pipeline run."));
@@ -252,7 +253,7 @@
     if (LENS.on && !LENS.strips && !LENS.ask) lensAsk();
     const cols = lists.map((spec, i) => (LENS.on && i < 2
       ? ivList(spec[0], spec[3], moves && lensRank(moves, i ? -1 : 1), LENS.ask === 1)
-      : moverList(spec[0], spec[1], spec[2], { said: spec[3] })));
+      : moverList(spec[0], spec[1], spec[2], { said: spec[3], net: i > 1 })));
     const grid = h("div", { class: "mk-movers-grid", "data-show": "0" }, cols);
     const show = (i) => { LENS.col = i; grid.dataset.show = String(i); cols.forEach((c, j) => c.classList.toggle("is-on", i === j)); };
     const col = Math.min(LENS.col, cols.length - 1);

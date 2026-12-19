@@ -1347,8 +1347,12 @@ import { chromium } from "playwright";
        "while the meter stays OPEN, with its condition beside it, because its numbers are a " +
        "withholding about capacity rather than a reassurance — a budget you can only see " +
        "after spending from it is a receipt");
-    const ex = await page.evaluate(() => [...document.querySelectorAll(".ak-example")].map((b) => b.getAttribute("aria-label")));
+    const ex = await page.evaluate(() => [...document.querySelectorAll(".ak-example")].map((b) => b.getAttribute("title")));
     eq(ex.length, 3, "three examples are offered");
+    eq(await page.evaluate(() => [...document.querySelectorAll(".ak-example")].filter((b) => b.hasAttribute("aria-label")).length), 0, "no example overrides its content with an aria-label, so the name starts with the printed words");
+    for (const printed of ["Short board changes", "Where the session stands", "Before the next session"]) {
+      eq(await page.getByRole("button", { name: printed }).count(), 1, "voice control can say " + printed + ": the accessible name contains the visible phrase");
+    }
     ok(ex.every((b) => !/SYN|NVDA|AAPL/.test(b)),
        "and not one of them names a ticker before a payload has said which names this " +
        "session holds readings for: a symbol written into the renderer would go stale the " +
@@ -1445,7 +1449,7 @@ import { chromium } from "playwright";
     };
     const page = await mount();
     await page.waitForSelector("#askBrief .ak-region");
-    const ex = await page.evaluate(() => [...document.querySelectorAll(".ak-example")].map((b) => b.getAttribute("aria-label")));
+    const ex = await page.evaluate(() => [...document.querySelectorAll(".ak-example")].map((b) => b.getAttribute("title")));
     ok(ex.some((q) => /What is new for SYN46\?/.test(q)),
        "on /flows/ask, where the briefing IS fetched, the first example names a name the " +
        "index has just proved it holds readings for — a `card:` source is a per-name " +

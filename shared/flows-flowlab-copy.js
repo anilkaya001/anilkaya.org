@@ -32,7 +32,7 @@ export const STATES = Object.freeze({
   rate_limited: "Your read limit was reached; try again in a minute.",
   timeout: "The feed did not answer in time.",
   failed: "Reading the feed failed.",
-  plan: "This read is not on the site's plan.",
+  plan: "The feed does not cover this read.",
   unshaped: "The feed's answer had an unexpected shape; nothing is shown.",
   "no-oi": "No open interest, so no volume to open interest ratio.",
   "lean-undecided": "Undecided: the range includes 50%.",
@@ -61,7 +61,7 @@ export const STATES = Object.freeze({
 
 export const STATE_CHIPS = Object.freeze({
   loading: "Loading", quiet: "Quiet", closed: "Closed", throttled: "Held", rate_limited: "Limited", timeout: "Timed out", failed: "Unavailable",
-  plan: "Plan", unshaped: "Withheld", "no-oi": "No OI", "lean-undecided": "Undecided", "few-prints": "Few prints", "no-unit": "Relative",
+  plan: "Not covered", unshaped: "Withheld", "no-oi": "No OI", "lean-undecided": "Undecided", "few-prints": "Few prints", "no-unit": "Relative",
   candidate: "Candidate", "no-expiry-in-rows": "No expiry", "min-volume": "200 minimum", "not-optionable": "Not optionable", off: "Off",
   "not-session": "Other session", too_large: "Too large", status_5xx: "Feed error", status_4xx: "Refused", unparsable: "Unreadable", network: "Unreachable",
   feed_limited: "Limited", unconfigured: "Off", "net-undecided": "Undecided", "choose-ticker": "No ticker", "choose-ticker-codes": "No ticker",
