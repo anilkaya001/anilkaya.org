@@ -609,7 +609,7 @@
     $("plFeedT").textContent = "All " + recent.length + " newest filings";
     const first = recent.reduce((a, r) => (r.filedDate && r.filedDate < a ? r.filedDate : a), "9999");
     const last = recent.reduce((a, r) => (r.filedDate && r.filedDate > a ? r.filedDate : a), "");
-    $("plFeedP").textContent = "The " + recent.length + " newest disclosures, filed " + fday(first) + " to " + fday(last) + (isNum(P && P.filings) === null || P.filings <= 0 ? "" : " (" + P.filings.toLocaleString("en-US") + " read in all)") + ". Each row: size, traded → filed, days late, filer.";
+    $("plFeedP").textContent = "The " + recent.length + " newest disclosures, filed " + fday(first) + " to " + fday(last) + (isNum(P && P.filings) === null || P.filings <= 0 ? "" : " (" + UI.F.int(P.filings) + " read in all)") + ". Each row: size, traded → filed, days late, filer.";
     $("plFeedL").innerHTML = recent.map((r) => {
       const g = r.side === "buy" ? '<span class="up-t">▲</span>' : r.side === "sell" ? '<span class="down-t">▼</span>' : '<span class="mut-t">◆</span>';
       const nm = r.t || (r.notes ? String(r.notes).replace(/\s*\[[A-Z]+\]\s*$/, "") : "Unnamed asset");
