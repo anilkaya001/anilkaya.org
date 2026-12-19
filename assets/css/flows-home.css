@@ -393,6 +393,7 @@ a.hm-chiplink:hover { background: color-mix(in srgb, var(--tone, var(--label-2))
 .hm-open { display: none; }
 .hm-stage .is-glance > .hm-open { display: block; position: absolute; inset: 0; z-index: 2; width: 100%; padding: 0; border: 0; border-radius: inherit; background: none; font-size: 0; cursor: pointer; }
 .hm-stage .hm-open:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
+.hm-stage :is(.hm-body, .fn-host, .hm-hero) :focus-visible { outline-offset: -2px; }
 .hm-stage .hm-mod { position: relative; }
 .hm-stage .hm-hero-open { display: none; }
 
