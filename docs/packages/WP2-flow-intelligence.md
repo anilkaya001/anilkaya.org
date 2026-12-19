@@ -342,7 +342,7 @@ States (each a `.ds-` state chip plus one sentence):
 | `no-unit` | `Relative shape only; the feed states no unit.` |
 | `candidate` | `Same name and strike; not yet confirmed to include this contract.` |
 | `no-expiry-in-rows` | `Strike rows carry no expiry, so no share hedge is computed.` |
-| `min-volume` | `The feed returns contracts with 200 or more contracts only.` |
+| `min-volume` | `Only contracts with a volume of 200 or more are listed.` |
 | `not-optionable` | `{T} has no listed options in last night's list.` |
 | `off` | `Relations are off until the feed's answer shape is recorded.` |
 

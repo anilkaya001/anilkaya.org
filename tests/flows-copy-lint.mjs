@@ -214,6 +214,10 @@ const serverFiles = [...walk("shared", [".js"]), ...walk("server", [".js"]), ...
   eq(BANNED.test("Side not stated"), false, "and the replacement passes");
   ok(/fill above the midpoint/.test(net) && /does not document the alert field/.test(net) && /Lean is a convention/.test(net),
     "the network's legend defines the feed's ask side as a fill above the midpoint, says the alert field is undocumented and calls the lean a convention");
+  const map = fs.readFileSync(path.join(ROOT, "assets/js/flows-net-map.js"), "utf8");
+  ok(/fill above the midpoint/.test(map) && /does not document the alert field/.test(map), "the condensed map's side definition carries the same two statements as the scene's");
+  ok(!SIDE.test(map) && lintText(map, "browser").length === 0, "and its definition is clean under the lint's own rules");
+  ok(lintText(map.replace("fill above the midpoint", "fill at the ask"), "browser").some((x) => x.rule === "side"), "a planted 'at the ask' in the map's definition is caught");
 }
 
 console.log(`✓ flows-copy-lint: ${checks} assertions — no 'at ask' or 'at bid' wording in any browser, Worker, pipeline or model-visible string with an empty allowlist, no NOW badge for the Screen in a browser file, no string, multi-line template or rendered page that names the data source by its trade or its company, a planted string of each rule caught, and the network's side names and legend sentence in the feed's terms`);

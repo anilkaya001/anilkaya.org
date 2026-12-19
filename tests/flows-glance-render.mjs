@@ -308,7 +308,7 @@ const CARD_IDS = ["signal", "volatility", "flow", "positioning", "earnings", "ra
   ok(by.signal.sub === "conviction " + card.conviction, `and the card's conviction (${by.signal.sub})`);
   eq(by.signal.rows, 5, "five components");
   eq(by.volatility.f, fmt.iv, "Volatility prints the 30-day implied volatility");
-  ok(by.volatility.sub === "IV rank " + Math.round(pm.ivRank * 100), `and the card's IV rank (${by.volatility.sub})`);
+  ok(by.volatility.sub === "1y IV rank " + Math.round(pm.ivRank * 100), `and the card's IV rank, with its one-year window named (${by.volatility.sub})`);
   ok(by.volatility.foot.includes("+9.6 pts") && by.volatility.foot.includes("skew +0.5") && by.volatility.foot.includes("upward term"), `with premium over realised, skew and the term direction (${by.volatility.foot})`);
   eq(by.flow.f, fmt.net, "Flow prints the session's net premium");
   ok(by.flow.foot.includes("Net delta " + fmt.nd) && by.flow.foot.includes("NOPE " + fmt.nope), `with net delta and NOPE (${by.flow.foot})`);
@@ -609,8 +609,9 @@ async function coreFailures(src) {
         cdlBareSaid: M.describe(Object.assign({}, m, { cdl: true, xp: Object.assign({}, m.xp, { rows: [] }) })),
         pFew: (() => { const y = JSON.parse(JSON.stringify(x)); y.earnings.events = y.earnings.events.slice(0, 3); return M(card, "1M", { cardX: y }).event.p; })(),
         qAlt: (() => { const y = JSON.parse(JSON.stringify(x)); delete y.term.eventMove; return M(card, "1M", { cardX: y }).event.q; })(),
-        withheld: Object.fromEntries(["far", "noisy", "no-premium"].map((code) => {
-          const y = JSON.parse(JSON.stringify(x)); y.earnings.impliedNext = null; y.term.eventMove = { sd: null }; y.term.silent = { eventMove: code };
+        withheld: Object.fromEntries(["far", "noisy", "no-premium", "other"].map((code) => {
+          const y = JSON.parse(JSON.stringify(x)); y.earnings.impliedNext = null; y.term.eventMove = { sd: null }; y.term.silent = { eventMove: code === "other" ? "far" : code };
+          if (code === "other") y.term.earnings = { date: "2026-10-07", time: null, eventDay: "2026-10-07" };
           return [code, M.cards(card, { cardX: y }).find((c) => c.id === "earnings").foot];
         })),
         realised: M.cards(card, { cardX: x }).find((c) => c.id === "earnings").parts.realised,
@@ -638,6 +639,7 @@ async function coreFailures(src) {
     note(r.pTiny.p === null && /no more than an ordinary day/.test(r.pTiny.why || "") && r.pTiny.said.includes(r.pTiny.why), "reports that moved less than an ordinary day give no step, and the chart's description says why");
     note(Math.abs(r.qAlt - Q_FALLBACK) < 1e-12, "the quoted expected move is not scaled to a standard deviation");
     note(r.withheld.far.startsWith("Priced — expiries far apart") && r.withheld.noisy.startsWith("Priced — within quote noise") && r.withheld["no-premium"].startsWith("Priced — none in the options"), "a withheld report move does not say why: " + JSON.stringify(r.withheld));
+    note(r.withheld.other.startsWith("Priced — read for Oct 7 only") && !r.withheld.other.includes("far apart"), "a term panel read for another report date than the card's blames the expiries for it: " + JSON.stringify(r.withheld.other));
     const mv8 = X.earnings.events.slice().sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-8).map((e) => Math.abs(e[3])).sort((a, b) => a - b);
     note(Math.abs(r.realised - (mv8[3] + mv8[4]) / 2) < 1e-12, "the realised median is not over the eight reports the card draws: " + r.realised);
     note(r.clusterOverlap >= 12 - 1e-6 && r.gap.every((g) => g >= 12 - 1e-6), "level labels overlap");
@@ -702,6 +704,7 @@ const MUTANTS = [
   ["a smile with no heading keeping the heading's label room", "y: Y(v) - 2 > (o.titles === false ? 9 : 20) ?", "y: Y(v) - 2 > 20 ?"],
   ["the profile sentence kept under the candles", "if (!m.xp.rows.length && !m.cdl) out.push(", "if (!m.xp.rows.length) out.push("],
   ["a report step claimed for both bands whichever is drawn", "\" steps \" + (m.event.q === null ? (m.event.p === null ? \"no band\" : \"the real-world band\") : m.event.p === null ? \"the options band\" : \"both bands\") + (m.event.q", "\" steps both bands\" + (m.event.q"],
+  ["a withheld report move blamed on a term read for another date", "term.earnings.date !== nx.d", "false"],
   ["a withheld report move said to be too far out", 'far: "expiries far apart"', 'far: "too far out"'],
   ["the realised median taken over every stored report", "parts: { priced: em, realised, beat, of: both } });", "parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both } });"],
 ];

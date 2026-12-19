@@ -49,6 +49,7 @@ async function mount(w, h, o = {}) {
   await page.route("**/*", async (r) => {
     const u = new URL(r.request().url());
     if (u.pathname === "/assets/js/flows2.js" && o.js) return r.fulfill({ contentType: "text/javascript", body: o.js });
+    if (u.pathname === "/assets/css/flows2.css" && o.css) return r.fulfill({ contentType: "text/css", body: o.css });
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       return fs.existsSync(f) ? r.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" }) : r.fulfill({ status: 404, body: "" });
@@ -65,7 +66,7 @@ async function mount(w, h, o = {}) {
       if (KEYS.includes(k)) {
         asked.push(k);
         hits[k] = (hits[k] || 0) + 1;
-        if (o.fail === k && hits[k] === 1) return r.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+        if ([].concat(o.fail || []).includes(k) && hits[k] === 1) return r.fulfill({ status: 503, contentType: "application/json", body: "{}" });
         const body = o.bodies && k in o.bodies ? o.bodies[k] : EMIT[k];
         return r.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
       }
@@ -101,9 +102,15 @@ async function audit(page, E, label) {
   const m = E.market, s = m.session;
   const hero = await text(page, "f2hero");
   assert.ok(hero.startsWith(F.money(s.total, false)), `${label}: the headline is the whole session's premium, ${F.money(s.total, false)}: ${hero.slice(0, 40)}`);
-  assert.ok(hero.includes("Calls" + F.money(s.stocks.calls + s.funds.calls, false)) && hero.includes("Puts" + F.money(s.stocks.puts + s.funds.puts, false)), `${label}: calls and puts are the stock and fund parts added`);
+  assert.ok(hero.includes("Calls, gross" + F.money(s.stocks.calls + s.funds.calls, false)) && hero.includes("Puts, gross" + F.money(s.stocks.puts + s.funds.puts, false)), `${label}: calls and puts are the stock and fund parts added, and say they are gross`);
   assert.ok(s.stocks.calls + s.stocks.puts + s.funds.calls + s.funds.puts === s.total, `${label}: and the parts foot to the headline`);
   assert.ok(hero.includes(F.money(m.premium.net, true)) && hero.includes(m.breadth.bull + " / " + m.breadth.bear), `${label}: net premium and the breadth count are the payload's`);
+  assert.ok(hero.includes("Net by name" + F.money(m.premium.net, true)) && !hero.includes("Net premium, screened"), `${label}: the net is labelled as the per-name sum`);
+  assert.equal(await page.evaluate(() => document.querySelector("#f2hero .f2-note").textContent), `Gross: ${s.stocks.n} names, ${s.funds.n} of ${s.funds.of} funds and index options. Net: ${m.premium.priced} names only.`, `${label}: the note says which names each figure covers`);
+  assert.equal(await text(page, "f2newsS"), "Best grade first, then by name", `${label}: the ideas pane says how its rows are chosen`);
+  const eq3 = E.ideas.rows.reduce((o, r) => ((o[r.grade] = o[r.grade] || []).push(r.t), o), {});
+  for (const g of Object.keys(eq3)) assert.deepEqual(eq3[g], eq3[g].slice().sort(), `${label}: ideas of equal grade arrive in ticker order, as the subtitle says`);
+  checks += Object.keys(eq3).length;
   const pts = E.pulse.tide.points.slice().sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const last = pts[pts.length - 1];
   const tide = await text(page, "f2tide");
@@ -135,7 +142,11 @@ async function audit(page, E, label) {
   assert.deepEqual(id.map((r) => [...r.cells, r.href]), wantI.slice(0, id.length).map((r) => [r.t, r.structure, SAY[r.dir], "Grade " + r.grade, "/flows/ticker/?t=" + r.t]), `${label}: ideas by grade, each with its structure, direction and a link to its name`);
   assert.equal(await page.evaluate(() => document.getElementById("f2news").hidden), true, `${label}: headlines wait behind the switch`);
   await page.evaluate(() => document.querySelector('#f2NewsTabs button[data-p="news"]').click());
+  assert.deepEqual(await page.evaluate(() => [document.getElementById("f2newsS").textContent, document.getElementById("f2newsS").title]), ["Latest headlines", "Latest headlines"], `${label}: the News tab names its subtitle and mirrors it in a title`);
   assert.deepEqual(await page.evaluate(() => [document.getElementById("f2ideas").hidden, document.getElementById("f2newsT").textContent, document.querySelector('#f2NewsTabs button[data-p="news"]').getAttribute("aria-pressed")]), [true, "News", "true"], `${label}: the switch shows headlines and says so`);
+  await page.evaluate(() => document.querySelector('#f2NewsTabs button[data-p="ideas"]').click());
+  assert.deepEqual(await page.evaluate(() => [document.getElementById("f2newsS").textContent, document.getElementById("f2newsS").title]), ["Best grade first, then by name", "Best grade first, then by name"], `${label}: and Ideas brings its own back`);
+  await page.evaluate(() => document.querySelector('#f2NewsTabs button[data-p="news"]').click());
   const nw = await rows(page, "f2news");
   assert.deepEqual(nw.map((r) => r.cells[0]), E.news.rows.slice(0, 5).map((r) => r.headline), `${label}: the first five headlines`);
   const nx = await rows(page, "f2next");
@@ -152,7 +163,7 @@ async function audit(page, E, label) {
   assert.ok(wantV.length >= 2, `${label}: the fixture carries index curves to check`);
   const ic = E.regime.impliedCorrelation.byIndex;
   assert.ok(vol.includes("Implied correlation SPY " + F.px(ic.SPY.rho, 2)), `${label}: the implied correlation is the stored figure`);
-  checks += 22;
+  checks += 27;
 }
 
 {
@@ -192,6 +203,171 @@ for (const [w, h] of [[1024, 768], [390, 844], [320, 640]]) {
   await f.page.waitForSelector("#f2mov .f2-row");
   ok((await rows(f.page, "f2mov")).length === 10, "and Retry fills it");
   await f.ctx.close();
+}
+
+
+async function tideLabels(page, pulse, label) {
+  const g = await page.evaluate(() => {
+    const svg = document.querySelector("#f2tide svg"), vb = svg.getAttribute("viewBox").split(" ").map(Number);
+    const z = svg.querySelector(".f2-zero"), zs = getComputedStyle(z), tick = svg.querySelector(".f2-tick");
+    return {
+      H: vb[3], zy: Number(z.getAttribute("y1")), zx: Number(z.getAttribute("x1")),
+      ticks: [...svg.querySelectorAll(".f2-tick")].map((t) => { const b = t.getBBox(); return { s: t.textContent, x: Number(t.getAttribute("x")), y: Number(t.getAttribute("y")), r: b.x + b.width }; }),
+      pts: svg.querySelector(".f2-line").getAttribute("points").split(" ").map((q) => q.split(",").map(Number)),
+      stroke: zs.stroke, fill: getComputedStyle(tick).fill, dash: zs.strokeDasharray,
+    };
+  });
+  const v = pulse.tide.points.map((p) => p.callPrem - p.putPrem);
+  const hi = Math.max(0, ...v), lo = Math.min(0, ...v);
+  const want = [["0", g.zy + 4]];
+  if (hi > 0 && g.zy - 6 >= 12) want.push([F.money(hi, false), 10]);
+  if (lo < 0 && g.H - 18 - g.zy >= 12) want.push([F.money(lo, false), g.H - 14]);
+  const gutter = g.ticks.filter((t) => t.x === 0);
+  assert.deepEqual(gutter.map((t) => [t.s, Math.round(t.y * 10) / 10]).sort(), want.map(([s, y]) => [s, Math.round(y * 10) / 10]).sort(), `${label}: the gutter names zero and each extreme that stands clear of it`);
+  assert.ok(gutter.every((t) => t.r <= Math.min(...g.pts.map((q) => q[0]))), `${label}: no gutter label reaches the series`);
+  assert.ok(g.zx > Math.max(...gutter.map((t) => t.r)) - 1 && g.stroke === g.fill && g.dash !== "none", `${label}: the zero line is dashed in the label colour and starts after the gutter`);
+  checks += 3;
+  return gutter.length;
+}
+
+{
+  const m = await mount(1440, 820);
+  const n = await tideLabels(m.page, EMIT.pulse, "tide 1440");
+  ok(n >= 2, "TIDE: the fixture shows zero and at least one extreme");
+  const st = await text(m.page, "f2Stamp");
+  ok(st.includes("written " + F.stamp(EMIT.market.generatedAt)) && /written 2026-08-25 00:45 TRT/.test(st), "STAMP: the write carries its date, so it orders against the tide's clock: " + st);
+  const sub = await m.page.evaluate(() => { const s = document.getElementById("f2nextS"); return { t: s.textContent, fit: s.scrollWidth <= s.clientWidth + 1, titles: [...document.querySelectorAll("#f2 .f2-ps")].map((x) => [x.title, x.textContent]) }; });
+  eq([sub.t, sub.fit], ["Date and implied move", true], "SUBTITLE: the Reporting next subtitle fits whole at 1440x820");
+  ok(sub.titles.length >= 9 && sub.titles.every(([a, b]) => a === b && a.length > 0), "every pane subtitle carries its full text as a title");
+  ok(sub.titles.some(([a]) => /An alert is a short window of trading the feed flagged as unusual/.test(a)), "including the Alerts definition");
+  await m.ctx.close();
+  const bad = await mount(1440, 820, { bodies: { market: { ...EMIT.market, generatedAt: "not a date" } } });
+  const bst = await text(bad.page, "f2Stamp");
+  ok(/written —$/.test(bst) && !/NaN|null/.test(bst), "STAMP: an unreadable instant is a dash: " + bst);
+  await bad.ctx.close();
+  const nopri = await mount(1440, 820, { bodies: { market: { ...EMIT.market, premium: { ...EMIT.market.premium, priced: null } } } });
+  ok((await nopri.page.evaluate(() => document.querySelector("#f2hero .f2-note").textContent)).endsWith("Net: — names only."), "ABSENT: an unknown priced count is a dash in the note");
+  await nopri.ctx.close();
+  const nocount = await mount(1440, 820, { bodies: { market: { ...EMIT.market, session: { ...EMIT.market.session, stocks: { ...EMIT.market.session.stocks, n: null }, funds: { ...EMIT.market.session.funds, of: null } } } } });
+  const gross = await nocount.page.evaluate(() => document.querySelector("#f2hero .f2-note").textContent);
+  ok(/^Gross: — names, \d+ of — funds/.test(gross) && !/undefined|null/.test(gross), "ABSENT: an unknown name or fund count is a dash in the note, never the word undefined: " + gross);
+  await nocount.ctx.close();
+  const neg = await mount(1440, 820, { bodies: { pulse: { ...EMIT.pulse, tide: { ...EMIT.pulse.tide, points: EMIT.pulse.tide.points.map((p) => ({ ...p, callPrem: 0, putPrem: Math.abs(p.putPrem) + 1000000 })) } } } });
+  const negGutter = await neg.page.evaluate(() => [...document.querySelectorAll("#f2tide .f2-tick")].filter((t) => t.getAttribute("x") === "0").map((t) => t.textContent));
+  await tideLabels(neg.page, { tide: { points: EMIT.pulse.tide.points.map((p) => ({ callPrem: 0, putPrem: Math.abs(p.putPrem) + 1000000 })) } }, "all-negative tide");
+  eq(negGutter.length, 2, "TIDE: an all-negative day names zero once and its low once");
+  eq(negGutter.filter((x) => x === "0").length, 1, "and zero is not repeated when the high is zero");
+  await neg.ctx.close();
+}
+
+const manyIdeas = Array.from({ length: 30 }, (_, i) => ({ ...EMIT.ideas.rows[i % 5], t: "SYX" + String(i + 1).padStart(3, "0"), grade: i % 4 }));
+const manyEvents = Array.from({ length: 40 }, (_, i) => ({ t: "SYX" + String(i + 1).padStart(3, "0"), d: "2026-09-" + String(1 + (i % 20)).padStart(2, "0"), im: 0.04 }));
+const noteOf = (page, id) => page.evaluate((i) => { const n = document.querySelector("#" + i + " .f2-more"); return n ? n.textContent : null; }, id);
+for (const [w, h] of [[1440, 820], [1920, 1080]]) {
+  const m = await mount(w, h, { bodies: { ideas: { ...EMIT.ideas, rows: manyIdeas }, events: { ...EMIT.events, rows: manyEvents } } });
+  ok(/^Showing \d+ of 30$/.test(await noteOf(m.page, "f2ideas")), `COUNT ${w}: Ideas says how many names the payload holds, not the page's cap`);
+  ok(/^Showing \d+ of 40$/.test(await noteOf(m.page, "f2next")), `COUNT ${w}: Reporting next says how many reports are dated`);
+  const n = await m.page.evaluate(() => [document.querySelectorAll("#f2ideas .f2-row").length, document.querySelectorAll("#f2next .f2-row").length]);
+  ok(n[0] <= 8 && n[1] <= 7 && n[0] >= 1 && n[1] >= 1, `COUNT ${w}: the rows drawn keep their caps`);
+  eq(await fits(m.page), { v: true, h: true, out: [] }, `COUNT ${w}: nothing is clipped with the notes`);
+  await m.ctx.close();
+}
+{
+  const m = await mount(1440, 820, { bodies: { ideas: { ...EMIT.ideas, rows: EMIT.ideas.rows.slice(0, 3) }, events: { ...EMIT.events, rows: manyEvents.slice(0, 3) } } });
+  eq([await noteOf(m.page, "f2ideas"), await noteOf(m.page, "f2next")], [null, null], "COUNT: three ideas and three reports that fit carry no note");
+  await m.ctx.close();
+}
+
+const WANT_V = ["SPY", "QQQ", "IWM"].filter((k) => EMIT.regime.volCurve.byIndex[k] && EMIT.regime.volCurve.byIndex[k].status === "ok").length;
+const settle2 = (page) => page.evaluate(() => new Promise((r) => { dispatchEvent(new Event("resize")); requestAnimationFrame(() => requestAnimationFrame(r)); }));
+async function volForced(page, label, natural = 1) {
+  await page.evaluate(() => { const v = document.getElementById("f2vol"); v.style.flex = "none"; v.style.height = "64px"; });
+  await settle2(page);
+  const s = await page.evaluate(() => { const b = document.querySelector("#f2vol .f2-rows"), n = document.querySelector("#f2vol .f2-more"); return { hidden: b ? b.hidden : null, note: n ? n.textContent : null }; });
+  assert.deepEqual(s, { hidden: true, note: "Showing 0 of " + WANT_V }, `${label}: a table with no room for a row is replaced by its count`);
+  await page.evaluate(() => { const v = document.getElementById("f2vol"); v.style.flex = ""; v.style.height = ""; });
+  await settle2(page);
+  const r = await page.evaluate(() => { const b = document.querySelector("#f2vol .f2-rows"); return { shown: b ? !b.hidden : null, rows: b ? [...b.children].filter((x) => !x.hidden).length : 0, note: document.querySelector("#f2vol .f2-more") ? document.querySelector("#f2vol .f2-more").textContent : null }; });
+  assert.ok(natural ? r.shown && r.rows > 1 : r.shown === false && r.note === "Showing 0 of " + WANT_V, `${label}: with room back the pane returns to what it showed: ${JSON.stringify(r)}`);
+  checks += 2;
+  return r;
+}
+for (const [w, h] of [[1536, 864], [1280, 720], [1366, 768]]) {
+  const m = await mount(w, h);
+  const nat = await m.page.evaluate(() => { const b = document.querySelector("#f2vol .f2-rows"), n = document.querySelector("#f2vol .f2-more"); return { hidden: b ? b.hidden : null, rows: b ? [...b.children].filter((x) => !x.hidden && !x.classList.contains("f2-rh")).length : 0, note: n ? n.textContent : null }; });
+  ok(nat.rows > 0 || nat.note === "Showing 0 of " + WANT_V, `SHORT VOLATILITY ${w}x${h}: the index table never vanishes without its count: ${JSON.stringify(nat)}`);
+  const back = await volForced(m.page, `forced ${w}x${h}`, nat.rows);
+  if (nat.rows === WANT_V) ok(back.note === null, "and a table that fits whole carries no note");
+  eq(await fits(m.page), { v: true, h: true, out: [] }, `SHORT VOLATILITY ${w}x${h}: nothing clipped`);
+  await m.ctx.close();
+}
+
+const statusOf = (page) => text(page, "f2Status");
+const FAILED_SAID = "The session is shown; some panels could not be read.", SHOWN_SAID = "The session is shown.";
+const waitStatus = (page, s) => page.waitForFunction((x) => document.getElementById("f2Status").textContent === x, s, { timeout: 4000 });
+async function movers(page) {
+  assert.equal(await statusOf(page), FAILED_SAID, "a failed read is in the status line");
+  await page.click("#f2mov .f2-retry");
+  await page.waitForSelector("#f2mov .f2-row");
+  await waitStatus(page, SHOWN_SAID);
+}
+async function levelsRetry(page) {
+  await page.waitForSelector("#f2lnear .f2-retry");
+  assert.equal(await statusOf(page), FAILED_SAID, "a failed Levels read reaches the status line");
+  await page.click("#f2lnear .f2-retry");
+  await page.waitForSelector("#f2lnear .f2-row");
+  await waitStatus(page, SHOWN_SAID);
+}
+{
+  const f = await mount(1440, 820, { fail: "movers" });
+  await movers(f.page);
+  ok(true, "STATUS: the line follows a successful Retry");
+  await f.ctx.close();
+  const l = await mount(1440, 820, { hash: "#view=levels", failBoard: true });
+  await levelsRetry(l.page);
+  ok(true, "STATUS: a failed Levels read is reported and cleared by its Retry");
+  await l.ctx.close();
+  const two = await mount(1440, 820, { fail: ["movers", "pulse"] });
+  eq(await statusOf(two.page), FAILED_SAID, "STATUS: two failed panes");
+  await two.page.click("#f2mov .f2-retry");
+  await two.page.waitForSelector("#f2mov .f2-row");
+  eq(await statusOf(two.page), FAILED_SAID, "one retried pane leaves the line on the failure while the other is still down");
+  await two.page.click("#f2tide .f2-retry");
+  await two.page.waitForSelector("#f2tide .f2-line", { state: "attached" });
+  await waitStatus(two.page, SHOWN_SAID);
+  ok(true, "and the second Retry clears it");
+  await two.ctx.close();
+}
+
+const EXTRA = [
+  ["stamp-without-date", [["(F.stamp(m.generatedAt) || DASH)", "F.time(m.generatedAt)"]], {}, async (page) => { assert.match(await text(page, "f2Stamp"), /written 2026-08-25 00:45 TRT/); }],
+  ["net-label-unchanged", [['stat("Net by name"', 'stat("Net premium, screened"']], {}, async (page) => { assert.ok((await text(page, "f2hero")).includes("Net by name")); }],
+  ["note-back-to-one-base", [["`Gross: ${nm(st.n)} names, ${nm(fu.n)} of ${nm(fu.of)} funds and index options. Net: ${nm(m.premium && m.premium.priced)} names only.`", "`${st.n} screened names and ${fu.n} of ${fu.of} funds and index options`"]], {}, async (page) => { assert.equal(await page.evaluate(() => document.querySelector("#f2hero .f2-note").textContent), `Gross: ${EMIT.market.session.stocks.n} names, ${EMIT.market.session.funds.n} of ${EMIT.market.session.funds.of} funds and index options. Net: ${EMIT.market.premium.priced} names only.`); }],
+  ["calls-not-said-gross", [['stat("Calls, gross"', 'stat("Calls"']], {}, async (page) => { assert.ok((await text(page, "f2hero")).includes("Calls, gross")); }],
+  ["subtitle-not-shortened", [['"Date and implied move"', '"Earnings ahead, with the move the options imply"']], {}, async (page) => { assert.equal(await text(page, "f2nextS"), "Next reports, with implied move"); }],
+  ["title-mirror-missing", [['for (const s of document.querySelectorAll("#f2 .f2-ps")) s.title = s.textContent;', ""]], {}, async (page) => { assert.equal(await page.evaluate(() => document.getElementById("f2nextS").title), "Date and implied move"); }],
+  ["ideas-rule-unsaid", [['"Best grade first, then by name"', '"The engine\'s lead structure by name"']], {}, async (page) => { assert.equal(await text(page, "f2newsS"), "Best grade first, then by name"); }],
+  ["tide-gutter-missing", [["for (const v of new Set([hi, lo, 0])) if (", "for (const v of []) if ("]], {}, async (page) => { await tideLabels(page, EMIT.pulse, "tide"); }],
+  ["tide-zero-twice", [["new Set([hi, lo, 0])", "[hi, lo, 0]"]], { bodies: { pulse: { ...EMIT.pulse, tide: { ...EMIT.pulse.tide, points: EMIT.pulse.tide.points.map((p) => ({ ...p, callPrem: 0, putPrem: Math.abs(p.putPrem) + 1000000 })) } } } }, async (page) => { await tideLabels(page, { tide: { points: EMIT.pulse.tide.points.map((p) => ({ callPrem: 0, putPrem: Math.abs(p.putPrem) + 1000000 })) } }, "negative"); }],
+  ["zero-line-separator-colour", [], { css: [[".f2-zero { stroke: var(--label-3); stroke-width: 1; stroke-dasharray: 3 3; }", ".f2-zero { stroke: var(--sep-strong); stroke-width: 1; }"]] }, async (page) => { await tideLabels(page, EMIT.pulse, "tide"); }],
+  ["count-is-the-cap", [["const all = Number(box.dataset.of) || rows.length - head;", "const all = rows.length - head;"]], { bodies: { ideas: { ...EMIT.ideas, rows: manyIdeas } } }, async (page) => { assert.match(await noteOf(page, "f2ideas"), /^Showing \d+ of 30$/); }],
+  ["no-note-when-all-fit", [["shown < rows.length || all > shown - head", "shown < rows.length"]], { size: [1920, 1080], bodies: { ideas: { ...EMIT.ideas, rows: manyIdeas } } }, async (page) => { assert.match(String(await noteOf(page, "f2ideas")), /^Showing \d+ of 30$/); }],
+  ["zero-count-silent", [['box.after(el("div", "f2-note f2-more", "Showing 0 of " + all)); continue;', "continue;"]], {}, async (page) => { await volForced(page, "forced"); }],
+  ["status-never-clears", [["state.bad.delete(path); ", ""]], { fail: "movers" }, movers],
+  ["levels-failure-silent", [['state.bad.add("levels");', ""]], { hash: "#view=levels", failBoard: true }, levelsRetry],
+];
+for (const [name, transforms, o, check] of EXTRA) {
+  if (!check) continue;
+  let js = JS;
+  for (const [a, b] of transforms) { assert.equal(js.split(a).length, 2, `mutant ${name} applies once`); js = js.replace(a, () => b); }
+  let why = null;
+  let css = null;
+  if (o.css) { css = CSS; for (const [a, b] of o.css) { assert.equal(css.split(a).length, 2, `mutant ${name} applies once to the sheet`); css = css.replace(a, () => b); } }
+  const m = await mount(...(o.size || [1440, 820]), { ...o, js, css });
+  try { await check(m.page); } catch (e) { why = String(e.message).slice(0, 100); }
+  await m.ctx.close();
+  console.log(`  planted ${name}: ${why || "NOT CAUGHT"}`);
+  ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS`);
 }
 
 const LV = (() => { const seen = new Set(), out = []; for (const b of [BOARDS.long, BOARDS.short]) for (const r of b.rows) { if (seen.has(r.t)) continue; seen.add(r.t); out.push(r); } return out; })();

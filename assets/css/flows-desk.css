@@ -95,6 +95,8 @@
 .dk-all-btn { flex: none; }
 .dk-all-btn[hidden] { display: none; }
 .dk-filter-slot { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-3); }
+.dk-filter-slot > .dk-cap { margin-bottom: calc(var(--sp-2) * -1); }
+.dk-row2 > .dk-cap { white-space: nowrap; }
 @media (max-width: 899.98px) {
   #dkP-frontier { grid-template-columns: minmax(0, 1fr); }
 }

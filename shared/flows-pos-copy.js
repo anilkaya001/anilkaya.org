@@ -13,9 +13,9 @@ export const INFO_SENTENCES = Object.freeze([
 ]);
 
 export const LAYER_SENTENCES = Object.freeze({
-  late: "Filed after the 45-day limit.",
+  late: "Marked late by the feed.",
   lag: "Lag counted in exchange sessions from the trade.",
-  flags: "Flags are the feed's; the page does not judge them.",
+  flags: "A flag does not say why anyone traded.",
   since: "Measured from the trade date, which no reader knew until the filing.",
   money: "Company money, not the filers on this page.",
 });

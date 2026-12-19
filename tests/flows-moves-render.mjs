@@ -71,7 +71,9 @@ ok(/^FLOWS_MOVES = "on"$/m.test(wrangler), "the switch ships on: the owner opene
   ok(COLOUR_LITERAL.test(CSS + "\n.x { color: #fff; }") && COLOUR_LITERAL.test(CSS + "\n.x { background: rgb(1, 2, 3); }"), "and the scan catches a planted literal");
   ok(!/(^|[^-\w])transition\b/.test(CSS.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/, "")), "every transition sits inside no-preference");
   ok(!/\bglobalThis\.|(?<![\w.])window\.[A-Za-z]+\s*=(?!=)/.test(JS.replace(/globalThis\.__MovesTest/, "")), "no new global");
-  ok(!/scroll/.test(CSS.replace(/touch-action/g, "")) || !/overflow(-y)?:\s*(auto|scroll)/.test(CSS), "the sheet scrolls nothing");
+  const scrolls = CSS.match(/overflow(-y)?:\s*(auto|scroll)/g) || [];
+  const mainRule = (/\.flows-main \{[^}]*\}/.exec(CSS) || [""])[0];
+  ok(scrolls.length === 1 && /overflow-y: auto;/.test(mainRule) && /overflow-x: hidden;/.test(mainRule), "the sheet scrolls only the main region, for a window too short for the stage");
 }
 
 {
@@ -293,6 +295,7 @@ const FAKE_RT = `(() => { const UI = window.FlowsUI; const cbs = {};
   window.__strips = null;
   window.FlowsUI = Object.freeze({ ...UI, rt: { connect: () => ({ on: (k, f) => { (cbs[k] = cbs[k] || []).push(f); } }), feeds: () => Boolean(window.__strips), strips: () => window.__strips } }); })();`;
 
+let CSS_OVERRIDE = null;
 async function mount(browser, w, h, o = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce", ...(o.context || {}) });
   if (o.init) await ctx.addInitScript(o.init);
@@ -306,6 +309,7 @@ async function mount(browser, w, h, o = {}) {
     const u = new URL(r.request().url());
     if (u.pathname === "/assets/js/flows-rt.js") return r.fulfill({ contentType: "text/javascript", body: FAKE_RT });
     if (u.pathname === "/assets/js/flows-moves.js" && o.js) return r.fulfill({ contentType: "text/javascript", body: o.js });
+    if (u.pathname === "/assets/css/flows-moves.css" && CSS_OVERRIDE !== null) return r.fulfill({ contentType: "text/css", body: CSS_OVERRIDE });
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: "" });
@@ -847,6 +851,49 @@ async function hashBlock(browser, js, P, same) {
   }
 }
 
+async function shortBlock(browser, js, P) {
+  const SIZES = [[360, 410, {}], [720, 410, {}], [390, 664, VIEWPORTS[2][2]], [960, 480, {}]];
+  for (const [w, h, extra] of SIZES) {
+    const tag = w + "x" + h;
+    const { ctx, page, errors } = await mount(browser, w, h, { js, context: extra });
+    const phone = w < 900;
+    const geo = await page.evaluate(() => { const m = document.querySelector(".flows-main"); const st = document.getElementById("mvStage"); return { sh: m.scrollHeight, ch: m.clientHeight, stage: st.getBoundingClientRect().height }; });
+    P(geo.stage >= 519, tag + ": the stage keeps room for its panels (" + Math.round(geo.stage) + " px)");
+    P(geo.sh > geo.ch, tag + ": the main region scrolls when the window is too short (" + geo.sh + " of " + geo.ch + ")");
+    const tb = await page.locator(".mv-title").boundingBox();
+    await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2);
+    await page.mouse.wheel(0, 240);
+    await page.waitForTimeout(150);
+    const moved = await page.evaluate(() => document.querySelector(".flows-main").scrollTop);
+    P(moved > 0, tag + ": a reader's wheel scrolls the main region (" + moved + ")");
+    await page.evaluate(() => { document.querySelector(".flows-main").scrollTop = 0; });
+    const reach = await page.evaluate(() => { const m = document.querySelector(".flows-main"); m.scrollTop = m.scrollHeight; const st = document.getElementById("mvStage").getBoundingClientRect(); const mr = m.getBoundingClientRect(); const pad = parseFloat(getComputedStyle(m).paddingBottom); m.scrollTop = 0; return st.bottom <= mr.bottom - pad + 1; });
+    P(reach, tag + ": scrolled to its end, the stage clears the room the bottom bar needs");
+    if (phone) { await page.click('#mvSeg5 [data-v="lists"]'); await page.waitForTimeout(150); }
+    const boxes = await page.evaluate(() => [...document.querySelectorAll("#mvLists .mv-box")].filter((b) => b.getClientRects().length).map((b) => { const r = b.getBoundingClientRect(); return [r.top, r.bottom]; }));
+    P(boxes.every((b, i) => i === 0 || b[0] >= boxes[i - 1][1] - 1), tag + ": the list boxes do not overlap");
+    await page.locator("#mvMore").scrollIntoViewIfNeeded();
+    const hit = await page.evaluate(() => { const b = document.getElementById("mvMore"); const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e === b || b.contains(e); });
+    P(hit, tag + ": Show more is not covered by another box");
+    await page.click("#mvMore", { timeout: 4000 });
+    P(await page.evaluate(() => !!document.querySelector("dialog[open]")), tag + ": and a real click opens its dialog");
+    await page.keyboard.press("Escape");
+    if (phone) {
+      await page.click('#mvSeg5 [data-v="detail"]');
+      await page.waitForTimeout(200);
+      const rc = await page.evaluate(() => { const rail = document.getElementById("mvRail"); return { fit: rail.scrollHeight <= rail.clientHeight + 1, rects: [...rail.querySelectorAll(".mv-rc")].map((c) => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }) }; });
+      let over = 0;
+      for (let i = 0; i < rc.rects.length; i++) for (let j = i + 1; j < rc.rects.length; j++) { const a = rc.rects[i], b = rc.rects[j]; if (Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1) over++; }
+      P(over === 0, tag + ": the detail blocks do not print over each other (" + over + " overlaps)");
+      P(rc.fit, tag + ": the detail rail holds its content inside its panel");
+      const seg = await page.evaluate(() => { const sg = document.getElementById("mvSeg5").getBoundingClientRect(); const st = document.getElementById("mvStage").getBoundingClientRect(); return sg.bottom <= st.top + 1; });
+      P(seg, tag + ": the panel tabs sit above the stage");
+    }
+    P(errors.length === 0, tag + ": no page error " + errors.join(" | "));
+    await ctx.close();
+  }
+}
+
 async function exercise(browser, js, early, only) {
   const problems = [];
   const P = (c, m) => { if (c) { checks++; return; } problems.push(m); if (early) throw new Stop(m); };
@@ -858,6 +905,7 @@ async function exercise(browser, js, early, only) {
     if (only === "sectors") { await sectorsBlock(browser, js, P, same); return problems; }
     if (only === "parts") { await partsBlock(browser, js, P, same); return problems; }
     if (only === "hash") { await hashBlock(browser, js, P, same); return problems; }
+    if (only === "short") { await shortBlock(browser, js, P); return problems; }
     for (const [w, h, extra] of VIEWPORTS) {
       const phone = w < 900;
       const { ctx, page, errors, asked } = await mount(browser, w, h, { context: extra, js });
@@ -866,6 +914,10 @@ async function exercise(browser, js, early, only) {
         const f = await fit(page);
         P(f.v && f.h, w + "x" + h + " " + label + ": the page does not scroll (" + f.sh + " of " + f.ih + ", " + f.sw + " of " + f.iw + ")");
         P(f.dlg, w + "x" + h + " " + label + ": an open dialog sits inside the viewport and scrolls nothing");
+        const mainFit = await page.evaluate(() => { const m = document.querySelector(".flows-main"); return m.scrollHeight <= m.clientHeight + 1; });
+        P(mainFit, w + "x" + h + " " + label + ": the main region has nothing to scroll at a standard size");
+        const headCut = await page.evaluate(() => { const hd = document.getElementById("mvNowH"); return hd.getClientRects().length > 0 && hd.scrollWidth > hd.clientWidth + 1; });
+        P(!headCut, w + "x" + h + " " + label + ": the Large now heading is not cut");
         const cl = await clipped(page);
         P(cl.length === 0, w + "x" + h + " " + label + ": nothing clipped or past its panel " + cl.slice(0, 3).join(" | "));
       };
@@ -991,6 +1043,8 @@ async function exercise(browser, js, early, only) {
       P(ap.some((r) => r.t === "SAMEDAY" && r.how === "Time unstated"), "a report dated on the nightly's own session with no stated time is in the list with that chip, not as a reaction");
       P((await page.locator("#mvNowNote").innerText()) === now.length + " of " + ranked.length && (await page.locator("#mvApartNote").innerText()) === "3 of " + apart.length, "both notes count");
       P(!(await page.locator("#mvMore").isHidden()), "Show more is offered when the list is longer than the room");
+      same(await page.locator("#mvEarn").innerText(), "Earnings soon", "the earnings filter is named for what it selects");
+      same(await page.locator("#mvNowH").innerText(), "Large now, IV-days", "the Large now heading carries the unit of its figures");
 
       const big = await page.evaluate(() => { const r = document.querySelector('#mvNow .mv-row[data-t="BIGUP"], #mvApart .mv-row[data-t="BIGUP"]'); return r ? r.querySelector('[data-k="chg"]').textContent : null; });
       P(big === null || big === "+9.4%", "a stored 940 on the 1e4 scale prints as +9.4%, not +940%: " + big);
@@ -998,10 +1052,10 @@ async function exercise(browser, js, early, only) {
       let rk = await railKv(page);
       same(rk.big, sel.t, "the first name is selected at load");
       P(rk.open === "/flows/ticker/?t=" + sel.t, "Open ticker links to the ticker page");
-      same(rk.kv["Typical day"], sel.sig === null ? DASH : typPct(sel.sig), "typical day");
+      same(rk.kv["Typical day"], sel.sig === null ? DASH + " none" : typPct(sel.sig), "typical day");
       same(rk.kv["In typical days"], sgn1(sel.z), "typical days moved");
       same(rk.kv["Implied day"], typPct(sel.iv / SQRT252), "implied day is 30-day IV over the square root of 252");
-      same(rk.kv["Times implied"], sel.a.toFixed(1) + "×", "times implied");
+      P(!("Times implied" in rk.kv), "the card holds no second name for the same figure");
       same(rk.kv["IV-days"], sgn1(sel.m), "IV-days");
       const full = rarityFull(sel);
       P(rk.say === (full ? full[0].toUpperCase() + full.slice(1) + "." : rk.say), "the drill sentence is rarityText");
@@ -1020,7 +1074,7 @@ async function exercise(browser, js, early, only) {
       rk = await railKv(page);
       same(rk.big, now[1].t, "a click on a row selects it");
       const nx = ranked.find((y) => y.t === now[1].t);
-      same(rk.kv["Times implied"], nx.a.toFixed(1) + "×", "and the rail follows");
+      same(rk.kv["IV-days"], sgn1(nx.m), "and the rail follows");
       P((await listRows(page, "mvNow"))[1].cur === "true", "the row says it is current");
       const dd = await dots(page);
       P(dd.pts.filter((p) => p.sel).map((p) => p.t).join() === now[1].t && dd.labels.some((l) => l.sel && l.t === now[1].t), "and so does the dot, with its label");
@@ -1051,9 +1105,34 @@ async function exercise(browser, js, early, only) {
       P((await page.locator("#mvClear").isVisible()), "Clear appears with a filter");
       await page.click("#mvEarn");
       await page.waitForTimeout(100);
-      P((await page.locator("#mvNow").innerText()).includes("ranked below"), "Earnings week leaves the main list pointing at the ranked-apart one");
-      same((await listRows(page, "mvApart")).map((r) => r.t), apart.filter((x) => x.m < 0).slice(0, 3).map((x) => x.t), "and keeps the direction filter in the ranked-apart list");
+      const apartDown = apart.filter((x) => x.m < 0);
+      P(apartDown.length >= 12, "the fixture holds at least twelve falling names that report soon: " + apartDown.length);
+      const earnRows = await listRows(page, "mvNow");
+      same(earnRows.map((r) => r.t), apartDown.slice(0, earnRows.length).map((x) => x.t), "Earnings soon fills Large now with the earnings names, falling only");
+      P(earnRows.length > 3, "and shows more than the three rows the apart box held: " + earnRows.length);
+      P(await page.evaluate(() => document.querySelector("#mvApart").parentNode.hidden === true && getComputedStyle(document.querySelector("#mvApart").parentNode).display === "none"), "the ranked-apart box is hidden while Earnings soon is on");
+      same(await page.locator("#mvNowH").innerText(), "Earnings, IV-days", "the heading names the earnings list");
+      same(await page.locator("#mvNowNote").innerText(), earnRows.length + " of " + apartDown.length, "the note counts the earnings list");
+      P(!(await page.locator("#mvMore").isHidden()), "Show more is offered over the earnings list");
+      await page.click("#mvMore");
+      const earnN = await page.locator("#mvMoreG button").count();
+      same(await page.locator("#mvMoreT").innerText(), "Largest " + earnN + " of " + apartDown.length + ", in IV-days", "the dialog counts the earnings list");
+      same(await page.evaluate(() => Array.from(document.querySelectorAll("#mvMoreG b"), (b) => b.textContent)), apartDown.slice(0, earnN).map((x) => x.t), "and lists it in IV-days order");
+      await page.keyboard.press("Escape");
       await page.click("#mvClear");
+      P(await page.evaluate(() => document.querySelector("#mvApart").parentNode.hidden === false), "Clear brings the ranked-apart box back");
+      const secs = [...new Set(M0.all.map((x) => x.sector).filter(Boolean))];
+      const quiet = secs.find((sc) => !M0.all.some((x) => x.event && x.sector === sc));
+      if (quiet) {
+        await page.selectOption("#mvSector", quiet);
+        await page.click("#mvEarn");
+        await page.waitForTimeout(100);
+        same(await page.locator("#mvNow").innerText(), "No name matches that reports within 21 sessions.", "Earnings soon with a sector that has no report says so in the list");
+        await page.click("#mvClear");
+      } else {
+        P(false, "the fixture holds a sector with no name reporting soon");
+      }
+      same(await page.locator("#mvNowH").innerText(), "Large now, IV-days", "and the Large now heading");
       await page.selectOption("#mvSector", "Financials");
       await page.waitForTimeout(100);
       same((await listRows(page, "mvNow")).map((r) => r.t), ranked.filter((x) => x.sector === "Financials").slice(0, upRows.length).map((x) => x.t), "a sector filters the list");
@@ -1107,6 +1186,7 @@ async function exercise(browser, js, early, only) {
       const T = await page.locator("#mvMoreT").innerText();
       P(T === "Largest " + n + " of " + ranked.length + ", in IV-days" && n > 6, "Show more lists the largest that fit: " + T);
       same(await page.evaluate(() => Array.from(document.querySelectorAll("#mvMoreG b"), (b) => b.textContent)), ranked.slice(0, n).map((x) => x.t), "in IV-days order");
+      same(await page.locator("#mvMoreP").innerText(), "Choose one to read it. " + (n < ranked.length ? "As many as fit; filter for the rest. " : "") + M.CAPTION, "the dialog says why the list stops, when it does");
       await page.keyboard.press("ArrowRight");
       P(await page.evaluate(() => document.activeElement.closest("#mvMoreG") !== null), "arrows move inside the dialog grid");
       await page.click('#mvMoreG button:nth-child(3)');
@@ -1117,6 +1197,9 @@ async function exercise(browser, js, early, only) {
       P(/Not built yet: flow clusters and replay\./.test(info) && !/parts of the move, flow clusters/.test(info) && !/a significance test/.test(info), "the info dialog says what is not built, and no longer lists the parts of the move");
       P(M.PARTS_SENTENCES.every((s) => info.includes(s)), "and explains the parts of the move in the leaf's own sentences");
       for (const w of SIG.SIG_INFO_SENTENCES) P(info.includes(w), "the info dialog states the test's limit: " + w);
+      P(info.includes("A typical day is the name's ordinary daily move over 252 sessions.") && !/\brobust\b/.test(info), "the info dialog defines a typical day in plain words, with no jargon");
+      P(info.includes("Up is its size without the sign."), "and says Up is the size of IV-days");
+      P(!/Earnings week/.test(info + HTML + JS), "no label says Earnings week, which is not the window");
       P([M.X_LINE, M.Y_LINE, M.SIZE_LINE, M.REF_LINE].every((line) => info.includes(line)), "THE FOUR READING SENTENCES LIVE IN THE INFO DIALOG");
       P(info.includes(M.REF_LINE) && !FORBID.test(info) && !NOT_BUILT.test(info), "and holds no forbidden word");
       for (const s of info.split(/(?<=\.)\s+/)) P(M.wordCount(s) <= 14, "an info sentence stays short: " + s.slice(0, 50));
@@ -1302,10 +1385,18 @@ async function exercise(browser, js, early, only) {
         P(r.title === { NOSIG: "No typical day is published for this name.", UNDER: "No count is kept below 2 typical days.", NOCNT: "The count of days beyond that is not published.", NOMOV: "No usable move is published for this name." }[r.t], r.t + " keeps the full sentence in its title: " + r.title);
       }
       P(await dash.page.evaluate(() => [...document.querySelectorAll("#mvNow .mv-row")].every((r) => r.scrollWidth <= r.clientWidth + 1)), "no dash row overflows its box");
+      await dash.page.click('#mvNow .mv-row[data-t="NOSIG"]');
+      await dash.page.waitForTimeout(300);
+      const nosig = await railKv(dash.page);
+      same([nosig.kv["Typical day"], nosig.kv["In typical days"]], [DASH + " none", DASH + " none"], "a name with no typical day prints a dash with its reason, like the card block beside it");
+      P(await dash.page.evaluate(() => [...document.querySelectorAll("#mvRail .kv b")].every((b) => b.scrollWidth <= b.clientWidth + 1)), "and no figure in the rail is cut at 1440");
       const chipCut = (page) => page.evaluate(() => [...document.querySelectorAll("#mvNow .mv-chip2")].filter((c) => c.getClientRects().length && c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent));
       same(await chipCut(dash.page), [], "no reason chip is cut by its ellipsis at 1440");
       await dash.ctx.close();
       const mid = await mount(browser, 1024, 768, { js, body: FX.universe(list) });
+      await mid.page.click('#mvNow .mv-row[data-t="NOSIG"]');
+      await mid.page.waitForTimeout(300);
+      P(await mid.page.evaluate(() => [...document.querySelectorAll("#mvRail .kv b")].every((b) => b.scrollWidth <= b.clientWidth + 1)), "no figure in the rail is cut at 1024 with the dash and its reason");
       same(await chipCut(mid.page), [], "no reason chip is cut by its ellipsis at 1024");
       await mid.ctx.close();
       const phone = await mount(browser, 390, 844, { js, body: FX.universe(list), context: VIEWPORTS[2][2] });
@@ -1314,6 +1405,9 @@ async function exercise(browser, js, early, only) {
       const prow = await listRows(phone.page, "mvNow");
       P(prow.some((r) => r.t === "NOSIG" && r.how === DASH + " no typical day") && prow.some((r) => r.t === "UNDER" && r.how === DASH + " under 2x"), "on a phone the reason is in the cell text, no hover needed: " + JSON.stringify(prow.map((r) => r.how)));
       P(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1), "and the page still fits the phone screen");
+      await phone.page.click('#mvNow .mv-row[data-t="NOSIG"]');
+      await phone.page.waitForTimeout(300);
+      P(await phone.page.evaluate(() => [...document.querySelectorAll("#mvRail .kv b")].every((b) => b.scrollWidth <= b.clientWidth + 1)), "no figure in the rail is cut at 390 with the dash and its reason");
       await phone.ctx.close();
     }
 
@@ -1370,6 +1464,7 @@ async function exercise(browser, js, early, only) {
     }
     await partsBlock(browser, js, P, same);
     await sectorsBlock(browser, js, P, same);
+    await shortBlock(browser, js, P);
   } catch (e) {
     if (!(e instanceof Stop)) problems.push("threw: " + String(e && e.message).split("\n")[0]);
   }
@@ -1463,7 +1558,7 @@ const MUTANTS = [
   ["the live rows lose the forward unstated-time ages", "edMax: pick(t, \"edMax\"), sector: pick(t, \"sector\")", "edMax: null, sector: pick(t, \"sector\")"],
   ["a live session placed as the nightly's own", "const j = S.hz === null ? null : F.elapsed(S.day, S.ahead, s.session);", "const j = S.hz === null ? null : 0;"],
   ["the window taken from nowhere", "S.hz = got.hz;", "S.hz = 21;"],
-  ["earnings names ranked with the rest", "now: ok.filter((x) => !x.event).sort(byA)", "now: ok.sort(byA)"],
+  ["earnings names ranked with the rest", "now: S.earn ? ev : ok.filter((x) => !x.event).sort(byA)", "now: S.earn ? ev : ok.sort(byA)"],
   ["the 1-in-250 floor removed", "SESSIONS / hits > FLOOR_N", "SESSIONS / hits > FLOOR_N * 4"],
   ["the two and three typical day counts swapped", "const hits = level === 3 ? x.f3 : level === 2 ? x.f2 : null;", "const hits = level === 3 ? x.f2 : level === 2 ? x.f3 : null;"],
   ["a hyphen for a minus", "const signed = (m) => (m < 0 ? MINUS :", "const signed = (m) => (m < 0 ? \"-\" :"],
@@ -1507,6 +1602,13 @@ const MUTANTS = [
   ["the spread without the 1.4826", "z: d > 0 ? (chg - s) / d : null", "z: d > 0 ? (chg - s) / (d / MAD_SCALE) : null"],
   ["a part printed in hundredths", "Math.abs(k / 10).toFixed(1) + \"%\"", "Math.abs(k / 100).toFixed(1) + \"%\""],
   ["the parts strip dropped", "+ partsHtml(peerParts(M.rows, x.t)) +", "+ "],
+  ["earnings filter leaves Large now empty", "now: S.earn ? ev : ok.filter", "now: S.earn ? [] : ok.filter"],
+  ["apart box left visible under the earnings filter", '$("mvApart").parentNode.hidden = S.earn;', '$("mvApart").parentNode.hidden = false;'],
+  ["no heading unit on Large now", '$("mvNowH").textContent = S.earn ? "Earnings, IV-days" : "Large now, IV-days";', '$("mvNowH").textContent = S.earn ? "Earnings, IV-days" : "Large now";'],
+  ["a name with no typical day prints a bare dash", 'x.sig !== null ? pctText(x.sig) : dashWhy("none")', 'x.sig !== null ? pctText(x.sig) : DASH'],
+  ["the second name for IV-days kept in the card", 'kv("IV-days", signed(x.m)) + "</div>";', 'kv("Times implied", x.a.toFixed(1) + "×") + kv("IV-days", signed(x.m)) + "</div>";'],
+  ["the dialog gives no reason for its cut", '(n < lt.now.length ? "As many as fit; filter for the rest. " : "")', '""'],
+  ["the typical day defined as a robust scale", "A typical day is the name's ordinary daily move over 252 sessions. It uses the median, so one wild day barely moves it.", "A typical day is a robust one-day scale from the last 252 sessions."],
 ];
 const PARTS_MUTANTS = new Set(["the name counted among its own peers", "the mean of the peers instead of the median", "a missing change counted as a zero peer", "SPY and QQQ counted as peers", "a floor of five peers", "the name's part rounded apart from the others", "the market read from QQQ", "the spread without the 1.4826", "a part printed in hundredths", "the parts strip dropped"]);
 ok([...PARTS_MUTANTS].every((n) => MUTANTS.some((m) => m[0] === n)) && PARTS_MUTANTS.size === 10, "the ten parts-of-the-move builds are the ones judged by the parts block alone");
@@ -1564,6 +1666,20 @@ for (const [i, [name, from, to]] of HASH_MUTANTS.entries()) {
   ok(JS.split(from).length === 2, "the planted build changes the module exactly once: " + name);
   if (!mine(i)) continue;
   const problems = await exercise(browser, JS.replace(from, to), true, "hash").catch((e) => ["threw: " + String(e.message).split("\n")[0]]);
+  ok(problems.length > 0, "PLANTED WRONG BUILD CAUGHT: " + name + " (first: " + problems[0] + ")");
+}
+
+const CSS_MUTANTS = [
+  ["the box has no floor, so its bottom room is lost", ".mv { flex: 1; min-height: 580px;", ".mv { flex: 1; min-height: 0;"],
+  ["the main region does not scroll", "  overflow-y: auto;\n  overscroll-behavior: contain;", "  overflow-y: hidden;\n  overscroll-behavior: contain;"],
+  ["the phone floor of the box is lost", "  .mv { min-height: 670px; }\n", ""],
+];
+for (const [i, [name, from, to]] of CSS_MUTANTS.entries()) {
+  ok(CSS.split(from).length === 2, "the planted build changes the sheet exactly once: " + name);
+  if (!mine(i)) continue;
+  CSS_OVERRIDE = CSS.replace(from, to);
+  const problems = await exercise(browser, undefined, true, "short").catch((e) => ["threw: " + String(e.message).split("\n")[0]]);
+  CSS_OVERRIDE = null;
   ok(problems.length > 0, "PLANTED WRONG BUILD CAUGHT: " + name + " (first: " + problems[0] + ")");
 }
 

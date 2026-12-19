@@ -236,9 +236,9 @@
     const q = [];
     const hit = (a, b) => a[0] < b[2] + 3 && b[0] < a[2] + 3 && a[1] < b[3] + 2 && b[1] < a[3] + 2;
     return {
-      add(text, x, y, align, prio, color, font) { q.push({ text, x, y, align, prio, color, font }); },
+      add(text, x, y, align, prio, color, font, free) { q.push({ text, x, y, align, prio, color, font, free }); },
       flush(solid, halo) {
-        const kept = (solid || []).map((b) => ({ box: b }));
+        const kept = (solid || []).map((b) => ({ box: b, solid: 1 }));
         q.sort((a, b) => b.prio - a.prio);
         for (const it of q) {
           ctx.font = it.font;
@@ -247,7 +247,7 @@
           x0 = clamp(x0, 3, Math.max(3, w - tw - 3));
           const y0 = clamp(it.y - th, 2, hh - th - 2);
           const box = [x0, y0, x0 + tw, y0 + th + 2];
-          if (kept.some((k) => hit(k.box, box))) { out.dropped.push(it.text); continue; }
+          if (kept.some((k) => hit(k.box, box) && !(it.free && k.solid))) { out.dropped.push(it.text); continue; }
           kept.push({ box });
           ctx.textAlign = "left";
           ctx.textBaseline = "alphabetic";
@@ -482,7 +482,7 @@
       const big = SC.spheres.slice().sort((a, b) => b.w.prem - a.w.prem).slice(0, phone ? 7 : TOP_LABELS);
       for (const s of big) {
         solids.push([s.px - s.pr, s.py - s.pr, s.px + s.pr, s.py + s.pr]);
-        lab.add(s.w.t + " " + money(s.w.prem), s.px, s.py - s.pr - 4, "center", 5 + s.w.prem / (M.pMax || 1), strong, "600 " + (phone ? 10 : 11) + "px " + FONT);
+        lab.add(s.w.t + " " + money(s.w.prem), s.px, s.py - s.pr - 4, "center", 5 + s.w.prem / (M.pMax || 1), strong, "600 " + (phone ? 10 : 11) + "px " + FONT, s.w === M.largest[0]);
       }
       const headFont = "600 " + (phone ? 9.5 : 11) + "px " + FONT;
       ctx.font = headFont;
@@ -509,14 +509,14 @@
       order.forEach((s, i) => {
         const d = Math.max(coarse ? 44 : 28, Math.round(s.pr * 2 + 6));
         const a = h("a", { class: "mk-rv-hit", href: "/flows/ticker/?t=" + encodeURIComponent(s.w.t), "data-t": s.w.t, "data-i": String(s.w.i), "data-rank": String(i), "aria-label": windowSentence(s.w), tabindex: (sel && sel.kind === "w" && sel.w === s.w) || s === first ? "0" : "-1",
-          style: { left: (s.px - d / 2).toFixed(1) + "px", top: (s.py - d / 2).toFixed(1) + "px", width: d + "px", height: d + "px", zIndex: String(TOP_HITS - i) } });
+          style: { left: (s.px - d / 2).toFixed(1) + "px", top: (s.py - d / 2).toFixed(1) + "px", width: d + "px", height: d + "px", "z-index": String(TOP_HITS - i) } });
         a.__w = s.w;
         hits.append(a);
       });
       SC.heads.forEach((hd) => {
         const l = M.lanes.find((x) => x.name === hd.lane);
         const b = h("button", { type: "button", class: "mk-rv-lane", "data-lane": hd.lane, "aria-label": laneSentence(l), "aria-pressed": String(Boolean(sel && sel.kind === "l" && sel.l === l)), tabindex: "-1",
-          style: { left: (hd.p.x - 30).toFixed(1) + "px", top: (hd.p.y + 2).toFixed(1) + "px", height: (coarse ? 44 : 30) + "px" } });
+          style: { left: (hd.p.x - 30).toFixed(1) + "px", top: (hd.p.y + 2).toFixed(1) + "px", height: (coarse ? 44 : 30) + "px", "z-index": String(TOP_HITS + 1) } });
         b.__l = l;
         hits.append(b);
       });
@@ -550,7 +550,7 @@
     hits.addEventListener("pointerover", (ev) => { const f = find(ev.target.closest && ev.target.closest(".mk-rv-hit, .mk-rv-lane")); if (!f || (hover && f.kind === hover.kind && (f.w === hover.w && f.l === hover.l))) return; hover = f; paint(); read.textContent = f.kind === "w" ? windowSentence(f.w) : laneSentence(f.l); });
     hits.addEventListener("pointerout", (ev) => { if (ev.relatedTarget && hits.contains(ev.relatedTarget)) return; if (!hover) return; hover = null; paint(); paintRead(); });
     let quietFocus = false;
-    hits.addEventListener("focusin", (ev) => { const f = find(ev.target); if (!f || quietFocus) return; sel = f; paint(); placeHits(); paintRead(); const again = f.kind === "w" ? hits.querySelector('.mk-rv-hit[data-i="' + f.w.i + '"]') : hits.querySelector('.mk-rv-lane[data-lane="' + CSS.escape(f.l.name) + '"]'); if (again && document.activeElement !== again) again.focus(); });
+    hits.addEventListener("focusin", (ev) => { const f = find(ev.target); if (!f || quietFocus) return; sel = f; paint(); for (const x of hits.children) { if (x.__w) x.tabIndex = x.__w === f.w ? 0 : -1; else x.setAttribute("aria-pressed", String(f.kind === "l" && x.__l === f.l)); } paintRead(); });
     hits.addEventListener("click", (ev) => { const b = ev.target.closest && ev.target.closest(".mk-rv-lane"); if (!b) return; sel = { kind: "l", l: b.__l }; paint(); placeHits(); paintRead(); const again = hits.querySelector('.mk-rv-lane[data-lane="' + CSS.escape(b.__l.name) + '"]'); if (again) again.focus(); });
     hits.addEventListener("keydown", (ev) => {
       const el = ev.target.closest && ev.target.closest(".mk-rv-hit, .mk-rv-lane");

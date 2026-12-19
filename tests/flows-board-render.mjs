@@ -248,6 +248,7 @@ ok(warmOptions.includes(""),
   ok(/2026-09-03 session/.test(staleSaid), `and the glyph opens the sentence naming the aged session (${staleSaid.slice(0, 160)})`);
 }
 
+const keptSort = () => page.evaluate(() => { const m = /(?:^|; )fx_sort=([^;]*)/.exec(document.cookie); return m ? m[1] : null; });
 {
   const sortState = () => page.evaluate(() => {
     const on = [...document.querySelectorAll("#bdHead [aria-sort]")]
@@ -259,10 +260,13 @@ ok(warmOptions.includes(""),
   assert.deepEqual(byPrem.on, ["netPrem:descending"], "a header click sorts by that column and says so on the header"); checks++;
   eq(byPrem.first, "NVDA", "the largest net premium leads");
   eq(byPrem.sel, "netPrem:desc", "and the order menu follows the header, so the two controls never disagree");
+  eq(await keptSort(), "netPrem:desc", "and the reader's choice is kept in a first-party cookie");
   await page.click('#bdHead [data-col="netPrem"] .bd-hs');
   eq((await sortState()).on[0], "netPrem:ascending", "a second click reverses it");
+  eq(await keptSort(), "netPrem:asc", "and the cookie follows");
   await page.click('#bdHead [data-col="netPrem"] .bd-hs');
   const back = await sortState();
+  eq(await keptSort(), null, "a third click returns to the rank and clears the cookie");
   eq(back.on.length, 0, "a third click returns to the published rank, and no header claims a sort");
   eq(back.first, "NVDA", "with the rank-one name back on top");
   const heads = await page.evaluate(() => [...document.querySelectorAll("#bdHead .bd-hs")].map((b) => ({ say: b.firstChild.textContent, name: b.getAttribute("aria-label"), title: b.getAttribute("title"), col: b.parentNode.dataset.col })));
@@ -279,6 +283,54 @@ ok(warmOptions.includes(""),
   await page.click('#bdHead [data-col="netPrem"] .bd-hs');
   eq(await premName(), "Premium, activate to sort", "and after three it is back at rest");
   eq(await page.$eval('#fbSort option[value="netPrem:desc"]', (o) => o.textContent), "Premium", "the Order menu calls the same column by the word its header shows");
+}
+
+{
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.waitForTimeout(160);
+  const geo = () => page.evaluate(() => ({ sel: document.querySelector("#fbSort").offsetHeight, head: document.querySelector("#bdHead").getBoundingClientRect().top }));
+  const adhoc = () => page.evaluate(() => { const o = document.querySelector('#fbSort option[data-adhoc="1"]'); return o ? o.textContent : null; });
+  const chosen = () => page.evaluate(() => { const s = document.querySelector("#fbSort"); return s.options[s.selectedIndex].textContent; });
+  const before = await geo();
+  await page.click('#bdHead [data-col="hm"] .bd-hs');
+  eq(await adhoc(), "Move, high to low", "a heading with no curated order names it by its short word, not its tooltip");
+  ok((await chosen()).length < 30, "and the chosen order is short enough to keep the toolbar on one row");
+  const after = await geo();
+  ok(after.sel === before.sel && Math.abs(after.head - before.head) < 1, `so the toolbar does not wrap and the table does not move (${JSON.stringify(before)} then ${JSON.stringify(after)})`);
+  await page.click('#bdHead [data-col="px"] .bd-hs');
+  eq(await adhoc(), "Day change, high to low", "the Price heading is named for what it sorts by");
+  await page.click('#bdHead [data-col="px"] .bd-hs');
+  eq(await adhoc(), "Day change, low to high", "and a second press reverses it");
+  await page.click('#bdHead [data-col="px"] .bd-hs');
+  eq(await adhoc(), null, "and a third removes the temporary order");
+  eq(await keptSort(), null, "with nothing kept");
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.waitForTimeout(160);
+}
+
+{
+  await page.click('#bdHead [data-col="netPrem"] .bd-hs');
+  eq(await keptSort(), "netPrem:desc", "the order is kept");
+  for (const route of ["/flows/short/", "/flows/long/"]) {
+    await page.goto(url(route), { waitUntil: "networkidle" });
+    await page.waitForSelector(ROWS);
+    eq(await page.$eval("#fbSort", (x) => x.value), "netPrem:desc", route + " opens in the order chosen on the other board");
+    ok(/[?&]sort=netPrem&dir=desc/.test(await page.evaluate(() => location.search)), route + " writes it into its address");
+  }
+  await page.goto(url("/flows/long/?sort=t&dir=asc"), { waitUntil: "networkidle" });
+  await page.waitForSelector(ROWS);
+  eq(await page.$eval("#fbSort", (x) => x.value), "t:asc", "an address that names an order beats the kept one");
+  eq(await keptSort(), "netPrem:desc", "and leaves the kept one alone");
+  const setKept = (v) => page.evaluate((x) => { document.cookie = "fx_sort=" + x + "; Path=/flows"; }, v);
+  for (const junk of ["dr:desc", ";;", "bogus:asc", "netPrem:sideways"]) {
+    await setKept(junk);
+    await page.goto(url("/flows/short/"), { waitUntil: "networkidle" });
+    await page.waitForSelector(ROWS);
+    const state = await page.evaluate(() => ({ on: document.querySelectorAll('#bdHead [aria-sort]:not([aria-sort="none"])').length, first: document.querySelector("#flowsBody .bd-row .bd-open").textContent }));
+    ok(state.on === 0, "a kept value the board cannot use (" + junk + ") opens on the published rank");
+  }
+  await page.evaluate(() => { document.cookie = "fx_sort=; Path=/flows; Max-Age=0"; });
+  eq(await keptSort(), null, "the cookie is cleared again for what follows");
 }
 
 await page.goto(url("/flows/short/"), { waitUntil: "networkidle" });
@@ -307,6 +359,8 @@ const ordered = await page.$$eval("#flowsBody .bd-open", (a) => a.map((x) => x.t
 const alphabetical = TICKERS.slice().sort();
 assert.deepEqual(ordered, alphabetical,
   "choosing “Ticker” actually reorders the list — the select is wired and not merely rendered"); checks++;
+eq(await keptSort(), "t:asc", "and that choice is kept too");
+await page.evaluate(() => { document.cookie = "fx_sort=; Path=/flows; Max-Age=0"; });
 
 await page.setViewportSize({ width: 320, height: 800 });
 await page.waitForTimeout(160);
@@ -596,6 +650,7 @@ eq(foot.statusKind, null, "a board with rows carries no silence mark on its stat
   const info = await readInfo("#bdMod .ui-mod-h .ui-info");
   ok(!/95th pct/.test(info) && !/ \u00b7 built /.test(info) && !/inside the \u00b1/.test(info),
      `a board with a spread keeps the jargon out of its disclosure's Reading (${info.slice(-300)})`);
+  ok(/Price: the last price, with today's change beneath; this heading sorts by the change\./.test(info), `and the Columns notes explain the Price heading (${info.slice(-400)})`);
   ok(/Spread\s*0\.71 composite units/.test(info) && /Built\s/.test(info) && /Scores are a ranked attention signal/.test(info),
      `while the Spread row, the Built row and the reading sentence stay (${info.slice(0, 500)})`);
 }
@@ -1155,6 +1210,68 @@ for (const route of ["/flows/long/", "/flows/short/"]) {
     await sp.close();
   }
 }
+{
+  const boardJs = await (await fetch(url("/assets/js/flows-board.js"))).text();
+  const sortProbe = async (mutate) => {
+    const p = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+    await p.context().addCookies([{ name: "flows_session", value: token, url: server.baseURL }]);
+    if (mutate) {
+      assert.equal(boardJs.split(mutate[0]).length - 1, 1, "plant target occurs once: " + mutate[0]);
+      await p.route("**/assets/js/flows-board.js*", (r) => r.fulfill({ contentType: "text/javascript", body: boardJs.replace(mutate[0], mutate[1]) }));
+    }
+    const kept = () => p.evaluate(() => { const m = /(?:^|; )fx_sort=([^;]*)/.exec(document.cookie); return m ? m[1] : null; });
+    const sel = () => p.$eval("#fbSort", (x) => x.value);
+    const adhoc = () => p.evaluate(() => { const o = document.querySelector('#fbSort option[data-adhoc="1"]'); return o ? o.textContent : null; });
+    const hs = (c) => p.click('#bdHead [data-col="' + c + '"] .bd-hs');
+    const o = {};
+    await p.goto(url("/flows/long/"), { waitUntil: "networkidle" });
+    await p.waitForSelector(ROWS);
+    await hs("netPrem");
+    o.once = await kept();
+    await hs("netPrem");
+    await hs("netPrem");
+    o.cleared = await kept();
+    await hs("netPrem");
+    await p.goto(url("/flows/short/"), { waitUntil: "networkidle" });
+    await p.waitForSelector(ROWS);
+    o.cross = await sel();
+    await p.goto(url("/flows/long/?sort=t&dir=asc"), { waitUntil: "networkidle" });
+    await p.waitForSelector(ROWS);
+    o.explicit = await sel();
+    await p.evaluate(() => { document.cookie = "fx_sort=; Path=/flows; Max-Age=0"; });
+    await p.setViewportSize({ width: 768, height: 1024 });
+    await p.goto(url("/flows/long/"), { waitUntil: "networkidle" });
+    await p.waitForSelector(ROWS);
+    await hs("hm");
+    o.move = await adhoc();
+    await hs("px");
+    o.price = await adhoc();
+    await p.close();
+    return o;
+  };
+  const sortFaults = (o) => {
+    const f = [];
+    if (o.once !== "netPrem:desc") f.push("a chosen order is not kept");
+    if (o.cleared !== null) f.push("the rank does not clear the kept order");
+    if (o.cross !== "netPrem:desc") f.push("another board does not open in the kept order");
+    if (o.explicit !== "t:asc") f.push("an address that names an order does not beat the kept one");
+    if (o.move !== "Move, high to low") f.push("the Move heading is not named by its short word: " + o.move);
+    if (o.price !== "Day change, high to low") f.push("the Price heading is not named for the change: " + o.price);
+    return f;
+  };
+  const goodSort = await sortProbe();
+  assert.deepEqual(sortFaults(goodSort), [], "the kept order and the short order names hold on a fresh browser: " + JSON.stringify(goodSort)); checks++;
+  const sortPlants = [
+    ["the order is never written to the cookie", [`    try { document.cookie = "fx_sort=" + (st.sortKey ? st.sortKey + ":" + st.sortDir + "; Max-Age=31536000" : "; Max-Age=0") + "; Path=/flows; SameSite=Lax"; } catch (e) { void e; }`, ``]],
+    ["the kept order is never read", [`const kept = q.get("sort") ? null : /(?:^|; )fx_sort=(\\w+):(asc|desc)/.exec(document.cookie);`, `const kept = null;`]],
+    ["the kept order beats an address that names one", [`const kept = q.get("sort") ? null :`, `const kept =`]],
+    ["the rank does not clear the cookie", [`"; Max-Age=0")`, `"; Max-Age=31536000")`]],
+    ["the temporary order is named by the tooltip", [`(st.sortKey === "px" ? "Day change" : col.label)`, `(col.title || col.label)`]],
+    ["the Price heading keeps the word Price", [`(st.sortKey === "px" ? "Day change" : col.label)`, `col.label`]],
+  ];
+  for (const [title, m] of sortPlants) ok(sortFaults(await sortProbe(m)).length > 0, "PLANTED WRONG BUILD FAILS: " + title);
+}
+
 eq(errors.length, 0,
    "no page error and no console error across both board routes: " + errors.join(" | "));
 

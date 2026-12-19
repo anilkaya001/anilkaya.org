@@ -2012,6 +2012,7 @@ a.ui-row:hover { background: var(--fill-4); }
   .ui-num { background: none; -webkit-text-fill-color: CanvasText; }
   .ui-seg-knob { background: Highlight; }
   .flows-rail a.is-on { outline: 2px solid Highlight; }
+  .ui-pal-opt[aria-selected="true"] { outline: 2px solid Highlight; }
 }
 
 .flows-body :is(.ui-metric-v, .ui-metric-d, .ui-metric-s, .ui-chip-v, .ui-row, .ui-tile-v, .ui-readout, .ui-num, .tl-num, .ui-roll, .rail-count, .ui-fresh, .ui-legend, .ui-pal-opt, .ui-capsule, .ui-tag, .fx-bar-t, .ui-title, .ui-chart, .ui-svg) {

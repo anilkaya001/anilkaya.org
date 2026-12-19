@@ -1007,6 +1007,7 @@
     .fl-bar { border-radius: 2.7914px; --g2-k: initial; --g2-f: initial; }
     .fl-dlg, .dr-sheet { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
     .fl-x { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    .dr-b svg:focus-visible { --g2-o: -2px; }
     @media (max-width: 899px) {
       .dr-sheet { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
     }
@@ -1368,6 +1369,7 @@
     .nm-read { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .nm-sw { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
     .nm-sw.s-band { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
+    .nm-tbl td a:focus-visible { --g2-o: -2px; }
     .nm-tbl .nm-fold:focus-visible { --g2-o: -2px; }
     .nm-find { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .nm-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
@@ -1888,6 +1890,9 @@
     }
     .rt-dlg { --g2-k: initial !important; --g2-f: initial !important; }
     .vh { clip-path: inset(50%) !important; }
+    @container sfside (max-width: 719px) {
+      .sf-st td.tl .vd em { clip-path: inset(50%) !important; }
+    }
     .sf-dlg { --g2-k: initial !important; --g2-f: initial !important; }
     @media (max-width: 899px) {
       .sf-checks { --g2-k: initial !important; --g2-f: initial !important; }

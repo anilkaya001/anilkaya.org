@@ -112,7 +112,7 @@ try {
   const live = (src) => src.replace(".fl-panel { grid-area: 1 / 1; min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; visibility: hidden; }", ".fl-panel { grid-area: 1 / 1; min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; visibility: visible; }");
   const p3 = await sweep(browser, live, { first: true });
   ok(p3.length > 0, "planted build 45 (inactive panels visible) survived");
-  const short = (src) => src.replace("  .fl-note { max-height: 5.2em; }\n", "");
+  const short = (src) => src.replace("  .fl-note { max-height: 8.5em; }\n", "");
   const p4 = await sweep(browser, short, { first: true });
   ok(p4.some((b) => / cuts the note of /.test(b)), "planted build 94 (phone notes held to three lines) survived: " + p4.join("; "));
 } finally {

@@ -360,6 +360,56 @@ try {
     }
   }
 
+  if (on("stale-alert")) {
+    const WRONG = "Those credentials were not recognised.";
+    const NAMED = () => String(PAGES.loginPage({ error: WRONG, name: "Testy Mcfakerson" }));
+    const probe = async (html) => {
+      const w = await open(browser, dress(html), "/flows/login/");
+      const out = { supported: await w.page.evaluate(() => CSS.supports("selector(:user-invalid)")) };
+      const shown = () => w.page.evaluate(() => { const a = document.querySelector(".flows-alert"); return a ? a.offsetHeight > 0 && getComputedStyle(a).display !== "none" : null; });
+      out.load = await shown();
+      out.focus = await w.page.evaluate(() => document.activeElement && document.activeElement.id);
+      out.name = await w.page.inputValue("#u");
+      const before = w.page.url();
+      await w.page.click(".flows-submit");
+      await w.page.waitForTimeout(150);
+      out.blocked = w.page.url() === before;
+      out.afterSubmit = await shown();
+      await w.page.reload({ waitUntil: "load" });
+      await w.page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 15000 });
+      await w.page.fill("#p", "x");
+      await w.page.keyboard.press("Tab");
+      await w.page.waitForTimeout(100);
+      out.afterTab = await shown();
+      await w.ctx.close();
+      return out;
+    };
+    const faults = (o) => {
+      const f = [];
+      if (o.load !== true) f.push("the alert is not on screen at load");
+      if (o.focus !== "p") f.push("focus is not on the password: " + o.focus);
+      if (o.name !== "Testy Mcfakerson") f.push("the name is not kept: " + o.name);
+      if (!o.blocked) f.push("a blocked submit navigated");
+      if (o.supported && o.afterSubmit !== false) f.push("the stale alert stays after a blocked submit");
+      if (o.supported && o.afterTab !== false) f.push("the stale alert stays after the reader edits a field");
+      return f;
+    };
+    const good = await probe(NAMED());
+    eq(faults(good), [], `A REFUSED SIGN-IN SHOWS ITS ALERT AT LOAD AND CLEARS IT ONCE THE READER ACTS${good.supported ? "" : " (this engine lacks :user-invalid, so the clearing checks are skipped)"}: ${JSON.stringify(good)}`);
+    ok(good.supported, "the engine under test knows :user-invalid, so the clearing was really checked");
+    const kept = await probe(String(PAGES.loginPage({ error: WRONG })));
+    ok(kept.load === true && kept.afterSubmit === true && kept.afterTab === true, `the throttle refusal, which echoes no name, keeps its alert after a blocked submit and an edit: ${JSON.stringify(kept)}`);
+    for (const [title, from, to] of [
+      ["the rule matches every input, so the alert never shows", ":has(:user-invalid,:user-valid)", ":has(input)"],
+      ["the rule names a class the alert does not have", ".flows-alert{display:none}", ".flows-error{display:none}"],
+      ["the rule is never reached", "@supports selector(:user-invalid)", "@supports selector(:user-nonsense)"],
+    ]) {
+      const html = NAMED();
+      assert.equal(html.split(from).length - 1, 1, "the planted anchor occurs once: " + from);
+      ok(faults(await probe(html.replace(from, to))).length > 0, "PLANTED WRONG BUILD FAILS: " + title);
+    }
+  }
+
   if (on("contrast")) {
     const REFUSED = () => PAGES.loginPage({ error: "Those credentials were not recognised." }), LOST = () => PAGES.notFoundPage(), LAPTOP = { width: 1280, height: 720 }, LEAST = { width: 390, height: 740 };
     for (const [name, make, url, sizes] of [["Home", HOME, "/flows/", [DESK, PHONE]], ["the bullish board", BOARD, "/flows/long/", [DESK, PHONE]], ["the ticker", TICKER, "/flows/ticker/?t=SYX101", [DESK, PHONE]], ["the sign-in page", LOGIN, "/flows/login/", [DESK, PHONE, LAPTOP, LEAST]], ["a refused sign-in", REFUSED, "/flows/login/", [LAPTOP, LEAST]], ["the not-found page", LOST, "/flows/zzz/", [DESK, PHONE]]]) for (const viewport of sizes) {

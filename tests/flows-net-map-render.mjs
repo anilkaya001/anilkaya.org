@@ -19,13 +19,14 @@ const LEAN = { ca: "Bullish", pb: "Bullish", cb: "Bearish", pa: "Bearish" };
 
 function expectedOf(alerts) {
   const kinds = { ca: 0, pb: 0, pa: 0, cb: 0 };
-  const byName = new Map(), bySector = new Map(), byLean = { Bullish: 0, Bearish: 0 };
+  const byName = new Map(), bySector = new Map(), byLean = { Bullish: 0, Bearish: 0 }, byFlag = new Map();
   let total = 0, flagged = 0, windows = 0;
   const paths = new Map();
   for (const r of alerts.rows) {
     if (!(r.prem > 0)) continue;
     windows++;
     flagged += r.prem;
+    byFlag.set(r.t, (byFlag.get(r.t) || 0) + r.prem);
     const a = r.askPrem || 0, b = r.bidPrem || 0;
     const k = a + b > r.prem ? r.prem / (a + b) : 1;
     const parts = [[r.cp === "C" ? "ca" : "pa", a * k], [r.cp === "C" ? "cb" : "pb", b * k]];
@@ -41,7 +42,7 @@ function expectedOf(alerts) {
       paths.set(key, (paths.get(key) || 0) + v);
     }
   }
-  return { total, flagged, windows, kinds, byName, bySector, byLean, paths: [...paths.entries()].sort((x, y) => y[1] - x[1]) };
+  return { total, flagged, windows, kinds, byName, byFlag, bySector, byLean, paths: [...paths.entries()].sort((x, y) => y[1] - x[1]) };
 }
 
 async function sceneOf(page) {
@@ -129,7 +130,12 @@ async function audit(page, exp, label) {
   }
   if (!/ of \$[\d.,]+[KMB]? sided premium, \d+%|<1%/.test(read) || !/ from /.test(read) || !/ to /.test(read) || !/window/.test(read) || !/convention/.test(read)) note("the readout does not state share, from, to, windows and the convention: " + read);
   const topName = layers[2][0];
-  if (topName && topName.id !== "n:~") { const fault = sectorShareFault(read, topName.id.slice(2), layers, exp); if (fault) note(fault); }
+  if (topName && topName.id !== "n:~") {
+    const fault = sectorShareFault(read, topName.id.slice(2), layers, exp);
+    if (fault) note(fault);
+    const ff = await flaggedFault(page, read, topName.id.slice(2), exp);
+    if (ff) note(ff);
+  }
   if (exp.byLean) {
     const stats = await page.evaluate(() => document.querySelector("#mkNet .nm-stats").textContent);
     const F = exp.flagged, bull = exp.byLean.Bullish, bear = exp.byLean.Bearish;
@@ -186,15 +192,26 @@ const eqCheck = (a, b, fail) => { if (JSON.stringify(a) !== JSON.stringify(b)) f
 
 function sectorShareFault(read, t, layers, exp) {
   const raw = (NAMES.find((n) => n[0] === t) || [])[1];
-  const has = /\d+% of [^\u2014]*\(\$[\d.,]+[KMB]?\)/.test(read);
+  const has = /(\d+% of |the only name in )[^\u2014]*\(\$[\d.,]+[KMB]?\)/.test(read);
   if (!raw) return has ? "readout of " + t + " gives a sector share where it has no sector chip: " + read : null;
   const secV = exp.bySector.get(raw);
   const node = layers[0].find((n) => n.id !== "s:~" && Math.abs(n.v - secV) <= 1e-6 * secV);
   if (!node) return has ? "readout of " + t + " gives a sector share though its sector is folded: " + read : null;
   const frac = exp.byName.get(t) / secV;
   const want = frac > 0 && frac < 0.005 ? "<1%" : Math.round(frac * 100) + "%";
-  const head = want + " of " + (node.full || node.label) + " (";
+  const only = Math.abs(exp.byName.get(t) - secV) <= 1e-6 * secV;
+  const head = (only ? "the only name in " : want + " of ") + (node.full || node.label) + " (";
   return read.includes(head) && read.indexOf(head) < read.indexOf(" from ") ? null : "readout of " + t + " lacks its share of its sector, " + head + "...): " + read;
+}
+
+async function flaggedFault(page, read, t, exp) {
+  const fl = exp.byFlag.get(t), v = exp.byName.get(t);
+  if (!(fl > 0)) return null;
+  const mon = await page.evaluate((x) => window.FlowsUI.F.money(x), fl);
+  const frac = v / fl;
+  const want = frac > 0 && frac < 0.005 ? "<1%" : Math.round(frac * 100) + "%";
+  if (fl > v * 1.000001) return read.includes(mon + " flagged, " + want + " sided") && read.indexOf(" flagged, ") < read.indexOf(" from ") ? null : "readout of " + t + " lacks '" + mon + " flagged, " + want + " sided': " + read;
+  return read.includes(" flagged, ") ? "readout of " + t + " has a flagged clause though every window is sided: " + read : null;
 }
 
 async function legendOf(page) {
@@ -267,6 +284,10 @@ async function toView(page, view, chip) {
 async function captionFaults(page) {
   const bad = [];
   const cases = [["n:" + TOP_NAME, TOP_NAME], ["i:ca", KIND.ca], ["s:fund", "Index funds"]];
+  const RAW = new Set([...SECTOR_OF.values()]);
+  const aliased = await page.evaluate(() => window.FlowsUI.netMap.of(document.getElementById("mkNet")).model().layers[0].filter((n) => n.id !== "s:~" && n.full && n.full !== n.label).map((n) => [n.id, n.full]));
+  for (const [id, full] of aliased) if (RAW.has(full)) cases.push([id, full]);
+  if (!aliased.some(([, full]) => RAW.has(full))) bad.push("the fixture has no sector chip whose model label differs from the feed's name");
   for (const [chip, word] of cases) {
     await toView(page, "table", chip);
     const t = await page.evaluate(() => {
@@ -294,6 +315,189 @@ async function captionFaults(page) {
       await page.keyboard.press("Escape");
     } else bad.push("no Show all for " + chip);
   }
+  return bad;
+}
+
+async function linkFaults(page) {
+  const bad = [];
+  const href = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
+  await toView(page, "map", "n:" + TOP_NAME);
+  let r = await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-legend a.nm-link")].map((a) => [a.getAttribute("href"), a.textContent]));
+  if (r.length !== 1 || r[0][0] !== href(TOP_NAME) || r[0][1] !== "Open " + TOP_NAME) bad.push("the legend row of " + TOP_NAME + " has no Open link: " + JSON.stringify(r));
+  const took = await page.evaluate(() => { const a = document.querySelector("#mkNet .nm-legend a.nm-link"); if (!a) return false; a.focus(); return document.activeElement === a; });
+  if (!took) bad.push("the Open link does not take focus");
+  for (const id of ["i:ca", "s:fund", "n:~"]) {
+    await toView(page, "map", "n:" + TOP_NAME);
+    await page.click('#mkNet .nm-chip[data-id="' + id + '"]');
+    r = await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-legend a, #mkNet .nm-read a")].map((a) => a.textContent));
+    if (r.length) bad.push("the readout of " + id + " carries a ticker link: " + r.join(","));
+    if (id === "n:~" && !(await page.$("#mkNet .nm-read button.nm-link"))) bad.push("Other names lost its Show members button");
+  }
+  await toView(page, "table", "n:" + TOP_NAME);
+  const cells = await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-stage .nm-tbl tbody tr")].map((tr) => { const c = tr.children[2]; return { text: c.textContent, fold: Boolean(c.querySelector("button.nm-fold")), a: [...c.querySelectorAll("a")].map((x) => [x.getAttribute("href"), x.textContent]) }; }));
+  for (const c of cells) {
+    if (c.fold) { if (c.a.length) bad.push("a folded path row carries an anchor"); }
+    else if (c.a.length !== 1 || c.a[0][1] !== c.text || c.a[0][0] !== href(c.text)) bad.push("the Name cell " + c.text + " is not a link to its ticker page: " + JSON.stringify(c.a));
+  }
+  if (!cells.some((c) => !c.fold)) bad.push("no unfolded path row to test");
+  await toView(page, "map", "n:~");
+  await page.click("#mkNet .nm-read button.nm-link");
+  await page.waitForSelector("#mkNet dialog[open] tbody tr");
+  const mem = await page.evaluate(() => [...document.querySelectorAll("#mkNet dialog[open] tbody tr")].map((tr) => ({ text: tr.children[0].textContent, a: [...tr.children[0].querySelectorAll("a")].map((x) => x.getAttribute("href")), second: tr.children[1].querySelectorAll("a").length })));
+  if (!mem.length || mem.some((m) => m.a.length !== 1 || m.a[0] !== href(m.text) || m.second)) bad.push("the Show members list does not link every name: " + JSON.stringify(mem.slice(0, 2)));
+  await page.keyboard.press("Escape");
+  await toView(page, "table", "n:" + TOP_NAME);
+  const more = await page.$("#mkNet .nm-stage .nm-link");
+  if (!more) bad.push("no Show all to test");
+  else {
+    await more.click();
+    await page.waitForSelector("#mkNet dialog[open] tbody tr");
+    const all = await page.evaluate(() => [...document.querySelectorAll("#mkNet dialog[open] tbody tr")].map((tr) => { const c = tr.children[2]; return { text: c.textContent, fold: Boolean(c.querySelector("button.nm-fold")), a: [...c.querySelectorAll("a")].map((x) => x.getAttribute("href")), other: [...tr.children].filter((x, i) => i !== 2).some((x) => x.querySelector("a")) }; }));
+    if (all.some((c) => c.other || (c.fold ? c.a.length : c.a.length !== 1 || c.a[0] !== href(c.text)))) bad.push("the All paths dialog does not link exactly its Name column");
+    await page.keyboard.press("Escape");
+  }
+  await toView(page, "table", "n:~");
+  const f2 = await page.$("#mkNet .nm-stage .nm-tbl .nm-fold");
+  if (f2) {
+    await f2.click();
+    await page.waitForSelector("#mkNet dialog[open] tbody tr");
+    const fr = await page.evaluate(() => [...document.querySelectorAll("#mkNet dialog[open] tbody tr")].map((tr) => ({ text: tr.children[0].textContent, a: [...tr.children[0].querySelectorAll("a")].map((x) => x.getAttribute("href")) })));
+    if (!fr.length || fr.some((m) => m.a.length !== 1 || m.a[0] !== href(m.text))) bad.push("the folded names dialog does not link its names");
+    await page.keyboard.press("Escape");
+  }
+  await toView(page, "map", null);
+  const secChip = await page.$('#mkNet .nm-chip[data-id="s:~"]');
+  if (secChip) await secChip.click();
+  const sec = secChip ? await page.$("#mkNet .nm-read button.nm-link") : null;
+  if (sec) {
+    await sec.click();
+    await page.waitForSelector("#mkNet dialog[open] tbody tr");
+    if (await page.evaluate(() => document.querySelectorAll("#mkNet dialog[open] tbody a").length)) bad.push("a members list of sectors carries ticker links");
+    await page.keyboard.press("Escape");
+  }
+  return bad;
+}
+
+async function resetFaults(page, top) {
+  const bad = [];
+  const read = () => page.evaluate(() => document.querySelector("#mkNet .nm-read").textContent);
+  const act = () => page.evaluate(() => (document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.id || null : null));
+  await toView(page, "map", "n:" + top);
+  await page.click('#mkNet .nm-chip[data-id="i:ca"]');
+  let r = await read();
+  if (!r.startsWith(KIND.ca) || r.startsWith(top)) bad.push("a first click did not select Calls · ask side: " + r.slice(0, 40));
+  await page.click('#mkNet .nm-chip[data-id="i:ca"]');
+  r = await read();
+  if (!r.startsWith(top)) bad.push("a second click on the selected chip did not return to the largest name: " + r.slice(0, 40));
+  if ((await act()) !== "i:ca") bad.push("the second click moved focus off the chip: " + (await act()));
+  await page.click("#mkNet .nm-seg button[data-view='table']");
+  const first = await page.evaluate(() => { const tr = document.querySelector("#mkNet .nm-stage .nm-tbl tbody tr"); return [...tr.children].map((c) => c.textContent); });
+  const topPath = EXP.paths.find(([k]) => k.split("|")[2] === top);
+  const topKind = topPath[0].split("|")[0];
+  if (first[2] !== top || first[1] !== KIND[topKind] || Math.abs(moneyOf(first[4]) - topPath[1]) > topPath[1] * 0.006) bad.push("the table does not lead with the largest path of " + top + ": " + first.join(" | "));
+  await toView(page, "map", "n:" + top);
+  await page.click('#mkNet .nm-chip[data-id="i:ca"]');
+  await page.keyboard.press("Escape");
+  r = await read();
+  if (!r.startsWith(top)) bad.push("Escape on a selected chip did not return to the largest name: " + r.slice(0, 40));
+  if ((await act()) !== "i:ca") bad.push("Escape moved focus off the chip: " + (await act()));
+  await page.focus('#mkNet .nm-chip[data-id="n:' + top + '"]');
+  await page.evaluate(() => { window.__esc = null; document.addEventListener("keydown", (e) => { if (e.key === "Escape") window.__esc = e.defaultPrevented; }, { once: true }); });
+  await page.keyboard.press("Escape");
+  const dp = await page.evaluate(() => window.__esc);
+  if (dp !== false) bad.push("Escape on the default chip was swallowed (defaultPrevented " + dp + ")");
+  await page.click('#mkNet .nm-chip[data-id="i:ca"]');
+  await page.keyboard.press("Enter");
+  r = await read();
+  if (!r.startsWith(top)) bad.push("Enter on the selected chip did not return to the largest name: " + r.slice(0, 40));
+  return bad;
+}
+
+async function infoFaults(page, coarse) {
+  const bad = [];
+  const n = await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-ctl .ui-info")].map((b) => ({ label: b.getAttribute("aria-label"), h: b.getBoundingClientRect().height, w: b.getBoundingClientRect().width, last: b === b.parentNode.lastElementChild, over: b.getBoundingClientRect().right - document.getElementById("mkNet").getBoundingClientRect().right })));
+  if (n.length !== 1) return ["the control row holds " + n.length + " information buttons"];
+  if (n[0].label !== "About ask side and bid side") bad.push("its accessible name is " + n[0].label);
+  if (!n[0].last) bad.push("it does not come after the layer and view controls");
+  if (n[0].over > 1) bad.push("the information button leaves its module by " + n[0].over + " px");
+  if (coarse && (n[0].h < 43.9 || n[0].w < 43.9)) bad.push("the button is " + n[0].w + " by " + n[0].h + " px on a coarse pointer");
+  await page.click("#mkNet .nm-ctl .ui-info");
+  await page.waitForFunction(() => { const p = document.getElementById("fxPop"); return p && p.matches(":popover-open"); }, null, { timeout: 5000 }).catch(() => bad.push("the button opened no popover"));
+  const text = await page.evaluate(() => { const p = document.getElementById("fxPop"); return p ? p.textContent : ""; });
+  if (!text.includes("fill above the midpoint") || !text.includes("does not document the alert field")) bad.push("the popover does not define the sides: " + text.slice(0, 120));
+  await page.keyboard.press("Escape");
+  const closed = await page.evaluate(() => { const p = document.getElementById("fxPop"); return !p || !p.matches(":popover-open"); });
+  if (!closed) bad.push("Escape did not close the popover");
+  return bad;
+}
+
+const ONLY_ALERTS = (() => {
+  const base = JSON.parse(JSON.stringify(ALERTS));
+  for (const r of base.rows) if (r.t === "AAPL") { r.askPrem = Math.round(r.prem * 0.55); r.bidPrem = r.prem - r.askPrem; }
+  const proto = base.rows.find((r) => r.cp === "C");
+  base.rows.push({ ...proto, t: "FCX", oc: "FCX26000C000000000", cp: "C", prem: 12e6, askPrem: 7.2e6, bidPrem: 2.4e6, size: 800 });
+  return base;
+})();
+const ONLY_EXP = expectedOf(ONLY_ALERTS);
+
+async function onlyFaults(page) {
+  const bad = [];
+  await page.click("#mkNet .nm-seg button[data-view='map']");
+  const ids = await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-chip")].map((g) => g.dataset.id));
+  for (const t of ["FCX", "AAPL", "NVDA"]) {
+    if (!ids.includes("n:" + t)) { bad.push("the fixture does not draw a chip for " + t); continue; }
+    await page.click("#mkNet .nm-chip[data-id='n:" + t + "']");
+    const read = await page.evaluate(() => document.querySelector("#mkNet .nm-read").textContent);
+    const layers = (await sceneOf(page)).layers;
+    const sf = sectorShareFault(read, t, layers, ONLY_EXP);
+    if (sf) bad.push(sf);
+    const ff = await flaggedFault(page, read, t, ONLY_EXP);
+    if (ff) bad.push(ff);
+    if (t === "FCX" && (!read.includes("the only name in Basic Materials (") || /100% of/.test(read) || !/\$12(\.0+)?M flagged, 80% sided/.test(read))) bad.push("the readout of FCX does not say it is the only name in its sector and give its flagged total: " + read);
+    if (t === "AAPL" && / flagged, /.test(read)) bad.push("the fully sided AAPL carries a flagged clause: " + read);
+  }
+  return bad;
+}
+
+const FORCED_READ = () => {
+  const pr = (c, extra) => { const s = document.createElement("span"); s.style.cssText = "color:" + c + ";" + (extra || ""); document.body.append(s); const v = getComputedStyle(s).color; s.remove(); return v; };
+  const canvasText = pr("CanvasText"), highlight = pr("Highlight"), up = pr("var(--up-mark)", "forced-color-adjust:none"), down = pr("var(--down-mark)", "forced-color-adjust:none");
+  const cs = (el) => getComputedStyle(el);
+  const out = { canvasText, highlight, up, down, lb: [], fg: [], cap: [], sel: null, unsel: null, seg: [], sw: {} };
+  for (const el of document.querySelectorAll("#mkNet .nm-lb")) out.lb.push(cs(el).fill);
+  for (const el of document.querySelectorAll("#mkNet .nm-fg")) out.fg.push(cs(el).fill);
+  for (const el of document.querySelectorAll("#mkNet .nm-cap")) out.cap.push(cs(el).fill);
+  const sel = document.querySelector("#mkNet .nm-chip.is-sel .nm-box"), un = document.querySelector("#mkNet .nm-chip:not(.is-sel) .nm-box");
+  out.sel = sel ? { stroke: cs(sel).stroke, w: cs(sel).strokeWidth } : null;
+  out.unsel = un ? { stroke: cs(un).stroke, w: cs(un).strokeWidth } : null;
+  for (const b of document.querySelectorAll("#mkNet .nm-seg button[aria-pressed='true']")) out.seg.push([b.textContent, cs(b).outlineStyle, cs(b).outlineWidth]);
+  for (const k of ["s-bull", "s-bear", "s-band", "s-other"]) { const el = document.querySelector("#mkNet .nm-sw." + k); out.sw[k] = el ? { bg: cs(el).backgroundColor, bw: cs(el).borderTopWidth, bs: cs(el).borderTopStyle, op: cs(el).opacity } : null; }
+  return out;
+};
+
+async function forcedFaults(page) {
+  const bad = [];
+  await toView(page, "map", "n:" + TOP_NAME);
+  await page.click('#mkNet .nm-chip[data-id="i:ca"]');
+  for (const scheme of ["light", "dark"]) {
+    await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
+    await page.waitForTimeout(200);
+    const x = await page.evaluate(FORCED_READ);
+    const tag = scheme + ": ";
+    if (!x.lb.length || x.lb.some((v) => v !== x.canvasText)) bad.push(tag + "a chip label is not CanvasText");
+    if (!x.fg.length || x.fg.some((v) => v !== x.canvasText)) bad.push(tag + "a chip figure is not CanvasText");
+    if (!x.cap.length || x.cap.some((v) => v !== x.canvasText)) bad.push(tag + "a column heading is not CanvasText");
+    if (!x.sel || x.sel.stroke !== x.highlight || x.sel.w !== "3px") bad.push(tag + "the selected chip's border is " + JSON.stringify(x.sel) + ", not Highlight at 3px");
+    if (!x.unsel || x.unsel.stroke !== x.canvasText || x.unsel.w !== "1px") bad.push(tag + "an unselected chip's border is " + JSON.stringify(x.unsel));
+    if (x.seg.length < 2 || x.seg.some((s) => s[1] !== "solid" || s[2] !== "2px")) bad.push(tag + "a pressed segment has no 2px outline: " + JSON.stringify(x.seg));
+    for (const k of ["s-bull", "s-bear"]) {
+      const want = k === "s-bull" ? x.up : x.down;
+      if (!x.sw[k] || x.sw[k].bg !== want || x.sw[k].bw !== "1px") bad.push(tag + k + " swatch is " + JSON.stringify(x.sw[k]) + ", not its mark colour with a border");
+    }
+    if (!x.sw["s-band"] || x.sw["s-band"].bg !== x.canvasText || x.sw["s-band"].op !== "1") bad.push(tag + "the band swatch is " + JSON.stringify(x.sw["s-band"]));
+    if (!x.sw["s-other"] || x.sw["s-other"].bs !== "dashed") bad.push(tag + "the dashed chip swatch lost its dashed border: " + JSON.stringify(x.sw["s-other"]));
+  }
+  await page.emulateMedia({ forcedColors: "none", colorScheme: "light" });
   return bad;
 }
 
@@ -383,8 +587,9 @@ async function foldedSectorFaults(page) {
 async function foldCoarseFaults(page) {
   const bad = [];
   await page.click("#mkNet .nm-layers button:nth-child(3)");
-  await page.click('#mkNet .nm-chip[data-id="n:~"]');
+  if (!(await page.evaluate(() => document.querySelector('#mkNet .nm-chip[data-id="n:~"]').classList.contains("is-sel")))) await page.click('#mkNet .nm-chip[data-id="n:~"]');
   await page.click("#mkNet .nm-seg button[data-view='table']");
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
   const t = await page.evaluate(() => {
     const stage = document.querySelector("#mkNet .nm-stage");
     const folds = [...document.querySelectorAll("#mkNet .nm-stage .nm-fold")];
@@ -394,6 +599,21 @@ async function foldCoarseFaults(page) {
   if (t.h < 43.9) bad.push("the fold button is " + t.h + " px tall on a coarse pointer");
   if (t.over > 1 || t.tw > 1) bad.push("the phone table with its fold rows overflows its stage by " + Math.max(t.over, t.tw) + " px");
   if (t.sh > t.ih + 1) bad.push("the page scrolls with the fold rows");
+  return bad;
+}
+
+async function linkCoarseFaults(page) {
+  const bad = [];
+  await toView(page, "table", "n:" + TOP_NAME);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+  const t = await page.evaluate(() => {
+    const links = [...document.querySelectorAll("#mkNet .nm-stage .nm-tbl td a")].map((a) => { const r = a.getBoundingClientRect(); return [r.width, r.height]; });
+    const w = document.querySelector("#mkNet .nm-tw"), stage = document.querySelector("#mkNet .nm-stage");
+    return { n: links.length, w: Math.min(...links.map((l) => l[0])), h: Math.min(...links.map((l) => l[1])), tw: w ? w.scrollHeight - w.clientHeight : 0, over: stage.scrollHeight - stage.clientHeight };
+  });
+  if (!t.n) return ["no ticker link on the phone table"];
+  if (t.h < 43.9 || t.w < 43.9) bad.push("a ticker link is " + Math.round(t.w) + " by " + Math.round(t.h) + " px on a coarse pointer");
+  if (t.over > 1 || t.tw > 1) bad.push("the phone table with its ticker links overflows its stage by " + Math.max(t.over, t.tw) + " px");
   return bad;
 }
 
@@ -422,6 +642,8 @@ async function wordingFaults(page) {
     if (/% of /.test(x.read) && !x.read.includes("% of " + raw + " (")) bad.push(t + ": the readout's share uses other words than " + raw + ": " + x.read.slice(0, 120));
     if (!x.title.includes(" (" + raw + "):")) bad.push(t + ": the chip's title names its sector other than as the feed does: " + x.title);
     if (!x.secs.some((s) => s.startsWith(raw + ":"))) bad.push(t + ": no sector chip carries the words " + raw);
+    const ff = await flaggedFault(page, x.read, t, EXP);
+    if (ff) bad.push(ff);
   }
   if (!differ) bad.push("the fixture has no name whose model sector label differs from the feed's");
   return bad;
@@ -568,10 +790,15 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
     const lead = await tableLead(page);
     ok(lead.prefix && lead.named && lead.current, `${w}: THE TABLE LEADS WITH THE SELECTED NAME'S PATHS, marked and in order, and the rest follow (${JSON.stringify(lead)})`);
     eq(await captionFaults(page), [], `${w}: THE TABLE SAYS "Paths through <chip> first, then by premium" AND SO DOES THE SHOW ALL LEAD, with no overflow`);
+    eq(await linkFaults(page), [], `${w}: A NAME IS A LINK TO ITS TICKER PAGE IN THE READOUT, THE TABLE, SHOW ALL AND THE MEMBER LISTS, AND A FOLDED ROW STAYS A BUTTON`);
+    eq(await resetFaults(page, TOP_NAME), [], `${w}: A SECOND CLICK, ENTER OR ESCAPE ON THE SELECTED CHIP RETURNS TO THE LARGEST NAME, FOCUS STAYS, AND ESCAPE ON THE DEFAULT IS LEFT ALONE`);
+    eq(await infoFaults(page, false), [], `${w}: THE CONTROL ROW HAS ONE INFORMATION BUTTON THAT DEFINES ASK SIDE AND BID SIDE`);
     eq(await foldFaults(page), [], `${w}: A FOLDED PATH ROW IS A BUTTON THAT OPENS THE NAMES FOLDED INTO THAT PATH, WITH THIS PATH'S PREMIUM, ALSO FROM SHOW ALL`);
     await page.click("#mkNet .nm-seg button[data-view='map']");
     await page.click(`#mkNet .nm-chip[data-id="n:${TOP_NAME}"]`);
     await page.click("#mkNet .nm-seg button[data-view='table']");
+    eq(await forcedFaults(page), [], `${w}: UNDER FORCED COLOURS, LIGHT AND DARK, CHIP LABELS, FIGURES AND HEADINGS ARE CanvasText, THE SELECTED CHIP IS Highlight, A PRESSED SEGMENT IS OUTLINED AND THE LEGEND SWATCHES SURVIVE`);
+    await toView(page, "table", "n:" + TOP_NAME);
     eq(await filterFaults(page), [], `${w}: Show all has a filter that narrows by what is typed, says when nothing matches and restores every path when cleared`);
   }
   eq(errors, [], `${w}: no page error`);
@@ -609,12 +836,27 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
     await f.context.close();
   }
   eq(await foldCoarseFaults(page), [], "390: A FOLD BUTTON IS A 44 PX TARGET ON A COARSE POINTER AND THE TABLE STILL FITS ITS STAGE");
+  eq(await linkCoarseFaults(page), [], "390: A TICKER LINK IN THE PHONE TABLE IS A 44 PX TARGET ON A COARSE POINTER AND THE TABLE STILL FITS ITS STAGE");
   await page.click("#mkNet .nm-seg button[data-view='map']");
   await page.click("#mkNet .nm-legend button");
   await page.waitForSelector("#mkNet dialog[open] .nm-lgl");
   const lg = await page.evaluate(() => document.querySelector("#mkNet dialog[open] .nm-lgl").textContent);
   ok(/Chip base and band colour/.test(lg) && /Band width/.test(lg) && /Dashed chip/.test(lg) && /Figure/.test(lg) && /convention/.test(lg), "390: the legend dialog names every encoding");
+  await page.keyboard.press("Escape");
+  await page.click("#mkNet .nm-seg button[data-view='map']");
+  eq(await infoFaults(page, true), [], "390: THE INFORMATION BUTTON IS A 44 PX TARGET, OPENS ITS DEFINITION AND CLOSES ON ESCAPE");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.waitForTimeout(400);
+  ok(await page.evaluate(() => { const b = document.querySelector("#mkNet .nm-ctl .ui-info").getBoundingClientRect(); return b.right <= document.getElementById("mkNet").getBoundingClientRect().right + 1 && document.documentElement.scrollWidth <= innerWidth; }), "320: the information button stays inside the module and the page does not scroll sideways");
   eq(errors, [], "390: no page error");
+  await context.close();
+}
+
+{
+  const { context, page, errors } = await open({ viewport: { width: 1440, height: 820 }, alerts: ONLY_ALERTS });
+  eq(await audit(page, ONLY_EXP, "only world"), [], "1440: the identification audit holds on the single-name-sector world");
+  eq(await onlyFaults(page), [], "1440: A NAME ALONE IN ITS SECTOR IS CALLED THE ONLY NAME, AND A NAME WITH UNROUTED WINDOWS STATES ITS FLAGGED TOTAL AND SIDED SHARE");
+  eq(errors, [], "1440: no page error on the single-name-sector world");
   await context.close();
 }
 
@@ -674,16 +916,28 @@ const NEW_MUTANTS = [
   ["the fold list ignores where it was opened from", [["foldBtn(r, again)", "foldBtn(r)"]], foldFaults],
   ["the Show all lead drops the order", [["note ? note + \".\" : \"Each path", "\"Each path"]], captionFaults],
   ["the caption row takes a row's room without giving one up", [["const room = H - 31 - (note ? 22 : 0)", "const room = H - 31"]], captionFaults],
-  ["a folded path row is plain text", [["class: i > 3 ? \"c-num\" : null }, i === 2 && r.fold ? foldBtn(r) : c)", "class: i > 3 ? \"c-num\" : null }, c)"]], foldFaults],
+  ["a folded path row is plain text", [["class: i > 3 ? \"c-num\" : null }, i === 2 && r.fold ? foldBtn(r) : i === 2 ? tkLink(c) : c)", "class: i > 3 ? \"c-num\" : null }, c)"]], foldFaults],
   ["the fold button opens nothing", [["onclick: () => foldOf(r.fold, back)", "onclick: () => {}"]], foldFaults],
   ["the fold list ignores the path's side", [["M.top.filter((r) => r.k === ns[1].kind && names.has(r.t)", "M.top.filter((r) => names.has(r.t)"]], foldFaults],
   ["the fold list takes every sector's rows", [["&& names.has(r.t) && secs.has(r.sector))", "&& names.has(r.t) && r.sector)"]], foldFaults],
   ["the readout title names the sector in the model's words", [["(n.sec ? \" (\" + secWord(M, n.sec, n.secFull) + \")\" : \"\"),", "(n.sec ? \" (\" + n.sec + \")\" : \"\"),"]], wordingFaults],
-  ["the readout's share names the sector in the model's words", [["\" of \" + secWord(M, sec.label) + \" (\"", "\" of \" + sec.label + \" (\""]], wordingFaults],
+  ["the readout's share names the sector in the model's words", [["secWord(M, sec.label) + \" (\" + money(sec.v)", "sec.label + \" (\" + money(sec.v)"]], wordingFaults],
   ["the chip's title names the sector in the model's words", [["(d.sec ? \" (\" + secWord(M, d.sec, d.secFull) + \")\" : \"\") + \": \"", "(d.sec ? \" (\" + d.sec + \")\" : \"\") + \": \""]], wordingFaults],
 ];
 
 const FOCUS_MUTANT = "a rebuild drops keyboard focus to the body";
+
+NEW_MUTANTS.push(
+  ["the legend row has no Open link", [["if (n && n.ticker && !compact) legend.append(h(\"a\", { class: \"nm-link nm-open\", href: \"/flows/ticker/?t=\" + encodeURIComponent(n.ticker) }, \"Open \" + n.ticker));", ""]], linkFaults],
+  ["the table's names are plain text", [["i === 2 && r.fold ? foldBtn(r) : i === 2 ? tkLink(c) : c)", "i === 2 && r.fold ? foldBtn(r) : c)"]], linkFaults],
+  ["the folded names dialog lists plain text", [["body: rows.map((r) => [r.t, money(r.v), pct(M.total ? r.v / M.total : 0)]), tk: 0 }, back);", "body: rows.map((r) => [r.t, money(r.v), pct(M.total ? r.v / M.total : 0)]) }, back);"]], linkFaults],
+  ["a second click keeps the selection", [["      const id = g.dataset.id;\n      sel = pickOf(id);", "      const id = g.dataset.id;\n      sel = id;"]], (page) => resetFaults(page, TOP_NAME)],
+  ["Escape does not return to the largest name", [["if (ev.key === \"Escape\") {", "if (false) {"]], (page) => resetFaults(page, TOP_NAME)],
+  ["Enter does not toggle", [["ev.preventDefault(); sel = pickOf(id); paint();", "ev.preventDefault(); sel = id; paint();"]], (page) => resetFaults(page, TOP_NAME)],
+  ["the caption names a sector by the model label", [["x.short !== undefined && x.full ? x.full : x.label", "x.label"]], captionFaults],
+  ["the information button is missing", [["UI.infoButton(\"ask side and bid side\", SIDE_INFO, { small: true })", ""]], (page) => infoFaults(page, false)],
+  ["the information button defines the side wrongly", [["fill above the midpoint", "fill at the ask"]], (page) => infoFaults(page, false)],
+);
 
 async function mutantFails(name, edits) {
   const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { [MAP]: edits } });
@@ -743,11 +997,56 @@ for (const [name, edits, fn] of NEW_MUTANTS) {
     await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     await stable(page);
-    const bad = await fn(page);
+    let bad;
+    try { bad = await fn(page); } catch (e) { bad = ["threw: " + String(e.message).split("\n")[0]]; }
     ok(bad.length > 0, `PLANTED WRONG BUILD FAILS ITS OWN CHECK: ${name} (${bad[0] || "not caught"})`);
   } finally {
     await context.close();
   }
+}
+
+for (const [name, edits] of [
+  ["the only-name phrase is used for a name that is not alone in its sector", [["n.v >= sec.v * 0.999999", "n.v >= sec.v * 0.3"]]],
+  ["the name's flagged total includes another ticker", [["r.t.trim().toUpperCase() === n.ticker && ", ""]]],
+  ["a fully sided name prints a flagged clause", [["fl > n.v * 1.000001", "fl > n.v * 0"]]],
+]) {
+  const { context, page } = await openMarket(browser, { alerts: ONLY_ALERTS, patch: { [MAP]: edits } });
+  try {
+    await page.click("#mkT-network");
+    await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
+    await stable(page);
+    const bad = await onlyFaults(page);
+    ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE FLAGGED AND ONLY-NAME CHECK: ${name} (${bad[0] || "not caught"})`);
+  } finally {
+    await context.close();
+  }
+}
+
+const FORCED_CSS = [
+  ["the labels, figures and headings are not forced to the text colour", [[".nm-lb, .nm-fg, .nm-cap { fill: CanvasText; }", ""]]],
+  ["the selected chip's border keeps the page colour", [["stroke: Highlight; stroke-width: 3;", "stroke-width: 3;"]]],
+  ["a pressed segment has no outline", [[".nm-seg button[aria-pressed=\"true\"], .rl-seg button[aria-pressed=\"true\"], .rl-grp[aria-pressed=\"true\"] { outline: 2px solid CanvasText; }", ""]]],
+  ["the colour swatches are forced to the canvas", [["{ forced-color-adjust: none; border: 1px solid CanvasText; }", "{ }"]]],
+  ["the band swatch is forced to the canvas", [[".nm-sw.s-band { background: CanvasText; opacity: 1; }", ""]]],
+];
+for (const [name, edits] of FORCED_CSS) {
+  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
+  try {
+    await page.click("#mkT-network");
+    await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
+    await stable(page);
+    const bad = await forcedFaults(page);
+    ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE FORCED COLOURS CHECK: ${name} (${bad[0] || "not caught"})`);
+  } finally {
+    await context.close();
+  }
+}
+{
+  const css = fs.readFileSync(path.join(ROOT, "assets/css/flows-net-map.css"), "utf8");
+  const at = css.indexOf("@media (forced-colors: active) {\n  .nm-box");
+  const block = css.slice(at, css.indexOf("\n}\n", at));
+  ok(at > 0, "the forced-colors block of the network is in the sheet");
+  ok(block.includes('.rl-seg button[aria-pressed="true"]') && block.includes('.rl-grp[aria-pressed="true"]') && block.includes(".nm-seg button[aria-pressed=\"true\"]"), "the forced-colors block marks the pressed segments of the Network and the Relations controls");
 }
 
 for (const [name, edits] of [
@@ -765,6 +1064,19 @@ for (const [name, edits] of [
   }
 }
 
+{
+  const edits = [["@media (pointer: coarse) { .nm-tbl td a { min-height: 44px; min-width: 44px; } }\n", ""]];
+  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
+  try {
+    await page.click("#mkT-network");
+    await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
+    const bad = await linkCoarseFaults(page);
+    ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE LINK CHECK: the ticker links keep their desktop size on a touch screen (${bad[0] || "not caught"})`);
+  } finally {
+    await context.close();
+  }
+}
+
 for (const [name, edits] of [
   ["the fold button has no coarse target", [[".nm-seg button, .nm-link, .nm-find, .nm-tbl .nm-fold { min-height: 44px; }", ".nm-seg button, .nm-link, .nm-find { min-height: 44px; }"]]],
 ]) {
@@ -774,6 +1086,19 @@ for (const [name, edits] of [
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await foldCoarseFaults(page);
     ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE FOLD CHECK: ${name} (${bad[0] || "not caught"})`);
+  } finally {
+    await context.close();
+  }
+}
+
+{
+  const edits = [["@media (pointer: coarse) { .nm-ctl .ui-info { width: 44px; height: 44px; margin: 0; } }", ""]];
+  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
+  try {
+    await page.click("#mkT-network");
+    await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
+    const bad = await infoFaults(page, true);
+    ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE INFORMATION BUTTON CHECK: the button keeps its 26 px size on a touch screen (${bad[0] || "not caught"})`);
   } finally {
     await context.close();
   }
@@ -794,7 +1119,7 @@ for (const [name, edits] of [
 }
 
 {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { [MAP]: [["const costOf = (r) => (tall && r.fold ? 45 : 30);", "const costOf = (r) => 30;"], ["btn = tall ? 44 : 28;", "btn = 28;"]] } });
+  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { [MAP]: [["const costOf = () => (tall ? 45 : 30);", "const costOf = () => 30;"], ["btn = tall ? 44 : 28;", "btn = 28;"]] } });
   try {
     await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });

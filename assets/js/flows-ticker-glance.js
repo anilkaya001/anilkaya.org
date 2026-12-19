@@ -580,7 +580,7 @@
     const prem = vrp && vrp.exAnte ? vrp.exAnte.vrp : num(pm.vrp);
     const rr = skew ? skew.rr25 : sk ? sk.skew : null;
     const dir = rows.length > 1 ? (rows[rows.length - 1].v > rows[0].v ? "upward term" : rows[rows.length - 1].v < rows[0].v ? "downward term" : "flat term") : null;
-    out.push({ id: "volatility", title: "Volatility", sub: "IV rank " + (rk === null ? DASH : Math.round(rk * 100)),
+    out.push({ id: "volatility", title: "Volatility", sub: "1y IV rank " + (rk === null ? DASH : Math.round(rk * 100)),
       fig: iv30 === null ? fig(DASH) : fig(F.pct(iv30, 1)), unit: iv30 === null ? "" : "IV, 30 days", term: rows, iv30,
       foot: iv30 === null ? "No 30-day implied volatility on the card." : "Over realised " + (num(prem) === null ? DASH : volPts(prem) + " pts") + MID + "skew " + (num(rr) === null ? DASH : volPts(rr)) + MID + (dir || "term " + DASH), missing: iv30 === null,
       parts: { prem: num(prem), skew: num(rr), dir } });
@@ -608,7 +608,7 @@
     const beat = evs.filter((r) => r.mv !== null && r.em !== null && r.em > 0 && Math.abs(r.mv) > r.em).length;
     const absMv = evs.filter((r) => r.mv !== null).map((r) => Math.abs(r.mv)).sort((a, c) => a - c);
     const realised = absMv.length ? (absMv.length % 2 ? absMv[(absMv.length - 1) / 2] : (absMv[absMv.length / 2 - 1] + absMv[absMv.length / 2]) / 2) : null;
-    const emWhy = em === null ? (term && term.silent && EVENT_WHY_SHORT[term.silent.eventMove]) || "not on card" : "";
+    const emWhy = em === null ? (term && term.earnings && nx && term.earnings.date !== nx.d ? "read for " + F.day(term.earnings.date) + " only" : term && term.silent && EVENT_WHY_SHORT[term.silent.eventMove]) || "not on card" : "";
     const both = evs.filter((r) => r.mv !== null && r.em !== null && r.em > 0).length;
     const rp = nx ? null : reportOf(card, E);
     const w = nx ? String(nx.when || "") : "";

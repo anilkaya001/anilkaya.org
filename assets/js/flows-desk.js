@@ -598,7 +598,7 @@
   const filterDlg = $("dkFilterDlg"), filterBtn = $("dkFilterBtn"), filterSlot = $("dkFilterSlot");
   function placeFilters() {
     const to = PHONE.matches && filterSlot ? filterSlot : filters;
-    if (mods.sideSeg) to.prepend(mods.sideSeg, mods.tenorSeg);
+    if (mods.sideSeg) to.prepend(mods.sideCap, mods.sideSeg, mods.tenorCap, mods.tenorSeg);
     if (mods.terms) to.append(mods.terms);
   }
   PHONE.addEventListener("change", placeFilters);
@@ -636,6 +636,8 @@
     mods.sideSeg.id = "deskStrategy";
     mods.tenorSeg = UI.segmented("Days to expiry", TENORS.map(([l]) => ({ label: l })), (i) => { tenor = i; writeURL(); render(); }, tenor);
     mods.tenorSeg.id = "dkTenor";
+    mods.sideCap = h("span", { class: "tl-lbl dk-cap", "aria-hidden": "true" }, "Sell");
+    mods.tenorCap = h("span", { class: "tl-lbl dk-cap", "aria-hidden": "true" }, "Expiry");
     placeFilters();
     mods.axisSeg = UI.segmented("Risk axis", [{ label: "Net delta" }, { label: WIN_Q }], (i) => { axis = i; drawScatter(); }, axis);
     mods.scatter = h("div", { class: "dk-scatter", id: "dkScatter" });
@@ -862,6 +864,7 @@
             reportAlt(r)))));
       }
     }
+    if (best && side !== "csp") mods.best.append(h("p", { class: "dk-hint" }, "Own the shares? Short calls, Terms, Shares held sizes by contracts."));
     plan.dataset.plan = sentence;
   }
 

@@ -239,6 +239,31 @@ try {
     ok(!good, `PLANTED WRONG BUILD FAILS: ${name}`);
     await w.close();
   }
+  {
+    const ticker = fs.readFileSync(path.join(ROOT, "assets/js/flows-ticker.js"), "utf8");
+    const label = (/UI\.defer\("fin", \{[^}]*label: "([^"]*)"/.exec(ticker) || [])[1];
+    eq(label, "The financials module", "the page asks for the Financials group under a singular name, so no sentence says the financials is");
+    const failing = async (name) => {
+      const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
+      const page = await ctx.newPage();
+      await page.route("**/*", (route) => {
+        const url = new URL(route.request().url());
+        if (url.origin !== ORIGIN) return route.fulfill({ status: 404, body: "" });
+        if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Fail</title></head><body class="flows-body"><main id="flowsMain"><div id="host"><p>placeholder</p></div></main><i hidden data-defer="fin" data-src="/assets/js/missing-fin.js"></i><script src="/assets/js/flows-ui.js"></script></body></html>` });
+        const file = path.join(ROOT, url.pathname);
+        if (!file.startsWith(ROOT) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: "" });
+        return route.fulfill({ contentType: MIME[path.extname(file)] || "application/octet-stream", body: fs.readFileSync(file) });
+      });
+      await page.goto(ORIGIN + "/", { waitUntil: "load" });
+      await page.evaluate((l) => { window.FlowsUI.defer("fin", { when: "now", el: document.getElementById("host"), label: l }); }, name);
+      await page.waitForSelector("#host .ui-defer button");
+      const said = await page.evaluate(() => document.querySelector("#host .ui-defer").textContent);
+      await ctx.close();
+      return said;
+    };
+    eq(await failing(label), "The financials module is unavailable: its script did not load.Retry", "a Financials script that does not load says so in a sentence that agrees with its subject");
+    ok(/financials is unavailable/.test(await failing("The financials")), "while the plural label it replaced would have read the financials is, which the same probe can see");
+  }
 } finally {
   await browser.close();
 }

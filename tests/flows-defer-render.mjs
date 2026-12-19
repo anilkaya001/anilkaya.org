@@ -49,7 +49,7 @@ const body = `
 
 const HTML = PAGES.flowsDocument({ title: "Defer", description: "x", active: "ticker", username: "test", chrome: false, body });
 
-async function open(browser, { saveData = false, badFirst = false, slowImg = 700, seqBad = false } = {}) {
+async function open(browser, { saveData = false, badFirst = false, slowImg = 700, seqBad = false, patch = null } = {}) {
   const context = await browser.newContext({ viewport: { width: 1000, height: 800 } });
   const log = [];
   const state = { bad: badFirst, seqBad };
@@ -79,6 +79,11 @@ async function open(browser, { saveData = false, badFirst = false, slowImg = 700
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
+      if (patch && path.basename(f) === "flows-ui.js") {
+        let src = fs.readFileSync(f, "utf8");
+        for (const [from, to] of patch) { assert.ok(src.includes(from), `the planted build targets text that exists: ${from.slice(0, 50)}`); src = src.replace(from, to); }
+        return route.fulfill({ body: src, contentType: "text/javascript" });
+      }
       return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
     }
     if (u.pathname.startsWith("/api/")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ status: "pending" }) });
@@ -154,7 +159,7 @@ try {
     eq(log.filter((x) => /^(idle1|sd1|ord-a|ord-b)\.js$/.test(x)).length, 0, "SAVE-DATA MAKES NO DEFERRED REQUEST: four groups with a slot, none fetched in a second after load");
     const said = await page.evaluate(() => [...document.querySelectorAll("#slot3 .ui-defer")].map((p) => ({ text: p.textContent, role: p.getAttribute("role"), first: p === document.getElementById("slot3").firstElementChild })));
     eq(said.length, 1, "the slot carries one note");
-    ok(/Data Saver is on/.test(said[0].text) && /Load Saver one/.test(said[0].text), `saying why and naming what the button loads (${said[0].text})`);
+    ok(/Data Saver is on/.test(said[0].text) && /Load saver one/.test(said[0].text), `saying why and naming what the button loads (${said[0].text})`);
     eq([said[0].role, said[0].first], ["status", true], "as a status above the placeholder table");
     ok(await page.evaluate(() => document.querySelector("#slot3 table") !== null), "which is still there");
     eq(await page.evaluate(() => document.querySelector("#slot3 .ui-defer button").getBoundingClientRect().height >= 44), true, "and the button is a 44 px target");
@@ -175,11 +180,18 @@ try {
     eq([said.table, said.button], [true, "Retry"], "above the table that was already there, with a Retry button");
     eq(await page.evaluate(() => !!window.__resolved.bad1), false, "and the group's promise stays pending, so no mount runs on a module that never arrived");
     eq(await page.evaluate(() => !!document.querySelector('script[src*="bad1.js"]')), false, "the failed script element is removed so a retry adds a fresh one");
+    eq(await page.evaluate(() => (document.getElementById("fxLive") || {}).textContent || ""), "", "a clean first failure announces nothing of its own beyond the note");
+    await page.click("#slot4 .ui-defer button");
+    await page.waitForFunction(() => document.querySelector("#slot4 .ui-defer button") && window.FlowsUI && (document.getElementById("fxLive") || {}).textContent === "Bad one did not load.", null, { timeout: 10000 });
+    eq(await page.evaluate(() => document.activeElement && document.activeElement.id), "slot4", "A RETRY THAT FAILS AGAIN KEEPS FOCUS ON THE MODULE'S SLOT, NOT THE PAGE BODY");
+    eq(await page.evaluate(() => document.getElementById("fxLive").textContent), "Bad one did not load.", "and a screen reader hears that it failed again");
     state.bad = false;
     await page.click("#slot4 .ui-defer button");
     await page.waitForFunction(() => window.__resolved.bad1, null, { timeout: 10000 });
-    eq(log.filter((x) => x === "bad1.js").length, 2, "Retry asks again");
+    eq(log.filter((x) => x === "bad1.js").length, 3, "Retry asks again, once for each press");
     eq(await page.evaluate(() => [document.querySelector("#slot4 .ui-defer"), window.__order.includes("bad1")]), [null, true], "and on success the note is gone and the file ran");
+    eq(await page.evaluate(() => document.activeElement && document.activeElement.id), "slot4", "FOCUS STAYS ON THE MODULE'S SLOT AFTER A RETRY THAT WORKS");
+    eq(await page.evaluate(() => document.getElementById("fxLive").textContent), "Bad one loaded.", "and a screen reader hears that the module loaded");
     eq(errors.filter((e) => !/bad1/.test(e)), [], "and nothing else throws");
     await context.close();
   }
@@ -191,13 +203,50 @@ try {
     await sleep(300);
     eq(log.filter((x) => /^seq-/.test(x)), ["seq-a.js"], "A GROUP LOADS ITS FILES ONE AFTER ANOTHER: when the first file fails the second is never requested");
     eq(await page.evaluate(() => window.__order.filter((x) => /^seq-/.test(x))), [], "so nothing of the group has run while the group is reported unavailable");
+    eq(await page.evaluate(() => (document.getElementById("fxLive") || {}).textContent || ""), "", "a failed first load announces nothing until the reader presses Retry");
     state.seqBad = false;
     await page.click("#slot6 .ui-defer button");
     await page.waitForFunction(() => window.__resolved.seq1, null, { timeout: 10000 });
+    eq(await page.evaluate(() => [document.activeElement && document.activeElement.id, document.getElementById("fxLive").textContent]), ["slot6", "Sequence one loaded."], "a Retry of a two-file group leaves focus on its slot and announces the load once");
     eq(await page.evaluate(() => window.__order.filter((x) => /^seq-/.test(x))), ["seq-a", "seq-b"], "and after Retry the files run in the declared order, the one that failed first");
     eq(log.filter((x) => /^seq-/.test(x)), ["seq-a.js", "seq-a.js", "seq-b.js"], "the retry asks for the failed file again and then for the next, once each");
     eq(errors.filter((e) => !/seq-a/.test(e)), [], "and nothing else throws");
     await context.close();
+  }
+
+  {
+    const probe = async (patch) => {
+      const { context, page, state } = await open(browser, { badFirst: true, slowImg: 50, patch });
+      await page.goto("https://example.test/flows/defer/");
+      await page.waitForSelector("#slot4 .ui-defer button");
+      await page.evaluate(() => { document.querySelector("#slot4 .ui-defer button").dataset.old = "1"; });
+      await page.click("#slot4 .ui-defer button");
+      await page.waitForSelector("#slot4 .ui-defer button:not([data-old])");
+      const failed = await page.evaluate(() => [document.activeElement && document.activeElement.id, (document.getElementById("fxLive") || {}).textContent || ""]);
+      state.bad = false;
+      await page.click("#slot4 .ui-defer button");
+      await page.waitForFunction(() => window.__resolved.bad1, null, { timeout: 10000 });
+      const worked = await page.evaluate(() => [document.activeElement && document.activeElement.id, document.getElementById("fxLive").textContent]);
+      await context.close();
+      const sd = await open(browser, { saveData: true, slowImg: 50, patch });
+      await sd.page.goto("https://example.test/flows/defer/");
+      await sd.page.waitForSelector("#slot3 .ui-defer button");
+      const label = await sd.page.evaluate(() => document.querySelector("#slot3 .ui-defer").textContent);
+      await sd.context.close();
+      return { failed, worked, label };
+    };
+    const clean = await probe(null);
+    eq(JSON.stringify(clean), JSON.stringify({ failed: ["slot4", "Bad one did not load."], worked: ["slot4", "Bad one loaded."], label: "Data Saver is on.Load saver one" }), `the retry probe reads as the contract says (${JSON.stringify(clean)})`);
+    const FOCUS = "slot.tabIndex = -1; slot.focus({ preventScroll: true }); ";
+    for (const [why, patch, key] of [
+      ["Retry leaves focus where the removed button was", [[FOCUS, ""]], "failed"],
+      ["a retry that works says nothing", [['if (again) announce(name + " loaded.");', ""]], "worked"],
+      ["a retry that fails again says nothing", [['if (again) announce(name + " did not load.");', ""]], "failed"],
+      ["the Data Saver button keeps the label's capital", [['"Load " + name.toLowerCase()', '"Load " + name']], "label"],
+    ]) {
+      const got = await probe(patch);
+      ok(JSON.stringify(got[key]) !== JSON.stringify(clean[key]), `the planted build "${why}" fails the retry probe (${JSON.stringify(got[key])})`);
+    }
   }
 
   {
@@ -360,7 +409,7 @@ try {
       await sleep(900);
       eq(log.filter((x) => x === "net.js").length, 0, "SAVE-DATA MAKES NO DEFERRED REQUEST ON UNUSUAL: nothing for the network in a second after load");
       ok(await page.evaluate(() => !!document.querySelector("#uaNet .fn-slot-tab tbody tr")), "the table is still there with the button above it");
-      ok(/Load The flow network/.test(await page.evaluate(() => document.querySelector("#uaNet .ui-defer").textContent)), "and the button names what it loads");
+      ok(/Load the flow network/.test(await page.evaluate(() => document.querySelector("#uaNet .ui-defer").textContent)), "and the button names what it loads");
       await page.click("#uaNet .ui-defer button");
       await mounted(page);
       eq(log.filter((x) => x === "net.js").length, 1, "pressing it loads the network once");

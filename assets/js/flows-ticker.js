@@ -475,7 +475,7 @@
     const d = mode === "read" ? lastPx / S - 1 : null;
     const same = mode === "read" && S !== null && Math.abs(lastPx - S) < 0.005;
     const dTone = same ? "flat" : tone(d, 0.00005);
-    const chgText = chg === null ? null : F.px(Math.abs(chg)) + "  " + F.pct(Math.abs(pct), 2);
+    const chgText = chg === null ? null : F.signed(chg, 2) + "  " + F.pct(pct, 2, true);
     const chgLabel = chg === null ? null : (pp.live ? "Change against the previous close " : "Session change ") + F.px(chg) + ", " + F.pct(pct, 2, true);
     const cells = mode === "live" ? [F.time(at)] : mode === "close" ? [day(pp.day), S !== null && pp.px !== null && Math.abs(pp.px - S) >= 0.005 ? "Session close " + F.px(S) : ""] : mode === "read" ? [F.px(lastPx), same ? "same as close" : F.pct(d, 2, true) + " vs session close", F.time(at)] : [];
     const key = [text, mode, t, chgText, chgLabel, dTone, ...cells].join("\n");
@@ -533,7 +533,7 @@
           notes: ["The zero-gamma level is open-interest dealer gamma re-priced at each hypothetical spot, each contract at its own volatility and expiry, assuming dealers long calls and short puts."] }) }),
       UI.gaugeChip({ ring: ivr.v, color: "--s-blue", value: ivr.v === null ? chipDash(ivr.st.state) : String(Math.round(ivr.v * 100)), label: "IV rank",
         info: () => ({ title: "IV rank", state: ivr.st.state === "ok" ? null : ivr.st.state, lead: ivr.st.state === "ok" ? "IV rank, " + Math.round(ivr.v * 100) + " of 100: where today sits between its 1-year low and high. The feed does not document which tenor of implied volatility it ranks." : ivr.st.reason,
-          facts: [["IV 30d", F.pct(pm.iv30)], ["Momentum", num(pm.ivMomentum) === null ? null : F.pts(pm.ivMomentum) + " pts"]] }) }),
+          facts: [["IV 30d", F.pct(numOr((okOf((STATE.cardX || {}).cone) || {}).iv30, pm.iv30))], ["Momentum", num(pm.ivMomentum) === null ? null : F.pts(pm.ivMomentum) + " pts"]] }) }),
       UI.gaugeChip({ icon: "levels", color: "--accent-soft", value: im === null ? chipDash(stOf(card.panels.pricedMove, "priced move").state) : "±" + F.pct(im), label: (num(pm.sessions) || 10) + "d move",
         info: () => ({ title: "Priced move", state: stOf(card.panels.pricedMove, "priced move").state === "ok" ? null : stOf(card.panels.pricedMove, "priced move").state,
           lead: leadOf(card.panels.pricedMove) || reasonOf(stOf(card.panels.pricedMove, "priced move")),
@@ -882,7 +882,7 @@
     UI.nn(railEl, b, "rail");
   }
   const nnLoad = () => { UI.defer("nn-orb", { when: "idle" }).then(() => { if (window.FlowsUI.nnOrb) window.FlowsUI.nnOrb.scan(); }); };
-  const GLANCE = { mount: null, ready: false, focus: null, read: null, claims: [], idx: null, pop: null, popBtn: null, sheet: null, expiry: null };
+  const GLANCE = { mount: null, ready: false, focus: null, read: null, claims: [], idx: null, pop: null, popBtn: null, sheet: null, expiry: null, worlds: null };
   const SURF = { view: "price", api: null, load: null, tabs: null, seq: 0, pair: false };
   const ROOMY = document.body.dataset.design === "2" && typeof matchMedia === "function" ? matchMedia("(min-width: 2000px) and (min-height: 1100px)") : null;
   const RESPONSE = { api: null, load: null };
@@ -1250,7 +1250,7 @@
     }).finally(() => { if (BARS.load === load) BARS.load = null; });
   }
 
-  const CHART_TITLES = { price: "Price, levels and the month ahead", surface: "Volatility surface and dealer gamma terrain", response: "Price response and liquidity", bars: "Price chart and indicators" };
+  const CHART_TITLES = { price: "Price, levels and the month ahead", surface: "Volatility surface and dealer gamma terrain", response: "Dealer gamma and price response", bars: "Price chart and indicators" };
   const linkedResponse = () => new URLSearchParams(location.search).get("chart") === "response";
 
   function setView(view) {
@@ -1306,7 +1306,7 @@
     const short = !!(response || bars);
     const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] : [{ key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: short ? "Price" : "Price & levels" }];
     if (surface) views.push({ key: "surface", tab: "ftTabSurface", panel: "ftGSurf", label: short ? "Surface" : "Surface & terrain", disabled: gated, title: why });
-    if (response) views.push({ key: "response", tab: "ftTabResponse", panel: "ftGResponse", label: "Response" });
+    if (response) views.push({ key: "response", tab: "ftTabResponse", panel: "ftGResponse", label: "Gamma" });
     const asked = new URLSearchParams(location.search).get("chart"), linked = (asked === "response" && response) || (asked === "bars" && bars) ? asked : null;
     const start = Math.max(0, views.findIndex((it) => it.key === (linked || (bars && !asked && !GLANCE.ready ? "bars" : SURF.view))));
     const seg = UI.segmented("Chart view", views, (i) => setView(views[i].key), start);
@@ -1354,6 +1354,7 @@
     s.shell.setAttribute("aria-label", s.tabs.find((t) => t.dataset.mod === id).textContent);
     for (const b of dockEl.querySelectorAll(".ft-dock-b")) b.setAttribute("aria-pressed", String(b.dataset.mod === id));
     s.body.scrollTop = 0;
+    if (id === "m-worlds" && GLANCE.worlds && GLANCE.expiry) GLANCE.worlds(GLANCE.expiry);
     return true;
   }
 
@@ -1436,6 +1437,12 @@
     const mods = DOCK.filter(([m]) => $(m) || (GLANCE.sheet && GLANCE.sheet.cur === m));
     const gone = DOCK.filter((d) => !mods.includes(d));
     dockEl.hidden = !STATE.glance || !mods.length;
+    let skip = $("ftSkipDock");
+    if (!skip) {
+      const first = document.querySelector("body > .flows-skip");
+      if (first) { skip = h("a", { class: "flows-skip", id: "ftSkipDock", href: "#ftDock", onclick: (e) => { e.preventDefault(); const b = dockEl.querySelector(".ft-dock-b"); if (b) b.focus(); } }, "Skip to modules"); first.after(skip); }
+    }
+    if (skip) skip.hidden = dockEl.hidden;
     dockEl.replaceChildren(h("span", { class: "ft-dock-l" }, "Open in place"),
       ...mods.map(([m, label]) => { const b = h("button", { class: "ft-dock-b", type: "button", "data-mod": m, "aria-pressed": "false" }, label); b.addEventListener("click", () => openSheet(m, b)); return b; }),
       ...gone.map(([m, label]) => { const why = DOCK_WHY[m] || "Not built for this name."; return h("button", { class: "ft-dock-b", type: "button", "aria-disabled": "true", "data-mod": m, title: why, "aria-label": label + ": " + why, onclick: () => { const w = dockEl.querySelector(".ft-dock-why"); if (w) w.textContent = label + ": " + why; } }, label); }),
@@ -1556,6 +1563,7 @@
     }
     if (!row.childElementCount) return;
     row.classList.toggle("is-single", row.childElementCount === 1 && row.firstElementChild.classList.contains("is-wide"));
+    if (eng && entries.length && entries.length < eng.structures.length) verdictEl.append(h("p", { class: "ft-note" }, "Showing the " + entries.length + " ranked first of " + eng.structures.length + " priced structures."));
     verdictEl.append(row);
     if (entries.some((e) => e.kind === "engine" && e.st)) {
       verdictEl.append(h("div", { class: "ft-ideas-k" }, legend([keyOf("--label-1", "ln", "At expiry"), dashKey("--accent", "Today"), keyOf("--accent", "dot", "Implied"), keyOf("--label-2", "dot", "Real world"), UI.calibTag()])));
@@ -1607,7 +1615,8 @@
       if (r.legend && r.legend.length) leg.append(legend(r.legend));
     };
     const seg = list.length > 1 ? UI.segmented(label, list.map((v) => ({ label: v.label })), (i) => { PICKED.set(label, list[i].label); show(i, true); }, cur) : null;
-    return { seg, box, leg, start: () => show(cur), views: list };
+    const go = (label) => { const i = list.findIndex((v) => v.label === label && v.st.state === "ok"); if (i >= 0 && i !== cur) { if (seg) seg.pick(i); show(i, true); } };
+    return { seg, box, leg, go, start: () => show(cur), views: list };
   }
 
   const moneyPx = (v) => F.money(v, true);
@@ -1692,6 +1701,7 @@
     const shown = list.filter((e) => keep.has(e)).sort((a, b) => (a.dte || 0) - (b.dte || 0));
     const views = shown.map((e) => ({ label: (e.dte || "?") + "d", name: title + " " + e.expiry, st: OK, draw: (host) => { curExp = e; return drawWorlds(host, card, eng, e, lead, metricsBox); } }));
     const vw = viewer("Horizon", views, shown.indexOf(list[pick]));
+    GLANCE.worlds = (iso) => { const e = shown.find((x) => x.expiry === iso); if (e && !PICKED.has("Horizon")) vw.go((e.dte || "?") + "d"); };
     mod({ id: "m-worlds", title, span: [12, 8], seg: vw.seg, views: vw.views, body: [metricsBox, vw.box, vw.leg], index: 2,
       info: () => {
         const e = curExp;
@@ -2244,6 +2254,8 @@
     table.append(h("thead", null, h("tr", null, h("th", { scope: "col" }, "Spot"), G.cols.map((c) => h("th", { scope: "col" }, c.kV === 0 ? "IV " + F.pct(c.vol, 1) : sigmaStep(c.kV, " SD vol"))))));
     table.append(h("tbody", null, rowsSorted.map((r) => h("tr", null, h("th", { scope: "row" }, F.px(r.price)), G.cols.map((c, j) => { const cell = G.cells[r.i] && G.cells[r.i][j]; return cell ? h("td", null, F.money(cell.flow, true)) : h("td", { "data-empty": "unavailable" }, DASH); })))));
     host.append(h("div", { class: "visually-hidden" }, table));
+    const sd = V.inputs && num(V.inputs.sigmaDaily) !== null ? V.inputs : null;
+    if (sd) host.append(h("p", { class: "ft-note" }, "Next session. 1 SD = " + F.pct(sd.sigmaDaily, 2) + (num(sd.sigmaDollars) === null ? "" : " ($" + F.px(sd.sigmaDollars) + ")") + "."));
     const chart = h("div");
     host.append(chart);
     return C.mount(chart, (el, w, animate) => {
@@ -2514,7 +2526,7 @@
       ], { min: 88 }), vw.box, vw.leg],
       info: () => ({
         title: "Volatility", state: st.state === "ok" ? null : st.state, asOf: pm.asOf || null, lead: leadOf(vc) || leadOf(P.pricedMove),
-        facts: [["IV 30d", F.pct(pm.iv30)], ["RV 30d", F.pct(pm.rv30)], ["Premium (ex-ante)", vrp && vrp.exAnte ? pts1(vrp.exAnte.vrp) + " pts, z " + F.signed(vrp.exAnte.z, 2) : num(pm.vrp) !== null ? pts1(pm.vrp) + " pts" : null],
+        facts: [["IV 30d", F.pct(iv30)], ["RV 30d", F.pct(pm.rv30)], ["Premium (ex-ante)", vrp && vrp.exAnte ? pts1(vrp.exAnte.vrp) + " pts, z " + F.signed(vrp.exAnte.z, 2) : num(pm.vrp) !== null ? pts1(pm.vrp) + " pts" : null],
           ["Premium ex-event", vrp && vrp.exAnte ? pts1(vrp.exAnte.vrpExEvent) + " pts" : null], ["Seller won", vrp ? F.pct(vrp.hitRate, 0) + " of " + vrp.n + " overlapping windows" + (num(vrp.nEff) !== null && Array.isArray(vrp.hitCi) && num(vrp.hitCi[0]) !== null && num(vrp.hitCi[1]) !== null ? ", about " + vrp.nEff + " independent (80% range " + F.pct(vrp.hitCi[0], 0) + " to " + F.pct(vrp.hitCi[1], 0) + ")" : "") : null],
           ["Band", richnessBand(pm) || DASH], ["Cone view", cone ? (cone.view || DASH) + " (" + F.signed(cone.richCheap * 100, 1) + ")" : null], ["IV rank", rk.v === null ? null : Math.round(rk.v * 100) + " of 100: where today sits between its 1-year low and high"],
           ["RR25 (put − call)", skew ? pts1(skew.rr25) + " pts, z " + F.signed(skew.z, 2) + " (" + (skew.zBasis || "raw") + "), 5-day change " + pts1(skew.mom5) : null], ["RR10 (put − call)", skew && num(skew.rr10) !== null ? pts1(skew.rr10) + " pts" : null],
@@ -3103,7 +3115,7 @@
     const raw = { ticker: card.ticker, cardX: STATE.cardX, spot: spotOf(card) };
     mod({ id: "m-fin", title: "Financials", span: [12, 12], st: OK, body: [host], index: 6,
       info: () => { const f = window.FlowsUI.financials; return f ? f.info(raw) : { title: "Financials", lead: "The financials load when this module comes into view." }; } });
-    UI.defer("fin", { when: "visible", el: host, label: "The financials" }).then(() => { const f = window.FlowsUI.financials; if (f) f.mount(host, raw); });
+    UI.defer("fin", { when: "visible", el: host, label: "The financials module" }).then(() => { const f = window.FlowsUI.financials; if (f) f.mount(host, raw); });
   }
 
   const VOLMAP = { host: null };
@@ -3112,7 +3124,7 @@
     const engine = card.engine;
     if (!UI.defer || !$("ftVolMap") || !engine || !Array.isArray(engine.expiries) || !engine.expiries.length) return;
     const host = VOLMAP.host || (VOLMAP.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The volatility map loads when this module comes into view."), "Volatility map", 140)));
-    const raw = { card, cardX: STATE.cardX && !STATE.cardX.off && typeof STATE.cardX.sessionDate === "string" ? STATE.cardX : null };
+    const raw = { card, cardX: STATE.cardX && !STATE.cardX.off && typeof STATE.cardX.sessionDate === "string" ? STATE.cardX : null, expiry: () => (GLANCE.mount && typeof GLANCE.mount.expiry === "function" ? GLANCE.mount.expiry() : GLANCE.expiry) };
     mod({ id: "m-volmap", title: "Volatility map", span: [12, 12], st: OK, body: [host], index: 4, infoLabel: "the volatility map",
       info: () => { const f = window.FlowsUI.volMap; return f && f.info ? f.info() : { lead: "The volatility map loads when this module comes into view." }; } });
     UI.defer("volmap", { when: "visible", el: host, label: "The volatility map" }).then(() => { const f = window.FlowsUI.volMap; if (f) f.mount(host, raw); });

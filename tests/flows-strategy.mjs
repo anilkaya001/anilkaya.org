@@ -890,6 +890,145 @@ try {
     await page.setViewportSize({ width: 1280, height: 1000 });
   }
 
+  {
+    const live = () => page.evaluate(() => (document.getElementById("fxLive") || {}).textContent || "");
+    const note = () => page.evaluate(() => { const n = document.querySelector(".tl-exn"); return n ? n.textContent.trim() : null; });
+    const onChip = () => page.$eval(".tl-chip.is-on", (c) => c.dataset.expiry);
+    const asks = [["2026-02-30", "a day that is not on the calendar"], ["banana", "text that is not a date"], [shiftDay(NEAR, 1), "a real day with no listing"]];
+    for (const [asked, what] of asks) {
+      await go(`?t=AAA&expiry=${asked}`);
+      eq(await note(), `${asked} is not listed. Showing ${NEAR_LABEL}.`, `an asked expiry that is ${what} is named and the one shown is named beside it`);
+      eq(await onChip(), NEAR, `and the chip on is the one the sentence names for ${asked}`);
+      eq(new URL(page.url()).searchParams.get("expiry"), NEAR, `and the address carries the expiry shown for ${asked}`);
+      eq(await live(), `${asked} is not listed. Showing ${NEAR_LABEL}.`, `and the live region says the same for ${asked}`);
+    }
+    await go(`?t=AAA&expiry=${NEAR}`);
+    eq(await note(), null, "a listed expiry in the link leaves no note");
+    await go("?t=AAA");
+    eq(await note(), null, "a link with no expiry leaves no note");
+    await go("?t=AAA&expiry=2026-02-30");
+    ok((await note()) !== null, "the note is there before the reader picks");
+    await page.click(`.tl-chip[data-expiry="${FAR}"]`);
+    await page.waitForFunction((far) => document.querySelector(".tl-chip.is-on") && document.querySelector(".tl-chip.is-on").dataset.expiry === far, FAR);
+    eq(await note(), null, "picking a chip removes the note");
+    await page.click(`.tl-chip[data-expiry="${NEAR}"]`);
+    await page.waitForFunction((n) => document.querySelector(".tl-chip.is-on").dataset.expiry === n, NEAR);
+    eq(await note(), null, "and picking the first one back does not bring it again");
+
+    await go(`?t=AAA&expiry=${FAR}`);
+    eq(await note(), null, "a listed far expiry in the link leaves no note");
+    await page.click('.tl-tile[data-family="short-put"]');
+    await page.waitForFunction((n) => document.querySelector(".tl-chip.is-on").dataset.expiry === n, NEAR);
+    eq(await note(), `Moved to ${NEAR_LABEL} for short put.`, "a structure whose window excludes the expiry moves it and says so");
+    await page.click('.tl-tile[data-family="call-credit-spread"]');
+    await page.waitForFunction(() => document.querySelector(".tl-tile.is-on").dataset.family === "call-credit-spread");
+    await ready();
+    eq(await note(), null, "and the next pick that fits clears the sentence");
+    await go(`?t=AAA&expiry=${NEAR}`);
+    await page.click('.tl-tile[data-family="short-put"]');
+    await ready();
+    eq(await note(), null, "a structure that fits the expiry shown adds no sentence");
+
+    await go("?t=AAA&expiry=2026-02-30");
+    await page.fill("#sgTicker", "BBB");
+    await page.click(".sg-load");
+    await page.waitForFunction(() => /BBB/.test((document.getElementById("sgStatus") || {}).textContent || "") || document.querySelector("#sgPx .tl-spot"), null, { timeout: 20000 });
+    await ready();
+    eq(await note(), null, "a new symbol does not inherit the asked date of the link");
+
+    await go("?t=AAA&expiry=2026-02-30");
+    await page.click(".sg-load");
+    await ready();
+    ok((await note()) !== null, "a refresh of the same symbol keeps the one note and does not stack another");
+    eq(await page.locator(".tl-exn").count(), 1, "exactly one note stands after a refresh");
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await go("?t=AAA&expiry=2026-02-30");
+      const fit = await page.evaluate(() => {
+        const n = document.querySelector(".tl-exn"), r = n.getBoundingClientRect();
+        return { vis: r.width > 0 && r.height > 0, fit: n.scrollWidth <= n.clientWidth + 1, doc: document.documentElement.scrollWidth <= window.innerWidth + 1 };
+      });
+      ok(fit.vis && fit.fit && fit.doc, `the note is visible, unclipped and moves nothing sideways at ${width}px (${JSON.stringify(fit)})`);
+    }
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => {
+        document.body.dataset.design = "2";
+        const l = document.createElement("link");
+        l.rel = "stylesheet"; l.href = "/assets/css/flows-d2.css";
+        document.head.append(l);
+      });
+    });
+    await go("?t=AAA&expiry=2026-02-30");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".tl-pick")).display === "grid", null, { timeout: 8000 });
+    const d2 = await page.evaluate(() => {
+      const n = document.querySelector(".tl-exn").getBoundingClientRect(), s = document.querySelector(".tl-pick > .tl-stripw").getBoundingClientRect(), p = document.querySelector(".tl-pick"), pr = p.getBoundingClientRect(), pcs = getComputedStyle(p);
+      return { below: n.top >= s.bottom - 1, left: n.left - (pr.left + parseFloat(pcs.paddingLeft)), doc: document.documentElement.scrollWidth <= window.innerWidth + 1 };
+    });
+    ok(d2.below && Math.abs(d2.left) <= 1 && d2.doc, `under design 2 the note stands below the structure strip at the picker's left (${JSON.stringify(d2)})`);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.setViewportSize({ width: 1280, height: 1000 });
+  }
+
+  {
+    await go(`?t=AAA&expiry=${NEAR}&basis=mid&legs=AAA${NY}C00100000@1,AAA${NY}C00110000@-1`);
+    const legsN = () => (new URL(page.url()).searchParams.get("legs") || "").split(",").filter(Boolean).length;
+    const live = () => page.evaluate(() => (document.getElementById("fxLive") || {}).textContent || "");
+    const said = async () => { const c = await slot("Cost"), m = await slot("Max loss"); return { c, m }; };
+    await page.click("#sgAdd");
+    await page.waitForFunction(() => (new URL(location.href).searchParams.get("legs") || "").split(",").length === 3);
+    const a = await live(), s = await said();
+    ok(/^Added Long 1 .* call\. (Credit|Debit) .*, max loss .*\.$/.test(a), `adding a leg says what was added and the cost (${a})`);
+    ok(a.includes(`${s.c.label} ${s.c.value}, max loss ${s.m.value}.`), `and the cost and max loss in it are the ones on the page now (${a} against ${s.c.value} and ${s.m.value})`);
+    await page.click('#sgLegsM .tl-leg[data-leg="0"] [aria-label^="One more"]');
+    await page.waitForFunction(() => /C00100000@2/.test(new URL(location.href).searchParams.get("legs") || ""));
+    const b = await live();
+    ok(/^Long 2 .* call\. (Credit|Debit) /.test(b), `one more says the new size (${b})`);
+    await page.click('#sgLegsM .tl-leg[data-leg="2"] [aria-label^="Remove"]');
+    await page.waitForFunction(() => (new URL(location.href).searchParams.get("legs") || "").split(",").length === 2);
+    const c = await live();
+    ok(/^Removed Long 1 .* call\. (Credit|Debit) /.test(c), `removing a leg names it (${c})`);
+    await page.click('#sgLegsM .tl-leg[data-leg="1"] [aria-label^="One fewer"]');
+    await page.waitForFunction(() => (new URL(location.href).searchParams.get("legs") || "").split(",").length === 1);
+    const d = await live();
+    ok(/^Removed leg\. (Credit|Debit) /.test(d), `one fewer of a one-lot leg says it removed the leg (${d})`);
+    eq(legsN(), 1, "and one leg is left");
+
+    const plant = async (name, from, to, probe) => {
+      eq(typeof from, "string", name);
+      const src = readFileSync(new URL("../assets/js/flows-strategy.js", import.meta.url), "utf8");
+      ok(src.includes(from), `planted build ${name} finds its line`);
+      await page.route("**/assets/js/flows-strategy.js*", async (route) => {
+        const r = await route.fetch();
+        await route.fulfill({ response: r, body: (await r.text()).replace(from, to) });
+      });
+      try { return await probe(); } finally { await page.unroute("**/assets/js/flows-strategy.js*"); }
+    };
+    const probeAdd = async () => {
+      await go(`?t=AAA&expiry=${NEAR}&basis=mid&legs=AAA${NY}C00100000@1,AAA${NY}C00110000@-1`);
+      await page.click("#sgAdd");
+      await page.waitForFunction(() => (new URL(location.href).searchParams.get("legs") || "").split(",").length === 3);
+      const t = await live(), s = await said();
+      return t.includes(`${s.c.label} ${s.c.value}, max loss ${s.m.value}.`);
+    };
+    eq(await probeAdd(), true, "the add-leg sentence carries the page's own cost on the unplanted build");
+    eq(await plant("said before reprice", 'reprice();\n    said("Added " + legName(l));', 'said("Added " + legName(l));\n    reprice();', probeAdd), false,
+       "PLANTED: a sentence read before the re-price carries the old cost and is caught");
+    eq(await plant("add leg silent", 'said("Added " + legName(l));', "", async () => { await probeAdd().catch(() => false); return /^Added /.test(await live()); }), false,
+       "PLANTED: an add that says nothing is caught");
+    eq(await plant("no note", "st.expNote = asked && st.expiry ?", "st.expNote = null && st.expiry ?", async () => { await go("?t=AAA&expiry=2026-02-30"); return (await page.locator(".tl-exn").count()) === 1; }), false,
+       "PLANTED: a swap with no sentence is caught");
+    eq(await plant("moved silently", '? "Moved to "', '? null && "Moved to "', async () => {
+      await go(`?t=AAA&expiry=${FAR}`);
+      await page.click('.tl-tile[data-family="short-put"]');
+      await page.waitForFunction((n) => document.querySelector(".tl-chip.is-on").dataset.expiry === n, NEAR);
+      return (await page.locator(".tl-exn").count()) === 1;
+    }), false, "PLANTED: a silent move to another expiry is caught");
+    await go(`?t=AAA&expiry=${NEAR}`);
+  }
+
   eq(pageErrors.length, 0,
      `no uncaught browser error across every branch above (${pageErrors.join(" | ")})`);
 

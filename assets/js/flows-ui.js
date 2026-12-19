@@ -1441,15 +1441,15 @@
   function defer(group, o = {}) {
     if (queued.has(group)) return queued.get(group);
     const srcs = [...document.querySelectorAll('i[data-defer="' + group + '"]')].map((i) => i.dataset.src), slot = o.el, name = o.label || group;
-    let done;
+    let done, again;
     const ask = (text, label, fn) => {
-      const q = h("p", { class: "ui-defer", role: "status" }, text, h("button", { type: "button", onclick: () => { q.remove(); fn(); } }, label));
+      const q = h("p", { class: "ui-defer", role: "status" }, text, h("button", { type: "button", onclick: () => { slot.tabIndex = -1; slot.focus({ preventScroll: true }); q.remove(); again = 1; fn(); } }, label));
       slot.prepend(q);
     };
     const go = async () => {
-      try { while (srcs.length) { await loadJs(srcs[0]); srcs.shift(); } done(); } catch { slot && ask(name + " is unavailable: its script did not load.", "Retry", go); }
+      try { while (srcs.length) { await loadJs(srcs[0]); srcs.shift(); } done(); if (again) announce(name + " loaded."); } catch { if (slot) { ask(name + " is unavailable: its script did not load.", "Retry", go); if (again) announce(name + " did not load."); } }
     };
-    const start = () => (slot && navigator.connection && navigator.connection.saveData ? ask("Data Saver is on.", "Load " + name, go) : go());
+    const start = () => (slot && navigator.connection && navigator.connection.saveData ? ask("Data Saver is on.", "Load " + name.toLowerCase(), go) : go());
     const idle = () => (window.requestIdleCallback ? requestIdleCallback(start, { timeout: 1500 }) : setTimeout(start, 200));
     const see = () => {
       if (o.when === "now") return start();

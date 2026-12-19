@@ -2528,7 +2528,7 @@ Stylesheets of the Flows pages: the shared system, boards, home, market, ticker,
 | `assets/css/flows-ask.css` |  | flows-design2-render, flows-focus-ring-sweep, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b and 5 more |
 | `assets/css/flows-boards.css` |  | flows-board-hit-render, flows-design2-render, flows-focus-ring-sweep, flows-g2, flows-glass-render, flows-layout-sweep and 7 more |
 | `assets/css/flows-feeds.css` |  | flows-design2-render, flows-events, flows-events-odds-render, flows-feeds-onescreen, flows-flow-below-render, flows-focus-ring-sweep and 15 more |
-| `assets/css/flows-home.css` |  | flows-design2-render, flows-focus-ring-render, flows-focus-ring-sweep, flows-g2, flows-glass-render, flows-home-below-render and 14 more |
+| `assets/css/flows-home.css` |  | flows-design2-render, flows-focus-ring-render, flows-focus-ring-sweep, flows-g2, flows-glass-render, flows-home-below-render and 15 more |
 | `assets/css/flows-market.css` |  | flows-design2-render, flows-focus-ring-sweep, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b and 13 more |
 | `assets/css/flows-ticker-response.css` |  | flows-design2-render, flows-focus-ring-sweep, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b and 6 more |
 | `assets/css/flows-ticker.css` |  | flows-bars-render, flows-design2-render, flows-focus-ring-sweep, flows-g2, flows-gate-render, flows-glance-frame-render and 16 more |
@@ -3072,7 +3072,7 @@ Flows design 2, the one switch that renders the whole of Flows in the Flows 2 la
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-d2.css` |  | flows-design2-render, flows-focus-ring-sweep, flows-g2, flows-glass-render, flows-home-bento-render, flows-layout-sweep and 8 more |
+| `assets/css/flows-d2.css` |  | flows-design2-render, flows-focus-ring-sweep, flows-g2, flows-glass-render, flows-home-bento-render, flows-home-onescreen and 9 more |
 | `tests/flows-design2-render.mjs` |  | flows-design2-render |
 | `tests/lib/design2-audit.mjs` | `tests/lib/design2-audit.mjs#DESIGN_PREFIX`, `tests/lib/design2-audit.mjs#FLOATS`, `tests/lib/design2-audit.mjs#FLOAT_GAP`, `tests/lib/design2-audit.mjs#SCROLLS`, `tests/lib/design2-audit.mjs#TABLISTS`, `tests/lib/design2-audit.mjs#VIEWPORTS`, `tests/lib/design2-audit.mjs#audit`, `tests/lib/design2-audit.mjs#closeFloats`, `tests/lib/design2-audit.mjs#floatFaults`, `tests/lib/design2-audit.mjs#floatRead`, `tests/lib/design2-audit.mjs#focusAudit`, `tests/lib/design2-audit.mjs#openDialogs`, `tests/lib/design2-audit.mjs#pressFirst`, `tests/lib/design2-audit.mjs#pressTab`, `tests/lib/design2-audit.mjs#scrollsAt`, `tests/lib/design2-audit.mjs#sheetProblems`, `tests/lib/design2-audit.mjs#tabNames` | flows-design2-render, flows-waterfall-render-a, flows-waterfall-render-b, flows-waterfall-render-c, flows-wide-render |
 | `tests/lib/design2-world.mjs` | `tests/lib/design2-world.mjs#DESK_QUERY`, `tests/lib/design2-world.mjs#STRATEGY_EXPIRIES`, `tests/lib/design2-world.mjs#STRATEGY_TICKER`, `tests/lib/design2-world.mjs#deskWorld`, `tests/lib/design2-world.mjs#strategyWorld` | flows-design2-render, flows-focus-resize-sweep-a, flows-focus-resize-sweep-b, flows-focus-resize-sweep-c, flows-focus-resize-sweep-d, flows-focus-ring-sweep |

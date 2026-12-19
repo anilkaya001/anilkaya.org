@@ -308,7 +308,8 @@
 
   function lists(M) {
     const ok = M.all.filter(match);
-    return { now: ok.filter((x) => !x.event).sort(byA), apart: ok.filter((x) => x.event).sort(byA), ok };
+    const ev = ok.filter((x) => x.event).sort(byA);
+    return { now: S.earn ? ev : ok.filter((x) => !x.event).sort(byA), apart: S.earn ? [] : ev, ok };
   }
 
   const fday = (s) => F.day(s);
@@ -502,11 +503,13 @@
     apartBox.style.height = (nApart ? nApart * rh : 40) + "px";
     apartBox.innerHTML = nApart ? lt.apart.slice(0, nApart).map((x, i) => rowHtml(x, i)).join("") : '<p class="mv-empty">' + (S.earn || !M.all.some((x) => x.event) ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name with a move matches the filters.") + "</p>";
     $("mvApartNote").textContent = lt.apart.length ? Math.min(3, lt.apart.length) + " of " + lt.apart.length : "";
+    $("mvApart").parentNode.hidden = S.earn;
+    $("mvNowH").textContent = S.earn ? "Earnings, IV-days" : "Large now, IV-days";
     const nowBox = $("mvNow");
     const room = Math.floor(nowBox.clientHeight / rh);
     const n = Math.max(1, Math.min(lt.now.length, room || 1));
     S.topN = n;
-    nowBox.innerHTML = lt.now.length ? lt.now.slice(0, n).map((x, i) => rowHtml(x, i)).join("") : '<p class="mv-empty">' + (S.earn ? "Earnings names are ranked below." : "No name matches the filters.") + "</p>";
+    nowBox.innerHTML = lt.now.length ? lt.now.slice(0, n).map((x, i) => rowHtml(x, i)).join("") : '<p class="mv-empty">' + (S.earn ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name matches the filters.") + "</p>";
     $("mvNowNote").textContent = S.listHeld && S.dirty ? "Order held while you read." : lt.now.length ? n + " of " + lt.now.length : "";
     $("mvMore").hidden = lt.now.length <= n;
     named(apartBox);
@@ -668,7 +671,7 @@
     const e = cards.get(x.t);
     const cf = e && e.state === "ok" ? e.cf : null;
     let h = '<div class="mv-rhead" data-t="' + esc(x.t) + '"><span class="big">' + esc(x.t) + '</span><span class="mv-st ' + dir + '">' + SHAPE[dir] + " " + pct(x.chg) + '</span>' + (x.event ? '<span class="mv-st ev">' + esc(tagText(x)) + "</span>" : "") + '<span class="why">' + esc(x.sector || "No sector") + " · " + esc(CAPTION) + "</span>" + partsHtml(peerParts(M.rows, x.t)) + '<a class="mv-open" href="' + tickerHref(x.t) + '">Open ticker ↗</a>' + (document.getElementById("fxFlowlab") ? '<a class="mv-open" href="/flows/flowlab/#view=screen&t=' + encodeURIComponent(String(x.t).toUpperCase().replace(/[^A-Z0-9.\-]/g, "")) + '">Open in Flow Lab ↗</a>' : "") + "</div>";
-    h += '<div class="mv-rc first"><h3>Against its day</h3>' + kv("Move", SHAPE[dir] + " " + pct(x.chg)) + kv("Typical day", x.sig !== null ? pctText(x.sig) : DASH) + kv("In typical days", x.z !== null ? signed(x.z) : DASH) + kv("Implied day", iday !== null ? pctText(iday) : DASH) + kv("Times implied", x.a.toFixed(1) + "×") + kv("IV-days", signed(x.m)) + "</div>";
+    h += '<div class="mv-rc first"><h3>Against its day</h3>' + kv("Move", SHAPE[dir] + " " + pct(x.chg)) + kv("Typical day", x.sig !== null ? pctText(x.sig) : dashWhy("none")) + kv("In typical days", x.z !== null ? signed(x.z) : dashWhy("none")) + kv("Implied day", iday !== null ? pctText(iday) : DASH) + kv("IV-days", signed(x.m)) + "</div>";
     h += '<div class="mv-rc"><h3>How often</h3><span class="say" data-k="say">' + esc(rr ? rr.text.charAt(0).toUpperCase() + rr.text.slice(1) + "." : rarityWhy(x)) + "</span>" + kv("Past 2 typical", x.f2 !== null ? x.f2 + " of 252" : DASH) + kv("Past 3 typical", x.f3 !== null ? x.f3 + " of 252" : DASH) + "</div>";
     if (!e || e.state === "pending") {
       h += '<div class="mv-rc chart"><h3>21 sessions</h3><span class="sub">Reading the Flows card…</span></div><div class="mv-rc"><h3>Flows card</h3><span class="sub">Reading the Flows card…</span></div>';
@@ -791,7 +794,7 @@
     const room = Math.max(1, Math.floor((innerHeight - 24 - 170) / 44));
     const n = Math.min(lt.now.length, cols * room);
     $("mvMoreT").textContent = "Largest " + n + " of " + lt.now.length + ", in IV-days";
-    $("mvMoreP").textContent = "Choose one to read it. " + CAPTION;
+    $("mvMoreP").textContent = "Choose one to read it. " + (n < lt.now.length ? "As many as fit; filter for the rest. " : "") + CAPTION;
     $("mvMoreG").innerHTML = lt.now.slice(0, n).map((x) => '<button type="button" data-t="' + esc(x.t) + '" aria-pressed="' + (x.t === S.sel) + '"><b>' + esc(x.t) + "</b><span class=\"" + toneOf(dirOf(x.m)) + '-t">' + SHAPE[dirOf(x.m)] + " " + signed(x.m) + "</span></button>").join("");
     $("mvMoreDlg").showModal();
     const f = $("mvMoreG").querySelector('[aria-pressed="true"]') || $("mvMoreG").firstElementChild;
@@ -813,9 +816,9 @@
 
   function openInfo() {
     $("mvInfoB").innerHTML = [
-      "Across: the move in the name's own typical days. A typical day is a robust one-day scale from the last 252 sessions.",
+      "Across: the move in the name's own typical days. A typical day is the name's ordinary daily move over 252 sessions. It uses the median, so one wild day barely moves it.",
       "Up: the move as a multiple of the implied day. The implied day is prior-close 30-day IV over the square root of 252.",
-      "IV-days is the move divided by the implied day. The lists rank by it.",
+      "IV-days is the move divided by the implied day. Up is its size without the sign. The lists rank by it.",
       SIZE_LINE + " A triangle points the way the name moved. A ring marks earnings within " + sessionsText(S.hz) + ", or a report just made. Those names are ranked apart.",
       "How often counts days in the last year beyond that many typical days. It is never a model probability.",
       REF_LINE,

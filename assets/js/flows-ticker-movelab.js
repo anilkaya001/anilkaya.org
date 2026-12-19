@@ -14,7 +14,7 @@
   const UNIVERSE_URL = "/api/flows/universe?cols=ed,f2,f3,rd,sig,t";
   const MULT = "×";
   const MINUS = "\u2212";
-  const WHEN = { premarket: "before the open", afterhours: "after the close", postmarket: "after the close" };
+  const WHEN = { premarket: "before the open", afterhours: "after the close", postmarket: "after the close", unknown: "time not stated" };
 
   const num = (v) => {
     if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;

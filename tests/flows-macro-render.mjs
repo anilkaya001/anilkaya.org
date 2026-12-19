@@ -650,5 +650,284 @@ ok((await focusFaults({ [MACRO_JS]: [[' aria-label="Retry the macro read"', ""]]
   ok(reads === 1, "PLANTED WRONG BUILD caught: a Retry that re-runs nothing");
 }
 
+
+const NO_KEEPER = { "/assets/js/none.js": [] };
+const MACRO_CSS = "/assets/css/flows-macro.css";
+const tick = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+const scrolled = (page) => page.evaluate(() => new Promise((res) => { let last = -1, n = 0; const step = () => { if (scrollY === last) n++; else { n = 0; last = scrollY; } if (n >= 6) res(); else requestAnimationFrame(step); }; step(); }));
+const gotoTab = async (page, tab) => {
+  await page.evaluate((t) => document.getElementById("mcT-" + t).click(), tab);
+  await page.waitForFunction((t) => { const v = document.querySelector(".mc-view:not([inert])"); return v && v.dataset.v === t; }, tab);
+  await tick(page);
+};
+const clickEl = async (page, sel) => {
+  await page.evaluate((q) => document.querySelector(q).click(), sel);
+  await tick(page);
+};
+const spreadPayload = (s2s10, s3m10, state) => {
+  const c = structuredClone(base);
+  Object.assign(c.rates.spreads, { s2s10, s3m10, state });
+  return c;
+};
+const spreadRead = async (page) => {
+  await gotoTab(page, "rates");
+  await page.waitForSelector("#mcB-curve .mc-line");
+  return page.evaluate(() => {
+    const dl = document.querySelector("#mcB-sprd dl");
+    const dd = (k) => { const t = [...dl.querySelectorAll("dt")].find((d) => d.textContent.trim() === k); return t ? t.nextElementSibling.textContent.replace(/\s+/g, " ").trim() : null; };
+    return {
+      line: document.querySelector("#mcB-curve .mc-line").textContent.replace(/\s+/g, " ").trim(),
+      chips: [...document.querySelectorAll("#mcB-curve .mc-line .mc-chip")].map((c) => c.textContent.trim()),
+      tones: [...document.querySelectorAll("#mcB-curve .mc-line .mc-chip")].map((c) => c.className.replace("mc-chip", "").trim()),
+      dts: [...dl.querySelectorAll("dt")].map((d) => d.textContent.trim()),
+      dd3: dd("3m10s"),
+    };
+  });
+};
+const SPREAD_CASES = {
+  disagree: [29, -10, "normal"],
+  inverted: [-20, -30, "inverted"],
+  flat: [3, null, "flat"],
+};
+const spreadCheck = async (page, which) => {
+  const r = await spreadRead(page);
+  if (which === "disagree") {
+    ok(/^2s10s\s+\+29 bp\s+\u25b2 Normal\s+\u00b7\s+3m10s\s+\u221210 bp\s+\u25bc Inverted/.test(r.line), "each chip follows its own spread: " + r.line);
+    eq(r.chips, ["\u25b2 Normal", "\u25bc Inverted"], "a normal 2s10s and an inverted 3m10s carry their own chips");
+    eq(r.tones, ["ok", "bad"], "and their own tones");
+    ok(r.dts.includes("State (2s10s)") && !r.dts.includes("State"), "the Spreads row names the spread the state is read from: " + r.dts.join("|"));
+    ok(r.dd3.includes("\u25bc Inverted"), "the 3m10s row of the Spreads panel carries its own chip: " + r.dd3);
+  } else if (which === "inverted") {
+    eq(r.chips, ["\u25bc Inverted", "\u25bc Inverted"], "two inverted spreads carry two Inverted chips");
+    ok(/^2s10s\s+\u221220 bp\s+\u25bc Inverted\s+\u00b7\s+3m10s\s+\u221230 bp\s+\u25bc Inverted/.test(r.line), "in the order spread then chip: " + r.line);
+  } else {
+    eq(r.chips, ["\u25a0 Flat"], "a flat 2s10s carries one Flat chip and a missing 3m10s carries none");
+    ok(/^2s10s\s+\+3 bp\s+\u25a0 Flat\s+\u00b7\s+3m10s\s+\u2014/.test(r.line), "the missing 3m10s is a dash: " + r.line);
+    ok(r.dd3.startsWith("\u2014") && !/Normal|Inverted|Flat/.test(r.dd3), "and its Spreads row is a dash with no chip: " + r.dd3);
+  }
+};
+for (const [which, [a, b, st]] of Object.entries(SPREAD_CASES)) {
+  const { page, context, errors } = await openMacro(browser, { payload: spreadPayload(a, b, st), patch: NO_KEEPER });
+  await settle(page);
+  await spreadCheck(page, which);
+  eq(errors, [], "spreads " + which + ": no page error");
+  await context.close();
+}
+await planted("the state chip placed before 2s10s", { [MACRO_JS]: [['<b>2s10s</b> ${s210 === null', '${chipOf(s210)} <b>2s10s</b> ${s210 === null'], ['" bp"}${chipOf(s210)} \u00b7 <b>3m10s</b>', '" bp"} \u00b7 <b>3m10s</b>']] }, (page) => spreadCheck(page, "disagree"), spreadPayload(...SPREAD_CASES.disagree));
+await planted("the Spreads state row with no spread named", { [MACRO_JS]: [['row("State (2s10s)"', 'row("State"']] }, (page) => spreadCheck(page, "disagree"), spreadPayload(...SPREAD_CASES.disagree));
+await planted("one chip for both spreads", { [MACRO_JS]: [['${chipOf(s310)}${r.fedFunds', '${r.fedFunds']] }, (page) => spreadCheck(page, "disagree"), spreadPayload(...SPREAD_CASES.disagree));
+
+const breadthLine = (page) => page.evaluate(() => { const l = [...document.querySelectorAll(".mc-view:not([inert]) .mc-line")].find((e) => e.textContent.includes("Dollar up against")); return l ? l.textContent.replace(/\s+/g, " ").trim() : null; });
+const breadthCheck = async (page) => {
+  const want = COPY["fx.breadth"].replace("{up}", String(base.fx.breadth.up)).replace("{n}", String(base.fx.breadth.n));
+  ok(want.endsWith("USDTRY not counted."), "the dollar breadth copy ends by saying USDTRY is not counted");
+  await gotoTab(page, "overview");
+  eq(await breadthLine(page), want, "the Overview's Currencies line is the copy with the payload's counts");
+  await gotoTab(page, "fx");
+  const fx = await breadthLine(page);
+  ok(fx !== null && fx.startsWith(want), "the FX tab's Pairs line starts with the same sentence: " + fx);
+  ok(!/majors/.test(await page.evaluate(() => document.getElementById("mc").innerText)), "and no text on either tab calls the pairs majors");
+};
+{
+  const { page, context } = await openMacro(browser, { patch: NO_KEEPER });
+  await settle(page);
+  await breadthCheck(page);
+  await context.close();
+}
+await planted("the dollar count off by one", { [MACRO_JS]: [['say("fx.breadth", { up: br.up, n: br.n })', 'say("fx.breadth", { up: br.up, n: br.n + 1 })']] }, breadthCheck);
+
+const TINY = [[360, 205], [320, 256]];
+const tinyCheck = async (page, w, h, tab) => {
+  await gotoTab(page, tab);
+  await page.evaluate(() => window.scrollTo(0, 1e5));
+  await scrolled(page);
+  const m = await page.evaluate(() => {
+    const st = document.getElementById("mcStage").getBoundingClientRect();
+    const view = document.querySelector(".mc-view:not([inert])").getBoundingClientRect();
+    const doc = document.documentElement;
+    return { scrolls: document.scrollingElement.scrollHeight > innerHeight, sideways: doc.scrollWidth > innerWidth + 1, stage: st.height, bottom: st.bottom, view: view.height, ih: innerHeight };
+  });
+  ok(m.scrolls, `${w}x${h} ${tab}: the page scrolls vertically`);
+  ok(!m.sideways, `${w}x${h} ${tab}: and not sideways`);
+  ok(m.stage >= 359, `${w}x${h} ${tab}: the stage keeps its height (${m.stage})`);
+  ok(m.bottom <= m.ih - 50 + 1, `${w}x${h} ${tab}: scrolled to the end the stage ends above the tab bar (${m.bottom} of ${m.ih})`);
+  ok(m.view >= 300, `${w}x${h} ${tab}: the visible view is at least 300 px tall (${m.view})`);
+  return m;
+};
+const tinySweep = async (page, w, h) => {
+  for (const tab of TABS) await tinyCheck(page, w, h, tab);
+  await gotoTab(page, "rates");
+  const line = await page.evaluate(() => document.querySelector("#mcB-curve .mc-line").textContent.replace(/\s+/g, " "));
+  ok(/2s10s/.test(line) && /Normal|Inverted|Flat/.test(line), `${w}x${h}: the curve's state and 2s10s are on the page`);
+  const curve = await page.evaluate(() => document.querySelector("#mcCurve").getBoundingClientRect().height);
+  ok(curve > 0, `${w}x${h}: the curve is drawn (${curve} px)`);
+  await gotoTab(page, "overview");
+  await page.evaluate(() => { const b = document.querySelector('#mcSub button[data-sub="cal"]'); if (b) b.click(); });
+  await tick(page);
+  const cal = await page.evaluate(() => document.getElementById("mcM-cal").getBoundingClientRect().height);
+  ok(cal > 0, `${w}x${h}: the Calendar module can be reached (${cal} px)`);
+};
+for (const [w, h] of TINY) {
+  const { page, context, errors } = await openMacro(browser, { viewport: { width: w, height: h }, patch: NO_KEEPER });
+  await settle(page);
+  await tinySweep(page, w, h);
+  eq(errors, [], `${w}x${h}: no page error`);
+  await context.close();
+}
+await planted("the one-screen lock kept in a short window", { [MACRO_CSS]: [[".flows-main { height: auto; min-height: 100dvh; overflow: visible; }", ".flows-main { }"]] }, (page) => tinySweep(page, 360, 205), null, { viewport: { width: 360, height: 205 } });
+await planted("the stage floor removed in a short window", { [MACRO_CSS]: [["min-height: 360px;", "min-height: 0;"]] }, (page) => tinySweep(page, 360, 205), null, { viewport: { width: 360, height: 205 } });
+
+const coverCheck = async (page) => {
+  await gotoTab(page, "rates");
+  const free = async (sel) => {
+    await page.evaluate((q) => document.querySelector(q).focus(), sel);
+    await scrolled(page);
+    return page.evaluate((q) => {
+      const el = document.querySelector(q);
+      const r = el.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { on: at !== null && (at === el || el.contains(at)), bottom: r.bottom, ih: innerHeight, focused: document.activeElement === el };
+    }, sel);
+  };
+  for (const tab of ["futures", "odds", "season"]) {
+    const r = await free("#mcT-" + tab);
+    ok(r.focused && r.on && r.bottom <= r.ih - 50, `the ${tab} tab is focused and not under a bar (${JSON.stringify(r)})`);
+  }
+  for (const sel of ['#mcSub button[data-sub="ind"]', "#mcA-curve"]) {
+    const r = await free(sel);
+    ok(r.focused && r.on && r.bottom <= r.ih - 50, `${sel} is focused and not under the tab bar (${JSON.stringify(r)})`);
+  }
+};
+{
+  const { page, context } = await openMacro(browser, { viewport: { width: 360, height: 205 }, patch: NO_KEEPER });
+  await settle(page);
+  await coverCheck(page);
+  await context.close();
+}
+await planted("no scroll padding above the tab bar", { [MACRO_CSS]: [[" scroll-padding-bottom: calc(var(--tab-h) + var(--safe-b) + var(--sp-3));", ""]] }, coverCheck, null, { viewport: { width: 360, height: 205 } });
+
+const subFocus = async (page) => {
+  const h = await page.$('#mcSub button[data-sub="cal"]');
+  ok(h !== null, "the Calendar sub-tab exists");
+  await h.click();
+  await tick(page);
+  const st = await page.evaluate((el) => ({ same: document.activeElement === el, sub: el.dataset.sub, sel: el.getAttribute("aria-selected"), main: document.querySelector('#mcSub button[data-sub=""]').getAttribute("aria-selected"), attached: el.isConnected }), h);
+  ok(st.same && st.attached, "focus stays on the sub-tab that was activated");
+  eq([st.sub, st.sel, st.main], ["cal", "true", "false"], "which is selected and the Main modules tab is not");
+  const vp = page.viewportSize();
+  await page.setViewportSize({ width: vp.width + 20, height: vp.height });
+  await tick(page);
+  ok(await page.evaluate((el) => document.activeElement === el && el.isConnected, h), "a resize does not move focus off the sub-tab");
+};
+{
+  const { page, context } = await openMacro(browser, { viewport: { width: 1024, height: 768 }, patch: NO_KEEPER });
+  await settle(page);
+  await subFocus(page);
+  await context.close();
+}
+await planted("the sub-tab strip rebuilt on every call", { [MACRO_JS]: [["if (sub.dataset.sig !== sig) {", "if (true) {"]] }, subFocus, null, { viewport: { width: 1024, height: 768 } });
+const econFocus = async (page) => {
+  await gotoTab(page, "rates");
+  const h = await page.$('#mcSub button[data-sub="ind"]');
+  ok(h !== null, "the Economy sub-tab exists at 390 px");
+  await h.click();
+  await tick(page);
+  eq(await page.evaluate(() => document.activeElement.dataset.sub), "ind", "focus stays on the Economy sub-tab");
+  await page.keyboard.press("Tab");
+  await tick(page);
+  const next = await page.evaluate(() => ({ inStrip: Boolean(document.activeElement.closest("#mcSub")), body: document.activeElement === document.body }));
+  ok(!next.inStrip && !next.body, "the next Tab moves on from the Economy sub-tab, not back to the first sub-tab: " + JSON.stringify(next));
+};
+{
+  const { page, context } = await openMacro(browser, { viewport: { width: 390, height: 844 }, patch: NO_KEEPER });
+  await settle(page);
+  await econFocus(page);
+  await context.close();
+}
+await planted("the sub-tab strip rebuilt on every call (390 px)", { [MACRO_JS]: [["if (sub.dataset.sig !== sig) {", "if (true) {"]] }, econFocus, null, { viewport: { width: 390, height: 844 } });
+
+const curveAll = async (page) => {
+  await gotoTab(page, "rates");
+  const st = await page.evaluate(() => { const b = document.getElementById("mcA-curve"); const r = b.getBoundingClientRect(); return { hidden: b.hidden, w: r.width, h: r.height }; });
+  ok(!st.hidden && st.w > 0 && st.h > 0, "the Treasury curve has a visible Show all button: " + JSON.stringify(st));
+  await page.click("#mcA-curve");
+  await page.waitForSelector("#mcDlg[open]");
+  const t = await page.evaluate(() => ({ heads: [...document.querySelectorAll("#mcDlgB thead th")].map((x) => x.textContent.trim()), rows: [...document.querySelectorAll("#mcDlgB tbody tr")].map((r) => [...r.children].map((c) => c.textContent.trim())) }));
+  eq(t.heads, ["Maturity", "Latest", "Date", "21 sessions back", "252 sessions back"], "the table has the curve's five columns");
+  eq(t.rows.length, base.rates.curve.length, "one row for every maturity of the payload");
+  eq(t.rows[0][1], fixed(base.rates.curve[0][1], 2) + "%", "the first row's Latest is the payload's yield");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.getElementById("mcDlg").open);
+  await tick(page);
+  eq(await page.evaluate(() => document.activeElement.id), "mcA-curve", "closing the table returns focus to Show all");
+};
+for (const [w, h] of [[1440, 820], [390, 844]]) {
+  const { page, context } = await openMacro(browser, { viewport: { width: w, height: h }, patch: NO_KEEPER });
+  await settle(page);
+  await curveAll(page);
+  await context.close();
+}
+await planted("the curve's Show all hidden again by the fitter", { [MACRO_JS]: [['$("mcM-curve").dataset.table = "1";', '$("mcA-curve").hidden = false;']] }, curveAll);
+{
+  const failed = structuredClone(base);
+  failed.rates = { status: "failed", why: "failed" };
+  const { page, context, errors } = await openMacro(browser, { payload: failed, patch: NO_KEEPER });
+  await settle(page);
+  await gotoTab(page, "rates");
+  eq(await page.evaluate(() => document.getElementById("mcA-curve").hidden), true, "with the rates read failed the curve offers no Show all");
+  eq(errors, [], "and the page makes no error");
+  await context.close();
+}
+
+const dialogEco = async (page, w, h) => {
+  await gotoTab(page, "rates");
+  await clickEl(page, '#mcSub button[data-sub="ind"]');
+  const outside = await page.evaluate(() => { const r = document.querySelector("#mcM-ind .mc-eco:not(.is-cut)"); return r ? [...r.children].map((c) => getComputedStyle(c).display) : []; });
+  ok(outside.length === 5 && outside[3] === "none" && outside[4] === "none" && outside[0] !== "none", `${w}x${h}: on the stage the XS rows still hide their last columns (${outside.join(",")})`);
+  await clickEl(page, "#mcA-ind");
+  await page.waitForSelector("#mcDlg[open]");
+  await tick(page);
+  const d = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll("#mcDlgB .mc-eco")];
+    const dlg = document.getElementById("mcDlg").getBoundingClientRect();
+    return {
+      n: rows.length,
+      kids: rows.map((r) => r.children.length),
+      shown: rows.map((r) => [...r.children].every((c) => getComputedStyle(c).display !== "none")),
+      dates: rows.map((r) => r.children[3].textContent.trim()),
+      svgs: rows.filter((r) => r.querySelector("svg")).length,
+      cutDates: rows.filter((r) => r.children[3].scrollWidth > r.children[3].clientWidth + 1).length,
+      height: document.getElementById("mcDlgB").clientHeight,
+      rowH: Math.max(...rows.map((r) => r.getBoundingClientRect().height)),
+      inside: dlg.top >= -1 && dlg.left >= -1 && dlg.bottom <= innerHeight + 1 && dlg.right <= innerWidth + 1,
+    };
+  });
+  eq(d.n, 8, `${w}x${h}: the dialog lists eight series`);
+  ok(d.kids.every((k) => k === 5), `${w}x${h}: every row keeps its five cells`);
+  ok(d.shown.every(Boolean), `${w}x${h}: and none is hidden`);
+  ok(d.dates.every((t) => /\d+ d old/.test(t)), `${w}x${h}: every row prints its date and age (${d.dates.join("|")})`);
+  eq(d.svgs, 8, `${w}x${h}: and its trend sparkline`);
+  ok(d.inside, `${w}x${h}: the dialog sits inside the window`);
+  eq(d.cutDates, 0, `${w}x${h}: no date cell is cut by its column`);
+  return d;
+};
+{
+  const { page, context } = await openMacro(browser, { viewport: { width: 360, height: 205 }, patch: NO_KEEPER });
+  await settle(page);
+  const d = await dialogEco(page, 360, 205);
+  ok(d.height >= 70, `360x205: the dialog body shows more than one row (${d.height} px)`);
+  await context.close();
+}
+{
+  const { page, context } = await openMacro(browser, { viewport: { width: 390, height: 844 }, patch: NO_KEEPER });
+  await settle(page);
+  const d = await dialogEco(page, 390, 844);
+  ok(d.rowH <= 70, `390x844: a dialog row is at most two lines (${d.rowH} px)`);
+  await context.close();
+}
+await planted("the XS column rule reaching the dialog", { [MACRO_CSS]: [['.mc[data-fit="XS"] .mc-stage .mc-eco > :nth-child(n+4)', '.mc[data-fit="XS"] .mc-eco > :nth-child(n+4)']] }, (page) => dialogEco(page, 390, 844), null, { viewport: { width: 390, height: 844 } });
+await planted("a dialog row of five cells on one line at 390 px", { [MACRO_CSS]: [["grid-template-columns: repeat(3, minmax(0, 1fr)); height: auto;", "height: auto;"]] }, (page) => dialogEco(page, 390, 844), null, { viewport: { width: 390, height: 844 } });
+await planted("the dialog padding kept in a short window", { [MACRO_CSS]: [["padding: 8px 12px; gap: 6px; max-height: calc(100dvh - 16px);", "padding: 18px 20px;"]] }, async (page) => { const d = await dialogEco(page, 360, 205); ok(d.height >= 70, "body"); }, null, { viewport: { width: 360, height: 205 } });
+
 await browser.close();
 console.log(`flows-macro-render: ${checks} checks`);

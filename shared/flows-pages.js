@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "540";
+export const ASSET_VERSION = "541";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -478,11 +478,13 @@ ${tabbar(active)}
 ${dock(active)}`;
 };
 
-export function loginPage({ error = "" } = {}) {
+export function loginPage({ error = "", name = "" } = {}) {
 
   const message = error
     ? `<p class="flows-alert" role="alert">${escapeHTML(error)}</p>`
     : "";
+  const kept = name ? ` value="${escapeHTML(String(name).slice(0, 64))}"` : "";
+  const focus = name ? " autofocus" : "";
   return `${head("Flows — Sign in", "Restricted options-flow intelligence.")}
 <body class="flows-body">
 <a class="flows-skip" href="#authMain">Skip to content</a>
@@ -493,13 +495,13 @@ ${sitePill()}
     <h1>Flows</h1>
     <p class="flows-auth__lede">Options-flow intelligence. Access is by assigned credential.</p>
     <p class="flows-auth__lede"><a href="/flows/about/" style="display:inline-flex;align-items:center;min-height:24px">What Flows is</a></p>
-    ${message}
+    ${message}${name ? "<style>@supports selector(:user-invalid){.flows-auth__card:has(:user-invalid,:user-valid) .flows-alert{display:none}}</style>" : ""}
     <form method="POST" action="/flows/login" class="flows-form">
       <label for="u">Username</label>
-      <input id="u" name="username" type="text" autocomplete="username"
+      <input id="u" name="username" type="text"${kept} autocomplete="username"
              autocapitalize="none" autocorrect="off" spellcheck="false" required>
       <label for="p">Password</label>
-      <input id="p" name="password" type="password" autocomplete="current-password" required>
+      <input id="p" name="password" type="password" autocomplete="current-password"${focus} required>
       <button type="submit" class="flows-submit">Sign in</button>
     </form>
   </div>
@@ -1356,7 +1358,7 @@ export function movesPage({ username = "" } = {}) {
       <section class="mv-panel" id="mvMain" aria-label="Every name, this snapshot">
         <div class="mv-ph">
           <div class="mv-seg" role="group" aria-label="Direction" id="mvDir"><button type="button" data-dir="up" aria-pressed="false">\u25b2 Up</button><button type="button" data-dir="down" aria-pressed="false">\u25bc Down</button></div>
-          <button type="button" class="mv-tog" id="mvEarn" aria-pressed="false">Earnings week</button>
+          <button type="button" class="mv-tog" id="mvEarn" aria-pressed="false">Earnings soon</button>
           <label class="mv-sel"><span class="visually-hidden">Sector</span><select id="mvSector" aria-label="Sector"><option value="">All sectors</option></select></label>
           <button type="button" class="link" id="mvClear">Clear</button>
           <div class="r"><span class="mv-count" id="mvCount"></span><button type="button" class="mv-tog" id="mvFreeze" aria-pressed="false">Freeze</button></div>
@@ -1367,7 +1369,7 @@ export function movesPage({ username = "" } = {}) {
       <section class="mv-panel mv-lists" id="mvLists" aria-label="Largest moves">
         <div class="mv-lh"><div class="mv-seg" role="group" aria-label="List" id="mvListSeg"><button type="button" data-lv="names" aria-pressed="true">Names</button><button type="button" data-lv="sectors" aria-pressed="false">Sectors</button></div></div>
         <div class="mv-box mv-box-now">
-          <div class="mv-bh"><h2>Large now</h2><span class="note" id="mvNowNote"></span><button type="button" class="link" id="mvMore" aria-haspopup="dialog">Show more</button></div>
+          <div class="mv-bh"><h2 id="mvNowH">Large now, IV-days</h2><span class="note" id="mvNowNote"></span><button type="button" class="link" id="mvMore" aria-haspopup="dialog">Show more</button></div>
           <div class="mv-listbox" id="mvNow" role="group" aria-label="Largest moves in IV-days"></div>
         </div>
         <div class="mv-box mv-box-apart">

@@ -32,6 +32,9 @@ const STATIC_DIALOG = /<dialog[\s\S]*?<\/dialog>/g;
   ok(/<title>Flows — Premium ledger<\/title>/.test(HTML), "the title says Premium ledger");
   ok(/<h1 id="fxTitle">Premium ledger<\/h1>/.test(HTML) && /data-fx-hero/.test(HTML), "the heading and its hero hook");
   ok(/data-flows-page="ledger"/.test(HTML), "the page owns the one-screen shell hook");
+  ok(/<tr class="gr"><td aria-hidden="true"><\/td>/.test(HTML), "the first empty header cell of the grid is hidden from a screen reader");
+  ok(/<td class="corner" role="columnheader"><span class="visually-hidden">Entry<\/span><\/td>/.test(HTML), "and the corner of the column-head row is a column header named Entry");
+  ok(/<table class="sf-t sf-st"[^>]*data-skel="1"[^>]*aria-labelledby="sfSideT"/.test(HTML), "and the skeleton sector table is named by its panel heading");
   const nav = /<aside class="fx-side"[\s\S]*?<\/aside>/.exec(HTML)[0];
   ok(/href="\/flows\/ledger\/"[^>]*aria-current="page"/.test(nav) && nav.includes(">Ledger<"), "the rail names Ledger on its own page");
   ok(/href="\/flows\/ledger\/"/.test(PAGES.marketPage({ username: "test" })) && /href="\/flows\/ledger\/"/.test(PAGES.movesPage({ username: "test" })), "and every other page links it");
@@ -234,6 +237,20 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   const taker = sect.slice(0, 13).map((r) => num(r.cells[1].t));
   const total = num(sect[13].cells[1].t);
   eq(taker.reduce((a, b) => a + b, 0), total, "the displayed taker net adds to its displayed total");
+  ok((await m.page.textContent("#sfSideCap")).startsWith("Plus (+): takers bought. The Ledger shows it as minus"), "the Sectors caption says plus means takers bought and that the Ledger shows it as minus");
+  eq(await m.page.$eval("#sfSideCap", (e) => e.scrollWidth <= e.clientWidth + 1 || e.classList.contains("vh")), true, "and the caption is never clipped");
+  eq(await m.page.$eval(".sf-lt thead tr.gr > td:first-child", (e) => e.getAttribute("aria-hidden")), "true", "the top-left header cell of the grid is hidden from a screen reader");
+  eq(await m.page.$eval(".sf-lt thead td.corner", (e) => [e.getAttribute("role"), e.textContent]), ["columnheader", "Entry"], "the corner cell is a column header named Entry");
+  eq(await m.page.$$eval(".sf-lt thead td:not([aria-hidden]):not([role=columnheader])", (a) => a.length), 0, "no header cell of the grid is left without a name");
+  eq(await m.page.$eval(".sf-st", (e) => e.getAttribute("aria-labelledby")), "sfSideT", "the Sectors table is named by its panel heading");
+  eq(await m.page.textContent("#sfSideT"), "Sectors", "which reads Sectors");
+  const drills = await m.page.$$eval(".sf-drill", (a) => a.map((b) => [b.getAttribute("aria-label"), b.textContent]));
+  ok(drills.length >= 10 && drills.every(([l, t]) => l.includes(t)), "every drill button's accessible name contains its visible text");
+  const spoken = await m.page.$$eval(".sf-lt tbody tr:not(.sub)", (a) => { const tr = a[a.length - 1]; return { th: [tr.querySelector("th").getAttribute("aria-label"), tr.querySelector("th").textContent], cells: [...tr.querySelectorAll("td[aria-label]")].map((c) => [c.getAttribute("aria-label"), c.dataset.x, c.dataset.m]), others: a.slice(0, -1).filter((r) => r.querySelector("th").hasAttribute("aria-label")).length }; });
+  eq(spoken.th, ["Balancing entry, defined, not observed", "Balancing entry, defined"], "the balancing row's spoken name says it is not observed, and its visible name is unchanged");
+  ok(spoken.cells.length === 6 && spoken.cells.every(([l, x]) => l.startsWith("Balancing entry, defined, not observed, ") && l.endsWith(x)), "and so does each of its cells, ending in the exact figure");
+  ok(spoken.cells.every(([, , dm]) => dm.startsWith("Balancing entry, defined · ")), "while the figure line under the grid still reads the visible name");
+  eq(spoken.others, 0, "no other row header carries a spoken name of its own");
   await m.ctx.close();
 }
 
@@ -255,6 +272,15 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
     if (want.verdict === "undetermined") within++;
   }
   ok(over >= 3 && under >= 3, `the determined world proves ${over} over and ${under} under`);
+  ok(await m.page.$eval("#sfSide", (e) => e.clientWidth) < 720, "the Sectors panel is in the narrow state, under 720 px");
+  const words = await m.page.$$eval(".sf-st tbody tr", (a) => a.map((tr) => { const td = tr.querySelector("td.tl"); const em = td && td.querySelector(".vd em"); return em ? { key: tr.dataset.k, text: td.innerText, display: getComputedStyle(em).display, w: em.getBoundingClientRect().width } : null; }).filter(Boolean));
+  const WORD = { above: "Above share", below: "Below share", undetermined: "Within band", at: "At share" };
+  const wanted = view.sectors.rows.filter((r) => r.tilt.s !== "absent" && WORD[r.tilt.verdict]);
+  ok(words.length === wanted.length && words.length >= 8, `${words.length} sector rows carry a verdict word`);
+  for (const w of words) {
+    const want = by.get(w.key).tilt;
+    ok(w.display !== "none" && w.text.includes(WORD[want.verdict]) && w.w <= 1, `${w.key}: the verdict word ${WORD[want.verdict]} is in the cell's text for a screen reader and takes no room`);
+  }
   const geom = await m.page.evaluate(() => [...document.querySelectorAll(".sf-st tbody tr")].map((tr) => { const svg = tr.querySelector("svg.sf-bar"); if (!svg) return null; const f = svg.querySelector(".sf-fo"); const b = svg.querySelector(".sf-bd"); const t = svg.querySelector(".sf-tk"); return { key: tr.dataset.k, fill: f ? [Number(f.getAttribute("x")), Number(f.getAttribute("width"))] : null, band: [Number(b.getAttribute("x")), Number(b.getAttribute("width"))], tick: Number(t.getAttribute("x1")) }; }));
   const S = view.sectors.tiltScale.cents;
   const tl = new Map(view.tilt.rows.map((r) => [r.key, r]));
@@ -275,6 +301,11 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   ok(colours.up && colours.dn && colours.up !== colours.dn, "over and under are drawn in two different colours");
   eq(await audit(m.page), [], "the determined world is also one clean screen");
   await m.ctx.close();
+  const wide = await mount(browser, 1920, 1080, { world: tight });
+  ok(await wide.page.$eval("#sfSide", (e) => e.clientWidth) >= 720, "the Sectors panel at 1920x1080 is in the wide state");
+  const shown = await wide.page.$$eval(".sf-st td.tl .vd em", (a) => a.map((e) => [getComputedStyle(e).display, e.getBoundingClientRect().width]));
+  ok(shown.length >= 8 && shown.every(([d, w]) => d !== "none" && w > 1), "where there is room the verdict word is drawn in full");
+  await wide.ctx.close();
 }
 
 {
@@ -310,6 +341,8 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   ok(v.checks.items.some((i) => i.state !== "absent"), "and a check that ran keeps its definition as the title");
   eq(await m.page.$eval(".sf-nt tr.tot td.c-tilt", (e) => e.title), v.names.total.tilt.x + " · tilts sum to zero", "the names table's total tilt says what it is");
   eq(await audit(m.page), [], "the sector view is one clean screen");
+  ok(!(await m.page.textContent("#sfSideCap")).includes("Plus (+)"), "a names table carries no sign key: its tilts are not ask minus bid");
+  eq(await m.page.$eval(".sf-nt", (e) => [e.getAttribute("aria-labelledby"), document.getElementById("sfSideT").textContent]), ["sfSideT", "Names"], "the names table is named by its panel heading");
   const names = await tableCells(m.page, ".sf-nt");
   eq(names.map((r) => r.cells[0].t), [...v.names.rows.map((r) => r.label), "Total"], "the names table lists the sector's names then its total");
   const nameTilts = v.names.rows.filter((r) => r.tilt.s !== "absent");
@@ -327,6 +360,7 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   ok(nameGone !== undefined, "a name's matrix has outside columns the tide cannot fill");
   ok((await lineNow()).startsWith("Outside held: " + nameGone.r), "and the resting line under it says why they are a dash");
   eq((await tableCells(m.page, ".sf-wt")).map((r) => r.cells[0].t), nv.windows.rows.map((r) => r.label), "a name's windows are listed by time in TRT");
+  eq(await m.page.$eval(".sf-wt", (e) => [e.getAttribute("aria-labelledby"), document.getElementById("sfSideT").textContent]), ["sfSideT", "Windows"], "the windows table is named by its panel heading");
   ok(nv.windows.rows.every((r) => /^\d\d:\d\d TRT–\d\d:\d\d TRT/.test(r.label) || /^Other \d+ windows$/.test(r.label)), "every time is written in TRT");
   eq(await audit(m.page), [], "and the name view is one clean screen");
   await m.page.click('#sfCrumbs button[data-scope="all"]');
@@ -354,6 +388,10 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
     ok(labels.length === 6 && labels.every(([t, whole]) => whole && /\$\d/.test(t)), `${w}x${h}: all six lane labels show their figure`);
     await f.ctx.close();
   }
+  const flow = await mount(browser, 1440, 820, { hash: "#w=flow" });
+  await flow.page.waitForSelector(".sf-fl");
+  ok(!(await flow.page.textContent("#sfSideCap")).includes("Plus (+)"), "the flow view carries no sign key either: its arrows are not a column");
+  await flow.ctx.close();
   const re = await mount(browser, 1440, 820, { hash: "#scope=sector%3AEnergy&period=intraday&w=flow" });
   eq(await re.page.textContent("#sfSideT"), "Names", "a reload opens on the sector named in the address");
   ok(await re.page.$(".sf-fl") !== null, "in the flow view the address names");
@@ -387,6 +425,8 @@ for (const [w, h, tab] of [[320, 568, null], [640, 360, "ledger"], [1000, 540, n
   const m = await mount(browser, 1440, 820);
   const first = await m.page.$eval(".sf-lt td[tabindex='0']", (el) => el.getAttribute("aria-label"));
   ok(/Calls, ask side, Takers held:/.test(first), "the first non-blank cell is the one tab stop of the matrix: " + first);
+  const balRow = await m.page.$eval(".sf-lt tbody tr:not(.sub):last-child td.c:not(.b)", (el) => el.dataset.m);
+  eq(balRow.startsWith("Balancing entry, defined · "), true, "the figure line of the balancing row reads its visible name");
   await m.page.focus(".sf-lt td[tabindex='0']");
   eq(await m.page.textContent("#sfCellLine"), (await m.page.$eval(".sf-lt td[tabindex='0']", (el) => el.getAttribute("aria-label"))).replace(/^(.*), (Takers|Providers) (held|outside|no side): (.*)$/, (all, r, c, s, x) => `${r} · ${c} ${s}: ${x}`), "focusing a cell prints its exact figure under the matrix");
   await m.page.keyboard.press("ArrowRight");
@@ -412,7 +452,7 @@ for (const [w, h, tab] of [[320, 568, null], [640, 360, "ledger"], [1000, 540, n
   const stock = await m.page.$eval('#sfChecks [data-id="stock"]', (b) => [b.dataset.state, getComputedStyle(b).color]);
   eq(stock[0], "absent", "the stock identity is not claimed as a pass");
   await m.page.addScriptTag({ content: AXE });
-  const n = await m.page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "rule", values: ["color-contrast", "button-name", "aria-valid-attr-value", "aria-required-children", "aria-required-parent", "th-has-data-cells", "td-headers-attr", "scope-attr-valid", "aria-allowed-attr", "label", "tabindex", "svg-img-alt"] }, resultTypes: ["violations"] })).violations.map((v) => v.id + ":" + v.nodes.length));
+  const n = await m.page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "rule", values: ["color-contrast", "button-name", "aria-valid-attr-value", "aria-required-children", "aria-required-parent", "th-has-data-cells", "empty-table-header", "td-headers-attr", "scope-attr-valid", "aria-allowed-attr", "label", "tabindex", "svg-img-alt"] }, resultTypes: ["violations"] })).violations.map((v) => v.id + ":" + v.nodes.length));
   eq(n, [], "axe finds no contrast, name, table or aria violation at 1440x820");
   await m.ctx.close();
 }
@@ -462,9 +502,17 @@ for (const [w, h, tab] of [[320, 568, null], [640, 360, "ledger"], [1000, 540, n
   const none = await mount(browser, 1440, 820, { hash: "#period=five" });
   eq(await none.page.getAttribute("#sf", "data-state"), "unavailable", "five sessions is unavailable");
   ok((await none.page.textContent("#sfNote")).includes("not archived"), "and says why: " + await none.page.textContent("#sfNote"));
+  eq(await none.page.$$eval("#sfStrip .sf-sc", (a) => a.slice(0, 3).map((c) => [c.dataset.k, c.dataset.s])), [["windows", "withheld"], ["held", "withheld"], ["tide", "withheld"]], "a period the page does not keep is not a failed read: the strip withholds, it does not alarm");
+  eq(await none.page.$eval('#sfStrip [data-k="windows"] .sc-t', (e) => e.textContent), "not available", "and the Windows chip says not available");
+  eq(await none.page.$$eval("#sfStrip .sf-sc", (a) => a.filter((c) => c.dataset.s === "unavailable" && c.dataset.k !== "poll").length), 0, "so no chip but the last poll is in the failed state");
   eq(await none.page.$eval("#sfStage", (e) => getComputedStyle(e).display), "none", "with no figures drawn");
   eq(await audit(none.page), [], "the empty state is one clean screen");
   await none.ctx.close();
+
+  const unkept = await mount(browser, 1440, 820, { hash: "#period=session" });
+  eq(await unkept.page.getAttribute("#sf", "data-state"), "unavailable", "a session that is not kept is unavailable too");
+  eq(await unkept.page.$eval('#sfStrip [data-k="windows"]', (e) => [e.dataset.s, e.querySelector(".sc-t").textContent]), ["withheld", "not available"], "and its Windows chip is withheld, not red");
+  await unkept.ctx.close();
 
   const quiet = await mount(browser, 1440, 820, { world: { ...world, rows: [] } });
   eq(await quiet.page.getAttribute("#sf", "data-state"), "quiet", "a record with no windows is quiet");
@@ -481,6 +529,7 @@ for (const [w, h, tab] of [[320, 568, null], [640, 360, "ledger"], [1000, 540, n
   eq(await audit(flaky.page), [], "and the failed screen is one clean screen");
   const strip = await flaky.page.$$eval("#sfStrip .sf-sc", (a) => a.map((c) => [c.dataset.k, c.dataset.s]));
   eq(strip.slice(0, 3), [["windows", "unavailable"], ["held", "withheld"], ["tide", "withheld"]], "the strip says the windows are unreadable and the held set and tide are withheld");
+  eq(await flaky.page.$eval('#sfStrip [data-k="windows"] .sc-t', (e) => e.textContent), "not readable", "and a refused read still says not readable");
   await flaky.ctx.close();
 
   const gone = await mount(browser, 1440, 820, { input: { breadth: null } });
@@ -682,7 +731,10 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
   await phone.page.click('#sfTabs [data-v="side"]');
   await phone.page.waitForTimeout(300);
   eq(await audit(phone.page), [], "390x664, Sectors tab: the short phone is one clean screen, with no row cut off silently");
-  ok(await phone.page.$eval('.sf-drill[data-scope="sector:Communication Services"]', (b) => b.textContent === "Comm. services" && b.getAttribute("aria-label") === "Open Communication Services"), "a long sector name is shortened on a phone and still named in full for a screen reader");
+  ok(await phone.page.$eval('.sf-drill[data-scope="sector:Communication Services"]', (b) => b.textContent === "Comm. services" && b.getAttribute("aria-label") === "Open Comm. services, Communication Services"), "a long sector name is shortened on a phone and its accessible name holds both the visible text and the full name");
+  ok(await phone.page.$$eval(".sf-drill", (a) => a.length >= 10 && a.every((b) => b.getAttribute("aria-label").includes(b.textContent))), "every drill button's accessible name contains its visible text, for voice control");
+  ok(await phone.page.$eval("#sfSideCap", (e) => e.scrollWidth <= e.clientWidth + 1 || e.classList.contains("vh") || e.textContent === ""), "the sign key in the Sectors caption fits the phone or gives way, and is never cut");
+  ok((await phone.page.textContent("#sfSideCap")).startsWith("Plus (+)") || (await phone.page.textContent("#sfSideCap")) === "", "and when it shows it is the key or its first sentence");
   const hidden = await cutRows(phone.page);
   ok(hidden > 0 && await phone.page.$eval("#sfAll", (b) => !b.hidden && b.textContent === "Show all 13"), `rows that do not fit are set aside (${hidden}) and a button names all 13`);
   eq(await phone.page.$eval(".sf-st tfoot th", (e) => e.textContent), COPY_TOTAL_ALL, "and the total says it counts every row, not only the rows shown");
@@ -749,6 +801,13 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
     ["the ledger slot scrolls but tells no keyboard", "js", [['attr(mat, "tabindex", "0");', 'mat.removeAttribute("tabindex");']], async (page) => { await page.setViewportSize({ width: 1000, height: 540 }); await page.waitForTimeout(300); return (await page.$eval("#sfMatrix", (e) => e.scrollHeight > e.clientHeight + 1 && e.getAttribute("tabindex") === "0")); }],
     ["the label column squeezed", "css", [["@media (min-width: 1280.01px) {\n  .sf-lt .gr > td:first-child, .sf-lt .corner { width: 30%; }", "@media (min-width: 1280.01px) {\n  .sf-lt .gr > td:first-child, .sf-lt .corner { width: 6%; }"]], async (page) => (await audit(page)).length === 0],
     ["the sector column squeezed", "css", [[".sf-st th:first-child { width: 28%; }\n  .sf-st .h-taker, .sf-st .c-taker { width: 13%; }", ".sf-st th:first-child { width: 6%; }\n  .sf-st .h-taker, .sf-st .c-taker { width: 13%; }"]], async (page) => (await audit(page)).length === 0],
+    ["the sign key left out of the Sectors caption", "js", [['kind === "all" && S.w !== "flow" ? capList.map(', 'false ? capList.map(']], async (page) => (await page.textContent("#sfSideCap")).startsWith("Plus (+)")],
+    ["a period that is not kept drawn as an unreadable feed", "js", [['const bad = !d || d.status === "failed";', 'const bad = !d || d.status === "failed" || d.status === "unavailable";']], async (page) => (await page.$eval('#sfStrip [data-k="windows"]', (e) => e.dataset.s)) === "withheld", "#period=five"],
+    ["the verdict word removed from the tilt cell on a narrow panel", "css", [["  .sf-st td.tl .vd em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }", "  .sf-st td.tl .vd em { display: none; }"]], async (page) => { const w = await page.$$eval(".sf-st td.tl .vd em", (a) => a.map((e) => getComputedStyle(e).display)); return w.length > 0 && w.every((d) => d !== "none") && (await page.$$eval(".sf-st td.tl", (a) => a.some((e) => /share|band/i.test(e.innerText)))); }, "", { mount: { world: tight } }],
+    ["the balancing row spoken as defined alone", "js", [['      if (say) attr(th, "aria-label", say);\n', ""]], async (page) => (await page.$eval(".sf-lt tbody tr:not(.sub):last-child th", (e) => e.getAttribute("aria-label"))) === "Balancing entry, defined, not observed"],
+    ["the balancing row's cells named without the caveat", "js", [["(spoken || rowLabel) + \", \"", "rowLabel + \", \""]], async (page) => (await page.$$eval(".sf-lt tbody tr:not(.sub):last-child td[aria-label]", (a) => a.every((c) => c.getAttribute("aria-label").startsWith("Balancing entry, defined, not observed, "))))],
+    ["the drill button named without its visible text", "js", [['WORDS.drill(shown && shown !== label ? shown + ", " + label : label)', "WORDS.drill(label)"]], async (page) => { await page.click('#sfTabs [data-v="side"]'); await page.waitForTimeout(300); return page.$$eval(".sf-drill", (a) => a.length > 0 && a.every((b) => b.getAttribute("aria-label").includes(b.textContent))); }, "", { w: 390, h: 664 }],
+    ["the sector table left without a name", "js", [['<table class="sf-t sf-st" aria-labelledby="sfSideT"><thead>', '<table class="sf-t sf-st"><thead>']], async (page) => (await page.$eval(".sf-st", (e) => e.getAttribute("aria-labelledby"))) === "sfSideT"],
   ];
   for (const [title, kind, transforms, holds, hash, extra] of plants) {
     let js = JS, css = CSS;

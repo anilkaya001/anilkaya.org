@@ -493,6 +493,14 @@ function MACRO_CAP() { return M.MACRO_CAP_BYTES; }
   for (const key of Object.keys(COPY)) ok(!/\btape\b|vendor|unusual whales/i.test(COPY[key]), `no banned word in ${key}`);
   for (const [key, text] of Object.entries(COPY)) ok(text.replace(/\{[a-z0-9]+\}/g, "x").split(/\s+/).length <= 14, `${key} is at most fourteen words`);
   ok(/no dollar index/.test(COPY["nothere.dxy"]) && typeof COPY["nothere.movers"] === "string" && COPY["nothere.movers"].length > 0, "the not-shown dialog has its own standalone dollar and movers sentences");
+  const breadthCopyHolds = (c) => /USDTRY not counted/.test(c["fx.breadth"]) && !/majors/.test(c["fx.breadth"] + c["nothere.dxy"]);
+  ok(breadthCopyHolds(COPY), "the dollar breadth sentence names the pairs and says USDTRY is not counted, and no sentence calls them majors");
+  ok(!breadthCopyHolds({ ...COPY, "fx.breadth": "Dollar up against {up} of {n} majors over the last day." }), "a breadth sentence that says majors and omits the exclusion fails the check");
+  ok(!breadthCopyHolds({ ...COPY, "nothere.dxy": "The feed has no dollar index. FX counts the majors the dollar rose against." }), "a not-shown sentence that says majors fails the check");
+  const macroSrc = fs.readFileSync(path.join(ROOT, "assets/js/flows-macro.js"), "utf8");
+  const flatBand = (src) => { const m = /const FLAT_BP = (\d+);/.exec(src); return m !== null && m[1] === String(M.RATE_FLAT_BP); };
+  ok(flatBand(macroSrc), "the page's flat band equals the leaf's RATE_FLAT_BP");
+  ok(!flatBand(macroSrc.replace("const FLAT_BP = 5;", "const FLAT_BP = 4;")), "a page band of four basis points fails the check");
   const infoLine = fs.readFileSync(path.join(ROOT, "assets/js/flows-macro.js"), "utf8").match(/openDialog\(say\("nothere\.title"\), (\[[^\]]*\])/);
   ok(infoLine !== null, "the information button's list is found in the page script");
   const infoKeys = JSON.parse(infoLine[1]);
@@ -571,7 +579,7 @@ const MUTANTS = [
     (m) => m.sleepingUntil({ basis: { sleepUntil: PLeg.wakeSession("2026-10-27") } }, "2026-10-28") === true],
   ["dollar-index-claimed", "shared/flows-macro-copy.js", [['"fx.nodxy": "The feed carries no dollar index; this count is not one."', '"fx.nodxy": "The dollar index is shown above."']],
     (m) => /no dollar index/.test(m.COPY["fx.nodxy"])],
-  ["dollar-sentence-without-its-claim", "shared/flows-macro-copy.js", [['"nothere.dxy": "The feed has no dollar index. FX counts the majors the dollar rose against."', '"nothere.dxy": "The dollar index is shown in FX."']],
+  ["dollar-sentence-without-its-claim", "shared/flows-macro-copy.js", [['"nothere.dxy": "The feed has no dollar index. FX counts the pairs the dollar rose against."', '"nothere.dxy": "The dollar index is shown in FX."']],
     (m) => /no dollar index/.test(m.COPY["nothere.dxy"])],
   ["provider-word-in-copy", "shared/flows-macro-copy.js", [['"nothere.title": "What is not shown"', '"nothere.title": "Vendor data not shown"']],
     (m) => !Object.values(m.COPY).some((t) => /vendor/i.test(t))],

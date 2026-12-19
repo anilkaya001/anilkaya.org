@@ -671,6 +671,98 @@ function statSyncSafe(file) { try { return statSync(file); } catch { return null
     }
 
     {
+      const { loadMutated } = await import("./truth/mutants.mjs");
+      const PAGES = await import("../shared/flows-pages.js");
+      const WRONG = "Those credentials were not recognised.";
+      const sendWith = async (mod, env, username, password, ip) => {
+        const res = await mod.fetch(new Request(ORIGIN + "/flows/login", {
+          method: "POST",
+          redirect: "manual",
+          headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", "CF-Connecting-IP": ip },
+          body: new URLSearchParams({ username, password }).toString(),
+        }), env, { waitUntil() {} });
+        return { res, text: await res.text() };
+      };
+      const valueOf = (html) => { const m = /<input id="u"[^>]*?\svalue="([^"]*)"/.exec(html); return m ? m[1] : null; };
+      const NAMES = { plain: "Testy Mcfakerson", long: "n".repeat(200), hostile: '"><img src=x onerror=1>', spaces: "   " };
+      const faults = (html, kind) => {
+        const f = [];
+        const want = { plain: "Testy Mcfakerson", long: "n".repeat(64), hostile: "&quot;&gt;&lt;img src=x onerror=1&gt;", spaces: "   " }[kind];
+        if (valueOf(html) !== want) f.push(kind + ": the username is not echoed as typed, escaped and cut at 64: " + valueOf(html));
+        if ((html.match(/autofocus/g) || []).length !== 1 || !/<input id="p"[^>]*autofocus/.test(html)) f.push(kind + ": focus is not on the password alone");
+        if (/<input id="p"[^>]*\svalue=/.test(html) || html.includes("wrong-secret")) f.push(kind + ": the password is echoed");
+        if (kind === "hostile" && html.includes("<img src=x")) f.push("markup from the name reaches the page");
+        if (!html.includes(WRONG)) f.push(kind + ": the refusal sentence is gone");
+        return f;
+      };
+      const ips = { plain: "203.0.113.71", long: "203.0.113.72", hostile: "203.0.113.73", spaces: "203.0.113.74" };
+      const viaWorker = async (mod, tag) => {
+        const out = [];
+        for (const kind of Object.keys(NAMES)) {
+          const { env } = makeEnv();
+          const r = await sendWith(mod, env, NAMES[kind], "wrong-secret", ips[kind]);
+          if (r.res.status !== 401) out.push(kind + ": status " + r.res.status);
+          out.push(...faults(r.text, kind));
+        }
+        return out;
+      };
+      const viaPage = (mod) => Object.keys(NAMES).flatMap((kind) => faults(mod.loginPage({ error: WRONG, name: NAMES[kind] }), kind));
+      const live = await viaWorker(worker, "live");
+      ok(live.length === 0, "A FAILED SIGN-IN ECHOES WHAT WAS TYPED, escaped and cut at 64 characters, and puts focus on the password alone: " + live.join(" | "));
+      ok(viaPage(PAGES).length === 0, "and the page function alone does the same");
+      {
+        const { res, text } = await signIn(makeEnv().env, "Testy Mcfakerson", "wrong-secret", "203.0.113.75");
+        ok(res.status === 401 && text.includes('value="Testy Mcfakerson"') && !text.includes('value="testy mcfakerson"'), "the server echoes the name with the capitals the reader typed, not the lowercase it checks");
+      }
+      {
+        const { env } = makeEnv();
+        let last;
+        for (let i = 0; i < 11; i++) last = await signIn(env, "Testy Mcfakerson", "wrong-secret", "203.0.113.76");
+        ok(last.res.status === 429 && !/ value=/.test(last.text.replace(/<input id="p"[^>]*>/, "")) && !last.text.includes("autofocus"), "a throttled request answers before the form is read, so it echoes no name and moves no focus");
+        ok(last.text.includes("Too many attempts"), "and still says why");
+      }
+      {
+        const lockedKept = async (mod, ip) => {
+          const { env } = makeEnv();
+          const seen = [];
+          for (let i = 0; i < 10; i++) seen.push(await sendWith(mod, env, "Testy Mcfakerson", "wrong-secret", ip));
+          const locked = seen.filter((x) => x.res.status === 401 && x.text.includes("Too many attempts"));
+          return locked.length > 0 && locked.every((x) => !x.text.includes(":user-invalid") && !x.text.includes("autofocus") && !/ value="Testy/.test(x.text));
+        };
+        ok(await lockedKept(worker, "203.0.113.77"), "A LOCKED-OUT REFUSAL KEEPS ITS ALERT: it carries no clearing rule and echoes no name, because the lock holds whatever the reader types");
+        const echoing = (await loadMutated("worker.js", [["return flowsLoginResponse(env, FLOWS_LOGIN_LIMITED);", "return flowsLoginResponse(env, FLOWS_LOGIN_LIMITED, 401, undefined, typed);"]], { salt: 790 })).default;
+        ok(!(await lockedKept(echoing, "203.0.113.78")), "PLANTED WRONG BUILD FAILS: a locked-out refusal that echoes the name and clears its alert");
+      }
+      {
+        const bare = PAGES.loginPage({ error: WRONG });
+        const none = PAGES.loginPage();
+        ok(!/ value=/.test(bare) && !bare.includes("autofocus") && !/ value=/.test(none) && !none.includes("autofocus"), "the plain sign-in page and the nameless refusal carry no value and no autofocus");
+      }
+      const workerPlants = [
+        ["the lowercased name is echoed", [`"Those credentials were not recognised.", 401, undefined, typed);`, `"Those credentials were not recognised.", 401, undefined, username);`]],
+        ["the password is echoed", [`"Those credentials were not recognised.", 401, undefined, typed);`, `"Those credentials were not recognised.", 401, undefined, password);`]],
+        ["no name is echoed", [`"Those credentials were not recognised.", 401, undefined, typed);`, `"Those credentials were not recognised.", 401, undefined, "");`]],
+      ];
+      let salt = 700;
+      for (const [title, tr] of workerPlants) {
+        const mod = (await loadMutated("worker.js", [tr], { salt: salt++ })).default;
+        ok((await viaWorker(mod, title)).length > 0, "PLANTED WRONG BUILD FAILS: " + title);
+      }
+      const pagePlants = [
+        ["the name echoed without escaping", [`escapeHTML(String(name).slice(0, 64))`, `String(name).slice(0, 64)`]],
+        ["the name echoed without a length cut", [`escapeHTML(String(name).slice(0, 64))`, `escapeHTML(String(name))`]],
+        ["focus on the username", [`const focus = name ? " autofocus" : "";`, `const focus = "";`], [`type="text"\${kept}`, `type="text"\${kept} autofocus`]],
+        ["focus on both fields", [`autocomplete="current-password"\${focus} required>`, `autocomplete="current-password"\${focus} required autofocus>`]],
+        ["autofocus on the nameless page", [`const focus = name ? " autofocus" : "";`, `const focus = " autofocus";`]],
+      ];
+      for (const [title, ...tr] of pagePlants) {
+        const mod = await loadMutated("shared/flows-pages.js", tr, { salt: salt++ });
+        const bad = viaPage(mod).length > 0 || (title === "autofocus on the nameless page" && /autofocus/.test(mod.loginPage({ error: WRONG })));
+        ok(bad, "PLANTED WRONG BUILD FAILS: " + title);
+      }
+    }
+
+    {
       const { f, env } = makeEnv();
       for (let i = 0; i < 3; i++) await signIn(env, MEMBER, "wrong-" + i, "203.0.113." + (60 + i));
       const issued = f.trips.flatMap((t) => t.sqls);

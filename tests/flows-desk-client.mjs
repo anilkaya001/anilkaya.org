@@ -503,6 +503,9 @@ try {
       return (await page.$$eval("#dkList .dk-row", (rs) => rs.map((r) => Number(r.dataset.days)))).sort((a, b) => a - b);
     };
     same(await page.locator("#dkTenor .ui-seg-i").allTextContents(), ["All", "≤ 2w", "2–6w", "> 6w"], "the buckets are labelled in weeks");
+    same(await page.locator("#dkFilters > .dk-cap").allTextContents(), ["Sell", "Expiry"], "each filter row is named on screen: Sell and Expiry");
+    const caps = await page.evaluate(() => [...document.querySelectorAll("#dkFilters > .dk-cap")].map((c) => ({ vis: c.getBoundingClientRect().width > 0 && getComputedStyle(c).visibility !== "hidden", hid: c.getAttribute("aria-hidden"), tab: c.tabIndex, focusable: !!c.closest("a, button, [tabindex]") && c.tabIndex >= 0 && c.matches("a, button, input, [tabindex]"), next: c.nextElementSibling && c.nextElementSibling.getAttribute("aria-label") })));
+    same(caps.map((c) => [c.vis, c.hid, c.focusable, c.next]), [[true, "true", false, "Sell"], [true, "true", false, "Days to expiry"]], "the captions are visible, hidden from a screen reader, not focusable, and stand before the control they name");
     same(await shown("≤ 2w", [5, 14]), [5, 14], "'≤ 2w' is up to day 14, two weeks");
     same(await shown("2–6w", [15, 42]), [15, 42], "'2–6w' is day 15 to day 42, six weeks: the 43rd day is not in it");
     same(await shown("> 6w", [43]), [43], "'> 6w' begins on day 43");
@@ -528,6 +531,10 @@ try {
     ok(/best single deployment: \d+× PLN 48\.00 cash-secured put expiring 2026-10-04/.test(filtered), `with '≤ 2w' selected the best deployment is a line inside that window (${filtered.slice(0, 140)})`);
     ok(/1 of 1 lines affordable/.test(filtered), "and the count of affordable lines is over the lines the window shows");
     eq(await page.locator("#deskPlan .dk-hint").textContent(), "1 of 1 lines affordable", "on the card too");
+    const POINTER = "Own the shares? Short calls, Terms, Shares held sizes by contracts.";
+    eq(await page.locator("#deskPlan .dk-hint").count(), 1, "the plan card still holds exactly one hint");
+    eq(await page.locator("#dkSizingM .dk-best .dk-hint").last().textContent(), POINTER, "the Calls and Both plan says where contracts and shares held are set");
+    eq(await page.locator("#deskPlan .dk-hint", { hasText: "Own the shares" }).count(), 0, "and the pointer is outside the plan card");
     await page.locator("#dkTenor .ui-seg-i", { hasText: "> 6w" }).click();
     await page.waitForFunction(() => /2 of 2 lines affordable/.test(document.getElementById("deskPlan").dataset.plan || ""), null, { timeout: 5000 });
     ok(!/PLN 48\.00/.test(await plan()), "and the far window never names the near line");
@@ -538,6 +545,85 @@ try {
     ok(/25,5k|comma marks thousands only/.test(help), "which also says how a balance may be written");
     await closeInfo(page);
     await page.close();
+  }
+
+  {
+    const POINTER = "Own the shares? Short calls, Terms, Shares held sizes by contracts.";
+    const lines = [
+      { type: "P", strike: 48, expiry: "2026-10-16", bid: 0.35 },
+      { type: "C", strike: 52, expiry: "2026-10-16", bid: 1.9 },
+    ];
+    const payload = chain({ ticker: "PLN", spot: 50, lines });
+    const page = await openDesk(browser, { payloads: { PLN: payload }, query: "?t=PLN&strategy=cc&bp=1000000", errors });
+    await ready(page, 1);
+    const pointers = () => page.locator("#dkSizingM .dk-best .dk-hint", { hasText: "Own the shares" }).allTextContents();
+    same(await pointers(), [POINTER], "on the Calls side the plan carries the pointer once");
+    eq(await page.locator("#deskPlan .dk-hint").count(), 1, "and the plan card keeps its one hint");
+    await page.locator("#deskStrategy .ui-seg-i", { hasText: "Puts" }).click();
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("strategy") === "csp");
+    await page.waitForFunction(() => !document.querySelector("#dkSizingM .dk-best .dk-hint") && !!document.querySelector("#dkSizingM .dk-best .dk-alts"), null, { timeout: 5000 });
+    same(await pointers(), [], "on the Puts side there is no pointer");
+    await page.locator("#deskStrategy .ui-seg-i", { hasText: "Both" }).click();
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("strategy") === "both");
+    await page.waitForFunction(() => document.querySelectorAll("#dkSizingM .dk-best .dk-hint").length > 0, null, { timeout: 5000 });
+    same(await pointers(), [POINTER], "on the Both side it comes back");
+    await page.locator("#deskStrategy .ui-seg-i", { hasText: "Short calls" }).click();
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("strategy") === "sc");
+    await page.waitForFunction(() => !document.querySelector("#dkSizingM .dk-best .dk-alts"), null, { timeout: 5000 });
+    same(await pointers(), [], "on the Short calls side the chunk owns the plan and there is no pointer");
+    await page.close();
+  }
+
+  {
+    const payload = chain({ ticker: "PLN", spot: 50, lines: [{ type: "P", strike: 48, expiry: "2026-10-16", bid: 0.6 }, { type: "C", strike: 52, expiry: "2026-10-16", bid: 1.9 }] });
+    const page = await openDesk(browser, { payloads: { PLN: payload }, query: "?t=PLN&strategy=cc", viewport: { width: 320, height: 568 }, errors });
+    await ready(page, 1);
+    eq(await page.locator("#dkFilters > .dk-cap").count(), 0, "on a phone the captions are not left in the inline row");
+    await page.locator("#dkFilterBtn").click();
+    await page.waitForSelector("#dkFilterDlg[open]");
+    same(await page.locator("#dkFilterSlot > .dk-cap").allTextContents(), ["Sell", "Expiry"], "the dialog holds both captions");
+    const dlg = await page.evaluate(() => {
+      const slot = document.getElementById("dkFilterSlot"), kids = [...slot.children];
+      const order = kids.map((k) => k.classList.contains("dk-cap") ? "cap:" + k.textContent : k.id || k.className);
+      const tcap = kids.find((k) => k.textContent === "Expiry").getBoundingClientRect(), tseg = document.getElementById("dkTenor").getBoundingClientRect();
+      const d = document.getElementById("dkFilterDlg");
+      return { order, above: tcap.bottom <= tseg.top + 0.5, noX: d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 };
+    });
+    same(dlg.order.slice(0, 4), ["cap:Sell", "deskStrategy", "cap:Expiry", "dkTenor"], "each caption stands before its own row");
+    ok(dlg.above && dlg.noX, `the second caption is above its row and nothing scrolls sideways (${JSON.stringify(dlg)})`);
+    same(await page.locator("#dkTenor .ui-seg-i").allTextContents(), ["All", "≤ 2w", "2–6w", "> 6w"], "and the tenor buckets read as before");
+    await page.close();
+  }
+
+  {
+    const src = readFileSync(new URL("assets/js/flows-desk.js", REPO), "utf8");
+    const planted = (from, to) => {
+      ok(src.includes(from), "a planted build finds its line");
+      return async (page) => page.route("**/assets/js/flows-desk.js*", (route) => route.fulfill({ contentType: "text/javascript", body: src.replace(from, to) }));
+    };
+    const payload = chain({ ticker: "PLN", spot: 50, lines: [{ type: "P", strike: 48, expiry: "2026-10-16", bid: 0.6 }, { type: "C", strike: 52, expiry: "2026-10-16", bid: 1.9 }] });
+    const phoneCaps = async (before) => {
+      const page = await openDesk(browser, { payloads: { PLN: payload }, query: "?t=PLN&strategy=cc", viewport: { width: 320, height: 568 }, errors, before });
+      await ready(page, 1);
+      await page.locator("#dkFilterBtn").click();
+      await page.waitForSelector("#dkFilterDlg[open]");
+      const n = await page.locator("#dkFilterSlot > .dk-cap").count();
+      await page.close();
+      return n;
+    };
+    eq(await phoneCaps(null), 2, "the unplanted build moves both captions into the phone dialog");
+    eq(await phoneCaps(planted("to.prepend(mods.sideCap, mods.sideSeg, mods.tenorCap, mods.tenorSeg);", "to.prepend(mods.sideSeg, mods.tenorSeg); filters.prepend(mods.sideCap, mods.tenorCap);")), 0,
+       "PLANTED: captions left behind in the inline row are caught on the phone");
+    const planCount = async (before) => {
+      const page = await openDesk(browser, { payloads: { PLN: payload }, query: "?t=PLN&strategy=cc&bp=1000000", errors, before });
+      await ready(page, 1);
+      const n = await page.locator("#deskPlan .dk-hint").count();
+      await page.close();
+      return n;
+    };
+    eq(await planCount(null), 1, "the unplanted plan card holds one hint");
+    eq(await planCount(planted('mods.best.append(h("p", { class: "dk-hint" }, "Own the shares?', 'mods.plan.append(h("p", { class: "dk-hint" }, "Own the shares?')), 2,
+       "PLANTED: the pointer drawn inside the plan card breaks the one-hint rule and is caught");
   }
 
   {

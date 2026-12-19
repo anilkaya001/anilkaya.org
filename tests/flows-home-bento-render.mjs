@@ -207,6 +207,62 @@ try {
     }
   }
 
+  if (on("short")) {
+    const RULE = '@container hm (max-height: 359.98px) {\n    .flows-body[data-design="2"] .hm-stage[data-bento] { grid-template-rows: repeat(6, minmax(36px, 1fr)) minmax(44px, 1fr) repeat(5, minmax(36px, 1fr)); overflow: hidden auto; overscroll-behavior: contain; }\n  }';
+    const boxes = (page) => page.evaluate(() => {
+      const st = document.getElementById("hmStage"), h = (id) => Math.round(document.getElementById(id).getBoundingClientRect().height * 10) / 10;
+      const news = document.getElementById("hmNews");
+      st.scrollTop = st.scrollHeight;
+      const reach = st.getBoundingClientRect().bottom - news.getBoundingClientRect().bottom;
+      st.scrollTop = 0;
+      return { kpi: ["hmKpiBias", "hmKpiBreadth", "hmKpiPc"].map(h), tiles: ["hmHero", "hmVerdict", "hmNews"].map(h), doc: document.scrollingElement.scrollHeight - innerHeight, scrolls: st.scrollHeight > st.clientHeight + 1, scroller: getComputedStyle(st).overflowY === "auto", reach, fit: st.dataset.fit };
+    });
+    const faultsOf = (b) => {
+      const out = [];
+      if (b.fit !== "s") out.push("the fit is " + b.fit);
+      if (b.kpi.some((x) => x < 44)) out.push("a reading tile is " + b.kpi.join("/") + " px tall");
+      if (b.tiles.some((x) => x < 70)) out.push("a tile is " + b.tiles.join("/") + " px tall");
+      if (b.doc > 1) out.push("the document scrolls by " + b.doc);
+      if (!b.scrolls) out.push("the stage holds its tiles with no scroll");
+      if (!b.scroller) out.push("the stage is not a scroller a wheel, a swipe or a key can move");
+      if (Math.abs(b.reach) > 1) out.push("the Headlines tile cannot be scrolled into view, " + b.reach + " px short");
+      return out;
+    };
+    const sizes = [[844, 390], [667, 375], [740, 360]];
+    for (const [width, height] of sizes) {
+      const { context, page, errors } = await bento(browser, { viewport: { width, height }, coarse: true });
+      await settle(page);
+      const b = await boxes(page);
+      eq(faultsOf(b), [], `${width}x${height}: A SHORT LANDSCAPE PHONE KEEPS EVERY READING TILE LEGIBLE AND SCROLLS THE NOW PAGE INSIDE THE STAGE (${JSON.stringify(b)})`);
+      eq(errors, [], `${width}x${height}: no page error`);
+      await context.close();
+    }
+    const heldHeights = {};
+    for (const [width, height] of [[375, 667], [320, 568]]) {
+      const { context, page } = await bento(browser, { viewport: { width, height }, coarse: true });
+      await settle(page);
+      const b = await boxes(page);
+      ok(!b.scrolls && b.doc <= 0, `${width}x${height}: a portrait phone does not scroll its stage (${JSON.stringify(b)})`);
+      heldHeights[width] = b.kpi.join();
+      await context.close();
+      const { context: c2, page: p2 } = await bento(browser, { viewport: { width, height }, coarse: true, patch: { [D2]: [[RULE, ""]] } });
+      await settle(p2);
+      eq((await boxes(p2)).kpi.join(), heldHeights[width], `${width}x${height}: and its reading tiles are the height they were without the short-screen rule`);
+      await c2.close();
+    }
+    for (const [title, patch] of [
+      ["the short-screen block removed", { [D2]: [[RULE, ""]] }],
+      ["the floors set to nothing", { [D2]: [["repeat(6, minmax(36px, 1fr)) minmax(44px, 1fr) repeat(5, minmax(36px, 1fr))", "repeat(12, minmax(0, 1fr))"]] }],
+      ["the stage left to clip", { [D2]: [["overflow: hidden auto; overscroll-behavior: contain; }\n  }", "overflow: hidden; overscroll-behavior: contain; }\n  }"]] }],
+    ]) {
+      const { context, page } = await bento(browser, { viewport: { width: 844, height: 390 }, coarse: true, patch });
+      await settle(page);
+      const f = faultsOf(await boxes(page));
+      ok(f.length > 0, `THE PLANTED WRONG BUILD "${title}" FAILS (${f.join("; ")})`);
+      await context.close();
+    }
+  }
+
   if (on("tiles")) {
     const NEWS = {
       v: 2, generatedAt: "2026-08-24T21:45:00.000Z", sessionDate: "2026-08-24", readAt: "2026-08-24T21:45:00.000Z", returned: 4, requested: 100, rows: [
@@ -289,6 +345,9 @@ try {
       const last = uniq[uniq.length - 1];
       const read1 = await page.evaluate(() => document.querySelector("#hmTideD .hm-td-f").textContent);
       ok(read1.includes(String(Number(last[1].slice(8)))) && read1.includes("Nasdaq-100") && /net [+−]\$/.test(read1), "the keyboard reads a day: " + read1);
+      ok(read1.includes(", " + last[1].slice(0, 4) + " ·"), "and the day it reads carries its year: " + read1);
+      const label = await page.evaluate(() => document.querySelector("#hmTideD .hm-td-plot").getAttribute("aria-label"));
+      ok(label.includes(uniq[0][1].slice(0, 4)) && label.includes(last[1].slice(0, 4)) && /from [A-Z][a-z]{2} \d+, \d{4} to [A-Z][a-z]{2} \d+, \d{4}\./.test(label), "THE DAILY CHART'S NAME SAYS WHICH YEARS ITS SESSIONS SPAN: " + label);
       await page.keyboard.press("Escape");
       eq(await page.evaluate(() => document.querySelector("#hmTideD .hm-td-f").textContent), SAID, "and Escape returns the line");
       await page.click("#hmTideSeg [role=tab]:first-of-type");
@@ -342,6 +401,22 @@ try {
       await daily("ok")(page);
       const t = await tide(page);
       ok(t.bars === uniq.length && t.tones !== TONES, "THE PLANTED BUILD THAT READS A COLUMN BY A FIXED PLACE DRAWS OTHER BARS");
+      await context.close();
+    }
+    for (const [title, edits] of [
+      ["the range back to month and day", [['dayY(first.d) + " to " + dayY(last.d)', 'F.day(first.d) + " to " + F.day(last.d)']]],
+      ["the readout back to month and day", [['return dayY(x.d) + " · net "', 'return F.day(x.d) + " · net "']]],
+    ]) {
+      const { context, page } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { "tide-daily": BODY }, patch: { "/assets/js/flows-overview-tide.js": edits } });
+      await settle(page);
+      await daily("ok")(page);
+      await page.focus("#hmTideD .hm-td-plot");
+      await page.keyboard.press("End");
+      const bad = await page.evaluate(([y0, y1]) => {
+        const label = document.querySelector("#hmTideD .hm-td-plot").getAttribute("aria-label"), read = document.querySelector("#hmTideD .hm-td-f").textContent;
+        return !(label.includes(y0) && label.includes(y1) && /from [A-Z][a-z]{2} \d+, \d{4} to [A-Z][a-z]{2} \d+, \d{4}\./.test(label) && read.includes(", " + y1 + " ·"));
+      }, [uniq[0][1].slice(0, 4), uniq[uniq.length - 1][1].slice(0, 4)]);
+      ok(bad, `THE PLANTED WRONG BUILD "${title}" FAILS`);
       await context.close();
     }
   }

@@ -93,6 +93,38 @@ async function read(browser, viewport, patch = null) {
   return { seen, errors, why };
 }
 
+const TIME_NOTE = "Time: a dash means the calendar states none for that report.";
+const ALL_TIMED = {
+  ...PAYLOAD,
+  earningsCalendar: {
+    status: "ok",
+    tonight: { rows: [{ t: "SYX102", when: "postmarket" }] },
+    sessions: ROWS.filter((r) => r.t !== "SYX102").map((r) => ({ date: r.d, premarket: { rows: [{ t: r.t, when: "premarket", ...(r.d === before ? { d: before } : {}) }] }, afterhours: { rows: [] } })),
+  },
+};
+async function popover(browser, viewport, events, patch = null) {
+  const { context, page, errors } = await openHome(browser, { viewport, overrides: { events }, patch });
+  let out = null, why = null;
+  try {
+    if (viewport.width < 760) await page.click("#hmPager [data-page=glance]");
+    await page.waitForFunction(() => document.querySelectorAll("#ccEvents .ui-row").length > 0, null, { timeout: 20000 });
+    await page.evaluate(() => document.querySelector("#hmEvents .ui-info").click());
+    await page.waitForFunction(() => document.querySelector(".ui-pop:popover-open .hm-tw"), null, { timeout: 5000 });
+    out = await page.evaluate(() => {
+      const pop = document.querySelector(".ui-pop:popover-open"), tw = pop.querySelector(".hm-tw");
+      return { w: pop.offsetWidth, inner: innerWidth, scroll: tw.scrollWidth, client: tw.clientWidth, text: pop.textContent, dates: [...pop.querySelectorAll("td.cc-date")].map((c) => c.textContent.trim()) };
+    });
+  } catch (e) { why = "threw: " + String(e.message).split("\n")[0]; }
+  await context.close();
+  return { out, why, errors };
+}
+const popProblem = (r, wide) => {
+  if (r.why) return r.why;
+  const o = r.out;
+  if (wide) return o.scroll <= o.client + 1 && o.w <= 600.5 ? null : `the table is ${o.scroll} px in a ${o.client} px scroller, popover ${o.w} px`;
+  return Math.abs(o.w - (o.inner - 16)) <= 1 ? null : `the sheet is ${o.w} px wide, not the screen less 16`;
+};
+
 const browser = await launch();
 try {
   for (const viewport of [{ width: 1680, height: 1050 }, { width: 1440, height: 820 }, { width: 1366, height: 768 }]) {
@@ -105,6 +137,16 @@ try {
     const { seen, errors } = await read(browser, viewport);
     eq(errors, [], `${viewport.width}: no page error`);
     eq(judge(seen), [], `${viewport.width}: the same rows stand behind the tile's one-line face`);
+  }
+  {
+    const wide = await popover(browser, { width: 1440, height: 820 }, PAYLOAD);
+    eq(popProblem(wide, true), null, "THE REPORTING POPOVER SHOWS ITS WHOLE TABLE AT 1440, Stage included, in at most 600 px");
+    ok(wide.out.dates.length > 0 && wide.out.dates.every((d) => /^(Today|[A-Z][a-z]{2} \d{1,2})$/.test(d)), `and its dates are written as the tile writes them (${wide.out.dates.join(", ")})`);
+    ok(wide.out.text.includes(TIME_NOTE), "and a dash in its Time column is explained where a touch or keyboard reader can read it");
+    const narrow = await popover(browser, { width: 390, height: 844 }, PAYLOAD);
+    eq(popProblem(narrow, false), null, "AT 390 THE POPOVER IS STILL THE SCREEN-WIDE SHEET, and its table may scroll");
+    const timed = await popover(browser, { width: 1440, height: 820 }, ALL_TIMED);
+    ok(!timed.why && !timed.out.text.includes(TIME_NOTE), `with every drawn row timed the Time note is absent (${timed.why || ""})`);
   }
   ok(WANT.some((w) => w[2] === MINUS) === false && WANT.filter((w) => /^(AMC|BMO)$/.test(w[2])).length === 4, "the fixture holds four rows with a stated time, and one each of past, gated, scored and unscored");
 
@@ -122,6 +164,22 @@ try {
     ["the old wording that ran out of room", "secondary: dayShort(row.d, ahead(row)),", 'secondary: F.day(row.d) + " · in " + ahead(row) + " sessions",'],
   ];
   let planted = 0;
+  const CSS = "/assets/css/flows-home.css";
+  const CSS_RULE = "@media (min-width: 600px) { .ui-pop:has(.hm-tw) { width: min(600px, calc(100vw - 24px)); } }";
+  ok(fs.readFileSync(path.join(ROOT, "assets/css/flows-home.css"), "utf8").split(CSS_RULE).length === 2, "the popover rule anchors once on the served sheet");
+  for (const [title, patch, events, wide, check] of [
+    ["the popover rule deleted", { [CSS]: [[CSS_RULE, ""]] }, PAYLOAD, true, popProblem],
+    ["the popover widened on a phone too", { [CSS]: [[CSS_RULE, "@media (min-width: 0px) { .ui-pop:has(.hm-tw) { width: min(600px, calc(100vw - 24px)); } }"]] }, PAYLOAD, false, popProblem],
+    ["the Time note on every table", { [JS]: [['drawn.some((row) => !timeOf(row)) ? "Time:', 'true ? "Time:']] }, ALL_TIMED, true, (r) => (r.why || r.out.text.includes(TIME_NOTE) ? "the note is printed with every row timed" : null)],
+    ["the Time note deleted", { [JS]: [['drawn.some((row) => !timeOf(row)) ? "Time: a dash means the calendar states none for that report." : null', "null"]] }, PAYLOAD, true, (r) => (r.why || !r.out.text.includes(TIME_NOTE) ? "the note is missing" : null)],
+    ["the date back to the ISO string", { [JS]: [['[dayShort(row.d, ahead(row)), "cc-date"]', '[row.d || DASH, "cc-date"]']] }, PAYLOAD, true, (r) => (r.why || r.out.dates.some((d) => /^\d{4}-/.test(d)) ? "a date is ISO" : null)],
+  ]) {
+    const r = await popover(browser, wide ? { width: 1440, height: 820 } : { width: 390, height: 844 }, events, patch);
+    const found = check(r, wide);
+    ok(found !== null && !r.why, `THE PLANTED WRONG BUILD "${title}" FAILS: ${found || "NOT CAUGHT"}`);
+    if (process.env.REPORTING_SHOW === "1") console.log(`  ${title}: ${found}`);
+    planted++;
+  }
   for (const [title, from, to] of PLANTS) {
     ok(SRC.split(from).length === 2, `the planted build "${title}" anchors once on the served module`);
     const { seen, why } = await read(browser, { width: 1366, height: 768 }, { [JS]: [[from, to]] });

@@ -253,7 +253,7 @@
     const t = table(SCREEN_COLS(), rows, "contracts");
     ALL[id] = () => table(SCREEN_COLS(), ranked.rows.map(screenRow), "contracts");
     const notes = [h("span", null, fill(COPY.labels && LAB.unranked ? LAB.unranked : "{n} without this key sit last.", { n: ranked.unranked })), " "];
-    const foot = [ranked.unranked ? notes[0] : null, ranked.unranked ? " " : null, h("span", null, STATES["min-volume"]), " ", h("span", null, COPY.convention || "")];
+    const foot = [ranked.unranked ? notes[0] : null, ranked.unranked ? " " : null, h("span", null, STATES["min-volume"]), h("br"), h("span", null, COPY.convention || "")];
     const m = put(id, t, foot);
     banners(m, rec);
     fit(id);
@@ -390,7 +390,7 @@
     }
     banners(m, rec);
     if (m.note) {
-      m.note.replaceChildren(...spaced(h("span", null, NOTES.strikeMap), h("span", null, NOTES.strikeCell), sidedLine(map.sidedShare)));
+      m.note.replaceChildren(...spaced(h("span", null, NOTES.strikeMap), h("span", null, NOTES.strikeCell), h("span", null, Date.parse(rec.body.asOf) < map.buckets[map.buckets.length - 1] ? NOTES.strikeLater : NOTES.strikeVoid), sidedLine(map.sidedShare)));
     }
     ALL.flStrikes = () => table([{ label: "Strike" }, { label: "Net contracts", cls: "num" }, { label: "Low", cls: "num" }, { label: "High", cls: "num" }],
       map.strikes.map((k, i) => h("tr", null, h("th", { scope: "row" }, F.strike(k)), h("td", { class: "num" }, F.num(map.cum[i], true)),

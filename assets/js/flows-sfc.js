@@ -22,6 +22,7 @@
     totalAll: "Total, all rows",
     showAll: (n) => "Show all " + n,
     heldBand: "Held windows",
+    unseen: ", not observed",
     sideBand: "Side unknown",
     outBand: "Outside held windows",
     buyers: "Buyers",
@@ -33,6 +34,7 @@
     checksShort: "Checks",
     valve: "Ledger, scrollable",
     keyShort: "Minus (−) means paid. Plus (+) means received.",
+    sideKey: "Plus (+): takers bought. The Ledger shows it as minus (−).",
     leanNone: "Waiting for the first held window.",
     tickNote: "The tick assumes unknown premium splits the same way.",
     nameBand: "Names carry no determination band, so no verdict.",
@@ -43,6 +45,7 @@
       tide: (at) => (at ? "as of " + at : "no sector tide"),
       windows: (at) => (at ? "as of " + at : "no window time"),
       unreadable: "not readable",
+      notKept: "not available",
       quiet: "no held windows",
       pending: "not read yet",
       pollOk: (at) => at,
@@ -243,7 +246,7 @@
 
   const compact = () => small() || $("sfSide").clientWidth < 560;
 
-  function setCell(td, cell, rowLabel, col) {
+  function setCell(td, cell, rowLabel, col, spoken) {
     if (cell.s === "blank") return false;
     const absent = cell.s === "absent";
     const text = absent ? DASH : cell.t;
@@ -253,7 +256,7 @@
     data(td, "s", cell.s);
     data(td, "x", x);
     data(td, "m", rowLabel + " · " + col.label + " " + col.sub);
-    attr(td, "aria-label", rowLabel + ", " + col.label + " " + col.sub + (absent ? ": absent. " : ": ") + x);
+    attr(td, "aria-label", (spoken || rowLabel) + ", " + col.label + " " + col.sub + (absent ? ": absent. " : ": ") + x);
     return put(td, text) && was !== undefined && was !== "pending";
   }
 
@@ -299,10 +302,12 @@
     const trs = table.querySelectorAll("tbody tr:not(.sub)");
     body.forEach((row, i) => {
       const th = trs[i].firstElementChild;
+      const say = row.id === "r11" ? row.label + WORDS.unseen : null;
+      if (say) attr(th, "aria-label", say);
       put(th, row.group ? row.short : row.label);
       attr(th, "title", row.hover);
       const tds = trs[i].querySelectorAll("td");
-      row.cells.forEach((cell, c) => { if (setCell(tds[c], cell, row.label, L.columns[c]) && !quiet) flash(tds[c]); });
+      row.cells.forEach((cell, c) => { if (setCell(tds[c], cell, row.label, L.columns[c], say) && !quiet) flash(tds[c]); });
     });
     for (const sub of table.querySelectorAll("tr.sub td:first-child")) { attr(sub, "title", L.groupRows.side.hover); put(sub, L.groupRows.side.label); }
     if (S.cell && S.cell.isConnected && line.dataset.on && S.cell.dataset.m) put(line, S.cell.dataset.m + ": " + S.cell.dataset.x);
@@ -363,7 +368,7 @@
     return '<td class="tl a" title="' + esc(cell.x) + '">' + esc(cell.t) + "</td>";
   }
 
-  const drillBtn = (scope, label, shown) => '<button type="button" class="sf-drill" data-scope="' + esc(scope) + '" aria-label="' + esc(WORDS.drill(label)) + '">' + esc(shown || label) + "</button>";
+  const drillBtn = (scope, label, shown) => '<button type="button" class="sf-drill" data-scope="' + esc(scope) + '" aria-label="' + esc(WORDS.drill(shown && shown !== label ? shown + ", " + label : label)) + '">' + esc(shown || label) + "</button>";
 
   function sectorsHtml(T) {
     const scale = T.tiltScale ? T.tiltScale.cents : null;
@@ -373,7 +378,7 @@
       numTd(r.taker, "taker", r.proof) + numTd(r.calls, "calls") + numTd(r.puts, "puts") + numTd(r.noside, "noside") + numTd(r.outside, "outside") + tiltTd(r.tilt, scale) + numTd(r.coverage, "coverage") + "</tr>").join("");
     const t = T.totals;
     const foot = '<tr class="tot"><th scope="row">' + WORDS.total + "</th>" + numTd(t.taker, "taker") + numTd(t.calls, "calls") + numTd(t.puts, "puts") + numTd(t.noside, "noside") + numTd(t.outside, "outside") + numTd(t.tilt, "tilt") + '<td class="n c-coverage"></td></tr>';
-    return '<table class="sf-t sf-st"><thead><tr>' + head + "</tr></thead><tbody>" + rows + "</tbody><tfoot>" + foot + "</tfoot></table>";
+    return '<table class="sf-t sf-st" aria-labelledby="sfSideT"><thead><tr>' + head + "</tr></thead><tbody>" + rows + "</tbody><tfoot>" + foot + "</tfoot></table>";
   }
 
   function namesHtml(N) {
@@ -384,14 +389,14 @@
       '<td class="n c-windows">' + (r.windows || "") + "</td>" + numTd(r.premium, "premium") + numTd(r.calls, "calls") + numTd(r.puts, "puts") + numTd(r.weight, "weight") + tiltTd(r.tilt, scale) + "</tr>").join("");
     const t = N.total;
     const foot = '<tr class="tot"><th scope="row">' + WORDS.total + '</th><td class="n c-windows">' + t.windows + "</td>" + numTd(t.premium, "premium") + numTd(t.calls, "calls") + numTd(t.puts, "puts") + '<td class="n c-weight"></td>' + numTd(t.tilt, "tilt") + "</tr>";
-    return '<table class="sf-t sf-st sf-nt"><thead><tr>' + head + "</tr></thead><tbody>" + rows + "</tbody><tfoot>" + foot + "</tfoot></table>";
+    return '<table class="sf-t sf-st sf-nt" aria-labelledby="sfSideT"><thead><tr>' + head + "</tr></thead><tbody>" + rows + "</tbody><tfoot>" + foot + "</tfoot></table>";
   }
 
   function windowsHtml(W) {
     const ids = ["time", "contract", "premium", "ask", "bid"];
     const head = WORDS.windowsHead.map((h, i) => '<th scope="col" class="h-' + ids[i] + (i > 1 ? " r" : "") + '">' + esc(h) + "</th>").join("");
     const rows = W.rows.map((r) => '<tr><th scope="row">' + esc(r.label) + '</th><td class="ct">' + esc(r.contract) + "</td>" + numTd(r.premium, "premium") + numTd(r.ask, "ask") + numTd(r.bid, "bid") + "</tr>").join("");
-    return '<table class="sf-t sf-st sf-wt"><thead><tr>' + head + "</tr></thead><tbody>" + rows + "</tbody></table>";
+    return '<table class="sf-t sf-st sf-wt" aria-labelledby="sfSideT"><thead><tr>' + head + "</tr></thead><tbody>" + rows + "</tbody></table>";
   }
 
   function lane(a, width) {
@@ -458,7 +463,8 @@
         });
       }
     }
-    fitText($("sfSideCap"), cap ? capSteps(cap) : [""]);
+    const capList = cap ? capSteps(cap) : [""];
+    fitText($("sfSideCap"), kind === "all" && S.w !== "flow" ? capList.map((s) => WORDS.sideKey + " " + s).concat(WORDS.sideKey, firstSentence(WORDS.sideKey), capList.slice(-1)) : capList);
     fitText($("sfFoot"), footSteps(foot), true);
     data(body, "kind", S.w === "flow" ? "flow" : kind);
     const sideTable = body.querySelector("table.sf-st");
@@ -686,8 +692,9 @@
     const d = S.data;
     const st = S.ff ? S.ff.state : "fresh";
     if (!d || d.status !== "ok") {
-      const bad = !d || d.status === "failed" || d.status === "unavailable";
-      chip("windows", bad ? "unavailable" : "quiet", bad ? WORDS.strip.unreadable : WORDS.strip.quiet);
+      const bad = !d || d.status === "failed";
+      const off = d && d.status === "unavailable";
+      chip("windows", bad ? "unavailable" : off ? "withheld" : "quiet", bad ? WORDS.strip.unreadable : off ? WORDS.strip.notKept : WORDS.strip.quiet);
       chip("held", "withheld", DASH);
       chip("tide", "withheld", DASH);
     } else {

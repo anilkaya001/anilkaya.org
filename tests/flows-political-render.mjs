@@ -767,12 +767,13 @@ for (const [name, from, to] of MUTANTS) {
 const LAYER_HTML = PAGES.politicalPage({ username: "test", layers: true });
 const LT = RAW.map((r) => r.t);
 const lateRows = [
+  { t: LT[4], side: "buy", lo: 1001, hi: 15000, txn: "2025-12-30", filed: "2026-01-12", lagS: 8, lagD: 13, over45: false, who: "FE", ch: "H", src: "cg" },
   { t: LT[0], side: "buy", lo: 15001, hi: 50000, txn: "2026-08-17", filed: "2026-10-12", lagS: 38, lagD: 56, over45: true, who: "FA", ch: "H", src: "cg" },
   { t: LT[0], side: "sell", lo: 1001, hi: 15000, txn: "2026-08-20", filed: "2026-10-12", lagS: 36, lagD: 53, over45: true, who: "FB", ch: "S", src: "cg" },
   { t: LT[1], side: "sell", lo: 50001, hi: 100000, txn: "2026-08-21", filed: "2026-10-13", lagS: 37, lagD: 53, over45: true, who: "FC", ch: "H", src: "cg" },
   { t: LT[2], side: "buy", lo: 100001, hi: 250000, txn: "2026-08-24", filed: "2026-10-14", lagS: null, lagD: 51, over45: true, who: "FD", ch: "H", src: "cg" },
 ];
-const lateBy = { [LT[0]]: { n: 2, filers: 2, maxS: 38, medS: 37, who: ["FA", "FB"] }, [LT[1]]: { n: 1, filers: 1, maxS: 37, medS: 37, who: ["FC"] }, [LT[2]]: { n: 1, filers: 1, maxS: null, medS: null, who: ["FD"] } };
+const lateBy = { [LT[0]]: { n: 2, filers: 2, maxS: 38, medS: 37, who: ["FA", "FB"] }, [LT[1]]: { n: 1, filers: 1, maxS: 37, medS: 37, who: ["FC"] }, [LT[2]]: { n: 1, filers: 1, maxS: null, medS: null, who: ["FD"] }, [LT[4]]: { n: 1, filers: 1, maxS: 8, medS: 8, who: ["FE"] } };
 const unusualRows = [
   { id: "u1", t: LT[3], side: "buy", lo: 15001, hi: 50000, txn: "2026-09-09", filed: "2026-09-30", lagS: 15, lagD: 21, over45: false, who: "FA", ch: "H", tags: ["cc", "fp"], r: 0.1, rSpy: 0.04, ex: 0.06 },
   { id: "u2", t: LT[3], side: "sell", lo: 1001, hi: 15000, txn: "2026-09-10", filed: "2026-09-30", lagS: 14, lagD: 20, over45: false, who: "FB", ch: "S", tags: ["other"], r: null, rSpy: null, ex: null },
@@ -794,12 +795,15 @@ const pctExp = (v) => {
   return c === 0 ? body : (v < 0 ? "\u2212" : "+") + body;
 };
 const settle = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 4000 }).then(() => true, () => false);
+const NEWEST_H = "Newest filings, all stocks";
+const flagWord = (c) => ({ cc: "Committee tie", fp: "First to trade", ul: "Large trade", other: "Other flag" })[c];
 const layerProbe = async (browser, js, o = {}) => {
   const m = await mount(browser, o.w || 1440, o.h || 820, { html: LAYER_HTML, payload: o.payload || LAYERED, js, css: o.css });
   const problems = [];
   const need = (c, msg) => { if (!c && problems.length < 6) problems.push(msg); };
   need((await m.page.locator("#plLayerSeg button").count()) === 4, "the layer switch has four buttons");
   need((await m.page.locator(".pl-bdg").count()) === 0, "no badge before a layer is chosen");
+  need((await m.page.locator("#plFeed .pl-ph h2").textContent()) === NEWEST_H, "a fresh open keeps the server's heading");
   await m.page.click('#plLayerSeg [data-layer="late"]');
   await m.page.waitForTimeout(200);
   const late = await m.page.evaluate(() => ({ hash: location.hash, pressed: document.querySelector('#plLayerSeg [aria-pressed="true"]').dataset.layer, badges: [...document.querySelectorAll(".pl-tile[data-t]")].map((t) => [t.dataset.t, (t.querySelector(".pl-bdg") || {}).textContent || null, t.classList.contains("dim")]) }));
@@ -810,6 +814,27 @@ const layerProbe = async (browser, js, o = {}) => {
   }
   const feed = await m.page.evaluate(() => document.getElementById("plFeedL") ? document.getElementById("plFeedL").innerText : "");
   need(lateRows.every((r) => feed.includes(r.t)) || (await m.page.locator("#plFeed").innerText()).includes(lateRows[0].t), "the feed lists the late filings");
+  const lf = await m.page.evaluate((t) => {
+    const f = document.getElementById("plFeedFoot");
+    const r = [...document.querySelectorAll("#plFeedList .pl-lrow")].find((b) => b.dataset.t === t);
+    const badges = [...document.querySelectorAll(".pl-bdg")].map((b) => b.title);
+    const labels = [...document.querySelectorAll("[aria-label]")].map((e) => e.getAttribute("aria-label"));
+    const small = r ? r.querySelector(".bd small").textContent : null;
+    const lg = r ? r.querySelector(".lg2") : null;
+    document.getElementById("plFeedAll").click();
+    const dlg = document.getElementById("plFeedL").innerText;
+    const sub = document.getElementById("plFeedP").textContent;
+    const nulls = [...document.querySelectorAll("#plFeedL li")].filter((li) => /outside the session calendar/.test(li.textContent)).map((li) => li.querySelector("small").textContent);
+    document.getElementById("plFeedDlg").close();
+    return { foot: f.textContent, small, lgTitle: lg ? lg.title : null, badges, labels, dlg, sub, nulls, head: document.querySelector("#plFeed .pl-ph h2").textContent, aria: [document.getElementById("plFeed").getAttribute("aria-label"), document.getElementById("plFeedList").getAttribute("aria-label")] };
+  }, LT[4]);
+  need(lf.foot === "Marked late by the feed. Lag counted in exchange sessions from the trade.", "the Late foot says the feed marked them late and how lag is counted: " + lf.foot);
+  need(!/45-day/.test(lf.foot + lf.sub + lf.badges.join("|") + lf.labels.join("|")), "no 45-day claim in the foot, the dialog subtitle, a badge title or a label");
+  need(lf.small === "Dec 30 2025 \u2192 Jan 12 \u00b7 13 d", "a trade in the year before its filing prints that year on the trade date: " + lf.small);
+  need(lf.lgTitle === "Sessions from trade to filing", "the Late lag cell says what its figure counts: " + lf.lgTitle);
+  need(lf.dlg.includes("Dec 30 2025 \u2192 Jan 12") && lf.dlg.includes("13 d \u00b7 lag 8 sessions"), "the Late dialog prints the year and both units: " + lf.dlg);
+  need(lf.nulls.length > 0 && lf.nulls.every((x) => x.includes("51 d \u00b7 lag outside the session calendar")), "a dialog row with no session count still prints its days: " + JSON.stringify(lf.nulls));
+  need(lf.head === "Late filings" && lf.aria[0] === "Late filings" && lf.aria[1] === "Late filings", "Late names its heading and its two labels: " + JSON.stringify([lf.head, lf.aria]));
   const wide = (o.w || 1440) >= 900;
   const spoken = await m.page.evaluate(() => [...document.querySelectorAll(".pl-tile[data-t]")].filter((t) => t.querySelector(".pl-bdg")).map((t) => [t.dataset.t, t.getAttribute("aria-label").split(t.querySelector(".pl-bdg").title).length - 1]));
   need(spoken.length > 0 && spoken.every(([, n]) => n === 1), "a badge sentence is spoken once in a tile's name: " + JSON.stringify(spoken));
@@ -827,7 +852,7 @@ const layerProbe = async (browser, js, o = {}) => {
     const after = await layerCounts();
     need(after.dim === before.dim && after.bdg === before.bdg, "a card read keeps the layer's fade and badges on the list: " + JSON.stringify([before, after]));
     const absent = await m.page.evaluate(() => { const b = document.querySelector("#plRail .pl-rc.layer"); return b ? b.textContent : ""; });
-    need(absent.includes("Not among the late filings, filed " + dayT("2020-01-10") + " to " + dayT(ASOF) + ".") && !absent.includes("Nothing in the window"), "a stock the late read does not name says which window was checked: " + absent);
+    need(absent.includes("Not among the late filings, filed " + dayT("2020-01-10") + " 2020 to " + dayT(ASOF) + ".") && !absent.includes("Nothing in the window"), "a stock the late read does not name says which window was checked: " + absent);
     await m.page.click('#plViewSeg [data-view="map"]');
     await m.page.click('.pl-tile[data-t="' + LT[0] + '"]');
     await settle(m.page, () => { const b = document.querySelector("#plRail .pl-rc.layer"); return !!b && b.textContent.includes("share not read"); });
@@ -845,10 +870,39 @@ const layerProbe = async (browser, js, o = {}) => {
     need(unFeed.includes(pctExp(r.r)) && unFeed.includes(pctExp(r.ex)), `Unusual row ${r.id}: since the trade ${pctExp(r.r)} and against SPY ${pctExp(r.ex)} are printed with their signs`);
   }
   need(unFoot.includes("Measured from the trade date, which no reader knew until the filing."), "the sentence under the Unusual list is printed");
+  need(unFoot.startsWith("A flag does not say why anyone traded."), "the foot leads with the no-cause sentence: " + unFoot);
+  const ux = await m.page.evaluate(() => {
+    const foot = document.getElementById("plFeedFoot");
+    const rows = [...document.querySelectorAll("#plFeedList .pl-lrow")].map((r) => {
+      const a = r.getBoundingClientRect(), b = r.querySelector(".bd").getBoundingClientRect(), sm = r.querySelector(".bd small");
+      return { within: b.top >= a.top - 0.5 && b.bottom <= a.bottom + 0.5, ws: getComputedStyle(sm).whiteSpace, small: sm.textContent, title: sm.title, lg: r.querySelector(".lg2").textContent, t: r.dataset.t };
+    });
+    document.getElementById("plFeedAll").click();
+    const li = [...document.querySelectorAll("#plFeedL li")].map((x) => x.textContent);
+    const hd = [document.querySelector("#plFeed .pl-ph h2").textContent, document.getElementById("plFeed").getAttribute("aria-label"), document.getElementById("plFeedList").getAttribute("aria-label")];
+    document.getElementById("plFeedDlg").close();
+    return { rows, li, hd, fh: [foot.scrollHeight, foot.clientHeight] };
+  });
+  need(ux.rows.length > 0 && ux.rows.every((r) => r.within && r.ws === "nowrap"), "every Unusual row's second line stays inside its row on one line: " + JSON.stringify(ux.rows.map((r) => [r.within, r.ws])));
+  need(ux.fh[0] <= ux.fh[1] + 1, "the Unusual foot shows its whole sentence: " + ux.fh);
+  need(ux.rows.length > 0 && ux.rows.every((r) => r.lg === ""), "no Unusual row ends in a bare letter: " + JSON.stringify(ux.rows.map((r) => r.lg)));
+  for (const r of ux.rows) {
+    const u = unusualRows.find((x) => x.t === r.t && (r.small.startsWith(pctExp(x.r) + " vs SPY") || x.r === null));
+    need(!!u && r.small.startsWith(pctExp(u.r)) && r.small.includes("vs SPY " + pctExp(u.ex)) && /\u00b7 .+/.test(r.small), "the Unusual second line leads with the figures: " + r.small);
+    need(u && r.title.includes("since the trade") && r.title.includes("against SPY") && r.title.includes(flagWord(u.tags[0])), "its title holds the whole sentence with the flag words: " + r.title);
+  }
+  for (const u of unusualRows) {
+    const li = ux.li.find((x) => x.startsWith(u.t) && x.includes(pctExp(u.r) + ", against SPY"));
+    const found = li;
+    need(!!found && found.includes(u.side === "buy" ? "bought" : "sold") && found.includes(flagWord(u.tags[0])), "the Unusual dialog row for " + u.id + " names the side and the flag words: " + (found || "none"));
+  }
+  need(ux.hd[0] === "Flagged disclosures" && ux.hd[1] === "Flagged disclosures" && ux.hd[2] === "Flagged disclosures", "Unusual names its heading and its two labels: " + JSON.stringify(ux.hd));
   need((await fit(m.page)).v, "no page scroll with Unusual on");
   await m.page.click('#plLayerSeg [data-layer="money"]');
   await m.page.waitForTimeout(200);
   need((await m.page.locator(".pl-bdg").count()) === 0, "Money draws no tile badge");
+  const mh = await m.page.evaluate(() => [document.querySelector("#plFeed .pl-ph h2").textContent, document.getElementById("plFeed").getAttribute("aria-label"), document.getElementById("plFeedList").getAttribute("aria-label")]);
+  need(mh[0] === NEWEST_H && mh[1] === "Newest filings" && mh[2] === "Newest filings that name a stock", "leaving Unusual for Money restores the newest-filings heading and labels: " + JSON.stringify(mh));
   const rail = await m.page.evaluate(() => {
     const box = document.querySelector("#plRail .pl-rc.layer");
     const segs = [...document.querySelectorAll("#plRail .pl-seg-fill i")];
@@ -864,6 +918,12 @@ const layerProbe = async (browser, js, o = {}) => {
   await m.page.click('#plLayerSeg [data-layer="none"]');
   await m.page.waitForTimeout(200);
   need((await m.page.locator(".pl-bdg").count()) === 0 && (await m.page.locator(".pl-tile.dim").count()) === 0, "None clears every badge and dimming");
+  await m.page.click('#plLayerSeg [data-layer="late"]');
+  await m.page.waitForTimeout(150);
+  await m.page.click('#plLayerSeg [data-layer="none"]');
+  await m.page.waitForTimeout(150);
+  const nh = await m.page.evaluate(() => [document.querySelector("#plFeed .pl-ph h2").textContent, document.getElementById("plFeed").getAttribute("aria-label"), document.getElementById("plFeedList").getAttribute("aria-label")]);
+  need(nh[0] === NEWEST_H && nh[1] === "Newest filings" && nh[2] === "Newest filings that name a stock", "leaving Late for None restores the newest-filings heading and labels: " + JSON.stringify(nh));
   need((await fit(m.page)).v, "no page scroll with a layer on");
   await m.ctx.close();
   return problems;
@@ -933,9 +993,19 @@ const noLayerProbe = async (browser, js) => {
     ["a missing lag drawn as zero", "const sessText = (v) => (v === null || v === undefined ? DASH : String(v));", "const sessText = (v) => (v === null || v === undefined ? \"0\" : String(v));"],
     ["the Late badge in days", "text: \"L \" + sessText(e.maxS)", "text: \"L \" + sessText(e.maxS === null ? null : e.maxS * 1.4)"],
     ["the list not re-badged after a card read", "    renderList(rowsOf());\n    layerPass();", "    renderList(rowsOf());"],
-    ["the empty Late rail back to the unqualified sentence", "layerReady(d) ? (d.window ? \"Not among the late filings, filed \" + fday(d.window.from) + \" to \" + fday(d.window.to) + \".\" : LAYER_WHY.quiet) : layerReason(d)", "layerReady(d) ? LAYER_WHY.quiet : layerReason(d)"],
-    ["a missing lag spoken as a dash of sessions in the badge title", "title: e.maxS === null ? \"Filed outside the session calendar, past the 45-day limit\" : \"Filed \" + e.maxS + \" sessions after the trade, past the 45-day limit\" };", "title: \"Filed \" + sessText(e.maxS) + \" sessions after the trade, past the 45-day limit\" };"],
+    ["the empty Late rail back to the unqualified sentence", "layerReady(d) ? (d.window ? \"Not among the late filings, filed \" + fyr(d.window.from, d.window.to) + \" to \" + fday(d.window.to) + \".\" : LAYER_WHY.quiet) : layerReason(d)", "layerReady(d) ? LAYER_WHY.quiet : layerReason(d)"],
+    ["a missing lag spoken as a dash of sessions in the badge title", "title: e.maxS === null ? \"Filed outside the session calendar, marked late by the feed\" : \"Filed \" + e.maxS + \" sessions after the trade, marked late by the feed\" };", "title: \"Filed \" + sessText(e.maxS) + \" sessions after the trade, marked late by the feed\" };"],
     ["a late share not read shown as a bare dash", "DASH + \" share not read\"", "DASH"],
+    ["the heading never restored", "if (head) head.textContent = on ? name : \"Newest filings, all stocks\";", "if (head && on) head.textContent = name;"],
+    ["the labels never restored", "$(\"plFeed\").setAttribute(\"aria-label\", on ? name : \"Newest filings\");", ""],
+    ["the foot back to the 45-day claim", "late: \"Marked late by the feed.\",\n    lag:", "late: \"Filed after the 45-day limit.\",\n    lag:"],
+    ["the trade year dropped from a row", "extra = full = fyr(r.txn, r.filed) + ", "extra = full = fday(r.txn) + "],
+    ["the lag cell with no title", "(layer === \"late\" ? ' title=\"Sessions from trade to filing\"' : \"\")", "\"\""],
+    ["the dialog without days", "(r.lagD === null ? DASH : r.lagD + \" d\") + \" \\u00b7 \" + lagSaid(r.lagS) :", "lagSaid(r.lagS) :"],
+    ["the Unusual line back to the long sentence", "extra = pctSigned(r.r) + \" vs SPY \" + pctSigned(r.ex) + \" \\u00b7 \" + flagWords(r);", "extra = flagWords(r) + \" \\u00b7 since the trade \" + pctSigned(r.r) + \" \\u00b7 against SPY \" + pctSigned(r.ex);"],
+    ["the old flags sentence", "flags: \"A flag does not say why anyone traded.\",", "flags: \"Flags are the feed's; the page does not judge them.\","],
+    ["the bare U back", "\"L \" + sessText(r.lagS) : \"\";", "\"L \" + sessText(r.lagS) : \"U\";"],
+    ["the dialog without side and flags", "sideWord(r) + \", \" + flagWords(r) + \", since the trade \"", "\"since the trade \""],
     ["a badge sentence appended on every pass", "      const spoken = el.getAttribute(\"aria-label\") || \"\", add = \". \" + b.title;\n      if (!spoken.endsWith(add)) el.setAttribute(\"aria-label\", spoken + add);", "      el.setAttribute(\"aria-label\", (el.getAttribute(\"aria-label\") || \"\") + \". \" + b.title);"],
     ["the address never written", "if (!quiet) { try { history.replaceState(null, \"\", layer === \"none\" ? location.pathname + location.search : \"#layer=\" + layer); } catch (error) { void error; } }", ""],
   ];
@@ -951,6 +1021,11 @@ const noLayerProbe = async (browser, js) => {
     ok(problems.length > 0, "PLANTED WRONG BUILD CAUGHT: " + flip[0] + " (first: " + problems[0] + ")");
     const party = await layerProbe(browser, undefined, { css: fs.readFileSync(path.join(ROOT, "assets/css/flows-political.css"), "utf8") + "\n.pl-seg-fill i:nth-child(1) { background: var(--up-mark); }\n.pl-seg-fill i:nth-child(2) { background: var(--down-mark); }\n" });
     ok(party.length > 0, "PLANTED WRONG BUILD CAUGHT: Money coloured by party (first: " + party[0] + ")");
+    const cssNow = fs.readFileSync(path.join(ROOT, "assets/css/flows-political.css"), "utf8");
+    const wrapFrom = "color: var(--label-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }";
+    ok(cssNow.split(wrapFrom).length === 2, "the planted sheet changes the stylesheet exactly once: the second line allowed to wrap");
+    const wrapped = await layerProbe(browser, undefined, { css: cssNow.replace(wrapFrom, "color: var(--label-3); }") }).catch((e) => ["threw: " + String(e.message).split("\n")[0]]);
+    ok(wrapped.length > 0, "PLANTED WRONG BUILD CAUGHT: the Unusual second line allowed to wrap (first: " + wrapped[0] + ")");
     const whoFrom = "const whoOf = (v) => (typeof v === \"string\" && /^[A-Z?]{1,3}$/.test(v) ? v : initials(v));";
     ok(JS.split(whoFrom).length === 2, "the planted build changes the module exactly once: names printed as sent");
     const names = await initialsProbe(browser, JS.replace(whoFrom, "const whoOf = (v) => v;"));
@@ -1010,10 +1085,11 @@ const feedProbe = async (browser, o = {}) => {
     const pre = await m.page.evaluate(() => {
       const f = document.getElementById("plFeedFoot");
       const r = f.getBoundingClientRect();
-      return { text: f.textContent, shown: getComputedStyle(f).display !== "none" && r.height > 0 && r.width > 0, glyphs: [...document.querySelectorAll("#plFeedList .gl.mut-t")].map((g) => g.title), labels: [...document.querySelectorAll("#plFeedList .pl-trow")].map((b) => b.getAttribute("aria-label")) };
+      return { text: f.textContent, shown: getComputedStyle(f).display !== "none" && r.height > 0 && r.width > 0, glyphs: [...document.querySelectorAll("#plFeedList .gl.mut-t")].map((g) => g.title), labels: [...document.querySelectorAll("#plFeedList .pl-trow")].map((b) => b.getAttribute("aria-label")), lagTitles: [...document.querySelectorAll("#plFeedList .pl-trow:not(.pl-lrow) .lg2")].map((e) => e.title) };
     });
     need(pre.text === FEED_KEY && pre.shown, tag + ": the key under the newest filings is printed and visible: " + JSON.stringify([pre.text, pre.shown]));
     need(pre.labels.length > 0 && !pre.labels.some((l) => /days late/.test(l)) && /\d+ days to file\./.test(pre.labels[0]), tag + ": a row's spoken name calls the trade-to-filing gap days to file: " + JSON.stringify(pre.labels.slice(0, 2)));
+    need(pre.lagTitles.length > 0 && pre.lagTitles.every((t) => t === "Days from trade to filing"), tag + ": the lag figure says what it counts: " + JSON.stringify(pre.lagTitles.slice(0, 2)));
     need(pre.glyphs.length > 0 && pre.glyphs.every((t) => t === "Side not stated; not in the dollars"), tag + ": a filing with no stated side says it is not in the dollars: " + JSON.stringify(pre.glyphs));
     await m.page.click("#plFeedAll");
     await m.page.waitForTimeout(120);
@@ -1076,7 +1152,8 @@ const feedProbe = async (browser, o = {}) => {
   eq(await feedProbe(browser), [], "THE NEWEST FILINGS: the key sits under the list at every size, the dialog opens on its title with a subtitle that counts the list and the total read, and a filing with no stated side says so");
   const feedPlants = [
     ["the key under the list left empty", "js", "$(\"plFeedFoot\").textContent = \"Size \u00b7 traded \u2192 filed \u00b7 days to file \u00b7 filer\";", "$(\"plFeedFoot\").textContent = \"\";"],
-    ["a missing lag read as a dash of sessions", "js", "esc(layer === \"late\" ? lagSaid(r.lagS) : \"since", "esc(layer === \"late\" ? \"lag \" + sessText(r.lagS) + \" sessions\" : \"since"],
+    ["a missing lag read as a dash of sessions", "js", "esc(layer === \"late\" ? (r.lagD === null ? DASH : r.lagD + \" d\") + \" \\u00b7 \" + lagSaid(r.lagS) : sideWord", "esc(layer === \"late\" ? (r.lagD === null ? DASH : r.lagD + \" d\") + \" \\u00b7 lag \" + sessText(r.lagS) + \" sessions\" : sideWord"],
+    ["the lag cell with no title", "js", "<span class=\"lg2\" title=\"Days from trade to filing\">", "<span class=\"lg2\">"],
     ["the base list back to days late", "js", "\" days to file\") + \". \" + act)", "\" days late\") + \". \" + act)"],
     ["the key hidden on a phone", "css", "  #plFeedFoot { display: -webkit-box; }\n", ""],
     ["the subtitle hidden on a phone", "css", "  .pl-tl .ch { display: none; }", "  .pl-tl .ch, #plFeedP { display: none; }"],
