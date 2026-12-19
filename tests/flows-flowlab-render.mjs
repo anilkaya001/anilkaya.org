@@ -423,7 +423,77 @@ CHECKS["groups"] = async (browser, mutate) => {
   const d = await t.page.evaluate(() => ({ glyphs: document.querySelectorAll("#flAllB .ds-sg").length, open: document.getElementById("flAll").open }));
   if (!d.open || d.glyphs) bad.push("the group dialog does not open, or draws a direction: " + JSON.stringify(d));
   if (asked.length) bad.push("a group was read before its dialog opened");
+  const k = await t.page.evaluate(() => ({ note: document.querySelector("#flAllB .fl-note").textContent, label: document.querySelector("#flAllB svg").getAttribute("aria-label"), a: !!document.querySelector("#flAllB path.ln.a"), b: !!document.querySelector("#flAllB path.ln.b") }));
+  if (/\.:/.test(k.note) || !/as the feed sends it: [+\u2212-]?\$/.test(k.note)) bad.push("the group note's figure is not a clean sentence: " + k.note);
+  if (k.a !== /Solid: delta flow\./.test(k.note)) bad.push("the key for the solid line does not follow the drawn line: " + k.note);
+  if (k.b !== /Dashed: vega flow\./.test(k.note)) bad.push("the key for the dashed line does not follow the drawn line: " + k.note);
+  if (!k.a || !k.b) bad.push("the fixture group draws only one line");
+  if (!/delta flow \(solid\)/.test(k.label) || !/vega flow \(dashed\)/.test(k.label)) bad.push("the chart label names one series only: " + k.label);
   await t.close();
+  return bad;
+};
+
+CHECKS["preset-counts"] = async (browser, mutate) => {
+  const bad = [];
+  const counts = (page) => page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".fl-pre-n[data-n]")].map((e) => [e.getAttribute("data-n"), { t: e.textContent, on: e.closest(".fl-pre").getAttribute("aria-checked") === "true" }])));
+  const e = await open(browser, { mutate, world: FX.worlds.empty });
+  await until(e.page, () => !document.querySelector("#flScreenB .fl-wait"));
+  await settle(e.page, 200);
+  let c = await counts(e.page);
+  for (const [id, v] of Object.entries(c)) {
+    const want = v.on ? "none" : "";
+    if (v.t !== want) bad.push("empty world preset " + id + " prints '" + v.t + "' not '" + want + "'");
+  }
+  const second = await e.page.evaluate(() => document.querySelectorAll(".fl-pre")[1].getAttribute("data-p"));
+  await e.page.evaluate(() => document.querySelectorAll(".fl-pre")[1].click());
+  await until(e.page, () => document.querySelectorAll(".fl-pre")[1].getAttribute("aria-checked") === "true");
+  await settle(e.page, 300);
+  c = await counts(e.page);
+  const on = Object.keys(c).filter((id) => c[id].t === "none");
+  if (on.length !== 2 || !on.includes(second)) bad.push("after a second preset both read none: " + JSON.stringify(c));
+  if (Object.values(c).some((v) => v.t === "0" || v.t === "—")) bad.push("an empty read printed a zero or a dash");
+  await e.close();
+  const f = await open(browser, { mutate, failing: ["screen"] });
+  await until(f.page, () => !document.querySelector("#flScreenB .fl-wait"));
+  await settle(f.page, 200);
+  c = await counts(f.page);
+  for (const [id, v] of Object.entries(c)) {
+    const want = v.on ? "—" : "";
+    if (v.t !== want) bad.push("failed read preset " + id + " prints '" + v.t + "' not '" + want + "'");
+  }
+  await f.close();
+  const n = await open(browser, { mutate });
+  await until(n.page, () => !!document.querySelector("#flScreenB tbody tr"));
+  const body = await memberBody("/api/flows/flowlab/screen?preset=premium", W);
+  c = await counts(n.page);
+  for (const [id, v] of Object.entries(c)) {
+    const want = v.on ? String(body.x.n) : "";
+    if (v.t !== want) bad.push("normal world preset " + id + " prints '" + v.t + "' not '" + want + "'");
+  }
+  await n.close();
+  return bad;
+};
+
+CHECKS["dialog-width"] = async (browser, mutate) => {
+  const bad = [];
+  for (const [width, height] of [[1440, 820], [390, 844]]) {
+    const s = await open(browser, { mutate, width, height });
+    await until(s.page, () => !!document.getElementById("flInfo"));
+    await s.page.evaluate(() => document.getElementById("flInfo").click());
+    await until(s.page, () => document.getElementById("flInfoDlg").open);
+    const r = await s.page.evaluate(() => { const b = document.getElementById("flInfoDlg").getBoundingClientRect(); return { w: b.width, l: b.left, r: b.right, iw: innerWidth }; });
+    const want = Math.min(860, width - 24);
+    if (Math.abs(r.w - want) > 1) bad.push("info dialog at " + width + " is " + r.w + " wide, not " + want);
+    if (r.l < 11.5 || r.r > r.iw - 11.5) bad.push("info dialog at " + width + " leaves less than 12 px at a side: " + JSON.stringify(r));
+    await s.page.evaluate(() => document.getElementById("flInfoDlg").close());
+    await s.page.evaluate(() => { const g = document.querySelector('.fl-tab[data-view="groups"]'); if (g) g.click(); });
+    await until(s.page, () => !!document.querySelector(".fl-tile"));
+    await s.page.evaluate(() => document.querySelector(".fl-tile").click());
+    await until(s.page, () => document.getElementById("flAll").open);
+    const g = await s.page.evaluate(() => { const b = document.getElementById("flAll").getBoundingClientRect(); return { w: b.width, l: b.left, r: b.right, iw: innerWidth }; });
+    if (Math.abs(g.w - want) > 1 || g.l < 11.5 || g.r > g.iw - 11.5) bad.push("group dialog at " + width + ": " + JSON.stringify(g));
+    await s.close();
+  }
   return bad;
 };
 
@@ -484,6 +554,11 @@ const MUTANTS = [
   [39, "groups", FLOWLAB_JS, 'const st = entry ? groupState(entry.status) : "failed";', 'const st = entry && entry.status === "failed" ? "failed" : null;'],
   [40, "hash", FLOWLAB_JS, "function writeHash() {", "function writeHash() { return;"],
   [41, "phone-modules", FLOWLAB_JS, "mods.forEach((m, i) => m.classList.toggle(\"is-on\", i === idx));", ""],
+  [93, "preset-counts", FLOWLAB_JS, 'ok ? String(rec.body.x.n) : !rec ? "" : why(rec) === "quiet" ? "none" : DASH', 'ok ? String(rec.body.x.n) : DASH'],
+  [94, "dialog-width", "flows-flowlab.css", "dialog { width: min(860px, calc(100vw - 24px)); ", "dialog { "],
+  [95, "groups", FLOWLAB_JS, 'NOTES.groupNet.replace(/\\.$/, "")', 'NOTES.groupNet'],
+  [96, "groups", FLOWLAB_JS, '(key ? " " + key : "")', '""'],
+  [97, "groups", FLOWLAB_JS, '" delta flow (solid) and vega flow (dashed), relative shape only"', '" delta flow, relative shape only"'],
   [42, "ticker-field", FLOWLAB_JS, 'if (v && !TICKER_RE.test(v)) { $("flStatus").textContent = "Unknown ticker"; return false; }', ""],
 ];
 

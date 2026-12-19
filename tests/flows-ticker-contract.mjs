@@ -1391,6 +1391,7 @@ try {
     zeroed.panels.charm.rows[0].put = null;
     await mount(page, zeroed);
     await pickView(page, "m-hedge", "Greeks");
+    await page.waitForFunction(() => { const row = [...document.querySelectorAll("#m-hedge .ft-greek")].find((r) => /Charm/.test(r.textContent)); return !!row && !!row.querySelector("rect.ft-gl.is-flat"); }, null, { timeout: 15000 }).catch(() => {});
     const flats = await page.evaluate(() => { const row = [...document.querySelectorAll("#m-hedge .ft-greek")].find((r) => /Charm/.test(r.textContent)); return [...row.querySelectorAll("rect.ft-gl.is-flat")].map((b) => Number(b.getAttribute("height"))); });
     eq(flats.length, 1, "a leg measured at exactly zero is still drawn");
     ok(flats.every((h) => h >= 1), "as a visible hairline, because a zero-height bar is indistinguishable from the leg the feed never sent");

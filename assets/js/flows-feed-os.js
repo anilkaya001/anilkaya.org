@@ -78,9 +78,9 @@
     if (!body || mod.hasAttribute("data-free") || mod.inert || !body.clientHeight) return;
     for (const el of body.querySelectorAll(".fd-cut")) el.classList.remove("fd-cut");
     const groups = repeated(body).sort((a, b) => !!a[0].closest("[data-keep]") - !!b[0].closest("[data-keep]"));
+    for (const kids of groups) for (const k of kids) if (k.hidden && !k.dataset.fit) { k.hidden = false; k.dataset.fit = "1"; }
     let cut = false, hid = 0, lists = 0;
     for (const kids of groups) {
-      for (const k of kids) if (k.hidden && !k.dataset.fit) { k.hidden = false; k.dataset.fit = "1"; }
       let n = kids.length;
       while (n > 1 && body.scrollHeight > body.clientHeight + 1) {
         const over = body.scrollHeight - body.clientHeight;

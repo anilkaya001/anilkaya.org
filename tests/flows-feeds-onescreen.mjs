@@ -42,7 +42,7 @@ const feedPayload = () => ({
 
 const dir = nightlyEmit();
 
-async function open(browser, kind, viewport, patch = null) {
+async function open(browser, kind, viewport, patch = null, tweak = null) {
   const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
   const page = await context.newPage();
   const errors = [];
@@ -64,7 +64,7 @@ async function open(browser, kind, viewport, patch = null) {
     }
     if (u.pathname === "/api/flows/flowalerts") return route.fulfill({ contentType: "application/json", body: JSON.stringify(alertsPayload()) });
     if (u.pathname === "/api/flows/unusual") return route.fulfill({ contentType: "application/json", body: JSON.stringify(feedPayload()) });
-    if (u.pathname === "/api/flows/events") return route.fulfill({ contentType: "application/json", body: JSON.stringify(emitRead(dir, "events")) });
+    if (u.pathname === "/api/flows/events") { const ev = structuredClone(emitRead(dir, "events")); if (tweak) tweak(ev); return route.fulfill({ contentType: "application/json", body: JSON.stringify(ev) }); }
     if (u.pathname.startsWith("/api/rt/")) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "rt_off", message: "off" } }) });
     if (u.pathname.startsWith("/api/")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ status: "pending", rows: [] }) });
     if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
@@ -180,6 +180,106 @@ async function resizeProblems(browser, label) {
   return { bad, before, after };
 }
 
+const DLG = () => {
+  const d = document.querySelector("dialog[open]");
+  const body = document.querySelector(".fd-mod[data-on] > .fd-body");
+  const items = [...d.querySelectorAll(".ui-list > *")];
+  return {
+    dead: d.querySelectorAll(".ui-disclose, .fe-more").length,
+    hiddenRows: d.querySelectorAll(".ui-list > [hidden], .fe-cell > [hidden], .fd-cut").length,
+    unseen: items.filter((e) => !e.getClientRects().length).length,
+    rows: items.length,
+    own: body ? body.querySelectorAll(".ui-list > *").length : -1,
+  };
+};
+
+function dlgProblems(g, label) {
+  const bad = [];
+  if (g.dead) bad.push(`${label}: the Show all dialog holds ${g.dead} disclosures that do nothing`);
+  if (g.hiddenRows) bad.push(`${label}: the Show all dialog hides ${g.hiddenRows} rows`);
+  if (g.unseen) bad.push(`${label}: ${g.unseen} rows of the Show all dialog are not drawn`);
+  if (g.rows !== g.own) bad.push(`${label}: the Show all dialog lists ${g.rows} rows of the module's ${g.own}`);
+  return bad;
+}
+
+const NAMES_HEAVY = (ev) => {
+  for (let i = 0; i < 8; i++) ev.recent.rows.push(["SYX" + (700 + i), 0.01 * (i + 1), 0.4 + i / 10]);
+};
+
+const REACT = () => {
+  const c = (rows) => ({ cut: rows.filter((x) => x.classList.contains("fd-cut")).length, all: rows.length });
+  const rows = [...document.querySelectorAll("#evReact .ui-list > .fe-rrow")];
+  const btn = document.querySelector("#evReactCard .fd-all");
+  return { names: c(rows.filter((x) => x.closest(".fe-recent"))), ratio: c(rows.filter((x) => !x.closest(".fe-recent"))), label: btn && !btn.hidden ? btn.textContent : null };
+};
+
+const WEEK = () => [...document.querySelectorAll("#evWeek .fe-cell.fe-c-earn")].map((c) => {
+  const chips = [...c.querySelectorAll(":scope > .fe-chip")];
+  const m = c.querySelector(":scope > .fe-more");
+  return { day: c.closest(".fe-col").dataset.day, total: chips.length, cut: chips.filter((x) => x.classList.contains("fd-cut")).length, more: m ? { text: m.textContent, shown: m.getClientRects().length > 0 } : null };
+});
+
+async function reactProblems(page, label, seen) {
+  const bad = [];
+  await page.click("#fdT-react");
+  await page.waitForTimeout(450);
+  const a = await page.evaluate(REACT);
+  const shown = a.ratio.all - a.ratio.cut;
+  if (shown > 1 && a.names.cut) bad.push(`${label}: the names list is cut by ${a.names.cut} while the ratio list still shows ${shown} rows`);
+  const both = a.names.cut > 0 && a.ratio.cut > 0;
+  const want = both ? "Show all" : a.ratio.cut || a.names.cut ? "Show all +" + (a.ratio.cut || a.names.cut) : null;
+  if (a.label !== want) bad.push(`${label}: Reaction says "${a.label}" with ${a.names.cut} names and ${a.ratio.cut} ratio rows cut, wanted "${want}"`);
+  seen.both += both ? 1 : 0;
+  seen.one += !both && want ? 1 : 0;
+  await page.click("#fdT-week");
+  await page.waitForTimeout(450);
+  await page.click("#fdT-react");
+  await page.waitForTimeout(450);
+  const b = await page.evaluate(REACT);
+  if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(`${label}: leaving Reaction and coming back changes the cut from ${JSON.stringify(a)} to ${JSON.stringify(b)}`);
+  const btn = page.locator("#evReactCard .fd-all:not([hidden])");
+  if (await btn.count()) {
+    await btn.first().click();
+    await page.waitForSelector("dialog[open]");
+    bad.push(...dlgProblems(await page.evaluate(DLG), label + " Reaction"));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(100);
+  }
+  return bad;
+}
+
+async function weekProblems(page, label, seen) {
+  const bad = [];
+  await page.click("#fdT-week");
+  await page.waitForTimeout(450);
+  const cells = await page.evaluate(WEEK);
+  for (const c of cells) {
+    if (c.cut) {
+      if (!c.more || !c.more.shown || c.more.text !== "+" + c.cut) bad.push(`${label}: ${c.day} cuts ${c.cut} names and its marker reads ${JSON.stringify(c.more)}`);
+    } else if (c.more && c.more.shown) bad.push(`${label}: ${c.day} cuts no name and shows ${c.more.text}`);
+  }
+  if (await page.evaluate(() => /Fewer/.test(document.getElementById("evWeek").textContent))) bad.push(`${label}: the week still offers Fewer`);
+  const c = await page.evaluate(CUTS);
+  if (c.lists > 1) seen.multi++;
+  if (c.shown && c.text !== wantLabel(c)) bad.push(`${label}: the week button reads "${c.text}" with ${c.rows} names cut from ${c.lists} lists`);
+  const cut = cells.find((c) => c.cut && c.more);
+  if (cut) {
+    seen.cells += cells.filter((c) => c.cut).length;
+    await page.click(`#evWeek .fe-col[data-day="${cut.day}"] .fe-c-earn .fe-more`);
+    await page.waitForSelector("dialog[open]");
+    const d = await page.evaluate((day) => {
+      const dl = document.querySelector("dialog[open]");
+      const chips = [...dl.querySelectorAll('.fe-col[data-day="' + day + '"] .fe-c-earn .fe-chip')];
+      return { chips: chips.length, seen: chips.filter((x) => x.getClientRects().length).length, more: dl.querySelectorAll(".fe-more").length };
+    }, cut.day);
+    if (d.chips !== cut.total || d.seen !== cut.total) bad.push(`${label}: the marker of ${cut.day} opens a dialog with ${d.seen} of ${cut.total} names`);
+    if (d.more) bad.push(`${label}: the dialog repeats ${d.more} markers`);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(100);
+  }
+  return bad;
+}
+
 async function dialogs(page, label) {
   const bad = [];
   const tabs = await page.$$eval("#fdTabs [role=tab]", (l) => l.map((t) => t.dataset.tab));
@@ -205,6 +305,7 @@ async function dialogs(page, label) {
     if (g.h > g.ih + 1 || g.w > g.iw + 1) bad.push(`${label} ${t}: the Show all dialog is larger than the screen`);
     if (g.rows < 4) bad.push(`${label} ${t}: the Show all dialog is empty`);
     if (g.sh > g.ih + 1) bad.push(`${label} ${t}: opening the dialog scrolls the page`);
+    bad.push(...dlgProblems(await page.evaluate(DLG), `${label} ${t}`));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(100);
   }
@@ -263,6 +364,61 @@ try {
     ok(r.before.rows > 0 && /^Show all \+\d+$/.test(r.before.text), `the Earnings list at the tall size cuts rows and says how many (${r.before.text})`);
   }
 
+  {
+    const seen = { both: 0, one: 0, cells: 0, multi: 0 };
+    const bad = [];
+    for (const size of [SIZES[0], SIZES[1], SIZES[2], SIZES[3]]) {
+      const label = `events ${size.width}x${size.height}`;
+      const { context, page } = await open(browser, "events", size);
+      bad.push(...await reactProblems(page, label, seen), ...await weekProblems(page, label, seen));
+      await context.close();
+    }
+    {
+      const { context, page } = await open(browser, "events", SIZES[1], null, (ev) => {
+        for (let i = 0; i < 6; i++) {
+          ev.recent.rows.push(["SYX" + (800 + i), 0.01 * (i + 1), 0.4 + i / 10]);
+          ev.earningsCalendar.reaction.rows.push(["SYX" + (900 + i), 0.02, 0.03, 0.5 + i / 10]);
+        }
+      });
+      bad.push(...await reactProblems(page, "events with eleven reporters 1920x1080", seen));
+      await context.close();
+    }
+    {
+      const { context, page } = await open(browser, "events", SIZES[0], null, NAMES_HEAVY);
+      bad.push(...await reactProblems(page, "events with thirteen names 1440x820", seen));
+      await context.close();
+    }
+    ok(!bad.length, `SHOW ALL, THE REACTION LISTS AND THE WEEK MARKERS: ${bad.join("; ")}`);
+    ok(seen.both > 0, `a Reaction tab with two cut lists was seen (${seen.both})`);
+    ok(seen.one > 0, `and one with a single cut list (${seen.one})`);
+    ok(seen.multi > 0, `and a week whose several cut cells share one bare Show all (${seen.multi})`);
+    ok(seen.cells > 1, `and a week with several cut cells (${seen.cells})`);
+  }
+
+  const restless = async (size, tab, patch = null) => {
+    const { context, page } = await open(browser, "events", size, patch);
+    try {
+      await page.click("#fdT-" + tab);
+      await page.waitForTimeout(800);
+      await page.evaluate(() => {
+        window.__moves = 0;
+        new MutationObserver((list) => { window.__moves += list.length; }).observe(document.getElementById("fdStage"), { childList: true, subtree: true, characterData: true });
+      });
+      await page.waitForTimeout(1500);
+      return await page.evaluate(() => window.__moves);
+    } finally {
+      await context.close();
+    }
+  };
+  for (const [size, tabs] of [[SIZES[2], ["week", "earn", "macro", "fda", "react"]], [SIZES[0], ["week"]], [SIZES[3], ["week"]]]) {
+    for (const tab of tabs) {
+      const moves = await restless(size, tab);
+      ok(moves === 0, `events ${size.width}x${size.height} ${tab}: the fitter leaves a settled page alone (${moves} changes in 1.5 s)`);
+    }
+  }
+  const loop = await restless(SIZES[2], "week", { "/assets/js/flows-feed-os.js": [["if (more.textContent !== t) more.textContent = t;", "more.textContent = t;"]] });
+  ok(loop > 0, `PLANTED WRONG BUILD FAILS: the fitter rewrites a count on every pass (${loop} changes)`);
+
   const LABEL_MUTANTS = [
     ["the count is never added up", [["hid += step;", ""]]],
     ["the label is fixed at Show all", [['btn.textContent = hid ? "Show all +" + hid : "Show all";', 'btn.textContent = "Show all";']]],
@@ -285,6 +441,25 @@ try {
       return c.text !== wantLabel(c);
     })();
     ok(bad.length > 0 || rz, `PLANTED WRONG BUILD FAILS: ${name}`);
+  }
+
+  const HOIST = '    for (const kids of groups) for (const k of kids) if (k.hidden && !k.dataset.fit) { k.hidden = false; k.dataset.fit = "1"; }\n';
+  const FEATURE_MUTANTS = [
+    ["the summed count is back when several lists are cut", [["lists > 1 ? 0 : hid", "hid"]]],
+    ["the Week marker is never written", [['      if (more) { const t = "+" + (kids.length - n); more.hidden = n === kids.length; if (more.textContent !== t) more.textContent = t; }\n', ""]]],
+    ["the names list is not cut last", [['.sort((a, b) => !!a[0].closest("[data-keep]") - !!b[0].closest("[data-keep]"))', ""]]],
+    ["the dead disclosures stay in the dialog", [['        for (const el of copy.querySelectorAll(".ui-disclose, .fe-more")) el.remove();\n', ""]]],
+    ["each list is unhidden only when its turn comes", [[HOIST, ""], ["      let n = kids.length;", '      for (const k of kids) if (k.hidden && !k.dataset.fit) { k.hidden = false; k.dataset.fit = "1"; }\n      let n = kids.length;']]],
+  ];
+  for (const [name, edits] of FEATURE_MUTANTS) {
+    const seen = { both: 0, one: 0, cells: 0, multi: 0 };
+    const bad = [];
+    for (const tweak of [null, NAMES_HEAVY]) {
+      const { context, page } = await open(browser, "events", SIZES[0], { "/assets/js/flows-feed-os.js": edits }, tweak);
+      bad.push(...await reactProblems(page, name, seen), ...(tweak ? [] : await weekProblems(page, name, seen)));
+      await context.close();
+    }
+    ok(bad.length > 0, `PLANTED WRONG BUILD FAILS: ${name}`);
   }
 
   const MUTANTS = [

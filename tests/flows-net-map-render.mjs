@@ -178,7 +178,7 @@ function sectorShareFault(read, t, layers, exp) {
   if (!node) return has ? "readout of " + t + " gives a sector share though its sector is folded: " + read : null;
   const frac = exp.byName.get(t) / secV;
   const want = frac > 0 && frac < 0.005 ? "<1%" : Math.round(frac * 100) + "%";
-  const head = want + " of " + node.label + " (";
+  const head = want + " of " + (node.full || node.label) + " (";
   return read.includes(head) && read.indexOf(head) < read.indexOf(" from ") ? null : "readout of " + t + " lacks its share of its sector, " + head + "...): " + read;
 }
 
@@ -233,6 +233,133 @@ async function dialogFaults(page) {
   if (Math.abs(d.dx) > 2 || Math.abs(d.dy) > 2) out.push(`off centre by ${Math.round(d.dx)}, ${Math.round(d.dy)}`);
   if (!/^rgb\(/.test(d.bg)) out.push(`background ${d.bg} is not opaque`);
   return out;
+}
+
+const moneyOf = (t) => {
+  const m = /^\$([\d.,]+)([KMB]?)/.exec(t.trim());
+  if (!m) return NaN;
+  return Number(m[1].replace(/,/g, "")) * ({ "": 1, K: 1e3, M: 1e6, B: 1e9 })[m[2]];
+};
+const KIND_OF = Object.fromEntries(Object.entries(KIND).map(([k, v]) => [v, k]));
+const RAW_OF = (cell) => (cell.startsWith("Index funds") ? "No sector in the universe" : cell);
+
+async function toView(page, view, chip) {
+  await page.click("#mkNet .nm-seg button[data-view='map']");
+  if (chip) await page.click(`#mkNet .nm-chip[data-id="${chip}"]`);
+  if (view === "table") await page.click("#mkNet .nm-seg button[data-view='table']");
+}
+
+async function captionFaults(page) {
+  const bad = [];
+  const cases = [["n:" + TOP_NAME, TOP_NAME], ["i:ca", KIND.ca]];
+  for (const [chip, word] of cases) {
+    await toView(page, "table", chip);
+    const t = await page.evaluate(() => {
+      const tbl = document.querySelector("#mkNet .nm-stage .nm-tbl");
+      const cap = tbl.querySelector("caption");
+      const stage = document.querySelector("#mkNet .nm-stage");
+      const rows = [...tbl.querySelectorAll("tbody tr")];
+      return { cap: cap ? cap.textContent : null, first: tbl.firstElementChild.tagName, pinned: rows.filter((r) => r.classList.contains("is-sel")).length, rows: rows.length, over: stage.scrollHeight - stage.clientHeight, capH: cap ? cap.getBoundingClientRect().height : 0, sh: document.documentElement.scrollHeight, ih: innerHeight };
+    });
+    const line = "Paths through " + word + " first, then by premium";
+    if (t.cap !== line) bad.push("the table beside " + chip + " does not say its order: " + t.cap);
+    if (t.first !== "CAPTION") bad.push("the caption is not the table's first child for " + chip);
+    if (!(t.pinned > 0)) bad.push("no row of the table is pinned for " + chip);
+    if (t.over > 1) bad.push("the table with its caption overflows the stage by " + t.over + " px for " + chip);
+    if (t.sh > t.ih + 1) bad.push("the page scrolls with the caption for " + chip);
+    if (t.cap && !(t.capH > 0)) bad.push("the caption has no height for " + chip);
+    const more = await page.$("#mkNet .nm-stage .nm-link");
+    if (more) {
+      await more.click();
+      await page.waitForSelector("#mkNet dialog[open] tbody tr");
+      const lead = await page.evaluate(() => document.querySelector("#mkNet dialog[open]").textContent);
+      if (!lead.includes(line + ".")) bad.push("the Show all lead does not carry the order line for " + chip);
+      await page.keyboard.press("Escape");
+    } else bad.push("no Show all for " + chip);
+  }
+  return bad;
+}
+
+async function foldFaults(page) {
+  const bad = [];
+  await toView(page, "table", "n:~");
+  const rowsOf = () => page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-stage .nm-tbl tbody tr")].map((tr) => ({ cells: [...tr.children].map((c) => c.textContent), btn: tr.children[2] && tr.children[2].querySelector("button.nm-fold") ? { pop: tr.children[2].querySelector("button").getAttribute("aria-haspopup"), tab: tr.children[2].querySelector("button").tabIndex, h: tr.children[2].querySelector("button").getBoundingClientRect().height } : null })));
+  const rows = await rowsOf();
+  const folded = rows.filter((r) => /^Other names \(\d+ folded\)$/.test(r.cells[2]));
+  if (!folded.length) return ["no path row says Other names folded"];
+  const members = new Set(await page.evaluate(() => window.FlowsUI.netMap.of(document.getElementById("mkNet")).model().layers[2].find((n) => n.id === "n:~").members));
+  for (const r of rows) {
+    const isFold = /^Other names \(\d+ folded\)$/.test(r.cells[2]);
+    if (isFold && !(r.btn && r.btn.pop === "dialog" && r.btn.tab >= 0 && r.btn.h >= 24)) bad.push("the folded cell of " + r.cells.slice(0, 2).join(" · ") + " is not a reachable button");
+    if (!isFold && r.btn) bad.push("a named path row carries a fold button");
+  }
+  const first = folded[0];
+  const k = KIND_OF[first.cells[1]];
+  const secRaw = RAW_OF(first.cells[0]);
+  if (!(await page.$("#mkNet .nm-stage .nm-tbl .nm-fold"))) return bad.concat(["no folded path row carries a button"]);
+  await page.focus("#mkNet .nm-stage .nm-tbl .nm-fold");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#mkNet dialog[open] tbody tr", { timeout: 8000 }).catch(() => null);
+  const dlg = await page.evaluate(() => {
+    const d = document.querySelector("#mkNet dialog[open]");
+    return d ? { head: d.querySelector("h2, h3, .nm-dh") ? d.querySelector("h2, h3, .nm-dh").textContent : d.textContent.slice(0, 120), text: d.textContent.slice(0, 260), rows: [...d.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((c) => c.textContent)), count: document.querySelectorAll("#mkNet dialog[open]").length } : null;
+  });
+  if (!dlg) return bad.concat(["the fold button opened no dialog"]);
+  const want = new Map();
+  for (const [key, v] of EXP.paths) {
+    const [kk, sec, nm] = key.split("|");
+    if (kk === k && sec === secRaw && members.has(nm)) want.set(nm, (want.get(nm) || 0) + v);
+  }
+  eqCheck(dlg.rows.map((r) => r[0]).sort(), [...want.keys()].sort(), () => bad.push("the fold dialog does not list exactly the folded names with premium on " + first.cells.slice(0, 2).join(" · ") + ": " + dlg.rows.map((r) => r[0]).join(",") + " against " + [...want.keys()].join(",")));
+  for (const r of dlg.rows) {
+    const exp = want.get(r[0]);
+    if (exp === undefined || Math.abs(moneyOf(r[1]) - exp) > exp * 0.006) bad.push("fold row " + r[0] + " prints " + r[1] + " where this path's premium is " + exp);
+  }
+  const sum = dlg.rows.reduce((a, r) => a + moneyOf(r[1]), 0);
+  if (Math.abs(sum - moneyOf(first.cells[4])) > moneyOf(first.cells[4]) * 0.012) bad.push("the fold rows add to " + sum + " where the path row says " + first.cells[4]);
+  if (!/folded in/.test(dlg.text) || !dlg.text.includes(first.cells[1])) bad.push("the fold dialog does not name the sector and side it is for: " + dlg.text.slice(0, 120));
+  await page.keyboard.press("Escape");
+  const more = await page.$("#mkNet .nm-stage .nm-link");
+  if (more) {
+    await more.click();
+    await page.waitForSelector("#mkNet dialog[open] tbody tr");
+    await page.click("#mkNet dialog[open] button.nm-fold");
+    await page.waitForFunction(() => /folded in/.test(document.querySelector("#mkNet dialog[open]").textContent), null, { timeout: 8000 }).catch(() => bad.push("the fold button inside Show all opened nothing"));
+    const n = await page.evaluate(() => document.querySelectorAll("#mkNet dialog[open]").length);
+    if (n !== 1) bad.push("the fold button inside Show all left " + n + " dialogs open");
+    await page.keyboard.press("Escape");
+  }
+  return bad;
+}
+
+async function wordingFaults(page) {
+  const bad = [];
+  await page.click("#mkNet .nm-seg button[data-view='map']");
+  await page.click(`#mkNet .nm-chip[data-id="n:${TOP_NAME}"]`);
+  const idsNow = () => page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-chip.l2")].map((g) => g.dataset.id).join(","));
+  let seen = await idsNow();
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(300);
+    const now = await idsNow();
+    if (now === seen) break;
+    seen = now;
+  }
+  const names = seen.split(",").filter((id) => id && id !== "n:~").map((id) => id.slice(2));
+  let differ = 0;
+  for (const t of names) {
+    const raw = (NAMES.find((n) => n[0] === t) || [])[1];
+    if (!raw) continue;
+    await toView(page, "map", "n:" + t);
+    const x = await page.evaluate((id) => ({ read: document.querySelector("#mkNet .nm-read").textContent, title: document.querySelector(`#mkNet .nm-chip[data-id="${id}"] title`).textContent, secs: [...document.querySelectorAll("#mkNet .nm-chip.l0 title")].map((e) => e.textContent) }), "n:" + t);
+    const sec = await page.evaluate((id) => window.FlowsUI.netMap.of(document.getElementById("mkNet")).model().layers[2].find((n) => n.id === id).sec, "n:" + t);
+    if (sec !== raw) differ++;
+    if (!x.read.startsWith(t + " (" + raw + ")")) bad.push(t + ": the readout names its sector other than as the feed does, " + raw + ": " + x.read.slice(0, 70));
+    if (/% of /.test(x.read) && !x.read.includes("% of " + raw + " (")) bad.push(t + ": the readout's share uses other words than " + raw + ": " + x.read.slice(0, 120));
+    if (!x.title.includes(" (" + raw + "):")) bad.push(t + ": the chip's title names its sector other than as the feed does: " + x.title);
+    if (!x.secs.some((s) => s.startsWith(raw + ":"))) bad.push(t + ": no sector chip carries the words " + raw);
+  }
+  if (!differ) bad.push("the fixture has no name whose model sector label differs from the feed's");
+  return bad;
 }
 
 async function filterFaults(page) {
@@ -298,6 +425,7 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
   ok(await page.evaluate(() => document.querySelector("#mkNet .nm-chip.is-sel") !== null), `${w}: Enter selects`);
   eq(await sideFaults(page, EXP), [], `${w}: A SIDE NODE'S READOUT ADDS CALLS OR PUTS ACROSS THE ASK AND BID NODES, WITH THEIR SHARE OF THE SIDED PREMIUM`);
   if (w === 1440) {
+    eq(await wordingFaults(page), [], `${w}: THE READOUT, THE CHIP TITLE AND THE SECTOR CHIP USE ONE WORDING FOR EACH SECTOR, THE FEED'S`);
     await page.click('#mkNet .nm-chip[data-id="n:~"]');
     const r2 = await page.evaluate(() => document.querySelector("#mkNet .nm-read").textContent);
     ok(/Show members/.test(r2), `${w}: OTHER NAMES SAYS HOW TO SEE ITS MEMBERS`);
@@ -346,6 +474,11 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
     await page.keyboard.press("Escape");
     const lead = await tableLead(page);
     ok(lead.prefix && lead.named && lead.current, `${w}: THE TABLE LEADS WITH THE SELECTED NAME'S PATHS, marked and in order, and the rest follow (${JSON.stringify(lead)})`);
+    eq(await captionFaults(page), [], `${w}: THE TABLE SAYS "Paths through <chip> first, then by premium" AND SO DOES THE SHOW ALL LEAD, with no overflow`);
+    eq(await foldFaults(page), [], `${w}: A FOLDED PATH ROW IS A BUTTON THAT OPENS THE NAMES FOLDED INTO THAT PATH, WITH THIS PATH'S PREMIUM, ALSO FROM SHOW ALL`);
+    await page.click("#mkNet .nm-seg button[data-view='map']");
+    await page.click(`#mkNet .nm-chip[data-id="n:${TOP_NAME}"]`);
+    await page.click("#mkNet .nm-seg button[data-view='table']");
     eq(await filterFaults(page), [], `${w}: Show all has a filter that narrows by what is typed, says when nothing matches and restores every path when cleared`);
   }
   eq(errors, [], `${w}: no page error`);
@@ -421,6 +554,20 @@ const MUTANTS = [
   ["the table twin drops the sector", [["[\"Sector\", \"Side\", \"Name\", LAYER[mode][3], \"Premium\", \"Share\"].map((c, i) => h(\"th\"", "[\"Sector\", \"Side\", \"Name\", LAYER[mode][3], \"Premium\", \"Share\"].filter((c) => c !== \"Sector\").map((c, i) => h(\"th\""]]],
 ];
 
+const NEW_MUTANTS = [
+  ["the table does not say its order", [["note ? h(\"caption\", null, note) : null,", ""]], captionFaults],
+  ["the caption names the chip by its id", [["\"Paths through \" + labelOf(sel) + \" first", "\"Paths through \" + sel + \" first"]], captionFaults],
+  ["the Show all lead drops the order", [["note ? note + \".\" : \"Each path", "\"Each path"]], captionFaults],
+  ["the caption row takes a row's room without giving one up", [[" - (note ? 1 : 0));", ");"]], captionFaults],
+  ["a folded path row is plain text", [["class: i > 3 ? \"c-num\" : null }, i === 2 && r.fold ? foldBtn(r) : c)", "class: i > 3 ? \"c-num\" : null }, c)"]], foldFaults],
+  ["the fold button opens nothing", [["onclick: () => foldOf(r.fold)", "onclick: () => {}"]], foldFaults],
+  ["the fold list ignores the path's side", [["M.top.filter((r) => r.k === ns[1].kind && names.has(r.t)", "M.top.filter((r) => names.has(r.t)"]], foldFaults],
+  ["the fold list takes every sector's rows", [["&& names.has(r.t) && secs.has(r.sector))", "&& names.has(r.t) && r.sector)"]], foldFaults],
+  ["the readout title names the sector in the model's words", [["(n.sec ? \" (\" + secWord(M, n.sec) + \")\" : \"\"),", "(n.sec ? \" (\" + n.sec + \")\" : \"\"),"]], wordingFaults],
+  ["the readout's share names the sector in the model's words", [["\" of \" + secWord(M, sec.label) + \" (\"", "\" of \" + sec.label + \" (\""]], wordingFaults],
+  ["the chip's title names the sector in the model's words", [["(d.sec ? \" (\" + secWord(M, d.sec) + \")\" : \"\") + \": \"", "(d.sec ? \" (\" + d.sec + \")\" : \"\") + \": \""]], wordingFaults],
+];
+
 const FOCUS_MUTANT = "a rebuild drops keyboard focus to the body";
 
 async function mutantFails(name, edits) {
@@ -475,9 +622,22 @@ for (const [name, edits] of [
   await context.close();
 }
 
+for (const [name, edits, fn] of NEW_MUTANTS) {
+  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { [MAP]: edits } });
+  try {
+    await page.click("#mkT-network");
+    await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
+    await page.waitForTimeout(400);
+    const bad = await fn(page);
+    ok(bad.length > 0, `PLANTED WRONG BUILD FAILS ITS OWN CHECK: ${name} (${bad[0] || "not caught"})`);
+  } finally {
+    await context.close();
+  }
+}
+
 near(EXP.flagged, ALERTS.rows.reduce((a, r) => a + r.prem, 0), "the independent flagged total is the sum of the windows' premium");
 ok(EXP.total < EXP.flagged, "and the sided total is the part of it with a stated side");
 ok(!/\bat (the )?(ask|bid)\b/i.test(SRC), "no feed term in the module's source");
 
 await browser.close();
-console.log(`flows-net-map-render: ${checks} checks, every chip, band and readout of the Market flow network identified against independent sums at 1440, 1024 and 390 px, its table twin and legend, and ${MUTANTS.length} planted wrong builds`);
+console.log(`flows-net-map-render: ${checks} checks, every chip, band and readout of the Market flow network identified against independent sums at 1440, 1024 and 390 px, its table twin and legend, its caption, fold buttons and sector wording, and ${MUTANTS.length + NEW_MUTANTS.length} planted wrong builds`);
