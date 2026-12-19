@@ -56,10 +56,25 @@ const RING = () => {
 
 const STOPS = 140;
 
+async function settled(page) {
+  await page.waitForFunction(() => new Promise((done) => {
+    const count = () => document.querySelectorAll("a[href], button, [tabindex]").length + ":" + document.querySelectorAll("a.hm-lrow").length;
+    let last = count();
+    let still = 0;
+    const tick = () => {
+      const now = count();
+      if (now === last) still++;
+      else { last = now; still = 0; }
+      if (still >= 30 && document.querySelector("a.hm-lrow")) done(true);
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }), null, { timeout: 40000 });
+}
+
 async function sweep(browser, { w, h, design, patch = null }) {
   const { page, context } = await openHome(browser, { viewport: { width: w, height: h }, rich: true, design, patch });
-  await page.waitForFunction(() => document.querySelector("a.hm-lrow") !== null);
-  await page.waitForTimeout(1200);
+  await settled(page);
   const stops = [];
   for (let i = 0; i < STOPS; i++) {
     await page.keyboard.press("Tab");
@@ -74,7 +89,7 @@ async function sweep(browser, { w, h, design, patch = null }) {
 
 async function skip(browser, { w, h, design, patch = null, coarse = false }) {
   const { page, context } = await openHome(browser, { viewport: { width: w, height: h }, rich: true, design, patch, coarse });
-  await page.waitForTimeout(600);
+  await settled(page);
   await page.keyboard.press("Tab");
   const first = await page.evaluate(() => document.activeElement && document.activeElement.className);
   await page.keyboard.press("Enter");
