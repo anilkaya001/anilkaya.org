@@ -179,7 +179,7 @@ async function showAllFaults(page, label, tall) {
   if (r.link && (r.bottom < -0.5 || r.top < -0.5)) bad.push(label + ": Show all is cut by the stage (" + Math.round(r.top) + " from the top, " + Math.round(r.bottom) + " from the bottom)");
   if (r.scroll !== 0) bad.push(label + ": the stage scrolled by itself");
   if (r.link && tall && r.h < 43.5) bad.push(label + ": the touch button is " + r.h + " px tall");
-  if (!r.link && r.rows === 0) bad.push(label + ": the table has neither rows nor a Show all");
+  if (r.rows === 0) bad.push(label + ": the table has no row, " + (r.link ? "only a Show all" : "and no Show all"));
   return bad;
 }
 const eqCheck = (a, b, fail) => { if (JSON.stringify(a) !== JSON.stringify(b)) fail(); };
@@ -551,6 +551,13 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
       await page.waitForFunction(() => { const st = document.querySelector("#mkNet .nm-stage"), b = st && st.querySelector(".nm-link"); if (!b) return true; const sr = st.getBoundingClientRect(), br = b.getBoundingClientRect(); return br.bottom <= sr.bottom + 0.5 && br.top >= sr.top - 0.5; }, null, { timeout: 4000 }).catch(() => {});
       eq(await showAllFaults(page, `${w}x${vh}`, false), [], `${w}x${vh}: Show all is not cut, whatever the window's height`);
     }
+    for (const vh of [300, 240]) {
+      await page.setViewportSize({ width: w, height: vh });
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      ok(await page.evaluate(() => document.querySelectorAll("#mkNet .nm-stage .nm-tbl tbody tr").length) >= 1, `${w}x${vh}: a stage too short for a row and its Show all still keeps one row`);
+    }
+    await page.setViewportSize({ width: w, height: h });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     ok(tb.sh <= tb.ih + 1, `${w}: the table view does not scroll the page`);
     await page.click("#mkNet .nm-stage .nm-link");
     await page.waitForSelector("#mkNet dialog[open] tbody tr");
@@ -657,6 +664,7 @@ const MUTANTS = [
 ];
 
 const NEW_MUTANTS = [
+  ["a stage too short for a row and its Show all keeps no row", [["(!shown.length || used + costOf(rows[shown.length]) <= budget)", "used + costOf(rows[shown.length]) <= budget"]], async (page) => { await page.click("#mkNet .nm-seg button[data-view='table']"); const out = []; for (const vh of [300, 240]) { await page.setViewportSize({ width: 1440, height: vh }); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); out.push(...(await showAllFaults(page, "1440x" + vh, false))); } return out; }],
   ["Show all is reserved a flat 40 px", [["const budget = whole <= room ? whole : room - btn;", "const budget = Math.max(4, Math.floor((H - 40) / 30) - (note ? 1 : 0)) * 30;"]], async (page) => { await page.click("#mkNet .nm-seg button[data-view='table']"); const out = []; for (const vh of [820, 900, 768, 720]) { await page.setViewportSize({ width: 1440, height: vh }); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); out.push(...(await showAllFaults(page, "1440x" + vh, false))); } return out; }],
   ["the table does not say its order", [["note ? h(\"caption\", null, note) : null,", ""]], captionFaults],
   ["the caption names the chip by its id", [["\"Paths through \" + shortOf(sel) + \" first", "\"Paths through \" + sel + \" first"]], captionFaults],

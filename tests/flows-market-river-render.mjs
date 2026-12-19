@@ -184,13 +184,16 @@ async function riverFocusRun(page) {
   await page.evaluate(RIVER_TAKE, alerts);
   const hitAfter = await page.evaluate(RIVER_NOW);
   await page.keyboard.press("Escape");
+  const escBefore = await page.evaluate(RIVER_NOW);
+  await page.evaluate(RIVER_TAKE, alerts);
+  const escAfter = await page.evaluate(RIVER_NOW);
   await page.locator(".mk-rv-lane").first().click();
   const laneBefore = await page.evaluate(RIVER_NOW);
   await page.evaluate(RIVER_TAKE, alerts);
   const laneAfter = await page.evaluate(RIVER_NOW);
-  return { hitBefore, hitAfter, laneBefore, laneAfter };
+  return { hitBefore, hitAfter, escBefore, escAfter, laneBefore, laneAfter };
 }
-const riverFocusOk = (r) => r.hitBefore.t !== null && r.hitAfter.t === r.hitBefore.t && r.hitAfter.i === r.hitBefore.i && r.hitAfter.read === r.hitBefore.read && r.laneBefore.lane !== null && r.laneAfter.lane === r.laneBefore.lane && r.laneAfter.pressed === "true";
+const riverFocusOk = (r) => r.hitBefore.t !== null && r.hitAfter.t === r.hitBefore.t && r.hitAfter.i === r.hitBefore.i && r.hitAfter.read === r.hitBefore.read && r.escBefore.i !== null && r.escAfter.i === r.escBefore.i && r.escAfter.pressed === null && r.laneBefore.lane !== null && r.laneAfter.lane === r.laneBefore.lane && r.laneAfter.pressed === "true";
 try {
   for (const [w, h] of [[1440, 820], [1024, 768], [390, 844]]) {
     const { context, page, errors } = await open({ viewport: { width: w, height: h }, coarse: w < 500 });
@@ -380,6 +383,7 @@ try {
   for (const [name, from, to] of [
     ["the opened window or lane snaps back on refresh", "sel = keepOf(old);", "sel = null;"],
     ["focus lost on refresh", "if (a) { quietFocus = true;", "if (false) { quietFocus = true;"],
+    ["focus kept only while a window or lane is selected", "on = ae && hits.contains(ae) && ae.closest", "on = sel && ae && hits.contains(ae) && ae.closest"],
   ]) {
     ok(SRC.includes(from), `focus mutant "${name}" anchors on the served module`);
     const r = await open({ patch: { [JS]: [[from, to]] } });

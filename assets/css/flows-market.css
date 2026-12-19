@@ -513,6 +513,7 @@
 .mk-tm-sw { display: inline-block; width: 10px; height: 10px; margin-left: var(--sp-2); border-radius: 3px; background: var(--up-mark); }
 .mk-tm-sw[data-tone="down"] { background: var(--down-mark); }
 .mk-tm-n { margin-left: auto; color: var(--label-3); }
+.mk-tm-n + .mk-tm-n { margin-left: 0; }
 #mkSecTides.mk-body { display: flex; flex-direction: column; }
 @container mod (max-width: 420px) { .mk-tm-n { display: none; } }
 

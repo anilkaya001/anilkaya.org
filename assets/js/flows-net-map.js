@@ -325,7 +325,7 @@
       const whole = rows.reduce((n, r) => n + costOf(r), 0);
       const budget = whole <= room ? whole : room - btn;
       const shown = [];
-      for (let used = 0; shown.length < rows.length && used + costOf(rows[shown.length]) <= budget; ) {
+      for (let used = 0; shown.length < rows.length && (!shown.length || used + costOf(rows[shown.length]) <= budget); ) {
         used += costOf(rows[shown.length]);
         shown.push(rows[shown.length]);
       }
