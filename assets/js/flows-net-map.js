@@ -354,10 +354,10 @@
         h("span", { class: "nm-lg nm-conv" }, "Lean is a convention: calls on the ask side and puts on the bid side read bullish, calls on the bid side and puts on the ask side bearish. Sided means a stated side; the lean range allows for the rest."),
       ];
       if (W < 640 || compact) {
-        legend.replaceChildren(h("button", { type: "button", class: "nm-link", "aria-haspopup": "dialog", onclick: () => {
+        legend.replaceChildren(h("button", { type: "button", class: "nm-link", "aria-haspopup": "dialog", "aria-label": "Legend: colours, band width, figures", onclick: () => {
           dlg.replaceChildren(h("div", { class: "nm-dg" }, h("h3", { id: "nmDlgT" }, "Legend"), h("div", { class: "nm-lgl" }, items), h("div", { class: "nm-dx" }, h("button", { type: "button", class: "nm-link", onclick: () => dlg.close() }, "Close"))));
           if (typeof dlg.showModal === "function") dlg.showModal();
-        } }, compact ? "Legend" : "Legend: colours, band width, figures"));
+        } }, "Legend"));
         return;
       }
       legend.replaceChildren(...items);
@@ -396,9 +396,9 @@
         readEl.replaceChildren(r.text);
         readEl.title = typeof r.text === "string" ? r.text : "";
         if (r.d.other) readEl.append(" ", h("button", { type: "button", class: "nm-link", "aria-haspopup": "dialog", onclick: () => drill(n) }, "Show members"));
-        if (n.ticker && !compact) readEl.append(" ", h("a", { class: "nm-link", href: "/flows/ticker/?t=" + encodeURIComponent(n.ticker) }, "Open " + n.ticker));
       }
       legendFill();
+      if (n && n.ticker && !compact) legend.append(h("a", { class: "nm-link nm-open", href: "/flows/ticker/?t=" + encodeURIComponent(n.ticker) }, "Open " + n.ticker));
       wrap.dataset.view = view;
     }
 

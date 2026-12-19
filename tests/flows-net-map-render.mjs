@@ -322,14 +322,14 @@ async function linkFaults(page) {
   const bad = [];
   const href = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
   await toView(page, "map", "n:" + TOP_NAME);
-  let r = await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-read a.nm-link")].map((a) => [a.getAttribute("href"), a.textContent]));
-  if (r.length !== 1 || r[0][0] !== href(TOP_NAME) || r[0][1] !== "Open " + TOP_NAME) bad.push("the readout of " + TOP_NAME + " has no Open link: " + JSON.stringify(r));
-  const took = await page.evaluate(() => { const a = document.querySelector("#mkNet .nm-read a.nm-link"); if (!a) return false; a.focus(); return document.activeElement === a; });
+  let r = await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-legend a.nm-link")].map((a) => [a.getAttribute("href"), a.textContent]));
+  if (r.length !== 1 || r[0][0] !== href(TOP_NAME) || r[0][1] !== "Open " + TOP_NAME) bad.push("the legend row of " + TOP_NAME + " has no Open link: " + JSON.stringify(r));
+  const took = await page.evaluate(() => { const a = document.querySelector("#mkNet .nm-legend a.nm-link"); if (!a) return false; a.focus(); return document.activeElement === a; });
   if (!took) bad.push("the Open link does not take focus");
   for (const id of ["i:ca", "s:fund", "n:~"]) {
     await toView(page, "map", "n:" + TOP_NAME);
     await page.click('#mkNet .nm-chip[data-id="' + id + '"]');
-    r = await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-read a")].map((a) => a.textContent));
+    r = await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-legend a, #mkNet .nm-read a")].map((a) => a.textContent));
     if (r.length) bad.push("the readout of " + id + " carries a ticker link: " + r.join(","));
     if (id === "n:~" && !(await page.$("#mkNet .nm-read button.nm-link"))) bad.push("Other names lost its Show members button");
   }
@@ -928,7 +928,7 @@ const NEW_MUTANTS = [
 const FOCUS_MUTANT = "a rebuild drops keyboard focus to the body";
 
 NEW_MUTANTS.push(
-  ["the readout has no Open link", [["if (n.ticker && !compact) readEl.append(\" \", h(\"a\", { class: \"nm-link\", href: \"/flows/ticker/?t=\" + encodeURIComponent(n.ticker) }, \"Open \" + n.ticker));", ""]], linkFaults],
+  ["the legend row has no Open link", [["if (n && n.ticker && !compact) legend.append(h(\"a\", { class: \"nm-link nm-open\", href: \"/flows/ticker/?t=\" + encodeURIComponent(n.ticker) }, \"Open \" + n.ticker));", ""]], linkFaults],
   ["the table's names are plain text", [["i === 2 && r.fold ? foldBtn(r) : i === 2 ? tkLink(c) : c)", "i === 2 && r.fold ? foldBtn(r) : c)"]], linkFaults],
   ["the folded names dialog lists plain text", [["body: rows.map((r) => [r.t, money(r.v), pct(M.total ? r.v / M.total : 0)]), tk: 0 }, back);", "body: rows.map((r) => [r.t, money(r.v), pct(M.total ? r.v / M.total : 0)]) }, back);"]], linkFaults],
   ["a second click keeps the selection", [["      const id = g.dataset.id;\n      sel = pickOf(id);", "      const id = g.dataset.id;\n      sel = id;"]], (page) => resetFaults(page, TOP_NAME)],

@@ -50,7 +50,8 @@
 .nm-tbl .nm-fold { display: inline-block; margin: -5px 0; padding: 0 4px; height: 28px; font: inherit; color: var(--accent-ink); background: none; border: 0; cursor: pointer; }
 .nm-tbl .nm-fold:hover { text-decoration: underline; }
 .nm-tbl a, a.nm-link { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }
-a.nm-link { padding: 14px 4px; }
+a.nm-link { display: inline-flex; align-items: center; }
+.nm-legend a.nm-open { margin-left: auto; }
 .nm-tbl td a { display: inline-flex; align-items: center; margin: -5px 0; padding: 0 4px; min-height: 28px; }
 .nm-tbl td a:focus-visible { outline-offset: -2px; }
 .nm-tbl .nm-fold:focus-visible { outline-offset: -2px; }
