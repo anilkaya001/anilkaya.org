@@ -225,7 +225,15 @@ const measure = () => {
     const r = e.getBoundingClientRect();
     return r.width < 24 || r.height < 24;
   });
+  const describe = (e) => {
+    const r = e.getBoundingClientRect();
+    const cls = typeof e.className === "string" ? e.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).join(".") : "";
+    const label = (e.getAttribute("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 24);
+    return `${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}${cls ? "." + cls : ""} ${Math.round(r.width)}x${Math.round(r.height)} "${label}"`;
+  };
   return {
+    tinyAt: tiny.slice(0, 12).map(describe),
+    smallAt: small.slice(0, 24).map(describe),
     h1: heads.filter((h) => h.tagName === "H1").length,
     h1Visible: shown.filter((h) => h.tagName === "H1").length,
     skippedLevels: skipped,
@@ -372,7 +380,8 @@ try {
             const metrics = coarse ? [...RATCHET, "targetsUnder44"] : RATCHET;
             for (const metric of metrics) {
               const now = measured[key][metric];
-              const where = a.detail.filter((v) => (RULES[metric] || []).includes(v.id)).map((v) => ({ id: v.id, sample: v.sample }));
+              const where = metric === "targetsUnder24" ? measured[key].tinyAt : metric === "targetsUnder44" ? measured[key].smallAt : a.detail.filter((v) => (RULES[metric] || []).includes(v.id)).map((v) => ({ id: v.id, sample: v.sample }));
+              if (process.env.PAGES_RENDER_DEBUG === "1" && (metric === "targetsUnder24" || metric === "targetsUnder44")) console.log(`${key} ${metric} ${now}: ${JSON.stringify(where)}`);
               if (now > base[metric]) failures.push(`${key}: ${metric} ${now} is over its baseline ${base[metric]} ${JSON.stringify(where)}`);
               else if (now < base[metric]) notes.push(`${key}: ${metric} ${now} is under its baseline ${base[metric]}; lower it with PAGES_RENDER_UPDATE=1`);
             }

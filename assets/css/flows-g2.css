@@ -1384,6 +1384,7 @@
       .mk-pop { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
     }
     .pw-table tbody tr:focus-visible { --g2-o: -2px; }
+    .pw-host .pw-more:focus-visible { --g2-o: -2px; }
     .tl .tl-src { border-radius: 14.587px / 11.2208px; --g2-k: initial; --g2-f: initial; }
     .tl-find { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
     .tl-find button { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }

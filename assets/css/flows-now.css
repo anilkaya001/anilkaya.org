@@ -127,6 +127,10 @@ body[data-flows-page="now"] .flows-main {
   text-overflow: ellipsis;
 }
 
+.pw-host .pw-more:focus-visible {
+  outline-offset: -2px;
+}
+
 .pw-empty {
   padding: 12px 0;
   font-size: 13px;
