@@ -23,8 +23,17 @@ window.T = {
   async reset(html) {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     await Promise.resolve();
+    document.querySelectorAll("body > .bare").forEach((n) => n.remove());
     this.stage.innerHTML = html;
     window.scrollTo(0, 0);
+  },
+  async bare(html) {
+    await this.reset("");
+    const w = document.createElement("div");
+    w.className = "bare";
+    w.innerHTML = html;
+    document.body.append(w);
+    return w;
   },
   who() {
     const a = document.activeElement;
@@ -154,6 +163,56 @@ const SCENARIOS = {
       return T.who();
     });
     eq(r, null, "when the whole container is gone a button of the same name farther up does not take focus");
+  },
+  noHomeKeyless: async (page) => {
+    const r = await page.evaluate(async () => {
+      const w = await T.bare('<div class="w"><button>Close</button></div><section class="o"><button>Close</button></section>');
+      w.querySelector(".w button").focus();
+      w.querySelector(".w").remove();
+      await T.wait(700);
+      return T.who();
+    });
+    eq(r, null, "with no container of its own a control with no key is not guessed at");
+  },
+  noHomeKeyed: async (page) => {
+    const r = await page.evaluate(async () => {
+      const w = await T.bare('<div class="w"><button data-t="Z">Z</button></div><section class="o"><button data-t="Y">Y</button></section>');
+      w.querySelector('[data-t="Z"]').focus();
+      w.querySelector(".w").innerHTML = '<button data-t="Z">Z</button>';
+      await Promise.resolve();
+      return T.who();
+    });
+    eq(r, "Z", "with no container of its own a control with a key is still found by it");
+  },
+  mainIsNoHome: async (page) => {
+    const r = await page.evaluate(async () => {
+      const w = await T.bare('<main id="m"><div class="w"><button>Close</button></div><section><button>Close</button></section></main>');
+      w.querySelector(".w button").focus();
+      w.querySelector(".w").remove();
+      await T.wait(700);
+      return T.who();
+    });
+    eq(r, null, "the page's main region is too wide to count as the container a control sat in");
+  },
+  dialogClosed: async (page) => {
+    const r = await page.evaluate(async () => {
+      await T.reset(`<div id="host"><div role="dialog"><button>Close</button></div><button>Close</button></div>`);
+      T.stage.querySelector('[role="dialog"] button').focus();
+      T.stage.querySelector('[role="dialog"]').remove();
+      await T.wait(700);
+      return T.who();
+    });
+    eq(r, null, "a dialog that is removed is left to the page and its focus return, and a control of the same name beside it does not take focus");
+  },
+  dialogRepaint: async (page) => {
+    const r = await page.evaluate(async () => {
+      await T.reset(`<div id="host2"><div role="dialog"><button data-t="Q">Q</button></div></div>`);
+      T.stage.querySelector('[data-t="Q"]').focus();
+      T.stage.querySelector('[role="dialog"]').innerHTML = '<button data-t="Q">Q</button>';
+      await Promise.resolve();
+      return T.who();
+    });
+    eq(r, "Q", "a dialog that stays and repaints its content gets its focus back");
   },
   clickedAway: async (page) => {
     await page.evaluate(async () => { await T.reset('<div id="lst"><button data-t="clickedAway">A</button></div>'); T.stage.querySelector("button").focus(); });
@@ -309,10 +368,10 @@ const PLANTS = [
   ["a keeper that never listens", { keep: [['on("focusout", lost);', ""]] }, ["byKey"]],
   ["a keeper that forgets the key but keeps the text", { keep: [["const IDENT = /^data-(t|k|id|key|v|view|tab|name|row|ticker|sym|day|pair|sector|side|ex|f)$/;", "const IDENT = /^data-never$/;"]] }, ["keyWithNewText"]],
   ["a keeper that takes the first of identical buttons", { keep: [["return list[Math.min(st.nth, list.length - 1)];", "return list[0];"]] }, ["duplicates"]],
-  ["a keeper that searches the whole page", { keep: [["const home = top ? document.getElementById(top) : null;\n    if ((top && !home && pass > 0) || (!top && pass > 2)) return [];", "const home = null;"]] }, ["elsewhere"]],
-  ["a keeper that climbs to a farther container", { keep: [["const top = st.homes[0];\n    const home = top ? document.getElementById(top) : null;", "const top = st.homes[0];\n    const home = st.homes.map((id) => document.getElementById(id)).find(Boolean) || null;"], ["if ((top && !home && pass > 0) || (!top && pass > 2)) return [];", "if (!home && pass > 2) return [];"]] }, ["removedContainer"]],
-  ["a keeper that pulls focus back after a click", { keep: [["if (touched !== since || st.el.isConnected || (a && a !== document.body)) return;", "if (touched !== since || (a && a !== document.body)) return;"]] }, ["clickedAway", "blurred"]],
-  ["a keeper that overrides focus the page moved", { keep: [["if (touched !== since || st.el.isConnected || (a && a !== document.body)) return;", "if (touched !== since || st.el.isConnected) return;"]] }, ["pageMoves"]],
+  ["a keeper that searches the whole page", { keep: [["const home = top ? document.getElementById(top) : null;\n    if (top ? !home && pass > 0 : pass !== 0 && pass !== 2) return [];", "const home = null;"]] }, ["elsewhere"]],
+  ["a keeper that climbs to a farther container", { keep: [["const top = st.homes[0];\n    const home = top ? document.getElementById(top) : null;", "const top = st.homes[0];\n    const home = st.homes.map((id) => document.getElementById(id)).find(Boolean) || null;"], ["if (top ? !home && pass > 0 : pass !== 0 && pass !== 2) return [];", "if (!home && pass > 2) return [];"]] }, ["removedContainer"]],
+  ["a keeper that pulls focus back after a click", { keep: [["if (touched !== since || st.el.isConnected || (a && a !== document.body) || (st.modal && !st.modal.isConnected)) return;", "if (touched !== since || (a && a !== document.body) || (st.modal && !st.modal.isConnected)) return;"]] }, ["clickedAway", "blurred"]],
+  ["a keeper that overrides focus the page moved", { keep: [["if (touched !== since || st.el.isConnected || (a && a !== document.body) || (st.modal && !st.modal.isConnected)) return;", "if (touched !== since || st.el.isConnected || (st.modal && !st.modal.isConnected)) return;"]] }, ["pageMoves"]],
   ["a keeper that gives up after the first look", { keep: [["const AGAIN = [16, 60, 140, 300, 600];", "const AGAIN = [];"]] }, ["lateRebuild"]],
   ["a keeper that waits for ever", { keep: [["const AGAIN = [16, 60, 140, 300, 600];", "const AGAIN = [16, 60, 140, 300, 600, 700, 1200, 2400];"]] }, ["veryLate"]],
   ["a keeper that ignores a key pressed meanwhile", { keep: [["if (touched !== since || st.el.isConnected", "if (st.el.isConnected"]] }, ["keyStops"]],
@@ -322,6 +381,9 @@ const PLANTS = [
   ["a keeper that focuses a disabled control", { keep: [["!el.disabled && el.getClientRects().length > 0", "el.getClientRects().length > 0"]] }, ["disabledTwin"]],
   ["a keeper that focuses inside an inert part", { keep: [["&& !el.closest(\"[inert]\")", ""]] }, ["inertTwin"]],
   ["a keeper that scrolls to the control", { keep: [["to.focus({ preventScroll: true });", "to.focus();"]] }, ["noScroll"]],
+  ["a keeper that takes the main region for a container", { keep: [['p.id && p.localName !== "main"', "p.id"]] }, ["mainIsNoHome"]],
+  ["a keeper that guesses without a container", { keep: [["if (top ? !home && pass > 0 : pass !== 0 && pass !== 2) return [];", "if (top && !home && pass > 0) return [];"]] }, ["noHomeKeyless"]],
+  ["a keeper that looks past a removed dialog", { keep: [[" || (st.modal && !st.modal.isConnected)", ""]] }, ["dialogClosed"]],
   ["a kernel that loads the keeper on every focus", { kernel: [["{ capture: true, once: true }", "{ capture: true }"]] }, ["lazy"]],
   ["a kernel that loads the keeper at once", { kernel: [["if (keepSrc) onDoc(\"focusin\", () => loadJs(keepSrc.replace(\"flows-ui.js\", \"flows-focus-keep.js\")).catch(() => {}), { capture: true, once: true });", "if (keepSrc) loadJs(keepSrc.replace(\"flows-ui.js\", \"flows-focus-keep.js\")).catch(() => {});"]] }, ["lazy"]],
 ];

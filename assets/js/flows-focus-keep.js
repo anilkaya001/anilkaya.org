@@ -11,9 +11,10 @@
   const sig = (el) => ({ tag: el.localName, id: el.id, at: ident(el), lab: el.getAttribute("aria-label") || "", txt: text(el) });
   const homes = (el) => {
     const out = [];
-    for (let p = el.parentElement; p && out.length < 4; p = p.parentElement) if (p.id) out.push(p.id);
+    for (let p = el.parentElement; p && out.length < 4; p = p.parentElement) if (p.id && p.localName !== "main") out.push(p.id);
     return out;
   };
+  const modalOf = (el) => el.closest('dialog,[role="dialog"],[aria-modal="true"]');
   const SAME = [
     (a, b) => a.id !== "" && b.id === a.id,
     (a, b) => b.at === a.at && b.lab === a.lab && b.txt === a.txt,
@@ -25,7 +26,7 @@
   const twins = (st, pass) => {
     const top = st.homes[0];
     const home = top ? document.getElementById(top) : null;
-    if ((top && !home && pass > 0) || (!top && pass > 2)) return [];
+    if (top ? !home && pass > 0 : pass !== 0 && pass !== 2) return [];
     return Array.from((home || document).querySelectorAll(SEL)).filter((c) => c.localName === st.sig.tag && reach(c) && SAME[pass](st.sig, sig(c)));
   };
   const pick = (st) => {
@@ -41,7 +42,7 @@
   const seen = (e) => {
     const el = e.target;
     if (!el || el.nodeType !== 1 || el === document.body || el === document.documentElement) { cur = null; return; }
-    cur = { el, sig: sig(el), homes: homes(el), nth: 0 };
+    cur = { el, sig: sig(el), homes: homes(el), modal: modalOf(el), nth: 0 };
     cur.key = Object.values(cur.sig).join("|");
     cur.nth = Math.max(0, twins(cur, 1).indexOf(el));
   };
@@ -52,7 +53,7 @@
     const since = touched;
     const go = () => {
       const a = document.activeElement;
-      if (touched !== since || st.el.isConnected || (a && a !== document.body)) return;
+      if (touched !== since || st.el.isConnected || (a && a !== document.body) || (st.modal && !st.modal.isConnected)) return;
       const to = pick(st);
       if (to) {
         const now = Date.now();
