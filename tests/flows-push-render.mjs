@@ -80,12 +80,14 @@ async function open(browser, { push = true, viewport, init = {}, server: serverI
       if (server.down) return reply(503, { error: { code: "push_unavailable", message: "x" } });
       if (server.gone && u.pathname === "/api/flows/push" && req.method() === "GET") return reply(404, { error: { code: "push_off", message: "x" } });
       if (u.pathname === "/api/flows/push" && req.method() === "GET") return reply(200, { v: 1, mode: "owner", key: server.key || KEY, n: state.n });
+      if (u.pathname === "/api/flows/push" && req.method() === "POST" && server.abortPost) return route.abort();
       if (u.pathname === "/api/flows/push" && req.method() === "POST") {
         if (server.failPost) return reply(503, { error: { code: "push_unavailable", message: "x" } });
         if (server.refuse) return reply(400, { error: { code: "invalid_subscription", message: "x" } });
         state.n = Math.max(state.n, 1);
         return reply(200, { ok: true, n: state.n });
       }
+      if (u.pathname === "/api/flows/push" && req.method() === "DELETE" && server.failDelete) return reply(503, { error: { code: "push_unavailable", message: "x" } });
       if (u.pathname === "/api/flows/push" && req.method() === "DELETE" && server.abortDelete) return route.abort();
       if (u.pathname === "/api/flows/push" && req.method() === "DELETE") { state.n = Math.max(0, state.n - 1); return reply(200, { ok: true, n: state.n }); }
       if (u.pathname === "/api/flows/push/test" && server.failTest) return reply(503, { error: { code: "push_unavailable", message: "x" } });
@@ -218,6 +220,20 @@ const SCENES = [
     await settled(page, SAID.off + " " + SAID.failOn);
     want((await msg(page)) === SAID.off + " " + SAID.failOn && JSON.stringify(await shown(page)) === JSON.stringify(["wfPushOn", "wfPushX"]), "FAILED TURN ON: this device is still off, with Turn on, and the line says what failed (" + (await msg(page)) + " " + (await shown(page)) + ")");
   }],
+  ["a dropped connection on turn on", { server: { abortPost: true } }, async ({ page }, want) => {
+    await openDialog(page);
+    await settled(page, SAID.off);
+    await press(page, "wfPushOn");
+    await settled(page, SAID.off + " " + SAID.failOn);
+    want((await msg(page)) === SAID.off + " " + SAID.failOn && JSON.stringify(await shown(page)) === JSON.stringify(["wfPushOn", "wfPushX"]), "A DROPPED CONNECTION IS A FAILED ACTION, not a browser refusal (" + (await msg(page)) + ")");
+  }],
+  ["a refused turn off", { init: { permission: "granted", existing: { endpoint: "https://fcm.googleapis.com/fcm/send/old", key: raw(KEY) } }, server: { n: 1, failDelete: true } }, async ({ page }, want) => {
+    await openDialog(page);
+    await settled(page, SAID.on);
+    await press(page, "wfPushOff");
+    await settled(page, SAID.on + " " + SAID.failOff);
+    want((await msg(page)) === SAID.on + " " + SAID.failOff && JSON.stringify(await shown(page)) === JSON.stringify(["wfPushOff", "wfPushTest", "wfPushX"]), "A 503 ON THE DELETE KEEPS THIS DEVICE ON and says so (" + (await msg(page)) + ")");
+  }],
   ["a failed turn off", { init: { permission: "granted", existing: { endpoint: "https://fcm.googleapis.com/fcm/send/old", key: raw(KEY) } }, server: { n: 1, abortDelete: true } }, async ({ page }, want) => {
     await openDialog(page);
     await settled(page, SAID.on);
@@ -287,6 +303,8 @@ try {
     { id: "failed-test-hides-controls", from: "set(\"on\", SAID.failTest)", to: "set(\"unavailable\")" },
     { id: "failed-off-hides-controls", from: "set(\"on\", SAID.failOff)", to: "set(\"unavailable\")" },
     { id: "closed-read-as-unavailable", from: "return set(\"closed\");", to: "return set(\"unavailable\");" },
+    { id: "dropped-post-read-as-refused", from: "try { r = await api(\"POST\", API, sub.toJSON()); } catch { r = null; }", to: "r = await api(\"POST\", API, sub.toJSON());" },
+    { id: "delete-status-ignored", from: "        if (!r.ok) throw new Error(String(r.status));\n", to: "" },
     { id: "failed-on-hides-controls", from: "set(\"off\", SAID.failOn)", to: "set(\"unavailable\")" },
     { id: "unavailable-read-as-off", from: "if (!r || !r.ok || !r.value || typeof r.value.key !== \"string\") return set(\"unavailable\");", to: "if (!r || !r.ok || !r.value || typeof r.value.key !== \"string\") return set(\"off\");" },
   ];

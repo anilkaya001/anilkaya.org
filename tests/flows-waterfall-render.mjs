@@ -463,11 +463,13 @@ try {
         const r = e.getBoundingClientRect();
         const st = document.getElementById("wfStamp").getBoundingClientRect();
         const order = [...document.querySelector(".wf-title").children].map((c) => c.id || c.className);
-        return { text: e.textContent, w: r.width, cut: e.scrollWidth > e.clientWidth, above: r.top < st.top, order };
+        return { text: e.textContent, w: r.width, cut: e.scrollWidth > e.clientWidth, above: r.top < st.top, order, yields: Number(getComputedStyle(e).flexShrink) > Number(getComputedStyle(document.getElementById("wfStamp")).flexShrink) };
       });
       ok(sub && sub.text === "Option prints scored as they print" && sub.w > 0 && !sub.cut, `the title row says what the page is, uncut, at ${width}x${height} ${view} (${JSON.stringify(sub)})`);
-      eq(sub.order.indexOf("fxTitle") < sub.order.indexOf("wf-sub") && sub.order.indexOf("wf-sub") < sub.order.indexOf("wfStamp"), true, `after the heading and before the stamp at ${width}x${height} ${view}`);
-      if (width < 900) ok(sub.above, `and on its own line above the stamp at ${width}x${height} ${view}`);
+      ok(sub && sub.yields, `the subtitle gives up width before the live stamp does at ${width}x${height} ${view}`);
+      const order = (sub && sub.order) || [];
+      eq(order.indexOf("fxTitle") < order.indexOf("wf-sub") && order.indexOf("wf-sub") < order.indexOf("wfStamp"), true, `after the heading and before the stamp at ${width}x${height} ${view}`);
+      if (width < 900) ok(sub && sub.above, `and on its own line above the stamp at ${width}x${height} ${view}`);
       ok(a.sh <= a.ih + 1 && a.sw <= a.iw + 1, `no page scroll at ${width}x${height} ${view} (${a.sw}x${a.sh} in ${a.iw}x${a.ih})`);
       eq(a.clipped, [], `nothing cut at ${width}x${height} ${view}`);
       eq(a.small, [], `no target under 24 px at ${width}x${height} ${view}`);

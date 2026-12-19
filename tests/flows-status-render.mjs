@@ -426,13 +426,13 @@ try {
     for (const p of Object.keys(world())) fail(map, p, 404, "rt_off");
     const { page, errors } = await open(browser, { map });
     const rail = await text(page, "#hRail");
-    ok(/not read: switched off \(FLOWS_RT_MODE\)/.test(rail) && !/\b0\b/.test(rail) && !/HTTP 404/.test(rail), "a switched-off rail is a dash and its reason, with no zero");
+    ok(/not read: switched off by FLOWS_RT_MODE/.test(rail) && !/\b0\b/.test(rail) && !/HTTP 404/.test(rail), "a switched-off rail is a dash and its reason, with no zero");
     const offNote = await text(page, "#stNote");
     ok(/^5 of 6 sources could not be read\./.test(offNote) && !/rail/.test(offNote), "the status line leaves a switched-off rail out of the unread sources of the six asked: " + offNote);
     ok(/Readiness: \u2014 \(HTTP 404 rt_off\)/.test(await text(page, "#stReady")), "readiness says it was not read");
     for (const id of ["#hEng", "#hNight", "#hSw"]) ok(/w(?:as|ere) not read|were all unavailable/.test(await text(page, id)), id + " says it was not read");
-    ok(/PRICES[\s\S]*the rail was not read: switched off \(FLOWS_RT_MODE\)/.test(await text(page, "#stTiles")), "and so do the tiles");
-    eq(await page.evaluate(() => /\boff\b/.test(document.getElementById("stTilePx").innerText)), true, "the prices tile's chip says off, not not read");
+    ok(/PRICES[\s\S]*the rail was not read: switched off by FLOWS_RT_MODE/.test(await text(page, "#stTiles")), "and so do the tiles");
+    eq(await page.evaluate(() => document.querySelector("#stTilePx .ds-st").textContent), "off", "the prices tile's chip says off, not not read");
     eq(errors, [], "no page error with every source missing");
     eq((await screen(page)).doc, 0, "and the page still fits");
     await page.close();
@@ -569,6 +569,32 @@ try {
     await page.close();
   }
 
+  {
+    const offBack = async (mutate) => {
+      const { page } = await open(browser, { pause: true, mutate });
+      await page.evaluate(() => {
+        const real = window.fetch;
+        window.__rail = 0;
+        window.fetch = (u, o) => {
+          if (String(u).includes("/api/rt/status")) {
+            window.__rail++;
+            return Promise.resolve(new Response('{"error":{"code":"rt_off","message":"x"}}', { status: 404, headers: { "Content-Type": "application/json" } }));
+          }
+          return real(u, o);
+        };
+      });
+      await page.click("#stAgain");
+      await page.waitForFunction(() => !document.getElementById("stAgain").disabled);
+      const hits = await page.evaluate(() => window.__rail);
+      await page.clock.runFor(31000);
+      const later = (await page.evaluate(() => window.__rail)) - hits;
+      await page.close();
+      return later;
+    };
+    ok((await offBack(null)) >= 1, "A RAIL THAT ANSWERS OFF IS READ AGAIN AT THE USUAL 30 s, so switching it on shows within one poll");
+    ok((await offBack((t, f) => (f === "flows-status.js" ? t.replace("r.ok || r.off ? 0 :", "r.ok ? 0 :") : t))) === 0, "PLANTED WRONG BUILD, an off rail counted as a failure, backs off past 30 s");
+  }
+
   const names = (view, mapOf) => {
     const map = world();
     mapOf(map);
@@ -620,11 +646,11 @@ try {
     await o.page.close();
     const cap = await open(browser, { view: "capacity", map: only });
     const capText = await text(cap.page, "#cVendor");
-    ok(/Rail, this minute/.test(capText) && /switched off \(FLOWS_RT_MODE\)/.test(capText) && !/HTTP 404/.test(capText), "Capacity's rail bar says switched off, never HTTP 404: " + capText.replace(/\n/g, "|"));
+    ok(/Rail, this minute/.test(capText) && /switched off by FLOWS_RT_MODE/.test(capText) && !/HTTP 404/.test(capText), "Capacity's rail bar says switched off, never HTTP 404: " + capText.replace(/\n/g, "|"));
     await cap.page.close();
     const lat = await open(browser, { view: "latency", map: only });
     const latText = await lat.page.evaluate(() => document.getElementById("stSession").parentElement.innerText + document.body.innerText);
-    ok(/The real-time rail was not read: switched off \(FLOWS_RT_MODE\)/.test(latText) && !/HTTP 404 rt_off/.test(latText), "Latency's rail card says switched off, never HTTP 404");
+    ok(/The real-time rail was not read: switched off by FLOWS_RT_MODE/.test(latText) && !/HTTP 404 rt_off/.test(latText), "Latency's rail card says switched off, never HTTP 404");
     await lat.page.close();
     for (const [name, mutate] of [["an off rail read as an HTTP failure", (t, f) => (f === "flows-status.js" ? t.replace('if (code === "rt_off" && path.startsWith("/api/rt/"))', 'if (false)') : t)]]) {
       const pl = await open(browser, { map: only, mutate });
@@ -655,7 +681,7 @@ try {
     const covDown = world();
     covDown["/api/flows/ops?part=coverage"] = { body: opsDown("coverage") };
     const single = await open(browser, { view: "coverage", map: covDown });
-    ok(/The payload store was not read/.test(await text(single.page, "#kStore")) && /The deepening ledger was not read|ledger/.test(await text(single.page, "#kDeep")), "a singular subject keeps was");
+    ok(/The payload store was not read/.test(await text(single.page, "#kStore")) && /The deepening ledger was not read/.test(await text(single.page, "#kDeep")), "a singular subject keeps was");
     await single.page.close();
     const pl = await open(browser, { map: down, mutate: (t, f) => (f === "flows-status.js" ? t.replace('(/s$/.test(what) ? " were" : " was")', '" was"') : t) });
     ok(!/The switch values were not read/.test(await text(pl.page, "#hSw")), "PLANTED WRONG BUILD, plural verb dropped, fails the switches card");

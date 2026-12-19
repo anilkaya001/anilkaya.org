@@ -58,14 +58,14 @@ async function world(browser, { viewport, days = DAYS, served = {}, failDay = "2
     recAsked.push(1);
     if (state.rec === null && state.recAbort) return route.abort();
     return state.rec === null
-      ? route.fulfill({ status: state.recStatus, contentType: "application/json", body: '{"error":{"code":"store_unreadable","message":"x"}}' })
+      ? route.fulfill({ status: state.recStatus, contentType: "application/json", body: state.recStatus === 200 ? "<html>" : '{"error":{"code":"store_unreadable","message":"x"}}' })
       : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state.rec) });
   });
   w.page.on("request", (r) => { const u = new URL(r.url()); if (/fall-day|flows-waterfall-past|flows-export/.test(u.pathname)) asked.push(u.pathname + u.search); });
   await w.page.route("**/api/flows/fall-days", (route) => {
     if (state.days === null && state.daysAbort) return route.abort();
     return state.days === null
-      ? route.fulfill({ status: state.daysStatus, contentType: "application/json", body: '{"error":{"code":"store_unreadable","message":"x"}}' })
+      ? route.fulfill({ status: state.daysStatus, contentType: "application/json", body: state.daysStatus === 200 ? "<html>" : '{"error":{"code":"store_unreadable","message":"x"}}' })
       : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state.days) });
   });
   await w.page.route("**/api/flows/fall-day?*", (route) => {
@@ -235,6 +235,15 @@ async function battery(browser, served = {}) {
     } finally {
       await w2.ctx.close();
     }
+    const w4 = await world(browser, { viewport: { width: 1440, height: 820 }, served, days: null });
+    try {
+      w4.state.daysStatus = 200;
+      await w4.page.click("#wfPastBtn");
+      await w4.page.waitForFunction(() => /The kept sessions could not be read\./.test(document.querySelector("#wfPastB").textContent), null, { timeout: 8000 });
+      want(await w4.page.evaluate(() => document.querySelector("#wfPastB .wf-pmsg").textContent) === "The kept sessions could not be read. The answer was unreadable. Retry", "CAUSE: an answer that is not JSON is unreadable, not a lost connection");
+    } finally {
+      await w4.ctx.close();
+    }
     const w3 = await world(browser, { viewport: { width: 1440, height: 820 }, served, days: null });
     try {
       await w3.page.click("#wfPastBtn");
@@ -309,7 +318,7 @@ try {
     await w.ctx.close();
   }
 
-  for (const [status, abort, why] of [[404, false, "It is closed for this account."], [500, false, "HTTP 500."], [503, false, "The store did not answer."], [0, true, "No connection."]]) {
+  for (const [status, abort, why] of [[404, false, "It is closed for this account."], [500, false, "HTTP 500."], [200, false, "The answer was unreadable."], [503, false, "The store did not answer."], [0, true, "No connection."]]) {
     const w = await world(browser, { viewport: { width: 1440, height: 820 }, rec: null });
     w.state.recStatus = status;
     w.state.recAbort = abort;
@@ -363,6 +372,7 @@ try {
     ["the kept sessions' list takes no focus after a Retry", ["    } else keep(body, had);", "    }"]],
     ["Retry loses focus after the second failure", ["record(host, true); })); keep(host, had); return; }", "record(host, true); })); return; }"]],
     ["the cause dropped on the record", ['S.recWhy = " " + whyOf(e);', 'S.recWhy = "";']],
+    ["an unreadable answer read as no connection", ['shape: "The answer was unreadable."', 'shape: "No connection."']],
     ["every status read as no connection", ["return WHYS[m] ||", 'return "" ||']],
     ["the kept sessions' cause dropped", ["(e) => { S.why = whyOf(e); paint(); }", '(e) => { S.why = "failed"; paint(); }']],
     ["a repeat failure not said", ["(S.again ? \" Still failing.\" : \"\")", "\"\""]],

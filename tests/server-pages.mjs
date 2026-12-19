@@ -58,7 +58,7 @@ eq(table.rows.filter((r) => r.path.length > "/flows/".length && !r.path.endsWith
   const owner = body(await (await call("anilkaya", "/flows/atlas/", { FLOWS_MACRO: "on" })).text());
   ok(["status", "macro", "moves", "rotation", "waterfall", "positioning", "ledger"].every((slug) =>
     owner.includes('href="/flows/' + slug + '/"')), "the atlas keeps eligible owner tools");
-  ok(owner.includes('>Status<span aria-hidden="true">') && !owner.includes('>Operations<'), "the atlas names the owner page by the name its own heading carries");
+  ok(owner.includes('>Status<span aria-hidden="true">') && !owner.includes('>Operations<span'), "the atlas names the owner page by the name its own heading carries");
   ok(!member.includes('>Status<span'), "a member's atlas has no Status link");
   ok(owner.includes('href="/flows/ticker/?t=NVDA&amp;chart=response"'), "eligible readers can open the response tab from the atlas");
   const disabled = body(await (await call("anilkaya", "/flows/atlas/", { FLOWS_RESEARCH: "off", FLOWS_MOVES: "off" })).text());

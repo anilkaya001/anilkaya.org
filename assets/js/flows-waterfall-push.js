@@ -122,9 +122,10 @@
       let sub = await reg.pushManager.getSubscription();
       if (sub && !sameKey(sub)) { await sub.unsubscribe(); sub = null; }
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(state.key) });
-      const r = await api("POST", API, sub.toJSON());
+      let r = null;
+      try { r = await api("POST", API, sub.toJSON()); } catch { r = null; }
       state.busy = false;
-      if (!r.ok) return r.status === 400 ? set("refused") : set("off", SAID.failOn);
+      if (!r || !r.ok) return r && r.status === 400 ? set("refused") : set("off", SAID.failOn);
       state.n = Number.isSafeInteger(r.value && r.value.n) ? r.value.n : state.n;
       return set("on");
     } catch {
@@ -140,7 +141,8 @@
     try {
       const { sub } = await current();
       if (sub) {
-        await api("DELETE", API, { endpoint: sub.endpoint });
+        const r = await api("DELETE", API, { endpoint: sub.endpoint });
+        if (!r.ok) throw new Error(String(r.status));
         await sub.unsubscribe();
       }
       state.busy = false;

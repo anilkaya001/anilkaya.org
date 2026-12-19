@@ -50,10 +50,10 @@
 
   function get(url) {
     return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+      .then((r) => (r.ok ? r.json().catch(() => Promise.reject(new Error("shape"))) : Promise.reject(new Error(String(r.status)))));
   }
 
-  const WHYS = Object.freeze({ 404: "It is closed for this account.", 503: "The store did not answer." });
+  const WHYS = Object.freeze({ 404: "It is closed for this account.", 503: "The store did not answer.", shape: "The answer was unreadable." });
   const whyOf = (e) => { const m = e && e.message; return WHYS[m] || (/^\d+$/.test(m) ? "HTTP " + m + "." : "No connection."); };
 
   function msg(text, retry) {

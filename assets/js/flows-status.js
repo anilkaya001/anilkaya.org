@@ -153,7 +153,7 @@
       if (res.ok && !(path.startsWith("/api/flows/ops") && body && body.why === "store")) return { ok: true, body, took, serverNow, finished };
       if (res.ok) return { ok: false, reason: "the store could not be read", took, serverNow, finished };
       const code = body && body.error && body.error.code ? body.error.code : "http_" + res.status;
-      if (code === "rt_off" && path.startsWith("/api/rt/")) return { ok: false, off: true, reason: "switched off (FLOWS_RT_MODE)", took, serverNow, finished };
+      if (code === "rt_off" && path.startsWith("/api/rt/")) return { ok: false, off: true, reason: "switched off by FLOWS_RT_MODE", took, serverNow, finished };
       return { ok: false, reason: "HTTP " + res.status + " " + code, took, serverNow, finished };
     } catch {
       return { ok: false, reason: "the request did not complete", took: null, serverNow: null, finished: Date.now() };
@@ -681,7 +681,7 @@
       const r = await read(READS[key].path);
       S.busy[key] = false;
       S.D[key] = r;
-      S.fails[key] = r.ok ? 0 : (S.fails[key] || 0) + 1;
+      S.fails[key] = r.ok || r.off ? 0 : (S.fails[key] || 0) + 1;
       const at = Date.now();
       S.nextAt[key] = at + (READS[key].every[S.tab] === undefined ? MAX_BACKOFF_MS : nextDelay(key));
       if (r.took !== null && r.took !== undefined) S.trips.push({ key, path: READS[key].path, ms: r.took, at });
