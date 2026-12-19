@@ -229,7 +229,7 @@ const PLANTS = [
   ["Moves list rows keep the outside ring", "moves", 0, false, { "/assets/css/flows-moves.css": [[".mv #mvNow :focus-visible, .mv #mvApart :focus-visible { outline-offset: -2px; }", ""]] }],
   ["the Market Floor tool buttons keep the outside ring", "market", 0, false, { "/assets/css/flows-market.css": [["#mkFloor .mk-fl-tb:focus-visible { outline-offset: -2px; }", ""]] }],
   ["the first Market Floor tool button keeps its negative margin", "market", 0, false, { "/assets/css/flows-market.css": [["#mkFloor .mk-fl-tb:first-child, #mkFloor .mk-fl-sc { margin-left: 0; padding-left: 4px; }", ""]] }],
-  ["the Market Floor scale button keeps its negative right margin", "market", 0, false, { "/assets/css/flows-market.css": [["#mkFloor .mk-fl-sc { margin-right: 0; padding-right: 4px; }", ""]] }],
+  ["the Market Floor scale button keeps its negative right margin at the legend's right edge", "market", 0, false, { "/assets/css/flows-market.css": [["#mkFloor .mk-fl-sc { margin-right: 0; padding-right: 4px; }", "#mkFloor .mk-fl-sc { margin-left: auto; }"]] }],
   ["the board header sort buttons keep the outside ring", "long", 0, false, { "/assets/css/flows-boards.css": [[".bd-mod > .bd-table .bd-hs:focus-visible { outline-offset: 1px; }", ""]] }],
   ["Ledger drill buttons keep the outside ring", "ledger", 1, false, { "/assets/css/flows-sfc.css": [[".sf th .sf-drill:focus-visible { outline-offset: -2px; }", ""]] }],
   ["Flow Lab presets keep the outside ring", "flowlab", 0, false, { "/assets/css/flows-flowlab.css": [["#flPresetB :focus-visible, #flRank :focus-visible { outline-offset: -2px; }", ""]] }],
