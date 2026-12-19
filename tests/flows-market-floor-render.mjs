@@ -325,10 +325,12 @@ function verify(f, EXP, measure, { phone = false, orbit = false, scale = "log" }
     need(f.side.items.join() === rk.slice(0, f.side.items.length).join() && f.side.items.length >= 3, "the side list is not ranked by the measure: " + f.side.items);
     need(JSON.stringify(f.side.cols) === JSON.stringify(["Class", { premium: "Premium", volume: "Volume", lean: "Net lean" }[measure], "Share"]), "the side list header does not follow the switch: " + f.side.cols);
   }
-  need(f.read.startsWith("Most premium: " + GROUP_LABEL[best.g]), "the readout at rest does not lead with " + GROUP_LABEL[best.g] + ": " + f.read);
+  const tail = measure === "volume" ? /contracts flagged\.$/ : measure === "lean" ? /net lean [^f]*$/ : /flagged\.$/;
+  need(phone ? (!lead || (f.read.startsWith("Tallest pillar: " + lead.label) && tail.test(f.read))) : f.read.startsWith("Most premium: " + GROUP_LABEL[best.g]), "the readout at rest does not lead with " + (phone ? "the " + measure + " pillar" : GROUP_LABEL[best.g]) + ": " + f.read);
+  need(!phone || !/% of all/.test(f.read), "the phone line still carries the share of all: " + f.read);
   need(/by convention/.test(f.legend) && /Bullish/.test(f.legend) && /Bearish/.test(f.legend) && !/Mixed/.test(f.legend), "the legend does not state the convention, or still names a Mixed band: " + f.legend);
   need(!/\bat ask\b|\bat the ask\b|\bat bid\b|\bat the bid\b/i.test(f.legend + f.read + f.label), "feed wording");
-  need(/the log of/.test(f.legend) === /heights rank, not ratios/.test(f.legend), "the legend does not say that log heights rank and are not ratios: " + f.legend);
+  need(/squeezed so small classes show/.test(f.legend) === /heights rank, not ratios/.test(f.legend) && !/the log of/.test(f.legend), "the legend does not give the reason for a squeezed scale beside 'heights rank, not ratios': " + f.legend);
   need(f.page.sh <= f.page.ih + 1 && f.page.sw <= f.page.iw, "the page scrolls " + JSON.stringify(f.page));
   need(f.canvas.top + f.canvas.h <= f.mod.bottom + 1 && f.canvas.left + f.canvas.w <= f.mod.right + 1, "the canvas leaves its module");
   for (const s of SC.tiles) need(s.box[0] >= -1 && s.box[2] <= f.canvas.w + 1 && s.box[3] <= f.canvas.h + 1, "tile " + s.id + " leaves the canvas " + s.box.map(Math.round));
@@ -504,7 +506,7 @@ try {
     await page.waitForTimeout(250);
     const fLin = await page.evaluate(INSPECT);
     eq(verify(fLin, EXP, "premium", { scale: "linear" }), [], "THE LINEAR SCALE: ONE CLICK DRAWS EVERY PILLAR IN PROPORTION TO ITS PREMIUM");
-    ok(/scale=linear/.test(await page.evaluate(() => location.hash)) && /in proportion/.test(fLin.legend) && /Use a log scale/.test(fLin.legend), "and the address and the legend say so: " + fLin.legend);
+    ok(/scale=linear/.test(await page.evaluate(() => location.hash)) && /in proportion/.test(fLin.legend) && !/squeezed/.test(fLin.legend) && /Use a log scale/.test(fLin.legend), "and the address and the legend say so: " + fLin.legend);
     await page.click(".mk-fl-sc");
     await page.waitForFunction(() => window.FlowsUI.floor.of(document.getElementById("mkFloor")).scene().scale === "log", null, { timeout: 8000 });
     await page.waitForTimeout(250);
@@ -608,6 +610,15 @@ try {
     const g = await page.evaluate(INSPECT);
     ok(g.hits.some((x) => x.pressed === "true") && /SPY/.test(g.read), "a tap selects a pillar and the readout names it: " + g.read);
     await shot(page, "floor-selected-390");
+    await page.focus('.mk-fl-hit[data-id="funds:SPY"]');
+    await page.keyboard.press("Escape");
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(150);
+    const g1 = await page.evaluate(INSPECT);
+    ok(g1.hits.every((x) => x.pressed === "false") && /^Tallest pillar: /.test(g1.read) && /flagged\.$/.test(g1.read), "on a phone Escape returns the readout to the leading pillar of the measure: " + g1.read);
+    await pick(page, "lean");
+    const g3 = await page.evaluate(INSPECT);
+    ok(/^Tallest pillar: .*net lean /.test(g3.read) && g3.read !== g1.read, "and the phone line follows the measure switch: " + g3.read);
     await context.close();
     const anchor = "return own ? tileOf(own.id) : b ? b.__t : null;";
     ok(SRC.includes(anchor), 'mutant "tap-by-button" anchors on the served module');
@@ -702,6 +713,8 @@ try {
     ["a line staggered to hide the most", "if (c < bc - 1e-9) { best = o; bc = c; }", "if (c > bc + 1e-9) { best = o; bc = c; }", UP, AP],
     ["the occlusion of a unit-wide pillar", "Math.max(0, 1 - Math.abs(xa[i] - xb[j]) / PIL)", "Math.max(0, 1 - Math.abs(xa[i] - xb[j]))"],
     ["rows in group order whatever their height", "sort((a, b) => b.top - a.top || a.i - b.i)", "sort((a, b) => a.i - b.i)"],
+    ["the phone line drops the leading pillar", "return W < 640 && top ? top : (best ?", "return (best ?", null, null, { width: 390, height: 844 }],
+    ["the legend loses its reason", ", squeezed so small classes show; heights rank, not ratios", "; heights rank, not ratios"],
     ["the linear toggle draws the log scale", "if (scale === \"linear\") return (a / vMax) * hmax;", "if (false) return (a / vMax) * hmax;", null, null, null, "linear"],
   ];
   const MA = JSON.parse(JSON.stringify(plainAlerts));

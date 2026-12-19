@@ -592,6 +592,7 @@ a.pl-tick:hover { text-decoration: underline; }
 .fd-all { font: 500 12.5px / 1 var(--font-text); color: var(--accent-ink); background: none; border: 0; padding: 0 6px; min-height: 28px; cursor: pointer; }
 .fd-all:hover { text-decoration: underline; }
 .fd-all:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+#evWeek :focus-visible { outline-offset: -2px; }
 .fd-all[hidden] { display: none; }
 .fd-stage > .fd-mod:not([data-free]) .ui-disclose { display: none; }
 .fd-dlg { margin: auto; border: 0; padding: 0; border-radius: var(--r-lg, 16px); background: var(--mat-opaque); color: var(--label-1); box-shadow: var(--mat-edge), 0 24px 64px rgb(0 0 0 / 0.35); width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }

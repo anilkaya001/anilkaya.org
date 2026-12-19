@@ -138,6 +138,32 @@ async function audit(page, exp, label) {
     if (!stats.includes(lo + "\u2013" + hi + "% bullish") || !stats.includes(blo + "\u2013" + bhi + "% bearish")) note("the stats line does not print the lean as a range from the sided premium: " + stats);
     if (!stats.includes("sided of") || !stats.includes(Math.round((exp.total / F) * 100) + "%")) note("the stats line does not print the sided coverage: " + stats);
     if (/unsided|unattributed/i.test(stats)) note("the stats line names an unsided bucket");
+    if (!stats.includes("bearish of all flagged")) note("the stats line does not name the base of the lean range: " + stats);
+  }
+  return bad;
+}
+async function sideFaults(page, exp) {
+  const bad = [];
+  const FAMILY = { ca: ["ca", "cb", "calls"], cb: ["ca", "cb", "calls"], pa: ["pa", "pb", "puts"], pb: ["pa", "pb", "puts"] };
+  const ids = await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-chip")].map((g) => g.dataset.id));
+  for (const k of Object.keys(FAMILY)) {
+    if (!ids.includes("i:" + k)) continue;
+    await page.click(`#mkNet .nm-chip[data-id="i:${k}"]`);
+    const read = await page.evaluate(() => document.querySelector("#mkNet .nm-read").textContent);
+    const [a, b, word] = FAMILY[k];
+    const both = exp.kinds[a] > 0 && exp.kinds[b] > 0;
+    const total = exp.kinds[a] + exp.kinds[b];
+    const share = Math.round((total / exp.total) * 100) + "%";
+    const money = await page.evaluate((v) => window.FlowsUI.F.money(v), total);
+    const clause = word + " on both sides " + money + ", " + share;
+    if (both && !read.includes(clause)) bad.push("the readout of " + k + " lacks '" + clause + "': " + read);
+    if (!both && read.includes(" on both sides ")) bad.push("the readout of " + k + " gives a both-sides total though one side is absent: " + read);
+    if (both && read.indexOf(clause) > read.indexOf(" from ")) bad.push("the both-sides clause of " + k + " comes after where the premium goes from: " + read);
+  }
+  if (ids.includes("n:~") || ids.some((i) => i.startsWith("n:"))) {
+    const id = ids.find((i) => i.startsWith("n:") && i !== "n:~");
+    await page.click(`#mkNet .nm-chip[data-id="${id}"]`);
+    if ((await page.evaluate(() => document.querySelector("#mkNet .nm-read").textContent)).includes(" on both sides ")) bad.push("a name's readout carries a both-sides total");
   }
   return bad;
 }
@@ -262,6 +288,7 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
   eq(await page.evaluate(() => document.activeElement.classList.contains("l3")), true, `${w}: ArrowRight moves to the next layer`);
   await page.keyboard.press("Enter");
   ok(await page.evaluate(() => document.querySelector("#mkNet .nm-chip.is-sel") !== null), `${w}: Enter selects`);
+  eq(await sideFaults(page, EXP), [], `${w}: A SIDE NODE'S READOUT ADDS CALLS OR PUTS ACROSS THE ASK AND BID NODES, WITH THEIR SHARE OF THE SIDED PREMIUM`);
   if (w === 1440) {
     await page.click('#mkNet .nm-chip[data-id="n:~"]');
     const r2 = await page.evaluate(() => document.querySelector("#mkNet .nm-read").textContent);
@@ -376,6 +403,11 @@ const MUTANTS = [
   ["the legend loses the band width key", [["h(\"span\", { class: \"nm-lg\" }, h(\"i\", { class: \"nm-sw s-band\"", "h(\"span\", { class: \"nm-lg\", hidden: true }, h(\"i\", { class: \"nm-sw s-band\""]]],
   ["chips overlap", [["const gap = GAP;", "const gap = -9;"]]],
   ["the largest name is not selected at rest", [["const defaultSel = () => (M.layers[2][0] ? M.layers[2][0].id : M.layers[0][0] ? M.layers[0][0].id : null);", "const defaultSel = () => (M.layers[2][1] ? M.layers[2][1].id : null);"]]],
+  ["the lean range loses its base", [[" bearish of all flagged \u00b7 ", " bearish \u00b7 "]]],
+  ["a Side node's readout drops the calls and puts total", [["if (kin.length > 1) {", "if (false) {"]]],
+  ["the calls and puts total sums only the selected node", [["kin.reduce((a, x) => a + x.v, 0)", "n.v"]]],
+  ["the calls and puts total is shared with the wrong family", [["x.kind[0] === n.kind[0]", "x.kind[0] !== n.kind[0]"]]],
+  ["the calls and puts total is a share of the flagged premium", [["pct(all / M.total)", "pct(all / M.flagged)"]]],
   ["a rebuild drops keyboard focus to the body", [["if (again) again.focus({ preventScroll: true });", ""]]],
   ["the table twin drops the sector", [["[\"Sector\", \"Side\", \"Name\", LAYER[mode][3], \"Premium\", \"Share\"].map((c, i) => h(\"th\"", "[\"Sector\", \"Side\", \"Name\", LAYER[mode][3], \"Premium\", \"Share\"].filter((c) => c !== \"Sector\").map((c, i) => h(\"th\""]]],
 ];
@@ -396,6 +428,7 @@ async function mutantFails(name, edits) {
       await page.click('#mkNet .nm-chip[data-id="n:~"]');
       if (!/Show members/.test(await page.evaluate(() => document.querySelector("#mkNet .nm-read").textContent))) bad.push("no drill");
     }
+    bad.push(...(await sideFaults(page, EXP)));
     if (!/Band width/.test(await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-lg:not([hidden])")].map((e) => e.textContent).join(" ")))) bad.push("legend lost band width");
     await page.click("#mkNet .nm-seg button[data-view='table']");
     const heads = await page.evaluate(() => [...document.querySelectorAll("#mkNet .nm-stage .nm-tbl thead th")].map((t) => t.textContent));

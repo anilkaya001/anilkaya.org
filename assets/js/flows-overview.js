@@ -1149,7 +1149,7 @@
     const brief = (r) => SHORT[basket(r)] || basket(r);
     const MODES = [
       { label: "Ratio", noun: "share of its own premium", val: (r) => isNum(r && r.leanRatio), fmt: (v) => pct(v, 1), axis: 1,
-        said: (n, d) => n + " of " + d + " leaned · % of own premium",
+        said: (n, d) => n + "/" + d + " leaned, % of own premium",
         two: (bh, vh, bl, vl) => bh + " leans most bullish at " + pct(vh, 1) + " of its own premium; " + bl + " most bearish at " + pct(vl, 1) + ".",
         one: (b, v) => b + " is the only basket with a readable lean, at " + pct(v, 1) + " of its own premium." },
       { label: "Premium", noun: "net option premium", val: (r) => isNum(r && r.netPremiumUsd), fmt: usdS, axis: null,

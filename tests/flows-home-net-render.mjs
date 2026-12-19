@@ -295,7 +295,7 @@ try {
       await page.waitForSelector("dialog.hm-sheet canvas", { timeout: 20000 });
       ok(true, `${w}x${h}: AND OPEN SHOWS THE 3D SCENE IN THE SHEET`);
       await page.keyboard.press("Escape");
-      await page.waitForTimeout(700);
+      await page.waitForFunction(() => !document.querySelector("#hmNetHost canvas.fn-cv") && document.getElementById("hmNet").classList.contains("is-glance"), null, { timeout: 15000 }).catch(() => {});
       const back = await faces(page);
       ok(back.canvas === 0 && back.glance, `${w}x${h}: and Escape returns the tile to its glance with the canvas gone`);
     }

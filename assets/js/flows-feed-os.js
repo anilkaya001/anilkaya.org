@@ -92,7 +92,7 @@
         cut = true;
       }
       const more = kids[0].parentElement.querySelector(":scope > .fe-more");
-      if (more) { more.hidden = n === kids.length; more.textContent = "+" + (kids.length - n); }
+      if (more) { const t = "+" + (kids.length - n); more.hidden = n === kids.length; if (more.textContent !== t) more.textContent = t; }
       if (n < kids.length) lists++;
     }
     for (const aux of body.querySelectorAll(":scope > .fe-beyond, :scope > .ui-legend")) {

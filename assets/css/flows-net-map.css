@@ -7,6 +7,7 @@
 .nm-seg button { font: 500 12.5px / 1 var(--font-text); color: var(--label-2); background: none; border: 0; min-height: 28px; padding: 0 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
 .nm-seg button[aria-pressed="true"] { background: var(--fill-1); color: var(--label-1); box-shadow: var(--mat-edge); }
 .nm button:focus-visible, .nm-dlg button:focus-visible, .nm-chip:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.nm-stage .nm-chip:focus-visible { outline-offset: -2px; }
 .nm-read { margin: 0; flex: none; font: var(--t-footnote); color: var(--label-1); background: var(--fill-4); border-radius: var(--r-sm); padding: 6px 10px; min-height: 2.9em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .nm-link { font: 500 12.5px / 1 var(--font-text); color: var(--accent-ink); background: none; border: 0; padding: 0 4px; min-height: 28px; cursor: pointer; }
 .nm-link:hover { text-decoration: underline; }

@@ -647,6 +647,8 @@ button.mk-hc .mk-hc-k::after { content: " \24d8"; color: var(--label-3); }
 .mk-fl-tb { min-height: 28px; padding: 0 6px; margin: 0 -6px; border: 0; background: none; color: var(--accent-ink); font: 500 12.5px / 1 var(--font-text); cursor: pointer; border-radius: var(--r-sm); }
 .mk-fl-tb:hover { text-decoration: underline; }
 .mk-fl-tb:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+#mkFloor .mk-fl-tb:focus-visible { outline-offset: -2px; }
+#mkFloor .mk-fl-tb:first-child, #mkFloor .mk-fl-sc { margin-left: 0; padding-left: 4px; }
 @media (pointer: coarse) { .mk-fl-tb, .mk-fl-x, .mk-fl-pick { min-height: 44px; } }
 .mk-fl-tables { display: grid; gap: var(--sp-3); }
 .mk-fl-tables[hidden] { display: none; }

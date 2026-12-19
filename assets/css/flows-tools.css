@@ -122,6 +122,8 @@
 .tl-stripw.is-l > .tl-nav.is-prev, .tl-stripw.is-r > .tl-nav.is-next { display: flex; }
 .tl-nav:hover { background: var(--fill-1); }
 .tl-nav:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.tl-strip :is(.tl-tile, .tl-chip):focus-visible { outline-offset: -2px; }
+.tl-strip :is(.tl-tile, .tl-chip).is-on:focus-visible { outline-offset: -4px; }
 @media (pointer: coarse) { .tl-nav { width: 44px; height: 44px; margin-top: -22px; } }
 @media (forced-colors: active) { .tl-nav { border: 1px solid CanvasText; } }
 .tl-strip {

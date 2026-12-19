@@ -169,7 +169,14 @@ const CONTENT = () => {
   });
   const line = (sel) => { const t = [...document.querySelectorAll(sel)].filter(shown).map((e) => Math.round(e.getBoundingClientRect().top)); return { n: t.length, one: t.length > 0 && Math.max(...t) - Math.min(...t) <= 4 }; };
   const net = document.querySelector("#hmNetHost .fn-stage");
+  const leanCap = (() => {
+    const sub = document.getElementById("ccLeanSub"), seg = document.getElementById("ccLeanSeg"), tile = document.getElementById("hmLean");
+    if (!sub || !seg || !tile || !shown(sub) || !shown(seg) || !shown(tile)) return null;
+    const r = (e) => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; };
+    return { text: sub.textContent.trim(), sub: r(sub), seg: r(seg), tile: r(tile), cut: sub.scrollWidth - sub.clientWidth };
+  })();
   return {
+    leanCap,
     cells: count("#ccLean .hm-cell"),
     flag: count("#ccAlerts .hm-arow"), bull: count("#ccBull .hm-lrow"), bear: count("#ccBear .hm-lrow"), lead: count("#ccLeaders .hm-qrow"),
     big, vol: line("#ccVol .ui-metric"), chg: line("#ccChgStats .ui-metric"), evt: line("#ccEvents .ui-row"), wtch: line("#ccWatch .ui-row"),
@@ -264,6 +271,13 @@ function content(c, spec, label, { rich, net }) {
   }
   if (rich && fit === "xl" && net && c.canvas && c.stage3d < 300) bad.push(`${label}: the 3D stage is ${c.stage3d} px tall, under 300`);
   if (rich && fit === "xl" && net && !c.canvas) bad.push(`${label}: the 3D scene did not mount at xl`);
+  if (rich && c.leanCap) {
+    const k = c.leanCap;
+    if (!/ leaned, % of own premium$/.test(k.text)) bad.push(`${label}: the Ratio caption is "${k.text}", with no base`);
+    if (k.sub.r > k.tile.r + 0.5 || k.sub.l < k.tile.l - 0.5) bad.push(`${label}: the Sectors caption leaves its tile`);
+    if (k.cut > 1) bad.push(`${label}: the Sectors caption is cut by ${k.cut} px`);
+    if (k.sub.l < k.seg.r - 0.5 && k.seg.l < k.sub.r - 0.5 && k.sub.t < k.seg.b - 0.5 && k.seg.t < k.sub.b - 0.5) bad.push(`${label}: the Sectors caption crowds the segmented control`);
+  }
   for (const b of c.big) {
     if (!b.shown && !(b.glance || fit === "s")) continue;
     if (b.c.split(/\s+/).filter(Boolean).length > 6) bad.push(`${label}: ${b.id} caption "${b.c}" is over six words`);
@@ -394,9 +408,12 @@ async function sheetChecks(spec, opener, name, { net = true, patch = null } = {}
     b.dataset.pick = "1";
     window.__keep = m;
     const r = m.getBoundingClientRect();
-    return { id: m.id, area: getComputedStyle(m).gridArea, rect: { x: r.x, y: r.y, w: r.width, h: r.height }, index: [...m.parentElement.children].indexOf(m), hiddenRows: [...m.querySelectorAll(".hm-arow, .hm-lrow, .hm-qrow, .ui-row")].filter((x) => x.hidden).length, rows: [...m.querySelectorAll(".hm-arow, .hm-lrow, .hm-qrow, .ui-row")].length };
+    return { id: m.id, area: getComputedStyle(m).gridArea, rect: { x: r.x, y: r.y, w: r.width, h: r.height }, index: [...m.parentElement.children].indexOf(m), hiddenRows: [...m.querySelectorAll(".hm-arow, .hm-lrow, .hm-qrow, .ui-row")].filter((x) => x.hidden).length, rows: [...m.querySelectorAll(".hm-arow, .hm-lrow, .hm-qrow, .ui-row")].length, label: b.textContent.trim(), aria: b.getAttribute("aria-label"), all: b.classList.contains("hm-all") };
   }, opener);
   if (!tile) { await context.close(); return [`${name}: no visible ${opener}`]; }
+  const said = tile.hiddenRows > 0 ? "Show all +" + tile.hiddenRows : "Show all";
+  if (tile.all && tile.label !== said) bad.push(`${name}: the ${tile.id} button reads "${tile.label}", not "${said}"`);
+  if (tile.all && tile.aria !== said) bad.push(`${name}: the ${tile.id} button is named "${tile.aria}", not "${said}"`);
   await page.click("[data-pick]");
   await page.waitForSelector("dialog.hm-sheet[open]", { timeout: 5000 });
   await page.waitForTimeout(500);
@@ -510,6 +527,9 @@ const MUTANTS = [
   ["the --top floor is gone", [[CSS, "--top: max(412px, calc(var(--hm-h) * 0.47));", "--top: calc(var(--hm-h) * 0.47);"]], [[1920, 929, "xl"]]],
   ["the fitter keeps three rows at least", [[JS, "const FIT_MIN = 2;", "const FIT_MIN = 3;"]], [[1440, 820, "l"]]],
   ["the lower chunk is asked for at s before Glance", [[JS, "else { for (const m of stage.children) m.inert = false; askLower(); }", "else { for (const m of stage.children) m.inert = false; }\n    askLower();"]], [[390, 844, "s"]], { s: true }],
+  ["the label drops the count", [[JS, 'const said = hid ? "Show all +" + hid : "Show all";', 'const said = "Show all";']], [[1440, 820, "l"]], { sheet: "#hmAlerts .hm-all" }],
+  ["the Ratio caption names no base", [[JS, '" leaned, % of own premium"', '" leaned"']], [[1440, 820, "l"], [1280, 800, "m"], [1920, 1080, "xl"]]],
+  ["the Ratio caption runs past its control", [[JS, '" leaned, % of own premium"', '" leaned · % of the premium that each basket traded in this session, bullish less bearish"']], [[1440, 820, "l"], [1280, 800, "m"], [1920, 1080, "xl"]]],
   ["the L block never sets --hm-fit", [[CSS, "--hm-fit: l; --gap: 10px;", "--gap: 10px;"]], [[1440, 820, "l"]]],
 ];
 
@@ -598,6 +618,7 @@ if (want("hash")) {
 if (want("sheet")) {
   const ALL = "#hmAlerts .hm-all, #hmBull .hm-all, #hmBear .hm-all, #hmLeaders .hm-all";
   jobs.push(async () => [[await sheetChecks([1440, 820], ALL, "Show all at 1440"), [], "SHOW ALL MOVES THE SAME ELEMENT INTO THE SHEET, THE PLACEHOLDER KEEPS ITS AREA, THE FITTER UNHIDES THE ROWS, AND ESCAPE RETURNS THE ELEMENT"]]);
+  jobs.push(async () => [[await sheetChecks([1440, 820], "#hmAlerts .hm-all", "Alerts Show all at 1440"), [], "THE ALERTS BUTTON SAYS HOW MANY ROWS IT ADDS, AND THE SHEET HOLDS THEM"]]);
   jobs.push(async () => [[await sheetChecks([1024, 768], "#hmNet .hm-open", "Open at 1024"), [], "OPEN MOVES THE SAME GLANCE TILE INTO THE SHEET AND ESCAPE RETURNS IT"]]);
   jobs.push(async () => [[await sheetChecks([1440, 820], "#hmNeuronMore", "More at 1440"), [], "MORE MOVES THE SAME NEURON TILE INTO THE SHEET AND ESCAPE RETURNS IT"]]);
   jobs.push(async () => [[await sheetChecks([1440, 820], ALL, "Show all without the network", { net: false }), [], "THE SHEET IS STYLED AND WORKS WITH THE NETWORK SWITCH OFF"]]);

@@ -150,7 +150,7 @@
   function everything(list) {
     const { table, body } = frame();
     for (const w of list) body.appendChild(rowEl(w)).removeAttribute("tabindex");
-    return { title: "All " + list.length + " flagged windows", lead: "Largest premium first.", node: table };
+    return { title: "All " + list.length + " flagged windows", lead: (carry ? carry + ". " : "") + "Largest premium first.", node: table };
   }
 
   function frame() {
