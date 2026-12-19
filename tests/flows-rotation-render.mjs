@@ -112,6 +112,19 @@ async function mount(w, h, o = {}) {
   return { ctx, page, errors, asked };
 }
 
+async function resizeKeepsDot(page) {
+  const size = page.viewportSize();
+  await page.focus('.rt-dot[data-t="SPY"]');
+  const held = [];
+  for (const width of [size.width - 80, size.width]) {
+    await page.evaluate(() => { window.__plotSvg = document.querySelector("#rtPlot svg"); });
+    await page.setViewportSize({ width, height: size.height });
+    await page.waitForFunction(() => document.querySelector("#rtPlot svg") !== window.__plotSvg, null, { timeout: 5000 });
+    held.push(await page.evaluate(() => (document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.t || null : null)));
+  }
+  return held;
+}
+
 const read = (page) => page.evaluate(() => {
   const svg = document.querySelector("#rtPlot svg");
   const num = (e, a) => Number(e.getAttribute(a));
@@ -278,6 +291,7 @@ async function audit(page, body, norm, vel, week, label) {
   eq([sel.card, sel.rows.find((r) => r.t === "SPY").pressed], ["SPY", "true"], "KEYBOARD: Enter on a dot selects its fund, in the card and the list");
   await m.page.waitForFunction(() => document.activeElement && document.activeElement.dataset && document.activeElement.dataset.t === "SPY", null, { timeout: 5000 });
   eq(await m.page.evaluate(() => document.activeElement.dataset.t), "SPY", "and focus stays on that dot");
+  eq(await resizeKeepsDot(m.page), ["SPY", "SPY"], "a repaint after the plot resizes keeps focus on the dot the reader was on");
   await m.page.click('#rtList button[data-t="COPX"]');
   eq((await read(m.page)).card, "COPX", "a list row selects too");
   eq(await m.page.getAttribute("#rtCard a.link", "href"), "/flows/ticker/?t=COPX", "the card links the fund's page");
@@ -503,6 +517,7 @@ const MUTANTS = [
   ["list-unsorted", [["return (pb ? pb[0] : -Infinity) - (pa ? pa[0] : -Infinity);", "return 0;"]]],
   ["lens-unguarded", [["if (!S.data || (v === \"flows\" && !flowOk())) return;", "if (v === \"flows\" && !flowOk()) return;"]]],
   ["labels-pile-up", [["if (placed.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;", ""]]],
+  ["resize-repaint-drops-focus", [["const again = heldT ? plot.querySelector", "const again = false ? plot.querySelector"]]],
 ];
 for (const [name, transforms] of MUTANTS) {
   let js = JS;
@@ -522,6 +537,8 @@ for (const [name, transforms] of MUTANTS) {
     } else if (name === "card-state-long" || name === "legend-state-long") {
       const hollow = (await read(m.page)).dots.find((o) => o.robust === "0");
       await wdPrices(m.page, hollow.t, name);
+    } else if (name === "resize-repaint-drops-focus") {
+      assert.deepEqual(await resizeKeepsDot(m.page), ["SPY", "SPY"], "a repaint after the plot resizes keeps focus on the dot the reader was on");
     } else if (name === "absent-as-zero") {
       const d = await read(m.page);
       assert.ok(d.abs.every((t) => t.includes(DASH)), "an absent fund shows a dash");

@@ -126,6 +126,8 @@
 
   function drawPlane() {
     const d = cur();
+    const held = document.activeElement;
+    const heldT = held && held.classList && held.classList.contains("rt-dot") && plot.contains(held) ? held.dataset.t : null;
     plot.replaceChildren();
     const W = plot.clientWidth - 16, H = plot.clientHeight;
     if (W < 120 || H < 120) return;
@@ -192,6 +194,8 @@
       }
       if (!put) lab.remove();
     }
+    const again = heldT ? plot.querySelector(`.rt-dot[data-t="${heldT}"]`) : null;
+    if (again) again.focus();
   }
 
   function drawList() {
@@ -293,14 +297,12 @@
 
   function select(t, show) {
     const held = document.activeElement;
-    const onDot = Boolean(held && held.classList && held.classList.contains("rt-dot"));
     const onRow = Boolean(held && held.classList && held.classList.contains("rt-row"));
     S.sel = t;
     paint();
     if (show && window.matchMedia("(max-width: 899px)").matches) view("detail");
-    const again = onDot ? plot.querySelector(`.rt-dot[data-t="${t}"]`) : onRow ? list.querySelector(`button.rt-row[data-t="${t}"]`) : null;
+    const again = onRow ? list.querySelector(`button.rt-row[data-t="${t}"]`) : null;
     if (again && again.offsetParent !== null) again.focus();
-    else if (again && onDot) again.focus();
   }
 
   function view(v) {
