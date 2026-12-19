@@ -550,6 +550,7 @@ try {
     eq(g.hits.filter((x) => x.pressed === "true").map((x) => x.id), [order[0]], "Enter selects the class");
     ok(g.read.startsWith(EXP.byId.get(order[0]).label) && /top names/.test(g.read), "and the readout gives its lines: " + g.read);
     await page.keyboard.press("Escape");
+    await page.waitForFunction((id) => document.activeElement && document.activeElement.dataset.id === id, order[0], { timeout: 5000 });
     g = await page.evaluate(INSPECT);
     ok(g.hits.every((x) => x.pressed === "false"), "Escape clears the selection");
     eq(await page.evaluate(() => document.activeElement.dataset.id), order[0], "and the keyboard stays on the same pillar");

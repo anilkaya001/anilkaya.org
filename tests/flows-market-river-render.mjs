@@ -221,7 +221,8 @@ try {
       const held = await riverFocusRun(page);
       ok(riverFocusOk(held), `A REFRESH OF THE FLAGGED WINDOWS KEEPS FOCUS ON THE SAME WINDOW LINK AND THE SAME OPENED LANE (${JSON.stringify(held)})`);
       await page.keyboard.press("Escape");
-      await page.evaluate(() => { const a = document.activeElement; if (a && a !== document.body) a.blur(); });
+      await page.waitForFunction(() => document.activeElement && document.activeElement !== document.body, null, { timeout: 5000 });
+      await page.evaluate(() => document.activeElement.blur());
       await page.waitForFunction(() => document.querySelector(".mk-rv-read").textContent.startsWith("Largest window"), null, { timeout: 5000 });
       ok((await page.evaluate(() => document.querySelector(".mk-rv-read").textContent)).startsWith("Largest window"), "Escape clears the selection: nothing but the largest window is read once focus leaves");
       await page.click(".mk-rv-tb");
@@ -389,7 +390,7 @@ try {
     ["focus kept only while a window or lane is selected", "on = ae && hits.contains(ae) && ae.closest", "on = sel && ae && hits.contains(ae) && ae.closest"],
   ]) {
     ok(SRC.includes(from), `focus mutant "${name}" anchors on the served module`);
-    const r = await open({ nokeep: true, patch: { [JS]: [[from, to]] } });
+    const r = await open({ patch: { [JS]: [[from, to]] } });
     const x = await riverFocusRun(r.page);
     ok(!riverFocusOk(x), `THE PLANTED WRONG BUILD "${name}" FAILS THE REFRESH FOCUS CHECK`);
     await r.context.close();

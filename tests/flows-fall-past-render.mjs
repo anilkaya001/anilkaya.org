@@ -5,6 +5,7 @@ import { chromium } from "playwright";
 import { openWaterfall, ROOT } from "./lib/waterfall-world.mjs";
 import { compactDp, formatScaled } from "../shared/flows-display-round.js";
 import { clock } from "../shared/flows-time.js";
+import { KEEPER_PATH, INERT_SOURCE } from "./lib/inert-keeper.mjs";
 
 let checks = 0;
 let planted = 0;
@@ -401,17 +402,17 @@ try {
   planted += PLANTS.length + PAGE_PLANTS.length + FRESH_PLANTS.length;
   for (const [title, [from, to]] of PLANTS) {
     ok(src.split(from).length === 2, "the planted build '" + title + "' changes its file exactly once");
-    const bad = await battery(browser, { "/assets/js/flows-waterfall-past.js": src.replace(from, to) });
+    const bad = await battery(browser, { [KEEPER_PATH]: INERT_SOURCE, "/assets/js/flows-waterfall-past.js": src.replace(from, to) });
     ok(bad.length > 0, "PLANTED: " + title + " must fail the battery");
   }
   for (const [title, [from, to]] of PAGE_PLANTS) {
     ok(page.split(from).length === 2, "the planted build '" + title + "' changes its file exactly once");
-    const bad = await battery(browser, { "/assets/js/flows-waterfall.js": page.replace(from, to) });
+    const bad = await battery(browser, { [KEEPER_PATH]: INERT_SOURCE, "/assets/js/flows-waterfall.js": page.replace(from, to) });
     ok(bad.length > 0, "PLANTED: " + title + " must fail the battery");
   }
   for (const [title, [from, to]] of FRESH_PLANTS) {
     ok(page.split(from).length === 2, "the planted build '" + title + "' changes its file exactly once");
-    const bad = await freshBattery(browser, { "/assets/js/flows-waterfall.js": page.replace(from, to) });
+    const bad = await freshBattery(browser, { [KEEPER_PATH]: INERT_SOURCE, "/assets/js/flows-waterfall.js": page.replace(from, to) });
     ok(bad.length > 0, "PLANTED: " + title + " must fail the strip's check");
   }
 } finally {

@@ -109,7 +109,7 @@ export async function mount(browser, w, h, o = {}) {
   if (o.init) await page.addInitScript(o.init);
   await page.route("**/*", async (r) => {
     const u = new URL(r.request().url());
-    if (await dropKeeper(r, u.pathname, o.nokeep)) return;
+    if (await dropKeeper(r, u.pathname, o.nokeep || o.js || o.css || o.patch)) return;
     if (o.fontDelay && u.pathname.startsWith("/assets/fonts/")) await new Promise((done) => setTimeout(done, o.fontDelay));
     if (u.pathname === "/assets/js/flows-sfc.js" && o.js) return r.fulfill({ contentType: "text/javascript", body: o.js });
     if (u.pathname === "/assets/css/flows-sfc.css" && o.css) return r.fulfill({ contentType: "text/css", body: o.css });

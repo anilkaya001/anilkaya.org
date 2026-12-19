@@ -130,7 +130,7 @@ export async function openMarket(browser, { rich = false, tweak = null, now = RI
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (onRoute) { const done = await onRoute(route, u); if (done) return; }
-    if (await dropKeeper(route, u.pathname, nokeep)) return;
+    if (await dropKeeper(route, u.pathname, nokeep || patch)) return;
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
