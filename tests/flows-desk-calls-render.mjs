@@ -606,11 +606,11 @@ try {
       await ready(page, 24);
       const st = await statusOf(page);
       ok(st.text.includes("Partial chain: the site's market-data budget ran out after 7 contracts; ranking covers these only and is not exact."), `a chain the feed budget cut short says so and names the contracts read (${st.text.slice(0, 160)})`);
-      ok(!/SYX101: /.test(st.text.replace(/^\d+ symbols? priced.*?(?=Partial)/, "")), "one name carries no symbol prefix");
+      ok(!/SYX101: Partial/.test(st.text), "one name carries no symbol prefix");
       await page.close();
     }
     const CORE_RAW = fs.readFileSync(new URL("assets/js/flows-desk.js", REPO), "utf8");
-    const planted = CORE_RAW.replace("staleQuotes, ...cuts, earnBits.join", "staleQuotes, earnBits.join");
+    const planted = CORE_RAW.replace("staleQuotes, ...cuts];", "staleQuotes];");
     ok(planted !== CORE_RAW, "the planted build removes the cut lines from the status");
     const bad = await openDesk(browser, { payloads: served, query: "?t=SYX101,SYX102&strategy=sc", errors: [], before: async (p) => { await p.route(/\/assets\/js\/flows-desk\.js(\?.*)?$/, (r) => r.fulfill({ contentType: "text/javascript", body: planted })); } });
     await ready(bad, 48);

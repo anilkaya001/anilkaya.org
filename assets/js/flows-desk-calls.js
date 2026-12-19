@@ -115,7 +115,7 @@
 
   const K = window.FlowsUI && window.FlowsUI.deskKit;
   if (!K) return;
-  const { UI, h, s, F, glyph, DASH, MINUS, C, T, Q, isNum, fmt2, fmtPct, fmtInt, fmtSd, kf, colorOf, frontierOf, frontiersOf, returnAxis, netDelta, mods, WIN_Q, WIN_P, EV_P, ratioText, centsText, ratioFraction } = K;
+  const { UI, h, s, F, DASH, MINUS, C, T, Q, isNum, fmt2, fmtPct, fmtInt, fmtSd, kf, colorOf, frontierOf, frontiersOf, returnAxis, netDelta, mods, WIN_Q, WIN_P, EV_P, ratioText, centsText, ratioFraction } = K;
 
   const SIGNS = { "-1": MINUS, "0": "", "1": "+" };
   const pcOf = (sc) => (sc && sc.ok ? ratioText(sc.bidC, sc.m1C) : null) || DASH;
@@ -273,7 +273,7 @@
     const m = isNum(r.moneyness);
     const atm = m !== null && Math.abs(m) < 5e-5;
     const away = m === null ? "" : atm ? "at the money" : fmtPct(Math.abs(m), 1) + " " + (m > 0 ? "OTM" : "ITM");
-    const earn = r.crossesEarnings === true ? "crosses" : r.crossesEarnings === null ? "unknown" : "clear";
+    const earn = K.reportOf(r).state;
     const bad = sc.ok ? null : whyText(sc.why);
     const noEng = sc.eng ? null : r.__why || T("sc-no-delta");
     const ev = sc.ok ? sc.evN : null;
@@ -296,8 +296,8 @@
     h("span", { class: "dk-main" },
       h("a", { class: "dk-t", href: "/flows/ticker/?t=" + encodeURIComponent(r.ticker), title: T("t-link", { t: r.ticker }) }, r.ticker),
       h("a", { class: "dk-k", href: labHref(r), "aria-label": T("lab-a", { t: r.ticker, k: kf(r.strike), w: terms.cv === "shares" ? "covered call" : "uncovered short call", e: r.expiry }) }, h("b", null, kf(r.strike)), h("span", null, "call")),
-      earn === "clear" ? null : h("span", { class: "dk-earn" + (earn === "unknown" ? " is-unknown" : ""), role: "img", "aria-label": T("earn-" + earn), title: T("earn-" + earn) }, glyph(earn === "crosses" ? "cal" : "pending")),
-      h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d" + (away ? " · " + away : ""))),
+      h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d" + (away ? " · " + away : "")),
+      K.reportMark(r)),
     h("span", { class: "dk-cells" },
       sc.ok ? cellOf("dk-ratio", "Premium ÷ collateral", pcOf(sc), sc.intrC * 2 > sc.bidC ? "silent" : null, sc.intrC * 2 > sc.bidC ? T("t-pc-itm") : T("t-ratio"), centsText(sc.bidC, true) + " ÷ " + centsText(sc.m1C)) : cellOf("dk-ratio", "Premium ÷ collateral", DASH, "silent", bad),
       sc.ok ? cellOf("dk-ann", "Ann.", fmtAnn(sc.annRatio), null, T("t-ann-sc")) : cellOf("dk-ann", "Ann.", DASH, "silent", bad),
@@ -356,6 +356,7 @@
         ["Delta-equivalent exposure", sc.deltaDollarsC === null || sc.deltaDollarsC === undefined ? DASH : money(sc.deltaDollarsC)],
         ["Distance", m === null ? DASH : Math.abs(m) < 5e-5 ? "at the money" : fmtPct(Math.abs(m), 1) + " " + (m < 0 ? "below" : "above") + " spot" + (S === null ? "" : " of " + fmt2(S))],
         ["Cushion", fmtSd(r.cushionSigmas)],
+        ["Earnings", K.reportLong(K.reportOf(r), r)],
         ["Chance of profit", e ? (K.dashed(r) ? DASH + " " + K.bandNote(r) : fmtPct(e.prob.popQ, 1) + " implied · " + (e.prob.popP === null ? DASH : fmtPct(e.prob.popP, 1)) + " real world" + (K.bandNote(r) ? " · " + K.bandNote(r) : "")) : DASH],
         ["Neighbouring quotes", rangeLine(r, sc)],
         ["Expected value", e ? T("ev-measure") + " " + K.usd(e.ev.p === null ? null : e.ev.p) + " per contract, " + (sc.evN === null || sc.evN === undefined ? DASH : K.usd(sc.evN)) + " on " + groupN(n) + ". " + T("ev-implied", { x: K.usd(e.ev.q) }) : DASH],
@@ -379,7 +380,7 @@
     const uncovered = terms.cv === "shares" ? [] : [h("p", { class: "dk-hint dk-uncovered" }, T("sc-uncovered"))];
     if (bp === null || !rows.length) {
       const top = lines[0];
-      if (!top) { plan.hidden = true; plan.replaceChildren(); mods.best.append(h("p", { class: "dk-hint" }, rows.length || bp !== null ? "" : T(st.bpBad ? "bp-bad" : "bp-ask")), ...uncovered); return; }
+      if (!top) { plan.hidden = true; plan.replaceChildren(); mods.best.append(h("p", { class: "dk-hint" }, rows.length || bp !== null ? "" : T(st.bpBad ? "bp-bad" : "bp-ask")), K.reportNode(rows), ...uncovered); return; }
       const z = top.__sc;
       plan.hidden = false;
       plan.className = "dk-plan";
@@ -387,6 +388,7 @@
       putKids(plan, [
         h("div", { class: "dk-plan-h" }, h("span", null, "Top line"), UI.infoButton("the top line", () => ({ title: "Top line", lead: T("sc-premium") }), { small: true })),
         h("div", { class: "dk-plan-v" }, h("b", null, groupN(z.n) + "× " + top.ticker + " " + kf(top.strike) + " call"), h("span", null, F.day(top.expiry))),
+        K.reportCaption(top),
         UI.metrics([UI.metric("Earns", usdC(z.timeValueC), { tone: "up" }), UI.metric("Needs", usdC(z.collateralC)), UI.metric("Prem. ÷ coll.", pcOf(z))], { min: 72 }),
         h("p", { class: "dk-hint" }, T("sc-bp-ask")),
         z.premiumC > z.timeValueC ? h("p", { class: "dk-hint dk-itm" }, T("plan-itm", { x: usdC(z.premiumC - z.timeValueC), t: usdC(z.timeValueC) })) : null]);
@@ -404,6 +406,7 @@
         : T("plan-tv0", { bp: K.fmtMoney(bp), a: affordable });
       plan.className = "dk-plan is-empty";
       plan.replaceChildren(UI.metrics([UI.metric("Best line", DASH, { state: { state: "quiet", reason: sentence } })]));
+      mods.best.append(K.reportNode(rows));
     } else {
       const z = bestRow.__sc;
       sentence = T("sc-plan", { bp: K.fmtMoney(bp), a: affordable, m: lines.length, n: z.n, t: bestRow.ticker, k: fmt2(bestRow.strike), e: bestRow.expiry, c: usdC(z.timeValueC), d: usdC(z.collateralC), i: usdC(z.idleC), conv: convText(), N: groupN(terms.n) });
@@ -411,6 +414,7 @@
       putKids(plan, [
         h("div", { class: "dk-plan-h" }, h("span", null, "Best deployment"), UI.infoButton("the best deployment", () => ({ title: "Best deployment", lead: sentence }), { small: true })),
         h("div", { class: "dk-plan-v" }, h("b", null, z.n + "× " + bestRow.ticker + " " + kf(bestRow.strike) + " call"), h("span", null, F.day(bestRow.expiry))),
+        K.reportCaption(bestRow),
         UI.metrics([UI.metric("Earns", usdC(z.timeValueC), { tone: "up" }), UI.metric("Deploys", usdC(z.collateralC)), UI.metric("Idle", usdC(z.idleC)), UI.metric("Prem. ÷ coll.", pcOf(z))], { min: 72 }),
         UI.split([{ color: "--accent", value: z.collateralC / (bp * 100) }, { color: "--fill-2", value: z.idleC / (bp * 100) }], "Deploys " + usdC(z.collateralC) + " of " + K.fmtMoney(bp) + ", " + usdC(z.idleC) + " idle"),
         h("p", { class: "dk-hint" }, affordable + " of " + lines.length + " lines affordable" + (z.limited ? " · Limited by buying power: " + z.n + " of " + z.asked : "")),
@@ -418,7 +422,7 @@
       const next = lines.filter((r) => r !== bestRow && r.__sc.affordable && r.__sc.timeValueC > 0).sort((a, b) => (betterDeployment(a.__sc, b.__sc) ? -1 : betterDeployment(b.__sc, a.__sc) ? 1 : 0)).slice(0, 2);
       if (next.length) {
         mods.best.append(h("div", { class: "dk-alts", role: "list", "aria-label": "Next best deployments" }, h("span", { class: "dk-alts-h" }, "Next best, by Earns"),
-          next.map((r) => h("div", { class: "dk-alt", role: "listitem" }, h("span", null, r.__sc.n + "× " + r.ticker + " " + kf(r.strike) + " call"), h("span", { class: "dk-alt-d" }, F.day(r.expiry)), h("span", { class: "dk-alt-r", title: "Premium ÷ collateral" + (r.__sc.premiumC > r.__sc.timeValueC ? ", incl. " + usdC(r.__sc.premiumC - r.__sc.timeValueC) + " in the money" : "") }, h("span", { class: "visually-hidden" }, "Premium over collateral "), pcOf(r.__sc)), h("b", { title: "Earns: time value" }, h("span", { class: "visually-hidden" }, "Earns "), usdC(r.__sc.timeValueC))))));
+          next.map((r) => h("div", { class: "dk-alt", role: "listitem" }, h("span", null, r.__sc.n + "× " + r.ticker + " " + kf(r.strike) + " call"), h("span", { class: "dk-alt-d" }, F.day(r.expiry)), h("span", { class: "dk-alt-r", title: "Premium ÷ collateral" + (r.__sc.premiumC > r.__sc.timeValueC ? ", incl. " + usdC(r.__sc.premiumC - r.__sc.timeValueC) + " in the money" : "") }, h("span", { class: "visually-hidden" }, "Premium over collateral "), pcOf(r.__sc)), h("b", { title: "Earns: time value" }, h("span", { class: "visually-hidden" }, "Earns "), usdC(r.__sc.timeValueC)), K.reportAlt(r)))));
       }
     }
     mods.best.append(...uncovered);

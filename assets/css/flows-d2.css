@@ -744,6 +744,8 @@
 .flows-body[data-design="2"] .dk-main .dk-t, .flows-body[data-design="2"] .dk-main .dk-k { position: relative; }
 .flows-body[data-design="2"] .dk-main .dk-t::after, .flows-body[data-design="2"] .dk-main .dk-k::after { content: ""; position: absolute; inset: -5px 0; }
 .flows-body[data-design="2"] .dk-meta { color: var(--label-3); font: var(--d2-rh); }
+.flows-body[data-design="2"] .dk-earn, .flows-body[data-design="2"] .dk-alt-rp { font: var(--d2-rh); }
+.flows-body[data-design="2"] .dk-rep, .flows-body[data-design="2"] .dk-rp { font: var(--d2-row); }
 .flows-body[data-design="2"] .dk-pc, .flows-body[data-design="2"] .dk-list.is-sc .dk-ratio { font: 600 14px / 1.2 var(--font-text); }
 .flows-body[data-design="2"] .dk-sub { font: 400 11px / 1.2 var(--font-text); }
 @media (max-width: 899px) {

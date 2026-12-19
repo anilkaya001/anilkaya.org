@@ -5,7 +5,8 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
-## 2.73.0 · 2026-12-19 · feature · The fifth round of swarm fixes: failed reads, dates, counts, keyboard and screen-reader names say what they are
+## 2.74.0 · 2026-12-19 · feature · The fifth round of swarm fixes: failed reads, dates, counts, keyboard and screen-reader names say what they are
+## 2.73.0 · 2026-12-19 · feature · The Premium desk says whether each report falls inside a line's life: a dash with its reason where the date is not known, and a statement on Lines and Plan
 ## 2.72.0 · 2026-12-19 · feature · Keyboard focus survives a repaint: a control rebuilt under a reader's focus gets it back
 ## 2.71.0 · 2026-12-19 · feature · The fourth round of swarm fixes: labels, units, counts and failed reads say what they are
 ## 2.70.0 · 2026-12-19 · feature · Keyboard focus rings on every page and the third round of swarm fixes

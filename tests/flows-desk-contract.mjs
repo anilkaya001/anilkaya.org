@@ -437,27 +437,31 @@ try {
   }
 
   {
-    const marked = page.locator("#dkList .dk-earn:not(.is-unknown)");
+    const marked = page.locator("#dkList .dk-earn.is-inside");
     ok(await marked.count() >= 1, "a contract outliving the report is marked");
     eq(await marked.first().locator("svg").count(), 1,
        "the marker is a glyph shape, so it survives a greyscale render");
-    const label = await marked.first().getAttribute("aria-label");
-    ok(label && /diffusion number priced against a jump/.test(label),
+    const label = await marked.first().getAttribute("title");
+    ok(label && /is inside the expiry/.test(label) && /diffusion number priced against a jump/.test(label),
        `and says why the cushion is weaker there (${(label || "").slice(0, 60)})`);
 
     const unknown = page.locator("#dkList .dk-earn.is-unknown");
     ok(await unknown.count() >= 1,
-       "a symbol with no earnings information is marked as UNDETERMINED, not clean");
-    const uLabel = await unknown.first().getAttribute("aria-label");
-    ok(uLabel && /could not be\s+determined/.test(uLabel),
+       "a symbol with no earnings information is marked as NOT KNOWN, not clean");
+    const uLabel = await unknown.first().getAttribute("title");
+    ok(uLabel && /is not known/.test(uLabel),
        `and says so rather than implying safety (${(uLabel || "").slice(0, 60)})`);
+    eq(flat(await unknown.first().textContent()), "Report — · not known: the feed's company read did not answer",
+       "and prints a dash with the reason on the line itself");
 
     const status = await statusText();
-    ok(/AAA reports 09-10/.test(status), `the status names the report date (${status})`);
-    ok(/BBB earnings date not read: the data provider.s company read did not answer/.test(status), "and says which symbol it could not date, and that the read itself did not answer, rather than that the company has no date");
+    ok(/AAA reports Sep 10: inside the expiry on/.test(status), `the status names the report date (${status})`);
+    ok(/BBB: report inside the expiry\? Not known — the feed's company read did not answer\./.test(status), "and says which symbol it could not date, and that the read itself did not answer, rather than that the company has no date");
   }
 
   {
+    await page.setViewportSize({ width: 390, height: 1400 });
+    await page.waitForFunction(() => [...document.querySelectorAll("#dkList .dk-row")].every((r) => !r.hidden), null, { timeout: 5000 });
     const stale = page.locator("#dkList .dk-row[data-stale-iv]");
     ok(await stale.count() >= 1, "a contract that has not traded today is flagged on its row");
     const info = await rowInfo("#dkList .dk-row[data-stale-iv]");
@@ -465,6 +469,7 @@ try {
        "and its cushion is measured in the volatility inverted from its own mid, 35.6% and 0.7351 SD by scipy 1.17.1 brentq at F = S e^{rT}, breakeven 374, T = 0.065963, not in the 30% of a last trade that is not today's");
     ok(!/not traded today|last transaction/.test(info.facts.Cushion || ""), "so it carries no caveat about a print it does not use");
     ok(await stale.count() < await rowCount(), "contracts that traded today are not flagged");
+    await page.setViewportSize({ width: 390, height: 900 });
   }
 
   {
@@ -831,7 +836,7 @@ try {
         ev: n.querySelector(".dk-ev").lastChild.textContent, ppTitle: n.querySelector(".dk-pp").title, evTitle: n.querySelector(".dk-ev").title,
       }));
       eq(cells.why, "world.event-missing", "the row carries the code");
-      eq(cells.earn, "crosses", "beside its earnings glyph");
+      eq(cells.earn, "inside", "beside its earnings glyph");
       eq([cells.pp, cells.ev].join("|"), [DASH, DASH].join("|"), "and prints an em dash, not a real-world Win % or EV");
       ok(/^\d+%$/.test(cells.pq), `while the implied chance stays (${cells.pq})`);
       ok(/An earnings report falls inside this expiry and the card holds no report move to weigh it/.test(cells.ppTitle) && cells.ppTitle === cells.evTitle,
@@ -1146,6 +1151,8 @@ try {
       ok(otm.every((c) => c.strike < 1000), "and the OTM mark on the ones below it");
       const deep = itm.find((c) => c.strike === 1100);
       eq(deep && deep.away, "10.0% ITM", "the distance is a percentage of spot, with its unit");
+      await page.setViewportSize({ width: 1440, height: 2400 });
+      await page.waitForFunction(() => { const n = document.querySelector('#dkList .dk-row[data-strike="1100"]'); return !!n && !n.hidden; }, null, { timeout: 5000 });
       const info = await rowInfo('#dkList .dk-row[data-strike="1100"]');
       ok(/above spot/.test(info.facts.Distance || ""), `and the row's disclosure says which side of spot, in words (${info.facts.Distance})`);
       ok(/cash reserved/.test(info.facts["Time value ÷ collateral"] || ""), "and which collateral it is — cash for a put, shares for a call");

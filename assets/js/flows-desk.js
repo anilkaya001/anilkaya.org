@@ -133,8 +133,52 @@
     return { lo, cap, step, ticks };
   }
 
+  const REPORT_STATES = Object.freeze(["inside", "outside", "unknown"]);
+  const REPORT_WHYS = Object.freeze(["unread", "nodate", "past", "printed", "sale", "expiry", "unstated"]);
+  const FUND_ISSUE = /etf|index|fund/i;
+
+  function realDay(v) {
+    if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+    const t = Date.parse(v + "T00:00:00Z");
+    return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === v ? v : null;
+  }
+
+  function reportReading(e, r) {
+    const unknown = (why, date = null, next = null) => ({ state: "unknown", why, date, next, issue: "" });
+    if (!e || typeof e !== "object") return unknown("unread");
+    const date = realDay(e.date), crosses = r ? r.crossesEarnings : undefined;
+    if (date === null) {
+      const issue = typeof e.issueType === "string" ? e.issueType.trim() : "";
+      return crosses === false && FUND_ISSUE.test(issue) ? { state: "outside", why: "fund", date: null, next: null, issue } : unknown("nodate");
+    }
+    if (e.past === true) return unknown("past", date);
+    if (e.precedesSale === true) return unknown("printed", date);
+    if (crosses === true) return { state: "inside", why: "before", date, next: date, issue: "" };
+    if (crosses === false) return { state: "outside", why: "after", date, next: date, issue: "" };
+    return unknown(e.precedesSale === null ? "sale" : r && r.expiry === date ? "expiry" : "unstated", date, date);
+  }
+
+  function reportBrief(e, rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    const reads = list.map((r) => reportReading(e, r));
+    const unknown = reads.filter((x) => x.state === "unknown");
+    const whys = new Set(unknown.map((x) => x.why));
+    const brief = {
+      kind: "unread", date: null, issue: "", total: list.length,
+      inside: reads.filter((x) => x.state === "inside").length,
+      outside: reads.filter((x) => x.state === "outside").length,
+      unknown: unknown.length, why: whys.size === 1 ? [...whys][0] : null,
+    };
+    if (!e || typeof e !== "object") return brief;
+    brief.date = realDay(e.date);
+    brief.issue = typeof e.issueType === "string" ? e.issueType.trim() : "";
+    if (brief.date === null) brief.kind = unknown.length === 0 && FUND_ISSUE.test(brief.issue) ? "fund" : "nodate";
+    else brief.kind = e.past === true ? "past" : e.precedesSale === true ? "printed" : "dated";
+    return brief;
+  }
+
   if (typeof document === "undefined") {
-    globalThis.__FlowsDeskTest = Object.freeze({ TENORS, parseBuyingPower, sizeRow, betterDeployment, netDelta, frontierOf, frontiersOf, returnAxis, roundCents, premiumLine, ratioText, centsText, ratioFraction });
+    globalThis.__FlowsDeskTest = Object.freeze({ TENORS, parseBuyingPower, sizeRow, betterDeployment, netDelta, frontierOf, frontiersOf, returnAxis, roundCents, premiumLine, ratioText, centsText, ratioFraction, realDay, reportReading, reportBrief, REPORT_STATES, REPORT_WHYS });
     return;
   }
 
@@ -505,7 +549,7 @@
         for (const [k, n] of Object.entries(p.gated || {})) gated[k] = (gated[k] || 0) + (isNum(n) || 0);
       }
       if (sell !== null && kept < sell && !p.cut) slices.push({ sym, kept, sell, rankedBy: p.rankedBy || null });
-      for (const r of p.rows || []) if (side !== "sc" || r.type === "C") rows.push(Object.assign(r, { __spot: spotOf(p), __sym: sym }));
+      for (const r of p.rows || []) if (side !== "sc" || r.type === "C") rows.push(Object.assign(r, { __spot: spotOf(p), __sym: sym, __report: reportReading(p.earnings, r) }));
     }
     for (const r of rows) { r.__sizing = sizeRow(r, buyingPower); r.__pc = premiumLine(r); }
     const dc = calls();
@@ -609,8 +653,9 @@
     mods.rankSel = h("select", { id: "deskRank", class: "dk-select", "aria-label": "Rank by" });
     syncRanks();
     mods.list = h("div", { class: "dk-list", id: "dkList", role: "list", "aria-label": "Sellable lines" });
+    mods.rep = h("div", { class: "dk-rep", id: "dkReport", role: "note", "aria-label": T("rp-label"), hidden: true });
     mods.more = h("button", { type: "button", class: "dk-pill dk-all-btn", id: "dkShowAll", hidden: true, "aria-haspopup": "dialog", onclick: openAll });
-    const lines = UI.moduleCard({ id: "dkLinesM", title: "Lines", span: 12, index: 2, info: linesInfo, body: [mods.list] });
+    const lines = UI.moduleCard({ id: "dkLinesM", title: "Lines", span: 12, index: 2, info: linesInfo, body: [mods.rep, mods.list] });
     lines.querySelector(".ui-mod-h").insertBefore(h("span", { class: "dk-rank" }, UI.calibTag(undefined, { deadlineMs: 45000 }), mods.rankSel, mods.more), lines.querySelector(".ui-mod-h .ui-info"));
     if (UI.exportMenu) lines.querySelector(".ui-mod-h").insertBefore(UI.exportMenu({ name: "flows-desk-frontier", csv: exportSpec, svg: () => mods.scatter.querySelector("svg") }), lines.querySelector(".ui-mod-h .ui-info"));
     mods.smileSel = h("select", { id: "deskSurfaceSymbol", class: "dk-select", "aria-label": "Smile for symbol" });
@@ -679,6 +724,7 @@
     foot.textContent = footText(v, chosen);
     if (window.FlowsUI.deskCalls) window.FlowsUI.deskCalls.sync(side);
     renderPlan(v.shown);
+    renderReport(v.shown);
     const off = basisLines(priceable.filter((s0) => mismatched(book.get(s0).payload)), true);
     if (!v.rows.length && off.length) mods.empty = off.join(" ");
     else if (!v.rows.length && priceable.length && v.screened > 0) {
@@ -775,7 +821,7 @@
     if (buyingPower === null || !rows.length) {
       plan.hidden = true;
       plan.replaceChildren();
-      mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !inflight ? T(emptyKey()) : ""));
+      mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !inflight ? T(emptyKey()) : ""), reportNode(rows));
       return;
     }
     let best = null, affordable = 0;
@@ -795,6 +841,7 @@
         : T("plan-tv0", { bp: fmtMoney(buyingPower), a: affordable });
       plan.className = "dk-plan is-empty";
       plan.replaceChildren(UI.metrics([UI.metric("Best line", DASH, { state: { state: "quiet", reason: sentence } })]));
+      mods.best.append(reportNode(rows));
     } else {
       const z = best.__sizing;
       const sideWord = best.strategy === "cc" ? "buy-write covered call" : "cash-secured put";
@@ -803,6 +850,7 @@
       putKids(plan, [
         h("div", { class: "dk-plan-h" }, h("span", null, "Best deployment"), UI.infoButton("the best deployment", () => ({ title: "Best deployment", lead: sentence }), { small: true })),
         h("div", { class: "dk-plan-v" }, h("b", null, z.contracts + "× " + best.ticker + " " + kf(best.strike) + (best.strategy === "cc" ? " covered call" : " put")), h("span", null, F.day(best.expiry))),
+        reportCaption(best),
         UI.metrics([UI.metric("Earns", fmtMoney(z.timeValue), { tone: "up" }), UI.metric("Deploys", fmtMoney(z.deployed)), UI.metric("Idle", fmtMoney(z.idle)), UI.metric("Prem. ÷ coll.", planRatio(best))], { min: 72 }),
         UI.split([{ color: "--accent", value: z.deployed / buyingPower }, { color: "--fill-2", value: z.idle / buyingPower }], "Deploys " + fmtMoney(z.deployed) + " of " + fmtMoney(buyingPower) + ", " + fmtMoney(z.idle) + " idle"),
         h("p", { class: "dk-hint" }, affordable + " of " + rows.length + " lines affordable"),
@@ -812,7 +860,8 @@
         mods.best.append(h("div", { class: "dk-alts", role: "list", "aria-label": "Next best deployments" }, h("span", { class: "dk-alts-h" }, "Next best, by Earns"),
           next.map((r) => h("div", { class: "dk-alt", role: "listitem" },
             h("span", null, r.__sizing.contracts + "× " + r.ticker + " " + kf(r.strike) + (r.strategy === "cc" ? " covered call" : " put")),
-            h("span", { class: "dk-alt-d" }, F.day(r.expiry)), h("span", { class: "dk-alt-r", title: "Premium ÷ collateral" + (r.__sizing.intrinsicValue > 0 ? ", incl. " + fmtMoney(r.__sizing.intrinsicValue) + " in the money" : "") }, h("span", { class: "visually-hidden" }, "Premium over collateral "), planRatio(r)), h("b", { title: "Earns: time value" }, h("span", { class: "visually-hidden" }, "Earns "), fmtMoney(r.__sizing.timeValue))))));
+            h("span", { class: "dk-alt-d" }, F.day(r.expiry)), h("span", { class: "dk-alt-r", title: "Premium ÷ collateral" + (r.__sizing.intrinsicValue > 0 ? ", incl. " + fmtMoney(r.__sizing.intrinsicValue) + " in the money" : "") }, h("span", { class: "visually-hidden" }, "Premium over collateral "), planRatio(r)), h("b", { title: "Earns: time value" }, h("span", { class: "visually-hidden" }, "Earns "), fmtMoney(r.__sizing.timeValue)),
+            reportAlt(r)))));
       }
     }
     if (best && side !== "csp") mods.best.append(h("p", { class: "dk-hint" }, "Own the shares? Short calls, Terms, Shares held sizes by contracts."));
@@ -837,9 +886,20 @@
     const box = mods.list;
     const rows = [...box.querySelectorAll(".dk-row")];
     if (!rows.length) { mods.more.hidden = true; return; }
-    for (const r of rows) r.hidden = false;
-    let shown = rows.length;
-    while (shown > 1 && box.scrollHeight > box.clientHeight + 1) rows[--shown].hidden = true;
+    const over = () => box.scrollHeight > box.clientHeight + 1;
+    const place = () => {
+      for (const r of rows) r.hidden = false;
+      let kept = rows.length;
+      while (kept > 1 && over()) rows[--kept].hidden = true;
+      return kept;
+    };
+    mods.rep.hidden = mods.rep.childElementCount === 0;
+    let shown = place();
+    if (shown === 1 && over() && !mods.rep.hidden) {
+      mods.rep.hidden = true;
+      if (over()) mods.rep.hidden = false;
+      else shown = place();
+    }
     mods.more.hidden = shown === rows.length;
     mods.more.textContent = "Show all " + rows.length;
   }
@@ -849,14 +909,22 @@
     const dc = calls();
     if (!mods.allDlg) {
       mods.allBox = h("div", { class: "dk-list dk-all-list", role: "list", "aria-label": "Every sellable line" });
+      mods.allRep = h("div", { class: "dk-rep", id: "dkAllReport", role: "note", "aria-label": T("rp-label"), hidden: true });
       mods.allDlg = h("dialog", { class: "dk-sc-dialog dk-all-dlg", "aria-labelledby": "dkAllT" },
-        h("div", { class: "dk-sc-body" }, h("h2", { id: "dkAllT" }, "Every line"), mods.allBox, h("div", { class: "dk-sc-act" }, h("span"), h("button", { type: "button", class: "dk-pill dk-pill-main", onclick: () => mods.allDlg.close() }, "Done"))));
+        h("div", { class: "dk-sc-body" }, h("h2", { id: "dkAllT" }, "Every line"), mods.allRep, mods.allBox, h("div", { class: "dk-sc-act" }, h("span"), h("button", { type: "button", class: "dk-pill dk-pill-main", onclick: () => mods.allDlg.close() }, "Done"))));
       mods.allDlg.addEventListener("close", () => mods.more.focus());
       document.body.append(mods.allDlg);
     }
+    reportBlock(mods.allRep, reportItems(rows));
     mods.allBox.replaceChildren();
     fillList(mods.allBox, rows, dc);
     mods.allDlg.showModal();
+  }
+
+  function renderReport(rows) {
+    const items = reportItems(rows);
+    reportBlock(mods.rep, items);
+    if (mods.allRep) reportBlock(mods.allRep, items);
   }
 
   function renderList() {
@@ -890,7 +958,7 @@
     const otm = m === null ? null : r.strategy === "csp" ? m < 0 : m > 0;
     const atm = m !== null && Math.abs(m) < 5e-5;
     const away = m === null ? "" : atm ? "at the money" : fmtPct(Math.abs(m), 1) + " " + (otm ? "OTM" : "ITM");
-    const earn = r.crossesEarnings === true ? "crosses" : r.crossesEarnings === null ? "unknown" : "clear";
+    const earn = reportOf(r).state;
     const z = r.__sizing;
     const cell = (cls, label, text, tone, title, sub) => h("span", { class: "dk-c " + cls, "data-tone": tone || null, title: title || null }, h("small", null, label), text, sub ? h("em", { class: "dk-sub" }, sub) : null);
     const pc = r.__pc || premiumLine(r);
@@ -912,8 +980,8 @@
       h("a", { class: "dk-t", href: "/flows/ticker/?t=" + encodeURIComponent(r.ticker), title: T("t-link", { t: r.ticker }) }, r.ticker),
       h("a", { class: "dk-k", href: labHref(r), "aria-label": T("lab-a", { t: r.ticker, k: kf(r.strike), w: r.strategy === "cc" ? "covered call" : "cash-secured put", e: r.expiry }) },
         h("b", null, kf(r.strike)), h("span", null, r.strategy === "cc" ? "covered call" : "put")),
-      earn === "clear" ? null : h("span", { class: "dk-earn" + (earn === "unknown" ? " is-unknown" : ""), role: "img", "aria-label": T("earn-" + earn), title: T("earn-" + earn) }, glyph(earn === "crosses" ? "cal" : "pending")),
-      h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d" + (away ? " · " + away : ""))),
+      h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d" + (away ? " · " + away : "")),
+      reportMark(r)),
     h("span", { class: "dk-cells" },
       pc.ok ? cell("dk-pc", "Premium ÷ collateral", pcText, mostlyIntrinsic(r, pc) ? "silent" : null, mostlyIntrinsic(r, pc) ? T("t-pc-itm") : T("t-pc"), centsText(pc.premiumC, true) + " ÷ " + centsText(pc.collateralC)) : cell("dk-pc", "Premium ÷ collateral", DASH, "silent", T("pc-" + pc.why)),
       cell("dk-ann", "Ann.", fmtPct(r.annualized, 0), null, T("t-ann")),
@@ -1017,7 +1085,7 @@
         ["If called", cc ? fmtPct(r.assignedReturn, 1) + " of the stock price" + (m !== null && m < 0 ? " · already through the strike" : cap === null ? "" : " · the market has to run " + fmtSd(cap) + " to get there") : DASH + " · " + T("no-cap")],
         ["Spread", fmtPct(r.spread, 1) + " of the mid"],
         ["Open interest", oi === null ? DASH : fmtInt(oi) + (ch ? " (" + sg(ch) + fmtInt(Math.abs(ch)) + ")" : "")],
-        ["Earnings", r.crossesEarnings === true ? "Expires after the next report" : r.crossesEarnings === null ? "Not determined" : "No report before expiry"],
+        ["Earnings", reportLong(reportOf(r), r)],
         ["Chance of profit", e ? (dashed(r) ? DASH + " " + bandNote(r) : fmtPct(e.prob.popQ, 1) + " implied · " + (e.prob.popP === null ? DASH : fmtPct(e.prob.popP, 1)) + " real world" + (bandNote(r) ? " · " + bandNote(r) : "")) : DASH],
         ["Expected value", e ? (e.ev.p === null ? DASH : usd(e.ev.p)) + " real world, per contract sold into the bid · " + T("ev-implied", { x: usd(e.ev.q) }) : DASH],
         ["Delta", e ? (dashed(r) ? DASH + " " + bandNote(r) : fmt2(shortDelta(r)) + (r.__band && r.__band.band === "pm" ? " ± " + fmt2(r.__band.half) : "") + " on the short option · " + fmt2(netOf(r)) + " net exposure to the stock") : DASH],
@@ -1151,10 +1219,11 @@
     const out = new Map();
     for (const r of (p && p.rows) || []) {
       if (!r || !r.expiry) continue;
+      const state = reportReading(p.earnings, r).state, now = state === "inside" ? true : state === "outside" ? false : null;
       const prior = out.get(r.expiry);
-      if (r.crossesEarnings === true) out.set(r.expiry, true);
-      else if (prior === undefined) out.set(r.expiry, r.crossesEarnings === false ? false : null);
-      else if (prior === false && r.crossesEarnings === null) out.set(r.expiry, null);
+      if (now === true) out.set(r.expiry, true);
+      else if (prior === undefined) out.set(r.expiry, now);
+      else if (prior === false && now === null) out.set(r.expiry, null);
     }
     return out;
   }
@@ -1184,7 +1253,7 @@
       const x = labelW + j * colW + colW / 2;
       const crosses = earn.has(e.expiry) ? earn.get(e.expiry) : undefined;
       const g = s("g", { class: "ivs-colhead" }, svg);
-      s("title", { text: e.expiry + (e.days === null ? "" : ", " + e.days + " days") + ". " + T(crosses === true ? "sm-ex" : crosses === false ? "sm-ex0" : "sm-exu") }, g);
+      s("title", { text: e.expiry + (e.days === null ? "" : ", " + e.days + " days") + ". " + T(crosses === true ? "sm-ex" : crosses === false ? "sm-ex0" : crosses === null ? "sm-exn" : "sm-exu") }, g);
       s("text", { class: "ivs-exp" + (crosses === true ? " crosses-earnings" : ""), x, y: padT - 18, "text-anchor": "middle", text: F.day(e.expiry) + (crosses === true ? " ⚠" : "") }, g);
       s("text", { class: "ivs-days", x, y: padT - 6, "text-anchor": "middle", text: e.days === null ? DASH : e.days + "d" }, g);
     });
@@ -1328,40 +1397,110 @@
     const age = oldest === null ? "" : " · quotes " + fmtAge(oldest);
     const unagedNote = unaged ? " · " + T(unaged === 1 ? "unaged1" : "unagedN", { n: unaged }) : "";
     const staleQuotes = oldest !== null && oldest > QUOTE_STALE_SECONDS ? T("stale-q") + (oldestKept ? "" : " " + T("stale-r")) : "";
-    const sessions = new Set(), stale = [], earnBits = [], keptBits = [];
+    const sessions = new Set(), stale = [], keptBits = [];
     for (const sym of chosen) {
       const e = book.get(sym), p = e && e.payload;
       if (!p) continue;
       if (e.state === "ok" && e.kept !== null && e.kept !== undefined) keptBits.push(T(e.kept === "throttled" ? "kept-throttled" : "kept-other", { who: sym, at: F.when(p.generatedAt, Date.now()) || "an earlier read" }));
       if (p.marketTime) sessions.add(String(p.marketTime));
       if (p.spotSource === "daily-close") stale.push(sym);
-      earnBits.push(earningsBit(sym, p));
     }
     const basis = basisLines(chosen);
     const session = sessions.size === 1 ? " · " + [...sessions][0] + " session" : "";
     const staleNote = stale.length ? " · " + stale.join(", ") + " priced off the last close, not a live print" : "";
     const cuts = side === "sc" ? cutBrief(chosen) : [];
-    const lines = [(failed.length ? chosen.length - failed.length + " of " + chosen.length + " symbols priced · " + failed.join(", ") + " unavailable" : chosen.length + " symbol" + (chosen.length === 1 ? "" : "s") + " priced") + session + age + unagedNote + staleNote, ...basis, ...keptBits, staleQuotes, ...cuts, earnBits.join(" · ")];
-    statusEl.replaceChildren(...lines.filter(Boolean).map((t) => h("span", { class: "flows-status-l" }, t)));
+    const lines = [(failed.length ? chosen.length - failed.length + " of " + chosen.length + " symbols priced · " + failed.join(", ") + " unavailable" : chosen.length + " symbol" + (chosen.length === 1 ? "" : "s") + " priced") + session + age + unagedNote + staleNote, ...basis, ...keptBits, staleQuotes, ...cuts];
+    statusEl.replaceChildren(...lines.filter(Boolean).map((t) => h("span", { class: "flows-status-l" }, t)), ...earningsLines(chosen).map((t) => h("span", { class: "flows-status-l visually-hidden" }, t)));
     statusEl.classList.toggle("visually-hidden", !(failed.length || staleQuotes || stale.length || basis.length || kept.length || cuts.length));
   }
 
-  function earningsBit(sym, p) {
-    const e = p.earnings;
-    if (!e) return sym + " earnings date not read: the data provider's company read did not answer";
-    if (!e.date) {
-      const etf = /etf|index|fund/i.test(String(e.issueType || ""));
-      return sym + (etf ? " has no earnings (" + e.issueType + ")" : " has no known earnings date");
+  const REPORT_GROUPED = Object.freeze(["unread", "nodate", "fund", "past", "printed"]);
+  const reportOf = (r) => r.__report || reportReading(null, r);
+  const reportWhy = (why, date) => T("rw-" + why, { md: F.day(date) });
+
+  function reportShort(rd) {
+    const clause = rd.state === "inside" ? T("rp-inside") : rd.state === "outside" ? T(rd.why === "fund" ? "rp-fund" : "rp-outside") : T("rp-unknown", { why: reportWhy(rd.why, rd.date) });
+    return T("rp-short", { d: F.day(rd.next), c: clause });
+  }
+
+  function reportLong(rd, r) {
+    const sym = r.ticker || r.__sym || "", md = F.day(rd.date), exp = F.day(r.expiry);
+    if (rd.state === "inside") return T("rs-inside", { sym, md, exp });
+    if (rd.state === "outside") return rd.why === "fund" ? T("rs-fund", { sym, exp, issue: rd.issue }) : T("rs-outside", { sym, md, exp });
+    return T("rs-unknown", { sym, exp, why: reportWhy(rd.why, rd.date) });
+  }
+
+  function reportMark(r) {
+    const rd = reportOf(r);
+    return h("span", { class: "dk-earn is-" + rd.state, "data-state": rd.state, "data-why": rd.why, title: reportLong(rd, r) },
+      rd.state === "outside" ? null : glyph(rd.state === "inside" ? "cal" : "pending"),
+      h("span", { class: "dk-earn-t" }, reportShort(rd)));
+  }
+
+  function reportCaption(r) {
+    const rd = reportOf(r);
+    return h("p", { class: "dk-rp", "data-state": rd.state, "data-why": rd.why }, reportLong(rd, r));
+  }
+
+  function reportAlt(r) {
+    const rd = reportOf(r);
+    return h("span", { class: "dk-alt-rp", "data-state": rd.state, "data-why": rd.why, title: reportLong(rd, r) }, reportShort(rd));
+  }
+
+  function reportParts(b) {
+    const picks = [["inside", b.inside], ["outside", b.outside], ["unknown", b.unknown]].filter(([, n]) => n > 0);
+    const word = (state, first) => T(state === "unknown" ? "rq-unknown" : (first ? "rp-" : "rq-") + state);
+    const amount = (n, first) => (!first ? String(n) : n === b.total ? T(b.total === 1 ? "rq-one" : "rq-every") : n + " of " + b.total + " lines");
+    const tail = b.unknown > 0 && b.why !== null ? " (" + reportWhy(b.why, b.date) + ")" : "";
+    if (b.inside === 0 && b.outside === 0) return T("rq-allunk") + tail;
+    return picks.map(([state, n], i) => word(state, i === 0) + " on " + amount(n, i === 0)).join(", ") + tail;
+  }
+
+  function reportSentence(b, who) {
+    if (b.kind === "dated") return b.total ? T("rb-dated", { who, md: F.day(b.date), parts: reportParts(b) }) : T("rb-dated0", { who, md: F.day(b.date) });
+    if (b.kind === "fund") return T("rb-fund", { who, issue: b.issue });
+    return T("rb-unknown", { who, why: reportWhy(b.kind, b.date) });
+  }
+
+  function reportStatements(items) {
+    const out = [], by = new Map();
+    for (const it of items) {
+      const b = reportBrief(it.e, it.rows);
+      const key = REPORT_GROUPED.includes(b.kind) ? b.kind + "|" + (b.kind === "fund" ? b.issue : b.kind === "past" || b.kind === "printed" ? b.date : "") : null;
+      const at = key === null ? null : by.get(key);
+      if (at) { at.syms.push(it.sym); at.total += b.total; at.inside += b.inside; at.outside += b.outside; at.unknown += b.unknown; continue; }
+      const g = { kind: b.kind, brief: b, syms: [it.sym], total: b.total, inside: b.inside, outside: b.outside, unknown: b.unknown };
+      if (key !== null) by.set(key, g);
+      out.push(g);
     }
-    const md = String(e.date).slice(5), rows = p.rows || [];
-    if (e.past === true) return T("earn-past", { sym, md });
-    if (e.precedesSale === true) return T("earn-printed", { sym, md });
-    if (!rows.length) return sym + " reports " + md;
-    const crossing = rows.filter((r) => r.crossesEarnings === true).length;
-    if (crossing) return sym + " reports " + md + " — " + crossing + " of " + rows.length + " lines expire after it";
-    const unknown = rows.filter((r) => r.crossesEarnings === null || r.crossesEarnings === undefined).length;
-    if (unknown) return T("earn-undetermined", { sym, md, n: unknown, s: unknown === 1 ? "" : "s" });
-    return sym + " reports " + md + " — no line expires after it";
+    for (const g of out) g.text = reportSentence(g.brief, g.syms.join(", "));
+    return out;
+  }
+
+  function reportBlock(host, items) {
+    const groups = reportStatements(items);
+    host.replaceChildren(...groups.map((g) => h("p", { class: "dk-rep-l", "data-kind": g.kind, "data-syms": g.syms.join(" "), "data-inside": String(g.inside), "data-outside": String(g.outside), "data-unknown": String(g.unknown) }, g.text)));
+    host.hidden = groups.length === 0;
+    return host;
+  }
+
+  function reportItems(rows) {
+    const by = new Map();
+    for (const r of rows) { if (!by.has(r.__sym)) by.set(r.__sym, []); by.get(r.__sym).push(r); }
+    return selectedSymbols().filter((sym) => by.has(sym)).map((sym) => ({ sym, e: book.get(sym).payload.earnings, rows: by.get(sym) }));
+  }
+
+  function reportNode(rows) {
+    return reportBlock(h("div", { class: "dk-rep", role: "note", "aria-label": T("rp-label") }), reportItems(rows));
+  }
+
+  function earningsLines(chosen) {
+    const items = [];
+    for (const sym of chosen) {
+      const e = book.get(sym), p = e && e.payload;
+      if (p) items.push({ sym, e: p.earnings, rows: p.rows || [] });
+    }
+    return reportStatements(items).map((g) => g.text);
   }
 
   function tickAges() {
@@ -1530,6 +1669,7 @@
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { deskKit: Object.freeze({
     UI, h, s, F, glyph, DASH, MINUS, C, T, Q, isNum, fmt2, fmtPct, fmtInt, fmtSd, fmtMoney, usd, kf, colorOf, roundCents, centsText, ratioText, ratioFraction, frontierOf, frontiersOf, returnAxis, netDelta, mods, WIN_Q, WIN_P, isItm, labHref, whyText, rateHow,
     filters, st: () => ({ side, rank, tenor, axis, buyingPower, bpBad, view, focused, quick: mods.quick }),
+    reportOf, reportMark, reportCaption, reportAlt, reportNode, reportLong, reportShort,
     render, focusPoint, chartHeight, forwardText, betterDeployment, recutTerms, winHalf, winHalfOf, priceStruct, bandNote, winText, dashed, EV_P, addFilter: (n) => { mods.terms = n; placeFilters(); }, emptyFrontier, attached: () => { syncRanks(); render(); recutTerms(); },
   }) }));
   ensureModules();
