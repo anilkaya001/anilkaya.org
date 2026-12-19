@@ -364,6 +364,35 @@ let engineBends = null;
   }
 }
 
+const paletteMarks = async (page) => {
+  await applyMode(page, "forced");
+  await page.keyboard.press("Control+k");
+  await page.waitForSelector(".ui-pal-opt");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  return page.evaluate(() => {
+    const probe = document.createElement("i");
+    probe.style.cssText = "color: Highlight; position: fixed; top: 0; left: 0; width: 1px; height: 1px;";
+    document.body.append(probe);
+    const highlight = getComputedStyle(probe).color;
+    probe.remove();
+    const rows = [...document.querySelectorAll(".ui-pal-opt")].map((n) => { const c = getComputedStyle(n); return { sel: n.getAttribute("aria-selected") === "true", style: c.outlineStyle, width: c.outlineWidth, color: c.outlineColor }; });
+    return { highlight, rows, active: document.activeElement && document.activeElement.id };
+  });
+};
+const paletteOk = (r) => r.rows.length >= 3 && r.rows.filter((x) => x.sel).length === 1 && r.rows.filter((x) => x.sel).every((x) => x.style === "solid" && x.width === "2px" && x.color === r.highlight) && r.rows.filter((x) => !x.sel).every((x) => x.style === "none");
+
+{
+  console.log("  the active search row in forced colours:");
+  const { context, page, errors } = await open("long", L);
+  try {
+    const r = await paletteMarks(page);
+    ok(paletteOk(r), `with forced colours on, Ctrl+K and two ArrowDown presses leave exactly one row with a 2 px solid Highlight outline and the others with none (${JSON.stringify(r.rows.slice(0, 4))} against ${r.highlight})`);
+    ok(r.active === "fxPalQ", "while focus stays in the input, so the outline alone says which name Enter opens");
+    eq(errors, [], "and nothing throws");
+  } finally { await context.close(); }
+}
+
 {
   console.log("  planted wrong builds (each must fail the checks above):");
   for (const name of ["label-3 back at 0.52 with the sheen at 0.065", "mat-regular alpha 0.50", "aurora alphas doubled", "a sheen of 0.08 reaching 60%"]) {
@@ -394,6 +423,10 @@ let engineBends = null;
       const rims = await page.evaluate(() => [...document.querySelectorAll(".ui-card, .ft-strip, .ft-rail, .ft-gchart")].map((c) => getComputedStyle(c, "::before").display));
       assert.deepEqual([...new Set(rims)], ["none"], "rims");
     } finally { await context.close(); }
+  });
+  await trial("the active search row marked by a fill alone in forced colours", async () => {
+    const { context, page } = await open("long", L, { patch: { "/assets/css/flows.css": [['  .ui-pal-opt[aria-selected="true"] { outline: 2px solid Highlight; }\n', ""]] } });
+    try { assert.ok(paletteOk(await paletteMarks(page)), "the active row carries its outline"); } finally { await context.close(); }
   });
   const lensM = lensMutants(PAGES.lensMap);
   for (const [name, opts] of Object.entries(lensM)) {

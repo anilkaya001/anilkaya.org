@@ -1886,6 +1886,9 @@
     }
     .rt-dlg { --g2-k: initial !important; --g2-f: initial !important; }
     .vh { clip-path: inset(50%) !important; }
+    @container sfside (max-width: 719px) {
+      .sf-st td.tl .vd em { clip-path: inset(50%) !important; }
+    }
     .sf-dlg { --g2-k: initial !important; --g2-f: initial !important; }
     @media (max-width: 899px) {
       .sf-checks { --g2-k: initial !important; --g2-f: initial !important; }

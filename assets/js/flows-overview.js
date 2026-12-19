@@ -499,6 +499,7 @@
             : "Screened names whose net premium was bought against those whose net premium was sold.",
           facts: [["Bought", bull === null ? DASH : String(bull)], ["Sold", bear === null ? DASH : String(bear)],
             ["Bought share", share(bull, bear) === null ? DASH : F.pct(share(bull, bear), 0)],
+            ["Exactly level", breadth.flat > 0 ? String(breadth.flat) : null], ["No usable net premium", isNum(breadth.unpriced) === null ? null : String(breadth.unpriced)],
             ["Screened", isNum(market && market.n) === null ? DASH : String(market.n)], sessionFact(mDay)],
         }),
       },
@@ -521,7 +522,7 @@
           title: "Put/call volume",
           lead: pcSilence ? silenceSaid(pcSilence, "the put/call ratio")
             : "Put contracts traded per call contract across the whole options market, on the feed's daily totals.",
-          facts: [["Today", pc.now === null ? DASH : pc.now.toFixed(3)], ["Session", pc.date],
+          facts: [["Latest", pc.now === null ? DASH : pc.now.toFixed(3)], sessionFact(pDay),
             ["z against the year", pc.z === null ? (pc.zWhy || "not published yet") : F.signed(pc.z, 2) + " sd"],
             ["Mean", pc.mean === null ? null : pc.mean.toFixed(3)], ["Sessions", pc.n === null ? null : String(pc.n)]],
         }),

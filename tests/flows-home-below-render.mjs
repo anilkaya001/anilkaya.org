@@ -30,12 +30,13 @@ const PRICE_LINE = { eagerBytes: 1777, why: "the Bullish and Bearish rows draw e
 const NIGHT_READ = { eagerBytes: 8417, why: "the Neuron's overnight read is the Neuron tile's first-screen figure before the open: the first-paint file restores the board summary at the next open, builds the read when it arrives on the page's own poll and steps aside for a live note; the lower modules handed to the chunk are unchanged (119,506 to 127,923 B)" };
 const HEADLINES_FIRST = { bytes: 1796, why: "the Headlines tile and its list are picked by source tier, newsroom rows ahead of release-wire rows and a law-firm notice last: the release wires, the notice pattern, the tier and the pick are in the chunk, the set of universe names and the repaint when it lands in the first-paint file" };
 const COUNT_AND_CUE = { bytes: 449, why: "the Headlines count follows the rows the fitter leaves on screen: the first-paint file reads the visible rows after each fit (338 B) and the chunk keeps the full count on the tile for the sheet to restore (111 B)" };
+const BREADTH_REST = { bytes: 280, why: "the Breadth popover names the screened names that are in neither count, the exactly level and those with no usable net premium, and the Reporting detail table writes its dates as the tile does and says what a dash in Time means (the two rows are in the first-paint file, the date and the note in the chunk)" };
 const TIDE_LATER = { eagerBytes: 859, why: "of a live and a nightly tide series of one session the hero draws the one whose last point carrying a net is later, and the nightly tide keeps the 0DTE line the live layer read for its own session: the rule is the hero's first-screen figure, so it is in the first-paint file" };
 {
   const eager = fs.statSync(path.join(ROOT, "assets/js/flows-overview.js")).size;
   const chunk = fs.statSync(path.join(ROOT, "assets/js/flows-overview-below.js")).size;
   ok(SINGLE_FILE_BYTES - eager >= 10 * 1024 - CAP_TIDE_EAGER.bytes - HOME_PICTURE.eagerBytes - LIVE_READ.eagerBytes - NIGHT_READ.eagerBytes - PRICE_LINE.eagerBytes - TIDE_LATER.eagerBytes, `THE FIRST-PAINT FILE IS AT LEAST 10 KB SMALLER THAN THE SINGLE FILE IT REPLACED, LESS THE HERO'S CAP-WEIGHTED LINE, THE READING TILES, THE LIVE READ AND THE OVERNIGHT READ: ${eager} B against ${SINGLE_FILE_BYTES} B (${SINGLE_FILE_BYTES - eager} B freed)`);
-  ok(chunk > 10 * 1024 && chunk + eager < SINGLE_FILE_BYTES + 16384 + HOME_BENTO.bytes + CAP_TIDE_EAGER.bytes + REPORT_TIME.bytes + HEADLINES_FIRST.bytes + WIDE_SCREEN.bytes + HOME_PICTURE.eagerBytes + HOME_PICTURE.chunkBytes + NAMES_ROWS.eagerBytes + LIVE_READ.eagerBytes + NIGHT_READ.eagerBytes + PRICE_LINE.eagerBytes + TIDE_LATER.eagerBytes + COUNT_AND_CUE.bytes, `and the two files together are within 16 KB of the single file plus the named bento, cap-weighted line, report-time, headlines and large-screen allowances (${chunk + eager} B)`);
+  ok(chunk > 10 * 1024 && chunk + eager < SINGLE_FILE_BYTES + 16384 + HOME_BENTO.bytes + CAP_TIDE_EAGER.bytes + REPORT_TIME.bytes + HEADLINES_FIRST.bytes + WIDE_SCREEN.bytes + HOME_PICTURE.eagerBytes + HOME_PICTURE.chunkBytes + NAMES_ROWS.eagerBytes + LIVE_READ.eagerBytes + NIGHT_READ.eagerBytes + PRICE_LINE.eagerBytes + TIDE_LATER.eagerBytes + COUNT_AND_CUE.bytes + BREADTH_REST.bytes, `and the two files together are within 16 KB of the single file plus the named bento, cap-weighted line, report-time, headlines and large-screen allowances (${chunk + eager} B)`);
   ok(!new RegExp(`<script[^>]+${CHUNK.replace(/\./g, "\\.")}`).test(HTML), "the chunk is not a script src of the page");
   eq(HTML.match(/<i\b[^>]*data-defer="home-below"[^>]*>/g).length, 1, "the page declares the home-below group once");
   const first = read("assets/js/flows-overview.js");
@@ -101,10 +102,24 @@ async function open(browser, { viewport = { width: 1440, height: 900 }, chunk = 
   return { context, page, log, state, errors };
 }
 
+const TIME_NOTE = "Time: a dash means the calendar states none for that report.";
 const LIVE_NOW = "2026-08-25T15:00:00Z";
 const LIVE_DAY = "2026-08-25";
 const BOARDS_DAY = FIX.overview["board?side=long"].sessionDate;
-async function openLive(browser, { viewport = { width: 1440, height: 820 }, tideDay = LIVE_DAY, hash = "" } = {}) {
+async function eventsDetail(page, open = false) {
+  if (open) await page.click("#hmEvents .ui-mod-h > .ui-info");
+  await page.waitForFunction(() => [...document.querySelectorAll("table")].some((t) => /Sessions from today/.test(t.textContent)), null, { timeout: 5000 });
+  return page.evaluate(() => {
+    const table = [...document.querySelectorAll("table")].find((t) => /Sessions from today/.test(t.textContent));
+    const at = [...table.querySelectorAll("thead th")].findIndex((th) => /^Date/.test(th.textContent.trim()));
+    const tm = [...table.querySelectorAll("thead th")].findIndex((th) => /^Time/.test(th.textContent.trim()));
+    const rows = [...table.querySelectorAll("tbody tr")];
+    return { dates: rows.map((tr) => tr.children[at].textContent.trim()), times: rows.map((tr) => tr.children[tm].textContent.trim()), pop: document.getElementById("fxPop").textContent };
+  });
+}
+const detailProblem = (d) => (d.dates.length > 0 && d.dates.every((x) => /^(Today|[A-Z][a-z]{2} \d{1,2})$/.test(x)) && d.dates[0] === "Today" && d.times.some((t) => t === "\u2014") && d.pop.includes(TIME_NOTE) ? null : "dates " + d.dates.join(",") + " times " + d.times.join(","));
+
+async function openLive(browser, { viewport = { width: 1440, height: 820 }, tideDay = LIVE_DAY, hash = "", plant = null } = {}) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   const errors = [];
@@ -130,6 +145,10 @@ async function openLive(browser, { viewport = { width: 1440, height: 820 }, tide
     spanStart: LIVE_DAY + "T14:47:00Z", spanEnd: LIVE_DAY + "T14:49:00Z", rule: "x" }, ...FIX.overview.flowalerts.rows] };
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
+    if (u.pathname === CHUNK && plant) {
+      assert.equal(read("assets/js/flows-overview-below.js").split(plant[0]).length, 2, "the planted build applies once");
+      return route.fulfill({ contentType: "text/javascript", body: read("assets/js/flows-overview-below.js").replace(plant[0], () => plant[1]) });
+    }
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
@@ -363,9 +382,25 @@ try {
       return [...table.querySelectorAll("tbody tr")].slice(0, 5).map((tr) => tr.children[at].textContent.trim());
     });
     eq(counts, ["0", "1", "2", "3", "4"].map((n, i) => (i === 3 ? counts[3] : n)), `the detail table counts trading sessions from today, 4 across a weekend to Aug 31 (${counts.join(", ")})`);
+    const detail = await eventsDetail(page);
+    ok(detail.dates.length > 0 && detail.dates.every((d) => /^(Today|[A-Z][a-z]{2} \d{1,2})$/.test(d)) && !detail.dates.some((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)), `THE DETAIL TABLE WRITES DATES THE WAY THE TILE DOES, not as ISO (${detail.dates.join(", ")})`);
+    eq(detail.dates[0], "Today", "and a report today reads Today");
+    ok(detail.times.some((t) => t === "—") && detail.pop.includes(TIME_NOTE), `A DASH IN THE TIME COLUMN IS EXPLAINED ON THE PAGE, where touch and keyboard readers can read it (${detail.times.join(", ")})`);
     await page.keyboard.press("Escape");
     eq(errors, [], "no page error in the live session");
     await context.close();
+  }
+
+  for (const [name, plant] of [
+    ["the date back to the ISO string", ['[dayShort(row.d, ahead(row)), "cc-date"]', '[row.d || DASH, "cc-date"]']],
+    ["no note", ['drawn.some((row) => !timeOf(row)) ? "Time: a dash means the calendar states none for that report." : null', "null"]],
+  ]) {
+    const { context, page } = await openLive(browser, { plant });
+    await page.waitForFunction(() => document.querySelectorAll("#ccEvents .ui-row").length >= 6, null, { timeout: 15000 });
+    let why = null;
+    try { const d = await eventsDetail(page, true); const bad = detailProblem(d); if (bad) throw new Error(bad); } catch (e) { why = String(e.message).slice(0, 80); }
+    await context.close();
+    ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS (${why})`);
   }
 
   {

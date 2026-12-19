@@ -475,7 +475,7 @@
       ["Stage", false, "Where this name stopped in the run's funnel. \"gated\" means the board was forbidden from holding an opinion on it, not that it had none."],
     ], drawn.map((row) => {
       return {
-        cells: [[row.t || DASH, "cc-t"], [row.d || DASH, "cc-date"], [timeOf(row) ? timeOf(row)[1].replace(/^Reports /, "").replace(/\.$/, "") : DASH, "cc-dim"],
+        cells: [[row.t || DASH, "cc-t"], [dayShort(row.d, ahead(row)), "cc-date"], [timeOf(row) ? timeOf(row)[1].replace(/^Reports /, "").replace(/\.$/, "") : DASH, "cc-dim"],
           [ahead(row) === null ? DASH : ahead(row) < 0 ? "past" : String(ahead(row)), "c-num"],
           [moveSaid(row.im), "c-num"],
           [fmtSigned(row.s), "c-num"], [row.st || DASH, "cc-dim"]],
@@ -485,7 +485,8 @@
     infoInto("hmEvents", "reporting soon", () => ({
       title: "Reporting soon", lead: lede,
       facts: [["Reporting in the window", inWindow === null ? String(rows.length) : String(inWindow)]],
-      notes: ["The value is the move the options price into the report; the signed number is the board score."],
+      notes: ["The value is the move the options price into the report; the signed number is the board score.",
+        drawn.some((row) => !timeOf(row)) ? "Time: a dash means the calendar states none for that report." : null],
       node: detail,
     }));
   }

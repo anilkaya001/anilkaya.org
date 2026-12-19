@@ -193,6 +193,8 @@ const WORLDS = {
       await mounted(w.page);
       await w.page.waitForFunction(() => { const x = document.querySelector("#ftGResponse .ft-r-site"); return x && !x.hidden && x.querySelector("polyline.ft-r-gc"); }, null, { timeout: 8000 }).catch(() => null);
       await settle(w.page);
+      const heads = await w.page.evaluate(() => ({ tab: (document.getElementById("ftTabResponse") || {}).textContent, title: (document.getElementById("ftGChartT") || {}).textContent }));
+      rule("the chart panel's tab says Gamma and its heading says what is drawn: dealer gamma and price response", heads.tab === "Gamma" && heads.title === "Dealer gamma and price response", JSON.stringify(heads));
       const look = () => w.page.evaluate(() => {
         const host = document.getElementById("ftGResponse"), site = host.querySelector(".ft-r-site"), empty = host.querySelector(".ft-r-empty"), svg = site && site.querySelector("svg");
         if (!site || !svg) return null;
@@ -322,6 +324,8 @@ const PLANTS = [
   ["the page does not declare the sheet", { html: (h) => h.replace(/ data-css="[^"]*flows-ticker-response\.css[^"]*"/, "") }],
   ["the price line loses its rule", { [SHEET]: (s) => once(s, ".ft-r-plot svg path { fill: none; stroke-width: 1.7; vector-effect: non-scaling-stroke; }", ".ft-r-plot svg path { stroke-width: 1.7; vector-effect: non-scaling-stroke; }") }],
   ["labels in the page's default size", { [SHEET]: (s) => once(s, ".ft-r-plot svg text { fill: var(--label-2); font: 11px var(--font-text); }", ".ft-r-plot svg text { fill: var(--label-2); }") }],
+  ["the tab named Response again", { "/assets/js/flows-ticker.js": (s) => once(s, 'label: "Gamma" });', 'label: "Response" });') }],
+  ["the heading back to price response and liquidity", { "/assets/js/flows-ticker.js": (s) => once(s, 'response: "Dealer gamma and price response"', 'response: "Price response and liquidity"') }],
   ["the stored view never shown", { [SCRIPT]: (s) => once(s, "      empty.hidden = site.has;\n      site.el.hidden = !site.has;", "      site.el.hidden = true;") }],
   ["long and short gamma swapped in its words", { [SCRIPT]: (s) => once(s, '(gs < 0 ? "short gamma: hedges trade with the move" : "long gamma: hedges trade against the move")', '(gs > 0 ? "short gamma: hedges trade with the move" : "long gamma: hedges trade against the move")') }],
   ["the stored price scale upside down", { [SCRIPT]: (s) => once(s, "      const y = (v) => top + (hi - v) / (hi - lo) * (bottom - top);", "      const y = (v) => top + (v - lo) / (hi - lo) * (bottom - top);") }],

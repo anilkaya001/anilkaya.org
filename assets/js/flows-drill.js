@@ -139,7 +139,8 @@
       const W = host.clientWidth, H = host.clientHeight;
       if (!W || !H) return;
       host.replaceChildren();
-      const svg = s("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Cumulative ask side minus bid side volume through the session" }, host);
+      const base = "Cumulative ask side minus bid side, in contracts.";
+      const svg = s("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "group", tabindex: "0", "aria-label": "Cumulative ask side minus bid side contracts through the session. Arrow keys read each minute." }, host);
       const L = 52, R = 10, T = 8, B = 22;
       const t0 = x.list[0].m, t1 = x.list[x.list.length - 1].m;
       const max = Math.max(1, ...x.cum.map(Math.abs));
@@ -148,10 +149,23 @@
       s("line", { x1: L, x2: W - R, y1: py(0), y2: py(0), class: "axis" }, svg);
       s("text", { x: 4, y: T + 8, text: F.num(max, true) }, svg);
       s("text", { x: 4, y: H - B, text: F.num(-max, true) }, svg);
+      s("text", { x: 4, y: py(0) + 4, text: "0" }, svg);
       let d = "";
       x.list.forEach((q, i) => { d += (i ? "L" : "M") + geo(px(q.m)) + " " + geo(py(x.cum[i])); });
       s("path", { d, class: "ln a", fill: "none" }, svg);
       [t0, t1].forEach((t, i) => s("text", { x: i ? W - R : L, y: H - 6, text: F.time(t), "text-anchor": i ? "end" : "start" }, svg));
+      for (let t = Math.ceil(t0 / 3600000) * 3600000; t < t1; t += W < 520 ? 7200000 : 3600000) if (px(t) > L + 56 && px(t) < W - R - 56) s("text", { x: px(t), y: H - 6, text: F.time(t, false), "text-anchor": "middle" }, svg);
+      const xh = s("line", { y1: T, y2: H - B, class: "axis", visibility: "hidden" }, svg);
+      let cur = x.list.length - 1;
+      const say = (i) => { const q = x.list[i]; cur = i; xh.setAttribute("x1", px(q.m)); xh.setAttribute("x2", px(q.m)); xh.setAttribute("visibility", "visible"); note(F.time(q.m) + " \u00b7 net " + F.num(x.cum[i], true) + " \u00b7 ask " + F.num(q.va) + " \u00b7 bid " + F.num(q.vb) + " \u00b7 mid " + F.num(q.vm)); };
+      const rest = () => { xh.setAttribute("visibility", "hidden"); note(base); };
+      const at = (e) => { const r = svg.getBoundingClientRect(); const t = t0 + ((e.clientX - r.left - L) / Math.max(1, W - L - R)) * (t1 - t0); let k = 0; x.list.forEach((q, i) => { if (Math.abs(q.m - t) < Math.abs(x.list[k].m - t)) k = i; }); say(k); };
+      svg.addEventListener("pointermove", at);
+      svg.addEventListener("pointerdown", at);
+      svg.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") rest(); });
+      svg.addEventListener("focus", () => say(cur));
+      svg.addEventListener("blur", rest);
+      svg.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowRight: 1, PageUp: -30, PageDown: 30, Home: -1e9, End: 1e9 }[e.key]; if (d) { e.preventDefault(); say(Math.max(0, Math.min(x.list.length - 1, cur + d))); } });
       if (x.firstAggressive !== null) {
         s("line", { x1: px(x.firstAggressive), x2: px(x.firstAggressive), y1: T, y2: H - B, class: "ref" }, svg);
         s("text", { x: px(x.firstAggressive) + 4, y: T + 20, text: (copy().drill || {}).firstAggressive + " " + F.time(x.firstAggressive) }, svg);
@@ -159,7 +173,7 @@
     };
     host._draw = draw;
     draw();
-    note("Cumulative ask side minus bid side contracts. " + ((copy().states || {})["no-unit"] || ""));
+    note("Cumulative ask side minus bid side, in contracts.");
   }
 
   async function paintProfile() {

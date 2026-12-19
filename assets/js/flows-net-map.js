@@ -20,6 +20,7 @@
   const count = (v) => Math.round(v).toLocaleString("en-US");
   const band = (lo, hi) => Math.floor(lo * 100 + 1e-9) + "\u2013" + Math.ceil(hi * 100 - 1e-9) + "%";
   const plural = (k, one, many) => (k === 1 ? one : many);
+  const SIDE_INFO = { title: "Ask side and bid side", lead: "The feed splits each flagged window's premium by side. For volume, the ask side is a fill above the midpoint. The feed does not document the alert field." };
 
   const LAYER = { lean: ["Sector", "Side", "Name", "Lean"], dte: ["Sector", "Side", "Name", "Expiry"] };
   const LEAN_WORD = { bull: "bullish", bear: "bearish" };
@@ -64,11 +65,13 @@
     };
   }
 
-  function readout(M, n) {
+  function readout(M, n, rows) {
     const d = describe(M, n);
     const parts = [d.title + " · " + d.layer + ": " + money(d.total) + " of " + money(M.total) + " sided premium, " + pct(d.share)];
     const sec = n.layer === 2 && n.sec ? M.layers[0].find((s) => s.id !== "s:~" && s.resid < 3 && s.v > 0 && s.label === n.sec) : null;
-    if (sec) parts.push(pct(n.v / sec.v) + " of " + secWord(M, sec.label) + " (" + money(sec.v) + ")");
+    if (sec) parts.push((n.v >= sec.v * 0.999999 ? "the only name in " : pct(n.v / sec.v) + " of ") + secWord(M, sec.label) + " (" + money(sec.v) + ")");
+    const fl = n.layer === 2 && n.ticker ? rows.reduce((a, r) => (r && typeof r.t === "string" && r.t.trim().toUpperCase() === n.ticker && num(r.prem) > 0 ? a + num(r.prem) : a), 0) : 0;
+    if (fl > n.v * 1.000001) parts.push(money(fl) + " flagged, " + pct(n.v / fl) + " sided");
     const kin = n.layer === 1 && n.kind ? M.layers[1].filter((x) => x.kind && x.kind[0] === n.kind[0]) : [];
     if (kin.length > 1) { const all = kin.reduce((a, x) => a + x.v, 0); parts.push((n.kind[0] === "c" ? "calls" : "puts") + " on both sides " + money(all) + ", " + pct(all / M.total)); }
     parts.push("from " + d.from);
@@ -100,7 +103,7 @@
     const layerSeg = h("div", { class: "nm-seg nm-layers", role: "group", "aria-label": "Layer shown" });
     const stage = h("div", { class: "nm-stage" });
     const legend = h("div", { class: "nm-legend" });
-    const bar = h("div", { class: "nm-bar" }, h("div", { class: "nm-ctl" }, modeSeg, layerSeg, viewSeg), stats);
+    const bar = h("div", { class: "nm-bar" }, h("div", { class: "nm-ctl" }, modeSeg, layerSeg, viewSeg, UI.infoButton("ask side and bid side", SIDE_INFO, { small: true })), stats);
     const dlg = h("dialog", { class: "nm-dlg", "aria-labelledby": "nmDlgT" });
     const wrap = h("div", { class: "nm", "data-state": "pending" }, bar, readEl, stage, legend, dlg);
     host.replaceChildren(wrap);
@@ -110,7 +113,7 @@
       const tb = h("tbody");
       const fill = (q) => {
         const keep = rows.body.filter((r) => !q || r.join(" ").toLowerCase().includes(q));
-        tb.replaceChildren(...(keep.length ? keep.map((r) => h("tr", rows.hit && rows.hit.has(r) ? SELROW : null, r.map((c, i) => h(i ? "td" : "th", { scope: i ? null : "row", class: i && /^[−$\d<]/.test(c) ? "c-num" : null }, i === 2 && r.fold ? foldBtn(r, again) : c)))) : [h("tr", null, h("td", { colspan: rows.heads.length }, "No path matches."))]));
+        tb.replaceChildren(...(keep.length ? keep.map((r) => h("tr", rows.hit && rows.hit.has(r) ? SELROW : null, r.map((c, i) => h(i ? "td" : "th", { scope: i ? null : "row", class: i && /^[−$\d<]/.test(c) ? "c-num" : null }, i === 2 && r.fold ? foldBtn(r, again) : rows.tk === i && !r.fold ? tkLink(c) : c)))) : [h("tr", null, h("td", { colspan: rows.heads.length }, "No path matches."))]));
       };
       fill("");
       dlg.replaceChildren(
@@ -140,16 +143,17 @@
     function drill(n) {
       const rows = membersOf(n);
       const kind = n.id === "s:~" ? "sectors" : "names";
-      openList(n.label + ": " + rows.length + " " + kind, "Every " + kind.slice(0, -1) + " folded into this chip, largest first, with its flagged premium and its share of the total.",
-        { heads: [kind === "sectors" ? "Sector" : "Name", "Premium", "Share"], body: rows.map(([m, v]) => [m, money(v), pct(M.total ? v / M.total : 0)]) });
+      openList(n.label + ": " + rows.length + " " + kind, "Every " + kind.slice(0, -1) + " folded into this chip, largest first, with its sided premium and its share of the total.",
+        { heads: [kind === "sectors" ? "Sector" : "Name", "Premium", "Share"], body: rows.map(([m, v]) => [m, money(v), pct(M.total ? v / M.total : 0)]), tk: kind === "names" ? 0 : -1 });
     }
     function foldOf(ns, back) {
       const names = new Set(ns[2].members);
       const secs = new Set(ns[0].id === "s:~" ? ns[0].members : [ns[0].label]);
       const rows = M.top.filter((r) => r.k === ns[1].kind && names.has(r.t) && secs.has(r.sector));
       openList(rows.length + plural(rows.length, " name", " names") + " folded in " + (ns[0].full || ns[0].label) + " \u00b7 " + ns[1].label, mode === "lean" ? "Largest first, with its premium on this path." : "Premium on this sector and side across every expiry.",
-        { heads: ["Name", "Premium", "Share"], body: rows.map((r) => [r.t, money(r.v), pct(M.total ? r.v / M.total : 0)]) }, back);
+        { heads: ["Name", "Premium", "Share"], body: rows.map((r) => [r.t, money(r.v), pct(M.total ? r.v / M.total : 0)]), tk: 0 }, back);
     }
+    const tkLink = (t) => h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(t) }, t);
     const foldBtn = (r, back) => h("button", { type: "button", class: "nm-fold", "aria-haspopup": "dialog", onclick: () => foldOf(r.fold, back) }, r[2]);
 
     function pathRows() {
@@ -309,10 +313,11 @@
       return id;
     };
     const shortOf = (id) => {
-      for (const l of M.layers) for (const x of l) if (x.id === id) return x.label;
+      for (const l of M.layers) for (const x of l) if (x.id === id) return x.short !== undefined && x.full ? x.full : x.label;
       return id;
     };
     const defaultSel = () => (M.layers[2][0] ? M.layers[2][0].id : M.layers[0][0] ? M.layers[0][0].id : null);
+    const pickOf = (id) => (id === sel && id !== defaultSel() ? defaultSel() : id);
 
     function drawTable() {
       const all = pathRows();
@@ -331,9 +336,9 @@
       }
       const tb = h("div", { class: "nm-tw" }, h("table", { class: "nm-tbl" }, note ? h("caption", null, note) : null,
         h("thead", null, h("tr", null, ["Sector", "Side", "Name", LAYER[mode][3], "Premium", "Share"].map((c, i) => h("th", { scope: "col", class: i > 3 ? "c-num" : null }, c)))),
-        h("tbody", null, shown.map((r) => h("tr", hit.has(r) ? SELROW : null, r.map((c, i) => h(i === 0 ? "th" : "td", { scope: i === 0 ? "row" : null, class: i > 3 ? "c-num" : null }, i === 2 && r.fold ? foldBtn(r) : c)))))));
+        h("tbody", null, shown.map((r) => h("tr", hit.has(r) ? SELROW : null, r.map((c, i) => h(i === 0 ? "th" : "td", { scope: i === 0 ? "row" : null, class: i > 3 ? "c-num" : null }, i === 2 && r.fold ? foldBtn(r) : i === 2 ? tkLink(c) : c)))))));
       const more = rows.length > shown.length
-        ? h("button", { type: "button", class: "nm-link", "aria-haspopup": "dialog", onclick: () => openList("All " + rows.length + " paths", note ? note + "." : "Each path runs from a sector through a side and a name to its " + LAYER[mode][3].toLowerCase() + ".", { heads: ["Sector", "Side", "Name", LAYER[mode][3], "Premium", "Share"], body: rows, hit, find: true }) }, "Show all " + rows.length)
+        ? h("button", { type: "button", class: "nm-link", "aria-haspopup": "dialog", onclick: () => openList("All " + rows.length + " paths", note ? note + "." : "Each path runs from a sector through a side and a name to its " + LAYER[mode][3].toLowerCase() + ".", { heads: ["Sector", "Side", "Name", LAYER[mode][3], "Premium", "Share"], body: rows, hit, find: true, tk: 2 }) }, "Show all " + rows.length)
         : null;
       stage.replaceChildren(...[tb, more].filter(Boolean));
     }
@@ -387,10 +392,11 @@
       } else if (heldLayer >= 0 && layerSeg.children[heldLayer]) layerSeg.children[heldLayer].focus({ preventScroll: true });
       const n = (() => { for (const l of M.layers) for (const x of l) if (x.id === sel) return x; return null; })();
       if (n) {
-        const r = readout(M, n);
+        const r = readout(M, n, S.rows);
         readEl.replaceChildren(r.text);
         readEl.title = typeof r.text === "string" ? r.text : "";
         if (r.d.other) readEl.append(" ", h("button", { type: "button", class: "nm-link", "aria-haspopup": "dialog", onclick: () => drill(n) }, "Show members"));
+        if (n.ticker) readEl.append(" ", h("a", { class: "nm-link", href: "/flows/ticker/?t=" + encodeURIComponent(n.ticker) }, "Open " + n.ticker));
       }
       legendFill();
       wrap.dataset.view = view;
@@ -426,16 +432,18 @@
     stage.addEventListener("click", (ev) => {
       const g = ev.target.closest && ev.target.closest(".nm-chip");
       if (!g) return;
-      sel = g.dataset.id;
+      const id = g.dataset.id;
+      sel = pickOf(id);
       paint();
-      const again = stage.querySelector('.nm-chip[data-id="' + CSS.escape(sel) + '"]');
+      const again = stage.querySelector('.nm-chip[data-id="' + CSS.escape(id) + '"]');
       if (again) again.focus();
     });
     stage.addEventListener("keydown", (ev) => {
       const g = ev.target.closest && ev.target.closest(".nm-chip");
       if (!g || !G) return;
       const id = g.dataset.id, nd = G.nodes.get(id);
-      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); sel = id; paint(); const a = stage.querySelector('.nm-chip[data-id="' + CSS.escape(id) + '"]'); if (a) a.focus(); return; }
+      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); sel = pickOf(id); paint(); const a = stage.querySelector('.nm-chip[data-id="' + CSS.escape(id) + '"]'); if (a) a.focus(); return; }
+      if (ev.key === "Escape") { if (sel !== defaultSel()) { ev.preventDefault(); sel = defaultSel(); paint(); } return; }
       const col = M.layers[nd.i];
       let to = null;
       if (ev.key === "ArrowDown") to = col[col.indexOf(nd.d) + 1];

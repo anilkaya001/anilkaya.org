@@ -124,6 +124,17 @@ try {
   ok(/Read this list for what is stirring/.test(watchInfo) && /Inside the band\s*\d/.test(watchInfo),
      "while the reading sentence and the facts table stay (" + watchInfo.slice(0, 300) + ")");
 
+  ok(/Price: the last price, with today's change beneath; this heading sorts by the change\./.test(watchInfo), "and the Columns notes explain the Price heading (" + watchInfo.slice(-300) + ")");
+  {
+    await page.click('#bdHead [data-col="px"] .bd-hs');
+    const named = () => page.evaluate(() => { const o = document.querySelector('#fbSort option[data-adhoc="1"]'); return o ? o.textContent : null; });
+    eq(await named(), "Day change, high to low", "the Price heading on the watch list is named for what it sorts by");
+    await page.click('#bdHead [data-col="px"] .bd-hs');
+    await page.click('#bdHead [data-col="px"] .bd-hs');
+    eq(await named(), null, "and a third press removes the temporary order");
+    eq(await page.evaluate(() => /fx_sort=/.test(document.cookie)), false, "and keeps nothing");
+  }
+
   const readerHrefs = await page.$$eval(ROW + " .bd-open",
     (as) => as.map((a) => [a.textContent.trim(), a.getAttribute("href")]));
   for (const [name, href] of readerHrefs) {
@@ -405,6 +416,22 @@ try {
     for (const [name, mutate] of planted) {
       const g = await read(mutate);
       ok(!verdict(g), "PLANTED WRONG BUILD caught: " + name + " (" + JSON.stringify(g) + ")");
+    }
+    for (const [name, from, to, gone] of [
+      ["the Price note dropped from the watch list", '"52w: where the last price sits between the 52-week low and high.",\n    "Price: the last price, with today\'s change beneath; this heading sorts by the change.",', '"52w: where the last price sits between the 52-week low and high.",', true],
+    ]) {
+      const pg = await open();
+      await pg.route("**/assets/js/flows-board.js*", async (route) => {
+        const res = await route.fetch();
+        const src = await res.text();
+        ok(src.split(from).length === 2, "the planted build changes the board module exactly once: " + name);
+        await route.fulfill({ response: res, body: src.replace(from, to) });
+      });
+      await pg.goto(url("/flows/watch/"), { waitUntil: "networkidle" });
+      await pg.waitForSelector(ROW);
+      const info = await readWatchInfo(pg);
+      ok(gone && !/Price: the last price/.test(info), "PLANTED WRONG BUILD caught: " + name);
+      await pg.close();
     }
     {
       const pg = await open();

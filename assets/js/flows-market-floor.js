@@ -117,6 +117,7 @@
     if (t.basis === "session") {
       if (t.sess && t.sess.whys.length && !t.sess.read) return FUND_WHY[t.sess.whys[0][1]];
       if (t.sess && !t.sess.read && t.sess.alias.length) return "Counted under " + t.sess.alias[0][1] + ".";
+      if (t.sess && t.sess.rest && measure !== "premium") return measure === "volume" ? "No remainder can be counted from the feed's volume total." : LEAN_WHY.rest;
       return "The feed returned no " + (measure === "volume" ? "contract count" : measure === "lean" ? "side split" : "premium") + " for this class.";
     }
     if (!t.n) return "No window of this class was flagged this session.";
@@ -556,10 +557,14 @@
     const segHost = (host.closest(".mk-mod") && host.closest(".mk-mod").querySelector(".mk-segc")) || null;
     const subEl = host.closest(".mk-mod") ? host.closest(".mk-mod").querySelector("#mkFloorSub") : null;
     const seg = UI.segmented("Height", MEASURES.map((m) => ({ label: m.label })), (i) => { measure = MEASURES[i].id; relayout(); }, 0);
-    let basisSeg = null;
+    let basisSeg = null, basisKey = "";
     const segBox = segHost || h("div", { class: "mk-segc" });
     if (!segHost) wrap.insertBefore(segBox, wrap.firstChild);
-    const mountSegs = () => { segBox.replaceChildren(...(basisSeg ? [basisSeg, seg] : [seg])); };
+    const mountSegs = () => {
+      for (const c of [...segBox.children]) if (c !== seg && c !== basisSeg) c.remove();
+      if (basisSeg && basisSeg.parentNode !== segBox) segBox.prepend(basisSeg);
+      if (seg.parentNode !== segBox) segBox.append(seg);
+    };
     mountSegs();
     const setHash = () => {
       try {
@@ -569,10 +574,13 @@
       } catch (error) { void error; }
     };
     const paintBasis = () => {
-      if (!M || !M.fundsOn) { basisSeg = null; mountSegs(); return; }
+      if (!M || !M.fundsOn) { basisSeg = null; basisKey = ""; mountSegs(); return; }
       const off = !M.funds;
       const items = BASES.map((b) => ({ label: b.label, disabled: b.id === "session" && off, title: b.id === "session" && off ? (M.fundsWhy === "off" ? FUND_WHY.off : "Whole-session activity was not read tonight.") : null }));
-      basisSeg = UI.segmented("Basis", items, (i) => { basis = BASES[i].id; setHash(); rebuild(); }, BASES.findIndex((b) => b.id === M.basis));
+      const at = BASES.findIndex((b) => b.id === M.basis), key = JSON.stringify(items);
+      if (basisSeg && key === basisKey) { basisSeg.pick(at); return; }
+      basisKey = key;
+      basisSeg = UI.segmented("Basis", items, (i) => { basis = BASES[i].id; setHash(); rebuild(); }, at);
       mountSegs();
     };
     tableBtn.addEventListener("click", () => {
@@ -622,7 +630,7 @@
       return [head,
         x.premN ? money(x.prem) + " premium" + (isNum(t.share) ? " (" + F.pct(t.share, 1) + (M.market !== null && M.over === null ? " of the market's premium)" : " of the floor's premium)") : "") : "premium " + DASH,
         x.names ? F.num(x.names) + " names" : "",
-        x.volN ? F.num(x.vol) + " contracts" + (x.volPart ? " from " + F.num(x.volPart) + " of " + F.num(x.names) + " names" : "") : "volume " + DASH,
+        x.volN ? F.num(x.vol) + " contracts" + (x.volPart ? " from " + F.num(x.volPart) + " of " + F.num(x.names) + " names" : "") : "volume " + DASH + (x.rest ? " " + whyNull(t, "volume") : ""),
         x.netN ? "net lean " + moneyS(x.net) + ", " + leanWord(t) : x.rest ? DASH + " " + LEAN_WHY.rest : "net lean " + DASH,
         boundText(t),
         srcText(x), missBit(x), aliasBit(x),
@@ -648,30 +656,32 @@
       if (M.basis === "session") return g.label + MID + (g.n ? money(g.prem) + " in the session" + (isNum(g.share) ? " (" + F.pct(g.share, 1) + (M.market !== null && M.over === null ? " of the market's premium)" : " of the floor's premium)") : "") + MID + (g.vol === null ? "volume " + DASH : "volume " + F.num(g.vol) + " contracts") : DASH + " nothing read");
       return g.label + MID + (g.n ? money(g.prem) + " flagged" + (isNum(g.share) ? " (" + F.pct(g.share, 1) + " of all)" : "") + MID + (g.vol === null ? "volume " + DASH : "volume " + F.num(g.vol) + " contracts") : DASH + " no flagged window");
     };
-    const leader = () => M.tiles.filter((t) => isNum(valueOf(t, measure))).sort((a, b) => Math.abs(valueOf(b, measure)) - Math.abs(valueOf(a, measure)) || (a.id < b.id ? -1 : 1))[0] || null;
+    const topGroup = () => M.groups.filter((g) => g.n && g.id !== "rest").sort((a, b) => b.prem - a.prem)[0];
+    const leader = () => M.tiles.filter((t) => t.group !== "rest" && isNum(valueOf(t, measure))).sort((a, b) => Math.abs(valueOf(b, measure)) - Math.abs(valueOf(a, measure)) || (a.id < b.id ? -1 : 1))[0] || null;
     const sentence = () => {
       if (!M || !M.count) return "";
       const t = hover || sel;
       if (t) return W < 640 ? shortSentence(t) : tileSentence(t);
-      const best = M.groups.filter((g) => g.n).sort((a, b) => b.prem - a.prem)[0];
+      const best = topGroup();
       const l = leader();
       if (W < 640 && M.fundsOn && M.basis === "session" && M.funds) {
         return (M.funds.previous ? "Previous session" : "Session") + MID + M.funds.session + (M.funds.fallback ? MID + "sector funds only" : "") + ". " + (best ? "Most premium: " + best.label + MID + money(best.prem) + "." : "");
       }
       const fl = W < 640 && M.basis !== "session" ? " flagged" : "";
-      const top = l ? "Tallest pillar: " + l.label + MID + (measure === "volume" ? F.num(valueOf(l, measure)) + " contracts" + fl : measure === "lean" ? "net lean " + moneyS(valueOf(l, measure)) : money(valueOf(l, measure)) + fl) + "." : "";
-      return W < 640 && top ? top : (best ? "Most premium: " + groupSentence(best) + ". " : "") + (W < 640 ? "" : top);
+      const rc = M.basis === "session" && M.rest && M.market > 0 ? " " + money(M.rest) + " (" + F.pct(M.rest / M.market, 0) + ") is in names no class read." : "";
+      const top = l ? "Largest class: " + l.label + MID + (measure === "volume" ? F.num(valueOf(l, measure)) + " contracts" + fl : measure === "lean" ? "net lean " + moneyS(valueOf(l, measure)) : money(valueOf(l, measure)) + fl) + "." : "";
+      return W < 640 && top ? top : (best ? "Most premium: " + groupSentence(best) + ". " : "") + (W < 640 ? "" : top + rc);
     };
-    const paintRead = () => { read.textContent = sentence(); };
+    const paintRead = () => { const s = sentence(); if (read.textContent !== s) read.textContent = s; };
 
     function describe() {
       if (M && M.basis === "session") {
-        const bestS = M.groups.filter((g) => g.n).sort((a, b) => b.prem - a.prem)[0];
+        const bestS = topGroup();
         const lS = leader();
-        return M.tiles.length + " classes on " + M.groups.length + " rows, " + M.count + " with a whole-session figure, " + money(M.total) + " of premium on the floor. " + (bestS ? bestS.label + " draws the most, " + money(bestS.prem) + ". " : "") + "Pillar height is " + meas().nounS + ", one scale" + (lS ? ", the tallest " + lS.label : "") + ". " + stampText() + ". The tables list every class and its funds.";
+        return M.tiles.length + " classes on " + M.groups.length + " rows, " + M.count + " with a whole-session figure, " + money(M.total) + " of premium on the floor. " + (bestS ? bestS.label + " draws the most, " + money(bestS.prem) + ". " : "") + "Pillar height is " + meas().nounS + ", one scale" + (lS ? ", the largest class " + lS.label : "") + ". " + stampText() + ". The tables list every class and its funds.";
       }
       if (!M || !M.count) return "The floor has no flagged windows to draw.";
-      const best = M.groups.filter((g) => g.n).sort((a, b) => b.prem - a.prem)[0];
+      const best = topGroup();
       const l = leader();
       return M.tiles.length + " classes on " + M.groups.length + " rows, " + M.count + " flagged windows, " + money(M.total) + ". " + (best ? best.label + " draws the most premium, " + money(best.prem) + ". " : "") + "Pillar height is " + meas().noun + ", one scale" + (l ? ", the tallest " + l.label : "") + ". The tables list every class and its names.";
     }
@@ -746,16 +756,17 @@
         return;
       }
       side.append(h("div", { class: "mk-fl-sh" }, h("h3", null, "Classes by session " + (measure === "volume" ? "volume" : measure === "lean" ? "net lean" : "premium"))));
-      const rank = M.tiles.filter((t) => isNum(valueOf(t, measure))).sort((a, b) => Math.abs(valueOf(b, measure)) - Math.abs(valueOf(a, measure)) || (a.id < b.id ? -1 : 1));
+      const rank = M.tiles.filter((t) => isNum(valueOf(t, measure))).sort((a, b) => (a.group === "rest") - (b.group === "rest") || Math.abs(valueOf(b, measure)) - Math.abs(valueOf(a, measure)) || (a.id < b.id ? -1 : 1));
+      const ordered = rank.concat(M.tiles.filter((t) => !isNum(valueOf(t, measure))));
       const rowsR = Math.max(3, rowsFit - 1);
-      side.append(h("div", { class: "mk-fl-lh", role: "none" }, h("span", null, "Class"), h("span", null, meas().label), h("span", null, "Share")));
+      side.append(h("div", { class: "mk-fl-lh", role: "none" }, h("span", null, "Class"), h("span", null, meas().label), h("span", { title: "Share of premium" }, measure === "premium" ? "Share" : "Prem. %")));
       const list = h("ol", { class: "mk-fl-list" });
-      rank.slice(0, rowsR).forEach((t) => {
+      ordered.slice(0, rowsR).forEach((t) => {
         const v = valueOf(t, measure);
-        list.append(h("li", { "data-lean": t.lean ? t.lean.cat : "none" }, h("button", { type: "button", class: "mk-fl-pick", "data-id": t.id, onclick: () => select(t) }, nameOf(t)), h("span", { class: "mk-fl-v" }, measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, isNum(t.share) ? F.pct(t.share, 0) : DASH)));
+        list.append(h("li", { "data-lean": t.lean ? t.lean.cat : "none" }, h("button", { type: "button", class: "mk-fl-pick", "data-id": t.id, onclick: () => select(t) }, nameOf(t)), h("span", { class: "mk-fl-v", title: isNum(v) ? null : whyNull(t, measure) }, !isNum(v) ? DASH : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, isNum(t.share) ? F.pct(t.share, 0) : DASH)));
       });
       side.append(list);
-      const left = M.tiles.length - Math.min(rowsR, rank.length);
+      const left = M.tiles.length - Math.min(rowsR, ordered.length);
       if (left > 0) side.append(h("p", { class: "mk-fl-sn" }, "+" + left + " more in the tables"));
     }
 
@@ -779,11 +790,11 @@
       const rank = M.tiles.filter((t) => isNum(valueOf(t, measure))).sort((a, b) => Math.abs(valueOf(b, measure)) - Math.abs(valueOf(a, measure)) || (a.id < b.id ? -1 : 1));
       const rows = rank.concat(M.tiles.filter((t) => !isNum(valueOf(t, measure))));
       const rowsR = Math.max(3, rowsFit - 1);
-      side.append(h("div", { class: "mk-fl-lh", role: "none" }, h("span", null, "Class"), h("span", null, meas().label), h("span", null, "Share")));
+      side.append(h("div", { class: "mk-fl-lh", role: "none" }, h("span", null, "Class"), h("span", null, meas().label), h("span", { title: "Share of premium" }, measure === "premium" ? "Share" : "Prem. %")));
       const list = h("ol", { class: "mk-fl-list" });
       rows.slice(0, rowsR).forEach((t) => {
         const v = valueOf(t, measure);
-        list.append(h("li", { "data-lean": t.lean ? t.lean.cat : "none" }, h("button", { type: "button", class: "mk-fl-pick", "data-id": t.id, onclick: () => select(t) }, nameOf(t)), h("span", { class: "mk-fl-v", title: isNum(v) ? null : whyNull(t, measure) }, !isNum(v) ? DASH : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, isNum(t.share) ? F.pct(t.share, 0) : DASH)));
+        list.append(h("li", { "data-lean": t.lean ? t.lean.cat : "none" }, h("button", { type: "button", class: "mk-fl-pick", "data-id": t.id, onclick: () => select(t) }, nameOf(t)), h("span", { class: "mk-fl-v", title: isNum(v) ? null : whyNull(t, measure) }, !isNum(v) ? (t.n ? DASH : "none flagged") : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, isNum(t.share) ? F.pct(t.share, 0) : DASH)));
       });
       side.append(list);
       const left = rows.length - Math.min(rowsR, rows.length);

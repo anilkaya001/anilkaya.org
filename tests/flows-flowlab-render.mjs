@@ -194,7 +194,27 @@ CHECKS["strike-cells"] = async (browser, mutate) => {
   if (r.filled !== filled) bad.push("coloured cells " + r.filled + " not " + filled);
   const note = await s.page.evaluate(() => document.getElementById("flStrikesN").textContent);
   if (!note.includes(NOTES.strikeCell) || !note.includes(NOTES.strikeMap)) bad.push("the map does not say what a cell holds: " + note);
+  if (!note.includes(NOTES.strikeVoid) || note.includes(NOTES.strikeLater)) bad.push("a read at the last bucket says later hours are unread: " + note);
   await s.close();
+  return bad;
+};
+
+CHECKS["strike-later"] = async (browser, mutate) => {
+  const bad = [];
+  const earlier = Date.parse("2026-10-23T15:25:00Z");
+  const body = await memberBody("/api/flows/flowlab/name?t=SYX101&view=strikes", W, earlier);
+  for (const [width, height] of [[1440, 820], [1024, 768], [390, 844]]) {
+    const s = await open(browser, { mutate, width, height, url: "/flows/flowlab/#view=strikes&t=SYX101", responses: { "name:strikes": { body } } });
+    await until(s.page, () => !!document.querySelector("#flStrikesB svg rect"));
+    await settle(s.page, 300);
+    const r = await s.page.evaluate(() => { const n = document.getElementById("flStrikesN"); return { text: n.textContent, clipped: n.scrollHeight > n.clientHeight + 1, stamp: document.getElementById("flStrikesS").textContent }; });
+    if (!r.text.includes(NOTES.strikeLater)) bad.push(width + ": an earlier read does not say later quarter hours are unread: " + r.text);
+    if (r.text.includes(NOTES.strikeVoid + " ") || r.text.split(NOTES.strikeVoid).length > 2) bad.push(width + ": both dashed-cell sentences printed: " + r.text);
+    if (!r.text.includes(NOTES.strikeMap) || !r.text.includes(NOTES.strikeCell)) bad.push(width + ": the map note lost its sentences: " + r.text);
+    if (r.clipped) bad.push(width + ": the map note is cut off by its box");
+    if (!r.stamp.includes(trtHM(earlier))) bad.push(width + ": the module stamp does not read the earlier read time " + trtHM(earlier) + ": " + r.stamp);
+    await s.close();
+  }
   return bad;
 };
 
@@ -356,6 +376,13 @@ CHECKS["lit-title"] = async (browser, mutate) => {
   const r = await s.page.evaluate(() => ({ title: document.getElementById("flLitMarketT").textContent, note: document.getElementById("flLitMarketN").textContent }));
   if (r.title !== LABELS.litMarket) bad.push("lit title " + r.title);
   if (!/newest/.test(r.note) || !/\$500K/.test(r.note)) bad.push("lit note does not say what was read: " + r.note);
+  if (!r.note.includes("across all names")) bad.push("lit note does not say the read covers all names: " + r.note);
+  await s.page.fill("#flT", "SYX101");
+  await s.page.press("#flT", "Enter");
+  await until(s.page, () => !!document.querySelector("#flLitTickerB tbody tr"));
+  const t = await s.page.evaluate(() => ({ side: document.getElementById("flLitTickerT").textContent, main: document.getElementById("flLitMarketT").textContent }));
+  if (t.side !== "Newest prints for this ticker") bad.push("side lit title " + t.side);
+  if (t.main !== LABELS.litMarket || !/all names/.test(t.main)) bad.push("main lit title with a ticker set " + t.main);
   await s.close();
   return bad;
 };
@@ -404,6 +431,114 @@ CHECKS["drill-classes"] = async (browser, mutate) => {
   const n = W["multi-leg"].data.length;
   if (!t.includes("None of the " + n + " packages read matched this contract.")) bad.push("an empty structure does not count the packages read: " + t.slice(0, 80));
   await s.close();
+  return bad;
+};
+
+CHECKS["drill-minutes"] = async (browser, mutate) => {
+  const bad = [];
+  const BASE = "Cumulative ask side minus bid side, in contracts.";
+  const core = await memberBody("/api/flows/flowlab/contract?c=" + CONTRACT, W);
+  const list = core.x.minutes.x.list;
+  const cum = core.x.minutes.x.cum;
+  const last = list.length - 1;
+  for (const [width, height] of [[1440, 820], [390, 844]]) {
+    const s = await open(browser, { mutate, width, height, url: "/flows/flowlab/#view=screen&c=" + CONTRACT });
+    await until(s.page, () => !!document.querySelector(".dr-sheet[open] tbody tr"));
+    await s.page.evaluate(() => document.querySelector('.dr-sheet [data-view="minutes"]').click());
+    await until(s.page, () => !!document.querySelector(".dr-sheet svg path.ln"));
+    await settle(s.page, 300);
+    const tag = width + ": ";
+    const note = () => s.page.evaluate(() => document.querySelector(".dr-n").textContent);
+    const want = (i) => s.page.evaluate(([q, c]) => { const F = window.FlowsUI.F; return [F.time(q.m), "net " + F.num(c, true), "ask " + F.num(q.va), "bid " + F.num(q.vb), "mid " + F.num(q.vm)]; }, [list[i], cum[i]]);
+    const holds = async (i, label) => {
+      const n = await note();
+      const w = await want(i);
+      for (const part of w) if (!n.includes(part)) bad.push(tag + label + ": the readout lacks " + part + ": " + n);
+      return n;
+    };
+    const rest = await note();
+    if (rest !== BASE) bad.push(tag + "resting note " + rest);
+    if (/no unit|Relative shape/.test(rest)) bad.push(tag + "the minutes note still says there is no unit");
+    const q = await s.page.evaluate(() => { const v = document.querySelector(".dr-b svg"); return { tab: v.getAttribute("tabindex"), role: v.getAttribute("role"), label: v.getAttribute("aria-label") }; });
+    if (q.tab !== "0" || q.role !== "group" || !/Arrow keys/.test(q.label)) bad.push(tag + "the chart is not a focusable group that names its keys: " + JSON.stringify(q));
+    await s.page.evaluate(() => document.querySelector(".dr-b svg").focus());
+    const focused = await s.page.evaluate(() => document.activeElement === document.querySelector(".dr-b svg"));
+    if (!focused) { bad.push(tag + "the chart cannot take focus"); await s.close(); continue; }
+    await holds(last, "focus");
+    const lineOn = () => s.page.evaluate(() => { const l = document.querySelector(".dr-b svg line[visibility]"); return l ? l.getAttribute("visibility") : null; });
+    if ((await lineOn()) !== "visible") bad.push(tag + "no crosshair on focus");
+    await s.page.keyboard.press("ArrowLeft");
+    await holds(last - 1, "ArrowLeft");
+    await s.page.keyboard.press("Home");
+    await holds(0, "Home");
+    if (!(await note()).includes("net " + await s.page.evaluate((c) => window.FlowsUI.F.num(c, true), cum[0]))) bad.push(tag + "Home is not the first minute");
+    await s.page.keyboard.press("End");
+    await holds(last, "End");
+    await s.page.keyboard.press("PageUp");
+    await holds(Math.max(0, last - 30), "PageUp");
+    await s.page.evaluate(() => document.querySelector(".dr-b svg").blur());
+    if ((await note()) !== BASE) bad.push(tag + "blur did not restore the note");
+    if ((await lineOn()) !== "hidden") bad.push(tag + "blur left the crosshair on");
+    const geo = await s.page.evaluate(() => { const v = document.querySelector(".dr-b svg"); const r = v.getBoundingClientRect(); return { left: r.left, top: r.top, W: Number(v.getAttribute("width")), H: Number(v.getAttribute("height")) }; });
+    const L = 52, R = 10;
+    const t0 = list[0].m, t1 = list[last].m;
+    const nearest = (cx) => { const t = t0 + ((cx - geo.left - L) / Math.max(1, geo.W - L - R)) * (t1 - t0); let k = 0; list.forEach((e, i) => { if (Math.abs(e.m - t) < Math.abs(list[k].m - t)) k = i; }); return k; };
+    const cx = geo.left + L + 0.5 * (geo.W - L - R);
+    await s.page.mouse.move(cx, geo.top + geo.H / 2);
+    await holds(nearest(cx), "pointer");
+    if (nearest(cx) === last || nearest(cx) === 0) bad.push(tag + "the pointer position did not pick an inner minute");
+    await s.page.mouse.move(geo.left + geo.W / 2, geo.top - 40);
+    await settle(s.page, 50);
+    if ((await note()) !== BASE) bad.push(tag + "leaving the chart did not restore the note");
+    const ax = await s.page.evaluate(() => {
+      const v = document.querySelector(".dr-b svg");
+      const H = Number(v.getAttribute("height"));
+      const zero = [...v.querySelectorAll("line.axis")].find((l) => l.getAttribute("y1") === l.getAttribute("y2"));
+      const zy = zero ? Number(zero.getAttribute("y1")) : null;
+      const zl = [...v.querySelectorAll("text")].find((t) => t.textContent === "0");
+      const ticks = [...v.querySelectorAll("text")].filter((t) => Number(t.getAttribute("y")) === H - 6).map((t) => { const b = t.getBoundingClientRect(); return { x: Number(t.getAttribute("x")), text: t.textContent, left: b.left, right: b.right }; });
+      return { zy, zly: zl ? Number(zl.getAttribute("y")) : null, ticks, W: Number(v.getAttribute("width")) };
+    });
+    if (ax.zly === null || ax.zy === null || Math.abs(ax.zly - ax.zy) > 6) bad.push(tag + "no 0 label at the zero line: " + JSON.stringify([ax.zy, ax.zly]));
+    const inner = ax.ticks.filter((t) => t.x > L + 1 && t.x < ax.W - R - 1);
+    if (ax.ticks.length < 3 || inner.length < 1) bad.push(tag + "no hourly ticks between the end labels: " + JSON.stringify(ax.ticks.map((t) => t.text)));
+    const sorted = ax.ticks.slice().sort((a, b) => a.left - b.left);
+    sorted.forEach((t, i) => { if (i && t.left < sorted[i - 1].right) bad.push(tag + "tick labels overlap: " + sorted[i - 1].text + " " + t.text); });
+    inner.forEach((t) => { if (!/^\d\d:00$/.test(t.text)) bad.push(tag + "a tick is not on the hour: " + t.text); });
+    const expect = [];
+    for (let t = Math.ceil(t0 / 3600000) * 3600000; t < t1; t += ax.W < 520 ? 7200000 : 3600000) {
+      const x = L + ((t - t0) / Math.max(1, t1 - t0)) * (ax.W - L - R);
+      if (x > L + 56 && x < ax.W - R - 56) expect.push(trtHM(t));
+    }
+    if (expect.length < (width === 390 ? 1 : 4)) bad.push(tag + "the fixture does not span enough hours: " + expect.join());
+    if (inner.map((t) => t.text).join() !== expect.join()) bad.push(tag + "hour ticks " + inner.map((t) => t.text).join() + " not " + expect.join());
+    await s.close();
+  }
+  return bad;
+};
+
+CHECKS["screen-foot"] = async (browser, mutate) => {
+  const bad = [];
+  for (const [width, height] of [[1440, 820], [390, 844]]) {
+    const s = await open(browser, { mutate, width, height });
+    await until(s.page, () => !!document.querySelector("#flScreenB tbody tr"));
+    await settle(s.page, 200);
+    const r = await s.page.evaluate(() => {
+      const n = document.getElementById("flScreenN");
+      const spans = [...n.children].filter((c) => c.tagName === "SPAN");
+      return { brs: n.querySelectorAll("br").length, text: n.textContent, tops: spans.map((q) => ({ t: q.textContent, top: Math.round(q.getBoundingClientRect().top) })), clipped: n.scrollHeight > n.clientHeight + 1 };
+    });
+    const tag = width + ": ";
+    const a = r.tops.find((q) => q.t === STATES["min-volume"]);
+    const b = r.tops.find((q) => q.t === (r.tops.length ? r.tops[r.tops.length - 1].t : ""));
+    if (r.brs !== 1) bad.push(tag + "the foot has " + r.brs + " line breaks");
+    if (!r.text.includes(STATES["min-volume"])) bad.push(tag + "the volume floor is not said: " + r.text);
+    if (!/By convention/.test(r.text)) bad.push(tag + "the convention is missing: " + r.text);
+    if (/contracts with 200 or more contracts/.test(r.text)) bad.push(tag + "the repeated-word sentence is back");
+    if (!a || !b || a === b || b.top <= a.top) bad.push(tag + "the convention is not on its own line: " + JSON.stringify(r.tops));
+    if (r.clipped) bad.push(tag + "the foot is cut off by its box");
+    await s.close();
+  }
   return bad;
 };
 
@@ -597,6 +732,17 @@ const MUTANTS = [
   [97, "groups", FLOWLAB_JS, '" " + named + ", relative shape only"', '" delta flow, relative shape only"'],
   [98, "preset-counts", FLOWLAB_JS, 'h("span", { class: "fl-pre-n", "data-n": id }))));', 'h("span", { class: "fl-pre-n", "data-n": id }, DASH))));'],
   [99, "groups", FLOWLAB_JS, '"aria-label": titleCase(g) + " " + named + ", relative shape only" }', '"aria-label": titleCase(g) + " delta flow (solid) and vega flow (dashed), relative shape only" }'],
+  [101, "strike-later", FLOWLAB_JS, "Date.parse(rec.body.asOf) < map.buckets[map.buckets.length - 1] ? NOTES.strikeLater", "Date.parse(rec.body.asOf) > map.buckets[map.buckets.length - 1] ? NOTES.strikeLater"],
+  [102, "strike-cells", FLOWLAB_JS, "h(\"span\", null, Date.parse(rec.body.asOf) < map.buckets[map.buckets.length - 1] ? NOTES.strikeLater : NOTES.strikeVoid), ", ""],
+  [103, "drill-minutes", DRILL_JS, "net \" + F.num(x.cum[i], true)", "net \" + F.num(x.cum[i + 1], true)"],
+  [104, "drill-minutes", DRILL_JS, "\" \\u00b7 net \" + F.num(x.cum[i], true)", "\"\""],
+  [105, "drill-minutes", DRILL_JS, "W < 520 ? 7200000 : 3600000)", "W < 520 ? 7200000 : 36000000)"],
+  [106, "drill-minutes", DRILL_JS, "    note(\"Cumulative ask side minus bid side, in contracts.\");\n  }", "    note(\"Cumulative ask side minus bid side contracts. \" + ((copy().states || {})[\"no-unit\"] || \"\"));\n  }"],
+  [107, "drill-minutes", DRILL_JS, "role: \"group\", tabindex: \"0\", ", "role: \"group\", "],
+  [108, "drill-minutes", DRILL_JS, "      s(\"text\", { x: 4, y: py(0) + 4, text: \"0\" }, svg);\n", ""],
+  [109, "screen-foot", FLOWLAB_JS, "h(\"span\", null, STATES[\"min-volume\"]), h(\"br\"), h(\"span\"", "h(\"span\", null, STATES[\"min-volume\"]), \" \", h(\"span\""],
+  [110, "screen-foot", FLOWLAB_JS, "h(\"span\", null, STATES[\"min-volume\"]), h(\"br\")", "h(\"span\", null, \"The feed returns contracts with 200 or more contracts only.\"), h(\"br\")"],
+  [111, "strike-later", "flows-flowlab.css", "  .fl-note { max-height: 6.5em; }", "  .fl-note { max-height: 5.2em; }"],
   [42, "ticker-field", FLOWLAB_JS, 'if (v && !TICKER_RE.test(v)) { $("flStatus").textContent = "Unknown ticker"; return false; }', ""],
 ];
 

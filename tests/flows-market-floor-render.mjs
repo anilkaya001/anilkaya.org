@@ -214,7 +214,7 @@ const INSPECT = () => {
       tiles: SC.tiles.map((s) => ({ id: s.id, row: s.row, col: s.col, x: s.x, z: s.z, v: s.v, h: s.h, lean: s.lean, stripe: s.stripe, px: s.px, py: s.py, bx: s.bx, by: s.by, pz: s.pz, box: s.box })) },
     labels: api.labels().labels, dropped: api.labels().dropped, cols: api.labels().cols,
     hits: [...host.querySelectorAll(".mk-fl-hit")].map((b) => ({ id: b.dataset.id, tab: b.tabIndex, w: b.getBoundingClientRect().width, hh: b.getBoundingClientRect().height, label: b.getAttribute("aria-label"), pressed: b.getAttribute("aria-pressed") })),
-    side: side ? { hidden: side.hidden, head: (side.querySelector("h3") || {}).textContent || "", cols: [...side.querySelectorAll(".mk-fl-lh span")].map((s) => s.textContent), items: [...side.querySelectorAll(".mk-fl-list li")].map((li) => li.children[0].textContent), hrefs: [...side.querySelectorAll(".mk-fl-list a")].map((a) => a.getAttribute("href")), more: (side.querySelector(".mk-fl-sn") || {}).textContent || "" } : null,
+    side: side ? { hidden: side.hidden, head: (side.querySelector("h3") || {}).textContent || "", cols: [...side.querySelectorAll(".mk-fl-lh span")].map((s) => s.textContent), items: [...side.querySelectorAll(".mk-fl-list li")].map((li) => li.children[0].textContent), hrefs: [...side.querySelectorAll(".mk-fl-list a")].map((a) => a.getAttribute("href")), more: (side.querySelector(".mk-fl-sn") || {}).textContent || "", colTitle: (side.querySelector(".mk-fl-lh span:nth-child(3)") || {}).title || null, colCut: [...side.querySelectorAll(".mk-fl-lh span")].some((x) => x.scrollWidth > x.clientWidth + 1), vals: [...side.querySelectorAll(".mk-fl-list .mk-fl-v")].map((x) => x.textContent), valTitles: [...side.querySelectorAll(".mk-fl-list .mk-fl-v")].map((x) => x.title || null), valCut: [...side.querySelectorAll(".mk-fl-list .mk-fl-v")].some((x) => x.scrollWidth > x.clientWidth + 1) } : null,
     tables: [...host.querySelectorAll(".mk-fl-t")].map((t) => ({ caption: t.querySelector("caption").textContent, rows: [...t.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent)) })),
     seg: [...document.querySelectorAll("#mkFloorCard .ui-seg-i")].map((b) => [b.textContent, b.getAttribute("aria-selected")]),
   };
@@ -316,17 +316,19 @@ function verify(f, EXP, measure, { phone = false, orbit = false, scale = "log" }
     need(f.labels.some((x) => /^[−$]?[\d.]+[KMB]?$|^\$/.test(x.text) && x.prio >= 8), "the tallest pillar has no value label");
   }
   need(f.hits.length === EXP.tiles.length && f.hits.filter((x) => x.tab === 0).length === 1, "hit targets " + f.hits.length + ", in tab order " + f.hits.filter((x) => x.tab === 0).length);
-  const lead = EXP.tiles.filter((t) => t.value[measure] !== null).sort((a, b) => Math.abs(b.value[measure]) - Math.abs(a.value[measure]) || (a.id < b.id ? -1 : 1))[0];
-  need(!lead || f.hits.find((x) => x.tab === 0).id === lead.id, "the one tab stop is not the tallest pillar");
+  const lead = EXP.tiles.filter((t) => t.group !== "rest" && t.value[measure] !== null).sort((a, b) => Math.abs(b.value[measure]) - Math.abs(a.value[measure]) || (a.id < b.id ? -1 : 1))[0];
+  need(!lead || f.hits.find((x) => x.tab === 0).id === lead.id, "the one tab stop is not the largest class");
+  need(!f.hits.some((x) => x.tab === 0 && x.id === "rest:market"), "the remainder holds the one tab stop");
   need(f.hits.every((x) => x.w >= 24 && x.hh >= 24 && x.label.includes(GROUP_LABEL[(x.id.split(":")[0])])), "a hit target is small or unlabelled");
-  const best = EXP.groups.map((g) => ({ g, p: EXP.tiles.filter((t) => t.group === g).reduce((a, t) => a + t.prem, 0) })).sort((a, b) => b.p - a.p)[0];
+  const best = EXP.groups.filter((g) => g !== "rest").map((g) => ({ g, p: EXP.tiles.filter((t) => t.group === g).reduce((a, t) => a + t.prem, 0) })).sort((a, b) => b.p - a.p)[0];
   if (f.side && !f.side.hidden && /^Classes by/.test(f.side.head)) {
-    const rk = EXP.tiles.filter((t) => t.value[measure] !== null).sort((a, b) => Math.abs(b.value[measure]) - Math.abs(a.value[measure]) || (a.id < b.id ? -1 : 1)).concat(EXP.tiles.filter((t) => t.value[measure] === null)).map(sideName);
+    const rk = EXP.tiles.filter((t) => t.value[measure] !== null).sort((a, b) => (a.group === "rest") - (b.group === "rest") || Math.abs(b.value[measure]) - Math.abs(a.value[measure]) || (a.id < b.id ? -1 : 1)).concat(EXP.tiles.filter((t) => t.value[measure] === null)).map(sideName);
     need(f.side.items.join() === rk.slice(0, f.side.items.length).join() && f.side.items.length >= 3, "the side list is not ranked by the measure: " + f.side.items);
-    need(JSON.stringify(f.side.cols) === JSON.stringify(["Class", { premium: "Premium", volume: "Volume", lean: "Net lean" }[measure], "Share"]), "the side list header does not follow the switch: " + f.side.cols);
+    need(JSON.stringify(f.side.cols) === JSON.stringify(["Class", { premium: "Premium", volume: "Volume", lean: "Net lean" }[measure], { premium: "Share", volume: "Prem. %", lean: "Prem. %" }[measure]]), "the side list header does not follow the switch: " + f.side.cols);
+    need(f.side.colTitle === "Share of premium" && !f.side.colCut, "the third header's title or truncation: " + f.side.colTitle + " " + f.side.colCut);
   }
   const tail = measure === "volume" ? /contracts flagged\.$/ : measure === "lean" ? /net lean [^f]*$/ : /flagged\.$/;
-  need(phone ? (!lead || (f.read.startsWith("Tallest pillar: " + lead.label) && tail.test(f.read))) : f.read.startsWith("Most premium: " + GROUP_LABEL[best.g]), "the readout at rest does not lead with " + (phone ? "the " + measure + " pillar" : GROUP_LABEL[best.g]) + ": " + f.read);
+  need(phone ? (!lead || (f.read.startsWith("Largest class: " + lead.label) && tail.test(f.read))) : f.read.startsWith("Most premium: " + GROUP_LABEL[best.g]), "the readout at rest does not lead with " + (phone ? "the " + measure + " pillar" : GROUP_LABEL[best.g]) + ": " + f.read);
   need(!phone || !/% of all/.test(f.read), "the phone line still carries the share of all: " + f.read);
   need(/by convention/.test(f.legend) && /Bullish/.test(f.legend) && /Bearish/.test(f.legend) && !/Mixed/.test(f.legend), "the legend does not state the convention, or still names a Mixed band: " + f.legend);
   need(!/\bat ask\b|\bat the ask\b|\bat bid\b|\bat the bid\b/i.test(f.legend + f.read + f.label), "feed wording");
@@ -494,24 +496,62 @@ try {
     ok(none.length >= 3 && withVal >= 3, "the flagged world has ranked classes and classes with nothing flagged");
     ok(fs.n === EXP.tiles.length, `2560x1440 flagged basis: the side list holds every class, ${EXP.tiles.length}, and not only the ${withVal} that have a flagged window (${fs.n})`);
     eq(fs.names.slice(withVal), none.map(sideName), "the classes with nothing flagged follow the ranked ones, in the floor's order");
-    ok(fs.vals.slice(0, withVal).every((v) => v !== "\u2014") && fs.vals.slice(withVal).every((v) => v === "\u2014"), "a ranked class prints its figure and an empty one an em dash");
+    ok(fs.vals.slice(0, withVal).every((v) => v !== "\u2014" && v !== "none flagged") && fs.vals.slice(withVal).every((v) => v === "none flagged"), "a ranked class prints its figure and a class with nothing flagged says so in words");
     ok(fs.titles.slice(0, withVal).every((t) => t === "") && fs.titles.slice(withVal).every((t) => t.length > 0), "an empty class carries its reason in the title, a ranked one none");
     eq(fs.more, EXP.tiles.length - fs.n > 0 ? "+" + (EXP.tiles.length - fs.n) + " more in the tables" : "", "the count is the classes not drawn");
+    const fsvInspect = await flagged.page.evaluate(INSPECT);
+    ok(!fsvInspect.side.valCut && !fsvInspect.side.colCut, "2560x1440: no figure or header of the side list is cut");
     await flagged.context.close();
+    {
+      const alertsNS = JSON.parse(JSON.stringify(alerts));
+      for (const r of alertsNS.rows) if (r.t === "TLT" || r.t === "HYG") r.size = null;
+      const EXPNS = expected(alertsNS, universe);
+      const ns = await open({ viewport: { width: 2560, height: 1440 }, alerts: alertsNS });
+      await pick(ns.page, "volume");
+      const fsv = await ns.page.evaluate(SIDE);
+      const volNull = EXPNS.tiles.filter((t) => t.value.volume === null);
+      const withVolN = EXPNS.tiles.length - volNull.length;
+      ok(volNull.some((t) => t.n > 0) && volNull.some((t) => !t.n), "the no-count world has a class with windows and no contract count and a class with nothing flagged");
+      eq(fsv.vals.slice(withVolN), volNull.map((t) => (t.n ? "\u2014" : "none flagged")), "UNDER VOLUME a class with windows but no contract count keeps the dash, and a class with nothing flagged says none flagged");
+      ok(fsv.titles.slice(withVolN).every((t) => t.length > 0), "and each carries its reason in the title");
+      await ns.context.close();
+    }
     const phoneSide = await open({ viewport: { width: 1440, height: 820 } });
     const ps = await phoneSide.page.evaluate(SIDE);
+    {
+      const dv = await phoneSide.page.evaluate(INSPECT);
+      ok(!dv.side.valCut && !dv.side.colCut, "1440x820: no figure or header of the side list is cut, premium");
+      for (const m of ["volume", "lean"]) {
+        await pick(phoneSide.page, m);
+        const dm = await phoneSide.page.evaluate(INSPECT);
+        ok(!dm.side.colCut && !dm.side.valCut && dm.side.colTitle === "Share of premium" && dm.side.cols[2] === "Prem. %", "1440x820 " + m + ": the third header reads Prem. % with its title and is not cut: " + dm.side.cols);
+      }
+      await pick(phoneSide.page, "premium");
+    }
     ok(ps.n > 0 && ps.n < EXP.tiles.length && ps.more === "+" + (EXP.tiles.length - ps.n) + " more in the tables", `1440x820: where rows run out the count is the classes not drawn (${ps.n} drawn, "${ps.more}")`);
     await phoneSide.context.close();
     for (const [name, from, to] of [
       ["empty classes dropped from the list", "const rows = rank.concat(M.tiles.filter((t) => !isNum(valueOf(t, measure))));", "const rows = rank;"],
       ["the count from every class", "const left = rows.length - Math.min(rowsR, rows.length);", "const left = M.tiles.length - Math.min(rowsR, rank.length);"],
       ["no reason on an empty class", "title: isNum(v) ? null : whyNull(t, measure)", "title: null"],
+      ["a class with nothing flagged printed as a bare dash", '!isNum(v) ? (t.n ? DASH : "none flagged") : measure', "!isNum(v) ? DASH : measure"],
     ]) {
       ok(SRC.includes(from), `planted build "${name}" anchors on the served module`);
       const r = await open({ viewport: { width: 2560, height: 1440 }, patch: { [JS]: [[from, to]] } });
       const x = await r.page.evaluate(SIDE);
-      const caught = x.n !== EXP.tiles.length || x.more !== "" || x.titles.slice(withVal).some((t) => t.length === 0);
+      const caught = x.n !== EXP.tiles.length || x.more !== "" || x.titles.slice(withVal).some((t) => t.length === 0) || x.vals.slice(withVal).some((v) => v !== "none flagged");
       ok(caught, `THE PLANTED WRONG BUILD "${name}" FAILS THE FLAGGED SIDE LIST CHECK`);
+      await r.context.close();
+    }
+    for (const [name, from, to] of [
+      ["the third header stays Share under every measure", 'measure === "premium" ? "Share" : "Prem. %"', '"Share"'],
+      ["the third header loses its title", '{ title: "Share of premium" }', "{}"],
+    ]) {
+      ok(SRC.includes(from), `planted build "${name}" anchors on the served module`);
+      const r = await open({ patch: { [JS]: [[from, to]] } });
+      await pick(r.page, "volume");
+      const bad = verify(await r.page.evaluate(INSPECT), EXP, "volume");
+      ok(bad.length > 0, `THE PLANTED WRONG BUILD "${name}" FAILS THE SIDE HEADER CHECK`);
       await r.context.close();
     }
   }
@@ -730,12 +770,12 @@ try {
     await page.focus('.mk-fl-hit[data-id="funds:SPY"]');
     await page.keyboard.press("Escape");
     await page.mouse.move(2, 2);
-    await page.waitForFunction(() => /^Tallest pillar: /.test(document.querySelector(".mk-fl-read").textContent));
+    await page.waitForFunction(() => /^Largest class: /.test(document.querySelector(".mk-fl-read").textContent));
     const g1 = await page.evaluate(INSPECT);
-    ok(g1.hits.every((x) => x.pressed === "false") && /^Tallest pillar: /.test(g1.read) && /flagged\.$/.test(g1.read), "on a phone Escape returns the readout to the leading pillar of the measure: " + g1.read);
+    ok(g1.hits.every((x) => x.pressed === "false") && /^Largest class: /.test(g1.read) && /flagged\.$/.test(g1.read), "on a phone Escape returns the readout to the leading pillar of the measure: " + g1.read);
     await pick(page, "lean");
     const g3 = await page.evaluate(INSPECT);
-    ok(/^Tallest pillar: .*net lean /.test(g3.read) && g3.read !== g1.read, "and the phone line follows the measure switch: " + g3.read);
+    ok(/^Largest class: .*net lean /.test(g3.read) && g3.read !== g1.read, "and the phone line follows the measure switch: " + g3.read);
     await context.close();
     const anchor = "return own ? tileOf(own.id) : b ? b.__t : null;";
     ok(SRC.includes(anchor), 'mutant "tap-by-button" anchors on the served module');
@@ -940,11 +980,12 @@ try {
         tiles: M ? M.tiles.map((t) => ({ id: t.id, group: t.group, label: t.label, basis: t.basis, n: t.n, v: window.FlowsUI.floor.valueOf(t, api.measure_()), lean: t.lean ? t.lean.cat : null, ratio: t.lean ? t.lean.ratio : null, cover: t.lean ? t.lean.cover : null, why: t.leanWhy || null, share: t.share, sess: t.sess ? { read: t.sess.read, of: t.sess.of, prem: t.sess.prem, premN: t.sess.premN, vol: t.sess.vol, volN: t.sess.volN, net: t.sess.net, gross: t.sess.gross, netN: t.sess.netN, whys: t.sess.whys, alias: t.sess.alias } : null })) : [],
         scene: SC ? { hmax: SC.hmax, vMax: SC.vMax, vMin: SC.vMin, scale: SC.scale, hFloor: SC.hFloor, W: SC.W, phone: SC.phone, lines: SC.lines, tiles: SC.tiles.map((s) => ({ id: s.id, row: s.row, col: s.col, x: s.x, v: s.v, h: s.h, lean: s.lean, cap: s.cap, box: s.box })) } : null,
         labels: api.labels().labels.map((l) => ({ text: l.text, box: l.box })), dropped: api.labels().dropped,
-        hits: [...host.querySelectorAll(".mk-fl-hit")].map((b) => ({ id: b.dataset.id, label: b.getAttribute("aria-label") })),
+        hits: [...host.querySelectorAll(".mk-fl-hit")].map((b) => ({ id: b.dataset.id, label: b.getAttribute("aria-label"), tab: b.tabIndex })),
         seg: [...document.querySelectorAll("#mkFloorCard .ui-seg")].map((sg) => [...sg.querySelectorAll(".ui-seg-i")].map((b) => [b.textContent, b.getAttribute("aria-selected"), b.disabled, b.title])),
         canvas: { w: cv.width, h: cv.height, left: cv.left, top: cv.top }, mod: { bottom: mod.bottom, right: mod.right },
         page: { sh: document.documentElement.scrollHeight, ih: innerHeight, sw: document.documentElement.scrollWidth, iw: innerWidth },
-        side: (() => { const sd = host.querySelector(".mk-fl-side"); return sd ? { hidden: sd.hidden, head: (sd.querySelector("h3") || {}).textContent || "", items: [...sd.querySelectorAll(".mk-fl-list li")].map((li) => li.children[0].textContent) } : null; })(),
+        side: (() => { const sd = host.querySelector(".mk-fl-side"); return sd ? { hidden: sd.hidden, head: (sd.querySelector("h3") || {}).textContent || "", items: [...sd.querySelectorAll(".mk-fl-list li")].map((li) => li.children[0].textContent), vals: [...sd.querySelectorAll(".mk-fl-list li")].map((li) => li.children[1].textContent), valTitles: [...sd.querySelectorAll(".mk-fl-list li")].map((li) => li.children[1].getAttribute("title")), cols: [...sd.querySelectorAll(".mk-fl-lh span")].map((x) => x.textContent), colTitle: (sd.querySelector(".mk-fl-lh span:nth-child(3)") || {}).title || null, colCut: [...sd.querySelectorAll(".mk-fl-lh span")].some((x) => x.scrollWidth > x.clientWidth + 1), more: (sd.querySelector(".mk-fl-sn") || {}).textContent || "" } : null; })(),
+        volCell: (() => { const t = [...host.querySelectorAll(".mk-fl-t")].find((x) => /whole-session premium/.test(x.querySelector("caption").textContent)); if (!t) return null; const hd = [...t.querySelectorAll("thead th")].map((x) => x.textContent); const r = [...t.querySelectorAll("tbody tr")].find((x) => x.dataset.id === "rest:market"); if (!r) return null; const c = r.children[hd.indexOf("Volume")]; return { text: c.textContent, title: c.getAttribute("title") }; })(),
         tables: [...host.querySelectorAll(".mk-fl-t")].map((t) => t.querySelector("caption").textContent),
       };
     };
@@ -1086,6 +1127,52 @@ try {
       await context.close();
     }
 
+    const keepRun = async (opts) => {
+      const { context, page } = await open({ nokeep: true, ...opts, funds: { market: full, live: null, now: NOW }, hash: "#view=floor&basis=flagged" });
+      const out = { bad: [] };
+      const act = () => page.evaluate(() => { const a = document.activeElement; return { tag: a ? a.tagName : null, text: a && a.classList.contains("ui-seg-i") ? a.textContent : null, sel: a ? a.getAttribute("aria-selected") : null, role: a ? a.getAttribute("role") : null }; });
+      await page.evaluate(() => { window.__b = document.querySelectorAll("#mkFloorCard .ui-seg")[0]; window.__h = document.querySelectorAll("#mkFloorCard .ui-seg")[1]; });
+      const same = () => page.evaluate(() => ({ b: window.__b === document.querySelectorAll("#mkFloorCard .ui-seg")[0] && window.__b.isConnected, h: window.__h === document.querySelectorAll("#mkFloorCard .ui-seg")[1] && window.__h.isConnected }));
+      const waitBasis = (k) => page.waitForFunction((v) => window.FlowsUI.floor.of(document.getElementById("mkFloor")).basis() === v, k, { timeout: 4000 }).then(() => true, () => false);
+      await page.locator("#mkFloorCard .ui-seg-i", { hasText: "Flagged" }).focus();
+      for (const [key, want, text] of [["ArrowRight", "session", "Session"], ["ArrowLeft", "flagged", "Flagged"], ["ArrowRight", "session", "Session"]]) {
+        await page.keyboard.press(key);
+        if (!(await waitBasis(want))) { out.bad.push(key + " did not switch the basis to " + want); break; }
+        await page.waitForTimeout(350);
+        const g = await act();
+        if (g.text !== text || g.sel !== "true" || g.role !== "tab") out.bad.push(key + " leaves focus on " + JSON.stringify(g));
+        const sm = await same();
+        if (!sm.b) out.bad.push("the Basis control was replaced by " + key);
+        if (!sm.h) out.bad.push("the Height control was detached by " + key);
+      }
+      await page.locator("#mkFloorCard .ui-seg-i", { hasText: "Premium" }).focus();
+      await page.evaluate(() => { window.__p = document.activeElement; window.__m = 0; window.__o = new MutationObserver((l) => { window.__m += l.length; }); window.__o.observe(document.querySelector(".mk-fl-read"), { childList: true, characterData: true, subtree: true }); });
+      for (let i = 0; i < 3; i++) { await page.evaluate(() => { const api = window.FlowsUI.floor.of(document.getElementById("mkFloor")); api.setBasis(api.basis()); }); await page.waitForTimeout(250); }
+      const st = await page.evaluate(() => ({ same: document.activeElement === window.__p && window.__p.isConnected, body: document.activeElement === document.body, muts: window.__m }));
+      if (!st.same || st.body) out.bad.push("a refresh moved focus off the Premium tab: " + JSON.stringify(st));
+      if (st.muts !== 0) out.bad.push("a refresh with unchanged data wrote the readout " + st.muts + " times");
+      const sm2 = await same();
+      if (!sm2.h || !sm2.b) out.bad.push("a refresh replaced or detached a control: " + JSON.stringify(sm2));
+      await page.evaluate(() => { window.FlowsUI.floor.of(document.getElementById("mkFloor")).setBasis("flagged"); });
+      await page.waitForTimeout(300);
+      const after = await page.evaluate(() => window.__m);
+      if (!(after >= 1)) out.bad.push("a change of basis did not write the readout");
+      await context.close();
+      return out.bad;
+    };
+    eq(await keepRun({}), [], "FOCUS STAYS ON THE SEGMENTED CONTROL THE READER OPERATED, REPEAT ARROWS WORK, A REFRESH MOVES NOTHING AND WRITES THE READOUT ONLY WHEN IT CHANGES");
+    for (const [name, from, to] of [
+      ["the Basis control is rebuilt on every refresh", "if (basisSeg && key === basisKey) {", "if (false) {"],
+      ["a refresh detaches and re-inserts the Height control", [["for (const c of [...segBox.children]) if (c !== seg && c !== basisSeg) c.remove();\n      if (basisSeg && basisSeg.parentNode !== segBox) segBox.prepend(basisSeg);\n      if (seg.parentNode !== segBox) segBox.append(seg);", "segBox.replaceChildren(...(basisSeg ? [basisSeg, seg] : [seg]));"], ["basisSeg.pick(at); return; }", "basisSeg.pick(at); mountSegs(); return; }"]]],
+      ["the readout is written on every refresh", "if (read.textContent !== s) read.textContent = s;", "read.textContent = s;"],
+    ]) {
+      const pairs = Array.isArray(from) ? from : [[from, to]];
+      for (const [p] of pairs) ok(SRC.includes(p), "planted build " + name + " anchors on the served module");
+      const bad = await keepRun({ patch: { [JS]: pairs } });
+      console.log("  planted " + name + ": " + (bad[0] || "NOT CAUGHT").slice(0, 120));
+      ok(bad.length > 0, "THE PLANTED WRONG BUILD " + name + " FAILS THE FOCUS CHECKS");
+    }
+
     {
       const quiet = alertsFixture({ n: 0, seed: 2, names: NAMES });
       const { context, page } = await open({ alerts: quiet, funds: { market: full, live: null, now: NOW } });
@@ -1169,17 +1256,17 @@ try {
       for (const t of ["SPY", "QQQ", "XLK", "SPXW", "GLD"]) push(t, "ETF", null, 5e7, 4e7, 3e7, 2e7);
       return rows;
     };
-    const sweepBlock = (factor, { session = full.session } = {}) => {
+    const sweepBlock = (factor, { session = full.session, volFactor = 1.3 } = {}) => {
       const rows = sweepRows();
       const probe = sweepAggregate(rows, { session, totals: null, pages: 1 });
       const base = sessExpected(full).tiles;
       const prem = Object.values(probe.classes).reduce((a, c) => a + c.cp + c.pp, 0) + base.reduce((a, e) => a + (e.premN ? e.prem : 0), 0);
       const vol = Object.values(probe.classes).reduce((a, c) => a + c.cv + c.pv, 0) + base.reduce((a, e) => a + (e.volN ? e.vol : 0), 0);
-      const M = Math.round(prem * factor), V = Math.round(vol * 1.3);
+      const M = Math.round(prem * factor), V = Math.round(vol * volFactor);
       const totals = [{ date: "2026-09-26", call_premium: "1", put_premium: "1" }, { date: session, call_premium: String(Math.round(M * 0.47)), put_premium: String(M - Math.round(M * 0.47)), call_volume: String(Math.round(V / 2)), put_volume: String(V - Math.round(V / 2)) }];
       return { ...full, sweep: sweepAggregate(rows, { session, totals, pages: 1 }) };
     };
-    const swb = sweepBlock(1.25), swbOver = sweepBlock(0.9);
+    const swb = sweepBlock(1.25), swbOver = sweepBlock(0.9), swbVol = sweepBlock(1.25, { volFactor: 0.5 }), swbBig = sweepBlock(2.2);
     {
       const X = sessExpected(swb);
       ok(X.sweep && X.rest > 0 && X.byId.has("stocks:No sector") && X.byId.has("stocks:Technology") && X.byId.has("other:Other ETFs") && X.byId.has("index:Other indices") && X.order[X.order.length - 1] === "rest:market",
@@ -1196,6 +1283,9 @@ try {
             ok(f.note.includes("Every dollar: the classes drawn hold " + fm[0] + " of the market's " + fm[1] + "; the other " + fm[2] + " is in names no class read."), `${w}: the caption accounts for the market in dollars: ${f.note}`);
             const rest = f.hits.find((x) => x.id === "rest:market");
             ok(rest && /feed's own market total less every class read/.test(rest.label) && rest.label.includes("The feed reports this remainder only as a total, with no side."), `${w}: the remainder's pillar says where it comes from and why it has no lean: ${rest && rest.label.slice(0, 200)}`);
+            if (w >= 640) {
+              ok(/^Most premium: /.test(f.read) && !/Largest class: Not read/.test(f.read) && f.read.endsWith(" " + fm[2] + " (" + Math.round(X.rest / X.market * 100) + "%) is in names no class read."), `${w}: the readout names the largest class and states the remainder once, in its own clause: ${f.read}`);
+            } else ok(!/no class read/.test(f.read) && !/Most premium: Not read/.test(f.read), `${w}: the phone line keeps one clause and never leads with the remainder: ${f.read}`);
             const tech = f.hits.find((x) => x.id === "stocks:Technology");
             ok(tech && /6 names/.test(tech.label) && /the feed's screener, swept by premium/.test(tech.label), `${w}: a sector's pillar counts its names and names its source: ${tech && tech.label.slice(0, 200)}`);
           }
@@ -1224,6 +1314,114 @@ try {
       }
     }
 
+    const REST_WHY = "No remainder can be counted from the feed's volume total.";
+    const XB = sessExpected(swbBig);
+    const leadOf = (X, m) => X.tiles.filter((t) => t.group !== "rest" && t.value[m] !== null).sort((x, y) => Math.abs(y.value[m]) - Math.abs(x.value[m]) || (x.id < y.id ? -1 : 1))[0];
+    const bigChecks = async (page, m) => {
+      const f = await page.evaluate(INSPECT_F);
+      const bad = [];
+      const lead = leadOf(XB, m);
+      const stop = f.hits.filter((x) => x.tab === 0);
+      if (stop.length !== 1 || stop[0].id !== lead.id) bad.push("the one tab stop is " + stop.map((x) => x.id) + ", the largest class is " + lead.id);
+      const rest = f.hits.find((x) => x.id === "rest:market");
+      if (!rest || rest.tab === 0) bad.push("the remainder holds the tab stop or has no pillar");
+      if (/Not read/.test(f.read)) bad.push("the readout at rest names the remainder as a leader: " + f.read);
+      if (f.side && !f.side.hidden && f.side.items[0] === "Not read") bad.push("the remainder is the first row of the side list");
+      return bad;
+    };
+    {
+      const bigRest = XB.rest, bigMax = Math.max(...XB.tiles.filter((t) => t.group !== "rest").map((t) => t.prem || 0));
+      ok(bigRest > bigMax, "THE BIG-REMAINDER WORLD: the remainder " + Math.round(bigRest) + " is larger than every class " + Math.round(bigMax));
+      for (const [w, h] of [[1440, 820], [390, 844]]) {
+        const { context, page, errors } = await open({ viewport: { width: w, height: h }, coarse: w < 500, funds: { market: swbBig, live: null, now: NOW }, hash: "#view=floor&basis=session" });
+        for (const m of w > 500 ? ["premium", "volume"] : ["premium"]) {
+          if (m !== "premium") await pick(page, m);
+          eq(await bigChecks(page, m), [], `${w}x${h} ${m}: THE REMAINDER IS NEVER THE LEADER, THE TAB STOP OR THE FIRST SIDE ROW`);
+        }
+        if (w > 500) {
+          await pick(page, "premium");
+          const f = await page.evaluate(INSPECT_F);
+          ok(/^Most premium: /.test(f.read) && /Largest class: /.test(f.read) && f.read.includes(" is in names no class read."), "the readout names the group, the largest class and the remainder apart: " + f.read);
+          await page.focus('.mk-fl-hit[tabindex="0"]');
+          await page.keyboard.press("End");
+          eq(await page.evaluate(() => document.activeElement.dataset.id), "rest:market", "the remainder stays reachable from the keyboard, last");
+        }
+        eq(errors, [], `${w}: no page error in the big-remainder world`);
+        await context.close();
+      }
+      {
+        const from = 't.group !== "rest" && isNum(valueOf(t, measure))';
+        ok(SRC.includes(from), 'mutant "rest-leads" anchors on the served module');
+        const r = await open({ patch: { [JS]: [[from, "isNum(valueOf(t, measure))"]] }, funds: { market: swbBig, live: null, now: NOW }, hash: "#view=floor&basis=session" });
+        const bad = await bigChecks(r.page, "premium");
+        console.log("  planted rest-leads: " + (bad[0] || "NOT CAUGHT").slice(0, 120));
+        ok(bad.length > 0, 'THE PLANTED WRONG BUILD "rest-leads: the remainder allowed to lead the readout and the tab stop" FAILS');
+        await r.context.close();
+      }
+    }
+    const volChecks = async (page, X, expectNone, mustShow) => {
+      const f = await page.evaluate(INSPECT_F);
+      const bad = [];
+      const rest = f.hits.find((x) => x.id === "rest:market");
+      const n = f.tiles.length;
+      if (!rest) return ["no remainder pillar"];
+      if (expectNone) {
+        if (!rest.label.includes(REST_WHY) || /returned no contract count/.test(rest.label)) bad.push("the remainder's sentence does not say why it has no volume: " + rest.label.slice(0, 220));
+        const i = f.side.items.indexOf("Not read");
+        if (i < 0) { if (mustShow) bad.push("the remainder is not in the side list of " + f.side.items.length + " rows (" + f.side.more + ")"); }
+        else if (f.side.vals[i] !== "\u2014" || f.side.valTitles[i] !== REST_WHY || i !== f.side.items.length - 1) bad.push("the remainder's row prints " + f.side.vals[i] + " with title " + f.side.valTitles[i] + " at " + i + " of " + f.side.items.length);
+        f.side.vals.forEach((v, k) => { if (v === "\u2014" && !f.side.valTitles[k]) bad.push("a dash with no reason in row " + k); });
+        const left = /^\+(\d+) more/.exec(f.side.more);
+        if (f.side.items.length + (left ? Number(left[1]) : 0) !== n) bad.push("the side list holds " + f.side.items.length + " and says " + f.side.more + " of " + n + " classes");
+        if (!f.volCell || f.volCell.text !== "\u2014" || f.volCell.title !== REST_WHY) bad.push("the tables' volume cell of the remainder is " + JSON.stringify(f.volCell));
+      } else {
+        const tile = f.tiles.find((t) => t.id === "rest:market");
+        if (!tile || tile.v === null || rest.label.includes(REST_WHY)) bad.push("with a feed volume total the remainder keeps a figure and no reason");
+        if (!f.volCell || f.volCell.title) bad.push("the volume cell of a remainder with a figure carries a title: " + JSON.stringify(f.volCell));
+      }
+      return bad;
+    };
+    {
+      const XV = sessExpected(swbVol);
+      ok(XV.byId.get("rest:market").value.volume === null && XV.byId.get("rest:market").value.premium > 0, "THE VOLUME-TOTAL WORLD: the feed's volume total is below the classes read, so the remainder has premium and no volume");
+      for (const [w, h] of [[1920, 2400], [1440, 820]]) {
+        const { context, page, errors } = await open({ viewport: { width: w, height: h }, funds: { market: swbVol, live: null, now: NOW }, hash: "#view=floor&basis=session" });
+        await pick(page, "volume");
+        eq(await volChecks(page, XV, true, h > 2000), [], `${w}x${h}: UNDER VOLUME THE REMAINDER'S DASH SAYS WHY IN THE READOUT, THE SIDE LIST, THE TABLES AND THE COUNT`);
+        const f = await page.evaluate(INSPECT_F);
+        eq(f.side.cols, ["Class", "Volume", "Prem. %"], `${w}: the session list's third header`);
+        ok(f.side.colTitle === "Share of premium" && !f.side.colCut, `${w}: its title and no truncation`);
+        const rows = f.side.items.length;
+        const vals = f.side.vals;
+        const numeric = XV.tiles.filter((t) => t.value.volume !== null).length;
+        ok(vals.slice(Math.min(numeric, rows)).every((v) => v === "\u2014"), "classes with no volume follow the ranked ones as dashes");
+        await pick(page, "premium");
+        const fp = await page.evaluate(INSPECT_F);
+        eq(fp.side.cols[2], "Share", "under Premium the third header is Share");
+        eq(errors, [], `${w}: no page error`);
+        await context.close();
+      }
+      {
+        const { context, page } = await open({ viewport: { width: 1920, height: 1080 }, funds: { market: swb, live: null, now: NOW }, hash: "#view=floor&basis=session" });
+        await pick(page, "volume");
+        eq(await volChecks(page, null, false), [], "WITH THE FEED'S VOLUME TOTAL the remainder keeps a figure, no title and no reason");
+        await context.close();
+      }
+      const WHYLINE = 'if (t.sess && t.sess.rest && measure !== "premium") return measure === "volume" ? "No remainder can be counted from the feed\'s volume total." : LEAN_WHY.rest;';
+      for (const [name, from, to] of [
+        ["no true reason for a remainder's volume", WHYLINE, ""],
+        ["no-figure classes dropped from the session list", "ordered.slice(0, rowsR).forEach", "rank.slice(0, rowsR).forEach"],
+        ["no reason in the readout", '(x.rest ? " " + whyNull(t, "volume") : "")', '""'],
+      ]) {
+        ok(SRC.includes(from), "planted build " + name + " anchors on the served module");
+        const r = await open({ viewport: { width: 1920, height: 2400 }, patch: { [JS]: [[from, to]] }, funds: { market: swbVol, live: null, now: NOW }, hash: "#view=floor&basis=session" });
+        await pick(r.page, "volume");
+        const bad = await volChecks(r.page, XV, true, true);
+        console.log("  planted " + name + ": " + (bad[0] || "NOT CAUGHT").slice(0, 120));
+        ok(bad.length > 0, "THE PLANTED WRONG BUILD " + name + " FAILS THE VOLUME REASON CHECKS");
+        await r.context.close();
+      }
+    }
     const FUNDS_MUTANTS = [
       ["sum-bases: flagged and session premium added", 't.vals = { premium: s.premN ? s.prem : null,', 't.vals = { premium: s.premN ? s.prem + t.prem : null,', {}, "premium"],
       ["one-scale: session values drawn on the flagged scale", "const vMax = vals.length ? Math.max(...vals) : 0;", "const vMax = vals.length ? Math.max(...vals) + (M.flaggedTotal || 0) : 0;", {}, "premium"],

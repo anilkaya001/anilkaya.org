@@ -537,10 +537,12 @@
     try {
       const q = new URL(location.href).searchParams;
       st.view = !WATCH && q.get("view") === "map" ? "map" : "list";
-      const col = colByKey(q.get("sort"));
+      const kept = q.get("sort") ? null : /(?:^|; )fx_sort=(\w+):(asc|desc)/.exec(document.cookie);
+      const col = colByKey(kept ? kept[1] : q.get("sort"));
       if (!col || !sortable(col)) return;
       st.sortKey = col.key;
-      st.sortDir = q.get("dir") === "asc" ? "asc" : q.get("dir") === "desc" ? "desc" : col.sort.first;
+      const dir = kept ? kept[2] : q.get("dir");
+      st.sortDir = dir === "asc" ? "asc" : dir === "desc" ? "desc" : col.sort.first;
     } catch { st.view = "list"; }
   }
 
@@ -571,7 +573,7 @@
       if (!adhoc) { adhoc = h("option", { "data-adhoc": "1" }); sortSel.append(adhoc); }
       const col = COLS.find((c) => c.key === st.sortKey);
       adhoc.value = want;
-      adhoc.textContent = (col ? col.title || col.label : "This board") + (st.sortDir === "asc" ? ", low to high" : ", high to low");
+      adhoc.textContent = (col ? (st.sortKey === "px" ? "Day change" : col.label) : "This board") + (st.sortDir === "asc" ? ", low to high" : ", high to low");
     }
     sortSel.value = want;
   }
@@ -581,6 +583,7 @@
     if (!col || !sortable(col)) { st.sortKey = null; st.sortDir = "desc"; }
     else { st.sortKey = col.key; st.sortDir = dir === "asc" ? "asc" : "desc"; }
     writeUrl();
+    try { document.cookie = "fx_sort=" + (st.sortKey ? st.sortKey + ":" + st.sortDir + "; Max-Age=31536000" : "; Max-Age=0") + "; Path=/flows; SameSite=Lax"; } catch (e) { void e; }
     paintHead();
     syncSortSelect();
     paintRows(true);
@@ -1000,11 +1003,13 @@
     "Surprise: the log ratio of call-side to put-side volume surprise, each side against this name's own thirty-day norm. 0 is a balanced day for this name; positive means the call side is doing the surprising.",
     "Rel vol: today's share volume against its own recent norm, as the feed reports it. P/C: put contracts traded per call contract, a ratio of the prints and not a positioning estimate.",
     "52w: where the last price sits between the 52-week low and high.",
+    "Price: the last price, with today's change beneath; this heading sorts by the change.",
     "5d: the score over the last five scored sessions, oldest first; a dot is a session the name was not scored.",
     "Back in: the name was outside the band when it was last scored and is inside it now; it came back through the edge.",
   ] : [
     "Score: the composite ranked across every scored name, +100 strongest bullish and −100 strongest bearish. Conv: how much of the evidence agrees; the count behind it is on the name's card.",
     "5d: the score over the last five scored sessions, oldest first; a dot is a session the name was not scored.",
+    "Price: the last price, with today's change beneath; this heading sorts by the change.",
     "Premium: call premium bought minus put premium bought across the session. Move: one standard deviation of the option market's 30-day implied volatility over the board's horizon, on a 252-session year; a priced range, not a forecast.",
     "Dealer γ: blue where dealers are long gamma and hedging damps moves, orange where they are short and hedging amplifies them.",
     "IVR: where 30-day implied volatility sits within its own past year, 0 at the low and 100 at the high. VRP: implied minus realized volatility as a percentile across every eligible name. SI: short interest as a share of float, as a percentile across every eligible name.",

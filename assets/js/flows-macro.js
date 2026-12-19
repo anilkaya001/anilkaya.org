@@ -67,6 +67,8 @@
     if (x === null) return `<span class="mc-chg mut">${DASH}</span>`;
     return `<span class="mc-chg ${toneOf(x)}">${glyphOf(x)} ${F.signed(x, 0)} bp</span>`;
   };
+  const FLAT_BP = 5;
+  const chipOf = (v) => (v === null ? "" : ` <span class="mc-chip ${v < -FLAT_BP ? "bad" : v > FLAT_BP ? "ok" : ""}">${v < -FLAT_BP ? "▼ Inverted" : v > FLAT_BP ? "▲ Normal" : "■ Flat"}</span>`);
   const dashEl = (code) => `<span class="mc-why" title="${esc(say("state.withheld", { reason: why(code) }))}">${DASH}<span class="visually-hidden"> ${esc(say("state.withheld", { reason: why(code) }))}</span></span>`;
   const lack = () => (S.bad && !S.pending ? "The figures could not be read just now." : say("state.pending"));
   const pend = () => `<p class="mc-pend">${esc(lack())}${S.bad && !S.pending ? ' <button type="button" class="mc-all" aria-label="Retry the macro read">Retry</button>' : ""}</p>`;
@@ -246,13 +248,11 @@
     if (!m) return put("curve", pend());
     const r = m.rates;
     if (!r || r.status !== "ok") return put("curve", `<p class="mc-note">${esc(say("state.withheld", { reason: why(r ? r.why : "failed") }))}</p>`);
-    const st = r.spreads.state;
-    const chip = `<span class="mc-chip ${st === "inverted" ? "bad" : st === "normal" ? "ok" : ""}">${st === "inverted" ? "▼ Inverted" : st === "normal" ? "▲ Normal" : "■ Flat"}</span>`;
     const s210 = num(r.spreads.s2s10), s310 = num(r.spreads.s3m10);
-    const line = `<p class="mc-line">${chip} <b>2s10s</b> ${s210 === null ? DASH : F.signed(s210, 0) + " bp"} · <b>3m10s</b> ${s310 === null ? DASH : F.signed(s310, 0) + " bp"}${r.fedFunds ? " · Fed funds " + px(r.fedFunds[0], 2) + "%" : ""}</p>`;
+    const line = `<p class="mc-line"><b>2s10s</b> ${s210 === null ? DASH : F.signed(s210, 0) + " bp"}${chipOf(s210)} · <b>3m10s</b> ${s310 === null ? DASH : F.signed(s310, 0) + " bp"}${chipOf(s310)}${r.fedFunds ? " · Fed funds " + px(r.fedFunds[0], 2) + "%" : ""}</p>`;
     put("curve", `${line}<div class="mc-curvewrap" id="mcCurve"></div><p class="mc-read" id="mcCurveRead" role="status" aria-live="polite"></p>`);
     srcSet("curve", srcNightly());
-    $("mcA-curve").hidden = false;
+    $("mcM-curve").dataset.table = "1";
     drawCurve();
   }
   function drawCurve() {
@@ -268,7 +268,7 @@
     if (!r || r.status !== "ok") return put("sprd", `<p class="mc-note">${esc(say("state.withheld", { reason: why(r ? r.why : "failed") }))}</p>`);
     const sp = r.spreads;
     const row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
-    put("sprd", `<dl class="mc-kv">${row("2s10s", num(sp.s2s10) === null ? dashEl("dates") : F.signed(sp.s2s10, 0) + " bp")}${row("3m10s", num(sp.s3m10) === null ? dashEl("dates") : F.signed(sp.s3m10, 0) + " bp")}${row("State", esc(sp.state || DASH))}${row("Fed funds", r.fedFunds ? px(r.fedFunds[0], 2) + "%" : DASH)}</dl><p class="mc-note">${esc(say("rates.state." + (sp.state || "flat")))}</p>`);
+    put("sprd", `<dl class="mc-kv">${row("2s10s", num(sp.s2s10) === null ? dashEl("dates") : F.signed(sp.s2s10, 0) + " bp")}${row("3m10s", num(sp.s3m10) === null ? dashEl("dates") : F.signed(sp.s3m10, 0) + " bp" + chipOf(num(sp.s3m10)))}${row("State (2s10s)", esc(sp.state || DASH))}${row("Fed funds", r.fedFunds ? px(r.fedFunds[0], 2) + "%" : DASH)}</dl><p class="mc-note">${esc(say("rates.state." + (sp.state || "flat")))}</p>`);
     srcSet("sprd", srcNightly());
   }
 
@@ -572,8 +572,13 @@
     mods.forEach((m) => { m.classList.toggle("is-off", (fit !== "XS" && S.solo === null && !shown.includes(m)) || (S.solo !== null && S.solo !== m.dataset.m) || DROPPED[fit].includes(m.dataset.m)); if (S.solo === m.dataset.m) m.setAttribute("data-on", ""); else m.removeAttribute("data-on"); });
     if (S.solo !== null) root.dataset.solo = S.solo; else root.removeAttribute("data-solo");
     sub.hidden = entries.length < 2;
-    sub.innerHTML = entries.map(([k, l]) => `<button type="button" role="tab" data-sub="${k}" aria-selected="${(S.solo || "") === k}">${esc(l)}</button>`).join("");
-    sub.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { S.solo = b.dataset.sub || null; decide(); fitAll(); drawCurve(); }));
+    const sig = entries.map((e) => e.join("|")).join(",");
+    if (sub.dataset.sig !== sig) {
+      sub.dataset.sig = sig;
+      sub.innerHTML = entries.map(([k, l]) => `<button type="button" role="tab" data-sub="${k}">${esc(l)}</button>`).join("");
+      sub.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { S.solo = b.dataset.sub || null; decide(); fitAll(); drawCurve(); }));
+    }
+    sub.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String((S.solo || "") === b.dataset.sub)));
     const cells = [...document.querySelectorAll(".mc-cell")];
     const mark = fit === "XS" && document.body.dataset.design === "2" ? "X" : fit;
     cells.forEach((c) => { c.hidden = !c.dataset.fits.includes(mark); });

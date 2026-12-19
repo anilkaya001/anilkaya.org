@@ -119,6 +119,7 @@
     else if (fam && FAM[fam]) { st.family = fam; st.userFamily = true; }
     const e = q.get("expiry");
     if (e && /^\d{4}-\d{2}-\d{2}$/.test(e)) st.expiry = e;
+    if (e) st.askedExp = e.slice(0, 10);
     const b = q.get("basis");
     if (BASES.includes(b)) st.basis = b;
     const legs = String(q.get("legs") || "").split(",").filter(Boolean).map(parseLeg).filter(Boolean);
@@ -188,7 +189,12 @@
       UI.freshness({ sessionDate: out.body.asOf, generatedAt: out.body.generatedAt, source: "strategy" });
       if (live && out.age !== null) UI.freshness({ readAt: new Date(Date.now() - out.age * 1000).toISOString(), live: true });
       const list = expiries();
-      if (!list.some((e) => e.expiry === st.expiry)) st.expiry = pickExpiry(st.family);
+      if (!list.some((e) => e.expiry === st.expiry)) {
+        const asked = st.expiry || st.askedExp;
+        st.expiry = pickExpiry(st.family);
+        st.expNote = asked && st.expiry ? asked + " is not listed. Showing " + F.day(st.expiry) + "." : null;
+        if (st.expNote) UI.announce(st.expNote);
+      }
       if (st.family && MULTI.has(st.family)) st.back = backFor(st.family, st.expiry);
     }
     paint();
@@ -642,6 +648,8 @@
     const list = expiries();
     const none = !list.length && st.ctx && st.ctx.expiryStatus === "quiet";
     el.expRow.hidden = !list.length && !none;
+    if (el.expNote) el.expNote.remove();
+    el.expNote = st.expNote ? el.pick.appendChild(h("p", { class: "tl-lbl tl-exph tl-exn" }, st.expNote)) : null;
     if (!list.length) { el.exp.replaceChildren(...(none ? [h("span", { class: "tl-lbl" }, "None listed. Try another symbol.")] : [])); return; }
     const fam = !st.custom && st.family ? FAM[st.family] : null;
     const w = fam && fam.window;
@@ -681,7 +689,8 @@
     const fam = FAM[id];
     const e = expiries().find((x) => x.expiry === st.expiry);
     const fits = e && e.dte !== null && fam.window && e.dte >= fam.window.min && e.dte <= fam.window.max && (!fam.minDte || e.dte >= fam.minDte);
-    if (!fits && st.ctx) { st.expiry = pickExpiry(id); st.expShown = false; }
+    st.expNote = null;
+    if (!fits && st.ctx) { st.expiry = pickExpiry(id); st.expShown = false; st.expNote = "Moved to " + F.day(st.expiry) + " for " + NAMES[id].toLowerCase() + "."; }
     st.back = MULTI.has(id) ? backFor(id, st.expiry) : "";
     if (MULTI.has(id) && !st.back) st.why = { state: "unavailable", keep: true, reason: T("no-back", { s: NAMES[id].toLowerCase(), d: F.day(st.expiry) }) };
     st.legs = [];
@@ -693,6 +702,7 @@
 
   function setExpiry(e) {
     if (e === st.expiry) return;
+    st.expNote = null;
     st.expiry = e;
     st.why = null;
     if (!st.custom && st.family && MULTI.has(st.family)) {
@@ -1079,6 +1089,11 @@
     if (l.qty <= 0) st.legs.splice(i, 1);
     toCustom();
     reprice();
+    said(l.qty > 0 ? legName(l) : "Removed leg");
+  }
+  function said(w) {
+    const m = st.mods, v = (x) => { const n = x.querySelector(".ui-metric-n"); return n ? n.dataset.value || n.textContent : DASH; };
+    UI.announce(w + ". " + m.cost._label + " " + v(m.cost) + ", max loss " + v(m.maxL) + ".");
   }
   function flip(i) {
     const l = st.legs[i];
@@ -1086,21 +1101,23 @@
     l.side = -l.side;
     toCustom();
     reprice();
-    const m = st.mods, v = (w) => { const n = w.querySelector(".ui-metric-n"); return n ? n.dataset.value || n.textContent : DASH; };
-    UI.announce(legName(l) + ". " + m.cost._label + " " + v(m.cost) + ", max loss " + v(m.maxL) + ".");
+    said(legName(l));
+    const m = st.mods;
     const b = m.legs.querySelector('[data-leg="' + i + '"] .tl-bs');
     if (b) b.focus({ preventScroll: true });
   }
-  function removeLeg(i) { st.legs.splice(i, 1); toCustom(); reprice(); }
+  function removeLeg(i) { const l = st.legs.splice(i, 1)[0]; toCustom(); reprice(); said("Removed " + legName(l)); }
   function addLeg() {
     const e = st.setup && st.setup.expiries.get(st.expiry);
     const S = spot();
     const ks = e ? e.callStrikes : (st.books.get(st.expiry) ? st.books.get(st.expiry).calls.map((r) => r.k) : []);
     if (!ks.length || S === null) return;
     const K = ks.reduce((b, k) => (Math.abs(k - S) < Math.abs(b - S) ? k : b), ks[0]);
-    st.legs.push({ type: "C", K, side: 1, qty: 1, expiry: st.expiry });
+    const l = { type: "C", K, side: 1, qty: 1, expiry: st.expiry };
+    st.legs.push(l);
     toCustom();
     reprice();
+    said("Added " + legName(l));
   }
   function reprice() { st.moved = true; st.domain = null; price(); paint(); }
 
@@ -1535,7 +1552,7 @@
     }
     input.removeAttribute("aria-invalid");
     if (t === st.t && st.ctx) { st.books.clear(); st.setupKey = ""; loadContext(true); return; }
-    Object.assign(st, { t, ctx: null, ctxErr: null, expiry: "", back: "", legs: [], urlLegs: null, setup: null, setupKey: "", res: null, mf: null, why: null, tileShown: false, expShown: false, moved: false });
+    Object.assign(st, { t, ctx: null, ctxErr: null, expiry: "", back: "", legs: [], urlLegs: null, setup: null, setupKey: "", res: null, mf: null, why: null, tileShown: false, expShown: false, moved: false, expNote: null, askedExp: "" });
     if (st.custom) { st.custom = false; st.family = null; st.userFamily = false; }
     else if (st.engineFamily) { st.family = null; st.engineFamily = false; }
     st.books.clear(); st.bookErr.clear(); st.pending.clear();

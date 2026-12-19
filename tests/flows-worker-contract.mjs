@@ -134,7 +134,9 @@ try {
 
     const a = await unknown.text();
     const b = await wrongPw.text();
-    eq(a, b, "the two failures are byte-identical — the response cannot enumerate the roster");
+    const unechoed = (t) => t.replace(/(<input id="u"[^>]*?) value="[^"]*"/, "$1");
+    eq(unechoed(a), unechoed(b), "the two failures are byte-identical but for the name the reader typed — the response cannot enumerate the roster");
+    ok(a.includes('value="nosuchperson"') && b.includes('value="' + FLOWS_TEST_USER + '"'), "and each echoes only the name that was sent");
     ok(!a.includes(BOARD_MARKER), "a failed sign-in never renders the board");
   }
 
@@ -1564,6 +1566,14 @@ try {
     ok(html.includes("&lt;img"), "it appears as text");
     ok(html.includes("&amp;"), "ampersands are escaped too");
     ok(loginPage().includes('action="/flows/login"'), "the ordinary page is unaffected");
+    const named = loginPage({ error: "x", name: '"&<' });
+    ok(named.includes('value="&quot;&amp;&lt;"'), "a typed name is echoed as an escaped attribute value");
+    ok(named.includes("autofocus") && /<input id="p"[^>]*autofocus/.test(named), "and focus goes to the password");
+    for (const plain of [loginPage({ error: "x" }), loginPage()]) ok(!/ value=/.test(plain) && !plain.includes("autofocus"), "a page with no name carries no value and no autofocus");
+    const STALE = "<style>@supports selector(:user-invalid)";
+    ok(loginPage({ error: "x", name: "a" }).includes(STALE), "a refusal that echoes a name carries the rule that clears the stale alert");
+    ok(!loginPage({ error: "x" }).includes(STALE) && !loginPage().includes(STALE), "and a page with no name does not");
+    ok(!loginPage({ error: "x" }).includes("<style>"), "the throttle refusal adds no inline style");
   }
 
   {
@@ -1640,9 +1650,10 @@ try {
       const unknown = await signIn(w, "ghost-user", FLOWS_PASSWORD, "198.51.100.4");
       ok(wrong.status === 401 && lapsed.status === 401 && unknown.status === 401,
          "AN END DATE IN THE PAST IS REFUSED at sign-in, even with the right password");
-      const [wb, lb, ub] = await Promise.all([wrong, lapsed, unknown].map((r) => r.text()));
+      const bare = (t) => t.replace(/(<input id="u"[^>]*?) value="[^"]*"/, "$1");
+      const [wb, lb, ub] = await Promise.all([wrong, lapsed, unknown].map(async (r) => bare(await r.text())));
       ok(lb === wb && lb === ub,
-         "with a body byte-identical to a wrong password's and an unknown name's, so it enumerates nothing");
+         "with a body byte-identical to a wrong password's and an unknown name's but for the name typed, so it enumerates nothing");
 
       const lapsedCookie = await signFlowsSession("lapsed", SESSION_SECRET, 600, "1");
       eq((await board(w, lapsedCookie)).status, 401, "a lapsed member's live session is refused by the API");

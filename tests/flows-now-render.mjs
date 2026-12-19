@@ -149,6 +149,7 @@ const layout = (page) => page.evaluate(() => {
     strays: [...host.querySelectorAll("tr, .pw-more, .pw-empty")].filter((e) => !inHost(e.getBoundingClientRect())).length,
     over: Math.max(host.scrollHeight - host.clientHeight, host.scrollWidth - host.clientWidth),
     gap: more ? hr.bottom - more.getBoundingClientRect().bottom : null, rowH: first ? first.getBoundingClientRect().height : 0,
+    heads: [...host.querySelectorAll("thead th")].map((th) => th.textContent.trim()),
     rows: [...host.querySelectorAll("tbody tr")].map((tr) => ({ key: tr.dataset.key, cells: [...tr.cells].map((c) => c.textContent.trim()), titles: [...tr.cells].map((c) => c.title) })),
     count: (document.getElementById("pwCount") || {}).textContent || "", countTitle: (document.getElementById("pwCount") || {}).title || "", status: (document.getElementById("pwStatus") || {}).textContent || "",
     back: back ? back.getAttribute("href") : null,
@@ -165,7 +166,7 @@ function screenProblems(s, tag) {
   return bad;
 }
 
-async function paintProblems({ viewport, coarse = false, patch = null, alerts = ALERTS, carried = "Carried 12 of at least 200 seen", read = /^12 flagged windows read (\d{4}-\d{2}-\d{2} )?03:49 TRT, largest premium first\.( Carried 12 of at least 200 seen\.)?$/ }) {
+async function paintProblems({ viewport, coarse = false, patch = null, alerts = ALERTS, carried = "Carried 12 of at least 200 seen", read = /^12 flagged windows read (\d{4}-\d{2}-\d{2} )?03:49 TRT(, newest window from \d{4}-\d{2}-\d{2})?, largest premium first\.( Carried 12 of at least 200 seen\.)?$/ }) {
   const bad = [];
   const tag = viewport.width + "x" + viewport.height;
   const { context, page, errors } = await open({ viewport, coarse, patch, alerts });
@@ -174,6 +175,7 @@ async function paintProblems({ viewport, coarse = false, patch = null, alerts = 
     const s = await layout(page);
     bad.push(...screenProblems(s, tag));
     const n = s.rows.length;
+    if (JSON.stringify(s.heads) !== JSON.stringify(["Ticker", "Type", "Strike", "Expiry", "Premium", "Lean", "TRT"])) bad.push(tag + ": the column headings are " + s.heads.join(", ") + ", not Ticker, Type, Strike, Expiry, Premium, Lean, TRT");
     const total = SORTED.length;
     const want = SORTED.slice(0, n);
     if (!n) bad.push(tag + ": no row fits");
@@ -273,12 +275,17 @@ async function stateProblems() {
 }
 
 const FIXED = Date.parse("2026-12-19T09:00:00.000Z");
+const SAME_DAY = { ...ALERTS, readAt: "2026-01-01T00:49:10.000Z" };
+const NEXT_DAY = { ...ALERTS, readAt: "2026-01-02T00:45:00.000Z" };
 
 async function statusProblems(patch = null) {
   const bad = [];
   const cases = [
-    ["a read from today", { alerts: ALERTS, now: FIXED }, /^12 flagged windows read 03:49 TRT, largest premium first\. Carried 12 of at least 200 seen\.$/],
-    ["a read from yesterday", { alerts: ALERTS, now: FIXED + 86400e3 }, /^12 flagged windows read 2026-12-19 03:49 TRT, largest premium first\. Carried 12 of at least 200 seen\.$/],
+    ["a read from today", { alerts: ALERTS, now: FIXED }, /^12 flagged windows read 2026-12-19 03:49 TRT, newest window from 2026-01-01, largest premium first\. Carried 12 of at least 200 seen\.$/],
+    ["a read from yesterday", { alerts: ALERTS, now: FIXED + 86400e3 }, /^12 flagged windows read 2026-12-19 03:49 TRT, newest window from 2026-01-01, largest premium first\. Carried 12 of at least 200 seen\.$/],
+    ["a read and windows of one TRT day, read today", { alerts: SAME_DAY, now: Date.parse("2026-01-01T09:00:00Z") }, /^12 flagged windows read 03:49 TRT, largest premium first\. Carried 12 of at least 200 seen\.$/],
+    ["a read and windows of one TRT day, read yesterday", { alerts: SAME_DAY, now: Date.parse("2026-01-01T09:00:00Z") + 86400e3 }, /^12 flagged windows read 2026-01-01 03:49 TRT, largest premium first\. Carried 12 of at least 200 seen\.$/],
+    ["a read after TRT midnight over the session's windows", { alerts: NEXT_DAY, now: Date.parse("2026-01-02T09:00:00Z") }, /^12 flagged windows read 2026-01-02 03:45 TRT, newest window from 2026-01-01, largest premium first\. Carried 12 of at least 200 seen\.$/],
     ["a read with no time", { alerts: { rows: ROWS }, now: FIXED }, /^12 flagged windows, largest premium first\.$/],
   ];
   for (const [name, o, re] of cases) {
@@ -522,10 +529,14 @@ async function tapProblems({ viewport, minWidth, patch = null }) {
 const WIDE = { width: 1440, height: 820 };
 const WIDE_SHORT = { width: 1440, height: 560 };
 const MUTANTS = [
+  ["the Type column is headed Side again", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [['["Type", "pw-c-s", ""]', '["Side", "pw-c-s", ""]']] }) })],
   ["the rows are sorted smallest premium first", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [["return y.p - x.p;", "return x.p - y.p;"]] }) })],
   ["the lean words are swapped", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [['? "bullish" : "bearish"', '? "bearish" : "bullish"']] }) })],
   ["times are shown in UTC", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [['timeZone: "Europe/Istanbul", hour: "2-digit"', 'timeZone: "UTC", hour: "2-digit"']] }) })],
-  ["the status line prints the browser's clock", () => statusProblems(anchored({ [SCRIPT]: [["const at = window.FlowsUI.F.when(a.readAt, Date.now());", 'const at = CLOCK.format(Date.now()) + " TRT";']] }))],
+  ["the status line prints the browser's clock", () => statusProblems(anchored({ [SCRIPT]: [["const at = F.when(a.readAt, far ? null : Date.now());", 'const at = CLOCK.format(Date.now()) + " TRT";']] }))],
+  ["the windows' day is never compared with the read's", () => statusProblems(anchored({ [SCRIPT]: [["const far = w > 0 && F.trtDay(w) !== F.trtDay(a.readAt);", "const far = false;"]] }))],
+  ["the clause names the read's day", () => statusProblems(anchored({ [SCRIPT]: [['", newest window from " + F.trtDay(w)', '", newest window from " + F.trtDay(a.readAt)']] }))],
+  ["the date is dropped when the windows are of another day", () => statusProblems(anchored({ [SCRIPT]: [["F.when(a.readAt, far ? null : Date.now())", "F.when(a.readAt, Date.now())"]] }))],
   ["the premium goes back to one decimal of a million", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [["(i === 2 && n < 100 ? 2 : [0, 0, 1, 1, 1][i])", "[0, 0, 1, 1, 1][i]"]] }) })],
   ["the premium cell carries no exact dollars", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [[': "$" + window.FlowsUI.F.int(w.prem));', ': "");']] }) })],
   ["a mixed window is read as not stated", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [["key: x.side, why };", 'key: "nosd", why };']] }) })],
@@ -549,7 +560,7 @@ try {
   for (const [w, h, coarse] of SIZES) {
     eq(await paintProblems({ viewport: { width: w, height: h }, coarse }), [], `${w}x${h}: THE FLAGGED WINDOWS FILL ONE SCREEN, LARGEST PREMIUM FIRST, LEAN BY CONVENTION, TIMES IN TRT, BACK TO MARKET ON THE NETWORK`);
   }
-  eq(await statusProblems(), [], "THE STATUS LINE PRINTS THE PAYLOAD'S READ TIME IN TRT WITH ITS DATE WHEN IT IS NOT TODAY, AND NO CLAUSE WHEN THE PAYLOAD HAS NONE");
+  eq(await statusProblems(), [], "THE STATUS LINE PRINTS THE PAYLOAD'S READ TIME IN TRT WITH ITS DATE WHEN IT IS NOT TODAY OR WHEN THE NEWEST WINDOW IS FROM ANOTHER TRT DAY, NAMES THAT DAY, AND HAS NO CLAUSE WHEN THE PAYLOAD HAS NONE");
   eq(await carryProblems(), [], "THE COUNT'S TITLE SAYS HOW MANY WINDOWS THE LIST CARRIES OF HOW MANY THE FEED SAW, AND NOTHING WHEN IT CARRIES THEM ALL");
   eq(await popoverProblems({ viewport: WIDE_SHORT }), [], "SHOW ALL OPENS A POPOVER WITH EVERY CARRIED WINDOW, LARGEST PREMIUM FIRST, AND ESCAPE RETURNS TO IT");
   eq(await popoverProblems({ viewport: { width: 390, height: 844 }, coarse: true }), [], "SHOW ALL WORKS THE SAME ON A PHONE");

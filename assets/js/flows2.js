@@ -28,7 +28,7 @@
   const sideOf = (r) => SIDE_SAID[F.askShare([r]).side] || "Unsided";
   const tickerHref = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
 
-  const state = { done: 0, failed: 0 };
+  const state = { done: 0, bad: new Set() };
   const PANES = {};
 
   function say(host, text, retry) {
@@ -50,7 +50,7 @@
     const run = async () => {
       hosts.forEach((h) => say(h, "Loading…"));
       let body;
-      try { body = await read(path); } catch { state.failed++; hosts.forEach((h) => say(h, "This could not be read. Try again.", run)); settle(); return; }
+      try { body = await read(path); state.bad.delete(path); } catch { state.bad.add(path); hosts.forEach((h) => say(h, "This could not be read. Try again.", run)); settle(); return; }
       if (!body || body.status === "pending") hosts.forEach((h) => say(h, "Not published yet for this session."));
       else draw(body, hosts);
       fit();
@@ -60,15 +60,18 @@
     return run();
   }
 
+  const report = () => { $("f2Status").textContent = state.bad.size ? "The session is shown; some panels could not be read." : "The session is shown."; };
+
   function settle() {
     state.done++;
     if (state.done >= Object.keys(PANES).length) {
       $("f2").dataset.ready = "1";
-      $("f2Status").textContent = state.failed ? "The session is shown; some panels could not be read." : "The session is shown.";
+      report();
     }
   }
 
   function fit() {
+    for (const s of document.querySelectorAll("#f2 .f2-ps")) s.title = s.textContent;
     for (const box of document.querySelectorAll("#f2 .f2-rows")) {
       const rows = [...box.children];
       box.hidden = false;
@@ -77,15 +80,15 @@
       if (more) more.remove();
       if (box.offsetParent === null) continue;
       const head = rows[0] && rows[0].classList.contains("f2-rh") ? 1 : 0;
-      const all = rows.length - head;
+      const all = Number(box.dataset.of) || rows.length - head;
       let shown = rows.length;
       while (shown > 1 && box.scrollHeight > box.clientHeight + 1) rows[--shown].hidden = true;
-      if (head && shown <= head) { box.hidden = true; continue; }
-      if (shown < rows.length) {
+      if (head && shown <= head) { box.hidden = true; box.after(el("div", "f2-note f2-more", "Showing 0 of " + all)); continue; }
+      if (shown < rows.length || all > shown - head) {
         const note = el("div", "f2-note f2-more", `Showing ${shown - head} of ${all}`);
         box.after(note);
         while (shown > 1 && box.scrollHeight > box.clientHeight + 1) { rows[--shown].hidden = true; note.textContent = `Showing ${shown - head} of ${all}`; }
-        if (head && shown <= head) { box.hidden = true; note.remove(); }
+        if (head && shown <= head) { box.hidden = true; note.textContent = "Showing 0 of " + all; }
       }
     }
   }
@@ -101,13 +104,13 @@
     hero.replaceChildren();
     hero.append(el("div", "f2-hero", money(s.total)));
     const dl = el("dl", "f2-stats");
-    dl.append(stat("Calls", money(calls)), stat("Puts", money(puts)),
-      stat("Net premium, screened", money(m.premium && m.premium.net, true), tone(m.premium && m.premium.net).trim()),
+    dl.append(stat("Calls, gross", money(calls)), stat("Puts, gross", money(puts)),
+      stat("Net by name", money(m.premium && m.premium.net, true), tone(m.premium && m.premium.net).trim()),
       stat("Leaning up / down", m.breadth && num(m.breadth.bull) !== null && num(m.breadth.bear) !== null ? m.breadth.bull + " / " + m.breadth.bear : DASH),
       stat("Put to call, premium", m.pcr && num(m.pcr.premium) !== null ? F.px(m.pcr.premium, 2) : DASH));
     hero.append(dl);
-    hero.append(el("div", "f2-note", fu ? `${st.n} screened names and ${fu.n} of ${fu.of} funds and index options` : `${num(st.n) === null ? DASH : st.n} screened names; funds not read`));
-    if (typeof m.sessionDate === "string") { const b = document.createElement("b"); b.textContent = F.day(m.sessionDate); $("f2Stamp").replaceChildren("Session ", b, m.generatedAt ? " · written " + F.time(m.generatedAt) : ""); }
+    hero.append(el("div", "f2-note", fu ? `Gross: ${st.n} names, ${fu.n} of ${fu.of} funds and index options. Net: ${num(m.premium && m.premium.priced) ?? DASH} names only.` : `${num(st.n) === null ? DASH : st.n} screened names; funds not read`));
+    if (typeof m.sessionDate === "string") { const b = document.createElement("b"); b.textContent = F.day(m.sessionDate); $("f2Stamp").replaceChildren("Session ", b, m.generatedAt ? " · written " + (F.stamp(m.generatedAt) || DASH) : ""); }
     VOL.market = m.vol || {};
     paintVol(vol);
   }
@@ -162,9 +165,10 @@
       if (W < 60 || H < 40) return;
       const lo = Math.min(0, ...pts.map((q) => q.v)), hi = Math.max(0, ...pts.map((q) => q.v));
       const span = hi - lo || 1, t0 = pts[0].at, t1 = last.at;
-      const X = (at) => 2 + ((at - t0) / (t1 - t0)) * (W - 4), Y = (v) => 6 + ((hi - v) / span) * (H - 24);
+      const X = (at) => 48 + ((at - t0) / (t1 - t0)) * (W - 50), Y = (v) => 6 + ((hi - v) / span) * (H - 24);
       const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Net premium through the session, ending at ${money(last.v, true)}` });
-      svg.append(sv("line", { class: "f2-zero", x1: 0, x2: W, y1: Y(0), y2: Y(0) }));
+      svg.append(sv("line", { class: "f2-zero", x1: 46, x2: W, y1: Y(0), y2: Y(0) }));
+      for (const v of new Set([hi, lo, 0])) if (v === 0 || Math.abs(Y(v) - Y(0)) >= 12) svg.append(sv("text", { class: "f2-tick", x: 0, y: Y(v) + 4 }, v === 0 ? "0" : money(v, false)));
       svg.append(sv("polyline", { class: "f2-line", points: pts.map((q) => Math.round(X(q.at) * 10) / 10 + "," + Math.round(Y(q.v) * 10) / 10).join(" ") }));
       svg.append(sv("text", { class: "f2-tick", x: 2, y: H - 2 }, F.time(t0)), sv("text", { class: "f2-tick", x: W - 2, y: H - 2, "text-anchor": "end" }, F.time(t1)));
       plot.append(svg);
@@ -232,11 +236,12 @@
 
   const DIR_SAID = { bull: ["Bullish", " f2-up"], bear: ["Bearish", " f2-down"], neutral: ["Neutral", ""] };
   function drawIdeas(body, [host]) {
-    const rows = (body.status === "ok" && Array.isArray(body.rows) ? body.rows : [])
+    const all = (body.status === "ok" && Array.isArray(body.rows) ? body.rows : [])
       .filter((r) => r && typeof r.t === "string" && typeof r.structure === "string")
-      .map((r, i) => ({ r, i })).sort((a, b) => (num(b.r.grade) ?? -1) - (num(a.r.grade) ?? -1) || a.i - b.i).slice(0, 8).map((x) => x.r);
+      .map((r, i) => ({ r, i })).sort((a, b) => (num(b.r.grade) ?? -1) - (num(a.r.grade) ?? -1) || a.i - b.i).map((x) => x.r), rows = all.slice(0, 8);
     if (!rows.length) return say(host, "The engine cleared no structure for this session.");
     const box = el("div", "f2-rows");
+    box.dataset.of = all.length;
     for (const r of rows) {
       const row = el("a", "f2-row c4i");
       row.href = tickerHref(r.t);
@@ -247,7 +252,8 @@
     host.replaceChildren(box);
   }
 
-  const NEWS_TABS = { ideas: ["Ideas", "The engine's lead structure by name"], news: ["News", "Latest headlines"] };
+  const NEWS_TABS = { ideas: ["Ideas", "Best grade first, then by name"], news: ["News", "Latest headlines"] };
+  $("f2newsS").textContent = NEWS_TABS.ideas[1];
   for (const b of $("f2NewsTabs").querySelectorAll("button")) b.addEventListener("click", () => {
     const p = b.dataset.p;
     for (const x of $("f2NewsTabs").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
@@ -273,16 +279,17 @@
   }
 
   function drawNext(e, [host]) {
-    const rows = nextEvents(e.rows, 7);
+    const all = nextEvents(e.rows, Infinity), rows = all.slice(0, 7);
     if (!rows.length) return say(host, "No report is dated in the window ahead.");
     const box = el("div", "f2-rows");
+    box.dataset.of = all.length;
     for (const r of rows) {
       const row = el("a", "f2-row c3"); row.href = tickerHref(r.t);
       row.append(el("b", "", r.t), el("span", "m", F.day(r.d)), el("span", "n", num(r.im) === null ? DASH : "±" + pct(r.im, 1)));
       box.append(row);
     }
     host.replaceChildren(box);
-    $("f2nextS").textContent = "Earnings ahead, with the move the options imply";
+    $("f2nextS").textContent = "Date and implied move";
   }
 
   for (const b of $("f2Seg").querySelectorAll("button")) b.addEventListener("click", () => {
@@ -409,12 +416,16 @@
     hosts.forEach((h) => say(h, "Loading…"));
     try {
       const boards = await Promise.all([read("/api/flows/board?side=long"), read("/api/flows/board?side=short")]);
+      state.bad.delete("levels");
+      report();
       if (boards.every((b) => !b || b.status === "pending")) { LV.state = "idle"; hosts.forEach((h) => say(h, "Not published yet for this session.")); return; }
       LV.rows = levelRows(boards);
       LV.state = "ok";
       drawLevels();
     } catch {
       LV.state = "idle";
+      state.bad.add("levels");
+      report();
       hosts.forEach((h) => say(h, "This could not be read. Try again.", loadLevels));
     }
   }

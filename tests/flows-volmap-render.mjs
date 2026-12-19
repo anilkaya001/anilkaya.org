@@ -189,8 +189,11 @@ const WORLDS = {
         return a === (r.atm === null ? DASH : pct(r.atm)) + (r.history && r.history.pct !== null ? " · " + pct(r.history.pct, 0) : "") && rr === (r.rr25 === null ? DASH : pts(r.rr25)) && q === (r.n === null ? DASH : r.n + (r.fitInSpread === null ? "" : " · " + pct(r.fitInSpread, 0)));
       }));
       rule("the tiles print the model's figures", JSON.stringify(f.tiles.map((t) => [t[0], t[1]])) === JSON.stringify(tileWant(MODEL)) && f.tiles.every((t) => t[3] === false && t[2].length > 0));
-      const first = openingRow(MODEL);
-      rule("at rest the line under the map reads the opening expiry", f.read.startsWith(dayOf(first.expiry) + " · " + first.dte + "d: at the money " + pct(first.atm)) && f.read.includes(px(first.lo) + " to " + px(first.hi)) && f.sel === 0);
+      const pageExp = await w.page.evaluate((card) => { const g = window.FlowsUI.tickerGlance.model; const xp = g.expiries(card, window.FlowsQuant); return xp && xp.rows ? g.defaultExpiry(xp.rows) : null; }, CARD);
+      const first = MODEL.rows.find((r) => r.expiry === pageExp && r.sd !== null) || openingRow(MODEL);
+      rule("the page names a default expiry the map has a row for", typeof pageExp === "string" && MODEL.rows.some((r) => r.expiry === pageExp && r.sd !== null), pageExp);
+      rule("at rest the line names the page's expiry", f.read.startsWith(dayOf(first.expiry) + " · " + first.dte + "d: at the money " + pct(first.atm)) && f.read.includes(px(first.lo) + " to " + px(first.hi)) && f.sel === 0);
+      rule("the foot says the expiry holding the report is not mapped", f.foot.includes("The expiry holding the report, " + dayOf(MODEL.event.expiry) + ", is not mapped.") && !/falls after the last expiry/.test(f.foot), f.foot);
       rule("every label is 11 px, inside the drawing and readable on its ground", f.sizes.join() === "11px" && f.clipped.length === 0 && f.textContrast >= 4.5 && f.texts.length > 12);
       rule("nothing runs past the page and the drawing fills its stage", f.overflow === false && near(f.vbW, f.stageW, 1) && near(f.svgW, f.stageW, 1));
       rule("the price axis is ticked in prices with the spot named", f.ticks.length >= 4 && f.ticks.every((t) => /^\d+(\.\d\d)?$/.test(t)) && f.texts.some((t) => t.cls === "vm-spot-t" && t.full === "Spot " + px(MODEL.spot)));
@@ -261,6 +264,65 @@ const WORLDS = {
       rule("on a phone no segmented label fills its knob edge to edge", segs.length === 2 && segs.every((sg) => sg.items.every((b) => b.pl >= 8 && b.pr >= 8 && b.w >= b.t + 16)), JSON.stringify(segs));
       rule("on a phone each segment is as wide as its own label asks", segs.length === 2 && segs[0].items[1].w >= segs[0].items[0].w + 30 && segs[1].total < 140, JSON.stringify(segs));
       rule("on a phone the knob sits on the selected segment and the controls fit their bar", segs.length === 2 && segs.every((sg) => { const on = sg.items.find((b) => b.on); return on && Math.abs(sg.knobL - on.l) <= 2 && Math.abs(sg.knobW - on.w) <= 2; }) && await w.page.evaluate(() => { const bar = document.querySelector("#m-volmap .vm-bar"); return bar.scrollWidth <= bar.clientWidth + 1; }), JSON.stringify(segs));
+      return w.errors;
+    } finally { await w.close(); }
+  },
+  async follows(mutate, rule) {
+    const w = await world({ mutate });
+    try {
+      await settle(w.page);
+      const pageExp = await w.page.evaluate((card) => { const g = window.FlowsUI.tickerGlance.model; const xp = g.expiries(card, window.FlowsQuant); return xp && xp.rows ? g.defaultExpiry(xp.rows) : null; }, CARD);
+      const other = MODEL.rows.find((r) => r.sd !== null && r.expiry !== pageExp);
+      await w.page.evaluate((iso) => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry: iso, source: "surface" } })), other.expiry);
+      await openMap(w);
+      await drawn(w.page);
+      await settle(w.page);
+      const f = await facts(w.page);
+      if (!f.vm) { rule("the map is drawn after the page's expiry moved", false); return w.errors; }
+      rule("a map opened after the reader picked another expiry on the page names that expiry", f.read.startsWith(dayOf(other.expiry) + " · " + other.dte + "d: at the money " + pct(other.atm)) && f.sel === 0, f.read);
+      return w.errors;
+    } finally { await w.close(); }
+  },
+  async strange(mutate, rule) {
+    const w = await world({ mutate });
+    try {
+      await settle(w.page);
+      const pageExp = await w.page.evaluate((card) => { const g = window.FlowsUI.tickerGlance.model; const xp = g.expiries(card, window.FlowsQuant); return xp && xp.rows ? g.defaultExpiry(xp.rows) : null; }, CARD);
+      await w.page.evaluate(() => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry: "2031-01-17", source: "surface" } })));
+      await openMap(w);
+      await drawn(w.page);
+      await settle(w.page);
+      const f = await facts(w.page);
+      const first = MODEL.rows.find((r) => r.expiry === pageExp && r.sd !== null) || openingRow(MODEL);
+      rule("an expiry the map has no row for leaves the line on the page's own", f.vm === true && f.read.startsWith(dayOf(first.expiry) + " · " + first.dte + "d: at the money"), f.read);
+      return w.errors;
+    } finally { await w.close(); }
+  },
+  async eventLate(mutate, rule) {
+    const cardX = JSON.parse(JSON.stringify(CARD_X));
+    cardX.term.eventExpiry = "2028-01-21";
+    const w = await world({ mutate, cardX });
+    try {
+      await openMap(w);
+      await drawn(w.page);
+      await settle(w.page);
+      const f = await facts(w.page);
+      if (!f.vm) { rule("the map is drawn with the report's expiry past the last row", false); return w.errors; }
+      rule("a report whose expiry lies past the last mapped one says it falls after it, with no date", f.foot.includes("The next report falls after the last expiry mapped.") && !/\(/.test(f.foot.split("The next report")[1] || "") && !/is not mapped/.test(f.foot), f.foot);
+      return w.errors;
+    } finally { await w.close(); }
+  },
+  async eventShown(mutate, rule) {
+    const cardX = JSON.parse(JSON.stringify(CARD_X));
+    cardX.term.eventExpiry = MODEL.rows[1].expiry;
+    const w = await world({ mutate, cardX });
+    try {
+      await openMap(w);
+      await drawn(w.page);
+      await settle(w.page);
+      const f = await facts(w.page);
+      if (!f.vm) { rule("the map is drawn with the report's expiry mapped", false); return w.errors; }
+      rule("a report held by a mapped expiry draws no footnote about it", !/not mapped|falls after/.test(f.foot), f.foot);
       return w.errors;
     } finally { await w.close(); }
   },
@@ -360,6 +422,9 @@ const PLANTS = [
   ["the narrow-container padding rule removed", { [SHEET]: (s) => once(s, "@container mod (max-width: 460px) { .vm-bar .ui-seg .ui-seg-i { padding: 0 10px; } }\n", "") }],
   ["equal columns kept", { [SHEET]: (s) => once(s, ".vm-bar .ui-seg { grid-auto-columns: auto; }\n", "") }],
   ["the dock offers a map the card cannot draw", { [TICKER_JS]: (s) => once(s, 'if (!UI.defer || !$("ftVolMap") || !engine || !Array.isArray(engine.expiries) || !engine.expiries.length) return;', 'if (!UI.defer || !$("ftVolMap")) return;') }],
+  ["the reading line ignores the page's expiry", { [SCRIPT]: (s) => once(s, "const pick = m.rows.find((r) => r.expiry === want && r.sd !== null) || ", "const pick = ") }],
+  ["the map never keeps the page's expiry reader", { [SCRIPT]: (s) => once(s, 'want: typeof raw.expiry === "function" ? raw.expiry : null,', "want: null,") }],
+  ["a report's expiry before the last mapped one called after it", { [SCRIPT]: (s) => once(s, "lastDay !== null && m.event.expiry < lastDay ? ", "false ? ") }],
   ["the page declares no sheet", { html: (h) => h }],
 ];
 PLANTS[PLANTS.length - 1][1] = { [SCRIPT]: (s) => once(s, "const href = holder ? holder.getAttribute(\"data-css\") : null;", "const href = null;") };

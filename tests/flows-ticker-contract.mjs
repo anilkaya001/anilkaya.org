@@ -76,6 +76,12 @@ async function mount(page, card, o = {}) {
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
+      const edits = o.patch && o.patch[path.basename(f)];
+      if (edits) {
+        let src = fs.readFileSync(f, "utf8");
+        for (const [from, to] of edits) { assert.ok(src.includes(from), `the planted build targets text that exists in ${path.basename(f)}: ${from.slice(0, 60)}`); src = src.replace(from, to); }
+        return route.fulfill({ body: src, contentType: MIME[path.extname(f)] });
+      }
       return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
     }
     if (u.pathname.startsWith("/api/flows/")) {
@@ -357,7 +363,7 @@ try {
     eq(fold.ideas.length, 3, "1440x900: the engine's three ranked ideas are drawn");
     ok(fold.ideas.every(([t]) => t >= fold.dock.bottom), `1440x900: and all three follow the glance frame, below the dock (${fold.ideas.map(([t]) => Math.round(t)).join(", ")})`);
     const words = await page.evaluate(() => document.body.innerText.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length);
-    ok(words < 1059, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds`);
+    ok(words < 1071, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds, and 1,070 once the verdict says it shows the 3 ranked first of 5 priced structures (9 words) and the keyboard route to the modules is on the page (3)`);
     await page.close();
   }
 
@@ -1409,15 +1415,20 @@ try {
       page.on("pageerror", (e) => errors.push(String(e)));
       await mount(page, card);
       await pickView(page, "m-hedge", "Grid");
-      const got = await page.evaluate(() => {
+      const got = await page.evaluate((inputs) => {
         const s = document.getElementById("m-hedge");
         const table = s.querySelector("table");
         return { caption: table && table.caption ? table.caption.textContent : null, colHeads: table ? table.querySelectorAll("thead th[scope=col]").length : 0,
           rowHeads: table ? table.querySelectorAll("tbody th[scope=row]").length : 0, cells: table ? table.querySelectorAll("tbody td").length : 0,
           silentCells: table ? table.querySelectorAll("tbody td[data-empty]").length : 0, split: s.querySelectorAll(".ft-shares .ui-split, .ft-shares [role=img]").length,
-          sideways: document.documentElement.scrollWidth - innerWidth };
-      });
+          sideways: document.documentElement.scrollWidth - innerWidth,
+          note: (s.querySelector(".ft-view .ft-note") || {}).textContent || null, noteHidden: !!s.querySelector(".ft-view .ft-note") && !!s.querySelector(".ft-view .ft-note").closest(".visually-hidden"),
+          want: "Next session. 1 SD = " + window.FlowsUI.F.pct(inputs.sigmaDaily, 2) + " ($" + window.FlowsUI.F.px(inputs.sigmaDollars) + ")." };
+      }, V.inputs);
       const info = await modInfo(page, "m-hedge");
+      ok(got.want.includes("%") && got.want.includes("($"), `${width}px: the fixture carries a daily SD in percent and dollars (${got.want})`);
+      eq(got.note, got.want, `${width}px: the Grid view says what one SD is: the next session's, in percent and dollars`);
+      ok(got.note !== null && !got.noteHidden, `${width}px: and the line is visible, not a screen-reader-only caption`);
       ok(/hedge flow over the next session/.test(got.caption || ""), `${width}px: the scenario grid is a real table with a caption`);
       eq(got.colHeads, 4, `${width}px: a corner header and three vol columns, each scope=col`);
       eq(got.rowHeads, 5, `${width}px: five price rows, each a scope=row header`);
@@ -1430,6 +1441,34 @@ try {
       ok(got.sideways <= 0, `${width}px: the page does not scroll sideways`);
       eq(errors.length, 0, `${width}px: the hedging module draws without throwing (${errors.join("; ")})`);
       await page.close();
+    }
+    {
+      const noteOf = async (c, patch) => {
+        const pg = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+        await mount(pg, c, patch ? { patch } : {});
+        await pickView(pg, "m-hedge", "Grid");
+        const t = await pg.evaluate(() => (document.querySelector("#m-hedge .ft-view .ft-note") || {}).textContent || null);
+        await pg.close();
+        return t;
+      };
+      const noDollars = clone(card);
+      noDollars.panels.variation.inputs.sigmaDollars = null;
+      const nd = await noteOf(noDollars);
+      const full = await noteOf(card);
+      ok(/\(\$[\d,.]+\)\.$/.test(full), `the note with both figures reads ${full}`);
+      eq(nd, full.replace(/ \(\$[\d,.]+\)/, ""), "a daily SD with no dollar figure prints the percent alone, no dollar part and no null");
+      const noSd = clone(card);
+      noSd.panels.variation.inputs.sigmaDaily = null;
+      eq(await noteOf(noSd), null, "no daily SD, no line");
+      const plants = [
+        ["the note is never drawn", [['host.append(h("p", { class: "ft-note" }, "Next session. 1 SD = "', 'host.append(h("i", { class: "ft-nope" }, "Next session. 1 SD = "']]],
+        ["the dollars printed as a percent", [['" ($" + F.px(sd.sigmaDollars) + ")"', '" (" + F.pct(sd.sigmaDollars, 2) + ")"']]],
+      ];
+      for (const [why, patch] of plants) {
+        let failed = false;
+        try { const t = await noteOf(card, { "flows-ticker.js": patch }); failed = t === null || !/\(\$\d/.test(t); } catch { failed = true; }
+        ok(failed, `the planted build "${why}" is caught by the note assertions`);
+      }
     }
     const silent = clone(card);
     silent.panels.variation.silences = [
@@ -1586,6 +1625,65 @@ try {
       ok(got.shown && got.dive && /Back to one screen/.test(got.label), "a shared #ftGrid link opens the page with every module shown and the toggle reading back to one screen");
       eq(errors.length, 0, `and throws nothing (${errors.join("; ")})`);
       await page.close();
+    }
+    {
+      const dteOf = new Map(full.engine.expiries.map((e) => [e.expiry, (e.dte || "?") + "d"]));
+      const run = async (patch, expiry) => {
+        const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+        const errors = [];
+        page.on("pageerror", (e) => errors.push(String(e)));
+        await mount(page, full, { glance: true, patch: patch ? { "flows-ticker.js": patch } : undefined });
+        const open = async (mod) => {
+          if (await page.evaluate(() => !!document.querySelector(".ft-sheet-tab"))) await page.locator('.ft-sheet-tab[data-mod="' + mod + '"]').evaluate((b) => b.click());
+          else await page.click('#ftDock [data-mod="' + mod + '"]');
+          await page.waitForFunction((mod) => { const t = document.querySelector('.ft-sheet-tab[aria-selected="true"]'); return t && t.dataset.mod === mod; }, mod, { timeout: 5000 });
+          await settleMotion(page);
+        };
+        const seen = () => page.evaluate(() => ({ segs: [...document.querySelectorAll("#m-worlds .ui-seg-i")].map((b) => b.textContent.trim()), on: (document.querySelector("#m-worlds .ui-seg-i[aria-selected=true]") || {}).textContent, svg: !!document.querySelector("#m-worlds svg[role=img]") }));
+        await open("m-worlds");
+        const fresh = await seen();
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(() => !document.querySelector(".ft-sheet-tab"), null, { timeout: 5000 }).catch(() => {});
+        const other = fresh.segs.find((l) => l !== fresh.on && [...dteOf.values()].includes(l));
+        const iso = expiry === undefined ? [...dteOf].find(([, l]) => l === other)[0] : expiry;
+        await page.evaluate((iso) => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry: iso, source: "surface" } })), iso);
+        await open("m-worlds");
+        const jumped = await seen();
+        let kept = null;
+        if (expiry === undefined) {
+          const third = jumped.segs.find((l) => l !== jumped.on);
+          if (third) {
+            await page.locator("#m-worlds .ui-seg-i", { hasText: new RegExp("^" + third + "$") }).evaluate((b) => b.click());
+            await settleMotion(page);
+            await open("m-hedge");
+            await open("m-worlds");
+            kept = { want: third, got: (await seen()).on };
+          }
+        }
+        await page.close();
+        return { fresh, other, jumped, kept, errors };
+      };
+      const good = await run(null);
+      ok(good.fresh.segs.length >= 2 && good.other, `Two worlds offers two horizons or more on the engine card (${good.fresh.segs.join(",")})`);
+      ok(good.fresh.on && good.fresh.on !== good.other, `a sheet opened with no page expiry picked starts on its own default horizon (${good.fresh.on})`);
+      eq(good.jumped.on, good.other, `a sheet opened after the reader picked an expiry on the page starts on that expiry's horizon (${good.jumped.on})`);
+      ok(good.jumped.svg, "and the chart is drawn for it");
+      eq(good.kept.got, good.kept.want, `a horizon the reader picks inside the sheet is kept when the sheet is left and opened again (${good.kept.got})`);
+      eq(good.errors.length, 0, `the jump throws nothing (${good.errors.join("; ")})`);
+      const outside = await run(null, "2031-01-17");
+      eq(outside.jumped.on, outside.fresh.on, "an expiry that is not one of the kept horizons leaves the lead horizon selected");
+      eq(outside.errors.length, 0, "and throws nothing");
+      const SEAT = 'if (id === "m-worlds" && GLANCE.worlds && GLANCE.expiry) GLANCE.worlds(GLANCE.expiry);';
+      const GO = 'if (seg) seg.pick(i); show(i, true);';
+      const PICK = ' && !PICKED.has("Horizon")';
+      for (const [why, patch, check] of [
+        ["the sheet never asks Two worlds to follow the page", [[SEAT, ""]], (r) => r.jumped.on === r.other],
+        ["the redraw that leaves the segmented knob where it was", [[GO, "show(i, true);"]], (r) => r.jumped.on === r.other],
+        ["a jump that overrides the reader's own horizon", [[PICK, ""]], (r) => r.kept && r.kept.got === r.kept.want],
+      ]) {
+        const r = await run(patch);
+        ok(!check(r), `the planted build "${why}" fails the Two worlds assertions`);
+      }
     }
     for (const bad of ["<img src=x onerror=alert(1)>", "panel-", "%E0%A4%A", "m-nothing"]) {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -2223,7 +2321,7 @@ try {
       const muts = w.__px.muts.slice();
       w.__px.muts.length = 0;
       return { same, muts, px: document.querySelector("#ftPxV .visually-hidden").textContent, chg: document.querySelector("#ftChg > *").textContent, chgLabel: document.querySelector("#ftChg > *").getAttribute("aria-label"),
-        last: document.getElementById("ftLast").innerText.replace(/\s+/g, " ").trim(), pill: document.getElementById("fxFresh").innerText.trim(), F: { chg: window.FlowsUI.F.px(4.56) + "  " + window.FlowsUI.F.pct(0.038, 2), label: "Change against the previous close " + window.FlowsUI.F.px(4.56) + ", " + window.FlowsUI.F.pct(0.038, 2, true), t1: window.FlowsUI.F.time(t1), t2: window.FlowsUI.F.time(t2) } };
+        last: document.getElementById("ftLast").innerText.replace(/\s+/g, " ").trim(), pill: document.getElementById("fxFresh").innerText.trim(), F: { chg: window.FlowsUI.F.signed(4.56, 2) + "  " + window.FlowsUI.F.pct(0.038, 2, true), label: "Change against the previous close " + window.FlowsUI.F.px(4.56) + ", " + window.FlowsUI.F.pct(0.038, 2, true), t1: window.FlowsUI.F.time(t1), t2: window.FlowsUI.F.time(t2) } };
     }, { t1, t2 });
     const before = await snap();
     eq(before.px, "123.45", `the first beat's quote is the headline price (${before.px})`);
@@ -2252,15 +2350,20 @@ try {
     await page.waitForTimeout(1500);
     const landed = await shown();
     eq(landed, "124.56", `THE DIGITS ON SCREEN land on the quote the capsule measures: the visible strips read ${landed}`);
-    ok((await capsule()).startsWith((124.56 - 120).toFixed(2)), "and the price on screen less the previous close is the change the capsule prints");
+    ok((await capsule()).startsWith("+" + (124.56 - 120).toFixed(2)), "and the price on screen less the previous close is the change the capsule prints, with its plus");
     await page.evaluate(() => { window.__raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; });
     served = quote(125.67, t2);
     await beat();
     await page.waitForTimeout(1500);
     const frameless = await shown();
     eq(frameless, "125.67", `with no animation frame at all (a hidden tab, a headless capture) the strips still land on the new quote (${frameless}), never on the one before it`);
-    ok((await capsule()).startsWith((125.67 - 120).toFixed(2)), "matching the capsule's change");
+    ok((await capsule()).startsWith("+" + (125.67 - 120).toFixed(2)), "matching the capsule's change");
     await page.evaluate(() => { window.requestAnimationFrame = window.__raf; });
+    served = quote(115.5, t2);
+    await beat();
+    await page.waitForTimeout(1500);
+    const fell = await capsule();
+    ok(fell.startsWith("\u2212" + "4.50") && fell.includes("\u2212" + "3.75%"), `a fall prints its minus on both figures of the capsule, as the chart readout does (${fell})`);
     served = quote(124.56, t2);
     await beat();
     await page.waitForTimeout(1500);
@@ -2588,6 +2691,25 @@ try {
     eq(await chipLead("IV rank"), "IV rank, 52 of 100: where today sits between its 1-year low and high. The feed does not document which tenor of implied volatility it ranks.",
       "the IV rank chip names the statistic it shows: a place between the year's low and high, not a percentile of the year");
     ok(/\nIV rank\n52 of 100: where today sits between its 1-year low and high\n/.test(await modInfo(page, "m-vol")), "and so does the volatility module's own line for it");
+    {
+      const withCone = clone(ranked);
+      withCone.panels.pricedMove.iv30 = 0.322;
+      const cxOf = (cone) => { const x = clone(cardXOf(full.ticker)); x.cone = cone; return x; };
+      const coneOk = clone(cardXOf(full.ticker).cone);
+      ok(coneOk && coneOk.status === "ok", "the emitted card-x carries a cone the Volatility module reads its 30-day figure from");
+      coneOk.iv30 = 0.39;
+      const read = async (cardX, patch) => {
+        await mount(page, withCone, { neuron: engineSummary(withCone), cardX, patch: patch ? { "flows-ticker.js": patch } : undefined });
+        return { chip: await chipText("IV rank"), mod: await page.evaluate(() => { const m = [...document.querySelectorAll("#m-vol .ui-metric")].find((n) => /IV 30d/.test(n.innerText)); return m ? m.innerText.replace(/\s+/g, " ") : null; }) };
+      };
+      const both = await read(cxOf(coneOk));
+      ok(/IV 30d\s*\n?\s*39\.0%/.test(both.chip || "") && /39\.0%/.test(both.mod || ""), `the IV rank chip's IV 30d is the cone's figure the Volatility module prints, 39.0% in both (${(both.chip || "").replace(/\s+/g, " ").slice(0, 160)} / ${both.mod})`);
+      const none = await read(cxOf(null));
+      ok(/IV 30d\s*\n?\s*32\.2%/.test(none.chip || "") && /32\.2%/.test(none.mod || ""), `with no cone both fall back to the screener's 32.2% (${(none.chip || "").replace(/\s+/g, " ").slice(0, 160)})`);
+      const plant = await read(cxOf(coneOk), [["numOr((okOf((STATE.cardX || {}).cone) || {}).iv30, pm.iv30)", "pm.iv30"]]);
+      ok(!/IV 30d\s*\n?\s*39\.0%/.test(plant.chip || ""), "the planted build that reads the screener's figure for the chip fails the assertion");
+      await mount(page, ranked, { neuron: engineSummary(ranked) });
+    }
     ok(!/percentile of its own year/.test(TICKER_SRC), "no line of the ticker calls the rank a percentile any more");
     ok(!/high, for 30-day|30-day implied volatility (sits|below)/.test(TICKER_SRC),
       "and no line states the rank's or the percentile's tenor: the screener's iv_rank and iv percentile document none (the rank's schema reference in the feed spec is a copy of the 30-day IV's), so no chip guesses it");

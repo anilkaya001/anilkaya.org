@@ -21,7 +21,7 @@ const SRC = fs.readFileSync(path.join(ROOT, "assets/js/flows-ticker-movelab.js")
 const TICKER_SRC = fs.readFileSync(path.join(ROOT, "assets/js/flows-ticker.js"), "utf8");
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".txt": "text/plain" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const WHEN = { premarket: "before the open", afterhours: "after the close" };
+const WHEN = { premarket: "before the open", afterhours: "after the close", unknown: "time not stated" };
 const SESSIONS = 252;
 
 const PAGE = FLOWS_PAGES.tickerPage({ username: "u" });
@@ -393,6 +393,8 @@ async function mountWorld(page, world, trace) {
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (trace) trace.push(u.pathname);
+      if (world.fail && world.fail[path.basename(u.pathname)]) return route.fulfill({ status: 404, body: "" });
+      if (world.serveCss && world.serveCss[path.basename(u.pathname)]) return route.fulfill({ contentType: "text/css", body: world.serveCss[path.basename(u.pathname)] });
       if (world.serve && world.serve[path.basename(u.pathname)]) return route.fulfill({ contentType: "text/javascript", body: world.serve[path.basename(u.pathname)] });
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
       return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
@@ -987,6 +989,72 @@ try {
   for (const [from, to, why] of MUTANTS.slice(0, 5)) {
     const bad = await dom(SRC.replace(from, to));
     ok(bad.length > 0, `the page checks fail the planted build "${why}" (${bad.length} findings)`);
+  }
+  await scenario("a report time the feed does not state", { next: { d: "2026-10-30", when: "unknown", source: "estimation", confirmed: false, sessions: 22 }, ed: 22 }, (got) => {
+    eq(got.reportBig, "Oct 30, 22 sessions away, time not stated, estimated", "the report row says the time is not stated");
+    ok(!/unknown/i.test(got.reportBig), "and never prints the feed's own word");
+  });
+  {
+    const bigOf = async (serve) => {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const page = await ctx.newPage();
+      const world = worldFor({ next: { d: "2026-10-30", when: "unknown", source: "estimation", confirmed: false, sessions: 22 }, ed: 22 });
+      if (serve) world.serve = { "flows-ticker-movelab.js": serve };
+      await mountWorld(page, world, null);
+      await reveal(page);
+      const got = await page.evaluate(readPage);
+      await ctx.close();
+      return got.reportBig;
+    };
+    const from = 'postmarket: "after the close", unknown: "time not stated" };';
+    ok(SRC.split(from).length === 2, "the planted build \"the feed's unknown report time printed raw\" targets a line that exists exactly once");
+    eq(await bigOf(SRC), "Oct 30, 22 sessions away, time not stated, estimated", "the correct build reads right in the page");
+    ok((await bigOf(SRC.replace(from, 'postmarket: "after the close" };'))) !== "Oct 30, 22 sessions away, time not stated, estimated", "the page check fails the planted build \"the feed's unknown report time printed raw\"");
+  }
+
+  {
+    const RULE = ".is-slot > .ui-defer + .ui-silent { display: none; }";
+    const failed = async ({ saveData, css }) => {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      if (saveData) await ctx.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true }, configurable: true }));
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(String(e)));
+      const world = worldFor();
+      world.fail = saveData ? {} : { "flows-ticker-movelab.js": true };
+      if (css) world.serveCss = { "flows-ticker.css": css };
+      await mountWorld(page, world, null);
+      await page.evaluate(() => { const g = document.getElementById("ftGrid"), a = document.querySelector("#ftDock .ft-dock-a"); if (g && g.hidden && a) a.click(); });
+      await page.locator("#m-movelab").scrollIntoViewIfNeeded();
+      await page.waitForSelector("#m-movelab .ui-defer button");
+      const read = () => page.evaluate(() => {
+        const host = document.querySelector("#m-movelab .ft-ml");
+        const quiet = host.querySelector(".ui-silent");
+        return { note: host.querySelector(".ui-defer").textContent, quiet: quiet ? getComputedStyle(quiet).display : "absent", visible: host.innerText.replace(/\s+/g, " ").trim(), mounted: !!host.querySelector(".ft-ml-in") };
+      });
+      const first = await read();
+      if (saveData) world.fail = {};
+      else delete world.fail["flows-ticker-movelab.js"];
+      await page.click("#m-movelab .ui-defer button");
+      await page.waitForFunction(() => document.querySelector("#m-movelab .ft-ml-in"), null, { timeout: 15000 });
+      const after = await read().catch(() => null);
+      const gone = await page.evaluate(() => !document.querySelector("#m-movelab .ui-defer"));
+      await ctx.close();
+      return { first, gone, errors, after };
+    };
+    const bad = await failed({ saveData: false });
+    eq(bad.first.note, "The move lab is unavailable: its script did not load.Retry", "a move lab whose script is missing says so once");
+    eq(bad.first.quiet, "none", "and the placeholder that promises a load when the module comes into view is hidden");
+    eq(bad.first.visible, "The move lab is unavailable: its script did not load. Retry", `so the slot shows the failure line and nothing else (${bad.first.visible})`);
+    ok(bad.gone, "Retry loads the module and the note is gone");
+    const sd = await failed({ saveData: true });
+    eq(sd.first.note, "Data Saver is on.Load the move lab", "with Data Saver the note offers to load the move lab, lower case in the middle of the phrase");
+    eq(sd.first.quiet, "none", "and the placeholder is hidden under it too");
+    ok(sd.gone, "pressing the button loads the module");
+    const cssText = fs.readFileSync(path.join(ROOT, "assets/css/flows-ticker.css"), "utf8");
+    ok(cssText.split(RULE).length === 2, "the planted build \"the stale placeholder left under the failure line\" targets a rule that exists exactly once");
+    eq((await failed({ saveData: false, css: cssText.replace(RULE, "") })).first.quiet === "none", false, "and the placeholder check fails that planted build");
+    eq(bad.errors.concat(sd.errors).filter((e) => !/movelab|flows-ticker-movelab/i.test(e)), [], "and nothing else throws");
   }
 } finally {
   await browser.close();

@@ -20,8 +20,8 @@ const CELLS_OF = (i) => (i < 4 ? [0, 1] : i < 8 ? [2, 3] : i < 10 ? [4, 5] : [0,
 
 function matrixSkeleton() {
   const col = (c) => COLUMN_COPY[c];
-  const head = `<tr class="gr"><td></td>${GROUPS.map((g) => `<th scope="colgroup" colspan="2" class="g-${g.id}" title="${esc(g.hover)}">${esc(g.label)}</th>`).join("")}</tr>` +
-    `<tr><td class="corner"></td>${COLUMN_COPY.map((c, k) => `<th scope="col" class="off" data-cg="${GROUPS[k >> 1].id}" title="${esc(c.hover)}"><b>${esc(c.label)}</b><i>${esc(c.sub)}</i></th>`).join("")}</tr>`;
+  const head = `<tr class="gr"><td aria-hidden="true"></td>${GROUPS.map((g) => `<th scope="colgroup" colspan="2" class="g-${g.id}" title="${esc(g.hover)}">${esc(g.label)}</th>`).join("")}</tr>` +
+    `<tr><td class="corner" role="columnheader"><span class="visually-hidden">Entry</span></td>${COLUMN_COPY.map((c, k) => `<th scope="col" class="off" data-cg="${GROUPS[k >> 1].id}" title="${esc(c.hover)}"><b>${esc(c.label)}</b><i>${esc(c.sub)}</i></th>`).join("")}</tr>`;
   const rows = [];
   const flat = [...ROW_COPY.slice(0, 10).map((r, i) => ({ r, i, kind: "" })), { r: { ...NET_ROW, short: NET_ROW.label }, i: 10, kind: "net" }, { r: ROW_COPY[10], i: 11, kind: "bal" }];
   let armed = false;
@@ -46,7 +46,7 @@ function sectorsSkeleton() {
   const ids = ["taker", "calls", "puts", "noside", "outside"];
   const rows = SECTOR_ORDER.map((k) => `<tr data-k="${esc(k)}" data-pend="1"><th scope="row"><span class="sf-nm">${esc(SECTOR_SHORT[k] || k)}</span></th>${ids.map((id) => `<td class="n c-${id} a" data-s="absent">${DASH}</td>`).join("")}<td class="tl a">${DASH}</td><td class="n c-coverage a">${DASH}</td></tr>`).join("");
   const foot = `<tr class="tot"><th scope="row">Total</th>${ids.map((id) => `<td class="n c-${id} a">${DASH}</td>`).join("")}<td class="n c-tilt a">${DASH}</td><td class="n c-coverage"></td></tr>`;
-  return `<table class="sf-t sf-st" data-skel="1" aria-busy="true"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table>`;
+  return `<table class="sf-t sf-st" data-skel="1" aria-busy="true" aria-labelledby="sfSideT"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table>`;
 }
 
 function checksSkeleton() {

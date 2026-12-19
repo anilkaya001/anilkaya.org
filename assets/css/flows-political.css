@@ -67,6 +67,7 @@
 .sw.mix { background: repeating-linear-gradient(135deg, var(--up-fill) 0 3px, var(--down-fill) 3px 6px); }
 .sw.redM { background: color-mix(in srgb, var(--down) 28%, transparent); }
 .pl-fnote { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#plFeedFoot { -webkit-line-clamp: 4; }
 .pl-acts { display: flex; gap: 4px; align-items: center; margin-left: auto; }
 .pl .link, .pl-dlg .link { color: var(--accent-ink); font-size: 13px; min-height: 34px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: var(--r-xs); white-space: nowrap; }
 .pl .link:hover, .pl-dlg .link:hover { text-decoration: underline; }
@@ -284,7 +285,7 @@
 .pl-lrow { display: grid; grid-template-columns: 78px minmax(0, 1fr) 58px 34px; align-items: center; gap: 6px; padding: 0 12px; height: var(--rh, 36px); border-bottom: 1px solid var(--sep); width: 100%; font-size: 12.5px; }
 .pl-lrow .tg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--label-2); font: var(--t-caption); }
 .pl-lrow .bd { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
-.pl-lrow .bd small { font-size: 10.5px; color: var(--label-3); }
+.pl-lrow .bd small { font-size: 10.5px; color: var(--label-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-lrow .lg2 { text-align: right; white-space: nowrap; color: var(--label-2); }
 .pl-lrow .sg-up { color: var(--up); }
 .pl-lrow .sg-down { color: var(--down); }

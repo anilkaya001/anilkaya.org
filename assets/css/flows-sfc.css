@@ -209,7 +209,7 @@
 .sf-st td.tl .vd i { font-style: normal; font-size: 11px; }
 @container sfside (max-width: 719px) {
   .sf-st .h-calls, .sf-st .c-calls, .sf-st .h-puts, .sf-st .c-puts { display: none; }
-  .sf-st td.tl .vd em { display: none; }
+  .sf-st td.tl .vd em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sf-st th:first-child { width: 28%; }
   .sf-st .h-taker, .sf-st .c-taker { width: 13%; }
   .sf-st .h-noside, .sf-st .c-noside { width: 12%; }

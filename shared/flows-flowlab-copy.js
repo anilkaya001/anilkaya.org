@@ -40,7 +40,7 @@ export const STATES = Object.freeze({
   "no-unit": "Relative shape only; the feed states no unit.",
   candidate: "Same name and strike; not yet confirmed to include this contract.",
   "no-expiry-in-rows": "Strike rows carry no expiry, so no share hedge is computed.",
-  "min-volume": "The feed returns contracts with 200 or more contracts only.",
+  "min-volume": "Only contracts with a volume of 200 or more are listed.",
   "not-optionable": "{T} has no listed options in last night's list.",
   off: "Relations are switched off on this site.",
   "not-session": "The feed sent the {date} session, not this one.",
@@ -157,7 +157,9 @@ export const NOT_BUILT = Object.freeze([
 ]);
 
 export const NOTES = Object.freeze({
-  strikeMap: "Each minute's busiest strikes, summed by quarter hour.",
+  strikeMap: "Busiest strikes each minute, by quarter hour; ask-side calls and bid-side puts count positive.",
+  strikeVoid: "Dashed cells have no reading.",
+  strikeLater: "Dashed cells have no reading; later quarter hours are not yet read.",
   strikeCell: "A cell is coloured only when its range excludes zero.",
   strikeRail: "Session totals by strike.",
   railMark: "Triangles mark ranges clear of zero.",
@@ -170,7 +172,7 @@ export const NOTES = Object.freeze({
   groupNet: "Net call minus put premium, as the feed sends it.",
   groupRead: "Read from the feed at {TRT}.",
   groupSession: "From the {date} nightly read.",
-  litMarket: "The {n} newest prints over $500K, ranked by premium.",
+  litMarket: "The {n} newest prints over $500K across all names, ranked by premium.",
   codes: "Trade codes of {T}, from the same read as its exchanges.",
   litBelow: "{n} prints under $500K are not listed.",
   greekOpen: "Minutes before the open are left out.",
@@ -238,7 +240,8 @@ export const LABELS = Object.freeze({
   moreIn: "+{n} more {what} in Show all",
   net: "Net",
   readOk: "Read",
-  litMarket: "Lit prints over $500K",
+  litMarket: "Lit prints over $500K, all names",
+  litTicker: "Newest prints for this ticker",
 });
 
 export const STATE_MAP = Object.freeze({

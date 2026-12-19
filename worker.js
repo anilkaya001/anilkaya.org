@@ -978,10 +978,10 @@ async function readFlowsForm(request) {
   return new URLSearchParams(new TextDecoder().decode(bytes));
 }
 
-function flowsLoginResponse(env, message, status = 401, headers) {
+function flowsLoginResponse(env, message, status = 401, headers, name = "") {
   const out = new Headers(headers);
   out.set("Content-Type", "text/html; charset=utf-8");
-  return new Response(dressed(FLOWS_PAGES.loginPage({ error: message }), env, false), { status, headers: out });
+  return new Response(dressed(FLOWS_PAGES.loginPage({ error: message, name }), env, false), { status, headers: out });
 }
 
 const FLOWS_LOGIN_LIMITED = "Too many attempts. Try again shortly.";
@@ -4116,7 +4116,8 @@ async function route(request, env, url, ctx) {
       throw new HttpError(503, "unavailable", "Sign-in is not configured");
     }
     const form = await readFlowsForm(request);
-    const username = String(form.get("username") || "").trim().toLowerCase();
+    const typed = String(form.get("username") || "");
+    const username = typed.trim().toLowerCase();
     const password = String(form.get("password") || "");
 
     if (!(await memberAllowed(env.LOGIN_NAME, { username: loginNameKey(username, clientIp) }))) return flowsLoginLimited(env);
@@ -4124,14 +4125,14 @@ async function route(request, env, url, ctx) {
     const throttleKey = flowsThrottleKey(request, username, credentials);
     const locked = await flowsLockRecord(env, throttleKey);
     if (isLocked(locked)) {
-      return flowsLoginResponse(env, FLOWS_LOGIN_LIMITED);
+      return flowsLoginResponse(env, FLOWS_LOGIN_LIMITED, 401, undefined, typed);
     }
 
     const verified = await verifyCredential(username, password, credentials, env.FLOWS_PEPPER);
     if (!verified) {
 
       await recordFlowsFailure(env, throttleKey, locked);
-      return flowsLoginResponse(env, "Those credentials were not recognised.");
+      return flowsLoginResponse(env, "Those credentials were not recognised.", 401, undefined, typed);
     }
 
     if (!throttleKey.startsWith(THROTTLE_SHARED_BUCKET + "|")) await clearFlowsFailures(env, throttleKey);

@@ -137,6 +137,7 @@ function verify(f, EXP, { tiles = null, phone = false } = {}) {
   if (!phone) for (const l of M.lanes) need(f.labels.some((x) => x.text === ({ "Technology": "Tech", "Consumer Cyclical": "Cyclicals", "Communication Services": "Comms", "Financial Services": "Financials", "Consumer Defensive": "Defensives", "Basic Materials": "Materials", "Real Estate": "Real estate" }[l.name] || l.name)), "lane " + l.name + " has no header label");
   const topN = EXP.windows.slice().sort((a, b) => b.prem - a.prem || a.i - b.i).slice(0, phone ? 7 : 12);
   for (const w of topN) need(f.labels.some((x) => x.text.startsWith(w.t + " $")) || f.dropped > 0, "largest window " + w.t + " unlabelled");
+  need(f.labels.some((x) => x.text.startsWith(topN[0].t + " $")), "THE LARGEST WINDOW, THE ONE THE READOUT NAMES, HAS NO LABEL ON THE CANVAS");
   need(f.hits.length === Math.min(40, EXP.windows.length) && f.hits[0].i === topN[0].i && f.hits.filter((h) => h.tab === 0).length === 1, "hit targets: " + f.hits.length + ", first " + (f.hits[0] && f.hits[0].t) + ", in tab order " + f.hits.filter((h) => h.tab === 0).length);
   need(f.hits.every((h) => h.w >= 28 && /^\/flows\/ticker\/\?t=/.test(h.href) && h.label.includes("TRT") && h.label.includes("$")), "a hit target is small, unlinked or unlabelled");
   need(f.lanesUi.join("|") === EXP.order.join("|"), "lane buttons");
@@ -193,6 +194,62 @@ async function riverFocusRun(page) {
   const laneAfter = await page.evaluate(RIVER_NOW);
   return { hitBefore, hitAfter, escBefore, escAfter, laneBefore, laneAfter };
 }
+const HITS_AT = () => {
+  const hits = [...document.querySelectorAll("#mkRiver .mk-rv-hit")].map((a) => { const r = a.getBoundingClientRect(); return { rank: Number(a.dataset.rank), cx: r.left + r.width / 2, cy: r.top + r.height / 2, rad: r.width / 2, z: getComputedStyle(a).zIndex }; });
+  const lanes = [...document.querySelectorAll("#mkRiver .mk-rv-lane")].map((b) => { const r = b.getBoundingClientRect(); return { name: b.dataset.lane, l: r.left, t: r.top, r: r.right, b: r.bottom, z: getComputedStyle(b).zIndex }; });
+  const inLane = (x, y) => lanes.some((q) => x >= q.l && x <= q.r && y >= q.t && y <= q.b);
+  const out = { wrong: [], checked: 0, auto: hits.filter((x) => x.z === "auto").length, laneAuto: lanes.filter((x) => x.z === "auto").length, laneWrong: [], covered: 0 };
+  for (const a of hits.filter((x) => x.rank < 12)) {
+    if (inLane(a.cx, a.cy)) continue;
+    const want = Math.min(...hits.filter((o) => Math.hypot(a.cx - o.cx, a.cy - o.cy) <= o.rad - 0.5).map((o) => o.rank));
+    const el = document.elementFromPoint(a.cx, a.cy), h = el && el.closest ? el.closest(".mk-rv-hit") : null;
+    out.checked++;
+    if (!h || Number(h.dataset.rank) !== want) out.wrong.push([a.rank, want, h ? Number(h.dataset.rank) : null]);
+    if (want !== a.rank) out.covered++;
+  }
+  for (const q of lanes) {
+    const x = (q.l + q.r) / 2, y = (q.t + q.b) / 2;
+    const el = document.elementFromPoint(x, y), b = el && el.closest ? el.closest(".mk-rv-lane") : null;
+    if (!b || b.dataset.lane !== q.name) out.laneWrong.push(q.name);
+  }
+  return out;
+};
+const hitFaults = async (page) => {
+  const x = await page.evaluate(HITS_AT);
+  const bad = [];
+  if (x.auto) bad.push(x.auto + " hit links have no stacking order");
+  if (x.laneAuto) bad.push(x.laneAuto + " lane buttons have no stacking order");
+  if (x.wrong.length) bad.push("the centre of a large sphere reaches another link: " + JSON.stringify(x.wrong.slice(0, 4)));
+  if (x.laneWrong.length) bad.push("a lane button's centre reaches another element: " + x.laneWrong.join(", "));
+  if (x.checked < 6) bad.push("only " + x.checked + " sphere centres could be tested");
+  return bad;
+};
+const FOCUS_NOW = () => ({ el: window.__fk = document.activeElement, tabs: [...document.querySelectorAll("#mkRiver .mk-rv-hit")].filter((a) => a.tabIndex === 0).length, pressed: [...document.querySelectorAll("#mkRiver .mk-rv-lane")].filter((b) => b.getAttribute("aria-pressed") === "true").length });
+const focusFaults = async (page, errors) => {
+  const bad = [];
+  const paints = () => page.evaluate(() => window.FlowsUI.river.of(document.getElementById("mkRiver")).paints());
+  await page.evaluate(() => { window.__fh = document.querySelector('#mkRiver .mk-rv-hit[data-rank="1"]'); });
+  const p0 = await paints();
+  await page.focus('#mkRiver .mk-rv-hit[data-rank="1"]');
+  await page.waitForTimeout(250);
+  const p1 = await paints();
+  const st = await page.evaluate(() => ({ same: document.activeElement === window.__fh && window.__fh.isConnected, tabs: [...document.querySelectorAll("#mkRiver .mk-rv-hit")].filter((a) => a.tabIndex === 0).map((a) => a.dataset.rank), focusedTab: window.__fh.tabIndex }));
+  if (errors.length) bad.push("the page threw on focus: " + String(errors[0]).slice(0, 80));
+  if (p1 - p0 !== 1) bad.push("one focus painted " + (p1 - p0) + " times");
+  if (!st.same) bad.push("the focused link was replaced");
+  if (st.tabs.join() !== "1" || st.focusedTab !== 0) bad.push("the roving tab stop is " + st.tabs);
+  await page.evaluate(() => { window.__fl = document.querySelector("#mkRiver .mk-rv-lane"); });
+  const q0 = await paints();
+  await page.focus("#mkRiver .mk-rv-lane");
+  await page.waitForTimeout(250);
+  const q1 = await paints();
+  const lt = await page.evaluate(() => ({ same: document.activeElement === window.__fl, pressed: [...document.querySelectorAll("#mkRiver .mk-rv-lane")].map((b) => b.getAttribute("aria-pressed")), tabs: [...document.querySelectorAll("#mkRiver .mk-rv-hit")].filter((a) => a.tabIndex === 0).length }));
+  if (errors.length) bad.push("the page threw on a lane focus: " + String(errors[0]).slice(0, 80));
+  if (q1 - q0 !== 1) bad.push("one lane focus painted " + (q1 - q0) + " times");
+  if (!lt.same) bad.push("the focused lane button was replaced");
+  if (lt.pressed.filter((v) => v === "true").length !== 1 || lt.pressed[0] !== "true") bad.push("aria-pressed is " + lt.pressed);
+  return bad;
+};
 const riverFocusOk = (r) => r.hitBefore.t !== null && r.hitAfter.t === r.hitBefore.t && r.hitAfter.i === r.hitBefore.i && r.hitAfter.read === r.hitBefore.read && r.escBefore.i !== null && r.escAfter.i === r.escBefore.i && r.escAfter.pressed === null && r.laneBefore.lane !== null && r.laneAfter.lane === r.laneBefore.lane && r.laneAfter.pressed === "true";
 try {
   for (const [w, h] of [[1440, 820], [1024, 768], [390, 844]]) {
@@ -250,6 +307,25 @@ try {
       console.log(`  frame cost: ${cpu.subject.toFixed(2)} ms a paint (reference canvas workload ${cpu.ref.toFixed(2)} ms, ratio ${(cpu.subject / cpu.ref).toFixed(2)})`);
       ok(cpu.subject <= Math.max(12, cpu.ref * 3), "A PAINT COSTS AT MOST THREE TIMES THE REFERENCE CANVAS WORKLOAD (floor 12 ms): " + cpu.subject.toFixed(2) + " against " + cpu.ref.toFixed(2));
     }
+    if (w !== 1024) {
+      eq(await hitFaults(page), [], `${w}x${h}: THE CENTRE OF EACH OF THE TWELVE LARGEST SPHERES REACHES ITS OWN LINK, AND A LANE BUTTON KEEPS ITS OWN CENTRE`);
+    }
+    await context.close();
+  }
+
+  {
+    const { context, page, errors } = await open();
+    eq(await focusFaults(page, errors), [], "A FOCUS ON A SPHERE LINK OR A LANE BUTTON PAINTS ONCE, KEEPS THE SAME NODE, THE ROVING TAB STOP AND NO PAGE ERROR");
+    await page.evaluate(() => { window.__nav = null; });
+    await page.route("**/flows/ticker/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>ticker</title>" }));
+    const top0 = EXP.windows.slice().sort((a, b) => b.prem - a.prem || a.i - b.i)[0];
+    const box = await page.evaluate(() => { const a = document.querySelector('#mkRiver .mk-rv-hit[data-rank="0"]'); const r = a.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.move(box.x, box.y);
+    const readNow = await page.evaluate(() => document.querySelector(".mk-rv-read").textContent);
+    ok(readNow.startsWith(top0.t), "a pointer on the largest sphere's centre reads that window: " + readNow);
+    await Promise.all([page.waitForURL((u) => /\/flows\/ticker\/\?t=/.test(u.href), { timeout: 8000 }), page.mouse.click(box.x, box.y)]);
+    ok(new URL(page.url()).searchParams.get("t") === top0.t, "A CLICK ON THE LARGEST SPHERE OPENS ITS TICKER PAGE: " + page.url());
+    eq(errors, [], "and no page error on the way");
     await context.close();
   }
 
@@ -341,6 +417,36 @@ try {
     await context.close();
   }
 
+  const CROWDED = (() => {
+    const c = JSON.parse(JSON.stringify(alerts));
+    for (const r of c.rows) if (r.prem > 2.7e6) { const k = 2.7e6 / r.prem; r.prem = Math.round(r.prem * k); r.askPrem = Math.round(r.askPrem * k); r.bidPrem = r.bidPrem === null ? null : Math.round(r.bidPrem * k); }
+    const at = (min) => new Date(Date.parse(SESSION + "T00:00:00-04:00") + min * 60000).toISOString();
+    const spec = [["LLY", 3006268, 600], ["UNH", 3005748, 605], ["MRNA", 2990000, 610], ["NVDA", 2980000, 600], ["AAPL", 2970000, 604], ["MSFT", 2960000, 608], ["JPM", 2950000, 601], ["COIN", 2930000, 606], ["GS", 2900000, 611], ["XOM", 2880000, 603], ["CVX", 2860000, 607], ["PLTR", 2840000, 612]];
+    const base = c.rows.filter((r) => !spec.some(([t]) => t === r.t));
+    const rows = spec.map(([t, prem, min], i) => ({ ...c.rows[0], t, oc: t + "26000C" + i, cp: "C", prem, askPrem: Math.round(prem * 0.7), bidPrem: Math.round(prem * 0.2), spanStart: at(min), spanEnd: at(min), firstAt: at(min) }));
+    c.rows = base.concat(rows).sort((x, y) => y.prem - x.prem);
+    return c;
+  })();
+  {
+    const EC = expected(CROWDED, universe);
+    const top = EC.windows.slice().sort((x, y) => y.prem - x.prem || x.i - y.i)[0];
+    ok(top.t === "LLY" && EC.windows.filter((w) => w.prem > 2.8e6).length === 12, "THE CROWDED WORLD: twelve near-equal windows in four lanes within twelve minutes, the largest and the second 520 dollars apart");
+    for (const [w, h] of [[1440, 820], [1024, 768]]) {
+      const { context, page, errors } = await open({ viewport: { width: w, height: h }, alerts: CROWDED });
+      const f = await page.evaluate(INSPECT);
+      eq(verify(f, EC), [], w + "x" + h + " CROWDED: THE LARGEST WINDOW KEEPS ITS LABEL ON THE CANVAS, THE OTHERS DECLUTTER AGAINST EACH OTHER");
+      eq(errors, [], w + ": no page error in the crowded world");
+      await context.close();
+    }
+    const from = "if (kept.some((k) => hit(k.box, box) && !(it.free && k.solid))) { out.dropped.push(it.text); continue; }";
+    ok(SRC.includes(from), "the label mutant anchors on the served module");
+    const r = await open({ viewport: { width: 1440, height: 820 }, alerts: CROWDED, patch: { [JS]: [[from, "if (kept.some((k) => hit(k.box, box))) { out.dropped.push(it.text); continue; }"]] } });
+    const bad = verify(await r.page.evaluate(INSPECT), EC);
+    console.log("  planted the readout's window loses its label to a neighbouring sphere: " + (bad[0] || "NOT CAUGHT").slice(0, 120));
+    ok(bad.some((m) => /HAS NO LABEL ON THE CANVAS/.test(m)), "THE PLANTED WRONG BUILD THAT RESTORES THE OLD LABEL RULE FAILS THE STRICT LARGEST-LABEL CHECK");
+    await r.context.close();
+  }
+
   const MUTANTS = [
     ["sphere radius linear in premium", "R0 + R1 * Math.sqrt(p / (M.pMax || 1))", "R0 + R1 * (p / (M.pMax || 1))"],
     ["the open at the front", "zr - (2 * zr * (ms - M.openMs)) / (endMs - M.openMs)", "-zr + (2 * zr * (ms - M.openMs)) / (endMs - M.openMs)"],
@@ -348,7 +454,7 @@ try {
     ["a null tide painted as a value", "if (t.v === null) {", "if (false) {"],
     ["sides swapped", 's === "ask" ? (c ? "up" : "down") : s === "bid" ? (c ? "down" : "up") : "nx"', 's === "ask" ? (c ? "down" : "up") : s === "bid" ? (c ? "up" : "down") : "nx"'],
     ["lane sums take the whole window", "l.up += w.split.up; l.down += w.split.down; l.nx += w.split.nx;", "l[w.side] += w.prem;"],
-    ["labels never declutter", "if (kept.some((k) => hit(k.box, box))) { out.dropped.push(it.text); continue; }", "if (false) { continue; }"],
+    ["labels never declutter", "if (kept.some((k) => hit(k.box, box) && !(it.free && k.solid))) { out.dropped.push(it.text); continue; }", "if (false) { continue; }"],
     ["no now line", "if (SC.now) {", "if (false) {"],
     ["TRT off by an hour", "+ 1440 + 180) % 1440", "+ 1440 + 120) % 1440"],
     ["a sphere drawn off its projection", "px: q.x, py: q.y,", "px: q.x + 6, py: q.y,"],
@@ -393,6 +499,20 @@ try {
     const r = await open({ patch: { [JS]: [[from, to]] } });
     const x = await riverFocusRun(r.page);
     ok(!riverFocusOk(x), `THE PLANTED WRONG BUILD "${name}" FAILS THE REFRESH FOCUS CHECK`);
+    await r.context.close();
+  }
+  const UNFOCUS = 'for (const x of hits.children) { if (x.__w) x.tabIndex = x.__w === f.w ? 0 : -1; else x.setAttribute("aria-pressed", String(f.kind === "l" && x.__l === f.l)); } paintRead(); });';
+  const OLDFOCUS = "placeHits(); paintRead(); const again = f.kind === \"w\" ? hits.querySelector('.mk-rv-hit[data-i=\"' + f.w.i + '\"]') : hits.querySelector('.mk-rv-lane[data-lane=\"' + CSS.escape(f.l.name) + '\"]'); if (again && document.activeElement !== again) again.focus(); });";
+  for (const [name, from, to, kind] of [
+    ["the hit links' z-index spelled the old way", '"z-index": String(TOP_HITS - i) }', "zIndex: String(TOP_HITS - i) }", "hits"],
+    ["the lane buttons carry no stacking order", ', "z-index": String(TOP_HITS + 1) }', " }", "hits"],
+    ["a focus rebuilds every link and focuses the new one", UNFOCUS, OLDFOCUS, "focus"],
+  ]) {
+    ok(SRC.includes(from), "hit mutant " + name + " anchors on the served module");
+    const r = await open({ patch: { [JS]: [[from, to]] } });
+    const bad = kind === "hits" ? await hitFaults(r.page) : await focusFaults(r.page, r.errors);
+    console.log("  planted " + name + ": " + (bad[0] || "NOT CAUGHT").slice(0, 120));
+    ok(bad.length > 0, "THE PLANTED WRONG BUILD " + name + " FAILS THE HIT AND FOCUS CHECKS");
     await r.context.close();
   }
 } finally {

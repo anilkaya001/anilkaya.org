@@ -42,7 +42,7 @@
 .f2-plot { flex: 1; min-height: 0; position: relative; }
 .f2-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
 .f2-line { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.f2-zero { stroke: var(--sep-strong); stroke-width: 1; }
+.f2-zero { stroke: var(--label-3); stroke-width: 1; stroke-dasharray: 3 3; }
 .f2-tick { fill: var(--label-3); font: 400 11px var(--font-text); }
 .f2-row[hidden] { display: none; }
 .f2-note { font: var(--t-caption); color: var(--label-3); margin-top: 4px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

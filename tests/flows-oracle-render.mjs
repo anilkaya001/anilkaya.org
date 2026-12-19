@@ -179,12 +179,23 @@ for (const [key, rec, want] of [["SYO002", FX.CALM(), "Nothing stands out."], ["
   eq((gl.text.match(/No view/g) || []).length, 1, `${key} ${rec.stance.lean}/${rec.stance.conviction}: a name with no view says No view once, not three times (${gl.text})`);
   ok(gl.chip.endsWith("No view") && gl.i === 0 && gl.lean === "none", `and the chip carries no second conviction word nor a lean it does not hold (${gl.chip})`);
   ok(gl.text.includes(want), `the line says why there is no view instead (${gl.text})`);
-  ok(gl.text.startsWith("Priced calls"), `the block is labelled by what it judges (${gl.text})`);
+  ok(gl.text.startsWith("No priced call"), `a name with no call is not labelled as if one had been priced (${gl.text})`);
   await g.close();
 }
 
 const RAIL = `<section id="ftHero"><div id="ftReadRail" style="display:flex;flex-direction:column;width:360px;height:300px"><p class="ft-rail-lead">The reading.</p><div class="ft-foot">foot</div></div></section>`;
 const TITLE = "Neuron: live flow and priced calls. Questions go in Ask.";
+
+async function glanceOf(rec, mutate = {}) {
+  const w = await open(browser, { url: TICKER_URL("SYO002"), slug: "ticker", html: harnessHtml({ mode: "on", slug: "ticker", active: "ticker", body: RAIL }), records: { ...RECORDS, SYO002: rec }, topBody: FX.top(), mutate });
+  await waitOracle(w.page);
+  await w.page.evaluate(() => window.FlowsUI.oracle.glance(document.getElementById("ftReadRail"), "SYO002"));
+  await w.page.waitForFunction(() => { const t = document.querySelector("#ftReadRail .orc-gl-t"); return t !== null && t.textContent !== "Reading\u2026"; }, null, { timeout: 15000 });
+  await settle(w.page, 300);
+  const got = await w.page.evaluate(() => { const b = document.querySelector("#ftReadRail .orc-glance"); const c = b.querySelector(".orc-chip"); return { text: b.textContent, chip: c ? c.textContent : "", lean: c ? c.dataset.lean : null }; });
+  await w.close();
+  return got;
+}
 
 async function failedGlance(mode, want, mutate) {
   const fails = [];
@@ -220,6 +231,13 @@ async function orbTitle(mutate) {
     ok((await failedGlance(mode, want, { "flows-oracle.js": (t) => t.replace(want, "Resting. No view for this name.") })).length > 0, `planted wrong build "the old ${mode} line" is caught`);
   }
   ok((await failedGlance("failed", "The view could not be read.", { "flows-oracle.js": (t) => t.split('"Priced calls"').join('"Neuron"') })).length > 0, 'planted wrong build "the rail block labelled Neuron again" is caught');
+  const stood = FX.record({ ticker: "SYO002", state: "calm", calls: [] });
+  const sg = await glanceOf(stood);
+  ok(sg.text.startsWith("No priced call") && sg.lean === "up" && /Leaning/.test(sg.chip) && sg.text.includes(stood.stance.line), `a name with a lean and no call says No priced call beside its stance chip and line (${sg.text})`);
+  const pg = await glanceOf(FX.record({ ticker: "SYO002" }));
+  ok(pg.text.startsWith("Priced calls"), `a name with a priced call keeps the label Priced calls (${pg.text})`);
+  const plant = await glanceOf(stood, { "flows-oracle.js": (t) => t.replace('c ? "Priced calls" : "No priced call"', '"Priced calls"') });
+  ok(!plant.text.startsWith("No priced call"), 'planted wrong build "the label Priced calls on a name with no call" is caught');
   const o = await orbTitle({});
   eq(o.title, TITLE, "the round Neuron button says what it opens and where questions go");
   ok(o.title.split(/\s+/).length <= 14 && o.title.includes("Ask") && !/\b(will|should|expect|forecast|predict|buy|sell)\b/i.test(o.title), "in at most fourteen words, with no forecast or advice word");

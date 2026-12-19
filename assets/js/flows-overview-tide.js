@@ -45,9 +45,11 @@
     return who + "same direction on " + F.int(ss.k) + " of " + F.int(ss.n) + " days (" + F.pct(ss.share, 0) + band + ").";
   }
 
+  const dayY = (d) => F.day(d) + ", " + d.slice(0, 4);
+
   const daySaid = (m, i) => {
     const x = m.days[i];
-    return F.day(x.d) + " · net " + (x.net > 0 ? "+" : "") + usd(x.net) + (x.run ? " (running)" : "") +
+    return dayY(x.d) + " · net " + (x.net > 0 ? "+" : "") + usd(x.net) + (x.run ? " (running)" : "") +
       (m.index && m.closes >= 2 ? " · " + m.index.label + " " + (x.close === null ? DASH + " not read" : F.px(x.close, 2)) : "");
   };
 
@@ -136,7 +138,7 @@
       g = plot.clientWidth && plot.clientHeight ? draw(plot, m, cur) : null;
       const first = m.days[0], last = m.days[m.days.length - 1];
       plot.setAttribute("aria-label", "Net tide by day" + (m.index && m.closes >= 2 ? " under " + m.index.label : "") + ", " + m.days.length + " sessions from " +
-        F.day(first.d) + " to " + F.day(last.d) + ". Latest: " + daySaid(m, m.days.length - 1) + ". " + followSaid(m) + " Arrow keys read a day.");
+        dayY(first.d) + " to " + dayY(last.d) + ". Latest: " + daySaid(m, m.days.length - 1) + ". " + followSaid(m) + " Arrow keys read a day.");
       caption();
     }
     function load() {

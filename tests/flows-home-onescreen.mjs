@@ -396,10 +396,11 @@ async function pagerChecks(coarse) {
   await context.close();
   return bad;
 }
-async function sheetChecks(spec, opener, name, { net = true, patch = null } = {}) {
+async function sheetChecks(spec, opener, name, { net = true, patch = null, design = false } = {}) {
   const [w, h] = spec;
-  const { page, context, errors } = await openHome(browser, { viewport: { width: w, height: h }, rich: true, net, coarse: w < 500, patch });
+  const { page, context, errors } = await openHome(browser, { viewport: { width: w, height: h }, rich: true, net, coarse: w < 500, patch, ...(design ? { design: true, shell: true, reduced: true } : {}) });
   await page.waitForTimeout(2800);
+  if (design) await page.waitForFunction((sel) => [...document.querySelectorAll(sel)].some((x) => { const r = x.getBoundingClientRect(); return !x.hidden && r.width > 0 && r.height > 0 && !x.closest("[inert]") && getComputedStyle(x).visibility !== "hidden"; }), opener, { timeout: 8000 }).catch(() => {});
   const bad = [];
   const tile = await page.evaluate((sel) => {
     const b = [...document.querySelectorAll(sel)].find((x) => { const r = x.getBoundingClientRect(); return !x.hidden && r.width > 0 && r.height > 0 && !x.closest("[inert]") && getComputedStyle(x).visibility !== "hidden"; });
@@ -623,6 +624,82 @@ if (want("sheet")) {
   jobs.push(async () => [[await sheetChecks([1440, 820], "#hmNeuronMore", "More at 1440"), [], "MORE MOVES THE SAME NEURON TILE INTO THE SHEET AND ESCAPE RETURNS IT"]]);
   jobs.push(async () => [[await sheetChecks([1440, 820], ALL, "Show all without the network", { net: false }), [], "THE SHEET IS STYLED AND WORKS WITH THE NETWORK SWITCH OFF"]]);
   jobs.push(async () => [[await sheetChecks([390, 844], '#hmStage[data-page="now"] #hmVerdict .hm-more', "More at 390"), [], "AND AT S THE SHEET SLIDES UP AS THE SAME ELEMENT"]]);
+}
+const D2_SHEET = "/assets/css/flows-d2.css";
+const ALL_RULE = '.flows-body[data-design="2"] .hm-stage[data-bento] > :is(#hmEvents, #hmWatch) .hm-all { min-width: 24px; min-height: 24px; padding: 0 4px; font-size: 0; }';
+if (want("sheet")) {
+  jobs.push(async () => [[await sheetChecks([1440, 820], "#hmEvents .hm-all", "Reporting Show all at 1440 under the design", { design: true }), [], "REPORTING SHOW ALL IS DRAWN AT THE L FIT UNDER THE DESIGN, SAYS HOW MANY NAMES IT ADDS AND OPENS THE SAME ELEMENT IN THE SHEET"]]);
+  jobs.push(async () => {
+    const bad = await sheetChecks([1440, 820], "#hmEvents .hm-all", "planted", { design: true, patch: { [D2_SHEET]: [[ALL_RULE, ALL_RULE.replace("{ min-width: 24px; min-height: 24px; padding: 0 4px; font-size: 0; }", "{ display: none; }")]] } });
+    return [[bad.length > 0 && /no visible/.test(bad[0]), true, "THE PLANTED BUILD THAT HIDES THE REPORTING SHOW ALL AGAIN FAILS: " + bad[0]]];
+  });
+  const headGeometry = async (w, h, patch = null) => {
+    const { page, context } = await openHome(browser, { viewport: { width: w, height: h }, rich: true, design: true, shell: true, reduced: true, patch });
+    await page.waitForTimeout(2500);
+    const got = await page.evaluate(() => ["hmEvents", "hmWatch"].map((id) => {
+      const b = document.querySelector("#" + id + " .hm-all"), t = document.getElementById(id).getBoundingClientRect();
+      if (!b || b.hidden) return [id, "absent"];
+      const hd = b.parentElement.getBoundingClientRect(), box = (e) => (e.getClientRects().length ? e.getBoundingClientRect() : null);
+      const r = b.getBoundingClientRect(), bad = [];
+      if (r.height < 24 || r.width < 24) bad.push(`the button is ${Math.round(r.width)}x${Math.round(r.height)}`);
+      if (r.left < t.left || r.right > hd.right + 0.5) bad.push("the button leaves its head");
+      const count = b.parentElement.querySelector(".hm-count");
+      if (count && count.textContent.trim()) {
+        const c = box(count);
+        if (!c) bad.push("the count link is not drawn");
+        else if (c.left < hd.left - 0.5 || c.right > hd.right + 0.5) bad.push("the count link leaves its head");
+      }
+      for (const x of [...b.parentElement.children]) {
+        const q = x === b ? null : box(x);
+        if (q && q.width > 0 && q.height > 0 && !(r.right <= q.left + 0.5 || r.left >= q.right - 0.5 || r.bottom <= q.top || r.top >= q.bottom)) bad.push("the button lies on " + x.className);
+      }
+      return [id, bad.length ? bad.join("; ") : "ok"];
+    }));
+    await context.close();
+    return got.filter(([, v]) => v !== "absent" && v !== "ok");
+  };
+  for (const [w, h] of [[1440, 820], [1366, 768], [1920, 1080]]) jobs.push(async () => [[await headGeometry(w, h), [], "AT " + w + "x" + h + " A SHOW ALL BUTTON ON REPORTING OR NEARLY IN IS 24 PX, INSIDE ITS HEAD, CLEAR OF THE INFO BUTTON AND THE COUNT LINK, AND THE COUNT LINK STAYS DRAWN"]]);
+  jobs.push(async () => {
+    const SRC = fs.readFileSync(path.join(ROOT, "assets/css/flows-d2.css"), "utf8");
+    const from = "a.hm-count { padding: 0; margin-inline: 2px; }";
+    const count = SRC.split(from).length - 1;
+    const bad = count === 1 ? await headGeometry(1440, 820, { [D2_SHEET]: [[from, "a.hm-count { padding: 0; margin-inline: 2px; display: none; }"]] }) : ["anchor"];
+    return [[bad.length > 0 && /count link is not drawn/.test(JSON.stringify(bad)), true, "THE PLANTED BUILD THAT HIDES THE COUNT LINK TO MAKE ROOM FAILS: " + JSON.stringify(bad)]];
+  });
+}
+if (want("landscape")) {
+  const OPEN_PAD = "  .hm-stage .hm-hero-k, .hm-stage .hm-tide-h { flex-wrap: wrap; padding-inline-end: 68px; }\n";
+  const landscape = async (viewport, design, patch = null) => {
+    const { page, context, errors } = await openHome(browser, { viewport, coarse: true, rich: true, design, ...(design ? { shell: true, reduced: true } : {}), patch });
+    await page.waitForTimeout(2500);
+    const got = await page.evaluate(() => {
+      const open = document.querySelector(".hm-hero-open"), pill = document.getElementById("hmTideState"), hero = document.getElementById("hmHero");
+      if (!open || !pill || getComputedStyle(open).display === "none") return { bad: ["the Open button is not drawn"] };
+      const o = open.getBoundingClientRect(), bad = [];
+      const gap = (q) => Math.max(q.left - o.right, o.left - q.right, q.top - o.bottom, o.top - q.bottom);
+      for (const id of ["hmTideState", "hmTideSeg", "hmHeroT"]) {
+        const e = document.getElementById(id);
+        if (e && e.getClientRects().length && gap(e.getBoundingClientRect()) < 4) bad.push("the Open button lies on #" + id);
+      }
+      const pr = pill.getBoundingClientRect(), hit = document.elementFromPoint(pr.left + pr.width / 2, pr.top + pr.height / 2);
+      if (!hit || !(hit === pill || pill.contains(hit))) bad.push("a tap on the pill reaches " + (hit ? hit.className || hit.tagName : "nothing"));
+      if (hero.scrollWidth > hero.clientWidth + 1) bad.push("the hero scrolls sideways");
+      return { bad };
+    });
+    await context.close();
+    return [...got.bad, ...errors.map((e) => "page error " + e)];
+  };
+  for (const [w, h] of [[667, 375], [740, 360], [844, 390], [932, 430]]) {
+    for (const design of [false, true]) {
+      jobs.push(async () => [[await landscape({ width: w, height: h }, design), [], `${w}x${h}${design ? " under the design" : ""}: THE OPEN BUTTON OF THE TIDE TILE LIES CLEAR OF THE STATE PILL AND THE TAP REACHES THE PILL`]]);
+    }
+  }
+  for (const design of [false, true]) {
+    jobs.push(async () => {
+      const bad = await landscape({ width: 844, height: 390 }, design, { "/assets/css/flows-home.css": [[OPEN_PAD, ""]] });
+      return [[bad.some((b) => /lies on|tap on the pill/.test(b)), true, `THE PLANTED BUILD WITHOUT THE ROOM RESERVED FOR OPEN FAILS${design ? " UNDER THE DESIGN" : ""}: ${bad[0]}`]];
+    });
+  }
 }
 if (want("nofit")) {
   jobs.push(async () => {

@@ -112,6 +112,31 @@ function screenProblems(s, tag) {
   return bad;
 }
 
+async function forcedProblems({ patch = null } = {}) {
+  const bad = [];
+  const { context, page } = await openNet({ patch });
+  try {
+    if (!(await waitChips(page))) return ["no chip was drawn"];
+    for (const scheme of ["light", "dark"]) {
+      await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
+      await page.waitForTimeout(200);
+      const x = await page.evaluate(() => {
+        const s = document.createElement("span");
+        s.style.color = "CanvasText";
+        document.body.append(s);
+        const want = getComputedStyle(s).color;
+        s.remove();
+        return { want, lb: [...document.querySelectorAll("#pnNetHost .nm-lb")].map((e) => getComputedStyle(e).fill), cap: [...document.querySelectorAll("#pnNetHost .nm-cap")].map((e) => getComputedStyle(e).fill) };
+      });
+      if (!x.lb.length || x.lb.some((v) => v !== x.want)) bad.push(scheme + ": a chip label is not CanvasText on the pop-out");
+      if (!x.cap.length || x.cap.some((v) => v !== x.want)) bad.push(scheme + ": a column heading is not CanvasText on the pop-out");
+    }
+  } finally {
+    await context.close();
+  }
+  return bad;
+}
+
 async function paintProblems({ viewport, coarse = false, patch = null }) {
   const bad = [];
   const tag = viewport.width + "x" + viewport.height;
@@ -351,7 +376,7 @@ async function pickProblems({ patch = null, only = null } = {}) {
       const now = await chosen(page);
       if (now.id !== id) bad.push(tag + ": the pick " + id + " became " + now.id + " after a refresh and a resize");
     };
-    const click = (id) => page.click(`#pnNetHost .nm-chip[data-id="${id}"]`);
+    const click = async (id) => { if ((await chosen(page)).id !== id || id === M.names[0].id) await page.click(`#pnNetHost .nm-chip[data-id="${id}"]`); };
     const A = M.names[0].id;
     const B = M.names[1].id;
     const sect = M.sectors.find((s) => s.full !== s.label) || M.sectors[0];
@@ -472,11 +497,12 @@ const PICK_MUTANTS = [
 
 const WORD_MUTANTS = [
   ["the readout title names the sector in the model's words", { [NETMAP]: [["title: (n.full || n.label) + (n.sec ? \" (\" + secWord(M, n.sec, n.secFull) + \")\" : \"\"),", "title: (n.full || n.label) + (n.sec ? \" (\" + n.sec + \")\" : \"\"),"]] }],
-  ["the readout's share of the sector names it in the model's words", { [NETMAP]: [["\" of \" + secWord(M, sec.label) + \" (\"", "\" of \" + sec.label + \" (\""]] }],
+  ["the readout's share of the sector names it in the model's words", { [NETMAP]: [["secWord(M, sec.label) + \" (\" + money(sec.v)", "sec.label + \" (\" + money(sec.v)"]] }],
   ["the chip's title names the sector in the model's words", { [NETMAP]: [["(d.sec ? \" (\" + secWord(M, d.sec, d.secFull) + \")\" : \"\") + \": \"", "(d.sec ? \" (\" + d.sec + \")\" : \"\") + \": \""]] }],
 ];
 
 const MUTANTS = [
+  ["the chip labels and headings are not forced to the text colour", () => forcedProblems({ patch: anchored({ "/assets/css/flows-net-map.css": [[".nm-lb, .nm-fg, .nm-cap { fill: CanvasText; }", ""]] }) })],
   ["a received selection is sent back to the peer", () => linkProblems({ patch: anchored({ [POPOUT]: [["want = { kind: s.kind, value: s.value };", "want = { kind: s.kind, value: s.value }; L.emit(OWNER, { kind: s.kind, value: s.value, source: \"network\" });"]] }) })],
   ["a failed alerts read is swallowed", () => stateProblems({ only: "a failed read", patch: anchored({ [POPOUT]: [[".catch((error) => ALERTS.emit(null, {", ".catch((error) => error || ALERTS.emit(null, {"]] }) })],
   ["the module overruns the screen", () => paintProblems({ viewport: { width: 1440, height: 820 }, patch: anchored({ [POPOUT_CSS]: [["height: 100dvh;", "height: 140dvh;"]] }) })],
@@ -486,6 +512,7 @@ try {
   for (const [w, h, coarse] of SIZES) {
     eq(await paintProblems({ viewport: { width: w, height: h }, coarse }), [], `${w}x${h}: THE NETWORK PAINTS FROM THE FIXTURE ALERTS ON ONE SCREEN, NO PAGE SCROLL AND NOTHING CLIPPED`);
   }
+  eq(await forcedProblems(), [], "UNDER FORCED COLOURS, LIGHT AND DARK, THE POP-OUT'S CHIP LABELS AND COLUMN HEADINGS ARE CanvasText");
   eq(await linkProblems(), [], "A SELECTION FROM A BROADCASTCHANNEL PEER APPEARS ONCE WITH NO ECHO, AND A CHIP CHOSEN HERE REACHES THE PEER ONCE");
   eq(await pickProblems(), [], "A READER'S PICK OF A SECTOR, SIDE, LEAN, EXPIRY OR OTHER CHIP STAYS THROUGH A REFRESH AND A RESIZE; A PEER'S PICK LANDS ONCE AND THE READER'S OWN PICK IS NEVER UNDONE; A SECTOR CLICK REACHES THE PEER ONCE BY ITS FEED NAME");
   eq(await wordingProblems(), [], "THE READOUT AND THE CHIP TITLE NAME A NAME'S SECTOR WITH THE SAME WORDS AS THE SECTOR CHIP AND THE FEED");

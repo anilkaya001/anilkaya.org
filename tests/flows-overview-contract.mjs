@@ -486,6 +486,17 @@ try {
     const breadth = await chipWhy(page, "Breadth");
     eq(breadth.facts.Bought, "9", "the disclosure names the bought side");
     eq(breadth.facts.Sold, "12", "and the sold side");
+    eq(breadth.facts["No usable net premium"], "3", "and the names with no usable net premium, so the rows can reach the screened count");
+    ok(!("Exactly level" in breadth.facts), "while a session with no name exactly level prints no such row");
+    await shut(page);
+    const SAID_DAY = /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/;
+    const pcw = await chipWhy(page, "Put/call");
+    ok("Latest" in pcw.facts && !("Today" in pcw.facts), `the put/call popover calls its figure the latest, not today's (${Object.keys(pcw.facts)})`);
+    ok(SAID_DAY.test(pcw.facts.Session || ""), `and writes its session the way the other popovers do (${pcw.facts.Session})`);
+    await shut(page);
+    const flowWhy = await chipWhy(page, "Flow bias");
+    const breadthWhy = await chipWhy(page, "Breadth");
+    ok(SAID_DAY.test(flowWhy.facts.Session || "") && SAID_DAY.test(breadthWhy.facts.Session || ""), "so the three popovers carry one date form");
     await shut(page);
 
     deep(tiles.Cleared?.halves, ["5", "4"],
@@ -1679,7 +1690,7 @@ try {
     eq(marks.DE, null, "and a name that reports outside the window carries no marker at all");
 
     const ev = await moduleWhy(page, "hmEvents");
-    deep(ev.rows[0], ["ORCL", "2026-08-27", "—", "past", "±6.4%", "+88", "ranked"],
+    deep(ev.rows[0], ["ORCL", "Aug 27", "—", "past", "±6.4%", "+88", "ranked"],
       "the calendar row counts sessions from today, so a fixture report already behind today reads past rather than the nightly's 3s, and it carries the score and the funnel stage it already held");
     eq(ev.rows[1][5], "—",
        "a gated name has no score, and an em dash is not a zero");
@@ -1764,6 +1775,49 @@ try {
     const surface = await page.evaluate(() => document.querySelector('#ccVerdict [data-chip="Flow bias"]').textContent);
     ok(!/disagree|opposite/i.test(surface),
        "while the chip itself does not narrate the disagreement its own two glyphs already show");
+    await post("market", market);
+  }
+
+  {
+    const SRC = readFileSync(new URL("../assets/js/flows-overview.js", import.meta.url), "utf8");
+    const open = async (planted) => {
+      if (planted) await page.route("**/assets/js/flows-overview.js*", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: planted }));
+      await page.goto(url("/flows/"), { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#ccBull .hm-lrow", { timeout: 15000 });
+      await settled(page);
+    };
+    const restore = () => page.unroute("**/assets/js/flows-overview.js*");
+    const sumOf = (f) => Number(f.Bought) + Number(f.Sold) + Number(f["Exactly level"] || 0) + Number(f["No usable net premium"] || 0);
+    const world = { ...market, n: 24, screened: 24, breadth: { bull: 9, bear: 12, flat: 2, unpriced: 1, tilt: -0.0143 } };
+    await post("market", world);
+    await open();
+    let b = await chipWhy(page, "Breadth");
+    eq(sumOf(b.facts), Number(b.facts.Screened), "BREADTH: bought, sold, exactly level and no usable net premium add up to the screened names");
+    eq(b.facts["Exactly level"], "2", "and the names exactly level are named when there are some");
+    await shut(page);
+    await post("market", { ...world, breadth: { bull: 9, bear: 12, tilt: -0.0143 } });
+    await open();
+    b = await chipWhy(page, "Breadth");
+    ok(!("No usable net premium" in b.facts) && !("Exactly level" in b.facts), "a payload that does not carry the counts prints no row and no zero");
+    await shut(page);
+    await post("market", world);
+    const plants = [
+      ["a row that reads the bought count", ['isNum(breadth.unpriced) === null ? null : String(breadth.unpriced)', 'isNum(breadth.bull) === null ? null : String(breadth.bull)'], async () => { const d = await chipWhy(page, "Breadth"); assert.equal(sumOf(d.facts), Number(d.facts.Screened)); }],
+      ["a missing count printed as zero", ['isNum(breadth.unpriced) === null ? null : String(breadth.unpriced)', 'String(breadth.unpriced | 0)'], async () => { await post("market", { ...world, breadth: { bull: 9, bear: 12, tilt: -0.0143 } }); await open(planted_src); const d = await chipWhy(page, "Breadth"); assert.ok(!("No usable net premium" in d.facts)); }],
+      ["the date back to the raw ISO string", ['sessionFact(pDay),\n            ["z against the year"', '["Session", pc.date],\n            ["z against the year"'], async () => { const d = await chipWhy(page, "Put/call"); assert.match(d.facts.Session || "", SAID_DAY); }],
+      ["the first row back to Today", ['["Latest", pc.now', '["Today", pc.now'], async () => { const d = await chipWhy(page, "Put/call"); assert.ok("Latest" in d.facts); }],
+    ];
+    let planted_src = "";
+    for (const [name, [a, c], check] of plants) {
+      assert.equal(SRC.split(a).length, 2, `plant ${name} applies once`);
+      planted_src = SRC.replace(a, () => c);
+      let why = null;
+      try { await open(planted_src); await check(); } catch (e) { why = String(e.message).slice(0, 80); }
+      await shut(page);
+      await restore();
+      await post("market", world);
+      ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS (${why})`);
+    }
     await post("market", market);
   }
 

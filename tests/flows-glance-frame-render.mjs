@@ -482,13 +482,17 @@ try {
     await page.click("#ftStrip .ft-eng");
     await page.waitForSelector(".ft-sheet-tab");
     out.sheetCards = (await page.evaluate(() => document.querySelectorAll("#m-ideas article.ft-idea[data-structure]").length)) === 3;
+    const note = await page.evaluate(() => { const n = document.querySelector("#m-ideas .ft-note"); return n ? { text: n.textContent, hidden: !!n.closest(".visually-hidden"), before: !!n.compareDocumentPosition(document.querySelector("#m-ideas .ft-ideas")) && !!(n.compareDocumentPosition(document.querySelector("#m-ideas .ft-ideas")) & Node.DOCUMENT_POSITION_FOLLOWING) } : null; });
+    out.sheetNote = !!note && note.text === "Showing the 3 ranked first of 5 priced structures." && !note.hidden && note.before;
     await mount(page, READ, { ...o, card: twoCard() });
     const two = await chipOf(page);
     out.twoWord = !!two && two.word === "Engine: 2 priced";
+    out.noNote = (await page.evaluate(() => document.querySelectorAll("#ftVerdict .ft-note").length)) === 0;
     await mount(page, READ, { ...o, card: fiveCard(), neuron: { tier: "expired" } });
     const gone = await chipOf(page);
     out.expiredWord = !!gone && gone.word === "Engine: 5 priced";
     out.expiredPlain = !!gone && gone.tag === "SPAN" && gone.title === null;
+    out.expiredNoNote = (await page.evaluate(() => document.querySelectorAll("#ftVerdict .ft-note").length)) === 0;
     return out;
   };
   {
@@ -500,6 +504,9 @@ try {
     ok(r.twoWord, "a card whose every priced structure is an idea reads 'Engine: 2 priced' with no 'of'");
     ok(r.expiredWord, "an expired name draws no idea, so its chip counts none: 'Engine: 5 priced'");
     ok(r.expiredPlain, "and its chip is plain text, with no title and no dialog it cannot open");
+    ok(r.sheetNote, "the Ideas sheet opens on one line saying 3 are ranked first of 5 priced structures, above the cards and visible to a screen reader and a phone alike");
+    ok(r.noNote, "a card whose every priced structure is an idea carries no such line");
+    ok(r.expiredNoNote, "and an expired name, which draws no idea, carries none either");
     await mount(page, READ);
     const stands = await page.evaluate(() => document.querySelector("#ftStrip .ft-eng").textContent);
     ok(stands === "Engine: not priced", `a card with no engine block keeps its word (${stands})`);
@@ -511,6 +518,8 @@ try {
     ["the chip counts the ideas of an expired name", (s) => s.replace('neuron && neuron.tier === "expired" ? [] : ideaEntries(card, neuron)', "ideaEntries(card, neuron)"), "expiredWord"],
     ["the chip is a button with no ideas to open", (s) => s.replace('if (!word || !verdictEl.querySelector(".ft-ideas"))', "if (!word)"), "expiredPlain"],
     ["the chip says of for equal counts", (s) => s.replace("k && k < eng.structures.length", "k"), "twoWord"],
+    ["the note is drawn whatever the counts", (s) => s.replace("if (eng && entries.length && entries.length < eng.structures.length) verdictEl.append(", "if (eng && entries.length) verdictEl.append("), "noNote"],
+    ["the note is never drawn", (s) => s.replace("if (eng && entries.length && entries.length < eng.structures.length) verdictEl.append(", "if (false) verdictEl.append("), "sheetNote"],
   ]) {
     const page = await newPage(1440, 820);
     const src = js(SRC_JS);
@@ -518,6 +527,83 @@ try {
     const r = await chipCases(page, { js });
     ok(!r[expect], `planted build "${name}" fails the chip check ${expect} (${JSON.stringify(r)})`);
     await page.close();
+  }
+
+  const skipCases = async (page, o = {}, nodock = false) => {
+    await mount(page, READ, nodock ? { ...o, card: { ticker: T, status: "ok", lite: true, depth: "quote", sessionDate: card.sessionDate, generatedAt: card.generatedAt, nm: "Lite name", type: "ETF", sector: null, u: { px: 10, prev: 10, chg: 0, iv30: 0.2 }, why: "not-covered" } } : o);
+    const out = {};
+    out.count = await page.evaluate(() => document.querySelectorAll(".flows-skip").length);
+    const second = await page.evaluate(() => { const a = document.getElementById("ftSkipDock"); return a ? { text: a.textContent, hidden: a.hidden, after: !!a.previousElementSibling && a.previousElementSibling.classList.contains("flows-skip") && a.previousElementSibling.textContent === "Skip to content" } : null; });
+    out.second = second;
+    if (nodock) { out.hiddenNoDock = (await page.evaluate(() => document.querySelectorAll(".flows-skip").length)) === 1 && (await page.evaluate(() => { const a = document.getElementById("ftSkipDock"); return !a || (a.hidden && getComputedStyle(a).display === "none"); })); return out; }
+    await page.keyboard.press("Tab");
+    out.firstStop = await page.evaluate(() => document.activeElement.textContent);
+    await page.keyboard.press("Tab");
+    out.secondStop = await page.evaluate(() => document.activeElement.id);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }, null, { timeout: 4000 }).catch(() => {});
+    out.landed = await page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return { mod: a.dataset.mod, inDock: !!a.closest("#ftDock"), shown: r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, box: [r.left, r.top, r.right, r.bottom].map(Math.round), vp: [innerWidth, innerHeight, scrollY] }; });
+    return out;
+  };
+  const skipOk = (r) => r.count === 2 && !!r.second && r.second.text === "Skip to modules" && !r.second.hidden && r.second.after && r.firstStop === "Skip to content" && r.secondStop === "ftSkipDock" && r.landed.mod === "m-ideas" && r.landed.inDock && r.landed.shown;
+  for (const [w, h, touch] of [[1440, 820, false], [390, 844, true]]) {
+    const page = await newPage(w, h, touch);
+    const r = await skipCases(page);
+    ok(skipOk(r), `${w}x${h}: a second skip link, Skip to modules, follows Skip to content; Tab reaches it second and Enter lands on the first module button in view (${JSON.stringify(r)})`);
+    const none = await skipCases(page, {}, true);
+    ok(none.hiddenNoDock, `${w}x${h}: on a page with no dock the skip link is absent or hidden and out of the tab order (${JSON.stringify(none.second)})`);
+    await page.close();
+  }
+  for (const [name, js] of [
+    ["the link is never inserted", (s) => s.replace("first.after(skip);", "void 0;")],
+    ["the link comes before the first skip link", (s) => s.replace("first.after(skip);", "first.before(skip);")],
+    ["the link focuses nothing", (s) => s.replace('const b = dockEl.querySelector(".ft-dock-b"); if (b) b.focus();', "")],
+  ]) {
+    const page = await newPage(1440, 820);
+    ok(js(SRC_JS) !== SRC_JS, `planted build "${name}" changed the source`);
+    let good = false;
+    try {
+      const r = await skipCases(page, { js });
+      const n = await skipCases(page, { js }, true);
+      good = skipOk(r) && n.hiddenNoDock;
+    } catch { good = false; }
+    ok(!good, `planted build "${name}" fails the skip-link checks`);
+    await page.close();
+  }
+
+  const forcedTab = async (page, o = {}) => {
+    await mount(page, READ, o);
+    await page.click('#ftDock .ft-dock-b[data-mod="m-tape"]');
+    await page.waitForSelector(".ft-sheet-tab");
+    await page.emulateMedia({ forcedColors: "active" });
+    const read = () => page.evaluate(() => {
+      const probe = document.createElement("i");
+      probe.style.cssText = "background-color: Highlight; color: HighlightText; position: fixed; top: 0; left: 0; width: 1px; height: 1px;";
+      document.body.append(probe);
+      const hl = getComputedStyle(probe).backgroundColor, ht = getComputedStyle(probe).color;
+      probe.remove();
+      const tabs = [...document.querySelectorAll(".ft-sheet-tab")].map((t) => ({ sel: t.getAttribute("aria-selected") === "true", mod: t.dataset.mod, bg: getComputedStyle(t).backgroundColor, color: getComputedStyle(t).color }));
+      return { hl, ht, tabs };
+    });
+    const a = await read();
+    await page.evaluate(() => document.querySelector('.ft-sheet-tab[aria-selected="true"]').focus());
+    await page.keyboard.press("ArrowRight");
+    const b = await read();
+    await page.emulateMedia({ forcedColors: "none" });
+    const marked = (x) => x.tabs.filter((t) => t.bg === x.hl);
+    return { first: marked(a).map((t) => t.mod).join() === a.tabs.find((t) => t.sel).mod && a.tabs.find((t) => t.sel).color === a.ht, moved: marked(b).length === 1 && marked(b)[0].mod === b.tabs.find((t) => t.sel).mod && b.tabs.find((t) => t.sel).mod !== a.tabs.find((t) => t.sel).mod };
+  };
+  {
+    const page = await newPage(1440, 820);
+    const r = await forcedTab(page);
+    ok(r.first && r.moved, `in forced colours the selected module tab is the one Highlight-filled tab with HighlightText, and the mark moves with the arrow keys (${JSON.stringify(r)})`);
+    await page.close();
+    const bad = await newPage(1440, 820);
+    const css = (s) => s.replace('@media (forced-colors: active) { .ft-sheet-tab[aria-selected="true"] { background: Highlight; color: HighlightText; } }\n', "");
+    ok(css(SRC_CSS) !== SRC_CSS, "planted build \"the tab's forced-colours mark is missing\" changed the stylesheet");
+    const rb = await forcedTab(bad, { css });
+    ok(!(rb.first && rb.moved), "and it fails the forced-colours tab check");
+    await bad.close();
   }
 
   const MUTANTS = [

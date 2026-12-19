@@ -636,6 +636,7 @@
   .flows-body[data-design="2"] .tl-pick > .tl-exprow { grid-area: 1 / 2; }
   .flows-body[data-design="2"] .tl-pick > .tl-stripw { grid-area: 2 / 1 / 3 / -1; margin-inline: calc(var(--d2-px) * -1); }
   .flows-body[data-design="2"] .tl-pick > .tl-exprow .tl-exph { padding-left: 6px; }
+  .flows-body[data-design="2"] .tl-pick > .tl-exn { grid-area: 3 / 1 / 4 / -1; padding-left: 0; }
 }
 @media (pointer: coarse) {
   .flows-body[data-design="2"] .tl .tl-chip { height: 44px; }
@@ -1186,10 +1187,21 @@
   .flows-body[data-design="2"] .hm-stage[data-bento] #hmNet .fn-lg-g + .fn-lg-g { margin-left: 0; }
   .flows-body[data-design="2"] .hm-stage[data-bento] #hmNet .fn-lg-t { font-size: 10.5px; letter-spacing: 0.04em; }
   .flows-body[data-design="2"] .hm-stage[data-bento] #hmNet .fn-lg-i { gap: 4px; font-size: 11.5px; }
-  .flows-body[data-design="2"] .hm-stage[data-bento] > #hmMetals .hm-when, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmChg #ccChgSub, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmEvents .hm-all, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmWatch .hm-all, .flows-body[data-design="2"] .hm-stage[data-bento] #ccChgStats .ui-key i { display: none; }
+  .flows-body[data-design="2"] .hm-stage[data-bento] > #hmMetals .hm-when, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmChg #ccChgSub, .flows-body[data-design="2"] .hm-stage[data-bento] #ccChgStats .ui-key i { display: none; }
   .flows-body[data-design="2"] .hm-stage[data-bento] > #hmNews .hm-all, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmMetals .hm-all, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmVol .hm-all, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmChg .hm-all { width: 24px; min-height: 24px; padding: 0; color: var(--label-3); font-size: 0; }
   .flows-body[data-design="2"] .hm-stage[data-bento] > #hmNews .hm-all::after, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmMetals .hm-all::after, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmVol .hm-all::after, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmChg .hm-all::after { content: "\203A"; font-size: 17px; line-height: 1; }
   .flows-body[data-design="2"] .hm-stage[data-bento] > #hmNews .hm-all:hover, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmMetals .hm-all:hover, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmVol .hm-all:hover, .flows-body[data-design="2"] .hm-stage[data-bento] > #hmChg .hm-all:hover { color: var(--label-1); text-decoration: none; }
+  .flows-body[data-design="2"] .hm-stage[data-bento] > :is(#hmEvents, #hmWatch) .hm-all { min-width: 24px; min-height: 24px; padding: 0 4px; font-size: 0; }
+  .flows-body[data-design="2"] .hm-stage[data-bento] > :is(#hmEvents, #hmWatch) .hm-all::after { content: "All"; font-size: 12.5px; line-height: 1; }
+  @container mod (max-width: 239.98px) {
+    .flows-body[data-design="2"] .hm-stage[data-bento] > :is(#hmEvents, #hmWatch):has(.hm-all:not([hidden])) > .ui-mod-h { column-gap: 0; }
+    .flows-body[data-design="2"] .hm-stage[data-bento] > :is(#hmEvents, #hmWatch):has(.hm-all:not([hidden])) a.hm-count { padding: 0; margin-inline: 2px; }
+    .flows-body[data-design="2"] .hm-stage[data-bento] > :is(#hmEvents, #hmWatch):has(.hm-all:not([hidden])) a.hm-count::after { display: none; }
+  }
+  @container mod (max-width: 189.98px) {
+    .flows-body[data-design="2"] .hm-stage[data-bento] > :is(#hmEvents, #hmWatch):has(.hm-all:not([hidden])) > .ui-mod-h { flex-wrap: wrap; row-gap: 4px; }
+    .flows-body[data-design="2"] .hm-stage[data-bento] > :is(#hmEvents, #hmWatch):has(.hm-all:not([hidden])) .hm-all { margin-inline-start: auto; }
+  }
   .flows-body[data-design="2"] .hm-stage[data-bento] #ccVol .ui-metrics { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px 4px; }
   .flows-body[data-design="2"] .hm-stage[data-bento] #ccVol .ui-metric { grid-column: span 3; }
   .flows-body[data-design="2"] .hm-stage[data-bento] #ccVol .ui-metric:nth-child(n + 3) { grid-column: span 6; }
@@ -1251,6 +1263,9 @@
   .flows-body[data-design="2"] .hm-stage[data-bento] > #hmWatch { grid-area: 9 / 2 / 13 / 3; }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-hero-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "id" "chart"; gap: var(--sp-2); }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-hero-v { font-size: min(44px, 13cqi); }
+  @container hm (max-height: 359.98px) {
+    .flows-body[data-design="2"] .hm-stage[data-bento] { grid-template-rows: repeat(6, minmax(36px, 1fr)) minmax(44px, 1fr) repeat(5, minmax(36px, 1fr)); overflow: hidden auto; overscroll-behavior: contain; }
+  }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-hero-id { justify-content: flex-start; gap: 6px; }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-hero-legs .ui-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
   .flows-body[data-design="2"] .hm-stage[data-bento] .hm-hero-legs .ui-metric { flex-direction: column; align-items: flex-start; }

@@ -350,8 +350,8 @@
     return TILE_NOTE[t.id] || "";
   }
 
-  function restSaid(m) {
-    const pick = m.rows.find((r) => r.state === "sound" && r.dte >= 7 && r.dte <= 60) || m.rows.find((r) => r.sd !== null);
+  function restSaid(m, want) {
+    const pick = m.rows.find((r) => r.expiry === want && r.sd !== null) || m.rows.find((r) => r.state === "sound" && r.dte >= 7 && r.dte <= 60) || m.rows.find((r) => r.sd !== null);
     if (!pick) return "";
     const move = pick.sd === null ? "" : ", one standard deviation is " + F.px(pick.lo, 2) + " to " + F.px(pick.hi, 2);
     const wings = pick.put25 && pick.call25 ? ", 25Δ put " + vol(pick.put25.iv) + " and call " + vol(pick.call25.iv) : "";
@@ -370,7 +370,7 @@
     const prev = MAPS.get(host);
     if (prev) prev.destroy();
     const S = prev ? prev.state : { view: null, ink: "level", levels: true, gamma: true, sel: null, hover: null };
-    const api = { state: S, model: null, layout: null, destroy() { S.dead = true; if (api.ro) api.ro.disconnect(); host.removeAttribute("aria-busy"); }, ro: null };
+    const api = { state: S, model: null, layout: null, want: typeof raw.expiry === "function" ? raw.expiry : null, destroy() { S.dead = true; if (api.ro) api.ro.disconnect(); host.removeAttribute("aria-busy"); }, ro: null };
     S.dead = false;
     MAPS.set(host, api);
     host.setAttribute("aria-busy", "true");
@@ -428,7 +428,8 @@
 
     const c = m.checks;
     const checked = c && c.checked !== null ? "Arbitrage checks ran on " + c.checked + " strike and calendar pairs: " + (c.violations === 0 ? "none broken" : c.violations + " broken") + (c.repaired ? ", " + c.repaired + " " + (c.repaired === 1 ? "expiry" : "expiries") + " repaired" : "") + (c.flat ? ", " + c.flat + " left as one level" : "") + "." : null;
-    const eventLine = m.event.expiry === null ? null : m.event.shown ? null : "The next report" + (m.event.date ? " (" + F.day(m.event.date) + ")" : "") + " falls after the last expiry mapped.";
+    const lastDay = m.rows.length ? m.rows[m.rows.length - 1].expiry : null;
+    const eventLine = m.event.expiry === null || m.event.shown ? null : lastDay !== null && m.event.expiry < lastDay ? "The expiry holding the report, " + F.day(m.event.expiry) + ", is not mapped." : "The next report falls after the last expiry mapped.";
     const foot = h("p", { class: "vm-foot" }, [checked, eventLine, m.more > 0 ? m.more + " later " + (m.more === 1 ? "expiry is" : "expiries are") + " not mapped." : null].filter(Boolean).join(" "));
 
     wrap.append(bar, read, stage, keys, tiles, foot, twin, desc);
@@ -531,7 +532,7 @@
         const [a, b] = L.rows[at[0]].cells[at[1]];
         s("rect", { class: "vm-sel", x: a, y: L.rows[at[0]].y, width: Math.max(2, b - a), height: L.rowH, rx: 2 }, gSel);
         read.textContent = cellLine(m, at[0], at[1]);
-      } else read.textContent = restSaid(m);
+      } else read.textContent = restSaid(m, api.want ? api.want() : null);
       legend();
     }
 

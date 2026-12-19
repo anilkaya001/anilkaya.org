@@ -23,7 +23,7 @@ export const COPY = Object.freeze({
   "series.prevrelease": "{chg} against the previous point, {date}.",
   "series.unit": "The feed states no unit, so no value is printed.",
   "series.age": "The feed's latest point is dated {date}, {days} days before the session.",
-  "fx.breadth": "Dollar up against {up} of {n} majors over the last day.",
+  "fx.breadth": "Dollar up against {up} of {n} pairs over the last day; USDTRY not counted.",
   "fx.breadth.few": "Too few pairs read to count the dollar's breadth.",
   "fx.nodxy": "The feed carries no dollar index; this count is not one.",
   "fx.zone": "Time withheld: the feed names a zone the site does not read.",
@@ -81,7 +81,7 @@ export const COPY = Object.freeze({
   "nothere.title": "What is not shown",
   "nothere.people": "The site does not look people up or show wallet addresses.",
   "nothere.scores": "The feed's scores are not explained, so they are not shown.",
-  "nothere.dxy": "The feed has no dollar index. FX counts the majors the dollar rose against.",
+  "nothere.dxy": "The feed has no dollar index. FX counts the pairs the dollar rose against.",
   "nothere.movers": "The feed does not say if mover changes are fractions or percents.",
 });
 

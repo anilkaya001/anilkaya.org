@@ -10,7 +10,7 @@
   const DASH = "\u2014";
   const SIDE = { call: "Call", put: "Put" };
   const LEAN = { bullish: "Bullish", bearish: "Bearish", mixed: "Mixed", thin: "Thinly sided" };
-  const HEAD = [["Ticker", "pw-c-t", ""], ["Side", "pw-c-s", ""], ["Strike", "pw-c-k pw-num", ""], ["Expiry", "pw-c-e", ""], ["Premium", "pw-c-p pw-num", ""], ["Lean", "pw-c-l", ""], ["TRT", "pw-c-m pw-num", "Start of the window, Turkey time (TRT)"]];
+  const HEAD = [["Ticker", "pw-c-t", ""], ["Type", "pw-c-s", ""], ["Strike", "pw-c-k pw-num", ""], ["Expiry", "pw-c-e", ""], ["Premium", "pw-c-p pw-num", ""], ["Lean", "pw-c-l", ""], ["TRT", "pw-c-m pw-num", "Start of the window, Turkey time (TRT)"]];
   const CLOCK = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const YEAR = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", year: "numeric" });
   const DAY = (d) => window.FlowsUI.F.day(d.toISOString().slice(0, 10));
@@ -251,8 +251,10 @@
     const sn = real(a.seen);
     carry = Number.isFinite(sn) && sn > next.length ? "Carried " + next.length + " of " + (a.vendorTruncated === true || a.readTruncated === true ? "at least " : "") + sn + " seen" : "";
     paint(true);
-    const at = window.FlowsUI.F.when(a.readAt, Date.now());
-    say(next.length + (next.length === 1 ? " flagged window" : " flagged windows") + (at ? " read " + at : "") + ", largest premium first." + (carry ? " " + carry + "." : ""));
+    const F = window.FlowsUI.F, w = Math.max(0, ...next.map((x) => x.at || 0));
+    const far = w > 0 && F.trtDay(w) !== F.trtDay(a.readAt);
+    const at = F.when(a.readAt, far ? null : Date.now());
+    say(next.length + (next.length === 1 ? " flagged window" : " flagged windows") + (at ? " read " + at : "") + (at && far ? ", newest window from " + F.trtDay(w) : "") + ", largest premium first." + (carry ? " " + carry + "." : ""));
   }
 
   note("pending", "Reading", "the flagged windows are loading.");

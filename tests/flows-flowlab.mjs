@@ -549,6 +549,13 @@ for (const [id, transforms, expect] of PLANTS) {
   const planted = await loadMutated("shared/flows-page-flowlab.js", [["mod(\"flLitMarket\", LABELS.litMarket", "mod(\"flLitMarket\", \"Largest lit prints\""]]);
   const wrong = await shell(planted);
   ok(!(wrong.includes(">" + title + "</h2>") && !/Largest lit prints/.test(wrong)), "PLANTED BUILD lit-title-largest fails the title check");
+  ok(/all names/.test(title) && /all names/.test(COPY.NOTES.litMarket), "the lit title and its footnote say the read covers all names");
+  const side = (h) => h.includes(">" + COPY.LABELS.litTicker + "</h2>") && !h.includes("Newest prints for the name");
+  ok(COPY.LABELS.litTicker === "Newest prints for this ticker" && side(html), "the side module is titled for the ticker's own prints");
+  const sideWrong = await shell(await loadMutated("shared/flows-page-flowlab.js", [["LABELS.litTicker", "\"Newest prints for the name\""]]));
+  ok(!side(sideWrong), "PLANTED BUILD lit-ticker-vague-title fails the side title check");
+  ok(/^Only contracts with a volume of 200 or more are listed\.$/.test(COPY.STATES["min-volume"]) && !/contracts with 200 or more contracts/.test(COPY.STATES["min-volume"]), "the screen foot states the volume floor without repeating itself");
+  ok(COPY.NOTES.strikeMap.includes("ask-side calls and bid-side puts count positive") && COPY.NOTES.strikeVoid === "Dashed cells have no reading." && COPY.NOTES.strikeLater.startsWith(COPY.NOTES.strikeVoid.replace(/\.$/, "")) && /not yet read/.test(COPY.NOTES.strikeLater), "the strike map note carries the sign sentence and both dashed-cell sentences");
 }
 
 {
