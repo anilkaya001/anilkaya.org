@@ -612,11 +612,13 @@
     S.pending = false;
     paintAll();
     $("mcStatus").textContent = S.macro ? "Macro board loaded." : lack();
+    restoreFocus();
   }
 
   function restoreFocus() {
     if (!S.refocus) return;
-    S.refocus = false;
+    const at = document.activeElement;
+    if (at && at !== document.body && root.contains(at)) return;
     const next = document.querySelector(".mc-view:not([inert]) .mc-body .mc-all");
     const status = $("mcStatus");
     if (next) next.focus();
@@ -675,7 +677,7 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden && S.liveOn && Date.now() - S.liveAt >= LIVE_EVERY_MS) loadLive(needed()); });
     selectView(start, false);
     U.defer("macro-charts", { when: "idle" });
-    const boot = () => loadMacro().then(() => loadLive(needed())).then(() => { schedule(); restoreFocus(); });
+    const boot = () => loadMacro().then(() => loadLive(needed())).then(() => { schedule(); restoreFocus(); S.refocus = false; });
     root.addEventListener("click", (e) => { if (!S.pending && e.target.closest(".mc-body .mc-all")) { S.refocus = true; boot(); } });
     boot();
   }
