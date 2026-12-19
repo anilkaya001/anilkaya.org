@@ -154,7 +154,7 @@
       x.list.forEach((q, i) => { d += (i ? "L" : "M") + geo(px(q.m)) + " " + geo(py(x.cum[i])); });
       s("path", { d, class: "ln a", fill: "none" }, svg);
       [t0, t1].forEach((t, i) => s("text", { x: i ? W - R : L, y: H - 6, text: F.time(t), "text-anchor": i ? "end" : "start" }, svg));
-      for (let t = Math.ceil(t0 / 3600000) * 3600000; t < t1; t += W < 520 ? 7200000 : 3600000) if (px(t) > L + 56 && px(t) < W - R - 56) s("text", { x: px(t), y: H - 6, text: F.time(t, false), "text-anchor": "middle" }, svg);
+      for (let t = Math.ceil(t0 / 3600000) * 3600000; t < t1; t += W < 520 ? 7200000 : 3600000) if (px(t) > L + 66 && px(t) < W - R - 66) s("text", { x: px(t), y: H - 6, text: F.time(t, false), "text-anchor": "middle" }, svg);
       const xh = s("line", { y1: T, y2: H - B, class: "axis", visibility: "hidden" }, svg);
       let cur = x.list.length - 1;
       const say = (i) => { const q = x.list[i]; cur = i; xh.setAttribute("x1", px(q.m)); xh.setAttribute("x2", px(q.m)); xh.setAttribute("visibility", "visible"); note(F.time(q.m) + " \u00b7 net " + F.num(x.cum[i], true) + " \u00b7 ask " + F.num(q.va) + " \u00b7 bid " + F.num(q.vb) + " \u00b7 mid " + F.num(q.vm)); };

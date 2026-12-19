@@ -1020,7 +1020,7 @@ try {
        "PLANTED: an add that says nothing is caught");
     eq(await plant("no note", "st.expNote = asked && st.expiry ?", "st.expNote = null && st.expiry ?", async () => { await go("?t=AAA&expiry=2026-02-30"); return (await page.locator(".tl-exn").count()) === 1; }), false,
        "PLANTED: a swap with no sentence is caught");
-    eq(await plant("moved silently", 'st.expNote = "Moved to "', 'st.expNote = null && "Moved to "', async () => {
+    eq(await plant("moved silently", '? "Moved to "', '? null && "Moved to "', async () => {
       await go(`?t=AAA&expiry=${FAR}`);
       await page.click('.tl-tile[data-family="short-put"]');
       await page.waitForFunction((n) => document.querySelector(".tl-chip.is-on").dataset.expiry === n, NEAR);

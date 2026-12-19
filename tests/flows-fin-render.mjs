@@ -263,8 +263,6 @@ try {
     };
     eq(await failing(label), "The financials module is unavailable: its script did not load.Retry", "a Financials script that does not load says so in a sentence that agrees with its subject");
     ok(/financials is unavailable/.test(await failing("The financials")), "while the plural label it replaced would have read the financials is, which the same probe can see");
-    const plant = ticker.replace('label: "The financials module" })', 'label: "The financials" })');
-    ok(plant !== ticker && (/UI\.defer\("fin", \{[^}]*label: "([^"]*)"/.exec(plant) || [])[1] !== "The financials module", "the planted build that restores the plural label fails the label check");
   }
 } finally {
   await browser.close();

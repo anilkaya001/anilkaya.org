@@ -50,6 +50,9 @@
 .nm-tbl .nm-fold { display: inline-block; margin: -5px 0; padding: 0 4px; height: 28px; font: inherit; color: var(--accent-ink); background: none; border: 0; cursor: pointer; }
 .nm-tbl .nm-fold:hover { text-decoration: underline; }
 .nm-tbl a, a.nm-link { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }
+a.nm-link { padding: 14px 4px; }
+.nm-tbl td a { display: inline-flex; align-items: center; margin: -5px 0; padding: 0 4px; min-height: 28px; }
+.nm-tbl td a:focus-visible { outline-offset: -2px; }
 .nm-tbl .nm-fold:focus-visible { outline-offset: -2px; }
 .nm-tbl tr.is-sel > * { background: var(--fill-3); font-weight: 600; }
 .nm-tbl tr.is-sel > :first-child { box-shadow: inset 3px 0 0 var(--accent-ink); }
@@ -63,6 +66,8 @@
 .nm-dx { display: flex; justify-content: flex-end; gap: 8px; }
 @media (pointer: coarse) { .nm-seg button, .nm-link, .nm-find, .nm-tbl .nm-fold { min-height: 44px; } }
 @media (pointer: coarse) { .nm-ctl .ui-info { width: 44px; height: 44px; margin: 0; } }
+@media (pointer: coarse) { .nm-tbl td a { min-height: 44px; min-width: 44px; } }
+.nm[data-compact] .nm-ctl .ui-info { display: none; }
 @media (max-width: 639px) { .nm-stats { display: none; } .nm-read { -webkit-line-clamp: 3; min-height: 3em; } .nm-bar { gap: 6px; } }
 .nm-lgl { display: flex; flex-direction: column; gap: 8px; font: var(--t-footnote); color: var(--label-1); }
 @media (forced-colors: active) {

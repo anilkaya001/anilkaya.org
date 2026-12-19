@@ -160,7 +160,7 @@ export const NOTES = Object.freeze({
   strikeMap: "Busiest strikes each minute, by quarter hour; ask-side calls and bid-side puts count positive.",
   strikeVoid: "Dashed cells have no reading.",
   strikeLater: "Dashed cells have no reading; later quarter hours are not yet read.",
-  strikeCell: "A cell is coloured only when its range excludes zero.",
+  strikeCell: "Colour needs a range that excludes zero.",
   strikeRail: "Session totals by strike.",
   railMark: "Triangles mark ranges clear of zero.",
   sided: "Sided share {pct} of contracts.",
@@ -242,6 +242,8 @@ export const LABELS = Object.freeze({
   readOk: "Read",
   litMarket: "Lit prints over $500K, all names",
   litTicker: "Newest prints for this ticker",
+  litMarketTab: "Market prints",
+  litTickerTab: "This ticker",
 });
 
 export const STATE_MAP = Object.freeze({

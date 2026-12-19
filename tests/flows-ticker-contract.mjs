@@ -2708,6 +2708,10 @@ try {
       ok(/IV 30d\s*\n?\s*32\.2%/.test(none.chip || "") && /32\.2%/.test(none.mod || ""), `with no cone both fall back to the screener's 32.2% (${(none.chip || "").replace(/\s+/g, " ").slice(0, 160)})`);
       const plant = await read(cxOf(coneOk), [["numOr((okOf((STATE.cardX || {}).cone) || {}).iv30, pm.iv30)", "pm.iv30"]]);
       ok(!/IV 30d\s*\n?\s*39\.0%/.test(plant.chip || ""), "the planted build that reads the screener's figure for the chip fails the assertion");
+      const tickerJs = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../assets/js/flows-ticker.js"), "utf8");
+      const popTakesCone = (src) => src.includes('facts: [["IV 30d", F.pct(iv30)]');
+      ok(popTakesCone(tickerJs), "the Volatility module's information popover prints the same IV 30d as the module's own metric");
+      ok(!popTakesCone(tickerJs.replace('facts: [["IV 30d", F.pct(iv30)]', 'facts: [["IV 30d", F.pct(pm.iv30)]')), "the planted build whose popover reads the screener's figure fails the check");
       await mount(page, ranked, { neuron: engineSummary(ranked) });
     }
     ok(!/percentile of its own year/.test(TICKER_SRC), "no line of the ticker calls the rank a percentile any more");

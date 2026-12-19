@@ -182,7 +182,7 @@
 .mc[data-fit="XS"] .mc-row .sp { width: 68px; }
 .mc[data-fit="XS"] .mc-odds { grid-template-columns: minmax(0, 1fr) 90px 46px; }
 .mc[data-fit="XS"] .mc-odds .hs { display: none; }
-html:has(.flows-body[data-flows-page="macro"]) { scroll-padding-top: calc(var(--bar-h) + var(--safe-t) + var(--sp-2)); }
+html:has(> .flows-body[data-flows-page="macro"]) { scroll-padding-top: calc(var(--bar-h) + var(--safe-t) + var(--sp-2)); }
 @media (max-width: 767.98px) {
   .flows-body[data-flows-page="macro"] .flows-main { --mc-pad-b: calc(var(--tab-h) + var(--safe-b) + var(--sp-3)); }
   html:has(.flows-body[data-flows-page="macro"]) { scroll-padding-bottom: calc(var(--tab-h) + var(--safe-b) + var(--sp-3)); }
@@ -210,7 +210,7 @@ html:has(.flows-body[data-flows-page="macro"]) { scroll-padding-top: calc(var(--
 .mc-eco .mc-svg { width: 72px; height: 26px; }
 .mc[data-fit="XS"] .mc-stage .mc-eco { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 70px; }
 .mc[data-fit="XS"] .mc-stage .mc-eco > :nth-child(n+4) { display: none; }
-@media (max-width: 480px) {
+@media (max-width: 700px) {
   .mc-dlg .mc-eco { grid-template-columns: repeat(3, minmax(0, 1fr)); height: auto; min-height: 38px; row-gap: 2px; padding: 4px 2px; }
 }
 @media (max-height: 520px) {

@@ -48,6 +48,7 @@
 .f2-note { font: var(--t-caption); color: var(--label-3); margin-top: 4px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .f2-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .f2-row { flex: 1 1 0; min-height: 20px; max-height: 40px; display: grid; align-items: center; gap: 8px; font-size: 12.5px; white-space: nowrap; color: var(--label-1); text-decoration: none; min-width: 0; }
+a.f2-row { min-height: 24px; }
 .f2-row + .f2-row { box-shadow: inset 0 1px 0 var(--sep); }
 a.f2-row:hover { background: var(--fill-4); }
 .f2-row > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

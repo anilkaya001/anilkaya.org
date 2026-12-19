@@ -464,6 +464,8 @@ CHECKS["drill-minutes"] = async (browser, mutate) => {
     await s.page.evaluate(() => document.querySelector(".dr-b svg").focus());
     const focused = await s.page.evaluate(() => document.activeElement === document.querySelector(".dr-b svg"));
     if (!focused) { bad.push(tag + "the chart cannot take focus"); await s.close(); continue; }
+    const ring = await s.page.evaluate(() => getComputedStyle(document.querySelector(".dr-b svg")).outlineOffset);
+    if (ring !== "-2px") bad.push(tag + "the chart's focus ring is drawn outside its box, where the clip of the module cuts it: " + ring);
     await holds(last, "focus");
     const lineOn = () => s.page.evaluate(() => { const l = document.querySelector(".dr-b svg line[visibility]"); return l ? l.getAttribute("visibility") : null; });
     if ((await lineOn()) !== "visible") bad.push(tag + "no crosshair on focus");
@@ -742,7 +744,8 @@ const MUTANTS = [
   [108, "drill-minutes", DRILL_JS, "      s(\"text\", { x: 4, y: py(0) + 4, text: \"0\" }, svg);\n", ""],
   [109, "screen-foot", FLOWLAB_JS, "h(\"span\", null, STATES[\"min-volume\"]), h(\"br\"), h(\"span\"", "h(\"span\", null, STATES[\"min-volume\"]), \" \", h(\"span\""],
   [110, "screen-foot", FLOWLAB_JS, "h(\"span\", null, STATES[\"min-volume\"]), h(\"br\")", "h(\"span\", null, \"The feed returns contracts with 200 or more contracts only.\"), h(\"br\")"],
-  [111, "strike-later", "flows-flowlab.css", "  .fl-note { max-height: 6.5em; }", "  .fl-note { max-height: 5.2em; }"],
+  [111, "strike-later", "flows-flowlab.css", "  .fl-note { max-height: 8.5em; }", "  .fl-note { max-height: 5.2em; }"],
+  [112, "drill-minutes", "flows-flowlab.css", ".dr-b svg:focus-visible { outline-offset: -2px; }\n", ""],
   [42, "ticker-field", FLOWLAB_JS, 'if (v && !TICKER_RE.test(v)) { $("flStatus").textContent = "Unknown ticker"; return false; }', ""],
 ];
 

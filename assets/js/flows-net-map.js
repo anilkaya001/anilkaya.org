@@ -326,7 +326,7 @@
       const note = sel && hit.size && hit.size < all.length ? "Paths through " + shortOf(sel) + " first, then by premium" : null;
       const tall = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
       const room = H - 31 - (note ? 22 : 0), btn = tall ? 44 : 28;
-      const costOf = (r) => (tall && r.fold ? 45 : 30);
+      const costOf = () => (tall ? 45 : 30);
       const whole = rows.reduce((n, r) => n + costOf(r), 0);
       const budget = whole <= room ? whole : room - btn;
       const shown = [];
@@ -396,7 +396,7 @@
         readEl.replaceChildren(r.text);
         readEl.title = typeof r.text === "string" ? r.text : "";
         if (r.d.other) readEl.append(" ", h("button", { type: "button", class: "nm-link", "aria-haspopup": "dialog", onclick: () => drill(n) }, "Show members"));
-        if (n.ticker) readEl.append(" ", h("a", { class: "nm-link", href: "/flows/ticker/?t=" + encodeURIComponent(n.ticker) }, "Open " + n.ticker));
+        if (n.ticker && !compact) readEl.append(" ", h("a", { class: "nm-link", href: "/flows/ticker/?t=" + encodeURIComponent(n.ticker) }, "Open " + n.ticker));
       }
       legendFill();
       wrap.dataset.view = view;

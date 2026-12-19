@@ -214,7 +214,7 @@ async function routeFailures(rows) {
     const missing = await worker.fetch(new Request("https://anilkaya.test/flows/zzz/", { headers: { "Sec-Fetch-Site": "same-origin" } }), envOf(value), ctx);
     eq([missing.status, await missing.text()], [404, designShell(PAGES.notFoundPage(), on)], `FLOWS_DESIGN=${JSON.stringify(value)}: THE WORKER'S OWN NOT-FOUND PAGE ${on ? "TAKES THE NEW DESIGN" : "is byte for byte the current one"}`);
     const refused = await worker.fetch(new Request("https://anilkaya.test/flows/login", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: "https://anilkaya.test", "Sec-Fetch-Site": "same-origin" }, body: "username=anilkaya&password=wrong" }), envOf(value), ctx);
-    eq([refused.status, await refused.text()], [401, designShell(PAGES.loginPage({ error: REFUSED }), on)], `FLOWS_DESIGN=${JSON.stringify(value)}: A REFUSED SIGN-IN ${on ? "TAKES THE NEW DESIGN" : "is byte for byte the current page"}, and owner never reaches it, because it reads no session`);
+    eq([refused.status, await refused.text()], [401, designShell(PAGES.loginPage({ error: REFUSED, name: "anilkaya" }), on)], `FLOWS_DESIGN=${JSON.stringify(value)}: A REFUSED SIGN-IN ${on ? "TAKES THE NEW DESIGN" : "is byte for byte the current page"}, and owner never reaches it, because it reads no session`);
   }
   for (const value of ["1", "2"]) {
     const on = value === "2";

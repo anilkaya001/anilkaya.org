@@ -816,7 +816,6 @@ const subFocus = async (page) => {
   eq([st.sub, st.sel, st.main], ["cal", "true", "false"], "which is selected and the Main modules tab is not");
   const vp = page.viewportSize();
   await page.setViewportSize({ width: vp.width + 20, height: vp.height });
-  await page.waitForTimeout(250);
   await tick(page);
   ok(await page.evaluate((el) => document.activeElement === el && el.isConnected, h), "a resize does not move focus off the sub-tab");
 };

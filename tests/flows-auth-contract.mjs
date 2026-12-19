@@ -722,6 +722,18 @@ function statSyncSafe(file) { try { return statSync(file); } catch { return null
         ok(last.text.includes("Too many attempts"), "and still says why");
       }
       {
+        const lockedKept = async (mod, ip) => {
+          const { env } = makeEnv();
+          const seen = [];
+          for (let i = 0; i < 10; i++) seen.push(await sendWith(mod, env, "Testy Mcfakerson", "wrong-secret", ip));
+          const locked = seen.filter((x) => x.res.status === 401 && x.text.includes("Too many attempts"));
+          return locked.length > 0 && locked.every((x) => !x.text.includes(":user-invalid") && !x.text.includes("autofocus") && !/ value="Testy/.test(x.text));
+        };
+        ok(await lockedKept(worker, "203.0.113.77"), "A LOCKED-OUT REFUSAL KEEPS ITS ALERT: it carries no clearing rule and echoes no name, because the lock holds whatever the reader types");
+        const echoing = (await loadMutated("worker.js", [["return flowsLoginResponse(env, FLOWS_LOGIN_LIMITED);", "return flowsLoginResponse(env, FLOWS_LOGIN_LIMITED, 401, undefined, typed);"]], { salt: 790 })).default;
+        ok(!(await lockedKept(echoing, "203.0.113.78")), "PLANTED WRONG BUILD FAILS: a locked-out refusal that echoes the name and clears its alert");
+      }
+      {
         const bare = PAGES.loginPage({ error: WRONG });
         const none = PAGES.loginPage();
         ok(!/ value=/.test(bare) && !bare.includes("autofocus") && !/ value=/.test(none) && !none.includes("autofocus"), "the plain sign-in page and the nameless refusal carry no value and no autofocus");

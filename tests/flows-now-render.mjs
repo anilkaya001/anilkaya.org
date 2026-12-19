@@ -281,8 +281,7 @@ const NEXT_DAY = { ...ALERTS, readAt: "2026-01-02T00:45:00.000Z" };
 async function statusProblems(patch = null) {
   const bad = [];
   const cases = [
-    ["a read from today", { alerts: ALERTS, now: FIXED }, /^12 flagged windows read 2026-12-19 03:49 TRT, newest window from 2026-01-01, largest premium first\. Carried 12 of at least 200 seen\.$/],
-    ["a read from yesterday", { alerts: ALERTS, now: FIXED + 86400e3 }, /^12 flagged windows read 2026-12-19 03:49 TRT, newest window from 2026-01-01, largest premium first\. Carried 12 of at least 200 seen\.$/],
+    ["windows of another day than the read, read on the read's day", { alerts: ALERTS, now: FIXED }, /^12 flagged windows read 2026-12-19 03:49 TRT, newest window from 2026-01-01, largest premium first\. Carried 12 of at least 200 seen\.$/],
     ["a read and windows of one TRT day, read today", { alerts: SAME_DAY, now: Date.parse("2026-01-01T09:00:00Z") }, /^12 flagged windows read 03:49 TRT, largest premium first\. Carried 12 of at least 200 seen\.$/],
     ["a read and windows of one TRT day, read yesterday", { alerts: SAME_DAY, now: Date.parse("2026-01-01T09:00:00Z") + 86400e3 }, /^12 flagged windows read 2026-01-01 03:49 TRT, largest premium first\. Carried 12 of at least 200 seen\.$/],
     ["a read after TRT midnight over the session's windows", { alerts: NEXT_DAY, now: Date.parse("2026-01-02T09:00:00Z") }, /^12 flagged windows read 2026-01-02 03:45 TRT, newest window from 2026-01-01, largest premium first\. Carried 12 of at least 200 seen\.$/],

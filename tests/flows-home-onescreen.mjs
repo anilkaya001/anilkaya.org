@@ -32,6 +32,7 @@ const wantVp = (w, h, extra) => !VP || VP.has(w + "x" + h + (extra && extra.dock
 
 const JS = "/assets/js/flows-overview.js";
 const CSS = "/assets/css/flows-home.css";
+const NET_CSS = "/assets/css/flows-net-map.css";
 
 const TABLE = [
   [1920, 1080, "xl"], [1920, 969, "xl"], [1920, 937, "xl"], [1920, 929, "xl"], [1920, 900, "xl"], [2560, 1440, "xl"],
@@ -489,6 +490,10 @@ async function planted(name, edits, specs, extra = {}) {
     const { context, page, errors } = await openHome(browser, { viewport: { width: w, height: h }, rich: !extra.pending, coarse: w < 500, dock: Boolean(o && o.dock), patch, overrides: extra.pending ? PENDING : {}, onRoute });
     try {
       await settle(page, { net: true, fit });
+      if (extra.page) {
+        await page.click(`#hmPager button[data-page="${extra.page}"]`);
+        await page.waitForTimeout(1600);
+      }
       const f = await measure(page);
       bad.push(...geometry(f, fit, true, `${w}x${h}`));
       const c = await page.evaluate(CONTENT);
@@ -532,6 +537,7 @@ const MUTANTS = [
   ["the Ratio caption names no base", [[JS, '" leaned, % of own premium"', '" leaned"']], [[1440, 820, "l"], [1280, 800, "m"], [1920, 1080, "xl"]]],
   ["the Ratio caption runs past its control", [[JS, '" leaned, % of own premium"', '" leaned, bullish less bearish, over the whole session of every basket the feed reads; leaned, % of own premium"']], [[1440, 820, "l"], [1280, 800, "m"], [1920, 1080, "xl"]]],
   ["the L block never sets --hm-fit", [[CSS, "--hm-fit: l; --gap: 10px;", "--gap: 10px;"]], [[1440, 820, "l"]]],
+  ["the compact network tile keeps its information button, so its controls wrap to a third row and the map collapses", [[NET_CSS, ".nm[data-compact] .nm-ctl .ui-info { display: none; }\n", ""]], [[375, 667, "s"]], { page: "flow" }],
 ];
 
 const jobs = [];
@@ -633,15 +639,15 @@ if (want("sheet")) {
     const bad = await sheetChecks([1440, 820], "#hmEvents .hm-all", "planted", { design: true, patch: { [D2_SHEET]: [[ALL_RULE, ALL_RULE.replace("{ min-width: 24px; min-height: 24px; padding: 0 4px; font-size: 0; }", "{ display: none; }")]] } });
     return [[bad.length > 0 && /no visible/.test(bad[0]), true, "THE PLANTED BUILD THAT HIDES THE REPORTING SHOW ALL AGAIN FAILS: " + bad[0]]];
   });
-  const headGeometry = async (w, h, patch = null) => {
-    const { page, context } = await openHome(browser, { viewport: { width: w, height: h }, rich: true, design: true, shell: true, reduced: true, patch });
+  const headGeometry = async (w, h, patch = null, coarse = false) => {
+    const { page, context } = await openHome(browser, { viewport: { width: w, height: h }, rich: true, design: true, shell: true, reduced: true, patch, coarse });
     await page.waitForTimeout(2500);
-    const got = await page.evaluate(() => ["hmEvents", "hmWatch"].map((id) => {
+    const got = await page.evaluate((floor) => ["hmEvents", "hmWatch"].map((id) => {
       const b = document.querySelector("#" + id + " .hm-all"), t = document.getElementById(id).getBoundingClientRect();
       if (!b || b.hidden) return [id, "absent"];
       const hd = b.parentElement.getBoundingClientRect(), box = (e) => (e.getClientRects().length ? e.getBoundingClientRect() : null);
       const r = b.getBoundingClientRect(), bad = [];
-      if (r.height < 24 || r.width < 24) bad.push(`the button is ${Math.round(r.width)}x${Math.round(r.height)}`);
+      if (r.height < floor || r.width < floor) bad.push(`the button is ${Math.round(r.width)}x${Math.round(r.height)}`);
       if (r.left < t.left || r.right > hd.right + 0.5) bad.push("the button leaves its head");
       const count = b.parentElement.querySelector(".hm-count");
       if (count && count.textContent.trim()) {
@@ -654,11 +660,17 @@ if (want("sheet")) {
         if (q && q.width > 0 && q.height > 0 && !(r.right <= q.left + 0.5 || r.left >= q.right - 0.5 || r.bottom <= q.top || r.top >= q.bottom)) bad.push("the button lies on " + x.className);
       }
       return [id, bad.length ? bad.join("; ") : "ok"];
-    }));
+    }), coarse ? 44 : 24);
     await context.close();
     return got.filter(([, v]) => v !== "absent" && v !== "ok");
   };
   for (const [w, h] of [[1440, 820], [1366, 768], [1920, 1080]]) jobs.push(async () => [[await headGeometry(w, h), [], "AT " + w + "x" + h + " A SHOW ALL BUTTON ON REPORTING OR NEARLY IN IS 24 PX, INSIDE ITS HEAD, CLEAR OF THE INFO BUTTON AND THE COUNT LINK, AND THE COUNT LINK STAYS DRAWN"]]);
+  jobs.push(async () => [[await headGeometry(1440, 820, null, true), [], "ON A TOUCH SCREEN A SHOW ALL BUTTON ON REPORTING OR NEARLY IN IS 44 PX AND STILL INSIDE ITS HEAD"]]);
+  jobs.push(async () => {
+    const TOUCH = '  @media (pointer: coarse) { .flows-body[data-design="2"] .hm-stage[data-bento] > :is(#hmEvents, #hmWatch) .hm-all { min-height: 44px; min-width: 44px; } }\n';
+    const bad = await headGeometry(1440, 820, { [D2_SHEET]: [[TOUCH, ""]] }, true);
+    return [[bad.length > 0 && /the button is \d+x\d+/.test(JSON.stringify(bad)), true, "THE PLANTED BUILD WITHOUT THE TOUCH SIZE FAILS: " + JSON.stringify(bad)]];
+  });
   jobs.push(async () => {
     const SRC = fs.readFileSync(path.join(ROOT, "assets/css/flows-d2.css"), "utf8");
     const from = "a.hm-count { padding: 0; margin-inline: 2px; }";

@@ -690,7 +690,7 @@
     const e = expiries().find((x) => x.expiry === st.expiry);
     const fits = e && e.dte !== null && fam.window && e.dte >= fam.window.min && e.dte <= fam.window.max && (!fam.minDte || e.dte >= fam.minDte);
     st.expNote = null;
-    if (!fits && st.ctx) { st.expiry = pickExpiry(id); st.expShown = false; st.expNote = "Moved to " + F.day(st.expiry) + " for " + NAMES[id].toLowerCase() + "."; }
+    if (!fits && st.ctx) { const prev = st.expiry; st.expiry = pickExpiry(id); st.expShown = false; st.expNote = st.expiry && st.expiry !== prev ? "Moved to " + F.day(st.expiry) + " for " + NAMES[id].toLowerCase() + "." : null; }
     st.back = MULTI.has(id) ? backFor(id, st.expiry) : "";
     if (MULTI.has(id) && !st.back) st.why = { state: "unavailable", keep: true, reason: T("no-back", { s: NAMES[id].toLowerCase(), d: F.day(st.expiry) }) };
     st.legs = [];

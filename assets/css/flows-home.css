@@ -251,7 +251,7 @@ a.hm-chiplink:hover { background: color-mix(in srgb, var(--tone, var(--label-2))
 
 
 .hm-tw { max-width: 100%; overflow-x: auto; margin-top: var(--sp-3); }
-@media (min-width: 600px) { .ui-pop:has(.hm-tw) { width: min(560px, calc(100vw - 24px)); } }
+@media (min-width: 600px) { .ui-pop:has(.hm-tw) { width: min(600px, calc(100vw - 24px)); } }
 .hm-tbl { width: 100%; border-collapse: collapse; font: var(--t-footnote); font-variant-numeric: tabular-nums; }
 .hm-tbl th { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--sep-strong); color: var(--label-2); font: var(--t-caption); font-weight: 500; text-align: left; white-space: nowrap; }
 .hm-tbl td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--sep); white-space: nowrap; }

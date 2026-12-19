@@ -4125,7 +4125,7 @@ async function route(request, env, url, ctx) {
     const throttleKey = flowsThrottleKey(request, username, credentials);
     const locked = await flowsLockRecord(env, throttleKey);
     if (isLocked(locked)) {
-      return flowsLoginResponse(env, FLOWS_LOGIN_LIMITED, 401, undefined, typed);
+      return flowsLoginResponse(env, FLOWS_LOGIN_LIMITED);
     }
 
     const verified = await verifyCredential(username, password, credentials, env.FLOWS_PEPPER);

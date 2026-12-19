@@ -23,6 +23,7 @@
   const sv = (tag, attrs, text) => { const e = document.createElementNS(SVG, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
   const money = (v, signed) => (num(v) === null ? DASH : F.money(v, Boolean(signed)));
   const pct = (v, dp, signed) => (num(v) === null ? DASH : F.pct(v, dp, Boolean(signed)));
+  const nm = (v) => (num(v) === null ? DASH : v);
   const tone = (v) => (num(v) === null || v === 0 ? "" : v > 0 ? " f2-up" : " f2-down");
   const SIDE_SAID = { ask: "Ask side", bid: "Bid side", mixed: "Mixed", thin: "Few sided" };
   const sideOf = (r) => SIDE_SAID[F.askShare([r]).side] || "Unsided";
@@ -60,7 +61,7 @@
     return run();
   }
 
-  const report = () => { $("f2Status").textContent = state.bad.size ? "The session is shown; some panels could not be read." : "The session is shown."; };
+  const report = () => { if (!$("f2").dataset.ready) return; $("f2Status").textContent = state.bad.size ? "The session is shown; some panels could not be read." : "The session is shown."; };
 
   function settle() {
     state.done++;
@@ -109,7 +110,7 @@
       stat("Leaning up / down", m.breadth && num(m.breadth.bull) !== null && num(m.breadth.bear) !== null ? m.breadth.bull + " / " + m.breadth.bear : DASH),
       stat("Put to call, premium", m.pcr && num(m.pcr.premium) !== null ? F.px(m.pcr.premium, 2) : DASH));
     hero.append(dl);
-    hero.append(el("div", "f2-note", fu ? `Gross: ${st.n} names, ${fu.n} of ${fu.of} funds and index options. Net: ${num(m.premium && m.premium.priced) ?? DASH} names only.` : `${num(st.n) === null ? DASH : st.n} screened names; funds not read`));
+    hero.append(el("div", "f2-note", fu ? `Gross: ${nm(st.n)} names, ${nm(fu.n)} of ${nm(fu.of)} funds and index options. Net: ${nm(m.premium && m.premium.priced)} names only.` : `${num(st.n) === null ? DASH : st.n} screened names; funds not read`));
     if (typeof m.sessionDate === "string") { const b = document.createElement("b"); b.textContent = F.day(m.sessionDate); $("f2Stamp").replaceChildren("Session ", b, m.generatedAt ? " · written " + (F.stamp(m.generatedAt) || DASH) : ""); }
     VOL.market = m.vol || {};
     paintVol(vol);

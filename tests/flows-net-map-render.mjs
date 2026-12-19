@@ -589,6 +589,7 @@ async function foldCoarseFaults(page) {
   await page.click("#mkNet .nm-layers button:nth-child(3)");
   if (!(await page.evaluate(() => document.querySelector('#mkNet .nm-chip[data-id="n:~"]').classList.contains("is-sel")))) await page.click('#mkNet .nm-chip[data-id="n:~"]');
   await page.click("#mkNet .nm-seg button[data-view='table']");
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
   const t = await page.evaluate(() => {
     const stage = document.querySelector("#mkNet .nm-stage");
     const folds = [...document.querySelectorAll("#mkNet .nm-stage .nm-fold")];
@@ -598,6 +599,21 @@ async function foldCoarseFaults(page) {
   if (t.h < 43.9) bad.push("the fold button is " + t.h + " px tall on a coarse pointer");
   if (t.over > 1 || t.tw > 1) bad.push("the phone table with its fold rows overflows its stage by " + Math.max(t.over, t.tw) + " px");
   if (t.sh > t.ih + 1) bad.push("the page scrolls with the fold rows");
+  return bad;
+}
+
+async function linkCoarseFaults(page) {
+  const bad = [];
+  await toView(page, "table", "n:" + TOP_NAME);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+  const t = await page.evaluate(() => {
+    const links = [...document.querySelectorAll("#mkNet .nm-stage .nm-tbl td a")].map((a) => { const r = a.getBoundingClientRect(); return [r.width, r.height]; });
+    const w = document.querySelector("#mkNet .nm-tw"), stage = document.querySelector("#mkNet .nm-stage");
+    return { n: links.length, w: Math.min(...links.map((l) => l[0])), h: Math.min(...links.map((l) => l[1])), tw: w ? w.scrollHeight - w.clientHeight : 0, over: stage.scrollHeight - stage.clientHeight };
+  });
+  if (!t.n) return ["no ticker link on the phone table"];
+  if (t.h < 43.9 || t.w < 43.9) bad.push("a ticker link is " + Math.round(t.w) + " by " + Math.round(t.h) + " px on a coarse pointer");
+  if (t.over > 1 || t.tw > 1) bad.push("the phone table with its ticker links overflows its stage by " + Math.max(t.over, t.tw) + " px");
   return bad;
 }
 
@@ -820,6 +836,7 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
     await f.context.close();
   }
   eq(await foldCoarseFaults(page), [], "390: A FOLD BUTTON IS A 44 PX TARGET ON A COARSE POINTER AND THE TABLE STILL FITS ITS STAGE");
+  eq(await linkCoarseFaults(page), [], "390: A TICKER LINK IN THE PHONE TABLE IS A 44 PX TARGET ON A COARSE POINTER AND THE TABLE STILL FITS ITS STAGE");
   await page.click("#mkNet .nm-seg button[data-view='map']");
   await page.click("#mkNet .nm-legend button");
   await page.waitForSelector("#mkNet dialog[open] .nm-lgl");
@@ -911,7 +928,7 @@ const NEW_MUTANTS = [
 const FOCUS_MUTANT = "a rebuild drops keyboard focus to the body";
 
 NEW_MUTANTS.push(
-  ["the readout has no Open link", [["if (n.ticker) readEl.append(\" \", h(\"a\", { class: \"nm-link\", href: \"/flows/ticker/?t=\" + encodeURIComponent(n.ticker) }, \"Open \" + n.ticker));", ""]], linkFaults],
+  ["the readout has no Open link", [["if (n.ticker && !compact) readEl.append(\" \", h(\"a\", { class: \"nm-link\", href: \"/flows/ticker/?t=\" + encodeURIComponent(n.ticker) }, \"Open \" + n.ticker));", ""]], linkFaults],
   ["the table's names are plain text", [["i === 2 && r.fold ? foldBtn(r) : i === 2 ? tkLink(c) : c)", "i === 2 && r.fold ? foldBtn(r) : c)"]], linkFaults],
   ["the folded names dialog lists plain text", [["body: rows.map((r) => [r.t, money(r.v), pct(M.total ? r.v / M.total : 0)]), tk: 0 }, back);", "body: rows.map((r) => [r.t, money(r.v), pct(M.total ? r.v / M.total : 0)]) }, back);"]], linkFaults],
   ["a second click keeps the selection", [["      const id = g.dataset.id;\n      sel = pickOf(id);", "      const id = g.dataset.id;\n      sel = id;"]], (page) => resetFaults(page, TOP_NAME)],
@@ -1047,6 +1064,19 @@ for (const [name, edits] of [
   }
 }
 
+{
+  const edits = [["@media (pointer: coarse) { .nm-tbl td a { min-height: 44px; min-width: 44px; } }\n", ""]];
+  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
+  try {
+    await page.click("#mkT-network");
+    await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
+    const bad = await linkCoarseFaults(page);
+    ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE LINK CHECK: the ticker links keep their desktop size on a touch screen (${bad[0] || "not caught"})`);
+  } finally {
+    await context.close();
+  }
+}
+
 for (const [name, edits] of [
   ["the fold button has no coarse target", [[".nm-seg button, .nm-link, .nm-find, .nm-tbl .nm-fold { min-height: 44px; }", ".nm-seg button, .nm-link, .nm-find { min-height: 44px; }"]]],
 ]) {
@@ -1089,7 +1119,7 @@ for (const [name, edits] of [
 }
 
 {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { [MAP]: [["const costOf = (r) => (tall && r.fold ? 45 : 30);", "const costOf = (r) => 30;"], ["btn = tall ? 44 : 28;", "btn = 28;"]] } });
+  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { [MAP]: [["const costOf = () => (tall ? 45 : 30);", "const costOf = () => 30;"], ["btn = tall ? 44 : 28;", "btn = 28;"]] } });
   try {
     await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });

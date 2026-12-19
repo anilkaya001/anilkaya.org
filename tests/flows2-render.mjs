@@ -248,6 +248,10 @@ async function tideLabels(page, pulse, label) {
   const nopri = await mount(1440, 820, { bodies: { market: { ...EMIT.market, premium: { ...EMIT.market.premium, priced: null } } } });
   ok((await nopri.page.evaluate(() => document.querySelector("#f2hero .f2-note").textContent)).endsWith("Net: — names only."), "ABSENT: an unknown priced count is a dash in the note");
   await nopri.ctx.close();
+  const nocount = await mount(1440, 820, { bodies: { market: { ...EMIT.market, session: { ...EMIT.market.session, stocks: { ...EMIT.market.session.stocks, n: null }, funds: { ...EMIT.market.session.funds, of: null } } } } });
+  const gross = await nocount.page.evaluate(() => document.querySelector("#f2hero .f2-note").textContent);
+  ok(/^Gross: — names, \d+ of — funds/.test(gross) && !/undefined|null/.test(gross), "ABSENT: an unknown name or fund count is a dash in the note, never the word undefined: " + gross);
+  await nocount.ctx.close();
   const neg = await mount(1440, 820, { bodies: { pulse: { ...EMIT.pulse, tide: { ...EMIT.pulse.tide, points: EMIT.pulse.tide.points.map((p) => ({ ...p, callPrem: 0, putPrem: Math.abs(p.putPrem) + 1000000 })) } } } });
   const negGutter = await neg.page.evaluate(() => [...document.querySelectorAll("#f2tide .f2-tick")].filter((t) => t.getAttribute("x") === "0").map((t) => t.textContent));
   await tideLabels(neg.page, { tide: { points: EMIT.pulse.tide.points.map((p) => ({ callPrem: 0, putPrem: Math.abs(p.putPrem) + 1000000 })) } }, "all-negative tide");
@@ -327,7 +331,6 @@ async function levelsRetry(page) {
   eq(await statusOf(two.page), FAILED_SAID, "STATUS: two failed panes");
   await two.page.click("#f2mov .f2-retry");
   await two.page.waitForSelector("#f2mov .f2-row");
-  await two.page.waitForTimeout(150);
   eq(await statusOf(two.page), FAILED_SAID, "one retried pane leaves the line on the failure while the other is still down");
   await two.page.click("#f2tide .f2-retry");
   await two.page.waitForSelector("#f2tide .f2-line", { state: "attached" });
@@ -339,7 +342,7 @@ async function levelsRetry(page) {
 const EXTRA = [
   ["stamp-without-date", [["(F.stamp(m.generatedAt) || DASH)", "F.time(m.generatedAt)"]], {}, async (page) => { assert.match(await text(page, "f2Stamp"), /written 2026-08-25 00:45 TRT/); }],
   ["net-label-unchanged", [['stat("Net by name"', 'stat("Net premium, screened"']], {}, async (page) => { assert.ok((await text(page, "f2hero")).includes("Net by name")); }],
-  ["note-back-to-one-base", [["`Gross: ${st.n} names, ${fu.n} of ${fu.of} funds and index options. Net: ${num(m.premium && m.premium.priced) ?? DASH} names only.`", "`${st.n} screened names and ${fu.n} of ${fu.of} funds and index options`"]], {}, async (page) => { assert.equal(await page.evaluate(() => document.querySelector("#f2hero .f2-note").textContent), `Gross: ${EMIT.market.session.stocks.n} names, ${EMIT.market.session.funds.n} of ${EMIT.market.session.funds.of} funds and index options. Net: ${EMIT.market.premium.priced} names only.`); }],
+  ["note-back-to-one-base", [["`Gross: ${nm(st.n)} names, ${nm(fu.n)} of ${nm(fu.of)} funds and index options. Net: ${nm(m.premium && m.premium.priced)} names only.`", "`${st.n} screened names and ${fu.n} of ${fu.of} funds and index options`"]], {}, async (page) => { assert.equal(await page.evaluate(() => document.querySelector("#f2hero .f2-note").textContent), `Gross: ${EMIT.market.session.stocks.n} names, ${EMIT.market.session.funds.n} of ${EMIT.market.session.funds.of} funds and index options. Net: ${EMIT.market.premium.priced} names only.`); }],
   ["calls-not-said-gross", [['stat("Calls, gross"', 'stat("Calls"']], {}, async (page) => { assert.ok((await text(page, "f2hero")).includes("Calls, gross")); }],
   ["subtitle-not-shortened", [['"Date and implied move"', '"Earnings ahead, with the move the options imply"']], {}, async (page) => { assert.equal(await text(page, "f2nextS"), "Next reports, with implied move"); }],
   ["title-mirror-missing", [['for (const s of document.querySelectorAll("#f2 .f2-ps")) s.title = s.textContent;', ""]], {}, async (page) => { assert.equal(await page.evaluate(() => document.getElementById("f2nextS").title), "Date and implied move"); }],

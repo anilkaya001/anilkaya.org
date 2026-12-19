@@ -121,7 +121,7 @@ async function popover(browser, viewport, events, patch = null) {
 const popProblem = (r, wide) => {
   if (r.why) return r.why;
   const o = r.out;
-  if (wide) return o.scroll <= o.client + 1 && o.w <= 560.5 ? null : `the table is ${o.scroll} px in a ${o.client} px scroller, popover ${o.w} px`;
+  if (wide) return o.scroll <= o.client + 1 && o.w <= 600.5 ? null : `the table is ${o.scroll} px in a ${o.client} px scroller, popover ${o.w} px`;
   return Math.abs(o.w - (o.inner - 16)) <= 1 ? null : `the sheet is ${o.w} px wide, not the screen less 16`;
 };
 
@@ -140,7 +140,7 @@ try {
   }
   {
     const wide = await popover(browser, { width: 1440, height: 820 }, PAYLOAD);
-    eq(popProblem(wide, true), null, "THE REPORTING POPOVER SHOWS ITS WHOLE TABLE AT 1440, Stage included, in at most 560 px");
+    eq(popProblem(wide, true), null, "THE REPORTING POPOVER SHOWS ITS WHOLE TABLE AT 1440, Stage included, in at most 600 px");
     ok(wide.out.dates.length > 0 && wide.out.dates.every((d) => /^(Today|[A-Z][a-z]{2} \d{1,2})$/.test(d)), `and its dates are written as the tile writes them (${wide.out.dates.join(", ")})`);
     ok(wide.out.text.includes(TIME_NOTE), "and a dash in its Time column is explained where a touch or keyboard reader can read it");
     const narrow = await popover(browser, { width: 390, height: 844 }, PAYLOAD);
@@ -165,11 +165,11 @@ try {
   ];
   let planted = 0;
   const CSS = "/assets/css/flows-home.css";
-  const CSS_RULE = "@media (min-width: 600px) { .ui-pop:has(.hm-tw) { width: min(560px, calc(100vw - 24px)); } }";
+  const CSS_RULE = "@media (min-width: 600px) { .ui-pop:has(.hm-tw) { width: min(600px, calc(100vw - 24px)); } }";
   ok(fs.readFileSync(path.join(ROOT, "assets/css/flows-home.css"), "utf8").split(CSS_RULE).length === 2, "the popover rule anchors once on the served sheet");
   for (const [title, patch, events, wide, check] of [
     ["the popover rule deleted", { [CSS]: [[CSS_RULE, ""]] }, PAYLOAD, true, popProblem],
-    ["the popover widened on a phone too", { [CSS]: [[CSS_RULE, "@media (min-width: 0px) { .ui-pop:has(.hm-tw) { width: min(560px, calc(100vw - 24px)); } }"]] }, PAYLOAD, false, popProblem],
+    ["the popover widened on a phone too", { [CSS]: [[CSS_RULE, "@media (min-width: 0px) { .ui-pop:has(.hm-tw) { width: min(600px, calc(100vw - 24px)); } }"]] }, PAYLOAD, false, popProblem],
     ["the Time note on every table", { [JS]: [['drawn.some((row) => !timeOf(row)) ? "Time:', 'true ? "Time:']] }, ALL_TIMED, true, (r) => (r.why || r.out.text.includes(TIME_NOTE) ? "the note is printed with every row timed" : null)],
     ["the Time note deleted", { [JS]: [['drawn.some((row) => !timeOf(row)) ? "Time: a dash means the calendar states none for that report." : null', "null"]] }, PAYLOAD, true, (r) => (r.why || !r.out.text.includes(TIME_NOTE) ? "the note is missing" : null)],
     ["the date back to the ISO string", { [JS]: [['[dayShort(row.d, ahead(row)), "cc-date"]', '[row.d || DASH, "cc-date"]']] }, PAYLOAD, true, (r) => (r.why || r.out.dates.some((d) => /^\d{4}-/.test(d)) ? "a date is ISO" : null)],
