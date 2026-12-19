@@ -20,6 +20,10 @@
   const real = (x) => (typeof x === "number" ? x : typeof x === "string" && x.trim() !== "" ? Number(x) : NaN);
   const tail = (m) => "Show all +" + m;
 
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "pw-more";
+
   let view = null;
   let fitH = -1;
   let want = null;
@@ -192,11 +196,11 @@
     const active = document.activeElement;
     const was = active && host.contains(active) && typeof active.closest === "function" ? active.closest("tr") : null;
     const keep = was ? was.dataset.key : null;
+    const hadFocus = active === more;
+    const pop = document.getElementById("fxPop");
+    const popped = Boolean(pop && pop.matches(":popover-open") && more.getAttribute("aria-expanded") === "true");
     const total = view.length;
     const { table, body } = frame();
-    const more = document.createElement("button");
-    more.type = "button";
-    more.className = "pw-more";
     more.textContent = tail(total);
     host.replaceChildren(table, more);
     body.appendChild(rowEl(view[0]));
@@ -223,6 +227,12 @@
       const back = [...body.rows].find((tr) => tr.dataset.key === keep);
       if (back) back.focus({ preventScroll: true });
     }
+    if (more.isConnected) {
+      if (hadFocus) more.focus({ preventScroll: true });
+      if (popped) window.FlowsUI.openInfo(more);
+    } else if (popped) {
+      window.FlowsUI.closeInfo();
+    }
     return mark();
   }
 
@@ -242,7 +252,7 @@
     carry = Number.isFinite(sn) && sn > next.length ? "Carried " + next.length + " of " + (a.vendorTruncated === true || a.readTruncated === true ? "at least " : "") + sn + " seen" : "";
     paint(true);
     const at = window.FlowsUI.F.when(a.readAt, Date.now());
-    say(next.length + (next.length === 1 ? " flagged window" : " flagged windows") + (at ? " read " + at : "") + ", largest premium first.");
+    say(next.length + (next.length === 1 ? " flagged window" : " flagged windows") + (at ? " read " + at : "") + ", largest premium first." + (carry ? " " + carry + "." : ""));
   }
 
   note("pending", "Reading", "the flagged windows are loading.");

@@ -85,10 +85,11 @@ const SIZES = [[1440, 820, false], [1024, 768, false], [390, 844, true]];
 
 const browser = await launch();
 
-async function open({ viewport = { width: 1440, height: 820 }, coarse = false, alerts = ALERTS, alertsStatus = 200, patch = null, hash = "", now = null } = {}) {
+async function open({ viewport = { width: 1440, height: 820 }, coarse = false, alerts = ALERTS, later = null, alertsStatus = 200, patch = null, hash = "", now = null } = {}) {
   const context = await browser.newContext({ viewport, hasTouch: coarse, isMobile: coarse, reducedMotion: "reduce" });
   if (now !== null) await context.clock.setFixedTime(now);
   await context.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
+  let pulls = 0;
   await context.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname.startsWith("/assets/")) {
@@ -104,7 +105,8 @@ async function open({ viewport = { width: 1440, height: 820 }, coarse = false, a
     if (u.pathname.startsWith("/api/rt/")) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "rt_off", message: "off" } }) });
     if (u.pathname === "/api/flows/flowalerts") {
       if (alertsStatus !== 200) return route.fulfill({ status: alertsStatus, contentType: "application/json", body: "{}" });
-      return route.fulfill({ contentType: "application/json", body: JSON.stringify(alerts) });
+      pulls += 1;
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify(pulls > 1 && later ? later : alerts) });
     }
     if (u.pathname.startsWith("/api/flows/")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ status: "pending", rows: [] }) });
     if (u.pathname === "/peer.html") return route.fulfill({ contentType: "text/html; charset=utf-8", body: '<!doctype html><html lang="en"><title>peer</title></html>' });
@@ -161,7 +163,7 @@ function screenProblems(s, tag) {
   return bad;
 }
 
-async function paintProblems({ viewport, coarse = false, patch = null, alerts = ALERTS, carried = "Carried 12 of at least 200 seen", read = /^12 flagged windows read (\d{4}-\d{2}-\d{2} )?03:49 TRT, largest premium first\.$/ }) {
+async function paintProblems({ viewport, coarse = false, patch = null, alerts = ALERTS, carried = "Carried 12 of at least 200 seen", read = /^12 flagged windows read (\d{4}-\d{2}-\d{2} )?03:49 TRT, largest premium first\.( Carried 12 of at least 200 seen\.)?$/ }) {
   const bad = [];
   const tag = viewport.width + "x" + viewport.height;
   const { context, page, errors } = await open({ viewport, coarse, patch, alerts });
@@ -273,8 +275,8 @@ const FIXED = Date.parse("2026-12-19T09:00:00.000Z");
 async function statusProblems(patch = null) {
   const bad = [];
   const cases = [
-    ["a read from today", { alerts: ALERTS, now: FIXED }, /^12 flagged windows read 03:49 TRT, largest premium first\.$/],
-    ["a read from yesterday", { alerts: ALERTS, now: FIXED + 86400e3 }, /^12 flagged windows read 2026-12-19 03:49 TRT, largest premium first\.$/],
+    ["a read from today", { alerts: ALERTS, now: FIXED }, /^12 flagged windows read 03:49 TRT, largest premium first\. Carried 12 of at least 200 seen\.$/],
+    ["a read from yesterday", { alerts: ALERTS, now: FIXED + 86400e3 }, /^12 flagged windows read 2026-12-19 03:49 TRT, largest premium first\. Carried 12 of at least 200 seen\.$/],
     ["a read with no time", { alerts: { rows: ROWS }, now: FIXED }, /^12 flagged windows, largest premium first\.$/],
   ];
   for (const [name, o, re] of cases) {
@@ -307,6 +309,8 @@ async function carryProblems(patch = null) {
       if (!(await drawn(page))) { bad.push(name + ": no row was drawn"); continue; }
       const s = await layout(page);
       if (s.countTitle !== title) bad.push(name + ": the count's title is " + JSON.stringify(s.countTitle) + ", not " + JSON.stringify(title));
+      const tailSaid = title ? "largest premium first. " + title + "." : "largest premium first.";
+      if (!s.status.endsWith(tailSaid)) bad.push(name + ": the status line is " + JSON.stringify(s.status) + ", which does not end " + JSON.stringify(tailSaid));
       if (errors.length) bad.push(name + ": page errors " + errors.join(" | "));
     } finally {
       await context.close();
@@ -343,6 +347,7 @@ async function popoverProblems({ viewport, coarse = false, alerts = ALERTS, lead
         cells: rows.map((tr) => [...tr.cells].map((c) => c.textContent.trim())),
         tabbable: rows.filter((tr) => tr.hasAttribute("tabindex")).length,
         links: b.querySelectorAll("tbody a").length,
+        cut: [...b.querySelectorAll("th, td")].filter((c) => c.scrollWidth > c.clientWidth + 0.5).length,
       };
     });
     if (pop.title !== "All " + total + " flagged windows") bad.push(tag + ": the popover title is " + JSON.stringify(pop.title));
@@ -351,6 +356,9 @@ async function popoverProblems({ viewport, coarse = false, alerts = ALERTS, lead
     if (pop.tabbable) bad.push(tag + ": " + pop.tabbable + " popover rows are tab stops");
     if (pop.links !== total) bad.push(tag + ": the popover holds " + pop.links + " ticker links, not " + total);
     if (JSON.stringify(pop.cells.map((c) => c[4])) !== JSON.stringify(SORTED.map((x) => x.prem))) bad.push(tag + ": the popover premiums differ from the list's");
+    if (JSON.stringify(pop.cells.map((c) => c[3])) !== JSON.stringify(SORTED.map((x) => expSaid(x.exp)))) bad.push(tag + ": the popover expiries differ from the list's");
+    if (JSON.stringify(pop.cells.map((c) => c[5])) !== JSON.stringify(SORTED.map((x) => x.lean))) bad.push(tag + ": the popover lean words differ from the list's");
+    if (pop.cut) bad.push(tag + ": " + pop.cut + " popover cells are cut short");
     await page.keyboard.press("Escape");
     const closed = await page.waitForFunction(() => { const p = document.getElementById("fxPop"); return Boolean(p && !p.matches(":popover-open")); }, null, { timeout: 5000 }).then(() => true).catch(() => false);
     if (!closed) bad.push(tag + ": Escape leaves the popover open");
@@ -359,6 +367,103 @@ async function popoverProblems({ viewport, coarse = false, alerts = ALERTS, lead
     if (errors.length) bad.push(tag + ": page errors " + errors.join(" | "));
   } finally {
     await context.close();
+  }
+  return bad;
+}
+
+const FOCUS_LAST = () => {
+  const links = document.querySelectorAll("#pwHost tbody tr a");
+  links[links.length - 1].focus();
+};
+const ringState = () => {
+  const host = document.getElementById("pwHost");
+  const m = document.activeElement;
+  if (!m || !m.classList.contains("pw-more")) return null;
+  const cs = getComputedStyle(m);
+  const r = m.getBoundingClientRect();
+  const h = host.getBoundingClientRect();
+  const reach = (cs.outlineStyle === "none" ? 0 : parseFloat(cs.outlineWidth)) + parseFloat(cs.outlineOffset);
+  return { visible: m.matches(":focus-visible"), style: cs.outlineStyle, width: parseFloat(cs.outlineWidth), reach, left: r.left - reach - h.left, top: r.top - reach - h.top, right: h.right - (r.right + reach), bottom: h.bottom - (r.bottom + reach) };
+};
+
+async function ringProblems({ viewport, coarse = false, patch = null }) {
+  const bad = [];
+  const tag = viewport.width + "x" + viewport.height;
+  const { context, page, errors } = await open({ viewport, coarse, patch });
+  try {
+    if (!(await drawn(page))) { bad.push(tag + ": no row was drawn"); return bad; }
+    await page.evaluate(FOCUS_LAST);
+    await page.keyboard.press("Tab");
+    const r = await page.evaluate(ringState);
+    if (!r) { bad.push(tag + ": Tab from the last row does not reach Show all"); return bad; }
+    if (!r.visible) bad.push(tag + ": Show all shows no keyboard focus");
+    if (r.style === "none" || !(r.width > 0)) bad.push(tag + ": Show all draws no focus ring");
+    for (const side of ["left", "top", "right", "bottom"]) if (r[side] < -0.5) bad.push(tag + ": the focus ring leaves the list's " + side + " edge by " + -r[side] + " px");
+    if (errors.length) bad.push(tag + ": page errors " + errors.join(" | "));
+  } finally {
+    await context.close();
+  }
+  return bad;
+}
+
+const NEW_ROW = { t: "SYA101", cp: "C", k: 100, exp: "2026-06-19", spanStart: T0 + 90000, prem: 9000000, askPrem: 8000000, bidPrem: 500000 };
+const NEW_KEY = [NEW_ROW.t, NEW_ROW.cp, NEW_ROW.k, NEW_ROW.exp, NEW_ROW.spanStart].join("|");
+const refresh = async (page) => {
+  await page.evaluate(() => {
+    window.__was = document.querySelector("#pwHost table");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForFunction(() => { const t = document.querySelector("#pwHost table"); return t && t !== window.__was; }, null, { timeout: 8000 });
+};
+
+async function refreshProblems({ patch = null } = {}) {
+  const bad = [];
+  const later = { ...ALERTS, rows: [...ROWS, NEW_ROW] };
+  {
+    const { context, page, errors } = await open({ viewport: WIDE_SHORT, patch, later });
+    try {
+      if (!(await drawn(page))) { bad.push("focus: no row was drawn"); return bad; }
+      await page.evaluate(FOCUS_LAST);
+      await page.keyboard.press("Tab");
+      if (!(await page.evaluate(() => document.activeElement.classList.contains("pw-more")))) bad.push("focus: Tab does not reach Show all");
+      await refresh(page);
+      const s = await page.evaluate(() => ({ on: document.activeElement.classList.contains("pw-more"), attached: document.activeElement.isConnected, first: document.querySelector("#pwHost tbody tr").dataset.key }));
+      if (!s.on || !s.attached) bad.push("focus: a refresh while Show all has focus moves it away");
+      if (s.first !== NEW_KEY) bad.push("focus: the refresh did not carry the new window");
+      if (errors.length) bad.push("focus: page errors " + errors.join(" | "));
+    } finally {
+      await context.close();
+    }
+  }
+  {
+    const { context, page, errors } = await open({ viewport: WIDE_SHORT, patch, later });
+    try {
+      if (!(await drawn(page))) { bad.push("popover: no row was drawn"); return bad; }
+      await page.click(".pw-more");
+      await page.waitForFunction(() => { const p = document.getElementById("fxPop"); return Boolean(p && p.matches(":popover-open")); }, null, { timeout: 5000 });
+      await refresh(page);
+      const s = await page.evaluate(() => {
+        const p = document.getElementById("fxPop");
+        const m = document.querySelector("#pwHost .pw-more");
+        return {
+          open: p.matches(":popover-open"), title: document.getElementById("fxPopT").textContent,
+          first: (document.querySelector("#fxPopB tbody tr") || {}).dataset ? document.querySelector("#fxPopB tbody tr").dataset.key : null,
+          attached: Boolean(m && m.isConnected), expanded: m ? m.getAttribute("aria-expanded") : null, anchor: m ? m.style.getPropertyValue("anchor-name") : null,
+        };
+      });
+      if (!s.open) bad.push("popover: a refresh closes the popover");
+      if (!s.attached) bad.push("popover: Show all left the page");
+      if (s.expanded !== "true") bad.push("popover: Show all reads aria-expanded " + s.expanded);
+      if (s.anchor !== "--ui-anchor") bad.push("popover: the popover lost its anchor (" + s.anchor + ")");
+      if (s.title !== "All 13 flagged windows") bad.push("popover: the open list is stale: " + s.title);
+      if (s.first !== NEW_KEY) bad.push("popover: the open list does not lead with the new window");
+      await page.keyboard.press("Escape");
+      const back = await page.waitForFunction(() => document.activeElement && document.activeElement.classList.contains("pw-more"), null, { timeout: 3000 }).then(() => true).catch(() => false);
+      if (!back) bad.push("popover: focus does not return to Show all after a refresh");
+      if (errors.length) bad.push("popover: page errors " + errors.join(" | "));
+    } finally {
+      await context.close();
+    }
   }
   return bad;
 }
@@ -429,6 +534,11 @@ const MUTANTS = [
   ["Show all is not attached to the popover", () => popoverProblems({ viewport: WIDE_SHORT, patch: anchored({ [SCRIPT]: [['more.setAttribute("data-info", window.FlowsUI.info(() => everything(view)));', ""]] }) })],
   ["the popover holds five windows", () => popoverProblems({ viewport: WIDE_SHORT, patch: anchored({ [SCRIPT]: [["for (const w of list) body.appendChild", "for (const w of list.slice(0, 5)) body.appendChild"]] }) })],
   ["the popover lead drops the carried sentence", () => popoverProblems({ viewport: WIDE_SHORT, patch: anchored({ [SCRIPT]: [['lead: (carry ? carry + ". " : "") + "Largest premium first."', 'lead: "Largest premium first."']] }) })],
+  ["Show all has no inset focus ring", () => ringProblems({ viewport: WIDE_SHORT, patch: anchored({ "/assets/css/flows-now.css": [[".pw-host .pw-more:focus-visible {\n  outline-offset: -2px;\n}\n", ""]] }) })],
+  ["a refresh drops focus from Show all", () => refreshProblems({ patch: anchored({ [SCRIPT]: [["if (hadFocus) more.focus({ preventScroll: true });", ""]] }) })],
+  ["a refresh leaves the open popover stale", () => refreshProblems({ patch: anchored({ [SCRIPT]: [["if (popped) window.FlowsUI.openInfo(more);", ""]] }) })],
+  ["the popover table is cramped", () => popoverProblems({ viewport: WIDE_SHORT, patch: anchored({ "/assets/css/flows-now.css": [["  table-layout: auto;\n  width: max-content;\n  min-width: 100%;\n", ""], ["#fxPopB .pw-table th {\n  width: auto;\n}\n", ""]] }) })],
+  ["the status line drops the carried sentence", () => carryProblems(anchored({ [SCRIPT]: [['+ (carry ? " " + carry + "." : ""));', '+ "");']] }))],
   ["the Show all button is small on a touch screen", () => tapProblems({ viewport: { width: 390, height: 844 }, minWidth: 44, patch: anchored({ "/assets/css/flows-now.css": [["  .pw-more {\n    min-height: 44px;\n    box-sizing: border-box;\n  }\n", ""]] }) })],
   ["the ticker link is small on a touch screen", () => tapProblems({ viewport: { width: 390, height: 844 }, minWidth: 44, patch: anchored({ "/assets/css/flows-now.css": [["    display: block;\n    box-sizing: border-box;\n    width: 100%;\n    padding: 14px 0;", ""]] }) })],
 ];
@@ -442,6 +552,9 @@ try {
   eq(await popoverProblems({ viewport: WIDE_SHORT }), [], "SHOW ALL OPENS A POPOVER WITH EVERY CARRIED WINDOW, LARGEST PREMIUM FIRST, AND ESCAPE RETURNS TO IT");
   eq(await popoverProblems({ viewport: { width: 390, height: 844 }, coarse: true }), [], "SHOW ALL WORKS THE SAME ON A PHONE");
   eq(await popoverProblems({ viewport: WIDE_SHORT, alerts: { ...ALERTS, seen: 12 }, lead: "Largest premium first." }), [], "THE POPOVER LEAD CARRIES NO SENTENCE WHEN THE LIST HOLDS EVERY WINDOW SEEN");
+  eq(await ringProblems({ viewport: WIDE_SHORT }), [], "THE KEYBOARD RING ON SHOW ALL LIES INSIDE THE LIST");
+  eq(await ringProblems({ viewport: { width: 390, height: 844 }, coarse: true }), [], "THE KEYBOARD RING ON SHOW ALL LIES INSIDE THE LIST ON A PHONE");
+  eq(await refreshProblems(), [], "A REFRESH KEEPS FOCUS ON SHOW ALL AND KEEPS AN OPEN POPOVER ANCHORED AND CURRENT");
   eq(await fullProblems(), [], "A WINDOW TALL ENOUGH FOR EVERY ROW HAS NO SHOW ALL");
   eq(await tapProblems({ viewport: { width: 390, height: 844 }, minWidth: 44 }), [], "THE TICKER LINK IS 44 PX TALL ON A TOUCH SCREEN AT 390 PX");
   eq(await tapProblems({ viewport: { width: 320, height: 844 }, minWidth: 36 }), [], "THE TICKER LINK IS 44 PX TALL ON A TOUCH SCREEN AT 320 PX");

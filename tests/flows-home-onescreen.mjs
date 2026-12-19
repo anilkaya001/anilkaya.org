@@ -529,7 +529,7 @@ const MUTANTS = [
   ["the lower chunk is asked for at s before Glance", [[JS, "else { for (const m of stage.children) m.inert = false; askLower(); }", "else { for (const m of stage.children) m.inert = false; }\n    askLower();"]], [[390, 844, "s"]], { s: true }],
   ["the label drops the count", [[JS, 'const said = hid ? "Show all +" + hid : "Show all";', 'const said = "Show all";']], [[1440, 820, "l"]], { sheet: "#hmAlerts .hm-all" }],
   ["the Ratio caption names no base", [[JS, '" leaned, % of own premium"', '" leaned"']], [[1440, 820, "l"], [1280, 800, "m"], [1920, 1080, "xl"]]],
-  ["the Ratio caption runs past its control", [[JS, '" leaned, % of own premium"', '" leaned · % of the premium that each basket traded in this session, bullish less bearish"']], [[1440, 820, "l"], [1280, 800, "m"], [1920, 1080, "xl"]]],
+  ["the Ratio caption runs past its control", [[JS, '" leaned, % of own premium"', '" leaned, bullish less bearish, over the whole session of every basket the feed reads; leaned, % of own premium"']], [[1440, 820, "l"], [1280, 800, "m"], [1920, 1080, "xl"]]],
   ["the L block never sets --hm-fit", [[CSS, "--hm-fit: l; --gap: 10px;", "--gap: 10px;"]], [[1440, 820, "l"]]],
 ];
 

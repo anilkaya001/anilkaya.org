@@ -73,46 +73,46 @@
   "names": 0,
   "structure": 0,
   "overflowPx": 0,
-  "targetsUnder24": 3,
-  "targetsUnder44": 14
+  "targetsUnder24": 0,
+  "targetsUnder44": 11
  },
  "long@390": {
   "contrast": 0,
   "names": 0,
   "structure": 0,
   "overflowPx": 0,
-  "targetsUnder24": 4,
-  "targetsUnder44": 14
+  "targetsUnder24": 0,
+  "targetsUnder44": 10
  },
  "long@1440": {
   "contrast": 0,
   "names": 0,
   "structure": 0,
   "overflowPx": 0,
-  "targetsUnder24": 12
+  "targetsUnder24": 5
  },
  "short@320": {
   "contrast": 0,
   "names": 0,
   "structure": 0,
   "overflowPx": 0,
-  "targetsUnder24": 3,
-  "targetsUnder44": 14
+  "targetsUnder24": 0,
+  "targetsUnder44": 11
  },
  "short@390": {
   "contrast": 0,
   "names": 0,
   "structure": 0,
   "overflowPx": 0,
-  "targetsUnder24": 4,
-  "targetsUnder44": 14
+  "targetsUnder24": 0,
+  "targetsUnder44": 10
  },
  "short@1440": {
   "contrast": 0,
   "names": 0,
   "structure": 0,
   "overflowPx": 0,
-  "targetsUnder24": 12
+  "targetsUnder24": 5
  },
  "watch@320": {
   "contrast": 0,

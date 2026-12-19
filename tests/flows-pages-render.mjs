@@ -217,12 +217,30 @@ const measure = () => {
   }
   const interactive = [...document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=link]")]
     .filter((e) => visible(e) && !e.closest("[inert]") && !e.closest(".visually-hidden") && !e.disabled);
-  const small = interactive.filter((e) => {
+  const hit = (e) => {
+    const own = e.getBoundingClientRect();
+    const after = getComputedStyle(e, "::after");
+    if (after.content === "none" || after.position !== "absolute" || after.display === "none") return own;
+    if (after.top !== "0px" || after.right !== "0px" || after.bottom !== "0px" || after.left !== "0px") return own;
+    let host = e;
+    while (host && getComputedStyle(host).position === "static") host = host.parentElement;
+    const box = host && host !== document.body && host !== document.documentElement ? host.getBoundingClientRect() : own;
+    return box.width > own.width || box.height > own.height ? box : own;
+  };
+  const ownSmall = interactive.filter((e) => {
     const r = e.getBoundingClientRect();
     return r.width < 44 || r.height < 44;
   });
-  const tiny = interactive.filter((e) => {
+  const ownTiny = interactive.filter((e) => {
     const r = e.getBoundingClientRect();
+    return r.width < 24 || r.height < 24;
+  });
+  const small = interactive.filter((e) => {
+    const r = hit(e);
+    return r.width < 44 || r.height < 44;
+  });
+  const tiny = interactive.filter((e) => {
+    const r = hit(e);
     return r.width < 24 || r.height < 24;
   });
   const describe = (e) => {
@@ -241,6 +259,8 @@ const measure = () => {
     targets: interactive.length,
     targetsUnder44: small.length,
     targetsUnder24: tiny.length,
+    ownUnder44: ownSmall.length,
+    ownUnder24: ownTiny.length,
     nodes: document.getElementsByTagName("*").length,
   };
 };
@@ -399,6 +419,7 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
+if (process.env.PAGES_RENDER_DUMP) writeFileSync(process.env.PAGES_RENDER_DUMP, JSON.stringify(measured));
 if (UPDATE && ONLY) {
   console.error("PAGES_RENDER_UPDATE rewrites the whole baseline and cannot be combined with PAGES_RENDER_ONLY");
   process.exit(1);

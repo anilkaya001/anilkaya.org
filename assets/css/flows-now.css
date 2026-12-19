@@ -131,6 +131,16 @@ body[data-flows-page="now"] .flows-main {
   outline-offset: -2px;
 }
 
+#fxPopB .pw-table {
+  table-layout: auto;
+  width: max-content;
+  min-width: 100%;
+}
+
+#fxPopB .pw-table th {
+  width: auto;
+}
+
 .pw-empty {
   padding: 12px 0;
   font-size: 13px;
