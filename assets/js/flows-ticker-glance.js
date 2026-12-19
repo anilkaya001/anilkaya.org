@@ -1060,7 +1060,7 @@
       if (row.sd !== null && S !== null) s("rect", { x: X(S * Math.exp(-row.sd)), y: ST, width: Math.max(0, X(S * Math.exp(row.sd)) - X(S * Math.exp(-row.sd))), height: SB - ST, class: "ftg-sig" }, sv);
       const ticks = ivTicks(dm.lo, dm.hi, 3);
       s("path", { d: ticks.map((v) => "M" + PL + "," + f1(Y(v)) + "H" + (W - PR)).join(""), class: "ftg-grid" }, sv);
-      for (const v of ticks) s("text", { x: PL + 2, y: Y(v) - 2 > 21 ? Y(v) - 2 : Y(v) + 10, class: "ftg-tx ftg-xt-t", text: fmtPct(v) }, sv);
+      for (const v of ticks) s("text", { x: PL + 2, y: Y(v) - 2 > 20 ? Y(v) - 2 : Y(v) + 10, class: "ftg-tx ftg-xt-t", text: fmtPct(v) }, sv);
       const run = dm.pts.filter((p) => p[1] !== null);
       if (run.length > 1) s("polyline", { points: poly(run.map((p) => [X(p[0]), clamp(Y(p[1]), ST, SB)])), class: "ftg-sm" }, sv);
       else if (row.atm !== null) s("line", { x1: PL, x2: W - PR, y1: Y(row.atm), y2: Y(row.atm), class: "ftg-nf" }, sv);

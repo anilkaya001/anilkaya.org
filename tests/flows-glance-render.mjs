@@ -684,7 +684,7 @@ const MUTANTS = [
   ["absent cards not dashed", "foot: score === null ? \"Scored for board names only.\"", "foot: score === null ? \"\""],
   ["the Signal footer back to the unsigned wording", '"Volatility is not in the score"', '"Volatility, quality unsigned"'],
   ["a withheld report move printed as a bare dash", "(emWhy ? \" \" + emWhy : \"\")", "\"\""],
-  ["the smile's top tick label drawn on the heading", "y: Y(v) - 2 > 21 ?", "y: Y(v) - 2 > 9 ?"],
+  ["the smile's top tick label drawn on the heading", "y: Y(v) - 2 > 20 ?", "y: Y(v) - 2 > 9 ?"],
   ["a report step claimed for both bands whichever is drawn", "\" steps \" + (m.event.q === null ? (m.event.p === null ? \"no band\" : \"the real-world band\") : m.event.p === null ? \"the options band\" : \"both bands\") + (m.event.q", "\" steps both bands\" + (m.event.q"],
   ["a withheld report move said to be too far out", 'far: "expiries far apart"', 'far: "too far out"'],
   ["the realised median taken over every stored report", "parts: { priced: em, realised, beat, of: both } });", "parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both } });"],
