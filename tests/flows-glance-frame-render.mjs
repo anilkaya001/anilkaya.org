@@ -453,6 +453,55 @@ try {
     await page.close();
   }
 
+  const fiveCard = () => {
+    const c = clone(card);
+    c.engine = { expiries: [], ...clone(F.ENGINE) };
+    const base = c.engine.structures[0];
+    c.engine.structures = [1, 2, 3, 4, 5].map((i) => ({ ...clone(base), id: "S" + i }));
+    c.engine.ideas = ["S1", "S2", "S3"];
+    return c;
+  };
+  const twoCard = () => { const c = clone(card); c.engine = { expiries: [], ...clone(F.ENGINE) }; return c; };
+  const chipOf = (page) => page.evaluate(() => { const b = document.querySelector("#ftStrip .ft-eng"); return b ? { word: b.textContent, title: b.getAttribute("title"), tag: b.tagName } : null; });
+  const chipCases = async (page, o = {}) => {
+    const out = {};
+    await mount(page, READ, { ...o, card: fiveCard() });
+    const five = await chipOf(page);
+    out.fiveWord = !!five && five.word === "Engine: 3 of 5 priced";
+    out.fiveTitle = !!five && five.title === "Open ideas";
+    await page.click("#ftStrip .ft-eng");
+    await page.waitForSelector(".ft-sheet-tab");
+    out.sheetCards = (await page.evaluate(() => document.querySelectorAll("#m-ideas article.ft-idea[data-structure]").length)) === 3;
+    await mount(page, READ, { ...o, card: twoCard() });
+    const two = await chipOf(page);
+    out.twoWord = !!two && two.word === "Engine: 2 priced";
+    return out;
+  };
+  {
+    const page = await newPage(1440, 820);
+    const r = await chipCases(page);
+    ok(r.fiveWord, "the engine chip counts what its sheet opens: 5 priced, 3 ideas read 'Engine: 3 of 5 priced'");
+    ok(r.fiveTitle, "and the chip's title names the action");
+    ok(r.sheetCards, "and the Ideas sheet it opens holds three idea cards");
+    ok(r.twoWord, "a card whose every priced structure is an idea reads 'Engine: 2 priced' with no 'of'");
+    await mount(page, READ);
+    const stands = await page.evaluate(() => document.querySelector("#ftStrip .ft-eng").textContent);
+    ok(stands === "Engine: not priced", `a card with no engine block keeps its word (${stands})`);
+    await page.close();
+  }
+  for (const [name, js, expect] of [
+    ["the chip counts every priced structure", (s) => s.replace('(k && k < eng.structures.length ? k + " of " : "")', '""'), "fiveWord"],
+    ["the chip has no title", (s) => s.replace('"aria-haspopup": "dialog", title: "Open ideas" }', '"aria-haspopup": "dialog" }'), "fiveTitle"],
+    ["the chip says of for equal counts", (s) => s.replace("k && k < eng.structures.length", "k"), "twoWord"],
+  ]) {
+    const page = await newPage(1440, 820);
+    const src = js(SRC_JS);
+    ok(src !== SRC_JS, `planted build "${name}" changed the source`);
+    const r = await chipCases(page, { js });
+    ok(!r[expect], `planted build "${name}" fails the chip check ${expect} (${JSON.stringify(r)})`);
+    await page.close();
+  }
+
   const MUTANTS = [
     ["claim ids off by one", { js: (s) => s.replace("({ ...c, id: String(i + 1) })", "({ ...c, id: String(i + 2) })") }, ["claimIds", "hoverEmits", "footSwaps"]],
     ["footnote does not swap", { js: (s) => s.replace('b.classList.toggle("is-on", b.dataset.claim === hit);\n    paintFoot();', 'b.classList.toggle("is-on", b.dataset.claim === hit);') }, ["footSwaps"]],

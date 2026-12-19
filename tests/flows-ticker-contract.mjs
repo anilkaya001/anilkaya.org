@@ -1391,7 +1391,7 @@ try {
     zeroed.panels.charm.rows[0].put = null;
     await mount(page, zeroed);
     await pickView(page, "m-hedge", "Greeks");
-    await page.waitForFunction(() => { const row = [...document.querySelectorAll("#m-hedge .ft-greek")].find((r) => /Charm/.test(r.textContent)); return !!row && !!row.querySelector("rect.ft-gl.is-flat"); }, null, { timeout: 15000 }).catch(() => {});
+    await page.waitForFunction(() => { const row = [...document.querySelectorAll("#m-hedge .ft-greek")].find((r) => /Charm/.test(r.textContent)); return !!row && !!row.querySelector("rect.ft-gl.is-flat"); }, null, { timeout: 10000 }).catch(() => {});
     const flats = await page.evaluate(() => { const row = [...document.querySelectorAll("#m-hedge .ft-greek")].find((r) => /Charm/.test(r.textContent)); return [...row.querySelectorAll("rect.ft-gl.is-flat")].map((b) => Number(b.getAttribute("height"))); });
     eq(flats.length, 1, "a leg measured at exactly zero is still drawn");
     ok(flats.every((h) => h >= 1), "as a visible hairline, because a zero-height bar is indistinguishable from the leg the feed never sent");
@@ -1696,6 +1696,7 @@ try {
     ok(/penalised maximum likelihood with variance targeting/.test(t) && /winsorised at 10 robust standard deviations/.test(t), "the disclosure names the method and the winsorising");
     ok(/next-session cell is the recursion's own state/.test(t) && /RiskMetrics EWMA at 0\.94/.test(t) && /long-run cell is a measurement/.test(t), "and explains the next-session cell and the reference path");
     await pickView(page, "m-vol", "History");
+    await page.waitForFunction(() => document.querySelectorAll("#m-vol .ft-cbox path[stroke-dasharray]").length >= 1, null, { timeout: 10000 }).catch(() => {});
     const hist = await page.evaluate(() => ({ dashed: document.querySelectorAll("#m-vol .ft-cbox path[stroke-dasharray]").length, legend: document.querySelector("#m-vol .ft-leg-row").innerText }));
     ok(hist.dashed >= 1 && /EWMA\(0\.94\)/.test(hist.legend) && /GARCH vol/.test(hist.legend), `the history view draws the conditional-volatility path and its EWMA reference, dashed, and names both (${JSON.stringify(hist)})`);
     const broken = clone(fitted);
@@ -1949,6 +1950,7 @@ try {
       const cx = { ...(cardXOf(card.ticker) || {}), ticker: card.ticker, gexPath: { status: "ok", asOf: day, m: [0, 30, 150, 270, 360, 390], g: [1, 2, 3, 2, 1, 0], f: null }, alerts: { status: "ok", n: 1, prem: 5e6, complete: true, dots: [{ k: 100, e: day, cp: "C", m: 60, p: 5e6, a: 0.7, sw: false, op: false }] } };
       await mount(page, card, { cardX: cx });
       ok(await pickView(page, "m-hedge", "Clock"), "the gamma clock view is offered");
+      await page.waitForFunction(() => [...document.querySelectorAll("#m-hedge .ft-cbox svg text")].some((t) => /^\d{1,2}:\d{2}/.test(t.textContent.trim())), null, { timeout: 10000 }).catch(() => {});
       const ticks = await page.evaluate(() => [...document.querySelectorAll("#m-hedge .ft-cbox svg text")].map((t) => t.textContent.trim()).filter((t) => /^\d{1,2}:\d{2}/.test(t)));
       const want = [30, 150, 270, 360].map((mm) => trtAt(day, mm));
       eq(ticks.filter((t) => want.includes(t)).sort().join(" "), want.slice().sort().join(" "), `${day}: the gamma clock ticks are Türkiye clock times, 24-hour, of the minutes after the open (${ticks.join(", ")} against ${want.join(", ")})`);
@@ -2278,6 +2280,27 @@ try {
     ok(flipped.focused, "and focus, which was inside the tooltip, returns to the line's new trigger as closing the tooltip returns it to the old one");
     const pop2 = await infoText(page, "#ftLast");
     ok(/Last read/.test(pop2) && !/Live price/.test(pop2), `the new trigger's tooltip describes the mode the line now shows (${(pop2 || "").replace(/\s+/g, " ").slice(0, 60)})`);
+    ok(/vs session close/.test(flipped.text) && !/vs close/.test(flipped.text), `a last read that differs from the card close names the close it is measured against (${flipped.text})`);
+    const closePx = Number(((pop2 || "").match(/Session close\s*([\d.]+)/) || [])[1]);
+    ok(Number.isFinite(closePx) && closePx > 0, `the card close is read from the tooltip (${closePx})`);
+    await page.evaluate(() => { window.__lastNodes = [...document.querySelectorAll("#ftLast [data-c]")]; });
+    const lastState = () => page.evaluate(() => { const s = [...document.querySelectorAll("#ftLast [data-c]")]; return { text: document.getElementById("ftLast").innerText.replace(/\s+/g, " ").trim(), cells: s.length, tone: s[1] && s[1].dataset.tone, same: s.every((n, i) => n === window.__lastNodes[i]) }; });
+    served = quote(closePx, t2);
+    await beat();
+    const equal = await lastState();
+    ok(/same as close/.test(equal.text) && equal.text.includes(moved.F.t2) && !/%/.test(equal.text) && !/0\.00/.test(equal.text), `a last read equal to the card close to the cent says so and prints no percent (${equal.text})`);
+    eq(equal.cells, 3, "the line keeps its three cells");
+    eq(equal.tone, "flat", "and the second cell is flat");
+    ok(equal.same, "and the cells are the same elements as before");
+    served = quote(closePx + 0.004, t2);
+    await beat();
+    const within = await lastState();
+    ok(/same as close/.test(within.text), `a last read within half a cent of the close is the same as the close (${within.text})`);
+    served = quote(closePx + 0.01, t2);
+    await beat();
+    const above = await lastState();
+    ok(/%/.test(above.text) && /vs session close/.test(above.text) && !/same as close/.test(above.text), `a last read a cent above the close shows the percent again (${above.text})`);
+    ok(above.same && above.cells === 3, "without rebuilding the line");
     eq(errors.length, 0, `the live beats throw nothing (${errors.join("; ")})`);
     await page.close();
   }
