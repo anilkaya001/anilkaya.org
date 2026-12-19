@@ -199,7 +199,9 @@ async function dialogs(page, label) {
     if (cuts.text !== wantLabel(cuts)) bad.push(`${label} ${t}: the button reads "${cuts.text}" with ${cuts.rows} rows cut`);
     await btn.first().click();
     await page.waitForSelector("dialog[open]");
-    const g = await page.evaluate(() => { const d = document.querySelector("dialog[open]"); const r = d.getBoundingClientRect(); return { h: r.height, w: r.width, ih: innerHeight, iw: innerWidth, sh: document.documentElement.scrollHeight, rows: d.querySelectorAll("li, tr, .ui-row, div").length }; });
+    const g = await page.evaluate(() => { const d = document.querySelector("dialog[open]"); const r = d.getBoundingClientRect(); return { h: r.height, w: r.width, ih: innerHeight, iw: innerWidth, sh: document.documentElement.scrollHeight, rows: d.querySelectorAll("li, tr, .ui-row, div").length, dx: r.left + r.width / 2 - innerWidth / 2, dy: r.top + r.height / 2 - innerHeight / 2, bg: getComputedStyle(d).backgroundColor }; });
+    if (Math.abs(g.dx) > 2 || Math.abs(g.dy) > 2) bad.push(`${label} ${t}: the Show all dialog is off centre by ${Math.round(g.dx)}, ${Math.round(g.dy)}`);
+    if (!/^rgb\(/.test(g.bg)) bad.push(`${label} ${t}: the Show all dialog background is not opaque (${g.bg})`);
     if (g.h > g.ih + 1 || g.w > g.iw + 1) bad.push(`${label} ${t}: the Show all dialog is larger than the screen`);
     if (g.rows < 4) bad.push(`${label} ${t}: the Show all dialog is empty`);
     if (g.sh > g.ih + 1) bad.push(`${label} ${t}: opening the dialog scrolls the page`);

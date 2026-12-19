@@ -399,6 +399,12 @@ async function tapProblems({ viewport, minWidth, patch = null }) {
       if (Math.abs(r.lh - r.rh) > 1) bad.push(tag + ": row " + (i + 1) + " link is " + r.lh + " px in a " + r.rh + " px row");
       if (!r.hit || !r.hitBottom) bad.push(tag + ": the cell's edge is not the link on row " + (i + 1));
     });
+    const more = await page.evaluate(() => {
+      const b = document.querySelector("#pwHost .pw-more");
+      return b ? b.getBoundingClientRect().height : null;
+    });
+    if (more === null) bad.push(tag + ": no Show all button to measure");
+    else if (more < 43.5) bad.push(tag + ": the Show all button is " + more + " px tall");
     if (errors.length) bad.push(tag + ": page errors " + errors.join(" | "));
   } finally {
     await context.close();
@@ -423,6 +429,7 @@ const MUTANTS = [
   ["Show all is not attached to the popover", () => popoverProblems({ viewport: WIDE_SHORT, patch: anchored({ [SCRIPT]: [['more.setAttribute("data-info", window.FlowsUI.info(() => everything(view)));', ""]] }) })],
   ["the popover holds five windows", () => popoverProblems({ viewport: WIDE_SHORT, patch: anchored({ [SCRIPT]: [["for (const w of list) body.appendChild", "for (const w of list.slice(0, 5)) body.appendChild"]] }) })],
   ["the popover lead drops the carried sentence", () => popoverProblems({ viewport: WIDE_SHORT, patch: anchored({ [SCRIPT]: [['lead: (carry ? carry + ". " : "") + "Largest premium first."', 'lead: "Largest premium first."']] }) })],
+  ["the Show all button is small on a touch screen", () => tapProblems({ viewport: { width: 390, height: 844 }, minWidth: 44, patch: anchored({ "/assets/css/flows-now.css": [["  .pw-more {\n    min-height: 44px;\n    box-sizing: border-box;\n  }\n", ""]] }) })],
   ["the ticker link is small on a touch screen", () => tapProblems({ viewport: { width: 390, height: 844 }, minWidth: 44, patch: anchored({ "/assets/css/flows-now.css": [["    display: block;\n    box-sizing: border-box;\n    width: 100%;\n    padding: 14px 0;", ""]] }) })],
 ];
 

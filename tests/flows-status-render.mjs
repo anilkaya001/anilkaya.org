@@ -610,6 +610,31 @@ try {
   }
 
   {
+    const t2Of = async (opts) => {
+      const o = await open(browser, opts);
+      const eng = await text(o.page, "#hEng");
+      const row = (eng.match(/Tier 2\s+[^\n]*\n?[^\n]*/) || [""])[0].replace(/\s+/g, " ");
+      const note = await noteOf(o.page);
+      await o.page.close();
+      return { row, note };
+    };
+    const empty = world();
+    empty["/api/flows/lk?k=heartbeat"] = { body: { key: "live:heartbeat", status: "pending" } };
+    const noPass = await t2Of({ map: empty });
+    ok(/^Tier 2 no pass yet\b/.test(noPass.row) && /the heartbeat carries no pass yet/.test(noPass.row) && !/Tier 2 not read/.test(noPass.row), "a heartbeat read with no pass says no pass yet, not not read: " + noPass.row);
+    eq(noPass.note, ["All 6 sources read.", ""], "and the banner counts the heartbeat as read");
+    const down = world();
+    fail(down, "/api/flows/lk?k=heartbeat", 500, "store");
+    const unread = await t2Of({ map: down });
+    ok(/^Tier 2 not read\b/.test(unread.row) && /was not read/.test(unread.row), "a heartbeat that could not be read still says not read: " + unread.row);
+    ok(/Unread: heartbeat/.test(unread.note[0]), "and the banner names it");
+    const plant = await t2Of({ map: empty, mutate: (t, f) => (f === "flows-status.js" ? t.replace('hb ? "no pass yet" : "not read"', '"not read"') : t) });
+    ok(!/^Tier 2 no pass yet\b/.test(plant.row), "PLANTED WRONG BUILD FAILS: the Tier 2 chip always saying not read");
+    const plant2 = await t2Of({ map: down, mutate: (t, f) => (f === "flows-status.js" ? t.replace('hb ? "no pass yet" : "not read"', '"no pass yet"') : t) });
+    ok(!/^Tier 2 not read\b/.test(plant2.row), "PLANTED WRONG BUILD FAILS: the Tier 2 chip saying no pass yet for an unread heartbeat");
+  }
+
+  {
     const { page, errors } = await names("health", (map) => { map["/api/flows/ops"] = { body: opsDown() }; });
     const [note, title] = await noteOf(page);
     ok(/^1 of 6 sources could not be read\. Unread: ops view\.$/.test(note) && /ops view: the store could not be read/.test(title), "A FAILED STORE COUNTS AS AN UNREAD SOURCE: " + note + " | " + title);

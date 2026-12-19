@@ -796,6 +796,70 @@ ok(!/all of them|inside the band|±/.test(quietBare),
 }
 
 {
+  const NOCARD = "no detail card";
+  const noCard = board("long", true);
+  noCard.deep = 2;
+  noCard.deepRule = "the names furthest from neutral carry a chain and a detail card";
+  noCard.rows.forEach((r, i) => { r.dp = i === 1 || i === 2 ? 1 : 0; });
+  await put("board:long", noCard);
+  const boardJs = await (await fetch(url("/assets/js/flows-board.js"))).text();
+  const probe = async (mutate) => {
+    const p = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+    await p.context().addCookies([{ name: "flows_session", value: token, url: server.baseURL }]);
+    if (mutate) {
+      assert.equal(boardJs.split(mutate[0]).length - 1, 1, "plant target occurs once: " + mutate[0]);
+      await p.route("**/assets/js/flows-board.js*", (r) => r.fulfill({ contentType: "text/javascript", body: boardJs.replace(mutate[0], mutate[1]) }));
+    }
+    await p.goto(url("/flows/long/?view=map"), { waitUntil: "networkidle" });
+    await p.waitForSelector(".bd-map-plot svg .tile");
+    const read = () => p.evaluate(() => ({ ro: document.querySelector(".bd-map-plot .bd-readout").textContent, live: (document.getElementById("fxLive") || {}).textContent || "" }));
+    await p.click("#bdMod .ui-mod-h .ui-info");
+    await p.waitForSelector("#fxPop:popover-open");
+    const lead = await p.$eval("#fxPop", (el) => el.innerText);
+    await p.keyboard.press("Escape");
+    await p.waitForFunction(() => !document.querySelector("#fxPop:popover-open"));
+    await p.focus(".bd-map-plot");
+    await p.keyboard.press("Home");
+    const first = await read();
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(300);
+    const stayed = /\/flows\/long\//.test(p.url());
+    await p.keyboard.press("ArrowRight");
+    const second = await read();
+    let opened = false;
+    try { await Promise.all([p.waitForURL(/\/flows\/ticker\/\?t=NVAX/, { timeout: 4000 }), p.keyboard.press("Enter")]); opened = true; } catch { opened = false; }
+    await p.close();
+    return { first, stayed, second, lead, opened };
+  };
+  const faults = (o) => {
+    const f = [];
+    if (!/NVDA/.test(o.first.ro) || !o.first.ro.includes(NOCARD)) f.push("readout of a tile with no card does not say so");
+    if (!o.first.live.endsWith(NOCARD)) f.push("announcement of a tile with no card does not end with the clause");
+    if (!o.stayed) f.push("Enter on a tile with no card left the page");
+    if (!/NVAX/.test(o.second.ro) || o.second.ro.includes(NOCARD) || o.second.live.includes(NOCARD)) f.push("a tile with a card carries the clause");
+    if (!o.opened) f.push("Enter on a tile with a card did not open it");
+    if (!o.lead.includes("A row with a detail card opens that name") || o.lead.includes("A row opens that name")) f.push("the lead claims every row opens the reader");
+    return f;
+  };
+  const good = await probe();
+  assert.deepEqual(faults(good), [], "the map and the lead say which tiles open: " + JSON.stringify(good)); checks++;
+  ok(good.first.ro.includes("NVDA") && good.first.ro.includes(NOCARD), `the readout of a name with no card says so (${good.first.ro})`);
+  ok(good.first.live.endsWith(", " + NOCARD), `and the announcement ends with it (${good.first.live})`);
+  ok(good.stayed, "Enter on that tile opens nothing");
+  ok(!good.second.ro.includes(NOCARD) && !good.second.live.includes(NOCARD), "a tile with a card says nothing of the kind");
+  ok(good.opened, "Enter on a tile with a card opens its reader");
+  ok(good.lead.includes("A row with a detail card opens that name's reader."), `the board's lead no longer claims every row opens the reader (${good.lead})`);
+  const plants = [
+    ["the readout clause dropped", [`(isDeep(row) ? "" : " · no detail card")`, `""`]],
+    ["the announcement clause dropped", [`(isDeep(row) ? "" : ", no detail card")`, `""`]],
+    ["the lead reverted", [`A row with a detail card opens that name's reader.`, `A row opens that name's reader.`]],
+    ["the clause put on every tile", [`(isDeep(row) ? "" : " · no detail card")`, `" · no detail card"`]],
+  ];
+  for (const [title, m] of plants) ok(faults(await probe(m)).length > 0, "PLANTED WRONG BUILD FAILS: " + title);
+  await put("board:long", board("long", true));
+}
+
+{
   await page.goto(url("/flows/long/"), { waitUntil: "networkidle" });
   await page.waitForSelector(ROWS);
   const sides = await page.evaluate(() => {

@@ -41,6 +41,17 @@ const measure = () => {
   return { sh: de.scrollHeight, ih: innerHeight, sw: de.scrollWidth, iw: innerWidth, clipped, offscreen, leaving, panels, view: document.getElementById("dkGrid").dataset.view, bar: (() => { const bar = document.querySelector(".dk-bar"); const notes = [...bar.children].filter((c) => !c.classList.contains("dk-row1") && !c.classList.contains("dk-row2") && c.getBoundingClientRect().height > 0); return bar.getBoundingClientRect().height - notes.reduce((t, c) => t + c.getBoundingClientRect().height + 8, 0); })() };
 };
 
+const dialogRead = (sel) => {
+  const d = document.querySelector(sel), r = d.getBoundingClientRect();
+  return { dx: r.left + r.width / 2 - innerWidth / 2, dy: r.top + r.height / 2 - innerHeight / 2, bg: getComputedStyle(d).backgroundColor };
+};
+const dialogBad = (label, v, d) => {
+  const out = [];
+  if (Math.abs(d.dx) > 2 || Math.abs(d.dy) > 2) out.push(`${label} ${v}: dialog off centre by ${Math.round(d.dx)}, ${Math.round(d.dy)}`);
+  if (!/^rgb\(/.test(d.bg)) out.push(`${label} ${v}: dialog background is not opaque (${d.bg})`);
+  return out;
+};
+
 async function sweep(page, label, w) {
   const bad = [];
   const views = await page.evaluate(() => [...document.querySelectorAll("#dkTabs [role=tab]")].filter((t) => !t.hidden).map((t) => t.dataset.tab));
@@ -66,9 +77,24 @@ async function sweep(page, label, w) {
       const d = await page.evaluate(() => { const l = document.querySelector(".dk-all-dlg .dk-all-list"); const k = l.querySelector(".dk-row:not([hidden]) .dk-main"); const t = k && k.querySelector(".dk-t"); const u = k && k.querySelector(".dk-k"); return { sw: l.scrollWidth, cw: l.clientWidth, stacked: !!(t && u) && u.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1 }; });
       if (d.sw > d.cw + 1) bad.push(`${label} ${v}: the Show all list scrolls sideways ${d.sw} > ${d.cw}`);
       if (d.stacked) bad.push(`${label} ${v}: the Show all rows stack the ticker over the strike`);
+      bad.push(...dialogBad(label, v + " Show all", await page.evaluate(dialogRead, ".dk-all-dlg")));
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => !document.querySelector(".dk-all-dlg[open]"));
     }
+  }
+  if (await page.locator("#dkTerms").isVisible()) {
+    await page.locator("#dkTerms").click();
+    await page.waitForSelector("#dkScDialog[open]");
+    bad.push(...dialogBad(label, "terms", await page.evaluate(dialogRead, "#dkScDialog")));
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("#dkScDialog[open]"));
+  }
+  if (w < 640 && await page.locator("#dkFilterBtn").isVisible()) {
+    await page.locator("#dkFilterBtn").click();
+    await page.waitForSelector("#dkFilterDlg[open]");
+    bad.push(...dialogBad(label, "filters", await page.evaluate(dialogRead, "#dkFilterDlg")));
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("#dkFilterDlg[open]"));
   }
   return bad;
 }
@@ -201,6 +227,8 @@ try {
     ["inactive panels stay interactive", "assets/js/flows-desk.js", [["panels[x].inert = !on;", "panels[x].inert = false;"]]],
     ["a fixed 300 px chart on a short stage", "assets/js/flows-desk.js", [["if (!(stage > 0)) return w < 600 ? 240 : 300;", "return 420;"]]],
     ["the bar grows past its budget", "assets/css/flows-desk.css", [[".flows-body[data-flows-page=\"desk\"] .dk-bar { flex: none;", ".flows-body[data-flows-page=\"desk\"] .dk-bar { min-height: 220px; flex: none;"]]],
+    ["a terms dialog with no auto margin", "assets/css/flows-desk.css", [["  margin: auto;\n  background: var(--mat-opaque);", "  background: var(--mat-opaque);"]]],
+    ["a terms dialog on a translucent fill", "assets/css/flows-desk.css", [["  margin: auto;\n  background: var(--mat-opaque);", "  margin: auto;\n  background: var(--fill-1);"]]],
     ["panels stack in the flow", "assets/css/flows-desk.css", [[".dk-panel { position: absolute; inset: 0;", ".dk-panel { position: relative;"]]],
     ["a Show all list that keeps the wide table on a phone", "assets/css/flows-desk.css", [[".dk-all-dlg .dk-all-list { overflow: auto; min-height: 0; container: mod / inline-size; }", ".dk-all-dlg .dk-all-list { overflow: auto; min-height: 0; }"]]],
   ];

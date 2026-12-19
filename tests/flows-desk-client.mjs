@@ -434,6 +434,48 @@ try {
   }
 
   {
+    const gatedBody = (gated) => chain({ ticker: "SYX101", spot: 100, lines: [], extra: { screened: 28, priced: 0, ...(gated ? { gated } : {}) } });
+    const silenceInfo = async (page) => {
+      await showView(page, "lines");
+      await page.waitForFunction(() => !/Pricing/.test(document.getElementById("deskStatus")?.textContent || "") && document.querySelector("#dkList .ui-silent"), null, { timeout: 15000 });
+      const text = await openInfo(page, page.locator("#dkList .ui-silent [data-info]"));
+      await closeInfo(page);
+      return flat(text);
+    };
+    const page = await openDesk(browser, { payloads: { SYX101: gatedBody({ spread: 20, openInterest: 8 }) }, query: "?t=SYX101&strategy=put&rank=annualized", errors });
+    await page.waitForFunction(() => document.querySelector("#dkList .ui-silent"), null, { timeout: 15000 });
+    await showView(page, "frontier");
+    await page.locator("#deskBP").fill("25000");
+    await page.waitForFunction(() => /No sellable line/.test(document.querySelector("#dkSizingM .dk-hint")?.textContent || ""), null, { timeout: 5000 });
+    eq(flat(await page.locator("#dkSizingM .dk-hint").first().textContent()), "No sellable line for the selected symbols at these quotes.", "with a balance set and nothing sellable, Sizing says so");
+    const gateSaid = await silenceInfo(page);
+    ok(/28 quoted contracts were screened: 20 too wide, 8 too thin\./.test(gateSaid), `and the reason names the gates that failed, widest first (${gateSaid})`);
+    await showView(page, "frontier");
+    eq(flat(await page.locator("label.dk-all").textContent()), "All symbols", "the select-all box is labelled for symbols");
+    eq(await page.locator("label.dk-all").getAttribute("title"), "Show every symbol in the list", "and its title says what it does");
+    await page.locator("#deskBP").fill("");
+    await page.waitForFunction(() => /Enter a balance/.test(document.querySelector("#dkSizingM .dk-hint")?.textContent || ""), null, { timeout: 5000 });
+    eq(flat(await page.locator("#dkSizingM .dk-hint").first().textContent()), "Enter a balance to size every line.", "and with the balance blank Sizing still asks for one");
+    await page.close();
+
+    const bare = await openDesk(browser, { payloads: { SYX101: gatedBody({}) }, query: "?t=SYX101&strategy=put&rank=annualized", errors });
+    const bareSaid = await silenceInfo(bare);
+    ok(/28 quoted contracts were screened\./.test(bareSaid) && !/screened:/.test(bareSaid), `with no gate counted the sentence ends without a colon (${bareSaid})`);
+    await bare.close();
+
+    let release;
+    const held = new Promise((r) => { release = r; });
+    const slow = await openDesk(browser, { payloads: { SYX101: gatedBody({ spread: 20, openInterest: 8 }) }, query: "?t=SYX101&strategy=put&rank=annualized", errors, onChain: async () => { await held; return false; } });
+    await slow.waitForFunction(() => document.getElementById("deskBP"), null, { timeout: 15000 });
+    await slow.locator("#deskBP").fill("25000");
+    await slow.waitForTimeout(300);
+    ok(!/No sellable line/.test((await slow.locator("#dkSizingM .dk-hint").first().textContent().catch(() => "")) || ""), "while the read is in flight Sizing does not claim there is no line");
+    release();
+    await slow.waitForFunction(() => /No sellable line/.test(document.querySelector("#dkSizingM .dk-hint")?.textContent || ""), null, { timeout: 15000 });
+    await slow.close();
+  }
+
+  {
     const near = [["C", 100, "2026-10-04"], ["C", 105, "2026-10-14"], ["C", 105, "2026-10-13"], ["C", 105, "2026-11-10"], ["C", 105, "2026-11-11"]];
     const spot = 100, asOf = "2026-09-29";
     const lines = [

@@ -702,12 +702,20 @@ try {
     ok(/lists no option expiries/.test(quiet) && /reading about the name/.test(quiet),
        `a symbol that was read and lists nothing is reported as a READING about the name (${quiet})`);
     eq(await page.locator('#sgGrid .ui-silent[data-state="quiet"]').count(), 1, "drawn with the quiet glyph, not the failure one");
+    ok(await page.locator(".tl-exprow").isVisible(), "a symbol that lists no expiries keeps the expiry row on the page");
+    const noneListed = flat(await page.locator(".tl-exprow .tl-exp").textContent());
+    ok(/None listed\. Try another symbol\./.test(noneListed), `and the row says none are listed and to try another symbol (${noneListed})`);
+    const tilesBefore = await page.locator(".tl-tile").count();
+    await page.locator(".tl-tile[data-family]").first().click();
+    eq(await page.locator(".tl-tile").count(), tilesBefore, "picking a structure leaves the tiles as they were");
+    ok(/None listed/.test(flat(await page.locator(".tl-exprow .tl-exp").textContent())), "and the expiry row still says none are listed");
 
     await page.fill("#sgTicker", "YYY");
     await page.click(".sg-load");
     await page.waitForSelector('#sgStatus[data-empty="unreadable"]', { timeout: 20000 });
     const dead = flat(await page.locator("#sgStatus").textContent());
     ok(/expiry list did not come back/.test(dead), "an expiry list that failed says the LIST failed");
+    ok(!/None listed/.test(flat(await page.locator(".tl-exprow").textContent())) && await page.locator(".tl-exprow").isHidden(), "an expiry list that failed hides the row and does not claim none are listed");
     ok(/price above was read/.test(dead),
        `and distinguishes itself from a whole-symbol failure by naming what DID arrive (${dead})`);
     eq(flat(await page.locator("#sgPx .tl-spot").textContent()), "102.00", "the price stays, because a spot that was read is still a reading");
@@ -721,7 +729,15 @@ try {
     await page.click(".sg-load");
     await page.waitForFunction(() => /—/.test((document.querySelector("#sgPx .ui-capsule") || {}).textContent || ""), null, { timeout: 20000 });
     const noPrev = flat(await page.locator("#sgPx .ui-capsule").first().textContent());
-    ok(/^—/.test(noPrev) && /Previous close not reported/.test(noPrev) && !/0\.00/.test(noPrev), `a name with no previous close prints a dash with its reason, never a flat 0.00% (${noPrev})`);
+    ok(/^—/.test(noPrev) && /no prior close/.test(noPrev) && !/0\.00/.test(noPrev), `a name with no previous close prints a dash with its reason, never a flat 0.00% (${noPrev})`);
+    eq(await page.locator("#sgPx .ui-capsule").first().getAttribute("title"), "Previous close not reported, so no day change is shown", "and the capsule's title says no day change is shown");
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForFunction((w) => window.innerWidth === w, width, { timeout: 8000 });
+      const fits = await page.evaluate(() => { const px = document.getElementById("sgPx"), edge = px.getBoundingClientRect().right + 1; return { row: [...px.children].every((c) => c.getBoundingClientRect().right <= edge), chip: px.scrollWidth <= px.clientWidth + 3 && document.documentElement.scrollWidth <= window.innerWidth + 1 }; });
+      ok(fits.row && fits.chip, `the price line with the no-prior-close capsule fits at ${width}px`);
+    }
+    await page.setViewportSize({ width: 1280, height: 1000 });
   }
 
   {

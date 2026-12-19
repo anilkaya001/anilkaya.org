@@ -1167,6 +1167,29 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     eq(wide.stale && wide.stale.hidden, true, "while a fresh payload raises no pill");
     ok(!/that run's, not today's/.test(wide.status.text),
        "and adds no qualifier, so the day counts are stated flat only when they ARE today's");
+
+    const NEXT_ORIGIN = "2026-08-25";
+    const nextCal = buildEvents([nameAt("NXT", plusDays(NEXT_ORIGIN, 9))], { gateOrigin: NEXT_ORIGIN, sessionDate: SESSION_DATE });
+    eq(nextCal.gateOrigin, NEXT_ORIGIN, "a calendar whose origin is the session after its session date");
+    const nextRead = await render(nextCal, { width: 1440 });
+    ok(/prices are the 2026-08-24 session's closes; day counts start at Aug 25(\.| \u00b7|$)/.test(nextRead.status.text),
+       `the status line says day counts start at the origin's date: "${nextRead.status.text.slice(-90)}"`);
+    ok(!/run's own session date|earnings gate|every day count is measured/.test(nextRead.status.text),
+       "and drops the clause that called the next session the run's own session date");
+    const STATUS_SRC = fs.readFileSync(path.join(ROOT, "assets/js/flows-events.js"), "utf8");
+    const STATUS_FROM = 'day counts start at " + (go ? F.day(go) : "the run\'s date")';
+    ok(STATUS_SRC.split(STATUS_FROM).length === 2, "the planted status builds change the page exactly once");
+    const oldStatus = 'every day count is measured from " + (go ? go + ", the run\'s own session date and the origin the earnings gate used" : "the run\'s own session date")';
+    const oldRead = await openEvents(browser, nextCal, { width: 1440, js: STATUS_SRC.replace(STATUS_FROM, () => oldStatus) });
+    const oldText = await oldRead.page.evaluate(() => document.getElementById("evStatus").textContent);
+    await oldRead.page.close();
+    ok(/run's own session date/.test(oldText) && !/day counts start at Aug 25/.test(oldText),
+       "PLANTED WRONG BUILD, the old clause: the wording assertions above fail on it");
+    const rawStatus = await openEvents(browser, nextCal, { width: 1440, js: STATUS_SRC.replace(STATUS_FROM, () => 'day counts start at " + (go ? go : "the run\'s date")') });
+    const rawText = await rawStatus.page.evaluate(() => document.getElementById("evStatus").textContent);
+    await rawStatus.page.close();
+    ok(!/day counts start at Aug 25/.test(rawText) && /day counts start at 2026-08-25/.test(rawText),
+       "PLANTED WRONG BUILD, the date left as an ISO string: the date assertion above fails on it");
   } finally {
     await browser.close();
   }

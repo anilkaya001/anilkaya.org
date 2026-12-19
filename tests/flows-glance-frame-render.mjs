@@ -351,7 +351,7 @@ try {
     ok(reached(second), `${w}: and a second opening lands the next module's tab in view too (${JSON.stringify(second)})`);
     if (w === 320) {
       const planted = await newPage(320, 800, true);
-      const js = (s) => s.replace("if (on) on.focus();", "if (on) on.focus({ preventScroll: true });");
+      const js = (s) => s.replace("if (on) on.focus();", "if (on) on.focus({ preventScroll: true });").replace('    tab.scrollIntoView({ inline: "center", block: "nearest" });\n', "");
       ok(js(SRC_JS) !== SRC_JS, "the planted sheet build changes the source");
       await mount(planted, READ, { js });
       const bad = await reach(planted, 0);
@@ -360,6 +360,33 @@ try {
     }
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `glance-${w}.png`) });
     await page.close();
+  }
+
+  {
+    const open = async (p, mod) => {
+      await p.evaluate((m) => { document.querySelector('#ftDock .ft-dock-b[data-mod="' + m + '"]').click(); }, mod);
+      await p.waitForSelector('.ft-sheet-tab[aria-selected="true"]');
+      return p.evaluate(() => { const on = document.querySelector('.ft-sheet-tab[aria-selected="true"]'); const sc = on.parentNode.parentNode; const a = on.getBoundingClientRect(), s = sc.getBoundingClientRect(); return { mod: on.dataset.mod, over: sc.scrollWidth > sc.clientWidth + 1, left: a.left - s.left, right: s.right - a.right }; });
+    };
+    const whole = (r, mod) => r.mod === mod && r.over && r.left >= -0.5 && r.right >= -0.5;
+    const noSeat = (s) => s.replace('    tab.scrollIntoView({ inline: "center", block: "nearest" });\n', "");
+    ok(noSeat(SRC_JS) !== SRC_JS, "the planted sheet build without the scroll changes the source");
+    let cut = 0;
+    for (const w of [390, 375, 360, 320]) {
+      for (const mod of ["m-worlds", "m-tape"]) {
+        const page = await newPage(w, 800, true);
+        await mount(page, READ);
+        const r = await open(page, mod);
+        ok(whole(r, mod), `${w}: opening ${mod} leaves its whole tab inside the scrolling strip (${JSON.stringify(r)})`);
+        await page.close();
+        const planted = await newPage(w, 800, true);
+        await mount(planted, READ, { js: noSeat });
+        const bad = await open(planted, mod);
+        if (!whole(bad, mod)) cut++;
+        await planted.close();
+      }
+    }
+    ok(cut >= 4, `PLANTED: seating a module without scrolling its tab into view leaves a tab partly cut at several widths (${cut} of 8 cases)`);
   }
 
   {

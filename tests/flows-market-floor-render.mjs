@@ -321,7 +321,7 @@ function verify(f, EXP, measure, { phone = false, orbit = false, scale = "log" }
   need(f.hits.every((x) => x.w >= 24 && x.hh >= 24 && x.label.includes(GROUP_LABEL[(x.id.split(":")[0])])), "a hit target is small or unlabelled");
   const best = EXP.groups.map((g) => ({ g, p: EXP.tiles.filter((t) => t.group === g).reduce((a, t) => a + t.prem, 0) })).sort((a, b) => b.p - a.p)[0];
   if (f.side && !f.side.hidden && /^Classes by/.test(f.side.head)) {
-    const rk = EXP.tiles.filter((t) => t.value[measure] !== null).sort((a, b) => Math.abs(b.value[measure]) - Math.abs(a.value[measure]) || (a.id < b.id ? -1 : 1)).map(sideName);
+    const rk = EXP.tiles.filter((t) => t.value[measure] !== null).sort((a, b) => Math.abs(b.value[measure]) - Math.abs(a.value[measure]) || (a.id < b.id ? -1 : 1)).concat(EXP.tiles.filter((t) => t.value[measure] === null)).map(sideName);
     need(f.side.items.join() === rk.slice(0, f.side.items.length).join() && f.side.items.length >= 3, "the side list is not ranked by the measure: " + f.side.items);
     need(JSON.stringify(f.side.cols) === JSON.stringify(["Class", { premium: "Premium", volume: "Volume", lean: "Net lean" }[measure], "Share"]), "the side list header does not follow the switch: " + f.side.cols);
   }
@@ -412,6 +412,39 @@ try {
     const flat = await open({ viewport: { width: 2560, height: 1440 }, patch: { [JS]: [[scaleLine, "const u = 1;"]] } });
     ok(!grown(tickerPx(await flat.page.evaluate(INSPECT))), "THE PLANTED WRONG BUILD THAT KEEPS THE LABELS AT 11 PX AT 2560 FAILS THE LABEL SIZE CHECK");
     await flat.context.close();
+    const flagged = await open({ viewport: { width: 2560, height: 1440 } });
+    const SIDE = () => {
+      const side = document.querySelector(".mk-fl-side");
+      const lis = [...side.querySelectorAll(".mk-fl-list li")];
+      const sn = side.querySelector(".mk-fl-sn");
+      return { n: lis.length, names: lis.map((li) => li.children[0].textContent), vals: lis.map((li) => li.children[1].textContent), titles: lis.map((li) => li.children[1].getAttribute("title") || ""), more: sn ? sn.textContent : "" };
+    };
+    const fs = await flagged.page.evaluate(SIDE);
+    const withVal = EXP.tiles.filter((t) => t.value.premium !== null).length;
+    const none = EXP.tiles.filter((t) => t.value.premium === null);
+    ok(none.length >= 3 && withVal >= 3, "the flagged world has ranked classes and classes with nothing flagged");
+    ok(fs.n === EXP.tiles.length, `2560x1440 flagged basis: the side list holds every class, ${EXP.tiles.length}, and not only the ${withVal} that have a flagged window (${fs.n})`);
+    eq(fs.names.slice(withVal), none.map(sideName), "the classes with nothing flagged follow the ranked ones, in the floor's order");
+    ok(fs.vals.slice(0, withVal).every((v) => v !== "\u2014") && fs.vals.slice(withVal).every((v) => v === "\u2014"), "a ranked class prints its figure and an empty one an em dash");
+    ok(fs.titles.slice(0, withVal).every((t) => t === "") && fs.titles.slice(withVal).every((t) => t.length > 0), "an empty class carries its reason in the title, a ranked one none");
+    eq(fs.more, EXP.tiles.length - fs.n > 0 ? "+" + (EXP.tiles.length - fs.n) + " more in the tables" : "", "the count is the classes not drawn");
+    await flagged.context.close();
+    const phoneSide = await open({ viewport: { width: 1440, height: 820 } });
+    const ps = await phoneSide.page.evaluate(SIDE);
+    ok(ps.n > 0 && ps.n < EXP.tiles.length && ps.more === "+" + (EXP.tiles.length - ps.n) + " more in the tables", `1440x820: where rows run out the count is the classes not drawn (${ps.n} drawn, "${ps.more}")`);
+    await phoneSide.context.close();
+    for (const [name, from, to] of [
+      ["empty classes dropped from the list", "const rows = rank.concat(M.tiles.filter((t) => !isNum(valueOf(t, measure))));", "const rows = rank;"],
+      ["the count from every class", "const left = rows.length - Math.min(rowsR, rows.length);", "const left = M.tiles.length - Math.min(rowsR, rank.length);"],
+      ["no reason on an empty class", "title: isNum(v) ? null : whyNull(t, measure)", "title: null"],
+    ]) {
+      ok(SRC.includes(from), `planted build "${name}" anchors on the served module`);
+      const r = await open({ viewport: { width: 2560, height: 1440 }, patch: { [JS]: [[from, to]] } });
+      const x = await r.page.evaluate(SIDE);
+      const caught = x.n !== EXP.tiles.length || x.more !== "" || x.titles.slice(withVal).some((t) => t.length === 0);
+      ok(caught, `THE PLANTED WRONG BUILD "${name}" FAILS THE FLAGGED SIDE LIST CHECK`);
+      await r.context.close();
+    }
   }
 
   {
@@ -700,7 +733,7 @@ try {
     ["share of the wrong total", "t.share = total > 0 && t.n ? t.prem / total : null;", "t.share = total > 0 && t.n ? t.prem / (2 * total) : null;"],
     ["stocks split by sector without the universe", 'const sec = !uniOk ? STOCK_UNREAD : secOf.get(T) || STOCK_NONE;', "const sec = secOf.get(T) || STOCK_NONE;", { status: "pending" }],
     ["a pillar drawn off its projection", "Object.assign(s, { ped, px: top.x,", "Object.assign(s, { ped, px: top.x + 6,"],
-    ["the side list ranked upward", "Math.abs(valueOf(b, measure)) - Math.abs(valueOf(a, measure)) || (a.id < b.id ? -1 : 1));\n      const rowsR", "Math.abs(valueOf(a, measure)) - Math.abs(valueOf(b, measure)) || (a.id < b.id ? -1 : 1));\n      const rowsR"],
+    ["the side list ranked upward", "Math.abs(valueOf(b, measure)) - Math.abs(valueOf(a, measure)) || (a.id < b.id ? -1 : 1));\n      const rows = rank.concat", "Math.abs(valueOf(a, measure)) - Math.abs(valueOf(b, measure)) || (a.id < b.id ? -1 : 1));\n      const rows = rank.concat"],
     ["labels never declutter", "if (kept.some((k) => !(tie && k.tie === tie) && hit(k.box, b))) continue;", "if (false) continue;", null, null, { width: 1024, height: 768 }],
     ["a window without a premium counted", "if (!r || typeof r.t !== \"string\" || !isNum(r.prem) || !(r.prem > 0)) { dropped++; return; }", "if (!r || typeof r.t !== \"string\") { dropped++; return; }"],
     ["names ranked by name", "lean: leanOf(x.up - x.down, x.prem, x.up + x.down) })).sort((a, b) => b.prem - a.prem || (a.t < b.t ? -1 : 1));", "lean: leanOf(x.up - x.down, x.prem, x.up + x.down) })).sort((a, b) => (a.t < b.t ? -1 : 1));"],

@@ -279,6 +279,16 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
 
 {
   const m = await mount(browser, 1440, 820);
+  const v = expected(world, "/api/flows/ledger?scope=all");
+  const tt = await m.page.$eval(".sf-st tr.tot td.c-tilt", (e) => ({ title: e.title, text: e.textContent.trim() }));
+  eq(tt.title, v.sectors.totals.tilt.x + " · tilts sum to zero", "the sector table's total tilt cell says what it is on hover");
+  eq(tt.text, "0", "and still prints 0");
+  ok((await m.page.textContent("#sfFoot")).includes("tilts sum to 0") && !/\bbars\b/.test(await m.page.textContent("#sfFoot")), "the foot names the tilts, not bars");
+  await m.ctx.close();
+}
+
+{
+  const m = await mount(browser, 1440, 820);
   await m.page.click('#sfPeriod [data-p="session"]', { force: true });
   const ledgerReads = () => m.asked.filter((u) => u.startsWith("/api/flows/ledger")).length;
   const before = ledgerReads();
@@ -295,6 +305,10 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   eq(await m.page.$$eval("#sfCrumbs > *", (a) => a.map((x) => x.textContent)), ["All sectors", "›", "Energy"], "and a breadcrumb back");
   ok((await m.page.evaluate(() => location.hash)).includes("scope=sector%3AEnergy"), "the address holds the scope");
   eq(await m.page.$$eval("#sfChecks .sf-chk", (a) => a.map((x) => x.dataset.state)), v.checks.items.map((i) => i.state), "the checks are the sector's own");
+  eq(await m.page.$$eval("#sfChecks .sf-chk", (a) => a.map((x) => [x.dataset.id, x.title])), v.checks.items.map((i) => [i.id, i.state === "absent" ? i.text.replace(/^— · /, "") : i.hover]), "an absent check carries its own reason as its title and the others their definition");
+  ok(v.checks.items.some((i) => i.state === "absent" && i.id === "sectors" && i.text === "Not checked: sectors are only summed in the all-sectors view."), "a sector view names the all-sectors view as the only place sectors are summed");
+  ok(v.checks.items.some((i) => i.state !== "absent"), "and a check that ran keeps its definition as the title");
+  eq(await m.page.$eval(".sf-nt tr.tot td.c-tilt", (e) => e.title), v.names.total.tilt.x + " · tilts sum to zero", "the names table's total tilt says what it is");
   eq(await audit(m.page), [], "the sector view is one clean screen");
   const names = await tableCells(m.page, ".sf-nt");
   eq(names.map((r) => r.cells[0].t), [...v.names.rows.map((r) => r.label), "Total"], "the names table lists the sector's names then its total");
@@ -318,7 +332,7 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   await m.page.click('#sfCrumbs button[data-scope="all"]');
   await m.page.waitForFunction(() => document.getElementById("sfSideT").textContent === "Sectors");
   eq(await m.page.evaluate(() => location.hash), "#period=intraday", "back at all sectors the address holds only the period that was chosen");
-  const allGone = goneOf(expected(world, "/api/flows/ledger?scope=all&period=intraday"));
+  const allGone = goneOf(expected(world, "/api/flows/ledger?scope=all"));
   ok((await lineNow()).startsWith("Outside held: ") === (allGone !== undefined), "the resting line names the outside reason exactly when a cell is a dash");
   await m.page.click('#sfView [data-w="flow"]');
   await m.page.waitForSelector(".sf-fl");
@@ -718,6 +732,8 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
     ["the total keeps its plain name when rows are set aside", "js", [["label(cut ? WORDS.totalAll : WORDS.total);", "label(WORDS.total);"]], async (page) => { await page.click('#sfTabs [data-v="side"]'); await page.waitForTimeout(300); return (await page.$eval(".sf-st tfoot th", (e) => e.textContent)) === COPY_TOTAL_ALL; }, "", { w: 390, h: 664 }],
     ["the dialog holds only the rows that were shown", "js", [["$(\"sfAllBody\").innerHTML = S.sideHtml;", "$(\"sfAllBody\").innerHTML = $(\"sfBody\").innerHTML;"]], async (page) => { await page.click("#sfAll"); return (await page.$$eval("#sfAllBody .sf-st tbody tr", (a) => a.filter((r) => getComputedStyle(r).display !== "none").length)) === DEEP_ROWS; }, "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
     ["the flow view keeps its node boxes on a short phone, so the lanes are squeezed", "css", [[".fl-node { display: none; }", ".fl-node { display: flex; }"]], async (page) => { await page.click('#sfTabs [data-v="side"]'); await page.waitForTimeout(300); await page.click('#sfView [data-w="flow"]'); await page.waitForTimeout(300); return (await audit(page)).length === 0; }, "", { w: 390, h: 664 }],
+    ["the total tilt cell left unlabelled", "js", [['id === "tilt" ? " \u00b7 tilts sum to zero" : ""', '""']], async (page) => (await page.$eval(".sf-st tr.tot td.c-tilt", (e) => e.title)).endsWith("tilts sum to zero")],
+    ["an absent check titled with the generic definition", "js", [['attr(chip, "title", i.state === "absent" ? i.text.replace(/^\u2014 \u00b7 /, "") : i.hover);', 'attr(chip, "title", i.hover);']], async (page) => { await page.click('.sf-drill[data-scope="sector:Energy"]'); await page.waitForFunction(() => document.getElementById("sfSideT").textContent === "Names"); return (await page.$eval('#sfChecks [data-id="sectors"]', (e) => e.title)).startsWith("Not checked"); }],
     ["an old read overwriting a newer one", "js", [["if (seq !== S.seq) return null;\n        freshFrom(res, body);", "freshFrom(res, body);"]], null],
     ["the sheet lets the page scroll", "css", [[".flows-body[data-flows-page=\"ledger\"] .flows-main {\n  --sf-pad-b: var(--sp-4);\n  height: 100vh;\n  height: 100svh;\n  height: 100dvh;\n  padding-bottom: var(--sf-pad-b);\n  display: flex;\n  flex-direction: column;\n  overflow-x: hidden;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}", ".flows-body[data-flows-page=\"ledger\"] .flows-main {\n  --sf-pad-b: var(--sp-4);\n  padding-bottom: var(--sf-pad-b);\n}"], [".sf { --sf-gap: 8px; flex: 1; min-height: 0; display: flex;", ".sf { --sf-gap: 8px; flex: 1; min-height: 130vh; display: flex;"]], async (page) => (await audit(page)).length === 0],
     ["the hatched span drawn out to the end of the interval instead of its width", "js", [['at("u", pc(lo), pc(hi - lo));', 'at("u", pc(lo), pc(hi));']], async (page) => { const d = await heroDom(page); const { U, T } = heroCents(expected(world, "/api/flows/ledger?scope=all")); return Math.abs(d.u[1] / d.width - U / T) < 0.002; }],

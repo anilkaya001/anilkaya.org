@@ -227,6 +227,14 @@ async function tableLead(page) {
   }, TOP_NAME);
 }
 
+async function dialogFaults(page) {
+  const d = await page.evaluate(() => { const n = document.querySelector("#mkNet dialog[open]"), r = n.getBoundingClientRect(); return { dx: r.left + r.width / 2 - innerWidth / 2, dy: r.top + r.height / 2 - innerHeight / 2, bg: getComputedStyle(n).backgroundColor }; });
+  const out = [];
+  if (Math.abs(d.dx) > 2 || Math.abs(d.dy) > 2) out.push(`off centre by ${Math.round(d.dx)}, ${Math.round(d.dy)}`);
+  if (!/^rgb\(/.test(d.bg)) out.push(`background ${d.bg} is not opaque`);
+  return out;
+}
+
 async function filterFaults(page) {
   await page.click("#mkNet .nm-stage .nm-link");
   await page.waitForSelector("#mkNet dialog[open] tbody tr");
@@ -334,6 +342,7 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
     await page.waitForSelector("#mkNet dialog[open] tbody tr");
     const all = await page.evaluate(() => [...document.querySelectorAll("#mkNet dialog[open] tbody tr")].map((tr) => tr.children[4].textContent));
     ok(all.length > tb.rows.length, `${w}: Show all lists more paths than the table`);
+    eq(await dialogFaults(page), [], `${w}: the Show all dialog opens centred on an opaque surface`);
     await page.keyboard.press("Escape");
     const lead = await tableLead(page);
     ok(lead.prefix && lead.named && lead.current, `${w}: THE TABLE LEADS WITH THE SELECTED NAME'S PATHS, marked and in order, and the rest follow (${JSON.stringify(lead)})`);
@@ -451,6 +460,20 @@ async function mutantFails(name, edits) {
   }
 }
 for (const [name, edits] of MUTANTS) ok(await mutantFails(name, edits), `PLANTED WRONG BUILD FAILS THE IDENTIFICATION AUDIT: ${name}`);
+
+for (const [name, edits] of [
+  ["the Show all dialog has no auto margin", [[".nm-dlg { margin: auto; ", ".nm-dlg { "]]],
+  ["the Show all dialog is translucent", [["background: var(--mat-opaque); color: var(--label-1); padding: 0; }", "background: var(--fill-1); color: var(--label-1); padding: 0; }"]]],
+]) {
+  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
+  await page.click("#mkT-network");
+  await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
+  await page.click("#mkNet .nm-seg button[data-view='table']");
+  await page.click("#mkNet .nm-stage .nm-link");
+  await page.waitForSelector("#mkNet dialog[open] tbody tr");
+  ok((await dialogFaults(page)).length > 0, `PLANTED WRONG BUILD FAILS THE DIALOG CHECK: ${name}`);
+  await context.close();
+}
 
 near(EXP.flagged, ALERTS.rows.reduce((a, r) => a + r.prem, 0), "the independent flagged total is the sum of the windows' premium");
 ok(EXP.total < EXP.flagged, "and the sided total is the part of it with a stated side");
