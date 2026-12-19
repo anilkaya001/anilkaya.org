@@ -1427,7 +1427,7 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     };
     const subsOf = async (payload, js = null) => {
       const { page, errors } = await openEvents(browser, payload, { width: 1440, css: true, js });
-      const out = await page.evaluate(() => [...document.querySelectorAll("#evReact p.fe-beyond:not([aria-label])")].map((p) => [p.textContent, p.parentElement.id, p.nextElementSibling ? p.nextElementSibling.className : null, p.nextElementSibling ? p.nextElementSibling.textContent.replace(/\s+/g, " ").trim() : null]));
+      const out = await page.evaluate(() => [...document.querySelectorAll("#evReact p.fe-sub")].map((p) => [p.textContent, p.parentElement.id, p.nextElementSibling ? p.nextElementSibling.className : null, p.nextElementSibling ? p.nextElementSibling.textContent.replace(/\s+/g, " ").trim() : null]));
       await page.close();
       return { subs: out, errors };
     };
@@ -1443,7 +1443,7 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     ok(/^Reacted 2\u20135 sessions ago, with the move on their reaction day not carried here\. 2 sessions: RDD \u00b7 4 sessions: REE \(time not stated\)$/.test(ok1.box.tail), "worded as the range it covers and the reason there is no move, and a name whose report time is not stated says so beside it: " + ok1.box.tail);
     ok(/reacted 2 sessions ago$/.test(ok1.box.later[0][2]), "each name's title says its age");
     ok(/reacted 4 sessions ago, report time not stated, so it may be one session older$/.test(ok1.box.later[1][2]), "and a name whose time is not stated says in its title that its age is the later of two");
-    deep(ok1.box.lead, ["P", "fe-beyond", "Reacted lately", null], "the reacted-lately block opens on one short heading with no label, before its three counts");
+    deep(ok1.box.lead, ["P", "fe-sub", "Reacted lately", null], "the reacted-lately block opens on one short heading with no label, before its three counts");
     const both = await subsOf(withRecent(OK));
     deep(both.errors, [], "the two headings render without throwing");
     deep(both.subs.map((x) => x[0]), ["Reacted lately", "Realized against the priced move"], "the Reaction tab names its two blocks, so they do not read as one table");
@@ -1477,6 +1477,8 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     for (const [title, js] of [
       ["the two headings swapped", SRC.replace(H1, () => "@@").replace(H2, () => H1).replace("@@", () => H2)],
       ["the second heading dropped", SRC.replace(H2 + ",\n", () => "")],
+      ["the first heading dropped", SRC.replace(H1 + ", ", () => "")],
+      ["the headings back under the fitter's note class", SRC.replaceAll('class: "fe-sub"', () => 'class: "fe-beyond"')],
     ]) {
       ok(js !== SRC, "the planted build changes the page: " + title);
       const bad = await subsOf(withRecent(OK), js);

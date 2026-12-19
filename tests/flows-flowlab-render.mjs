@@ -589,7 +589,7 @@ const MUTANTS = [
   [39, "groups", FLOWLAB_JS, 'const st = entry ? groupState(entry.status) : "failed";', 'const st = entry && entry.status === "failed" ? "failed" : null;'],
   [40, "hash", FLOWLAB_JS, "function writeHash() {", "function writeHash() { return;"],
   [41, "phone-modules", FLOWLAB_JS, "mods.forEach((m, i) => m.classList.toggle(\"is-on\", i === idx));", ""],
-  [98, "greek-no-expiry", FLOWLAB_JS, "      if (none) { put(\"flGreeks\", emptyBlock(NOTES.greekNone), \"\"); return; }\n", ""],
+  [100, "greek-no-expiry", FLOWLAB_JS, "      if (none) { put(\"flGreeks\", emptyBlock(NOTES.greekNone), \"\"); return; }\n", ""],
   [93, "preset-counts", FLOWLAB_JS, 'ok ? String(rec.body.x.n) : !rec ? "" : why(rec) === "quiet" ? "none" : DASH', 'ok ? String(rec.body.x.n) : DASH'],
   [94, "dialog-width", "flows-flowlab.css", "dialog { width: min(860px, calc(100vw - 24px)); ", "dialog { "],
   [95, "groups", FLOWLAB_JS, 'NOTES.groupNet.replace(/\\.$/, "")', 'NOTES.groupNet'],

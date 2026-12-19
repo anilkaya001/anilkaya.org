@@ -793,6 +793,7 @@ const pctExp = (v) => {
   const body = Math.floor(c / 10) + "." + (c % 10) + "%";
   return c === 0 ? body : (v < 0 ? "\u2212" : "+") + body;
 };
+const settle = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 4000 }).then(() => true, () => false);
 const layerProbe = async (browser, js, o = {}) => {
   const m = await mount(browser, o.w || 1440, o.h || 820, { html: LAYER_HTML, payload: o.payload || LAYERED, js, css: o.css });
   const problems = [];
@@ -812,23 +813,24 @@ const layerProbe = async (browser, js, o = {}) => {
   const wide = (o.w || 1440) >= 900;
   const spoken = await m.page.evaluate(() => [...document.querySelectorAll(".pl-tile[data-t]")].filter((t) => t.querySelector(".pl-bdg")).map((t) => [t.dataset.t, t.getAttribute("aria-label").split(t.querySelector(".pl-bdg").title).length - 1]));
   need(spoken.length > 0 && spoken.every(([, n]) => n === 1), "a badge sentence is spoken once in a tile's name: " + JSON.stringify(spoken));
+  const nullLag = await m.page.evaluate((t) => { const el = document.querySelector('.pl-tile[data-t="' + t + '"]'); const b = el && el.querySelector(".pl-bdg"); return b ? [b.title, el.getAttribute("aria-label")] : null; }, LT[2]);
+  need(nullLag && nullLag[0].includes("outside the session calendar") && !/\u2014/.test(nullLag[0]) && !/\u2014/.test(nullLag[1]), "a Late badge with no session count says so in its title and in the tile's spoken name: " + JSON.stringify(nullLag));
   if (wide) {
     const layerCounts = () => m.page.evaluate(() => ({ dim: document.querySelectorAll(".pl-row.dim").length, bdg: document.querySelectorAll(".pl-row .pl-bdg").length }));
     await m.page.click('#plViewSeg [data-view="list"]');
-    await m.page.waitForTimeout(200);
+    await settle(m.page, () => document.querySelectorAll(".pl-row .pl-bdg").length > 0);
     const before = await layerCounts();
     need(before.dim > 0 && before.bdg > 0, "the Late layer fades and badges the list rows: " + JSON.stringify(before));
     await m.page.click('.pl-row[data-t="' + LT[3] + '"]');
-    await m.page.waitForTimeout(800);
+    await settle(m.page, () => { const r = document.getElementById("plRail"); return !!r && r.textContent.length > 0 && !r.textContent.includes("appears here once it is read"); });
     need((m.cardHits[LT[3]] || 0) > 0, "the selected stock's card was read");
     const after = await layerCounts();
     need(after.dim === before.dim && after.bdg === before.bdg, "a card read keeps the layer's fade and badges on the list: " + JSON.stringify([before, after]));
     const absent = await m.page.evaluate(() => { const b = document.querySelector("#plRail .pl-rc.layer"); return b ? b.textContent : ""; });
-    need(absent.includes("Not among the late filings, " + dayT("2020-01-10") + " to " + dayT(ASOF) + ".") && !absent.includes("Nothing in the window"), "a stock the late read does not name says which window was checked: " + absent);
+    need(absent.includes("Not among the late filings, filed " + dayT("2020-01-10") + " to " + dayT(ASOF) + ".") && !absent.includes("Nothing in the window"), "a stock the late read does not name says which window was checked: " + absent);
     await m.page.click('#plViewSeg [data-view="map"]');
-    await m.page.waitForTimeout(200);
     await m.page.click('.pl-tile[data-t="' + LT[0] + '"]');
-    await m.page.waitForTimeout(200);
+    await settle(m.page, () => { const b = document.querySelector("#plRail .pl-rc.layer"); return !!b && b.textContent.includes("share not read"); });
     const named = await m.page.evaluate(() => { const b = document.querySelector("#plRail .pl-rc.layer"); return { text: b ? b.textContent : "", vals: b ? [...b.querySelectorAll(".kv")].map((k) => k.children[1].textContent.trim()) : [] }; });
     need(named.text.split("share not read").length - 1 === 2, "a filer whose late share was not read says so, for each filer: " + named.text);
     need(named.vals.length > 0 && named.vals.every((v) => v !== "\u2014"), "no value in the Late block is a bare dash: " + JSON.stringify(named.vals));
@@ -894,9 +896,9 @@ const windowProbe = async (browser, js) => {
   const problems = [];
   const need = (c, msg) => { if (!c && problems.length < 6) problems.push(msg); };
   await m.page.click('#plLayerSeg [data-layer="late"]');
-  await m.page.waitForTimeout(200);
+  await settle(m.page, () => document.querySelectorAll(".pl-tile .pl-bdg").length > 0);
   await m.page.click('.pl-tile[data-t="' + LT[3] + '"]');
-  await m.page.waitForTimeout(300);
+  await settle(m.page, () => { const b = document.querySelector("#plRail .pl-rc.layer"); return !!b && b.textContent.includes("Late filers"); });
   const text = await m.page.evaluate(() => { const b = document.querySelector("#plRail .pl-rc.layer"); return b ? b.textContent : ""; });
   need(text.includes("Nothing in the window qualifies.") && !text.includes("Not among the late filings"), "a late read with no window falls back to the plain sentence: " + text);
   await m.ctx.close();
@@ -931,7 +933,8 @@ const noLayerProbe = async (browser, js) => {
     ["a missing lag drawn as zero", "const sessText = (v) => (v === null || v === undefined ? DASH : String(v));", "const sessText = (v) => (v === null || v === undefined ? \"0\" : String(v));"],
     ["the Late badge in days", "text: \"L \" + sessText(e.maxS)", "text: \"L \" + sessText(e.maxS === null ? null : e.maxS * 1.4)"],
     ["the list not re-badged after a card read", "    renderList(rowsOf());\n    layerPass();", "    renderList(rowsOf());"],
-    ["the empty Late rail back to the unqualified sentence", "layerReady(d) ? (d.window ? \"Not among the late filings, \" + fday(d.window.from) + \" to \" + fday(d.window.to) + \".\" : LAYER_WHY.quiet) : layerReason(d)", "layerReady(d) ? LAYER_WHY.quiet : layerReason(d)"],
+    ["the empty Late rail back to the unqualified sentence", "layerReady(d) ? (d.window ? \"Not among the late filings, filed \" + fday(d.window.from) + \" to \" + fday(d.window.to) + \".\" : LAYER_WHY.quiet) : layerReason(d)", "layerReady(d) ? LAYER_WHY.quiet : layerReason(d)"],
+    ["a missing lag spoken as a dash of sessions in the badge title", "title: e.maxS === null ? \"Filed outside the session calendar, past the 45-day limit\" : \"Filed \" + e.maxS + \" sessions after the trade, past the 45-day limit\" };", "title: \"Filed \" + sessText(e.maxS) + \" sessions after the trade, past the 45-day limit\" };"],
     ["a late share not read shown as a bare dash", "DASH + \" share not read\"", "DASH"],
     ["a badge sentence appended on every pass", "      const spoken = el.getAttribute(\"aria-label\") || \"\", add = \". \" + b.title;\n      if (!spoken.endsWith(add)) el.setAttribute(\"aria-label\", spoken + add);", "      el.setAttribute(\"aria-label\", (el.getAttribute(\"aria-label\") || \"\") + \". \" + b.title);"],
     ["the address never written", "if (!quiet) { try { history.replaceState(null, \"\", layer === \"none\" ? location.pathname + location.search : \"#layer=\" + layer); } catch (error) { void error; } }", ""],
@@ -952,9 +955,9 @@ const noLayerProbe = async (browser, js) => {
     ok(JS.split(whoFrom).length === 2, "the planted build changes the module exactly once: names printed as sent");
     const names = await initialsProbe(browser, JS.replace(whoFrom, "const whoOf = (v) => v;"));
     ok(names.length > 0, "PLANTED WRONG BUILD CAUGHT: a full name printed as sent (first: " + names[0] + ")");
-    const winFrom = "d.window ? \"Not among the late filings, \"";
+    const winFrom = "d.window ? \"Not among the late filings, filed \"";
     ok(JS.split(winFrom).length === 2, "the planted build changes the module exactly once: the window sentence without a window");
-    const winBad = await windowProbe(browser, JS.replace(winFrom, "true ? \"Not among the late filings, \"")).catch((e) => ["threw: " + String(e.message).split("\n")[0]]);
+    const winBad = await windowProbe(browser, JS.replace(winFrom, "true ? \"Not among the late filings, filed \"")).catch((e) => ["threw: " + String(e.message).split("\n")[0]]);
     ok(winBad.length > 0, "PLANTED WRONG BUILD CAUGHT: the window sentence printed with no window (first: " + winBad[0] + ")");
     const on = "const LAYERS_ON = typeof document !== \"undefined\" && !!document.getElementById(\"plLayerSeg\");";
     ok(JS.split(on).length === 2, "the planted build changes the module exactly once: layers on without the switch");

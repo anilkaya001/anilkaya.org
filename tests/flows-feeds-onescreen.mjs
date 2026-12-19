@@ -238,6 +238,8 @@ async function reactProblems(page, label, seen) {
   await settle(page, "react");
   const a = await page.evaluate(REACT);
   const shown = a.ratio.all - a.ratio.cut;
+  const subs = await page.evaluate(() => [...document.querySelectorAll("#evReact p.fe-sub")].map((p) => ({ t: p.textContent, cut: p.classList.contains("fd-cut"), shown: p.getClientRects().length > 0 })));
+  if (!subs.length || subs.some((x) => x.cut || !x.shown)) bad.push(`${label}: the Reaction headings are cut or missing: ${JSON.stringify(subs)}`);
   if (shown > 1 && a.names.cut) bad.push(`${label}: the names list is cut by ${a.names.cut} while the ratio list still shows ${shown} rows`);
   const both = a.names.cut > 0 && a.ratio.cut > 0;
   const want = both ? "Show all" : a.ratio.cut || a.names.cut ? "Show all +" + (a.ratio.cut || a.names.cut) : null;

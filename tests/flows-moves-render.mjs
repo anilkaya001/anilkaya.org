@@ -793,7 +793,7 @@ async function hashBlock(browser, js, P, same) {
     const { ctx, page, errors } = await mount(browser, 390, 844, { js, context: VIEWPORTS[2][2] });
     await page.click('#mvDir [data-dir="' + wrongWay + '"]');
     await page.click('#mvSeg5 [data-v="detail"]');
-    await page.waitForTimeout(150);
+    await page.waitForFunction((t) => { const e = document.querySelector("#mvRail .big"); return !!e && e.innerText === t; }, want.t, { timeout: 4000 }).catch(() => null);
     same((await railKv(page)).big, want.t, "on a phone the Detail tab shows a name the filter allows");
     P(errors.length === 0, "and throws nothing: " + errors.join("; "));
     await ctx.close();

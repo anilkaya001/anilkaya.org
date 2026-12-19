@@ -539,7 +539,7 @@
     no_window: "This universe does not state the earnings window, so who reacted lately is not listed.",
   };
   const typical = (z) => (n(z) === null ? DASH : (z > 0 ? "+" : z < 0 ? "\u2212" : "") + Math.abs(z).toFixed(1));
-  const sub = (t) => h("p", { class: "fe-beyond" }, h("b", null, t));
+  const sub = (t) => h("p", { class: "fe-sub" }, h("b", null, t));
 
   function recentBlock(payload) {
     const rc = payload.recent;

@@ -814,7 +814,7 @@
     const d = layerData();
     if (!layerReady(d) || !d.byT || !d.byT[t]) return null;
     const e = d.byT[t];
-    if (layer === "late") return { text: "L " + sessText(e.maxS), cls: "", title: "Filed " + sessText(e.maxS) + " sessions after the trade, past the 45-day limit" + (e.maxS === null ? ". Outside the session calendar." : "") };
+    if (layer === "late") return { text: "L " + sessText(e.maxS), cls: "", title: e.maxS === null ? "Filed outside the session calendar, past the 45-day limit" : "Filed " + e.maxS + " sessions after the trade, past the 45-day limit" };
     if (layer === "unusual") return { text: "U " + e.n, cls: "u", title: e.n + " flagged " + (e.n === 1 ? "disclosure" : "disclosures") + ". " + LAYER_LINE.flags };
     return null;
   }
@@ -888,7 +888,7 @@
     if (layer === "late") {
       box.innerHTML = "<h3>Late filers</h3>";
       const e = layerReady(d) && d.byT ? d.byT[S.sel] : null;
-      if (!e) box.innerHTML += kv("Late filers", esc(layerReady(d) ? (d.window ? "Not among the late filings, " + fday(d.window.from) + " to " + fday(d.window.to) + "." : LAYER_WHY.quiet) : layerReason(d)));
+      if (!e) box.innerHTML += kv("Late filers", esc(layerReady(d) ? (d.window ? "Not among the late filings, filed " + fday(d.window.from) + " to " + fday(d.window.to) + "." : LAYER_WHY.quiet) : layerReason(d)));
       else {
         for (const w of Array.isArray(e.who) ? e.who : []) {
           const f = (d.filers || []).find((x) => x.who === w);
