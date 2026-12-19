@@ -336,6 +336,7 @@
       list.append(row);
     }
     body.append(list);
+    if (f.rows.some((r) => r.hf)) foot(body, "HF: hedge fund, as the feed tags it.");
   }
 
   function heatGrid(sectors, days, hostW) {
@@ -414,6 +415,7 @@
     heat.append(host);
     wrap.append(heat, netList(ins.sectors));
     body.append(wrap, live);
+    const note = (shown, total) => ins.window ? "Window " + ins.window.from + " to " + ins.window.to + " · " + ins.window.sessions + " sessions" + (shown < total ? ", strip shows last " + shown : "") + " · insider-days, so one insider can count twice. Net is (buyers - sellers) / (buyers + sellers); Trades counts filings." : null;
     const draw = () => {
       const w = heat.clientWidth;
       const days = Math.max(10, Math.min(60, Math.floor((w - LABEL_W - 8) / CELL_MIN)));
@@ -424,6 +426,7 @@
       const shown = Math.min(total, days);
       axis.append(el("span", null, ins.sectors[0].days[total - shown][0]), el("span", null, ins.sectors[0].days[total - 1][0]));
       host.append(axis);
+      foot(body, note(shown, total));
       S.heatCur = null;
       heatPlace(heat, live);
     };
@@ -439,7 +442,6 @@
       let last = heat.clientWidth;
       new ResizeObserver(() => { if (Math.abs(heat.clientWidth - last) > 24) { last = heat.clientWidth; draw(); } }).observe(heat);
     }
-    foot(body, ins.window ? "Window " + ins.window.from + " to " + ins.window.to + " · " + ins.window.sessions + " sessions · insider-days, so one insider can count twice. Net is (buyers - sellers) / (buyers + sellers); Trades counts filings." : null);
   }
 
   function sectorBars(rows, valueOf, textOf, maxOf) {
@@ -488,8 +490,8 @@
 
   function volPane(sh) {
     const pane = el("div", "pos-pane", null, { id: "posVolPane" });
-    pane.append(el("h3", null, "Short-sale volume"));
     const v = sh.venues;
+    pane.append(el("h3", null, "Short-sale volume" + (v && v.names ? " · to " + dayText(v.asOf) : "")));
     if (!v || !v.names) { pane.append(el("div", "pos-state", WHY.unread)); return pane; }
     const six = v.mix.slice(0, 6);
     const other = v.mix.slice(6).reduce((a, m) => a + m.short, 0);
@@ -506,7 +508,7 @@
     });
     pane.append(mix, leg);
     pane.append(sectorBars(v.sectors, (s) => (num(s.ratio) === null ? null : s.ratio), (s) => [fmtRatio(s.ratio, 1), num(s.ratio) === null ? "none read" : ""], Math.max(0, ...v.sectors.map((s) => (num(s.ratio) === null ? 0 : s.ratio)))));
-    pane.append(topRows(v.top, (r) => [fmtRatio(r.ratio, 1), fmtRatio(r.ratio10, 1), String(r.venues)], ["Name", "Sector", "Today", "10 days", "Venues"], "vol"));
+    pane.append(topRows(v.top, (r) => [fmtRatio(r.ratio, 1), fmtRatio(r.ratio10, 1), String(r.venues)], ["Name", "Sector", "Latest", "10 days", "Venues"], "vol"));
     pane.append(el("p", "pos-foot", FOOT.shortVolume));
     return pane;
   }

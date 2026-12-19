@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
 import { openMacro, settle, macroPayload, FX, liveBodies, NOW, patchMisses } from "./lib/macro-world.mjs";
 import * as PAGES from "../shared/flows-pages.js";
+import { COPY } from "../shared/flows-macro-copy.js";
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -125,6 +126,22 @@ for (const [w, h] of SIZES) {
   await page.waitForTimeout(500);
   const text = await page.evaluate(() => document.getElementById("mc").innerText);
   ok(!/\bNaN\b|undefined|\bnull\b/.test(text), "a pending payload draws no NaN, undefined or null");
+  await context.close();
+}
+
+{
+  const { page, context } = await openMacro(browser);
+  await settle(page);
+  await page.click("#mcInfoBtn");
+  await page.waitForSelector("#mcDlg[open]");
+  const lines = await page.$$eval("#mcDlgB p", (a) => a.map((p) => p.textContent));
+  eq(lines, [COPY["nothere.people"], COPY["nothere.scores"], COPY["nothere.movers"], COPY["nothere.dxy"]], "the not-shown dialog lists four standalone sentences");
+  const joined = lines.join(" ");
+  ok(!/this count|this is/i.test(joined), "no line refers to something that is not in the dialog");
+  ok(/no dollar index/.test(joined), "the dialog says the feed has no dollar index");
+  ok(lines.every((l) => l.split(/\s+/).length <= 14), "every line is at most fourteen words");
+  ok(!/First open to last close/.test(joined), "the seasonality definition is not repeated in the dialog");
+  ok(!BANNED.test(joined), "no provider name and no tape in the dialog");
   await context.close();
 }
 

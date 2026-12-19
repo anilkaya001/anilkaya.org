@@ -38,6 +38,7 @@ const STATIC_DIALOG = /<dialog[\s\S]*?<\/dialog>/g;
   ok(/\/assets\/js\/flows-sfc\.js\?v=\d+/.test(HTML) && /\/assets\/css\/flows-sfc\.css\?v=\d+/.test(HTML), "the controller and the sheet are versioned");
   ok(!/flows-chart\.js|flows-feeds\.css|flows-rt\.js/.test(HTML), "no chart library, feeds sheet or rail");
   for (const id of ["sf", "sfStatus", "sfStamp", "sfPeriod", "sfCrumbs", "sfScope", "sfHero", "sfLean", "sfLeanV", "sfLeanVerdict", "sfLeanBar", "sfLeanFig", "sfLeanLine", "sfCells", "sfChecks", "sfCheckLine", "sfNote", "sfTabs", "sfStage", "sfLedger", "sfSide", "sfRead", "sfMatrix", "sfGroups", "sfCellLine", "sfBody", "sfView", "sfReadBox", "sfStrip", "sfInfoDlg", "sfInfoBtn", "sfInfoX"]) ok(new RegExp('id="' + id + '"').test(HTML), "the page carries #" + id);
+  eq([...HTML.matchAll(/<span class="hc-k">([^<]*)<\/span>/g)].map((x) => x[1]), [COPY.HERO.cells.held.label, "Net calls bought", "Net puts bought"], "the served skeleton names the three hero cells, and the two nets say bought");
   const text = htmlToText(HTML.replace(/<aside class="fx-side"[\s\S]*?<\/aside>/, "").replace(/<aside class="ak-dock"[\s\S]*?<\/aside>/, "").replace(/<header[\s\S]*?<\/header>/, ""));
   eq(lintText(text).map((h) => `${h.rule} ${JSON.stringify(h.match)} :: ${h.sentence.slice(0, 80)}`), [], "the served page text passes every copy rule: no unsided, no tape, no sector transfer, nothing leaving, no forecast word, sentences of at most fourteen words");
   const dialog = (HTML.match(STATIC_DIALOG) || []).join(" ");
@@ -297,6 +298,11 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   eq(await audit(m.page), [], "the sector view is one clean screen");
   const names = await tableCells(m.page, ".sf-nt");
   eq(names.map((r) => r.cells[0].t), [...v.names.rows.map((r) => r.label), "Total"], "the names table lists the sector's names then its total");
+  const nameTilts = v.names.rows.filter((r) => r.tilt.s !== "absent");
+  ok(nameTilts.some((r) => r.tilt.tiltC > 0 && r.tilt.t !== "~0") && nameTilts.some((r) => r.tilt.tiltC < 0), "the sector has names tilted above and below their share");
+  eq(await m.page.$$eval(".sf-nt tbody td.tl .tv", (a) => a.map((x) => x.textContent)), nameTilts.map((r) => r.tilt.t), "the names table prints each tilt as the view gives it");
+  eq(await m.page.$$eval(".sf-nt tbody td.tl .tv", (a) => a.filter((x) => /^\d/.test(x.textContent)).length), 0, "and no positive tilt in it lacks its plus");
+  eq(await m.page.$$eval(".sf-nt thead .h-premium small", (a) => a.map((x) => x.textContent)), [v.names.unit.scaleName], "the Premium header carries its own unit line");
   const first = v.names.rows.find((r) => r.ticker && r.windows);
   await m.page.click(`.sf-drill[data-scope="name:${first.ticker}"]`);
   await m.page.waitForFunction(() => document.getElementById("sfSideT").textContent === "Windows");
@@ -525,7 +531,7 @@ const heroDom = (page) => page.evaluate(() => {
     v: document.getElementById("sfLeanV").textContent, verdict: document.getElementById("sfLeanVerdict").textContent, line: document.getElementById("sfLeanLine").textContent,
     width: box.width, a: r("a"), u: r("u"), b: r("b"), tick: getComputedStyle(svg.querySelector(".tk")).display === "none" ? null : r("tk")[0],
     figs: [...document.querySelectorAll("#sfLeanFig .hr-fv")].map((e) => e.textContent),
-    cells: [...document.querySelectorAll("#sfCells .hc")].map((c) => ({ id: c.dataset.id, v: c.querySelector(".hc-v b").textContent, g: c.querySelector(".hc-v i").textContent, r: c.querySelector(".hc-r").textContent, s: c.querySelector(".hc-s").textContent, proof: c.dataset.proof })),
+    cells: [...document.querySelectorAll("#sfCells .hc")].map((c) => ({ id: c.dataset.id, k: c.querySelector(".hc-k").textContent, v: c.querySelector(".hc-v b").textContent, g: c.querySelector(".hc-v i").textContent, r: c.querySelector(".hc-r").textContent, s: c.querySelector(".hc-s").textContent, proof: c.dataset.proof })),
   };
 });
 
@@ -556,6 +562,8 @@ const heroDom = (page) => page.evaluate(() => {
     ok(!/\bProven\b/.test(d.verdict), `${title}: and no verdict says proven`);
     eq(d.figs, [moneyShort(A), moneyShort(U), moneyShort(B)], `${title}: the three figures under the bar are A, side unknown and B`);
     eq(d.cells.map((c) => c.v), [moneyShort(T), (callsNet < 0 ? "−" : "+") + moneyShort(Math.abs(callsNet)), (putsNet < 0 ? "−" : "+") + moneyShort(Math.abs(putsNet))], `${title}: the cells are held premium, net calls and net puts in the view's own money`);
+    eq(d.cells.map((c) => c.k), ["Held premium", "Net calls bought", "Net puts bought"], `${title}: the hero cells are labelled with whose side the plus is on`);
+    eq(d.cells.map((c) => c.k), view.hero.cells.map((c) => c.label), `${title}: and the data view carries the same labels as the served skeleton`);
     eq(d.cells.slice(1).map((c) => [c.proof, c.g]), [callsNet, putsNet].map((n) => [proofOf(n, U), GLYPH_OF[proofOf(n, U)]]), `${title}: a net is proven only when it is larger than side unknown`);
     ok(!/NaN|undefined|null/.test(JSON.stringify(d)), `${title}: no cell prints a null`);
     [callsNet, putsNet].forEach((n, i) => ok(d.cells[i + 1].r.endsWith(`${moneyOut(n - U, "down", { plus: true })} to ${moneyOut(n + U, "up", { plus: true })}`), `${title}: net ${["calls", "puts"][i]} names its outer bound, rounded outward: ${d.cells[i + 1].r}`));
@@ -697,6 +705,8 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
     ["a proven fill drawn to R instead of R minus W", "js", [["if (verdict === \"above\") fill = { x: 0, width: u(c - w) };", "if (verdict === \"above\") fill = { x: 0, width: u(c) };"]], async (page) => { const g = await page.evaluate(() => [...document.querySelectorAll(".sf-st tbody tr")].map((tr) => { const f = tr.querySelector(".sf-fo.up"); const b = tr.querySelector(".sf-bd"); const k = tr.querySelector(".sf-tk"); return f ? [Number(f.getAttribute("width")), Number(k.getAttribute("x1")), Number(b.getAttribute("x"))] : null; }).filter(Boolean)); return g.length > 0 && g.every(([w, tick, lo]) => Math.abs(w - lo) < 0.02); }],
     ["a fill under an undetermined verdict", "js", [["let fill = null;\n    if (verdict === \"above\")", "let fill = verdict === \"undetermined\" ? { x: 0, width: u(c) } : null;\n    if (verdict === \"above\")"]], async (page) => (await page.$$eval("td.tl[data-v=undetermined] .sf-fo", (a) => a.length)) === 0],
     ["the verdict glyph left out of the cell", "js", [["'</span><span class=\"vd\"><i aria-hidden=\"true\">' + esc(cell.glyph) + '</i><em> '", "'</span><span class=\"vd\"><i aria-hidden=\"true\"></i><em> '"]], async (page) => (await page.$$eval("td.tl .vd i", (a) => a.every((x) => x.textContent.length > 0)))],
+    ["the names table's premium header with no unit line", "js", [['(ids[i] === "premium" && N.unit ? "<small>" + esc(N.unit.scaleName) + "</small>" : "") + ', ""]], async (page) => { await page.click('.sf-drill[data-scope="sector:Energy"]'); await page.waitForFunction(() => document.getElementById("sfSideT").textContent === "Names"); return (await page.$$eval(".sf-nt thead .h-premium small", (a) => a.length)) === 1; }],
+    ["the names table's tilt printed without its plus", "js", [["nameSvg(nameBar(cell.tiltC, scale)) + '<span class=\"tv\">' + esc(cell.t)", "nameSvg(nameBar(cell.tiltC, scale)) + '<span class=\"tv\">' + esc(cell.t.replace(/^\\+/, \"\"))"]], async (page) => { await page.click('.sf-drill[data-scope="sector:Energy"]'); await page.waitForFunction(() => document.getElementById("sfSideT").textContent === "Names"); await page.waitForSelector(".sf-nt tbody td.tl .tv"); const t = await page.$$eval(".sf-nt tbody td.tl .tv", (a) => a.map((x) => x.textContent)); return t.some((x) => x.startsWith("+")) && !t.some((x) => /^\d/.test(x)); }],
     ["an absent figure drawn as a zero", "js", [["const text = absent ? DASH : cell.t;", 'const text = absent ? "0" : cell.t;']], async (page) => (await page.$$eval(".sf-lt td.a", (a) => a.length > 0 && a.every((x) => x.textContent.trim() === "—")))],
     ["net before balancing drawn without its sign flipped", "js", [["const body = L.rows.slice(0, 10).concat([{ ...L.net, always: true }", "const body = L.rows.slice(0, 10).concat([{ ...L.rows[10], label: L.net.label, hover: L.net.hover, always: true }"]], async (page) => { const rows = await page.$$eval(".sf-lt tbody tr", (a) => a.slice(-2).map((r) => [...r.querySelectorAll("td")].map((c) => c.textContent.trim()))); return rows[0].every((t, i) => t === rows[1][i] || (t === "0" && rows[1][i] === "0") || t === rows[1][i].replace("−", "").replace(/^(?!−)/, "−")) && rows[0].some((t, i) => t !== rows[1][i]); }],
     ["the period button loads even when it is unavailable", "js", [["if (period.getAttribute(\"aria-disabled\") === \"true\") { setNote(period.title || \"\", false); return; }", "if (false) { return; }"]], async (page, asked) => !asked.some((u) => u.includes("period=session"))],

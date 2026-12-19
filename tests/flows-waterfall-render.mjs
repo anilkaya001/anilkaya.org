@@ -225,17 +225,16 @@ async function battery(browser, served = {}) {
   await tap("#wfTabs .ui-seg-i:nth-of-type(1)");
   await W.settle(page);
 
-  await tap("#wfLevel .ui-seg-i:nth-of-type(3)");
+  want(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("#wfLevel .ui-seg-i")].map((b) => b.textContent))) === JSON.stringify(["Flag " + FALL_RULE.flagAt + "+", "Strong " + FALL_RULE.strongAt + "+"]), "filters");
+  await tap("#wfLevel .ui-seg-i:nth-of-type(2)");
   await W.settle(page);
   v = await read(page);
   want(v.rows.length > 0 && v.rows.every((r) => Number(r.s) >= FALL_RULE.strongAt), "filters");
   want(v.foot.includes("of " + flaggedRows.filter((r) => r.s >= FALL_RULE.strongAt).length), "filters");
-  await tap("#wfLevel .ui-seg-i:nth-of-type(2)");
+  await tap("#wfLevel .ui-seg-i:nth-of-type(1)");
   await W.settle(page);
   v = await read(page);
   want(v.rows.length > 0 && v.rows.every((r) => Number(r.s) >= FALL_RULE.flagAt), "filters");
-  await tap("#wfLevel .ui-seg-i:nth-of-type(1)");
-  await W.settle(page);
   await tap("#wfRight .ui-seg-i:nth-of-type(3)");
   await W.settle(page);
   v = await read(page);
@@ -249,6 +248,10 @@ async function battery(browser, served = {}) {
   await fill("#wfFind", "");
   await page.waitForTimeout(150);
 
+  await page.click("#wfInfoBtn");
+  const lead = await page.evaluate(() => [...document.querySelectorAll("#wfInfoB p")].map((p) => p.textContent));
+  want(lead[0].includes("from 0 to 100.") && lead[0].includes("Flag from " + FALL_RULE.flagAt + ", strong from " + FALL_RULE.strongAt + ".") && lead[0].split(" ").length < 45 && !lead.slice(1).some((t) => t.includes("Flag from ")), "info");
+  await page.keyboard.press("Escape");
   want(await tap(`#wfList .wf-rb[data-id="known-1"]`), "detail");
   await page.waitForTimeout(150);
   const comps = await page.evaluate(() => [...document.querySelectorAll("#wfDetail .wf-comp")].map((c) => [c.querySelector(".wf-ch").textContent, c.querySelector(".wf-cw").textContent, c.querySelector(".wf-cv").textContent]));
@@ -329,12 +332,21 @@ async function battery(browser, served = {}) {
   await closed.page.waitForTimeout(800);
   v = await read(closed.page);
   want(/^Market closed/.test(v.stamp) && /market is closed/i.test(v.empty), "closed");
+  want((await closed.page.evaluate(() => document.getElementById("wfDetail").textContent)) === v.empty, "closed");
   await closed.ctx.close();
+
+  const quiet = await W.openWaterfall(browser, { rows: [], meta: w.meta, served });
+  await quiet.page.waitForTimeout(800);
+  v = await read(quiet.page);
+  want(Number(v.pass.replaceAll(",", "")) > 0 && v.empty === "No print has scored " + FALL_RULE.flagAt + " yet. " + v.pass + " passed every gate.", "quiet");
+  want((await quiet.page.evaluate(() => document.getElementById("wfDetail").textContent)) === v.empty, "quiet");
+  await quiet.ctx.close();
 
   const off = await W.openWaterfall(browser, { rail: true, served });
   await off.page.waitForTimeout(1500);
   v = await read(off.page);
   want(/not open to this account/.test(v.empty), "off");
+  want((await off.page.evaluate(() => document.getElementById("wfDetail").textContent)) === v.empty, "off");
   await off.ctx.close();
 
   const linked = await W.openWaterfall(browser, { rows: w.rows, meta: w.meta, served, hash: "#ck=" + encodeURIComponent(known.ck) });
@@ -352,7 +364,11 @@ async function battery(browser, served = {}) {
 
 const PLANTS = [
   { id: "oldest-first", why: "order", t: [["    return rows.filter((r) => keep(r, S.filter));", "    return rows.filter((r) => keep(r, S.filter)).reverse();"]] },
-  { id: "flag-line-moved", why: "level", t: [["  const FLAG_AT = 55;", "  const FLAG_AT = 60;"]] },
+  { id: "detail-keeps-the-instruction", why: "closed", t: [["empty.hidden ? \"Choose a print", "true ? \"Choose a print"]] },
+  { id: "flag-line-moved", why: "showing", t: [["  const FLAG_AT = 55;", "  const FLAG_AT = 60;"]] },
+  { id: "all-passed-option-kept", why: "filters", t: [["[\"Flag \" + FLAG_AT + \"+\", \"Strong \" + STRONG_AT + \"+\"], 0, (i) => { S.filter.level = [\"flag\", \"strong\"][i];", "[\"All passed\", \"Flag \" + FLAG_AT + \"+\", \"Strong \" + STRONG_AT + \"+\"], 0, (i) => { S.filter.level = [\"flag\", \"flag\", \"strong\"][i];"]] },
+  { id: "empty-line-denies-the-gates", why: "quiet", t: [["return n ? \"No print has scored \"", "return false ? \"No print has scored \""]] },
+  { id: "scale-after-the-formulas", why: "info", t: [["scaled up.\"),", "scaled up. Flag from \" + FLAG_AT + \", strong from \" + STRONG_AT + \".\"),"], ["It scores each print that passes every gate from 0 to 100. Flag from \" + FLAG_AT + \", strong from \" + STRONG_AT + \". ", ""]] },
   { id: "strong-line-moved", why: "filters", t: [["  const STRONG_AT = 70;", "  const STRONG_AT = 75;"]] },
   { id: "weights-not-rescaled", why: "segments", t: [["points: v === null || !(wsum > 0) ? null : (w * v) / wsum };", "points: v === null || !(wsum > 0) ? null : (w * v) / 100 };"]] },
   { id: "rows-past-the-panel", why: "fit", t: [["const room = Math.max(1, Math.floor((list.clientHeight + 0.5) / rowHeight(list, \"--wf-row\", 40)));", "const room = Math.max(1, Math.ceil(list.clientHeight / rowHeight(list, \"--wf-row\", 40)) + 1);"]] },
@@ -420,6 +436,15 @@ try {
       eq(a.small, [], `no target under 24 px at ${width}x${height} ${view}`);
     }
     eq(o.R.errors, [], `no page error at ${width}x${height}`);
+    await o.ctx.close();
+  }
+
+  if (PART.i === 1) {
+    const w = world();
+    const o = await W.openWaterfall(browser, { viewport: { width: 390, height: 844 }, rows: w.rows, meta: w.meta, touch: true });
+    await o.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 });
+    const h = await o.page.evaluate(() => ["#wfSeg3", "#wfLevel", "#wfRight"].map((s) => [...document.querySelectorAll(s + " .ui-seg-i")].map((b) => Math.round(b.getBoundingClientRect().height))));
+    ok(h.every((r) => r.length > 0 && r.every((x) => x >= 44)), "a coarse pointer: the panel switch and the filter tabs are 44 px tall (" + JSON.stringify(h) + ")");
     await o.ctx.close();
   }
 

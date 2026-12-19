@@ -656,7 +656,7 @@
       });
     });
     window.addEventListener("hashchange", () => { const h = /view=([a-z]+)/.exec(location.hash); if (h && h[1] !== S.view) selectView(h[1], true); });
-    $("mcInfoBtn").addEventListener("click", () => openDialog(say("nothere.title"), ["nothere.people", "nothere.scores", "movers.unit", "fx.nodxy", "season.def"].map((k) => `<p>${esc(say(k))}</p>`).join("")));
+    $("mcInfoBtn").addEventListener("click", () => openDialog(say("nothere.title"), ["nothere.people", "nothere.scores", "nothere.movers", "nothere.dxy"].map((k) => `<p>${esc(say(k))}</p>`).join("")));
     $("mcDlgX").addEventListener("click", () => $("mcDlg").close());
     document.querySelectorAll(".mc-all").forEach((b) => b.addEventListener("click", () => showAll(b.closest(".mc-mod"))));
     if (window.ResizeObserver) new ResizeObserver(() => { decide(); fitAll(); drawCurve(); }).observe(root);

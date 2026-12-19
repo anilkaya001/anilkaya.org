@@ -276,8 +276,8 @@ export const HERO = Object.freeze({
   }),
   cells: Object.freeze({
     held: Object.freeze({ label: "Held premium", line1: (n) => `${n} windows`, line2: (money) => `${money} expires at the session close` }),
-    calls: Object.freeze({ label: "Net calls" }),
-    puts: Object.freeze({ label: "Net puts" }),
+    calls: Object.freeze({ label: "Net calls bought" }),
+    puts: Object.freeze({ label: "Net puts bought" }),
     rangeLabel: "Range",
     range: (lo, hi) => `Range ${lo} to ${hi}`,
     glyph: Object.freeze({ up: "▲", down: "▼", open: "◇", even: "=" }),

@@ -286,6 +286,16 @@ const throws = (f, type, m) => { assert.throws(f, type, m); checks++; };
   }
   const sec = views.get("sector");
   for (const row of sec.names.rows) if (row.tilt.s === "ok") ok(Number.isSafeInteger(row.tilt.tiltC), "a name's tilt cell carries its number");
+  const namedTilts = sec.names.rows.filter((r) => r.tilt.s === "ok" || r.tilt.s === "tiny");
+  ok(namedTilts.some((r) => r.tilt.tiltC > 0) && namedTilts.some((r) => r.tilt.tiltC < 0), "the sector scope has names tilted above and below their share");
+  for (const row of namedTilts) {
+    const t = row.tilt.t;
+    ok(row.tilt.tiltC > 0 && t !== "~0" ? t.startsWith("+") : !t.startsWith("+"), `a name's tilt prints a plus exactly when it is positive, as the sector table does: ${row.label} ${t}`);
+    if (row.tilt.tiltC < 0 && t !== "~0") ok(t.startsWith(MINUS), `a negative name tilt keeps its minus: ${row.label} ${t}`);
+  }
+  for (const r of views.get("all").sectors.rows) if (r.tilt.tiltC > 0 && r.tilt.t !== "~0") ok(r.tilt.t.startsWith("+"), "the sector table signs positive tilts the same way");
+  for (const [id, v] of views) if (v.status === "ok") eq(v.hero.cells.map((c) => c.label), ["Held premium", "Net calls bought", "Net puts bought"], `${id}: the hero says its net is bought, so plus means takers paid`);
+  ok(views.get("sector").hero.cells.slice(1).every((c) => /bought$/.test(c.label)), "each net cell's label ends with bought");
   const single = views.get("sector");
   eq(single.checks.items.find((i) => i.id === "sectors"), { id: "sectors", label: COPY.CHECKS.sectors.label, state: "absent", text: COPY.CHECKS.sectors.single, hover: COPY.CHECKS.sectors.hover }, "one scope has nothing to compare, so the check is not claimed");
   eq(views.get("all").checks.items.find((i) => i.id === "stock").text, "Not checked: open interest is not stored.", "the stock identity is neutral wording, not a pass");
@@ -666,6 +676,10 @@ const lintAll = (V) => {
     const V = await loadVariant(EXACT_MARK, "t12-exact-mark");
     ok(V.display.netProof(1000004, 1000000) !== "open" && V.display.netProof(-1000004, 1000000) !== "open", "planted: a mark decided on exact cents while the printed bound reads $0 is caught");
   }
+  const PLAIN_NAME_TILT = { file: "shared/flows-sfc-view.js", transforms: [[", t: signed(safe(l.R), rT.cells[ti][0], tiltUnit), tiltC: safe(l.R) }", ", tiltC: safe(l.R) }"]] };
+  const OLD_HERO_LABELS = { file: "shared/flows-sfc-copy.js", transforms: [['calls: Object.freeze({ label: "Net calls bought" })', 'calls: Object.freeze({ label: "Net calls" })'], ['puts: Object.freeze({ label: "Net puts bought" })', 'puts: Object.freeze({ label: "Net puts" })']] };
+  ok(await caught(PLAIN_NAME_TILT, "t13-plain-tilt", (v) => v.names && v.names.rows.some((r) => (r.tilt.s === "ok") && r.tilt.tiltC > 0 && r.tilt.t !== "~0" && !r.tilt.t.startsWith("+"))), "planted: a names table that prints a positive tilt with no plus is caught");
+  ok(await caught(OLD_HERO_LABELS, "t13-hero-labels", (v) => v.hero.cells.slice(1).some((c) => !/bought$/.test(c.label))), "planted: hero labels that do not say bought are caught");
   ok(await caught(NO_HELD, "t12-held", (v) => v.scope.shed !== 0 && !v.hero.lean.verdict.long.includes(v.scope.shed === null ? COPY.HERO.lean.held.unrecorded : COPY.HERO.lean.held.shed(v.scope.shed))), "planted: a verdict that hides a partial held set is caught");
 }
 

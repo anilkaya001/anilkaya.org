@@ -45,7 +45,7 @@
     return found.sort((a, b) => b[0] - a[0]).map((f) => f[1]);
   };
 
-  function allButton(mod, show, body) {
+  function allButton(mod, show, body, hid) {
     const head = mod.querySelector(":scope > .ui-mod-h");
     if (!head) return;
     let btn = head.querySelector(".fd-all");
@@ -68,6 +68,7 @@
       });
     }
     btn.hidden = false;
+    btn.textContent = hid ? "Show all +" + hid : "Show all";
   }
 
   function fit(mod) {
@@ -75,7 +76,7 @@
     if (!body || mod.hasAttribute("data-free") || mod.inert || !body.clientHeight) return;
     for (const el of body.querySelectorAll(".fd-cut")) el.classList.remove("fd-cut");
     const groups = repeated(body);
-    let cut = false;
+    let cut = false, hid = 0;
     for (const kids of groups) {
       for (const k of kids) if (k.hidden && !k.dataset.fit) { k.hidden = false; k.dataset.fit = "1"; }
       let n = kids.length;
@@ -84,6 +85,7 @@
         const rowH = Math.max(12, kids[n - 1].getBoundingClientRect().height || 24);
         const step = Math.max(1, Math.min(n - 1, Math.ceil(over / rowH)));
         for (let i = n - step; i < n; i++) kids[i].classList.add("fd-cut");
+        hid += step;
         n -= step;
         cut = true;
       }
@@ -93,7 +95,7 @@
       aux.classList.add("fd-cut");
       cut = true;
     }
-    allButton(mod, cut, body);
+    allButton(mod, cut, body, hid);
   }
 
   let queued = 0;

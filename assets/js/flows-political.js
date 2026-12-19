@@ -8,7 +8,7 @@
     "XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY",
   ]);
   const STL = {
-    accF: "Accumulating · bounds agree",
+    accF: "Firm accumulating",
     accM: "Leans accumulating",
     mix: "Mixed",
     redM: "Leans reducing",
@@ -25,7 +25,7 @@
   const CHAMBER = { H: "House", S: "Senate", E: "Executive" };
   const RING_R = 8;
   const TAB_NOTES = {
-    acc: "Disclosed purchases exceed disclosed sales, by band midpoint.",
+    acc: "Net purchases by band midpoint, firm or leaning.",
     red: "Sales exceed purchases. Sales are midpoints only, so none is called firm, and the feed under-counts reducers.",
     cvg: "At least {n} distinct filers, most filers first. Breadth, not the size of one account.",
   };
@@ -338,7 +338,7 @@
     $("plLegend").style.display = isMap ? "" : "none";
     for (const b of $("plViewSeg").children) b.setAttribute("aria-pressed", String(b.dataset.view === S.view));
     for (const b of $("plSizeSeg").children) b.setAttribute("aria-pressed", String(b.dataset.size === S.size));
-    $("plLegend").innerHTML = ["accF", "accM", "mix", "redM"].map((k) => '<span><i class="sw ' + k + '"></i>' + STS[k] + "</span>").join("") + "<span>◔ share still unfiled</span>";
+    $("plLegend").innerHTML = ["accF", "accM", "mix", "redM"].map((k) => { const n = rows.filter((x) => x.st === k).length; return '<span><i class="sw ' + k + '"></i>' + STS[k] + (n ? " " + n : "") + "</span>"; }).join("") + "<span>◔ share still unfiled</span>";
     const fnote = isMap ? (S.size === "usd" ? "Area ∝ √ disclosed $" : "Area ∝ distinct filers") + " · ring = share of window still unfiled · ranges, not amounts. " + tabNote(tab, false) : tabNote(tab, true);
     $("plFnote").title = fnote;
     $("plFnote").textContent = isMap ? (S.size === "usd" ? "Area ∝ √ disclosed $" : "Area ∝ filers") + " · ranges, not amounts" : "Ranges, not amounts. Whiskers give the low to high bound.";
@@ -380,7 +380,7 @@
     }).join("") + (arr.length > max ? '<span class="pl-mono" style="padding-left:9px">+' + (arr.length - max) + "</span>" : "");
     const hs = arr.filter((o) => o.ch === "H").length, sn = arr.filter((o) => o.ch === "S").length, ex = arr.filter((o) => o.ch === "E").length;
     const line = ev.src === "card" ? "From the card's disclosure list: " + plural(evs.length, "filing", "filings") + ", " + plural(arr.length, "filer", "filers") + "." : evs.length + " of the " + recent.length + " newest filings name it. The other filers behind its totals are not named.";
-    return '<div class="pl-who">' + monos + '</div><span class="sub c">' + line + " House " + hs + " · Senate " + sn + (ex ? " · Exec " + ex : "") + ".</span>";
+    return '<div class="pl-who">' + monos + '</div><span class="sub c">' + line + " H House " + hs + " · S Senate " + sn + (ex ? " · E Exec " + ex : "") + ". ▲ buys, ▼ sales.</span>";
   }
 
   function closeOn(closes, d) {
@@ -586,7 +586,7 @@
     const inAll = ALL.some((a) => a.t === r.t);
     const act = inAll ? "Select " + r.t : "Open the " + r.t + " ticker page";
     const side = buy ? "bought" : sell ? "sold" : "filed, side not stated";
-    return '<button type="button" class="pl-trow" data-t="' + esc(r.t) + '" tabindex="-1" aria-label="' + esc(r.t + " " + side + ", " + usd(r.lo) + " to " + usd(r.hi) + ", traded " + fday(r.txnDate) + ", filed " + fday(r.filedDate) + ", " + (r.lagDays === null || r.lagDays === undefined ? "lag unknown" : r.lagDays + " days late") + ". " + act) + '" title="' + esc(act) + '"><span class="pl-tk"><span class="gl ' + (buy ? "up" : sell ? "down" : "mut") + '-t"' + (buy || sell ? "" : ' title="Side not stated"') + ">" + (buy ? "▲" : sell ? "▼" : "◆") + "</span>" + esc(r.t) + '</span><span class="bd"><span>' + usd(r.lo) + "–" + usd(r.hi) + "</span><small>" + fday(r.txnDate) + " → " + fday(r.filedDate) + '</small></span><span class="lg2">' + (r.lagDays === null || r.lagDays === undefined ? DASH : r.lagDays + " d") + '</span><span class="pl-mono t" title="' + esc((r.who || "") + ", " + CHAMBER[chOf(r.memberType)]) + '"><b aria-hidden="true">' + esc(initials(r.who)) + "</b></span></button>";
+    return '<button type="button" class="pl-trow" data-t="' + esc(r.t) + '" tabindex="-1" aria-label="' + esc(r.t + " " + side + ", " + usd(r.lo) + " to " + usd(r.hi) + ", traded " + fday(r.txnDate) + ", filed " + fday(r.filedDate) + ", " + (r.lagDays === null || r.lagDays === undefined ? "lag unknown" : r.lagDays + " days late") + ". " + act) + '" title="' + esc(act) + '"><span class="pl-tk"><span class="gl ' + (buy ? "up" : sell ? "down" : "mut") + '-t"' + (buy || sell ? "" : ' title="Side not stated; not in the dollars"') + ">" + (buy ? "▲" : sell ? "▼" : "◆") + "</span>" + esc(r.t) + '</span><span class="bd"><span>' + usd(r.lo) + "–" + usd(r.hi) + "</span><small>" + fday(r.txnDate) + " → " + fday(r.filedDate) + '</small></span><span class="lg2">' + (r.lagDays === null || r.lagDays === undefined ? DASH : r.lagDays + " d") + '</span><span class="pl-mono t" title="' + esc((r.who || "") + ", " + CHAMBER[chOf(r.memberType)]) + '"><b aria-hidden="true">' + esc(initials(r.who)) + "</b></span></button>";
   }
 
   function renderFeed() {
@@ -600,7 +600,7 @@
     const un = recent.length - feedNamed.length;
     $("plFeedNote").textContent = recent.length + " latest · " + feedNamed.length + " name a stock";
     $("plFeedNote").title = un ? un + " of " + recent.length + " carry no ticker: bonds, funds, private assets." : "";
-    $("plFeedFoot").textContent = "";
+    $("plFeedFoot").textContent = "Size · traded → filed · days late · filer";
     $("plFeedAll").textContent = "Show all " + recent.length;
     $("plFeedAll").style.display = recent.length ? "" : "none";
   }
@@ -608,14 +608,22 @@
   function openFeed() {
     $("plFeedT").textContent = "All " + recent.length + " newest filings";
     const first = recent.reduce((a, r) => (r.filedDate && r.filedDate < a ? r.filedDate : a), "9999");
-    $("plFeedP").textContent = "Every disclosure filed " + fday(first) + " to " + fday(ASOF) + ". Filers appear as initials; the stock is the subject.";
+    const last = recent.reduce((a, r) => (r.filedDate && r.filedDate > a ? r.filedDate : a), "");
+    $("plFeedP").textContent = "The " + recent.length + " newest disclosures, filed " + fday(first) + " to " + fday(last) + (isNum(P && P.filings) === null || P.filings <= 0 ? "" : " (" + P.filings.toLocaleString("en-US") + " read in all)") + ". Each row: size, traded → filed, days late, filer.";
     $("plFeedL").innerHTML = recent.map((r) => {
       const g = r.side === "buy" ? '<span class="up-t">▲</span>' : r.side === "sell" ? '<span class="down-t">▼</span>' : '<span class="mut-t">◆</span>';
       const nm = r.t || (r.notes ? String(r.notes).replace(/\s*\[[A-Z]+\]\s*$/, "") : "Unnamed asset");
-      return "<li>" + g + "<div><span><b>" + esc(nm) + "</b></span><small>" + fday(r.txnDate) + " → " + fday(r.filedDate) + '<span class="ch"> · ' + esc(CHAMBER[chOf(r.memberType)]) + "</span>" + (r.who ? " · " + esc(initials(r.who)) : "") + (r.lagDays === null || r.lagDays === undefined ? "" : " · " + r.lagDays + " d") + "</small></div><span>" + usd(r.lo) + (typeof r.hi === "number" ? "–" + usd(r.hi) : " and over") + "</span></li>";
+      return "<li>" + g + "<div><span><b>" + esc(nm) + "</b></span><small>" + fday(r.txnDate) + " → " + fday(r.filedDate) + '<span class="ch"> · ' + esc(CHAMBER[chOf(r.memberType)]) + "</span>" + (r.who ? " · " + esc(initials(r.who)) : "") + (r.lagDays === null || r.lagDays === undefined ? "" : " · " + r.lagDays + " d") + (r.side === "buy" || r.side === "sell" ? "" : " · side not stated") + "</small></div><span>" + usd(r.lo) + (typeof r.hi === "number" ? "–" + usd(r.hi) : " and over") + "</span></li>";
     }).join("");
     $("plFeedDlg").showModal();
-    $("plFeedX").focus();
+    feedTop();
+  }
+
+  function feedTop() {
+    const t = $("plFeedT");
+    t.tabIndex = -1;
+    t.focus({ preventScroll: true });
+    $("plFeedDlg").scrollTop = 0;
   }
 
   function openInfo() {
@@ -623,7 +631,8 @@
     const para = (t) => (typeof t === "string" && t ? "<p>" + esc(t) + "</p>" : "");
     $("plInfoB").innerHTML =
       "<p><b>Each row is a stock, not a politician.</b> The bar is disclosed purchases minus disclosed sales from the midpoint of each dollar band. The whisker runs from the low bound (purchases at their band floor, sales at twice their midpoint) to the high bound (purchases at their band ceiling, sales at an eighth of their midpoint). Sales carry midpoints only, so no name is ever called a firm reduction. Bars use a signed square-root scale so one large name does not flatten the rest.</p>" +
-      "<p><b>Bounds agree.</b> The whole whisker is on the buying side of zero. Even the low bound is a net purchase.</p>" +
+      "<p><b>Side not stated.</b> Filings with no stated side show ◆ and add nothing to the dollars.</p>" +
+      "<p><b>Firm accumulating.</b> The whole whisker is on the buying side of zero. Even the low bound is a net purchase. The Accumulating tab also counts names that only lean.</p>" +
       "<p><b>Still blind.</b> The share of the window inside the name’s median filing lag, drawn as the ring on a tile. Trades that recent are typically not filed yet, and no dollars are guessed for them." + (WIN === null ? "" : " The window is " + WIN + " days.") + "</p>" +
       "<p><b>Filers.</b> Distinct people. Breadth tells you more than the size of one account. The feed has no party field, no current positions and no per-filer split by stock, so none is shown or inferred.</p>" +
       para(n.unit) + para(n.lag) + para(n.refusals) +
@@ -934,7 +943,7 @@
       $("plFeedP").textContent = layer === "late" ? LAYER_LINE.late + " " + LAYER_LINE.lag : LAYER_LINE.flags + " " + LAYER_LINE.since;
       $("plFeedL").innerHTML = rows.map((r) => "<li><span>" + esc(r.t) + "</span><div><span><b>" + usd(r.lo) + "\u2013" + usd(r.hi) + "</b></span><small>" + fday(r.txn) + " \u2192 " + fday(r.filed) + " \u00b7 " + esc(layer === "late" ? "lag " + sessText(r.lagS) + " sessions" : "since the trade " + pctSigned(r.r) + ", against SPY " + pctSigned(r.ex)) + "</small></div><span>" + esc(r.who || "?") + "</span></li>").join("");
       $("plFeedDlg").showModal();
-      $("plFeedX").focus();
+      feedTop();
     };
     document.getElementById("plLayerSeg").addEventListener("click", (e) => { const b = e.target.closest("button[data-layer]"); if (b) setLayer(b.dataset.layer); });
     const fromHash = () => { const m = /layer=(late|unusual|money)/.exec(location.hash); return m ? m[1] : "none"; };

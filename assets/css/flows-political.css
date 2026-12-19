@@ -215,6 +215,7 @@
   .pl-map { margin: 0 8px; }
   .pl-foot { padding: 4px 12px 6px; font-size: 11px; }
   .pl-fnote { display: none; }
+  #plFeedFoot { display: -webkit-box; }
   .pl-acts { margin-left: 0; width: 100%; justify-content: space-between; }
   .pl-num small { display: none; }
   .kv { gap: 4px; }
@@ -245,7 +246,7 @@
 @media (max-width: 899px) {
   .pl-tl li { grid-template-columns: 14px minmax(0, 1fr); align-content: center; padding: 3px 8px; row-gap: 0; font-size: 12px; min-height: 0; }
   .pl-tl li > span:last-child { grid-column: 2; font-size: 11px; color: var(--label-2); }
-  .pl-tl .ch, #plFeedP { display: none; }
+  .pl-tl .ch { display: none; }
   .pl-tl li div, .pl-tl li small, .pl-tl li > span:last-child { line-height: 1.15; }
   .dg { padding: 12px 12px 8px; }
   .pl-grid3 { grid-template-columns: 1fr 1fr; }

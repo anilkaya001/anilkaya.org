@@ -169,6 +169,7 @@
 .sf-st thead th.r, .sf-st td.n, .sf-st td.tl { text-align: right; }
 .sf-st thead th small { display: block; font: var(--t-caption2); color: var(--label-3); font-weight: 400; line-height: 11px; }
 .sf-st thead th.h-taker, .sf-st thead th.h-noside { white-space: normal; }
+.sf-nt thead th.h-premium small { white-space: normal; }
 .sf-st td.n.a, .sf-st td.tl.a { color: var(--label-3); }
 .sf-st tbody tr:hover { background: var(--fill-4); }
 .sf-st tbody tr[data-scope] { cursor: pointer; }

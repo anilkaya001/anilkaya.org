@@ -492,6 +492,11 @@ function MACRO_CAP() { return M.MACRO_CAP_BYTES; }
   deep(["avg_change", "median_change", "positive_months_perc", "whale_score", "unusual_score", "smart_score"].filter((k) => readers.includes(k)), [], "the feed's own averages and scores are not read");
   for (const key of Object.keys(COPY)) ok(!/\btape\b|vendor|unusual whales/i.test(COPY[key]), `no banned word in ${key}`);
   for (const [key, text] of Object.entries(COPY)) ok(text.replace(/\{[a-z0-9]+\}/g, "x").split(/\s+/).length <= 14, `${key} is at most fourteen words`);
+  ok(/no dollar index/.test(COPY["nothere.dxy"]) && typeof COPY["nothere.movers"] === "string" && COPY["nothere.movers"].length > 0, "the not-shown dialog has its own standalone dollar and movers sentences");
+  const infoLine = fs.readFileSync(path.join(ROOT, "assets/js/flows-macro.js"), "utf8").match(/openDialog\(say\("nothere\.title"\), (\[[^\]]*\])/);
+  ok(infoLine !== null, "the information button's list is found in the page script");
+  const infoKeys = JSON.parse(infoLine[1]);
+  ok(infoKeys.length === 4 && infoKeys.every((k) => k.startsWith("nothere.") && typeof COPY[k] === "string"), "the not-shown dialog lists only standalone nothere sentences: " + infoKeys.join(", "));
   const first = OPS.findIndex((e) => e.id === "futures-contracts");
   const last = OPS.findIndex((e) => e.id === "pm-search");
   eq(last - first + 1, 37, "the 37 operations are registered together, after the ETF exposure");
@@ -566,6 +571,8 @@ const MUTANTS = [
     (m) => m.sleepingUntil({ basis: { sleepUntil: PLeg.wakeSession("2026-10-27") } }, "2026-10-28") === true],
   ["dollar-index-claimed", "shared/flows-macro-copy.js", [['"fx.nodxy": "The feed carries no dollar index; this count is not one."', '"fx.nodxy": "The dollar index is shown above."']],
     (m) => /no dollar index/.test(m.COPY["fx.nodxy"])],
+  ["dollar-sentence-without-its-claim", "shared/flows-macro-copy.js", [['"nothere.dxy": "The feed has no dollar index. FX counts the majors the dollar rose against."', '"nothere.dxy": "The dollar index is shown in FX."']],
+    (m) => /no dollar index/.test(m.COPY["nothere.dxy"])],
   ["provider-word-in-copy", "shared/flows-macro-copy.js", [['"nothere.title": "What is not shown"', '"nothere.title": "Vendor data not shown"']],
     (m) => !Object.values(m.COPY).some((t) => /vendor/i.test(t))],
   ["lookup-taken-off-the-held-table", LOOKUP_HOLDS, [[`${LOOKUP_HOLD_ROW}\n`, ""]], (m) => lookupHeld(m)],

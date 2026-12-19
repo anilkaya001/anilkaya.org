@@ -101,7 +101,26 @@
   };
   const facts = (pairs) => h("dl", { class: "st-kv" }, ...pairs.flatMap(([k, v]) => [h("dt", null, k), h("dd", null, v)]));
   const why = (items) => (items.length ? h("ul", { class: "st-why" }, ...items.map((t) => h("li", null, t))) : null);
-  const fill = (el, ...kids) => { if (el) el.replaceChildren(...kids.filter(Boolean)); };
+  const SIG = new WeakMap();
+  const REST = ":scope > .st-rest";
+  const fill = (el, ...kids) => {
+    if (!el) return;
+    const next = kids.filter(Boolean);
+    const cur = [...el.childNodes].filter((n) => !(n.classList && n.classList.contains("st-rest")));
+    const t = document.activeElement;
+    const k = el.contains(t) && t.getAttribute("aria-label");
+    const y = k && t.scrollTop;
+    const tail = el.querySelector(REST);
+    next.forEach((n, i) => {
+      const s = n.outerHTML;
+      if (cur[i] && SIG.get(cur[i]) === s) return;
+      SIG.set(n, s);
+      if (cur[i]) cur[i].replaceWith(n); else el.insertBefore(n, tail);
+    });
+    cur.slice(next.length).forEach((n) => n.remove());
+    const n = k && [...el.querySelectorAll("[aria-label]")].find((x) => x.getAttribute("aria-label") === k);
+    if (n && n !== document.activeElement) { n.focus({ preventScroll: true }); n.scrollTop = y; }
+  };
   const unread = (el, what, reason) => {
     fill(el, h("p", { class: "st-miss" }, DASH + " " + what + " was not read: " + reason + ". Nothing is claimed about it."));
     return false;
@@ -131,7 +150,8 @@
       const took = performance.now() - t0;
       const serverNow = num(res.headers.get("X-Server-Now"));
       const finished = Date.now();
-      if (res.ok) return { ok: true, body, took, serverNow, finished };
+      if (res.ok && !(path.startsWith("/api/flows/ops") && body && body.why === "store")) return { ok: true, body, took, serverNow, finished };
+      if (res.ok) return { ok: false, reason: "the store could not be read", took, serverNow, finished };
       const code = body && body.error && body.error.code ? body.error.code : "http_" + res.status;
       return { ok: false, reason: "HTTP " + res.status + " " + code, took, serverNow, finished };
     } catch {
@@ -265,10 +285,11 @@
     return true;
   }
 
+  const readyBody = (r) => !!(r && r.ok && r.body && typeof r.body.ok === "boolean" && Array.isArray(r.body.blockers));
   function paintReady(r) {
     if (!host.ready) return true;
     const why = $("stWhy");
-    if (!r || !r.ok || !r.body || typeof r.body !== "object" || typeof r.body.ok !== "boolean" || !Array.isArray(r.body.blockers)) {
+    if (!readyBody(r)) {
       host.ready.textContent = "Readiness: " + DASH + " (" + (r && r.reason ? r.reason : r && r.ok ? "unexpected shape" : "not read") + ").";
       if (why) why.hidden = true;
       return false;
@@ -293,7 +314,7 @@
     const el = $(id);
     if (!el) return;
     const label = el.querySelector(".st-tile-l");
-    el.replaceChildren(label, h("span", { class: "st-tile-v" }, chip(state[0], state[1]), h("b", null, figure)), h("span", { class: "st-tile-s", title: sub }, sub));
+    fill(el, label, h("span", { class: "st-tile-v" }, chip(state[0], state[1]), h("b", null, figure)), h("span", { class: "st-tile-s", title: sub }, sub));
   }
 
   function lagTile(id, k, now) {
@@ -435,8 +456,10 @@
     cards.push(card("Tier 2", t2State, t2));
     if (ops) {
       const stale = day ? day.stale : null;
-      cards.push(card("Worst stale key today", stale && stale.key ? chip("stale", "late") : chip("live", "none"),
-        stale && stale.key ? [stale.key + " ran " + span(stale.overS * 1000) + " past its stale line", count(stale.ticks, "tick") + " saw a lapse"] : ["No stored feed ran past its stale line on a Tier 1 tick today"]));
+      const seen = day ? day.tier1.ok + day.tier1.fail : 0;
+      cards.push(card("Worst stale key", stale && stale.key ? chip("stale", "late") : seen ? chip("live", "none") : chip("pending", "not measured"),
+        stale && stale.key ? [stale.key + " ran " + span(stale.overS * 1000) + " past its stale line", count(stale.ticks, "tick") + " saw a lapse"]
+          : [seen ? "No stored feed ran past its stale line on a Tier 1 tick on " + day.day : DASH + " no Tier 1 tick is recorded" + (day ? " on " + day.day : "")]));
       const [dc, dl] = DISPATCH(ops.clock ? ops.clock.dispatchWhy : null, now);
       cards.push(card("GitHub dispatch", dc, [dl]));
     }
@@ -498,7 +521,7 @@
     if (!t || !t.tBodies[0]) return;
     const rows = [...t.tBodies[0].rows];
     const what = t.getAttribute("data-what");
-    const note = h("p", { class: "st-rest" });
+    const note = el.querySelector(REST) || h("p", { class: "st-rest" });
     el.append(note);
     let n = rows.length;
     const place = () => {
@@ -603,15 +626,20 @@
     if (el) el.textContent = r && r.finished ? "read " + clockSec(r.finished) : "";
   };
 
+  const NAMES = { rail: "rail", ops: "ops view", opsAi: "model block", cover: "coverage", hb: "heartbeat", series: "quote ages", meta: "nightly record", ready: "readiness", ai: "model spend" };
+  const badOf = (k) => { const r = S.D[k]; return !r ? null : !r.ok ? r.reason : k === "ready" && !readyBody(r) ? "unexpected shape" : null; };
+
   function paintHeader(now) {
     const asked = readsFor(S.tab);
-    const failed = asked.filter((k) => S.D[k] && !S.D[k].ok).length;
+    const bad = asked.filter(badOf);
+    const failed = bad.length;
     const next = asked.map((k) => (READS[k].once ? Infinity : S.nextAt[k])).filter((x) => Number.isFinite(x));
     const wait = next.length ? Math.max(0, Math.ceil((Math.min(...next) - now) / 1000)) : null;
     const total = asked.length;
     host.meta.textContent = (S.lastRound ? "Read at " + clockSec(S.lastRound) : "Not read yet") + (wait === null ? "" : " · next read in " + wait + " s") +
       " · this tab reads " + total + " existing routes and calls no feed and no model";
-    host.note.textContent = failed ? failed + " of " + total + " sources could not be read." : "All " + total + " sources read.";
+    host.note.textContent = failed ? failed + " of " + total + " sources could not be read. Unread: " + bad.map((k) => NAMES[k]).join(", ") + "." : "All " + total + " sources read.";
+    host.note.title = bad.map((k) => NAMES[k] + ": " + badOf(k)).join("; ");
   }
 
   function paint() {
@@ -644,6 +672,7 @@
       if (manual) host.again.disabled = false;
       return;
     }
+    const had = manual && document.activeElement === host.again;
     if (manual) host.again.disabled = true;
     await Promise.all(keys.map(async (key) => {
       if (S.busy[key]) return;
@@ -663,7 +692,10 @@
       S.lastRound = at;
     }));
     paint();
-    if (manual) host.again.disabled = false;
+    if (manual) {
+      host.again.disabled = false;
+      if (had && document.activeElement === document.body) host.again.focus();
+    }
   }
 
   const dueKeys = (force) => {

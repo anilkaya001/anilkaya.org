@@ -149,14 +149,15 @@
     if (!body) return;
     const doc = S.sel ? S.docs.get(S.sel) : null;
     if (csv) { csv.disabled = !(doc && doc.status === "ok" && Array.isArray(doc.clusters) && doc.clusters.length); csv.title = csv.disabled ? "Needs a kept session with a strong cluster" : ""; }
-    if (S.days === null) { body.replaceChildren(S.why ? msg("The kept sessions could not be read.", load) : msg("Reading the kept sessions…")); return; }
+    const had = body.contains(document.activeElement);
+    if (S.days === null) { body.replaceChildren(S.why ? msg("The kept sessions could not be read.", load) : msg("Reading the kept sessions…")); keep(body, had); return; }
     if (!S.days.length) { body.replaceChildren(msg("No session is kept yet. The Waterfall keeps each session five minutes after its close.")); return; }
     const focusDay = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.day : null;
     body.replaceChildren(h("div", { class: "wf-pgrid" }, sessionList(), sessionView()));
     if (focusDay) {
       const back = body.querySelector('.wf-pday[data-day="' + focusDay + '"]');
       if (back) back.focus();
-    }
+    } else keep(body, had);
   }
 
   function pick(day) {
@@ -254,10 +255,19 @@
     return head + thin + (S.measure === 0 ? " Each move less its beta times the market fund's move." : " Not adjusted for the market's own move.");
   }
 
+  function keep(host, had) {
+    if (!had) return;
+    const t = host.querySelector(".wf-pmsg .link") || host.querySelector(".wf-pmsg") || host.querySelector("button");
+    if (!t) return;
+    if (!t.matches("button")) t.tabIndex = -1;
+    t.focus({ preventScroll: true });
+  }
+
   function paintRecord(host) {
     if (!host) return;
-    if (S.rec === undefined) { host.replaceChildren(msg("Reading the record…")); return; }
-    if (S.rec === null) { host.replaceChildren(msg("The record could not be read.", () => { S.rec = undefined; S.recAt = 0; record(host); })); return; }
+    const had = host.contains(document.activeElement);
+    if (S.rec === undefined) { host.replaceChildren(msg("Reading the record…")); keep(host, had); return; }
+    if (S.rec === null) { host.replaceChildren(msg("The record could not be read." + (S.again ? " Still failing." : ""), () => { S.rec = undefined; S.recAt = 0; record(host, true); })); keep(host, had); return; }
     const body = S.rec;
     const table = recordTable(body);
     const view = host.querySelector(".wf-rv");
@@ -269,12 +279,14 @@
     const ms = UI.segmented("Measure", MEASURES.map(([, label]) => ({ label })), (i) => { S.measure = i; paintRecord(host); }, S.measure);
     const sw = UI.segmented("Score band", BANDS.map(([, label]) => ({ label })), (i) => { S.band = i; paintRecord(host); }, S.band);
     host.replaceChildren(h("div", { class: "wf-rv" }, h("div", { class: "wf-rb" }, ms, sw), table, h("p", { class: "wf-rs" }, recordSaid(body))));
+    keep(host, had);
   }
 
-  function record(host) {
+  function record(host, again) {
     const fresh = S.rec && Date.now() - S.recAt < REC_MS;
     if (fresh) { paintRecord(host); return; }
     if (S.rec === null) S.rec = undefined;
+    S.again = again === true;
     paintRecord(host);
     get("/api/flows/fall-record").then((body) => {
       S.rec = body && Array.isArray(body.cells) && Number.isSafeInteger(body.sessions) ? body : null;

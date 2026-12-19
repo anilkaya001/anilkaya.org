@@ -22,6 +22,8 @@ const gone = (r) => ({ t: DASH, x: null, s: "absent", r });
 
 const cell = (exact, units, unit) => ({ t: cellText(exact, units, unit), x: exactDollars(exact), s: exact === 0 ? "zero" : units === 0 ? "tiny" : "ok" });
 
+const signed = (exact, units, unit) => (exact > 0 && units > 0 ? "+" : "") + cellText(exact, units, unit);
+
 const ceilUnits = (cents, unit) => Math.ceil(cents / unit.unitCents);
 
 const maxAbs = (list) => list.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -136,7 +138,7 @@ function tiltView(columns, uni, shed) {
     const bandUnits = ceilUnits(W, unit);
     return {
       key: r.column, label: r.column, verdict: r.verdict, glyph: verdict.glyph, word: verdict.word, long: verdict.long, r: R, w: W, x: safe(r.X), a: safe(r.a),
-      t: (R > 0 && units > 0 ? "+" : "") + cellText(R, units, unit), band: formatUnits(bandUnits, unit),
+      t: signed(R, units, unit), band: formatUnits(bandUnits, unit),
       exact: `${verdict.long} · tilt ${sign(R)}${exactDollars(Math.abs(R))}, band ${exactDollars(W)}`,
       weight: uni.weights.get(r.column),
     };
@@ -247,7 +249,7 @@ function namesTable(scope, books, uni, tiltUnit, hold = null) {
       calls: l.held ? cell(l.calls, r1.cells[i][0], unit) : gone("No held windows."),
       puts: l.held ? cell(l.puts, r1.cells[i][1], unit) : gone("No held windows."),
       weight: weighted && l.share > 0 ? { t: (100 * l.share).toFixed(1) + "%", x: (100 * l.share).toFixed(4) + "%", s: "ok" } : gone(weighted ? "No market cap on record." : "Funds have no market-cap weight."),
-      tilt: ti >= 0 ? { ...cell(safe(l.R), rT.cells[ti][0], tiltUnit), tiltC: safe(l.R) } : gone(hold !== null ? hold : weighted ? "No market cap on record." : sector === FUNDS_COLUMN ? "Funds have no market-cap weight." : "No sector is not a peer group."),
+      tilt: ti >= 0 ? { ...cell(safe(l.R), rT.cells[ti][0], tiltUnit), t: signed(safe(l.R), rT.cells[ti][0], tiltUnit), tiltC: safe(l.R) } : gone(hold !== null ? hold : weighted ? "No market cap on record." : sector === FUNDS_COLUMN ? "Funds have no market-cap weight." : "No sector is not a peer group."),
     };
   });
   const nameScale = tilts.length ? niceScale(Math.max(...tilts.map((l) => Math.abs(safe(l.R))))) : null;
