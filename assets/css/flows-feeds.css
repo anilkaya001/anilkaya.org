@@ -613,7 +613,7 @@ a.pl-tick:hover { text-decoration: underline; }
 }
 @media (pointer: coarse) { .fd-tabs button { min-height: 44px; } .fd-all { min-height: 44px; } }
 @media (forced-colors: active) { .fd-tabs button[aria-selected="true"] { outline: 2px solid CanvasText; } }
-.fe-beyond { margin: var(--sp-2) 0 0; color: var(--label-2); font: var(--t-footnote); }
+.fe-beyond, .fe-sub { margin: var(--sp-2) 0 0; color: var(--label-2); font: var(--t-footnote); }
 .fe-beyond a { color: var(--label-1); text-decoration: none; }
 .fe-beyond a:hover { text-decoration: underline; }
 .fe-built { white-space: nowrap; }

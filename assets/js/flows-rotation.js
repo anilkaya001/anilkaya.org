@@ -101,9 +101,10 @@
 
   function lens(v) {
     if (!S.data || (v === "flows" && !flowOk())) return;
+    const was = cur().weeks[S.week];
     S.lens = v;
     const d = cur();
-    S.week = d.weeks.length - 1;
+    S.week = Math.max(0, d.weeks.filter((w) => w <= was).length - 1);
     if (!d.funds.some((f) => f.t === S.sel)) S.sel = farOf(d).t;
     paint();
   }
@@ -111,7 +112,7 @@
   function controls() {
     const d = cur();
     lensButtons();
-    const norms = [...new Set(d.conventions.map((c) => c.norm))], vels = [...new Set(d.conventions.map((c) => c.vel))];
+    const norms = [...new Set(d.conventions.map((c) => c.norm))].sort((a, b) => a - b), vels = [...new Set(d.conventions.map((c) => c.vel))].sort((a, b) => a - b);
     seg($("rtNorm"), norms, S.norm, (v) => v + " sessions", (v) => { S.norm = v; paint(); });
     seg($("rtVel"), vels, S.vel, (v) => v + " sessions", (v) => { S.vel = v; paint(); });
     const r = $("rtWeek");
@@ -120,10 +121,13 @@
     $("rtPrev").disabled = S.week <= 0;
     $("rtNext").disabled = S.week >= d.weeks.length - 1;
     $("rtWkT").textContent = dayLabel(d.weeks[S.week]);
+    r.setAttribute("aria-valuetext", $("rtWkT").textContent);
   }
 
   function drawPlane() {
     const d = cur();
+    const held = document.activeElement;
+    const heldT = held && held.classList && held.classList.contains("rt-dot") && plot.contains(held) ? held.dataset.t : null;
     plot.replaceChildren();
     const W = plot.clientWidth - 16, H = plot.clientHeight;
     if (W < 120 || H < 120) return;
@@ -163,7 +167,7 @@
       const st = stateAt(o.f, d.conventions, S.week);
       const q = quadOf(o.p);
       const g = sv("g", { class: "rt-dot", role: "button", tabindex: "0", "data-t": o.f.t, "data-q": String(q), "data-robust": st.robust ? "1" : "0", "aria-pressed": String(S.sel === o.f.t),
-        "aria-label": `${o.f.t}, ${st.robust ? QUADS[q] : "depends on the window"}, gap ${signed(o.p[0])}, change ${signed(o.p[1])}` });
+        "aria-label": `${o.f.t}, ${st.robust ? QUADS[q] : "window-dependent"}, gap ${signed(o.p[0])}, change ${signed(o.p[1])}` });
       g.append(sv("circle", { cx: o.x, cy: o.y, r: 6.5 }));
       g.addEventListener("click", () => select(o.f.t, true));
       g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(o.f.t, true); } });
@@ -190,13 +194,15 @@
       }
       if (!put) lab.remove();
     }
+    const again = heldT ? plot.querySelector(`.rt-dot[data-t="${heldT}"]`) : null;
+    if (again) again.focus();
   }
 
   function drawList() {
     const d = cur();
     list.replaceChildren();
     const head = el("div", "rt-lh");
-    head.append(el("h2", "", "Funds"), el("span", "note", `${d.funds.length} drawn` + (d.absent.length ? `, ${d.absent.length} set aside` : "")));
+    head.append(el("h2", "", "Funds"), el("span", "note", `${d.funds.length} drawn` + (d.absent.length ? `, ${d.absent.length} set aside` : "") + " · figures in " + (flows() ? "typical days" : "log %")));
     const rows = el("div", "rt-rows");
     const h = el("div", "rt-row h");
     h.append(el("span", "", "Fund"), el("span", "", "State"), el("span", "n", "Gap"), el("span", "n", "Change"));
@@ -211,7 +217,10 @@
       b.setAttribute("aria-pressed", String(S.sel === f.t));
       const x = el("span", "n " + (p && p[0] > 0 ? "rt-up" : p && p[0] < 0 ? "rt-down" : ""), p ? signed(p[0]) : DASH);
       const y = el("span", "n " + (p && p[1] > 0 ? "rt-up" : p && p[1] < 0 ? "rt-down" : ""), p ? signed(p[1]) : DASH);
-      b.append(el("b", "", f.t), el("span", "q", !p ? "Not drawn this week" : st.robust ? QUADS[st.quads[0]] : "Window-dependent"), x, y);
+      const say = !p ? "Not drawn this week" : st.robust ? QUADS[st.quads[0]] : "Window-dependent";
+      const qc = el("span", "q", say);
+      qc.title = say;
+      b.append(el("b", "", f.t), qc, x, y);
       b.addEventListener("click", () => select(f.t, true));
       rows.append(b);
     }
@@ -236,7 +245,7 @@
     card.append(el("h2", "", f.t), el("div", "sub", `${f.group} · week ending ${dayLabel(d.weeks[S.week])}`));
     const state = el("div", "state");
     state.id = "rtState";
-    state.textContent = !p ? "Not drawn this week." : st.robust ? QUADS[q] + "." : `Depends on the window: ${QUADS[q]} here, under ${agree(st, q)} of ${d.conventions.length} windows.`;
+    state.textContent = !p ? "Not drawn this week." : st.robust ? QUADS[q] + "." : `Window-dependent: ${QUADS[q]} in ${agree(st, q)} of ${d.conventions.length} windows.`;
     card.append(state);
     const kv = el("dl", "rt-kv");
     const add = (k, v) => { kv.append(el("dt", "", k), el("dd", "", v)); };
@@ -244,9 +253,9 @@
       const L = f.last || {}, G = d.group || {};
       add("Against its norm", p ? signed(p[0]) + " typical days" : DASH);
       add("Change per 5 sessions", p ? signed(p[1]) + " typical days" : DASH);
-      add(`Excess, ${F.day(d.asOf)}`, typeof L.x === "number" ? F.money(L.x, true) + (typeof L.g === "number" ? " of " + F.money(L.g) : "") : DASH);
-      add(`Excess, last ${G.stockSessions || DASH} sessions`, typeof L.stock === "number" ? F.money(L.stock, true) : DASH);
-      add("Its lean, the group's", share(L.n, L.g) + " · " + share(G.n, G.g));
+      add(`Excess, ${F.day(d.asOf)}`, typeof L.x === "number" ? F.money(L.x, true) + (typeof L.g === "number" ? " of " + F.money(L.g) + " premium" : "") : DASH);
+      add(`Excess, ${G.stockSessions || DASH} sessions to ${F.day(d.asOf)}`, typeof L.stock === "number" ? F.money(L.stock, true) : DASH);
+      add(`Lean ${F.day(d.asOf)}, fund · all funds`, share(L.n, L.g) + " · " + share(G.n, G.g));
     } else {
       add("Gap from its own norm", p ? signed(p[0]) + " log %" : DASH);
       add("Change of the gap per 5 sessions", p ? signed(p[1]) + " log %" : DASH);
@@ -263,7 +272,7 @@
     const host = $("rtFoot");
     host.replaceChildren();
     const k = (cls, text) => { const s = el("span", "k"); s.append(el("i", cls), el("span", "", text)); return s; };
-    host.append(k("", "Same state under every window"), k("h", "Depends on the window"), k("t", "Weekly path"));
+    host.append(k("", "Same state under every window"), k("h", "Window-dependent"), k("t", "Weekly path"));
     if (flows()) host.append(el("span", "", "In dollars the funds' excess flows add to zero each session."));
     else if (!flowOk()) host.append(el("span", "", "Flows lens: " + DASH + " " + flowWhy() + "."));
   }
@@ -288,14 +297,12 @@
 
   function select(t, show) {
     const held = document.activeElement;
-    const onDot = Boolean(held && held.classList && held.classList.contains("rt-dot"));
     const onRow = Boolean(held && held.classList && held.classList.contains("rt-row"));
     S.sel = t;
     paint();
     if (show && window.matchMedia("(max-width: 899px)").matches) view("detail");
-    const again = onDot ? plot.querySelector(`.rt-dot[data-t="${t}"]`) : onRow ? list.querySelector(`button.rt-row[data-t="${t}"]`) : null;
+    const again = onRow ? list.querySelector(`button.rt-row[data-t="${t}"]`) : null;
     if (again && again.offsetParent !== null) again.focus();
-    else if (again && onDot) again.focus();
   }
 
   function view(v) {
@@ -340,11 +347,12 @@
     if (!body.childElementCount) {
       for (const t of [
         "Each dot is a fund. Its price is compared with the other funds drawn, so the plane shows who is ahead of the group and who is behind, never the market's direction.",
-        "Across is the gap between that relative price and its own norm, a weighted average of earlier sessions. Up is how much the gap changed over five sessions.",
-        "The norm has two half-lives to choose from and the change three spans, as the buttons show. A dot is filled only when every one of those six windows gives the same state; a hollow dot depends on the window.",
+        "Across is the gap between that relative price and its own norm, a weighted average of earlier sessions. Up is the gap's change per five sessions, measured over the Velocity span.",
+        "The norm has two half-lives to choose from and the change three spans, as the buttons show. A dot is filled only when every one of those six windows gives the same state. A hollow dot is window-dependent.",
         "The path behind a dot is its last weeks. The Prices lens reads stored daily closes only.",
-        "The Flows lens reads each fund's option premium. Each session a fund's excess is its directional premium less its share of the group's, so in dollars the excesses add to zero.",
-        "Directional premium is calls bought less calls sold, less puts bought less puts sold. Across is the excess accumulated against its own norm, in typical days of the fund's own premium.",
+        "The Flows lens reads each fund's option premium. A fund's excess is its premium times its lean above all funds' lean.",
+        "In dollars, the excesses add to zero each session.",
+        "Directional premium is calls bought less calls sold, less puts bought less puts sold. Lean is that as a share of the fund's total option premium. Across is the excess accumulated against its own norm, in typical days of the fund's own premium.",
         "This page shows states, not a forecast.",
       ]) body.append(el("p", "", t));
     }

@@ -259,8 +259,8 @@ for (const [name, target, run, transforms] of PLANTS) {
   const claims = (page) => /report (?:days|sessions) left out|leaves report days out|with report days[^.]*left out/.test(page);
   const page = read("assets/js/flows-ticker-movelab.js");
   ok(excludesReports || !claims(page), "the Move lab says report days are left out of the nightly count only if the nightly hands the report dates in");
-  ok(excludesReports || /nightly count, report days kept in/.test(page), "and while it does not, the count is labelled with report days kept in");
-  ok(claims(page.replace("nightly count, report days kept in", "nightly count, report days left out")) && !excludesReports,
+  ok(excludesReports || /nightly run's own count, report days kept in/.test(page), "and while it does not, the counts popover says the nightly count keeps report days in");
+  ok(claims(page.replace("nightly run's own count, report days kept in", "nightly run's own count, report days left out")) && !excludesReports,
     "PLANTED WRONG BUILD FAILS: the label claims an exclusion the nightly does not make");
 }
 

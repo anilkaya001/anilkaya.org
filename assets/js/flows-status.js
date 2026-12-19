@@ -122,7 +122,7 @@
     if (n && n !== document.activeElement) { n.focus({ preventScroll: true }); n.scrollTop = y; }
   };
   const unread = (el, what, reason) => {
-    fill(el, h("p", { class: "st-miss" }, DASH + " " + what + " was not read: " + reason + ". Nothing is claimed about it."));
+    fill(el, h("p", { class: "st-miss" }, DASH + " " + what + (/s$/.test(what) ? " were" : " was") + " not read: " + reason + ". Nothing is claimed about it."));
     return false;
   };
 
@@ -153,6 +153,7 @@
       if (res.ok && !(path.startsWith("/api/flows/ops") && body && body.why === "store")) return { ok: true, body, took, serverNow, finished };
       if (res.ok) return { ok: false, reason: "the store could not be read", took, serverNow, finished };
       const code = body && body.error && body.error.code ? body.error.code : "http_" + res.status;
+      if (code === "rt_off" && path.startsWith("/api/rt/")) return { ok: false, off: true, reason: "switched off by FLOWS_RT_MODE", took, serverNow, finished };
       return { ok: false, reason: "HTTP " + res.status + " " + code, took, serverNow, finished };
     } catch {
       return { ok: false, reason: "the request did not complete", took: null, serverNow: null, finished: Date.now() };
@@ -323,7 +324,7 @@
     const t = body && body.topics ? body.topics[k] : null;
     const lag = t ? lagOf(k, t) : null;
     if (!lag || num(lag.p50) === null) {
-      tileSet(id, ["pending", "not read"], DASH, lagReason(rail, k));
+      tileSet(id, ["pending", rail && rail.off ? "off" : "not read"], DASH, lagReason(rail, k));
       return;
     }
     const via = viaWord(body.upstream && body.upstream.topics && body.upstream.topics[k] ? body.upstream.topics[k].via : null);
@@ -627,7 +628,7 @@
   };
 
   const NAMES = { rail: "rail", ops: "ops view", opsAi: "model block", cover: "coverage", hb: "heartbeat", series: "quote ages", meta: "nightly record", ready: "readiness", ai: "model spend" };
-  const badOf = (k) => { const r = S.D[k]; return !r ? null : !r.ok ? r.reason : k === "ready" && !readyBody(r) ? "unexpected shape" : null; };
+  const badOf = (k) => { const r = S.D[k]; return !r ? null : !r.ok ? (r.off ? null : r.reason) : k === "ready" && !readyBody(r) ? "unexpected shape" : null; };
 
   function paintHeader(now) {
     const asked = readsFor(S.tab);
@@ -680,7 +681,7 @@
       const r = await read(READS[key].path);
       S.busy[key] = false;
       S.D[key] = r;
-      S.fails[key] = r.ok ? 0 : (S.fails[key] || 0) + 1;
+      S.fails[key] = r.ok || r.off ? 0 : (S.fails[key] || 0) + 1;
       const at = Date.now();
       S.nextAt[key] = at + (READS[key].every[S.tab] === undefined ? MAX_BACKOFF_MS : nextDelay(key));
       if (r.took !== null && r.took !== undefined) S.trips.push({ key, path: READS[key].path, ms: r.took, at });

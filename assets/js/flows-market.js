@@ -704,7 +704,7 @@
     const tm = h("div", { class: "mk-tm", role: "group", "aria-label": "Sector heat map: tile area is the size of the net premium, colour its sign and strength" });
     host.append(tm, h("p", { class: "mk-tm-key" },
       h("span", { class: "mk-tm-sw", "data-tone": "up" }), "net calls", h("span", { class: "mk-tm-sw", "data-tone": "down" }), "net puts",
-      h("span", { class: "mk-tm-n" }, "area = net size")));
+      h("span", { class: "mk-tm-n" }, "area = net size"), h("span", { class: "mk-tm-n" }, "% of all sectors' absolute net")));
     const items = cells.map((c) => ({ c, w: Math.max(Math.abs(c.net === null ? 0 : c.net), top * TM_FLOOR) }));
     items.forEach((it) => {
       const c = it.c;
@@ -1092,13 +1092,13 @@
       paintTape(m);
       const screened = isNum(m.screened);
       if (statusEl) {
-        statusEl.textContent = n + " screened names" + (screened === null ? "" : " of " + screened + " returned by the ladder") +
+        statusEl.textContent = n + " screened names" + (screened === null ? "" : " (the feed returned " + screened + ")") +
           " · session " + (m.sessionDate || "unknown") + (F.stamp(m.generatedAt) ? " · built " + F.stamp(m.generatedAt) : "");
       }
       if (meta) {
         meta.replaceChildren(
           h("time", { datetime: m.sessionDate || "" }, m.sessionDate ? F.day(m.sessionDate) : DASH),
-          h("span", null, n + " screened"));
+          h("span", null, " · " + n + " screened"));
       }
       if (typeof m.sessionDate === "string") UI.freshness({ sessionDate: m.sessionDate, generatedAt: m.generatedAt, updatedAt: m.__updatedAt, source: "market" });
       const notes = m.notes || {};

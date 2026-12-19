@@ -232,12 +232,15 @@ const readBattery = async () => {
     [/data-v="feed"/g, 'data-v="tape"'],
     ["The feed carries no party per filing, so no party split is shown or inferred.", "The vendor feed carries no party field, so no Republican or Democrat split is shown or inferred."],
     [/<symbol id="g-globe"[^>]*>.*?<\/symbol>/g, ""],
+    ["Funds vs each other \u00b7 not a forecast", "States, not a forecast"],
     [/\n {6}<li><strong>Macro\.<\/strong>[^\n]*<\/li>/, ""],
     [/\s*<section class="fx-doc-term" id="[a-z0-9-]+" aria-labelledby="[a-z0-9-]+">(?:(?!<\/section>)[\s\S])*<a href="\/flows\/macro\/">Macro<\/a>(?:(?!<\/section>)[\s\S])*<\/section>/g, ""],
     [", each name&#39;s Ticker page and Macro, collected", " and each name&#39;s Ticker page, collected"],
     [/ data-past="[0-9,-]*"/, ""],
     ['id="hmAlertsT">Alerts</h2>', 'id="hmAlertsT">Flagged</h2>'],
     [/\s*<section class="fx-doc-term" id="(?:flagged-premium|flagged-windows|alert-premium|alerts)" aria-labelledby="[a-z-]+">(?:(?!<\/section>)[\s\S])*<\/section>/g, ""],
+    [/\n {6}<span class="wf-sub">[^<]*<\/span>/, ""],
+    [' id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog" title="How a print is scored">', ' id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog">'],
   ];
   const render = async (root) => {
     const saved = Date.now;

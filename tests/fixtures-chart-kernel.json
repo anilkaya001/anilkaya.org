@@ -104,11 +104,11 @@
   "after": null
  },
  "bars-empty@390": {
-  "html": "<div class=\"host ui-chart\"><i class=\"ui-chart-w\"></i><div aria-label=\"Not on card: Empty\" class=\"ui-silent\" data-state=\"unavailable\" role=\"note\" style=\"--silent-h: 200px;\"><svg aria-hidden=\"true\" class=\"ui-g\" focusable=\"false\"><use href=\"#g-unavailable\"></use></svg><div class=\"ui-silent-t\">Not on card</div><button aria-controls=\"fxPop\" aria-haspopup=\"dialog\" data-info=\"i1\" type=\"button\">Why</button></div></div>",
+  "html": "<div class=\"host ui-chart\"><i class=\"ui-chart-w\"></i><div aria-label=\"Unavailable: Empty\" class=\"ui-silent\" data-state=\"unavailable\" role=\"note\" style=\"--silent-h: 200px;\"><svg aria-hidden=\"true\" class=\"ui-g\" focusable=\"false\"><use href=\"#g-unavailable\"></use></svg><div class=\"ui-silent-t\">Unavailable</div><button aria-controls=\"fxPop\" aria-haspopup=\"dialog\" data-info=\"i1\" type=\"button\">Why</button></div></div>",
   "after": null
  },
  "bars-empty@960": {
-  "html": "<div class=\"host ui-chart\"><i class=\"ui-chart-w\"></i><div aria-label=\"Not on card: Empty\" class=\"ui-silent\" data-state=\"unavailable\" role=\"note\" style=\"--silent-h: 240px;\"><svg aria-hidden=\"true\" class=\"ui-g\" focusable=\"false\"><use href=\"#g-unavailable\"></use></svg><div class=\"ui-silent-t\">Not on card</div><button aria-controls=\"fxPop\" aria-haspopup=\"dialog\" data-info=\"i1\" type=\"button\">Why</button></div></div>",
+  "html": "<div class=\"host ui-chart\"><i class=\"ui-chart-w\"></i><div aria-label=\"Unavailable: Empty\" class=\"ui-silent\" data-state=\"unavailable\" role=\"note\" style=\"--silent-h: 240px;\"><svg aria-hidden=\"true\" class=\"ui-g\" focusable=\"false\"><use href=\"#g-unavailable\"></use></svg><div class=\"ui-silent-t\">Unavailable</div><button aria-controls=\"fxPop\" aria-haspopup=\"dialog\" data-info=\"i1\" type=\"button\">Why</button></div></div>",
   "after": null
  },
  "payoff-shape@390": {

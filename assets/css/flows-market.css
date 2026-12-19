@@ -513,6 +513,7 @@
 .mk-tm-sw { display: inline-block; width: 10px; height: 10px; margin-left: var(--sp-2); border-radius: 3px; background: var(--up-mark); }
 .mk-tm-sw[data-tone="down"] { background: var(--down-mark); }
 .mk-tm-n { margin-left: auto; color: var(--label-3); }
+.mk-tm-n + .mk-tm-n { margin-left: 0; }
 #mkSecTides.mk-body { display: flex; flex-direction: column; }
 @container mod (max-width: 420px) { .mk-tm-n { display: none; } }
 
@@ -551,6 +552,10 @@
 @media (max-width: 1439.98px) and (min-width: 900px) {
   .mk-hero { grid-template-columns: minmax(124px, 1.5fr) minmax(166px, 1.3fr) minmax(94px, 1.1fr) minmax(86px, 0.85fr) repeat(3, minmax(114px, 0.95fr)); }
   .mk-hc.is-vol { display: none; }
+}
+@media (max-width: 1121.98px) and (min-width: 1025px) {
+  .mk-hero { grid-template-columns: minmax(124px, 1.5fr) minmax(166px, 1.3fr) minmax(94px, 1.1fr) minmax(86px, 0.85fr) repeat(2, minmax(114px, 0.95fr)); }
+  .mk-hc:nth-child(n+7) { display: none; }
 }
 @media (max-width: 1180px) and (min-width: 900px) {
   .mk-hc-v, .mk-hc:first-child .mk-hc-v { font-size: 20px; }

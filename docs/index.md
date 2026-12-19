@@ -2557,7 +2557,7 @@ Flows page controllers, one IIFE per page: home, boards, market, ticker, premium
 | `assets/js/flows-events.js` |  | flows-design2-render, flows-er-leaves, flows-events, flows-events-odds-render, flows-feeds-onescreen, flows-focus-ring-sweep and 3 more |
 | `assets/js/flows-market.js` |  | flows-design2-render, flows-focus-ring-sweep, flows-layout-sweep, flows-layout-sweep-b, flows-market, flows-market-below-render and 11 more |
 | `assets/js/flows-overview.js` |  | flows-copy-lint, flows-design2-render, flows-focus-ring-render, flows-focus-ring-sweep, flows-home-below-render, flows-home-bento-render and 11 more |
-| `assets/js/flows-strategy.js` |  | flows-defaults-render, flows-design2-render, flows-focus-ring-sweep, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b |
+| `assets/js/flows-strategy.js` |  | flows-defaults-render, flows-design2-render, flows-focus-ring-sweep, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b and 1 more |
 | `assets/js/flows-ticker.js` |  | fixture-guard, flows, flows-bars-render, flows-copy-lint, flows-deepen, flows-design2-render and 30 more |
 | `assets/js/flows-unusual.js` |  | flows-copy-lint, flows-design2-render, flows-feeds-onescreen, flows-flow-below-render, flows-focus-ring-sweep, flows-layout-sweep and 7 more |
 
@@ -3154,7 +3154,7 @@ The Waterfall page (`/flows/waterfall/`, gated by `FLOWS_FALL`, a sidebar entry 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/flows-waterfall.css` |  | flows-design2-render, flows-focus-ring-sweep, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b and 6 more |
+| `assets/css/flows-waterfall.css` |  | flows-design2-render, flows-fall-past-render, flows-focus-ring-sweep, flows-g2, flows-glass-render, flows-layout-sweep and 7 more |
 | `assets/js/flows-waterfall.js` |  | flows-design2-render, flows-fall-past-render, flows-fall-repeat, flows-focus-ring-sweep, flows-layout-sweep, flows-layout-sweep-b and 4 more |
 | `tests/flows-waterfall-render.mjs` |  | flows-waterfall-render-a, flows-waterfall-render-b, flows-waterfall-render-c |
 | `tests/lib/waterfall-world.mjs` | `tests/lib/waterfall-world.mjs#DAY`, `tests/lib/waterfall-world.mjs#NAMES`, `tests/lib/waterfall-world.mjs#ORIGIN`, `tests/lib/waterfall-world.mjs#PREV`, `tests/lib/waterfall-world.mjs#QUIET_PEERS`, `tests/lib/waterfall-world.mjs#ROOT`, `tests/lib/waterfall-world.mjs#T0`, `tests/lib/waterfall-world.mjs#context`, `tests/lib/waterfall-world.mjs#fdaBlock`, `tests/lib/waterfall-world.mjs#fixtureDay`, `tests/lib/waterfall-world.mjs#openWaterfall`, `tests/lib/waterfall-world.mjs#printOf`, `tests/lib/waterfall-world.mjs#rail`, `tests/lib/waterfall-world.mjs#relBlock`, `tests/lib/waterfall-world.mjs#rng`, `tests/lib/waterfall-world.mjs#session`, `tests/lib/waterfall-world.mjs#settle` | flows-fall-past-render, flows-fall-repeat, flows-push-render, flows-waterfall-render-a, flows-waterfall-render-b, flows-waterfall-render-c |

@@ -41,12 +41,13 @@
     tokens: (text) => String(text == null ? "" : text).split(/[\s,;]+/).filter(Boolean),
     plan(text, list, known) {
       const out = { tokens: model.tokens(text), adds: [], invalid: [], uncovered: [], dup: [] };
+      const had = new Set(list);
       const seen = new Set(list);
       const skip = new Set();
       for (const raw of out.tokens) {
         const n = model.normalize(raw);
         if (!n.ok) { if (!skip.has(raw)) { skip.add(raw); out.invalid.push(raw.toUpperCase().slice(0, 12)); } continue; }
-        if (seen.has(n.name)) { if (!skip.has(n.name)) { skip.add(n.name); out.dup.push(n.name); } continue; }
+        if (seen.has(n.name)) { if (had.has(n.name) && !skip.has(n.name)) { skip.add(n.name); out.dup.push(n.name); } continue; }
         if (known && !known.has(n.name)) { seen.add(n.name); out.uncovered.push(n.name); continue; }
         seen.add(n.name);
         out.adds.push(n.name);
@@ -453,7 +454,8 @@
       if (!names.length) sec.append(h("p", { class: "fm-note" }, TEXT.empty));
       else {
         const rows = model.yours(groups, names);
-        if (!rows.length) sec.append(h("p", { class: "fm-note" }, names.length === 1 ? "Your name is not in the lists below." : "None of your " + names.length + " names appear below."));
+        const part = model.partial(groups);
+        if (!rows.length) sec.append(h("p", { class: "fm-note" }, (part.length ? "Nothing found for " : "Nothing new for ") + (names.length === 1 ? names[0] : "your " + names.length + " names") + "."));
         else {
           sec.append(h("ul", { class: "fm-lines", role: "list" }, rows.slice(0, SHOWN).map((r) => {
             const first = r.hits.find((x) => x.line);
@@ -462,7 +464,7 @@
           })));
           if (rows.length > SHOWN) sec.append(h("p", { class: "fm-note" }, plural(rows.length - SHOWN, "more of your names is", "more of your names are") + " in the lists below."));
         }
-        for (const t of model.partial(groups)) sec.append(h("p", { class: "fm-note" }, t));
+        for (const t of part) sec.append(h("p", { class: "fm-note" }, t));
       }
       kids.push(sec);
     }

@@ -20,7 +20,7 @@ const EMIT = nightlyEmit();
 const CARD = JSON.parse(fs.readFileSync(path.join(EMIT, "-card-AAPL.json"), "utf8"));
 const NOW = Date.parse("2026-08-24T22:00:00Z");
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json", ".txt": "text/plain" };
-const IND_JS = "/assets/js/flows-bars-ind.js", BARS_JS = "/assets/js/flows-bars.js", BARS_CSS = "/assets/css/flows-bars.css", TICKER_JS = "/assets/js/flows-ticker.js", TICKER_CSS = "/assets/css/flows-ticker.css", GLANCE_JS = "/assets/js/flows-ticker-glance.js";
+const IND_JS = "/assets/js/flows-bars-ind.js", BARS_JS = "/assets/js/flows-bars.js", BARS_CSS = "/assets/css/flows-bars.css", TICKER_JS = "/assets/js/flows-ticker.js", TICKER_CSS = "/assets/css/flows-ticker.css", GLANCE_JS = "/assets/js/flows-ticker-glance.js", UI_JS = "/assets/js/flows-ui.js";
 const px = (v, dp = 2) => formatFixed(v, { dp });
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -108,7 +108,7 @@ async function world({ html = ON, mutate = {}, viewport = { width: 1440, height:
       if (tf === "5m") return json(200, EARLY);
       if (tf === "1h") return json(200, QUIET);
       if (tf === "4h") return json(404, { error: { code: "bars_off", message: "The price chart is off" } });
-      if (tf === "1w") return ++weekly === 1 ? json(429, { error: { code: "rate_limited", message: "x" } }) : json(200, WEEKLY);
+      if (tf === "1w") return ++weekly <= 2 ? json(429, { error: { code: "rate_limited", message: "x" } }) : json(200, WEEKLY);
       return json(400, { error: { code: "invalid_tf", message: "x" } });
     }
     if (u.pathname.startsWith("/api/flows/")) {
@@ -144,7 +144,8 @@ const facts = (page) => page.evaluate(() => {
     over: (() => { const o = document.querySelector(".fb-over"), p = document.querySelector(".fb-plot"); if (!o || !p) return null; const a = o.getBoundingClientRect(), b = p.getBoundingClientRect(); return a.left >= b.left && a.top >= b.top && a.right <= b.right && a.bottom <= b.bottom; })(),
     read: [...document.querySelectorAll(".fb-read > span")].map((s) => s.textContent), wide: [...document.querySelectorAll(".fb-wide")].map((s) => getComputedStyle(s).display),
     chips: [...document.querySelectorAll(".fb-chip")].map((c) => ({ k: c.dataset.k, title: c.querySelector(".fb-chip-b").textContent, v: c.querySelector(".fb-chip-v").textContent, off: c.classList.contains("is-off"), x: box(c.querySelector(".fb-x")) })),
-    note: (document.querySelector(".fb-note") || {}).textContent || "", why: (() => { const s = document.querySelector(".fb-state"); return s && !s.hidden ? { text: (s.querySelector(".fb-why") || {}).textContent, retry: !!s.querySelector("button.ft-gbtn") } : null; })(),
+    note: (document.querySelector(".fb-note") || {}).textContent || "", why: (() => { const s = document.querySelector(".fb-state"); return s && !s.hidden ? { text: (s.querySelector(".fb-why") || {}).textContent, retry: !!s.querySelector("button.ft-gbtn"), word: (s.querySelector(".ui-silent-t") || {}).textContent } : null; })(),
+    desc: (() => { const d = svg && document.getElementById(svg.getAttribute("aria-describedby")); return d ? d.textContent : null; })(),
     ext: (() => { const b = document.querySelector(".fb-ext"); return b ? { hidden: b.hidden, pressed: b.getAttribute("aria-pressed") } : null; })(),
     label: canvas ? canvas.getAttribute("aria-label") : null, live: (document.getElementById("fxLive") || {}).textContent || "",
     cookie: (() => { const m = /(?:^|; )fx_bars=([^;]*)/.exec(document.cookie); return m ? decodeURIComponent(m[1]) : null; })(),
@@ -225,6 +226,7 @@ async function battery(mutate = {}) {
     });
     await rule("the note counts the bars and says what is not known about them", async () => f.note.startsWith("300 bars") && /read \d\d:\d\d TRT/.test(f.note) && f.note.includes(DAILY.counts.noVolume + " with no volume") && f.note.endsWith("split adjustment not stated") && !/\bET\b|UTC|Eastern/.test(f.note));
     await rule("the canvas says what it shows", async () => f.label.startsWith("Price chart of AAPL, daily bars, 300 bars from ") && f.label.includes("close " + px(DAILY.c[299])));
+    await rule("the description names only what the candles show", async () => typeof f.desc === "string" && f.desc.includes("Strike rail") && !/next 20 sessions|forward axis|arrow keys|Flows score|Options price a range|real-world model/.test(f.desc));
 
     await page.focus(".fb-canvas");
     await page.keyboard.press("ArrowLeft");
@@ -354,16 +356,21 @@ async function battery(mutate = {}) {
     await size(page, "1W");
     await drawn(page);
     const s1 = await facts(page);
-    await rule("a refused read says why and offers to try again", async () => !!s1.why && s1.why.text === "Too many market data reads in the last minute. Try again shortly." && s1.why.retry && s1.hiddenCanvas === true && s1.read.length === 0);
+    await rule("a refused read says why and offers to try again", async () => !!s1.why && s1.why.text === "Too many market data reads in the last minute. Try again shortly." && s1.why.word === "Unavailable" && s1.why.retry && s1.hiddenCanvas === true && s1.read.length === 0);
     if (s1.why && s1.why.retry) await page.click(".fb-state button.ft-gbtn");
+    await page.waitForSelector(".fb-state button.ft-gbtn");
+    await settle(page);
+    await rule("a refused read tried again and refused again keeps the focus on Retry", async () => page.evaluate(() => { const a = document.activeElement; return !!a && a.matches(".fb-state button.ft-gbtn"); }));
+    await page.click(".fb-state button.ft-gbtn");
     await drawn(page);
     await settle(page);
     const s2 = await facts(page);
-    await rule("trying again reads once more and draws", async () => s2.why === null && s2.state.n === 120 && s2.state.tf === "1w" && w.asked.bars.filter((q) => q.endsWith("tf=1w")).length === 2);
+    await rule("trying again reads once more and draws", async () => s2.why === null && s2.state.n === 120 && s2.state.tf === "1w" && w.asked.bars.filter((q) => q.endsWith("tf=1w")).length === 3);
+    await rule("a retry that works leaves the keyboard focus on the chart, not on the page", async () => page.evaluate(() => { const a = document.activeElement; return !!a && a.matches(".fb-canvas"); }));
     await size(page, "4h");
     await drawn(page);
     const s3 = await facts(page);
-    await rule("a chart that is switched off says so and offers nothing to press", async () => !!s3.why && s3.why.text === "The price chart is off." && s3.why.retry === false);
+    await rule("a chart that is switched off says so and offers nothing to press", async () => !!s3.why && s3.why.text === "The price chart is off." && s3.why.word === "Unavailable" && s3.why.retry === false);
     await size(page, "1h");
     await drawn(page);
     const s4 = await facts(page);
@@ -473,6 +480,10 @@ const PLANTS = [
   ["a drag that pans the wrong way", { [BARS_JS]: [["S.view = panView(drag.view, n, -dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));", "S.view = panView(drag.view, n, dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));"]] }],
   ["extended hours pressed and nothing redrawn", { [BARS_JS]: [["writePref(S); if (S.raw) rebuild(true); } }, \"Extended hours\");", "writePref(S); } }, \"Extended hours\");"]] }],
   ["what the reader chose never kept", { [BARS_JS]: [["    try { document.cookie = \"fx_bars=\" + encodeURIComponent(prefText(S.tf, S.ext, S.list, IND.encode)) + \"; Path=/flows; Max-Age=31536000; SameSite=Lax\"; } catch (e) { void e; }", "    void S;"]] }],
+  ["a failed read called Not on card", { [UI_JS]: [['unavailable: { g: "unavailable", word: "Unavailable" },', 'unavailable: { g: "unavailable", word: "Not on card" },']] }],
+  ["the month-ahead description under the candles", { [GLANCE_JS]: [['(m.cdl ? out.slice(4, -2) : out).join(" ")', 'out.join(" ")']] }],
+  ["a retry that loses the keyboard focus", { [BARS_JS]: [["      if (had) (stateEl.querySelector(\"button.ft-gbtn\") || stateEl.querySelector(\"button\")).focus();\n", ""]] }],
+  ["a retry that works drops the focus to the page", { [BARS_JS]: [["; if (had) canvas.focus(); }", "; }"]] }],
   ["a refused read drawn as an empty chart with no reason", { [BARS_JS]: [["      showState(\"unavailable\", why, status !== 404);\n", ""]] }],
   ["every size read again on every visit", { [BARS_JS]: [["      if (hit && Date.now() - hit.at < 60000) { S.failed = null; take(hit.p, false); return; }\n", ""]] }],
   ["the same line allowed twice", { [BARS_JS]: [["if (S.list.some((x, q) => q !== k && IND.keyOf(x) === IND.keyOf(cand))) { e.target.value = String(it.params[j]); return; }", "if (false) return;"]] }],

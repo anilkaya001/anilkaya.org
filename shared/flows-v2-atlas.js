@@ -41,7 +41,7 @@ const GROUPS = [
   },
   {
     id: "status", title: "Status", detail: "Check feed coverage, freshness, capacity and latency.",
-    links: [["Operations", "/flows/status/", "owner"]],
+    links: [["Status", "/flows/status/", "owner"]],
   },
 ];
 

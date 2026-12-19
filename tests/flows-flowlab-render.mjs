@@ -278,6 +278,19 @@ CHECKS["greek-after-failure"] = async (browser, mutate) => {
   return bad;
 };
 
+CHECKS["greek-no-expiry"] = async (browser, mutate) => {
+  const bad = [];
+  const s = await open(browser, { mutate, url: "/flows/flowlab/#view=greeks&t=SYX101", responses: { "name:recent": { body: { why: "empty", asOf: "2026-10-23T22:25:00.000Z" } } } });
+  await until(s.page, () => !document.querySelector("#flRecentB .fl-wait") && !document.querySelector("#flGreeksB .fl-wait"));
+  await settle(s.page, 300);
+  const r = await s.page.evaluate(() => ({ text: document.getElementById("flGreeksB").textContent, stamp: document.getElementById("flGreeksS").textContent }));
+  if (!r.text.includes(NOTES.greekNone)) bad.push("Greek flow with no expiry does not say so in its own words: " + r.text);
+  if (/feed returned no rows/.test(r.text)) bad.push("Greek flow claims the feed returned no rows for a read never made: " + r.text);
+  if (r.stamp !== "") bad.push("Greek flow carries a read stamp borrowed from another read: " + r.stamp);
+  await s.close();
+  return bad;
+};
+
 CHECKS["greek-ticks"] = async (browser, mutate) => {
   const bad = [];
   const base = Date.UTC(2026, 9, 23, 13, 30);
@@ -576,6 +589,7 @@ const MUTANTS = [
   [39, "groups", FLOWLAB_JS, 'const st = entry ? groupState(entry.status) : "failed";', 'const st = entry && entry.status === "failed" ? "failed" : null;'],
   [40, "hash", FLOWLAB_JS, "function writeHash() {", "function writeHash() { return;"],
   [41, "phone-modules", FLOWLAB_JS, "mods.forEach((m, i) => m.classList.toggle(\"is-on\", i === idx));", ""],
+  [100, "greek-no-expiry", FLOWLAB_JS, "      if (none) { put(\"flGreeks\", emptyBlock(NOTES.greekNone), \"\"); return; }\n", ""],
   [93, "preset-counts", FLOWLAB_JS, 'ok ? String(rec.body.x.n) : !rec ? "" : why(rec) === "quiet" ? "none" : DASH', 'ok ? String(rec.body.x.n) : DASH'],
   [94, "dialog-width", "flows-flowlab.css", "dialog { width: min(860px, calc(100vw - 24px)); ", "dialog { "],
   [95, "groups", FLOWLAB_JS, 'NOTES.groupNet.replace(/\\.$/, "")', 'NOTES.groupNet'],

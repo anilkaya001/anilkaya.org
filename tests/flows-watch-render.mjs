@@ -109,6 +109,21 @@ try {
   const order = await page.$$eval(ROW + " .bd-open", (a) => a.map((x) => x.textContent.trim()));
   eq(order.length, 6, "every fixture row rendered");
 
+  const readWatchInfo = async (pg) => {
+    await pg.click("#bdMod .ui-mod-h .ui-info");
+    await pg.waitForSelector("#fxPop:popover-open");
+    const text = await pg.$eval("#fxPop", (el) => el.innerText);
+    await pg.keyboard.press("Escape");
+    await pg.waitForFunction(() => !document.querySelector("#fxPop:popover-open"));
+    return text;
+  };
+  const watchStatusText = await page.$eval("#watchStatus", (el) => el.textContent.trim());
+  const watchInfo = await readWatchInfo(page);
+  ok(watchStatusText.length > 20 && !watchInfo.includes(watchStatusText) && !/ \u00b7 session /.test(watchInfo),
+     "the watch board's disclosure does not repeat its status line under Reading (" + watchInfo.slice(-260) + ")");
+  ok(/Read this list for what is stirring/.test(watchInfo) && /Inside the band\s*\d/.test(watchInfo),
+     "while the reading sentence and the facts table stay (" + watchInfo.slice(0, 300) + ")");
+
   const readerHrefs = await page.$$eval(ROW + " .bd-open",
     (as) => as.map((a) => [a.textContent.trim(), a.getAttribute("href")]));
   for (const [name, href] of readerHrefs) {
@@ -390,6 +405,22 @@ try {
     for (const [name, mutate] of planted) {
       const g = await read(mutate);
       ok(!verdict(g), "PLANTED WRONG BUILD caught: " + name + " (" + JSON.stringify(g) + ")");
+    }
+    {
+      const pg = await open();
+      await pg.route("**/assets/js/flows-board.js*", async (route) => {
+        const res = await route.fetch();
+        const src = await res.text();
+        const from = 'proximity to the edge is the absence of a signal, measured."]';
+        ok(src.split(from).length === 2, "the planted build changes the board module exactly once: the status line back under Reading");
+        await route.fulfill({ response: res, body: src.replace(from, 'proximity to the edge is the absence of a signal, measured.", statusEl.textContent]') });
+      });
+      await pg.goto(url("/flows/watch/"), { waitUntil: "networkidle" });
+      await pg.waitForSelector(ROW);
+      const said = await pg.$eval("#watchStatus", (el) => el.textContent.trim());
+      const info = await readWatchInfo(pg);
+      ok(info.includes(said), "PLANTED WRONG BUILD caught: the status line repeated under Reading (" + info.slice(-200) + ")");
+      await pg.close();
     }
   }
   await put("board:watch", WATCH);

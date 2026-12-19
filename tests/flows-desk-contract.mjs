@@ -364,6 +364,8 @@ try {
     const lines = await openInfo(page.locator('#dkLinesM [aria-label="About lines"]'));
     ok(/of 3 quoted contracts/.test(lines) && /first gate it failed/.test(lines),
        "and the same partition is one tap away in the Lines disclosure, where a sighted reader finds it");
+    ok(/Chance the position ends in profit under the real-world law/.test(lines) && /Expected profit per contract sold into the bid/.test(lines) && /Lines follow the Rank by menu, not always EV; the top may be negative\./.test(lines),
+       "the Lines disclosure defines the real-world Win % and EV and says the list is not ranked by EV");
     await closeInfo();
   }
 

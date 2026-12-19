@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import http from "node:http";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { signSession } from "../shared/session.js";
 import { startWorker, SESSION_SECRET, FLOWS_TEST_USER } from "./worker-server.mjs";
@@ -305,7 +306,19 @@ try {
     const about = await openInfo("About the strategy lab");
     ok(/28,755/.test(about) && /same engine|exactly as the server/.test(about),
        "and the About disclosure carries the refusals and says the page prices exactly as the server does");
+    const rf = await page.evaluate(() => {
+      const dd = document.querySelector("#fxPop .tl-refuse dd"), dt = document.querySelector("#fxPop .tl-refuse dt"), dl = document.querySelector("#fxPop .tl-refuse dl");
+      const cs = getComputedStyle(dd);
+      return { align: cs.textAlign, weight: cs.fontWeight, share: dd.getBoundingClientRect().width / dl.getBoundingClientRect().width, same: Math.abs(dd.getBoundingClientRect().left - dt.getBoundingClientRect().left) };
+    });
+    ok(/^(left|start)$/.test(rf.align) && rf.weight === "400", `the refusal list reads as left-aligned plain text (${rf.align}, ${rf.weight})`);
+    ok(rf.share >= 0.8 && rf.same <= 1, `in one column the width of the list (${rf.share.toFixed(2)}, offset ${rf.same.toFixed(1)})`);
     await closeInfo();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openInfo("About the strategy lab");
+    ok(await page.$eval("#fxPop", (n) => n.scrollWidth <= n.clientWidth), "and nothing in it scrolls sideways on a phone");
+    await closeInfo();
+    await page.setViewportSize({ width: 1280, height: 1000 });
   }
 
   {
@@ -497,8 +510,55 @@ try {
     eq((await slot("Breakeven")).value, "105", "and the breakeven is the strike plus the credit");
     eq(t.at("$102"), "+$300.00", "payoff at spot");
     eq(t.at("$105"), "$0.00", "and zero at the breakeven");
-    eq(await page.$eval("#sgGreeksM [data-slot='Capital'] .ui-metric-s", (n) => n.textContent), "Reg-T proxy",
-       "and its capital is labelled as the Reg-T formula, never as a broker's buying power");
+    eq(await page.$eval("#sgGreeksM [data-slot='Capital'] .ui-metric-s", (n) => n.textContent), "Reg-T, not max loss",
+       "and its capital is labelled as the Reg-T formula, never as a broker's buying power or the worst case");
+    {
+      await page.click('[aria-label="About greeks"]');
+      await page.waitForSelector("#fxPop:popover-open");
+      const gf = await page.$$eval("#fxPop dt", (dts) => Object.fromEntries(dts.map((dt) => [dt.textContent.trim(), dt.nextElementSibling.textContent.trim()])));
+      const gt = await popText();
+      await closeInfo();
+      ok(/^\$[\d,]+ . Reg-T estimate$/.test(gf.Capital) && !/reg-t/.test(gf.Capital),
+         `the capital fact names its kind in words and never prints the raw code (${gf.Capital})`);
+      ok(/Defined risk: the most it can lose/.test(gt) && /not the worst case/.test(gt),
+         "and the greeks disclosure carries the capital sentence at the point of use");
+      await page.click('[aria-label="About odds"]');
+      await page.waitForSelector("#fxPop:popover-open");
+      const og = await page.$$eval("#fxPop dt", (dts) => Object.fromEntries(dts.map((dt) => [dt.textContent.trim(), dt.nextElementSibling.textContent.trim()])));
+      const od = await popText();
+      await closeInfo();
+      ok(/No edge can be computed without a real-world figure/.test(od) && /This name's card publishes no real-world law/.test(od),
+         "the odds disclosure prints each grade reason as its sentence");
+      ok(!/edge\.none|model\.none|risk\.undefined/.test(od), "and never the raw reason code");
+      ok(/^\d of 3$/.test(og.Grade), `and the grade fact is the number alone (${og.Grade})`);
+      {
+        const extra = ["fit.flat", "fit.in-spread", "fit.out-of-spread", "fit.repaired", "fit.none", "fit.withheld.kinked", "fit.svi", "liq.spread", "liq.oi", "liq.one-sided", "liq.slippage", "zzz.unknown"];
+        const p2 = await context.newPage();
+        let patched = 0;
+        await p2.route(/\/assets\/js\/flows-strategy\.js/, async (route) => {
+          const res = await route.fetch();
+          const src = await res.text();
+          const out = src.replace("r && r.gradeWhy ? r.gradeWhy.map(", () => { patched++; return "r && r.gradeWhy ? [...r.gradeWhy, ...EXTRA].map("; });
+          await route.fulfill({ response: res, body: "window.EXTRA = " + JSON.stringify(extra) + ";\n" + out });
+        });
+        await p2.goto(page.url(), { waitUntil: "domcontentloaded" });
+        await p2.waitForFunction(() => !!document.querySelector("#sgPayoffM [data-slot='Max loss'] .ui-metric-v") && !document.querySelector("#sgGrid[data-busy]"), null, { timeout: 30000 });
+        await p2.click('[aria-label="About odds"]');
+        await p2.waitForSelector("#fxPop:popover-open");
+        const forced = flat(await p2.locator("#fxPop").textContent());
+        await p2.close();
+        eq(patched, 1, "the probe reached the odds popover's grade list");
+        const gw = readFileSync(new URL("../assets/js/flows-strategy.js", import.meta.url), "utf8").match(/const GRADE_WHY = \{([\s\S]*?)\n  \};/);
+        const gwLines = gw ? [...gw[1].matchAll(/^\s*"[\w.-]+": "((?:[^"\\]|\\.)*)",?$/gm)].map((m) => m[1]) : [];
+        ok(gwLines.length >= 20 && gwLines.every((w) => w.split(/\s+/).length <= 14), `every grade sentence is at most 14 words (${gwLines.filter((w) => w.split(/\s+/).length > 14).join(" | ")})`);
+        ok(!gwLines.some((w) => /Selling into the bid/.test(w)), "and no sentence says a debit is sold into the bid");
+        ok(!/\b(fit|liq|edge|model|risk|event|card|world|zzz)\.[a-z]/.test(forced), `no raw reason code reaches the grade list (${forced.slice(-300)})`);
+        ok(/fit\.flat/.test(forced) === false && /One volatility was published/.test(forced) && /liquidity gate/.test(forced), "and a flat fit and a failed liquidity gate each read as a sentence");
+      }
+      const cu = await page.$eval('.tl-tile[data-family="custom"]', (n) => ({ label: n.getAttribute("aria-label"), risk: !!n.querySelector(".tl-risk") }));
+      eq(cu.label, "Custom, 1 leg, uncovered", "an uncovered custom tile says so in its name");
+      ok(cu.risk, "and carries the uncovered mark the catalogue tiles carry");
+    }
   }
 
   {
@@ -660,15 +720,59 @@ try {
     eq(legs, `AAA${NY}C00100000@1,AAA${NY}C00110000@-1`,
        "the position lives in the URL, one contract per entry with the SIGN carrying the side — a link is the only form of a position that can be sent to anyone");
     ok(!/4\.90|5\.10|500/.test(legs), "and it carries no PRICES: a quote is a fact about a moment");
+    const names = await page.$$eval("#sgLegsM .tl-bs", (bs) => bs.map((b) => [b.textContent, b.getAttribute("aria-label")]));
+    ok(names.length === 2 && names.every(([t, a]) => a.startsWith(t + ":")), `every side button's accessible name starts with its visible word (${names.map((n) => n[1]).join(" | ")})`);
+    ok(await page.getByRole("button", { name: "Sell", exact: false }).filter({ hasText: "Sell" }).count() === 1, "and a lookup by the visible name Sell finds the short leg's button");
+    const measure = () => page.evaluate(() => ({ h: Array.from(document.querySelectorAll("#sgMain .ui-metric-v"), (n) => n.getBoundingClientRect().height), doc: document.documentElement.scrollHeight }));
+    const before = await measure();
+    await page.click('#sgLegsM .tl-leg[data-leg="1"] .tl-bs');
+    await page.waitForFunction(() => /C00110000@1/.test(new URL(location.href).searchParams.get("legs") || ""));
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const after = await measure();
+    ok(before.h.length > 0 && before.h.length === after.h.length && before.h.every((v, i) => Math.abs(v - after.h[i]) < 0.5) && before.doc === after.doc,
+       `the first re-price moves no stat row and no document height (${before.doc} to ${after.doc})`);
+    const fo = await page.evaluate(() => { const a = document.activeElement; const l = a && a.closest ? a.closest("[data-leg]") : null; return { leg: l ? l.dataset.leg : null, text: a ? a.textContent : null, live: (document.getElementById("fxLive") || {}).textContent || "" }; });
+    ok(fo.leg === "1" && fo.text === "Buy", `a flip keeps focus on the same leg's side button, now reading Buy (${JSON.stringify(fo)})`);
+    ok(/^Long 1 .* call\. (Credit|Debit) .*, max loss .*\.$/.test(fo.live), `and announces the new cost and max loss (${fo.live})`);
+    await page.click('#sgLegsM .tl-leg[data-leg="1"] .tl-bs');
+    await page.waitForFunction(() => /C00110000@-1/.test(new URL(location.href).searchParams.get("legs") || ""));
+    const live2 = await page.evaluate(() => document.getElementById("fxLive").textContent);
+    ok(live2 !== fo.live && /^Short 1 /.test(live2), `flipping back changes the announcement (${live2})`);
     await page.click('#sgLegsM .tl-leg[data-leg="1"] .tl-bs');
     await page.waitForFunction(() => /C00110000@1/.test(new URL(location.href).searchParams.get("legs") || ""));
     eq(new URL(page.url()).searchParams.get("s"), "custom", "switching a leg's side makes the position custom and the link says so");
+    const cl = await page.$eval('.tl-tile[data-family="custom"]', (n) => ({ label: n.getAttribute("aria-label"), risk: !!n.querySelector(".tl-risk") }));
+    eq(cl.label, "Custom, 2 legs", "a defined-risk custom tile is named with its leg count alone");
+    ok(!cl.risk, "and carries no uncovered mark");
     await page.click('#sgLegsM .tl-leg[data-leg="0"] [aria-label^="One more"]');
     await page.waitForFunction(() => /C00100000@2/.test(new URL(location.href).searchParams.get("legs") || ""));
     ok(true, "and a second contract is a signed quantity in the link");
     const reload = page.url();
     await go(reload.slice(reload.indexOf("?")));
     eq((await slot("Cost")).value, "$1,200", "the restored link re-reads the book and prices the same position at today's quotes");
+  }
+
+  {
+    await page.setViewportSize({ width: 1024, height: 820 });
+    await go(`?t=AAA&expiry=${NEAR}`);
+    const last = page.locator(".tl-tile:not([data-family=custom])").last();
+    await last.scrollIntoViewIfNeeded();
+    await last.click();
+    const fam = await last.getAttribute("data-family");
+    await page.waitForFunction((f) => { const o = document.querySelector(".tl-tile.is-on"); return o && o.dataset.family === f; }, fam);
+    await page.click(".tl-leg .tl-bs");
+    await page.waitForSelector(".tl-tile[data-family=custom]");
+    await page.waitForFunction(() => {
+      const t = document.querySelector(".tl-tile[data-family=custom]"), s = t.parentElement.getBoundingClientRect(), b = t.getBoundingClientRect();
+      return b.left >= s.left - 1 && b.right <= s.right + 1;
+    }, null, { timeout: 5000 });
+    const vis = await page.evaluate(() => {
+      const t = document.querySelector(".tl-tile[data-family=custom]"), s = t.parentElement.getBoundingClientRect(), b = t.getBoundingClientRect();
+      return { in: b.left >= s.left - 1 && b.right <= s.right + 1, on: document.querySelectorAll(".tl-tile.is-on").length };
+    });
+    ok(vis.in, "the custom tile a leg edit creates is scrolled into view in the strip");
+    eq(vis.on, 1, "and it is the one selected tile");
+    await page.setViewportSize({ width: 1280, height: 1000 });
   }
 
   {

@@ -175,6 +175,25 @@ async function open(o = {}) {
   await r.page.waitForTimeout(400);
   return r;
 }
+const RIVER_TAKE = (a) => window.FlowsUI.river.of(document.getElementById("mkRiver")).take(a, { state: "ok" });
+const RIVER_NOW = () => { const a = document.activeElement; return { t: a.dataset.t || null, i: a.dataset.i || null, lane: a.dataset.lane || null, pressed: a.getAttribute("aria-pressed"), read: document.querySelector(".mk-rv-read").textContent }; };
+async function riverFocusRun(page) {
+  await page.focus('.mk-rv-hit[tabindex="0"]');
+  await page.keyboard.press("ArrowRight");
+  const hitBefore = await page.evaluate(RIVER_NOW);
+  await page.evaluate(RIVER_TAKE, alerts);
+  const hitAfter = await page.evaluate(RIVER_NOW);
+  await page.keyboard.press("Escape");
+  const escBefore = await page.evaluate(RIVER_NOW);
+  await page.evaluate(RIVER_TAKE, alerts);
+  const escAfter = await page.evaluate(RIVER_NOW);
+  await page.locator(".mk-rv-lane").first().click();
+  const laneBefore = await page.evaluate(RIVER_NOW);
+  await page.evaluate(RIVER_TAKE, alerts);
+  const laneAfter = await page.evaluate(RIVER_NOW);
+  return { hitBefore, hitAfter, escBefore, escAfter, laneBefore, laneAfter };
+}
+const riverFocusOk = (r) => r.hitBefore.t !== null && r.hitAfter.t === r.hitBefore.t && r.hitAfter.i === r.hitBefore.i && r.hitAfter.read === r.hitBefore.read && r.escBefore.i !== null && r.escAfter.i === r.escBefore.i && r.escAfter.pressed === null && r.laneBefore.lane !== null && r.laneAfter.lane === r.laneBefore.lane && r.laneAfter.pressed === "true";
 try {
   for (const [w, h] of [[1440, 820], [1024, 768], [390, 844]]) {
     const { context, page, errors } = await open({ viewport: { width: w, height: h }, coarse: w < 500 });
@@ -198,7 +217,10 @@ try {
       eq(await page.evaluate(() => document.activeElement.dataset.t), top[0].t, "Home returns to the first");
       const sel = await page.evaluate(() => { const a = document.activeElement; return { href: a.getAttribute("href"), paints: window.FlowsUI.river.of(document.getElementById("mkRiver")).paints() }; });
       eq(sel.href, "/flows/ticker/?t=" + top[0].t, "Enter would open the name's ticker page: the hit is a link");
+      const held = await riverFocusRun(page);
+      ok(riverFocusOk(held), `A REFRESH OF THE FLAGGED WINDOWS KEEPS FOCUS ON THE SAME WINDOW LINK AND THE SAME OPENED LANE (${JSON.stringify(held)})`);
       await page.keyboard.press("Escape");
+      await page.waitForFunction(() => document.querySelector(".mk-rv-read").textContent.startsWith("Largest window"), null, { timeout: 5000 });
       ok((await page.evaluate(() => document.querySelector(".mk-rv-read").textContent)).startsWith("Largest window"), "Escape clears the selection");
       await page.click(".mk-rv-tb");
       const dlgState = await page.evaluate(() => { const d = document.querySelector(".mk-rv-dlg"); return { open: d.open, tables: d.querySelectorAll(".mk-rv-t").length, fits: d.getBoundingClientRect().height <= innerHeight + 1 }; });
@@ -358,6 +380,17 @@ try {
     console.log("  planted " + name + ": " + (why || "NOT CAUGHT").slice(0, 120));
     ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS THE KNOWN-ANSWER CHECKS`);
     if (context) await context.close();
+  }
+  for (const [name, from, to] of [
+    ["the opened window or lane snaps back on refresh", "sel = keepOf(old);", "sel = null;"],
+    ["focus lost on refresh", "if (a) { quietFocus = true;", "if (false) { quietFocus = true;"],
+    ["focus kept only while a window or lane is selected", "on = ae && hits.contains(ae) && ae.closest", "on = sel && ae && hits.contains(ae) && ae.closest"],
+  ]) {
+    ok(SRC.includes(from), `focus mutant "${name}" anchors on the served module`);
+    const r = await open({ patch: { [JS]: [[from, to]] } });
+    const x = await riverFocusRun(r.page);
+    ok(!riverFocusOk(x), `THE PLANTED WRONG BUILD "${name}" FAILS THE REFRESH FOCUS CHECK`);
+    await r.context.close();
   }
 } finally {
   await browser.close();

@@ -426,11 +426,13 @@ try {
     for (const p of Object.keys(world())) fail(map, p, 404, "rt_off");
     const { page, errors } = await open(browser, { map });
     const rail = await text(page, "#hRail");
-    ok(/not read: HTTP 404 rt_off/.test(rail) && !/\b0\b/.test(rail), "a switched-off rail is a dash and its reason, with no zero");
-    ok(/6 of 6 sources could not be read\./.test(await text(page, "#stNote")), "the status line counts the unread sources of the six asked");
+    ok(/not read: switched off by FLOWS_RT_MODE/.test(rail) && !/\b0\b/.test(rail) && !/HTTP 404/.test(rail), "a switched-off rail is a dash and its reason, with no zero");
+    const offNote = await text(page, "#stNote");
+    ok(/^5 of 6 sources could not be read\./.test(offNote) && !/rail/.test(offNote), "the status line leaves a switched-off rail out of the unread sources of the six asked: " + offNote);
     ok(/Readiness: \u2014 \(HTTP 404 rt_off\)/.test(await text(page, "#stReady")), "readiness says it was not read");
-    for (const id of ["#hEng", "#hNight", "#hSw"]) ok(/was not read|were all unavailable/.test(await text(page, id)), id + " says it was not read");
-    ok(/PRICES[\s\S]*the rail was not read: HTTP 404 rt_off/.test(await text(page, "#stTiles")), "and so do the tiles");
+    for (const id of ["#hEng", "#hNight", "#hSw"]) ok(/w(?:as|ere) not read|were all unavailable/.test(await text(page, id)), id + " says it was not read");
+    ok(/PRICES[\s\S]*the rail was not read: switched off by FLOWS_RT_MODE/.test(await text(page, "#stTiles")), "and so do the tiles");
+    eq(await page.evaluate(() => document.querySelector("#stTilePx .ds-st").textContent), "off", "the prices tile's chip says off, not not read");
     eq(errors, [], "no page error with every source missing");
     eq((await screen(page)).doc, 0, "and the page still fits");
     await page.close();
@@ -567,6 +569,32 @@ try {
     await page.close();
   }
 
+  {
+    const offBack = async (mutate) => {
+      const { page } = await open(browser, { pause: true, mutate });
+      await page.evaluate(() => {
+        const real = window.fetch;
+        window.__rail = 0;
+        window.fetch = (u, o) => {
+          if (String(u).includes("/api/rt/status")) {
+            window.__rail++;
+            return Promise.resolve(new Response('{"error":{"code":"rt_off","message":"x"}}', { status: 404, headers: { "Content-Type": "application/json" } }));
+          }
+          return real(u, o);
+        };
+      });
+      await page.click("#stAgain");
+      await page.waitForFunction(() => !document.getElementById("stAgain").disabled);
+      const hits = await page.evaluate(() => window.__rail);
+      await page.clock.runFor(31000);
+      const later = (await page.evaluate(() => window.__rail)) - hits;
+      await page.close();
+      return later;
+    };
+    ok((await offBack(null)) >= 1, "A RAIL THAT ANSWERS OFF IS READ AGAIN AT THE USUAL 30 s, so switching it on shows within one poll");
+    ok((await offBack((t, f) => (f === "flows-status.js" ? t.replace("r.ok || r.off ? 0 :", "r.ok ? 0 :") : t))) === 0, "PLANTED WRONG BUILD, an off rail counted as a failure, backs off past 30 s");
+  }
+
   const names = (view, mapOf) => {
     const map = world();
     mapOf(map);
@@ -576,14 +604,15 @@ try {
   const NOTE_PLANTS = [
     ["readiness counted as read", (t, f) => (f === "flows-status.js" ? t.replace(': k === "ready" && !readyBody(r) ? "unexpected shape" : null', ": null") : t)],
     ["the unread sources are not named", (t, f) => (f === "flows-status.js" ? t.replace('" sources could not be read. Unread: " + bad.map((k) => NAMES[k]).join(", ") + "."', '" sources could not be read."') : t)],
+    ["an off rail counted as unread", (t, f) => (f === "flows-status.js" ? t.replace("!r.ok ? (r.off ? null : r.reason) :", "!r.ok ? r.reason :") : t)],
     ["the reasons are not in the title", (t, f) => (f === "flows-status.js" ? t.replace('host.note.title = bad.map((k) => NAMES[k] + ": " + badOf(k)).join("; ");', "") : t)],
   ];
 
   {
     const { page } = await names("health", (map) => { map["/api/flows/ready"] = { body: { status: "pending" } }; fail(map, "/api/rt/status", 404, "rt_off"); });
     const [note, title] = await noteOf(page);
-    ok(/^2 of 6 sources could not be read\. Unread: rail, readiness\.$/.test(note), "THE BANNER NAMES EACH UNREAD SOURCE: " + note);
-    ok(/rail: HTTP 404 rt_off/.test(title) && /readiness: unexpected shape/.test(title) && title.split("; ").length === 2, "and its title gives each reason: " + title);
+    ok(/^1 of 6 sources could not be read\. Unread: readiness\.$/.test(note), "THE BANNER NAMES EACH UNREAD SOURCE AND NOT A SWITCHED-OFF RAIL: " + note);
+    ok(/readiness: unexpected shape/.test(title) && !/rail/.test(title) && title.split("; ").length === 1, "and its title gives each reason: " + title);
     eq(await text(page, "#stReady"), "Readiness: \u2014 (unexpected shape).", "the readiness line holds the same rule as the banner");
     await page.close();
     for (const [name, mutate] of NOTE_PLANTS) {
@@ -592,7 +621,7 @@ try {
       fail(world2, "/api/rt/status", 404, "rt_off");
       const o = await open(browser, { mutate, map: world2 });
       const [n2, t2] = await noteOf(o.page);
-      ok(!(/^2 of 6 sources could not be read\. Unread: rail, readiness\.$/.test(n2) && /rail: HTTP 404 rt_off/.test(t2) && /readiness: unexpected shape/.test(t2)), "PLANTED WRONG BUILD, " + name + ", fails the banner reading");
+      ok(!(/^1 of 6 sources could not be read\. Unread: readiness\.$/.test(n2) && !/rail/.test(t2) && /readiness: unexpected shape/.test(t2) && t2.split("; ").length === 1), "PLANTED WRONG BUILD, " + name + ", fails the banner reading");
       await o.page.close();
     }
   }
@@ -605,8 +634,58 @@ try {
     for (const p of Object.keys(world())) fail(map, p, 404, "rt_off");
     const o = await open(browser, { map });
     const [note, title] = await noteOf(o.page);
-    ok(/^6 of 6 sources could not be read\. Unread: rail, ops view, heartbeat, nightly record, readiness, model spend\.$/.test(note) && title.split("; ").length === 6, "every source missing names all six: " + note);
+    ok(/^5 of 6 sources could not be read\. Unread: ops view, heartbeat, nightly record, readiness, model spend\.$/.test(note) && title.split("; ").length === 5 && !/rail/.test(title), "every source missing names the five that failed and not the switched-off rail: " + note);
     await o.page.close();
+  }
+
+  {
+    const only = world();
+    fail(only, "/api/rt/status", 404, "rt_off");
+    const o = await open(browser, { map: only });
+    eq(await noteOf(o.page), ["All 6 sources read.", ""], "a rail that answers off is a read that worked: the banner names nothing");
+    await o.page.close();
+    const cap = await open(browser, { view: "capacity", map: only });
+    const capText = await text(cap.page, "#cVendor");
+    ok(/Rail, this minute/.test(capText) && /switched off by FLOWS_RT_MODE/.test(capText) && !/HTTP 404/.test(capText), "Capacity's rail bar says switched off, never HTTP 404: " + capText.replace(/\n/g, "|"));
+    await cap.page.close();
+    const lat = await open(browser, { view: "latency", map: only });
+    const latText = await lat.page.evaluate(() => document.getElementById("stSession").parentElement.innerText + document.body.innerText);
+    ok(/The real-time rail was not read: switched off by FLOWS_RT_MODE/.test(latText) && !/HTTP 404 rt_off/.test(latText), "Latency's rail card says switched off, never HTTP 404");
+    await lat.page.close();
+    for (const [name, mutate] of [["an off rail read as an HTTP failure", (t, f) => (f === "flows-status.js" ? t.replace('if (code === "rt_off" && path.startsWith("/api/rt/"))', 'if (false)') : t)]]) {
+      const pl = await open(browser, { map: only, mutate });
+      const [n3] = await noteOf(pl.page);
+      ok(n3 !== "All 6 sources read.", "PLANTED WRONG BUILD, " + name + ", fails the off-rail reading");
+      await pl.page.close();
+    }
+  }
+
+  {
+    const stores = world();
+    stores["/api/flows/ops"] = { body: opsDown() };
+    const lt = await open(browser, { view: "latency", map: stores });
+    ok(/The stored feeds were not read/.test(await text(lt.page, "#lStored")), "the stored feeds agree in number");
+    await lt.page.close();
+    const bare = world();
+    const o2 = opsFor();
+    delete o2.lines;
+    bare["/api/flows/ops"] = { body: o2 };
+    const cp = await open(browser, { view: "capacity", map: bare });
+    ok(/The plan lines were not read: the answer carried none/.test(await cp.page.evaluate(() => document.getElementById("stPlan").textContent)), "the plan lines agree in number");
+    await cp.page.close();
+    const down = world();
+    down["/api/flows/ops"] = { body: opsDown() };
+    const hp = await open(browser, { map: down });
+    ok(/The ops view was not read|were not read/.test(await text(hp.page, "#hSw")), "the switches are plural");
+    await hp.page.close();
+    const covDown = world();
+    covDown["/api/flows/ops?part=coverage"] = { body: opsDown("coverage") };
+    const single = await open(browser, { view: "coverage", map: covDown });
+    ok(/The payload store was not read/.test(await text(single.page, "#kStore")) && /The deepening ledger was not read/.test(await text(single.page, "#kDeep")), "a singular subject keeps was");
+    await single.page.close();
+    const pl = await open(browser, { map: down, mutate: (t, f) => (f === "flows-status.js" ? t.replace('(/s$/.test(what) ? " were" : " was")', '" was"') : t) });
+    ok(!/The switch values were not read/.test(await text(pl.page, "#hSw")), "PLANTED WRONG BUILD, plural verb dropped, fails the switches card");
+    await pl.page.close();
   }
 
   {
@@ -642,14 +721,15 @@ try {
     ok(/the ops view was not read: the store could not be read/.test(dlg) && !/no clock row|Last tick: \u2014 none recorded|No stored feed ran past|no day/.test(dlg), "the engine detail says the store could not be read and no engine reads 'no clock row': " + dlg.slice(0, 400));
     const tiles = await text(page, "#stTiles");
     ok(/FEED CALLS TODAY[\s\S]*the ops view was not read: the store could not be read/.test(tiles) && !/no Tier 1 or focus tick has recorded/.test(tiles), "the feed calls tile says the ops view was not read: " + tiles.replace(/\n/g, "|"));
-    ok(/The switch values was not read: the store could not be read/.test(await text(page, "#hSw")), "the switches say the same");
+    ok(/The switch values were not read: the store could not be read/.test(await text(page, "#hSw")), "the switches say the same, in the plural");
     eq(errors, [], "no page error");
     await page.close();
 
     const cap = world();
     for (const p of ["/api/flows/ops", "/api/flows/ops?part=ai", "/api/flows/ops?part=coverage"]) cap[p] = { body: opsDown(p.includes("ai") ? "ai" : p.includes("coverage") ? "coverage" : null) };
     const c = await open(browser, { view: "capacity", map: cap });
-    ok(/was not read: the store could not be read/.test(await text(c.page, "#cVendor")) && /was not read: the store could not be read/.test(await text(c.page, "#cLimits")), "Capacity says the store could not be read on its feed and limits cards");
+    ok(/was not read: the store could not be read/.test(await text(c.page, "#cVendor")) && /were not read: the store could not be read/.test(await text(c.page, "#cLimits")), "Capacity says the store could not be read on its feed and limits cards");
+    ok(/The enforced limits were not read/.test(await text(c.page, "#cLimits")), "the enforced limits agree in number");
     ok(!/no ledger day yet/.test(await text(c.page, "#cPlat")), "and the platform card does not claim there is no ledger day");
     await c.page.close();
 

@@ -219,6 +219,13 @@ export const SCENARIOS = {
       await add(p, "SYA104, nope!, sya102");
       await until(p.page, () => document.querySelectorAll("#fmList .fm-row").length === 4);
       eq(await tc(p.page, "#fmErr"), "Added 1 name. Not valid: NOPE!. Already in My list: SYA102.", "invalid and repeated names are reported too");
+      await add(p, "SYA105 sya105 SYA105");
+      await until(p.page, () => document.querySelectorAll("#fmList .fm-row").length === 5);
+      eq((await rowsOf(p.page)).filter((t) => t === "SYA105"), ["SYA105"], "a name typed three times in one entry is added once");
+      eq(await tc(p.page, "#fmErr"), "", "and a repeat inside one entry is not called already in My list");
+      await add(p, "SYA002 SYA002 SYA106");
+      await until(p.page, () => document.querySelectorAll("#fmList .fm-row").length === 6);
+      eq(await tc(p.page, "#fmErr"), "Added 1 name. Already in My list: SYA002.", "a name that was saved before is named once, however often it is typed");
     });
   },
 
@@ -663,7 +670,7 @@ export const SCENARIOS = {
     await using(b, "moves", { state: W.fakeMe({ names: ["SYA001"], universe: UNI }) }, async (p) => {
       await openDialog(p, "since");
       await until(p.page, () => document.querySelectorAll("#fmYours").length === 1);
-      eq(await tc(p.page, "#fmSince .fm-g .fm-note"), "Your name is not in the lists below.", "one name that matches nothing");
+      eq(await tc(p.page, "#fmSince .fm-g .fm-note"), "Nothing new for SYA001.", "one name that matches nothing");
     });
     const lines = [{ t: "SYB001", kind: "flow", rest: "r" }];
     const some = { v: 1, state: "some", serverNow: SERVER_NOW, lastVisitMs: Date.UTC(2026, 2, 11, 11, 5), status: "x", note: null, groups: [
@@ -672,7 +679,19 @@ export const SCENARIOS = {
     await using(b, "moves", { state: W.fakeMe({ names: names("SYA", 12, 1), universe: UNI, since: some }) }, async (p) => {
       await openDialog(p, "since");
       await until(p.page, () => document.querySelectorAll("#fmYours").length === 1);
-      eq(await tc(p.page, "#fmSince .fm-g .fm-note"), "None of your 12 names appear below.", "twelve names that match nothing");
+      eq(await tc(p.page, "#fmSince .fm-g .fm-note"), "Nothing new for your 12 names.", "twelve names that match nothing");
+    });
+    const cut = { ...some, groups: [{ ...some.groups[0], more: 5 }] };
+    await using(b, "moves", { state: W.fakeMe({ names: ["SYA001"], universe: UNI, since: cut }) }, async (p) => {
+      await openDialog(p, "since");
+      await until(p.page, () => document.querySelectorAll("#fmYours").length === 1);
+      eq(await p.page.evaluate(() => [...document.querySelectorAll("#fmSince .fm-g")[0].querySelectorAll(".fm-note")].map((n) => n.textContent)), ["Nothing found for SYA001.", "Only the first 1 New flagged windows lines were checked for your names."], "a cut group never lets nothing new be claimed");
+    });
+    const failed = { ...some, groups: [{ ...some.groups[0], error: true, lines: [], total: 0 }] };
+    await using(b, "moves", { state: W.fakeMe({ names: ["SYA001"], universe: UNI, since: failed }) }, async (p) => {
+      await openDialog(p, "since");
+      await until(p.page, () => document.querySelectorAll("#fmYours").length === 1);
+      eq(await p.page.evaluate(() => [...document.querySelectorAll("#fmSince .fm-g")[0].querySelectorAll(".fm-note")].map((n) => n.textContent)), ["Nothing found for SYA001.", "New flagged windows could not be checked for your names."], "a group that failed never lets nothing new be claimed");
     });
   },
 
@@ -1182,7 +1201,7 @@ export const SCENARIOS = {
       await p.page.waitForSelector(".ui-exp-i");
       await until(p.page, () => document.querySelector(".ui-exp-n") && document.querySelector(".ui-exp-n").textContent.includes("exports left"));
       eq(await tc(p.page, ".ui-exp-n"), "38 of 50 exports left in 24 hours.", "the quota note");
-      eq(await p.page.evaluate(() => [...document.querySelectorAll(".ui-exp-i")].map((x) => x.textContent)), ["CSV, nightly figures", "JSON, nightly figures", "Export history"], "the three items");
+      eq(await p.page.evaluate(() => [...document.querySelectorAll(".ui-exp-i")].map((x) => x.textContent)), ["CSV, up to 1,000 rows, nightly figures", "JSON, up to 1,000 rows, nightly figures", "Export history"], "the three items");
       eq(await p.page.evaluate(() => { const id = document.querySelector(".ui-exp-n").id; return [id.length > 0, ...[...document.querySelectorAll(".ui-exp-i")].map((x) => x.getAttribute("aria-describedby") === id ? "note" : x.getAttribute("aria-describedby"))]; }), [true, "note", "note", null], "the two file items are described by the limit line, the history item is not");
       eq(await junk(p.page), [], "and the menu says nothing like null");
       eq(p.state.count("GET /api/me/exports"), 1, "one read of the limit for one opening");

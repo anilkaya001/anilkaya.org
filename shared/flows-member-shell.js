@@ -23,8 +23,8 @@ const v = (path) => path + "?v=" + ASSET_VERSION;
 
 const glyph = (name) => `<svg class="ui-g" aria-hidden="true" focusable="false"><use href="#g-${name}"/></svg>`;
 
-const BAR = `<button type="button" class="fx-search fx-mem" data-member data-member-open="since" aria-haspopup="dialog" aria-label="Since your last visit">${glyph("clock")}<span class="fx-search-l">Since your last visit</span></button>
-  <button type="button" class="fx-search fx-mem" data-member data-member-open="list" aria-haspopup="dialog" aria-label="My list">${glyph("star")}<span class="fx-search-l">My list</span></button>
+const BAR = `<button type="button" class="fx-search fx-mem" data-member data-member-open="since" aria-haspopup="dialog" aria-label="Since your last visit" title="Since your last visit">${glyph("clock")}<span class="fx-search-l">Since your last visit</span></button>
+  <button type="button" class="fx-search fx-mem" data-member data-member-open="list" aria-haspopup="dialog" aria-label="My list" title="My list">${glyph("star")}<span class="fx-search-l">My list</span></button>
   `;
 
 const STAR_SLOT = '<span class="fm-star-slot" data-member></span>';

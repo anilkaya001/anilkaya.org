@@ -305,8 +305,8 @@
     const summary = () => document.querySelector("details[data-member-export] > summary");
     return {
       items: [
-        { label: "CSV, nightly figures", limited: true, run: () => download(PAGE, "csv") },
-        { label: "JSON, nightly figures", limited: true, run: () => download(PAGE, "json") },
+        { label: "CSV, up to 1,000 rows, nightly figures", limited: true, run: () => download(PAGE, "csv") },
+        { label: "JSON, up to 1,000 rows, nightly figures", limited: true, run: () => download(PAGE, "json") },
         { label: "Export history", run: () => open("history", summary()) },
       ],
       quota: async () => {

@@ -445,6 +445,9 @@ try {
     const w = wantOf(pl[mm[2]], row);
     eq(m[1], w.text, `and it is the best line's own ratio, ${w.text}, the same for ${mm[1]} contracts as for one`);
     ok(plan.alts.length > 0 && plan.alts.every((a) => /\d%/.test(a)), "the next best lines print theirs");
+    eq(JSON.stringify(await altProbe(null)), "[]", "the next best rows are headed by what orders them, name their ratio and their Earns, and say what is in the money");
+    eq(JSON.stringify(await altProbe(null, { width: 1440, height: 820 }, true)), "[]", "a next best line with in-the-money value says how much in the ratio's title");
+    eq(JSON.stringify(await altProbe(null, { width: 390, height: 844 }, true)), "[]", "and on a phone's Plan tab each stays one line, unclipped and free of null");
     ok(!/null|undefined/.test(flat(plan.text)), `and the card prints no stray null or undefined (${flat(plan.text).slice(-40)})`);
     await page.close();
   }
@@ -674,6 +677,9 @@ try {
     ["the frontier tooltip drops the ratio", "assets/js/flows-desk.js", [["C.part(pcText + \" of collateral\", \"k\"), ", ""]]],
     ["the plan drops the ratio", "assets/js/flows-desk.js", [[", UI.metric(\"Prem. ÷ coll.\", planRatio(best))", ""]]],
     ["a missing premium prints zero", "assets/js/flows-desk.js", [["cell(\"dk-prem\", \"Premium\", DASH, \"silent\", T(\"pc-no-bid\"))", "cell(\"dk-prem\", \"Premium\", \"$0.00\", \"silent\", T(\"pc-no-bid\"))"]]],
+    ["the next best heading is unchanged", "assets/js/flows-desk.js", [["\"Next best, by Earns\"", "\"Next best\""]]],
+    ["the next best ratio has no in-the-money note", "assets/js/flows-desk.js", [[" + (r.__sizing.intrinsicValue > 0 ? \", incl. \" + fmtMoney(r.__sizing.intrinsicValue) + \" in the money\" : \"\")", ""]]],
+    ["the next best figures are unlabelled", "assets/js/flows-desk.js", [["h(\"span\", { class: \"visually-hidden\" }, \"Earns \"), ", ""]]],
     ["a deep in-the-money premium is not muted", "assets/js/flows-desk.js", [["mostlyIntrinsic(r, pc) ? \"silent\" : null, mostlyIntrinsic(r, pc) ? T(\"t-pc-itm\") : T(\"t-pc\")", "null, T(\"t-pc\")"]]],
     ["the forward warning is dropped", "assets/js/flows-desk.js", [["(move !== null && move > DELTA_MOVE_NOTE ? \" \" + T(\"fwd-delta\", { x: move.toFixed(2) }) : \"\")", "\"\""]]],
     ["the forward warning is the first-order formula", "assets/js/flows-desk.js", [["return Math.abs(Q.normCdf(d1(F)) - Q.normCdf(d1(used)));", "return Math.exp(-d1(used) * d1(used) / 2) / Math.sqrt(2 * Math.PI) * Math.abs(Math.log(F / used)) / sd;"]]],
@@ -702,6 +708,7 @@ try {
       const plant = async (p) => { await p.route(new RegExp("/" + rel.replace(/[.]/g, "\\.") + "(\\?.*)?$"), (r) => r.fulfill({ contentType: "text/javascript", body })); };
       bad = /forward warning/.test(name) ? await forwardProbe(plant) : await pageProbe(plant);
       if (["the plan drops the ratio", "a missing premium prints zero", "a plan with no in-the-money note prints the word null"].includes(name)) bad = await planProbe(body, name);
+      if (/^the next best/.test(name)) bad = [...(await altProbe(body)), ...(await altProbe(body, { width: 1440, height: 820 }, true))];
     }
     plants++; ok(bad.length > 0, `PLANTED WRONG BUILD IS CAUGHT (page): ${name}`);
   }
@@ -721,6 +728,46 @@ try {
   eq(errors, [], "no page error");
 } finally {
   await browser.close();
+}
+
+async function altProbe(body, viewport = { width: 1440, height: 820 }, itmWorld = false) {
+  const bad = [];
+  const rel = "assets/js/flows-desk.js";
+  const pl = itmWorld ? { SYX101: chain({ ticker: "SYX101", spot: 100, asOf: "2026-09-29", lines: [{ type: "P", strike: 95, expiry: "2026-10-09", bid: 1.23 }, { type: "C", strike: 105, expiry: "2026-10-09", bid: 1.47 }, { type: "C", strike: 80, expiry: "2026-10-09", bid: 20.31 }], engine: null }) } : payloads();
+  const page = await openDesk(browser, { payloads: pl, query: (itmWorld ? "?t=SYX101&strategy=both" : QUERY) + "&bp=25000", errors: [], viewport,
+    before: body === null ? undefined : async (p) => { await p.route(new RegExp("/" + rel.replace(/[.]/g, "\\.") + "(\\?.*)?$"), (r) => r.fulfill({ contentType: "text/javascript", body })); } });
+  try {
+    await waitRows(page, itmWorld ? 3 : 6);
+    await showView(page, viewport.width < 600 ? "plan" : "frontier");
+    await page.waitForSelector(".dk-alts .dk-alt", { timeout: 8000 }).catch(() => {});
+    const got = await page.$$eval(".dk-alts .dk-alt", (as) => as.map((a) => {
+      const r = a.querySelector(".dk-alt-r"), b = a.querySelector("b");
+      const hid = (n) => (n.querySelector(".visually-hidden") || {}).textContent;
+      return { st: a.getAttribute("style"), pos: getComputedStyle(a).position, text: a.children[0].textContent, rt: r.getAttribute("title"), rh: hid(r), bt: b.getAttribute("title"), bh: hid(b), all: a.textContent, h: a.offsetHeight, rw: [r.scrollWidth, r.clientWidth], bw: [b.scrollWidth, b.clientWidth] };
+    }));
+    const head = await page.$eval(".dk-alts-h", (n) => n.textContent);
+    if (head !== "Next best, by Earns") bad.push("heading " + head);
+    if (got.length === 0) bad.push("no alts");
+    let itmSeen = 0;
+    for (const g of got) {
+      if (g.st || g.pos !== "relative") bad.push("row anchor " + g.st + " " + g.pos);
+      const m = /^(\d+)× (\w+) ([\d.]+) (covered call|put)$/.exec(g.text);
+      if (!m) { bad.push("row text " + g.text); continue; }
+      const row = pl[m[2]].rows.find((x) => x.strike === Number(m[3]) && x.type === (m[4] !== "put" ? "C" : "P") && P.sizeToBuyingPower(x, 25000) && P.sizeToBuyingPower(x, 25000).contracts === Number(m[1]));
+      const z = row && P.sizeToBuyingPower(row, 25000);
+      if (!z) { bad.push("no row for " + g.text); continue; }
+      const itm = z.intrinsicValue > 0 ? ", incl. $" + Math.round(z.intrinsicValue).toLocaleString("en-US") + " in the money" : "";
+      if (itm) itmSeen++;
+      if (g.rt !== "Premium ÷ collateral" + itm) bad.push("ratio title " + g.rt + " want " + itm);
+      if (g.rh !== "Premium over collateral ") bad.push("ratio hidden " + g.rh);
+      if (g.bt !== "Earns: time value" || g.bh !== "Earns ") bad.push("earns label " + g.bt + "|" + g.bh);
+      if (/null|undefined/.test(g.all)) bad.push("stray " + g.all);
+      if (g.h > 44 || g.rw[0] > g.rw[1] || g.bw[0] > g.bw[1]) bad.push("clipped " + g.h + " " + g.rw + " " + g.bw);
+    }
+    if (itmWorld && itmSeen === 0) bad.push("no in-the-money row among the next best");
+  } catch (e) { bad.push("threw " + e.message.slice(0, 80)); }
+  await page.close();
+  return bad;
 }
 
 async function planProbe(body, name) {

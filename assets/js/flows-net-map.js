@@ -319,14 +319,15 @@
       const hit = new Set(all.filter((r, i) => M.paths[i].ids.includes(sel)));
       const rows = all.filter((r) => hit.has(r)).concat(all.filter((r) => !hit.has(r)));
       const note = sel && hit.size && hit.size < all.length ? "Paths through " + shortOf(sel) + " first, then by premium" : null;
-      const cap = Math.max(4, Math.floor((H - 40) / 30) - (note ? 1 : 0));
       const tall = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+      const room = H - 31 - (note ? 22 : 0), btn = tall ? 44 : 28;
+      const costOf = (r) => (tall && r.fold ? 45 : 30);
+      const whole = rows.reduce((n, r) => n + costOf(r), 0);
+      const budget = whole <= room ? whole : room - btn;
       const shown = [];
-      for (let used = 0; shown.length < rows.length; ) {
-        const cost = tall && rows[shown.length].fold ? 45 : 30;
-        if (shown.length >= (tall ? 2 : 4) && used + cost > cap * 30 - (tall ? 14 : 0)) break;
+      for (let used = 0; shown.length < rows.length && (!shown.length || used + costOf(rows[shown.length]) <= budget); ) {
+        used += costOf(rows[shown.length]);
         shown.push(rows[shown.length]);
-        used += cost;
       }
       const tb = h("div", { class: "nm-tw" }, h("table", { class: "nm-tbl" }, note ? h("caption", null, note) : null,
         h("thead", null, h("tr", null, ["Sector", "Side", "Name", LAYER[mode][3], "Premium", "Share"].map((c, i) => h("th", { scope: "col", class: i > 3 ? "c-num" : null }, c)))),

@@ -178,7 +178,7 @@
   letter-spacing: 0;
 }
 .flows-body[data-design="2"] .bd-meta:empty, .flows-body[data-design="2"] .hm-meta:empty, .flows-body[data-design="2"] .mk-meta:empty, .flows-body[data-design="2"] .fd-meta:empty { display: none; }
-.flows-body[data-design="2"] :is(.hm-meta, .mk-meta, .fd-meta) > * + *, .flows-body[data-design="2"] .hm-head #hmStale:not(:first-child) { margin-left: 12px; }
+.flows-body[data-design="2"] :is(.hm-meta, .fd-meta) > * + *, .flows-body[data-design="2"] .hm-head #hmStale:not(:first-child) { margin-left: 12px; }
 @media (min-width: 900px) {
   .flows-body[data-design="2"] .bd-meta, .flows-body[data-design="2"] .hm-meta, .flows-body[data-design="2"] .mk-meta, .flows-body[data-design="2"] .fd-meta { flex: 1 1 0; width: 0; }
 }

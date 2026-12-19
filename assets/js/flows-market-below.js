@@ -181,7 +181,7 @@
 
   function lensContext(moves) {
     const abs = moves.filter((x) => !x.event).map((x) => Math.abs(x.m)).sort((a, b) => a - b), k = abs.length >> 1;
-    return abs.length ? "Median |m| " + ((abs[k] + abs[abs.length % 2 ? k : k - 1]) / 2).toFixed(1) + " IV-days; " + abs.filter((v) => v > 3).length + " of " + abs.length + " beyond 3." : null;
+    return abs.length ? "Median move " + ((abs[k] + abs[abs.length % 2 ? k : k - 1]) / 2).toFixed(1) + " IV-days; " + abs.filter((v) => v > 3).length + " of " + abs.length + " beyond 3." : null;
   }
 
   function ivList(title, said, ranked, waiting) {
@@ -767,16 +767,17 @@
       if (!newGate(host, regime, "the index volatility curve", 240)) host.append(emptyLine("pending", "The live volatility layer has not published a curve yet.", "volatility", 240));
       return;
     }
-    const spy = idx.SPY || idx[names[0]];
+    const baseName = idx.SPY ? "SPY" : names[0], spy = idx[baseName];
     const shape = spy.shape || (spy.ts === null ? null : spy.ts < 0 ? "contango" : spy.ts > 0 ? "backwardation" : "flat");
     const ic = reg && reg.impliedCorrelation && reg.impliedCorrelation.byIndex ? reg.impliedCorrelation.byIndex : {};
     const rho = ic.SPY && ic.SPY.status === "ok" ? ic.SPY : null;
     const vrp = spy.iv30 !== null && spy.rv !== null ? spy.iv30 - spy.rv : null;
+    const rhoS = rho ? isNum(rho.rho).toFixed(2) : DASH;
     host.append(UI.metrics([
-      UI.metric("IV 30d", spy.iv30 === null ? DASH : F.pct(spy.iv30, 1), { sub: "SPY" + (spy.ivp === null ? "" : " · " + spy.ivpWord + " " + Math.round(spy.ivp)) }),
+      UI.metric("IV 30d", spy.iv30 === null ? DASH : F.pct(spy.iv30, 1), { sub: baseName + (spy.ivp === null ? "" : " · " + spy.ivpWord + " " + Math.round(spy.ivp)) }),
       UI.metric(spy.rvWord, spy.rv === null ? DASH : F.pct(spy.rv, 1), { sub: vrp === null ? null : "IV − RV " + F.pts(vrp) + " pts" }),
       UI.metric("Term", shape ? cap1(shape) : DASH, { tone: shape === "backwardation" ? "warn" : null, sub: spy.ts === null ? null : "30/90 " + F.pct(spy.ts, 1, true) }),
-      UI.metric("Correlation", rho ? isNum(rho.rho).toFixed(2) : DASH, { sub: rho && isNum(rho.dispersion) !== null ? "dispersion " + F.pts(rho.dispersion) + " pts" : null, state: rho ? null : rowState(regime, ic.SPY, "Implied correlation") }),
+      UI.metric("Correlation", rhoS, { sub: rho && isNum(rho.dispersion) !== null ? "dispersion " + F.pts(rho.dispersion) + " pts" : null, state: rho ? null : rowState(regime, ic.SPY, "Implied correlation") }),
     ], { min: 100 }));
     const COL = { SPY: "--s-blue", QQQ: "--s-purple", IWM: "--s-teal" };
     const plot = h("div", { class: "mk-term" });
@@ -791,9 +792,9 @@
     staleMark("mkVolCard", useLive ? lv.session : reg && reg.sessionDate, "volatility");
     infoInto("mkVolCard", "volatility", () => ({
       title: "Volatility", lead: "The index ETFs' fixed-tenor implied volatility stands in for the VIX curve, which the feed plan does not serve.",
-      facts: [["Source", useLive ? "live:vol" : "regime"], ["Implied correlation QQQ", ic.QQQ && ic.QQQ.status === "ok" ? isNum(ic.QQQ.rho).toFixed(3) : DASH],
+      facts: [["Source", useLive ? "live:vol" : "regime"], ["Implied correlation SPY", rhoS], ["Implied correlation QQQ", ic.QQQ && ic.QQQ.status === "ok" ? isNum(ic.QQQ.rho).toFixed(3) : DASH],
         ["SPY coverage", rho ? F.pct(rho.coverage, 0) : null], ["Holdings as of", rho ? rho.weightsAsOf : null]],
-      notes: ["Contango (a rising curve) is the calm shape; an inverted front is stress.",
+      notes: ["The tiles read " + baseName + "; the chart draws SPY, QQQ and IWM.", "RV is " + baseName + "'s realized volatility, from daily returns.", "IV − RV is implied less realized, in volatility points.", "Contango (a rising curve) is the calm shape; an inverted front is stress.",
         "Implied correlation is the index variance left after the members' own variances, over what perfect correlation would add; dispersion is the members' weighted 30-day IV less the index's, in volatility points."],
     }));
   }

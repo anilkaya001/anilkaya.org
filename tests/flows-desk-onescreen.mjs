@@ -70,6 +70,10 @@ async function sweep(page, label, w) {
     }
     if (w >= 1024 && m.bar > 112) bad.push(`${label} ${v}: bar ${m.bar}px over 112`);
     if (w < 640 && m.bar > 150) bad.push(`${label} ${v}: bar ${m.bar}px over 150`);
+    if (v === "lines" && w >= 1440) {
+      const cut = await page.evaluate(() => [...document.querySelectorAll("#dkList .dk-row:not([hidden]) .dk-prem .dk-sub")].filter((n) => n.getBoundingClientRect().height > 0 && n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
+      if (cut.length) bad.push(`${label} ${v}: Premium sub-line cut: ${[...new Set(cut)].join("; ")}`);
+    }
     if (v === "lines" && await page.locator("#dkShowAll").isVisible()) {
       await page.locator("#dkShowAll").click();
       await page.waitForSelector(".dk-all-dlg[open]");
@@ -223,6 +227,7 @@ try {
   const SRC = (rel) => fs.readFileSync(new URL(rel, REPO), "utf8");
   const MUT = [
     ["an unfitted lines list", "assets/js/flows-desk.js", [["while (shown > 1 && box.scrollHeight > box.clientHeight + 1) rows[--shown].hidden = true;", "void shown;"]]],
+    ["a Premium sub-line that spells the buying-power limit out", "assets/js/flows-desk-calls.js", [["sc.limited ? groupN(sc.n) + \" of \" + groupN(sc.asked) + \" · cash\" : groupN(sc.n) + \" × · bid \"", "sc.limited ? sc.n + \" × of \" + sc.asked + \" · limited by buying power\" : groupN(sc.n) + \" × · bid \""]]],
     ["an active panel left inert", "assets/js/flows-desk.js", [["panels[x].inert = !on;", "panels[x].inert = true;"]]],
     ["inactive panels stay interactive", "assets/js/flows-desk.js", [["panels[x].inert = !on;", "panels[x].inert = false;"]]],
     ["a fixed 300 px chart on a short stage", "assets/js/flows-desk.js", [["if (!(stage > 0)) return w < 600 ? 240 : 300;", "return 420;"]]],

@@ -432,7 +432,7 @@
     pending: { g: "pending", word: "Pending" },
     quiet: { g: "quiet", word: "Quiet" },
     withheld: { g: "withheld", word: "Withheld" },
-    unavailable: { g: "unavailable", word: "Not on card" },
+    unavailable: { g: "unavailable", word: "Unavailable" },
   });
   const ORDER = ["unavailable", "withheld", "pending", "stale", "quiet", "ok"];
 

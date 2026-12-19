@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "537";
+export const ASSET_VERSION = "538";
 
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
@@ -527,6 +527,7 @@ export function aboutPage({ positioning = false, waterfall = false } = {}) {
     <h1>Flows</h1>
     ${brandMark(null)}
     <p class="fx-doc-lede">Options-flow research for US equities. Flows reads what the options market did, writes down what it found, and shows how old each figure is and how it was measured.</p>
+    <p class="fx-doc-actions"><a class="flows-submit" href="/flows/login/">Sign in</a></p>
     <p class="fx-doc-release" id="fxRelease"><strong>Release ${RELEASE}.</strong> The middle number counts visual and feature updates; the last counts performance and data updates.</p>
   </header>
   <section aria-labelledby="aFilm">
@@ -901,9 +902,11 @@ export function deskPage({ username = "" } = {}) {
       <p data-k="annualized">Time value over the collateral, scaled by 365 over the days to expiry: a convention for comparing tenors, not a return anyone earns. A premium grows with the square root of time, not in proportion to it, so annualising a line of one to three days mostly ranks shortness. The per-week figure in a line&#39;s disclosure is the same yield scaled to seven days. Every line assumes the option is held to expiry: an in-the-money call whose time value is below a dividend paid before expiry, or a deep in-the-money put whose time value is below the interest on its strike, is likely to be assigned early, and its annualised figure then overstates what is earned.</p>
       <p data-k="cushion">Distance from spot to breakeven in units of the move a volatility prices over the line&#39;s remaining life. Not a probability. A line&#39;s disclosure states the volatility its cushion is measured in, inverted from the mid at the forward the chain&#39;s own put-call parity places for that expiry (else the card&#39;s implied carry, else the interest rate alone), and the one delta, win % and EV use, inverted from the mid at the card&#39;s forward with its dividend yield. The two forwards agree where the card sees what the chain sees; a name with a dividend the card lacks, or one that is costly to borrow, can differ by well over a hair, and the line&#39;s Forward fact says which forward the cushion used.</p>
       <p data-k="t-ann">Time-value yield, annualised: the bid less any intrinsic value, over the collateral, scaled by 365 over the days to expiry.</p>
+      <p data-k="t-ann-sc">Time value ÷ collateral, annualised on 365 days. A ratio, not a cash yield.</p>
       <p data-k="t-pq">Chance the position ends in profit under the risk-neutral density of the card&#39;s smile shape levelled to this contract&#39;s implied volatility, or flat at it where the card lists no smile near the expiry. Not a forecast.</p>
       <p data-k="t-pp">Chance the position ends in profit under the real-world law this name&#39;s card publishes.</p>
       <p data-k="t-ev">Expected profit per contract sold into the bid, under the real-world law: the card&#39;s published volatility model with the forward as drift. Not a forecast.</p>
+      <p data-k="ev-rank">Lines follow the Rank by menu, not always EV; the top may be negative.</p>
       <p data-k="why-q">The engine bundle did not load.</p>
       <p data-k="why-fit">No implied volatility inverts from this contract&#39;s mid.</p>
       <p data-k="why-eng">The engine could not price this line.</p>
@@ -1069,6 +1072,7 @@ export function deskPage({ username = "" } = {}) {
       <p data-k="sc-cut-budget">Partial chain: the site&#39;s market-data budget ran out after {n} contracts; ranking covers these only and is not exact.</p>
       <p data-k="sc-why-fwd">The forward is too uncertain at this expiry to size the delta.</p>
       <p data-k="ev-measure">Expected profit per contract sold into the bid, per share times 100, under the real-world law: the card&#39;s published volatility model with the forward as drift. Not a forecast.</p>
+      <p data-k="ev-cell">Expected profit on the contracts sold into the bid: {c} each. Real-world law, not a forecast.</p>
       <p data-k="ev-implied">On the market&#39;s own pricing the same sale is worth {x} a contract: the bid against the smile&#39;s value, which is the half-spread given up by selling into the bid, plus any fit error.</p>
       <p data-k="sm-ex">Contracts on this expiry outlive the next earnings report — the level here is priced against a jump, not a diffusion.</p>
       <p data-k="sm-ex0">No earnings report falls before this expiry.</p>
@@ -1421,7 +1425,7 @@ export function rotationPage({ username = "" } = {}) {
     <div class="rt-title" data-fx-hero>
       <h1 id="fxTitle">Rotation</h1>
       <div class="rt-stamp" id="rtStamp"></div>
-      <div class="rt-chips"><span class="rt-chip">States, not a forecast</span></div>
+      <div class="rt-chips"><span class="rt-chip">Funds vs each other \u00b7 not a forecast</span></div>
       <button type="button" class="rt-ibtn" id="rtInfoBtn" aria-label="How to read this page" aria-haspopup="dialog">${glyph("info")}</button>
     </div>
     <div class="rt-seg3" role="tablist" aria-label="Panels" id="rtSeg3">
@@ -1463,6 +1467,7 @@ export function waterfallPage({ username = "", push = false } = {}) {
   <div class="wf" id="wf">
     <div class="wf-title" data-fx-hero>
       <h1 id="fxTitle">Waterfall</h1>
+      <span class="wf-sub">Option prints scored as they print</span>
       <div class="wf-stamp" id="wfStamp"><span class="wf-dot" data-state="pending" aria-hidden="true"></span><span id="wfStampT">Connecting</span></div>
     </div>
     <dl class="wf-strip" id="wfStrip">
@@ -1497,7 +1502,7 @@ export function waterfallPage({ username = "", push = false } = {}) {
         <div class="wf-footrow"><div class="wf-foot" id="wfFoot"></div><div class="wf-tools">
       <button type="button" class="wf-ibtn" id="wfPastBtn" aria-label="Past sessions" aria-haspopup="dialog" title="Past sessions">${glyph("cal")}</button>${bell ? `
       <button type="button" class="wf-ibtn" id="wfPushBtn" aria-label="Notifications" aria-haspopup="dialog" title="Notifications">${glyph("bell")}</button>` : ""}
-      <button type="button" class="wf-ibtn" id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog">${glyph("info")}</button>
+      <button type="button" class="wf-ibtn" id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog" title="How a print is scored">${glyph("info")}</button>
         </div></div>
       </section>
       <section class="ui-card ui-mod wf-aside" id="wfAside" aria-labelledby="wfAsideT">
@@ -1518,7 +1523,7 @@ export function waterfallPage({ username = "", push = false } = {}) {
   <dialog class="wf-dlg wf-past" id="wfPastDlg" aria-labelledby="wfPastT"><div class="dg"><h2 id="wfPastT">Past sessions</h2><div class="wf-pb" id="wfPastB"><p class="wf-pmsg" role="status">Reading the kept sessions…</p></div><div class="x"><button type="button" class="link" id="wfPastCsv" disabled>Download CSV</button><button type="button" class="link" id="wfPastX">Close</button></div></div></dialog>
   <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-export.js")}" data-css="${v("/assets/css/flows-waterfall-past.css")}"></i>
   <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-waterfall-past.js")}"></i>${bell ? `
-  <dialog class="wf-dlg wf-push" id="wfPushDlg" aria-labelledby="wfPushT"><div class="dg"><h2 id="wfPushT">Notifications</h2><div class="body"><p class="wf-pmsg" id="wfPushMsg" role="status">Reading this device.</p><p>When a cluster turns strong in the session, this device is told its ticker, side, score, premium and time in TRT. The message is encrypted for this device and passes through its browser's push service.</p></div><div class="x"><button type="button" class="link" id="wfPushOn" hidden>Turn on</button><button type="button" class="link" id="wfPushOff" hidden>Turn off</button><button type="button" class="link" id="wfPushTest" hidden>Send a test</button><button type="button" class="link" id="wfPushX">Close</button></div></div></dialog>
+  <dialog class="wf-dlg wf-push" id="wfPushDlg" aria-labelledby="wfPushT"><div class="dg"><h2 id="wfPushT">Notifications</h2><div class="body"><p class="wf-pmsg" id="wfPushMsg" role="status">Reading this device.</p><p>When a cluster turns strong in the session, this device is told its ticker, side, score, premium and time in TRT. The message is encrypted for this device and passes through its browser's push service.</p></div><div class="x"><button type="button" class="link" id="wfPushRetry" hidden>Try again</button><button type="button" class="link" id="wfPushOn" hidden>Turn on</button><button type="button" class="link" id="wfPushOff" hidden>Turn off</button><button type="button" class="link" id="wfPushTest" hidden>Send a test</button><button type="button" class="link" id="wfPushX">Close</button></div></div></dialog>
   <i hidden data-defer="fall-push" data-src="${v("/assets/js/flows-waterfall-push.js")}"></i>` : ""}
 `,
   });

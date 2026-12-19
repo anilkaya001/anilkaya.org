@@ -170,7 +170,7 @@
     const place = () => {
       rows.forEach((r, i) => { r.hidden = i >= n; });
       const hid = rows.length - n;
-      rest.textContent = hid ? fill(LAB.moreIn || "+{n} more {what} in Details", { n: hid, what }) : "";
+      rest.textContent = hid ? fill(LAB.moreIn || "+{n} more {what} in Show all", { n: hid, what }) : "";
       rest.hidden = !hid;
       if (m.more) m.more.hidden = !hid;
     };
@@ -627,7 +627,9 @@
     paintRecent();
     if (!why(DATA[key]) && S.expiry) await loadGreek(refresh);
     else {
-      stamp("flGreeks", DATA[key].body);
+      const none = why(DATA[key]) === "quiet";
+      stamp("flGreeks", none ? null : DATA[key].body);
+      if (none) { put("flGreeks", emptyBlock(NOTES.greekNone), ""); return; }
       put("flGreeks", blockOf(DATA[key]), h("span", null, NOTES.greekNeeds));
     }
   }

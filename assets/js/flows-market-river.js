@@ -577,7 +577,22 @@
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     if (mq.addEventListener) mq.addEventListener("change", onTheme);
 
-    const rebuild = () => { M = model(S.alerts, { universe: S.universe, breadth: S.breadth, tide: S.tide }); sel = null; hover = null; render(); };
+    const keepOf = (o) => {
+      if (!o) return null;
+      if (o.kind === "l") { const l = M.lanes.find((x) => x.name === o.l.name); return l ? { kind: "l", l } : null; }
+      const w = M.windows.find((x) => x.t === o.w.t && x.ms === o.w.ms && x.prem === o.w.prem && x.cp === o.w.cp);
+      return w ? { kind: "w", w } : null;
+    };
+    const rebuild = () => {
+      const old = sel, ae = document.activeElement, on = ae && hits.contains(ae) && ae.closest ? ae.closest(".mk-rv-hit, .mk-rv-lane") : null;
+      const heldHit = on && on.classList.contains("mk-rv-hit") ? on.getAttribute("data-i") : null, heldLane = on && on.classList.contains("mk-rv-lane") ? on.getAttribute("data-lane") : null;
+      M = model(S.alerts, { universe: S.universe, breadth: S.breadth, tide: S.tide });
+      sel = keepOf(old);
+      hover = null;
+      render();
+      const a = on ? (sel ? hits.querySelector(sel.kind === "w" ? '.mk-rv-hit[data-i="' + sel.w.i + '"]' : '.mk-rv-lane[data-lane="' + CSS.escape(sel.l.name) + '"]') : null) || (heldHit !== null ? hits.querySelector('.mk-rv-hit[data-i="' + CSS.escape(heldHit) + '"]') : hits.querySelector('.mk-rv-lane[data-lane="' + CSS.escape(heldLane) + '"]')) : null;
+      if (a) { quietFocus = true; a.focus({ preventScroll: true }); quietFocus = false; }
+    };
     const api = {
       take(alerts, st) {
         S.alerts = alerts && Array.isArray(alerts.rows) ? alerts : null;

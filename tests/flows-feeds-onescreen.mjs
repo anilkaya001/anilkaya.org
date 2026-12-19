@@ -238,6 +238,8 @@ async function reactProblems(page, label, seen) {
   await settle(page, "react");
   const a = await page.evaluate(REACT);
   const shown = a.ratio.all - a.ratio.cut;
+  const subs = await page.evaluate(() => [...document.querySelectorAll("#evReact p.fe-sub")].map((p) => ({ t: p.textContent, cut: p.classList.contains("fd-cut"), shown: p.getClientRects().length > 0 })));
+  if (!subs.length || subs.some((x) => x.cut || !x.shown)) bad.push(`${label}: the Reaction headings are cut or missing: ${JSON.stringify(subs)}`);
   if (shown > 1 && a.names.cut) bad.push(`${label}: the names list is cut by ${a.names.cut} while the ratio list still shows ${shown} rows`);
   const both = a.names.cut > 0 && a.ratio.cut > 0;
   const want = both ? "Show all" : a.ratio.cut || a.names.cut ? "Show all +" + (a.ratio.cut || a.names.cut) : null;
@@ -469,8 +471,8 @@ try {
   for (const [name, edits] of FEATURE_MUTANTS) {
     const seen = { both: 0, one: 0, cells: 0, multi: 0 };
     const bad = [];
-    for (const tweak of [null, NAMES_HEAVY]) {
-      const { context, page } = await open(browser, "events", SIZES[0], { "/assets/js/flows-feed-os.js": edits }, tweak);
+    for (const [size, tweak] of [[SIZES[0], null], [SIZES[0], NAMES_HEAVY], [SIZES[1], NAMES_HEAVY]]) {
+      const { context, page } = await open(browser, "events", size, { "/assets/js/flows-feed-os.js": edits }, tweak);
       bad.push(...await reactProblems(page, name, seen), ...(tweak ? [] : await weekProblems(page, name, seen)));
       await context.close();
     }

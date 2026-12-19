@@ -33,6 +33,10 @@
     breadth: "Breadth tick: positions raised less cut, over positions held.",
     shortVolume: "Short-sale volume is not short interest; a market maker's hedge is a short sale.",
     ftd: "Failures to deliver are published with a lag of about two weeks.",
+    filings: "▲ raised, ▼ cut; dollars at the report-date price, else shares.",
+    heat: "Green: more buyers than sellers. Red: more sellers. Deeper is lopsided. Hatched: no row.",
+    ftdOver: "Over 100% means more shares failed than trade on an average day.",
+    showing: "Showing {n} of the top {m}.",
   };
 
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -133,7 +137,7 @@
       if (!live.length) out.rotation = cell(DASH, null, STATE.quietRotation);
       else {
         const big = live.slice().sort((a, b) => (Math.abs(b.dW) - Math.abs(a.dW)) || cmp(a.s, b.s))[0];
-        out.rotation = cell(big.s + " " + fmtPts(big.dW, true), "Mean book weight, points", null, big.dW > 0 ? "up" : big.dW < 0 ? "down" : null);
+        out.rotation = cell(big.s + " " + fmtPts(big.dW, true), "Change in mean book weight, pp", null, big.dW > 0 ? "up" : big.dW < 0 ? "down" : null);
       }
     }
     const ins = p && p.insiders;
@@ -149,7 +153,7 @@
       out.fails = cell(DASH, null, sh && sh.why ? WHY[sh.why] : STATE.pending);
     } else {
       const n = (sh.ftd.sectors || []).reduce((a, x) => a + (num(x.heavy) || 0), 0);
-      out.fails = cell(n + (n === 1 ? " name" : " names"), "Failures at least 0.5% of 30-day volume", null);
+      out.fails = cell(n + (n === 1 ? " name" : " names"), "Failures at least 0.5% of average daily volume", null);
     }
     void expected;
     return out;
@@ -279,7 +283,7 @@
     for (const c of top || []) {
       const dir = c.du > 0 ? "up" : "dn";
       const label = c.dv !== null && c.dv !== undefined ? money(Math.abs(c.dv)) : shares(Math.abs(c.du)) + " sh";
-      const b = el("button", "pos-cp " + dir, null, { type: "button", "data-t": c.t, title: c.dv === null || c.dv === undefined ? "No price on the report date, so the change is in shares." : (c.du > 0 ? "Raised " : "Cut ") + shares(Math.abs(c.du)) + " shares" });
+      const b = el("button", "pos-cp " + dir, null, { type: "button", "data-t": c.t, "aria-label": (c.du > 0 ? "Raised " : "Cut ") + c.t + " " + label, title: c.dv === null || c.dv === undefined ? "No price on the report date, so the change is in shares." : (c.du > 0 ? "Raised " : "Cut ") + shares(Math.abs(c.du)) + " shares" });
       b.append(el("span", "a", c.du > 0 ? "▲" : "▼"), document.createTextNode(c.t + " " + label));
       wrap.append(b);
     }
@@ -293,7 +297,7 @@
     const sec = el("div", "pos-dsec");
     sec.append(el("h3", null, "Largest changes in its latest report"));
     if (!r.top || !r.top.length) sec.append(el("p", "pos-dline", r.top === null ? WHY.unread : "No change on record."));
-    else for (const c of r.top) sec.append(el("p", "pos-dline", c.t + " " + (c.du > 0 ? "▲ " : "▼ ") + shares(Math.abs(c.du)) + " shares" + (c.dv !== null && c.dv !== undefined ? ", " + money(Math.abs(c.dv)) : ", no price on the report date") + (c.sec ? " · " + c.sec : "")));
+    else for (const c of r.top) sec.append(el("p", "pos-dline", c.t + " " + (c.du > 0 ? "▲ raised " : "▼ cut ") + shares(Math.abs(c.du)) + " shares" + (c.dv !== null && c.dv !== undefined ? ", " + money(Math.abs(c.dv)) : ", no price on the report date") + (c.sec ? " · " + c.sec : "")));
     body.append(sec);
     openDialog($("posDrill"));
   }
@@ -338,7 +342,7 @@
       list.append(row);
     }
     body.append(list);
-    if (f.rows.some((r) => r.hf)) foot(body, "HF: hedge fund, as the feed tags it.");
+    foot(body, (f.rows.some((r) => r.hf) ? "HF: hedge fund, as the feed tags it. " : "") + FOOT.filings);
   }
 
   function heatGrid(sectors, days, hostW) {
@@ -357,7 +361,7 @@
         const d = s.days[i];
         const t = heatTone(d[1], d[2]);
         const c = el("span", "pos-hc", null, { "data-t": t, role: "gridcell" });
-        c.dataset.say = s.s + ", " + d[0] + ": " + (d[1] === null ? "no row" : d[1] + " buyers, " + d[2] + " sellers");
+        c.dataset.say = s.s + ", " + d[0] + ": " + (d[1] === null ? "no row" : d[1] + " buyers, " + d[2] + " sellers"); c.title = c.dataset.say;
         cells.append(c);
         line.push(c);
       }
@@ -380,7 +384,7 @@
     const c = rows[S.heatCur[0]][S.heatCur[1]];
     c.setAttribute("data-cur", "");
     live.textContent = c.dataset.say;
-    void heat;
+    live.hidden = !heat.clientWidth;
   }
 
   function netList(sectors) {
@@ -411,13 +415,13 @@
     }
     const wrap = el("div", "pos-ins");
     const heat = el("div", "pos-heat", null, { tabindex: "0", "aria-label": "Insider heat strip. Arrow keys move between cells." });
-    const live = el("p", "visually-hidden", "", { "aria-live": "polite" });
+    const live = el("p", "pos-sub", "", { "aria-live": "polite" });
     const host = el("div", null);
     host.style.display = "contents";
     heat.append(host);
     wrap.append(heat, netList(ins.sectors));
     body.append(wrap, live);
-    const note = (shown, total) => ins.window ? "Window " + ins.window.from + " to " + ins.window.to + " · " + ins.window.sessions + " sessions" + (shown < total ? ", strip shows last " + shown : "") + " · insider-days, so one insider can count twice. Net is (buyers - sellers) / (buyers + sellers); Trades counts filings." : null;
+    const note = (shown, total) => ins.window ? "Window " + ins.window.from + " to " + ins.window.to + " · " + ins.window.sessions + " sessions" + (shown < total ? ", strip shows last " + shown : "") + " · insider-days, so one insider can count twice. Net is (buyers - sellers) / (buyers + sellers); Trades counts filings." + (heat.clientWidth ? " " + FOOT.heat : "") : null;
     const draw = () => {
       const w = heat.clientWidth;
       const days = Math.max(10, Math.min(60, Math.floor((w - LABEL_W - 8) / CELL_MIN)));
@@ -433,6 +437,12 @@
       heatPlace(heat, live);
     };
     draw();
+    heat.addEventListener("click", (ev) => {
+      const c = ev.target.closest(".pos-hc");
+      if (!c) return;
+      S.heatCells.forEach((r, i) => { const j = r.indexOf(c); if (j >= 0) S.heatCur = [i, j]; });
+      heatPlace(heat, live);
+    });
     heat.addEventListener("keydown", (ev) => {
       const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[ev.key];
       if (!d || !S.heatCur) return;
@@ -462,7 +472,7 @@
   function topRows(list, cols, head, cls) {
     const box = el("div", "pos-tops");
     const h = el("div", "pos-trow pos-thead" + (cls ? " " + cls : ""));
-    for (const t of head) h.append(el("span", t === "Name" || t === "Sector" ? null : "n", t));
+    for (const t of head) h.append(el("span", t === "Name" || t === "Sector" ? null : "n", t, t === "Of avg. day" ? { title: "Failed shares over 30-day average daily volume. " + FOOT.ftdOver } : null));
     box.append(h);
     for (const r of list) {
       const row = el("div", "pos-trow" + (cls ? " " + cls : ""));
@@ -484,7 +494,7 @@
     pane.append(sectorBars(f.sectors, (s) => (num(s.notional) === null ? null : s.notional),
       (s) => (num(s.notional) === null ? [DASH, s.unpriced ? "no price" : "none read"] : [money(s.notional), s.heavy ? s.heavy + " heavy" : ""]), max));
     pane.append(topRows(f.top, (r) => [dayText(r.date).slice(5), whole(r.q), fmtRatio(r.share, 2), r.notional === null ? DASH : money(r.notional)].slice(0, 4),
-      ["Name", "Sector", "Settled", "Shares", "Of volume", "Notional"], "ftd"));
+      ["Name", "Sector", "Settled", "Shares", "Of avg. day", "Notional"], "ftd"));
     const unread = f.sectors.reduce((a, s) => a + (s.unread || 0), 0);
     pane.append(el("p", "pos-foot", unread + " names with no failure row in 21 days. " + FOOT.ftd));
     return pane;
@@ -574,8 +584,16 @@
       if (!box.clientHeight) continue;
       const rows = [...box.querySelectorAll(".pos-trow:not(.pos-thead)")];
       for (const r of rows) r.hidden = false;
+      const note = box.nextElementSibling;
+      const base = note.dataset.base || (note.dataset.base = note.textContent);
+      note.textContent = base;
       let n = rows.length;
-      while (n > 1 && box.scrollHeight > box.clientHeight + 1) { rows[--n].hidden = true; }
+      const cut = () => {
+        while (n > 1 && box.scrollHeight > box.clientHeight + 1) { rows[--n].hidden = true; }
+        note.textContent = (n < rows.length ? FOOT.showing.replace("{n}", n).replace("{m}", rows.length) + " " : "") + base;
+      };
+      cut();
+      cut();
     }
   }
 
@@ -616,7 +634,7 @@
     if (!ip) missing(ib, "unread");
     else {
       const pur = ip.reduce((a, r) => a + r[1], 0), sel = ip.reduce((a, r) => a + r[2], 0);
-      ib.append(el("p", "pos-dline", pur + " purchases and " + sel + " sales over " + ip.length + " filing dates. " + WHY.unit));
+      ib.append(el("p", "pos-dline", pur + " purchases and " + sel + " sales over " + ip.length + " filing dates."));
     }
     const pe = sec("Insiders on file");
     const pp = ps && ps.parts && ps.parts.ins && ps.parts.ins.x && ps.parts.ins.x.total !== undefined ? ps.parts.ins.x : null;

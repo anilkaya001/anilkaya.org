@@ -277,14 +277,16 @@
     const valueText = (it, v) => (!fin(v) ? UI.DASH : it.spec.id === "obv" ? F.num(v, true) : it.spec.range ? F.px(v, 1) : px2(v));
 
     function showState(state, reason, retry) {
+      const had = stateEl.contains(document.activeElement);
       stateEl.replaceChildren(UI.silent({ state, reason }, "Price chart", 200), h("p", { class: "fb-why" }, reason), retry ? h("button", { class: "ft-gbtn", type: "button", onclick: () => { cache.delete(S.tf); load(); } }, "Retry") : null);
       stateEl.hidden = false;
+      if (had) (stateEl.querySelector("button.ft-gbtn") || stateEl.querySelector("button")).focus();
       canvas.hidden = true;
       tell(null);
       over.hidden = true;
       read.textContent = "";
     }
-    function hideState() { stateEl.hidden = true; stateEl.replaceChildren(); canvas.hidden = false; over.hidden = false; }
+    function hideState() { const had = stateEl.contains(document.activeElement); stateEl.hidden = true; stateEl.replaceChildren(); canvas.hidden = false; over.hidden = false; if (had) canvas.focus(); }
 
     function fail(status, body) {
       const code = body && body.error && body.error.code;

@@ -47,6 +47,10 @@ export const FOOTERS = Object.freeze({
   breadth: "Breadth tick: positions raised less cut, over positions held.",
   shortVolume: "Short-sale volume is not short interest; a market maker's hedge is a short sale.",
   ftd: "Failures to deliver are published with a lag of about two weeks.",
+  filings: "▲ raised, ▼ cut; dollars at the report-date price, else shares.",
+  heat: "Green: more buyers than sellers. Red: more sellers. Deeper is lopsided. Hatched: no row.",
+  ftdOver: "Over 100% means more shares failed than trade on an average day.",
+  showing: "Showing {n} of the top {m}.",
 });
 
 export const HEADS = Object.freeze({

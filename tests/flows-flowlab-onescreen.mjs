@@ -79,9 +79,11 @@ async function showAll(browser) {
   const r = await s.page.evaluate(() => {
     const m = document.getElementById("flLitMarketM");
     const rows = document.querySelectorAll("#flLitMarketB tbody tr");
-    return { shown: [...rows].filter((q) => !q.hidden).length, all: rows.length, btn: m && !m.hidden };
+    return { shown: [...rows].filter((q) => !q.hidden).length, all: rows.length, btn: m && !m.hidden, rest: (document.querySelector("#flLitMarketB .fl-rest") || {}).textContent || "", label: m ? m.textContent : "" };
   });
+  if (!r.btn) bad.push("this fixture hides no rows, so Show all is not offered and the note is not checked");
   if (r.all > r.shown && !r.btn) bad.push("rows are hidden and Show all is not offered");
+  if (r.btn && !r.rest.includes(r.label)) bad.push("the note under the rows does not name the button " + r.label + ": " + r.rest);
   if (r.btn) {
     await s.page.click("#flLitMarketM");
     await settle(s.page, 200);

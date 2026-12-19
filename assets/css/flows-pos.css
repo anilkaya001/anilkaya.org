@@ -190,6 +190,7 @@
   .pos-ins { grid-template-columns: minmax(0, 1fr); }
   .pos-ins .pos-heat { display: none; }
   .pos-trow { grid-template-columns: minmax(56px, 0.8fr) minmax(0, 1fr) 64px 64px; }
+  .pos-foot { font-size: 11px; line-height: 14px; }
   .pos-trow > :nth-child(5) { display: none; }
   .pos-trow.vol { grid-template-columns: minmax(56px, 0.8fr) minmax(0, 1fr) 72px 56px; }
   .pos-trow.vol > :nth-child(4) { display: none; }

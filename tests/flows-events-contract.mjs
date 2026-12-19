@@ -982,6 +982,7 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
         const out = pop ? {
           lead: (pop.querySelector(".ui-lead") || {}).textContent || "",
           dts: [...pop.querySelectorAll("dt")].map((n) => n.textContent),
+          dds: [...pop.querySelectorAll("dd")].map((n) => n.textContent),
           how: d ? { open: d.open, summary: d.querySelector("summary").textContent, paras: d.querySelectorAll("p").length } : null,
           fits: pop.scrollHeight <= pop.clientHeight,
         } : null;
@@ -1065,6 +1066,30 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
        `the payload's own notes are kept behind one closed How it is measured fold (${noted.earnPop && noted.earnPop.how && noted.earnPop.how.paras} paragraphs of four)`);
     ok(noted.earnPop && noted.earnPop.lead === wide.earnPop.lead, "and the lead above it is the same short one");
     ok(wide.earnPop && wide.earnPop.fits, "and the popover does not scroll inside its own box");
+
+    ok(wide.earnPop && wide.earnPop.dts.includes("Sun, moon") && wide.earnPop.dds[wide.earnPop.dts.indexOf("Sun, moon")] === "before the open, after the close, where the feed states it",
+       "the Earnings popover says what the sun and the moon beside a name mean, where the feed states a time");
+    const TIMED = { ...CAL, earningsCalendar: { status: "ok", tonight: { rows: [{ t: "LONG", when: "postmarket" }, { t: "SHORT", when: "premarket" }, { t: "GATE", when: "unknown" }] } } };
+    const timed = await render(TIMED, { width: 2560, css: true });
+    deep(timed.errors, [], "the earnings rows render with stated times without throwing");
+    ok(/ reports [^\u00b7]* after the close \u00b7 priced /.test(timed.rows.LONG.title), "a name the feed calendar says reports after the close says so in its row title: " + timed.rows.LONG.title);
+    ok(/ reports [^\u00b7]* before the open \u00b7 priced /.test(timed.rows.SHORT.title), "and one before the open says that: " + timed.rows.SHORT.title);
+    ok(!/before the open|after the close/.test(timed.rows.GATE.title), "a time the feed does not state adds no words");
+    ok(!/before the open|after the close/.test(timed.rows.OPEN.title), "nor does a name with no calendar row");
+    eq(timed.rows.LONG.title.split(" \u00b7 ").length, wide.rows.LONG.title.split(" \u00b7 ").length, "and the title keeps its segments, the time riding inside the date's");
+    const SRCE = fs.readFileSync(path.join(ROOT, "assets/js/flows-events.js"), "utf8");
+    const TIME_JS = '(when === "premarket" ? " before the open" : when === "postmarket" ? " after the close" : "")';
+    ok(SRCE.split(TIME_JS).length === 2, "the planted builds change the page exactly once");
+    for (const [title, js, caught] of [
+      ["the two phrases swapped", SRCE.replace(TIME_JS, () => '(when === "premarket" ? " after the close" : when === "postmarket" ? " before the open" : "")'), (r) => !/after the close/.test(r.LONG.title)],
+      ["the time said for an unstated one too", SRCE.replace(TIME_JS, () => '(when === "premarket" ? " before the open" : " after the close")'), (r) => /after the close/.test(r.GATE.title)],
+      ["no time in the title", SRCE.replace(TIME_JS, () => '""'), (r) => !/after the close/.test(r.LONG.title)],
+    ]) {
+      const bad = await render(TIMED, { width: 2560, css: true, js });
+      ok(caught(bad.rows), "PLANTED WRONG BUILD, " + title + ": the titles differ from the real page's");
+    }
+    const noFact = await render(CAL, { width: 2560, css: true, js: SRCE.replace('["Sun, moon", "before the open, after the close, where the feed states it"],', () => "") });
+    ok(!noFact.earnPop.dts.includes("Sun, moon"), "PLANTED WRONG BUILD, the sun and moon fact deleted: the popover differs from the real page's");
 
     const pending = await render({ status: "pending" }, { css: true });
     const quiet = await render(
@@ -1393,11 +1418,18 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
         const tiles = [...box.querySelectorAll(".ui-metric")].map((m) => [m.querySelector(".ui-metric-l").textContent, m.querySelector(".ui-metric-n") ? m.querySelector(".ui-metric-n").textContent : null, (m.querySelector(".ui-metric-s") || {}).textContent || null]);
         const rowsOf = (label) => [...box.querySelectorAll('[aria-label^="' + label + '"] a.fe-rrow')].map((a) => [a.querySelector("b").textContent, ...[...a.querySelectorAll(".fu-v")].map((v) => v.textContent), a.getAttribute("href"), a.getAttribute("title")]);
         const tail = document.querySelector('#evReact > .fe-beyond[aria-label^="Names that reacted two or more"]');
-        return { tiles, rows: rowsOf("Names in their reaction session"), later: tail ? [...tail.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("title")]) : null, tail: tail ? tail.textContent.replace(/\s+/g, " ").trim() : null, cells: [...box.querySelectorAll("a.fe-rrow")].map((a) => { const v = [...a.querySelectorAll(".fu-v")].pop(); return [v.textContent, v.getAttribute("title"), v.getAttribute("aria-label")]; }), head: [...box.querySelectorAll(".fu-head")].map((h) => h.textContent.replace(/\s+/g, " ").trim()), silent: [...box.querySelectorAll(".ui-silent")].map((x) => x.textContent.replace(/\s+/g, " ").trim()), overflow: document.scrollingElement.scrollWidth > innerWidth, text: box.innerText };
+        const lead = box.firstElementChild;
+        return { lead: lead ? [lead.tagName, lead.className, lead.textContent, lead.getAttribute("aria-label")] : null, tails: document.querySelectorAll('#evReact > .fe-beyond[aria-label^="Names that reacted two or more"]').length, tiles, rows: rowsOf("Names in their reaction session"), later: tail ? [...tail.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("title")]) : null, tail: tail ? tail.textContent.replace(/\s+/g, " ").trim() : null, cells: [...box.querySelectorAll("a.fe-rrow")].map((a) => { const v = [...a.querySelectorAll(".fu-v")].pop(); return [v.textContent, v.getAttribute("title"), v.getAttribute("aria-label")]; }), head: [...box.querySelectorAll(".fu-head")].map((h) => h.textContent.replace(/\s+/g, " ").trim()), silent: [...box.querySelectorAll(".ui-silent")].map((x) => x.textContent.replace(/\s+/g, " ").trim()), overflow: document.scrollingElement.scrollWidth > innerWidth, text: box.innerText };
       });
       if (out && out.silent.length) out.why = await disclose(page, "#evReact .fe-recent .ui-silent button");
       await page.close();
       return { box: out, errors };
+    };
+    const subsOf = async (payload, js = null) => {
+      const { page, errors } = await openEvents(browser, payload, { width: 1440, css: true, js });
+      const out = await page.evaluate(() => [...document.querySelectorAll("#evReact p.fe-sub")].map((p) => [p.textContent, p.parentElement.id, p.nextElementSibling ? p.nextElementSibling.className : null, p.nextElementSibling ? p.nextElementSibling.textContent.replace(/\s+/g, " ").trim() : null]));
+      await page.close();
+      return { subs: out, errors };
     };
     const ok1 = await read(withRecent(OK));
     deep(ok1.errors, [], "the reaction tab renders the reacted-lately block without throwing");
@@ -1411,6 +1443,18 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     ok(/^Reacted 2\u20135 sessions ago, with the move on their reaction day not carried here\. 2 sessions: RDD \u00b7 4 sessions: REE \(time not stated\)$/.test(ok1.box.tail), "worded as the range it covers and the reason there is no move, and a name whose report time is not stated says so beside it: " + ok1.box.tail);
     ok(/reacted 2 sessions ago$/.test(ok1.box.later[0][2]), "each name's title says its age");
     ok(/reacted 4 sessions ago, report time not stated, so it may be one session older$/.test(ok1.box.later[1][2]), "and a name whose time is not stated says in its title that its age is the later of two");
+    deep(ok1.box.lead, ["P", "fe-sub", "Reacted lately", null], "the reacted-lately block opens on one short heading with no label, before its three counts");
+    const both = await subsOf(withRecent(OK));
+    deep(both.errors, [], "the two headings render without throwing");
+    deep(both.subs.map((x) => x[0]), ["Reacted lately", "Realized against the priced move"], "the Reaction tab names its two blocks, so they do not read as one table");
+    ok(/ui-metrics/.test(both.subs[0][2]) && /Reaction session/.test(both.subs[0][3]), "the first heading sits directly above the day-move counts");
+    ok(both.subs[1][1] === "evReact" && /ui-metrics/.test(both.subs[1][2]) && /Realized ÷ implied/.test(both.subs[1][3]), "and the second directly above the Realized ÷ implied tiles");
+    eq(ok1.box.tails, 1, "the headings carry no label, so the tail of older names is still the one labelled line");
+    const noRecent = await subsOf(JSON.parse(JSON.stringify(base)));
+    deep(noRecent.subs.map((x) => x[0]), ["Realized against the priced move"], "with no reacted-lately block only the second heading is drawn");
+    const silentReact = JSON.parse(JSON.stringify(withRecent(OK)));
+    silentReact.earningsCalendar.reaction = { status: "ok", n: 0, rows: [] };
+    deep((await subsOf(silentReact)).subs.map((x) => x[0]), ["Reacted lately"], "and with a silent reaction block only the first heading shows");
     ok(!/Aug 24|reported|tape/i.test(ok1.box.text), "and says nothing of a date it does not hold, of a report time it does not know or of a tape");
     eq(ok1.box.overflow, false, "with no sideways scroll at 1440");
     const narrow = await read(withRecent(OK), 390);
@@ -1428,6 +1472,17 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
       ok(SRC.split(from).length === 2, "the planted build changes the page exactly once: " + title);
       const bad = await read(withRecent(OK), 1440, SRC.replace(from, () => to));
       ok(caught(bad.box), "PLANTED WRONG BUILD, " + title + ": the tail or its titles differ from the real page's");
+    }
+    const H1 = 'sub("Reacted lately")', H2 = 'sub("Realized against the priced move")';
+    for (const [title, js] of [
+      ["the two headings swapped", SRC.replace(H1, () => "@@").replace(H2, () => H1).replace("@@", () => H2)],
+      ["the second heading dropped", SRC.replace(H2 + ",\n", () => "")],
+      ["the first heading dropped", SRC.replace(H1 + ", ", () => "")],
+      ["the headings back under the fitter's note class", SRC.replaceAll('class: "fe-sub"', () => 'class: "fe-beyond"')],
+    ]) {
+      ok(js !== SRC, "the planted build changes the page: " + title);
+      const bad = await subsOf(withRecent(OK), js);
+      ok(JSON.stringify(bad.subs.map((x) => x[0])) !== JSON.stringify(both.subs.map((x) => x[0])), "PLANTED WRONG BUILD, " + title + ": the headings differ from the real page's");
     }
     const withRule = { ...JSON.parse(JSON.stringify(base)), recent: OK };
     withRule.earningsCalendar.reaction.rule = "Realized move over the implied move, less one.";
