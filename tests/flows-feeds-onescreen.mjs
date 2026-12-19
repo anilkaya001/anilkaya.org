@@ -127,6 +127,58 @@ async function sweep(page, label) {
   return bad;
 }
 
+const CUTS = () => {
+  const m = document.querySelector(".fd-mod[data-on]");
+  const b = m.querySelector(":scope > .fd-body") || m;
+  const btn = m.querySelector(".fd-all");
+  const rows = [...b.querySelectorAll(".fd-cut")].filter((e) => !e.matches(".fe-beyond, .ui-legend")).length;
+  const all = b.querySelectorAll(".fd-cut").length;
+  return { rows, all, text: btn ? btn.textContent : null, shown: !!btn && !btn.hidden };
+};
+const wantLabel = (c) => (c.rows ? "Show all +" + c.rows : "Show all");
+
+async function labelProblems(page, label) {
+  const bad = [];
+  const tabs = await page.$$eval("#fdTabs [role=tab]", (l) => l.map((t) => t.dataset.tab));
+  for (const t of tabs) {
+    await page.click(`#fdT-${t}`);
+    await page.waitForTimeout(350);
+    const c = await page.evaluate(CUTS);
+    if (c.shown && c.text !== wantLabel(c)) bad.push(`${label} ${t}: the button reads "${c.text}" with ${c.rows} rows cut`);
+    if (!c.shown && c.all) bad.push(`${label} ${t}: ${c.all} elements are cut and no button offers them`);
+  }
+  return bad;
+}
+
+async function resizeProblems(browser, label) {
+  const bad = [];
+  const tall = [...SIZES].sort((a, b) => b.height - a.height)[0], short = [...SIZES].sort((a, b) => a.height - b.height)[0];
+  const { context, page } = await open(browser, "events", tall);
+  await page.click("#fdT-earn");
+  await page.waitForTimeout(400);
+  const before = await page.evaluate(CUTS);
+  await page.setViewportSize({ width: short.width, height: short.height });
+  await page.waitForFunction((n) => {
+    const m = document.querySelector(".fd-mod[data-on]");
+    return [...m.querySelectorAll(":scope > .fd-body .fd-cut")].filter((e) => !e.matches(".fe-beyond, .ui-legend")).length !== n;
+  }, before.rows, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(CUTS);
+  if (after.rows <= before.rows) bad.push(`${label}: the shorter window cuts ${after.rows} rows against ${before.rows}`);
+  if (after.text !== wantLabel(after)) bad.push(`${label}: after the resize the button reads "${after.text}" with ${after.rows} rows cut`);
+  if (after.text === before.text) bad.push(`${label}: the label did not change with the cut count (${before.text})`);
+  await page.setViewportSize({ width: tall.width, height: tall.height });
+  await page.waitForFunction((n) => {
+    const m = document.querySelector(".fd-mod[data-on]");
+    return [...m.querySelectorAll(":scope > .fd-body .fd-cut")].filter((e) => !e.matches(".fe-beyond, .ui-legend")).length === n;
+  }, before.rows, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  const back = await page.evaluate(CUTS);
+  if (back.rows !== before.rows || back.text !== wantLabel(back)) bad.push(`${label}: back at the tall size the button reads "${back.text}" with ${back.rows} rows cut`);
+  await context.close();
+  return { bad, before, after };
+}
+
 async function dialogs(page, label) {
   const bad = [];
   const tabs = await page.$$eval("#fdTabs [role=tab]", (l) => l.map((t) => t.dataset.tab));
@@ -136,8 +188,14 @@ async function dialogs(page, label) {
     await page.waitForTimeout(350);
     if (process.env.DBG) console.log(label, t, await page.evaluate(() => { const b = document.querySelector(".fd-mod[data-on] .fd-body"); if (!b) return "nobody"; return document.querySelectorAll(".fd-cut").length + " cut " + document.querySelectorAll(".fd-all").length + " btn |" +b.clientHeight + "/" + b.scrollHeight + " " + b.innerHTML.slice(0, 120); }));
     const btn = page.locator(".fd-mod[data-on] .fd-all:not([hidden])");
-    if (!(await btn.count()) || !(await btn.first().isVisible())) continue;
+    if (!(await btn.count()) || !(await btn.first().isVisible())) {
+      const none = await page.evaluate(CUTS);
+      if (none.all) bad.push(`${label} ${t}: ${none.all} elements are cut and no button offers them`);
+      continue;
+    }
     seen++;
+    const cuts = await page.evaluate(CUTS);
+    if (cuts.text !== wantLabel(cuts)) bad.push(`${label} ${t}: the button reads "${cuts.text}" with ${cuts.rows} rows cut`);
     await btn.first().click();
     await page.waitForSelector("dialog[open]");
     const g = await page.evaluate(() => { const d = document.querySelector("dialog[open]"); const r = d.getBoundingClientRect(); return { h: r.height, w: r.width, ih: innerHeight, iw: innerWidth, sh: document.documentElement.scrollHeight, rows: d.querySelectorAll("li, tr, .ui-row, div").length }; });
@@ -194,6 +252,36 @@ try {
     const dashes = await page.evaluate(() => [...document.querySelectorAll("#evWeek .fe-cell")].filter((c) => /^\s*[—–-]\s*$/.test(c.textContent)).length);
     ok(dashes === 0, `no week cell is a bare dash (${dashes})`);
     await context.close();
+  }
+
+  {
+    const r = await resizeProblems(browser, "events earnings resize");
+    ok(!r.bad.length, `SHOW ALL COUNTS THE ROWS CUT: ${r.bad.join("; ")}`);
+    ok(r.before.rows > 0 && /^Show all \+\d+$/.test(r.before.text), `the Earnings list at the tall size cuts rows and says how many (${r.before.text})`);
+  }
+
+  const LABEL_MUTANTS = [
+    ["the count is never added up", [["hid += step;", ""]]],
+    ["the label is fixed at Show all", [['btn.textContent = hid ? "Show all +" + hid : "Show all";', 'btn.textContent = "Show all";']]],
+    ["the label is written once and never again", [['btn.textContent = hid ? "Show all +" + hid : "Show all";', 'if (!btn.dataset.s) { btn.dataset.s = "1"; btn.textContent = hid ? "Show all +" + hid : "Show all"; }']]],
+  ];
+  for (const [name, edits] of LABEL_MUTANTS) {
+    const patch = { "/assets/js/flows-feed-os.js": edits };
+    const { context, page } = await open(browser, "events", SIZES[0], patch);
+    const bad = await labelProblems(page, name);
+    await context.close();
+    const rz = await (async () => {
+      const tall = [...SIZES].sort((a, b) => b.height - a.height)[0], short = [...SIZES].sort((a, b) => a.height - b.height)[0];
+      const o = await open(browser, "events", tall, patch);
+      await o.page.click("#fdT-earn");
+      await o.page.waitForTimeout(400);
+      await o.page.setViewportSize({ width: short.width, height: short.height });
+      await o.page.waitForTimeout(1200);
+      const c = await o.page.evaluate(CUTS);
+      await o.context.close();
+      return c.text !== wantLabel(c);
+    })();
+    ok(bad.length > 0 || rz, `PLANTED WRONG BUILD FAILS: ${name}`);
   }
 
   const MUTANTS = [

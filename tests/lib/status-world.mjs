@@ -142,6 +142,8 @@ export function opsFor(over = {}, { part = null } = {}) {
     FLOWS_RT_SOCKET_HOURS: "session", FLOWS_READ_MODE: "on", FLOWS_LIVE_MODE: "actions", FLOWS_OPS: "on", FLOWS_READY: "on", FLOWS_HEALTH: "on", ...(over.env || {}) }, NOW, results, { part, meter: over.meter || null });
 }
 
+export const opsDown = (part = null) => opsBody({ FLOWS_OPS: "on" }, NOW, null, { part });
+
 export const world = () => ({
   "/api/rt/status": { body: RAIL },
   "/api/flows/meta": { body: META },

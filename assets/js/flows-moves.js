@@ -419,7 +419,7 @@
     if (S.hz === null) notes.push(NO_HORIZON);
     else if (M.j === null) notes.push(STALE_HORIZON);
     else if (!S.rdOn) notes.push(NO_RD);
-    $("mvFnote").textContent = [M.capMax > 0 ? "" : "No market cap is published, so every dot is the smallest size.", ...notes, M.sg.m ? M.sg.flagged + " of " + M.sg.tested + " tested " + (M.sg.flagged === 1 ? "name is" : "names are") + " beyond the usual after correction." : SIG_FOOT_NONE].filter(Boolean).join(" ");
+    $("mvFnote").textContent = [M.capMax > 0 ? "" : "No market cap is published, so every dot is the smallest size.", ...notes, M.sg.m ? M.sg.flagged + " of " + M.sg.tested + " tested " + (M.sg.flagged === 1 ? "name is" : "names are") + " beyond the usual, among " + M.sg.m + " counted." : SIG_FOOT_NONE].filter(Boolean).join(" ");
     $("mvLegend").innerHTML = '<span><i class="u">▲</i>up</span><span><i class="d">▼</i>down</span><span><i>◆</i>flat</span><span><i>◌</i>' + esc(ringText()) + '</span><span><i>■</i>pinned index fund</span>';
   }
 

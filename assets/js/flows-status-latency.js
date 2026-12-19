@@ -132,7 +132,7 @@
       (clipped ? " The largest age ran past the top on " + count(clipped, "pass", "passes") + "; every figure is in Details." : ""));
     const key = [t.length, t[t.length - 1], p90[p90.length - 1], mx[mx.length - 1], line, host.clientHeight, host.clientWidth].join("|");
     if (key === drawn && $("stSessionChart") && $("stSessionChart").firstChild) return;
-    fill(host, ...parts, legend, wrap, text);
+    host.replaceChildren(...parts, legend, wrap, text);
     const cs = getComputedStyle(host);
     const gap = parseFloat(cs.rowGap) || 0;
     const room = Math.floor(host.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0) - legend.offsetHeight - text.offsetHeight - 2 * gap - 8);

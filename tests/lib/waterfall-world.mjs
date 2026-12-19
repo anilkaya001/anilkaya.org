@@ -126,9 +126,9 @@ export function rail(page, s, o = {}) {
   return R;
 }
 
-export async function openWaterfall(browser, { viewport = { width: 1440, height: 820 }, design = true, rows = null, meta = null, state = "live", reduced = false, rail: railOff = false, served = {}, hash = "", push = false, before = null } = {}) {
+export async function openWaterfall(browser, { viewport = { width: 1440, height: 820 }, design = true, rows = null, meta = null, state = "live", reduced = false, rail: railOff = false, served = {}, hash = "", push = false, before = null, touch = false } = {}) {
   const s = rows && meta ? { rows, meta } : session();
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: reduced ? "reduce" : "no-preference" });
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch, reducedMotion: reduced ? "reduce" : "no-preference" });
   const page = await ctx.newPage();
   const R = rail(page, s);
   await page.addInitScript(() => {

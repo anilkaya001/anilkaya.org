@@ -179,6 +179,7 @@ try {
     await view(page, "rotation");
     out.chg = await page.evaluate(() => [...document.querySelectorAll("#posRot .pos-row")].map((r) => [r.dataset.s, r.querySelector(".chg").textContent]));
     await view(page, "filings");
+    out.hfFoot = await page.evaluate(() => { const f = document.querySelector("#posFilCardB .pos-foot"); return f ? f.textContent : null; });
     out.chips = await page.evaluate(() => [...document.querySelectorAll("#posFilCardB .pos-cp")].map((c) => ({ t: c.dataset.t, text: c.textContent, title: c.title })));
     const chip = page.locator("#posFilCardB .pos-cp").first();
     const label = await chip.getAttribute("data-t");
@@ -190,6 +191,7 @@ try {
     out.focus = await page.evaluate(() => (document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.t : null));
     out.label = label;
     await view(page, "short");
+    out.volHead = await page.evaluate(() => ({ title: document.querySelector("#posVolPane h3").textContent, cols: [...document.querySelectorAll("#posVolPane .pos-thead span")].map((x) => x.textContent) }));
     out.legend = await page.evaluate(() => [...document.querySelectorAll(".pos-leg span")].map((x) => x.textContent));
     await ctx.close();
     return out;
@@ -211,6 +213,39 @@ try {
   }
   eq(clean.focus, clean.label, "closing the drill returns focus to the chip");
   eq(clean.legend.length, six, "the venue legend lists the six largest venues and Other venues, none dropped");
+  eq(clean.volHead, { title: "Short-sale volume \u00b7 to " + P.shorts.venues.asOf, cols: ["Name", "Sector", "Latest", "10 days", "Venues"] }, "THE SHORT-SALE VOLUME PANE NAMES ITS DAY AND HEADS THE COLUMN AS EACH NAME'S LATEST DAY, NOT TODAY");
+  eq(clean.hfFoot, "HF: hedge fund, as the feed tags it.", "THE FILINGS CARD DEFINES THE HF BADGE WHERE A KEYBOARD OR TOUCH READER CAN SEE IT");
+  {
+    const noHf = payload();
+    for (const r of noHf.filings.rows) r.hf = false;
+    const { ctx, page } = await openPos(browser, 1440, 820, { body: noHf });
+    await view(page, "filings");
+    eq(await page.locator("#posFilCardB .pos-foot").count(), 0, "with no badge drawn the filings card prints no legend for it");
+    await ctx.close();
+  }
+  const insProbe = async (o = {}) => {
+    const bad = [];
+    const need = (c, m) => { if (!c && bad.length < 6) bad.push(m); };
+    const read = (page) => page.evaluate(() => ({ n: document.querySelector(".pos-hrow") ? document.querySelectorAll(".pos-hrow")[0].querySelectorAll(".pos-hc").length : null, foot: (document.querySelector("#posInsCardB .pos-foot") || {}).textContent || "" }));
+    const { ctx, page } = await openPos(browser, 1440, 820, o);
+    await view(page, "insiders");
+    const total = P.insiders.window.sessions;
+    const w1 = await read(page);
+    need(w1.n === total && !w1.foot.includes("strip shows"), "at 1440 the strip shows the whole window and the footer does not say it is cut: " + JSON.stringify(w1));
+    need(w1.foot.startsWith("Window " + P.insiders.window.from + " to " + P.insiders.window.to + " \u00b7 " + total + " sessions"), "the footer still states the window");
+    for (const [w, h] of [[1024, 768], [820, 768]]) {
+      const before = w1.n;
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForFunction((n) => document.querySelectorAll(".pos-hrow")[0].querySelectorAll(".pos-hc").length !== n, before, { timeout: 5000 }).catch(() => {});
+      await page.waitForFunction(() => { const f = document.querySelector("#posInsCardB .pos-foot"); const n = document.querySelectorAll(".pos-hrow")[0].querySelectorAll(".pos-hc").length; return f && f.textContent.includes("strip shows last " + n); }, null, { timeout: 5000 }).catch(() => {});
+      const r = await read(page);
+      need(r.n !== null && r.n < total && r.foot.includes("60 sessions, strip shows last " + r.n + " \u00b7"), w + ": a strip cut to " + r.n + " of " + total + " says so in the footer, and the number follows the redraw: " + r.foot.slice(0, 90));
+      w1.n = r.n;
+    }
+    await ctx.close();
+    return bad;
+  };
+  eq(await insProbe(), [], "THE INSIDERS FOOTER SAYS THE STRIP SHOWS FEWER SESSIONS THAN THE WINDOW ONLY WHEN IT DOES, AND FOLLOWS A RESIZE");
 
   {
     const behind = async (session, now) => {
@@ -336,6 +371,11 @@ try {
     ["the drill not returning focus", { js: [["if (f && f.isConnected) f.focus();", "if (f && f.isConnected && document.activeElement) document.activeElement.blur();"]] }],
     ["a Filings chip in shares with a dollar sign", { js: [["shares(Math.abs(c.du)) + \" sh\";", "\"$\" + shares(Math.abs(c.du)) + \" sh\";"]] }],
     ["the venue legend dropping small segments", { js: [["...(other > 0 ? [[\"Other venues\", other]] : [])", ""]] }],
+    ["the volume column headed Today", { js: [["\"Latest\", \"10 days\"", "\"Today\", \"10 days\""]] }],
+    ["no date in the volume pane title", { js: [["(v && v.names ? \" \u00b7 to \" + dayText(v.asOf) : \"\")", "\"\""]] }],
+    ["no legend for the HF badge", { js: [["foot(body, \"HF: hedge fund, as the feed tags it.\");", "void 0;"]] }],
+    ["the cut strip not said in the footer", { js: [["      foot(body, note(shown, total));\n", ""]] }],
+    ["the footer always says the strip is cut", { js: [["(shown < total ? \", strip shows last \" + shown : \"\")", "\", strip shows last \" + shown"]] }],
     ["the stage scrolling", { css: ".pos-hero { min-height: 1000px; }\n" }],
     ["stale counted in weekdays", { js: [["return list.filter((d) => d > session && d <= expected).length;", "let n = 0; for (let t = Date.parse(session + \"T00:00:00Z\") + 864e5; t <= Date.parse(expected + \"T00:00:00Z\"); t += 864e5) { const w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) n++; } return n;"]] }],
   ];
@@ -349,6 +389,8 @@ try {
       const { ctx, page } = await openPos(browser, 1024, 768, { css });
       for (const tab of TABS) { await view(page, tab); const f = await fit(page); if (f.page > 0 || f.problems.length) bad = true; }
       await ctx.close();
+    } else if (title === "the cut strip not said in the footer" || title === "the footer always says the strip is cut") {
+      bad = (await insProbe({ js })).length > 0;
     } else if (title === "stale counted in weekdays") {
       const { ctx, page } = await openPos(browser, 1440, 820, { js, body: payload({ sessionDate: "2026-11-25" }), now: "2026-11-28T03:30:00Z" });
       if (await page.evaluate(() => Boolean(document.getElementById("posStamp").dataset.stale))) bad = true;
@@ -359,6 +401,8 @@ try {
       if (!o.chg.filter((r) => r[1] !== "—").every((r) => /^[▲▼◆] /.test(r[1]))) bad = true;
       if (o.focus !== o.label) bad = true;
       if (o.legend.length !== six) bad = true;
+      if (o.volHead.cols[2] !== "Latest" || !/ \u00b7 to \d{4}-\d{2}-\d{2}$/.test(o.volHead.title)) bad = true;
+      if (o.hfFoot !== "HF: hedge fund, as the feed tags it.") bad = true;
       for (const c of o.chips) if (c.title.startsWith("No price on the report date") ? c.text.includes("$") : !c.text.includes("$")) bad = true;
     }
     ok(bad, "PLANTED WRONG BUILD FAILS: " + title);

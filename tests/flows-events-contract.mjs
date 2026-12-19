@@ -1369,7 +1369,7 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
         const tiles = [...box.querySelectorAll(".ui-metric")].map((m) => [m.querySelector(".ui-metric-l").textContent, m.querySelector(".ui-metric-n") ? m.querySelector(".ui-metric-n").textContent : null, (m.querySelector(".ui-metric-s") || {}).textContent || null]);
         const rowsOf = (label) => [...box.querySelectorAll('[aria-label^="' + label + '"] a.fe-rrow')].map((a) => [a.querySelector("b").textContent, ...[...a.querySelectorAll(".fu-v")].map((v) => v.textContent), a.getAttribute("href"), a.getAttribute("title")]);
         const tail = document.querySelector('#evReact > .fe-beyond[aria-label^="Names that reacted two or more"]');
-        return { tiles, rows: rowsOf("Names in their reaction session"), later: tail ? [...tail.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("title")]) : null, tail: tail ? tail.textContent.replace(/\s+/g, " ").trim() : null, head: [...box.querySelectorAll(".fu-head")].map((h) => h.textContent.replace(/\s+/g, " ").trim()), silent: [...box.querySelectorAll(".ui-silent")].map((x) => x.textContent.replace(/\s+/g, " ").trim()), overflow: document.scrollingElement.scrollWidth > innerWidth, text: box.innerText };
+        return { tiles, rows: rowsOf("Names in their reaction session"), later: tail ? [...tail.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("title")]) : null, tail: tail ? tail.textContent.replace(/\s+/g, " ").trim() : null, cells: [...box.querySelectorAll("a.fe-rrow")].map((a) => { const v = [...a.querySelectorAll(".fu-v")].pop(); return [v.textContent, v.getAttribute("title"), v.getAttribute("aria-label")]; }), head: [...box.querySelectorAll(".fu-head")].map((h) => h.textContent.replace(/\s+/g, " ").trim()), silent: [...box.querySelectorAll(".ui-silent")].map((x) => x.textContent.replace(/\s+/g, " ").trim()), overflow: document.scrollingElement.scrollWidth > innerWidth, text: box.innerText };
       });
       if (out && out.silent.length) out.why = await disclose(page, "#evReact .fe-recent .ui-silent button");
       await page.close();
@@ -1381,6 +1381,8 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     deep(ok1.box.rows.map((r) => r.slice(0, 4)), [["RAA", "+8.2%", "+2.1", "/flows/ticker/?t=RAA"], ["RBB", "−4.1%", "−1.2", "/flows/ticker/?t=RBB"], ["RCC", "—", "—", "/flows/ticker/?t=RCC"]],
       "and lists the names that reacted on the session in the payload's order, the move in per cent and in typical days, each a link to its ticker, a move not read as a dash");
     ok(/typical days/.test(ok1.box.rows[0][4]) && /no typical day published/.test(ok1.box.rows[2][4]), "a name with no typical day says so in its title, never a zero");
+    deep(ok1.box.cells.map((c) => [c[0], c[1], c[2]]), [["+2.1", null, null], ["\u22121.2", null, null], ["\u2014", "No typical day published.", "None: No typical day published."]],
+      "a name with a typical-day figure keeps its figure with no label, and the one with none prints the dash with its reason in the title and the accessible name");
     deep(ok1.box.later.map((r) => [r[0], r[1]]), [["RDD", "/flows/ticker/?t=RDD"], ["REE", "/flows/ticker/?t=REE"]], "the names that reacted two to five sessions ago are one line of links, grouped by age, with no move beside them since the move on their reaction day is not in the universe");
     ok(/^Reacted 2\u20135 sessions ago, with the move on their reaction day not carried here\. 2 sessions: RDD \u00b7 4 sessions: REE \(time not stated\)$/.test(ok1.box.tail), "worded as the range it covers and the reason there is no move, and a name whose report time is not stated says so beside it: " + ok1.box.tail);
     ok(/reacted 2 sessions ago$/.test(ok1.box.later[0][2]), "each name's title says its age");
@@ -1403,6 +1405,47 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
       const bad = await read(withRecent(OK), 1440, SRC.replace(from, () => to));
       ok(caught(bad.box), "PLANTED WRONG BUILD, " + title + ": the tail or its titles differ from the real page's");
     }
+    const withRule = { ...JSON.parse(JSON.stringify(base)), recent: OK };
+    withRule.earningsCalendar.reaction.rule = "Realized move over the implied move, less one.";
+    const reactRead = async (js = null) => {
+      const { page, errors } = await openEvents(browser, withRule, { width: 1440, css: true, js });
+      const out = await page.evaluate(async () => {
+        const heads = [...document.querySelectorAll("#evReact > .fe-rrow.fu-head")].filter((r) => r.querySelector(".fe-dv-axis"));
+        const first = heads[0] ? heads[0].firstElementChild : null;
+        const b = document.querySelector("#evReactCard .ui-info");
+        let pop = null;
+        if (b) {
+          b.click();
+          await new Promise((r) => setTimeout(r, 30));
+          const el = document.getElementById("fxPop");
+          pop = el ? { dts: [...el.querySelectorAll("dt")].map((n) => n.textContent), dds: [...el.querySelectorAll("dd")].map((n) => n.textContent), text: el.textContent } : null;
+          window.FlowsUI.closeInfo();
+        }
+        return { heads: heads.length, label: first ? first.textContent : null, title: first ? first.getAttribute("title") : null, pop };
+      });
+      await page.close();
+      return { ...out, errors };
+    };
+    const rr = await reactRead();
+    deep(rr.errors, [], "the reaction tab renders with its rule without throwing");
+    eq(rr.heads, 1, "the second list has one header row with the axis");
+    eq(rr.label, "Name \u00b7 move", "the small signed figure under each name in the realized list is labelled by the header of its column");
+    ok(/^Realized/.test(rr.title || ""), "and the header says in its title that it is the realized one-day move: " + rr.title);
+    ok(rr.pop && ["Day move", "Typical days", "Move"].every((k) => rr.pop.dts.includes(k)), "the Reaction info names the first list's two columns and the second list's signed figure: " + (rr.pop && rr.pop.dts.join(", ")));
+    ok(rr.pop && /Realized move over the implied move, less one\./.test(rr.pop.text), "and still carries the rule note");
+    for (const [title, from, to, caught] of [
+      ["the header says Name alone", '"Name " + MID + " move"', '"Name"', (r) => r.label !== "Name \u00b7 move"],
+      ["the header has no title", '{ title: "Realized one-day move under each name" }', "null", (r) => !/^Realized/.test(r.title || "")],
+      ["the popover has no column definitions", 'facts: [["Day move", "price change on the reaction session"], ["Typical days", "that change over the name\'s typical day"], ["Move", "realized move under a name, behind its ratio"]],', "", (r) => !r.pop || !r.pop.dts.includes("Day move")],
+    ]) {
+      ok(SRC.split(from).length === 2, "the planted build changes the page exactly once: " + title);
+      const bad = await reactRead(SRC.replace(from, () => to));
+      ok(caught(bad), "PLANTED WRONG BUILD, " + title + ": the labels differ from the real page's");
+    }
+    const bareTypical = 'n(x[2]) === null ? cell(null, "No typical day published.", { class: "fu-v" }) : h("span", { class: "fu-v" }, typical(x[2]))';
+    ok(SRC.split(bareTypical).length === 2, "the planted build changes the page exactly once: a bare typical-days dash");
+    const bare = await read(withRecent(OK), 1440, SRC.replace(bareTypical, () => 'h("span", { class: "fu-v" }, typical(x[2]))'));
+    ok(bare.box.cells[2][1] === null && bare.box.cells[2][2] === null, "PLANTED WRONG BUILD, a bare typical-days dash: no reason on the dash is what the new assertion catches");
     const cutDay = await read(withRecent({ ...OK, counts: [3, null], unstated: null, cut: [1, 2] }));
     deep(cutDay.box.tiles.map((t) => [t[0], t[1], t[2]]), [["Reaction session", "3", null], ["Reacted one session ago", "—", "report ledger cut that day"], ["Report time not stated", "—", "report ledger cut that day"]], "A DAY THE REPORT LEDGER WAS CUT ON IS A DASH WITH ITS REASON, never a partial count");
     const gone = await read(withRecent({ status: "unavailable", reason: "withheld_budget", within: 5 }));
@@ -1415,6 +1458,133 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     ok(quiet.box && /No name has reacted to a report in the last 5 sessions/.test(quiet.box.why || ""), "a measured nothing says so");
     const old = await read({ ...JSON.parse(JSON.stringify(base)) });
     eq(old.box, null, "a payload with no block at all draws none, and the reaction list is as it was");
+  } finally {
+    await browser.close();
+  }
+}
+
+{
+  const CAL = buildEvents([
+    nameAt("FULL", plusDays(GATE_ORIGIN, 1)),
+    nameAt("NOHIT", plusDays(GATE_ORIGIN, 2)),
+    nameAt("THIN", plusDays(GATE_ORIGIN, 3)),
+    nameAt("OUT", plusDays(GATE_ORIGIN, 4)),
+  ], { gateOrigin: GATE_ORIGIN, sessionDate: SESSION_DATE });
+  CAL.history = {
+    FULL: { status: "ok", n: 8, r: 1.2, beat: 0.5, hit: 0.625, drift: 0.01, mv: 0.0432, em: 0.0611 },
+    NOHIT: { status: "ok", n: 8, r: 1.2, beat: 0.5, hit: null, drift: 0.01, mv: 0.0311, em: 0.0511 },
+    THIN: { status: "thin", reason: "few", n: 2 },
+  };
+  const SRC = fs.readFileSync(path.join(ROOT, "assets/js/flows-events.js"), "utf8");
+  const WINDOW_REASON = "Past reports are read only for names reporting within ten sessions.";
+  const browser = await chromium.launch();
+  try {
+    const read = async (js = null) => {
+      const { page, errors } = await openEvents(browser, CAL, { width: 1440, css: true, js });
+      const rows = await page.evaluate(() => {
+        const out = {};
+        for (const r of document.querySelectorAll("#evEarn .fe-erow:not(.fu-head)")) {
+          const v = [...r.querySelectorAll(".fu-v")];
+          const dash = (c) => { const d = c.querySelector(".ui-dash"); const g = c.querySelector(".ui-state"); return { text: c.textContent.trim(), title: g ? g.getAttribute("title") : c.getAttribute("title"), aria: d ? d.getAttribute("aria-label") : c.getAttribute("aria-label") }; };
+          out[r.dataset.t] = { typical: dash(v[1]), hit: dash(v[2]) };
+        }
+        return out;
+      });
+      await page.close();
+      return { rows, errors };
+    };
+    const got = await read();
+    deep(got.errors, [], "the earnings list renders without throwing");
+    eq(got.rows.OUT.typical.title, WINDOW_REASON, "a name outside the history window shows its reason, in 11 words, beside the Typical dash");
+    eq(got.rows.OUT.typical.aria, "None: " + WINDOW_REASON, "and in the dash's accessible name");
+    eq(got.rows.OUT.hit.text, "\u2014", "its Hit is a dash");
+    eq(got.rows.OUT.hit.title, WINDOW_REASON, "with the same reason in its title, not a bare dash");
+    eq(got.rows.OUT.hit.aria, "None: " + WINDOW_REASON, "and in its accessible name");
+    eq(got.rows.THIN.typical.title, "Fewer reports than the statistic needs (2).", "a thin history names the count it holds");
+    eq(got.rows.THIN.hit.title, "Fewer reports than the statistic needs (2).", "and says it under Hit too");
+    eq(got.rows.NOHIT.typical.text, "\u00b13.1%", "a name with a median keeps its typical move");
+    eq(got.rows.NOHIT.hit.text, "\u2014", "a median with no hit rate prints a dash under Hit");
+    eq(got.rows.NOHIT.hit.title, "No hit rate on card.", "and says there is no hit rate on its card");
+    eq(got.rows.NOHIT.hit.aria, "None: No hit rate on card.", "in the accessible name as well");
+    eq(got.rows.FULL.hit.text, "63%", "a name with both keeps its figure");
+    ok(got.rows.FULL.hit.aria === null, "and puts no label on a figure");
+    ok(WINDOW_REASON.split(/\s+/).length <= 14, "the reason is at most 14 words");
+    for (const [title, from, to, caught] of [
+      ["the dash loses its reason and prints the one-word glyph title", 'title: st.reason || def(st).word', 'title: def(st).word', (r) => r.rows.OUT.typical.title !== WINDOW_REASON],
+      ["the dash has no accessible name", '"aria-label": st.reason ? "None: " + st.reason : null', '"aria-label": null', (r) => r.rows.OUT.typical.aria === null],
+      ["the Hit dash is bare", 'x.hit === null ? cell(null, reSt && reSt.reason || "No hit rate on card.", { class: "fu-v fu-wide" }) :', 'x.hit === null ? h("span", { class: "fu-v fu-wide" }, DASH) :', (r) => r.rows.OUT.hit.title === null || r.rows.OUT.hit.title === ""],
+      ["the Hit dash of a name with a median has no reason", 'reSt && reSt.reason || "No hit rate on card."', 'reSt && reSt.reason', (r) => r.rows.NOHIT.hit.title !== "No hit rate on card."],
+    ]) {
+      ok(SRC.split(from).length === 2, "the planted build changes the page exactly once: " + title);
+      const bad = await read(SRC.replace(from, () => to));
+      ok(caught(bad), "PLANTED WRONG BUILD, " + title + ": the dashes differ from the real page's");
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+{
+  const SAT = "2026-08-29", SAT_AFTER = "2026-09-05", BEFORE_FIRST = "2026-08-25", FRI = "2026-08-28";
+  const CAL = buildEvents([nameAt("WEEK", plusDays(GATE_ORIGIN, 1))], { gateOrigin: GATE_ORIGIN, sessionDate: SESSION_DATE });
+  CAL.catalysts = { status: "ok", rows: [] };
+  CAL.fda = { status: "ok", inWindow: 5, rows: [
+    { t: "SYF101", cat: "PDUFA date", st: "PDUFA", carded: false, tgt: { p: "day", from: SAT, raw: "Aug 29" } },
+    { t: "SYF102", cat: "Data readout", st: "Phase 3", carded: false, tgt: { p: "day", from: FRI, raw: "Aug 28" } },
+    { t: "SYF103", cat: "PDUFA date", st: "PDUFA", carded: false, tgt: { p: "day", from: SAT_AFTER, raw: "Sep 5" } },
+    { t: "SYF104", cat: "Data readout", st: "Phase 2", carded: false, tgt: { p: "day", from: BEFORE_FIRST, raw: "Aug 25" } },
+    { t: "SYF105", cat: "PDUFA date", st: "PDUFA", carded: false, tgt: { p: "month", from: "2026-10-01", to: "2026-10-31", raw: "October" } },
+  ] };
+  const SRC = fs.readFileSync(path.join(ROOT, "assets/js/flows-events.js"), "utf8");
+  const browser = await chromium.launch();
+  try {
+    const read = async (width, js = null) => {
+      const { page, errors } = await openEvents(browser, CAL, { width, css: true, js });
+      const out = await page.evaluate(() => {
+        const cols = [...document.querySelectorAll("#evWeek .fe-col:not(.fe-labels)")].map((c) => ({
+          day: c.dataset.day,
+          fda: [...c.querySelectorAll(".fe-c-fda .fe-pill")].map((p) => ({ t: p.querySelector("b").textContent, text: p.textContent.trim(), title: p.getAttribute("title") })),
+          none: !!c.querySelector(".fe-c-fda .fe-none"),
+        }));
+        const target = {};
+        for (const r of document.querySelectorAll("#evFda .fe-frow:not(.fu-head)")) { const v = r.querySelector(".fu-v"); target[r.querySelector(".fu-tk b").textContent] = v.textContent.trim(); }
+        const beyond = document.querySelector("#evWeek .fe-beyond");
+        const week = document.querySelector("#evWeek .fe-week");
+        return { cols, target, beyond: beyond ? beyond.textContent : null, weekOver: week.scrollWidth - week.clientWidth, over: document.documentElement.scrollWidth - innerWidth };
+      });
+      await page.close();
+      return { ...out, errors };
+    };
+    for (const width of [1440, 1024, 390]) {
+      const r = await read(width);
+      deep(r.errors, [], `[${width}] the week renders with a weekend FDA date inside it`);
+      deep(r.cols.map((c) => c.day), ["2026-08-26", "2026-08-27", "2026-08-28", "2026-08-31", "2026-09-01"], `[${width}] the week lists its five sessions, with no weekend column`);
+      const at = (d) => r.cols.find((c) => c.day === d);
+      deep(at("2026-08-31").fda.map((p) => p.t), ["SYF101"], `[${width}] a Saturday date between two listed sessions rides in the next session's column`);
+      ok(/Sat$/.test(at("2026-08-31").fda[0].text), `[${width}] tagged with its weekday (${at("2026-08-31").fda[0].text})`);
+      ok(/ \u00b7 Sat Aug 29$/.test(at("2026-08-31").fda[0].title), `[${width}] and its own date in the title (${at("2026-08-31").fda[0].title})`);
+      deep(at("2026-08-28").fda.map((p) => [p.t, /Sat|Sun/.test(p.text)]), [["SYF102", false]], `[${width}] a date on a listed session stays in its column with no weekday suffix`);
+      eq(at("2026-08-28").fda[0].title.includes("Aug 28 \u00b7"), false, `[${width}] and no second date in its title`);
+      eq(at("2026-08-31").none, false, `[${width}] the Monday FDA lane no longer reads No date`);
+      eq(at("2026-08-26").none && at("2026-08-27").none && at("2026-09-01").none, true, `[${width}] and the empty days still say No date`);
+      eq(r.cols.filter((c) => c.fda.some((p) => p.t === "SYF101")).length, 1, `[${width}] the weekend date is in one column only`);
+      eq(r.cols.filter((c) => c.fda.some((p) => p.t === "SYF103" || p.t === "SYF104")).length, 0, `[${width}] a date after the last session and one before the first are in no column`);
+      ok(/next FDA date Sat Sep 5/.test(r.beyond || ""), `[${width}] the date after the five sessions is in the footer (${r.beyond})`);
+      eq(r.target.SYF101, "Sat Aug 29", `[${width}] the FDA tab's Target prints the weekday`);
+      eq(r.target.SYF102, "Fri Aug 28", `[${width}] on a session day too`);
+      eq(r.target.SYF105, "Oct 2026", `[${width}] and a month window still prints the window`);
+      ok(r.weekOver <= 1 && r.over <= 1, `[${width}] nothing overflows (${r.weekOver}px, ${r.over}px)`);
+    }
+    for (const [title, from, to, caught] of [
+      ["only a date on a session is placed", '(f.tgt.from === d || (k > 0 && f.tgt.from > list[k - 1] && f.tgt.from < d))', "f.tgt.from === d", (r) => !r.cols.some((c) => c.fda.some((p) => p.t === "SYF101"))],
+      ["the weekday suffix is dropped from the pill", 'FDA_CAT(f.cat) + (off ? " " + weekday(f.tgt.from) : "")', "FDA_CAT(f.cat)", (r) => !/Sat$/.test(((r.cols.find((c) => c.day === "2026-08-31") || { fda: [{ text: "" }] }).fda[0] || { text: "" }).text)],
+      ["the FDA tab's Target has no weekday", 'point ? weekday(f.tgt.from) + " " + F.day(f.tgt.from) : windowLabel(f.tgt)', "point ? F.day(f.tgt.from) : windowLabel(f.tgt)", (r) => r.target.SYF101 !== "Sat Aug 29"],
+      ["a date before the window is pulled into the first column", '(k > 0 && f.tgt.from > list[k - 1] && f.tgt.from < d)', "f.tgt.from < d", (r) => r.cols.some((c) => c.fda.some((p) => p.t === "SYF104"))],
+    ]) {
+      ok(SRC.split(from).length === 2, "the planted build changes the page exactly once: " + title);
+      const bad = await read(1440, SRC.replace(from, () => to));
+      ok(caught(bad), "PLANTED WRONG BUILD, " + title + ": the week or the FDA tab differ from the real page's");
+    }
   } finally {
     await browser.close();
   }

@@ -115,7 +115,7 @@
   const HASH_CK = /^([A-Z][A-Z0-9.-]{0,9})\|([cp])\|(\d{4}-\d{2}-\d{2})$/;
 
   const S = {
-    data: null, filter: { level: "pass", right: "", t: "" }, view: "prints", aside: "notes",
+    data: null, filter: { level: "flag", right: "", t: "" }, view: "prints", aside: "notes",
     sel: null, frozen: false, hover: false, held: null, arrived: 0, born: new Map(), lag: [], segs: {}, off: false,
     noteSeen: new Set(), primed: false, announce: null, want: null, asked: null,
   };
@@ -291,9 +291,12 @@
     if (!UI.rt || !d) return waiting();
     const f = funnelOf(d.meta);
     const fr = d.fresh || {};
-    if (S.filter.t || S.filter.right || S.filter.level !== "pass") return "No print matches these filters yet.";
+    if (S.filter.t || S.filter.right || S.filter.level !== "flag") return "No print matches these filters yet.";
     if (fr.state === "closed" && !(d.rows && d.rows.length)) return "The market is closed. No flags are stored for this session.";
-    if (f && f.read) return "No print has passed every gate yet. " + F.int(f.read) + " prints read.";
+    if (f && f.read) {
+      const n = f.rows[f.rows.length - 1].n;
+      return n ? "No print has scored " + FLAG_AT + " yet. " + F.int(n) + " passed every gate." : "No print has passed every gate yet. " + F.int(f.read) + " prints read.";
+    }
     return "No print read yet this session.";
   }
 
@@ -374,7 +377,7 @@
     if (!row) {
       const old = $("wfCard").querySelector(".wf-ph .wf-go");
       if (old) old.remove();
-      detail.append(el("p", "wf-hint", "Choose a print to see how the rule scored it."));
+      detail.append(el("p", "wf-hint", empty.hidden ? "Choose a print to see how the rule scored it." : empty.textContent));
       return;
     }
     const top = el("div", "wf-dh");
@@ -909,7 +912,7 @@
       const p = (t) => el("p", "", t);
       const ul = (items) => { const u = el("ul"); for (const t of items) u.append(el("li", "", t)); return u; };
       b.append(
-        p("The rule reads every option print the feed sends on its all-names channel while the regular session is open, and scores the prints that pass every gate. Nothing here says who traded or why."),
+        p("The rule reads each regular-session option print on the feed's all-names channel. It scores each print that passes every gate from 0 to 100. Flag from " + FLAG_AT + ", strong from " + STRONG_AT + ". Nothing here says who traded or why."),
         el("h3", "", "Gates, in order"),
         ul(FUNNEL.filter(([k]) => k !== "pass").map(([, t]) => t + ": not scored.")),
         el("h3", "", "Components"),
@@ -920,7 +923,7 @@
           "Reach, weight 20%: premium against the company's market value, log10(share ÷ 10⁻⁸) over 4, full at 10⁻⁴.",
           "Crowding, weight 10%: volume against open interest, log2(vol ÷ OI) over 4, full at 16×.",
         ]),
-        p("The score is 100 times the weighted mean of the components the print can supply. A component it cannot supply, such as reach for a name with no market value, is left out and the other weights are scaled up. Flag from " + FLAG_AT + ", strong from " + STRONG_AT + "."),
+        p("The score is 100 times the weighted mean of the components the print can supply. A component it cannot supply, such as reach for a name with no market value, is left out and the other weights are scaled up."),
         p("A cluster is the session's passing prints on one name, right and expiry. Its score is the best print's plus 4 for every doubling of the count, at most 100. Headlines are counted in the two hours before a cluster's first print, and the first one after it is named."),
         el("h3", "", "Against the name's own past"),
         p("Each print is also set against the name's nightly record, which the score does not use. Distance is how far the strike sits from the stock price in the name's typical move over the sessions left: |ln(strike ÷ spot)| ÷ (typical daily move × √sessions), the typical daily move being 1.4826 × the median absolute deviation of the past year's daily log returns. IV vs 30-day is the print's implied volatility less the name's 30-day implied volatility at the last close, in points; the IV percentile is where that 30-day level stood in the past year. A name the nightly universe does not carry shows a dash."),
@@ -939,7 +942,7 @@
   }
 
   function wire() {
-    S.segs.level = seg($("wfLevel"), "Level", ["All passed", "Flag " + FLAG_AT + "+", "Strong " + STRONG_AT + "+"], 0, (i) => { S.filter.level = ["pass", "flag", "strong"][i]; paint(); });
+    S.segs.level = seg($("wfLevel"), "Level", ["Flag " + FLAG_AT + "+", "Strong " + STRONG_AT + "+"], 0, (i) => { S.filter.level = ["flag", "strong"][i]; paint(); });
     S.segs.right = seg($("wfRight"), "Side", ["Both", "Calls", "Puts"], 0, (i) => { S.filter.right = ["", "c", "p"][i]; paint(); });
     seg($("wfTabs"), "The session", ["Neuron", "Clusters", "Gates", "Record"], 0, (i) => {
       S.aside = ["notes", "clusters", "funnel", "record"][i];

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
-import { ROOT, NOW, RAIL, world, serve, opsFor, COVERAGE_ROWS } from "./lib/status-world.mjs";
+import { ROOT, NOW, RAIL, META, world, serve, opsFor, opsDown, COVERAGE_ROWS } from "./lib/status-world.mjs";
 import { COVERAGE_KEYS } from "../server/ops.js";
 
 let checks = 0;
@@ -565,6 +565,234 @@ try {
     ok((await rail()) - hits >= 1, "and the read comes at 60 s");
     ok(/HTTP 503 rt_unavailable/.test(await text(page, "#hRail")), "with the reason shown");
     await page.close();
+  }
+
+  const names = (view, mapOf) => {
+    const map = world();
+    mapOf(map);
+    return open(browser, { view, map });
+  };
+  const noteOf = (page) => page.evaluate(() => [document.getElementById("stNote").textContent, document.getElementById("stNote").title]);
+  const NOTE_PLANTS = [
+    ["readiness counted as read", (t, f) => (f === "flows-status.js" ? t.replace(': k === "ready" && !readyBody(r) ? "unexpected shape" : null', ": null") : t)],
+    ["the unread sources are not named", (t, f) => (f === "flows-status.js" ? t.replace('" sources could not be read. Unread: " + bad.map((k) => NAMES[k]).join(", ") + "."', '" sources could not be read."') : t)],
+    ["the reasons are not in the title", (t, f) => (f === "flows-status.js" ? t.replace('host.note.title = bad.map((k) => NAMES[k] + ": " + badOf(k)).join("; ");', "") : t)],
+  ];
+
+  {
+    const { page } = await names("health", (map) => { map["/api/flows/ready"] = { body: { status: "pending" } }; fail(map, "/api/rt/status", 404, "rt_off"); });
+    const [note, title] = await noteOf(page);
+    ok(/^2 of 6 sources could not be read\. Unread: rail, readiness\.$/.test(note), "THE BANNER NAMES EACH UNREAD SOURCE: " + note);
+    ok(/rail: HTTP 404 rt_off/.test(title) && /readiness: unexpected shape/.test(title) && title.split("; ").length === 2, "and its title gives each reason: " + title);
+    eq(await text(page, "#stReady"), "Readiness: \u2014 (unexpected shape).", "the readiness line holds the same rule as the banner");
+    await page.close();
+    for (const [name, mutate] of NOTE_PLANTS) {
+      const world2 = world();
+      world2["/api/flows/ready"] = { body: { status: "pending" } };
+      fail(world2, "/api/rt/status", 404, "rt_off");
+      const o = await open(browser, { mutate, map: world2 });
+      const [n2, t2] = await noteOf(o.page);
+      ok(!(/^2 of 6 sources could not be read\. Unread: rail, readiness\.$/.test(n2) && /rail: HTTP 404 rt_off/.test(t2) && /readiness: unexpected shape/.test(t2)), "PLANTED WRONG BUILD, " + name + ", fails the banner reading");
+      await o.page.close();
+    }
+  }
+
+  {
+    const { page } = await open(browser);
+    eq(await noteOf(page), ["All 6 sources read.", ""], "a clean read names nothing and carries no title");
+    await page.close();
+    const map = {};
+    for (const p of Object.keys(world())) fail(map, p, 404, "rt_off");
+    const o = await open(browser, { map });
+    const [note, title] = await noteOf(o.page);
+    ok(/^6 of 6 sources could not be read\. Unread: rail, ops view, heartbeat, nightly record, readiness, model spend\.$/.test(note) && title.split("; ").length === 6, "every source missing names all six: " + note);
+    await o.page.close();
+  }
+
+  {
+    const { page, errors } = await names("health", (map) => { map["/api/flows/ops"] = { body: opsDown() }; });
+    const [note, title] = await noteOf(page);
+    ok(/^1 of 6 sources could not be read\. Unread: ops view\.$/.test(note) && /ops view: the store could not be read/.test(title), "A FAILED STORE COUNTS AS AN UNREAD SOURCE: " + note + " | " + title);
+    const dlg = await page.evaluate(() => document.getElementById("stEng").innerText);
+    ok(/the ops view was not read: the store could not be read/.test(dlg) && !/no clock row|Last tick: \u2014 none recorded|No stored feed ran past|no day/.test(dlg), "the engine detail says the store could not be read and no engine reads 'no clock row': " + dlg.slice(0, 400));
+    const tiles = await text(page, "#stTiles");
+    ok(/FEED CALLS TODAY[\s\S]*the ops view was not read: the store could not be read/.test(tiles) && !/no Tier 1 or focus tick has recorded/.test(tiles), "the feed calls tile says the ops view was not read: " + tiles.replace(/\n/g, "|"));
+    ok(/The switch values was not read: the store could not be read/.test(await text(page, "#hSw")), "the switches say the same");
+    eq(errors, [], "no page error");
+    await page.close();
+
+    const cap = world();
+    for (const p of ["/api/flows/ops", "/api/flows/ops?part=ai", "/api/flows/ops?part=coverage"]) cap[p] = { body: opsDown(p.includes("ai") ? "ai" : p.includes("coverage") ? "coverage" : null) };
+    const c = await open(browser, { view: "capacity", map: cap });
+    ok(/was not read: the store could not be read/.test(await text(c.page, "#cVendor")) && /was not read: the store could not be read/.test(await text(c.page, "#cLimits")), "Capacity says the store could not be read on its feed and limits cards");
+    ok(!/no ledger day yet/.test(await text(c.page, "#cPlat")), "and the platform card does not claim there is no ledger day");
+    await c.page.close();
+
+    const cv = await open(browser, { view: "coverage", map: cap });
+    for (const id of ["#kStore", "#kDeep"]) ok(/was not read: the store could not be read/.test(await text(cv.page, id)) && !/the answer carried no coverage/.test(await text(cv.page, id)), id + " on Coverage names the store, not an empty answer");
+    await cv.page.close();
+
+    const fix = world();
+    fix["/api/flows/ops"] = { body: opsDown() };
+    const r = await open(browser, { map: fix, pause: false });
+    fix["/api/flows/ops"] = { body: opsFor() };
+    await r.page.click("#stAgain");
+    await r.page.waitForFunction(() => document.getElementById("stNote").textContent === "All 6 sources read.");
+    ok(/Landed 03:30 TRT/.test(await text(r.page, "#hEng")), "the next read recovers: the banner is clean and the engines are back");
+    await r.page.close();
+
+    const plant = world();
+    plant["/api/flows/ops"] = { body: opsDown() };
+    const p = await open(browser, { map: plant, mutate: (t, f) => (f === "flows-status.js" ? t.replace('if (res.ok && !(path.startsWith("/api/flows/ops") && body && body.why === "store")) return', "if (res.ok) return") : t) });
+    const [pn] = await noteOf(p.page);
+    ok(/All 6 sources read\./.test(pn), "PLANTED WRONG BUILD, the store failure read as a good answer, shows the false 'All 6 sources read.' that the clean build refuses");
+    await p.page.close();
+  }
+
+  {
+    const engDlg = (page) => page.evaluate(() => [...document.querySelectorAll("#stEng .st-eng")].map((e) => ({ name: e.querySelector(".st-eng-n").textContent, chip: e.querySelector(".ds-st").textContent, lines: [...e.querySelectorAll("li")].map((l) => l.textContent) })).find((e) => /^Worst stale key/.test(e.name)));
+    const base = await open(browser);
+    const d0 = await engDlg(base.page);
+    eq([d0.name, d0.chip, /^live:breadth ran 2 min past its stale line$/.test(d0.lines[0])], ["Worst stale key", "late", true], "a stale key is still named, and the card no longer says 'today'");
+    await base.page.close();
+
+    const quiet = await open(browser, { map: Object.assign(world(), { "/api/flows/ops": { body: opsFor({ ledgerRow: { stale_key: null, stale_ticks: 0, stale_over_s: null } }) } }) });
+    const d1 = await engDlg(quiet.page);
+    ok(d1.chip === "none" && d1.lines.join(" ") === "No stored feed ran past its stale line on a Tier 1 tick on 2026-10-12", "a day with ticks and no stale key says none, on its date: " + JSON.stringify(d1));
+    await quiet.page.close();
+
+    const zero = { ledgerRow: { t1_ok: 0, t1_fail: 0, ticks: 0, stale_key: null, stale_ticks: 0, stale_over_s: null } };
+    const z = await open(browser, { map: Object.assign(world(), { "/api/flows/ops": { body: opsFor(zero) } }) });
+    const d2 = await engDlg(z.page);
+    ok(d2.chip === "not measured" && d2.lines.join(" ") === "\u2014 no Tier 1 tick is recorded on 2026-10-12" && !/No stored feed ran past/.test(d2.lines.join(" ")), "NO TIER 1 TICK IS NOT 'NONE': " + JSON.stringify(d2));
+    await z.page.close();
+
+    const nl = await open(browser, { map: Object.assign(world(), { "/api/flows/ops": { body: opsFor({ ledger: null }) } }) });
+    const d3 = await engDlg(nl.page);
+    ok(d3.chip === "not measured" && d3.lines.join(" ") === "\u2014 no Tier 1 tick is recorded", "with no ledger day it says so and names no day: " + JSON.stringify(d3));
+    await nl.page.close();
+
+    const zp = await open(browser, { map: Object.assign(world(), { "/api/flows/ops": { body: opsFor(zero) } }), mutate: (t, f) => (f === "flows-status.js" ? t.replace('seen ? chip("live", "none") : chip("pending", "not measured")', 'chip("live", "none")') : t) });
+    const d4 = await engDlg(zp.page);
+    ok(d4.chip === "none", "PLANTED WRONG BUILD, the unconditional green 'none', shows the chip the clean build refuses on a day with no tick");
+    await zp.page.close();
+  }
+
+  {
+    const stages = Array.from({ length: 60 }, (_, i) => ({ id: "stage-" + i, status: "ok", ms: 1000 + i, calls: i, keys: 1, cpu: 10 }));
+    const mk = () => Object.assign(world(), { "/api/flows/meta": { body: { ...META, stages } } });
+    const mark = (page) => page.evaluate(() => {
+      const all = [...document.querySelectorAll("#stPanel-health *")];
+      all.forEach((n, i) => { n.__k = i + 1; });
+      const t = document.querySelector('#hNightDlg [aria-label="Nightly stages"]');
+      return { n: all.length, region: t.scrollHeight > t.clientHeight };
+    });
+    const census = (page) => page.evaluate(() => {
+      const all = [...document.querySelectorAll("#stPanel-health *")];
+      const fresh = all.filter((n) => !n.__k).map((n) => n.tagName + "." + (n.className || "") + ":" + (n.textContent || "").slice(0, 30));
+      const t = document.activeElement;
+      const dlg = document.getElementById("hNightDlg");
+      const reg = document.querySelector('#hNightDlg [aria-label="Nightly stages"]');
+      return { fresh, label: t && t.getAttribute && t.getAttribute("aria-label"), inDialog: !!(t && dlg.contains(t)), open: dlg.open, sameRegion: !!(reg && reg.__k), scroll: reg ? reg.scrollTop : -1 };
+    });
+    const refresh = async (page) => {
+      await page.evaluate(() => document.getElementById("stAgain").click());
+      await page.waitForFunction(() => !document.getElementById("stAgain").disabled);
+    };
+    const round = async (opts = {}) => {
+      const o = await open(browser, { width: 1440, height: 500, pause: true, map: mk(), ...opts });
+      await o.page.click("#hNightCard .st-more");
+      await o.page.waitForFunction(() => document.getElementById("hNightDlg").open);
+      await o.page.focus('#hNightDlg [aria-label="Nightly stages"]');
+      await o.page.evaluate(() => { document.querySelector('#hNightDlg [aria-label="Nightly stages"]').scrollTop = 40; });
+      const m = await mark(o.page);
+      return { ...o, m };
+    };
+    const a = await round();
+    ok(a.m.region, "the stage ledger overflows its box here, so its scroll can be tested");
+    await refresh(a.page);
+    const c = await census(a.page);
+    eq([c.fresh, c.label, c.inDialog, c.open, c.sameRegion, c.scroll], [[], "Nightly stages", true, true, true, 40], "A REFRESH OF THE SAME DATA REPLACES NO NODE: every card and the open dialog keep their nodes, focus and scroll: " + JSON.stringify(c.fresh.slice(0, 5)));
+    await a.page.close();
+
+    const changed = mk();
+    const b = await open(browser, { width: 1440, height: 500, pause: true, map: changed });
+    await b.page.click("#hNightCard .st-more");
+    await b.page.waitForFunction(() => document.getElementById("hNightDlg").open);
+    await b.page.focus('#hNightDlg [aria-label="Nightly stages"]');
+    await mark(b.page);
+    const rail2 = JSON.parse(JSON.stringify(RAIL));
+    rail2.sockets.n = 2;
+    changed["/api/rt/status"] = { body: rail2 };
+    await refresh(b.page);
+    const after = await b.page.evaluate(() => ({ line: document.getElementById("hRail").innerText, kept: !!document.querySelector('#hNightDlg [aria-label="Nightly stages"]').__k, tableKept: !!document.querySelector('#hRail table').__k, lineKept: !!document.querySelector("#hRail .st-line").__k, label: document.activeElement.getAttribute("aria-label") }));
+    ok(/sockets 2 of 40/.test(after.line) && !after.lineKept && after.tableKept && after.kept && after.label === "Nightly stages", "a changed figure replaces its own line and nothing around it, and the new figure shows: " + JSON.stringify(after));
+    await b.page.close();
+
+    const sample = await open(browser, { pause: true });
+    await sample.page.evaluate(() => { document.querySelector("#hRail table").__k = 1; });
+    await sample.page.evaluate(() => document.getElementById("stAgain").click());
+    await sample.page.waitForFunction(() => !document.getElementById("stAgain").disabled);
+    ok(await sample.page.evaluate(() => !!document.querySelector("#hRail table").__k), "a card's table keeps its node across a read");
+    await sample.page.close();
+
+    const moved = async (opts = {}) => {
+      const map = mk();
+      const p = await round({ map, ...opts });
+      const next = JSON.parse(JSON.stringify({ ...META, stages }));
+      next.stages[0].ms += 3000;
+      map["/api/flows/meta"] = { body: next };
+      await refresh(p.page);
+      const r = await census(p.page);
+      await p.page.close();
+      return r;
+    };
+    const m0 = await moved();
+    eq([m0.label, m0.inDialog, m0.open, m0.sameRegion, m0.scroll], ["Nightly stages", true, true, false, 40], "A CHANGED TABLE IS REPLACED AND THE FOCUS AND SCROLL GO TO ITS NEW NODE");
+    const PLANTS = [
+      ["every card is rebuilt on each read", (t, f) => (f === "flows-status.js" ? t.replace("if (cur[i] && SIG.get(cur[i]) === s) return;", "") : t)],
+      ["a rebuilt table does not get its focus back", (t, f) => (f === "flows-status.js" ? t.replace("if (n && n !== document.activeElement) { n.focus({ preventScroll: true }); n.scrollTop = y; }", "") : t)],
+    ];
+    {
+      const [name, mutate] = PLANTS[0];
+      const p = await round({ mutate });
+      await refresh(p.page);
+      const r = await census(p.page);
+      ok(r.fresh.length > 0, "PLANTED WRONG BUILD, " + name + ", fails the refresh census (" + r.fresh.length + " new nodes)");
+      await p.page.close();
+    }
+    {
+      const [name, mutate] = PLANTS[1];
+      const r = await moved({ mutate });
+      ok(r.label !== "Nightly stages" || r.scroll !== 40, "PLANTED WRONG BUILD, " + name + ", fails the changed-table check (focus on " + r.label + ", scroll " + r.scroll + ")");
+    }
+  }
+
+  {
+    const { page } = await open(browser);
+    await page.focus("#stAgain");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => !document.getElementById("stAgain").disabled);
+    ok(await page.evaluate(() => document.activeElement.id === "stAgain"), "READ AGAIN KEEPS KEYBOARD FOCUS through its own round");
+    await page.evaluate(() => { const b = document.getElementById("stAgain"); b.focus(); b.click(); document.getElementById("stTab-capacity").focus(); });
+    await page.waitForFunction(() => !document.getElementById("stAgain").disabled);
+    eq(await page.evaluate(() => document.activeElement.id), "stTab-capacity", "and never takes focus from where the reader moved");
+    await page.close();
+    for (const [name, from, to, want] of [
+      ["the button is not refocused", "if (had && document.activeElement === document.body) host.again.focus();", "", "stAgain"],
+      ["the button takes focus back from wherever it went", "if (had && document.activeElement === document.body) host.again.focus();", "if (had) host.again.focus();", "stTab-capacity"],
+    ]) {
+      const o = await open(browser, { mutate: (t, f) => (f === "flows-status.js" ? t.replace(from, to) : t) });
+      await o.page.focus("#stAgain");
+      await o.page.keyboard.press("Enter");
+      await o.page.waitForFunction(() => !document.getElementById("stAgain").disabled);
+      const kept = await o.page.evaluate(() => document.activeElement.id === "stAgain");
+      await o.page.evaluate(() => { const b = document.getElementById("stAgain"); b.focus(); b.click(); document.getElementById("stTab-capacity").focus(); });
+      await o.page.waitForFunction(() => !document.getElementById("stAgain").disabled);
+      const moved = await o.page.evaluate(() => document.activeElement.id);
+      ok(want === "stAgain" ? !kept : moved !== "stTab-capacity", "PLANTED WRONG BUILD, " + name + ", fails the Read again focus checks");
+      await o.page.close();
+    }
   }
 
   {

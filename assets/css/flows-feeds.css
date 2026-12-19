@@ -351,7 +351,7 @@ a.fe-erow:hover, a.fe-frow:hover { background: var(--fill-4); }
 .fe-mname { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; }
 .fe-mname b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .fe-mname small { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--label-3); font: var(--t-caption); }
-.fe-frow { grid-template-columns: minmax(58px, 72px) minmax(80px, 1fr) 70px; }
+.fe-frow { grid-template-columns: minmax(58px, 72px) minmax(80px, 1fr) 86px; }
 .fe-track { position: relative; height: 16px; }
 .fe-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--sep-strong); }
 .fe-tick { position: absolute; top: 3px; bottom: 3px; width: 1px; background: var(--sep); }

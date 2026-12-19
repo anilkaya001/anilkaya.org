@@ -1113,7 +1113,7 @@ async function exercise(browser, js, early, only) {
       P(want.items.filter((i) => i.state === "tested" && refRej.has(want.items.indexOf(i))).length === 6 && want.flagged === 6 && want.m === 47, "the scenario has six flagged among 47 counted names");
       const { ctx, page } = await mount(browser, 1440, 820, { js, body: FX.universe(list) });
       const fn = await page.locator("#mvFnote").innerText();
-      P(fn.includes("6 of 7 tested names are beyond the usual after correction."), "the foot counts the flagged names: " + fn.slice(-90));
+      P(fn.includes("6 of 7 tested names are beyond the usual, among " + want.m + " counted.") && want.m === 47, "the foot counts the flagged names and says how many the correction covers: " + fn.slice(-90));
       const pick = async (t) => {
         const hit = await page.evaluate((x) => { const r = document.querySelector('.mv-row[data-t="' + x + '"]'); if (r) { r.click(); return null; } const e = document.querySelector('.pt[data-t="' + x + '"]'); const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, t);
         if (hit) await page.mouse.click(hit[0], hit[1]);
@@ -1384,6 +1384,7 @@ const MUTANTS = [
   ["names whose earnings are not placed tested", "if (x.event !== true && x.event !== false) return { t: x.t, state: \"unplaced\"", "if (false) return { t: x.t, state: \"unplaced\""],
   ["the flagged sentence on every tested name", "if (g.state === \"tested\") return g.flag ? SIG_FLAGGED_LINE : SIG_PLAIN_LINE;", "if (g.state === \"tested\") return SIG_FLAGGED_LINE;"],
   ["the foot counts the tested as flagged", "M.sg.flagged + \" of \"", "M.sg.tested + \" of \""],
+  ["the foot gives the tested count as the corrected count", "M.sg.m + \" counted.\"", "M.sg.tested + \" counted.\""],
   ["the old muted note back", "<span class=\"sub c\" data-k=\"sig\">' + esc(sigLine(x)) + \"</span>\"", "<span class=\"sub c\" data-k=\"sig\">Significance test: not yet published.</span>\""],
   ["the adjusted p shown as the raw p", "kv(\"p, adjusted\", x.sg.adj.toFixed(3))", "kv(\"p, adjusted\", x.sg.p.toFixed(3))"],
   ["a dash with no reason beside it", "const dashWhy = (why) => DASH + \" \" + why;", "const dashWhy = () => DASH;"],

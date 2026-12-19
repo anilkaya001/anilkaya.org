@@ -81,6 +81,8 @@ export const COPY = Object.freeze({
   "nothere.title": "What is not shown",
   "nothere.people": "The site does not look people up or show wallet addresses.",
   "nothere.scores": "The feed's scores are not explained, so they are not shown.",
+  "nothere.dxy": "The feed has no dollar index. FX counts the majors the dollar rose against.",
+  "nothere.movers": "The feed does not say if mover changes are fractions or percents.",
 });
 
 export function say(key, fields) {

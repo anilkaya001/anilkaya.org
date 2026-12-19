@@ -117,7 +117,7 @@
     setModuleState(hostEl, st, label);
   };
   const def = (st) => UI.STATES[st.state] || UI.STATES.unavailable;
-  const mark = (st) => h("span", { class: "ui-dash" }, DASH, h("span", { class: "ui-state", "data-state": st.state, title: def(st).word }, UI.glyph(def(st).g)));
+  const mark = (st) => h("span", { class: "ui-dash", "aria-label": st.reason ? "None: " + st.reason : null }, DASH, h("span", { class: "ui-state", "data-state": st.state, title: st.reason || def(st).word }, UI.glyph(def(st).g)));
   const muted = (st) => UI.iconChip(def(st).g, "--label-3");
   const blockState = (b, what) => {
     if (b === undefined || b === null) return { state: "pending", reason: "The " + what + " is not on this payload yet. It is published by the nightly run that ships with this page; until then it is pending, not empty." };
@@ -169,7 +169,7 @@
     const got = S.cx.get(t);
     if (got && got.st) return got;
     if (!hist) return { st: { state: "pending", reason: "The earnings history is not on this payload yet; it ships with the next nightly run." } };
-    if (!digest) return { st: { state: "unavailable", reason: "This name is outside the history window: only names reporting within ten sessions carry their past reports." } };
+    if (!digest) return { st: { state: "unavailable", reason: "Past reports are read only for names reporting within ten sessions." } };
     if (digest.status === "thin") return { st: { state: "quiet", reason: "Fewer reports than the statistic needs (" + (n(digest.n) ?? 0) + ")." }, digest };
     if (digest.status !== "ok") return { st: blockState(digest, "earnings history"), digest };
     if (digestOf(t)) return { st: { state: "ok" }, earnings: { medianAbsMove: n(digest.mv), ls1dHit: n(digest.hit) }, digest };
@@ -254,8 +254,8 @@
         cell.append(more);
       }
       col.append(cell);
-      const fd = fdaSt.state === "ok" ? (payload.fda.rows || []).filter((f) => f && f.tgt && f.tgt.p === "day" && f.tgt.from === d) : [];
-      col.append(h("div", { class: "fe-cell fe-c-fda", "data-lane": "FDA" }, fd.length ? fd.map(fdaPill) : fdaSt.state === "ok" ? h("span", { class: "fe-none", title: "No FDA date falls on this day in the feed calendar" }, "No date") : null));
+      const fd = fdaSt.state === "ok" ? (payload.fda.rows || []).filter((f) => f && f.tgt && f.tgt.p === "day" && (f.tgt.from === d || (k > 0 && f.tgt.from > list[k - 1] && f.tgt.from < d))) : [];
+      col.append(h("div", { class: "fe-cell fe-c-fda", "data-lane": "FDA" }, fd.length ? fd.map((f) => fdaPill(f, d)) : fdaSt.state === "ok" ? h("span", { class: "fe-none", title: "No FDA date falls on this day in the feed calendar" }, "No date") : null));
       if (divSt) col.append(h("div", { class: "fe-cell fe-c-div", "data-lane": "Ex-div" }, divRows.filter((c) => c.date === d).map((c) => h("a", { class: "fe-pill", href: tickerHref(c.t) }, h("b", null, String(c.t || DASH))))));
       grid.append(col);
     });
@@ -317,9 +317,10 @@
   }
 
   const FDA_CAT = (c) => (/pdufa/i.test(c) ? "PDUFA" : /advisory/i.test(c) ? "AdCom" : /data|top-?line/i.test(c) ? "Data" : String(c || "Date").split(" ")[0]);
-  function fdaPill(f) {
-    return h(f.carded ? "a" : "span", { class: "fe-pill fe-fda", href: f.carded ? tickerHref(f.t) : null, title: String(f.t) + " " + MID + " " + String(f.cat || "") + " " + MID + " " + String(f.st || "") },
-      UI.glyph("flask"), h("b", null, String(f.t || DASH)), h("span", null, FDA_CAT(f.cat)));
+  function fdaPill(f, d) {
+    const off = f.tgt.from !== d ? weekday(f.tgt.from) + " " + F.day(f.tgt.from) : null;
+    return h(f.carded ? "a" : "span", { class: "fe-pill fe-fda", href: f.carded ? tickerHref(f.t) : null, title: String(f.t) + " " + MID + " " + String(f.cat || "") + " " + MID + " " + String(f.st || "") + (off ? " " + MID + " " + off : "") },
+      UI.glyph("flask"), h("b", null, String(f.t || DASH)), h("span", null, FDA_CAT(f.cat) + (off ? " " + weekday(f.tgt.from) : "")));
   }
 
   function weekInfo() {
@@ -412,7 +413,7 @@
         x.med === null ? h("i", { class: "is-none" }) : h("i", { class: "is-real", style: { width: w(x.med), "--i": String(i) } })),
       h("span", { class: "fu-v fu-strong" }, x.imp ? move(x.imp.v) : mark({ state: "unavailable" })),
       x.med === null ? h("span", V, mark(reSt)) : h("span", V, move(x.med)),
-      h("span", { class: "fu-v fu-wide" }, x.hit === null ? DASH : Math.round(x.hit * 100) + "%"));
+      x.hit === null ? cell(null, reSt && reSt.reason || "No hit rate on card.", { class: "fu-v fu-wide" }) : h("span", { class: "fu-v fu-wide" }, Math.round(x.hit * 100) + "%"));
     });
     const box = withList(UI.list(items, { visible: 8, label: "Names reporting inside the window, nearest first" }));
     const open = !!host.earn.querySelector('.ui-disclose[aria-expanded="true"]');
@@ -504,7 +505,7 @@
         months.map((d) => h("i", { class: "fe-tick", style: { left: (at(d) * 100).toFixed(2) + "%" } })),
         point ? h("i", { class: "fe-dia", style: { left: (a * 100).toFixed(2) + "%" } })
           : h("i", { class: "fe-span", style: { left: (a * 100).toFixed(2) + "%", width: Math.max(1, (b - a) * 100).toFixed(2) + "%" } })),
-      h("span", V, point ? F.day(f.tgt.from) : windowLabel(f.tgt)));
+      h("span", V, point ? weekday(f.tgt.from) + " " + F.day(f.tgt.from) : windowLabel(f.tgt)));
     });
     host.fda.replaceChildren(
       h("div", { class: "fe-frow fu-head", ...HIDE }, h("span", null, "Name"),
@@ -569,7 +570,7 @@
         return h("a", { class: "fe-rrow", href: tickerHref(x[0]), title: String(x[0]) + " " + MID + " reaction session, " + (chg === null ? "move not read" : F.pct(chg, 1, true)) + (n(x[2]) === null ? ", no typical day published" : ", " + typical(x[2]) + " typical days") },
           h("span", { class: "fu-tk" }, h("b", null, String(x[0]))),
           h("span", { class: "fu-v fu-strong", "data-tone": chg === null ? null : chg > 0 ? "up" : chg < 0 ? "down" : null }, chg === null ? DASH : F.pct(chg, 1, true)),
-          h("span", { class: "fu-v" }, typical(x[2])));
+          n(x[2]) === null ? cell(null, "No typical day published.", { class: "fu-v" }) : h("span", { class: "fu-v" }, typical(x[2])));
       });
       box.append(h("div", { class: "fe-rrow fu-head", ...HIDE }, h("span", null, "Name"), h("span", V, "Day move"), h("span", V, "Typical days")),
         withList(UI.list(items, { visible: typeof matchMedia === "function" && matchMedia("(max-width: 420px)").matches ? 2 : 3, label: "Names in their reaction session, largest move in typical days first" })));
@@ -622,7 +623,7 @@
         UI.metric("Realized ÷ implied", n(r0.medianRatio) === null ? DASH : n(r0.medianRatio).toFixed(2) + "×", { sub: "median of " + (n(r0.n) ?? rows.length) }),
         UI.metric("Moved more", n(r0.beat) === null ? DASH : Math.round(n(r0.beat) * 100) + "%", { sub: "than implied" }),
       ], { min: 120 }),
-      h("div", { class: "fe-rrow fu-head", ...HIDE }, h("span", null, "Name"), h("span", { class: "fe-dv-axis" }, h("span", null, "Less"), h("span", null, "Priced"), h("span", null, "More")), h("span", { ...V, title: "Realized ÷ implied move" }, "Ratio")),
+      h("div", { class: "fe-rrow fu-head", ...HIDE }, h("span", { title: "Realized one-day move under each name" }, "Name " + MID + " move"), h("span", { class: "fe-dv-axis" }, h("span", null, "Less"), h("span", null, "Priced"), h("span", null, "More")), h("span", { ...V, title: "Realized ÷ implied move" }, "Ratio")),
       withList(UI.list(items, { visible: 6, label: "Last reporters, realized over implied" })),
       UI.legend([["--g-long", "", "Moved more than priced"], ["--g-short", "", "Moved less"]]));
   }
@@ -632,6 +633,7 @@
     return {
       title: "Reaction",
       lead: "The last session's reporters: each bar is the realized one-day move over the move the options implied, less one. Above the line a name moved more than it was priced to; below, less. The median tells whether the market has been over- or under-pricing reports lately.",
+      facts: [["Day move", "price change on the reaction session"], ["Typical days", "that change over the name's typical day"], ["Move", "realized move under a name, behind its ratio"]],
       notes: [r0.rule ? String(r0.rule) : null],
     };
   }

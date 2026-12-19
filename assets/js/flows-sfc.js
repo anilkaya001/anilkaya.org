@@ -379,7 +379,7 @@
   function namesHtml(N) {
     const scale = N.tiltScale ? N.tiltScale.cents : null;
     const ids = ["name", "windows", "premium", "calls", "puts", "weight", "tilt"];
-    const head = WORDS.namesHead.map((h, i) => '<th scope="col" class="h-' + ids[i] + (i ? " r" : "") + '"' + (ids[i] === "windows" ? ' title="Flagged windows"' : "") + ">" + esc(h) + (ids[i] === "tilt" && N.tiltScale ? "<small>" + esc(WORDS.scaleHead(N.tiltScale.text, N.tiltScale.unit)) + "</small>" : "") + "</th>").join("");
+    const head = WORDS.namesHead.map((h, i) => '<th scope="col" class="h-' + ids[i] + (i ? " r" : "") + '"' + (ids[i] === "windows" ? ' title="Flagged windows"' : "") + ">" + esc(h) + (ids[i] === "premium" && N.unit ? "<small>" + esc(N.unit.scaleName) + "</small>" : "") + (ids[i] === "tilt" && N.tiltScale ? "<small>" + esc(WORDS.scaleHead(N.tiltScale.text, N.tiltScale.unit)) + "</small>" : "") + "</th>").join("");
     const rows = N.rows.map((r) => '<tr' + (r.ticker && r.windows ? ' data-scope="name:' + esc(r.ticker) + '"' : "") + '><th scope="row">' + (r.ticker && r.windows ? drillBtn("name:" + r.ticker, r.label) : '<span class="sf-nm">' + esc(r.label) + "</span>") + "</th>" +
       '<td class="n c-windows">' + (r.windows || "") + "</td>" + numTd(r.premium, "premium") + numTd(r.calls, "calls") + numTd(r.puts, "puts") + numTd(r.weight, "weight") + tiltTd(r.tilt, scale) + "</tr>").join("");
     const t = N.total;

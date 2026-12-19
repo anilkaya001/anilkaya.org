@@ -217,6 +217,10 @@ async function battery(browser, served = {}) {
       await w2.page.click("#wfTabs .ui-seg-i:nth-of-type(4)");
       await w2.page.waitForFunction(() => /The record could not be read\./.test(document.querySelector("#wfRecord").textContent), null, { timeout: 8000 });
       want((await recordOf(w2.page)).rows.length === 0, "FAILED: a record that cannot be read says so and draws no table");
+      await w2.page.focus("#wfRecord .wf-pmsg .link");
+      await w2.page.keyboard.press("Enter");
+      await w2.page.waitForFunction(() => /Still failing\./.test(document.querySelector("#wfRecord").textContent), null, { timeout: 8000 });
+      want(await w2.page.evaluate(() => !!document.activeElement && document.activeElement.matches("#wfRecord .wf-pmsg .link")), "FOCUS: after Retry fails again focus is on the new Retry and the line says it is a repeat");
       w2.state.rec = { ...REC, sessions: 4 };
       await w2.page.click("#wfRecord .wf-pmsg .link");
       await w2.page.waitForSelector("#wfRecord .wf-rs", { timeout: 8000 });
@@ -224,6 +228,18 @@ async function battery(browser, served = {}) {
       want(thin.said === "From 4 sessions to Fri 4 Dec. Fewer than 10 sessions: a sketch, not a rate. Each move less its beta times the market fund's move.", "THIN: Retry reads it, and under ten sessions it is a sketch (" + thin.said + ")");
     } finally {
       await w2.ctx.close();
+    }
+    const w3 = await world(browser, { viewport: { width: 1440, height: 820 }, served, days: null });
+    try {
+      await w3.page.click("#wfPastBtn");
+      await w3.page.waitForFunction(() => /The kept sessions could not be read\./.test(document.querySelector("#wfPastB").textContent), null, { timeout: 8000 });
+      w3.state.days = DAYS;
+      await w3.page.focus("#wfPastB .wf-pmsg .link");
+      await w3.page.keyboard.press("Enter");
+      await w3.page.waitForSelector("#wfPastDlg .wf-pc", { timeout: 8000 });
+      want(await w3.page.evaluate(() => !!document.activeElement && document.getElementById("wfPastB").contains(document.activeElement)), "FOCUS: after Retry in the kept sessions the focus is on the list that was read");
+    } finally {
+      await w3.ctx.close();
     }
   } catch (e) {
     bad.push("threw " + e.message.split("\n")[0]);
@@ -296,6 +312,11 @@ try {
     ["the price when strong from the best print's score", ["get: (c) => (finite(c.ssp) ? c.ssp : null)", "get: (c) => (finite(c.top) ? c.top : null)"]],
     ["the best print's score shown as its strike", ['" · " + strike(c.bk) : "")', '" · " + strike(c.top) : "")']],
     ["the CSV's strike column from the best print's score", ["get: (c) => (finite(c.bk) && c.bk > 0 ? c.bk : null) }", "get: (c) => (finite(c.top) ? c.top : null) }"]],
+    ["the kept sessions' Retry loses focus", ["{ body.replaceChildren(S.why ? msg(\"The kept sessions could not be read.\", load) : msg(\"Reading the kept sessions…\")); keep(body, had); return; }", "{ body.replaceChildren(S.why ? msg(\"The kept sessions could not be read.\", load) : msg(\"Reading the kept sessions…\")); return; }"]],
+    ["the kept sessions' list takes no focus after a Retry", ["    } else keep(body, had);", "    }"]],
+    ["Retry loses focus after the second failure", ["record(host, true); })); keep(host, had); return; }", "record(host, true); })); return; }"]],
+    ["a repeat failure not said", ["(S.again ? \" Still failing.\" : \"\")", "\"\""]],
+    ["the repeat flag never set", ["S.again = again === true;", "S.again = false;"]],
   ];
   const page = fs.readFileSync(path.join(ROOT, "assets/js/flows-waterfall.js"), "utf8");
   const PAGE_PLANTS = [

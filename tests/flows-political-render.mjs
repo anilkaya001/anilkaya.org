@@ -94,7 +94,7 @@ const CARDS = {
   CLDR: { v: 1, ticker: "CLDR", sessionDate: "2026-10-16", conviction: 51, regime: { label: "short", flowLabel: "long" }, x: { vol: { iv30Pct: 0.9, iv30: 0.5 } }, panels: { premiumTrack: { status: "ok", rows: [{ d: day(1), p: 0 }] }, scoreOverlay: { status: "ok", rows: [] }, surface: { spot: 10 } } },
 };
 
-const ESTL = { accF: "Accumulating \u00b7 bounds agree", accM: "Leans accumulating", mix: "Mixed", redM: "Leans reducing" };
+const ESTL = { accF: "Firm accumulating", accM: "Leans accumulating", mix: "Mixed", redM: "Leans reducing" };
 const usdT = (v, signed = false) => {
   const a = Math.abs(v);
   const t = [[1e9, 2, "B"], [1e6, 1, "M"], [1e3, 0, "K"]].find((u) => a >= u[0]);
@@ -279,6 +279,13 @@ async function exercise(browser, js, full) {
     }
     chk(tiles.filter((t) => t.tab === 0).length === 1 && tiles.filter((t) => t.pressed === "true").length === 1, tab + ": one tab stop, one selected tile");
     chk(!tiles.some((t) => t.cls.includes("redF")), tab + ": no tile is firm reducing");
+    const legend = await page.evaluate(() => Array.from(document.querySelectorAll("#plLegend span"), (e) => e.textContent.replace(/\s+/g, " ").trim()));
+    const wantLegend = ["accF", "accM", "mix", "redM"].map((k) => { const n = expRows.filter((x) => x.st === k).length; return ESTL[k] + (n ? " " + n : ""); });
+    chk(JSON.stringify(legend.slice(0, 4)) === JSON.stringify(wantLegend), tab + ": the legend counts the tab's names in each state and prints no count for an empty state: " + JSON.stringify(legend));
+    if (tab === "acc") {
+      chk(wantLegend.reduce((n, t) => n + (/ (\d+)$/.test(t) ? +/ (\d+)$/.exec(t)[1] : 0), 0) === expRows.length && expRows.some((x) => x.st === "accF") && expRows.some((x) => x.st !== "accF"), "the legend counts add up to the tab's count and the tab holds firm names beside others");
+      chk(((await page.locator("#plFnote").getAttribute("title")) || "").includes("Net purchases by band midpoint, firm or leaning."), "the Accumulating tab's note says it counts firm and leaning names");
+    }
   }
   const reducingStates = EXP.filter((x) => x.net < 0 && !x.fund).map((x) => x.st);
   chk(reducingStates.includes("redM") && !reducingStates.includes("accF"), "the fixture holds a name whose high bound is below zero and the page still calls it a lean");
@@ -296,6 +303,7 @@ async function exercise(browser, js, full) {
   await page.waitForFunction(() => /Conviction/.test(document.querySelector("#plRail .ctx").innerText) && !/appears here/.test(document.querySelector("#plRail .ctx").innerText), null, { timeout: 5000 }).catch(() => {});
   await page.waitForFunction(() => /64/.test(document.querySelector("#plRail .ctx").innerText), null, { timeout: 3000 }).catch(() => {});
   rt = await railText(page);
+  chk(rt.st.replace(/\s+/g, " ").includes("Firm accumulating") && !/bounds agree/i.test(rt.st), "a firm name's rail chip says Firm accumulating: " + rt.st);
   const c = CARDS.ALFA;
   const nb = c.panels.congress.trades.filter((x) => x.side === "buy").sort((a, b) => (a.txnDate < b.txnDate ? 1 : -1))[0];
   const p0 = c.panels.scoreOverlay.rows.filter((r) => r.d <= nb.txnDate).pop().close;
@@ -304,7 +312,7 @@ async function exercise(browser, js, full) {
   const ctxWant = [["Conviction", "64 /100"], ["IV percentile", "42 \u00b7 IV 31.8%"], ["Dealer \u03b3 book", "Long"], ["Dealer \u03b3 flow", "Short"], ["Premium C\u2212P", MINUS + "$59.7M"], ["Price since", sinceT]];
   chk(JSON.stringify(rt.ctx) === JSON.stringify(ctxWant), "Flows context reads the card: conviction, IV percentile, both dealer gammas, the last net premium and the price since the newest buy: " + JSON.stringify(rt.ctx) + " vs " + JSON.stringify(ctxWant));
   chk(/card Oct 16/.test(rt.ctxHead), "the card date is printed");
-  chk(rt.monos.length === 3 && /From the card's disclosure list: 4 filings, 3 filers\. House 1 \u00b7 Senate 1 \u00b7 Exec 1\./.test(rt.evSub), "evidence names filers by initials and splits House, Senate and Executive apart: " + rt.evSub);
+  chk(rt.monos.length === 3 && /From the card's disclosure list: 4 filings, 3 filers\. H House 1 \u00b7 S Senate 1 \u00b7 E Exec 1\. \u25b2 buys, \u25bc sales\./.test(rt.evSub), "evidence names filers by initials and splits House, Senate and Executive apart: " + rt.evSub);
   chk(rt.monos.some((m) => /^LT\s?E/.test(m)) && !rt.monos.some((m) => /^LT\s?H/.test(m)), "an executive filer is marked E, never counted as a chamber");
   const st = await strip(page);
   chk(st && st.tris.length === 4, "the strip draws every filing in the window");
@@ -328,6 +336,21 @@ async function exercise(browser, js, full) {
   await page.waitForFunction(() => /No Flows card/.test(document.querySelector("#plRail .ctx").innerText), null, { timeout: 5000 }).catch(() => {});
   rt = await railText(page);
   chk(rt.ctx.every(([, v]) => v === DASH) && /No Flows card/.test(rt.ctxSub), "no card at all: every value is a dash with its reason: " + rt.ctxSub);
+  const named = [...new Set(RECENT.filter((r) => r.t && r.t !== "ALFA").map((r) => r.t))];
+  const noCard = await page.evaluate((ts) => ts.find((t) => document.querySelector('.pl-tile[data-t="' + t + '"]')), named);
+  chk(!!noCard, "a name that the newest filings name has a tile");
+  if (noCard) {
+    await page.click('.pl-tile[data-t="' + noCard + '"]');
+    await page.waitForFunction(() => /No Flows card|Not on the card/.test(document.querySelector("#plRail .ctx").innerText), null, { timeout: 5000 }).catch(() => {});
+    rt = await railText(page);
+    chk(/newest filings name it\./.test(rt.evSub || "") && /\u25b2 buys, \u25bc sales\.$/.test((rt.evSub || "").trim()), "the key for the chips ends the evidence line when the card has no disclosure list: " + rt.evSub);
+  }
+  await page.click("#plInfoBtn");
+  await page.waitForTimeout(80);
+  const infoText = (await page.locator("#plInfoB").innerText()).replace(/\s+/g, " ");
+  chk(infoText.includes("Firm accumulating.") && infoText.includes("also counts names that only lean") && !infoText.includes("Bounds agree"), "the info dialog names the firm state once and says the tab also counts leaning names");
+  chk(infoText.includes("Side not stated.") && infoText.includes("add nothing to the dollars"), "the info dialog says a filing with no stated side adds nothing to the dollars");
+  await page.keyboard.press("Escape");
   chk(/names not in feed|rows/.test(rt.evHead), "evidence says whether names are in the feed");
 
   chk(asked.filter((a) => a === "/api/flows/political").length === 1, "the political row is read once");
@@ -712,6 +735,11 @@ const MUTANTS = [
   ["Convergence off by one", "f: (x) => x.filers >= minFilers,", "f: (x) => x.filers > minFilers,"],
   ["a hyphen for a minus", "const smoney = (v) => usd(v, true);", "const smoney = (v) => usd(v, true).replace(\"\\u2212\", \"-\");"],
   ["the percentile called a rank", "kv(\"IV percentile\", v[1])", "kv(\"IV rank\", v[1])"],
+  ["the firm state named by its old words", "    accF: \"Firm accumulating\",\n    accM", "    accF: \"Accumulating \u00b7 bounds agree\",\n    accM"],
+  ["the legend without counts", "(n ? \" \" + n : \"\")", "\"\""],
+  ["the Accumulating note back to the old sentence", "acc: \"Net purchases by band midpoint, firm or leaning.\",", "acc: \"Disclosed purchases exceed disclosed sales, by band midpoint.\","],
+  ["the evidence chips left without a key", "\". \u25b2 buys, \u25bc sales.</span>\"", "\".</span>\""],
+  ["the info dialog without the side-not-stated paragraph", "\"<p><b>Side not stated.</b> Filings with no stated side show \u25c6 and add nothing to the dollars.</p>\" +\n      ", ""],
   ["every hover asks for a card at once", "if (now) run(); else cardTimer = setTimeout(() => { if (S.sel === t) run(); }, 220);", "run();"],
 ];
 for (const [name, from, to] of MUTANTS) {
@@ -897,6 +925,105 @@ const noLayerProbe = async (browser, js) => {
     await m.ctx.close();
   }
 }
+
+const FEED_KEY = "Size \u00b7 traded \u2192 filed \u00b7 days late \u00b7 filer";
+const FEED_TAIL = ". Each row: size, traded \u2192 filed, days late, filer.";
+const feedSpan = (() => {
+  const d = RECENT.map((r) => r.filedDate).sort();
+  return dayT(d[0]) + " to " + dayT(d[d.length - 1]);
+})();
+const feedSub = (total) => "The " + RECENT.length + " newest disclosures, filed " + feedSpan + (total ? " (" + total + " read in all)" : "") + FEED_TAIL;
+const NO_SIDE = RECENT.filter((r) => !r.side).length;
+const feedProbe = async (browser, o = {}) => {
+  const problems = [];
+  const need = (c, msg) => { if (!c && problems.length < 6) problems.push(msg); };
+  for (const [w, h, extra] of VIEWPORTS) {
+    const tag = w + "x" + h;
+    const m = await mount(browser, w, h, { context: extra, js: o.js, css: o.css, payload: o.payload });
+    const phone = w < 900;
+    if (phone) { await m.page.click('#plSeg5 [data-v="feed"]'); await m.page.waitForTimeout(120); }
+    const pre = await m.page.evaluate(() => {
+      const f = document.getElementById("plFeedFoot");
+      const r = f.getBoundingClientRect();
+      return { text: f.textContent, shown: getComputedStyle(f).display !== "none" && r.height > 0 && r.width > 0, glyphs: [...document.querySelectorAll("#plFeedList .gl.mut-t")].map((g) => g.title) };
+    });
+    need(pre.text === FEED_KEY && pre.shown, tag + ": the key under the newest filings is printed and visible: " + JSON.stringify([pre.text, pre.shown]));
+    need(pre.glyphs.length > 0 && pre.glyphs.every((t) => t === "Side not stated; not in the dollars"), tag + ": a filing with no stated side says it is not in the dollars: " + JSON.stringify(pre.glyphs));
+    await m.page.click("#plFeedAll");
+    await m.page.waitForTimeout(120);
+    const d = await m.page.evaluate(() => {
+      const dlg = document.getElementById("plFeedDlg");
+      const t = document.getElementById("plFeedT"), p = document.getElementById("plFeedP");
+      const lis = [...document.querySelectorAll("#plFeedL li")];
+      return {
+        top: dlg.scrollTop, active: document.activeElement.id, title: t.textContent, titleCut: t.getBoundingClientRect().top < dlg.getBoundingClientRect().top - 0.5,
+        sub: p.textContent, subShown: getComputedStyle(p).display !== "none" && p.getBoundingClientRect().height > 0,
+        unstated: lis.filter((li) => /side not stated/.test(li.textContent)).length,
+        unstatedGlyph: lis.filter((li) => /side not stated/.test(li.textContent) && li.firstElementChild.classList.contains("mut-t")).length,
+      };
+    });
+    need(d.top === 0 && d.active === "plFeedT" && !d.titleCut, tag + ": the dialog opens at its top on its title: " + JSON.stringify([d.top, d.active, d.titleCut]));
+    need(d.title === "All " + RECENT.length + " newest filings", tag + ": the title is unchanged: " + d.title);
+    need(d.sub === feedSub("1,322") && d.subShown, tag + ": the subtitle gives the newest count, the filing span, the total read and the row key, and shows at every size: " + d.sub);
+    need(d.unstated === NO_SIDE && d.unstatedGlyph === NO_SIDE, tag + ": exactly the filings with no stated side say so in words: " + d.unstated + " of " + NO_SIDE);
+    await m.page.keyboard.press("Tab");
+    const tab = await m.page.evaluate(() => document.activeElement.id);
+    need(tab === "plFeedX" || tab === "plFeedL", tag + ": Tab leaves the title for the list or Close: " + tab);
+    await m.ctx.close();
+  }
+  for (const filings of [null, 0, "n/a"]) {
+    const m = await mount(browser, 1440, 820, { js: o.js, css: o.css, payload: { ...PAYLOAD, filings } });
+    await m.page.click("#plFeedAll");
+    await m.page.waitForTimeout(100);
+    const sub = await m.page.locator("#plFeedP").innerText();
+    need(sub === feedSub(null), "filings " + JSON.stringify(filings) + ": no total, no parenthesis and never a zero: " + sub);
+    await m.ctx.close();
+  }
+  {
+    const m = await mount(browser, 1440, 820, { js: o.js, css: o.css, payload: { ...PAYLOAD, latestFiled: "2026-10-20" } });
+    await m.page.click("#plFeedAll");
+    await m.page.waitForTimeout(100);
+    const sub = await m.page.locator("#plFeedP").innerText();
+    need(sub === feedSub("1,322"), "the span ends on the newest listed filing, not on a later day the payload names: " + sub);
+    await m.ctx.close();
+  }
+  {
+    const m = await mount(browser, 1024, 768, { html: LAYER_HTML, payload: LAYERED, js: o.js, css: o.css });
+    await m.page.click('#plLayerSeg [data-layer="late"]');
+    await m.page.waitForTimeout(200);
+    const foot = await m.page.evaluate(() => document.getElementById("plFeedFoot").textContent);
+    need(foot !== FEED_KEY, "the Late layer foot is its own sentence: " + foot);
+    await m.page.click("#plFeedAll");
+    await m.page.waitForTimeout(100);
+    const d = await m.page.evaluate(() => ({ top: document.getElementById("plFeedDlg").scrollTop, active: document.activeElement.id, sub: document.getElementById("plFeedP").textContent }));
+    need(d.top === 0 && d.active === "plFeedT", "the Late layer's dialog opens on its title: " + JSON.stringify([d.top, d.active]));
+    need(!d.sub.includes("Each row:"), "and keeps its own subtitle: " + d.sub);
+    await m.ctx.close();
+  }
+  return problems;
+};
+{
+  eq(await feedProbe(browser), [], "THE NEWEST FILINGS: the key sits under the list at every size, the dialog opens on its title with a subtitle that counts the list and the total read, and a filing with no stated side says so");
+  const feedPlants = [
+    ["the key under the list left empty", "js", "$(\"plFeedFoot\").textContent = \"Size \u00b7 traded \u2192 filed \u00b7 days late \u00b7 filer\";", "$(\"plFeedFoot\").textContent = \"\";"],
+    ["the key hidden on a phone", "css", "  #plFeedFoot { display: -webkit-box; }\n", ""],
+    ["the subtitle hidden on a phone", "css", "  .pl-tl .ch { display: none; }", "  .pl-tl .ch, #plFeedP { display: none; }"],
+    ["the dialog focused on Close at the bottom", "js", "$(\"plFeedDlg\").showModal();\n    feedTop();\n  }\n\n  function feedTop", "$(\"plFeedDlg\").showModal();\n    $(\"plFeedX\").focus();\n  }\n\n  function feedTop"],
+    ["the Late dialog focused on Close at the bottom", "js", "      feedTop();\n    };", "      $(\"plFeedX\").focus();\n    };"],
+    ["a total printed that the payload does not have", "js", "isNum(P && P.filings) === null || P.filings <= 0 ? \"\" :", "false ? \"\" :"],
+    ["the old claim of every disclosure", "js", "\"The \" + recent.length + \" newest disclosures, filed \"", "\"Every disclosure filed \""],
+    ["the span ends on the payload's day, not the newest listed", "js", "fday(first) + \" to \" + fday(last)", "fday(first) + \" to \" + fday(ASOF)"],
+    ["a filing with no stated side not marked in words", "js", "(r.side === \"buy\" || r.side === \"sell\" ? \"\" : \" \u00b7 side not stated\")", "\"\""],
+    ["the glyph's title back to the bare words", "js", "' title=\"Side not stated; not in the dollars\"'", "' title=\"Side not stated\"'"],
+  ];
+  for (const [name, kind, from, to] of feedPlants) {
+    const src = kind === "css" ? CSS : JS;
+    ok(src.split(from).length === 2, "the planted build changes the " + kind + " exactly once: " + name);
+    const problems = await feedProbe(browser, kind === "css" ? { css: src.replace(from, to) } : { js: src.replace(from, to) }).catch((e) => ["threw: " + String(e.message).split("\n")[0]]);
+    ok(problems.length > 0, "PLANTED WRONG BUILD CAUGHT: " + name + " (first: " + problems[0] + ")");
+  }
+}
+
 
 await browser.close();
 console.log(`✓ flows-political-render: ${checks} assertions — the Political page in Chromium against a synthetic payload of the real shape, no server: no page scroll, no clipped cell and every dialog inside the viewport at 1440x820, 1024x768 and 390x844 in every tab, view and panel; tile areas equal to the square roots of disclosed dollars and to filers; states, rings and bounds equal to independent sums with no firm reduction anywhere; the strip's blind window; Flows context read from the card with dashes and reasons, a failure and a Retry; the keyboard; 44 px targets; reduced motion; the stamp in TRT; the page's pure functions equal to the leaf's; no colour literal, no forbidden word, no hyphen minus; the page with the orb mounted and the Ask dock open or closed at 1920, 1440, 1180 and 390 px, laid out by its own width with nothing cut and nothing under the orb; and ${MUTANTS.length + LAYOUT_MUTANTS.length} planted wrong builds that each fail`);
