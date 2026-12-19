@@ -9,6 +9,7 @@ import { barsPayload, BARS_WHY } from "../shared/flows-bars.js";
 import { formatFixed } from "../shared/flows-display-round.js";
 import { nightlyEmit } from "./lib/nightly-emit.mjs";
 import { applyTransforms } from "./truth/mutants.mjs";
+import { dropKeeper } from "./lib/inert-keeper.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -91,6 +92,7 @@ async function world({ html = ON, mutate = {}, viewport = { width: 1440, height:
   };
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
+    if (await dropKeeper(route, u.pathname, Object.keys(mutate).length)) return;
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if ([IND_JS, BARS_JS, BARS_CSS].includes(u.pathname)) asked.files.push(u.pathname);

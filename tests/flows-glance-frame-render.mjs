@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import * as FLOWS_PAGES from "../shared/flows-pages.js";
 import * as F from "./dossier-fixtures.mjs";
+import { dropKeeper } from "./lib/inert-keeper.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -82,6 +83,7 @@ async function mount(page, read, o = {}) {
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
+    if (await dropKeeper(route, u.pathname, o.js || o.css)) return;
     if (u.pathname === "/assets/js/flows-ticker-glance.js") return route.fulfill({ contentType: "text/javascript", body: o.noGlance ? "" : STUB });
     if (u.pathname === "/assets/js/flows-ticker-movelab.js") { counts.lab++; return route.fulfill({ contentType: "text/javascript", body: LAB_STUB }); }
     if (u.pathname === "/assets/js/flows-ticker.js" && o.js) return route.fulfill({ contentType: "text/javascript", body: o.js(SRC_JS) });

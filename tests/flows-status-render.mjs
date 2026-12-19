@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { ROOT, NOW, RAIL, META, world, serve, opsFor, opsDown, COVERAGE_ROWS } from "./lib/status-world.mjs";
 import { COVERAGE_KEYS } from "../server/ops.js";
+import { KEEPER_PATH, INERT_SOURCE } from "./lib/inert-keeper.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -37,6 +38,7 @@ async function open(browser, { width = 1440, height = 820, view = "health", map 
   const errors = [];
   await serve(page, map, { asked, errors, ...serveOpts });
   if (mutate) {
+    await page.route((u) => u.pathname === KEEPER_PATH, (route) => route.fulfill({ contentType: "text/javascript", body: INERT_SOURCE }));
     await page.route(/\/assets\/(js|css)\/flows-status[\w-]*\.(js|css)/, async (route) => {
       const u = new URL(route.request().url());
       const text = fs.readFileSync(path.join(ROOT, u.pathname), "utf8");

@@ -5,6 +5,7 @@ import * as PAGES from "../../shared/flows-pages.js";
 import { liveEntry, phaseView } from "../../shared/flows-live-worker.js";
 import { phaseAt } from "../../shared/flows-freshness.js";
 import { nightlyEmit, emitRead } from "./nightly-emit.mjs";
+import { dropKeeper } from "./inert-keeper.mjs";
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
@@ -111,7 +112,7 @@ export function richAnswer(dir, route, u) {
   }
 }
 
-export async function openMarket(browser, { rich = false, tweak = null, now = RICH_NOW, viewport = { width: 1440, height: 820 }, alerts = alertsFixture(), universe = universeFixture(), alertsStatus = 200, relations = undefined, relationsStatus = 200, scenes = true, owner = true, reduced = false, coarse = false, patch = null, hash = "", hold = false, voldesk = null, voldeskStatus = 200, funds = null, onRoute = null, clock = null } = {}) {
+export async function openMarket(browser, { rich = false, tweak = null, now = RICH_NOW, viewport = { width: 1440, height: 820 }, alerts = alertsFixture(), universe = universeFixture(), alertsStatus = 200, relations = undefined, relationsStatus = 200, scenes = true, owner = true, reduced = false, coarse = false, patch = null, hash = "", hold = false, voldesk = null, voldeskStatus = 200, funds = null, onRoute = null, clock = null, nokeep = false } = {}) {
   let release = () => {};
   const gate = hold ? new Promise((r) => { release = r; }) : null;
   const context = await browser.newContext({ viewport, reducedMotion: reduced ? "reduce" : "no-preference", hasTouch: coarse, isMobile: coarse });
@@ -129,6 +130,7 @@ export async function openMarket(browser, { rich = false, tweak = null, now = RI
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (onRoute) { const done = await onRoute(route, u); if (done) return; }
+    if (await dropKeeper(route, u.pathname, nokeep || patch)) return;
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });

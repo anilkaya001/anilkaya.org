@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import * as PAGES from "../../shared/flows-pages.js";
 import { buildMacro } from "../../shared/flows-macro.js";
 import { buildLive, BOARD_FUTURES } from "../../shared/flows-macro-live.js";
+import { dropKeeper } from "./inert-keeper.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const FX = JSON.parse(fs.readFileSync(path.join(ROOT, "tests/fixtures-macro.json"), "utf8"));
@@ -60,6 +61,7 @@ export async function openMacro(browser, { viewport = { width: 1440, height: 820
     const u = new URL(route.request().url());
     requests.push(u.pathname + u.search);
     if (onRoute) { const done = await onRoute(route, u); if (done) return; }
+    if (await dropKeeper(route, u.pathname, patch)) return;
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });

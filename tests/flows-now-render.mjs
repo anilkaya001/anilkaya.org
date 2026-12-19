@@ -4,6 +4,7 @@ import path from "node:path";
 import { launch } from "./lib/browser.mjs";
 import * as PAGES from "../shared/flows-pages.js";
 import { ROOT } from "./lib/market-fixtures.mjs";
+import { dropKeeper } from "./lib/inert-keeper.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -92,6 +93,7 @@ async function open({ viewport = { width: 1440, height: 820 }, coarse = false, a
   let pulls = 0;
   await context.route("**/*", async (route) => {
     const u = new URL(route.request().url());
+    if (await dropKeeper(route, u.pathname, patch)) return;
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });

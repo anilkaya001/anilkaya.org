@@ -8,6 +8,7 @@ import * as PAGES from "../shared/flows-pages.js";
 import * as R from "../shared/flows-rotation.js";
 import { rotationBody, rotationMode, rotationOpen, flowsRotationRows, ROTATION_ROW_CEILING } from "../server/routes/flows-rotation.js";
 import { rotationSeries, rotationCard, rotationFlow } from "./lib/rotation-fixture.mjs";
+import { dropKeeper } from "./lib/inert-keeper.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -93,6 +94,7 @@ async function mount(w, h, o = {}) {
     const u = new URL(r.request().url());
     if (u.pathname === "/assets/js/flows-rotation.js" && o.js) return r.fulfill({ contentType: "text/javascript", body: o.js });
     if (u.pathname === "/assets/css/flows-rotation.css" && o.css) return r.fulfill({ contentType: "text/css", body: o.css });
+    if (await dropKeeper(r, u.pathname, o.nokeep)) return;
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       return fs.existsSync(f) ? r.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" }) : r.fulfill({ status: 404, body: "" });
@@ -523,7 +525,7 @@ for (const [name, transforms] of MUTANTS) {
   let js = JS;
   for (const [a, b] of transforms) { assert.equal(js.split(a).length, 2, `mutant ${name} applies once`); js = js.replace(a, () => b); }
   let why = null;
-  const m = await mount(1440, 820, { js, body: name === "absent-as-zero" ? SHORT : BODY });
+  const m = await mount(1440, 820, { js, body: name === "absent-as-zero" ? SHORT : BODY, nokeep: name === "resize-repaint-drops-focus" });
   try {
     if (name === "lens-unguarded") {
       const n = await mount(1440, 820, { js, body: { v: 1, status: "unavailable", why: "too_few", funds: [], absent: [], dates: [], weeks: [] } });

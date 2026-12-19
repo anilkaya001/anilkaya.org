@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.72.0 · 2026-12-19 · feature · Keyboard focus survives a repaint: a control rebuilt under a reader's focus gets it back
 ## 2.71.0 · 2026-12-19 · feature · The fourth round of swarm fixes: labels, units, counts and failed reads say what they are
 ## 2.70.0 · 2026-12-19 · feature · Keyboard focus rings on every page and the third round of swarm fixes
 ## 2.69.0 · 2026-12-19 · feature · Show all counts the rows it cut, Events dashes say why, Political filings say what a row holds, the Waterfall opens on flags, and the Status banner names what it could not read

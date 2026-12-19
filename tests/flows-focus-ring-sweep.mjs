@@ -3,15 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
-import * as PAGES from "../shared/flows-pages.js";
-import { SPECS, NOW, mount, dropEmit } from "./lib/page-world.mjs";
-import { createRouter } from "../server/router.js";
-import { flowsPageRows, FLOWS_GONE } from "../server/routes/flows-pages.js";
-import * as D2W from "./lib/design2-world.mjs";
-import * as MW from "./lib/macro-world.mjs";
-import * as RF from "./lib/rotation-fixture.mjs";
-import * as MRW from "./lib/member-render-world.mjs";
-import { rotationBody } from "../server/routes/flows-rotation.js";
+import { DESIGNS, FLOWS_GONE, SETTLED, FREEZE, htmlAt, extra, memberPage, mount, dropEmit, specs } from "./lib/sweep-world.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ONLY = process.env.RING_SWEEP_ONLY ? new RegExp(process.env.RING_SWEEP_ONLY) : null;
@@ -19,73 +11,12 @@ const PLANTS_ONLY = process.env.RING_SWEEP_PLANTS === "1";
 const REPORT = process.env.REPORT_ONLY === "1";
 const CUT_LIMIT = 0.5;
 const STOPS = 90;
-const OWNER = "anilkaya";
 
 let checks = 0;
 const ok = (cond, msg) => {
   assert.ok(cond, msg);
   checks++;
 };
-
-const vars = (() => {
-  const text = readFileSync(path.join(ROOT, "wrangler.toml"), "utf8");
-  const block = text.slice(text.indexOf("[vars]") + 6).split(/\n\[/)[0];
-  const out = {};
-  for (const line of block.split("\n")) {
-    const m = /^([A-Z][A-Z0-9_]*)\s*=\s*"([^"]*)"/.exec(line);
-    if (m) out[m[1]] = m[2];
-  }
-  return out;
-})();
-const DESIGNS = [
-  { tag: "current design", env: { ...vars, FLOWS_SNOW: "off", FLOWS_RT_MODE: "off", FLOWS_DESIGN: "off" } },
-  { tag: "design 2", env: { ...vars, FLOWS_SNOW: "off", FLOWS_RT_MODE: "off", FLOWS_DESIGN: "2" } },
-];
-
-const macroOn = (e, owner) => e.FLOWS_MACRO === "on" || (e.FLOWS_MACRO === "owner" && owner === true);
-const table = createRouter(flowsPageRows({
-  currentFlowsUser: async (request) => {
-    const who = request.headers.get("X-Test-User");
-    return who ? { username: who } : null;
-  },
-  readFlowsSummary: async () => null,
-  isOwner: (e, username) => username === OWNER,
-  macroOn,
-}));
-const PUBLIC = /^\/flows\/(login|about|glossary)\/?$/;
-
-async function htmlAt(env, pathname, search) {
-  const url = new URL(pathname + search, "https://anilkaya.test");
-  const res = await table.handle({
-    request: new Request(url, { headers: PUBLIC.test(pathname) ? {} : { "X-Test-User": OWNER } }),
-    url,
-    env,
-    ctx: {},
-  });
-  return res ? { status: res.status, text: await res.text() } : null;
-}
-
-const strategy = D2W.strategyWorld(NOW, { ticker: "NVDA", asOf: "2026-08-24" });
-const desk = D2W.deskWorld();
-const macroBody = MW.macroPayload("ok");
-const macroLive = MW.liveBodies(macroBody, "ok");
-const rotation = (() => {
-  const series = RF.rotationSeries({ drift: { GLD: 0.002, COPX: -0.002 } });
-  const cards = new Map(Object.entries(series).map(([t, s]) => [t, RF.rotationCard(s)]));
-  return rotationBody(cards, RF.rotationFlow({ tilt: { GLD: 0.04, COPX: -0.04 } }));
-})();
-const extra = (r, u) => {
-  const a = strategy(r, u) || desk(r, u);
-  if (a) return a;
-  if (r === "macro") return macroBody;
-  if (r === "macro/now") {
-    const part = u.searchParams.get("part");
-    return part === "fx" ? macroLive.fx(u.searchParams.get("pair")) : macroLive[part] || null;
-  }
-  if (r === "rotation") return rotation;
-  return null;
-};
-const memberUniverse = ["NVDA", "AAPL", "MSFT", "TSLA", "SPY", "QQQ", "AMZN", "META", "GOOGL", "AMD"];
 
 const RING = () => {
   const el = document.activeElement;
@@ -153,41 +84,12 @@ const RING = () => {
   return { id, seen, again, none: false, worst, hid, xo, by: by[side], side, own, prevSig, nowSig };
 };
 
-const SETTLED = () => new Promise((done) => {
-  const count = () => document.getElementsByTagName("*").length + ":" + document.body.innerText.length;
-  let last = count();
-  let still = 0;
-  const tick = () => {
-    const now = count();
-    if (now === last) still++;
-    else { last = now; still = 0; }
-    if (still >= 12) done(true);
-    else requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-});
-
-const FREEZE = "*, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } html { scroll-behavior: auto !important; }";
-
 let browser;
-const specs = SPECS.filter((s) => !Object.keys(FLOWS_GONE).includes(s.id));
 
 async function sweep(spec, design, patch = null, early = false, view = { width: 1440, height: 820 }) {
   const ctx = await browser.newContext({ viewport: view, deviceScaleFactor: 1, reducedMotion: "reduce" });
   const raw = await ctx.newPage();
-  const me = MRW.fakeMe({ member: OWNER, universe: memberUniverse });
-  const page = new Proxy(raw, {
-    get(target, key) {
-      if (key === "route") {
-        return (pattern, handler) => target.route(pattern, (route, request) => {
-          if (new URL(request.url()).pathname.startsWith("/api/me/")) return MRW.handleMe(route, me);
-          return handler(route, request);
-        });
-      }
-      const value = target[key];
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
+  const page = memberPage(raw);
   try {
     const [pathname, search = ""] = spec.url.split("?");
     const first = await htmlAt(design.env, pathname, search ? "?" + search : "");
