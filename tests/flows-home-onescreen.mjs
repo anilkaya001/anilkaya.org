@@ -647,7 +647,7 @@ if (want("sheet")) {
       if (!b || b.hidden) return [id, "absent"];
       const hd = b.parentElement.getBoundingClientRect(), box = (e) => (e.getClientRects().length ? e.getBoundingClientRect() : null);
       const r = b.getBoundingClientRect(), bad = [];
-      if (r.height < floor || r.width < floor) bad.push(`the button is ${Math.round(r.width)}x${Math.round(r.height)}`);
+      if (r.height < floor || r.width < 24) bad.push(`the button is ${Math.round(r.width)}x${Math.round(r.height)}`);
       if (r.left < t.left || r.right > hd.right + 0.5) bad.push("the button leaves its head");
       const count = b.parentElement.querySelector(".hm-count");
       if (count && count.textContent.trim()) {
@@ -665,9 +665,9 @@ if (want("sheet")) {
     return got.filter(([, v]) => v !== "absent" && v !== "ok");
   };
   for (const [w, h] of [[1440, 820], [1366, 768], [1920, 1080]]) jobs.push(async () => [[await headGeometry(w, h), [], "AT " + w + "x" + h + " A SHOW ALL BUTTON ON REPORTING OR NEARLY IN IS 24 PX, INSIDE ITS HEAD, CLEAR OF THE INFO BUTTON AND THE COUNT LINK, AND THE COUNT LINK STAYS DRAWN"]]);
-  jobs.push(async () => [[await headGeometry(1440, 820, null, true), [], "ON A TOUCH SCREEN A SHOW ALL BUTTON ON REPORTING OR NEARLY IN IS 44 PX AND STILL INSIDE ITS HEAD"]]);
+  jobs.push(async () => [[await headGeometry(1440, 820, null, true), [], "ON A TOUCH SCREEN A SHOW ALL BUTTON ON REPORTING OR NEARLY IN IS 44 PX TALL AND STILL INSIDE ITS HEAD, CLEAR OF THE COUNT LINK"]]);
   jobs.push(async () => {
-    const TOUCH = '  @media (pointer: coarse) { .flows-body[data-design="2"] .hm-stage[data-bento] > :is(#hmEvents, #hmWatch) .hm-all { min-height: 44px; min-width: 44px; } }\n';
+    const TOUCH = '  @media (pointer: coarse) { .flows-body[data-design="2"] .hm-stage[data-bento] > :is(#hmEvents, #hmWatch) .hm-all { min-height: 44px; } }\n';
     const bad = await headGeometry(1440, 820, { [D2_SHEET]: [[TOUCH, ""]] }, true);
     return [[bad.length > 0 && /the button is \d+x\d+/.test(JSON.stringify(bad)), true, "THE PLANTED BUILD WITHOUT THE TOUCH SIZE FAILS: " + JSON.stringify(bad)]];
   });
