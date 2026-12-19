@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-19, with release 2.69.0.
+Last written: 2026-12-19, with release 2.70.0.
 
 ## The owner's direction, 2026-12-05
 
@@ -57,6 +57,7 @@ Added on the evening of 2026-12-07, with a picture of Home's Neuron card:
 
 | Release | What a reader gets |
 |---|---|
+| 2.70.0 | The keyboard focus ring is no longer cut on Home, Now, Market, Moves, Political, Rotation, the Ledger, Flow Lab, the tools and the ticker. The Floor's legend and phone line say what they show, the network says its base, names the folded names and keeps the pop-out's pick, and the Now list opens the full table of its windows with exact dollars, a mixed or thin lean and a 44 px touch target. Home's counts read as lower bounds where they are, the strategy and desk dialogs open centred, and the Positioning, Ledger, Macro, Status, Events, Flow Lab, About and Waterfall pages answer the third round of swarm findings; the ticker says which close its last print is against. |
 | 2.69.0 | Show all says how many rows it cut, the Events dashes say why, an FDA date between sessions rides in the next one with its weekday, the Positioning short-sale pane is dated, the Political filings list says what a row holds, the Ledger hero says what was bought, the Waterfall opens on Flag 55+ and says how many prints passed every gate, and the Status banner names the sources it could not read and keeps focus on a repaint. |
 | 2.68.0 | Market and sign-in wording, and the desk's Show all list reads as rows on a phone. The hero's tide, breadth and put to call open a disclosure, the ETF cards and the hero read one volatility source, Extremes defines IV-days, the Floor legend says heights rank, and a Flow Lab group the feed does not cover says Not covered. |
 | 2.67.0 | The ticker's Score disclosure says how the score is made and the Events tile says why it is empty; the range switch, expiry ticks, sort headers and Sell tabs carry names that match what they show; the Open in place sheet opens on its tab. |
