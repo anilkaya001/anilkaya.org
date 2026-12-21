@@ -6,6 +6,7 @@
   if (!kit || UI.homeTide) return;
   const { h, s, F, isNum, DASH } = UI;
   const { hush, usd } = kit;
+  const LX = UI.luxHome || null;
   const ADDRESS = "/api/flows/tide-daily";
   const PAD = { l: 4, r: 58, t: 16, b: 18 };
   const SPLIT = 0.56;
@@ -38,6 +39,7 @@
   function followSaid(m) {
     const ss = m.follow && m.follow.sameSign;
     if (!m.index || m.closes < 2) return "The index was not read, so the tide is drawn alone.";
+    if (LX && ss && isNum(ss.share) !== null && isNum(ss.n) !== null) return m.index.label.split(" ")[0] + " moved with the tide on " + F.pct(ss.share, 0) + " of " + F.int(ss.n) + " days";
     if (m.follow && typeof m.follow.said === "string" && m.follow.said) return m.follow.said + ".";
     const who = "Net tide and " + m.index.label + ": ";
     if (!ss || isNum(ss.k) === null || isNum(ss.n) === null || isNum(ss.share) === null) return who + DASH + " too few days.";
@@ -71,6 +73,7 @@
   }
 
   function draw(plot, m, cur) {
+    if (LX) { plot.replaceChildren(); return LX.daily(plot, m, cur, usd); }
     const W = Math.max(160, Math.floor(plot.clientWidth)), H = Math.max(90, Math.floor(plot.clientHeight));
     const g = geometry(m, W, H);
     const svg = s("svg", { class: "hm-td-svg", viewBox: `0 0 ${W} ${H}`, width: W, height: H, "aria-hidden": "true", focusable: "false" });

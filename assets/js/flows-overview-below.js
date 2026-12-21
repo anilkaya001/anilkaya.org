@@ -655,13 +655,13 @@
         const at = isNum(row && row.createdAtMs);
         const tickers = arr(row && row.tickers).map((raw) => (typeof raw === "string" ? raw.trim().toUpperCase() : "")).filter(Boolean);
         const lead = tickers.find(known) || null, tier = newsTier(row, known);
-        const mark = lead && UI.asset && typeof UI.asset.mark === "function" ? UI.asset.mark(lead, { size: 44 }) : null;
+        const mark = lead && UI.asset && typeof UI.asset.mark === "function" ? UI.asset.mark(lead, { size: UI.luxHome ? 30 : 44 }) : null;
         const kind = mark ? "mark" : tier === 4 ? "notice" : tier > 1 ? "wire" : "news";
         return h("li", { class: "hm-nws-r" },
           h("span", { class: "hm-nws-t", "data-kind": kind, "aria-hidden": "true" }, mark || glyph(NEWS_GLYPH[kind])),
           h("div", { class: "hm-nws-b" },
             h("p", { class: "hm-nws-h" }, typeof row.headline === "string" && row.headline ? row.headline : DASH),
-            h("p", { class: "hm-nws-m" }, typeof row.source === "string" && row.source ? h("span", null, row.source) : null,
+            h("p", { class: "hm-nws-m" }, !UI.luxHome && typeof row.source === "string" && row.source ? h("span", null, row.source) : null,
               tickers.slice(0, NEWS_TICKERS).map((t) => (cards.has(t) ? nameNode(t, true) : h("span", { class: "cc-nw-tk" }, t))))),
           h("span", { class: "hm-nws-a", title: at === null ? "This row carried no timestamp." : typeof row.createdAt === "string" ? row.createdAt : null },
             at === null ? "undated" : agoShort(at, now) || DASH));

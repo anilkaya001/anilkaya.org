@@ -477,7 +477,7 @@
     const dTone = same ? "flat" : tone(d, 0.00005);
     const chgText = chg === null ? null : F.signed(chg, 2) + "  " + F.pct(pct, 2, true);
     const chgLabel = chg === null ? null : (pp.live ? "Change against the previous close " : "Session change ") + F.px(chg) + ", " + F.pct(pct, 2, true);
-    const cells = mode === "live" ? [F.time(at)] : mode === "close" ? [day(pp.day), S !== null && pp.px !== null && Math.abs(pp.px - S) >= 0.005 ? "Session close " + F.px(S) : ""] : mode === "read" ? [F.px(lastPx), same ? "same as close" : F.pct(d, 2, true) + " vs session close", F.time(at)] : [];
+    const cells = mode === "live" ? [F.time(at)] : mode === "close" ? [day(pp.day), S !== null && pp.px !== null && Math.abs(pp.px - S) >= 0.005 ? "Session close " + F.px(S) : ""] : mode === "read" ? [F.px(lastPx), same ? "same as close" : F.pct(d, 2, true) + (UI.lux ? "" : " vs session close"), F.time(at)] : [];
     const key = [text, mode, t, chgText, chgLabel, dTone, ...cells].join("\n");
     Object.assign(PX, { card, pp, q, S, rp, lastPx, at });
     const fresh = !$("ftPxV") || STATE.pxShown === null;
@@ -541,6 +541,7 @@
           notes: [pm.bandNote, num(pm.movePerc) === null ? null : "The feed's end-of-week figure is about 0.85 of the at-the-money straddle to " + (pm.horizonRule || "the nearest end-of-week expiry") + ": a band the market prices to hold about half the time, not a forecast and not a one-day move."] }) }),
     ];
     $("ftChips").replaceChildren(UI.chips(chipList.filter(Boolean), "Signal"));
+    if (UI.luxName) UI.luxName.readings($("ftChips"), { score, conviction: num(card.conviction), ivRank: ivr.v === null ? null : ivr.v * 100 });
   }
 
   function breaksOf(ctx) {

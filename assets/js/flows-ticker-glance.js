@@ -624,7 +624,7 @@
     const pos = num(ctx.week52Pos) !== null ? ctx.week52Pos : hi !== null && hi > lo && S !== null ? (S - lo) / (hi - lo) : null;
     const r63 = yr.length > 63 ? yr[yr.length - 1].c / yr[yr.length - 64].c - 1 : null;
     const cg = okOf(P.congress);
-    out.push({ id: "range", title: "Range", sub: "52 weeks", fig: pos === null ? fig(DASH) : fig(F.pct(pos, 0)), unit: pos === null ? "" : "of the way to the high", lo, hi, pos,
+    out.push({ id: "range", title: "Range", sub: "52 weeks", fig: pos === null ? fig(DASH) : fig(F.pct(pos, 0)), unit: pos === null ? "" : "of the way to the high", lo, hi, pos, closes: yr.map((r) => r.c),
       chips: [["1W", num(ctx.r5)], ["1M", num(ctx.r21)], ["3M", r63]].map(([l, v]) => ({ k: l, v, text: v === null ? DASH : F.pct(v, 1, true), tone: tone(v) })),
       foot: pos === null ? "No 52-week range on the card." : "Congress " + (cg ? plural(cg.buys || 0, "buy") + MID + plural(cg.sells || 0, "sell") : card && (card.depth === "fund" || card.depth === "index") ? "n/a for funds" : "not on card") + (card.sector ? MID + card.sector : ""), missing: pos === null, parts: { congress: cg ? [cg.buys || 0, cg.sells || 0] : null } });
     return out;
@@ -927,7 +927,7 @@
     for (const i of vis) { const g = row.gamma ? row.gamma[i] : null; if (g !== null && g !== undefined) mx = Math.max(mx, Math.abs(g)); }
     let pitch = Infinity;
     for (let a = 1; a < vis.length; a++) pitch = Math.min(pitch, Math.abs(y(xp.strikes[vis[a]]) - y(xp.strikes[vis[a - 1]])));
-    const th = clamp(pitch * 0.78, 1.5, 7), half = R.gW / 2 - 6;
+    const LX = UI.lux, th = clamp(pitch * 0.78, 1.5, LX ? 3 : 7), half = R.gW / 2 - 6;
     let gEdge = R.g1;
     if (!row.gamma || !vis.length || mx === 0) textLines(G.rail, cxg, (top + plotB) / 2, row.gamma ? "No gamma here" : DASH + " no gamma", R.gW - 4, "ftg-tx ftg-cap");
     else {
@@ -936,6 +936,7 @@
         if (g === null) { s("rect", { x: cxg - 3.5, y: yy, width: 7, height: th, class: "ftg-gn", "data-k": K }, G.rail); continue; }
         const wd = Math.abs(g) / mx * half;
         s("rect", { x: g >= 0 ? cxg : cxg - wd, y: yy, width: Math.max(1, wd), height: th, class: g >= 0 ? "ftg-gl" : "ftg-gs", fill: g >= 0 ? null : pat, "data-k": K }, G.rail);
+        if (LX && wd > 3) UI.lux.point(G.rail, g >= 0 ? cxg + wd : cxg - wd, y(K), { tone: g >= 0 ? "ice" : "amber", r: 1.5, k: wd / half });
       }
       const gw = gammaWord(xp, mx);
       if (2 * textW("+" + gw) + 6 <= R.gW) {
@@ -960,6 +961,7 @@
         s("text", { x: sx(v), y: xty, "text-anchor": "middle", class: "ftg-tx ftg-xt-t", text: t }, G.rail);
       }
       const run = dm.pts.filter((p) => p[1] !== null);
+      if (LX && run.length > 1) for (const [w, a] of [[9, 0.05], [5, 0.09], [3, 0.16]]) s("polyline", { points: poly(run.map((p) => [sx(p[1]), y(p[0])])), class: "lx-halo", fill: "none", stroke: UI.lux.hue("white"), "stroke-width": w, "stroke-opacity": a, "stroke-linejoin": "round" }, G.rail);
       if (run.length > 1) s("polyline", { points: poly(run.map((p) => [sx(p[1]), y(p[0])])), class: "ftg-sm" }, G.rail);
       else if (row.atm !== null) {
         const ax = sx(row.atm), head = "ATM " + F.pct(row.atm, 1), tag = row.state === "none" ? row.held : null;
@@ -1225,13 +1227,15 @@
 
   function cardEl(c) {
     const id = "ftgc-" + c.id + "-" + ++uid;
-    const body = cardChart(c);
+    const LX = UI.luxName && UI.luxName.card(c);
+    const body = LX ? LX.body : cardChart(c);
     const footParts = c.foot;
     const el = h("section", { class: "ftg-card", id, "data-card": c.id, tabindex: 0, "aria-labelledby": id + "-t", "aria-describedby": id + "-d", "data-missing": c.missing ? "1" : null },
       h("div", { class: "ftg-ch" }, h("h3", { id: id + "-t" }, c.title), h("span", { class: "ftg-sub" }, c.sub), h("span", { class: "ftg-badges" })),
       h("div", { class: "ftg-fig" }, h("span", { class: "ftg-f", "data-tone": c.fig.tone }, c.fig.text), h("span", { class: "ftg-u", title: c.unit || null }, c.unit)),
       body ? h("div", { class: "ftg-cb", "data-tall": WIDE && TALL_CARDS.includes(c.id) ? "" : null }, body) : null,
-      c.chips ? h("div", { class: "ftg-chips" }, c.chips.map((k) => h("span", { class: "ftg-chip", "data-tone": k.tone }, h("span", { class: "ftg-ck" }, k.k), " " + k.text))) : null,
+      LX ? LX.parts : null,
+      !LX && c.chips ? h("div", { class: "ftg-chips" }, c.chips.map((k) => h("span", { class: "ftg-chip", "data-tone": k.tone }, h("span", { class: "ftg-ck" }, k.k), " " + k.text))) : null,
       h("p", { class: "ftg-foot", title: typeof footParts === "string" ? footParts : null }, footParts),
       h("span", { class: "visually-hidden", id: id + "-d" }, c.title + ", " + c.sub + ". " + c.fig.text + " " + c.unit + ". " + footParts));
     const on = () => { const ids = (el.getAttribute("data-claims") || "").split(" ").filter(Boolean); if (ids.length) emit(ids[0], "card"); };

@@ -4,7 +4,8 @@
   const SIZES = Object.freeze([["5m", "5m"], ["15m", "15m"], ["1h", "1h"], ["4h", "4h"], ["1d", "1D"], ["1w", "1W"]]);
   const SECONDS = Object.freeze({ "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 });
   const SAID = Object.freeze({ "5m": "5 minute bars", "15m": "15 minute bars", "1h": "1 hour bars", "4h": "4 hour bars", "1d": "daily bars", "1w": "weekly bars" });
-  const GEO = Object.freeze({ AXIS: 62, FOOT: 22, PANE: 96, PANES: 0.55, SLIM: 40, KEEP: 110, VOL: 0.18, PAD: 0.06, MIN: 20, OPEN: 130, RIGHT: 3, BODY: 0.68, THIN: 3, TICK: 64, ROW: 34, GAP: 44, ROWS: 200 });
+  const LUX = Boolean(typeof window === "object" && window.FlowsUI && window.FlowsUI.lux);
+  const GEO = Object.freeze({ AXIS: LUX ? 78 : 62, FOOT: 22, PANE: 96, PANES: 0.55, SLIM: 40, KEEP: 110, VOL: 0.18, PAD: 0.06, MIN: 20, OPEN: 130, RIGHT: 3, BODY: 0.68, THIN: 3, TICK: 64, ROW: 34, GAP: 44, ROWS: 200 });
   const SESSION = 14400;
   const DAY = 86400;
   const TRT = 10800;
@@ -404,6 +405,41 @@
       requestAnimationFrame(() => { S.queued = false; if (!S.dead) draw(); });
     }
 
+    function edgeTags(fr, L, bottom) {
+      const list = fr.levels.map((lv) => ({ y: lv.y, k: lv.label, v: F.px(lv.px, fr.dp), c: UI.cssVar(LEVELS[lv.kind]) }));
+      if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) list.push({ y: fr.last.y, last: true, up: fr.last.up, v: F.px(fr.last.v, fr.dp) });
+      list.sort((a, b) => a.y - b.y);
+      const gap = 16;
+      list.forEach((q, i) => { q.at = Math.max(i ? list[i - 1].at + gap : 9, q.y); });
+      for (let i = list.length - 1, lim = bottom - 9; i >= 0; i--) { list[i].at = Math.min(list[i].at, lim); lim = list[i].at - gap; }
+      const spread = list.findIndex((q) => q.last);
+      if (spread > 0) {
+        const push = Math.min(list[spread].at - list[spread].y, Math.max(0, list[0].at - 9));
+        if (push > 0) for (let i = 0; i <= spread; i++) list[i].at = Math.max(9 + i * gap, list[i].at - push / 2);
+      }
+      return list;
+    }
+
+    function drawTags(list, L, C, font) {
+      ctx.font = font; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+      for (const q of list) {
+        const x = L.x1 + 10, tone = q.last ? UI.cssVar(q.up ? "--up" : "--down") : q.c;
+        ctx.strokeStyle = tone; ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(L.x1, Math.round(q.y) + 0.5); ctx.lineTo(x - 3, Math.round(q.at) + 0.5); ctx.stroke(); ctx.globalAlpha = 1;
+        if (q.last) {
+          const w = ctx.measureText(q.v).width + 12;
+          ctx.fillStyle = UI.cssVar(q.up ? "--up-hot" : "--down-hot");
+          ctx.shadowColor = tone; ctx.shadowBlur = 12;
+          ctx.beginPath(); ctx.roundRect(x - 3, Math.round(q.at) - 9, w, 18, 5); ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = UI.cssVar("--on-accent"); ctx.fillText(q.v, x + 3, q.at + 0.5);
+          continue;
+        }
+        ctx.fillStyle = C.faint; ctx.fillText(q.k, x, q.at + 0.5);
+        const w = ctx.measureText(q.k + " ").width;
+        ctx.fillStyle = tone; ctx.fillText(q.v, x + w, q.at + 0.5);
+      }
+    }
+
     function draw() {
       if (!S.b || !S.view || !S.styled || canvas.hidden || !size()) return;
       const L = S.L, b = S.b;
@@ -428,8 +464,9 @@
       ctx.globalAlpha = 1;
       for (const t of fr.yTicks) line(L.x0, Math.round(t.y) + 0.5, L.x1, Math.round(t.y) + 0.5, C.sep);
       for (const t of fr.xTicks) line(Math.round(t.x) + 0.5, 0, Math.round(t.x) + 0.5, bottom, C.sep);
-      for (const x of fr.sessions) line(Math.round(x) + 0.5, 0, Math.round(x) + 0.5, bottom, C.strong, [2, 3]);
+      if (!LUX) for (const x of fr.sessions) line(Math.round(x) + 0.5, 0, Math.round(x) + 0.5, bottom, C.strong, [2, 3]);
       const vw = Math.max(1, fr.w);
+      if (LUX) ctx.globalAlpha = 0.8;
       for (const v of fr.vol) { ctx.fillStyle = v.up ? C.upFill : C.downFill; ctx.fillRect(Math.round(v.x - vw / 2), v.y, vw, v.h); }
       for (const o of fr.overlays) {
         const color = UI.cssVar(o.color);
@@ -438,17 +475,30 @@
           o.segs.upper.forEach((up, j) => { const lo = o.segs.lower[j]; if (!lo) return; ctx.beginPath(); up.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); for (let k = lo.length - 1; k >= 0; k--) ctx.lineTo(lo[k][0], lo[k][1]); ctx.closePath(); ctx.fill(); });
           ctx.globalAlpha = 1;
         }
-        for (const k of Object.keys(o.segs)) path(o.segs[k], color, o.band && k !== "mid" ? 1 : 1.4);
+        if (LUX) { ctx.globalAlpha = 0.85; ctx.shadowColor = color; ctx.shadowBlur = 7; }
+        for (const k of Object.keys(o.segs)) path(o.segs[k], color, o.band && k !== "mid" ? 1 : LUX ? 1.2 : 1.4);
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
       }
+      if (LUX) ctx.globalAlpha = 1;
+      const bars = fr.candles.length;
+      let nth = 0;
       for (const c of fr.candles) {
         const color = c.up ? C.up : C.down, x = Math.round(c.x) + 0.5;
+        if (LUX) {
+          const age = bars > 1 ? nth++ / (bars - 1) : 1;
+          ctx.globalAlpha = 0.5 + 0.5 * age * age;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = age > 0.86 ? 10 * (age - 0.86) / 0.14 : 0;
+        }
         line(x, c.h, x, c.l, color);
         if (!fr.thin) { ctx.fillStyle = color; const top = Math.min(c.o, c.c); ctx.fillRect(Math.round(c.x - fr.w / 2), top, fr.w, Math.max(1, Math.abs(c.c - c.o))); }
       }
-      if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) line(L.x0, Math.round(fr.last.y) + 0.5, L.x1, Math.round(fr.last.y) + 0.5, fr.last.up ? C.up : C.down, [3, 3]);
+      ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+      if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) line(L.x0, Math.round(fr.last.y) + 0.5, L.x1, Math.round(fr.last.y) + 0.5, fr.last.up ? C.up : C.down, LUX ? [1, 3] : [3, 3]);
       ctx.font = font; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
       let beside = null;
-      for (const lv of fr.levels.slice().sort((p, q) => p.y - q.y)) {
+      if (LUX) { ctx.globalAlpha = 0.6; for (const lv of fr.levels) line(L.x0, Math.round(lv.y) + 0.5, L.x1, Math.round(lv.y) + 0.5, UI.cssVar(LEVELS[lv.kind]), [1, 4]); ctx.globalAlpha = 1; }
+      else for (const lv of fr.levels.slice().sort((p, q) => p.y - q.y)) {
         const color = UI.cssVar(LEVELS[lv.kind]), y = Math.round(lv.y) + 0.5, text = lv.label + " " + F.px(lv.px, fr.dp);
         const x = beside && y - beside.y < 13 ? beside.x - beside.w - 12 : L.x1 - 6;
         line(L.x0, y, L.x1, y, color, [6, 4]);
@@ -465,12 +515,13 @@
         names.forEach((k, j) => path(P.segs[k], j ? C.soft : color, 1.3));
       }
       ctx.restore();
-      line(L.x1 + 0.5, 0, L.x1 + 0.5, bottom, C.sep);
-      line(0, bottom + 0.5, L.W, bottom + 0.5, C.sep);
+      if (!LUX) { line(L.x1 + 0.5, 0, L.x1 + 0.5, bottom, C.sep); line(0, bottom + 0.5, L.W, bottom + 0.5, C.sep); }
+      const tags = LUX ? edgeTags(fr, L, bottom) : [];
       ctx.font = font; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillStyle = C.soft;
-      for (const t of fr.yTicks) ctx.fillText(F.px(t.v, fr.dp), L.x1 + 6, t.y + 0.5);
+      if (LUX) ctx.fillStyle = C.faint;
+      for (const t of fr.yTicks) if (!tags.some((q) => Math.abs(q.at - t.y) < 14)) ctx.fillText(F.px(t.v, fr.dp), L.x1 + (LUX ? 10 : 6), t.y + 0.5);
       ctx.textAlign = "center";
-      for (const t of fr.xTicks) { ctx.fillStyle = t.strong ? C.ink : C.soft; ctx.fillText(t.label, Math.min(L.x1 - 14, Math.max(14, t.x)), bottom + GEO.FOOT / 2 + 1); }
+      for (const t of fr.xTicks) { ctx.fillStyle = LUX ? (t.strong ? C.soft : C.faint) : t.strong ? C.ink : C.soft; ctx.fillText(t.label, Math.min(L.x1 - 14, Math.max(14, t.x)), bottom + GEO.FOOT / 2 + 1); }
       const at = S.cross && S.cross.i >= fr.i0 && S.cross.i < fr.i1 ? S.cross.i : null;
       const shownAt = at === null ? b.n - 1 : at;
       for (const P of fr.panes) {
@@ -481,7 +532,8 @@
         if (P.band.length) for (const g of P.band) ctx.fillText(F.px(g.v, 0), L.x1 + 6, g.y + 0.5);
         else if (!P.empty) { ctx.fillText(F.px(P.hi, 2), L.x1 + 6, P.y0 + 20); ctx.fillText(F.px(P.lo, 2), L.x1 + 6, P.y1 - 8); }
       }
-      if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) tag(F.px(fr.last.v, fr.dp), fr.last.y, fr.last.up ? C.up : C.down, C.ground);
+      if (LUX) drawTags(tags, L, C, font);
+      else if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) tag(F.px(fr.last.v, fr.dp), fr.last.y, fr.last.up ? C.up : C.down, C.ground);
       let cp = null;
       if (at !== null) {
         const x = Math.round(L.x0 + (at + 0.5 - S.view.from) * fr.px) + 0.5;
