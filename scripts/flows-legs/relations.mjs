@@ -1,7 +1,14 @@
 import { num } from "../../shared/flows-features.js";
-import { RELATIONS, buildRelations, relationsBytes } from "../../shared/flows-relations.js";
+import { FOCUS_FUNDS } from "../../shared/flows-focus.js";
+import { RELATIONS, buildRelations, fitRelations, relationsBytes } from "../../shared/flows-relations.js";
+import { buildSplit, industryLabel } from "../../shared/flows-attrib.js";
 
 export const RELATIONS_READS = 60;
+
+export const SPLIT_FUNDS = Object.freeze([
+  ...FOCUS_FUNDS.map((t) => Object.freeze({ t, set: "Metals funds" })),
+  ...["QQQ", "IWM"].map((t) => Object.freeze({ t, set: null })),
+]);
 
 const usable = (got) => Boolean(got && Array.isArray(got.bars) && got.bars.length);
 
@@ -12,6 +19,11 @@ export function cardBars(card) {
   const bars = [];
   for (const k of list) if (Array.isArray(k) && k[0]) bars.push({ d: String(k[0]), c: num(k[4], null) });
   return { bars, breaks: (Array.isArray(context.breaks) ? context.breaks : []).map((b) => b && b.date).filter(Boolean) };
+}
+
+export function cardIndustry(cardX) {
+  const parts = cardX && cardX.dx && cardX.dx.parts, profile = parts && parts.profile;
+  return industryLabel(profile && profile.x && profile.x.industry);
 }
 
 export function universeNames(universe) {
@@ -29,7 +41,7 @@ export function universeNames(universe) {
 
 export async function runRelations({
   sessionDate, generatedAt, universe = [], barsFor = null, fetchBars = null, publish, pool = null, width = 1,
-  cap = RELATIONS_READS, stop = () => false, always = false,
+  cap = RELATIONS_READS, stop = () => false, always = false, industryOf = null, funds = SPLIT_FUNDS,
 } = {}) {
   const market = RELATIONS.MARKET;
   const seen = new Set([market]);
@@ -71,10 +83,19 @@ export async function runRelations({
     if (always) await publish("relations", payload);
     return { state: "thin", payload, line: `  relations: nothing published, the stored row stands — ${payload.reason} (${read})` };
   }
+  const extra = [];
+  for (const f of funds) {
+    const held = bars.get(f.t) || (barsFor ? await barsFor(f.t) : null);
+    if (usable(held)) extra.push({ ...f, bars: held.bars, breaks: held.breaks });
+  }
+  const names = [];
+  for (const t of payload.t) names.push({ t, industry: industryOf ? await industryOf(t) : null, bars: of(t).bars, breaks: of(t).breaks });
+  const split = buildSplit({ payload, market: { t: market, bars: of(market).bars, breaks: of(market).breaks }, names, funds: extra });
+  if (split) { payload.split = split; fitRelations(payload); }
   await publish("relations", payload);
   return {
     state: "published", payload,
     line: `  relations: ${b.names} of ${b.universe} name(s) over ${b.window} sessions to ${b.to}; ${b.held} pair(s) held of ${b.tested} tested, ` +
-      `${b.groups} group(s) of ${b.grouped} name(s); ${read}; ${relationsBytes(payload)} bytes`,
+      `${b.groups} group(s) of ${b.grouped} name(s); ${split ? split.by.filter(Boolean).length + " with a group part" : "no split"}; ${read}; ${relationsBytes(payload)} bytes`,
   };
 }

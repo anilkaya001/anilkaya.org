@@ -3,6 +3,7 @@ import * as K from "../server/http.js";
 import { createRouter } from "../server/router.js";
 import { flowsReadRows } from "../server/routes/flows-read.js";
 import { relationsOf } from "../shared/flows-relations.js";
+import { splitOf } from "../shared/flows-attrib.js";
 import { flowsReadyRows } from "../server/routes/flows-ready.js";
 import * as FLOWS_ASK from "../shared/flows-ask.js";
 import * as FLOWS_LIVE from "../shared/flows-live-worker.js";
@@ -172,7 +173,7 @@ async function reference(path, rc, d, s) {
     let payload = null;
     try { payload = JSON.parse(stored.payload); } catch { payload = null; }
     if (!payload || typeof payload !== "object") return json({ status: "unreadable", ticker });
-    return new Response(JSON.stringify(relationsOf(payload, ticker)), { status: 200, headers: {
+    return new Response(JSON.stringify({ ...relationsOf(payload, ticker), split: splitOf(payload, ticker) }), { status: 200, headers: {
       "Content-Type": "application/json; charset=utf-8", "X-Payload-Updated": String(stored.updatedAt || 0), ...d.nightlyFreshHeaders({ fresh: stored.fresh }) } });
   }
   if (path === "/api/flows/market") {
@@ -296,6 +297,8 @@ const RELATIONS_ROW = { payload: JSON.stringify({ v: 1, generatedAt: "2026-09-24
   basis: { market: "SPY", window: 126, from: "2026-03-25", to: "2026-09-24", q: 0.05, floor: 0.3, groupAt: 0.5, names: 3 },
   t: ["AMD", "NVDA", "TSM"], sectors: ["Technology"], sec: [0, 0, 0], bm: [171, 214, 122], r2: [48, 55, 31], n: [126, 126, 124], g: [0, 0, 0],
   p: [[1, 62, 2, 44], [0, 62, 2, 51], [1, 51, 0, 44]], groups: [{ m: [1, 0, 2], r: 52, sec: 0 }], pairs: [[0, 1, 62, 50, 72, 60, 64, 126]], cross: [] }), updatedAt: 77, fresh: { session: "2026-09-24" } };
+const SPLIT_ROW = { ...RELATIONS_ROW, payload: JSON.stringify({ ...JSON.parse(RELATIONS_ROW.payload), split: { m: 210, inds: ["Semiconductors"], ind: [0, 0, 0], by: [1, 1, 0], gl: [91, 77, 0], gs: [21, 12, 0], os: [1310, 1120, 990], lr: [-52, 118, null], gi: [0], cg: [412], ci: [0], cs: [0], cf: 0, more: { t: ["GLD"], in: [1], set: "Metals funds", bm: [60], r2: [18] } } }) };
+ok(splitOf(JSON.parse(SPLIT_ROW.payload), "NVDA").label === "Semiconductors" && splitOf(JSON.parse(RELATIONS_ROW.payload), "NVDA") === null, "one world stores a split and one does not");
 
 const CASES = [];
 for (const r of table.rows) {
@@ -317,6 +320,7 @@ for (const r of table.rows) {
     briefArray: () => ({ brief: { payload: "[1,2]", updatedAt: 4 } }),
     briefNull: () => ({ brief: { payload: "null", updatedAt: 4 } }),
     relations: () => ({ relations: RELATIONS_ROW }),
+    relationsSplit: () => ({ relations: SPLIT_ROW }),
     relationsBad: () => ({ relations: { payload: "not json", updatedAt: 5 } }),
   };
   const tweaks = [

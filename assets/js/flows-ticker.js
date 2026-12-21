@@ -1148,7 +1148,7 @@
     nnSync();
   }
 
-  const DOCK = [["m-ideas", "Ideas"], ["m-hedge", "Hedging grid"], ["m-worlds", "Two worlds"], ["m-volmap", "Volatility map"], ["m-tape", "Prints"], ["m-movelab", "Move lab"], ["m-network", "Flow network"]].concat(document.getElementById("ftFin") ? [["m-fin", "Financials"]] : []);
+  const DOCK = [["m-ideas", "Ideas"], ["m-hedge", "Hedging grid"], ["m-worlds", "Two worlds"], ["m-volmap", "Volatility map"], ["m-tape", "Prints"], ["m-movelab", "Move lab"], ["m-days", "Days like this"], ["m-network", "Flow network"]].concat(document.getElementById("ftFin") ? [["m-fin", "Financials"]] : []);
 
   function glanceOpts() {
     const n = STATE.neuron || null;
@@ -1430,7 +1430,7 @@
     if (on) on.focus();
   }
 
-  const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
+  const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-days": "Not on this card: no daily candles to compare.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
 
   function paintDock() {
     if (!dockEl) return;
@@ -3130,6 +3130,17 @@
     UI.defer("volmap", { when: "visible", el: host, label: "The volatility map" }).then(() => { const f = window.FlowsUI.volMap; if (f) f.mount(host, raw); });
   }
 
+  const DAYS = { host: null };
+
+  function buildDays(card) {
+    if (!UI.defer || !$("ftDays") || !candlesOf(card).length) return;
+    const host = DAYS.host || (DAYS.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The comparison loads when this module comes into view."), "Days like this", 140)));
+    const raw = { card, hist: STATE.hist };
+    mod({ id: "m-days", title: "Days like this", span: [12, 12], st: OK, body: [host], index: 4,
+      info: () => { const f = window.FlowsUI.daysLike; return f ? f.info() : { lead: "The comparison loads when this module comes into view." }; } });
+    UI.defer("days", { when: "visible", el: host, label: "The comparison" }).then(() => { const f = window.FlowsUI.daysLike; if (f) f.mount(host, raw); });
+  }
+
   const VERDICT_HOME = { parent: verdictEl.parentNode, before: verdictEl.nextSibling };
 
   function parkVerdict() {
@@ -3160,7 +3171,7 @@
     showGrid();
     parkVerdict();
     for (const node of [...gridEl.children]) node.remove();
-    const builders = [buildIdeas, buildWorlds, buildSignal, buildGamma, buildHedging, buildVol, buildFlow, buildTape, buildEvents, buildPositioning, buildContext, buildMoveLab, buildVolMap, buildNetwork, buildPrivate, buildFinancials];
+    const builders = [buildIdeas, buildWorlds, buildSignal, buildGamma, buildHedging, buildVol, buildFlow, buildTape, buildEvents, buildPositioning, buildContext, buildMoveLab, buildDays, buildVolMap, buildNetwork, buildPrivate, buildFinancials];
     for (const b of builders) {
       try { b(card); } catch (e) { console.error("flows-ticker: " + b.name + " failed", e); }
     }

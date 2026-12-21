@@ -1,6 +1,7 @@
 import { HttpError, json, requireTicker, internalKey, edgeCache } from "../http.js";
 import { projectionColumns, projectUniverse } from "../../shared/flows-cross.js";
 import { relationsOf } from "../../shared/flows-relations.js";
+import { splitOf } from "../../shared/flows-attrib.js";
 import { stripEr } from "../../shared/flows-er-strip.js";
 import * as FLOWS_ASK from "../../shared/flows-ask.js";
 import * as FLOWS_LIVE from "../../shared/flows-live-worker.js";
@@ -113,7 +114,7 @@ export function flowsReadRows(deps) {
     if (stored === null) return json({ status: "pending", ticker });
     const payload = parseObject(stored.payload);
     if (!payload) return json({ status: "unreadable", ticker });
-    const text = JSON.stringify(relationsOf(payload, ticker));
+    const text = JSON.stringify({ ...relationsOf(payload, ticker), split: splitOf(payload, ticker) });
     const kept = new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "max-age=" + RELATIONS_OF_TTL_S, "X-Payload-Updated": String(stored.updatedAt || 0),
       "X-Nightly-Meta": JSON.stringify(stored.fresh || {}) } });
