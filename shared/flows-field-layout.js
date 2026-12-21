@@ -501,7 +501,7 @@ export function buildField({ relations = null, universe = null, limits = FIELD }
     n, sectors: FIELD_SECTORS, shapes: FIELD_SHAPES, hub: limits.HUB, unit: limits.UNIT,
     t, s: Array.from(sec), g: group, r: Array.from(r, (v) => Math.round(v * 10)), bm: graph.bm, r2: graph.r2,
     wide: code(place.wide), tall: code(place.tall), pairs: packPairs(graph), groups: groupNames(graph),
-    size: { of: "market value", max: place.max || null, floor: place.max ? place.max * (limits.R_MIN / limits.R_MAX) ** 2 : null, rMax: limits.R_MAX, rMin: limits.R_MIN },
+    size: { of: "market value", max: place.max || null, floor: place.max ? place.max * (limits.R_MIN / limits.R_MAX) * (limits.R_MIN / limits.R_MAX) : null, rMax: limits.R_MAX, rMin: limits.R_MIN },
     truth: { k: limits.NEAR, pairs: m, chance: three(n > 1 ? Math.min(1, limits.NEAR / (n - 1)) : null), wide: said(place.wide), tall: said(place.tall) },
     basis: { linked: n - alone, alone, nowhere: Array.from(sec).filter((s) => s < 0).length, cut },
   };
