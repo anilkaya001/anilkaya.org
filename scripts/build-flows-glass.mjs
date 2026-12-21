@@ -238,7 +238,7 @@ function radiusOf(value) {
 
 function sheetOrder(root, pages) {
   const dir = path.join(root, "assets/css");
-  const all = readdirSync(dir).filter((f) => f.endsWith(".css") && (f === "base.css" || f.startsWith("flows")) && "assets/css/" + f !== G2_OUT && "assets/css/" + f !== GLASS_OUT).sort();
+  const all = readdirSync(dir).filter((f) => f.endsWith(".css") && (f === "base.css" || f.startsWith("flows")) && "assets/css/" + f !== G2_OUT && "assets/css/" + f !== GLASS_OUT && !f.startsWith("flows-lux")).sort();
   const before = new Map(all.map((f) => [f, new Set()]));
   for (const html of pages) {
     const seen = [...html.matchAll(/<link rel="stylesheet" href="\/assets\/css\/([\w.-]+\.css)\?v=\d+"/g)].map((m) => m[1]).filter((f) => before.has(f));

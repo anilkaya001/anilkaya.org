@@ -2034,7 +2034,13 @@ export function railShell(html, cookie) {
 }
 
 const DESIGN_BODY = /<body class="flows-body[^"]*"/;
-const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n</head>`;
+const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux.css")}">\n</head>`;
+const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>`;
+const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
+const LUX_NET = `<i hidden data-defer="home-netbeam" data-src="${v("/assets/js/flows-lux-net.js")}"></i>\n      `;
+const NET_MAP = `<i hidden data-defer="home-netmap"`;
+const LUX_NAME = `\n<script src="${v("/assets/js/flows-lux-name.js")}" defer></script>`;
+const LUX_READS = "universe?cols=t,sec,chg,iv30p,ed,rd";
 
 export const DESIGN_PAGES = Object.freeze([
   "flows2", "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
@@ -2051,10 +2057,9 @@ export function designPageOf(html) {
 }
 
 const DESIGN_OPEN = /<body class="flows-body[^>]*>/;
-const DESIGN_GROUND = `<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="${v("/assets/js/flows-glass.js")}"></canvas>\n<canvas class="fx-eave" id="fxEave" aria-hidden="true"></canvas>`;
+const DESIGN_GROUND = `<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="${v("/assets/js/flows-glass.js")}"></canvas>`;
+const DESIGN_OPEN_SCENE = '\n<canvas class="fx-eave" id="fxEave" aria-hidden="true"></canvas>\n<canvas class="fx-yard" id="fxYard" aria-hidden="true" hidden></canvas>';
 const DESIGN_BOOT = `<script src="${v("/assets/js/flows-glass.js")}" defer></script>\n</body>`;
-
-const DESIGN_YARD = '\n<canvas class="fx-yard" id="fxYard" aria-hidden="true" hidden></canvas>';
 
 export function designOpen(html) {
   const page = designPageOf(html);
@@ -2064,13 +2069,15 @@ export function designOpen(html) {
 export function designShell(html, on) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
-  const marked = html.replace("</head>", () => DESIGN_SHEET).replace(DESIGN_BODY, (m) => m + ' data-design="2"');
+  const marked = html.replace("</head>", () => DESIGN_SHEET).replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (designPageOf(html) === "overview" ? LUX_HOME : designPageOf(html) === "ticker" ? LUX_NAME : ""))
+    .replace(NET_MAP, () => LUX_NET + NET_MAP)
+    .replace(LUX_READS + " ", () => LUX_READS + (designPageOf(html) === "overview" ? ",tilt " : " "));
   if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
-  return marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (designOpen(html) ? DESIGN_YARD : "")).replace("</body>", () => DESIGN_BOOT);
+  return marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (designOpen(html) ? DESIGN_OPEN_SCENE : "")).replace("</body>", () => DESIGN_BOOT);
 }
 
 const SNOW_GLYPH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.75l11.2 6.5M13.6 4.75 2.4 11.25M8 3.9 6.5 2.6M8 3.9l1.5-1.3M8 12.1l-1.5 1.3M8 12.1l1.5 1.3"/></svg>';
-const SNOW_CANVAS = `<canvas class="fx-snow" id="fxSnow" aria-hidden="true" data-src="${v("/assets/js/flows-snow-worker.js")}"></canvas>`;
+const SNOW_CANVAS = `<canvas class="fx-snow" id="fxSnow" aria-hidden="true" data-mode="ground" data-src="${v("/assets/js/flows-snow-worker.js")}"></canvas>`;
 const SNOW_BOOT = `<script src="${v("/assets/js/flows-snow.js")}" defer></script>\n</body>`;
 const SNOW_BUTTON = `<button type="button" class="fx-snow-b" id="fxSnowB" aria-pressed="true" aria-label="Snow" title="Snow" hidden>${SNOW_GLYPH}</button>`;
 const SNOW_BRAND = /(<(a|span) class="ff-brand"[^]*?<\/\2>)(\s*<div class="fx-who">)/;

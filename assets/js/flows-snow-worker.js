@@ -18,6 +18,7 @@
     SPARK: 20, SPARK_RATE: 2.6, SPARK_LIFE_MIN: 0.5, SPARK_LIFE_SPAN: 0.5, SPARK_SIZE: 10, SPARK_A: 0.9, SPARK_SPRITE: 32, SPARK_MIN_H: 1.5,
     GRID: 12, LEDGES: 96,
     SLOW_MS: 45, PAUSE_MS: 250, WINDOW: 90, STRIKES: 2, SPRITE: 48,
+    FAR_AREA: 9000, FAR_SIZE: 0.72, FAR_SPEED: 0.55, FAR_ALPHA: 0.5,
   });
   const TAU = Math.PI * 2;
   const x = new Float32Array(L.MAX), y = new Float32Array(L.MAX), d = new Float32Array(L.MAX), vy = new Float32Array(L.MAX);
@@ -35,7 +36,7 @@
   let snow = [255, 255, 255], cool = [200, 220, 255], dark = [0, 0, 0];
   let W = 0, H = 0, K = 1, DPR = 1, n = 0, near = 0, heroes = 0, t = 0, state = 1, scrollY = 0, still = false, frozen = false;
   let running = false, queued = false, lastRaf = -1, lastDraw = -1, lastRelax = 0, frames = 0, skipped = 0, landed = 0, culled = 0, shed = 0, capDraws = 0;
-  let sum = 0, cnt = 0, strikes = 0, stopped = false, live = false, governed = true, lands = 0;
+  let sum = 0, cnt = 0, strikes = 0, stopped = false, live = false, governed = true, lands = 0, ground = false;
   let gustAt = 0, gustDur = 1, gustAmp = 0, wind = 0;
   let ptrX = -1, ptrY = -1, ptrVx = 0, ptrVy = 0, ptrAt = -1, drifts = 0, cursor = 0;
   let PT = 14, ST = 28, DRAPE = 0.8727;
@@ -61,7 +62,7 @@
   const raf = typeof self.requestAnimationFrame === "function"
     ? (f) => self.requestAnimationFrame(f)
     : (f) => setTimeout(() => f(performance.now()), 16);
-  const countFor = (w, h) => Math.max(L.MIN, Math.min(L.MAX, Math.round((w * h) / L.AREA_PER_FLAKE)));
+  const countFor = (w, h) => Math.max(L.MIN, Math.min(L.MAX, Math.round((w * h) / (ground ? L.FAR_AREA : L.AREA_PER_FLAKE))));
   const heroesFor = (w, h) => Math.max(L.HERO_MIN, Math.min(L.HERO_MAX, Math.round((w * h) / L.HERO_AREA)));
   const tint = (c, a) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")";
   const mix = (a, b, k) => [Math.round(a[0] + (b[0] - a[0]) * k), Math.round(a[1] + (b[1] - a[1]) * k), Math.round(a[2] + (b[2] - a[2]) * k)];
@@ -74,8 +75,8 @@
       const z = Math.pow((i + rand()) / n, L.DEPTH_POWER);
       x[i] = rand() * W;
       y[i] = rand() * (H + L.MARGIN) - L.MARGIN;
-      d[i] = 2 * (L.R_FAR + (L.R_NEAR - L.R_FAR) * z);
-      vy[i] = (L.V_FAR + (L.V_NEAR - L.V_FAR) * z) * (0.85 + 0.3 * rand());
+      d[i] = 2 * (L.R_FAR + (L.R_NEAR - L.R_FAR) * z) * (ground ? L.FAR_SIZE : 1);
+      vy[i] = (L.V_FAR + (L.V_NEAR - L.V_FAR) * z) * (0.85 + 0.3 * rand()) * (ground ? L.FAR_SPEED : 1);
       sw[i] = L.SWAY_FAR + (L.SWAY_NEAR - L.SWAY_FAR) * z;
       fr[i] = (L.SWAY_HZ_MIN + L.SWAY_HZ_SPAN * rand()) * TAU;
       ph[i] = rand() * TAU;
@@ -84,11 +85,11 @@
     }
     for (let b = 0; b < per; b++) {
       start[b] = Math.round((n * b) / per);
-      level[b] = L.A_FAR + (L.A_NEAR - L.A_FAR) * Math.pow((b + 0.5) / per, L.DEPTH_POWER);
+      level[b] = (L.A_FAR + (L.A_NEAR - L.A_FAR) * Math.pow((b + 0.5) / per, L.DEPTH_POWER)) * (ground ? L.FAR_ALPHA : 1);
     }
     start[per] = n;
     near = n - far;
-    heroes = heroesFor(W, H);
+    heroes = ground ? 0 : heroesFor(W, H);
     for (let i = 0; i < heroes; i++) {
       hx[i] = rand() * W;
       hy[i] = rand() * H;
@@ -545,6 +546,7 @@
       if (m.sillTop > 0) ST = m.sillTop;
       if (m.drape > 0) DRAPE = m.drape;
       governed = m.govern !== false;
+      ground = m.ground === true;
       paint();
       fit(Number(m.w) || 1, Number(m.h) || 1, Number(m.dpr) || 1);
       gustAt = L.GUST_GAP_MIN * 0.5 + L.GUST_GAP_SPAN * rand() * 0.5;

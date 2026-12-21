@@ -1,0 +1,222 @@
+(() => {
+  "use strict";
+
+  const UI = window.FlowsUI;
+  if (!UI || UI.lux || document.body.dataset.lux !== "1") return;
+  const { h, s, isNum, cssVar } = UI;
+
+  const HALO = Object.freeze([[6.5, 0.035], [3.4, 0.08], [2, 0.16]]);
+  const HOT = Object.freeze({ up: "--up-hot", down: "--down-hot", ice: "--ice-hot", white: "--white-hot", amber: "--amber-hot", flat: "--label-2" });
+  const HUE = Object.freeze({ up: "--up", down: "--down", ice: "--ice", white: "--white", amber: "--warn", flat: "--label-3" });
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const f1 = (v) => (Math.round(v * 10) / 10).toString();
+  const toneOf = (v) => (isNum(v) === null || v === 0 ? "flat" : v > 0 ? "up" : "down");
+  const hue = (t) => cssVar(HUE[t] || t);
+  const hot = (t) => cssVar(HOT[t] || t);
+
+  const STAGES = new WeakMap();
+  function stage(host, paint) {
+    const held = STAGES.get(host);
+    if (held) { held.set(paint); return held; }
+    let raf = 0, W = 0, H = 0;
+    const go = () => {
+      raf = 0;
+      const w = Math.floor(host.clientWidth), hh = Math.floor(host.clientHeight);
+      if (w < 8 || hh < 8) return;
+      W = w; H = hh;
+      host.replaceChildren();
+      paint(host, W, H);
+    };
+    const ask = () => { if (!raf) raf = requestAnimationFrame(go); };
+    if (window.ResizeObserver) new ResizeObserver(() => { if (Math.floor(host.clientWidth) !== W || Math.floor(host.clientHeight) !== H) ask(); }).observe(host);
+    go();
+    const own = { redraw: ask, set(next) { paint = next; go(); } };
+    STAGES.set(host, own);
+    return own;
+  }
+
+  const svgIn = (host, W, H, label) => s("svg", {
+    class: "lx-svg", width: W, height: H, viewBox: `0 0 ${W} ${H}`,
+    ...(label ? { role: "img", "aria-label": label } : { "aria-hidden": "true", focusable: "false" }),
+  }, host);
+
+  const pathOf = (pts) => pts.map((p, i) => (i ? "L" : "M") + f1(p[0]) + " " + f1(p[1])).join("");
+
+  function smooth(pts) {
+    const n = pts.length;
+    if (n < 3) return pathOf(pts);
+    const dx = [], m = [];
+    for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0] || 1e-6; m[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
+    const t = [m[0]];
+    for (let i = 1; i < n - 1; i++) {
+      if (m[i - 1] * m[i] <= 0) t[i] = 0;
+      else { const a = 2 * dx[i] + dx[i - 1], b = dx[i] + 2 * dx[i - 1]; t[i] = (a + b) / (a / m[i - 1] + b / m[i]); }
+    }
+    t[n - 1] = m[n - 2];
+    let d = "M" + f1(pts[0][0]) + " " + f1(pts[0][1]);
+    for (let i = 0; i < n - 1; i++) {
+      const k = dx[i] / 3;
+      d += "C" + f1(pts[i][0] + k) + " " + f1(pts[i][1] + t[i] * k) + " " + f1(pts[i + 1][0] - k) + " " + f1(pts[i + 1][1] - t[i + 1] * k) + " " + f1(pts[i + 1][0]) + " " + f1(pts[i + 1][1]);
+    }
+    return d;
+  }
+
+  function beam(g, d, o = {}) {
+    const w = o.w || 1.4, k = o.k === undefined ? 0.6 : clamp(o.k, 0, 1), tone = o.tone || "white";
+    const base = { d, fill: "none", "stroke-linejoin": "round", "stroke-linecap": o.cap || "round", "clip-path": o.clip || null };
+    if (k > 0) for (const [m, a] of HALO) s("path", { ...base, class: "lx-halo", stroke: hue(tone), "stroke-width": f1(w * m), "stroke-opacity": (a * (0.35 + 0.65 * k)).toFixed(3) }, g);
+    return s("path", { ...base, stroke: k > 0 ? hot(tone) : hue(tone), "stroke-width": w, "stroke-opacity": o.a || null, "stroke-dasharray": o.dash || null }, g);
+  }
+
+  function point(g, x, y, o = {}) {
+    const r = o.r || 2.2, tone = o.tone || "white", k = o.k === undefined ? 0.7 : o.k;
+    if (k > 0) for (const [m, a] of [[3.6, 0.09], [2.2, 0.2]]) s("circle", { class: "lx-halo", cx: f1(x), cy: f1(y), r: f1(r * m), fill: hue(tone), "fill-opacity": (a * k).toFixed(3) }, g);
+    return s("circle", { cx: f1(x), cy: f1(y), r, fill: hot(tone) }, g);
+  }
+
+  function fade(svg, tone, a0, a1, id) {
+    const defs = svg.querySelector("defs") || s("defs", null, svg);
+    const g = s("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    s("stop", { offset: 0, "stop-color": hue(tone), "stop-opacity": a0 }, g);
+    s("stop", { offset: 1, "stop-color": hue(tone), "stop-opacity": a1 }, g);
+    return `url(#${id})`;
+  }
+
+  let serial = 0;
+  const nextId = (p) => "lx" + p + ++serial;
+
+  function clip(svg, x, y, w, hh) {
+    const id = nextId("c"), defs = svg.querySelector("defs") || s("defs", null, svg);
+    s("rect", { x, y, width: Math.max(0, w), height: Math.max(0, hh) }, s("clipPath", { id }, defs));
+    return `url(#${id})`;
+  }
+
+  const FIG = /^([+\u2212\u00b1\u2265\u2264<]*)([$\u20ac]?)([+\u2212]?[\d.,]+|\u2014)(\s?[A-Za-z%\u00d7]{1,4})?$/;
+  function fig(text, o = {}) {
+    const t = String(text), m = FIG.exec(t.trim());
+    const cls = "lx-fig" + (o.size ? " is-" + o.size : "");
+    if (!m) return h("span", { class: cls, "data-tone": o.tone || null }, t);
+    const dot = m[3].lastIndexOf(".");
+    return h("span", { class: cls, "data-tone": o.tone || null },
+      m[1] ? h("i", { class: "lx-fig-s" }, m[1]) : null,
+      m[2] ? h("i", { class: "lx-fig-c" }, m[2]) : null,
+      o.split && dot > 0 ? [m[3].slice(0, dot), h("i", { class: "lx-fig-d" }, m[3].slice(dot))] : m[3],
+      m[4] ? h("i", { class: "lx-fig-u" }, m[4]) : null);
+  }
+
+  function rule(host, o) {
+    const label = o.label || "";
+    return stage(host, (el, W, H) => {
+      const svg = svgIn(el, W, H, label);
+      const lo = o.lo, hi = o.hi, pad = o.pad === undefined ? 1 : o.pad;
+      const x = (v) => pad + (clamp(v, lo, hi) - lo) / ((hi - lo) || 1) * (W - 2 * pad);
+      const foot = o.ends ? 13 : 0, y0 = H - foot - 0.5, tall = Math.min(o.tall || 14, y0 - 1);
+      const n = o.ticks || Math.max(10, Math.round(W / 7) - Math.round(W / 7) % 10);
+      const major = o.major || n / (n % 4 === 0 ? 4 : 2);
+      if (o.band) {
+        const a = x(o.band[0]), b = x(o.band[1]);
+        s("rect", { class: "lx-rule-b", x: f1(a), y: f1(y0 - 7), width: f1(Math.max(1, b - a)), height: 7 }, svg);
+      }
+      const minor = [], mid = [];
+      for (let i = 0; i <= n; i++) {
+        const px = Math.round(pad + (i / n) * (W - 2 * pad)) + (i === n ? -0.5 : 0.5);
+        (i % major === 0 ? mid : minor).push("M" + px + " " + y0 + "V" + (y0 - (i % major === 0 ? 6 : 3)));
+      }
+      s("path", { class: "lx-rule-t", d: minor.join("") }, svg);
+      s("path", { class: "lx-rule-m", d: mid.join("") }, svg);
+      s("path", { class: "lx-rule-l", d: "M" + pad + " " + y0 + "H" + (W - pad) }, svg);
+      for (const r of o.refs || []) {
+        if (isNum(r.v) === null) continue;
+        const px = x(r.v);
+        s("path", { class: "lx-rule-r", d: "M" + f1(px) + " " + y0 + "v" + -(r.tall || 10) }, svg);
+        if (r.text) s("text", { class: "lx-tx-3", x: f1(clamp(px, 12, W - 12)), y: f1(y0 - (r.tall || 10) - 3), "text-anchor": "middle", text: r.text }, svg);
+      }
+      if (isNum(o.v) !== null) {
+        const px = x(o.v), tone = o.tone || "white";
+        const from = o.from === undefined ? null : x(o.from);
+        if (from !== null && Math.abs(px - from) > 0.5) beam(svg, "M" + f1(from) + " " + y0 + "H" + f1(px), { tone, w: 1.6, k: o.k === undefined ? 0.7 : o.k, cap: "butt" });
+        beam(svg, "M" + f1(px) + " " + y0 + "v" + -tall, { tone, w: 2, k: o.k === undefined ? 0.8 : o.k, cap: "butt" });
+      }
+      if (o.ends) {
+        s("text", { class: "lx-tx-3", x: 0, y: H - 1.5, text: o.ends[0] }, svg);
+        if (o.ends[2]) s("text", { class: "lx-tx-3", x: f1(x(o.ends[3] === undefined ? (lo + hi) / 2 : o.ends[3])), y: H - 1.5, "text-anchor": "middle", text: o.ends[2] }, svg);
+        s("text", { class: "lx-tx-3", x: W, y: H - 1.5, "text-anchor": "end", text: o.ends[1] }, svg);
+      }
+    });
+  }
+
+  function spark(host, values, o = {}) {
+    return stage(host, (el, W, H) => {
+      const pts = (values || []).map((v, i) => [i, isNum(v)]).filter((p) => p[1] !== null);
+      const svg = svgIn(el, W, H, o.label || "");
+      if (pts.length < 2) return;
+      const vs = pts.map((p) => p[1]).concat(isNum(o.ref) !== null ? [o.ref] : []);
+      let lo = Math.min(...vs), hi = Math.max(...vs);
+      if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+      const pr = o.right === undefined ? 5 : o.right, pt = o.top === undefined ? 4 : o.top, pb = o.bottom === undefined ? 4 : o.bottom;
+      const X = (i) => (o.left || 0) + i / ((o.n || values.length) - 1 || 1) * (W - pr - (o.left || 0));
+      const Y = (v) => pt + (hi - v) / (hi - lo) * (H - pt - pb);
+      const P = pts.map((p) => [X(p[0]), Y(p[1])]), d = o.smooth === false ? pathOf(P) : smooth(P), e = P[P.length - 1];
+      const tone = o.tone || "white";
+      if (isNum(o.ref) !== null) s("path", { class: "lx-ref", d: "M0 " + f1(Y(o.ref)) + "H" + W }, svg);
+      if (o.area) s("path", { d: d + "L" + f1(e[0]) + " " + H + "L" + f1(P[0][0]) + " " + H + "Z", fill: fade(svg, tone, o.area, 0, nextId("a")) }, svg);
+      beam(svg, d, { tone, w: o.w || 1.3, k: o.k === undefined ? 0.45 : o.k });
+      if (o.end !== false) point(svg, e[0], e[1], { tone: o.endTone || tone, r: o.r || 1.9, k: 0.8 });
+    });
+  }
+
+  function spectrum(host, values, o = {}) {
+    const v = Float64Array.from((values || []).filter((x) => isNum(x) !== null)).sort();
+    return stage(host, (el, W, H) => {
+      const dpr = Math.min(3, window.devicePixelRatio || 1), cw = Math.round(W * dpr), ch = Math.round(H * dpr);
+      const cv = h("canvas", { class: "lx-cv", width: cw, height: ch, role: "img", "aria-label": o.label || "" });
+      el.append(cv);
+      const n = v.length, g = cv.getContext("2d");
+      if (!n || !g) return;
+      const mags = Float64Array.from(v, Math.abs).sort(), top = mags[Math.floor(0.97 * (n - 1))] || 1;
+      const line = Math.max(1, Math.round(dpr)), pitch = n * (line + Math.round(dpr)) <= cw ? Math.max(line + 1, Math.floor(cw / n)) : line;
+      const cols = Math.floor(cw / pitch), up = hue("up"), down = hue("down"), upH = hot("up"), downH = hot("down");
+      const zero = v.findIndex((x) => x >= 0), split = zero < 0 ? n : zero;
+      for (let c = 0; c < cols; c++) {
+        const a = Math.floor((c / cols) * n), b = Math.max(a + 1, Math.floor(((c + 1) / cols) * n));
+        let sum = 0;
+        for (let i = a; i < b; i++) sum += v[i];
+        const m = sum / (b - a), k = Math.min(1, Math.abs(m) / top), tall = Math.max(2 * dpr, ch * (0.22 + 0.78 * Math.sqrt(k)));
+        g.globalAlpha = 0.16 + 0.84 * Math.pow(k, 0.62);
+        g.fillStyle = m >= 0 ? (k > 0.82 ? upH : up) : k > 0.82 ? downH : down;
+        g.fillRect(c * pitch, ch - tall, Math.max(1, pitch > 2 * dpr ? line : pitch), tall);
+      }
+      g.globalAlpha = 1;
+      g.fillStyle = cssVar("--label-1");
+      g.fillRect(Math.round((split / n) * cw), 0, Math.max(1, Math.round(dpr)), ch);
+    });
+  }
+
+  function fam(rows, label) {
+    return h("div", { class: "lx-fam", role: "list", "aria-label": label }, rows.map((r) => {
+      const v = isNum(r.v), w = v === null ? 0 : Math.min(100, Math.abs(v)) / (r.signed ? 2 : 1);
+      return h("span", { class: "lx-fam-r", role: "listitem" }, h("span", { class: "lx-fam-k" }, r.k),
+        h("span", { class: "lx-fam-b" + (r.signed ? " is-signed" : ""), "aria-hidden": "true" }, v === null ? null
+          : h("i", { "data-tone": r.signed ? toneOf(v) : null, style: { left: f1(!r.signed ? 0 : v < 0 ? 50 - w : 50) + "%", width: f1(Math.max(1, w)) + "%", "--k": (0.35 + 0.65 * Math.abs(v) / 100).toFixed(2) } })),
+        h("span", { class: "lx-fam-v" }, r.text));
+    }));
+  }
+
+  function lampOn() {
+    const R = Math.hypot(window.innerWidth, window.innerHeight) || 1;
+    for (const el of document.querySelectorAll(".ui-card, .hm-kpi, .ftg-card, .ft-gchart, .ft-rail, .ft-strip")) {
+      const r = el.getBoundingClientRect();
+      if (!r.width) continue;
+      const q = Math.hypot(Math.max(0, r.left), Math.max(0, r.top)) / (0.85 * R);
+      el.style.setProperty("--lit", (0.34 + 0.66 / ((1 + q * q) * Math.sqrt(1 + q * q))).toFixed(3));
+    }
+  }
+  let lampAt = 0;
+  const lampSoon = () => { clearTimeout(lampAt); lampAt = setTimeout(lampOn, 120); };
+  addEventListener("resize", lampSoon);
+  addEventListener("load", lampSoon);
+  if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.getElementById("flowsMain") || document.body, { childList: true, subtree: true });
+
+  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, beam, point, fade, clip, nextId, fig, rule, spark, spectrum, fam, toneOf, hue, hot, clamp, f1 });
+  window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
+})();

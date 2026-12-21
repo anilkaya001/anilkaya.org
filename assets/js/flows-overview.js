@@ -15,6 +15,7 @@
   }
   const { h, F, isNum, DASH, fmtSigned, fmtStamp, scoreStrip, glyph } = UI;
   const C = UI.chart;
+  const LX = UI.luxHome || null;
 
   const ans = (p) => (p && p.status !== "pending" ? p : null);
   const POP = { "aria-haspopup": "dialog", "aria-controls": "fxPop" };
@@ -262,8 +263,9 @@
     }
     trk.removeAttribute("title");
     const c = got.c, up = c[c.length - 1] >= c[0];
-    C.sparkline(trk, c, { height: 24, color: up ? "--up" : "--down",
-      label: d.t + ", daily close over the last " + c.length + " sessions to " + got.d + ", " + pct(c[c.length - 1] / c[0] - 1) });
+    const label = d.t + ", daily close over the last " + c.length + " sessions to " + got.d + ", " + pct(c[c.length - 1] / c[0] - 1);
+    if (LX) LX.track(trk, c, up, label);
+    else C.sparkline(trk, c, { height: 24, color: up ? "--up" : "--down", label });
   }
 
   function loadPrices() {
@@ -296,7 +298,7 @@
       const sub = h("span", { class: "hm-sub" },
         h("span", { class: "hm-prem", "data-tone": toneOf(row.netPrem) }, usdS(row.netPrem)),
         h("span", { class: "hm-conv", title: "How far the published inputs agree. Not a probability of profit." },
-          "agree " + (conv === null ? DASH : String(Math.round(conv)))));
+          (LX ? "" : "agree ") + (conv === null ? DASH : String(Math.round(conv)))));
 
       const trk = h("span", { class: "hm-trk cc-trk", "aria-busy": "true" });
       const c = namesChg(t, row);
@@ -316,6 +318,7 @@
       drawn.push({ t, row, name, trk, chg, node, card });
       list.push(node);
     }
+    if (LX) into.append(LX.headRow(["", "Name", "50 days", "Net premium", "Conv.", "Score", "Day"], "hm-lhead"));
     into.append(UI.list(list, { visible: SHOW, label }));
   }
 
@@ -539,7 +542,12 @@
         }),
       },
     ];
-    if (BENTO) { kpi("hmKpiBias", defs[0]); kpi("hmKpiBreadth", defs[1]); kpi("hmKpiPc", defs[3]); return; }
+    if (BENTO) {
+      kpi("hmKpiBias", defs[0]); kpi("hmKpiBreadth", defs[1]); kpi("hmKpiPc", defs[3]);
+      const hist = pulse && pulse.totalsHistory && pulse.totalsHistory.pcVolume;
+      if (LX) P.ivd.then((u) => LX.kpis({ bias: ptSilence ? null : pt, tilt: brSilence || !u || !u.cols ? null : u.cols.tilt, pc: pcSilence ? null : { now: pc.now, mean: pc.mean, sd: isNum(hist && hist.sd) } }));
+      return;
+    }
     into.append(UI.chips(defs.map(chip), "Session readings"));
   }
 
@@ -804,7 +812,7 @@
             "Cap-weighted tide: " + CAP_COPY[0], held ? held[1] : null, CAP_COPY[1]],
         };
       }),
-    }, glyph(def.g), h("span", null, word), when ? h("span", { class: "hm-pill-when" }, "· " + when) : null));
+    }, glyph(def.g), h("span", { class: "hm-pill-w" }, word), when ? h("span", { class: "hm-pill-when" }, h("span", { class: "hm-pill-dot" }, "· "), LX && tide.readAt && tide.session === pageDay() ? F.time(tide.readAt) : when) : null));
     return state;
   }
 
@@ -1199,6 +1207,11 @@
         h("span", { class: "hm-cell-n" }, brief(r)));
       }));
       strip.dataset.finding = finding(M, vals, reporting);
+      if (LX && into.id === "ccLean") LX.sectors($("hmLean"), rank.map((r) => {
+        const v = vals.get(r);
+        return { etf: r.etf || DASH, name: brief(r), v, title: basket(r) + " " + (v === null ? DASH : M.fmt(v)), said: v === null ? DASH : M.fmt(v),
+          short: v === null ? DASH : M.axis === 1 ? F.pct(v, Math.abs(v) < 0.1 ? 1 : 0, true) : M.fmt(v) };
+      }));
     };
     draw();
     if (segHost) segHost.append(UI.segmented("Sector quantity", MODES.map((m) => ({ label: m.label })), (i) => { mode = i; draw(); }, 0));
@@ -1311,7 +1324,7 @@
     const j = v.day ? F.elapsed(FOCUS.asOf, FOCUS.ahead, v.day) : null;
     const event = FOCUS.hz !== null && j !== null && v.ev !== null && F.earnIn(v.ev, FOCUS.hz, j) === true;
     return h("span", { class: "hm-qd", "data-tone": toneOf(m), title: m === null ? "No prior-close implied volatility" : "Day move over the IV struck at the previous close" },
-      m === null ? DASH : fmtSigned(m, 1), event ? h("i", { class: "hm-qd-e", role: "img", title: FOCUS.words.apart, "aria-label": FOCUS.words.apart }) : null);
+      m === null ? DASH : fmtSigned(m, LX ? 2 : 1), event ? h("i", { class: "hm-qd-e", role: "img", title: FOCUS.words.apart, "aria-label": FOCUS.words.apart }) : null);
   };
   const premOf = (v) => h("span", { class: "hm-prem", "data-tone": toneOf(v.net) }, usdS(v.net));
   const said = (v, label) => [label, v.t, "price " + F.px(v.px), "day " + pct(v.chg), "net premium " + usd(v.net),
@@ -1346,6 +1359,7 @@
       a.dataset.src = v.src || "";
       a.setAttribute("aria-label", said(v, a.dataset.label || null));
     }
+    if (LX) LX.line(focusRows);
     for (const k in FOCUS.pills) {
       const [shown, title] = FOCUS.pills[k];
       whenPill(k, focusRows(shown.map((v) => v.t)), title);
@@ -1387,6 +1401,7 @@
   function sparkIn(host, v, height) {
     const n = counted(v.spark), t = toneOf(v.chg);
     if (!host.isConnected || n < 2) return;
+    if (LX) { UI.lux.spark(host, v.spark, { tone: "white", w: 1.15, k: 0.3, ref: v.intraday ? v.prev : null, endTone: t || "white", r: 1.8, right: 4, label: v.t + (v.intraday ? " today" : ", last " + (n - v.today) + " closes" + (v.today ? " and today" : "")) }); return; }
     C.sparkline(host, v.spark, { height, color: v.intraday && (t === "up" || t === "down") ? "--" + t : "--label-2",
       ref: v.intraday ? v.prev : null, label: v.t + (v.intraday ? " today" : ", last " + (n - v.today) + " closes" + (v.today ? " and today" : "")) });
   }
@@ -1412,7 +1427,7 @@
     if (b.k === state + word + at) return;
     b.k = state + word + at;
     b.dataset.state = state;
-    b.replaceChildren(glyph(state === "live" ? "live" : "clock"), h("span", null, word), at ? h("span", { class: "hm-pill-when" }, "· " + at) : "");
+    b.replaceChildren(glyph(state === "live" ? "live" : "clock"), h("span", { class: at ? "hm-pill-w" : null }, word), at ? h("span", { class: "hm-pill-when" }, h("span", { class: "hm-pill-dot" }, "· "), at) : "");
   }
 
   function focusSilent(into, groups, what, pill) {
@@ -1465,7 +1480,7 @@
     const body = h("div", { class: "hm-qlist", role: "group" });
     into.append(body);
     const head = (two) => h("div", { class: "ui-row hm-qrow hm-qhead" + (two ? " is-2" : ""), "aria-hidden": "true" },
-      ["", "", "Price", "Day", "Net premium", "IV 30d", "IV-days"].map((x) => h("span", x === "IV-days" ? { title: IV_GRADE } : null, x)));
+      [LX ? "Name" : "", LX ? "Session" : "", "Price", "Day", "Net premium", "IV 30d", "IV-days"].map((x) => h("span", x === "IV-days" ? { title: IV_GRADE } : null, x)));
     const draw = () => {
       const g = groups[at];
       const rows = focusRows(g.tickers);
@@ -1513,6 +1528,7 @@
     paintLeaders(groups.filter((g) => g.kind !== "metal"));
     const back = q && document.querySelector("#hmMetals " + q + ", #hmLeaders " + q);
     if (back) back.focus();
+    if (LX) LX.line(focusRows);
   }
 
   function assessAge(payload) {
@@ -1897,7 +1913,7 @@
   const R = {};
   const P = { lng: loadBoard("long"), sht: loadBoard("short"), lk: loadLive(["market", "vol", "breadth", "strips", "strips:series", "focus"]) };
   for (const [k, path, soon] of [["watch", "board?side=watch"], ["market", "market"], ["alerts", "flowalerts"], ["events", "events"], ["track", "scoretrack"],
-    ["ivd", "universe?cols=t,sec,chg,iv30p,ed,rd", true],
+    ["ivd", LX ? "universe?cols=t,sec,chg,iv30p,ed,rd,tilt" : "universe?cols=t,sec,chg,iv30p,ed,rd", true],
     ["lean", "sector-premium"], ["news", "news"], ["pulse", "pulse"], ["regime", "regime", true], ["focus", "focus"]]) P[k] = loadRegion("/api/flows/" + path, soon);
   for (const k in P) P[k] = P[k].then((v) => (R[k] = v));
 
@@ -1912,7 +1928,10 @@
     else below.ask.set(key, run);
   };
   const paintNewsLater = () => later("news", (b) => fill("ccNews", b.paintNews, R.news, index(R).cards, Date.now(), FOCUS.names));
-  const paintVolLater = (regime, liveVol, liveBreadth) => later("vol", (b) => b.paintVol(regime, liveVol, liveBreadth));
+  const paintVolLater = (regime, liveVol, liveBreadth) => {
+    later("vol", (b) => b.paintVol(regime, liveVol, liveBreadth));
+    if (LX) LX.vol($("hmVol"), ans(liveVol), ans(regime));
+  };
   const homeKit = Object.freeze({
     $, ans, arr, rowsOf, cap1, capSaid, countSaid, sessionsSaid, disclose, POP, silent, hush, headMark, infoInto, table, big, gone, usd,
     earningsMark, nameNode, readerHref, toneOf, CROSS_SAID, CROSS_WORDS, NO_CARD_SAID, SHOW, LIST_MAX,
@@ -2189,6 +2208,7 @@
     const sheeted = Boolean(netHost.closest("[data-sheet]")), flat = fitOf() === "flat";
     if (!sheeted && fitNow === "s" && netCard.dataset.page !== page) return null;
     if (!sheeted && fitGlance(netCard)) return "glance";
+    if (LX && !sheeted && !flat && netCard.clientWidth >= NETMAP_MIN.w && netCard.clientHeight >= NETMAP_MIN.h) return "beam";
     const w = sheeted || flat ? netHost.clientWidth : netCard.clientWidth;
     const hh = sheeted || flat ? netHost.clientHeight : netCard.clientHeight - NET_CHROME;
     if (w >= NET_3D.w && (flat || hh >= NET_3D.h)) return "3d";
@@ -2196,7 +2216,7 @@
     return "glance";
   };
   const netLoad = (mode) => UI.defer("home-net", { when: "visible", el: netHost, label: "The flow network" })
-    .then(() => (mode === "map" ? UI.defer("home-netmap", { when: "now", el: netHost, label: "The flow network" }) : null));
+    .then(() => (mode === "beam" ? UI.defer("home-netbeam", { when: "now", el: netHost, label: "The flow network" }) : mode === "map" ? UI.defer("home-netmap", { when: "now", el: netHost, label: "The flow network" }) : null));
   function netApply() {
     if (!netHost || !UI.defer) return;
     const want = netWant();
@@ -2215,7 +2235,8 @@
       if (netNow) { netNow.destroy(); netNow = null; }
       netHost.classList.remove("is-slot", "is-quiet");
       netMode = want;
-      if (want === "3d") netNow = api.net.mount(netHost, netHost.dataset.ambient === "1" ? { ambient: true, fit: true, universe: P.ivd } : { fit: true, universe: P.ivd });
+      if (want === "beam" && api.netBeam) { netNow = api.netBeam.mount(netHost, { open: () => openSheet(netCard) }); netSectors(netNow); }
+      else if (want === "3d") netNow = api.net.mount(netHost, netHost.dataset.ambient === "1" ? { ambient: true, fit: true, universe: P.ivd } : { fit: true, universe: P.ivd });
       else if (api.netMap) { netNow = api.netMap.mount(netHost, BENTO ? { narrow: 480 } : {}); netSectors(netNow); }
       netSend();
     });
@@ -2373,6 +2394,7 @@
     const { cards, evBy, boardBy } = index(R);
     fill("ccChgNote", b.paintChanged, track, cards, evBy, boardBy);
   }));
+  if (LX) when(["track"], ({ track }) => LX.changed($("hmChg"), ans(track)));
   when(["b", "track"], ({ track }) => {
     const trk = readTrack(ans(track));
     for (const d of drawn) trackInto(d, trk);
@@ -2416,6 +2438,7 @@
     const { evBy } = index(R);
     for (const { t, row, name } of drawn) name.append(earningsMark(row, evBy.get(t)) || "");
     later("events", (b) => fill("ccEvents", b.paintEvents, events));
+    if (LX) LX.reporting($("hmEvents"), ans(events), UI.freshness.market().today);
     const rows = ans(events) && Array.isArray(events.rows) ? events.rows : null;
     const inWindow = isNum(events && events.inWindow);
     const shown = rows && Math.min(rows.length, LIST_MAX);
@@ -2429,6 +2452,7 @@
 
   when(["watch"], ({ watch }) => {
     fill("ccWatch", paintWatch, watch);
+    if (LX) LX.near($("hmWatch"), ans(watch), markOf);
     const n = rowCount(watch), k = Math.min(n, LIST_MAX);
     big("hmWatch", n === null || (n === 0 && !(watch.status === "thin" || isNum(watch.neutral) === 0)) ? null : String(n), "one step from clearing", "ice",
       n === null ? gone(watch, "watch board") || ["unavailable", "The watch board was read and carries no rows list.", "watch board", "not on this payload"]
