@@ -532,6 +532,48 @@ async function scatter(browser, o) {
   return finish(b, s);
 }
 
+async function menus(browser, o) {
+  const b = book(), s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash: "q=Energy&sort=si:-1" }), { page } = s;
+  await s.ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://screen.test" });
+  const open = () => page.evaluate(() => { const p = document.getElementById("fxPop"); return Boolean(p) && p.matches(":popover-open"); });
+  const rows = () => page.evaluate(() => [...document.querySelectorAll("#fxPop .sc-row")].map((r) => [r.querySelector("b").textContent, r.querySelector("em") ? r.querySelector("em").textContent : null]));
+  const held = () => page.evaluate(() => navigator.clipboard.readText());
+  await page.click("#scNamed");
+  await quiet(page);
+  b.same(await rows(), NAMED_SCREENS.map((x) => [x.name, String(namesOf(x.q).length)]), "Screens lists each named screen with its count");
+  await page.click("#scNamed");
+  await quiet(page);
+  b.same(await open(), false, "its button closes it again");
+  await page.click("#scNamed");
+  await page.click("#fxPop .sc-row >> nth=5");
+  await counted(page, namesOf(NAMED_SCREENS[5].q).length, b.bad, "the named screen that was picked");
+  b.same((await stateOf(page)).chips.map((c) => c.text), filtersOf(NAMED_SCREENS[5].q).map(printFilter), "and its words are the filters");
+  b.must(!(await open()), "and the menu is away");
+  await page.goBack();
+  await counted(page, namesOf("Energy").length, b.bad, "the screen before it");
+  const copy = async (at) => { await page.click("#scCopy"); await page.click(`#fxPop .sc-row >> nth=${at}`); await quiet(page); return held(); };
+  b.same(await copy(0), await page.evaluate(() => location.href), "Copy gives the address");
+  b.same(await copy(1), namesOf("Energy", [{ k: "si", d: -1 }]).join(", "), "the tickers in the table's order");
+  b.same(await copy(2), "Energy", "and the question in words");
+  await page.click(".sc-id .ui-info");
+  await quiet(page);
+  b.must((await open()) && (await page.evaluate(() => document.getElementById("fxPop").textContent)).includes("Grey bars are every name"), "the info button says how to read it");
+  await page.keyboard.press("Escape");
+  await quiet(page);
+  b.must(!(await open()) && /^ui-info/.test((await stateOf(page)).focus), "Escape closes it and gives the focus back");
+  await page.keyboard.press("Control+K");
+  await page.keyboard.type("scre");
+  await quiet(page);
+  const found = () => page.evaluate(() => [...document.querySelectorAll("#fxPalL [role=option]")].slice(0, 1).map((r) => [r.querySelector("b").textContent, r.querySelector("span").textContent]));
+  b.same(await found(), [["Screener", "Page"]], "the site's search finds this page by name");
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("polit");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/political/, { timeout: 5000 }).catch(() => null);
+  b.same(s.left, ["/flows/political/"], "and Enter opens the page it found");
+  return finish(b, s, { silent: true });
+}
+
 async function phone(browser, o) {
   const b = book(), s = await openScreen(browser, { ...o, world: WORLD, size: PHONE, touch: true }), { page } = s, cdp = await s.ctx.newCDPSession(page);
   const finger = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
@@ -780,5 +822,5 @@ async function access(browser, o, { axe, pick = null } = {}) {
   return b;
 }
 
-export const SCENARIOS = Object.freeze({ rest, brush, thumbs, words, sorting, address, table, peek, scatter, phone, states, live, hostile, fit, access });
+export const SCENARIOS = Object.freeze({ rest, brush, thumbs, words, sorting, address, table, peek, scatter, menus, phone, states, live, hostile, fit, access });
 export { MEASURE_AT, OPEN };

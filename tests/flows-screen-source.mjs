@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import * as PAGES from "../shared/flows-pages.js";
+import { SCREEN_DEFER, SCREEN_DESCRIPTION, SCREEN_SCRIPTS, SCREEN_STYLES } from "../shared/flows-page-screen.js";
+import { MEASURES, NOT_OFFERED } from "../shared/flows-screen-measures.js";
+import { NAMED_SCREENS } from "../shared/flows-screen-named.js";
+import { htmlToText, lintText } from "./lib/copy-lint.mjs";
+import { nullAppends } from "./lib/member-null-guard.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
+const OWN = ["assets/js/flows-screen.js", "assets/js/flows-screen-rail.js", "assets/js/flows-screen-table.js", "assets/js/flows-screen-peek.js", "assets/js/flows-screen-scatter.js"];
+const SHEET = "assets/css/flows-screen.css", PAGE = "shared/flows-page-screen.js";
+const ASKED = ["/api/flows/lk?k=strips", "/api/flows/relations", "/api/flows/universe"];
+
+let checks = 0;
+const ok = (c, m) => { assert.ok(c, m); checks++; };
+const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+
+const COLOUR = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/gi;
+const literals = (js) => [...js.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)].map((m) => (m[1] ?? m[2] ?? m[3]).replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))));
+const sentences = (js) => literals(js).filter((t) => /^[A-Z\u201c]/.test(t) && /[a-z] [a-z]/i.test(t) && !/[<>]/.test(t)).map((t) => t.replace(/\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g, "9"));
+
+export function scriptFaults(js) {
+  const out = [];
+  for (const [rule, re] of [
+    ["storage", /\b(?:localStorage|sessionStorage|indexedDB|IEWTStorage)\b/g],
+    ["markup", /\b(?:innerHTML|outerHTML|insertAdjacentHTML|createContextualFragment|DOMParser)\b|document\.write/g],
+    ["code", /\beval\(|\bnew Function\b|\bimport\(/g],
+    ["post", /\bmethod\s*:|\bsendBeacon\b|\bXMLHttpRequest\b|\bWebSocket\b/g],
+    ["colour", COLOUR],
+    ["zone", /toLocale(?:Date|Time)?String|Intl\.DateTimeFormat|getHours\(|getTimezoneOffset/g],
+  ]) for (const m of js.matchAll(re)) out.push(`${rule}: ${m[0]}`);
+  for (const n of nullAppends(js)) out.push(`a null is put on the page: ${JSON.stringify(n).slice(0, 80)}`);
+  if (!/^\(\(\) => \{\n {2}"use strict";\n/.test(js)) out.push("not a strict closure");
+  return out;
+}
+
+export function sheetFaults(css) {
+  const out = [];
+  for (const m of css.matchAll(COLOUR)) out.push(`colour: ${m[0]}`);
+  if (/!important/.test(css)) out.push("!important");
+  if (/border(?:-\w+)*-radius|corner-shape/.test(css)) out.push("a radius of its own");
+  for (const m of css.matchAll(/(?<![\w-])font(?:-size)?\s*:\s*([^;}]+)/g)) if (/\d(?:px|rem|em|pt)\b/.test(m[1]) && m[1].trim() !== "max(16px, var(--fs-body))") out.push(`type off the scale: ${m[1].trim()}`);
+  for (const m of css.matchAll(/(?<![\w-])(?:animation|transition)\s*:\s*([^;}]+)/g)) if (m[1].trim() !== "none" && !/prefers-reduced-motion: no-preference\)[^@]*$/.test(css.slice(0, m.index))) out.push(`motion without asking: ${m[1].trim()}`);
+  return out;
+}
+
+const texts = (js, html) => [...sentences(js), ...(html ? [htmlToText(html)] : [])];
+export const copyFaults = (list) => list.flatMap((t) => lintText(t)).filter((x) => x.rule !== "stance").map((x) => `${x.rule}: ${x.sentence.trim().slice(0, 60)}`);
+
+const source = Object.fromEntries([...OWN, SHEET, PAGE].map((f) => [f, read(f)]));
+const html = PAGES.FLOWS_PAGES.screenPage({ username: "test" });
+const main = html.slice(html.indexOf('<div class="sc" id="sc"'), html.indexOf("</main>"));
+
+for (const f of OWN) eq(scriptFaults(source[f]), [], f);
+eq(sheetFaults(source[SHEET]), [], SHEET);
+eq([...new Set(OWN.flatMap((f) => [...source[f].matchAll(/\bfetch\(\s*("[^"]*"|`[^`]*`|[^,)]+)/g)].map((m) => m[1].replace(/^"|"$/g, ""))))].sort(), ASKED, "the page reads three stored rows and nothing else");
+eq(OWN.flatMap((f) => [...source[f].matchAll(/document\.cookie\s*=/g)]).length, 1, "one cookie is written, in one place");
+ok(OWN.every((f) => !/\bwindow\.(?!FlowsUI\b|matchMedia\b|devicePixelRatio\b|requestIdleCallback\b|addEventListener\b|innerHeight\b|innerWidth\b)\w+/.test(source[f])), "and no global of its own");
+
+eq(copyFaults([...OWN, PAGE].flatMap((f) => texts(source[f]))), [], "every sentence of the page's files is short and plain");
+eq(copyFaults([main, SCREEN_DESCRIPTION, ...MEASURES.flatMap((m) => [m.def, m.sub]), ...NAMED_SCREENS.map((s) => s.why), ...NOT_OFFERED.map(([n, why]) => `${n}: ${why}.`)].map((t) => (t === main ? htmlToText(t) : t))), [], "so is every one the page is served with");
+const nouns = [...OWN, PAGE].flatMap((f) => literals(source[f])).filter((t) => /\b(?:unusual ?whales|vendor|provider|tape|UTC|GMT|Eastern)\b/i.test(t));
+eq(nouns, [], "and none names the source, the tape or another clock");
+
+eq((main.match(/<h1\b/g) || []).length, 1, "one title");
+const levels = [...main.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]));
+ok(levels.every((l, i) => !i || l <= levels[i - 1] + 1), "no heading level is skipped");
+const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+eq(ids.filter((x, i) => ids.indexOf(x) !== i), [], "every id is one element's");
+ok([...main.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].every((m) => /aria-label="[^"]+"/.test(m[1]) || m[2].replace(/<[^>]*>/g, "").trim()), "every button has a name");
+eq([...main.matchAll(/class="sc-m" data-k="(\w+)"/g)].map((m) => m[1]), MEASURES.map((m) => m.k), "every measure has its histogram in the served page");
+eq((main.match(/role="slider"/g) || []).length, MEASURES.length * 2, "with two handles each");
+eq([...main.matchAll(/data-defer="([^"]+)" data-src="([^"?]+)/g)].map((m) => [m[1], m[2]]), SCREEN_DEFER.map((d) => [...d]), "the live reader and the scatter wait their turn");
+const eager = [...html.matchAll(/<script[^>]*\bsrc="([^"?]+)/g)].map((m) => m[1]);
+eq(eager.filter((s) => /flows-screen/.test(s)), [...SCREEN_SCRIPTS], "the page's scripts in the order they need each other");
+eq([...html.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map((m) => m[1]).filter((s) => /flows-screen/.test(s)), [...SCREEN_STYLES], "and its one sheet");
+for (const f of [...SCREEN_SCRIPTS, ...SCREEN_STYLES, ...SCREEN_DEFER.map((d) => d[1])]) ok(fs.existsSync(path.join(ROOT, f)), `${f} is in the tree`);
+ok(PAGES.DESIGN_PAGES.includes("screen"), "the page takes the site's design");
+ok(PAGES.FLOWS_NAV.some(({ group, items }) => group === "Boards" && items.some((i) => i.href === "/flows/screen/" && i.label === "Screener")), "the sidebar lists it under Boards");
+ok(/^FLOWS_SCREEN = "on"$/m.test(read("wrangler.toml")), "the switch ships on");
+execFileSync(process.execPath, [path.join(ROOT, "scripts/build-flows-ledger-bundle.mjs"), "--check"], { cwd: ROOT, stdio: "pipe" });
+checks++;
+
+const swap = (text, a, b) => { assert.ok(text.includes(a), `a planted fault did not apply: ${a.slice(0, 60)}`); return text.replace(a, () => b); };
+const CTRL = OWN[0], TABLE = OWN[2], PEEK = OWN[3], RAIL = OWN[1];
+const PLANTS = [
+  ["a preference in the browser's store", () => scriptFaults(swap(source[CTRL], "document.cookie =", "localStorage.last ="))],
+  ["a company name written as markup", () => scriptFaults(swap(source[TABLE], "tr.replaceChildren(", "tr.innerHTML = String("))],
+  ["a colour in a script", () => scriptFaults(swap(source[RAIL], 'of("--sc-all")', '"#8a93a6"'))],
+  ["a clock in the reader's zone", () => scriptFaults(swap(source[CTRL], "F.time(universe.generatedAt)", "new Date(universe.generatedAt).toLocaleTimeString()"))],
+  ["a null handed to the page", () => scriptFaults(swap(source[CTRL], '$("scNone").replaceChildren(h("p", null, h("b", null, text)));', '$("scNone").replaceChildren(h("p", null, h("b", null, text)), null);'))],
+  ["a write to the server", () => scriptFaults(swap(source[CTRL], 'fetch("/api/flows/relations", { ', 'fetch("/api/flows/relations", { method: "POST", '))],
+  ["a colour in the sheet", () => sheetFaults(swap(source[SHEET], "--sc-pick: var(--accent-ink);", "--sc-pick: #3d8bff;"))],
+  ["a corner of its own", () => sheetFaults(swap(source[SHEET], ".sc-ask { position: relative;", ".sc-ask { border-radius: 9px; position: relative;"))],
+  ["a rule that shouts", () => sheetFaults(swap(source[SHEET], ".sc-none[hidden] { display: none; }", ".sc-none[hidden] { display: none !important; }"))],
+  ["type off the site's scale", () => sheetFaults(swap(source[SHEET], ".sc-hb sup { font: var(--t-caption2);", ".sc-hb sup { font: 500 9px / 1 var(--font-text);"))],
+  ["a sheet that slides whatever the reader asked", () => sheetFaults(swap(source[SHEET], ".sc-ask { position: relative;", ".sc-ask { transition: opacity 200ms; position: relative;"))],
+  ["a sentence that runs on", () => copyFaults(sentences(swap(source[PEEK], "No name moves with it beyond the market.", "No other name in the whole nightly universe was found to move together with it beyond the market.")))],
+  ["a promise", () => copyFaults(sentences(swap(source[PEEK], "No name moves with it beyond the market.", "These names will move with it.")))],
+];
+for (const [name, faults] of PLANTS) { const got = faults(); if (process.env.SHOW_PLANTS) console.log(name.padEnd(48), got[0] || "SURVIVED"); ok(got.length > 0, `a planted fault survived: ${name}`); }
+
+console.log(`✓ flows-screen-source: ${checks} assertions over ${OWN.length + 2} files, ${PLANTS.length} planted faults each found`);

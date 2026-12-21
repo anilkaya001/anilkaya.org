@@ -116,7 +116,7 @@
           const tone = gone || !col.m.tone || !(c.play || c.k === "chg") ? "" : v > 0 ? "up" : v < 0 ? "down" : "";
           if (td._tone !== tone) { td._tone = tone; td.dataset.tone = tone; }
           if (td._p !== p) { td._p = p; td.style.setProperty("--p", p); }
-          if (gone !== (td._gone === true)) { td._gone = gone; if (gone) td.setAttribute("aria-label", "no value: " + ctx.why(c.k, i)); else td.removeAttribute("aria-label"); }
+          if (gone !== (td._gone === true)) { td._gone = gone; if (gone) td.setAttribute("aria-label", ctx.why(c.k, i)); else td.removeAttribute("aria-label"); }
         } else if (c.id === "name") {
           const hold = td.firstChild;
           put(td._x, t);

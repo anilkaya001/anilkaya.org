@@ -1,6 +1,7 @@
+import { HORIZON_SESSIONS } from "./flows-horizon.js";
 import { MEASURES, SCREEN_GROUPS, SECTORS } from "./flows-screen-measures.js";
 
-export const SCREEN_DESCRIPTION = "Every name in the nightly universe against every measure Flows stores: drag across a histogram or type the question, and the other histograms, the count and the table answer at once.";
+export const SCREEN_DESCRIPTION = "Every name and every stored measure on one screen. Drag across a histogram or type the question.";
 
 export const SCREEN_STYLES = Object.freeze(["/assets/css/flows-screen.css"]);
 
@@ -47,7 +48,7 @@ export function screenBody(glyph, version = (path) => path) {
     <header class="sc-top" data-fx-hero>
       <div class="sc-id"><h1 id="fxTitle">Screener</h1><p class="sc-stamp" id="scStamp"></p></div>
       <div class="sc-ask" role="search" id="scAsk">
-        <div class="ui-seg sc-box">${glyph("search")}<input id="scQ" type="text" inputmode="search" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="400" role="combobox" aria-label="Describe the names you want" aria-expanded="false" aria-controls="scSug" aria-autocomplete="list" aria-describedby="scSaid" placeholder="iv rank under 20, no report in 21, tech"><kbd aria-hidden="true">/</kbd><button type="button" class="sc-x-b" id="scQx" aria-label="Clear the words" hidden>${glyph("x")}</button></div>
+        <div class="ui-seg sc-box">${glyph("search")}<input id="scQ" type="text" inputmode="search" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="400" role="combobox" aria-label="Describe the names you want" aria-expanded="false" aria-controls="scSug" aria-autocomplete="list" aria-describedby="scSaid" placeholder="iv rank under 20, no report in ${HORIZON_SESSIONS}, tech"><kbd aria-hidden="true">/</kbd><button type="button" class="sc-x-b" id="scQx" aria-label="Clear the words" hidden>${glyph("x")}</button></div>
         <ul class="ui-exp-m sc-sug" id="scSug" role="listbox" aria-label="Suggestions" hidden></ul>
       </div>
       <p class="sc-count" id="scCount"><b>\u2014</b> <span>names</span></p>

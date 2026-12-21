@@ -1238,6 +1238,12 @@
       .rt-seg3 { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
       .rt-seg3 button { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     }
+    .sc button:focus-visible, .sc a:focus-visible, .sc-th:focus-visible { --g2-o: 2px; }
+    .sc-box:focus-within { --g2-o: 0px; }
+    .sc-sl select:focus-visible { --g2-o: 2px; }
+    @media (forced-colors: active) {
+      .sc-t tbody tr[aria-selected="true"] { --g2-o: -2px; }
+    }
     .sf button:focus-visible, .sf a:focus-visible, .sf-dlg button:focus-visible, .sf td:focus-visible { --g2-o: 2px; }
     .sf th .sf-drill:focus-visible { --g2-o: -2px; }
     .sf-ibtn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
@@ -1889,6 +1895,16 @@
       .pl-rc.chart .sub, .pl-rc.ctx .sub.c { clip-path: inset(50%) !important; }
     }
     .rt-dlg { --g2-k: initial !important; --g2-f: initial !important; }
+    .sc-gi[data-on] { --g2-k: initial !important; --g2-f: initial !important; }
+    .sc-th { --g2-k: initial !important; --g2-f: initial !important; }
+    .sc-p .tr { --g2-k: initial !important; --g2-f: initial !important; }
+    @media (max-width: 767.98px) {
+      .sc-pill, .sc-ct, .sc-cx { --g2-k: initial !important; --g2-f: initial !important; }
+      .sc-id .ui-info { --g2-k: initial !important; --g2-f: initial !important; }
+      .sc-acts.ui-tag { --g2-k: initial !important; --g2-f: initial !important; }
+      :is(#scNamed, #scMap, #scCopy) span { clip-path: inset(50%) !important; }
+      .sc-th { --g2-k: initial !important; --g2-f: initial !important; }
+    }
     .vh { clip-path: inset(50%) !important; }
     @container sfside (max-width: 719px) {
       .sf-st td.tl .vd em { clip-path: inset(50%) !important; }

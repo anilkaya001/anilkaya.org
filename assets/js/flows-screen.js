@@ -453,15 +453,14 @@
   }).observe($("scPeek"));
 
   const row = (title, sub, end, on) => { const b = h("button", { type: "button", class: "ui-exp-i sc-row" }, h("span", null, h("b", null, title), sub ? h("small", null, sub) : null), end === null ? null : h("em", null, end)); b.addEventListener("click", () => { UI.closeInfo(); on(); }); return b; };
-  $("scNamed").addEventListener("click", (e) => {
-    if (!ctx.S) return;
-    UI.openInfo(e.currentTarget, { title: "Screens", node: h("div", { class: "sc-menu" }, ...K.NAMED_SCREENS.map((s) => row(s.name, s.why, F.int(sizeOf(s)), () => apply(s)))) });
-  });
-  $("scSort").addEventListener("click", (e) => {
-    if (!ctx.S) return;
+  let twice = null;
+  window.addEventListener("pointerdown", (e) => { const b = e.target instanceof Element ? e.target.closest(".sc-act") : null; twice = b && b.getAttribute("aria-expanded") === "true" ? b : null; }, true);
+  const menu = (id, title, list) => $(id).addEventListener("click", (e) => { if (ctx.S && twice !== e.currentTarget) UI.openInfo(e.currentTarget, { title, node: h("div", { class: "sc-menu" }, ...list()) }); twice = null; });
+  menu("scNamed", "Screens", () => K.NAMED_SCREENS.map((s) => row(s.name, s.why, F.int(sizeOf(s)), () => apply(s))));
+  menu("scSort", "Sort by", () => {
     const now = state.sort[0], play = inPlay(), line = (m) => row(m.label, m.sub, now.k === m.k ? (now.d < 0 ? "high first" : "low first") : null, () => sortBy(m.k, false));
     const part = (name, list) => (list.length ? [h("h4", null, name), ...list.map(line)] : []);
-    UI.openInfo(e.currentTarget, { title: "Sort by", node: h("div", { class: "sc-menu" }, ...part("In play", play.map(K.measureOf)), ...K.SCREEN_GROUPS.flatMap(([g, name]) => part(name, K.MEASURES.filter((m) => m.g === g && !play.includes(m.k) && K.columnOf(ctx.S, m.k).open)))) });
+    return [...part("In play", play.map(K.measureOf)), ...K.SCREEN_GROUPS.flatMap(([g, name]) => part(name, K.MEASURES.filter((m) => m.g === g && !play.includes(m.k) && K.columnOf(ctx.S, m.k).open)))];
   });
   $("fxTitle").after(UI.infoButton("the Screener", () => ({ title: "How to read it", sections: [
     { title: "Histograms", lines: ["Grey bars are every name; blue bars pass every other filter.", "Bar height follows the square root, so small groups stay visible.", "The end bars also hold values past the printed range.", "The outlined bar at the right counts names with no value."] },
@@ -470,14 +469,14 @@
     { title: "Keys", lines: ["Slash types, arrows move, Enter opens, Space peeks."] },
     { title: "Left out", lines: K.NOT_OFFERED.map(([name, reason]) => `${name}: ${reason}.`) },
   ] }), { small: true }));
-  const copied = (text, done) => navigator.clipboard.writeText(text).then(() => UI.announce(done), () => UI.announce("The browser refused to copy.")).then(() => { $("scCopy").toggleAttribute("data-done", true); setTimeout(() => $("scCopy").removeAttribute("data-done"), 1200); });
-  $("scCopy").addEventListener("click", (e) => {
-    if (!ctx.S) return;
+  const copied = (text, done) => Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => UI.announce(done), () => UI.announce("The browser refused to copy.")).then(() => { $("scCopy").toggleAttribute("data-done", true); setTimeout(() => $("scCopy").removeAttribute("data-done"), 1200); });
+  menu("scCopy", "Copy", () => {
     const names = [...K.rowsOf(order, ctx.run.pass)].map((i) => ctx.S.t[i]);
-    UI.openInfo(e.currentTarget, { title: "Copy", node: h("div", { class: "sc-menu" },
+    return [
       row("A link to this screen", "Filters, sort and columns travel in the address.", null, () => copied(location.href, "The link is copied.")),
       row(`The ${F.int(names.length)} ${names.length === 1 ? "ticker" : "tickers"}`, "In the table's order, separated by commas.", null, () => copied(names.join(", "), "The tickers are copied.")),
-      row("The question in words", K.printQuery(shown) || "No filter is set.", null, () => copied(K.printQuery(shown), "The words are copied."))) });
+      row("The question in words", K.printQuery(shown) || "No filter is set.", null, () => copied(K.printQuery(shown), "The words are copied.")),
+    ];
   });
 
   function wait(text, again) {
