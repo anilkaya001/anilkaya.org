@@ -68,7 +68,7 @@
         unit.textContent = lens.key;
         const mid = M.signedKind(lens) ? "0" : null;
         ends.replaceChildren(...[lens.end(lens.lo), mid, lens.end(lens.hi)].filter((x) => x !== null).map((x) => h("span", null, x)));
-        note.textContent = o.note || "";
+        note.replaceChildren(...(o.note || []));
         const W = box.clientWidth, H = box.clientHeight, n = Math.max(24, Math.round(W / 5)), bins = new Float64Array(n);
         for (const v of o.values) { const q = placeOf(lens, v); if (real(q)) bins[Math.min(n - 1, Math.floor(q * n))]++; }
         const top = Math.max(1, ...bins), c = canvas.getContext("2d"), w = W / n;
@@ -129,13 +129,14 @@
       };
       const wrap = (cls) => { const v = s("svg", { viewBox: "0 0 " + n + " 40", preserveAspectRatio: "none", class: cls }); v.append(layer("")); s("line", { class: "z", x1: 0, x2: n, y1: 20, y2: 20 }, v); return v; };
       bars.replaceChildren(wrap("off"), wrap("on"));
-      const span = session.close - session.open, ticks = [session.open];
-      for (let m = Math.ceil((session.open + 20) / 60) * 60; m <= session.close - 20; m += 60) ticks.push(m);
+      const span = session.close - session.open, W = track.clientWidth || 600, room = 46 / W * span, every = [60, 120, 180].find((k) => k / span * W > 52) || 195, ticks = [session.open];
+      for (let m = Math.ceil(session.open / 60) * 60; m < session.close; m += 60) if ((m / 60 - Math.ceil(session.open / 60)) % (every / 60) === 0 && m - ticks[ticks.length - 1] >= room && session.close - m >= room) ticks.push(m);
       ticks.push(session.close);
       hours.replaceChildren(...ticks.map((m) => h("span", { style: { left: F.pct((m - session.open) / span, 3) } }, F.tick(m))));
     };
     return {
-      load(x) { session = x; host.hidden = !x; if (!x) return; input.max = String(x.close - x.open); drawBars(); },
+      load(x) { session = x; host.hidden = !x; if (!x) return; input.max = String(Math.round(x.close - x.open)); drawBars(); },
+      size() { if (session) drawBars(); },
       paint(o) {
         if (!session) return;
         const m = o.minute === null ? session.end : o.minute, span = session.close - session.open, q = F.pct((m - session.open) / span, 3), t = o.tally;
@@ -161,9 +162,10 @@
     let sort = { id: "lens", down: true };
     const show = (o) => {
       const f = o.field, lens = o.lens, col = { t: (i) => f.t[i], sector: (i) => (f.sec[i] >= 0 ? f.sectors[f.sec[i]] : ""), lens: (i) => o.values[i], rank: (i) => o.values[i], px: (i) => o.px[i], chg: (i) => o.chg[i], cap: (i) => o.cap[i], flag: (i) => o.flagged[i] };
-      const key = col[sort.id], text = sort.id === "t" || sort.id === "sector", rows = [];
+      const key = col[sort.id], text = sort.id === "t" || sort.id === "sector", rows = [], split = sort.id !== "t" && sort.id !== "sector" && sort.id !== "cap" && sort.id !== "flag";
       for (let i = 0; i < f.n; i++) if (o.inside(i)) rows.push(i);
       rows.sort((a, b) => {
+        if (split && o.held[a] !== o.held[b]) return o.held[a] - o.held[b];
         const x = key(a), y = key(b);
         if (text) return (x < y ? -1 : x > y ? 1 : 0) * (sort.down ? 1 : -1) || a - b;
         const p = real(x), q = real(y);
@@ -184,7 +186,8 @@
           h("td", { class: "w" }, o.cap[i] > 0 ? F.money(o.cap[i], false, 1) : DASH),
           h("td", { class: "w" + (o.flagged[i] > 0 ? "" : " q") }, o.flagged[i] > 0 ? F.money(o.flagged[i], false, 1) : DASH));
       };
-      const body = h("tbody", null, rows.map(line));
+      const cut = split ? rows.findIndex((i) => o.held[i] === 1) : -1, part = (n, words) => h("tr", { class: "sub" }, h("th", { scope: "rowgroup", colspan: COLUMNS.length }, F.int(n) + words));
+      const body = h("tbody", null, rows.flatMap((i, k) => (k === cut && cut > 0 ? [part(rows.length - cut, " names at the close of " + o.night), line(i)] : [line(i)])));
       body.addEventListener("click", (e) => { if (e.target.closest("a")) return; const tr = e.target.closest("tr"); if (tr) on.pick(Number(tr.dataset.i)); });
       host.replaceChildren(rows.length ? h("table", null, h("caption", { class: "visually-hidden" }, plural(rows.length, "name") + " by " + lens.label.toLowerCase()), h("thead", null, head), body) : h("p", { class: "fld-empty" }, "No name sits in this range."));
     };

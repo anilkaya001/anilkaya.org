@@ -264,6 +264,53 @@
     return out;
   }
 
+  const FLOW_TOP = 24, FLOW_GAP = 1.4;
+  function flowRadii(prem, floor) {
+    let top = 0;
+    for (const p of prem) if (p > top) top = p;
+    return Float64Array.from(prem, (p) => (p > 0 ? Math.max(floor, FLOW_TOP * Math.sqrt(p / top)) : floor));
+  }
+
+  function nudge(spot, rad, floor) {
+    const n = rad.length, x = Float64Array.from(spot.x), y = Float64Array.from(spot.y), big = [];
+    for (let i = 0; i < n; i++) if (rad[i] > floor) big.push(i);
+    for (let pass = 0; pass < 90; pass++) {
+      let moved = 0;
+      for (const i of big) for (let j = 0; j < n; j++) {
+        if (j === i || (rad[j] > floor && j < i)) continue;
+        const need = rad[i] + rad[j] + FLOW_GAP, dx = x[i] - x[j], dy = y[i] - y[j], d2 = dx * dx + dy * dy;
+        if (d2 >= (need - 0.05) * (need - 0.05)) continue;
+        const d = Math.sqrt(d2) || 1e-3, ux = d2 > 0 ? dx / d : 1, uy = d2 > 0 ? dy / d : 0, push = need - d, wi = rad[j] / (rad[i] + rad[j]);
+        x[i] += ux * push * wi; y[i] += uy * push * wi; x[j] -= ux * push * (1 - wi); y[j] -= uy * push * (1 - wi);
+        moved++;
+      }
+      if (!moved) break;
+    }
+    return { x, y, A: spot.A, B: spot.B };
+  }
+
+  function rare(values, use) {
+    const s = [];
+    for (let i = 0; i < values.length; i++) if (use(i) && real(values[i])) s.push(Math.abs(values[i]));
+    const rank = ranked(s);
+    return (v) => (real(v) ? rank(Math.abs(v)) : 0) || 0;
+  }
+
+  function hush(spot, glow, reach = 36) {
+    const lit = [], out = new Float32Array(glow.length).fill(1);
+    for (let i = 0; i < glow.length; i++) if (glow[i] > 0.06) lit.push(i);
+    for (const i of lit) {
+      let crowd = 0;
+      for (const j of lit) {
+        if (j === i) continue;
+        const dx = spot.x[i] - spot.x[j], dy = spot.y[i] - spot.y[j], d2 = dx * dx + dy * dy;
+        if (d2 < reach * reach) { const w = 1 - Math.sqrt(d2) / reach; crowd += glow[j] * w * w; }
+      }
+      out[i] = 1 / (1 + 0.85 * crowd);
+    }
+    return out;
+  }
+
   function fitView(spot, W, H, inset) {
     const w = Math.max(40, W - inset.l - inset.r), h = Math.max(40, H - inset.t - inset.b);
     return { s0: Math.min(w / (2 * spot.A), h / (2 * spot.B)), ox: inset.l + w / 2, oy: inset.t + h / 2, W, H, inset };
@@ -344,7 +391,7 @@
     return out;
   }
 
-  function sectorSpots(field, spot, view, sizes, blocked, lit) {
+  function sectorSpots(field, spot, view, sizes, blocked, lit, small) {
     const by = field.sectors.map(() => []);
     field.sec.forEach((s, i) => { if (by[s]) by[s].push(i); });
     const taken = blocked.slice(), out = [];
@@ -354,11 +401,11 @@
       for (const b of taken) { const w = Math.min(r.x + r.w, b.x + b.w) - Math.max(r.x, b.x), h = Math.min(r.y + r.h, b.y + b.h) - Math.max(r.y, b.y); if (w > -8 && h > -6) c += 1e5 + Math.max(0, w) * Math.max(0, h); }
       for (let i = 0; i < field.n; i++) {
         const x = view.toX(spot.x[i]), y = view.toY(spot.y[i]), R = Math.max(1.5, field.r[i] * view.k) + 3;
-        if (x + R > r.x && x - R < r.x + r.w && y + R > r.y && y - R < r.y + r.h) c += 34 + (lit ? lit[i] : 0) * 400;
+        if (x + R > r.x && x - R < r.x + r.w && y + R > r.y && y - R < r.y + r.h) c += (small ? 9 : 24) + R * 2 + (lit ? lit[i] : 0) * 420;
         const dx = Math.max(0, Math.abs(x - mx) - r.w / 2), dy = Math.max(0, Math.abs(y - my) - r.h / 2), d = Math.sqrt(dx * dx + dy * dy);
         if (d < reach) { const w = (1 - d / reach) * (1 + R / 6); near += w; if (field.sec[i] === s) own += w; }
       }
-      return c + (near > 0 ? 190 * (1 - own / near) : 60);
+      return c + (near > 0 ? 190 * (1 - own / near) : 110);
     };
     const order = by.map((own, s) => ({ own, s })).filter((q) => q.own.length).sort((a, b) => b.own.length - a.own.length || a.s - b.s);
     for (const { own, s } of order) {
@@ -368,7 +415,7 @@
       for (let ring = 0; ring <= 22; ring++) for (let turn = 0; turn < (ring ? 28 : 1); turn++) {
         const a = turn / 28 * Math.PI * 2, dx = Math.cos(a) * ring * 13, dy = Math.sin(a) * ring * 11, x = cx + dx - w / 2, y = cy + dy - h / 2;
         if (x < 10 || y < 10 || x + w > view.W - 10 || y + h > view.H - 10) continue;
-        const far = Math.sqrt(dx * dx + dy * dy), price = far * 1.1 - (ring ? (dx * ox + dy * oy) / (q * far) * 26 : 0);
+        const far = Math.sqrt(dx * dx + dy * dy), price = far * (small ? 1.9 : 1.1) - (ring ? (dx * ox + dy * oy) / (q * far) * 26 : 0);
         if (best && price >= best.price) continue;
         const total = price + cost({ x, y, w, h }, s);
         if (!best || total < best.price) best = { price: total, x, y, w, h };
@@ -418,7 +465,7 @@
   window.FlowsUI = Object.freeze(Object.assign({}, UI, {
     fieldModel: Object.freeze({
       LENSES, LEAN, FLARE_MIN, EMBER_MIN, ZOOM_MAX, ZOOM_MIN, HUB_NAMES, HUB_FUNDS, lensOf, signedKind, strengthOf, glowOf, decode, unpackInts, unpackPairs, columns, liveRows, measures,
-      ranked, middle, heldFor, windowsOf, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, embersAt, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots,
+      ranked, middle, heldFor, windowsOf, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, embersAt, flowRadii, nudge, rare, hush, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots,
       readHash, writeHash, find, clamp, mix, soft, real,
     }),
   }));

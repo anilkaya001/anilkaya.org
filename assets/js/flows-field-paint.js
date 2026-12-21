@@ -75,7 +75,7 @@
     return {
       kind: "2d",
       paint(sc) {
-        const v = sc.view, { spot, rgb, glow, alpha, rad, ring, n, min } = sc;
+        const v = sc.view, { spot, rgb, glow, alpha, rad, ring, halo, n, min } = sc;
         x.setTransform(sc.dpr, 0, 0, sc.dpr, 0, 0);
         x.globalCompositeOperation = "source-over";
         x.globalAlpha = 1;
@@ -97,7 +97,7 @@
           if (g < 0.02) continue;
           const X = v.toX(spot.x[i]), Y = v.toY(spot.y[i]), R = Math.max(min, rad[i] * v.k), H = reachOf(R, g);
           if (X + H < 0 || Y + H < 0 || X - H > v.W || Y - H > v.H) continue;
-          x.globalAlpha = HALO_GAIN * g;
+          x.globalAlpha = HALO_GAIN * g * halo[i];
           x.drawImage(haloFor(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]), X - H, Y - H, H * 2, H * 2);
         }
         x.globalCompositeOperation = "source-over";
@@ -135,22 +135,22 @@
   const HEAD = "#version 300 es\nprecision highp float;\nprecision highp int;\n";
   const PLANE = "uniform vec4 uV;uniform vec4 uC;vec2 seat(vec2 p){return (p-uC.xy)*uV.x+uV.yz;}vec4 clip(vec2 s){return vec4(s.x/uC.z*2.-1.,1.-s.y/uC.w*2.,0.,1.);}\n";
   const LIGHT_VS = HEAD + PLANE + `
-layout(location=0) in vec2 aQ;layout(location=1) in vec2 aP;layout(location=2) in vec4 aC;layout(location=3) in vec3 aK;
+layout(location=0) in vec2 aQ;layout(location=1) in vec2 aP;layout(location=2) in vec4 aC;layout(location=3) in vec4 aK;
 uniform float uMin;uniform int uHalo;
-out vec2 vD;flat out vec4 fC;flat out vec4 fK;
+out vec2 vD;flat out vec4 fC;flat out vec4 fK;flat out float fH;
 void main(){
   float R=max(uMin,aK.x*uV.w),g=aK.y,E=R+1.5;
   if(uHalo==1){g*=aC.a;E=R+(R*${HALO_REACH.toFixed(2)}+${HALO_PAD.toFixed(1)})*pow(max(g,0.),.7);}
   if(uHalo==1&&g<.02)E=0.;
   vec2 s=seat(aP)+aQ*E;
-  vD=aQ*E;fC=aC;fK=vec4(R,g,aK.z,E);
+  vD=aQ*E;fC=aC;fK=vec4(R,g,aK.z,E);fH=aK.w;
   gl_Position=clip(s);
 }`;
   const LIGHT_FS = HEAD + `
-uniform int uHalo;in vec2 vD;flat in vec4 fC;flat in vec4 fK;out vec4 oC;
+uniform int uHalo;in vec2 vD;flat in vec4 fC;flat in vec4 fK;flat in float fH;out vec4 oC;
 void main(){
   float d=length(vD),R=fK.x;
-  if(uHalo==1){float u=clamp(d/max(fK.w,.001),0.,1.),i=${HALO_GAIN.toFixed(3)}*fK.y*pow(1.-u,${HALO_FALL.toFixed(2)});oC=vec4(fC.rgb*i,i);return;}
+  if(uHalo==1){float u=clamp(d/max(fK.w,.001),0.,1.),i=${HALO_GAIN.toFixed(3)}*fK.y*fH*pow(1.-u,${HALO_FALL.toFixed(2)});oC=vec4(fC.rgb*i,i);return;}
   float hollow=fK.z*smoothstep(2.1,3.6,R),cut=clamp(R-d+.5,0.,1.),edge=cut*clamp(d-(R-${RIM.toFixed(2)})+.5,0.,1.);
   float g=clamp(fK.y,0.,1.),q=sqrt(g),u=clamp(d/max(R,.001),0.,1.),solid=smoothstep(2.2,5.5,R);
   float body=1.+(.44+.5*q+(.2*q-.18-.36*q)*u*u-1.)*solid,A=fC.a*body*(1.-hollow*(1.-${RING_FILL.toFixed(2)}));
@@ -221,7 +221,7 @@ void main(){
       gl.bindVertexArray(null);
       return { vao, buffers };
     };
-    const lights = mesh([[[1, 2]], [[2, 4], [3, 3]]]), rings = mesh([[[1, 2], [2, 4], [3, 2]]]), restLines = [0, 1, 2].map(() => mesh([[[1, 4], [2, 1]]])), tieLines = mesh([[[1, 4], [2, 1]]]), blank = mesh([]);
+    const lights = mesh([[[1, 2]], [[2, 4], [3, 4]]]), rings = mesh([[[1, 2], [2, 4], [3, 2]]]), restLines = [0, 1, 2].map(() => mesh([[[1, 4], [2, 1]]])), tieLines = mesh([[[1, 4], [2, 1]]]), blank = mesh([]);
     const load = (slot, data, hint) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, slot.b);
       if (data.length > slot.room) { gl.bufferData(gl.ARRAY_BUFFER, data, hint); slot.room = data.length; } else gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
@@ -261,8 +261,8 @@ void main(){
         gl.enable(gl.BLEND);
         if (seen.place !== sc.spot) { const d = new Float32Array(n * 2); for (let i = 0; i < n; i++) { d[i * 2] = sc.spot.x[i]; d[i * 2 + 1] = sc.spot.y[i]; } load(lights.buffers[0], d, gl.STATIC_DRAW); seen.place = sc.spot; }
         if (seen.look !== sc.look) {
-          if (looks.length !== n * 7) looks = new Float32Array(n * 7);
-          for (let i = 0; i < n; i++) { const q = i * 7; looks[q] = sc.rgb[i * 3]; looks[q + 1] = sc.rgb[i * 3 + 1]; looks[q + 2] = sc.rgb[i * 3 + 2]; looks[q + 3] = sc.alpha[i]; looks[q + 4] = sc.rad[i]; looks[q + 5] = sc.glow[i]; looks[q + 6] = sc.ring[i]; }
+          if (looks.length !== n * 8) looks = new Float32Array(n * 8);
+          for (let i = 0; i < n; i++) { const q = i * 8; looks[q] = sc.rgb[i * 3]; looks[q + 1] = sc.rgb[i * 3 + 1]; looks[q + 2] = sc.rgb[i * 3 + 2]; looks[q + 3] = sc.alpha[i]; looks[q + 4] = sc.rad[i]; looks[q + 5] = sc.glow[i]; looks[q + 6] = sc.ring[i]; looks[q + 7] = sc.halo[i]; }
           load(lights.buffers[1], looks, gl.DYNAMIC_DRAW);
           seen.look = sc.look;
         }

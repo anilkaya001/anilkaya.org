@@ -49,7 +49,7 @@
       up: [quiet, rgb("--up-mark"), rgb("--up"), rgb("--num-up-a")], down: [quiet, rgb("--down-mark"), rgb("--down"), rgb("--num-down-a")],
       cool: [quiet, rgb("--g-long"), rgb("--g-long-ink"), rgb("--accent-soft")], warm: [quiet, rgb("--g-short"), rgb("--g-short-ink"), lerp(rgb("--g-short-ink"), white, 0.5)],
       ice: [lerp(ground, quiet, 0.62), rgb("--seq-2"), rgb("--seq-3"), rgb("--seq-4"), rgb("--seq-5")], line: rgb("--accent-soft"), cloud: rgb("--seq-3"),
-      l1: css("--label-1"), l2: css("--label-2"), l3: css("--label-3"), track: css("--fill-1"), accent: css("--accent-soft"), upInk: css("--num-up-b"), downInk: css("--num-down-b"), coolInk: css("--g-long-ink"), warmInk: css("--g-short-ink"),
+      l1: css("--label-1"), l2: css("--label-2"), l3: css("--label-3"), track: css("--fill-1"), coin: css("--on-accent"), accent: css("--accent-soft"), upInk: css("--num-up-b"), downInk: css("--num-down-b"), coolInk: css("--g-long-ink"), warmInk: css("--g-short-ink"),
       halo: "rgba(" + ground.map((v) => Math.round(v * 255)).join(",") + ",.82)", family: getComputedStyle(root).fontFamily || "sans-serif",
     };
     probe.remove();
@@ -101,32 +101,26 @@
     S.hubSaid = rows.length ? (S.small ? rows.slice(0, 2) : rows) : [];
   }
 
-  function flowRadii() {
-    if (S.flowRad) return S.flowRad;
-    const f = S.field, out = new Float64Array(f.n), p = S.m.prem, who = [];
-    for (let i = 0; i < f.n; i++) if (p[i] > 0) who.push(i);
-    let k = Infinity;
-    for (const spot of [f.wide, f.tall]) for (const i of who) for (let j = 0; j < f.n; j++) {
-      if (j === i || (p[j] > 0 && j < i)) continue;
-      const dx = spot.x[i] - spot.x[j], dy = spot.y[i] - spot.y[j], d = Math.sqrt(dx * dx + dy * dy) - 1.2, own = Math.sqrt(p[i]);
-      k = Math.min(k, p[j] > 0 ? d / (own + Math.sqrt(p[j])) : (d - f.size.rMin) / own);
-    }
-    const top = Math.max(1, ...who.map((i) => Math.sqrt(p[i])));
-    k = Math.min(k, 34 / top);
-    for (let i = 0; i < f.n; i++) out[i] = p[i] > 0 ? Math.max(f.size.rMin, k * Math.sqrt(p[i])) : f.size.rMin;
-    S.flowRad = out;
-    S.flowScale = k;
-    return out;
+  function flowSpot() {
+    if (!S.flow || S.flow.shape !== S.shape) { const rad = M.flowRadii(S.m.prem, S.field.size.rMin); S.flow = { shape: S.shape, rad, spot: M.nudge(S.field[S.shape], rad, S.field.size.rMin) }; }
+    return S.flow;
+  }
+  const byFlow = () => S.lens === "flow" && S.m !== null && S.m.liveN > 0;
+  function stand() {
+    const to = byFlow() ? flowSpot().spot : S.field[S.shape];
+    if (to === S.spot) return;
+    S.spot = to;
+    graph();
   }
 
   function target() {
-    const f = S.field, n = f.n, lens = lensNow(), kin = S.sel >= 0 ? new Set([S.sel, ...f.partners[S.sel].map(([j]) => j)]) : null, live = S.lens === "flow" && S.m.liveN > 0, rad = live ? flowRadii() : f.r;
-    const t = { rgb: new Float32Array(n * 3), glow: new Float32Array(n), alpha: new Float32Array(n), rad: new Float32Array(n), ring: new Float32Array(n) };
+    const f = S.field, n = f.n, lens = lensNow(), kin = S.sel >= 0 ? new Set([S.sel, ...f.partners[S.sel].map(([j]) => j)]) : null, live = byFlow(), rad = live ? flowSpot().rad : f.r, odd = M.rare(S.values.map((v) => M.strengthOf(lens, v)), (i) => S.held[i] !== 1);
+    const t = { rgb: new Float32Array(n * 3), glow: new Float32Array(n), alpha: new Float32Array(n), rad: new Float32Array(n), ring: new Float32Array(n), halo: null };
     for (let i = 0; i < n; i++) {
       const p = M.strengthOf(lens, S.values[i]), has = real(p), held = S.held[i] === 1, size = has ? Math.abs(p) : 0;
       colour(lens, p, t.rgb, i * 3);
       if (held) for (let c = 0; c < 3; c++) t.rgb[i * 3 + c] = mix(S.ink.quiet[c], t.rgb[i * 3 + c], 0.55);
-      let a = has ? 0.62 + 0.38 * soft(0.05, 0.5, size) : 0.4, g = M.glowOf(lens, p) * (held ? 0.18 : 1);
+      let a = has ? 0.62 + 0.38 * soft(0.05, 0.5, size) : 0.4, g = M.glowOf(lens, p) * (held ? 0.18 : 0.22 + 0.78 * soft(0.5, 0.96, odd(p)));
       if (held) a *= 0.78;
       if (S.filter && !inside(i)) { a = 0.1; g = 0; }
       if (kin && !kin.has(i)) { a *= 0.26; g *= 0.1; } else if (kin) a = Math.max(a, 0.85);
@@ -135,11 +129,13 @@
       t.rad[i] = rad[i];
       t.ring[i] = held || !has || (live && !(S.m.prem[i] > 0)) ? 1 : 0;
     }
+    t.halo = M.hush(S.spot, t.glow);
     return t;
   }
 
   function restyle(ms) {
     if (!S.m) return;
+    stand();
     gather();
     const to = target();
     if (!S.look || !(ms > 0) || still()) { S.look = to; S.seq++; jobs.delete("look"); wake(); return; }
@@ -206,12 +202,29 @@
     const full = bestFit(all.filter((r) => r.w > 0)), beside = open ? bestFit(S.rects) : full, to = beside.s0 >= full.s0 * 0.78 ? beside : full, from = S.fit;
     const settle = () => {
       const sizes = N.sectorSizes(S.inkX, S, S.small), v = M.viewOf({ ...to }, { x: 0, y: 0, z: 1 }), lit = S.look ? Float64Array.from(S.look.glow) : null;
-      S.sectorAt = M.sectorSpots(S.field, S.spot, v, sizes, S.rects, lit);
+      S.sectorAt = M.sectorSpots(S.field, S.spot, v, sizes, S.rects, lit, S.small);
     };
-    if (!from || !(ms > 0) || from.W !== to.W || from.H !== to.H) { S.fit = to; settle(); wake(); return; }
+    if (!from || !(ms > 0) || from.W !== to.W || from.H !== to.H) { S.fit = to; S.v = M.viewOf(S.fit, S.cam); settle(); wake(); return; }
     settle();
     glide("fit", ms, (k) => { S.fit = { ...to, s0: mix(from.s0, to.s0, k), ox: mix(from.ox, to.ox, k), oy: mix(from.oy, to.oy, k) }; });
   }
+
+  const coins = new Map();
+  S.coin = (i) => {
+    const t = S.field.t[i], v = UI.asset ? UI.asset.version(t) : 0;
+    if (!v) return null;
+    let c = coins.get(t);
+    if (!c) {
+      if (coins.size > 160) coins.clear();
+      const img = new Image();
+      c = { img, ok: false, full: UI.asset.framed(t) };
+      coins.set(t, c);
+      img.decoding = "async";
+      img.onload = () => { c.ok = img.naturalWidth > 0; wake(); };
+      img.src = "/flows/logo?t=" + encodeURIComponent(t) + "&v=" + v;
+    }
+    return c.ok ? c : null;
+  };
 
   function measure() {
     const W = plane.clientWidth, H = plane.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -219,7 +232,7 @@
     const shape = W / H >= 1 ? "wide" : "tall", moved = W !== S.W || H !== S.H || dpr !== S.dpr;
     S.W = W; S.H = H; S.dpr = dpr; S.small = W < 860; S.min = S.small ? 1.05 : 1.35;
     for (const c of [S.painter.canvas, inkC]) { const w = Math.round(W * dpr), hh = Math.round(H * dpr); if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; } }
-    if (shape !== S.shape) { S.shape = shape; S.spot = S.field[shape]; graph(); }
+    if (shape !== S.shape) { S.shape = shape; S.spot = null; if (S.m) stand(); else S.spot = S.field[shape]; }
     return moved;
   }
 
@@ -236,7 +249,7 @@
     const out = [], f = S.field, at = (i) => (i >= 0 && i < f.n ? [S.spot.x[i], S.spot.y[i]] : [0, 0]);
     const hub = f.hub, hx = hub * S.spot.A * S.v.s, hy = hub * S.spot.B * S.v.s;
     out.push({ x: 0, y: 0, r: Math.min(hx, hy) * 1.02, w: 1, rgb: S.ink.quiet, a: 0.4 });
-    if (S.embers.length) for (const e of S.embers) { const [x, y] = at(e.i === f.n ? -1 : e.i), r = areaR(e.p) * 1.9 + 6; out.push({ x, y, r, w: 0, glow: true, rgb: leanInk(e.lean), a: 0.6 * e.heat * (S.sel >= 0 && e.i !== S.sel ? 0.4 : 1) }); }
+    if (S.embers.length) for (const e of S.embers) { const [x, y] = at(e.i === f.n ? -1 : e.i), r = areaR(e.p) * 1.9 + 6; out.push({ x, y, r, w: 0, glow: true, rgb: leanInk(e.lean), a: (e.i === f.n ? 0.34 : 0.6) * e.heat * (S.sel >= 0 && e.i !== S.sel ? 0.4 : 1) }); }
     S.flares = [];
     const flare = (r, age) => {
       const [x, y] = at(r.i), top = areaR(r.p) + 5, k = 1 - Math.pow(1 - age, 3), lean = M.leanOf(r), rad = top * (0.35 + 0.65 * k);
@@ -255,7 +268,7 @@
   function paint(now) {
     if (!S.look || !S.fit || !S.painter) return;
     const v = S.v = M.viewOf(S.fit, S.cam), z = S.cam.z;
-    const gains = [0.62 + 0.38 * soft(1.4, 3, z), soft(1.8, 4.2, z) * 0.9, soft(4.5, 8, z) * 0.8], calm = S.sel >= 0 ? 0.3 : 1;
+    const gains = [0.62 + 0.38 * soft(1.4, 3, z), soft(1.8, 4.2, z) * (0.9 - 0.4 * soft(5, 9, z)), soft(4.5, 8, z) * 0.35], calm = S.sel >= 0 ? 0.3 : 1;
     S.links.forEach((l, k) => { l.gain = gains[k] * calm; });
     S.figure = -1;
     if (z > 4.2) {
@@ -264,7 +277,7 @@
         for (let i = 0; i < S.field.n; i++) { const d = Math.hypot(v.toX(S.spot.x[i]) - v.ox, v.toY(S.spot.y[i]) - v.oy); if (d < best) { best = d; S.figure = i; } }
       }
     }
-    S.painter.paint({ view: v, dpr: S.dpr, spot: S.spot, n: S.field.n, min: S.min, ...S.look, look: S.seq, links: S.links, ties: S.ties, discs: discs(now), nebula: S.cloud ? { ...S.cloud, a: S.cloud.a * (S.lens === "flow" ? 1.25 : 1) * calm } : null });
+    S.painter.paint({ view: v, dpr: S.dpr, spot: S.spot, n: S.field.n, min: S.min, ...S.look, look: S.seq, links: S.links, ties: S.ties, discs: discs(now), nebula: S.cloud ? { ...S.cloud, a: S.cloud.a * (S.lens === "flow" ? 1.25 : 1) * calm * (1 - 0.62 * soft(1.6, 6, z)) } : null });
     S.placed = N.draw(S.inkX, S);
     S.paints++;
     seat();
@@ -342,6 +355,7 @@
 
   function peek() {
     const host = $("fldPeek"), i = S.sel, f = S.field;
+    root.toggleAttribute("data-peek", i >= 0);
     if (i < 0) { host.hidden = true; host.replaceChildren(); return; }
     const night = F.day(S.m.night || ""), rep = S.replay && S.replay.on[i];
     B.peekPanel(host, {
@@ -364,11 +378,12 @@
     let best = null;
     f.groups.forEach((g, k) => { const own = g.m.filter((i) => real(vals[i]) && !(live && S.held[i])); if (own.length < 3) return; const v = M.middle(own.map((i) => vals[i])); if (v !== null && (!best || Math.abs(M.strengthOf(lens, v)) > Math.abs(M.strengthOf(lens, best.v)))) best = { k, v, g }; });
     const pack = best ? best.g.a + ", " + best.g.b + " and peers" : "";
-    if (S.lens === "move") return [F.int(up) + " of " + F.int(n) + who + (up === 1 ? " is up." : " are up."), best ? pack + " moved most: " + lens.say(best.v) + " typical days." : ""];
+    if (S.minute !== null && S.session && !S.replay.on.some((q) => q === 1)) { const t = M.tally(S.session, S.minute); return ["By " + F.tick(S.minute) + ", " + F.int(t.n) + (t.n === 1 ? " flagged window" : " flagged windows") + " carried " + F.money(t.all, false, 1) + ".", ""]; }
+    if (S.lens === "move") return [(S.minute !== null ? "By " + F.tick(S.minute) + ", " : "") + F.int(up) + " of " + F.int(n) + who + (up === 1 ? " is up." : " are up."), best ? pack + " moved most: " + lens.say(best.v) + " typical days." : ""];
     if (S.lens === "flow") return ["Premium leans bullish in " + F.int(up) + " of " + F.int(n) + who + ".", best ? pack + " lean most: " + lens.say(best.v) + "." : ""];
     if (S.lens === "vol") return ["Half of all names sit below percentile " + F.int(M.middle(use.map((i) => vals[i]))) + ".", best ? pack + " are highest, at " + lens.say(best.v) + "." : ""];
     if (S.lens === "premium") return ["Options price less than recent swings in " + F.int(dn) + " of " + F.int(n) + " names.", best ? pack + " stand furthest apart: " + lens.say(best.v) + " points." : ""];
-    if (S.lens === "dealers") return ["Dealers are short gamma in " + F.int(dn) + " of " + F.int(n) + " names.", best ? pack + " carry the most: " + lens.say(best.v) + "." : ""];
+    if (S.lens === "dealers") return ["Dealers are short gamma in " + F.int(dn) + " of " + F.int(n) + " names.", best ? pack + " stand out: " + lens.say(best.v) + "." : ""];
     const hz = S.m.hz, soon = hz ? use.filter((i) => vals[i] <= hz) : [], next = use.slice().sort((a, b) => vals[a] - vals[b] || f.r[b] - f.r[a])[0];
     return [hz ? F.int(soon.length) + " names report within " + hz + " sessions." : F.int(n) + " names have a dated report.", f.t[next] + " is next, in " + (vals[next] === 1 ? "one session." : F.int(vals[next]) + " sessions.")];
   }
@@ -378,7 +393,10 @@
     $("fldSaid").replaceChildren(a, b ? h("span", null, b) : "");
     $("fldStamp").textContent = S.minute !== null && S.session ? "Replay \u00b7 " + F.tick(S.minute) + " TRT" : live && swift ? F.int(S.m.liveN) + " live \u00b7 " + F.time(S.m.readAt) : F.int(S.field.n) + " names \u00b7 " + night + " close";
     $("fldStamp").title = $("fldStamp").textContent;
-    return swift ? (S.minute !== null ? (S.lens === "move" ? (S.since === "close" ? "Since the last close. Rings hold " + night + "." : "Since the first read. Rings hold " + night + ".") : "Net so far, over the day's premium. Rings hold " + night + ".") : live ? "Rings hold the close of " + night + "." : "At the close of " + night + ".") : "At the close of " + night + ".";
+    const old = "Rings hold " + night + ".";
+    if (!swift || !(live || S.minute !== null)) return ["At the close of " + night + "."];
+    if (S.minute === null) return [old];
+    return S.lens === "move" ? [h("button", { type: "button", onclick: () => { S.since = S.since === "close" ? "read" : "close"; restyle(420); legend(); if (S.sel >= 0) peek(); keep(); const b = $("fldKeyN").querySelector("button"); if (b) b.focus({ preventScroll: true }); } }, S.since === "close" ? "Since the last close" : "Since the first read"), " " + old] : ["Net so far, over the day's premium. " + old];
   }
 
   let key = null, bar = null, list = null, seg = null, sides = null, strip = null;
@@ -648,6 +666,7 @@
     q.addEventListener("blur", () => { close(); if (S.small && !q.value) root.removeAttribute("data-find"); });
   }
 
+  const drawn = (d) => { const v = UI.s("svg", { class: "ui-g", viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false" }); UI.s("path", { d }, v); return v; };
   function controls() {
     const items = M.LENSES.map((l) => ({ label: l.label, title: l.unit }));
     seg = UI.segmented("Lens", items, null, M.LENSES.findIndex((l) => l.id === S.lens));
@@ -660,8 +679,8 @@
     sides.addEventListener("click", turn);
     sides.addEventListener("keydown", turn);
     sides.classList.add("fld-sides");
-    const search = h("button", { type: "button", class: "fld-ib fld-sm", "aria-label": "Fly to a name", onclick: () => { root.setAttribute("data-find", ""); $("fldQ").focus(); } }, UI.glyph("search"));
-    const view = h("button", { type: "button", class: "fld-ib fld-sm", id: "fldViewB", "aria-label": "Show as a list", "aria-pressed": "false", onclick: () => setView(S.view === "list" ? "map" : "list") }, UI.glyph("quiet"));
+    const search = h("button", { type: "button", class: "fld-ib fld-sm", "aria-label": "Fly to a name", onclick: () => { root.setAttribute("data-find", ""); $("fldQ").focus(); } }, drawn("M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM12 11.2v1.6"));
+    const view = h("button", { type: "button", class: "fld-ib fld-sm", id: "fldViewB", "aria-label": "Show as a list", "aria-pressed": "false", onclick: () => setView(S.view === "list" ? "map" : "list") }, drawn("M8.5 6.5H20M8.5 12H20M8.5 17.5H20M4 6.5h.6M4 12h.6M4 17.5h.6"));
     $("fldTools").replaceChildren(seg, sides, search, view);
 
     const wheel = h("div", { class: "fld-strip", role: "tablist", "aria-label": "Lens" }), tabs = M.LENSES.map((l, k) => h("button", { type: "button", role: "tab", "aria-selected": String(l.id === S.lens), tabindex: l.id === S.lens ? "0" : "-1", onclick: () => setLens(l.id) }, l.label));
@@ -728,7 +747,7 @@
     const env = S.env, body = (k) => (env && env.keys ? UI.liveBody(env, k) : null), strips = S.streamed || body("strips");
     S.live = M.liveRows(S.field, strips);
     S.m = M.measures(S.cols, S.live);
-    S.flowRad = null;
+    S.flow = null;
     for (const l of M.LENSES) S.rank[l.id] = M.ranked(S.m.fresh && (l.id === "move" || l.id === "flow") ? S.m[l.id].filter((_, i) => S.m.on[i]) : S.m[l.id]);
     const series = body("strips:series"), alerts = body("alerts"), lead = alerts && Array.isArray(alerts.rows) && alerts.rows.length ? alerts : S.night, windows = M.windowsOf(S.field, lead);
     S.series = series;
@@ -765,7 +784,7 @@
     const fail = (name) => (e) => { S.faults[name] = String(e && e.message || e); return null; };
     const nightly = Promise.all([get("/api/flows/field").catch(fail("field")), get("/api/flows/universe?cols=" + COLS).catch(fail("universe"))]);
     const live = Promise.all([get("/api/flows/lk?k=" + LIVE).catch(fail("live")), get("/api/flows/flowalerts").catch(fail("night"))]);
-    if (UI.asset) UI.asset.load().then(() => { if (S.sel >= 0) { peek(); label(S.sel); } if (S.view === "list" && S.m) table(); });
+    if (UI.asset) UI.asset.load().then(() => { wake(); if (S.sel >= 0) { peek(); label(S.sel); } if (S.view === "list" && S.m) table(); });
     nightly.then(([field, uni]) => {
       const f = M.decode(field);
       if (!f) {
@@ -821,7 +840,7 @@
   pointers();
   keys();
   finder();
-  new ResizeObserver(() => { if (!S.field || S.view !== "map" || !S.m) return; if (measure()) { legend(); refit(0); if (S.look) paint(performance.now()); } }).observe(plane);
+  new ResizeObserver(() => { if (!S.field || S.view !== "map" || !S.m) return; if (measure()) { bar.size(); legend(); refit(0); if (S.look) paint(performance.now()); } }).observe(plane);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { N.forget(); if (S.fit) refit(0); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { if (S.playing) play(false); } else wake(); });
   window.addEventListener("hashchange", () => obey(false));
