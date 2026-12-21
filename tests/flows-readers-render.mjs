@@ -539,12 +539,14 @@ try {
       const before = await state(page);
       ok(before.all.length >= 10 && !before.open, `${at}: closed, the page offers ${before.all.length} tabbable elements, so the count below is measuring something`);
       const opener = await page.evaluate(() => {
-        const a = [...document.querySelectorAll("#flowsMain a[href]")].find((n) => n.getClientRects().length && !/\d/.test(n.textContent) && !n.closest("tr, li, [role=row]"));
-        if (!a) return null;
-        a.focus();
-        return a === document.activeElement ? a.id || a.getAttribute("href") : null;
+        for (const a of document.querySelectorAll("#flowsMain a[href], #flowsMain button")) {
+          if (/\d/.test(a.textContent) || a.closest("tr, li, [role=row]")) continue;
+          a.focus();
+          if (a === document.activeElement) return a.id || (a.id = "barOpener");
+        }
+        return null;
       });
-      ok(opener, `${at}: a link in the page holds the focus before the bar opens`);
+      ok(opener, `${at}: a control in the page holds the focus before the bar opens`);
       await page.keyboard.press(key);
       await page.waitForSelector('#fxPalL [role="option"]', { timeout: 15000 });
       const open = await state(page);
@@ -569,7 +571,7 @@ try {
       await page.waitForFunction(() => !document.getElementById("fxPal").open, null, { timeout: 5000 });
       const shut = await state(page), lost = lostFrom(before, shut);
       eq(lost.length, 0, `${at}: a second Escape closes it and every element that was tabbable is tabbable again (lost ${JSON.stringify(lost)})`);
-      eq(shut.focus, opener, `${at}: with the focus back on the link that held it`);
+      eq(shut.focus, opener, `${at}: with the focus back on the control that held it`);
       await page.keyboard.press(key);
       await page.waitForFunction(() => document.getElementById("fxPal").open && document.activeElement.id === "fxPalQ", null, { timeout: 5000 });
       await page.click("#fxPalX");
