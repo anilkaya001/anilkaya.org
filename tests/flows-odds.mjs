@@ -9,6 +9,7 @@ import { riskNeutralCdf } from "../shared/flows-quant-density.js";
 import { sliceFromSummary } from "../shared/flows-quant-card.js";
 import { normCdf } from "../shared/flows-quant-bs.js";
 import { bootUI } from "./lib/ui-boot.mjs";
+import { buildQuantBundle, ODDS_BUNDLE_ENTRY, ODDS_BUNDLE_OUT, ODDS_GLOBAL } from "../scripts/build-flows-quant-bundle.mjs";
 
 const LEAF = "shared/flows-quant-odds.js", PAGE = "assets/js/flows-ticker-odds.js", CHART = "assets/js/flows-bars.js";
 const FIX = JSON.parse(readFileSync(new URL("./fixtures-odds.json", import.meta.url), "utf8"));
@@ -237,6 +238,22 @@ ok(base.length === 0, "the leaf passes its own battery: " + base.join("; "));
   assertBudget(r, { median: 1.4, worst: 2.8 }, "a field of 45 sessions by 360 rows");
   checks++;
   console.log(`  a field of 45 sessions by 360 rows: ${r.subject.median.toFixed(2)} ms of CPU at the median, ${r.ratio.median.toFixed(2)} times the reference kernel`);
+}
+
+const served = readFileSync(new URL("../" + ODDS_BUNDLE_OUT, import.meta.url), "utf8");
+ok(served === await buildQuantBundle(ODDS_BUNDLE_ENTRY, ODDS_GLOBAL), `${ODDS_BUNDLE_OUT} is what the generator builds from the leaf; run scripts/build-flows-quant-bundle.mjs, never edit it`);
+{
+  const box = vm.createContext({});
+  vm.runInContext("var FlowsQuant = { kept: true };\n" + served, box);
+  const B = box.FlowsQuant.odds, asked = [...new Set([...readFileSync(new URL("../" + PAGE, import.meta.url), "utf8").matchAll(/\bQ\.([a-zA-Z]+)\(/g)].map((m) => m[1]))];
+  ok(box.FlowsQuant.kept === true && asked.length >= 8 && asked.every((k) => typeof B[k] === "function"), `the bundle joins FlowsQuant beside what is there and holds every function the page calls (${asked.join(", ")})`);
+  const parts = [];
+  for (const w of FIX.worlds) {
+    const read = { smileGate, term: null, now: w.now }, a = leaf.oddsModel(w.card, read), b = B.oddsModel(w.card, read);
+    if (JSON.stringify(a) !== JSON.stringify(b)) parts.push(w.name);
+    for (const r of w.rows) for (const K of r.K) if (!Object.is(leaf.above(a, r.s, K), B.above(b, r.s, K))) parts.push(`${w.name} ${r.s} ${K}`);
+  }
+  ok(!parts.length, "the bundle answers every fixture question with the leaf's own bits: " + parts.slice(0, 3).join("; "));
 }
 
 const PLANTS = [
