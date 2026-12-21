@@ -2053,7 +2053,21 @@ export function railShell(html, cookie) {
 }
 
 const DESIGN_BODY = /<body class="flows-body[^"]*"/;
-const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-table.css")}">\n</head>`;
+const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux.css")}">\n`;
+const LUX_CSS = Object.freeze({
+  home: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-home.css")}">\n`,
+  name: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-name.css")}">\n`,
+  market: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-market.css")}">\n`,
+  board: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-board.css")}">\n`,
+  macro: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-macro.css")}">\n`,
+  tools: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-tools.css")}">\n`,
+});
+const LUX_SHEETS = Object.freeze({
+  overview: LUX_CSS.home, ticker: LUX_CSS.name, market: LUX_CSS.market, long: LUX_CSS.board, short: LUX_CSS.board, watch: LUX_CSS.board,
+  macro: LUX_CSS.macro, rotation: LUX_CSS.macro, positioning: LUX_CSS.macro, events: LUX_CSS.macro, political: LUX_CSS.macro,
+  moves: LUX_CSS.tools, flowlab: LUX_CSS.tools, ledger: LUX_CSS.tools, waterfall: LUX_CSS.tools, desk: LUX_CSS.tools, strategy: LUX_CSS.tools,
+  flows2: LUX_CSS.tools, now: LUX_CSS.tools, network: LUX_CSS.tools, status: LUX_CSS.tools, atlas: LUX_CSS.tools,
+});
 const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
 const LUX_NET = `<i hidden data-defer="home-netbeam" data-src="${v("/assets/js/flows-lux-net.js")}"></i>\n      `;
@@ -2095,7 +2109,7 @@ export function designOpen(html) {
 export function designShell(html, on) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
-  const marked = html.replace("</head>", () => DESIGN_SHEET).replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
+  const marked = html.replace("</head>", () => DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
     .replace(NET_MAP, () => LUX_NET + NET_MAP)
     .replace(FLOOR_MAP, () => LUX_FLOOR + FLOOR_MAP)
     .replace('id="ftGlance" data-glance="off"', 'id="ftGlance" data-glance="on"')

@@ -1,0 +1,4 @@
+@media (min-width: 1200px) {
+  .flows-body[data-lux="1"][data-flows-page="flowlab"] { --tab-x: 148px; }
+  .flows-body[data-lux="1"] .fl-title > .fl-sub { display: none; }
+}
