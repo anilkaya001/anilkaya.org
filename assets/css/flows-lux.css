@@ -12,7 +12,10 @@
   --lx-jade: #3fe0ab;
   --lx-ember-high: #a8358c;
   --lx-ice-high: #4a58dc;
-  --lx-jade-high: #2f74f0;
+  --lx-jade-high: #1f86dc;
+  --lx-ember-deep: #4a2bb8;
+  --lx-ice-deep: #2f37a8;
+  --lx-jade-deep: #2340b0;
   --lx-land-0: #1d3158;
   --lx-land-1: #5d8bd0;
   --lx-land-2: #d9e6ff;
@@ -127,7 +130,8 @@
   --gl-rim-knob-6: none;
   --gl-rim-knob-8: none;
   --gl-rim-control-10: none;
-  --ground: radial-gradient(46vw 24vh at calc(var(--wx-reach, 50%) * 0.44) 0, color-mix(in oklab, var(--wx-ink) 24%, transparent), transparent 76%), radial-gradient(58vw 44vh at calc(var(--wx-reach, 50%) * 0.46) 0, color-mix(in oklab, var(--wx-high) 34%, transparent), transparent 76%), linear-gradient(180deg, var(--lx-sky-0), var(--lx-sky-1) 48%, var(--lx-sky-2));
+  --wx-body: color-mix(in oklab, var(--wx-ink) 38%, var(--wx-high));
+  --ground: radial-gradient(46vw 24vh at calc(var(--wx-reach, 50%) * 0.44) 0, color-mix(in oklab, var(--wx-body) 26%, transparent), transparent 76%), radial-gradient(58vw 40vh at calc(var(--wx-reach, 50%) * 0.46) 0, color-mix(in oklab, var(--wx-high) 24%, transparent), transparent 76%), linear-gradient(180deg, var(--lx-sky-0), var(--lx-sky-1) 48%, var(--lx-sky-2));
 
   --lx-1: 11px;
   --lx-2: 12px;

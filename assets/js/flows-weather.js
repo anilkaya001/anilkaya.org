@@ -35,6 +35,7 @@
   const inks = () => ink || (ink = {
     ember: toLab(colour("--lx-ember")), ice: toLab(colour("--lx-ice")), jade: toLab(colour("--lx-jade")),
     emberHigh: toLab(colour("--lx-ember-high")), iceHigh: toLab(colour("--lx-ice-high")), jadeHigh: toLab(colour("--lx-jade-high")),
+    emberDeep: toLab(colour("--lx-ember-deep")), iceDeep: toLab(colour("--lx-ice-deep")), jadeDeep: toLab(colour("--lx-jade-deep")),
     top: colour("--lx-sky-0"), mid: colour("--lx-sky-1"), low: colour("--lx-sky-2"), star: colour("--lx-ink"),
   });
   const hueOf = (tau) => { const k = Math.max(0, Math.min(1, (Math.abs(tau) - HUE_FROM) / HUE_SPAN)); return k * k * (3 - 2 * k); };
@@ -44,7 +45,7 @@
   const FRAG = `#version 300 es
 precision highp float;
 uniform vec2 uSize; uniform float uT, uReach, uRough, uPower;
-uniform vec3 uInk, uHigh, uTop, uMid, uLow, uStar;
+uniform vec3 uInk, uHigh, uDeep, uTop, uMid, uLow, uStar;
 out vec4 o;
 float hash(float n){ n = fract(n * .1031); n *= n + 33.33; n *= n + n; return fract(n); }
 float hash2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -52,6 +53,11 @@ float n1(float x){ float i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return m
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash2(i), hash2(i+vec2(1,0)), f.x), mix(hash2(i+vec2(0,1)), hash2(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * n2(p); p = p * 2.03 + 17.1; a *= .5; } return s; }
 vec3 enc(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+vec3 ramp(float t){
+  vec3 c = mix(uDeep, uHigh, smoothstep(0., .24, t));
+  c = mix(c, mix(uHigh, uInk, .5), smoothstep(.18, .62, t));
+  return mix(c, uInk, smoothstep(.60, 1.15, t));
+}
 void main(){
   vec2 p = gl_FragCoord.xy / uSize; p.y = 1. - p.y;
   float a = uSize.x / uSize.y, X = p.x * a;
@@ -75,18 +81,18 @@ void main(){
     float lo = smoothstep(-.075, .012, d); lo *= lo;
     float veil = up * lo * ray;
     float halo = exp(-abs(d) / (d > 0. ? .24 : .12)) * .14 * sheet;
-    float g = (veil * 1.5 + halo) * (1. - .20 * k);
-    vec3 tone = mix(uHigh, uInk, smoothstep(.02, .52, veil));
-    light += tone * g + vec3(.5) * pow(veil, 2.6) * .30 * (uInk + .3);
+    float g = (pow(veil, 1.3) * 2. + halo) * (1. - .20 * k);
+    light += ramp(veil) * g + uInk * pow(veil, 3.) * .22;
     sum += g;
   }
   light *= uPower * edge * left * .34;
   float lum = dot(light, vec3(.2126, .7152, .0722));
   c += light * (.082 / (.082 + lum));
   float far = exp(-pow((p.x - uReach * .5) / .62, 2.)) * exp(-p.y * 1.5);
-  c += uInk * far * uPower * .006;
+  vec3 body = mix(uHigh, uInk, .3);
+  c += body * far * uPower * .007;
   float lift = exp(-pow((1.02 - p.y) / .16, 2.));
-  c += uInk * lift * uPower * .006 * (.4 + .6 * edge);
+  c += body * lift * uPower * .007 * (.4 + .6 * edge);
   vec2 cell = floor(gl_FragCoord.xy / 9.);
   float s = hash2(cell);
   if (s > .9925) {
@@ -120,7 +126,7 @@ void main(){
     g.attachShader(q, vs); g.attachShader(q, fs); g.linkProgram(q);
     if (!g.getProgramParameter(q, g.LINK_STATUS)) return false;
     gl = g; prog = q; loc = {};
-    for (const n of ["uSize", "uT", "uReach", "uRough", "uPower", "uInk", "uHigh", "uTop", "uMid", "uLow", "uStar"]) loc[n] = g.getUniformLocation(q, n);
+    for (const n of ["uSize", "uT", "uReach", "uRough", "uPower", "uInk", "uHigh", "uDeep", "uTop", "uMid", "uLow", "uStar"]) loc[n] = g.getUniformLocation(q, n);
     sky.addEventListener("webglcontextlost", (e) => { e.preventDefault(); gl = null; shown = false; delete body.dataset.sky; }, { once: true });
     return true;
   }
@@ -142,6 +148,7 @@ void main(){
     gl.uniform1f(loc.uPower, at.power);
     gl.uniform3fv(loc.uInk, inkOf(at.tau));
     gl.uniform3fv(loc.uHigh, inkOf(at.tau, "High"));
+    gl.uniform3fv(loc.uDeep, inkOf(at.tau, "Deep"));
     gl.uniform3fv(loc.uTop, c.top); gl.uniform3fv(loc.uMid, c.mid); gl.uniform3fv(loc.uLow, c.low); gl.uniform3fv(loc.uStar, c.star);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!shown) {
