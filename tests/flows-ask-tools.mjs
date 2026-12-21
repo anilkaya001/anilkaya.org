@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import * as LEAF from "../shared/flows-ask-tools.js";
 import * as SERVER from "../server/ask-tools.js";
 import { guardAnswer } from "../shared/flows-ask.js";
+import { MEASURES } from "../shared/flows-ask-kit.js";
 import { compactDp, formatFixed, formatScaled } from "../shared/flows-display-round.js";
 import { clock } from "../shared/flows-time.js";
 import { FALL_RULE } from "../shared/flows-fall.js";
@@ -57,7 +58,7 @@ const dec = (k) => UNIVERSE.cols[k].map((v) => (v === null ? null : v / SCALE[k]
 const RELATIONS_OK = Object.freeze({ status: "ok", ticker: "SYX101", generatedAt: "2026-12-07T23:20:00.000Z", n: 120,
   partners: [["SYX202", 0.61], ["SYX303", 0.44], ["SYX404", 0.41], ["SYX505", 0.38], ["SYX606", 0.35], ["SYX707", 0.33], ["SYX808", 0.31]].map(([t, r]) => ({ t, r })),
   group: { size: 4, r: 0.55, sector: "Technology", members: ["SYX101", "SYX202", "SYX303", "SYX404"] } });
-const ALL = ["flagged", "moves", "screen", "reports", "relations", "neuron", "waterfall", "events", "ledger"];
+const ALL = ["flagged", "moves", "screen", "reports", "relations", "neuron", "waterfall", "events", "ledger", "name", "vol", "smile", "gamma", "odds", "compare", "rank"];
 const NOW = Date.parse("2026-12-08T13:00:00Z");
 const MAC = (o) => ({ at: "2026-12-09T15:00:00.000Z", day: "2026-12-09", sd: 2, event: "Existing Home Sales", type: "report", tag: null, prev: null, prevRaw: null, forecast: null, forecastRaw: null, period: "November", ...o });
 const FDA = (o) => ({ t: "SYX101", drug: "Synthexol", ind: "Plaque psoriasis", cat: "PDUFA", st: "Phase 3", tgt: { from: "2026-12-10", to: "2026-12-10", p: "day", raw: "2026-12-10" }, mcap: 1e9, carded: true, ...o });
@@ -125,7 +126,9 @@ function leafBattery(M) {
     same(M.OPEN_TOOLS, ALL.filter((n) => n !== "waterfall"), "the Waterfall is the one lookup not open to every member");
     same(item.required.slice().sort(), Object.keys(item.properties).sort(), "a strict schema requires every field");
     same([s.schema.additionalProperties, item.additionalProperties, s.schema.properties.tools.maxItems], [false, false, M.ASK_TOOL.max], "no extra field, at most three lookups");
-    same(item.properties.column.enum, Object.keys(M.SCREEN_COLUMNS), "the screen's columns are the site's own");
+    same(item.properties.column.enum, Object.keys(MEASURES), "the columns are the site's own measures");
+    check(Object.keys(M.SCREEN_COLUMNS).every((k) => Object.hasOwn(MEASURES, k)), "and every column of the screen is one of them");
+    same(item.properties.sector.enum, ["all", ...M.SECTORS], "a sector is one of the eleven, or all");
   });
 
   run("prompt", () => {
@@ -278,7 +281,7 @@ function leafBattery(M) {
   });
 
   run("run", () => {
-    same(M.toolKeys([{ name: "flagged" }, { name: "moves" }, { name: "screen" }, { name: "reports" }, { name: "relations", ticker: "SYX101" }, { name: "neuron" }, { name: "waterfall", ticker: "" }]), ["alerts", "neuron", "relations", "universe", "waterfall"], "each lookup's stored key, once");
+    same(M.toolKeys([{ name: "flagged" }, { name: "moves" }, { name: "screen" }, { name: "reports" }, { name: "relations", ticker: "SYX101" }, { name: "neuron" }, { name: "waterfall", ticker: "" }]), ["alerts", "neuron", "relations", "strips", "universe", "waterfall"], "each lookup's stored key, once");
     const out = M.runTools([{ name: "flagged", ticker: "", right: "both" }, { name: "flagged", ticker: "", right: "calls" }, { name: "neuron" }], { alerts: ALERTS, neuron: NEURON_OK });
     const ids = out.facts.map((f) => f.id);
     same(ids.length, new Set(ids).size, "a window two lookups both find is one fact");
@@ -556,11 +559,11 @@ const LEAF_PLANTS = [
   ["reports past the window", [["ed[i] >= 0 && ed[i] <= days", "ed[i] >= 0"]]],
   ["an unstated report time read as stated", [["const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, r.t, r.ed);", "const later = null;"]]],
   ["more than three lookups", [["    if (out.length >= ASK_TOOL.max) break;\n", ""]]],
-  ["relations without a ticker", [["  if (raw.name === \"relations\" && !call.ticker) return null;\n", ""]]],
+  ["relations without a ticker", [["  if (OF_ONE.includes(call.name) && !call.ticker) return null;\n", ""]]],
   ["every partner listed", [[".slice(0, ASK_TOOL.partners)", ".slice(0)"]]],
   ["the oldest reads", [["notes.slice(0, ASK_TOOL.reads)", "notes.slice(-ASK_TOOL.reads)"]]],
   ["puts read as calls", [["right: /\\bputs?\\b/i.test(q) && !/\\bcalls?\\b/i.test(q) ? \"puts\" : /\\bcalls?\\b/i.test(q) && !/\\bputs?\\b/i.test(q) ? \"calls\" : \"both\"", "right: /\\bputs?\\b/i.test(q) ? \"calls\" : \"both\""]]],
-  ["the same window twice", [["for (const f of out.facts) if (!seen.has(f.id)) facts.push(f);", "for (const f of out.facts) facts.push(f);"]]],
+  ["the same window twice", [["for (const f of out.facts) if (!seen.has(f.id)) { seen.add(f.id); facts.push(f); }", "for (const f of out.facts) facts.push(f);"]]],
   ["a move without its sign", [["const signedPct = (f, dp = 2) => (finite(f) ? formatFixed(100 * f, { dp, plus: true, suffix: \"%\" }) : null);", "const signedPct = (f, dp = 2) => (finite(f) ? formatFixed(Math.abs(100 * f), { dp, suffix: \"%\" }) : null);"]]],
   ["a typical-day threshold of one", [["if (Math.abs(z) < k ||", "if (Math.abs(z) < 1 ||"]]],
   ["the Waterfall offered to members", [["export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS).filter((n) => n !== \"waterfall\"));", "export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS));"]]],
@@ -602,7 +605,7 @@ const LEAF_PLANTS = [
   ["a selection that did not score strong said as one that did", [["const selFact = mine ? [fact(\"waterfall/sel/\" + mine.id, held >= 0", "const selFact = mine ? [fact(\"waterfall/sel/\" + mine.id, true"]]],
   ["the rule plan blind to the selection", [["  if (own.length && page.sel) return planOf(own.concat([{ name: \"flagged\", ticker, right: \"both\" }], calls), names);\n", ""]]],
   ["the planner not told of the selection", [["    + (page.sel ? \"; the question points at the page's selection, the cluster of \" + selectionName(page.sel) : \"\");", "    + \"\";"]]],
-  ["the lookups drop the selection", [["out = waterfallFacts(d.waterfall, c, d.sel || null);", "out = waterfallFacts(d.waterfall, c, null);"]]],
+  ["the lookups drop the selection", [["waterfallFacts(d.waterfall, c, d.sel || null)", "waterfallFacts(d.waterfall, c, null)"]]],
   ["a market question read as pointing at the selection", [["const SEL_POINT = /", "const SEL_POINT = /\\b(?:it|today)\\b|"]]],
   ["an owner's lookup let through for a member", [["if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !allowedOf(names).includes(raw.name)) return null;", "if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name)) return null;"]]],
 ];
@@ -678,9 +681,10 @@ for (const [title, transforms] of SERVER_PLANTS) {
     ok(sent.input.response_format && sent.input.response_format.type === "json_schema" && sent.input.response_format.json_schema.strict === true && sent.input.response_format.json_schema.name === "lookups", "the plan is asked for under the strict lookups schema");
     ok(sent.input.messages[1].content.includes("Page ticker: EXMP") && sent.input.messages[1].content.includes("Question: what flagged flow"), "with the page's ticker and the question");
     deep(a.body.tools.by, "model", "the model's plan is used");
-    deep(a.body.tools.ran.map((r) => [r.name, r.ticker, r.facts > 0]), [["flagged", "EXMP", true]], "it ran the one lookup and found the name's windows");
+    deep(a.body.tools.ran.map((r) => [r.name, r.ticker, r.facts > 0]), [["flagged", "EXMP", true], ["name", "EXMP", true], ["vol", "EXMP", false]], "the site's own lookups for a question it can read run first, and the model's is one of them");
     const toolFacts = a.body.facts.filter((x) => x.id.startsWith("tool:flagged/"));
-    ok(toolFacts.length === a.body.tools.facts && toolFacts.length >= 2, "the facts it found are among the picked facts (" + toolFacts.length + ")");
+    ok(a.body.facts.filter((x) => x.id.startsWith("tool:")).length === a.body.tools.facts && toolFacts.length >= 2, "the facts it found are among the picked facts (" + toolFacts.length + ")");
+    deep(a.body.views.map((v) => [v.kind, v.id, v.t]), [["flagged", "flagged:EXMP", "EXMP"], ["name", "name:EXMP", "EXMP"]], "and each lookup that read rows carries its instrument");
     ok(toolFacts.every((x) => x.topic.includes("EXMP") || /^No flagged/.test(x.say)), "each carrying the name");
     ok(/Plus \d+ facts? the Neuron looked up\./.test(a.body.why), "and the why says so: " + a.body.why);
     const prompt = w.log.asks[0].input.messages[1].content;
@@ -722,7 +726,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
     const get = await H.client(w.f.D1, w.env);
     const a = await get("/api/flows/ask", ASKREQ({ question: "who is buying calls in EXMP", subject: F.T }));
     await a.settle();
-    deep([w.log.plans.length, a.body.tools.by, a.body.tools.guard, a.body.tools.ran.map((r) => [r.name, r.ticker, r.right])], [0, "rule", "rule-mode", [["flagged", "EXMP", "calls"]]], "RULE: no model plans; the rule reads calls on the name");
+    deep([w.log.plans.length, a.body.tools.by, a.body.tools.guard, a.body.tools.ran.map((r) => [r.name, r.ticker, r.right])], [0, "rule", "rule-mode", [["flagged", "EXMP", "calls"], ["name", "EXMP", undefined], ["vol", "EXMP", undefined]]], "RULE: no model plans; the rule reads calls on the name, its price and its volatility");
   }
 
   {
@@ -730,7 +734,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
     const get = await H.client(w.f.D1, w.env);
     const a = await get("/api/flows/ask", ASKREQ({ question: "which names fell the most", subject: null }));
     await a.settle();
-    deep([a.body.tools.by, a.body.tools.guard, a.body.tools.ran.map((r) => r.name)], ["rule", "plan:unparsable", ["moves"]], "AN UNREADABLE PLAN: the rule's plan stands and the guard says why");
+    deep([a.body.tools.by, a.body.tools.guard, a.body.tools.ran.map((r) => r.name)], ["rule", "plan:unparsable", ["moves", "rank"]], "AN UNREADABLE PLAN: the rule's plan stands and the guard says why");
     deep(w.outcomes().filter(([s]) => s === "plan"), [["plan", "unparsable", 1]], "counted as unparsable on the plan surface");
   }
 
@@ -739,7 +743,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
     const get = await H.client(w.f.D1, w.env);
     const a = await get("/api/flows/ask", ASKREQ({ question: "when do the big names report earnings", subject: null }));
     await a.settle();
-    deep([a.res.status, a.body.tools.by, a.body.tools.ran.map((r) => r.name)], [200, "rule", ["reports"]], "A FAILED PLAN CALL: the rule's plan stands and the answer still comes");
+    deep([a.res.status, a.body.tools.by, a.body.tools.ran.map((r) => r.name)], [200, "rule", ["reports", "events"]], "A FAILED PLAN CALL: the rule's plan stands and the answer still comes");
   }
 
   {
@@ -747,7 +751,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
     const get = await H.client(w.f.D1, w.env);
     const a = await get("/api/flows/ask", ASKREQ({ question: "what tracks EXMP and what has the Neuron read", subject: F.T }));
     await a.settle();
-    deep(a.body.tools.ran.map((r) => r.name), ["relations", "neuron", "reports"], "three lookups run");
+    deep(a.body.tools.ran.map((r) => r.name), ["relations", "name", "neuron", "reports"], "the site's two lookups run and the model's other two are added, four at most");
     deep(a.body.tools.silences.map((s) => s.tool), ["relations", "neuron"], "what is not published says so as a silence, never a zero");
   }
 

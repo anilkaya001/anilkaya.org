@@ -6,6 +6,8 @@ import { fallDayRows } from "../shared/flows-fall-day.js";
 import { readFallDayDoc, readFallDayLast } from "./fall-day.js";
 import { withOutcomes } from "./fall-out.js";
 import { easternDay } from "../shared/flows-freshness.js";
+import { rulePlan, runTools, toolKeys } from "../shared/flows-ask-tools.js";
+import { fillCalls, questionPlan, unionCalls } from "../shared/flows-ask-plan.js";
 
 export const FALL_READ_MS = 1500;
 
@@ -71,9 +73,29 @@ async function fallLive(env, timeoutMs) {
   }
 }
 
-export async function askToolData(env, keys, { read, label, fallOpen = false, fallDay = null, ledger = null, now = Date.now() } = {}) {
+const splitEngine = (card) => Boolean(card) && Boolean(card.engine) && card.engine.status === "split";
+
+async function readCards(env, ids, readMany) {
+  const got = typeof readMany === "function" ? await readMany(env, ids).catch(() => null) : null;
+  if (!got) return new Map();
+  const doc = (id) => { const row = got.get(id); return row ? parse(row.payload) : null; };
+  const cards = new Map(ids.filter((id) => id.startsWith("card:")).map((id) => { const t = id.slice(5); return [t, { card: doc(id), cardX: doc("card-x:" + t) }]; }));
+  const owed = [...cards].filter(([, c]) => splitEngine(c.card) && !c.cardX).map(([t]) => "card-x:" + t);
+  const more = owed.length ? await readMany(env, owed).catch(() => null) : null;
+  for (const [t, c] of cards) {
+    if (!splitEngine(c.card)) continue;
+    const x = c.cardX || (more && more.get("card-x:" + t) ? parse(more.get("card-x:" + t).payload) : null);
+    c.card.engine = x && x.sessionDate === c.card.sessionDate && x.engine && typeof x.engine === "object" ? x.engine : null;
+  }
+  return cards;
+}
+
+export async function askToolData(env, keys, { read, readMany = null, label, fallOpen = false, fallDay = null, ledger = null, names = null, now = Date.now() } = {}) {
   const want = new Set(Array.isArray(keys) ? keys : []);
   const jobs = [];
+  const ids = [...want].filter((k) => k.startsWith("card:") || k.startsWith("card-x:"));
+  if (ids.length) jobs.push(["cards", readCards(env, ids, readMany)]);
+  if (want.has("strips")) jobs.push(["strips", env && env.DB ? readLive(env.DB, "live:strips").then((s) => (s ? parse(s.payload) : null), () => null) : Promise.resolve(null)]);
   if (want.has("alerts")) jobs.push(["alerts", alertsRecord(env, read)]);
   if (want.has("universe")) jobs.push(["universe", read(env, "universe").then((s) => (s ? parse(s.payload) : null), () => null)]);
   if (want.has("relations")) {
@@ -89,5 +111,32 @@ export async function askToolData(env, keys, { read, label, fallOpen = false, fa
   const vals = await Promise.all(jobs.map(([, p]) => p));
   const out = Object.fromEntries(jobs.map(([k], i) => [k, vals[i]]));
   if (want.has("events")) Object.assign(out, { now, today: easternDay(now) });
+  if (names) out.names = names;
   return out;
+}
+
+const merged = (a, b) => ({ ...a, ...b, ...(a.cards || b.cards ? { cards: new Map([...(a.cards || []), ...(b.cards || [])]) } : {}) });
+
+export async function lookUp({ question, parsed, known = null, subject = null, page = null, names, plan = null, gather, step = null }) {
+  const allowed = (calls) => calls.filter((c) => names.includes(c.name)), own = page && page.sel ? { sure: false, calls: [] } : questionPlan(parsed, { waterfall: names.includes("waterfall") }), mine = allowed(fillCalls(own.calls, parsed, known));
+  const read = new Set(), out = { ran: [], facts: [], silences: [], views: [] }, seen = new Set();
+  let data = {};
+  const run = async (calls) => {
+    if (!calls.length) return;
+    const keys = toolKeys(calls).filter((k) => !read.has(k));
+    keys.forEach((k) => read.add(k));
+    if (keys.length) data = merged(data, await gather(keys));
+    const got = runTools(calls, page && page.sel ? { ...data, sel: page.sel } : data);
+    for (const f of got.facts) if (!seen.has(f.id)) { seen.add(f.id); out.facts.push(f); }
+    out.ran.push(...got.ran);
+    out.silences.push(...got.silences);
+    out.views.push(...got.views);
+    if (step && (got.views.length || got.silences.length)) step({ views: got.views, ran: got.ran, silences: got.silences });
+  };
+  const planning = plan ? plan().catch(() => ({ plan: null, guard: "unreachable" })) : null, first = own.sure ? mine : [];
+  await run(first);
+  const chosen = planning ? await planning : { plan: null, guard: "rule-mode" };
+  const picked = chosen.plan ? allowed(fillCalls(chosen.plan, parsed, known)) : mine.length ? mine : rulePlan(question, subject, names, page);
+  await run(unionCalls(first, picked).slice(first.length));
+  return { by: chosen.plan ? "model" : "rule", guard: chosen.guard || null, ...out };
 }

@@ -76,7 +76,7 @@ import { aiCall, pruneAiOutcomes } from "./server/ai.js";
 import { createMeter, pruneAiHolds, spendFrom, spendStatements } from "./server/ai-meter.js";
 import { nowReadTick, readNowBody } from "./server/neuron-now.js";
 import { NIGHT_ROW_SQL, nightBody, nightReadTick } from "./server/neuron-night.js";
-import { askToolData } from "./server/ask-tools.js";
+import { askToolData, lookUp } from "./server/ask-tools.js";
 import { applySchema } from "./server/schema.js";
 import { chainFor } from "./shared/flows-ai-broker.js";
 import { createFlowsStore, storedFrom } from "./server/store.js";
@@ -102,6 +102,8 @@ import * as FLOWS_FALL from "./shared/flows-fall.js";
 import * as FLOWS_NOW from "./shared/flows-neuron-now.js";
 import * as FLOWS_NIGHT from "./shared/flows-neuron-night.js";
 import * as FLOWS_TOOLS from "./shared/flows-ask-tools.js";
+import * as FLOWS_PARSE from "./shared/flows-ask-parse.js";
+import { stepStream } from "./server/stream.js";
 
 export class Pulse extends RtPulse {
   noteFall(facts) {
@@ -132,6 +134,7 @@ function createState() {
     flowlabFlights: new Map(),
     barsFlights: new Map(),
     flowlabLogged: new Map(),
+    askNames: null,
   };
 }
 const state = createState();
@@ -2160,9 +2163,28 @@ function askTicker(question, subject) {
   return subject;
 }
 
-async function askDossier(env, ctx, subject, question, session) {
+const ASK_NAMES_TTL_MS = 300000;
+
+async function askNames(env) {
+  const held = state.askNames;
+  if (held && Date.now() - held.at < ASK_NAMES_TTL_MS) return held.table;
+  const stored = env.DB ? await readFlowsPayload(env, "names").catch(() => null) : null;
+  let body = null;
+  try { body = stored ? JSON.parse(stored.payload) : null; } catch { body = null; }
+  if (!body) return FLOWS_PARSE.EMPTY_TABLE;
+  const table = FLOWS_PARSE.nameTable(body);
+  state.askNames = { at: Date.now(), table };
+  return table;
+}
+
+async function askRead(env, question, subject) {
+  const table = await askNames(env);
+  const parsed = FLOWS_PARSE.readQuestion(question, { table, subject, today: easternDay(Date.now()) });
+  return { table, parsed, ticker: parsed.named[0] || askTicker(question, subject) };
+}
+
+async function askDossier(env, ctx, ticker, question, session) {
   const none = { facts: [], promptFacts: [], about: null, rule: "" };
-  const ticker = askTicker(question, subject);
   if (ticker === null || !env.DB) return none;
   try {
     await ensureFlowsTables(env);
@@ -2215,25 +2237,44 @@ async function askPlan(env, question, subject, names, page = null) {
   return { plan, guard: plan ? null : "plan:unparsable", model: said.model || null };
 }
 
-async function askTools(env, question, subject, session, page = null) {
+async function askTools(env, question, subject, session, page, asked, step) {
   const mode = FLOWS_TOOLS.askToolsMode(env);
-  if (mode === "off" || !env.DB) return { by: "off", ran: [], facts: [], silences: [] };
+  if (mode === "off" || !env.DB) return { by: "off", ran: [], facts: [], silences: [], views: [] };
   const fallOpen = FLOWS_FALL.fallOpen(env, rtIsOwner(rtSwitches(env), session && session.username));
   const names = fallOpen ? Object.keys(FLOWS_TOOLS.ASK_TOOLS) : FLOWS_TOOLS.OPEN_TOOLS;
-  let plan = null;
-  let by = "rule";
-  let guard = mode === "rule" ? "rule-mode" : null;
-  if (mode === "model") {
-    const asked = await askPlan(env, question, subject, names, page).catch(() => ({ plan: null, guard: "unreachable" }));
-    if (asked.plan) { plan = asked.plan; by = "model"; } else guard = asked.guard;
-  }
-  if (plan === null) plan = FLOWS_TOOLS.rulePlan(question, askTicker(question, subject), names, page);
-  const data = plan.length ? await askToolData(env, FLOWS_TOOLS.toolKeys(plan), { read: readFlowsPayload, label: modelName, fallOpen, fallDay: FLOWS_TOOLS.askedSession(question), ledger: readLedgerView }) : {};
-  const out = FLOWS_TOOLS.runTools(plan, page && page.sel ? { ...data, sel: page.sel } : data);
-  return { by, guard, ran: out.ran, facts: out.facts, silences: out.silences };
+  const source = { read: readFlowsPayload, readMany: FLOWS_STORE.readMany, label: modelName, fallOpen, fallDay: FLOWS_TOOLS.askedSession(question), ledger: readLedgerView, names: asked.table };
+  return lookUp({
+    question, parsed: asked.parsed, known: asked.table.at, subject: asked.ticker, page, names, step,
+    plan: mode === "model" ? () => askPlan(env, question, subject, names, page) : null,
+    gather: (keys) => askToolData(env, keys, source),
+  });
 }
 
-async function askAnswer(question, env, index, updatedAt, subject, ctx, session, page = null) {
+const ASK_BRIEF_RULE = "The site draws these figures beside your answer, so write at most two sentences.";
+
+const askAnswer = async (...args) => json(await askBody(...args));
+
+const askSteps = (question, env, briefing, subject, ctx, session, page) =>
+  stepStream(async (step) => {
+    const asked = await askRead(env, question, subject);
+    const looking = askTools(env, question, subject, session, page, asked, step);
+    looking.catch(() => {});
+    const brief = await briefing();
+    if (brief.body) return { ...brief.body, views: (await looking).views };
+    return askBody(question, env, brief.index, brief.updatedAt, subject, ctx, session, page, { asked, looking });
+  }, {
+    ctx,
+    onError: (error) => {
+      if (!(error instanceof HttpError)) logFailure("error", "ask failed", { surface: "ask" }, error);
+      return error instanceof HttpError ? { code: error.code, message: error.message } : { code: "internal", message: "The answer could not be finished." };
+    },
+  });
+
+async function askBody(question, env, index, updatedAt, subject, ctx, session, page = null, ready = null) {
+  const asked = ready ? ready.asked : await askRead(env, question, subject);
+  const looking = ready ? ready.looking : askTools(env, question, subject, session, page, asked, null);
+  looking.catch(() => {});
+  const digging = askDossier(env, ctx, asked.ticker, question, session);
 
   let pool = index;
   let neuronFacts = 0;
@@ -2253,7 +2294,7 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session,
   }
   const sel = FLOWS_ASK.selectFacts(pool, question,
     subject === null ? undefined : { subject: { tickers: [subject] } });
-  const [dossier, tools] = await Promise.all([askDossier(env, ctx, subject, question, session), askTools(env, question, subject, session, page)]);
+  const [dossier, tools] = await Promise.all([digging, looking]);
   const { picked: selected, withheld, capped } = sel;
   const picked = (dossier.facts.length ? selected.concat(dossier.facts) : selected).concat(tools.facts);
   const why = (dossier.facts.length ? sel.why + " Plus " + dossier.facts.length + (dossier.facts.length === 1 ? " fact" : " facts") + " from the company dossier." : sel.why) +
@@ -2277,6 +2318,7 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session,
     neuronFacts,
     dossierFacts: dossier.facts.length,
     tools: { by: tools.by, guard: tools.guard || null, ran: tools.ran, facts: tools.facts.length, silences: tools.silences },
+    views: tools.views,
     facts: picked, silences: index.silences || null,
     briefUpdatedAt: updatedAt || null, model: null, note: null, spend,
     session: age,
@@ -2284,13 +2326,13 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session,
 
   const chain = chainFor(env, "ask");
   if (!env.AI || !chain.length) {
-    return json({ ...base,
+    return ({ ...base,
       note: "No model is configured for this site, so this reading is the " +
         "pipeline's own wording. Every figure in it was measured." });
   }
 
   const built = FLOWS_ASK.promptFor((dossier.facts.length ? selected.concat(dossier.promptFacts) : selected).concat(tools.facts), framed, age);
-  const system = dossier.facts.length ? built.system + "\n\n" + dossier.rule : built.system;
+  const system = [built.system, dossier.facts.length ? dossier.rule : null, tools.views.length ? ASK_BRIEF_RULE : null].filter(Boolean).join("\n\n");
   const user = dossier.about ? built.user + "\n\n" + dossier.about : built.user;
   let afterCall = null;
   let answered = false;
@@ -2325,13 +2367,13 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session,
         "other than this site drew on the same account today. Cloudflare is the " +
         "authority and the meter is not: it can only ever see this site's own calls."
       : told;
-    return json({ ...base, spend: meter, note: say, model, llmFailure: failed.why,
+    return ({ ...base, spend: meter, note: say, model, llmFailure: failed.why,
       spendDisagrees: disagrees });
   }
 
   const generated = said.text;
   if (!generated) {
-    return json({ ...base, spend: afterCall || base.spend, model,
+    return ({ ...base, spend: afterCall || base.spend, model,
       note: emptyNote(said.attempts) +
         ", so this reading is the pipeline's own wording. Every figure in it was measured." });
   }
@@ -2340,7 +2382,7 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session,
   await said.call.settle(guard.ok ? { llm: true, guard: null } : { llm: false, guard: guard.forecast ? "forecast" : "invented" }, guard.ok ? "" : guard.rejected[0]);
   if (!guard.ok) {
 
-    return json({ ...base, spend: afterCall || base.spend, model, fallback, guard,
+    return ({ ...base, spend: afterCall || base.spend, model, fallback, guard,
 
       note: "The generated wording was discarded: " +
         (guard.forecast
@@ -2350,7 +2392,7 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session,
             "which means it was computed rather than quoted.") +
         " What follows is the pipeline's own wording, and every figure in it was measured." });
   }
-  return json({ ...base, spend: afterCall || base.spend,
+  return ({ ...base, spend: afterCall || base.spend,
     answer: generated, llm: true, model, fallback, guard });
 }
 
@@ -3481,7 +3523,7 @@ flowsDeskRows({ scRefreshAllowed, vendorGate, serveCachedVendorRead, buildChainP
 flowsBarsRows({ vendorGate, serveCachedVendorRead, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), readClock: sessionClock, ttlFor: copyTtl, failTtlFor: failTtl, now: chainReadMs, flights: state.barsFlights }),
 flowsFlowlabRows({ vendorGate, serveCachedVendorRead, readServed, passthrough, builders: FLOWLAB_BUILDERS, now: chainReadMs, flights: state.flowlabFlights,
   isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
-flowsAiRows({ askSpend, summaryResponse, readFlowsSummary, neuronProvenance, ensureFlowsTables, dossierResponse, askQuestion, askAnswer,
+flowsAiRows({ askSpend, summaryResponse, readFlowsSummary, neuronProvenance, ensureFlowsTables, dossierResponse, askQuestion, askAnswer, askSteps,
   readFlowsPayload, briefWithLive, askFloodPeriodS: ASK_FLOOD_PERIOD_S, aiCap: FLOWS_READING.aiCapOf,
   neuronLive: (env, session) => readNowBody(env, { label: modelName, owner: rtIsOwner(rtSwitches(env), session && session.username) }) }),
 flowsIngestRows({ store: FLOWS_STORE, ensureFlowsTables, storeGone, passthrough }),

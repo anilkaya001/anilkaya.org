@@ -1,0 +1,66 @@
+import { MEASURES, VOL_MEASURES } from "./flows-ask-kit.js";
+
+export const PLAN = Object.freeze({ calls: 4, views: 4, gammaOf: "SPY" });
+
+export const PAIRED = Object.freeze({ vrp: "ivp", iv30: "ivp", ivp: "iv30", rv20: "vrp", dIv1d: "dIv1w", dIv1w: "dIv1d", ts: "im5", im5: "sig", im30: "im5", chg: "rvol", rvol: "chg", si: "rvol", ins3m: "si", rsi: "chg", mcap: "chg", tilt: "dDelta", dDelta: "tilt", gexAdv: "mcap", sig: "im5", erq: "im5" });
+
+const key = (c) => JSON.stringify([c.name, c.ticker || "", c.tickers || "", c.column || "", c.order || "", c.sector || "", c.right || ""]);
+
+export function unionCalls(...lists) {
+  const out = [], seen = new Set();
+  for (const c of lists.flat()) if (c && !seen.has(key(c)) && out.length < PLAN.calls) { seen.add(key(c)); out.push(c); }
+  return out;
+}
+
+const asked = (p) => ({ ...(p.price ? { price: p.price.price, dir: p.price.dir } : {}), ...(p.move ? { move: p.move.move, dir: p.move.dir } : {}), ...(p.when ? { when: { from: p.when.from, to: p.when.to, aim: p.when.aim } } : {}) });
+
+export function questionPlan(p, { waterfall = false } = {}) {
+  const has = p.has, one = p.one, when = p.when ? { when: asked(p).when } : {}, m = p.measure, wide = has.wide || p.sector !== null, name = (t, o = {}) => ({ name: "name", ticker: t, ...o });
+  const plan = (sure, ...calls) => ({ sure, calls: unionCalls(calls.filter(Boolean)) });
+  const flagged = (t = "") => ({ name: "flagged", ticker: t, right: p.right });
+  if (waterfall && has.informed && !(m && m.column === "ins3m" && wide)) return plan(false, { name: "waterfall", ticker: one || "" }, flagged(one || ""));
+  if (p.named.length >= 2 || (has.compare && p.tickers.length >= 2)) {
+    const pair = p.tickers.slice(0, 4), each = (f) => (pair.length === 2 ? pair.map(f) : []);
+    return plan(true, { name: "compare", tickers: pair }, ...(has.gamma ? each((t) => ({ name: "gamma", ticker: t })) : has.smile ? each((t) => ({ name: "smile", ticker: t, ...when })) : has.vol ? each((t) => ({ name: "vol", ticker: t })) : has.unusual ? each(flagged) : has.partners ? [{ name: "relations", ticker: pair[0] }] : each((t) => name(t))));
+  }
+  if (one && (p.price || p.move || has.odds)) {
+    const o = asked(p);
+    return plan(Boolean(p.price || p.move) || has.odds, { name: "odds", ticker: one, ...o }, name(one, o.price ? { price: o.price } : {}), { name: "smile", ticker: one, ...when });
+  }
+  if (m && (wide || !one) && !(m.column === "gexAdv" && !has.top)) {
+    const base = { name: "rank", column: m.column, order: m.order, sector: p.sector };
+    return plan(has.top || p.sector !== null || wide, base, { ...base, column: PAIRED[m.column] || "chg", order: m.column === "rvol" || m.column === "mcap" ? "high" : m.order }, m.column === "dIv1d" ? flagged() : null);
+  }
+  if (has.gamma) { const t = one || PLAN.gammaOf; return plan(true, { name: "gamma", ticker: t }, name(t)); }
+  if (one && has.smile) return plan(true, { name: "smile", ticker: one, ...when }, { name: "vol", ticker: one });
+  if (one && has.partners) return plan(true, { name: "relations", ticker: one }, name(one));
+  if (one && m && !VOL_MEASURES.includes(m.column) && MEASURES[m.column]) return plan(true, { name: "rank", column: m.column, order: "high", sector: null, ticker: one }, name(one));
+  if (one && has.vol) return plan(true, { name: "vol", ticker: one }, { name: "smile", ticker: one, ...when }, name(one));
+  if (one && has.events) return plan(false, { name: "events", ticker: one, days: 5 }, name(one));
+  if (one && has.reports) return plan(true, name(one), { name: "vol", ticker: one });
+  if (one && has.unusual) return plan(p.named.length > 0, flagged(one), name(one), { name: "vol", ticker: one });
+  if (one && (p.named.length || (has.this && has.name))) return plan(p.words <= 8, name(one), { name: "vol", ticker: one }, flagged(one));
+  if (has.ledger) return plan(true, { name: "ledger" }, flagged());
+  if (has.reports) return plan(true, { name: "reports", days: 5 }, { name: "events", ticker: "", days: 5 });
+  if (has.moves) return p.sector ? plan(true, { name: "rank", column: "chg", order: p.side === "down" ? "low" : "high", sector: p.sector }, { name: "rank", column: "chg", order: p.side === "down" ? "high" : "low", sector: p.sector }) : plan(true, { name: "moves", k: p.k, side: p.side }, { name: "rank", column: "rvol", order: "high", sector: null });
+  if (has.events) return plan(true, { name: "events", ticker: "", days: 5 }, { name: "reports", days: 5 });
+  if (has.unusual) return plan(true, flagged(), { name: "moves", k: 2, side: "both" }, { name: "rank", column: "dIv1d", order: "high", sector: p.sector }, { name: "neuron" });
+  if (p.sector) return plan(false, { name: "rank", column: "chg", order: "high", sector: p.sector }, { name: "rank", column: "chg", order: "low", sector: p.sector });
+  return { sure: false, calls: [] };
+}
+
+export function fillCalls(calls, p, known = null) {
+  const listed = (t) => typeof t === "string" && t !== "" && (!known || known.size === 0 || known.has(t)), one = p.one, args = asked(p), out = [];
+  for (const c of calls) {
+    if (c.name === "compare") {
+      const tickers = [...new Set((p.named.length >= 2 ? p.named : (c.tickers || []).concat(p.tickers)).filter(listed))].slice(0, 4);
+      if (tickers.length >= 2) out.push({ name: "compare", tickers });
+    } else if (c.name === "name" || c.name === "vol" || c.name === "smile" || c.name === "gamma" || c.name === "odds") {
+      const t = listed(c.ticker) ? c.ticker : one || (c.name === "gamma" ? PLAN.gammaOf : null);
+      if (!t) continue;
+      out.push({ name: c.name, ticker: t, ...(c.name === "odds" ? args : c.name === "smile" && args.when ? { when: args.when } : c.name === "name" && args.price && calls.some((x) => x.name === "odds") ? { price: args.price } : {}) });
+    } else if (c.name === "rank") out.push({ ...c, sector: c.sector || p.sector || null });
+    else out.push(c);
+  }
+  return unionCalls(out);
+}
