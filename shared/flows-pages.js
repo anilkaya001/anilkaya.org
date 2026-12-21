@@ -53,22 +53,24 @@ const early = (key) => (FIRST_READS[key] ? `<script id="fxEarly" src="${v("/asse
 
 const APP_HEAD = () => `<link rel="manifest" href="${v("/assets/data/flows-app.webmanifest")}">
 <link rel="apple-touch-icon" href="${v("/assets/img/flows-icon-180.png")}">
-<meta name="apple-mobile-web-app-title" content="Waterfall">
+<meta name="apple-mobile-web-app-title" content="Flows">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 `;
 
-const head = (title, description, styles = [], first = "", app = false) => `<!doctype html>
+const head = (title, description, styles = [], first = "") => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#07090e">
+<meta name="theme-color" content="#07080b">
 <meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex, nofollow">
 <title>${title}</title>
 <meta name="description" content="${description}">
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-${app === true ? APP_HEAD() : ""}${early(first)}<link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=${FONTS_VERSION}" as="font" type="font/woff2" crossorigin>
+${APP_HEAD()}${early(first)}<link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=${FONTS_VERSION}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${v("/assets/css/base.css")}">
 <link rel="stylesheet" href="${v("/assets/css/flows.css")}">
 ${styles.map((href) => `<link rel="stylesheet" href="${v(String(href))}">`).join("\n")}
@@ -1502,7 +1504,6 @@ export function waterfallPage({ username = "", push = false } = {}) {
     active: "waterfall",
     username,
     chrome: false,
-    app: bell,
     styles: ["/assets/css/flows-waterfall.css"],
     scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-waterfall.js"],
     body: `
@@ -2006,10 +2007,10 @@ ${card("kDeep", "Deepening rotation", "Rotation", later, [["stDeep", "Deepening 
 }
 
 export function flowsDocument({
-  title = "Flows", description = "", active = "", username = "", body = "", scripts = [], styles = [], chrome = true, chart = false, first = "", app = false,
+  title = "Flows", description = "", active = "", username = "", body = "", scripts = [], styles = [], chrome = true, chart = false, first = "",
 } = {}) {
   const t = escapeHTML(String(title));
-  return `${head("Flows — " + t, escapeHTML(String(description)), styles, first, app)}
+  return `${head("Flows — " + t, escapeHTML(String(description)), styles, first)}
 ${shell(t, String(active), username, String(body), { chrome })}
 ${chart ? UI_CHART_SCRIPTS : UI_SCRIPT}
 ${scripts.map((src) => `<script src="${v(String(src))}" defer></script>`).join("\n")}
