@@ -74,7 +74,7 @@
 
   function niceStep(raw) {
     const p = 10 ** Math.floor(Math.log10(raw)), m = raw / p;
-    return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+    return (m <= 1.5 ? 1 : m <= 3.2 ? 2 : m <= 7 ? 5 : 10) * p;
   }
 
   const tail = (path) => path.slice(path.length - 1 - 2 * SPAN);
@@ -88,8 +88,10 @@
     lo -= pad;
     hi += pad;
     const x = (k) => mid + k * step, y = (v) => y1 - ((v - lo) / (hi - lo)) * (y1 - y0);
-    const gap = niceStep((hi - lo) / Math.max(2, Math.floor((y1 - y0) / 44))), ticks = [];
-    for (let v = Math.ceil(lo / gap) * gap; v <= hi + 1e-9; v += gap) ticks.push(Math.abs(v) < 1e-9 ? 0 : v);
+    let gap = niceStep((hi - lo) / Math.max(2, Math.floor((y1 - y0) / 44)));
+    while (Math.floor(hi / gap) - Math.ceil(lo / gap) < 2) gap = niceStep(gap * 0.45);
+    const ticks = [];
+    for (let k = Math.ceil(lo / gap); k <= Math.floor(hi / gap); k++) ticks.push(k === 0 ? 0 : k * gap);
     const line = (path, from) => path.map((v, i) => [x(from + i), y(v)]);
     const ends = q.middle ? [{ id: "middle", v: q.middle[SPAN] }, { id: "usual", v: fan[2][SPAN] }].map((e) => ({ ...e, y: y(e.v) })) : [];
     if (ends.length === 2 && Math.abs(ends[0].y - ends[1].y) < 13) {

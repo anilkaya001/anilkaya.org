@@ -1,5 +1,6 @@
 .ft-why { display: flex; align-items: center; }
-.wy-line { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 24px; margin: -2px 0; padding: 0 4px; border: 0; border-radius: var(--r-xs); background: none; color: var(--label-2); font: var(--t-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wy-line { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 24px; margin: -2px 0; padding: 0 4px; border: 0; border-radius: var(--r-xs); background: none; color: var(--label-2); white-space: nowrap; }
+.ft-why .wy-line { font: var(--t-caption); font-variant-numeric: tabular-nums; }
 button.wy-line { cursor: pointer; }
 button.wy-line:hover, button.wy-line[aria-expanded="true"] { background: var(--fill-3); color: var(--label-1); }
 button.wy-line:focus-visible, .wy-pop a:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
@@ -36,12 +37,12 @@ button.wy-line:focus-visible, .wy-pop a:focus-visible { outline: var(--focus-rin
 .ui-pop .wy-pop .wy-more { margin: 6px 0 0; color: var(--label-3); font: var(--t-caption); }
 .ui-pop .wy-pop .wy-go { display: flex; gap: 18px; margin: 12px 0 0; }
 .wy-go a { display: inline-flex; align-items: center; min-height: 26px; color: var(--accent-ink); }
-@media (max-width: 599.98px) { .wy-line { min-height: 44px; margin: 0; padding: 0; } }
+@media (max-width: 599.98px) { .ft-why .wy-line { min-height: 44px; margin: 0; padding: 0; font: var(--t-footnote); font-variant-numeric: tabular-nums; } }
 @media (pointer: coarse) { .wy-line, .wy-names a, .wy-go a { min-height: 44px; } }
 @media (forced-colors: active) {
-  .wy-bar { fill: CanvasText; }
+  .wy-bar[data-tone] { fill: CanvasText; }
   .wy-zero { stroke: CanvasText; }
-  .wy-track i, .wy-share i, .wy-keys i, .wy-track::after { forced-color-adjust: none; background: CanvasText; }
+  .wy-track i[data-tone], .wy-pop i[data-part], .wy-track::after { forced-color-adjust: none; background: CanvasText; }
   .wy-pop i[data-part="group"] { background: Highlight; }
   .wy-pop i[data-part="own"] { background: GrayText; }
 }

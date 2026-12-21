@@ -60,7 +60,7 @@
     const now = fin(mine) ? { day: today, live: true, at: strips.fresh ? strips.fresh.readAt : null, move: mine, market: wide, others: (t) => changeOf(strips, t) } : null;
     const last = view.others ? new Map(view.others.map((o) => [o[0], o[2]])) : null;
     const night = last && fin(view.last) ? { day: view.day, live: false, at: null, move: view.day === shown && fin(own) ? own : Math.expm1(view.last), market: Math.expm1(view.market.last), others: (t) => (fin(last.get(t)) ? Math.expm1(last.get(t)) : null) } : null;
-    const pick = now && now.day === shown ? now : night && night.day === shown ? night : now && (!night || now.day > night.day) ? now : night;
+    const pick = night && night.day === shown ? night : now && (now.day === shown || !night || now.day > night.day) ? now : night;
     return pick ? { view, fund, ...pick, named: pick.day !== shown } : null;
   }
 
@@ -113,7 +113,7 @@
   const READS = new Map();
   const getJSON = (path) => fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => { if (!r.ok) throw new Error("status " + r.status); return r.json(); });
   function relations(ticker, again) {
-    if (again || !READS.has(ticker)) READS.set(ticker, getJSON("/api/flows/relations?t=" + encodeURIComponent(ticker)));
+    if (again || !READS.has(ticker)) READS.set(ticker, getJSON("/api/flows/relations?t=" + encodeURIComponent(ticker)).catch((e) => { READS.delete(ticker); throw e; }));
     return READS.get(ticker);
   }
 
@@ -160,7 +160,7 @@
     const say = (text, retry) => {
       shown = null;
       api.state = null;
-      slot.replaceChildren(retry ? h("button", { class: "wy-line is-quiet", type: "button", onclick: () => load(true) }, text) : h("p", { class: "wy-line is-quiet" }, text));
+      slot.replaceChildren(retry ? h("button", { class: "wy-line is-quiet", type: "button", onclick: () => load() }, text) : h("p", { class: "wy-line is-quiet" }, text));
     };
     const strips = () => { const held = UI.rt && UI.rt.strips ? UI.rt.strips() : null; return held || api.strips; };
 

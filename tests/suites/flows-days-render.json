@@ -1,0 +1,1 @@
+{"name": "flows-days-render", "class": "N", "group": "shard", "timing": false, "medianS": 75, "shard": 22, "command": "node flows-days-render.mjs", "files": ["flows-days-render.mjs"], "covers": ["scripts/flows-pipeline.mjs"]}

@@ -591,10 +591,10 @@ try {
     const trace = [];
     const world = worldFor();
     await mountWorld(page, world, trace);
-    ok(!trace.some((p) => /flows-ticker-movelab/.test(p)) && world.hits === 0 && world.relHits === 0, `${w}px: nothing of the move lab loads, and neither the universe nor the relations is read, while the module is below the fold`);
+    ok(!trace.some((p) => /flows-ticker-movelab/.test(p)) && world.hits === 0 && world.relHits <= 1, `${w}px: nothing of the move lab loads and the universe is not read while the module is below the fold; the relations are read at most once, for the header's line`);
     await reveal(page);
     ok(trace.some((p) => /flows-ticker-movelab\.js/.test(p)) && world.hits === 1, `${w}px: the file and one universe read arrive once the module is near`);
-    eq(trace.filter((p) => p.startsWith("/api/flows/relations")), ["/api/flows/relations?t=AAPL"], `${w}px: and one read of this name's relations, by its ticker`);
+    eq(trace.filter((p) => p.startsWith("/api/flows/relations")), ["/api/flows/relations?t=AAPL"], `${w}px: and one read of this name's relations, by its ticker, shared with the header's line`);
     ok(trace.some((p) => p === "/api/flows/universe?cols=ed,f2,f3,rd,sig,t"), `${w}px: and the read asks for the six columns, sorted`);
     const got = await page.evaluate(readPage);
     if (process.env.ML_SHOTS) await page.locator("#m-movelab").screenshot({ path: path.join(process.env.ML_SHOTS, `movelab-${w}.png`) });

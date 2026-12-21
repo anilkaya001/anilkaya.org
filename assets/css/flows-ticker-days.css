@@ -74,7 +74,7 @@
   .dy-glow, .dy-case { display: none; }
   .dy-path, .dy-was, .dy-usual, .dy-middle, .dy-today, .dy-hot, .dy-mark, .dy-mid, .dy-zero, .dy-base { stroke: CanvasText; }
   .dy-mark.is-hot, .dy-middle { stroke: Highlight; }
-  .dy-svg text, .dy-strip text { fill: CanvasText; }
+  .dy-svg text, .dy-strip text, .dy-svg .is-mid, .dy-svg .dy-end[class] { fill: CanvasText; }
   .dy-hot-at, .dy-dot0 { fill: CanvasText; }
   .dy-now, .dy-dot, .dy-track::before { forced-color-adjust: none; background: CanvasText; }
   .dy-chance { background: GrayText; }
