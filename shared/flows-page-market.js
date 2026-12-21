@@ -30,7 +30,7 @@ const PANELS = Object.freeze({
   floor: () => pane("Floor", "Trading floor", { seg: seg("Floor") }),
   tide: () => pane("Tide", "Net tide", { seg: seg("Tide") }) + pane("Breadth", "Breadth") + pane("Books", "Tide by book") + pane("Names", "Largest net premium", { cls: "is-wide" }),
   sectors: () => pane("Sectors", "Net premium by sector", { seg: seg("Sectors") }),
-  volatility: () => pane("Vol", "Implied against realised", { seg: seg("Vol") }) + pane("Term", "Term structure") + pane("Dear", "Furthest from realised", { seg: seg("Dear") }) + pane("Corr", "Correlation", { seg: seg("Corr") }),
+  volatility: () => pane("Vol", "Implied against realised", { seg: seg("Vol") }) + pane("Term", "Term structure") + pane("Dear", "Furthest from realised", { seg: seg("Dear") }) + pane("Corr", "Correlation", { seg: seg("Corr"), cls: "is-wide" }),
   flow: () => pane("Net", "Flow network", { seg: seg("Net") }) + pane("Big", "Largest names") + pane("Win", "Largest windows") + pane("Days", "Against the implied day") + pane("Oi", "Open interest added"),
 });
 

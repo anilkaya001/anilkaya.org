@@ -19,6 +19,8 @@
 
   const SHORT = Object.freeze({ "Consumer Cyclical": "Cyclicals", "Consumer Defensive": "Defensives", "Communication Services": "Communications", "Financial Services": "Financials", "Basic Materials": "Materials", "Real Estate": "Real estate", "Healthcare": "Health care" });
   const short = (name) => SHORT[name] || name;
+  const ROOTS = Object.freeze({ SPXW: "SPX", NDXP: "NDX", RUTW: "RUT", VIXW: "VIX", MRUT: "RUT" });
+  const root = (t) => ROOTS[t] || t;
 
   const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const weekday = (d) => (isDay(d) ? WEEK[new Date(d + "T12:00:00Z").getUTCDay()] : null);
@@ -267,7 +269,7 @@
   }
 
   const model = Object.freeze({
-    num, nums, known, lastOf, unread, pending, okFeed, isDay, usd, usdS, toneOf, SHORT, short, weekday, nth, times, column, median, standing, readAt, dayOf, books, ledger, tideNow, placed, tideSaid, capTide, CAP_COPY, CAP_WHY, fund, roundUp, putCall, awaits, strip, sectorBreadth, breadthSaid, ticks, spread, hourTicks,
+    num, nums, known, lastOf, unread, pending, okFeed, isDay, usd, usdS, toneOf, SHORT, short, ROOTS, root, weekday, nth, times, column, median, standing, readAt, dayOf, books, ledger, tideNow, placed, tideSaid, capTide, CAP_COPY, CAP_WHY, fund, roundUp, putCall, awaits, strip, sectorBreadth, breadthSaid, ticks, spread, hourTicks,
   });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { marketModel: model }));
 })();

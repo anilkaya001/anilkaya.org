@@ -236,7 +236,8 @@
     const go = node.querySelector(".lx-go"), mark = o.mark !== false && assets() ? assets().mark(r.t, { size: o.size || 18 }) : null;
     const small = o.firm === false ? null : h("small", { class: "lx-tf", "data-t": r.t }, plainName(r.name || firm(r.t)));
     node.replaceChildren(...[go, mark, h("b", { class: "lx-tk" }, r.t), small].filter(Boolean));
-    if (small && !small.textContent) { listed.add(small); names(); }
+    if (small && !small.textContent) listed.add(small);
+    if (mark || small) names();
   }
 
   const cell = {
@@ -326,13 +327,13 @@
     }),
 
     range: (get, o = {}) => ({
-      k: "rg", t: "Lean", min: 84, w: "minmax(84px, 1fr)", by: (r) => isNum((get(r) || {}).v), ...o,
+      k: "rg", t: "Lean", l: true, min: 84, w: "minmax(84px, 1fr)", by: (r) => isNum((get(r) || {}).v), ...o,
       f(n, r, c) {
         const d = get(r) || {}, v = isNum(d.v), half = o.half || 1, m = v === null ? null : rangeMark(c.w, v, d.lo, d.hi, half), y = Math.round(c.h / 2) + 0.5;
         why(n, m ? d.said || (known(d.lo) && known(d.hi) ? "Between " + F.pct(d.lo, 0, true) + " and " + F.pct(d.hi, 0, true) : null) : d.why || "Not on this row");
         box(n, c.w, c.h, m ? [c.w, c.h, v, d.lo, d.hi].join("|") : "none" + c.w, (svg) => {
           if (!m) { s("text", { class: "lx-tx-3", x: c.w, y: f1(y + 3.5), "text-anchor": "end", text: DASH }, svg); return; }
-          const tone = toneOf(v), base = Math.round(m.c) + 0.5;
+          const tone = o.tone || toneOf(v), base = Math.round(m.c) + 0.5;
           s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}M${base} ${y - 3}V${y + 3}` }, svg);
           if (m.lo !== null) s("path", { d: `M${f1(m.lo + 3)} ${y - 5}h-3v10h3M${f1(m.hi - 3)} ${y - 5}h3v10h-3`, fill: "none", stroke: "var(--label-3)", "stroke-width": 1 }, svg);
           s("path", { d: `M${base} ${y}H${f1(m.at)}`, stroke: hue(tone), "stroke-width": 1.6, fill: "none" }, svg);

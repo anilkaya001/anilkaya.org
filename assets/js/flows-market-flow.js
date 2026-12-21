@@ -1,0 +1,202 @@
+(() => {
+  "use strict";
+
+  const UI = window.FlowsUI, L = UI && UI.lux, T = UI && UI.luxTable, K = UI && UI.marketKit, M = UI && UI.marketModel;
+  if (!L || !T || !K || !M) return;
+  const { h, F, DASH } = UI;
+  const { num, usdS, short, times } = M;
+  const PIN = new Set(["SPY", "QQQ", "IWM", "DIA"]), YEAR = Math.sqrt(252);
+  const usd = (v) => F.money(v), count = (v) => F.num(v);
+  const kind = (cp) => (cp === "C" ? "calls" : cp === "P" ? "puts" : "contracts");
+
+  function expiry(exp, from) {
+    if (!M.isDay(exp)) return DASH;
+    const far = M.isDay(from) && Date.parse(exp) - Date.parse(from) > 300 * 864e5;
+    return F.day(exp) + (far ? " '" + exp.slice(2, 4) : "");
+  }
+  const contract = (r, from) => expiry(r.exp, from) + " " + F.strike(r.k) + (r.cp === "C" ? "C" : r.cp === "P" ? "P" : "");
+
+  function windowsOf(D) {
+    const A = M.okFeed(D.alerts);
+    if (!A || !Array.isArray(A.rows)) return null;
+    const rows = A.rows.filter((r) => r && typeof r.t === "string" && num(r.prem) > 0).map((r, i) => {
+      const sp = r.cp === "C" || r.cp === "P" ? F.askSplit(r) : null, up = sp ? (r.cp === "C" ? sp.ask : sp.bid) : 0, down = sp ? (r.cp === "C" ? sp.bid : sp.ask) : 0;
+      return { k: r.oc + "|" + r.spanStart + "|" + i, t: r.t, cp: r.cp, strike: r.k, exp: r.exp, what: contract(r, A.sessionDate), prem: r.prem, up, down, none: Math.max(0, r.prem - up - down), net: up - down, size: num(r.size), oi: num(r.oi), at: r.spanEnd || r.spanStart || null, opening: r.opening === true, sweep: r.sweep === true, iv: num(r.ivEnd) };
+    });
+    return { rows: rows.sort((a, b) => b.prem - a.prem), day: A.sessionDate, at: A.readAt || null, total: rows.reduce((s, r) => s + r.prem, 0) };
+  }
+
+  function namesOf(W) {
+    const by = new Map();
+    for (const r of W.rows) {
+      const t = M.root(r.t), n = by.get(t) || { t, prem: 0, up: 0, down: 0, n: 0, size: 0, top: r };
+      n.prem += r.prem; n.up += r.up; n.down += r.down; n.n += 1; n.size += r.size || 0;
+      by.set(t, n);
+    }
+    return [...by.values()].map((n) => { const un = Math.max(0, n.prem - n.up - n.down), net = n.up - n.down; return { ...n, net, lean: net / n.prem, lo: (net - un) / n.prem, hi: (net + un) / n.prem, sided: (n.up + n.down) / n.prem }; }).sort((a, b) => b.prem - a.prem);
+  }
+
+  function daysOf(D) {
+    const S = M.okFeed(D.strips), U = M.okFeed(D.universe), f = S && Array.isArray(S.fields) ? S.fields : [], i = (k) => f.indexOf(k), day = M.dayOf(S), out = [];
+    const col = U ? M.column(U, "ed") : [], back = U ? M.column(U, "rd") : [], ed = new Map(U && Array.isArray(U.t) ? U.t.map((t, j) => [t, { ed: num(col[j]), rd: num(back[j]) }]) : []);
+    const j = U && day && typeof F.elapsed === "function" ? F.elapsed(U.sessionDate, U.ahead || [], day) : null;
+    if (S && S.rows && i("chg") >= 0 && i("iv30p") >= 0) {
+      for (const [t, r] of Object.entries(S.rows)) {
+        if (!Array.isArray(r) || PIN.has(t)) continue;
+        const chg = num(r[i("chg")]), iv = num(r[i("iv30p")]);
+        if (chg === null || !(iv > 0)) continue;
+        const own = ed.get(t), state = own && j !== null && U.hz ? F.earn({ ed: own.ed, rd: own.rd }, U.hz, j) : null;
+        out.push({ t, chg, iv, im: iv / YEAR, z: chg / (iv / YEAR), px: i("px") < 0 ? null : num(r[i("px")]), net: i("net") < 0 ? null : num(r[i("net")]), event: state === "reaction" || state === "unstated" });
+      }
+      if (out.length) return { rows: out.sort((a, b) => Math.abs(b.z) - Math.abs(a.z)), day, live: true };
+    }
+    if (!U || !Array.isArray(U.t)) return null;
+    const px = M.column(U, "px"), chg = M.column(U, "chg"), iv = M.column(U, "iv30p");
+    U.t.forEach((t, q) => { const c = num(chg[q]), v = num(iv[q]); if (c === null || !(v > 0) || PIN.has(t)) return; const own = ed.get(t), state = own && U.hz ? F.earn({ ed: own.ed, rd: own.rd }, U.hz, 0) : null; out.push({ t, chg: c, iv: v, im: v / YEAR, z: c / (v / YEAR), px: num(px[q]), net: null, event: state === "reaction" || state === "unstated" }); });
+    return out.length ? { rows: out.sort((a, b) => Math.abs(b.z) - Math.abs(a.z)), day: U.sessionDate, live: false } : null;
+  }
+
+  function addedOf(D) {
+    const P = M.okFeed(D.pulse), own = P && P.oiChange && Array.isArray(P.oiChange.rows) ? P.oiChange.rows : null;
+    if (!own) return null;
+    const rows = own.filter((r) => r && num(r.diff) > 0 && (!M.isDay(r.exp) || !P.sessionDate || r.exp > P.sessionDate)).map((r) => ({ k: r.oc, t: r.t, cp: r.cp, what: contract(r, P.sessionDate), exp: r.exp, strike: r.k, diff: r.diff, was: num(r.prevOi), now: num(r.currOi), vol: num(r.vol), trades: num(r.trades), px: num(r.avgPx) }));
+    return { rows: rows.sort((a, b) => b.diff - a.diff), day: P.sessionDate, gone: own.length - rows.length };
+  }
+
+  function netSaid(m) {
+    if (!m || !m.total) return null;
+    const top = m.layers[0].slice().sort((a, b) => b.v - a.v).find((n) => n.id !== "s:~");
+    if (!top) return null;
+    const names = new Map();
+    for (const p of m.paths) if (p.ids[0] === top.id && p.ids[2] !== "n:~") names.set(p.ids[2], (names.get(p.ids[2]) || 0) + p.v);
+    const lead = [...names].sort((a, b) => b[1] - a[1])[0], bull = top.bull / (top.v || 1), word = bull >= 0.6 ? "bullish" : bull <= 0.4 ? "bearish" : "mixed";
+    return short(top.full || top.label) + " takes " + F.pct(top.v / m.total, 0) + " of the sided premium, " + word + (lead && m.layers[0].length > 1 ? "; " + lead[0].slice(2) + " leads it." : ".");
+  }
+
+  K.view("flow", (panel, kit) => {
+    const { D } = kit, LX = window.FlowsUI;
+    panel.querySelector("#mkNet").classList.add("is-lead");
+    const host = h("div", { class: "mk-net" }), nbody = kit.body("Net");
+    nbody.append(host);
+    let beam = null;
+
+    function paths() {
+      const m = beam && beam.model();
+      if (!m) return;
+      const label = new Map(m.layers.flat().map((n) => [n.id, n.full || n.label])), last = m.layers[3][0] && m.layers[3][0].id.startsWith("o:bu") ? "Lean" : "Ends";
+      const rows = m.paths.slice().sort((a, b) => b.v - a.v).map((p) => ({ k: p.key, a: label.get(p.ids[0]), b: label.get(p.ids[1]), c: label.get(p.ids[2]), d: label.get(p.ids[3]), v: p.v, tone: p.lean === "bull" ? 1 : p.lean === "bear" ? -1 : 0 }));
+      kit.sheet("net", "Every path of the network", times(rows.length, "path") + ", " + usd(m.total), (box) => {
+        const at = (key, t, min, fr, get) => ({ k: key, t, l: true, min, w: `minmax(${min}px, ${fr}fr)`, by: get, first: "asc", f(n, r) { T.put(n, get(r)); } });
+        T.table(box, { label: "Paths of the flow network", scroll: true, sorts: true, key: (r) => r.k, cols: () => [
+          { ...at("c", "Name", 70, 1, (r) => r.c), lead: true }, at("a", "Sector", 90, 1.2, (r) => r.a), at("b", "Side", 96, 1, (r) => r.b), at("d", last, 66, 0.8, (r) => r.d),
+          { k: "v", t: "Premium", min: 70, by: (r) => r.v, f(n, r) { T.put(n, usd(r.v), r.tone ? (r.tone > 0 ? "up" : "down") : null); } },
+          T.cell.text((r) => F.pct(r.v / m.total, 1), { k: "s", t: "Share", min: 48, by: (r) => r.v }),
+        ] }).set(rows);
+      });
+    }
+
+    const lean = (o = {}) => T.cell.range((r) => ({ v: r.lean, lo: r.lo, hi: r.hi }), { min: 62, w: "minmax(62px, 1fr)", half: 1, p: 1, said: "Bullish less bearish premium; the brackets hold premium with no stated side", ...o });
+    const sided = (n, r) => { if (n.mkK === r.k) return; n.mkK = r.k; n.replaceChildren(h("span", { class: "mk-ct" }, r.what)); };
+    const what = (w) => ({ k: "ct", t: "Contract", l: true, min: w > 440 ? 150 : 92, w: "minmax(92px, 1fr)", p: 0, f: sided });
+
+    const big = kit.list(kit.body("Big"), {
+      label: "Largest flagged names", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", " + usd(r.prem) + " flagged in " + times(r.n, "window") + ". Open its page.", fill: [24, 28],
+      cols: (w, coarse) => [
+        T.cell.name({ min: w > 440 ? 150 : 72, fr: 1.2, firm: w > 440 || coarse }),
+        T.cell.text((r) => usd(r.prem), { k: "pr", t: "Flagged", min: 56, by: (r) => r.prem }),
+        lean(),
+        w > 440 ? T.cell.money((r) => r.net, { k: "net", t: "Net", min: 66, p: 3 }) : null,
+        w > 440 ? T.cell.text((r) => count(r.size), { k: "sz", t: "Contracts", min: 58, p: 4, by: (r) => r.size }) : null,
+        T.cell.text((r) => String(r.n), { k: "n", t: "Windows", min: 48, p: 2, by: (r) => r.n }),
+      ],
+    }, { title: "Flagged premium by name", word: "more names", few: 6 });
+
+    const win = kit.list(kit.body("Win"), {
+      label: "Largest flagged windows", key: (r) => r.k, href: (r) => kit.open(r.t), said: (r) => r.t + " " + r.what + ", " + usd(r.prem) + ". Open its page.", fill: [24, 28],
+      cols: (w) => [
+        T.cell.name({ min: 66, fr: 0.7, firm: false }), what(w),
+        T.cell.text((r) => usd(r.prem), { k: "pr", t: "Premium", min: 56, by: (r) => r.prem }),
+        w > 440 ? T.cell.range((r) => ({ v: r.prem ? r.net / r.prem : null, lo: (r.net - r.none) / r.prem, hi: (r.net + r.none) / r.prem }), { min: 70, w: "minmax(70px, 0.8fr)", half: 1, p: 3 }) : null,
+        w > 440 ? T.cell.text((r) => (r.size === null ? null : count(r.size)), { k: "sz", t: "Contracts", min: 58, p: 4 }) : null,
+        T.cell.text((r) => (r.at ? F.time(r.at, false) : null), { k: "at", t: "TRT", min: 36, p: 2, by: (r) => r.at }),
+      ],
+    }, { title: "Flagged windows", word: "more windows", few: 6 });
+
+    const days = kit.list(kit.body("Days"), {
+      label: "Moves against the implied day", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", " + F.px(Math.abs(r.z), 1) + " implied days. Open its page.", fill: [24, 28],
+      cols: (w, coarse) => [
+        T.cell.name({ min: w > 440 ? 150 : 72, fr: 1.2, firm: w > 440 || coarse }),
+        w > 440 ? T.cell.price((r) => r.px, { p: 4 }) : null,
+        T.cell.day((r) => r.chg, { p: 0 }),
+        T.cell.implied((r) => ({ v: r.chg, im: r.im }), { l: true, t: "Implied day", min: 64, w: "minmax(64px, 1fr)", p: 1 }),
+        T.cell.text((r) => F.px(Math.abs(r.z), 1) + "\u00d7", { k: "zx", t: "", min: 34, p: 0, by: (r) => Math.abs(r.z), why: (r) => (r.event ? "Reported since the last close" : null) }),
+      ],
+    }, { title: "Moves against the implied day", word: "more names", few: 6 });
+
+    const oi = kit.list(kit.body("Oi"), {
+      label: "Open interest added", key: (r) => r.k, href: (r) => kit.open(r.t), said: (r) => r.t + " " + r.what + ", " + count(r.diff) + " contracts added. Open its page.", fill: [24, 28],
+      cols: (w) => [
+        T.cell.name({ min: 66, fr: 0.7, firm: false }), what(w),
+        T.cell.text((r) => "+" + count(r.diff), { k: "df", t: "Added", min: 48, by: (r) => r.diff }),
+        w > 440 ? T.cell.text((r) => (r.vol === null ? null : count(r.vol)), { k: "vl", t: "Volume", min: 48, p: 4 }) : null,
+        w > 440 ? T.cell.text((r) => (r.px === null ? null : F.px(r.px, 2)), { k: "px", t: "Average price", min: 80, p: 5 }) : null,
+        T.cell.text((r) => (r.now === null ? null : count(r.now)), { k: "nw", t: "Now open", min: 54, p: 2, by: (r) => r.now }),
+      ],
+    }, { title: "Open interest added", word: "more contracts", few: 6 });
+
+    function network(st) {
+      if (!beam && LX.netBeam) beam = LX.netBeam.mount(host, { open: paths });
+      if (!beam) return;
+      const A = M.okFeed(D.alerts);
+      beam.take(A, A ? null : { state: M.unread(D.alerts) ? "failed" : "pending", reason: M.unread(D.alerts) ? "The flagged windows could not be read." : D.alerts === undefined ? "Reading the flagged windows." : "No window has been published yet." });
+      if (st) beam.sectors(M.okFeed(D.universe));
+      const said = netSaid(beam.model());
+      kit.say("Net", said || "Flow network");
+    }
+
+    function flagged() {
+      const W = windowsOf(D);
+      if (!W || !W.rows.length) { for (const id of ["Big", "Win"]) if (!kit.gone(kit.body(id), "alerts", "Flagged windows")) kit.hush(kit.body(id), "Nothing flagged in this read"); return; }
+      kit.back(kit.body("Big"), big);
+      kit.back(kit.body("Win"), win);
+      const names = namesOf(W), a = names[0], b = W.rows[0], when = F.day(W.day);
+      kit.say("Big", a.t + " took " + F.pct(a.prem / W.total, 0) + " of " + usd(W.total) + " flagged.");
+      kit.note("Big", when);
+      kit.say("Win", "Largest: " + b.t + " $" + F.strike(b.strike) + " " + kind(b.cp) + ", " + usd(b.prem) + ".");
+      kit.note("Win", b.at ? F.time(b.at) : "");
+      big.set(names);
+      win.set(W.rows);
+    }
+
+    function moved() {
+      const m = daysOf(D);
+      if (!m) { if (D.strips !== undefined && D.universe !== undefined) kit.gone(kit.body("Days"), M.unread(D.universe) ? "universe" : "strips", "Moves against the implied day"); return; }
+      kit.back(kit.body("Days"), days);
+      const a = m.rows[0];
+      kit.say("Days", a.t + (a.chg >= 0 ? " rose " : " fell ") + F.px(Math.abs(a.z), 1) + " implied days.");
+      kit.note("Days", F.int(m.rows.length) + " names, " + F.day(m.day));
+      days.set(m.rows);
+    }
+
+    function added() {
+      const m = addedOf(D);
+      if (!m || !m.rows.length) { if (!kit.gone(kit.body("Oi"), "pulse", "Open interest")) kit.hush(kit.body("Oi"), "No contract gained open interest"); return; }
+      kit.back(kit.body("Oi"), oi);
+      const a = m.rows[0];
+      kit.say("Oi", a.t + " $" + F.strike(a.strike) + " " + kind(a.cp) + " added " + count(a.diff) + " contracts.");
+      kit.note("Oi", F.day(m.day) + " close");
+      oi.set(m.rows);
+    }
+
+    return {
+      paint(changed) {
+        if (changed.has("alerts") || changed.has("universe") || !beam) network(changed.has("universe") || M.unread(D.universe));
+        if (changed.has("alerts")) flagged();
+        if (changed.has("strips") || changed.has("universe")) moved();
+        if (changed.has("pulse")) added();
+      },
+    };
+  });
+
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { marketFlow: Object.freeze({ windowsOf, namesOf, daysOf, addedOf, netSaid, contract }) }));
+})();
