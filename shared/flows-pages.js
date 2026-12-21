@@ -827,7 +827,8 @@ const boardBody = (key, { status, body, label }) => `
     </div>
     ${key === "watch" ? "" : '<div class="bd-map" id="bdMap" hidden></div>'}
     <div class="bd-empty" id="bdEmpty" hidden></div>
-  </section>
+  </section>${key === "watch" ? "" : `
+  <i hidden data-defer="plane" data-src="${v("/assets/js/flows-plane.js")}"></i>`}
 `;
 
 export function sidePage({ username = "", side = "long" } = {}) {
@@ -1597,6 +1598,7 @@ export function macroPage({ username = "", live = false } = {}) {
     styles: MACRO_STYLES,
     scripts: MACRO_SCRIPTS,
     body: macroBody(glyph, { live }) + `
+  <i hidden data-defer="macro-charts" data-src="${v("/assets/js/flows-macro-scene.js")}"></i>
   <i hidden data-defer="macro-charts" data-src="${v(MACRO_DEFER)}"></i>`,
   });
 }

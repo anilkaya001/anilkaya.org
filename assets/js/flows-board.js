@@ -24,6 +24,15 @@
   const modHead = mod.querySelector(".ui-mod-h");
   if (!statusEl || !body || !headRow || !table || !emptyHost) return;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const LUX = document.body.dataset.lux === "1" && UI.lux ? UI.lux : null;
+  const planeHost = LUX && !WATCH ? h("div", { class: "bd-plane-p" }) : null, planeList = planeHost ? h("div", { class: "bd-plane-k" }) : null;
+  let plane = null;
+  if (planeHost) {
+    const card = h("section", { class: "ui-card bd-plane", "aria-labelledby": "bdPlaneT" }, h("header", { class: "ui-mod-h" }, h("h2", { class: "ui-mod-t", id: "bdPlaneT" }, "Score against money"), h("span", { class: "bd-plane-s" }, "net premium, log scale")), planeHost, planeList);
+    const duo = h("div", { class: "bd-duo" });
+    mod.before(duo);
+    duo.append(mod, card);
+  }
 
   const SIDE_WORD = { long: "Bullish", short: "Bearish", watch: "Watchlist" }[side];
   const EARNINGS_SOON_DAYS = 20;
@@ -309,6 +318,17 @@
     return svg;
   }
 
+  function sparkCell(row) {
+    const v = LUX.unspark(row.spark);
+    if (!v || v.length < 3) return h("span", { class: "bd-dash", title: "No closes on this row" }, DASH);
+    const W = 68, H = 24, step = (W - 6) / (v.length - 1), pts = v.map((y, i) => (2 + i * step).toFixed(1) + "," + (H - 3 - y * (H - 6)).toFixed(1));
+    const svg = s("svg", { class: "bd-spark", width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Closes over " + v.length + " sessions, now " + Math.round(v[v.length - 1] * 100) + "% of the way from their low to their high" });
+    s("polyline", { points: pts.join(" ") }, svg);
+    const [x, y] = pts[pts.length - 1].split(",");
+    s("circle", { cx: x, cy: y, r: 1.9 }, svg);
+    return svg;
+  }
+
   function stripCell(row) {
     if (st.trackState === "loading") return h("span", { class: "bd-dash is-wait" }, DASH);
     const vals = lastFive(row);
@@ -442,6 +462,7 @@
     { key: "s", label: "Score", sort: { first: "desc", get: (row) => num(row.s) }, cell: scoreCell },
     { key: "cnv", label: "Conv", title: "Conviction", sort: { first: "desc", get: (row) => num(row.cnv) }, cell: convCell },
     { key: "px", label: "Price", title: "Last price and today's change; sorts by the change", sort: { first: "desc", get: (row) => num(row.chg) }, cell: priceCell },
+    ...(LUX ? [{ key: "spark", label: "42 days", title: "Closes of the last 42 sessions", cell: sparkCell }] : []),
     { key: "strip", label: "5d", title: "Score over the last five scored sessions", cell: stripCell },
     { key: "netPrem", label: "Premium", title: "Net premium of the ranking session", sort: { first: "desc", get: (row) => num(row.netPrem) }, cell: (row) => cellText(fmtMoney(row.netPrem), "bd-n" + (row.__premLive ? " is-live" : ""), { "data-tone": toneOf(row.netPrem) }) },
     { key: "hm", label: "Move", title: "One standard deviation of 30-day implied volatility over the board's horizon", sort: { first: "desc", get: (row) => num(row.hm) }, cell: moveCell },
@@ -875,7 +896,7 @@
     const held = rows.filter((r) => r && r.hy === true).length;
 
     const clearedChip = UI.gaugeChip({
-      ring: scored ? Math.min(1, cleared / scored) : null, color: "--label-1", value: F.int(cleared), label: "Cleared",
+      ring: scored ? Math.min(1, cleared / scored) : null, color: "--label-1", value: F.int(cleared), label: LUX && scored ? "cleared of " + F.int(scored) + " names scored" : "Cleared",
       info: () => ({
         title: "Cleared the band", asOf,
         lead: cleared + " of " + (scored ?? "?") + " scored names cleared " + (band === null ? "the dead band" : "the ±" + band + " band") + " on this side" +
@@ -1766,6 +1787,7 @@
       paintHead();
       paintRows(false);
       paintHero();
+      paintPlane();
       setView(st.view);
       setStale(UI.staleness(payload, Date.now(), { subject: WATCH ? "This list" : "This board" }));
       loadExtras();
@@ -1787,6 +1809,22 @@
       n.title = named + (n.dataset.sec ? " \u00b7 " + n.dataset.sec : "");
     }
   }).catch(() => {});
+
+  function paintPlane() {
+    if (!planeHost) return;
+    UI.defer("plane", { when: "visible", el: planeHost, label: "The score plane" }).then(() => {
+      const P = window.FlowsUI.plane, rowOf = (t) => [...body.children].find((r) => r.dataset.flip === t);
+      if (!plane) {
+        planeHost.replaceChildren();
+        plane = P.mount(planeHost, { side, onPick: (t) => location.assign(readerHref(t)), onHover: (t) => { for (const r of body.querySelectorAll(".is-lit")) r.classList.remove("is-lit"); const r = t && rowOf(t); if (r) r.classList.add("is-lit"); } });
+        body.addEventListener("pointerover", (e) => { const r = e.target.closest && e.target.closest(".bd-row"); plane.at(r && r.dataset.flip ? r.dataset.flip : null); });
+        body.addEventListener("pointerleave", () => plane.at(null));
+        body.addEventListener("focusin", (e) => { const r = e.target.closest && e.target.closest(".bd-row"); plane.at(r && r.dataset.flip ? r.dataset.flip : null); });
+      }
+      plane.take(st.rows);
+      P.sectors(planeList, st.rows, side === "short");
+    }).catch(() => {});
+  }
 
   render();
 })();

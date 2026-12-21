@@ -407,7 +407,7 @@
     if (!c) {
       if (!el.about) {
         el.about = UI.infoButton("the strategy lab", aboutInfo);
-        hero.querySelector(".tl-t").append(el.about);
+        (titleEl ? titleEl.closest(".tl-t") : hero).append(el.about);
       }
       return;
     }
@@ -434,7 +434,7 @@
     }
     if (!el.about || !el.about.isConnected) {
       el.about = UI.infoButton("the strategy lab", aboutInfo);
-      hero.querySelector(".tl-t").append(el.about);
+      (titleEl ? titleEl.closest(".tl-t") : hero).append(el.about);
     }
   }
   const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);

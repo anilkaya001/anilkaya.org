@@ -4,7 +4,7 @@
   if (!UI || !UI.lux || UI.floes) return;
   const { h, F, clamp } = UI, LUX = UI.lux, { css } = LUX;
   const DASH = UI.DASH, MID = " " + UI.MID + " ", TAU = Math.PI * 2;
-  const SMALL = 1000, WATER = 2.5, SHORE = 2.5, THICK = 5, FULL = 0.4, NAMES = 6, ROUNDS = 220, SETTLED = 0.008;
+  const SMALL = 1000, WATER = 2.5, SHORE = 2.5, THICK = 5, FULL = 0.4, NAMES = 6, ROUNDS = 40, SETTLED = 0.0004, SETTLES = 5;
   const CORNER = { p: 0.73621, q: 0.40879, m: 0.204396 };
   const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 
@@ -42,17 +42,64 @@
     return out.length > 2 ? out : P;
   }
 
+  function split(P, a, b, c, tag) {
+    const out = [], n = P.length;
+    for (let i = 0; i < n; i++) {
+      const p = P[i], q = P[(i + 1) % n], u = a * p[0] + b * p[1] - c, v = a * q[0] + b * q[1] - c;
+      if (u <= 0) out.push(u < 0 || v <= 0 ? p : [p[0], p[1], tag]);
+      if (u < 0 && v > 0) { const t = u / (u - v); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, tag]); }
+      else if (u > 0 && v < 0) { const t = u / (u - v); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2]]); }
+    }
+    return out;
+  }
   function power(S, w, region) {
     return S.map((p, i) => {
-      let P = region;
+      let P = region.map((v) => [v[0], v[1], -1]);
       const pp = p[0] * p[0] + p[1] * p[1];
       for (let j = 0; j < S.length && P.length > 2; j++) {
         if (j === i) continue;
         const q = S[j];
-        P = clip(P, 2 * (q[0] - p[0]), 2 * (q[1] - p[1]), q[0] * q[0] + q[1] * q[1] - pp + w[i] - w[j]);
+        P = split(P, 2 * (q[0] - p[0]), 2 * (q[1] - p[1]), q[0] * q[0] + q[1] * q[1] - pp + w[i] - w[j], j);
       }
-      return P;
+      return P.length > 2 ? P : [];
     });
+  }
+  function solve(A, b) {
+    const n = b.length;
+    for (let i = 0; i < n; i++) {
+      let k = i;
+      for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[k][i])) k = r;
+      if (Math.abs(A[k][i]) < 1e-12) return null;
+      [A[i], A[k]] = [A[k], A[i]]; [b[i], b[k]] = [b[k], b[i]];
+      for (let r = i + 1; r < n; r++) { const f = A[r][i] / A[i][i]; if (!f) continue; for (let c = i; c < n; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; }
+    }
+    for (let i = n - 1; i >= 0; i--) { let v = b[i]; for (let c = i + 1; c < n; c++) v -= A[i][c] * b[c]; b[i] = v / A[i][i]; }
+    return b;
+  }
+  function weigh(S, T, region) {
+    const n = S.length, w = new Array(n).fill(0), sizes = (C) => C.map((P) => (P.length > 2 ? areaOf(P) : 0));
+    let C = power(S, w, region), got = sizes(C), gap = got.reduce((m, v, i) => m + Math.abs(v - T[i]), 0);
+    const floor = 0.4 * Math.min(...got, ...T);
+    if (!(floor > 0)) return { C, w, gap: Infinity };
+    for (let r = 0; r < ROUNDS && gap > SETTLED * T.reduce((x, v) => x + v, 0); r++) {
+      const H = Array.from({ length: n - 1 }, () => new Array(n - 1).fill(0));
+      for (let i = 0; i < n; i++) C[i].forEach((p, e) => {
+        const j = p[2];
+        if (j < 0) return;
+        const q = C[i][(e + 1) % C[i].length], k = Math.hypot(q[0] - p[0], q[1] - p[1]) / (2 * Math.hypot(S[i][0] - S[j][0], S[i][1] - S[j][1]));
+        if (i < n - 1) { H[i][i] += k; if (j < n - 1) H[i][j] -= k; }
+      });
+      const step = solve(H, T.slice(0, n - 1).map((t, i) => t - got[i]));
+      if (!step) break;
+      let t = 1, moved = false;
+      while (t > 1e-5) {
+        const next = w.map((v, i) => v + (i < n - 1 ? step[i] * t : 0)), D = power(S, next, region), a = sizes(D), g = a.reduce((m, v, i) => m + Math.abs(v - T[i]), 0);
+        if (Math.min(...a) > floor && g <= (1 - t / 2) * gap) { for (let i = 0; i < n; i++) w[i] = next[i]; C = D; got = a; gap = g; moved = true; break; }
+        t /= 2;
+      }
+      if (!moved) break;
+    }
+    return { C, w, gap };
   }
   function squarify(shares, x, y, w, h2) {
     const out = [], A = w * h2;
@@ -82,30 +129,14 @@
       while (k > 0.05 && !holds(E, mid[0] + (x - mid[0]) * k, mid[1] + (y - mid[1]) * k, 0.5)) k *= 0.86;
       return [mid[0] + (x - mid[0]) * k + (i % 3) * 0.01, mid[1] + (y - mid[1]) * k + (i % 2) * 0.01];
     });
-    const w = T.map((t) => t / Math.PI / 3);
-    let best = null, least = Infinity;
-    for (let r = 0; r < ROUNDS; r++) {
-      let C = power(S, w, region);
-      for (let i = 0; i < n; i++) if (C[i].length > 2) {
-        S[i] = centreOf(C[i]);
-        const near = edges(C[i]).reduce((m, [a, b2, c]) => Math.min(m, c - a * S[i][0] - b2 * S[i][1]), Infinity);
-        w[i] = Math.min(w[i], near * near);
-      }
-      C = power(S, w, region);
-      const got = C.map((P) => (P.length > 2 ? areaOf(P) : 0));
-      let off = 0;
-      for (let i = 0; i < n; i++) off += Math.abs(got[i] - T[i]);
-      off /= 2 * A;
-      if (off < least && got.every((v) => v > 0)) { least = off; best = C; }
-      if (off < SETTLED) break;
-      for (let i = 0; i < n; i++) {
-        let nn = Infinity;
-        for (let j = 0; j < n; j++) if (j !== i) nn = Math.min(nn, (S[i][0] - S[j][0]) ** 2 + (S[i][1] - S[j][1]) ** 2);
-        const f = clamp(T[i] / Math.max(got[i], T[i] * 0.05), 0.4, 3), root = Math.sqrt(w[i]) * f;
-        w[i] = clamp(root * root, 0.01, nn);
-      }
+    let got = weigh(S, T, region);
+    for (let r = 0; r < SETTLES; r++) {
+      const next = got.C.map((P, i) => (P.length > 2 ? centreOf(P) : S[i])), tried = weigh(next, T, region);
+      if (!(tried.gap <= Math.max(got.gap, SETTLED * 4 * A))) break;
+      for (let i = 0; i < n; i++) S[i] = next[i];
+      got = tried;
     }
-    return best || power(S, w, region);
+    return got.C;
   }
 
   function floe(P, r) {
@@ -122,6 +153,7 @@
     return p;
   }
 
+  const neat = (v) => { const e = 10 ** Math.floor(Math.log10(Math.max(v, 1))), m = v / e; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e; };
   const leanOf = (net, sided) => (isNum(net) && isNum(sided) && sided > 0 ? clamp(net / sided, -1, 1) : null);
   function namesOf(t, measure) {
     const flagged = t.basis !== "session", x = t.sess;
@@ -138,15 +170,23 @@
     const val = (t) => { const v = window.FlowsUI.floor.valueOf(t, measure); return isNum(v) ? Math.abs(v) : 0; };
     const groups = M.groups.map((g) => { const tiles = g.tiles.filter((t) => val(t) > 0).sort((a, b) => val(b) - val(a)); return { id: g.id, tiles, v: tiles.reduce((a, t) => a + val(t), 0) }; }).filter((g) => g.v > 0).sort((a, b) => b.v - a.v);
     const total = groups.reduce((a, g) => a + g.v, 0), field = [[0, 0], [W, 0], [W, H], [0, H]], tiles = [];
-    const lands = groups.length ? pack(field, groups.map((g) => g.v)) : [];
+    const ring = (area, d) => area + 3.9 * Math.sqrt(area) * d + 4 * d * d, land = (g, c) => g.tiles.reduce((a, t) => a + ring(val(t) * c, WATER), 0);
+    let lo = 0, hi = W * H / Math.max(total, 1e-9);
+    for (let k = 0; k < 40; k++) { const c = (lo + hi) / 2; if (groups.reduce((a, g) => a + ring(land(g, c), SHORE), 0) > W * H) hi = c; else lo = c; }
+    const per = (lo + hi) / 2, limit = neat(SMALL / per), lands = groups.length ? pack(field, groups.map((g) => ring(land(g, per), SHORE))) : [];
     groups.forEach((g, gi) => {
-      const land = inset(lands[gi], SHORE);
-      if (land.length < 3) return;
-      const cells = pack(land, g.tiles.map(val));
+      const land2 = inset(lands[gi], SHORE);
+      if (land2.length < 3) return;
+      const need = g.tiles.map((t) => ring(val(t) * per, WATER));
+      let cells = pack(land2, need);
+      if (g.tiles.length > 1) {
+        const seen = cells.map((P) => { const q = P.length > 2 ? inset(P, WATER) : []; return q.length > 2 ? areaOf(q) : 0; });
+        cells = pack(land2, need.map((v, i) => { const want = val(g.tiles[i]) * per; return want < 60 ? v : v + clamp(want - seen[i], -0.35 * want, 0.6 * want); }));
+      }
       g.tiles.forEach((t, i) => {
-        const cell = cells[i], true_ = val(t) / total * W * H, P = cell && cell.length > 2 ? tidy(inset(cell, WATER), 3) : [];
+        const cell = cells[i], true_ = val(t) * per, P = cell && cell.length > 2 ? tidy(inset(cell, WATER), 3) : [];
         if (P.length < 3 || areaOf(P) < 6) return;
-        const [cx, cy] = centreOf(P), r = clamp(Math.sqrt(areaOf(P)) * 0.13, 2, 18), s = { id: t.id, label: t.label, t, group: g.id, v: val(t), share: val(t) / total, poly: P, edge: edges(P), box: boxOf(P), pz: -cy, cx, cy, r, area: true_, small: true_ < SMALL, plates: [], lean: t.lean ? t.lean.ratio : null };
+        const [cx, cy] = centreOf(P), r = clamp(Math.sqrt(areaOf(P)) * 0.13, 2, 18), s = { id: t.id, label: t.label, t, group: g.id, v: val(t), share: val(t) / total, poly: P, edge: edges(P), box: boxOf(P), pz: -cy, cx, cy, r, area: true_, small: val(t) < limit, plates: [], lean: t.lean ? t.lean.ratio : null };
         const nm = t.group === "rest" ? { rows: [], many: 0 } : namesOf(t, measure), keep = o.phone ? (true_ > 9000 ? 3 : 0) : true_ > 5200 ? NAMES : 0;
         const top = nm.rows.slice(0, keep), left = s.v - top.reduce((a, r2) => a + r2.v, 0);
         s.many = nm.many;
@@ -165,7 +205,7 @@
     });
     const small = tiles.filter((s) => s.small).sort((a, b) => b.v - a.v);
     const at = (x, y) => { const s = tiles.find((q) => holds(q.edge, x, y, 0)); return s ? { tile: s, plate: s.plates.find((p) => holds(p.edge, x, y, 0)) || null } : null; };
-    return { tiles, small, total, W, H, at, view: { yaw: 0, pitch: 0 }, scale: "linear", measure };
+    return { tiles, small, total, per, limit, W, H, at, view: { yaw: 0, pitch: 0 }, scale: "linear", measure };
   }
 
   const tone = (r) => (r === null || !r ? ["--lx-ice", 0.1] : [r > 0 ? "--lx-jade" : "--lx-ember", 0.1 + 0.66 * Math.pow(clamp(Math.abs(r) / FULL, 0, 1), 0.72)]);
@@ -268,7 +308,7 @@
   };
 
   function labels(g, s, measure) {
-    if (s.group === "rest") { write(g, s.poly, s.edge, [[{ s: s.label, px: 13, w: 500, c: "--label-2" }, { s: amount(measure, s.v), px: 20, w: 500, c: "--label-2" }, { s: pctOf(s.share) + MID + "names no class reads", px: 11, lh: 1.5 }], ...classSets(s, measure, "").slice(2)]); return; }
+    if (s.group === "rest") { write(g, s.poly, s.edge, [[{ s: s.label, px: 13, w: 500, c: "--label-2" }, { s: amount(measure, s.v), px: 20, w: 500, c: "--label-2" }, { s: pctOf(s.share) + MID + "names no class reads", px: 11, lh: 1.5, c: "--label-3" }], ...classSets(s, measure, "").slice(2)]); return; }
     if (!s.plates.length) { write(g, s.poly, s.edge, classSets(s, measure, s.many > 1 ? F.num(s.many) + " names" : "")); return; }
     const rest = s.plates.find((p) => !p.name), big = s.plates.reduce((a, p) => (areaOf(p.poly) > areaOf(a.poly) ? p : a));
     let done = Boolean(rest) && write(g, rest.poly, rest.edge, classSets(s, measure, F.num(rest.more) + " more names").slice(0, 5));
@@ -328,7 +368,7 @@
     g.lineWidth = 2; g.strokeStyle = rim; g.stroke(disc);
     g.lineWidth = 1; g.strokeStyle = css("--lx-land-2", 0.16); g.beginPath(); g.arc(c, c, R - 4, 0, TAU); g.stroke();
     g.lineCap = "round"; g.lineWidth = 2.5; g.strokeStyle = css("--lx-white", 0.5); g.beginPath(); g.arc(c, c, R - 9, Math.PI * 1.1, Math.PI * 1.36); g.stroke();
-    return { times: (Math.PI * R * R / sum) / (SC.W * SC.H / SC.total), at: (x, y) => tiles.find((s) => holds(s.edge, x, y, 0)) || null, sum, most: items[0].share };
+    return { times: (Math.PI * R * R / sum) / SC.per, at: (x, y) => tiles.find((s) => holds(s.edge, x, y, 0)) || null, sum, most: items[0].share };
   }
 
   function sided(M, n) {
@@ -357,7 +397,7 @@
       const draw = (id) => lens(cv, SC, { hover: id });
       const got = draw(null);
       if (got) {
-        cap.textContent = "Each class under " + F.pct(Math.max(0.001, SMALL / (SC.W * SC.H)), 1) + " of the total, " + Math.round(got.times) + " times larger";
+        cap.textContent = "Classes under " + amount(SC.measure, SC.limit) + (SC.measure === "volume" ? " contracts" : "") + ", drawn " + Math.round(got.times) + " times larger";
         cv.setAttribute("aria-label", "The " + SC.small.length + " smallest classes, drawn " + Math.round(got.times) + " times larger than the field: " + SC.small.slice(0, 6).map((s) => s.label + " " + amount(SC.measure, s.v)).join(", "));
         let last = null;
         pickLens = (ev) => { const r = cv.getBoundingClientRect(), s = got.at(ev.clientX - r.left, ev.clientY - r.top); const id = s ? s.id : null; if (id === last) return; last = id; draw(id); o.hover(s ? s.t : null); };

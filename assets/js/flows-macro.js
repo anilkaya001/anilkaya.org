@@ -24,6 +24,8 @@
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const root = $("mc");
   if (!root) return;
+  const LUX = document.body.dataset.lux === "1" && Boolean(U.lux);
+  const scene = () => (LUX ? window.FlowsUI.macroScene || null : null);
 
   const VIEWS = ["overview", "rates", "fx", "commod", "crypto", "futures", "odds", "season"];
   const FITS = { L: 1600, M: 1100, S: 700 };
@@ -74,19 +76,31 @@
   const pend = () => `<p class="mc-pend">${esc(lack())}${S.bad && !S.pending ? ' <button type="button" class="mc-all" aria-label="Retry the macro read">Retry</button>' : ""}</p>`;
   const sparkOf = (pts) => (S.painters ? S.painters.spark(pts) : `<svg class="mc-svg s" aria-hidden="true"></svg>`);
   const pointsOf = (spark) => (Array.isArray(spark) ? spark.map((p) => (Array.isArray(p) ? p[1] : p)).filter((v) => num(v) !== null) : []);
-  const put = (m, html) => { const b = $("mcB-" + m); if (b) b.innerHTML = html; };
+  const put = (m, html) => {
+    const b = $("mcB-" + m), X = scene();
+    if (!b) return;
+    b.innerHTML = html;
+    if (X) b.querySelectorAll(".mc-ar").forEach((el) => X.strip(el, JSON.parse(el.dataset.v)));
+  };
   const monthOf = (label) => (typeof label === "string" ? label.replace(/^([A-Z][a-z]{2}) (\d{2})$/, "$1 20$2") : "");
-  const srcSet = (m, text) => { const s = $("mcS-" + m); if (s) s.textContent = text; };
+  const srcSet = (m, text) => {
+    const s = $("mcS-" + m);
+    if (!s) return;
+    s.textContent = LUX ? (text === srcNightly() ? "" : String(text).replace(/^Nightly, |^Read /, "").replace(/\.$/, "")) : text;
+    if (LUX) s.title = text;
+  };
 
   function tile(k, valueHtml, chgHtml, date, spark, title) {
     const when = date && date !== asOf() ? date : "";
+    const [name, month] = String(k).split(" · ");
+    if (LUX) return `<div class="mc-tile" title="${esc(title || "")}">${spark && spark.length > 2 ? `<span class="mc-ar" data-v="${esc(JSON.stringify(spark))}" aria-hidden="true"></span>` : ""}<span class="k">${esc(name)}</span><span class="v">${valueHtml}</span><span class="cd"><span class="c">${chgHtml}</span><span class="d">${esc([month, when].filter(Boolean).join(", "))}</span></span></div>`;
     return `<div class="mc-tile" title="${esc(title || "")}"><span class="k">${esc(k)}</span><span class="v">${valueHtml}</span><span class="cd"><span class="c">${chgHtml}</span><span class="d">${esc(when)}</span></span><span class="s">${spark ? sparkOf(spark) : ""}</span></div>`;
   }
   const seriesTile = (name, s, dp = 2) => {
     if (!s) return tile(name, DASH, "", "", null);
     if (s.status !== "ok") return tile(name, dashEl(s.why || s.status), "", "", null);
     const ch = s.chg1 !== undefined ? chg(s.chg1) : chg(s.chgPrev);
-    return tile(name, px(s.last[1], dp), ch, F.day(s.last[0]), pointsOf(s.spark), s.chg1 === undefined && s.interval === "monthly" ? say("commodities.monthly") : "");
+    return tile(name, px(s.last[1], dp), ch, LUX && s.interval === "monthly" ? F.day(s.last[0]).slice(0, 3) + ", monthly" : F.day(s.last[0]), pointsOf(s.spark), s.chg1 === undefined && s.interval === "monthly" ? say("commodities.monthly") : "");
   };
 
   function paintHero() {
@@ -96,7 +110,8 @@
       if (!el) return;
       el.querySelector(".mc-cv").innerHTML = v;
       el.querySelector(".mc-cc").innerHTML = c;
-      el.querySelector(".mc-cs").textContent = s || "";
+      const day = LUX && /(?:as of|[Rr]ead) ([A-Z][a-z]{2} \d{1,2}|\d{2}:\d{2})/.exec(s || "");
+      el.querySelector(".mc-cs").textContent = LUX ? (day && day[1] !== asOf() ? day[1] + (day[1].includes(":") ? " TRT" : "") : "") : s || "";
       el.title = title || "";
     };
     if (!m) {
@@ -146,11 +161,46 @@
     srcSet("eq", srcNightly());
   }
 
+  const YEARS = { "3month": 0.25, "2year": 2, "5year": 5, "7year": 7, "10year": 10, "30year": 30 };
+  function paintRtScene(r) {
+    const X = scene(), rows = r.curve.filter((c) => YEARS[c[0]] && num(c[1]) !== null), bps = (v) => (num(v) === null ? dashEl("dates") : F.signed(v, 0) + " bp");
+    const facts = [["2s10s", bps(r.spreads.s2s10)], ["3m10y", bps(r.spreads.s3m10)], ["Fed funds", Array.isArray(r.fedFunds) && num(r.fedFunds[0]) !== null ? px(r.fedFunds[0], 2) + "%" : dashEl("failed")]];
+    put("rt", `<div class="mc-curve"></div><div class="mc-facts">${facts.map(([k, v]) => `<span><small>${k}</small><b>${v}</b></span>`).join("")}</div>`);
+    srcSet("rt", rows.length ? say("src.nightly", { date: F.day(rows[0][2]) }) : srcNightly());
+    if (!X || rows.length < 2) return;
+    const back = rows.find((c) => c[4]), far = rows.find((c) => c[6]), lines = [{ k: "now", v: rows.map((c) => c[1]) }];
+    if (back) lines.push({ k: F.day(back[4]), v: rows.map((c) => num(c[3])) });
+    if (far) lines.push({ k: F.day(far[6]).slice(0, 3) + " " + far[6].slice(0, 4), v: rows.map((c) => num(c[5])) });
+    X.curve($("mcB-rt").querySelector(".mc-curve"), { pts: rows.map((c) => ({ k: MATS[c[0]], y: YEARS[c[0]] })), lines, fmt: (v) => px(v, 2) + "%" });
+  }
+
+  const HORIZON = [["Stocks", [["ES", "S&P"], ["NQ", "Nasdaq"], ["RTY", "Russell"], ["YM", "Dow"]]], ["Rates", [["ZT", "2-year"], ["ZN", "10-year"], ["ZB", "Bond"]]], ["Energy", [["CL", "Crude"], ["NG", "Gas"]]], ["Metals", [["GC", "Gold"], ["SI", "Silver"], ["HG", "Copper"]]], ["Currencies", [["6E", "Euro"], ["6J", "Yen"]]], ["Crypto", [["BTC", "Bitcoin"], ["ETH", "Ether"], ["SOL", "Solana"]]]];
+  function paintHorizon() {
+    const X = scene(), m = S.macro, body = $("mcB-hz");
+    if (!body) return;
+    if (!m) { S.hz = null; return put("hz", pend()); }
+    const one = ([p, k]) => {
+      const coin = m.crypto && m.crypto[p], x = coin || (m.futures && m.futures.products ? m.futures.products[p] : null);
+      if (!x || x.status !== "ok" || num(x.chg1) === null || !(num(x.rv21) > 0)) return null;
+      const day = x.rv21 / Math.sqrt(coin ? 365 : 252);
+      return { k, name: PRODUCT_NAMES[p] || k, z: x.chg1 / day, day, said: F.pct(x.chg1, Math.abs(x.chg1) < 0.0095 ? 2 : 1, true) };
+    };
+    const groups = HORIZON.map(([k, list]) => ({ k, items: list.map(one).filter(Boolean) })).filter((g) => g.items.length);
+    srcSet("hz", srcNightly());
+    if (!X || !groups.length) return;
+    if (S.hz && body.contains(S.hz.host)) { S.hz.chart.set({ groups }); return; }
+    const host = document.createElement("div");
+    host.className = "mc-hz";
+    body.replaceChildren(host);
+    S.hz = { host, chart: X.columns(host, { groups }) };
+  }
+
   function paintRt() {
     const m = S.macro;
     if (!m) return put("rt", pend());
     const r = m.rates;
     if (!r || r.status !== "ok") return put("rt", `<p class="mc-note">${esc(say("state.withheld", { reason: why(r ? r.why : "failed") }))}</p>`);
+    if (LUX) return paintRtScene(r);
     const rows = ["2year", "10year", "30year"].map((k) => {
       const row = r.curve.find((c) => c[0] === k);
       if (!row) return `<div class="mc-row"><span>${MATS[k]}</span><span class="r">${DASH}</span><span class="r"></span><span></span></div>`;
@@ -182,7 +232,8 @@
       return tile(p, px(n.last[1], PAIR_DP(p)), chg(n.chg1), F.day(n.last[0]), pointsOf(n.spark));
     });
     const br = m.fx.breadth;
-    put("fx", `<div class="mc-tiles">${tiles.join("")}</div><p class="mc-line">${br ? esc(say("fx.breadth", { up: br.up, n: br.n })) : esc(say("fx.breadth.few"))}</p><p class="mc-note">${esc(say("fx.nodxy"))}</p>`);
+    if (LUX) put("fx", `<div class="mc-tiles">${tiles.join("")}</div><p class="mc-dx" title="${esc((br ? say("fx.breadth", { up: br.up, n: br.n }) : say("fx.breadth.few")) + " " + say("fx.nodxy"))}">Dollar up against${br ? `<i style="--n:${br.n};--up-n:${br.up}" aria-hidden="true"><i></i></i><b>${br.up} of ${br.n}</b>` : ` ${dashEl("failed")}`}</p>`);
+    else put("fx", `<div class="mc-tiles">${tiles.join("")}</div><p class="mc-line">${br ? esc(say("fx.breadth", { up: br.up, n: br.n })) : esc(say("fx.breadth.few"))}</p><p class="mc-note">${esc(say("fx.nodxy"))}</p>`);
     srcSet("fx", S.live.board ? srcLive(S.live.board) : srcNightly());
   }
 
@@ -195,7 +246,7 @@
       gc && gc.status === "ok" ? tile("Gold · " + monthOf(gc.label), px(gc.last[1], 2), chg(gc.chg1), F.day(gc.last[0]), pointsOf(gc.spark), say("commodities.gold")) : tile("Gold", dashEl(gc ? gc.why || gc.status : "failed"), "", "", null),
       seriesTile("Copper", c.copper)];
     const monthly = [c.wti, c.brent, c.copper].some((x) => x && x.status === "ok" && x.interval === "monthly");
-    put("cm", `<div class="mc-tiles">${tiles.join("")}</div>${monthly ? `<p class="mc-note">${esc(say("commodities.monthly"))}</p>` : ""}`);
+    put("cm", `<div class="mc-tiles">${tiles.join("")}</div>${monthly && !LUX ? `<p class="mc-note">${esc(say("commodities.monthly"))}</p>` : ""}`);
     srcSet("cm", srcNightly());
   }
 
@@ -221,8 +272,41 @@
   const priceOf = (mk) => `<span class="mc-chip${mk.thin ? " warn" : ""}" title="${esc(say("odds.price", { p: F.pct(mk.price, 0) }) + (mk.thin ? " " + say("odds.thin") : ""))}">${mk.resolved ? "Resolved " : ""}${F.pct(mk.price, 0)}${mk.thin ? " ○" : ""}</span>`;
   const evWhen = (e) => `${F.day(F.trtDay(e.at))} ${F.time(e.at)}`;
 
+  function aheadOf() {
+    const listed = S.ahead && S.ahead.length ? S.ahead : eventsOf(), sets = [];
+    for (const e of listed.filter((r) => Date.parse(r.at) > Date.now())) {
+      const last = sets[sets.length - 1], raw = typeof e.prevRaw === "string" ? e.prevRaw : "", prev = num(e.prev);
+      const item = { name: e.event.replace(/^.+ - /, ""), full: e.event, was: prev === null ? null : px(prev, Number.isInteger(prev) ? 0 : 1) + (raw.endsWith("%") ? "%" : "") };
+      if (last && last.at === e.at) last.items.push(item); else sets.push({ at: e.at, items: [item] });
+    }
+    return sets;
+  }
+
+  function paintAhead() {
+    const sets = aheadOf(), bet = (S.macro.odds && Array.isArray(S.macro.odds.unmatched) ? S.macro.odds.unmatched : []).concat(eventsOf().flatMap((e) => e.markets)).find((k) => num(k.price) !== null);
+    let day = "";
+    const list = sets.map((g) => {
+      const d = F.day(F.trtDay(g.at)), said = d === day ? "" : `<b>${esc(d)}</b>`;
+      day = d;
+      return `<li style="--n:${g.items.length}"><time>${said}${esc(F.time(g.at).replace(/ TRT$/, ""))}</time><div>${g.items.map((i) => `<p title="${esc(i.full)}"><span>${esc(i.name)}</span>${i.was === null ? `<em title="No earlier figure in the feed">${DASH}</em>` : `<em><small>was</small> ${esc(i.was)}</em>`}</p>`).join("")}</div></li>`;
+    });
+    put("cal", (list.length ? `<ol class="mc-next">${list.join("")}</ol>` : `<p class="mc-note">${esc(say("odds.none"))}</p>`)
+      + (bet ? `<div class="mc-bet" title="${esc(say("odds.price", { p: F.pct(bet.price, 1) }) + (bet.resolves ? " Resolves " + F.day(F.trtDay(bet.resolves)) + "." : ""))}"><b>${F.pct(bet.price, 1)}</b><p>${esc(bet.question)} <small>${esc(bet.outcome)}, as bettors price it</small></p></div>` : ""));
+    srcSet("cal", sets.length ? "TRT" : srcNightly());
+  }
+
+  async function loadAhead() {
+    try {
+      const res = await fetch("/api/flows/events", { credentials: "same-origin" }), body = res.ok ? await res.json() : null;
+      const rows = body && body.macro && Array.isArray(body.macro.rows) ? body.macro.rows : [];
+      S.ahead = rows.filter((r) => r && typeof r.event === "string" && Date.parse(r.at) > 0).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    } catch { S.ahead = null; }
+    if (S.macro) { paintAhead(); fitAll(); }
+  }
+
   function paintCalOverview() {
     if (!S.macro) return put("cal", pend());
+    if (LUX) return paintAhead();
     const ev = eventsOf().slice(0, 6);
     if (!ev.length) return put("cal", `<p class="mc-note">${esc(say("odds.none"))}</p>`);
     const rows = ev.map((e) => {
@@ -238,7 +322,7 @@
     if (!mv) return put("mv", pend());
     if (mv.status !== "ok") return put("mv", `<p class="mc-note">${esc(say("state.withheld", { reason: why(mv.why || mv.status) }))}</p>`);
     const row = (r) => `<div class="mc-row"><span><a href="/flows/ticker/?t=${encodeURIComponent(r[0])}"><b>${esc(r[0])}</b></a></span><span class="r">${px(r[1], 2)}</span><span class="r">${num(r[2]) === null ? dashEl("unit") : chg(r[2])}</span><span class="r"><small>${r[3] === null ? DASH : esc(F.int(r[3]))}</small></span></div>`;
-    const list = (name, rows) => `<p class="mc-line"><b>${name}</b></p><div class="mc-rows">${rows.slice(0, 3).map(row).join("")}</div>`;
+    const list = (name, rows) => `<p class="mc-line"><b>${name}</b></p><div class="mc-rows">${rows.slice(0, LUX ? 5 : 3).map(row).join("")}</div>`;
     put("mv", list("Gainers", mv.gainers) + list("Losers", mv.losers) + (mv.unit === "unknown" ? `<p class="mc-note">${esc(say("movers.unit"))}</p>` : ""));
     srcSet("mv", srcNightly());
   }
@@ -503,7 +587,7 @@
   }
 
   const PAINT = {
-    eq: paintEq, rt: paintRt, fx: paintFxOverview, cm: paintCmOverview, cr: paintCrOverview, cal: paintCalOverview, mv: paintMv,
+    ...(LUX ? { hz: paintHorizon } : {}), eq: paintEq, rt: paintRt, fx: paintFxOverview, cm: paintCmOverview, cr: paintCrOverview, cal: paintCalOverview, mv: paintMv,
     curve: paintCurve, sprd: paintSprd, ff: paintFf, ind: paintInd, fxg: paintFxGrid, fxc: paintFxChart, cmg: paintCmGrid,
     crp: paintCrPairs, crc: paintCrChart, crw: paintCrWhales, fub: paintFuBoard, fuc: paintFuCurve, ful: paintFuLarge,
     odc: paintOdds, sef: paintSeasonFunds, sep: paintSeasonScreen,
@@ -566,7 +650,7 @@
     const sub = $("mcSub");
     let entries = [];
     if (fit === "XS") entries = kept.map((m) => [m.dataset.m, m.dataset.short]);
-    else if (hidden.length) entries = [["", "Main modules"], ...hidden.map((m) => [m.dataset.m, m.dataset.short])];
+    else if (hidden.length) entries = [["", LUX ? "Markets" : "Main modules"], ...hidden.map((m) => [m.dataset.m, m.dataset.short])];
     if (fit === "XS" && (S.solo === null || !kept.some((m) => m.dataset.m === S.solo))) S.solo = kept.length ? kept[0].dataset.m : null;
     if (fit !== "XS" && S.solo !== null && !hidden.some((m) => m.dataset.m === S.solo)) S.solo = null;
     mods.forEach((m) => { m.classList.toggle("is-off", (fit !== "XS" && S.solo === null && !shown.includes(m)) || (S.solo !== null && S.solo !== m.dataset.m) || DROPPED[fit].includes(m.dataset.m)); if (S.solo === m.dataset.m) m.setAttribute("data-on", ""); else m.removeAttribute("data-on"); });
@@ -666,6 +750,16 @@
   }
 
   function init() {
+    if (LUX) {
+      const first = $("mcV-overview"), sec = document.createElement("section");
+      sec.className = "ui-card ui-mod mc-mod";
+      sec.id = "mcM-hz";
+      sec.dataset.m = "hz";
+      sec.dataset.short = "Moves";
+      sec.setAttribute("aria-labelledby", "mcMT-hz");
+      sec.innerHTML = '<header class="ui-mod-h"><h2 class="ui-mod-t" id="mcMT-hz">Every market in its own typical days</h2><span class="ui-mod-sp"></span><span class="mc-src" id="mcS-hz"></span></header><div class="mc-body" id="mcB-hz"></div>';
+      first.prepend(sec);
+    }
     const hash = /(?:^|[#&])view=([a-z]+)/.exec(location.hash);
     const start = hash && VIEWS.includes(hash[1]) ? hash[1] : "overview";
     document.querySelectorAll(".mc-tab").forEach((t) => {
@@ -687,6 +781,7 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden && S.liveOn && Date.now() - S.liveAt >= LIVE_EVERY_MS) loadLive(needed()); });
     selectView(start, false);
     U.defer("macro-charts", { when: "idle" });
+    if (LUX) { S.ahead = null; loadAhead(); }
     const boot = () => loadMacro().then(() => loadLive(needed())).then(() => { schedule(); restoreFocus(); S.refocus = false; });
     root.addEventListener("click", (e) => { if (!S.pending && e.target.closest(".mc-body .mc-all")) { S.refocus = true; boot(); } });
     boot();
