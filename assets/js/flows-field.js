@@ -14,7 +14,7 @@
 
   const S = {
     field: null, cols: null, live: null, m: null, windows: null, session: null, series: null, uni: null,
-    lens: "move", since: "read", view: "map", filter: null, sel: -1, hover: -1, figure: -1, minute: null, playing: false,
+    lens: "move", since: "read", view: "map", filter: null, sel: -1, hover: -1, figure: -1, goal: null, zGoal: 1, minute: null, playing: false,
     cam: { x: 0, y: 0, z: 1 }, fit: null, v: null, spot: null, shape: "", W: 0, H: 0, dpr: 1, min: 1.2, small: false, rects: [],
     look: null, seq: 0, values: [], held: null, px: [], chg: [], rank: {}, links: [], ties: null, cloud: null, flares: [], embers: [], arrivals: [],
     sectorAt: [], sectorValue: [], groupBox: [], groupValue: [], hubSaid: null, stay: new Set(), placed: [], paints: 0, ink: null, painter: null, faults: {},
@@ -96,6 +96,10 @@
     }
     S.sectorValue = f.sectors.map((_, k) => M.middle(S.values.filter((v, i) => f.sec[i] === k && (S.m.fresh && use !== null && (S.lens === "move" || S.lens === "flow") ? !S.held[i] : true))));
     S.groupValue = f.groups.map((g) => M.middle(g.m.map((i) => (S.held[i] ? NaN : S.values[i]))));
+    const count = (own) => own.filter((i) => inside(i)).length, all = f.sectors.map(() => []);
+    f.sec.forEach((s, i) => { if (all[s]) all[s].push(i); });
+    S.sectorSaid = f.sectors.map((_, k) => (S.filter ? F.int(count(all[k])) + (count(all[k]) === 1 ? " name" : " names") : S.sectorValue[k] === null ? "" : lens.say(S.sectorValue[k])));
+    S.groupSaid = f.groups.map((g, k) => (S.filter ? count(g.m) + " of " + g.m.length : S.groupValue[k] === null ? "" : lens.say(S.groupValue[k])));
     const hub = rep ? rep.hub : S.live ? S.live.hub : {};
     const rows = M.HUB_FUNDS.map((t) => { const x = hub[t], chg = x && real(x.chg) ? x.chg : null; return chg === null ? null : { t, v: F.pct(chg, 2, true), up: chg }; }).filter(Boolean);
     S.hubSaid = rows.length ? (S.small ? rows.slice(0, 2) : rows) : [];
@@ -114,7 +118,7 @@
   }
 
   function target() {
-    const f = S.field, n = f.n, lens = lensNow(), kin = S.sel >= 0 ? new Set([S.sel, ...f.partners[S.sel].map(([j]) => j)]) : null, live = byFlow(), rad = live ? flowSpot().rad : f.r, odd = M.rare(S.values.map((v) => M.strengthOf(lens, v)), (i) => S.held[i] !== 1);
+    const f = S.field, n = f.n, lens = lensNow(), hold = mix(0.26, 0.6, soft(2, 5, S.zGoal)), kin = S.sel >= 0 ? new Set([S.sel, ...f.partners[S.sel].map(([j]) => j)]) : null, live = byFlow(), rad = live ? flowSpot().rad : f.r, odd = M.rare(S.values.map((v) => M.strengthOf(lens, v)), (i) => S.held[i] !== 1);
     const t = { rgb: new Float32Array(n * 3), glow: new Float32Array(n), alpha: new Float32Array(n), rad: new Float32Array(n), ring: new Float32Array(n), halo: null };
     for (let i = 0; i < n; i++) {
       const p = M.strengthOf(lens, S.values[i]), has = real(p), held = S.held[i] === 1, size = has ? Math.abs(p) : 0;
@@ -123,7 +127,7 @@
       let a = has ? 0.62 + 0.38 * soft(0.05, 0.5, size) : 0.4, g = M.glowOf(lens, p) * (held ? 0.18 : 0.22 + 0.78 * soft(0.5, 0.96, odd(p)));
       if (held) a *= 0.78;
       if (S.filter && !inside(i)) { a = 0.1; g = 0; }
-      if (kin && !kin.has(i)) { a *= 0.26; g *= 0.1; } else if (kin) a = Math.max(a, 0.85);
+      if (kin && !kin.has(i)) { a *= hold; g *= hold * 0.4; } else if (kin) a = Math.max(a, 0.85);
       t.alpha[i] = a;
       t.glow[i] = g;
       t.rad[i] = rad[i];
@@ -200,6 +204,7 @@
     S.rects = boxes();
     const peek = $("fldPeek"), open = !peek.hidden && !S.small, all = open ? S.rects.slice(0, -1) : S.rects;
     const full = bestFit(all.filter((r) => r.w > 0)), beside = open ? bestFit(S.rects) : full, to = beside.s0 >= full.s0 * 0.78 ? beside : full, from = S.fit;
+    S.goal = to;
     const settle = () => {
       const sizes = N.sectorSizes(S.inkX, S, S.small), v = M.viewOf({ ...to }, { x: 0, y: 0, z: 1 }), lit = S.look ? Float64Array.from(S.look.glow) : null;
       S.sectorAt = M.sectorSpots(S.field, S.spot, v, sizes, S.rects, lit, S.small);
@@ -249,12 +254,13 @@
     const out = [], f = S.field, at = (i) => (i >= 0 && i < f.n ? [S.spot.x[i], S.spot.y[i]] : [0, 0]);
     const hub = f.hub, hx = hub * S.spot.A * S.v.s, hy = hub * S.spot.B * S.v.s;
     out.push({ x: 0, y: 0, r: Math.min(hx, hy) * 1.02, w: 1, rgb: S.ink.quiet, a: 0.4 });
-    if (S.embers.length) for (const e of S.embers) { const [x, y] = at(e.i === f.n ? -1 : e.i), r = areaR(e.p) * 1.9 + 6; out.push({ x, y, r, w: 0, glow: true, rgb: leanInk(e.lean), a: (e.i === f.n ? 0.34 : 0.6) * e.heat * (S.sel >= 0 && e.i !== S.sel ? 0.4 : 1) }); }
+    const core = Math.min(hx, hy) * 1.02;
+    for (const e of S.embers) { const mid = e.i === f.n, [x, y] = at(mid ? -1 : e.i), r = areaR(e.p) * 1.9 + 6; out.push({ x, y, r: mid ? Math.max(core * 1.25, r) : r, w: 0, glow: true, rgb: leanInk(e.lean), a: (mid ? 0.2 : 0.6) * e.heat * (S.sel >= 0 && e.i !== S.sel ? 0.4 : 1) }); }
     S.flares = [];
     const flare = (r, age) => {
-      const [x, y] = at(r.i), top = areaR(r.p) + 5, k = 1 - Math.pow(1 - age, 3), lean = M.leanOf(r), rad = top * (0.35 + 0.65 * k);
-      out.push({ x, y, r: rad, w: 1.6, rgb: leanInk(lean), a: Math.pow(1 - age, 1.4) });
-      out.push({ x, y, r: rad * 1.7, w: 0, glow: true, rgb: leanInk(lean), a: 0.85 * Math.pow(1 - age, 2) });
+      const [x, y] = at(r.i), top = areaR(r.p) + 5, k = 1 - Math.pow(1 - age, 3), lean = M.leanOf(r), mid = r.i < 0, rad = mid ? Math.sqrt(core * core + top * top * 4 * k) : top * (0.35 + 0.65 * k);
+      out.push({ x, y, r: rad, w: mid ? 2.2 : 1.6, rgb: leanInk(lean), a: Math.pow(1 - age, 1.4) });
+      if (!mid) out.push({ x, y, r: rad * 1.7, w: 0, glow: true, rgb: leanInk(lean), a: 0.85 * Math.pow(1 - age, 2) });
       S.flares.push({ key: r.key, x, y, r: rad, age, lean, said: r.p >= S.loud ? r.t + " " + F.money(r.p, false, 1) : null });
     };
     if (S.minute !== null && S.session) for (const e of M.flaresAt(S.session, S.minute)) flare(e.r, e.age);
@@ -268,7 +274,7 @@
   function paint(now) {
     if (!S.look || !S.fit || !S.painter) return;
     const v = S.v = M.viewOf(S.fit, S.cam), z = S.cam.z;
-    const gains = [0.62 + 0.38 * soft(1.4, 3, z), soft(1.8, 4.2, z) * (0.9 - 0.4 * soft(5, 9, z)), soft(4.5, 8, z) * 0.35], calm = S.sel >= 0 ? 0.3 : 1;
+    const gains = [0.62 + 0.38 * soft(1.4, 3, z), soft(1.8, 4.2, z) * (0.9 - 0.4 * soft(5, 9, z)), soft(4.5, 8, z) * 0.35], calm = S.sel >= 0 ? 0.3 : S.filter ? 0.35 : 1;
     S.links.forEach((l, k) => { l.gain = gains[k] * calm; });
     S.figure = -1;
     if (z > 4.2) {
@@ -311,18 +317,20 @@
   function fly(to, ms) {
     const from = { ...S.cam }, goal = M.held(to, S.spot), path = M.flight(from, goal, spanUnits());
     jobs.delete("coast");
+    jobs.delete("wheel");
+    S.zGoal = goal.z;
     glide("cam", ms === undefined ? clamp(240 * path.S + 180, 220, 1100) : ms, (k) => { S.cam = k >= 1 ? goal : path.at(k); }, keep);
   }
   const whole = () => fly({ x: 0, y: 0, z: 1 });
   function free() {
     const peek = $("fldPeek");
-    if (peek.hidden) return { x: S.fit.ox, y: S.fit.oy };
+    if (peek.hidden) return { x: S.goal.ox, y: S.goal.oy };
     const p = plane.getBoundingClientRect(), r = peek.getBoundingClientRect();
-    return S.small ? { x: S.W / 2, y: (r.top - p.top + 110) / 2 } : { x: Math.min(S.fit.ox, (r.left - p.left) / 2), y: S.fit.oy };
+    return S.small ? { x: S.W / 2, y: (r.top - p.top + 110) / 2 } : { x: Math.min(S.goal.ox, (r.left - p.left) / 2), y: S.goal.oy };
   }
   function reveal(i, z) {
-    const at = free(), zoom = z || S.cam.z, s = S.fit.s0 * zoom;
-    fly({ x: S.spot.x[i] + (S.fit.ox - at.x) / s, y: S.spot.y[i] + (S.fit.oy - at.y) / s, z: zoom });
+    const at = free(), zoom = z || S.cam.z, s = S.goal.s0 * zoom;
+    fly({ x: S.spot.x[i] + (S.goal.ox - at.x) / s, y: S.spot.y[i] + (S.goal.oy - at.y) / s, z: zoom });
   }
   function covered(i) {
     const x = S.v.toX(S.spot.x[i]), y = S.v.toY(S.spot.y[i]);
@@ -335,6 +343,7 @@
     S.sel = i;
     S.hover = -1;
     tie();
+    if (o.dive) S.zGoal = Math.max(S.cam.z, 5.5);
     restyle(260);
     peek();
     if (i >= 0) { label(i); status.textContent = say(i); }
@@ -373,6 +382,11 @@
   function headline() {
     const f = S.field, lens = lensNow(), vals = S.values, live = (S.lens === "move" || S.lens === "flow") && S.m.fresh, use = [];
     for (let i = 0; i < f.n; i++) if (real(vals[i]) && !(live && S.held[i])) use.push(i);
+    if (S.filter) {
+      const own = []; for (let i = 0; i < f.n; i++) if (inside(i)) own.push(i);
+      const by = f.sectors.map((name, k) => ({ name, n: own.filter((i) => f.sec[i] === k).length })).sort((a, b) => b.n - a.n)[0], ends = S.filter.map((q) => lens.say(lens.lo + (lens.hi - lens.lo) * q));
+      return [F.int(own.length) + (own.length === 1 ? " name sits" : " names sit") + " from " + ends[0] + " to " + ends[1] + ".", own.length > 1 ? by.name + " holds the most, " + F.int(by.n) + "." : ""];
+    }
     if (!use.length) return ["No " + lens.label.toLowerCase() + " figure is stored yet.", ""];
     const n = use.length, who = live ? " live names" : " names", up = use.filter((i) => vals[i] > 0).length, dn = use.filter((i) => vals[i] < 0).length;
     let best = null;
@@ -521,20 +535,37 @@
       const z = clamp(S.cam.z * k, M.ZOOM_MIN, M.ZOOM_MAX), px = S.v.planeX(x), py = S.v.planeY(y), s = S.fit.s0 * z;
       S.cam = M.held({ x: px - (x - S.fit.ox) / s, y: py - (y - S.fit.oy) / s, z }, S.spot);
       S.v = M.viewOf(S.fit, S.cam);
+      S.zGoal = z;
       wake();
     };
+    const spin = { left: 0, x: 0, y: 0 };
+    const rest = () => { if (S.sel >= 0) restyle(200); keep(); };
     plane.addEventListener("wheel", (e) => {
       if (!S.v) return;
       e.preventDefault();
       jobs.delete("cam");
       const [x, y] = spot(e), dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 200 : 1);
-      zoomAt(x, y, Math.exp(-clamp(dy, -160, 160) * (e.ctrlKey ? 0.0095 : 0.0021)));
-      keep();
+      const by = -clamp(dy, -160, 160) * (e.ctrlKey ? 0.0095 : 0.0021);
+      if (still()) { zoomAt(x, y, Math.exp(by)); rest(); return; }
+      spin.left += by;
+      spin.x = x;
+      spin.y = y;
+      if (jobs.has("wheel")) return;
+      let at = null;
+      run("wheel", (now) => {
+        const dt = at === null ? 16 : Math.min(48, now - at), take = Math.abs(spin.left) < 0.002 ? spin.left : spin.left * (1 - Math.exp(-dt / 55));
+        at = now;
+        spin.left -= take;
+        zoomAt(spin.x, spin.y, Math.exp(take));
+        if (spin.left !== 0) return true;
+        rest();
+        return false;
+      });
     }, { passive: false });
     plane.addEventListener("pointerdown", (e) => {
       if (!S.v || e.button) return;
-      jobs.delete("coast");
-      jobs.delete("cam");
+      for (const name of ["coast", "cam", "wheel"]) jobs.delete(name);
+      spin.left = 0;
       down.set(e.pointerId, spot(e));
       plane.setPointerCapture(e.pointerId);
       if (down.size === 1) { last = spot(e); moved = 0; trail = [[e.timeStamp, ...last]]; }
@@ -636,7 +667,7 @@
       if (e.key === "Escape" && !typing && S.view === "map") {
         if (S.cam.z > 1.02 || Math.abs(S.cam.x) > 1 || Math.abs(S.cam.y) > 1) { e.preventDefault(); if (S.sel >= 0 && S.cam.z <= 1.35) select(-1); whole(); } else if (S.sel >= 0) { e.preventDefault(); select(-1); cursor.focus({ preventScroll: true }); }
       } else if (e.key === " " && !typing && (el === document.body || plane.contains(el)) && S.view === "map" && S.session) { e.preventDefault(); play(!S.playing); }
-      else if (!typing && S.view === "map" && S.field && /^[a-z]$/i.test(e.key) && (el === document.body || root.contains(el))) { e.preventDefault(); root.setAttribute("data-find", ""); const q = $("fldQ"); q.focus({ preventScroll: true }); q.value = e.key.toUpperCase(); q.dispatchEvent(new Event("input")); }
+      else if (!typing && S.view === "map" && S.field && /^[a-z]$/i.test(e.key) && (el === document.body || root.contains(el))) { e.preventDefault(); root.setAttribute("data-find", ""); const q = $("fldQ"); q.focus({ preventScroll: true }); q.value = e.key; q.dispatchEvent(new Event("input")); }
     });
   }
 
@@ -646,6 +677,7 @@
     const close = () => { box.hidden = true; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); };
     const shut = () => { close(); q.value = ""; root.removeAttribute("data-find"); };
     const mark = () => { [...box.children].forEach((c, k) => { if (c.id) c.setAttribute("aria-selected", String(k === at)); }); if (hits.length) q.setAttribute("aria-activedescendant", "fldHit" + at); else q.removeAttribute("aria-activedescendant"); };
+    const away = () => { const text = q.value.trim().toUpperCase(); if (/^[A-Z][A-Z0-9.-]{0,9}$/.test(text)) location.href = "/flows/ticker/?t=" + encodeURIComponent(text); };
     const go = (i) => { shut(); if (S.view === "map") { select(i, { dive: true }); cursor.focus({ preventScroll: true }); } else { select(i); const row = $("fldList").querySelector('tr[data-i="' + i + '"]'); if (row) row.scrollIntoView({ block: "center" }); } };
     q.addEventListener("input", () => {
       const text = q.value.trim().toUpperCase();
@@ -653,14 +685,14 @@
       at = 0;
       if (!text) { close(); return; }
       box.replaceChildren(...(hits.length ? hits.map((i, k) => h("li", { class: "fld-hit", role: "option", id: "fldHit" + k, "aria-selected": "false", onpointerdown: (e) => { e.preventDefault(); go(i); } }, UI.asset ? UI.asset.mark(S.field.t[i], { size: 22 }) : h("span"), h("b", null, S.field.t[i]), h("span", null, (UI.asset && UI.asset.name(S.field.t[i])) || (S.field.sec[i] >= 0 ? S.field.sectors[S.field.sec[i]] : ""))))
-        : [h("li", { class: "fld-none", role: "option", "aria-disabled": "true" }, "Not on the field.")]));
+        : [h("li", { class: "fld-hit fld-none", role: "option", id: "fldHit0", "aria-selected": "true", onpointerdown: (e) => { e.preventDefault(); away(); } }, /^[A-Z][A-Z0-9.-]{0,9}$/.test(text) ? "Not on the field. Open " + text + " instead." : "No name matches.")]));
       box.hidden = false;
       q.setAttribute("aria-expanded", "true");
       mark();
     });
     q.addEventListener("keydown", (e) => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (hits.length) { e.preventDefault(); at = (at + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length; mark(); } }
-      else if (e.key === "Enter") { e.preventDefault(); if (hits.length) go(hits[at]); }
+      else if (e.key === "Enter") { e.preventDefault(); if (hits.length) go(hits[at]); else away(); }
       else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shut(); cursor.focus({ preventScroll: true }); }
     });
     q.addEventListener("blur", () => { close(); if (S.small && !q.value) root.removeAttribute("data-find"); });
@@ -821,7 +853,7 @@
         arrive(more);
       });
     }
-    if (UI.heartbeat) UI.heartbeat({ keys: ["strips", "alerts"], nightly: ["relations", "universe"], page: "field", onChange: (changed) => { if (changed.includes("relations") || changed.includes("universe")) { load(); return; } get("/api/flows/lk?k=" + LIVE).then((env) => { const old = new Set(S.windows ? S.windows.rows.map((r) => r.key) : []); S.env = env; if (S.minute !== null) { const m = S.minute; join(); setMinute(Math.min(m, S.session ? S.session.end : m), { force: true }); return; } join(); show(false); arrive(S.windows.rows.filter((r) => !old.has(r.key)).slice(-12)); }).catch(() => {}); } });
+    if (UI.heartbeat) UI.heartbeat({ keys: ["strips", "alerts"], nightly: ["meta"], page: "field", onChange: (changed) => { if (changed.includes("meta")) { load(); return; } get("/api/flows/lk?k=" + LIVE).then((env) => { const old = new Set(S.windows ? S.windows.rows.map((r) => r.key) : []); S.env = env; if (S.minute !== null) { const m = S.minute; join(); setMinute(Math.min(m, S.session ? S.session.end : m), { force: true }); return; } join(); show(false); arrive(S.windows.rows.filter((r) => !old.has(r.key)).slice(-12)); }).catch(() => {}); } });
   }
 
   function arrive(rows) {

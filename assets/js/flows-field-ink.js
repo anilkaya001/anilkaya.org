@@ -29,7 +29,7 @@
 
   function sectorSizes(c, S, small) {
     const font = S.font(600, small ? 13 : S.W >= 2000 ? 21 : 17), sub = S.font(500, small ? 11.5 : S.W >= 2000 ? 15 : 13);
-    return S.field.sectors.map((name) => ({ w: Math.max(width(c, font, small ? SHORT[name] || name : name), width(c, sub, "+00.0")), h: small ? 29 : S.W >= 2000 ? 44 : 37 }));
+    return S.field.sectors.map((name) => ({ w: Math.max(width(c, font, small ? SHORT[name] || name : name), width(c, sub, "00 names")), h: small ? 29 : S.W >= 2000 ? 44 : 37 }));
   }
 
   function draw(c, S) {
@@ -69,7 +69,7 @@
     if (S.hubSaid) {
       const x = v.toX(0), y = v.toY(0), rx = f.hub * spot.A * v.s, alpha = kin ? 0.4 : 1, head = S.font(500, small ? 10.5 : big ? 14 : 12), line = S.font(600, small ? 11 : big ? 15 : 13), rows = S.hubSaid, lh = small ? 13.5 : big ? 19 : 16.5;
       const w = Math.max(width(c, head, "Market"), ...rows.map((r) => width(c, line, r.t + " " + r.v))), hgt = lh * (rows.length + 1) + 2;
-      if (x > -rx && y > -rx && x < W + rx && y < H + rx) items.push({ key: "hub", kind: "hub", w, h: hgt, at: [[x - w / 2, y - hgt / 2]], paint: (o) => {
+      if (x > -rx && y > -rx && x < W + rx && y < H + rx) items.push({ key: "hub", kind: "hub", over: true, w, h: hgt, at: [[x - w / 2, y - hgt / 2]], paint: (o) => {
         const mid = o.x + w / 2, tw = width(c, head, "Market");
         say(mid - tw / 2, o.y + lh - 4, "Market", head, S.ink.l3, alpha);
         rows.forEach((r, k) => { const a = width(c, line, r.t), b = width(c, line, r.v), q = mid - (a + 6 + b) / 2, yy = o.y + lh * (k + 2) - 4; say(q, yy, r.t, line, S.ink.l2, alpha); say(q + a + 6, yy, r.v, line, r.up > 0 ? S.ink.upInk : r.up < 0 ? S.ink.downInk : S.ink.l2, alpha); });
@@ -95,7 +95,7 @@
     }
 
     if (L.far > 0.02) for (const q of S.sectorAt) {
-      const name = small ? SHORT[f.sectors[q.s]] || f.sectors[q.s] : f.sectors[q.s], fs = small ? 13 : big ? 21 : 17, head = S.font(600, fs), sub = S.font(500, small ? 11.5 : big ? 15 : 13), value = S.sectorValue[q.s], text = value === null ? "" : lens.say(value), { w, h } = q, x = v.toX(q.x) - w / 2, y = v.toY(q.y) - h / 2;
+      const name = small ? SHORT[f.sectors[q.s]] || f.sectors[q.s] : f.sectors[q.s], fs = small ? 13 : big ? 21 : 17, head = S.font(600, fs), sub = S.font(500, small ? 11.5 : big ? 15 : 13), value = S.filter ? null : S.sectorValue[q.s], text = S.sectorSaid[q.s], { w, h } = q, x = v.toX(q.x) - w / 2, y = v.toY(q.y) - h / 2;
       items.push({ key: "s" + q.s, kind: "sector", w, h, at: [[x, y]], paint: (o) => {
         const a = L.far * (kin ? 0.45 : 1), nw = width(c, head, name), left = v.toX(q.x) < W * 0.36, right = v.toX(q.x) > W * 0.64, sit = (tw) => (left ? o.x + w - tw : right ? o.x : o.x + (w - tw) / 2), tw = text ? width(c, sub, text) : 0;
         say(sit(nw), o.y + fs - 2, name, head, S.ink.l2, a);
@@ -108,7 +108,7 @@
       f.groups.forEach((g, k) => {
         const b = S.groupBox[k];
         if (!b || g.n < 3) return;
-        const x = v.toX(b.x), y = v.toY(b.y0) - 9 - b.r * v.k, a = g.a + ", " + g.b, more = g.n > 2 ? ", " + (g.n - 2) + " more" : "", value = S.groupValue[k], text = value === null ? "" : lens.say(value);
+        const x = v.toX(b.x), y = v.toY(b.y0) - 9 - b.r * v.k, a = g.a + ", " + g.b, more = g.n > 2 ? ", " + (g.n - 2) + " more" : "", value = S.filter ? null : S.groupValue[k], text = S.groupSaid[k];
         if (x < -60 || y < -20 || x > W + 60 || y > H + 40) return;
         const w1 = width(c, head, a), w2 = width(c, sub, more), w3 = text ? width(c, sub, text) + 7 : 0, w = w1 + w2 + w3;
         items.push({ key: "g" + k, kind: "group", w, h: 15, at: [[x - w / 2, y - 15], [x - w / 2, v.toY(b.y1) + 9 + b.r * v.k]], paint: (o) => {

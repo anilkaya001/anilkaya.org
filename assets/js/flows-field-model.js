@@ -377,12 +377,12 @@
       return false;
     };
     const put = (r) => each(r, (c) => { const own = grid.get(c); if (own) own.push(r); else grid.set(c, [r]); return false; });
-    const hits = (r, key) => each(r, (c) => (grid.get(c) || []).some((o) => (o.of === undefined || o.of !== key) && r.x < o.x + o.w + gap && o.x < r.x + r.w + gap && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap));
+    const hits = (r, it) => each(r, (c) => (grid.get(c) || []).some((o) => (o.of === undefined || (o.of !== it.key && !it.over)) && r.x < o.x + o.w + gap && o.x < r.x + r.w + gap && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap));
     for (const b of blocked) put(b);
     for (const it of items) {
       for (let q = 0; q < it.at.length; q++) {
         const r = { x: it.at[q][0], y: it.at[q][1], w: it.w, h: it.h };
-        if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it.key)) continue;
+        if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it)) continue;
         put(r);
         out.push({ ...it, ...r, side: q });
         break;
