@@ -360,7 +360,13 @@ const SECTIONS = {
     w = await open({ mutate, hash: "#l=A:t=NVDA;pin=250" });
     f = await facts(w.page);
     const linked = await w.page.evaluate(() => new Promise((done) => { window.FlowsUI.link.join("a test", { channel: "A", kinds: ["ticker"], clocks: [], on: (s) => done(s.value) }); setTimeout(() => done(null), 4000); }));
-    await rule("a pin and a shared selection live in one address, and each is read", () => f.strip && f.strip.target === "250.00" && linked === "NVDA");
+    await settle(w.page);
+    let q = await facts(w.page);
+    await rule("a pin and a shared selection are read from one address, and joining the selection rewrites nothing", () => f.strip && f.strip.target === "250.00" && linked === "NVDA" && q.hash === "#l=A:t=NVDA;pin=250");
+    await w.page.evaluate(() => { window.FlowsUI.link.emit("another test", { kind: "ticker", value: "AAPL", source: "test" }); });
+    await settle(w.page);
+    q = await facts(w.page);
+    await rule("the next selection writes the address from its own state, and the chart keeps its pin", () => q.hash === "#l=A:t=AAPL" && q.strip && q.strip.target === "250.00");
     await w.close();
     w = await open({ mutate, cookie: "1d|0||0" });
     f = await facts(w.page);
