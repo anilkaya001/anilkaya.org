@@ -9,6 +9,7 @@
   }
   const { h, F, isNum, DASH, MINUS, glyph } = UI;
   const C = UI.chart;
+  const LUX = document.body.dataset.lux === "1" && UI.lux ? UI.lux : null;
   const $ = (id) => document.getElementById(id);
 
   const signGlyph = (n) => (n < 0 ? MINUS : n > 0 ? "+" : "");
@@ -516,7 +517,7 @@
       if (o.vals && drawn(nums(o.vals)) >= 2) {
         const sp = h("span", { class: "mk-hc-p", "aria-hidden": "true" });
         el.append(sp);
-        jobs.push(() => C.sparkline(sp, o.vals, { area: true, height: 34, color: o.tone === "down" ? "--down" : o.tone === "up" ? "--up" : "--accent", label: o.k + " path" }));
+        jobs.push(() => LUX ? LUX.area(sp, { v: nums(o.vals).filter((v) => v !== null), top: 4, foot: 3, right: 5, k: 0.42 }) : C.sparkline(sp, o.vals, { area: true, height: 34, color: o.tone === "down" ? "--down" : o.tone === "up" ? "--up" : "--accent", label: o.k + " path" }));
       }
       return el;
     };
@@ -551,6 +552,27 @@
       node: ivr === null ? null : h("span", { class: "mk-mt", role: "img", "aria-label": "IV rank median " + pct(ivr, 0), title: "Scale 0 to 100%" }, h("i", { class: "mk-mt-f", style: { width: (Math.min(ivr, 1) * 100) + "%" } })) }));
     host.replaceChildren(...cells);
     for (const j of jobs) j();
+  }
+
+  function tideScene(host, v, ax, breadth) {
+    const el = h("div", { class: "mk-scene" }), up = h("div", { class: "mk-scene-t" }), low = h("div", { class: "mk-scene-r" }), low1 = h("div", { class: "mk-scene-rc" }), cap = h("p", { class: "mk-scene-k" });
+    const lb = okFeed(breadth), S = lb && lb.sectors, mins = S && Array.isArray(S.t) ? S.t.map((t) => F.axis(t, lb.session)) : [];
+    const rows = S && S.rows && lb.session === v.day && mins.length > 2 && mins.every((m) => m !== null)
+      ? Object.entries(S.rows).filter(([, r]) => r && r.status === "ok" && Array.isArray(r.net)).map(([k, r]) => { const net = nums(r.net); return { k: TIDE_SHORT[k] || k, v: net, end: lastOf(net) }; }).filter((r) => r.end !== null).sort((a, b) => Math.abs(b.end) - Math.abs(a.end)) : [];
+    const open = Math.min(ax.x[0], rows.length ? mins[0] : Infinity), close = Math.max(open + 390, ax.x[ax.x.length - 1]), narrow = () => host.clientWidth < 560, L = () => (narrow() ? 66 : 92), R = () => (narrow() ? 58 : 118);
+    host.append(el);
+    el.append(up);
+    let radar = null;
+    const chart = LUX.front(up, { t: ax.x, net: v.net, call: v.call, put: v.put, legs: true, open, close, now: usdS(lastOf(nums(v.net))), label: v.label + " net tide", tall: 0.7,
+      onAt: (i) => { if (!radar) return; const t = i < 0 ? null : ax.x[i]; let near = -1; if (t !== null) mins.forEach((m, k) => { if (near < 0 || Math.abs(m - t) < Math.abs(mins[near] - t)) near = k; }); radar.at(near); },
+      layout: () => ({ top: 18, foot: 20, pad: 12, left: L(), right: R() }) });
+    if (rows.length) {
+      cap.append(h("b", null, "By sector"), " net premium in each step, brighter is larger");
+      el.append(cap, low);
+      low.append(low1);
+      radar = LUX.radar(low1, { t: mins, rows, open, close, get left() { return L(); }, get right() { return R(); } });
+    }
+    return { el, destroy: () => { chart.destroy(); if (radar) radar.destroy(); el.remove(); } };
   }
 
   function paintTide(pulse, live, breadth) {
@@ -602,6 +624,7 @@
             C.part("Puts", "k"), h("b", { "data-tone": "down" }, usdS(v.put[i])),
             C.part("Net " + (usdS(v.net[i])), "k")],
       };
+      if (LUX && ax.xType === "number") { drop(); tideChart = tideScene(host, v, ax, breadth); return; }
       if (kept) { kept.set(opts); return; }
       const plot = h("div", { class: "mk-river" });
       host.append(plot, UI.legend([["--up", "ln", "Net calls"], ["--down", "ln", "Net puts"]]));

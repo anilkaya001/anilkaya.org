@@ -154,7 +154,8 @@
       const lay = o.layout ? o.layout(W, H) : {};
       const top = lay.top ?? 18, bottom = H - (lay.foot ?? 22) - (lay.pad ?? 14), left = lay.left ?? 0, right = W - (lay.right ?? 0);
       const pts = o.t.map((t, i) => ({ t, v: o.net[i], i })).filter((p) => fin(p.t) && fin(p.v));
-      const lo = Math.min(0, ...pts.map((p) => p.v)), hi = Math.max(0, ...pts.map((p) => p.v)), span = hi - lo || 1;
+      const all = pts.map((p) => p.v).concat(o.legs ? [...o.call, ...o.put].filter(fin) : []);
+      const lo = Math.min(0, ...all), hi = Math.max(0, ...all), span = hi - lo || 1;
       const x = (t) => left + ((t - o.open) / (o.close - o.open)) * (right - left);
       const y = (v) => top + ((hi - v) / span) * (bottom - top);
       return { W, H, top, bottom, left, right, pts, lo, hi, x, y, foot: lay.foot ?? 22 };
@@ -171,6 +172,14 @@
       g.beginPath(); g.moveTo(left, Math.round(zero) + 0.5); g.lineTo(right, Math.round(zero) + 0.5); g.stroke();
       g.setLineDash([]);
       curtain(g, W, H, { xs, ys, power: st.power, tone: st.tone, tall: (o.tall || 0.62) * (bottom - top + 40), gain: o.gain || 1 });
+      if (o.legs) for (const [arr, name, dash] of [[o.call, "Calls", []], [o.put, "Puts", [3, 3]]]) {
+        const leg = pts.filter((p) => fin(arr[p.i])).map((p) => [x(p.t), y(arr[p.i])]);
+        if (leg.length < 2) continue;
+        const [lx, lyy] = leg[leg.length - 1];
+        g.strokeStyle = css("--label-2", 0.62); g.lineWidth = 1; g.setLineDash(dash); g.stroke(path(leg)); g.setLineDash([]);
+        const lab = W - lx > 100 ? name + " " + usd(arr[pts[pts.length - 1].i], true) : name;
+        text(g, lab, Math.min(W - 2, lx + 9), lyy + 4, { px: size("--lx-1", 11), c: "--label-2", a: W - lx < 38 ? "right" : "left" });
+      }
       const hue = pts[pts.length - 1].v < 0 ? "--lx-ember" : "--lx-jade", line = path(xs.map((v, i) => [v, ys[i]]));
       g.save();
       g.lineCap = "round"; g.lineJoin = "round";
@@ -205,7 +214,11 @@
       glow.addColorStop(0, css(hue, 0.75)); glow.addColorStop(1, css(hue, 0));
       g.fillStyle = glow; g.fillRect(ex - 16, ey - 16, 32, 32);
       g.fillStyle = css("--lx-white"); g.beginPath(); g.arc(ex, ey, 3.2, 0, 7); g.fill();
-      if (o.now) text(g, o.now, Math.min(right - 4, ex + 9), ey + 4, { px, c: "--label-1", w: 500, a: right - ex < 40 ? "right" : "left" });
+      if (o.now) {
+        g.font = font(px, 500);
+        const beside = W - ex - 11 >= g.measureText(o.now).width;
+        text(g, o.now, beside ? ex + 9 : W - 2, beside ? ey + 4 : ey - 12, { px, c: "--label-1", w: 500, a: beside ? "left" : "right" });
+      }
       if (cur >= 0 && pts[cur]) {
         const X = xs[cur];
         g.strokeStyle = css("--label-2", 0.7); g.beginPath(); g.moveTo(Math.round(X) + 0.5, top - 10); g.lineTo(Math.round(X) + 0.5, bottom); g.stroke();
@@ -215,6 +228,7 @@
     function at(i) {
       const p = geo && geo.pts[i];
       cur = p ? i : -1;
+      if (o.onAt) o.onAt(p ? p.i : -1);
       read.hidden = !p;
       if (p) {
         const cell = (k, v) => [h("span", null, k), h("b", null, v)];
@@ -245,6 +259,39 @@
     const label = () => box.setAttribute("aria-label", (o.label || "Net tide") + ". Each ray is one step between reads: colour is its direction, brightness its size. Arrow keys read a point.");
     label();
     return { el: box, set: (next) => { o = next; label(); plot.ask(); }, destroy: () => { plot.destroy(); box.remove(); live.remove(); } };
+  }
+
+  function radar(host, first) {
+    let o = first, cur = -1;
+    const cv = surface(host, "lx-radar", (g, W, H) => {
+      const px = size("--lx-1", 11), n = o.t.length, left = o.left, right = W - o.right, rowH = H / o.rows.length, x = (t) => left + ((t - o.open) / (o.close - o.open)) * (right - left);
+      const steps = o.rows.map((r) => r.v.map((v, i) => (i && fin(v) && fin(r.v[i - 1]) ? v - r.v[i - 1] : null))), flat = steps.flat().filter(fin).map(Math.abs).sort((a, b) => a - b), most = flat[Math.floor(flat.length * 0.985)] || 1;
+      const wide = o.rows.reduce((m, r) => Math.max(m, Math.abs(r.end)), 0) || 1;
+      o.rows.forEach((r, k) => {
+        const y = k * rowH, mid = y + rowH / 2, tall = Math.max(4, rowH - 4);
+        g.fillStyle = css("--sep"); g.fillRect(left, Math.round(y + rowH) - 1, right - left, 1);
+        for (let i = 1; i < n; i++) {
+          const d = steps[k][i];
+          if (!fin(d) || !d) continue;
+          const a = Math.pow(clamp(Math.abs(d) / most, 0, 1), 0.72), x0 = x(o.t[i - 1]), w = Math.max(1, x(o.t[i]) - x0 - 0.8), hh = Math.max(1.5, tall * (0.2 + 0.8 * a));
+          g.fillStyle = css(d > 0 ? "--lx-jade" : "--lx-ember", 0.08 + 0.92 * a);
+          g.fillRect(x0, mid - hh / 2, w, hh);
+        }
+        text(g, r.k, 0, mid + px * 0.36, { px, c: "--label-2", halo: false });
+        if (o.right >= 100) {
+          const cx = right + 34, half = 22, bw = Math.max(1.5, Math.abs(r.end) / wide * half);
+          g.fillStyle = css("--sep-strong"); g.fillRect(cx, mid - 6, 1, 12);
+          g.fillStyle = css(r.end < 0 ? "--down-mark" : "--up-mark"); g.fillRect(r.end < 0 ? cx - bw : cx + 1, mid - 2, bw, 4);
+        }
+        text(g, usd(r.end, true), W, mid + px * 0.36, { px, a: "right", c: r.end < 0 ? "--down" : "--up", halo: false });
+      });
+      if (cur > 0) { const X = (x(o.t[cur - 1]) + x(o.t[cur])) / 2; g.strokeStyle = css("--label-1", 0.55); g.lineWidth = 1; g.beginPath(); g.moveTo(Math.round(X) + 0.5, 0); g.lineTo(Math.round(X) + 0.5, H); g.stroke(); }
+    });
+    cv.el.removeAttribute("aria-hidden");
+    cv.el.setAttribute("role", "img");
+    const said = () => cv.el.setAttribute("aria-label", "Net premium by sector: " + o.rows.map((r) => r.k + " " + usd(r.end, true)).join(", ") + ". Each cell is one step between reads.");
+    said();
+    return { el: cv.el, at: (i) => { if (i !== cur) { cur = i; cv.ask(); } }, set: (next) => { o = next; said(); cv.ask(); }, destroy: cv.destroy };
   }
 
   function year(host, first) {
@@ -440,6 +487,6 @@
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
-    lux: Object.freeze({ rgb, css, font, size, path, surface, text, curtain, stepsOf, front, year, gauge, term, swarm, ladder, area, unspark, relief, terrain, clamp, fin, NS }),
+    lux: Object.freeze({ rgb, css, font, size, path, surface, text, curtain, stepsOf, front, radar, year, gauge, term, swarm, ladder, area, unspark, relief, terrain, clamp, fin, NS }),
   }));
 })();

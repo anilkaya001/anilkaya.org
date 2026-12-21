@@ -507,6 +507,8 @@
     };
   }
 
+  const ICE = UI.floes && document.body.dataset.lux === "1" ? UI.floes : null;
+
   function mount(host, opts = {}) {
     if (!host) return null;
     const prev = FLOORS.get(host);
@@ -607,7 +609,7 @@
       if (M.basis === "flagged") return "Flagged windows";
       if (!M.funds) return "";
       const read = M.funds.readAt && F.when(M.funds.readAt, Date.now()) ? MID + "read " + F.when(M.funds.readAt, Date.now()) : "";
-      return (M.funds.previous ? "Previous session" : "Session") + MID + M.funds.session + read;
+      return (M.funds.previous ? "Previous session" : "Session") + MID + (ICE ? F.day(M.funds.session) : M.funds.session) + read;
     };
     const srcText = (x) => x.src.map((k) => SRC_WORD[k] || k).join(" and ");
     const metaText = (t) => {
@@ -665,15 +667,24 @@
       const best = topGroup();
       const l = leader();
       if (W < 640 && M.fundsOn && M.basis === "session" && M.funds) {
-        return (M.funds.previous ? "Previous session" : "Session") + MID + M.funds.session + (M.funds.fallback ? MID + "sector funds only" : "") + ". " + (best ? "Most premium: " + best.label + MID + money(best.prem) + "." : "");
+        return (M.funds.previous ? "Previous session" : "Session") + MID + (ICE ? F.day(M.funds.session) : M.funds.session) + (M.funds.fallback ? MID + "sector funds only" : "") + ". " + (best ? "Most premium: " + best.label + MID + money(best.prem) + "." : "");
       }
       const fl = W < 640 && M.basis !== "session" ? " flagged" : "";
       const rc = M.basis === "session" && M.rest && M.market > 0 ? " " + money(M.rest) + " (" + F.pct(M.rest / M.market, 0) + ") is in names no class read." : "";
       const top = l ? "Largest class: " + l.label + MID + (measure === "volume" ? F.num(valueOf(l, measure)) + " contracts" + fl : measure === "lean" ? "net lean " + moneyS(valueOf(l, measure)) : money(valueOf(l, measure)) + fl) + "." : "";
       return W < 640 && top ? top : (best ? "Most premium: " + groupSentence(best) + ". " : "") + (W < 640 ? "" : top + rc);
     };
-    const paintRead = () => { const s = sentence(); if (read.textContent !== s) read.textContent = s; };
+    let plate = null, readEl = null;
+    const paintRead = () => {
+      const s = sentence();
+      if (read.textContent !== s) read.textContent = s;
+      if (ICE && SC && M) ICE.readout(readEl, M, SC, hover || sel, hover ? plate : null, { stamp: M.funds && M.basis === "session" && M.funds.readAt ? F.time(M.funds.readAt) : null });
+    };
 
+    const iceSaid = () => {
+      const l = leader();
+      return SC.tiles.length + " classes as sheets of ice, " + (measure === "volume" ? F.num(SC.total) + " contracts" : money(SC.total)) + " in all. Area is " + (M.basis === "session" ? meas().nounS : meas().noun) + (l ? "; the largest is " + l.label : "") + ". Cracks mark the largest names. The tables list every class.";
+    };
     function describe() {
       if (M && M.basis === "session") {
         const bestS = topGroup();
@@ -771,6 +782,13 @@
     }
 
     function paintSide(rowsFit) {
+      if (ICE && M && SC && wide) {
+        side.hidden = false;
+        readEl = ICE.side(side, SC, M, { sel, hover: (t) => { hover = t; plate = null; paint(); paintRead(); }, pick: (t) => select(sel && sel.id === t.id ? null : t) });
+        paintRead();
+        return;
+      }
+      readEl = null;
       side.replaceChildren();
       if (!M || !wide) { side.hidden = true; return; }
       side.hidden = false;
@@ -866,6 +884,7 @@
     function paint() {
       if (dead || !ctx) return;
       paints++;
+      if (ICE) { if (SC) ICE.paint(canvas, ctx, SC, { sel: sel && sel.id, hover: hover && hover.id }); return; }
       if (!TOK) tokens();
       if (!SHADOW) SHADOW = glowSprite(BLACK, 1, 0.5);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1099,8 +1118,13 @@
       if (!M) return;
       size();
       wide = wrap.clientWidth >= 860;
-      SC = layout(M, measure, W, H, { phone: W < 640, yaw, pitch, scale: scaleId });
-      canvas.setAttribute("aria-label", describe());
+      SC = ICE ? ICE.layout(M, measure, W, H, { phone: W < 640 }) : layout(M, measure, W, H, { phone: W < 640, yaw, pitch, scale: scaleId });
+      canvas.setAttribute("aria-label", ICE ? iceSaid() : describe());
+      if (ICE) {
+        legend.querySelector(".mk-fl-heights").textContent = W < 640 ? "Area is " + (measure === "volume" ? "contracts" : measure === "lean" ? "net lean" : "premium") : "Area is " + (M.basis === "session" ? meas().nounS : meas().noun) + ". Light is net lean, by convention.";
+        paint(); placeHits(); paintSide(0); paintRead();
+        return;
+      }
       const noun = M.basis === "session" ? meas().nounS : meas().noun, fmt = (v) => (measure === "volume" ? F.num(v) + " contracts" : money(v));
       legend.querySelector(".mk-fl-heights").textContent = "Height: " + (SC.scale === "log" && SC.vMax > SC.vMin && SC.vMin > 0 ? noun + ", from " + fmt(SC.vMin) + " to " + fmt(SC.vMax) + ", squeezed to show small classes. Heights rank, not ratios" : noun + ", in proportion") + "." + (M.basis !== "session" && M.fundsOn ? " Under a dashed tile: its whole-session premium, not flagged." : "");
       scaleBtn.textContent = SC.scale === "log" ? "Use a linear scale" : "Use a log scale";
@@ -1134,6 +1158,7 @@
       const fundsNote = !M.fundsOn ? "" : M.funds ? [M.funds.previous ? "These figures are from the previous session (" + M.funds.session + "), not today's." : "", M.funds.fallback ? "Only the sector fund row could be read; each other fund says why." : ""].filter(Boolean).join(" ")
         : M.fundsWhy === "off" ? FUND_WHY.off : M.fundsWhy === "unavailable" ? "Whole-session activity was not read tonight." : "Whole-session activity has not been published yet.";
       const closing = M.basis !== "session" ? "" : !M.sweep ? "Stocks are not drawn: the market sweep was not read for this session." : M.over !== null ? "The classes read add to " + money(M.over) + " more than the feed's own market total, so no remainder is drawn." : M.market === null ? "The feed's own market total was not read, so the floor cannot say what it leaves out." : "Every dollar: the classes drawn hold " + money(M.drawn) + " of the market's " + money(M.market) + (M.rest ? "; the other " + money(M.rest) + " is in names no class read." : ".");
+      note.dataset.plain = String(ICE !== null && M.basis === "session" && Boolean(M.sweep) && M.over === null && M.market !== null && !fundsNote);
       note.textContent = [M.basis === "session" ? closing : M.uniOk ? "" : "The universe has not published, so stocks are not split by sector.", fundsNote].filter(Boolean).join(" ");
       if (M.basis === "session") fullNote.textContent = "One pillar for each index fund, index option root, sector ETF and other fund class, the ETFs and index roots outside those tables, every stock by its sector, and a last pillar for what no class read, so the floor adds to the feed's own market total for the session. The classes come from one sweep of every name the feed screens, ordered by premium. Height is the measure chosen above: by default the log of it, scaled from the smallest pillar to the largest so small classes stay visible; the linear scale keeps heights in proportion. A contract's size differs by product, so the volume heights count contracts and do not compare notionals. Colour is lean by convention: calls bought on the ask side and puts on the bid side read bullish, the reverse bearish. The lean is the net of the premium that carries a side, as a share of it, and the tint grows with it; slate only where no premium carries a side. The readout gives the share of premium that carries a side and the range of the lean if the rest went either way. The white stripe at each base is the class's share of the market's premium. Session figures are never added to flagged premium or drawn on its scale.";
       else fullNote.textContent = "One pillar for each class: the index option roots, the four index funds, the eleven sector ETFs, any other fund class that was flagged, and single stocks grouped by sector. Height is the measure chosen above on one scale across every class. Colour is lean by convention: calls on the ask side and puts on the bid side read bullish, the reverse bearish; the lean is the net of the premium that carries a side, as a share of it, the tint grows with it, and slate means no premium carried a side. Height is by default the log of the measure, scaled from the smallest pillar to the largest so small classes stay visible; the linear scale keeps heights in proportion. The white stripe at each base is the class's share of all flagged premium, the longest being the largest. A dashed tile had no flagged window." + (M.dropped ? " " + M.dropped + " rows without a premium are not drawn." : "") + (M.fundsOn ? " A fund with no flagged window also prints its whole-session premium under its name. Flagged and session figures are never added together or drawn on one scale." : "");
@@ -1155,7 +1180,7 @@
 
     let drag = null, moved = false;
     stage.addEventListener("pointerdown", (ev) => {
-      if (ev.button > 0 || !SC) return;
+      if (ICE || ev.button > 0 || !SC) return;
       drag = { x: ev.clientX, y: ev.clientY, yaw: SC.view.yaw, pitch: SC.view.pitch, id: ev.pointerId };
       moved = false;
     });
@@ -1178,15 +1203,31 @@
       placeHits();
     }
     const orbit = (dy, dp) => {
-      if (!SC) return;
+      if (ICE || !SC) return;
       yaw = clamp((yaw === null ? SC.view.yaw : yaw) + dy * DEG, -40 * DEG, 40 * DEG);
       pitch = clamp((pitch === null ? SC.view.pitch : pitch) + dp * DEG, 18 * DEG, 62 * DEG);
       relayoutLight();
     };
-    const reset = () => { yaw = null; pitch = null; if (M && SC) { relayoutLight(); } };
+    const reset = () => { yaw = null; pitch = null; if (!ICE && M && SC) { relayoutLight(); } };
     recentre.addEventListener("click", reset);
 
+    const plateAt = (ev) => { const r = canvas.getBoundingClientRect(); return SC.at(ev.clientX - r.left, ev.clientY - r.top); };
+    if (ICE) {
+      recentre.remove();
+      tableBtn.textContent = "Table";
+      tableBtn.setAttribute("aria-label", "Tables: the classes and their names");
+      hits.addEventListener("pointermove", (ev) => {
+        if (!SC || ev.pointerType === "touch") return;
+        const got = plateAt(ev), t = got ? tileOf(got.tile.id) : null, p2 = got ? got.plate : null;
+        if ((t && t.id) === (hover && hover.id) && (p2 && p2.name) === (plate && plate.name)) return;
+        const moved2 = (t && t.id) !== (hover && hover.id);
+        hover = t; plate = p2;
+        if (moved2) paint();
+        paintRead();
+      });
+    }
     const pickAt = (ev, b) => {
+      if (ICE && SC && (ev.detail > 0 || ev.pointerType)) { const got = plateAt(ev); return got ? tileOf(got.tile.id) : b ? b.__t : null; }
       if (!SC || !(ev.detail > 0 || ev.pointerType)) return b ? b.__t : null;
       const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
       const own = SC.tiles.filter((s) => x >= s.box[0] && x <= s.box[2] && y >= s.box[1] && y <= s.box[3]).sort((a, c) => a.pz - c.pz)[0];
@@ -1203,7 +1244,7 @@
       if (!el || !SC) return;
       if (ev.shiftKey && /^Arrow/.test(ev.key)) { ev.preventDefault(); orbit(ev.key === "ArrowLeft" ? -4 : ev.key === "ArrowRight" ? 4 : 0, ev.key === "ArrowUp" ? -3 : ev.key === "ArrowDown" ? 3 : 0); return; }
       if (ev.key === "r" || ev.key === "R" || ev.key === "0") { ev.preventDefault(); reset(); return; }
-      const list = M.tiles.map((t) => hits.querySelector('.mk-fl-hit[data-id="' + CSS.escape(t.id) + '"]'));
+      const list = M.tiles.map((t) => hits.querySelector('.mk-fl-hit[data-id="' + CSS.escape(t.id) + '"]')).filter(Boolean);
       const i = list.indexOf(el);
       let to = null;
       if (ev.key === "ArrowRight" || ev.key === "ArrowDown") to = list[i + 1];

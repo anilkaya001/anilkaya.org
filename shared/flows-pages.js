@@ -1212,6 +1212,7 @@ ${marketModule("mkInsidersCard", "Insiders", "mkInsiders")}
 ${marketModule("mkSeasonCard", "Seasonality", "mkSeason", { short: "Season", seg: `<div class="mk-segc" id="mkSeasonSeg"></div>` })}`)}
   </div>
   </div>
+  <i hidden data-defer="floor" data-src="${v("/assets/js/flows-floes.js")}"></i>
   <i hidden data-defer="floor" data-src="${v("/assets/js/flows-market-floor.js")}"></i>
   <i hidden data-defer="river" data-src="${v("/assets/js/flows-market-river.js")}"></i>
   <i hidden data-defer="market-below" data-src="${v("/assets/js/flows-market-below.js")}"></i>
