@@ -286,7 +286,7 @@
       by: o.by || ((r) => { const d = get(r) || {}; return known(d.v) && known(d.im) && d.im > 0 ? Math.abs(d.v / d.im) : null; }),
       f(n, r, c) {
         const d = get(r) || {}, m = impliedDay(c.w, d.v, d.im), y = Math.round(c.h / 2) + 0.5;
-        why(n, m ? "Moved " + F.px(Math.abs(m.z), 1) + " of its one-day implied move" : d.why || "No implied volatility for this name");
+        why(n, m ? "Moved " + F.px(Math.abs(m.z), 1) + " of its " + (o.unit || "one-day implied move") : d.why || "No implied volatility for this name");
         box(n, c.w, c.h, m ? [c.w, c.h, d.v, d.im].join("|") : "none" + c.w, (svg) => {
           if (!m) { s("text", { class: "lx-tx-3", x: c.w, y: f1(y + 3.5), "text-anchor": "end", text: DASH }, svg); return; }
           const tone = toneOf(d.v), base = Math.round(m.c) + 0.5;
@@ -296,6 +296,26 @@
           s("path", { class: "lx-halo", d: `M${f1(m.at)} ${y - 5}V${y + 5}`, stroke: hue(tone), "stroke-width": 6, "stroke-opacity": 0.2, fill: "none" }, svg);
           s("path", { d: `M${f1(m.at)} ${y - 5}V${y + 5}`, stroke: hot(tone), "stroke-width": 2, fill: "none" }, svg);
           if (m.past) s("path", { d: d.v > 0 ? `M${c.w - 4} ${y - 3}l3 3l-3 3` : `M4 ${y - 3}l-3 3l3 3`, fill: "none", stroke: hot(tone), "stroke-width": 1.2 }, svg);
+        });
+      },
+    }),
+
+    rug: (get, o = {}) => ({
+      k: "rg", t: "Low to high", min: 84, w: "minmax(84px, 0.8fr)", ...o,
+      by: o.by || ((r) => { const d = get(r) || {}, vs = (d.values || []).filter(known); return L.shareBelow(vs, vs[vs.length - 1]); }),
+      f(n, r, c) {
+        const d = get(r) || {}, vs = (d.values || []).filter(known), v = isNum(d.v) !== null ? d.v : vs.length ? vs[vs.length - 1] : null, off = vs.length < 3 || v === null;
+        why(n, off ? d.why || "No history to place it in" : "At or above " + F.pct(L.shareBelow(vs, v), 0) + " of its " + vs.length + " " + (o.of || "closes"));
+        box(n, c.w, c.h, off ? "none" + c.w : [c.w, c.h, v, vs.length, vs[0], vs[vs.length - 1]].join("|"), (svg) => {
+          const up = clamp(Math.round(c.h * 0.36), 7, 12), y = Math.round((c.h + up) / 2) + 0.5;
+          if (off) { s("text", { class: "lx-tx-3", x: c.w, y: f1(c.h / 2 + 4), "text-anchor": "end", text: DASH }, svg); return; }
+          const lo = Math.min(...vs, v), hi = Math.max(...vs, v), X = (q) => 1 + (q - lo) / ((hi - lo) || 1) * (c.w - 3), by = ["", "", "", ""];
+          for (const [px, k] of L.rugBins(vs, X)) by[Math.min(4, k) - 1] += "M" + (px + 0.5) + " " + y + "v" + -up;
+          by.forEach((p, i) => { if (p) s("path", { class: "lx-rug", "data-n": i + 1, d: p }, svg); });
+          s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}` }, svg);
+          const at = Math.round(X(v)) + 0.5, line = `M${at} ${y}v${-up - 3}`;
+          s("path", { class: "lx-halo", d: line, stroke: hue("white"), "stroke-width": 6, "stroke-opacity": 0.2, fill: "none" }, svg);
+          s("path", { d: line, stroke: hot("white"), "stroke-width": 2, fill: "none" }, svg);
         });
       },
     }),

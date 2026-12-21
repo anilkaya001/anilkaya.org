@@ -1609,11 +1609,10 @@ export function macroPage({ username = "", live = false } = {}) {
     active: "macro",
     username,
     chrome: false,
-    chart: true,
     styles: MACRO_STYLES,
     scripts: MACRO_SCRIPTS,
-    body: macroBody(glyph, { live }) + `
-  <i hidden data-defer="macro-charts" data-src="${v(MACRO_DEFER)}"></i>`,
+    body: macroBody({ live }) + `
+  <i hidden data-defer="macro-views" data-src="${v(MACRO_DEFER)}"></i>`,
   });
 }
 
@@ -2078,7 +2077,7 @@ const LUX_NAME = `\n<script src="${v("/assets/js/flows-lux-name.js")}" defer></s
 const LUX_MARKET = `\n<script src="${v("/assets/js/flows-lux-market.js")}" defer></script>`;
 const LUX_BOARD = `\n<script src="${v("/assets/js/flows-lux-board.js")}" defer></script>`;
 const LUX_MACRO = `\n<script src="${v("/assets/js/flows-lux-macro.js")}" defer></script>`;
-const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, market: LUX_MARKET, macro: LUX_MACRO, long: LUX_BOARD, short: LUX_BOARD, watch: LUX_BOARD });
+const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, market: LUX_MARKET, macro: LUX_MACRO, rotation: LUX_MACRO, positioning: LUX_MACRO, events: LUX_MACRO, political: LUX_MACRO, long: LUX_BOARD, short: LUX_BOARD, watch: LUX_BOARD });
 const LUX_READS = "universe?cols=t,sec,chg,iv30p,ed,rd";
 
 export const DESIGN_PAGES = Object.freeze([
