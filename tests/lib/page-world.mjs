@@ -115,6 +115,7 @@ export const SPECS = [
   { id: "unusual", fn: "unusualPage", url: "/flows/unusual/" },
   { id: "events", fn: "eventsPage", url: "/flows/events/" },
   { id: "moves", fn: "movesPage", url: "/flows/moves/" },
+  { id: "field", fn: "fieldPage", url: "/flows/field/" },
   { id: "rotation", fn: "rotationPage", url: "/flows/rotation/" },
   { id: "waterfall", fn: "waterfallPage", url: "/flows/waterfall/" },
   { id: "flows2", fn: "flows2Page", url: "/flows/2/" },

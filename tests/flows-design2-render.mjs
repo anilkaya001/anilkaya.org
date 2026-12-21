@@ -89,11 +89,11 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
   eq(DESIGN_PAGES.filter((k) => !covered.has(k)), [], "every page on DESIGN_PAGES is rendered by a spec of this suite");
   eq([...new Set(DESIGN_PAGES)].length, DESIGN_PAGES.length, "DESIGN_PAGES names each page once");
   eq(designShell(PAGES.notFoundPage(), true) !== PAGES.notFoundPage(), DESIGN_PAGES.includes("doc"), "the not-found page follows the public documents");
-  eq(DESIGN_PAGES.length, 24, "twenty-four page keys are listed: every Flows shell page, the sign-in page and the public documents, the not-found page among them");
+  eq(DESIGN_PAGES.length, 25, "twenty-five page keys are listed: every Flows shell page, the sign-in page and the public documents, the not-found page among them");
   eq(ALL.filter((spec) => !DESIGN_PAGES.includes(designPageOf(render(spec)))).map((s) => s.id), [], "NO FLOWS PAGE IS LEFT IN THE CURRENT DESIGN WITH THE SWITCH ON");
 }
 
-const OPEN = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_2: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on" };
+const OPEN = { FLOWS_MOVES: "on", FLOWS_FIELD: "on", FLOWS_ROTATION: "on", FLOWS_2: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on" };
 const routes = (rows) => {
   const table = createRouter(rows({
     currentFlowsUser: async (request) => { const who = request.headers.get("X-Test-User"); return who ? { username: who } : null; },

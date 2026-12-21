@@ -361,7 +361,7 @@ async function judgePhone(browser, opts = {}) {
   await page.waitForTimeout(420);
   await settle(page);
   say((await state(page)).lens === "vol", "phone: a swipe of the strip changes the lens: " + (await state(page)).lens);
-  const L = await lights(page), big = L.map((l, i) => ({ ...l, i })).filter((l) => l.r > 4 && l.y > 200 && l.y < 560).sort((a, b) => b.r - a.r)[0];
+  const L = await lights(page), big = L.map((l, i) => ({ ...l, i })).filter((l) => l.r > 3 && l.y > 520 && l.y < 640).sort((a, b) => b.r - a.r)[0];
   await page.touchscreen.tap(big.x, big.y);
   await settle(page);
   const sheet = await page.evaluate(() => { const r = document.getElementById("fldPeek").getBoundingClientRect(), t = document.getElementById("fldTime"); return { x: r.left, w: r.width, top: r.top, name: document.querySelector("#fldPeek h2").textContent, bar: getComputedStyle(t).visibility, thin: [...document.querySelectorAll("#fldPeek button, #fldPeek a")].filter((el) => el.checkVisibility()).map((el) => el.getBoundingClientRect()).filter((q) => q.height < 43.5 && q.right > 0 && q.left < 390).length }; }), after = (await lights(page))[big.i];
@@ -394,8 +394,8 @@ async function judgeStates(browser, opts = {}) {
     await page.waitForTimeout(900);
     const s = await page.evaluate(() => [document.getElementById("fldWait").textContent, document.getElementById("fld").dataset.state]);
     say(/could not be read\.Try again$/.test(s[0]) && s[1] === "failed", "states: a failed read of " + route + " says so and offers another: " + s);
-    await page.click("#fldWait button");
-    await page.waitForFunction(() => document.getElementById("fld").dataset.state === "ok", null, { timeout: 9000 }).catch(() => {});
+    await page.click("#fldWait button", { timeout: 1500 }).catch(() => {});
+    await page.waitForFunction(() => document.getElementById("fld").dataset.state === "ok", null, { timeout: 6000 }).catch(() => {});
     say((await page.evaluate(() => document.getElementById("fld").dataset.state)) === "ok" && errors.length === 0, "states: and Try again draws it: " + errors);
     await context.close();
   }
@@ -530,12 +530,12 @@ try {
     checks += 60;
   }
 
-  if (mine(3)) {
+  if (mine(3) || mine(4)) {
     const source = (file) => fs.readFileSync(path.join(ROOT, "assets/js", file), "utf8");
     const planted = async (file, edits, judge) => { const body = applyTransforms(source(file), edits, file); return judge({ serve: (p) => (p === "/assets/js/" + file ? body : null) }); };
     const on = (judge) => async (opts) => { const { page, context } = await openField(browser, { world: WORLD, ...opts }); const v = await page.evaluate(() => { const q = window.FlowsUI.field.view(); return { W: q.W, H: q.H }; }); try { const out = await judge(page, { ...v, touch: false }); return Array.isArray(out) ? out : out.faults; } finally { await context.close(); } };
     const place = on(judgePlace), labels = on((page, size) => judgeLabels(page, { ...size, far: true })), move = on((page) => judgeLens(page, "move")), pixels = on(judgePixels), flow = on(async (page) => { await lens(page, "flow"); return judgeLens(page, "flow"); }), by = (judge) => (opts) => judge(browser, opts);
-    for (const [name, judge] of [["place", place], ["labels", labels], ["move", move], ["pixels", pixels], ["flow", flow]]) eq(await judge({}), [], "the right build passes the " + name + " judge the plants are held to");
+    for (const [name, judge] of [["place", place], ["labels", labels], ["move", move], ["pixels", pixels], ["flow", flow]]) if (mine(3) && wanted("RIGHT")) eq(await judge({}), [], "the right build passes the " + name + " judge the plants are held to");
     const wrong = [
       ["the field drawn upside down", "flows-field-model.js", [["toY: (y) => fit.oy + (y - cam.y) * s,", "toY: (y) => fit.oy - (y - cam.y) * s,"]], place, /place/],
       ["the controls not kept clear", "flows-field.js", [["|| rects.some((q) => meets(f, q))", ""]], place, /control/],
@@ -562,12 +562,14 @@ try {
       ["a failed read left silent", "flows-field.js", [["wait(field && field.status === \"pending\" ? \"The field is drawn after the first nightly run.\" : \"The field could not be read.\", !(field && field.status === \"pending\"));", "wait(null);"]], by(judgeStates), /states/],
       ["an arrival that shows nothing", "flows-field.js", [["for (const r of more) seen.add(r.key);\n        arrive(more);", "for (const r of more) seen.add(r.key);"]], by(judgeRail), /flares/],
     ];
-    for (const [name, file, edits, judge, expect] of wrong) {
-      if (!wanted(name)) continue;
+    let held = 0;
+    for (const [k, [name, file, edits, judge, expect]] of wrong.entries()) {
+      if (!wanted(name) || !mine(k < 14 ? 3 : 4)) continue;
+      held++;
       const out = await planted(file, edits, judge).catch((error) => ["threw: " + String(error && error.message || error).split("\n")[0]]);
       ok(out.length > 0 && out.some((f) => expect.test(f)), "PLANTED: " + name + " is caught: " + (out[0] || "nothing"));
     }
-    console.log("  " + wrong.length + " planted wrong builds of the page, each caught");
+    console.log("  " + held + " of " + wrong.length + " planted wrong builds of the page run, each caught");
   }
 } finally {
   await browser.close();
