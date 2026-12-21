@@ -12,7 +12,7 @@
     let w = 0, high = 0, hover = -1, drag = null, ink = null, drawn = "";
 
     const axisSelect = (side, name) => {
-      const el = h("select", { class: "sc-sl", id: "scAx" + side, "aria-label": name });
+      const el = h("select", { id: "scAx" + side, "aria-label": name });
       for (const [g, label] of K.SCREEN_GROUPS) {
         const list = K.MEASURES.filter((m) => m.g === g && K.columnOf(ctx.S, m.k).open);
         if (list.length) el.append(h("optgroup", { label }, ...list.map((m) => h("option", { value: m.k }, m.label))));
@@ -22,8 +22,9 @@
     };
     const sy = axisSelect("Y", "Measure up the side"), sx = axisSelect("X", "Measure along the foot");
     const swap = h("button", { type: "button", class: "sc-link", onclick: () => ctx.axes(ctx.state.y, ctx.state.x) }, "Swap");
-    const said = h("p", { class: "sc-ms-n" }), canvas = h("canvas", { role: "img", id: "scMapC" }), plot = h("div", { class: "sc-plot" }, canvas);
-    host.replaceChildren(h("div", { class: "sc-mh" }, sy, h("span", null, "against"), sx, swap, said), plot);
+    const said = h("p", { class: "sc-ms-n", title: "Rank correlation of the names that pass every filter" }), canvas = h("canvas", { role: "img", id: "scMapC" }), plot = h("div", { class: "sc-plot" }, canvas);
+    const held = (el) => { const v = UI.s("svg", { viewBox: "0 0 8 8", "aria-hidden": "true" }); v.append(UI.s("path", { d: "M1 2.5h6L4 6.5z" })); return h("span", { class: "ui-tag sc-sl" }, el, v); };
+    host.replaceChildren(h("div", { class: "sc-mh" }, held(sy), h("span", { class: "sc-vs" }, "against"), held(sx), swap, said), plot);
 
     const spread = (t) => { let v = 2166136261; for (let i = 0; i < t.length; i++) v = Math.imul(v ^ t.charCodeAt(i), 16777619); return ((v >>> 0) % 1000) / 1000 - 0.5; };
     function placesOf(k) {
@@ -84,10 +85,10 @@
       for (let q = run.n - 1; q >= 0; q--) if (seen(run.rows[q])) { dot(run.rows[q], 3, run.n < S.n ? ink.pick : ink.on); n++; }
       labels(g, X, Y, seen);
       if (drag) box(g, drag.x0, drag.y0, drag.x1, drag.y1);
-      const rho = rankLink(run.rows.subarray(0, run.n), cx.cells, cy.cells), link = rho === null ? "" : `rank correlation ${UI.F.signed(rho, 2)}`;
+      const rho = rankLink(run.rows.subarray(0, run.n), cx.cells, cy.cells), link = rho === null ? "" : `correlation ${UI.F.signed(rho, 2)}`;
       const lost = run.n - n, text = [link, lost ? `${UI.F.int(lost)} without both` : ""].filter(Boolean).join(" \u00b7 ");
       if (said.textContent !== text) said.textContent = text;
-      canvas.setAttribute("aria-label", `${UI.F.int(n)} names, ${cx.m.label} along the foot and ${cy.m.label} up the side. ${link ? link[0].toUpperCase() + link.slice(1) + "." : ""} The histograms of both measures set the same limits from the keyboard.`);
+      canvas.setAttribute("aria-label", `${UI.F.int(n)} names, ${cx.m.label} along the foot and ${cy.m.label} up the side. ${link ? "Rank " + link + "." : ""} The histograms of both measures set the same limits from the keyboard.`);
     }
 
     function box(g, x0, y0, x1, y1) {

@@ -38,7 +38,7 @@ const index = [["sector", "Sector"], ...SCREEN_GROUPS].map(([g, name], i) =>
 
 export function screenBody(glyph, version = (path) => path) {
   return `
-  <div class="sc" id="sc" data-state="loading" data-peek="set">
+  <div class="sc" id="sc" data-state="loading">
     <header class="sc-top" data-fx-hero>
       <div class="sc-id"><h1 id="fxTitle">Screener</h1><p class="sc-stamp" id="scStamp"></p></div>
       <div class="sc-ask" role="search" id="scAsk">
@@ -66,15 +66,13 @@ export function screenBody(glyph, version = (path) => path) {
       </section>
       <section class="ui-card sc-main" id="scMain" aria-label="Names">
         <div class="sc-map" id="scMapP" hidden></div>
-        <div class="sc-scroll" id="scScroll">
-          <table class="sc-t" id="scT" role="grid" aria-label="Names that pass every filter" tabindex="0"><thead role="rowgroup"><tr role="row" id="scHead"></tr></thead><tbody role="rowgroup" id="scRows"></tbody></table>
-        </div>
+        <table class="sc-t" id="scT" role="grid" aria-label="Names that pass every filter" tabindex="0"><thead role="rowgroup"><tr role="row" id="scHead"></tr></thead><tbody role="rowgroup" id="scRows"></tbody></table>
         <div class="sc-none" id="scNone"><p>Loading the nightly universe\u2026</p></div>
       </section>
       <aside class="ui-card sc-peek" id="scPeek" aria-label="The name in focus"></aside>
     </div>
     <p class="visually-hidden" id="scStatus" role="status"></p>
-    <dialog class="ui-card sc-sheet" id="scSheet" aria-labelledby="scSheetT"><header class="sc-sh"><h2 id="scSheetT"></h2><span class="sc-shc" id="scSheetC"></span><button type="button" class="fx-iconbtn" id="scSheetX" aria-label="Close">${glyph("x")}</button></header><div class="sc-shb" id="scSheetB"></div></dialog>
+    <dialog class="ui-card sc-sheet" id="scSheet" aria-labelledby="scSheetT" tabindex="-1"><div class="sc-gr" aria-hidden="true"></div><header class="sc-sh"><h2 id="scSheetT"></h2><span class="sc-shc" id="scSheetC"></span><button type="button" class="fx-iconbtn" id="scSheetX" aria-label="Close">${glyph("x")}</button></header><div class="sc-shb" id="scSheetB"></div></dialog>
 ${SCREEN_DEFER.map(([g, src]) => `    <i hidden data-defer="${g}" data-src="${version(src)}"></i>`).join("\n")}
   </div>
 `;

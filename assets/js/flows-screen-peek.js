@@ -44,11 +44,11 @@
       const tone = (v) => (v > 0 ? "up" : v < 0 ? "down" : null);
       top.replaceChildren(
         UI.asset ? UI.asset.mark(t, { size: 36 }) : h("span", { class: "ui-logo" }),
-        h("div", { class: "sc-pt" }, h("h2", null, t), h("p", null, ctx.company(i) || ctx.sector(i) || "")),
+        h("div", { class: "sc-pt" }, h("h2", { id: "scPkT" }, t), h("p", null, ctx.company(i) || ctx.sector(i) || "")),
         h("div", { class: "sc-pp" }, h("b", null, "$" + ctx.text("px", i)), h("span", { "data-tone": tone(day) }, ctx.text("chg", i))),
       );
       more.replaceChildren(...[
-        live ? h("p", { class: "sc-pn sc-live" }, h("i", { class: "sc-dot", "aria-hidden": "true" }), "Live ", h("b", null, "$" + UI.F.px(live.px)), " ", h("span", { "data-tone": tone(live.chg) }, live.chg === null ? "" : UI.F.pct(live.chg, 2, true)), " \u00b7 " + ctx.liveStamp()) : null,
+        live ? h("p", { class: "sc-pn sc-live" }, ctx.liveSaid().now ? h("i", { class: "sc-dot", "aria-hidden": "true" }) : null, ctx.liveSaid().now ? "Live " : "Latest ", h("b", null, "$" + UI.F.px(live.px)), " ", h("span", { "data-tone": tone(live.chg) }, live.chg === null ? "" : UI.F.pct(live.chg, 2, true)), h("small", null, ctx.liveSaid().said)) : null,
         lost.length ? h("p", { class: "sc-pn sc-lost" }, "Fails " + lost.join("; ")) : null,
         h("div", { class: "sc-do" }, h("a", { class: "fm-act sc-open", href: "/flows/ticker/?t=" + encodeURIComponent(t) }, `Open ${t}`, UI.glyph("next")),
           ctx.peekShown() ? h("button", { type: "button", class: "fm-act sc-back", "aria-label": "Back to the set", title: "Back to the set", onclick: () => ctx.focus(-1) }, UI.glyph("x")) : null),
@@ -63,7 +63,7 @@
       const seen = new Set(), pick = [];
       for (const x of common) { if (seen.has(x.m.k)) continue; pick.push(x); for (const k of [x.m.k, ...(ctx.kin[x.m.k] || [])]) seen.add(k); if (pick.length === 4) break; }
       const screen = ctx.namedNow();
-      top.replaceChildren(h("div", { class: "sc-pt" }, h("h2", null, screen ? screen.name : UI.F.int(run.n) + (run.n === 1 ? " name" : " names")),
+      top.replaceChildren(h("div", { class: "sc-pt" }, h("h2", { id: "scPkT" }, screen ? screen.name : UI.F.int(run.n) + (run.n === 1 ? " name" : " names")),
         h("p", null, screen ? screen.why : `Where they sit among all ${UI.F.int(S.n)} names.`)));
       more.replaceChildren(...(pick.length ? [h("div", { class: "sc-same" }, h("h3", { class: "sc-gt" }, "Also true of them"), ...pick.map(({ p, m }) => {
         const b = h("button", { type: "button", class: "sc-sm", title: m.def }, h("span", null, m.label), h("b", null, WAY(m, p.median > 50)), h("em", null, `median ${nth(p.median)}`));
@@ -73,7 +73,7 @@
     }
 
     function screens() {
-      top.replaceChildren(h("div", { class: "sc-pt" }, h("h2", null, "Screens"), h("p", null, "Each is a question in words. Open one, then change it.")));
+      top.replaceChildren(h("div", { class: "sc-pt" }, h("h2", { id: "scPkT" }, "Screens"), h("p", null, "Each is a question in words. Open one, then change it.")));
       more.replaceChildren();
       rest.replaceChildren(...ctx.named().map((s) => {
         const b = h("button", { type: "button", class: "sc-scr" }, h("span", null, s.name, h("em", null, UI.F.int(s.n))), h("small", null, s.why), h("code", null, s.q));

@@ -43,7 +43,7 @@ export const MEASURES = Object.freeze([
     { signed: true, tone: "ud", from: ["chg", "sig"], sub: "signed, up or down" }),
   M("mv", "price", "Move size", "Size", "tday", 2, "lin", "The same move without its sign, up and down alike.",
     ["move size", "size of move", "size of the move", "absolute move", "size of the day's move"],
-    { from: ["chg", "sig"], zero: true, sub: "typical days, either way" }),
+    { from: ["chg", "sig"], zero: true, sub: "in typical days" }),
   M("mcap", "price", "Market cap", "Cap", "cap", 0, "log", "The market value of the company's shares.",
     ["market cap", "cap", "market value", "market capitalisation", "mcap", "company size"]),
   M("rvol", "price", "Relative volume", "Rel vol", "x", 1, "lin", "Shares traded against their own 30-day average.",

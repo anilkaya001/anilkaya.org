@@ -9,6 +9,7 @@
   const UNIT = { usd: "$", cap: "$", pct: "%", vol: "% a year", pts: "vol pts", tpts: "points", bp: "bp", adv: "% of volume", advx: "\u00d7 volume", x: "\u00d7", rx: "\u00d7", pctl: "of 100", idx: "of 100", sess: "sessions", days: "days", tday: "typical days" };
   const FIRST = [{ k: "mcap", d: -1 }];
   const FIELDS = { t: "Ticker", nm: "Company", sec: "Sector" };
+  const QUIET = { now: false, said: "", text: "" };
 
   const state = { filters: [], draft: [], sort: FIRST.slice(), pins: [], focus: -1, x: "vrp", y: "ivp", map: false, screen: null };
   const texts = new Map(), plain = new Map();
@@ -34,7 +35,8 @@
     shape() { if (shapedAt !== ctx.stamp) { shapedAt = ctx.stamp; shaped = K.profileOf(ctx.S, ctx.run.rows, ctx.run.n); } return shaped; },
     liveOf: (t) => (live && live.rows.get(t)) || null,
     liveCount: () => { if (!live) return 0; let n = 0; for (const i of live.at) if (K.holds(ctx.run.pass, i)) n++; return n; },
-    liveStamp: () => (live ? live.said : ""),
+    liveSaid: () => live || QUIET,
+    oneSector: () => shown.some((f) => f.kind === "sector" && f.in && f.in.length === 1),
   };
   let shown = [], waits = [];
 
@@ -82,7 +84,7 @@
   function inPlay() {
     const out = [];
     for (const f of shown) if (f.k && !out.includes(f.k)) out.push(f.k);
-    for (const { k } of state.sort) if (K.measureOf(k) && !out.includes(k) && !(state.sort.length === 1 && k === "mcap" && state.sort === FIRST)) out.push(k);
+    for (const { k } of state.sort) if (K.measureOf(k) && !out.includes(k)) out.push(k);
     for (const k of state.pins) if (!out.includes(k)) out.push(k);
     return out.filter((k) => K.columnOf(ctx.S, k).open);
   }
@@ -238,8 +240,8 @@
     const q = $("scQ").value, got = read(q);
     $("scQx").hidden = !q;
     state.draft = got.filters;
-    say(got);
     offer(q, got);
+    say(options.length && got.left.length === 1 && !got.left[0].open ? { left: [], notes: got.notes } : got);
     ask(false);
     return got;
   }
@@ -385,10 +387,40 @@
     d.dataset.kind = kind;
     $("scSheetT").textContent = title;
     $("scSheetC").textContent = "";
+    d.setAttribute("aria-labelledby", kind === "rail" ? "scSheetT" : "scPkT");
     if (kind === "rail") { body.replaceChildren($("scIdx"), $("scMs")); count(); } else body.replaceChildren(pane.node);
-    if (!d.open) d.showModal();
-    if (kind !== "rail") { pane.paint(); body.scrollTop = 0; }
+    if (!d.open) { d.showModal(); d.focus({ preventScroll: true }); }
+    if (kind !== "rail") pane.paint();
   }
+  function grab(d) {
+    let from = null;
+    d.addEventListener("pointerdown", (e) => {
+      if (!SMALL.matches || e.button > 0 || !e.target.closest(".sc-gr, .sc-sh, .sc-ph") || e.target.closest("button, a")) return;
+      from = { id: e.pointerId, y: e.clientY, t: e.timeStamp };
+      d.setPointerCapture(e.pointerId);
+    });
+    d.addEventListener("pointermove", (e) => {
+      if (!from || e.pointerId !== from.id) return;
+      d.toggleAttribute("data-held", true);
+      d.style.translate = `0 ${Math.max(0, e.clientY - from.y)}px`;
+    });
+    const end = (e) => {
+      if (!from || e.pointerId !== from.id) return;
+      const far = e.clientY - from.y, fast = far / Math.max(1, e.timeStamp - from.t);
+      from = null;
+      d.removeAttribute("data-held");
+      d.style.translate = "";
+      if (e.type === "pointerup" && (far > 140 || (far > 30 && fast > 0.6))) d.close();
+    };
+    d.addEventListener("pointerup", end);
+    d.addEventListener("pointercancel", end);
+  }
+  grab($("scSheet"));
+  $("scSheet").addEventListener("keydown", (e) => {
+    if (sheet !== "peek" || e.target !== e.currentTarget) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); table.step(e.key === "ArrowDown" ? 1 : -1); }
+    if (e.key === " ") { e.preventDefault(); $("scSheet").close(); }
+  });
   $("scSheet").addEventListener("close", () => {
     if (sheet === "rail") $("scRail").append($("scIdx"), $("scMs"));
     sheet = null;
@@ -411,9 +443,17 @@
   });
   $("scSort").addEventListener("click", (e) => {
     if (!ctx.S) return;
-    const now = state.sort[0];
-    UI.openInfo(e.currentTarget, { title: "Sort by", node: h("div", { class: "sc-menu" }, ...K.MEASURES.filter((m) => K.columnOf(ctx.S, m.k).open).map((m) => row(m.label, m.sub, now.k === m.k ? (now.d < 0 ? "high first" : "low first") : null, () => sortBy(m.k, false)))) });
+    const now = state.sort[0], play = inPlay(), line = (m) => row(m.label, m.sub, now.k === m.k ? (now.d < 0 ? "high first" : "low first") : null, () => sortBy(m.k, false));
+    const part = (name, list) => (list.length ? [h("h4", null, name), ...list.map(line)] : []);
+    UI.openInfo(e.currentTarget, { title: "Sort by", node: h("div", { class: "sc-menu" }, ...part("In play", play.map(K.measureOf)), ...K.SCREEN_GROUPS.flatMap(([g, name]) => part(name, K.MEASURES.filter((m) => m.g === g && !play.includes(m.k) && K.columnOf(ctx.S, m.k).open)))) });
   });
+  $("fxTitle").after(UI.infoButton("the Screener", () => ({ title: "How to read it", sections: [
+    { title: "Histograms", lines: ["Grey bars are every name; blue bars pass every other filter.", "Bar height follows the square root, so small groups stay visible.", "The end bars also hold values past the printed range.", "The outlined bar at the right counts names with no value."] },
+    { title: "Table", lines: ["The line under a figure is its percentile among all names.", "Shift-click a second heading to sort by both."] },
+    { title: "Words", lines: ["Ranges, ranks, sectors and names, joined with commas.", "Words it does not know are named, never guessed."] },
+    { title: "Keys", lines: ["Slash types, arrows move, Enter opens, Space peeks."] },
+    { title: "Left out", lines: K.NOT_OFFERED.map(([name, reason]) => `${name}: ${reason}.`) },
+  ] }), { small: true }));
   const copied = (text, done) => navigator.clipboard.writeText(text).then(() => UI.announce(done), () => UI.announce("The browser refused to copy.")).then(() => { $("scCopy").toggleAttribute("data-done", true); setTimeout(() => $("scCopy").removeAttribute("data-done"), 1200); });
   $("scCopy").addEventListener("click", (e) => {
     if (!ctx.S) return;
@@ -431,21 +471,25 @@
     $("scStatus").textContent = text;
   }
 
-  function setLive(body) {
-    const was = live ? live.said : "";
+  let lapse = 0;
+  function setLive(body, ff) {
+    const was = live, state = ff ? ff.stateAt() : "stale";
     live = null;
-    const f = body && body.status !== "pending" && Array.isArray(body.fields) && body.rows ? body.fields : null, px = f ? f.indexOf("px") : -1, chg = f ? f.indexOf("chg") : -1;
-    if (f && px >= 0 && typeof body.session === "string" && body.session > universe.sessionDate) {
-      const rows = new Map(), at = [];
+    clearTimeout(lapse);
+    const f = body && body.status === "ok" && state !== "stale" && state !== "pending" && Array.isArray(body.fields) && body.rows ? body.fields : null, px = f ? f.indexOf("px") : -1, chg = f ? f.indexOf("chg") : -1;
+    if (px >= 0 && typeof body.session === "string" && body.session > universe.sessionDate) {
+      const rows = new Map(), at = [], now = state !== "closed", read2 = body.fresh && body.fresh.readAt, day = F.day(body.session);
       for (const [t, r] of Object.entries(body.rows)) if (ctx.S.at.has(t) && r[px] > 0) { rows.set(t, { px: r[px], chg: Number.isFinite(r[chg]) ? r[chg] : null }); at.push(ctx.S.at.get(t)); }
-      if (rows.size) live = { rows, at, said: F.time(body.readAt || body.__updatedAt) };
+      if (rows.size) live = { rows, at, now, said: now && read2 ? F.time(read2) : day, text: now ? `The running session of ${day}, for names on the live roster.` : `The session of ${day}, newer than the nightly run.` };
+      if (live && ff.staleAt) lapse = setTimeout(() => setLive(null), Math.min(2e9, Math.max(0, ff.staleAt - ff.skewMs - Date.now())));
     }
-    if (live || was) { ctx.liveMark++; table.layout(); pane.paint(); stamp(); }
+    if (live || was) { ctx.liveMark++; table.layout(); pane.paint(); }
   }
 
   function stamp() {
     const day = F.day(universe.sessionDate), read2 = universe.generatedAt ? F.time(universe.generatedAt) : "";
     $("scStamp").replaceChildren(h("span", null, "Close of ", h("b", null, day)), read2 ? h("span", { class: "r" }, ` \u00b7 read ${read2}`) : "");
+    $("scStamp").title = read2 ? `The nightly run read this at ${read2}.` : "";
   }
 
   function begun(u) {
@@ -483,8 +527,8 @@
   function watch() {
     UI.defer("screen-live", { when: "now" }).then(() => {
       const kit = window.FlowsUI;
-      if (!kit.liveBody || !kit.heartbeat) return;
-      const get = () => fetch("/api/flows/lk?k=strips", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then((env) => { if (env) setLive(kit.liveBody(env, "strips")); }).catch(() => null);
+      if (!kit.freshFrom || !kit.heartbeat) return;
+      const get = () => fetch("/api/flows/lk?k=strips", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json().then((body) => setLive(body, kit.freshFrom(r))) : null)).catch(() => null);
       get().then(() => kit.heartbeat({ keys: ["strips"], page: "other", onChange: get }));
     });
   }

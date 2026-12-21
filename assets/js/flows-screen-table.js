@@ -5,11 +5,11 @@
 
   const { h } = UI;
   const CONTEXT = ["mcap", "iv30", "ivp", "vrp", "gexAdv", "tilt", "zd", "ed", "si", "rvol", "rv20", "dIv1w", "ts", "im30", "erq", "rsi", "secDiv", "ins3m"];
-  const WIDE = { name: 88, nm: 132, sec: 92, px: 72, chg: 68, live: 112, m: 78 };
-  const OVER = 5;
+  const WIDE = { name: 88, nm: 132, some: 56, sec: 92, px: 72, chg: 68, live: 112, m: 78, least: 68 };
+  const OVER = 5, PAD = 22;
 
   K.parts.table = (ctx) => {
-    const scroll = ctx.$("scScroll"), table = ctx.$("scT"), head = ctx.$("scHead"), body = ctx.$("scRows");
+    const table = ctx.$("scT"), head = ctx.$("scHead"), body = ctx.$("scRows"), bar = head.parentElement;
     const pool = [], marks = new Map();
     let cols = [], sig = "", rows = new Uint16Array(0), tall = 32, version = 0, still = 0, wide = 0, high = 0, phone = false;
 
@@ -22,23 +22,24 @@
     function choose() {
       const play = ctx.inPlay(), W = wide, live = ctx.liveCount() > 0;
       if (phone) {
-        const lead = play.find((k) => k !== "px" && k !== "chg") || "mcap";
-        return [{ id: "name", w: "minmax(0,1fr)" }, { id: "m", k: lead, w: "88px", play: true }, { id: "m", k: "chg", w: "70px" }];
+        const own = (k) => K.measureOf(k) && k !== "px" && k !== "chg", lead = [ctx.state.sort[0].k, ...play].find(own) || "mcap";
+        return [{ id: "name", w: 0, grow: true }, { id: "m", k: lead, w: 88, play: true }, { id: "m", k: "chg", w: 70 }];
       }
-      const list = [{ id: "name", w: WIDE.name + "px" }], measured = play.filter((k) => k !== "px" && k !== "chg");
-      let left = W - WIDE.name - WIDE.px - WIDE.chg - measured.length * WIDE.m - 8;
-      if (left > WIDE.nm) { list.push({ id: "nm", w: `minmax(${WIDE.nm}px,1fr)` }); left -= WIDE.nm; }
-      if (left > WIDE.sec) { list.push({ id: "sec", w: WIDE.sec + "px" }); left -= WIDE.sec; }
-      list.push({ id: "m", k: "px", w: WIDE.px + "px", play: play.includes("px") }, { id: "m", k: "chg", w: WIDE.chg + "px", play: play.includes("chg") });
-      if (live && left > WIDE.live) { list.push({ id: "live", w: WIDE.live + "px" }); left -= WIDE.live; }
-      for (const k of measured) list.push({ id: "m", k, w: WIDE.m + "px", play: true });
-      const spare = left - (W > 900 ? 40 : 0);
-      let more = Math.floor(spare / WIDE.m);
+      const measured = play.filter((k) => k !== "px" && k !== "chg"), base = W - PAD - WIDE.name - WIDE.px - WIDE.chg;
+      const m = base - measured.length * WIDE.m > WIDE.nm ? WIDE.m : WIDE.least, room = base - measured.length * m, whole = room > WIDE.nm, some = room > WIDE.some;
+      const list = [{ id: "name", w: WIDE.name, grow: !some }];
+      let left = room;
+      if (some) { list.push({ id: "nm", w: Math.min(WIDE.nm, room), grow: true }); left -= WIDE.nm; }
+      if (whole && left > WIDE.sec && !ctx.oneSector()) { list.push({ id: "sec", w: WIDE.sec }); left -= WIDE.sec; }
+      list.push({ id: "m", k: "px", w: WIDE.px, play: play.includes("px") }, { id: "m", k: "chg", w: WIDE.chg, play: play.includes("chg") });
+      if (live && whole && left > WIDE.live) { list.push({ id: "live", w: WIDE.live }); left -= WIDE.live; }
+      for (const k of measured) list.push({ id: "m", k, w: m, play: true });
+      let more = whole ? Math.floor((left - (W > 1200 ? 90 : W > 900 ? 40 : 0)) / m) : 0;
       for (const k of CONTEXT) {
         if (more <= 0) break;
         const c = K.columnOf(ctx.S, k);
         if (measured.includes(k) || !c.open) continue;
-        list.push({ id: "m", k, w: WIDE.m + "px" });
+        list.push({ id: "m", k, w: m });
         more--;
       }
       return list;
@@ -49,9 +50,13 @@
     function heading(c) {
       const { sort } = ctx.state, key = c.id === "m" ? c.k : c.id === "name" ? "t" : c.id, at = sort.findIndex((x) => x.k === key), on = at >= 0 ? sort[at] : null;
       const m = c.id === "m" ? K.measureOf(c.k) : null;
-      const label = m ? m.head : c.id === "name" ? "Name" : c.id === "nm" ? "Company" : c.id === "sec" ? "Sector" : "Live";
+      const label = m ? m.head : c.id === "name" ? "Name" : c.id === "nm" ? "Company" : "Sector";
       const th = h("th", { role: "columnheader", scope: "col", class: "c-" + (m ? "m" : c.id), "data-play": c.play ? "" : null, "aria-sort": on && at === 0 ? (on.d < 0 ? "descending" : "ascending") : null });
-      if (c.id === "live") { th.append(h("span", { class: "sc-hb", title: "Price and change of the running session, for names on the live roster" }, h("span", null, h("i", { class: "sc-dot", "aria-hidden": "true" }), "Live"), h("small", null, ctx.liveStamp()))); return th; }
+      if (c.id === "live") {
+        const { now, said, text } = ctx.liveSaid();
+        th.append(h("span", { class: "sc-hb", title: text }, h("span", null, now ? h("i", { class: "sc-dot", "aria-hidden": "true" }) : null, now ? "Live" : "Latest"), h("small", null, said)));
+        return th;
+      }
       const b = h("button", { type: "button", class: "sc-hb", tabindex: "-1", "data-k": key, title: m ? m.def : null }, h("span", null, label, on ? arrow(on.d) : null, on && sort.length > 1 ? h("sup", null, String(at + 1)) : null), h("small", null, m ? ctx.unit(c.k) : ""));
       b.addEventListener("click", (e) => ctx.sortBy(key, e.shiftKey));
       th.append(b);
@@ -65,12 +70,13 @@
 
     function layout() {
       cols = choose();
-      const next = cols.map((c) => c.id + (c.k || "") + (c.play ? "!" : "")).join() + JSON.stringify(ctx.state.sort) + ctx.state.pins + phone;
+      const next = cols.map((c) => c.id + (c.k || "") + (c.play ? "!" : "")).join() + JSON.stringify(ctx.state.sort) + ctx.state.pins + phone + ctx.liveSaid().said;
       if (next === sig) return;
       sig = next;
       version++;
       const had = document.activeElement && head.contains(document.activeElement) ? document.activeElement.dataset.k : null;
-      table.style.setProperty("--cols", cols.map((c) => c.w).join(" "));
+      table.style.setProperty("--cols", cols.map((c) => (c.grow ? `minmax(${c.w}px,1fr)` : c.w + "px")).join(" "));
+      table.style.setProperty("--min", (phone ? 0 : cols.reduce((a, c) => a + c.w, PAD)) + "px");
       head.replaceChildren(...cols.map(heading));
       const stops = [...head.querySelectorAll(".sc-hb[data-k]")], first = stops.find((b) => b.dataset.k === had) || stops[0];
       if (first) { first.tabIndex = 0; if (had) first.focus({ preventScroll: true }); }
@@ -111,7 +117,9 @@
         } else if (c.id === "nm") { const name = ctx.company(i) || ""; td.textContent = name; td.title = name; } else if (c.id === "sec") td.textContent = ctx.sector(i) || "\u2014";
         else {
           const q2 = ctx.liveOf(t), [px, chg] = td.children;
-          px.textContent = q2 ? UI.F.px(q2.px) : "";
+          td.toggleAttribute("data-gone", !q2);
+          td.title = q2 ? "" : "not on the live roster";
+          px.textContent = q2 ? UI.F.px(q2.px) : "\u2014";
           chg.textContent = q2 && q2.chg !== null ? UI.F.pct(q2.chg, 2, true) : "";
           chg.dataset.tone = q2 && q2.chg > 0 ? "up" : q2 && q2.chg < 0 ? "down" : "";
         }
@@ -122,11 +130,11 @@
       if (!ctx.S) return;
       const need = Math.min(rows.length, Math.ceil(high / tall) + OVER * 2);
       while (pool.length < need) { const tr = h("tr", { role: "row" }, ...cols.map(cell)); tr._i = -1; tr._at = -1; pool.push(tr); body.append(tr); }
-      const size = pool.length, from = Math.max(0, Math.min(rows.length - need, Math.floor(scroll.scrollTop / tall) - OVER));
+      const size = pool.length, from = Math.max(0, Math.min(rows.length - need, Math.floor(body.scrollTop / tall) - OVER));
       for (let q = 0; q < size; q++) {
         const at = from + ((((q - from) % size) + size) % size), tr = pool[q], on = at < rows.length && at < from + need;
         if (tr.hidden === on) tr.hidden = !on;
-        if (!on) { tr._i = -1; tr._at = -1; tr.removeAttribute("id"); continue; }
+        if (!on) { tr._i = -1; tr._at = -1; tr._on = null; tr.removeAttribute("id"); tr.removeAttribute("aria-selected"); continue; }
         fill(tr, rows[at], at);
         const picked = rows[at] === ctx.state.focus;
         if (tr._on !== picked) { tr._on = picked; tr.setAttribute("aria-selected", String(picked)); }
@@ -144,24 +152,25 @@
     }
 
     function show(list, keep) {
-      const top = keep ? scroll.scrollTop : 0;
+      const top = keep ? body.scrollTop : 0;
       rows = list;
       layout();
-      body.style.height = rows.length * tall + "px";
+      body.style.setProperty("--h", rows.length * tall + "px");
       table.setAttribute("aria-rowcount", String(rows.length + 1));
-      if (!keep && scroll.scrollTop) scroll.scrollTop = 0; else if (keep && scroll.scrollTop !== top) scroll.scrollTop = top;
+      if (body.scrollTop !== top) body.scrollTop = top;
       paint();
       clearTimeout(still);
       still = setTimeout(settle, 140);
     }
 
     const reveal = (at) => {
-      const top = at * tall, view = high - head.offsetHeight;
-      if (top < scroll.scrollTop) scroll.scrollTop = top; else if (top + tall > scroll.scrollTop + view) scroll.scrollTop = top + tall - view;
+      const top = at * tall;
+      if (top < body.scrollTop) body.scrollTop = top; else if (top + tall > body.scrollTop + high) body.scrollTop = top + tall - high;
     };
     const move = (at) => { if (!rows.length) return; const to = Math.max(0, Math.min(rows.length - 1, at)); ctx.focus(rows[to]); reveal(to); paint(); };
 
-    scroll.addEventListener("scroll", () => { paint(); clearTimeout(still); still = setTimeout(settle, 140); }, { passive: true });
+    body.addEventListener("scroll", () => { if (bar.scrollLeft !== body.scrollLeft) bar.scrollLeft = body.scrollLeft; paint(); clearTimeout(still); still = setTimeout(settle, 140); }, { passive: true });
+    bar.addEventListener("scroll", () => { if (body.scrollLeft !== bar.scrollLeft) body.scrollLeft = bar.scrollLeft; }, { passive: true });
     table.addEventListener("keydown", (e) => {
       if (e.target !== table) {
         if (e.target.closest("thead") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
@@ -171,7 +180,7 @@
         if (e.target.closest("thead") && e.key === "Delete" && ctx.state.pins.includes(e.target.dataset.k)) { e.preventDefault(); ctx.unpin(e.target.dataset.k); }
         return;
       }
-      const at = rows.indexOf(ctx.state.focus), page = Math.max(1, Math.floor(high / tall) - 2);
+      const at = rows.indexOf(ctx.state.focus), page = Math.max(1, Math.floor(high / tall) - 1);
       const to = { ArrowDown: at + 1, ArrowUp: at < 0 ? 0 : at - 1, PageDown: at + page, PageUp: at - page, Home: 0, End: rows.length - 1 }[e.key];
       if (to !== undefined) { e.preventDefault(); move(to); return; }
       if (e.key === "Enter" && at >= 0) { e.preventDefault(); location.href = "/flows/ticker/?t=" + encodeURIComponent(ctx.S.t[rows[at]]); }
@@ -183,26 +192,27 @@
       if (!tr || tr._i < 0 || (e.target.closest("a") && !phone)) return;
       if (phone) e.preventDefault();
       if (!phone) table.focus({ preventScroll: true });
-      ctx.focus(!phone && ctx.state.focus === tr._i ? -1 : tr._i);
+      ctx.focus(ctx.peekShown() && ctx.state.focus === tr._i ? -1 : tr._i);
       paint();
-      if (phone || !ctx.peekShown()) ctx.peek(phone);
+      if (!ctx.peekShown()) ctx.peek(true);
     });
     body.addEventListener("dblclick", (e) => {
       const tr = e.target.closest("tr");
       if (tr && tr._i >= 0 && !phone) location.href = "/flows/ticker/?t=" + encodeURIComponent(ctx.S.t[tr._i]);
     });
     new ResizeObserver(() => {
-      const w = scroll.clientWidth, hh = scroll.clientHeight, small = ctx.phone();
+      const w = body.clientWidth, hh = body.clientHeight, small = ctx.phone();
       if (!w || (w === wide && hh === high && small === phone)) return;
       wide = w;
       high = hh;
+      table.style.setProperty("--bar", body.offsetWidth - w + "px");
       if (small !== phone) { phone = small; marks.clear(); for (const tr of pool) tr._i = -1; sig = ""; }
       tall = phone ? 56 : 32;
       if (ctx.S) show(rows, true);
-    }).observe(scroll);
+    }).observe(body);
 
     return {
-      show, paint, layout: () => { sig = ""; show(rows, true); },
+      show, paint, step: (by) => move(rows.indexOf(ctx.state.focus) + by), layout: () => { sig = ""; show(rows, true); },
       refresh() { version++; paint(); },
       at: (i) => rows.indexOf(i),
       reveal: (i) => { const at = rows.indexOf(i); if (at >= 0) { reveal(at); paint(); } },
