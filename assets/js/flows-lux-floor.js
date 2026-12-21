@@ -3,7 +3,7 @@
 
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxFloor) return;
-  const { F, isNum, DASH } = UI;
+  const { isNum, DASH } = UI;
   const { ink, rgba, clamp } = L;
   const DEG = Math.PI / 180, COLS = 12, GAP = 0.6, FLOOR = 0.07, FULL = 0.4, SIDE = 0.42;
   const ROWS = [["stocks"], ["index", "funds"], ["other", "rest"], ["etf"]];
@@ -120,7 +120,7 @@
 
   function paint(ctx, o) {
     if (o.SC.flat) return flat(ctx, o);
-    const { SC, W, tileOf, sel, hover, text, sub } = o, cam = o.camera(SC.cam), big = SC.big, out = { labels: [], dropped: [], cols: [] };
+    const { SC, tileOf, sel, hover, text, sub } = o, cam = o.camera(SC.cam), big = SC.big, out = { labels: [], dropped: [], cols: [] };
     const white = ink("--white"), hotW = ink("--white-hot"), one = UI.cssVar("--label-1"), two = UI.cssVar("--label-2"), three = UI.cssVar("--label-3"), sq = Math.sin(SC.view.pitch);
     const on = sel || hover, isOn = (s) => on && on.id === s.id;
     const write = (str, x, y, font, fill, align, id) => {
@@ -152,7 +152,7 @@
 
     const f1 = "500 " + 12 * big + "px " + FONT, f2 = "400 " + 11 * big + "px " + FONT;
     SC.z.forEach((z, ri) => {
-      const p = cam(0, 0, z), dz = (SC.lab - 9 * big) / (p.k * SC.cam.scale * sq), zf = Math.max(SC.near, z - dz), l = cam(-SC.xr, 0, zf), r = cam(SC.xr, 0, zf);
+      const p = cam(0, 0, z), dz = (SC.lab - 9 * big) / (p.k * SC.cam.scale * sq), zf = Math.max(SC.near, z - dz), r = cam(SC.xr, 0, zf);
       const segs = SC.heads.filter((q) => q.ri === ri);
       line(cam(-SC.xr, 0, z), cam(SC.xr, 0, z), rgba(white, 0.07));
       segs.filter((q) => q.id !== "rest").forEach((q, i) => {
@@ -163,7 +163,6 @@
         if (x1 > x0 + 8) line({ x: x0, y: at.y }, { x: x1, y: at.y }, rgba(white, 0.13));
         ctx.globalAlpha = 1;
       });
-      void l;
     });
 
     const quad = (p, fill) => { ctx.beginPath(); p.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
@@ -203,14 +202,13 @@
       ctx.restore();
     }
     for (const s of SC.tiles) {
-      const t = tileOf(s.id), dim = on && !isOn(s), y = s.by + s.unit * SIDE * 0.5 * sq + 14.5 * big;
+      const dim = on && !isOn(s), y = s.by + s.unit * SIDE * 0.5 * sq + 14.5 * big;
       let font = f1;
       for (const px of [12, 11, 10]) { font = "500 " + px * big + "px " + FONT; ctx.font = font; if (ctx.measureText(s.label).width <= s.room - 4) break; }
       ctx.globalAlpha = dim ? 0.45 : 1;
       write(s.label, s.bx, y, font, s.v === null ? three : one, "center", s.id);
       write(s.v === null ? DASH : text(s.v), s.bx, y + 13.5 * big, f2, isOn(s) ? one : s.v === null ? three : two, "center", s.id);
       ctx.globalAlpha = 1;
-      void t;
     }
     if (on) {
       const s = SC.tiles.find((x) => x.id === on.id);
@@ -223,10 +221,8 @@
         ctx.stroke();
       }
     }
-    void W;
     return out;
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxFloor: Object.freeze({ layout, paint }) }));
-  void F;
 })();

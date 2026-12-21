@@ -4,7 +4,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxBoard) return;
   const { h, s, F, isNum, DASH, fmtSigned } = UI;
-  const { smooth, halo, unpack, rule, emission, toneOf, hue, hot, clamp, f1 } = L;
+  const { smooth, halo, unpack, rule, emission, toneOf, hue, hot, clamp, f1, f3 } = L;
   const DRIVERS = [["F", "Flow", true], ["P", "Positioning", true], ["D", "Path", true], ["O", "Quality", false], ["V", "Volatility", false]];
 
   const box = (w, hh, cls) => s("svg", { class: cls, width: w, height: hh, viewBox: `0 0 ${w} ${hh}`, "aria-hidden": "true", focusable: "false" });
@@ -30,15 +30,15 @@
       said.push(name + " " + (v === null ? "not scored" : signed ? fmtSigned(v) : String(v)));
       if (v === null) { s("circle", { cx: x, cy: mid + 0.5, r: 1.2, fill: hue("flat") }, svg); return; }
       const m = clamp(Math.abs(v) / 100, 0, 1), tall = Math.max(1, m * 11.5), up = !signed || v >= 0, tone = signed ? toneOf(v) : "white", y = up ? mid - tall : mid + 1;
-      s("rect", { class: "lx-halo", x: x - 4, y: f1(y - 1.5), width: 8, height: f1(tall + 3), rx: 3, fill: hue(tone), "fill-opacity": (0.05 + 0.15 * m).toFixed(3) }, svg);
-      s("rect", { x: x - 1.5, y: f1(y), width: 3, height: f1(tall), fill: m > 0.6 ? hot(tone) : hue(tone), "fill-opacity": (0.45 + 0.55 * m).toFixed(2) }, svg);
+      s("rect", { class: "lx-halo", x: x - 4, y: f1(y - 1.5), width: 8, height: f1(tall + 3), rx: 3, fill: hue(tone), "fill-opacity": f3(0.05 + 0.15 * m) }, svg);
+      s("rect", { x: x - 1.5, y: f1(y), width: 3, height: f1(tall), fill: m > 0.6 ? hot(tone) : hue(tone), "fill-opacity": f3(0.45 + 0.55 * m) }, svg);
     });
     return h("span", { class: "bd-drv-w", role: "img", "aria-label": said.join(", "), title: said.join(", ") }, svg);
   }
 
   function scoreCell(row) {
     const n = isNum(row.s), w = n === null ? 0 : clamp(Math.abs(n) / 100, 0, 1);
-    return h("span", { class: "bd-sc", "data-tone": toneOf(n) }, h("b", null, n === null ? DASH : fmtSigned(n)), h("i", { "aria-hidden": "true" }, h("em", { style: { "--w": w.toFixed(3) } })));
+    return h("span", { class: "bd-sc", "data-tone": toneOf(n) }, h("b", null, n === null ? DASH : fmtSigned(n)), h("i", { "aria-hidden": "true" }, h("em", { style: { "--w": f3(w) } })));
   }
 
   const rangeCell = (row) => {
@@ -66,7 +66,7 @@
       of("r"), of("t"),
       { ...of("s"), cell: scoreCell },
       { key: "drv", label: "F P D O V", title: "What drives the score: flow, positioning, path, quality, volatility", cell: driverCell },
-      { ...of("cnv"), cell: (row) => { const n = isNum(row.cnv); return h("span", { class: "bd-n", title: kit.convictionTitle(row) || null, style: n === null ? null : { "--k": clamp(0.42 + (n - 50) / 80, 0.42, 1).toFixed(2) } }, n === null ? DASH : String(Math.round(n))); } },
+      { ...of("cnv"), cell: (row) => { const n = isNum(row.cnv); return h("span", { class: "bd-n", title: kit.convictionTitle(row) || null, style: n === null ? null : { "--k": f3(clamp(0.42 + (n - 50) / 80, 0.42, 1)) } }, n === null ? DASH : String(Math.round(n))); } },
       { key: "cls", label: "42 sessions", title: "Closes to the ranking session", cell: closesCell },
       { ...of("px"), title: "Last price", sort: null, cell: (row) => h("span", { class: "bd-px" + (row.__live ? " is-live" : "") }, F.px(isNum(row.px), 2)) },
       { key: "chg", label: "Day", title: "Change today", sort: { first: "desc", get: (row) => isNum(row.chg) }, cell: (row) => h("span", { class: "bd-chg", "data-tone": toneOf(isNum(row.chg)) }, F.pct(isNum(row.chg), 2, true)) },
@@ -74,7 +74,7 @@
       of("netPrem"),
       { ...of("hm"), label: "Implied", cell: (row) => moveCell(row, top(), kit.horizon()) },
       of("g"), of("ivr"), of("vrpP"), of("siP"),
-      { key: "ed", label: "Reports", title: "Next earnings date", sort: { first: "asc", get: (row) => isNum(row.edte) }, cell: (row) => (row.ed ? h("span", { class: "bd-n bd-ed", "data-near": isNum(row.edte) !== null && row.edte >= 0 && row.edte <= 20 ? "" : null, title: isNum(row.edte) === null ? "Next report" : row.edte < 0 ? "Reported " + -row.edte + " days before this session" : "Reports in " + row.edte + " days" }, row.edte < 0 ? h("span", { class: "bd-dash" }, F.day(row.ed)) : F.day(row.ed)) : h("span", { class: "bd-dash", title: "No dated report" }, DASH)) },
+      { key: "ed", label: "Reports", title: "Next earnings date", sort: { first: "asc", get: (row) => isNum(row.edte) }, cell: (row) => (row.ed ? h("span", { class: "bd-n bd-ed", "data-near": isNum(row.edte) !== null && row.edte >= 0 && row.edte <= kit.soon ? "" : null, title: isNum(row.edte) === null ? "Next report" : row.edte < 0 ? "Reported " + -row.edte + " days before this session" : "Reports in " + row.edte + " days" }, row.edte < 0 ? h("span", { class: "bd-dash" }, F.day(row.ed)) : F.day(row.ed)) : h("span", { class: "bd-dash", title: "No dated report" }, DASH)) },
       of("idea"),
     ].filter(Boolean);
   }

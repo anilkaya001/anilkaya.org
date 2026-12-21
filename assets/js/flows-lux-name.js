@@ -146,7 +146,7 @@
   function cited(list) {
     const rows = list.map((c, i) => ({ c, n: i + 1 })).filter(({ c }) => c.untrusted !== true && String(c.display).length < 30);
     return h("div", { class: "ln-cited" }, h("span", { class: "lx-lead-k" }, "What it cites"),
-      h("ul", { "aria-label": "Figures the reading cites" }, rows.map(({ c, n }) => h("li", { title: c.asOf ? "As of " + F.time(c.asOf) : "No source time" }, h("i", null, String(n)), h("span", null, c.label), h("b", null, c.display)))));
+      h("ul", { "aria-label": "Figures the reading cites" }, rows.map(({ c, n }) => h("li", { title: c.asOf ? "As of " + F.time(c.asOf) : "No source time" }, h("i", null, String(n)), h("span", null, c.label), h("b", null, /^20\d\d-\d\d-\d\d$/.test(c.display) ? F.day(c.display) : c.display)))));
   }
 
   const chips = document.getElementById("ftChips"), inner = chips && chips.closest(".ft-hero-in");

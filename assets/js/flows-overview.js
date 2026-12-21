@@ -2425,6 +2425,7 @@
     const premSum = rows ? rows.reduce((a, r) => a + (isNum(r && r.prem) ?? 0), 0) : null;
     big("hmNet", rows && rows.length ? (floor ? "≥" : "") + usd(premSum) : null, floor ? "premium in carried windows" : "flagged premium routed", "ice",
       rows && !rows.length ? ["quiet", "Nothing was flagged in this read, so no premium was routed.", "flagged premium", "nothing flagged"] : off);
+    if (LX) LX.split($("hmNet"), rows, floor);
     subSaid($("ccAlertsSub"), rows ? floor ? shown + " of ≥" + of : countSaid(shown, of) : "",
       rows && (floor ? shown + " of at least " + of : capSaid(shown, of)) + " alerts — open Flagged now");
   });

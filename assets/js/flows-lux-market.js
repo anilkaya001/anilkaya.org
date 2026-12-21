@@ -4,7 +4,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxMarket) return;
   const { h, s, F, isNum, DASH } = UI;
-  const { stage, svgIn, halo, beam, point, pathOf, fade, nextId, fig, rule, spark, spectrum, emission, toneOf, hue, hot, ink, rgba, clamp, f1 } = L;
+  const { stage, svgIn, beam, point, pathOf, nextId, fig, rule, spark, spectrum, emission, toneOf, hue, hot, f1, f3 } = L;
   const usd = F.unit.of("moneyCompact", { dp: "short" });
   const usdS = F.unit.of("moneyCompact", { dp: "short", signed: true });
   const column = (u, k) => {
@@ -47,9 +47,10 @@
         const y = Math.round(py(q)) + 0.5;
         if (y < yT + 8 || y > yB - 2) continue;
         s("path", { class: q === 0 ? "lx-rule-l" : "lx-hair", d: `M0 ${y}H${x1}` }, svg);
-        const hit = pts.some((z, i) => i && px(pts[i - 1].i) < 70 && ["c", "p"].some((w) => { const a = py(pts[i - 1][w]), b = py(z[w]); return Math.min(a, b) < y - 1 && Math.max(a, b) > y - 18; }));
+        const said = usdS(q).replace(/\.0(?=\D*$)/, "");
+        const hit = pts.some((z, i) => i && px(pts[i - 1].i) < 14 + 6 * said.length && ["c", "p"].some((w) => { const a = py(pts[i - 1][w]), b = py(z[w]); return Math.min(a, b) < y - 1 && Math.max(a, b) > y - 18; }));
         if (q === 0) s("text", { class: "lx-tx-3", x: x1 - 6, y: y - 5, "text-anchor": "end", text: "0" }, svg);
-        else if (!hit) s("text", { class: "lx-tx-3", x: 14, y: y - 5, text: usdS(q) }, svg);
+        else if (!hit) s("text", { class: "lx-tx-3", x: 14, y: y - 5, text: said }, svg);
       }
       const quads = { up: "", down: "" }, rays = { up: [], down: [] }, big = Math.max(...pts.map((q) => Math.abs(q.c - q.p))) || 1;
       const P = pts.map((q) => ({ x: px(q.i), c: py(q.c), p: py(q.p), net: q.c - q.p }));
@@ -156,7 +157,7 @@
     if (ups.length || downs.length) {
       const top = Math.max(...rows.map((r) => Math.abs(r.netPrem))), list = h("div", { class: "mk-bf", role: "list", "aria-label": "Names with the largest net premium" });
       const side = (r, tone) => (r ? h("a", { class: "mk-bf-c is-" + tone, role: "listitem", href: "/flows/ticker/?t=" + encodeURIComponent(r.t), "aria-label": r.t + " net premium " + usdS(r.netPrem) },
-        h("b", null, r.t), h("i", { "aria-hidden": "true" }, h("em", { "data-tone": tone, style: { width: f1(Math.max(2, Math.abs(r.netPrem) / top * 100)) + "%", "--k": (0.3 + 0.7 * Math.abs(r.netPrem) / top).toFixed(2) } })), h("span", null, usd(Math.abs(r.netPrem)))) : h("span", { class: "mk-bf-c" }));
+        h("b", null, r.t), h("i", { "aria-hidden": "true" }, h("em", { "data-tone": tone, style: { width: f1(Math.max(2, Math.abs(r.netPrem) / top * 100)) + "%", "--k": f3(0.3 + 0.7 * Math.abs(r.netPrem) / top) } })), h("span", null, usd(Math.abs(r.netPrem)))) : h("span", { class: "mk-bf-c" }));
       for (let i = 0; i < Math.max(ups.length, downs.length); i++) list.append(side(downs[i], "down"), side(ups[i], "up"));
       out.push(h("div", { class: "lx-lead mk-br-h" }, h("span", { class: "lx-lead-k" }, "Largest net premium"), h("span", { class: "lx-lead-r", title: "The five largest names' share of all net premium moved" }, share === null ? (day ? F.day(day) : "") : ["top five ", h("b", null, F.pct(share, 0))])), list);
     }
@@ -165,14 +166,14 @@
       const hi = Math.max(0, ...secs.map((q) => q.net)), lo = Math.min(0, ...secs.map((q) => q.net)), span = hi - lo || 1, top = Math.max(hi, -lo) || 1, zero = -lo / span;
       out.push(h("div", { class: "mk-br-x" }, h("div", { class: "lx-lead mk-br-h" }, h("span", { class: "lx-lead-k" }, "Net premium by sector")), h("div", { class: "mk-sc", role: "list", "aria-label": "Net premium by sector" },
         secs.map((q) => h("div", { class: "mk-sc-r", role: "listitem", "data-tone": toneOf(q.net) }, h("span", { title: q.name }, SHORT[q.name] || q.name),
-          h("i", { "aria-hidden": "true", style: { "--z": zero.toFixed(4) } }, h("em", { style: { left: f1((q.net < 0 ? (q.net - lo) / span : zero) * 100) + "%", width: f1(Math.max(0.6, Math.abs(q.net) / span * 100)) + "%", "--k": (0.3 + 0.7 * Math.abs(q.net) / top).toFixed(2) } })), h("span", null, usdS(q.net)))))));
+          h("i", { "aria-hidden": "true", style: { "--z": f3(zero) } }, h("em", { style: { left: f1((q.net < 0 ? (q.net - lo) / span : zero) * 100) + "%", width: f1(Math.max(0.6, Math.abs(q.net) / span * 100)) + "%", "--k": f3(0.3 + 0.7 * Math.abs(q.net) / top) } })), h("span", null, usdS(q.net)))))));
     }
     host.replaceChildren(...out);
     for (const j of jobs) j();
   }
 
   function prints(host, m, uni) {
-    const p = m.premium || {}, r = m.pcr || {}, a = m.aggressor || {}, vol = m.vol || {}, two = (v) => (isNum(v) === null ? DASH : v.toFixed(2));
+    const p = m.premium || {}, r = m.pcr || {}, a = m.aggressor || {}, vol = m.vol || {}, two = (v) => (isNum(v) === null ? DASH : F.num(v, false, 2));
     const pos = isNum(p.netPositive), neg = isNum(p.netNegative), top = Math.max(pos || 0, neg || 0) * 1.08;
     const cells = [
       { k: "Net by name", v: usdS(p.net), t: toneOf(p.net), n: p.priced, i: pos === null || neg === null ? null : (el) => tug(el, neg, pos, top), title: "Net premium summed over names, not the market tide" },
@@ -194,7 +195,7 @@
 
   function tug(host, sold, bought, top) {
     stage(host, (el, W, H) => {
-      const svg = svgIn(el, W, H, usd(sold) + " net premium in names sold against " + usd(bought) + " in names bought"), mid = Math.round(W / 2) + 0.5, y = H - 21;
+      const svg = svgIn(el, W, H, usd(sold) + " net premium in names sold against " + usd(bought) + " in names bought"), mid = Math.round(W / 2) + 0.5, y = H - 22;
       s("path", { class: "lx-rule-l", d: `M0 ${H - 13.5}H${W}` }, svg);
       beam(svg, `M${mid - 2} ${y}H${f1(mid - sold / top * W / 2)}`, { tone: "down", w: 3, k: 0.8, cap: "butt" });
       beam(svg, `M${mid + 2} ${y}H${f1(mid + bought / top * W / 2)}`, { tone: "up", w: 3, k: 0.8, cap: "butt" });
@@ -206,5 +207,4 @@
   const half = (el, v) => rule(el, { lo: 0.3, hi: 0.7, v, from: 0.5, tone: v >= 0.5 ? "up" : "down", k: 0.8, ticks: 40, major: 20, tall: 15, ends: ["30%", "70%", "50%"], label: "Share at the offer on a scale of 30% to 70%, half marked" });
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxMarket: Object.freeze({ dial, tide, year, breadth, prints, column }) }));
-  void halo; void fade; void ink; void rgba;
 })();

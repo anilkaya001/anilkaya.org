@@ -10,6 +10,7 @@
   const HUE = Object.freeze({ up: "--up", down: "--down", ice: "--ice", white: "--white", amber: "--warn", flat: "--label-3" });
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const f1 = (v) => (Math.round(v * 10) / 10).toString();
+  const f3 = (v) => v.toFixed(3);
   const toneOf = (v) => (isNum(v) === null || v === 0 ? "flat" : v > 0 ? "up" : "down");
   const hue = (t) => cssVar(HUE[t] || t);
   const hot = (t) => cssVar(HOT[t] || t);
@@ -26,7 +27,7 @@
     }
     return INK.get(css);
   }
-  const rgba = (c, a) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + (Math.round(a * 1000) / 1000) + ")";
+  const rgba = (c, a) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + f3(a) + ")";
 
   const calm = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: true };
   const PANE = ".ui-card, .hm-kpi, .ftg-card, .ft-gchart, .ft-rail, .mk-hero, .mc-hero, .bd-hero";
@@ -88,7 +89,7 @@
 
   function halo(g, d, o = {}) {
     const w = o.w || 1.4, k = o.k === undefined ? 0.6 : clamp(o.k, 0, 1);
-    if (k > 0) for (const [m, a] of HALO) s("path", { d, fill: "none", "stroke-linejoin": "round", "stroke-linecap": o.cap || "round", "clip-path": o.clip || null, class: "lx-halo", stroke: hue(o.tone || "white"), "stroke-width": f1(w * m), "stroke-opacity": (a * (0.35 + 0.65 * k)).toFixed(3) }, g);
+    if (k > 0) for (const [m, a] of HALO) s("path", { d, fill: "none", "stroke-linejoin": "round", "stroke-linecap": o.cap || "round", "clip-path": o.clip || null, class: "lx-halo", stroke: hue(o.tone || "white"), "stroke-width": f1(w * m), "stroke-opacity": f3(a * (0.35 + 0.65 * k)) }, g);
   }
 
   function beam(g, d, o = {}) {
@@ -100,7 +101,7 @@
 
   function point(g, x, y, o = {}) {
     const r = o.r || 2.2, tone = o.tone || "white", k = o.k === undefined ? 0.7 : o.k;
-    if (k > 0) for (const [m, a] of [[3.6, 0.09], [2.2, 0.2]]) s("circle", { class: "lx-halo", cx: f1(x), cy: f1(y), r: f1(r * m), fill: hue(tone), "fill-opacity": (a * k).toFixed(3) }, g);
+    if (k > 0) for (const [m, a] of [[3.6, 0.09], [2.2, 0.2]]) s("circle", { class: "lx-halo", cx: f1(x), cy: f1(y), r: f1(r * m), fill: hue(tone), "fill-opacity": f3(a * k) }, g);
     return s("circle", { cx: f1(x), cy: f1(y), r, fill: hot(tone) }, g);
   }
 
@@ -272,7 +273,7 @@
       const v = isNum(r.v), w = v === null ? 0 : Math.min(100, Math.abs(v)) / (r.signed ? 2 : 1);
       return h("span", { class: "lx-fam-r", role: "listitem" }, h("span", { class: "lx-fam-k" }, r.k),
         h("span", { class: "lx-fam-b" + (r.signed ? " is-signed" : ""), "aria-hidden": "true" }, v === null ? null
-          : h("i", { "data-tone": r.signed ? toneOf(v) : null, style: { left: f1(!r.signed ? 0 : v < 0 ? 50 - w : 50) + "%", width: f1(Math.max(1, w)) + "%", "--k": (0.35 + 0.65 * Math.abs(v) / 100).toFixed(2) } })),
+          : h("i", { "data-tone": r.signed ? toneOf(v) : null, style: { left: f1(!r.signed ? 0 : v < 0 ? 50 - w : 50) + "%", width: f1(Math.max(1, w)) + "%", "--k": f3(0.35 + 0.65 * Math.abs(v) / 100) } })),
         h("span", { class: "lx-fam-v" }, r.text));
     }));
   }
@@ -304,7 +305,7 @@
       const r = el.getBoundingClientRect();
       if (!r.width) continue;
       const q = Math.hypot(Math.max(0, r.left), Math.max(0, r.top)) / (0.85 * R);
-      el.style.setProperty("--lit", (0.34 + 0.66 / ((1 + q * q) * Math.sqrt(1 + q * q))).toFixed(3));
+      el.style.setProperty("--lit", f3(0.34 + 0.66 / ((1 + q * q) * Math.sqrt(1 + q * q))));
     }
   }
   function centre(list) {
@@ -345,6 +346,6 @@
   addEventListener("load", lampSoon);
   if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.getElementById("flowsMain") || document.body, { childList: true, subtree: true });
 
-  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, halo, beam, point, fade, clip, nextId, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1 });
+  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, halo, beam, point, fade, clip, nextId, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
 })();
