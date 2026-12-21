@@ -259,7 +259,7 @@
     const rows = list(v.rows).slice(0, n), big = Math.max(...rows.map((r) => Math.abs(r[2])), v.k || 2) * 1.02, out = [];
     const d = v.dist, host = h("div", { class: "qb-hist" });
     if (d) { mount(host, histogram(v, { label: "Every name's move in typical days", on: (m) => Math.abs(m) >= v.k, color: (m) => (m > 0 ? "--up-mark" : "--down-mark"), marks: [{ v: -v.k, text: F.signed(-v.k, 0) }, { v: 0, text: "0" }, { v: v.k, text: F.signed(v.k, 0) }] })); out.push(host); }
-    out.push(rows.length ? h("ol", { class: "qb-rows is-mv" }, rows.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qb-k" }, r[3] ? "report" : ""), zBar(r[2], big), h("b", { class: "qb-n", "data-tone": tone(r[1]) }, F.pct(r[1], 1, true)), h("span", { class: "qb-k qb-n" }, F.px(Math.abs(r[2]), 1) + "\u00d7")))) : quiet(v.line));
+    out.push(rows.length ? h("ol", { class: "qb-rows is-mv" }, rows.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qb-k" }, r[3] ? "report" : ""), zBar(r[2], big), h("b", { class: "qb-n", "data-ask": "chg", "data-tone": tone(r[1]) }, F.pct(r[1], 1, true)), h("span", { class: "qb-k qb-n", "data-ask": "days" }, F.px(Math.abs(r[2]), 1) + "\u00d7")))) : quiet(v.line));
     if (v.today && v.today.row) out.push(h("p", { class: "qb-vn" }, "Today so far, " + F.int(v.today.n) + " live names: furthest " + v.today.row[0] + ", " + F.signed(v.today.row[2], 1) + " typical days."));
     return out;
   }
@@ -267,7 +267,7 @@
   function screenBody(v, n) {
     const rows = list(v.rows).slice(0, n), vals = rows.map((r) => r[1]), lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), at = (q) => (hi - lo ? (q - lo) / (hi - lo) : 0), o = { dp: v.dp, signed: v.signed }, out = [];
     const bar = (q) => h("i", { class: "qb-hb", "aria-hidden": "true" }, h("i", { "data-tone": v.dir ? tone(q) : v.signed && q < 0 ? "below" : null, style: { "--a": at(Math.min(0, q)), "--b": at(Math.max(0, q)) } }));
-    const row = (t, q, i, on) => h("li", { "data-on": on ? "1" : null }, h("span", { class: "qb-i" }, String(i)), nameLink(t), bar(q), h("b", { class: "qb-n" }, say(v.unit, q, o)));
+    const row = (t, q, i, on) => h("li", { "data-on": on ? "1" : null }, h("span", { class: "qb-i" }, String(i)), nameLink(t), bar(q), h("b", { class: "qb-n", "data-ask": v.column }, say(v.unit, q, o)));
     out.push(h("ol", { class: "qb-rows is-sc" }, rows.map((r, i) => row(r[0], r[1], i + 1, v.t === r[0])), v.mark ? row(v.mark.t, v.mark.v, v.mark.n, true) : null));
     if (v.dist) {
       const host = h("div", { class: "qb-hist" }), edge = rows.length ? rows[rows.length - 1][1] : null, high = v.order !== "low", marks = [{ v: v.dist.median, text: "median " + say(v.unit, v.dist.median, o) }];

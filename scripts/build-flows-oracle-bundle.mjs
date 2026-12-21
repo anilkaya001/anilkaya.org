@@ -23,6 +23,9 @@ export const ORACLE_BUNDLES = Object.freeze([
     ["flows-bar-rank", ["BAR", "indexNames", "rankBar", "askRow", "keyOf", "splitKey", "splitColumns", "readRecent", "nextRecent", "recentCookie"]],
     ["flows-bar-next", ["followUps"]],
   ]),
+  kit("assets/js/flows-define.bundle.js", "defineKit", [
+    ["flows-define", ["DEFS", "COLUMN_KEYS", "PLACES", "keyOfLabel", "keyOf", "askable", "placed"]],
+  ]),
 ]);
 
 export async function buildOracleBundle(spec) {

@@ -540,7 +540,8 @@
     const build = content !== undefined ? () => content : trigger && INFO.get(trigger.dataset.info);
     if (!build || !POPS) return;
     const d = build() || {};
-    const pop = ensurePop();
+    const pop = ensurePop(), host = (trigger && trigger.closest("dialog[open]")) || document.body;
+    if (pop.parentNode !== host) host.append(pop);
     if (anchor && anchor !== trigger) { anchor.style.removeProperty("anchor-name"); anchor.setAttribute("aria-expanded", "false"); }
     anchor = trigger || null;
     if (trigger) {

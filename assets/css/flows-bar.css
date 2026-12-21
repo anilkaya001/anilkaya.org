@@ -128,3 +128,28 @@
   .qb-rail { background: CanvasText; }
   .qb-rail > i { background: Highlight; }
 }
+
+.qb-alt [data-ask] { cursor: help; text-decoration: underline dotted 1.5px var(--label-2); text-underline-offset: 0.28em; }
+.qb-alt .ui-roll[data-ask] { box-shadow: 0 2px 0 -1px var(--label-3); }
+.qb-press, .qb-press * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.qd > p { margin: 0 0 6px; }
+.qd .qd-h { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); color: var(--label-2); font: var(--t-footnote); font-weight: 600; }
+.qd .qd-h b { color: var(--label-1); font: var(--t-title2); letter-spacing: var(--t-title2-track); font-variant-numeric: tabular-nums; }
+.qd .qd-h b:not(:first-child) { margin-left: auto; }
+.qd-a { margin: var(--sp-5) 0 0; }
+.qd-a:empty { min-height: 72px; }
+.qd-a p { margin: 6px 0 0; color: var(--label-2); font: var(--t-caption); }
+.qd-a .qb-rail { display: block; margin-top: var(--sp-4); }
+.qd-s { display: block; width: 100%; height: auto; overflow: visible; }
+.qd-s rect { fill: var(--s-gray); opacity: 0.42; }
+.qd-s rect.is-under { opacity: 0.86; }
+.qd-s line { stroke: var(--label-1); stroke-width: 1.6; }
+.qd-s line.is-mid { stroke: var(--label-3); stroke-dasharray: 5 4; }
+.qd-s circle { fill: var(--label-1); }
+.qd-o { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--sp-5); }
+.qd-o button { min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: var(--fill-3); color: var(--label-2); font: var(--t-caption); cursor: pointer; }
+.qd-o button[aria-pressed="true"] { background: var(--fill-1); color: var(--label-1); }
+.qd-q { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); width: 100%; min-height: 44px; margin-top: var(--sp-5); padding: 0; border: 0; border-top: 1px solid var(--sep); background: none; color: var(--label-1); font: var(--t-callout); text-align: left; cursor: pointer; }
+.qd-q .nn-app { inline-size: 24px; block-size: 24px; }
+.qd-q > .ui-g { color: var(--label-3); font-size: 14px; }
+@media (pointer: coarse) { .qd-o button { min-height: 44px; padding: 0 14px; } }

@@ -262,6 +262,51 @@
     UI.defer("bar-ask", { when: "now", el: body, label: "The Neuron" }).then(() => { const a = window.FlowsUI.barAsk; if (a) a.ask(said); });
   }
 
+  const ASKED = "#flowsMain, #fxPalA", P = { alt: false, timer: 0, x: 0, y: 0, held: false };
+  const define = () => (document.querySelector('i[data-defer="define"]') ? UI.defer("define", { when: "now", el: document.getElementById("flowsMain"), label: "Definitions" }).then(() => window.FlowsUI.define) : Promise.resolve(null));
+  const under = (e) => { const D = window.FlowsUI.define; return D ? D.under(e.clientX, e.clientY, e.target) : null; };
+  const hold = (on) => document.documentElement.classList.toggle("qb-press", on);
+  const typing = (n) => n instanceof Element && Boolean(n.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])"));
+  const lift = () => { clearTimeout(P.timer); P.timer = 0; hold(false); };
+
+  function gestures() {
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Alt" && !e.repeat && !P.alt) { P.alt = true; define().then((D) => { if (D && P.alt) D.light(true); }); return; }
+      if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      const at = document.activeElement, on = at && /\d/.test(at.textContent) ? at : at && at.closest("[role=row], tr, li");
+      if (!on || on === document.body || !on.closest(ASKED) || !/\d/.test(on.textContent)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      define().then((D) => { if (!D || !D.from(on)) UI.shell.openPalette(); });
+    }, true);
+    const dark = () => { if (P.alt) { P.alt = false; if (window.FlowsUI.define) window.FlowsUI.define.light(false); } };
+    document.addEventListener("keyup", (e) => { if (e.key === "Alt") dark(); }, true);
+    window.addEventListener("blur", dark);
+    document.addEventListener("click", (e) => {
+      if (P.held) { P.held = false; e.preventDefault(); e.stopPropagation(); return; }
+      if (!e.altKey || e.button > 0 || !(e.target instanceof Element) || !e.target.closest(ASKED)) return;
+      const [x, y, n] = [e.clientX, e.clientY, e.target];
+      e.preventDefault();
+      e.stopPropagation();
+      define().then((D) => { if (D) D.at(D.under(x, y, n)); });
+    }, true);
+    document.addEventListener("pointerdown", (e) => {
+      P.held = false;
+      if (e.pointerType !== "touch" || !e.isPrimary || !(e.target instanceof Element)) return;
+      const n = under(e);
+      if (!n) return;
+      P.x = e.clientX;
+      P.y = e.clientY;
+      hold(true);
+      P.timer = setTimeout(() => { lift(); P.held = window.FlowsUI.define.at(n); if (P.held && navigator.vibrate) navigator.vibrate(8); }, 480);
+    }, { passive: true });
+    document.addEventListener("pointermove", (e) => { if (P.timer && Math.hypot(e.clientX - P.x, e.clientY - P.y) > 9) lift(); }, { passive: true });
+    for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, lift, { passive: true });
+    document.addEventListener("scroll", () => { if (P.timer) lift(); }, { passive: true, capture: true });
+    document.addEventListener("contextmenu", (e) => { if (P.timer || P.held) e.preventDefault(); });
+    if (window.matchMedia("(pointer: coarse)").matches) define();
+  }
+
   const columns = () => S.opening && !PHONE.matches;
 
   function sideways(dir) {
@@ -344,7 +389,7 @@
   $("fxPalX").addEventListener("click", () => dlg.close());
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
   dlg.addEventListener("cancel", (e) => { if (S.mode === "find" && S.asked && window.FlowsUI.barAsk && window.FlowsUI.barAsk.back()) e.preventDefault(); });
-  dlg.addEventListener("close", () => { clearTimeout(S.peekTimer); document.documentElement.classList.remove("qb-on"); });
+  dlg.addEventListener("close", () => { UI.closeInfo(); clearTimeout(S.peekTimer); document.documentElement.classList.remove("qb-on"); });
   dlg.addEventListener("fx:open", (e) => opened(e.detail ? e.detail.text : null));
   if (window.visualViewport) for (const t of ["resize", "scroll"]) window.visualViewport.addEventListener(t, () => { if (dlg.open) fit(); });
   PHONE.addEventListener("change", () => { fit(); again(); });
@@ -359,6 +404,7 @@
     stats: () => ({ cost: S.cost, rows: S.rows.length, sel: S.sel, mode: S.mode }),
   });
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bar }));
+  gestures();
   if (UI.asset) { const has = UI.asset.rows && UI.asset.rows().size; if (has) reindex(); }
   Promise.all(styles).then(() => {
     S.styled = true;
