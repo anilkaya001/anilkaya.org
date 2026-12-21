@@ -1170,7 +1170,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
   .flows-body[data-lux="1"] .lx-year { transition: height 380ms cubic-bezier(0.2, 0.85, 0.24, 1); }
   .flows-body[data-lux="1"][data-design="2"] .hm-hero .hm-hero-chart { transition: opacity 220ms ease-out; }
 }
