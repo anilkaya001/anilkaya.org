@@ -10,7 +10,9 @@
   const SEL = ".ui-card, .ui-mod, .ftg-card, .ft-strip, .ft-rail, .ft-gchart, .fv2-destination, .fx-doc > section, .fx-doc:not(:has(> section, > .fx-doc-list)), .fx-doc-term, .flows-auth__card, .fx-bar .fx-search, .fx-bar .ak-dock-tab, .fx-bar .ui-fresh, .fx-side, .fx-tabs";
   const CHROME = ".fx-side, .fx-bar, .fx-tabs";
   const NONE = ["(prefers-reduced-transparency: reduce)", "(prefers-contrast: more)", "(forced-colors: active)"].map((q) => matchMedia(q));
-  const STILL = matchMedia("(prefers-reduced-motion: reduce)");
+  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
+  let paused = false;
+  const STILL = { get matches() { return REDUCED.matches || paused; } };
   const GROUND = c.dataset.mode === "ground";
   const none = () => NONE.some((m) => m.matches);
   const keep = (v) => {
@@ -156,7 +158,8 @@
     keep(wanted);
     sync(true);
   });
-  for (const m of [...NONE, STILL]) m.addEventListener("change", () => sync());
+  for (const m of [...NONE, REDUCED]) m.addEventListener("change", () => sync());
+  window.addEventListener("fx:still", (e) => { paused = e.detail === true; sync(); });
   document.addEventListener("visibilitychange", () => sync());
   window.addEventListener("resize", () => { sized = true; ask(); });
   window.addEventListener("scroll", () => { scrolled = true; ask(); }, { passive: true });

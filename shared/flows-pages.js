@@ -493,8 +493,6 @@ ${sitePill()}
   <div class="flows-auth__card">
     <span class="fx-mark" aria-hidden="true">&#949;</span>
     <h1>Flows</h1>
-    <p class="flows-auth__lede">Options-flow intelligence. Access is by assigned credential.</p>
-    <p class="flows-auth__lede"><a href="/flows/about/" style="display:inline-flex;align-items:center;min-height:24px">What Flows is</a></p>
     ${message}${name ? "<style>@supports selector(:user-invalid){.flows-auth__card:has(:user-invalid,:user-valid) .flows-alert{display:none}}</style>" : ""}
     <form method="POST" action="/flows/login" class="flows-form">
       <label for="u">Username</label>
@@ -504,12 +502,38 @@ ${sitePill()}
       <input id="p" name="password" type="password" autocomplete="current-password"${focus} required>
       <button type="submit" class="flows-submit">Sign in</button>
     </form>
+    <p class="flows-auth__lede">By invitation. <a href="/flows/about/" style="display:inline-flex;align-items:center;min-height:24px">What Flows is</a></p>
   </div>
 </main>
 <script src="${v("/assets/js/nav.js")}" defer></script>
 </body>
 </html>`;
 }
+
+const DOOR = Object.freeze({ vol: 24, rho: -0.55, day: 45, move: 7 });
+const doorCanvas = `<canvas class="fx-door" aria-hidden="true" data-vol="${DOOR.vol / 100}" data-rho="${DOOR.rho}" data-day="${DOOR.day}" data-move="${DOOR.move / 100}"></canvas>`;
+const doorStill = `<button type="button" class="fx-still" id="fxStill" aria-pressed="false" aria-label="Pause motion" title="Pause motion" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path class="is-pause" d="M5.5 3.5v9M10.5 3.5v9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="is-play" d="M5.5 3.6v8.8L12 8z" fill="currentColor"/></svg></button>`;
+const DOOR_FOOT = `<footer class="fx-door-f"><p>Model surface: volatility ${DOOR.vol}%, skew \u2212${Math.abs(DOOR.rho)}, a report on day ${DOOR.day}. Not market data.</p>${doorStill}</footer>`;
+
+const doorSlide = (key, label, value, min, max, step, scale, unit) => `
+      <div class="fx-door-s"><label for="fxDoor${key}">${label}</label><output id="fxDoor${key}V" for="fxDoor${key}">${String(value).replace("-", "\u2212")}${unit}</output>
+        <input id="fxDoor${key}" type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-door="${key}" data-scale="${scale}" data-unit="${unit}"></div>`;
+
+const doorHero = () => `
+  <div class="fx-door-hero">
+    ${doorCanvas}
+    <header class="fx-door-h">
+      <h1>Flows</h1>
+      <p class="fx-doc-lede">What the options market did, what it implies, and how old each figure is.</p>
+      <p class="fx-doc-actions"><a class="flows-submit" href="/flows/login/">Sign in</a></p>
+    </header>
+    <div class="fx-door-ctl" role="group" aria-labelledby="aModel">
+      <h2 id="aModel">Options price a spread, not a point</h2>
+      <p>The bright line at the back is today. Each line toward you is a later date.</p>${doorSlide("vol", "Volatility", DOOR.vol, 10, 90, 1, 100, "%")}${doorSlide("rho", "Skew", DOOR.rho, -0.85, 0.3, 0.05, 1, "")}${doorSlide("move", "Report on day " + DOOR.day, DOOR.move, 0, 20, 1, 100, "%")}
+      <p class="fx-door-said" id="fxDoorSaid" role="status"></p>
+      <p class="fx-door-c">A model surface, not market data.${doorStill}</p>
+    </div>
+  </div>`;
 
 const doc = (title, description, body) => `${head(title, description, ["/assets/css/flows-public.css"])}
 <body class="flows-body">
@@ -524,14 +548,8 @@ ${body}
 
 export function aboutPage({ positioning = false, waterfall = false } = {}) {
   return doc("Flows — About", "What Flows is: options-flow research for US equities, what it promises about its figures, and what it is not.", `
-  <header class="fx-doc-h">
-    <span class="fx-mark" aria-hidden="true">&#949;</span>
-    <h1>Flows</h1>
-    ${brandMark(null)}
-    <p class="fx-doc-lede">Options-flow research for US equities. Flows reads what the options market did, writes down what it found, and shows how old each figure is and how it was measured.</p>
-    <p class="fx-doc-actions"><a class="flows-submit" href="/flows/login/">Sign in</a></p>
-    <p class="fx-doc-release" id="fxRelease"><strong>Release ${RELEASE}.</strong> The middle number counts visual and feature updates; the last counts performance and data updates.</p>
-  </header>
+${doorHero()}
+  <p class="fx-doc-release" id="fxRelease">${brandMark(null)} <span><strong>Release ${RELEASE}.</strong> The middle number counts visual and feature updates; the last counts performance and data updates.</span></p>
   <section aria-labelledby="aFilm">
     <h2 id="aFilm">The walkthrough</h2>
     <figure class="fx-film">
@@ -2058,7 +2076,8 @@ export function designPageOf(html) {
 
 const DESIGN_OPEN = /<body class="flows-body[^>]*>/;
 const DESIGN_GROUND = `<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="${v("/assets/js/flows-glass.js")}"></canvas>`;
-const DESIGN_OPEN_SCENE = '\n<canvas class="fx-eave" id="fxEave" aria-hidden="true"></canvas>\n<canvas class="fx-yard" id="fxYard" aria-hidden="true" hidden></canvas>';
+const DOOR_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-door.css")}">\n</head>`;
+const DOOR_BOOT = `<script src="${v("/assets/js/flows-door.js")}" defer></script>\n</body>`;
 const DESIGN_BOOT = `<script src="${v("/assets/js/flows-glass.js")}" defer></script>\n</body>`;
 
 export function designOpen(html) {
@@ -2073,7 +2092,9 @@ export function designShell(html, on) {
     .replace(NET_MAP, () => LUX_NET + NET_MAP)
     .replace(LUX_READS + " ", () => LUX_READS + (designPageOf(html) === "overview" ? ",tilt " : " "));
   if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
-  return marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (designOpen(html) ? DESIGN_OPEN_SCENE : "")).replace("</body>", () => DESIGN_BOOT);
+  const open = designOpen(html), door = open || html.includes('class="fx-door"');
+  const lit = marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (open ? "\n" + doorCanvas : "")).replace("</body>", () => (open ? DOOR_FOOT + "\n" : "") + DESIGN_BOOT);
+  return door ? lit.replace("</head>", () => DOOR_SHEET).replace("</body>", () => DOOR_BOOT) : lit;
 }
 
 const SNOW_GLYPH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.75l11.2 6.5M13.6 4.75 2.4 11.25M8 3.9 6.5 2.6M8 3.9l1.5-1.3M8 12.1l-1.5 1.3M8 12.1l1.5 1.3"/></svg>';
