@@ -54,20 +54,25 @@ export function unwarp(y, sL, sR, d) {
   return (a * Y - b * Math.sqrt(Y * Y + P * d * d)) / P;
 }
 
-export function marketLaw(input, range) {
+export function lawFault(input, range) {
   const slice = asSlice(input);
   const lo = Array.isArray(range) ? range[0] : null, hi = Array.isArray(range) ? range[1] : null;
-  if (!slice || !(slice.T > 0) || !(slice.F > 0) || !(slice.D > 0) || !fin(lo) || !fin(hi) || !(hi > lo)) return { ok: false, why: VIEW_WHY.curve };
-  const F = slice.F;
+  if (!slice || !(slice.T > 0) || !(slice.F > 0) || !(slice.D > 0) || !fin(lo) || !fin(hi) || !(hi > lo)) return VIEW_WHY.curve;
+  const left = riskNeutralCdf(slice, slice.F * Math.exp(lo)), right = 1 - riskNeutralCdf(slice, slice.F * Math.exp(hi));
+  return left > 0 && right > 0 && left <= VIEW.REACH[0] && 1 - right >= VIEW.REACH[1] ? null : VIEW_WHY.reach;
+}
+
+export function marketLaw(input, range) {
+  const why = lawFault(input, range);
+  if (why) return { ok: false, why };
+  const slice = asSlice(input), [lo, hi] = range, F = slice.F;
   const cdf = (x) => riskNeutralCdf(slice, F * Math.exp(x));
   const pdf = (x) => riskNeutralDensityK(slice, x);
   const at = (u) => Math.log(riskNeutralQuantile(slice, u) / F);
   const mo = rndMoments(slice), sd = Math.sqrt(mo.varianceLog);
   if (!fin(sd) || !(sd > 0) || !(Math.abs(mo.mass - 1) <= VIEW.MASS_TOL)) return { ok: false, why: VIEW_WHY.mass };
   const [q10, m, q90] = VIEW.LEVELS.map(at);
-  const left = cdf(lo), right = 1 - cdf(hi);
-  if (!(left > 0) || !(right > 0) || !(left <= VIEW.REACH[0]) || !(1 - right >= VIEW.REACH[1])) return { ok: false, why: VIEW_WHY.reach };
-  return Object.freeze({ ok: true, slice, F, D: slice.D, T: slice.T, lo, hi, sd, bend: VIEW.BEND * sd, m, q10, q90, left, right, cdf, pdf, at });
+  return Object.freeze({ ok: true, slice, F, D: slice.D, T: slice.T, lo, hi, sd, bend: VIEW.BEND * sd, m, q10, q90, left: cdf(lo), right: 1 - cdf(hi), cdf, pdf, at });
 }
 
 export const marketView = (law) => ({ c: law.m, sL: 1, sR: 1 });

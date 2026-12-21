@@ -139,8 +139,11 @@
     if (st.expiry) q.set("expiry", st.expiry);
     if (st.basis !== "fill") q.set("basis", st.basis);
     if (st.legs.length && (st.custom || st.moved)) q.set("legs", st.legs.map((l) => symOf(l) + "@" + (l.side < 0 ? "-" : "") + l.qty).join(","));
+    if (!["s", "expiry", "basis", "legs"].some((k) => q.has(k))) q.set("view", "lab");
     const next = location.pathname + (q.toString() ? "?" + q.toString() : "");
     if (next !== location.pathname + location.search) history.replaceState(null, "", next);
+    const draw = $("vwToDraw");
+    if (draw) draw.href = location.pathname + (st.t ? "?t=" + encodeURIComponent(st.t) : "");
   }
 
   function messageFor(status, code) {

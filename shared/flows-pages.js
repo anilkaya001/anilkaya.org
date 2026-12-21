@@ -1800,7 +1800,90 @@ export function politicalPage({ username = "", layers = false } = {}) {
 `,
   });
 }
-export function strategyPage({ username = "" } = {}) {
+const LAB_KEYS = Object.freeze(["s", "legs", "basis", "expiry"]);
+
+export function strategyView(params) {
+  if (!params || typeof params.get !== "function") return "draw";
+  return params.get("view") === "lab" || LAB_KEYS.some((k) => params.has(k)) ? "lab" : "draw";
+}
+
+const strategyViews = (lab) => `<nav class="f2-views vw-views" aria-label="Strategy views">
+        <a href="/flows/strategy/" id="vwToDraw"${lab ? "" : ' aria-current="page"'}>Draw</a>
+        <a href="/flows/strategy/?view=lab" id="vwToLab"${lab ? ' aria-current="page"' : ""}>Lab</a>
+      </nav>`;
+
+const VIEW_PRESETS = Object.freeze([
+  ["market", "Market", "The market's own distribution"], ["higher", "Higher", "Half a standard deviation up"], ["lower", "Lower", "Half a standard deviation down"],
+  ["quiet", "Quiet", "Seven tenths of the market's width"], ["wild", "Wild", "One and a half times the market's width"],
+  ["report", "Report beats", "The report moves half as much again as options imply"], ["site", "The site's law", "The real-world law on this name's card"],
+]);
+
+const viewHandle = (k, name) => `<button type="button" class="vw-h" data-h="${k}" role="slider" aria-orientation="horizontal" aria-label="${name}" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" hidden><i></i><b></b></button>`;
+
+export function viewPage({ username = "", name = "" } = {}) {
+  const t = /^[A-Z][A-Z0-9.-]{0,9}$/.test(String(name)) ? String(name) : "";
+  return flowsDocument({
+    title: "Draw your view",
+    description: "Move the market's distribution and see the payoff and the listed structure nearest to your view.",
+    active: "strategy", username, chrome: false,
+    styles: ["/assets/css/flows-view.css"],
+    scripts: ["/assets/js/flows-quant-view.bundle.js", "/assets/js/flows-view-stage.js", "/assets/js/flows-view.js"],
+    body: `
+  <div class="vw" id="vwMain" data-state="loading"${t ? ` data-t="${t}"` : ""}>
+    <header class="flows-head vw-head">
+      <h1>Draw your view</h1>
+      <form class="vw-find" id="vwFind" role="search" autocomplete="off" action="/flows/strategy/" method="get">
+        <span class="vw-logo" id="vwLogo" aria-hidden="true">${glyph("search")}</span>
+        <label class="visually-hidden" for="vwName">Name</label>
+        <input id="vwName" name="t" type="text" inputmode="latin" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="10" placeholder="Symbol" list="vwNames" value="${t}">
+        <datalist id="vwNames"></datalist>
+      </form>
+      <p class="vw-px" id="vwPx"></p>
+      ${strategyViews(false)}
+    </header>
+    <div class="vw-exps" id="vwExps" role="radiogroup" aria-label="Expiry"></div>
+    <div class="vw-grid">
+      <section class="ui-card vw-stage" id="vwStage" aria-labelledby="vwStageH">
+        <h2 class="visually-hidden" id="vwStageH">The market's distribution and yours</h2>
+        <div class="vw-top">
+          <dl class="vw-say" id="vwSay">
+            <div data-k="market"><dt>Market-implied</dt><dd>\u2014</dd></div>
+            <div data-k="view"><dt>Your view</dt><dd>\u2014</dd></div>
+          </dl>
+          <p class="vw-eight">Eight in ten outcomes</p>
+        </div>
+        <div class="vw-plot" id="vwPlot">
+          <canvas id="vwCanvas" role="img" aria-label="The market's distribution"></canvas>
+          ${viewHandle(0, "Your 10% price")}${viewHandle(1, "Your middle price")}${viewHandle(2, "Your 90% price")}
+          <p class="vw-read" id="vwRead" hidden></p>
+        </div>
+        <div class="vw-strip" id="vwStrip" aria-hidden="true"><b></b><span></span><strong></strong></div>
+        <div class="vw-presets" id="vwPresets" role="group" aria-label="Presets">
+          ${VIEW_PRESETS.map(([id, label, title]) => `<button type="button" data-p="${id}" aria-pressed="false" title="${escapeHTML(title)}">${escapeHTML(label)}</button>`).join("")}
+        </div>
+      </section>
+      <section class="ui-card vw-card" id="vwCard" aria-labelledby="vwCardH" aria-busy="true">
+        <header class="vw-ch">
+          <div><h2 id="vwCardH">Nearest structure</h2><p class="vw-name" id="vwTitle">\u2014</p></div>
+          <p class="vw-fit" id="vwFit"><strong class="ui-num">\u2014</strong><span>fit</span></p>
+        </header>
+        <p class="vw-why" id="vwWhy" role="status"></p>
+        <ul class="vw-legs" id="vwLegs"></ul>
+        <dl class="vw-figs" id="vwFigs"></dl>
+        <div class="vw-others" id="vwOthers"></div>
+        <footer class="vw-foot">
+          <div class="vw-acts"><a class="vw-lab" id="vwLab" href="/flows/strategy/?view=lab">Open in the lab</a><button type="button" class="vw-btn" id="vwShare">Copy link</button><button type="button" class="vw-btn" id="vwTable">Table</button></div>
+          <p class="vw-at" id="vwAt"></p>
+        </footer>
+      </section>
+    </div>
+    <dialog class="vw-dialog" id="vwDialog" aria-labelledby="vwDialogH"><h2 id="vwDialogH">Your view as a table</h2><div id="vwRows"></div><form method="dialog"><button type="submit" class="vw-btn">Close</button></form></dialog>
+  </div>`,
+  });
+}
+
+export function strategyPage({ username = "", view = "draw", name = "" } = {}) {
+  if (view !== "lab") return viewPage({ username, name });
   return flowsDocument({
     title: "Strategy",
     description: "Price any listed option structure on the smile, with the same engine as the server.",
@@ -1819,8 +1902,10 @@ export function strategyPage({ username = "" } = {}) {
         ${glyph("search")}
         <input id="sgTicker" name="t" type="text" inputmode="latin" autocapitalize="characters" autocorrect="off"
                spellcheck="false" placeholder="Symbol" enterkeyhint="go">
+        <input type="hidden" name="view" value="lab">
         <button type="submit" class="sg-load">Load</button>
       </form>
+      ${strategyViews(true)}
     </header>
     <p class="visually-hidden" id="sgStatus" role="status">Enter a symbol to begin.</p>
     <section class="ui-card tl-build" id="sgPick" aria-labelledby="sgPickH" hidden>
