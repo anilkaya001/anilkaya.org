@@ -2,7 +2,8 @@ import { ALIASES, fold } from "./flows-bar-rank.js";
 import { addSessions, covered, nextSession } from "./flows-calendar.js";
 import { FLOOR_FUNDS } from "./flows-floor-funds.js";
 
-export const PARSE = Object.freeze({ tickers: 4, words: 60, text: 400 });
+export const PARSE = Object.freeze({ tickers: 4, words: 60, text: 400, lost: 3 });
+export const STAND_IN = Object.freeze({ SPX: "SPY", SPXW: "SPY", XSP: "SPY", NDX: "QQQ", NDXP: "QQQ", RUT: "IWM", RUTW: "IWM", MRUT: "IWM", DJX: "DIA" });
 
 const set = (text) => new Set(text.split(/\s+/).filter(Boolean));
 
@@ -42,7 +43,7 @@ const listed = (table, up, subject = null) => [up, up.replace(/[.\-/]/g, "")].fi
 function companyAt(table, words, p) {
   for (let n = Math.min(3, words.length - p); n >= 1; n--) {
     const key = words.slice(p, p + n).join(" ");
-    if (Object.hasOwn(ALIASES, key) && (n > 1 || !COMMON.has(key)) && table.at.has(ALIASES[key])) return { t: ALIASES[key], n, alias: key };
+    if (Object.hasOwn(ALIASES, key) && (n > 1 || !COMMON.has(key)) && (table.at.has(ALIASES[key]) || (table.size > 0 && FUNDS.has(ALIASES[key])))) return { t: ALIASES[key], n, alias: key };
   }
   const list = table.first.get(words[p]);
   if (!list) return null;
@@ -63,6 +64,12 @@ export function tickersOf(question, table = EMPTY_TABLE, subject = null) {
   const plain = raw.map((x) => x.replace(/^[^\w$]+|[^\w]+$/g, "").replace(/['\u2019]s$/i, "")), words = plain.map((x) => fold(x).replace(/\./g, " ").trim());
   const flat = words.flatMap((w, i) => w.split(" ").filter(Boolean).map((x) => [x, i])), seq = flat.map((x) => x[0]);
   const take = (t, i) => { if (t && !out.some((x) => x.t === t)) out.push({ t, i }); };
+  const lost = [];
+  const named = (up, i, sure) => {
+    const t = listed(table, up, subject), by = t || !Object.hasOwn(STAND_IN, up) ? null : listed(table, STAND_IN[up]);
+    take(t || by, i);
+    if (!t && (sure || by) && lost.length < PARSE.lost && !lost.some((x) => x.t === up)) lost.push({ t: up, by, i });
+  };
   const used = new Set();
   for (let p = 0; p < seq.length; p++) {
     const hit = companyAt(table, seq, p);
@@ -76,13 +83,20 @@ export function tickersOf(question, table = EMPTY_TABLE, subject = null) {
     if (used.has(i) || !x) return;
     const cash = x.startsWith("$"), body = x.replace(/^\$/, ""), up = body.toUpperCase();
     if (!/^[A-Z][A-Z0-9]{0,5}(?:[.\-/][A-Z]{1,2})?$/.test(up)) return;
-    if (cash) { take(listed(table, up, subject), i); return; }
+    if (cash) { named(up, i, true); return; }
     if (up.length < 2 || NOT_TICKERS.has(up)) return;
-    if (body === up && !shouted) { take(listed(table, up, subject), i); return; }
-    if (table.size && !COMMON.has(body.toLowerCase())) take(listed(table, up, subject), i);
+    if (body === up && !shouted) { named(up, i, up.length >= 3 && !COMMON.has(body.toLowerCase())); return; }
+    if (table.size && !COMMON.has(body.toLowerCase())) named(up, i, false);
   });
-  const named = new Set(out.map((x) => x.i));
-  return { tickers: out.sort((a, b) => a.i - b.i).slice(0, PARSE.tickers).map((x) => x.t), alias, left: words.filter((w, i) => w && !used.has(i) && !named.has(i)) };
+  const read = new Set(out.concat(lost).map((x) => x.i));
+  return { tickers: out.sort((a, b) => a.i - b.i).slice(0, PARSE.tickers).map((x) => x.t), alias, lost: lost.map((x) => ({ t: x.t, by: x.by })), left: words.filter((w, i) => w && !used.has(i) && !read.has(i)) };
+}
+
+export function lostSaid(lost) {
+  const gone = (Array.isArray(lost) ? lost : []).filter((x) => x && typeof x.t === "string"), by = gone.filter((x) => x.by), names = gone.map((x) => x.t);
+  if (!gone.length) return null;
+  const list = names.length < 2 ? names[0] : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+  return list + (names.length < 2 ? " is" : " are") + " not among the names the site covers." + by.map((x) => " " + x.by + " stands in" + (names.length < 2 ? "." : " for " + x.t + ".")).join("");
 }
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -236,6 +250,7 @@ const HAS = {
   drug: /\b(?:fda|pdufa|drug\w*|catalysts?|trials?)\b/,
   macro: /\b(?:macro|cpi|pce|ppi|inflation|payrolls?|jobs report|jobless|fomc|fed|economic|economy)\b/,
   ledger: /\b(?:ledger|takers?|lean\w*|bought or sold|buyers or sellers|which way|sector share\w*)\b/,
+  board: /\b(?:boards?|bullish|bearish|longs?|shorts)\b|\b(?:the|on|our) (?:long|short) (?:side|list)\b/,
   top: /\b(?:most|least|highest|lowest|largest|smallest|biggest|top|bottom|rank\w*|cheapest|richest|expensive|cheap|rich|heaviest|which (?:names|stocks|tickers))\b/,
   name: /\b(?:price|chart|doing|about|look(?:s|ing)?|levels?|support|resistance|happening|summary|overview|worth|trading|details?)\b/,
   down: /\b(?:down|fell|fall\w*|dropp?\w*|los(?:t|ers?|ing)|lower|worst)\b/,
@@ -249,19 +264,19 @@ const HAS = {
 };
 
 const OPEN = /\b(?:why|would|stops?|reasons?|explain\w*|caus\w*|because|means?|meaning|happen\w*|should|ideas?|think\w*|news|headlines?|strateg\w*|hedg\w*|recommend\w*|versus last|since|between|both|also|then|while|given|assuming|if)\b/;
-const PLAIN = /^(?:[$+\u2212-]?[\d.,]+(?:%|x|k|m|bn?|st|nd|rd|th|d|dte)?|percent|pct|percentiles?|structure|typical|expected|expensive|calls?|puts?|please|show|tickers?|versus|its|biggest|movers?|highest|lowest|insiders?|dealers?|takers?|sessions?|moves?|report(?:s|ing)?|earnings|flagged|usual|unusually|heavily|shorted|value|chart|details?|summary|overview|happens?|finish(?:es|ed|ing)?|closes?|ends?|settles?|expires?|expiration|expiries|trading|stands?|sits?|right|currently|latest|recent(?:ly)?|names?|stocks?|companies|company|sector|sectors|group|groups|miners?|makers?|release[sd]?|dates?|catalysts?|ones?|interest|coming|ahead|upcoming|against|summari[sz]e|tomorrow|bullish|bearish|chances?|odds)$/;
+const PLAIN = /^(?:[$+\u2212-]?[\d.,]+(?:%|x|k|m|bn?|st|nd|rd|th|d|dte)?|percent|pct|percentiles?|structure|typical|expected|expensive|calls?|puts?|please|show|tickers?|versus|its|biggest|movers?|highest|lowest|insiders?|dealers?|takers?|sessions?|moves?|report(?:s|ing)?|earnings|flagged|usual|unusually|heavily|shorted|value|chart|details?|summary|overview|happens?|finish(?:es|ed|ing)?|closes?|ends?|settles?|expires?|expiration|expiries|trading|stands?|sits?|right|currently|latest|recent(?:ly)?|names?|stocks?|companies|company|sector|sectors|group|groups|miners?|makers?|release[sd]?|dates?|catalysts?|ones?|interest|coming|ahead|upcoming|against|summari[sz]e|tomorrow|bullish|bearish|chances?|odds|chang(?:e|es|ed|ing))$/;
 const MONTH_OR_DAY = new RegExp("^(?:" + MONTH_RE + "|" + WEEKDAYS.join("|") + ")$");
 
 const unreadOf = (left) => left.filter((w) => !COMMON.has(w) && !PLAIN.test(w) && !MONTH_OR_DAY.test(w) && !Object.values(HAS).some((re) => re.test(w)) && !MEASURE_WORDS.some(([, re]) => re.test(w)) && !SECTOR_WORDS.some(([, re]) => re.test(w)));
 
 export function readQuestion(question, { table = EMPTY_TABLE, subject = null, today = null } = {}) {
-  const text = String(question || "").slice(0, PARSE.text), q = text.toLowerCase(), { tickers: named, alias, left } = tickersOf(text, table, subject), has = {}, unread = unreadOf(left);
+  const text = String(question || "").slice(0, PARSE.text), q = text.toLowerCase(), { tickers: named, alias, lost, left } = tickersOf(text, table, subject), has = {}, unread = unreadOf(left);
   for (const k in HAS) has[k] = HAS[k].test(q);
   const tickers = named.length ? named.slice() : subject ? [subject] : [];
   if (has.compare && named.length === 1 && subject && subject !== named[0]) tickers.unshift(subject);
   const sector = sectorOf(text), one = named[0] || (subject && (has.this || !(has.wide || sector)) ? subject : null), move = moveOf(text), price = move ? null : priceOf(text, { chance: has.chance && one !== null });
   return {
-    text, tickers, named, alias, one, has, price, move, when: dateOf(text, today), sector, measure: measureOf(text), k: /\b(?:three|3)\b/.test(q) ? 3 : /\b(?:four|4)\b/.test(q) ? 4 : 2,
+    text, tickers, named, alias, lost, one, has, price, move, when: dateOf(text, today), sector, measure: measureOf(text), k: /\b(?:three|3)\b/.test(q) ? 3 : /\b(?:four|4)\b/.test(q) ? 4 : 2,
     side: has.down && !has.up ? "down" : has.up && !has.down ? "up" : "both", right: /\bputs?\b/.test(q) && !/\bcalls?\b/.test(q) ? "puts" : /\bcalls?\b/.test(q) && !/\bputs?\b/.test(q) ? "calls" : "both",
     words: text.trim().split(/\s+/).filter(Boolean).length, unread, whole: unread.length === 0 && !OPEN.test(q),
   };

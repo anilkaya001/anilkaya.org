@@ -1,4 +1,4 @@
-import { VIEW, MEASURES, VOL_MEASURES, capital, columnOf, count, dayOf, envelope, fact, figure, fin, histogram, kept, money, nothing, pct, round, rowOf, said, shortDay, str, stripOf, universeOk } from "./flows-ask-kit.js";
+import { VIEW, MEASURES, VOL_MEASURES, capital, columnOf, count, dayOf, envelope, fact, figure, fin, histogram, kept, listed, money, nothing, pct, round, rowOf, said, shortDay, str, stripOf, universeOk } from "./flows-ask-kit.js";
 import { formatFixed } from "./flows-display-round.js";
 import { addSessions } from "./flows-calendar.js";
 import { boundaries } from "./flows-time.js";
@@ -22,9 +22,29 @@ export function rankLook(universe, { column = "iv30", order = "high", sector = n
   const facts = top.slice(0, 8).map((x, i) => fact(slug + "/" + x.t, x.t + " ranked number " + (i + 1) + " of " + rows.length + " names" + where + " by " + m.say + ", from the " + (order === "low" ? "lowest" : "highest") + ": " + said(m.unit, x.v, m) + " in the session of " + day + ".", "universe", at, [x.t]));
   if (i0 >= 8) facts.push(fact(slug + "/" + mark, mark + " ranked number " + (i0 + 1) + " of " + rows.length + " names" + where + " by " + m.say + ", from the " + (order === "low" ? "lowest" : "highest") + ": " + said(m.unit, rows[i0].v, m) + " in the session of " + day + ".", "universe", at, [mark]));
   if (dist) facts.push(fact(slug + "/median", "The median name" + where + " by " + m.say + " stood at " + said(m.unit, dist.median, m) + ".", "universe", at));
-  return { facts, used: top.length, view: envelope("screen", (order === "low" ? m.low : m.high) + " " + m.label + (si < 0 ? "" : ", " + sector), { at, session: day, live: Boolean(universe.live), sub: count(rows.length, "name"), note: m.say.toLowerCase() === m.label.toLowerCase() ? null : capital(m.say) + ".", open: [["SCRN", null], column === "gexAdv" ? ["GEX", top[0].t] : [VOL_MEASURES.includes(column) ? "VOL" : "BULL", null]],
+  return { facts, used: top.length, view: envelope("screen", (order === "low" ? m.low : m.high) + " " + m.label + (si < 0 ? "" : ", " + sector), { at, session: day, live: Boolean(universe.live), sub: count(rows.length, "name"), note: m.say.toLowerCase() === m.label.toLowerCase() ? null : capital(m.say) + ".", open: [["SCRN", null], column === "gexAdv" ? ["GEX", top[0].t] : [VOL_MEASURES.includes(column) ? "VOL" : order === "low" && m.dir ? "BEAR" : "BULL", null]],
     column, unit: m.unit, dp: m.dp, signed: m.signed, dir: m.dir, order, sector: si < 0 ? null : sector, of: rows.length, rows: top.map((x) => [x.t, kept(x.v)]), dist, mark: i0 >= VIEW.rank ? { t: mark, v: kept(rows[i0].v), n: i0 + 1 } : null,
     line: i0 >= 0 ? mark + "'s " + m.label + " is " + said(m.unit, rows[i0].v, m) + ", number " + (i0 + 1) + " of " + rows.length + "." : capital(m.label) + ": " + top[0].t + (order === "low" ? " is lowest at " + said(m.unit, top[0].v, m) + "." : " leads at " + said(m.unit, top[0].v, m) + (dist ? ", the median name " + said(m.unit, dist.median, m) + "." : ".")) }) };
+}
+
+const BOARD = Object.freeze({ up: Object.freeze(["Bullish", "BULL"]), down: Object.freeze(["Bearish", "BEAR"]) });
+const placed = (dr) => (dr > 0 ? "up " : "down ") + count(Math.abs(dr), "place");
+
+export function boardLook(board, { side = "up" } = {}) {
+  const [word, code] = BOARD[side === "down" ? "down" : "up"], rows = board && Array.isArray(board.rows) ? board.rows.filter((r) => r && typeof r.t === "string" && fin(r.s) !== null) : null, name = "the " + word + " board";
+  if (!rows) return nothing(capital(name) + " is not published.");
+  const at = str(board.generatedAt), day = session(board), slug = "board/" + side, score = (v) => said("num", v, { dp: 0, signed: true });
+  if (!rows.length) return { facts: [fact(slug, "No name cleared " + name + " in the session of " + day + ".", "board", at)], used: 0 };
+  rows.sort((a, b) => ((fin(a.r) ?? 1e9) - (fin(b.r) ?? 1e9)) || (Math.abs(b.s) - Math.abs(a.s)) || (a.t < b.t ? -1 : 1));
+  const fresh = rows.filter((r) => r.nw === true), moved = rows.filter((r) => fin(r.dr) !== null && r.dr !== 0), up = moved.filter((r) => r.dr > 0), down = moved.filter((r) => r.dr < 0), far = up.slice().sort((a, b) => (b.dr - a.dr) || (a.t < b.t ? -1 : 1))[0];
+  const facts = [fact(slug, count(rows.length, "name") + " cleared " + name + " in the session of " + day + ": " + fresh.length + " new since the board before it, " + up.length + " higher in rank and " + down.length + " lower.", "board", at)];
+  for (const [i, r] of rows.slice(0, 8).entries()) facts.push(fact(slug + "/" + r.t, r.t + " is number " + (fin(r.r) ?? i + 1) + " on " + name + " with a score of " + score(r.s) + (r.nw === true ? ", new to it" : fin(r.dr) ? ", " + placed(r.dr) : "") + ".", "board", at, [r.t]));
+  if (fresh.length > 0 && fresh.some((r) => rows.indexOf(r) >= 8)) facts.push(fact(slug + "/new", "The strongest names new to " + name + " are " + listed(fresh.slice(0, 5).map((r) => r.t)) + ".", "board", at, fresh.slice(0, 5).map((r) => r.t)));
+  if (far) facts.push(fact(slug + "/climb", far.t + " climbed the furthest on " + name + ", " + placed(far.dr) + (fin(far.r) === null ? "" : " to number " + far.r) + ".", "board", at, [far.t]));
+  return { facts, used: Math.min(8, rows.length), view: envelope("screen", word + " board, strongest first", { at, session: day, live: false, sub: count(rows.length, "name"), open: [[code, null]], note: "Scores run from \u2212100 to 100; places are against the board before.",
+    figures: [figure("New", String(fresh.length), "text"), figure("Higher and lower in rank", up.length + " and " + down.length, "text")],
+    column: "score", unit: "num", dp: 0, signed: true, dir: true, order: side === "down" ? "low" : "high", sector: null, of: rows.length, rows: rows.slice(0, VIEW.rank).map((r) => [r.t, r.s, r.nw === true ? "new" : fin(r.dr)]), dist: null, mark: null,
+    line: rows[0].t + " leads " + name + " at " + score(rows[0].s) + "; " + (fresh.length === 1 ? "one name is new." : (fresh.length || "no") + " names are new.") }) };
 }
 
 const sideOf = (r) => { const side = askShareRead([r]).side; return side !== "ask" && side !== "bid" ? 0 : (r.cp === "C") === (side === "ask") ? 1 : -1; };

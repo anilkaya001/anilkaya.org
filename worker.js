@@ -2180,7 +2180,8 @@ async function askNames(env) {
 async function askRead(env, question, subject) {
   const table = await askNames(env);
   const parsed = FLOWS_PARSE.readQuestion(question, { table, subject, today: easternDay(Date.now()) });
-  return { table, parsed, ticker: parsed.named[0] || askTicker(question, subject) };
+  const typed = askTicker(question, subject);
+  return { table, parsed, ticker: parsed.named[0] || (parsed.lost.some((x) => x.t === typed) ? null : typed) };
 }
 
 async function askDossier(env, ctx, ticker, question, session) {
@@ -2311,6 +2312,8 @@ async function askBody(question, env, index, updatedAt, subject, ctx, session, p
     answer: plain, llm: false, guard: null, why, capped,
 
     withheld: withheld || null,
+    lead: FLOWS_PARSE.lostSaid(asked.parsed.lost),
+    matched: (sel.matched || 0) + dossier.facts.length + tools.facts.length,
 
     subject: sel.subjectApplied && subject ? subject : null,
     subjectApplied: sel.subjectApplied === true,
@@ -2323,6 +2326,8 @@ async function askBody(question, env, index, updatedAt, subject, ctx, session, p
     briefUpdatedAt: updatedAt || null, model: null, note: null, spend,
     session: age,
   };
+
+  if (tools.stop) return { ...base, answer: base.lead, facts: [], matched: 0 };
 
   const chain = chainFor(env, "ask");
   if (!env.AI || !chain.length) {

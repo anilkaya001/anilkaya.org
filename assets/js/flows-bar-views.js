@@ -264,11 +264,13 @@
     return out;
   }
 
+  const placesSaid = (m) => (m === "new" ? "New since the board before" : num(m) ? Math.abs(m) + (Math.abs(m) === 1 ? " place" : " places") + (m > 0 ? " higher" : " lower") + " than on the board before" : null);
+
   function screenBody(v, n) {
     const rows = list(v.rows).slice(0, n), vals = rows.map((r) => r[1]), lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), at = (q) => (hi - lo ? (q - lo) / (hi - lo) : 0), o = { dp: v.dp, signed: v.signed }, out = [];
     const bar = (q) => h("i", { class: "qb-hb", "aria-hidden": "true" }, h("i", { "data-tone": v.dir ? tone(q) : v.signed && q < 0 ? "below" : null, style: { "--a": at(Math.min(0, q)), "--b": at(Math.max(0, q)) } }));
-    const row = (t, q, i, on) => h("li", { "data-on": on ? "1" : null }, h("span", { class: "qb-i" }, String(i)), nameLink(t), bar(q), h("b", { class: "qb-n", "data-ask": v.column }, say(v.unit, q, o)));
-    out.push(h("ol", { class: "qb-rows is-sc" }, rows.map((r, i) => row(r[0], r[1], i + 1, v.t === r[0])), v.mark ? row(v.mark.t, v.mark.v, v.mark.n, true) : null));
+    const moved = rows.some((r) => r.length > 2), row = (t, q, i, on, m) => h("li", { "data-on": on ? "1" : null }, h("span", { class: "qb-i" }, String(i)), nameLink(t), bar(q), moved ? h("small", { class: "qb-mv", title: placesSaid(m) }, m === "new" ? "new" : num(m) ? [glyph(m > 0 ? "up" : "down"), String(Math.abs(m)), h("span", { class: "visually-hidden" }, m > 0 ? " places higher" : " places lower")] : null) : null, h("b", { class: "qb-n", "data-ask": v.column }, say(v.unit, q, o)));
+    out.push(h("ol", { class: "qb-rows is-sc" + (moved ? " is-bd" : "") }, rows.map((r, i) => row(r[0], r[1], i + 1, v.t === r[0], r[2])), v.mark ? row(v.mark.t, v.mark.v, v.mark.n, true) : null));
     if (v.dist) {
       const host = h("div", { class: "qb-hist" }), edge = rows.length ? rows[rows.length - 1][1] : null, high = v.order !== "low", marks = [{ v: v.dist.median, text: "median " + say(v.unit, v.dist.median, o) }];
       if (v.mark) marks.push({ v: v.mark.v, text: v.mark.t, solid: true, color: "--label-1" });
@@ -342,7 +344,7 @@
     odds: (v) => ({ head: ["Price", v.dir === "below" ? "Market, below" : "Market, at or above", "Site's model"], rows: list(v.curve).filter((_, i) => i % 3 === 0).map((p, i) => { const m = list(v.model)[i * 3], f = (q) => (v.dir === "below" ? 1 - q : q); return [F.px(p[0], 1), F.pct(f(p[1]), 1), m ? F.pct(f(m[1]), 1) : DASH]; }) }),
     flagged: (v) => ({ head: ["Time", "Name", "Contract", "Expiry", "Premium", "Side"], rows: list(v.rows).map((r) => [num(r[5]) === null ? DASH : F.time(r[5], false), r[0], F.strike(r[2]) + (r[1] === "C" ? "C" : "P"), F.day(r[3]), F.money(r[4]), sides(r)]) }),
     moves: (v) => ({ head: ["Name", "Move", "Typical days", "Report"], rows: list(v.rows).map((r) => [r[0], F.pct(r[1], 2, true), F.signed(r[2], 1), r[3] ? "yes" : ""]) }),
-    screen: (v) => ({ head: ["Rank", "Name", cap(v.title)], rows: list(v.rows).map((r, i) => [String(i + 1), r[0], say(v.unit, r[1], v)]).concat(v.mark ? [[String(v.mark.n), v.mark.t, say(v.unit, v.mark.v, v)]] : []) }),
+    screen: (v) => (v.column === "score" ? { head: ["Rank", "Name", "Score", "Change in rank"], rows: list(v.rows).map((r, i) => [String(i + 1), r[0], say(v.unit, r[1], v), r[2] === "new" ? "new" : num(r[2]) === null ? DASH : r[2] ? F.signed(r[2]) : "0"]) } : { head: ["Rank", "Name", cap(v.title)], rows: list(v.rows).map((r, i) => [String(i + 1), r[0], say(v.unit, r[1], v)]).concat(v.mark ? [[String(v.mark.n), v.mark.t, say(v.unit, v.mark.v, v)]] : []) }),
     reports: (v) => ({ head: ["Session", "Name", "Market value", "Implied, 5 days", "Time"], rows: list(v.days).flatMap((d) => list(d.rows).map((r) => [F.day(d.d), r[0], num(r[1]) === null ? DASH : F.money(r[1]), num(r[2]) === null ? DASH : say("pm", r[2]), WHEN[r[3]] || DASH])).concat(list(v.later).map((r) => [F.day(r[1]), r[0], F.money(r[2]), num(r[3]) === null ? DASH : say("pm", r[3]), DASH])) }),
     events: (v) => ({ head: ["Day", "Time", "Event", "Previous"], rows: list(v.days).flatMap((d) => d.rows.map((r) => (r[0] === "macro" ? [F.day(d.d), F.time(r[1], false), r[2] + (r[3] ? " " + MID + " " + r[3] : ""), r[4] || DASH] : [F.day(d.d), DASH, r[2] + ", " + [r[3], r[4]].filter(Boolean).join(", "), DASH]))) }),
     partners: (v) => ({ head: ["Name", "Rank correlation", "Day"], rows: list(v.rows).map((r) => [r[0], F.px(r[1], 2), num(r[2]) === null ? DASH : F.pct(r[2], 1, true)]) }),

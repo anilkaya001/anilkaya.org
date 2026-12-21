@@ -6,7 +6,7 @@ import { fallDayRows } from "../shared/flows-fall-day.js";
 import { readFallDayDoc, readFallDayLast } from "./fall-day.js";
 import { withOutcomes } from "./fall-out.js";
 import { easternDay } from "../shared/flows-freshness.js";
-import { rulePlan, runTools, toolKeys } from "../shared/flows-ask-tools.js";
+import { pointsAtPage, rulePlan, runTools, toolKeys } from "../shared/flows-ask-tools.js";
 import { fillCalls, questionPlan, unionCalls } from "../shared/flows-ask-plan.js";
 
 export const FALL_READ_MS = 1500;
@@ -95,6 +95,8 @@ export async function askToolData(env, keys, { read, readMany = null, label, fal
   const jobs = [];
   const ids = [...want].filter((k) => k.startsWith("card:") || k.startsWith("card-x:"));
   if (ids.length) jobs.push(["cards", readCards(env, ids, readMany)]);
+  const boards = ["long", "short"].filter((side) => want.has("board:" + side));
+  if (boards.length) jobs.push(["boards", Promise.all(boards.map((side) => read(env, "board:" + side).then((s) => [side, s ? parse(s.payload) : null], () => [side, null]))).then((all) => new Map(all))]);
   if (want.has("strips")) jobs.push(["strips", env && env.DB ? readLive(env.DB, "live:strips").then((s) => (s ? parse(s.payload) : null), () => null) : Promise.resolve(null)]);
   if (want.has("alerts")) jobs.push(["alerts", alertsRecord(env, read)]);
   if (want.has("universe")) jobs.push(["universe", read(env, "universe").then((s) => (s ? parse(s.payload) : null), () => null)]);
@@ -115,11 +117,13 @@ export async function askToolData(env, keys, { read, readMany = null, label, fal
   return out;
 }
 
-const merged = (a, b) => ({ ...a, ...b, ...(a.cards || b.cards ? { cards: new Map([...(a.cards || []), ...(b.cards || [])]) } : {}) });
+const joined = (a, b, k) => (a[k] || b[k] ? { [k]: new Map([...(a[k] || []), ...(b[k] || [])]) } : {});
+const merged = (a, b) => ({ ...a, ...b, ...joined(a, b, "cards"), ...joined(a, b, "boards") });
 
 export async function lookUp({ question, parsed, known = null, subject = null, page = null, names, plan = null, gather, step = null }) {
   const allowed = (calls) => calls.filter((c) => names.includes(c.name)), own = page && page.sel ? { sure: false, calls: [] } : questionPlan(parsed, { waterfall: names.includes("waterfall") }), mine = allowed(fillCalls(own.calls, parsed, known));
   const read = new Set(), out = { ran: [], facts: [], silences: [], views: [] }, seen = new Set();
+  if (own.stop) return { by: "site", guard: null, stop: true, ...out };
   let data = {};
   const run = async (calls) => {
     if (!calls.length) return;
@@ -137,7 +141,7 @@ export async function lookUp({ question, parsed, known = null, subject = null, p
   await run(first);
   if (whole && plan) return { by: "site", guard: null, ...out };
   const chosen = planning ? await planning : { plan: null, guard: "rule-mode" };
-  const picked = chosen.plan ? allowed(fillCalls(chosen.plan, parsed, known)) : mine.length ? mine : rulePlan(question, subject, names, page);
+  const picked = chosen.plan ? allowed(fillCalls(chosen.plan, parsed, known)) : mine.length ? mine : rulePlan(question, subject, names, parsed.unread.length && !(page && page.sel) && !pointsAtPage(question) ? null : page);
   await run(unionCalls(first, picked).slice(first.length));
   return { by: chosen.plan ? "model" : "rule", guard: chosen.guard || null, ...out };
 }

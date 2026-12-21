@@ -9,9 +9,11 @@ import { addSessions } from "./flows-calendar.js";
 import { cleanLabel } from "./flows-dossier.js";
 import { MEASURES, columnOf, overlayLive } from "./flows-ask-kit.js";
 import { compareLook, gammaLook, nameLook, oddsLook, smileLook, volLook } from "./flows-ask-names.js";
-import { drugsAhead, eventsView, flaggedView, ledgerView, movesView, partnersView, rankLook, reportsView } from "./flows-ask-market.js";
+import { boardLook, drugsAhead, eventsView, flaggedView, ledgerView, movesView, partnersView, rankLook, reportsView } from "./flows-ask-market.js";
 
 export const ASK_TOOLS_SWITCH = "FLOWS_ASK_TOOLS";
+
+export const pointsAtPage = (question) => DEICTIC.test(String(question || ""));
 
 export const askToolsMode = (env) => {
   const v = String((env && env[ASK_TOOLS_SWITCH]) ?? "").trim().toLowerCase();
@@ -52,6 +54,7 @@ export const ASK_TOOLS = Object.freeze({
   odds: "the market-implied probability that one name finishes past a price by a date; the site reads both from the question",
   compare: "two to four names side by side; every ticker in the ticker field",
   rank: "every name ranked by any column, in one sector or in all",
+  board: "the site's Bullish or Bearish board: the names on it, their scores, which are new and which moved in rank; side up is Bullish, down is Bearish",
 });
 
 export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS).filter((n) => n !== "waterfall"));
@@ -80,7 +83,7 @@ const ARGS = Object.freeze({
 });
 const NEEDS = Object.freeze({
   flagged: ["ticker", "right"], moves: ["k", "side"], screen: ["column", "order"], reports: ["days"], relations: ["ticker"], neuron: [], waterfall: ["ticker"],
-  events: ["ticker", "days"], ledger: [], name: ["ticker"], vol: ["ticker"], smile: ["ticker"], gamma: ["ticker"], odds: ["ticker"], compare: ["ticker"], rank: ["column", "order", "sector"],
+  events: ["ticker", "days"], ledger: [], name: ["ticker"], vol: ["ticker"], smile: ["ticker"], gamma: ["ticker"], odds: ["ticker"], compare: ["ticker"], rank: ["column", "order", "sector"], board: ["side"],
 });
 const OF_ONE = Object.freeze(["relations", "name", "vol", "smile", "gamma", "odds"]);
 
@@ -106,6 +109,8 @@ export const ASK_PAGES = Object.freeze({
 
 export const PAGE_TOOLS = Object.freeze({
   overview: Object.freeze(["neuron", "flagged"]),
+  long: Object.freeze(["board"]),
+  short: Object.freeze(["board"]),
   waterfall: Object.freeze(["waterfall"]),
   ticker: Object.freeze(["flagged", "relations"]),
   market: Object.freeze(["flagged", "neuron"]),
@@ -254,7 +259,7 @@ export function rulePlan(question, subject, names, page = null) {
   if (/\b(neuron|live read|right now|so far|this session|today)\b/i.test(q)) calls.push({ name: "neuron" });
   if (/\b(macro|cpi|inflation|payroll\w*|jobs report|jobless|fomc|fed|economic|data release\w*|fda|drug\w*|catalyst\w*|trial\w*|calendar)\b/i.test(q)) calls.push({ name: "events", ticker, days: 5 });
   if (/\b(ledger|takers?|sector shares?|(?:above|below) (?:its|their) share)\b/i.test(q)) calls.push({ name: "ledger" });
-  const own = page && PAGE_TOOLS[page.page] ? PAGE_TOOLS[page.page].map((name) => ({ name, ticker, right: "both", k: 2, side: "both", days: 5 })) : [];
+  const own = page && PAGE_TOOLS[page.page] ? PAGE_TOOLS[page.page].map((name) => ({ name, ticker, right: "both", k: 2, side: page.page === "long" ? "up" : page.page === "short" ? "down" : "both", days: 5 })) : [];
   if (own.length && page.sel) return planOf(own.concat([{ name: "flagged", ticker, right: "both" }], calls), names);
   if (own.length && DEICTIC.test(q)) return planOf(own.concat(calls), names);
   if (own.length && !planOf(calls, names).length) return planOf(own, names);
@@ -596,7 +601,7 @@ export function ledgerFacts(view) {
 }
 
 const KEYS = Object.freeze({
-  flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: () => ["universe"], rank: () => ["universe"], reports: () => ["universe"], relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
+  flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: () => ["universe"], rank: () => ["universe"], board: (c) => ["board:" + (c.side === "down" ? "short" : "long")], reports: () => ["universe"], relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
   name: (c) => ["card:" + c.ticker, "card-x:" + c.ticker, "strips", "universe"], vol: (c) => ["card:" + c.ticker, "card-x:" + c.ticker], smile: (c) => ["card:" + c.ticker], gamma: (c) => ["card:" + c.ticker, "strips"], odds: (c) => ["card:" + c.ticker, "strips"],
   compare: (c) => [...c.tickers.map((t) => "card:" + t), "relations", "strips", "universe"],
 });
@@ -661,6 +666,7 @@ const RUN = Object.freeze({
   moves: movesLook,
   screen: (d, c) => ({ ...screenFacts(d.universe, c), view: rankLook(d.universe, c).view }),
   rank: (d, c) => rankLook(d.universe, c, { mark: c.ticker || null }),
+  board: (d, c) => boardLook((d.boards && d.boards.get(c.side === "down" ? "short" : "long")) || null, c),
   reports: (d, c) => ({ ...reportsFacts(d.universe, c), view: reportsView(d.universe, c, { events: d.events || null }) }),
   relations: relationsLook,
   neuron: (d) => neuronFacts(d.neuron),
@@ -679,7 +685,7 @@ export function runTools(plan, data) {
     const out = RUN[c.name](d, c);
     for (const f of out.facts) if (!seen.has(f.id)) { seen.add(f.id); facts.push(f); }
     if (out.silence) silences.push({ tool: c.name, say: out.silence });
-    if (out.view) views.push({ ...out.view, id: c.name + (c.ticker || c.tickers ? ":" + (c.ticker || c.tickers.join("-")) : c.column ? ":" + c.column + ":" + c.order : c.sector ? ":" + c.sector : "") });
+    if (out.view) views.push({ ...out.view, id: c.name + (c.ticker || c.tickers ? ":" + (c.ticker || c.tickers.join("-")) : c.column ? ":" + c.column + ":" + c.order : c.sector ? ":" + c.sector : c.name === "board" ? ":" + c.side : "") });
     ran.push({ ...c, facts: out.facts.length });
   }
   return { facts, silences, ran, views };

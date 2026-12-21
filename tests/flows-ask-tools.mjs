@@ -58,7 +58,7 @@ const dec = (k) => UNIVERSE.cols[k].map((v) => (v === null ? null : v / SCALE[k]
 const RELATIONS_OK = Object.freeze({ status: "ok", ticker: "SYX101", generatedAt: "2026-12-07T23:20:00.000Z", n: 120,
   partners: [["SYX202", 0.61], ["SYX303", 0.44], ["SYX404", 0.41], ["SYX505", 0.38], ["SYX606", 0.35], ["SYX707", 0.33], ["SYX808", 0.31]].map(([t, r]) => ({ t, r })),
   group: { size: 4, r: 0.55, sector: "Technology", members: ["SYX101", "SYX202", "SYX303", "SYX404"] } });
-const ALL = ["flagged", "moves", "screen", "reports", "relations", "neuron", "waterfall", "events", "ledger", "name", "vol", "smile", "gamma", "odds", "compare", "rank"];
+const ALL = ["flagged", "moves", "screen", "reports", "relations", "neuron", "waterfall", "events", "ledger", "name", "vol", "smile", "gamma", "odds", "compare", "rank", "board"];
 const NOW = Date.parse("2026-12-08T13:00:00Z");
 const MAC = (o) => ({ at: "2026-12-09T15:00:00.000Z", day: "2026-12-09", sd: 2, event: "Existing Home Sales", type: "report", tag: null, prev: null, prevRaw: null, forecast: null, forecastRaw: null, period: "November", ...o });
 const FDA = (o) => ({ t: "SYX101", drug: "Synthexol", ind: "Plaque psoriasis", cat: "PDUFA", st: "Phase 3", tgt: { from: "2026-12-10", to: "2026-12-10", p: "day", raw: "2026-12-10" }, mcap: 1e9, carded: true, ...o });

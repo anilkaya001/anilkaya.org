@@ -959,10 +959,10 @@ export function buildContext(card, extras) {
     if (score === null) { r = 0; why = "no score was published"; }
     const fam = c.fam && typeof c.fam === "object" ? c.fam : {};
     push({
-      key: "standing", title: "Score and conviction", group: "signal",
+      key: "standing", title: "Score and agreement", group: "signal",
       status: score === null ? "unavailable" : "ok", robustness: r, why,
       say: score === null ? null
-        : (tk || "this name") + " scored " + score + " this session with conviction " +
+        : (tk || "this name") + " scored " + score + " this session with agreement " +
           (conviction === null ? "unpublished" : conviction + " of 100") +
           (standingGamma.label ? (standingGamma.from === "book" ? "; dealer gamma across the open-interest book is "
             : standingGamma.from === "flow" ? "; the gamma dealers added today is " : "; dealer gamma is labelled ") + standingGamma.label : "") +

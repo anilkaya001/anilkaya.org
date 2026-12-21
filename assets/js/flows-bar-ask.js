@@ -67,11 +67,13 @@
     }
   }
 
+  const bare = (on) => { if (on) dlg.dataset.bare = "1"; else delete dlg.dataset.bare; };
   const drop = () => { for (const c of S.cards) { if (c.drawn) c.drawn.destroy(); c.el.remove(); } S.cards = []; };
 
   function add(views) {
     const held = new Set(S.cards.map((c) => c.v.id)), fresh = (Array.isArray(views) ? views : []).filter((v) => v && V.KINDS.includes(v.kind) && !held.has(v.id));
     if (!fresh.length) return;
+    bare(false);
     const from = S.cards.length;
     fresh.forEach((v, k) => S.cards.push(card(v, from + k)));
     grid.dataset.n = String(S.cards.length);
@@ -84,13 +86,13 @@
 
   const LOOKED = {
     flagged: (c) => "flagged windows" + (c.ticker ? " on " + c.ticker : c.sector ? " in " + c.sector : ""), moves: () => "moves in typical days", screen: () => "a ranking", rank: () => "a ranking", reports: () => "the reports ahead", relations: (c) => c.ticker + "\u2019s relations",
-    neuron: () => "the Neuron\u2019s live reads", waterfall: () => "the Waterfall", events: () => "the calendar", ledger: () => "the ledger", name: (c) => c.ticker + "\u2019s price and levels", vol: (c) => c.ticker + "\u2019s volatility", smile: (c) => c.ticker + "\u2019s smile", gamma: (c) => c.ticker + "\u2019s dealer gamma", odds: (c) => c.ticker + "\u2019s probabilities", compare: (c) => (c.tickers || []).join(" and "),
+    neuron: () => "the Neuron\u2019s live reads", waterfall: () => "the Waterfall", events: () => "the calendar", ledger: () => "the ledger", name: (c) => c.ticker + "\u2019s price and levels", vol: (c) => c.ticker + "\u2019s volatility", smile: (c) => c.ticker + "\u2019s smile", gamma: (c) => c.ticker + "\u2019s dealer gamma", odds: (c) => c.ticker + "\u2019s probabilities", compare: (c) => (c.tickers || []).join(" and "), board: (c) => "the " + (c.side === "down" ? "Bearish" : "Bullish") + " board",
   };
   const together = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 
   function sources(b) {
     const facts = (Array.isArray(b.facts) ? b.facts : []).filter((f) => f && typeof f.say === "string"), tools = b.tools || {}, ran = (Array.isArray(tools.ran) ? tools.ran : []).filter((c) => c && LOOKED[c.name]).map((c) => LOOKED[c.name](c)), quiet = (Array.isArray(tools.silences) ? tools.silences : []).map((x) => x && x.say).filter(Boolean), spent = b.spend && UI.num(b.spend.neurons);
-    source.hidden = !facts.length;
+    source.hidden = !facts.length || !b.matched;
     source.replaceChildren(h("summary", null, F.int(facts.length) + (facts.length === 1 ? " fact" : " facts") + " behind it"),
       h("div", null, ran.length ? h("p", null, "Read " + together([...new Set(ran)]) + (tools.by === "model" ? ", as the model planned." : ".")) : null, quiet.map((q) => h("p", null, q)),
         h("ul", null, facts.map((f) => h("li", null, f.say, f.at && F.stamp(f.at) ? h("small", null, F.stamp(f.at)) : null))),
@@ -102,12 +104,19 @@
     said.replaceChildren(...[all[0], all.slice(1).join(" ")].filter(Boolean).map((x) => h("p", null, x)));
   }
 
-  const REFUSED = "Model wording refused; the site\u2019s own words.";
+  const OWN = "The site\u2019s own words.", SPENT = "The model\u2019s budget is spent until 03:00 TRT.";
+  const UNHEARD = { allowance: SPENT, budget: SPENT, capacity: "The model has no room just now.", unreachable: "The model did not answer.", empty: "The model wrote nothing.", length: "The model ran past its limit." };
+
   function voice(b) {
-    const lines = S.cards.map((c) => c.v.line).filter(Boolean).slice(0, 2), model = b.llm === true && typeof b.answer === "string" && b.answer.trim(), guard = b.guard && b.guard.ok === false;
-    speak(model ? b.answer.trim() : lines.length ? lines.join(" ") : typeof b.answer === "string" && b.answer ? b.answer.replace(/^[^\n]*\n+/, "").split("\n").map((x) => x.replace(/^-\s*/, "").trim()).filter(Boolean).slice(0, 2).join(" ") : b.note || "Nothing stored answers that.");
-    by.textContent = model ? "Worded by " + modelSaid(b.model) + "; figures by the site." : guard ? REFUSED : "The site\u2019s own words.";
+    const lines = S.cards.map((c) => c.v.line).filter(Boolean).slice(0, 2), refused = Boolean(b.guard) && b.guard.ok === false, model = !refused && b.llm === true && typeof b.answer === "string" ? b.answer.trim() : "", lead = typeof b.lead === "string" ? b.lead : "";
+    speak([lead, model || lines.join(" ") || (lead ? "" : b.matched ? "No instrument reads that yet; these stored readings come nearest." : "Nothing the site stores answers that.")].filter(Boolean).join(" "));
+    by.textContent = model ? "Worded by " + modelSaid(b.model) + "; figures by the site." : refused ? "The model\u2019s wording was refused. " + OWN : UNHEARD[b.llmFailure] ? OWN + " " + UNHEARD[b.llmFailure] : OWN;
     by.title = model ? "" : typeof b.note === "string" ? b.note : "";
+  }
+
+  function nearest(b) {
+    const got = b.matched ? (Array.isArray(b.facts) ? b.facts : []).filter((f) => f && typeof f.say === "string").slice(0, 6) : [];
+    return got.length ? h("ul", { class: "qb-near" }, got.map((f) => h("li", null, h("p", null, f.say), f.at && F.stamp(f.at) ? h("small", null, F.stamp(f.at)) : null))) : null;
   }
 
   const modelSaid = (id) => { const w = String(id || "").split("/").pop().split("-").slice(0, 2).join(" "); return w ? w.toUpperCase() : "a model"; };
@@ -123,7 +132,7 @@
     S.done = performance.now() - S.at;
     S.state = "done";
     add(b.views);
-    if (!S.cards.length) { grid.dataset.n = "0"; grid.removeAttribute("data-wait"); grid.replaceChildren(h("p", { class: "qb-none" }, "No instrument was drawn for this question.")); }
+    if (!S.cards.length) { bare(true); grid.dataset.n = "0"; grid.removeAttribute("data-wait"); grid.replaceChildren(...[nearest(b)].filter(Boolean)); }
     voice(b);
     sources(b);
     follow(b);
@@ -135,6 +144,7 @@
     S.state = "failed";
     nn("idle");
     grid.removeAttribute("data-wait");
+    bare(!S.cards.length);
     speak(text);
     by.replaceChildren(again ? h("button", { type: "button", class: "qb-again", onclick: () => ask(S.q, true) }, "Try again") : "");
     follow({});
@@ -172,6 +182,7 @@
     await styled;
     if (mine !== S.seq) return;
     drop();
+    bare(false);
     grid.replaceChildren();
     grid.dataset.n = "0";
     grid.dataset.wait = "1";
