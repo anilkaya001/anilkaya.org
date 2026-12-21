@@ -14,6 +14,8 @@
 .flows-body[data-lux="1"] .ln-v[data-tone="down"] { color: var(--down-hot); }
 .flows-body[data-lux="1"] .ln-v[data-tone="ice"] { color: var(--ice-hot); }
 .flows-body[data-lux="1"] .ln-v[data-tone="amber"] { color: var(--amber-hot); }
+.flows-body[data-lux="1"] .ln-cell[data-was] .ln-v { opacity: 0.72; }
+.flows-body[data-lux="1"] .ln-on { width: 6px; height: 6px; border-radius: 50%; background: var(--white-hot); box-shadow: 0 0 6px var(--white-hot); }
 .flows-body[data-lux="1"] .ln-r { grid-column: 1 / -1; min-width: 0; min-height: 0; }
 .flows-body[data-lux="1"] .ln-n { grid-column: 1 / -1; min-width: 0; overflow: hidden; color: var(--label-3); font: var(--lx-f-micro); line-height: 13px; white-space: nowrap; }
 .flows-body[data-lux="1"] .ln-cell:hover .ln-l, .flows-body[data-lux="1"] .ln-cell[aria-expanded="true"] .ln-l, .flows-body[data-lux="1"] .ln-cell:hover .ln-n { color: var(--label-1); }

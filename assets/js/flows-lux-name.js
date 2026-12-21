@@ -90,29 +90,46 @@
     return { d, x: d.map((k) => by.get(k)) };
   }
 
-  function strip(card, cardX, hist, F) {
-    const P = (card && card.panels) || {}, X = settled(cardX) || {}, H = settled(hist), wait = !settled(cardX) || !settled(hist);
-    const fund = card.depth === "index" || card.depth === "fund";
+  const FIELD = Object.freeze({ px: "px", prev: "prev", chg: "chg", net: "net", iv: "iv30", ivp: "iv30p", rank: "ivRank", pcr: "pcr", cv: "cv", pv: "pv" });
+  function today(body, ticker) {
+    const r = body && body.status === "ok" && body.rows ? body.rows[ticker] : null, at = body && body.fresh ? Date.parse(body.fresh.readAt) : NaN;
+    if (!Array.isArray(r) || !Array.isArray(body.fields) || !/^\d{4}-\d\d-\d\d$/.test(body.session) || !Number.isFinite(at)) return null;
+    const out = { ticker, session: body.session, at };
+    for (const k in FIELD) { const i = body.fields.indexOf(FIELD[k]); out[k] = i < 0 ? null : num(r[i]); }
+    out.vol = out.cv === null || out.pv === null ? null : out.cv + out.pv;
+    return out.px === null ? null : out;
+  }
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function whenOf(day, from, F) {
+    const a = Date.parse(day + "T00:00:00Z"), b = Date.parse(from + "T00:00:00Z"), d = (b - a) / 864e5;
+    return d > 0 && d < 7 ? DAYS[new Date(a).getUTCDay()] : F.day(day);
+  }
+
+  function strip(card, cardX, hist, F, now) {
+    const T = now && card && now.session > card.sessionDate ? now : null, was = T ? whenOf(card.sessionDate, T.session, F) : "", going = T && T.going ? " so far" : "";
+    const P = (card && card.panels) || {}, X = settled(cardX) || {}, H = settled(hist), fund = card.depth === "index" || card.depth === "fund", wait = !settled(cardX) || (!fund && !settled(hist));
     const { day, px } = bars(card), cells = new Map(), tone = (v) => (v > 0 ? "up" : v < 0 ? "down" : "flat");
-    const add = (id, c) => cells.set(id, { id, label: LABEL[id][0], unit: LABEL[id][1] || "", tone: "white", k: 0.6, note: "", ...c });
+    const add = (id, c) => cells.set(id, { id, label: LABEL[id][0], unit: LABEL[id][1] || "", tone: "white", k: 0.6, note: "", ...c, was: T && !c.live, note: T && !c.live ? [was, c.note].filter(Boolean).join(" \u00b7 ") : c.note || "" });
+    const lit = (v) => T !== null && num(v) !== null, sofar = (r) => (r ? (going ? placed(r).replace(/ of \d+$/, "") + going : placed(r)) : "");
     const spread = (xs, say, more) => ({ facts: (more || []).concat([["Median", say(quant(xs, 0.5))], ["Middle half", say(quant(xs, 0.25)) + " to " + say(quant(xs, 0.75))], ["Lowest", say(quant(xs, 0))], ["Highest", say(quant(xs, 1))], ["Sessions", String(known(xs).length)]]) });
     const span = (xs, v) => { const a = Math.min(quant(xs, 0.01), v), b = Math.max(quant(xs, 0.99), v), pad = (b - a) * 0.02; return { lo: a - pad, hi: b + pad }; };
 
     const ret = px.slice(1).map((v, i) => (v !== null && px[i] ? v / px[i] - 1 : null)), ctx = ok(P.context);
-    const chg = ctx && num(ctx.changePct) !== null ? ctx.changePct : last(ret), ivs = vols(card), prev = ivs.find((r) => r.date < card.sessionDate), one = prev ? prev.vol / YEAR : null;
+    const chg = ctx && num(ctx.changePct) !== null ? ctx.changePct : last(ret), ivs = vols(card), prev = ivs.find((r) => r.date < card.sessionDate);
     if (chg !== null && known(ret).length >= LEAST) {
-      const top = Math.max(quant(known(ret).map(Math.abs), 0.985), Math.abs(chg), one === null ? 0 : one) * 1.04, r = place(ret, chg);
-      add("day", { fig: F.pct(chg, 2, true), v: chg, tone: tone(chg), lo: -top, hi: top, rug: ret, jaws: one === null ? null : [-one, one], k: one === null ? far(r) : bound(Math.abs(chg) / one / 2, 0.25, 1),
-        note: one === null ? placed(r) : F.px(Math.abs(chg) / one, 1) + " implied days", lead: "The bracket is one implied day, from the previous close\u2019s volatility.", ...spread(ret, (v) => F.pct(v, 2, true), [["Implied day", one === null ? null : "\u00b1" + F.pct(one, 2)], ["Against the year", placed(r)]]) });
+      const live = lit(T && T.chg), v = live ? T.chg : chg, base = live ? (T.ivp !== null ? T.ivp : (ivs.find((r) => r.date <= card.sessionDate) || {}).vol) : null, one = live ? (num(base) === null ? null : base / YEAR) : prev ? prev.vol / YEAR : null;
+      const top = Math.max(quant(known(ret).map(Math.abs), 0.985), Math.abs(v), one === null ? 0 : one) * 1.04, r = place(ret, v), n = one === null ? null : Math.abs(v) / one;
+      add("day", { live, fig: F.pct(v, 2, true), v, tone: tone(v), lo: -top, hi: top, rug: ret, refs: live ? [{ v: chg }] : [], jaws: one === null ? null : [-one, one], k: one === null ? far(r) : bound(n / 2, 0.25, 1),
+        note: one === null ? placed(r) : (n < 0.05 ? "<0.1" : F.px(n, 1)) + " implied days", lead: "The bracket is one implied day, from the previous close\u2019s volatility.", ...spread(ret, (q) => F.pct(q, 2, true), [live ? [was, F.pct(chg, 2, true)] : null, ["Implied day", one === null ? null : "\u00b1" + F.pct(one, 2)], ["Against the year", placed(r)]].filter(Boolean)) });
     }
 
     const cone = ok(X.cone), t30 = cone && Array.isArray(cone.tenors) ? cone.tenors.find((t) => t.days === 30) : null, pm = ok(P.pricedMove);
-    const iv = t30 && num(t30.iv) !== null ? t30.iv : pm ? num(pm.iv30) : null;
+    const ivWas = t30 && num(t30.iv) !== null ? t30.iv : pm ? num(pm.iv30) : null, ivLive = lit(T && T.iv), iv = ivLive ? T.iv : ivWas;
     if (iv !== null) {
       const box = t30 && ["min", "q1", "median", "q3", "max", "pct"].every((k) => num(t30[k]) !== null) ? t30 : null, wide = box ? (box.q3 - box.q1) * 3.5 : 0;
-      const at = box ? { p: box.pct, n: box.samples, top: box.pct >= 1, low: iv <= box.min } : null;
-      add("iv", { fig: F.pct(iv, 1), v: iv, tone: "ice", k: 0.35 + 0.65 * far(at), wait: !box && wait,
-        ...(box ? { lo: Math.max(box.min, Math.min(iv, box.q1 - wide)), hi: Math.min(box.max, Math.max(iv, box.q3 + wide)), rug: [], band: [box.q1, box.q3], mid: box.median, note: placed(at),
+      const at = box && !ivLive ? { p: box.pct, n: box.samples, top: box.pct >= 1, low: iv <= box.min } : ivLive && T.rank !== null ? { p: T.rank / 100 } : null;
+      add("iv", { live: ivLive, fig: F.pct(iv, 1), v: iv, tone: "ice", k: 0.35 + 0.65 * far(at), wait: !box && wait, refs: ivLive && ivWas !== null ? [{ v: ivWas }] : [],
+        ...(box ? { lo: Math.max(box.min, Math.min(iv, box.q1 - wide)), hi: Math.min(box.max, Math.max(iv, box.q3 + wide)), rug: [], band: [box.q1, box.q3], mid: box.median, note: ivLive ? (T.rank === null ? "" : "rank " + Math.round(T.rank) + " \u00b7 ") + was + " " + F.pct(ivWas, 1) : placed(at),
           lead: "The box is the middle half of its own year at 30 days; the line is the whole year.", facts: [["Median", F.pct(box.median, 1)], ["Middle half", F.pct(box.q1, 1) + " to " + F.pct(box.q3, 1)], ["Lowest", F.pct(box.min, 1)], ["Highest", F.pct(box.max, 1)], ["Sessions", String(box.samples)]] } : {}) });
     }
 
@@ -124,27 +141,27 @@
 
     const V = (H && H.volume) || {}, on = daysOf(H), at = new Map(day.map((d, i) => [d, px[i]])), live = H && !H.off;
     const g = live && H.gex ? unpack(H.gex.g).map((v, i) => (v !== null && num(at.get(on[i])) !== null ? v * at.get(on[i]) ** 2 / 100 : null)) : [];
-    const past = (id, xs, say, o) => {
-      const v = xs.length ? num(xs[xs.length - 1]) : null;
-      if (v === null || known(xs).length < LEAST) return;
+    const past = (id, xs, say, o, late, own) => {
+      const last = xs.length ? num(xs[xs.length - 1]) : null, live = lit(late), v = live ? late : last, same = own && num(own.v) !== null && last !== null && Math.abs(own.v - last) <= own.unit * 0.51;
+      if (last === null || known(xs).length < LEAST) return;
       const r = place(xs, v);
-      add(id, { fig: say(v), v, k: 0.35 + 0.65 * far(r), ...span(xs, v), rug: xs, note: placed(r), lead: "Each line is one session of the past year.", ...spread(xs, say), ...o(v) });
+      add(id, { live, fig: say(live || !same ? v : own.v), v, k: 0.35 + 0.65 * far(r), ...span(xs, v), rug: xs, refs: live ? [{ v: last }] : [], note: live ? sofar(r) : placed(r), lead: "Each line is one session of the past year.", ...spread(xs, say, live ? [[was, say(same ? own.v : last)]] : []), ...o(v) });
     };
     if (live) {
-      past("np", unpack(V.np), (v) => F.money(v, true), (v) => ({ tone: tone(v), zero: true, lead: "Net call premium less net put premium, one line a session." }));
+      past("np", unpack(V.np), (v) => F.money(v, true), (v) => ({ tone: tone(v), zero: true, lead: "Net call premium less net put premium, one line a session." }), T && T.net, ok(P.path) && V.np ? { v: P.path.netPremium, unit: 10 ** (num(V.np.s) || 0) } : null);
       past("gex", g, (v) => F.money(v, true), (v) => ({ tone: v < 0 ? "amber" : "ice", zero: true, lead: "Dollars of stock dealers trade per 1% move, at each day\u2019s own close." }));
-      past("vol", unpack(V.vol), (v) => F.num(v), () => ({}));
-      past("pc", unpack(V.pc), (v) => F.px(v, 2), () => ({}));
+      past("vol", unpack(V.vol), (v) => F.num(v), () => ({}), T && T.vol);
+      past("pc", unpack(V.pc), (v) => F.px(v, 2), () => ({}), T && T.pcr);
       past("oi", unpack(V.oi), (v) => F.num(v), () => ({}));
     }
 
     const so = ok(P.scoreOverlay), scores = so && Array.isArray(so.rows) ? so.rows.map((r) => num(r && r.score)) : [], score = num(card.score);
     if (score !== null) add("score", { fig: F.signed(score), v: score, tone: tone(score), lo: -100, hi: 100, from: 0, rug: scores, k: 0.35 + 0.65 * Math.abs(score) / 100, note: num(card.conviction) === null ? known(scores).length + " sessions" : "agreement " + card.conviction });
 
-    const pr = premium(card, X), ex = ok(X.vrp) && X.vrp.exAnte ? num(X.vrp.exAnte.vrp) : null, pts = (v) => F.signed(v * 100, 1);
+    const pr = premium(card, X), exWas = ok(X.vrp) && X.vrp.exAnte ? num(X.vrp.exAnte.vrp) : null, exLive = exWas !== null && ivLive && rvNow !== null, ex = exLive ? T.iv - rvNow : exWas, pts = (v) => F.signed(v * 100, 1);
     if (ex !== null && known(pr.x).length >= LEAST) {
       const r = place(pr.x, ex);
-      add("vrp", { fig: pts(ex), v: ex, k: 0.35 + 0.65 * far(r), ...span(pr.x, ex), rug: pr.x, zero: true, note: placed(r), lead: "30-day implied less the realised volatility of the 21 sessions before.", ...spread(pr.x, pts) });
+      add("vrp", { live: exLive, fig: pts(ex), v: ex, k: 0.35 + 0.65 * far(r), ...span(pr.x, ex), rug: pr.x, refs: exLive ? [{ v: exWas }] : [], zero: true, note: placed(r), lead: "30-day implied less the realised volatility of the 21 sessions before.", ...spread(pr.x, pts, exLive ? [[was, pts(exWas)]] : []) });
     }
     const sk = ok(X.skew), rr = sk && sk.series ? sk.series.rr25 : null;
     if (sk && num(sk.rr25) !== null && known(rr).length >= LEAST) {
@@ -153,17 +170,18 @@
     }
     const path = ok(P.path), leg = path && Array.isArray(path.series) ? path.series.map((r) => (Array.isArray(r) ? num(r[1]) : null)) : [];
     if (path && num(path.netPremium) !== null && known(leg).length > 2) {
-      const v = path.netPremium, all = known(leg).concat(0, v), a = Math.min(...all), b = Math.max(...all);
-      add("flow", { fig: F.money(v, true), v, tone: tone(v), lo: a, hi: b, from: 0, rug: [], zero: true, k: bound(Math.abs(v) / (Math.max(-a, b) || 1), 0.3, 1), note: F.money(a, true) + " to " + F.money(b, true), lead: "Where the session ended between its own low and high." });
+      const end = path.netPremium, live = lit(T && T.net), v = live ? T.net : end, all = known(leg).concat(0, v), a = Math.min(...all), b = Math.max(...all);
+      if (live) add("flow", { live, fig: F.money(v, true), v, tone: tone(v), lo: a, hi: b, from: 0, rug: [], zero: true, refs: [{ v: end }], k: bound(Math.abs(v) / (Math.max(-a, b) || 1), 0.3, 1), note: was + " " + F.money(end, true), facts: [[was, F.money(end, true)], [was + " low", F.money(Math.min(...known(leg), 0), true)], [was + " high", F.money(Math.max(...known(leg), 0), true)]], lead: "Net call premium less net put premium" + (going ? ", so far." : ".") });
+      else add("flow", { fig: F.money(v, true), v, tone: tone(v), lo: a, hi: b, from: 0, rug: [], zero: true, k: bound(Math.abs(v) / (Math.max(-a, b) || 1), 0.3, 1), note: F.money(a, true) + " to " + F.money(b, true), lead: "Where the session ended between its own low and high." });
     }
-    const zg = ok(P.levels) && P.levels.zeroGamma ? num(P.levels.zeroGamma.px) : null, spot = num(card.spot) !== null ? card.spot : last(px);
-    if (zg !== null && spot) add("flip", { fig: F.px(zg), v: spot, lo: spot * 0.9, hi: spot * 1.1, rug: [], refs: [{ v: zg }], k: 0.6, note: "spot " + F.pct(spot / zg - 1, 1, true), lead: "The tick is the price where dealer gamma changes sign; the light is spot." });
+    const zg = ok(P.levels) && P.levels.zeroGamma ? num(P.levels.zeroGamma.px) : null, spot = T ? T.px : num(card.spot) !== null ? card.spot : last(px);
+    if (zg !== null && spot) add("flip", { live: T !== null, fig: F.px(zg), v: spot, lo: spot * 0.9, hi: spot * 1.1, rug: [], refs: [{ v: zg }], k: 0.6, note: "spot " + F.pct(spot / zg - 1, 1, true), lead: "The tick is the price where dealer gamma changes sign; the light is spot." });
     const dyn = ok(X.ivDyn), rho = dyn ? num(dyn.spotVolCorr) : null;
     if (rho !== null) add("corr", { fig: F.signed(rho, 2), v: rho, lo: -1, hi: 1, from: 0, rug: [], zero: true, k: Math.abs(rho), note: "correlation, " + (num(dyn.changes) || 60) + " days", lead: "Daily changes of price against changes of 30-day volatility." });
     const year = px.slice(-252);
     if (known(year).length >= LEAST) {
-      const v = last(year), a = quant(year, 0), b = quant(year, 1), pos = ctx && num(ctx.week52Pos) !== null ? ctx.week52Pos : b > a ? (v - a) / (b - a) : null;
-      if (pos !== null) add("range", { fig: F.pct(pos, 0), v, lo: a, hi: b, rug: year, k: 0.35 + 0.65 * Math.abs(2 * bound(pos, 0, 1) - 1), note: F.px(a, 0) + " to " + F.px(b, 0), lead: "Where the last close stands between the year\u2019s low and high.", ...spread(year, (q) => F.px(q)) });
+      const v = T ? T.px : last(year), a = Math.min(quant(year, 0), v), b = Math.max(quant(year, 1), v), pos = !T && ctx && num(ctx.week52Pos) !== null ? ctx.week52Pos : b > a ? (v - a) / (b - a) : null;
+      if (pos !== null) add("range", { live: T !== null, fig: F.pct(pos, 0), v, lo: a, hi: b, rug: year, k: 0.35 + 0.65 * Math.abs(2 * bound(pos, 0, 1) - 1), note: F.px(a, 0) + " to " + F.px(b, 0), lead: "Where the last close stands between the year\u2019s low and high.", ...spread(year, (q) => F.px(q)) });
     }
 
     const want = fund ? CELLS.fund : CELLS.name.map((k) => (k === "score" && score === null ? "range" : k)), out = [];
@@ -202,7 +220,7 @@
     return null;
   }
 
-  const model = Object.freeze({ strip, place, placed, quant, realised, unpack, premium, daysOf, bars, held, sentences, stems, whole, runs, CELLS });
+  const model = Object.freeze({ strip, place, placed, quant, realised, unpack, premium, daysOf, bars, held, today, whenOf, sentences, stems, whole, runs, CELLS });
   if (typeof document === "undefined") { globalThis.__NameTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -224,7 +242,7 @@
     n.append(n.lnl, n.lnv, n.lnr, n.lnn);
     n.dataset.info = UI.info(() => {
       const c = n.lnc || {}, info = n.parentNode && n.parentNode.lnInfo, own = info && typeof info[id] === "function" ? info[id]() || {} : {};
-      return { title: own.title || c.label + (c.unit ? " " + c.unit : ""), lead: own.lead || c.lead || null, facts: (own.facts || []).concat(c.facts || []), notes: (own.notes || []).concat(own.lead && c.lead ? [c.lead] : []) };
+      return { asOf: c.live && NOW.row ? F.time(NOW.row.at) : null, title: own.title || c.label + (c.unit ? " " + c.unit : ""), lead: own.lead || c.lead || null, facts: (own.facts || []).concat(c.facts || []), notes: (own.notes || []).concat(own.lead && c.lead ? [c.lead] : []) };
     });
     return n;
   }
@@ -238,8 +256,32 @@
     }
   }
 
+  const NOW = { row: null, asked: 0, args: null, wake: null };
+  function now(card) {
+    const r = NOW.row, m = UI.freshness.market();
+    return r && card && r.ticker === card.ticker && r.session > card.sessionDate ? { ...r, going: m.open && m.today === r.session, was: whenOf(card.sessionDate, r.session, F) } : null;
+  }
+  function take(body) {
+    if (!NOW.args) return;
+    const card = NOW.args[1], t = today(body, card.ticker), had = now(card);
+    if (!t || !(t.session > card.sessionDate) || (had && had.at > t.at)) return;
+    NOW.row = t;
+    const got = now(card);
+    if (had && Object.keys(t).every((k) => t[k] === had[k])) return;
+    paintStrip(...NOW.args);
+    if (NOW.wake) NOW.wake(!had || had.session !== got.session);
+  }
+  function read() {
+    const m = UI.freshness.market(), card = NOW.args && NOW.args[1];
+    if (!card || !m.weekday || !(m.today > card.sessionDate) || Date.now() - NOW.asked < 24e4) return;
+    NOW.asked = Date.now();
+    fetch("/api/flows/lk?k=strips", { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then(take).catch(() => {});
+  }
+  const follow = (wake) => { NOW.wake = wake; read(); };
+
   function paintStrip(host, card, cardX, hist, info) {
-    const cells = strip(card, cardX, hist, F);
+    NOW.args = [host, card, cardX, hist, info];
+    const cells = strip(card, cardX, hist, F, now(card));
     let row = host.querySelector(":scope > .ln-strip");
     if (!row) { row = h("div", { class: "ln-strip", role: "group", "aria-label": "Today inside its own year" }); host.replaceChildren(row); }
     if (!row.lnSeen && window.ResizeObserver) { row.lnSeen = new ResizeObserver(() => fitLabels(row)); row.lnSeen.observe(row); }
@@ -256,8 +298,9 @@
       put(n.lnv, c.fig || ""); put(n.lnn, c.note || "");
       n.setAttribute("aria-label", [c.label + (c.unit ? " " + c.unit : ""), c.fig || "loading", c.note].filter(Boolean).join(", "));
       n.toggleAttribute("data-wait", !!c.wait && !c.fig);
+      n.toggleAttribute("data-was", !!c.was);
       n.lnv.dataset.tone = c.fig && c.tone !== "white" ? c.tone : "";
-      const key = c.v === undefined ? "" : [c.v, c.lo, c.hi, (c.rug || []).length].join();
+      const key = c.v === undefined ? "" : [c.v, c.lo, c.hi, (c.rug || []).length, ...(c.refs || []).map((r) => r.v)].join();
       if (c.lo !== undefined && (!was || was.key !== key)) rule(n.lnr, { ...c, fill: true, rug: c.rug, refs: (c.refs || []).concat(num(c.mid ?? null) === null ? [] : [{ v: c.mid }], c.zero && c.lo < 0 && c.hi > 0 ? [{ v: 0, tall: 4 }] : []) });
       c.key = key;
     });
@@ -508,6 +551,8 @@
     const more = others(cd, x && x.cardX), out = [];
     for (const c of list) if (!c.missing) out.push(c); else if (more.length) out.push(more.shift());
     while (out.length < room && more.length) out.splice(Math.min(2, out.length), 0, more.shift());
+    const t = now(cd);
+    if (t) for (const c of out) if (c.id !== "earnings") c.sub = c.id === "flow" ? t.was : [c.sub, t.was].filter(Boolean).join(" \u00b7 ");
     return out.length ? out : list;
   }
 
@@ -585,5 +630,5 @@
   addEventListener("resize", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ card, deck, strip: paintStrip, held, cited, runs, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ card, deck, strip: paintStrip, now, take, follow, beat: read, held, cited, runs, spans, fitReading, say, model }) }));
 })();

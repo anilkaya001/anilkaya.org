@@ -913,7 +913,7 @@
       const yu = clamp(y(up), top, plotB), yd = clamp(y(dn), top, plotB);
       s("rect", { x: R.g0 - 4, y: yu, width: R.s1 - R.g0 + 4, height: Math.max(0, yd - yu), class: "ftg-sig" }, G.rail);
       for (const yy of [yu, yd]) s("line", { x1: L.cdl ? R.g0 - 4 : cx, x2: R.s1, y1: yy, y2: yy, class: "ftg-sig-l" }, G.cur);
-      if (UI.lux && L.cdl) for (const [yy, lab, off] of [[yu, "+1 SD", -5], [yd, MINUS + "1 SD", 13]]) if (yy > top + 14 && yy < plotB - 14) s("text", { x: R.g0 - 3, y: yy + off, class: "ftg-tx", text: lab }, G.cur);
+      if (UI.lux && L.cdl) for (const [yy, lab, out] of [[yu, "+1 SD", -5], [yd, MINUS + "1 SD", 13]]) if (yy > top + 14 && yy < plotB - 14) s("text", { x: R.g0 - 3, y: yy + (m.levels.some((l) => { const d = (y(l.px) - yy) * Math.sign(out); return d > 1 && d < 17; }) ? 8 - out : out), class: "ftg-tx", text: lab }, G.cur);
       if (!L.cdl) for (const [v, yy, lab] of [[up, yu, "+1 SD " + F.px(up)], [dn, yd, MINUS + "1 SD " + F.px(dn)]]) {
         s("circle", { cx, cy: yy, r: 3.4, class: "ftg-xd" }, G.cur);
         s("text", { x: cx - 7, y: v === up ? yy + 12 : yy - 5, "text-anchor": "end", class: "ftg-tx ftg-sig-t", text: lab }, G.cur);

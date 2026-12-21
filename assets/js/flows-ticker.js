@@ -338,6 +338,8 @@
     const S = spotOf(card);
     const lq = liveQuote();
     if (lq) return { px: lq.price, prev: numOr(lq.prevClose, S !== null && card.sessionDate === UI.freshness.market().expected ? S : null), live: true, readAt: lq.readAt };
+    const T = UI.luxName ? UI.luxName.now(card) : null;
+    if (T) return { px: T.px, prev: T.prev, live: false, late: T, readAt: new Date(T.at).toISOString() };
     const q = quoteOf();
     if (q && (card.lite || behind(card))) return { px: q.price, prev: num(q.prevClose), live: false, close: true, readAt: q.readAt, day: closeDay(q) };
     const ctx = (card.panels || {}).context || {};
@@ -448,6 +450,7 @@
   const liveInfo = () => ({ title: "Live price", state: "live", asOf: F.time(PX.pp.readAt),
     lead: "Re-read from the feed's live quote while the session is open. Every other reading on this page is the session's, as the card published it.",
     facts: [["Last", F.px(PX.q.price)], ["Previous close", F.px(PX.q.prevClose)], ["Session open", F.px(PX.q.open)], ["High", F.px(PX.q.high)], ["Low", F.px(PX.q.low)], ["Print time", PX.q.tapeTime ? F.time(PX.q.tapeTime) : null], ["Card close", F.px(PX.S)]] });
+  const lateInfo = () => ({ title: "Last read", asOf: F.time(PX.pp.readAt), lead: "The feed\u2019s price at the site\u2019s last read of this session.", facts: [["Last", F.px(PX.pp.px)], ["Previous close", F.px(PX.pp.prev)], ["Card close", F.px(PX.S)]] });
   const closeInfo = () => ({ title: "Close", asOf: F.time(PX.pp.readAt), lead: "The feed's last price, which can include trades after the regular session closed. The session close is the figure below as Card close. Every other figure on this page is from the session of " + PX.card.sessionDate + ".",
     facts: [["Last", F.px(PX.q.price)], ["Previous close", F.px(PX.q.prevClose)], ["Card close", F.px(PX.S)]] });
   const readInfo = () => ({ title: "Last read", asOf: F.time(PX.at),
@@ -456,6 +459,7 @@
   const cell = (tag) => h(tag, { "data-c": "" });
   const LAST = {
     live: () => [h("span", { class: "ft-live" }, glyph("live")), cell("span"), info("the live price", liveInfo)],
+    late: () => [h("i", { class: "ln-on", "aria-hidden": "true" }), cell("span"), cell("span"), info("the last read price", lateInfo)],
     close: () => [glyph("closed"), h("span", null, "Close"), cell("b"), cell("span"), info("the close", closeInfo)],
     close0: () => [glyph("closed"), h("span", null, "Close"), info("the close", closeInfo)],
     read: () => [glyph("closed"), h("span", null, "Last print"), cell("b"), cell("span"), cell("span"), info("the last read price", readInfo)],
@@ -471,15 +475,15 @@
     const S = spotOf(card);
     const q = quoteOf();
     const rp = card.readPx && num(card.readPx.px) !== null ? card.readPx : null;
-    const mode = pp.live ? "live" : pp.close ? (pp.day ? "close" : "close0") : (q || rp) && S !== null ? "read" : "none";
+    const mode = pp.live ? "live" : pp.late ? "late" : pp.close ? (pp.day ? "close" : "close0") : (q || rp) && S !== null ? "read" : "none";
     const lastPx = mode === "read" ? (q ? q.price : rp.px) : null;
     const at = mode === "read" ? (q ? q.readAt : rp.readAt) : pp.readAt;
     const d = mode === "read" ? lastPx / S - 1 : null;
     const same = mode === "read" && S !== null && Math.abs(lastPx - S) < 0.005;
     const dTone = same ? "flat" : tone(d, 0.00005);
     const chgText = chg === null ? null : F.signed(chg, 2) + "  " + F.pct(pct, 2, true);
-    const chgLabel = chg === null ? null : (pp.live ? "Change against the previous close " : "Session change ") + F.px(chg) + ", " + F.pct(pct, 2, true);
-    const cells = mode === "live" ? [F.time(at)] : mode === "close" ? [day(pp.day), S !== null && pp.px !== null && Math.abs(pp.px - S) >= 0.005 ? "Session close " + F.px(S) : ""] : mode === "read" ? [F.px(lastPx), same ? "same as close" : F.pct(d, 2, true) + (UI.lux ? "" : " vs session close"), F.time(at)] : [];
+    const chgLabel = chg === null ? null : (pp.live || pp.late ? "Change against the previous close " : "Session change ") + F.px(chg) + ", " + F.pct(pct, 2, true);
+    const cells = mode === "live" ? [F.time(at)] : mode === "late" ? [F.time(at), pp.late.was + " close " + F.px(S)] : mode === "close" ? [day(pp.day), S !== null && pp.px !== null && Math.abs(pp.px - S) >= 0.005 ? "Session close " + F.px(S) : ""] : mode === "read" ? [F.px(lastPx), same ? "same as close" : F.pct(d, 2, true) + (UI.lux ? "" : " vs session close"), F.time(at)] : [];
     const key = [text, mode, t, chgText, chgLabel, dTone, ...cells].join("\n");
     Object.assign(PX, { card, pp, q, S, rp, lastPx, at });
     const fresh = !$("ftPxV") || STATE.pxShown === null;
@@ -3571,6 +3575,7 @@
     if (!rt) return;
     rt.on("px", () => {
       const q = UI.rt.quote(t);
+      if (UI.luxName) UI.luxName.take(UI.rt.strips());
       if (!q) return;
       takeQuote(Object.assign({}, STATE.quote, Object.fromEntries(Object.entries(q).filter(([, v]) => v !== null))));
       liveLayer(t);
@@ -3579,6 +3584,7 @@
 
   function startLive(t) {
     streamQuote(t);
+    if (UI.luxName && STATE.card && !STATE.card.lite) UI.luxName.follow((turned) => { paintPrice(STATE.card, false); if (turned) glanceUpdate(); });
     if (typeof UI.heartbeat !== "function") return;
     const lite = !!(STATE.card && STATE.card.lite);
     STATE.hb = UI.heartbeat({
@@ -3590,6 +3596,7 @@
         STATE.beats++;
         if (STATE.phase === "rth" ? STATE.beats % 3 === 0 : was === "rth") fetchTape(t);
         if (STATE.phase === "rth") liveLayer(t);
+        if (UI.luxName) UI.luxName.beat();
       },
       onQuote: (q) => (LIVE.beat || takeQuote)(q),
       onChange: (changed) => {
