@@ -3309,7 +3309,7 @@
     if (all.length > shown.length) return "Today’s board ranks " + NAMES(all.length) + " and this run built a card for " + shown.length + " of them, which are the rows below. A card costs feed calls the run cannot spend on every name, so the rest are ranked without one and are not listed: such a page would have nothing on it. " + tail;
     return "All " + NAMES(all.length) + " on today’s board, every one of which carries a card. " + tail;
   }
-  const DEPTH_G = { ...UI.depths, deep: ["list", "Deep read"] };
+  const DEPTH_G = { focus: ["star", "Focus"], fund: ["stack", "ETF"], index: ["market", "Index"], board: ["boards", "Board"], cross: ["layers", "Card"], deep: ["list", "Deep read"] };
   const ROSTER_NOTE = "Every name with a dossier this session: focus names, funds and indexes first.";
   async function rosterRows() {
     const r = await soft(getJSON("/api/flows/roster"));

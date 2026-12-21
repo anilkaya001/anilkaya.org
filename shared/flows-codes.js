@@ -1,0 +1,151 @@
+const TICKER = "/flows/ticker/?t={t}";
+const MARKET = "/flows/market/#view=";
+const EVENTS = "/flows/events/#view=";
+const MACRO = "/flows/macro/#view=";
+const MONEY = "/flows/positioning/#view=";
+const LAB = "/flows/flowlab/#view=";
+const STATUS = "/flows/status/#view=";
+
+const GROUPS = [
+  ["name", "One name"],
+  ["today", "Today"],
+  ["market", "Market"],
+  ["find", "Find"],
+  ["calendar", "Calendar"],
+  ["money", "Money"],
+  ["macro", "Macro"],
+  ["tools", "Tools"],
+  ["lab", "Flow Lab"],
+  ["site", "Site"],
+];
+
+const row = (group, code, title, words, href, named = null, more = {}) => Object.freeze({
+  code, title, words, group, href, named, glyph: more.glyph || "chev", need: more.need || null, needNamed: more.needNamed || null, namedTitle: more.namedTitle || null,
+});
+
+const ROWS = [
+  row("name", "PRICE", "Price chart", "chart candles indicators levels bars line history close range", null, TICKER, { glyph: "bars" }),
+  row("name", "SURF", "Volatility surface", "surface terrain 3d local volatility smile skew term iv", null, TICKER + "&chart=surface", { glyph: "wave" }),
+  row("name", "ODDS", "Chance of a price", "odds probability chance finish above below distribution density market implied model worlds touch", null, TICKER + "#worlds", { glyph: "quad" }),
+  row("name", "GEX", "Dealer gamma by strike", "gamma gex dealer exposure call wall put wall flip max pain levels", null, TICKER + "#gamma", { glyph: "gamma" }),
+  row("name", "FLOW", "Option flow today", "flow premium net aggressor path calls puts bought sold", null, TICKER + "#flow", { glyph: "unusual" }),
+  row("name", "FIN", "Financials", "financials revenue income margin balance sheet cash debt valuation earnings per share analysts holders segments fundamentals", null, TICKER + "#fin", { glyph: "stack", needNamed: "design" }),
+  row("name", "MOVE", "How far it moves", "move lab typical day size ladder rare moves with partners correlation", null, TICKER + "#movelab", { glyph: "wave" }),
+  row("name", "IDEAS", "Priced structures", "ideas structures trades engine spreads candidates", null, TICKER + "#ideas", { glyph: "flask" }),
+  row("name", "MAP", "Volatility map", "volatility map cone heat expiry strike", null, TICKER + "#volmap", { glyph: "boards" }),
+  row("name", "HEDGE", "Dealer hedging", "hedge hedging vanna charm delta grid", null, TICKER + "#hedge", { glyph: "shield" }),
+  row("name", "SIGNAL", "The score, explained", "signal score conviction agreement why", null, TICKER + "#signal", { glyph: "live" }),
+  row("name", "PRIV", "Private markets", "private companies investor funding venture", null, TICKER + "#private", { glyph: "globe", needNamed: "macro" }),
+  row("name", "RESP", "Price response", "response dealer gamma price recorded research", null, TICKER + "&chart=response", { glyph: "gamma", needNamed: "research" }),
+  row("name", "GRID", "All modules, one page", "grid everything modules long page all", null, TICKER + "#ftGrid", { glyph: "boards" }),
+
+  row("today", "HOME", "Home", "home today start summary brief overview", "/flows/", null, { glyph: "home" }),
+  row("today", "FALL", "Waterfall of flow", "waterfall fall live unusual flagged alerts sweeps rain sound", "/flows/waterfall/", null, { glyph: "unusual" }),
+  row("today", "WATCH", "Watchlist", "watchlist watch my list names saved stars", "/flows/watch/", null, { glyph: "star" }),
+  row("today", "NOW", "Flagged now", "now flagged live window popout", "/flows/now/", null, { glyph: "live" }),
+
+  row("market", "FLOOR", "Flagged premium", "floor flagged premium class index funds sector funds stocks", MARKET + "floor", null, { glyph: "market" }),
+  row("market", "SESS", "The session by sector", "session river minute sectors windows timeline", MARKET + "session", null, { glyph: "clock" }),
+  row("market", "TIDE", "Market tide", "tide net premium calls puts daily cap weighted index nasdaq", MARKET + "tide", null, { glyph: "wave" }),
+  row("market", "SECT", "Sector tides", "sectors sector map net bought sold", MARKET + "sectors", null, { glyph: "boards" }),
+  row("market", "INDX", "Index funds", "index indices spy qqq iwm dia etf funds", MARKET + "indices", null, { glyph: "bars" }),
+  row("market", "NET", "Flow network", "network flow paths sector side name lean", MARKET + "network", TICKER + "#network", { glyph: "bubble", namedTitle: "Flow network" }),
+  row("market", "EXTR", "Risers and fallers", "extremes risers fallers gainers losers movers biggest", MARKET + "extremes", null, { glyph: "up" }),
+  row("market", "REL", "Names moving together", "relations correlation groups partners cluster together", MARKET + "relations", null, { glyph: "bubble", need: "scenes" }),
+  row("market", "PRINT", "Dark pool, large prints", "prints dark pool off exchange blocks insiders", MARKET + "prints", TICKER + "#topContracts", { glyph: "list", namedTitle: "Contracts, dark pool" }),
+  row("market", "CONTX", "Breadth and expiries", "context breadth advancers expiry radar groups volatility", MARKET + "context", null, { glyph: "quad" }),
+  row("market", "VOL", "Volatility desk", "vol volatility desk iv rank implied realised term regime", MARKET + "voldesk", TICKER + "#vol", { glyph: "wave", need: "voldesk", namedTitle: "Volatility in depth" }),
+  row("market", "LEDG", "Premium ledger", "ledger premium bought sold side unknown sectors balance", "/flows/ledger/", "/flows/ledger/#scope=name%3A{t}", { glyph: "levels", namedTitle: "Premium ledger" }),
+
+  row("find", "SCRN", "Screener", "screener screen filter measures every name rank", "/flows/screen/", null, { glyph: "list" }),
+  row("find", "FIELD", "The field of every name", "field map every name light replay", "/flows/field/", null, { glyph: "bubble" }),
+  row("find", "BULL", "Bullish board", "bullish long board calls up score", "/flows/long/", null, { glyph: "long" }),
+  row("find", "BEAR", "Bearish board", "bearish short board puts down score", "/flows/short/", null, { glyph: "short" }),
+  row("find", "MOVES", "Moves in typical days", "moves typical day large moved unusual size", "/flows/moves/", "/flows/moves/#t={t}", { glyph: "wave", namedTitle: "Its move on the map" }),
+  row("find", "ROT", "Rotation", "rotation gold silver copper miners metals funds relative", "/flows/rotation/", null, { glyph: "quad" }),
+
+  row("calendar", "EVTS", "The week ahead", "events week calendar ahead schedule", EVENTS + "week", null, { glyph: "cal" }),
+  row("calendar", "EARN", "Earnings calendar", "earnings reports reporting results quarter", EVENTS + "earn", TICKER + "#events", { glyph: "cal", namedTitle: "Earnings history" }),
+  row("calendar", "RISK", "Report risk", "report risk implied move straddle earnings", EVENTS + "risk", null, { glyph: "cal", need: "eventrisk" }),
+  row("calendar", "ECON", "Economic releases", "economic releases cpi jobs payrolls fomc fed calendar", EVENTS + "macro", null, { glyph: "globe" }),
+  row("calendar", "FDA", "FDA dates", "fda drug approval pdufa trial biotech", EVENTS + "fda", null, { glyph: "flask" }),
+  row("calendar", "IPO", "New issues", "ipo new issues listing offering", EVENTS + "issues", null, { glyph: "star", need: "eventrisk" }),
+  row("calendar", "POLI", "Policy events", "policy tariff president schedule government", EVENTS + "policy", null, { glyph: "hall", need: "eventrisk" }),
+  row("calendar", "HALT", "Trading halts", "halts halted paused resume", EVENTS + "halts", null, { glyph: "stop", need: "halts" }),
+  row("calendar", "REACT", "Reactions to reports", "reaction reacted after earnings moved", EVENTS + "react", null, { glyph: "up" }),
+
+  row("money", "CONG", "Congress trades", "congress political politicians senate house disclosures", "/flows/political/", null, { glyph: "hall" }),
+  row("money", "POS", "Holders and insiders", "positioning holders institutions rotation sectors", "/flows/positioning/", TICKER + "#pos", { glyph: "stack", namedTitle: "Shorts and insiders" }),
+  row("money", "FUND", "Fund filings", "13f filings funds institutions holdings quarter", MONEY + "filings", null, { glyph: "stack" }),
+  row("money", "INSD", "Insider trades", "insider insiders buying selling form 4 officers directors", MONEY + "insiders", null, { glyph: "stack" }),
+  row("money", "SHRT", "Short side", "short interest borrow failures deliver squeeze", MONEY + "short", null, { glyph: "short" }),
+
+  row("macro", "MACRO", "Macro overview", "macro overview economy cross asset", "/flows/macro/", null, { glyph: "globe" }),
+  row("macro", "RATES", "Rates and the curve", "rates treasury yields curve 2s10s bonds", MACRO + "rates", null, { glyph: "globe" }),
+  row("macro", "FX", "Currencies", "fx currencies dollar euro yen lira", MACRO + "fx", null, { glyph: "globe" }),
+  row("macro", "CMDT", "Commodities", "commodities oil gold copper gas", MACRO + "commod", null, { glyph: "globe" }),
+  row("macro", "CRYP", "Crypto", "crypto bitcoin ether", MACRO + "crypto", null, { glyph: "globe" }),
+  row("macro", "FUT", "Futures", "futures contracts front month", MACRO + "futures", null, { glyph: "globe" }),
+  row("macro", "PRED", "Prediction markets", "prediction markets polls event contracts odds", MACRO + "odds", null, { glyph: "globe" }),
+  row("macro", "SEAS", "Seasonality", "seasonality month history average", MACRO + "season", null, { glyph: "cal" }),
+
+  row("tools", "VIEW", "Strategy lab", "strategy view draw payoff structure price legs builder", "/flows/strategy/", "/flows/strategy/?t={t}", { glyph: "flask", namedTitle: "Price a structure" }),
+  row("tools", "DESK", "Premium desk", "premium desk sell puts covered calls income collateral yield", "/flows/desk/", "/flows/desk/?t={t}", { glyph: "layers", namedTitle: "Premium to sell" }),
+
+  row("lab", "LAB", "Contract screen", "flow lab contract screen presets", LAB + "screen", LAB + "strikes&t={t}", { glyph: "flask", namedTitle: "Flow by strike" }),
+  row("lab", "GREEK", "Greek flow", "greek flow delta vega directional", LAB + "greeks", LAB + "greeks&t={t}", { glyph: "vega", namedTitle: "Greek flow" }),
+  row("lab", "LADDR", "Price ladders", "ladder price levels volume by price", LAB + "ladders", LAB + "ladders&t={t}", { glyph: "levels", namedTitle: "Price ladder" }),
+  row("lab", "ROUTE", "Exchange routing", "routing exchange venue codes", LAB + "routing", LAB + "routing&t={t}", { glyph: "list", namedTitle: "Where it trades" }),
+  row("lab", "LIT", "Large lit prints", "lit prints exchange large", LAB + "lit", null, { glyph: "list" }),
+  row("lab", "GROUP", "Flow by group", "groups flow group themes", LAB + "groups", null, { glyph: "boards" }),
+
+  row("site", "PAGES", "All pages", "all pages map index sitemap everything", "/flows/atlas/", null, { glyph: "boards" }),
+  row("site", "FLOW2", "Flows 2", "flows 2 now panes", "/flows/2/", null, { glyph: "home" }),
+  row("site", "ABOUT", "About Flows", "about help keyboard shortcuts what is flows", "/flows/about/", null, { glyph: "info" }),
+  row("site", "STAT", "Site status", "status health engines rail nightly", STATUS + "health", null, { glyph: "live" }),
+  row("site", "CAP", "Capacity", "capacity budget calls neurons limits", STATUS + "capacity", null, { glyph: "bars" }),
+  row("site", "LAT", "Latency", "latency delay seconds behind feed", STATUS + "latency", null, { glyph: "clock" }),
+  row("site", "COVER", "Data coverage", "coverage keys nightly data age", STATUS + "coverage", null, { glyph: "check" }),
+];
+
+export const CODE_GROUPS = Object.freeze(GROUPS.map(([id, title]) => Object.freeze({ id, title })));
+export const CODES = Object.freeze(ROWS);
+export const AWAITING = Object.freeze(["SCRN", "FIELD"]);
+
+const BY_CODE = new Map(CODES.map((c) => [c.code, c]));
+
+export const codeOf = (code) => BY_CODE.get(String(code || "").toUpperCase()) || null;
+
+export const slugOf = (address) => {
+  const m = /^\/flows\/(?:([a-z0-9-]+)\/)?(?:[?#]|$)/.exec(String(address || ""));
+  return m ? m[1] || "overview" : null;
+};
+
+export const viewOf = (address) => {
+  const m = /#(?:.*&)?view=([a-z]+)/.exec(String(address || ""));
+  return m ? m[1] : null;
+};
+
+const words = (open) => (open instanceof Set ? open : new Set(Array.isArray(open) ? open : String(open || "").split(/\s+/).filter(Boolean)));
+
+const passes = (address, need, open) => address !== null && open.has(slugOf(address)) && (need === null || open.has(need));
+
+export function openCodes(open) {
+  const set = words(open);
+  const out = [];
+  for (const c of CODES) {
+    const plain = passes(c.href, c.need, set), named = passes(c.named, c.needNamed, set);
+    if (!plain && !named) continue;
+    out.push(Object.freeze({
+      code: c.code, title: c.title, words: c.words, group: c.group, glyph: c.glyph,
+      href: plain ? c.href : null, named: named ? c.named : null, namedTitle: c.namedTitle || c.title,
+    }));
+  }
+  return Object.freeze(out);
+}
+
+export function addressOf(code, ticker = null) {
+  if (!code) return null;
+  if (ticker) return code.named === null ? null : code.named.split("{t}").join(encodeURIComponent(ticker));
+  return code.href;
+}

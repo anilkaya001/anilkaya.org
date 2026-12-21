@@ -5,16 +5,23 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const entry = (file, name, symbols) => ({
+const kit = (file, key, parts) => ({
   out: file,
-  contents: `import * as M from "./shared/${name}.js";\nconst api = Object.freeze({ ${symbols.map((s) => `${s}: M.${s}`).join(", ")} });\n` +
-    `const key = ${JSON.stringify(name === "flows-oracle-live" ? "oracleLive" : "oracleWords")};\n` +
+  contents: parts.map(([name], i) => `import * as M${i} from "./shared/${name}.js";\n`).join("") +
+    `const api = Object.freeze({ ${parts.flatMap(([, symbols], i) => symbols.map((s) => `${s}: M${i}.${s}`)).join(", ")} });\n` +
+    `const key = ${JSON.stringify(key)};\n` +
     `window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { [key]: api }));\n`,
 });
+
+const entry = (file, name, symbols) => kit(file, name === "flows-oracle-live" ? "oracleLive" : "oracleWords", [[name, symbols]]);
 
 export const ORACLE_BUNDLES = Object.freeze([
   entry("assets/js/flows-oracle-live.bundle.js", "flows-oracle-live", ["createLiveState", "detect", "detectName", "LIVE_LINES", "KINDS"]),
   entry("assets/js/flows-oracle-words.bundle.js", "flows-oracle-words", ["STANCE_LINES", "MODEL_IMPLIED", "CONVICTION_WORDS", "callSay", "liveSay", "usd", "usdShort", "pct", "dayLabel", "leanWord", "BUILDING_LINES", "calmLine"]),
+  kit("assets/js/flows-bar-kit.bundle.js", "barKit", [
+    ["flows-codes", ["CODE_GROUPS", "openCodes", "codeOf", "addressOf"]],
+    ["flows-bar-rank", ["BAR", "indexNames", "rankBar", "askRow", "keyOf", "splitKey", "splitColumns", "readRecent", "nextRecent", "recentCookie"]],
+  ]),
 ]);
 
 export async function buildOracleBundle(spec) {

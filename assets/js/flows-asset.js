@@ -123,6 +123,7 @@
     has: function (t) { return version(t) > 0; },
     framed: framed,
     status: function () { return S.status; },
+    rows: function () { return S.at; },
     mark: mark,
     monogram: monogram,
     tint: tint,
