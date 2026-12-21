@@ -22,7 +22,7 @@
 .fb-chip.is-off { opacity: 0.62; }
 .fb-sw { flex: none; width: 10px; height: 3px; background: var(--c); }
 .fb-chip-b, .fb-x { padding: 0; border: 0; background: none; color: var(--label-1); font: inherit; cursor: pointer; }
-.fb-chip-b { font-weight: 600; }
+.fb-chip-b { align-self: stretch; font-weight: 600; }
 .fb-chip-v { color: var(--label-2); font-weight: 400; }
 .fb-chip-v:empty { display: none; }
 .fb-x { width: 24px; height: 24px; color: var(--label-2); font-size: 15px; line-height: 1; }

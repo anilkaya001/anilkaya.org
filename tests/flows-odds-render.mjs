@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import * as FLOWS_PAGES from "../shared/flows-pages.js";
@@ -11,12 +12,13 @@ import { smileGate } from "../shared/flows-gate.js";
 import { isSession, sessionsBetween } from "../shared/flows-quant-time.js";
 import { oddsModel, above, quantile, quoted, horizonOf } from "../shared/flows-quant-odds.js";
 import { nightlyEmit } from "./lib/nightly-emit.mjs";
+import { VIEWPORTS, audit, focusAudit } from "./lib/design2-audit.mjs";
 import { applyTransforms } from "./truth/mutants.mjs";
 import { dropKeeper } from "./lib/inert-keeper.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0, planted = 0;
-const ODDS_JS = "/assets/js/flows-ticker-odds.js", ODDS_CSS = "/assets/css/flows-ticker-odds.css", ODDS_BUNDLE = "/assets/js/flows-quant-odds.bundle.js", BARS_JS = "/assets/js/flows-bars.js";
+const ODDS_JS = "/assets/js/flows-ticker-odds.js", ODDS_CSS = "/assets/css/flows-ticker-odds.css", ODDS_BUNDLE = "/assets/js/flows-quant-odds.bundle.js", BARS_JS = "/assets/js/flows-bars.js", BARS_CSS = "/assets/css/flows-bars.css";
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json", ".txt": "text/plain" };
 const NOW = Date.parse("2026-08-24T22:00:00Z"), AS_OF = "2026-08-24";
 const LINES = [0.05, 0.25, 0.5, 0.75, 0.95];
@@ -73,10 +75,12 @@ const LAST = { day: AS_OF, px: DAILY.c[DAILY.n - 1], at: NOW }, modelOf = (use, 
 assert.ok(LAST.px === WEEKLY.c[WEEKLY.n - 1] && Math.abs(LAST.px / SPOT - 1.004) < 1e-4, "the bars close four tenths of a per cent above the price the options were read at");
 assert.ok(DAILY.n === 260 && WEEKLY.n === 110 && HOURLY.n > 20, "the synthetic bars go through the route's own reducer");
 
-const PAGE = String(FLOWS_PAGES.tickerPage({ username: "u", bars: true, odds: true }));
+const PAGE = String(FLOWS_PAGES.tickerPage({ username: "u", bars: true, odds: true })), DESIGNED = FLOWS_PAGES.designShell(PAGE, true);
+assert.ok(DESIGNED !== PAGE && DESIGNED.includes('data-design="2"'), "the site's design goes on the page the way the Worker puts it on");
+const AXE = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const browser = await chromium.launch();
 
-async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mutate = {}, viewport = { width: 1440, height: 820 }, touch = false, cookie = null, hash = "", motion = false, missing = [] } = {}) {
+async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mutate = {}, viewport = { width: 1440, height: 820 }, touch = false, cookie = null, hash = "", motion = false, missing = [], designed = false } = {}) {
   const ctx = await browser.newContext({ viewport, reducedMotion: motion ? "no-preference" : "reduce", hasTouch: touch, isMobile: touch });
   if (cookie !== null) await ctx.addCookies([{ name: "fx_bars", value: encodeURIComponent(cookie), url: "https://example.test/flows/" }]);
   const page = await ctx.newPage(), errors = [], asked = [];
@@ -106,7 +110,7 @@ async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mu
     }
     if (u.pathname === "/api/flows/bars") { const tf = u.searchParams.get("tf"); return route.fulfill({ contentType: "application/json", body: JSON.stringify(tf === "1w" ? WEEKLY : tf === "1d" ? daily : HOURLY) }); }
     if (u.pathname.startsWith("/api/flows/")) { const key = u.pathname.slice("/api/flows/".length); return route.fulfill({ contentType: "application/json", body: JSON.stringify(api[key] === undefined ? { status: "pending" } : api[key]) }); }
-    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: PAGE });
+    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: designed ? DESIGNED : PAGE });
     return route.fulfill({ status: 404, body: "" });
   });
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
@@ -454,6 +458,18 @@ const SECTIONS = {
     await more.close();
   },
 
+  async audited(rule, mutate) {
+    for (const [width, height] of VIEWPORTS) {
+      const w = await open({ mutate, designed: true, use: card(many), viewport: { width, height }, touch: width < 600, hash: "#pin=250" }), { page } = w;
+      const a = await page.evaluate(audit, ".fb, #ftGBarsCtl"), rings = (await page.evaluate(focusAudit, 1000)).bad.filter((b) => /f[bo]-|ui-info/.test(b));
+      await page.evaluate(AXE);
+      const found = await page.evaluate(async () => (await window.axe.run(document.querySelector("#ftGMain"), { resultTypes: ["violations"] })).violations.map((v) => v.id + " " + v.nodes.map((n) => n.target.join(" ")).join(", ")));
+      const told = JSON.stringify({ clipped: a.clipped, small: a.small, rings, found });
+      await rule(`at ${width}px, in the site's design, the chart and its field have no cut text, no target under 24 px, a ring on every control, and nothing for axe to say`, () => { if (process.env.ODDS_WHY && told !== '{"clipped":[],"small":[],"rings":[],"found":[]}') console.log("  " + width + " " + told); return a.design === "2" && a.sw <= a.iw && !a.clipped.length && !a.small.length && !rings.length && !found.length; });
+      await w.close();
+    }
+  },
+
   async motion(rule, mutate) {
     let w = await open({ mutate, motion: true }), f = await facts(w.page);
     await rule("the field opens once from the last close outward, in 420 ms, by a clip alone", () => { const G = geometry(f), a = f.anims; return a.length === 1 && a[0].o.duration === 420 && a[0].frames.every((k) => same(Object.keys(k), ["clipPath"])) && near(Number(/inset\(0(?:px)? ([\d.]+)px/.exec(a[0].frames[0].clipPath)[1]), f.L.W - G.X(f.n), 1); });
@@ -518,6 +534,7 @@ const PLANTS = [
   ["a report after the close dated by the session that trades on it", "states", { [ODDS_JS]: [["e.eventDay === r.date && e.date < r.date ? e.date : null", "null"]] }],
   ["a touch in the field that drags the chart", "phone", { [BARS_JS]: [["if (drag.moved && drag.free) { cross(); return; }", ""]] }],
   ["levels told apart by colour alone on a phone", "phone", { [ODDS_JS]: [["if (!cols.name || G.end > L.x1) {", "if (G.end > L.x1) {"]] }],
+  ["an indicator's name too thin to press", "audited", { [BARS_CSS]: [["align-self: stretch; ", ""]] }],
   ["a strip that opens on half an expiry", "phone", { [ODDS_CSS]: [["flex: 1 0 calc((100% + 2px) / var(--n, 5) - 2px);", "flex: 1 0 39px;"], ["scroll-snap-type: x mandatory; ", ""]] }],
   ["hidden expiries with no sign of them", "phone", { [ODDS_JS]: [["      edges({ target: list });\n", ""], [", onscroll: edges", ""]] }],
   ["labels wider than their column", "phone", { [ODDS_JS]: [["return (cols.all = 14 +", "return (cols.all = -26 +"]] }],
