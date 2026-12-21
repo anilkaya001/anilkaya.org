@@ -188,12 +188,12 @@
           const wn = g.measureText(nm).width;
           if (last) {
             const tx = W - G.pad;
-            text(g, nm, tx, x.cy - 3, { px, w: 500, a: "right", c: "--label-1", k: a });
-            text(g, share + "  " + val, tx, x.cy + 11, { px: small, a: "right", c: "--label-2", k: a });
+            text(g, nm, tx, x.cy - 3, { px, w: 500, a: "right", c: "--label-1", k: a, deep: !dim });
+            text(g, share + "  " + val, tx, x.cy + 11, { px: small, w: 500, a: "right", c: "--label-1", k: a * 0.86, deep: !dim });
           } else {
             const tx = first ? G.pad : x.x + 8;
-            text(g, nm, tx, x.cy + 4, { px, w: 500, c: "--label-1", k: a });
-            text(g, val, tx + wn + 7, x.cy + 4, { px: small, c: "--label-2", k: a });
+            text(g, nm, tx, x.cy + 4, { px, w: 500, c: "--label-1", k: a, deep: !dim });
+            text(g, val, tx + wn + 7, x.cy + 4, { px: small, w: 500, c: "--label-1", k: a * 0.8, deep: !dim });
           }
         }
       }

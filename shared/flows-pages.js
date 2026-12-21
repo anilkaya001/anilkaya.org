@@ -2064,7 +2064,7 @@ const DESIGN_YARD = '\n<canvas class="fx-yard" id="fxYard" aria-hidden="true" hi
 const LUX_SKY = '<canvas class="lx-sky" id="lxSky" aria-hidden="true"></canvas>';
 const LUX_BOOT = `<script src="${v("/assets/js/flows-weather.js")}" defer></script>\n` + DESIGN_BOOT;
 const LUX_KIT = `<script src="${v("/assets/js/flows-ui.js")}" defer></script>`;
-const LUX_PASS = `<script src="${v("/assets/js/flows-pass.js")}"></script>\n`;
+const LUX_PASS = `<link rel="expect" href="#flowsMain" blocking="render">\n<script src="${v("/assets/js/flows-pass.js")}"></script>\n`;
 const LUX_BUTTON = '<button type="button" class="lx-wx" id="lxWx" aria-haspopup="dialog" aria-label="What drives the light" hidden><canvas class="lx-wx-c" width="44" height="28" aria-hidden="true"></canvas><span class="lx-wx-t"></span></button>\n  ';
 const LUX_LINE = '<div class="lx-line" id="lxLine"></div>\n  ';
 

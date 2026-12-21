@@ -252,11 +252,12 @@
   function priceInto(d) {
     const trk = d.trk;
     if (!trk || !trk.isConnected) return;
-    const got = PRICE.map.get(d.t);
-    if (!got && !PRICE.why.has(d.t) && !PRICE.failed) return;
+    const got = PRICE.map.get(d.t), kept = !got && LUX && d.row ? LUX.unspark(d.row.spark) : null;
+    if (!got && !kept && !PRICE.why.has(d.t) && !PRICE.failed) return;
+    if (kept && trk.dataset.kept === d.t) return;
     trk.removeAttribute("aria-busy");
     trk.replaceChildren();
-    const kept = !got && LUX && d.row ? LUX.unspark(d.row.spark) : null;
+    if (kept) trk.dataset.kept = d.t; else delete trk.dataset.kept;
     if (kept) {
       C.sparkline(trk, kept, { height: 24, color: kept[kept.length - 1] >= kept[0] ? "--up" : "--down", label: d.t + ", daily close over the last " + kept.length + " sessions, shape only" });
       return;
@@ -274,7 +275,7 @@
 
   function loadPrices() {
     const live = drawn.filter((d) => d.t && d.trk && d.trk.isConnected);
-    const names = [...new Set(live.map((d) => d.t))].sort().slice(0, 30);
+    const names = [...new Set(live.filter((d) => !(LUX && d.row && d.row.spark)).sort((a, b) => (a.row ? a.row.r : 0) - (b.row ? b.row.r : 0)).map((d) => d.t))].slice(0, 30).sort();
     const need = names.filter((t) => !PRICE.map.has(t) && !PRICE.why.has(t));
     for (const d of live) priceInto(d);
     if (!need.length || PRICE.asking) return;

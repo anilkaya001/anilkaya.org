@@ -26,6 +26,7 @@
     if (CACHE.has(name)) return CACHE.get(name);
     const p = document.createElement("i");
     p.style.color = "var(" + name + ")";
+    p.style.forcedColorAdjust = "none";
     p.hidden = true;
     document.body.append(p);
     const m = (getComputedStyle(p).color.match(/[\d.]+/g) || [255, 255, 255]).map(Number);
@@ -77,6 +78,12 @@
     g.font = font(o.px || size("--lx-1", 11), o.w || 400);
     g.textAlign = o.a || "left";
     g.textBaseline = o.b || "alphabetic";
+    if (o.deep) {
+      g.save();
+      g.shadowColor = css("--lx-sky-0"); g.shadowBlur = 9 * g.getTransform().a; g.fillStyle = css("--lx-sky-0", 0.9);
+      for (let i = 0; i < 3; i++) g.fillText(str, x, y);
+      g.restore();
+    }
     if (o.halo !== false) { g.strokeStyle = css("--lx-sky-0", 0.6); g.lineWidth = 3; g.lineJoin = "round"; g.strokeText(str, x, y); }
     g.fillStyle = css(o.c || "--label-3", o.k === undefined ? 1 : o.k);
     g.fillText(str, x, y);

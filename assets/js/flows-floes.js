@@ -308,7 +308,7 @@
   };
 
   function labels(g, s, measure) {
-    if (s.group === "rest") { write(g, s.poly, s.edge, [[{ s: s.label, px: 13, w: 500, c: "--label-2" }, { s: amount(measure, s.v), px: 20, w: 500, c: "--label-2" }, { s: pctOf(s.share) + MID + "names no class reads", px: 11, lh: 1.5, c: "--label-3" }], ...classSets(s, measure, "").slice(2)]); return; }
+    if (s.group === "rest") { write(g, s.poly, s.edge, [[{ s: s.label, px: 13, w: 500, c: "--label-2" }, { s: amount(measure, s.v), px: 20, w: 500, c: "--label-2" }, { s: pctOf(s.share) + MID + "names in no class", px: 11, lh: 1.5, c: "--label-3" }], ...classSets(s, measure, "").slice(2)]); return; }
     if (!s.plates.length) { write(g, s.poly, s.edge, classSets(s, measure, s.many > 1 ? F.num(s.many) + " names" : "")); return; }
     const rest = s.plates.find((p) => !p.name), big = s.plates.reduce((a, p) => (areaOf(p.poly) > areaOf(a.poly) ? p : a));
     let done = Boolean(rest) && write(g, rest.poly, rest.edge, classSets(s, measure, F.num(rest.more) + " more names").slice(0, 5));
@@ -367,7 +367,7 @@
     rim.addColorStop(0, css("--lx-white", 0.9)); rim.addColorStop(0.35, css("--lx-land-2", 0.34)); rim.addColorStop(0.7, css("--lx-land-2", 0.12)); rim.addColorStop(1, css("--lx-land-2", 0.5));
     g.lineWidth = 2; g.strokeStyle = rim; g.stroke(disc);
     g.lineWidth = 1; g.strokeStyle = css("--lx-land-2", 0.16); g.beginPath(); g.arc(c, c, R - 4, 0, TAU); g.stroke();
-    g.lineCap = "round"; g.lineWidth = 2.5; g.strokeStyle = css("--lx-white", 0.5); g.beginPath(); g.arc(c, c, R - 9, Math.PI * 1.1, Math.PI * 1.36); g.stroke();
+    g.lineCap = "round"; g.lineWidth = 1.4; g.strokeStyle = css("--lx-white", 0.34); g.beginPath(); g.arc(c, c, R - 6, Math.PI * 1.08, Math.PI * 1.3); g.stroke();
     return { times: (Math.PI * R * R / sum) / SC.per, at: (x, y) => tiles.find((s) => holds(s.edge, x, y, 0)) || null, sum, most: items[0].share };
   }
 
@@ -376,12 +376,12 @@
     for (const t of M.tiles) for (const r of namesOf(t, "premium").rows) if (isNum(r.net) && r.net && !rows.has(r.t)) rows.set(r.t, { t: r.t, net: r.net, prem: r.prem, lean: leanOf(r.net, r.sided) });
     if (M.basis === "session") for (const t of M.tiles) if (t.sess) for (const x of t.sess.tickers) if (x.r && isNum(x.net) && x.net && !rows.has(x.t)) rows.set(x.t, { t: x.t, net: x.net, prem: x.prem, lean: leanOf(x.net, x.gross) });
     const all = [...rows.values()].sort((a, b) => b.net - a.net);
-    return { up: all.filter((r) => r.net > 0).slice(0, n), down: all.filter((r) => r.net < 0).slice(-n) };
+    return { up: all.filter((r) => r.net > 0).slice(0, Math.ceil(n / 2)), down: all.filter((r) => r.net < 0).slice(-Math.floor(n / 2)) };
   }
 
   function side(host, SC, M, o) {
-    const wrap = h("div", { class: "fo-side" }), room = host.clientHeight || 560, D = Math.min(host.clientWidth || 252, 226), withLens = SC.small.length > 1 && room >= 470, free = room - 92 - 30 - (withLens ? D + 44 : 0), n = clamp(Math.floor(free / 24 / 2), 2, 9);
-    const own = o.sel ? namesOf(o.sel, "premium").rows.filter((r) => isNum(r.net)).slice(0, n * 2).map((r) => ({ t: r.t, net: r.net, prem: r.prem, lean: leanOf(r.net, r.sided) })) : null;
+    const wrap = h("div", { class: "fo-side" }), room = host.clientHeight || 560, D = Math.min(host.clientWidth || 252, 226), withLens = SC.small.length > 1 && room >= 470, free = room - 92 - 30 - (withLens ? D + 44 : 0), n = clamp(Math.floor((free + 6) / 24), 4, 18);
+    const own = o.sel ? namesOf(o.sel, "premium").rows.filter((r) => isNum(r.net)).slice(0, n).map((r) => ({ t: r.t, net: r.net, prem: r.prem, lean: leanOf(r.net, r.sided) })) : null;
     const { up, down } = own ? { up: own, down: [] } : sided(M, n), most = Math.max(1, ...up.concat(down).map((r) => Math.abs(r.net)));
     const row = (r) => h("a", { class: "fo-row", href: "/flows/ticker/?t=" + encodeURIComponent(r.t), "data-tone": r.net > 0 ? "up" : "down", title: r.t + ": net " + F.money(r.net, true) + " of " + F.money(r.prem) + ", " + (r.lean === null ? "no side read" : F.pct(r.lean, 0, true) + " of the premium with a side") },
       h("b", null, r.t), h("span", { class: "fo-bar" }, h("i", { style: { width: (Math.abs(r.net) / most * 50).toFixed(1) + "%", [r.net > 0 ? "left" : "right"]: "50%" } })), h("span", { class: "fo-v" }, F.money(r.net, true)));

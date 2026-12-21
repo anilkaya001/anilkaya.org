@@ -1073,6 +1073,14 @@
     return box;
   }
 
+  function sourceBlock(idx, claims) {
+    if (document.body.dataset.lux !== "1" || !window.matchMedia("(min-width: 2000px) and (min-height: 1100px)").matches) return null;
+    const used = new Set(claims.flatMap((c) => nums(c.it, idx))), list = idx.list.map((c, i) => ({ c, n: i + 1 })).filter((x) => used.has(x.n) && x.c.untrusted !== true);
+    if (!list.length) return null;
+    return h("div", { class: "ft-srcs" }, h("span", { class: "ft-dis-k" }, "Figures it rests on"),
+      h("ol", null, list.map(({ c, n }) => h("li", { value: n, title: citeText(c) + (c.asOf ? ", " + F.time(c.asOf) : "") }, h("i", null, String(n)), h("span", null, c.label), h("b", null, typo(String(c.display)))))));
+  }
+
   function paintRail(read) {
     if (!railEl) return;
     closePop(false);
@@ -1131,6 +1139,8 @@
     }
     const dis = disagreeBlock(read, idx, claims);
     if (dis) railEl.append(dis);
+    const srcs = sourceBlock(idx, claims);
+    if (srcs) railEl.append(srcs);
     railEl.append(h("div", { class: "ft-foot" }));
     if (STATE.ticker && window.FlowsUI.oracle) window.FlowsUI.oracle.glance(railEl, STATE.ticker);
     paintFoot();

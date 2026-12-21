@@ -676,6 +676,7 @@
     const at0 = isNum(first.createdAtMs);
     const shown = pick.list.length;
     if (BENTO) {
+      const wordsOf = (text) => (typeof text !== "string" ? "" : LUX ? text.replace(/\s*(?:https?:\/\/|www\.)\S+/g, "").trim() : text);
       into.append(h("ul", { class: "hm-nws" }, pick.list.map((row) => {
         const at = isNum(row && row.createdAtMs);
         const tickers = arr(row && row.tickers).map((raw) => (typeof raw === "string" ? raw.trim().toUpperCase() : "")).filter(Boolean);
@@ -685,8 +686,8 @@
         return h("li", { class: "hm-nws-r" },
           h("span", { class: "hm-nws-t", "data-kind": kind, "aria-hidden": "true" }, mark || glyph(NEWS_GLYPH[kind])),
           h("div", { class: "hm-nws-b" },
-            h("p", { class: "hm-nws-h" }, typeof row.headline === "string" && row.headline ? row.headline : DASH),
-            h("p", { class: "hm-nws-m" }, typeof row.source === "string" && row.source ? h("span", null, row.source) : null,
+            h("p", { class: "hm-nws-h", title: LUX && typeof row.headline === "string" ? row.headline : null }, wordsOf(row.headline) || DASH),
+            h("p", { class: "hm-nws-m" }, !LUX && typeof row.source === "string" && row.source ? h("span", null, row.source) : null,
               tickers.slice(0, NEWS_TICKERS).map((t) => (cards.has(t) ? nameNode(t, true) : h("span", { class: "cc-nw-tk" }, t))))),
           h("span", { class: "hm-nws-a", title: at === null ? "This row carried no timestamp." : typeof row.createdAt === "string" ? row.createdAt : null },
             at === null ? "undated" : agoShort(at, now) || DASH));
