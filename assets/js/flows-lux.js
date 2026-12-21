@@ -361,7 +361,7 @@
   const SHEET = matchMedia("(max-width: 767.98px)");
   let pull = null;
   const sheetOf = (e) => {
-    const t = e.target instanceof Element ? e.target.closest("dialog[open]:not(.ui-pal), .ui-pop:popover-open") : null;
+    const t = e.target instanceof Element ? e.target.closest("dialog[open]:not(.ui-pal), .ui-pop:popover-open, .has-side-open > .fx-side") : null;
     if (!t || !SHEET.matches || e.pointerType === "mouse") return null;
     return e.clientY - t.getBoundingClientRect().top < 56 && !e.target.closest("button, a, input, select, textarea") ? t : null;
   };
@@ -383,7 +383,7 @@
     pull = null;
     el.style.transition = el.style.touchAction = "";
     el.style.translate = "";
-    if (e.type === "pointerup" && (d > 96 || (d > 24 && fast))) { if (el.matches("dialog")) el.close(); else el.hidePopover(); }
+    if (e.type === "pointerup" && (d > 96 || (d > 24 && fast))) { if (el.matches("dialog")) el.close(); else if (el.matches(".fx-side")) UI.shell.closeSidebar(); else el.hidePopover(); }
   };
   addEventListener("pointerup", drop);
   addEventListener("pointercancel", drop);

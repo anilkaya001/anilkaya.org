@@ -152,6 +152,8 @@
       wake();
     }
     name();
+    const tide = document.querySelector('[data-rail-count="market"]');
+    if (tide && r.status === "ok") { tide.hidden = false; tide.textContent = F.money(r.tide.net, false, 1); tide.dataset.tone = toneOf(r.tide.tau); tide.title = "Net tide, " + F.day(r.session); }
     for (const f of heard) f(r);
   }
 
@@ -191,12 +193,39 @@
       return row;
     })));
   }
-  function details() {
-    const box = h("div", { class: "lx-panel lx-sky" });
-    fill(box, report);
-    const stop = (r) => { if (box.isConnected) fill(box, r); };
-    if (!report) heard.push(stop);
-    return { title: known() ? report.said : "The session\u2019s light", node: box };
+  const keepFull = (box) => { fill(box, report); if (!report) heard.push((r) => { if (box.isConnected) fill(box, r); }); return box; };
+  const title = () => (known() ? report.said : "The session\u2019s light");
+  const details = () => ({ title: title(), node: keepFull(h("div", { class: "lx-panel lx-sky" })) });
+  const MIN = 60000, age = (s) => (s < 60 ? Math.floor(s) + " s" : s < 3600 ? Math.floor(s / 60) + " min" : s < 172800 ? Math.floor(s / 3600) + " h" : Math.floor(s / 86400) + " days");
+  function session(m) {
+    const now = Date.now(), box = h("div", { class: "lx-panel lx-ses" }), [state, till] = m.said.split(" " + UI.MID + " ");
+    const left = m.open && m.until > now ? ", in " + age((m.until - now) / 1000) : "";
+    box.append(h("p", { class: "lx-meta" }, till ? till[0].toUpperCase() + till.slice(1) + left : "Session " + F.day(m.session)));
+    if (m.from > 0 && m.to > m.from) {
+      const a = m.from - 330 * MIN, z = m.to + 240 * MIN, u = (t) => (t - a) / MIN, at = now > a && now < z ? now : null, clock = h("span", { class: "lx-ses-c" });
+      box.append(clock);
+      X.rule(clock, {
+        lo: 0, hi: u(z), ticks: Math.round(u(z) / 30), major: 1e9, band: [u(m.from), u(m.to)], v: at === null ? null : u(at), from: at !== null && at > m.from ? u(Math.min(at, m.to)) === u(at) ? u(m.from) : undefined : undefined, tall: 16,
+        refs: [m.from, m.to].map((t) => ({ v: u(t), tall: 11, text: F.time(t, false) })), ends: [F.time(a, false), F.time(z, false)], label: m.said,
+      });
+    }
+    const reads = m.reads.filter((r) => r.age !== null), lg = (s) => Math.log10(Math.max(1, s));
+    if (reads.length) {
+      const newest = Math.min(...reads.map((r) => r.age)), line = h("span", { class: "lx-ses-c" });
+      box.append(h("p", { class: "lx-ses-k" }, h("span", null, "Newest read"), h("b", null, age(newest))), line);
+      X.rule(line, { lo: 0, hi: lg(432000), rug: reads.map((r) => lg(r.age)), rugTall: 10, v: lg(newest), tone: m.state === "live" ? "up" : m.state === "stale" ? "amber" : "white", tall: 16, refs: [[60, "1 min"], [3600, "1 h"], [86400, "1 day"]].map(([s, text]) => ({ v: lg(s), tall: 4, text })), ends: ["now", "5 days"], label: "How old each payload on this page is" });
+    }
+    const row = (dot, k, v) => h("li", null, h("i", { "data-state": dot, "aria-hidden": "true" }), h("span", null, k), h("b", null, v));
+    const streams = reads.filter((r) => r.klass !== "nightly").sort((a, b) => a.age - b.age), on = streams.filter((r) => r.state === "live"), off = streams.filter((r) => r.state !== "live");
+    const late = m.days.filter(([, d]) => d < m.session), whole = m.days.length - late.length, one = on.length && age(on[0].age), last = on.length && age(on[on.length - 1].age);
+    box.append(h("ul", { class: "lx-ses-l" },
+      on.length ? row("live", on.length === 1 ? on[0].name : on.length + " live reads", one === last ? one : one + " to " + last) : null,
+      off.slice(0, 5).map((r) => row(r.state, r.name, age(r.age))),
+      whole ? row(m.session < m.expected ? "stale" : "fresh", whole + (whole === 1 ? " nightly payload" : " nightly payloads"), F.day(m.session)) : null,
+      late.slice(0, 4).map(([k, d]) => row("stale", k, F.day(d)))));
+    if (m.built) box.append(h("p", { class: "lx-ses-n" }, "Built " + F.when(m.built, now)));
+    if (!btn || !btn.offsetWidth) box.append(h("p", { class: "lx-ses-h" }, title()), keepFull(h("div", { class: "lx-sky" })));
+    return { title: state, node: box };
   }
   function line(host) {
     const put = (r) => {
@@ -216,8 +245,10 @@
   }
 
   if (btn) btn.dataset.info = UI.info(details);
+  const pill = document.getElementById("fxFresh");
+  if (pill && pill.getAttribute("aria-expanded") === "true") UI.openInfo(pill, session(UI.freshness.model()));
   const ask = () => fetch("/api/flows/sky", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then(take).catch(() => {});
-  window.FlowsUI = Object.freeze({ ...window.FlowsUI, sky: Object.freeze({ get: () => report, on(f) { heard.push(f); if (report) f(report); }, line, details, rows }) });
+  window.FlowsUI = Object.freeze({ ...window.FlowsUI, sky: Object.freeze({ get: () => report, on(f) { heard.push(f); if (report) f(report); }, line, details, rows, session }) });
   wake();
   ask();
   setInterval(() => { if (!document.hidden) ask(); }, K.POLL_MS);

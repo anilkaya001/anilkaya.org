@@ -176,7 +176,7 @@ export const FLOWS_NAV = [
     { key: "short", href: "/flows/short/", label: "Bearish", glyph: "short", count: true },
   ] },
   { group: "Market", id: "railMarket", items: [
-    { key: "market", href: "/flows/market/", label: "Market", glyph: "market" },
+    { key: "market", href: "/flows/market/", label: "Market", glyph: "market", count: true },
     { key: "moves", href: "/flows/moves/", label: "Moves", glyph: "wave" },
     { key: "rotation", href: "/flows/rotation/", label: "Rotation", glyph: "quad" },
     { key: "flowlab", href: "/flows/flowlab/", label: "Flow Lab", glyph: "flask", ownerOnly: true },
@@ -2048,7 +2048,7 @@ const RAIL_PIN = '<button type="button" class="fx-pin" id="fxPin" aria-pressed="
 export function railShell(html, cookie) {
   if (typeof html !== "string" || !html.includes(' data-design="2"') || html.includes('id="fxPin"') || html.split(RAIL_TITLE).length !== 2) return html;
   const pinned = RAIL_PINNED.test(String(cookie || ""));
-  const out = html.replace(RAIL_TITLE, () => RAIL_TITLE + (pinned ? RAIL_PIN.replace('aria-pressed="false"', 'aria-pressed="true"') : RAIL_PIN));
+  const out = (pinned ? html : html.replace(/<body class="flows-body has-rail (?:has-side-open|is-side-collapsed)"/, '<body class="flows-body has-rail"')).replace(RAIL_TITLE, () => RAIL_TITLE + (pinned ? RAIL_PIN.replace('aria-pressed="false"', 'aria-pressed="true"') : RAIL_PIN));
   return pinned ? out.replace(' data-design="2"', () => ' data-design="2" data-rail="pin"') : out;
 }
 
