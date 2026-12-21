@@ -2052,8 +2052,8 @@ export function railShell(html, cookie) {
 }
 
 const DESIGN_BODY = /<body class="flows-body[^"]*"/;
-const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux.css")}">\n</head>`;
-const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>`;
+const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-table.css")}">\n</head>`;
+const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
 const LUX_NET = `<i hidden data-defer="home-netbeam" data-src="${v("/assets/js/flows-lux-net.js")}"></i>\n      `;
 const NET_MAP = `<i hidden data-defer="home-netmap"`;

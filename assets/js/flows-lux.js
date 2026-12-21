@@ -134,6 +134,20 @@
       m[4] ? h("i", { class: "lx-fig-u" }, m[4]) : null);
   }
 
+  function rugBins(values, x) {
+    const at = new Map();
+    for (const v of values) if (isNum(v) !== null) { const px = Math.round(x(v)); at.set(px, (at.get(px) || 0) + 1); }
+    return at;
+  }
+  function shareBelow(values, v) {
+    const known = (values || []).filter((q) => isNum(q) !== null);
+    return known.length && isNum(v) !== null ? known.filter((q) => q <= v).length / known.length : null;
+  }
+  function median(values) {
+    const v = (values || []).filter((q) => isNum(q) !== null).sort((a, b) => a - b), m = v.length >> 1;
+    return v.length ? (v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2) : null;
+  }
+
   function rule(host, o) {
     const label = o.label || "";
     return stage(host, (el, W, H) => {
@@ -147,13 +161,19 @@
         const a = x(o.band[0]), b = x(o.band[1]);
         s("rect", { class: "lx-rule-b", x: f1(a), y: f1(y0 - 7), width: f1(Math.max(1, b - a)), height: 7 }, svg);
       }
-      const minor = [], mid = [];
-      for (let i = 0; i <= n; i++) {
-        const px = Math.round(pad + (i / n) * (W - 2 * pad)) + (i === n ? -0.5 : 0.5);
-        (i % major === 0 ? mid : minor).push("M" + px + " " + y0 + "V" + (y0 - (i % major === 0 ? 6 : 3)));
+      if (Array.isArray(o.rug)) {
+        const by = ["", "", "", ""], up = Math.min(o.rugTall || 9, y0 - 1);
+        for (const [px, c] of rugBins(o.rug.filter((v) => isNum(v) !== null && v >= lo && v <= hi), x)) by[Math.min(4, c) - 1] += "M" + (px + 0.5) + " " + y0 + "v" + -up;
+        by.forEach((d, i) => { if (d) s("path", { class: "lx-rug", "data-n": i + 1, d }, svg); });
+      } else {
+        const minor = [], mid = [];
+        for (let i = 0; i <= n; i++) {
+          const px = Math.round(pad + (i / n) * (W - 2 * pad)) + (i === n ? -0.5 : 0.5);
+          (i % major === 0 ? mid : minor).push("M" + px + " " + y0 + "V" + (y0 - (i % major === 0 ? 6 : 3)));
+        }
+        s("path", { class: "lx-rule-t", d: minor.join("") }, svg);
+        s("path", { class: "lx-rule-m", d: mid.join("") }, svg);
       }
-      s("path", { class: "lx-rule-t", d: minor.join("") }, svg);
-      s("path", { class: "lx-rule-m", d: mid.join("") }, svg);
       s("path", { class: "lx-rule-l", d: "M" + pad + " " + y0 + "H" + (W - pad) }, svg);
       for (const r of o.refs || []) {
         if (isNum(r.v) === null) continue;
@@ -257,6 +277,15 @@
     }));
   }
 
+  function facts(host, rows) {
+    host.classList.add("lx-facts");
+    host.replaceChildren(...rows.filter(Boolean).flatMap((r) => [
+      h("span", { class: "lx-fact-k", title: r.why || null }, r.k),
+      h("b", { class: "lx-fact-v", "data-tone": r.tone && r.tone !== "flat" ? r.tone : null, title: r.why || null }, r.v === null || r.v === undefined ? UI.DASH : r.v),
+    ]));
+    return host;
+  }
+
   const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   function unpack(text) {
     if (typeof text !== "string" || text.length < 4 || text.length % 2) return [];
@@ -316,6 +345,6 @@
   addEventListener("load", lampSoon);
   if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.getElementById("flowsMain") || document.body, { childList: true, subtree: true });
 
-  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, halo, beam, point, fade, clip, nextId, fig, rule, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1 });
+  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, halo, beam, point, fade, clip, nextId, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
 })();
