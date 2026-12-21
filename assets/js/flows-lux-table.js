@@ -65,10 +65,17 @@
   const { smooth, halo, unpack, toneOf, hue, hot, f1 } = L;
   const COARSE = matchMedia("(pointer: coarse)"), CALM = matchMedia("(prefers-reduced-motion: reduce)");
 
+  function attr(node, name, value) {
+    const v = value === null || value === undefined || value === "" ? null : String(value);
+    if (node.getAttribute(name) === v) return;
+    if (v === null) node.removeAttribute(name);
+    else node.setAttribute(name, v);
+  }
+
   let turn = 0;
   function put(node, value, tone) {
     const t = value === null || value === undefined || value === "" ? DASH : String(value), was = node.lxV;
-    if (tone !== undefined) { if (tone && tone !== "flat") node.dataset.tone = tone; else delete node.dataset.tone; }
+    if (tone !== undefined) attr(node, "data-tone", tone === "flat" ? null : tone);
     if (was === t) return;
     const at = performance.now(), held = at - (node.lxAt || at);
     node.textContent = t;
@@ -81,10 +88,7 @@
     node.lxT = setTimeout(() => { delete node.dataset.chg; }, CALM.matches ? STILL_MS : FLASH_MS);
   }
 
-  function why(node, text) {
-    if (text) node.title = text;
-    else node.removeAttribute("title");
-  }
+  const why = (node, text) => attr(node, "title", text);
 
   function table(host, o) {
     const body = h("div", { class: "lx-tb", role: "rowgroup" }), head = h("div", { class: "lx-tr lx-th", role: "row" });
@@ -177,12 +181,12 @@
         m.r = r;
         if (m.cells) {
           cols.forEach((c, j) => c.f(m.cells[j], r, { i, w: wide.get(c.k) || 0, h: rh, coarse }));
-          if (m.go && o.said) m.go.setAttribute("aria-label", o.said(r));
-          if (o.on) m.el.toggleAttribute("data-on", Boolean(o.on(r)));
+          if (m.go && o.said) attr(m.go, "aria-label", o.said(r));
+          if (o.on) attr(m.el, "data-on", o.on(r) ? "1" : null);
           if (o.mark) o.mark(m.el, r, i);
         } else {
-          m.el.firstChild.firstChild.textContent = r.band;
-          m.el.firstChild.lastChild.textContent = r.note || "";
+          put(m.el.firstChild.firstChild, r.band);
+          put(m.el.firstChild.lastChild, r.note || "\u2060");
         }
         if (body.children[i] !== m.el) body.insertBefore(m.el, body.children[i] || null);
       });
@@ -312,5 +316,5 @@
     }),
   };
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxTable: Object.freeze({ table, cell: Object.freeze(cell), put, why, box, ...pure }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxTable: Object.freeze({ table, cell: Object.freeze(cell), put, why, attr, box, ...pure }) }));
 })();
