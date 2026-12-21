@@ -2,11 +2,8 @@
 .flows-body[data-flows-page="strategy"] .flows-main:has(> .vw) > :not(dialog) { max-width: none; }
 .flows-body .flows-head.vw-head { display: flex; align-items: center; gap: 14px; padding: 0 0 10px; }
 .flows-body .vw-head h1 { margin: 0; font: 600 28px/1.1 var(--font-text); letter-spacing: -0.021em; white-space: nowrap; }
-.vw-views { display: inline-flex; flex: none; gap: 2px; margin-left: auto; padding: 3px; border-radius: var(--r-sm); background: var(--fill-3); }
-.vw-views a { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0 14px; border-radius: var(--r-xs); color: var(--label-2); font: 500 13px/1 var(--font-text); text-decoration: none; }
-.vw-views a[aria-current] { background: var(--fill-1); color: var(--label-1); }
-@media (pointer: coarse) { .vw-views a { min-height: 44px; } }
-.vw-find { display: flex; align-items: center; flex: none; gap: 8px; height: 36px; padding: 0 12px 0 6px; border-radius: var(--r-sm); background: var(--fill-3); }
+.vw-find, .vw-exp, .vw-presets button, .vw-other, .vw-acts .vw-lab, .vw-btn { border-radius: var(--r-sm); }
+.vw-find { display: flex; align-items: center; flex: none; gap: 8px; height: 36px; padding: 0 12px 0 6px; background: var(--fill-3); }
 .vw-find:hover { background: var(--fill-2); }
 .vw-find:focus-within { outline: var(--focus-ring); outline-offset: 1px; }
 .vw-logo { display: grid; place-items: center; width: 24px; height: 24px; color: var(--label-2); }
@@ -19,7 +16,7 @@
 .vw { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 24vw, 520px); grid-template-rows: auto minmax(0, 1fr); gap: var(--d2-gap, 12px); flex: 1 1 auto; min-height: 0; }
 .vw-exps { grid-column: 1 / -1; display: flex; gap: 4px; min-height: 32px; overflow-x: auto; scrollbar-width: none; }
 .vw :is(.vw-exps, .vw-presets)::-webkit-scrollbar { display: none; }
-.vw :is(.vw-exp, .vw-presets button) { flex: none; min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--label-2); font: 500 13px/1 var(--font-text); white-space: nowrap; cursor: pointer; }
+.vw :is(.vw-exp, .vw-presets button) { flex: none; min-height: 32px; padding: 0 12px; border: 0; background: none; color: var(--label-2); font: 500 13px/1 var(--font-text); white-space: nowrap; cursor: pointer; }
 .vw-exp { display: inline-flex; align-items: center; gap: 6px; }
 .vw-exp b { font-weight: inherit; }
 .vw-exp span { color: var(--label-3); font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -111,7 +108,7 @@
 .vw[data-moving] .vw-others { opacity: 0.4; }
 .vw-others:empty { display: none; }
 .vw-others h3 { margin: 0; color: var(--label-3); font: var(--t-caption); }
-.vw-other { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px 6px 8px; border: 0; border-radius: var(--r-sm); background: var(--fill-4); color: var(--label-1); text-align: left; cursor: pointer; }
+.vw-other { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px 6px 8px; border: 0; background: var(--fill-4); color: var(--label-1); text-align: left; cursor: pointer; }
 .vw-other:hover { background: var(--fill-3); }
 .vw-other b { display: block; overflow: hidden; font: 500 13px/1.3 var(--font-text); text-overflow: ellipsis; white-space: nowrap; }
 .vw-other small { display: block; overflow: hidden; color: var(--label-3); font: var(--t-caption); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
@@ -121,10 +118,10 @@
 .vw-spark-1 { stroke: var(--label-1); stroke-width: 1.5; stroke-linejoin: round; }
 .vw-in { display: none; }
 .vw-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
-.vw-acts .vw-lab { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 0; cursor: pointer; border-radius: var(--r-sm); background: var(--accent); color: var(--surface-0); font: 500 13px/1 var(--font-text); text-decoration: none; }
+.vw-acts .vw-lab { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 0; cursor: pointer; background: var(--accent); color: var(--surface-0); font: 500 13px/1 var(--font-text); text-decoration: none; }
 .vw-acts .vw-lab[hidden] { display: none; }
 .vw-lab:hover { filter: brightness(1.1); }
-:is(.vw-acts, .vw-dialog) .vw-btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: var(--fill-3); color: var(--label-1); font: 500 13px/1 var(--font-text); text-decoration: none; cursor: pointer; }
+:is(.vw-acts, .vw-dialog) .vw-btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 0; background: var(--fill-3); color: var(--label-1); font: 500 13px/1 var(--font-text); text-decoration: none; cursor: pointer; }
 :is(.vw-acts, .vw-dialog) .vw-btn:hover { background: var(--fill-1); }
 
 .vw-off { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; color: var(--label-2); font: var(--t-body); text-align: center; cursor: default; }
@@ -173,7 +170,6 @@
   .vw-head::after { content: ""; order: 3; flex: 0 0 100%; }
   .flows-body .vw-head h1 { flex: 1 1 auto; order: 1; font-size: 22px; }
   .vw-views { order: 2; }
-  .flows-body .flows-main .vw-views.f2-views > a { min-width: 60px; }
   .vw-find { order: 4; height: 44px; margin-top: 6px; }
   .vw-px { order: 5; margin-top: 6px; }
   .vw { display: flex; flex-direction: column; gap: 8px; }

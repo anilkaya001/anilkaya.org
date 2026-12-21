@@ -151,7 +151,7 @@ eq([viewName(q("t=nvda"), "fx_name=SPY"), viewName(q(""), "a=1; fx_name=SPY; b=2
   eq([...page.matchAll(/data-p="(\w+)"/g)].map((m) => m[1]), ["market", "site", "higher", "lower", "quiet", "wild", "report"], "seven presets in one row");
   eq([...page.matchAll(/<script src="\/assets\/js\/([\w.-]+)\?/g)].map((m) => m[1]).filter((f) => /view/.test(f)), ["flows-quant-view.bundle.js", "flows-view-kit.js", "flows-view-stage.js", "flows-view-card.js", "flows-view.js"], "its scripts in the order they stand on each other");
   const lab = FLOWS_PAGES.strategyPage({ username: "m" });
-  ok(!/flows-view|flows-quant-view/.test(lab) && /id="sgTicker"/.test(lab) && /<input type="hidden" name="view" value="lab">/.test(lab), "the lab loads none of it and its form stays in the lab");
+  ok(!/flows-view(?!-tabs\.css)|flows-quant-view/.test(lab) && /flows-view-tabs\.css/.test(lab) && /flows-view-tabs\.css/.test(page) && /id="sgTicker"/.test(lab) && /<input type="hidden" name="view" value="lab">/.test(lab), "the lab loads the switch's own sheet and none of the rest, and its form stays in the lab");
   ok(/id="vwToDraw">Draw<\/a>/.test(lab) && /id="vwToLab" aria-current="page"/.test(lab) && /id="vwToDraw" aria-current="page"/.test(page), "each view names itself in the switch");
 
   const NOT_WORDS = /[{}<>#=;|]|^\s*$|\.vw|vw-|^[a-z-]+$|rgb|px |aria-|data-|svg|^M\d|\bvw\b|application\/|same-origin|source-over|destination-in|max-age|forced-colors|min-width/;
@@ -166,7 +166,7 @@ eq([viewName(q("t=nvda"), "fx_name=SPY"), viewName(q(""), "a=1; fx_name=SPY; b=2
     ok(!/\u2014/.test(s) || s.trim() === "\u2014", `no em dash inside prose: ${s}`);
   }
 }
-for (const file of [...SCRIPTS, CSS]) {
+for (const file of [...SCRIPTS, CSS, "assets/css/flows-view-tabs.css"]) {
   const s = read(file), literal = /#[0-9a-f]{3,8}\b(?=[;"' ),])|\b(?:rgba?|hsla?|oklch|lab)\(\s*[\d.]/i;
   ok(!literal.test(s), `${file}: no colour literal`);
   ok(!/\/\*|(^|[^:"'\\])\/\/(?!\/)/m.test(s.replace(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|\/(?:[^/\\\n]|\\.)+\/[gimsuy]*/g, "")), `${file}: no comment`);

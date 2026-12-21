@@ -548,7 +548,7 @@ const MEMBER_CORE_GZIP_MAX = 6 * 1024;
 const MEMBER_GROUP = ["/assets/js/storage.js", "/assets/js/flows-member.js", "/assets/js/flows-member-ui.js"];
 const MEMBER_GROUP_KIB = 75;
 const MEMBER_MARKUP_BYTES = 2400;
-const MEMBER_SLUG = { overviewPage: "overview", sidePage: "long", watchPage: "watch", marketPage: "market", networkPage: "network", nowPage: "now", deskPage: "desk", strategyPage: "strategy", tickerPage: "ticker", movesPage: "moves", unusualPage: "unusual", ledgerPage: "ledger", eventsPage: "events", politicalPage: "political" };
+const MEMBER_SLUG = { overviewPage: "overview", sidePage: "long", watchPage: "watch", marketPage: "market", networkPage: "network", nowPage: "now", deskPage: "desk", strategyPage: "strategy", viewPage: "strategy", tickerPage: "ticker", movesPage: "moves", unusualPage: "unusual", ledgerPage: "ledger", eventsPage: "events", politicalPage: "political" };
 const ORACLE_FILES = ["/assets/js/flows-oracle-core.js", "/assets/js/flows-oracle.js", "/assets/js/flows-oracle-boot.js"];
 const NEURON_RESTORE = { bytes: 2922, why: "a Neuron hidden by mistake could only come back by a keyboard chord a phone cannot press; Hidden now leaves a restore button that offers Undo for ten seconds and then stays as a small Show the Neuron button, and restoring returns the mode chosen before hiding without pulling focus out of an open sheet, which grew flows-oracle.js from 39,034 to 41,956 B" };
 const ORB_SAY = { bytes: 736, why: "the orb docked in the top bar: placeSay lays the pill, the phone toast and the wide Undo in the bar's free span and marks data-room when it is too narrow, run on paint, on resize and from a ResizeObserver that destroy disconnects, which grew flows-oracle.js from 41,956 to 42,692 B" };
@@ -710,6 +710,15 @@ const NETMAP_SHARE = { od: "UX-2026-12-18c", bytes: 228, why: "the condensed net
 for (const name of Object.keys(DEFERRED_KIB)) if (DEFERRED[name] && JSON.stringify(DEFERRED[name]).includes("flows-net-map.js")) DEFERRED_KIB[name] += NETMAP_SHARE.bytes / 1024;
 const EVENTS_POPOVERS = { od: "UX-2026-12-18c", gzip: -135, why: "the Earnings, Macro and FDA About popovers are shorter and the long notes sit behind one closed fold (flows-events.js 57,706 to 57,128 B raw, 16,241 to 16,106 B gzip)" };
 GZIP_KIB.eventsPage += EVENTS_POPOVERS.gzip / 1024;
+
+const DRAW_VIEW = { od: "OVERHAUL-6", kib: 195.5, gzipKib: 68.6, cssKib: 111.5, cssGzipKib: 24.6, labGzip: 104, labCssBytes: 816, why: "Draw your view opens /flows/strategy/ and the lab stands behind it: viewPage is a route of its own, the kernel and shell with the model bundle flows-quant-view.bundle.js (44,017 B raw, the law, the view and the search over every listed structure) and four page files (68,753 B raw: the controller, the stage, the card and the pure kit); it asks for nothing after load but the Ask box. The lab gains the switch back to Draw (flows-view-tabs.css, 816 B raw, a sheet only these two pages load) and 104 B of gzip: its address says it is the lab when it holds nothing else, the switch carries the name, and a leg of a dotted name is read by its option root" };
+CEILING_KIB.viewPage = DRAW_VIEW.kib;
+GZIP_KIB.viewPage = DRAW_VIEW.gzipKib;
+CSS_KIB.viewPage = DRAW_VIEW.cssKib;
+CSS_GZIP_KIB.viewPage = DRAW_VIEW.cssGzipKib;
+DEFERRED_KIB.viewPage = 80 + (NN_ASK.bytes + ASK_PAGE_CONTEXT.bytes + ASK_SELECTION.bytes + ASK_LOOKUPS.bytes) / 1024;
+GZIP_KIB.strategyPage += DRAW_VIEW.labGzip / 1024;
+CSS_KIB.strategyPage += DRAW_VIEW.labCssBytes / 1024;
 
 const FLOOR_BYTES = 1024;
 const EAGER_KERNEL = [
@@ -1260,6 +1269,8 @@ for (const name of Object.keys(CEILING_KIB)) {
   const SWARM_R5_SHEETS = { od: "UX-2026-12-19r6", d2Bytes: 1508, d2Gzip: 203, g2Bytes: 208, g2Gzip: 44, why: "the design sheet gives the Reporting and Nearly in heads a 24 px Show all and a wider popover, lets the Now page scroll on a short landscape phone and keeps Open clear of the pill, and the curve build mirrors the Ledger's visually hidden verdict into flows-g2.css (flows-d2.css 119,294 to 120,646 B raw, 16,852 to 17,039 B gzip; flows-g2.css 197,369 to 197,482 B raw, 18,890 to 18,914 B gzip)" };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + SWARM_R5_SHEETS.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + SWARM_R5_SHEETS.d2Gzip / 1024 };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + SWARM_R5_SHEETS.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + SWARM_R5_SHEETS.g2Gzip / 1024 };
+  const VIEW_CURVES = { od: "OVERHAUL-6", g2Bytes: 2944, g2Gzip: 440, why: "Draw your view rounds its name field, chips, buttons, handles, labels, the two legend marks and the switch to the lab, and the curve build mirrors every border-radius and focus offset of a Flows sheet into flows-g2.css under the design switch: 197,722 to 200,666 B raw and 18,959 to 19,399 B gzip, measured by building the sheet; six controls share one radius rule so they are mirrored once" };
+  DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + VIEW_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + VIEW_CURVES.g2Gzip / 1024 };
   const added = linked(on).filter((href) => !linked(off).includes(href));
   eq(added.join(", "), Object.keys(DESIGN_SHEETS).filter((k) => k.startsWith("/")).join(", "), "THE DESIGN SWITCH LINKS EXACTLY THE SHEETS THE LEDGER WEIGHS, read from the HTML designShell emits");
   eq(linked(on).slice(-added.length).join(", "), added.join(", "), "and they are the last sheets of the head");

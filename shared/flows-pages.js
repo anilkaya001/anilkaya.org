@@ -1827,7 +1827,7 @@ export function viewPage({ username = "", name = "" } = {}) {
     title: "Draw your view",
     description: "Move the market's distribution and see the payoff and the listed structure nearest to your view.",
     active: "strategy", username, chrome: false,
-    styles: ["/assets/css/flows-view.css"],
+    styles: ["/assets/css/flows-view-tabs.css", "/assets/css/flows-view.css"],
     scripts: ["/assets/js/flows-quant-view.bundle.js", "/assets/js/flows-view-kit.js", "/assets/js/flows-view-stage.js", "/assets/js/flows-view-card.js", "/assets/js/flows-view.js"],
     body: `
   <header class="flows-head vw-head">
@@ -1887,7 +1887,7 @@ export function strategyPage({ username = "" } = {}) {
     title: "Strategy",
     description: "Price any listed option structure on the smile, with the same engine as the server.",
     active: "strategy", username, chrome: false, chart: true,
-    styles: ["/assets/css/flows-tools.css"],
+    styles: ["/assets/css/flows-tools.css", "/assets/css/flows-view-tabs.css"],
     scripts: ["/assets/js/flows-quant.bundle.js", "/assets/js/flows-strategy.js"],
     body: `
   <div class="tl" id="sgMain">
