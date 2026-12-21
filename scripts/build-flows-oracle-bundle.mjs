@@ -21,6 +21,7 @@ export const ORACLE_BUNDLES = Object.freeze([
   kit("assets/js/flows-bar-kit.bundle.js", "barKit", [
     ["flows-codes", ["CODE_GROUPS", "openCodes", "codeOf", "addressOf"]],
     ["flows-bar-rank", ["BAR", "indexNames", "rankBar", "askRow", "keyOf", "splitKey", "splitColumns", "readRecent", "nextRecent", "recentCookie"]],
+    ["flows-bar-next", ["followUps"]],
   ]),
 ]);
 

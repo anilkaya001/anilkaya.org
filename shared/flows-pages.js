@@ -313,6 +313,9 @@ const barDialog = () => `
 </dialog>
 <i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar-kit.bundle.js")}" data-css="${v("/assets/css/flows-bar.css")} ${v("/assets/css/flows-nn.css")}" data-open="${BAR_OPEN}"></i>
 <i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar.js")}"></i>
+<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-chart.js")}"></i>
+<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" data-css="${v("/assets/css/flows-bar-ask.css")}"></i>
+<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-ask.js")}"></i>
 <i class="nn-host nn-veil" id="nnScreen" data-nn="off" aria-hidden="true"><i class="nn-edge"><i></i><i></i><i></i><i></i></i></i>`;
 
 export function barShell(html, open) {

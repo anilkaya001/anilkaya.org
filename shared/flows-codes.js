@@ -105,7 +105,7 @@ const ROWS = [
   row("site", "STAT", "Site status", "status health engines rail nightly", STATUS + "health", null, { glyph: "live" }),
   row("site", "CAP", "Capacity", "capacity budget calls neurons limits", STATUS + "capacity", null, { glyph: "bars" }),
   row("site", "LAT", "Latency", "latency delay seconds behind feed", STATUS + "latency", null, { glyph: "clock" }),
-  row("site", "COVER", "Data coverage", "coverage keys nightly data age", STATUS + "coverage", null, { glyph: "check" }),
+  row("site", "COVER", "Data coverage", "coverage keys nightly data age", STATUS + "coverage", null, { glyph: "shield" }),
 ];
 
 export const CODE_GROUPS = Object.freeze(GROUPS.map(([id, title]) => Object.freeze({ id, title })));

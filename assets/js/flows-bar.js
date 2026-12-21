@@ -354,7 +354,7 @@
     open: (text) => UI.shell.openPalette(text),
     ask: (text) => { UI.shell.openPalette(String(text || "")); ask(text); },
     close: () => dlg.close(),
-    mode, status: (text) => { status.textContent = text; },
+    mode, follow, status: (text) => { status.textContent = text; },
     names: () => S.index, quote: quoteOf, codes: () => S.codes, page, subject: subjectOf,
     stats: () => ({ cost: S.cost, rows: S.rows.length, sel: S.sel, mode: S.mode }),
   });

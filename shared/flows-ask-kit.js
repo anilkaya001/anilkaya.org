@@ -1,15 +1,15 @@
 import { compactDp, formatFixed, formatScaled } from "./flows-display-round.js";
 
 export const VIEW = Object.freeze({
-  v: 1, flagged: 72, moves: 14, rank: 12, perDay: 9, partners: 8, members: 24, closes: 126, pair: 63, curve: 41, cdf: 61, bins: 32, names: 4, macro: 12, fda: 8, sectors: 13, tenor: 30, strikes: 21,
+  v: 1, flagged: 72, moves: 20, rank: 20, perDay: 9, partners: 8, members: 24, closes: 126, pair: 63, curve: 41, cdf: 61, bins: 32, names: 4, macro: 12, fda: 8, sectors: 13, tenor: 30, strikes: 21,
 });
 
 export const VIEW_KINDS = Object.freeze(["flagged", "moves", "screen", "reports", "partners", "ledger", "events", "name", "smile", "gamma", "odds", "compare", "vol"]);
 
-const measure = (label, unit, say, more) => Object.freeze({ label, unit, say, high: "Highest", low: "Lowest", dp: 1, signed: false, ...more });
+const measure = (label, unit, say, more) => Object.freeze({ label, unit, say, high: "Highest", low: "Lowest", dp: 1, signed: false, dir: false, ...more });
 
 export const MEASURES = Object.freeze({
-  chg: measure("day change", "pct", "the move in the last session", { dp: 2, signed: true, high: "Largest", low: "Lowest" }),
+  chg: measure("day change", "pct", "the move in the last session", { dp: 2, signed: true, dir: true, high: "Largest", low: "Lowest" }),
   mcap: measure("market value", "money", "market value", { high: "Largest", low: "Smallest" }),
   iv30: measure("30-day implied volatility", "pct", "30-day implied volatility"),
   ivp: measure("IV percentile", "of100", "the share of its past year with a lower implied volatility", { dp: 0 }),
@@ -21,11 +21,11 @@ export const MEASURES = Object.freeze({
   im5: measure("implied 5-day move", "pct", "the move options price over 5 days", { high: "Largest", low: "Smallest" }),
   im30: measure("implied 30-day move", "pct", "the move options price over 30 days", { high: "Largest", low: "Smallest" }),
   sig: measure("typical day", "pct", "the size of an ordinary daily move", { dp: 2, high: "Largest", low: "Smallest" }),
-  tilt: measure("flow tilt", "pct", "net call less net put premium over all premium", { dp: 0, signed: true, high: "Most positive", low: "Most negative" }),
+  tilt: measure("flow tilt", "pct", "net call less net put premium over all premium", { dp: 0, signed: true, dir: true, high: "Most positive", low: "Most negative" }),
   gexAdv: measure("dealer gamma", "pct", "dealer gamma per 1% move over daily dollar volume, on the feed's convention", { dp: 2, signed: true, high: "Most positive", low: "Most negative" }),
-  dDelta: measure("flow delta", "pct", "directional delta of the day's flow over daily share volume", { dp: 2, signed: true, high: "Most positive", low: "Most negative" }),
+  dDelta: measure("flow delta", "pct", "directional delta of the day's flow over daily share volume", { dp: 2, signed: true, dir: true, high: "Most positive", low: "Most negative" }),
   si: measure("short interest", "pct", "shares sold short over the float"),
-  ins3m: measure("insider net buying", "bp", "insider buys less sells over three months, against shares outstanding", { signed: true, high: "Largest" }),
+  ins3m: measure("insider net buying", "bp", "insider buys less sells over three months, against shares outstanding", { signed: true, dir: true, high: "Largest" }),
   rvol: measure("relative volume", "x", "shares traded against their 30-day average"),
   rsi: measure("RSI", "of100", "the 14-session relative strength index", { dp: 0 }),
   erq: measure("report moves over implied", "x", "moves on past reports over the moves options had priced", { dp: 2 }),
@@ -44,9 +44,10 @@ export const shortDay = (d) => (dayOf(d) ? MON[Number(d.slice(5, 7)) - 1] + " " 
 export const money = (v, plus = false) => formatScaled(v, compactDp, "$", plus);
 export const pct = (v, dp = 1, plus = false) => formatFixed(v, { dp, shift: 2, suffix: "%", plus });
 export const points = (v, dp = 1, plus = false) => formatFixed(v, { dp, shift: 2, plus });
-export const price = (v) => formatFixed(v, { dp: 2, group: true });
-export const strikeOf = (k) => formatFixed(k, { dp: Number.isInteger(k) ? 0 : 2, group: true });
+export const price = (v) => formatFixed(v, { dp: 2 });
+export const strikeOf = (k) => formatFixed(k, { dp: Number.isInteger(k) ? 0 : 2 });
 export const count = (n, one, many = one + "s") => n + " " + (n === 1 ? one : many);
+export const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 export const listed = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 
 export function said(unit, v, { dp = 1, signed = false } = {}) {

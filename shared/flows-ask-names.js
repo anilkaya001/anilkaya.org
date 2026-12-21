@@ -30,6 +30,12 @@ export function quoteOf(card, strips, t, bars = VIEW.closes) {
   return { px: last, chg: last !== null && prev ? last / prev - 1 : null, live: false, at: str(card && card.generatedAt), session: day, closes };
 }
 
+function gapsOf(card, n) {
+  const list = card && card.panels && card.panels.context && Array.isArray(card.panels.context.candles) ? card.panels.context.candles : [];
+  const days = list.filter((k) => Array.isArray(k) && dayOf(k[0]) === k[0] && fin(k[4]) > 0).map((k) => Date.parse(k[0] + "T00:00:00Z") / 864e5).sort((a, b) => a - b).slice(-n);
+  return days.length === n && n > 1 ? days.slice(1).map((d, i) => d - days[i]) : null;
+}
+
 const priced = (q) => (q.live ? " at " + clock(q.at) + (q.session ? " on " + q.session : "") : " at the close of " + q.session);
 const missing = (t) => nothing("No card is stored for " + t + ", so nothing about it was drawn.");
 const stamped = (card, q = null) => (q && q.live ? { at: q.at, session: q.session, live: true } : { at: str(card.generatedAt), session: dayOf(card.sessionDate), live: false });
@@ -41,7 +47,7 @@ function nameFromRow(t, row, universe, strips) {
   const z = sig > 0 && chg !== null && chg > -1 ? Math.log(1 + chg) / sig : null, facts = [fact("name/" + t, t + " traded at " + price(px) + priced(q) + (chg === null ? "" : ", " + pct(chg, 2, true) + " on the day") + ".", live ? "strips" : "universe", q.at, [t])];
   if (iv !== null) facts.push(fact("name/" + t + "/iv", t + "'s 30-day implied volatility was " + pct(iv) + (own === null ? "" : ", above " + formatFixed(own, { dp: 0 }) + "% of its past year") + ".", "universe", at, [t]));
   if (im5 !== null) facts.push(fact("name/" + t + "/move", "Options priced a move of " + pct(im5) + " either way in " + t + " over 5 days.", "universe", at, [t]));
-  return { facts, used: facts.length, view: envelope("name", t, { at: q.at, session: q.session, live: q.live, t, open: [["PRICE", t]], px: round(px, 4), chg: round(chg, 6), closes: [], first: null, last: null, levels: {}, asked: null, band: null, note: "No card is stored, so no price line is drawn.",
+  return { facts, used: facts.length, view: envelope("name", t + ", price and key figures", { at: q.at, session: q.session, live: q.live, t, open: [["PRICE", t]], px: round(px, 4), chg: round(chg, 6), closes: [], first: null, last: null, gaps: null, levels: {}, asked: null, band: null, note: "No card is stored, so no price line is drawn.",
     figures: [iv === null ? null : figure("30-day implied", iv, "pct", { rail: own === null ? null : round(own, 0), note: own === null ? null : "above " + formatFixed(own, { dp: 0 }) + "% of its year" }), im5 === null ? null : figure("Implied, 5 days", im5, "pm"), z === null ? null : figure("Move, in typical days", z, "num", { signed: true, dp: 1 }), ed === null ? null : figure("Next report", count(ed, "session"), "text", { note: "after " + shortDay(day) })].filter(Boolean),
     line: t + " is at " + price(px) + (chg === null ? "." : ", " + pct(chg, 2, true) + " on the day.") }) };
 }
@@ -66,9 +72,9 @@ export function nameLook(card, { ticker: t, price: asked = null } = {}, { univer
   const walls = levelSaid(lv);
   if (walls.length) facts.push(fact("name/" + t + "/levels", t + "'s stored levels are " + listed(walls) + ".", "card", at, [t]));
   if (days !== null) facts.push(fact("name/" + t + "/report", t + "'s next report is dated " + next.d + ", " + count(days, "session") + " after " + card.sessionDate + (sure ? "" : ", a date the feed has not confirmed") + ".", "card", at, [t]));
-  return { facts, used: facts.length, view: envelope("name", t, {
+  return { facts, used: facts.length, view: envelope("name", t + ", price and levels", {
     ...stamped(card, q), t, sub: str(card.nm), open: [["PRICE", t]], figures,
-    px: round(q.px, 4), chg: round(q.chg, 6), closes: q.closes.c || [], first: q.closes.first || null, last: q.closes.d || null, levels: lv, asked: fin(asked),
+    px: round(q.px, 4), chg: round(q.chg, 6), closes: q.closes.c || [], first: q.closes.first || null, last: q.closes.d || null, gaps: q.closes.c ? gapsOf(card, q.closes.c.length) : null, levels: lv, asked: fin(asked),
     band: pm && fin(pm.impliedLow) !== null && fin(pm.impliedHigh) !== null ? { lo: round(pm.impliedLow, 4), hi: round(pm.impliedHigh, 4), n: pm.sessions } : null,
     line: t + " is at " + price(q.px) + (q.chg === null ? "" : ", " + pct(q.chg, 2, true) + " on the day") + (walls.length ? "; " + walls[0].replace(/^the /, "") + "." : "."),
   }) };
@@ -133,7 +139,7 @@ export function oddsLook(card, { ticker: t, price: asked = null, dir = "above", 
   facts.push(fact(id + "/spot", t + " traded at " + price(now) + priced(q) + (own ? ", and " + strikeOf(K2) + " is " + pct(K / now - 1, 1, true) + " from there" : "") + ".", q.live ? "strips" : "card", q.at || at, [t]));
   return { facts, used: facts.length, view: envelope("odds", t + (own ? " " + word + " " + strikeOf(K2) + " on " + on : ", where it finishes on " + on), {
     ...stamped(card), t, sub: count(e.sessions, "session") + " from " + shortDay(card.sessionDate), open: [["ODDS", t], ["SURF", t]],
-    figures: [figure("Market-implied", p, "pct", { dp: p < 0.1 || p > 0.9 ? 1 : 0 }), m === null ? null : figure("Site's model", m, "pct", { dp: m < 0.1 || m > 0.9 ? 1 : 0 }), own ? figure("From " + price(now), K / now - 1, "pct", { signed: true }) : null, figure("Half fall inside", price(band[1]) + " to " + price(band[3]), "text")].filter(Boolean),
+    figures: [figure("Market-implied", p, "pct", { dp: p < 0.1 || p > 0.9 ? 1 : 0 }), m === null ? null : figure("Site's model", m, "pct", { dp: m < 0.1 || m > 0.9 ? 1 : 0 }), own ? figure("From the price", K / now - 1, "pct", { signed: true }) : null, figure("Half fall inside", price(band[1]) + " to " + price(band[3]), "text")].filter(Boolean),
     exp: e.expiry, k: round(K, 4), asked: own, dir: below ? "below" : "above", p: round(p, 5), m: round(m, 5), spot: round(now, 4), F: round(F, 4), kq: kq && kq.map((x) => round(x, 4)), beyond, band: band.map((x) => round(x, 4)), by,
     curve: spread(lo, hi, VIEW.cdf, (x) => 1 - riskNeutralCdf(slice, x)), model: law ? spread(lo, hi, VIEW.cdf, (x) => 1 - lawCdf(law, x)) : null,
     note: beyond ? "Beyond the quoted strikes, the curve is extended." : far ? "The nearest expiry with a sound curve." : null,
@@ -162,21 +168,22 @@ export function gammaLook(card, { ticker: t } = {}, { strips = null } = {}) {
   if (!card || !card.panels) return missing(t);
   const G = card.panels.surface && card.panels.surface.status === "ok" ? card.panels.surface : null, grid = G && G.oi && Array.isArray(G.oi.gamma) ? G.oi.gamma : null, at = str(card.generatedAt), lv = levelsOf(card), q = quoteOf(card, strips, t, 2);
   if (!grid || !Array.isArray(G.strikes)) return nothing("No dealer gamma by strike is stored for " + t + ".");
+  const days = Array.isArray(G.expiries) ? G.expiries : [], used = days.map((_, j) => j).filter((j) => grid.some((r) => Array.isArray(r) && fin(r[j]) !== null)), front = used.length ? used[0] : 0;
   const rows = G.strikes.map((K, i) => {
-    const cells = (Array.isArray(grid[i]) ? grid[i] : []).map(fin), got = cells.filter((v) => v !== null);
-    return [fin(K), got.length ? Math.round(got.reduce((a, b) => a + b, 0)) : null, cells[0] === null || cells[0] === undefined ? null : Math.round(cells[0])];
-  }).filter((x) => x[0] !== null).sort((a, b) => a[0] - b[0]);
+    const cells = (Array.isArray(grid[i]) ? grid[i] : []).map(fin), got = cells.filter((v) => v !== null), first = cells[front] ?? null;
+    return [fin(K), got.length ? Math.round(got.reduce((x, y) => x + y, 0)) : null, first === null ? null : Math.round(first)];
+  }).filter((x) => x[0] !== null).sort((x, y) => x[0] - y[0]);
   const read = rows.filter((x) => x[1] !== null);
   if (!read.length) return nothing("Every strike of " + t + "'s dealer gamma came back empty.");
-  const book = fin(card.panels.levels && card.panels.levels.zeroGamma && card.panels.levels.zeroGamma.atSpot), peak = read.reduce((a, b) => (Math.abs(b[1]) > Math.abs(a[1]) ? b : a)), side = book === null ? null : book >= 0 ? "long" : "short", n = Array.isArray(G.expiries) ? G.expiries.length : 0;
+  const book = fin(card.panels.levels && card.panels.levels.zeroGamma && card.panels.levels.zeroGamma.atSpot), peak = read.reduce((a, b) => (Math.abs(b[1]) > Math.abs(a[1]) ? b : a)), side = book === null ? null : book >= 0 ? "long" : "short", n = used.length;
   const facts = [];
   if (book !== null) facts.push(fact("gamma/" + t, "On the feed's convention (dealers long calls, short puts), dealers hold " + money(Math.abs(book)) + " of " + side + " gamma in " + t + " per 1% move at the stored price.", "card", at, [t]));
-  facts.push(fact("gamma/" + t + "/peak", "The largest strike of " + t + "'s dealer gamma is " + strikeOf(peak[0]) + ", " + money(peak[1], true) + " per 1% move over the " + n + " nearest expiries, on the feed's convention.", "card", at, [t]));
+  facts.push(fact("gamma/" + t + "/peak", "The largest strike of " + t + "'s dealer gamma is " + strikeOf(peak[0]) + ", " + money(peak[1], true) + " per 1% move over " + count(n, "nearby expiry", "nearby expiries") + ", on the feed's convention.", "card", at, [t]));
   const walls = levelSaid(lv);
   if (walls.length) facts.push(fact("gamma/" + t + "/levels", t + "'s gamma levels are " + listed(walls) + (q.px === null ? "" : ", with the price at " + price(q.px) + priced(q)) + ".", "card", at, [t]));
-  return { facts, used: facts.length, view: envelope("gamma", t + " dealer gamma by strike", { ...stamped(card), t, sub: n + " nearest expiries, open interest", open: [["GEX", t], ["HEDGE", t]],
+  return { facts, used: facts.length, view: envelope("gamma", t + " dealer gamma by strike", { ...stamped(card), t, sub: "Open interest, " + count(n, "nearby expiry", "nearby expiries"), open: [["GEX", t], ["HEDGE", t]],
     figures: [book === null ? null : figure("At the price, per 1%", book, "money", { signed: true, note: "dealers " + side + " gamma" }), figure("Largest strike", strikeOf(peak[0]), "text", { note: money(peak[1], true) }), lv.flip === undefined ? null : figure("Gamma flip", price(lv.flip), "text", { note: q.px === null ? null : pct(lv.flip / q.px - 1, 1, true) + " from the price" })].filter(Boolean),
-    rows, front: str(Array.isArray(G.expiries) ? G.expiries[0] : null), spot: round(q.px ?? spotOf(card), 4), levels: lv, note: "On the feed's convention: dealers long calls, short puts.",
+    rows, front: used.length > 1 ? str(days[front]) : null, spot: round(q.px ?? spotOf(card), 4), levels: lv, note: "On the feed's convention: dealers long calls, short puts.",
     line: (side === null ? "Dealer gamma in " + t + " peaks" : "Dealers are " + side + " gamma in " + t + "; it peaks") + " at " + strikeOf(peak[0]) + (lv.flip === undefined ? "." : ", flipping at " + price(lv.flip) + ".") }) };
 }
 
@@ -213,7 +220,7 @@ export function compareLook(cards, { tickers = [] } = {}, { universe = null, str
   if (pair) facts.push(fact("compare/" + slug + "/r", names[0] + " and " + names[1] + " move together beyond the market, with a rank correlation of " + formatFixed(pair.r, { dp: 2 }) + ".", "relations", at, names));
   const series = names.map((_, i) => { const c = quotes[i].closes.c; return c && c.length > 1 ? c.slice(-VIEW.pair) : null; }), days = Math.min(...series.filter(Boolean).map((c) => c.length)), ivp = rows.find((r) => r.key === "ivp"), full = ivp && ivp.v.every((x) => x !== null);
   const order = full ? names.map((t, i) => [t, ivp.v[i]]).sort((a, b) => b[1] - a[1]) : null, whole = (x) => formatFixed(x, { dp: 0 }) + "%";
-  return { facts, used: facts.length, view: envelope("compare", listed(names), { at, session, live: quotes.some((q) => q.live), sub: n ? "Placed among " + n + " names" : null, open: names.map((t) => ["PRICE", t]), names, rows, r: pair ? pair.r : null,
+  return { facts, used: facts.length, view: envelope("compare", listed(names) + " side by side", { ...(quotes.some((q) => q.live) ? { at: quotes.find((q) => q.live).at, session: quotes.find((q) => q.live).session, live: true } : { at, session, live: false }), sub: n ? "Placed among " + n + " names" : null, open: names.map((t) => ["PRICE", t]), names, rows, r: pair ? pair.r : null,
     quotes: quotes.map((q) => ({ px: round(q.px, 4), chg: round(q.chg, 6), live: Boolean(q.live) })), days: Number.isFinite(days) ? days : 0, series: series.map((c) => (c ? c.slice(-days).map((x, _, a) => round(x / a[0] - 1, 5)) : null)),
     line: order ? order[0][0] + "'s volatility is above " + whole(order[0][1]) + " of its year, " + order[order.length - 1][0] + "'s above " + whole(order[order.length - 1][1]) + "." : null }) };
 }
