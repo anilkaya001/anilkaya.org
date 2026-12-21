@@ -481,7 +481,7 @@ const PLANTS = [
   ["a keyboard move not read out", { [BARS_JS]: [["      if (keyed) UI.announce(said(j));\n", ""]] }],
   ["a drag that pans the wrong way", { [BARS_JS]: [["S.view = panView(drag.view, n, -dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));", "S.view = panView(drag.view, n, dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));"]] }],
   ["extended hours pressed and nothing redrawn", { [BARS_JS]: [["writePref(S); if (S.raw) rebuild(true); } }, \"Extended hours\");", "writePref(S); } }, \"Extended hours\");"]] }],
-  ["what the reader chose never kept", { [BARS_JS]: [["    try { document.cookie = \"fx_bars=\" + encodeURIComponent(prefText(S.tf, S.ext, S.list, IND.encode)) + \"; Path=/flows; Max-Age=31536000; SameSite=Lax\"; } catch (e) { void e; }", "    void S;"]] }],
+  ["what the reader chose never kept", { [BARS_JS]: [["    try { document.cookie = \"fx_bars=\" + encodeURIComponent(prefText(S.tf, S.ext, S.list, IND.encode, S.off)) + \"; Path=/flows; Max-Age=31536000; SameSite=Lax\"; } catch (e) { void e; }", "    void S;"]] }],
   ["a failed read called Not on card", { [UI_JS]: [['unavailable: { g: "unavailable", word: "Unavailable" },', 'unavailable: { g: "unavailable", word: "Not on card" },']] }],
   ["the month-ahead description under the candles", { [GLANCE_JS]: [['(m.cdl ? out.slice(4, -2) : out).join(" ")', 'out.join(" ")']] }],
   ["a retry that loses the keyboard focus", { [BARS_JS]: [["      if (had) (stateEl.querySelector(\"button.ft-gbtn\") || stateEl.querySelector(\"button\")).focus();\n", ""]] }],

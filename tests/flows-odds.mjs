@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { loadMutated } from "./truth/mutants.mjs";
+import vm from "node:vm";
+import { applyTransforms, loadMutated } from "./truth/mutants.mjs";
 import { compare, assertBudget } from "./lib/cpu-budget.mjs";
 import { smileGate } from "../shared/flows-gate.js";
 import { riskNeutralCdf } from "../shared/flows-quant-density.js";
 import { sliceFromSummary } from "../shared/flows-quant-card.js";
 import { normCdf } from "../shared/flows-quant-bs.js";
 
-const LEAF = "shared/flows-quant-odds.js";
+const LEAF = "shared/flows-quant-odds.js", PAGE = "assets/js/flows-ticker-odds.js", CHART = "assets/js/flows-bars.js";
 const FIX = JSON.parse(readFileSync(new URL("./fixtures-odds.json", import.meta.url), "utf8"));
 let checks = 0, planted = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -253,4 +254,126 @@ for (const [name, transforms] of PLANTS) {
   ok(bad.length > 0, "planted wrong build survived: " + name);
 }
 
-console.log(`✓ flows-odds: ${checks} assertions, ${PLANTS.length} planted wrong builds each failed`);
+const script = (rel, name, transforms = []) => {
+  const ctx = vm.createContext({});
+  vm.runInContext(applyTransforms(readFileSync(new URL("../" + rel, import.meta.url), "utf8"), transforms, rel), ctx);
+  return ctx[name];
+};
+const monday = (iso) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+
+function pageBattery(P, C) {
+  const bad = [];
+  const rule = (name, pass) => { checks++; let good = false; try { good = pass(); } catch (e) { good = false; } if (!good) bad.push(name); };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const m = leaf.oddsModel(world("flat"), SOUND), all = m.dates;
+  const byWeek = (from, end) => { const last = new Map(); all.forEach((d, s) => { if (s >= 1 && s <= end && monday(d) > from) last.set(monday(d), s); }); return [...last.values()]; };
+  rule("ON DAILY BARS EVERY SESSION AFTER THE LAST BAR HAS ONE SLOT", () => same(P.slotsOf(all, 27, "2026-12-18", false), Array.from({ length: 27 }, (_, i) => i + 1)));
+  rule("A BAR NEWER THAN THE CARD TAKES ITS SESSION'S SLOT", () => same(P.slotsOf(all, 27, "2026-12-22", false), Array.from({ length: 25 }, (_, i) => i + 3)));
+  rule("ON WEEKLY BARS A SLOT IS THE LAST SESSION OF ITS WEEK, HOLIDAYS INCLUDED", () => same(P.slotsOf(all, 27, "2026-12-14", true), byWeek("2026-12-14", 27)) && P.slotsOf(all, 27, "2026-12-14", true)[0] === 4 && all[4] === "2026-12-24");
+  rule("THE LAST WEEK ENDS ON THE HORIZON'S OWN SESSION", () => same(P.slotsOf(all, 25, "2026-12-14", true), byWeek("2026-12-14", 25)) && P.slotsOf(all, 25, "2026-12-14", true).at(-1) === 25);
+  const mid = ["2026-12-16", "2026-12-17", "2026-12-18", ...all.slice(1)];
+  rule("THE WEEK OF THE LAST BAR HAS NO FUTURE SLOT, WHATEVER DAY THE FEED DATES IT", () => ["2026-12-14", "2026-12-16", "2026-12-18"].every((d) => P.slotsOf(mid, 29, d, true)[0] === 6 && mid[6] === "2026-12-24"));
+  rule("A WEEK WITH NO BAR YET HAS ONE", () => P.slotsOf(mid, 29, "2026-12-07", true)[0] === 2 && mid[2] === "2026-12-18");
+  rule("A WEEKLY BAR NEWER THAN THE CARD TAKES ITS WEEK'S SLOT", () => same(P.slotsOf(all, 27, "2026-12-28", true), byWeek("2026-12-28", 27)));
+
+  for (const [n, slots, width, gut] of [[251, 27, 638, 104], [251, 27, 472, 104], [251, 18, 280, 82], [251, 13, 472, 100], [30, 27, 472, 104]]) {
+    rule(`THE OPENING VIEW FILLS ${width} PX WITH CANDLES, FIELD AND LABELS AT ONE SCALE`, () => {
+      const v = P.homeOf(n, slots, width, gut, false), past = n - v.from, one = width / (v.to - v.from);
+      return v.from >= 0 && Math.abs(one * (past + slots) + gut - width) < 1e-6 && (past === n || past >= 1.5 * slots - 0.5) && past >= Math.min(n, 26) && one <= P.LOOK.WIDEST + 1e-9;
+    });
+  }
+  rule("AT THE DEFAULT HORIZON THREE FIFTHS ARE CANDLES AND TWO FIFTHS FIELD", () => { const v = P.homeOf(251, 27, 472, 104, false), past = 251 - v.from; return Math.abs(past / (past + 27) - 0.6) < 0.01; });
+  rule("A SHORT WEEKLY FIELD IS NOT CROWDED OUT BY CANDLES", () => 251 - P.homeOf(251, 5, 472, 104, true).from === 14);
+
+  rule("LIGHT IS WHOLE AT THE MEDIAN, NONE AT A CERTAINTY, AND THE SAME ON BOTH SIDES", () => P.glow(0.5) === 1 && P.glow(0) === 0 && P.glow(1) === 0 && [0.03, 0.2, 0.41].every((p) => Math.abs(P.glow(p) - P.glow(1 - p)) < 1e-12));
+  rule("LIGHT RISES ALL THE WAY TO THE MEDIAN", () => { for (let i = 1; i <= 100; i++) if (!(P.glow(i / 200) > P.glow((i - 1) / 200))) return false; return true; });
+  rule("A PIXEL'S COLOUR AND ALPHA ARE ITS OWN CHANCE'S LIGHT", () => {
+    const ramp = Uint8ClampedArray.from({ length: 1024 }, (_, i) => (i % 4 === 3 ? 255 : (i >> 2) % 256)), chances = [0.5, 0.31, 0.08, 1, 0, 0.77], out = P.light(Float64Array.from(chances), ramp, new Uint8ClampedArray(24));
+    return chances.every((p, r) => { const g = P.glow(p); return out[r * 4] === ramp[Math.round(g * 255) * 4] && out[r * 4 + 3] === Math.round(255 * P.LOOK.LIGHT * g); });
+  });
+  rule("A WITHHELD SESSION IS DARK", () => { const out = P.light(Float64Array.of(NaN, NaN), new Uint8ClampedArray(1024).fill(200), new Uint8ClampedArray(8)); return out[3] === 0 && out[7] === 0; });
+
+  let seed = 11;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  rule("LABELS NEVER TOUCH, KEEP THEIR ORDER AND STAY INSIDE", () => {
+    for (let t = 0; t < 400; t++) {
+      const n = 1 + Math.floor(rnd() * 11), ys = Array.from({ length: n }, () => 40 + rnd() * 160).sort((a, b) => a - b), at = P.place(ys, 14, 40, 200);
+      if (at.length !== n || at[0] < 40 - 1e-9 || at[n - 1] > 200 + 1e-9) return false;
+      for (let i = 1; i < n; i++) if (at[i] - at[i - 1] < 14 - 1e-9) return false;
+    }
+    return true;
+  });
+  rule("AND NO OTHER PLACING MOVES THEM LESS", () => {
+    for (let t = 0; t < 120; t++) {
+      const n = 2 + Math.floor(rnd() * 5), ys = Array.from({ length: n }, () => 40 + rnd() * 160).sort((a, b) => a - b), at = P.place(ys, 14, 40, 200), cost = (a) => a.reduce((c, y, i) => c + (y - ys[i]) ** 2, 0), best = cost(at);
+      for (let k = 0; k < 60; k++) {
+        const other = at.map((y) => y + (rnd() - 0.5) * 6).sort((a, b) => a - b);
+        for (let i = 1; i < n; i++) other[i] = Math.max(other[i], other[i - 1] + 14);
+        if (other[0] >= 40 && other[n - 1] <= 200 && cost(other) < best - 1e-6) return false;
+      }
+    }
+    return true;
+  });
+  rule("LABELS WITH ROOM STAY WHERE THEY POINT", () => same(P.place([50, 80, 120], 14, 40, 200), [50, 80, 120]));
+  const items = (extra = []) => [["edge", 45, 0.05], ["half", 90, 0.25], ["mid", 110, 0.5], ["half", 130, 0.75], ["edge", 190, 0.95], ["level", 100, 0.3], ["level", 112, 0.52], ["pin", 95, 0.28], ...extra].map(([kind, y, p]) => ({ kind, y, p }));
+  rule("THE LADDER READS DOWN IN PRICE", () => { const rows = P.ladder(items(), 14, 40, 200, 30, 210); return rows.length === 8 && rows.every((r, i) => !i || (r.y >= rows[i - 1].y && r.at >= rows[i - 1].at + 14 - 1e-9)); });
+  rule("WHEN THERE IS NO ROOM THE QUARTERS GO FIRST AND THE PIN NEVER", () => { const kinds = P.ladder(items(), 14, 40, 100, 30, 210).map((r) => r.kind); return kinds.length === 5 && kinds.includes("pin") && kinds.filter((k) => k === "edge").length === 2 && kinds.includes("mid") && !kinds.includes("half"); });
+  rule("A PRICE OUT OF SIGHT HAS NO LABEL", () => P.ladder(items([["level", 400, 0.99], ["level", -20, 0.01]]), 14, 40, 200, 30, 210).length === 8);
+  rule("A PRICE JUST UNDER THE PANE'S EDGE KEEPS ITS LABEL", () => P.ladder([{ kind: "edge", y: 31, p: 0.05 }], 14, 52, 200, 30, 210)[0].at === 52);
+
+  rule("A TAP SETTLES ON A ROUND PRICE NO FINER THAN A PIXEL", () => P.nice(0.505) === 1 && P.nice(0.3) === 0.5 && P.nice(0.013) === 0.02 && P.nice(0.0001) === 0.01 && P.snap(149.87, 0.5, []) === 150 && P.snap(12.347, 0.013, []) === 12.34);
+  rule("OR ON THE LEVEL IT IS OVER", () => P.snap(151.6, 0.5, [{ px: 150.25 }, { px: 129.03 }]) === 150.25 && P.snap(153, 0.5, [{ px: 150.25 }]) === 153);
+  rule("THE ADDRESS HOLDS THE PIN", () => P.pinIn("#pin=150") === 150 && P.pinIn("#pin=150.25") === 150.25 && P.pinIn("#a=1&pin=12.5") === 12.5);
+  rule("AND ANYTHING ELSE IN IT IS NO PRICE", () => ["", "#pin=", "#pin=-5", "#pin=0", "#pin=1e9", "#pin=abc", "#pin=150<b>", "#ftGrid", "#spin=4", null].every((x) => P.pinIn(x) === null));
+  rule("A PIN LEAVES THE REST OF THE ADDRESS ALONE", () => P.pinTo("#l=A:t=NVDA", 150) === "#l=A:t=NVDA&pin=150" && P.pinTo("#l=A:t=NVDA&pin=150", 160.5) === "#l=A:t=NVDA&pin=160.5" && P.pinTo("#pin=150", null) === "" && P.pinTo("#x&pin=150", null) === "#x");
+  rule("ABOVE AND BELOW ADD TO A HUNDRED", () => { for (let i = 0; i <= 2000; i++) { const p = i / 2000, a = P.share(p), b = P.rest(p); if (/^\d+%$/.test(a) ? parseInt(a, 10) + parseInt(b, 10) !== 100 : !same([a, b].sort(), ["<1%", ">99%"])) return false; } return true; });
+  rule("NEITHER IS EVER CERTAIN", () => P.share(0.997) === ">99%" && P.share(0.0004) === "<1%" && P.rest(0.0004) === ">99%" && P.share(0.99) === "99%" && P.share(0.01) === "1%");
+  rule("THE PROFILE UNDER THE CROSSHAIR IS THE DENSITY OF THE SAME COLUMN", () => {
+    const K = Float64Array.from({ length: 201 }, (_, i) => 140 - i * 0.4), at = leaf.column(m, 18, K, new Float64Array(201)), W = P.profile(at), d = Array.from({ length: 200 }, (_, i) => leaf.density(m, 18, 140 - (i + 0.5) * 0.4)), top = Math.max(...d);
+    return W.length === 200 && Math.max(...W) === 1 && W.every((w, i) => Math.abs(w - d[i] / top) < 2e-3) && P.profile(new Float64Array(9).fill(0.4)) === null;
+  });
+
+  const b = { unit: "day", n: 3, t: [1, 2, 3].map((d) => 1700000000 + d * 86400), o: [10, 11, 12], h: [12, 13, 14], l: [9, 10, 11], c: [11, 12, 13], v: [1, 1, 1], m: null }, L = C.layout(400, 300, 0, 26);
+  const line = [{ key: "x", color: "--c", spec: { pane: "price", id: "sma" }, data: { lines: { value: [50, 50, 50] } } }];
+  rule("THE CHART HANDS THE LAYER THE CANDLES' OWN RANGE AND DRAWS ON WHAT IT GETS BACK", () => { let got = null; const fr = C.frame(b, { from: 0, to: 6 }, L, line, C.ranks(b, false), [], null, (d) => { got = d; return [5, 20]; }); return got[0] > 8 && got[1] < 15 && fr.dom[0] === 5 && fr.dom[1] === 20; });
+  rule("A PRICE SCALE THE READER DRAGGED STANDS", () => C.frame(b, { from: 0, to: 6 }, L, line, C.ranks(b, false), [], [1, 90], () => [5, 20]).dom[1] === 90);
+  rule("WITH NO LAYER THE SCALE FITS THE LINES AS BEFORE", () => C.frame(b, { from: 0, to: 6 }, L, line, C.ranks(b, false), [], null).dom[1] > 50);
+  const enc = (l) => l.join(","), dec = (x) => (x ? x.split(",") : []);
+  rule("ONLY AN ODDS SWITCH TURNED OFF IS KEPT", () => C.prefText("1d", false, ["sma:20"], enc) === "1d|0|sma:20" && C.prefText("1d", false, ["sma:20"], enc, false) === "1d|0|sma:20" && C.prefText("1w", true, [], enc, true) === "1w|1||0" && C.prefOf("1w|1||0", dec).off === true && C.prefOf("1w|1|", dec).off === false && C.prefOf("", dec).off === false);
+  return bad;
+}
+{
+  const bad = pageBattery(script(PAGE, "__FlowsOddsTest"), script(CHART, "__FlowsBarsTest"));
+  ok(bad.length === 0, "the page's half passes its own battery: " + bad.join("; "));
+}
+const WORN = [
+  ["every session a slot on weekly bars", PAGE, [["|| (s < end && weekOf(dates[s + 1]) === weekOf(dates[s]))", ""]]],
+  ["the last bar's own week drawn as the future", PAGE, [["weekOf(dates[s]) <= weekOf(lastBar)", "weekOf(dates[s]) < weekOf(lastBar)"]]],
+  ["the field laid over a bar already traded", PAGE, [[": dates[s] <= lastBar) continue;", ": false) continue;"]]],
+  ["no room left for the labels", PAGE, [["to: n + slots + (gutter * (past + slots)) / room", "to: n + slots"]]],
+  ["as many candles as sessions ahead", PAGE, [["Math.round(1.5 * slots)", "slots"]]],
+  ["light by the chance above, not by how central", PAGE, [["Math.max(0, 1 - Math.abs(2 * p - 1))", "p"]]],
+  ["the light's colour and alpha from different rows", PAGE, [["out[r * 4 + 3] = Math.round(255 * LOOK.LIGHT * g);", "out[r * 4 + 3] = Math.round(255 * LOOK.LIGHT * glow(P[0]));"]]],
+  ["a withheld session lit", PAGE, [["P[r] === P[r] ? glow(P[r]) : 0", "P[r] === P[r] ? glow(P[r]) : 1"]]],
+  ["labels left on top of each other", PAGE, [["for (const [sum, k] of blocks) {", "return ys.slice();\n    for (const [sum, k] of blocks) {"]]],
+  ["labels stacked from the top", PAGE, [["if (a[0] / a[1] <= b[0] / b[1]) break;", ""]]],
+  ["the pin dropped when room runs out", PAGE, [["{ pin: 0, edge: 1,", "{ pin: 9, edge: 1,"]]],
+  ["labels for prices out of sight", PAGE, [["const keep = items.filter((it) => it.y >= top - 1 && it.y <= bottom + 1);", "const keep = items.slice();"]]],
+  ["a tap that ignores the level under it", PAGE, [["if (near) return near.px;", ""]]],
+  ["a pin finer than a pixel", PAGE, [["const step = nice(per);", "const step = 0.0001;"]]],
+  ["any text after pin= believed", PAGE, [["part && /^pin=\\d{1,7}(\\.\\d{1,4})?$/.test(part) ? Number(part.slice(4)) : NaN", "part ? parseFloat(part.slice(4)) : NaN"]]],
+  ["the address rewritten whole", PAGE, [['.split("&").filter((x) => x && !x.startsWith("pin="));', '.split("&").filter(() => false);']]],
+  ["above and below rounded apart", PAGE, [['100 - Math.floor(100 * p + 0.5) + "%");\n\n  const pure', 'Math.floor(100 * (1 - p) + 0.5) + "%");\n\n  const pure']]],
+  ["a certainty printed", PAGE, [['p > 0.99 ? ">99%" : Math.floor(100 * p + 0.5) + "%");\n  const rest', 'Math.floor(100 * p + 0.5) + "%");\n  const rest']]],
+  ["the profile drawn from the chance itself", PAGE, [["W[r] = Math.max(0, P[r + 1] - P[r]);", "W[r] = P[r];"]]],
+  ["the layer's range thrown away", CHART, [["fit ? fit(domain(b, i0, i1, [])) : domain(", "fit ? domain(b, i0, i1, []) : domain("]]],
+  ["the lines' range handed to the layer", CHART, [["fit ? fit(domain(b, i0, i1, []))", "fit ? fit(domain(b, i0, i1, over.flatMap((it) => Object.values(it.data.lines))))"]]],
+  ["the switch forgotten in the cookie", CHART, [['.concat(off ? "0" : [])', ""]]],
+];
+for (const [name, rel, transforms] of WORN) {
+  const bad = pageBattery(script(PAGE, "__FlowsOddsTest", rel === PAGE ? transforms : []), script(CHART, "__FlowsBarsTest", rel === CHART ? transforms : []));
+  if (process.env.ODDS_SHOW) console.log(`  ${name}: ${bad.slice(0, 3).join(" | ").slice(0, 200)}`);
+  ok(bad.length > 0, "planted wrong build survived: " + name);
+}
+
+console.log(`✓ flows-odds: ${checks} assertions, ${PLANTS.length + WORN.length} planted wrong builds each failed`);

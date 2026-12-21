@@ -4,6 +4,7 @@
 .fb-bar .ui-seg-i { padding: 0 9px; font-size: 12.5px; }
 .fb-sp { flex: 1; }
 .fb-fit[hidden] { display: none; }
+.fb-lay { display: inline-flex; align-items: center; gap: 2px; min-width: 84px; min-height: 28px; }
 .fb-ext[aria-pressed="true"] { background: var(--accent-fill); color: var(--accent-soft); }
 .fb-n { margin-left: 6px; color: var(--label-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .fb-n:empty { display: none; }

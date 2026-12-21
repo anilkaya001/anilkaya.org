@@ -132,13 +132,13 @@
 
   const levelsOf = (list) => (Array.isArray(list) ? list : []).filter((l) => l && Object.prototype.hasOwnProperty.call(LEVELS, l.kind) && fin(l.px) && l.px > 0 && typeof l.label === "string").map((l) => ({ kind: l.kind, label: l.label, px: l.px }));
 
-  function frame(b, view, L, inds, rk, levels, ydom) {
+  function frame(b, view, L, inds, rk, levels, ydom, fit) {
     const span = view.to - view.from, px = (L.x1 - L.x0) / span;
     const i0 = Math.max(0, Math.floor(view.from)), i1 = Math.min(b.n, Math.ceil(view.to));
     const X = (i) => L.x0 + (i + 0.5 - view.from) * px;
     const over = inds.filter((it) => it.spec.pane === "price" && it.data);
     const own = inds.filter((it) => it.spec.pane === "own" && it.data).slice(0, L.panes.length);
-    const dom = ydom && ydom[1] > ydom[0] ? ydom : domain(b, i0, i1, over.flatMap((it) => Object.values(it.data.lines)));
+    const dom = ydom && ydom[1] > ydom[0] ? ydom : fit ? fit(domain(b, i0, i1, [])) : domain(b, i0, i1, over.flatMap((it) => Object.values(it.data.lines)));
     if (!dom) return null;
     const Y = (v) => L.price.y0 + ((dom[1] - v) / (dom[1] - dom[0])) * (L.price.y1 - L.price.y0);
     const w = Math.max(1, Math.floor(px * GEO.BODY)), thin = px < GEO.THIN;
@@ -192,9 +192,9 @@
   function prefOf(raw, decode) {
     const text = typeof raw === "string" ? raw : "";
     const parts = text.split("|");
-    return { tf: SIZES.some(([k]) => k === parts[0]) ? parts[0] : "1d", ext: parts[1] === "1", list: decode(text ? parts[2] || "" : DEFAULTS) };
+    return { off: parts[3] === "0", tf: SIZES.some(([k]) => k === parts[0]) ? parts[0] : "1d", ext: parts[1] === "1", list: decode(text ? parts[2] || "" : DEFAULTS) };
   }
-  const prefText = (tf, ext, list, encode) => [tf, ext ? "1" : "0", encode(list)].join("|");
+  const prefText = (tf, ext, list, encode, off) => [tf, ext ? "1" : "0", encode(list)].concat(off ? "0" : []).join("|");
 
   const pure = Object.freeze({ SIZES, SAID, SECONDS, GEO, DEFAULTS, PALETTE, LEVELS, levelsOf, shown, sessionKeys, clampView, openView, zoomView, panView, layout, domain, ticks, ranks, timeTicks, reading, segments, frame, barAt, prefOf, prefText });
 
@@ -210,6 +210,8 @@
     if (!href || document.querySelector('link[rel="stylesheet"][href="' + href + '"]')) { done(); return; }
     document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href, onload: done, onerror: done }));
   });
+
+  const layer = document.querySelector('i[data-defer="odds"]') ? UI.defer("odds", { when: "now" }).then(() => window.FlowsUI.odds) : null;
 
   const WHY = Object.freeze({
     off: "The price chart is off.",
@@ -227,7 +229,7 @@
     return prefOf(raw, IND.decode);
   }
   function writePref(S) {
-    try { document.cookie = "fx_bars=" + encodeURIComponent(prefText(S.tf, S.ext, S.list, IND.encode)) + "; Path=/flows; Max-Age=31536000; SameSite=Lax"; } catch (e) { void e; }
+    try { document.cookie = "fx_bars=" + encodeURIComponent(prefText(S.tf, S.ext, S.list, IND.encode, S.off)) + "; Path=/flows; Max-Age=31536000; SameSite=Lax"; } catch (e) { void e; }
   }
 
   function mount(host, opts) {
@@ -238,10 +240,13 @@
     const onScale = opts && typeof opts.onScale === "function" ? opts.onScale : null;
     const onCross = opts && typeof opts.onCross === "function" ? opts.onCross : null;
     const padTop = opts && Number.isFinite(opts.top) ? Math.max(6, Math.min(60, Math.round(opts.top))) : 6;
-    const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, raw: null, b: null, rk: null, inds: [], view: null, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
+    const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, off: pref.off, raw: null, b: null, t: null, far: null, rk: null, inds: [], view: null, home: null, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
     const cache = new Map();
     const pts = new Map();
-    let drag = null, timer = null, told = null, axis = null;
+    let drag = null, timer = null, told = null, axis = null, lay = null;
+    const count = () => S.t.length;
+    const reach = () => count() + (S.far ? S.far.gap() - GEO.RIGHT : 0);
+    const openView = (n) => (S.home = S.far ? S.far.home() : pure.openView(n));
     function tell(a) {
       const key = a ? [a.lo, a.hi, a.top, a.bottom, a.foot, a.frame].join(",") : "";
       if (key === told) return;
@@ -252,10 +257,11 @@
 
     const seg = UI.segmented("Bar size", SIZES.map(([k, label]) => ({ label, title: SAID[k] })), (i) => setTf(SIZES[i][0]), Math.max(0, SIZES.findIndex(([k]) => k === S.tf)));
     const extBtn = h("button", { class: "ft-gbtn fb-ext", type: "button", "aria-pressed": String(S.ext), title: "Pre-market and after-hours bars", onclick: () => { S.ext = !S.ext; extBtn.setAttribute("aria-pressed", String(S.ext)); writePref(S); if (S.raw) rebuild(true); } }, "Extended hours");
-    const fitBtn = h("button", { class: "ft-gbtn fb-fit", type: "button", hidden: "", title: "Back to the latest bars with the price scale fitted to them", onclick: () => { if (S.b) { S.view = openView(S.b.n); S.ydom = null; paint(); } } }, "Fit chart");
+    const fitBtn = h("button", { class: "ft-gbtn fb-fit", type: "button", hidden: "", title: "Back to the latest bars with the price scale fitted to them", onclick: () => onDouble() }, "Fit chart");
     const indN = h("b", { class: "fb-n" });
     const indBtn = h("button", { class: "ft-gbtn", type: "button", "aria-haspopup": "dialog", onclick: () => openInd(null) }, "Indicators", indN);
     const dataBtn = h("button", { class: "ft-gbtn", type: "button", "aria-haspopup": "dialog", onclick: openData }, "Data");
+    const slot = layer && h("span", { class: "fb-lay" });
     const read = h("div", { class: "fb-read" });
     const legend = h("div", { class: "fb-legend" });
     const hint = h("span", { class: "visually-hidden", id: id + "h" }, "Arrow keys move across bars, Shift moves ten. Plus and minus zoom, zero resets, Home and End jump, Escape clears. Drag to move the chart, drag the price scale to stretch it, double-click to fit.");
@@ -266,8 +272,8 @@
     const note = h("p", { class: "fb-note" });
     const indDlg = h("dialog", { class: "fb-dlg", "aria-labelledby": id + "it" });
     const dataDlg = h("dialog", { class: "fb-dlg", "aria-labelledby": id + "dt" });
-    const root = h("div", { class: "fb", "data-tf": S.tf }, barHost ? null : h("div", { class: "fb-bar" }, seg, extBtn, h("span", { class: "fb-sp" }), fitBtn, indBtn, dataBtn), plot, note, hint, indDlg, dataDlg);
-    if (barHost) barHost.replaceChildren(seg, extBtn, fitBtn, indBtn, dataBtn);
+    const root = h("div", { class: "fb", "data-tf": S.tf }, barHost ? null : h("div", { class: "fb-bar" }, seg, extBtn, h("span", { class: "fb-sp" }), fitBtn, slot, indBtn, dataBtn), plot, note, hint, indDlg, dataDlg);
+    if (barHost) barHost.replaceChildren(seg, extBtn, fitBtn, slot || "", indBtn, dataBtn);
     host.replaceChildren(root);
     const ctx = canvas.getContext("2d");
 
@@ -317,23 +323,26 @@
     }
 
     function take(p, refresh) {
-      const before = S.b ? S.b.n : 0, edge = !!(S.view && S.b && S.view.to >= S.b.n + GEO.RIGHT - 0.5);
+      const before = S.b ? S.b.n : 0, edge = !!(S.view && S.b && S.view.to >= reach() + GEO.RIGHT - 0.5);
       S.raw = p;
       if (p.status !== "ok" || !(p.n > 0)) { S.b = null; showState("quiet", p.why || WHY.none); chrome(); return; }
       rebuild(!refresh);
-      if (refresh && edge && S.b && S.b.n > before) { S.view = panView(S.view, S.b.n, S.b.n - before); paint(); }
+      if (refresh && edge && S.b && S.b.n > before) { S.view = panView(S.view, reach(), S.b.n - before); paint(); }
     }
 
     function rebuild(reset) {
       S.b = shown(S.raw, S.ext);
       if (!S.b.n) { showState("quiet", WHY.hours); chrome(); return; }
-      S.rk = ranks(S.b, S.tf === "1w");
+      S.t = S.b.t;
+      S.far = lay ? lay.ahead() : null;
+      if (S.far) S.t = S.t.concat(S.far.t);
+      S.rk = ranks({ unit: S.b.unit, n: count(), t: S.t }, S.tf === "1w");
       const day = sessionKeys(S.b);
       S.inds = S.list.map((it, k) => {
         const spec = IND.byId(it.id), skip = !!spec.intraday && S.b.unit !== "bar";
         return { it, spec, key: IND.keyOf(it), color: PALETTE[k % PALETTE.length], skip, data: skip ? null : IND.compute(it.id, S.b, day, it.params) };
       });
-      S.view = reset || !S.view ? openView(S.b.n) : clampView(S.view, S.b.n);
+      S.view = reset || !S.view ? openView(S.b.n) : clampView(S.view, reach());
       if (reset) { S.cross = null; S.keyed = false; }
       hideState();
       chrome();
@@ -406,27 +415,30 @@
 
     function draw() {
       if (!S.b || !S.view || !S.styled || canvas.hidden || !size()) return;
-      const L = S.L, b = S.b;
-      const fr = frame(b, S.view, L, S.inds, S.rk, S.levels, S.ydom);
+      const L = S.L, b = S.b, was = S.home, home = openView(b.n);
+      if (S.view === was) S.view = home;
+      const fr = frame(b, S.view, L, S.inds, S.rk, S.levels, S.ydom, S.far && S.far.fit);
       S.fr = fr;
       ctx.clearRect(0, 0, L.W, L.H);
       tell(fr ? { lo: fr.dom[0], hi: fr.dom[1], top: S.off + L.price.y0, bottom: S.off + L.price.y1, foot: S.off + L.foot.y0, footH: GEO.FOOT, frame: S.off } : null);
-      const home = openView(b.n), away = S.ydom !== null || Math.abs(home.from - S.view.from) > 0.5 || Math.abs(home.to - S.view.to) > 0.5;
+      const away = S.ydom !== null || Math.abs(home.from - S.view.from) > 0.5 || Math.abs(home.to - S.view.to) > 0.5;
       if (fitBtn.hidden === away) fitBtn.hidden = !away;
+      if (lay) lay.under(fr);
       if (!fr) return;
       const C = { ink: UI.cssVar("--label-1"), soft: UI.cssVar("--label-2"), faint: UI.cssVar("--label-3"), sep: UI.cssVar("--sep"), strong: UI.cssVar("--sep-strong"), up: UI.cssVar("--up-mark"), down: UI.cssVar("--down-mark"), upFill: UI.cssVar("--up-fill"), downFill: UI.cssVar("--down-fill"), ground: UI.cssVar("--surface-1") };
       const font = S.font;
-      const bottom = L.foot.y0;
+      const bottom = L.foot.y0, upTo = (i) => (S.far ? Math.min(L.x1, L.x0 + (i - S.view.from) * fr.px) : L.x1);
       const line = (x0, y0, x1, y1, color, dash) => { ctx.beginPath(); ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]); };
       const path = (segs, color, width) => { ctx.beginPath(); ctx.lineWidth = width || 1.4; ctx.strokeStyle = color; ctx.lineJoin = "round"; for (const s of segs) s.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.lineWidth = 1; };
       const tag = (text, y, fill, ink) => { ctx.font = font; ctx.fillStyle = fill; ctx.fillRect(L.x1 + 1, y - 8, GEO.AXIS - 2, 16); ctx.fillStyle = ink; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(text, L.x1 + 6, y + 0.5); };
       ctx.save();
-      ctx.beginPath(); ctx.rect(L.x0, 0, L.x1 - L.x0, bottom); ctx.clip();
+      const top = S.far ? L.price.y0 - 4 : 0;
+      ctx.beginPath(); ctx.rect(L.x0, top, L.x1 - L.x0, bottom - top); ctx.clip();
       ctx.lineWidth = 1;
       ctx.globalAlpha = 0.05; ctx.fillStyle = C.ink;
       for (const [a, z] of fr.ext) ctx.fillRect(a, 0, z - a, L.vol.y1);
       ctx.globalAlpha = 1;
-      for (const t of fr.yTicks) line(L.x0, Math.round(t.y) + 0.5, L.x1, Math.round(t.y) + 0.5, C.sep);
+      for (const t of fr.yTicks) line(L.x0, Math.round(t.y) + 0.5, upTo(count()), Math.round(t.y) + 0.5, C.sep);
       for (const t of fr.xTicks) line(Math.round(t.x) + 0.5, 0, Math.round(t.x) + 0.5, bottom, C.sep);
       for (const x of fr.sessions) line(Math.round(x) + 0.5, 0, Math.round(x) + 0.5, bottom, C.strong, [2, 3]);
       const vw = Math.max(1, fr.w);
@@ -445,10 +457,10 @@
         line(x, c.h, x, c.l, color);
         if (!fr.thin) { ctx.fillStyle = color; const top = Math.min(c.o, c.c); ctx.fillRect(Math.round(c.x - fr.w / 2), top, fr.w, Math.max(1, Math.abs(c.c - c.o))); }
       }
-      if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) line(L.x0, Math.round(fr.last.y) + 0.5, L.x1, Math.round(fr.last.y) + 0.5, fr.last.up ? C.up : C.down, [3, 3]);
+      if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) line(L.x0, Math.round(fr.last.y) + 0.5, upTo(b.n), Math.round(fr.last.y) + 0.5, fr.last.up ? C.up : C.down, [3, 3]);
       ctx.font = font; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
       let beside = null;
-      for (const lv of fr.levels.slice().sort((p, q) => p.y - q.y)) {
+      for (const lv of S.far ? [] : fr.levels.slice().sort((p, q) => p.y - q.y)) {
         const color = UI.cssVar(LEVELS[lv.kind]), y = Math.round(lv.y) + 0.5, text = lv.label + " " + F.px(lv.px, fr.dp);
         const x = beside && y - beside.y < 13 ? beside.x - beside.w - 12 : L.x1 - 6;
         line(L.x0, y, L.x1, y, color, [6, 4]);
@@ -471,7 +483,7 @@
       for (const t of fr.yTicks) ctx.fillText(F.px(t.v, fr.dp), L.x1 + 6, t.y + 0.5);
       ctx.textAlign = "center";
       for (const t of fr.xTicks) { ctx.fillStyle = t.strong ? C.ink : C.soft; ctx.fillText(t.label, Math.min(L.x1 - 14, Math.max(14, t.x)), bottom + GEO.FOOT / 2 + 1); }
-      const at = S.cross && S.cross.i >= fr.i0 && S.cross.i < fr.i1 ? S.cross.i : null;
+      const at = S.cross && S.cross.i >= fr.i0 && S.cross.i < Math.min(count(), S.view.to) ? S.cross.i : null;
       const shownAt = at === null ? b.n - 1 : at;
       for (const P of fr.panes) {
         const it = S.inds.find((x) => x.key === P.key);
@@ -492,12 +504,13 @@
           line(L.x0, Math.round(S.cross.y) + 0.5, L.x1, Math.round(S.cross.y) + 0.5, C.soft, [4, 4]);
           tag(F.px(v, fr.dp), S.cross.y, C.soft, C.ground);
         }
-        const text = b.unit === "day" ? dayText(b.t[at]) : F.time(b.t[at] * 1000, false) || "";
+        const text = b.unit === "day" ? dayText(S.t[at]) : F.time(b.t[at] * 1000, false) || "";
         ctx.font = font;
         const tw = ctx.measureText(text).width + 12, tx = Math.min(L.x1 - tw / 2, Math.max(tw / 2, x));
         ctx.fillStyle = C.soft; ctx.fillRect(tx - tw / 2, bottom + 2, tw, GEO.FOOT - 4);
         ctx.fillStyle = C.ground; ctx.textAlign = "center"; ctx.fillText(text, tx, bottom + GEO.FOOT / 2 + 1);
       }
+      if (S.far) lay.over(ctx, fr, at);
       readout(shownAt);
       if (cp !== S.crossPx) { S.crossPx = cp; if (onCross) try { onCross(cp); } catch (e) { console.error("flows-bars: cross listener failed", e); } }
     }
@@ -510,7 +523,7 @@
 
     function readout(i) {
       const r = reading(S.b, i);
-      if (!r) { read.textContent = ""; return; }
+      if (!r) { read.replaceChildren(...(S.far ? lay.read(i) : [])); return; }
       const cell = (k, v, wide) => h("span", { class: "fb-ohlc" + (wide ? " fb-wide" : "") }, h("i", null, k), v);
       read.replaceChildren(
         h("span", { class: "fb-t" }, timeText(r.t)),
@@ -523,11 +536,11 @@
         const names = Object.keys(it.data.lines), first = names.length === 3 && it.spec.id === "bb" ? ["upper", "lower"] : names.slice(0, 2);
         cellV.textContent = first.map((k) => valueText(it, it.data.lines[k][i])).join(" / ");
       }
-      canvas.setAttribute("aria-label", "Price chart of " + ticker + ", " + SAID[S.tf] + ", " + S.b.n + " bars from " + timeText(S.b.t[0]) + " to " + timeText(S.b.t[S.b.n - 1]) + ". " + said(S.b.n - 1));
+      canvas.setAttribute("aria-label", "Price chart of " + ticker + ", " + SAID[S.tf] + ", " + S.b.n + " bars from " + timeText(S.b.t[0]) + " to " + timeText(S.b.t[S.b.n - 1]) + ". " + said(S.b.n - 1) + (S.far ? " " + lay.say() : ""));
     }
 
     function move(i, keyed) {
-      const n = S.b.n, j = Math.min(n - 1, Math.max(0, i));
+      const n = reach(), j = Math.min(S.b.n - 1, Math.max(0, i));
       S.cross = { i: j, y: null };
       S.keyed = keyed;
       if (j < S.view.from) S.view = panView(S.view, n, j - S.view.from);
@@ -538,15 +551,16 @@
 
     function onKey(e) {
       if (!S.b || !S.view) return;
-      const n = S.b.n, cur = S.cross ? S.cross.i : Math.min(n - 1, Math.ceil(S.view.to) - 1);
+      if (S.far && lay.key(e)) { e.preventDefault(); return; }
+      const n = reach(), cur = S.cross ? S.cross.i : Math.min(S.b.n - 1, Math.ceil(S.view.to) - 1);
       const mid = S.cross ? S.cross.i + 0.5 : (S.view.from + S.view.to) / 2;
       if (e.key === "ArrowLeft") move(S.cross ? cur - (e.shiftKey ? 10 : 1) : cur, true);
       else if (e.key === "ArrowRight") move(S.cross ? cur + (e.shiftKey ? 10 : 1) : cur, true);
       else if (e.key === "Home") move(0, true);
-      else if (e.key === "End") move(n - 1, true);
+      else if (e.key === "End") move(S.b.n - 1, true);
       else if (e.key === "+" || e.key === "=") { S.view = zoomView(S.view, n, 0.8, mid); paint(); }
       else if (e.key === "-" || e.key === "_") { S.view = zoomView(S.view, n, 1.25, mid); paint(); }
-      else if (e.key === "0") { S.view = openView(n); S.ydom = null; paint(); }
+      else if (e.key === "0") onDouble();
       else if (e.key === "Escape" && S.cross) { S.cross = null; S.keyed = false; paint(); }
       else return;
       e.preventDefault();
@@ -562,12 +576,12 @@
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { void err; }
       const all = [...pts.values()], mouse = e.pointerType === "mouse";
       drag = { view: S.view, x: all[0].x, y: all[0].y, moved: false, gap: all.length > 1 ? Math.abs(all[1].x - all[0].x) : 0, mid: all.length > 1 ? (all[0].x + all[1].x) / 2 : all[0].x,
-        dom: S.fr ? S.fr.dom.slice() : null, axis: all.length === 1 && onPriceAxis(p), mouse, vert: S.ydom !== null };
+        dom: S.fr ? S.fr.dom.slice() : null, axis: all.length === 1 && onPriceAxis(p), mouse, vert: S.ydom !== null, free: !mouse && all.length === 1 && !!S.far && lay.holds(p) };
       if (mouse) cursor(drag.axis ? "ns-resize" : "grabbing");
     }
     function onMove(e) {
       if (!S.b || !S.view || !S.L) return;
-      const p = local(e), n = S.b.n, per = (S.L.x1 - S.L.x0) / (S.view.to - S.view.from);
+      const p = local(e), n = reach(), per = (S.L.x1 - S.L.x0) / (S.view.to - S.view.from), cross = () => { S.cross = p.x <= S.L.x1 ? { i: barAt(S.view, S.L, count(), p.x), y: p.y } : null; S.keyed = false; paint(); };
       if (pts.has(e.pointerId) && drag) {
         pts.set(e.pointerId, p);
         const all = [...pts.values()];
@@ -578,6 +592,7 @@
         } else {
           const dx = all[0].x - drag.x, dy = all[0].y - drag.y;
           if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+          if (drag.moved && drag.free) { cross(); return; }
           if (drag.moved && drag.axis && drag.dom) {
             const f = Math.exp(Math.max(-3, Math.min(3, dy * 0.006))), mid = (drag.dom[0] + drag.dom[1]) / 2, half = ((drag.dom[1] - drag.dom[0]) / 2) * f;
             S.ydom = [mid - half, mid + half];
@@ -594,19 +609,21 @@
         return;
       }
       if (e.pointerType === "mouse") cursor(onPriceAxis(p) ? "ns-resize" : "crosshair");
-      if (e.pointerType === "mouse" && per > 0) { S.cross = p.x <= S.L.x1 ? { i: barAt(S.view, S.L, n, p.x), y: p.y } : null; S.keyed = false; paint(); }
+      if (e.pointerType === "mouse" && per > 0) cross();
     }
     function onUp(e) {
       const had = pts.get(e.pointerId);
       pts.delete(e.pointerId);
-      if (drag && !drag.moved && had && S.b && S.L && e.pointerType !== "mouse") { S.cross = { i: barAt(S.view, S.L, S.b.n, had.x), y: had.y }; S.keyed = false; paint(); }
+      const tapped = drag && !drag.moved && had && S.b && S.L;
+      if (tapped && e.pointerType !== "mouse") { S.cross = { i: barAt(S.view, S.L, count(), had.x), y: had.y }; S.keyed = false; paint(); }
+      if (tapped && S.far && lay.holds(had)) lay.tap(had);
       if (!pts.size) { if (drag && drag.mouse) cursor("crosshair"); drag = null; }
       else { const all = [...pts.values()]; drag = { view: S.view, x: all[0].x, moved: true, gap: 0, mid: all[0].x }; }
     }
     function onWheel(e) {
       if (!S.b || !S.view || !S.L) return;
       e.preventDefault();
-      const n = S.b.n, span = S.view.to - S.view.from, per = (S.L.x1 - S.L.x0) / span;
+      const n = reach(), span = S.view.to - S.view.from, per = (S.L.x1 - S.L.x0) / span;
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) S.view = panView(S.view, n, e.deltaX / per);
       else S.view = zoomView(S.view, n, Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.004), S.view.from + ((local(e).x - S.L.x0) / (S.L.x1 - S.L.x0)) * span);
       paint();
@@ -655,7 +672,7 @@
       if (!S.b || !S.view) return;
       const b = S.b, to = Math.min(b.n, Math.ceil(S.view.to)), from = Math.max(0, Math.floor(S.view.from), to - GEO.ROWS), rows = [];
       for (let i = to - 1; i >= from; i--) rows.push(h("tr", null, h("th", { scope: "row" }, timeText(b.t[i])), h("td", null, px2(b.o[i])), h("td", null, px2(b.h[i])), h("td", null, px2(b.l[i])), h("td", null, px2(b.c[i])), h("td", null, fin(b.v[i]) ? F.num(b.v[i]) : UI.DASH)));
-      dialog(dataDlg, id + "dt", ticker + ", " + SAID[S.tf], h("div", { class: "fb-dlg-b" },
+      dialog(dataDlg, id + "dt", ticker + ", " + SAID[S.tf], h("div", { class: "fb-dlg-b" }, S.far ? lay.table() : null,
         h("p", { class: "fb-none" }, "The " + rows.length + " bars in view, newest first" + (b.unit === "day" ? "." : ", times in TRT.")),
         h("table", { class: "fb-table" }, h("thead", null, h("tr", null, ["Time", "Open", "High", "Low", "Close", "Volume"].map((t) => h("th", { scope: "col" }, t)))), h("tbody", null, rows))));
     }
@@ -682,7 +699,9 @@
     timer = setInterval(fresh, 30000);
     document.addEventListener("visibilitychange", fresh);
 
-    styled.then(() => { S.styled = true; if (S.b) paint(); });
+    const redo = () => { if (S.b && !S.dead) rebuild(S.view === S.home); };
+    const met = layer && layer.then((o) => o.attach({ S, plot, canvas, slot, note, opts, redo, paint, keep: () => writePref(S) })).then((l) => { lay = l; redo(); }).catch(console.error);
+    Promise.all([styled, met && Promise.race([met, new Promise((done) => setTimeout(done, 1500))])]).then(() => { S.styled = true; if (S.b) paint(); });
     chrome();
     load();
 
@@ -694,6 +713,7 @@
       state: () => ({ levels: S.levels.length, tf: S.tf, ext: S.ext, list: S.list.map((it) => IND.keyOf(it)), n: S.b ? S.b.n : 0, view: S.view ? { from: S.view.from, to: S.view.to } : null, cross: S.cross ? S.cross.i : null, ydom: S.ydom ? S.ydom.slice() : null, layout: S.L, failed: S.failed }),
       destroy: () => {
         S.dead = true;
+        if (lay) lay.destroy();
         clearInterval(timer);
         ro.disconnect();
         document.removeEventListener("visibilitychange", fresh);
