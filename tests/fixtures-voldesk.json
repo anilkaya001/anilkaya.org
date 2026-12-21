@@ -6486,7 +6486,7 @@
  "fixture": true,
  "provenance": {
   "generator": "tests/gen-voldesk-fixtures.py",
-  "generatorSha256": "7e900a41c2aa59120a31cb5f8854e5688a2d9edec872e2e71efd0d1895620309",
+  "generatorSha256": "9e356846a85a399265bbd073d64e059c7093a4e18b943b37ee0380809838e026",
   "nature": "synthetic, written from the schema; not feed data",
   "shapesSha256": "8a565f75b2095cfe4b7f9836fbba8dd167640f0f4411139e353d297198dcebb2",
   "specSha256": "c8686b3ff855cb5720900c23e17e7f49ff6c61df32835d977e60c85f340b76d7"
@@ -6702,6 +6702,1863 @@
     "price": "529.00",
     "realized_volatility": "0.1400",
     "unshifted_rv_date": "2026-10-23"
+   }
+  ],
+  "shifted": [
+   {
+    "date": "2025-10-20",
+    "implied_volatility": "0.192034",
+    "price": "501.00",
+    "realized_volatility": "0.106331",
+    "unshifted_rv_date": "2025-11-19"
+   },
+   {
+    "date": "2025-10-21",
+    "implied_volatility": "0.136434",
+    "price": "502.00",
+    "realized_volatility": "0.135940",
+    "unshifted_rv_date": "2025-11-20"
+   },
+   {
+    "date": "2025-10-22",
+    "implied_volatility": "0.192991",
+    "price": "503.00",
+    "realized_volatility": "0.115684",
+    "unshifted_rv_date": "2025-11-21"
+   },
+   {
+    "date": "2025-10-23",
+    "implied_volatility": "0.154462",
+    "price": "504.00",
+    "realized_volatility": "0.139972",
+    "unshifted_rv_date": "2025-11-22"
+   },
+   {
+    "date": "2025-10-24",
+    "implied_volatility": "0.138130",
+    "price": "505.00",
+    "realized_volatility": "0.179133",
+    "unshifted_rv_date": "2025-11-23"
+   },
+   {
+    "date": "2025-10-27",
+    "implied_volatility": "0.156840",
+    "price": "508.00",
+    "realized_volatility": "0.192759",
+    "unshifted_rv_date": "2025-11-26"
+   },
+   {
+    "date": "2025-10-28",
+    "implied_volatility": "0.171093",
+    "price": "509.00",
+    "realized_volatility": "0.146911",
+    "unshifted_rv_date": "2025-11-27"
+   },
+   {
+    "date": "2025-10-29",
+    "implied_volatility": "0.157995",
+    "price": "510.00",
+    "realized_volatility": "0.137378",
+    "unshifted_rv_date": "2025-11-28"
+   },
+   {
+    "date": "2025-10-30",
+    "implied_volatility": "0.165385",
+    "price": "511.00",
+    "realized_volatility": "0.197675",
+    "unshifted_rv_date": "2025-11-29"
+   },
+   {
+    "date": "2025-10-31",
+    "implied_volatility": "0.145433",
+    "price": "512.00",
+    "realized_volatility": "0.157676",
+    "unshifted_rv_date": "2025-11-30"
+   },
+   {
+    "date": "2025-11-03",
+    "implied_volatility": "0.157508",
+    "price": "515.00",
+    "realized_volatility": "0.150550",
+    "unshifted_rv_date": "2025-12-03"
+   },
+   {
+    "date": "2025-11-04",
+    "implied_volatility": "0.189944",
+    "price": "516.00",
+    "realized_volatility": "0.192556",
+    "unshifted_rv_date": "2025-12-04"
+   },
+   {
+    "date": "2025-11-05",
+    "implied_volatility": "0.167889",
+    "price": "517.00",
+    "realized_volatility": "0.174266",
+    "unshifted_rv_date": "2025-12-05"
+   },
+   {
+    "date": "2025-11-06",
+    "implied_volatility": "0.120467",
+    "price": "518.00",
+    "realized_volatility": "0.172096",
+    "unshifted_rv_date": "2025-12-06"
+   },
+   {
+    "date": "2025-11-07",
+    "implied_volatility": "0.171718",
+    "price": "519.00",
+    "realized_volatility": "0.190633",
+    "unshifted_rv_date": "2025-12-07"
+   },
+   {
+    "date": "2025-11-10",
+    "implied_volatility": "0.124846",
+    "price": "522.00",
+    "realized_volatility": "0.139192",
+    "unshifted_rv_date": "2025-12-10"
+   },
+   {
+    "date": "2025-11-11",
+    "implied_volatility": "0.163644",
+    "price": "523.00",
+    "realized_volatility": "0.140332",
+    "unshifted_rv_date": "2025-12-11"
+   },
+   {
+    "date": "2025-11-12",
+    "implied_volatility": "0.170239",
+    "price": "524.00",
+    "realized_volatility": "0.192014",
+    "unshifted_rv_date": "2025-12-12"
+   },
+   {
+    "date": "2025-11-13",
+    "implied_volatility": "0.172332",
+    "price": "525.00",
+    "realized_volatility": "0.139085",
+    "unshifted_rv_date": "2025-12-13"
+   },
+   {
+    "date": "2025-11-14",
+    "implied_volatility": "0.120422",
+    "price": "526.00",
+    "realized_volatility": "0.166888",
+    "unshifted_rv_date": "2025-12-14"
+   },
+   {
+    "date": "2025-11-17",
+    "implied_volatility": "0.170732",
+    "price": "529.00",
+    "realized_volatility": "0.124144",
+    "unshifted_rv_date": "2025-12-17"
+   },
+   {
+    "date": "2025-11-18",
+    "implied_volatility": "0.185277",
+    "price": "530.00",
+    "realized_volatility": "0.131874",
+    "unshifted_rv_date": "2025-12-18"
+   },
+   {
+    "date": "2025-11-19",
+    "implied_volatility": "0.153620",
+    "price": "531.00",
+    "realized_volatility": "0.188537",
+    "unshifted_rv_date": "2025-12-19"
+   },
+   {
+    "date": "2025-11-20",
+    "implied_volatility": "0.185233",
+    "price": "532.00",
+    "realized_volatility": "0.186607",
+    "unshifted_rv_date": "2025-12-20"
+   },
+   {
+    "date": "2025-11-21",
+    "implied_volatility": "0.141763",
+    "price": "533.00",
+    "realized_volatility": "0.136009",
+    "unshifted_rv_date": "2025-12-21"
+   },
+   {
+    "date": "2025-11-24",
+    "implied_volatility": "0.159401",
+    "price": "536.00",
+    "realized_volatility": "0.167914",
+    "unshifted_rv_date": "2025-12-24"
+   },
+   {
+    "date": "2025-11-25",
+    "implied_volatility": "0.172027",
+    "price": "537.00",
+    "realized_volatility": "0.104264",
+    "unshifted_rv_date": "2025-12-25"
+   },
+   {
+    "date": "2025-11-26",
+    "implied_volatility": "0.128426",
+    "price": "538.00",
+    "realized_volatility": "0.192686",
+    "unshifted_rv_date": "2025-12-26"
+   },
+   {
+    "date": "2025-11-27",
+    "implied_volatility": "0.166873",
+    "price": "539.00",
+    "realized_volatility": "0.177999",
+    "unshifted_rv_date": "2025-12-27"
+   },
+   {
+    "date": "2025-11-28",
+    "implied_volatility": "0.124465",
+    "price": "540.00",
+    "realized_volatility": "0.176416",
+    "unshifted_rv_date": "2025-12-28"
+   },
+   {
+    "date": "2025-12-01",
+    "implied_volatility": "0.137989",
+    "price": "543.00",
+    "realized_volatility": "0.159876",
+    "unshifted_rv_date": "2025-12-31"
+   },
+   {
+    "date": "2025-12-02",
+    "implied_volatility": "0.145140",
+    "price": "544.00",
+    "realized_volatility": "0.103109",
+    "unshifted_rv_date": "2026-01-01"
+   },
+   {
+    "date": "2025-12-03",
+    "implied_volatility": "0.126870",
+    "price": "545.00",
+    "realized_volatility": "0.130973",
+    "unshifted_rv_date": "2026-01-02"
+   },
+   {
+    "date": "2025-12-04",
+    "implied_volatility": "0.130137",
+    "price": "546.00",
+    "realized_volatility": "0.119610",
+    "unshifted_rv_date": "2026-01-03"
+   },
+   {
+    "date": "2025-12-05",
+    "implied_volatility": "0.182516",
+    "price": "547.00",
+    "realized_volatility": "0.187454",
+    "unshifted_rv_date": "2026-01-04"
+   },
+   {
+    "date": "2025-12-08",
+    "implied_volatility": "0.194981",
+    "price": "550.00",
+    "realized_volatility": "0.160289",
+    "unshifted_rv_date": "2026-01-07"
+   },
+   {
+    "date": "2025-12-09",
+    "implied_volatility": "0.183558",
+    "price": "551.00",
+    "realized_volatility": "0.127054",
+    "unshifted_rv_date": "2026-01-08"
+   },
+   {
+    "date": "2025-12-10",
+    "implied_volatility": "0.179580",
+    "price": "552.00",
+    "realized_volatility": "0.152850",
+    "unshifted_rv_date": "2026-01-09"
+   },
+   {
+    "date": "2025-12-11",
+    "implied_volatility": "0.161934",
+    "price": "553.00",
+    "realized_volatility": "0.118589",
+    "unshifted_rv_date": "2026-01-10"
+   },
+   {
+    "date": "2025-12-12",
+    "implied_volatility": "0.127926",
+    "price": "554.00",
+    "realized_volatility": "0.117014",
+    "unshifted_rv_date": "2026-01-11"
+   },
+   {
+    "date": "2025-12-15",
+    "implied_volatility": "0.125345",
+    "price": "557.00",
+    "realized_volatility": "0.174025",
+    "unshifted_rv_date": "2026-01-14"
+   },
+   {
+    "date": "2025-12-16",
+    "implied_volatility": "0.168330",
+    "price": "558.00",
+    "realized_volatility": "0.154471",
+    "unshifted_rv_date": "2026-01-15"
+   },
+   {
+    "date": "2025-12-17",
+    "implied_volatility": "0.153952",
+    "price": "559.00",
+    "realized_volatility": "0.134457",
+    "unshifted_rv_date": "2026-01-16"
+   },
+   {
+    "date": "2025-12-18",
+    "implied_volatility": "0.197375",
+    "price": "560.00",
+    "realized_volatility": "0.189588",
+    "unshifted_rv_date": "2026-01-17"
+   },
+   {
+    "date": "2025-12-19",
+    "implied_volatility": "0.129061",
+    "price": "561.00",
+    "realized_volatility": "0.167697",
+    "unshifted_rv_date": "2026-01-18"
+   },
+   {
+    "date": "2025-12-22",
+    "implied_volatility": "0.199323",
+    "price": "564.00",
+    "realized_volatility": "0.154193",
+    "unshifted_rv_date": "2026-01-21"
+   },
+   {
+    "date": "2025-12-23",
+    "implied_volatility": "0.123100",
+    "price": "565.00",
+    "realized_volatility": "0.125731",
+    "unshifted_rv_date": "2026-01-22"
+   },
+   {
+    "date": "2025-12-24",
+    "implied_volatility": "0.188028",
+    "price": "566.00",
+    "realized_volatility": "0.131418",
+    "unshifted_rv_date": "2026-01-23"
+   },
+   {
+    "date": "2025-12-25",
+    "implied_volatility": "0.135727",
+    "price": "567.00",
+    "realized_volatility": "0.140178",
+    "unshifted_rv_date": "2026-01-24"
+   },
+   {
+    "date": "2025-12-26",
+    "implied_volatility": "0.182191",
+    "price": "568.00",
+    "realized_volatility": "0.137313",
+    "unshifted_rv_date": "2026-01-25"
+   },
+   {
+    "date": "2025-12-29",
+    "implied_volatility": "0.156878",
+    "price": "571.00",
+    "realized_volatility": "0.184328",
+    "unshifted_rv_date": "2026-01-28"
+   },
+   {
+    "date": "2025-12-30",
+    "implied_volatility": "0.175653",
+    "price": "572.00",
+    "realized_volatility": "0.170670",
+    "unshifted_rv_date": "2026-01-29"
+   },
+   {
+    "date": "2025-12-31",
+    "implied_volatility": "0.194968",
+    "price": "573.00",
+    "realized_volatility": "0.126004",
+    "unshifted_rv_date": "2026-01-30"
+   },
+   {
+    "date": "2026-01-01",
+    "implied_volatility": "0.191068",
+    "price": "574.00",
+    "realized_volatility": "0.177600",
+    "unshifted_rv_date": "2026-01-31"
+   },
+   {
+    "date": "2026-01-02",
+    "implied_volatility": "0.175005",
+    "price": "575.00",
+    "realized_volatility": "0.183195",
+    "unshifted_rv_date": "2026-02-01"
+   },
+   {
+    "date": "2026-01-05",
+    "implied_volatility": "0.198935",
+    "price": "578.00",
+    "realized_volatility": "0.165083",
+    "unshifted_rv_date": "2026-02-04"
+   },
+   {
+    "date": "2026-01-06",
+    "implied_volatility": "0.189348",
+    "price": "579.00",
+    "realized_volatility": "0.147978",
+    "unshifted_rv_date": "2026-02-05"
+   },
+   {
+    "date": "2026-01-07",
+    "implied_volatility": "0.194258",
+    "price": "580.00",
+    "realized_volatility": "0.119737",
+    "unshifted_rv_date": "2026-02-06"
+   },
+   {
+    "date": "2026-01-08",
+    "implied_volatility": "0.131164",
+    "price": "581.00",
+    "realized_volatility": "0.150940",
+    "unshifted_rv_date": "2026-02-07"
+   },
+   {
+    "date": "2026-01-09",
+    "implied_volatility": "0.181372",
+    "price": "582.00",
+    "realized_volatility": "0.124976",
+    "unshifted_rv_date": "2026-02-08"
+   },
+   {
+    "date": "2026-01-12",
+    "implied_volatility": "0.192499",
+    "price": "585.00",
+    "realized_volatility": "0.187685",
+    "unshifted_rv_date": "2026-02-11"
+   },
+   {
+    "date": "2026-01-13",
+    "implied_volatility": "0.157589",
+    "price": "586.00",
+    "realized_volatility": "0.190898",
+    "unshifted_rv_date": "2026-02-12"
+   },
+   {
+    "date": "2026-01-14",
+    "implied_volatility": "0.157917",
+    "price": "587.00",
+    "realized_volatility": "0.146656",
+    "unshifted_rv_date": "2026-02-13"
+   },
+   {
+    "date": "2026-01-15",
+    "implied_volatility": "0.171383",
+    "price": "588.00",
+    "realized_volatility": "0.135728",
+    "unshifted_rv_date": "2026-02-14"
+   },
+   {
+    "date": "2026-01-16",
+    "implied_volatility": "0.159849",
+    "price": "589.00",
+    "realized_volatility": "0.134966",
+    "unshifted_rv_date": "2026-02-15"
+   },
+   {
+    "date": "2026-01-19",
+    "implied_volatility": "0.138948",
+    "price": "592.00",
+    "realized_volatility": "0.135987",
+    "unshifted_rv_date": "2026-02-18"
+   },
+   {
+    "date": "2026-01-20",
+    "implied_volatility": "0.189329",
+    "price": "593.00",
+    "realized_volatility": "0.101862",
+    "unshifted_rv_date": "2026-02-19"
+   },
+   {
+    "date": "2026-01-21",
+    "implied_volatility": "0.128282",
+    "price": "594.00",
+    "realized_volatility": "0.156603",
+    "unshifted_rv_date": "2026-02-20"
+   },
+   {
+    "date": "2026-01-22",
+    "implied_volatility": "0.175033",
+    "price": "595.00",
+    "realized_volatility": "0.126213",
+    "unshifted_rv_date": "2026-02-21"
+   },
+   {
+    "date": "2026-01-23",
+    "implied_volatility": "0.181297",
+    "price": "596.00",
+    "realized_volatility": "0.164584",
+    "unshifted_rv_date": "2026-02-22"
+   },
+   {
+    "date": "2026-01-26",
+    "implied_volatility": "0.142555",
+    "price": "599.00",
+    "realized_volatility": "0.156407",
+    "unshifted_rv_date": "2026-02-25"
+   },
+   {
+    "date": "2026-01-27",
+    "implied_volatility": "0.170776",
+    "price": "600.00",
+    "realized_volatility": "0.160606",
+    "unshifted_rv_date": "2026-02-26"
+   },
+   {
+    "date": "2026-01-28",
+    "implied_volatility": "0.165543",
+    "price": "601.00",
+    "realized_volatility": "0.151028",
+    "unshifted_rv_date": "2026-02-27"
+   },
+   {
+    "date": "2026-01-29",
+    "implied_volatility": "0.139673",
+    "price": "602.00",
+    "realized_volatility": "0.165287",
+    "unshifted_rv_date": "2026-02-28"
+   },
+   {
+    "date": "2026-01-30",
+    "implied_volatility": "0.180309",
+    "price": "603.00",
+    "realized_volatility": "0.105397",
+    "unshifted_rv_date": "2026-03-01"
+   },
+   {
+    "date": "2026-02-02",
+    "implied_volatility": "0.141235",
+    "price": "606.00",
+    "realized_volatility": "0.129896",
+    "unshifted_rv_date": "2026-03-04"
+   },
+   {
+    "date": "2026-02-03",
+    "implied_volatility": "0.154729",
+    "price": "607.00",
+    "realized_volatility": "0.131672",
+    "unshifted_rv_date": "2026-03-05"
+   },
+   {
+    "date": "2026-02-04",
+    "implied_volatility": "0.158417",
+    "price": "608.00",
+    "realized_volatility": "0.106547",
+    "unshifted_rv_date": "2026-03-06"
+   },
+   {
+    "date": "2026-02-05",
+    "implied_volatility": "0.123050",
+    "price": "609.00",
+    "realized_volatility": "0.158112",
+    "unshifted_rv_date": "2026-03-07"
+   },
+   {
+    "date": "2026-02-06",
+    "implied_volatility": "0.142438",
+    "price": "610.00",
+    "realized_volatility": "0.175408",
+    "unshifted_rv_date": "2026-03-08"
+   },
+   {
+    "date": "2026-02-09",
+    "implied_volatility": "0.153620",
+    "price": "613.00",
+    "realized_volatility": "0.151764",
+    "unshifted_rv_date": "2026-03-11"
+   },
+   {
+    "date": "2026-02-10",
+    "implied_volatility": "0.147811",
+    "price": "614.00",
+    "realized_volatility": "0.115352",
+    "unshifted_rv_date": "2026-03-12"
+   },
+   {
+    "date": "2026-02-11",
+    "implied_volatility": "0.162785",
+    "price": "615.00",
+    "realized_volatility": "0.169249",
+    "unshifted_rv_date": "2026-03-13"
+   },
+   {
+    "date": "2026-02-12",
+    "implied_volatility": "0.182650",
+    "price": "616.00",
+    "realized_volatility": "0.167210",
+    "unshifted_rv_date": "2026-03-14"
+   },
+   {
+    "date": "2026-02-13",
+    "implied_volatility": "0.174756",
+    "price": "617.00",
+    "realized_volatility": "0.187493",
+    "unshifted_rv_date": "2026-03-15"
+   },
+   {
+    "date": "2026-02-16",
+    "implied_volatility": "0.163755",
+    "price": "620.00",
+    "realized_volatility": "0.193396",
+    "unshifted_rv_date": "2026-03-18"
+   },
+   {
+    "date": "2026-02-17",
+    "implied_volatility": "0.146298",
+    "price": "621.00",
+    "realized_volatility": "0.148934",
+    "unshifted_rv_date": "2026-03-19"
+   },
+   {
+    "date": "2026-02-18",
+    "implied_volatility": "0.170647",
+    "price": "622.00",
+    "realized_volatility": "0.112755",
+    "unshifted_rv_date": "2026-03-20"
+   },
+   {
+    "date": "2026-02-19",
+    "implied_volatility": "0.139513",
+    "price": "623.00",
+    "realized_volatility": "0.137695",
+    "unshifted_rv_date": "2026-03-21"
+   },
+   {
+    "date": "2026-02-20",
+    "implied_volatility": "0.134749",
+    "price": "624.00",
+    "realized_volatility": "0.136584",
+    "unshifted_rv_date": "2026-03-22"
+   },
+   {
+    "date": "2026-02-23",
+    "implied_volatility": "0.125059",
+    "price": "627.00",
+    "realized_volatility": "0.101944",
+    "unshifted_rv_date": "2026-03-25"
+   },
+   {
+    "date": "2026-02-24",
+    "implied_volatility": "0.190455",
+    "price": "628.00",
+    "realized_volatility": "0.109789",
+    "unshifted_rv_date": "2026-03-26"
+   },
+   {
+    "date": "2026-02-25",
+    "implied_volatility": "0.128592",
+    "price": "629.00",
+    "realized_volatility": "0.120110",
+    "unshifted_rv_date": "2026-03-27"
+   },
+   {
+    "date": "2026-02-26",
+    "implied_volatility": "0.142391",
+    "price": "630.00",
+    "realized_volatility": "0.155549",
+    "unshifted_rv_date": "2026-03-28"
+   },
+   {
+    "date": "2026-02-27",
+    "implied_volatility": "0.194738",
+    "price": "631.00",
+    "realized_volatility": "0.140840",
+    "unshifted_rv_date": "2026-03-29"
+   },
+   {
+    "date": "2026-03-02",
+    "implied_volatility": "0.180473",
+    "price": "634.00",
+    "realized_volatility": "0.146377",
+    "unshifted_rv_date": "2026-04-01"
+   },
+   {
+    "date": "2026-03-03",
+    "implied_volatility": "0.156684",
+    "price": "635.00",
+    "realized_volatility": "0.142774",
+    "unshifted_rv_date": "2026-04-02"
+   },
+   {
+    "date": "2026-03-04",
+    "implied_volatility": "0.167945",
+    "price": "636.00",
+    "realized_volatility": "0.141771",
+    "unshifted_rv_date": "2026-04-03"
+   },
+   {
+    "date": "2026-03-05",
+    "implied_volatility": "0.187022",
+    "price": "637.00",
+    "realized_volatility": "0.195326",
+    "unshifted_rv_date": "2026-04-04"
+   },
+   {
+    "date": "2026-03-06",
+    "implied_volatility": "0.193625",
+    "price": "638.00",
+    "realized_volatility": "0.180130",
+    "unshifted_rv_date": "2026-04-05"
+   },
+   {
+    "date": "2026-03-09",
+    "implied_volatility": "0.174828",
+    "price": "641.00",
+    "realized_volatility": "0.108636",
+    "unshifted_rv_date": "2026-04-08"
+   },
+   {
+    "date": "2026-03-10",
+    "implied_volatility": "0.180020",
+    "price": "642.00",
+    "realized_volatility": "0.177366",
+    "unshifted_rv_date": "2026-04-09"
+   },
+   {
+    "date": "2026-03-11",
+    "implied_volatility": "0.123115",
+    "price": "643.00",
+    "realized_volatility": "0.155972",
+    "unshifted_rv_date": "2026-04-10"
+   },
+   {
+    "date": "2026-03-12",
+    "implied_volatility": "0.139456",
+    "price": "644.00",
+    "realized_volatility": "0.199386",
+    "unshifted_rv_date": "2026-04-11"
+   },
+   {
+    "date": "2026-03-13",
+    "implied_volatility": "0.150552",
+    "price": "645.00",
+    "realized_volatility": "0.154476",
+    "unshifted_rv_date": "2026-04-12"
+   },
+   {
+    "date": "2026-03-16",
+    "implied_volatility": "0.163503",
+    "price": "648.00",
+    "realized_volatility": "0.175806",
+    "unshifted_rv_date": "2026-04-15"
+   },
+   {
+    "date": "2026-03-17",
+    "implied_volatility": "0.163444",
+    "price": "649.00",
+    "realized_volatility": "0.181500",
+    "unshifted_rv_date": "2026-04-16"
+   },
+   {
+    "date": "2026-03-18",
+    "implied_volatility": "0.129574",
+    "price": "650.00",
+    "realized_volatility": "0.122012",
+    "unshifted_rv_date": "2026-04-17"
+   },
+   {
+    "date": "2026-03-19",
+    "implied_volatility": "0.124363",
+    "price": "651.00",
+    "realized_volatility": "0.114749",
+    "unshifted_rv_date": "2026-04-18"
+   },
+   {
+    "date": "2026-03-20",
+    "implied_volatility": "0.197778",
+    "price": "652.00",
+    "realized_volatility": "0.124671",
+    "unshifted_rv_date": "2026-04-19"
+   },
+   {
+    "date": "2026-03-23",
+    "implied_volatility": "0.129556",
+    "price": "655.00",
+    "realized_volatility": "0.141132",
+    "unshifted_rv_date": "2026-04-22"
+   },
+   {
+    "date": "2026-03-24",
+    "implied_volatility": "0.120955",
+    "price": "656.00",
+    "realized_volatility": "0.134050",
+    "unshifted_rv_date": "2026-04-23"
+   },
+   {
+    "date": "2026-03-25",
+    "implied_volatility": "0.173182",
+    "price": "657.00",
+    "realized_volatility": "0.179351",
+    "unshifted_rv_date": "2026-04-24"
+   },
+   {
+    "date": "2026-03-26",
+    "implied_volatility": "0.130564",
+    "price": "658.00",
+    "realized_volatility": "0.195019",
+    "unshifted_rv_date": "2026-04-25"
+   },
+   {
+    "date": "2026-03-27",
+    "implied_volatility": "0.196060",
+    "price": "659.00",
+    "realized_volatility": "0.150798",
+    "unshifted_rv_date": "2026-04-26"
+   },
+   {
+    "date": "2026-03-30",
+    "implied_volatility": "0.154648",
+    "price": "662.00",
+    "realized_volatility": "0.124814",
+    "unshifted_rv_date": "2026-04-29"
+   },
+   {
+    "date": "2026-03-31",
+    "implied_volatility": "0.152884",
+    "price": "663.00",
+    "realized_volatility": "0.150110",
+    "unshifted_rv_date": "2026-04-30"
+   },
+   {
+    "date": "2026-04-01",
+    "implied_volatility": "0.170153",
+    "price": "664.00",
+    "realized_volatility": "0.186289",
+    "unshifted_rv_date": "2026-05-01"
+   },
+   {
+    "date": "2026-04-02",
+    "implied_volatility": "0.198842",
+    "price": "665.00",
+    "realized_volatility": "0.110888",
+    "unshifted_rv_date": "2026-05-02"
+   },
+   {
+    "date": "2026-04-03",
+    "implied_volatility": "0.133340",
+    "price": "666.00",
+    "realized_volatility": "0.192471",
+    "unshifted_rv_date": "2026-05-03"
+   },
+   {
+    "date": "2026-04-06",
+    "implied_volatility": "0.137819",
+    "price": "669.00",
+    "realized_volatility": "0.117492",
+    "unshifted_rv_date": "2026-05-06"
+   },
+   {
+    "date": "2026-04-07",
+    "implied_volatility": "0.167602",
+    "price": "670.00",
+    "realized_volatility": "0.101444",
+    "unshifted_rv_date": "2026-05-07"
+   },
+   {
+    "date": "2026-04-08",
+    "implied_volatility": "0.146385",
+    "price": "671.00",
+    "realized_volatility": "0.191617",
+    "unshifted_rv_date": "2026-05-08"
+   },
+   {
+    "date": "2026-04-09",
+    "implied_volatility": "0.161310",
+    "price": "672.00",
+    "realized_volatility": "0.119886",
+    "unshifted_rv_date": "2026-05-09"
+   },
+   {
+    "date": "2026-04-10",
+    "implied_volatility": "0.193971",
+    "price": "673.00",
+    "realized_volatility": "0.129818",
+    "unshifted_rv_date": "2026-05-10"
+   },
+   {
+    "date": "2026-04-13",
+    "implied_volatility": "0.165323",
+    "price": "676.00",
+    "realized_volatility": "0.179363",
+    "unshifted_rv_date": "2026-05-13"
+   },
+   {
+    "date": "2026-04-14",
+    "implied_volatility": "0.191425",
+    "price": "677.00",
+    "realized_volatility": "0.159106",
+    "unshifted_rv_date": "2026-05-14"
+   },
+   {
+    "date": "2026-04-15",
+    "implied_volatility": "0.143302",
+    "price": "678.00",
+    "realized_volatility": "0.182102",
+    "unshifted_rv_date": "2026-05-15"
+   },
+   {
+    "date": "2026-04-16",
+    "implied_volatility": "0.182446",
+    "price": "679.00",
+    "realized_volatility": "0.122755",
+    "unshifted_rv_date": "2026-05-16"
+   },
+   {
+    "date": "2026-04-17",
+    "implied_volatility": "0.197092",
+    "price": "680.00",
+    "realized_volatility": "0.160735",
+    "unshifted_rv_date": "2026-05-17"
+   },
+   {
+    "date": "2026-04-20",
+    "implied_volatility": "0.148772",
+    "price": "683.00",
+    "realized_volatility": "0.190039",
+    "unshifted_rv_date": "2026-05-20"
+   },
+   {
+    "date": "2026-04-21",
+    "implied_volatility": "0.122221",
+    "price": "684.00",
+    "realized_volatility": "0.149866",
+    "unshifted_rv_date": "2026-05-21"
+   },
+   {
+    "date": "2026-04-22",
+    "implied_volatility": "0.178275",
+    "price": "685.00",
+    "realized_volatility": "0.120275",
+    "unshifted_rv_date": "2026-05-22"
+   },
+   {
+    "date": "2026-04-23",
+    "implied_volatility": "0.150492",
+    "price": "686.00",
+    "realized_volatility": "0.170038",
+    "unshifted_rv_date": "2026-05-23"
+   },
+   {
+    "date": "2026-04-24",
+    "implied_volatility": "0.172495",
+    "price": "687.00",
+    "realized_volatility": "0.141557",
+    "unshifted_rv_date": "2026-05-24"
+   },
+   {
+    "date": "2026-04-27",
+    "implied_volatility": "0.156121",
+    "price": "690.00",
+    "realized_volatility": "0.196430",
+    "unshifted_rv_date": "2026-05-27"
+   },
+   {
+    "date": "2026-04-28",
+    "implied_volatility": "0.193320",
+    "price": "691.00",
+    "realized_volatility": "0.119050",
+    "unshifted_rv_date": "2026-05-28"
+   },
+   {
+    "date": "2026-04-29",
+    "implied_volatility": "0.188131",
+    "price": "692.00",
+    "realized_volatility": "0.115994",
+    "unshifted_rv_date": "2026-05-29"
+   },
+   {
+    "date": "2026-04-30",
+    "implied_volatility": "0.187417",
+    "price": "693.00",
+    "realized_volatility": "0.120245",
+    "unshifted_rv_date": "2026-05-30"
+   },
+   {
+    "date": "2026-05-01",
+    "implied_volatility": "0.192519",
+    "price": "694.00",
+    "realized_volatility": "0.160700",
+    "unshifted_rv_date": "2026-05-31"
+   },
+   {
+    "date": "2026-05-04",
+    "implied_volatility": "0.164868",
+    "price": "697.00",
+    "realized_volatility": "0.114941",
+    "unshifted_rv_date": "2026-06-03"
+   },
+   {
+    "date": "2026-05-05",
+    "implied_volatility": "0.175690",
+    "price": "698.00",
+    "realized_volatility": "0.164149",
+    "unshifted_rv_date": "2026-06-04"
+   },
+   {
+    "date": "2026-05-06",
+    "implied_volatility": "0.170856",
+    "price": "699.00",
+    "realized_volatility": "0.105769",
+    "unshifted_rv_date": "2026-06-05"
+   },
+   {
+    "date": "2026-05-07",
+    "implied_volatility": "0.145274",
+    "price": "700.00",
+    "realized_volatility": "0.164183",
+    "unshifted_rv_date": "2026-06-06"
+   },
+   {
+    "date": "2026-05-08",
+    "implied_volatility": "0.172901",
+    "price": "701.00",
+    "realized_volatility": "0.195473",
+    "unshifted_rv_date": "2026-06-07"
+   },
+   {
+    "date": "2026-05-11",
+    "implied_volatility": "0.142897",
+    "price": "704.00",
+    "realized_volatility": "0.136025",
+    "unshifted_rv_date": "2026-06-10"
+   },
+   {
+    "date": "2026-05-12",
+    "implied_volatility": "0.130704",
+    "price": "705.00",
+    "realized_volatility": "0.193660",
+    "unshifted_rv_date": "2026-06-11"
+   },
+   {
+    "date": "2026-05-13",
+    "implied_volatility": "0.173521",
+    "price": "706.00",
+    "realized_volatility": "0.103799",
+    "unshifted_rv_date": "2026-06-12"
+   },
+   {
+    "date": "2026-05-14",
+    "implied_volatility": "0.165827",
+    "price": "707.00",
+    "realized_volatility": "0.118475",
+    "unshifted_rv_date": "2026-06-13"
+   },
+   {
+    "date": "2026-05-15",
+    "implied_volatility": "0.135072",
+    "price": "708.00",
+    "realized_volatility": "0.190095",
+    "unshifted_rv_date": "2026-06-14"
+   },
+   {
+    "date": "2026-05-18",
+    "implied_volatility": "0.179687",
+    "price": "711.00",
+    "realized_volatility": "0.135189",
+    "unshifted_rv_date": "2026-06-17"
+   },
+   {
+    "date": "2026-05-19",
+    "implied_volatility": "0.123000",
+    "price": "712.00",
+    "realized_volatility": "0.157209",
+    "unshifted_rv_date": "2026-06-18"
+   },
+   {
+    "date": "2026-05-20",
+    "implied_volatility": "0.153640",
+    "price": "713.00",
+    "realized_volatility": "0.186844",
+    "unshifted_rv_date": "2026-06-19"
+   },
+   {
+    "date": "2026-05-21",
+    "implied_volatility": "0.162164",
+    "price": "714.00",
+    "realized_volatility": "0.140458",
+    "unshifted_rv_date": "2026-06-20"
+   },
+   {
+    "date": "2026-05-22",
+    "implied_volatility": "0.168199",
+    "price": "715.00",
+    "realized_volatility": "0.143430",
+    "unshifted_rv_date": "2026-06-21"
+   },
+   {
+    "date": "2026-05-25",
+    "implied_volatility": "0.158888",
+    "price": "718.00",
+    "realized_volatility": "0.113116",
+    "unshifted_rv_date": "2026-06-24"
+   },
+   {
+    "date": "2026-05-26",
+    "implied_volatility": "0.152989",
+    "price": "719.00",
+    "realized_volatility": "0.101789",
+    "unshifted_rv_date": "2026-06-25"
+   },
+   {
+    "date": "2026-05-27",
+    "implied_volatility": "0.182549",
+    "price": "720.00",
+    "realized_volatility": "0.140034",
+    "unshifted_rv_date": "2026-06-26"
+   },
+   {
+    "date": "2026-05-28",
+    "implied_volatility": "0.197655",
+    "price": "721.00",
+    "realized_volatility": "0.198281",
+    "unshifted_rv_date": "2026-06-27"
+   },
+   {
+    "date": "2026-05-29",
+    "implied_volatility": "0.163132",
+    "price": "722.00",
+    "realized_volatility": "0.171794",
+    "unshifted_rv_date": "2026-06-28"
+   },
+   {
+    "date": "2026-06-01",
+    "implied_volatility": "0.154594",
+    "price": "725.00",
+    "realized_volatility": "0.117190",
+    "unshifted_rv_date": "2026-07-01"
+   },
+   {
+    "date": "2026-06-02",
+    "implied_volatility": "0.186245",
+    "price": "726.00",
+    "realized_volatility": "0.183337",
+    "unshifted_rv_date": "2026-07-02"
+   },
+   {
+    "date": "2026-06-03",
+    "implied_volatility": "0.167401",
+    "price": "727.00",
+    "realized_volatility": "0.124477",
+    "unshifted_rv_date": "2026-07-03"
+   },
+   {
+    "date": "2026-06-04",
+    "implied_volatility": "0.162523",
+    "price": "728.00",
+    "realized_volatility": "0.125076",
+    "unshifted_rv_date": "2026-07-04"
+   },
+   {
+    "date": "2026-06-05",
+    "implied_volatility": "0.187540",
+    "price": "729.00",
+    "realized_volatility": "0.171012",
+    "unshifted_rv_date": "2026-07-05"
+   },
+   {
+    "date": "2026-06-08",
+    "implied_volatility": "0.146923",
+    "price": "732.00",
+    "realized_volatility": "0.129905",
+    "unshifted_rv_date": "2026-07-08"
+   },
+   {
+    "date": "2026-06-09",
+    "implied_volatility": "0.190919",
+    "price": "733.00",
+    "realized_volatility": "0.121656",
+    "unshifted_rv_date": "2026-07-09"
+   },
+   {
+    "date": "2026-06-10",
+    "implied_volatility": "0.162035",
+    "price": "734.00",
+    "realized_volatility": "0.138203",
+    "unshifted_rv_date": "2026-07-10"
+   },
+   {
+    "date": "2026-06-11",
+    "implied_volatility": "0.159551",
+    "price": "735.00",
+    "realized_volatility": "0.187369",
+    "unshifted_rv_date": "2026-07-11"
+   },
+   {
+    "date": "2026-06-12",
+    "implied_volatility": "0.185080",
+    "price": "736.00",
+    "realized_volatility": "0.146307",
+    "unshifted_rv_date": "2026-07-12"
+   },
+   {
+    "date": "2026-06-15",
+    "implied_volatility": "0.163067",
+    "price": "739.00",
+    "realized_volatility": "0.186850",
+    "unshifted_rv_date": "2026-07-15"
+   },
+   {
+    "date": "2026-06-16",
+    "implied_volatility": "0.196330",
+    "price": "740.00",
+    "realized_volatility": "0.124038",
+    "unshifted_rv_date": "2026-07-16"
+   },
+   {
+    "date": "2026-06-17",
+    "implied_volatility": "0.198956",
+    "price": "741.00",
+    "realized_volatility": "0.128930",
+    "unshifted_rv_date": "2026-07-17"
+   },
+   {
+    "date": "2026-06-18",
+    "implied_volatility": "0.194896",
+    "price": "742.00",
+    "realized_volatility": "0.182891",
+    "unshifted_rv_date": "2026-07-18"
+   },
+   {
+    "date": "2026-06-19",
+    "implied_volatility": "0.149083",
+    "price": "743.00",
+    "realized_volatility": "0.147902",
+    "unshifted_rv_date": "2026-07-19"
+   },
+   {
+    "date": "2026-06-22",
+    "implied_volatility": "0.191446",
+    "price": "746.00",
+    "realized_volatility": "0.180204",
+    "unshifted_rv_date": "2026-07-22"
+   },
+   {
+    "date": "2026-06-23",
+    "implied_volatility": "0.149403",
+    "price": "747.00",
+    "realized_volatility": "0.182517",
+    "unshifted_rv_date": "2026-07-23"
+   },
+   {
+    "date": "2026-06-24",
+    "implied_volatility": "0.195019",
+    "price": "748.00",
+    "realized_volatility": "0.153991",
+    "unshifted_rv_date": "2026-07-24"
+   },
+   {
+    "date": "2026-06-25",
+    "implied_volatility": "0.171772",
+    "price": "749.00",
+    "realized_volatility": "0.102814",
+    "unshifted_rv_date": "2026-07-25"
+   },
+   {
+    "date": "2026-06-26",
+    "implied_volatility": "0.170920",
+    "price": "750.00",
+    "realized_volatility": "0.120253",
+    "unshifted_rv_date": "2026-07-26"
+   },
+   {
+    "date": "2026-06-29",
+    "implied_volatility": "0.191805",
+    "price": "753.00",
+    "realized_volatility": "0.152583",
+    "unshifted_rv_date": "2026-07-29"
+   },
+   {
+    "date": "2026-06-30",
+    "implied_volatility": "0.168517",
+    "price": "754.00",
+    "realized_volatility": "0.133496",
+    "unshifted_rv_date": "2026-07-30"
+   },
+   {
+    "date": "2026-07-01",
+    "implied_volatility": "0.141783",
+    "price": "755.00",
+    "realized_volatility": "0.183859",
+    "unshifted_rv_date": "2026-07-31"
+   },
+   {
+    "date": "2026-07-02",
+    "implied_volatility": "0.123466",
+    "price": "756.00",
+    "realized_volatility": "0.103773",
+    "unshifted_rv_date": "2026-08-01"
+   },
+   {
+    "date": "2026-07-03",
+    "implied_volatility": "0.197963",
+    "price": "757.00",
+    "realized_volatility": "0.106670",
+    "unshifted_rv_date": "2026-08-02"
+   },
+   {
+    "date": "2026-07-06",
+    "implied_volatility": "0.175107",
+    "price": "760.00",
+    "realized_volatility": "0.115721",
+    "unshifted_rv_date": "2026-08-05"
+   },
+   {
+    "date": "2026-07-07",
+    "implied_volatility": "0.168645",
+    "price": "761.00",
+    "realized_volatility": "0.127231",
+    "unshifted_rv_date": "2026-08-06"
+   },
+   {
+    "date": "2026-07-08",
+    "implied_volatility": "0.174016",
+    "price": "762.00",
+    "realized_volatility": "0.171692",
+    "unshifted_rv_date": "2026-08-07"
+   },
+   {
+    "date": "2026-07-09",
+    "implied_volatility": "0.178056",
+    "price": "763.00",
+    "realized_volatility": "0.154231",
+    "unshifted_rv_date": "2026-08-08"
+   },
+   {
+    "date": "2026-07-10",
+    "implied_volatility": "0.126520",
+    "price": "764.00",
+    "realized_volatility": "0.192683",
+    "unshifted_rv_date": "2026-08-09"
+   },
+   {
+    "date": "2026-07-13",
+    "implied_volatility": "0.155602",
+    "price": "767.00",
+    "realized_volatility": "0.191031",
+    "unshifted_rv_date": "2026-08-12"
+   },
+   {
+    "date": "2026-07-14",
+    "implied_volatility": "0.132943",
+    "price": "768.00",
+    "realized_volatility": "0.102117",
+    "unshifted_rv_date": "2026-08-13"
+   },
+   {
+    "date": "2026-07-15",
+    "implied_volatility": "0.131374",
+    "price": "769.00",
+    "realized_volatility": "0.118802",
+    "unshifted_rv_date": "2026-08-14"
+   },
+   {
+    "date": "2026-07-16",
+    "implied_volatility": "0.123569",
+    "price": "770.00",
+    "realized_volatility": "0.166032",
+    "unshifted_rv_date": "2026-08-15"
+   },
+   {
+    "date": "2026-07-17",
+    "implied_volatility": "0.134597",
+    "price": "771.00",
+    "realized_volatility": "0.175854",
+    "unshifted_rv_date": "2026-08-16"
+   },
+   {
+    "date": "2026-07-20",
+    "implied_volatility": "0.170773",
+    "price": "774.00",
+    "realized_volatility": "0.122660",
+    "unshifted_rv_date": "2026-08-19"
+   },
+   {
+    "date": "2026-07-21",
+    "implied_volatility": "0.148680",
+    "price": "775.00",
+    "realized_volatility": "0.165919",
+    "unshifted_rv_date": "2026-08-20"
+   },
+   {
+    "date": "2026-07-22",
+    "implied_volatility": "0.129048",
+    "price": "776.00",
+    "realized_volatility": "0.152148",
+    "unshifted_rv_date": "2026-08-21"
+   },
+   {
+    "date": "2026-07-23",
+    "implied_volatility": "0.173361",
+    "price": "777.00",
+    "realized_volatility": "0.156623",
+    "unshifted_rv_date": "2026-08-22"
+   },
+   {
+    "date": "2026-07-24",
+    "implied_volatility": "0.174646",
+    "price": "778.00",
+    "realized_volatility": "0.121734",
+    "unshifted_rv_date": "2026-08-23"
+   },
+   {
+    "date": "2026-07-27",
+    "implied_volatility": "0.185461",
+    "price": "781.00",
+    "realized_volatility": "0.130999",
+    "unshifted_rv_date": "2026-08-26"
+   },
+   {
+    "date": "2026-07-28",
+    "implied_volatility": "0.198577",
+    "price": "782.00",
+    "realized_volatility": "0.199509",
+    "unshifted_rv_date": "2026-08-27"
+   },
+   {
+    "date": "2026-07-29",
+    "implied_volatility": "0.190554",
+    "price": "783.00",
+    "realized_volatility": "0.125639",
+    "unshifted_rv_date": "2026-08-28"
+   },
+   {
+    "date": "2026-07-30",
+    "implied_volatility": "0.129723",
+    "price": "784.00",
+    "realized_volatility": "0.110472",
+    "unshifted_rv_date": "2026-08-29"
+   },
+   {
+    "date": "2026-07-31",
+    "implied_volatility": "0.160320",
+    "price": "785.00",
+    "realized_volatility": "0.181317",
+    "unshifted_rv_date": "2026-08-30"
+   },
+   {
+    "date": "2026-08-03",
+    "implied_volatility": "0.140936",
+    "price": "788.00",
+    "realized_volatility": "0.188442",
+    "unshifted_rv_date": "2026-09-02"
+   },
+   {
+    "date": "2026-08-04",
+    "implied_volatility": "0.174336",
+    "price": "789.00",
+    "realized_volatility": "0.193114",
+    "unshifted_rv_date": "2026-09-03"
+   },
+   {
+    "date": "2026-08-05",
+    "implied_volatility": "0.138265",
+    "price": "790.00",
+    "realized_volatility": "0.158804",
+    "unshifted_rv_date": "2026-09-04"
+   },
+   {
+    "date": "2026-08-06",
+    "implied_volatility": "0.125135",
+    "price": "791.00",
+    "realized_volatility": "0.156879",
+    "unshifted_rv_date": "2026-09-05"
+   },
+   {
+    "date": "2026-08-07",
+    "implied_volatility": "0.137906",
+    "price": "792.00",
+    "realized_volatility": "0.126529",
+    "unshifted_rv_date": "2026-09-06"
+   },
+   {
+    "date": "2026-08-10",
+    "implied_volatility": "0.170303",
+    "price": "795.00",
+    "realized_volatility": "0.148680",
+    "unshifted_rv_date": "2026-09-09"
+   },
+   {
+    "date": "2026-08-11",
+    "implied_volatility": "0.177509",
+    "price": "796.00",
+    "realized_volatility": "0.107409",
+    "unshifted_rv_date": "2026-09-10"
+   },
+   {
+    "date": "2026-08-12",
+    "implied_volatility": "0.130780",
+    "price": "797.00",
+    "realized_volatility": "0.194413",
+    "unshifted_rv_date": "2026-09-11"
+   },
+   {
+    "date": "2026-08-13",
+    "implied_volatility": "0.137896",
+    "price": "798.00",
+    "realized_volatility": "0.156584",
+    "unshifted_rv_date": "2026-09-12"
+   },
+   {
+    "date": "2026-08-14",
+    "implied_volatility": "0.148395",
+    "price": "799.00",
+    "realized_volatility": "0.164493",
+    "unshifted_rv_date": "2026-09-13"
+   },
+   {
+    "date": "2026-08-17",
+    "implied_volatility": "0.152633",
+    "price": "802.00",
+    "realized_volatility": "0.107365",
+    "unshifted_rv_date": "2026-09-16"
+   },
+   {
+    "date": "2026-08-18",
+    "implied_volatility": "0.120135",
+    "price": "803.00",
+    "realized_volatility": "0.117848",
+    "unshifted_rv_date": "2026-09-17"
+   },
+   {
+    "date": "2026-08-19",
+    "implied_volatility": "0.134110",
+    "price": "804.00",
+    "realized_volatility": "0.191153",
+    "unshifted_rv_date": "2026-09-18"
+   },
+   {
+    "date": "2026-08-20",
+    "implied_volatility": "0.183067",
+    "price": "805.00",
+    "realized_volatility": "0.133489",
+    "unshifted_rv_date": "2026-09-19"
+   },
+   {
+    "date": "2026-08-21",
+    "implied_volatility": "0.184706",
+    "price": "806.00",
+    "realized_volatility": "0.125794",
+    "unshifted_rv_date": "2026-09-20"
+   },
+   {
+    "date": "2026-08-24",
+    "implied_volatility": "0.193372",
+    "price": "809.00",
+    "realized_volatility": "0.111058",
+    "unshifted_rv_date": "2026-09-23"
+   },
+   {
+    "date": "2026-08-25",
+    "implied_volatility": "0.188099",
+    "price": "810.00",
+    "realized_volatility": "0.122990",
+    "unshifted_rv_date": "2026-09-24"
+   },
+   {
+    "date": "2026-08-26",
+    "implied_volatility": "0.181825",
+    "price": "811.00",
+    "realized_volatility": "0.155079",
+    "unshifted_rv_date": "2026-09-25"
+   },
+   {
+    "date": "2026-08-27",
+    "implied_volatility": "0.122262",
+    "price": "812.00",
+    "realized_volatility": "0.102661",
+    "unshifted_rv_date": "2026-09-26"
+   },
+   {
+    "date": "2026-08-28",
+    "implied_volatility": "0.149414",
+    "price": "813.00",
+    "realized_volatility": "0.130488",
+    "unshifted_rv_date": "2026-09-27"
+   },
+   {
+    "date": "2026-08-31",
+    "implied_volatility": "0.167891",
+    "price": "816.00",
+    "realized_volatility": "0.178998",
+    "unshifted_rv_date": "2026-09-30"
+   },
+   {
+    "date": "2026-09-01",
+    "implied_volatility": "0.188694",
+    "price": "817.00",
+    "realized_volatility": "0.102215",
+    "unshifted_rv_date": "2026-10-01"
+   },
+   {
+    "date": "2026-09-02",
+    "implied_volatility": "0.184103",
+    "price": "818.00",
+    "realized_volatility": "0.141876",
+    "unshifted_rv_date": "2026-10-02"
+   },
+   {
+    "date": "2026-09-03",
+    "implied_volatility": "0.127327",
+    "price": "819.00",
+    "realized_volatility": "0.106537",
+    "unshifted_rv_date": "2026-10-03"
+   },
+   {
+    "date": "2026-09-04",
+    "implied_volatility": "0.120514",
+    "price": "820.00",
+    "realized_volatility": "0.191797",
+    "unshifted_rv_date": "2026-10-04"
+   },
+   {
+    "date": "2026-09-07",
+    "implied_volatility": "0.125625",
+    "price": "823.00",
+    "realized_volatility": "0.103078",
+    "unshifted_rv_date": "2026-10-07"
+   },
+   {
+    "date": "2026-09-08",
+    "implied_volatility": "0.159988",
+    "price": "824.00",
+    "realized_volatility": "0.177140",
+    "unshifted_rv_date": "2026-10-08"
+   },
+   {
+    "date": "2026-09-09",
+    "implied_volatility": "0.120950",
+    "price": "825.00",
+    "realized_volatility": "0.142224",
+    "unshifted_rv_date": "2026-10-09"
+   },
+   {
+    "date": "2026-09-10",
+    "implied_volatility": "0.165433",
+    "price": "826.00",
+    "realized_volatility": "0.194497",
+    "unshifted_rv_date": "2026-10-10"
+   },
+   {
+    "date": "2026-09-11",
+    "implied_volatility": "0.177897",
+    "price": "827.00",
+    "realized_volatility": "0.178628",
+    "unshifted_rv_date": "2026-10-11"
+   },
+   {
+    "date": "2026-09-14",
+    "implied_volatility": "0.153678",
+    "price": "830.00",
+    "realized_volatility": "0.156429",
+    "unshifted_rv_date": "2026-10-14"
+   },
+   {
+    "date": "2026-09-15",
+    "implied_volatility": "0.142718",
+    "price": "831.00",
+    "realized_volatility": "0.135082",
+    "unshifted_rv_date": "2026-10-15"
+   },
+   {
+    "date": "2026-09-16",
+    "implied_volatility": "0.187586",
+    "price": "832.00",
+    "realized_volatility": "0.154502",
+    "unshifted_rv_date": "2026-10-16"
+   },
+   {
+    "date": "2026-09-17",
+    "implied_volatility": "0.197508",
+    "price": "833.00",
+    "realized_volatility": "0.151935",
+    "unshifted_rv_date": "2026-10-17"
+   },
+   {
+    "date": "2026-09-18",
+    "implied_volatility": "0.157575",
+    "price": "834.00",
+    "realized_volatility": "0.144599",
+    "unshifted_rv_date": "2026-10-18"
+   },
+   {
+    "date": "2026-09-21",
+    "implied_volatility": "0.170469",
+    "price": "837.00",
+    "realized_volatility": "0.133975",
+    "unshifted_rv_date": "2026-10-21"
+   },
+   {
+    "date": "2026-09-22",
+    "implied_volatility": "0.134730",
+    "price": "838.00",
+    "realized_volatility": "0.143858",
+    "unshifted_rv_date": "2026-10-22"
+   },
+   {
+    "date": "2026-09-23",
+    "implied_volatility": "0.191424",
+    "price": "839.00",
+    "realized_volatility": "0.165079",
+    "unshifted_rv_date": "2026-10-23"
+   },
+   {
+    "date": "2026-09-24",
+    "implied_volatility": "0.120215",
+    "price": "840.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-09-25",
+    "implied_volatility": "0.192265",
+    "price": "841.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-09-28",
+    "implied_volatility": "0.124516",
+    "price": "844.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-09-29",
+    "implied_volatility": "0.196811",
+    "price": "845.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-09-30",
+    "implied_volatility": "0.179472",
+    "price": "846.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-01",
+    "implied_volatility": "0.130311",
+    "price": "847.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-02",
+    "implied_volatility": "0.148134",
+    "price": "848.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-05",
+    "implied_volatility": "0.138457",
+    "price": "851.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-06",
+    "implied_volatility": "0.160368",
+    "price": "852.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-07",
+    "implied_volatility": "0.177293",
+    "price": "853.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-08",
+    "implied_volatility": "0.173391",
+    "price": "854.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-09",
+    "implied_volatility": "0.120154",
+    "price": "855.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-12",
+    "implied_volatility": "0.142021",
+    "price": "858.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-13",
+    "implied_volatility": "0.182695",
+    "price": "859.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-14",
+    "implied_volatility": "0.161679",
+    "price": "860.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-15",
+    "implied_volatility": "0.121501",
+    "price": "861.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-16",
+    "implied_volatility": "0.190233",
+    "price": "862.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-19",
+    "implied_volatility": "0.121212",
+    "price": "865.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-20",
+    "implied_volatility": "0.166826",
+    "price": "866.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-21",
+    "implied_volatility": "0.197537",
+    "price": "867.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-22",
+    "implied_volatility": "0.179150",
+    "price": "868.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
+   },
+   {
+    "date": "2026-10-23",
+    "implied_volatility": "0.157157",
+    "price": "869.00",
+    "realized_volatility": null,
+    "unshifted_rv_date": null
    }
   ],
   "stale": [

@@ -450,7 +450,7 @@ matrix.absent        The feed returned no value for this pair.
 matrix.avg           Sector ETF average {r} over {n} pairs.
 matrix.site          Site's Nasdaq-100 implied correlation {i}, realised {r}; different baskets.
 character.first      Movers start after the second night this table is read.
-character.unshaped   The feed's character table has not been read by the shape probe yet.
+character.unshaped   The feed's character table came without a column this page needs.
 character.def        Half-life: sessions for a volatility shock to halve.
 character.hurst      Hurst above 0.5 persists; below 0.5 reverts.
 xcheck.what          The feed's own figures, checked against the site's engine.
