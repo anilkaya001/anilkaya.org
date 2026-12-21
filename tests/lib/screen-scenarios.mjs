@@ -29,7 +29,9 @@ export function said(k, cell) {
 const TAIL = { usd: "", cap: "", pct: "%", vol: "%", adv: "%", pts: " pts", tpts: " pts", bp: " bp", advx: "\u00d7", x: "\u00d7", rx: "\u00d7", pctl: "", idx: "", sess: "", days: "", tday: "" };
 const whole = (k, cell) => { const m = measureOf(k), text = said(k, cell); return cell === null ? DASH : m.kind === "cap" ? (text[0] === "<" ? text : "$" + text) : text + TAIL[m.kind]; };
 
-const book = () => { const bad = [], count = { n: 0 }; const must = (c, m) => { count.n++; if (!c) bad.push(m); return c; }; const same = (a, b, m) => { const x = JSON.stringify(a), y = JSON.stringify(b); return must(x === y, `${m}: ${x.slice(0, 160)} is not ${y.slice(0, 160)}`); }; return { bad, count, must, same }; };
+let open = null;
+export const failedSoFar = () => (open ? open.bad : []);
+const book = () => { const bad = [], count = { n: 0 }; const must = (c, m) => { count.n++; if (!c) bad.push(m); return c; }; const same = (a, b, m) => { const x = JSON.stringify(a), y = JSON.stringify(b); return must(x === y, `${m}: ${x.slice(0, 160)} is not ${y.slice(0, 160)}`); }; return (open = { bad, count, must, same }); };
 
 const rowsOf = (page) => page.evaluate(() => [...document.querySelectorAll("#scRows tr")].filter((r) => r._i >= 0).sort((a, b) => a.getAttribute("aria-rowindex") - b.getAttribute("aria-rowindex")).map((r) => ({
   at: Number(r.getAttribute("aria-rowindex")) - 2, t: r.querySelector(".sc-tk").textContent, href: r.querySelector(".sc-tk").getAttribute("href"), on: r.getAttribute("aria-selected") === "true",
@@ -90,6 +92,7 @@ async function rest(browser, o) {
   b.same(st.rows, String(WORLD.u.n + 1), "the grid says how many rows it holds");
   b.same(rows.slice(0, 20).map((r) => r.t), want.slice(0, 20), "at rest the largest names lead");
   b.must(rows.length < 60, `only the rows near the view are in the page, not ${rows.length}`);
+  b.same([...new Set(rows.map((r) => r.tall))], [32], "a row is 32 px tall");
   for (const r of rows.slice(0, 14)) {
     const i = WORLD.u.t.indexOf(r.t);
     for (const [k, text] of Object.entries(r.cells)) b.same(text, said(k, TRUTH.cells[k][i]), `${r.t} prints its ${k}`);
@@ -125,6 +128,7 @@ async function brush(browser, o) {
   let y = h.y + 10;
   await page.mouse.move(h.x + h.w * 0.5, y);
   await page.mouse.down();
+  await page.mouse.move(h.x + h.w * 0.5 + 1, y);
   await page.mouse.up();
   await quiet(page);
   b.same((await stateOf(page)).chips, [], "a press without a drag sets nothing");
@@ -357,6 +361,7 @@ async function address(browser, o) {
   await page.goBack();
   await quiet(page);
   await quiet(page);
+  b.same(await page.evaluate(() => location.pathname), "/flows/screen/", "Back stays on the page");
   b.same((await stateOf(page)).count, third.count, "Back undoes one step, the sort");
   b.same((await rowsOf(page)).slice(0, 10).map((r) => r.t), namesOf("IV percentile under 70", sort).slice(0, 10), "to the order before it");
   await page.goBack();
@@ -399,6 +404,8 @@ async function table(browser, o) {
   rows = await rowsOf(page);
   b.same(rows.map((r) => r.t), want.slice(rows[0].at, rows[0].at + rows.length), "a scroll lands on the right rows");
   b.must(rows[0].at * 32 <= 1800 && rows[rows.length - 1].at * 32 >= 1800 + 600, "and fills the view");
+  await page.evaluate(() => { document.getElementById("scRows").scrollTop = 2120; });
+  await page.waitForTimeout(400);
   b.same(await page.evaluate(() => { const l = [...document.querySelectorAll("#scRows tr")].filter((r) => r._i >= 0).map((r) => Number(r.getAttribute("aria-rowindex"))); return l.every((v, i) => !i || v > l[i - 1]); }), true, "once still, the page's order is the order read aloud");
   await page.keyboard.press("Home");
   await quiet(page);
@@ -418,7 +425,7 @@ async function peek(browser, o) {
   const b = book(), filter = "Technology or Energy or Healthcare, IV percentile under 80", s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash: "q=" + encodeURIComponent(filter) }), { page } = s, want = namesOf(filter);
   await page.waitForFunction(() => document.querySelector("#scPkT"), null, { timeout: 5000 });
   const pass = answer(TRUTH, filtersOf(filter)).pass;
-  const lines = () => page.evaluate(() => [...document.querySelectorAll("#scPeek .sc-p")].map((p) => ({ n: p.querySelector(".n").textContent, v: p.querySelector(".v").textContent, dot: p.querySelector(".dt").hidden ? null : Number(p.querySelector(".dt").style.getPropertyValue("--p")), set: p.querySelector(".md").hidden ? null : Number(p.querySelector(".md").style.getPropertyValue("--p")), gone: p.hasAttribute("data-gone"), why: p.title, tr: p.querySelector(".tr").getBoundingClientRect().width })));
+  const lines = () => page.evaluate(() => [...document.querySelectorAll("#scPeek .sc-p")].map((p) => ({ n: p.querySelector(".n").textContent, v: p.querySelector(".v").textContent, dot: p.querySelector(".dt").hidden ? null : Number(p.querySelector(".dt").style.getPropertyValue("--p")), set: p.querySelector(".md").hidden ? null : Number(p.querySelector(".md").style.getPropertyValue("--p")), gone: p.hasAttribute("data-gone"), why: p.title, said: p.querySelector(".visually-hidden").textContent, tr: p.querySelector(".tr").getBoundingClientRect().width })));
   const spot = (pc) => Math.min(1, Math.max(0, (pc - 5) / 90));
   const pcOf = (k, i) => Math.round(100 * shareAtOrBelow(TRUTH.cells[k], TRUTH.cells[k][i]));
   const middle = (k) => { const l = pass.filter((i) => TRUTH.cells[k][i] !== null).map((i) => pcOf(k, i)).sort((x, y) => x - y); return l.length ? l[Math.ceil(l.length / 2) - 1] : null; };
@@ -446,6 +453,13 @@ async function peek(browser, o) {
   b.must(kin.length === Math.min(5, mine.size) && kin.every(([k]) => mine.has(WORLD.rel.t.indexOf(k))), `the strongest related names, not ${kin}`);
   b.must(kin.every(([, r], q) => !q || Number(r) <= Number(kin[q - 1][1])), "strongest first");
   b.same(await page.evaluate(() => document.querySelector(".sc-open").getAttribute("href")), "/flows/ticker/?t=" + t, "Open goes to the name's page");
+  const bare = want.findIndex((x, q) => q > 3 && ["im30", "rd"].every((k) => TRUTH.cells[k][WORLD.u.t.indexOf(x)] === null)), REASONS = { im30: "the feed gave no value", rd: "no report with a stated hour" };
+  await page.focus("#scT");
+  for (let q = 3; q < bare; q++) await page.keyboard.press("ArrowDown");
+  await quiet(page);
+  const two = await lines();
+  b.same((await stateOf(page)).peek, want[bare], "a name that lacks two figures");
+  for (const [k, reason] of Object.entries(REASONS)) { const l = two[OPEN.findIndex((m) => m.k === k)]; b.same([l.v, l.gone, l.dot, l.why, l.said], [DASH, true, null, reason, ", " + reason], `its ${k} is a dash with the reason`); }
   const out = WORLD.u.t.find((x) => !want.includes(x));
   await page.fill("#scQ", out);
   await page.keyboard.press("Enter");
@@ -561,66 +575,82 @@ async function phone(browser, o) {
   return finish(b, s);
 }
 
-async function states(browser, o) {
-  const b = book(), J = (body, status = 200, headers = {}) => ({ status, contentType: "application/json", headers, body: JSON.stringify(body) });
+async function states(browser, o, { pick = null } = {}) {
+  const b = book(), wants = (name) => !pick || pick.includes(name), J = (body, status = 200, headers = {}) => ({ status, contentType: "application/json", headers, body: JSON.stringify(body) });
   const say = async (answers, extra = {}) => { const s = await openScreen(browser, { ...o, world: WORLD, size: DESK, answers, ...extra }); await quiet(s.page); return s; };
   const none = (page) => page.evaluate(() => [document.getElementById("sc").dataset.state, document.getElementById("scNone").innerText.replace(/\s+/g, " ").trim(), document.getElementById("scNone").hidden]);
-  let s = await say({ "/api/flows/universe": () => J({ status: "pending" }) });
-  b.same(await none(s.page), ["pending", "The nightly universe has not been written yet.", false], "a night not written yet says so");
-  await finish(b, s);
-  s = await say({ "/api/flows/universe": (u, n) => (n === 1 ? J({}, 503) : null) || J(WORLD.u) });
-  b.same(await none(s.page), ["failed", "The nightly universe did not load. Retry", false], "a failed read says so and offers another");
-  await s.page.click("#scNone button");
-  await counted(s.page, WORLD.u.n, b.bad, "the names after Retry");
-  await finish(b, s);
-  s = await say({ "/api/flows/universe": () => J({ v: 1, status: "unavailable", n: 0, t: [], sectors: [], sec: [], units: {}, cols: {}, counts: {} }) });
-  b.same((await none(s.page))[1], "The nightly universe holds no names.", "an empty universe says so");
-  await finish(b, s);
-  const probe = WORLD.rel.t[3];
-  s = await say({ "/api/flows/relations": () => J({}, 503) }, { hash: `q=Moves+with+${probe},+Energy` });
-  await s.page.waitForFunction(() => /did not load/.test((document.querySelector(".sc-chip .sc-ct") || {}).title || ""), null, { timeout: 5000 }).catch(() => b.bad.push("a filter that cannot apply never says why"));
-  let st = await stateOf(s.page);
-  b.same(st.chips.map((c) => c.off), [true, false], "a filter whose data did not load is struck out");
-  b.same(st.count, `${namesOf("Energy").length} of ${WORLD.u.n} names`, "and cuts nothing");
-  await finish(b, s);
-  s = await say({}, { hash: `q=Moves+with+${probe}` });
-  await counted(s.page, namesOf(`Moves with ${probe}`).length, b.bad, "the names that move with one");
-  await finish(b, s);
-  s = await say({}, { hash: "q=ADX+over+20,+Energy" });
-  st = await stateOf(s.page);
-  b.must(st.chips[0].off && /not published/.test(st.chips[0].why) && st.count === `${namesOf("Energy").length} of ${WORLD.u.n} names`, "a measure the run shed is struck out with its reason");
-  await finish(b, s);
-  s = await say({ "/api/flows/names": () => J({}, 503) });
-  await s.page.waitForFunction(() => !document.querySelector("#scHead .c-nm"), null, { timeout: 5000 }).catch(() => b.bad.push("the company column stays though no name can be read"));
-  await finish(b, s);
-  const empty = "IV percentile under 5, Energy, Up more than 6%, Short interest over 25%";
-  s = await say({}, { hash: "q=" + encodeURIComponent(empty) });
-  const ans = answer(TRUTH, filtersOf(empty)), best = Math.max(...ans.others.map((x) => x.length));
-  b.same(ans.pass.length, 0, "the test's own screen is empty");
-  const got = await none(s.page);
-  b.must(got[1].startsWith("No name passes every filter.") && got[1].endsWith(best ? `, ${best} ${best === 1 ? "does" : "do"}` : "Clear every filter"), `an empty set names the filter that costs most: ${got[1]}`);
-  b.same(await s.page.evaluate(() => [...document.querySelectorAll("#scPeek .sc-sm b")].map((x) => Number(x.textContent))), ans.sets.map((x) => x.size), "and the pane says what each leaves alone");
-  await finish(b, s);
+  const probe = WORLD.rel.t[3], only = `${namesOf("Energy").length} of ${WORLD.u.n} names`;
+  if (wants("pending")) {
+    const s = await say({ "/api/flows/universe": () => J({ status: "pending" }) });
+    b.same(await none(s.page), ["pending", "The nightly universe has not been written yet.", false], "a night not written yet says so");
+    await finish(b, s);
+  }
+  if (wants("failed")) {
+    const s = await say({ "/api/flows/universe": (u, n) => (n === 1 ? J({}, 503) : null) || J(WORLD.u) });
+    b.same(await none(s.page), ["failed", "The nightly universe did not load. Retry", false], "a failed read says so and offers another");
+    if (await s.page.locator("#scNone button").count()) await s.page.click("#scNone button");
+    await counted(s.page, WORLD.u.n, b.bad, "the names after Retry");
+    await finish(b, s);
+  }
+  if (wants("empty")) {
+    const s = await say({ "/api/flows/universe": () => J({ v: 1, status: "unavailable", n: 0, t: [], sectors: [], sec: [], units: {}, cols: {}, counts: {} }) });
+    b.same((await none(s.page))[1], "The nightly universe holds no names.", "an empty universe says so");
+    await finish(b, s);
+  }
+  if (wants("relations")) {
+    let s = await say({ "/api/flows/relations": () => J({}, 503) }, { hash: `q=Moves+with+${probe},+Energy` });
+    await s.page.waitForFunction(() => /did not load/.test((document.querySelector(".sc-chip .sc-ct") || {}).title || ""), null, { timeout: 5000 }).catch(() => b.bad.push("a filter that cannot apply never says why"));
+    const st = await stateOf(s.page);
+    b.same(st.chips.map((c) => c.off), [true, false], "a filter whose data did not load is struck out");
+    b.same(st.count, only, "and cuts nothing");
+    await finish(b, s);
+    s = await say({}, { hash: `q=Moves+with+${probe}` });
+    await counted(s.page, namesOf(`Moves with ${probe}`).length, b.bad, "the names that move with one");
+    await finish(b, s);
+  }
+  if (wants("shed")) {
+    const s = await say({}, { hash: "q=ADX+over+20,+Energy" }), st = await stateOf(s.page);
+    b.must(st.chips[0].off && /not published/.test(st.chips[0].why) && st.count === only, "a measure the run shed is struck out with its reason");
+    await finish(b, s);
+  }
+  if (wants("unnamed")) {
+    const s = await say({ "/api/flows/names": () => J({}, 503) });
+    await s.page.waitForFunction(() => !document.querySelector("#scHead .c-nm"), null, { timeout: 5000 }).catch(() => b.bad.push("the company column stays though no name can be read"));
+    await finish(b, s);
+  }
+  if (wants("nobody")) {
+    const empty = "IV percentile under 5, Energy, Up more than 6%, Short interest over 25%", s = await say({}, { hash: "q=" + encodeURIComponent(empty) });
+    const ans = answer(TRUTH, filtersOf(empty)), best = Math.max(...ans.others.map((x) => x.length)), got = await none(s.page);
+    b.same(ans.pass.length, 0, "the test's own screen is empty");
+    b.must(got[1].startsWith("No name passes every filter.") && got[1].endsWith(best ? `, ${best} ${best === 1 ? "does" : "do"}` : "Clear every filter"), `an empty set names the filter that costs most: ${got[1]}`);
+    b.same(await s.page.evaluate(() => [...document.querySelectorAll("#scPeek .sc-sm b")].map((x) => Number(x.textContent))), ans.sets.map((x) => x.size), "and the pane says what each leaves alone");
+    await finish(b, s);
+  }
   return b;
 }
 
-async function live(browser, o) {
-  const b = book(), wide = { ...o, world: WORLD, size: [1920, 1080] }, F = WORLD.strips.rows, J = (body, state) => ({ contentType: "application/json", headers: freshHeaders(state), body: JSON.stringify(body) });
-  let s = await openScreen(browser, wide);
-  await until(s.page, () => document.querySelector("#scHead .c-live"), null, "the live column", b.bad);
-  let st = await stateOf(s.page), rows = await rowsOf(s.page);
-  b.must(st.heads.some((h) => h.k === "live" && h.text === "Live 21:41 TRT"), `live prices are labelled with their time: ${(st.heads.find((h) => h.k === "live") || {}).text}`);
-  for (const r of rows.slice(0, 12)) {
-    const q = F[r.t], pct = q ? (Math.round(Math.abs(q[1]) * 1e4) / 100).toFixed(2) + "%" : "";
-    b.same(r.live, q ? `${q[0].toFixed(2)} ${/[1-9]/.test(pct) ? (q[1] < 0 ? MINUS : "+") : ""}${pct}` : DASH, `${r.t}'s live price`);
-    b.same(r.cells.px, said("px", TRUTH.cells.px[WORLD.u.t.indexOf(r.t)]), `${r.t}'s close stays the nightly's`);
+async function live(browser, o, { pick = null } = {}) {
+  const b = book(), wants = (name) => !pick || pick.includes(name), wide = { ...o, world: WORLD, size: [1920, 1080] }, F = WORLD.strips.rows, J = (body, state) => ({ contentType: "application/json", headers: freshHeaders(state), body: JSON.stringify(body) });
+  let s;
+  if (wants("live")) {
+    s = await openScreen(browser, wide);
+    await until(s.page, () => document.querySelector("#scHead .c-live"), null, "the live column", b.bad);
+    const st = await stateOf(s.page), rows = await rowsOf(s.page);
+    b.must(st.heads.some((h) => h.k === "live" && h.text === "Live 21:41 TRT"), `live prices are labelled with their time: ${(st.heads.find((h) => h.k === "live") || {}).text}`);
+    for (const r of rows.slice(0, 12)) {
+      const q = F[r.t], pct = q ? (Math.round(Math.abs(q[1]) * 1e4) / 100).toFixed(2) + "%" : "";
+      b.same(r.live, q ? `${q[0].toFixed(2)} ${/[1-9]/.test(pct) ? (q[1] < 0 ? MINUS : "+") : ""}${pct}` : DASH, `${r.t}'s live price`);
+      b.same(r.cells.px, said("px", TRUTH.cells.px[WORLD.u.t.indexOf(r.t)]), `${r.t}'s close stays the nightly's`);
+    }
+    await finish(b, s);
   }
-  await finish(b, s);
-  s = await openScreen(browser, { ...wide, answers: { "/api/flows/lk": () => J(WORLD.strips, "closed") } });
-  await until(s.page, () => document.querySelector("#scHead .c-live"), null, "the closed session's column", b.bad);
-  b.must((await stateOf(s.page)).heads.some((h) => h.k === "live" && h.text === "Latest Aug 25"), "a closed session is not called live");
-  await finish(b, s);
-  for (const [why, body, state] of [["stale", WORLD.strips, "stale"], ["of the nightly's own session", { ...WORLD.strips, session: WORLD.u.sessionDate }, "live"], ["pending", { status: "pending" }, "pending"]]) {
+  if (wants("closed")) {
+    s = await openScreen(browser, { ...wide, answers: { "/api/flows/lk": () => J(WORLD.strips, "closed") } });
+    await until(s.page, () => document.querySelector("#scHead .c-live"), null, "the closed session's column", b.bad);
+    b.must((await stateOf(s.page)).heads.some((h) => h.k === "live" && h.text === "Latest Aug 25"), "a closed session is not called live");
+    await finish(b, s);
+  }
+  if (wants("none")) for (const [why, body, state] of [["stale", WORLD.strips, "stale"], ["of the nightly's own session", { ...WORLD.strips, session: WORLD.u.sessionDate }, "live"], ["pending", { status: "pending" }, "pending"]]) {
     s = await openScreen(browser, { ...wide, answers: { "/api/flows/lk": () => J(body, state) } });
     for (let i = 0; i < 40 && !s.asked.some((x) => x.startsWith("/api/flows/lk")); i++) await s.page.waitForTimeout(100);
     b.must(s.asked.some((x) => x.startsWith("/api/flows/lk")), `the ${why} row was asked for`);
@@ -678,15 +708,15 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
   return b;
 }
 
-async function access(browser, o, { axe } = {}) {
-  const b = book();
+async function access(browser, o, { axe, pick = null } = {}) {
+  const b = book(), wants = (name) => !pick || pick.includes(name);
   const audit = async (page, where, skip = []) => {
     if (!axe) return;
     await page.evaluate(axe);
     const found = await page.evaluate((off) => window.axe.run(document.getElementById("flowsMain") || document.body, { rules: Object.fromEntries(off.map((r) => [r, { enabled: false }])), resultTypes: ["violations"] }).then((r) => r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")}`)), skip);
     b.same(found, [], `axe finds nothing ${where}`);
   };
-  for (const [size, touch] of [[DESK, false], [PHONE, true]]) {
+  if (wants("axe")) for (const [size, touch] of [[DESK, false], [PHONE, true]]) {
     const s = await openScreen(browser, { ...o, world: WORLD, size, touch, design: false, hash: "q=IV+percentile+under+50,+Energy" }), { page } = s;
     await page.waitForTimeout(500);
     await audit(page, `at ${size.join("x")}`);
@@ -695,29 +725,34 @@ async function access(browser, o, { axe } = {}) {
     b.same(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length), 0, "nothing moves under reduced motion");
     await finish(b, s);
   }
-  const s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash: "q=IV+percentile+under+50&x=vrp&y=ivp" }), { page } = s;
-  await until(page, () => document.getElementById("scMapC"), null, "the scatter", b.bad);
-  const rings = [];
-  await page.focus("#scQ");
-  for (let i = 0; i < 24; i++) {
-    await page.keyboard.press("Tab");
-    const r = await page.evaluate(() => { const e = document.activeElement; if (!e || !e.closest("#sc")) return null; const c = getComputedStyle(e); return [e.id || e.className, c.outlineStyle !== "none" || /inset|0px 0px 0px/.test(c.boxShadow) || e.matches(".sc-t"), e.getAttribute("aria-label") || e.textContent.trim() || e.title]; });
-    if (r) rings.push(r);
+  if (wants("keys")) {
+    const s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash: "q=IV+percentile+under+50&x=vrp&y=ivp" }), { page } = s;
+    await until(page, () => document.getElementById("scMapC"), null, "the scatter", b.bad);
+    const rings = [];
+    await page.focus("#scQ");
+    for (let i = 0; i < 24; i++) {
+      await page.keyboard.press("Tab");
+      const r = await page.evaluate(() => { const e = document.activeElement; if (!e || !e.closest("#sc")) return null; const c = getComputedStyle(e); return [e.id || e.className, c.outlineStyle !== "none" || /inset|0px 0px 0px/.test(c.boxShadow) || e.matches(".sc-t"), e.getAttribute("aria-label") || e.textContent.trim() || e.title]; });
+      if (r) rings.push(r);
+    }
+    b.must(rings.length > 12, `the keyboard reaches the page's parts: ${rings.length}`);
+    b.same(rings.filter((r) => !r[1]).map((r) => r[0]), [], "each control shows its focus");
+    b.same(rings.filter((r) => !r[2]).map((r) => r[0]), [], "and has a name");
+    b.must(await page.evaluate(() => { const t = document.getElementById("scT"); return t.tagName === "TABLE" && t.getAttribute("role") === "grid" && t.querySelectorAll("thead th[scope=col]").length > 5; }), "the table is a table");
+    await until(page, () => /names pass\./.test(document.getElementById("scStatus").textContent), null, "the count said aloud", b.bad);
+    await finish(b, s);
   }
-  b.must(rings.length > 12, `the keyboard reaches the page's parts: ${rings.length}`);
-  b.same(rings.filter((r) => !r[1]).map((r) => r[0]), [], "each control shows its focus");
-  b.same(rings.filter((r) => !r[2]).map((r) => r[0]), [], "and has a name");
-  b.must(await page.evaluate(() => { const t = document.getElementById("scT"); return t.tagName === "TABLE" && t.getAttribute("role") === "grid" && t.querySelectorAll("thead th[scope=col]").length > 5; }), "the table is a table");
-  await until(page, () => /names pass\./.test(document.getElementById("scStatus").textContent), null, "the count said aloud", b.bad);
-  await finish(b, s);
-  const f = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash: "q=IV+percentile+under+50&x=vrp&y=ivp", scheme: { forcedColors: "active" } });
-  await until(f.page, () => document.getElementById("scMapC") && document.getElementById("scMapC").width > 300, null, "the scatter in forced colours", b.bad);
-  await f.page.focus("#scT");
-  await f.page.keyboard.press("ArrowDown");
-  await barsOf(f.page, "ivp");
-  const seen = await f.page.evaluate(() => { const c = document.querySelector('.sc-m[data-k="ivp"] canvas'), px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 200) ink++; const back = (e) => getComputedStyle(e).backgroundColor, root = getComputedStyle(document.body).backgroundColor; return { ink, dot: back(document.querySelector(".sc-p .dt:not([hidden])")) !== root, hand: getComputedStyle(document.querySelector('.sc-m[data-on] .sc-th'), "::before").backgroundColor !== root, row: getComputedStyle(document.querySelector('#scRows tr[aria-selected="true"]')).outlineStyle }; });
-  b.must(seen.ink > 200 && seen.dot && seen.hand && seen.row === "solid", `forced colours keep the bars, the dots, the handles and the row in focus: ${JSON.stringify(seen)}`);
-  return finish(b, f);
+  if (wants("forced")) {
+    const f = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash: "q=IV+percentile+under+50&x=vrp&y=ivp", scheme: { forcedColors: "active" } });
+    await until(f.page, () => document.getElementById("scMapC") && document.getElementById("scMapC").width > 300, null, "the scatter in forced colours", b.bad);
+    await f.page.focus("#scT");
+    await f.page.keyboard.press("ArrowDown");
+    await barsOf(f.page, "ivp");
+    const seen = await f.page.evaluate(() => { const c = document.querySelector('.sc-m[data-k="ivp"] canvas'), px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 200) ink++; const back = (e) => getComputedStyle(e).backgroundColor, root = getComputedStyle(document.body).backgroundColor; return { ink, dot: back(document.querySelector(".sc-p .dt:not([hidden])")) !== root, hand: getComputedStyle(document.querySelector('.sc-m[data-on] .sc-th'), "::before").backgroundColor !== root, row: getComputedStyle(document.querySelector('#scRows tr[aria-selected="true"]')).outlineStyle }; });
+    b.must(seen.ink > 200 && seen.dot && seen.hand && seen.row === "solid", `forced colours keep the bars, the dots, the handles and the row in focus: ${JSON.stringify(seen)}`);
+    await finish(b, f);
+  }
+  return b;
 }
 
 export const SCENARIOS = Object.freeze({ rest, brush, thumbs, words, sorting, address, table, peek, scatter, phone, states, live, hostile, fit, access });

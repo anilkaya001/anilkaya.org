@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { launch } from "./lib/browser.mjs";
+import { ROOT } from "./lib/screen-page.mjs";
+import { SCENARIOS, failedSoFar } from "./lib/screen-scenarios.mjs";
+import { applyTransforms } from "./truth/mutants.mjs";
+
+const PART = (() => { const m = /^--part=(\d+)\/(\d+)$/.exec(process.argv[2] || ""); return m ? [Number(m[1]) - 1, Number(m[2])] : [0, 1]; })();
+const ONLY = process.env.PLANT_ONLY ? new RegExp(process.env.PLANT_ONLY) : null;
+const FILES = { rail: "/assets/js/flows-screen-rail.js", table: "/assets/js/flows-screen-table.js", peek: "/assets/js/flows-screen-peek.js", page: "/assets/js/flows-screen.js", scatter: "/assets/js/flows-screen-scatter.js", sheet: "/assets/css/flows-screen.css" };
+const source = Object.fromEntries(Object.entries(FILES).map(([k, f]) => [k, fs.readFileSync(path.join(ROOT, f), "utf8")]));
+const D = { sizes: [[1440, 820]], designs: [true] }, M = { sizes: [[390, 844]], designs: [false] };
+
+const PLANTS = [
+  ["bars stand by count, not by its root", "rail", [["Math.sqrt(v / peak) * tall", "(v / peak) * tall"]], "rest"],
+  ["a slider says no words", "rail", [['node.setAttribute("aria-valuetext", v === null ? none : ctx.said(r.k, v));', ""]], "rest"],
+  ["the bright bars are every name's", "rail", [["(b) => counts[base + b], peak, ink.on", "(b) => r.col.all[b], peak, ink.on"]], "brush"],
+  ["names outside the band look chosen", "rail", [["(within(b) ? 0 : counts[base + b]), peak, ink.out", "(within(b) ? 0 : counts[base + b]), peak, ink.pick"]], "brush"],
+  ["a brush always starts at the left", "rail", [['if (way === "new") apply(from, p);', 'if (way === "new") apply(0, p);']], "brush"],
+  ["the edge is a limit", "rail", [["EDGE = 2.5", "EDGE = -9"]], "brush"],
+  ["a cancelled drag stays", "rail", [["if (keep) ctx.commit(); else ctx.revert();", "ctx.commit();"]], "brush"],
+  ["a press sets a filter", "rail", [["Math.abs(e.clientX - drag.x) < 3", "Math.abs(e.clientX - drag.x) < 0"]], "brush"],
+  ["a handle drags both limits", "rail", [['else if (way === "lo") apply(p, z);', 'else if (way === "lo") apply(p, z + p - a);']], "brush"],
+  ["every slider is a tab stop", "rail", [["node.tabIndex = x === r ? 0 : -1", "node.tabIndex = 0"]], "thumbs"],
+  ["End does nothing", "rail", [['put(lo, e.key === "End" ? null : lo)', "put(lo, hi)"]], "thumbs"],
+  ["the slider says its old value", "rail", [['node.setAttribute("aria-valuenow", String(v === null ? end : clamp(v, least, most)));', 'if (!node.hasAttribute("aria-valuenow") || v === null) node.setAttribute("aria-valuenow", String(end));']], "thumbs"],
+
+  ["the bar is upside down", "table", [["col.rank[i].toFixed(2)", "(1 - col.rank[i]).toFixed(2)"]], "rest"],
+  ["an absent value prints a zero", "table", [['put(td._x, gone ? "\\u2014" : ctx.bare(c.k, i));', 'put(td._x, gone ? "0" : ctx.bare(c.k, i));']], "rest"],
+  ["a fall is green", "table", [['v > 0 ? "up" : v < 0 ? "down" : ""', 'v < 0 ? "up" : v > 0 ? "down" : ""']], "rest"],
+  ["every row is in the page", "table", [["Math.ceil(high / tall) + OVER * 2", "rows.length"]], "rest"],
+  ["a row that stays is not moved", "table", [["if (tr._at !== at) {", "if (tr._at < 0) {"]], "brush"],
+  ["a scroll shows rows further on", "table", [["Math.floor(seen / tall) - OVER", "Math.floor(seen / tall) + OVER"]], "table"],
+  ["the list ends early", "table", [["translateY(${deep + under() - 1}px)", "translateY(${deep / 2}px)"]], "table"],
+  ["the row in focus is not told", "table", [['table.setAttribute("aria-activedescendant", tr.id);', ""]], "table"],
+  ["the reading order stays shuffled", "table", [["else body.insertBefore(tr, next);", ""]], "table"],
+  ["shift sorts alone", "table", [["ctx.sortBy(key, e.shiftKey)", "ctx.sortBy(key, false)"]], "sorting"],
+  ["a company is written as markup", "table", [['put(td._x, ctx.company(i) || "");', 'td.innerHTML = ctx.company(i) || "";']], "hostile"],
+  ["the phone's row shows the cap whatever the sort", "table", [["[ctx.state.sort[0].k, ...play].find(own)", '["mcap"].find(own)']], "phone"],
+
+  ["the dot stands on the whole range", "peek", [["(pc - 5) / 90", "pc / 100"]], "peek"],
+  ["an absent measure gives no reason", "peek", [["tip = gone ? ctx.why(m.k, i) : m.def", "tip = m.def"]], "peek"],
+  ["the set's median is the name's", "peek", [["if (some) place(line.set, \"--p\", spot(p.median));", "if (some) place(line.set, \"--p\", spot(50));"]], "peek"],
+
+  ["words write the address as they are typed", "page", [["    state.draft = got.filters;\n    offer(q, got);", "    state.filters = got.filters;\n    write(true);\n    offer(q, got);"]], "words"],
+  ["unknown words vanish", "page", [['    $("scQ").value = rest;\n', '    $("scQ").value = "";\n']], "words"],
+  ["a chip counts every name", "page", [["ctx.run.without[j] - ctx.run.n) : \"\")", "ctx.run.without[j]) : \"\")"]], "brush"],
+  ["every move paints at once", "page", [["if (frame) return; frame = requestAnimationFrame(() => { frame = 0; paint(keep); });", "paint(keep);"]], "brush"],
+  ["Back leaves the page", "page", [['history.pushState(null, "", url)', 'history.replaceState(null, "", url)']], "address"],
+  ["the cookie is everyone's", "page", [['"; Path=/flows; SameSite=Lax"', '"; Path=/; SameSite=Lax"']], "address"],
+  ["the cookie wins over the address", "page", [["restore(location.hash.length > 1 ? location.hash.slice(1) : kept());", "restore(kept() || location.hash.slice(1));"]], "address"],
+  ["a pending night prints null", "page", [['$("scNone").replaceChildren(h("p", null, h("b", null, text)));', '$("scNone").replaceChildren(h("p", null, h("b", null, text)), null);']], "states", { pick: ["pending"] }],
+  ["Retry asks nothing", "page", [['root.dataset.state = "loading"; load(); }', 'root.dataset.state = "loading"; }']], "states", { pick: ["failed"] }],
+  ["a filter that cannot apply looks applied", "page", [['"data-off": on ? null : ""', '"data-off": null']], "states", { pick: ["relations"] }],
+  ["a row of the same session is live", "page", [["body.session > universe.sessionDate", "body.session >= universe.sessionDate"]], "live", { pick: ["none"] }],
+  ["a stale row is live", "page", [['state !== "stale" && state !== "pending" && ', ""]], "live", { pick: ["none"] }],
+  ["a closed session is live", "page", [['now = state !== "closed"', "now = true"]], "live", { pick: ["closed"] }],
+
+  ["the axes are crossed", "scatter", [["g.arc(px(X[i]), py(Y[i]), r, 0, 6.2832); g.fill(); };", "g.arc(px(Y[i]), py(X[i]), r, 0, 6.2832); g.fill(); };"]], "scatter"],
+  ["a box filters one measure", "scatter", [["side(ctx.state.x, Math.min(ax(d.x0)", "null && side(ctx.state.x, Math.min(ax(d.x0)"]], "scatter"],
+  ["the correlation counts ties wrong", "scatter", [["(i + j + 1) / 2", "i + 1"], ["const ra = ranks(a), rb = ranks(b)", "const ra = ranks(b), rb = ranks(b)"]], "scatter"],
+
+  ["the rows stand 40 px tall", "sheet", [["top: 0; height: 32px; contain", "top: 0; height: 40px; contain"]], "rest"],
+  ["the page runs past the screen", "sheet", [["  height: 100dvh;\n", "  height: 108dvh;\n"]], "fit", D],
+  ["the peek is away on a desk", "sheet", [["@media (max-width: 1359.98px) {", "@media (max-width: 1599.98px) {"]], "fit", D],
+  ["a measure's name is cut", "sheet", [["var(--mw, 116px)", "var(--mw, 88px)"]], "fit", D],
+  ["the phone's header stands off its columns", "sheet", [["  .sc-t { --end: 14px;", "  .sc-t { --end: 14px; } .sc-t thead tr { --end: 2px; } .sc-t {"]], "fit", M],
+  ["a handle is too thin for a thumb", "sheet", [["  .sc-th { width: 44px; margin-left: -22px;", "  .sc-th { width: 16px; margin-left: -8px;"]], "phone"],
+  ["focus cannot be seen", "sheet", [["focus-visible { outline: var(--focus-ring); outline-offset: 2px; }\n\n.sc-top", "focus-visible { outline: none; }\n\n.sc-top"]], "access", { pick: ["keys"] }],
+  ["forced colours lose the bars", "sheet", [["  .sc { --sc-all: GrayText; --sc-on: CanvasText; --sc-pick: Highlight;", "  .sc { --sc-all: Canvas; --sc-on: Canvas; --sc-pick: Canvas;"]], "access", { pick: ["forced"] }],
+];
+
+const browser = await launch(), missed = [];
+let ran = 0;
+for (let i = 0; i < PLANTS.length; i++) {
+  if (i % PART[1] !== PART[0] || (ONLY && !ONLY.test(PLANTS[i][0]))) continue;
+  const [name, file, change, scenario, opts] = PLANTS[i], began = Date.now(), files = { [FILES[file]]: applyTransforms(source[file], change, FILES[file]) };
+  let bad, broke = "";
+  try { ({ bad } = await SCENARIOS[scenario](browser, { files }, opts)); } catch (e) { bad = failedSoFar().slice(); broke = String(e.message).split("\n")[0].slice(0, 100); }
+  for (const c of browser.contexts()) await c.close();
+  ran++;
+  if (!bad.length) missed.push(name);
+  if (process.env.SHOW_PLANTS || !bad.length) console.log(`${bad.length ? "caught" : "MISSED"} ${name} (${((Date.now() - began) / 1000).toFixed(1)} s): ${(bad[0] || "").slice(0, 150)}${broke ? `, then it broke: ${broke}` : ""}`);
+}
+await browser.close();
+assert.deepEqual(missed, [], "each planted wrong build fails a check of its scenario, not only by a crash");
+console.log(`✓ flows-screen-plants, part ${PART[0] + 1} of ${PART[1]}: ${ran} of ${PLANTS.length} planted wrong builds failed`);
