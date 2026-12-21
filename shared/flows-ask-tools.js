@@ -9,7 +9,7 @@ import { addSessions } from "./flows-calendar.js";
 import { cleanLabel } from "./flows-dossier.js";
 import { MEASURES, columnOf, overlayLive } from "./flows-ask-kit.js";
 import { compareLook, gammaLook, nameLook, oddsLook, smileLook, volLook } from "./flows-ask-names.js";
-import { eventsView, flaggedView, ledgerView, movesView, partnersView, rankLook, reportsView } from "./flows-ask-market.js";
+import { drugsAhead, eventsView, flaggedView, ledgerView, movesView, partnersView, rankLook, reportsView } from "./flows-ask-market.js";
 
 export const ASK_TOOLS_SWITCH = "FLOWS_ASK_TOOLS";
 
@@ -206,9 +206,11 @@ export function normalizeCall(raw, names) {
   const call = { name: raw.name === "screen" && !Object.hasOwn(SCREEN_COLUMNS, raw.column) && Object.hasOwn(MEASURES, raw.column) ? "rank" : raw.name };
   for (const key of NEEDS[call.name]) call[key] = key === "column" && call.name === "rank" ? (Object.hasOwn(MEASURES, raw.column) ? raw.column : "chg") : ARGS[key](raw[key]);
   if (OF_ONE.includes(call.name) && !call.ticker) return null;
+  if (call.name === "events" && !call.ticker && ABOUT.includes(raw.about)) call.about = raw.about;
   return call;
 }
 
+const ABOUT = Object.freeze(["macro", "drug"]);
 const callKey = (c) => JSON.stringify(c);
 
 export function planOf(calls, names) {
@@ -522,7 +524,7 @@ const PRECISION = Object.freeze({ month: "the month", quarter: "the quarter", ha
 
 const macroKey = (r) => r.at + "|" + r.event + "|" + (r.period || "");
 
-export function eventsFacts(payload, { ticker = "", days = 5 } = {}, { today = null, now = null } = {}) {
+export function eventsFacts(payload, { ticker = "", days = 5, about = null } = {}, { today = null, now = null } = {}) {
   const doc = payload && typeof payload === "object" ? payload : null;
   if (!doc) return { facts: [], used: 0, silence: "The events calendar is not published." };
   if (typeof today !== "string" || !ISO_DAY.test(today) || !finite(now)) return { facts: [], used: 0, silence: "The session's date could not be read, so no event was placed." };
@@ -531,7 +533,7 @@ export function eventsFacts(payload, { ticker = "", days = 5 } = {}, { today = n
   const at = typeof doc.generatedAt === "string" ? doc.generatedAt : null;
   const facts = [];
   const silences = [];
-  if (!ticker) {
+  if (!ticker && about !== "drug") {
     const macro = doc.macro && typeof doc.macro === "object" ? doc.macro : null;
     if (!macro || macro.status !== "ok" || !Array.isArray(macro.rows)) silences.push("The macro calendar was not read for the session.");
     else {
@@ -555,13 +557,15 @@ export function eventsFacts(payload, { ticker = "", days = 5 } = {}, { today = n
     }
   }
   const fda = doc.fda && typeof doc.fda === "object" ? doc.fda : null;
+  if (about === "macro") return { facts, used: facts.length, silence: silences.length ? silences.join(" ") : undefined };
   if (!fda || fda.status !== "ok" || !Array.isArray(fda.rows)) silences.push("The FDA calendar was not read for the session.");
   else {
     const rows = fda.rows.filter((r) => r && typeof r.t === "string" && r.tgt && typeof r.tgt.from === "string" && ISO_DAY.test(r.tgt.from))
       .filter((r) => (ticker ? r.t === ticker : r.tgt.p === "day" && r.tgt.from >= today && r.tgt.from <= end));
     const where = ticker ? " names " + ticker : " is dated from " + today + " to " + end;
     facts.push(fact("events/fda/" + (ticker || today + "/" + days), rows.length + (rows.length === 1 ? " drug catalyst on the FDA calendar" : " drug catalysts on the FDA calendar") + where + (ticker && finite(fda.horizonDays) ? " in its next " + fda.horizonDays + " days" : "") + ".", "events", at, [ticker]));
-    for (const r of rows.slice(0, ASK_TOOL.fda)) {
+    const next = about === "drug" ? drugsAhead(fda.rows, today).filter((r) => typeof r.t === "string" && !rows.includes(r)) : [];
+    for (const r of rows.concat(next).slice(0, ASK_TOOL.fda)) {
       const what = cleanLabel(r.cat, 40), drug = cleanLabel(r.drug, 60), ind = cleanLabel(r.ind, 60), stage = cleanLabel(r.st, 24);
       const when = r.tgt.p === "day" ? "dated " + r.tgt.from : PRECISION[r.tgt.p] && typeof r.tgt.to === "string" ? "dated within " + PRECISION[r.tgt.p] + " from " + r.tgt.from + " to " + r.tgt.to : null;
       if (!when) continue;

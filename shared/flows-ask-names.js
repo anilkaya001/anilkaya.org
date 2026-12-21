@@ -104,7 +104,7 @@ export function volLook(card, { ticker: t } = {}, { cardX = null } = {}) {
   if (near && far && near !== far) facts.push(fact("vol/" + t + "/term", t + "'s implied volatility runs from " + pct(near.iv) + " at " + near.d + " days to " + pct(far.iv) + " at " + far.d + " days.", "card-x", at, [t]));
   const word = own === null ? null : own >= 0.75 ? "rich" : own <= 0.25 ? "cheap" : "ordinary";
   return { facts, used: facts.length, view: envelope("vol", t + " implied volatility against its own year", { ...stamped(card), t, sub: tenors.length ? "By days to expiry, " + pct(near.iv, 0) + " to " + pct(far.iv, 0) : null, open: [["VOL", t], ["MAP", t]], figures, tenors, iv: round(iv, 4), rv: round(rv, 4), model: round(model, 4),
-    line: word === null ? t + "'s 30-day implied volatility is " + pct(iv) + "." : t + "'s volatility is " + word + " for its year" + (gap === null ? "." : ", and " + points(Math.abs(gap), 0) + " points " + (gap >= 0 ? "over" : "under") + " what it realised.") }) };
+    line: word === null ? t + "'s 30-day implied volatility is " + pct(iv) + "." : t + "'s volatility is " + word + " for its year" + (gap === null ? "." : Math.abs(gap) < 0.005 ? ", and level with what it realised." : ", and " + count(Math.round(Math.abs(gap) * 100), "point") + " " + (gap >= 0 ? "over" : "under") + " what it realised.") }) };
 }
 
 export const soundExpiries = (card) => (card && card.engine && Array.isArray(card.engine.expiries) ? card.engine.expiries : [])

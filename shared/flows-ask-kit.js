@@ -1,7 +1,7 @@
 import { compactDp, formatFixed, formatScaled } from "./flows-display-round.js";
 
 export const VIEW = Object.freeze({
-  v: 1, flagged: 72, moves: 20, rank: 20, perDay: 9, partners: 8, members: 24, closes: 126, pair: 63, curve: 41, cdf: 61, bins: 32, names: 4, macro: 12, fda: 8, sectors: 13, tenor: 30, strikes: 21,
+  v: 1, flagged: 72, moves: 20, rank: 20, perDay: 9, partners: 8, members: 24, closes: 126, pair: 63, curve: 41, cdf: 61, bins: 32, names: 4, macro: 12, fda: 8, drugs: 20, sectors: 13, tenor: 30, strikes: 21,
 });
 
 export const VIEW_KINDS = Object.freeze(["flagged", "moves", "screen", "reports", "partners", "ledger", "events", "name", "smile", "gamma", "odds", "compare", "vol"]);

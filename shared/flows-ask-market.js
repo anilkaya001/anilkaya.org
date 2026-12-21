@@ -4,7 +4,7 @@ import { addSessions } from "./flows-calendar.js";
 import { boundaries } from "./flows-time.js";
 import { cleanLabel } from "./flows-dossier.js";
 import { laterCandidate } from "./flows-horizon.js";
-import { windowEntry } from "./flows-sides.js";
+import { askShareRead, askSplit } from "./flows-tape-stats.js";
 
 const session = (u) => dayOf(u && u.sessionDate);
 
@@ -22,25 +22,25 @@ export function rankLook(universe, { column = "iv30", order = "high", sector = n
   const facts = top.slice(0, 8).map((x, i) => fact(slug + "/" + x.t, x.t + " ranked number " + (i + 1) + " of " + rows.length + " names" + where + " by " + m.say + ", from the " + (order === "low" ? "lowest" : "highest") + ": " + said(m.unit, x.v, m) + " in the session of " + day + ".", "universe", at, [x.t]));
   if (i0 >= 8) facts.push(fact(slug + "/" + mark, mark + " ranked number " + (i0 + 1) + " of " + rows.length + " names" + where + " by " + m.say + ", from the " + (order === "low" ? "lowest" : "highest") + ": " + said(m.unit, rows[i0].v, m) + " in the session of " + day + ".", "universe", at, [mark]));
   if (dist) facts.push(fact(slug + "/median", "The median name" + where + " by " + m.say + " stood at " + said(m.unit, dist.median, m) + ".", "universe", at));
-  return { facts, used: top.length, view: envelope("screen", (order === "low" ? m.low : m.high) + " " + m.label + (si < 0 ? "" : ", " + sector), { at, session: day, live: Boolean(universe.live), sub: count(rows.length, "name"), open: [["SCRN", null], [VOL_MEASURES.includes(column) ? "VOL" : "BULL", null]],
+  return { facts, used: top.length, view: envelope("screen", (order === "low" ? m.low : m.high) + " " + m.label + (si < 0 ? "" : ", " + sector), { at, session: day, live: Boolean(universe.live), sub: count(rows.length, "name"), note: m.say.toLowerCase() === m.label.toLowerCase() ? null : capital(m.say) + ".", open: [["SCRN", null], column === "gexAdv" ? ["GEX", top[0].t] : [VOL_MEASURES.includes(column) ? "VOL" : "BULL", null]],
     column, unit: m.unit, dp: m.dp, signed: m.signed, dir: m.dir, order, sector: si < 0 ? null : sector, of: rows.length, rows: top.map((x) => [x.t, round(x.v, 6)]), dist, mark: i0 >= VIEW.rank ? { t: mark, v: round(rows[i0].v, 6), n: i0 + 1 } : null,
-    line: i0 >= 0 ? mark + "'s " + m.label + " is " + said(m.unit, rows[i0].v, m) + ", number " + (i0 + 1) + " of " + rows.length + "." : capital(m.label) + ": " + top[0].t + " leads at " + said(m.unit, top[0].v, m) + (dist ? ", the median name " + said(m.unit, dist.median, m) + "." : ".") }) };
+    line: i0 >= 0 ? mark + "'s " + m.label + " is " + said(m.unit, rows[i0].v, m) + ", number " + (i0 + 1) + " of " + rows.length + "." : capital(m.label) + ": " + top[0].t + (order === "low" ? " is lowest at " + said(m.unit, top[0].v, m) + "." : " leads at " + said(m.unit, top[0].v, m) + (dist ? ", the median name " + said(m.unit, dist.median, m) + "." : ".")) }) };
 }
 
-const sideOf = (cp, ask, bid) => { const s = ask + bid; if (!(s > 0)) return 0; const lean = (ask - bid) / s; return Math.abs(lean) < 0.3 ? 0 : (cp === "C") === lean > 0 ? 1 : -1; };
+const sideOf = (r) => { const side = askShareRead([r]).side; return side !== "ask" && side !== "bid" ? 0 : (r.cp === "C") === (side === "ask") ? 1 : -1; };
 
 export function flaggedView(record, { ticker = "", right = "both", sector = null } = {}) {
   const day = dayOf(record && (record.session || record.sessionDate)), at = str(record && record.readAt), b = day ? boundaries(day) : null;
   const rows = [], sum = { all: 0, calls: 0, bull: 0, bear: 0, none: 0 };
   for (const r of record && Array.isArray(record.rows) ? record.rows : []) {
     if (!r || typeof r.t !== "string" || !(fin(r.prem) > 0) || (r.cp !== "C" && r.cp !== "P") || (ticker && r.t !== ticker) || (right === "calls" && r.cp !== "C") || (right === "puts" && r.cp !== "P")) continue;
-    const e = windowEntry(r), known = e.ok && e.T > 0, ask = known ? e.A / e.T : 0, bid = known ? e.B / e.T : 0, ms = Date.parse(r.spanStart || r.firstAt || "");
+    const split = askSplit(r), ask = split.ask / r.prem, bid = split.bid / r.prem, ms = Date.parse(r.spanStart || r.firstAt || "");
     sum.all += r.prem;
     if (r.cp === "C") sum.calls += r.prem;
     sum.bull += r.prem * (r.cp === "C" ? ask : bid);
     sum.bear += r.prem * (r.cp === "C" ? bid : ask);
     sum.none += r.prem * Math.max(0, 1 - ask - bid);
-    rows.push([r.t, r.cp, fin(r.k), dayOf(r.exp), Math.round(r.prem), Number.isFinite(ms) ? ms : null, round(ask, 3), round(bid, 3), sideOf(r.cp, ask, bid), r.sweep === true ? 1 : 0, r.opening === true ? 1 : 0]);
+    rows.push([r.t, r.cp, fin(r.k), dayOf(r.exp), Math.round(r.prem), Number.isFinite(ms) ? ms : null, round(ask, 3), round(bid, 3), sideOf(r), r.sweep === true ? 1 : 0, r.opening === true ? 1 : 0]);
   }
   if (!rows.length) return null;
   rows.sort((x, y) => (y[4] - x[4]) || (x[0] < y[0] ? -1 : 1));
@@ -142,13 +142,18 @@ export function ledgerView(v) {
 
 const RAW = /^[+\u2212-]?\d{1,7}(?:\.\d{1,4})?(?:%|[KMB])?$/;
 
-export function eventsView(doc, { ticker = "", days = 5 } = {}, { today = null, now = null } = {}) {
+export const drugsAhead = (rows, today) => rows.filter((r) => r && r.tgt && dayOf(r.tgt.from) && (dayOf(r.tgt.to) || r.tgt.from) >= today)
+  .map((r) => ({ r, by: r.tgt.p === "day" ? r.tgt.from : dayOf(r.tgt.to) || r.tgt.from })).sort((a, b) => (a.by < b.by ? -1 : a.by > b.by ? 1 : a.r.t < b.r.t ? -1 : 1)).map((x) => x.r);
+
+const asRaw = (v) => { const t = typeof v === "string" ? v.trim() : ""; return !RAW.test(t) ? null : /^\d{5,}$/.test(t) ? formatFixed(Number(t), { dp: 0, group: true }) : t; };
+
+export function eventsView(doc, { ticker = "", days = 5, about = null } = {}, { today = null, now = null } = {}) {
   if (!doc || typeof doc !== "object" || !dayOf(today) || fin(now) === null) return null;
   const end = addSessions(today, days), cols = new Map();
   if (end === null) return null;
   for (let n = 0, d = today; d && d <= end && n <= days; n++) { cols.set(d, []); d = addSessions(today, n + 1); }
   const put = (d, row) => { if (cols.has(d)) cols.get(d).push(row); };
-  const macro = !ticker && doc.macro && doc.macro.status === "ok" && Array.isArray(doc.macro.rows) ? doc.macro.rows : [], fda = doc.fda && doc.fda.status === "ok" && Array.isArray(doc.fda.rows) ? doc.fda.rows : [], seen = new Set();
+  const macro = !ticker && about !== "drug" && doc.macro && doc.macro.status === "ok" && Array.isArray(doc.macro.rows) ? doc.macro.rows : [], fda = about !== "macro" && doc.fda && doc.fda.status === "ok" && Array.isArray(doc.fda.rows) ? doc.fda.rows : [], seen = new Set(), alone = Boolean(ticker) || about === "drug";
   let releases = 0, next = null;
   for (const r of macro) {
     const ms = Date.parse((r && r.at) || ""), d = dayOf(r && r.day), name = cleanLabel(r && r.event, 60), period = cleanLabel(r && r.period, 24) || null;
@@ -156,18 +161,19 @@ export function eventsView(doc, { ticker = "", days = 5 } = {}, { today = null, 
     seen.add(r.at + name + period);
     releases++;
     if (!next || ms < next.ms) next = { ms, name };
-    put(d, ["macro", ms, name, period, typeof r.prevRaw === "string" && RAW.test(r.prevRaw.trim()) ? r.prevRaw.trim() : null]);
+    put(d, ["macro", ms, name, period, asRaw(r.prevRaw)]);
   }
   const later = [];
   let drugs = 0;
-  for (const r of fda) {
+  for (const r of alone ? drugsAhead(fda, today) : fda) {
     const from = dayOf(r && r.tgt && r.tgt.from);
-    if (!from || typeof r.t !== "string" || (ticker && r.t !== ticker) || drugs >= VIEW.fda) continue;
+    if (!from || typeof r.t !== "string" || (ticker && r.t !== ticker) || drugs >= (about === "drug" ? VIEW.drugs : VIEW.fda)) continue;
     const what = cleanLabel(r.cat, 40) || "Catalyst", drug = cleanLabel(r.drug, 48) || null, exact = r.tgt.p === "day";
-    if (exact && cols.has(from)) { drugs++; put(from, ["fda", null, r.t, what, drug]); } else if (ticker) { drugs++; later.push([r.t, what, drug, from, exact ? null : dayOf(r.tgt.to)]); }
+    if (exact && cols.has(from)) { drugs++; put(from, ["fda", null, r.t, what, drug]); } else if (alone) { drugs++; later.push([r.t, what, drug, from, exact ? null : dayOf(r.tgt.to)]); }
   }
   if (!releases && !drugs) return null;
+  const near = [...cols.values()].some((rows) => rows.length), first = later[0], due = first && (first[4] ? "by " + shortDay(first[4]) : shortDay(first[3]));
   const list = [...cols].map(([d, rows]) => ({ d, rows: rows.sort((x, y) => (x[1] ?? Infinity) - (y[1] ?? Infinity)) }));
-  return envelope("events", ticker ? ticker + " drug catalysts" : "Releases and drug dates ahead", { at: str(doc.generatedAt), session: dayOf(doc.sessionDate), t: ticker || null, sub: [releases ? count(releases, "macro release") : null, drugs ? count(drugs, "drug catalyst") : null].filter(Boolean).join(", "), open: ticker ? [["FDA", null]] : [["ECON", null], ["FDA", null]], days: list, later, note: "Times are in TRT.",
-    line: next ? "Next is " + next.name + " on " + shortDay(new Date(next.ms + 108e5).toISOString().slice(0, 10)) + "." : drugs ? count(drugs, "drug catalyst") + " on the calendar." : null });
+  return envelope("events", ticker ? ticker + " drug catalysts" : about === "drug" ? "Drug dates ahead" : about === "macro" ? "Macro releases ahead" : "Releases and drug dates ahead", { at: str(doc.generatedAt), session: dayOf(doc.sessionDate), t: ticker || null, sub: [releases ? count(releases, "macro release") : null, drugs ? count(drugs, "drug catalyst") : null].filter(Boolean).join(", "), open: alone ? [["FDA", null]] : [["ECON", null], ["FDA", null]], days: list, later, note: releases ? "Times are in TRT." : null,
+    line: next ? "Next is " + next.name + " on " + shortDay(new Date(next.ms + 108e5).toISOString().slice(0, 10)) + "." : alone && !near && first ? "No drug date in the next " + days + " sessions; " + first[0] + " is next, " + due + "." : count(drugs, "drug catalyst") + " on the calendar." });
 }

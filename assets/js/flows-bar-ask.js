@@ -18,9 +18,10 @@
   const by = h("p", { class: "qb-by2" });
   const next = h("div", { class: "qb-next", hidden: true });
   const source = h("details", { class: "qb-src", hidden: true });
-  const read = h("aside", { class: "qb-read nn-host", "data-nn": "idle", "aria-label": "The reading" }, h("div", { class: "qb-voice" }, h("span", { class: "nn-app", "aria-hidden": "true" }, glyph("neuron-s")), h("div", null, said, by)), next, source);
+  const read = h("div", { class: "qb-read nn-host", "data-nn": "idle" }, h("span", { class: "nn-app", "aria-hidden": "true" }, glyph("neuron-s")), h("div", null, said, by));
   const grid = h("div", { class: "qb-views", tabindex: "-1" });
-  const root = h("section", { class: "qb-ans", id: "fxPalA", "aria-label": "Answer", hidden: true }, read, grid);
+  const more = h("div", { class: "qb-more" }, next, source);
+  const root = h("section", { class: "qb-ans", id: "fxPalA", "aria-label": "Answer", hidden: true }, read, grid, more);
   body.append(root);
 
   const nn = (state) => { UI.nn(head, state, "ask"); UI.nn(read, state); const veil = $("nnScreen"); if (veil) UI.nn(veil, state === "think" || state === "spoke" ? state : "off"); };
@@ -31,7 +32,7 @@
     const codes = bar.codes();
     for (const [code, t] of v.open || []) {
       const c = codes.find((x) => x.code === code), href = c ? kit.addressOf(c, t || null) : null;
-      if (href) return h("a", { class: "qb-open", href, title: (t ? t + " " : "") + c.title, "aria-label": "Open " + (t ? t + " " : "") + c.title }, h("span", { class: "qb-key" }, c.code), glyph("next"));
+      if (href) return h("a", { class: "qb-open", href, title: (t ? t + " " : "") + c.title, "aria-label": "Open " + (t ? t + " " : "") + c.title }, h("span", { class: "qb-key" }, (t && t !== v.t && !(v.names || []).includes(t) ? t + " " : "") + c.code), glyph("next"));
     }
     return null;
   }
@@ -41,7 +42,7 @@
   function card(v, i) {
     const id = "fxPv" + S.seq + "-" + i, host = h("div", { class: "qb-vb" }), figs = V.figures(v);
     const flip = h("button", { type: "button", class: "qb-flip", "aria-pressed": "false", title: "Show as a table", "aria-label": v.title + " as a table" }, glyph("list"));
-    const el = h("article", { class: "qb-v", "data-kind": v.kind, "aria-labelledby": id },
+    const el = h("article", { class: "qb-v", "data-kind": v.kind, "data-fit": FITS[v.kind] ? "1" : null, "aria-labelledby": id },
       h("header", { class: "qb-vh" }, UI.asset ? (v.t ? [v.t] : v.names || []).slice(0, 4).map((t) => UI.asset.mark(t, { size: 28 })) : null, h("div", null, h("h3", { id }, v.title), h("p", null, [v.kind === "name" ? company(v.t) : v.sub, when(v)].filter(Boolean).join(" " + MID + " "))), flip, openLink(v)),
       figs.length ? h("dl", { class: "qb-vf" }, figs) : null, host, v.note ? h("p", { class: "qb-vn" }, v.note) : null);
     const c = { v, el, host, drawn: null, table: false };
@@ -49,14 +50,21 @@
     return c;
   }
 
-  function paint(c) {
-    if (c.drawn) c.drawn.destroy();
-    c.drawn = V.draw(c.v, c.host, { table: c.table, rows: rowsFor(c) });
-  }
+  const FITS = { moves: 20, screen: 20, partners: 8, ledger: 13, flagged: 14 }, BESIDE = { moves: 64, screen: 58, partners: 24, ledger: 66, flagged: 0 };
 
-  function rowsFor(c) {
-    const room = c.host.clientHeight, spare = c.v.kind === "moves" || c.v.kind === "screen" ? 64 : c.v.kind === "ledger" ? 74 : c.v.kind === "partners" ? 26 : 0;
-    return room ? UI.clamp(Math.floor((room - spare) / 25), 4, 20) : 8;
+  const rowHeight = (el) => getComputedStyle(el).getPropertyValue("--qb-row");
+
+  function paint(c) {
+    const most = c.table ? 0 : FITS[c.v.kind] || 0, roomy = most && getComputedStyle(c.host).contain.includes("size");
+    const row = parseFloat(rowHeight(c.host)) || 25, twice = c.v.kind === "ledger" && c.host.clientWidth >= 640 ? 2 : 1;
+    let n = !most ? 0 : roomy ? UI.clamp(Math.floor((c.host.clientHeight - BESIDE[c.v.kind] - (c.v.today && c.v.today.row ? 22 : 0)) / row) * twice, 3, most) : 8;
+    for (let pass = 0; pass < 3; pass++) {
+      if (c.drawn) c.drawn.destroy();
+      c.drawn = V.draw(c.v, c.host, { table: c.table, rows: n });
+      const over = roomy ? c.host.scrollHeight - c.host.clientHeight : 0, li = over > 1 ? c.host.querySelectorAll("ol > li") : null;
+      if (!li || li.length < 4) return;
+      n = Math.max(3, li.length - Math.ceil(over / row) * twice);
+    }
   }
 
   const drop = () => { for (const c of S.cards) { if (c.drawn) c.drawn.destroy(); c.el.remove(); } S.cards = []; };
@@ -107,7 +115,7 @@
   function follow(b) {
     const list = kit.followUps(S.cards.map((c) => c.v), S.q);
     next.hidden = !list.length;
-    next.replaceChildren(h("p", null, "Ask next"), ...list.map((q) => h("button", { type: "button", class: "qb-nx", onclick: () => ask(q) }, h("span", null, q), glyph("next"))));
+    next.replaceChildren(h("p", { id: "fxPalAN" }, "Ask next"), h("ul", { "aria-labelledby": "fxPalAN" }, list.map((q) => h("li", null, h("button", { type: "button", class: "qb-nx", onclick: () => ask(q) }, h("span", null, q), glyph("next"))))));
   }
 
   function finish(b) {
@@ -172,11 +180,11 @@
     next.hidden = source.hidden = true;
     show();
     nn("think");
+    if (matchMedia("(pointer: coarse)").matches) input.blur();
     bar.status("Reading the site\u2019s data.");
     let got = false;
     const take = (o) => {
       if (mine !== S.seq) return;
-      if (!UI.fixture.host && (UI.fixture.marked(o) || UI.fixture.nameIn(JSON.stringify(o)))) throw new Error("fixture");
       if (o.step === "views") { add(o.views); if (S.cards.length) speak("Writing a sentence."); }
       else if (o.step === "error") { got = true; fail(o.error && o.error.message || "The answer could not be finished.", true); }
       else { got = true; finish(o); }
@@ -202,8 +210,7 @@
   const back = () => { if (!S.q || S.state === "idle") return false; input.value = S.q; show(); return true; };
 
   let raf = 0;
-  const RO = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!root.hidden && dlg.dataset.mode === "answer") for (const c of S.cards) if (c.v.kind in ROWS && !c.table) paint(c); else if (c.drawn) c.drawn.redraw(); }); });
-  const ROWS = { moves: 1, screen: 1, partners: 1, ledger: 1 };
+  const RO = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!root.hidden && dlg.dataset.mode === "answer") for (const c of S.cards) if (FITS[c.v.kind] && !c.table) paint(c); else if (c.drawn) c.drawn.redraw(); }); });
   RO.observe(grid);
 
   root.addEventListener("click", (e) => { const a = e.target.closest("a[href]"); if (a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); bar.follow(a.getAttribute("href")); } });

@@ -2,7 +2,8 @@ import { MEASURES, VOL_MEASURES } from "./flows-ask-kit.js";
 
 export const PLAN = Object.freeze({ calls: 4, views: 4, gammaOf: "SPY" });
 
-export const PAIRED = Object.freeze({ vrp: "ivp", iv30: "ivp", ivp: "iv30", rv20: "vrp", dIv1d: "dIv1w", dIv1w: "dIv1d", ts: "im5", im5: "sig", im30: "im5", chg: "rvol", rvol: "chg", si: "rvol", ins3m: "si", rsi: "chg", mcap: "chg", tilt: "dDelta", dDelta: "tilt", gexAdv: "mcap", sig: "im5", erq: "im5" });
+export const PAIRED = Object.freeze({ vrp: "ivp", iv30: "ivp", ivp: "iv30", rv20: "vrp", dIv1d: "dIv1w", dIv1w: "dIv1d", ts: "im5", im5: "sig", im30: "im5", chg: "rvol", rvol: "chg", si: "rvol", ins3m: "si", rsi: "chg", mcap: "chg", tilt: "dDelta", dDelta: "tilt", gexAdv: "gexAdv", sig: "im5", erq: "im5" });
+const flip = (order) => (order === "low" ? "high" : "low");
 
 const key = (c) => JSON.stringify([c.name, c.ticker || "", c.tickers || "", c.column || "", c.order || "", c.sector || "", c.right || ""]);
 
@@ -12,6 +13,7 @@ export function unionCalls(...lists) {
   return out;
 }
 
+const aboutOf = (p) => (p.has.drug && !p.has.macro ? { about: "drug" } : p.has.macro && !p.has.drug ? { about: "macro" } : {});
 const asked = (p) => ({ ...(p.price ? { price: p.price.price, dir: p.price.dir } : {}), ...(p.move ? { move: p.move.move, dir: p.move.dir } : {}), ...(p.when ? { when: { from: p.when.from, to: p.when.to, aim: p.when.aim } } : {}) });
 
 export function questionPlan(p, { waterfall = false } = {}) {
@@ -29,13 +31,14 @@ export function questionPlan(p, { waterfall = false } = {}) {
   }
   if (m && !p.named.length && (wide || !one) && !(m.column === "gexAdv" && !has.top)) {
     const base = { name: "rank", column: m.column, order: m.order, sector: p.sector };
-    return plan(has.top || p.sector !== null || wide, base, { ...base, column: PAIRED[m.column] || "chg", order: m.column === "rvol" || m.column === "mcap" ? "high" : m.order }, m.column === "dIv1d" ? flagged() : null);
+    return plan(has.top || p.sector !== null || wide, base, { ...base, column: PAIRED[m.column] || "chg", order: PAIRED[m.column] === m.column ? flip(m.order) : m.column === "rvol" || m.column === "mcap" ? "high" : m.order }, m.column === "dIv1d" ? flagged() : null);
   }
   if (has.gamma) { const t = one || PLAN.gammaOf; return plan(true, { name: "gamma", ticker: t }, name(t)); }
   if (one && has.smile) return plan(true, { name: "smile", ticker: one, ...when }, { name: "vol", ticker: one });
   if (one && has.partners) return plan(true, { name: "relations", ticker: one }, name(one));
   if (one && m && !VOL_MEASURES.includes(m.column) && MEASURES[m.column]) return plan(true, { name: "rank", column: m.column, order: "high", sector: null, ticker: one }, name(one));
   if (one && has.vol) return plan(true, { name: "vol", ticker: one }, { name: "smile", ticker: one, ...when }, name(one));
+  const about = aboutOf(p);
   if (one && has.events) return plan(false, { name: "events", ticker: one, days: 5 }, name(one));
   if (one && has.reports) return plan(true, name(one), { name: "vol", ticker: one });
   if (one && has.unusual) return plan(p.named.length > 0, flagged(one), name(one), { name: "vol", ticker: one });
@@ -43,7 +46,7 @@ export function questionPlan(p, { waterfall = false } = {}) {
   if (has.ledger) return plan(true, { name: "ledger" }, flagged());
   if (has.reports) return plan(true, { name: "reports", days: 5 }, { name: "events", ticker: "", days: 5 });
   if (has.moves) return p.sector ? plan(true, { name: "rank", column: "chg", order: p.side === "down" ? "low" : "high", sector: p.sector }, { name: "rank", column: "chg", order: p.side === "down" ? "high" : "low", sector: p.sector }) : plan(true, { name: "moves", k: p.k, side: p.side }, { name: "rank", column: "rvol", order: "high", sector: null });
-  if (has.events) return plan(true, { name: "events", ticker: "", days: 5 }, { name: "reports", days: 5 });
+  if (has.events) return plan(true, { name: "events", ticker: "", days: 5, ...about }, about.about === "drug" ? null : { name: "reports", days: 5 });
   if (has.unusual) return plan(true, flagged(), p.sector ? { name: "rank", column: "tilt", order: p.right === "puts" ? "low" : "high", sector: p.sector } : { name: "moves", k: 2, side: "both" }, { name: "rank", column: "dIv1d", order: "high", sector: p.sector }, p.sector ? null : { name: "neuron" });
   if (has.market) return plan(false, flagged(), { name: "moves", k: 2, side: "both" }, { name: "ledger" }, { name: "neuron" });
   if (p.sector) return plan(false, { name: "rank", column: "chg", order: "high", sector: p.sector }, { name: "rank", column: "chg", order: "low", sector: p.sector });
@@ -60,7 +63,8 @@ export function fillCalls(calls, p, known = null) {
       const t = listed(c.ticker) ? c.ticker : one || (c.name === "gamma" ? PLAN.gammaOf : null);
       if (!t) continue;
       out.push({ name: c.name, ticker: t, ...(c.name === "odds" ? args : c.name === "smile" && args.when ? { when: args.when } : c.name === "name" && args.price && calls.some((x) => x.name === "odds") ? { price: args.price } : {}) });
-    } else if (c.name === "rank") out.push({ ...c, sector: c.sector || p.sector || null });
+    } else if (c.name === "events" && !c.ticker) out.push({ ...c, ...aboutOf(p) });
+    else if (c.name === "rank") out.push({ ...c, sector: c.sector || p.sector || null });
     else out.push(c);
   }
   return unionCalls(out);

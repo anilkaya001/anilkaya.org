@@ -2,7 +2,7 @@
 .flows-body dialog.qb[data-mode="answer"] { width: min(1280px, calc(100vw - 48px)); height: min(920px, 88dvh); margin-top: max(24px, 6vh); }
 .qb-in { flex: none; min-height: 60px; padding: 0 var(--sp-3) 0 var(--sp-6); }
 .qb-in > .ui-g { flex: none; width: 22px; height: 22px; font-size: 22px; color: var(--label-1); }
-.qb-in input { min-height: 60px; }
+.qb-in input { min-height: 60px; text-overflow: ellipsis; }
 .qb-in .qb-x { color: var(--label-2); }
 .qb-in .qb-x:hover { color: var(--label-1); }
 .qb-send { display: none; }

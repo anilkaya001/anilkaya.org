@@ -1114,8 +1114,24 @@
     showGate("off", name ? "This page was sent test data (" + name + "), so nothing on it is shown." : "This page was sent a payload marked as test data, so nothing on it is shown.");
     try { console.error("flows: fixture data refused" + (name ? " (" + name + ")" : "")); } catch {}
   }
+  const byLine = (r) => Boolean(r && r.body && typeof TransformStream === "function" && /ndjson/.test(r.headers.get("content-type") || ""));
+  function sifted(r) {
+    const dec = new TextDecoder(), enc = new TextEncoder();
+    let rest = "";
+    const pass = (lines, out) => {
+      for (const l of lines) {
+        const name = FIXTURE.nameIn(l);
+        if (name || FIXTURE.marked(l)) { quarantine(name); out.terminate(); return; }
+        out.enqueue(enc.encode(l + "\n"));
+      }
+    };
+    return new Response(r.body.pipeThrough(new TransformStream({
+      transform(chunk, out) { const a = (rest + dec.decode(chunk, { stream: true })).split("\n"); rest = a.pop(); pass(a, out); },
+      flush(out) { if (rest) pass([rest], out); },
+    })), r);
+  }
   function observe(url, res) {
-    if (!res || !res.ok || FRESH.explicit) return;
+    if (!res || !res.ok || FRESH.explicit || byLine(res)) return;
     let path = "";
     try { path = new URL(url, location.href).pathname.replace(/^\/api\/flows\//, ""); } catch { return; }
     const upd = Number(res.headers.get("X-Payload-Updated")) || null;
@@ -1222,6 +1238,7 @@
       return p.then(async (r) => {
         try { gate(r); } catch {}
         if (r.status === 401) { stop(); return HANG; }
+        if (byLine(r)) return FIXTURE.host || !r.ok ? r : sifted(r);
         if (!FIXTURE.host && r.ok) {
           const t = await bodyText(r).catch(() => "");
           const name = FIXTURE.nameIn(t);
