@@ -1,3 +1,5 @@
+import { isEarlyCloseDay } from "./flows-freshness.js";
+
 export const FIELD_TITLE = "Field";
 
 export const FIELD_DESCRIPTION = "Every name in the options universe on one plane, placed by how the names move together, with six lenses and a replay of the session.";
@@ -13,10 +15,22 @@ export const FIELD_GLYPH = '<circle cx="12" cy="11" r="3.1" fill="currentColor" 
 
 const PLAY = '<svg class="ui-g fld-g" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="fld-g-play" d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="none"/><path class="fld-g-stop" d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z" fill="currentColor" stroke="none"/></svg>';
 
-export function fieldBody(glyph) {
+const DAY_MS = 86400000;
+
+export function halfDays(now, back = 10, ahead = 20) {
+  const out = [];
+  for (let k = -back; k <= ahead; k++) {
+    const day = new Date(now + k * DAY_MS).toISOString().slice(0, 10);
+    if (isEarlyCloseDay(day)) out.push(day);
+  }
+  return out;
+}
+
+export function fieldBody(glyph, now = Date.now()) {
+  const half = halfDays(now);
   return `
   <p class="visually-hidden" id="fldStatus" role="status">Loading the field\u2026</p>
-  <div class="fld" id="fld" data-view="map" data-state="pending">
+  <div class="fld" id="fld" data-view="map" data-state="pending"${half.length ? ` data-half="${half.join(" ")}"` : ""}>
     <div class="fld-plane" id="fldPlane" role="group" aria-label="The field. Arrow keys move between names, Enter opens one.">
       <a class="fld-cur" id="fldCur" href="/flows/ticker/" hidden></a>
     </div>

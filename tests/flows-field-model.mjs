@@ -139,6 +139,8 @@ function inspect(UI) {
     say(S.end === 1396 && S.reads.length === 24 && S.reads.every((r, k) => r.m === Math.floor(minuteOf(SE.t[k])) && r.k === k), "session: the bar ends at the last read: " + S.end);
     const summer = M.sessionOf("2026-07-15", null, null, null);
     say(summer.open === 990 && summer.close === 1380 && summer.end === 990, "session: 16:30 to 23:00 in July, with nothing read yet");
+    const half = M.sessionOf(DAY, W, SE, AL.readAt, 210);
+    say(half.open === 1050 && half.close === 1260 && half.end === 1260 && half.bins.length === 42, "session: a half day ends at 21:00 and its strip with it: " + [half.open, half.close, half.end, half.bins.length]);
     let sums = 0, ties = 0;
     for (let q = 1040; q <= 1440; q += 6.5) {
       const own = mine.filter((r) => r.m <= q), t = M.tally(S, q), all = own.reduce((a, r) => a + r.p, 0), up = own.reduce((a, r) => a + r.up, 0), dn = own.reduce((a, r) => a + r.dn, 0);
@@ -352,6 +354,7 @@ const wrong = [
   ["a flight that never pulls back", [["const rho = 1.42", "const rho = 0.05"]], /flight/],
   ["picking by centre and not by edge", [["d = Math.sqrt(dx * dx + dy * dy) - r;", "d = Math.sqrt(dx * dx + dy * dy);"]], /picking/],
   ["an arrow that goes up for down", [["ArrowUp: [0, -1], ArrowDown: [0, 1]", "ArrowUp: [0, 1], ArrowDown: [0, -1]"]], /arrow|other way/],
+  ["a half day drawn as a whole one", [["close = open + length;", "close = open + 390;"]], /half day/],
   ["labels allowed to touch", [["r.x < o.x + o.w + g && o.x < r.x + r.w + g", "r.x < o.x + o.w - 9 && o.x < r.x + r.w - 9"]], /labels/],
   ["two labels read as one string", [["const g = o.word ? WORD_GAP : gap;", "const g = gap;"]], /labels: two on one line/],
   ["labels off the edge", [["if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;", "if (hits(r, it, over)) continue;"]], /labels/],

@@ -48,7 +48,8 @@
     const lines = (l, v) => {
       if (!l || !l.n || !(l.gain > 0.01)) return;
       const buckets = new Map();
-      for (let k = 0; k < l.n; k++) { const a = Math.round(l.a[k] * l.gain * 24); if (a <= 0) continue; const own = buckets.get(a); if (own) own.push(k); else buckets.set(a, [k]); }
+      const far = (l.fade || 0) * v.s * v.s;
+      for (let k = 0; k < l.n; k++) { const q = k * 4, dx = l.seg[q + 2] - l.seg[q], dy = l.seg[q + 3] - l.seg[q + 1], a = Math.round(l.a[k] * l.gain / (1 + far * (dx * dx + dy * dy)) * 24); if (a <= 0) continue; const own = buckets.get(a); if (own) own.push(k); else buckets.set(a, [k]); }
       x.lineWidth = l.w;
       for (const [a, own] of buckets) {
         x.strokeStyle = css(l.rgb[0], l.rgb[1], l.rgb[2], a / 24);
@@ -173,10 +174,10 @@ void main(){
 }`;
   const LINE_VS = HEAD + PLANE + `
 layout(location=0) in vec2 aQ;layout(location=1) in vec4 aS;layout(location=2) in float aA;
-uniform float uW;out float vN;flat out float fA;
+uniform float uW;uniform float uFade;out float vN;flat out float fA;
 void main(){
   vec2 a=seat(aS.xy),b=seat(aS.zw),t=b-a;float l=max(length(t),.001);t/=l;vec2 n=vec2(-t.y,t.x);
-  float w=uW*.5+1.;vec2 s=mix(a,b,aQ.x*.5+.5)+n*aQ.y*w;vN=aQ.y*w;fA=aA;gl_Position=clip(s);
+  float w=uW*.5+1.;vec2 s=mix(a,b,aQ.x*.5+.5)+n*aQ.y*w;vN=aQ.y*w;fA=aA/(1.+uFade*dot(b-a,b-a));gl_Position=clip(s);
 }`;
   const LINE_FS = HEAD + "uniform vec4 uRGB;uniform float uW;in float vN;flat in float fA;out vec4 oC;void main(){float a=fA*uRGB.a*clamp(uW*.5-abs(vN)+.5,0.,1.);oC=vec4(uRGB.rgb*a,a);}";
   const CLOUD_VS = HEAD + PLANE + "layout(location=0) in vec2 aQ;uniform vec4 uB;out vec2 vT;void main(){vec2 u=aQ*.5+.5;vT=u;gl_Position=clip(seat(mix(uB.xy,uB.zw,u)));}";
@@ -200,7 +201,7 @@ void main(){
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
       return { p, u: Object.fromEntries(names.map((k) => [k, gl.getUniformLocation(p, k)])) };
     };
-    const light = build(LIGHT_VS, LIGHT_FS, ["uV", "uC", "uMin", "uHalo"]), disc = build(DISC_VS, DISC_FS, ["uV", "uC"]), line = build(LINE_VS, LINE_FS, ["uV", "uC", "uW", "uRGB"]), cloud = build(CLOUD_VS, CLOUD_FS, ["uV", "uC", "uB", "uT", "uA"]);
+    const light = build(LIGHT_VS, LIGHT_FS, ["uV", "uC", "uMin", "uHalo"]), disc = build(DISC_VS, DISC_FS, ["uV", "uC"]), line = build(LINE_VS, LINE_FS, ["uV", "uC", "uW", "uFade", "uRGB"]), cloud = build(CLOUD_VS, CLOUD_FS, ["uV", "uC", "uB", "uT", "uA"]);
     if (!light || !disc || !line || !cloud) return null;
     const quad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, quad);
@@ -236,6 +237,7 @@ void main(){
       if (seen[name] !== l.seg) { load(slot.buffers[0], wire(l), gl.DYNAMIC_DRAW); seen[name] = l.seg; }
       pose(line, v);
       gl.uniform1f(line.u.uW, l.w);
+      gl.uniform1f(line.u.uFade, l.fade || 0);
       gl.uniform4f(line.u.uRGB, l.rgb[0], l.rgb[1], l.rgb[2], l.gain);
       gl.bindVertexArray(slot.vao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n);

@@ -57,7 +57,7 @@
 .fld-cur[hidden] { display: none; }
 .fld .fld-cur:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 5px; }
 
-.flows-body .fld-head { position: absolute; z-index: 3; top: var(--fld-top); left: var(--fld-x); right: max(24px, var(--safe-r)); display: flex; flex-flow: row nowrap; align-items: center; gap: 14px; height: 44px; margin: 0; padding: 0; pointer-events: none; }
+.flows-body .fld-head { position: absolute; z-index: 4; top: var(--fld-top); left: var(--fld-x); right: max(24px, var(--safe-r)); display: flex; flex-flow: row nowrap; align-items: center; gap: 14px; height: 44px; margin: 0; padding: 0; pointer-events: none; }
 .fld-head > * { pointer-events: auto; }
 .flows-body .fld-head h1 { margin: 0; font: 600 28px / 1.1 var(--font-text); letter-spacing: -0.021em; white-space: nowrap; pointer-events: none; }
 .fld-stamp { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12.5px / 1.3 var(--font-text); color: var(--label-2); pointer-events: none; }
@@ -231,6 +231,7 @@
 
 @media (max-width: 859.98px) {
   .fld { --fld-x: max(16px, var(--safe-l)); --fld-top: calc(var(--bar-h) + var(--safe-t)); }
+  .fld-plane::after { --plate: color-mix(in srgb, var(--ground-base) 86%, transparent); height: 100%; background: linear-gradient(to bottom, transparent 6px, var(--plate) 40px, var(--plate) 94px, transparent) top / 100% 138px no-repeat, linear-gradient(to top, var(--plate) calc(var(--fld-tab) + 146px), transparent) bottom / 100% calc(var(--fld-tab) + 190px) no-repeat; }
   .flows-body .fld-head { right: max(8px, var(--safe-r)); gap: 10px; height: 40px; }
   .flows-body .fld-head h1 { font-size: 22px; }
   .fld-tools { gap: 2px; }

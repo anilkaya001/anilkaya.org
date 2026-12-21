@@ -203,12 +203,12 @@
     return r.up / sided >= LEAN ? 1 : r.dn / sided >= LEAN ? -1 : 0;
   }
 
-  function sessionOf(day, windows, series, readAt) {
+  function sessionOf(day, windows, series, readAt, length = 390) {
     const open = F.open(day);
     if (open === null) return null;
     const reads = [], use = series && series.session === day && Array.isArray(series.t) && series.base && series.cols && series.cols.px ? series : null;
     if (use) use.t.forEach((t, k) => { const m = F.axis(t, day); if (m !== null) reads.push({ m, k }); });
-    const rows = windows && windows.day === day ? windows.rows : [], close = open + 390;
+    const rows = windows && windows.day === day ? windows.rows : [], close = open + length;
     const last = readAt && F.etDay(readAt) === day ? F.axis(readAt, day) : null;
     const end = clamp(Math.max(last === null ? 0 : last, reads.length ? reads[reads.length - 1].m : 0, rows.length ? rows[rows.length - 1].m : 0), open, close);
     const n = rows.length, up = new Float64Array(n + 1), dn = new Float64Array(n + 1), all = new Float64Array(n + 1);

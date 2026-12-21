@@ -40,6 +40,10 @@ const state = (page) => page.evaluate(() => window.FlowsUI.field.state());
 const settle = async (page, ms = 6000) => { const end = Date.now() + ms; let was = -1, calm = 0; while (Date.now() < end && calm < 3) { const s = await state(page); calm = s.moving === 0 && s.paints === was ? calm + 1 : 0; was = s.paints; await page.waitForTimeout(60); } };
 const goHash = async (page, text) => { await page.evaluate((h) => { location.hash = h; }, text); await page.waitForTimeout(40); await settle(page); };
 const lens = async (page, id) => { await page.evaluate((k) => document.querySelectorAll(".fld-seg .ui-seg-i")[k].click(), LENSES.indexOf(id)); await settle(page); };
+const footLight = async (page, sel) => {
+  const box = await page.locator(sel).boundingBox(), shot = await page.screenshot({ clip: { x: box.x, y: box.y + box.height * 0.68, width: Math.min(box.width, 200), height: box.height * 0.1 } });
+  return page.evaluate(async (b64) => { const img = await createImageBitmap(await (await fetch("data:image/png;base64," + b64)).blob()), c = new OffscreenCanvas(img.width, img.height).getContext("2d"); c.drawImage(img, 0, 0); const d = c.getImageData(0, 0, img.width, img.height).data; let top = 0; for (let i = 0; i < d.length; i += 4) top = Math.max(top, Math.min(d[i], d[i + 1], d[i + 2])); return top; }, shot.toString("base64"));
+};
 const text = (page, id) => page.evaluate((x) => { const el = document.getElementById(x); return el ? el.textContent : null; }, id);
 
 async function judgePlace(page, { W, H, touch = false }) {
@@ -301,6 +305,12 @@ async function judgeReplay(browser, opts = {}) {
     say(wrong.length === 0, "replay: at " + tick(m) + " each live name is its move from the open: " + wrong.length);
     say(P.t.every((t, i) => LIVE.has(t) || L[i].ring === 1), "replay: the rest hold the last close and are drawn as rings");
   }
+  const from = Math.floor(minuteOf(SE.t[0]));
+  for (const [m, want] of [[from - 4, "The first live read is at " + tick(from) + " TRT."], [from + 2, "Moves count from this read, " + tick(from) + " TRT."]]) {
+    await page.evaluate((v) => { const el = document.getElementById("fldAt"); el.value = String(v); el.dispatchEvent(new Event("input", { bubbles: true })); }, m - 1050);
+    await settle(page);
+    say((await text(page, "fldSaid")) === want, "replay: at " + tick(m) + " the headline says where the moves begin: " + (await text(page, "fldSaid")));
+  }
   await page.click("#fldNow");
   await settle(page);
   say((await state(page)).minute === null && (await bar()).clock === "23:16 TRT", "replay: Now returns to the last read");
@@ -319,6 +329,9 @@ async function judgeReplay(browser, opts = {}) {
   await restoreClock(page);
   if (errors.length) faults.push("replay: page error " + errors[0]);
   await context.close();
+  const short = await openField(browser, { world: WORLD, dress: (html) => html.replace('id="fld" ', 'id="fld" data-half="2026-11-27 ' + DAY + '" '), ...opts }), last = await short.page.evaluate(() => [[...document.querySelectorAll("#fldHours span")].map((s) => s.textContent).pop(), document.getElementById("fldAt").max, document.getElementById("fldClock").textContent]);
+  say(last.join() === "21:00,210,21:00 TRT", "replay: on a half day the bar ends at 21:00: " + last);
+  await short.context.close();
   return faults;
 }
 
@@ -386,6 +399,34 @@ async function judgeNames(browser, opts = {}) {
   return faults;
 }
 
+async function judgeLines(browser, opts = {}) {
+  const { page, context, errors } = await openField(browser, { world: WORLD, ...opts }), faults = [], say = (c, m) => { if (!c) faults.push(m); }, mean = { short: [], through: [] };
+  for (const c of ["60,-150", "140,-120", "-300,140", "-420,-60", "0,-40", "200,60"]) {
+    await goHash(page, "#z=6&c=" + c);
+    const L = await lights(page), { W, H } = await page.evaluate(() => { const v = window.FlowsUI.field.view(); return { W: v.W, H: v.H }; }), least = Math.min(W, H), own = [];
+    for (const [a, b, r] of LEAF.pairs) {
+      if (r < 0.5) continue;
+      const dx = L[b].x - L[a].x, dy = L[b].y - L[a].y, len = Math.hypot(dx, dy), kind = len > least * 0.95 ? "through" : len < least * 0.3 && len > 60 ? "short" : null, nx = -dy / len, ny = dx / len;
+      if (!kind) continue;
+      for (let k = 0.2; k < 0.81; k += 0.05) {
+        const x = L[a].x + dx * k, y = L[a].y + dy * k;
+        if (x < 60 || y < 170 || x > W - 60 || y > H - 170 || L.some((l) => Math.hypot(l.x - x, l.y - y) < l.r + 26)) continue;
+        own.push({ kind, x, y, nx, ny, ink: (0.1 + 0.3 * r * r) * (0.15 + 0.85 / (1 + (Math.hypot(LEAF.wide.x[a] - LEAF.wide.x[b], LEAF.wide.y[a] - LEAF.wide.y[b]) / 150) ** 2)) * (r >= 0.7 ? 1 : 0.81) });
+        break;
+      }
+    }
+    const got = await page.evaluate((own) => own.map((q) => { const at = (d) => window.FlowsUI.field.read(q.x + q.nx * d, q.y + q.ny * d)[3]; return Math.max(at(-1), at(0), at(1)) - Math.min(at(-5), at(5)); }), own);
+    own.forEach((q, k) => mean[q.kind].push(got[k] / 255 / q.ink));
+  }
+  const mid = (list) => list.slice().sort((a, b) => a - b)[list.length >> 1], short = mid(mean.short), through = mid(mean.through);
+  say(mean.short.length >= 6 && mean.through.length >= 6, "lines: there are both kinds in view: " + [mean.short.length, mean.through.length]);
+  say(short > 0.45 && short < 1.2, "lines: one between two names in view is drawn at its strength: " + short.toFixed(2));
+  say(through < short * 0.45, "lines: and one that only passes through is far fainter: " + through.toFixed(2) + " against " + short.toFixed(2));
+  if (errors.length) faults.push("lines: page error " + errors[0]);
+  await context.close();
+  return faults;
+}
+
 async function judgeColumn(browser, opts = {}) {
   const { page, context, errors } = await openField(browser, { world: WORLD, width: 2560, height: 1440, ...opts }), faults = [], say = (c, m) => { if (!c) faults.push(m); };
   const read = () => page.evaluate(() => { const el = document.getElementById("fldTop"); return { on: el.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true }), heads: [...el.querySelectorAll("p")].map((p) => p.textContent), rows: [...el.querySelectorAll("button")].map((b) => [b.querySelector("b").textContent, b.querySelector("i").textContent]) }; });
@@ -436,6 +477,13 @@ async function judgePhone(browser, opts = {}) {
   const { page, context, errors } = await openField(browser, { world: WORLD, width: 390, height: 844, touch: true, dpr: 2, ...opts }), faults = [], say = (c, m) => { if (!c) faults.push(m); };
   const sizes = await page.evaluate(() => [...document.querySelectorAll("#fld button, #fld input, #fld a")].filter((el) => el.checkVisibility({ checkVisibilityCSS: true }) && el.id !== "fldCur").map((el) => { const r = el.getBoundingClientRect(); return { id: el.id || el.className || el.textContent, w: r.width, h: r.height, x: r.left, r: r.right }; }).filter((b) => b.r > 0 && b.x < 390 && (b.w < 43.5 || b.h < 43.5)));
   say(sizes.length === 0, "phone: every control is a thumb wide: " + JSON.stringify(sizes));
+  const calm = await footLight(page, ".fld-head h1");
+  await goHash(page, "#z=3");
+  await page.waitForTimeout(400);
+  const level = await page.evaluate(() => document.getElementById("fld").dataset.level), lit = await footLight(page, ".fld-head h1");
+  say(level === "mid", "phone: the view is inside the field when the title is read again: " + level);
+  say(calm > 200 && lit >= calm - 4, "phone: the title is as bright inside the field as over all of it: " + [calm, lit]);
+  await goHash(page, "");
   const wheel = await page.evaluate(() => { const s = document.querySelector(".fld-strip"), tabs = document.querySelector(".fx-tabs, .fx-tabbar, #fxTabs"); return { shown: s.checkVisibility(), bottom: s.getBoundingClientRect().bottom, bar: tabs && tabs.checkVisibility() ? tabs.getBoundingClientRect().top : 844 }; });
   say(wheel.shown && wheel.bottom <= wheel.bar + 1, "phone: the lenses run along the bottom, above the tab bar: " + JSON.stringify(wheel));
   await page.evaluate(() => { const s = document.querySelector(".fld-strip"), b = s.children[2]; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: "instant" }); });
@@ -606,7 +654,7 @@ try {
   }
 
   if (mine(2) || mine(3)) {
-    const touchable = [["THE KEYBOARD", judgeKeys], ["THE POINTER", judgeHands], ["THE NAMES", judgeNames], ["THE COLUMN", judgeColumn], ["THE ADDRESS", judgeAddress], ["THE LEGEND AS A FILTER", judgeRange], ["THE LIST", judgeList]], timed = [["THE REPLAY", judgeReplay], ["AT REST", judgeStill], ["THE OPENING", judgeOpening], ["REDUCED MOTION", judgeCalm], ["THE PHONE", judgePhone], ["THE STATES", judgeStates], ["THE LIVE RAIL", judgeRail]];
+    const touchable = [["THE KEYBOARD", judgeKeys], ["THE POINTER", judgeHands], ["THE NAMES", judgeNames], ["THE LINES", judgeLines], ["THE COLUMN", judgeColumn], ["THE ADDRESS", judgeAddress], ["THE LEGEND AS A FILTER", judgeRange], ["THE LIST", judgeList]], timed = [["THE REPLAY", judgeReplay], ["AT REST", judgeStill], ["THE OPENING", judgeOpening], ["REDUCED MOTION", judgeCalm], ["THE PHONE", judgePhone], ["THE STATES", judgeStates], ["THE LIVE RAIL", judgeRail]];
     for (const [name, judge] of [...(mine(2) ? touchable : []), ...(mine(3) ? timed : [])]) if (wanted(name)) { const t0 = Date.now(); eq(await judge(browser), [], name); console.log("  " + name.toLowerCase() + ": " + ((Date.now() - t0) / 1000).toFixed(1) + " s"); }
     if (mine(2) && wanted("AXE")) {
       const few = fieldWorld({ n: 200, seed: 9 }), one = "s=" + few.roster[3];
@@ -623,8 +671,8 @@ try {
   }
 
   if (mine(4) || mine(5)) {
-    const source = (file) => fs.readFileSync(path.join(ROOT, "assets/js", file), "utf8");
-    const planted = async (file, edits, judge) => { const body = applyTransforms(source(file), edits, file); return judge({ serve: (p) => (p === "/assets/js/" + file ? body : null) }); };
+    const kindOf = (file) => (file.endsWith(".css") ? "assets/css/" : "assets/js/"), source = (file) => fs.readFileSync(path.join(ROOT, kindOf(file), file), "utf8");
+    const planted = async (file, edits, judge) => { const body = applyTransforms(source(file), edits, file); return judge({ serve: (p) => (p === "/" + kindOf(file) + file ? body : null) }); };
     const on = (judge) => async (opts) => { const { page, context } = await openField(browser, { world: WORLD, ...opts }); const v = await page.evaluate(() => { const q = window.FlowsUI.field.view(); return { W: q.W, H: q.H }; }); try { const out = await judge(page, { ...v, touch: false }); return Array.isArray(out) ? out : out.faults; } finally { await context.close(); } };
     const place = on(judgePlace), labels = on((page, size) => judgeLabels(page, { ...size, far: true })), crowd = on(async (page, size) => { await lens(page, "premium"); return judgeLabels(page, { ...size, far: true }); }), move = on((page) => judgeLens(page, "move")), pixels = on(judgePixels), flow = on(async (page) => { await lens(page, "flow"); return judgeLens(page, "flow"); }), by = (judge) => (opts) => judge(browser, opts);
     for (const [name, judge] of [["place", place], ["labels", labels], ["crowded labels", crowd], ["move", move], ["pixels", pixels], ["flow", flow]]) if (mine(4) && wanted("RIGHT")) eq(await judge({}), [], "the right build passes the " + name + " judge the plants are held to");
@@ -650,9 +698,12 @@ try {
       ["the list by the alphabet alone", "flows-field-panels.js", [["return (y - x) * (sort.down ? 1 : -1) || a - b;", "return a - b;"]], by(judgeList), /list/],
       ["the counter for the whole session", "flows-field.js", [["tally: M.tally(S.session, to === null ? S.session.end : to) });\n    if (flip", "tally: M.tally(S.session, S.session.end) });\n    if (flip"]], by(judgeReplay), /counter/],
       ["a replay twice as fast", "flows-field.js", [["PLAY_S = 25", "PLAY_S = 12"]], by(judgeReplay), /25 seconds/],
+      ["lines that cross the view at full strength", "flows-field.js", [["l.fade = fade;", "l.fade = 0;"]], by(judgeLines), /only passes through/],
+      ["a half day with a whole day's bar", "flows-field.js", [["HALF.has(day) ? 210 : 390", "390"]], by(judgeReplay), /half day/],
       ["a loop that never rests", "flows-field.js", [["if (jobs.size) wake();\n  }", "wake();\n  }"]], by(judgeStill), /rest/],
       ["motion for a reader who asked for none", "flows-field.js", [["const still = () => UI.reduced();", "const still = () => false;"]], by(judgeCalm), /calm/],
       ["a sheet over the light it names", "flows-field.js", [["return S.small ? { x: S.W / 2, y: (r.top - p.top + 110) / 2 }", "return S.small ? { x: S.W / 2, y: S.H - 60 }"]], by(judgePhone), /phone/],
+      ["the headline's plate laid over the title", "flows-field.css", [[".flows-body .fld-head { position: absolute; z-index: 4;", ".flows-body .fld-head { position: absolute; z-index: 3;"]], by(judgePhone), /title is as bright/],
       ["a failed read left silent", "flows-field.js", [["wait(field && field.status === \"pending\" ? \"The field is drawn after the first nightly run.\" : \"The field could not be read.\", !(field && field.status === \"pending\"));", "wait(null);"]], by(judgeStates), /states/],
       ["an arrival that shows nothing", "flows-field.js", [["if (S.view === \"list\") table(); else wake();\n        arrive(more);", "if (S.view === \"list\") table(); else wake();"]], by(judgeRail), /flares/],
       ["an arrival that is not counted", "flows-field.js", [["const sent = UI.rt && typeof UI.rt.alerts === \"function\" && UI.rt.feeds(\"fl\") ? UI.rt.alerts().rows || [] : [],", "const sent = [],"]], by(judgeRail), /joins the session|flares/],

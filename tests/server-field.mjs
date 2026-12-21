@@ -6,6 +6,7 @@ import { FLOWS_COOKIE, sessionEpoch, signFlowsSession } from "../shared/flows-au
 import { buildField, readField } from "../shared/flows-field-layout.js";
 import { ERRORS } from "../server/errors.js";
 import * as ROUTE from "../server/routes/flows-field.js";
+import { fieldBody, halfDays } from "../shared/flows-page-field.js";
 import { FIXTURE_ROSTER } from "./lib/fixture-roster.mjs";
 import { fakeD1 } from "./lib/d1-fake.mjs";
 import { fieldWorld } from "./lib/field-world.mjs";
@@ -153,6 +154,11 @@ try {
 
   eq(ROUTE.flowsFieldRows({ store: {} }).map((x) => [x.id, x.path, x.methods, x.auth]), [["flows.field", "/api/flows/field", ["GET"], "flows"]], "one GET row behind the Flows session");
   eq(ERRORS.field_off[0], 404, "field_off is a declared 404");
+  {
+    const at = (day) => Date.parse(day + "T18:00:00Z"), page = (day) => /data-half="([^"]*)"/.exec(fieldBody(() => "", at(day)));
+    eq([halfDays(at("2026-12-21")), halfDays(at("2026-11-25")), halfDays(at("2026-08-03")), halfDays(at("2027-01-04"))], [["2026-12-24"], ["2026-11-27"], [], []], "HALF DAYS: the page knows the ones around it, from the exchange's own calendar");
+    eq([page("2026-12-21") && page("2026-12-21")[1], page("2026-08-03")], ["2026-12-24", null], "and carries them in its first paint only when there is one");
+  }
   {
     const text = fs.readFileSync(path.join(ROOT, "worker.js"), "utf8"), toml = fs.readFileSync(path.join(ROOT, "wrangler.toml"), "utf8");
     ok(text.includes("flowsFieldRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) })") && /^FLOWS_FIELD = "on"$/m.test(toml), "the Worker wires the row to its own store and the switch ships on");

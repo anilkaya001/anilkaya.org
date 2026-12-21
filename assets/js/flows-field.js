@@ -8,7 +8,7 @@
   const DASH = "\u2014", COLS = "t,px,chg,mcap,sig,ivp,vrp,tilt,gexAdv,ed,rd,iv30", LIVE = "strips,strips:series,alerts", PLAY_S = 25, STEP_MS = 700;
   const plane = $("fldPlane"), cursor = $("fldCur"), status = $("fldStatus"), inkC = h("canvas", { class: "fld-c fld-ink", "aria-hidden": "true" });
   plane.insertBefore(inkC, cursor);
-  const FORCED = matchMedia("(forced-colors: active)"), COARSE = matchMedia("(pointer: coarse)");
+  const HALF = new Set((root.dataset.half || "").split(" ").filter(Boolean)), FORCED = matchMedia("(forced-colors: active)"), COARSE = matchMedia("(pointer: coarse)");
   const still = () => UI.reduced();
   const get = (url) => fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
 
@@ -310,7 +310,8 @@
     if (!S.look || !S.fit || !S.painter) return;
     const v = S.v = M.viewOf(S.fit, S.cam), z = S.cam.z;
     const gains = [0.62 + 0.38 * soft(1.4, 3, z), soft(1.8, 4.2, z) * (0.9 - 0.4 * soft(5, 9, z)), soft(4.5, 8, z) * 0.35], calm = S.sel >= 0 ? 0.3 : S.filter ? 0.35 : 1;
-    S.links.forEach((l, k) => { l.gain = gains[k] * calm; });
+    const span = 0.55 * Math.min(v.W, v.H), fade = soft(1.2, 3, z) / (span * span);
+    S.links.forEach((l, k) => { l.gain = gains[k] * calm; l.fade = fade; });
     S.figure = -1;
     if (z > 4.2) {
       if (S.hover >= 0) S.figure = S.hover; else if (S.sel >= 0) S.figure = S.sel; else {
@@ -424,7 +425,9 @@
       const by = f.sectors.map((name, k) => ({ name, n: own.filter((i) => f.sec[i] === k).length })).sort((a, b) => b.n - a.n)[0], ends = S.filter.map((q) => lens.say(lens.lo + (lens.hi - lens.lo) * q));
       return [F.int(own.length) + (own.length === 1 ? " name sits" : " names sit") + " from " + ends[0] + " to " + ends[1] + ".", own.length > 1 ? by.name + " holds the most, " + F.int(by.n) + "." : ""];
     }
-    if (!use.length) return ["No " + lens.label.toLowerCase() + " figure is stored yet.", ""];
+    const first = S.minute !== null && S.session && S.session.reads.length ? S.session.reads[0] : null;
+    if (!use.length) return [first ? "The first live read is at " + F.tick(first.m) + " TRT." : "No " + lens.label.toLowerCase() + " figure is stored yet.", ""];
+    if (first && S.lens === "move" && S.since !== "close" && S.replay.k === first.k) return ["Moves count from this read, " + F.tick(first.m) + " TRT.", ""];
     const seen = S.scope ? use.filter((i) => S.scope.has(i)) : [], near = seen.length >= 3;
     if (near) use = seen;
     const n = use.length, who = (live ? " live names" : " names") + (near ? " in view" : ""), up = use.filter((i) => vals[i] > 0).length, dn = use.filter((i) => vals[i] < 0).length;
@@ -856,7 +859,7 @@
   function record() {
     const sent = UI.rt && typeof UI.rt.alerts === "function" && UI.rt.feeds("fl") ? UI.rt.alerts().rows || [] : [], windows = M.windowsOf(S.field, M.withSent(S.lead, sent, S.m.day)), day = windows.day || S.m.day, readAt = windows.readAt && S.readAt > windows.readAt ? S.readAt : windows.readAt || (sent.length ? S.readAt : null);
     S.windows = windows;
-    S.session = day && windows.rows.length ? M.sessionOf(day, windows, S.series, readAt) : null;
+    S.session = day && windows.rows.length ? M.sessionOf(day, windows, S.series, readAt, HALF.has(day) ? 210 : 390) : null;
     const sorted = windows.rows.map((r) => r.p).sort((a, b) => b - a);
     S.loud = sorted.length ? sorted[Math.min(sorted.length - 1, S.small ? 14 : 34)] : Infinity;
     bar.load(S.session);
