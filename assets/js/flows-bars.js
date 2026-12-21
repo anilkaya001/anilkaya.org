@@ -696,7 +696,7 @@
     document.addEventListener("visibilitychange", fresh);
 
     const redo = () => { if (S.b && !S.dead) rebuild(S.view === S.home); };
-    const met = layer && layer.then((o) => o.attach({ S, plot, canvas, slot, note, opts, redo, paint, keep: () => writePref(S) })).then((l) => { lay = l; redo(); }).catch(console.error);
+    const met = layer && layer.then((o) => o.attach({ S, plot, canvas, slot, note, opts, redo, paint, keep: () => writePref(S) })).then((l) => { if (S.dead) l.destroy(); else { lay = l; redo(); } }).catch(console.error);
     Promise.all([styled, met && Promise.race([met, new Promise((done) => setTimeout(done, 1500))])]).then(() => { S.styled = true; if (S.b) paint(); });
     chrome();
     load();

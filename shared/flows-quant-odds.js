@@ -22,6 +22,7 @@ export const ODDS_WHY = Object.freeze({
   gate: "The check on the curves did not load.",
   spot: "The card states no price for its curves.",
   none: "No expiry has a curve that passed its checks.",
+  past: "Every expiry with a sound curve has passed.",
   mixture: "A two-state report fit, which the field cannot join.",
   clock: "Its session count does not match the exchange calendar.",
   shape: "Its stored curve could not be read.",
@@ -163,7 +164,7 @@ function carry(base, now) {
   const day = now ? dayOf(now.day) : null;
   if (!day || day < base.asOf || !fin(now.px) || !(now.px > 0)) return base;
   const s0 = sessionsBetween(base.asOf, day), last = base.last - s0;
-  if (last < 1) return refuse("none", base.left);
+  if (last < 1) return refuse("past", base.left);
   const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = spentBy(base, s0, now.at);
   if (Math.abs(move) > ODDS.FAR * Math.sqrt(atm(base, Math.max(1, s0)))) return refuse("moved", base.left);
   const gone = calendarDays(base.asOf, base.dates[s0]), whole = atm(base, base.knots[j0].s) - spent;

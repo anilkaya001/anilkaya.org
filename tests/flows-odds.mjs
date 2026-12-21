@@ -134,6 +134,7 @@ function battery(M, bad = []) {
   {
     const card = world("report"), m = model(card), later = (day, left = 0) => { const day1 = Date.parse(day + "T21:00:00Z"); return model(card, null, { day, px: Math.exp(m.lnF[m.dates.indexOf(day)]), at: day1 - left * 23400000 }); };
     const one = later("2026-12-22"), half = later("2026-12-22", 0.5);
+    rule("ON THE DAY THE LAST SOUND EXPIRY FALLS THERE IS NOTHING LEFT TO DRAW, AND THAT IS WHAT IT SAYS; A SESSION BEFORE THERE IS ONE SLOT", ((q, r) => q.ok === false && q.why === "past" && M.reasons(q).why === M.ODDS_WHY.past && r.ok && r.last === 1)(later(m.dates[m.last]), later(m.dates[m.last - 1])));
     rule("THE VARIANCE OF SESSIONS ALREADY TRADED IS SPENT, AT THE MONEY SESSION BY SESSION", one.dates[0] === "2026-12-22" && one.last === m.last - 2 && [1, 5, 11, 20, 23, 25].every((t) => near(atm(one, t), atm(m, t + 2) - atm(m, 2), 1e-14)));
     rule("AN OPEN SESSION HAS SPENT ITS SHARE", [1, 5, 20, 25].every((t) => near(atm(half, t), atm(m, t + 2) - (atm(m, 1) + atm(m, 2)) / 2, 1e-14)));
     rule("BEFORE THE OPEN IT HAS SPENT NOTHING", near(atm(later("2026-12-22", 1.2), 3), atm(m, 5) - atm(m, 1), 1e-14));
@@ -263,6 +264,7 @@ const PLANTS = [
   ["the variance of traded sessions kept", [["const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = spentBy(base, s0, now.at);", "const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = 0;"]]],
   ["an open session charged whole", [["left = fin(at) ? sessionFractionLeft(at, base.dates[s0]) : 0;", "left = 0;"]]],
   ["the traded report's move left in", [["const jump = left < 1 && r && r.step && r.session === s0 ? r.share * whole : 0;", "const jump = 0;"], ["return before + jump + (1 - left) * (today - jump);", "return r && r.step && r.session === s0 ? before : before + (1 - left) * today;"]]],
+  ["an expired card told that its curves failed", [["if (last < 1) return refuse(\"past\", base.left);", "if (last < 1) return refuse(\"none\", base.left);"]]],
   ["a price carried any distance", [["if (Math.abs(move) > ODDS.FAR * Math.sqrt(atm(base, Math.max(1, s0)))) return refuse(\"moved\", base.left);", ""]]],
   ["the forward of the last bar's day forgotten", [["lnF[t] = base.lnF[u] + move;", "lnF[t] = base.lnF[u] - base.lnF[0] + Math.log(now.px);"]]],
   ["the first stretch's clock begun again", [["L[t] = seg[t] ? base.L[u] : (atm(base, u) - spent) / whole;", "L[t] = base.L[u];"]]],

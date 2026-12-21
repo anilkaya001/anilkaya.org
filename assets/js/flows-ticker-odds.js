@@ -157,6 +157,11 @@
     const day = (iso) => F.day(iso) || UI.DASH;
     const money = (v) => F.px(v, S.fr ? S.fr.dp : 2);
 
+    function filed() {
+      const r = model.report, e = ((page.cardX || {}).term || {}).earnings, own = e && e.eventDay === r.date && e.date < r.date ? e.date : null;
+      return { own, on: day(own || r.date), after: own ? ", after close" : "" };
+    }
+
     const sized = () => !!S.b && S.b.unit === "day" && (S.tf === "1d" || S.tf === "1w");
 
     function build() {
@@ -385,7 +390,7 @@
       ctx.save();
       ctx.font = S.font; ctx.textBaseline = "middle"; ctx.lineJoin = "round"; ctx.lineWidth = 3; ctx.strokeStyle = UI.cssVar("--surface-1");
       if (rep >= 0 && x <= L.x1) {
-        const text = "Report " + day(r.date) + (r.confirmed ? "" : ", est."), right = x + 6 + ctx.measureText(text).width < Math.min(G.end, L.x1), at = x + (right ? 6 : -6);
+        const { on, after } = filed(), text = "Report " + on + (r.confirmed ? after : ", est."), right = x + 6 + ctx.measureText(text).width < Math.min(G.end, L.x1), at = x + (right ? 6 : -6);
         ctx.textAlign = right ? "left" : "right";
         put(text, at, L.vol.y1 - 8, "--s-orange");
         if (!r.step) put("no separate move", at, L.vol.y1 - 22, "--label-2");
@@ -450,7 +455,7 @@
       else if (m.drawn) { const j = i - S.b.n; out.push(h("span", null, "half within ", h("b", { class: "fo-v" }, money(fan[3][j]) + " to " + money(fan[1][j])))); }
       else out.push(bit("no curve here"));
       if (m.beyond) out.push(bit("beyond the quoted strikes", "fo-far"));
-      if (i - S.b.n === rep) out.push(bit((S.tf === "1w" ? "report week" : "report day") + (model.report.step ? "" : ", no separate move"), "fo-day"));
+      if (i - S.b.n === rep) out.push(bit((S.tf === "1w" ? "report week" : filed().own ? "after the report" : "report day") + (model.report.step ? "" : ", no separate move"), "fo-day"));
       return out;
     }
     const spoken = (i) => { const m = point(i); return !m ? "" : day(m.iso) + ", " + span(m) + " ahead. " + (m.p === null ? "" : money(m.v) + ": " + share(m.p) + " at or above, " + rest(m.p) + " below" + (m.beyond ? ", beyond the quoted strikes" : "") + "."); };
@@ -476,6 +481,7 @@
         h("table", { class: "fb-table" }, h("thead", null, h("tr", null, h("th", { scope: "col" }, "Date"), LINES.map((p) => h("th", { scope: "col" }, share(p))))), h("tbody", null, body)));
     }
 
+    const edges = ({ target: l }) => { l.classList.toggle("is-cut-start", l.scrollLeft > 1); l.classList.toggle("is-cut-end", l.scrollLeft < l.scrollWidth - l.clientWidth - 1); };
     function showStrip(on) {
       const show = on && pin !== null;
       strip.hidden = !show;
@@ -484,11 +490,13 @@
       const cells = model.knots.map((q) => ({ q, p: Q.above(model, q.s, pin) }));
       strip.setAttribute("aria-label", "Market-implied chance of finishing at or above " + money(pin));
       strip.replaceChildren(h("div", { class: "fo-target" }, h("b", null, money(pin)), h("span", null, "at or above")),
-        h("ol", { class: "fo-cells" }, cells.map(({ q, p }) => h("li", { "data-on": q.expiry === H.expiry ? "" : null, style: { "--p": String(p) } }, h("b", null, share(p)), h("span", null, day(q.expiry))))),
+        h("ol", { class: "fo-cells", onscroll: edges }, cells.map(({ q, p }) => h("li", { "data-on": q.expiry === H.expiry ? "" : null, style: { "--p": String(p) } }, h("b", null, share(p)), h("span", null, day(q.expiry))))),
         h("button", { class: "fb-x fo-clear", type: "button", "aria-label": "Clear the pinned price", onclick: () => { setPin(null); canvas.focus(); } }, "\u00d7"));
       const list = strip.querySelector("ol"), on1 = list.querySelector("[data-on]");
+      list.style.setProperty("--n", Math.max(1, Math.floor((list.clientWidth + 2) / 41)));
       if (list.scrollWidth > list.clientWidth) list.tabIndex = 0;
       if (on1) list.scrollLeft = on1.offsetLeft + on1.offsetWidth - list.offsetLeft - list.clientWidth;
+      edges({ target: list });
     }
 
     function setPin(v, quiet) {
@@ -555,14 +563,14 @@
     }
 
     function about() {
-      const r = model ? Q.reasons(model) : null, list = r ? r.used.map(day).join(", ") : "";
+      const r = model ? Q.reasons(model) : null, list = r ? r.used.map(day).join(", ") : "", its = r && r.report && rep >= 0 ? filed() : null;
       return {
         title: "Odds",
         lead: why || "Each column is the market-implied spread of finishing prices for one session. " + basis() + "It is not a forecast and gives no path.",
         sections: [
           { title: "Curves used", lines: list ? [list + "."] : [] },
           { title: "Left out", lines: r ? r.left.map((q) => day(q.expiry) + ": " + q.why).concat(r.held.map((q) => day(q.from) + " to " + day(q.to) + ": " + q.why)) : [] },
-          { title: "Report", lines: r && r.report && rep >= 0 ? [day(r.report.date) + (r.report.step ? ": its priced move is drawn as one step." : ": no separate move, because " + r.report.why + ".")] : [] },
+          { title: "Report", lines: its ? [its.on + its.after + (r.report.step ? ": its priced move is drawn as one step." : ": no separate move, because " + r.report.why + ".")] : [] },
         ],
       };
     }

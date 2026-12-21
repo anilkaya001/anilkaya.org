@@ -8,7 +8,7 @@ import * as FLOWS_PAGES from "../shared/flows-pages.js";
 import { barsPayload } from "../shared/flows-bars.js";
 import { formatFixed } from "../shared/flows-display-round.js";
 import { smileGate } from "../shared/flows-gate.js";
-import { isSession } from "../shared/flows-quant-time.js";
+import { isSession, sessionsBetween } from "../shared/flows-quant-time.js";
 import { oddsModel, above, quantile, quoted, horizonOf } from "../shared/flows-quant-odds.js";
 import { nightlyEmit } from "./lib/nightly-emit.mjs";
 import { applyTransforms } from "./truth/mutants.mjs";
@@ -41,6 +41,12 @@ function card(change = () => {}) {
   c.engine.event = { date: "2026-10-02", confirmed: false, jq: Math.sqrt(0.55 * (atm(e[2]) - atm(e[1]))) };
   change(c, e);
   return c;
+}
+function many(c, e) {
+  const at = (s) => { const hi = e.find((q) => q.sessions >= s), lo = e.filter((q) => q.sessions < s).at(-1); return atm(lo) + ((s - lo.sessions) / (hi.sessions - lo.sessions)) * (atm(hi) - atm(lo)); };
+  const like = e[1], p = like.smile.params;
+  e.push(...["2026-09-04", "2026-09-11", "2026-09-25", "2026-10-02", "2026-10-09"].map((expiry) => { const s = sessionsBetween(AS_OF, expiry), by = at(s) / atm(like); return { ...clone(like), expiry, sessions: s, smile: { ...clone(like.smile), params: { ...p, a: p.a * by, b: p.b * by } } }; }));
+  e.sort((a, b) => (a.expiry < b.expiry ? -1 : 1));
 }
 const loose = (e) => { e.smile.rmseIvPts = 9; e.smile.fitInTwoSided = 0; };
 
@@ -358,6 +364,33 @@ const SECTIONS = {
       await rule("a price that has run too far from its options has no field, and the control says so", () => f.off === "true" && !f.light && f.title === "The price has moved too far since the options were read.");
       await w.close();
     }
+    {
+      const after = { status: "ok", ticker: "AAPL", sessionDate: AS_OF, term: { status: "ok", eventMove: { sd: 0.03 }, earnings: { date: "2026-10-01", time: "postmarket", eventDay: "2026-10-02" } } };
+      w = await open({ mutate, use: card((c) => { c.engine.event.confirmed = true; }), x: after });
+      f = await facts(w.page);
+      const G = geometry(f), y = Math.round(f.box.y + G.Y(SPOT)), t = f.texts.chart.find((q) => /^Report /.test(q.t));
+      await w.page.mouse.move(Math.round(f.box.x + G.X(f.n + 27.5)), y);
+      await settle(w.page);
+      const g = await facts(w.page);
+      await w.page.click("#ftGBarsCtl .ui-info");
+      await settle(w.page);
+      const told = await w.page.evaluate(() => { const p = document.getElementById("fxPop"); return p && p.matches(":popover-open") ? p.innerText : ""; });
+      await rule("a report after the close is named by its own day, at the line before the session that trades on it", () => t && t.t === "Report Oct 1, after close" && Math.abs((t.l > G.X(f.n + 27) ? t.l : t.r) - G.X(f.n + 27)) < 9 && g.read[0] === "Oct 2" && g.read.at(-1) === "after the report" && told.includes("Oct 1, after close: its priced move is drawn as one step."));
+      const kept = await w.page.evaluate(async () => {
+        const add = document.addEventListener, cut = document.removeEventListener, host = document.createElement("div");
+        let n = 0, met = 0;
+        document.addEventListener = function (type, ...rest) { if (type === "ft:expiry") { n++; met++; } return add.call(this, type, ...rest); };
+        document.removeEventListener = function (type, ...rest) { if (type === "ft:expiry") n--; return cut.call(this, type, ...rest); };
+        document.body.append(host);
+        window.FlowsUI.bars.mount(host, { ticker: "AAPL", state: {} }).destroy();
+        for (let i = 0; i < 40 && !met; i++) await new Promise((done) => setTimeout(done, 25));
+        await new Promise((done) => setTimeout(done, 25));
+        host.remove();
+        return [met, n];
+      });
+      await rule("a chart taken down before the field arrives leaves nothing listening", () => same(kept, [1, 0]));
+      await w.close();
+    }
     w = await open({ mutate, missing: [ODDS_JS] });
     f = await facts(w.page);
     await rule("without the field's script the chart opens as it always did", () => f.light === false && near(f.view.from, f.n - 130, 1e-9) && f.texts.chart.length > 5);
@@ -410,6 +443,15 @@ const SECTIONS = {
     g = await facts(page);
     await rule("a drag on the candles still moves the chart", () => g.view.from < view.from - 3);
     await w.close();
+    const more = await open({ mutate, use: card(many), viewport: { width: 390, height: 844 }, touch: true, hash: "#pin=250" });
+    const row = () => more.page.evaluate(() => { const l = document.querySelector(".fo-cells"), b = l.getBoundingClientRect(); return { w: b.width, cells: [...l.children].map((c) => { const r = c.getBoundingClientRect(); return [r.left - b.left, r.right - b.left, c.hasAttribute("data-on")]; }), start: l.classList.contains("is-cut-start"), end: l.classList.contains("is-cut-end"), mask: getComputedStyle(l).maskImage }; });
+    const a = await row(), seen = a.cells.filter(([l, r]) => r > 1 && l < a.w - 1), whole = seen.filter(([l, r]) => l > -0.75 && r < a.w + 0.75);
+    await rule("a strip with more expiries than fit shows whole ones up to the horizon, and fades where more are hidden", () => a.cells.length === 8 && whole.length >= 4 && whole.length === seen.length && near(whole.at(-1)[1], a.w, 0.75) && whole.at(-1)[2] && a.start && a.end && /gradient/.test(a.mask));
+    await more.page.evaluate(() => { document.querySelector(".fo-cells").scrollLeft = 0; });
+    await settle(more.page);
+    const z = await row();
+    await rule("scrolled back to the first expiry it fades at the far end alone", () => near(z.cells[0][0], 0, 0.75) && !z.start && z.end);
+    await more.close();
   },
 
   async motion(rule, mutate) {
@@ -465,15 +507,19 @@ const PLANTS = [
   ["arrows that stop at the last bar", "pin", { [ODDS_JS]: [["if ((e.key === \"ArrowRight\" && i === n - 1) ||", "if ((false) ||"]] }],
   ["a tapped crosshair left on its pixel", "pin", { [ODDS_JS]: [["      if (S.cross) S.cross.v = v;\n", ""]] }],
   ["the switch not kept", "kept", { [ODDS_JS]: [["S.dark = !S.dark; keep(); redo();", "S.dark = !S.dark; redo();"]] }],
-  ["the field on intraday bars", "kept", { [ODDS_JS]: [["if (!S.b || S.b.unit !== \"day\" || (S.tf !== \"1d\" && S.tf !== \"1w\")) return SAY.size;", ""]] }],
+  ["the field on intraday bars", "kept", { [ODDS_JS]: [["if (!sized()) return SAY.size;", ""]] }],
   ["a pin in the address ignored", "kept", { [ODDS_JS]: [["pin = pinIn(location.hash), pen", "pin = null, pen"]] }],
-  ["old curves drawn over newer prices", "states", { [ODDS_JS]: [["return behind >= LOOK.LAG ? SAY.late(behind) : null;", "return null;"]] }],
+  ["a field that outlives its chart", "states", { [BARS_JS]: [["if (S.dead) l.destroy(); else { lay = l; redo(); }", "lay = l; redo();"]] }],
+  ["old curves drawn over newer prices", "states", { [ODDS_JS]: [["if (behind >= LOOK.LAG && (model.ok || model.why === \"moved\")) return SAY.late(behind);", ""]] }],
   ["a fault in the field that takes the chart with it", "states", { [ODDS_JS]: [["      if (broken && f !== ahead) return none;\n", "      if (broken || f !== none) return f(...a);\n"]] }],
   ["a chart that waits for the field for ever", "states", { [BARS_JS]: [["met && Promise.race([met, new Promise((done) => setTimeout(done, 1500))])", "met"]] }],
   ["a withheld move drawn as a step's line", "weekly", { [ODDS_JS]: [["if (!r.step) put(", "if (false) put("]] }],
-  ["the page's record of the report never read", "weekly", { [ODDS_JS]: [["term: x.term || null });", "term: null });"]] }],
+  ["the page's record of the report never read", "weekly", { [ODDS_JS]: [["term: x.term || null, now:", "term: null, now:"]] }],
+  ["a report after the close dated by the session that trades on it", "states", { [ODDS_JS]: [["e.eventDay === r.date && e.date < r.date ? e.date : null", "null"]] }],
   ["a touch in the field that drags the chart", "phone", { [BARS_JS]: [["if (drag.moved && drag.free) { cross(); return; }", ""]] }],
   ["levels told apart by colour alone on a phone", "phone", { [ODDS_JS]: [["if (!cols.name || G.end > L.x1) {", "if (G.end > L.x1) {"]] }],
+  ["a strip that opens on half an expiry", "phone", { [ODDS_CSS]: [["flex: 1 0 calc((100% + 2px) / var(--n, 5) - 2px);", "flex: 1 0 39px;"], ["scroll-snap-type: x mandatory; ", ""]] }],
+  ["hidden expiries with no sign of them", "phone", { [ODDS_JS]: [["      edges({ target: list });\n", ""], [", onscroll: edges", ""]] }],
   ["labels wider than their column", "phone", { [ODDS_JS]: [["return (cols.all = 14 +", "return (cols.all = -26 +"]] }],
   ["motion for a reader who asked for none", "motion", { [ODDS_JS]: [["if (!UI.reduced() && sheet.animate) {", "if (sheet.animate) {"]] }],
   ["an opening that fades", "motion", { [ODDS_JS]: [["{ clipPath: \"inset(0 0 0 0)\" }]", "{ clipPath: \"inset(0 0 0 0)\", opacity: 1 }]"]] }],

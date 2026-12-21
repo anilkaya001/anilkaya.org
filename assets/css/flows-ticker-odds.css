@@ -13,8 +13,11 @@
 .fo-strip { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; font: var(--t-caption2); font-variant-numeric: tabular-nums; }
 .fo-target { display: flex; flex-direction: column; flex: none; gap: 1px; color: var(--label-3); }
 .fo-target b { color: var(--accent-soft); font: 600 13px / 1.2 var(--font-text); }
-.fo-cells { display: flex; flex: 1 1 0; gap: 2px; min-width: 0; margin: 0; padding: 0; overflow-x: auto; list-style: none; scrollbar-width: none; }
-.fo-cells li { display: grid; flex: 1 0 39px; justify-items: center; gap: 1px; padding: 2px 0; color: var(--label-2); background: linear-gradient(to top, var(--accent-fill) calc(var(--p) * 100%), transparent 0); box-shadow: inset 0 -1px 0 var(--sep-strong); }
+.fo-cells { display: flex; flex: 1 1 0; gap: 2px; min-width: 0; margin: 0; padding: 0; overflow-x: auto; scroll-snap-type: x mandatory; list-style: none; scrollbar-width: none; }
+.fo-cells:is(.is-cut-start, .is-cut-end) { --in: var(--label-1); --out: var(--label-1); -webkit-mask-image: linear-gradient(90deg, var(--in), var(--label-1) 28px, var(--label-1) calc(100% - 28px), var(--out)); mask-image: linear-gradient(90deg, var(--in), var(--label-1) 28px, var(--label-1) calc(100% - 28px), var(--out)); }
+.fo-cells.is-cut-start { --in: transparent; }
+.fo-cells.is-cut-end { --out: transparent; }
+.fo-cells li { display: grid; flex: 1 0 calc((100% + 2px) / var(--n, 5) - 2px); justify-items: center; gap: 1px; padding: 2px 0; scroll-snap-align: start; color: var(--label-2); background: linear-gradient(to top, var(--accent-fill) calc(var(--p) * 100%), transparent 0); box-shadow: inset 0 -1px 0 var(--sep-strong); }
 .fo-cells b { color: var(--label-1); font: 600 12px / 1.2 var(--font-text); }
 .fo-cells li[data-on] :is(b, span) { color: var(--accent-soft); }
 .fo-data { display: flex; flex-direction: column; gap: var(--sp-3); }
