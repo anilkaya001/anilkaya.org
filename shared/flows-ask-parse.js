@@ -11,6 +11,8 @@ export const NOT_TICKERS = new Set(["IV", "OI", "ETF", "ETFS", "RSI", "ATR", "AD
 
 const COMMON = set("a about above abs ace act add after again age ago ahead ai air all almost also am american amp an and angle ant any anyone app apps are arm around art as ask at atm atr away back bad ball band bank banks be bear bearish beat been before being below best bet better beyond big bigger biggest bill bit block blue book both box brown bull bullish but buy buying by cake call calls can cap car care case cash cat cede change cheap check chip chips close closed code cost could cut cuts data date day days deal dealer dealers dec deck delta did do doc does down drop dte due each earn early eat economy edge end energy enough etf etfs eu even ever every ex expect expiry eye face fact fall fast fda fed feel few fig find fine first five flat flex flow flows fly fomc for form four free fresh friday from fun fund funds future fx gain gains gamma gap gas gdp get give global go going gold good got grab great group grow had has have he head hear her here high higher him his hit hold home hood hot hour how i if in inch index into iot ipo is it item its iv iv30 jan job jobs june just keep key know land large last late lead lean least less let level levels life light like line link list lite live long look love low lower lunar lunch lung mad made main make man many mar march mark market may me mean might mind mod model moment monday money month months moon more most move moved moves much must my name names near need net never new news next night nine no none nor not note now of off office oi oil ok old on one only open option options or order otm our out over own pace pair part past path pattern pay pe peer peers pen people per pick pin place plan play plug pm point pool poor pop post power ppi pre price prices prime print pull pure put puts quick quiet race rally range rank rate rates ratio read real red rent rest rich right rise risk road rock roll room rose row rsi rule run rv safe sales same saw say says scale sea sec see sell selling sent set seven shake shares she shop short should show side sign silver since six size skew sky slow small smile snap snow so soft some son soon spend spot spread star start stay step still stock stocks stop strong such sun super swing ta take talk tap target team tech tell ten term test than that the their them then there these they thing think this three ticker tide tile time times to today too top touch trade trades trading tree trend true trust try turn tuesday two uk under unity until up us usd use used using utc value vega very via view vol volume vrp vs wait wall walls want war was watch wave way we week weeks well went were wet what when where which while who whose why wide will win wing wise with wolf wood word work world worth would x year years yes yet you young your ytd");
 
+const SPOKEN = set("gold silver oil");
+
 const SUFFIX = set("inc corp corporation co company companies ltd limited plc nv sa se ag ab asa spa group holdings holding class adr ads lp llc trust etf fund shares common stock new");
 
 const nameWords = (nm) => {
@@ -43,7 +45,7 @@ const listed = (table, up, subject = null) => [up, up.replace(/[.\-/]/g, "")].fi
 function companyAt(table, words, p) {
   for (let n = Math.min(3, words.length - p); n >= 1; n--) {
     const key = words.slice(p, p + n).join(" ");
-    if (Object.hasOwn(ALIASES, key) && (n > 1 || !COMMON.has(key)) && (table.at.has(ALIASES[key]) || (table.size > 0 && FUNDS.has(ALIASES[key])))) return { t: ALIASES[key], n, alias: key };
+    if (Object.hasOwn(ALIASES, key) && (n > 1 || !COMMON.has(key) || SPOKEN.has(key)) && (table.at.has(ALIASES[key]) || (table.size > 0 && FUNDS.has(ALIASES[key])))) return { t: ALIASES[key], n, alias: key };
   }
   const list = table.first.get(words[p]);
   if (!list) return null;
@@ -209,6 +211,8 @@ const SECTOR_WORDS = [
 export const sectorOf = (question) => { const q = String(question || "").toLowerCase(); const hit = SECTOR_WORDS.find(([, re]) => re.test(q)); return hit ? hit[0] : null; };
 
 const VOL = "(?:iv|ivs|implied|vols?|volatilit(?:y|ies)|options?|premiums?)";
+const CHANGED = "(?:chang\\w*|jump\\w*|spik\\w*|rose|rising|rise|crush\\w*|collaps\\w*|fell|fall\\w*|drop\\w*)";
+const SWING = "\\b" + VOL + "\\b.{0,20}\\b" + CHANGED + "\\b|\\b" + CHANGED + "\\b.{0,16}\\b(?:iv|implied|vol|volatility)\\b";
 const MEASURE_WORDS = [
   ["si", /\b(?:short interest|short float|most shorted|heavily shorted|shorted|shorting|(?:is|are) short)\b/],
   ["ins3m", /\binsiders?\b/],
@@ -217,8 +221,12 @@ const MEASURE_WORDS = [
   ["vrp", /\b(?:implied|iv)\b.{0,24}\b(?:over|above|less|minus|against|versus|vs\.?)\b.{0,16}\brealis(?:ed)|\b(?:implied|iv)\b.{0,24}\b(?:over|above|less|minus|against|versus|vs\.?)\b.{0,16}\brealiz(?:ed)|\b(?:variance|volatility|vol) (?:risk )?premium\b/],
   ["rv20", /\breali[sz]ed\b/],
   ["ts", /\b(?:term (?:slope|structure)|inverted|backwardat\w+)\b/],
-  ["dIv1d", new RegExp("\\b" + VOL + "\\b.{0,20}\\b(?:jump\\w*|spik\\w*|rose|rising|rise|crush\\w*|collaps\\w*|fell|fall\\w*|drop\\w*)\\b|\\b(?:jump\\w*|spik\\w*|rose|rising|rise|crush\\w*|drop\\w*|chang\\w*)\\b.{0,16}\\b(?:iv|implied|vol|volatility)\\b")],
-  ["im5", /\b(?:implied|expected|priced) moves?\b/],
+  ["dIv1w", new RegExp("(?:" + SWING + ").{0,24}\\bweek(?:ly)?\\b|\\b(?:one[- ]week|weekly) (?:" + VOL + ") chang")],
+  ["dIv1d", new RegExp(SWING)],
+  ["dDelta", /\b(?:flow|directional) delta\b/],
+  ["sig", /\b(?:largest|biggest|widest|highest|smallest|lowest) (?:typical|ordinary) (?:day|daily move|move)s?\b/],
+  ["im30", /\b(?:implied|expected|priced) (?:30[- ]day|one[- ]month|monthly) moves?\b/],
+  ["im5", /\b(?:implied|expected|priced)(?: (?:\d{1,2}[- ]day|one[- ]week|weekly))? moves?\b/],
   ["tilt", /\b(?:flow tilt|tilt|call[- ]heavy|put[- ]heavy|bullish|bearish)\b/],
   ["rvol", /\b(?:relative volume|unusual volume|volume)\b/],
   ["rsi", /\b(?:rsi|overbought|oversold)\b/],
@@ -256,18 +264,18 @@ const HAS = {
   down: /\b(?:down|fell|fall\w*|dropp?\w*|los(?:t|ers?|ing)|lower|worst)\b/,
   up: /\b(?:up|rose|rall\w*|jump\w*|gain\w*|higher|best)\b/,
   odds: /\b(?:chances?|probabilit(?:y|ies)|odds|likel(?:y|ihood))\b/,
-  wide: /\b(?:market|names|stocks|tickers|companies|everything|anything|across|sectors?|who|which|most|least|highest|lowest|biggest|largest|smallest|cheapest|richest|top|bottom|anyone|movers|screen|rank)\b/,
-  this: /\b(?:it|its|it's|this|here|the (?:name|stock|company|ticker))\b/,
+  wide: /\b(?:market|names|stocks|tickers|companies|everything|anything|across|sectors?|who|which|most|least|highest|lowest|biggest|largest|smallest|cheapest|richest|top|bottom|anyone|movers|screen|rank)\b|\bwhat (?:reports?|moved|fell|rose|jumped|dropped|rallied)\b/,
+  this: /\b(?:it|its|it's|this(?! (?:week|month|quarter|year|session|morning|afternoon)\b)|here|the (?:name|stock|company|ticker))\b/,
   neuron: /\b(?:neuron|live reads?)\b/,
   market: /\b(?:the market|markets|stock market)\b/,
   informed: /\b(?:insider\w*|informed|waterfall|suspicious|strong cluster\w*|before (?:the )?news|ahead of (?:the )?news)\b/,
 };
 
 const OPEN = /\b(?:why|would|stops?|reasons?|explain\w*|caus\w*|because|means?|meaning|happen\w*|should|ideas?|think\w*|news|headlines?|strateg\w*|hedg\w*|recommend\w*|versus last|since|between|both|also|then|while|given|assuming|if)\b/;
-const PLAIN = /^(?:[$+\u2212-]?[\d.,]+(?:%|x|k|m|bn?|st|nd|rd|th|d|dte)?|percent|pct|percentiles?|structure|typical|expected|expensive|calls?|puts?|please|show|tickers?|versus|its|biggest|movers?|highest|lowest|insiders?|dealers?|takers?|sessions?|moves?|report(?:s|ing)?|earnings|flagged|usual|unusually|heavily|shorted|value|chart|details?|summary|overview|happens?|finish(?:es|ed|ing)?|closes?|ends?|settles?|expires?|expiration|expiries|trading|stands?|sits?|right|currently|latest|recent(?:ly)?|names?|stocks?|companies|company|sector|sectors|group|groups|miners?|makers?|release[sd]?|dates?|catalysts?|ones?|interest|coming|ahead|upcoming|against|summari[sz]e|tomorrow|bullish|bearish|chances?|odds|chang(?:e|es|ed|ing))$/;
+const PLAIN = /^(?:[$+\u2212-]?[\d.,]+(?:%|x|k|m|bn?|st|nd|rd|th|d|dte)?|percent|pct|percentiles?|structure|typical|expected|expensive|calls?|puts?|please|show|tickers?|versus|its|biggest|movers?|highest|lowest|insiders?|dealers?|takers?|sessions?|moves?|report(?:s|ing)?|earnings|flagged|usual|unusually|heavily|shorted|value|chart|details?|summary|overview|happens?|finish(?:es|ed|ing)?|closes?|ends?|settles?|expires?|expiration|expiries|trading|stands?|sits?|right|currently|latest|recent(?:ly)?|names?|stocks?|companies|company|sector|sectors|group|groups|miners?|makers?|release[sd]?|dates?|catalysts?|ones?|interest|coming|ahead|upcoming|against|summari[sz]e|tomorrow|bullish|bearish|chances?|odds|chang(?:e|es|ed|ing)|relative|lead(?:s|ers?|ing)|steep(?:er|est)?)$/;
 const MONTH_OR_DAY = new RegExp("^(?:" + MONTH_RE + "|" + WEEKDAYS.join("|") + ")$");
 
-const unreadOf = (left) => left.filter((w) => !COMMON.has(w) && !PLAIN.test(w) && !MONTH_OR_DAY.test(w) && !Object.values(HAS).some((re) => re.test(w)) && !MEASURE_WORDS.some(([, re]) => re.test(w)) && !SECTOR_WORDS.some(([, re]) => re.test(w)));
+const unreadOf = (left) => left.flatMap((w) => w.split(" ")).filter((w) => !COMMON.has(w) && !PLAIN.test(w) && !MONTH_OR_DAY.test(w) && !Object.values(HAS).some((re) => re.test(w)) && !MEASURE_WORDS.some(([, re]) => re.test(w)) && !SECTOR_WORDS.some(([, re]) => re.test(w)));
 
 export function readQuestion(question, { table = EMPTY_TABLE, subject = null, today = null } = {}) {
   const text = String(question || "").slice(0, PARSE.text), q = text.toLowerCase(), { tickers: named, alias, lost, left } = tickersOf(text, table, subject), has = {}, unread = unreadOf(left);

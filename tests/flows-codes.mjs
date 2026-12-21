@@ -10,6 +10,7 @@ import { createRouter } from "../server/router.js";
 import { flowsPageRows } from "../server/routes/flows-pages.js";
 import { ORACLE_BUNDLES, buildOracleBundle } from "../scripts/build-flows-oracle-bundle.mjs";
 import { mulberry32 } from "../shared/flows-stats.js";
+import { CAPS, LIST } from "./lib/bar-names.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -122,12 +123,6 @@ async function routeBattery(C) {
   return fails;
 }
 
-const CAPS = { NVRA: 3e12, NOVA: 2e9, APRL: 3.1e12, APR: 1e9, APT: 12e9, MICA: 9e11, MU: 1.2e11, F: 45e9, FOR: 3e9, T: 1.5e11, TSLK: 1.1e12, TSL: 2e9, NET: 3e10, LAB: 1e9, HD: 3.5e11, HOOD: 2e10, BRKB: 9e11, BFB: 2e10, COST: 3.8e11, KO: 2.6e11, JNT: 5e9, ODP: 1e9, SRDT: 7e10, SVN: 4e9, CAR: 3e9, ALL: 5e10, ON: 4e10, A: 4e10, GOOGL: 2e12, META: 1.4e12, MARA: 5e9 };
-const LIST = [["NVRA", "Novera Devices Corporation"], ["NOVA", "Novasol Holdings Inc"], ["APRL", "Aprilia Foods Company"], ["APR", "Aperture Robotics Inc"], ["APT", "Apartment Living Trust"], ["MICA", "Micaline Systems Inc"], ["MU", "Mulberry Memory Inc"],
-  ["F", "Fordham Motors Inc"], ["FOR", "Forestal Lumber Inc"], ["T", "Telegraph Lines Inc"], ["TSLK", "Tesselink Motors Inc"], ["TSL", "Tessellate Tiles Inc"], ["NET", "Netherfield Cloud Inc"], ["LAB", "Laburnum Diagnostics Inc"], ["HD", "Homestead Stores Inc"],
-  ["HOOD", "Hoodwink Markets Inc"], ["BRKB", "Berkeley Holdings Class B"], ["BFB", "Brown Forge Distillers Class B"], ["COST", "Costmere Wholesale Corp"], ["KO", "Kolanut Drinks Company"], ["JNT", "Joint & Bone Health Inc"], ["ODP", "O\u2019Dell Paints Inc"],
-  ["SRDT", "Soci\u00e9t\u00e9 Ardente SA"], ["SVN", "7Stone Tools Inc"], ["CAR", "Carriage Rental Group"], ["ALL", "Allbright Insurance Corp"], ["ON", "Onward Circuits Corp"], ["A", "Agilon Instruments Inc"], ["GOOGL", null], ["META", null], ["MARA", null],
-  ...["SPY", "QQQ", "IWM", "DIA", "GLD", "SLV", "GDX", "GDXJ", "SIL", "COPX", "TLT", "EEM", "USO", "UNG", "IBIT", "ETHA"].map((t) => [t, null])];
 const EVERYTHING = "overview long short watch market network now desk strategy ticker moves rotation waterfall 2 flowlab ledger macro events political positioning status atlas about scenes voldesk eventrisk halts design research";
 
 const TYPED = [

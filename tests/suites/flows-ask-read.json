@@ -1,0 +1,1 @@
+{"name": "flows-ask-read", "class": "N", "group": "shard", "timing": false, "medianS": 3, "timeoutS": 180, "shard": 7, "command": "node flows-ask-read.mjs", "files": ["flows-ask-read.mjs"], "covers": []}
