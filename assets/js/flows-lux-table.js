@@ -164,7 +164,7 @@
       const W = root.clientWidth, H = host.clientHeight;
       if (!W) return;
       const coarse = COARSE.matches, next = fitColumns(typeof o.cols === "function" ? o.cols(W, coarse) : o.cols, W);
-      const key = next.map((c) => c.k + ":" + (c.w || c.min)).join("|") + (order.key || "") + (order.first || "");
+      const key = next.map((c) => c.k + ":" + (c.w || c.min) + ":" + (c.t || "")).join("|") + (order.key || "") + (order.first || "");
       if (key !== sig) {
         sig = key;
         cols = next;
