@@ -647,11 +647,13 @@ const homeNetModule = (net) => net ? `
 
 const HOME_PAGES = [["now", "Now"], ["flow", "Flow"], ["names", "Names"], ["glance", "Glance"]];
 
+const playDay = (cls = "") => `<button type="button" class="hm-play${cls}" data-minute aria-haspopup="dialog"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3 1.8v8.4L10 6z" fill="currentColor"/></svg><span>Play the day</span></button>`;
+
 const HOME_LEAD = `
   <div class="fx-bar-lead hm-head" id="hmHead">
     <h1 id="fxTitle">Session</h1>
     <p class="hm-meta"><time id="ccMetaDate"></time><span id="hmStale"></span><span id="ccMetaScreened" hidden></span></p>
-    <button type="button" class="hm-play" data-minute aria-haspopup="dialog"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3 1.8v8.4L10 6z" fill="currentColor"/></svg><span>Play the day</span></button>
+    ${playDay()}
   </div>`;
 
 const KPI_GLYPHS = {
@@ -698,6 +700,7 @@ function neuronBento(summary) {
         </div>
         <button class="hm-more" type="button" id="hmNeuronMore" aria-expanded="false" aria-controls="hmNeuronX" aria-haspopup="dialog" aria-label="More from the Neuron">${glyph("next")}</button>
       </div>
+      ${playDay(" is-tile")}
       <div class="hm-verdict-x" id="hmNeuronX" hidden>
         ${night ? night.list + night.src + night.tpl : `<p class="hm-verdict-src"${summary.llm && summary.model ? ` title="${escapeHTML(summary.model)}"` : ""}>${neuronProvenance(summary)}</p>`}
       </div>

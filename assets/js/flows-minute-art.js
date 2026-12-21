@@ -75,6 +75,7 @@
     }
     return { T, say, beats };
   }
+  const LINE = 17;
   const ctxDay = () => "Today";
 
   function money(sc, c) {
@@ -96,7 +97,7 @@
     });
     marks.push(line("axis", left - 6, top, left - 6, top + pitch * names.length, 0.5, 0.2, 0, "white", { d: 0, dur: 0.9 }));
     if (wide) tags.push({ x: right, y: top + pitch * 0.5 + 22, text: names[0].t + " is drawn to its own scale", align: "r", mid: true, wait: 1200 });
-    if (rest.length) tags.push({ x: x + w, y: c.pic.foot, text: "+" + rest.length + (c.phone ? "" : " names") + ", " + F.money(rest.reduce((s, e) => s + e.prem, 0)), align: "r" });
+    if (rest.length && c.W >= 360) tags.push({ x: x + w, y: c.pic.foot, text: "+" + rest.length + (c.phone ? "" : " names") + ", " + F.money(rest.reduce((s, e) => s + e.prem, 0)), align: "r" });
     tags.push({ x, y: c.pic.foot, legend: [["up", "bullish"], ["down", "bearish"], ["flat", "not stated"]], align: "l", wait: 900 });
     return { T: 8200, beats: [{ at: 0, marks, tags, order: "y", dur: 1.1 }] };
   }
@@ -157,7 +158,8 @@
     const past = inside ? sc.past.map((p, i) => line("h" + i, at - reach, Y(p.v), at + reach, Y(p.v), 0.5, 0.22, 0.05, "white", { from: [at, Y(sc.now), at, Y(sc.now)], d: 0.012 * i, dur: 0.7, info: () => F.day(p.d) + " " + F.pct(p.v, 1) })) : [];
     const spot = inside ? [dot("spot", at, Y(sc.now), c.phone ? 3 : 4.2, 3, 4, "white", { from: [at, base, at, base], d: 0.1, dur: 0.8, heat: 1 })] : [];
     const ticks = [1, 7, 30, 90, 180, 365].filter((d) => d <= dMax && d >= sc.curve[0].d && !(c.phone && (d === 180 || d === 7))).map((d) => ({ x: X(d), y: c.pic.foot, text: d === 365 ? "1 year" : d === 1 ? "1 day" : d + (c.phone ? "" : " days"), align: d === 365 ? "r" : d === 1 && c.phone ? "l" : "c" }));
-    const rest = [{ x: x + w, y: Y(sc.curve[sc.curve.length - 1].v) - 12, text: F.pct(sc.curve[sc.curve.length - 1].v, 1), align: "r", tone: "ice", up: true }, sc.rv === null ? null : { x: x + w, y: Y(sc.rv) - 10, text: "moved " + F.pct(sc.rv, 1), align: "r", tone: "amber", up: true }];
+    const last = sc.curve[sc.curve.length - 1].v, a = Y(last) - 12, b = sc.rv === null ? 0 : Y(sc.rv) - 10, apart = Math.abs(a - b) >= LINE ? b : b > a ? a + LINE : a - LINE;
+    const rest = [{ x: x + w, y: a, text: F.pct(last, 1), align: "r", tone: "ice", up: true }, sc.rv === null ? null : { x: x + w, y: apart, text: "moved " + F.pct(sc.rv, 1), align: "r", tone: "amber", up: true }];
     const beats = [{ at: 0, marks, tags: [...ticks, ...rest], order: "x", dur: 1.4 }];
     if (inside) beats.push({ at: 2000, marks: [...marks.map((m) => ({ ...m, d: 0, dur: 0.6 })), ...past, ...spot], tags: [...ticks, ...rest, sc.past.length ? { x: at + reach + 8, y: Y(Math.max(...sc.past.map((p) => p.v))), text: "last " + sc.past.length + " sessions", align: "l", mid: true } : null] });
     return { T: 8200, beats };
@@ -182,12 +184,17 @@
     const spots = [...at.keys()];
     const own = new Map();
     for (const m of sc.marks) { const d = spots.find((k) => k >= m.d); if (!d) continue; const e = own.get(d) || { macro: [], names: [] }; e.macro.push(...m.macro); e.names.push(...m.names); own.set(d, e); }
-    let lane = 0, lastX = -1e9;
+    const placed = [];
     for (const [d, e] of [...own].sort((a, b) => at.get(a[0]) - at.get(b[0]))) {
-      const cx = at.get(d), near = c.phone ? 62 : 92;
-      if (e.macro.length) { lane = cx - lastX < near ? lane + 1 : 0; lastX = cx; }
-      const own2 = steps.find((s) => s.to === d), top = mid - G(own2 && own2.sd !== null ? own2.sd : 0) - (own2 === sc.top ? 34 : 12) - (c.phone ? lane * 17 : 0);
-      [...new Set(e.macro)].slice(0, 2).forEach((t, i) => tags.push({ x: cx, y: top - i * 17, text: t, align: "c", up: true, wait: 1200, slim: c.phone }));
+      const cx = at.get(d), step = steps.find((s) => s.to === d);
+      for (const text of [...new Set(e.macro)].slice(0, 2)) {
+        const half = text.length * 3.5 + 3;
+        let ty = mid - G(step && step.sd !== null ? step.sd : 0) - (step === sc.top ? 34 : 12);
+        while (placed.some((q) => Math.abs(q.x - cx) < q.half + half && Math.abs(q.y - ty) < LINE)) ty -= LINE;
+        if (ty - LINE < y) continue;
+        placed.push({ x: cx, y: ty, half });
+        tags.push({ x: cx, y: ty, text, align: "c", up: true, wait: 1200, slim: c.phone });
+      }
       if (e.names.length) tags.push({ x: cx, y: y + h - 14, names: e.names.slice(0, c.phone ? 1 : 3), more: Math.max(0, e.names.length - (c.phone ? 1 : 3)), align: "c", wait: 1400 });
     }
     return { T: 8200, beats: [{ at: 0, marks, tags, order: "x", dur: 1.6 }] };
@@ -202,7 +209,8 @@
       for (let j = 0; j < m; j++) marks.push(line("m" + i + "." + j, zero + r.z * K * j / m, cy, zero + r.z * K * (j + 1) / m, cy, clamp(pitch * 0.07, 1.6, 3.6), far ? 1.3 : 0.6, far ? 0.6 : 0.2, tone, { d: 0.05 * i, dur: 1, heat: far ? 0.5 : 0.1, info: () => r.t + " " + F.pct(r.chg, 1, true) }));
       tags.push({ x, y: cy, name: r.t, align: "l", mid: true, wait: 250 + 50 * i }, { x: x + w, y: cy, text: F.pct(r.chg, 1, true), align: "r", mid: true, tone, fig: true, wait: 450 + 50 * i });
     });
-    tags.push({ x: zero + K, y: c.pic.foot, text: "+1 implied day", align: "c" }, { x: zero - K, y: c.pic.foot, text: "\u22121", align: "c" });
+    if (K < 60) tags.push({ x: zero, y: c.pic.foot, text: "\u00b11 implied day", align: "c" });
+    else tags.push({ x: zero + K, y: c.pic.foot, text: "+1 implied day", align: "c" }, { x: zero - K, y: c.pic.foot, text: "\u22121", align: "c" });
     return { T: 7000, beats: [{ at: 0, marks, tags, order: "y", dur: 1.2 }] };
   }
 

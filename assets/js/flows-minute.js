@@ -6,18 +6,19 @@
   const { h, s, F, glyph, light, minuteModel: MODEL, minuteArt: ART } = UI;
   const { TONE, STRIDE } = light;
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
-  const HOLD_MS = 220, SWIPE = 72, LATE_MS = 2600;
+  const HOLD_MS = 220, SWIPE = 72, SLIP = 10, LATE_MS = 2600;
   const API = "/api/flows/";
   const S = { dlg: null, on: false };
 
-  const get = async (path) => {
-    try { const r = await fetch(API + path, { headers: { Accept: "application/json" } }); return r.ok ? await r.json() : null; } catch { return null; }
+  const ask = async (path) => {
+    try { const r = await fetch(path, { headers: { Accept: "application/json" } }); return r.ok ? await r.json() : null; } catch { return null; }
   };
+  const get = (path) => ask(API + path);
   const payload = (j) => (j && typeof j === "object" && j.payload && typeof j.payload === "object" ? j.payload : j);
 
   async function read() {
-    const [live, alerts, strips, vol, ledger, universe, events, spy] = await Promise.all([get("lk?k=market"), get("flowalerts"), get("lk?k=strips"), get("lk?k=vol"), get("tide-daily"), get("universe?cols=chg,iv30p,rd,t"), get("events"), get("card?t=SPY")]);
-    const p = { live: payload(live), alerts: payload(alerts), strips: payload(strips), vol: payload(vol), ledger, universe, events, spy, pulse: null, card: null, list: S.list || [] };
+    const [me, live, alerts, strips, vol, ledger, universe, events, spy] = await Promise.all([ask("/api/me/state"), get("lk?k=market"), get("flowalerts"), get("lk?k=strips"), get("lk?k=vol"), get("tide-daily"), get("universe?cols=chg,iv30p,rd,t"), get("events"), get("card?t=SPY")]);
+    const p = { live: payload(live), alerts: payload(alerts), strips: payload(strips), vol: payload(vol), ledger, universe, events, spy, pulse: null, card: null, list: me && Array.isArray(me.watchlist) ? me.watchlist.filter((t) => typeof t === "string") : [] };
     if (!MODEL.tideOf(p.live, null) || (universe && p.live && universe.sessionDate > p.live.session)) p.pulse = payload(await get("pulse"));
     let m = MODEL.model(p, Date.now());
     if (m.one) {
@@ -73,16 +74,19 @@
 
   function frame() {
     const W = S.el.dlg.clientWidth, H = S.el.dlg.clientHeight, phone = W < 700, low = H < 520;
-    const mx = phone ? 24 : Math.round(Math.max(56, W * 0.055)), top = low ? 64 : phone ? 78 : Math.round(Math.max(84, H * 0.1));
-    const words = low ? 96 : phone ? 168 : Math.round(clampN(H * 0.24, 170, 330)), foot = phone ? 86 : 104;
-    const split = !phone && low;
-    const y = split ? top : top + words + (phone ? 14 : 8), bottom = H - foot;
-    const pic = { x: split ? mx + W * 0.34 : mx, y, w: split ? W - 2 * mx - W * 0.34 : W - 2 * mx, h: Math.max(80, bottom - y - 22), foot: bottom };
-    S.c = { W, H, phone, pic, unit: phone ? 3.4 : W > 2000 ? 6 : 4.6 };
+    const mx = phone ? 24 : Math.round(Math.max(56, W * 0.055)), top = low ? 64 : phone ? (H < 640 ? 68 : 78) : Math.round(Math.max(84, H * 0.1));
+    S.c = { W, H, phone, mx, top, split: !phone && low, unit: phone ? 3.4 : W > 2000 ? 6 : 4.6 };
     S.el.dlg.style.setProperty("--mn-x", mx + "px");
     S.el.dlg.style.setProperty("--mn-y", top + "px");
     S.light.resize(W, H, window.devicePixelRatio || 1);
-    S.light.room[0] = 0.5; S.light.room[1] = 1 - (pic.y + pic.h * 0.5) / H; S.light.room[2] = 1;
+    place();
+  }
+
+  function place() {
+    const { W, H, phone, mx, top, split } = S.c, words = S.el.words.hidden ? 0 : S.el.words.getBoundingClientRect().bottom;
+    const least = split ? top : top + (phone ? 158 : Math.round(clampN(H * 0.24, 170, 330))), y = split ? top : Math.max(least, words + (phone ? 20 : 18)), bottom = H - (phone ? 86 : 104);
+    S.c.pic = { x: split ? mx + W * 0.34 : mx, y, w: split ? W - 2 * mx - W * 0.34 : W - 2 * mx, h: Math.max(80, bottom - y - 22), foot: bottom };
+    S.light.room[0] = 0.5; S.light.room[1] = 1 - (y + S.c.pic.h * 0.5) / H; S.light.room[2] = 1;
   }
   const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -128,7 +132,7 @@
   }
 
   function tags(list, instant) {
-    for (const old of [...S.el.tags.children]) { old.classList.remove("is-on"); setTimeout(() => old.remove(), 260); }
+    for (const old of [...S.el.tags.children]) { old.dataset.gone = "1"; old.classList.remove("is-on"); setTimeout(() => old.remove(), 260); }
     for (const t of list.filter(Boolean)) {
       const el = h("span", { class: "mn-tag is-" + (t.align || "l") + (t.mid ? " is-mid" : "") + (t.up ? " is-up" : "") + (t.hot ? " is-hot" : "") + (t.fig ? " is-fig" : "") + (t.name ? " is-name" : "") + (t.slim ? " is-slim" : ""), "data-tone": t.tone || null });
       if (t.name || t.names) for (const n of t.names || [t.name]) { if (UI.asset) el.append(UI.asset.mark(n, { size: S.c.phone ? 20 : 24 })); if (t.name) el.append(h("b", null, n)); }
@@ -139,10 +143,11 @@
       el.style.top = t.y.toFixed(1) + "px";
       S.el.tags.append(el);
       const wait = instant || REDUCED.matches ? 0 : t.wait === undefined ? 260 : t.wait;
-      if (!wait) el.classList.add("is-on"); else { el.style.transitionDelay = wait + "ms"; requestAnimationFrame(() => el.classList.add("is-on")); }
+      if (!wait) el.classList.add("is-on"); else { el.style.transitionDelay = wait + "ms"; requestAnimationFrame(() => { if (!el.dataset.gone) el.classList.add("is-on"); }); }
     }
   }
 
+  const tied = (t) => t.replace(/\u2212(?=[$\d])/g, "\u2212\u2060");
   const plainName = (n) => (n ? String(n).replace(/[,\s]+(class [a-c]\b.*|(new )?common (stock|shares).*|ordinary shares.*|american depositary.*|depositary.*)$/i, "").trim() : null);
 
   function wordsFor(sc) {
@@ -151,8 +156,8 @@
     el.eye.replaceChildren(...(sc.t && UI.asset ? [UI.asset.mark(sc.t, { size: 24 }), h("span", null, plainName(UI.asset.name(sc.t)) || sc.t)] : [sc.kind]));
     el.fig.textContent = MODEL.figureText(sc.figure);
     el.fig.dataset.tone = sc.tone;
-    el.say.textContent = sc.say;
-    el.note.textContent = sc.note || "";
+    el.say.textContent = tied(sc.say);
+    el.note.textContent = tied(sc.note || "");
     el.words.dataset.on = "0";
     el.words.dataset.said = "0";
     void el.words.offsetWidth;
@@ -171,16 +176,16 @@
   const scenes = () => [...S.m.scenes, { id: "end", kind: "End" }];
 
   function go(i) {
-    const list = scenes(), n = clampN(i, 0, list.length - 1), sc = list[n], c = S.c;
+    const list = scenes(), n = clampN(i, 0, list.length - 1), sc = list[n], last = sc.id === "end";
     S.i = n; S.sc = sc;
-    S.plate = ART.PLATES[sc.id](sc, c, S.spot);
+    S.el.last.hidden = !last; S.el.go.hidden = last; S.el.words.hidden = last;
+    if (!last) wordsFor(sc);
+    place();
+    S.plate = ART.PLATES[sc.id](sc, S.c, S.spot);
     if (S.plate.spot) S.spot = S.plate.spot;
     S.base = S.t; S.n = 0;
     S.el.dlg.dataset.scene = sc.id;
     S.fills.forEach((f, k) => { f.style.transform = "scaleX(" + (k < n ? 1 : 0) + ")"; S.el.bars.children[k].setAttribute("aria-current", k === n ? "true" : "false"); });
-    const last = sc.id === "end";
-    S.el.last.hidden = !last; S.el.go.hidden = last; S.el.words.hidden = last;
-    if (!last) wordsFor(sc);
     S.said = false;
     if (REDUCED.matches || !S.light.live) { still(); return; }
     step();
@@ -244,7 +249,7 @@
     S.el.text.hidden = !on;
     if (!on) return;
     if (!S.paused) toggle(true);
-    S.el.text.replaceChildren(h("h2", null, "The day in a minute"), h("p", { class: "mn-note" }, S.m.said), ...S.m.scenes.map((sc) => h("a", { class: "mn-text-r", href: sc.href }, h("span", null, sc.kind), h("b", { "data-tone": sc.tone }, MODEL.figureText(sc.figure)), h("p", null, sc.say + " " + (sc.note || "")))));
+    S.el.text.replaceChildren(h("h2", null, "The day in a minute"), h("p", { class: "mn-note" }, S.m.said), ...S.m.scenes.map((sc) => h("a", { class: "mn-text-r", href: sc.href }, h("span", null, sc.kind), h("b", { "data-tone": sc.tone }, MODEL.figureText(sc.figure)), h("p", null, tied(sc.say + " " + (sc.note || ""))))));
     S.text = true;
   }
 
@@ -273,6 +278,7 @@
   }
   function move(e) {
     if (S.held) { reading(e); return; }
+    if (S.press && Math.hypot(e.clientX - S.press.x, e.clientY - S.press.y) > SLIP) clearTimeout(S.holdAt);
     if (!S.press && S.paused && e.pointerType === "mouse" && inside(e)) reading(e);
   }
   function release() { clearTimeout(S.holdAt); S.press = null; S.held = false; S.last = 0; S.el.dlg.dataset.held = "0"; }
