@@ -276,6 +276,10 @@ function pageBattery(P, C) {
   rule("A WEEK WITH NO BAR YET HAS ONE", () => P.slotsOf(mid, 29, "2026-12-07", true)[0] === 2 && mid[2] === "2026-12-18");
   rule("A WEEKLY BAR NEWER THAN THE CARD TAKES ITS WEEK'S SLOT", () => same(P.slotsOf(all, 27, "2026-12-28", true), byWeek("2026-12-28", 27)));
 
+  const days = P.slotsOf(all, 27, "2026-12-18", false), weeks = P.slotsOf(all, 27, "2026-12-14", true);
+  rule("A REPORT SITS ON ITS OWN SESSION, OR IN ITS OWN WEEK", () => P.slotAt(days, all, 25, "2026-12-18", false) === 24 && P.slotAt(weeks, all, 25, "2026-12-14", true) === weeks.length - 1 && P.slotAt(weeks, all, 9, "2026-12-14", true) === 2);
+  rule("A REPORT ALREADY TRADED OR PAST THE HORIZON IS NOT AHEAD", () => P.slotAt(P.slotsOf(all, 27, "2026-12-22", false), all, 2, "2026-12-22", false) === -1 && P.slotAt(P.slotsOf(all, 27, "2026-12-28", true), all, 6, "2026-12-28", true) === -1 && P.slotAt(P.slotsOf(all, 18, "2026-12-18", false), all, 22, "2026-12-18", false) === -1 && P.slotAt(days, all, 99, "2026-12-18", false) === -1 && P.slotAt(days, all, 0, "2026-12-18", false) === -1);
+
   for (const [n, slots, width, gut] of [[251, 27, 638, 104], [251, 27, 472, 104], [251, 18, 280, 82], [251, 13, 472, 100], [30, 27, 472, 104]]) {
     rule(`THE OPENING VIEW FILLS ${width} PX WITH CANDLES, FIELD AND LABELS AT ONE SCALE`, () => {
       const v = P.homeOf(n, slots, width, gut, false), past = n - v.from, one = width / (v.to - v.from);
@@ -347,10 +351,11 @@ function pageBattery(P, C) {
   ok(bad.length === 0, "the page's half passes its own battery: " + bad.join("; "));
 }
 const WORN = [
-  ["every session a slot on weekly bars", PAGE, [["|| (s < end && weekOf(dates[s + 1]) === weekOf(dates[s]))", ""]]],
-  ["the last bar's own week drawn as the future", PAGE, [["weekOf(dates[s]) <= weekOf(lastBar)", "weekOf(dates[s]) < weekOf(lastBar)"]]],
-  ["the field laid over a bar already traded", PAGE, [[": dates[s] <= lastBar) continue;", ": false) continue;"]]],
-  ["no room left for the labels", PAGE, [["to: n + slots + (gutter * (past + slots)) / room", "to: n + slots"]]],
+  ["every session a slot on weekly bars", PAGE, [[" || (weekly && s < end && weekOf(dates[s + 1]) === weekOf(dates[s]))", ""]]],
+  ["the last bar's own week drawn as the future", PAGE, [["weekOf(day) <= weekOf(lastBar)", "weekOf(day) < weekOf(lastBar)"]]],
+  ["the field laid over a bar already traded", PAGE, [[": day <= lastBar);", ": false);"]]],
+  ["a report already traded drawn ahead", PAGE, [["s >= dates.length || past(dates[s], lastBar, weekly) ? -1", "s >= dates.length ? -1"]]],
+  ["no room left for the labels", PAGE, [["to: n + slots + (gutter * (back + slots)) / room", "to: n + slots"]]],
   ["as many candles as sessions ahead", PAGE, [["Math.round(1.5 * slots)", "slots"]]],
   ["light by the chance above, not by how central", PAGE, [["Math.max(0, 1 - Math.abs(2 * p - 1))", "p"]]],
   ["the light's colour and alpha from different rows", PAGE, [["out[r * 4 + 3] = Math.round(255 * LOOK.LIGHT * g);", "out[r * 4 + 3] = Math.round(255 * LOOK.LIGHT * glow(P[0]));"]]],

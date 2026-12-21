@@ -229,7 +229,7 @@
     return prefOf(raw, IND.decode);
   }
   function writePref(S) {
-    try { document.cookie = "fx_bars=" + encodeURIComponent(prefText(S.tf, S.ext, S.list, IND.encode, S.off)) + "; Path=/flows; Max-Age=31536000; SameSite=Lax"; } catch (e) { void e; }
+    try { document.cookie = "fx_bars=" + encodeURIComponent(prefText(S.tf, S.ext, S.list, IND.encode, S.dark)) + "; Path=/flows; Max-Age=31536000; SameSite=Lax"; } catch (e) { void e; }
   }
 
   function mount(host, opts) {
@@ -240,12 +240,13 @@
     const onScale = opts && typeof opts.onScale === "function" ? opts.onScale : null;
     const onCross = opts && typeof opts.onCross === "function" ? opts.onCross : null;
     const padTop = opts && Number.isFinite(opts.top) ? Math.max(6, Math.min(60, Math.round(opts.top))) : 6;
-    const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, off: pref.off, raw: null, b: null, t: null, far: null, rk: null, inds: [], view: null, home: null, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
+    const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, dark: pref.off, raw: null, b: null, t: null, far: null, rk: null, inds: [], view: null, home: null, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
     const cache = new Map();
     const pts = new Map();
     let drag = null, timer = null, told = null, axis = null, lay = null;
     const count = () => S.t.length;
-    const reach = () => count() + (S.far ? S.far.gap() - GEO.RIGHT : 0);
+    const reach = (span) => count() + (S.far ? S.far.gap(span) - GEO.RIGHT : 0);
+    const zoomView = (v, n, f, at) => pure.zoomView(v, reach((v.to - v.from) * f), f, at);
     const openView = (n) => (S.home = S.far ? S.far.home() : pure.openView(n));
     function tell(a) {
       const key = a ? [a.lo, a.hi, a.top, a.bottom, a.foot, a.frame].join(",") : "";

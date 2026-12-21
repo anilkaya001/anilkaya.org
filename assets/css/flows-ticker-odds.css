@@ -20,7 +20,7 @@
 .fo-data { display: flex; flex-direction: column; gap: var(--sp-3); }
 @container (max-width: 640px) { .fb-plot:not(:has(> .fo-light[hidden])) :is(.fb-wide, .fb-vol) { display: none; } }
 @container (max-width: 420px) { .fb-plot:not(:has(> .fo-light[hidden])) :is(.fb-chip-v, .fb-x) { display: none; } .fb-plot:not(:has(> .fo-light[hidden])) .fb-chip { padding-right: 8px; } }
-@media (pointer: coarse) { .fo-pick { height: 32px; font-size: 16px; } }
+@media (pointer: coarse) { .fo-pick { height: 44px; margin: -11px 0; font-size: 16px; } }
 @media (forced-colors: active) {
   .fo-btn[aria-pressed="true"] { outline: 2px solid Highlight; }
 }

@@ -2,26 +2,28 @@
   "use strict";
 
   const LINES = Object.freeze([0.05, 0.25, 0.5, 0.75, 0.95]);
-  const LOOK = Object.freeze({ ROOMY: 420, PITCH: 14, WIDEST: 9, LEAST: 26, WEEKS: 14, HEAD: 30, LAG: 2, LIGHT: 0.68, EASE: 0.92, FAINT: 0.55, HATCH: 5, SNAP: 4, OPEN: 420, WAIT: 1100 });
+  const LOOK = Object.freeze({ ROOMY: 420, PITCH: 14, WIDEST: 9, LEAST: 26, WEEKS: 14, HEAD: 30, LAG: 2, LIGHT: 0.68, EASE: 0.92, FAINT: 0.55, HATCH: 5, PAD: 0.05, SNAP: 4, OPEN: 420, WAIT: 1100 });
   const DAY = 86400;
   const fin = (v) => typeof v === "number" && Number.isFinite(v);
   const secs = (iso) => Date.parse(iso + "T00:00:00Z") / 1000;
   const isoOf = (t) => new Date(t * 1000).toISOString().slice(0, 10);
   const weekOf = (iso) => Math.floor((secs(iso) / DAY + 3) / 7);
 
+  const past = (day, lastBar, weekly) => (weekly ? weekOf(day) <= weekOf(lastBar) : day <= lastBar);
   function slotsOf(dates, end, lastBar, weekly) {
     const out = [];
     for (let s = 1; s <= end; s++) {
-      if (weekly ? weekOf(dates[s]) <= weekOf(lastBar) || (s < end && weekOf(dates[s + 1]) === weekOf(dates[s])) : dates[s] <= lastBar) continue;
+      if (past(dates[s], lastBar, weekly) || (weekly && s < end && weekOf(dates[s + 1]) === weekOf(dates[s]))) continue;
       out.push(s);
     }
     return out;
   }
+  const slotAt = (slots, dates, s, lastBar, weekly) => (!(s >= 1) || s >= dates.length || past(dates[s], lastBar, weekly) ? -1 : slots.findIndex((x) => x >= s));
 
   function homeOf(n, slots, width, gutter, weekly) {
     const room = Math.max(80, width - gutter);
-    const past = Math.min(n, Math.max(Math.round(1.5 * slots), weekly ? LOOK.WEEKS : Math.max(LOOK.LEAST, Math.ceil(room / LOOK.WIDEST) - slots)));
-    return { from: n - past, to: n + slots + (gutter * (past + slots)) / room };
+    const back = Math.min(n, Math.max(Math.round(1.5 * slots), weekly ? LOOK.WEEKS : Math.max(LOOK.LEAST, Math.ceil(room / LOOK.WIDEST) - slots)));
+    return { from: n - back, to: n + slots + (gutter * (back + slots)) / room };
   }
 
   const glow = (p) => Math.pow(Math.max(0, 1 - Math.abs(2 * p - 1)), LOOK.EASE);
@@ -99,7 +101,7 @@
   const share = (p) => (p < 0.01 ? "<1%" : p > 0.99 ? ">99%" : Math.floor(100 * p + 0.5) + "%");
   const rest = (p) => (p < 0.01 ? ">99%" : p > 0.99 ? "<1%" : 100 - Math.floor(100 * p + 0.5) + "%");
 
-  const pure = Object.freeze({ LINES, LOOK, slotsOf, homeOf, glow, light, place, profile, ladder, nice, snap, pinIn, pinTo, share, rest, weekOf });
+  const pure = Object.freeze({ LINES, LOOK, slotsOf, slotAt, homeOf, glow, light, place, profile, ladder, nice, snap, pinIn, pinTo, share, rest, weekOf });
   if (typeof document === "undefined") { globalThis.__FlowsOddsTest = pure; return; }
 
   const UI = window.FlowsUI, FQ = window.FlowsQuant;
@@ -121,7 +123,7 @@
   async function attach(chart) {
     const { S, plot, canvas, slot, note, opts, redo, paint, keep } = chart;
     const page = opts.state || {};
-    let model = null, why = null, H = null, slots = [], fan = [], chosen = null, pin = pinIn(location.hash), pen = "", ramp = null, opened = false, base = null, late = null, dead = false, cols = null;
+    let model = null, why = null, H = null, slots = [], fan = [], chosen = null, pin = pinIn(location.hash), pen = "", ramp = null, opened = false, base = null, late = null, dead = false, cols = null, rep = -1, rungs = [];
 
     const waiting = () => !!(page.cardX && page.cardX.loading);
     await Promise.all([styled, new Promise((done) => {
@@ -137,7 +139,7 @@
     plot.append(head);
     const strip = h("div", { class: "fo-strip", role: "group", hidden: "", onkeydown: (e) => { if (e.key === "Escape") { e.preventDefault(); setPin(null); canvas.focus(); } } });
     note.before(strip);
-    const btn = h("button", { class: "ft-gbtn fo-btn", type: "button", "aria-pressed": "false", onclick: () => { if (btn.getAttribute("aria-disabled") === "true") { UI.openInfo(info); return; } S.off = !S.off; keep(); redo(); } }, "Odds");
+    const btn = h("button", { class: "ft-gbtn fo-btn", type: "button", "aria-pressed": "false", onclick: () => { if (btn.getAttribute("aria-disabled") === "true") { UI.openInfo(info); return; } S.dark = !S.dark; keep(); redo(); } }, "Odds");
     const info = UI.infoButton("odds", about, { small: true });
     if (slot) slot.replaceChildren(btn, info);
     const keys = h("span", { hidden: "" }, " Past the last bar the arrows read the field. Up and down move the price, Enter pins it.");
@@ -151,7 +153,16 @@
       const card = page.card || {}, x = page.cardX || {};
       base = card;
       model = Q.oddsModel(card, { smileGate: FQ.smileGate, term: x.term || null });
-      if (waiting() && late === null) late = setInterval(() => { if (dead || waiting()) return; clearInterval(late); late = null; const was = JSON.stringify(model.report); build(); if (JSON.stringify(model.report) !== was) redo(); }, 200);
+      if (!waiting() || late !== null) return;
+      let left = 100;
+      late = setInterval(() => {
+        if (!dead && waiting() && --left) return;
+        clearInterval(late); late = null;
+        if (dead || waiting()) return;
+        const was = JSON.stringify(model.report);
+        build();
+        if (JSON.stringify(model.report) !== was) redo();
+      }, 200);
     }
 
     function reason() {
@@ -166,9 +177,11 @@
       why = reason();
       H = why ? null : Q.horizonOf(model, chosen && chosen.own ? null : chosen && chosen.expiry);
       if (!why && chosen && chosen.own) H = model.knots.find((q) => q.expiry === chosen.expiry) || H;
-      slots = H ? slotsOf(model.dates, H.s, isoOf(S.b.t[S.b.n - 1]), S.tf === "1w") : [];
+      const lastBar = isoOf(S.b.t[S.b.n - 1]), r = model.report;
+      slots = H ? slotsOf(model.dates, H.s, lastBar, S.tf === "1w") : [];
+      rep = H && r && r.inside ? slotAt(slots, model.dates, r.session, lastBar, S.tf === "1w") : -1;
       if (H && !slots.length) why = SAY.week;
-      const on = !why && !S.off;
+      const on = !why && !S.dark;
       fan = LINES.map((p) => slots.map((s) => Q.quantile(model, s, 1 - p)));
       btn.setAttribute("aria-pressed", String(on));
       if (why) { btn.setAttribute("aria-disabled", "true"); btn.title = why; }
@@ -180,7 +193,7 @@
       showStrip(on);
       if (!on) return null;
       pick.replaceChildren(...model.knots.map((q) => h("option", { value: q.expiry, selected: q.expiry === H.expiry || null }, day(q.expiry))));
-      return { t: slots.map((s) => secs(model.dates[s])), gap: () => { const v = S.view, w = width(); return v ? (gutter() * (v.to - v.from)) / w : 0; }, home: () => homeOf(S.b.n, slots.length, width(), gutter(), S.tf === "1w"), fit };
+      return { t: slots.map((s) => secs(model.dates[s])), gap: (span) => (gutter() * (span === undefined ? S.view.to - S.view.from : span)) / width(), home: () => homeOf(S.b.n, slots.length, width(), gutter(), S.tf === "1w"), fit };
     }
 
     const width = () => (S.L ? S.L.x1 - S.L.x0 : Math.max(200, plot.clientWidth - 62));
@@ -203,7 +216,7 @@
       for (let j = a; j < z; j++) { const u = fan[0][j], d = fan[4][j]; if (fin(u) && u > high) high = u; if (fin(d) && d < low) low = d; }
       if (high >= low) {
         if (pin !== null && pin > low * 0.7 && pin < high * 1.4) { low = Math.min(low, pin); high = Math.max(high, pin); }
-        const pad = (high - low) * 0.05;
+        const pad = (high - low) * LOOK.PAD;
         lo = Math.min(lo, low - pad); hi = Math.max(hi, high + pad);
       }
       return hi > lo ? [lo, hi] : null;
@@ -244,7 +257,7 @@
         opened = true;
         if (!UI.reduced() && sheet.animate) {
           const off = Math.max(0, L.W - G.now);
-          sheet.animate([{ clipPath: "inset(0 " + off + "px 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: LOOK.OPEN, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+          sheet.animate([{ clipPath: "inset(0 " + off + "px 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: LOOK.OPEN, easing: "cubic-bezier(0.35, 0, 0.25, 1)" });
         }
       }
     }
@@ -269,15 +282,17 @@
       slots.forEach((_, j) => { const [x, w] = box(j); if (x < L.x1 && x + w > L.x0) g.drawImage(cell, j, 0, 1, rows, x, L.price.y0, w, L.price.y1 - L.price.y0); });
       g.beginPath();
       for (const [j, a, b] of outside) {
+        if (!fin(fan[0][j])) continue;
         const x = X(n + j), hi = Y(fan[0][j]), lo = Y(fan[4][j]);
         if (a > hi) g.rect(x, hi, fr.px, a - hi);
         if (b < lo) g.rect(x, b, fr.px, lo - b);
       }
       g.clip();
       const H0 = L.price.y1 - L.price.y0;
+      g.fillStyle = g.strokeStyle = UI.cssVar("--seq-3");
       g.globalCompositeOperation = "destination-out"; g.globalAlpha = 1 - LOOK.FAINT;
       g.fillRect(G.now, L.price.y0, G.end - G.now, H0);
-      g.globalCompositeOperation = "source-over"; g.globalAlpha = 0.55; g.lineWidth = 1; g.strokeStyle = UI.cssVar("--seq-3"); g.beginPath();
+      g.globalCompositeOperation = "source-over"; g.globalAlpha = 0.55; g.lineWidth = 1; g.beginPath();
       for (let d = Math.floor(G.now) - H0; d < G.end; d += LOOK.HATCH) { g.moveTo(d, L.price.y1); g.lineTo(d + H0, L.price.y0); }
       g.stroke();
       g.restore();
@@ -289,9 +304,9 @@
       g.save();
       g.beginPath(); g.rect(L.x0, 0, L.x1 - L.x0, L.foot.y0); g.clip();
       g.font = S.font; g.textBaseline = "middle";
-      const r = model.report, at = r && r.inside ? slots.findIndex((s) => s >= r.session) : -1;
-      if (at >= 0) {
-        const x = Math.round(X(n + at)) + 0.5, text = "Report " + day(r.date) + (r.confirmed ? "" : ", est."), wide = g.measureText(text).width, right = x + 6 + wide < G.end;
+      const r = model.report;
+      if (rep >= 0 && X(n + rep) <= L.x1) {
+        const x = Math.round(X(n + rep)) + 0.5, text = "Report " + day(r.date) + (r.confirmed ? "" : ", est."), wide = g.measureText(text).width, right = x + 6 + wide < Math.min(G.end, L.x1);
         g.strokeStyle = UI.cssVar("--s-orange"); g.globalAlpha = 0.75; g.lineWidth = hair; g.setLineDash(r.step ? [] : [2, 3]);
         g.beginPath(); g.moveTo(x, L.price.y0); g.lineTo(x, L.foot.y0); g.stroke(); g.setLineDash([]);
         g.globalAlpha = 1; g.fillStyle = UI.cssVar("--s-orange"); g.textAlign = right ? "left" : "right";
@@ -328,23 +343,27 @@
     }
 
     function steps(G) {
-      const { L, Y } = G, end = H.s, items = LINES.map((p, k) => ({ kind: k === 2 ? "mid" : k % 4 ? "half" : "edge", p, px: fan[k][slots.length - 1] })).filter((it) => fin(it.px));
-      for (const lv of S.levels) { const p = Q.above(model, end, lv.px); if (p !== null) items.push({ kind: "level", p, px: lv.px, name: lv.label, tint: TINT[lv.kind] }); }
-      if (pin !== null) { const p = Q.above(model, end, pin); if (p !== null) items.push({ kind: "pin", p, px: pin, tint: "--accent-soft" }); }
+      const { L, Y } = G, end = H.s;
+      rungs = [];
+      head.lastChild.hidden = G.end > L.x1;
+      if (G.end > L.x1) return;
+      const items = LINES.map((p, k) => ({ kind: k === 2 ? "mid" : k % 4 ? "half" : "edge", p, px: fan[k][slots.length - 1] })).filter((it) => fin(it.px));
+      for (const lv of S.levels) { const p = Q.above(model, end, lv.px); if (p !== null) items.push({ kind: lv.px === pin ? "pin" : "level", p, px: lv.px, name: lv.label, tint: TINT[lv.kind] }); }
+      if (pin !== null && !items.some((it) => it.kind === "pin")) { const p = Q.above(model, end, pin); if (p !== null) items.push({ kind: "pin", p, px: pin, tint: "--accent-soft" }); }
       for (const it of items) it.y = Y(it.px);
-      const rows = ladder(items, LOOK.PITCH, L.price.y0 + LOOK.HEAD - 8, L.price.y1 - 2, L.price.y0, L.price.y1);
+      rungs = ladder(items, LOOK.PITCH, L.price.y0 + LOOK.HEAD - 8, L.price.y1 - 2, L.price.y0, L.price.y1);
       const gut = gutter(), x1 = L.x1 - 6, xp = x1 - cols.pct - 8, x0 = L.x1 - gut + 14, from = Math.min(G.end, L.x1 - gut);
       g.save();
       g.font = S.font; g.textBaseline = "middle"; g.lineWidth = 1;
       const ink = UI.cssVar("--label-1"), soft = UI.cssVar("--label-2"), sep = UI.cssVar("--label-4");
-      for (const it of rows) {
+      if (G.end > from + 1) { g.globalAlpha = 0.86; g.fillStyle = UI.cssVar("--surface-1"); g.fillRect(from, L.price.y0, gut, L.price.y1 - L.price.y0); }
+      for (const it of rungs) {
         const color = it.tint ? UI.cssVar(it.tint) : null;
         g.strokeStyle = color || sep; g.globalAlpha = 0.7;
         g.beginPath(); g.moveTo(from + 1, it.y); g.lineTo(from + 4, it.y); g.lineTo(from + 11, it.at); g.stroke();
         g.globalAlpha = 1; g.textAlign = "right";
         g.fillStyle = color || (it.kind === "mid" ? ink : soft);
         g.fillText(share(it.p), x1, it.at);
-        g.fillStyle = color || (it.kind === "mid" ? ink : soft);
         g.fillText(money(it.px), xp, it.at);
         if (cols.name && it.name) { g.textAlign = "left"; g.fillText(it.name, x0, it.at); }
       }
@@ -397,8 +416,7 @@
       else if (m.drawn) { const j = i - S.b.n; out.push(h("span", null, "half within ", h("b", { class: "fo-v" }, money(fan[3][j]) + " to " + money(fan[1][j])))); }
       else out.push(bit("no curve here"));
       if (m.beyond) out.push(bit("beyond the quoted strikes", "fo-far"));
-      const r = model.report;
-      if (r && r.inside && r.session === m.s) out.push(bit(r.step ? "report day" : "report day, no separate move", "fo-day"));
+      if (i - S.b.n === rep) out.push(bit((S.tf === "1w" ? "report week" : "report day") + (model.report.step ? "" : ", no separate move"), "fo-day"));
       return out;
     }
     const spoken = (i) => { const m = point(i); return !m ? "" : day(m.iso) + ", " + span(m) + " ahead. " + (m.p === null ? "" : money(m.v) + ": " + share(m.p) + " at or above, " + rest(m.p) + " below" + (m.beyond ? ", beyond the quoted strikes" : "") + "."); };
@@ -410,11 +428,18 @@
     }
 
     function table() {
-      const cols = [0.95, 0.75, 0.5, 0.25, 0.05];
+      let far = false;
+      const body = slots.map((s, j) => {
+        const q = Q.quoted(model, s);
+        return h("tr", null, h("th", { scope: "row" }, day(model.dates[s])), fan.map((line) => {
+          const v = line[j], out = fin(v) && (!q || v < q[0] || v > q[1]);
+          far = far || out;
+          return h("td", null, fin(v) ? money(v) + (out ? "*" : "") : UI.DASH);
+        }));
+      });
       return h("div", { class: "fo-data" }, h("h4", null, "Market-implied odds to " + day(H.expiry)),
-        h("p", { class: "fb-none" }, "The price with this chance of a finish at or above it."),
-        h("table", { class: "fb-table" }, h("thead", null, h("tr", null, h("th", { scope: "col" }, "Date"), cols.map((p) => h("th", { scope: "col" }, share(p))))),
-          h("tbody", null, slots.map((s, j) => h("tr", null, h("th", { scope: "row" }, day(model.dates[s])), cols.map((p) => { const v = fan[LINES.indexOf(p)][j]; return h("td", null, fin(v) ? money(v) : UI.DASH); }))))));
+        h("p", { class: "fb-none" }, "The price with this chance of a finish at or above it." + (far ? " A star is beyond the quoted strikes." : "")),
+        h("table", { class: "fb-table" }, h("thead", null, h("tr", null, h("th", { scope: "col" }, "Date"), LINES.map((p) => h("th", { scope: "col" }, share(p))))), h("tbody", null, body)));
     }
 
     function showStrip(on) {
@@ -425,9 +450,10 @@
       const cells = model.knots.map((q) => ({ q, p: Q.above(model, q.s, pin) }));
       strip.setAttribute("aria-label", "Market-implied chance of finishing at or above " + money(pin));
       strip.replaceChildren(h("div", { class: "fo-target" }, h("b", null, money(pin)), h("span", null, "at or above")),
-        h("ol", { class: "fo-cells", tabindex: "0" }, cells.map(({ q, p }) => h("li", { "data-on": q.expiry === H.expiry ? "" : null, style: { "--p": String(p) } }, h("b", null, share(p)), h("span", null, day(q.expiry))))),
+        h("ol", { class: "fo-cells" }, cells.map(({ q, p }) => h("li", { "data-on": q.expiry === H.expiry ? "" : null, style: { "--p": String(p) } }, h("b", null, share(p)), h("span", null, day(q.expiry))))),
         h("button", { class: "fb-x fo-clear", type: "button", "aria-label": "Clear the pinned price", onclick: () => { setPin(null); canvas.focus(); } }, "\u00d7"));
       const list = strip.querySelector("ol"), on1 = list.querySelector("[data-on]");
+      if (list.scrollWidth > list.clientWidth) list.tabIndex = 0;
       if (on1) list.scrollLeft = on1.offsetLeft + on1.offsetWidth - list.offsetLeft - list.clientWidth;
     }
 
@@ -448,10 +474,12 @@
     function holds(p) {
       if (!S.fr || !S.far) return false;
       const G = geo(S.fr);
-      return p.x >= G.now && p.x <= Math.min(G.end, G.L.x1) && p.y >= G.L.price.y0 && p.y <= G.L.price.y1;
+      return p.x >= G.now && p.x <= G.L.x1 && p.y >= G.L.price.y0 && p.y <= G.L.price.y1 && (p.x <= G.end || !!rungAt(p));
     }
+    const rungAt = (p) => rungs.find((r) => Math.abs(r.at - p.y) <= LOOK.PITCH / 2) || null;
     function tap(p) {
-      const G = geo(S.fr), per = (S.fr.dom[1] - S.fr.dom[0]) / (G.L.price.y1 - G.L.price.y0);
+      const G = geo(S.fr), per = (S.fr.dom[1] - S.fr.dom[0]) / (G.L.price.y1 - G.L.price.y0), rung = p.x > G.end ? rungAt(p) : null;
+      if (rung) { const unit = Math.pow(10, S.fr.dp); setPin(rung.kind === "pin" ? null : Math.round(rung.px * unit) / unit); return; }
       if (pin !== null && Math.abs(G.Y(pin) - p.y) <= (matchMedia("(pointer: coarse)").matches ? 14 : 6)) { setPin(null); return; }
       const v = snap(G.V(p.y), per, S.levels);
       if (S.cross) S.cross.v = v;
@@ -494,7 +522,7 @@
         sections: [
           { title: "Curves used", lines: list ? [list + "."] : [] },
           { title: "Left out", lines: r ? r.left.map((q) => day(q.expiry) + ": " + q.why).concat(r.held.map((q) => day(q.from) + " to " + day(q.to) + ": " + q.why)) : [] },
-          { title: "Report", lines: r && r.report ? [day(r.report.date) + (r.report.step ? ": its own priced move is one step." : ": no separate move, because " + r.report.why + ".")] : [] },
+          { title: "Report", lines: r && r.report && rep >= 0 ? [day(r.report.date) + (r.report.step ? ": its priced move is drawn as one step." : ": no separate move, because " + r.report.why + ".")] : [] },
         ],
       };
     }
