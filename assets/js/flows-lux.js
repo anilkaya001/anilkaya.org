@@ -87,6 +87,17 @@
     return d;
   }
 
+  function runs(points) {
+    const out = [];
+    let on = null;
+    for (const p of points) {
+      if (!p) { on = null; continue; }
+      if (!on) out.push(on = []);
+      on.push(p);
+    }
+    return out;
+  }
+
   function halo(g, d, o = {}) {
     const w = o.w || 1.4, k = o.k === undefined ? 0.6 : clamp(o.k, 0, 1);
     if (k > 0) for (const [m, a] of HALO) s("path", { d, fill: "none", "stroke-linejoin": "round", "stroke-linecap": o.cap || "round", "clip-path": o.clip || null, class: "lx-halo", stroke: hue(o.tone || "white"), "stroke-width": f1(w * m), "stroke-opacity": f3(a * (0.35 + 0.65 * k)) }, g);
@@ -135,17 +146,18 @@
       m[4] ? h("i", { class: "lx-fig-u" }, m[4]) : null);
   }
 
+  const known = (values) => (values || []).map(isNum).filter((v) => v !== null);
   function rugBins(values, x) {
     const at = new Map();
-    for (const v of values) if (isNum(v) !== null) { const px = Math.round(x(v)); at.set(px, (at.get(px) || 0) + 1); }
+    for (const v of known(values)) { const px = Math.round(x(v)); at.set(px, (at.get(px) || 0) + 1); }
     return at;
   }
   function shareBelow(values, v) {
-    const known = (values || []).filter((q) => isNum(q) !== null);
-    return known.length && isNum(v) !== null ? known.filter((q) => q <= v).length / known.length : null;
+    const all = known(values), at = isNum(v);
+    return all.length && at !== null ? all.filter((q) => q <= at).length / all.length : null;
   }
   function median(values) {
-    const v = (values || []).filter((q) => isNum(q) !== null).sort((a, b) => a - b), m = v.length >> 1;
+    const v = known(values).sort((a, b) => a - b), m = v.length >> 1;
     return v.length ? (v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2) : null;
   }
 
@@ -164,7 +176,7 @@
       }
       if (Array.isArray(o.rug)) {
         const by = ["", "", "", ""], up = Math.min(o.rugTall || 9, y0 - 1);
-        for (const [px, c] of rugBins(o.rug.filter((v) => isNum(v) !== null && v >= lo && v <= hi), x)) by[Math.min(4, c) - 1] += "M" + (px + 0.5) + " " + y0 + "v" + -up;
+        for (const [px, c] of rugBins(known(o.rug).filter((v) => v >= lo && v <= hi), x)) by[Math.min(4, c) - 1] += "M" + (px + 0.5) + " " + y0 + "v" + -up;
         by.forEach((d, i) => { if (d) s("path", { class: "lx-rug", "data-n": i + 1, d }, svg); });
       } else {
         const minor = [], mid = [];
@@ -198,26 +210,28 @@
 
   function spark(host, values, o = {}) {
     return stage(host, (el, W, H) => {
-      const pts = (values || []).map((v, i) => [i, isNum(v)]).filter((p) => p[1] !== null);
+      const seen = (values || []).map(isNum), all = known(values);
       const svg = svgIn(el, W, H, o.label || "");
-      if (pts.length < 2) return;
-      const vs = pts.map((p) => p[1]).concat(isNum(o.ref) !== null ? [o.ref] : []);
+      if (all.length < 2) return;
+      const vs = all.concat(isNum(o.ref) !== null ? [o.ref] : []);
       let lo = Math.min(...vs), hi = Math.max(...vs);
       if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
       const pr = o.right === undefined ? 5 : o.right, pt = o.top === undefined ? 4 : o.top, pb = o.bottom === undefined ? 4 : o.bottom;
       const X = (i) => (o.left || 0) + i / ((o.n || values.length) - 1 || 1) * (W - pr - (o.left || 0));
       const Y = (v) => pt + (hi - v) / (hi - lo) * (H - pt - pb);
-      const P = pts.map((p) => [X(p[0]), Y(p[1])]), d = o.smooth === false ? pathOf(P) : smooth(P), e = P[P.length - 1];
+      const parts = runs(seen.map((v, i) => (v === null ? null : [X(i), Y(v)]))), draw = o.smooth === false ? pathOf : smooth, long = parts.filter((r) => r.length > 1);
+      const d = long.map(draw).join(""), last = parts[parts.length - 1], e = last[last.length - 1];
       const tone = o.tone || "white";
       if (isNum(o.ref) !== null) s("path", { class: "lx-ref", d: "M0 " + f1(Y(o.ref)) + "H" + W }, svg);
-      if (o.area) s("path", { d: d + "L" + f1(e[0]) + " " + H + "L" + f1(P[0][0]) + " " + H + "Z", fill: fade(svg, tone, o.area, 0, nextId("a")) }, svg);
-      beam(svg, d, { tone, w: o.w || 1.3, k: o.k === undefined ? 0.45 : o.k });
+      if (o.area && d) s("path", { d: long.map((r) => draw(r) + "L" + f1(r[r.length - 1][0]) + " " + H + "L" + f1(r[0][0]) + " " + H + "Z").join(""), fill: fade(svg, tone, o.area, 0, nextId("a")) }, svg);
+      if (d) beam(svg, d, { tone, w: o.w || 1.3, k: o.k === undefined ? 0.45 : o.k });
+      for (const r of parts) if (r.length === 1 && r !== last) point(svg, r[0][0], r[0][1], { tone, r: 0.9, k: 0 });
       if (o.end !== false) point(svg, e[0], e[1], { tone: o.endTone || tone, r: o.r || 1.9, k: 0.8 });
     });
   }
 
   function spectrum(host, values, o = {}) {
-    const v = Float64Array.from((values || []).filter((x) => isNum(x) !== null)).sort();
+    const v = Float64Array.from(known(values)).sort();
     return stage(host, (el, W, H) => {
       const dpr = Math.min(3, window.devicePixelRatio || 1), cw = Math.round(W * dpr), ch = Math.round(H * dpr);
       const cv = h("canvas", { class: "lx-cv", width: cw, height: ch, role: "img", "aria-label": o.label || "" });
@@ -244,7 +258,7 @@
   }
 
   function emission(host, values, o = {}) {
-    const v = (values || []).filter((x) => isNum(x) !== null);
+    const v = known(values);
     return stage(host, (el, W, H) => {
       const foot = o.ends ? 13 : 0, dpr = Math.min(3, window.devicePixelRatio || 1), cw = Math.round(W * dpr), ch = Math.round((H - foot) * dpr);
       const cv = h("canvas", { class: "lx-cv lx-em", width: cw, height: ch, style: { height: H - foot + "px" }, role: "img", "aria-label": o.label || "" });
@@ -346,6 +360,6 @@
   addEventListener("load", lampSoon);
   if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.getElementById("flowsMain") || document.body, { childList: true, subtree: true });
 
-  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, halo, beam, point, fade, clip, nextId, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
+  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, runs, halo, beam, point, fade, clip, nextId, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
 })();
