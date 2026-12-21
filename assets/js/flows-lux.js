@@ -8,6 +8,19 @@
   const usd = (v, sign) => F.money(v, sign === true);
   const NS = "http://www.w3.org/2000/svg";
 
+  function lead() {
+    const bar = document.getElementById("fxBar"), sp = bar && bar.querySelector(".fx-bar-sp"), h1 = document.querySelector("#flowsMain h1");
+    if (!sp || !h1 || bar.querySelector(".fx-bar-lead")) return;
+    const box = h("div", { class: "fx-bar-lead lx-lead" }), row = h1.parentElement, name = h1.closest(".ft-name");
+    bar.insertBefore(box, document.getElementById("lxWx") || sp);
+    if (name) { box.append(name); return; }
+    const stamp = row.querySelector(":scope > [id$=Meta], :scope > [id$=Stamp]");
+    box.append(h1);
+    if (stamp) { stamp.classList.add("lx-stamp"); box.append(stamp); }
+    if (![...row.children].some((c) => !c.hidden && (c.children.length || c.textContent.trim() || c.id))) row.classList.add("lx-empty");
+  }
+  lead();
+
   const CACHE = new Map();
   function rgb(name) {
     if (CACHE.has(name)) return CACHE.get(name);
@@ -365,7 +378,68 @@
     });
   }
 
+  function relief(o) {
+    const { h: hi, l: lo, v, from, to, n, dom, rows, look } = o, i0 = Math.max(0, Math.floor(from)), i1 = Math.min(n, Math.ceil(to)), cols = i1 - i0, step = (dom[1] - dom[0]) / rows;
+    if (cols < 2 || !(step > 0)) return null;
+    const grid = new Float32Array(cols * rows), run = new Float64Array(rows);
+    const add = (j, sign) => {
+      const vol = v[j], a = lo[j], b = hi[j];
+      if (!fin(vol) || !fin(a) || !fin(b) || vol <= 0) return;
+      const span = Math.max(b - a, step), r0 = Math.max(0, Math.floor((a - dom[0]) / step)), r1 = Math.min(rows - 1, Math.floor((a + span - dom[0]) / step));
+      for (let r = r0; r <= r1; r++) { const p0 = dom[0] + r * step, cut = Math.min(a + span, p0 + step) - Math.max(a, p0); if (cut > 0) run[r] += sign * vol * cut / span; }
+    };
+    for (let j = Math.max(0, i0 - look + 1); j < i0; j++) add(j, 1);
+    let top = 0;
+    for (let c = 0; c < cols; c++) {
+      add(i0 + c, 1);
+      if (i0 + c - look >= 0 && c > 0) add(i0 + c - look, -1);
+      for (let r = 0; r < rows; r++) { const q = Math.max(0, run[r]); grid[c * rows + r] = q; if (q > top) top = q; }
+    }
+    if (!(top > 0)) return null;
+    const soft = new Float32Array(grid.length), kern = (sd) => { const n2 = Math.ceil(sd * 2.4), w = []; let q = 0; for (let k = -n2; k <= n2; k++) { const e = Math.exp(-(k * k) / (2 * sd * sd)); w.push(e); q += e; } return w.map((e) => e / q); };
+    const kr = kern(rows * 0.014), kc = kern(2.2), hr = kr.length >> 1, hc = kc.length >> 1;
+    for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) { let q = 0; for (let k = -hr; k <= hr; k++) q += kr[k + hr] * grid[c * rows + clamp(r + k, 0, rows - 1)]; soft[c * rows + r] = q; }
+    top = 0;
+    for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) { let q = 0; for (let k = -hc; k <= hc; k++) q += kc[k + hc] * soft[clamp(c + k, 0, cols - 1) * rows + r]; grid[c * rows + r] = q; if (q > top) top = q; }
+    for (let k = 0; k < grid.length; k++) grid[k] = Math.pow(grid[k] / top, 0.8);
+    return { grid, cols, rows, i0, i1, top };
+  }
+
+  let keptRelief = null;
+  function terrain(ctx, o) {
+    const W = o.x1 - o.x0, H = o.y1 - o.y0, key = [o.key, o.from, o.to, o.dom[0], o.dom[1], W, H].join("|");
+    if (!keptRelief || keptRelief.key !== key) {
+      const R = relief({ ...o, rows: clamp(Math.round(H / 4), 40, 130), look: o.look || 60 });
+      if (!R) { keptRelief = { key, img: null }; return; }
+      const cw = Math.max(2, Math.round(W / 2)), ch = Math.max(2, Math.round(H / 2)), cv = sheetOf(cw, ch), c2 = cv.getContext("2d"), img = c2.createImageData(cw, ch), px = img.data;
+      const deep = rgb("--lx-land-0"), ice = rgb("--lx-land-1"), ink = rgb("--lx-land-2"), { grid, cols, rows } = R, span = o.to - o.from, end = o.n - o.from;
+      const at = (c, r) => {
+        const x = clamp(c, 0, cols - 1), y = clamp(r, 0, rows - 1), a = Math.floor(x), b = Math.floor(y), a1 = Math.min(cols - 1, a + 1), b1 = Math.min(rows - 1, b + 1), fx = x - a, fy = y - b;
+        return (grid[a * rows + b] * (1 - fy) + grid[a * rows + b1] * fy) * (1 - fx) + (grid[a1 * rows + b] * (1 - fy) + grid[a1 * rows + b1] * fy) * fx;
+      };
+      const field = new Float32Array(cw * ch);
+      for (let y = 0; y < ch; y++) { const r = (1 - (y + 0.5) / ch) * rows - 0.5; for (let x = 0; x < cw; x++) field[y * cw + x] = at(((x + 0.5) / cw) * span + o.from - R.i0 - 0.5, r); }
+      const LV = 9, relief2 = 5.5;
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        const k = y * cw + x, z = field[k], zx = field[y * cw + Math.min(cw - 1, x + 1)] - field[y * cw + Math.max(0, x - 1)], zy = field[Math.min(ch - 1, y + 1) * cw + x] - field[Math.max(0, y - 1) * cw + x];
+        const nx = -zx * relief2 * 6, ny = -zy * relief2 * 2.2, len = Math.sqrt(nx * nx + ny * ny + 1), lit = clamp((-0.46 * nx - 0.66 * ny + 0.60) / len, 0, 1.4);
+        const past = ((x + 0.5) / cw) * span, fade = past > end ? Math.max(0, 1 - (past - end) / Math.max(1, span - end)) : 1;
+        const line = Math.floor(z * LV) !== Math.floor(field[y * cw + Math.max(0, x - 1)] * LV) || Math.floor(z * LV) !== Math.floor(field[Math.max(0, y - 1) * cw + x] * LV);
+        const t = clamp(z * 1.15, 0, 1), q = t * t, m = k * 4;
+        for (let i = 0; i < 3; i++) { const base = deep[i] + (ice[i] - deep[i]) * t; px[m + i] = clamp((base + (ink[i] - base) * q * 0.55) * (0.38 + 0.82 * lit), 0, 255); }
+        px[m + 3] = clamp((0.10 + 0.46 * t) * (0.5 + 0.7 * lit) + (line && z > 0.05 ? 0.10 : 0), 0, 0.66) * fade * Math.min(1, z * 7) * 255;
+      }
+      c2.putImageData(img, 0, 0);
+      keptRelief = { key, img: cv };
+    }
+    if (!keptRelief.img) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(keptRelief.img, o.x0, o.y0, W, H);
+    ctx.restore();
+  }
+
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
-    lux: Object.freeze({ rgb, css, font, size, path, surface, text, curtain, stepsOf, front, year, gauge, term, swarm, ladder, area, unspark, clamp, fin, NS }),
+    lux: Object.freeze({ rgb, css, font, size, path, surface, text, curtain, stepsOf, front, year, gauge, term, swarm, ladder, area, unspark, relief, terrain, clamp, fin, NS }),
   }));
 })();

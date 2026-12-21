@@ -40,7 +40,7 @@
     return m < 0 ? [one, one.length] : [one.slice(0, 24 + m).trim() + ".", 24 + m + 1];
   }
   const STALE_LEAD = "This card describes an earlier session than the last closed one, so every grade is capped at weak.";
-  const typo = (t) => String(t).replace(/(^|[\s(])-(?=\d)/g, "$1" + MINUS);
+  const typo = (t) => String(t).replace(/(^|[\s(])-(?=[\d$])/g, "$1" + MINUS).replace(/\u2212\$/g, "\u2212\u2060$");
   const chipDash = (state) => h("span", { class: "ft-cdash" }, DASH, glyph((UI.STATES[state] || UI.STATES.unavailable).g));
   const dayDiff = (a, b) => Math.round((Date.parse(b.slice(0, 10) + "T00:00:00Z") - Date.parse(a.slice(0, 10) + "T00:00:00Z")) / 864e5);
   const dirTone = (d) => (/^(bull|bullish|up|long)$/i.test(String(d || "")) ? "up" : /^(bear|bearish|down|short)$/i.test(String(d || "")) ? "down" : "flat");
@@ -1242,7 +1242,7 @@
         const gl = window.FlowsUI.tickerGlance;
         let levels = [];
         try { levels = gl ? gl.model(STATE.card, "1M", {}).levels : []; } catch (e) { levels = []; }
-        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
+        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, bar: $("ftGBarsCtl"), levels, top: document.body.dataset.lux === "1" ? (innerWidth < 900 ? 74 : 44) : 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
       } catch (e) {
         console.error("flows-ticker: chart mount failed", e);
         host.replaceChildren(UI.silent(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));

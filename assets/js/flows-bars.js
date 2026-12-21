@@ -4,7 +4,8 @@
   const SIZES = Object.freeze([["5m", "5m"], ["15m", "15m"], ["1h", "1h"], ["4h", "4h"], ["1d", "1D"], ["1w", "1W"]]);
   const SECONDS = Object.freeze({ "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 });
   const SAID = Object.freeze({ "5m": "5 minute bars", "15m": "15 minute bars", "1h": "1 hour bars", "4h": "4 hour bars", "1d": "daily bars", "1w": "weekly bars" });
-  const GEO = Object.freeze({ AXIS: 62, FOOT: 22, PANE: 96, PANES: 0.55, SLIM: 40, KEEP: 110, VOL: 0.18, PAD: 0.06, MIN: 20, OPEN: 130, RIGHT: 3, BODY: 0.68, THIN: 3, TICK: 64, ROW: 34, GAP: 44, ROWS: 200 });
+  const LUX = typeof document !== "undefined" && document.body && document.body.dataset.lux === "1" && window.FlowsUI && window.FlowsUI.lux ? window.FlowsUI.lux : null;
+  const GEO = Object.freeze({ AXIS: 62, FOOT: 22, PANE: 96, PANES: 0.55, SLIM: 40, KEEP: 110, VOL: LUX ? 0.13 : 0.18, PAD: 0.06, MIN: 20, OPEN: LUX ? 112 : 130, RIGHT: LUX ? 17 : 3, BODY: 0.68, THIN: 3, TICK: 64, ROW: 34, GAP: 44, ROWS: 200 });
   const SESSION = 14400;
   const DAY = 86400;
   const TRT = 10800;
@@ -237,7 +238,7 @@
     const barHost = opts && opts.bar && opts.bar.nodeType === 1 ? opts.bar : null;
     const onScale = opts && typeof opts.onScale === "function" ? opts.onScale : null;
     const onCross = opts && typeof opts.onCross === "function" ? opts.onCross : null;
-    const padTop = opts && Number.isFinite(opts.top) ? Math.max(6, Math.min(60, Math.round(opts.top))) : 6;
+    const padTop = opts && Number.isFinite(opts.top) ? Math.max(6, Math.min(80, Math.round(opts.top))) : 6;
     const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, raw: null, b: null, rk: null, inds: [], view: null, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
     const cache = new Map();
     const pts = new Map();
@@ -369,6 +370,7 @@
           h("b", { class: "fb-chip-v" }, off ? "intraday only" : hid ? "no room" : ""),
           h("button", { class: "fb-x", type: "button", "aria-label": "Remove " + title, onclick: () => setList(S.list.filter((_, j) => j !== k)) }, "×"));
       }));
+      if (LUX) legend.append(h("span", { class: "fb-chip is-relief", title: "Each bar's volume, spread evenly over its range and summed over the prior 60 bars." }, h("i", { class: "fb-sw", "aria-hidden": "true" }), "Volume by price", h("small", null, ", 60 bars")));
       const p = S.raw, bits = [];
       if (p && p.status === "ok" && S.b) {
         bits.push(S.b.n + " " + (S.b.n === 1 ? "bar" : "bars"), "read " + (F.time(p.asOf) || UI.DASH));
@@ -379,6 +381,7 @@
         bits.push("split adjustment not stated");
       }
       if (S.failed && S.b) bits.unshift("Last read failed: " + S.failed);
+      note.classList.toggle("is-plain", !(S.failed && S.b));
       note.textContent = bits.join(" · ");
       note.title = note.textContent;
     }
@@ -426,8 +429,9 @@
       ctx.globalAlpha = 0.05; ctx.fillStyle = C.ink;
       for (const [a, z] of fr.ext) ctx.fillRect(a, 0, z - a, L.vol.y1);
       ctx.globalAlpha = 1;
-      for (const t of fr.yTicks) line(L.x0, Math.round(t.y) + 0.5, L.x1, Math.round(t.y) + 0.5, C.sep);
-      for (const t of fr.xTicks) line(Math.round(t.x) + 0.5, 0, Math.round(t.x) + 0.5, bottom, C.sep);
+      if (LUX) LUX.terrain(ctx, { key: ticker + S.tf + b.n + b.t[b.n - 1] + (S.ext ? "x" : ""), h: b.h, l: b.l, v: b.v, n: b.n, from: S.view.from, to: S.view.to, dom: fr.dom, x0: L.x0, x1: L.x1, y0: L.price.y0, y1: L.price.y1 });
+      for (const t of fr.yTicks) line(L.x0, Math.round(t.y) + 0.5, L.x1, Math.round(t.y) + 0.5, C.sep, LUX ? [1, 5] : null);
+      if (!LUX) for (const t of fr.xTicks) line(Math.round(t.x) + 0.5, 0, Math.round(t.x) + 0.5, bottom, C.sep);
       for (const x of fr.sessions) line(Math.round(x) + 0.5, 0, Math.round(x) + 0.5, bottom, C.strong, [2, 3]);
       const vw = Math.max(1, fr.w);
       for (const v of fr.vol) { ctx.fillStyle = v.up ? C.upFill : C.downFill; ctx.fillRect(Math.round(v.x - vw / 2), v.y, vw, v.h); }
@@ -445,10 +449,31 @@
         line(x, c.h, x, c.l, color);
         if (!fr.thin) { ctx.fillStyle = color; const top = Math.min(c.o, c.c); ctx.fillRect(Math.round(c.x - fr.w / 2), top, fr.w, Math.max(1, Math.abs(c.c - c.o))); }
       }
-      if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) line(L.x0, Math.round(fr.last.y) + 0.5, L.x1, Math.round(fr.last.y) + 0.5, fr.last.up ? C.up : C.down, [3, 3]);
+      const tip = Math.min(L.x1, Math.max(L.x0, L.x0 + (b.n - S.view.from) * fr.px + 2));
+      if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) line(LUX ? tip : L.x0, Math.round(fr.last.y) + 0.5, L.x1, Math.round(fr.last.y) + 0.5, fr.last.up ? C.up : C.down, [3, 3]);
       ctx.font = font; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
       let beside = null;
-      for (const lv of fr.levels.slice().sort((p, q) => p.y - q.y)) {
+      if (LUX) {
+        S.slim = L.x1 - tip < 78;
+        const rows = fr.levels.slice().sort((p, q) => p.y - q.y).map((lv) => ({ lv, y: lv.y })), lo = L.price.y0 + 8, hi = L.price.y1 - 4;
+        if (fr.last) rows.push({ lv: null, y: fr.last.y });
+        rows.sort((p, q) => p.y - q.y);
+        for (let k = 0; k < 12; k++) for (let j = 1; j < rows.length; j++) { const gap = (rows[j].lv && rows[j - 1].lv ? 15 : 18) - (rows[j].y - rows[j - 1].y); if (gap > 0) { const a = rows[j - 1].lv ? (rows[j].lv ? gap / 2 : gap) : 0; rows[j - 1].y = Math.max(lo, rows[j - 1].y - a); rows[j].y = Math.min(hi, rows[j].y + (gap - a)); } }
+        ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        S.held = S.slim ? rows : null;
+        for (const { lv, y } of rows) {
+          if (!lv) continue;
+          if (S.slim) { ctx.globalAlpha = 0.5; line(tip, Math.round(lv.y) + 0.5, L.x1, Math.round(lv.y) + 0.5, C.ink); ctx.globalAlpha = 1; continue; }
+          const at = Math.round(lv.y) + 0.5, text = lv.label + " " + F.px(lv.px, Number.isInteger(lv.px) ? 0 : fr.dp), w = ctx.measureText(text).width, from = L.x1 - w - 16;
+          ctx.globalAlpha = 0.55;
+          line(tip, at, Math.max(tip, from - 10), at, C.ink);
+          line(Math.max(tip, from - 10), at, from - 2, y, C.ink);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = UI.cssVar(LEVELS[lv.kind]); ctx.fillRect(from + 2, y - 5, 2.5, 10);
+          ctx.lineWidth = 3; ctx.strokeStyle = C.ground; ctx.strokeText(text, L.x1 - 6, y); ctx.lineWidth = 1;
+          ctx.fillStyle = C.ink; ctx.fillText(text, L.x1 - 6, y);
+        }
+      } else for (const lv of fr.levels.slice().sort((p, q) => p.y - q.y)) {
         const color = UI.cssVar(LEVELS[lv.kind]), y = Math.round(lv.y) + 0.5, text = lv.label + " " + F.px(lv.px, fr.dp);
         const x = beside && y - beside.y < 13 ? beside.x - beside.w - 12 : L.x1 - 6;
         line(L.x0, y, L.x1, y, color, [6, 4]);
@@ -465,10 +490,13 @@
         names.forEach((k, j) => path(P.segs[k], j ? C.soft : color, 1.3));
       }
       ctx.restore();
-      line(L.x1 + 0.5, 0, L.x1 + 0.5, bottom, C.sep);
-      line(0, bottom + 0.5, L.W, bottom + 0.5, C.sep);
+      if (!LUX) line(L.x1 + 0.5, 0, L.x1 + 0.5, bottom, C.sep);
+      if (!LUX) line(0, bottom + 0.5, L.W, bottom + 0.5, C.sep);
       ctx.font = font; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillStyle = C.soft;
-      for (const t of fr.yTicks) ctx.fillText(F.px(t.v, fr.dp), L.x1 + 6, t.y + 0.5);
+      const held = LUX ? (S.held || []).concat(fr.last ? [{ lv: null, y: fr.last.y }] : []) : [];
+      for (const { lv, y } of S.held && LUX ? S.held : []) if (lv) { ctx.fillStyle = UI.cssVar(LEVELS[lv.kind]); ctx.fillRect(L.x1 + 2, y - 5, 2.5, 10); ctx.fillStyle = C.ink; ctx.fillText(lv.label + " " + F.px(lv.px, 0), L.x1 + 8, y + 0.5); }
+      ctx.fillStyle = C.soft;
+      for (const t of fr.yTicks) if (!held.some((q) => Math.abs(t.y - q.y) < 14)) ctx.fillText(F.px(t.v, LUX && t.v >= 10 && Number.isInteger(t.v) ? 0 : fr.dp), L.x1 + 6, t.y + 0.5);
       ctx.textAlign = "center";
       for (const t of fr.xTicks) { ctx.fillStyle = t.strong ? C.ink : C.soft; ctx.fillText(t.label, Math.min(L.x1 - 14, Math.max(14, t.x)), bottom + GEO.FOOT / 2 + 1); }
       const at = S.cross && S.cross.i >= fr.i0 && S.cross.i < fr.i1 ? S.cross.i : null;
@@ -518,6 +546,7 @@
         h("span", { class: "fb-chg", "data-tone": r.chg === null ? null : r.chg > 0 ? "up" : r.chg < 0 ? "down" : null, title: "Against the bar before" }, r.chg === null ? UI.DASH : F.signed(r.chg, S.fr ? S.fr.dp : 2) + " (" + F.pct(r.pct, 2, true) + ")"),
         h("span", { class: "fb-ohlc fb-vol", title: fin(r.v) ? null : "The feed states no volume for this bar" }, h("i", null, "Vol"), fin(r.v) ? F.num(r.v) : UI.DASH));
       for (const chip of legend.children) {
+        if (!chip.dataset.k) continue;
         const it = S.inds.find((x) => x.key === chip.dataset.k), cellV = chip.querySelector(".fb-chip-v");
         if (!it || !it.data || chip.classList.contains("is-off")) continue;
         const names = Object.keys(it.data.lines), first = names.length === 3 && it.spec.id === "bb" ? ["upper", "lower"] : names.slice(0, 2);
