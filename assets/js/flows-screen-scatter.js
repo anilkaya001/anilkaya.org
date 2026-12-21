@@ -27,8 +27,8 @@
     const sy = axisSelect("Y", "Measure up the side"), sx = axisSelect("X", "Measure along the foot");
     const swap = h("button", { type: "button", class: "sc-link sc-swap", onclick: () => ctx.axes(ctx.state.y, ctx.state.x) }, "Swap");
     const said = h("p", { class: "sc-ms-n", title: "Rank correlation of the names that pass every filter" }), canvas = h("canvas", { role: "img", id: "scMapC" }), plot = h("div", { class: "sc-plot" }, canvas);
-    const held = (el) => { const v = UI.s("svg", { viewBox: "0 0 8 8", "aria-hidden": "true" }); v.append(UI.s("path", { d: "M1 2.5h6L4 6.5z" })); return h("span", { class: "ui-tag sc-sl" }, el, v); };
-    host.replaceChildren(h("div", { class: "sc-mh" }, held(sy), h("span", { class: "sc-vs" }, "against"), held(sx), swap, said), plot);
+    const held = (el, way) => { const v = UI.s("svg", { viewBox: "0 0 8 8", "aria-hidden": "true" }); v.append(UI.s("path", { d: "M1 2.5h6L4 6.5z" })); return h("span", { class: "ui-tag sc-sl" }, h("small", { "aria-hidden": "true" }, way), el, v); };
+    host.replaceChildren(h("div", { class: "sc-mh" }, held(sy, "Up"), h("span", { class: "sc-vs" }, "against"), held(sx, "Across"), swap, said), plot);
 
     const spread = (t) => { let v = 2166136261; for (let i = 0; i < t.length; i++) v = Math.imul(v ^ t.charCodeAt(i), 16777619); return ((v >>> 0) % 1000) / 1000 - 0.5; };
     function placesOf(k) {

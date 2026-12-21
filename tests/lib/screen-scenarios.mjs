@@ -300,14 +300,34 @@ async function words(browser, o) {
   const before = (await stateOf(page)).chips.length;
   await page.click(".sc-chip .sc-cx");
   await quiet(page);
-  b.same((await stateOf(page)).chips.length, before - 1, "its cross removes it");
+  const cut = await stateOf(page);
+  b.same([cut.chips.length, cut.focus], [before - 1, "sc-cx"], "its cross removes it, and the focus waits on the next cross");
   await page.click(".sc-clear");
   await quiet(page);
-  b.same((await stateOf(page)).count, `${WORLD.u.n} names`, "Clear removes every one");
+  const bare = await stateOf(page);
+  b.same([bare.count, bare.focus], [`${WORLD.u.n} names`, "scQ"], "Clear removes every one and leaves the box ready");
   await page.keyboard.type('<img src=x onerror="window.__hit=1">');
   await page.keyboard.press("Enter");
   await quiet(page);
   b.same(await page.evaluate(() => [window.__hit === undefined, document.querySelectorAll("#sc img[src=x]").length]), [true, 0], "markup typed in the box stays text");
+  await page.keyboard.press("Escape");
+  await page.keyboard.type("energy");
+  await page.keyboard.press("Enter");
+  await quiet(page);
+  await page.focus(".sc-chip .sc-cx");
+  await page.keyboard.press("Enter");
+  await quiet(page);
+  const last = await stateOf(page);
+  b.same([last.chips.length, last.focus], [0, "scQ"], "the last filter removed by key leaves the focus in the box");
+  await page.keyboard.type("change over 900%");
+  await page.keyboard.press("Enter");
+  await quiet(page);
+  b.same((await stateOf(page)).count, `0 of ${WORLD.u.n} names`, "a filter no name passes");
+  await page.focus("#scNone button");
+  await page.keyboard.press("Enter");
+  await quiet(page);
+  const again = await stateOf(page);
+  b.same([again.count, again.focus], [`${WORLD.u.n} names`, "scT"], "the way back offered in its place gives the focus to the names");
   return finish(b, s);
 }
 
@@ -619,7 +639,19 @@ async function phone(browser, o) {
   await page.tap("#scSheetX");
   await quiet(page);
   b.same((await stateOf(page)).sheet, false, "the cross closes it");
-  return finish(b, s);
+  await finish(b, s);
+  const next = await openScreen(browser, { ...o, world: WORLD, size: PHONE, touch: true, hash: "q=IV+percentile+under+60,+Energy" }), two = next.page;
+  const after = async (what) => { await what.tap(); await quiet(two); const v = await stateOf(two); return [v.chips.length, v.focus === "scQ"]; };
+  b.same([await after(two.locator(".sc-chip .sc-cx").first()), await after(two.locator(".sc-chip .sc-cx").first())], [[1, false], [0, false]], "removing a filter opens no keyboard");
+  const second = two.locator(".sc-pill").nth(1), told = await second.locator("small").textContent();
+  await second.tap();
+  await quiet(two);
+  b.same((await stateOf(two)).count, `${told} of ${WORLD.u.n} names`, "a tap opens the screen under the thumb, with the count it promised");
+  b.same(await after(two.locator(".sc-clear")), [0, false], "nor does Clear open one");
+  await two.tap("#scMap");
+  await until(two, () => document.querySelectorAll(".sc-sl small").length === 2, null, "the scatter's menus", b.bad);
+  b.same(await two.evaluate(() => [...document.querySelectorAll(".sc-sl")].map((e) => { const l = e.querySelector("small"), a = l.getBoundingClientRect(), c = e.getBoundingClientRect(); return [l.textContent, a.width > 0 && a.top >= c.top && a.bottom < c.top + c.height * 0.55, e.querySelector("select").id]; })), [["Up", true, "scAxY"], ["Across", true, "scAxX"]], "each menu of the scatter says which way it runs");
+  return finish(b, next);
 }
 
 async function states(browser, o, { pick = null } = {}) {

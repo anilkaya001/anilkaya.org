@@ -5,7 +5,7 @@
 
   const $ = (id) => document.getElementById(id);
   const { h, F } = UI;
-  const COOKIE = "fx_screen", KEEP = 900, SMALL = window.matchMedia("(max-width: 767.98px)");
+  const COOKIE = "fx_screen", KEEP = 900, SMALL = window.matchMedia("(max-width: 767.98px)"), TOUCH = window.matchMedia("(pointer: coarse)");
   const UNIT = { usd: "$", cap: "$", pct: "%", vol: "% a year", pts: "vol pts", tpts: "points", bp: "bp", adv: "% of volume", advx: "\u00d7 volume", x: "\u00d7", rx: "\u00d7", pctl: "of 100", idx: "of 100", sess: "sessions", days: "days", tday: "typical days" };
   const FIRST = [{ k: "mcap", d: -1 }];
   const FIELDS = { t: "Ticker", nm: "Company", sec: "Sector" };
@@ -123,16 +123,18 @@
     const rest = n === all && !shown.length ? "names" : `of ${F.int(all)} names`;
     put(s, rest);
     if (sheet) $("scSheetC").textContent = `${text} ${rest}`;
-    const none = $("scNone");
+    const none = $("scNone"), was = none.contains(document.activeElement);
     if (none.hidden !== n > 0) none.hidden = n > 0;
-    if (!n) empty(none);
+    if (!n) empty(none); else if (was) $("scT").focus({ preventScroll: true });
     clearTimeout(late);
     late = setTimeout(() => { $("scStatus").textContent = `${text} ${rest}${shown.length ? " pass" : ""}.`; }, 700);
   }
 
   function empty(none) {
-    const best = shown.map((f, j) => [f, ctx.run.without[j]]).sort((a, b) => b[1] - a[1])[0];
-    none.replaceChildren(h("p", null, h("b", null, "No name passes every filter.")), best && best[1] ? h("button", { type: "button", class: "fm-act", onclick: () => remove(K.filterId(best[0])) }, `Without \u201c${K.printFilter(best[0])}\u201d, ${F.int(best[1])} ${best[1] === 1 ? "does" : "do"}`) : h("button", { type: "button", class: "fm-act", onclick: clear }, "Clear every filter"));
+    const best = shown.map((f, j) => [f, ctx.run.without[j]]).sort((a, b) => b[1] - a[1])[0], one = best && best[1];
+    const text = one ? `Without \u201c${K.printFilter(best[0])}\u201d, ${F.int(one)} ${one === 1 ? "does" : "do"}` : "Clear every filter";
+    if (none.lastElementChild && none.lastElementChild.textContent === text) return;
+    none.replaceChildren(h("p", null, h("b", null, "No name passes every filter.")), h("button", { type: "button", class: "fm-act", onclick: one ? () => remove(K.filterId(best[0])) : clear }, text));
   }
 
   let chipped = "", laid = "";
@@ -148,8 +150,14 @@
       return;
     }
     laid = lay;
-    const had = box.contains(document.activeElement) ? document.activeElement.closest(".sc-chip") : null, id = had && had.dataset.id;
-    if (!shown.length) { box.dataset.kind = "named"; box.replaceChildren(h("p", { class: "sc-hint" }, "Drag across any histogram, or type the question above."), ...K.NAMED_SCREENS.map(pill)); return; }
+    const on = document.activeElement, chip = box.contains(on) && on.closest(".sc-chip"), was = box.contains(on) ? { part: on.matches(".sc-cx") ? ".sc-cx" : ".sc-ct", id: chip && chip.dataset.id, at: chip ? [...box.children].indexOf(chip) : 0 } : null;
+    const back = () => {
+      if (!was) return;
+      const all = [...box.querySelectorAll(".sc-chip")], to = all.find((c) => c.dataset.id === was.id) || all[Math.min(was.at, all.length - 1)];
+      const none = () => (TOUCH.matches ? [...box.querySelectorAll("button")].find((b) => b.offsetWidth) || $("scT") : $("scQ"));
+      (to ? to.querySelector(was.part) : none()).focus({ preventScroll: true });
+    };
+    if (!shown.length) { box.dataset.kind = "named"; box.replaceChildren(h("p", { class: "sc-hint" }, "Drag across any histogram, or type the question above."), ...K.NAMED_SCREENS.map(pill)); back(); return; }
     box.dataset.kind = "chips";
     box.replaceChildren(...shown.map((f, j) => {
       const text = K.printFilter(f), on = ctx.run.applied[j], now = () => shown.find((x) => K.filterId(x) === ids[j]) || f;
@@ -157,7 +165,7 @@
       const x = h("button", { type: "button", class: "sc-cx", "aria-label": `Remove ${text}`, onclick: () => remove(ids[j]) }, UI.glyph("x"));
       return h("span", { class: "ui-tag sc-chip", "data-id": ids[j], "data-draft": draft.has(ids[j]) ? "" : null, "data-off": on ? null : "" }, say, x);
     }), h("button", { type: "button", class: "sc-link sc-clear", onclick: clear }, "Clear"));
-    if (id) { const same = [...box.children].find((c) => c.dataset.id === id); (same ? same.querySelector(".sc-ct") : $("scQ")).focus(); }
+    back();
   }
   const off = (f) => (f.kind === "near" ? (ctx.linkState === "loading" ? "Related names are loading." : "Related names did not load, so this filter is not applied.") : "This measure was not published tonight, so the filter is not applied.");
 
@@ -167,7 +175,7 @@
     if (!named.has(s.id)) named.set(s.id, K.runScreen(ctx.S, read(s.q).filters).n);
     return named.get(s.id);
   }
-  const pill = (s) => h("button", { type: "button", class: "ui-tag sc-pill", title: s.why, onclick: () => apply(s) }, s.name, h("small", null, F.int(sizeOf(s))));
+  const pill = (s) => h("span", { class: "sc-hold" }, h("button", { type: "button", class: "ui-tag sc-pill", title: s.why, onclick: () => apply(s) }, s.name, h("small", null, F.int(sizeOf(s)))));
   function apply(s) {
     state.filters = read(s.q).filters;
     state.sort = parseSort(s.sort);
@@ -200,7 +208,7 @@
     if (state.draft.some((f) => K.filterId(f) === id)) { state.draft = []; setWords(""); }
     commit();
   }
-  function clear() { state.filters = []; state.draft = []; setWords(""); commit(); $("scQ").focus(); }
+  function clear() { state.filters = []; state.draft = []; setWords(""); commit(); }
   function add(list) { state.filters = K.mergeFilters(state.filters, list); commit(); }
   function edit(f) {
     const id = K.filterId(f);

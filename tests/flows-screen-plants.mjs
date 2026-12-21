@@ -51,6 +51,9 @@ const PLANTS = [
   ["the cookie is everyone's", "page", [['"; Path=/flows; SameSite=Lax"', '"; Path=/; SameSite=Lax"']], "address"],
   ["the cookie wins over the address", "page", [["restore(location.hash.length > 1 ? location.hash.slice(1) : kept());", "restore(kept() || location.hash.slice(1));"]], "address"],
   ["a pending night prints null", "page", [['$("scNone").replaceChildren(h("p", null, h("b", null, text)));', '$("scNone").replaceChildren(h("p", null, h("b", null, text)), null);']], "states", { pick: ["pending"] }],
+  ["the last filter removed drops the focus", "page", [["...K.NAMED_SCREENS.map(pill)); back(); return; }", "...K.NAMED_SCREENS.map(pill)); return; }"]], "words"],
+  ["the names come back without the focus", "page", [['else if (was) $("scT").focus({ preventScroll: true });', ""]], "words"],
+  ["a tap on a cross opens the keyboard", "page", [["const none = () => (TOUCH.matches ?", "const none = () => (false ?"]], "phone"],
   ["Retry asks nothing", "page", [['root.dataset.state = "loading"; load(); }', 'root.dataset.state = "loading"; }']], "states", { pick: ["failed"] }],
   ["a filter that cannot apply looks applied", "page", [['"data-off": on ? null : ""', '"data-off": null']], "states", { pick: ["relations"] }],
   ["a row of the same session is live", "page", [["body.session > universe.sessionDate", "body.session >= universe.sessionDate"]], "live", { pick: ["none"] }],
@@ -72,6 +75,8 @@ const PLANTS = [
   ["a filtered column is cut to keep the close", "table", [['play.includes("px") || !tight(bare - WIDE.px - WIDE.chg)', "true"]], "fit", { sizes: [[1440, 820]], designs: [false] }],
   ["the phone's header stands off its columns", "sheet", [["  .sc-t { --end: 14px;", "  .sc-t { --end: 14px; } .sc-t thead tr { --end: 2px; } .sc-t {"]], "fit", M],
   ["a handle is too thin for a thumb", "sheet", [["  .sc-th { width: 44px; margin-left: -22px;", "  .sc-th { width: 16px; margin-left: -8px;"]], "phone"],
+  ["one screen takes every tap", "sheet", [["  .sc-hold { position: relative;", "  .sc-hold {"]], "phone"],
+  ["the scatter's menus do not say which way they run", "sheet", [["  .sc-sl small { display: block;", "  .sc-sl small { display: none;"]], "phone"],
   ["focus cannot be seen", "sheet", [["focus-visible { outline: var(--focus-ring); outline-offset: 2px; }\n\n.sc-top", "focus-visible { outline: none; }\n\n.sc-top"]], "access", { pick: ["keys"] }],
   ["forced colours lose the bars", "sheet", [["  .sc { --sc-all: GrayText; --sc-on: CanvasText; --sc-pick: Highlight;", "  .sc { --sc-all: Canvas; --sc-on: Canvas; --sc-pick: Canvas;"]], "access", { pick: ["forced"] }],
 ];

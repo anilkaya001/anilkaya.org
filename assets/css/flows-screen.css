@@ -69,6 +69,7 @@
 .sc-chips { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .sc-hint { display: none; color: var(--label-3); font: var(--t-footnote); white-space: nowrap; }
 .sc-chips .ui-tag { flex: none; height: 28px; padding: 0; gap: 0; color: var(--label-1); font: var(--t-footnote); }
+.sc-hold { display: contents; }
 .sc-chips .sc-pill { padding: 0 12px; gap: 8px; color: var(--label-2); }
 .sc-chips .sc-pill:hover { background: var(--fill-2); color: var(--label-1); }
 .sc-chips small, .sc-kb.ui-tag span { color: var(--label-3); font: var(--t-caption); }
@@ -193,6 +194,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 .sc-sl select { appearance: none; min-width: 0; width: 100%; height: 100%; padding: 0 26px 0 12px; border: 0; background: none; color: inherit; font: var(--t-footnote); font-weight: 500; text-overflow: ellipsis; cursor: pointer; }
 .sc-sl select:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .sc-sl option, .sc-sl optgroup { background: var(--glass-solid); color: var(--label-1); }
+.sc-sl small { display: none; }
 .sc-sl svg { position: absolute; right: 10px; top: calc(50% - 4px); width: 8px; height: 8px; fill: var(--label-3); pointer-events: none; }
 .sc-ms-n { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-2); font: var(--t-caption); }
 .sc-plot { position: relative; flex: 1; min-height: 0; }
@@ -297,7 +299,10 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-chips { height: 44px; padding: 0 max(var(--gutter), var(--safe-l)); overflow-x: auto; scrollbar-width: none; }
   .sc-chips::-webkit-scrollbar { display: none; }
   .sc-chips .ui-tag { position: relative; height: 36px; }
-  .sc-pill::after, .sc-ct::after, .sc-cx::after { content: ""; position: absolute; inset: -4px 0; }
+  .sc-hold { position: relative; display: flex; flex: none; align-items: center; height: 44px; }
+  .sc-chips .sc-pill { position: static; }
+  .sc-pill::after { content: ""; position: absolute; inset: 0; }
+  .sc-ct::after, .sc-cx::after { content: ""; position: absolute; inset: -4px 0; }
   .sc-ct, .sc-cx { position: relative; }
   .sc-id .ui-info::after { inset: -9px; }
   .sc-chips .sc-pill { padding: 0 14px; }
@@ -329,7 +334,8 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-mh { height: 58px; padding-top: 6px; }
   .sc-vs, .sc-ms-n, .sc-swap { display: none; }
   .sc-sl.ui-tag { flex: 1; height: 44px; }
-  .sc-sl select { padding: 0 24px 0 12px; font-size: max(16px, var(--fs-body)); }
+  .sc-sl select { padding: 14px 24px 0 12px; font-size: max(16px, var(--fs-body)); }
+  .sc-sl small { display: block; position: absolute; left: 13px; top: 5px; color: var(--label-3); font: var(--t-caption2); pointer-events: none; }
   .flows-body .sc .sc-sheet.ui-card { width: auto; height: min(780px, calc(100dvh - 72px)); margin: auto 8px calc(8px + var(--safe-b)); }
   .sc-gr { display: block; flex: none; height: 14px; }
   .sc-gr::before { content: ""; display: block; width: 36px; height: 4px; margin: 7px auto 0; background: var(--fill-1); }
