@@ -440,6 +440,11 @@ GZIP_KIB.tickerPage += TICKER_CHART_TOUCH.gzip / 1024;
 const TICKER_SWARM_WORDS = { od: "UX-2026-12-18e", bytes: 549, gzip: 175, why: "the user swarm's wording and naming findings on the ticker page: the Score and Signal disclosures say how the score is made, the Events tile gives its reason under a dash, the chart range and the expiry ticks are named in words a reader and a screen reader share, and the Open in place sheet opens with its selected tab in view (flows-ticker.js 487 B and flows-ticker-glance.js 62 B raw, 166 B and 9 B gzip, measured with node tests/flows-weight.mjs)" };
 CEILING_KIB.tickerPage += TICKER_SWARM_WORDS.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_SWARM_WORDS.gzip / 1024;
+const TICKER_WHY_DAYS = { od: "OVERHAUL-9", bytes: 1268, gzip: 291, cssBytes: 752, cssGzip: 100, deferBytes: 48716, why: "why it moved and days like this one: flows-ticker.js seats the header line and hands it the page's own price, adds the Days like this module and its dock entry and asks for the two deferred groups (285,469 to 286,737 B raw, 83,468 to 83,759 B gzip); flows-ticker.css gives the line its place in the header at each width, on the readings' row from 1,000 px (66,256 to 67,008 B raw, 11,764 to 11,864 B gzip); the line (16,286 B), the session reader's bundle (9,084 B), the module (23,258 B) and the Move lab's shared read (88 B) are deferred, each with its own sheet" };
+CEILING_KIB.tickerPage += TICKER_WHY_DAYS.bytes / 1024;
+GZIP_KIB.tickerPage += TICKER_WHY_DAYS.gzip / 1024;
+CSS_KIB.tickerPage += TICKER_WHY_DAYS.cssBytes / 1024;
+CSS_GZIP_KIB.tickerPage += TICKER_WHY_DAYS.cssGzip / 1024;
 const DESK_COVERED_WORDS = { od: "UX-2026-12-18e", bytes: 208, gzip: 71, why: "the user swarm: the Sell tabs say in a title what each one sells, and a covered-call line is called a covered call in its row, in the Best deployment head and in the next best lines (flows-desk.js, measured with node tests/flows-weight.mjs)" };
 CEILING_KIB.deskPage += DESK_COVERED_WORDS.bytes / 1024;
 GZIP_KIB.deskPage += DESK_COVERED_WORDS.gzip / 1024;
@@ -524,7 +529,7 @@ const judge = (row, bases = BASES) => {
 
 
 const DEFERRED = {
-  tickerPage: { groups: { surface: ["/assets/js/flows-quant-lsv.bundle.js", "/assets/js/flows-ticker-surface.js"], movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"], fin: "/assets/js/flows-ticker-fin.js", volmap: "/assets/js/flows-ticker-volmap.js", bars: ["/assets/js/flows-bars-ind.js", "/assets/js/flows-bars.js"] } },
+  tickerPage: { groups: { surface: ["/assets/js/flows-quant-lsv.bundle.js", "/assets/js/flows-ticker-surface.js"], movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"], fin: "/assets/js/flows-ticker-fin.js", volmap: "/assets/js/flows-ticker-volmap.js", why: "/assets/js/flows-ticker-why.js", days: ["/assets/js/flows-quant-analogue.bundle.js", "/assets/js/flows-ticker-days.js"], bars: ["/assets/js/flows-bars-ind.js", "/assets/js/flows-bars.js"] } },
   unusualPage: { groups: { net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js", "flow-below": "/assets/js/flows-unusual-below.js" }, modules: ["uaTimelineCard", "uaNamesCard", "uaUrgencyCard", "uaFeedCard", "uaSurpriseCard"] },
   marketPage: { groups: { voldesk: "/assets/js/flows-voldesk.js", floor: "/assets/js/flows-market-floor.js", river: "/assets/js/flows-market-river.js", "market-below": "/assets/js/flows-market-below.js", net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js" }, modules: ["mkSectorsCard", "mkGroupsCard", "mkExpiryCard", "mkVolCard", "mkRadarCard", "mkAdvCard", "mkVolumeCard", "mkAgainstCard", "mkMoversCard", "mkOiCard", "mkDarkCard", "mkImpactCard", "mkInsidersCard", "mkSeasonCard"] },
   eventsPage: { groups: { er: "/assets/js/flows-er.js" } },
@@ -610,6 +615,7 @@ const RESPONSE_DEFERRED = { bytes: 40201 + 15827, why: "price response: the rese
 DEFERRED_KIB.tickerPage += RESPONSE_DEFERRED.bytes / 1024;
 const VOLMAP_DEFERRED = { bytes: 39200, why: "the volatility map: flows-ticker-volmap.js (the model, both strike axes, both colourings, the side columns, the tiles, the reading and the table) is the deferred group volmap, asked for when the module nears the viewport or its dock button opens it; it adds nothing to the eager JavaScript and links its own sheet" };
 DEFERRED_KIB.tickerPage += VOLMAP_DEFERRED.bytes / 1024;
+DEFERRED_KIB.tickerPage += TICKER_WHY_DAYS.deferBytes / 1024;
 const BARS_DEFERRED = { bytes: 10501 + 41897 + 61, why: "flows-ticker-live.js stands aside in candle mode (61 B); the price chart with indicators: flows-bars-ind.js (nine indicators and their parameters) and flows-bars.js (the reduction to a frame, the canvas, the pointer and keyboard, the two dialogs) are the deferred group bars, asked for when the Chart view's box is on screen; they add nothing to the eager JavaScript and link their own sheet" };
 DEFERRED_KIB.tickerPage += BARS_DEFERRED.bytes / 1024;
 const ER_HALTS_LIVE = { od: "WP6-HALTS", bytes: 301, why: "the Events page connects the rail for the halts channel when the halts switch is on, and its halts pane follows the channel's state as it turns instead of the state at first paint (flows-er.js, a deferred group file)" };
@@ -1191,7 +1197,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       }
     }
     if (TICKER_RAISE) {
-      const grouped = Object.entries(DEFERRED.tickerPage.groups).filter(([g]) => g !== "surface" && g !== "movelab" && g !== "network" && g !== "live" && g !== "private" && g !== "nn-orb" && g !== "response" && g !== "fin" && g !== "volmap" && g !== "bars").map(([, f]) => f).flat().reduce((a, f) => a + bytesOf(f), 0);
+      const grouped = Object.entries(DEFERRED.tickerPage.groups).filter(([g]) => g !== "surface" && g !== "movelab" && g !== "network" && g !== "live" && g !== "private" && g !== "nn-orb" && g !== "response" && g !== "fin" && g !== "volmap" && g !== "bars" && g !== "why" && g !== "days").map(([, f]) => f).flat().reduce((a, f) => a + bytesOf(f), 0);
       ok(TICKER_RAISE.bytes <= 1613, `the ticker's raise (${TICKER_RAISE.od}) is at most the 1,613 B it was made with`);
       ok(grouped < TICKER_RAISE.bytes, `THE TICKER'S ${TICKER_RAISE.bytes} B RAISE STAYS ONLY WHILE THE TICKER DEFERS LESS THAN IT: ${grouped} B of group files are deferred; once they reach the raise, delete TICKER_RAISE (${TICKER_RAISE.od}) and the ceiling returns to 400 KiB`);
       console.log(`  ticker ceiling carries a pending ${TICKER_RAISE.od} deduction of ${TICKER_RAISE.bytes} B: ${TICKER_RAISE.why}`);
@@ -1254,6 +1260,8 @@ for (const name of Object.keys(CEILING_KIB)) {
   const REPORT_CURVES = { g2Bytes: 145, g2Gzip: 12, d2Bytes: 202, d2Gzip: 25, why: "the Premium desk's report statement and its mark under each line (the report-date rules of flows-tools.css): the curve build mirrors the statement's radius into flows-g2.css, 197,369 to 197,514 B raw and 18,890 to 18,902 B gzip, and flows-d2.css sets the design-2 type of the mark, the caption and the statement, 119,294 to 119,496 B raw and 16,852 to 16,877 B gzip, measured against origin/main with node's gzip at level 9" };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + REPORT_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + REPORT_CURVES.g2Gzip / 1024 };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + REPORT_CURVES.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + REPORT_CURVES.d2Gzip / 1024 };
+  const WHY_DAYS_CURVES = { od: "OVERHAUL-9", g2Bytes: 1654, g2Gzip: 180, why: "the header line's and the Days like this module's sheets round their line, tracks, dots and share bar, and the curve build mirrors every border-radius and outline-offset of a Flows sheet into flows-g2.css: 197,722 to 199,376 B raw and 18,943 to 19,123 B gzip, measured by building the sheet on this branch" };
+  DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + WHY_DAYS_CURVES.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + WHY_DAYS_CURVES.g2Gzip / 1024 };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + HOME_PICTURE.d2Kib, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + HOME_PICTURE.d2GzipKib };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + BARS_CURVES.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + BARS_CURVES.d2Gzip / 1024 };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + GLASS_WELLS.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + GLASS_WELLS.d2Gzip / 1024 };

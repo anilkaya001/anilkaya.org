@@ -158,9 +158,11 @@
     slot.__why = api;
     let asked = 0, waiting = null, shown = null, size = null, off = null;
     const say = (text, retry) => {
+      const was = slot.firstElementChild;
       shown = null;
       api.state = null;
-      slot.replaceChildren(retry ? h("button", { class: "wy-line is-quiet", type: "button", onclick: () => load() }, text) : h("p", { class: "wy-line is-quiet" }, text));
+      if (was && was.classList.contains("is-quiet") && was.textContent === text) return;
+      slot.replaceChildren(retry ? h("button", { class: "wy-line is-quiet", type: "button", onclick: () => { asked = 0; load(); } }, text) : h("p", { class: "wy-line is-quiet" }, text));
     };
     const strips = () => { const held = UI.rt && UI.rt.strips ? UI.rt.strips() : null; return held || api.strips; };
 
@@ -180,11 +182,11 @@
     function paint(failed) {
       const read = api.read;
       if (!read) return;
+      if (!read.split && !fin(read.beta)) { say(read.status === "pending" ? "The market's part appears after tonight's run." : "Its market split needs 120 sessions on record."); return; }
       const point = raw.point(), body = strips(), got = choose({ ticker, read, point, strips: body, cardDay: raw.card.sessionDate });
       const wantLive = point.live || (got ? got.named : !read.split);
       if (wantLive && (!body || (point.live && got && !got.live))) ask();
       if (!got) {
-        if (!read.split && !fin(read.beta)) { say(read.status === "pending" ? "The market's part appears after tonight's run." : "Its market split needs 120 sessions on record."); return; }
         if (failed) say("The split could not be read. Try again.", true);
         else if (!waiting && asked) say("No split: no market price for this session.");
         return;
@@ -196,7 +198,7 @@
       let b = slot.firstElementChild;
       if (!b || b.tagName !== "BUTTON" || b.classList.contains("is-quiet")) {
         b = h("button", { class: "wy-line", type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" }, bars(split), h("span", { class: "wy-t" }));
-        b.addEventListener("click", () => { const st = api.state; if (st) UI.openInfo(b, { title: "Why " + ticker + " moved", asOf: F.day(st.day) + (st.live && st.at ? ", " + F.time(st.at) : ""), node: panel(st, ticker) }); });
+        b.addEventListener("click", () => { const st = slot.__why.state; if (st) UI.openInfo(b, { title: "Why " + ticker + " moved", asOf: F.day(st.day) + (st.live && st.at ? ", " + F.time(st.at) : ""), node: panel(st, ticker) }); });
         slot.replaceChildren(b);
       } else b.replaceChild(bars(split), b.firstChild);
       if (b.getAttribute("aria-label") !== label) b.setAttribute("aria-label", label);

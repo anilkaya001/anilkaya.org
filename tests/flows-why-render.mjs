@@ -161,11 +161,12 @@ const PLANTS = [
   ["a member's move shown after its market part", ["night"], { [SCRIPT]: (s) => once(s, "F.pct(m.move, 1, true)", "F.pct(m.after, 1, true)") }],
   ["shares that leave the group out", ["night"], { [SCRIPT]: (s) => once(s, '.filter((x) => x[0] !== "group" || view.by)', '.filter((x) => x[0] !== "group")') }],
   ["a line with no spoken day", ["night"], { [SCRIPT]: (s) => once(s, '" on " + F.day(got.day) + ". " + words[0]', '". " + words[0]') }],
+  ["a line that opens the card before last", ["night"], { [SCRIPT]: (s) => once(s, "const st = slot.__why.state;", "const st = api.state;") }],
   ["a line that never shortens", ["tablet"], { [SCRIPT]: (s) => once(s, "if (b.scrollWidth <= slot.clientWidth + 0.5) break;", "break;") }],
   ["the line left in the first row on a wide screen", ["wide"], { [TICKER_CSS]: (s) => once(s, "@container fthero (min-width: 1000px) {", "@container fthero (min-width: 9000px) {") }],
   ["a phone's line too short to press", ["phone"], { [SHEET]: (s) => once(s, ".ft-why .wy-line { min-height: 44px; margin: 0; padding: 0; font: var(--t-footnote); font-variant-numeric: tabular-nums; }", "") .replace("(pointer: coarse) { .wy-line, ", "(pointer: coarse) { ") }],
   ["a group guessed from two names", ["states"], { [SCRIPT]: (s) => once(s, "k >= WHY.OTHERS", "k >= 1") }],
-  ["a failed read that cannot be asked again", ["states"], { [SCRIPT]: (s) => once(s, "onclick: () => load()", "onclick: () => {}") }],
+  ["a failed read that cannot be asked again", ["states"], { [SCRIPT]: (s) => once(s, "onclick: () => { asked = 0; load(); }", "onclick: () => {}") }],
   ["the market fund split against itself", ["states"], { [TICKER]: (s) => once(s, 'el.hidden = card.ticker === "SPY";', "el.hidden = false;"), [SCRIPT]: (s) => once(s, 'if (body && body.status === "market") { slot.hidden = true; return; }', "") }],
   ["a line drawn without its sheet", ["lost"], { [SCRIPT]: (s) => once(s, "if (api.dead || !ok) return;", "if (api.dead) return;") }],
   ["a line that never follows the price", ["live"], { [TICKER]: (s) => once(s, "    if (SPLIT.api) SPLIT.api.update();\n", "") }],
@@ -285,6 +286,12 @@ const WORLDS = {
       await w.page.keyboard.press("Escape");
       await settle(w.page);
       rule("Escape closes it and the line has the focus back", (await popover(w.page)) === null && (await facts(w.page)).focus === true);
+      await w.page.evaluate(({ card, move }) => { window.__first = document.querySelector("#ftWhy > button"); window.FlowsUI.tickerWhy.mount(document.getElementById("ftWhy"), { card, point: () => ({ px: 100 * (1 + move), prev: 100, live: false, readAt: null }) }); }, { card: { ticker: T, sessionDate: DAY0 }, move: 0.0512 });
+      await w.page.waitForFunction(() => /\+5\.12%/.test(document.querySelector("#ftWhy > button").getAttribute("aria-label") || ""), null, { timeout: 6000 }).catch(() => {});
+      await w.page.click("#ftWhy > button");
+      await settle(w.page);
+      const again = await popover(w.page);
+      rule("A CARD PAINTED AGAIN opens the split of the card on the page, from the same line", again !== null && again.rows[3].said === "+5.12%" && w.relations === 1 && (await w.page.evaluate(() => window.__first === document.querySelector("#ftWhy > button"))));
       return w.errors;
     } finally { await w.close(); }
   },

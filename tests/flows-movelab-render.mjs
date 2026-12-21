@@ -904,19 +904,19 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
-    const world = worldFor({ relQueue: [500] });
+    const world = worldFor({ relQueue: [500, 500] });
     await mountWorld(page, world, null);
     await reveal(page);
     let got = await page.evaluate(readPage);
     eq(relFailures({ status: "failed" }, got.rel, "AAPL"), [], "a failed read of the relations says so and offers Retry");
     eq(got.rows.length, 4, "the ladder stands beside a failed relations read");
-    eq(world.relHits, 1, "one read so far");
+    eq(world.relHits, 2, "the header's line read once and the module once, and both failed");
     await page.evaluate(() => { document.querySelector("#m-movelab .ft-ml-row").__kept = 1; });
     await page.locator('#m-movelab section[aria-labelledby="ftMlRel"] button.ft-ml-btn').focus();
     await page.keyboard.press("Enter");
     await page.waitForSelector("#m-movelab .ft-ml-rel li", { timeout: 10000 });
     got = await page.evaluate(readPage);
-    eq(world.relHits, 2, "Retry from the keyboard reads the relations again");
+    eq(world.relHits, 3, "Retry from the keyboard reads the relations again");
     eq(world.hits, 1, "and does not read the universe again");
     eq(relFailures(world.relations, got.rel, "AAPL"), [], "the block then reads right");
     ok(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute("aria-labelledby") === "ftMlRel"), "focus lands on the block rather than on a removed button");
@@ -958,7 +958,7 @@ try {
     const got = await page.evaluate(readPage);
     await ctx.close();
     const bad = expectFull(world, got, 1440);
-    const asked = trace.filter((x) => x.startsWith("/api/flows/relations"));
+    const asked = [...new Set(trace.filter((x) => x.startsWith("/api/flows/relations")))];
     if (JSON.stringify(asked) !== JSON.stringify(["/api/flows/relations?t=AAPL"])) bad.push(`the relations were asked as ${JSON.stringify(asked)}`);
     return bad;
   };
@@ -972,7 +972,7 @@ try {
     ["const others = v.group.members.filter((x) => x !== t);", "const others = v.group.members;", "the name listed in its own group", {}],
     ['(others.length > 3 ? " and " + (others.length - 3) + " more" : "")', '(others.length > 3 ? " and " + others.length + " more" : "")', "the rest of the group miscounted", {}],
     ['basis.window + " sessions to " + F.day(basis.to) + ", beyond the market."', 'basis.window + " sessions to " + F.day(basis.from) + ", beyond the market."', "the window's first day printed as its last", {}],
-    ['if (status === "failed" && retry) box.append(', 'if (status === "reading" && retry) box.append(', "no Retry after a failed read", { relQueue: [500] }],
+    ['if (status === "failed" && retry) box.append(', 'if (status === "reading" && retry) box.append(', "no Retry after a failed read", { relQueue: [500, 500] }],
     ['pending: "The nightly writes this after the close.",', 'pending: "The nightly relations could not be read.",', "a night not written yet read as a failure", REL_WORLDS["a night not written yet"]],
     ['related(input.ticker).then(', 'related("SPY").then(', "another name's relations asked for", {}],
     ['rel = v && typeof v === "object" && typeof v.status === "string" ? v : { status: "failed" }; drawRel(false); }, () =>', "rel = v; drawRel(false); }, () =>", "a body with no status taken as a result", REL_WORLDS["a body with no status"]],
@@ -985,6 +985,7 @@ try {
     ok(bad.length > 0, `the page checks fail the planted build "${why}" (${bad.length} findings: ${String(bad[0]).slice(0, 110)})`);
   }
   eq(await dom(SRC, {}), [], "the correct build passes the same page checks");
+  eq(await dom(SRC, { relQueue: [500, 500] }), [], "and passes them when every read of the relations failed");
   eq(await dom(SRC, REL_WORLDS["a hostile name in the list"]), [], "and passes them with a hostile name in the list");
   for (const [from, to, why] of MUTANTS.slice(0, 5)) {
     const bad = await dom(SRC.replace(from, to));
