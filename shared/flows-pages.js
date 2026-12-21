@@ -2106,7 +2106,7 @@ export function designShell(html, on) {
 }
 
 const SNOW_GLYPH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.75l11.2 6.5M13.6 4.75 2.4 11.25M8 3.9 6.5 2.6M8 3.9l1.5-1.3M8 12.1l-1.5 1.3M8 12.1l1.5 1.3"/></svg>';
-const SNOW_CANVAS = `<canvas class="fx-snow" id="fxSnow" aria-hidden="true" data-mode="ground" data-src="${v("/assets/js/flows-snow-worker.js")}"></canvas>`;
+const SNOW_CANVAS = `<canvas class="fx-snow" id="fxSnow" aria-hidden="true" data-src="${v("/assets/js/flows-snow-worker.js")}"></canvas>`;
 const SNOW_BOOT = `<script src="${v("/assets/js/flows-snow.js")}" defer></script>\n</body>`;
 const SNOW_BUTTON = `<button type="button" class="fx-snow-b" id="fxSnowB" aria-pressed="true" aria-label="Snow" title="Snow" hidden>${SNOW_GLYPH}</button>`;
 const SNOW_BRAND = /(<(a|span) class="ff-brand"[^]*?<\/\2>)(\s*<div class="fx-who">)/;
