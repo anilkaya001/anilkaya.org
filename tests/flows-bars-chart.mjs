@@ -117,6 +117,12 @@ function battery({ B, K }) {
     const xs = out.map((t) => t.x), starts = out.filter((t) => t.label.startsWith("Dec")).map((t) => t.i);
     return out.length >= 6 && xs.every((x, j) => j === 0 || x - xs[j - 1] >= G.GAP) && JSON.stringify(starts) === "[0,26,52]" && out.every((t, j) => j === 0 || t.i > out[j - 1].i) && out.every((t) => near(t.x, (t.i + 0.5 - view.from) * px)) && out.filter((t) => t.strong).length === 3;
   });
+  rule("a narrow axis thins its coarsest marks and never goes blank", () => {
+    const list = [];
+    for (let t = Date.parse("2026-06-12T00:00:00Z"); list.length < 133; t += 86400000) if (new Date(t).getUTCDay() % 6) list.push(new Date(t).toISOString().slice(0, 10));
+    const at = (w) => plain(B.timeTicks(B.ranks(days(list), false), { from: 0, to: 133 }, w / 133, 2)).map((t) => [t.label, t.x]);
+    return at(272).length === 4 && at(160).length === 3 && [272, 160].every((w) => at(w).every(([label, x], j, all) => /^[A-Z][a-z]{2}$/.test(label) && (!j || x - all[j - 1][1] >= G.GAP)));
+  });
   rule("with little room only the coarsest marks are kept", () => {
     const rk = B.ranks(longIntra, false), few = plain(B.timeTicks(rk, { from: 0, to: 78 }, 10, 3)), many = plain(B.timeTicks(rk, { from: 0, to: 78 }, 10, 40));
     return few.length === 3 && few.every((t) => t.label.startsWith("Dec")) && many.length > few.length && many.some((t) => /:00$/.test(t.label));
@@ -232,7 +238,8 @@ const PLANTS = [
   ["a new month ranked with the days", ["else if (p && a.m !== p.m) { r = 1; label = MON[a.m]; }", "else if (p && a.m !== p.m) { r = 3; label = MON[a.m]; }"]],
   ["time labels with no distance kept", ["const far = (x) => out.every((t) => Math.abs(t.x - x) >= GEO.GAP);", "const far = () => true;"]],
   ["time labels placed in bar order, so an hour can take a session's place", ["        if (rk[i].r !== r) continue;\n", "        if (rk[i].r > level || r !== 0) continue;\n"]],
-  ["always the finest time marks", ["      if (n <= room) { level = L; break; }", "      if (n >= 0) { level = L; break; }"]],
+  ["always the finest time marks", ["      if (n <= room) break;", "      break;"]],
+  ["an axis left blank when its coarsest marks are too many", ["      if (!n) break;\n", "      if (!n) { level = L; break; }\n"]],
   ["a bar's change against its own open", ["chg: prev === null ? null : b.c[i] - prev, pct: prev === null ? null : b.c[i] / prev - 1,", "chg: prev === null ? null : b.c[i] - b.o[i], pct: prev === null ? null : b.c[i] / b.o[i] - 1,"]],
   ["a line joined across a missing value", ["if (!fin(line[i])) { cur = null; continue; }", "if (!fin(line[i])) continue;"]],
   ["a line that ignores where it is told to break", ["if (!cur || (cut && cut(i))) { cur = []; out.push(cur); }", "if (!cur) { cur = []; out.push(cur); }"]],

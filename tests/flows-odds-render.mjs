@@ -118,7 +118,7 @@ const facts = (page) => page.evaluate(() => {
   const shown = (el) => !!el && el.getClientRects().length > 0;
   const m = /(?:^|; )fx_bars=([^;]*)/.exec(document.cookie), rail = document.querySelector("#ftGlanceChart svg.ftg-svg .ftg-rframe");
   return {
-    L: st.layout, view: st.view, n: st.n, cross: st.cross, tf: st.tf, dom: fr.dom, px: fr.px, levels: fr.levels, box: { x: r.left, y: r.top, w: r.width, h: r.height },
+    L: st.layout, view: st.view, n: st.n, cross: st.cross, tf: st.tf, dom: fr.dom, px: fr.px, levels: fr.levels, axis: fr.yTicks, last: fr.last, box: { x: r.left, y: r.top, w: r.width, h: r.height },
     light: shown(light), dpr: light ? light.width / r.width : null, on: btn ? btn.getAttribute("aria-pressed") : null, off: btn ? btn.getAttribute("aria-disabled") : null, title: btn ? btn.title : null,
     read: [...document.querySelectorAll(".fb-read > *")].map((s) => s.textContent.trim()), rail: (document.querySelector(".ftg-readout") || {}).textContent || "", railLeft: rail ? rail.getBoundingClientRect().left - r.left : null,
     strip: shown(strip) ? { target: strip.querySelector(".fo-target b").textContent, cells: [...strip.querySelectorAll("li")].map((li) => [li.querySelector("b").textContent, li.querySelector("span").textContent, li.hasAttribute("data-on")]), box: strip.getBoundingClientRect().toJSON() } : null, note: shown(document.querySelector(".fb-note")),
@@ -131,6 +131,7 @@ const pixels = (page, cls, pts) => page.evaluate(([cls, pts]) => { const c = doc
 const geometry = (f) => ({ X: (i) => f.L.x0 + (i - f.view.from) * f.px, Y: (v) => f.L.price.y0 + ((f.dom[1] - v) / (f.dom[1] - f.dom[0])) * (f.L.price.y1 - f.L.price.y0), V: (y) => f.dom[1] - ((y - f.L.price.y0) / (f.L.price.y1 - f.L.price.y0)) * (f.dom[1] - f.dom[0]) });
 const said = (iso, n, v, p, more = []) => [day(iso), n + (n === 1 ? " session" : " sessions"), px(v), pct(p) + " at or above", under(p) + " below", ...more];
 const words = (list) => list.join(" ").split(/\s+/).length;
+const named = (f) => { const G = geometry(f), at = f.levels.map((l) => f.texts.chart.find((t) => t.t === l.label && Math.abs(t.y - G.Y(l.px) + 7) < 0.6)); return f.levels.length >= 3 && at.every((t, i) => !!t && t.l < f.L.x1 / 2 && at.every((u, k) => i >= k || t.r + 4 < u.l || u.r + 4 < t.l || Math.abs(t.y - u.y) >= 11)); };
 
 const SECTIONS = {
   async field(rule, mutate) {
@@ -165,10 +166,12 @@ const SECTIONS = {
     await rule("each line and each level ends with its price and its chance of a finish at or above", () => f.L.x1 - f.L.x0 >= PURE.LOOK.ROOMY && ladder.length === wanted.length && wanted.every((x) => ladder.some((r) => same(r, x))));
     await rule("the labels read down in price", () => { const at = ladder.map((r) => Number(r[r.length - 2])); return at.every((v, i) => !i || v <= at[i - 1]); });
     await rule("no label touches another, the light or the strike rail", () => labels.every((a, i) => a.l >= end + 8 && a.r <= f.L.x1 && labels.every((b, j) => i >= j || a.r + 1 < b.l || b.r + 1 < a.l || Math.abs(a.y - b.y) >= 11)) && (f.railLeft === null || f.railLeft >= f.L.x1) && f.over === true);
-    await rule("the report stands on its own session with its date, and the band steps there", () => { const t = f.texts.light.find((q) => q.t === "Report Oct 2, est."), w1 = (j) => Math.log(fan[0][j] / fan[4][j]); return !!t && !f.texts.light.some((q) => q.t === "no separate move") && m.report.session === 28 && w1(27) - w1(26) > 4 * (w1(26) - w1(25)); });
+    await rule("the report stands on its own session with its date, and the band steps there", () => { const t = f.texts.chart.find((q) => q.t === "Report Oct 2, est."), w1 = (j) => Math.log(fan[0][j] / fan[4][j]); return !!t && Math.abs((t.l > G.X(n + 27) ? t.l : t.r) - G.X(n + 27)) < 9 && !f.texts.chart.some((q) => q.t === "no separate move") && m.report.session === 28 && w1(27) - w1(26) > 4 * (w1(26) - w1(25)); });
     const stroke = await pixels(page, ".fo-light", [f.L.price.y0 + 3, f.L.vol.y0 + 3].map((y) => [Math.round(G.X(n + 27)) + 0.5, y]));
     await rule("its line runs the height of the chart", () => stroke.every((c) => c[3] > 120 && c[0] > c[2] + 60));
     await rule("a dot joins the last close to the median", async () => { const [dot] = await pixels(page, ".fb-canvas", [[G.X(n - 0.5), G.Y(DAILY.c[n - 1])]]); return dot[3] > 200 && dot[2] > dot[0]; });
+
+    await rule("the last price's tag covers no figure of the axis", () => { const col = f.texts.chart.filter((t) => t.l >= f.L.x1), tag = col.find((t) => t.t === px(f.last.v)), close = f.axis.filter((t) => Math.abs(t.y - f.last.y) <= 13); return !!tag && close.length > 0 && col.length === f.axis.length - close.length + 1 && col.every((t) => t === tag || Math.abs(t.y - tag.y) > 12); });
 
     const at = async (j, v) => { const x = Math.round(f.box.x + mid(j)), y = Math.round(f.box.y + G.Y(v)); await page.mouse.move(x, y); await page.waitForFunction((i) => { const c = document.querySelector(".fb-canvas"); return window.FlowsUI.bars.of(c.closest(".fb").parentNode).state().cross === i; }, n + j, { timeout: 4000 }).catch(() => {}); await settle(page); return { v: G.V(y - f.box.y), g: await facts(page) }; };
     for (const [j, u] of [[17, 1.06], [3, 0.99], [30, 0.9], [37, 1.02]]) {
@@ -222,6 +225,16 @@ const SECTIONS = {
     await settle(page);
     g = await facts(page);
     await rule("a nearer one leaves the field on its default", () => g.pick.value === "2026-10-16");
+    await rule("while the ladder names the levels the chart does not", () => !named(g) && g.levels.every((l) => g.texts.light.some((t) => t.t === l.label)));
+    const from = [g.box.x + 90, g.box.y + g.L.price.y1 - 12];
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    for (let i = 1; i <= 6; i++) await page.mouse.move(from[0] + 45 * i, from[1]);
+    await page.mouse.up();
+    await page.mouse.move(5, 5);
+    await settle(page);
+    g = await facts(page);
+    await rule("when the horizon is dragged out of view its labels leave and the levels are named on their lines", () => geometry(g).X(n + H.s) > g.L.x1 && !g.texts.light.length && named(g));
     await w.close();
   },
 
@@ -338,7 +351,7 @@ const SECTIONS = {
     await settle(page);
     const g = await facts(page), v = G.V(y - f.box.y), s = ends[j][1];
     await rule("the reading is that week's last session, and says the report has no separate move", () => same(g.read, said(ends[j][0], s, v, above(m, s, v), ["report week, no separate move"])));
-    await rule("a report whose move is withheld is a dashed line with that said", () => f.texts.light.some((t) => t.t === "no separate move") && m.report.step === false && m.report.code === "noisy");
+    await rule("a report whose move is withheld is a dashed line with that said", () => f.texts.chart.some((t) => t.t === "no separate move") && m.report.step === false && m.report.code === "noisy");
     await w.close();
   },
 
@@ -348,6 +361,7 @@ const SECTIONS = {
     await settle(page);
     const f = await facts(page), G = geometry(f), end = G.X(f.n + H.s), labels = f.texts.light.filter((t) => t.l >= end - 0.5);
     await rule("on a phone the field, its labels and the axis share the width without a sideways scroll", () => f.light && !f.overflow && labels.length >= 14 && labels.every((a, i) => a.r <= f.L.x1 && a.l >= end + 8 && labels.every((b, k) => i >= k || a.r + 1 < b.l || b.r + 1 < a.l || Math.abs(a.y - b.y) >= 11)) && f.over === true);
+    await rule("and the levels, whose labels are figures there, are named on their lines", () => named(f));
     const small = await page.evaluate(() => [".fo-btn", ".fo-pick"].map((q) => document.querySelector(q).getBoundingClientRect().height));
     await rule("its controls are thumb-sized", () => small.every((h) => h >= 43.5));
     const x = f.box.x + G.X(f.n + 18.5), y = f.box.y + G.Y(SPOT * 1.04);
@@ -405,11 +419,14 @@ const PLANTS = [
   ["the reading a session off", "field", { [ODDS_JS]: [["const s = slots[i - S.b.n];\n      if (s === undefined", "const s = slots[i - S.b.n + 1];\n      if (s === undefined"]] }],
   ["the spot for the forward in the bundle's reader", "field", { [ODDS_JS]: [["p = v === null ? null : Q.above(model, s, v)", "p = v === null ? null : Q.above(model, s, v * 1.01)"]] }],
   ["the report's day unmarked", "field", { [ODDS_JS]: [["if (rep >= 0 && X(n + rep) <= L.x1) {", "if (false) {"]] }],
+  ["the report's date not written", "field", { [ODDS_JS]: [["if (rep >= 0 && x <= L.x1) {", "if (false) {"]] }],
   ["the density filled below the price", "field", { [ODDS_JS]: [["fill(0, cut, 0.62); fill(cut, rows, 0.16);", "fill(0, cut, 0.16); fill(cut, rows, 0.62);"]] }],
   ["the table's columns reversed", "field", { [ODDS_JS]: [["LINES.map((p) => h(\"th\", { scope: \"col\" }, share(p)))", "LINES.map((p) => h(\"th\", { scope: \"col\" }, share(1 - p)))"]] }],
   ["a curve left out and not named", "field", { [ODDS_JS]: [["r.left.map((q) => day(q.expiry) + \": \" + q.why)", "[]"]] }],
   ["a picked horizon that moves nothing", "field", { [ODDS_JS]: [["if (!why && chosen && chosen.own) H =", "if (false) H ="]] }],
   ["a repaint on every frame", "field", { [ODDS_JS]: [["      if (key === pen && fr) return;\n      pen = key;", "      if (key === pen && fr) { requestAnimationFrame(paint); return; }\n      pen = key;"]] }],
+  ["an axis figure under the last price's tag", "field", { [BARS_JS]: [["if (!last || Math.abs(t.y - last.y) > 13) ctx.fillText(", "ctx.fillText("]] }],
+  ["levels left without names once the ladder is gone", "field", { [ODDS_JS]: [["if (!cols.name || G.end > L.x1) {", "if (!cols.name) {"]] }],
   ["the price not handed to the rail", "field", { [BARS_JS]: [["if (cp !== S.crossPx) { S.crossPx = cp;", "if (at !== null && at < b.n && cp !== S.crossPx) { S.crossPx = cp;"]] }],
   ["the pin not in the address", "pin", { [ODDS_JS]: [["if (!quiet) { const to = pinTo(location.hash, v);", "if (false) { const to = pinTo(location.hash, v);"]] }],
   ["Escape that leaves the pin", "pin", { [ODDS_JS]: [["if (e.key === \"Escape\" && pin !== null) { setPin(null); return true; }", ""]] }],
@@ -421,9 +438,10 @@ const PLANTS = [
   ["a pin in the address ignored", "kept", { [ODDS_JS]: [["pin = pinIn(location.hash), pen", "pin = null, pen"]] }],
   ["old curves drawn over newer prices", "states", { [ODDS_JS]: [["return behind >= LOOK.LAG ? SAY.late(behind) : null;", "return null;"]] }],
   ["a chart that waits for the field for ever", "states", { [BARS_JS]: [["met && Promise.race([met, new Promise((done) => setTimeout(done, 1500))])", "met"]] }],
-  ["a withheld move drawn as a step's line", "weekly", { [ODDS_JS]: [["if (!r.step) { g.fillStyle = soft;", "if (false) { g.fillStyle = soft;"]] }],
+  ["a withheld move drawn as a step's line", "weekly", { [ODDS_JS]: [["if (!r.step) put(", "if (false) put("]] }],
   ["the page's record of the report never read", "weekly", { [ODDS_JS]: [["term: x.term || null });", "term: null });"]] }],
   ["a touch in the field that drags the chart", "phone", { [BARS_JS]: [["if (drag.moved && drag.free) { cross(); return; }", ""]] }],
+  ["levels told apart by colour alone on a phone", "phone", { [ODDS_JS]: [["if (!cols.name || G.end > L.x1) {", "if (G.end > L.x1) {"]] }],
   ["labels wider than their column", "phone", { [ODDS_JS]: [["return (cols.all = 14 +", "return (cols.all = -26 +"]] }],
   ["motion for a reader who asked for none", "motion", { [ODDS_JS]: [["if (!UI.reduced() && sheet.animate) {", "if (sheet.animate) {"]] }],
   ["an opening that fades", "motion", { [ODDS_JS]: [["{ clipPath: \"inset(0 0 0 0)\" }]", "{ clipPath: \"inset(0 0 0 0)\", opacity: 1 }]"]] }],

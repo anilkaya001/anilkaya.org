@@ -99,7 +99,9 @@
     for (let L = 4; L >= 0; L--) {
       let n = 0;
       for (let i = a; i < z; i++) if (rk[i].r <= L) n++;
-      if (n <= room) { level = L; break; }
+      if (!n) break;
+      level = L;
+      if (n <= room) break;
     }
     const out = [];
     const far = (x) => out.every((t) => Math.abs(t.x - x) >= GEO.GAP);
@@ -456,7 +458,8 @@
         line(x, c.h, x, c.l, color);
         if (!fr.thin) { ctx.fillStyle = color; const top = Math.min(c.o, c.c); ctx.fillRect(Math.round(c.x - fr.w / 2), top, fr.w, Math.max(1, Math.abs(c.c - c.o))); }
       }
-      if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) line(L.x0, Math.round(fr.last.y) + 0.5, upTo(b.n), Math.round(fr.last.y) + 0.5, fr.last.up ? C.up : C.down, [3, 3]);
+      const last = fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1 ? fr.last : null;
+      if (last) line(L.x0, Math.round(last.y) + 0.5, upTo(b.n), Math.round(last.y) + 0.5, last.up ? C.up : C.down, [3, 3]);
       ctx.font = font; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
       let beside = null;
       for (const lv of S.far ? [] : fr.levels.slice().sort((p, q) => p.y - q.y)) {
@@ -479,7 +482,7 @@
       line(L.x1 + 0.5, 0, L.x1 + 0.5, bottom, C.sep);
       line(0, bottom + 0.5, L.W, bottom + 0.5, C.sep);
       ctx.font = font; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillStyle = C.soft;
-      for (const t of fr.yTicks) ctx.fillText(F.px(t.v, fr.dp), L.x1 + 6, t.y + 0.5);
+      for (const t of fr.yTicks) if (!last || Math.abs(t.y - last.y) > 13) ctx.fillText(F.px(t.v, fr.dp), L.x1 + 6, t.y + 0.5);
       ctx.textAlign = "center";
       for (const t of fr.xTicks) { ctx.fillStyle = t.strong ? C.ink : C.soft; ctx.fillText(t.label, Math.min(L.x1 - 14, Math.max(14, t.x)), bottom + GEO.FOOT / 2 + 1); }
       const at = S.cross && S.cross.i >= fr.i0 && S.cross.i < Math.min(S.t.length, S.view.to) ? S.cross.i : null;
@@ -492,7 +495,7 @@
         if (P.band.length) for (const g of P.band) ctx.fillText(F.px(g.v, 0), L.x1 + 6, g.y + 0.5);
         else if (!P.empty) { ctx.fillText(F.px(P.hi, 2), L.x1 + 6, P.y0 + 20); ctx.fillText(F.px(P.lo, 2), L.x1 + 6, P.y1 - 8); }
       }
-      if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) tag(F.px(fr.last.v, fr.dp), fr.last.y, fr.last.up ? C.up : C.down, C.ground);
+      if (last) tag(F.px(last.v, fr.dp), last.y, last.up ? C.up : C.down, C.ground);
       let cp = null;
       if (at !== null) {
         const x = Math.round(L.x0 + (at + 0.5 - S.view.from) * fr.px) + 0.5;

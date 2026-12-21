@@ -2,7 +2,7 @@
   "use strict";
 
   const LINES = Object.freeze([0.05, 0.25, 0.5, 0.75, 0.95]);
-  const LOOK = Object.freeze({ ROOMY: 420, PITCH: 14, WIDEST: 9, LEAST: 26, WEEKS: 14, HEAD: 30, LAG: 2, LIGHT: 0.68, EASE: 0.92, FAINT: 0.55, HATCH: 5, PAD: 0.05, SNAP: 4, OPEN: 420, WAIT: 1100 });
+  const LOOK = Object.freeze({ ROOMY: 420, PITCH: 14, WIDEST: 9, LEAST: 26, WEEKS: 14, HEAD: 34, LAG: 2, LIGHT: 0.68, EASE: 0.92, FAINT: 0.55, HATCH: 5, PAD: 0.05, SNAP: 4, OPEN: 420, WAIT: 1100 });
   const DAY = 86400;
   const fin = (v) => typeof v === "number" && Number.isFinite(v);
   const secs = (iso) => Date.parse(iso + "T00:00:00Z") / 1000;
@@ -305,15 +305,11 @@
       const soft = UI.cssVar("--label-2"), ink = UI.cssVar("--label-1"), faint = UI.cssVar("--label-3");
       g.save();
       g.beginPath(); g.rect(L.x0, 0, L.x1 - L.x0, L.foot.y0); g.clip();
-      g.font = S.font; g.textBaseline = "middle";
       const r = model.report;
       if (rep >= 0 && X(n + rep) <= L.x1) {
-        const x = Math.round(X(n + rep)) + 0.5, text = "Report " + day(r.date) + (r.confirmed ? "" : ", est."), wide = g.measureText(text).width, right = x + 6 + wide < Math.min(G.end, L.x1);
+        const x = Math.round(X(n + rep)) + 0.5;
         g.strokeStyle = UI.cssVar("--s-orange"); g.globalAlpha = 0.75; g.lineWidth = hair; g.setLineDash(r.step ? [] : [2, 3]);
-        g.beginPath(); g.moveTo(x, L.price.y0); g.lineTo(x, L.foot.y0); g.stroke(); g.setLineDash([]);
-        g.globalAlpha = 1; g.fillStyle = UI.cssVar("--s-orange"); g.textAlign = right ? "left" : "right";
-        g.fillText(text, x + (right ? 6 : -6), L.vol.y1 - 8);
-        if (!r.step) { g.fillStyle = soft; g.fillText("no separate move", x + (right ? 6 : -6), L.vol.y1 - 22); }
+        g.beginPath(); g.moveTo(x, L.price.y0); g.lineTo(x, L.foot.y0); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
       }
       for (const lv of S.levels) {
         const y = Math.round(Y(lv.px)) + 0.5;
@@ -372,8 +368,33 @@
       g.restore();
     }
 
+    function names(ctx, G) {
+      const { L, n, X, Y } = G, r = model.report, x = Math.round(X(n + rep)) + 0.5;
+      const put = (text, at, y, color) => { ctx.strokeText(text, at, y); ctx.fillStyle = UI.cssVar(color); ctx.fillText(text, at, y); };
+      ctx.save();
+      ctx.font = S.font; ctx.textBaseline = "middle"; ctx.lineJoin = "round"; ctx.lineWidth = 3; ctx.strokeStyle = UI.cssVar("--surface-1");
+      if (rep >= 0 && x <= L.x1) {
+        const text = "Report " + day(r.date) + (r.confirmed ? "" : ", est."), right = x + 6 + ctx.measureText(text).width < Math.min(G.end, L.x1), at = x + (right ? 6 : -6);
+        ctx.textAlign = right ? "left" : "right";
+        put(text, at, L.vol.y1 - 8, "--s-orange");
+        if (!r.step) put("no separate move", at, L.vol.y1 - 22, "--label-2");
+      }
+      if (!cols.name || G.end > L.x1) {
+        let near = null;
+        ctx.textAlign = "left";
+        for (const lv of S.levels.slice().sort((a, b) => b.px - a.px)) {
+          const y = Y(lv.px) - 7, at = near && y - near.y < 12 ? near.to + 8 : L.x0 + 4;
+          if (y < L.price.y0 + 6 || y > L.price.y1) continue;
+          put(lv.label, at, y, TINT[lv.kind]);
+          near = { y, to: at + ctx.measureText(lv.label).width };
+        }
+      }
+      ctx.restore();
+    }
+
     function over(ctx, fr, at) {
       const G = geo(fr), { L, n, X, Y } = G, last = S.b.c[n - 1], soft = UI.cssVar("--accent-soft"), y = Y(last), x = X(n - 0.5);
+      names(ctx, G);
       if (y >= L.price.y0 && y <= L.price.y1 && x >= L.x0 && x <= L.x1) {
         ctx.fillStyle = UI.cssVar("--surface-1"); ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill();
         ctx.fillStyle = soft; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill();
