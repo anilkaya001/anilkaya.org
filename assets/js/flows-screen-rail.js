@@ -3,7 +3,7 @@
   const UI = window.FlowsUI, K = UI && UI.screenKit;
   if (!K) return;
 
-  const GONE = 10, HEAD = 2;
+  const GONE = 10, HEAD = 2, EDGE = 2.5;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   K.parts.rail = (ctx) => {
@@ -139,7 +139,7 @@
     function wire(r) {
       let drag = null, frame = 0;
       const place = (e) => { const at = r.host.getBoundingClientRect(); return clamp((e.clientX - at.left) / Math.max(1, at.width - GONE), 0, 1); };
-      const value = (p, side) => (p <= 0.004 && side === "lo" ? null : p >= 0.996 && side === "hi" ? null : K.snapAt(r.col.axis, p, r.w - GONE, side));
+      const value = (p, side) => { const edge = EDGE / (r.w - GONE); return (p <= edge && side === "lo") || (p >= 1 - edge && side === "hi") ? null : K.snapAt(r.col.axis, p, r.w - GONE, side); };
       const apply = (a, z) => {
         let lo = value(Math.min(a, z), "lo"), hi = value(Math.max(a, z), "hi");
         if (lo !== null && hi !== null && lo > hi) hi = lo;
@@ -271,7 +271,7 @@
         for (const b of secs) b.tabIndex = 0;
         const list = open();
         const most = Math.max(...[...box.firstElementChild.children].map((c) => list.filter((r) => c.contains(r.el)).length));
-        if (most !== 17) box.style.setProperty("--rows", String(most));
+        if (most !== 17) ctx.root.style.setProperty("--rows", String(most));
         if (list.length) rove(list[0]);
       },
       recolor() { ink = null; for (const r of rows.values()) r.drawn = ""; for (const r of near) draw(r); },

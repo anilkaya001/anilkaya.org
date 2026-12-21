@@ -25,12 +25,12 @@ const row = (m) => `
       </div>`;
 
 const sectors = `
-      <div class="sc-g" id="scG-sector" data-g="sector"><h3 class="sc-gt">Sector</h3>
+      <div class="sc-g" id="scG-sector" data-g="sector"><h2 class="sc-gt">Sector</h2>
       <div class="sc-secs" id="scSecs">${SECTORS.map(([name, short]) =>
     `<button type="button" class="sc-sec" data-s="${esc(name)}" aria-pressed="false" tabindex="-1"><span class="n">${esc(short)}</span><span class="c"></span></button>`).join("")}</div></div>`;
 
 const group = ([g, name], list, first = true) => `
-      <div class="sc-g"${first ? ` id="scG-${g}"` : ""} data-g="${g}">${first ? `<h3 class="sc-gt">${esc(name)}</h3>` : ""}${list.map(row).join("")}
+      <div class="sc-g"${first ? ` id="scG-${g}"` : ""} data-g="${g}">${first ? `<h2 class="sc-gt">${esc(name)}</h2>` : ""}${list.map(row).join("")}
       </div>`;
 
 const FOLD = "dIv1d";

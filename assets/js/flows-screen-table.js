@@ -84,7 +84,7 @@
       const stops = [...head.querySelectorAll(".sc-hb[data-k]")], first = stops.find((b) => b.dataset.k === had) || stops[0];
       if (first) { first.tabIndex = 0; if (had) first.focus({ preventScroll: true }); }
       table.setAttribute("aria-colcount", String(cols.length));
-      for (const tr of pool) { tr.replaceChildren(...cols.map(cell)); tr._v = -1; }
+      for (const tr of pool) { tr.replaceChildren(...cols.map(cell)); tr._v = -1; tr._stop = false; }
     }
 
     const text = () => document.createTextNode("");
@@ -137,7 +137,8 @@
     function seat(tr, at) {
       if (tr._at !== at) { tr._at = at; tr.style.transform = `translateY(${at * tall}px)`; tr.setAttribute("aria-rowindex", String(at + 2)); }
       if (tr._v !== version) fill(tr, tr._i);
-      const on = tr._i === ctx.state.focus;
+      const on = tr._i === ctx.state.focus, stop = on || (ctx.state.focus < 0 && at === 0);
+      if (tr._stop !== stop) { tr._stop = stop; tr.firstChild.children[1].tabIndex = stop ? 0 : -1; }
       if (tr._on === on) return;
       tr._on = on;
       tr.setAttribute("aria-selected", String(on));

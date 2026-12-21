@@ -395,6 +395,7 @@
     sheet = kind;
     d.dataset.kind = kind;
     $("scSheetT").textContent = title;
+    $("scSheetT").hidden = !title;
     $("scSheetC").textContent = "";
     d.setAttribute("aria-labelledby", kind === "rail" ? "scSheetT" : "scPkT");
     if (kind === "rail") { body.replaceChildren($("scIdx"), $("scMs")); count(); } else body.replaceChildren(pane.node);
