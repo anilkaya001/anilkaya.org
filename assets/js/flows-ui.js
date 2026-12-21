@@ -1037,7 +1037,7 @@
     document.body.dataset.fxFresh = b.dataset.state = state;
     b.dataset.label = label;
     b.dataset.feed = feed;
-    b.replaceChildren(glyph(def.g), h("span", { class: "fx-fresh-l" }, label));
+    b.replaceChildren(glyph(def.g), h("span", { class: "fx-fresh-l", "data-short": label.split(" " + MID + " ").pop() }, label));
     b.setAttribute("aria-label", "Freshness: " + (age !== null ? label : def.word) + (S ? ", session " + S : "") + (feed ? ", feed " + feed : ""));
     if (feed) b.title = (age !== null ? label : def.word) + " · " + feed;
     else if (b.title) b.title = "";

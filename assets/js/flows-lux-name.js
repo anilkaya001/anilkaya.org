@@ -143,7 +143,13 @@
     add("IV rank", { lo: 0, hi: 100, v: v.ivRank, from: 0, tone: "ice", k: 0.6, ticks: 20, major: 10, tall: 13 });
   }
 
+  function cited(list) {
+    const rows = list.map((c, i) => ({ c, n: i + 1 })).filter(({ c }) => c.untrusted !== true && String(c.display).length < 30);
+    return h("div", { class: "ln-cited" }, h("span", { class: "lx-lead-k" }, "What it cites"),
+      h("ul", { "aria-label": "Figures the reading cites" }, rows.map(({ c, n }) => h("li", { title: c.asOf ? "As of " + F.time(c.asOf) : "No source time" }, h("i", null, String(n)), h("span", null, c.label), h("b", null, c.display)))));
+  }
+
   const chips = document.getElementById("ftChips"), inner = chips && chips.closest(".ft-hero-in");
   if (inner) inner.append(chips);
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ card, readings }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ card, readings, cited }) }));
 })();

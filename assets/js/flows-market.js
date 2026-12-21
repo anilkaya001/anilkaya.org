@@ -9,6 +9,7 @@
   }
   const { h, F, isNum, DASH, MINUS, glyph } = UI;
   const C = UI.chart;
+  const LX = UI.luxMarket || null;
   const $ = (id) => document.getElementById(id);
 
   const signGlyph = (n) => (n < 0 ? MINUS : n > 0 ? "+" : "");
@@ -486,6 +487,7 @@
       s: held ? held[0] : [h("span", { class: "mk-cw-w" }, word + " \u00b7 "),
         cover ? [h("span", null, cover[0]), h("span", { class: "mk-cw-n" }, cover[1]), h("span", { class: "mk-cw-x" }, cover[2])] : null],
       title: capShown(c) + "." + (cover ? " " + cover.join("") + "." : "") + (why ? " " + why : ""),
+      dial: c.value === null ? null : ["cap", { v: c.value, label: "Cap-weighted tide " + F.pct(c.value, 1, true) + ", " + scale }],
       node: frac === null ? null : h("span", { class: "mk-mt mk-mt-z", role: "img", "aria-label": "Cap-weighted tide " + F.pct(c.value, 1, true) + ", " + scale, title: cap1(scale) },
         h("i", { class: "mk-mt-b " + barClass(c.value), style: { width: (frac * 50) + "%", left: c.value >= 0 ? "50%" : (50 - frac * 50) + "%" } }), h("i", { class: "mk-mt-m", style: { left: "50%" } })),
       info: disclose("Cap-weighted tide", CAP_COPY.define, {
@@ -499,7 +501,7 @@
     });
   }
 
-  const HERO = { m: null, lb: null, tide: null, etf: null, iv: {} };
+  const HERO = { m: null, lb: null, tide: null, etf: null, iv: {}, uni: null, year: null };
   function paintHero() {
     const host = $("mkHero");
     if (!host) return;
@@ -512,6 +514,16 @@
       const el = h(o.href ? "a" : o.info ? "button" : "div", { class: "mk-hc" + (o.cls ? " " + o.cls : ""), href: o.href || null, type: o.info ? "button" : null,
         "data-tone": o.tone || null, "data-src": o.src || null, title: o.title || null, ...(o.info ? { ...POP, "aria-expanded": "false", "data-info": o.info } : {}) },
       h("span", { class: "mk-hc-k" }, o.k), h("b", { class: "mk-hc-v" }, o.v), o.tag || null, h("span", { class: "mk-hc-s" }, o.s || ""));
+      if (LX) {
+        if (!o.dial) {
+          if (o.none) el.append(h("span", { class: "mk-hc-none" }, o.none));
+          return el;
+        }
+        const d = LX.dial(o.dial[0], o.dial[1]);
+        el.append(d.el);
+        jobs.push(d.draw);
+        return el;
+      }
       if (o.node) el.append(o.node);
       if (o.vals && drawn(nums(o.vals)) >= 2) {
         const sp = h("span", { class: "mk-hc-p", "aria-hidden": "true" });
@@ -527,27 +539,29 @@
     const cells = [
       cell({ k: tv && tideNet !== null ? "Net tide" : "Net premium", v: usdS(net), tone: toneOf(net),
         s: tv && tideNet !== null ? "Calls " + usdS(lastNum(tv.call)) + " \u00b7 Puts " + usdS(lastNum(tv.put)) : "Session total, all screened names",
+        cls: "is-tide", dial: tv && tideNet !== null ? ["path", { vals: tv.net, v: tideNet, lead: true, label: "Net tide through the session" }] : null,
         vals: tv && tideNet !== null ? tv.net : null, info: tv && tideNet !== null ? disclose("Net tide", "The feed's own market tide series, last reading. Not a sum over names.") : null, title: net === null ? "No net premium was carried this session." : null }),
       capCell(cell),
     ];
     const bull = isNum(br.bull), bear = isNum(br.bear), flat = isNum(br.flat);
     const bt = bull === null || bear === null || flat === null ? 0 : bull + bear + flat;
-    cells.push(cell({ k: "Breadth", v: signed(br.tilt, 2), tone: toneOf(br.tilt), info: disclose("Breadth", "Net-bought names less net-sold names, over their sum. \u22121 to +1."),
-      s: bt ? bull + " bought \u00b7 " + bear + " sold" : "No priced names",
+    cells.push(cell({ k: "Breadth", v: signed(br.tilt, 2), tone: toneOf(br.tilt), dial: bt && HERO.uni ? ["names", { uni: HERO.uni, label: bull + " names net bought, " + bear + " net sold" }] : null, info: disclose("Breadth", "Net-bought names less net-sold names, over their sum. \u22121 to +1."),
+      s: bt ? (LX ? bull + " / " + bear : bull + " bought \u00b7 " + bear + " sold") : "No priced names",
       node: bt ? h("span", { class: "mk-hc-b", role: "img", "aria-label": bull + " names net bought, " + flat + " level, " + bear + " net sold" },
         h("i", { class: "is-pos", style: { width: (bull / bt * 100) + "%" } }), h("i", { class: "is-flat", style: { width: (flat / bt * 100) + "%" } }), h("i", { class: "is-neg", style: { width: (bear / bt * 100) + "%" } })) : null }));
     const pp = isNum(pcr.premium), pv = isNum(pcr.volume);
-    cells.push(cell({ k: "P/C premium", v: pp === null ? DASH : pp.toFixed(2), s: pv === null ? "screened names" : "contracts " + pv.toFixed(2), info: disclose("P/C premium", "Put premium per $1 of call premium, screened names. Above 1.0, puts lead."),
+    cells.push(cell({ k: "P/C premium", dial: pp === null ? null : ["parity", { v: pp, label: "Put to call premium of the screened names " + pp.toFixed(2) + ", parity at 1.0" }], v: pp === null ? DASH : pp.toFixed(2), s: pv === null ? "screened names" : "contracts " + pv.toFixed(2), info: disclose("P/C premium", "Put premium per $1 of call premium, screened names. Above 1.0, puts lead."),
       node: pp === null ? null : h("span", { class: "mk-mt", role: "img", "aria-label": "Put to call premium of the screened names " + pp.toFixed(2) + ", parity at 1.0", title: "Parity at 1.0, scale 0 to 2" },
         h("i", { class: "mk-mt-f", style: { width: (Math.min(pp / 2, 1) * 100) + "%" } }), h("i", { class: "mk-mt-m", style: { left: "50%" } })) }));
     for (const T of ["SPY", "QQQ", "IWM"]) {
       const t = HERO.etf && HERO.etf[T];
       const iv = isNum(HERO.iv[T]);
       cells.push(cell({ k: T, v: t ? usdS(t.net) : DASH, tone: t ? toneOf(t.net) : null, s: iv === null ? "options net premium" : "IV 30d " + F.pct(iv, 1),
+        dial: t && drawn(nums(t.path)) >= 2 ? ["path", { vals: t.path, v: t.net, label: T + " tide through the session" }] : null, none: "No tide read",
         vals: t ? t.path : null, href: "/flows/ticker/?t=" + T, cls: "is-etf", title: t && t.net === null ? "No " + T + " tide was carried." : null }));
     }
     const ivm = isNum(vol.iv30dMedian), ivr = isNum(vol.ivRankMedian);
-    cells.push(cell({ k: "IV 30d median", v: ivm === null ? DASH : pct(ivm), s: ivr === null ? "all screened names" : "IV rank " + pct(ivr, 0), cls: "is-vol",
+    cells.push(cell({ k: "IV 30d median", dial: ivm === null || !HERO.uni ? null : ["vols", { uni: HERO.uni, v: ivm, label: "30-day implied volatility of every screened name, the median at " + pct(ivm) }], v: ivm === null ? DASH : pct(ivm), s: ivr === null ? "all screened names" : "IV rank " + pct(ivr, 0), cls: "is-vol",
       node: ivr === null ? null : h("span", { class: "mk-mt", role: "img", "aria-label": "IV rank median " + pct(ivr, 0), title: "Scale 0 to 100%" }, h("i", { class: "mk-mt-f", style: { width: (Math.min(ivr, 1) * 100) + "%" } })) }));
     host.replaceChildren(...cells);
     for (const j of jobs) j();
@@ -575,6 +589,14 @@
     const draw = () => {
       const v = views[active];
       const ax = timeAxis(v.t, v.day);
+      if (LX && v.t.length >= 2) {
+        const dated = v.day && today && v.day < today;
+        headMark("mkTideCard", dated ? chip("dated", F.day(v.day), "tide", "Today's live tide holds too few readings for a path, so this is the " + F.day(v.day) + " session in full.") : null);
+        if (tideChart) drop();
+        LX.tide(host, v, { x: ax.x, ticks: ax.ticks(host.clientWidth || 600) || [], clock, label: v.label + " tide: net call and net put premium across the session, times in TRT. The light between the lines is the net" });
+        paintYear(v.label === "Market" ? { net: lastOf(v.net), day: v.day } : null);
+        return;
+      }
       if (legs) {
         legs.replaceChildren(UI.metrics([
           UI.metric("Net", usdS(last(v.net)), { tone: toneOf(last(v.net)), hero: true }),
@@ -618,6 +640,14 @@
       notes: [notes.tide, "Net call premium minus net put premium is the net; a put line below zero is puts sold.",
         pulse && pulse.tide && Array.isArray(pulse.tide.points) ? capLine(pulse.tide, pulse.tide.points.length, "buckets") : null],
     }));
+  }
+
+  function paintYear(live) {
+    const host = $("mkYear");
+    if (!host) return;
+    if (live) HERO.year = live;
+    if (!live || !HERO.daily) { host.hidden = true; return; }
+    LX.year(host, HERO.daily, live);
   }
 
   function pulseStampOf(pulse) {
@@ -1086,10 +1116,29 @@
       if (statusEl) statusEl.removeAttribute("data-empty");
       setStale(typeof UI.staleness === "function" ? UI.staleness(m, Date.now(), { subject: "This market level" }) : null);
       HERO.m = m;
+      HERO.uni = okFeed(universe);
       paintHero();
       paintTilt(m);
       paintBreadth(m);
       paintTape(m);
+      if (LX) {
+        const tiltEl = $("mktTilt"), breadthEl = $("mktBreadth"), tapeEl = $("mktTape"), body = tiltEl && tiltEl.closest(".mk-body");
+        if (body) {
+          const face = h("div", { class: "mk-br" });
+          tiltEl.hidden = true;
+          breadthEl.hidden = true;
+          body.prepend(face);
+          const secs = okFeed(breadth) && breadth.sectors && breadth.sectors.rows && typeof breadth.sectors.rows === "object"
+            ? Object.entries(breadth.sectors.rows).map(([name, r]) => ({ name, net: r && r.status === "ok" ? lastOf(nums(r.net)) : null })) : [];
+          LX.breadth(face, m, HERO.uni, okFeed(pulse) && pulse.netImpact, okFeed(pulse) && pulse.sessionDate, secs);
+        }
+        if (tapeEl) LX.prints(tapeEl, m, HERO.uni);
+        const tideEl = $("mkTide");
+        if (tideEl && !$("mkYear")) {
+          tideEl.after(h("div", { class: "mk-yr", id: "mkYear", hidden: "" }));
+          optional("/api/flows/tide-daily", true).then((d) => { HERO.daily = okFeed(d); if (HERO.year) paintYear(HERO.year); });
+        }
+      }
       const screened = isNum(m.screened);
       if (statusEl) {
         statusEl.textContent = n + " screened names" + (screened === null ? "" : " (the feed returned " + screened + ")") +

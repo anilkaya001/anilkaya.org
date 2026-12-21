@@ -24,10 +24,11 @@
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const root = $("mc");
   if (!root) return;
+  const LM = U.luxMacro || null;
 
   const VIEWS = ["overview", "rates", "fx", "commod", "crypto", "futures", "odds", "season"];
   const FITS = { L: 1600, M: 1100, S: 700 };
-  const DROPPED = { L: [], M: ["ff"], S: ["sprd", "ff", "mv"], XS: ["sprd", "ff", "mv"] };
+  const DROPPED = { L: LM ? ["sprd", "ff"] : [], M: LM ? ["sprd", "ff", "mv"] : ["ff"], S: ["sprd", "ff", "mv"], XS: ["sprd", "ff", "mv"] };
   const MOD_FITS = {
     eq: "LMS", rt: "LMS", fx: "LMS", cm: "LM", cr: "LMS", cal: "LM", mv: "L",
     curve: "LMS", sprd: "LM", ff: "L", ind: "LMS", fxg: "LMS", fxc: "LMS", cmg: "LMS", crp: "LMS", crc: "LMS", crw: "LMS",
@@ -55,7 +56,8 @@
   const srcNightly = () => say("src.nightly", { date: asOf() });
   const srcHero = (at) => say("src.live.hero", { time: F.time(at) });
   const srcLive = (b) => (b ? srcHero(b.readAt) : "");
-  const glyphOf = (v) => (v === null ? "" : v > 0 ? "▲" : v < 0 ? "▼" : "■");
+  const liveOf = (...parts) => (S.live.board && parts.some((p) => Object.values(S.live.board[p] || {}).some((x) => x && x.status === "ok")) ? S.live.board : null);
+  const glyphOf = (v) => (v === null || LM ? "" : v > 0 ? "▲" : v < 0 ? "▼" : "■");
   const toneOf = (v) => (v === null ? "mut" : v > 0 ? "up" : v < 0 ? "down" : "flat");
   const chg = (v, dp = 2) => {
     const x = num(v);
@@ -76,7 +78,12 @@
   const pointsOf = (spark) => (Array.isArray(spark) ? spark.map((p) => (Array.isArray(p) ? p[1] : p)).filter((v) => num(v) !== null) : []);
   const put = (m, html) => { const b = $("mcB-" + m); if (b) b.innerHTML = html; };
   const monthOf = (label) => (typeof label === "string" ? label.replace(/^([A-Z][a-z]{2}) (\d{2})$/, "$1 20$2") : "");
-  const srcSet = (m, text) => { const s = $("mcS-" + m); if (s) s.textContent = text; };
+  const srcSet = (m, text, title) => { const s = $("mcS-" + m); if (s) { s.textContent = LM && text === srcNightly() ? "" : text; if (title) s.title = title; } };
+  const LUX = () => ({
+    macro: S.macro, live: S.live.board, session: S.macro.session, events: eventsOf(), px, say, why, month: monthOf, points: pointsOf, dp: PAIR_DP, note: srcSet,
+    lack: (host, x) => { host.innerHTML = `<p class="mc-note">${esc(say("state.withheld", { reason: why(x ? x.why : "failed") }))}</p>`; },
+  });
+  const lux = (m) => { if (!LM || !S.macro) return false; LM.paint(m, $("mcB-" + m), LUX()); return true; };
 
   function tile(k, valueHtml, chgHtml, date, spark, title) {
     const when = date && date !== asOf() ? date : "";
@@ -123,18 +130,20 @@
     const nb = m.crypto ? m.crypto.BTC : null;
     if (bc && bc.status === "ok") set("btc", px(bc.close, 0), chg(bc.chg24), bc.at ? srcHero(bc.at) : "", "Change over 24 hours");
     else set("btc", nb && nb.status === "ok" ? px(nb.last[1], 0) : dashEl(nb ? nb.why || nb.status : "failed"), nb && nb.status === "ok" ? chg(nb.chg1) : "", srcNightly(), "");
+    if (LM) LM.strip(LUX());
   }
 
   function paintMeta() {
     const m = S.macro;
     const parts = [];
     if (m) parts.push(srcNightly());
-    if (S.live.board) parts.push(srcLive(S.live.board));
+    if (liveOf("fx", "crypto", "futures")) parts.push(srcLive(S.live.board));
     else if (!S.liveOn) parts.push(say("state.live.off"));
     $("mcMeta").textContent = parts.join(" ");
   }
 
   function paintEq() {
+    if (lux("eq")) return;
     const m = S.macro;
     if (!m) return put("eq", pend());
     const rows = ["ES", "NQ", "RTY", "YM"].map((p) => {
@@ -147,6 +156,7 @@
   }
 
   function paintRt() {
+    if (lux("rt")) return;
     const m = S.macro;
     if (!m) return put("rt", pend());
     const r = m.rates;
@@ -173,6 +183,7 @@
   }
 
   function paintFxOverview() {
+    if (lux("fx")) return;
     const m = S.macro;
     if (!m) return put("fx", pend());
     const tiles = ["EURUSD", "USDJPY", "GBPUSD", "USDCNY"].map((p) => {
@@ -183,10 +194,11 @@
     });
     const br = m.fx.breadth;
     put("fx", `<div class="mc-tiles">${tiles.join("")}</div><p class="mc-line">${br ? esc(say("fx.breadth", { up: br.up, n: br.n })) : esc(say("fx.breadth.few"))}</p><p class="mc-note">${esc(say("fx.nodxy"))}</p>`);
-    srcSet("fx", S.live.board ? srcLive(S.live.board) : srcNightly());
+    srcSet("fx", liveOf("fx") ? srcLive(S.live.board) : srcNightly());
   }
 
   function paintCmOverview() {
+    if (lux("cm")) return;
     const m = S.macro;
     if (!m) return put("cm", pend());
     const c = m.commodities;
@@ -208,9 +220,10 @@
   }
 
   function paintCrOverview() {
+    if (lux("cr")) return;
     if (!S.macro) return put("cr", pend());
     put("cr", `<div class="mc-tiles">${CRYPTO.map(([s, n, p]) => cryptoTile(s, n, p)).join("")}</div>`);
-    srcSet("cr", S.live.board ? srcLive(S.live.board) : srcNightly());
+    srcSet("cr", liveOf("crypto") ? srcLive(S.live.board) : srcNightly());
   }
 
   function eventsOf() {
@@ -222,6 +235,7 @@
   const evWhen = (e) => `${F.day(F.trtDay(e.at))} ${F.time(e.at)}`;
 
   function paintCalOverview() {
+    if (lux("cal")) return;
     if (!S.macro) return put("cal", pend());
     const ev = eventsOf().slice(0, 6);
     if (!ev.length) return put("cal", `<p class="mc-note">${esc(say("odds.none"))}</p>`);
@@ -244,6 +258,7 @@
   }
 
   function paintCurve() {
+    if (lux("curve")) { $("mcM-curve").dataset.table = "1"; return; }
     const m = S.macro;
     if (!m) return put("curve", pend());
     const r = m.rates;
@@ -307,7 +322,7 @@
       return `<button type="button" class="mc-row mc-pick" data-pair="${p}" aria-pressed="${p === S.pair}"><span><b>${p}</b> <small>${esc(when)}</small></span><span class="r">${val}</span><span class="r">${n && n.status === "ok" ? chg(n.chg1) : ""}</span><span class="r">${n && n.status === "ok" ? sparkOf(pointsOf(n.spark)) : ""}</span></button>`;
     });
     put("fxg", head + `<div class="mc-rows">${rows.join("")}</div>`);
-    srcSet("fxg", S.live.board ? srcLive(S.live.board) : srcNightly());
+    srcSet("fxg", liveOf("fx") ? srcLive(S.live.board) : srcNightly());
     $("mcB-fxg").querySelectorAll(".mc-pick").forEach((b) => b.addEventListener("click", () => { S.pair = b.dataset.pair; paintFxGrid(); paintFxChart(); loadLive(["fx"]); }));
   }
 
@@ -347,7 +362,7 @@
     });
     const detail = CRYPTO.map(([s]) => { const n = m.crypto[s]; return n && n.status === "ok" ? `${s} 21d ${num(n.chg21) === null ? DASH : F.pct(n.chg21, 1, true)} · rv ${num(n.rv21) === null ? DASH : F.pct(n.rv21, 0)}` : ""; }).filter(Boolean).join(" · ");
     put("crp", `<div class="mc-rows">${rows.join("")}</div><p class="mc-note">${esc(detail)} ${esc(say("crypto.rv"))}</p>`);
-    srcSet("crp", S.live.board ? srcLive(S.live.board) : srcNightly());
+    srcSet("crp", liveOf("crypto") ? srcLive(S.live.board) : srcNightly());
   }
 
   function paintCrChart() {
@@ -397,7 +412,7 @@
       }).join("") + `</div>`;
     }
     put("fub", html);
-    srcSet("fub", S.live.board ? srcLive(S.live.board) : srcNightly());
+    srcSet("fub", liveOf("futures") ? srcLive(S.live.board) : srcNightly());
   }
 
   function paintFuCurve() {
@@ -683,6 +698,15 @@
     $("mcInfoBtn").addEventListener("click", () => openDialog(say("nothere.title"), ["nothere.people", "nothere.scores", "nothere.movers", "nothere.dxy"].map((k) => `<p>${esc(say(k))}</p>`).join("")));
     $("mcDlgX").addEventListener("click", () => $("mcDlg").close());
     document.querySelectorAll(".mc-all").forEach((b) => b.addEventListener("click", () => showAll(b.closest(".mc-mod"))));
+    if (LM) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "mx-more";
+      b.textContent = "Movers";
+      b.setAttribute("aria-haspopup", "dialog");
+      b.addEventListener("click", () => openDialog("Movers", $("mcB-mv").innerHTML));
+      $("mcA-cal").before(b);
+    }
     if (window.ResizeObserver) new ResizeObserver(() => { decide(); fitAll(); drawCurve(); }).observe(root);
     document.addEventListener("visibilitychange", () => { if (!document.hidden && S.liveOn && Date.now() - S.liveAt >= LIVE_EVERY_MS) loadLive(needed()); });
     selectView(start, false);

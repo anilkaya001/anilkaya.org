@@ -40,7 +40,8 @@
     return m < 0 ? [one, one.length] : [one.slice(0, 24 + m).trim() + ".", 24 + m + 1];
   }
   const STALE_LEAD = "This card describes an earlier session than the last closed one, so every grade is capped at weak.";
-  const typo = (t) => String(t).replace(/(^|[\s(])-(?=\d)/g, "$1" + MINUS);
+  const held = (t) => (UI.lux ? t.replace(/\u2212(?=[$\d])/g, "\u2212\u2060") : t);
+  const typo = (t) => held(String(t).replace(/(^|[\s(])-(?=\d)/g, "$1" + MINUS));
   const chipDash = (state) => h("span", { class: "ft-cdash" }, DASH, glyph((UI.STATES[state] || UI.STATES.unavailable).g));
   const dayDiff = (a, b) => Math.round((Date.parse(b.slice(0, 10) + "T00:00:00Z") - Date.parse(a.slice(0, 10) + "T00:00:00Z")) / 864e5);
   const dirTone = (d) => (/^(bull|bullish|up|long)$/i.test(String(d || "")) ? "up" : /^(bear|bearish|down|short)$/i.test(String(d || "")) ? "down" : "flat");
@@ -1132,6 +1133,7 @@
     }
     const dis = disagreeBlock(read, idx, claims);
     if (dis) railEl.append(dis);
+    if (UI.luxName && idx.list.length) railEl.append(UI.luxName.cited(idx.list));
     railEl.append(h("div", { class: "ft-foot" }));
     if (STATE.ticker && window.FlowsUI.oracle) window.FlowsUI.oracle.glance(railEl, STATE.ticker);
     paintFoot();
@@ -3338,6 +3340,7 @@
   }
 
   function silentHero(t, st, sub) {
+    setGlance(false);
     heroEl.hidden = false;
     heroEl.classList.remove("is-loading");
     heroEl.classList.add("is-silent");
@@ -3367,6 +3370,7 @@
   }
 
   async function noTicker() {
+    setGlance(false);
     heroEl.hidden = true;
     sayStatus("Choose a name.");
     const { all, roster } = await namesFor();

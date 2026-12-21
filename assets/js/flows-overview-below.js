@@ -514,6 +514,7 @@
 
   const NEWS_WIRES = ["prnewswire", "businesswire", "globenewswire", "accesswire", "accessnewswire", "newsfile", "newsfilecorp", "einpresswire", "prweb", "cision"];
   const NEWS_NOTICE = /\b(class action|shareholder alert|investor alert|lead plaintiff|securities fraud|securities litigation|investigation notice|law firm|law offices?|llp|on behalf of (investors|shareholders)|(reminds|encourages|urges|notifies|alerts) (investors|shareholders))\b/i;
+  const LINK = /\s*(?:https?:\/\/|www\.)\S+/i;
 
   function newsTier(row, known) {
     if (!row || typeof row !== "object") return 4;
@@ -660,7 +661,7 @@
         return h("li", { class: "hm-nws-r" },
           h("span", { class: "hm-nws-t", "data-kind": kind, "aria-hidden": "true" }, mark || glyph(NEWS_GLYPH[kind])),
           h("div", { class: "hm-nws-b" },
-            h("p", { class: "hm-nws-h" }, typeof row.headline === "string" && row.headline ? row.headline : DASH),
+            h("p", { class: "hm-nws-h", title: UI.luxHome && LINK.test(row.headline || "") ? row.headline : null }, typeof row.headline === "string" && row.headline ? (UI.luxHome ? row.headline.replace(LINK, "").trim() || row.headline : row.headline) : DASH),
             h("p", { class: "hm-nws-m" }, !UI.luxHome && typeof row.source === "string" && row.source ? h("span", null, row.source) : null,
               tickers.slice(0, NEWS_TICKERS).map((t) => (cards.has(t) ? nameNode(t, true) : h("span", { class: "cc-nw-tk" }, t))))),
           h("span", { class: "hm-nws-a", title: at === null ? "This row carried no timestamp." : typeof row.createdAt === "string" ? row.createdAt : null },
