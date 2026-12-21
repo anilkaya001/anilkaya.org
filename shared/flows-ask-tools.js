@@ -679,14 +679,16 @@ const RUN = Object.freeze({
 
 export function runTools(plan, data) {
   const d = data && typeof data === "object" ? data : {};
-  const facts = [], silences = [], ran = [], views = [], seen = new Set();
+  const facts = [], silences = [], ran = [], views = [], seen = new Set(), ids = new Map();
+  const own = (id) => { const n = (ids.get(id) || 0) + 1; ids.set(id, n); return n < 2 ? id : id + "~" + n; };
   for (const c of Array.isArray(plan) ? plan : []) {
     if (!c || !Object.hasOwn(RUN, c.name)) continue;
-    const out = RUN[c.name](d, c);
+    let out;
+    try { out = RUN[c.name](d, c); } catch { out = { facts: [], silence: "A stored row was broken, so that part was not read.", broken: true }; }
     for (const f of out.facts) if (!seen.has(f.id)) { seen.add(f.id); facts.push(f); }
     if (out.silence) silences.push({ tool: c.name, say: out.silence });
-    if (out.view) views.push({ ...out.view, id: c.name + (c.ticker || c.tickers ? ":" + (c.ticker || c.tickers.join("-")) : c.column ? ":" + c.column + ":" + c.order : c.sector ? ":" + c.sector : c.name === "board" ? ":" + c.side : "") });
-    ran.push({ ...c, facts: out.facts.length });
+    if (out.view) views.push({ ...out.view, id: own(c.name + (c.ticker || c.tickers ? ":" + (c.ticker || c.tickers.join("-")) : c.column ? ":" + c.column + ":" + c.order : c.sector ? ":" + c.sector : c.name === "board" ? ":" + c.side : "")) });
+    ran.push({ ...c, facts: out.facts.length, ...(out.broken ? { broken: true } : {}) });
   }
   return { facts, silences, ran, views };
 }

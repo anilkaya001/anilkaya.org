@@ -131,25 +131,25 @@ export function reportsView(universe, { days = 5 } = {}, { events = null } = {})
   const next = later.sort((a, b) => b.m - a.m).slice(0, 12).sort((a, b) => (a.n - b.n) || (b.m - a.m)).map((x) => [x.t, addSessions(base, x.n), Math.round(x.m), kept(x.mv)]).filter((x) => x[1]);
   return envelope("reports", "Earnings reaction sessions ahead", { at: str(universe.generatedAt), session: base, sub: count(total, "name") + ", largest first", open: [["EARN", null]],
     days: cols, total, later: next, note: "Each name sits on the session that trades its report.",
-    line: first ? "The largest is " + first.t + ", trading its report on " + shortDay(first.d) + (first.mv === null ? "." : ", with " + pct(first.mv) + " implied over 5 days.") : "No name reports in the next " + count(days, "session") + "." });
+    line: first ? first.t + " is the largest, on " + shortDay(first.d) + (first.mv === null ? "." : ", with " + pct(first.mv) + " implied over 5 days.") : "No name reports in the next " + count(days, "session") + "." });
 }
 
 export function partnersView(rel, { universe = null, strips = null, asked = null } = {}) {
   if (!rel || rel.status !== "ok" || !str(rel.ticker)) return null;
   const move = (t) => { const s = stripOf(strips, t), row = rowOf(universe, t); return s && s.chg !== null ? s.chg : row ? row("chg") : null; }, t = rel.ticker;
   const rows = (Array.isArray(rel.partners) ? rel.partners : []).filter((p) => p && typeof p.t === "string" && fin(p.r) !== null).slice(0, VIEW.partners).map((p) => [p.t, round(p.r, 2), kept(move(p.t))]);
-  const g = rel.group && Array.isArray(rel.group.members) ? rel.group : null, held = new Set([t, ...rows.map((x) => x[0])]);
+  const members = rel.group && Array.isArray(rel.group.members) ? rel.group.members.filter((x) => typeof x === "string") : [], g = members.length ? { ...rel.group, members } : null, held = new Set([t, ...rows.map((x) => x[0])]);
   const more = g ? g.members.filter((x) => !held.has(x)).slice(0, VIEW.members).map((x) => [x, kept(move(x))]) : [];
   if (!rows.length && !g) return null;
   return envelope("partners", "What moves with " + t, { at: str(rel.generatedAt), session: dayOf(rel.sessionDate), t, sub: "Beyond the market" + (fin(rel.n) ? ", " + count(rel.n, "session") : ""), open: [["REL", null], ["PRICE", t]],
-    figures: [g ? figure("Group", String(g.size || g.members.length), "text", { note: (g.sector ? "mostly " + g.sector : "names") }) : null, g && fin(g.r) !== null ? figure("Mean correlation", g.r, "num", { dp: 2 }) : null, fin(rel.r2) !== null ? figure("Moves the market explains", rel.r2, "pct", { dp: 0 }) : null].filter(Boolean),
+    figures: [g ? figure("Group", String(fin(g.size) || g.members.length), "text", { note: (str(g.sector) ? "mostly " + g.sector : "names") }) : null, g && fin(g.r) !== null ? figure("Mean correlation", g.r, "num", { dp: 2 }) : null, fin(rel.r2) !== null ? figure("Moves the market explains", rel.r2, "pct", { dp: 0 }) : null].filter(Boolean),
     chg: kept(move(t)), rows, more, asked, note: asked ? asked.t + " has no stored relations; " + t + " is the largest " + asked.word + " name." : null,
     line: rows.length ? t + " tracks " + rows[0][0] + " most closely, a rank correlation of " + formatFixed(rows[0][1], { dp: 2 }) + "." : t + " sits in a group of " + g.members.length + " names." });
 }
 
 export function ledgerView(v) {
   if (!v || v.status !== "ok") return null;
-  const a = Object.fromEntries((v.flow && Array.isArray(v.flow.arrows) ? v.flow.arrows : []).map((x) => [x.id, fin(x.cents)])), get = (id) => a[id] ?? 0;
+  const a = Object.fromEntries((v.flow && Array.isArray(v.flow.arrows) ? v.flow.arrows : []).filter(Boolean).map((x) => [x.id, fin(x.cents)])), get = (id) => a[id] ?? 0;
   const bought = get("callsAsk") + get("putsAsk"), sold = get("callsBid") + get("putsBid"), unknown = fin(v.flow && v.flow.noside && v.flow.noside.cents) ?? 0, total = bought + sold + unknown, L = v.lean || {};
   if (!(total > 0)) return null;
   const rows = (v.sectors && Array.isArray(v.sectors.rows) ? v.sectors.rows : []).filter((r) => r && r.key && r.kind !== "total" && fin(r.premium) > 0).sort((x, y) => y.premium - x.premium).slice(0, VIEW.sectors).map((r) => [cleanLabel(r.key, 30), Math.round(r.premium / 100), fin(r.takerC) === null ? null : Math.round(r.takerC / 100), Math.round((fin(r.uC) ?? 0) / 100)]);

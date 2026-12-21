@@ -74,7 +74,7 @@ export const DEFS = Object.freeze({
   svol: def("Short volume share", "How much of the last five sessions' volume was sold short.", "Its z compares that share with the sixty sessions before.", ["short vol", "short volume", "short volume share"], { ask: "What is {t}'s short interest?", all: "Which names have the highest short interest?" }),
   borrow: def("Borrow fee", "The yearly cost of borrowing the stock to sell it short.", "The feed's latest quoted fee.", ["borrow", "borrow fee"], { ask: "What is {t}'s short interest?" }),
   ins3m: def("Insider net buying", "Insiders' open-market buys less their sells.", "Over three months, against shares outstanding.", ["insider net buying", "insiders 90d", "insiders"], { col: "ins3m", ask: DOING, all: "Where are insiders buying?" }),
-  rating: def("Buy ratings", "How many of the firms covering the name rate it a buy.", "Each firm's latest rating inside 90 days counts once.", ["share of those firms rating it a buy", "buy ratings"], { ask: DOING }),
+  rating: def("Analyst ratings", "How the firms that cover the name rate it now.", "Each firm's latest rating inside 90 days counts once.", [], { ask: DOING }),
   report: def("Next report", "The next date the company is due to report.", "The calendar's date, estimated until the company confirms it.", ["next report", "in sessions"], { ask: DOING, all: "Who reports this week?" }),
   erImplied: def("Implied report move", "The move options price for the report alone.", "The extra variance of the expiry that spans it.", ["implied report move"], { ask: RICH, all: "Who reports this week?" }),
   erq: def("Report moves over implied", "How past report moves compare with what options had priced.", "The median ratio; above 1, the stock moved more than priced.", ["report moves over implied", "beat"], { col: "erq", ask: DOING, all: "Who reports this week?" }),
@@ -87,7 +87,7 @@ export const DEFS = Object.freeze({
   band: def("Distance to the band", "How far the score sits from joining a board.", "In score points, from the nearer edge of the dead band.", ["to band"], { ask: DOING }),
 
   odds: def("Market-implied chance", "The chance options price for finishing past a price.", "Read from the slope of the expiry's fitted curve, not a forecast.", ["market-implied", "implied chance"], { ask: "Chance {t} finishes higher?" }),
-  oddsModel: def("The site's model chance", "The chance the site's own model gives the same finish.", "Its paths follow the name's own returns, not option prices.", ["model chance"], { ask: "Chance {t} finishes higher?" }),
+  oddsModel: def("The site's model chance", "The chance the site's own model gives the same finish.", "Its paths follow the name's own returns, not option prices.", ["model-implied"], { ask: "Chance {t} finishes higher?" }),
   half: def("Half fall inside", "The middle half of the prices options point to at expiry.", "A quarter sits below it and a quarter above.", ["half fall inside"], { ask: "Chance {t} finishes higher?" }),
   rho: def("Rank correlation", "How closely two names move together beyond the market.", "Spearman's correlation of daily moves, the market's part removed.", ["rank correlation", "mean correlation", "correlation beyond the market"], { ask: "What moves with {t}?" }),
   beta2: def("Moves the market explains", "How much of the name's daily moves the market accounts for.", "The R squared of its returns on the market fund's.", ["moves the market explains"], { ask: "What moves with {t}?" }),
@@ -103,7 +103,7 @@ export const COLUMN_KEYS = Object.freeze({ s: "score", cnv: "agr", px: "px", net
 
 export const PLACES = Object.freeze([
   ["#hmTideV", "tide"], ["#hmTideCw", "capTide"], [".hm-prem", "prem"], [".hm-conv", "agr"], [".hm-score", "score"], [".hm-chg", "chg"], [".hm-qpx", "px"], [".hm-mpx-v", "px"], [".hm-qiv", "iv30"], [".hm-qd", "ivdays"], [".hm-cell-v", "sector"], ["#ccBullSub, #ccBearSub", "cleared"],
-  ["#ftPxV, #ftLast", "px"], [".ftg-card[data-card=\"signal\"] .ftg-f", "score"], [".ftg-fv", "family"], [".bd-chg", "chg"], [".bd-px", "px"], [".mv-v", "days"], [".mv-chg", "chg"], [".mv-rows .mv-of", "rare"],
+  ["#ftPxV, #ftLast", "px"], [".ftg-card[data-card=\"signal\"] .ftg-f", "score"], [".ftg-fv", "family"], [".bd-chg", "chg"], [".bd-px", "px"], [".mv-v", "ivdays"], [".mv-chg", "chg"], [".mv-chip2", "rare"], [".fin-recl", "rating"],
 ].map((x) => Object.freeze(x)));
 
 export const keyOfLabel = (text) => BY_NAME.get(tidy(text)) || null;

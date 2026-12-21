@@ -56,7 +56,7 @@ export function nameLook(card, { ticker: t, price: asked = null } = {}, { univer
   if (!card || !card.panels) { const row = rowOf(universe, t); return row ? nameFromRow(t, row, universe, strips) : missing(t); }
   const q = quoteOf(card, strips, t), lv = levelsOf(card), P = card.panels, vol = card.x && card.x.vol, row = rowOf(universe, t), at = str(card.generatedAt);
   if (q.px === null) return nothing("No price is stored for " + t + ".");
-  const pm = P.pricedMove && P.pricedMove.status === "ok" && fin(P.pricedMove.impliedMove) !== null ? P.pricedMove : null, next = cardX && cardX.earnings && cardX.earnings.next;
+  const pm = P.pricedMove && P.pricedMove.status === "ok" && fin(P.pricedMove.impliedMove) !== null && Number.isInteger(P.pricedMove.sessions) ? P.pricedMove : null, next = cardX && cardX.earnings && cardX.earnings.next;
   const iv = fin(vol && vol.iv30), own = fin(vol && vol.iv30Pct), sig = row ? row("sig") : null, z = sig > 0 && q.chg !== null && q.chg > -1 ? Math.log(1 + q.chg) / sig : null;
   const gamma = fin(P.levels && P.levels.zeroGamma && P.levels.zeroGamma.atSpot), days = next && Number.isInteger(next.sessions) && dayOf(next.d) ? next.sessions : null, sure = next && next.confirmed === true;
   const figures = [
@@ -108,7 +108,7 @@ export function volLook(card, { ticker: t } = {}, { cardX = null } = {}) {
 }
 
 export const soundExpiries = (card) => (card && card.engine && Array.isArray(card.engine.expiries) ? card.engine.expiries : [])
-  .filter((e) => e && dayOf(e.expiry) && fin(e.T) > 0 && e.forward && fin(e.forward.F) > 0 && e.smile && smileGate(e.smile).sound && sliceFromSummary(e));
+  .filter((e) => e && dayOf(e.expiry) && fin(e.T) > 0 && fin(e.sessions) !== null && fin(e.dte) !== null && e.forward && fin(e.forward.F) > 0 && e.smile && smileGate(e.smile).sound && sliceFromSummary(e));
 
 const apart = (a, b) => Math.abs(Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z"));
 
@@ -120,15 +120,16 @@ export function pickExpiry(rows, when = null, days = VIEW.tenor) {
 }
 
 const spread = (lo, hi, n, f) => Array.from({ length: n }, (_, i) => { const x = lo + ((hi - lo) * i) / (n - 1); return [round(x, 4), round(f(x), 5)]; });
+const lawOk = (l) => Boolean(l) && fin(l.grade) >= 1 && Array.isArray(l.knots) && l.knots.length > 0 && l.knots.every((k) => k && fin(k.h) > 0 && Array.isArray(k.edges) && Array.isArray(k.means) && k.edges.length === k.means.length + 1);
 const chance = (p) => pct(p, p < 0.1 || p > 0.9 ? 1 : 0);
 
 export function oddsLook(card, { ticker: t, price: asked = null, dir = "above", when = null, move = null } = {}, { strips = null } = {}) {
   if (!card || !card.engine) return missing(t);
   const rows = soundExpiries(card), e = pickExpiry(rows, when), S = spotOf(card), at = str(card.generatedAt), q = quoteOf(card, strips, t, 2);
   if (!e || !(S > 0)) return nothing("No expiry of " + t + " has a curve that passed its checks, so no probability was read.");
-  const slice = sliceFromSummary(e), F = slice.F, now = q.px ?? S, own = fin(asked) > 0 || (fin(move) !== null && move > -1), K = fin(asked) > 0 ? asked : own ? now * (1 + move) : now, below = dir === "below";
+  const slice = sliceFromSummary(e), F = slice.F, now = q.px ?? S, given = fin(asked) > 0 && asked < 1e7, own = given || (fin(move) !== null && move > -1), K = given ? asked : own ? now * (1 + move) : now, below = dir === "below";
   const flip = (above) => (below ? 1 - above : above), p = flip(1 - riskNeutralCdf(slice, K));
-  const law = card.engine.pLaw && fin(card.engine.pLaw.grade) >= 1 ? lawAtSessions(card.engine.pLaw, { sessions: e.sessions, hSessions: e.hSessions, forwardOverSpot: F / S, S }) : null, m = law ? flip(1 - lawCdf(law, K)) : null;
+  const law = lawOk(card.engine.pLaw) ? lawAtSessions(card.engine.pLaw, { sessions: e.sessions, hSessions: e.hSessions, forwardOverSpot: F / S, S }) : null, m = law ? flip(1 - lawCdf(law, K)) : null;
   const kq = Array.isArray(e.smile.kq) && fin(e.smile.kq[0]) !== null && fin(e.smile.kq[1]) !== null ? e.smile.kq.map((k) => F * Math.exp(k)) : null, beyond = kq !== null && (K < kq[0] || K > kq[1]);
   const band = [0.05, 0.25, 0.5, 0.75, 0.95].map((u) => riskNeutralQuantile(slice, u)), lo = Math.min(riskNeutralQuantile(slice, 0.01), K * 0.985, now * 0.99), hi = Math.max(riskNeutralQuantile(slice, 0.99), K * 1.015, now * 1.01);
   const by = rows.map((x) => ({ e: x.expiry, n: x.sessions, p: kept(flip(1 - riskNeutralCdf(sliceFromSummary(x), K))) }));
@@ -139,11 +140,11 @@ export function oddsLook(card, { ticker: t, price: asked = null, dir = "above", 
   facts.push(fact(id + "/spot", t + " traded at " + price(now) + priced(q) + (own ? ", and " + strikeOf(K2) + " is " + pct(K / now - 1, 1, true) + " from there" : "") + ".", q.live ? "strips" : "card", q.at || at, [t]));
   return { facts, used: facts.length, view: envelope("odds", t + (own ? " " + word + " " + strikeOf(K2) + " on " + on : ", where it finishes on " + on), {
     ...stamped(card), t, sub: count(e.sessions, "session") + " from " + shortDay(card.sessionDate), open: [["ODDS", t], ["SURF", t]],
-    figures: [figure("Market-implied", p, "pct", { dp: p < 0.1 || p > 0.9 ? 1 : 0 }), m === null ? null : figure("Site's model", m, "pct", { dp: m < 0.1 || m > 0.9 ? 1 : 0 }), own ? figure("From the price", K / now - 1, "pct", { signed: true }) : null, figure("Half fall inside", price(band[1]) + " to " + price(band[3]), "text")].filter(Boolean),
+    figures: [figure("Market-implied", p, "pct", { dp: p < 0.1 || p > 0.9 ? 1 : 0 }), m === null ? null : figure("Model-implied", m, "pct", { dp: m < 0.1 || m > 0.9 ? 1 : 0 }), own ? figure("From the price", K / now - 1, "pct", { signed: true }) : null, figure("Half fall inside", price(band[1]) + " to " + price(band[3]), "text")].filter(Boolean),
     exp: e.expiry, k: round(K, 4), asked: own, dir: below ? "below" : "above", p: kept(p), m: kept(m), spot: round(now, 4), F: round(F, 4), kq: kq && kq.map((x) => round(x, 4)), beyond, band: band.map((x) => round(x, 4)), by,
     curve: spread(lo, hi, VIEW.cdf, (x) => 1 - riskNeutralCdf(slice, x)), model: law ? spread(lo, hi, VIEW.cdf, (x) => 1 - lawCdf(law, x)) : null,
     note: beyond ? "Beyond the quoted strikes, the curve is extended." : far ? "The nearest expiry with a sound curve." : null,
-    line: "The market puts " + chance(p) + " on " + t + " finishing " + word + " " + strikeOf(K2) + (m === null ? "." : "; the site's model, " + chance(m) + "."),
+    line: "The market puts " + chance(p) + " on " + t + (below ? " below " : " above ") + strikeOf(K2) + (m === null ? "." : "; the site's model, " + chance(m) + "."),
   }) };
 }
 
@@ -155,10 +156,10 @@ export function smileLook(card, { ticker: t, when = null } = {}) {
   const slice = sliceFromSummary(e), F = slice.F, kq = Array.isArray(e.smile.kq) && fin(e.smile.kq[0]) !== null && fin(e.smile.kq[1]) !== null ? e.smile.kq : [-0.2, 0.2], sk = skewMetrics(slice);
   const curve = Array.from({ length: VIEW.curve }, (_, i) => { const k = kq[0] + ((kq[1] - kq[0]) * i) / (VIEW.curve - 1); return [round(F * Math.exp(k), 4), round(sliceVolK(slice, k), 5)]; }).filter((x) => x[1] !== null);
   const col = held.indexOf(e.expiry), lo = F * Math.exp(kq[0]) * 0.98, hi = F * Math.exp(kq[1]) * 1.02;
-  const quotes = col < 0 ? [] : S.iv.map((r, i) => [fin(S.strike[i] && S.strike[i][col]), fin(r[col])]).filter(([K, v]) => K !== null && v !== null && K >= lo && K <= hi).map(([K, v]) => [K, kept(v)]).sort((a, b) => a[0] - b[0]);
+  const quotes = col < 0 || !Array.isArray(S.iv) || !Array.isArray(S.strike) ? [] : S.iv.map((r, i) => [fin(S.strike[i] && S.strike[i][col]), fin(r && r[col])]).filter(([K, v]) => K !== null && v !== null && K >= lo && K <= hi).map(([K, v]) => [K, kept(v)]).sort((a, b) => a[0] - b[0]);
   const atm = fin(e.smile.atmIv), rr = fin(e.smile.rr25), bf = fin(e.smile.bf25), n = Number.isInteger(e.smile.n) ? e.smile.n : null, on = shortDay(e.expiry), steep = rr === null ? null : points(Math.abs(rr)) + " points " + (rr >= 0 ? "over" : "under");
   const facts = [fact("smile/" + t + "/" + e.expiry, t + "'s implied volatility for " + e.expiry + " is " + pct(atm) + " at the money" + (steep ? ", with its 25-delta put " + steep + " its 25-delta call" : "") + (n === null ? "" : ", fitted to " + n + " quotes") + ".", "card", at, [t])];
-  return { facts, used: 1, view: envelope("smile", t + " smile for " + on, { ...stamped(card), t, sub: (n === null ? "" : n + " quotes, ") + count(e.sessions ?? e.dte, "session") + " out", open: [["SURF", t], ["MAP", t]],
+  return { facts, used: 1, view: envelope("smile", t + " smile for " + on, { ...stamped(card), t, sub: (n === null ? "" : n + " quotes, ") + count(e.sessions, "session") + " out", open: [["SURF", t], ["MAP", t]],
     figures: [figure("At the money", atm, "pct"), rr === null ? null : figure("25\u0394 put less call", rr, "pts", { signed: true }), bf === null ? null : figure("25\u0394 wings less middle", bf, "pts", { signed: true })].filter(Boolean),
     exp: e.expiry, F: round(F, 4), spot: round(spotOf(card), 4), atm: kept(atm), curve, quotes, put25: sk ? round(sk.strikes.put25, 4) : null, call25: sk ? round(sk.strikes.call25, 4) : null,
     line: steep ? "A 25-delta put carries " + points(Math.abs(rr)) + " volatility points " + (rr >= 0 ? "more" : "less") + " than the call." : t + "'s " + on + " volatility is " + pct(atm) + " at the money." }) };
@@ -212,7 +213,7 @@ export function compareLook(cards, { tickers = [] } = {}, { universe = null, str
     const own = names.map((t) => cardMeasure(cards.get(t), key)), v = key === "chg" ? quotes.map((q) => q.chg) : own.every((x) => x !== null) ? own : names.map((t, i) => (rowOf(universe, t) || (() => null))(key) ?? own[i]);
     return { key, label: m.label, unit: m.unit, dp: m.dp, signed: m.signed, v: v.map(kept), p: v.map((x, i) => (col && !(key === "chg" && quotes[i].live) ? shareBelow(col, x) : null)) };
   }).filter((r) => r.v.some((x) => x !== null));
-  const pair = names.length === 2 && relations ? (relations(names[0]).partners || []).find((p) => p.t === names[1]) || null : null, slug = names.join("-"), facts = [];
+  const rel = names.length === 2 && relations ? relations(names[0]) : null, pair = (rel && Array.isArray(rel.partners) ? rel.partners : []).find((p) => p && p.t === names[1] && fin(p.r) !== null) || null, slug = names.join("-"), facts = [];
   for (const r of rows) {
     if (r.v.filter((x) => x !== null).length < 2) continue;
     facts.push(fact("compare/" + slug + "/" + r.key, (r.key === "chg" && quotes.some((q) => q.live) ? "By the move on the day" : "By " + MEASURES[r.key].say) + ": " + listed(names.map((t, i) => (r.v[i] === null ? null : t + " " + said(r.unit, r.v[i], r))).filter(Boolean)) + ".", "universe", at, names));

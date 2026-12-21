@@ -33,7 +33,7 @@ export const MEASURES = Object.freeze({
 
 export const VOL_MEASURES = Object.freeze(["iv30", "ivp", "vrp", "rv20", "dIv1d", "dIv1w", "ts", "im5", "im30"]);
 
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_RE = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
 const MON = Object.freeze(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
 
 export const fin = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -73,7 +73,7 @@ export function columnOf(universe, key) {
   return col.map((v) => (fin(v) === null ? null : v / unit[1]));
 }
 
-export const universeOk = (u) => Boolean(u) && u.status === "ok" && Array.isArray(u.t);
+export const universeOk = (u) => Boolean(u) && u.status === "ok" && Array.isArray(u.t) && u.t.every((t) => typeof t === "string" && t !== "");
 
 export function rowOf(universe, t) {
   const i = universeOk(universe) ? universe.t.indexOf(t) : -1;

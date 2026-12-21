@@ -1,0 +1,1 @@
+{"name": "flows-define", "class": "N", "group": "shard", "timing": false, "medianS": 3, "timeoutS": 180, "shard": 7, "command": "node flows-define.mjs", "files": ["flows-define.mjs"], "covers": ["assets/js/flows-*.js"]}
