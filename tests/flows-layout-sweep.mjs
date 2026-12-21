@@ -37,7 +37,7 @@ const SWEEP = () => {
   if (d.scrollHeight > innerHeight + 1) out.scroll.push("page height " + d.scrollHeight + " over " + innerHeight);
   if (d.scrollWidth > innerWidth + 1) out.scroll.push("page width " + d.scrollWidth + " over " + innerWidth);
   for (const e of document.querySelectorAll("body *")) {
-    if (!vis(e) || e.closest("svg, dialog, #askDock, #fxPop, .ui-roll")) continue;
+    if (!vis(e) || e.closest("svg, dialog, #fxPop, .ui-roll")) continue;
     const cs = getComputedStyle(e);
     if (e.clientWidth <= 2 || e.clientHeight <= 2 || (e.parentElement && (e.parentElement.clientWidth <= 2 || e.parentElement.clientHeight <= 2))) continue;
     const clamped = (n) => { for (; n && n !== document.body; n = n.parentElement) { const c = getComputedStyle(n); if ((c.webkitLineClamp && c.webkitLineClamp !== "none") || (c.lineClamp !== undefined && c.lineClamp !== "none" && c.lineClamp !== "")) return true; } return false; };

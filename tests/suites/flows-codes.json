@@ -1,0 +1,1 @@
+{"name": "flows-codes", "class": "N", "group": "shard", "timing": false, "medianS": 6, "timeoutS": 240, "shard": 7, "command": "node flows-codes.mjs", "files": ["flows-codes.mjs"], "covers": ["assets/js/flows-bar-kit.bundle.js","assets/js/flows-define.bundle.js","assets/js/flows-status.js","assets/js/flows-ticker.js","wrangler.toml"]}

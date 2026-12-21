@@ -137,7 +137,7 @@ export const focusAudit = (limit) => {
   return { seen, bad: [...new Set(bad)] };
 };
 
-export const FLOATS = 'dialog[open], [popover]:popover-open, .ft-sheet, .ak-dock.is-open .ak-dock-panel';
+export const FLOATS = 'dialog[open], [popover]:popover-open, .ft-sheet';
 export const FLOAT_GAP = 8;
 
 export const openDialogs = () => {
@@ -152,12 +152,10 @@ export const openDialogs = () => {
 export const closeFloats = () => {
   for (const d of [...document.querySelectorAll("dialog[open]")].reverse()) d.close();
   for (const p of document.querySelectorAll("[popover]:popover-open")) p.hidePopover();
-  const x = document.querySelector(".ak-dock.is-open .ak-dock-close");
-  if (x) x.click();
 };
 
 export const pressFirst = (how) => {
-  const shown = (b) => b.getClientRects().length && getComputedStyle(b).visibility !== "hidden" && !b.disabled && !b.closest("[inert], dialog, [popover], .ak-dock-panel, .ft-sheet");
+  const shown = (b) => b.getClientRects().length && getComputedStyle(b).visibility !== "hidden" && !b.disabled && !b.closest("[inert], dialog, [popover], .ft-sheet");
   const pool = how.selector ? [...document.querySelectorAll(how.selector)] : [...document.querySelectorAll(".flows-main button")].filter((b) => new RegExp(how.text, "i").test(b.textContent.trim()));
   const b = pool.find(shown);
   if (!b) return null;

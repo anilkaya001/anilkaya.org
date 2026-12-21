@@ -316,7 +316,7 @@ const shadedCensus = (seek) => {
   const out = { want: 0, lit: 0, bare: [], lens: [], tags: {} };
   for (const el of document.querySelectorAll(seek.slice(bar + 1))) {
     const cs = getComputedStyle(el), r = el.getBoundingClientRect();
-    if (!urls.includes(urlOf(cs.borderImageSource)) || el.closest("dialog, [popover], .ak-dock-panel, .ft-sheet, .ui-pop, .ui-pal")) continue;
+    if (!urls.includes(urlOf(cs.borderImageSource)) || el.closest("dialog, [popover], .ft-sheet, .ui-pop, .ui-pal")) continue;
     if (cs.visibility !== "visible" || r.width < 12 || r.height < 12 || r.bottom <= 0 || r.top >= innerHeight) continue;
     if ((cs.backdropFilter || "none") === "none" && cs.isolation !== "isolate") continue;
     out.want++;

@@ -114,8 +114,8 @@ function answer(route, u) {
 }
 
 const SPECS = [
-  { id: "login", fn: "loginPage", url: "/flows/login/", dock: false },
-  { id: "about", fn: "aboutPage", url: "/flows/about/", dock: false },
+  { id: "login", fn: "loginPage", url: "/flows/login/", bar: false },
+  { id: "about", fn: "aboutPage", url: "/flows/about/", bar: false },
   { id: "overview", fn: "overviewPage", url: "/flows/" },
   { id: "long", fn: "sidePage", args: { side: "long" }, url: "/flows/long/" },
   { id: "short", fn: "sidePage", args: { side: "short" }, url: "/flows/short/" },
@@ -282,44 +282,26 @@ async function axeCounts(page) {
   };
 }
 
-async function dockState(page, width) {
-  const tab = page.locator("#askDockTab");
-  if (!(await tab.count())) return { present: false };
-  const tabShown = await tab.isVisible();
-  const before = await page.evaluate(() => {
-    const panel = document.getElementById("askDockPanel");
-    return { role: panel.getAttribute("role"), hidden: panel.hidden, modal: panel.getAttribute("aria-modal") };
-  });
-  if (tabShown) await tab.click();
-  else {
-    await page.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
-    await page.keyboard.press("?");
-  }
-  await page.waitForTimeout(500);
+async function barState(page) {
+  const opener = page.locator("#fxSearch:visible, #fxTabs [data-fx-search]:visible").first();
+  if (!(await page.locator("#fxPal").count()) || !(await opener.count())) return { present: false };
+  const before = await page.evaluate(() => document.getElementById("fxPal").open);
+  await opener.click();
+  const listed = await page.waitForSelector('#fxPalL [role="option"]', { timeout: 15000 }).then(() => true, () => false);
   const open = await page.evaluate(() => {
-    const panel = document.getElementById("askDockPanel");
-    const dock = document.getElementById("askDock");
-    const inertIds = ["flowsMain", "fxSide", "fxBar", "fxTabs"].filter((id) => { const n = document.getElementById(id); return n && n.inert; });
-    const focusable = [...document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea, [tabindex]:not([tabindex='-1'])")]
-      .filter((e) => {
-        const r = e.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && !e.disabled && !panel.contains(e) && !e.closest("[inert]") && getComputedStyle(e).visibility !== "hidden";
-      });
-    const a = document.activeElement;
-    return {
-      role: panel.getAttribute("role"), modal: panel.getAttribute("aria-modal"), hidden: panel.hidden, isOpen: dock.classList.contains("is-open"),
-      expanded: document.getElementById("askDockTab").getAttribute("aria-expanded"), inertIds, tabbableBehind: focusable.length,
-      focusInside: !!a && panel.contains(a), label: panel.getAttribute("aria-label"),
-    };
+    const d = document.getElementById("fxPal"), q = document.getElementById("fxPalQ"), on = document.getElementById(q.getAttribute("aria-activedescendant") || "");
+    return { modal: d.matches(":modal"), label: d.getAttribute("aria-label"), focus: document.activeElement === q, role: q.getAttribute("role"), controls: q.getAttribute("aria-controls") === "fxPalL",
+      active: Boolean(on) && on.getAttribute("role") === "option" && on.getAttribute("aria-selected") === "true", one: document.querySelectorAll('#fxPalL [aria-selected="true"]').length };
   });
+  const left = [];
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press("Tab");
+    left.push(await page.evaluate(() => { const a = document.activeElement; return !a || a === document.body || document.getElementById("fxPal").contains(a); }));
+  }
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(300);
-  const closed = await page.evaluate(() => {
-    const panel = document.getElementById("askDockPanel");
-    return { hidden: panel.hidden, inert: ["flowsMain", "fxSide", "fxBar", "fxTabs"].some((id) => { const n = document.getElementById(id); return n && n.inert; }),
-      focusOnTab: document.activeElement === document.getElementById("askDockTab") };
-  });
-  return { present: true, tabShown, width, before, open, closed };
+  await page.waitForFunction(() => !document.getElementById("fxPal").open, null, { timeout: 5000 }).catch(() => {});
+  const closed = await page.evaluate(() => ({ open: document.getElementById("fxPal").open, back: Boolean(document.activeElement && document.activeElement.matches("#fxSearch, [data-fx-search]")) }));
+  return { present: true, listed, before, open, held: left.every(Boolean), closed };
 }
 
 const RATCHET = ["contrast", "names", "structure", "overflowPx", "targetsUnder24"];
@@ -347,7 +329,7 @@ try {
         const asked = await mount(page, html, spec.url);
         const m = await page.evaluate(measure);
         const a = await axeCounts(page);
-        const dock = spec.dock === false ? { present: false } : await dockState(page, width);
+        const bar = spec.bar === false ? { present: false } : await barState(page);
         if (spec.id === "overview") {
           const heroRead = () => page.evaluate(() => {
             const v = document.getElementById("hmTideV");
@@ -371,26 +353,17 @@ try {
         eq(m.h1, 1, `${label}: exactly one h1`);
         eq(m.skippedLevels, 0, `${label}: visible headings skip no level`);
         eq(errors.length, 0, `${label}: no uncaught page errors ${errors.join(" | ")}`);
-        if (spec.dock !== false) {
-          ok(dock.present, `${label}: the Ask dock is on the page`);
-          if (dock.present) {
-            const narrow = width < 1200;
-            eq(dock.before.hidden, true, `${label}: the dock starts closed`);
-            eq(dock.open.isOpen && dock.open.expanded === "true" && dock.open.hidden === false, true, `${label}: the dock opens (${dock.tabShown ? "tab" : "? key, the only opener below 768px"}) and the tab says so`);
-            eq(dock.open.role, narrow ? "dialog" : "complementary", `${label}: the open dock is a ${narrow ? "dialog" : "complementary landmark"}`);
-            eq(dock.open.modal, narrow ? "true" : null, `${label}: aria-modal exactly when it is a dialog`);
-            ok(!!dock.open.label, `${label}: the dock has an accessible name`);
-            if (narrow) {
-              eq(dock.open.tabbableBehind, 0, `${label}: nothing outside the open dialog can take focus`);
-              ok(dock.open.inertIds.includes("flowsMain"), `${label}: the main region is inert behind the dialog`);
-              eq(dock.open.focusInside, true, `${label}: focus moved into the dialog`);
-            } else {
-              eq(dock.open.inertIds.length, 0, `${label}: the page stays usable beside the side panel`);
-            }
-            eq(dock.closed.hidden, true, `${label}: Escape closes the dock`);
-            eq(dock.closed.inert, false, `${label}: closing releases the inert regions`);
-            if (dock.tabShown) eq(dock.closed.focusOnTab, true, `${label}: focus returns to the Ask tab`);
-          }
+        eq(bar.present, spec.bar !== false, `${label}: the one bar is on the page exactly when the page is a member's`);
+        if (bar.present) {
+          eq(bar.before, false, `${label}: the bar starts closed`);
+          eq(bar.listed, true, `${label}: opening it lists its functions`);
+          eq(bar.open.modal, true, `${label}: it is a modal dialog, so the page behind cannot take focus`);
+          ok(!!bar.open.label, `${label}: it has an accessible name`);
+          eq(bar.open.focus && bar.open.role === "combobox" && bar.open.controls, true, `${label}: focus is in its field, a combobox that names its list`);
+          eq(bar.open.active && bar.open.one === 1, true, `${label}: exactly one row is selected and the field points at it`);
+          eq(bar.held, true, `${label}: Tab never reaches the page behind`);
+          eq(bar.closed.open, false, `${label}: Escape closes it`);
+          eq(bar.closed.back, true, `${label}: and focus returns to the control that opened it`);
         }
 
         const base = baseline[key];
@@ -457,4 +430,4 @@ if (failures.length) {
   console.error(failures.join("\n"));
   process.exit(1);
 }
-console.log(`✓ flows-pages-render: ${checks} checks — ${SPECS.length} pages at ${WIDTHS.join("/")} px against the dry-run emit (${Math.round((Date.now() - started) / 1000)} s): one h1, no skipped heading level, no page error, the dock a dialog with focus and inert behind it when narrow and a landmark beside the page when wide, and the counts of contrast failures, unnamed controls, structure failures, overflow pixels and small touch targets held at their committed baseline`);
+console.log(`✓ flows-pages-render: ${checks} checks — ${SPECS.length} pages at ${WIDTHS.join("/")} px against the dry-run emit (${Math.round((Date.now() - started) / 1000)} s): one h1, no skipped heading level, no page error, the one bar a modal dialog with its focus, list and selection, closed by Escape, and the counts of contrast failures, unnamed controls, structure failures, overflow pixels and small touch targets held at their committed baseline`);

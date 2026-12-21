@@ -39,7 +39,7 @@ export function indexNames(list, size = null) {
     words[i] = fold(nm[i]).split(" ").filter(Boolean);
     flat[i] = squash(nm[i]);
     const cap = size ? (size instanceof Map ? size.get(ticker) : size[ticker]) : null;
-    mass[i] = typeof cap === "number" && cap > 0 ? Math.log10(cap) : INDEX_FUNDS.includes(ticker) ? BAR.MASS_INDEX : size ? BAR.MASS_FUND : BAR.MASS_NONE;
+    mass[i] = typeof cap === "number" && cap > 0 ? Math.log10(cap) : INDEX_FUNDS.includes(ticker) ? BAR.MASS_INDEX - INDEX_FUNDS.indexOf(ticker) / 100 : size ? BAR.MASS_FUND : BAR.MASS_NONE;
   }
   return { n, t, nm, at, words, flat, mass };
 }
@@ -112,7 +112,8 @@ export function codeTier(c, raw, named = false) {
   }
   const kept = said.filter((x) => !FILLER.has(x));
   if (!kept.length || kept.join("").length < 2) return null;
-  const w = wordsOf(c), title = named ? w.named : w.plain, long = kept.some((x) => x.length >= 3);
+  const w = wordsOf(c), title = named ? w.named : w.plain, long = kept.some((x) => x.length >= 3), phrase = said.join(" ");
+  if (said.length > 1 && (phrase + " " + fold(named ? c.namedTitle || c.title : c.title) + " " + c.words).includes(" " + phrase)) return 18;
   if (allPrefix(kept, title)) return (long ? 26 : 38) + (title[0].startsWith(kept[0]) ? 0 : 1);
   if (allPrefix(kept, title.concat(w.extra))) return long ? 37 : 43;
   return null;
@@ -264,7 +265,8 @@ export function rankBar(input, ctx) {
     } else if (code) topNames(index, recent, BAR.NAMES + 3).forEach((x, i) => rows.push(codeRow(code, x.t, x.nm, 1 + i / 100)));
   }
   if (!rows.length) {
-    const names = matchNames(index, raw, BAR.NAMES, recent);
+    const lone = raw.length > 1 ? raw.filter((x) => !FILLER.has(x.toLowerCase())) : raw;
+    const names = matchNames(index, lone.length === 1 && listed(index, lone[0]) ? lone : raw, BAR.NAMES, recent);
     for (const x of names) rows.push(nameRow(x.t, x.nm, x.score));
     const fns = matchCodes(codes, raw).slice(0, BAR.CODES);
     for (const f of fns) {
@@ -284,7 +286,7 @@ export function rankBar(input, ctx) {
   const best = rows.length ? rows[0].score : Infinity;
   const ask = askRow(said.replace(/^\?\s*/, ""));
   const explicit = /\?\s*$/.test(text) || /^\s*\?/.test(text);
-  if (rows.length && !question && best < BAR.WEAK && rows[0].t && !rows[0].open) {
+  if (rows.length && !question && best < BAR.WEAK && rows[0].t && !rows[0].open && !(rows[0].kind === "code" && trailing && raw.length === 1)) {
     const who = rows[0].t, seen = new Set(rows.map((r) => r.key));
     for (const c of codes) if (rows.length < BAR.FILL && c.named !== null && !seen.has(keyOf(who, c.code))) rows.push(codeRow(c, who, rows[0].nm, 70));
   }
