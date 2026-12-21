@@ -348,6 +348,16 @@
   }
   room();
 
+  let lifted = null;
+  const lift = () => {
+    const on = window.scrollY > 3;
+    if (on === lifted) return;
+    lifted = on;
+    if (on) document.body.dataset.lift = "1"; else delete document.body.dataset.lift;
+  };
+  addEventListener("scroll", lift, { passive: true });
+  lift();
+
   const SHEET = matchMedia("(max-width: 767.98px)");
   let pull = null;
   const sheetOf = (e) => {
@@ -407,4 +417,15 @@
 
   const lux = Object.freeze({ stage, sheet, svgIn, pathOf, smooth, halo, beam, point, fade, clip, nextId, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
+
+  const skyB = document.getElementById("fxSkyB");
+  if (document.getElementById("fxSky")) {
+    const sky = UI.defer("sky");
+    let asked = false;
+    if (skyB) skyB.addEventListener("click", () => {
+      if (skyB.dataset.info || asked) return;
+      asked = true;
+      sky.then(() => skyB.click());
+    });
+  }
 })();

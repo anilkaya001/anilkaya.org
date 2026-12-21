@@ -191,6 +191,8 @@
 .flows-body[data-lux="1"] [data-tone="down"] { --tone: var(--down); }
 .flows-body[data-lux="1"] .lx-fig[data-tone="up"], .flows-body[data-lux="1"] .lx-fig[data-tone="down"] { color: var(--tone); }
 .flows-body[data-lux="1"] .topbar.fx-bar { gap: 4px; }
+.flows-body[data-lux="1"][data-flows-page] .fx-bar::before { opacity: 0; }
+.flows-body[data-lux="1"][data-flows-page][data-lift] .fx-bar::before { opacity: 1; }
 .flows-body[data-lux="1"] .fx-bar .fx-iconbtn { width: 32px; height: 32px; margin: 0 6px 0 -2px; border-radius: var(--lx-r-ctl); background: var(--fill-3); box-shadow: none; border-image: none; color: var(--label-1); }
 .flows-body[data-lux="1"] .fx-bar .fx-iconbtn .ui-g { font-size: 18px; }
 .flows-body[data-lux="1"] .fx-bar .fx-iconbtn::before { box-shadow: none; }
@@ -505,3 +507,54 @@
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .flows-body[data-lux="1"] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet) { background: var(--surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+@property --sky-x { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+@property --sky-down { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+@property --sky-up { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+@property --sky-t { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --sky-k { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --sky-w { syntax: "<number>"; inherits: true; initial-value: 0; }
+.flows-body[data-lux="1"] :is(.fx-sky, .fx-sky-b) {
+  --sky-ink: color-mix(in oklab, color-mix(in oklab, var(--white), var(--down) var(--sky-down)), var(--up) var(--sky-up));
+  --sky-hot: color-mix(in oklab, color-mix(in oklab, var(--white-hot), var(--down-hot) var(--sky-down)), var(--up-hot) var(--sky-up));
+  transition: --sky-x 4s ease-in-out, --sky-down 4s ease-in-out, --sky-up 4s ease-in-out, --sky-t 4s ease-in-out, --sky-k 4s ease-in-out, --sky-w 4s ease-in-out;
+}
+.flows-body[data-lux="1"] > .fx-sky {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: var(--sky-h, 62px);
+  overflow: clip;
+  pointer-events: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sky-ink) 5%, transparent), transparent 62%);
+  -webkit-mask: linear-gradient(var(--lx-opaque), transparent 94%);
+  mask: linear-gradient(var(--lx-opaque), transparent 94%);
+}
+.flows-body[data-lux="1"][data-flows-page="overview"] > .fx-sky { --sky-h: 98px; }
+.flows-body[data-lux="1"] > .fx-sky[data-sky] { background: linear-gradient(90deg, color-mix(in srgb, var(--sky-ink) calc(15% * var(--sky-k)), transparent) max(0%, var(--sky-x) - 9%), transparent var(--sky-x)); }
+.flows-body[data-lux="1"] > .fx-sky[data-on] { background: none; -webkit-mask: none; mask: none; }
+.flows-body[data-lux="1"] > .fx-sky canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.flows-body[data-lux="1"] > .fx-sky[data-sky]::before { content: ""; position: absolute; top: 0; left: 0; z-index: 1; width: var(--sky-x); height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--sky-ink) 40%, transparent), var(--sky-hot)); opacity: var(--sky-k); }
+.flows-body[data-lux="1"] > .fx-sky[data-sky]::after { content: ""; position: absolute; top: 0; left: max(0%, var(--sky-x) - 2px); z-index: 1; width: 2px; height: 7px; background: var(--sky-hot); }
+.flows-body[data-lux="1"] .fx-bar .fx-sky-b { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 9px; min-width: 32px; height: 32px; padding: 0 8px; border: 0; border-radius: var(--lx-r-ctl); corner-shape: superellipse(1.6); background: none; color: var(--label-2); font: var(--lx-f-body); line-height: 1; white-space: nowrap; cursor: pointer; }
+.flows-body[data-lux="1"] .fx-bar .fx-sky-b:hover, .flows-body[data-lux="1"] .fx-bar .fx-sky-b[aria-expanded="true"] { background: var(--fill-3); color: var(--label-1); }
+.flows-body[data-lux="1"] .fx-sky-g { display: grid; gap: 3px; width: 18px; }
+.flows-body[data-lux="1"] .fx-sky-g i { height: 2px; background: var(--fill-1); }
+.flows-body[data-lux="1"] .fx-sky-b[data-sky] .fx-sky-g i:nth-child(1) { background: linear-gradient(90deg, var(--fill-1) calc(50% + 50% * min(0, var(--sky-t))), var(--sky-ink) 0 calc(50% + 50% * max(0, var(--sky-t))), var(--fill-1) 0); }
+.flows-body[data-lux="1"] .fx-sky-b[data-sky] .fx-sky-g i:nth-child(2) { background: linear-gradient(90deg, var(--label-1) var(--sky-x), var(--fill-1) 0); }
+.flows-body[data-lux="1"] .fx-sky-b[data-sky] .fx-sky-g i:nth-child(3) { background: linear-gradient(90deg, var(--label-2) calc(100% * var(--sky-w)), var(--fill-1) 0); }
+.flows-body[data-lux="1"] .fx-sky-l { display: none; }
+@media (min-width: 1900px) { .flows-body[data-lux="1"] .fx-sky-l:not(:empty) { display: inline; } }
+.flows-body[data-lux="1"] .ui-pop .lx-sky-d { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 12px 0 0; }
+.flows-body[data-lux="1"] .lx-sky-d > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.flows-body[data-lux="1"] .lx-sky-d :is(dt, dd) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding: 0; border: 0; text-align: left; }
+.flows-body[data-lux="1"] .lx-sky-d dt { color: var(--label-2); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .lx-sky-d dt i { color: var(--label-3); font: var(--lx-f-micro); }
+.flows-body[data-lux="1"] .lx-sky-d dd b { color: var(--tone, var(--label-1)); font: var(--lx-f-m); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.flows-body[data-lux="1"] .lx-sky-d dd span { color: var(--label-3); font: var(--lx-f-micro); }
+.flows-body[data-lux="1"] .lx-sky-r { position: relative; display: block; height: 18px; }
+.flows-body[data-lux="1"] .lx-sky-r.is-dark { border-bottom: 1px dashed var(--label-4); }
+@media (max-width: 899px) { .flows-body[data-lux="1"] > .fx-sky { --sky-h: calc(58px + var(--safe-t, 0px)); } .flows-body[data-lux="1"] .fx-bar .fx-sky-b { display: none; } }
+@media (prefers-reduced-motion: reduce) { .flows-body[data-lux="1"] :is(.fx-sky, .fx-sky-b) { transition: none; } }
+@media (prefers-reduced-transparency: reduce) { .flows-body[data-lux="1"] > .fx-sky { display: none; } }
+@media (prefers-contrast: more) { .flows-body[data-lux="1"] > .fx-sky { display: none; } }
+@media (forced-colors: active) { .flows-body[data-lux="1"] > .fx-sky { display: none; } }
