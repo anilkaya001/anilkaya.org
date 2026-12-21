@@ -180,7 +180,7 @@
     if (LUX && tiles) {
       const cr = (change && change.crossings) || {}, n = change ? isNum(change.moved) : null, of = change ? isNum(change.comparable) : null, pic = h("div", { class: "lx-pic" });
       const all = names.filter((nm) => nm && nm.d1 && isNum(nm.d1.v)).map((nm) => ({ k: String(nm.t || ""), v: nm.d1.v }));
-      tiles.append(h("div", { class: "lx-fgs" }, figure(n === null ? String(all.length) : String(n), "moved" + (of === null ? "" : " of " + of)), figure(isNum(cr.flipped) === null ? DASH : String(cr.flipped), "changed side")), pic);
+      tiles.append(h("div", { class: "lx-fgs" }, figure(n === null ? String(all.length) : String(n), ["moved", of === null ? null : h("i", { class: "lx-opt" }, " of " + of)]), figure(isNum(cr.flipped) === null ? DASH : String(cr.flipped), "changed side")), pic);
       pic.setAttribute("role", "img");
       pic.setAttribute("aria-label", all.length + " names by the size of their score move. Largest rise " + all.reduce((a, b) => (b.v > a.v ? b : a)).k + ", largest fall " + all.reduce((a, b) => (b.v < a.v ? b : a)).k + ".");
       LUX.swarm(pic, { items: all, fmt: (v) => fmtSigned(Math.round(v)) });

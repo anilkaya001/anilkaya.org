@@ -117,6 +117,20 @@
     if (none && why) box.append(mark(why[0], why[1], why[2]));
   }
 
+  function routedLean(box, rows) {
+    if (!box) return;
+    const old = box.querySelector(".lx-lean");
+    if (old) old.remove();
+    let up = 0, down = 0;
+    for (const r of rows || []) {
+      const x = F.askSplit(r);
+      if (!x || (r.cp !== "C" && r.cp !== "P")) continue;
+      up += r.cp === "C" ? x.ask : x.bid;
+      down += r.cp === "C" ? x.bid : x.ask;
+    }
+    if (up + down > 0) box.append(h("span", { class: "lx-lean" }, h("i", null, h("b", { style: { width: (down / (up + down)) * 100 + "%" } })), h("span", null, F.pct(down / (up + down), 0) + " bearish"), h("span", null, F.pct(up / (up + down), 0) + " bullish")));
+  }
+
   const gone = (payload, what) => (!payload
     ? ["unreadable", "The " + what + " could not be read, so no figure is shown. That is a fault on this page and not a fact about the session.", what, "could not be read"]
     : payload.status === "pending"
@@ -1974,9 +1988,16 @@
     },
   });
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { homeKit }));
+  function waits(el, what) {
+    const box = el.firstChild;
+    box.setAttribute("data-loading", "");
+    if (!LUX) return;
+    box.setAttribute("aria-label", "Loading: " + what);
+    box.querySelector(".ui-silent-t").textContent = "Loading";
+  }
   for (const [id, what] of [["ccVol", "volatility"], ["ccEvents", "reporting soon"], ["ccNews", "headlines"]]) {
     const el = $(id);
-    if (el && !el.firstChild && hush(el, "pending", "This module loads with What changed, a moment after the page.", what, 56)) el.firstChild.setAttribute("data-loading", "");
+    if (el && !el.firstChild && hush(el, "pending", "This module loads with What changed, a moment after the page.", what, 56)) waits(el, what);
   }
   big("hmEvents", null, "", null, ["pending", "This module loads with What changed, a moment after the page.", "reporting soon", "loading"]);
   const FIT_MIN = 2;
@@ -2115,7 +2136,7 @@
       heroBox.dataset.tide = daily ? "daily" : "session";
       tidePlot.hidden = daily;
       tideDay.hidden = !daily;
-      if (daily && !tideDay.firstChild && hush(tideDay, "pending", "The daily tide loads a moment after the page.", "daily tide", 96)) tideDay.firstChild.setAttribute("data-loading", "");
+      if (daily && !tideDay.firstChild && hush(tideDay, "pending", "The daily tide loads a moment after the page.", "daily tide", 96)) waits(tideDay, "daily tide");
       if (daily && tideDaily) tideDaily.update();
     };
     const pick = UI.segmented("Tide view", [{ label: "Session" }, { label: "Daily" }], (i) => { own = true; view(i === 1); }, 0);
@@ -2250,7 +2271,7 @@
     if (w >= NETMAP_MIN.w && (flat || hh >= NETMAP_MIN.h)) return "map";
     return "glance";
   };
-  const netLoad = (mode) => UI.defer("home-net", { when: "visible", el: netHost, label: "The flow network" })
+  const netLoad = (mode) => UI.defer("home-net", { when: LUX && fitNow !== "s" ? "now" : "visible", el: netHost, label: "The flow network" })
     .then(() => (mode === "map" ? UI.defer("home-netmap", { when: "now", el: netHost, label: "The flow network" }) : null));
   function netApply() {
     if (!netHost || !UI.defer) return;
@@ -2452,6 +2473,7 @@
     const premSum = rows ? rows.reduce((a, r) => a + (isNum(r && r.prem) ?? 0), 0) : null;
     big("hmNet", rows && rows.length ? (floor ? "≥" : "") + usd(premSum) : null, floor ? "premium in carried windows" : "flagged premium routed", "ice",
       rows && !rows.length ? ["quiet", "Nothing was flagged in this read, so no premium was routed.", "flagged premium", "nothing flagged"] : off);
+    if (LUX) routedLean($("hmNetN"), rows);
     subSaid($("ccAlertsSub"), rows ? floor ? shown + " of ≥" + of : countSaid(shown, of) : "",
       rows && (floor ? shown + " of at least " + of : capSaid(shown, of)) + " alerts — open Flagged now");
   });

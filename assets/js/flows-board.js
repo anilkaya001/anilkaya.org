@@ -1812,7 +1812,7 @@
 
   function paintPlane() {
     if (!planeHost) return;
-    UI.defer("plane", { when: "visible", el: planeHost, label: "The score plane" }).then(() => {
+    UI.defer("plane", { when: "now", el: planeHost, label: "The score plane" }).then(() => {
       const P = window.FlowsUI.plane, rowOf = (t) => [...body.children].find((r) => r.dataset.flip === t);
       if (!plane) {
         planeHost.replaceChildren();

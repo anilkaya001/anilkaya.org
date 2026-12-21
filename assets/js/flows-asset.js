@@ -74,7 +74,9 @@
     img.width = size;
     img.height = size;
     img.addEventListener("error", function () { mono(el); }, { once: true });
+    img.addEventListener("load", function () { el.dataset.in = ""; }, { once: true });
     img.src = LOGO_URL + "?t=" + encodeURIComponent(t) + "&v=" + v;
+    delete el.dataset.in;
     el.dataset.state = "img";
     el.dataset.v = String(v);
     if (fit) el.dataset.fit = fit;

@@ -39,10 +39,10 @@
         g.strokeStyle = css(k ? "--sep" : "--sep-strong"); g.lineWidth = 1; g.setLineDash(k ? [2, 5] : []); g.beginPath(); g.moveTo(left, Y); g.lineTo(right, Y); g.stroke(); g.setLineDash([]);
         text(g, k ? F.signed(k, 0) : "0", left - 7, Y + px * 0.34, { px, a: "right", halo: false });
       }
-      const w = clamp(slot * 0.56, 8, 44), spots = [];
-      let x = left, was = 0;
+      const w = clamp(slot * 0.56, 8, 44), spots = [], tight = slot < 42;
+      let x = left, was = 0, turn = 0;
       all.forEach((it, i) => {
-        if (it.gi !== was) { x += part; was = it.gi; }
+        if (it.gi !== was) { x += part; was = it.gi; turn = 0; }
         const cx = x + slot / 2, Y = y(it.z), hue = it.z < 0 ? "--lx-ember" : "--lx-jade", high = it.z < 0 ? "--lx-ember-high" : "--lx-jade-high", dir = it.z < 0 ? 1 : -1;
         spots.push({ ...it, cx, Y, x0: x, x1: x + slot });
         const body = g.createLinearGradient(0, Y, 0, zero);
@@ -59,10 +59,10 @@
         g.restore();
         g.fillStyle = css("--lx-ink", 0.96); g.fillRect(cx - w / 2, Y - 0.8, w, 1.6);
         text(g, it.said, cx, Y + (dir < 0 ? -7 : 15), { px: i === cur ? px + 1 : px, w: 500, a: "center", c: "--label-1" });
-        text(g, it.k, cx, foot + 16, { px, a: "center", c: i === cur ? "--label-1" : "--label-2", halo: false });
+        text(g, it.k, cx, foot + 16 + (tight && turn++ % 2 ? 15 : 0), { px, a: "center", c: i === cur ? "--label-1" : "--label-2", halo: false });
         x += slot;
       });
-      o.groups.forEach((q, gi) => {
+      if (!tight) o.groups.forEach((q, gi) => {
         const own = spots.filter((s) => s.gi === gi), a = own[0].x0, b = own[own.length - 1].x1;
         text(g, q.k, (a + b) / 2, foot + 33, { px, a: "center", halo: false });
       });

@@ -1176,7 +1176,7 @@
     }
     const floorHost = $("mkFloor");
     if (floorHost && UI.defer) {
-      UI.defer("floor", { when: "visible", el: floorHost, label: "The trading floor" }).then(() => {
+      UI.defer("floor", { when: LUX ? "now" : "visible", el: floorHost, label: "The trading floor" }).then(() => {
         const fundsOn = Boolean($("mk") && $("mk").dataset.funds === "on");
         const nightlyFunds = fundsOn && m && typeof m === "object" && !m.__unreadable ? m.funds || { status: "unavailable" } : null;
         const api = window.FlowsUI.floor.mount(floorHost, { universe, funds: fundsOn ? { nightly: nightlyFunds, live: null } : null });
