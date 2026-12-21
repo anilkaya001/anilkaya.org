@@ -144,22 +144,21 @@ export function rowsIn(mask, base, words, out) {
   return k;
 }
 
-export function makeRun(S) {
-  return {
-    size: 0, live: 0, masks: null, others: null, below: null, bounds: [], applied: [], without: null,
-    pass: new Uint32Array(S.words), n: 0, counts: new Uint16Array(S.cols.length * STRIDE), sectors: new Uint16Array(S.sectors.length),
-    own: new Int8Array(S.cols.length).fill(-1), rows: new Uint16Array(S.n), spare: new Uint16Array(S.n),
-  };
-}
-
 function room(run, filters, words) {
-  if (filters <= run.size) return;
+  if (filters <= run.size) return run;
   run.size = Math.max(filters, 8);
   run.masks = new Uint32Array(run.size * words);
   run.others = new Uint32Array(run.size * words);
   run.below = new Uint32Array((run.size + 1) * words);
   run.without = new Uint16Array(run.size);
+  return run;
 }
+
+export const makeRun = (S) => room({
+  size: 0, live: 0, bounds: [], applied: [], n: 0,
+  pass: new Uint32Array(S.words), counts: new Uint16Array(S.cols.length * STRIDE), sectors: new Uint16Array(S.sectors.length),
+  own: new Int8Array(S.cols.length).fill(-1), rows: new Uint16Array(S.n), spare: new Uint16Array(S.n),
+}, 8, S.words);
 
 function countColumn(col, rows, k, counts) {
   const base = col.at * STRIDE, bin = col.bin;

@@ -147,6 +147,16 @@ export const MEASURE_AT = Object.freeze(Object.fromEntries(MEASURES.map((m, i) =
 
 export const measureOf = (k) => (typeof k === "string" && Object.hasOwn(MEASURE_AT, k) ? MEASURES[MEASURE_AT[k]] : null);
 
+const KINSHIP = [
+  ["chg", "zd", "mv"], ["zd", "mv"], ["mcap", "px"], ["rsi", "bb", "sma50"], ["bb", "sma50"], ["f2", "f3"],
+  ["iv30", "sig", "atr", "rv20", "im5", "im30"], ["sig", "atr", "rv20", "im5", "im30"], ["atr", "rv20", "im5", "im30"], ["rv20", "im5", "im30"], ["im5", "im30"],
+  ["vrp", "rvr", "rv20"], ["rvr", "rv20"], ["ivp", "dIv1d", "dIv1w", "dIv1m"], ["dIv1d", "dIv1w", "dIv1m"], ["dIv1w", "dIv1m"], ["ts", "fs"],
+  ["tilt", "secDiv", "dDelta"], ["secDiv", "dDelta"], ["dGamma", "dVega"], ["gexAdv", "dex", "vanna"], ["dex", "vanna"], ["ed", "rd"],
+];
+
+export const KIN = Object.freeze(Object.fromEntries(MEASURES.map((m) => [m.k, Object.freeze(MEASURES.map((x) => x.k)
+  .filter((k) => k !== m.k && KINSHIP.some(([a, ...rest]) => (a === m.k && rest.includes(k)) || (a === k && rest.includes(m.k)))))])));
+
 export const NOT_OFFERED = Object.freeze([
   ["Dealer charm", "the feed states no unit"],
   ["The feed's variance premium", "the feed states no definition"],

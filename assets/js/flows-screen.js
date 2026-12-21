@@ -1,0 +1,506 @@
+(() => {
+  "use strict";
+  const UI = window.FlowsUI, K = UI && UI.screenKit, root = document.getElementById("sc");
+  if (!K || !root) return;
+
+  const $ = (id) => document.getElementById(id);
+  const { h, F } = UI;
+  const COOKIE = "fx_screen", KEEP = 900, SMALL = window.matchMedia("(max-width: 767.98px)"), PEEK = window.matchMedia("(min-width: 1360px)");
+  const UNIT = { usd: "$", cap: "$", pct: "%", vol: "% a year", pts: "vol pts", tpts: "points", bp: "bp", adv: "% of volume", advx: "\u00d7 volume", x: "\u00d7", rx: "\u00d7", pctl: "of 100", idx: "of 100", sess: "sessions", days: "days", tday: "typical days" };
+  const FIRST = [{ k: "mcap", d: -1 }];
+  const FIELDS = { t: "Ticker", nm: "Company", sec: "Sector" };
+
+  const state = { filters: [], draft: [], sort: FIRST.slice(), pins: [], focus: -1, x: "vrp", y: "ivp", map: false, screen: null };
+  const texts = new Map(), plain = new Map();
+  let held = null, dragging = false, late = 0, frame = 0, order = null, ordered = "", live = null, universe = null, sheet = null, tickers = null, shaped = null, shapedAt = -1;
+
+  const ctx = {
+    $, root, state, S: null, run: null, links: null, linkState: "idle", stamp: 0, nameMark: 0, liveMark: 0, kin: K.KIN,
+    phone: () => SMALL.matches,
+    peekShown: () => PEEK.matches,
+    busy: () => dragging,
+    filters: () => shown,
+    boundOf(k) { const at = shown.findIndex((f) => f.k === k); return at < 0 || !ctx.run.applied[at] ? null : ctx.run.bounds[at]; },
+    company: (i) => (UI.asset ? UI.asset.name(ctx.S.t[i]) : null),
+    sector: (i) => (ctx.S.sec[i] === K.NO_SECTOR ? null : K.sectorShort(ctx.S.sectors[ctx.S.sec[i]])),
+    unit: (k) => UNIT[K.measureOf(k).kind],
+    text: (k, i) => cached(texts, k, i, whole),
+    bare: (k, i) => cached(plain, k, i, figure),
+    said: (k, v) => K.printValue(v, k),
+    pair: (k, a, b) => { const { per } = K.measureOf(k); return a === b ? K.printValue(a / per, k) : K.printRange(k, a / per, b / per); },
+    tick: (k, c) => K.printValue(c / K.measureOf(k).per, k).replace(/ (?:pts|bp|sessions?|days?|typical days?)$/, ""),
+    why, rangeText, brush, begin, commit, revert, drop, sortBy, pin, unpin, focus, peek, add, toggleSector, inPlay, reveal, namedNow, apply,
+    named: () => K.NAMED_SCREENS.map((s) => ({ ...s, n: sizeOf(s) })),
+    shape() { if (shapedAt !== ctx.stamp) { shapedAt = ctx.stamp; shaped = K.profileOf(ctx.S, ctx.run.rows, ctx.run.n); } return shaped; },
+    liveOf: (t) => (live && live.rows.get(t)) || null,
+    liveCount: () => { if (!live) return 0; let n = 0; for (const i of live.at) if (K.holds(ctx.run.pass, i)) n++; return n; },
+    liveStamp: () => (live ? live.said : ""),
+  };
+  let shown = [], waits = [];
+
+  function cached(store, k, i, make) {
+    let list = store.get(k);
+    if (!list) { list = new Array(ctx.S.n); store.set(k, list); }
+    return list[i] || (list[i] = make(k, i));
+  }
+  const share = (v, dp, plus) => F.pct(v / 100, dp, plus);
+  function whole(k, i) {
+    const { kind, dp, per, signed } = K.measureOf(k), v = K.columnOf(ctx.S, k).cells[i] / per;
+    if (kind === "usd") return F.px(v, dp);
+    if (kind === "cap") return v > 0 ? F.money(v) : "<$50M";
+    if (kind === "pct" || kind === "vol" || kind === "adv") return share(v, dp, signed);
+    if (kind === "pts" || kind === "tpts") return F.signed(v, dp) + " pts";
+    if (kind === "bp") return F.signed(v, dp) + " bp";
+    if (kind === "advx") return F.signed(v, dp) + "\u00d7";
+    if (kind === "x" || kind === "rx") return F.px(v, dp) + "\u00d7";
+    if (kind === "tday") return signed ? F.signed(v, dp) : F.px(v, dp);
+    if (k === "ed") return due(i, v);
+    return F.int(v);
+  }
+  function figure(k, i) { return whole(k, i).replace(/^([+\u2212]?)\$/, "$1").replace(/(?:%|\u00d7| pts| bp)$/, ""); }
+  function due(i, v) {
+    const later = universe.edUnstated && universe.edUnstated[ctx.S.t[i]], day = Array.isArray(universe.ahead) && v >= 1 ? universe.ahead[v - 1] : null;
+    if (later > v) return `${F.int(v)} or ${F.int(later)}`;
+    return day ? `${F.int(v)}, ${F.day(day)}` : F.int(v);
+  }
+  function why(k, i) {
+    if (k === "ed") return "no report date";
+    if (k === "rd") return "no report with a stated hour";
+    const m = K.measureOf(k), from = (m.from || []).find((x) => !(K.columnOf(ctx.S, x).cells[i] === K.columnOf(ctx.S, x).cells[i]));
+    if (from === "sig" || k === "sig" || k === "f2" || k === "f3") return "too little price history";
+    return "the feed gave no value";
+  }
+
+  function rangeText(k) {
+    const at = shown.findIndex((f) => f.k === k), f = shown[at], b = ctx.run.bounds[at], { per } = K.measureOf(k);
+    if (!f || !b) return "";
+    if (f.kind === "top") return `${f.side === "bottom" ? "bottom" : "top"} ${f.n || F.px(f.p, f.p % 1 ? 1 : 0) + "%"}, ${f.side === "bottom" ? "to" : "from"} ${K.printValue((f.side === "bottom" ? b.hi : b.lo) / per, k)}`;
+    if (f.lo !== null && f.hi !== null) return K.printRange(k, f.lo, f.hi);
+    return f.lo !== null ? `${f.loOpen ? "over" : "from"} ${K.printValue(f.lo, k)}` : `${f.hiOpen ? "under" : "to"} ${K.printValue(f.hi, k)}`;
+  }
+
+  function inPlay() {
+    const out = [];
+    for (const f of shown) if (f.k && !out.includes(f.k)) out.push(f.k);
+    for (const { k } of state.sort) if (K.measureOf(k) && !out.includes(k) && !(state.sort.length === 1 && k === "mcap" && state.sort === FIRST)) out.push(k);
+    for (const k of state.pins) if (!out.includes(k)) out.push(k);
+    return out.filter((k) => K.columnOf(ctx.S, k).open);
+  }
+
+  const rail = K.parts.rail(ctx), table = K.parts.table(ctx), pane = K.parts.peek(ctx);
+
+  function compute() {
+    if (!ctx.S) return;
+    shown = K.mergeFilters(state.filters, state.draft);
+    ctx.run = K.runScreen(ctx.S, shown, ctx.run || K.makeRun(ctx.S), ctx.links);
+    ctx.stamp++;
+    const key = JSON.stringify(state.sort) + ctx.nameMark;
+    if (key !== ordered) { ordered = key; order = K.orderOf(ctx.S, state.sort, sortTexts); }
+  }
+  let sortTexts;
+
+  function paint(keep) {
+    if (!ctx.S) return;
+    compute();
+    rail.paint();
+    table.show(K.rowsOf(order, ctx.run.pass), keep);
+    count();
+    chips();
+    pane.paint();
+    if (scatter) scatter.paint();
+    waits.forEach((f) => f());
+    waits = [];
+  }
+  const ask = (keep) => { if (frame) return; frame = requestAnimationFrame(() => { frame = 0; paint(keep); }); };
+
+  function count() {
+    const n = ctx.run.n, all = ctx.S.n, [b, s] = $("scCount").children, text = F.int(n);
+    if (b.textContent !== text) b.textContent = text;
+    const rest = n === all && !shown.length ? "names" : `of ${F.int(all)} names`;
+    if (s.textContent !== rest) s.textContent = rest;
+    if (sheet) $("scSheetC").textContent = `${text} ${rest}`;
+    const none = $("scNone");
+    none.hidden = n > 0;
+    if (!n) empty(none);
+    clearTimeout(late);
+    late = setTimeout(() => { $("scStatus").textContent = `${text} ${rest}${shown.length ? " pass" : ""}.`; }, 700);
+  }
+
+  function empty(none) {
+    const best = shown.map((f, j) => [f, ctx.run.without[j]]).sort((a, b) => b[1] - a[1])[0];
+    none.replaceChildren(h("p", null, h("b", null, "No name passes every filter.")), best && best[1] ? h("button", { type: "button", class: "fm-act", onclick: () => remove(K.filterId(best[0])) }, `Without \u201c${K.printFilter(best[0])}\u201d, ${F.int(best[1])} ${best[1] === 1 ? "does" : "do"}`) : h("button", { type: "button", class: "fm-act", onclick: clear }, "Clear every filter"));
+  }
+
+  let chipped = "";
+  function chips() {
+    const box = $("scChips"), draft = new Set(state.draft.map(K.filterId));
+    const key = JSON.stringify([shown, [...draft], [...ctx.run.without.subarray(0, shown.length)], ctx.run.n, ctx.run.applied]);
+    if (key === chipped) return;
+    chipped = key;
+    const had = box.contains(document.activeElement) ? document.activeElement.closest(".sc-chip") : null, id = had && had.dataset.id;
+    if (!shown.length) { box.dataset.kind = "named"; box.replaceChildren(h("p", { class: "sc-hint" }, "Drag across any histogram, or type the question above."), ...K.NAMED_SCREENS.map(pill)); return; }
+    box.dataset.kind = "chips";
+    box.replaceChildren(...shown.map((f, j) => {
+      const key2 = K.filterId(f), text = K.printFilter(f), more = ctx.run.without[j] - ctx.run.n, on = ctx.run.applied[j];
+      const say = h("button", { type: "button", class: "sc-ct", title: on ? "Change this filter in words" : off(f), onclick: () => edit(f) }, text, on && more > 0 ? h("small", { title: `${F.int(more)} more without this filter` }, "+" + F.int(more)) : null);
+      const x = h("button", { type: "button", class: "sc-cx", "aria-label": `Remove ${text}`, onclick: () => remove(key2) }, UI.glyph("x"));
+      return h("span", { class: "ui-tag sc-chip", "data-id": key2, "data-draft": draft.has(key2) ? "" : null, "data-off": on ? null : "" }, say, x);
+    }), h("button", { type: "button", class: "sc-link sc-clear", onclick: clear }, "Clear"));
+    if (id) { const same = [...box.children].find((c) => c.dataset.id === id); (same ? same.querySelector(".sc-ct") : $("scQ")).focus(); }
+  }
+  const off = (f) => (f.kind === "near" ? (ctx.linkState === "loading" ? "Related names are loading." : "Related names did not load, so this filter is not applied.") : "This measure was not published tonight, so the filter is not applied.");
+
+  const named = new Map();
+  function read(q) { return K.parseQuery(q, { tickers }); }
+  function sizeOf(s) {
+    if (!named.has(s.id)) named.set(s.id, K.runScreen(ctx.S, read(s.q).filters).n);
+    return named.get(s.id);
+  }
+  const pill = (s) => h("button", { type: "button", class: "ui-tag sc-pill", title: s.why, onclick: () => apply(s) }, s.name, h("small", null, F.int(sizeOf(s))));
+  function apply(s) {
+    state.filters = read(s.q).filters;
+    state.sort = parseSort(s.sort);
+    state.draft = [];
+    state.focus = -1;
+    setWords("");
+    commit();
+    const lead = state.filters.find((f) => f.k);
+    if (lead) reveal(lead.k);
+  }
+  function namedNow() {
+    const q = K.printQuery(shown);
+    return K.NAMED_SCREENS.find((s) => K.printQuery(read(s.q).filters) === q) || null;
+  }
+
+  function begin() { held = state.filters; dragging = true; if (state.draft.length) settleDraft(); }
+  function brush(k, lo, hi) {
+    const at = state.filters.findIndex((f) => f.k === k), f = lo === null && hi === null ? null : { kind: "range", k, lo, hi, loOpen: false, hiOpen: false };
+    const next = state.filters.slice();
+    if (f && at >= 0) next[at] = f; else if (f) next.push(f); else if (at >= 0) next.splice(at, 1);
+    state.filters = next;
+    write(false);
+    ask(false);
+  }
+  function commit(quiet) { dragging = false; held = null; write(true, quiet); ask(false); }
+  function revert() { if (held) state.filters = held; held = null; dragging = false; write(false); ask(false); }
+  function drop(k) { remove(k); }
+  function remove(id) {
+    state.filters = state.filters.filter((f) => K.filterId(f) !== id);
+    if (state.draft.some((f) => K.filterId(f) === id)) { state.draft = []; setWords(""); }
+    commit();
+  }
+  function clear() { state.filters = []; state.draft = []; setWords(""); commit(); $("scQ").focus(); }
+  function add(list) { state.filters = K.mergeFilters(state.filters, list); commit(); }
+  function edit(f) {
+    const id = K.filterId(f);
+    state.filters = state.filters.filter((x) => K.filterId(x) !== id);
+    setWords(K.printFilter(f));
+    typed();
+    const q = $("scQ");
+    q.focus();
+    q.select();
+  }
+  function toggleSector(name) {
+    const f = state.filters.find((x) => x.kind === "sector"), all = ctx.S.sectors, now = !f ? [] : f.in ? f.in.slice() : all.filter((s) => !f.out.includes(s));
+    const next = now.includes(name) ? now.filter((s) => s !== name) : [...now, name];
+    state.filters = state.filters.filter((x) => x.kind !== "sector");
+    if (next.length && next.length < all.length) state.filters.push(next.length > all.length - 4 ? { kind: "sector", out: all.filter((s) => !next.includes(s)) } : { kind: "sector", in: all.filter((s) => next.includes(s)) });
+    commit();
+  }
+
+  function sortBy(k, multi) {
+    const at = state.sort.findIndex((x) => x.k === k), m = K.measureOf(k), first = m ? m.first : 1, now = at >= 0 ? state.sort[at].d : 0;
+    const next = { k, d: now ? -now : first };
+    if (multi && state.sort.length) state.sort = at >= 0 ? state.sort.map((x, j) => (j === at ? next : x)) : [...state.sort, next].slice(0, 4);
+    else state.sort = [at === 0 && state.sort.length === 1 ? next : { k, d: at === 0 ? now : first }];
+    if (m && !["px", "chg"].includes(k) && !state.pins.includes(k)) state.pins = [...state.pins, k].slice(-8);
+    commit();
+  }
+  function pin(k) { if (!state.pins.includes(k)) { state.pins = [...state.pins, k].slice(-8); commit(); } }
+  function unpin(k) { state.pins = state.pins.filter((x) => x !== k); state.sort = state.sort.filter((x) => x.k !== k); if (!state.sort.length) state.sort = FIRST.slice(); commit(); }
+  function reveal(k) { rail.reveal(k); }
+
+  function focus(i) {
+    state.focus = i;
+    pane.paint();
+    table.paint();
+    if (scatter) scatter.paint();
+  }
+
+  const setWords = (text) => { $("scQ").value = text; $("scQx").hidden = !text; shut(); say(null); };
+  function say(got) {
+    const box = $("scSaid"), left = got && got.left[0];
+    box.dataset.kind = left ? (left.open ? "open" : "bad") : "";
+    const text = left ? (left.open ? left.say || "" : `\u201c${left.text}\u201d is not understood. ${left.say || ""}`.trim()) : got ? got.notes.join(" ") : "";
+    if (box.textContent !== text) box.textContent = text;
+  }
+  function typed() {
+    const q = $("scQ").value, got = read(q);
+    $("scQx").hidden = !q;
+    state.draft = got.filters;
+    say(got);
+    offer(q, got);
+    ask(false);
+    return got;
+  }
+  function settleDraft() {
+    const got = read($("scQ").value);
+    state.filters = K.mergeFilters(state.filters, got.filters);
+    if (got.sort) state.sort = got.sort;
+    state.draft = [];
+    const rest = got.left.map((l) => l.text).join(", ");
+    $("scQ").value = rest;
+    $("scQx").hidden = !rest;
+    say(rest ? { left: got.left.map((l) => ({ ...l, open: false })), notes: [] } : got);
+    return got;
+  }
+
+  let options = [], picked = -1;
+  const list = $("scSug");
+  function shut() { options = []; picked = -1; list.hidden = true; list.replaceChildren(); const q = $("scQ"); q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); }
+  function offer(q, got) {
+    const tail = K.tailOf(q, got), out = [];
+    if (tail.text && ctx.S) {
+      const up = tail.text.trim().toUpperCase(), row = ctx.S.at.get(up);
+      if (row !== undefined) out.push({ text: up, hint: ctx.company(row) || "", go: row });
+      const last = got.left[got.left.length - 1], bare = K.suggest(tail.text, 6);
+      const whole2 = last && last.open && bare.length === 1 && bare[0].k ? bare[0].k : null, m = whole2 && K.columnOf(ctx.S, whole2);
+      if (m && m.open) {
+        const at = (p) => m.sorted[Math.min(m.n - 1, Math.max(0, Math.round(p * (m.n - 1))))] / m.m.per, low = m.m.label;
+        for (const [text, hint] of [[`${low} under ${K.printValue(at(0.1), m.k)}`, "the lowest tenth"], [`${low} over ${K.printValue(at(0.9), m.k)}`, "the highest tenth"], [`Top 10% ${low[1] === low[1].toLowerCase() ? low[0].toLowerCase() + low.slice(1) : low}`, "by rank"]]) out.push({ text, hint });
+      } else for (const s of bare) {
+        const col = s.k ? K.columnOf(ctx.S, s.k) : null;
+        if (col && !col.open) continue;
+        out.push({ text: s.text, hint: s.k ? K.measureOf(s.k).sub : s.kind === "sector" ? "sector" : "", more: Boolean(s.k) });
+      }
+    }
+    if (!out.length) { shut(); return; }
+    options = out.map((o) => ({ ...o, at: tail.at }));
+    picked = -1;
+    list.hidden = false;
+    list.replaceChildren(...options.map((o, j) => {
+      const li = h("li", { class: "ui-exp-i", role: "option", id: "scO" + j, "aria-selected": "false" }, h("span", null, o.text), h("small", null, o.go !== undefined ? (o.hint ? o.hint + ", show it" : "show it") : o.hint));
+      li.addEventListener("pointerdown", (e) => { e.preventDefault(); take(j); });
+      return li;
+    }));
+    $("scQ").setAttribute("aria-expanded", "true");
+  }
+  function choose(j) {
+    picked = j;
+    [...list.children].forEach((li, at) => li.setAttribute("aria-selected", String(at === j)));
+    const q = $("scQ");
+    if (j < 0) q.removeAttribute("aria-activedescendant"); else { q.setAttribute("aria-activedescendant", "scO" + j); list.children[j].scrollIntoView({ block: "nearest" }); }
+  }
+  function take(j) {
+    const o = options[j], q = $("scQ");
+    if (o.go !== undefined) { state.draft = []; setWords(""); show(o.go); return; }
+    q.value = q.value.slice(0, o.at) + o.text + (o.more ? " " : "");
+    q.focus();
+    q.setSelectionRange(q.value.length, q.value.length);
+    typed();
+    if (!o.more) shut();
+  }
+  function show(i) { ask(true); waits.push(() => { focus(i); table.reveal(i); if (!PEEK.matches) peek(true); }); }
+
+  $("scQ").addEventListener("input", typed);
+  $("scQ").addEventListener("focus", () => { if ($("scQ").value) typed(); });
+  $("scQ").addEventListener("blur", () => { shut(); if ($("scQ").value && state.draft.length) { settleDraft(); commit(); } });
+  $("scQ").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" && options.length) { e.preventDefault(); choose((picked + 1) % options.length); return; }
+    if (e.key === "ArrowUp" && options.length) { e.preventDefault(); choose(picked <= 0 ? options.length - 1 : picked - 1); return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); $("scT").focus(); return; }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (picked >= 0) { take(picked); return; }
+      if (options.length && options[0].go !== undefined && !state.draft.length) { take(0); return; }
+      shut();
+      if ($("scQ").value.trim()) { const got = settleDraft(), last = got.filters.filter((f) => f.k).pop(); commit(); if (last) reveal(last.k); }
+      return;
+    }
+    if (e.key === "Escape") { if (!list.hidden) { e.preventDefault(); shut(); return; } if ($("scQ").value) { e.preventDefault(); state.draft = []; setWords(""); ask(false); } }
+  });
+  $("scQx").addEventListener("click", () => { state.draft = []; setWords(""); ask(false); $("scQ").focus(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
+    const t = e.target instanceof Element ? e.target : null;
+    if (t && t.closest("input, textarea, select, [contenteditable]")) return;
+    e.preventDefault();
+    $("scQ").focus();
+  });
+
+  const parseSort = (text) => String(text || "").split(",").map((x) => x.split(":")).filter(([k, d]) => (K.measureOf(k) || Object.hasOwn(FIELDS, k)) && (d === "1" || d === "-1")).slice(0, 4).map(([k, d]) => ({ k, d: Number(d) }));
+  const isFirst = () => state.sort.length === 1 && state.sort[0].k === "mcap" && state.sort[0].d === -1;
+  const enc = (s) => encodeURIComponent(s).replace(/%20/g, "+").replace(/%2C/g, ",").replace(/%3A/g, ":").replace(/%24/g, "$");
+  function address() {
+    const out = [], q = K.printQuery(state.filters);
+    if (q) out.push("q=" + enc(q));
+    if (!isFirst()) out.push("sort=" + state.sort.map((x) => x.k + ":" + x.d).join(","));
+    if (state.pins.length) out.push("cols=" + state.pins.join(","));
+    if (state.map) out.push("x=" + state.x, "y=" + state.y);
+    return out.join("&");
+  }
+  let wrote = null;
+  function write(push) {
+    const next = address();
+    if (next === wrote) return;
+    const url = location.pathname + location.search + (next ? "#" + next : "");
+    if (push) { history.pushState(null, "", url); wrote = next; keep(next); } else if (!dragging) { history.replaceState(null, "", url); wrote = next; }
+  }
+  function keep(text) { try { document.cookie = COOKIE + "=" + (text && text.length <= KEEP ? encodeURIComponent(text) + "; Max-Age=31536000" : "; Max-Age=0") + "; Path=/flows; SameSite=Lax"; } catch (_) { return; } }
+  function kept() { const m = /(?:^|;\s*)fx_screen=([^;]*)/.exec(document.cookie || ""); try { return m ? decodeURIComponent(m[1]) : ""; } catch (_) { return ""; } }
+  function restore(text) {
+    const p = new URLSearchParams(text), got = read(p.get("q") || ""), sort = parseSort(p.get("sort"));
+    state.filters = got.filters;
+    state.sort = sort.length ? sort : FIRST.slice();
+    state.pins = String(p.get("cols") || "").split(",").filter((k, j, a) => K.measureOf(k) && a.indexOf(k) === j).slice(0, 8);
+    const x = p.get("x"), y = p.get("y");
+    state.map = Boolean(K.measureOf(x) && K.measureOf(y));
+    if (state.map) { state.x = x; state.y = y; }
+    state.draft = [];
+    $("scQ").value = got.left.map((l) => l.text).join(", ");
+    $("scQx").hidden = !$("scQ").value;
+    say(got.left.length ? got : null);
+    wrote = address();
+  }
+  const fromHash = () => { restore(location.hash.slice(1)); toggleMap(state.map, true); ask(false); };
+  window.addEventListener("popstate", fromHash);
+
+  let scatter = null;
+  function toggleMap(on, quiet) {
+    state.map = on;
+    $("scMap").setAttribute("aria-pressed", String(on));
+    $("scMapP").hidden = !on;
+    root.toggleAttribute("data-map", on);
+    if (!quiet) write(true);
+    if (!on) { if (scatter) scatter.close(); return; }
+    if (scatter) { scatter.open(); return; }
+    UI.defer("screen-map", { when: "now", el: $("scMapP"), label: "the scatter" }).then(() => { if (!K.parts.scatter) return; scatter = K.parts.scatter(ctx); if (state.map && ctx.S) scatter.open(); });
+  }
+  $("scMap").addEventListener("click", () => { toggleMap(!state.map); ask(true); });
+  Object.assign(ctx, { ask, write, toggleMap, axes(x, y) { state.x = x; state.y = y; write(true); ask(true); }, both(keys, list2) { state.filters = K.mergeFilters(state.filters.filter((f) => !keys.includes(f.k)), list2); commit(); }, show: (i) => table.reveal(i) });
+
+  function openSheet(kind, title) {
+    const d = $("scSheet"), body = $("scSheetB");
+    sheet = kind;
+    d.dataset.kind = kind;
+    $("scSheetT").textContent = title;
+    $("scSheetC").textContent = "";
+    if (kind === "rail") { body.replaceChildren($("scIdx"), $("scMs")); count(); } else body.replaceChildren(pane.node);
+    if (!d.open) d.showModal();
+    if (kind !== "rail") { pane.paint(); body.scrollTop = 0; }
+  }
+  $("scSheet").addEventListener("close", () => {
+    if (sheet === "rail") $("scRail").append($("scIdx"), $("scMs"));
+    sheet = null;
+    seat();
+  });
+  $("scSheetX").addEventListener("click", () => $("scSheet").close());
+  $("scSheet").addEventListener("click", (e) => { if (e.target === $("scSheet")) $("scSheet").close(); });
+  $("scMeas").addEventListener("click", () => openSheet("rail", "Measures"));
+  function peek(force) {
+    if (!force || PEEK.matches || !ctx.S) return;
+    openSheet("peek", "");
+  }
+  function seat() { if (PEEK.matches && !sheet) { const a = $("scPeek"); if (!a.contains(pane.node)) a.replaceChildren(pane.node); if (ctx.S) pane.paint(); } }
+  PEEK.addEventListener("change", () => { if (PEEK.matches && sheet === "peek") $("scSheet").close(); seat(); });
+
+  const row = (title, sub, end, on) => { const b = h("button", { type: "button", class: "ui-exp-i sc-row" }, h("span", null, h("b", null, title), sub ? h("small", null, sub) : null), end === null ? null : h("em", null, end)); b.addEventListener("click", () => { UI.closeInfo(); on(); }); return b; };
+  $("scNamed").addEventListener("click", (e) => {
+    if (!ctx.S) return;
+    UI.openInfo(e.currentTarget, { title: "Screens", node: h("div", { class: "sc-menu" }, ...K.NAMED_SCREENS.map((s) => row(s.name, s.why, F.int(sizeOf(s)), () => apply(s)))) });
+  });
+  $("scSort").addEventListener("click", (e) => {
+    if (!ctx.S) return;
+    const now = state.sort[0];
+    UI.openInfo(e.currentTarget, { title: "Sort by", node: h("div", { class: "sc-menu" }, ...K.MEASURES.filter((m) => K.columnOf(ctx.S, m.k).open).map((m) => row(m.label, m.sub, now.k === m.k ? (now.d < 0 ? "high first" : "low first") : null, () => sortBy(m.k, false)))) });
+  });
+  const copied = (text, done) => navigator.clipboard.writeText(text).then(() => UI.announce(done), () => UI.announce("The browser refused to copy.")).then(() => { $("scCopy").toggleAttribute("data-done", true); setTimeout(() => $("scCopy").removeAttribute("data-done"), 1200); });
+  $("scCopy").addEventListener("click", (e) => {
+    if (!ctx.S) return;
+    const names = [...K.rowsOf(order, ctx.run.pass)].map((i) => ctx.S.t[i]);
+    UI.openInfo(e.currentTarget, { title: "Copy", node: h("div", { class: "sc-menu" },
+      row("A link to this screen", "Filters, sort and columns travel in the address.", null, () => copied(location.href, "The link is copied.")),
+      row(`The ${F.int(names.length)} ${names.length === 1 ? "ticker" : "tickers"}`, "In the table's order, separated by commas.", null, () => copied(names.join(", "), "The tickers are copied.")),
+      row("The question in words", K.printQuery(shown) || "No filter is set.", null, () => copied(K.printQuery(shown), "The words are copied."))) });
+  });
+
+  function wait(text, again) {
+    root.dataset.state = again ? "failed" : "pending";
+    $("scNone").hidden = false;
+    $("scNone").replaceChildren(h("p", null, h("b", null, text)), again ? h("button", { type: "button", class: "fm-act", onclick: () => { $("scNone").replaceChildren(h("p", null, "Loading the nightly universe\u2026")); root.dataset.state = "loading"; load(); } }, "Retry") : null);
+    $("scStatus").textContent = text;
+  }
+
+  function setLive(body) {
+    const was = live ? live.said : "";
+    live = null;
+    const f = body && body.status !== "pending" && Array.isArray(body.fields) && body.rows ? body.fields : null, px = f ? f.indexOf("px") : -1, chg = f ? f.indexOf("chg") : -1;
+    if (f && px >= 0 && typeof body.session === "string" && body.session > universe.sessionDate) {
+      const rows = new Map(), at = [];
+      for (const [t, r] of Object.entries(body.rows)) if (ctx.S.at.has(t) && r[px] > 0) { rows.set(t, { px: r[px], chg: Number.isFinite(r[chg]) ? r[chg] : null }); at.push(ctx.S.at.get(t)); }
+      if (rows.size) live = { rows, at, said: F.time(body.readAt || body.__updatedAt) };
+    }
+    if (live || was) { ctx.liveMark++; table.layout(); pane.paint(); stamp(); }
+  }
+
+  function stamp() {
+    const day = F.day(universe.sessionDate), read2 = universe.generatedAt ? F.time(universe.generatedAt) : "";
+    $("scStamp").replaceChildren(h("span", null, "Close of ", h("b", null, day)), read2 ? h("span", { class: "r" }, ` \u00b7 read ${read2}`) : "");
+  }
+
+  function begun(u) {
+    universe = u;
+    ctx.S = K.openScreen(u);
+    if (!ctx.S) { wait("The nightly universe holds no names."); return; }
+    tickers = ctx.S.at;
+    sortTexts = ctx.S.text;
+    root.dataset.state = "ok";
+    rail.open();
+    restore(location.hash.length > 1 ? location.hash.slice(1) : kept());
+    if (location.hash.length <= 1 && wrote) history.replaceState(null, "", location.pathname + location.search + "#" + wrote);
+    stamp();
+    seat();
+    if (state.filters.some((f) => f.kind === "near")) related();
+    paint(false);
+    if (state.map) toggleMap(true, true);
+    if (UI.freshness) UI.freshness({ sessionDate: u.sessionDate, generatedAt: u.generatedAt, source: "universe", primary: true });
+    if (UI.asset) UI.asset.load().then(() => { ctx.nameMark++; sortTexts = K.withNames(ctx.S, ctx.S.t.map((t) => UI.asset.name(t))); table.refresh(); ask(true); });
+    const later = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+    later(() => { related(); watch(); });
+  }
+
+  function related() {
+    if (ctx.linkState !== "idle") return;
+    ctx.linkState = "loading";
+    fetch("/api/flows/relations", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((rel) => {
+      ctx.links = K.linkScreen(ctx.S, rel);
+      ctx.linkState = ctx.links ? "ok" : "failed";
+      chipped = "";
+      ask(true);
+    });
+  }
+
+  function watch() {
+    UI.defer("screen-live", { when: "now" }).then(() => {
+      const kit = window.FlowsUI;
+      if (!kit.liveBody || !kit.heartbeat) return;
+      const get = () => fetch("/api/flows/lk?k=strips", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then((env) => { if (env) setLive(kit.liveBody(env, "strips")); }).catch(() => null);
+      get().then(() => kit.heartbeat({ keys: ["strips"], page: "other", onChange: get }));
+    });
+  }
+
+  function load() {
+    fetch("/api/flows/universe", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then((r) => { if (!r.ok) throw Error(String(r.status)); return r.json(); })
+      .then((u) => ({ u }), () => ({ u: null }))
+      .then(({ u }) => {
+        if (!u) wait("The nightly universe did not load.", true);
+        else if (u.status === "pending") wait("The nightly universe has not been written yet.");
+        else if (u.status !== "ok") wait("The nightly universe holds no names.");
+        else begun(u);
+      });
+  }
+
+  window.matchMedia("(forced-colors: active)").addEventListener("change", () => { rail.recolor(); if (scatter) scatter.recolor(); });
+  load();
+})();

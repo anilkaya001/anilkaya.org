@@ -9,6 +9,7 @@ import { ledgerBody, LEDGER_DESCRIPTION, LEDGER_STYLES, LEDGER_SCRIPTS } from ".
 import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_STYLES, POSITIONING_SCRIPTS } from "./flows-page-positioning.js";
 import { HORIZON_SESSIONS } from "./flows-horizon.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
+import { screenBody, SCREEN_DESCRIPTION, SCREEN_STYLES, SCREEN_SCRIPTS } from "./flows-page-screen.js";
 import { COPY as VD_COPY } from "./flows-voldesk-copy.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
 import { NIGHT_GROUPS, changeTag, nightChip, nightSaid } from "./flows-neuron-night.js";
@@ -47,6 +48,7 @@ export const FIRST_READS = Object.freeze({
   watch: reads("board?side=watch", "scoretrack"),
   market: reads("flowalerts", "market", "sectors", "movers", "pulse", "board?side=long", "board?side=short", "regime", "universe", "lk?k=market,breadth,vol,strips"),
   moves: reads("universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap"),
+  screen: reads("universe", "names"),
   ticker: reads("card?t={t}", "summary?t={t}", "card-x?t={t}", "hist?t={t}"),
 });
 const early = (key) => (FIRST_READS[key] ? `<script id="fxEarly" src="${v("/assets/js/flows-early.js")}" data-reads="${FIRST_READS[key].join(" ")}"></script>\n` : "");
@@ -114,6 +116,7 @@ const GLYPHS = {
   market: '<path d="M5 19.5v-5M10 19.5V9M15 19.5v-7.5M20 19.5V5.5"/>',
   unusual: '<path d="M13.2 3 5.5 13.4h6L10.8 21l7.7-10.4h-6z"/>',
   flask: '<path d="M9.5 3.5h5M10.5 3.5v5.6L5.4 17.6A2 2 0 0 0 7.1 20.5h9.8a2 2 0 0 0 1.7-2.9l-5.1-8.5V3.5"/><path d="M7.6 14.5h8.8"/>',
+  sliders: '<path d="M4 7h8.5M17.5 7H20M4 12h2.5M11.5 12H20M4 17h6.5M15.5 17H20"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="13" cy="17" r="2.2"/>',
   layers: '<path d="M12 4 3.5 8.4 12 12.8l8.5-4.4z"/><path d="M3.5 12.4 12 16.8l8.5-4.4"/><path d="M3.5 16.2 12 20.6l8.5-4.4"/>',
   bubble: '<path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 17h-6.2l-4.3 3.4V17H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 5z"/>',
   track: '<path d="M3 13h3.2l2.3-6 3.4 11 3.2-8.5 1.9 3.5H21"/>',
@@ -172,6 +175,7 @@ export const FLOWS_NAV = [
   { group: "Boards", id: "railBoards", items: [
     { key: "long", href: "/flows/long/", label: "Bullish", glyph: "long", count: true },
     { key: "short", href: "/flows/short/", label: "Bearish", glyph: "short", count: true },
+    { key: "screen", href: "/flows/screen/", label: "Screener", glyph: "sliders", switched: true },
   ] },
   { group: "Market", id: "railMarket", items: [
     { key: "market", href: "/flows/market/", label: "Market", glyph: "market" },
@@ -522,7 +526,7 @@ ${body}
 </body>
 </html>`;
 
-export function aboutPage({ positioning = false, waterfall = false } = {}) {
+export function aboutPage({ positioning = false, waterfall = false, screen = false } = {}) {
   return doc("Flows — About", "What Flows is: options-flow research for US equities, what it promises about its figures, and what it is not.", `
   <header class="fx-doc-h">
     <span class="fx-mark" aria-hidden="true">&#949;</span>
@@ -547,7 +551,8 @@ export function aboutPage({ positioning = false, waterfall = false } = {}) {
     <ul>
       <li><strong>Home.</strong> The session on one screen: the tide, the leaders on each side, what the feed flagged, what changed and who reports next.</li>${waterfall ? `
       <li><strong>Waterfall.</strong> Option prints scored the moment they print, by a stated rule: bought on the ask side, out of the money, inside sixty days, larger than the open interest, on a single stock with no earnings report before it expires. A flag is a shape in the prints, not a claim about who traded or why. When a cluster of flags reaches the strong line, the Neuron writes a short note on it; the site prints every figure in it, and the note says whether a model or the rule worded it.</li>` : ""}
-      <li><strong>Boards.</strong> The names whose option flow leans bullish or bearish for the session, and the names that nearly qualified (the Watchlist).</li>
+      <li><strong>Boards.</strong> The names whose option flow leans bullish or bearish for the session, and the names that nearly qualified (the Watchlist).</li>${screen ? `
+      <li><strong>Screener.</strong> Every name in the nightly universe against every measure Flows stores: drag across a histogram, or type the question in words, and the count, the table and the other histograms answer at once. It prints back what it understood and names the words it did not.</li>` : ""}
       <li><strong>Market.</strong> The session tide, breadth, sectors, index ETFs, expiries and volatility, with the market-wide feeds.</li>
       <li><strong>Moves.</strong> Every name's move today against its own typical day and against the day its options implied, with how often a move that size has happened in the last year, and each sector&#39;s median move beside the list of names.</li>
       <li><strong>Rotation.</strong> Twelve funds placed by price against each other: how far each sits from its own norm and how fast that gap is moving, from stored daily closes. A state is named only when every window agrees.</li>
@@ -1598,6 +1603,20 @@ export function macroPage({ username = "", live = false } = {}) {
   });
 }
 
+export function screenPage({ username = "" } = {}) {
+  return flowsDocument({
+    title: "Screener",
+    description: SCREEN_DESCRIPTION,
+    active: "screen",
+    username,
+    chrome: false,
+    styles: SCREEN_STYLES,
+    scripts: SCREEN_SCRIPTS,
+    first: "screen",
+    body: screenBody(glyph, v),
+  });
+}
+
 export function positioningPage({ username = "", now = Date.now() } = {}) {
   return flowsDocument({
     title: "Positioning",
@@ -2038,7 +2057,7 @@ const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css
 
 export const DESIGN_PAGES = Object.freeze([
   "flows2", "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
-  "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "desk", "waterfall", "login", "doc",
+  "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "desk", "waterfall", "screen", "login", "doc",
 ]);
 
 export function designPageOf(html) {
@@ -2133,10 +2152,19 @@ export function fallNav(html, on, slug) {
   return html.replace(FALL_NAV_ANCHOR, () => "\n      " + FALL_NAV_ITEM + FALL_NAV_ANCHOR);
 }
 
+const SCREEN_NAV_ANCHOR = '\n    </div>\n    <p class="rail-group" id="railMarket">';
+const SCREEN_NAV_ITEM = `<a href="/flows/screen/" data-screen-nav>${glyph("sliders")}<span class="rail-label">Screener</span></a>`;
+
+export function screenNav(html, on, slug) {
+  if (typeof html !== "string" || on !== true || slug === "screen") return html;
+  if (html.includes("data-screen-nav") || !html.includes(SCREEN_NAV_ANCHOR)) return html;
+  return html.replace(SCREEN_NAV_ANCHOR, () => "\n      " + SCREEN_NAV_ITEM + SCREEN_NAV_ANCHOR);
+}
+
 export const FLOWS_PAGES = {
   atlasPage,
   loginPage, aboutPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
   politicalPage, positioningPage,
-  tickerPage, unusualPage, movesPage, rotationPage, flows2Page, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
+  tickerPage, unusualPage, movesPage, rotationPage, flows2Page, flowlabPage, ledgerPage, macroPage, screenPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
 };
 

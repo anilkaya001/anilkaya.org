@@ -9,7 +9,7 @@ const GROUPS = [
   },
   {
     id: "screener", title: "Screener", detail: "Find names of interest and return to your watchlist.",
-    links: [["Bullish board", "/flows/long/"], ["Bearish board", "/flows/short/"], ["Watchlist", "/flows/watch/"], ["Moves", "/flows/moves/", "hasMoves"]],
+    links: [["Screener", "/flows/screen/", "hasScreen"], ["Bullish board", "/flows/long/"], ["Bearish board", "/flows/short/"], ["Watchlist", "/flows/watch/"], ["Moves", "/flows/moves/", "hasMoves"]],
   },
   {
     id: "name", title: "Name", detail: "Open the price, flow, exposure and volatility views for a listing.",
