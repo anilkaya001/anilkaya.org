@@ -1223,7 +1223,7 @@
     if (c.next !== null) s("rect", { x: f1(rows.length * slot + (slot - bw) / 2), y: f1(y(c.next)), width: f1(bw), height: f1(foot - y(c.next)), class: "ftl-next" }, svg);
     say(svg, 0, H - 2, c.parts.of ? c.parts.beat + " of " + c.parts.of + " beat it" : "Last " + rows.length + " reports");
     if (c.next !== null) say(svg, W, H - 2, "next", "end");
-    else if (rows.some((r) => r.em !== null) && W > 150) { say(svg, W, H - 2, "priced", "end"); s("rect", { x: f1(W - 50), y: f1(H - 6), width: 11, height: 1.4, class: "ftl-priced" }, svg); }
+    else if (rows.some((r) => r.em !== null) && W > 124) { say(svg, W, H - 2, "priced", "end"); s("rect", { x: f1(W - 50), y: f1(H - 6), width: 11, height: 1.4, class: "ftl-priced" }, svg); }
     return svg;
   }
   function luxYear(c, W, H) {
@@ -1562,7 +1562,7 @@
       if (WIDE) grid.querySelectorAll(".ftg-card").forEach((el, i) => {
         const box = el.querySelector(".ftg-cb"), svg = box && (box.querySelector("svg") || (roomy() && list[i].trail));
         if (!svg) return;
-        const w = Math.max(CARD_W, Math.floor(box.clientWidth)), t = box.hasAttribute("data-tall") ? Math.min(roomy() ? CARD_TALL + 90 : CARD_TALL, Math.max(CARD_H, Math.floor(box.clientHeight) - 2)) : CARD_H;
+        const w = Math.max(LUX ? 120 : CARD_W, Math.floor(box.clientWidth)), t = box.hasAttribute("data-tall") ? Math.min(roomy() ? CARD_TALL + 90 : CARD_TALL, Math.max(CARD_H, Math.floor(box.clientHeight) - 2)) : CARD_H;
         if (w !== CARD_W || t !== CARD_H) box.replaceChildren(cardChart(list[i], w, t));
       });
       apply();
