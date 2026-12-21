@@ -91,7 +91,7 @@
       rest();
       cv.ask();
     }
-    const label = (n) => (n.short || n.label);
+    const label = (x) => (G.layers[x.col] === 0 ? LUX.sector(x.n.label) : x.n.short || x.n.label);
     const lean = (n) => { const b = n.bull / (n.bull + n.bear || 1); return b >= 0.5 ? pct(b) + " bullish" : pct(1 - b) + " bearish"; };
     function rest() {
       if (!M || !M.total) { say.textContent = ""; return; }
@@ -183,7 +183,7 @@
           }
           g.fillStyle = css("--lx-ink", dim ? 0.3 : 0.92);
           g.fillRect(bx, x.y, first || last ? 3 : 2, x.h);
-          const share = pct(x.n.share), nm = label(x.n), val = money(x.n.v), a = dim ? 0.35 : 1;
+          const share = pct(x.n.share), nm = label(x), val = money(x.n.v), a = dim ? 0.35 : 1;
           g.font = font(px, 500);
           const wn = g.measureText(nm).width;
           if (last) {

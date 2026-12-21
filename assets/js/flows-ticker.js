@@ -1028,10 +1028,26 @@
   document.addEventListener("oracle:glance", () => scheduleFit());
   if (railEl && typeof ResizeObserver === "function") { let last = ""; new ResizeObserver(() => { const k = railEl.clientWidth + "x" + railEl.clientHeight; if (k === last) return; last = k; scheduleFit(); }).observe(railEl); }
 
+  const CLAIM = new WeakMap();
   function fitClaims() {
     const ol = railEl && railEl.querySelector(".ft-claims");
     if (!ol || railEl.hidden || !railEl.clientHeight) return;
-    const ts = [...ol.querySelectorAll(".ft-claim-t")];
+    const ts = [...ol.querySelectorAll(".ft-claim-t")], lux = document.body.dataset.lux === "1" ? window.FlowsUI.lux : null;
+    const said = lux ? [...ts, railEl.querySelector(".orc-gl-t")].filter((el) => el && el.firstChild && el.firstChild.nodeType === 3) : [];
+    for (const el of said) {
+      const n = el.firstChild;
+      if (!CLAIM.has(n)) CLAIM.set(n, n.data);
+      n.data = CLAIM.get(n);
+      el.querySelector(".lx-rest")?.remove();
+    }
+    fitLines(ts);
+    const trim = (list) => { for (const el of list) lux.whole(el, el.firstChild, CLAIM.get(el.firstChild)); };
+    trim(said);
+    const cut = lux ? ts.filter((el) => el.scrollHeight > el.clientHeight + 1) : [];
+    if (cut.length) { growLines(cut); trim(cut); }
+  }
+
+  function fitLines(ts) {
     const set = (el, n) => el.style.setProperty("--claim-lines", String(n));
     const over = () => railEl.scrollHeight > railEl.clientHeight + 1;
     const dis = railEl.querySelector(".ft-dis");
@@ -1040,6 +1056,12 @@
     ts.forEach((el) => set(el, n));
     while (n > 2 && over()) { n--; ts.forEach((el) => set(el, n)); }
     if (over() && dis) dis.classList.add("is-cut");
+    growLines(ts);
+  }
+
+  function growLines(ts) {
+    const set = (el, n) => el.style.setProperty("--claim-lines", String(n));
+    const over = () => railEl.scrollHeight > railEl.clientHeight + 1;
     if (over()) return;
     for (let more = true, pass = 0; more && pass < 6; pass++) {
       more = false;

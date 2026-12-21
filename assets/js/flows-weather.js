@@ -36,6 +36,7 @@
     ember: toLab(colour("--lx-ember")), ice: toLab(colour("--lx-ice")), jade: toLab(colour("--lx-jade")),
     emberHigh: toLab(colour("--lx-ember-high")), iceHigh: toLab(colour("--lx-ice-high")), jadeHigh: toLab(colour("--lx-jade-high")),
     emberDeep: toLab(colour("--lx-ember-deep")), iceDeep: toLab(colour("--lx-ice-deep")), jadeDeep: toLab(colour("--lx-jade-deep")),
+    emberCrest: toLab(colour("--lx-ember-crest")), iceCrest: toLab(colour("--lx-ice")), jadeCrest: toLab(colour("--lx-jade")),
     top: colour("--lx-sky-0"), mid: colour("--lx-sky-1"), low: colour("--lx-sky-2"), star: colour("--lx-ink"),
   });
   const hueOf = (tau) => { const k = Math.max(0, Math.min(1, (Math.abs(tau) - HUE_FROM) / HUE_SPAN)); return k * k * (3 - 2 * k); };
@@ -146,7 +147,7 @@ void main(){
     gl.uniform1f(loc.uReach, at.reach);
     gl.uniform1f(loc.uRough, at.rough);
     gl.uniform1f(loc.uPower, at.power);
-    gl.uniform3fv(loc.uInk, inkOf(at.tau));
+    gl.uniform3fv(loc.uInk, inkOf(at.tau, "Crest"));
     gl.uniform3fv(loc.uHigh, inkOf(at.tau, "High"));
     gl.uniform3fv(loc.uDeep, inkOf(at.tau, "Deep"));
     gl.uniform3fv(loc.uTop, c.top); gl.uniform3fv(loc.uMid, c.mid); gl.uniform3fv(loc.uLow, c.low); gl.uniform3fv(loc.uStar, c.star);

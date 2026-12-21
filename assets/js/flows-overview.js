@@ -1537,7 +1537,7 @@
       body.style.setProperty("--rows", String(n + 1));
       body.replaceChildren(head(), ...rows.slice(0, n).map(row), head(true), ...rows.slice(n).map(row));
       const cells = body.querySelectorAll(".hm-qsp");
-      rows.forEach((v, i) => sparkIn(cells[i], v, 24));
+      rows.forEach((v, i) => sparkIn(cells[i], v, LUX ? Math.min(24, cells[i].clientHeight || 24) : 24));
       whenPill("ccLeadersWhen", rows, g.label || "Leaders");
       const chgs = rows.map((v) => v.chg).filter((x) => x !== null).sort((a, b) => a - b);
       const up = chgs.filter((x) => x > 0).length;

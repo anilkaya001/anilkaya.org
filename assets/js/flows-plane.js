@@ -110,7 +110,7 @@
     const by = new Map();
     for (const r of list) { const k = typeof r.sector === "string" && r.sector.trim() ? r.sector.trim() : "No sector"; const e = by.get(k) || { k, n: 0, net: 0, marks: [] }; e.n++; e.net += fin(r.netPrem) ? r.netPrem : 0; e.marks.push(fin(r.s) ? Math.abs(r.s) / 100 : 0); by.set(k, e); }
     const rows = [...by.values()].sort((a, b) => b.n - a.n || Math.abs(b.net) - Math.abs(a.net)), most = Math.max(...rows.map((r) => r.n), 1);
-    host.replaceChildren(h("h3", { class: "pn-h" }, "By sector", h("span", null, "a bar for each name, taller is a stronger score")), h("div", { class: "pn-rows" }, rows.map((r) => h("div", { class: "pn-row" }, h("span", { class: "pn-k", title: r.k }, r.k),
+    host.replaceChildren(h("h3", { class: "pn-h" }, "By sector", h("span", null, "a bar for each name, taller is a stronger score")), h("div", { class: "pn-rows" }, rows.map((r) => h("div", { class: "pn-row" }, h("span", { class: "pn-k", title: r.k }, LUX.sector(r.k)),
       h("span", { class: "pn-m", "data-down": down ? "1" : null, style: { "--n": String(most) }, role: "img", "aria-label": r.n + (r.n === 1 ? " name" : " names") }, r.marks.sort((a, b) => b - a).map((m) => h("i", { style: { height: Math.max(14, m * 100).toFixed(0) + "%", opacity: (0.35 + 0.65 * m).toFixed(2) } }))),
       h("span", { class: "pn-n" }, String(r.n)), h("span", { class: "pn-v", "data-tone": r.net > 0 ? "up" : r.net < 0 ? "down" : "flat" }, F.money(r.net, true))))));
   }

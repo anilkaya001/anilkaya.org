@@ -558,7 +558,7 @@
     const el = h("div", { class: "mk-scene" }), up = h("div", { class: "mk-scene-t" }), low = h("div", { class: "mk-scene-r" }), low1 = h("div", { class: "mk-scene-rc" }), cap = h("p", { class: "mk-scene-k" });
     const lb = okFeed(breadth), S = lb && lb.sectors, mins = S && Array.isArray(S.t) ? S.t.map((t) => F.axis(t, lb.session)) : [];
     const rows = S && S.rows && lb.session === v.day && mins.length > 2 && mins.every((m) => m !== null)
-      ? Object.entries(S.rows).filter(([, r]) => r && r.status === "ok" && Array.isArray(r.net)).map(([k, r]) => { const net = nums(r.net); return { k: TIDE_SHORT[k] || k, v: net, end: lastOf(net) }; }).filter((r) => r.end !== null).sort((a, b) => Math.abs(b.end) - Math.abs(a.end)) : [];
+      ? Object.entries(S.rows).filter(([, r]) => r && r.status === "ok" && Array.isArray(r.net)).map(([k, r]) => { const net = nums(r.net); return { k: LUX ? LUX.sector(k) : TIDE_SHORT[k] || k, v: net, end: lastOf(net) }; }).filter((r) => r.end !== null).sort((a, b) => Math.abs(b.end) - Math.abs(a.end)) : [];
     const open = Math.min(ax.x[0], rows.length ? mins[0] : Infinity), close = Math.max(open + 390, ax.x[ax.x.length - 1]), narrow = () => host.clientWidth < 560, L = () => (narrow() ? 66 : 92), R = () => (narrow() ? 58 : 118);
     host.append(el);
     el.append(up);

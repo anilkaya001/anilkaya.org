@@ -94,6 +94,25 @@
     return g.measureText(str).width;
   }
 
+  const SECTORS = [[/^tech|information tech/, "Technology"], [/health/, "Healthcare"], [/financ/, "Financials"], [/cyclical|discretionary/, "Cyclicals"], [/defensive|staples/, "Defensives"], [/^industr/, "Industrials"], [/^energy/, "Energy"], [/material/, "Materials"], [/^real est/, "Real estate"], [/^utilit/, "Utilities"], [/^comm(s|unic)/, "Comms"]];
+  const sector = (name) => { const s = String(name).trim().toLowerCase(), hit = SECTORS.find((x) => x[0].test(s)); return hit ? hit[1] : name; };
+
+  const SENTENCE = /(?<=[.!?]["\u201d)]?)\s+(?=[A-Z(\u2212+$\d-])/;
+  function whole(el, node, full) {
+    const cut = () => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1, rest = el.querySelector(".lx-rest");
+    if (rest) rest.remove();
+    node.data = full;
+    if (!cut()) return;
+    const parts = full.split(SENTENCE);
+    for (let k = parts.length - 1; k > 0; k--) {
+      node.data = parts.slice(0, k).join(" ") + " \u2026";
+      if (cut()) continue;
+      el.append(h("span", { class: "visually-hidden lx-rest" }, " " + parts.slice(k).join(" ")));
+      return;
+    }
+    node.data = full;
+  }
+
   const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   function unspark(str) {
     if (typeof str !== "string" || str.length < 4 || str.length % 2) return null;
@@ -553,6 +572,6 @@
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
-    lux: Object.freeze({ rgb, css, heat, font, size, path, surface, text, curtain, stepsOf, front, radar, year, gauge, term, swarm, ladder, area, unspark, relief, terrain, clamp, fin, NS }),
+    lux: Object.freeze({ rgb, css, heat, sector, whole, font, size, path, surface, text, curtain, stepsOf, front, radar, year, gauge, term, swarm, ladder, area, unspark, relief, terrain, clamp, fin, NS }),
   }));
 })();

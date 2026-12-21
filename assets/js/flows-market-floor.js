@@ -65,6 +65,7 @@
   const rootTickers = (r) => OTHER[INDEX_CLASS].filter((t) => rootOf(t) === r);
   const nameOf = (t) => (t.group === "etf" && t.sub ? t.label + " " + UI.MID + " " + t.sub : t.label);
   const SHORT = { "Technology": "Tech", "Consumer Cyclical": "Cyclicals", "Communication Services": "Comms", "Financial Services": "Financials", "Consumer Defensive": "Defensives", "Basic Materials": "Materials", "Real Estate": "Real estate", "Healthcare": "Health care" };
+  if (typeof document !== "undefined" && document.body && document.body.dataset.lux === "1") Object.assign(SHORT, { "Technology": "Technology", "Healthcare": "Healthcare" });
   const STOCK_NONE = "No sector", STOCK_UNREAD = "Sector unread";
   const RESIDUAL = new Set([STOCK_NONE, STOCK_UNREAD]);
   const lastOf = (t) => (t.group === "stocks" && RESIDUAL.has(t.sub) ? 1 : 0);
