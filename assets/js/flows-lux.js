@@ -211,7 +211,8 @@
           const X = xs[i], Y = ys[i], str = usd(pts[i].v);
           g.fillStyle = css("--lx-ink"); g.beginPath(); g.arc(X, Y, 1.8, 0, 7); g.fill();
           g.font = font(px); const w = g.measureText(str).width;
-          text(g, str, clamp(X, left + w / 2 + 4, right - w / 2 - 4), below ? Y + 14 : Y - 8, { a: "center", px, c: "--label-2" });
+          const under = below && Y + 14 <= base - 5;
+          text(g, str, clamp(X, left + w / 2 + 4, right - w / 2 - 4), under ? Y + 14 : Y - 9, { a: "center", px, c: "--label-2", deep: below && !under });
         };
         if (li !== ends && Math.abs(xs[li] - xs[ends]) > 54 && pts[li].v < 0) mark(li, true);
         if (hI !== ends && Math.abs(xs[hI] - xs[ends]) > 54 && pts[hI].v > 0 && xs[hI] > left + 20) mark(hI, false);
@@ -228,7 +229,7 @@
       }
       if (cur >= 0 && pts[cur]) {
         const X = xs[cur];
-        g.strokeStyle = css("--label-2", 0.7); g.beginPath(); g.moveTo(Math.round(X) + 0.5, top - 10); g.lineTo(Math.round(X) + 0.5, bottom); g.stroke();
+        g.lineWidth = 1; g.strokeStyle = css("--label-2", 0.7); g.beginPath(); g.moveTo(Math.round(X) + 0.5, top); g.lineTo(Math.round(X) + 0.5, bottom); g.stroke();
         g.fillStyle = css("--lx-white"); g.beginPath(); g.arc(X, ys[cur], 3, 0, 7); g.fill();
       }
     }

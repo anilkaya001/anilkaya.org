@@ -22,7 +22,7 @@
     root.dataset.pass = way;
     if (el) el.style.viewTransitionName = "lx-open";
     const done = () => { delete root.dataset.pass; if (el) el.style.removeProperty("view-transition-name"); };
-    transition.ready.catch(() => {});
+    for (const step of [transition.updateCallbackDone, transition.ready]) if (step) step.catch(() => {});
     transition.finished.then(done, done);
   }
 

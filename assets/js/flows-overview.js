@@ -877,9 +877,9 @@
   };
 
   const heroLayout = (W, H) => {
-    const id = $("hmTideV"), box = $("hmTide"), low = capLine && capLine.offsetHeight ? capLine : id;
+    const legs = $("hmTideLegs"), box = $("hmTide"), low = legs && legs.offsetHeight ? legs : $("hmTideV");
     const top = low && box ? low.getBoundingClientRect().bottom - box.getBoundingClientRect().top : 96;
-    return { top: Math.min(H * 0.52, top + 20), foot: 18, left: 0, right: 0 };
+    return { top: Math.min(H * 0.55, top + 16), foot: 18, left: 0, right: 0 };
   };
 
   function paintHero(tide) {
