@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as LEAF from "../shared/flows-field-layout.js";
 import { fieldWorld, rng } from "./lib/field-world.mjs";
-import { assertBudget, compare, cpuNow } from "./lib/cpu-budget.mjs";
+import { cpuNow, referenceKernel } from "./lib/cpu-budget.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -191,13 +191,14 @@ console.log("  850 names: " + P.truth.pairs + " pairs, wide near " + P.truth.wid
 }
 
 {
-  let best = Infinity;
-  for (let k = 0; k < 6; k++) { const a = cpuNow(); LEAF.buildField(input(WORLDS[0])); best = Math.min(best, cpuNow() - a); }
-  const r = compare(() => LEAF.buildField(input(WORLDS[0])), { windows: 6, perWindow: 1, warmup: 2 });
-  ok(best < 300, "CPU: 850 names are placed in " + best.toFixed(0) + " ms of thread CPU, under 300");
-  assertBudget(r, { median: 40 }, "the layout of 850 names");
-  checks++;
-  console.log("  CPU " + best.toFixed(0) + " ms at best for 850 names, " + r.ratio.median.toFixed(1) + " times the reference workload of " + r.reference.median.toFixed(1) + " ms");
+  const spend = (fn, runs) => { const a = cpuNow(); for (let k = 0; k < runs; k++) fn(); return (cpuNow() - a) / runs; }, mid = (v) => v.slice().sort((a, b) => a - b)[v.length >> 1], build = () => LEAF.buildField(input(WORLDS[0])), mine = [], theirs = [];
+  build();
+  referenceKernel();
+  for (let k = 0; k < 7; k++) { theirs.push(spend(referenceKernel, 12)); mine.push(spend(build, 1)); }
+  const ratio = mid(mine) / mid(theirs);
+  ok(Math.min(...mine) < 300, "CPU: 850 names are placed in " + Math.min(...mine).toFixed(0) + " ms of thread CPU, under 300");
+  ok(ratio < 40, "and in under 40 times the reference workload: " + ratio.toFixed(1));
+  console.log("  CPU " + mid(mine).toFixed(0) + " ms for 850 names, " + ratio.toFixed(1) + " times the reference workload of " + mid(theirs).toFixed(1) + " ms");
 }
 
 {

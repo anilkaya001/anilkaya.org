@@ -377,7 +377,7 @@
       return false;
     };
     const put = (r) => each(r, (c) => { const own = grid.get(c); if (own) own.push(r); else grid.set(c, [r]); return false; });
-    const hits = (r, it) => each(r, (c) => (grid.get(c) || []).some((o) => (o.of === undefined || (o.of !== it.key && !it.over)) && r.x < o.x + o.w + gap && o.x < r.x + r.w + gap && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap));
+    const hits = (r, it) => each({ x: r.x - gap, y: r.y - gap, w: r.w + gap * 2, h: r.h + gap * 2 }, (c) => (grid.get(c) || []).some((o) => (o.of === undefined || (o.of !== it.key && !it.over)) && r.x < o.x + o.w + gap && o.x < r.x + r.w + gap && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap));
     for (const b of blocked) put(b);
     for (const it of items) {
       for (let q = 0; q < it.at.length; q++) {
@@ -392,39 +392,49 @@
   }
 
   function sectorSpots(field, spot, view, sizes, blocked, lit, small) {
-    const by = field.sectors.map(() => []);
-    field.sec.forEach((s, i) => { if (by[s]) by[s].push(i); });
-    const taken = blocked.slice(), out = [];
-    const cost = (r, s) => {
+    const n = field.n, by = field.sectors.map(() => []), X = new Float64Array(n), Y = new Float64Array(n), R = new Float64Array(n), cell = 56, wide = Math.ceil(view.W / cell) + 1, tall = Math.ceil(view.H / cell) + 1, cells = Array.from({ length: wide * tall }, () => []);
+    for (let i = 0; i < n; i++) {
+      if (by[field.sec[i]]) by[field.sec[i]].push(i);
+      X[i] = view.toX(spot.x[i]); Y[i] = view.toY(spot.y[i]); R[i] = Math.max(1.5, field.r[i] * view.k) + 3;
+      cells[clamp(Math.floor(Y[i] / cell), 0, tall - 1) * wide + clamp(Math.floor(X[i] / cell), 0, wide - 1)].push(i);
+    }
+    const reach = 74 * Math.max(0.75, view.k), span = Math.max(reach, R.reduce((a, r) => Math.max(a, r), 0)), taken = blocked.slice(), spots = new Array(by.length).fill(null);
+    const cost = (x, y, w, h, s) => {
       let c = 0, own = 0, near = 0;
-      const mx = r.x + r.w / 2, my = r.y + r.h / 2, reach = 74 * Math.max(0.75, view.k);
-      for (const b of taken) { const w = Math.min(r.x + r.w, b.x + b.w) - Math.max(r.x, b.x), h = Math.min(r.y + r.h, b.y + b.h) - Math.max(r.y, b.y); if (w > -8 && h > -6) c += 1e5 + Math.max(0, w) * Math.max(0, h); }
-      for (let i = 0; i < field.n; i++) {
-        const x = view.toX(spot.x[i]), y = view.toY(spot.y[i]), R = Math.max(1.5, field.r[i] * view.k) + 3;
-        if (x + R > r.x && x - R < r.x + r.w && y + R > r.y && y - R < r.y + r.h) c += (small ? 9 : 24) + R * 2 + (lit ? lit[i] : 0) * 420;
-        const dx = Math.max(0, Math.abs(x - mx) - r.w / 2), dy = Math.max(0, Math.abs(y - my) - r.h / 2), d = Math.sqrt(dx * dx + dy * dy);
-        if (d < reach) { const w = (1 - d / reach) * (1 + R / 6); near += w; if (field.sec[i] === s) own += w; }
+      const mx = x + w / 2, my = y + h / 2;
+      for (const b of taken) { if (b === null) continue; const u = Math.min(x + w, b.x + b.w) - Math.max(x, b.x), v = Math.min(y + h, b.y + b.h) - Math.max(y, b.y); if (u > -8 && v > -6) c += 1e5 + Math.max(0, u) * Math.max(0, v); }
+      const x0 = clamp(Math.floor((x - span) / cell), 0, wide - 1), x1 = clamp(Math.floor((x + w + span) / cell), 0, wide - 1), y0 = clamp(Math.floor((y - span) / cell), 0, tall - 1), y1 = clamp(Math.floor((y + h + span) / cell), 0, tall - 1);
+      for (let q = y0; q <= y1; q++) for (let p = x0; p <= x1; p++) for (const i of cells[q * wide + p]) {
+        const dx = Math.max(0, Math.abs(X[i] - mx) - w / 2), dy = Math.max(0, Math.abs(Y[i] - my) - h / 2);
+        if (dx < R[i] && dy < R[i]) c += (small ? 3 : 18) + R[i] * 2 + (lit ? lit[i] : 0) * 420;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d < reach) { const t = (1 - d / reach) * (1 + R[i] / 6); near += t; if (field.sec[i] === s) own += t; }
       }
       return c + (near > 0 ? 190 * (1 - own / near) : 110);
     };
     const order = by.map((own, s) => ({ own, s })).filter((q) => q.own.length).sort((a, b) => b.own.length - a.own.length || a.s - b.s);
-    for (const { own, s } of order) {
-      const xs = own.map((i) => view.toX(spot.x[i])).sort((a, b) => a - b), ys = own.map((i) => view.toY(spot.y[i])).sort((a, b) => a - b), mid = own.length >> 1, cx = xs[mid], cy = ys[mid], { w, h } = sizes[s];
-      const ox = cx - view.ox, oy = cy - view.oy, q = Math.sqrt(ox * ox + oy * oy) || 1;
+    for (const q of order) { const xs = q.own.map((i) => X[i]).sort((a, b) => a - b), ys = q.own.map((i) => Y[i]).sort((a, b) => a - b); q.cx = xs[xs.length >> 1]; q.cy = ys[ys.length >> 1]; q.seat = taken.push(null) - 1; }
+    for (let sweep = 0; sweep < 3; sweep++) for (const { s, cx, cy, seat } of order) {
+      const { w, h } = sizes[s], ox = cx - view.ox, oy = cy - view.oy, away = Math.sqrt(ox * ox + oy * oy) || 1;
       let best = null;
-      for (let ring = 0; ring <= 22; ring++) for (let turn = 0; turn < (ring ? 28 : 1); turn++) {
-        const a = turn / 28 * Math.PI * 2, dx = Math.cos(a) * ring * 13, dy = Math.sin(a) * ring * 11, x = cx + dx - w / 2, y = cy + dy - h / 2;
-        if (x < 10 || y < 10 || x + w > view.W - 10 || y + h > view.H - 10) continue;
-        const far = Math.sqrt(dx * dx + dy * dy), price = far * (small ? 1.9 : 1.1) - (ring ? (dx * ox + dy * oy) / (q * far) * 26 : 0);
-        if (best && price >= best.price) continue;
-        const total = price + cost({ x, y, w, h }, s);
-        if (!best || total < best.price) best = { price: total, x, y, w, h };
-      }
-      if (!best) continue;
-      taken.push(best);
-      out.push({ s, x: view.planeX(best.x + w / 2), y: view.planeY(best.y + h / 2), w, h });
+      const attempt = (dx, dy) => {
+        const x = cx + dx - w / 2, y = cy + dy - h / 2;
+        if (x < 10 || y < 10 || x + w > view.W - 10 || y + h > view.H - 10) return false;
+        const far = Math.sqrt(dx * dx + dy * dy), price = far * (small ? 1.9 : 1.1) - (far ? (dx * ox + dy * oy) / (away * far) * 26 : 0);
+        if (best && price >= best.price) return false;
+        const total = price + cost(x, y, w, h, s);
+        if (best && total >= best.price) return false;
+        best = { price: total, x, y, w, h, dx, dy };
+        return true;
+      };
+      taken[seat] = null;
+      if (spots[s]) attempt(spots[s].dx, spots[s].dy);
+      for (let ring = 0; ring <= 22; ring += ring < 6 ? 2 : 3) for (let turn = 0; turn < (ring ? 14 : 1); turn++) { const a = turn / 14 * Math.PI * 2; attempt(Math.cos(a) * ring * 13, Math.sin(a) * ring * 11); }
+      for (let step = 24; best && step >= 5; step /= 2) for (let go = 0; go < 4; go++) { const { dx, dy } = best; let moved = false; for (let k = 0; k < 8; k++) moved = attempt(dx + Math.round(Math.cos(k * Math.PI / 4)) * step, dy + Math.round(Math.sin(k * Math.PI / 4)) * step * 0.6) || moved; if (!moved) break; }
+      taken[seat] = best;
+      spots[s] = best;
     }
-    return out;
+    return order.map(({ s }) => s).filter((s) => spots[s]).map((s) => { const b = spots[s]; return { s, x: view.planeX(b.x + b.w / 2), y: view.planeY(b.y + b.h / 2), w: b.w, h: b.h }; });
   }
 
   const RECORD = /^[A-Z][A-Z0-9.-]{0,9}$/;

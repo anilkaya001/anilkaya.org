@@ -1,0 +1,328 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { buildField, readField } from "../shared/flows-field-layout.js";
+import { DAY, NIGHT, fieldWorld, rng } from "./lib/field-world.mjs";
+import { bootModules } from "./lib/ui-boot.mjs";
+import { applyTransforms } from "./truth/mutants.mjs";
+
+const FILE = "flows-field-model.js", MINUS = "\u2212";
+const KERNEL = bootModules(["flows-ui.js"]).window.FlowsUI, SOURCE = fs.readFileSync(new URL("../assets/js/" + FILE, import.meta.url), "utf8");
+const boot = (patches = []) => { const window = { FlowsUI: KERNEL }; new Function("window", applyTransforms(SOURCE, patches, FILE))(window); return window.FlowsUI; };
+const WORLD = fieldWorld({ n: 420, seed: 5 }), PAYLOAD = buildField({ relations: WORLD.relations, universe: WORLD.universe }), LEAF = readField(PAYLOAD);
+const NIGHTLY = fieldWorld({ n: 120, seed: 6, live: false });
+const { universe: U, strips: ST, series: SE, alerts: AL } = WORLD, UNI = new Map(U.t.map((t, i) => [t, i]));
+const cell = (key, t) => { const j = UNI.get(t), v = j === undefined ? null : U.cols[key][j]; return v === null || v === undefined ? NaN : v / U.units[key][1]; };
+const near = (a, b, e = 1e-9) => (Number.isNaN(a) && Number.isNaN(b)) || (a === b) || Math.abs(a - b) <= e * Math.max(1, Math.abs(a), Math.abs(b));
+const fx = (row, k) => { const v = row[ST.fields.indexOf(k)]; return v === null || v === undefined ? NaN : v; };
+const zero = Date.parse(DAY + "T00:00:00Z"), minuteOf = (iso) => (Date.parse(iso) + 3 * 3600e3 - zero) / 60e3;
+
+const RANGE = { move: [-3, 3], flow: [-0.5, 0.5], vol: [0, 100], premium: [-30, 30], dealers: [-0.05, 0.05], reports: [42, 0] };
+
+function flags(payload) {
+  const kept = new Map();
+  for (const r of payload.rows) {
+    const p = r.prem, a = r.askPrem || 0, b = r.bidPrem || 0, k = a + b > p ? p / (a + b) : 1, key = r.oc + "|" + r.spanStart;
+    if (!(p > 0) || (kept.has(key) && kept.get(key).p >= p)) continue;
+    kept.set(key, { t: r.t, p, up: (r.cp === "C" ? a : b) * k, dn: (r.cp === "C" ? b : a) * k, m: minuteOf(r.spanStart) });
+  }
+  return [...kept.values()].sort((x, y) => x.m - y.m);
+}
+
+function inspect(UI) {
+  const M = UI.fieldModel, faults = [];
+  let count = 0;
+  const say = (c, m) => { count++; if (!c) faults.push(m); };
+  const attempt = (name, fn) => { try { fn(); } catch (error) { faults.push(name + " threw " + (error && error.message)); } };
+  const f = M.decode(PAYLOAD), R = rng(4);
+  if (!f) return { faults: ["the payload does not decode"], count };
+
+  attempt("decode", () => {
+    say(["wide", "tall"].every((s) => LEAF[s].x.every((x, i) => f[s].x[i] === x && f[s].y[i] === LEAF[s].y[i])), "decode: the leaf's positions");
+    say(JSON.stringify(f.pairs) === JSON.stringify(LEAF.pairs), "decode: the leaf's pairs");
+    const own = f.t.map(() => []);
+    for (const [a, b, r] of LEAF.pairs) { own[a].push([b, r]); own[b].push([a, r]); }
+    say(f.partners.every((l, i) => { const want = own[i].sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, 5); return JSON.stringify(l) === JSON.stringify(want); }), "decode: five partners at most, the closest first");
+    say(f.groups.every((g, k) => g.m.length === PAYLOAD.g.filter((q) => q === k).length && g.m.length === g.n), "decode: a group holds its members");
+    say([null, {}, { ...PAYLOAD, v: 2 }, { ...PAYLOAD, status: "pending" }, { ...PAYLOAD, wide: PAYLOAD.wide.slice(4) }, { ...PAYLOAD, s: PAYLOAD.s.slice(1) }, { ...PAYLOAD, pairs: PAYLOAD.pairs + "A" }, { ...PAYLOAD, shapes: { wide: [0, 1], tall: [1, 1] } }].every((p) => M.decode(p) === null), "decode: a payload that is not whole is null");
+  });
+
+  attempt("lenses", () => {
+    say(M.LENSES.map((l) => l.id + " " + l.label).join("|") === "move Move|flow Flow|vol Volatility|premium Premium|dealers Dealers|reports Reports", "lenses: six, in the order of the spec");
+    for (const l of M.LENSES) {
+      const [lo, hi] = RANGE[l.id], signed = l.id !== "vol" && l.id !== "reports";
+      say(l.lo === lo && l.hi === hi && M.signedKind(l) === signed, "lenses: " + l.id + " runs from " + lo + " to " + hi);
+      for (let k = 0; k <= 8; k++) { const v = lo + (hi - lo) * (k / 8 * 1.5 - 0.25), want = signed ? Math.max(-1, Math.min(1, v / hi)) : Math.max(0, Math.min(1, (v - lo) / (hi - lo))); say(near(M.strengthOf(l, v), want, 1e-12), "lenses: " + l.id + " at " + v.toFixed(3) + " is " + want.toFixed(3)); }
+      say(Number.isNaN(M.strengthOf(l, NaN)) && Number.isNaN(M.strengthOf(l, null)) && M.glowOf(l, NaN) === 0, "lenses: an absent " + l.id + " has no strength and no glow");
+      const glow = Array.from({ length: 11 }, (_, k) => M.glowOf(l, k / 10));
+      say(glow[0] === 0 && Math.abs(glow[10] - 1) < 1e-12 && glow.every((g, k) => k === 0 || g > glow[k - 1]) && (!signed || M.glowOf(l, -0.6) === M.glowOf(l, 0.6)), "lenses: " + l.id + " glows more the further it stands out");
+    }
+    const at = (id, v) => M.lensOf(id).say(v);
+    say([at("move", -1.25), at("move", 2), at("flow", 0.074), at("flow", -0.31), at("vol", 63), at("premium", 11.6), at("premium", -4), at("dealers", 0.0125), at("reports", 7)].join(" ") === MINUS + "1.3 +2.0 +7% " + MINUS + "31% 63 +12 " + MINUS + "4 +1.3% 7", "lenses: figures are printed with their sign: " + [at("move", -1.25), at("flow", 0.074), at("dealers", 0.0125)].join(" "));
+    say(M.LENSES.map((l) => l.end(l.lo) + ".." + l.end(l.hi)).join(" ") === [MINUS + "3..+3", MINUS + "50%..+50%", "0..100", MINUS + "30..+30", MINUS + "5%..+5%", "42..0"].join(" "), "lenses: the legend's ends are the lens's ends: " + M.LENSES.map((l) => l.end(l.lo) + ".." + l.end(l.hi)).join(" "));
+    say(M.lensOf("nothing").id === "move", "lenses: an unknown one is Move");
+  });
+
+  const cols = M.columns(f, U), live = M.liveRows(f, ST), m = M.measures(cols, live);
+  attempt("measures", () => {
+    const wrong = {};
+    let onN = 0;
+    f.t.forEach((t, i) => {
+      const row = ST.rows[t], on = Boolean(row), chg = on ? fx(row, "chg") : cell("chg", t), sig = cell("sig", t), prem = on ? fx(row, "cp") + fx(row, "pp") : NaN, ed = cell("ed", t);
+      if (on) onN++;
+      const want = {
+        move: sig > 0 ? Math.log(1 + chg) / sig : NaN, flow: on ? Math.max(-1, Math.min(1, fx(row, "net") / prem)) : cell("tilt", t), vol: cell("ivp", t), premium: cell("vrp", t) * 100, dealers: cell("gexAdv", t), reports: ed - 1 >= 0 ? ed - 1 : NaN,
+        px: on ? fx(row, "px") : cell("px", t), chg, prem, cap: cell("mcap", t),
+      };
+      for (const [k, v] of Object.entries(want)) if (!near(m[k][i], v, 1e-9)) wrong[k] = (wrong[k] || 0) + 1;
+      if (m.on[i] !== (on ? 1 : 0)) wrong.on = (wrong.on || 0) + 1;
+    });
+    say(Object.keys(wrong).length === 0, "measures: every figure of every name from its own cells: " + JSON.stringify(wrong));
+    say(m.liveN === onN && onN === WORLD.roster.length && m.fresh === true && m.day === DAY && m.night === NIGHT, "measures: the roster is live and the rest hold " + m.night);
+    const held = f.t.map((_, i) => M.heldFor(M.lensOf("move"), m, i)), vol = f.t.map((_, i) => M.heldFor(M.lensOf("vol"), m, i));
+    say(held.every((h, i) => h === !m.on[i]) && vol.every((h) => h === false), "measures: only Move and Flow hold an older reading");
+    const same = M.measures(cols, M.liveRows(f, { ...ST, session: NIGHT })), old = M.measures(cols, M.liveRows(f, { ...ST, session: "2026-12-17" })), none = M.measures(cols, M.liveRows(f, null));
+    say(same.fresh === false && same.liveN > 0 && f.t.every((_, i) => !M.heldFor(M.lensOf("move"), same, i)), "measures: live rows of the nightly's own session leave nothing held");
+    say(old.liveN === 0 && old.day === NIGHT && f.t.every((t, i) => near(old.chg[i], cell("chg", t))), "measures: live rows older than the nightly are not used");
+    say(none.liveN === 0 && none.day === NIGHT && f.t.every((t, i) => near(none.reports[i], cell("ed", t))), "measures: with no live rows the nightly stands");
+    const far = M.measures(cols, M.liveRows(f, { ...ST, session: "2026-12-29" }));
+    say(f.t.every((_, i) => Number.isNaN(far.reports[i])), "measures: a session the calendar does not reach gives no count of sessions");
+    const bare = M.columns(f, null);
+    say(bare.px.every(Number.isNaN) && bare.day === null, "measures: with no universe every cell is absent, not zero");
+    const torn = structuredClone(ST), k0 = ST.fields.indexOf("chg"), who = WORLD.roster[3];
+    torn.rows[who][k0] = null;
+    const back = M.liveRows(f, torn), i0 = f.at.get(who);
+    say(near(back.chg[i0], fx(ST.rows[who], "px") / fx(ST.rows[who], "prev") - 1), "measures: an unstated change is price over the previous close");
+  });
+
+  attempt("ranks", () => {
+    for (const id of Object.keys(RANGE)) {
+      const v = m[id], rank = M.ranked(v), have = v.filter((x) => !Number.isNaN(x));
+      say(Array.from({ length: 30 }, () => Math.floor(R() * f.n)).every((i) => (Number.isNaN(v[i]) ? rank(v[i]) === null : near(rank(v[i]), have.filter((x) => x <= v[i]).length / have.length))), "ranks: " + id + " is the share of names at or below");
+      const s = have.slice().sort((a, b) => a - b), mid = s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+      say(near(M.middle(v), mid), "ranks: " + id + "'s middle is the median");
+    }
+    say(M.middle([NaN, null]) === null && M.ranked([])(1) === null, "ranks: nothing in, nothing out");
+    const odd = M.rare([1, -4, 2, NaN, 3, -9], (i) => i !== 5);
+    say(near(odd(-4), 1) && near(odd(1), 0.25) && near(odd(2.5), 0.5) && odd(NaN) === 0, "ranks: rarity counts size, not sign, among the names in use");
+  });
+
+  const W = M.windowsOf(f, AL), mine = flags(AL);
+  attempt("windows", () => {
+    say(W.day === DAY && W.rows.length === mine.length && W.rows.every((r, k) => near(r.m, mine[k].m) && near(r.p, mine[k].p) && near(r.up, mine[k].up) && near(r.dn, mine[k].dn)), "windows: each flagged window at its own minute with its own sides");
+    say(W.rows.every((r) => (f.at.has(r.t) ? r.i === f.at.get(r.t) && !r.hub : r.i === -1 && r.hub === ["SPX", "SPXW", "SPY", "QQQ", "IWM"].includes(r.t))), "windows: a window sits on its name, an index's at the market");
+    say(JSON.stringify(W.off) === JSON.stringify([...new Set(mine.map((r) => r.t).filter((t) => !f.at.has(t) && !["SPX", "SPXW", "SPY", "QQQ", "IWM"].includes(t)))].sort()) && W.off.length > 0, "windows: the names that are not on the field are listed: " + W.off);
+    say(near(W.floor, Math.min(...mine.map((r) => r.p))) && W.seen === AL.seen, "windows: the smallest premium kept and the count seen");
+    const [a, b] = AL.rows, bad = [{ ...a, prem: 0 }, { ...a, prem: null }, { ...a, spanStart: "soon" }, { ...a, cp: "X" }, { ...a, t: 5 }, null], twice = M.windowsOf(f, { ...AL, rows: [a, { ...a, prem: a.prem * 2 }, b, ...bad] });
+    say(twice.rows.length === 2 && twice.rows.some((r) => near(r.p, a.prem * 2)) && twice.dropped === bad.length, "windows: one window twice is one, the larger, and " + bad.length + " that cannot be read are counted: " + twice.rows.length + " " + twice.dropped);
+    say(M.windowsOf(f, null).rows.length === 0 && M.windowsOf(f, { rows: [a] }).rows.length === 0, "windows: none without a session");
+    const over = M.windowsOf(f, { ...AL, rows: [{ ...a, cp: "P", prem: 100, askPrem: 150, bidPrem: 50 }] }).rows[0];
+    say(near(over.up, 25) && near(over.dn, 75), "windows: sides past the premium are scaled to it, and a put bought is bearish: " + over.up + " " + over.dn);
+    const lean = [[65, 35, 100, 1], [64.9, 35.1, 100, 0], [35, 65, 100, -1], [50, 0, 100, 1], [49, 0, 100, 0], [0, 0, 100, 0], [30, 30, 60, 0]];
+    say(lean.every(([up, dn, p, want]) => M.leanOf({ up, dn, p }) === want), "windows: a lean needs half the premium sided and 65% of it on one side");
+  });
+
+  const S = M.sessionOf(DAY, W, SE, AL.readAt);
+  attempt("session", () => {
+    say(S.open === 1050 && S.close === 1440, "session: 17:30 to 24:00 in Türkiye time in December: " + S.open + " " + S.close);
+    say(S.end === 1396 && S.reads.length === 24 && S.reads.every((r, k) => r.m === Math.floor(minuteOf(SE.t[k])) && r.k === k), "session: the bar ends at the last read: " + S.end);
+    const summer = M.sessionOf("2026-07-15", null, null, null);
+    say(summer.open === 990 && summer.close === 1380 && summer.end === 990, "session: 16:30 to 23:00 in July, with nothing read yet");
+    let sums = 0, ties = 0;
+    for (let q = 1040; q <= 1440; q += 6.5) {
+      const own = mine.filter((r) => r.m <= q), t = M.tally(S, q), all = own.reduce((a, r) => a + r.p, 0), up = own.reduce((a, r) => a + r.up, 0), dn = own.reduce((a, r) => a + r.dn, 0);
+      if (t.n !== own.length || !near(t.all, all) || !near(t.up, up) || !near(t.dn, dn) || !(up + dn > 0 ? near(t.lean, up / (up + dn)) : t.lean === null)) sums++;
+    }
+    for (const r of mine.slice(0, 40)) if (M.upTo(S, r.m) !== mine.filter((x) => x.m <= r.m).length) ties++;
+    say(sums === 0 && ties === 0, "session: the counter is the sum of the windows so far: " + sums + " " + ties);
+    const bins = Array.from({ length: 78 }, (_, k) => mine.filter((r) => Math.min(77, Math.floor((r.m - 1050) / 5)) === k));
+    say(S.bins.length === 78 && S.bins.every((b, k) => b.n === bins[k].length && near(b.up, bins[k].reduce((a, r) => a + r.up, 0)) && near(b.dn, bins[k].reduce((a, r) => a + r.dn, 0)) && near(b.up + b.dn + b.no, bins[k].reduce((a, r) => a + r.p, 0))), "session: each bar of the time strip is its five minutes");
+    say(M.sessionOf("not a day", W, SE, null) === null && M.sessionOf(DAY, W, { ...SE, session: NIGHT }, AL.readAt).reads.length === 0, "session: a series of another day is not replayed");
+  });
+
+  attempt("replay", () => {
+    let bad = 0, close = 0, hubs = 0;
+    for (const q of [1050, 1058, 1061, 1075.6, 1100, 1237.25, 1396]) {
+      const k = SE.t.reduce((a, t, j) => (Math.floor(minuteOf(t)) <= q ? j : a), -1), r = M.replayAt(f, m, S, q, "read"), c = M.replayAt(f, m, S, q, "close");
+      if (r.k !== k) bad++;
+      f.t.forEach((t, i) => {
+        const on = WORLD.roster.includes(t), first = SE.base[t] + (on ? SE.cols.px[t][0] : 0) * 0.01, px = on && k >= 0 ? SE.base[t] + SE.cols.px[t][k] * 0.01 : NaN, sig = cell("sig", t), prem = on ? fx(ST.rows[t], "cp") + fx(ST.rows[t], "pp") : NaN, last = on ? fx(ST.rows[t], "px") / (1 + fx(ST.rows[t], "chg")) : NaN;
+        if (r.on[i] !== (on ? 1 : 0) || !near(r.px[i], px) || !near(r.chg[i], px / first - 1, 1e-8) || !near(r.move[i], sig > 0 ? Math.log(px / first) / sig : NaN, 1e-8) || !near(r.flow[i], k >= 0 && on ? Math.max(-1, Math.min(1, SE.cols.net[t][k] * 1000 / prem)) : NaN, 1e-8)) bad++;
+        if (!near(c.chg[i], px / last - 1, 1e-8) || !near(c.move[i], sig > 0 ? Math.log(px / last) / sig : NaN, 1e-8)) close++;
+      });
+      if (k >= 0 && !["SPY", "QQQ", "IWM"].every((t) => near(r.hub[t].chg, (SE.base[t] + SE.cols.px[t][k] * 0.01) / (SE.base[t] + SE.cols.px[t][0] * 0.01) - 1, 1e-8))) hubs++;
+    }
+    say(bad === 0, "replay: at seven minutes each live name is its own stored read over the first: " + bad);
+    say(close === 0, "replay: and over the last close when asked: " + close);
+    say(hubs === 0, "replay: the index funds at the centre too");
+    let flares = 0, embers = 0;
+    for (const q of [1062, 1190.5, 1390]) {
+      const got = M.flaresAt(S, q), want = mine.filter((r) => q - r.m >= 0 && q - r.m < M.FLARE_MIN);
+      if (got.length !== want.length || !got.every((g) => near(g.age, (q - g.r.m) / 26)) || !near(got.reduce((a, g) => a + g.r.p, 0), want.reduce((a, r) => a + r.p, 0))) flares++;
+      const by = new Map();
+      for (const r of mine) { if (r.m > q) continue; const i = f.at.has(r.t) ? f.at.get(r.t) : ["SPX", "SPXW", "SPY", "QQQ", "IWM"].includes(r.t) ? f.n : -1; if (i < 0) continue; const e = by.get(i) || { p: 0, up: 0, dn: 0, last: 0 }; e.p += r.p; e.up += r.up; e.dn += r.dn; e.last = r.m; by.set(i, e); }
+      const lit = M.embersAt(f, S, q);
+      if (lit.length !== by.size || !lit.every((e) => { const w = by.get(e.i), side = w.up + w.dn, want2 = side < w.p / 2 || !(side > 0) ? 0 : w.up / side >= 0.65 ? 1 : w.dn / side >= 0.65 ? -1 : 0; return near(e.p, w.p) && e.lean === want2 && near(e.heat, 0.35 + 0.65 * Math.exp(-(q - w.last) / 70)); })) embers++;
+    }
+    say(flares === 0, "replay: a flare is a window of the last 26 minutes, aged by the minute");
+    say(embers === 0, "replay: an ember is a name's premium so far, with the lean of the whole");
+  });
+
+  attempt("sizes", () => {
+    const rad = M.flowRadii(m.prem, 2.4), top = Math.max(...m.prem.filter((v) => !Number.isNaN(v)));
+    say(rad.every((r, i) => near(r, m.prem[i] > 0 ? Math.max(2.4, 24 * Math.sqrt(m.prem[i] / top)) : 2.4)), "sizes: in Flow a radius is the root of the premium on one scale");
+    for (const shape of ["wide", "tall"]) {
+      const at = M.nudge(f[shape], rad, 2.4);
+      let touch = 0, far = 0;
+      for (let i = 0; i < f.n; i++) {
+        far = Math.max(far, Math.hypot(at.x[i] - f[shape].x[i], at.y[i] - f[shape].y[i]));
+        for (let j = i + 1; j < f.n; j++) if ((rad[i] > 2.4 || rad[j] > 2.4) && Math.hypot(at.x[i] - at.x[j], at.y[i] - at.y[j]) < rad[i] + rad[j]) touch++;
+      }
+      say(touch === 0 && far < 40, "sizes: " + shape + ": no two lights sized by premium overlap, and none moves far: " + touch + " " + far.toFixed(1));
+    }
+    const free = { x: [0, 100], y: [0, 0], A: 632, B: 395 }, still = M.nudge(free, [5, 5], 2.4);
+    say(still.x[0] === 0 && still.x[1] === 100, "sizes: lights that do not touch are not moved");
+    const calm = M.hush({ x: [0, 10, 500, 0], y: [0, 0, 0, 10] }, [1, 1, 1, 0]);
+    say(calm[2] === 1 && calm[3] === 1 && calm[0] < 1 && near(calm[0], 1 / (1 + 0.85 * (1 - 10 / 36) ** 2), 1e-6), "sizes: a halo quietens only among lit neighbours: " + calm[0]);
+  });
+
+  attempt("camera", () => {
+    const spot = f.wide, fit = M.fitView(spot, 1440, 900, { l: 20, r: 20, t: 60, b: 100 }), v = M.viewOf(fit, { x: 40, y: -30, z: 3.2 });
+    say(near(fit.s0, Math.min(1400 / (2 * spot.A), 740 / (2 * spot.B))) && fit.ox === 720 && fit.oy === 430, "camera: the whole plane fits between its insets");
+    say(near(v.planeX(v.toX(123)), 123) && near(v.planeY(v.toY(-77)), -77) && near(v.toX(40), 720) && near(v.s, fit.s0 * 3.2) && near(v.k, fit.s0 * Math.sqrt(3.2)), "camera: a point goes to the screen and back");
+    let ends = 0, dips = 0, jumps = 0;
+    for (let k = 0; k < 60; k++) {
+      const a = { x: (R() - 0.5) * 900, y: (R() - 0.5) * 500, z: Math.exp(R() * 3) }, b = k % 5 ? { x: (R() - 0.5) * 900, y: (R() - 0.5) * 500, z: Math.exp(R() * 3) } : { ...a, z: a.z * 2 }, path = M.flight(a, b, 1300), s = path.at(0), e = path.at(1), nearly = path.at(0.9999);
+      if (!near(s.x, a.x, 1e-6) || !near(s.y, a.y, 1e-6) || !near(s.z, a.z, 1e-6) || !near(e.x, b.x) || !near(e.z, b.z) || Math.hypot(nearly.x - b.x, nearly.y - b.y) > 2) ends++;
+      let was = s, longest = 0;
+      for (let q = 1; q <= 100; q++) { const p = path.at(q / 100), move = Math.hypot(p.x - was.x, p.y - was.y) * Math.min(p.z, was.z) / 1300; longest = Math.max(longest, move); if (!(p.z > 0) || !Number.isFinite(p.x)) jumps++; was = p; }
+      if (longest > 0.12) jumps++;
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d > 500 && a.z > 6 && b.z > 6 && !(path.at(0.5).z < Math.min(a.z, b.z))) dips++;
+    }
+    say(ends === 0 && dips === 0 && jumps === 0, "camera: a flight starts here, ends there, never leaps, and pulls back on the way when it is far: " + [ends, dips, jumps]);
+    const h = M.held({ x: 9e9, y: -9e9, z: 900 }, spot), g = M.held({ x: 9e9, y: 0, z: 0.01 }, spot);
+    say(h.z === M.ZOOM_MAX && h.x <= spot.A * 1.03 && h.y >= -spot.B * 1.03 && g.z === M.ZOOM_MIN && g.x <= spot.A * 0.13, "camera: it cannot be lost off the plane");
+  });
+
+  attempt("picking", () => {
+    const fit = M.fitView(f.wide, 1440, 900, { l: 20, r: 20, t: 60, b: 100 }), v = M.viewOf(fit, { x: 0, y: 0, z: 1 });
+    let wrong = 0, own = 0;
+    for (let k = 0; k < 200; k++) {
+      const x = R() * 1440, y = R() * 900, order = f.t.map((_, i) => [Math.hypot(v.toX(f.wide.x[i]) - x, v.toY(f.wide.y[i]) - y) - Math.max(1.35, f.r[i] * v.k), i]).sort((a, b) => a[0] - b[0])[0], got = M.pick(v, f.wide, f.r, 1.35, x, y, 9);
+      if (got !== (order[0] < 9 ? order[1] : -1)) wrong++;
+    }
+    for (let i = 0; i < f.n; i++) if (M.pick(v, f.wide, f.r, 1.35, v.toX(f.wide.x[i]), v.toY(f.wide.y[i]), 9) !== i) own++;
+    say(wrong === 0 && own === 0, "picking: the light whose edge is nearest, within reach, and each light at its own centre: " + wrong + " " + own);
+    const cross = { x: [0, 10, -10, 0, 0, 30, 9], y: [0, 0, 0, -10, 10, 2, 30] }, go = (k, ok) => M.neighbour(cross, 0, k, ok);
+    say([go("ArrowRight"), go("ArrowLeft"), go("ArrowUp"), go("ArrowDown"), go("Enter")].join() === "1,2,3,4,-1" && go("ArrowRight", (j) => j !== 1) === 5 && M.neighbour(cross, 5, "ArrowRight") === -1, "picking: an arrow goes to the nearest name that way, and stays at the edge");
+    let back = 0;
+    for (let i = 0; i < f.n; i += 7) for (const [key, dx, dy] of [["ArrowRight", 1, 0], ["ArrowLeft", -1, 0], ["ArrowUp", 0, -1], ["ArrowDown", 0, 1]]) { const j = M.neighbour(f.wide, i, key); if (j >= 0 && (f.wide.x[j] - f.wide.x[i]) * dx + (f.wide.y[j] - f.wide.y[i]) * dy <= 0) back++; }
+    say(back === 0, "picking: never the other way");
+  });
+
+  attempt("labels", () => {
+    let over = 0, out = 0, order = 0, kept = 0;
+    const cross = (a, b, g = 0) => a.x < b.x + b.w + g && b.x < a.x + a.w + g && a.y < b.y + b.h + g && b.y < a.y + a.h + g;
+    for (let q = 0; q < 12; q++) {
+      const items = Array.from({ length: 160 }, (_, k) => { const x = R() * 900, y = R() * 560, w = 20 + R() * 90, h = 12 + R() * 22; return { key: "k" + k, w, h, at: [[x, y], [x - w, y], [x, y + h]] }; }), blocked = Array.from({ length: 14 }, (_, k) => ({ x: R() * 800, y: R() * 500, w: 30 + R() * 90, h: 14 + R() * 60, ...(k % 3 ? {} : { of: "k" + k }) })), got = M.declutter(items, blocked, 900, 560);
+      kept += got.length;
+      got.forEach((a, i) => { if (a.x < 2 || a.y < 2 || a.x + a.w > 898 || a.y + a.h > 558) out++; for (const b of got.slice(i + 1)) if (cross(a, b, 2.99)) over++; for (const b of blocked) if (b.of !== a.key && cross(a, b, 2.99)) over++; });
+      const place = new Map(items.map((it, k) => [it.key, k]));
+      if (got.some((a, i) => i && place.get(got[i - 1].key) > place.get(a.key))) order++;
+      const first = items.find((it) => !blocked.some((b) => b.of !== it.key && cross({ x: it.at[0][0], y: it.at[0][1], w: it.w, h: it.h }, b, 3)) && it.at[0][0] > 2 && it.at[0][1] > 2 && it.at[0][0] + it.w < 898 && it.at[0][1] + it.h < 558);
+      if (first === items[0] && got[0].key !== "k0") order++;
+    }
+    say(over === 0 && out === 0 && order === 0 && kept > 400, "labels: none meets another, a control or the edge, the first come first: " + [over, out, order, kept]);
+    const top = M.declutter([{ key: "hub", over: true, w: 40, h: 40, at: [[100, 100]] }], [{ x: 90, y: 90, w: 60, h: 60, of: "t1" }, { x: 300, y: 0, w: 9, h: 9 }], 900, 560), none = M.declutter([{ key: "hub", over: true, w: 40, h: 40, at: [[100, 100]] }], [{ x: 90, y: 90, w: 60, h: 60 }], 900, 560);
+    say(top.length === 1 && none.length === 0, "labels: the centre may stand over a light and never over a control");
+    for (const [w, h, spot, small] of [[1440, 900, f.wide, false], [2560, 1440, f.wide, false], [390, 844, f.tall, true]]) {
+      const fit = M.fitView(spot, w, h, { l: 16, r: 16, t: small ? 116 : 104, b: small ? 190 : 96 }), v = M.viewOf(fit, { x: 0, y: 0, z: 1 }), blocked = [{ x: 0, y: 0, w, h: 58 }, { x: w - 300, y: h - 90, w: 290, h: 80 }], got = M.sectorSpots(f, spot, v, f.sectors.map(() => ({ w: small ? 84 : 150, h: small ? 29 : 37 })), blocked, null, small), box = got.map((q) => ({ s: q.s, x: v.toX(q.x) - q.w / 2, y: v.toY(q.y) - q.h / 2, w: q.w, h: q.h }));
+      const has = f.sectors.map((_, s) => f.sec.some((q) => q === s)).filter(Boolean).length;
+      let bad = 0;
+      box.forEach((a, i) => { if (a.x < 9.9 || a.y < 9.9 || a.x + a.w > w - 9.9 || a.y + a.h > h - 9.9 || blocked.some((b) => cross(a, b)) || box.slice(i + 1).some((b) => cross(a, b))) bad++; });
+      const away = box.filter((a) => { const own = f.t.map((_, i) => i).filter((i) => f.sec[i] === a.s), xs = own.map((i) => v.toX(spot.x[i])).sort((p, q) => p - q), ys = own.map((i) => v.toY(spot.y[i])).sort((p, q) => p - q); return Math.hypot(a.x + a.w / 2 - xs[own.length >> 1], a.y + a.h / 2 - ys[own.length >> 1]) > Math.min(w, h) * 0.32; }).length;
+      say(got.length === has && bad === 0 && away === 0, "labels: at " + w + " by " + h + " each sector's name stands by its own names, clear of the rest: " + [got.length, bad, away]);
+    }
+  });
+
+  attempt("address", () => {
+    const full = { lens: "vol", v: "list", z: 3.25, c: [120, -44], s: "SYA101", m: 1201, f: [12.5, 80], since: "close" }, text = M.writeHash(full);
+    say(text === "#lens=vol&v=list&z=3.25&c=120,-44&s=SYA101&m=1201&f=12.5,80&since=close", "address: written: " + text);
+    say(JSON.stringify(M.readHash(text)) === JSON.stringify({ lens: "vol", z: 3.25, c: [120, -44], s: "SYA101", m: 1201, v: "list", f: [12.5, 80], since: "close" }), "address: and read back: " + JSON.stringify(M.readHash(text)));
+    say(M.writeHash({ lens: "move", v: "map", z: 1, c: [0, 0], s: null, m: null, f: null, since: "read" }) === "", "address: the opening view needs none");
+    say(M.writeHash({ lens: "move", z: 1, c: [40, 0] }) === "#z=1&c=40,0", "address: a moved plane is kept at its own zoom");
+    const odd = M.readHash("#lens=evil&z=1e9&c=1,2,3&s=%3Cscript%3E&m=NaN&f=80,20&v=grid&since=never");
+    say(Object.values(odd).every((v) => v === null), "address: what is not an address is ignored: " + JSON.stringify(odd));
+    say(M.readHash("s=sya101").s === "SYA101", "address: a ticker is read in capitals");
+  });
+
+  attempt("search", () => {
+    const names = (t) => ({ SYA101: "Sample Lithium 101", SYB103: "Lithium Works" })[t] || "Sample " + t;
+    const got = M.find(f, names, "sya10").map((i) => f.t[i]);
+    say(got.length === 8 && got.every((t) => t.startsWith("SYA10")), "search: a ticker's start finds it: " + got);
+    say(f.t[M.find(f, names, "SYA110")[0]] === "SYA110", "search: the whole ticker comes first");
+    const by = M.find(f, names, "lithium").map((i) => f.t[i]).filter((t) => ["SYA101", "SYB103"].includes(t));
+    say(by.join() === (f.at.has("SYB103") ? "SYB103,SYA101" : "SYA101"), "search: then a name's start, then a word in it: " + by);
+    const four = { n: 4, t: ["AF", "F", "FAST", "FDX"], r: [9, 3, 30, 20] };
+    say(M.find(four, null, "f").join() === "1,2,3", "search: a one-letter ticker comes before the larger names it begins: " + M.find(four, null, "f"));
+    say(M.find(f, names, "  ").length === 0 && M.find(f, names, "ZZZZ").length === 0 && M.find(f, null, "SYA", 3).length === 3, "search: nothing finds nothing");
+  });
+
+  attempt("nightly alone", () => {
+    const g = M.decode(buildField({ relations: NIGHTLY.relations, universe: NIGHTLY.universe })), q = M.measures(M.columns(g, NIGHTLY.universe), M.liveRows(g, null)), w = M.windowsOf(g, NIGHTLY.night), s = M.sessionOf(NIGHT, w, null, NIGHTLY.night.readAt), r = M.replayAt(g, q, s, 1200, "read");
+    say(q.fresh === false && s.reads.length === 0 && r.k === -1 && r.on.every((x) => x === 0) && M.tally(s, s.end).n === w.rows.length, "nightly alone: the last session's windows replay with no price path");
+  });
+
+  return { faults, count };
+}
+
+const right = inspect(boot());
+assert.deepEqual(right.faults, [], "THE MODEL passes every check of this file");
+let checks = right.count;
+const ok = (c, m) => { assert.ok(c, m); checks++; };
+
+const wrong = [
+  ["a percent for a typical day", [["Math.log(1 + chg[i]) / cols.sig[i]", "chg[i] * 100"]], /measures/],
+  ["a simple return for the log one", [["Math.log(1 + chg[i]) / cols.sig[i]", "chg[i] / cols.sig[i]"]], /measures/],
+  ["the net over the calls alone", [["prem = cp >= 0 && pp >= 0 ? cp + pp : NaN", "prem = cp >= 0 ? cp : NaN"]], /measures/],
+  ["puts bought read as bullish", [["up: call ? split.ask : split.bid, dn: call ? split.bid : split.ask", "up: split.ask, dn: split.bid"]], /windows/],
+  ["the premium lens left as a fraction", [["vrp: vrp.map((v) => v * 100)", "vrp"]], /measures/],
+  ["reports not aged to the live session", [["rep[i] = cols.ed[i] - j;", "rep[i] = cols.ed[i];"]], /measures/],
+  ["an absent cell read as zero", [["fill(NaN)", "fill(0)"]], /measures|threw/],
+  ["older live rows used", [["live.day >= cols.day", "true"]], /older than the nightly/],
+  ["held names drawn as live", [["m.fresh && LIVE_LENS[lens.id] === true && !m.on[i]", "false"]], /older reading/],
+  ["a percentile that leaves the name out", [["if (s[mid] <= v) lo = mid + 1;", "if (s[mid] < v) lo = mid + 1;"]], /at or below/],
+  ["the mean for the median", [["(s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2", "s.reduce((a, b) => a + b, 0) / s.length"]], /median/],
+  ["the reports ramp upside down", [["lo: 42, hi: 0", "lo: 0, hi: 42"]], /reports runs/],
+  ["a lean from a simple majority", [["const LEAN = 0.65;", "const LEAN = 0.51;"]], /a lean needs/],
+  ["a lean from a sliver of the premium", [["if (!(sided > 0) || sided < r.p * 0.5) return 0;", "if (!(sided > 0)) return 0;"]], /a lean needs/],
+  ["one window counted twice", [["if (prev && prev.p >= prem) continue;", ""], ["const key = [r.oc || r.t + r.cp + r.k + r.exp, r.spanStart].join(\"|\")", "const key = [r.oc, r.spanStart, kept.size].join(\"|\")"]], /one window twice/],
+  ["whole minutes only", [["m: F.axis(r.spanStart, day) + (Date.parse(r.spanStart) % 60000) / 60000", "m: F.axis(r.spanStart, day)"]], /own minute/],
+  ["a window counted before its minute", [["if (session.rows[mid].m <= m) lo = mid + 1;", "if (session.rows[mid].m <= m + 5) lo = mid + 1;"]], /counter|flare/],
+  ["the counter's lean over all the premium", [["lean: up + dn > 0 ? up / (up + dn) : null", "lean: up + dn > 0 ? up / session.all[k] : null"]], /counter/],
+  ["the read after the minute", [["for (const r of session.reads) if (r.m <= m) k = r.k;", "for (const r of session.reads) if (r.m <= m + 14) k = r.k;"]], /replay/],
+  ["the replay always from the last close", [["from = since === \"close\" ? m.px[i] / (1 + m.chg[i]) : priceAt(t, first)", "from = m.px[i] / (1 + m.chg[i])"]], /over the first/],
+  ["the price scale forgotten", [["base + c[q] * (scale.px || 0)", "base + c[q]"]], /over the first/],
+  ["embers that keep the last window's lean", [["up[i] += r.up; dn[i] += r.dn;", "up[i] = r.up; dn[i] = r.dn;"]], /ember/],
+  ["index windows left out", [["r.hub ? n : -1", "-1"]], /ember/],
+  ["premium drawn as radius", [["FLOW_TOP * Math.sqrt(p / top)", "FLOW_TOP * (p / top)"]], /root of the premium/],
+  ["premium lights left to overlap", [["for (let pass = 0; pass < 90; pass++) {", "for (let pass = 0; pass < 0; pass++) {"]], /overlap/],
+  ["a flight that stops short", [["if (t >= 1) return { ...b };", ""], ["const s = t * S,", "const s = t * S * 0.97,"]], /flight/],
+  ["a flight that never pulls back", [["const rho = 1.42", "const rho = 0.05"]], /flight/],
+  ["picking by centre and not by edge", [["d = Math.sqrt(dx * dx + dy * dy) - r;", "d = Math.sqrt(dx * dx + dy * dy);"]], /picking/],
+  ["an arrow that goes up for down", [["ArrowUp: [0, -1], ArrowDown: [0, 1]", "ArrowUp: [0, 1], ArrowDown: [0, -1]"]], /arrow|other way/],
+  ["labels allowed to touch", [["r.x < o.x + o.w + gap && o.x < r.x + r.w + gap", "r.x < o.x + o.w - 9 && o.x < r.x + r.w - 9"]], /labels/],
+  ["labels off the edge", [["if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it)) continue;", "if (hits(r, it)) continue;"]], /labels/],
+  ["a name over a control", [["(o.of === undefined || (o.of !== it.key && !it.over))", "(o.of !== undefined && o.of !== it.key && !it.over)"]], /labels/],
+  ["sector names put anywhere clear", [["return c + (near > 0 ? 190 * (1 - own / near) : 110);", "return c;"], ["price = far * (small ? 1.9 : 1.1)", "price = -far * 4"]], /own names/],
+  ["the address forgets the minute", [["if (real(o.m)) out.push(\"m=\" + short(o.m, 0));", ""]], /address/],
+  ["a filter upside down accepted", [["f && Number(f[1]) < Number(f[2])", "f"]], /address/],
+  ["any text taken for a ticker", [["s: RECORD.test(s) ? s : null", "s: s || null"]], /address/],
+  ["the search by size before the match", [["a.rank - b.rank || field.r[b.i] - field.r[a.i]", "field.r[b.i] - field.r[a.i]"]], /search/],
+];
+for (const [name, patches, expect] of wrong) {
+  const { faults } = inspect(boot(patches));
+  ok(faults.length > 0 && faults.some((x) => expect.test(x)), "PLANTED: " + name + " is caught: " + (faults[0] || "nothing"));
+}
+console.log("  " + wrong.length + " planted wrong builds of the model, each caught");
+console.log("\u2713 flows-field-model: " + checks + " assertions passed");
