@@ -45,13 +45,13 @@ export const ASK_TOOLS = Object.freeze({
   waterfall: "the Waterfall's clusters of option prints that scored strong in the session, for one ticker or for the whole market: premium, prints, strikes, sweeps, when each turned strong and the Neuron's note on it",
   events: "the macro releases and the drug catalysts on the FDA calendar dated in the next few sessions, for the whole market or one ticker",
   ledger: "the session's Premium ledger: the premium in the held flagged windows, the share takers bought with its bounds, net call and net put premium, and the sectors above or below their share",
-  name: "one name's price with its walls and flip, the move options price and its next report",
-  vol: "one name's implied volatility against its own year, its realised volatility and the site's model",
-  smile: "one name's implied volatility by strike for one expiry, with its skew",
-  gamma: "one name's dealer gamma by strike, with its walls and flip",
-  odds: "the market-implied probability that one name finishes above or below a price by a date; the site reads the price and the date from the question",
-  compare: "two to four names side by side on move, volatility, priced move, flow and size; give every ticker in the ticker field",
-  rank: "every name ranked by one stored column, highest or lowest, in one sector or in all",
+  name: "one name's price, walls, priced move and next report",
+  vol: "one name's implied volatility against its year, realised and the site's model",
+  smile: "one name's implied volatility by strike, with its skew",
+  gamma: "one name's dealer gamma by strike",
+  odds: "the market-implied probability that one name finishes past a price by a date; the site reads both from the question",
+  compare: "two to four names side by side; every ticker in the ticker field",
+  rank: "every name ranked by any column, in one sector or in all",
 });
 
 export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS).filter((n) => n !== "waterfall"));
@@ -268,20 +268,20 @@ const strike = (k) => (finite(k) && k > 0 ? formatFixed(k, { dp: Number.isIntege
 const sessionOf = (doc) => (doc && typeof doc.sessionDate === "string" ? doc.sessionDate : doc && typeof doc.session === "string" ? doc.session : null);
 const fact = (id, say, source, at, tickers = []) => ({ id: "tool:" + id, topic: ["tool", ...new Set(tickers.filter((t) => typeof t === "string" && t))], say, source, at: typeof at === "string" ? at : null, grade: 2 });
 
-export function flaggedFacts(record, { ticker = "", right = "both" } = {}) {
+export function flaggedFacts(record, { ticker = "", right = "both", sector = null } = {}) {
   const rows = (record && Array.isArray(record.rows) ? record.rows : [])
     .filter((r) => r && typeof r.t === "string" && finite(r.prem) && r.prem > 0)
     .filter((r) => !ticker || r.t === ticker)
     .filter((r) => right === "both" || (right === "calls" ? r.cp === "C" : r.cp === "P"));
   const session = sessionOf(record);
   const at = record && typeof record.readAt === "string" ? record.readAt : null;
-  const scope = ticker ? ticker : "the market";
+  const scope = ticker ? ticker : sector ? sector + " names" : "the market";
   if (!rows.length) {
-    return { facts: [fact("flagged/none/" + (ticker || "all"), "No flagged window" + (ticker ? " on " + ticker : "") + (right !== "both" ? " in " + right : "") + " is held for the session" + (session ? " of " + session : "") + " so far.", "flowalerts", at, [ticker])], used: 0 };
+    return { facts: [fact("flagged/none/" + (ticker || sector || "all"), "No flagged window" + (ticker || sector ? " on " + scope : "") + (right !== "both" ? " in " + right : "") + " is held for the session" + (session ? " of " + session : "") + " so far.", "flowalerts", at, [ticker])], used: 0 };
   }
   const total = rows.reduce((n, r) => n + r.prem, 0);
   const calls = rows.reduce((n, r) => n + (r.cp === "C" ? r.prem : 0), 0);
-  const facts = [fact("flagged/sum/" + (ticker || "all") + "/" + right,
+  const facts = [fact("flagged/sum/" + (ticker || sector || "all") + "/" + right,
     rows.length + " flagged windows on " + scope + (right !== "both" ? " in " + right : "") + " are held for the session" + (session ? " of " + session : "") + " so far, " + money(total) + " of premium" +
       (right === "both" && pctOf(calls, total) ? ", " + pctOf(calls, total) + " of it in calls" : "") + ".", "flowalerts", at, [ticker])];
   const top = rows.slice().sort((a, b) => (b.prem - a.prem) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)).slice(0, ASK_TOOL.flagged);
@@ -592,7 +592,7 @@ export function ledgerFacts(view) {
 }
 
 const KEYS = Object.freeze({
-  flagged: () => ["alerts"], moves: () => ["universe", "strips"], screen: () => ["universe"], rank: () => ["universe"], reports: () => ["universe"], relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
+  flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: () => ["universe"], rank: () => ["universe"], reports: () => ["universe"], relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
   name: (c) => ["card:" + c.ticker, "card-x:" + c.ticker, "strips", "universe"], vol: (c) => ["card:" + c.ticker, "card-x:" + c.ticker], smile: (c) => ["card:" + c.ticker], gamma: (c) => ["card:" + c.ticker, "strips"], odds: (c) => ["card:" + c.ticker, "strips"],
   compare: (c) => [...c.tickers.map((t) => "card:" + t), "relations", "strips", "universe"],
 });
@@ -643,8 +643,17 @@ function relationsLook(d, c) {
 const cardOf = (d, t) => (d.cards && d.cards.get(t)) || {};
 const ofCard = (look) => (d, c) => { const { card = null, cardX = null } = cardOf(d, c.ticker); return look(card, c, { universe: d.universe || null, strips: d.strips || null, cardX }); };
 
+function flaggedLook(d, c) {
+  if (!d.alerts) return { facts: [], used: 0, silence: "The session's flagged windows could not be read." };
+  if (!c.sector) return { ...flaggedFacts(d.alerts, c), view: flaggedView(d.alerts, c) };
+  const u = universeReady(d.universe) ? d.universe : null, si = u && Array.isArray(u.sectors) ? u.sectors.indexOf(c.sector) : -1;
+  if (si < 0) return { facts: [], used: 0, silence: "The nightly universe is not published, so no sector was read." };
+  const inside = new Set(u.t.filter((_, i) => u.sec[i] === si)), record = { ...d.alerts, rows: (Array.isArray(d.alerts.rows) ? d.alerts.rows : []).filter((r) => r && inside.has(r.t)) };
+  return { ...flaggedFacts(record, c), view: flaggedView(record, c) };
+}
+
 const RUN = Object.freeze({
-  flagged: (d, c) => (d.alerts ? { ...flaggedFacts(d.alerts, c), view: flaggedView(d.alerts, c) } : { facts: [], used: 0, silence: "The session's flagged windows could not be read." }),
+  flagged: flaggedLook,
   moves: movesLook,
   screen: (d, c) => ({ ...screenFacts(d.universe, c), view: rankLook(d.universe, c).view }),
   rank: (d, c) => rankLook(d.universe, c, { mark: c.ticker || null }),
@@ -666,7 +675,7 @@ export function runTools(plan, data) {
     const out = RUN[c.name](d, c);
     for (const f of out.facts) if (!seen.has(f.id)) { seen.add(f.id); facts.push(f); }
     if (out.silence) silences.push({ tool: c.name, say: out.silence });
-    if (out.view) views.push({ ...out.view, id: c.name + (c.ticker || c.tickers ? ":" + (c.ticker || c.tickers.join("-")) : c.column ? ":" + c.column + ":" + c.order : "") });
+    if (out.view) views.push({ ...out.view, id: c.name + (c.ticker || c.tickers ? ":" + (c.ticker || c.tickers.join("-")) : c.column ? ":" + c.column + ":" + c.order : c.sector ? ":" + c.sector : "") });
     ran.push({ ...c, facts: out.facts.length });
   }
   return { facts, silences, ran, views };

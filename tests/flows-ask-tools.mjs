@@ -672,14 +672,14 @@ for (const [title, transforms] of SERVER_PLANTS) {
     const w = world("model", { plan: [{ name: "flagged", ticker: "EXMP" }], answer: (input) => "EXMP drew a flagged window of $2.10M premium, a sweep." });
     const get = await H.client(w.f.D1, w.env);
     const calls0 = stub.calls.length;
-    const a = await get("/api/flows/ask", ASKREQ({ question: "what flagged flow is there on EXMP today", subject: F.T }));
+    const a = await get("/api/flows/ask", ASKREQ({ question: "why is there flagged flow on EXMP today", subject: F.T }));
     await a.settle();
     eq(a.res.status, 200, "ASK WITH LOOKUPS: a question answers 200");
     eq(w.log.plans.length, 1, "the model plans once");
     const sent = w.log.plans[0];
     eq(sent.model, READ, "on the reading's model, which keeps a strict schema");
     ok(sent.input.response_format && sent.input.response_format.type === "json_schema" && sent.input.response_format.json_schema.strict === true && sent.input.response_format.json_schema.name === "lookups", "the plan is asked for under the strict lookups schema");
-    ok(sent.input.messages[1].content.includes("Page ticker: EXMP") && sent.input.messages[1].content.includes("Question: what flagged flow"), "with the page's ticker and the question");
+    ok(sent.input.messages[1].content.includes("Page ticker: EXMP") && sent.input.messages[1].content.includes("Question: why is there flagged flow"), "with the page's ticker and the question");
     deep(a.body.tools.by, "model", "the model's plan is used");
     deep(a.body.tools.ran.map((r) => [r.name, r.ticker, r.facts > 0]), [["flagged", "EXMP", true], ["name", "EXMP", true], ["vol", "EXMP", false]], "the site's own lookups for a question it can read run first, and the model's is one of them");
     const toolFacts = a.body.facts.filter((x) => x.id.startsWith("tool:flagged/"));
@@ -692,6 +692,14 @@ for (const [title, transforms] of SERVER_PLANTS) {
     eq(a.body.llm, true, "an answer quoting a looked-up figure passes the guard");
     eq(stub.calls.length, calls0, "and the lookups made no feed call");
     deep(w.outcomes().filter(([s]) => s === "plan" || s === "ask"), [["ask", "clean", 1], ["plan", "clean", 1]], "THE COUNTERS: the plan on its own surface, the answer on Ask");
+  }
+
+  {
+    const w = world("model", { plan: [{ name: "moves" }], answer: () => "Nothing to add." });
+    const get = await H.client(w.f.D1, w.env);
+    const a = await get("/api/flows/ask", ASKREQ({ question: "what flagged flow is there on EXMP today", subject: F.T }));
+    await a.settle();
+    deep([w.log.plans.length, w.log.asks.length, a.body.tools.by, a.body.tools.guard, a.body.tools.ran.map((r) => r.name)], [0, 1, "site", null, ["flagged", "name", "vol"]], "A QUESTION THE SITE READS WHOLE asks no plan: its lookups run and one model call writes the sentence");
   }
 
   {
@@ -732,7 +740,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
   {
     const w = world("model", { plan: "I would look at the flow.", answer: () => "Nothing to add." });
     const get = await H.client(w.f.D1, w.env);
-    const a = await get("/api/flows/ask", ASKREQ({ question: "which names fell the most", subject: null }));
+    const a = await get("/api/flows/ask", ASKREQ({ question: "why did so many names fall", subject: null }));
     await a.settle();
     deep([a.body.tools.by, a.body.tools.guard, a.body.tools.ran.map((r) => r.name)], ["rule", "plan:unparsable", ["moves", "rank"]], "AN UNREADABLE PLAN: the rule's plan stands and the guard says why");
     deep(w.outcomes().filter(([s]) => s === "plan"), [["plan", "unparsable", 1]], "counted as unparsable on the plan surface");
@@ -741,7 +749,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
   {
     const w = world("model", { plan: new Error("capacity"), answer: () => "Nothing to add." });
     const get = await H.client(w.f.D1, w.env);
-    const a = await get("/api/flows/ask", ASKREQ({ question: "when do the big names report earnings", subject: null }));
+    const a = await get("/api/flows/ask", ASKREQ({ question: "should I care when the big names report earnings", subject: null }));
     await a.settle();
     deep([a.res.status, a.body.tools.by, a.body.tools.ran.map((r) => r.name)], [200, "rule", ["reports", "events"]], "A FAILED PLAN CALL: the rule's plan stands and the answer still comes");
   }
@@ -749,7 +757,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
   {
     const w = world("model", { plan: [{ name: "relations", ticker: "EXMP" }, { name: "neuron" }, { name: "reports" }], answer: () => "Nothing to add." });
     const get = await H.client(w.f.D1, w.env);
-    const a = await get("/api/flows/ask", ASKREQ({ question: "what tracks EXMP and what has the Neuron read", subject: F.T }));
+    const a = await get("/api/flows/ask", ASKREQ({ question: "why does EXMP track its peers and what has the Neuron read", subject: F.T }));
     await a.settle();
     deep(a.body.tools.ran.map((r) => r.name), ["relations", "name", "neuron", "reports"], "the site's two lookups run and the model's other two are added, four at most");
     deep(a.body.tools.silences.map((s) => s.tool), ["relations", "neuron"], "what is not published says so as a silence, never a zero");

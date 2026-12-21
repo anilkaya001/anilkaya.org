@@ -8,7 +8,7 @@ const set = (text) => new Set(text.split(/\s+/).filter(Boolean));
 
 export const NOT_TICKERS = new Set(["IV", "OI", "ETF", "ETFS", "RSI", "ATR", "ADX", "GEX", "VRP", "DTE", "ITM", "OTM", "ATM", "CPI", "GDP", "FOMC", "EPS", "PE", "YTD", "IPO", "AI", "USD", "US", "VS", "PM", "AM", "ET", "UTC", "TRT", "CEO", "CFO", "SEC", "FED", "FAQ", "OK", "TA", "IV30", "PCE", "PPI", "FDA", "RV", "FX", "UK", "EU"]);
 
-const COMMON = set("a about above abs ace act add after again age ago ahead ai air all almost also am american amp an and angle ant any anyone app apps are arm around art as ask at atm atr away back bad ball band bank banks be bear beat been before being below best bet better beyond big bigger biggest bill bit block blue book both box brown bull but buy buying by cake call calls can cap car care case cash cat cede change cheap check chip chips close closed code cost could cut cuts data date day days deal dealer dealers dec deck delta did do doc does down drop dte due each earn early eat economy edge end energy enough etf etfs eu even ever every ex expect expiry eye face fact fall fast fda fed feel few fig find fine first five flat flex flow flows fly fomc for form four free fresh friday from fun fund funds future fx gain gains gamma gap gas gdp get give global go going gold good got grab great group grow had has have he head hear her here high higher him his hit hold home hood hot hour how i if in inch index into iot ipo is it item its iv iv30 jan job jobs june just keep key know land large last late lead lean least less let level levels life light like line link list lite live long look love low lower lunar lunch lung mad made main make man many mar march mark market may me mean might mind mod model moment monday money month months moon more most move moved moves much must my name names near need net never new news next night nine no none nor not note now of off office oi oil ok old on one only open option options or order otm our out over own pace pair part past path pattern pay pe peer peers pen people per pick pin place plan play plug pm point pool poor pop post power ppi pre price prices prime print pull pure put puts quick quiet race rally range rank rate rates ratio read real red rent rest rich right rise risk road rock roll room rose row rsi rule run rv safe sales same saw say says scale sea sec see sell selling sent set seven shake shares she shop short should show side sign silver since six size skew sky slow small smile snap snow so soft some son soon spend spot spread star start stay step still stock stocks stop strong such sun super swing ta take talk tap target team tech tell ten term test than that the their them then there these they thing think this three ticker tide tile time times to today too top touch trade trades trading tree trend true trust try turn tuesday two uk under unity until up us usd use used using utc value vega very via view vol volume vrp vs wait wall walls want war was watch wave way we week weeks well went were wet what when where which while who whose why wide will win wing wise with wolf wood word work world worth would x year years yes yet you young your ytd");
+const COMMON = set("a about above abs ace act add after again age ago ahead ai air all almost also am american amp an and angle ant any anyone app apps are arm around art as ask at atm atr away back bad ball band bank banks be bear bearish beat been before being below best bet better beyond big bigger biggest bill bit block blue book both box brown bull bullish but buy buying by cake call calls can cap car care case cash cat cede change cheap check chip chips close closed code cost could cut cuts data date day days deal dealer dealers dec deck delta did do doc does down drop dte due each earn early eat economy edge end energy enough etf etfs eu even ever every ex expect expiry eye face fact fall fast fda fed feel few fig find fine first five flat flex flow flows fly fomc for form four free fresh friday from fun fund funds future fx gain gains gamma gap gas gdp get give global go going gold good got grab great group grow had has have he head hear her here high higher him his hit hold home hood hot hour how i if in inch index into iot ipo is it item its iv iv30 jan job jobs june just keep key know land large last late lead lean least less let level levels life light like line link list lite live long look love low lower lunar lunch lung mad made main make man many mar march mark market may me mean might mind mod model moment monday money month months moon more most move moved moves much must my name names near need net never new news next night nine no none nor not note now of off office oi oil ok old on one only open option options or order otm our out over own pace pair part past path pattern pay pe peer peers pen people per pick pin place plan play plug pm point pool poor pop post power ppi pre price prices prime print pull pure put puts quick quiet race rally range rank rate rates ratio read real red rent rest rich right rise risk road rock roll room rose row rsi rule run rv safe sales same saw say says scale sea sec see sell selling sent set seven shake shares she shop short should show side sign silver since six size skew sky slow small smile snap snow so soft some son soon spend spot spread star start stay step still stock stocks stop strong such sun super swing ta take talk tap target team tech tell ten term test than that the their them then there these they thing think this three ticker tide tile time times to today too top touch trade trades trading tree trend true trust try turn tuesday two uk under unity until up us usd use used using utc value vega very via view vol volume vrp vs wait wall walls want war was watch wave way we week weeks well went were wet what when where which while who whose why wide will win wing wise with wolf wood word work world worth would x year years yes yet you young your ytd");
 
 const SUFFIX = set("inc corp corporation co company companies ltd limited plc nv sa se ag ab asa spa group holdings holding class adr ads lp llc trust etf fund shares common stock new");
 
@@ -81,7 +81,8 @@ export function tickersOf(question, table = EMPTY_TABLE, subject = null) {
     if (body === up && !shouted) { take(listed(table, up, subject), i); return; }
     if (table.size && !COMMON.has(body.toLowerCase())) take(listed(table, up, subject), i);
   });
-  return { tickers: out.sort((a, b) => a.i - b.i).slice(0, PARSE.tickers).map((x) => x.t), alias };
+  const named = new Set(out.map((x) => x.i));
+  return { tickers: out.sort((a, b) => a.i - b.i).slice(0, PARSE.tickers).map((x) => x.t), alias, left: words.filter((w, i) => w && !used.has(i) && !named.has(i)) };
 }
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -195,7 +196,7 @@ export const sectorOf = (question) => { const q = String(question || "").toLower
 
 const VOL = "(?:iv|ivs|implied|vols?|volatilit(?:y|ies)|options?|premiums?)";
 const MEASURE_WORDS = [
-  ["si", /\b(?:short interest|short float|most shorted|heavily shorted|shorted)\b/],
+  ["si", /\b(?:short interest|short float|most shorted|heavily shorted|shorted|shorting|(?:is|are) short)\b/],
   ["ins3m", /\binsiders?\b/],
   ["gexAdv", /\b(?:dealers?'? gamma|gex|gamma exposure)\b/],
   ["ivp", new RegExp("\\b" + VOL + " (?:percentiles?|rank)\\b|\\biv ?rank\\b")],
@@ -204,13 +205,13 @@ const MEASURE_WORDS = [
   ["ts", /\b(?:term (?:slope|structure)|inverted|backwardat\w+)\b/],
   ["dIv1d", new RegExp("\\b" + VOL + "\\b.{0,20}\\b(?:jump\\w*|spik\\w*|rose|rising|rise|crush\\w*|collaps\\w*|fell|fall\\w*|drop\\w*)\\b|\\b(?:jump\\w*|spik\\w*|rose|rising|rise|crush\\w*|drop\\w*|chang\\w*)\\b.{0,16}\\b(?:iv|implied|vol|volatility)\\b")],
   ["im5", /\b(?:implied|expected|priced) moves?\b/],
-  ["tilt", /\b(?:flow tilt|tilt|call[- ]heavy|put[- ]heavy)\b/],
+  ["tilt", /\b(?:flow tilt|tilt|call[- ]heavy|put[- ]heavy|bullish|bearish)\b/],
   ["rvol", /\b(?:relative volume|unusual volume|volume)\b/],
   ["rsi", /\b(?:rsi|overbought|oversold)\b/],
   ["mcap", /\b(?:market (?:cap|value)|(?:biggest|largest) (?:compan\w+|names|stocks))\b/],
   ["erq", /\b(?:beat|exceed\w*) (?:their|its) (?:implied|priced)\b/],
 ];
-const LOW = /\b(?:low(?:est)?|cheap(?:est)?|least|smallest|bottom|quiet(?:est)?|oversold|put[- ]heavy|sell(?:ing|ers)?|sold|crush\w*|collaps\w*|fell|fall\w*|drop\w*)\b/;
+const LOW = /\b(?:low(?:est)?|cheap(?:est)?|least|smallest|bottom|quiet(?:est)?|oversold|put[- ]heavy|bearish|sell(?:ing|ers)?|sold|crush\w*|collaps\w*|fell|fall\w*|drop\w*)\b/;
 const RICH = /\b(?:expensive|rich(?:est)?|dear(?:est)?|overpriced|cheap(?:est)?|underpriced|inexpensive)\b/;
 
 export function measureOf(question) {
@@ -241,11 +242,18 @@ const HAS = {
   wide: /\b(?:market|names|stocks|tickers|companies|everything|anything|across|sectors?|who|which|most|least|highest|lowest|biggest|largest|smallest|cheapest|richest|top|bottom|anyone|movers|screen|rank)\b/,
   this: /\b(?:it|its|it's|this|here|the (?:name|stock|company|ticker))\b/,
   neuron: /\b(?:neuron|live reads?)\b/,
+  market: /\b(?:the market|markets|stock market)\b/,
   informed: /\b(?:insider\w*|informed|waterfall|suspicious|strong cluster\w*|before (?:the )?news|ahead of (?:the )?news)\b/,
 };
 
+const OPEN = /\b(?:why|would|stops?|reasons?|explain\w*|caus\w*|because|means?|meaning|happen\w*|should|ideas?|think\w*|news|headlines?|strateg\w*|hedg\w*|recommend\w*|versus last|since|between|both|also|then|while|given|assuming|if)\b/;
+const PLAIN = /^(?:[$+\u2212-]?[\d.,]+(?:%|x|k|m|bn?|st|nd|rd|th|d|dte)?|percent|pct|percentiles?|structure|typical|expected|expensive|calls?|puts?|please|show|tickers?|versus|its|biggest|movers?|highest|lowest|insiders?|dealers?|takers?|sessions?|moves?|report(?:s|ing)?|earnings|flagged|usual|unusually|heavily|shorted|value|chart|details?|summary|overview|happens?|finish(?:es|ed|ing)?|closes?|ends?|settles?|expires?|expiration|expiries|trading|stands?|sits?|right|currently|latest|recent(?:ly)?|names?|stocks?|companies|company|sector|sectors|group|groups|miners?|makers?|release[sd]?|dates?|catalysts?|ones?|interest|coming|ahead|upcoming|against|summari[sz]e|tomorrow|bullish|bearish|chances?|odds)$/;
+const MONTH_OR_DAY = new RegExp("^(?:" + MONTH_RE + "|" + WEEKDAYS.join("|") + ")$");
+
+const unreadOf = (left) => left.filter((w) => !COMMON.has(w) && !PLAIN.test(w) && !MONTH_OR_DAY.test(w) && !Object.values(HAS).some((re) => re.test(w)) && !MEASURE_WORDS.some(([, re]) => re.test(w)) && !SECTOR_WORDS.some(([, re]) => re.test(w)));
+
 export function readQuestion(question, { table = EMPTY_TABLE, subject = null, today = null } = {}) {
-  const text = String(question || "").slice(0, PARSE.text), q = text.toLowerCase(), { tickers: named, alias } = tickersOf(text, table, subject), has = {};
+  const text = String(question || "").slice(0, PARSE.text), q = text.toLowerCase(), { tickers: named, alias, left } = tickersOf(text, table, subject), has = {}, unread = unreadOf(left);
   for (const k in HAS) has[k] = HAS[k].test(q);
   const tickers = named.length ? named.slice() : subject ? [subject] : [];
   if (has.compare && named.length === 1 && subject && subject !== named[0]) tickers.unshift(subject);
@@ -253,6 +261,6 @@ export function readQuestion(question, { table = EMPTY_TABLE, subject = null, to
   return {
     text, tickers, named, alias, one, has, price, move, when: dateOf(text, today), sector, measure: measureOf(text), k: /\b(?:three|3)\b/.test(q) ? 3 : /\b(?:four|4)\b/.test(q) ? 4 : 2,
     side: has.down && !has.up ? "down" : has.up && !has.down ? "up" : "both", right: /\bputs?\b/.test(q) && !/\bcalls?\b/.test(q) ? "puts" : /\bcalls?\b/.test(q) && !/\bputs?\b/.test(q) ? "calls" : "both",
-    words: text.trim().split(/\s+/).filter(Boolean).length,
+    words: text.trim().split(/\s+/).filter(Boolean).length, unread, whole: unread.length === 0 && !OPEN.test(q),
   };
 }

@@ -30,7 +30,7 @@ export function rankLook(universe, { column = "iv30", order = "high", sector = n
 
 const sideOf = (cp, ask, bid) => { const s = ask + bid; if (!(s > 0)) return 0; const lean = (ask - bid) / s; return Math.abs(lean) < 0.3 ? 0 : (cp === "C") === lean > 0 ? 1 : -1; };
 
-export function flaggedView(record, { ticker = "", right = "both" } = {}) {
+export function flaggedView(record, { ticker = "", right = "both", sector = null } = {}) {
   const day = dayOf(record && (record.session || record.sessionDate)), at = str(record && record.readAt), b = day ? boundaries(day) : null;
   const rows = [], sum = { all: 0, calls: 0, bull: 0, bear: 0, none: 0 };
   for (const r of record && Array.isArray(record.rows) ? record.rows : []) {
@@ -46,10 +46,11 @@ export function flaggedView(record, { ticker = "", right = "both" } = {}) {
   if (!rows.length) return null;
   rows.sort((x, y) => (y[4] - x[4]) || (x[0] < y[0] ? -1 : 1));
   const net = sum.bull - sum.bear, top = rows[0], share = (v) => (sum.all > 0 ? v / sum.all : null);
-  return envelope("flagged", ticker ? ticker + " flagged windows" : "Flagged windows of the session", { at, session: day, live: true, t: ticker || null, sub: count(rows.length, right === "both" ? "window" : right.slice(0, -1) + " window") + " held, " + shortDay(day), open: [ticker ? ["FLOW", ticker] : ["NET", null], ["LEDG", ticker || null]],
+  const what = right === "both" ? "windows" : right, lead = "The largest is " + top[0] + (top[1] === "C" ? " calls" : " puts") + ", " + money(top[4]);
+  return envelope("flagged", ticker ? ticker + " flagged " + what : sector ? "Flagged " + what + ", " + sector : "Flagged " + what + " of the session", { at, session: day, live: true, t: ticker || null, sub: count(rows.length, right === "both" ? "window" : right.slice(0, -1) + " window") + " held, " + shortDay(day), open: [ticker ? ["FLOW", ticker] : ["NET", null], ["LEDG", ticker || null]],
     figures: [figure("Premium", sum.all, "money"), right === "both" ? figure("In calls", share(sum.calls), "pct", { dp: 0 }) : null, figure("Bullish less bearish", net, "money", { signed: true, note: pct(share(sum.none), 0) + " with no side" })].filter(Boolean),
     from: b ? b.open.ms : null, to: b ? b.close.ms : null, of: rows.length, rows: rows.slice(0, VIEW.flagged), note: "Calls bought or puts sold count as bullish, by convention.",
-    line: "The largest is " + top[0] + (top[1] === "C" ? " calls" : " puts") + ", " + money(top[4]) + "; calls hold " + pct(share(sum.calls), 0) + " of premium." });
+    line: right === "both" ? lead + "; calls hold " + pct(share(sum.calls), 0) + " of premium." : lead + (top[6] + top[7] > 0 ? ", " + pct(top[6], 0) + " of it on the ask side." : ".") });
 }
 
 export function movesView(universe, { k = 2, side = "both" } = {}) {

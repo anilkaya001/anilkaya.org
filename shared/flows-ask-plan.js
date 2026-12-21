@@ -17,7 +17,7 @@ const asked = (p) => ({ ...(p.price ? { price: p.price.price, dir: p.price.dir }
 export function questionPlan(p, { waterfall = false } = {}) {
   const has = p.has, one = p.one, when = p.when ? { when: asked(p).when } : {}, m = p.measure, wide = has.wide || p.sector !== null, name = (t, o = {}) => ({ name: "name", ticker: t, ...o });
   const plan = (sure, ...calls) => ({ sure, calls: unionCalls(calls.filter(Boolean)) });
-  const flagged = (t = "") => ({ name: "flagged", ticker: t, right: p.right });
+  const flagged = (t = "") => ({ name: "flagged", ticker: t, right: p.right, ...(t || !p.sector ? {} : { sector: p.sector }) });
   if (waterfall && has.informed && !(m && m.column === "ins3m" && wide)) return plan(false, { name: "waterfall", ticker: one || "" }, flagged(one || ""));
   if (p.named.length >= 2 || (has.compare && p.tickers.length >= 2)) {
     const pair = p.tickers.slice(0, 4), each = (f) => (pair.length === 2 ? pair.map(f) : []);
@@ -27,7 +27,7 @@ export function questionPlan(p, { waterfall = false } = {}) {
     const o = asked(p);
     return plan(Boolean(p.price || p.move) || has.odds, { name: "odds", ticker: one, ...o }, name(one, o.price ? { price: o.price } : {}), { name: "smile", ticker: one, ...when });
   }
-  if (m && (wide || !one) && !(m.column === "gexAdv" && !has.top)) {
+  if (m && !p.named.length && (wide || !one) && !(m.column === "gexAdv" && !has.top)) {
     const base = { name: "rank", column: m.column, order: m.order, sector: p.sector };
     return plan(has.top || p.sector !== null || wide, base, { ...base, column: PAIRED[m.column] || "chg", order: m.column === "rvol" || m.column === "mcap" ? "high" : m.order }, m.column === "dIv1d" ? flagged() : null);
   }
@@ -44,7 +44,8 @@ export function questionPlan(p, { waterfall = false } = {}) {
   if (has.reports) return plan(true, { name: "reports", days: 5 }, { name: "events", ticker: "", days: 5 });
   if (has.moves) return p.sector ? plan(true, { name: "rank", column: "chg", order: p.side === "down" ? "low" : "high", sector: p.sector }, { name: "rank", column: "chg", order: p.side === "down" ? "high" : "low", sector: p.sector }) : plan(true, { name: "moves", k: p.k, side: p.side }, { name: "rank", column: "rvol", order: "high", sector: null });
   if (has.events) return plan(true, { name: "events", ticker: "", days: 5 }, { name: "reports", days: 5 });
-  if (has.unusual) return plan(true, flagged(), { name: "moves", k: 2, side: "both" }, { name: "rank", column: "dIv1d", order: "high", sector: p.sector }, { name: "neuron" });
+  if (has.unusual) return plan(true, flagged(), p.sector ? { name: "rank", column: "tilt", order: p.right === "puts" ? "low" : "high", sector: p.sector } : { name: "moves", k: 2, side: "both" }, { name: "rank", column: "dIv1d", order: "high", sector: p.sector }, p.sector ? null : { name: "neuron" });
+  if (has.market) return plan(false, flagged(), { name: "moves", k: 2, side: "both" }, { name: "ledger" }, { name: "neuron" });
   if (p.sector) return plan(false, { name: "rank", column: "chg", order: "high", sector: p.sector }, { name: "rank", column: "chg", order: "low", sector: p.sector });
   return { sure: false, calls: [] };
 }

@@ -133,8 +133,9 @@ export async function lookUp({ question, parsed, known = null, subject = null, p
     out.views.push(...got.views);
     if (step && (got.views.length || got.silences.length)) step({ views: got.views, ran: got.ran, silences: got.silences });
   };
-  const planning = plan ? plan().catch(() => ({ plan: null, guard: "unreachable" })) : null, first = own.sure ? mine : [];
+  const first = own.sure ? mine : [], whole = first.length > 0 && parsed.whole === true, planning = plan && !whole ? plan().catch(() => ({ plan: null, guard: "unreachable" })) : null;
   await run(first);
+  if (whole && plan) return { by: "site", guard: null, ...out };
   const chosen = planning ? await planning : { plan: null, guard: "rule-mode" };
   const picked = chosen.plan ? allowed(fillCalls(chosen.plan, parsed, known)) : mine.length ? mine : rulePlan(question, subject, names, page);
   await run(unionCalls(first, picked).slice(first.length));

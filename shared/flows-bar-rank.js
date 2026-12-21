@@ -9,6 +9,7 @@ export const INDEX_FUNDS = Object.freeze(["SPY", "QQQ", "IWM", "DIA"]);
 export const ALIASES = Object.freeze({
   google: "GOOGL", facebook: "META", instagram: "META", youtube: "GOOGL", square: "XYZ", "s and p": "SPY", "s and p 500": "SPY", "sp500": "SPY", "s p 500": "SPY",
   nasdaq: "QQQ", "nasdaq 100": "QQQ", "russell": "IWM", "russell 2000": "IWM", "dow": "DIA", "dow jones": "DIA", berkshire: "BRKB", "gold miners": "GDX", "junior gold miners": "GDXJ", "silver miners": "SIL", "copper miners": "COPX",
+  "bitcoin miners": "MARA", bitcoin: "IBIT", ether: "ETHA", ethereum: "ETHA", oil: "USO", "natural gas": "UNG", "long bonds": "TLT", treasuries: "TLT", "emerging markets": "EEM", gold: "GLD", silver: "SLV",
 });
 
 const FILLER = new Set("a an the of for in on at to me my it its it's is show open go goto see find give take please with and by".split(" "));
