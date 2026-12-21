@@ -54,6 +54,7 @@
     rows.forEach((r, i) => r.forEach((c, j) => put(cells[i * r.length + j], c)));
   }
 
+  const gain = (g) => F.pct(Math.expm1(g), 1, true);
   let held = null, room = [0, 0];
   function stake(data, card, kl, cap) {
     held = data ? { data, card, kl, cap } : null;
@@ -66,7 +67,7 @@
     const { data, card, kl, cap } = held, us = data.at, to = us[us.length - 1], vs = data.growth.map((v) => v / kl), low = Math.max(-0.45, Math.min(0, ...vs));
     if (same(box, [W, H, ...[kl * 1e7, card.share * 1e5, card.fit * 1e5, low * 1e3].map(Math.round)].join())) return;
     const r = (v) => Math.round(v * 10) / 10, x = (u) => r(u / to * W), y = (v) => r(17 + (1 - v) / (1 - low) * (H - 35)), at = Math.min(card.share, cap), tall = y(low);
-    const svg = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Growth peaks at " + F.pct(card.fit, 0) + " of what your view is worth, with " + F.pct(card.share, 0) + " of wealth at risk." });
+    const svg = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "If your view holds, growth peaks at " + gain(card.growth) + " with " + F.pct(card.share, 0) + " of wealth at risk. All your view is worth: " + gain(kl) + "." });
     const points = [];
     for (let i = 0; i < us.length; i++) {
       if (vs[i] >= low) { points.push([us[i], vs[i]]); continue; }
@@ -82,6 +83,9 @@
     s("path", { d: path, class: "vw-stake-1" }, svg);
     s("circle", { cx: x(card.share), cy: y(card.fit), r: 3.5, class: "vw-stake-d" }, svg);
     s("text", { x: 0, y: y(1) - 6, class: "vw-stake-t", text: "All your view is worth" }, svg);
+    s("text", { x: W, y: y(1) - 6, class: "vw-stake-n", "text-anchor": "end", text: gain(kl) }, svg);
+    const left = x(card.share) > W - 60;
+    s("text", { x: x(card.share) + (left ? -9 : 9), y: y(card.fit) + 16, class: "vw-stake-n", "text-anchor": left ? "end" : "start", text: gain(card.growth) }, svg);
     s("text", { x: x(at), y: H - 3, class: "vw-stake-n", "text-anchor": "middle", text: (card.share > cap ? "capped at " : "") + F.pct(at, 0) + " of wealth" }, svg);
     box.replaceChildren(svg);
   }
@@ -92,7 +96,7 @@
     delete $("vwCard").dataset.empty;
     put($("vwTitle"), card.name); put($("vwFit").firstElementChild, fit); put($("vwWhy"), "");
     if ($("vwGuide").firstChild) $("vwGuide").replaceChildren();
-    strip(card.name, costSaid(card), fit + " fit");
+    strip(card.name, costSaid(card), fit);
     const legs = $("vwLegs"), others = $("vwOthers"), lab = $("vwLab");
     if (!same(legs, card.legs.map((l) => l.qty + l.type + l.K + ":" + l.bid + ":" + l.ask).join("|")))
       legs.replaceChildren(...card.legs.map((l) => h("li", { "data-side": l.qty > 0 ? "buy" : "sell" }, h("i", { "aria-hidden": "true" }), h("b", null, legWords(l)), h("span", null, F.px(l.qty > 0 ? l.ask : l.bid)))));

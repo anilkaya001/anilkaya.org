@@ -1872,7 +1872,7 @@ export function viewPage({ username = "", name = "" } = {}) {
       <ul class="vw-guide" id="vwGuide"></ul>
       <ul class="vw-legs" id="vwLegs"></ul>
       <dl class="vw-figs" id="vwFigs"></dl>
-      <figure class="vw-stake" id="vwStakeBox" hidden><figcaption>Growth by stake</figcaption><div class="vw-stake-p" id="vwStake"></div></figure>
+      <figure class="vw-stake" id="vwStakeBox" hidden><figcaption>Growth by stake, if your view holds</figcaption><div class="vw-stake-p" id="vwStake"></div></figure>
       <div class="vw-others" id="vwOthers"></div>
       <div class="vw-in" id="vwIn"></div>
       <div class="vw-acts"><a class="vw-lab" id="vwLab" href="/flows/strategy/?view=lab">Open in the lab</a><button type="button" class="vw-btn" id="vwShare">Copy link</button><button type="button" class="vw-btn" id="vwTable">Table</button></div>

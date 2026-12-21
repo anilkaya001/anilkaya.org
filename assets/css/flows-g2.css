@@ -477,6 +477,8 @@
     .tl .tl-src { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .tl-find { corner-shape: superellipse(1.6); border-radius: 18.2px; }
     .tl-find button { corner-shape: superellipse(1.6); border-radius: 13px; }
+    .vw-views { corner-shape: superellipse(1.6); border-radius: 13px; }
+    .vw-views a { corner-shape: superellipse(1.6); border-radius: 7.8px; }
     .tl-stripw::before { corner-shape: superellipse(1.6); border-radius: 0px 0px 0px 28.6px; }
     .tl-nav { corner-shape: round; border-radius: 50%; }
     .tl .tl-tile { corner-shape: superellipse(1.6); border-radius: 18.2px; }
@@ -515,6 +517,8 @@
     .dk-tabs button { corner-shape: superellipse(1.6); border-radius: 11.7px; }
     .fv2-destination { corner-shape: superellipse(1.6); border-radius: 15.6px; }
     .fv2-destination-links a { corner-shape: superellipse(1.6); border-radius: 7.8px; }
+    .vw-views { corner-shape: superellipse(1.6); border-radius: 13px; }
+    .vw-views a { corner-shape: superellipse(1.6); border-radius: 7.8px; }
     .vw-find { corner-shape: superellipse(1.6); border-radius: 13px; }
     .vw :is(.vw-exp, .vw-presets button) { corner-shape: superellipse(1.6); border-radius: 13px; }
     .vw-say :is([data-k="market"], [data-k="view"]) dt::before { corner-shape: superellipse(1.6); border-radius: 3.9px; }
@@ -1407,6 +1411,8 @@
     .tl .tl-src { border-radius: 14.587px / 11.2208px; --g2-k: initial; --g2-f: initial; }
     .tl-find { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
     .tl-find button { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    .vw-views { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    .vw-views a { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
     .tl-stripw::before { border-radius: 0px 0px 0px min(19.9585px, 34.8925%); --g2-k: shape(from 0 0px, curve to calc(0px * 0.204396) calc(0px * 0.204396) with 0 calc(0px * 0.73621) / 0 calc(0px * 2 * 0.204396), curve to 0px 0 with calc(0px * 2 * 0.204396) 0 / calc(0px * 0.73621) 0, hline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(0px * 0.204396) with calc(100% - calc(0px * 0.73621)) 0 / calc(100% - calc(0px * 2 * 0.204396)) 0, curve to 100% 0px with 100% calc(0px * 2 * 0.204396) / 100% calc(0px * 0.73621), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to min(28.6px, 50%), curve to min(5.8457px, 10.2198%) calc(100% - min(5.8457px, 10.2198%)) with min(21.0556px, 36.8105%) 100% / min(11.6914px, 20.4396%) 100%, curve to 0 calc(100% - min(28.6px, 50%)) with 0 calc(100% - min(11.6914px, 20.4396%)) / 0 calc(100% - min(21.0556px, 36.8105%)), close); --g2-f: -2px; }
     .tl-nav { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .tl-nav:focus-visible { --g2-o: 2px; }
@@ -1471,6 +1477,8 @@
     .fv2-destination { border-radius: 10.8865px; --g2-k: initial; --g2-f: initial; }
     .fv2-destination-links a { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
     .fv2-destination-links a:focus-visible { --g2-o: -2px; }
+    .vw-views { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    .vw-views a { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
     .vw-find { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .vw-find:focus-within { --g2-o: 1px; }
     .vw :is(.vw-exp, .vw-presets button) { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }

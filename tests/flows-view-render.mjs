@@ -5,9 +5,12 @@ import { createRequire } from "node:module";
 import { ROOT, NAME, DAYS, GONE, card, quotes, truth, world, settled, after, state } from "./lib/view-world.mjs";
 import { VIEW, presetView, viewPdf, viewCdf, ratioAt } from "../shared/flows-quant-view.js";
 import { audit, focusAudit } from "./lib/design2-audit.mjs";
+import { STRATEGY_TICKER, strategyWorld } from "./lib/design2-world.mjs";
+import { FLOWS_PAGES, designShell } from "../shared/flows-pages.js";
+import { optionSymbol } from "../shared/flows-quotes.js";
 
 const AXE = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
-const NAMES = [["open", "hand"], ["sad", "fit"], ["plants-a"], ["plants-b"]], argv = process.argv.join(" "), one = /--part=(\d)\/(\d)(?=\s|$)/.exec(argv), some = /--only=([\w,-]+)/.exec(argv);
+const NAMES = [["open", "hand"], ["sad", "fit", "lab"], ["plants-a"], ["plants-b"]], argv = process.argv.join(" "), one = /--part=(\d)\/(\d)(?=\s|$)/.exec(argv), some = /--only=([\w,-]+)/.exec(argv);
 if (one) assert.ok(Number(one[2]) === NAMES.length && one[1] >= 1 && one[1] <= NAMES.length, `the parts are 1/${NAMES.length} to ${NAMES.length}/${NAMES.length}`);
 const RUNS = some ? some[1].split(",") : one ? NAMES[one[1] - 1] : NAMES.flat(), runs = (name) => RUNS.includes(name);
 let checks = 0;
@@ -305,7 +308,7 @@ if (runs("fit")) {
     const seen = await m.page.evaluate(() => { const bar = document.getElementById("fxTabs"), low = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight, in1 = (id) => document.getElementById(id).getBoundingClientRect().bottom <= low + 0.5; return { strip: in1("vwStrip"), presets: in1("vwPresets"), exps: in1("vwExps"), tall: [...document.querySelectorAll("#vwPresets button, #vwExps button, .vw-views a, #vwFind, .vw-acts > *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44).length }; });
     if (h >= 844) eq(seen, { strip: true, presets: true, exps: true, tall: 0 }, `PHONE ${w}x${h}: the curve, the structure's name, cost and fit, presets and expiries are all above the tab bar, each target 44 px tall`);
     const d = await texts(m.page), t = truth(DAYS.month);
-    eq(d.strip, [t.cards[0].name, "Costs " + usd(t.cards[0].cost), pct(t.cards[0].fit) + " fit"], `PHONE ${w}x${h}: the strip names the structure, its cost and its fit`);
+    eq(d.strip, [t.cards[0].name, "Costs " + usd(t.cards[0].cost), pct(t.cards[0].fit)], `PHONE ${w}x${h}: the strip names the structure, its cost and its fit`);
     if (w === 390) {
       const cdp = await m.ctx.newCDPSession(m.page), at = await m.page.evaluate(() => { const r = document.querySelector('.vw-h[data-h="1"] i').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), was = await state(m.page);
       const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
@@ -315,6 +318,13 @@ if (runs("fit")) {
       await after(m.page, async () => { await touch("touchStart", [[120, 420], [260, 420]]); for (let k = 1; k <= 6; k++) await touch("touchMove", [[120 - 8 * k, 420], [260 + 8 * k, 420]]); await touch("touchEnd", []); });
       ok((await state(m.page)).view.sL > now.view.sL * 1.2, "PHONE: a pinch widens it");
     }
+    await m.ctx.close();
+  }
+  for (const [w, h, touch] of [[1440, 900, false], [1024, 768, false], [390, 844, true]]) {
+    const m = await W.open({ width: w, height: h, touch, page: { design: false } });
+    clean([...await fits(m.page, `${w}x${h}, the design switched off`, { scrolls: touch }), ...await labelsClear(m.page, `${w}x${h}`)], `${w}x${h}: and it stands as well where the new design is switched off`);
+    const row = await m.page.evaluate(() => [...document.querySelectorAll(".vw-head > h1, .vw-head > form, .vw-head > nav")].map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.y + r.height / 2); }));
+    ok(touch ? Math.abs(row[0] - row[2]) < 6 && row[1] > row[0] + 30 : Math.max(...row) - Math.min(...row) < 6, `${w}x${h}: its title, name and switch stand on ${touch ? "two rows" : "one row"} there too (${row})`);
     await m.ctx.close();
   }
   const still = await W.open();
@@ -328,6 +338,20 @@ if (runs("fit")) {
   const ink = await plain.page.evaluate(() => { const s = window.FlowsUI.view.stage, L = s.layout, probe = document.createElement("i"); document.body.append(probe); const sys = (c) => { probe.style.color = c; return getComputedStyle(probe).color.match(/\d+/g).slice(0, 3).map(Number); }; const x = L.W * 0.4, y = s.at(s.yours, x); const near = [-1, 0, 1].map((d) => s.pixel(x, y + d)).sort((a, b) => b[3] - a[3])[0]; return { line: near, want: sys("Highlight"), gap: s.pixel(x, y + 12)[3] }; });
   ok(ink.line[3] > 200 && ink.want.every((v, i) => Math.abs(v - ink.line[i]) < 12) && ink.gap === 0, `FORCED COLOURS: your curve is a plain line in the system's highlight and nothing glows (${JSON.stringify(ink)})`);
   await plain.ctx.close();
+}
+
+if (runs("lab")) {
+  const now = Date.parse("2026-08-24T15:25:00Z"), feed = strategyWorld(now), day = "2026-09-18", legs = [["P", 90, -1], ["P", 100, 1], ["C", 110, 1]];
+  const from = await W.open(), href = await from.page.evaluate(([t, e, l]) => window.FlowsUI.viewKit.labHref(t, e, l), [STRATEGY_TICKER, day, legs.map(([type, K, qty]) => ({ sym: optionSymbol(STRATEGY_TICKER, day, type, K), qty }))]);
+  await from.ctx.close();
+  const m = await W.open({ html: designShell(FLOWS_PAGES.strategyPage({ username: "test" }), true), search: href.slice("/flows/strategy/".length), now, settle: false, api: { strategy: (u) => feed("strategy", u) || undefined } });
+  await m.page.waitForFunction(() => document.querySelector("#sgPayoffM [data-slot='Max loss'] .ui-metric-v") && document.querySelector("#sgLegsM") && !/^Reading/.test(document.getElementById("sgStatus").textContent), null, { timeout: 30000 });
+  const got = await m.page.evaluate(() => ({ kept: new URLSearchParams(location.search).get("legs"), legs: document.getElementById("sgLegsM").innerText.replace(/\s+/g, " "), draw: document.getElementById("vwToDraw").getAttribute("href") }));
+  eq([got.kept, got.draw], [new URLSearchParams(href.split("?")[1]).get("legs"), "/flows/strategy/?t=" + STRATEGY_TICKER], "LAB: the link opens the lab on the same legs, and the lab's switch leads back to Draw with the name");
+  const book = feed("strategy", new URL(`https://x.test/?t=${STRATEGY_TICKER}&expiry=${day}`)), quote = ([type, K, qty]) => { const r = (type === "C" ? book.calls : book.puts).find((x) => x.k === K); return qty * (qty > 0 ? r.ask : r.bid); };
+  ok(["Sell 90 put", "Buy 100 put", "Buy 110 call"].every((t) => got.legs.includes(t)) && got.legs.includes("Natural " + usd(legs.reduce((v, l) => v + quote(l), 0) * 100)), `LAB: three legs on their own sides, and its natural price is what Draw prints, each leg at the quote it crosses (${got.legs.slice(0, 90)})`);
+  clean(m.errors, "LAB: no page error");
+  await m.ctx.close();
 }
 
 if (runs("plants-a") || runs("plants-b")) {

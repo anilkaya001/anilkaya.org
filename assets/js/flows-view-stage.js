@@ -6,7 +6,7 @@
 
   const TOKENS = {
     light: ["--white-hot", "--num-ice-a"], ice: ["--ice", "--num-ice-b"], amber: ["--warn"], up: ["--up"], down: ["--down"],
-    one: ["--label-1"], two: ["--label-2"], three: ["--label-3"], ground: ["--surface-0"],
+    call: ["--lvl-call", "--up"], put: ["--lvl-put", "--down"], one: ["--label-1"], two: ["--label-2"], three: ["--label-3"], ground: ["--surface-0"],
   };
   const GLASS = Object.freeze({ INDEX: 1.5168, STEPS: 32, KEY: Object.freeze([-0.56, -0.828]), FILL: Object.freeze([0.8, -0.6]) });
   const STOPS = 30;
@@ -25,7 +25,7 @@
     return BEVEL[i] + (BEVEL[i + 1] - BEVEL[i]) * (k - i);
   }
 
-  const SYSTEM = { light: "Highlight", ice: "Highlight", amber: "CanvasText", up: "CanvasText", down: "CanvasText", one: "CanvasText", two: "CanvasText", three: "CanvasText", ground: "Canvas" };
+  const SYSTEM = { light: "Highlight", ice: "Highlight", amber: "CanvasText", up: "CanvasText", down: "CanvasText", call: "CanvasText", put: "CanvasText", one: "CanvasText", two: "CanvasText", three: "CanvasText", ground: "Canvas" };
   const forced = window.matchMedia("(forced-colors: active)");
 
   function palette() {
@@ -286,13 +286,13 @@
     function axis(step, marks, say) {
       const y1 = L.base + (L.phone ? 13 : 15), y2 = L.base + (L.phone ? 30 : 34), pill = L.phone ? 9 : 10;
       g.fillStyle = ink(P.one, 0.2); g.fillRect(L.x0, L.base, L.W, 1);
-      const on = marks.filter((m) => m.at > lo && m.at < hi).map((m) => ({ ...m, x: xOf(m.at), w: measure(m.label, m.main ? 600 : 500) + (m.main ? 14 : 0), pull: m.main ? 40 : 1 }));
+      const on = marks.filter((m) => m.at > lo && m.at < hi).map((m) => ({ ...m, x: xOf(m.at), w: measure(m.label, 500) + (m.main ? 14 : 0), pull: m.main ? 40 : 1 }));
       for (const m of on) if (!m.main) { g.fillStyle = ink(P[m.tone] || P.two, 1); g.fillRect(Math.round(m.x) - 0.5, L.base - 9, 1.5, 13); }
       for (const m of spread(on, L.phone ? 8 : 12, L.pad, L.W - L.pad)) {
         const c = P[m.tone] || P.two;
         if (m.main) {
           g.fillStyle = ink(P.one, 1); g.beginPath(); g.roundRect(m.at - m.w / 2, y1 - pill, m.w, pill * 2, 6); g.fill();
-          g.font = font(600); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = ink(P.ground, 1); g.fillText(m.label, m.at, y1 + 0.5);
+          g.font = font(500); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = ink(P.ground, 1); g.fillText(m.label, m.at, y1 + 0.5);
         } else put(m.label, m.at, y1, ink(c, 1));
         boxes.push({ a: m.at - m.w / 2, b: m.at + m.w / 2, c: y1 - pill, d: y1 + pill, text: m.label });
       }
@@ -319,11 +319,11 @@
       if (d.shown < 0.5) return;
       const zero = d.zero, evens = d.evens.filter((b) => b.at > lo && b.at < hi).map((b) => ({ ...b, x: xOf(b.at), text: d.say(b.at) }));
       for (const b of evens) { g.beginPath(); g.arc(b.x, zero + 0.5, 3.5, 0, 7); g.fillStyle = ink(P.ground, 1); g.fill(); g.strokeStyle = ink(P.light, 1); g.lineWidth = 1.5; g.stroke(); }
-      const wide = evens.map((b) => measure(b.text, 600)), pinch = evens.length === 2 && evens[0].side > 0 && evens[1].side < 0 && evens[1].x - evens[0].x < wide[0] + wide[1] + 26;
+      const wide = evens.map((b) => measure(b.text, 500)), pinch = evens.length === 2 && evens[0].side > 0 && evens[1].side < 0 && evens[1].x - evens[0].x < wide[0] + wide[1] + 26;
       const low = zero + 15 < L.H - 8;
-      for (const b of evens) { const out = pinch || !low, dir = out ? -b.side : b.side; label(b.text, b.x + dir * 8, out ? zero - 13 : zero + 15, ink(P.one, 0.95), { weight: 600, align: dir > 0 ? "left" : "right" }); }
-      for (const t of d.tags) { const [x, y] = clear(t, measure(t.text, 600) / 2, d); label(t.text, x, y, ink(P[t.tone] || P.one, 1), { weight: 600 }); }
-      for (const k of d.legs) if (k.K > lo && k.K < hi) label(d.tick(k.K), xOf(k.K) + k.dir * 5, k.y + (k.over ? -11 : 12), ink(P.two, 1), { weight: 500, align: k.dir > 0 ? "left" : k.dir < 0 ? "right" : "center", soft: true });
+      for (const b of evens) { const out = pinch || !low, dir = out ? -b.side : b.side; label(b.text, b.x + dir * 8, out ? zero - 13 : zero + 15, ink(P.one, 1), { align: dir > 0 ? "left" : "right" }); }
+      for (const t of d.tags) { const [x, y] = clear(t, measure(t.text, 500) / 2, d); label(t.text, x, y, ink(P[t.tone] || P.one, 1)); }
+      for (const k of d.legs) if (k.K > lo && k.K < hi) label(d.tick(k.K), xOf(k.K) + k.dir * 5, k.y + (k.over ? -11 : 12), ink(P.two, 1), { weight: 400, align: k.dir > 0 ? "left" : k.dir < 0 ? "right" : "center", soft: true });
       if (d.ideal > 0.5) name(L.phone ? "Ideal" : "Ideal payoff", d.quoted);
     }
 

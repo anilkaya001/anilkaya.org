@@ -288,8 +288,8 @@
 
   function marksOf() {
     const e = st.card.engine, lv = e.levels || {}, out = [{ at: e.spot, label: F.px(e.spot), rank: 0, tone: "one", main: true }];
-    if (lv.callWall > 0) out.push({ at: lv.callWall, label: "Call wall " + F.strike(lv.callWall), rank: 1, tone: "up" });
-    if (lv.putWall > 0) out.push({ at: lv.putWall, label: "Put wall " + F.strike(lv.putWall), rank: 2, tone: "down" });
+    if (lv.callWall > 0) out.push({ at: lv.callWall, label: "Call wall " + F.strike(lv.callWall), rank: 1, tone: "call" });
+    if (lv.putWall > 0) out.push({ at: lv.putWall, label: "Put wall " + F.strike(lv.putWall), rank: 2, tone: "put" });
     out.push({ at: st.law.F, label: "Forward " + F.px(st.law.F), rank: 3, tone: "two" });
     return out;
   }
