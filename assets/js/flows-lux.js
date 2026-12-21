@@ -28,11 +28,21 @@
   }
   const rgba = (c, a) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + (Math.round(a * 1000) / 1000) + ")";
 
+  const calm = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: true };
+  const PANE = ".ui-card, .hm-kpi, .ftg-card, .ft-gchart, .ft-rail, .mk-hero, .mc-hero, .bd-hero";
+  function land(host) {
+    if (calm.matches) return;
+    host.classList.add("is-new");
+    setTimeout(() => host.classList.remove("is-new"), 700);
+    const pane = host.closest(PANE);
+    if (pane && !pane.dataset.lit) pane.dataset.lit = "1";
+  }
+
   const STAGES = new WeakMap();
   function stage(host, paint) {
     const held = STAGES.get(host);
     if (held) { held.set(paint); return held; }
-    let raf = 0, W = 0, H = 0;
+    let raf = 0, W = 0, H = 0, seen = false;
     const go = () => {
       raf = 0;
       const w = Math.floor(host.clientWidth), hh = Math.floor(host.clientHeight);
@@ -40,6 +50,7 @@
       W = w; H = hh;
       host.replaceChildren();
       paint(host, W, H);
+      if (!seen) { seen = true; land(host); }
     };
     const ask = () => { if (!raf) raf = requestAnimationFrame(go); };
     if (window.ResizeObserver) new ResizeObserver(() => { if (Math.floor(host.clientWidth) !== W || Math.floor(host.clientHeight) !== H) ask(); }).observe(host);
@@ -267,6 +278,23 @@
       if (window.MutationObserver) new MutationObserver(() => centre(list)).observe(list, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
     }
   }
+  let opened = null;
+  const NAMED = 'a[href*="/flows/ticker/"]';
+  addEventListener("click", (e) => {
+    const a = e.target instanceof Element ? e.target.closest(NAMED) : null;
+    opened = a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey ? a.closest('tr, li, [role="listitem"], [role="row"]') || a : null;
+  }, true);
+  addEventListener("pageswap", (e) => {
+    if (!e.viewTransition || !opened || !opened.isConnected) return;
+    document.body.dataset.lxFrom = "1";
+    opened.dataset.lxOpen = "1";
+  });
+  addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    delete document.body.dataset.lxFrom;
+    for (const el of document.querySelectorAll("[data-lx-open]")) delete el.dataset.lxOpen;
+  });
+
   addEventListener("load", strips);
   addEventListener("resize", () => { for (const list of document.querySelectorAll("[data-lx]")) centre(list); });
 
