@@ -568,10 +568,6 @@ td.c-num { white-space: nowrap; }
 .flows-body .flows-submit,
 .flows-body .btn--gold { color: #08101f; }
 
-@media (min-width: 60rem) {
-  .flows-body.has-dock-open > .flows-main { padding-right: calc(min(30rem, 92vw) + max(var(--gutter), var(--safe-r))); }
-}
-
 .flows-body .flows-form input { border-radius: var(--radius-1); }
 
 .flows-body .flows-submit {
@@ -1191,109 +1187,7 @@ span.ui-fresh, span.ui-fresh:hover { color: var(--label-2); cursor: default; bac
   text-transform: none;
 }
 
-.flows-body .fx-bar .ak-dock-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-width: 44px;
-  min-height: 36px;
-  padding: 0 var(--sp-3) 0 10px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: var(--glass-ctl);
-  box-shadow: var(--glass-chrome-edge);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
-  backdrop-filter: blur(12px) saturate(160%);
-  color: var(--label-2);
-  font: var(--t-callout);
-  font-weight: 400;
-  cursor: pointer;
-  transition: background-color var(--dur-fade) linear;
-}
-.flows-body .fx-bar .ak-dock-tab:hover { background: var(--glass-ctl-hover); color: var(--label-1); }
-.flows-body .fx-bar .ak-dock-tab[aria-expanded="true"] { background: var(--accent-fill); color: var(--accent-soft); }
-.flows-body .fx-bar .ak-dock-tab .ui-g { font-size: 16px; }
-.flows-body .fx-bar .ak-dock-tab-k {
-  padding: 1px 5px;
-  border: 1px solid var(--sep-strong);
-  border-radius: 5px;
-  color: var(--label-3);
-  font: var(--t-caption2);
-}
-@media (pointer: coarse) { .flows-body .fx-bar .ak-dock-tab-k { display: none; } }
-@media (max-width: 767.98px) { .flows-body .fx-bar .ak-dock-tab, .fx-bar:has(#fxGate) .fx-mem { display: none; } }
-.ak-dock { position: fixed; inset: calc(var(--bar-h) + var(--safe-t)) 0 0 auto; z-index: 105; pointer-events: none; }
-.ak-dock-scrim { display: none; position: fixed; inset: 0; pointer-events: auto; background: var(--scrim); }
-.ak-dock-panel {
-  position: relative;
-  pointer-events: auto;
-  width: min(420px, 100vw);
-  height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--sp-4) var(--sp-5) var(--sp-8);
-  background: var(--glass-sheen), var(--mat-thick);
-  -webkit-backdrop-filter: var(--mat-blur-thick);
-  backdrop-filter: var(--mat-blur-thick);
-  box-shadow: var(--glass-chrome-edge), var(--lift-3);
-  container-type: inline-size;
-  container-name: dock;
-}
-.ak-dock-head {
-  position: sticky;
-  top: calc(-1 * var(--sp-4));
-  z-index: 2;
-  background: inherit;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  margin: 0 0 var(--sp-4);
-  -webkit-backdrop-filter: var(--glass-lens);
-  backdrop-filter: var(--glass-lens);
-}
-.ak-dock-title { display: inline-flex; align-items: center; gap: var(--sp-2); margin: 0; font: var(--t-title3); letter-spacing: var(--t-title3-track); }
-.ak-dock-title .ui-g { font-size: 20px; color: var(--accent-ink); }
-.ak-dock-close {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: -8px -12px -8px 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: none;
-  color: var(--label-2);
-  cursor: pointer;
-}
-.ak-dock-close:hover { background: var(--fill-4); color: var(--label-1); }
-.ak-dock-close .ui-g { font-size: 18px; }
-@media (max-width: 1199.98px) {
-  .ak-dock.is-open { left: 0; }
-  .ak-dock.is-open .ak-dock-scrim:not([hidden]) { display: block; }
-  .ak-dock-panel { margin-left: auto; }
-}
-@media (max-width: 767.98px) {
-  .ak-dock, .ak-dock.is-open { inset: 0; }
-  .ak-dock-panel {
-    position: absolute;
-    inset: auto 0 0 0;
-    width: 100%;
-    height: auto;
-    max-height: 88dvh;
-    border-radius: var(--r-xl) var(--r-xl) 0 0;
-    padding-bottom: calc(var(--sp-6) + var(--safe-b));
-    box-shadow: var(--glass-chrome-edge), var(--lift-3);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ak-dock-panel { transition: transform var(--dur-smooth) var(--spring-smooth); }
-  .ak-dock:not(.is-open) .ak-dock-panel { transform: translateX(100%); }
-}
-@media (prefers-reduced-motion: no-preference) and (max-width: 767.98px) {
-  .ak-dock:not(.is-open) .ak-dock-panel { transform: translateY(100%); }
-}
+@media (max-width: 767.98px) { .fx-bar:has(#fxGate) .fx-mem { display: none; } }
 
 .ui-card {
   position: relative;

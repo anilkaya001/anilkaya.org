@@ -70,10 +70,8 @@
 .nn-veil > .nn-edge::after, .nn-veil > .nn-edge > i:nth-child(1) { display: none; }
 .nn-veil:not([data-nn="think"]):not([data-nn="spoke"]) { visibility: hidden; }
 @media (min-width: 1025px) { .flows-body.has-rail .nn-veil { left: var(--side-w); } .flows-body.has-rail.is-side-collapsed .nn-veil { left: 0; } }
-@media (min-width: 1200px) { .flows-body.has-dock-open .nn-veil { right: min(420px, 100vw); } }
 @media (max-width: 767.98px) { .nn-veil { display: none; } }
 
-.ak-dock-head.nn-host { padding-bottom: var(--sp-2); }
 .nn-edge.is-line { --nn-glow-w: 10px; }
 .nn-edge.is-line > i:not(:nth-child(3)), .nn-edge.is-line::after { display: none; }
 
@@ -105,7 +103,7 @@
   :is(.nn-host[data-nn="refresh"] .nn-orb, .nn-orb[data-nn="refresh"]) > i:nth-child(3) { animation-duration: 18.2s; animation-iteration-count: 10; }
   :is(.nn-host[data-nn="think"] .nn-orb, .nn-orb[data-nn="think"]) > .ui-g { animation: nn-breathe 1.4s ease-in-out 128 alternate; }
   :is(.nn-host[data-nn="spoke"] .nn-orb, .nn-orb[data-nn="spoke"]) { animation: nn-bloom var(--nn-bloom) var(--ease-out) 1; }
-  :root[data-nn-busy] :is(#askDockTab, #fxTabAsk) .ui-g, .ak-dock-head[data-nn="think"] .ak-dock-title .ui-g { animation: nn-breathe 1.4s ease-in-out 128 alternate; }
+  :root[data-nn-busy] :is(#fxSearch, #fxTabAsk) .ui-g, .qb-in[data-nn="think"] > .ui-g { animation: nn-breathe 1.4s ease-in-out 128 alternate; }
 }
 @keyframes nn-run-x { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 @keyframes nn-run-y { from { transform: translateY(-50%); } to { transform: translateY(0); } }

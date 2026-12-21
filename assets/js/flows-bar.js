@@ -37,7 +37,7 @@
   dlg.append(foot, status);
   $("fxPalX").before(send);
 
-  const context = () => ({ index: S.index, codes: S.codes, recent: S.recent, subject: subjectOf(), page });
+  const context = () => ({ index: S.index, codes: S.codes, recent: S.recent, subject: subjectOf(), page, picked: document.body.hasAttribute("data-ask-sel") });
 
   function decode(body) {
     const u = body && body.units, c = body && body.cols;
@@ -197,7 +197,7 @@
       h("dl", { class: "qb-figs" }, figs)];
   }
 
-  const codePane = (r) => [h("header", { class: "qb-ph" }, tile(r.glyph), h("div", null, h("b", null, r.title), h("span", null, r.group || ""))), h("p", { class: "qb-says" }, r.says || ""), h("p", { class: "qb-kc" }, kbd(r.code), h("span", null, "opens it from anywhere"))];
+  const codePane = (r) => [h("header", { class: "qb-ph" }, tile(r.glyph), h("div", null, h("b", null, r.title), h("span", null, r.needs ? "Type a name after it" : "Opens at once"))), h("p", { class: "qb-says" }, r.says || ""), h("p", { class: "qb-kc" }, kbd(r.code), h("span", null, "opens it from anywhere"))];
   const askPane = () => [h("header", { class: "qb-ph" }, h("span", { class: "nn-app is-lg", "aria-hidden": "true" }, glyph("neuron")), h("div", null, h("b", null, "The Neuron"), h("span", null, "Answers with instruments"))),
     h("p", { class: "qb-says" }, "It reads up to three things from the site\u2019s own data and draws them."), h("p", { class: "qb-says" }, "Every figure is printed by the site. The Neuron adds a sentence.")];
 

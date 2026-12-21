@@ -133,7 +133,7 @@ export const keyOf = (t, code) => (code ? (t || "") + "." + code : t);
 const nameRow = (t, nm, score, extra) => ({ kind: "name", key: t, t, nm: nm ?? null, score, href: nameHref(t), ...extra });
 const codeRow = (c, t, nm, score, extra) => {
   const href = addressOf(c, t);
-  return { kind: "code", key: keyOf(t, c.code), code: c.code, title: t ? c.namedTitle : c.title, glyph: c.glyph, t: t || null, nm: nm ?? null, score, href, needs: href === null, ...extra };
+  return { kind: "code", key: keyOf(t, c.code), code: c.code, title: t ? c.namedTitle : c.title, says: c.says, glyph: c.glyph, t: t || null, nm: nm ?? null, score, href, needs: href === null, ...extra };
 };
 
 const STARTERS = Object.freeze({
@@ -145,6 +145,8 @@ const STARTERS = Object.freeze({
   moves: ["What moved beyond its typical day", "What fell beyond its typical day", "Who reports this week"],
   macro: ["What macro releases are ahead", "Which way did the money lean today", "What is unusual today"],
 });
+
+export const PICKED = "Explain this cluster";
 
 export const starters = (page, subject = null) => {
   if (subject) return ["Is " + subject + " vol rich", "Where is dealer gamma for " + subject, "What moves with " + subject];
@@ -217,7 +219,7 @@ export function openingRows(ctx) {
     if (rows.length >= BAR.RECENT) break;
     if (key !== subject) push(recalled(key, ctx), "recent");
   }
-  for (const q of starters(page, subject)) push({ ...askRow(q), key: "?" + q }, "ask");
+  for (const q of ctx.picked ? [PICKED, ...starters(page, subject).slice(0, 2)] : starters(page, subject)) push({ ...askRow(q), key: "?" + q }, "ask");
   if (subject) for (const c of codes) if (c.named !== null) push(codeRow(c, subject, namedAt(index, subject), 0), "subject");
   for (const g of CODE_GROUPS) for (const c of codes) if (c.group === g.id && !(subject && c.href === null)) push(codeRow(c, null, null, 0), g.id);
   return rows;

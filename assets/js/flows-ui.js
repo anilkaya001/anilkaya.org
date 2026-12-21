@@ -1275,7 +1275,7 @@
     let sidePref = sideKeep();
     let peek = false;
     if (rest() && WIDE.matches) sidePref = null;
-    const behind = ["fxBar", "flowsMain", "fxTabs", "askDock"].map($).filter(Boolean);
+    const behind = ["fxBar", "flowsMain", "fxTabs"].map($).filter(Boolean);
     const sideOn = () => sidePref ?? wide();
     const sidePaint = () => {
       const on = sideOn(), drawer = on && !wide(), modal = drawer && !peek;

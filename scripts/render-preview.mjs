@@ -39,8 +39,7 @@ function inline(html, scripts) {
     out = out.replace(new RegExp(`<script src="[^"]*${f.replace(".", "\\.")}[^"]*"[^>]*></script>`),
       `<script>${js(f)}</script>`);
   }
-
-  return out.replace(/<script src="[^"]*flows-dock\.js[^"]*"[^>]*><\/script>/, "");
+  return out;
 }
 
 const RIBBON = '<div id="fixtureRibbon" style="position:fixed;right:8px;bottom:8px;z-index:2147483647;padding:3px 10px;border-radius:10px;' +

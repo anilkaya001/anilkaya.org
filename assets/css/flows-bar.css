@@ -106,7 +106,7 @@
   .qb-g .qb-a, .qb-g.is-chips .qb-a { min-height: 44px; }
 }
 @media (max-width: 767.98px) {
-  .flows-body dialog.qb, .flows-body dialog.qb[data-mode="answer"] { inset: var(--qb-t, 0px) 0 auto; width: 100%; max-width: none; height: var(--qb-h, 100dvh); max-height: none; margin: 0; border-radius: 0; border-image: none; corner-shape: round; clip-path: none; }
+  .flows-body dialog.qb, .flows-body dialog.qb[data-mode="answer"] { inset: var(--qb-t, 0px) 0 auto; width: 100%; max-width: none; height: var(--qb-h, 100dvh); max-height: none; margin: 0; border-radius: 0; border-image: none; }
   .flows-body dialog.qb[open] { flex-direction: column-reverse; }
   .qb-in { min-height: 60px; padding: 0 var(--sp-2) max(var(--sp-1), var(--safe-b)) var(--sp-5); border-top: 1px solid var(--sep); border-bottom: 0; }
   .qb-send { display: inline-flex; flex: none; align-items: center; gap: 6px; min-width: 44px; min-height: 40px; padding: 0 14px 0 12px; border: 0; border-radius: var(--r-pill); background: var(--fill-1); color: var(--label-1); font: var(--t-callout); font-weight: 600; }

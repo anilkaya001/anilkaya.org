@@ -1649,15 +1649,6 @@
     }
   }
 
-  const askBtn = document.querySelector(".hm-ask");
-  if (askBtn) {
-    askBtn.addEventListener("click", () => {
-      const tab = $("askDockTab"), phone = $("fxTabAsk");
-      const via = tab && tab.getClientRects().length ? tab : phone && phone.getClientRects().length ? phone : tab || phone;
-      if (via) via.click();
-    });
-  }
-
   let resizeTimer = 0;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
@@ -2167,7 +2158,6 @@
     let rz = 0;
     new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(applyFit, 120); }).observe(hm);
   }
-  document.addEventListener("transitionend", (ev) => { if (ev.target.classList && ev.target.classList.contains("ak-dock-panel")) netDecide(); }, true);
 
   const netHost = $("hmNetHost");
   let netNow = null, netIn, netMode = null, netTimer = 0, netTok = 0;

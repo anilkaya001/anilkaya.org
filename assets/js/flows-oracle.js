@@ -262,7 +262,7 @@
 
   function setInert(on) {
     if (!on) { while (S.behind.length) S.behind.pop().inert = false; return; }
-    document.querySelectorAll("body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs, #askDock").forEach(function (n) {
+    document.querySelectorAll("body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs").forEach(function (n) {
       if (!n.inert) { n.inert = true; S.behind.push(n); }
     });
   }
