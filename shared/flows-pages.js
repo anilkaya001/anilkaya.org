@@ -1675,6 +1675,7 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
       <div class="ft-px" id="ftPx"></div>
       <div class="ft-last" id="ftLast" hidden></div>
       <span class="ft-asof" id="ftAsOf"></span>
+      <div class="ft-why" id="ftWhy"></div>
       <div class="ft-chips" id="ftChips"></div>
     </div>
     <div class="ft-hc" id="ftHc"></div>
@@ -1727,6 +1728,7 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   </div>
   <i hidden data-defer="movelab" data-src="${v("/assets/js/flows-ticker-movelab.js")}" id="ftMoveLab"></i>
   <i hidden data-defer="network" data-src="${v("/assets/js/flows-ticker-network.js")}" data-css="${v("/assets/css/flows-ticker-network.css")}" id="ftNetwork"></i>
+  <i hidden data-defer="why" data-src="${v("/assets/js/flows-ticker-why.js")}" data-css="${v("/assets/css/flows-ticker-why.css")}"></i>
   <i hidden data-defer="days" data-src="${v("/assets/js/flows-quant-analogue.bundle.js")}"></i>
   <i hidden data-defer="days" data-src="${v("/assets/js/flows-ticker-days.js")}" data-css="${v("/assets/css/flows-ticker-days.css")}" id="ftDays"></i>
   <i hidden data-defer="volmap" data-src="${v("/assets/js/flows-ticker-volmap.js")}" data-css="${v("/assets/css/flows-ticker-volmap.css")}" id="ftVolMap"></i>

@@ -416,7 +416,16 @@
     heroIdentity(card, sub);
     renderFlags(card);
     paintPrice(card, true);
+    seatWhy(card);
     renderChips(card, pm);
+  }
+
+  const SPLIT = { api: null };
+  function seatWhy(card) {
+    const el = $("ftWhy");
+    if (!el || !UI.defer) return;
+    el.hidden = card.ticker === "SPY";
+    if (!el.hidden) UI.defer("why").then(() => { const W = window.FlowsUI.tickerWhy; if (W) SPLIT.api = W.mount(el, { card, point: () => pricePoint(card) }); });
   }
 
   function kindTag(card) {
@@ -509,6 +518,7 @@
     const slots = last.querySelectorAll("[data-c]");
     cells.forEach((c, i) => put(slots[i], c));
     if (mode === "read" && slots[1].dataset.tone !== dTone) slots[1].dataset.tone = dTone;
+    if (SPLIT.api) SPLIT.api.update();
   }
 
   function renderChips(card, pm) {
@@ -3268,6 +3278,7 @@
       info("this name", () => ({ title: card.ticker + (card.nm ? SEP + card.nm : ""), asOf: "Session " + card.sessionDate,
         facts: [["Sector", card.sector], ["Type", card.type], ["Size", card.rank ? "#" + card.rank + " of " + card.n : null]] })));
     paintPrice(card, true);
+    seatWhy(card);
     $("ftChips").replaceChildren(UI.chips(liteChips(card), "Signal"));
     liteRanks(card);
     gridEl.hidden = false;

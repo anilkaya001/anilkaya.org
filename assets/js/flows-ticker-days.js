@@ -5,15 +5,15 @@
   const HORIZONS = Object.freeze([1, 5, 10]);
   const GEO = Object.freeze({ TOP: 18, BOTTOM: 22, LEFT: 34, RIGHT: 46, LINE: 44, FOOT: 14, STEM: 4 });
   const MEASURES = Object.freeze([
-    ["r1", "1-session move", "its last session", "days", "In typical days."],
-    ["r5", "5-session move", "its last 5 sessions", "days", "In typical days."],
-    ["r21", "21-session move", "its last 21 sessions", "days", "In typical days."],
-    ["high", "From its high", "its distance from the high", "days", "Below the 63-session high, in typical days."],
-    ["vol", "Volatility", "its volatility", "ratio", "The last 21 sessions' deviation over the typical day."],
-    ["gamma", "Dealer gamma", "dealer gamma", "share", "The share of the year at or below it, on the feed's convention."],
-    ["premium", "Net premium", "net premium", "times", "Calls less puts, over the year's usual size."],
-    ["putcall", "Put to call", "put to call volume", "spread", "Deviations from the year's middle."],
-    ["interest", "Open interest", "the change in open interest", "spread", "Its daily change, in deviations from the year's middle."],
+    ["r1", "1-session move", "its last session", "Compared in typical days."],
+    ["r5", "5-session move", "its last 5 sessions", "Compared in typical days."],
+    ["r21", "21-session move", "its last 21 sessions", "Compared in typical days."],
+    ["high", "From its high", "its distance from the high", "From the 63-session high, compared in typical days."],
+    ["vol", "Volatility", "its volatility", "The last 21 sessions, annualised, compared with the typical day."],
+    ["gamma", "Dealer gamma rank", "dealer gamma", "The share of its year at or below it, on the feed's convention."],
+    ["premium", "Net premium", "net premium", "Calls less puts, compared with the year's usual size."],
+    ["putcall", "Put to call", "put to call volume", "Volume, compared in deviations from the year's middle."],
+    ["interest", "Open interest change", "the change in open interest", "On the session, compared in deviations from the year's middle."],
   ].map(Object.freeze));
   const ORDER = Object.freeze(["r1", "r5", "r21", "vol", "high", "gamma", "premium", "putcall", "interest"]);
 
@@ -36,6 +36,17 @@
     return out;
   }
 
+  function figure(id, c, input, F) {
+    const v = c.state[ORDER.indexOf(id)], H = input.hist, i = input.days.indexOf(c.day), at = (key, day) => { const k = H && H[key] ? H.days.indexOf(day) : -1; return k < 0 ? null : H[key][k]; };
+    if (!fin(v)) return null;
+    if (id === "vol") return F.pct(Math.exp(v) * c.typical * Math.sqrt(252), 0);
+    if (id === "gamma") return F.pct(v, 0);
+    if (id === "premium") return F.money(at("np", c.day), true);
+    if (id === "putcall") return F.px(at("pc", c.day), 2);
+    if (id === "interest") return F.pct(at("oi", c.day) / at("oi", input.days[i - 1]) - 1, 1, true);
+    return F.pct(Math.expm1(v * c.typical), 1, true);
+  }
+
   const least = (q) => Math.floor(Math.min(...q.worth) + 1e-9);
 
   function apart(q) {
@@ -56,8 +67,8 @@
     }
     const found = many(q.cases.length, "session") + " since " + F.day(q.from) + " looked like " + now + ".", worth = "They count as " + many(least(q), "separate case") + ".";
     if (!q.finding) return { head: "No different from any other day.", lines: [found, worth] };
-    const j = HORIZONS.indexOf(q.finding.horizon);
-    return { head: (q.finding.up ? "Stronger" : "Weaker") + " than usual over the next " + many(q.finding.horizon, "session") + ".", lines: [
+    const n = q.finding.horizon, j = HORIZONS.indexOf(n);
+    return { head: "The " + (n === 1 ? "session" : n + " sessions") + " after ran " + (q.finding.up ? "stronger" : "weaker") + " than usual.", lines: [
       found, "They did better than " + F.pct(q.beat[j], 0) + " of ordinary sessions.", worth + " Chance alone does this " + F.pct(q.p, 1) + " of the time."] };
   }
 
@@ -105,7 +116,7 @@
   const place = (z) => Math.min(1, Math.max(0, 0.5 + z / 8));
 
   if (typeof document === "undefined") {
-    globalThis.__DaysTest = Object.freeze({ GEO, SPAN, MEASURES, ORDER, inputOf, story, layout, timeline, apart, place, niceStep });
+    globalThis.__DaysTest = Object.freeze({ GEO, SPAN, MEASURES, ORDER, inputOf, figure, story, layout, timeline, apart, place, niceStep });
     return;
   }
 
@@ -123,10 +134,6 @@
   });
 
   const points = (list) => list.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
-  const FIGURE = Object.freeze({
-    days: (v) => F.signed(v, 1), ratio: (v) => F.px(Math.exp(v), 1) + "×", share: (v) => F.pct(v, 0),
-    times: (v) => F.signed(v, 1) + "×", spread: (v) => F.signed(v, 1),
-  });
 
   function mount(host, raw) {
     const prev = VIEWS.get(host);
@@ -163,18 +170,19 @@
     const strip = s("svg", { class: "dy-strip", "aria-hidden": "true" });
     const line = h("div", cases.length ? { class: "dy-line", role: "slider", tabindex: "0", "aria-label": "Sessions like " + nowDay, "aria-valuemin": "1", "aria-valuemax": String(cases.length) } : { class: "dy-line" }, strip);
     const key = (cls, text) => h("span", { class: "dy-key " + cls }, h("i", { "aria-hidden": "true" }), text);
-    const keys = h("div", { class: "dy-keys" }, key("is-now", nowDay), cases.length ? key("is-case", "sessions like it, brighter when nearer") : null, q.middle ? key("is-middle", "their middle") : null, key("is-usual", "middle of every session"), key("is-band", "half and 8 in 10 of every session"));
+    const hotKey = cases.length ? key("is-hot", "") : null;
+    const keys = h("div", { class: "dy-keys" }, key("is-now", nowDay), hotKey, cases.length ? key("is-case", "sessions like it, brighter when nearer") : null, q.middle ? key("is-middle", "their middle") : null, key("is-usual", "middle of every session"), key("is-band", "half and 8 in 10 of every session"));
 
-    const read = h("p", { class: "dy-read" });
+    const read = h("p", { class: "dy-read" }), now = { ...q.today, typical: q.typical }, percent = (v) => F.pct(Math.expm1(v * q.typical), 1, true);
     const then = h("th", { scope: "col", class: "dy-then" });
     const lack = q.left.length === 4 ? "Price measures only: this name has no option history on record." : null;
-    const cells = MEASURES.filter((m) => !(lack && q.left.includes(m[0]))).map(([id, label, , unit, note]) => {
-      const j = ORDER.indexOf(id), now = q.today.state[j], z = q.today.scaled[j];
+    const cells = MEASURES.filter((m) => !(lack && q.left.includes(m[0]))).map(([id, label, , note]) => {
+      const j = ORDER.indexOf(id), z = q.today.scaled[j];
       const mark = h("i", { class: "dy-at", hidden: "" }), was = h("td", { class: "ui-tnum" });
       const row = h("tr", { title: q.left.includes(id) ? "Left out: not on record for enough sessions." : note }, h("th", { scope: "row" }, label),
         h("td", { class: "dy-gauge" }, h("span", { class: "dy-track", "aria-hidden": "true" }, fin(z) ? h("i", { class: "dy-now", style: "--p:" + place(z).toFixed(4) }) : null, mark)),
-        h("td", { class: "ui-tnum dy-v" }, fin(now) ? FIGURE[unit](now) : DASH), was);
-      return { row, mark, was, j, unit };
+        h("td", { class: "ui-tnum dy-v" }, figure(id, now, api.input, F) || DASH), was);
+      return { row, mark, was, j, id };
     });
     const state = h("table", { class: "dy-state" }, h("caption", null, "What was known at each close"),
       h("thead", null, h("tr", null, h("th", { scope: "col" }, "Known at the close"), h("td", null), h("th", { scope: "col" }, nowDay), then)), h("tbody", null, cells.map((c) => c.row)));
@@ -186,14 +194,14 @@
         return h("tr", { title: "Worth " + F.px(q.worth[j], 1) + " separate cases. Chance alone stays between " + F.pct(a, 0) + " and " + F.pct(b, 0) + "." }, h("th", { scope: "row" }, String(n)),
           h("td", { class: "ui-tnum dy-v" }, F.pct(q.beat[j], 0)),
           h("td", { class: "dy-gauge" }, h("span", { class: "dy-track is-beat", "aria-hidden": "true" }, h("i", { class: "dy-chance", style: "--p:" + Math.max(0, a).toFixed(4) + ";--q:" + Math.min(1, b).toFixed(4) }), h("i", { class: "dy-dot", "data-tone": off ? (q.beat[j] > 0.5 ? "up" : "down") : null, style: "--p:" + q.beat[j].toFixed(4) }))),
-          h("td", { class: "ui-tnum" }, F.signed(q.middle[n], 1)), h("td", { class: "ui-tnum" }, F.signed(q.usual[j], 1)));
+          h("td", { class: "ui-tnum" }, percent(q.middle[n])), h("td", { class: "ui-tnum" }, percent(q.usual[j])));
       }))) : null;
 
     const twin = cases.length ? h("details", { class: "dy-twin" }, h("summary", null, "Table"), h("div", { class: "dy-twin-in" }, h("table", { class: "dy-table" },
       h("caption", null, "Sessions like " + nowDay + " and what followed"),
       h("thead", null, h("tr", null, ["Session", "Distance", "Next 1", "Next 5", "Next 10"].map((t) => h("th", { scope: "col" }, t)))),
       h("tbody", null, cases.map((c) => h("tr", null, h("th", { scope: "row" }, F.day(c.day)), h("td", null, F.pct(c.far, 0)), c.change.map((v, j) => h("td", null, F.pct(v, 1, true) + " · " + F.signed(c.ahead[j], 1))))))))) : null;
-    wrap.append(h("div", { class: "dy-main" }, h("div", { class: "dy-fig" }, stage, line, keys), h("div", { class: "dy-side" }, out, state, lack ? h("p", { class: "dy-note" }, lack) : null, read)), twin || "", desc);
+    wrap.append(h("div", { class: "dy-main" }, h("div", { class: "dy-fig" }, stage, line, cases.length ? read : null, keys), h("div", { class: "dy-side" }, out, state, lack ? h("p", { class: "dy-note" }, lack) : null, twin)), desc);
     desc.textContent = told.head + " " + told.lines.join(" ") + (q.beat ? " " + HORIZONS.map((n, j) => "Over " + many(n, "session") + " they beat an ordinary one " + F.pct(q.beat[j], 0) + " of the time.").join(" ") : "");
 
     let L = null, T = null, gHot = null;
@@ -204,9 +212,10 @@
       const i = shown(), c = i >= 0 ? cases[i] : null;
       if (S.sel !== null) line.setAttribute("data-esc", "first"); else line.removeAttribute("data-esc");
       then.textContent = c ? F.day(c.day) : "";
+      if (hotKey) hotKey.lastChild.textContent = c ? F.day(c.day) : "";
       for (const m of cells) {
-        const v = c ? c.state[m.j] : null, z = c ? c.scaled[m.j] : null;
-        m.was.textContent = c ? (fin(v) ? FIGURE[m.unit](v) : DASH) : "";
+        const z = c ? c.scaled[m.j] : null;
+        m.was.textContent = c ? figure(m.id, c, api.input, F) || DASH : "";
         m.mark.hidden = !fin(z);
         if (fin(z)) m.mark.style.setProperty("--p", place(z).toFixed(4));
       }
@@ -238,20 +247,20 @@
       L.bands.forEach((b, i) => s("polygon", { class: "dy-band", "data-band": i, points: points(b) }, back));
       for (const n of HORIZONS) {
         s("line", { class: "dy-step", x1: L.x(n).toFixed(1), x2: L.x(n).toFixed(1), y1: L.y0, y2: L.y1 }, back);
-        s("text", { class: "dy-tick", x: L.x(n), y: L.y1 + 15, "text-anchor": "middle", text: "+" + n }, back);
+        if (n > 1 || L.step > 32) s("text", { class: "dy-tick", x: n === SPAN ? L.x1 + 30 : L.x(n), y: L.y1 + 15, "text-anchor": n === SPAN ? "end" : "middle", text: "+" + (n === SPAN ? many(n, "session") : n) }, back);
       }
       s("text", { class: "dy-tick", x: L.x0, y: L.y1 + 15, text: SPAN + " sessions before" }, back);
       s("line", { class: "dy-mid", x1: L.mid.toFixed(1), x2: L.mid.toFixed(1), y1: L.y0 - 4, y2: L.y1 }, back);
       s("text", { class: "dy-tick is-mid", x: L.mid, y: L.y1 + 15, "text-anchor": "middle", text: nowDay }, back);
-      s("text", { class: "dy-tick", x: L.x0, y: 11, text: "Typical days from the close" }, back);
+      s("text", { class: "dy-tick", x: L.x0, y: 11, text: "Typical days from the close, " + F.pct(Math.expm1(q.typical), 1) + " each" }, back);
       L.cases.forEach((p, i) => {
         const near = cases[i].weight;
         s("polyline", { class: "dy-was", points: points(p.slice(0, SPAN + 1)), style: "--w:" + near.toFixed(3) }, light0);
-        s("polyline", { class: "dy-path", points: points(p.slice(SPAN)), style: "--w:" + near.toFixed(3) }, light0);
+        for (const cls of ["dy-glow", "dy-path"]) s("polyline", { class: cls, points: points(p.slice(SPAN)), style: "--w:" + near.toFixed(3) }, light0);
       });
       gHot = s("g", { class: "dy-g-hot" }, over);
       s("polyline", { class: "dy-usual", points: points(L.usual) }, over);
-      if (L.middle) s("polyline", { class: "dy-middle", points: points(L.middle) }, over);
+      if (L.middle) for (const cls of ["dy-case", "dy-middle"]) s("polyline", { class: cls, points: points(L.middle) }, over);
       s("polyline", { class: "dy-today", points: points(L.now) }, over);
       s("circle", { class: "dy-dot0", cx: L.mid.toFixed(1), cy: L.y(0).toFixed(1), r: 4 }, over);
       for (const e of L.ends) s("text", { class: "dy-end is-" + e.id, x: L.x1 + 6, y: e.at + 3.5, text: F.signed(e.v, 1) }, over);
@@ -302,7 +311,7 @@
   }
 
   const info = () => ({ lead: "What this name did after the sessions most like its last one.", sections: [
-    { title: "What counts as alike", lines: ["Nine measures, each known at that session's own close.", "Moves are in typical days: the middle size of a day over the past year.", "Distance allows for measures that rise and fall together.", "A case is nearer than two ordinary sessions are to each other."] },
+    { title: "What counts as alike", lines: ["Nine measures, each known at that session's own close.", "Moves are compared in typical days, the middle size of a day this past year.", "Distance allows for measures that rise and fall together.", "A case is nearer than two ordinary sessions are to each other."] },
     { title: "How it is judged", lines: ["Every session's next 1, 5 and 10 are ranked together.", "The year is shuffled in blocks 2,000 times to see what chance does.", "A difference is named only beyond the 5% line, over all three.", "About one name in twenty crosses that line by chance."] },
     { title: "What it leaves out", lines: ["News, reports, and anything before the year on record.", "It describes the past year and says nothing of the next session."] }] });
 
