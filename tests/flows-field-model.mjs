@@ -234,6 +234,8 @@ function inspect(UI) {
     }
     say(over === 0 && out === 0 && order === 0 && kept > 400, "labels: none meets another, a control or the edge, the first come first: " + [over, out, order, kept]);
     const top = M.declutter([{ key: "hub", over: true, w: 40, h: 40, at: [[100, 100]] }], [{ x: 90, y: 90, w: 60, h: 60, of: "t1" }, { x: 300, y: 0, w: 9, h: 9 }], 900, 560), none = M.declutter([{ key: "hub", over: true, w: 40, h: 40, at: [[100, 100]] }], [{ x: 90, y: 90, w: 60, h: 60 }], 900, 560);
+    const must = (over) => M.declutter([{ key: "s1", must: over, w: 40, h: 20, at: [[100, 100], [110, 100]] }], [{ x: 90, y: 90, w: 90, h: 60, of: "t1" }], 900, 560), gone = M.declutter([{ key: "s1", must: true, w: 40, h: 20, at: [[100, 100]] }], [{ x: 90, y: 90, w: 90, h: 60 }], 900, 560);
+    say(must(true).length === 1 && must(false).length === 0 && gone.length === 0, "labels: a sector's name stands over a light when it has nowhere else, never over a control");
     say(top.length === 1 && none.length === 0, "labels: the centre may stand over a light and never over a control");
     for (const [w, h, spot, small] of [[1440, 900, f.wide, false], [2560, 1440, f.wide, false], [390, 844, f.tall, true]]) {
       const fit = M.fitView(spot, w, h, { l: 16, r: 16, t: small ? 116 : 104, b: small ? 190 : 96 }), v = M.viewOf(fit, { x: 0, y: 0, z: 1 }), blocked = [{ x: 0, y: 0, w, h: 58 }, { x: w - 300, y: h - 90, w: 290, h: 80 }], got = M.sectorSpots(f, spot, v, f.sectors.map(() => ({ w: small ? 84 : 150, h: small ? 29 : 37 })), blocked, null, small), box = got.map((q) => ({ s: q.s, x: v.toX(q.x) - q.w / 2, y: v.toY(q.y) - q.h / 2, w: q.w, h: q.h }));
@@ -312,8 +314,9 @@ const wrong = [
   ["picking by centre and not by edge", [["d = Math.sqrt(dx * dx + dy * dy) - r;", "d = Math.sqrt(dx * dx + dy * dy);"]], /picking/],
   ["an arrow that goes up for down", [["ArrowUp: [0, -1], ArrowDown: [0, 1]", "ArrowUp: [0, 1], ArrowDown: [0, -1]"]], /arrow|other way/],
   ["labels allowed to touch", [["r.x < o.x + o.w + gap && o.x < r.x + r.w + gap", "r.x < o.x + o.w - 9 && o.x < r.x + r.w - 9"]], /labels/],
-  ["labels off the edge", [["if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it)) continue;", "if (hits(r, it)) continue;"]], /labels/],
-  ["a name over a control", [["(o.of === undefined || (o.of !== it.key && !it.over))", "(o.of !== undefined && o.of !== it.key && !it.over)"]], /labels/],
+  ["labels off the edge", [["if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;", "if (hits(r, it, over)) continue;"]], /labels/],
+  ["a name over a control", [["(o.of === undefined || (o.of !== it.key && !over))", "(o.of !== undefined && o.of !== it.key && !over)"]], /labels/],
+  ["a sector's name lost behind a light", [["if (!seat(it, it.over === true) && it.must) seat(it, true);", "seat(it, it.over === true);"]], /nowhere else/],
   ["sector names put anywhere clear", [["return c + (near > 0 ? 190 * (1 - own / near) : 110);", "return c;"], ["price = far * (small ? 1.9 : 1.1)", "price = -far * 4"]], /own names/],
   ["the address forgets the minute", [["if (real(o.m)) out.push(\"m=\" + short(o.m, 0));", ""]], /address/],
   ["a filter upside down accepted", [["f && Number(f[1]) < Number(f[2])", "f"]], /address/],

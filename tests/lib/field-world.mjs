@@ -137,9 +137,11 @@ export function fieldRoutes(world, over = {}) {
 
 const CLOCK = `(() => { const Real = Date, base = ${NOW}, origin = Real.now(); const now = () => base + (globalThis.__still ? 0 : Real.now() - origin); class D extends Real { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } globalThis.Date = D; })();`;
 
-export async function openField(browser, { world, over = {}, width = 1440, height = 900, hash = "", paint = "2d", motion = true, touch = false, dpr = 1, dress = (html) => html, serve = null, forced = "none", wait = true, asset = true } = {}) {
+export async function openField(browser, { world, over = {}, width = 1440, height = 900, hash = "", paint = "2d", motion = true, touch = false, dpr = 1, dress = (html) => html, serve = null, forced = "none", wait = true, asset = true, rail = null, init = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch, reducedMotion: motion ? "no-preference" : "reduce", forcedColors: forced }), page = await context.newPage(), errors = [], asked = [];
   await page.addInitScript(CLOCK);
+  if (init) await page.addInitScript(init);
+  await page.routeWebSocket(/\/api\/rt\/ws/, rail || ((ws) => ws.close({ code: 4011, reason: "off" })));
   page.on("pageerror", (e) => errors.push(String(e && e.message || e)));
   const routes = fieldRoutes(world, over), plain = PAGES.FLOWS_PAGES.fieldPage({ username: "test" }), html = dress((asset ? PAGES.assetShell(plain, true) : plain).replace('id="fldPlane"', 'id="fldPlane" data-paint="' + paint + '"'));
   await page.route("**/*", async (route) => {

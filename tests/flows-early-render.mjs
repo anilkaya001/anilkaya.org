@@ -26,6 +26,7 @@ const KINDS = {
   watch: { url: "/flows/watch/", html: () => P.watchPage({ username: "test" }), reads: FIRST.watch },
   market: { url: "/flows/market/", html: () => P.marketPage({ username: "test", scenes: true }), reads: FIRST.market },
   moves: { url: "/flows/moves/", html: () => P.movesPage({ username: "test" }), reads: FIRST.moves },
+  field: { url: "/flows/field/", html: () => P.fieldPage({ username: "test" }), reads: FIRST.field },
   ticker: { url: "/flows/ticker/?t=AAPL", html: () => P.tickerPage({ username: "test" }), reads: FIRST.ticker.map((u) => u.replace("{t}", "AAPL")) },
 };
 

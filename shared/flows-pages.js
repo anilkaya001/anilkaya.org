@@ -48,6 +48,7 @@ export const FIRST_READS = Object.freeze({
   watch: reads("board?side=watch", "scoretrack"),
   market: reads("flowalerts", "market", "sectors", "movers", "pulse", "board?side=long", "board?side=short", "regime", "universe", "lk?k=market,breadth,vol,strips"),
   moves: reads("universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap"),
+  field: reads("field", "universe?cols=t,px,chg,mcap,sig,ivp,vrp,tilt,gexAdv,ed,rd,iv30", "lk?k=strips,strips:series,alerts", "flowalerts"),
   ticker: reads("card?t={t}", "summary?t={t}", "card-x?t={t}", "hist?t={t}"),
 });
 const early = (key) => (FIRST_READS[key] ? `<script id="fxEarly" src="${v("/assets/js/flows-early.js")}" data-reads="${FIRST_READS[key].join(" ")}"></script>\n` : "");
@@ -1441,7 +1442,7 @@ export function flows2Page({ username = "" } = {}) {
 
 export function fieldPage({ username = "" } = {}) {
   return flowsDocument({
-    title: FIELD_TITLE, description: FIELD_DESCRIPTION, active: "field", username, chrome: false,
+    title: FIELD_TITLE, description: FIELD_DESCRIPTION, active: "field", first: "field", username, chrome: false,
     styles: FIELD_STYLES, scripts: FIELD_SCRIPTS, body: fieldBody(glyph),
   });
 }

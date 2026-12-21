@@ -96,10 +96,10 @@
     }
     S.sectorValue = f.sectors.map((_, k) => M.middle(S.values.filter((v, i) => f.sec[i] === k && (S.m.fresh && use !== null && (S.lens === "move" || S.lens === "flow") ? !S.held[i] : true))));
     S.groupValue = f.groups.map((g) => M.middle(g.m.map((i) => (S.held[i] ? NaN : S.values[i]))));
-    const count = (own) => own.filter((i) => inside(i)).length, all = f.sectors.map(() => []);
+    const count = (own) => own.filter((i) => inside(i)).length, all = f.sectors.map(() => []), brief = (v) => (v === null ? "" : S.lens === "move" && Math.abs(v) < 0.05 ? "flat" : lens.say(v));
     f.sec.forEach((s, i) => { if (all[s]) all[s].push(i); });
-    S.sectorSaid = f.sectors.map((_, k) => (S.filter ? F.int(count(all[k])) + (count(all[k]) === 1 ? " name" : " names") : S.sectorValue[k] === null ? "" : lens.say(S.sectorValue[k])));
-    S.groupSaid = f.groups.map((g, k) => (S.filter ? count(g.m) + " of " + g.m.length : S.groupValue[k] === null ? "" : lens.say(S.groupValue[k])));
+    S.sectorSaid = f.sectors.map((_, k) => (S.filter ? F.int(count(all[k])) + (count(all[k]) === 1 ? " name" : " names") : brief(S.sectorValue[k])));
+    S.groupSaid = f.groups.map((g, k) => (S.filter ? count(g.m) + " of " + g.m.length : brief(S.groupValue[k])));
     const hub = rep ? rep.hub : S.live ? S.live.hub : {};
     const rows = M.HUB_FUNDS.map((t) => { const x = hub[t], chg = x && real(x.chg) ? x.chg : null; return chg === null ? null : { t, v: F.pct(chg, 2, true), up: chg }; }).filter(Boolean);
     S.hubSaid = rows.length ? (S.small ? rows.slice(0, 2) : rows) : [];
@@ -180,9 +180,9 @@
   }
 
   function boxes() {
-    const p = plane.getBoundingClientRect(), out = [], bar = document.querySelector(".fx-bar"), add = (el, pad = 0) => { if (!el || !el.checkVisibility || !el.checkVisibility()) return; const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return; out.push({ x: r.left - p.left - pad, y: r.top - p.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 }); };
+    const p = plane.getBoundingClientRect(), out = [], bar = document.querySelector(".fx-bar"), add = (el, pad = 0, side = pad) => { if (!el || !el.checkVisibility || !el.checkVisibility()) return; const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return; out.push({ x: r.left - p.left - side, y: r.top - p.top - pad, w: r.width + side * 2, h: r.height + pad * 2 }); };
     if (bar) { const r = bar.getBoundingClientRect(); out.push({ x: 0, y: r.top - p.top, w: p.width, h: Math.min(r.height, 58) }); }
-    add(root.querySelector(".fld-head h1"), 4); add($("fldStamp")); add($("fldTools"), 4); add($("fldInfoBtn")); add($("fldSaid"), 6); add($("fldFind"), 6); add($("fldKey"), 6); add(root.querySelector(".fld-zoom"), 4); add(root.querySelector(".fld-strip")); add($("fldTime"), 4); add($("fldSum"), 2); add($("fldPeek"), 6);
+    add(root.querySelector(".fld-head h1"), 4); add($("fldStamp")); add($("fldTools"), 4); add($("fldInfoBtn")); add($("fldSaid"), 6); add($("fldFind"), 6); add($("fldKey"), 6, COARSE.matches ? 23 : 13); add(root.querySelector(".fld-zoom"), 4); add(root.querySelector(".fld-strip")); add($("fldTime"), 4); add($("fldSum"), 2); add($("fldPeek"), 6);
     if (S.W < 768) out.push({ x: 0, y: S.H - 50, w: S.W, h: 50 });
     return out;
   }
@@ -206,8 +206,8 @@
     const full = bestFit(all.filter((r) => r.w > 0)), beside = open ? bestFit(S.rects) : full, to = beside.s0 >= full.s0 * 0.78 ? beside : full, from = S.fit;
     S.goal = to;
     const settle = () => {
-      const sizes = N.sectorSizes(S.inkX, S, S.small), v = M.viewOf({ ...to }, { x: 0, y: 0, z: 1 }), lit = S.look ? Float64Array.from(S.look.glow) : null;
-      S.sectorAt = M.sectorSpots(S.field, S.spot, v, sizes, S.rects, lit, S.small);
+      const sizes = N.sectorSizes(S.inkX, S, S.small), v = M.viewOf({ ...to }, { x: 0, y: 0, z: 1 }), lit = S.look ? Float64Array.from(S.look.glow) : null, hx = S.field.hub * S.spot.A * v.s, hy = S.field.hub * S.spot.B * v.s;
+      S.sectorAt = M.sectorSpots(S.field, S.spot, v, sizes, [...S.rects, { x: v.toX(0) - hx, y: v.toY(0) - hy, w: hx * 2, h: hy * 2 }], lit, S.small);
     };
     if (!from || !(ms > 0) || from.W !== to.W || from.H !== to.H) { S.fit = to; S.v = M.viewOf(S.fit, S.cam); settle(); wake(); return; }
     settle();
@@ -288,7 +288,7 @@
     S.paints++;
     seat();
     const level = z < 1.8 ? "far" : z < 5 ? "mid" : "near";
-    if (root.dataset.level !== level) root.dataset.level = level;
+    if (root.dataset.level !== level) { root.dataset.level = level; S.rects = boxes(); wake(); }
     const whole = Math.abs(z - 1) < 0.02 && Math.abs(S.cam.x) < 1 && Math.abs(S.cam.y) < 1;
     if ($("fldAll").disabled !== whole) $("fldAll").disabled = whole;
     if ($("fldIn").disabled !== (z >= M.ZOOM_MAX - 0.01)) $("fldIn").disabled = z >= M.ZOOM_MAX - 0.01;
@@ -416,7 +416,7 @@
   let key = null, bar = null, list = null, seg = null, sides = null, strip = null;
   function legend() {
     const note = words();
-    key.paint({ lens: lensNow(), values: S.values, filter: S.filter, css: cssOf, dpr: S.dpr, note });
+    key.paint({ lens: lensNow(), values: S.values, filter: S.filter, css: cssOf, dpr: S.dpr, note, small: S.small });
   }
 
   function table() {
@@ -567,7 +567,7 @@
       for (const name of ["coast", "cam", "wheel"]) jobs.delete(name);
       spin.left = 0;
       down.set(e.pointerId, spot(e));
-      plane.setPointerCapture(e.pointerId);
+      try { plane.setPointerCapture(e.pointerId); } catch (_) {}
       if (down.size === 1) { last = spot(e); moved = 0; trail = [[e.timeStamp, ...last]]; }
     });
     plane.addEventListener("pointermove", (e) => {
@@ -802,8 +802,9 @@
     resting();
     if (S.session) bar.paint({ minute: S.minute, playing: S.playing, tally: M.tally(S.session, S.minute === null ? S.session.end : S.minute) });
     fog();
-    refit(0);
     wait(null);
+    const room = boxes().map((r) => [r.x, r.y, r.w, r.h].map(Math.round).join()).join("|");
+    if (first || !S.fit || room !== S.room) { S.room = room; refit(0); }
     if (S.sel >= 0) peek();
     if (S.view === "list") table();
     status.textContent = "The field: " + F.int(S.field.n) + " names. " + $("fldSaid").textContent;

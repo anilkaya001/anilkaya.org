@@ -67,7 +67,7 @@
         host.hidden = false;
         unit.textContent = lens.key;
         const mid = M.signedKind(lens) ? "0" : null;
-        ends.replaceChildren(...[lens.end(lens.lo), mid, lens.end(lens.hi)].filter((x) => x !== null).map((x) => h("span", null, x)));
+        ends.replaceChildren(...[lens.end(lens.lo), o.small ? lens.tiny : mid, lens.end(lens.hi)].filter((x) => x !== null).map((x) => h("span", null, x)));
         note.replaceChildren(...(o.note || []));
         const W = box.clientWidth, H = box.clientHeight, n = Math.max(24, Math.round(W / 5)), bins = new Float64Array(n);
         for (const v of o.values) { const q = placeOf(lens, v); if (real(q)) bins[Math.min(n - 1, Math.floor(q * n))]++; }
@@ -104,7 +104,7 @@
       h("p", { class: "fld-pk-p" }, real(o.px) ? F.px(o.px) : DASH, move ? h("span", { "data-tone": o.chg > 0 ? "up" : o.chg < 0 ? "down" : null }, move) : null, h("small", null, o.stamp)),
       h("ul", { class: "fld-ms" }, M.LENSES.map((lens) => h("li", null, measureRow(o, lens)))),
       h("p", { class: "fld-pk-t" }, h("span", null, o.partners.length ? "Moves with" : "No partner clears the bar"), h("span", null, o.partners.length ? "beyond the market" : "")),
-      o.partners.length ? h("ul", { class: "fld-ps" }, o.partners.map((p) => h("li", null, h("button", { type: "button", class: "fld-p", "data-t": p.t, "aria-label": p.t + ", correlation " + F.px(p.r, 2) + ". Go to it.", onclick: () => o.go(p.i) }, mark(p.t, 20), h("b", null, p.t), h("i", { style: { "--r": F.pct(p.r, 0) } }), h("span", null, F.px(p.r, 2)))))) : null,
+      o.partners.length ? h("ul", { class: "fld-ps" }, o.partners.map((p) => h("li", null, h("a", { class: "fld-p", href: "#s=" + encodeURIComponent(p.t), "aria-label": p.t + ", correlation " + F.px(p.r, 2), onclick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); o.go(p.i); } }, mark(p.t, 20), h("b", null, p.t), h("i", { style: { "--r": F.pct(p.r, 0) } }), h("span", null, F.px(p.r, 2)))))) : null,
       h("a", { class: "fld-open", href }, "Open " + o.t),
     );
   }

@@ -6,7 +6,7 @@
 
   const TAU = Math.PI * 2;
   const SOFTWARE = /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render/i;
-  const HALO_GAIN = 0.72, HALO_FALL = 2.6, HALO_REACH = 2.4, HALO_PAD = 12, HEART = 0.82, RING_FILL = 0.22, RIM = 1.25;
+  const HALO_GAIN = 0.8, HALO_FALL = 3, HALO_REACH = 3.1, HALO_PAD = 18, HEART = 0.82, RING_FILL = 0.22, RIM = 1.25;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const reachOf = (R, g) => R + (R * HALO_REACH + HALO_PAD) * Math.pow(g, 0.7);
@@ -338,7 +338,7 @@ void main(){
 
   function make(host, want, onLost) {
     const fresh = () => { const c = document.createElement("canvas"); c.className = "fld-c"; c.setAttribute("aria-hidden", "true"); return c; };
-    let canvas = fresh(), p = want === "2d" ? null : painterGl(canvas, want === "gl", onLost);
+    let canvas = fresh(), p = want === "2d" ? null : painterGl(canvas, want === "gl", () => { canvas.remove(); onLost(); });
     if (!p) { canvas = fresh(); p = painter2d(canvas); }
     if (!p) return null;
     host.prepend(canvas);

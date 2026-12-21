@@ -19,6 +19,7 @@
     return w;
   }
 
+  const SHIFTS = [[0, 0], [12, 0], [-12, 0], [0, 9], [0, -9], [12, 9], [-12, 9], [12, -9], [-12, -9], [26, 0], [-26, 0], [0, 18], [0, -18], [26, 18], [-26, 18], [26, -18], [-26, -18]];
   const levels = (z) => ({ far: 1 - soft(1.7, 2.6, z), mid: soft(1.45, 2.1, z) * (1 - soft(8, 12, z)), near: soft(4.2, 6, z) });
 
   function toneInk(S, lens, v) {
@@ -96,7 +97,7 @@
 
     if (L.far > 0.02) for (const q of S.sectorAt) {
       const name = small ? SHORT[f.sectors[q.s]] || f.sectors[q.s] : f.sectors[q.s], fs = small ? 13 : big ? 21 : 17, head = S.font(600, fs), sub = S.font(500, small ? 11.5 : big ? 15 : 13), value = S.filter ? null : S.sectorValue[q.s], text = S.sectorSaid[q.s], { w, h } = q, x = v.toX(q.x) - w / 2, y = v.toY(q.y) - h / 2;
-      items.push({ key: "s" + q.s, kind: "sector", w, h, at: [[x, y]], paint: (o) => {
+      items.push({ key: "s" + q.s, kind: "sector", must: true, w, h, at: SHIFTS.map(([dx, dy]) => [x + dx, y + dy]), paint: (o) => {
         const a = L.far * (kin ? 0.45 : 1), nw = width(c, head, name), left = v.toX(q.x) < W * 0.36, right = v.toX(q.x) > W * 0.64, sit = (tw) => (left ? o.x + w - tw : right ? o.x : o.x + (w - tw) / 2), tw = text ? width(c, sub, text) : 0;
         say(sit(nw), o.y + fs - 2, name, head, S.ink.l2, a);
         if (text) say(sit(tw), o.y + h - 5, text, sub, toneInk(S, lens, value), a);

@@ -74,12 +74,12 @@
   }
 
   const LENSES = Object.freeze([
-    { id: "move", label: "Move", kind: "sign", lo: -3, hi: 3, unit: "typical days", key: "Move, in typical days", say: (v) => F.signed(v, 1), end: (v) => F.signed(v, 0) },
-    { id: "flow", label: "Flow", kind: "sign", lo: -0.5, hi: 0.5, unit: "net share of option premium", key: "Net share of option premium", say: (v) => F.pct(v, 0, true), end: (v) => F.pct(v, 0, true) },
-    { id: "vol", label: "Volatility", kind: "ice", lo: 0, hi: 100, unit: "percentile of the past year", key: "Implied volatility, percentile of its year", say: (v) => F.int(v), end: (v) => F.int(v) },
-    { id: "premium", label: "Premium", kind: "rich", lo: -30, hi: 30, unit: "points, implied less realised", key: "Implied less realised, points", say: (v) => F.signed(v, 0), end: (v) => F.signed(v, 0) },
-    { id: "dealers", label: "Dealers", kind: "gamma", lo: -0.05, hi: 0.05, unit: "dealer gamma to daily volume", key: "Dealer gamma to daily volume", say: (v) => F.pct(v, 1, true), end: (v) => F.pct(v, 0, true) },
-    { id: "reports", label: "Reports", kind: "ice", lo: 42, hi: 0, unit: "sessions to the next report", key: "Sessions to the next report", say: (v) => F.int(v), end: (v) => F.int(v) },
+    { id: "move", label: "Move", kind: "sign", lo: -3, hi: 3, unit: "typical days", tiny: "typical days", key: "Move, in typical days", say: (v) => F.signed(v, 1), end: (v) => F.signed(v, 0) },
+    { id: "flow", label: "Flow", kind: "sign", lo: -0.5, hi: 0.5, unit: "net share of option premium", tiny: "net share", key: "Net share of option premium", say: (v) => F.pct(v, 0, true), end: (v) => F.pct(v, 0, true) },
+    { id: "vol", label: "Volatility", kind: "ice", lo: 0, hi: 100, unit: "percentile of the past year", tiny: "percentile", key: "Implied volatility, percentile of its year", say: (v) => F.int(v), end: (v) => F.int(v) },
+    { id: "premium", label: "Premium", kind: "rich", lo: -30, hi: 30, unit: "points, implied less realised", tiny: "points", key: "Implied less realised, points", say: (v) => F.signed(v, 0), end: (v) => F.signed(v, 0) },
+    { id: "dealers", label: "Dealers", kind: "gamma", lo: -0.05, hi: 0.05, unit: "dealer gamma to daily volume", tiny: "of volume", key: "Dealer gamma to daily volume", say: (v) => F.pct(v, 1, true), end: (v) => F.pct(v, 0, true) },
+    { id: "reports", label: "Reports", kind: "ice", lo: 42, hi: 0, unit: "sessions to the next report", tiny: "sessions", key: "Sessions to the next report", say: (v) => F.int(v), end: (v) => F.int(v) },
   ].map(Object.freeze));
   const lensOf = (id) => LENSES.find((l) => l.id === id) || LENSES[0];
   const signedKind = (lens) => lens.kind !== "ice";
@@ -89,7 +89,7 @@
     return signedKind(lens) ? clamp(v / lens.hi, -1, 1) : clamp((v - lens.lo) / (lens.hi - lens.lo), 0, 1);
   }
 
-  const glowOf = (lens, p) => (!real(p) ? 0 : signedKind(lens) ? Math.abs(p) ** 1.1 : p ** 1.6);
+  const glowOf = (lens, p) => (!real(p) ? 0 : signedKind(lens) ? Math.abs(p) ** 0.8 : p ** 1.4);
 
   function columns(field, uni) {
     const n = field.n, u = uni && uni.status === "ok" && Array.isArray(uni.t) ? uni : null;
@@ -128,7 +128,7 @@
     return out;
   }
 
-  function measures(cols, live, day) {
+  function measures(cols, live) {
     const n = cols.px.length, use = live.n > 0 && live.day !== null && (cols.day === null || live.day >= cols.day);
     const fresh = use && live.day !== cols.day, on = new Uint8Array(n), px = cols.px.slice(), chg = cols.chg.slice(), move = absent(n), flow = cols.tilt.slice(), prem = absent(n);
     const j = fresh ? F.elapsed(cols.day, cols.ahead, live.day) : 0, rep = absent(n);
@@ -143,7 +143,7 @@
       if (cols.sig[i] > 0 && chg[i] > -1) move[i] = Math.log(1 + chg[i]) / cols.sig[i];
       if (real(cols.ed[i]) && j !== null && cols.ed[i] - j >= 0) rep[i] = cols.ed[i] - j;
     }
-    return { n, day: use ? live.day : cols.day, night: cols.day, fresh, liveN: use ? live.n : 0, readAt: use ? live.readAt : null, on, px, chg, sig: cols.sig, cap: cols.cap, iv: cols.iv, hz: cols.hz, prem, net: live.net, move, flow, vol: cols.ivp, premium: cols.vrp, dealers: cols.gex, reports: rep, ask: day || null };
+    return { n, day: use ? live.day : cols.day, night: cols.day, fresh, liveN: use ? live.n : 0, readAt: use ? live.readAt : null, on, px, chg, sig: cols.sig, cap: cols.cap, iv: cols.iv, hz: cols.hz, prem, net: live.net, move, flow, vol: cols.ivp, premium: cols.vrp, dealers: cols.gex, reports: rep };
   }
 
   function ranked(values) {
@@ -377,17 +377,19 @@
       return false;
     };
     const put = (r) => each(r, (c) => { const own = grid.get(c); if (own) own.push(r); else grid.set(c, [r]); return false; });
-    const hits = (r, it) => each({ x: r.x - gap, y: r.y - gap, w: r.w + gap * 2, h: r.h + gap * 2 }, (c) => (grid.get(c) || []).some((o) => (o.of === undefined || (o.of !== it.key && !it.over)) && r.x < o.x + o.w + gap && o.x < r.x + r.w + gap && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap));
+    const hits = (r, it, over) => each({ x: r.x - gap, y: r.y - gap, w: r.w + gap * 2, h: r.h + gap * 2 }, (c) => (grid.get(c) || []).some((o) => (o.of === undefined || (o.of !== it.key && !over)) && r.x < o.x + o.w + gap && o.x < r.x + r.w + gap && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap));
     for (const b of blocked) put(b);
-    for (const it of items) {
+    const seat = (it, over) => {
       for (let q = 0; q < it.at.length; q++) {
         const r = { x: it.at[q][0], y: it.at[q][1], w: it.w, h: it.h };
-        if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it)) continue;
+        if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;
         put(r);
         out.push({ ...it, ...r, side: q });
-        break;
+        return true;
       }
-    }
+      return false;
+    };
+    for (const it of items) if (!seat(it, it.over === true) && it.must) seat(it, true);
     return out;
   }
 
@@ -398,11 +400,11 @@
       X[i] = view.toX(spot.x[i]); Y[i] = view.toY(spot.y[i]); R[i] = Math.max(1.5, field.r[i] * view.k) + 3;
       cells[clamp(Math.floor(Y[i] / cell), 0, tall - 1) * wide + clamp(Math.floor(X[i] / cell), 0, wide - 1)].push(i);
     }
-    const reach = 74 * Math.max(0.75, view.k), span = Math.max(reach, R.reduce((a, r) => Math.max(a, r), 0)), taken = blocked.slice(), spots = new Array(by.length).fill(null);
+    const reach = 74 * Math.max(0.75, view.k), span = Math.max(reach, R.reduce((a, r) => Math.max(a, r), 0)), taken = blocked.slice();
     const cost = (x, y, w, h, s) => {
       let c = 0, own = 0, near = 0;
       const mx = x + w / 2, my = y + h / 2;
-      for (const b of taken) { if (b === null) continue; const u = Math.min(x + w, b.x + b.w) - Math.max(x, b.x), v = Math.min(y + h, b.y + b.h) - Math.max(y, b.y); if (u > -8 && v > -6) c += 1e5 + Math.max(0, u) * Math.max(0, v); }
+      for (const b of taken) { const u = Math.min(x + w, b.x + b.w) - Math.max(x, b.x), v = Math.min(y + h, b.y + b.h) - Math.max(y, b.y); if (u > -8 && v > -6) c += 1e5 + Math.max(0, u) * Math.max(0, v); }
       const x0 = clamp(Math.floor((x - span) / cell), 0, wide - 1), x1 = clamp(Math.floor((x + w + span) / cell), 0, wide - 1), y0 = clamp(Math.floor((y - span) / cell), 0, tall - 1), y1 = clamp(Math.floor((y + h + span) / cell), 0, tall - 1);
       for (let q = y0; q <= y1; q++) for (let p = x0; p <= x1; p++) for (const i of cells[q * wide + p]) {
         const dx = Math.max(0, Math.abs(X[i] - mx) - w / 2), dy = Math.max(0, Math.abs(Y[i] - my) - h / 2);
@@ -412,9 +414,9 @@
       }
       return c + (near > 0 ? 190 * (1 - own / near) : 110);
     };
-    const order = by.map((own, s) => ({ own, s })).filter((q) => q.own.length).sort((a, b) => b.own.length - a.own.length || a.s - b.s);
-    for (const q of order) { const xs = q.own.map((i) => X[i]).sort((a, b) => a - b), ys = q.own.map((i) => Y[i]).sort((a, b) => a - b); q.cx = xs[xs.length >> 1]; q.cy = ys[ys.length >> 1]; q.seat = taken.push(null) - 1; }
-    for (let sweep = 0; sweep < 3; sweep++) for (const { s, cx, cy, seat } of order) {
+    const order = by.map((own, s) => ({ own, s, price: own.length })).filter((q) => q.own.length);
+    for (const q of order) { const xs = q.own.map((i) => X[i]).sort((a, b) => a - b), ys = q.own.map((i) => Y[i]).sort((a, b) => a - b); q.cx = xs[xs.length >> 1]; q.cy = ys[ys.length >> 1]; }
+    const seat = ({ s, cx, cy }) => {
       const { w, h } = sizes[s], ox = cx - view.ox, oy = cy - view.oy, away = Math.sqrt(ox * ox + oy * oy) || 1;
       let best = null;
       const attempt = (dx, dy) => {
@@ -427,14 +429,24 @@
         best = { price: total, x, y, w, h, dx, dy };
         return true;
       };
-      taken[seat] = null;
-      if (spots[s]) attempt(spots[s].dx, spots[s].dy);
       for (let ring = 0; ring <= 22; ring += ring < 6 ? 2 : 3) for (let turn = 0; turn < (ring ? 14 : 1); turn++) { const a = turn / 14 * Math.PI * 2; attempt(Math.cos(a) * ring * 13, Math.sin(a) * ring * 11); }
       for (let step = 24; best && step >= 5; step /= 2) for (let go = 0; go < 4; go++) { const { dx, dy } = best; let moved = false; for (let k = 0; k < 8; k++) moved = attempt(dx + Math.round(Math.cos(k * Math.PI / 4)) * step, dy + Math.round(Math.sin(k * Math.PI / 4)) * step * 0.6) || moved; if (!moved) break; }
-      taken[seat] = best;
-      spots[s] = best;
+      return best;
+    };
+    let least = Infinity, kept = [];
+    const tried = new Set();
+    for (let sweep = 0; sweep < 5; sweep++) {
+      order.sort((a, b) => b.price - a.price || a.s - b.s);
+      const turn = order.map((q) => q.s).join();
+      if (tried.has(turn)) break;
+      tried.add(turn);
+      taken.length = blocked.length;
+      const own = [];
+      let total = 0, worst = 0;
+      for (const q of order) { const best = seat(q); q.price = best ? best.price : 1e6; total += q.price; worst = Math.max(worst, q.price); if (best) { taken.push(best); own.push([q.s, best]); } }
+      if (total + worst * 2 < least) { least = total + worst * 2; kept = own; }
     }
-    return order.map(({ s }) => s).filter((s) => spots[s]).map((s) => { const b = spots[s]; return { s, x: view.planeX(b.x + b.w / 2), y: view.planeY(b.y + b.h / 2), w: b.w, h: b.h }; });
+    return kept.map(([s, b]) => ({ s, x: view.planeX(b.x + b.w / 2), y: view.planeY(b.y + b.h / 2), w: b.w, h: b.h }));
   }
 
   const RECORD = /^[A-Z][A-Z0-9.-]{0,9}$/;
