@@ -2078,6 +2078,7 @@ export function designShell(html, on) {
   const marked = html.replace("</head>", () => DESIGN_SHEET).replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
     .replace(NET_MAP, () => LUX_NET + NET_MAP)
     .replace(FLOOR_MAP, () => LUX_FLOOR + FLOOR_MAP)
+    .replace('id="ftGlance" data-glance="off"', 'id="ftGlance" data-glance="on"')
     .replace(LUX_READS + " ", () => LUX_READS + (designPageOf(html) === "overview" ? ",tilt " : " "));
   if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
   return marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (designOpen(html) ? DESIGN_OPEN_SCENE : "")).replace("</body>", () => DESIGN_BOOT);

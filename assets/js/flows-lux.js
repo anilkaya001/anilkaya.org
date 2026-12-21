@@ -257,6 +257,18 @@
     }));
   }
 
+  const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  function unpack(text) {
+    if (typeof text !== "string" || text.length < 4 || text.length % 2) return [];
+    const out = [];
+    for (let i = 0; i < text.length; i += 2) {
+      const a = B64.indexOf(text[i]), b = B64.indexOf(text[i + 1]);
+      if (a < 0 || b < 0) return [];
+      out.push((a * 64 + b) / 4095);
+    }
+    return out;
+  }
+
   function lampOn() {
     const R = Math.hypot(window.innerWidth, window.innerHeight) || 1;
     for (const el of document.querySelectorAll(".ui-card, .hm-kpi, .ftg-card, .ft-gchart, .ft-rail, .ft-strip")) {
@@ -304,6 +316,6 @@
   addEventListener("load", lampSoon);
   if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.getElementById("flowsMain") || document.body, { childList: true, subtree: true });
 
-  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, halo, beam, point, fade, clip, nextId, fig, rule, spark, spectrum, emission, fam, toneOf, hue, hot, ink, rgba, clamp, f1 });
+  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, halo, beam, point, fade, clip, nextId, fig, rule, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
 })();

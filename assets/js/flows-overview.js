@@ -256,6 +256,12 @@
     if (!got && !PRICE.why.has(d.t) && !PRICE.failed) return;
     trk.removeAttribute("aria-busy");
     trk.replaceChildren();
+    const kept = !got && LX && d.row ? UI.lux.unpack(d.row.spark) : [];
+    if (kept.length > 1) {
+      trk.title = kept.length + " sessions, from the board";
+      LX.track(trk, kept, kept[kept.length - 1] >= kept[0], d.t + ", daily close over the last " + kept.length + " sessions, from the board");
+      return;
+    }
     if (!got) {
       trk.textContent = DASH;
       trk.title = PRICE.why.has(d.t) ? PRICE_WHY[PRICE.why.get(d.t)] || "No daily closes." : "The daily closes could not be read.";

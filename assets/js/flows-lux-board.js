@@ -4,26 +4,14 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxBoard) return;
   const { h, s, F, isNum, DASH, fmtSigned } = UI;
-  const { smooth, halo, rule, emission, toneOf, hue, hot, clamp, f1 } = L;
-  const CODE = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const { smooth, halo, unpack, rule, emission, toneOf, hue, hot, clamp, f1 } = L;
   const DRIVERS = [["F", "Flow", true], ["P", "Positioning", true], ["D", "Path", true], ["O", "Quality", false], ["V", "Volatility", false]];
-
-  function unpack(text) {
-    if (typeof text !== "string" || text.length < 4 || text.length % 2) return null;
-    const out = [];
-    for (let i = 0; i < text.length; i += 2) {
-      const a = CODE.indexOf(text[i]), b = CODE.indexOf(text[i + 1]);
-      if (a < 0 || b < 0) return null;
-      out.push((a * 64 + b) / 4095);
-    }
-    return out;
-  }
 
   const box = (w, hh, cls) => s("svg", { class: cls, width: w, height: hh, viewBox: `0 0 ${w} ${hh}`, "aria-hidden": "true", focusable: "false" });
 
   function closesCell(row) {
     const v = unpack(row.spark);
-    if (!v) return h("span", { class: "bd-dash", title: "No closes on this row" }, DASH);
+    if (v.length < 2) return h("span", { class: "bd-dash", title: "No closes on this row" }, DASH);
     const W = 96, H = 20, svg = box(W, H, "bd-cl"), pts = v.map((q, i) => [1 + i / (v.length - 1) * (W - 8), 3 + (1 - q) * (H - 6)]), d = smooth(pts), e = pts[pts.length - 1], tone = toneOf(isNum(row.chg));
     halo(svg, d, { tone: "white", w: 1.1, k: 0.25 });
     s("path", { d, fill: "none", stroke: hot("white"), "stroke-width": 1.1, "stroke-linejoin": "round" }, svg);
@@ -86,7 +74,7 @@
       of("netPrem"),
       { ...of("hm"), label: "Implied", cell: (row) => moveCell(row, top(), kit.horizon()) },
       of("g"), of("ivr"), of("vrpP"), of("siP"),
-      { key: "ed", label: "Reports", title: "Next earnings date", sort: { first: "asc", get: (row) => isNum(row.edte) }, cell: (row) => (row.ed ? h("span", { class: "bd-n bd-ed", "data-near": isNum(row.edte) !== null && row.edte <= 20 ? "" : null, title: "Reports in " + row.edte + " days" }, F.day(row.ed)) : h("span", { class: "bd-dash", title: "No dated report" }, DASH)) },
+      { key: "ed", label: "Reports", title: "Next earnings date", sort: { first: "asc", get: (row) => isNum(row.edte) }, cell: (row) => (row.ed ? h("span", { class: "bd-n bd-ed", "data-near": isNum(row.edte) !== null && row.edte >= 0 && row.edte <= 20 ? "" : null, title: isNum(row.edte) === null ? "Next report" : row.edte < 0 ? "Reported " + -row.edte + " days before this session" : "Reports in " + row.edte + " days" }, row.edte < 0 ? h("span", { class: "bd-dash" }, F.day(row.ed)) : F.day(row.ed)) : h("span", { class: "bd-dash", title: "No dated report" }, DASH)) },
       of("idea"),
     ].filter(Boolean);
   }
@@ -108,5 +96,5 @@
     if (o.known) add(4, "of " + o.known, (el) => rule(el, { lo: 0, hi: o.known, v: o.shortG, from: 0, tone: "amber", k: 0.7, ticks: 40, major: 20, tall: 13, label: o.shortG + " of " + o.known + " names short gamma" }));
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxBoard: Object.freeze({ columns, dials, unpack }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxBoard: Object.freeze({ columns, dials }) }));
 })();

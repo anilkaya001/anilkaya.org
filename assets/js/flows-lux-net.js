@@ -5,6 +5,7 @@
   if (!L || !UI.net || typeof UI.net.model !== "function" || UI.netBeam) return;
   const { h, F, cssVar } = UI;
   const { clamp, ink, rgba } = L;
+  const probe = document.createElement("canvas").getContext("2d");
   const HOSTS = new WeakMap();
   const CAPS = { lean: ["Sector", "Side", "Name", "Lean"], dte: ["Sector", "Side", "Name", "Expiry"] };
   const SHORT = { "Consumer Discretionary": "Discretionary", "Communication Services": "Comms", "Information Technology": "Technology", "Consumer Staples": "Staples", "Basic Materials": "Materials", "Financial Services": "Financials", "Consumer Cyclical": "Cyclical", "Consumer Defensive": "Defensive" };

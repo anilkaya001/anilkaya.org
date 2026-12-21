@@ -279,7 +279,7 @@
 
     function showState(state, reason, retry) {
       const had = stateEl.contains(document.activeElement);
-      stateEl.replaceChildren(UI.silent({ state, reason }, "Price chart", 200), h("p", { class: "fb-why" }, reason), retry ? h("button", { class: "ft-gbtn", type: "button", onclick: () => { cache.delete(S.tf); load(); } }, "Retry") : null);
+      stateEl.replaceChildren(UI.silent({ state, reason }, "Price chart", 200), h("p", { class: "fb-why" }, reason), retry ? h("button", { class: "ft-gbtn", type: "button", onclick: () => { cache.delete(S.tf); load(); } }, "Retry") : "");
       stateEl.hidden = false;
       if (had) (stateEl.querySelector("button.ft-gbtn") || stateEl.querySelector("button")).focus();
       canvas.hidden = true;

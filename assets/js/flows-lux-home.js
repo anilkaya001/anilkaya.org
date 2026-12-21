@@ -216,8 +216,10 @@
     s("path", { class: "lx-rule-l", d: `M0 ${zero}H${W}` }, svg);
     const last = shown[n - 1];
     if (last.run) beam(svg, `M${x(n - 1) + bw / 2} ${zero}V${yn(last.net)}`, { tone: toneOf(last.net), w: bw + 1, k: 1, cap: "butt" });
-    s("text", { class: "lx-tx-3", x: 14, y: barTop + 9, text: "+" + usd(hi) }, svg);
-    s("text", { class: "lx-tx-3", x: 14, y: bottom - 1, text: usd(lo) }, svg);
+    if (bottom - barTop > 58) {
+      s("text", { class: "lx-tx-3", x: 14, y: barTop + 9, text: "+" + usd(hi) }, svg);
+      s("text", { class: "lx-tx-3", x: 14, y: bottom - 1, text: usd(lo) }, svg);
+    }
     if (two) {
       const cs = shown.map((d) => d.close).filter((v) => v !== null), a = Math.min(...cs), b = Math.max(...cs);
       const yc = (v) => cut - 8 - (v - a) / ((b - a) || 1) * (cut - 8 - top);
@@ -257,7 +259,7 @@
       p.textContent = F.px(v.px);
       c.textContent = pct1(v.chg);
       c.dataset.tone = toneOf(v.chg);
-      a.children[4].textContent = [v.net === null ? null : "net " + F.money(v.net, true), v.iv30 === null ? null : "IV " + F.pct(v.iv30, 1)].filter(Boolean).join("  ");
+      a.children[4].replaceChildren(...[v.net === null ? null : ["net ", F.money(v.net, true)], v.iv30 === null ? null : ["IV ", F.pct(v.iv30, 1)]].filter(Boolean).map(([k, t]) => h("span", null, k, h("b", null, t))));
       a.setAttribute("aria-label", v.t + " " + F.px(v.px) + ", " + pct1(v.chg) + " on the day");
       if (v.spark && v.spark.length > 1) spark(sp, v.spark, { tone: "white", w: 1.2, k: 0.35, ref: v.intraday ? v.prev : null, endTone: toneOf(v.chg), r: 1.9, top: 5, bottom: 5 });
     }

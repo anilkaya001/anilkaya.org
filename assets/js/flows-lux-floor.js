@@ -106,13 +106,13 @@
       ctx.fillRect(x, s.py - 0.8, w, 1.8);
       ctx.restore();
       ctx.font = "400 11px " + FONT;
-      const tw = ctx.measureText(s.label).width, tx = clamp(s.px, 10 + tw / 2, W - 10 - tw / 2);
-      if ((on ? on.id === s.id : tx - tw / 2 > edge + 8) && out.labels.length < 5) {
-        ctx.textAlign = "center";
+      const tw = ctx.measureText(s.label).width, tx = clamp(x, 0, W - tw);
+      if ((on ? on.id === s.id : tx > edge + 10) && out.labels.length < 5) {
+        ctx.textAlign = "left";
         ctx.fillStyle = UI.cssVar(on ? "--label-1" : "--label-2");
         ctx.fillText(s.label, tx, s.py - 7);
-        out.labels.push({ text: s.label, box: [tx - tw / 2, s.py - 17, tx + tw / 2, s.py - 5], prio: 1, own: s.id, tie: null });
-        edge = tx + tw / 2;
+        out.labels.push({ text: s.label, box: [tx, s.py - 17, tx + tw, s.py - 5], prio: 1, own: s.id, tie: null });
+        edge = tx + tw;
       }
     }
     return out;
