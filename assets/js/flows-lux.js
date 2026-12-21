@@ -337,6 +337,65 @@
     for (const el of document.querySelectorAll("[data-lx-open]")) delete el.dataset.lxOpen;
   });
 
+  function room() {
+    const sp = document.querySelector("#fxBar > .fx-bar-sp");
+    if (!sp || !window.ResizeObserver) return;
+    let held = 0;
+    new ResizeObserver(() => {
+      const end = Math.ceil((document.documentElement.clientWidth - sp.getBoundingClientRect().right) / 8) * 8;
+      if (end > 0 && end !== held) document.body.style.setProperty("--bar-end", (held = end) + "px");
+    }).observe(sp);
+  }
+  room();
+
+  const SHEET = matchMedia("(max-width: 767.98px)");
+  let pull = null;
+  const sheetOf = (e) => {
+    const t = e.target instanceof Element ? e.target.closest("dialog[open]:not(.ui-pal), .ui-pop:popover-open") : null;
+    if (!t || !SHEET.matches || e.pointerType === "mouse") return null;
+    return e.clientY - t.getBoundingClientRect().top < 56 && !e.target.closest("button, a, input, select, textarea") ? t : null;
+  };
+  addEventListener("pointerdown", (e) => {
+    const el = sheetOf(e);
+    if (!el) return;
+    pull = { el, y: e.clientY, at: e.timeStamp, d: 0, id: e.pointerId };
+    el.style.touchAction = "none";
+  });
+  addEventListener("pointermove", (e) => {
+    if (!pull || e.pointerId !== pull.id) return;
+    pull.d = Math.max(0, e.clientY - pull.y);
+    pull.el.style.transition = "none";
+    pull.el.style.translate = "0 " + pull.d + "px";
+  }, { passive: true });
+  const drop = (e) => {
+    if (!pull || e.pointerId !== pull.id) return;
+    const { el, d, at } = pull, fast = d / Math.max(1, e.timeStamp - at) > 0.6;
+    pull = null;
+    el.style.transition = el.style.touchAction = "";
+    el.style.translate = "";
+    if (e.type === "pointerup" && (d > 96 || (d > 24 && fast))) { if (el.matches("dialog")) el.close(); else el.hidePopover(); }
+  };
+  addEventListener("pointerup", drop);
+  addEventListener("pointercancel", drop);
+
+  function sheet(o) {
+    const id = o.id || nextId("s"), glyph = UI.glyph("x");
+    const title = h("h2", { class: "lx-sheet-t", id: id + "T", tabindex: "-1" }, o.title), meta = h("span", { class: "lx-meta" }, o.meta || "");
+    const body = h("div", { class: "lx-sheet-b" });
+    const el = h("dialog", { class: "lx-sheet" + (o.wide ? " is-wide" : ""), id, "aria-labelledby": id + "T" },
+      h("header", { class: "lx-sheet-h" }, title, meta, o.actions || null, h("button", { class: "lx-x", type: "button", "aria-label": "Close", onclick: () => el.close() }, glyph)), body);
+    let down = null, from = null;
+    el.addEventListener("pointerdown", (e) => { down = e.target; });
+    el.addEventListener("click", (e) => { if (e.target === el && down === el) el.close(); });
+    el.addEventListener("close", () => { if (from && from.isConnected) from.focus({ preventScroll: true }); from = null; if (o.onClose) o.onClose(); });
+    document.body.append(el);
+    return Object.freeze({
+      el, body, title, meta,
+      open(opener) { from = opener || document.activeElement; if (!el.open) el.showModal(); title.focus({ preventScroll: true }); },
+      close() { if (el.open) el.close(); },
+    });
+  }
+
   addEventListener("load", strips);
   addEventListener("resize", () => { for (const list of document.querySelectorAll("[data-lx]")) centre(list); });
 
@@ -346,6 +405,6 @@
   addEventListener("load", lampSoon);
   if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.getElementById("flowsMain") || document.body, { childList: true, subtree: true });
 
-  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, halo, beam, point, fade, clip, nextId, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
+  const lux = Object.freeze({ stage, sheet, svgIn, pathOf, smooth, halo, beam, point, fade, clip, nextId, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
 })();
