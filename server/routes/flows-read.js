@@ -1,6 +1,10 @@
 import { HttpError, json, requireTicker, internalKey, edgeCache } from "../http.js";
 import { projectionColumns, projectUniverse } from "../../shared/flows-cross.js";
 import { relationsOf } from "../../shared/flows-relations.js";
+import { quotesKey } from "../../shared/flows-preclose.js";
+import { quotesOf } from "../../shared/flows-quotes.js";
+import { isRealDate } from "../../shared/flows-premium.js";
+import { fixtureHost } from "../../shared/flows-fixture-names.js";
 import { stripEr } from "../../shared/flows-er-strip.js";
 import * as FLOWS_ASK from "../../shared/flows-ask.js";
 import * as FLOWS_LIVE from "../../shared/flows-live-worker.js";
@@ -34,6 +38,8 @@ const CARDS = Object.freeze(["card", "card-x", "hist"]);
 const BOARD_SIDES = Object.freeze(["short", "watch"]);
 const UNIVERSE_COLS_TTL_S = 300;
 const RELATIONS_OF_TTL_S = 300;
+const QUOTES_OF_TTL_S = 300;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const parseObject = (text) => { try { const v = JSON.parse(text); return v && typeof v === "object" ? v : null; } catch { return null; } };
 
 const row = (name, handler) => ({ id: "flows." + name, path: "/api/flows/" + name, methods: ["GET"], auth: "flows", handler });
@@ -93,11 +99,7 @@ export function flowsReadRows(deps) {
     return new Response(text, { status: 200, headers: headersOf(stored.updatedAt, stored.fresh) });
   };
 
-  const relations = async (rc) => {
-    const { env, ctx, url } = rc;
-    if (!url.searchParams.has("t")) return nightly("relations", PENDING)(rc);
-    const ticker = requireTicker(url);
-    const key = internalKey("relations-of", ticker);
+  const narrowed = async ({ env, ctx }, key, ttl, name, view) => {
     const headersOf = (updatedAt, fresh) => ({
       "Content-Type": "application/json; charset=utf-8",
       "X-Payload-Updated": String(updatedAt || 0),
@@ -109,18 +111,33 @@ export function flowsReadRows(deps) {
       const meta = parseObject(hit.headers.get("X-Nightly-Meta") || "");
       if (parseObject(text) && meta) return new Response(text, { status: 200, headers: headersOf(hit.headers.get("X-Payload-Updated"), meta) });
     }
-    const stored = await readServed(env, "relations");
-    if (stored === null) return json({ status: "pending", ticker });
+    const stored = await readServed(env, name);
+    if (stored === null) return null;
     const payload = parseObject(stored.payload);
-    if (!payload) return json({ status: "unreadable", ticker });
-    const text = JSON.stringify(relationsOf(payload, ticker));
+    if (!payload) return json(view(null));
+    const text = JSON.stringify(view(payload));
     const kept = new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "max-age=" + RELATIONS_OF_TTL_S, "X-Payload-Updated": String(stored.updatedAt || 0),
+      "Cache-Control": "max-age=" + ttl, "X-Payload-Updated": String(stored.updatedAt || 0),
       "X-Nightly-Meta": JSON.stringify(stored.fresh || {}) } });
     const put = edgeCache.put(key, kept);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put);
     else await put;
     return new Response(text, { status: 200, headers: headersOf(stored.updatedAt, stored.fresh) });
+  };
+
+  const relations = async (rc) => {
+    const { url } = rc;
+    if (!url.searchParams.has("t")) return nightly("relations", PENDING)(rc);
+    const ticker = requireTicker(url);
+    return (await narrowed(rc, internalKey("relations-of", ticker), RELATIONS_OF_TTL_S, "relations", (p) => (p ? relationsOf(p, ticker) : { status: "unreadable", ticker })))
+      || json({ status: "pending", ticker });
+  };
+
+  const quotes = async (rc) => {
+    const { url } = rc, ticker = requireTicker(url), expiry = url.searchParams.get("exp") || "";
+    if (!DAY.test(expiry) || !isRealDate(expiry)) throw HttpError.of("invalid_expiry");
+    const view = (p) => (p ? quotesOf(p, { ticker, expiry, allowFixture: fixtureHost(url.hostname) }) : { status: "unreadable", ticker, expiry });
+    return (await narrowed(rc, internalKey("quotes-of", ticker + "/" + expiry), QUOTES_OF_TTL_S, quotesKey(ticker), view)) || json(quotesOf(null, { ticker, expiry }));
   };
 
   const overlaid = (name) => async ({ env }) => {
@@ -195,6 +212,7 @@ export function flowsReadRows(deps) {
     row("calib", servedView("calib")),
     row("dispersion", servedView("dispersion")),
     row("relations", relations),
+    row("quotes", quotes),
     ...NIGHTLY.map(([name, key, pending]) => {
       const plain = name === "political" ? political : nightly(key, pending);
       return row(name, name === "universe" ? (rc) => (rc.url.searchParams.has("cols") ? universeColumns(rc) : plain(rc)) : plain);
