@@ -89,11 +89,10 @@
 .vw-figs:empty { display: none; }
 .vw-figs dt { color: var(--label-3); font: var(--t-caption); }
 .vw-figs dd { margin: 2px 0 0; font: 500 15px/1.3 var(--font-text); font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
-.vw-figs small { display: block; color: var(--label-3); font: var(--t-caption); letter-spacing: 0; }
+.vw-figs small:not(:empty) { display: block; color: var(--label-3); font: var(--t-caption); letter-spacing: 0; }
 .vw-stake { display: flex; flex: 1 1 96px; flex-direction: column; gap: 6px; min-height: 0; max-height: 300px; margin: 0; overflow: hidden; }
 .vw-stake[hidden] { display: none; }
-.vw-stake figcaption { display: flex; justify-content: space-between; gap: 12px; color: var(--label-2); font: var(--t-caption); white-space: nowrap; }
-.vw-stake figcaption span { color: var(--label-3); }
+.vw-stake figcaption { color: var(--label-3); font: var(--t-caption); }
 .vw-stake-p { flex: 1 1 0; min-height: 0; overflow: hidden; }
 .vw-stake svg { display: block; overflow: visible; }
 .vw-stake path { fill: none; }
@@ -119,17 +118,20 @@
 .vw-spark-1 { stroke: var(--label-1); stroke-width: 1.5; stroke-linejoin: round; }
 .vw-in { display: none; }
 .vw-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
-.vw-acts .vw-lab { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: var(--r-sm); background: var(--accent); color: var(--surface-0); font: 600 13px/1 var(--font-text); text-decoration: none; }
+.vw-acts .vw-lab { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 0; cursor: pointer; border-radius: var(--r-sm); background: var(--accent); color: var(--surface-0); font: 600 13px/1 var(--font-text); text-decoration: none; }
 .vw-acts .vw-lab[hidden] { display: none; }
 .vw-lab:hover { filter: brightness(1.1); }
-:is(.vw-acts, .vw-dialog) .vw-btn { min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: var(--fill-3); color: var(--label-1); font: 500 13px/1 var(--font-text); cursor: pointer; }
+:is(.vw-acts, .vw-dialog) .vw-btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: var(--fill-3); color: var(--label-1); font: 500 13px/1 var(--font-text); text-decoration: none; cursor: pointer; }
 :is(.vw-acts, .vw-dialog) .vw-btn:hover { background: var(--fill-1); }
 
 .vw-off { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; color: var(--label-2); font: var(--t-body); text-align: center; cursor: default; }
 .vw-off p { margin: 0; max-width: 36ch; }
 .vw-off .vw-off-t { color: var(--label-1); font: 600 20px/1.25 var(--font-text); }
 .vw[data-state="off"] :is(canvas, .vw-top, .vw-end) { visibility: hidden; }
-.vw-dialog { width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 20px; border: 0; border-radius: var(--r-lg); background: var(--surface-2); color: var(--label-1); }
+.vw[data-state="off"] .vw-card { display: none; }
+.vw[data-state="off"] .vw-stage { grid-column: 1 / -1; }
+.flows-body .flows-main > dialog.vw-dialog { width: min(680px, calc(100vw - 24px)); max-width: calc(100vw - 24px); margin: auto; }
+.vw-dialog { max-height: calc(100dvh - 48px); padding: 20px; border: 0; border-radius: var(--r-lg); background: var(--surface-2); color: var(--label-1); }
 .vw-dialog::backdrop { background: var(--scrim); }
 .vw-dialog h2 { margin: 0 0 12px; font: var(--t-headline); }
 .vw-rows { overflow: auto; margin-bottom: 14px; }
@@ -150,6 +152,7 @@
   .vw-figs { gap: 7px 16px; padding-top: 9px; }
   .vw-figs dd { margin-top: 1px; font-size: 13px; }
   .vw-other { min-height: 42px; padding-block: 4px; }
+  .vw-stake figcaption { display: none; }
 }
 @media (min-width: 2000px) and (min-height: 1100px) {
   .vw-in { display: block; }
@@ -173,6 +176,7 @@
   .vw-stage { order: 1; height: clamp(440px, calc(100svh - 288px - var(--safe-t) - var(--safe-b)), 760px); }
   .vw-card { order: 3; overflow: visible; }
   .vw-stake { flex: none; height: 148px; }
+  .vw-legs { min-height: 0; }
   .vw :is(.vw-exp, .vw-presets button, .vw-btn, .vw-lab) { min-height: 44px; }
   .vw-top { padding: 12px 12px 0; gap: 4px; }
   .vw-sum { font-size: 15px; }
@@ -191,6 +195,10 @@
   .vw-h i { background: Highlight; forced-color-adjust: none; }
   .vw-h b { border: 1px solid CanvasText; background: Canvas; }
   .vw .vw-presets button[aria-pressed="true"], .vw .vw-exp[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
-  .vw-spark-1 { stroke: CanvasText; }
-  .vw-legs i { border-bottom-color: CanvasText; border-top-color: CanvasText; border-inline-color: Canvas; forced-color-adjust: none; }
+  .vw :is(.vw-spark-1, .vw-stake-0, .vw-stake-1, .vw-stake-c, .vw-stake-d) { stroke: CanvasText; }
+  .vw :is(.vw-stake-t, .vw-stake-n) { fill: CanvasText; }
+  .vw .vw-stake-d { fill: Canvas; }
+  .vw .vw-say :is([data-k="market"], [data-k="view"]) dt::before { height: 0; border-top: 2px dashed CanvasText; border-radius: 0; box-shadow: none; }
+  .vw .vw-say [data-k="view"] dt::before { border-top: 3px solid Highlight; }
+  .vw .vw-legs li i { border-bottom-color: CanvasText; border-top-color: CanvasText; border-inline-color: Canvas; forced-color-adjust: none; }
 }

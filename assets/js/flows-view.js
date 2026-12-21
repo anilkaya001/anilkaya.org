@@ -4,7 +4,7 @@
   if (!UI || !UI.viewKit || !UI.viewStage || !UI.viewCard || !V || !root) return;
   const { F, h, clamp, DASH } = UI, K = UI.viewKit, C = UI.viewCard, { usd, put } = C;
   const FUNDS = Object.freeze(["SPY", "QQQ", "IWM", "GLD", "SLV", "GDX"]);
-  const HOLD = 0.01;
+  const HOLD = 0.01, SLOW = 12;
   const MS = Object.freeze({ RISE: 460, GLIDE: 640, WAIT: 240, SOFT: 85, QUICK: 55 });
   const canvas = $("vwCanvas"), plot = $("vwPlot"), stage = UI.viewStage.create(plot, canvas), grips = [...plot.querySelectorAll(".vw-h")];
   const st = {
@@ -40,8 +40,9 @@
     const old = $("vwOff");
     if (old) old.remove();
     plot.append(h("div", { class: "vw-off", id: "vwOff" }, h("p", { class: "vw-off-t" }, word), h("p", null, lead),
-      h("div", { class: "vw-acts" }, retry ? h("button", { type: "button", class: "vw-btn", onclick: retry }, "Retry") : null,
-        st.t ? h("a", { class: "vw-lab", href: "/flows/strategy/?view=lab&t=" + q(st.t) }, "Open the lab") : null)));
+      h("div", { class: "vw-acts" }, retry ? h("button", { type: "button", class: "vw-lab", onclick: retry }, "Retry") : null,
+        st.t ? h("a", { class: retry ? "vw-btn" : "vw-lab", href: "/flows/strategy/?view=lab&t=" + q(st.t) }, "Open the lab") : null,
+        !retry && st.t !== "SPY" ? h("a", { class: "vw-btn", href: "/flows/strategy/?t=SPY" }, "Draw SPY") : null)));
     C.blank("");
     put($("vwAt"), "");
     UI.announce(word + ". " + lead);
@@ -179,7 +180,7 @@
     if (now || !st.axis) st.axis = st.goal.slice();
   }
 
-  let raf = 0, last = 0, rested = 0;
+  let raf = 0, last = 0, rested = 0, turns = 0;
   function wake() { if (!raf && st.ready) raf = requestAnimationFrame(frame); }
   function touch(deep = false) { st.dirty = true; st.deep = deep; wake(); }
 
@@ -201,7 +202,7 @@
       if (k >= 1) { st.view = { ...st.tween.to }; st.tween = null; }
       st.dirty = true; busy = true;
     }
-    if (st.dirty) { think(); st.dirty = false; busy = true; }
+    if (st.dirty) { if (st.deep || !st.out || st.slow < SLOW || (turns++ & 1)) { think(); st.dirty = false; } busy = true; }
     busy = ease(dt) || busy;
     paint();
     if (busy || st.tween) wake();
@@ -348,6 +349,13 @@
     costs: ["After costs, nothing listed gains on this view.", "Move further from the market", "Or pick another expiry"],
     strikes: ["Too few strikes are quoted at this expiry.", "Pick another expiry"],
   });
+  function implied() {
+    const law = st.law, lv = st.card.engine.levels || {}, S = st.card.engine.spot, below = (p) => law.cdf(Math.log(p / law.F)), out = [["Market-implied by", F.day(st.list[st.at].expiry)], ["One standard deviation", "\u00b1" + F.pct(law.sd, 1)]];
+    if (lv.callWall > 0) out.push(["Above the call wall, " + F.strike(lv.callWall), F.pct(1 - below(lv.callWall), 0)]);
+    if (lv.putWall > 0) out.push(["Below the put wall, " + F.strike(lv.putWall), F.pct(below(lv.putWall), 0)]);
+    out.push(["Up 10% or more", F.pct(1 - below(S * 1.1), 0)], ["Down 10% or more", F.pct(below(S * 0.9), 0)]);
+    return out.map(([k, v]) => [k, v, null, null]);
+  }
   const reason = () => (WHY[st.out && st.out.why] || [""])[0];
   const roomy = matchMedia("(min-width: 2000px) and (min-height: 1100px)");
   function outcomes(count) {
@@ -362,7 +370,7 @@
     const c = card();
     $("vwIn").hidden = !roomy.matches;
     if (roomy.matches) C.table($("vwIn"), ...outcomes(9));
-    if (!c) { const [why, ...hints] = WHY[st.out.why] || [""]; C.blank(why, hints); return; }
+    if (!c) { const [why, ...hints] = WHY[st.out.why] || [""]; C.blank(why, hints, st.out.why === "same" ? implied() : []); return; }
     C.paint({ cards: st.out.cards, pick: st.pick, span: st.goal, cap: V.VIEW.SHARE_CAP, href: K.labHref(st.t, st.list[st.at].expiry, c.legs), kl: st.out.kl, stakes: st.search.stakes(st.out.rows[st.pick]), settled: st.deep });
   }
 

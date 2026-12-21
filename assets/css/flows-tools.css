@@ -82,6 +82,15 @@
   cursor: pointer;
 }
 .tl-find button:hover { filter: brightness(1.08); }
+.tl .tl-find .dk-suggest[type="button"] { color: var(--label-1); }
+.vw-views { display: inline-flex; flex: none; }
+.vw-views a { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+@media (max-width: 899px) {
+  .tl .tl-hero { position: relative; }
+  .tl .tl-t { padding-right: 128px; }
+  .tl .vw-views { position: absolute; top: 0; right: 0; }
+  .tl .vw-views a { min-width: 56px; }
+}
 @media (max-width: 599px) { .tl-find { width: 100%; } .tl-hero { align-items: stretch; } }
 
 .tl-build { padding: var(--sp-5) 0 var(--sp-4); container-type: inline-size; }

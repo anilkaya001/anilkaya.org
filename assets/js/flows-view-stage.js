@@ -25,13 +25,20 @@
     return BEVEL[i] + (BEVEL[i + 1] - BEVEL[i]) * (k - i);
   }
 
+  const SYSTEM = { light: "Highlight", ice: "Highlight", amber: "CanvasText", up: "CanvasText", down: "CanvasText", one: "CanvasText", two: "CanvasText", three: "CanvasText", ground: "Canvas" };
+  const forced = matchMedia("(forced-colors: active)");
+
   function palette() {
-    const c = document.createElement("canvas").getContext("2d"), css = getComputedStyle(document.body), out = {};
+    const c = document.createElement("canvas").getContext("2d"), css = getComputedStyle(document.body), probe = document.createElement("i"), out = { flat: forced.matches };
+    probe.hidden = true;
+    document.body.append(probe);
     for (const [key, names] of Object.entries(TOKENS)) {
-      c.fillStyle = names.map((name) => css.getPropertyValue(name).trim()).find(Boolean) || cssVar("--label-1");
+      if (out.flat) probe.style.color = SYSTEM[key];
+      c.fillStyle = out.flat ? getComputedStyle(probe).color : names.map((name) => css.getPropertyValue(name).trim()).find(Boolean) || cssVar("--label-1");
       const v = String(c.fillStyle), m = v[0] === "#" ? [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)) : (v.match(/[\d.]+/g) || []).map(Number);
       out[key] = { r: m[0] || 0, g: m[1] || 0, b: m[2] || 0, a: m.length > 3 ? m[3] : 1 };
     }
+    probe.remove();
     return out;
   }
   const ink = (c, a = 1) => `rgb(${c.r} ${c.g} ${c.b} / ${Math.round(clamp(a * c.a, 0, 1) * 1e4) / 1e4})`;
@@ -68,8 +75,8 @@
     const g = canvas.getContext("2d");
     let L = layout(1, 1), P = palette(), S = new Float64Array(0), n = 0, lo = 1, hi = 2, dpr = 1, texel = 3, boxes = [];
     let market = S, yours = S, payY = S, idealY = S;
-    const sheet = () => { const c = document.createElement("canvas"); return { c, g: c.getContext("2d") }; };
-    const halo = { yours: sheet(), gap: sheet(), rim: sheet(), amber: sheet(), ideal: sheet(), gain: sheet(), loss: sheet() };
+    const sheet = (low) => { const c = document.createElement("canvas"); return { c, g: c.getContext("2d", { willReadFrequently: true }), key: "", low, y: 0 }; };
+    const halo = { yours: sheet(false), gap: sheet(false), rim: sheet(false), amber: sheet(false), ideal: sheet(true), gain: sheet(true), loss: sheet(true) };
     const font = (weight, size = L.font) => `${weight} ${size}px ${cssVar("--font-text")}`;
 
     const xOf = (p) => L.x0 + (p - lo) / (hi - lo) * (L.x1 - L.x0);
@@ -84,7 +91,7 @@
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       L = layout(W, H, insets);
       texel = L.phone ? 2 : W > 1500 ? 4 : 3;
-      for (const s of Object.values(halo)) { s.c.width = Math.ceil(W / texel); s.c.height = Math.ceil(H / texel); }
+      for (const s of Object.values(halo)) { s.y = s.low ? L.payTop - 8 : 0; s.c.width = Math.ceil(W / texel); s.c.height = Math.ceil(((s.low ? H : L.base) - s.y) / texel); s.key = ""; }
       n = Math.max(48, Math.round((L.x1 - L.x0) / (L.phone ? 2 : 3)));
       S = new Float64Array(n + 1); market = new Float64Array(n + 1); yours = new Float64Array(n + 1); payY = new Float64Array(n + 1); idealY = new Float64Array(n + 1);
       return L;
@@ -117,15 +124,23 @@
     }
 
     function bloom(to, tone, paint, ...rings) {
+      const key = to === halo.rim || to === halo.amber ? shape(market) : "";
+      if (key && to.key === key) return;
+      to.key = key;
       const c = to.g, away = to.c.width + 600;
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, to.c.width, to.c.height); c.globalCompositeOperation = "lighter";
       c.shadowColor = ink({ ...tone, a: 1 }, 1); c.shadowOffsetX = away;
-      c.setTransform(1 / texel, 0, 0, 1 / texel, -away, 0);
+      c.setTransform(1 / texel, 0, 0, 1 / texel, -away, -to.y / texel);
       for (const [r, a] of rings) { c.shadowBlur = Math.max(3, 2 * r / texel); c.globalAlpha = a; paint(c); }
       c.globalAlpha = 1; c.shadowOffsetX = 0; c.shadowBlur = 0;
     }
-    function glow(from, alpha) { g.globalAlpha = alpha; g.drawImage(from.c, 0, 0, from.c.width * texel, from.c.height * texel); g.globalAlpha = 1; }
+    function shape(ys) {
+      let a = 0, b = 0;
+      for (let i = 0; i <= n; i++) { a += ys[i]; b += ys[i] * i; }
+      return a + "|" + b;
+    }
+    function glow(from, alpha) { g.globalAlpha = alpha; g.drawImage(from.c, 0, from.y, from.c.width * texel, from.c.height * texel); g.globalAlpha = 1; }
 
     function along(tone, alphaAt) {
       const f = g.createLinearGradient(L.x0, 0, L.x1, 0);
@@ -340,12 +355,25 @@
       for (const [ys, c] of [[market, P.two], [yours, P.light], [payY, P.light]]) { g.beginPath(); g.arc(x, at(ys, x), 3, 0, 7); g.fillStyle = ink(c, 1); g.fill(); }
     }
 
+    function plain(d) {
+      const [from, to] = reach(d.quoted), dashed = (dash, fn) => { g.setLineDash(dash); fn(); g.setLineDash([]); };
+      dashed([6, 4], () => line(g, market, ink(P.one, 1), 1.5));
+      line(g, yours, ink(P.light, 1), 3);
+      g.fillStyle = ink(P.one, 1); g.fillRect(L.x0, Math.round(d.zero), L.W, 1);
+      g.save();
+      g.beginPath(); g.rect(L.x0, L.payTop - 8, L.W, L.H); g.clip();
+      if (d.ideal > 0.5) dashed([2, 4], () => line(g, idealY, ink(P.light, 1), 1.5, from, to));
+      if (d.shown > 0.5) line(g, payY, ink(P.one, 1), 2.5);
+      g.restore();
+    }
+
     function draw(d) {
       boxes = [];
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+      g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "low";
       g.clearRect(0, 0, L.W, L.H);
       const step = niceStep(hi - lo, Math.floor(L.W / (L.phone ? 62 : 96))), last = d.marks.find((m) => m.main && m.at > lo && m.at < hi);
+      if (P.flat) { plain(d); axis(step, d.marks, d.tick); ghosts(d.own); notes(d); if (d.hover !== null) cross(d.hover); return; }
       grid(step);
       glass();
       if (last) through(Math.round(xOf(last.at)) + 0.5, L.top - 26, L.base, ink(P.one, 0.42), [2, 4], 1);
@@ -361,7 +389,7 @@
 
     return {
       resize, range, xOf, priceAt, draw, at,
-      repaint() { P = palette(); },
+      repaint() { P = palette(); for (const s of Object.values(halo)) s.key = ""; },
       get layout() { return L; }, get prices() { return S; }, get market() { return market; }, get yours() { return yours; }, get pay() { return payY; }, get ideal() { return idealY; }, get count() { return n; }, get span() { return [lo, hi]; }, get labels() { return boxes; },
       pixel: (x, y) => Array.from(g.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data),
     };

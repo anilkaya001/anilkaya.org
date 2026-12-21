@@ -24,11 +24,22 @@
     const [a, b, c] = $("vwStrip").children;
     put(a, name); put(b, line); put(c, fit);
   }
-  function blank(why, hints = []) {
+  function figures(rows) {
+    const box = $("vwFigs");
+    while (box.childElementCount > rows.length) box.lastElementChild.remove();
+    while (box.childElementCount < rows.length) box.append(h("div", null, h("dt"), h("dd", null, h("span"), h("small"))));
+    rows.forEach(([label, value, tone, note], i) => {
+      const el = box.children[i], [dt, dd] = el.children;
+      put(dt, label); put(dd.firstElementChild, value); put(dd.lastElementChild, note || "");
+      if (tone) { if (el.dataset.tone !== tone) el.dataset.tone = tone; } else if (el.dataset.tone) delete el.dataset.tone;
+    });
+  }
+  function blank(why, hints = [], facts = []) {
     $("vwCard").dataset.empty = "";
     put($("vwTitle"), DASH); put($("vwFit").firstElementChild, DASH); put($("vwWhy"), why || "");
     $("vwGuide").replaceChildren(...hints.map((t) => h("li", null, t)));
-    for (const id of ["vwLegs", "vwFigs", "vwOthers", "vwStake"]) { delete $(id).dataset.key; $(id).replaceChildren(); }
+    for (const id of ["vwLegs", "vwOthers", "vwStake"]) { delete $(id).dataset.key; $(id).replaceChildren(); }
+    figures(facts);
     $("vwLab").hidden = true; $("vwStakeBox").hidden = true;
     strip(why || DASH, hints[0] || "", "");
   }
@@ -42,14 +53,14 @@
     rows.forEach((r, i) => r.forEach((c, j) => put(cells[i * r.length + j], c)));
   }
 
-  let held = null;
+  let held = null, room = [0, 0];
   function stake(data, card, kl, cap) {
     held = data ? { data, card, kl, cap } : null;
     $("vwStakeBox").hidden = !data;
     if (data) curve();
   }
   function curve() {
-    const box = $("vwStake"), W = box.clientWidth, H = box.clientHeight;
+    const box = $("vwStake"), [W, H] = room;
     if (!held || W < 120 || H < 48) { delete box.dataset.key; box.replaceChildren(); return; }
     const { data, card, kl, cap } = held, us = data.at, to = us[us.length - 1], vs = data.growth.map((v) => v / kl), low = Math.max(-0.45, Math.min(0, ...vs));
     if (same(box, [W, H, kl.toFixed(7), card.share.toFixed(5), card.fit.toFixed(5), low.toFixed(3)].join())) return;
@@ -73,9 +84,7 @@
     s("text", { x: x(at), y: H - 3, class: "vw-stake-n", "text-anchor": "middle", text: (card.share > cap ? "capped at " : "") + F.pct(at, 0) + " of wealth" }, svg);
     box.replaceChildren(svg);
   }
-  if (window.ResizeObserver) new ResizeObserver(curve).observe($("vwStake"));
-
-  const figure = (label, value, tone, note) => h("div", tone ? { "data-tone": tone } : null, h("dt", null, label), h("dd", null, value, note ? h("small", null, note) : null));
+  new ResizeObserver(([e]) => { room = [Math.round(e.contentRect.width), Math.round(e.contentRect.height)]; curve(); }).observe($("vwStake"));
 
   function paint({ cards, pick, span, cap, href, kl, stakes, settled }) {
     const card = cards[pick], fit = F.pct(card.fit, 0), debit = card.cost >= 0, be = card.breakevens;
@@ -83,18 +92,17 @@
     put($("vwTitle"), card.name); put($("vwFit").firstElementChild, fit); put($("vwWhy"), "");
     if ($("vwGuide").firstChild) $("vwGuide").replaceChildren();
     strip(card.name, costSaid(card), fit + " fit");
-    const legs = $("vwLegs"), figs = $("vwFigs"), others = $("vwOthers"), lab = $("vwLab");
+    const legs = $("vwLegs"), others = $("vwOthers"), lab = $("vwLab");
     if (!same(legs, card.legs.map((l) => l.qty + l.type + l.K + ":" + l.bid + ":" + l.ask).join("|")))
       legs.replaceChildren(...card.legs.map((l) => h("li", { "data-side": l.qty > 0 ? "buy" : "sell" }, h("i", { "aria-hidden": "true" }), h("b", null, legWords(l)), h("span", null, F.px(l.qty > 0 ? l.ask : l.bid)))));
-    const share = Math.min(card.share, cap), chance = [F.pct(card.chance.view, 0), F.pct(card.chance.market, 0)];
-    if (!same(figs, [card.cost, card.worst, card.best, be.join(), chance.join(), F.pct(share, 0)].join("|"))) figs.replaceChildren(
-      figure(debit ? "Debit" : "Credit", usd(Math.abs(card.cost))),
-      figure("Worst loss", usd(card.worst, true), "down"),
-      figure("Best gain", card.best === null ? "No cap" : usd(card.best, true), card.best === null ? null : "up"),
-      figure(be.length > 1 ? "Breakevens" : "Breakeven", be.length ? be.map((b) => F.px(b)).join(", ") : DASH),
-      figure("Chance of profit", chance[0], null, "market-implied " + chance[1]),
-      figure("Growth-best stake", F.pct(share, 0), null, card.share > cap ? "capped" : "of wealth"),
-    );
+    figures([
+      [debit ? "Debit" : "Credit", usd(Math.abs(card.cost))],
+      ["Worst loss", usd(card.worst, true), "down"],
+      card.best === null ? ["Best gain", "No cap"] : ["Best gain", usd(card.best, true), "up"],
+      [be.length > 1 ? "Breakevens" : "Breakeven", be.length ? be.map((b) => F.px(b)).join(", ") : DASH],
+      ["Chance of profit", F.pct(card.chance.view, 0), null, "market-implied " + F.pct(card.chance.market, 0)],
+      ["Growth-best stake", F.pct(Math.min(card.share, cap), 0), null, (card.share > cap ? "capped" : "arithmetic") + ", not advice"],
+    ]);
     const rest = cards.map((c, i) => [c, i]).filter(([, i]) => i !== pick);
     if (settled && !same(others, rest.map(([c]) => c.name + legsSaid(c) + F.pct(c.fit, 0)).join("|") + span.map((v) => Math.round(v * 10)).join()))
       others.replaceChildren(...(rest.length ? [h("h3", null, "Also near"), ...rest.map(([c, i]) => h("button", { type: "button", class: "vw-other", "data-i": String(i) }, spark(c, span), h("span", null, h("b", null, c.name), h("small", null, legsSaid(c))), h("strong", null, F.pct(c.fit, 0))))] : []));
