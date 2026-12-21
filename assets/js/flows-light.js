@@ -73,14 +73,14 @@ void main() {
   float butt = clamp((hw + aa - d) / (2.0 * aa), 0.0, 1.0) * clamp((vD.x + aa) / (2.0 * aa), 0.0, 1.0) * clamp((len - vD.x + aa) / (2.0 * aa), 0.0, 1.0);
   float far = length(vec2(max(max(-vD.x, vD.x - len), 0.0), vD.y)), disc = clamp((hw + aa - far) / (2.0 * aa), 0.0, 1.0);
   float body = mix(disc, butt, smoothstep(0.0, 0.03, len / hw));
-  float near = 0.06 * lamp(vD.x + hw, vD.y, len + 2.0 * hw, 2.2 + hw) * smoothstep(hw + 7.0, hw + 3.0, far);
+  float ext = max(0.0, hw - 0.5 * len), near = 0.06 * lamp(vD.x + ext, vD.y, len + 2.0 * ext, 2.2 + hw) * smoothstep(hw + 7.0, hw + 3.0, far);
   o = vec4(1.0 - exp(-(vC * vG.z * body + vC * vG.w * near)), 1.0);
 }`;
   const HALO = HEAD + `
 in vec2 vD; flat in vec4 vG; flat in vec3 vC; uniform vec4 uS; out vec4 o;` + LAW + `
 void main() {
-  float hw = vG.y, r = length(vec2(max(max(-vD.x, vD.x - vG.x), 0.0), vD.y));
-  float e = vG.z * hw * lamp(vD.x + hw, vD.y, vG.x + 2.0 * hw, ${LAMP}.0) * smoothstep(uS.w, uS.w * 0.55, r);
+  float hw = vG.y, ext = max(0.0, hw - 0.5 * vG.x), r = length(vec2(max(max(-vD.x, vD.x - vG.x), 0.0), vD.y));
+  float e = vG.z * hw * lamp(vD.x + ext, vD.y, vG.x + 2.0 * ext, ${LAMP}.0) * smoothstep(uS.w, uS.w * 0.55, r);
   o = vec4(vC * e * 0.05, 1.0);
 }`;
   const FULL = HEAD + `

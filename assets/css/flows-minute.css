@@ -101,7 +101,10 @@ dialog.mn.mn.mn:focus-visible { outline: none; }
   .mn-tag.is-fig, .mn-tag.is-name { font-size: 16px; }
 }
 @media (min-width: 2000px) {
-  .mn-tag { font-size: 16px; }
+  .mn-eye { font-size: 24px; line-height: 32px; }
+  .mn-day { font-size: 17px; }
+  .mn-go { font-size: 19px; }
+  .mn-tag { font-size: 17px; line-height: 22px; }
   .mn-tag.is-fig, .mn-tag.is-name { font-size: 20px; }
 }
 @media (max-height: 519px) {

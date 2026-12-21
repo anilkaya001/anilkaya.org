@@ -47,7 +47,7 @@
     const run = 2.5, when = (px) => 0.15 + run * (px - raw[0][0]) / Math.max(1, len);
     const curve = smooth(raw, nLine), veil = smooth(raw, nCurt);
     const signAt = (v) => (v < y0 ? "up" : "down");
-    const first = [line("zero", x, y0, x + w, y0, 0.5, 0.16, 0, "white", { from: [x, y0, x, y0], d: 0, dur: 1.4 })];
+    const first = [line("axis", x, y0, x + w, y0, 0.5, 0.16, 0, "white", { from: [x, y0, x, y0], d: 0, dur: 1.4 })];
     veil.forEach(([px, py], i) => first.push(line("v" + i, px, y0, px, py, c.phone ? 0.55 : 0.7, 0.075 + 0.05 * Math.min(1, Math.abs(py - y0) / h), 0.02, signAt(py), { from: [px, py, px, py], d: when(px), dur: 0.55 })));
     first.push(...strip("t", curve, c.phone ? 0.95 : 1.15, 2.1, 0.42, (i) => signAt((curve[i][1] + curve[i + 1][1]) / 2), (i) => ({ from: [curve[i][0], curve[i][1], curve[i][0], curve[i][1]], d: when(curve[i][0]), dur: 0.12, heat: 0.75 })));
     first.push(dot("now", end[0], end[1], c.phone ? 2.4 : 3.2, 2.6, 2.4, "white", { from: [end[0], end[1], end[0], end[1]], d: 0.15 + run, dur: 0.5, heat: 1 }));
@@ -65,9 +65,9 @@
       };
       const slot = days.map((_, i) => i), rank = slot.slice().sort((p, q) => days[p].net - days[q].net || p - q), place = [];
       rank.forEach((i, at) => { place[i] = at; });
-      const own = place[n - 1], ground = () => line("zero", x, z, x + w, z, 0.5, 0.14, 0, "white", { d: 0, dur: 1 });
+      const own = place[n - 1], ground = () => line("axis", x, z, x + w, z, 0.5, 0.14, 0, "white", { d: 0, dur: 1 });
       const far = (i) => (sc.less ? place[i] > own : place[i] < own);
-      beats.push({ at: 3300, marks: [ground(), ...days.map((r, i) => bar(r, i, n - 1 - i, null))], fold: "now", tags: [{ x, y: c.pic.foot, text: F.day(days[0].d), align: "l" }, { x: x + w, y: c.pic.foot, text: F.day(days[n - 1].d), align: "r" }], dur: 1.15 });
+      beats.push({ at: 3300, marks: [ground(), ...days.map((r, i) => bar(r, i, n - 1 - i, null))], fold: "now", tags: [{ x, y: c.pic.foot, text: F.day(days[0].d) + ", " + days[0].d.slice(0, 4), align: "l" }, { x: x + w, y: c.pic.foot, text: F.day(days[n - 1].d), align: "r" }], dur: 1.15 });
       const px = x + (own + 0.5) * pitch, share = F.pct(sc.share, 0), side = sc.less ? (px + x + w) / 2 : (x + px) / 2, room2 = sc.less ? x + w - px : px - x;
       beats.push({ at: 5600, marks: [ground(), ...days.map((r, i) => ({ ...bar(r, place[i], 0, far(i) ? "far" : "near"), d: 0.5 * Math.abs(place[i] - i) / n, dur: 1.25, curl: 0.12 * Math.sign(place[i] - i), from: null }))],
         tags: [{ x: clamp(px, x + 24, x + w - 24), y: c.pic.foot, text: ctxDay(sc), align: "c", hot: true }, room2 > 90 ? { x: side, y: c.pic.foot, text: share + (sc.less ? " higher" : " lower"), align: "c" } : null] });
@@ -92,12 +92,12 @@
         marks.push(line(e.t + tone + j++, px, cy, px + v - gap, cy, hw, tone === "flat" ? 0.4 : 0.85, tone === "flat" ? 0.02 : 0.07, tone, { d: 0.05 * r + 0.25 * (px - left) / (right - left), dur: 1.05, heat: 0.12, info: () => e.t + " " + F.money(win.prem) }));
         px += v;
       }
-      tags.push({ x, y: cy, name: e.t, align: "l", mid: true, wait: 350 + r * 55 }, { x: px + 10, y: cy, text: F.money(e.prem), align: "l", mid: true, wait: 700 + r * 55, fig: true });
+      tags.push({ x, y: cy, name: e.t, align: "l", mid: true, wait: 520 + r * 55 }, { x: px + 10, y: cy, text: F.money(e.prem), align: "l", mid: true, wait: 900 + r * 55, fig: true });
     });
-    marks.push(line("src", left - 6, top, left - 6, top + pitch * names.length, 0.5, 0.2, 0, "white", { d: 0, dur: 0.9 }));
+    marks.push(line("axis", left - 6, top, left - 6, top + pitch * names.length, 0.5, 0.2, 0, "white", { d: 0, dur: 0.9 }));
     if (wide) tags.push({ x: right, y: top + pitch * 0.5 + 22, text: names[0].t + " is drawn to its own scale", align: "r", mid: true, wait: 1200 });
     if (rest.length) tags.push({ x: x + w, y: c.pic.foot, text: "+" + rest.length + (c.phone ? "" : " names") + ", " + F.money(rest.reduce((s, e) => s + e.prem, 0)), align: "r" });
-    tags.push({ x, y: c.pic.foot, legend: [["up", "bullish"], ["down", "bearish"], ["flat", "not stated"]], align: "l" });
+    tags.push({ x, y: c.pic.foot, legend: [["up", "bullish"], ["down", "bearish"], ["flat", "not stated"]], align: "l", wait: 900 });
     return { T: 8200, beats: [{ at: 0, marks, tags, order: "y", dur: 1.1 }] };
   }
 
@@ -116,7 +116,7 @@
       where.set(r.t, [px, py]);
       marks.push(dot("n" + r.t, px, py, Math.min(pitch, dy) * (far ? 0.36 : 0.32), far ? 2.4 : a >= 1 ? 0.42 : 0.15, far ? 1.1 : a >= 1 ? 0.03 : 0.01, a >= 1 ? toneOf(r.z) : "white", { d: 0.7 * rnd(), dur: 1.1 + 0.5 * rnd(), curl: 0.5 * (rnd() - 0.5), heat: far ? 0.8 : 0, z: r.z, info: () => r.t + " " + F.pct(r.chg, 1, true) + ", " + F.px(a, 1) + " implied days" }));
     }
-    const axis = line("base", x, base + 1, x + w, base + 1, 0.5, 0.16, 0, "white", { d: 0.2, dur: 1 });
+    const axis = line("axis", x, base + 1, x + w, base + 1, 0.5, 0.16, 0, "white", { d: 0.2, dur: 1 });
     const pts = Array.from({ length: 121 }, (_, i) => { const z = -edge + 2 * edge * i / 120; return [X(z), base - n * step * phi(z) * dy]; });
     const curve = strip("u", pts, c.phone ? 0.75 : 0.95, 1.3, 0.3, "ice", (i) => ({ from: [pts[i][0], pts[i][1], pts[i][0], pts[i][1]], d: 1.1 * i / 120, dur: 0.25, heat: 0.5 }));
     const ticks = [-4, -2, 0, 2, 4].filter((z) => Math.abs(z) < edge).map((z) => ({ x: X(z), y: c.pic.foot, text: z === 0 ? "0" : F.signed(z), align: "c" }));
@@ -149,7 +149,7 @@
   function fear(sc, c) {
     const { x, y, w, h } = c.pic, dMax = sc.curve[sc.curve.length - 1].d, root = (d) => Math.sqrt(d) - Math.sqrt(sc.curve[0].d), vs = [...sc.curve.map((p) => p.v), ...sc.past.map((p) => p.v), sc.now, sc.rv === null ? 0 : sc.rv], hi = Math.max(...vs) * 1.06;
     const X = (d) => x + root(d) / root(dMax) * w, Y = (v) => y + (1 - v / hi) * h, pts = smooth(sc.curve.map((p) => [X(p.d), Y(p.v)]), clamp(Math.round(w / c.unit), 50, 260)), at = X(30), reach = c.phone ? 17 : 30, base = y + h;
-    const inside = dMax >= 30, marks = [line("base", x, base, x + w, base, 0.5, 0.16, 0, "white", { d: 0, dur: 0.8 })];
+    const inside = dMax >= 30, marks = [line("axis", x, base, x + w, base, 0.5, 0.16, 0, "white", { d: 0, dur: 0.8 })];
     const veil = smooth(sc.curve.map((p) => [X(p.d), Y(p.v)]), clamp(Math.round(w / 4), 60, 300));
     veil.forEach(([px, py], i) => marks.push(line("f" + i, px, base, px, py, 0.6, 0.05, 0.035, "ice", { d: 0.35 * i / veil.length, dur: 1.1 })));
     marks.push(...strip("k", pts, c.phone ? 0.95 : 1.2, 1.9, 1, "ice", (i) => ({ d: 0.5 * i / pts.length, dur: 1.1, heat: 0.7 })));
@@ -165,7 +165,7 @@
 
   function next(sc, c) {
     const { x, y, w, h } = c.pic, steps = sc.steps, room = steps.reduce((s, q) => s + (q.k > 1 ? 1.9 : 1), 0), unit = w / room, gap = Math.min(6, unit * 0.14), hi = Math.max(...steps.map((s) => s.sd || 0)) * 1.12, mid = y + h * 0.5, half = h * 0.36, G = (v) => v / hi * half;
-    const marks = [line("base", x, mid, x + w, mid, 0.5, 0.2, 0, "white", { d: 0, dur: 0.9 })], tags = [], at = new Map();
+    const marks = [line("axis", x, mid, x + w, mid, 0.5, 0.2, 0, "white", { d: 0, dur: 0.9 })], tags = [], at = new Map();
     let px = x;
     steps.forEach((s, i) => {
       const bw = unit * (s.k > 1 ? 1.9 : 1), x0 = px + gap / 2, x1 = px + bw - gap / 2, cx = (x0 + x1) / 2, big = s === sc.top, tone = big ? "amber" : "ice";
@@ -195,7 +195,7 @@
 
   function mine(sc, c) {
     const { x, y, w, h } = c.pic, rows = sc.rows.slice(0, c.phone ? 10 : 12), pitch = Math.min(h / rows.length, 58), top = y + (h - pitch * rows.length) / 2, left = x + (c.phone ? 84 : 140), right = x + w - (c.phone ? 60 : 96), big = Math.max(1.5, ...rows.map((r) => Math.abs(r.z))), zero = (left + right) / 2, K = (right - left) / 2 / big, marks = [], tags = [];
-    marks.push(line("zero", zero, top, zero, top + pitch * rows.length, 0.5, 0.24, 0, "white", { d: 0, dur: 0.8 }));
+    marks.push(line("axis", zero, top, zero, top + pitch * rows.length, 0.5, 0.24, 0, "white", { d: 0, dur: 0.8 }));
     for (const q of [-1, 1]) marks.push(line("one" + q, zero + q * K, top, zero + q * K, top + pitch * rows.length, 0.5, 0.12, 0, "ice", { d: 0.1, dur: 0.8 }));
     rows.forEach((r, i) => {
       const cy = top + (i + 0.5) * pitch, tone = toneOf(r.z), far = Math.abs(r.z) >= 1, m = 10;

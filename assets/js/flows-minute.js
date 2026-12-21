@@ -349,6 +349,6 @@
     if (S.back && S.back.isConnected && S.back.focus) S.back.focus();
   }
 
-  const seek = (i, ms) => { S.paused = true; go(i); S.el.words.dataset.said = ms >= (S.plate.say || 0) ? "1" : "0"; const end = S.t + ms; while (S.t < end) { S.t += 16; step(); } S.light.draw((S.t - S.beatAt) / 1000, (S.t - S.beatAt) / 1000 < S.until); S.moving = false; if (S.fills[i]) S.fills[i].style.transform = "scaleX(" + Math.min(1, ms / S.plate.T) + ")"; return { scene: S.sc.id, marks: S.marks.length, filaments: S.fil.length, live: S.light.live }; };
+  const seek = (i, ms) => { S.paused = true; go(i); S.el.words.dataset.said = ms >= (S.plate.say || 0) ? "1" : "0"; const end = S.t + ms; while (S.t < end) { S.t += 16; step(); } S.light.draw((S.t - S.beatAt) / 1000, (S.t - S.beatAt) / 1000 < S.until); S.moving = false; if (S.fills[i]) S.fills[i].style.transform = "scaleX(" + Math.min(1, ms / S.plate.T) + ")"; const box = S.marks.reduce((q, m) => [Math.min(q[0], m.p[0], m.p[2]), Math.min(q[1], m.p[1], m.p[3]), Math.max(q[2], m.p[0], m.p[2]), Math.max(q[3], m.p[1], m.p[3])], [1e9, 1e9, -1e9, -1e9]); return { scene: S.sc.id, marks: S.marks.length, filaments: S.fil.length, live: S.light.live, box, frames: S.light.frames() }; };
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { minute: Object.freeze({ open, close, seek, state: () => ({ on: S.on, i: S.i, scene: S.sc && S.sc.id, ids: S.m ? S.m.scenes.map((x) => x.id) : [] }), accept(v) { open.accept = v; } }) }));
 })();
