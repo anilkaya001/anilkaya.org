@@ -11,6 +11,7 @@ import { HORIZON_SESSIONS } from "./flows-horizon.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
 import { COPY as VD_COPY } from "./flows-voldesk-copy.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
+import { fieldBody, FIELD_DESCRIPTION, FIELD_GLYPH, FIELD_SCRIPTS, FIELD_STYLES, FIELD_TITLE } from "./flows-page-field.js";
 import { NIGHT_GROUPS, changeTag, nightChip, nightSaid } from "./flows-neuron-night.js";
 
 export const CALENDAR_BACK_DAYS = 14;
@@ -86,6 +87,7 @@ const GLYPHS = {
   up: '<path d="M12 4.5 21 19H3z" fill="currentColor" stroke="none"/>',
   down: '<path d="M12 19.5 3 5h18z" fill="currentColor" stroke="none"/>',
   flat: '<rect x="4" y="10" width="16" height="4" rx="2" fill="currentColor" stroke="none"/>',
+  field: FIELD_GLYPH,
   gamma: '<path d="M5 7c2.5 0 3.6 1.9 5 5.5L12 17l2-4.5C15.4 9 16.5 7 19 7"/><path d="M12 17c-1 1.4-1.1 3.1 0 3.4 1.1-.3 1-2 0-3.4"/>',
   vega: '<path d="M6 7l6 11c3.5-3 5.5-7 5.5-11"/>',
   expand: '<path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/>',
@@ -166,6 +168,7 @@ const sitePill = () => `
 export const FLOWS_NAV = [
   { group: "Today", id: "railToday", items: [
     { key: "overview", href: "/flows/", label: "Home", glyph: "home", title: "Today" },
+    { key: "field", href: "/flows/field/", label: "Field", glyph: "field" },
     { key: "watch", href: "/flows/watch/", label: "Watchlist", glyph: "star", count: true },
     { key: "waterfall", href: "/flows/waterfall/", label: "Waterfall", glyph: "unusual", switched: true },
   ] },
@@ -547,6 +550,7 @@ export function aboutPage({ positioning = false, waterfall = false } = {}) {
     <ul>
       <li><strong>Home.</strong> The session on one screen: the tide, the leaders on each side, what the feed flagged, what changed and who reports next.</li>${waterfall ? `
       <li><strong>Waterfall.</strong> Option prints scored the moment they print, by a stated rule: bought on the ask side, out of the money, inside sixty days, larger than the open interest, on a single stock with no earnings report before it expires. A flag is a shape in the prints, not a claim about who traded or why. When a cluster of flags reaches the strong line, the Neuron writes a short note on it; the site prints every figure in it, and the note says whether a model or the rule worded it.</li>` : ""}
+      <li><strong>Field.</strong> Every name on one plane, placed by how the names move together beyond the market, with six lenses and a replay of the session's flagged windows.</li>
       <li><strong>Boards.</strong> The names whose option flow leans bullish or bearish for the session, and the names that nearly qualified (the Watchlist).</li>
       <li><strong>Market.</strong> The session tide, breadth, sectors, index ETFs, expiries and volatility, with the market-wide feeds.</li>
       <li><strong>Moves.</strong> Every name's move today against its own typical day and against the day its options implied, with how often a move that size has happened in the last year, and each sector&#39;s median move beside the list of names.</li>
@@ -1435,6 +1439,13 @@ export function flows2Page({ username = "" } = {}) {
   });
 }
 
+export function fieldPage({ username = "" } = {}) {
+  return flowsDocument({
+    title: FIELD_TITLE, description: FIELD_DESCRIPTION, active: "field", username, chrome: false,
+    styles: FIELD_STYLES, scripts: FIELD_SCRIPTS, body: fieldBody(glyph),
+  });
+}
+
 export function rotationPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Rotation",
@@ -2037,7 +2048,7 @@ const DESIGN_BODY = /<body class="flows-body[^"]*"/;
 const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n</head>`;
 
 export const DESIGN_PAGES = Object.freeze([
-  "flows2", "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
+  "flows2", "overview", "field", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
   "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "desk", "waterfall", "login", "doc",
 ]);
 
@@ -2137,6 +2148,6 @@ export const FLOWS_PAGES = {
   atlasPage,
   loginPage, aboutPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
   politicalPage, positioningPage,
-  tickerPage, unusualPage, movesPage, rotationPage, flows2Page, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
+  tickerPage, unusualPage, movesPage, rotationPage, fieldPage, flows2Page, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
 };
 

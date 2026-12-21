@@ -1,0 +1,56 @@
+export const FIELD_TITLE = "Field";
+
+export const FIELD_DESCRIPTION = "Every name in the options universe on one plane, placed by how the names move together, with six lenses and a replay of the session.";
+
+export const FIELD_STYLES = Object.freeze(["/assets/css/flows-field.css"]);
+
+export const FIELD_SCRIPTS = Object.freeze([
+  "/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-field-model.js", "/assets/js/flows-field-paint.js",
+  "/assets/js/flows-field-ink.js", "/assets/js/flows-field-panels.js", "/assets/js/flows-field.js",
+]);
+
+export const FIELD_GLYPH = '<circle cx="12" cy="11" r="3.1" fill="currentColor" stroke="none"/><circle cx="5.2" cy="6.6" r="1.7" fill="currentColor" stroke="none"/><circle cx="18.8" cy="6" r="2" fill="currentColor" stroke="none"/><circle cx="6.4" cy="17.4" r="2.1" fill="currentColor" stroke="none"/><circle cx="17.6" cy="17.8" r="1.6" fill="currentColor" stroke="none"/><path d="M7 7.6l2.6 1.6M17 7.4l-2.6 1.8M8 16l2.2-2.4M16.4 16.6l-2.2-3" opacity=".55"/>';
+
+const PLAY = '<svg class="ui-g fld-g" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="fld-g-play" d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="none"/><path class="fld-g-stop" d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z" fill="currentColor" stroke="none"/></svg>';
+
+export function fieldBody(glyph) {
+  return `
+  <p class="visually-hidden" id="fldStatus" role="status">Loading the field\u2026</p>
+  <div class="fld" id="fld" data-view="map" data-state="pending">
+    <div class="fld-plane" id="fldPlane" role="group" aria-label="The field. Arrow keys move between names, Enter opens one.">
+      <a class="fld-cur" id="fldCur" href="/flows/ticker/" hidden></a>
+    </div>
+    <header class="flows-head fld-head" data-fx-hero>
+      <h1 id="fxTitle">${FIELD_TITLE}</h1>
+      <p class="fld-stamp" id="fldStamp"></p>
+      <div class="fld-tools" id="fldTools"></div>
+      <button type="button" class="fld-ib" id="fldInfoBtn" aria-label="How to read the field" aria-haspopup="dialog">${glyph("info")}</button>
+    </header>
+    <div class="fld-say">
+      <p class="fld-said" id="fldSaid"></p>
+      <div class="fld-find" id="fldFind" role="search">
+        ${glyph("search")}
+        <input id="fldQ" type="text" role="combobox" inputmode="search" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Fly to a name" aria-label="Fly to a name" aria-autocomplete="list" aria-expanded="false" aria-controls="fldHits">
+        <ul class="fld-hits" id="fldHits" role="listbox" aria-label="Names" hidden></ul>
+      </div>
+    </div>
+    <div class="fld-lens" id="fldLens"></div>
+    <div class="fld-key" id="fldKey" role="group" aria-labelledby="fldKeyU" hidden></div>
+    <div class="fld-zoom" role="group" aria-label="Zoom">
+      <button type="button" id="fldIn" aria-label="Zoom in"><span aria-hidden="true">+</span></button>
+      <button type="button" id="fldOut" aria-label="Zoom out"><span aria-hidden="true">\u2212</span></button>
+      <button type="button" id="fldAll" aria-label="Show the whole field"><svg class="ui-g" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
+    </div>
+    <aside class="fld-peek ui-card" id="fldPeek" aria-label="Selected name" hidden></aside>
+    <div class="fld-time ui-card" id="fldTime" role="group" aria-label="The session" hidden>
+      <button type="button" class="fld-play" id="fldPlay" aria-label="Replay the session">${PLAY}</button>
+      <div class="fld-clock"><output id="fldClock" for="fldAt"></output><button type="button" id="fldNow" hidden>Now</button></div>
+      <div class="fld-track" id="fldTrack"><div class="fld-bars" id="fldBars" aria-hidden="true"></div><input type="range" id="fldAt" min="0" max="390" step="1" value="390" aria-label="Minute of the session"><div class="fld-hours" id="fldHours" aria-hidden="true"></div></div>
+      <p class="fld-sum" id="fldSum"></p>
+    </div>
+    <section class="fld-list" id="fldList" aria-label="The field as a list" hidden></section>
+    <div class="fld-wait" id="fldWait"><p id="fldWaitT">Placing every name\u2026</p></div>
+  </div>
+  <dialog class="fld-dlg" id="fldInfoDlg" aria-labelledby="fldInfoT"><div class="dg"><h2 id="fldInfoT">How to read the field</h2><div class="body" id="fldInfoB"></div><div class="x"><button type="button" class="link" id="fldInfoX">Close</button></div></div></dialog>
+`;
+}
