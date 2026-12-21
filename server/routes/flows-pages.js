@@ -1,5 +1,5 @@
 import { HttpError, fixtureRefused, redirect, tickerParam } from "../http.js";
-import { FLOWS_PAGES, assetShell, designShell, fallNav, ownerNav, macroNav, oracleShell, positioningNav, railShell, sideShell, snowShell } from "../../shared/flows-pages.js";
+import { FLOWS_PAGES, assetShell, designShell, fallNav, ownerNav, macroNav, oracleShell, positioningNav, railShell, sideShell, snowShell, weatherShell } from "../../shared/flows-pages.js";
 import { memberShell } from "../../shared/flows-member-shell.js";
 import { modeOf } from "../../shared/flows-member-state.js";
 import { EXPORT_PAGES, pageHold } from "../../shared/flows-export-build.js";
@@ -170,7 +170,7 @@ export function flowsPageRows(deps) {
         const shelled = macroOn(env, owner) ? macroNav(shown) : shown;
         const railed = assetShell(fallNav(positioningNav(shelled, positioningMode(env, owner), slug), fallOpen(env, owner), slug), assetsOn(env));
         const cookie = request.headers.get("Cookie");
-        return html(railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie));
+        return html(weatherShell(railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie), cookie));
       },
     });
     if (page.slug !== "") {

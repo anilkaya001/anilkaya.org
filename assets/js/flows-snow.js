@@ -11,6 +11,7 @@
   const CHROME = ".fx-side, .fx-bar, .fx-tabs";
   const NONE = ["(prefers-reduced-transparency: reduce)", "(prefers-contrast: more)", "(forced-colors: active)"].map((q) => matchMedia(q));
   const STILL = matchMedia("(prefers-reduced-motion: reduce)");
+  const GROUND = body.dataset.lux === "1";
   const none = () => NONE.some((m) => m.matches);
   const keep = (v) => {
     try {
@@ -47,7 +48,7 @@
     return id;
   };
   const measure = () => {
-    if (!w) return;
+    if (!w || GROUND) return;
     const sx = window.scrollX, sy = window.scrollY, vw = root.clientWidth, vh = window.innerHeight, memo = new Map(), list = [], give = [], live = new Set();
     const put = (id, kind, fixed, z, x, y, wd, ht, r, ch) => {
       let k = caps.get(id);
@@ -125,7 +126,8 @@
     w.onerror = () => { gave = true; body.dataset.snow = "off"; paint(); };
     const snow = ink("var(--label-1)"), cool = ink("var(--accent-soft)"), dark = ink("var(--ground-base)");
     c.style.color = "";
-    w.postMessage({ t: "init", canvas: off, snow, cool, dark, padTop: PAD_TOP, sillTop: SILL_TOP, drape: DRAPE, still: STILL.matches, govern: c.dataset.govern !== "off", seed: Number(c.dataset.seed) || (Date.now() >>> 0), ...size() }, [off]);
+    w.postMessage({ t: "init", canvas: off, snow, cool, dark, padTop: PAD_TOP, sillTop: SILL_TOP, drape: DRAPE, ground: GROUND, rough: parseFloat(getComputedStyle(body).getPropertyValue("--wx-rough")) || 0.3, still: STILL.matches, govern: c.dataset.govern !== "off", seed: Number(c.dataset.seed) || (Date.now() >>> 0), ...size() }, [off]);
+    if (GROUND) return;
     const main = document.getElementById("flowsMain") || body;
     if (typeof ResizeObserver === "function") {
       const ro = new ResizeObserver(() => { moved = true; ask(); });
@@ -158,7 +160,7 @@
   document.addEventListener("visibilitychange", () => sync());
   window.addEventListener("resize", () => { sized = true; ask(); });
   window.addEventListener("scroll", () => { scrolled = true; ask(); }, { passive: true });
-  window.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && w) { px = e.clientX; py = e.clientY; ask(); } }, { passive: true });
+  if (!GROUND) window.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && w) { px = e.clientX; py = e.clientY; ask(); } }, { passive: true });
   c.addEventListener("snow:ask", (e) => { if (w) w.postMessage(Object.assign({ t: "stats" }, e.detail || {})); });
   paint();
   const idle = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 200);

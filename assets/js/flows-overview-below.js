@@ -15,6 +15,8 @@
   } = kit;
 
   const CHANGE_MAX = 12;
+  const LUX = document.body.dataset.lux === "1" && document.querySelector("#hmStage[data-bento]") && UI.lux ? UI.lux : null;
+  const figure = (v, l) => h("p", { class: "lx-fg" }, h("b", null, v), h("span", null, l));
 
   const CHANGE_SAID = "since each name's prior scored session";
 
@@ -175,7 +177,14 @@
       return;
     }
 
-    if (change && tiles) {
+    if (LUX && tiles) {
+      const cr = (change && change.crossings) || {}, n = change ? isNum(change.moved) : null, of = change ? isNum(change.comparable) : null, pic = h("div", { class: "lx-pic" });
+      const all = names.filter((nm) => nm && nm.d1 && isNum(nm.d1.v)).map((nm) => ({ k: String(nm.t || ""), v: nm.d1.v }));
+      tiles.append(h("div", { class: "lx-fgs" }, figure(n === null ? String(all.length) : String(n), "moved" + (of === null ? "" : " of " + of)), figure(isNum(cr.flipped) === null ? DASH : String(cr.flipped), "changed side")), pic);
+      pic.setAttribute("role", "img");
+      pic.setAttribute("aria-label", all.length + " names by the size of their score move. Largest rise " + all.reduce((a, b) => (b.v > a.v ? b : a)).k + ", largest fall " + all.reduce((a, b) => (b.v < a.v ? b : a)).k + ".");
+      LUX.swarm(pic, { items: all, fmt: (v) => fmtSigned(Math.round(v)) });
+    } else if (change && tiles) {
       const crossings = change.crossings || {};
       const stat = (label, value, of, id, ring) => UI.metric(label, isNum(value) === null ? DASH : String(value),
         { id, sub: of || null, key: ring ? UI.key(ring, "ring", "") : null });
@@ -349,7 +358,13 @@
     const pend = (what) => ({ state: "pending", reason: what + " arrives with the regime key, which has not published yet." });
     const vrp = spy.iv30 !== null && spy.rv !== null && spy.rv !== undefined ? spy.iv30 - spy.rv : null;
     const disp = ic.SPY && ic.SPY.status === "ok" ? isNum(ic.SPY.dispersion) : null;
-    into.append(UI.metrics([
+    if (LUX) {
+      const pic = h("div", { class: "lx-pic" }), k0 = idx.SPY ? "SPY" : names[0];
+      into.append(h("div", { class: "lx-fgs" }, figure(spy.iv30 === null ? DASH : F.pct(spy.iv30, 1), k0 + " 30-day"), figure(isNum(spy.rv) === null ? DASH : F.pct(spy.rv, 1), "realised")), pic);
+      pic.setAttribute("role", "img");
+      pic.setAttribute("aria-label", "Implied volatility by tenor for " + names.join(", ") + ". " + (shape ? cap1(shape) + "." : ""));
+      LUX.term(pic, { tenors: TEN.slice(2), marks: [[7, "1w"], [30, "1m"], [90, "3m"], [365, "1y"]], series: names.map((k) => ({ k, v: idx[k].iv.slice(2) })) });
+    } else into.append(UI.metrics([
       UI.metric("IV 30d", spy.iv30 === null ? DASH : F.pct(spy.iv30, 1), { sub: (idx.SPY ? "SPY" : names[0]) + (spy.ivp === null ? "" : " · " + spy.ivpWord + " " + Math.round(spy.ivp)) }),
       UI.metric(spy.rvWord, spy.rv === null || spy.rv === undefined ? DASH : F.pct(spy.rv, 1), { sub: vrp === null ? null : "IV − RV " + F.pts(vrp) + " pts" }),
       UI.metric("Term", shape ? cap1(shape) : DASH, { tone: shape === "backwardation" ? "warn" : null,
@@ -364,7 +379,7 @@
       rows.length ? rows.map((r) => (r.carded
         ? h("a", { class: "hm-chiplink", href: readerHref(r.t), "data-tone": tone }, r.t)
         : h("span", { class: "hm-chiplink", "data-tone": tone }, r.t))) : h("span", { class: "ui-dash" }, DASH));
-    if (radar) into.append(h("div", { class: "hm-radar", "data-more": "" }, tagRow("Rich", side("rich"), "short"), tagRow("Cheap", side("cheap"), "long")));
+    if (radar && !LUX) into.append(h("div", { class: "hm-radar", "data-more": "" }, tagRow("Rich", side("rich"), "short"), tagRow("Cheap", side("cheap"), "long")));
     const sess = (reg && reg.sessionDate) || (lv && lv.session) || null;
     const expected = UI.freshness.market().expected;
     if (sess && sess < expected) {
@@ -468,7 +483,17 @@
       });
     });
     const label = "Names reporting inside the window";
-    into.append(UI.list(list, { visible: SHOW, label }));
+    if (LUX) {
+      const by = new Map();
+      for (const row of rows) { const a = ahead(row), v = isNum(row.im); if (a === null || a < 0 || v === null) continue; const c = by.get(row.d) || { d: row.d, a, items: [] }; c.items.push({ k: String(row.t || ""), v: Math.abs(v) }); by.set(row.d, c); }
+      const cols = [...by.values()].sort((x, y) => (x.d < y.d ? -1 : 1)).slice(0, 5), top = cols.flatMap((c) => c.items).sort((x, y) => y.v - x.v)[0], pic = h("div", { class: "lx-pic" });
+      if (cols.length && top) {
+        into.append(h("div", { class: "lx-fgs" }, figure(String(soon), "in 5 sessions"), figure("±" + F.pct(top.v, 1), top.k + " priced")), pic);
+        pic.setAttribute("role", "img");
+        pic.setAttribute("aria-label", "Priced move by report day. " + cols.map((c) => F.day(c.d) + ": " + c.items.length + " names").join(", ") + ".");
+        LUX.ladder(pic, { cols: cols.map((c) => ({ k: c.a === 0 ? "Today" : F.day(c.d), items: c.items })) });
+      }
+    } else into.append(UI.list(list, { visible: SHOW, label }));
     const detail = table(label, [
       ["Name", false], ["Date", false], ["Time", false, "Before the market opens (BMO) or after it closes (AMC), from the earnings calendar of the next five sessions; a dash where it does not say."],
       ["Sessions from today", true, "0 is a report today, 1 the next session; past means the date is before today."], ["Priced move", true], ["Score", true],

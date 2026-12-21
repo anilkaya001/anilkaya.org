@@ -1,5 +1,6 @@
 export const ASSET_VERSION = "541";
 
+import { weatherStyle } from "./flows-weather.js";
 import { RELEASE } from "./flows-release.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
 import { RESET_SAID } from "./flows-ai.js";
@@ -624,6 +625,7 @@ const homeNetModule = (net) => net ? `
       ${homeBig("hmNet")}
       <div class="fn-host is-slot" id="hmNetHost"></div>
       <i hidden data-defer="home-net" data-src="${v("/assets/js/flows-net.js")}"></i>
+      <i hidden data-defer="home-net" data-src="${v("/assets/js/flows-currents.js")}"></i>
       <i hidden data-defer="home-netmap" data-src="${v("/assets/js/flows-net-map.js")}"></i>
     </section>` : "";
 
@@ -2034,7 +2036,7 @@ export function railShell(html, cookie) {
 }
 
 const DESIGN_BODY = /<body class="flows-body[^"]*"/;
-const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n</head>`;
+const designSheet = (lux) => ["flows-d2", "flows-g2", "flows-glass", ...(lux ? ["flows-lux"] : [])].map((name) => `<link rel="stylesheet" href="${v("/assets/css/" + name + ".css")}">`).join("\n") + "\n</head>";
 
 export const DESIGN_PAGES = Object.freeze([
   "flows2", "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
@@ -2056,17 +2058,43 @@ const DESIGN_BOOT = `<script src="${v("/assets/js/flows-glass.js")}" defer></scr
 
 const DESIGN_YARD = '\n<canvas class="fx-yard" id="fxYard" aria-hidden="true" hidden></canvas>';
 
+const LUX_SKY = '<canvas class="lx-sky" id="lxSky" aria-hidden="true"></canvas>';
+const LUX_BOOT = `<script src="${v("/assets/js/flows-weather.js")}" defer></script>\n` + DESIGN_BOOT;
+const LUX_KIT = `<script src="${v("/assets/js/flows-ui.js")}" defer></script>`;
+const LUX_PASS = `<script src="${v("/assets/js/flows-pass.js")}"></script>\n`;
+const LUX_BUTTON = '<button type="button" class="lx-wx" id="lxWx" aria-haspopup="dialog" aria-label="What drives the light" hidden><canvas class="lx-wx-c" width="44" height="28" aria-hidden="true"></canvas><span class="lx-wx-t"></span></button>\n  ';
+const LUX_LINE = '<div class="lx-line" id="lxLine"></div>\n  ';
+
 export function designOpen(html) {
   const page = designPageOf(html);
   return page === "login" || (page === "doc" && !String(html).includes("<section"));
 }
 
-export function designShell(html, on) {
+function luxShell(marked) {
+  const at = marked.indexOf('id="fxBar"');
+  const spot = at === -1 ? -1 : marked.indexOf('<span class="fx-bar-sp"', at);
+  const bar = spot === -1 ? marked : marked.slice(0, spot) + LUX_BUTTON + marked.slice(spot);
+  return bar
+    .replace('<div class="orc-strip" id="orcHome"', (m) => LUX_LINE + m)
+    .replace("<link rel=\"stylesheet\"", (m) => LUX_PASS + m)
+    .replace(LUX_KIT, (m) => m + `\n<script src="${v("/assets/js/flows-lux.js")}" defer></script>`)
+    .replace(DESIGN_OPEN, (m) => m + "\n" + LUX_SKY)
+    .replace("</body>", () => LUX_BOOT);
+}
+
+export function designShell(html, on, { lux = true } = {}) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
-  const marked = html.replace("</head>", () => DESIGN_SHEET).replace(DESIGN_BODY, (m) => m + ' data-design="2"');
+  const marked = html.replace("</head>", () => designSheet(lux)).replace(DESIGN_BODY, (m) => m + ' data-design="2"' + (lux ? ' data-lux="1"' : ""));
   if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
+  if (lux) return luxShell(marked);
   return marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (designOpen(html) ? DESIGN_YARD : "")).replace("</body>", () => DESIGN_BOOT);
+}
+
+export function weatherShell(html, cookie) {
+  if (typeof html !== "string" || !html.includes(' data-lux="1"')) return html;
+  const style = weatherStyle(cookie);
+  return style ? html.replace(' data-lux="1"', () => ' data-lux="1" style="' + style + '"') : html;
 }
 
 const SNOW_GLYPH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.75l11.2 6.5M13.6 4.75 2.4 11.25M8 3.9 6.5 2.6M8 3.9l1.5-1.3M8 12.1l-1.5 1.3M8 12.1l1.5 1.3"/></svg>';

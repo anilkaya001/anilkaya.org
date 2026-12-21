@@ -21,6 +21,7 @@
   const verdictHost = $("ccVerdict");
   const stage = $("hmStage"), hm = $("hm"), pager = $("hmPager");
   const BENTO = Boolean(stage && stage.hasAttribute("data-bento"));
+  const LUX = BENTO && document.body.dataset.lux === "1" && UI.lux ? UI.lux : null;
   const ASSET = BENTO && UI.asset && typeof UI.asset.mark === "function" ? UI.asset : null;
   const markOf = (t) => (ASSET && t ? ASSET.mark(t, { size: 20 }) : null);
   const coOf = (t) => (ASSET && t ? UI.h("span", { class: "hm-co", "data-t": t, title: ASSET.name(t) || null }, ASSET.name(t) || "") : null);
@@ -255,6 +256,11 @@
     if (!got && !PRICE.why.has(d.t) && !PRICE.failed) return;
     trk.removeAttribute("aria-busy");
     trk.replaceChildren();
+    const kept = !got && LUX && d.row ? LUX.unspark(d.row.spark) : null;
+    if (kept) {
+      C.sparkline(trk, kept, { height: 24, color: kept[kept.length - 1] >= kept[0] ? "--up" : "--down", label: d.t + ", daily close over the last " + kept.length + " sessions, shape only" });
+      return;
+    }
     if (!got) {
       trk.textContent = DASH;
       trk.title = PRICE.why.has(d.t) ? PRICE_WHY[PRICE.why.get(d.t)] || "No daily closes." : "The daily closes could not be read.";
@@ -420,6 +426,11 @@
   function kpi(id, o) {
     const b = $(id);
     if (!b) return;
+    if (LUX) {
+      const old = b.querySelector(".lx-g");
+      if (old) old.remove();
+      if (o.x && !o.silence) b.append(LUX.gauge(o.x));
+    }
     const v = b.querySelector(".hm-kpi-v"), l = b.querySelector(".hm-kpi-l"), was = l.querySelector(".hm-kpi-s");
     v.replaceChildren(...[].concat(o.value));
     v.dataset.tone = o.silence ? "silent" : o.tone || "flat";
@@ -475,6 +486,7 @@
       {
         key: "Flow bias", value: pct(pt, 1), tone: toneOf(pt), silence: ptSilence, stamp: stamps.bias,
         g: UI.divRing(pt === null ? null : pt * 100, { max: 25 }),
+        x: pt === null ? null : { kind: "zero", v: pt, max: 0.25, tick: bt },
         info: () => ({
           title: "Flow bias", state: null,
           lead: ptSilence ? silenceSaid(ptSilence, "the dollar-weighted tilt")
@@ -493,6 +505,7 @@
       {
         key: "Breadth", value: pair(bull, bear, "names net bought against net sold"), silence: brSilence, stamp: stamps.breadth,
         g: UI.ring(share(bull, bear), { color: "--up-mark" }),
+        x: share(bull, bear) === null ? null : { kind: "split", share: share(bull, bear) },
         info: () => ({
           title: "Breadth",
           lead: brSilence ? silenceSaid(brSilence, "the breadth split")
@@ -517,6 +530,7 @@
       {
         key: "Put/call", value: pc.now === null ? DASH : pc.now.toFixed(2), silence: pcSilence, stamp: stamps.pc,
         tone: pc.z === null ? null : pc.z > 1 ? "down" : pc.z < -1 ? "up" : null,
+        x: pc.now === null || pc.mean === null || !pc.z ? null : { kind: "band", lo: 0.4, hi: 1.2, v: pc.now, mean: pc.mean, a: pc.mean - Math.abs((pc.now - pc.mean) / pc.z), b: pc.mean + Math.abs((pc.now - pc.mean) / pc.z) },
         g: pc.z !== null ? UI.divRing(-pc.z, { max: 3 }) : UI.ring(pc.now === null ? null : Math.min(1, pc.now / 1.5), { color: "--label-2" }),
         info: () => ({
           title: "Put/call volume",
@@ -861,6 +875,12 @@
     }
   };
 
+  const heroLayout = (W, H) => {
+    const id = $("hmTideV"), box = $("hmTide"), low = capLine && capLine.offsetHeight ? capLine : id;
+    const top = low && box ? low.getBoundingClientRect().bottom - box.getBoundingClientRect().top : 96;
+    return { top: Math.min(H * 0.52, top + 20), foot: 18, left: 0, right: 0 };
+  };
+
   function paintHero(tide) {
     const v = $("hmTideV"), cap = $("hmTideCap"), legs = $("hmTideLegs"), plot = $("hmTide");
     if (!v || !plot) return;
@@ -911,6 +931,15 @@
       series.push({ values: tide.zero, label: "0DTE", color: "--s-gray", dash: true, width: 1.25, format: (x) => (x > 0 ? "+" : "") + usd(x) });
     }
     const mins = tide.t.map((t) => F.axis(t, tide.session));
+    if (LUX && mins.every((m) => m !== null)) {
+      const open = F.open(tide.session) ?? mins[0], last = mins.length - 1;
+      const o = { t: mins, net: tide.net, call: tide.call, put: tide.put, open, close: open + 390, now: tide.net[last] === null ? "" : F.tick(mins[last]), layout: heroLayout,
+        label: "Net tide, " + F.day(tide.session) + ", " + F.tick(mins[0]) + " to " + F.tick(mins[last]) + " TRT, now " + usdS(net) };
+      if (kept) { for (const n of [...plot.children]) if (n.classList.contains("ui-silent")) n.remove(); kept.set(o); } else tideChart = LUX.front(plot, o);
+      tideOpts = null;
+      if (state === "live" && tide.readAt) UI.freshness({ readAt: tide.readAt, live: true, source: "live:market" });
+      return;
+    }
     const timed = mins.every((m) => m !== null) && mins.every((m, i) => i === 0 || m > mins[i - 1]);
     const ends = series.map((sr) => lastOf(sr.values)).filter((x) => x !== null).map((x) => C.tw(series[0].format(x)));
     const opts = {
@@ -1010,6 +1039,17 @@
     }));
   }
 
+  function nearTile(into, payload, rows) {
+    const band = isNum(payload.deadBand), row = rows[0], t = String(row.t || ""), pic = h("div", { class: "lx-pic" });
+    const c = focusRows([t])[0], chg = c && c.src === "live" ? c.chg : isNum(row.chg);
+    into.append(pic, h("a", { class: "lx-near", href: readerHref(t), "aria-label": t + ", score " + fmtSigned(row.s) + ", inside the band. Open the reader." },
+      h("span", { class: "lx-near-t" }, markOf(t), h("b", null, t || DASH), h("span", { class: "hm-chg", "data-tone": toneOf(chg) }, pct(chg))),
+      h("span", { class: "lx-near-s" }, "Score " + fmtSigned(row.s) + (band === null ? "" : ", band ±" + band))));
+    const closes = LUX.unspark(row.spark);
+    if (closes) LUX.area(pic, { v: closes, top: 44, foot: 10, right: 6 });
+    infoInto("hmWatch", "nearly in", () => ({ title: "Nearly in", lead: rows.length + (rows.length === 1 ? " name sits" : " names sit") + " inside the dead band, closest to leaving it first.", facts: [["Band", band === null ? DASH : "±" + band], ["Line", "Daily close, last 42 sessions, shape only"]] }));
+  }
+
   function paintWatch(into, payload) {
     if (silent(into, payload, "watch board")) return;
     const rows = ranked(payload.rows);
@@ -1021,6 +1061,7 @@
       return;
     }
     const drawn = rows.slice(0, LIST_MAX);
+    if (LUX && rows.length < 4) return nearTile(into, payload, rows);
     const sideOf = (row) => {
       const value = isNum(row && row.resid) !== null ? isNum(row.resid) : isNum(row && row.s);
       return value === null ? null : (value > 0 ? 1 : value < 0 ? -1 : 0);
@@ -1179,6 +1220,8 @@
       saySub(M.said(reporting.length, ordered.length));
       const rank = reporting.slice().sort((a, b) => vals.get(b) - vals.get(a)).concat(ordered.filter((r) => vals.get(r) === null));
       const peak = M.axis !== null ? M.axis : reporting.reduce((m, r) => Math.max(m, Math.abs(vals.get(r))), 0);
+      const high = Math.max(0, ...reporting.map((r) => vals.get(r))), low = Math.max(0, ...reporting.map((r) => -vals.get(r))), reach = high + low || 1;
+      strip.style.setProperty("--w", (high / reach).toFixed(4));
       strip.replaceChildren(...rank.map((r, i) => {
         const v = vals.get(r);
         const read = typeof r.read === "string" ? r.read : "unreadable";
@@ -1192,10 +1235,10 @@
         return h("div", {
           class: "hm-cell", role: "listitem", "data-read": read, "data-etf": r.etf || null,
           "data-tone": v === null ? "silent" : toneOf(v), title,
-          style: { "--a": a.toFixed(3), "--i": String(i) },
+          style: { "--a": a.toFixed(3), "--i": String(i), "--m": v === null ? "0" : (Math.abs(v) / reach).toFixed(4) },
         },
         h("span", { class: "hm-cell-e" }, r.etf || DASH),
-        h("span", { class: "hm-cell-v" }, v === null ? (read === "quiet" && M.axis === 1 ? "0/0" : DASH) : M.fmt(v)),
+        h("span", { class: "hm-cell-v", "data-s": v === null ? null : M.axis === 1 ? F.pct(v, 0, true) : M.fmt(v) }, v === null ? (read === "quiet" && M.axis === 1 ? "0/0" : DASH) : M.fmt(v)),
         h("span", { class: "hm-cell-n" }, brief(r)));
       }));
       strip.dataset.finding = finding(M, vals, reporting);
@@ -2073,11 +2116,18 @@
     };
     const pick = UI.segmented("Tide view", [{ label: "Session" }, { label: "Daily" }], (i) => { own = true; view(i === 1); }, 0);
     tideSeg.append(pick);
+    let strip = null;
+    const yearly = (m) => {
+      if (m.state !== "ok") { if (strip) { strip.destroy(); strip = null; } return; }
+      const last = m.days[m.days.length - 1], past = m.days.slice(0, -1), below = past.filter((d) => d.net < last.net).length / past.length;
+      const o = { days: m.days, left: "Past year, by day", right: (last.run ? "Today so far: " : F.day(last.d) + ": ") + (below < 0.5 ? "below " + F.pct(1 - below, 0) : "above " + F.pct(below, 0)), onOpen: () => { own = true; const to = heroBox.dataset.tide !== "daily"; pick.pick(to ? 1 : 0); view(to); } };
+      if (strip) strip.set(o); else { strip = LUX.year(heroBox, o); }
+    };
     UI.defer("home-tide", { when: "idle", el: tideDay, label: "The daily tide" }).then(() => {
       const T = window.FlowsUI.homeTide;
       if (!T || tideDaily) return;
       const running = () => (heroTide && heroTide.live && isoDayOf(heroTide.session) && lastOf(heroTide.net) !== null ? { d: heroTide.session, net: lastOf(heroTide.net) } : null);
-      tideDaily = T.mount(tideDay, { running, onState: (st) => { if (st === "ok" && !own && pick.index() === 0) { pick.pick(1); view(true); } } });
+      tideDaily = T.mount(tideDay, { running, onModel: LUX ? yearly : null, onState: (st) => { if (!LUX && st === "ok" && !own && pick.index() === 0) { pick.pick(1); view(true); } } });
     });
   }
 
@@ -2191,6 +2241,7 @@
     if (!sheeted && fitGlance(netCard)) return "glance";
     const w = sheeted || flat ? netHost.clientWidth : netCard.clientWidth;
     const hh = sheeted || flat ? netHost.clientHeight : netCard.clientHeight - NET_CHROME;
+    if (LUX && !sheeted && w >= NETMAP_MIN.w && hh >= NETMAP_MIN.h) return "cur";
     if (w >= NET_3D.w && (flat || hh >= NET_3D.h)) return "3d";
     if (w >= NETMAP_MIN.w && (flat || hh >= NETMAP_MIN.h)) return "map";
     return "glance";
@@ -2215,7 +2266,8 @@
       if (netNow) { netNow.destroy(); netNow = null; }
       netHost.classList.remove("is-slot", "is-quiet");
       netMode = want;
-      if (want === "3d") netNow = api.net.mount(netHost, netHost.dataset.ambient === "1" ? { ambient: true, fit: true, universe: P.ivd } : { fit: true, universe: P.ivd });
+      if (want === "cur" && api.currents) { netNow = api.currents.mount(netHost, { head: netCard.querySelector(".ui-mod-h") }); netSectors(netNow); }
+      else if (want === "3d") netNow = api.net.mount(netHost, netHost.dataset.ambient === "1" ? { ambient: true, fit: true, universe: P.ivd } : { fit: true, universe: P.ivd });
       else if (api.netMap) { netNow = api.netMap.mount(netHost, BENTO ? { narrow: 480 } : {}); netSectors(netNow); }
       netSend();
     });

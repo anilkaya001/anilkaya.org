@@ -126,6 +126,7 @@
       m = failed ? { state: "unavailable" } : body === null ? { state: "loading" } : model(body, running());
       host.dataset.state = m.state;
       if (m.state === "loading") return;
+      if (typeof o.onModel === "function") o.onModel(m);
       if (m.state !== "ok") {
         const note = h("div", { class: "hm-td-none" });
         hush(note, m.state === "unavailable" ? "unavailable" : "pending", WHY[m.state], "daily tide", 96);

@@ -18,6 +18,7 @@
     SPARK: 20, SPARK_RATE: 2.6, SPARK_LIFE_MIN: 0.5, SPARK_LIFE_SPAN: 0.5, SPARK_SIZE: 10, SPARK_A: 0.9, SPARK_SPRITE: 32, SPARK_MIN_H: 1.5,
     GRID: 12, LEDGES: 96,
     SLOW_MS: 45, PAUSE_MS: 250, WINDOW: 90, STRIKES: 2, SPRITE: 48,
+    GROUND_AREA: 9000, GROUND_R: 0.62, GROUND_V: 0.5, GROUND_A: 0.7, GROUND_FRAME_MS: 66, GALE_MIN: 0.3, GALE_SPAN: 1.7,
   });
   const TAU = Math.PI * 2;
   const x = new Float32Array(L.MAX), y = new Float32Array(L.MAX), d = new Float32Array(L.MAX), vy = new Float32Array(L.MAX);
@@ -38,7 +39,7 @@
   let sum = 0, cnt = 0, strikes = 0, stopped = false, live = false, governed = true, lands = 0;
   let gustAt = 0, gustDur = 1, gustAmp = 0, wind = 0;
   let ptrX = -1, ptrY = -1, ptrVx = 0, ptrVy = 0, ptrAt = -1, drifts = 0, cursor = 0;
-  let PT = 14, ST = 28, DRAPE = 0.8727;
+  let PT = 14, ST = 28, DRAPE = 0.8727, ground = false, gale = 1;
 
   const rand = () => {
     state = (state + 0x6d2b79f5) | 0;
@@ -61,21 +62,21 @@
   const raf = typeof self.requestAnimationFrame === "function"
     ? (f) => self.requestAnimationFrame(f)
     : (f) => setTimeout(() => f(performance.now()), 16);
-  const countFor = (w, h) => Math.max(L.MIN, Math.min(L.MAX, Math.round((w * h) / L.AREA_PER_FLAKE)));
-  const heroesFor = (w, h) => Math.max(L.HERO_MIN, Math.min(L.HERO_MAX, Math.round((w * h) / L.HERO_AREA)));
+  const countFor = (w, h) => Math.max(L.MIN, Math.min(L.MAX, Math.round((w * h) / (ground ? L.GROUND_AREA : L.AREA_PER_FLAKE))));
+  const heroesFor = (w, h) => ground ? 0 : Math.max(L.HERO_MIN, Math.min(L.HERO_MAX, Math.round((w * h) / L.HERO_AREA)));
   const tint = (c, a) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")";
   const mix = (a, b, k) => [Math.round(a[0] + (b[0] - a[0]) * k), Math.round(a[1] + (b[1] - a[1]) * k), Math.round(a[2] + (b[2] - a[2]) * k)];
 
   function scatter(count) {
     n = count;
-    near = Math.round(n * L.NEAR_SHARE);
-    const far = n - near, per = L.BUCKETS;
+    near = ground ? 0 : Math.round(n * L.NEAR_SHARE);
+    const far = n - near, per = L.BUCKETS, kr = ground ? L.GROUND_R : 1, kv = ground ? L.GROUND_V : 1, ka = ground ? L.GROUND_A : 1;
     for (let i = 0; i < n; i++) {
       const z = Math.pow((i + rand()) / n, L.DEPTH_POWER);
       x[i] = rand() * W;
       y[i] = rand() * (H + L.MARGIN) - L.MARGIN;
-      d[i] = 2 * (L.R_FAR + (L.R_NEAR - L.R_FAR) * z);
-      vy[i] = (L.V_FAR + (L.V_NEAR - L.V_FAR) * z) * (0.85 + 0.3 * rand());
+      d[i] = 2 * kr * (L.R_FAR + (L.R_NEAR - L.R_FAR) * z);
+      vy[i] = kv * (L.V_FAR + (L.V_NEAR - L.V_FAR) * z) * (0.85 + 0.3 * rand());
       sw[i] = L.SWAY_FAR + (L.SWAY_NEAR - L.SWAY_FAR) * z;
       fr[i] = (L.SWAY_HZ_MIN + L.SWAY_HZ_SPAN * rand()) * TAU;
       ph[i] = rand() * TAU;
@@ -84,7 +85,7 @@
     }
     for (let b = 0; b < per; b++) {
       start[b] = Math.round((n * b) / per);
-      level[b] = L.A_FAR + (L.A_NEAR - L.A_FAR) * Math.pow((b + 0.5) / per, L.DEPTH_POWER);
+      level[b] = ka * (L.A_FAR + (L.A_NEAR - L.A_FAR) * Math.pow((b + 0.5) / per, L.DEPTH_POWER));
     }
     start[per] = n;
     near = n - far;
@@ -381,8 +382,8 @@
     if (lastRaf >= 0) govern(now - lastRaf);
     lastRaf = now;
     if (!running) return;
-    if (lastDraw >= 0 && now - lastDraw < L.FRAME_MS - L.FRAME_SLACK_MS) { skipped++; return; }
-    const dt = lastDraw >= 0 ? Math.min(L.MAX_DT, (now - lastDraw) / 1000) : 0;
+    if (lastDraw >= 0 && now - lastDraw < (ground ? L.GROUND_FRAME_MS : L.FRAME_MS) - L.FRAME_SLACK_MS) { skipped++; return; }
+    const dt = lastDraw >= 0 ? Math.min(ground ? 2 * L.MAX_DT : L.MAX_DT, (now - lastDraw) / 1000) : 0;
     lastDraw = now;
     t += dt;
     if (t >= gustAt + gustDur) {
@@ -391,7 +392,7 @@
       gustAmp = (L.GUST_AMP_MIN + L.GUST_AMP_SPAN * rand()) * (rand() < 0.5 ? -1 : 1);
     }
     const gu = t > gustAt ? Math.sin(((t - gustAt) / gustDur) * Math.PI) : 0;
-    wind = L.WIND_A * Math.sin(t * L.WIND_A_HZ * TAU) + L.WIND_B * Math.sin(t * L.WIND_B_HZ * TAU + L.WIND_B_PHASE) + gustAmp * gu * gu;
+    wind = gale * (L.WIND_A * Math.sin(t * L.WIND_A_HZ * TAU) + L.WIND_B * Math.sin(t * L.WIND_B_HZ * TAU + L.WIND_B_PHASE) + gustAmp * gu * gu);
     if (now - lastRelax >= L.RELAX_MS) { relax(lastRelax ? Math.min(2, (now - lastRelax) / 1000) : 0); lastRelax = now; }
     const m = L.MARGIN, span = W + 2 * m, decay = Math.exp(-dt / L.IMPULSE_TAU);
     const wake = ptrAt >= 0 && now - ptrAt < 140 ? Math.hypot(ptrVx, ptrVy) : 0, pull = wake > L.WAKE_MIN ? Math.min(1, wake / L.WAKE_MAX) * L.WAKE_PULL : 0;
@@ -493,9 +494,18 @@
     if (!live) { live = true; self.postMessage({ t: "live" }); }
   }
 
+  function rest() {
+    ctx.clearRect(0, 0, W, H);
+    for (let b = 0; b < L.BUCKETS; b++) {
+      ctx.globalAlpha = level[b];
+      for (let i = start[b], e = start[b + 1]; i < e; i++) ctx.drawImage(sprite, x[i] - d[i] * 0.5, y[i] - d[i] * 0.5, d[i], d[i]);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function settle() {
     if (!ctx) return;
-    caps(order.length + 1);
+    if (ground && still) rest(); else caps(order.length + 1);
     if (!live && (still || frozen)) { live = true; self.postMessage({ t: "live" }); }
   }
 
@@ -541,6 +551,8 @@
       snow = ink(m.snow, snow); cool = ink(m.cool, cool); dark = ink(m.dark, dark);
       state = (Number(m.seed) | 0) || 1;
       still = m.still === true;
+      ground = m.ground === true;
+      if (ground) gale = L.GALE_MIN + L.GALE_SPAN * Math.max(0, Math.min(1, Number(m.rough) || 0));
       if (m.padTop > 0) PT = m.padTop;
       if (m.sillTop > 0) ST = m.sillTop;
       if (m.drape > 0) DRAPE = m.drape;
