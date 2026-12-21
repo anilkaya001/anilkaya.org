@@ -2039,7 +2039,12 @@ const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
 const LUX_NET = `<i hidden data-defer="home-netbeam" data-src="${v("/assets/js/flows-lux-net.js")}"></i>\n      `;
 const NET_MAP = `<i hidden data-defer="home-netmap"`;
+const FLOOR_MAP = `<i hidden data-defer="floor"`;
+const LUX_FLOOR = `<i hidden data-defer="floor" data-src="${v("/assets/js/flows-lux-floor.js")}"></i>\n  `;
 const LUX_NAME = `\n<script src="${v("/assets/js/flows-lux-name.js")}" defer></script>`;
+const LUX_MARKET = `\n<script src="${v("/assets/js/flows-lux-market.js")}" defer></script>`;
+const LUX_BOARD = `\n<script src="${v("/assets/js/flows-lux-board.js")}" defer></script>`;
+const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, market: LUX_MARKET, long: LUX_BOARD, short: LUX_BOARD, watch: LUX_BOARD });
 const LUX_READS = "universe?cols=t,sec,chg,iv30p,ed,rd";
 
 export const DESIGN_PAGES = Object.freeze([
@@ -2069,8 +2074,9 @@ export function designOpen(html) {
 export function designShell(html, on) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
-  const marked = html.replace("</head>", () => DESIGN_SHEET).replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (designPageOf(html) === "overview" ? LUX_HOME : designPageOf(html) === "ticker" ? LUX_NAME : ""))
+  const marked = html.replace("</head>", () => DESIGN_SHEET).replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
     .replace(NET_MAP, () => LUX_NET + NET_MAP)
+    .replace(FLOOR_MAP, () => LUX_FLOOR + FLOOR_MAP)
     .replace(LUX_READS + " ", () => LUX_READS + (designPageOf(html) === "overview" ? ",tilt " : " "));
   if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
   return marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (designOpen(html) ? DESIGN_OPEN_SCENE : "")).replace("</body>", () => DESIGN_BOOT);

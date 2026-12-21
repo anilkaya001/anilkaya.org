@@ -4,7 +4,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || !UI.net || typeof UI.net.model !== "function" || UI.netBeam) return;
   const { h, F, cssVar } = UI;
-  const { clamp } = L;
+  const { clamp, ink, rgba } = L;
   const HOSTS = new WeakMap();
   const CAPS = { lean: ["Sector", "Side", "Name", "Lean"], dte: ["Sector", "Side", "Name", "Expiry"] };
   const SHORT = { "Consumer Discretionary": "Discretionary", "Communication Services": "Comms", "Information Technology": "Technology", "Consumer Staples": "Staples", "Basic Materials": "Materials", "Financial Services": "Financials", "Consumer Cyclical": "Cyclical", "Consumer Defensive": "Defensive" };
@@ -12,20 +12,6 @@
   const share = (v) => (v > 0 && v < 0.005 ? "<1%" : Math.round(v * 100) + "%");
   const nameOf = (n, tight) => (tight && n.layer === 1 ? n.short : tight && n.id === "n:~" ? "Other" : n.layer === 0 ? SHORT[n.full || n.label] || n.label : n.layer === 1 ? n.label.replace(" \u00b7 ", ", ") : n.label);
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-  const INK = new Map();
-  function ink(token) {
-    const css = cssVar(token);
-    if (!INK.has(css)) {
-      probe.canvas.width = probe.canvas.height = 1;
-      probe.fillStyle = css;
-      probe.fillRect(0, 0, 1, 1);
-      INK.set(css, [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3));
-    }
-    return INK.get(css);
-  }
-  const rgba = (c, a) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")";
 
   function place(M, W, H, vert, widthOf) {
     const A = vert ? H : W, C = vert ? W : H;
@@ -244,7 +230,7 @@
         cx.stroke();
       }
       for (const q of nodes.values()) {
-        const x = Math.round(q.a) + 0.5, dim = seen && !seen.has(q.n.id), c = q.n.lean ? core[q.n.lean] : [255, 255, 255];
+        const x = Math.round(q.a) + 0.5, dim = seen && !seen.has(q.n.id), c = q.n.lean ? core[q.n.lean] : ink("--white-hot");
         for (const [w, al] of [[7, 0.06], [3.5, 0.16], [1.6, 1]]) {
           cx.strokeStyle = rgba(c, dim ? al * 0.25 : al);
           cx.lineWidth = w;
@@ -282,7 +268,7 @@
         flat();
         if (t < 1) {
           const g = G.vert ? cx.createLinearGradient(0, front - span * 0.25, 0, front) : cx.createLinearGradient(front - span * 0.25, 0, front, 0);
-          g.addColorStop(0, "#000");
+          g.addColorStop(0, cssVar("--white-hot"));
           g.addColorStop(1, "transparent");
           cx.globalCompositeOperation = "destination-in";
           cx.fillStyle = g;

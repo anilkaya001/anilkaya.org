@@ -512,6 +512,9 @@
     const prev = FLOORS.get(host);
     if (prev) prev.destroy();
     const RM = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const LF = (window.FlowsUI && window.FlowsUI.luxFloor) || null;
+    const LUX_KIT = { valueOf, camera, fitBox, fitCam };
+    const sceneOf = () => (LF ? LF.layout(M, measure, W, H, { yaw, pitch, scale: scaleId }, LUX_KIT) : layout(M, measure, W, H, { phone: W < 640, yaw, pitch, scale: scaleId }));
     const S = { alerts: null, st: { state: "pending", reason: "Reading the flagged windows." }, universe: opts.universe, funds: opts.funds || null };
     const fromHash = () => { const m = /basis=(flagged|session)/.exec(location.hash); return m ? m[1] : null; };
     let M = null, SC = null, W = 0, H = 0, dpr = 1, sel = null, hover = null, paints = 0, dead = false, measure = "premium", yaw = null, pitch = null, wide = false, LAB = { labels: [], dropped: [] };
@@ -548,7 +551,7 @@
     const empty = h("p", { class: "mk-fl-empty" });
     const tables = h("div", { class: "mk-fl-tables", hidden: "" });
     const dlg = h("dialog", { class: "nm-dlg mk-fl-dlg", "aria-labelledby": "mkFloorDlgT" });
-    const tableBtn = h("button", { type: "button", class: "mk-fl-tb", "aria-haspopup": "dialog" }, "Tables: the classes and their names");
+    const tableBtn = h("button", { type: "button", class: "mk-fl-tb", "aria-haspopup": "dialog", "aria-label": "Tables: the classes and their names" }, LF ? "Tables" : "Tables: the classes and their names");
     const recentre = h("button", { type: "button", class: "mk-fl-tb mk-fl-rc" }, "Recentre");
     const details = h("div", { class: "mk-fl-d" }, tableBtn, recentre);
     const main = h("div", { class: "mk-fl-main" }, stage, side);
@@ -607,7 +610,7 @@
       if (M.basis === "flagged") return "Flagged windows";
       if (!M.funds) return "";
       const read = M.funds.readAt && F.when(M.funds.readAt, Date.now()) ? MID + "read " + F.when(M.funds.readAt, Date.now()) : "";
-      return (M.funds.previous ? "Previous session" : "Session") + MID + M.funds.session + read;
+      return (M.funds.previous ? "Previous session" : "Session") + MID + (LF ? F.day(M.funds.session) : M.funds.session) + read;
     };
     const srcText = (x) => x.src.map((k) => SRC_WORD[k] || k).join(" and ");
     const metaText = (t) => {
@@ -665,7 +668,7 @@
       const best = topGroup();
       const l = leader();
       if (W < 640 && M.fundsOn && M.basis === "session" && M.funds) {
-        return (M.funds.previous ? "Previous session" : "Session") + MID + M.funds.session + (M.funds.fallback ? MID + "sector funds only" : "") + ". " + (best ? "Most premium: " + best.label + MID + money(best.prem) + "." : "");
+        return (M.funds.previous ? "Previous session" : "Session") + MID + (LF ? F.day(M.funds.session) : M.funds.session) + (M.funds.fallback ? MID + "sector funds only" : "") + ". " + (best ? "Most premium: " + best.label + MID + money(best.prem) + "." : "");
       }
       const fl = W < 640 && M.basis !== "session" ? " flagged" : "";
       const rc = M.basis === "session" && M.rest && M.market > 0 ? " " + money(M.rest) + " (" + F.pct(M.rest / M.market, 0) + ") is in names no class read." : "";
@@ -728,12 +731,14 @@
       tables.replaceChildren(classes, nameT);
     }
 
+    const barOf = (v, top) => (isNum(v) && isNum(top) && top !== 0 ? { "--w": Math.min(1, Math.abs(v / top)).toFixed(4) } : null);
+
     function paintSessionSide(rowsFit) {
       const rowsN = Math.max(3, rowsFit);
       if (sel) {
         const g = groupOf(sel);
         side.append(h("div", { class: "mk-fl-sh" }, h("h3", null, sel.label), h("button", { type: "button", class: "mk-fl-x", onclick: () => select(null) }, "Back to classes")), h("p", { class: "mk-fl-ss" }, g.label + MID + (sel.vals.premium === null ? DASH : money(sel.vals.premium)) + MID + stampText()));
-        const rowsAll = sel.sess ? sel.sess.tickers : [];
+        const rowsAll = sel.sess ? sel.sess.tickers : [], topPrem = Math.max(0, ...rowsAll.map((x) => (x.r && isNum(x.prem) ? x.prem : 0)));
         if (sel.sess && sel.sess.rest) { side.append(h("p", { class: "mk-fl-sn" }, "The feed's own market total for the session, less every class drawn: names and funds below the sweep's reach. " + LEAN_WHY.rest)); return; }
         if (!rowsAll.length) { side.append(h("p", { class: "mk-fl-sn" }, whyNull(sel, "premium"))); return; }
         side.append(h("div", { class: "mk-fl-lh", role: "none" }, h("span", null, sel.sess && sel.sess.names ? "Name" : "Fund"), h("span", null, "Session"), h("span", null, "Flagged")));
@@ -744,7 +749,7 @@
           if (!x.r) { list.append(h("li", { "data-lean": "none" }, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(x.t) }, x.t), h("span", { class: "mk-fl-v", title: FUND_WHY[x.why] }, DASH), h("span", { class: "mk-fl-p" }, flagOf(x.t)))); return; }
           const v = measure === "volume" ? x.vol : measure === "lean" ? x.net : x.prem;
           const ln = isNum(x.gross) && x.gross > 0 && isNum(x.net) ? leanOf(x.net, x.prem, x.gross) : null;
-          list.append(h("li", { "data-lean": ln ? ln.cat : "none" }, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(x.t) }, x.t), h("span", { class: "mk-fl-v" }, !isNum(v) ? DASH : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, flagOf(x.t))));
+          list.append(h("li", { "data-lean": ln ? ln.cat : "none", style: barOf(x.prem, topPrem) }, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(x.t) }, x.t), h("span", { class: "mk-fl-v" }, !isNum(v) ? DASH : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, flagOf(x.t))));
         });
         side.append(list);
         if (rowsAll.length > rowsN) side.append(h("p", { class: "mk-fl-sn" }, "+" + (rowsAll.length - rowsN) + " more in the tables"));
@@ -763,7 +768,7 @@
       const list = h("ol", { class: "mk-fl-list" });
       ordered.slice(0, rowsR).forEach((t) => {
         const v = valueOf(t, measure);
-        list.append(h("li", { "data-lean": t.lean ? t.lean.cat : "none" }, h("button", { type: "button", class: "mk-fl-pick", "data-id": t.id, onclick: () => select(t) }, nameOf(t)), h("span", { class: "mk-fl-v", title: isNum(v) ? null : whyNull(t, measure) }, !isNum(v) ? DASH : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, isNum(t.share) ? F.pct(t.share, 0) : DASH)));
+        list.append(h("li", { "data-lean": t.lean ? t.lean.cat : "none", style: barOf(v, rank.length ? valueOf(rank[0], measure) : null) }, h("button", { type: "button", class: "mk-fl-pick", "data-id": t.id, onclick: () => select(t) }, nameOf(t)), h("span", { class: "mk-fl-v", title: isNum(v) ? null : whyNull(t, measure) }, !isNum(v) ? DASH : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, isNum(t.share) ? F.pct(t.share, 0) : DASH)));
       });
       side.append(list);
       const left = M.tiles.length - Math.min(rowsR, ordered.length);
@@ -781,7 +786,7 @@
         side.append(h("div", { class: "mk-fl-sh" }, h("h3", null, sel.label), h("button", { type: "button", class: "mk-fl-x", onclick: () => select(null) }, "Back to classes")), h("p", { class: "mk-fl-ss" }, g.label + MID + (sel.n ? money(sel.prem) : DASH)));
         if (!sel.n) { side.append(h("p", { class: "mk-fl-sn" }, "No window of this class was flagged this session.")); return; }
         const list = h("ol", { class: "mk-fl-list" });
-        sel.nameList.slice(0, rowsN).forEach((x) => list.append(h("li", { "data-lean": x.lean ? x.lean.cat : "none" }, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(x.t) }, x.t), h("span", { class: "mk-fl-v" }, money(x.prem)), h("span", { class: "mk-fl-p" }, F.pct(x.prem / sel.prem, 0)))));
+        sel.nameList.slice(0, rowsN).forEach((x) => list.append(h("li", { "data-lean": x.lean ? x.lean.cat : "none", style: barOf(x.prem, sel.nameList[0].prem) }, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(x.t) }, x.t), h("span", { class: "mk-fl-v" }, money(x.prem)), h("span", { class: "mk-fl-p" }, F.pct(x.prem / sel.prem, 0)))));
         side.append(list);
         if (sel.nameList.length > rowsN) side.append(h("p", { class: "mk-fl-sn" }, "+" + (sel.nameList.length - rowsN) + " more in the tables"));
         return;
@@ -794,7 +799,7 @@
       const list = h("ol", { class: "mk-fl-list" });
       rows.slice(0, rowsR).forEach((t) => {
         const v = valueOf(t, measure);
-        list.append(h("li", { "data-lean": t.lean ? t.lean.cat : "none" }, h("button", { type: "button", class: "mk-fl-pick", "data-id": t.id, onclick: () => select(t) }, nameOf(t)), h("span", { class: "mk-fl-v", title: isNum(v) ? null : whyNull(t, measure) }, !isNum(v) ? (t.n ? DASH : "none flagged") : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, isNum(t.share) ? F.pct(t.share, 0) : DASH)));
+        list.append(h("li", { "data-lean": t.lean ? t.lean.cat : "none", style: barOf(v, rank.length ? valueOf(rank[0], measure) : null) }, h("button", { type: "button", class: "mk-fl-pick", "data-id": t.id, onclick: () => select(t) }, nameOf(t)), h("span", { class: "mk-fl-v", title: isNum(v) ? null : whyNull(t, measure) }, !isNum(v) ? (t.n ? DASH : "none flagged") : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, isNum(t.share) ? F.pct(t.share, 0) : DASH)));
       });
       side.append(list);
       const left = rows.length - Math.min(rowsR, rows.length);
@@ -871,6 +876,11 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       if (!SC) return;
+      if (LF) {
+        const none = M.basis === "session" ? "none read" : "none flagged";
+        LAB = LF.paint(ctx, { SC, W, H, M, camera, tileOf, sel, hover, text: (v) => (measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), sub: (g) => (g.n ? money(g.prem) + "  " + F.pct(g.share, 0) : none) });
+        return;
+      }
       const cols = [];
       LAB = { labels: [], dropped: [], cols };
       const lab = labeler(ctx, W, H, LAB, cols);
@@ -1095,20 +1105,25 @@
       });
     }
 
+    const sideRows = () => (LF ? Math.floor(((side.clientHeight || main.clientHeight) - (W < 640 ? 22 : 46)) / 27) : Math.floor((stage.clientHeight - 74) / 31));
     function relayout() {
       if (!M) return;
       size();
       wide = wrap.clientWidth >= 860;
-      SC = layout(M, measure, W, H, { phone: W < 640, yaw, pitch, scale: scaleId });
+      if (LF) wide = true;
+      SC = sceneOf();
       canvas.setAttribute("aria-label", describe());
       const noun = M.basis === "session" ? meas().nounS : meas().noun, fmt = (v) => (measure === "volume" ? F.num(v) + " contracts" : money(v));
-      legend.querySelector(".mk-fl-heights").textContent = "Height: " + (SC.scale === "log" && SC.vMax > SC.vMin && SC.vMin > 0 ? noun + ", from " + fmt(SC.vMin) + " to " + fmt(SC.vMax) + ", squeezed to show small classes. Heights rank, not ratios" : noun + ", in proportion") + "." + (M.basis !== "session" && M.fundsOn ? " Under a dashed tile: its whole-session premium, not flagged." : "");
+      if (LF) {
+        legend.querySelector(".mk-fl-conv").textContent = "by convention";
+        legend.querySelector(".mk-fl-heights").textContent = (SC.scale === "log" && SC.vMax > SC.vMin ? "Height ranks " + (measure === "volume" ? "contracts" : measure === "lean" ? "net lean" : "premium") + ", " + fmt(SC.vMin) + " to " + fmt(SC.vMax) : "Height is in proportion") + ". Light is share of premium.";
+      } else legend.querySelector(".mk-fl-heights").textContent = "Height: " + (SC.scale === "log" && SC.vMax > SC.vMin && SC.vMin > 0 ? noun + ", from " + fmt(SC.vMin) + " to " + fmt(SC.vMax) + ", squeezed to show small classes. Heights rank, not ratios" : noun + ", in proportion") + "." + (M.basis !== "session" && M.fundsOn ? " Under a dashed tile: its whole-session premium, not flagged." : "");
       scaleBtn.textContent = SC.scale === "log" ? "Use a linear scale" : "Use a log scale";
       if (!scaleBtn.isConnected) legend.append(scaleBtn);
       paint();
       placeHits();
       paintRead();
-      paintSide(Math.floor((stage.clientHeight - 74) / 31));
+      paintSide(sideRows());
     }
 
     function render() {
@@ -1135,6 +1150,7 @@
         : M.fundsWhy === "off" ? FUND_WHY.off : M.fundsWhy === "unavailable" ? "Whole-session activity was not read tonight." : "Whole-session activity has not been published yet.";
       const closing = M.basis !== "session" ? "" : !M.sweep ? "Stocks are not drawn: the market sweep was not read for this session." : M.over !== null ? "The classes read add to " + money(M.over) + " more than the feed's own market total, so no remainder is drawn." : M.market === null ? "The feed's own market total was not read, so the floor cannot say what it leaves out." : "Every dollar: the classes drawn hold " + money(M.drawn) + " of the market's " + money(M.market) + (M.rest ? "; the other " + money(M.rest) + " is in names no class read." : ".");
       note.textContent = [M.basis === "session" ? closing : M.uniOk ? "" : "The universe has not published, so stocks are not split by sector.", fundsNote].filter(Boolean).join(" ");
+      note.dataset.calm = fundsNote || (M.basis === "session" && !M.sweep) ? "" : "1";
       if (M.basis === "session") fullNote.textContent = "One pillar for each index fund, index option root, sector ETF and other fund class, the ETFs and index roots outside those tables, every stock by its sector, and a last pillar for what no class read, so the floor adds to the feed's own market total for the session. The classes come from one sweep of every name the feed screens, ordered by premium. Height is the measure chosen above: by default the log of it, scaled from the smallest pillar to the largest so small classes stay visible; the linear scale keeps heights in proportion. A contract's size differs by product, so the volume heights count contracts and do not compare notionals. Colour is lean by convention: calls bought on the ask side and puts on the bid side read bullish, the reverse bearish. The lean is the net of the premium that carries a side, as a share of it, and the tint grows with it; slate only where no premium carries a side. The readout gives the share of premium that carries a side and the range of the lean if the rest went either way. The white stripe at each base is the class's share of the market's premium. Session figures are never added to flagged premium or drawn on its scale.";
       else fullNote.textContent = "One pillar for each class: the index option roots, the four index funds, the eleven sector ETFs, any other fund class that was flagged, and single stocks grouped by sector. Height is the measure chosen above on one scale across every class. Colour is lean by convention: calls on the ask side and puts on the bid side read bullish, the reverse bearish; the lean is the net of the premium that carries a side, as a share of it, the tint grows with it, and slate means no premium carried a side. Height is by default the log of the measure, scaled from the smallest pillar to the largest so small classes stay visible; the linear scale keeps heights in proportion. The white stripe at each base is the class's share of all flagged premium, the longest being the largest. A dashed tile had no flagged window." + (M.dropped ? " " + M.dropped + " rows without a premium are not drawn." : "") + (M.fundsOn ? " A fund with no flagged window also prints its whole-session premium under its name. Flagged and session figures are never added together or drawn on one scale." : "");
       relayout();
@@ -1148,7 +1164,7 @@
       paint();
       placeHits();
       paintRead();
-      paintSide(Math.floor((stage.clientHeight - 74) / 31));
+      paintSide(sideRows());
       if (t) { const b = hits.querySelector('.mk-fl-hit[data-id="' + CSS.escape(t.id) + '"]'); if (b && document.activeElement && hits.contains(document.activeElement)) b.focus(); }
       if (inSide) { const b = side.querySelector(t ? ".mk-fl-x" : prev ? '.mk-fl-pick[data-id="' + CSS.escape(prev.id) + '"]' : ".mk-fl-pick") || side.querySelector(".mk-fl-pick"); if (b) b.focus({ preventScroll: true }); }
     }
@@ -1173,7 +1189,7 @@
     stage.addEventListener("pointercancel", endDrag);
     scaleBtn.addEventListener("click", () => { scaleId = scaleId === "log" ? "linear" : "log"; setHash(); relayout(); });
     function relayoutLight() {
-      SC = layout(M, measure, W, H, { phone: W < 640, yaw, pitch, scale: scaleId });
+      SC = sceneOf();
       paint();
       placeHits();
     }

@@ -14,6 +14,20 @@
   const hue = (t) => cssVar(HUE[t] || t);
   const hot = (t) => cssVar(HOT[t] || t);
 
+  const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const INK = new Map();
+  function ink(token) {
+    const css = cssVar(token);
+    if (!INK.has(css)) {
+      probe.canvas.width = probe.canvas.height = 1;
+      probe.fillStyle = css;
+      probe.fillRect(0, 0, 1, 1);
+      INK.set(css, [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3));
+    }
+    return INK.get(css);
+  }
+  const rgba = (c, a) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + (Math.round(a * 1000) / 1000) + ")";
+
   const STAGES = new WeakMap();
   function stage(host, paint) {
     const held = STAGES.get(host);
@@ -61,10 +75,15 @@
     return d;
   }
 
+  function halo(g, d, o = {}) {
+    const w = o.w || 1.4, k = o.k === undefined ? 0.6 : clamp(o.k, 0, 1);
+    if (k > 0) for (const [m, a] of HALO) s("path", { d, fill: "none", "stroke-linejoin": "round", "stroke-linecap": o.cap || "round", "clip-path": o.clip || null, class: "lx-halo", stroke: hue(o.tone || "white"), "stroke-width": f1(w * m), "stroke-opacity": (a * (0.35 + 0.65 * k)).toFixed(3) }, g);
+  }
+
   function beam(g, d, o = {}) {
     const w = o.w || 1.4, k = o.k === undefined ? 0.6 : clamp(o.k, 0, 1), tone = o.tone || "white";
     const base = { d, fill: "none", "stroke-linejoin": "round", "stroke-linecap": o.cap || "round", "clip-path": o.clip || null };
-    if (k > 0) for (const [m, a] of HALO) s("path", { ...base, class: "lx-halo", stroke: hue(tone), "stroke-width": f1(w * m), "stroke-opacity": (a * (0.35 + 0.65 * k)).toFixed(3) }, g);
+    halo(g, d, { ...o, w, k, tone });
     return s("path", { ...base, stroke: k > 0 ? hot(tone) : hue(tone), "stroke-width": w, "stroke-opacity": o.a || null, "stroke-dasharray": o.dash || null }, g);
   }
 
@@ -192,6 +211,31 @@
     });
   }
 
+  function emission(host, values, o = {}) {
+    const v = (values || []).filter((x) => isNum(x) !== null);
+    return stage(host, (el, W, H) => {
+      const foot = o.ends ? 13 : 0, dpr = Math.min(3, window.devicePixelRatio || 1), cw = Math.round(W * dpr), ch = Math.round((H - foot) * dpr);
+      const cv = h("canvas", { class: "lx-cv lx-em", width: cw, height: ch, style: { height: H - foot + "px" }, role: "img", "aria-label": o.label || "" });
+      el.append(cv);
+      const g = cv.getContext("2d"), t = o.log ? (x) => Math.log(Math.max(1e-9, x)) : (x) => x;
+      const a = t(o.lo), b = t(o.hi), X = (x) => (clamp(t(x), a, b) - a) / ((b - a) || 1);
+      if (!g || !v.length) return;
+      const line = Math.max(1, Math.round(dpr)), bins = new Float64Array(Math.ceil(cw / line));
+      for (const x of v) bins[Math.min(bins.length - 1, Math.floor(X(x) * bins.length))] += 1;
+      const top = Float64Array.from(bins).sort()[Math.floor(0.95 * (bins.length - 1))] || 1;
+      g.fillStyle = hue(o.tone || "white");
+      bins.forEach((c, i) => {
+        if (!c) return;
+        g.globalAlpha = 0.08 + 0.62 * (1 - Math.exp(-1.4 * c / top));
+        g.fillRect(i * line, 0, line, ch);
+      });
+      g.globalAlpha = 1;
+      const svg = svgIn(el, W, H, "");
+      if (isNum(o.v) !== null) beam(svg, "M" + f1(X(o.v) * W) + " 0V" + (H - foot), { tone: o.mark || "white", w: 2, k: 1, cap: "butt" });
+      if (o.ends) o.ends.forEach(([x, text], i) => s("text", { class: "lx-tx-3", x: f1(X(x) * W), y: H - 1.5, "text-anchor": i === 0 ? "start" : i === o.ends.length - 1 ? "end" : "middle", text }, svg));
+    });
+  }
+
   function fam(rows, label) {
     return h("div", { class: "lx-fam", role: "list", "aria-label": label }, rows.map((r) => {
       const v = isNum(r.v), w = v === null ? 0 : Math.min(100, Math.abs(v)) / (r.signed ? 2 : 1);
@@ -211,12 +255,27 @@
       el.style.setProperty("--lit", (0.34 + 0.66 / ((1 + q * q) * Math.sqrt(1 + q * q))).toFixed(3));
     }
   }
+  function centre(list) {
+    const on = list.querySelector('[aria-selected="true"], [aria-current]');
+    if (on && list.scrollWidth > list.clientWidth + 1) list.scrollLeft = on.offsetLeft - list.offsetLeft - (list.clientWidth - on.offsetWidth) / 2;
+  }
+  function strips() {
+    for (const list of document.querySelectorAll(".mk-tabs, .fd-tabs, .mc-tabs, .fl-tabs")) {
+      if (list.dataset.lx) continue;
+      list.dataset.lx = "1";
+      centre(list);
+      if (window.MutationObserver) new MutationObserver(() => centre(list)).observe(list, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
+    }
+  }
+  addEventListener("load", strips);
+  addEventListener("resize", () => { for (const list of document.querySelectorAll("[data-lx]")) centre(list); });
+
   let lampAt = 0;
   const lampSoon = () => { clearTimeout(lampAt); lampAt = setTimeout(lampOn, 120); };
   addEventListener("resize", lampSoon);
   addEventListener("load", lampSoon);
   if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.getElementById("flowsMain") || document.body, { childList: true, subtree: true });
 
-  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, beam, point, fade, clip, nextId, fig, rule, spark, spectrum, fam, toneOf, hue, hot, clamp, f1 });
+  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, halo, beam, point, fade, clip, nextId, fig, rule, spark, spectrum, emission, fam, toneOf, hue, hot, ink, rgba, clamp, f1 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
 })();

@@ -466,7 +466,8 @@
     { key: "w52", label: "52w", title: "Position in the 52-week range", sort: { first: "desc", get: (row) => num(row.w52) }, cell: (row) => cellText(F.pct(num(row.w52), 0)) },
   ];
 
-  const COLS = WATCH ? WATCH_COLS : SIDE_COLS;
+  const LB = !WATCH && UI.luxBoard ? UI.luxBoard : null;
+  const COLS = WATCH ? WATCH_COLS : LB ? LB.columns(SIDE_COLS, { rows: () => st.rows, horizon: () => st.horizon, convictionTitle }) : SIDE_COLS;
   const shownCols = () => COLS.filter((c) => !c.optional || st.hasIdea);
 
   const EXTRA_SORTS = WATCH ? [] : [
@@ -938,6 +939,7 @@
           (known.length - shortG) + " are long gamma, where hedging damps them. A hedging state, not a direction.",
       }),
     });
+    st.dials = { side, rows, scored, cleared, fresh: mem.rows === "warm" ? fresh : null, median: med, net: sum, gross, known: known.length, shortG };
     return [clearedChip, newChip, scoreChip, premChip, gammaChip];
   }
 
@@ -996,6 +998,7 @@
     const p = st.payload;
     if (!p || !st.rows.length) { hero.replaceChildren(...heroSk); return; }
     hero.replaceChildren(UI.chips(WATCH ? watchHero(p, st.rows) : sideHero(p, st.rows), "Summary"));
+    if (LB) LB.dials(hero, st.dials);
   }
 
   const COLUMN_NOTES = WATCH ? [
@@ -1547,7 +1550,7 @@
       held.clear();
       if (st.livePx) { st.livePx = false; paintBoardMeta(); }
       if (!streamed) pollLive(6e4);
-      refresh(["t", "px"], true);
+      refresh(["t", "px", "chg", "cls"], true);
       return;
     }
     let wait = Math.max(60, num(live.fresh && live.fresh.cadenceS) || 300) * 1000;
@@ -1578,7 +1581,7 @@
       if (live.fresh && typeof live.fresh.readAt === "string") UI.freshness({ readAt: live.fresh.readAt, live: true, source: "strips" });
     }
     if (!touched.size) return;
-    refresh(["t", "px"], true, touched);
+    refresh(["t", "px", "chg", "cls"], true, touched);
     if (streamed && !calm.matches) flash(touched);
   }
 
