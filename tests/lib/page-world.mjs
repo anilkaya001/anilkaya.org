@@ -7,6 +7,7 @@ import { liveEntry, phaseView } from "../../shared/flows-live-worker.js";
 import { phaseAt, expectedNightlySession, freshHeaders } from "../../shared/flows-freshness.js";
 import { realisticWorld, respondWith } from "./sfc-render-world.mjs";
 import { payloadFor as voldeskPayload } from "./voldesk-world.mjs";
+import { buildField } from "../../shared/flows-field-layout.js";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".txt": "text/plain" };
@@ -66,6 +67,7 @@ function answer(route, u) {
     case "market": case "events": case "scoretrack": case "meta": case "flowalerts": case "pulse": case "news":
     case "political": case "positioning": case "unusual": case "movers": case "universe": case "regime": case "ideas": case "focus": case "roster": case "record": case "brief":
       return emitted(route) || { status: "pending" };
+    case "field": return buildField({ relations: emitted("relations"), universe: emitted("universe") });
     case "sectors": return emitted("sector-trix") || { status: "pending", rows: [] };
     case "sector-premium": return emitted("sector-premium") || { status: "pending", sectors: [] };
     case "card": return emitted("card-" + q.get("t")) || { status: "pending" };

@@ -333,7 +333,7 @@
   function seat() {
     const i = S.sel >= 0 ? S.sel : S.rest;
     if (i === undefined || i < 0) { cursor.hidden = true; return; }
-    const r = Math.max(12, S.look.rad[i] * S.v.k + 3), x = S.v.toX(S.spot.x[i]), y = S.v.toY(S.spot.y[i]);
+    const r = Math.max(COARSE.matches ? 22 : 12, S.look.rad[i] * S.v.k + 3), x = S.v.toX(S.spot.x[i]), y = S.v.toY(S.spot.y[i]);
     cursor.hidden = false;
     cursor.style.width = cursor.style.height = r * 2 + "px";
     cursor.style.transform = "translate(" + (x - r).toFixed(1) + "px," + (y - r).toFixed(1) + "px)";

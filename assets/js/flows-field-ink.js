@@ -29,7 +29,7 @@
   }
 
   function sectorSizes(c, S, small) {
-    const font = S.font(600, small ? 13 : S.W >= 2000 ? 21 : 17), sub = S.font(500, small ? 11.5 : S.W >= 2000 ? 15 : 13);
+    const font = S.font(600, small ? 13 : S.W >= 2000 ? 22 : 17), sub = S.font(500, small ? 11.5 : S.W >= 2000 ? 15 : 13);
     return S.field.sectors.map((name) => ({ w: Math.max(width(c, font, small ? SHORT[name] || name : name), width(c, sub, "00 names")), h: small ? 29 : S.W >= 2000 ? 44 : 37 }));
   }
 
@@ -96,7 +96,7 @@
     }
 
     if (L.far > 0.02) for (const q of S.sectorAt) {
-      const name = small ? SHORT[f.sectors[q.s]] || f.sectors[q.s] : f.sectors[q.s], fs = small ? 13 : big ? 21 : 17, head = S.font(600, fs), sub = S.font(500, small ? 11.5 : big ? 15 : 13), value = S.filter ? null : S.sectorValue[q.s], text = S.sectorSaid[q.s], { w, h } = q, x = v.toX(q.x) - w / 2, y = v.toY(q.y) - h / 2;
+      const name = small ? SHORT[f.sectors[q.s]] || f.sectors[q.s] : f.sectors[q.s], fs = small ? 13 : big ? 22 : 17, head = S.font(600, fs), sub = S.font(500, small ? 11.5 : big ? 15 : 13), value = S.filter ? null : S.sectorValue[q.s], text = S.sectorSaid[q.s], { w, h } = q, x = v.toX(q.x) - w / 2, y = v.toY(q.y) - h / 2;
       items.push({ key: "s" + q.s, kind: "sector", must: true, w, h, at: SHIFTS.map(([dx, dy]) => [x + dx, y + dy]), paint: (o) => {
         const a = L.far * (kin ? 0.45 : 1), nw = width(c, head, name), left = v.toX(q.x) < W * 0.36, right = v.toX(q.x) > W * 0.64, sit = (tw) => (left ? o.x + w - tw : right ? o.x : o.x + (w - tw) / 2), tw = text ? width(c, sub, text) : 0;
         say(sit(nw), o.y + fs - 2, name, head, S.ink.l2, a);
