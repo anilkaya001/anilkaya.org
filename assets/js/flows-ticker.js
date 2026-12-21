@@ -1038,7 +1038,8 @@
     const over = () => railEl.scrollHeight > railEl.clientHeight + 1;
     const dis = railEl.querySelector(".ft-dis");
     if (dis) dis.classList.remove("is-cut");
-    let n = 8;
+    const most = UI.lux ? 14 : 8;
+    let n = most;
     ts.forEach((el) => set(el, n));
     while (n > 2 && over()) { n--; ts.forEach((el) => set(el, n)); }
     if (over() && dis) dis.classList.add("is-cut");
@@ -1047,7 +1048,7 @@
       more = false;
       for (const el of ts) {
         const cur = Number(el.style.getPropertyValue("--claim-lines"));
-        if (cur >= 8) continue;
+        if (cur >= most) continue;
         set(el, cur + 1);
         if (over()) set(el, cur); else more = true;
       }

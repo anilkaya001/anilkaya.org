@@ -276,7 +276,7 @@
 
   function loadPrices() {
     const live = drawn.filter((d) => d.t && d.trk && d.trk.isConnected);
-    const names = [...new Set(live.map((d) => d.t))].sort().slice(0, 30);
+    const names = LX ? [...new Set(live.map((d) => d.t))].slice(0, 30).sort() : [...new Set(live.map((d) => d.t))].sort().slice(0, 30);
     const need = names.filter((t) => !PRICE.map.has(t) && !PRICE.why.has(t));
     for (const d of live) priceInto(d);
     if (!need.length || PRICE.asking) return;
@@ -287,6 +287,7 @@
         PRICE.failed = false;
         for (const [t, v] of Object.entries(body.names)) if (v && Array.isArray(v.c) && v.c.length > 1) PRICE.map.set(t, v);
         for (const [t, why] of Object.entries(body.absent || {})) PRICE.why.set(t, String(why));
+        if (LX) for (const d of live) if (!names.includes(d.t)) PRICE.why.set(d.t, "unasked");
       }
       for (const d of drawn) priceInto(d);
     });
