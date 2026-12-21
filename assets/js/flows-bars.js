@@ -387,7 +387,7 @@
     }
 
     function size() {
-      const r = plot.getBoundingClientRect();
+      const r = (LUX && !canvas.hidden ? canvas : plot).getBoundingClientRect();
       if (!(r.width > 0 && r.height > 0)) return false;
       const dpr = Math.min(3, window.devicePixelRatio || 1);
       const own = S.inds.filter((x) => x.spec.pane === "own" && x.data).length;
@@ -512,19 +512,19 @@
       if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) tag(F.px(fr.last.v, fr.dp), fr.last.y, fr.last.up ? C.up : C.down, C.ground);
       let cp = null;
       if (at !== null) {
-        const x = Math.round(L.x0 + (at + 0.5 - S.view.from) * fr.px) + 0.5;
+        const x = Math.round(L.x0 + (at + 0.5 - S.view.from) * fr.px) + 0.5, card = LUX ? UI.cssVar("--lx-ink") : C.soft, on = LUX ? UI.cssVar("--lx-solid") : C.ground;
         line(x, 0, x, bottom, C.soft, [4, 4]);
         if (!S.keyed && S.cross.y !== null && S.cross.y >= L.price.y0 && S.cross.y <= L.price.y1) {
           const v = fr.dom[1] - ((S.cross.y - L.price.y0) / (L.price.y1 - L.price.y0)) * (fr.dom[1] - fr.dom[0]);
           cp = v;
           line(L.x0, Math.round(S.cross.y) + 0.5, L.x1, Math.round(S.cross.y) + 0.5, C.soft, [4, 4]);
-          tag(F.px(v, fr.dp), S.cross.y, C.soft, C.ground);
+          tag(F.px(v, fr.dp), S.cross.y, card, on);
         }
         const text = b.unit === "day" ? dayText(b.t[at]) : F.time(b.t[at] * 1000, false) || "";
         ctx.font = font;
         const tw = ctx.measureText(text).width + 12, tx = Math.min(L.x1 - tw / 2, Math.max(tw / 2, x));
-        ctx.fillStyle = C.soft; ctx.fillRect(tx - tw / 2, bottom + 2, tw, GEO.FOOT - 4);
-        ctx.fillStyle = C.ground; ctx.textAlign = "center"; ctx.fillText(text, tx, bottom + GEO.FOOT / 2 + 1);
+        ctx.fillStyle = card; ctx.fillRect(tx - tw / 2, bottom + 2, tw, GEO.FOOT - 4);
+        ctx.fillStyle = on; ctx.textAlign = "center"; ctx.fillText(text, tx, bottom + GEO.FOOT / 2 + 1);
       }
       readout(shownAt);
       if (cp !== S.crossPx) { S.crossPx = cp; if (onCross) try { onCross(cp); } catch (e) { console.error("flows-bars: cross listener failed", e); } }

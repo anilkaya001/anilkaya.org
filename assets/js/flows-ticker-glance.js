@@ -1007,6 +1007,10 @@
     gaps.sort((a, b) => a - b);
     const step = gaps.length ? gaps[gaps.length >> 1] : null, near = i >= 0 && step !== null && Math.abs(K - xp.strikes[i]) <= 1.5 * step;
     const parts = ["Strike " + F.px(K), iv !== null ? "IV " + F.pct(iv, 1) : "IV " + DASH];
+    if (LUX) {
+      const at = i >= 0 ? F.px(xp.strikes[i], xp.strikes[i] % 1 ? 1 : 0) : "";
+      return [parts[1], i < 0 || !row.gamma ? null : !near ? "no strike near" : g === null ? "gamma " + DASH + " at " + at : "gamma " + GSIGN[Math.sign(g)] + gammaWord(xp, Math.abs(g)) + " at " + at, m.S === null ? null : F.pct(K / m.S - 1, 1, true) + " from spot"].filter(Boolean).join(MID);
+    }
     if (i >= 0 && row.gamma && !near) parts.push("gamma " + DASH + ", no strike near this price");
     else if (i >= 0 && row.gamma) parts.push("gamma " + (g === null ? DASH + (row.live ? " (not in the live read)" : " (not returned)") : GSIGN[Math.sign(g)] + gammaWord(xp, Math.abs(g)) + (row.live ? " live" : "")) + " at the " + F.px(xp.strikes[i], xp.strikes[i] % 1 ? 1 : 0) + " strike");
     if (m.S !== null) parts.push(F.pct(K / m.S - 1, 1, true) + " from spot");
