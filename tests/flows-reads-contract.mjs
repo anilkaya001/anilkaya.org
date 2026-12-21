@@ -21,6 +21,7 @@ import { flowsPositioningRows } from "../server/routes/flows-positioning.js";
 import { flowsEventRiskRows, EVENTRISK_ROW_CEILING } from "../server/routes/flows-eventrisk.js";
 import { flowsFlowlabRows } from "../server/routes/flows-flowlab.js";
 import { flowsBarsRows } from "../server/routes/flows-bars.js";
+import { flowsFieldRows, FIELD_ROW_CEILING } from "../server/routes/flows-field.js";
 import { createRouter } from "../server/router.js";
 import { flowsFallRows, FALL_DAYS_ROW_CEILING, FALL_DAY_ROW_CEILING, FALL_RECORD_ROW_CEILING, FALL_REPEAT_ROW_CEILING } from "../server/routes/flows-fall.js";
 
@@ -822,10 +823,11 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const getPos = await client(f.D1, { FLOWS_POSITIONING: "on" });
   const getBars = await client(f.D1, { FLOWS_BARS: "on", UW_API_KEY: "stub-uw-key", UW_BASE: "http://vendor.test" });
   const getTools = await client(f.D1, { FLOWS_ASK_TOOLS: "rule" });
+  const getField = await client(f.D1, { FLOWS_FIELD: "on" });
   const getOwnerVendor = await client(f.D1, { UW_API_KEY: "stub-uw-key", UW_BASE: "http://vendor.test", FLOWS_RT_USERS: FIXTURE_ROSTER[0] });
-  const cost = async (path, { init, vendor = false, owner = false, coverage = false, book = false, lab = false, labOpen = false, labShut = false, labCorr = false, funds = false, pos = false, ownerVendor = false, bars = false, tools = false } = {}) => {
+  const cost = async (path, { init, vendor = false, owner = false, coverage = false, book = false, lab = false, labOpen = false, labShut = false, labCorr = false, funds = false, pos = false, ownerVendor = false, bars = false, tools = false, field = false } = {}) => {
     const n = f.trips.length;
-    const r = await (tools ? getTools : bars ? getBars : ownerVendor ? getOwnerVendor : pos ? getPos : funds ? getFunds : labCorr ? getLabCorr : labOpen ? getLabOpen : labShut ? getLabShut : lab ? getLab : book ? getBook : coverage ? getCoverage : owner ? getOwner : vendor ? getVendor : get)(path, init);
+    const r = await (field ? getField : tools ? getTools : bars ? getBars : ownerVendor ? getOwnerVendor : pos ? getPos : funds ? getFunds : labCorr ? getLabCorr : labOpen ? getLabOpen : labShut ? getLabShut : lab ? getLab : book ? getBook : coverage ? getCoverage : owner ? getOwner : vendor ? getVendor : get)(path, init);
     return { rows: f.rowsRead(n), trips: f.trips.length - n, status: r.res.status };
   };
   const CEILING = [
@@ -867,6 +869,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/eventrisk?part=sectors", EVENTRISK_ROW_CEILING, { owner: true }],
     ["/api/flows/eventrisk?t=NVDA", EVENTRISK_ROW_CEILING, { owner: true }],
     ["/api/flows/eventrisk?part=quote&t=NVDA", 0, { ownerVendor: true }],
+    ["/api/flows/field", FIELD_ROW_CEILING, { field: true }],
     ["/api/flows/bars?t=NVDA&tf=1d", 0, { bars: true }],
     ["/api/flows/bars?t=NVDA&tf=5m", 0, { bars: true }],
     ["/api/flows/flowlab/screen?preset=premium", 0, { lab: true }],
@@ -913,7 +916,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const source = workerSource();
   expect(source, /path === "(\/api\/flows\/[a-z-]+)"/, { min: 3, why: "the Flows routes not yet in the table are declared in the Worker chain" });
   const stub = new Proxy({}, { get: () => () => null });
-  const routerPaths = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsIngestRows(stub), flowsReadyRows(stub), flowsPipelineRows(stub), flowsOpsRows(stub), flowsLedgerRows(stub), flowsVoldeskRows(stub), flowsFlowlabRows(stub), flowsPositioningRows(stub), flowsEventRiskRows(stub), flowsBarsRows(stub), flowsFallRows(stub))
+  const routerPaths = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsIngestRows(stub), flowsReadyRows(stub), flowsPipelineRows(stub), flowsOpsRows(stub), flowsLedgerRows(stub), flowsVoldeskRows(stub), flowsFlowlabRows(stub), flowsPositioningRows(stub), flowsEventRiskRows(stub), flowsBarsRows(stub), flowsFieldRows(stub), flowsFallRows(stub))
     .rows.map((r) => r.path).filter((path) => path.startsWith("/api/flows/"));
   ok(routerPaths.length >= 24 && routerPaths.every((path) => /^\/api\/flows\/[a-z-]+(?:\/[a-z-]+)?$/.test(path)), "the router table holds the flows-read, flows-desk, flows-ai, ingest, ready and ops families: " + routerPaths.length + " rows");
   ok(routerPaths.includes("/api/flows/ready") && routerPaths.includes("/api/flows/ops"), "and the ready and ops routes are among them, so neither can escape the enumeration");

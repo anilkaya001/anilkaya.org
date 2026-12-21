@@ -175,43 +175,13 @@
     .fd-tabs { corner-shape: superellipse(1.6); border-radius: 15.6px; }
     .fd-tabs button { corner-shape: superellipse(1.6); border-radius: 11.7px; }
     .fd-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .fld-say::before, .fld-key::before { corner-shape: superellipse(1.6); border-radius: 18.2px; }
-    .fld-cur { corner-shape: round; border-radius: 50%; }
-    .fld .fld-cur:focus-visible { corner-shape: round; border-radius: 50%; }
-    .fld-ib { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .fld-find { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .fld-hits { corner-shape: superellipse(1.6); border-radius: 18.2px; }
-    .fld-hit { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .fld-key-h button { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .fld-th { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .fld-th::before { corner-shape: superellipse(1.6); border-radius: 1.3px; }
-    .fld-key-n button { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .fld-zoom { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .fld-zoom button { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .fld-time { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .fld-play { corner-shape: round; border-radius: 50%; }
-    .fld-clock button { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .fld-track::after { corner-shape: superellipse(1.6); border-radius: 1.3px; }
-    .fld-track:has(input:focus-visible) { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .fld-peek { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .fld-pk-x { corner-shape: round; border-radius: 50%; }
-    .fld-m { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .fld-m i { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .fld-m i::after { corner-shape: superellipse(1.6); border-radius: 1.95px; }
-    .fld-p { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .fld-p i { corner-shape: superellipse(1.6); border-radius: 1.95px; }
-    .fld-open { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .fld-wait button { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .fld[data-view="list"] .fld-list { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .fld-pct { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .fld-pct::after { corner-shape: superellipse(1.6); border-radius: 1.95px; }
-    .fld-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .fld-dlg .link { corner-shape: superellipse(1.6); border-radius: 7.8px; }
+    .fld-hit, .fld-m, .fld-p, .fld-track:has(input:focus-visible), .fld-key button:not(.fld-th), .fld-clock button, .fld-dlg .link { corner-shape: superellipse(1.6); border-radius: 7.8px; }
+    .fld-ib, .fld-find, .fld-zoom, .fld-zoom button, .fld-open, .fld-wait button { corner-shape: superellipse(1.6); border-radius: 13px; }
+    .fld-time, .fld-peek, .fld-hits, .fld-list, .fld-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
+    .fld-cur, .fld .fld-cur:focus-visible, .fld-play, .fld-pk-x { corner-shape: round; border-radius: 50%; }
     @media (max-width: 859.98px) {
       .fld-peek { corner-shape: superellipse(1.6); border-radius: 28.6px 28.6px 0px 0px; }
-      .fld-peek::before { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-      .fld-p { corner-shape: superellipse(1.6); border-radius: 13px; }
-      .fld[data-view="list"] .fld-list { corner-shape: round; border-radius: 0px; }
+      .fld-list { corner-shape: round; border-radius: 0px; }
     }
     .fl-tk input { corner-shape: superellipse(1.6); border-radius: 13px; }
     .fl-ibtn { corner-shape: superellipse(1.6); border-radius: 13px; }
@@ -1027,46 +997,16 @@
     #evWeek :focus-visible { --g2-o: -2px; }
     .fd-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
     .fld button:focus-visible, .fld input:focus-visible, .fld a:focus-visible, .fld-dlg button:focus-visible { --g2-o: 2px; }
-    .fld-say::before, .fld-key::before { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
-    .fld-cur { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .fld .fld-cur:focus-visible { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .fld-hit, .fld-m, .fld-p, .fld-track:has(input:focus-visible), .fld-key button:not(.fld-th), .fld-clock button, .fld-dlg .link { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
+    .fld-ib, .fld-find, .fld-zoom, .fld-zoom button, .fld-open, .fld-wait button { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    .fld-time, .fld-peek, .fld-hits, .fld-list, .fld-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
+    .fld-cur, .fld .fld-cur:focus-visible, .fld-play, .fld-pk-x { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .fld .fld-cur:focus-visible { --g2-o: 5px; }
-    .fld-ib { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .fld-find { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .fld-find:focus-within { --g2-o: 1px; }
-    .fld-hits { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
-    .fld-hit { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .fld-key-h button { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .fld-th { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .fld-th::before { border-radius: 0.9072px; --g2-k: initial; --g2-f: initial; }
-    .fld-key-n button { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .fld-zoom { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .fld-zoom button { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .fld-time { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .fld-play { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .fld-clock button { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .fld-track::after { border-radius: 0.9072px; --g2-k: initial; --g2-f: initial; }
-    .fld-track:has(input:focus-visible) { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
     .fld-track:has(input:focus-visible) { --g2-o: 3px; }
-    .fld-peek { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .fld-pk-x { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .fld-m { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .fld-m i { border-radius: 1.3957px; --g2-k: initial; --g2-f: initial; }
-    .fld-m i::after { border-radius: 1.3608px; --g2-k: initial; --g2-f: initial; }
-    .fld-p { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .fld-p i { border-radius: 1.0468px; --g2-k: initial; --g2-f: initial; }
-    .fld-open { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .fld-wait button { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .fld[data-view="list"] .fld-list { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .fld-pct { border-radius: 1.3957px; --g2-k: initial; --g2-f: initial; }
-    .fld-pct::after { border-radius: 1.3608px; --g2-k: initial; --g2-f: initial; }
-    .fld-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .fld-dlg .link { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
     @media (max-width: 859.98px) {
       .fld-peek { border-radius: min(19.9585px, 34.8925%) min(19.9585px, 34.8925%) 0px 0px; --g2-k: shape(from 0 min(28.6px, 50%), curve to min(5.8457px, 10.2198%) min(5.8457px, 10.2198%) with 0 min(21.0556px, 36.8105%) / 0 min(11.6914px, 20.4396%), curve to min(28.6px, 50%) 0 with min(11.6914px, 20.4396%) 0 / min(21.0556px, 36.8105%) 0, hline to calc(100% - min(28.6px, 50%)), curve to calc(100% - min(5.8457px, 10.2198%)) min(5.8457px, 10.2198%) with calc(100% - min(21.0556px, 36.8105%)) 0 / calc(100% - min(11.6914px, 20.4396%)) 0, curve to 100% min(28.6px, 50%) with 100% min(11.6914px, 20.4396%) / 100% min(21.0556px, 36.8105%), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to 0px, curve to calc(0px * 0.204396) calc(100% - calc(0px * 0.204396)) with calc(0px * 0.73621) 100% / calc(0px * 2 * 0.204396) 100%, curve to 0 calc(100% - 0px) with 0 calc(100% - calc(0px * 2 * 0.204396)) / 0 calc(100% - calc(0px * 0.73621)), close); --g2-f: -2px; }
-      .fld-peek::before { border-radius: 1.3957px; --g2-k: initial; --g2-f: initial; }
-      .fld-p { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-      .fld[data-view="list"] .fld-list { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
+      .fld-list { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
     }
     .fl button:focus-visible, .fl a:focus-visible, .fl input:focus-visible, .fl-dlg button:focus-visible, .dr-sheet button:focus-visible, .dr-sheet a:focus-visible, .fl-dot:focus-visible { --g2-o: 2px; }
     #flPresetB :focus-visible, #flRank :focus-visible { --g2-o: -2px; }
@@ -2085,7 +2025,7 @@
     .ft-gchart { --g2-k: initial !important; --g2-f: initial !important; }
   }
   @scope (.flows-body[data-design="2"]) to (svg > *) {
-    .ak-a, .ak-ask-row, .ak-asked, .ak-compose.ui-card .ak-ask-row, .ak-dock-panel, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile-b, .ak-tile:has(> .ak-tile-tags), .ak-typing, .bd-dlg, .bd-map-plot, .btn, .dk-bp-f, .dk-sc-dialog, .dr-sheet, .ds-mod, .er-chip, .er-sheet, .f2-pane, .fb-dlg, .fd-body:empty, .fd-dlg, .fe-col:not(.fe-labels), .fl-dlg, .fl-tile, .fld-dlg, .fld-hits, .fld-key::before, .fld-peek, .fld-say::before, .fld-time, .fld[data-view="list"] .fld-list, .flows-auth__card, :where(:scope).flows-body .flows-auth__card, :where(:scope).flows-body .flows-form input, :where(:scope).flows-body .flows-submit, :where(:scope).flows-body.has-rail > .fx-side, .ft-gchart, .ft-rail, .ft-sheet, .ft-strip, .ftg-card, .fv2-destination, .fx-bar .ui-fresh, .fx-doc > section, .fx-doc-term, .fx-doc:not(:has(> section, > .fx-doc-list)), .hm-kpi, .hm-stage .hm-hero-chips .ui-gchip, .hm-stage[data-bento] > .hm-hero, .mc-hero, .pos-hero, .st-tiles, .ui-card, .ui-pop, :is(.bd-hero, .fd-chips) .ui-chips, dialog, :where(:scope):is(.flows-body[data-design="2"]).has-rail > .fx-side, :where(:scope):is(.flows-body[data-design="2"])[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, :where(:scope).flows-body[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, .flows-signout, .fm-btn, .fm-dlg, .fn-slot, .fn-stage, .ft-claim, .ft-glance[data-glance="on"] .ft-chips .ui-gchip, .ft-idea, .ft-ml-row, .fx-index a, .fx-out button, .hm-ask, .hm-cell, .hm-mlead, .hm-news-open, .hm-sheet, .hm-sheet-x, .hm-stage .hm-hero-in::after, .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-open, .hm-stage > .hm-mod, .hm-stage > .hm-verdict, .lv-b, .mc-cell, .mc-dlg, .mc-tile, .mk-fl-stage, .mk-gt, .mk-hero, .mk-pop, .mk-rv-stage, .mk-tm, .mv-dlg, .mv-note, .mv-panel, .nm-dlg, .nn-calc, .orc-band-c, .orc-card, .orc-home-i, .orc-pill, .orc-restore, .orc-sheet, .orc-toast, .pl-dlg, .pl-note, .pl-panel, .pos-cp, .pos-dlg, .pos-kpi, .rt-dlg, .rt-panel, .sf-checks, .sf-dlg, .sf-note, .st-dlg, .st-tile, .tl .dk-suggest, .tl .tl-tile, .tl-find, .tl-stripw::before, .ui-chips, .ui-defer, .ui-fresh, .ui-logo, .ui-pal, .ui-silent, .ui-tile, .vm .vm-tog, .wf-btn, .wf-dlg, .wf-dnn, .wf-go, .wf-k, .wf-live, .wf-lv1, .wf-more, .wf-nn, .wf-pc, .wf-pday { clip-path: var(--g2-k); }
+    .ak-a, .ak-ask-row, .ak-asked, .ak-compose.ui-card .ak-ask-row, .ak-dock-panel, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile-b, .ak-tile:has(> .ak-tile-tags), .ak-typing, .bd-dlg, .bd-map-plot, .btn, .dk-bp-f, .dk-sc-dialog, .dr-sheet, .ds-mod, .er-chip, .er-sheet, .f2-pane, .fb-dlg, .fd-body:empty, .fd-dlg, .fe-col:not(.fe-labels), .fl-dlg, .fl-tile, .fld-dlg, .fld-hits, .fld-list, .fld-peek, .fld-time, .flows-auth__card, :where(:scope).flows-body .flows-auth__card, :where(:scope).flows-body .flows-form input, :where(:scope).flows-body .flows-submit, :where(:scope).flows-body.has-rail > .fx-side, .ft-gchart, .ft-rail, .ft-sheet, .ft-strip, .ftg-card, .fv2-destination, .fx-bar .ui-fresh, .fx-doc > section, .fx-doc-term, .fx-doc:not(:has(> section, > .fx-doc-list)), .hm-kpi, .hm-stage .hm-hero-chips .ui-gchip, .hm-stage[data-bento] > .hm-hero, .mc-hero, .pos-hero, .st-tiles, .ui-card, .ui-pop, :is(.bd-hero, .fd-chips) .ui-chips, dialog, :where(:scope):is(.flows-body[data-design="2"]).has-rail > .fx-side, :where(:scope):is(.flows-body[data-design="2"])[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, :where(:scope).flows-body[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, .flows-signout, .fm-btn, .fm-dlg, .fn-slot, .fn-stage, .ft-claim, .ft-glance[data-glance="on"] .ft-chips .ui-gchip, .ft-idea, .ft-ml-row, .fx-index a, .fx-out button, .hm-ask, .hm-cell, .hm-mlead, .hm-news-open, .hm-sheet, .hm-sheet-x, .hm-stage .hm-hero-in::after, .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-open, .hm-stage > .hm-mod, .hm-stage > .hm-verdict, .lv-b, .mc-cell, .mc-dlg, .mc-tile, .mk-fl-stage, .mk-gt, .mk-hero, .mk-pop, .mk-rv-stage, .mk-tm, .mv-dlg, .mv-note, .mv-panel, .nm-dlg, .nn-calc, .orc-band-c, .orc-card, .orc-home-i, .orc-pill, .orc-restore, .orc-sheet, .orc-toast, .pl-dlg, .pl-note, .pl-panel, .pos-cp, .pos-dlg, .pos-kpi, .rt-dlg, .rt-panel, .sf-checks, .sf-dlg, .sf-note, .st-dlg, .st-tile, .tl .dk-suggest, .tl .tl-tile, .tl-find, .tl-stripw::before, .ui-chips, .ui-defer, .ui-fresh, .ui-logo, .ui-pal, .ui-silent, .ui-tile, .vm .vm-tog, .wf-btn, .wf-dlg, .wf-dnn, .wf-go, .wf-k, .wf-live, .wf-lv1, .wf-more, .wf-nn, .wf-pc, .wf-pday { clip-path: var(--g2-k); }
     :focus-visible { outline-offset: var(--g2-f, var(--g2-o)) !important; }
   }
 }
