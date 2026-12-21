@@ -36,6 +36,10 @@
     return c;
   }
   const css = (name, a = 1) => { const c = rgb(name); return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + (c[3] * a).toFixed(3) + ")"; };
+  const heat = (name, t, a = 1) => {
+    const p = rgb(name), q = rgb(name + "-high"), k = 0.3 + 0.7 * clamp(t, 0, 1);
+    return "rgba(" + [0, 1, 2].map((i) => Math.round(q[i] + (p[i] - q[i]) * k)).join(",") + "," + a.toFixed(3) + ")";
+  };
   const font = (px, weight = 400) => weight + " " + px + "px " + (UI.cssVar("--font-text") || "sans-serif");
   const size = (name, fallback) => parseFloat(UI.cssVar(name)) || fallback;
   const path = (pts) => {
@@ -282,7 +286,7 @@
           const d = steps[k][i];
           if (!fin(d) || !d) continue;
           const a = Math.pow(clamp(Math.abs(d) / most, 0, 1), 0.72), x0 = x(o.t[i - 1]), w = Math.max(1, x(o.t[i]) - x0 - 0.8), hh = Math.max(1.5, tall * (0.2 + 0.8 * a));
-          g.fillStyle = css(d > 0 ? "--lx-jade" : "--lx-ember", 0.08 + 0.92 * a);
+          g.fillStyle = heat(d > 0 ? "--lx-jade" : "--lx-ember", a, 0.12 + 0.88 * a);
           g.fillRect(x0, mid - hh / 2, w, hh);
         }
         text(g, r.k, 0, mid + px * 0.36, { px, c: "--label-2", halo: false });
@@ -303,35 +307,89 @@
   }
 
   function year(host, first) {
-    let o = first, cur = -1, geo = null;
-    const box = h("button", { type: "button", class: "lx-year" });
+    let o = first, cur = -1, geo = null, open = false;
+    const box = h("button", { type: "button", class: "lx-year", "aria-pressed": "false" });
     const cap = h("span", { class: "lx-year-c" }), side = h("span", { class: "lx-year-c lx-year-r" });
-    const plot = h("span", { class: "lx-year-p" });
+    const plot = h("span", { class: "lx-year-p" }), live = h("span", { class: "visually-hidden", "aria-live": "polite" });
     box.append(plot, cap, side);
-    host.append(box);
+    host.append(box, live);
+    const tone = (v) => (v < 0 ? "--lx-ember" : "--lx-jade");
+    const index = (g, W, top, foot, bw) => {
+      const v = o.days.map((d) => d.close), have = v.filter(fin), lo = Math.min(...have), hi = Math.max(...have), px = size("--lx-1", 11);
+      const y = (c) => foot - 4 - ((c - lo) / (hi - lo || 1)) * (foot - 4 - top - px - 6), pts = [];
+      v.forEach((c, i) => { if (fin(c)) pts.push([(i + 0.5) * bw, y(c)]); });
+      const line = path(pts), fill = new Path2D(line), a = pts[0], z = pts[pts.length - 1];
+      fill.lineTo(z[0], foot); fill.lineTo(a[0], foot); fill.closePath();
+      const wash = g.createLinearGradient(0, top, 0, foot);
+      wash.addColorStop(0, css("--lx-ice", 0.3)); wash.addColorStop(0.55, css("--lx-ice-high", 0.16)); wash.addColorStop(1, css("--lx-ice-deep", 0));
+      g.fillStyle = wash; g.fill(fill);
+      g.lineWidth = 1.5; g.lineJoin = "round"; g.strokeStyle = css("--lx-ink"); g.stroke(line);
+      g.fillStyle = css("--lx-ink"); g.beginPath(); g.arc(z[0], z[1], 2.4, 0, 7); g.fill();
+      const name = o.index + " " + F.px(have[have.length - 1], 2);
+      g.font = font(px);
+      const room = W - g.measureText(name).width - 6, crest = Math.min(...pts.filter((p) => p[0] >= room).map((p) => p[1]));
+      text(g, name, W, Math.max(top + px, crest - 7), { px, a: "right", c: "--label-1", deep: true });
+      return (i) => (fin(v[i]) ? [(i + 0.5) * bw, y(v[i])] : null);
+    };
     const cv = surface(plot, "", (g, W, H) => {
       const n = o.days.length;
       if (!n) return;
-      const top = Math.max(...o.days.map((d) => Math.abs(d.net))) || 1, bw = W / n, mid = H / 2, w = Math.max(1, bw * 0.62);
+      const px = size("--lx-1", 11), tall = open && H > 84, foot = tall ? H - px - 7 : H, high = tall ? Math.round((foot) * 0.38) : H, two = tall && Boolean(o.index), mid = tall && !two ? foot / 2 : foot - high / 2, half = (tall && !two ? foot : high) / 2 - 1;
+      const top = Math.max(...o.days.map((d) => Math.abs(d.net))) || 1, bw = W / n, w = Math.max(1, bw * 0.62);
       geo = { bw, n };
+      if (tall) {
+        let last = -99, month = "";
+        o.days.forEach((d, i) => {
+          const m = d.d.slice(0, 7), x = i * bw;
+          if (m === month) return;
+          month = m;
+          if (!i || x - last < 46 || x > W - 28) return;
+          last = x;
+          g.fillStyle = css("--sep"); g.fillRect(Math.round(x), 0, 1, foot);
+          text(g, F.day(d.d).split(" ")[0], x + 4, H - 2, { px, halo: false });
+        });
+      }
+      const at = two ? index(g, W, 0, foot - high - 6, bw) : null;
       o.days.forEach((d, i) => {
-        const tall = Math.max(1, Math.pow(Math.abs(d.net) / top, 0.8) * (H / 2 - 1)), x = i * bw + (bw - w) / 2, last = i === n - 1, on = i === cur;
-        g.fillStyle = last || on ? css("--lx-ink") : css(d.net < 0 ? "--lx-ember" : "--lx-jade", 0.78);
-        g.fillRect(x, d.net < 0 ? mid : mid - tall, last ? Math.max(2, w) : w, tall);
+        const size1 = Math.pow(Math.abs(d.net) / top, 0.8), long = Math.max(1, size1 * half), x = i * bw + (bw - w) / 2, last = i === n - 1, on = i === cur;
+        g.fillStyle = last || on ? css("--lx-ink") : heat(tone(d.net), size1, 0.62 + 0.34 * size1);
+        g.fillRect(x, d.net < 0 ? mid : mid - long, last ? Math.max(2, w) : w, long);
       });
       g.fillStyle = css("--sep-strong"); g.fillRect(0, Math.round(mid), W, 1);
+      if (tall && cur >= 0) {
+        const x = (cur + 0.5) * bw, p = at && at(cur);
+        g.fillStyle = css("--label-1", 0.4); g.fillRect(Math.round(x), 0, 1, foot);
+        if (p) { g.fillStyle = css("--lx-ink"); g.beginPath(); g.arc(p[0], p[1], 3, 0, 7); g.fill(); }
+      }
     });
+    const dayOf = (d) => F.day(d.d) + ", " + d.d.slice(0, 4), worth = (d) => usd(d.net, true) + (open && o.index ? " " + UI.MID + " " + o.index + " " + (fin(d.close) ? F.px(d.close, 2) : UI.DASH) : "");
     const said = () => {
       const d = cur >= 0 ? o.days[cur] : null;
-      cap.textContent = d ? F.day(d.d) + ", " + d.d.slice(0, 4) : o.left || "Past year, by day";
-      side.textContent = d ? usd(d.net, true) : o.right || "";
-      box.setAttribute("aria-label", (o.left || "Past year, by day") + ". " + (o.right || "") + ". Open the daily view.");
+      cap.textContent = d ? dayOf(d) : open && o.follow ? o.follow : o.left || "Past year, by day";
+      side.textContent = d ? worth(d) : open && o.follow ? "" : o.right || "";
+      box.setAttribute("aria-pressed", String(open));
+      box.setAttribute("aria-label", (o.left || "Past year, by day") + ". " + (o.right || "") + ". " + (open && o.follow ? o.follow + " " : "") + (open ? "Back to the session." : "Open the daily view.") + " Arrow keys read a day.");
     };
-    box.addEventListener("pointermove", (e) => { if (!geo) return; const i = clamp(Math.floor((e.clientX - plot.getBoundingClientRect().left) / geo.bw), 0, geo.n - 1); if (i !== cur) { cur = i; said(); cv.ask(); } });
-    box.addEventListener("pointerleave", () => { cur = -1; said(); cv.ask(); });
+    const go = (i) => { if (i === cur) return; cur = i; said(); cv.ask(); };
+    box.addEventListener("pointermove", (e) => { if (geo) go(clamp(Math.floor((e.clientX - plot.getBoundingClientRect().left) / geo.bw), 0, geo.n - 1)); });
+    box.addEventListener("pointerleave", () => go(-1));
+    box.addEventListener("blur", () => go(-1));
+    box.addEventListener("keydown", (e) => {
+      const n = o.days.length, to = { ArrowLeft: cur < 0 ? n - 1 : Math.max(0, cur - 1), ArrowRight: cur < 0 ? n - 1 : Math.min(n - 1, cur + 1), Home: 0, End: n - 1 }[e.key];
+      if (to === undefined || !n) return;
+      e.preventDefault();
+      go(to);
+      live.textContent = dayOf(o.days[to]) + ", " + worth(o.days[to]);
+    });
     box.addEventListener("click", () => { if (o.onOpen) o.onOpen(); });
     said();
-    return { el: box, set: (next) => { o = next; said(); cv.ask(); }, destroy: () => { cv.destroy(); box.remove(); } };
+    const place = () => {
+      const under = o.under && o.under.getBoundingClientRect(), pane = host.getBoundingClientRect();
+      if (open && under) box.style.setProperty("--yr", Math.round(pane.bottom - under.bottom - 20) + "px"); else box.style.removeProperty("--yr");
+    };
+    const ro = new ResizeObserver(() => { if (open) place(); });
+    ro.observe(host);
+    return { el: box, set: (next) => { o = next; said(); cv.ask(); }, open: (on) => { open = on; cur = -1; place(); said(); cv.ask(); }, destroy: () => { ro.disconnect(); cv.destroy(); box.remove(); live.remove(); } };
   }
 
   function gauge(o) {
@@ -426,7 +484,7 @@
       const top = o.top ?? 6, bottom = H - (o.foot ?? 2), lo = Math.min(...v), hi = Math.max(...v), right = W - (o.right ?? 4);
       const pts = v.map((y, i) => [(i / (n - 1)) * right, bottom - ((y - lo) / (hi - lo || 1)) * (bottom - top)]), hue = o.hue || (v[n - 1] >= v[0] ? "--lx-jade" : "--lx-ember"), line = path(pts), fill = new Path2D(line);
       fill.lineTo(right, H); fill.lineTo(0, H); fill.closePath();
-      const gr = g.createLinearGradient(0, top, 0, H); gr.addColorStop(0, css(hue, o.k ?? 0.34)); gr.addColorStop(1, css(hue, 0));
+      const gr = g.createLinearGradient(0, top, 0, H); gr.addColorStop(0, css(hue, o.k ?? 0.34)); gr.addColorStop(0.5, css(hue + "-high", (o.k ?? 0.34) * 0.62)); gr.addColorStop(1, css(hue + "-high", 0));
       g.fillStyle = gr; g.fill(fill);
       g.strokeStyle = css(hue); g.lineWidth = o.stroke || 1.5; g.lineJoin = "round"; g.stroke(line);
       const e = pts[n - 1]; g.fillStyle = css("--lx-ink"); g.beginPath(); g.arc(e[0], e[1], 2.2, 0, 7); g.fill();
@@ -495,6 +553,6 @@
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
-    lux: Object.freeze({ rgb, css, font, size, path, surface, text, curtain, stepsOf, front, radar, year, gauge, term, swarm, ladder, area, unspark, relief, terrain, clamp, fin, NS }),
+    lux: Object.freeze({ rgb, css, heat, font, size, path, surface, text, curtain, stepsOf, front, radar, year, gauge, term, swarm, ladder, area, unspark, relief, terrain, clamp, fin, NS }),
   }));
 })();

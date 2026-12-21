@@ -2132,8 +2132,10 @@
   const tideSeg = $("hmTideSeg"), tideDay = $("hmTideD"), heroBox = $("hmHero");
   if (BENTO && tideSeg && tideDay && heroBox && tidePlot && UI.defer) {
     let own = false;
+    let strip = null;
     const view = (daily) => {
       heroBox.dataset.tide = daily ? "daily" : "session";
+      if (LUX) { tidePlot.inert = daily; if (strip) strip.open(daily); return; }
       tidePlot.hidden = daily;
       tideDay.hidden = !daily;
       if (daily && !tideDay.firstChild && hush(tideDay, "pending", "The daily tide loads a moment after the page.", "daily tide", 96)) waits(tideDay, "daily tide");
@@ -2141,11 +2143,11 @@
     };
     const pick = UI.segmented("Tide view", [{ label: "Session" }, { label: "Daily" }], (i) => { own = true; view(i === 1); }, 0);
     tideSeg.append(pick);
-    let strip = null;
     const yearly = (m) => {
-      if (m.state !== "ok") { if (strip) { strip.destroy(); strip = null; } return; }
+      if (m.state !== "ok") { if (strip) { strip.destroy(); strip = null; pick.pick(0); view(false); } return; }
       const last = m.days[m.days.length - 1], past = m.days.slice(0, -1), below = past.filter((d) => d.net < last.net).length / past.length;
-      const o = { days: m.days, left: "Past year, by day", right: (last.run ? "Today so far: " : F.day(last.d) + ": ") + (below < 0.5 ? "below " + F.pct(1 - below, 0) : "above " + F.pct(below, 0)), onOpen: () => { own = true; const to = heroBox.dataset.tide !== "daily"; pick.pick(to ? 1 : 0); view(to); } };
+      const pair = Boolean(m.index) && m.closes >= 2;
+      const o = { days: m.days, index: pair ? String(m.index.label).replace(/\s*\(.*$/, "") : "", follow: pair ? window.FlowsUI.homeTide.followSaid(m) : "", under: heroBox.querySelector(".hm-hero-id"), left: "Past year, by day", right: (last.run ? "Today so far: " : F.day(last.d) + ": ") + (below < 0.5 ? "lower than " + F.pct(1 - below, 0) : "higher than " + F.pct(below, 0)) + " of days", onOpen: () => { own = true; const to = heroBox.dataset.tide !== "daily"; pick.pick(to ? 1 : 0); view(to); } };
       if (strip) strip.set(o); else { strip = LUX.year(heroBox, o); }
     };
     UI.defer("home-tide", { when: "idle", el: tideDay, label: "The daily tide" }).then(() => {

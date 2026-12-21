@@ -2,7 +2,7 @@
   "use strict";
   const UI = window.FlowsUI;
   if (!UI || !UI.lux || UI.floes) return;
-  const { h, F, clamp } = UI, LUX = UI.lux, { css } = LUX;
+  const { h, F, clamp } = UI, LUX = UI.lux, { css, heat } = LUX;
   const DASH = UI.DASH, MID = " " + UI.MID + " ", TAU = Math.PI * 2;
   const SMALL = 1000, WATER = 2.5, SHORE = 2.5, THICK = 5, FULL = 0.4, NAMES = 6, ROUNDS = 40, SETTLED = 0.0004, SETTLES = 5;
   const CORNER = { p: 0.73621, q: 0.40879, m: 0.204396 };
@@ -208,10 +208,11 @@
     return { tiles, small, total, per, limit, W, H, at, view: { yaw: 0, pitch: 0 }, scale: "linear", measure };
   }
 
-  const tone = (r) => (r === null || !r ? ["--lx-ice", 0.1] : [r > 0 ? "--lx-jade" : "--lx-ember", 0.1 + 0.66 * Math.pow(clamp(Math.abs(r) / FULL, 0, 1), 0.72)]);
-  const glow = (g, P, r, k = 1) => {
-    const [cx, cy] = centreOf(P), b = boxOf(P), R = Math.max(b[2] - b[0], b[3] - b[1]) * 0.62, [c, a] = tone(r), q = g.createRadialGradient(cx, cy, 0, cx, cy, R);
-    q.addColorStop(0, css(c, a * k)); q.addColorStop(0.55, css(c, a * 0.72 * k)); q.addColorStop(1, css(c, a * 0.4 * k));
+  const strength = (r) => Math.pow(clamp(Math.abs(r) / FULL, 0, 1), 0.72);
+  const tone = (r) => (r === null || !r ? ["--lx-ice", 0, 0.1] : [r > 0 ? "--lx-jade" : "--lx-ember", strength(r), 0.14 + 0.62 * strength(r)]);
+  const glow = (g, P, r) => {
+    const [cx, cy] = centreOf(P), b = boxOf(P), R = Math.max(b[2] - b[0], b[3] - b[1]) * 0.62, [c, t, a] = tone(r), q = g.createRadialGradient(cx, cy, 0, cx, cy, R);
+    q.addColorStop(0, heat(c, t, a)); q.addColorStop(0.55, heat(c, t * 0.72, a * 0.76)); q.addColorStop(1, heat(c, t * 0.3, a * 0.46));
     return q;
   };
   const shape = (P) => { const p = new Path2D(); P.forEach((v, i) => (i ? p.lineTo(v[0], v[1]) : p.moveTo(v[0], v[1]))); p.closePath(); return p; };
@@ -219,8 +220,8 @@
   function ice(g, s, o) {
     const p = floe(s.poly, s.r), b = s.box, unread = s.group === "rest";
     if (!unread && Math.abs(s.lean || 0) > 0.12) {
-      const [c, a] = tone(s.lean), R = Math.max(b[2] - b[0], b[3] - b[1]) * 0.85, q = g.createRadialGradient(s.cx, s.cy, 0, s.cx, s.cy, R);
-      q.addColorStop(0, css(c, a * 0.4)); q.addColorStop(1, css(c, 0));
+      const [c, t, a] = tone(s.lean), R = Math.max(b[2] - b[0], b[3] - b[1]) * 0.85, q = g.createRadialGradient(s.cx, s.cy, 0, s.cx, s.cy, R);
+      q.addColorStop(0, heat(c, t, a * 0.4)); q.addColorStop(1, heat(c, 0, 0));
       g.save(); g.globalCompositeOperation = "screen"; g.fillStyle = q; g.fillRect(s.cx - R, s.cy - R, 2 * R, 2 * R); g.restore();
     }
     g.save();
@@ -327,7 +328,7 @@
 
   function water(g, W, H, o) {
     const q = g.createLinearGradient(0, 0, W, 0), at = clamp(o.reach / W, 0, 1);
-    q.addColorStop(0, css(o.light, 0.34)); q.addColorStop(clamp(at * 0.7, 0.001, 0.998), css(o.light, 0.2)); q.addColorStop(clamp(at + 0.08, 0.002, 0.999), css(o.light, 0.02)); q.addColorStop(1, css("--lx-ice", 0.05));
+    q.addColorStop(0, heat(o.light, 0.3, 0.5)); q.addColorStop(clamp(at * 0.55, 0.001, 0.997), heat(o.light, 0, 0.42)); q.addColorStop(clamp(at * 0.9, 0.002, 0.998), css(o.light + "-deep", 0.34)); q.addColorStop(clamp(at + 0.14, 0.003, 0.999), css(o.light + "-deep", 0.05)); q.addColorStop(1, css("--lx-ice", 0.05));
     g.fillStyle = css("--lx-sky-0", 0.5); g.fillRect(0, 0, W, H);
     g.fillStyle = q; g.fillRect(0, 0, W, H);
   }

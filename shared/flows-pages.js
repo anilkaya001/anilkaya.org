@@ -646,6 +646,9 @@ const KPI_GLYPHS = {
 const homeKpi = (key, id, label) => `
       <button type="button" class="hm-kpi" id="${id}" data-kpi="${key}" data-empty="pending" aria-haspopup="dialog" aria-controls="fxPop"><span class="hm-kpi-l"><svg class="ui-g" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${KPI_GLYPHS[key]}</svg><span class="hm-kpi-k">${label}</span></span><b class="hm-kpi-v" data-tone="silent">\u2014</b></button>`;
 
+const SHORT_MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const daysSaid = (text) => String(text).replace(/\b20\d\d-(\d\d)-(\d\d)\b/g, (m, mo, d) => (SHORT_MONTHS[mo - 1] ? SHORT_MONTHS[mo - 1] + " " + Number(d) : m));
+
 function neuronBento(summary) {
   const has = Boolean(summary && typeof summary.text === "string" && summary.text.trim());
   const orb = `<span class="hm-verdict-g nn-orb nn-mirror is-44" aria-hidden="true"><i></i><i></i><i></i>${glyph("neuron")}</span>`;
@@ -662,7 +665,7 @@ function neuronBento(summary) {
       </div>
     </section>`;
   }
-  const text = String(summary.text).trim();
+  const text = daysSaid(summary.text).trim();
   const cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(text);
   const headline = cut ? cut[1] : text;
   const rest = cut ? text.slice(cut[1].length).trim() : "";
@@ -670,13 +673,13 @@ function neuronBento(summary) {
   const when = at ? `<time datetime="${escapeHTML(at)}">${escapeHTML(trtStamp(at) || "")}</time>` : "";
   const night = nightShown(summary) ? nightParts(summary, { headline, rest, src: neuronProvenance(summary), at }) : null;
   const llm = night ? night.llm : summary.llm;
-  const said = night ? night.more : rest;
+  const said = night ? daysSaid(night.more || "") : rest;
   return `
     <section class="ui-card hm-verdict nn-host${llm ? " is-llm" : ""}" id="hmVerdict" data-page="now" data-nn="${llm ? "idle" : "plain"}"${night ? night.attrs : ""} aria-labelledby="hmVerdictT">${llm ? '<i class="nn-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></i>' : ""}
       <div class="hm-verdict-h">
         ${orb}
         <div class="hm-verdict-b">
-          <div class="hm-verdict-text"><h2 class="hm-verdict-line" id="hmVerdictT">${escapeHTML(night ? night.head : headline)}</h2>${said ? ` <span class="hm-verdict-rest">${escapeHTML(said)}</span>` : ""}</div>
+          <div class="hm-verdict-text"><h2 class="hm-verdict-line" id="hmVerdictT">${escapeHTML(night ? daysSaid(night.head || "") : headline)}</h2>${said ? ` <span class="hm-verdict-rest">${escapeHTML(said)}</span>` : ""}</div>
           <div class="hm-verdict-meta"><span class="hm-verdict-by${llm ? " nn-word" : ""}">Neuron</span>${night ? night.chip : when}</div>
         </div>
         <button class="hm-more" type="button" id="hmNeuronMore" aria-expanded="false" aria-controls="hmNeuronX" aria-haspopup="dialog" aria-label="More from the Neuron">${glyph("next")}</button>
