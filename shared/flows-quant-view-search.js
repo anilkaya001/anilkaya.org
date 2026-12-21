@@ -38,62 +38,6 @@ export function bookOf(law, strikes) {
   return { n, np, K, f, first, pi, pj, w, buyA, buyE, sellA, sellE, buyPut, sellPut, callA, callE, putA, putE, strikes };
 }
 
-export function lowerGrowth(s, w) {
-  return ((w > 0 ? -w * Math.log(1 + s / w) : 0) - Math.log(1 - s)) / (1 + w);
-}
-
-export function upperGrowth(mu, v, top) {
-  const flat = Math.log(1 + mu);
-  if (!(v > 0) || !(top > mu)) return flat;
-  const gap = top - mu, r = mu - v / gap, pb = v / (v + gap * gap);
-  if (r >= 0) return pb * Math.log(1 + top) + (1 - pb) * Math.log(1 + r);
-  const u = mu / (-top * r);
-  if (!(u < 1)) return r > -1 ? pb * Math.log(1 + top) + (1 - pb) * Math.log(1 + r) : flat;
-  return 1 + u * r > 0 ? pb * Math.log(1 + u * top) + (1 - pb) * Math.log(1 + u * r) : flat;
-}
-
-const EDGE = 128;
-export function fillEdge(t, out) {
-  let hi = 1e-3;
-  for (let i = 0; i <= EDGE; i++) {
-    const s = Math.min(1 - 1e-9, i / EDGE);
-    if (!(-Math.log(1 - s) > t)) { out[i] = 0; continue; }
-    let lo = 0;
-    while (lowerGrowth(s, hi) > t && hi < 1e6) { lo = hi; hi *= 2; }
-    for (let it = 0; it < 9; it++) { const m = (lo + hi) / 2; if (lowerGrowth(s, m) > t) lo = m; else hi = m; }
-    out[i] = hi;
-  }
-  return out;
-}
-const OPEN_EDGE = fillEdge(1e-12, new Float64Array(EDGE + 1));
-
-function heapOf(size) {
-  const score = new Float64Array(size), a = new Int32Array(size), b = new Int32Array(size);
-  const heap = { n: 0, floor: 0, score, a, b };
-  heap.clear = () => { heap.n = 0; heap.floor = 0; };
-  heap.push = (g, x, y) => {
-    let i;
-    if (heap.n < size) {
-      i = heap.n++;
-      while (i > 0) { const up = (i - 1) >> 1; if (!(score[up] > g)) break; score[i] = score[up]; a[i] = a[up]; b[i] = b[up]; i = up; }
-    } else {
-      if (!(g > score[0])) return;
-      i = 0;
-      for (;;) {
-        let c = 2 * i + 1;
-        if (c >= size) break;
-        if (c + 1 < size && score[c + 1] < score[c]) c++;
-        if (!(score[c] < g)) break;
-        score[i] = score[c]; a[i] = a[c]; b[i] = b[c]; i = c;
-      }
-    }
-    score[i] = g; a[i] = x; b[i] = y;
-    if (heap.n === size) heap.floor = score[0];
-  };
-  heap.top = () => { let m = 0; for (let i = 0; i < heap.n; i++) if (score[i] > m) m = score[i]; return m; };
-  return heap;
-}
-
 function countShapes(bk) {
   const { n, np, first, pj, pi, buyA, sellA, buyPut, sellPut, callA, putA } = bk;
   const okC = (k) => callA[k] > 0, okP = (k) => putA[k] > 0;
@@ -108,129 +52,43 @@ function countShapes(bk) {
   return total;
 }
 
-export function createSearch(law, strikes, options = {}) {
+export function createSearch(law, strikes) {
   const bk = bookOf(law, strikes), { n, np, K, first, pi, pj, w, buyA, buyE, sellA, sellE, buyPut, sellPut, callA, callE, putA, putE } = bk;
-  const grid = growthGrid(law, K), N = grid.n, S = grid.S, keep = options.keep || VIEW.KEEP;
-  const stride = Math.max(1, Math.ceil(n / VIEW.COARSE));
-  const cell = new Uint8Array(N);
-  for (let i = 0; i < N; i++) { let j = 0; while (j < n && K[j] <= S[i]) j++; cell[i] = j; }
-  const prob = new Float64Array(N), T0 = new Float64Array(n + 1), T1 = new Float64Array(n + 1), T2 = new Float64Array(n + 1);
-  const a1 = new Float64Array(np), a2 = new Float64Array(np), xA = new Float64Array(np), xE = new Float64Array(np), yA = new Float64Array(np), yE = new Float64Array(np);
-  const heaps = SHAPES.map(() => heapOf(keep)), edges = SHAPES.map(() => new Float64Array(EDGE + 1)), least = new Float64Array(SHAPES.length);
-  const at = new Int32Array(N), pc = new Float64Array(N), R = new Float64Array(N), Rx = new Float64Array(N);
-  const tried = countShapes(bk);
-  let live = 0, M1 = 0, M2 = 0, exact = 0;
-
-  const kept = (shape, C, mean, square, low, a, b) => {
-    const H = mean - low, ex = mean - C;
-    if (!(ex > 0) || !(H - ex > 1e-9)) return;
-    const inv = 1 / H, s = ex * inv, v = Math.max(0, square - mean * mean) * inv * inv;
-    if (!(v < edges[shape][(s * EDGE | 0) + 1])) return;
-    const g = lowerGrowth(s, v), h = heaps[shape];
-    if (g > least[shape] && g > h.floor) h.push(g, a, b);
-  };
-
-  function moments() {
-    T0.fill(0); T1.fill(0); T2.fill(0);
-    for (let i = 0; i < N; i++) { const c = cell[i], p = prob[i], s = S[i]; T0[c] += p; T1[c] += p * s; T2[c] += p * s * s; }
-    M1 = T1[0]; M2 = T2[0];
-    for (let j = n - 1; j >= 1; j--) { T0[j] += T0[j + 1]; T1[j] += T1[j + 1]; T2[j] += T2[j + 1]; }
-    M1 += T1[1]; M2 += T2[1];
-    for (let p = 0; p < np; p++) {
-      const i = pi[p] + 1, j = pj[p] + 1, k = K[i - 1], W = w[p], m0 = T0[i] - T0[j], m1 = T1[i] - T1[j], m2 = T2[i] - T2[j];
-      const e = m1 - k * m0 + W * T0[j];
-      a1[p] = e;
-      a2[p] = m2 - 2 * k * m1 + k * k * m0 + W * W * T0[j];
-      xA[p] = e - buyA[p]; xE[p] = e - buyE[p]; yA[p] = e - sellA[p]; yE[p] = e - sellE[p];
-    }
+  const grid = growthGrid(law, K), N = grid.n, S = grid.S;
+  const cell = new Uint8Array(N), quoted = new Float64Array(n + 1), tried = countShapes(bk);
+  const halves = n <= VIEW.SPLIT ? 2 : 1, half = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    let j = 0;
+    while (j < n && K[j] <= S[i]) j++;
+    cell[i] = j; quoted[j] += grid.q[i];
+    half[i] = halves * j + (halves > 1 && grid.x[i] > (j === 0 ? law.lo : j === n ? law.hi : Math.log(K[j - 1] * K[j]) / 2 - Math.log(law.F)) ? 1 : 0);
   }
-
-  const callMean = (k) => T1[k + 1] - K[k] * T0[k + 1];
-  const callSquare = (k) => T2[k + 1] - 2 * K[k] * T1[k + 1] + K[k] * K[k] * T0[k + 1];
-  const callSpread = (k, p) => {
-    const i = pi[p], j = pj[p], a = k > i ? k : i, b = k > j ? k : j;
-    const v = w[p] * (T1[b + 1] - K[k] * T0[b + 1]);
-    if (a >= j) return v;
-    return v + (T2[a + 1] - T2[j + 1]) - (K[k] + K[i]) * (T1[a + 1] - T1[j + 1]) + K[k] * K[i] * (T0[a + 1] - T0[j + 1]);
-  };
-  const stockSpread = (p) => {
-    const i = pi[p] + 1, j = pj[p] + 1;
-    return (T2[i] - T2[j]) - K[i - 1] * (T1[i] - T1[j]) + w[p] * T1[j];
-  };
+  const prob = new Float64Array(N), T0 = new Float64Array(n + 1), T1 = new Float64Array(n + 1), mean = new Float64Array(np), callM = new Float64Array(n), putM = new Float64Array(n);
+  const A0 = new Float64Array(halves * (n + 1)), A1 = new Float64Array(halves * (n + 1)), cs = new Float64Array(halves * (n + 1)), cp = new Float64Array(halves * (n + 1)), cr = new Float64Array(halves * (n + 1));
+  const ls = new Float64Array(N), pc = new Float64Array(N), R = new Float64Array(N), Rx = new Float64Array(N);
+  let atoms = 0, live = 0, exact = 0, rated = 0, picks = [], coarse = VIEW.COARSE, starts = VIEW.STARTS;
   const pair = (i, j) => first[i] + j - i - 1;
 
-  function singles() {
-    for (let k = 0; k < n; k++) {
-      const cm = callMean(k), cs = callSquare(k), pm = cm - M1 + K[k], ps = Math.max(0, M2 - 2 * K[k] * M1 + K[k] * K[k] - cs);
-      if (callA[k] > 0) kept(CALL, Math.max(callA[k], callE[k]), cm, cs, 0, k, -1);
-      if (putA[k] > 0) {
-        kept(PUT, Math.max(putA[k], putE[k]), pm, ps, 0, k, -1);
-        for (let j = k; j < n; j++) if (callA[j] > 0) kept(DOUBLE, Math.max(putA[k] + callA[j], putE[k] + callE[j]), pm + callMean(j), ps + callSquare(j), 0, k, j);
-      }
+  function condense() {
+    T0.fill(0); T1.fill(0); A0.fill(0); A1.fill(0);
+    live = 0; atoms = 0;
+    for (let i = 0; i < N; i++) {
+      const p = prob[i], s = p * S[i];
+      T0[cell[i]] += p; T1[cell[i]] += s; A0[half[i]] += p; A1[half[i]] += s;
+      if (p > 1e-16) { ls[live] = S[i]; pc[live++] = p; }
     }
-    for (let p = 0; p < np; p++) {
-      if (buyA[p] < Infinity) kept(BULL, Math.max(buyA[p], buyE[p]), a1[p], a2[p], 0, p, -1);
-      if (sellA[p] > -Infinity) kept(BEAR, -Math.min(sellA[p], sellE[p]), -a1[p], a2[p], -w[p], p, -1);
+    for (let j = 0; j < A0.length; j++) if (A0[j] > 1e-13) { cs[atoms] = A1[j] / A0[j]; cp[atoms++] = A0[j]; }
+    let all = 0, sum = 0, next = 0;
+    const list = [], turns = Math.min(n, coarse);
+    for (let j = 0; j <= n; j++) {
+      all += T1[j]; sum += (T0[j] + quoted[j]) / 2;
+      if (j < n && (sum >= (next + 0.5) / turns || j === 0 || j === n - 1 || n - j <= turns - list.length)) { list.push(j); while ((next + 0.5) / turns <= sum) next++; }
     }
+    picks = list;
+    for (let j = n - 1; j >= 1; j--) { T0[j] += T0[j + 1]; T1[j] += T1[j + 1]; }
+    for (let k = 0; k < n; k++) { callM[k] = T1[k + 1] - K[k] * T0[k + 1]; putM[k] = callM[k] - all + K[k]; }
+    for (let p = 0; p < np; p++) mean[p] = callM[pi[p]] - callM[pj[p]];
   }
-
-  function paired(step) {
-    const hb = heaps[BODY], hw = heaps[WINGS], eb = edges[BODY], ew = edges[WINGS], lb = least[BODY], lw = least[WINGS];
-    for (let i = 0; i < n; i += step) for (let j = i + step; j < n; j += step) {
-      const p = pair(i, j), xa = xA[p], xe = xE[p], ya = yA[p], ye = yE[p], W = w[p], mp = a1[p], sp = a2[p], buy = xa > -Infinity && !(lb === Infinity), sell = ya < Infinity && !(lw === Infinity);
-      if (!buy && !sell) continue;
-      for (let k = j; k < n; k += step) for (let q = first[k] + step - 1; q < first[k + 1]; q += step) {
-        const mq = a1[q];
-        if (buy) {
-          const u = xa - yA[q], e = xe - yE[q], ex = u < e ? u : e;
-          if (ex > 0) {
-            const mean = mp - mq, wide = w[q] - W, H = wide > 0 ? mean + wide : mean, inv = 1 / H, s = ex * inv, v = (sp + a2[q] - 2 * W * mq - mean * mean) * inv * inv;
-            if (v < eb[(s * EDGE | 0) + 1]) { const g = lowerGrowth(s, v); if (g > lb && g > hb.floor) hb.push(g, p, q); }
-          }
-        }
-        if (sell) {
-          const u = xA[q] - ya, e = xE[q] - ye, ex = u < e ? u : e;
-          if (ex > 0) {
-            const mean = mq - mp, inv = 1 / (mean + W), s = ex * inv, v = (sp + a2[q] - 2 * W * mq - mean * mean) * inv * inv;
-            if (v < ew[(s * EDGE | 0) + 1]) { const g = lowerGrowth(s, v); if (g > lw && g > hw.floor) hw.push(g, p, q); }
-          }
-        }
-      }
-    }
-  }
-
-  function mixed(step) {
-    const near = (shape, C, mean, low) => { const H = mean - low, ex = mean - C; return ex > 0 && edges[shape][(ex / H * EDGE | 0) + 1] > 0; };
-    for (let k = 0; k < n; k += step) {
-      const cm = callMean(k), cs = callSquare(k), pm = cm - M1 + K[k], ps = Math.max(0, M2 - 2 * K[k] * M1 + K[k] * K[k] - cs), hasC = callA[k] > 0, hasP = putA[k] > 0;
-      const ca = callA[k], ce = callE[k], pa = putA[k], pe = putE[k];
-      for (let i = 0; i < n; i += step) for (let j = i + step; j < n; j += step) {
-        const p = pair(i, j), W = w[p], m = a1[p], A = buyA[p], E = buyE[p], sA = sellA[p], sE = sellE[p];
-        if (hasC && A < Infinity && (k !== j || buyPut[p])) {
-          const C = Math.max(ca + A, ce + E);
-          if (near(CALL_BULL, C, cm + m, 0)) kept(CALL_BULL, C, cm + m, cs + a2[p] + 2 * callSpread(k, p), 0, k, p);
-        }
-        if (hasC && sA > -Infinity && (k !== i || sellPut[p])) {
-          const C = Math.max(ca - sA, ce - sE), low = k >= j ? -W : k > i ? K[i] - K[k] : 0;
-          if (near(CALL_BEAR, C, cm - m, low)) kept(CALL_BEAR, C, cm - m, cs + a2[p] - 2 * callSpread(k, p), low, k, p);
-        }
-        if (hasP && A < Infinity && (k !== j || !buyPut[p])) {
-          const C = Math.max(pa + A, pe + E), low = k >= j ? W : k > i ? K[k] - K[i] : 0;
-          if (near(PUT_BULL, C, pm + m, low)) kept(PUT_BULL, C, pm + m, ps + a2[p] + 2 * (callSpread(k, p) - stockSpread(p) + K[k] * m), low, k, p);
-        }
-        if (hasP && sA > -Infinity && (k !== i || !sellPut[p])) {
-          const C = Math.max(pa - sA, pe - sE);
-          if (near(PUT_BEAR, C, pm - m, -W)) kept(PUT_BEAR, C, pm - m, ps + a2[p] - 2 * (callSpread(k, p) - stockSpread(p) + K[k] * m), -W, k, p);
-        }
-      }
-    }
-  }
-
-  const FORM = SHAPES.map((_, shape) => (a, b) => (shape === CALL ? [a, -1, -1, 0, -1, 0] : shape === PUT ? [-1, a, -1, 0, -1, 0] : shape === DOUBLE ? [b, a, -1, 0, -1, 0]
-    : shape === BULL ? [-1, -1, a, 1, -1, 0] : shape === BEAR ? [-1, -1, a, -1, -1, 0]
-      : shape === BODY ? [-1, -1, a, 1, b, -1] : shape === WINGS ? [-1, -1, a, -1, b, 1]
-        : shape === CALL_BULL ? [a, -1, b, 1, -1, 0] : shape === CALL_BEAR ? [a, -1, b, -1, -1, 0]
-          : shape === PUT_BULL ? [-1, a, b, 1, -1, 0] : [-1, a, b, -1, -1, 0]));
 
   const marks = (shape, a, b) => (shape === CALL || shape === PUT ? [a] : shape === DOUBLE ? [a, b] : shape === BULL || shape === BEAR ? [pi[a], pj[a]]
     : shape === BODY || shape === WINGS ? [pi[a], pj[a], pi[b], pj[b]] : [a, pi[b], pj[b]]);
@@ -255,34 +113,82 @@ export function createSearch(law, strikes, options = {}) {
     return [k, p];
   }
 
-  function costOf(c, x, p, sp, q, sq) {
+  const now = { c: -1, x: -1, p: -1, u: 0, q: -1, v: 0, kc: Infinity, kx: -Infinity, k1: 0, w1: 0, k2: 0, w2: 0, C: 0, L: 0 };
+
+  function payAt(s) {
+    let v = 0;
+    if (s > now.kc) v += s - now.kc;
+    if (s < now.kx) v += now.kx - s;
+    if (now.u !== 0) { const d = s - now.k1; if (d > 0) v += now.u * (d < now.w1 ? d : now.w1); }
+    if (now.v !== 0) { const d = s - now.k2; if (d > 0) v += now.v * (d < now.w2 ? d : now.w2); }
+    return v;
+  }
+
+  function hold(shape, a, b) {
+    let c = -1, x = -1, p = -1, u = 0, q = -1, v = 0;
+    if (shape === CALL) c = a;
+    else if (shape === PUT) x = a;
+    else if (shape === DOUBLE) { x = a; c = b; }
+    else if (shape === BULL || shape === BEAR) { p = a; u = shape === BULL ? 1 : -1; }
+    else if (shape === BODY || shape === WINGS) { p = a; q = b; u = shape === BODY ? 1 : -1; v = -u; }
+    else { if (shape === CALL_BULL || shape === CALL_BEAR) c = a; else x = a; p = b; u = shape === CALL_BULL || shape === PUT_BULL ? 1 : -1; }
     let A = 0, E = 0;
     if (c >= 0) { A += callA[c]; E += callE[c]; }
     if (x >= 0) { A += putA[x]; E += putE[x]; }
-    if (p >= 0) { A += sp > 0 ? buyA[p] : -sellA[p]; E += sp > 0 ? buyE[p] : -sellE[p]; }
-    if (q >= 0) { A += sq > 0 ? buyA[q] : -sellA[q]; E += sq > 0 ? buyE[q] : -sellE[q]; }
-    return A > E ? A : E;
+    if (p >= 0) { A += u > 0 ? buyA[p] : -sellA[p]; E += u > 0 ? buyE[p] : -sellE[p]; }
+    if (q >= 0) { A += v > 0 ? buyA[q] : -sellA[q]; E += v > 0 ? buyE[q] : -sellE[q]; }
+    now.c = c; now.x = x; now.p = p; now.u = u; now.q = q; now.v = v;
+    now.kc = c >= 0 ? K[c] : Infinity; now.kx = x >= 0 ? K[x] : -Infinity;
+    now.k1 = p >= 0 ? K[pi[p]] : 0; now.w1 = p >= 0 ? w[p] : 0; now.k2 = q >= 0 ? K[pi[q]] : 0; now.w2 = q >= 0 ? w[q] : 0;
+    now.C = A > E ? A : E;
+    let low = payAt(0), t;
+    if (c >= 0 && (t = payAt(now.kc)) < low) low = t;
+    if (x >= 0 && (t = payAt(now.kx)) < low) low = t;
+    if (p >= 0) { if ((t = payAt(now.k1)) < low) low = t; if ((t = payAt(now.k1 + now.w1)) < low) low = t; }
+    if (q >= 0) { if ((t = payAt(now.k2)) < low) low = t; if ((t = payAt(now.k2 + now.w2)) < low) low = t; }
+    now.L = now.C - low;
+    return now.L > 1e-9;
+  }
+
+  function fill(xs, count, ps, out) {
+    const { kc, kx, k1, w1, u, k2, w2, v, C } = now, inv = 1 / now.L;
+    let mu = 0;
+    for (let i = 0; i < count; i++) {
+      const s = xs[i];
+      let y = -C;
+      if (s > kc) y += s - kc;
+      if (s < kx) y += kx - s;
+      if (u !== 0) { const d = s - k1; if (d > 0) y += u * (d < w1 ? d : w1); }
+      if (v !== 0) { const d = s - k2; if (d > 0) y += v * (d < w2 ? d : w2); }
+      y *= inv;
+      out[i] = y; mu += ps[i] * y;
+    }
+    return mu;
+  }
+
+  function rough(shape, a, b) {
+    if (!hold(shape, a, b)) return 0;
+    rated++;
+    if (!(fill(cs, atoms, cp, cr) > 0)) return 0;
+    let lo = 0, hi = VIEW.SHARE_MAX, u = 0.4;
+    for (let it = 0; it < 8; it++) {
+      let d = 0, h = 0;
+      for (let i = 0; i < atoms; i++) { const r = cr[i], t = r / (1 + u * r), y = cp[i] * t; d += y; h -= y * t; }
+      if (d > 0) lo = u; else hi = u;
+      const next = u - d / h, step = next - u;
+      u = next > lo && next < hi ? next : (lo + hi) / 2;
+      if (step < 2e-3 && step > -2e-3) break;
+    }
+    let g = 0;
+    for (let i = 0; i < atoms; i++) g += cp[i] * Math.log(1 + u * cr[i]);
+    return g;
   }
 
   function measure(shape, a, b) {
-    const [c, x, p, sp, q, sq] = FORM[shape](a, b), C = costOf(c, x, p, sp, q, sq);
-    const kc = c >= 0 ? K[c] : Infinity, kx = x >= 0 ? K[x] : -Infinity, k1 = p >= 0 ? K[pi[p]] : 0, w1 = p >= 0 ? w[p] : 0, k2 = q >= 0 ? K[pi[q]] : 0, w2 = q >= 0 ? w[q] : 0;
-    const value = (s) => {
-      let v = 0;
-      if (s > kc) v += s - kc;
-      if (s < kx) v += kx - s;
-      if (sp !== 0) { const d = s - k1; if (d > 0) v += sp * (d < w1 ? d : w1); }
-      if (sq !== 0) { const d = s - k2; if (d > 0) v += sq * (d < w2 ? d : w2); }
-      return v;
-    };
-    let low = value(0);
-    for (const i of marks(shape, a, b)) { const v = value(K[i]); if (v < low) low = v; }
-    const L = C - low;
-    if (!(L > 1e-9)) return null;
-    let mu = 0, m2 = 0, top = -1;
-    for (let i = 0; i < live; i++) { const r = (value(S[at[i]]) - C) / L; R[i] = r; mu += pc[i] * r; m2 += pc[i] * r * r; if (r > top) top = r; }
+    if (!hold(shape, a, b)) return null;
     exact++;
-    return { shape, a, b, C, L, mu, v: m2 - mu * mu, top, share: 0, growth: 0 };
+    const mu = fill(ls, live, pc, R);
+    return { shape, a, b, C: now.C, L: now.L, mu, share: 0, growth: 0 };
   }
 
   function grow(m) {
@@ -291,65 +197,104 @@ export function createSearch(law, strikes, options = {}) {
     return m;
   }
 
+  function scan() {
+    const tops = SHAPES.map(() => []);
+    const offer = (shape, C, gain, low, a, b) => {
+      const ex = gain - C;
+      if (!(ex > 0)) return;
+      const list = tops[shape], floor = list.length < starts ? 0 : list[starts - 1][0];
+      if (floor > 0 && !(ex > floor * (gain - low - ex))) return;
+      const g = rough(shape, a, b);
+      if (!(g > floor)) return;
+      let i = list.length < starts ? list.length : starts - 1;
+      while (i > 0 && list[i - 1][0] < g) { list[i] = list[i - 1]; i--; }
+      list[i] = [g, a, b];
+    };
+    const top = (x, y) => (x > y ? x : y);
+    for (const k of picks) {
+      const ck = callA[k] > 0, pk = putA[k] > 0;
+      if (ck) offer(CALL, top(callA[k], callE[k]), callM[k], 0, k, -1);
+      if (pk) offer(PUT, top(putA[k], putE[k]), putM[k], 0, k, -1);
+      if (pk) for (const j of picks) if (j >= k && callA[j] > 0) offer(DOUBLE, top(putA[k] + callA[j], putE[k] + callE[j]), putM[k] + callM[j], 0, k, j);
+    }
+    for (const i of picks) for (const j of picks) {
+      if (j <= i) continue;
+      const p = pair(i, j), W = w[p], m = mean[p], buy = buyA[p] < Infinity, sell = sellA[p] > -Infinity;
+      if (buy) offer(BULL, top(buyA[p], buyE[p]), m, 0, p, -1);
+      if (sell) offer(BEAR, top(-sellA[p], -sellE[p]), -m, -W, p, -1);
+      for (const k of picks) {
+        if (k >= j) for (const l of picks) {
+          if (l <= k) continue;
+          const q = pair(k, l);
+          if (buy && sellA[q] > -Infinity) offer(BODY, top(buyA[p] - sellA[q], buyE[p] - sellE[q]), m - mean[q], w[q] > W ? W - w[q] : 0, p, q);
+          if (sell && buyA[q] < Infinity) offer(WINGS, top(buyA[q] - sellA[p], buyE[q] - sellE[p]), mean[q] - m, -W, p, q);
+        }
+        const inner = k > i ? K[k] - K[i] : 0;
+        if (callA[k] > 0) {
+          if (buy && (k !== j || buyPut[p])) offer(CALL_BULL, top(callA[k] + buyA[p], callE[k] + buyE[p]), callM[k] + m, 0, k, p);
+          if (sell && (k !== i || sellPut[p])) offer(CALL_BEAR, top(callA[k] - sellA[p], callE[k] - sellE[p]), callM[k] - m, k >= j ? -W : -inner, k, p);
+        }
+        if (putA[k] > 0) {
+          if (buy && (k !== j || !buyPut[p])) offer(PUT_BULL, top(putA[k] + buyA[p], putE[k] + buyE[p]), putM[k] + m, k >= j ? W : inner, k, p);
+          if (sell && (k !== i || !sellPut[p])) offer(PUT_BEAR, top(putA[k] - sellA[p], putE[k] - sellE[p]), putM[k] - m, -W, k, p);
+        }
+      }
+    }
+    return tops;
+  }
+
   const MOVES = [1, 2, 3, 4].map((len) => {
     const out = [];
-    for (const d of [-1, 1]) for (let i = 0; i < len; i++) out.push(Array.from({ length: len }, (_, k) => (k === i ? d : 0)));
-    if (len > 1) for (const d of [-1, 1]) out.push(new Array(len).fill(d));
-    if (len === 4) for (const m of [[0, 1, 1, 0], [0, -1, -1, 0], [1, 0, 0, -1], [-1, 0, 0, 1], [0, 1, -1, 0], [0, -1, 1, 0]]) out.push(m);
+    const both = (m) => out.push(m, m.map((v) => -v));
+    for (let i = 0; i < len; i++) both(Array.from({ length: len }, (_, k) => (k === i ? 1 : 0)));
+    if (len > 1) both(new Array(len).fill(1));
+    if (len === 2) both([-1, 1]);
+    if (len === 3) for (const m of [[0, 1, 1], [0, -1, 1], [1, 1, 0], [1, 0, 1], [1, -1, 0], [1, 0, -1]]) both(m);
+    if (len === 4) for (const m of [[0, 1, 1, 0], [-1, 0, 0, 1], [0, -1, 1, 0], [1, 1, 0, 0], [0, 0, 1, 1], [-1, 1, 0, 0], [0, 0, -1, 1]]) both(m);
     return out;
   });
 
+  function walk(shape, start) {
+    let [own, a, b] = start;
+    for (let step = VIEW.STRIDE; step >= 1; step >>= 1) for (let turn = 0; turn < VIEW.CLIMB; turn++) {
+      const m = marks(shape, a, b);
+      let won = null;
+      for (const d of MOVES[m.length - 1]) {
+        const id = fromMarks(shape, m.map((v, i) => v + step * d[i]));
+        if (!id) continue;
+        const g = rough(shape, id[0], id[1]);
+        if (g > own) { own = g; won = id; }
+      }
+      if (!won) break;
+      [a, b] = won;
+    }
+    return [own, a, b];
+  }
+
   function climb(start) {
     let own = start;
-    for (let step = 0; step < VIEW.CLIMB; step++) {
+    for (let turn = 0; turn < VIEW.CLIMB; turn++) {
       const m = marks(own.shape, own.a, own.b);
-      let next = null;
+      let next = own;
       for (const d of MOVES[m.length - 1]) {
         const id = fromMarks(own.shape, m.map((v, i) => v + d[i]));
-        if (!id) continue;
+        if (!id || !(rough(own.shape, id[0], id[1]) > own.growth * VIEW.CHASE)) continue;
         const t = measure(own.shape, id[0], id[1]);
-        if (!t || !(t.mu > 0) || !(upperGrowth(t.mu, t.v, t.top) > (next || own).growth)) continue;
+        if (!t || !(t.mu > 0)) continue;
         grow(t);
-        if (t.growth > (next || own).growth * (1 + 1e-12)) next = t;
+        if (t.growth > next.growth * (1 + 1e-12)) next = t;
       }
-      if (!next) break;
+      if (next === own) break;
       own = next;
     }
     return own;
   }
 
   function legsOf(shape, a, b) {
-    const [c, x, p, sp, q, sq] = FORM[shape](a, b), by = new Map();
-    const add = (type, k, qty) => { const id = type + k, e = by.get(id) || { type, i: k, qty: 0 }; e.qty += qty; by.set(id, e); };
-    if (x >= 0) add("P", x, 1);
-    if (c >= 0) add("C", c, 1);
-    for (const [i, s] of [[p, sp], [q, sq]]) if (i >= 0) {
-      const type = (s > 0 ? buyPut[i] : sellPut[i]) ? "P" : "C";
-      add(type, pi[i], s); add(type, pj[i], -s);
-    }
+    const by = new Map();
+    for (const [type, k, side] of unitsOf(shape, a, b)) { const id = type + k, e = by.get(id) || { type, i: k, qty: 0 }; e.qty += side; by.set(id, e); }
     return [...by.values()].filter((e) => e.qty !== 0).sort((m, o) => m.i - o.i || (m.type < o.type ? 1 : -1))
       .map((e) => { const s = strikes[e.i], q = s[e.type]; return { type: e.type, K: s.K, qty: e.qty, bid: q.bid, ask: q.ask, sym: q.sym }; });
-  }
-
-  function sweep() {
-    for (const h of heaps) h.clear();
-    moments();
-    least.fill(0);
-    for (const e of edges) e.set(OPEN_EDGE);
-    singles();
-    if (stride > 1) { paired(stride); mixed(stride); }
-    let lead = 0;
-    const tops = heaps.map((h) => { const t = h.top(); if (t > lead) lead = t; return t; });
-    if (stride > 1) {
-      for (let c = BODY; c < SHAPES.length; c++) {
-        const t = Math.max(tops[c] * VIEW.EASE, lead * VIEW.FAR);
-        least[c] = t;
-        fillEdge(t, edges[c]);
-        heaps[c].clear();
-      }
-    }
-    paired(1);
-    mixed(1);
   }
 
   function alike(x, y) {
@@ -412,39 +357,40 @@ export function createSearch(law, strikes, options = {}) {
     return own;
   }
 
-  function read(view) {
-    const w2 = weigh(law, grid, view, prob);
-    exact = 0;
-    const base = { view, kl: w2.kl, tried, exact: 0, peak: null, best: null, others: [], all: [] };
+  function read(view, depth = VIEW) {
+    const { kl } = weigh(law, grid, view, prob);
+    coarse = depth.coarse || VIEW.COARSE; starts = depth.starts || VIEW.STARTS;
+    exact = 0; rated = 0;
+    const base = { view, kl, tried, exact, rated, peak: null, best: null, others: [], all: [] };
     if (n < VIEW.STRIKES_MIN) return { ...base, why: VIEW_WHY.strikes };
-    if (!(w2.kl > VIEW.SAME_KL)) return { ...base, why: VIEW_WHY.same };
-    live = 0;
-    for (let i = 0; i < N; i++) if (prob[i] > 1e-16) { at[live] = i; pc[live++] = prob[i]; }
-    sweep();
+    if (!(kl > VIEW.SAME_KL)) return { ...base, why: VIEW_WHY.same };
+    condense();
     const found = [];
-    for (let s = 0; s < SHAPES.length; s++) {
-      const h = heaps[s], order = Array.from({ length: h.n }, (_, i) => i).sort((x, y) => h.score[y] - h.score[x]);
+    scan().forEach((list, shape) => {
       let own = null;
-      for (const i of order) {
-        const m = measure(s, h.a[i], h.b[i]);
-        if (!m || !(m.mu > 0) || (own && !(upperGrowth(m.mu, m.v, m.top) > own.growth))) continue;
+      const seen = new Set();
+      for (const start of list) {
+        const [, a, b] = walk(shape, start), key = a + ":" + b;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const m = measure(shape, a, b);
+        if (!m || !(m.mu > 0)) continue;
         grow(m);
         if (!own || m.growth > own.growth) own = m;
       }
       if (own && own.growth > 0) found.push(own);
-    }
-    if (!found.length) return { ...base, exact, why: VIEW_WHY.costs };
+    });
+    if (!found.length) return { ...base, exact, rated, why: VIEW_WHY.costs };
     found.sort((x, y) => y.growth - x.growth);
-    const chase = found[0].growth * VIEW.CHASE;
-    const all = found.map((m) => (m.growth >= chase ? climb(m) : m)).sort((x, y) => y.growth - x.growth);
-    const best = trim(all[0], w2.kl), others = [];
+    const line = found[0].growth * VIEW.CHASE, all = found.map((m) => (m.growth >= line ? climb(m) : m)).sort((x, y) => y.growth - x.growth);
+    const best = trim(all[0], kl), others = [];
     for (const m of all) {
       if (others.length >= VIEW.RUNNERS || m.growth < best.growth * VIEW.NEAR) break;
-      const plain = trim(m, w2.kl), t = plain !== m && alike(plain, m) >= VIEW.ALIKE ? plain : m;
+      const plain = trim(m, kl), t = plain !== m && alike(plain, m) >= VIEW.ALIKE ? plain : m;
       if (t.shape === best.shape || t.growth < best.growth * VIEW.NEAR || alike(t, best) >= VIEW.ALIKE || others.some((o) => o.shape === t.shape || alike(t, o) >= VIEW.ALIKE)) continue;
       others.push(t);
     }
-    return { ...base, exact, why: null, peak: all[0], best, others: others.sort((x, y) => y.growth - x.growth), all };
+    return { ...base, exact, rated, why: null, peak: all[0], best, others: others.sort((x, y) => y.growth - x.growth), all };
   }
 
   function nameOf(shape, a, b) {
@@ -479,5 +425,5 @@ export function createSearch(law, strikes, options = {}) {
     };
   }
 
-  return { law, book: bk, grid, prob, tried, describe, read, measure, grow, legsOf, marks, fromMarks, moments: () => ({ a1, a2, T0, T1, T2, M1, M2 }) };
+  return { law, book: bk, grid, prob, tried, describe, read, measure, grow, rough, legsOf, marks, fromMarks, means: () => ({ mean, callM, putM }), picks: () => picks.slice() };
 }
