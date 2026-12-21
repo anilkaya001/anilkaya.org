@@ -1391,16 +1391,17 @@
     const had = queued.get(group);
     if (had) { if (o.when === "now") had.now(); return had.p; }
     const srcs = [...document.querySelectorAll('i[data-defer="' + group + '"]')].map((i) => i.dataset.src), slot = o.el, name = o.label || group;
-    let done, again, begun, going, note;
-    const ask = (text, label, fn) => {
-      const q = note = h("p", { class: "ui-defer", role: "status" }, text, h("button", { type: "button", onclick: () => { slot.tabIndex = -1; slot.focus({ preventScroll: true }); q.remove(); again = 1; fn(); } }, label));
-      slot.prepend(q);
+    let done, again, going, note;
+    const ask = (text, label) => {
+      note = h("p", { class: "ui-defer", role: "status" }, text, h("button", { type: "button", onclick: () => { slot.tabIndex = -1; slot.focus({ preventScroll: true }); again = 1; go(); } }, label));
+      slot.prepend(note);
     };
     const go = async () => {
       going = 1;
-      try { while (srcs.length) { await loadJs(srcs[0]); srcs.shift(); } done(); if (again) announce(name + " loaded."); } catch { going = 0; if (slot) { ask(name + " is unavailable: its script did not load.", "Retry", go); if (again) announce(name + " did not load."); } }
+      if (note) note.remove();
+      try { while (srcs.length) { await loadJs(srcs[0]); srcs.shift(); } done(); if (again) announce(name + " loaded."); } catch { going = 0; if (slot) { ask(name + " is unavailable: its script did not load.", "Retry"); if (again) announce(name + " did not load."); } }
     };
-    const start = () => { if (begun) return; begun = 1; if (slot && navigator.connection && navigator.connection.saveData) ask("Data Saver is on.", "Load " + name.toLowerCase(), go); else go(); };
+    const start = () => going || note || (slot && navigator.connection && navigator.connection.saveData ? ask("Data Saver is on.", "Load " + name.toLowerCase()) : go());
     const idle = () => (window.requestIdleCallback ? requestIdleCallback(start, { timeout: 1500 }) : setTimeout(start, 200));
     const see = () => {
       if (o.when !== "visible" || !slot) return idle();
@@ -1408,7 +1409,7 @@
       io.observe(slot);
     };
     const p = new Promise((r) => { done = r; });
-    queued.set(group, { p, now: () => { if (going) return; if (note) note.remove(); go(); } });
+    queued.set(group, { p, now: () => going || go() });
     if (o.when === "now") start(); else if (document.readyState === "complete") see(); else addEventListener("load", see, { once: true });
     return p;
   }

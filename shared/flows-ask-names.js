@@ -1,4 +1,4 @@
-import { VIEW, MEASURES, columnOf, count, dayOf, envelope, fact, figure, fin, listed, money, nothing, pct, points, price, round, rowOf, said, shareBelow, shortDay, str, strikeOf, stripOf, universeOk } from "./flows-ask-kit.js";
+import { VIEW, MEASURES, columnOf, count, dayOf, envelope, fact, figure, fin, kept, listed, money, nothing, pct, points, price, round, rowOf, said, shareBelow, shortDay, str, strikeOf, stripOf, universeOk } from "./flows-ask-kit.js";
 import { formatFixed } from "./flows-display-round.js";
 import { closesOfCard } from "./flows-closes.js";
 import { clock } from "./flows-time.js";
@@ -47,7 +47,7 @@ function nameFromRow(t, row, universe, strips) {
   const z = sig > 0 && chg !== null && chg > -1 ? Math.log(1 + chg) / sig : null, facts = [fact("name/" + t, t + " traded at " + price(px) + priced(q) + (chg === null ? "" : ", " + pct(chg, 2, true) + " on the day") + ".", live ? "strips" : "universe", q.at, [t])];
   if (iv !== null) facts.push(fact("name/" + t + "/iv", t + "'s 30-day implied volatility was " + pct(iv) + (own === null ? "" : ", above " + formatFixed(own, { dp: 0 }) + "% of its past year") + ".", "universe", at, [t]));
   if (im5 !== null) facts.push(fact("name/" + t + "/move", "Options priced a move of " + pct(im5) + " either way in " + t + " over 5 days.", "universe", at, [t]));
-  return { facts, used: facts.length, view: envelope("name", t + ", price and key figures", { at: q.at, session: q.session, live: q.live, t, open: [["PRICE", t]], px: round(px, 4), chg: round(chg, 6), closes: [], first: null, last: null, gaps: null, levels: {}, asked: null, band: null, note: "No card is stored, so no price line is drawn.",
+  return { facts, used: facts.length, view: envelope("name", t + ", price and key figures", { at: q.at, session: q.session, live: q.live, t, open: [["PRICE", t]], px: round(px, 4), chg: kept(chg), closes: [], first: null, last: null, gaps: null, levels: {}, asked: null, band: null, note: "No card is stored, so no price line is drawn.",
     figures: [iv === null ? null : figure("30-day implied", iv, "pct", { rail: own === null ? null : round(own, 0), note: own === null ? null : "above " + formatFixed(own, { dp: 0 }) + "% of its year" }), im5 === null ? null : figure("Implied, 5 days", im5, "pm"), z === null ? null : figure("Move, in typical days", z, "num", { signed: true, dp: 1 }), ed === null ? null : figure("Next report", count(ed, "session"), "text", { note: "after " + shortDay(day) })].filter(Boolean),
     line: t + " is at " + price(px) + (chg === null ? "." : ", " + pct(chg, 2, true) + " on the day.") }) };
 }
@@ -74,7 +74,7 @@ export function nameLook(card, { ticker: t, price: asked = null } = {}, { univer
   if (days !== null) facts.push(fact("name/" + t + "/report", t + "'s next report is dated " + next.d + ", " + count(days, "session") + " after " + card.sessionDate + (sure ? "" : ", a date the feed has not confirmed") + ".", "card", at, [t]));
   return { facts, used: facts.length, view: envelope("name", t + ", price and levels", {
     ...stamped(card, q), t, sub: str(card.nm), open: [["PRICE", t]], figures,
-    px: round(q.px, 4), chg: round(q.chg, 6), closes: q.closes.c || [], first: q.closes.first || null, last: q.closes.d || null, gaps: q.closes.c ? gapsOf(card, q.closes.c.length) : null, levels: lv, asked: fin(asked),
+    px: round(q.px, 4), chg: kept(q.chg), closes: q.closes.c || [], first: q.closes.first || null, last: q.closes.d || null, gaps: q.closes.c ? gapsOf(card, q.closes.c.length) : null, levels: lv, asked: fin(asked),
     band: pm && fin(pm.impliedLow) !== null && fin(pm.impliedHigh) !== null ? { lo: round(pm.impliedLow, 4), hi: round(pm.impliedHigh, 4), n: pm.sessions } : null,
     line: t + " is at " + price(q.px) + (q.chg === null ? "" : ", " + pct(q.chg, 2, true) + " on the day") + (walls.length ? "; " + walls[0].replace(/^the /, "") + "." : "."),
   }) };
@@ -88,7 +88,7 @@ export function volLook(card, { ticker: t } = {}, { cardX = null } = {}) {
   const iv = fin(v.iv30), own = fin(v.iv30Pct), rv = fin(v.rv21), rvp = fin(v.rv21Pct), model = pm && fin(pm.rvForwardGrade) >= 1 ? fin(pm.rvForward) : null;
   if (iv === null) return nothing("No implied volatility is stored for " + t + ".");
   const tenors = cone.filter((x) => x && fin(x.days) !== null && fin(x.iv) !== null && fin(x.median) !== null)
-    .map((x) => ({ d: x.days, iv: round(x.iv, 4), lo: round(x.min, 4), q1: round(x.q1, 4), md: round(x.median, 4), q3: round(x.q3, 4), hi: round(x.max, 4), p: fin(x.pct) === null ? null : round(x.pct * 100, 0) })).sort((a, b) => a.d - b.d);
+    .map((x) => ({ d: x.days, iv: kept(x.iv), lo: kept(x.min), q1: kept(x.q1), md: kept(x.median), q3: kept(x.q3), hi: kept(x.max), p: fin(x.pct) === null ? null : round(x.pct * 100, 0) })).sort((a, b) => a.d - b.d);
   const gap = rv === null ? null : iv - rv, vs = model === null ? null : iv - model;
   const figures = [
     figure("30-day implied", iv, "pct", { rail: own === null ? null : round(own * 100, 0), note: ofYear(own) }),
@@ -103,7 +103,7 @@ export function volLook(card, { ticker: t } = {}, { cardX = null } = {}) {
   const near = tenors[0], far = tenors[tenors.length - 1];
   if (near && far && near !== far) facts.push(fact("vol/" + t + "/term", t + "'s implied volatility runs from " + pct(near.iv) + " at " + near.d + " days to " + pct(far.iv) + " at " + far.d + " days.", "card-x", at, [t]));
   const word = own === null ? null : own >= 0.75 ? "rich" : own <= 0.25 ? "cheap" : "ordinary";
-  return { facts, used: facts.length, view: envelope("vol", t + " implied volatility against its own year", { ...stamped(card), t, sub: tenors.length ? "By days to expiry, " + pct(near.iv, 0) + " to " + pct(far.iv, 0) : null, open: [["VOL", t], ["MAP", t]], figures, tenors, iv: round(iv, 4), rv: round(rv, 4), model: round(model, 4),
+  return { facts, used: facts.length, view: envelope("vol", t + " implied volatility against its own year", { ...stamped(card), t, sub: tenors.length ? "By days to expiry, " + pct(near.iv, 0) + " to " + pct(far.iv, 0) : null, open: [["VOL", t], ["MAP", t]], figures, tenors, iv: kept(iv), rv: kept(rv), model: kept(model),
     line: word === null ? t + "'s 30-day implied volatility is " + pct(iv) + "." : t + "'s volatility is " + word + " for its year" + (gap === null ? "." : Math.abs(gap) < 0.005 ? ", and level with what it realised." : ", and " + count(Math.round(Math.abs(gap) * 100), "point") + " " + (gap >= 0 ? "over" : "under") + " what it realised.") }) };
 }
 
@@ -131,7 +131,7 @@ export function oddsLook(card, { ticker: t, price: asked = null, dir = "above", 
   const law = card.engine.pLaw && fin(card.engine.pLaw.grade) >= 1 ? lawAtSessions(card.engine.pLaw, { sessions: e.sessions, hSessions: e.hSessions, forwardOverSpot: F / S, S }) : null, m = law ? flip(1 - lawCdf(law, K)) : null;
   const kq = Array.isArray(e.smile.kq) && fin(e.smile.kq[0]) !== null && fin(e.smile.kq[1]) !== null ? e.smile.kq.map((k) => F * Math.exp(k)) : null, beyond = kq !== null && (K < kq[0] || K > kq[1]);
   const band = [0.05, 0.25, 0.5, 0.75, 0.95].map((u) => riskNeutralQuantile(slice, u)), lo = Math.min(riskNeutralQuantile(slice, 0.01), K * 0.985, now * 0.99), hi = Math.max(riskNeutralQuantile(slice, 0.99), K * 1.015, now * 1.01);
-  const by = rows.map((x) => ({ e: x.expiry, n: x.sessions, p: round(flip(1 - riskNeutralCdf(sliceFromSummary(x), K)), 4) }));
+  const by = rows.map((x) => ({ e: x.expiry, n: x.sessions, p: kept(flip(1 - riskNeutralCdf(sliceFromSummary(x), K))) }));
   const word = below ? "below" : "at or above", K2 = round(K, 2), on = shortDay(e.expiry), far = when !== null && (e.expiry < when.from || e.expiry > when.to), id = "odds/" + t + "/" + e.expiry;
   const facts = [fact(id + "/" + K2 + "/" + (below ? "below" : "above"), "The market-implied probability that " + t + " finishes " + word + " " + strikeOf(K2) + " on " + e.expiry + " is " + chance(p) + ", " + count(e.sessions, "session") + " after " + card.sessionDate + (beyond ? "; that price is beyond the quoted strikes" : "") + (far ? "; no expiry inside the asked dates has a sound curve, so the nearest was read" : "") + ".", "card", at, [t])];
   if (m !== null) facts.push(fact(id + "/model", "The site's model-implied probability of the same is " + chance(m) + ".", "card", at, [t]));
@@ -140,7 +140,7 @@ export function oddsLook(card, { ticker: t, price: asked = null, dir = "above", 
   return { facts, used: facts.length, view: envelope("odds", t + (own ? " " + word + " " + strikeOf(K2) + " on " + on : ", where it finishes on " + on), {
     ...stamped(card), t, sub: count(e.sessions, "session") + " from " + shortDay(card.sessionDate), open: [["ODDS", t], ["SURF", t]],
     figures: [figure("Market-implied", p, "pct", { dp: p < 0.1 || p > 0.9 ? 1 : 0 }), m === null ? null : figure("Site's model", m, "pct", { dp: m < 0.1 || m > 0.9 ? 1 : 0 }), own ? figure("From the price", K / now - 1, "pct", { signed: true }) : null, figure("Half fall inside", price(band[1]) + " to " + price(band[3]), "text")].filter(Boolean),
-    exp: e.expiry, k: round(K, 4), asked: own, dir: below ? "below" : "above", p: round(p, 5), m: round(m, 5), spot: round(now, 4), F: round(F, 4), kq: kq && kq.map((x) => round(x, 4)), beyond, band: band.map((x) => round(x, 4)), by,
+    exp: e.expiry, k: round(K, 4), asked: own, dir: below ? "below" : "above", p: kept(p), m: kept(m), spot: round(now, 4), F: round(F, 4), kq: kq && kq.map((x) => round(x, 4)), beyond, band: band.map((x) => round(x, 4)), by,
     curve: spread(lo, hi, VIEW.cdf, (x) => 1 - riskNeutralCdf(slice, x)), model: law ? spread(lo, hi, VIEW.cdf, (x) => 1 - lawCdf(law, x)) : null,
     note: beyond ? "Beyond the quoted strikes, the curve is extended." : far ? "The nearest expiry with a sound curve." : null,
     line: "The market puts " + chance(p) + " on " + t + " finishing " + word + " " + strikeOf(K2) + (m === null ? "." : "; the site's model, " + chance(m) + "."),
@@ -155,12 +155,12 @@ export function smileLook(card, { ticker: t, when = null } = {}) {
   const slice = sliceFromSummary(e), F = slice.F, kq = Array.isArray(e.smile.kq) && fin(e.smile.kq[0]) !== null && fin(e.smile.kq[1]) !== null ? e.smile.kq : [-0.2, 0.2], sk = skewMetrics(slice);
   const curve = Array.from({ length: VIEW.curve }, (_, i) => { const k = kq[0] + ((kq[1] - kq[0]) * i) / (VIEW.curve - 1); return [round(F * Math.exp(k), 4), round(sliceVolK(slice, k), 5)]; }).filter((x) => x[1] !== null);
   const col = held.indexOf(e.expiry), lo = F * Math.exp(kq[0]) * 0.98, hi = F * Math.exp(kq[1]) * 1.02;
-  const quotes = col < 0 ? [] : S.iv.map((r, i) => [fin(S.strike[i] && S.strike[i][col]), fin(r[col])]).filter(([K, v]) => K !== null && v !== null && K >= lo && K <= hi).map(([K, v]) => [K, round(v, 4)]).sort((a, b) => a[0] - b[0]);
+  const quotes = col < 0 ? [] : S.iv.map((r, i) => [fin(S.strike[i] && S.strike[i][col]), fin(r[col])]).filter(([K, v]) => K !== null && v !== null && K >= lo && K <= hi).map(([K, v]) => [K, kept(v)]).sort((a, b) => a[0] - b[0]);
   const atm = fin(e.smile.atmIv), rr = fin(e.smile.rr25), bf = fin(e.smile.bf25), n = Number.isInteger(e.smile.n) ? e.smile.n : null, on = shortDay(e.expiry), steep = rr === null ? null : points(Math.abs(rr)) + " points " + (rr >= 0 ? "over" : "under");
   const facts = [fact("smile/" + t + "/" + e.expiry, t + "'s implied volatility for " + e.expiry + " is " + pct(atm) + " at the money" + (steep ? ", with its 25-delta put " + steep + " its 25-delta call" : "") + (n === null ? "" : ", fitted to " + n + " quotes") + ".", "card", at, [t])];
   return { facts, used: 1, view: envelope("smile", t + " smile for " + on, { ...stamped(card), t, sub: (n === null ? "" : n + " quotes, ") + count(e.sessions ?? e.dte, "session") + " out", open: [["SURF", t], ["MAP", t]],
     figures: [figure("At the money", atm, "pct"), rr === null ? null : figure("25\u0394 put less call", rr, "pts", { signed: true }), bf === null ? null : figure("25\u0394 wings less middle", bf, "pts", { signed: true })].filter(Boolean),
-    exp: e.expiry, F: round(F, 4), spot: round(spotOf(card), 4), atm: round(atm, 5), curve, quotes, put25: sk ? round(sk.strikes.put25, 4) : null, call25: sk ? round(sk.strikes.call25, 4) : null,
+    exp: e.expiry, F: round(F, 4), spot: round(spotOf(card), 4), atm: kept(atm), curve, quotes, put25: sk ? round(sk.strikes.put25, 4) : null, call25: sk ? round(sk.strikes.call25, 4) : null,
     line: steep ? "A 25-delta put carries " + points(Math.abs(rr)) + " volatility points " + (rr >= 0 ? "more" : "less") + " than the call." : t + "'s " + on + " volatility is " + pct(atm) + " at the money." }) };
 }
 
@@ -210,7 +210,7 @@ export function compareLook(cards, { tickers = [] } = {}, { universe = null, str
   const rows = COMPARED.map((key) => {
     const m = MEASURES[key], col = n ? columnOf(universe, key) : null;
     const own = names.map((t) => cardMeasure(cards.get(t), key)), v = key === "chg" ? quotes.map((q) => q.chg) : own.every((x) => x !== null) ? own : names.map((t, i) => (rowOf(universe, t) || (() => null))(key) ?? own[i]);
-    return { key, label: m.label, unit: m.unit, dp: m.dp, signed: m.signed, v: v.map((x) => round(x, 6)), p: v.map((x, i) => (col && !(key === "chg" && quotes[i].live) ? shareBelow(col, x) : null)) };
+    return { key, label: m.label, unit: m.unit, dp: m.dp, signed: m.signed, v: v.map(kept), p: v.map((x, i) => (col && !(key === "chg" && quotes[i].live) ? shareBelow(col, x) : null)) };
   }).filter((r) => r.v.some((x) => x !== null));
   const pair = names.length === 2 && relations ? (relations(names[0]).partners || []).find((p) => p.t === names[1]) || null : null, slug = names.join("-"), facts = [];
   for (const r of rows) {
@@ -221,6 +221,6 @@ export function compareLook(cards, { tickers = [] } = {}, { universe = null, str
   const series = names.map((_, i) => { const c = quotes[i].closes.c; return c && c.length > 1 ? c.slice(-VIEW.pair) : null; }), days = Math.min(...series.filter(Boolean).map((c) => c.length)), ivp = rows.find((r) => r.key === "ivp"), full = ivp && ivp.v.every((x) => x !== null);
   const order = full ? names.map((t, i) => [t, ivp.v[i]]).sort((a, b) => b[1] - a[1]) : null, whole = (x) => formatFixed(x, { dp: 0 }) + "%";
   return { facts, used: facts.length, view: envelope("compare", listed(names) + " side by side", { ...(quotes.some((q) => q.live) ? { at: quotes.find((q) => q.live).at, session: quotes.find((q) => q.live).session, live: true } : { at, session, live: false }), sub: n ? "Placed among " + n + " names" : null, open: names.map((t) => ["PRICE", t]), names, rows, r: pair ? pair.r : null,
-    quotes: quotes.map((q) => ({ px: round(q.px, 4), chg: round(q.chg, 6), live: Boolean(q.live) })), days: Number.isFinite(days) ? days : 0, series: series.map((c) => (c ? c.slice(-days).map((x, _, a) => round(x / a[0] - 1, 5)) : null)),
+    quotes: quotes.map((q) => ({ px: round(q.px, 4), chg: kept(q.chg), live: Boolean(q.live) })), days: Number.isFinite(days) ? days : 0, series: series.map((c) => (c ? c.slice(-days).map((x, _, a) => round(x / a[0] - 1, 5)) : null)),
     line: order ? order[0][0] + "'s volatility is above " + whole(order[0][1]) + " of its year, " + order[order.length - 1][0] + "'s above " + whole(order[order.length - 1][1]) + "." : null }) };
 }

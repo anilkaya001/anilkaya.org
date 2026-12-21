@@ -170,12 +170,12 @@
 
   function spark(c) {
     const W = 268, H = 76, lo = Math.min(...c), hi = Math.max(...c), span = hi - lo || 1;
-    const x = (i) => 2 + i * (W - 8) / (c.length - 1), y = (v) => 6 + (1 - (v - lo) / span) * (H - 12);
-    const d = c.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join("");
+    const snap = (v) => Math.round(v * 16) / 16, x = (i) => snap(2 + i * (W - 8) / (c.length - 1)), y = (v) => snap(6 + (1 - (v - lo) / span) * (H - 12));
+    const d = c.map((v, i) => (i ? "L" : "M") + x(i) + " " + y(v)).join("");
     const n = s("svg", { class: "qb-spark", viewBox: "0 0 " + W + " " + H, width: W, height: H, role: "img", "aria-label": c.length + " daily closes, from " + F.px(c[0]) + " to " + F.px(c[c.length - 1]) + ", low " + F.px(lo) + ", high " + F.px(hi), "data-tone": tone(c[c.length - 1] - c[0]) });
-    s("path", { class: "qb-spark-a", d: d + "L" + x(c.length - 1).toFixed(1) + " " + H + "L" + x(0).toFixed(1) + " " + H + "Z" }, n);
+    s("path", { class: "qb-spark-a", d: d + "L" + x(c.length - 1) + " " + H + "L" + x(0) + " " + H + "Z" }, n);
     s("path", { class: "qb-spark-l", d }, n);
-    s("circle", { class: "qb-spark-d", cx: x(c.length - 1).toFixed(1), cy: y(c[c.length - 1]).toFixed(1), r: 2.6 }, n);
+    s("circle", { class: "qb-spark-d", cx: x(c.length - 1), cy: y(c[c.length - 1]), r: 2.6 }, n);
     return n;
   }
 

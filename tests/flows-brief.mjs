@@ -368,8 +368,10 @@ const REAL = { long: LONG, short: SHORT, watch: WATCH, events: EVENTS, alerts: A
   const flip = n.facts.find((f) => f.id === "flip");
   ok(flip && /strike-sum crossing of its flow ladder/.test(flip.say) && !/gamma flip/i.test(flip.say),
      `UW-F8: gFlipDist is the distance to the strike-sum crossing of the day's flow ladder, and the brief says so instead of calling it a gamma flip (${flip && flip.say})`);
-  ok(fs.readFileSync(new URL("../assets/js/flows-ask.js", import.meta.url), "utf8").indexOf("To gamma flip") < 0,
-     "and the ask page's tile is no longer labelled 'To gamma flip'");
+  for (const file of ["assets/js/flows-bar-ask.js", "assets/js/flows-bar-views.js", "shared/flows-ask-names.js", "shared/flows-define.js"]) {
+    const text = fs.readFileSync(new URL("../" + file, import.meta.url), "utf8");
+    ok(text.length > 1000 && !/to gamma flip/i.test(text), file + ": and no answer or definition calls that crossing the way to a gamma flip");
+  }
 }
 
 console.log(`✓ flows-brief: ${checks} assertions — a briefing whose every figure is quoted from a ` +

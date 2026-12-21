@@ -19,7 +19,7 @@ const good = (t) => typeof t === "string" && TICKER.test(t);
 export function roundAbove(price) {
   if (!(typeof price === "number" && Number.isFinite(price) && price > 0)) return null;
   const aim = price * 1.05, step = [0.5, 1, 2.5, 5, 10, 25, 50, 100, 250, 500, 1000].find((s) => aim / s <= 45) || 2500, k = Math.ceil(aim / step) * step;
-  return Number.isInteger(k) ? String(k) : k.toFixed(2).replace(/0$/, "");
+  return String(k);
 }
 
 const leadOf = (v) => {

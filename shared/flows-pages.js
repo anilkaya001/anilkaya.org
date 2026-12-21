@@ -299,7 +299,9 @@ const tabbar = (active) => `
 
 const BAR_OPEN = "overview long short watch market network now desk strategy ticker events political atlas about";
 
-const barDialog = () => `
+const CHARTED = new Set(["overview", "long", "short", "watch", "market", "ticker", "desk", "strategy", "macro", "flowlab", "unusual"]);
+
+const barDialog = (active) => `
 <dialog class="ui-pal qb" id="fxPal" aria-label="Search or ask" data-mode="find">
   <div class="ui-pal-in qb-in nn-host" id="fxPalN" data-nn="idle">
     <i class="nn-edge is-line" aria-hidden="true"><i></i><i></i><i></i><i></i></i>
@@ -313,8 +315,8 @@ const barDialog = () => `
 </dialog>
 <i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar-kit.bundle.js")}" data-css="${v("/assets/css/flows-bar.css")} ${v("/assets/css/flows-nn.css")}" data-open="${BAR_OPEN}"></i>
 <i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar.js")}"></i>
-<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-chart.js")}"></i>
-<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" data-css="${v("/assets/css/flows-bar-ask.css")}"></i>
+${CHARTED.has(active) ? "" : `<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-chart.js")}"></i>
+`}<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" data-css="${v("/assets/css/flows-bar-ask.css")}"></i>
 <i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-ask.js")}"></i>
 <i hidden data-defer="define" data-src="${v("/assets/js/flows-define.bundle.js")}"></i>
 <i hidden data-defer="define" data-src="${v("/assets/js/flows-bar-define.js")}"></i>
@@ -480,7 +482,7 @@ ${lead}
 ${body}
 </main>
 ${tabbar(active)}
-${barDialog()}`;
+${barDialog(active)}`;
 };
 
 export function loginPage({ error = "", name = "" } = {}) {

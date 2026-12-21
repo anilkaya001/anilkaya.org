@@ -537,12 +537,20 @@ const DEFERRED = {
   overviewPage: { groups: { "home-below": "/assets/js/flows-overview-below.js", "home-net": "/assets/js/flows-net.js", "home-netmap": "/assets/js/flows-net-map.js", "nn-orb": "/assets/js/flows-nn-orb.js", "home-tide": "/assets/js/flows-overview-tide.js" }, modules: ["hmChg", "hmVol", "hmEvents", "hmNews"] },
 };
 const SHARED_DEFERRED = {
-  dock: { file: "/assets/js/flows-ask.js", declared: /<aside[^>]*\bid="askDock"[^>]*\bdata-src="([^"?]+)/ },
   link: { file: "/assets/js/flows-link.js", declared: null },
   keep: { file: "/assets/js/flows-focus-keep.js", declared: null },
 };
 const GPU_ONLY = {};
 const SHARED_GROUPS = new Set(["oracle", "member", "drill"]);
+const BAR_GROUPS = {
+  bar: ["/assets/js/flows-bar-kit.bundle.js", "/assets/js/flows-bar.js"],
+  "bar-ask": ["/assets/js/flows-bar-views.js", "/assets/js/flows-bar-ask.js"],
+  define: ["/assets/js/flows-define.bundle.js", "/assets/js/flows-bar-define.js"],
+};
+const CHART_FILE = "/assets/js/flows-chart.js";
+const hasBar = (m) => /<dialog[^>]*\bid="fxPal"/.test(m.html);
+const barGroups = (m) => (hasBar(m) ? { ...BAR_GROUPS, "bar-ask": m.srcs.includes(CHART_FILE) ? BAR_GROUPS["bar-ask"] : [CHART_FILE, ...BAR_GROUPS["bar-ask"]] } : {});
+const tableOf = (m) => ({ ...(DEFERRED[m.name] || {}), groups: { ...((DEFERRED[m.name] || {}).groups || {}), ...barGroups(m) } });
 const MEMBER_BOOT_MAX = 2318;
 const MEMBER_CORE_GZIP_MAX = 6 * 1024;
 const MEMBER_GROUP = ["/assets/js/storage.js", "/assets/js/flows-member.js", "/assets/js/flows-member-ui.js"];
@@ -710,6 +718,20 @@ const NETMAP_SHARE = { od: "UX-2026-12-18c", bytes: 228, why: "the condensed net
 for (const name of Object.keys(DEFERRED_KIB)) if (DEFERRED[name] && JSON.stringify(DEFERRED[name]).includes("flows-net-map.js")) DEFERRED_KIB[name] += NETMAP_SHARE.bytes / 1024;
 const EVENTS_POPOVERS = { od: "UX-2026-12-18c", gzip: -135, why: "the Earnings, Macro and FDA About popovers are shorter and the long notes sit behind one closed fold (flows-events.js 57,706 to 57,128 B raw, 16,241 to 16,106 B gzip)" };
 GZIP_KIB.eventsPage += EVENTS_POPOVERS.gzip / 1024;
+const ONE_BAR = {
+  od: "OVERHAUL-7", js: -8537, jsGzip: -2755, css: -3740, cssGzip: -467, kernelBytes: -3623, dockFile: 72975, slack: 1024,
+  more: { overviewPage: { js: -488, jsGzip: -168, css: -173, cssGzip: -53 }, tickerPage: { js: 155, jsGzip: 50, css: -173, cssGzip: -53 } },
+  groups: { bar: { bytes: 52954, gzip: 19489 }, "bar-ask": { bytes: 56010, gzip: 17444 }, define: { bytes: 34404, gzip: 12512 } },
+  sheets: { "/assets/css/flows-bar.css": 12345, "/assets/css/flows-bar-ask.css": 17777 },
+  why: "one bar replaces the search palette and the Ask panel. Every route stops shipping flows-dock.js (4,914 B) and the palette in flows-ui.js (78,938 to 75,315 B), and the panel's rules leave flows.css (82,390 to 78,650 B), so each ceiling falls by what its page saved. What the bar needs loads after the page: the finder when the browser is idle, the answer when a question is asked, the definitions when a figure is asked about. They replace the panel's one deferred file, flows-ask.js (72,975 B). All figures measured on the branch, page by page, against the release it was cut from",
+};
+for (const name of Object.keys(CEILING_KIB)) {
+  const own = ONE_BAR.more[name] || {}, kernel = !KERNEL_FREE.has(name);
+  if (kernel) { CEILING_KIB[name] += (ONE_BAR.js + (own.js || 0)) / 1024; GZIP_KIB[name] += (ONE_BAR.jsGzip + (own.jsGzip || 0)) / 1024; }
+  CSS_KIB[name] += (ONE_BAR.css + (own.css || 0)) / 1024;
+  CSS_GZIP_KIB[name] += (ONE_BAR.cssGzip + (own.cssGzip || 0)) / 1024;
+}
+const barAllowance = (charted) => Object.values(ONE_BAR.groups).reduce((a, g) => a + g.bytes, 0) + ONE_BAR.slack + (charted ? 0 : sizeOf(CHART_FILE));
 
 const FLOOR_BYTES = 1024;
 const EAGER_KERNEL = [
@@ -867,7 +889,7 @@ for (const m of measured) {
 }
 
 {
-  const base = { name: "marketPage", raw: 240782 + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + RT_STRIKES.bytes + RT_FALL.bytes + RT_ALERTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes + MARKET_TIDE_LATER.bytes + MARKET_WORDS.bytes + (SWARM_R3.routes.marketPage.raw || 0) + ((SWARM_R4.routes.marketPage || {}).raw || 0) + ((SWARM_R5.routes.marketPage || {}).raw || 0), gzip: 72969 + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + RT_STRIKES.gzip + RT_FALL.gzip + RT_ALERTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip + MARKET_WORDS.gzip + (SWARM_R3.routes.marketPage.gzip || 0) + ((SWARM_R4.routes.marketPage || {}).gzip || 0) + ((SWARM_R5.routes.marketPage || {}).gzip || 0), css: 137186 + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + NETMAP_FIND.cssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes + NETMAP_FOLD.cssBytes + (SWARM_R3.routes.marketPage.css || 0) + ((SWARM_R4.routes.marketPage || {}).css || 0) + ((SWARM_R5.routes.marketPage || {}).css || 0), cssGzip: 28551 + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip + (SWARM_R3.routes.marketPage.cssGzip || 0) + ((SWARM_R4.routes.marketPage || {}).cssGzip || 0) + ((SWARM_R5.routes.marketPage || {}).cssGzip || 0) };
+  const base = { name: "marketPage", raw: 240782 + ONE_BAR.js + RT_HALTS.bytes + RT_PRINTS.bytes + RT_NETFLOW.bytes + RT_STRIKES.bytes + RT_FALL.bytes + RT_ALERTS.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + EARLY_READS.earlyBytes + HOME_PICTURE.kernelBytes + MARKET_TIDE_LATER.bytes + MARKET_WORDS.bytes + (SWARM_R3.routes.marketPage.raw || 0) + ((SWARM_R4.routes.marketPage || {}).raw || 0) + ((SWARM_R5.routes.marketPage || {}).raw || 0), gzip: 72969 + ONE_BAR.jsGzip + RT_HALTS.gzip + RT_PRINTS.gzip + RT_NETFLOW.gzip + RT_STRIKES.gzip + RT_FALL.gzip + RT_ALERTS.gzip + PULSE_BEAT.gzip + EARLY_READS.kernelGzip + EARLY_READS.earlyGzip + HOME_PICTURE.kernelGzip + MARKET_WORDS.gzip + (SWARM_R3.routes.marketPage.gzip || 0) + ((SWARM_R4.routes.marketPage || {}).gzip || 0) + ((SWARM_R5.routes.marketPage || {}).gzip || 0), css: 137186 + ONE_BAR.css + PULSE_BEAT.cssBytes + 488 + RELATIONS_DAILY.mapCssBytes + NETMAP_FIND.cssBytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes + NETMAP_FOLD.cssBytes + (SWARM_R3.routes.marketPage.css || 0) + ((SWARM_R4.routes.marketPage || {}).css || 0) + ((SWARM_R5.routes.marketPage || {}).css || 0), cssGzip: 28551 + ONE_BAR.cssGzip + PULSE_BEAT.cssGzip + 141 + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip + (SWARM_R3.routes.marketPage.cssGzip || 0) + ((SWARM_R4.routes.marketPage || {}).cssGzip || 0) + ((SWARM_R5.routes.marketPage || {}).cssGzip || 0) };
   eq(judge(base).join("; "), "", "the ledger judge passes today's market route");
   ok(judge({ ...base, gzip: base.gzip + 8 * 1024 }).length > 0,
      "the judge fails a route inflated by 8 KiB of gzip");
@@ -879,7 +901,7 @@ for (const m of measured) {
   ok(judge({ ...base, raw: base.raw - 13 * 1024 }).length > 0,
      "the ratchet fails a route that saved 13 KiB raw and left its ceiling where it was");
   ok(judge({ ...base, name: "nowhere" }).length === 4, "a route with no ceilings fails on all four bases");
-  const events = { name: "eventsPage", raw: 118228 + NN_KERNEL.bytes + HOME_PICTURE.kernelBytes + SWARM_FEEDS.routes.eventsPage.raw + (SWARM_R3.routes.eventsPage.raw || 0) + ((SWARM_R4.routes.eventsPage || {}).raw || 0) + ((SWARM_R5.routes.eventsPage || {}).raw || 0), gzip: 40627 + SWARM_FEEDS.routes.eventsPage.gzip + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + LENS_GATE.gzip + EARLY_READS.kernelGzip + HOME_PICTURE.kernelGzip + (SWARM_LABELS.routes.eventsPage.gzip || 0) + (SWARM_R3.routes.eventsPage.gzip || 0) + ((SWARM_R4.routes.eventsPage || {}).gzip || 0) + ((SWARM_R5.routes.eventsPage || {}).gzip || 0), css: 119045 + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes + (SWARM_R3.routes.eventsPage.css || 0) + ((SWARM_R4.routes.eventsPage || {}).css || 0) + ((SWARM_R5.routes.eventsPage || {}).css || 0), cssGzip: 24824 + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip + (SWARM_R3.routes.eventsPage.cssGzip || 0) + ((SWARM_R4.routes.eventsPage || {}).cssGzip || 0) + ((SWARM_R5.routes.eventsPage || {}).cssGzip || 0) };
+  const events = { name: "eventsPage", raw: 118228 + ONE_BAR.js + NN_KERNEL.bytes + HOME_PICTURE.kernelBytes + SWARM_FEEDS.routes.eventsPage.raw + (SWARM_R3.routes.eventsPage.raw || 0) + ((SWARM_R4.routes.eventsPage || {}).raw || 0) + ((SWARM_R5.routes.eventsPage || {}).raw || 0), gzip: 40627 + ONE_BAR.jsGzip + SWARM_FEEDS.routes.eventsPage.gzip + NN_KERNEL.gzip + EVENTS_ER.gzip + PULSE_BEAT.gzip + LENS_GATE.gzip + EARLY_READS.kernelGzip + HOME_PICTURE.kernelGzip + (SWARM_LABELS.routes.eventsPage.gzip || 0) + (SWARM_R3.routes.eventsPage.gzip || 0) + ((SWARM_R4.routes.eventsPage || {}).gzip || 0) + ((SWARM_R5.routes.eventsPage || {}).gzip || 0), css: 119045 + ONE_BAR.css + NN_FLOWS_CSS.bytes + RAIL_FIT.bytes + RAIL_TEN.bytes + ER_HALTS_CSS.cssBytes + PULSE_BEAT.cssBytes + ORB_SLOT.bytes + COLD_GROUND.bytes + ASSET_MARK.cssBytes + LOGO_FRAME.cssBytes + (SWARM_R3.routes.eventsPage.css || 0) + ((SWARM_R4.routes.eventsPage || {}).css || 0) + ((SWARM_R5.routes.eventsPage || {}).css || 0), cssGzip: 24824 + ONE_BAR.cssGzip + NN_FLOWS_CSS.gzip + RAIL_FIT.gzip + ER_HALTS_CSS.cssGzip + PULSE_BEAT.cssGzip + ORB_SLOT.gzip + COLD_GROUND.gzip + ASSET_MARK.cssGzip + LOGO_FRAME.cssGzip + (SWARM_R3.routes.eventsPage.cssGzip || 0) + ((SWARM_R4.routes.eventsPage || {}).cssGzip || 0) + ((SWARM_R5.routes.eventsPage || {}).cssGzip || 0) };
   eq(judge(events).join("; "), "", "events, whose ceiling is held for the earnings strip, passes with its wide raw headroom");
   eq(Object.keys(HELD_RAW_KIB).join(", "), "eventsPage", "events is the only route whose raw ceiling is held above the ratchet");
 }
@@ -981,19 +1003,24 @@ for (const name of Object.keys(CEILING_KIB)) {
     }
     const core = sizeOf("/assets/js/flows-ui.js"), lib = sizeOf("/assets/js/flows-chart.js");
     console.log("  flows-ui.js " + core + " B, flows-chart.js " + lib + " B");
-    ok(core < 71000 + SWARM_R5_KERNEL.bytes + FOCUS_KEEP.kernelBytes + NN_KERNEL.uiBytes + 64 + FORMAT_CORE.bytes + HORIZON_CORE.bytes + CALIB_READ.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + HOME_PICTURE.kernelBytes, `flows-ui.js is the core alone (${core} B): the chart library is not in it`);
+    ok(core < 71000 + ONE_BAR.kernelBytes + SWARM_R5_KERNEL.bytes + FOCUS_KEEP.kernelBytes + NN_KERNEL.uiBytes + 64 + FORMAT_CORE.bytes + HORIZON_CORE.bytes + CALIB_READ.bytes + PULSE_BEAT.bytes + EARLY_READS.kernelBytes + HOME_PICTURE.kernelBytes, `flows-ui.js is the core alone (${core} B): the chart library is not in it`);
     ok(!/const chart = Object\.freeze|function (drawLine|diverging|heatmap|payoff|sparkline)\(/.test(readFileSync(new URL("assets/js/flows-ui.js", REPO), "utf8")),
        "and none of the chart drawing functions is left behind in the core");
   }
 
-  const askBytes = sizeOf("/assets/js/flows-ask.js");
-  const askKib = Math.round(askBytes / 1024);
-  const dockRoutes = measured.filter((m) => m.parts.some((p) => /^flows-dock\.js/.test(p)));
-  const spare = (m) => (CEILING_KIB[m.name] - m.kib) * 1024;
-  const wouldFit = dockRoutes.filter((m) => spare(m) >= askBytes);
-  eq(wouldFit.length, 0,
-     `flows-ask.js (${askKib}k) fits inside the headroom of NONE of the ` +
-     `${dockRoutes.length} routes the dock ships on — the whole reason the dock defers it`);
+  for (const [group, files] of Object.entries(BAR_GROUPS)) {
+    const raw = files.reduce((n, f) => n + sizeOf(f), 0), zipped = files.reduce((n, f) => n + gzipOf(f), 0), cap = ONE_BAR.groups[group];
+    ok(raw <= cap.bytes + ONE_BAR.slack && raw >= cap.bytes - 3 * ONE_BAR.slack, `the ${group} group is ${raw} B raw, within 1 KiB over and 3 KiB under its stated ${cap.bytes} B (${ONE_BAR.od})`);
+    ok(zipped <= cap.gzip + ONE_BAR.slack / 2, `and ${zipped} B gzip against its stated ${cap.gzip} B`);
+    const wouldFit = measured.filter((m) => hasBar(m) && (CEILING_KIB[m.name] - m.kib) * 1024 >= raw);
+    eq(wouldFit.length, 0, `the ${group} group (${raw} B) fits inside the eager headroom of no route, which is why it loads after the page`);
+  }
+  for (const [href, cap] of Object.entries(ONE_BAR.sheets)) {
+    const bytes = sizeOf(href);
+    ok(bytes <= cap + ONE_BAR.slack && bytes >= cap - 3 * ONE_BAR.slack, `${href} is ${bytes} B, within 1 KiB over and 3 KiB under its stated ${cap} B, and rides on its group rather than in the head`);
+    for (const m of measured) ok(!new RegExp(`<link[^>]+href="${href}`).test(m.html), `${m.name} does not link ${href} in its head`);
+  }
+  console.log(`  the bar, on every page with the kernel: ${Object.entries(BAR_GROUPS).map(([g, files]) => `${g} ${files.reduce((n, f) => n + sizeOf(f), 0)} B (${files.reduce((n, f) => n + gzipOf(f), 0)} B gzip)`).join(", ")}`);
 }
 
 {
@@ -1004,17 +1031,14 @@ for (const name of Object.keys(CEILING_KIB)) {
   for (const name of Object.keys(DEFERRED_KIB)) if (!KERNEL_FREE.has(name)) DEFERRED_KIB[name] += FOCUS_KEEP.fileBytes / 1024;
   console.log("  deferred JavaScript, uncompressed (allowance in KiB is stated, not derived):");
   for (const m of measured) {
-    const table = DEFERRED[m.name] || { groups: {} };
+    const table = tableOf(m);
     const problems = declarationProblems(m.html, table, m.name);
-    eq(problems.join("; "), "", `${m.name} declares exactly the files DEFERRED lists for it, one per <i hidden data-defer data-src> element`);
+    eq(problems.join("; "), "", `${m.name} declares exactly the files DEFERRED and the bar list for it, one per <i hidden data-defer data-src> element`);
+    eq(hasBar(m), !KERNEL_FREE.has(m.name), `${m.name}: every page with the kernel carries the bar, and no page without it does`);
+    if (hasBar(m)) DEFERRED_KIB[m.name] += (barAllowance(m.srcs.includes(CHART_FILE)) - ONE_BAR.dockFile) / 1024;
 
     const files = [];
     for (const [group, list] of Object.entries(table.groups)) for (const f of Array.isArray(list) ? list : [list]) files.push({ f, how: "group " + group });
-    const dockMatch = SHARED_DEFERRED.dock.declared.exec(m.html);
-    if (dockMatch) {
-      eq(dockMatch[1], SHARED_DEFERRED.dock.file, `${m.name}'s dock declares ${SHARED_DEFERRED.dock.file} and nothing else`);
-      files.push({ f: dockMatch[1], how: "dock" });
-    }
     if (m.srcs.includes("/assets/js/flows-ui.js")) { files.push({ f: SHARED_DEFERRED.link.file, how: "link" }); files.push({ f: SHARED_DEFERRED.keep.file, how: "keep" }); }
     for (const f of GPU_ONLY[m.name] || []) files.push({ f, how: "gpu" });
 
@@ -1048,7 +1072,7 @@ for (const name of Object.keys(CEILING_KIB)) {
         for (const nme of names) {
           ok(new RegExp(`\\bfunction ${nme}\\(`).test(chunk), `${m.name}: ${nme} is defined in ${f.split("/").pop()}`);
           for (const src of m.srcs) {
-            if (/flows-(ui|fresh|rt|dock)\.js$/.test(src)) continue;
+            if (/flows-(ui|fresh|rt)\.js$/.test(src)) continue;
             ok(!new RegExp(`\\bfunction ${nme}\\(`).test(read(src)), `${m.name}: and ${nme} is not also defined in the first-paint file ${src.split("/").pop()}`);
           }
         }
@@ -1078,14 +1102,14 @@ for (const name of Object.keys(CEILING_KIB)) {
   {
     const assetDir = new URL("assets/js/", REPO);
     const names = readdirSync(assetDir).filter((n) => /^flows-.*\.js$/.test(n));
-    ok(names.includes("flows-ui.js") && names.includes("flows-dock.js") && names.length > 15, "the loader scan reads every flows-*.js file");
+    ok(names.includes("flows-ui.js") && names.includes("flows-bar.js") && names.length > 15, "the loader scan reads every flows-*.js file");
     const found = {};
     for (const n of names) {
       const src = readFileSync(new URL(n, assetDir), "utf8");
       const hits = [...src.matchAll(LOADERS)];
       if (hits.length) found[n] = { count: hits.length, at: hits.map((x) => x.index) };
     }
-    eq(Object.keys(found).sort().join(", "), "flows-dock.js, flows-glass.js, flows-snow.js, flows-ui.js", "ONE LOADER: a script element or a dynamic import is created only by the dock and by FlowsUI.defer; the two workers of design 2, the snow scene's and the ground's, are each started by their own boot script from the versioned URL the server wrote on the canvas");
+    eq(Object.keys(found).sort().join(", "), "flows-glass.js, flows-snow.js, flows-ui.js", "ONE LOADER: a script element or a dynamic import is created only by FlowsUI.defer; the two workers of design 2, the snow scene's and the ground's, are each started by their own boot script from the versioned URL the server wrote on the canvas");
     eq(found["flows-snow.js"].count, 1, "the snow boot starts one worker");
     ok(/w = new Worker\(c\.dataset\.src\);/.test(readFileSync(new URL("flows-snow.js", assetDir), "utf8")), "from the canvas's data-src and from nowhere else");
     eq(found["flows-glass.js"].count, 1, "the ground's client starts one worker");
@@ -1106,8 +1130,7 @@ for (const name of Object.keys(CEILING_KIB)) {
       }
       console.log(`  snow scene, design 2 only: boot ${statSync(new URL("flows-snow.js", assetDir)).size} B, worker ${statSync(new URL("flows-snow-worker.js", assetDir)).size} B, loaded after the load event`);
     }
-    eq(found["flows-dock.js"].count, 1, "the dock creates one script element");
-    eq(found["flows-ui.js"].count, 1, "and flows-ui.js creates one, shared by FlowsUI.defer and the FlowsUI.link stub");
+    eq(found["flows-ui.js"].count, 1, "flows-ui.js creates one script element, shared by FlowsUI.defer and the FlowsUI.link stub, and the bar loads through it");
     const ui = read("/assets/js/flows-ui.js");
     const from = ui.indexOf("const loadJs = ");
     const to = ui.indexOf("const queued = ");
@@ -1117,9 +1140,9 @@ for (const name of Object.keys(CEILING_KIB)) {
     ok(/\bdefer,/.test(ui.slice(ui.lastIndexOf("window.FlowsUI = Object.freeze({"))), "FlowsUI.defer is exported");
 
     for (const m of measured) {
-      const table = DEFERRED[m.name] || { groups: {} };
+      const table = tableOf(m);
       const used = new Set();
-      for (const src of m.srcs) {
+      for (const src of [...m.srcs, ...Object.values(barGroups(m)).flat()]) {
         let code;
         try { code = read(src); } catch { continue; }
         for (const g of code.matchAll(/\.defer\(\s*["']([\w-]+)["']/g)) used.add(g[1]);
@@ -1130,7 +1153,7 @@ for (const name of Object.keys(CEILING_KIB)) {
     const oracleBytes = ORACLE_FILES.reduce((a, f) => a + sizeOf(f), 0);
     ok(oracleBytes > 0 && oracleBytes <= ORACLE_DEFERRED_KIB * 1024, `the Neuron's two files weigh ${oracleBytes} B, inside their stated ${ORACLE_DEFERRED_KIB} KiB, and load only when a page carries its markup`);
     for (const m of measured) {
-      if (!m.parts.some((p) => /^flows-dock\.js/.test(p))) continue;
+      if (!hasBar(m)) continue;
       const shelled = PAGES.oracleShell(m.html, "on", "overview");
       const added = shelled.length - m.html.length;
       ok(added > 0 && added <= ORACLE_MARKUP_BYTES + 400, `${m.name}: the Neuron's placeholder adds ${added} B of markup`);
@@ -1260,6 +1283,9 @@ for (const name of Object.keys(CEILING_KIB)) {
   const SWARM_R5_SHEETS = { od: "UX-2026-12-19r6", d2Bytes: 1508, d2Gzip: 203, g2Bytes: 208, g2Gzip: 44, why: "the design sheet gives the Reporting and Nearly in heads a 24 px Show all and a wider popover, lets the Now page scroll on a short landscape phone and keeps Open clear of the pill, and the curve build mirrors the Ledger's visually hidden verdict into flows-g2.css (flows-d2.css 119,294 to 120,646 B raw, 16,852 to 17,039 B gzip; flows-g2.css 197,369 to 197,482 B raw, 18,890 to 18,914 B gzip)" };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + SWARM_R5_SHEETS.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + SWARM_R5_SHEETS.d2Gzip / 1024 };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + SWARM_R5_SHEETS.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + SWARM_R5_SHEETS.g2Gzip / 1024 };
+  const BAR_SHEETS = { od: "OVERHAUL-7", d2Bytes: -1755, d2Gzip: -281, g2Bytes: -3330, g2Gzip: -151, why: "the Ask panel's own rules leave the design sheet with the panel (flows-d2.css 120,987 to 119,232 B raw) and the curve build mirrors the radii of the bar's two sheets in place of the panel's (flows-g2.css 197,722 to 194,392 B raw), measured by building the sheets" };
+  DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + BAR_SHEETS.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + BAR_SHEETS.d2Gzip / 1024 };
+  DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + BAR_SHEETS.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + BAR_SHEETS.g2Gzip / 1024 };
   const added = linked(on).filter((href) => !linked(off).includes(href));
   eq(added.join(", "), Object.keys(DESIGN_SHEETS).filter((k) => k.startsWith("/")).join(", "), "THE DESIGN SWITCH LINKS EXACTLY THE SHEETS THE LEDGER WEIGHS, read from the HTML designShell emits");
   eq(linked(on).slice(-added.length).join(", "), added.join(", "), "and they are the last sheets of the head");
@@ -1297,5 +1323,5 @@ console.log(`✓ flows-weight: ${checks} assertions — every route's JavaScript
   `HTML it actually emits rather than from a list that could go stale, every emitted script ` +
   `proven to exist so a deferred 404 cannot leave a route a silent shell, a stated ceiling ` +
   `per route and no ceiling without a route, the table printed on every run so the number ` +
-  `lives in the log of a build that passed, and the deferred renderer proven to fit inside ` +
-  `no dock route's headroom`);
+  `lives in the log of a build that passed, and the bar's three deferred groups proven to fit ` +
+  `inside no route's eager headroom`);

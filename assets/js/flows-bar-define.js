@@ -90,8 +90,8 @@
 
   function strip(p, t) {
     const W = 320, H = 46, D = p.dist, n = D.counts.length, big = Math.max(...D.counts), step = W / n, at = (v) => clamp(((v - D.lo) / (D.hi - D.lo)) * W, 1.5, W - 1.5), svg = s("svg", { viewBox: "0 0 " + W + " " + H, class: "qd-s", role: "img", "aria-label": t && p.pct !== null ? t + " sits above " + p.pct + "% of " + p.n + " names" : "The spread across " + p.n + " names, median " + p.median });
-    D.counts.forEach((c, i) => { if (c) s("rect", { x: (i * step + 0.75).toFixed(1), y: (H - Math.max(1.5, (c / big) * 32)).toFixed(1), width: (step - 1.5).toFixed(1), height: Math.max(1.5, (c / big) * 32).toFixed(1), rx: 1, class: p.value !== null && D.lo + (i + 0.5) * ((D.hi - D.lo) / n) <= p.value ? "is-under" : null }, svg); });
-    const x = at(p.value === null ? D.median : p.value).toFixed(1);
+    D.counts.forEach((c, i) => { const tall = Math.max(1.5, (c / big) * 32); if (c) s("rect", { x: i * step + 0.75, y: H - tall, width: step - 1.5, height: tall, rx: 1, class: p.value !== null && D.lo + (i + 0.5) * ((D.hi - D.lo) / n) <= p.value ? "is-under" : null }, svg); });
+    const x = at(p.value === null ? D.median : p.value);
     s("line", { x1: x, x2: x, y1: p.value === null ? 12 : 8, y2: H, class: p.value === null ? "is-mid" : null }, svg);
     if (p.value !== null) s("circle", { cx: x, cy: 5, r: 3.5 }, svg);
     return svg;

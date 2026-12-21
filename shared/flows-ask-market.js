@@ -1,4 +1,4 @@
-import { VIEW, MEASURES, VOL_MEASURES, capital, columnOf, count, dayOf, envelope, fact, figure, fin, histogram, money, nothing, pct, round, rowOf, said, shortDay, str, stripOf, universeOk } from "./flows-ask-kit.js";
+import { VIEW, MEASURES, VOL_MEASURES, capital, columnOf, count, dayOf, envelope, fact, figure, fin, histogram, kept, money, nothing, pct, round, rowOf, said, shortDay, str, stripOf, universeOk } from "./flows-ask-kit.js";
 import { formatFixed } from "./flows-display-round.js";
 import { addSessions } from "./flows-calendar.js";
 import { boundaries } from "./flows-time.js";
@@ -23,7 +23,7 @@ export function rankLook(universe, { column = "iv30", order = "high", sector = n
   if (i0 >= 8) facts.push(fact(slug + "/" + mark, mark + " ranked number " + (i0 + 1) + " of " + rows.length + " names" + where + " by " + m.say + ", from the " + (order === "low" ? "lowest" : "highest") + ": " + said(m.unit, rows[i0].v, m) + " in the session of " + day + ".", "universe", at, [mark]));
   if (dist) facts.push(fact(slug + "/median", "The median name" + where + " by " + m.say + " stood at " + said(m.unit, dist.median, m) + ".", "universe", at));
   return { facts, used: top.length, view: envelope("screen", (order === "low" ? m.low : m.high) + " " + m.label + (si < 0 ? "" : ", " + sector), { at, session: day, live: Boolean(universe.live), sub: count(rows.length, "name"), note: m.say.toLowerCase() === m.label.toLowerCase() ? null : capital(m.say) + ".", open: [["SCRN", null], column === "gexAdv" ? ["GEX", top[0].t] : [VOL_MEASURES.includes(column) ? "VOL" : "BULL", null]],
-    column, unit: m.unit, dp: m.dp, signed: m.signed, dir: m.dir, order, sector: si < 0 ? null : sector, of: rows.length, rows: top.map((x) => [x.t, round(x.v, 6)]), dist, mark: i0 >= VIEW.rank ? { t: mark, v: round(rows[i0].v, 6), n: i0 + 1 } : null,
+    column, unit: m.unit, dp: m.dp, signed: m.signed, dir: m.dir, order, sector: si < 0 ? null : sector, of: rows.length, rows: top.map((x) => [x.t, kept(x.v)]), dist, mark: i0 >= VIEW.rank ? { t: mark, v: kept(rows[i0].v), n: i0 + 1 } : null,
     line: i0 >= 0 ? mark + "'s " + m.label + " is " + said(m.unit, rows[i0].v, m) + ", number " + (i0 + 1) + " of " + rows.length + "." : capital(m.label) + ": " + top[0].t + (order === "low" ? " is lowest at " + said(m.unit, top[0].v, m) + "." : " leads at " + said(m.unit, top[0].v, m) + (dist ? ", the median name " + said(m.unit, dist.median, m) + "." : ".")) }) };
 }
 
@@ -40,7 +40,7 @@ export function flaggedView(record, { ticker = "", right = "both", sector = null
     sum.bull += r.prem * (r.cp === "C" ? ask : bid);
     sum.bear += r.prem * (r.cp === "C" ? bid : ask);
     sum.none += r.prem * Math.max(0, 1 - ask - bid);
-    rows.push([r.t, r.cp, fin(r.k), dayOf(r.exp), Math.round(r.prem), Number.isFinite(ms) ? ms : null, round(ask, 3), round(bid, 3), sideOf(r), r.sweep === true ? 1 : 0, r.opening === true ? 1 : 0]);
+    rows.push([r.t, r.cp, fin(r.k), dayOf(r.exp), Math.round(r.prem), Number.isFinite(ms) ? ms : null, kept(ask), kept(bid), sideOf(r), r.sweep === true ? 1 : 0, r.opening === true ? 1 : 0]);
   }
   if (!rows.length) return null;
   rows.sort((x, y) => (y[4] - x[4]) || (x[0] < y[0] ? -1 : 1));
@@ -65,7 +65,7 @@ export function movesView(universe, { k = 2, side = "both" } = {}) {
     all.push(z);
     if (Math.abs(z) < k || (side === "up" && z <= 0) || (side === "down" && z >= 0)) continue;
     if (z > 0) up++; else down++;
-    hits.push([universe.t[i], round(c, 5), round(z, 3), (live ? aheadBy > 0 && ed && ed[i] === aheadBy : rd && rd[i] === 0) ? 1 : 0]);
+    hits.push([universe.t[i], kept(c), kept(z), (live ? aheadBy > 0 && ed && ed[i] === aheadBy : rd && rd[i] === 0) ? 1 : 0]);
   }
   if (!all.length) return null;
   hits.sort((a, b) => (Math.abs(b[2]) - Math.abs(a[2])) || (a[0] < b[0] ? -1 : 1));
@@ -103,12 +103,12 @@ export function reportsView(universe, { days = 5 } = {}, { events = null } = {})
     names.sort((a, b) => ((b.m ?? -1) - (a.m ?? -1)) || (a.t < b.t ? -1 : 1));
     total += names.length;
     if (names.length && (!first || (names[0].m ?? -1) > (first.m ?? -1))) first = { ...names[0], d };
-    cols.push({ d, n: names.length, rows: names.slice(0, VIEW.perDay).map((x) => [x.t, x.m === null ? null : Math.round(x.m), round(x.mv, 5), x.w]) });
+    cols.push({ d, n: names.length, rows: names.slice(0, VIEW.perDay).map((x) => [x.t, x.m === null ? null : Math.round(x.m), kept(x.mv), x.w]) });
   }
   if (!cols.length) return null;
   const reach = Number.isInteger(universe.hz) ? universe.hz : 21, later = [];
   if (total < 12) for (let i = 0; i < universe.t.length; i++) if (ed[i] > ahead.length && ed[i] <= reach && mcap && fin(mcap[i]) !== null) later.push({ t: universe.t[i], m: mcap[i], n: ed[i], mv: im5 ? fin(im5[i]) : null });
-  const next = later.sort((a, b) => b.m - a.m).slice(0, 12).sort((a, b) => (a.n - b.n) || (b.m - a.m)).map((x) => [x.t, addSessions(base, x.n), Math.round(x.m), round(x.mv, 5)]).filter((x) => x[1]);
+  const next = later.sort((a, b) => b.m - a.m).slice(0, 12).sort((a, b) => (a.n - b.n) || (b.m - a.m)).map((x) => [x.t, addSessions(base, x.n), Math.round(x.m), kept(x.mv)]).filter((x) => x[1]);
   return envelope("reports", "Earnings reaction sessions ahead", { at: str(universe.generatedAt), session: base, sub: count(total, "name") + ", largest first", open: [["EARN", null]],
     days: cols, total, later: next, note: "Each name sits on the session that trades its report.",
     line: first ? "The largest is " + first.t + ", trading its report on " + shortDay(first.d) + (first.mv === null ? "." : ", with " + pct(first.mv) + " implied over 5 days.") : "No name reports in the next " + count(days, "session") + "." });
@@ -117,13 +117,13 @@ export function reportsView(universe, { days = 5 } = {}, { events = null } = {})
 export function partnersView(rel, { universe = null, strips = null, asked = null } = {}) {
   if (!rel || rel.status !== "ok" || !str(rel.ticker)) return null;
   const move = (t) => { const s = stripOf(strips, t), row = rowOf(universe, t); return s && s.chg !== null ? s.chg : row ? row("chg") : null; }, t = rel.ticker;
-  const rows = (Array.isArray(rel.partners) ? rel.partners : []).filter((p) => p && typeof p.t === "string" && fin(p.r) !== null).slice(0, VIEW.partners).map((p) => [p.t, round(p.r, 2), round(move(p.t), 5)]);
+  const rows = (Array.isArray(rel.partners) ? rel.partners : []).filter((p) => p && typeof p.t === "string" && fin(p.r) !== null).slice(0, VIEW.partners).map((p) => [p.t, round(p.r, 2), kept(move(p.t))]);
   const g = rel.group && Array.isArray(rel.group.members) ? rel.group : null, held = new Set([t, ...rows.map((x) => x[0])]);
-  const more = g ? g.members.filter((x) => !held.has(x)).slice(0, VIEW.members).map((x) => [x, round(move(x), 5)]) : [];
+  const more = g ? g.members.filter((x) => !held.has(x)).slice(0, VIEW.members).map((x) => [x, kept(move(x))]) : [];
   if (!rows.length && !g) return null;
   return envelope("partners", "What moves with " + t, { at: str(rel.generatedAt), session: dayOf(rel.sessionDate), t, sub: "Beyond the market" + (fin(rel.n) ? ", " + count(rel.n, "session") : ""), open: [["REL", null], ["PRICE", t]],
     figures: [g ? figure("Group", String(g.size || g.members.length), "text", { note: (g.sector ? "mostly " + g.sector : "names") }) : null, g && fin(g.r) !== null ? figure("Mean correlation", g.r, "num", { dp: 2 }) : null, fin(rel.r2) !== null ? figure("Moves the market explains", rel.r2, "pct", { dp: 0 }) : null].filter(Boolean),
-    chg: round(move(t), 5), rows, more, asked, note: asked ? asked.t + " has no stored relations; " + t + " is the largest " + asked.word + " name." : null,
+    chg: kept(move(t)), rows, more, asked, note: asked ? asked.t + " has no stored relations; " + t + " is the largest " + asked.word + " name." : null,
     line: rows.length ? t + " tracks " + rows[0][0] + " most closely, a rank correlation of " + formatFixed(rows[0][1], { dp: 2 }) + "." : t + " sits in a group of " + g.members.length + " names." });
 }
 

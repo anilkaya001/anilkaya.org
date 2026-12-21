@@ -1,4 +1,4 @@
-import { compactDp, formatFixed, formatScaled } from "./flows-display-round.js";
+import { compactDp, fixedHalfUp, formatFixed, formatScaled } from "./flows-display-round.js";
 
 export const VIEW = Object.freeze({
   v: 1, flagged: 72, moves: 20, rank: 20, perDay: 9, partners: 8, members: 24, closes: 126, pair: 63, curve: 41, cdf: 61, bins: 32, names: 4, macro: 12, fda: 8, drugs: 20, sectors: 13, tenor: 30, strikes: 21,
@@ -38,7 +38,8 @@ const MON = Object.freeze(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug
 
 export const fin = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 export const str = (v) => (typeof v === "string" && v ? v : null);
-export const round = (v, dp) => (fin(v) === null ? null : Math.round(v * 10 ** dp) / 10 ** dp);
+export const round = (v, dp) => (fin(v) === null ? null : Math.sign(v) * Number(fixedHalfUp(Math.abs(v), dp)));
+export const kept = (v) => round(v, 8);
 export const dayOf = (v) => (typeof v === "string" && DAY_RE.test(v.slice(0, 10)) ? v.slice(0, 10) : null);
 export const shortDay = (d) => (dayOf(d) ? MON[Number(d.slice(5, 7)) - 1] + " " + Number(d.slice(8, 10)) : "\u2014");
 export const money = (v, plus = false) => formatScaled(v, compactDp, "$", plus);
@@ -97,7 +98,7 @@ export function histogram(values, bins = VIEW.bins) {
   const counts = new Array(bins).fill(0);
   for (const v of xs) counts[Math.min(bins - 1, Math.max(0, Math.floor(((v - lo) / (hi - lo)) * bins)))]++;
   const mid = xs.length >> 1;
-  return { lo: round(lo, 6), hi: round(hi, 6), counts, median: round(xs.length % 2 ? xs[mid] : (xs[mid - 1] + xs[mid]) / 2, 6), n: xs.length };
+  return { lo: kept(lo), hi: kept(hi), counts, median: kept(xs.length % 2 ? xs[mid] : (xs[mid - 1] + xs[mid]) / 2), n: xs.length };
 }
 
 export function stripOf(strips, t) {
