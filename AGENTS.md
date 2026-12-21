@@ -1515,7 +1515,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 358 suites: 272 that need only Node (N), 72 that also
+`tests/suites/` registers 366 suites: 280 that need only Node (N), 72 that also
 need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1574,7 +1574,9 @@ flows-relations           flows-relations-daily-render flows-relations-render   
 flows-reports             flows-rotation            flows-rotation-flow       flows-rotation-render
 flows-round               flows-rt                  flows-rt-fall             flows-rt-gamma
 flows-rt-netflow          flows-rt-prints           flows-scores              flows-screen
-flows-screen-query        flows-sfc                 flows-sfc-render          flows-sfc-route
+flows-screen-plants-a     flows-screen-plants-b     flows-screen-plants-c     flows-screen-plants-d
+flows-screen-query        flows-screen-render-a     flows-screen-render-b     flows-screen-render-c
+flows-screen-source       flows-sfc                 flows-sfc-render          flows-sfc-route
 flows-sfc-view            flows-sides               flows-sign                flows-skyline-render
 flows-smile-floor         flows-snow                flows-snow-render         flows-starts
 flows-stats               flows-stock               flows-sweep               flows-tape-stats
