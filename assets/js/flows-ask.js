@@ -28,7 +28,7 @@
   const status = document.getElementById("askStatus") || app.appendChild(h("p", { class: "visually-hidden", id: "askStatus", role: "status" }));
 
   const KEY_LABEL = {
-    score: "Score", convictionOf100: "Conviction", conviction: "Conviction", netPremiumUsd: "Net premium",
+    score: "Score", convictionOf100: "Agreement", conviction: "Agreement", netPremiumUsd: "Net premium",
     impliedMoveFraction: "Priced move", realizedMoveFraction: "Realized move", ivRank1yPct: "IV rank",
     spotPx: "Spot", gammaFlipPx: "Flip", callWallPx: "Call wall", putWallPx: "Put wall", persistenceRatio: "Persistence",
     boardRank: "Board rank", entered: "New to a side", incumbents: "Incumbents", count: "Names", flagged: "Flagged windows",
@@ -84,7 +84,7 @@
     const b = /^brief:[a-z]+\//.test(id) ? t : id.indexOf("/") === -1 ? id : null;
     if (b === "top:bullish" || b === "top:bearish") {
       const bull = b === "top:bullish";
-      return { ...out, value: isNum(n.score) === null ? DASH : F.signed(n.score), tone: isNum(n.score) === null ? null : UI.tone(n.score), label: bull ? "Leads bullish" : "Leads bearish", sub: isNum(n.conviction) === null ? null : "conviction " + n.conviction };
+      return { ...out, value: isNum(n.score) === null ? DASH : F.signed(n.score), tone: isNum(n.score) === null ? null : UI.tone(n.score), label: bull ? "Leads bullish" : "Leads bearish", sub: isNum(n.conviction) === null ? null : "agreement " + n.conviction };
     }
     if (b === "tilt" && isNum(n.bullish) !== null && isNum(n.bearish) !== null) {
       return { ...out, value: n.bullish + " / " + n.bearish, label: "Bullish / bearish", sub: isNum(n.scored) === null ? null : "of " + n.scored + " scored", split: [n.bullish, n.bearish, isNum(n.neutral) || 0] };
@@ -108,7 +108,7 @@
       const nf = { ...out, label: NEURON_LABEL[t] || (m ? m[1].split(" — ")[0] : human(t)), robustness: isNum(n.robustness) };
       const sgn = (v, d) => (isNum(v) === null ? DASH : F.signed(v, d));
       const cases = {
-        standing: () => ({ value: sgn(n.score), tone: UI.tone(n.score), sub: isNum(n.conviction) === null ? null : "conviction " + n.conviction }),
+        standing: () => ({ value: sgn(n.score), tone: UI.tone(n.score), sub: isNum(n.conviction) === null ? null : "agreement " + n.conviction }),
         variation: () => {
           const c = isNum(n.charmPerSession);
           return { value: c === null ? DASH : (c < 0 ? "Buy " : c > 0 ? "Sell " : "") + F.money(Math.abs(c)), tone: c === null || c === 0 ? null : c < 0 ? "up" : "down", sub: "next session" };
@@ -528,7 +528,7 @@
     const chips = [];
     const opener = (f) => (f ? factInfo(f, null, null) : null);
     if (st && isNum(n(st).score) !== null) chips.push(UI.gaugeChip({ diverging: n(st).score, value: F.signed(n(st).score), label: "Score", tone: UI.tone(n(st).score), info: opener(st) }));
-    if (st && isNum(n(st).convictionOf100) !== null) chips.push(UI.gaugeChip({ ring: n(st).convictionOf100 / 100, color: "--label-1", value: String(n(st).convictionOf100), label: "Conviction", info: opener(st) }));
+    if (st && isNum(n(st).convictionOf100) !== null) chips.push(UI.gaugeChip({ ring: n(st).convictionOf100 / 100, color: "--label-1", value: String(n(st).convictionOf100), label: "Agreement", info: opener(st) }));
     if (st && text(n(st).regime)) chips.push(UI.gaugeChip({ icon: "gamma", color: n(st).regime === "long" ? "--g-long-ink" : "--g-short-ink", value: n(st).regime === "long" ? "Long" : n(st).regime === "short" ? "Short" : UI.cap(n(st).regime).replace(/\.$/, ""), label: "Dealer γ", tone: n(st).regime === "long" ? "long" : n(st).regime === "short" ? "short" : null, info: opener(gm || st) }));
     if (mv && isNum(n(mv).impliedMoveFraction) !== null) chips.push(UI.gaugeChip({ icon: "levels", color: "--accent-soft", value: "±" + F.pct(n(mv).impliedMoveFraction, 1), label: (isNum(n(mv).sessions) || "") + "d move", info: opener(mv) }));
     if (ivr && isNum(n(ivr).ivRank1yPct) !== null) chips.push(UI.gaugeChip({ ring: n(ivr).ivRank1yPct / 100, color: "--s-blue", value: String(Math.round(n(ivr).ivRank1yPct)), label: "IV rank", info: opener(ivr) }));

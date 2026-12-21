@@ -257,8 +257,8 @@
     if (terms.some(([k, v]) => num(v) === null || num(w[k]) === null)) return null;
     const raw = terms.reduce((a, [k, v]) => a + w[k] * v, 0);
     if (Math.round(raw * 100) !== card.conviction) return null;
-    return "Conviction " + card.conviction + " = " + terms.map(([k, v]) => Math.round(w[k] * 100) + "% × " + k + " " + Math.round(v * 100)).join(" + ") +
-      ". Agreement is a COUNT of families on the score's side, so it steps rather than slides, and two nearby convictions can differ by a whole axis.";
+    return "Agreement " + card.conviction + " = " + terms.map(([k, v]) => Math.round(w[k] * 100) + "% × " + k + " " + Math.round(v * 100)).join(" + ") +
+      ". Agreement is a COUNT of families on the score's side, so it steps rather than slides, and two nearby values can differ by a whole axis.";
   }
 
   const FAMS = [["F", "Flow", true], ["P", "Positioning", true], ["D", "Path", true], ["V", "Volatility", false], ["O", "Quality", false]];
@@ -522,10 +522,10 @@
     const chipList = [
       gate ? UI.gaugeChip({ icon: "cal", color: "--lvl-flip", value: day(gate.earnings), label: "Earnings", info: () => ({ title: "Earnings gate", lead: card.ticker + " reports " + gate.earnings + ", inside the earnings gate, so this session carries no score." }) }) :
       isIndex(card) && score === null ? null : UI.gaugeChip({ diverging: score, value: score === null ? chipDash("unavailable") : F.signed(score), label: "Score", tone: tone(score),
-        info: () => ({ title: "Options score", lead: score === null ? "No score was published on this card." : card.ticker + " scores " + F.signed(score) + " of ±100 this session, with conviction " + (num(card.conviction) === null ? DASH : card.conviction) + " of 100.",
-          facts: famFacts(card), notes: ["Flow and Path are blended, then scaled by the Quality gate.", "Sector and size are then taken out of the result.", "So the rows do not add up to the score.", "Volatility is context, not part of the score.", "Conviction is a separate number."] }) }),
-      isIndex(card) && num(card.conviction) === null ? null : UI.gaugeChip({ ring: num(card.conviction) === null ? null : card.conviction / 100, color: "--label-1", value: num(card.conviction) === null ? chipDash("unavailable") : String(card.conviction), label: "Conviction",
-        info: () => ({ title: "Conviction", lead: "How far the families agree, how much of the card was measured, and how long the flow persisted.", facts: convFacts(card), notes: [convMath(card)] }) }),
+        info: () => ({ title: "Options score", lead: score === null ? "No score was published on this card." : card.ticker + " scores " + F.signed(score) + " of ±100 this session, with agreement " + (num(card.conviction) === null ? DASH : card.conviction) + " of 100.",
+          facts: famFacts(card), notes: ["Flow and Path are blended, then scaled by the Quality gate.", "Sector and size are then taken out of the result.", "So the rows do not add up to the score.", "Volatility is context, not part of the score.", "Agreement is a separate number."] }) }),
+      isIndex(card) && num(card.conviction) === null ? null : UI.gaugeChip({ ring: num(card.conviction) === null ? null : card.conviction / 100, color: "--label-1", value: num(card.conviction) === null ? chipDash("unavailable") : String(card.conviction), label: "Agreement",
+        info: () => ({ title: "Agreement", lead: "How far the families agree, how much of the card was measured, and how long the flow persisted.", facts: convFacts(card), notes: [convMath(card)] }) }),
       UI.gaugeChip({ icon: "gamma", color: gl === "short" ? "--g-short-ink" : "--g-long-ink", value: gl ? (gl === "short" ? MINUS : "+") + "γ" : chipDash("unavailable"), label: "Dealer γ", tone: gl,
         info: () => ({ title: "Dealer gamma", lead: gl ? "Dealers are " + gl + " gamma " + DEALER_CLAUSE + ": their hedging " + (gl === "short" ? "buys rallies and sells dips, which amplifies moves." : "sells rallies and buys dips, which dampens moves.") : "No regime reading on this card.",
           facts: [["Book γ per 1%", F.money(reg.bookGamma, true)], ["Added today per 1%", F.money(numOr(reg.flowGamma, reg.netGamma), true)], ["Read from", reg.labelFrom || null], ["Zero crossings", num(reg.crossings) === null ? null : String(reg.crossings)], ["Zero-gamma level", card.panels.levels && card.panels.levels.zeroGamma && num(card.panels.levels.zeroGamma.px) !== null ? F.px(card.panels.levels.zeroGamma.px) + flipCount(card.panels.levels) : null],
@@ -824,7 +824,7 @@
       return { text: str(st.brief) || "The greeks imply " + (fl ? "a transitional state on the flip" : (/^[aeiou]/.test(sp) ? "an " : "a ") + sp + " state") + " for " + card.ticker + (flow ? " with flow " + flow : "") + (c === null ? "" : " (confidence " + c + " of 2)") + ".",
         st, word: str(st.word) || (fl ? "On the flip" : cap(sp)), stale: st.stale };
     }
-    return sc === null ? null : { text: card.ticker + " scores " + F.signed(sc) + " of ±100" + (num(card.conviction) === null ? "" : ", conviction " + card.conviction) + ".", st: null };
+    return sc === null ? null : { text: card.ticker + " scores " + F.signed(sc) + " of ±100" + (num(card.conviction) === null ? "" : ", agreement " + card.conviction) + ".", st: null };
   }
 
   const screenMeta = (s) => s.facts.map((f) => [f.label, f.display + SEP + "grade " + f.grade]).concat(s.withheld.map((w) => [w.label, "withheld, " + w.reason]));
@@ -2695,7 +2695,7 @@
       info: () => ({
         title: "Flow", state: st.state === "ok" ? null : st.state, asOf: (path && path.asOf) || null, lead: leadOf(P.path) || reasonOf(panelSt(card, "path", "session flow")),
         facts: pathFacts(card).concat([["NOPE", nope ? F.pct(nope.close, 2, true) + " (fill " + F.pct(nope.fill, 1) + (NOPE_SIGN[nope.divergence] ? ", sign " + NOPE_SIGN[nope.divergence] + " the session return" : "") + (num(nope.pct) !== null ? ", " + "percentile " + Math.round(nope.pct * 100) + " of its own history" : "") + ")" : null],
-          ["Tenor", fe ? "conviction " + fx(fe.convictionDte, 1) + " days, bucket " + fe.convictionBucket + ", OTM share " + F.pct(fe.otmShare, 0) : null],
+          ["Tenor", fe ? "premium-weighted " + fx(fe.convictionDte, 1) + " days, bucket " + fe.convictionBucket + ", OTM share " + F.pct(fe.otmShare, 0) : null],
           ["Centroid", fs ? F.px(fs.centroid) + " (" + F.signed(fs.centroidSigma, 2) + " SD from spot)" : null], ["Wall share", fs ? F.pct(fs.wallShare, 1) + " of in-band flow at the walls" : null]]),
         sections: [{ title: "Aggressor", lines: [leadOf(P.aggressor) || reasonOf(panelSt(card, "aggressor", "aggressor ladder")), P.aggressor && P.aggressor.relation] },
           { title: "Session", lines: [tp ? "Read from the " + (STATE.tapeLive ? "live " : "") + "prints at " + F.time(tp.readAt) + "." : null].concat(pathNotes(card, legs)) },
@@ -2974,8 +2974,8 @@
     const otm = num(q.otmShare), tilt = num(q.vegaTilt);
     return {
       facts: [["OTM share of directional flow", otm === null ? DASH : Math.round(otm * 100) + "%"], ["Vega flow per unit delta", tilt === null ? DASH : tilt.toFixed(2).replace("-", MINUS)]],
-      lines: [otm === null && tilt === null ? "Neither quality reading is measurable: there was no directional delta flow to divide by, which is no directional view, never infinite conviction, so both are withheld rather than floored at their best value." : null,
-        otm !== null ? Math.round(otm * 100) + "% of the directional delta flow traded out of the money. A high share is lottery tickets: cheap, convex and often written with no view; a low one is near-money conviction that had to be paid for." : null,
+      lines: [otm === null && tilt === null ? "Neither quality reading is measurable: there was no directional delta flow to divide by, which is no directional view, never an infinite reading, so both are withheld rather than floored at their best value." : null,
+        otm !== null ? Math.round(otm * 100) + "% of the directional delta flow traded out of the money. A high share is lottery tickets: cheap, convex and often written with no view; a low one is near-money exposure that had to be paid for." : null,
         tilt !== null ? "Each unit of gross delta flow came with " + tilt.toFixed(2).replace("-", MINUS) + " of gross vega flow. A high tilt is flow trading VOLATILITY rather than direction, the cleanest reason on the card to suppress a directional read." : null,
         "Both enter the score only through the quality gauge, ranked against the board rather than against a fixed cut."],
     };
@@ -2985,7 +2985,7 @@
     const score = num(card.score);
     if (score === null && num(card.conviction) === null && FAMS.every(([k]) => famOf(card, k) === null)) {
       if (isIndex(card)) return;
-      const st = ST("unavailable", "No score, conviction or family reading was published on this card.");
+      const st = ST("unavailable", "No score, agreement or family reading was published on this card.");
       mod({ id: "m-signal", title: "Signal", span: [12, 4], index: 10, st, body: [UI.silent(st, "Signal", 200)], info: () => ({ title: "Signal", state: st.state, lead: st.reason }) });
       return;
     }
@@ -2995,7 +2995,7 @@
     const top = h("div", { class: "ft-sig" },
       C.gauge({ value: score, min: -100, max: 100, diverging: true, arc: 180, size: 132, stroke: 8, label: score === null ? "No score on this card" : "Score " + F.signed(score) + " of plus or minus 100" }),
       h("div", { class: "ft-sig-m" },
-        metric("Conviction", num(card.conviction) === null ? DASH : String(card.conviction), { unit: num(card.conviction) === null ? null : "/100", state: num(card.conviction) === null ? ST("unavailable", "No conviction on this card.") : null }),
+        metric("Agreement", num(card.conviction) === null ? DASH : String(card.conviction), { unit: num(card.conviction) === null ? null : "/100", state: num(card.conviction) === null ? ST("unavailable", "No agreement on this card.") : null }),
         chg.status === "ok" && chg.d1
           ? metric("Change", F.signed(chg.d1.v), { tone: tone(chg.d1.v), sub: SESSIONS(chg.d1.gap) + (chg.stale ? SEP + chg.stale + " old" : ""), id: "ftD1" })
           : metric("Change", DASH, { state: chg.status === "ok" ? ST("quiet", "Only one session in this window carries a score for this name, so there is no move to state — which is not a move of zero.") : ST(chg.status === "quiet" ? "quiet" : "unavailable", cap(chg.reason)), id: "ftD1" })));
@@ -3020,9 +3020,9 @@
     });
     mod({ id: "m-signal", title: "Signal", span: [12, 4], index: 10, st: score === null ? ST("unavailable", "No score was published on this card.") : null,
       body: [h("div", { class: "ft-sig-w" }, h("div", { class: "ft-sig-a" }, top, evTag), box)],
-      info: () => ({ title: "Signal", lead: score === null ? null : "Score " + F.signed(score) + " with conviction " + card.conviction + ".",
+      info: () => ({ title: "Signal", lead: score === null ? null : "Score " + F.signed(score) + " with agreement " + card.conviction + ".",
         facts: famFacts(card).concat(convFacts(card)).concat(qualityOf(card).facts),
-        sections: [{ title: "What changed", lines: [said.lead].concat(said.lines) }, { title: "Conviction", lines: [math] }, { title: "Quality", lines: qualityOf(card).lines }, { title: "Score history", lines: [leadOf((card.panels || {}).scoreOverlay)] }],
+        sections: [{ title: "What changed", lines: [said.lead].concat(said.lines) }, { title: "Agreement", lines: [math] }, { title: "Quality", lines: qualityOf(card).lines }, { title: "Score history", lines: [leadOf((card.panels || {}).scoreOverlay)] }],
         notes: ["Flow, positioning and path are signed, from the centre.", "Volatility and quality are unsigned, from the left.", "Flow and path enter the score; quality scales it; volatility does not.", "A family with no reading shows its glyph, not a zero."] }) });
   }
 

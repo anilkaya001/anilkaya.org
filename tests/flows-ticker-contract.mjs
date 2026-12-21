@@ -613,13 +613,13 @@ try {
     const readMath = async (card) => { await mount(page, card); return { sig: (await modInfo(page, "m-signal")) || "", chip: (await infoText(page, "#ftChips .ui-gchip:nth-child(2)")) || "" }; };
     const good = await readMath(base);
     for (const said of [good.sig, good.chip]) {
-      ok(said.includes("Conviction " + base.conviction), "the arithmetic names the published composite");
+      ok(said.includes("Agreement " + base.conviction), "the arithmetic names the published composite");
       for (const [k, w] of Object.entries(base.conv.weights)) ok(said.includes(Math.round(w * 100) + "%"), `the ${k} weight is the payload's own (${Math.round(w * 100)}%)`);
       ok(/persistence/i.test(said), "and persistence, the third term, is in the stat list");
       ok(/COUNT/.test(said) && /steps/.test(said), "the note says agreement is a count that steps");
     }
     const mutate = (fn) => { const c = clone(base); fn(c); return c; };
-    const hasMath = (s) => /Conviction \d+ =/.test(s);
+    const hasMath = (s) => /Agreement \d+ =/.test(s);
     ok(hasMath(good.sig), "the reconstructed composite is written as arithmetic");
     ok(!hasMath((await readMath(mutate((c) => { c.conviction = c.conviction + 7; }))).sig), "a composite the terms do not reconstruct draws no arithmetic at all");
     ok(!hasMath((await readMath(mutate((c) => { c.conv.persistence = null; }))).sig), "nor does a card missing the third term");
@@ -2117,7 +2117,7 @@ try {
     ok(/^The greeks imply an? [a-z -]+ state/.test(got.line) && !/No read/.test(got.line), `and it is the implied-state reading the card carries, not a bare wait (${got.line})`);
     eq(got.vStates.filter((x) => x === "pending").length, 0, "with no pending pill on the verdict");
     ok(got.ideas > 0, `an index dossier draws the structures the engine priced for it while the Neuron words its verdict (${got.ideas})`);
-    ok(got.chips.length === 3 && !got.chips.some((c) => /Score|Conviction/.test(c)), `the hero strip carries no score or conviction chip (${got.chips.join(" | ")})`);
+    ok(got.chips.length === 3 && !got.chips.some((c) => /Score|Agreement/.test(c)), `the hero strip carries no score or conviction chip (${got.chips.join(" | ")})`);
     ok(!got.gamma.includes("1Y") && got.gamma.includes("Book"), `Gamma offers the book the engine now profiles for an index and no view the card cannot fill (${got.gamma.join(", ")})`);
     ok(!got.hedge.includes("Clock"), `nor does Hedging (${got.hedge.join(", ")})`);
     ok(!got.flow.includes("Tenor") && !got.flow.includes("Days"), `nor Flow (${got.flow.join(", ")})`);

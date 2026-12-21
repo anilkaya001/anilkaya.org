@@ -105,8 +105,16 @@ ok(controls.inTools,
    "both controls sit in the card's own wrapping tools row, where a native <select>'s widest option cannot " +
    "set the width of a flex parent — the defect that grew a horizontal scrollbar at 352px when the controls " +
    "were a flex child of the lede. The 320px measurement below is the proof");
-ok(controls.qSize >= 15,
-   `the filter's text is at least 15px on a fine pointer (${controls.qSize}px) and 16px on a coarse one, so iOS never zooms into it`);
+ok(controls.qSize >= 13, `the filter's text is at least 13px on a fine pointer, the row size of the type scale (${controls.qSize}px)`);
+{
+  const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await touch.addCookies([{ name: "flows_session", value: token, url: server.baseURL }]);
+  const phone = await touch.newPage();
+  await phone.goto(url("/flows/long/"), { waitUntil: "networkidle" });
+  const size = await phone.evaluate(() => { const q = document.getElementById("fbQ"); return q ? parseFloat(getComputedStyle(q).fontSize) : null; });
+  ok(size !== null && size >= 16, `and at least 16px on a touch screen, so iOS never zooms into it (${size}px)`);
+  await touch.close();
+}
 
 eq(controls.countHidden, true,
    "with no filter typed the count is HIDDEN rather than reading “8 of 8” — a count of " +

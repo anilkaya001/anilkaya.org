@@ -548,7 +548,7 @@ function oneCard(t, card, at, st) {
   const labelFrom = reg.labelFrom === "book" ? "the open-interest gamma book is "
     : reg.labelFrom === "flow" ? "today's added gamma is " : "dealer gamma is labelled ";
   if (all(score, conv) && label !== null) {
-    let say = t + " scored " + score + " this session with conviction " + conv +
+    let say = t + " scored " + score + " this session with agreement " + conv +
       " of 100; " + labelFrom + label + ".";
 
     const n = { score, convictionOf100: conv, convictionScale: 100, regime: label };
@@ -556,7 +556,7 @@ function oneCard(t, card, at, st) {
       say += " It sits at rank " + st.rank + " of " + st.rows + " on the " + st.side + " board.";
       n.boardRank = st.rank; n.boardRows = st.rows; n.side = st.side;
     }
-    out.push(f("card:" + t + "/standing", [t, "score", "conviction", "rank", "regime"], say, n));
+    out.push(f("card:" + t + "/standing", [t, "score", "conviction", "agreement", "rank", "regime"], say, n));
   }
 
   const g = ok(panels.gamma);

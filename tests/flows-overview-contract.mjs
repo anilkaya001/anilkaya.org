@@ -12,7 +12,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
 const deep = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
 const TOKEN = "overview-token-aaaaaaaaaaaaaaaa";
-const server = await startWorker({ extraVars: [`FLOWS_INGEST_TOKEN:${TOKEN}`] });
+const server = await startWorker({ extraVars: [`FLOWS_INGEST_TOKEN:${TOKEN}`, "FLOWS_DESIGN:1"] });
 const url = (p) => server.baseURL + p;
 const painted = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
 const settled = async (p) => { await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {}); await painted(p); };

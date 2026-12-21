@@ -440,7 +440,7 @@
     { key: "r", label: "#", title: "Published rank", sort: { first: "asc", get: RANK }, cell: (row, i) => cellText(String(RANK(row, i) ?? DASH), "bd-rank") },
     { key: "t", label: "Name", sort: { first: "asc", text: true, get: (row) => (row.t ? String(row.t) : null) }, cell: nameCell },
     { key: "s", label: "Score", sort: { first: "desc", get: (row) => num(row.s) }, cell: scoreCell },
-    { key: "cnv", label: "Conv", title: "Conviction", sort: { first: "desc", get: (row) => num(row.cnv) }, cell: convCell },
+    { key: "cnv", label: "Agree", title: "How far the published inputs agree", sort: { first: "desc", get: (row) => num(row.cnv) }, cell: convCell },
     { key: "px", label: "Price", title: "Last price and today's change; sorts by the change", sort: { first: "desc", get: (row) => num(row.chg) }, cell: priceCell },
     { key: "strip", label: "5d", title: "Score over the last five scored sessions", cell: stripCell },
     { key: "netPrem", label: "Premium", title: "Net premium of the ranking session", sort: { first: "desc", get: (row) => num(row.netPrem) }, cell: (row) => cellText(fmtMoney(row.netPrem), "bd-n" + (row.__premLive ? " is-live" : ""), { "data-tone": toneOf(row.netPrem) }) },
@@ -457,7 +457,7 @@
     { key: "t", label: "Name", sort: { first: "asc", text: true, get: (row) => (row.t ? String(row.t) : null) }, cell: nameCell },
     { key: "band", label: "To band", title: "Distance from the band edge, in score points", sort: { first: "asc", get: (row) => { const d = distanceToBand(row, bandOf()); return d === null ? null : d.value; } }, cell: bandCell, attrs: bandCellAttrs },
     { key: "s", label: "Score", sort: { first: "desc", get: (row) => num(row.s) }, cell: watchScoreCell },
-    { key: "cnv", label: "Conv", title: "Conviction", sort: { first: "desc", get: (row) => num(row.cnv) }, cell: convCell },
+    { key: "cnv", label: "Agree", title: "How far the published inputs agree", sort: { first: "desc", get: (row) => num(row.cnv) }, cell: convCell },
     { key: "px", label: "Price", title: "Last price and today's change; sorts by the change", sort: { first: "desc", get: (row) => num(row.chg) }, cell: priceCell },
     { key: "strip", label: "5d", title: "Score over the last five scored sessions", cell: stripCell },
     { key: "sur", label: "Surprise", title: "Call against put volume surprise", sort: { first: "desc", get: (row) => num(row.surpriseTilt) }, cell: surpriseCell, attrs: surpriseAttrs },
@@ -479,14 +479,14 @@
   const SORT_CHOICES = WATCH ? [
     { key: null, dir: "asc", label: "Nearest edge" },
     { key: "s", dir: "desc", label: "Score" },
-    { key: "cnv", dir: "desc", label: "Conviction" },
+    { key: "cnv", dir: "desc", label: "Agreement" },
     { key: "sur", dir: "desc", label: "Surprise" },
     { key: "rvol", dir: "desc", label: "Relative volume" },
     { key: "t", dir: "asc", label: "Ticker" },
   ] : [
     { key: null, dir: "desc", label: "Rank" },
     { key: "s", dir: "desc", label: "Score" },
-    { key: "cnv", dir: "desc", label: "Conviction" },
+    { key: "cnv", dir: "desc", label: "Agreement" },
     { key: "dr", dir: "desc", label: "Climb" },
     { key: "nw", dir: "desc", label: "New first" },
     { key: "edte", dir: "asc", label: "Earnings" },
@@ -611,7 +611,7 @@
     WATCH ? { label: "Edge order", get: (p) => num(p.row.__edge) } : { label: "Rank", get: (p) => RANK(p.row, p.index) },
     { label: "Ticker", get: (p) => p.row.t },
     { label: "Sector", get: (p) => sectorOf(p.row) },
-    ...[["Score", "points", "s"], ["Conviction", "points", "cnv"], ["Net premium", "USD", "netPrem"], ["Priced move", "fraction", "hm"],
+    ...[["Score", "points", "s"], ["Agreement", "points", "cnv"], ["Net premium", "USD", "netPrem"], ["Priced move", "fraction", "hm"],
       ["Volume surprise tilt", "ln ratio", "surpriseTilt"], ["Relative volume", "x", "relVolume"], ["Put/call volume", "ratio", "putCallRatio"],
       ["52-week position", "fraction", "w52"], ["IV rank", "fraction", "ivr"]].map(([label, unit, k]) => ({ label, unit, get: (p) => num(p.row[k]) })),
     { label: "Dealer gamma regime", get: (p) => p.row.gRegime },
@@ -709,7 +709,7 @@
     const hm = num(row.hm);
     const marks = [memoryMark(row), ...tenureMarks(row)].filter(Boolean);
     return `${row.t}, rank ${row.r != null ? row.r : index + 1}, score ${score === null ? "unavailable" : score}, ` +
-      `last ${fmtPrice(row.px)}, ${fmtPct(row.chg, 2)} today, conviction ${num(row.cnv) === null ? "unavailable" : Math.round(num(row.cnv))}` +
+      `last ${fmtPrice(row.px)}, ${fmtPct(row.chg, 2)} today, agreement ${num(row.cnv) === null ? "unavailable" : Math.round(num(row.cnv))}` +
       (num(row.agr) === null || num(row.bth) === null ? ". " : `, with ${row.agr} of ${row.bth} signed axes agreeing. `) +
       (hm === null ? "Priced move unavailable. "
         : `The option market prices plus or minus ${(hm * 100).toFixed(1)} percent over ${st.horizon || 10} trading sessions. `) +

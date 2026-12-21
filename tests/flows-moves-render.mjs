@@ -1062,7 +1062,7 @@ async function exercise(browser, js, early, only) {
       same(rk.kv["Past 2 typical"], sel.f2 + " of 252", "the beyond-2 count");
       same(rk.kv["Past 3 typical"], sel.f3 + " of 252", "the beyond-3 count");
       P(rk.spark === 21, "the 21-session sparkline holds the card's last 21 closes (" + rk.spark + ")");
-      P(rk.kv.Conviction === "64 /100" && rk.kv["IV percentile"] === "42" && !("IV rank" in rk.kv) && rk.kv["Dealer γ book"] === "Long" && rk.kv["Latest flow"] === "+$12.5M", "card context is read, with units");
+      P(rk.kv.Agreement === "64 /100" && rk.kv["IV percentile"] === "42" && !("IV rank" in rk.kv) && rk.kv["Dealer γ book"] === "Long" && rk.kv["Latest flow"] === "+$12.5M", "card context is read, with units");
       const wantSig = SIG.sigRun(DEC).items.find((i) => i.t === sel.t);
       const wantLine = wantSig.state === "tested" ? (wantSig.flag ? SIG.SIG_FLAGGED_LINE : SIG.SIG_PLAIN_LINE) : SIG.SIG_REASONS[wantSig.state];
       P(rk.text.includes(wantLine) && !rk.text.includes("not yet published"), "the drill panel carries the significance result or the reason for none: " + wantLine);
@@ -1224,7 +1224,7 @@ async function exercise(browser, js, early, only) {
       await page.click("#mvRetry");
       await page.waitForTimeout(300);
       const rk = await railKv(page);
-      P(rk.spark === 21 && rk.kv.Conviction === "64 /100", "Retry reads the card");
+      P(rk.spark === 21 && rk.kv.Agreement === "64 /100", "Retry reads the card");
       P(asked.filter((a) => a.startsWith("/api/flows/card")).length === 2, "the card was asked for twice");
       await page.click('#mvNow .mv-row:nth-child(2)');
       await page.waitForTimeout(400);
@@ -1238,7 +1238,7 @@ async function exercise(browser, js, early, only) {
       P((await railKv(page)).big === "NOCARD", "the largest move is selected at load");
       P((await page.locator("#mvRail").innerText()).includes("NOCARD has no Flows card"), "a name with no card says so and shows no invented context");
       const none = (await railKv(page)).kv;
-      P(none.Conviction === DASH + " no card" && none["IV percentile"] === DASH + " no card", "and each dash in its card block says why: " + JSON.stringify([none.Conviction, none["IV percentile"]]));
+      P(none.Agreement === DASH + " no card" && none["IV percentile"] === DASH + " no card", "and each dash in its card block says why: " + JSON.stringify([none.Agreement, none["IV percentile"]]));
       await ctx.close();
     }
 
@@ -1248,7 +1248,7 @@ async function exercise(browser, js, early, only) {
       const { ctx, page } = await mount(browser, 1440, 820, { js, body: FX.universe(odd) });
       const rk = await railKv(page);
       P(rk.big === "BARECARD" && rk.spark === 21, "a card that was never ranked still draws its 21 closes");
-      P(rk.kv.Conviction === DASH + " not ranked" && rk.kv["Latest flow"] === DASH + " not ranked", "A NAME THAT WAS NEVER RANKED SAYS SO BESIDE THE DASH: " + JSON.stringify([rk.kv.Conviction, rk.kv["Latest flow"]]));
+      P(rk.kv.Agreement === DASH + " not ranked" && rk.kv["Latest flow"] === DASH + " not ranked", "A NAME THAT WAS NEVER RANKED SAYS SO BESIDE THE DASH: " + JSON.stringify([rk.kv.Agreement, rk.kv["Latest flow"]]));
       P(rk.kv["IV percentile"] === DASH + " not published" && rk.kv["Dealer γ book"] === DASH + " not published", "and a figure its card does not carry says not published: " + JSON.stringify([rk.kv["IV percentile"], rk.kv["Dealer γ book"]]));
       const fit = await page.evaluate(() => [...document.querySelectorAll("#mvRail .kv b")].every((b) => b.scrollWidth <= b.clientWidth + 1));
       P(fit, "no reason is cut short in its cell");

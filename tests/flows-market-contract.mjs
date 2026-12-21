@@ -1965,8 +1965,15 @@ await showTab(deepPage, "#mkRadarSeg");
     for (const width of [320, 390, 768]) {
       await deepPage.setViewportSize({ width, height: 900 });
       await deepPage.waitForTimeout(400);
-      const over = await deepPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      ok(over <= 1, `no horizontal overflow at ${width}px with every depth module drawn (${over}px)`);
+      const { over, past } = await deepPage.evaluate(() => {
+        const wide = document.documentElement.clientWidth;
+        const name = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + "." + String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(" ").slice(0, 2).join(".");
+        return {
+          over: document.documentElement.scrollWidth - wide,
+          past: [...document.querySelectorAll("body *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > wide + 1; }).slice(0, 6).map((e) => name(e) + " to " + Math.round(e.getBoundingClientRect().right)),
+        };
+      });
+      ok(over <= 1, `no horizontal overflow at ${width}px with every depth module drawn (${over}px; past the edge: ${past.join(", ") || "nothing"})`);
     }
     const spoken = await deepPage.evaluate(() => new Promise((done) => {
       const host = document.querySelector("#mkTide .ui-chart[role=group]");

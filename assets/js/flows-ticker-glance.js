@@ -568,7 +568,7 @@
 
     const score = num(card.score), conv = num(card.conviction);
     const chg = scoreChange(card);
-    out.push({ id: "signal", title: "Signal", sub: conv === null ? (score === null ? "" : "no conviction") : "conviction " + conv,
+    out.push({ id: "signal", title: "Signal", sub: conv === null ? (score === null ? "" : "no agreement") : "agreement " + conv,
       fig: score === null ? fig(DASH) : fig(F.signed(score), tone(score)), unit: score === null ? "" : "score" + (chg ? ", " + F.signed(chg.v) + " in " + plural(chg.gap, "session") : ""),
       rows: FAMS.map(([k, label, signed]) => { const v = famOf(card, k); return { k: label, v, signed, text: v === null ? DASH : F.num(v, signed) }; }),
       foot: score === null ? "Scored for board names only." : "Volatility is not in the score", missing: score === null });

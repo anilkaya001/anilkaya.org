@@ -301,7 +301,7 @@ async function exercise(browser, js, full) {
   chk(rt.open === "/flows/ticker/?t=LIMA", "the rail opens the ticker page");
 
   await page.click('.pl-tile[data-t="ALFA"]');
-  await page.waitForFunction(() => /Conviction/.test(document.querySelector("#plRail .ctx").innerText) && !/appears here/.test(document.querySelector("#plRail .ctx").innerText), null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => /Agreement/.test(document.querySelector("#plRail .ctx").innerText) && !/appears here/.test(document.querySelector("#plRail .ctx").innerText), null, { timeout: 5000 }).catch(() => {});
   await page.waitForFunction(() => /64/.test(document.querySelector("#plRail .ctx").innerText), null, { timeout: 3000 }).catch(() => {});
   rt = await railText(page);
   chk(rt.st.replace(/\s+/g, " ").includes("Firm accumulating") && !/bounds agree/i.test(rt.st), "a firm name's rail chip says Firm accumulating: " + rt.st);
@@ -310,7 +310,7 @@ async function exercise(browser, js, full) {
   const p0 = c.panels.scoreOverlay.rows.filter((r) => r.d <= nb.txnDate).pop().close;
   const since = c.panels.surface.spot / p0 - 1;
   const sinceT = (since > 0 ? "+" : since < 0 ? MINUS : "") + Math.abs(since * 100).toFixed(1) + "%";
-  const ctxWant = [["Conviction", "64 /100"], ["IV percentile", "42 \u00b7 IV 31.8%"], ["Dealer \u03b3 book", "Long"], ["Dealer \u03b3 flow", "Short"], ["Premium C\u2212P", MINUS + "$59.7M"], ["Price since", sinceT]];
+  const ctxWant = [["Agreement", "64 /100"], ["IV percentile", "42 \u00b7 IV 31.8%"], ["Dealer \u03b3 book", "Long"], ["Dealer \u03b3 flow", "Short"], ["Premium C\u2212P", MINUS + "$59.7M"], ["Price since", sinceT]];
   chk(JSON.stringify(rt.ctx) === JSON.stringify(ctxWant), "Flows context reads the card: conviction, IV percentile, both dealer gammas, the last net premium and the price since the newest buy: " + JSON.stringify(rt.ctx) + " vs " + JSON.stringify(ctxWant));
   chk(/card Oct 16/.test(rt.ctxHead), "the card date is printed");
   chk(rt.monos.length === 3 && /From the card's disclosure list: 4 filings, 3 filers\. H House 1 \u00b7 S Senate 1 \u00b7 E Exec 1\. \u25b2 buys, \u25bc sales\./.test(rt.evSub), "evidence names filers by initials and splits House, Senate and Executive apart: " + rt.evSub);
@@ -342,7 +342,7 @@ async function exercise(browser, js, full) {
   await page.waitForFunction(() => /Not on the card/.test(document.querySelector("#plRail .ctx").innerText), null, { timeout: 5000 }).catch(() => {});
   rt = await railText(page);
   chk(rt.ctx.every(([k, v]) => v === DASH || v.startsWith(DASH + " ")), "a card with no volatility, regime or premium shows a dash for each, never a zero: " + JSON.stringify(rt.ctx));
-  chk(/Not on the card: conviction, IV percentile, dealer gamma, net premium\./.test(rt.ctxSub || ""), "and names what the card lacked: " + rt.ctxSub);
+  chk(/Not on the card: agreement, IV percentile, dealer gamma, net premium\./.test(rt.ctxSub || ""), "and names what the card lacked: " + rt.ctxSub);
 
   await page.click('.pl-tile[data-t="DUNE"]');
   await page.waitForFunction(() => /No Flows card/.test(document.querySelector("#plRail .ctx").innerText), null, { timeout: 5000 }).catch(() => {});
@@ -694,7 +694,7 @@ for (const [w, h, extra] of VIEWPORTS) {
   await page.click('#plRail [data-retry="CLDR"]');
   await page.waitForFunction(() => /51 \/100/.test(document.querySelector("#plRail .ctx").innerText), null, { timeout: 5000 });
   const again = await railText(page);
-  eq(again.ctx[0], ["Conviction", "51 /100"], "Retry reads the card again");
+  eq(again.ctx[0], ["Agreement", "51 /100"], "Retry reads the card again");
   eq(again.ctx[4], ["Premium C\u2212P", "$0"], "and a premium of exactly zero is printed as zero, not as a dash");
   await ctx.close();
 }

@@ -1592,8 +1592,8 @@ import { chromium } from "playwright";
      "a boarded name's standing names its rank WITH the side's row count, in the sentence and in n");
   ok(!/rank/.test(stZ.say) && !("boardRank" in stZ.n),
      "a name no board holds gets no rank clause rather than a rank on a board that is not there");
-  ok(/conviction 96 of 100/.test(st46.say) && st46.n.convictionOf100 === 96,
-     "conviction is printed over its 100, never bare");
+  ok(/agreement 96 of 100/.test(st46.say) && st46.n.convictionOf100 === 96,
+     "the agreement is printed over its 100, never bare");
 
   const g46 = one("SYN46", "gamma"), g47 = one("SYN47", "gamma"), g90 = one("SYN90", "gamma");
   ok(/no strike-sum crossing is published \(0 crossings\)/.test(g46.say) && g46.n.crossings === 0 && !("strikeSumCrossingPx" in g46.n),

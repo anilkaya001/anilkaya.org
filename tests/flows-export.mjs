@@ -87,7 +87,7 @@ try {
     const text = got.bytes.toString("utf8");
     ok(text.charCodeAt(0) === 0xFEFF, "it starts with a byte order mark so a spreadsheet reads the U+2212 and other non-ASCII correctly");
     const grid = parseCsv(text.slice(1));
-    eq(grid[0], ["Rank", "Ticker", "Sector", "Score (points)", "Conviction (points)", "Net premium (USD)", "Priced move (fraction)",
+    eq(grid[0], ["Rank", "Ticker", "Sector", "Score (points)", "Agreement (points)", "Net premium (USD)", "Priced move (fraction)",
       "Volume surprise tilt (ln ratio)", "Relative volume (x)", "Put/call volume (ratio)", "52-week position (fraction)", "IV rank (fraction)", "Dealer gamma regime"],
       "the header row carries each column's unit");
     ok(grid.every((r) => r.length === grid[0].length), "every row, the two footer rows included, is as wide as the header, so a strict parser reads the file");

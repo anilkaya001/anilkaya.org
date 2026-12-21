@@ -295,8 +295,8 @@
       const conv = isNum(row.cnv);
       const sub = h("span", { class: "hm-sub" },
         h("span", { class: "hm-prem", "data-tone": toneOf(row.netPrem) }, usdS(row.netPrem)),
-        h("span", { class: "hm-conv", title: "Conviction measures agreement in the published inputs, not a probability of profit." },
-          "conv " + (conv === null ? DASH : String(Math.round(conv)))));
+        h("span", { class: "hm-conv", title: "How far the published inputs agree. Not a probability of profit." },
+          "agree " + (conv === null ? DASH : String(Math.round(conv)))));
 
       const trk = h("span", { class: "hm-trk cc-trk", "aria-busy": "true" });
       const c = namesChg(t, row);
@@ -319,7 +319,7 @@
     into.append(UI.list(list, { visible: SHOW, label }));
   }
 
-  const nameSaid = (t, row, c, card) => t + ", score " + fmtSigned(row.s) + ", conviction " + (isNum(row.cnv) === null ? DASH : Math.round(row.cnv)) +
+  const nameSaid = (t, row, c, card) => t + ", score " + fmtSigned(row.s) + ", agreement " + (isNum(row.cnv) === null ? DASH : Math.round(row.cnv)) +
     ", price " + pct(c.v) + (c.live ? " today" : "") + ", net premium " + usd(row.netPrem) + (card ? ". Open the reader." : "");
   function namesChg(t, row) {
     const v = t ? focusRows([t])[0] : null;
@@ -1039,7 +1039,7 @@
       const resid = isNum(row.resid);
       const value = resid !== null ? resid : isNum(row.s);
       return UI.listRow({
-        primary: row.t || DASH, secondary: "conv " + (isNum(row.cnv) === null ? DASH : Math.round(row.cnv)),
+        primary: row.t || DASH, secondary: "agree " + (isNum(row.cnv) === null ? DASH : Math.round(row.cnv)),
         signed: resid !== null ? [h("small", { class: "hm-unit" }, "resid "), fmtSigned(resid, 4)] : fmtSigned(row.s), signedValue: value,
         cols: resid !== null ? "minmax(0,1fr) auto" : "minmax(0,1fr) 72px",
       });
