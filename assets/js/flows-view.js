@@ -322,7 +322,7 @@
     const [lo, hi] = stage.span;
     grips.forEach((b, i) => {
       const x = clamp(stage.xOf(prices[i]), 6, L.W - 6), y = clamp(stage.at(stage.yours, x), 8, L.base), own = F.px(prices[i]);
-      b.style.transform = `translate(${Math.round(x * 10) / 10}px, ${Math.round(y * 10) / 10}px)`;
+      b.style.transform = `translate(${x}px, ${y}px)`;
       put(b.lastElementChild, own);
       b.dataset.side = x < 40 ? "right" : x > L.W - 40 ? "left" : "";
       b.setAttribute("aria-valuemin", K.cents(lo)); b.setAttribute("aria-valuemax", K.cents(hi)); b.setAttribute("aria-valuenow", K.cents(prices[i]));
@@ -370,7 +370,7 @@
     $("vwIn").hidden = !roomy.matches;
     if (roomy.matches) C.table($("vwIn"), ...outcomes(9));
     if (!c) { const [why, ...hints] = WHY[st.out.why] || [""]; C.blank(why, hints, st.out.why === "same" ? implied() : []); return; }
-    C.paint({ cards: st.out.cards, pick: st.pick, span: st.goal, cap: V.VIEW.SHARE_CAP, href: K.labHref(st.t, st.list[st.at].expiry, c.legs), kl: st.out.kl, stakes: st.search.stakes(st.out.rows[st.pick]), settled: st.deep });
+    C.paint({ cards: st.out.cards, pick: st.pick, span: st.goal, cap: V.VIEW.SHARE_CAP, href: K.labHref(st.t, st.list[st.at].expiry, c.legs), kl: st.out.kl, stakes: st.search.stakes(st.out.rows[st.pick]), sketch: st.sketch, settled: st.deep });
   }
 
   const address = () => K.writeAddress({ t: st.t, e: st.list[st.at].expiry, p: st.user ? V.pricesOf(st.law, st.tween ? st.tween.to : st.view) : null });

@@ -39,6 +39,13 @@ const lawsOf = (V) => fx.worlds.map((w) => V.marketLaw(sliceOf(w), w.kq));
 const viewOf = (law, v) => ({ c: law.m + v.shift * law.sd, sL: v.sL, sR: v.sR });
 const legKey = (legs) => legs.map((l) => (l.qty > 0 ? "+" : "") + l.qty + l.type + l.K).join(" ");
 const refKey = (legs) => legs.map(([t, K, q]) => (q > 0 ? "+" : "") + q + t + K).join(" ");
+const offered = (part) => {
+  const longs = part.filter((l) => l.qty > 0), shorts = part.filter((l) => l.qty < 0), spread = (l) => l.type === shorts[0].type && l.K !== shorts[0].K;
+  if (shorts.length > 1 || !longs.length || longs.length > 2) return false;
+  if (shorts.length) return longs.some((l, i) => spread(l) && (longs.length === 1 || longs[1 - i].K !== shorts[0].K || longs[1 - i].type !== shorts[0].type));
+  const put = longs.find((l) => l.type === "P"), call = longs.find((l) => l.type === "C");
+  return longs.length === 1 || (!!put && !!call && put.K <= call.K);
+};
 const pay = (legs, S) => legs.reduce((v, l) => v + l.qty * (l.type === "C" ? Math.max(S - l.K, 0) : Math.max(l.K - S, 0)), 0);
 
 const BATTERY = {
@@ -55,7 +62,7 @@ const BATTERY = {
     const w = fx.worlds[0];
     ok(V.marketLaw(sliceOf(w), null).ok === false && V.marketLaw(sliceOf(w), [0.1, 0.1]).ok === false && V.marketLaw(null, w.kq).ok === false, "no law without a curve and a range");
     ok(V.marketLaw(sliceOf(w), [-0.02, 0.4]).why === "reach" && V.marketLaw(sliceOf(w), [-0.4, 0.02]).why === "reach", "a curve quoted on one side is refused");
-    ok(Object.isFrozen(V.VIEW) && V.VIEW.SLOPE_LO === fx.slope[0] && V.VIEW.SLOPE_HI === fx.slope[1], "the slope limits are the registered ones");
+    ok(Object.isFrozen(V.VIEW) && V.VIEW.SLOPE_LO === fx.slope[0] && V.VIEW.SLOPE_HI === fx.slope[1] && V.VIEW.SELL_MIN === fx.sellMin, "the slope limits and the least sale are the registered ones");
   },
 
   warp({ V }) {
@@ -185,7 +192,7 @@ const BATTERY = {
         for (const l of legs) {
           const q = quote.get(l.type + l.K);
           ok(l.bid === q.bid && l.ask === q.ask, "a leg carries its own quote");
-          if (l.qty < 0) ok(l.type === "C" ? l.K >= w.F : l.K < w.F, "an option sold is out of the money");
+          if (l.qty < 0) ok((l.type === "C" ? l.K >= w.F : l.K < w.F) && l.bid >= 0.05, "an option sold is out of the money and brings five cents or more");
         }
         const actual = legs.reduce((t, l) => t + l.qty * (l.qty > 0 ? l.ask : l.bid), 0) / w.D;
         const fair = legs.reduce((t, l) => t + l.qty * (sliceCallU(law.slice, l.K) - (l.type === "P" ? w.F - l.K : 0)) + Math.abs(l.qty) * (l.ask - l.bid) / 2 / w.D, 0);
@@ -215,8 +222,8 @@ const BATTERY = {
         const o = books[0].read(view);
         if (o.why) continue;
         const legs = (m) => books[0].legsOf(m.shape, m.a, m.b).length;
-        ok(o.best.growth >= o.peak.growth - 0.005 * o.kl - 1e-12 && legs(o.best) <= legs(o.peak), "a leg earns half a point of fit or goes");
-        ok(o.others.length <= 2 && o.others.every((m) => m.shape !== o.best.shape && m.growth >= 0.5 * o.best.growth), "the alternatives are other shapes, at least half as good");
+        ok(o.best.growth >= o.peak.growth - 0.01 * o.kl - 1e-12 && legs(o.best) <= legs(o.peak), "a leg earns a point of fit or goes");
+        ok(o.others.length <= 2 && o.others.every((m) => m.shape !== o.best.shape && m.growth >= 0.3 * o.best.growth && m.growth <= o.best.growth), "the alternatives are other shapes, no better and at least three tenths as good");
       }
       const tiny = V.holdView(law, { c: law.m + 1e-4 * law.sd, sL: 1, sR: 1 });
       ok(["same", "costs"].includes(books[0].read(tiny).why), "a hair's breadth of a view buys nothing");
@@ -246,7 +253,7 @@ const BATTERY = {
   },
 
   ties({ V, Q }) {
-    let doubles = 0;
+    let doubles = 0, parts = 0;
     fx.worlds.forEach((w, i) => {
       const law = lawsOf(V)[i], sketch = V.sketchStrikes(law), search = Q.createSearch(law, sketch), quoted = Q.createSearch(law, V.quoteStrikes(law, w.quotes));
       const views = [];
@@ -260,6 +267,17 @@ const BATTERY = {
           const longs = search.legsOf(m.shape, m.a, m.b).filter((l) => l.qty > 0), P = longs.filter((l) => l.type === "P").map((l) => l.K), C = longs.filter((l) => l.type === "C").map((l) => l.K);
           if (P.length && C.length) { doubles++; ok(Math.max(...P) <= Math.min(...C), `of two that pay alike the one out of the money is shown: ${say(search, o)}`); }
         }
+        for (const m of [o.best, ...o.others]) {
+          const legs = search.legsOf(m.shape, m.a, m.b), units = legs.flatMap((l) => Array.from({ length: Math.abs(l.qty) }, () => ({ ...l, qty: Math.sign(l.qty) })));
+          for (let mask = 1; mask < (1 << units.length) - 1; mask++) {
+            const part = units.filter((_, i) => mask & (1 << i));
+            if (!offered(part) || new Set(part.map((l) => l.type + l.K)).size >= legs.length) continue;
+            const cost = part.reduce((t, l) => t + l.qty * (l.qty > 0 ? l.ask : l.bid) / law.D, 0), least = Math.min(...[0, ...part.map((l) => l.K)].map((S) => pay(part, S)));
+            const g = V.bestShare(search.grid.S.map((S) => (pay(part, S) - cost) / (cost - least)), search.prob);
+            parts++;
+            ok(m.growth >= (m.whole - 0.01 * o.kl) * (1 - 2e-6) && !(g.growth > m.whole - 0.01 * o.kl * (1 - 1e-6)), `the fewest legs within a point of the best: ${legKey(legs)} at ${(m.growth / o.kl).toFixed(4)}, ${legKey(part)} at ${(g.growth / o.kl).toFixed(4)}, from ${(m.whole / o.kl).toFixed(4)}`);
+          }
+        }
         ok(first[k] === say(search, o), "a view reads the same whatever was read before it");
       });
       for (const v of w.views.slice(0, 3)) {
@@ -268,7 +286,7 @@ const BATTERY = {
         quoted.read(viewOf(law, w.views[5]), V.VIEW.REST);
       }
     });
-    ok(doubles > 20, `the tie comes up: ${doubles}`);
+    ok(doubles > 20 && parts > 200, `the tie and the part come up: ${doubles}, ${parts}`);
   },
 
   describe({ V, Q }) {
@@ -391,11 +409,13 @@ const WRONG = [
   ["the condensed law drops its last cell", ["book", "search"], { search: [["for (let j = 0; j < A0.length; j++) if (A0[j] > 1e-13)", "for (let j = 0; j < A0.length - 2; j++) if (A0[j] > 1e-13)"]] }],
   ["the reverse condor loses only its price", ["search", "book"], { search: [["    now.L = now.C - low;\n", "    now.L = shape === WINGS ? Math.max(1, now.C) : now.C - low;\n"]] }],
   ["the walk stands still", ["search"], { law: [["  CLIMB: 12,", "  CLIMB: 0,"], ["  STARTS: 4,", "  STARTS: 1,"]] }],
-  ["useless legs stay", ["properties"], { law: [["  EARN: 0.005,", "  EARN: 0.2,"]] }],
-  ["the alternatives repeat the answer", ["properties"], { search: [["if (t.shape === best.shape || t.growth < best.growth * VIEW.NEAR || alike(t, best) >= VIEW.ALIKE || others.some((o) => o.shape === t.shape || alike(t, o) >= VIEW.ALIKE)) continue;", "t.shape = best.shape;"]] }],
+  ["useless legs stay", ["properties"], { law: [["  EARN: 0.01,", "  EARN: 0.2,"]] }],
+  ["the alternatives repeat the answer", ["properties"], { search: [["if (t.shape === best.shape || t.growth > best.growth || t.growth < best.growth * VIEW.NEAR || repeats(t, best) || others.some((o) => o.shape === t.shape || repeats(t, o))) continue;", "t.shape = best.shape;"]] }],
   ["a stake grows wealth by its mean", ["stakes"], { search: [["for (let i = 0; i < live; i++) v += pc[i] * Math.log(1 + u * R[i]);", "for (let i = 0; i < live; i++) v += pc[i] * u * R[i];"]] }],
   ["the stake curve is another structure's", ["stakes"], { search: [["    if (!(m.share > 0) || !hold(m.shape, m.a, m.b)) return null;\n    fill(ls, live, pc, R);\n", "    if (!(m.share > 0)) return null;\n"]] }],
   ["the twin in the money is shown", ["ties"], { search: [["if (!C || !P || P[1] <= C[1]) return m;", "if (m) return m;"]] }],
+  ["a leg made idle by the turn stays", ["ties"], { search: [["own = trim(outward(trim(m, line)), line);", "own = outward(trim(m, line));"]] }],
+  ["the second trim gives up a second point", ["ties"], { search: [["own = trim(outward(trim(m, line)), line);", "own = trim(outward(trim(m, line)), line - VIEW.EARN * kl);"]] }],
   ["one read leaks into the next", ["ties", "search"], { search: [["T0.fill(0); T1.fill(0); A0.fill(0); A1.fill(0);", "T0.fill(0); T1.fill(0); A0.fill(0);"]] }],
   ["one contract is one share", ["describe"], { search: [["cost: cost * CONTRACT_SHARES,", "cost,"]] }],
   ["your chance is the market's", ["describe"], { search: [["view: chance((x) => viewCdf(law, view, x))", "view: chance(law.cdf)"]] }],
@@ -404,6 +424,7 @@ const WRONG = [
   ["higher means lower", ["presets"], { law: [['if (id === "higher") return at(PRESET.SHIFT, 1);', 'if (id === "higher") return at(-PRESET.SHIFT, 1);']] }],
   ["the report's own variance is counted twice", ["presets"], { law: [["(PRESET.REPORT * PRESET.REPORT - 1)", "(PRESET.REPORT * PRESET.REPORT)"]] }],
   ["the strikes thin out where the price is expected", ["presets"], { law: [["(0.05 + normPdf(out[i].z))", "(0.05 + 1 / (0.05 + normPdf(out[i].z)))"]] }],
+  ["an option is sold for a cent or two", ["search"], { law: [["  SELL_MIN: 0.05,", "  SELL_MIN: 0,"]] }],
   ["the search counts what it cannot trade", ["search"], { search: [["if (okC(k) && !(k === pj[p] && !buyPut[p])) total++;", "if (okC(k)) total++;"]] }],
 ];
 

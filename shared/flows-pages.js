@@ -559,7 +559,7 @@ export function aboutPage({ positioning = false, waterfall = false } = {}) {
       <li><strong>Political.</strong> Stocks that members of Congress disclosed buying or selling, in the dollar ranges the filings give, with how late each filing arrives.</li>${positioning ? `
       <li><strong>Positioning.</strong> How a fixed set of 13F filers moved their book between sectors, what insiders did by sector, and where failures to deliver and short-sale volume sit.</li>` : ""}
       <li><strong>Ticker.</strong> One name's dossier: price against the priced move, the dealer book, volatility, flow and positioning, and a written reading of how they fit together.</li>
-      <li><strong>Strategy, Premium desk and Ask.</strong> Option structures priced on the name's own smile, and questions answered from what has been published.</li>
+      <li><strong>Strategy, Premium desk and Ask.</strong> Draw your view of a name and see the listed structure nearest to it. Price any structure on the name's own smile. Ask a question and read an answer from what has been published.</li>
       <li><strong>All pages.</strong> Find each Flows tool available to your account.</li>
     </ul>
   </section>

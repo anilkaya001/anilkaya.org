@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "fixtures-view.json")
 BEND = 0.35
 SLOPE = (0.35, 3.0)
+SELL_MIN = 0.05
 mp.mp.dps = 34
 
 
@@ -183,7 +184,7 @@ class Book:
         D, actual, model = self.w["D"], 0.0, 0.0
         for t, K, s in legs:
             q = self.q[(t, K)]
-            if s < 0 and not q["bid"] > 0:
+            if s < 0 and q["bid"] < SELL_MIN:
                 return None
             actual += s * (q["ask"] if s > 0 else q["bid"]) / D
             model += s * self.fair[(t, K)] + (q["ask"] - q["bid"]) / 2 / D
@@ -336,7 +337,7 @@ def main():
     doc = dict(
         provenance=dict(generator="tests/gen-view-fixtures.py", sha256=hashlib.sha256(me).hexdigest(), nature="Invented option worlds; not feed data.",
                         python=platform.python_version(), numpy=np.__version__, scipy=scipy.__version__, mpmath=mp.__version__),
-        bend=BEND, slope=list(SLOPE), worlds=out)
+        bend=BEND, slope=list(SLOPE), sellMin=SELL_MIN, worlds=out)
     with open(OUT, "w") as f:
         json.dump(doc, f, separators=(",", ":"))
         f.write("\n")

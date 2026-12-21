@@ -35,6 +35,7 @@ const BATTERY = {
       ok(back.t === "BF-B" && back.e === "2027-01-15" && back.p.every((v, k) => Math.abs(v - p[k]) <= 0.005 + 1e-9), "an address reads back to the cent");
     }
     eq(K.writeAddress({ t: "SPY" }), "?t=SPY", "nothing drawn, nothing written");
+    eq(K.writeAddress({ t: "SPY", e: "2027-01-15", p: [128.4, 141.2, 1.005] }), "?t=SPY&e=2027-01-15&p=128.4,141.2,1.01", "prices as short as they are, rounded as the page prints them");
     eq(K.labHref("SYA101", "2027-01-15", [{ sym: "SYA101270115C00100000", qty: 1 }, { sym: "SYA101270115P00090000", qty: -1 }]), "/flows/strategy/?view=lab&t=SYA101&s=custom&expiry=2027-01-15&legs=SYA101270115C00100000@1,SYA101270115P00090000@-1", "the lab's own address with signed legs");
     eq(K.labHref("SPY", "2027-01-15", []), "/flows/strategy/?view=lab&t=SPY&s=custom&expiry=2027-01-15", "and without");
   },
@@ -176,7 +177,7 @@ const KIT = FILES[0], STAGE = FILES[1];
 const WRONG = [
   ["prices out of order are read", ["address"], KIT, [["p[0] < p[1] && p[1] < p[2]", "p[0] < p[2]"]]],
   ["a hole in the prices reads as zero", ["address"], KIT, [['(v.trim() === "" ? NaN : Number(v))', "Number(v)"], ["v > 0 && Number.isFinite(v)", "v >= 0 && Number.isFinite(v)"]]],
-  ["the address keeps whole dollars", ["address"], KIT, [["Math.round(p * 100) / 100", "Math.round(p)"]]],
+  ["the address keeps whole dollars", ["address"], KIT, [["UI.F.px(p)", "UI.F.px(p, 0)"]]],
   ["a weekly beats the monthly beside it", ["opening"], KIT, [["(monthly(r.expiry) ? 9 : 0)", "(monthly(r.expiry) ? 0 : 0)"]]],
   ["the page opens on tomorrow's expiry", ["opening"], KIT, [["(r.days < 5 ? 40 : 0)", "(r.days < 5 ? -40 : 0)"]]],
   ["the weakest idea opens", ["opening"], KIT, [["(b.grade || 0) - (a.grade || 0)", "(a.grade || 0) - (b.grade || 0)"]]],

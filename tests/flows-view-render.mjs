@@ -115,6 +115,11 @@ const fits = async (page, label, { scrolls = false } = {}) => {
   return out;
 };
 
+async function headFaults(page, phone) {
+  const row = await page.evaluate(() => [...document.querySelectorAll(".vw-head > h1, .vw-head > form, .vw-head > nav")].map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.y + r.height / 2); }));
+  return (phone ? Math.abs(row[0] - row[2]) < 6 && row[1] > row[0] + 30 : Math.max(...row) - Math.min(...row) < 6) ? [] : [`the title, the name and the switch stand at ${row}`];
+}
+
 async function drag(page, h, dx, { steps = 8, from = null } = {}) {
   const [x, y] = from || await page.evaluate((k) => { const r = document.querySelector(`.vw-h[data-h="${k}"] i`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, h);
   const was = await state(page);
@@ -125,50 +130,50 @@ async function drag(page, h, dx, { steps = 8, from = null } = {}) {
   await after(page, () => page.mouse.up());
   return { was, now: await state(page), want };
 }
-async function dragFaults(page) {
-  const out = [];
+async function dragFaults(page, first = false) {
+  const out = [], miss = (m) => { if (first) throw new Error(m); out.push(m); };
   const mid = await drag(page, 1, 90);
-  if (!near(mid.now.prices[1], mid.was.prices[1] * mid.want[1] / mid.want[0], 0.03)) out.push(`the middle handle went to ${mid.now.prices[1]}, the pointer to ${mid.want[1]}`);
-  if (!near(mid.now.view.sL, mid.was.view.sL, 1e-9) || !near(mid.now.view.sR, mid.was.view.sR, 1e-9)) out.push("moving the curve changed its width");
-  if (mid.now.preset !== null || (await texts(page)).pressed.length) out.push("a preset stays pressed after a drag");
+  if (!near(mid.now.prices[1], mid.was.prices[1] * mid.want[1] / mid.want[0], 0.03)) miss(`the middle handle went to ${mid.now.prices[1]}, the pointer to ${mid.want[1]}`);
+  if (!near(mid.now.view.sL, mid.was.view.sL, 1e-9) || !near(mid.now.view.sR, mid.was.view.sR, 1e-9)) miss("moving the curve changed its width");
+  if (mid.now.preset !== null || (await texts(page)).pressed.length) miss("a preset stays pressed after a drag");
   const low = await drag(page, 0, -40);
-  if (!near(low.now.prices[0], low.want[1], 0.05)) out.push(`the 10% handle went to ${low.now.prices[0]}, the pointer to ${low.want[1]}`);
-  if (!near(low.now.prices[1], low.was.prices[1], 0.02) || !near(low.now.prices[2], low.was.prices[2], 0.02)) out.push(`the 10% handle moved the others: ${low.was.prices} to ${low.now.prices}`);
+  if (!near(low.now.prices[0], low.want[1], 0.05)) miss(`the 10% handle went to ${low.now.prices[0]}, the pointer to ${low.want[1]}`);
+  if (!near(low.now.prices[1], low.was.prices[1], 0.02) || !near(low.now.prices[2], low.was.prices[2], 0.02)) miss(`the 10% handle moved the others: ${low.was.prices} to ${low.now.prices}`);
   const high = await drag(page, 2, 40);
-  if (!near(high.now.prices[2], high.want[1], 0.05)) out.push(`the 90% handle went to ${high.now.prices[2]}, the pointer to ${high.want[1]}`);
-  if (!near(high.now.prices[0], high.was.prices[0], 0.02) || !near(high.now.prices[1], high.was.prices[1], 0.02)) out.push(`the 90% handle moved the others: ${high.was.prices} to ${high.now.prices}`);
+  if (!near(high.now.prices[2], high.want[1], 0.05)) miss(`the 90% handle went to ${high.now.prices[2]}, the pointer to ${high.want[1]}`);
+  if (!near(high.now.prices[0], high.was.prices[0], 0.02) || !near(high.now.prices[1], high.was.prices[1], 0.02)) miss(`the 90% handle moved the others: ${high.was.prices} to ${high.now.prices}`);
   const box = await page.evaluate(() => { const r = document.getElementById("vwPlot").getBoundingClientRect(), s = window.FlowsUI.view.stage; return [r.x + s.layout.W * 0.86, r.y + s.layout.top + 20]; });
   const whole = await drag(page, 1, -70, { from: box });
-  if (!near(Math.log(whole.now.prices[1] / whole.was.prices[1]), Math.log(whole.want[1] / whole.want[0]), 2e-3) || !near(whole.now.view.sR, whole.was.view.sR, 1e-9)) out.push("a drag away from the handles does not move the whole curve");
+  if (!near(Math.log(whole.now.prices[1] / whole.was.prices[1]), Math.log(whole.want[1] / whole.want[0]), 2e-3) || !near(whole.now.view.sR, whole.was.view.sR, 1e-9)) miss("a drag away from the handles does not move the whole curve");
   const q = new URLSearchParams((await texts(page)).url), p = (q.get("p") || "").split(",").map(Number);
-  if (q.get("t") !== NAME || q.get("e") !== DAYS.month || p.length !== 3 || p.some((v, i) => !near(v, whole.now.prices[i], 0.0051))) out.push(`the address holds ${q} after the drags`);
+  if (q.get("t") !== NAME || q.get("e") !== DAYS.month || p.length !== 3 || p.some((v, i) => !near(v, whole.now.prices[i], 0.0051))) miss(`the address holds ${q} after the drags`);
   return out;
 }
 
-async function keyFaults(page) {
-  const out = [], sd = truth(DAYS.month).law.sd, step = Math.exp(0.02 * sd);
+async function keyFaults(page, first = false) {
+  const out = [], miss = (m) => { if (first) throw new Error(m); out.push(m); }, sd = truth(DAYS.month).law.sd, step = Math.exp(0.02 * sd);
   await page.focus('.vw-h[data-h="1"]');
   let was = await state(page);
   const press = async (key) => { await after(page, () => page.keyboard.press(key)); const now = await state(page), pair = [was, now]; was = now; return pair; };
   let [a, b] = await press("ArrowRight");
-  if (!near(b.prices[1] / a.prices[1], step, 1e-6)) out.push(`one arrow moves the middle by ${b.prices[1] / a.prices[1]}, not ${step}`);
+  if (!near(b.prices[1] / a.prices[1], step, 1e-6)) miss(`one arrow moves the middle by ${b.prices[1] / a.prices[1]}, not ${step}`);
+  const d = await texts(page);
+  d.grips.forEach((g, i) => { if (g.now !== Math.round(b.prices[i] * 100) / 100 || g.said !== px(b.prices[i]) + ", the market's is " + px(b.market[i])) miss(`handle ${i} says ${g.now}, "${g.said}"`); });
   [a, b] = await press("Shift+ArrowLeft");
-  if (!near(b.prices[1] / a.prices[1], step ** -5, 1e-6)) out.push("Shift and an arrow is not five steps back");
+  if (!near(b.prices[1] / a.prices[1], step ** -5, 1e-6)) miss("Shift and an arrow is not five steps back");
   [a, b] = await press("PageUp");
-  if (!near(b.prices[1] / a.prices[1], step ** 10, 1e-6)) out.push("Page Up is not ten steps");
+  if (!near(b.prices[1] / a.prices[1], step ** 10, 1e-6)) miss("Page Up is not ten steps");
   [a, b] = await press("+");
-  if (!near(b.view.sL / a.view.sL, 1.04, 1e-6) || !near(b.view.sR / a.view.sR, 1.04, 1e-6)) out.push("plus does not widen both ends by 4%");
+  if (!near(b.view.sL / a.view.sL, 1.04, 1e-6) || !near(b.view.sR / a.view.sR, 1.04, 1e-6)) miss("plus does not widen both ends by 4%");
   [a, b] = await press("-");
-  if (!near(b.view.sL * 1.04, a.view.sL, 1e-6)) out.push("minus does not undo plus");
+  if (!near(b.view.sL * 1.04, a.view.sL, 1e-6)) miss("minus does not undo plus");
   await page.focus('.vw-h[data-h="0"]');
   [a, b] = await press("ArrowLeft");
-  if (!near(b.prices[0] / a.prices[0], 1 / step, 2e-4) || !near(b.prices[2], a.prices[2], 0.01)) out.push("an arrow on the 10% handle does not move it alone");
+  if (!near(b.prices[0] / a.prices[0], 1 / step, 2e-4) || !near(b.prices[2], a.prices[2], 0.01)) miss("an arrow on the 10% handle does not move it alone");
   [a, b] = await press("Home");
-  if (!near(b.prices[0], b.market[0], 0.01)) out.push("Home does not return a handle to the market's own price");
-  const d = await texts(page);
-  d.grips.forEach((g, i) => { if (g.now !== Math.round(b.prices[i] * 100) / 100 || g.said !== px(b.prices[i]) + ", the market's is " + px(b.market[i])) out.push(`handle ${i} says ${g.now}, "${g.said}"`); });
+  if (!near(b.prices[0], b.market[0], 0.01)) miss("Home does not return a handle to the market's own price");
   const spoken = await page.evaluate(() => [...document.querySelectorAll('[role="status"], [aria-live]')].map((e) => e.textContent).join("|"));
-  if (!spoken.includes(b.cards[0].name)) out.push("the nearest structure is not announced after a key");
+  if (!spoken.includes(b.cards[0].name)) miss("the nearest structure is not announced after a key");
   return out;
 }
 
@@ -179,7 +184,8 @@ const swap = (file, pairs) => { let s = served(file); for (const [a, b] of pairs
 if (runs("open")) {
   const m = await W.open({ search: "" });
   clean(m.errors, "OPENING: no page error");
-  eq(m.asked.filter((a) => !/^names/.test(a)), ["ideas", "board?side=long", "board?side=short", "card?t=" + NAME, "quotes?t=" + NAME + "&exp=" + DAYS.month], "with no name it opens on the strongest idea of the night, reading its card once and one expiry's quotes");
+  const reads = m.asked.filter((a) => !/^(names|meta|now|lk)\b/.test(a));
+  eq([reads.slice(0, 3).sort(), ...reads.slice(3)], [["board?side=long", "board?side=short", "ideas"], "card?t=" + NAME, "quotes?t=" + NAME + "&exp=" + DAYS.month], "with no name it opens on the strongest idea of the night, reading its card once and one expiry's quotes");
   const want = truth(DAYS.month), d = await texts(m.page);
   eq(d.chips.map((c) => c[0]), Object.values(DAYS).filter((x) => !GONE.includes(x)), "CHIPS: an expiry of today and a kinked curve are not offered");
   eq(d.chips.filter((c) => c[1] === "true").map((c) => c[0]), [DAYS.month], "and it opens on the monthly expiry nearest thirty days");
@@ -211,8 +217,8 @@ if (runs("open")) {
   await after(m.page, () => m.page.click('#vwPresets [data-p="report"]'));
   clean(await readsAs(m.page, truth(DAYS.late, "report"), "report"), "PRESET report: the report's implied variance, half as much again");
   await after(m.page, () => m.page.click("#vwOthers button"));
-  const other = truth(DAYS.late, "report").cards[1], o = await texts(m.page);
-  eq([o.title, o.fit, o.others.length], [other.name, pct(other.fit), 2], "RUNNER-UP: a tap puts it in the card and the winner among the others");
+  const listed = truth(DAYS.late, "report").cards, o = await texts(m.page);
+  eq([o.title, o.fit, o.others.map((c) => [c[0], c[2]])], [listed[1].name, pct(listed[1].fit), listed.filter((c, i) => i !== 1).map((c) => [c.name, pct(c.fit)])], "RUNNER-UP: a tap puts it in the card and the winner among the others");
   await m.ctx.close();
 }
 
@@ -263,6 +269,7 @@ if (runs("sad")) {
   clean(await readsAs(m.page, want, "no quotes"), "NO QUOTES: the structure is found on the curve itself");
   eq((await texts(m.page)).at, "priced on the curve, before costs", "and the card says so where the quotes' time would stand");
   ok((await m.page.getAttribute("#vwAt", "title")) === `No quotes are stored for ${NAME}.`, "with the reason");
+  eq((await texts(m.page)).strip[1], "Costs " + usd(want.cards[0].cost) + " on the curve", "and so does the line under the structure's name on a phone");
   await m.ctx.close();
   const old = await W.open({ api: { quotes: (u) => ({ ...quotes(u.searchParams.get("exp")), sessionDate: "2026-12-17" }) } });
   eq([(await texts(old.page)).at, await old.page.getAttribute("#vwAt", "title")], ["priced on the curve, before costs", "The stored quotes are of another session."], "QUOTES OF ANOTHER SESSION are not used");
@@ -323,8 +330,7 @@ if (runs("fit")) {
   for (const [w, h, touch] of [[1440, 900, false], [1024, 768, false], [390, 844, true]]) {
     const m = await W.open({ width: w, height: h, touch, page: { design: false } });
     clean([...await fits(m.page, `${w}x${h}, the design switched off`, { scrolls: touch }), ...await labelsClear(m.page, `${w}x${h}`)], `${w}x${h}: and it stands as well where the new design is switched off`);
-    const row = await m.page.evaluate(() => [...document.querySelectorAll(".vw-head > h1, .vw-head > form, .vw-head > nav")].map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.y + r.height / 2); }));
-    ok(touch ? Math.abs(row[0] - row[2]) < 6 && row[1] > row[0] + 30 : Math.max(...row) - Math.min(...row) < 6, `${w}x${h}: its title, name and switch stand on ${touch ? "two rows" : "one row"} there too (${row})`);
+    clean(await headFaults(m.page, touch), `${w}x${h}: its title, name and switch stand on ${touch ? "two rows" : "one row"} there too`);
     await m.ctx.close();
   }
   const still = await W.open();
@@ -384,14 +390,16 @@ if (runs("plants-a") || runs("plants-b")) {
     ["nothing says the quotes are missing", VIEWJS, [["put(el, \"priced on the curve, before costs\");", "put(el, \"at stored quotes\");"]], sketch, { api: { quotes: () => ({ status: "absent", rows: [], expiries: [] }) } }],
     ["the sentence calls wider narrower", VIEWJS, [["(d.width > 0 ? \" wider\" : \" narrower\")", "(d.width < 0 ? \" wider\" : \" narrower\")"]], opened],
     ["the page scrolls on a desk", CSS, [["height: 100dvh; min-height: 620px;", "height: 108dvh; min-height: 620px;"]], (page) => fits(page, "plant")],
+    ["the header leans on the new design's sheet", CSS, [[".flows-body .flows-head.vw-head { display: flex; align-items: center; gap: 14px; padding: 0 0 10px; }", ""]], (page) => headFaults(page, false), { page: { design: false } }],
     ["the card is cut at 1024 by 768", CSS, [["@media (min-width: 900px) and (max-height: 859px) {", "@media (min-width: 9000px) {"]], (page) => fits(page, "plant"), { width: 1024, height: 768 }],
     ["the phone row runs off the side", CSS, [[".vw-presets { justify-content: flex-start; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }", ".vw-stage { overflow: visible; } .vw-presets { justify-content: flex-start; padding: 0 8px; }"]], (page) => fits(page, "plant", { scrolls: true }), { width: 390, height: 844, touch: true }],
   ];
   const half = Math.ceil(PLANTS.length / 2), mine = [...(runs("plants-a") ? PLANTS.slice(0, half) : []), ...(runs("plants-b") ? PLANTS.slice(half) : [])];
-  for (const [name, file, pairs, judge, o = {}] of mine) {
+  const only = new RegExp((process.argv.find((v) => v.startsWith("--plant=")) || "--plant=.").slice(8));
+  for (const [name, file, pairs, judge, o = {}] of mine.filter(([n]) => only.test(n))) {
     const m = await W.open({ ...o, files: swap(file, pairs), settle: false });
     let faults;
-    try { await settled(m.page); faults = await judge(m.page); } catch (e) { faults = [String(e.message).split("\n")[0]]; }
+    try { await settled(m.page); faults = await judge(m.page, true); } catch (e) { faults = [String(e.message).split("\n")[0]]; }
     ok(faults.length > 0, `PLANTED WRONG BUILD "${name}" must fail its check`);
     await m.ctx.close();
   }

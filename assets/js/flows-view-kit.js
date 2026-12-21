@@ -1,5 +1,7 @@
 (() => {
   "use strict";
+  const UI = window.FlowsUI;
+  if (!UI || UI.viewKit) return;
   const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/, DAY = /^\d{4}-\d{2}-\d{2}$/, LOT = 100;
 
   function readAddress(search) {
@@ -7,7 +9,7 @@
     const p = String(q.get("p") || "").split(",").map((v) => (v.trim() === "" ? NaN : Number(v)));
     return { t: TICKER.test(t) ? t : null, e: DAY.test(e) ? e : null, p: p.length === 3 && p.every((v) => v > 0 && Number.isFinite(v)) && p[0] < p[1] && p[1] < p[2] ? p : null };
   }
-  const cents = (p) => (Math.round(p * 100) / 100).toString();
+  const cents = (p) => String(Number(UI.F.px(p)));
   function writeAddress({ t, e = null, p = null }) {
     const q = ["t=" + encodeURIComponent(t)];
     if (e) q.push("e=" + e);
@@ -62,7 +64,6 @@
   }
   const evens = (card) => card.breakevens.map((at) => ({ at, side: slopeAt(card, at) > 0 ? 1 : -1 }));
 
-  const kit = Object.freeze({ TICKER, DAY, LOT, readAddress, writeAddress, cents, labHref, openingOf, strongestOf, blend, glide, compare, payAt, slopeAt, corners, level, evens });
-  if (typeof document === "undefined") { globalThis.__FlowsViewTest = kit; return; }
-  if (window.FlowsUI) window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { viewKit: kit }));
+  const viewKit = Object.freeze({ TICKER, DAY, LOT, readAddress, writeAddress, cents, labHref, openingOf, strongestOf, blend, glide, compare, payAt, slopeAt, corners, level, evens });
+  window.FlowsUI = Object.freeze(Object.assign({}, UI, { viewKit }));
 })();

@@ -13,6 +13,7 @@ export function bookOf(law, strikes) {
   const K = Float64Array.from(strikes, (s) => s.K), f = Float64Array.from(strikes, (s) => sliceCallU(law.slice, s.K));
   const col = (type, k) => Float64Array.from(strikes, (s) => (priced(s[type]) ? s[type][k] / D : NaN));
   const cb = col("C", "bid"), ca = col("C", "ask"), pb = col("P", "bid"), pa = col("P", "ask");
+  const sale = (type) => Uint8Array.from(strikes, (s) => (priced(s[type]) && s[type].bid >= VIEW.SELL_MIN ? 1 : 0)), cs = sale("C"), ps = sale("P");
   const half = (a, b) => a.map((v, i) => (v - b[i]) / 2);
   const ch = half(ca, cb), ph = half(pa, pb);
   const np = n * (n - 1) / 2, first = new Int32Array(n + 1);
@@ -25,12 +26,12 @@ export function bookOf(law, strikes) {
     pi[p] = i; pj[p] = j; w[p] = W;
     const put = K[j] < F, short = put ? pb[j] : cb[j], long = put ? pa[i] : ca[i];
     buyPut[p] = put ? 1 : 0;
-    const okB = short > 0 && long > 0;
+    const okB = (put ? ps[j] : cs[j]) === 1 && long > 0;
     buyA[p] = okB ? (put ? W : 0) + long - short : Infinity;
     buyE[p] = okB ? fair + (put ? ph[i] + ph[j] : ch[i] + ch[j]) : Infinity;
     const down = K[i] < F, sold = down ? pb[i] : cb[i], held = down ? pa[j] : ca[j];
     sellPut[p] = down ? 1 : 0;
-    const okS = sold > 0 && held > 0;
+    const okS = (down ? ps[i] : cs[i]) === 1 && held > 0;
     sellA[p] = okS ? (down ? W : 0) + sold - held : -Infinity;
     sellE[p] = okS ? fair - (down ? ph[i] + ph[j] : ch[i] + ch[j]) : -Infinity;
   }
@@ -354,9 +355,11 @@ export function createSearch(law, strikes) {
     return null;
   }
 
-  function trim(m, kl) {
-    const units = unitsOf(m.shape, m.a, m.b), n1 = units.length, line = m.growth - VIEW.EARN * kl;
-    const count = (list) => new Set(list.map((u) => u[0] + u[1] + u[2])).size;
+  const count = (list) => new Set(list.map((u) => u[0] + u[1] + u[2])).size, lines = (m) => count(unitsOf(m.shape, m.a, m.b));
+  const repeats = (x, y) => lines(x) >= lines(y) && alike(x, y) >= VIEW.ALIKE;
+
+  function trim(m, line) {
+    const units = unitsOf(m.shape, m.a, m.b), n1 = units.length;
     let own = m, legs = count(units);
     for (let mask = 1; mask < (1 << n1) - 1; mask++) {
       const sub = units.filter((_, i) => mask & (1 << i)), id = shapeOf(sub);
@@ -374,7 +377,9 @@ export function createSearch(law, strikes) {
   function outward(m) {
     const units = unitsOf(m.shape, m.a, m.b), C = units.find((u) => u[0] === "C" && u[2] > 0), P = units.find((u) => u[0] === "P" && u[2] > 0);
     if (!C || !P || P[1] <= C[1]) return m;
-    const id = shapeOf(units.map((u) => (u === C ? ["P", C[1], 1] : u === P ? ["C", P[1], 1] : u))), t = id && measure(id[0], id[1], id[2]);
+    const left = [];
+    for (const u of units.map((v) => (v === C ? ["P", C[1], 1] : v === P ? ["C", P[1], 1] : v))) { const i = left.findIndex((v) => v[0] === u[0] && v[1] === u[1] && v[2] === -u[2]); if (i < 0) left.push(u); else left.splice(i, 1); }
+    const id = shapeOf(left), t = id && measure(id[0], id[1], id[2]);
     return t && t.mu > 0 && grow(t).growth >= m.growth * (1 - VIEW.TIE) ? t : m;
   }
 
@@ -404,11 +409,11 @@ export function createSearch(law, strikes) {
     if (!found.length) return { ...base, exact, rated, why: VIEW_WHY.costs };
     found.sort((x, y) => y.growth - x.growth);
     const line = found[0].growth * VIEW.CHASE, all = found.map((m) => (m.growth >= line ? climb(m) : m)).sort((x, y) => y.growth - x.growth);
-    const best = outward(trim(all[0], kl)), others = [];
+    const tidy = (m) => { const line = m.growth - VIEW.EARN * kl, own = trim(outward(trim(m, line)), line); own.whole = m.growth; return own; }, best = tidy(all[0]), others = [];
     for (const m of all) {
       if (others.length >= VIEW.RUNNERS || m.growth < best.growth * VIEW.NEAR) break;
-      const plain = trim(m, kl), t = outward(plain !== m && alike(plain, m) >= VIEW.ALIKE ? plain : m);
-      if (t.shape === best.shape || t.growth < best.growth * VIEW.NEAR || alike(t, best) >= VIEW.ALIKE || others.some((o) => o.shape === t.shape || alike(t, o) >= VIEW.ALIKE)) continue;
+      const t = tidy(m);
+      if (t.shape === best.shape || t.growth > best.growth || t.growth < best.growth * VIEW.NEAR || repeats(t, best) || others.some((o) => o.shape === t.shape || repeats(t, o))) continue;
       others.push(t);
     }
     return { ...base, exact, rated, why: null, peak: all[0], best, others: others.sort((x, y) => y.growth - x.growth), all };

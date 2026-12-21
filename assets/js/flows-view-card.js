@@ -6,6 +6,7 @@
   const usd = (v, signed) => F.unit("money", v, { signed: !!signed });
   const whole = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "") + "$" + F.int(Math.abs(v));
   const put = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
+  const eighth = (v) => Math.round(v * 8) / 8;
   const same = (el, key) => { if (el.dataset.key === key) return true; el.dataset.key = key; return false; };
 
   const legWords = (l) => (l.qty > 0 ? "+" : MINUS) + Math.abs(l.qty) + " " + (l.type === "C" ? "call " : "put ") + F.strike(l.K);
@@ -14,7 +15,7 @@
 
   function spark(card, [a, b]) {
     const W = 72, H = 28, xs = [a, ...card.legs.map((l) => l.K), ...card.breakevens, b].filter((x) => x >= a && x <= b).sort((x, y) => x - y), ys = xs.map((x) => K.payAt(card, x));
-    const hi = Math.max(...ys, 0), lo = Math.min(...ys, 0), y = (v) => Math.round((3 + (hi - v) / (hi - lo || 1) * (H - 6)) * 10) / 10, x = (p) => Math.round((p - a) / (b - a) * W * 10) / 10;
+    const hi = Math.max(...ys, 0), lo = Math.min(...ys, 0), y = (v) => eighth(3 + (hi - v) / (hi - lo || 1) * (H - 6)), x = (p) => eighth((p - a) / (b - a) * W);
     const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "vw-spark", "aria-hidden": "true" });
     s("path", { d: `M0 ${y(0)}H${W}`, class: "vw-spark-0" }, svg);
     s("path", { d: "M" + xs.map((p, i) => x(p) + " " + y(ys[i])).join("L"), class: "vw-spark-1" }, svg);
@@ -66,7 +67,7 @@
     if (!held || W < 120 || H < 48) { delete box.dataset.key; box.replaceChildren(); return; }
     const { data, card, kl, cap } = held, us = data.at, to = us[us.length - 1], vs = data.growth.map((v) => v / kl), low = Math.max(-0.45, Math.min(0, ...vs));
     if (same(box, [W, H, ...[kl * 1e7, card.share * 1e5, card.fit * 1e5, low * 1e3].map(Math.round)].join())) return;
-    const r = (v) => Math.round(v * 10) / 10, x = (u) => r(u / to * W), y = (v) => r(17 + (1 - v) / (1 - low) * (H - 35)), at = Math.min(card.share, cap), tall = y(low);
+    const x = (u) => eighth(u / to * W), y = (v) => eighth(17 + (1 - v) / (1 - low) * (H - 35)), at = Math.min(card.share, cap), tall = y(low);
     const svg = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "If your view holds, growth peaks at " + gain(card.growth) + " with " + F.pct(card.share, 0) + " of wealth at risk. All your view is worth: " + gain(kl) + "." });
     const points = [];
     for (let i = 0; i < us.length; i++) {
@@ -91,12 +92,12 @@
   }
   new ResizeObserver(([e]) => { room = [Math.round(e.contentRect.width), Math.round(e.contentRect.height)]; curve(); }).observe($("vwStake"));
 
-  function paint({ cards, pick, span, cap, href, kl, stakes, settled }) {
+  function paint({ cards, pick, span, cap, href, kl, stakes, sketch, settled }) {
     const card = cards[pick], fit = F.pct(card.fit, 0), debit = card.cost >= 0, be = card.breakevens;
     delete $("vwCard").dataset.empty;
     put($("vwTitle"), card.name); put($("vwFit").firstElementChild, fit); put($("vwWhy"), "");
     if ($("vwGuide").firstChild) $("vwGuide").replaceChildren();
-    strip(card.name, costSaid(card), fit);
+    strip(card.name, costSaid(card) + (sketch ? " on the curve" : ""), fit);
     const legs = $("vwLegs"), others = $("vwOthers"), lab = $("vwLab");
     if (!same(legs, card.legs.map((l) => l.qty + l.type + l.K + ":" + l.bid + ":" + l.ask).join("|")))
       legs.replaceChildren(...card.legs.map((l) => h("li", { "data-side": l.qty > 0 ? "buy" : "sell" }, h("i", { "aria-hidden": "true" }), h("b", null, legWords(l)), h("span", null, F.px(l.qty > 0 ? l.ask : l.bid)))));
@@ -109,8 +110,8 @@
       ["Growth-best stake", F.pct(Math.min(card.share, cap), 0), null, (card.share > cap ? "capped" : "arithmetic") + ", not advice"],
     ]);
     const rest = cards.map((c, i) => [c, i]).filter(([, i]) => i !== pick);
-    if (settled && !same(others, rest.map(([c]) => c.name + legsSaid(c) + F.pct(c.fit, 0)).join("|") + span.map((v) => Math.round(v * 10)).join()))
-      others.replaceChildren(...(rest.length ? [h("h3", null, "Also near"), ...rest.map(([c, i]) => h("button", { type: "button", class: "vw-other", "data-i": String(i) }, spark(c, span), h("span", null, h("b", null, c.name), h("small", null, legsSaid(c))), h("strong", null, F.pct(c.fit, 0))))] : []));
+    if (settled && !same(others, rest.map(([c]) => c.name + legsSaid(c) + F.pct(c.fit, 0)).join("|") + span.join()))
+      others.replaceChildren(...(rest.length ? [h("h3", null, "Next nearest"), ...rest.map(([c, i]) => h("button", { type: "button", class: "vw-other", "data-i": String(i) }, spark(c, span), h("span", null, h("b", null, c.name), h("small", null, legsSaid(c))), h("strong", null, F.pct(c.fit, 0))))] : []));
     stake(stakes, card, kl, cap);
     lab.hidden = false;
     if (lab.getAttribute("href") !== href) lab.setAttribute("href", href);
