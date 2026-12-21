@@ -127,6 +127,7 @@ const facts = (page) => page.evaluate(() => {
     strip: shown(strip) ? { target: strip.querySelector(".fo-target b").textContent, cells: [...strip.querySelectorAll("li")].map((li) => [li.querySelector("b").textContent, li.querySelector("span").textContent, li.hasAttribute("data-on")]), box: strip.getBoundingClientRect().toJSON() } : null, note: shown(document.querySelector(".fb-note")),
     pick: shown(pick) ? { value: pick.value, options: [...pick.options].map((o) => [o.value, o.textContent]), name: pick.getAttribute("aria-label") } : null, hash: location.hash, cookie: m ? decodeURIComponent(m[1]) : null, live: (document.getElementById("fxLive") || {}).textContent || "", label: c.getAttribute("aria-label"),
     hint: (document.getElementById(c.getAttribute("aria-describedby")) || {}).innerText || "", overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, texts: { light: window.__ink.texts.get("light") || [], chart: window.__ink.texts.get("chart") || [] }, clears: window.__ink.clears, anims: window.__ink.anims, focus: document.activeElement ? document.activeElement.className : "",
+    tall: document.documentElement.scrollHeight,
     over: (() => { const o = document.querySelector(".fb-over").getBoundingClientRect(), q = document.querySelector(".fo-head"), h = q ? q.getBoundingClientRect() : { width: 0 }; return h.width > 0 ? o.right <= h.left + 0.5 : null; })(),
   };
 });
@@ -253,6 +254,7 @@ const SECTIONS = {
     const got = g.strip ? Number(g.strip.target) : NaN;
     await rule("a click in the field pins a round price under the pointer", () => near(got, G.V(y - f.box.y), 1.2 * (f.dom[1] - f.dom[0]) / (f.L.price.y1 - f.L.price.y0)) && Math.abs(got * 2 - Math.round(got * 2)) < 1e-9);
     await rule("the strip gives its chance at every sound expiry", () => same(g.strip.cells, m.knots.map((q) => [pct(above(m, q.s, got)), day(q.expiry), q.expiry === H.expiry])) && !g.note);
+    await rule("the strip takes its room from the chart, never from the page", () => g.tall === f.tall && !g.overflow && g.L.H < f.L.H);
     await rule("the pin is in the address and on the ladder, and is announced", () => g.hash === "#pin=" + String(got) && g.texts.light.some((t) => t.t === px(got)) && g.live.includes(px(got) + " pinned."));
     const [mark] = await pixels(page, ".fo-light", [[geometry(g).X(n + 4), Math.round(geometry(g).Y(got)) + 0.5]]);
     await rule("a line marks it across the field", () => mark[3] > 230 && mark[2] > mark[0]);

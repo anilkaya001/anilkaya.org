@@ -384,7 +384,7 @@ function pageBattery(P, C) {
   rule("A PRICE SCALE THE READER DRAGGED STANDS", () => C.frame(b, { from: 0, to: 6 }, L, line, C.ranks(b, false), [], [1, 90], () => [5, 20]).dom[1] === 90);
   rule("WITH NO LAYER THE SCALE FITS THE LINES AS BEFORE", () => C.frame(b, { from: 0, to: 6 }, L, line, C.ranks(b, false), [], null).dom[1] > 50);
   const enc = (l) => l.join(","), dec = (x) => (x ? x.split(",") : []);
-  rule("ONLY AN ODDS SWITCH TURNED OFF IS KEPT", () => C.prefText("1d", false, ["sma:20"], enc) === "1d|0|sma:20" && C.prefText("1d", false, ["sma:20"], enc, false) === "1d|0|sma:20" && C.prefText("1w", true, [], enc, true) === "1w|1||0" && C.prefOf("1w|1||0", dec).off === true && C.prefOf("1w|1|", dec).off === false && C.prefOf("", dec).off === false);
+  rule("ONLY AN ODDS SWITCH TURNED OFF IS KEPT", () => C.prefText("1d", false, ["sma:20"], enc) === "1d|0|sma:20" && C.prefText("1d", false, ["sma:20"], enc, false) === "1d|0|sma:20" && C.prefText("1w", true, [], enc, true) === "1w|1||0" && C.prefOf("1w|1||0", dec).dark === true && C.prefOf("1w|1|", dec).dark === false && C.prefOf("", dec).dark === false);
   return bad;
 }
 {

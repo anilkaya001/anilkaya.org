@@ -194,7 +194,7 @@
   function prefOf(raw, decode) {
     const text = typeof raw === "string" ? raw : "";
     const parts = text.split("|");
-    return { off: parts[3] === "0", tf: SIZES.some(([k]) => k === parts[0]) ? parts[0] : "1d", ext: parts[1] === "1", list: decode(text ? parts[2] || "" : DEFAULTS) };
+    return { dark: parts[3] === "0", tf: SIZES.some(([k]) => k === parts[0]) ? parts[0] : "1d", ext: parts[1] === "1", list: decode(text ? parts[2] || "" : DEFAULTS) };
   }
   const prefText = (tf, ext, list, encode, off) => [tf, ext ? "1" : "0", encode(list)].concat(off ? "0" : []).join("|");
 
@@ -237,12 +237,11 @@
   function mount(host, opts) {
     const ticker = String((opts && opts.ticker) || "");
     const id = "fb" + ++serial;
-    const pref = readPref();
     const barHost = opts && opts.bar && opts.bar.nodeType === 1 ? opts.bar : null;
     const onScale = opts && typeof opts.onScale === "function" ? opts.onScale : null;
     const onCross = opts && typeof opts.onCross === "function" ? opts.onCross : null;
     const padTop = opts && Number.isFinite(opts.top) ? Math.max(6, Math.min(60, Math.round(opts.top))) : 6;
-    const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, dark: pref.off, raw: null, b: null, t: null, far: null, rk: null, inds: [], view: null, home: null, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
+    const S = { ...readPref(), levels: levelsOf(opts && opts.levels), raw: null, b: null, t: null, far: null, rk: null, inds: [], view: null, home: null, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
     const cache = new Map();
     const pts = new Map();
     let drag = null, timer = null, told = null, axis = null, lay = null;
@@ -426,7 +425,7 @@
       if (fitBtn.hidden === away) fitBtn.hidden = !away;
       if (lay) lay.under(fr);
       if (!fr) return;
-      const C = { ink: UI.cssVar("--label-1"), soft: UI.cssVar("--label-2"), faint: UI.cssVar("--label-3"), sep: UI.cssVar("--sep"), strong: UI.cssVar("--sep-strong"), up: UI.cssVar("--up-mark"), down: UI.cssVar("--down-mark"), upFill: UI.cssVar("--up-fill"), downFill: UI.cssVar("--down-fill"), ground: UI.cssVar("--surface-1") };
+      const C = { ink: UI.cssVar("--label-1"), soft: UI.cssVar("--label-2"), sep: UI.cssVar("--sep"), strong: UI.cssVar("--sep-strong"), up: UI.cssVar("--up-mark"), down: UI.cssVar("--down-mark"), upFill: UI.cssVar("--up-fill"), downFill: UI.cssVar("--down-fill"), ground: UI.cssVar("--surface-1") };
       const font = S.font;
       const bottom = L.foot.y0, upTo = (i) => (S.far ? Math.min(L.x1, L.x0 + (i - S.view.from) * fr.px) : L.x1);
       const line = (x0, y0, x1, y1, color, dash) => { ctx.beginPath(); ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]); };
@@ -577,9 +576,9 @@
       const p = local(e);
       pts.set(e.pointerId, p);
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { void err; }
-      const all = [...pts.values()], mouse = e.pointerType === "mouse";
-      drag = { view: S.view, x: all[0].x, y: all[0].y, moved: false, gap: all.length > 1 ? Math.abs(all[1].x - all[0].x) : 0, mid: all.length > 1 ? (all[0].x + all[1].x) / 2 : all[0].x,
-        dom: S.fr ? S.fr.dom.slice() : null, axis: all.length === 1 && onPriceAxis(p), mouse, vert: S.ydom !== null, free: !mouse && all.length === 1 && !!S.far && lay.holds(p) };
+      const [a, z] = pts.values(), mouse = e.pointerType === "mouse";
+      drag = { view: S.view, x: a.x, y: a.y, moved: false, gap: z ? Math.abs(z.x - a.x) : 0, mid: z ? (a.x + z.x) / 2 : a.x,
+        dom: S.fr ? S.fr.dom.slice() : null, axis: !z && onPriceAxis(p), mouse, vert: S.ydom !== null, free: !mouse && !z && !!S.far && lay.holds(p) };
       if (mouse) cursor(drag.axis ? "ns-resize" : "grabbing");
     }
     function onMove(e) {
@@ -587,13 +586,13 @@
       const p = local(e), n = reach(), per = (S.L.x1 - S.L.x0) / (S.view.to - S.view.from), cross = () => { S.cross = p.x <= S.L.x1 ? { i: barAt(S.view, S.L, S.t.length, p.x), y: p.y } : null; S.keyed = false; paint(); };
       if (pts.has(e.pointerId) && drag) {
         pts.set(e.pointerId, p);
-        const all = [...pts.values()];
-        if (all.length > 1 && drag.gap > 8) {
-          const gap = Math.max(8, Math.abs(all[1].x - all[0].x)), span = drag.view.to - drag.view.from;
+        const [a, z] = pts.values();
+        if (z && drag.gap > 8) {
+          const gap = Math.max(8, Math.abs(z.x - a.x)), span = drag.view.to - drag.view.from;
           S.view = zoomView(drag.view, n, drag.gap / gap, drag.view.from + ((drag.mid - S.L.x0) / (S.L.x1 - S.L.x0)) * span);
           drag.moved = true;
         } else {
-          const dx = all[0].x - drag.x, dy = all[0].y - drag.y;
+          const dx = a.x - drag.x, dy = a.y - drag.y;
           if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
           if (drag.moved && drag.free) { cross(); return; }
           if (drag.moved && drag.axis && drag.dom) {
@@ -621,7 +620,7 @@
       if (tapped && e.pointerType !== "mouse") { S.cross = { i: barAt(S.view, S.L, S.t.length, had.x), y: had.y }; S.keyed = false; paint(); }
       if (tapped && S.far && lay.holds(had)) lay.tap(had);
       if (!pts.size) { if (drag && drag.mouse) cursor("crosshair"); drag = null; }
-      else { const all = [...pts.values()]; drag = { view: S.view, x: all[0].x, moved: true, gap: 0, mid: all[0].x }; }
+      else { const [a] = pts.values(); drag = { view: S.view, x: a.x, moved: true, gap: 0, mid: a.x }; }
     }
     function onWheel(e) {
       if (!S.b || !S.view || !S.L) return;
@@ -674,7 +673,7 @@
     function openData() {
       if (!S.b || !S.view) return;
       const b = S.b, to = Math.min(b.n, Math.ceil(S.view.to)), from = Math.max(0, Math.floor(S.view.from), to - GEO.ROWS), rows = [];
-      for (let i = to - 1; i >= from; i--) rows.push(h("tr", null, h("th", { scope: "row" }, timeText(b.t[i])), h("td", null, px2(b.o[i])), h("td", null, px2(b.h[i])), h("td", null, px2(b.l[i])), h("td", null, px2(b.c[i])), h("td", null, fin(b.v[i]) ? F.num(b.v[i]) : UI.DASH)));
+      for (let i = to - 1; i >= from; i--) rows.push(h("tr", null, h("th", { scope: "row" }, timeText(b.t[i])), [b.o, b.h, b.l, b.c].map((a) => h("td", null, px2(a[i]))), h("td", null, fin(b.v[i]) ? F.num(b.v[i]) : UI.DASH)));
       dialog(dataDlg, id + "dt", ticker + ", " + SAID[S.tf], h("div", { class: "fb-dlg-b" }, S.far ? lay.table() : null,
         h("p", { class: "fb-none" }, "The " + rows.length + " bars in view, newest first" + (b.unit === "day" ? "." : ", times in TRT.")),
         h("table", { class: "fb-table" }, h("thead", null, h("tr", null, ["Time", "Open", "High", "Low", "Close", "Volume"].map((t) => h("th", { scope: "col" }, t)))), h("tbody", null, rows))));
@@ -683,13 +682,7 @@
     const backdrop = (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); };
     indDlg.addEventListener("click", backdrop);
     dataDlg.addEventListener("click", backdrop);
-    canvas.addEventListener("keydown", onKey);
-    canvas.addEventListener("pointerdown", onDown);
-    canvas.addEventListener("pointermove", onMove);
-    canvas.addEventListener("pointerup", onUp);
-    canvas.addEventListener("pointercancel", onUp);
-    canvas.addEventListener("pointerleave", onLeave);
-    canvas.addEventListener("dblclick", onDouble);
+    for (const [type, on] of Object.entries({ keydown: onKey, pointerdown: onDown, pointermove: onMove, pointerup: onUp, pointercancel: onUp, pointerleave: onLeave, dblclick: onDouble })) canvas.addEventListener(type, on);
     canvas.addEventListener("wheel", onWheel, { passive: false });
     const ro = new ResizeObserver(() => { if (S.b && !canvas.hidden) paint(); });
     ro.observe(plot);
