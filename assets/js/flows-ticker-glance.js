@@ -1372,7 +1372,7 @@
       if (st.cdl.on && st.m.xp.rows.length && !railBox.querySelector(".ftg-xchips")) railBox.replaceChildren(chipRow());
       const room = chartHost.clientHeight - (root.offsetHeight - svgBox.offsetHeight);
       const fit = matchMedia("(min-width: 1100px)").matches && room >= 250;
-      const Hh = fit ? clamp(Math.floor(room) - 20, 230, WIDE ? CHART_TALL : 640) : W < 520 ? (st.cdl.on ? clamp(Math.round(W * 0.95), 300, 420) : clamp(Math.round(W * 0.54), 170, 260)) : clamp(Math.min(Math.round(W * 0.396), matchMedia("(min-width: 900px)").matches && room > 99 ? ~~room - 20 : 520), 200, 520);
+      const Hh = fit ? clamp(Math.floor(room) - (window.FlowsUI.lux ? 6 : 20), 230, WIDE ? CHART_TALL : 640) : W < 520 ? (st.cdl.on ? clamp(Math.round(W * 0.95), 300, 420) : clamp(Math.round(W * 0.54), 170, 260)) : clamp(Math.min(Math.round(W * 0.396), matchMedia("(min-width: 900px)").matches && room > 99 ? ~~room - 20 : 520), 200, 520);
       st.W = W;
       st.H = Hh;
       const had = st.cur;

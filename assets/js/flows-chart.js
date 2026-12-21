@@ -282,7 +282,7 @@
     const phone = w < 600;
     const H = heightFor(o.height, w, [200, 220, 240]);
     const top = 14, bot = o.xAxis === false ? 8 : 24, left = 2;
-    const right = o.gutter ?? (phone ? 54 : 62);
+    const right = o.gutter ?? (phone ? 54 : 62) + (window.FlowsUI.lux ? 6 : 0);
     const isDate = o.xType ? o.xType === "date" : X.length > 0 && xDate(X[0]);
     const isNumX = o.xType === "number";
     if (!N || !series.length) return gone(host, o, "Nothing to draw.", "Chart", H);

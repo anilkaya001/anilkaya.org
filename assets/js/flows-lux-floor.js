@@ -34,7 +34,7 @@
       return scale === "linear" ? a / vMax : vMax > vMin ? FLOOR + (1 - FLOOR) * (Math.log(a) - Math.log(vMin)) / (Math.log(vMax) - Math.log(vMin)) : 1;
     };
     const base = { yaw: 0, pitch: 30 * DEG, dist: 120 }, margin = { l: 14, r: 14, t: 16, b: 4 }, xr = COLS / 2;
-    const big = W >= 1500 ? 1.25 : 1, S = (W - margin.l - margin.r) / (COLS + 0.5), LAB = 45 * big + SIDE * 0.25 * S, sin = Math.sin(base.pitch), cos = Math.cos(base.pitch);
+    const big = W >= 1500 ? 1.25 : 1, S = (W - margin.l - margin.r) / (COLS + 0.5), LAB = 50 * big + SIDE * 0.25 * S, sin = Math.sin(base.pitch), cos = Math.cos(base.pitch);
     const geo = (pz) => {
       const hm = Math.max(24 / S, (pz * sin - (LAB + 24 * big) / S) / cos), z = rows.map((_, i) => pz * ((rows.length - 1) / 2 - i));
       const far = z[0] + pz * 0.3, near = z[z.length - 1] - LAB / S / sin;
