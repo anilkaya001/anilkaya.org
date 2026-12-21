@@ -135,7 +135,7 @@
     document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href, onload: () => done(true), onerror: () => done(false) }));
   });
 
-  const points = (list) => list.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+  const points = (list) => list.map((p) => p[0] + "," + p[1]).join(" ");
 
   function mount(host, raw) {
     const prev = VIEWS.get(host);
@@ -182,7 +182,7 @@
       const j = ORDER.indexOf(id), z = q.today.scaled[j];
       const mark = h("i", { class: "dy-at", hidden: "" }), was = h("td", { class: "ui-tnum" });
       const row = h("tr", { title: q.left.includes(id) ? "Left out: not on record for enough sessions." : note }, h("th", { scope: "row" }, label),
-        h("td", { class: "dy-gauge" }, h("span", { class: "dy-track", "aria-hidden": "true" }, fin(z) ? h("i", { class: "dy-now", style: "--p:" + place(z).toFixed(4) }) : null, mark)),
+        h("td", { class: "dy-gauge" }, h("span", { class: "dy-track", "aria-hidden": "true" }, fin(z) ? h("i", { class: "dy-now", style: "--p:" + place(z) }) : null, mark)),
         h("td", { class: "ui-tnum dy-v" }, figure(id, now, api.input, F) || DASH), was);
       return { row, mark, was, j, id };
     });
@@ -195,7 +195,7 @@
         const [a, b] = q.band[j], off = q.beat[j] < a || q.beat[j] > b;
         return h("tr", { title: "Worth " + F.px(q.worth[j], 1) + " separate cases. Chance alone stays between " + F.pct(a, 0) + " and " + F.pct(b, 0) + "." }, h("th", { scope: "row" }, String(n)),
           h("td", { class: "ui-tnum dy-v" }, F.pct(q.beat[j], 0)),
-          h("td", { class: "dy-gauge" }, h("span", { class: "dy-track is-beat", "aria-hidden": "true" }, h("i", { class: "dy-chance", style: "--p:" + Math.max(0, a).toFixed(4) + ";--q:" + Math.min(1, b).toFixed(4) }), h("i", { class: "dy-dot", "data-tone": off ? (q.beat[j] > 0.5 ? "up" : "down") : null, style: "--p:" + q.beat[j].toFixed(4) }))),
+          h("td", { class: "dy-gauge" }, h("span", { class: "dy-track is-beat", "aria-hidden": "true" }, h("i", { class: "dy-chance", style: "--p:" + Math.max(0, a) + ";--q:" + Math.min(1, b) }), h("i", { class: "dy-dot", "data-tone": off ? (q.beat[j] > 0.5 ? "up" : "down") : null, style: "--p:" + q.beat[j] }))),
           h("td", { class: "ui-tnum" }, percent(q.middle[n])), h("td", { class: "ui-tnum" }, percent(q.usual[j])));
       }))) : null;
 
@@ -219,7 +219,7 @@
         const z = c ? c.scaled[m.j] : null;
         m.was.textContent = c ? figure(m.id, c, api.input, F) || DASH : "";
         m.mark.hidden = !fin(z);
-        if (fin(z)) m.mark.style.setProperty("--p", place(z).toFixed(4));
+        if (fin(z)) m.mark.style.setProperty("--p", place(z));
       }
       read.textContent = c ? caseSaid(c) : "";
       if (c) { line.setAttribute("aria-valuenow", String(i + 1)); line.setAttribute("aria-valuetext", caseSaid(c)); }
@@ -227,7 +227,7 @@
       gHot.replaceChildren();
       if (c) {
         s("polyline", { class: "dy-hot", points: points(L.cases[i]) }, gHot);
-        for (const n of HORIZONS) { const p = L.cases[i][SPAN + n]; s("circle", { class: "dy-hot-at", cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: 2.6 }, gHot); }
+        for (const n of HORIZONS) { const p = L.cases[i][SPAN + n]; s("circle", { class: "dy-hot-at", cx: p[0], cy: p[1], r: 2.6 }, gHot); }
       }
       strip.querySelectorAll(".dy-mark").forEach((n, k) => n.classList.toggle("is-hot", k === i));
     }
@@ -243,28 +243,28 @@
       const g = (cls) => s("g", { class: cls }, svg);
       const back = g("dy-g-back"), light0 = g("dy-g-case"), over = g("dy-g-over");
       for (const v of L.ticks) {
-        s("line", { class: v === 0 ? "dy-zero" : "dy-grid", x1: L.x0, x2: L.x1, y1: L.y(v).toFixed(1), y2: L.y(v).toFixed(1) }, back);
+        s("line", { class: v === 0 ? "dy-zero" : "dy-grid", x1: L.x0, x2: L.x1, y1: L.y(v), y2: L.y(v) }, back);
         s("text", { class: "dy-tick", x: L.x0 - 6, y: L.y(v) + 3.5, "text-anchor": "end", text: v === 0 ? "0" : F.signed(v, Number.isInteger(v) ? 0 : 1) }, back);
       }
       L.bands.forEach((b, i) => s("polygon", { class: "dy-band", "data-band": i, points: points(b) }, back));
       for (const n of HORIZONS) {
-        s("line", { class: "dy-step", x1: L.x(n).toFixed(1), x2: L.x(n).toFixed(1), y1: L.y0, y2: L.y1 }, back);
+        s("line", { class: "dy-step", x1: L.x(n), x2: L.x(n), y1: L.y0, y2: L.y1 }, back);
         if (n > 1 || L.step > 32) s("text", { class: "dy-tick", x: n === SPAN ? L.x1 + 30 : L.x(n), y: L.y1 + 15, "text-anchor": n === SPAN ? "end" : "middle", text: "+" + (n === SPAN ? many(n, "session") : n) }, back);
       }
       s("text", { class: "dy-tick", x: L.x0, y: L.y1 + 15, text: SPAN + " sessions before" }, back);
-      s("line", { class: "dy-mid", x1: L.mid.toFixed(1), x2: L.mid.toFixed(1), y1: L.y0 - 4, y2: L.y1 }, back);
+      s("line", { class: "dy-mid", x1: L.mid, x2: L.mid, y1: L.y0 - 4, y2: L.y1 }, back);
       s("text", { class: "dy-tick is-mid", x: L.mid, y: L.y1 + 15, "text-anchor": "middle", text: nowDay }, back);
       s("text", { class: "dy-tick", x: L.x0, y: 11, text: "Typical days from the close, " + F.pct(Math.expm1(q.typical), 1) + " each" }, back);
       L.cases.forEach((p, i) => {
         const near = cases[i].weight;
-        s("polyline", { class: "dy-was", points: points(p.slice(0, SPAN + 1)), style: "--w:" + near.toFixed(3) }, light0);
-        for (const cls of ["dy-glow", "dy-path"]) s("polyline", { class: cls, points: points(p.slice(SPAN)), style: "--w:" + near.toFixed(3) }, light0);
+        s("polyline", { class: "dy-was", points: points(p.slice(0, SPAN + 1)), style: "--w:" + near }, light0);
+        for (const cls of ["dy-glow", "dy-path"]) s("polyline", { class: cls, points: points(p.slice(SPAN)), style: "--w:" + near }, light0);
       });
       gHot = s("g", { class: "dy-g-hot" }, over);
       s("polyline", { class: "dy-usual", points: points(L.usual) }, over);
       if (L.middle) for (const cls of ["dy-case", "dy-middle"]) s("polyline", { class: cls, points: points(L.middle) }, over);
       s("polyline", { class: "dy-today", points: points(L.now) }, over);
-      s("circle", { class: "dy-dot0", cx: L.mid.toFixed(1), cy: L.y(0).toFixed(1), r: 4 }, over);
+      s("circle", { class: "dy-dot0", cx: L.mid, cy: L.y(0), r: 4 }, over);
       for (const e of L.ends) s("text", { class: "dy-end is-" + e.id, x: L.x1 + 6, y: e.at + 3.5, text: F.signed(e.v, 1) }, over);
 
       const lw = Math.round(line.clientWidth);
@@ -275,8 +275,8 @@
       strip.replaceChildren();
       s("line", { class: "dy-base", x1: T.x0, x2: T.x1, y1: T.base, y2: T.base }, strip);
       for (const m of T.months) s("text", { class: "dy-tick", x: m.x, y: GEO.LINE - 2, text: F.day(m.day).slice(0, 3) }, strip);
-      T.marks.forEach((m, i) => s("line", { class: "dy-mark", x1: m.x.toFixed(1), x2: m.x.toFixed(1), y1: T.base, y2: (T.base - m.h).toFixed(1), style: "--w:" + cases[i].weight.toFixed(3) }, strip));
-      s("circle", { class: "dy-dot0", cx: T.today.toFixed(1), cy: T.base, r: 3.5 }, strip);
+      T.marks.forEach((m, i) => s("line", { class: "dy-mark", x1: m.x, x2: m.x, y1: T.base, y2: T.base - m.h, style: "--w:" + cases[i].weight }, strip));
+      s("circle", { class: "dy-dot0", cx: T.today, cy: T.base, r: 3.5 }, strip);
       light();
     }
 

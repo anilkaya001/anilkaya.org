@@ -1,7 +1,7 @@
 {
  "provenance": {
   "nature": "sha256 of every page render of origin/main at a pinned clock, version tokens and the declared renames normalised",
-  "base": "release 2.74.0"
+  "base": "the ticker page with why it moved and days like this"
  },
  "pages": {
   "atlasPage:member": "dedab3965cf1811927f8c6c2590d823a156eee07b06b5ccc11658048df5104cd",
@@ -26,8 +26,8 @@
   "deskPage:owner": "84d8d1bd29f11eb27699b02280af3cec2738f760552890c77a0d69e5e36476e5",
   "politicalPage:member": "f89306f91d293fc237f15896416e1d0d11d28660b308ed97d578f4949e598301",
   "politicalPage:owner": "f89306f91d293fc237f15896416e1d0d11d28660b308ed97d578f4949e598301",
-  "tickerPage:member": "880d63a2d34a13dda55ce048d0c56a1c62472b890ac4b5a9119717e5ee1f4dd1",
-  "tickerPage:owner": "880d63a2d34a13dda55ce048d0c56a1c62472b890ac4b5a9119717e5ee1f4dd1",
+  "tickerPage:member": "0fd0d15a7df190bf87cc15dcfb9f8cd34f76544a450f22078aa93133d365d032",
+  "tickerPage:owner": "0fd0d15a7df190bf87cc15dcfb9f8cd34f76544a450f22078aa93133d365d032",
   "unusualPage:member": "fe909839d5220259c73ae9fca8cd161cc872959b2c0ae8ec385e5cacf518bf53",
   "unusualPage:owner": "fe909839d5220259c73ae9fca8cd161cc872959b2c0ae8ec385e5cacf518bf53",
   "movesPage:member": "98c49d3dc24e5448794982708cd9ba50fbe1a9cf4df72c78f592da6f147544ac",

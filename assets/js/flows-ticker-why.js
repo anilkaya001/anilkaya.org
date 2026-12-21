@@ -122,7 +122,7 @@
     const svg = s("svg", { class: "wy-bars", viewBox: "0 0 " + (W * split.parts.length + 2) + " " + H, width: W * split.parts.length + 2, height: H, "aria-hidden": "true" });
     split.parts.forEach((p, i) => {
       const len = Math.max(1, (Math.abs(p.v) / full) * (mid - 1));
-      s("rect", { class: "wy-bar", "data-tone": tone(p.v), x: 2 + i * W, y: (p.v >= 0 ? mid - len : mid).toFixed(2), width: W - 3, height: len.toFixed(2), rx: 1 }, svg);
+      s("rect", { class: "wy-bar", "data-tone": tone(p.v), x: 2 + i * W, y: p.v >= 0 ? mid - len : mid, width: W - 3, height: len, rx: 1 }, svg);
     });
     s("line", { class: "wy-zero", x1: 0, x2: W * split.parts.length + 2, y1: mid, y2: mid }, svg);
     return svg;
@@ -132,14 +132,14 @@
     const { split, view } = state, dp = 2, cut = footed(split.parts.map((p) => p.v), split.move, dp, F), fall = waterfall(split.parts), label = view.label || (view.by ? "Its group" : null);
     const name = (id) => (id === "market" ? "Market" : id === "group" ? label : id === "own" ? "Its own" : "The rest");
     const row = (text, note, [a, b], v, cls) => h("div", { class: "wy-row" + (cls || "") }, h("dt", { title: note }, text), h("dd", null,
-      h("span", { class: "wy-track", "aria-hidden": "true", style: "--z:" + fall.zero.toFixed(4) }, h("i", { "data-tone": tone(v), style: "--a:" + a.toFixed(4) + ";--b:" + b.toFixed(4) })), h("b", { class: "ui-tnum" }, F.pct(v, dp, true))));
+      h("span", { class: "wy-track", "aria-hidden": "true", style: "--z:" + fall.zero }, h("i", { "data-tone": tone(v), style: "--a:" + a + ";--b:" + b })), h("b", { class: "ui-tnum" }, F.pct(v, dp, true))));
     const list = h("dl", { class: "wy-fall" }, split.parts.map((p, i) => row(name(p.id), p.id === "market" ? "Beta " + F.px(split.beta, 2) + " to " + state.fund + ", which moved " + F.pct(split.market, 2, true) : p.id === "group" ? "Loading " + F.px(split.loading, 2) + " on the other names' mean move of " + F.pct(Math.expm1(split.mean), 2, true) : null, fall.steps[i], cut[i])),
       row(ticker, null, fall.total, split.move, " is-total"));
     const node = h("div", { class: "wy-pop" }, list, h("p", null, told(split, view, ticker, F).join(" ")));
 
     if (view.share) {
       const shares = [["market", "market", view.share.market], ["group", soft(label), view.share.group], ["own", "its own", view.share.own]].filter((x) => x[0] !== "group" || view.by);
-      node.append(h("h4", null, "What usually moves it"), h("div", { class: "wy-share", "aria-hidden": "true" }, shares.map((x) => h("i", { "data-part": x[0], style: "--v:" + Math.max(0, x[2]).toFixed(3) }))),
+      node.append(h("h4", null, "What usually moves it"), h("div", { class: "wy-share", "aria-hidden": "true" }, shares.map((x) => h("i", { "data-part": x[0], style: "--v:" + Math.max(0, x[2]) }))),
         h("ul", { class: "wy-keys" }, shares.map((x) => h("li", null, h("i", { "data-part": x[0], "aria-hidden": "true" }), x[1], h("b", { class: "ui-tnum" }, F.pct(x[2], 0))))));
     }
     const members = split.members.slice().sort((a, b) => Math.abs(b.move) - Math.abs(a.move) || (a.t < b.t ? -1 : 1)), over = members.length - WHY.SHOWN;

@@ -152,7 +152,7 @@ const stripsBody = (readAt) => ({ v: 1, key: "live:strips", session: DAY, status
 const PLAIN = String(FLOWS_PAGES.tickerPage({ username: "u" })), DESIGNED = FLOWS_PAGES.designShell(PLAIN, true);
 const PLANTS = [
   ["parts printed unfooted", ["night"], { [SCRIPT]: (s) => once(s, "dp = 2, cut = footed(split.parts.map((p) => p.v), split.move, dp, F)", "dp = 2, cut = split.parts.map((p) => p.v * 1.02)") }],
-  ["every bar drawn upward", ["night"], { [SCRIPT]: (s) => once(s, "y: (p.v >= 0 ? mid - len : mid).toFixed(2)", "y: (mid - len).toFixed(2)") }],
+  ["every bar drawn upward", ["night"], { [SCRIPT]: (s) => once(s, "y: p.v >= 0 ? mid - len : mid,", "y: mid - len,") }],
   ["bars sized by their order", ["night"], { [SCRIPT]: (s) => once(s, "const len = Math.max(1, (Math.abs(p.v) / full) * (mid - 1));", "const len = 9 - 2 * i;") }],
   ["a slot that opens a row of its own on a desk", ["night"], { [TICKER_CSS]: (s) => once(s, '.ft-glance[data-glance="on"] .ft-why { flex: 1 1 200px; }', '.ft-glance[data-glance="on"] .ft-why { flex: 1 1 100%; min-height: 24px; }') }],
   ["type larger than the row's", ["night"], { [SHEET]: (s) => once(s, ".ft-why .wy-line { font: var(--t-caption); font-variant-numeric: tabular-nums; }", "") }],
