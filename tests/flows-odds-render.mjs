@@ -37,6 +37,7 @@ function card(change = () => {}) {
   const c = clone(SOURCE), e = c.engine.expiries;
   e[2].smile.kq = [-0.3, 0.07];
   e[3].smile.rmseIvPts = 9;
+  c.engine.quotes = { basis: "preclose", at: "2026-08-24T19:38:00.000Z", px: c.engine.spot, before: 22 };
   c.engine.event = { date: "2026-10-02", confirmed: false, jq: Math.sqrt(0.55 * (atm(e[2]) - atm(e[1]))) };
   change(c, e);
   return c;
@@ -62,12 +63,14 @@ const pay = (tf, list) => barsPayload({ ticker: "AAPL", tf, body: { data: list }
 const SPOT = SOURCE.engine.spot;
 const DAILY = pay("1d", rows(260, 5, 1, AS_OF, SPOT * 1.004)), WEEKLY = pay("1w", rows(110, 6, 7, AS_OF, SPOT * 1.004));
 const HOURLY = pay("1h", Array.from({ length: 60 }, (_, i) => { const t = Date.parse("2026-08-24T13:30:00Z") - i * 3600000; return { start_time: new Date(t).toISOString().replace(".000Z", "Z"), end_time: new Date(t + 3600000).toISOString().replace(".000Z", "Z"), open: "250.00", high: "251.00", low: "249.00", close: "250.50", volume: 1000, total_volume: 1, market_time: "r" }; }));
+const LAST = { day: AS_OF, px: DAILY.c[DAILY.n - 1], at: NOW }, modelOf = (use, term = null, now = LAST) => oddsModel(use, { smileGate, term, now });
+assert.ok(LAST.px === WEEKLY.c[WEEKLY.n - 1] && Math.abs(LAST.px / SPOT - 1.004) < 1e-4, "the bars close four tenths of a per cent above the price the options were read at");
 assert.ok(DAILY.n === 260 && WEEKLY.n === 110 && HOURLY.n > 20, "the synthetic bars go through the route's own reducer");
 
 const PAGE = String(FLOWS_PAGES.tickerPage({ username: "u", bars: true, odds: true }));
 const browser = await chromium.launch();
 
-async function open({ use = card(), x = { status: "pending" }, mutate = {}, viewport = { width: 1440, height: 820 }, touch = false, cookie = null, hash = "", motion = false, missing = [] } = {}) {
+async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mutate = {}, viewport = { width: 1440, height: 820 }, touch = false, cookie = null, hash = "", motion = false, missing = [] } = {}) {
   const ctx = await browser.newContext({ viewport, reducedMotion: motion ? "no-preference" : "reduce", hasTouch: touch, isMobile: touch });
   if (cookie !== null) await ctx.addCookies([{ name: "fx_bars", value: encodeURIComponent(cookie), url: "https://example.test/flows/" }]);
   const page = await ctx.newPage(), errors = [], asked = [];
@@ -95,7 +98,7 @@ async function open({ use = card(), x = { status: "pending" }, mutate = {}, view
       if (mutate[u.pathname]) return route.fulfill({ contentType: MIME[path.extname(f)], body: applyTransforms(fs.readFileSync(f, "utf8"), mutate[u.pathname], u.pathname) });
       return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
     }
-    if (u.pathname === "/api/flows/bars") { const tf = u.searchParams.get("tf"); return route.fulfill({ contentType: "application/json", body: JSON.stringify(tf === "1w" ? WEEKLY : tf === "1d" ? DAILY : HOURLY) }); }
+    if (u.pathname === "/api/flows/bars") { const tf = u.searchParams.get("tf"); return route.fulfill({ contentType: "application/json", body: JSON.stringify(tf === "1w" ? WEEKLY : tf === "1d" ? daily : HOURLY) }); }
     if (u.pathname.startsWith("/api/flows/")) { const key = u.pathname.slice("/api/flows/".length); return route.fulfill({ contentType: "application/json", body: JSON.stringify(api[key] === undefined ? { status: "pending" } : api[key]) }); }
     if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: PAGE });
     return route.fulfill({ status: 404, body: "" });
@@ -135,7 +138,7 @@ const named = (f) => { const G = geometry(f), at = f.levels.map((l) => f.texts.c
 
 const SECTIONS = {
   async field(rule, mutate) {
-    const w = await open({ mutate, viewport: { width: 1760, height: 960 } }), { page } = w, m = oddsModel(w.use, { smileGate }), H = horizonOf(m, null), fan = LINES.map((p) => Array.from({ length: H.s }, (_, j) => quantile(m, j + 1, 1 - p)));
+    const w = await open({ mutate, viewport: { width: 1760, height: 960 } }), { page } = w, m = modelOf(w.use), H = horizonOf(m, null), fan = LINES.map((p) => Array.from({ length: H.s }, (_, j) => quantile(m, j + 1, 1 - p)));
     let f = await facts(page), G = geometry(f);
     const n = f.n, mid = (j) => G.X(n + j + 0.5), end = G.X(n + H.s);
     await rule("the field's three files are asked for once, with the chart", () => same(w.asked, [ODDS_BUNDLE, ODDS_JS, ODDS_CSS]) && !w.errors.length);
@@ -148,7 +151,7 @@ const SECTIONS = {
       const q = quoted(m, j + 1), marks = fan.map((l) => [G.Y(l[j]), 2.5 + Math.abs(G.Y(l[j + 1]) - G.Y(l[Math.max(0, j - 1)])) / f.px]).concat(lines.map((y) => [y, 2.5]));
       for (let y = Math.ceil(f.L.price.y0) + 0.5; y < f.L.price.y1; y += 3) {
         const v = G.V(y), p = above(m, j + 1, v), out = v > q[1] || v < q[0];
-        if (marks.some(([k, d]) => Math.abs(k - y) < d) || (out && p > 0.04 && p < 0.96 && (Math.abs(G.Y(q[1]) - y) < 2 || Math.abs(G.Y(q[0]) - y) < 2))) continue;
+        if (marks.some(([k, d]) => Math.abs(k - y) < d) || Math.abs(G.Y(q[1]) - y) < 2 || Math.abs(G.Y(q[0]) - y) < 2) continue;
         (out && p > 0.05 && p < 0.95 ? dark : spots).push([mid(j), y, Math.round(255 * PURE.LOOK.LIGHT * PURE.glow(p))]);
       }
     }
@@ -169,6 +172,7 @@ const SECTIONS = {
     await rule("the report stands on its own session with its date, and the band steps there", () => { const t = f.texts.chart.find((q) => q.t === "Report Oct 2, est."), w1 = (j) => Math.log(fan[0][j] / fan[4][j]); return !!t && Math.abs((t.l > G.X(n + 27) ? t.l : t.r) - G.X(n + 27)) < 9 && !f.texts.chart.some((q) => q.t === "no separate move") && m.report.session === 28 && w1(27) - w1(26) > 4 * (w1(26) - w1(25)); });
     const stroke = await pixels(page, ".fo-light", [f.L.price.y0 + 3, f.L.vol.y0 + 3].map((y) => [Math.round(G.X(n + 27)) + 0.5, y]));
     await rule("its line runs the height of the chart", () => stroke.every((c) => c[3] > 120 && c[0] > c[2] + 60));
+    await rule("the field leaves from the last close, not from the price the options were read at", () => { const p = above(m, 1, LAST.px), stale = above(oddsModel(w.use, { smileGate }), 1, LAST.px); return p > 0.45 && p < 0.55 && stale < p - 0.05 && near(m.knots[0].F / oddsModel(w.use, { smileGate }).knots[0].F, LAST.px / SPOT, 1e-12); });
     await rule("a dot joins the last close to the median", async () => { const [dot] = await pixels(page, ".fb-canvas", [[G.X(n - 0.5), G.Y(DAILY.c[n - 1])]]); return dot[3] > 200 && dot[2] > dot[0]; });
 
     await rule("the last price's tag covers no figure of the axis", () => { const col = f.texts.chart.filter((t) => t.l >= f.L.x1), tag = col.find((t) => t.t === px(f.last.v)), close = f.axis.filter((t) => Math.abs(t.y - f.last.y) <= 13); return !!tag && close.length > 0 && col.length === f.axis.length - close.length + 1 && col.every((t) => t === tag || Math.abs(t.y - tag.y) > 12); });
@@ -209,9 +213,10 @@ const SECTIONS = {
     await page.click(".fb-lay .ui-info");
     await settle(page);
     const pop = await page.evaluate(() => { const p = document.getElementById("fxPop"); return p && p.matches(":popover-open") ? p.innerText : ""; });
+    await rule("the popover says when and at what price the options were read, and that the curves are carried to the last price", () => pop.includes("It is set by option prices read Aug 24, 22:38 TRT, at " + px(SPOT) + ". The curves are carried to the last price, " + px(LAST.px) + "."));
     await rule("the popover says what is drawn, that it is market-implied and no forecast, which curves are used and why one is not", () => pop.includes("market-implied") && pop.includes("not a forecast") && pop.includes("Aug 31, Sep 18, Oct 16.") && pop.includes("Dec 18: " + smileGate(w.use.engine.expiries[3].smile).why) && pop.includes("Oct 2: its priced move is drawn as one step."));
     await page.keyboard.press("Escape");
-    await rule("the canvas describes the field in words", () => f.label.includes("The market-implied field runs to Oct 16. Half of it lies between " + px(fan[3][37]) + " and " + px(fan[1][37]) + ".") && f.hint.includes("Enter pins it") && !f.overflow);
+    await rule("the canvas describes the field in words", () => f.label.includes("The market-implied field runs to Oct 16. Its middle is " + px(fan[2][37]) + ". Half of it lies between " + px(fan[3][37]) + " and " + px(fan[1][37]) + ".") && f.hint.includes("Enter pins it") && !f.overflow);
 
     await page.selectOption(".fo-pick", "2026-09-18");
     await settle(page);
@@ -239,7 +244,7 @@ const SECTIONS = {
   },
 
   async pin(rule, mutate) {
-    const w = await open({ mutate }), { page } = w, m = oddsModel(w.use, { smileGate }), H = horizonOf(m, null);
+    const w = await open({ mutate }), { page } = w, m = modelOf(w.use), H = horizonOf(m, null);
     const f = await facts(page), G = geometry(f), n = f.n;
     const aim = 262.3, x = Math.round(f.box.x + G.X(n + 20.5)), y = Math.round(f.box.y + G.Y(aim));
     await page.mouse.click(x, y);
@@ -296,7 +301,7 @@ const SECTIONS = {
 
   async kept(rule, mutate) {
     let w = await open({ mutate, hash: "#pin=250" });
-    const m = oddsModel(w.use, { smileGate });
+    const m = modelOf(w.use);
     let f = await facts(w.page);
     await rule("a pin in the address is there on arrival", () => f.strip && f.strip.target === "250.00" && same(f.strip.cells.map((c) => c[0]), m.knots.map((q) => pct(above(m, q.s, 250)))));
     const wide = f.view;
@@ -333,13 +338,29 @@ const SECTIONS = {
     await w.close();
     w = await open({ mutate, use: card((c, e) => { c.engine.asOf = "2026-08-20"; e.forEach((q) => { q.sessions += 2; }); }) });
     f = await facts(w.page);
+    const older = card((c, e) => { c.engine.asOf = "2026-08-21"; c.engine.quotes.at = "2026-08-21T19:38:00.000Z"; e.forEach((q) => { q.sessions += 1; }); });
     await rule("curves two sessions behind the price are not drawn over it", () => f.off === "true" && f.title === "The option curves are 2 sessions behind the price.");
     await w.close();
+    {
+      const daily = pay("1d", rows(260, 5, 1, AS_OF, SPOT * 1.03)), now = { day: AS_OF, px: daily.c[daily.n - 1], at: NOW }, m = modelOf(older, null, now);
+      w = await open({ mutate, use: older, daily });
+      f = await facts(w.page);
+      const G = geometry(f), y = Math.round(f.box.y + G.Y(now.px));
+      await w.page.mouse.move(Math.round(f.box.x + G.X(f.n + 4.5)), y);
+      await settle(w.page);
+      const g = await facts(w.page), v = G.V(y - f.box.y);
+      await rule("last night's curves are carried to today's price, with today's variance spent", () => f.light && m.dates[0] === AS_OF && m.knots[0].s === 5 && same(g.read, said(m.dates[5], 5, v, above(m, 5, v))) && f.texts.light.some((t) => t.t === px(quantile(m, horizonOf(m, null).s, 0.5))));
+      await w.close();
+      w = await open({ mutate, use: older, daily: pay("1d", rows(260, 5, 1, AS_OF, SPOT * 1.4)) });
+      f = await facts(w.page);
+      await rule("a price that has run too far from its options has no field, and the control says so", () => f.off === "true" && !f.light && f.title === "The price has moved too far since the options were read.");
+      await w.close();
+    }
     w = await open({ mutate, missing: [ODDS_JS] });
     f = await facts(w.page);
     await rule("without the field's script the chart opens as it always did", () => f.light === false && near(f.view.from, f.n - 130, 1e-9) && f.texts.chart.length > 5);
     await w.close();
-    for (const [what, at] of [["reading the curves", "      base = card;\n"], ["drawing the light", "    function glowing(fr, G, dpr) {\n"]]) {
+    for (const [what, at] of [["reading the curves", "      base = card; bars = S.raw;\n"], ["drawing the light", "    function glowing(fr, G, dpr) {\n"]]) {
       w = await open({ mutate: { ...mutate, [ODDS_JS]: (mutate[ODDS_JS] || []).concat([[at, at + '      throw new Error("a planted fault");\n']]) } });
       f = await facts(w.page);
       await rule(`a fault in ${what} leaves the chart as it was, and the control says so`, () => !f.light && f.pick === null && f.off === "true" && f.title === "The field could not be drawn." && near(f.view.from, f.n - 130, 1e-9) && f.texts.chart.some((t) => /^Call /.test(t.t)) && !w.errors.length);
@@ -349,7 +370,7 @@ const SECTIONS = {
 
   async weekly(rule, mutate) {
     const x = { status: "ok", ticker: "AAPL", sessionDate: AS_OF, term: { status: "ok", eventMove: { sd: null }, silent: { eventMove: "noisy" }, earnings: { eventDay: "2026-10-02" } } };
-    const w = await open({ mutate, cookie: "1w|0|", x }), { page } = w, m = oddsModel(w.use, { smileGate, term: x.term }), f = await facts(page), G = geometry(f);
+    const w = await open({ mutate, cookie: "1w|0|", x }), { page } = w, m = modelOf(w.use, x.term), f = await facts(page), G = geometry(f);
     const ends = m.dates.map((d, s) => [d, s]).filter(([d, s]) => s && (s === 38 || new Date(m.dates[s + 1] + "T00:00:00Z").getUTCDay() < new Date(d + "T00:00:00Z").getUTCDay())).filter(([, s]) => s > 4 && s <= 38);
     await rule("on weekly bars a slot is a week, up to the horizon", () => f.tf === "1w" && f.light && near(G.X(f.n + ends.length), f.L.x1 - (f.view.to - f.n - ends.length) * f.px, 0.01) && ends.length === 7);
     const j = ends.findIndex(([, s]) => s >= 28), y = Math.round(f.box.y + G.Y(SPOT));
@@ -362,7 +383,7 @@ const SECTIONS = {
   },
 
   async phone(rule, mutate) {
-    const w = await open({ mutate, viewport: { width: 390, height: 844 }, touch: true }), { page } = w, m = oddsModel(w.use, { smileGate }), H = horizonOf(m, null);
+    const w = await open({ mutate, viewport: { width: 390, height: 844 }, touch: true }), { page } = w, m = modelOf(w.use), H = horizonOf(m, null);
     await page.evaluate(() => document.querySelector(".fb-canvas").scrollIntoView({ block: "center" }));
     await settle(page);
     const f = await facts(page), G = geometry(f), end = G.X(f.n + H.s), labels = f.texts.light.filter((t) => t.l >= end - 0.5);
@@ -424,6 +445,8 @@ const PLANTS = [
   ["labels left where they fall", "field", { [ODDS_JS]: [["place(keep.map((it) => it.y), gap, lo, hi)", "keep.map((it) => it.y)"]] }],
   ["the reading a session off", "field", { [ODDS_JS]: [["const s = slots[i - S.b.n];\n      if (s === undefined", "const s = slots[i - S.b.n + 1];\n      if (s === undefined"]] }],
   ["the spot for the forward in the bundle's reader", "field", { [ODDS_JS]: [["p = v === null ? null : Q.above(model, s, v)", "p = v === null ? null : Q.above(model, s, v * 1.01)"]] }],
+  ["the curves left at the price they were read at", "field", { [ODDS_JS]: [["now: { ...now, at } });", "});"]] }],
+  ["last night's curves taken for today's", "states", { [ODDS_JS]: [["now: { ...now, at } });", "now: { ...now, day: String(card.engine.asOf).slice(0, 10), at } });"]] }],
   ["the report's day unmarked", "field", { [ODDS_JS]: [["if (rep >= 0 && X(n + rep) <= L.x1) {", "if (false) {"]] }],
   ["the report's date not written", "field", { [ODDS_JS]: [["if (rep >= 0 && x <= L.x1) {", "if (false) {"]] }],
   ["the density filled below the price", "field", { [ODDS_JS]: [["fill(0, cut, 0.62); fill(cut, rows, 0.16);", "fill(0, cut, 0.16); fill(cut, rows, 0.62);"]] }],

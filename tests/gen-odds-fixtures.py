@@ -1,7 +1,7 @@
 import hashlib
 import json
 import platform
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import mpmath
@@ -123,6 +123,44 @@ class World:
         return F * mp.exp(mp.findroot(miss, (a, b), solver="anderson", tol=mpf(10) ** -44, verify=False))
 
 
+class Carried(World):
+    def __init__(self, card, move, day, px, left):
+        self.source = World(card, move)
+        self.gone = self.source.days.index(day) + 1 if day != AS_OF else 0
+        self.days = self.source.days[self.gone:]
+        self.px = mpf(px)
+        self.spent = self.used(mpf(left))
+
+    def level(self, s):
+        return self.source.total(s, mpf(0)) if s else mpf(0)
+
+    def used(self, left):
+        if not self.gone:
+            return mpf(0)
+        before = self.level(self.gone - 1)
+        today = self.level(self.gone) - before
+        jump = self.source.move**2 if self.source.reaction == self.gone and left < 1 else mpf(0)
+        return before + jump + (1 - left) * (today - jump)
+
+    def forward(self, t):
+        then = self.source.forward(self.gone) if self.gone else self.source.spot
+        return self.source.forward(self.gone + t) * self.px / then
+
+    def clock(self, t):
+        lo, hi = self.source.stretch(self.gone + t)
+        if lo and lo["s"] > self.gone:
+            return self.source.clock(self.gone + t)
+        return (self.level(self.gone + t) - self.spent) / (self.level(hi["s"]) - self.spent)
+
+    def total(self, t, k):
+        s = self.gone + t
+        lo, hi = self.source.stretch(s)
+        kept = lambda q: variance(q["p"], k) * (1 - self.spent / variance(q["p"], mpf(0)))
+        if lo and lo["s"] > self.gone:
+            return kept(lo) + self.source.clock(s) * (kept(hi) - kept(lo))
+        return variance(hi["p"], k) * (self.level(s) - self.spent) / self.level(hi["s"])
+
+
 def expiry(day, sessions, F, params, method="svi", kq=(-0.25, 0.2), **more):
     return {
         "expiry": day,
@@ -181,6 +219,14 @@ BENT = card("SYJ909", 100, [
     expiry("2027-01-29", 27, 100.5, svi(0.012657, 0.1905, 0.16, -0.0179, 0.2765)),
 ])
 
+OPEN_UTC, CLOSE_UTC = "T14:30:00+00:00", "T21:00:00+00:00"
+
+
+def at(day, left):
+    ends = [datetime.fromisoformat(day + t).timestamp() for t in (OPEN_UTC, CLOSE_UTC)]
+    return round(1000 * (ends[1] - left * (ends[1] - ends[0])))
+
+
 DRAWN = [
     ("flat", FLAT, None, [1, 4, 5, 11, 18, 22, 27]),
     ("skew", SKEW, None, [1, 3, 8, 9, 13, 18, 19, 29, 41]),
@@ -189,16 +235,23 @@ DRAWN = [
     ("early", EARLY, 0.081, [1, 8, 9, 10, 11, 13, 20, 27]),
     ("single", SINGLE, None, [1, 9, 18]),
 ]
+CARRIED = [
+    ("moved", SKEW, None, [1, 8, 13, 29, 41], (AS_OF, 142.9, 0)),
+    ("carried", REPORT, 0.069, [5, 12, 17, 23, 24, 26], ("2026-12-21", 401, 0)),
+    ("open", SHORT, None, [1, 2, 3, 4], ("2026-12-21", 12.55, 0.5)),
+    ("reacted", EARLY, 0.081, [1, 3, 4, 10, 17], ("2027-01-05", 66.2, 0)),
+    ("morning", EARLY, 0.081, [1, 3, 9, 17], ("2027-01-05", 64, 0.7)),
+]
 
 
 def six(x):
     return float(f"{float(x):.6g}")
 
 
-def drawn(name, source, move, at):
-    w = World(source, move)
+def drawn(name, source, move, sessions, now=None):
+    w = Carried(source, move, *now) if now else World(source, move)
     rows = []
-    for s in at:
+    for s in sessions:
         F, sd = w.forward(s), mp.sqrt(w.total(s, mpf(0)))
         prices = [six(F * mp.exp(mpf(z) * sd)) for z in REACH]
         rows.append({
@@ -211,7 +264,13 @@ def drawn(name, source, move, at):
             "density": [float(w.density(s, mpf(K))) for K in prices],
             "quantiles": [float(w.quantile(s, p)) for p in LINES],
         })
-    return {"name": name, "card": source, "dates": [AS_OF, *w.days], "rows": rows}
+    if not now:
+        return {"name": name, "card": source, "dates": [AS_OF, *w.days], "rows": rows}
+    day, px, left = now
+    return {
+        "name": name, "card": source, "dates": [day, *w.days], "rows": rows,
+        "now": {"day": day, "px": px, "at": at(day, left)}, "spent": float(w.spent),
+    }
 
 
 def negative(source, s):
@@ -257,7 +316,7 @@ def main():
             "nature": "invented tickers, prices and curves, not feed data",
         },
         "lines": LINES,
-        "worlds": [drawn(*row) for row in DRAWN],
+        "worlds": [drawn(*row) for row in DRAWN + CARRIED],
         "withheld": held,
     }
     OUT.write_text(json.dumps(body, separators=(",", ":")) + "\n")

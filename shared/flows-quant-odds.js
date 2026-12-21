@@ -1,6 +1,6 @@
 import { normCdf, normPdf } from "./flows-quant-bs.js";
 import { sviW, sviW1, sviW2, gatheralG, ssviToSvi, isRawSvi } from "./flows-quant-smile.js";
-import { parseDay, isSession, shiftDay, sessionsBetween, calendarDays } from "./flows-quant-time.js";
+import { parseDay, isSession, shiftDay, sessionsBetween, calendarDays, sessionFractionLeft, openUtcMs, etDayOf } from "./flows-quant-time.js";
 
 export const ODDS = Object.freeze({
   VERSION: 1,
@@ -14,6 +14,7 @@ export const ODDS = Object.freeze({
   G_TOL: 1e-9,
   W_TOL: 1e-12,
   MAX_SESSIONS: 400,
+  FAR: 4,
 });
 
 export const ODDS_WHY = Object.freeze({
@@ -26,6 +27,7 @@ export const ODDS_WHY = Object.freeze({
   shape: "Its stored curve could not be read.",
   density: "Its curve implies a negative density.",
   cross: "The curves on either side cross.",
+  moved: "The price has moved too far since the options were read.",
   far: "the expiries around it are too far apart",
   noisy: "it is within quote noise",
   "no-premium": "the options carry no premium for it",
@@ -137,6 +139,57 @@ function reportOf(engine, term, asOf, knots) {
   return { ...base, step: true, move, share };
 }
 
+const atm = (m, t) => (t > 0 ? mix(m.seg[t] ? m.knots[m.seg[t] - 1].p : null, m.knots[m.seg[t]].p, m.L[t], sviW, 0) : 0);
+
+function faults(knots, L) {
+  return knots.map((hi, j) => {
+    const lo = j ? knots[j - 1] : null, probes = lo ? probesOf(lo.p, hi.p) : null;
+    if (!lo) return null;
+    if (crosses(lo.p, hi.p, probes)) return "cross";
+    for (let t = lo.s + 1; t < hi.s; t++) { const code = sliceFault(lo.p, hi.p, L[t], probes); if (code) return code; }
+    return null;
+  });
+}
+
+function spentBy(base, s0, at) {
+  if (!s0) return 0;
+  const r = base.report, before = atm(base, s0 - 1), today = atm(base, s0) - before, left = fin(at) ? sessionFractionLeft(at, base.dates[s0]) : 0;
+  const j = base.seg[s0], whole = atm(base, base.knots[j].s) - (j ? atm(base, base.knots[j - 1].s) : 0);
+  const jump = left < 1 && r && r.step && r.session === s0 ? r.share * whole : 0;
+  return before + jump + (1 - left) * (today - jump);
+}
+
+function carry(base, now) {
+  const day = now ? dayOf(now.day) : null;
+  if (!day || day < base.asOf || !fin(now.px) || !(now.px > 0)) return base;
+  const s0 = sessionsBetween(base.asOf, day), last = base.last - s0;
+  if (last < 1) return refuse("none", base.left);
+  const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = spentBy(base, s0, now.at);
+  if (Math.abs(move) > ODDS.FAR * Math.sqrt(atm(base, Math.max(1, s0)))) return refuse("moved", base.left);
+  const gone = calendarDays(base.asOf, base.dates[s0]), whole = atm(base, base.knots[j0].s) - spent;
+  const knots = base.knots.slice(j0).map((q) => {
+    const c = 1 - spent / sviW(q.p, 0);
+    return { ...q, s: q.s - s0, days: q.days - gone, F: q.F * Math.exp(move), lnF: q.lnF + move, p: { ...q.p, a: q.p.a * c, b: q.p.b * c }, kq: q.kq && [q.kq[0] + Math.max(0, -move), q.kq[1] + Math.min(0, -move)] };
+  });
+  if (knots.some((q) => !(sviW(q.p, 0) > 0))) return refuse("cross", base.left);
+  const seg = new Int32Array(last + 1), L = new Float64Array(last + 1), lnF = new Float64Array(last + 1), r = base.report;
+  lnF[0] = Math.log(now.px);
+  for (let t = 1; t <= last; t++) {
+    const u = s0 + t;
+    seg[t] = base.seg[u] - j0;
+    L[t] = seg[t] ? base.L[u] : (atm(base, u) - spent) / whole;
+    lnF[t] = base.lnF[u] + move;
+  }
+  return { ...base, asOf: base.dates[s0], spot: now.px, knots, dates: base.dates.slice(s0), last, seg, L, lnF, report: r && r.session > s0 ? { ...r, session: r.session - s0 } : null, read: { ...base.read, move } };
+}
+
+export function lastSession(at) {
+  if (!fin(at)) return null;
+  let day = etDayOf(at);
+  for (let i = 0; i < 12 && !(isSession(day) && openUtcMs(day) <= at); i++) day = shiftDay(day, -1);
+  return isSession(day) ? day : null;
+}
+
 export function oddsModel(card, readers = {}) {
   const engine = card && card.engine;
   if (!engine || !Array.isArray(engine.expiries)) return refuse("engine");
@@ -147,7 +200,7 @@ export function oddsModel(card, readers = {}) {
   if (!knots.length) return refuse("none", left);
   const last = knots[knots.length - 1].s, dates = [asOf, ...sessionDays(asOf, knots[knots.length - 1].expiry)];
   const report = reportOf(engine, readers.term, asOf, knots);
-  const seg = new Int32Array(last + 1), L = new Float64Array(last + 1), lnF = new Float64Array(last + 1), held = new Array(knots.length).fill(null);
+  const seg = new Int32Array(last + 1), L = new Float64Array(last + 1), lnF = new Float64Array(last + 1);
   lnF[0] = Math.log(spot);
   knots.forEach((hi, j) => {
     const lo = j ? knots[j - 1] : null, s0 = lo ? lo.s : 0, d0 = lo ? lo.days : 0, f0 = lo ? lo.lnF : lnF[0], n = hi.s - s0;
@@ -158,11 +211,9 @@ export function oddsModel(card, readers = {}) {
       L[t] = i === n ? 1 : at ? after * report.share + ((i - after) / (n - 1)) * (1 - report.share) : i / n;
       lnF[t] = i === n ? hi.lnF : f0 + ((calendarDays(asOf, dates[t]) - d0) / (hi.days - d0)) * (hi.lnF - f0);
     }
-    const probes = lo ? probesOf(lo.p, hi.p) : null;
-    if (lo && crosses(lo.p, hi.p, probes)) held[j] = "cross";
-    else if (lo) for (let i = 1; i < n && !held[j]; i++) held[j] = sliceFault(lo.p, hi.p, L[s0 + i], probes);
   });
-  return Object.freeze({ ok: true, why: null, asOf, spot, knots, left, dates, last, seg, L, lnF, held, report });
+  const m = carry({ asOf, spot, knots, left, dates, last, seg, L, lnF, report, read: { asOf, spot, move: 0 } }, readers.now);
+  return m.why ? m : Object.freeze({ ok: true, why: null, ...m, held: faults(m.knots, m.L) });
 }
 
 function sliceAt(model, session) {

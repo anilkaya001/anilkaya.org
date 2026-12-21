@@ -26,15 +26,14 @@ const scaled = (p, by) => ({ ...p, a: p.a * by, b: p.b * by });
 ok(FIX.provenance.generatorSha256 === createHash("sha256").update(readFileSync(new URL("./gen-odds-fixtures.py", import.meta.url))).digest("hex"), "the fixture was written by the committed generator");
 ok(FIX.provenance.digits === 40 && /^\d+\.\d+/.test(FIX.provenance.mpmath), "the fixture names mpmath, its version and 40 digits");
 
-function battery(M) {
-  const bad = [];
+function battery(M, bad = []) {
   const rule = (name, pass) => { checks++; if (!pass) bad.push(name); };
-  const model = (card, term = null) => M.oddsModel(card, { smileGate, term });
+  const model = (card, term = null, now = null) => M.oddsModel(card, { smileGate, term, now });
 
   let worst = { above: 0, density: 0, quantile: 0, column: 0, clock: 0 };
   for (const w of FIX.worlds) {
-    const m = model(w.card);
-    rule(`${w.name}: THE MODEL READS EVERY SOUND CURVE`, m.ok && m.knots.length === w.card.engine.expiries.length && !m.left.length);
+    const m = model(w.card, null, w.now);
+    rule(`${w.name}: THE MODEL READS EVERY SOUND CURVE STILL AHEAD`, m.ok && m.knots.length === w.card.engine.expiries.filter((e) => e.expiry > w.dates[0]).length && !m.left.length);
     if (!m.ok) continue;
     rule(`${w.name}: ONE SLOT A SESSION, WITH NO WEEKEND OR HOLIDAY AMONG THEM`, JSON.stringify(m.dates) === JSON.stringify(w.dates) && m.last === w.dates.length - 1);
     for (const r of w.rows) {
@@ -56,7 +55,7 @@ function battery(M) {
   rule("THE CLOCK STEPS ONCE A SESSION, THE FORWARD IS LOG-LINEAR IN CALENDAR DAYS", worst.clock < 1e-12);
 
   for (const w of FIX.worlds) {
-    const m = model(w.card);
+    const m = model(w.card, null, w.now);
     if (!m.ok) { rule(`${w.name}: a model`, false); continue; }
     const s = w.rows[Math.floor(w.rows.length / 2)].s, F = Math.exp(m.lnF[s]), sd = Math.log(M.quantile(m, s, 0.95) / M.quantile(m, s, 0.05)) / 3.29;
     let mass = 0, mean = 0;
@@ -78,7 +77,7 @@ function battery(M) {
     rule(`${w.name}: THE CHANCE FALLS AS THE PRICE RISES`, falls);
     rule(`${w.name}: THE BAND WIDENS WITH EVERY SESSION`, widens);
     let engine = 0;
-    for (const e of w.card.engine.expiries) for (const u of [0.8, 0.92, 1, 1.07, 1.25]) engine = Math.max(engine, Math.abs(1 - riskNeutralCdf(sliceFromSummary({ ...e, T: e.sessions / 252 }), e.forward.F * u) - M.above(m, e.sessions, e.forward.F * u)));
+    if (!w.now) for (const e of w.card.engine.expiries) for (const u of [0.8, 0.92, 1, 1.07, 1.25]) engine = Math.max(engine, Math.abs(1 - riskNeutralCdf(sliceFromSummary({ ...e, T: e.sessions / 252 }), e.forward.F * u) - M.above(m, e.sessions, e.forward.F * u)));
     rule(`${w.name}: AT AN EXPIRY THE FIELD IS THE ENGINE'S OWN DISTRIBUTION`, engine < 1e-12);
   }
 
@@ -117,6 +116,31 @@ function battery(M) {
     const none = world("report");
     none.engine.event = null;
     rule("A NAME WITH NO REPORT HAS NONE", model(none).report === null);
+  }
+
+  {
+    const card = world("skew"), day = card.engine.asOf, spot = card.engine.spot, m = model(card), at = (px, more = {}) => model(card, null, { day, px, ...more }), K = [118, 131, 140, 147, 163];
+    const same = at(spot), up = at(spot * 1.02), down = at(spot * 0.98), all = [1, 8, 13, 29, 41];
+    rule("AT THE PRICE THE OPTIONS WERE READ AT, ON THE DAY THEY WERE READ, NOTHING MOVES", all.every((s) => K.every((k) => near(M.above(same, s, k), M.above(m, s, k), 1e-13))) && same.read.move === 0 && same.asOf === m.asOf);
+    rule("WHEN THE STOCK HAS MOVED BY A FACTOR EVERY QUANTILE MOVES BY THAT FACTOR AND NO MORE", [[up, 1.02], [down, 0.98]].every(([q, by]) => all.every((s) => FIX.lines.every((p) => near(M.quantile(q, s, p), by * M.quantile(m, s, p), 1e-12)) && K.every((k) => near(M.above(q, s, k * by), M.above(m, s, k), 1e-12)))));
+    rule("SO THE FIELD LEAVES FROM THE CHART'S LAST PRICE: THE NEXT SESSION'S CHANCE THERE IS NEAR A HALF, WHERE CURVES LEFT BEHIND WOULD SAY ONE IN SEVEN", [up, down].every((q) => { const p = M.above(q, 1, q.spot); return near(p, M.above(m, 1, spot), 1e-12) && p > 0.45 && p < 0.55; }) && M.above(m, 1, spot * 1.02) < 0.15);
+    rule("IT KEEPS THE DAY AND THE PRICE THE OPTIONS WERE READ AT", up.read.asOf === day && up.read.spot === spot && near(up.read.move, Math.log(1.02), 1e-12) && up.spot === spot * 1.02);
+    rule("A STRIKE THAT WAS NOT QUOTED STAYS UNQUOTED WHEN THE STOCK MOVES, AND SO DOES A DISTANCE", all.every((s) => { const a = M.quoted(m, s), u = M.quoted(up, s), d = M.quoted(down, s); return near(u[0], a[0] * 1.02, 1e-12) && near(u[1], a[1], 1e-12) && near(d[0], a[0], 1e-12) && near(d[1], a[1] * 0.98, 1e-12); }));
+    rule("A LAST BAR OLDER THAN THE CARD, OR WITH NO PRICE, LEAVES THE CURVES WHERE THEY WERE", [{ day: "2026-12-17", px: 150 }, { day, px: NaN }, { day, px: 0 }, { day: "soon", px: 150 }, {}].every((now) => M.above(model(card, null, now), 8, 140) === M.above(m, 8, 140)));
+    const sd = Math.sqrt(atm(m, 1)), far = (z) => at(spot * Math.exp(z * sd));
+    rule("A PRICE MORE THAN FOUR SESSIONS' DEVIATIONS AWAY IS NOT CARRIED TO, AND THE REASON IS SAID", far(3.9).ok && far(-3.9).ok && [far(4.1), far(-4.1), at(spot / 2)].every((q) => q.ok === false && q.why === "moved" && M.reasons(q).why === M.ODDS_WHY.moved && q.left.length === 0));
+  }
+  {
+    const card = world("report"), m = model(card), later = (day, left = 0) => { const day1 = Date.parse(day + "T21:00:00Z"); return model(card, null, { day, px: Math.exp(m.lnF[m.dates.indexOf(day)]), at: day1 - left * 23400000 }); };
+    const one = later("2026-12-22"), half = later("2026-12-22", 0.5);
+    rule("THE VARIANCE OF SESSIONS ALREADY TRADED IS SPENT, AT THE MONEY SESSION BY SESSION", one.dates[0] === "2026-12-22" && one.last === m.last - 2 && [1, 5, 11, 20, 23, 25].every((t) => near(atm(one, t), atm(m, t + 2) - atm(m, 2), 1e-14)));
+    rule("AN OPEN SESSION HAS SPENT ITS SHARE", [1, 5, 20, 25].every((t) => near(atm(half, t), atm(m, t + 2) - (atm(m, 1) + atm(m, 2)) / 2, 1e-14)));
+    rule("BEFORE THE OPEN IT HAS SPENT NOTHING", near(atm(later("2026-12-22", 1.2), 3), atm(m, 5) - atm(m, 1), 1e-14));
+    rule("THE REPORT KEEPS ITS DATE AND ITS WHOLE MOVE", one.report.session === 23 && one.dates[23] === "2027-01-27" && one.report.step && near(atm(one, 23) - atm(one, 22), 0.069 ** 2, 1e-12));
+    const after = later("2027-01-27"), morning = later("2027-01-27", 0.9);
+    rule("A REPORT ONCE TRADED IS NEITHER AHEAD NOR PRICED", after.report === null && morning.report === null && near(atm(after, 1), atm(m, 26) - atm(m, 25), 1e-14) && near(atm(morning, 1), atm(after, 1), 1e-12));
+    rule("AN EXPIRY ON THE LAST BAR'S DAY IS OVER", later("2027-01-08").knots.map((q) => q.expiry).join() === "2027-01-22,2027-01-29" && later("2027-01-29").ok === false);
+    rule("THE LAST SESSION OF AN INSTANT IS THE ONE THAT HAS OPENED", M.lastSession(Date.parse("2026-12-21T14:29:00Z")) === "2026-12-18" && M.lastSession(Date.parse("2026-12-21T14:30:00Z")) === "2026-12-21" && M.lastSession(Date.parse("2026-12-25T18:00:00Z")) === "2026-12-24" && M.lastSession(Date.parse("2026-12-20T12:00:00Z")) === "2026-12-18" && M.lastSession(NaN) === null);
   }
 
   {
@@ -216,6 +240,15 @@ ok(base.length === 0, "the leaf passes its own battery: " + base.join("; "));
 }
 
 const PLANTS = [
+  ["the curves left at the price they were read at", [["const move = Math.log(now.px) - base.lnF[s0]", "const move = 0"]]],
+  ["the curves moved against the stock", [["const move = Math.log(now.px) - base.lnF[s0]", "const move = base.lnF[s0] - Math.log(now.px)"]]],
+  ["the quoted strikes carried along with the price", [["[q.kq[0] + Math.max(0, -move), q.kq[1] + Math.min(0, -move)]", "q.kq"]]],
+  ["the variance of traded sessions kept", [["const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = spentBy(base, s0, now.at);", "const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = 0;"]]],
+  ["an open session charged whole", [["left = fin(at) ? sessionFractionLeft(at, base.dates[s0]) : 0;", "left = 0;"]]],
+  ["the traded report's move left in", [["const jump = left < 1 && r && r.step && r.session === s0 ? r.share * whole : 0;", "const jump = 0;"], ["return before + jump + (1 - left) * (today - jump);", "return r && r.step && r.session === s0 ? before : before + (1 - left) * today;"]]],
+  ["a price carried any distance", [["if (Math.abs(move) > ODDS.FAR * Math.sqrt(atm(base, Math.max(1, s0)))) return refuse(\"moved\", base.left);", ""]]],
+  ["the forward of the last bar's day forgotten", [["lnF[t] = base.lnF[u] + move;", "lnF[t] = base.lnF[u] - base.lnF[0] + Math.log(now.px);"]]],
+  ["the first stretch's clock begun again", [["L[t] = seg[t] ? base.L[u] : (atm(base, u) - spent) / whole;", "L[t] = base.L[u];"]]],
   ["the skew term dropped", [["return normCdf(z) - (normPdf(z) * d) / (2 * s);", "return normCdf(z);"]]],
   ["the skew term's sign flipped", [["return normCdf(z) - (normPdf(z) * d) / (2 * s);", "return normCdf(z) + (normPdf(z) * d) / (2 * s);"]]],
   ["d1 for d2", [["const s = Math.sqrt(w), z = -k / s - s / 2;\n  return normCdf(z)", "const s = Math.sqrt(w), z = -k / s + s / 2;\n  return normCdf(z)"]]],
@@ -237,8 +270,8 @@ const PLANTS = [
   ["an unsound curve used", [["if (!verdict || verdict.sound !== true) {", "if (!verdict) {"]]],
   ["the gate's reason replaced", [["verdict && verdict.why); continue; }", "null); continue; }"]]],
   ["a two-state fit joined as a curve", [["if (e.smile.method === \"mixture\") { out(\"mixture\"); continue; }", ""]]],
-  ["a crossing stretch drawn", [["if (lo && crosses(lo.p, hi.p, probes)) held[j] = \"cross\";", "if (false) held[j] = \"cross\";"]]],
-  ["a negative density between two curves drawn", [["else if (lo) for (let i = 1; i < n && !held[j]; i++) held[j] = sliceFault(lo.p, hi.p, L[s0 + i], probes);", ""]]],
+  ["a crossing stretch drawn", [["if (crosses(lo.p, hi.p, probes)) return \"cross\";", ""]]],
+  ["a negative density between two curves drawn", [["for (let t = lo.s + 1; t < hi.s; t++) { const code = sliceFault(lo.p, hi.p, L[t], probes); if (code) return code; }", ""]]],
   ["a curve with a negative density accepted", [["if (!(leastVariance(p) > 0) || sliceFault(null, p, 1, probesOf(null, p)))", "if (!(leastVariance(p) > 0))"]]],
   ["a withheld stretch drawn all the same", [["if (session !== hi.s && model.held[j]) return null;", ""]]],
   ["extrapolation unmarked between expiries", [["const a = lo ? Math.max(lo.kq[0], hi.kq[0]) : hi.kq[0], b = lo ? Math.min(lo.kq[1], hi.kq[1]) : hi.kq[1];", "const a = lo ? Math.min(lo.kq[0], hi.kq[0]) : hi.kq[0], b = lo ? Math.max(lo.kq[1], hi.kq[1]) : hi.kq[1];"]]],
@@ -249,10 +282,11 @@ const PLANTS = [
   ["a missing gate read as sound", [["if (typeof readers.smileGate !== \"function\") return refuse(\"gate\");", "if (typeof readers.smileGate !== \"function\") readers = { ...readers, smileGate: () => ({ state: \"sound\" }) };"]]],
 ];
 for (const [name, transforms] of PLANTS) {
-  let bad;
-  try { bad = battery(await loadMutated(LEAF, transforms, { salt: ++planted })); } catch (e) { bad = ["crashed: " + String(e.message).slice(0, 100)]; }
-  if (process.env.ODDS_SHOW) console.log(`  ${name}: ${bad.slice(0, 3).join(" | ").slice(0, 200)}`);
-  ok(bad.length > 0, "planted wrong build survived: " + name);
+  const bad = [], build = await loadMutated(LEAF, transforms, { salt: ++planted });
+  let crash = "";
+  try { battery(build, bad); } catch (e) { crash = " (then: " + String(e.message).slice(0, 80) + ")"; }
+  if (process.env.ODDS_SHOW) console.log(`  ${name}: ${bad.slice(0, 3).map((b) => b.slice(0, 90)).join(" | ")}${crash}`);
+  ok(bad.length > 0, "a planted wrong build fails by a rule: " + name + crash);
 }
 
 const script = (rel, name, transforms = []) => {
@@ -281,6 +315,10 @@ function pageBattery(P, C) {
   const days = P.slotsOf(all, 27, "2026-12-18", false), weeks = P.slotsOf(all, 27, "2026-12-14", true);
   rule("A REPORT SITS ON ITS OWN SESSION, OR IN ITS OWN WEEK", () => P.slotAt(days, all, 25, "2026-12-18", false) === 24 && P.slotAt(weeks, all, 25, "2026-12-14", true) === weeks.length - 1 && P.slotAt(weeks, all, 9, "2026-12-14", true) === 2);
   rule("A REPORT ALREADY TRADED OR PAST THE HORIZON IS NOT AHEAD", () => P.slotAt(P.slotsOf(all, 27, "2026-12-22", false), all, 2, "2026-12-22", false) === -1 && P.slotAt(P.slotsOf(all, 27, "2026-12-28", true), all, 6, "2026-12-28", true) === -1 && P.slotAt(P.slotsOf(all, 18, "2026-12-18", false), all, 22, "2026-12-18", false) === -1 && P.slotAt(days, all, 99, "2026-12-18", false) === -1 && P.slotAt(days, all, 0, "2026-12-18", false) === -1);
+
+  rule("THE LAST PRICE IS THE LAST BAR'S, ON ITS OWN DAY", () => same(P.lastOf("2026-12-18", 141.22, null, ["2026-12-18", 1, 1, 1, 141.2]), { day: "2026-12-18", px: 141.22 }) && same(P.lastOf("2026-12-21", 143, null, ["2026-12-18", 1, 1, 1, 141.2]), { day: "2026-12-21", px: 143 }) && same(P.lastOf("2026-12-18", 141.22, null, null), { day: "2026-12-18", px: 141.22 }));
+  rule("A WEEKLY BAR STANDS AT ITS WEEK'S LAST OPEN SESSION, WHATEVER DAY THE FEED DATES IT", () => ["2026-12-21", "2026-12-23", "2026-12-25"].every((d) => same(P.lastOf(d, 143, "2026-12-23", ["2026-12-22", 1, 1, 1, 142]), { day: "2026-12-23", px: 143 })));
+  rule("BARS THAT LAG THE CARD GIVE WAY TO THE CARD'S OWN CLOSE", () => same(P.lastOf("2026-12-11", 137.77, "2026-12-18", ["2026-12-18", 1, 1, 1, 141.22]), { day: "2026-12-18", px: 141.22 }) && same(P.lastOf("2026-12-17", 138, null, ["2026-12-18", 1, 1, 1, 141.22]), { day: "2026-12-18", px: 141.22 }) && same(P.lastOf("2026-12-17", 138, null, ["2026-12-18", 1, 1, 1, null]), { day: "2026-12-17", px: 138 }));
 
   for (const [n, slots, width, gut] of [[251, 27, 638, 104], [251, 27, 472, 104], [251, 18, 280, 82], [251, 13, 472, 100], [30, 27, 472, 104]]) {
     rule(`THE OPENING VIEW FILLS ${width} PX WITH CANDLES, FIELD AND LABELS AT ONE SCALE`, () => {
@@ -358,6 +396,8 @@ const WORN = [
   ["the last bar's own week drawn as the future", PAGE, [["weekOf(day) <= weekOf(lastBar)", "weekOf(day) < weekOf(lastBar)"]]],
   ["the field laid over a bar already traded", PAGE, [[": day <= lastBar);", ": false);"]]],
   ["a report already traded drawn ahead", PAGE, [["s >= dates.length || past(dates[s], lastBar, weekly) ? -1", "s >= dates.length ? -1"]]],
+  ["a weekly bar taken for the day it is dated", PAGE, [["session && weekOf(session) === weekOf(bar) ? session : bar", "bar"]]],
+  ["the price of bars that lag the card", PAGE, [["Array.isArray(own) && String(own[0]) > day && fin(own[4])", "false"]]],
   ["no room left for the labels", PAGE, [["to: n + slots + (gutter * (back + slots)) / room", "to: n + slots"]]],
   ["as many candles as sessions ahead", PAGE, [["Math.round(1.5 * slots)", "slots"]]],
   ["light by the chance above, not by how central", PAGE, [["Math.max(0, 1 - Math.abs(2 * p - 1))", "p"]]],

@@ -20,6 +20,11 @@
   }
   const slotAt = (slots, dates, s, lastBar, weekly) => (!(s >= 1) || s >= dates.length || past(dates[s], lastBar, weekly) ? -1 : slots.findIndex((x) => x >= s));
 
+  function lastOf(bar, px, session, own) {
+    const day = session && weekOf(session) === weekOf(bar) ? session : bar;
+    return Array.isArray(own) && String(own[0]) > day && fin(own[4]) ? { day: String(own[0]).slice(0, 10), px: own[4] } : { day, px };
+  }
+
   function homeOf(n, slots, width, gutter, weekly) {
     const room = Math.max(80, width - gutter);
     const back = Math.min(n, Math.max(Math.round(1.5 * slots), weekly ? LOOK.WEEKS : Math.max(LOOK.LEAST, Math.ceil(room / LOOK.WIDEST) - slots)));
@@ -103,7 +108,7 @@
     return { share, rest: (p) => (p < 0.01 ? ">99%" : p > 0.99 ? "<1%" : pct(1 - parseInt(share(p), 10) / 100, 0)) };
   }
 
-  const pure = Object.freeze({ LINES, LOOK, slotsOf, slotAt, homeOf, glow, light, place, profile, ladder, nice, snap, pinIn, pinTo, words, weekOf });
+  const pure = Object.freeze({ LINES, LOOK, slotsOf, slotAt, lastOf, homeOf, glow, light, place, profile, ladder, nice, snap, pinIn, pinTo, words, weekOf });
   if (typeof document === "undefined") { globalThis.__FlowsOddsTest = pure; return; }
 
   const UI = window.FlowsUI, FQ = window.FlowsQuant;
@@ -126,7 +131,7 @@
   async function attach(chart) {
     const { S, plot, canvas, slot, note, opts, redo, paint, keep } = chart;
     const page = opts.state || {};
-    let model = null, why = null, H = null, slots = [], fan = [], chosen = null, pin = pinIn(location.hash), pen = "", ramp = null, opened = false, base = null, late = null, dead = false, cols = null, rep = -1, rungs = [], broken = false;
+    let model = null, why = null, H = null, slots = [], fan = [], chosen = null, pin = pinIn(location.hash), pen = "", ramp = null, opened = false, base = null, late = null, dead = false, cols = null, rep = -1, rungs = [], broken = false, bars = null, behind = 0;
 
     const waiting = () => !!(page.cardX && page.cardX.loading);
     await Promise.all([styled, new Promise((done) => {
@@ -152,16 +157,21 @@
     const day = (iso) => F.day(iso) || UI.DASH;
     const money = (v) => F.px(v, S.fr ? S.fr.dp : 2);
 
+    const sized = () => !!S.b && S.b.unit === "day" && (S.tf === "1d" || S.tf === "1w");
+
     function build() {
-      const card = page.card || {}, x = page.cardX || {};
-      base = card;
-      model = Q.oddsModel(card, { smileGate: FQ.smileGate, term: x.term || null });
+      const card = page.card || {}, x = page.cardX || {}, i = S.b.n - 1, at = Date.parse(S.raw.asOf), own = ((card.panels || {}).context || {}).candles;
+      const now = lastOf(isoOf(S.b.t[i]), S.b.c[i], S.tf === "1w" ? Q.lastSession(at) : null, Array.isArray(own) ? own[own.length - 1] : null);
+      base = card; bars = S.raw;
+      behind = Q.sessionDays(String((card.engine || {}).asOf).slice(0, 10), now.day).length;
+      model = Q.oddsModel(card, { smileGate: FQ.smileGate, term: x.term || null, now: { ...now, at } });
       if (!waiting() || late !== null) return;
       let left = 100;
       late = setInterval(() => {
         if (!dead && waiting() && --left) return;
         clearInterval(late); late = null;
         if (dead || waiting()) return;
+        if (!sized()) { model = null; return; }
         const was = JSON.stringify(model.report);
         build();
         if (JSON.stringify(model.report) !== was) redo();
@@ -170,14 +180,13 @@
 
     function reason() {
       if (broken) return SAY.fail;
-      if (!S.b || S.b.unit !== "day" || (S.tf !== "1d" && S.tf !== "1w")) return SAY.size;
-      if (!model.ok) return Q.reasons(model).why;
-      const lastBar = isoOf(S.b.t[S.b.n - 1]), behind = S.tf === "1d" ? Q.sessionDays(model.asOf, lastBar).length : 0;
-      return behind >= LOOK.LAG ? SAY.late(behind) : null;
+      if (!sized()) return SAY.size;
+      if (behind >= LOOK.LAG && (model.ok || model.why === "moved")) return SAY.late(behind);
+      return model.ok ? null : Q.reasons(model).why;
     }
 
     function ahead() {
-      if (!broken && (!model || base !== page.card)) build();
+      if (!broken && sized() && (!model || base !== page.card || bars !== S.raw)) build();
       why = reason();
       H = why ? null : Q.horizonOf(model, chosen && chosen.own ? null : chosen && chosen.expiry);
       if (!why && chosen && chosen.own) H = model.knots.find((q) => q.expiry === chosen.expiry) || H;
@@ -449,7 +458,7 @@
     function say() {
       const e = slots.length - 1;
       if (!fin(fan[2][e])) return "The market-implied field runs to " + day(H.expiry) + ".";
-      return "The market-implied field runs to " + day(H.expiry) + ". Half of it lies between " + money(fan[3][e]) + " and " + money(fan[1][e]) + ". Nine tenths lie between " + money(fan[4][e]) + " and " + money(fan[0][e]) + ".";
+      return "The market-implied field runs to " + day(H.expiry) + ". Its middle is " + money(fan[2][e]) + ". Half of it lies between " + money(fan[3][e]) + " and " + money(fan[1][e]) + ". Nine tenths lie between " + money(fan[4][e]) + " and " + money(fan[0][e]) + ".";
     }
 
     function table() {
@@ -539,11 +548,17 @@
       return false;
     }
 
+    function basis() {
+      const { asOf, spot } = model.read, at = F.time(((base.engine || {}).quotes || {}).at);
+      return (at === UI.DASH ? "It is set by option prices from " + day(asOf) : "It is set by option prices read " + day(asOf) + ", " + at + ", at " + money(spot)) + ". " +
+        (money(spot) === money(model.spot) ? "" : "The curves are carried to the last price, " + money(model.spot) + ". ");
+    }
+
     function about() {
       const r = model ? Q.reasons(model) : null, list = r ? r.used.map(day).join(", ") : "";
       return {
         title: "Odds",
-        lead: why || "Each column is the market-implied spread of finishing prices for one session. Option prices from " + day(model.asOf) + " set it. It is not a forecast and gives no path.",
+        lead: why || "Each column is the market-implied spread of finishing prices for one session. " + basis() + "It is not a forecast and gives no path.",
         sections: [
           { title: "Curves used", lines: list ? [list + "."] : [] },
           { title: "Left out", lines: r ? r.left.map((q) => day(q.expiry) + ": " + q.why).concat(r.held.map((q) => day(q.from) + " to " + day(q.to) + ": " + q.why)) : [] },
