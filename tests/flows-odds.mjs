@@ -1,0 +1,256 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { loadMutated } from "./truth/mutants.mjs";
+import { compare, assertBudget } from "./lib/cpu-budget.mjs";
+import { smileGate } from "../shared/flows-gate.js";
+import { riskNeutralCdf } from "../shared/flows-quant-density.js";
+import { sliceFromSummary } from "../shared/flows-quant-card.js";
+import { normCdf } from "../shared/flows-quant-bs.js";
+
+const LEAF = "shared/flows-quant-odds.js";
+const FIX = JSON.parse(readFileSync(new URL("./fixtures-odds.json", import.meta.url), "utf8"));
+let checks = 0, planted = 0;
+const ok = (c, m) => { assert.ok(c, m); checks++; };
+const near = (a, b, tol) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+const copy = (v) => JSON.parse(JSON.stringify(v));
+const SOUND = { smileGate };
+const world = (name) => copy(FIX.worlds.find((w) => w.name === name).card);
+const sviAt = (p, k) => p.a + p.b * (p.rho * (k - p.m) + Math.sqrt((k - p.m) ** 2 + p.sigma ** 2));
+const curve = (expiry, sessions, F, params, more = {}) => ({ expiry, sessions, forward: { F }, smile: { method: "essvi", params, n: 21, dk: 0.02, rmseIvPts: 0.4, kq: [-0.3, 0.25], ...more } });
+const LEVEL = { a: 0.002, b: 0.05, rho: -0.3, m: 0.01, sigma: 0.08 };
+const scaled = (p, by) => ({ ...p, a: p.a * by, b: p.b * by });
+
+ok(FIX.provenance.generatorSha256 === createHash("sha256").update(readFileSync(new URL("./gen-odds-fixtures.py", import.meta.url))).digest("hex"), "the fixture was written by the committed generator");
+ok(FIX.provenance.digits === 40 && /^\d+\.\d+/.test(FIX.provenance.mpmath), "the fixture names mpmath, its version and 40 digits");
+
+function battery(M) {
+  const bad = [];
+  const rule = (name, pass) => { checks++; if (!pass) bad.push(name); };
+  const model = (card, term = null) => M.oddsModel(card, { smileGate, term });
+
+  let worst = { above: 0, density: 0, quantile: 0, column: 0, clock: 0 };
+  for (const w of FIX.worlds) {
+    const m = model(w.card);
+    rule(`${w.name}: THE MODEL READS EVERY SOUND CURVE`, m.ok && m.knots.length === w.card.engine.expiries.length && !m.left.length);
+    if (!m.ok) continue;
+    rule(`${w.name}: ONE SLOT A SESSION, WITH NO WEEKEND OR HOLIDAY AMONG THEM`, JSON.stringify(m.dates) === JSON.stringify(w.dates) && m.last === w.dates.length - 1);
+    for (const r of w.rows) {
+      worst.clock = Math.max(worst.clock, Math.abs(m.L[r.s] - r.clock), Math.abs(Math.exp(m.lnF[r.s]) / r.forward - 1));
+      const col = M.column(m, r.s, Float64Array.from(r.K), new Float64Array(r.K.length));
+      r.K.forEach((K, i) => {
+        const p = M.above(m, r.s, K);
+        worst.above = Math.max(worst.above, Math.abs(p - r.above[i]));
+        worst.density = Math.max(worst.density, Math.abs(M.density(m, r.s, K) / r.density[i] - 1));
+        worst.column = Math.max(worst.column, Number.isFinite(col[i]) ? Math.abs(col[i] - r.above[i]) : 1);
+      });
+      FIX.lines.forEach((p, i) => { const q = M.quantile(m, r.s, p); worst.quantile = Math.max(worst.quantile, q === null ? 1 : Math.abs(q / r.quantiles[i] - 1)); });
+    }
+  }
+  rule("THE CHANCE OF FINISHING ABOVE K IS -dC/dK. WITH C = F N(d1) - K N(d2), F n(d1) = K n(d2) AND ds/dK = w'(k) / (2 s K), THAT IS N(d2) - n(d2) w'(k) / (2 s): WITHIN 1e-9 OF THE NUMERICAL DERIVATIVE OF THE BLACK PRICE AT 40 DIGITS", worst.above < 1e-9);
+  rule("THE DENSITY g(k) n(d2) / (s K) IS THE SECOND DERIVATIVE OF THE SAME PRICE WITHIN 1e-9", worst.density < 1e-9);
+  rule("EVERY QUANTILE IS WITHIN 1e-9 OF THE ROOT FOUND AT 40 DIGITS", worst.quantile < 1e-9);
+  rule("A COLUMN HOLDS THE SAME CHANCES AS ONE POINT AT A TIME", worst.column < 1e-9);
+  rule("THE CLOCK STEPS ONCE A SESSION, THE FORWARD IS LOG-LINEAR IN CALENDAR DAYS", worst.clock < 1e-12);
+
+  for (const w of FIX.worlds) {
+    const m = model(w.card);
+    if (!m.ok) { rule(`${w.name}: a model`, false); continue; }
+    const s = w.rows[Math.floor(w.rows.length / 2)].s, F = Math.exp(m.lnF[s]), sd = Math.log(M.quantile(m, s, 0.95) / M.quantile(m, s, 0.05)) / 3.29;
+    let mass = 0, mean = 0;
+    const N = 24000, top = Math.asinh(26 / Math.max(sd, 0.05)), h = (2 * top) / N;
+    for (let i = 0; i <= N; i++) {
+      const x = -top + i * h, k = sd * Math.sinh(x), K = F * Math.exp(k), f = M.density(m, s, K) * K * sd * Math.cosh(x) * (i === 0 || i === N ? 1 : i % 2 ? 4 : 2);
+      if (Number.isFinite(f)) { mass += f; mean += f * K; }
+    }
+    rule(`${w.name}: THE DENSITY INTEGRATES TO ONE`, near((mass * h) / 3, 1, 1e-7));
+    rule(`${w.name}: THE MEAN IS THE FORWARD`, near((mean * h) / 3, F, 1e-7));
+    let falls = true, widens = true, before = 0;
+    for (let t = 1; t <= m.last; t++) {
+      const lo = M.quantile(m, t, 0.05), hi = M.quantile(m, t, 0.95), band = Math.log(hi / lo);
+      if (!(band > before)) widens = false;
+      before = band;
+      for (let i = 0, last = 2; i <= 160; i++) { const p = M.above(m, t, lo * 0.7 * Math.pow((hi * 1.4) / (lo * 0.7), i / 160)); if (!(p <= last + 1e-13)) falls = false; last = p; }
+      if (Math.abs(M.above(m, t, lo) - 0.95) > 1e-12 || Math.abs(M.above(m, t, hi) - 0.05) > 1e-12) falls = false;
+    }
+    rule(`${w.name}: THE CHANCE FALLS AS THE PRICE RISES`, falls);
+    rule(`${w.name}: THE BAND WIDENS WITH EVERY SESSION`, widens);
+    let engine = 0;
+    for (const e of w.card.engine.expiries) for (const u of [0.8, 0.92, 1, 1.07, 1.25]) engine = Math.max(engine, Math.abs(1 - riskNeutralCdf(sliceFromSummary({ ...e, T: e.sessions / 252 }), e.forward.F * u) - M.above(m, e.sessions, e.forward.F * u)));
+    rule(`${w.name}: AT AN EXPIRY THE FIELD IS THE ENGINE'S OWN DISTRIBUTION`, engine < 1e-12);
+  }
+
+  const atm = (m, t) => { const j = m.seg[t], lo = j ? sviAt(m.knots[j - 1].p, 0) : 0, hi = sviAt(m.knots[j].p, 0); return lo + m.L[t] * (hi - lo); };
+  {
+    const m = model(world("report")), steps = [];
+    for (let t = 1; t <= m.last; t++) steps.push(atm(m, t) - (t > 1 ? atm(m, t - 1) : 0));
+    rule("THE REPORT'S SESSION IS THE EVENT'S OWN DATE ON THE CALENDAR", m.report && m.report.session === 25 && m.dates[25] === "2027-01-27" && m.report.step && m.report.inside);
+    rule("THE REPORT'S SESSION GETS THE SQUARE OF THE PUBLISHED MOVE", near(steps[24], 0.069 ** 2, 1e-12));
+    rule("THE REST OF THE STRETCH IS SHARED EQUALLY", [22, 23, 25, 26].every((i) => Math.abs(steps[i] - steps[22]) < 1e-15) && steps[24] > 4 * steps[23]);
+    rule("THE STRETCH STILL ENDS ON ITS EXPIRY", near(atm(m, 27), sviAt(m.knots[2].p, 0), 1e-14) && near(atm(m, 22), sviAt(m.knots[1].p, 0), 1e-14));
+    const c = world("report");
+    c.engine.event.date = "2027-01-24";
+    rule("A REPORT DATED ON A SUNDAY MOVES THE NEXT SESSION", model(c).report.session === 23);
+    c.engine.event.date = "2027-03-10";
+    const far = model(c).report;
+    rule("A REPORT PAST THE LAST SOUND EXPIRY IS OUTSIDE AND DRAWS NO STEP", far.inside === false && far.step === false);
+    c.engine.event = { date: "2027-01-27", confirmed: true };
+    rule("WITHOUT A PRICED MOVE NO STEP IS DRAWN AND THE REASON IS SAID", model(c).report.step === false && model(c).report.code === "unpublished" && near(model(c).L[23], 0.2, 1e-12));
+    const term = (eventMove, silent = {}, eventDay = "2027-01-27") => ({ status: "ok", eventMove, silent, earnings: { eventDay } });
+    rule("THE TERM BLOCK'S MOVE STANDS IN WHERE THE ENGINE HOLDS NONE", near(model(c, term({ sd: 0.06 })).report.move, 0.06, 1e-15) && model(c, term({ sd: 0.06 })).report.step);
+    c.engine.event.jq = 0.069;
+    for (const code of ["far", "noisy", "no-premium"]) {
+      const r = model(c, term({ sd: null }, { eventMove: code })).report;
+      rule(`A MOVE THE TERM BLOCK WITHHOLDS AS ${code} IS NOT DRAWN FROM ANOTHER BLOCK`, r.step === false && r.code === code);
+    }
+    rule("THE TERM BLOCK OF ANOTHER REPORT SAYS NOTHING ABOUT THIS ONE", model(c, term({ sd: null }, { eventMove: "far" }, "2026-10-28")).report.step === true);
+    c.engine.event.jq = 0.2;
+    rule("A MOVE LARGER THAN ITS TWO EXPIRIES ALLOW IS NOT DRAWN", model(c).report.step === false && model(c).report.code === "exceeds");
+    c.engine.event.jq = 0.02;
+    rule("A MOVE NO LARGER THAN AN ORDINARY SESSION IS NOT DRAWN AS A STEP", model(c).report.step === false && model(c).report.code === "small");
+    const one = world("report");
+    one.engine.expiries.splice(2, 0, curve("2027-01-26", 24, 391.5, scaled(one.engine.expiries[1].smile.params, 1.06)));
+    one.engine.expiries.splice(3, 0, curve("2027-01-27", 25, 391.6, scaled(one.engine.expiries[1].smile.params, 1.5)));
+    rule("A REPORT BETWEEN TWO EXPIRIES A SESSION APART IS ALREADY A STEP", model(one).report.step === true && model(one).report.share === 1 && near(model(one).L[25], 1, 1e-15));
+    const none = world("report");
+    none.engine.event = null;
+    rule("A NAME WITH NO REPORT HAS NONE", model(none).report === null);
+  }
+
+  {
+    const c = world("skew"), e = c.engine.expiries;
+    e[1].smile.rmseIvPts = 9;
+    let m = model(c);
+    rule("A CURVE THE GATE WITHHOLDS IS LEFT OUT WITH THE GATE'S OWN REASON", m.knots.length === 2 && m.left.length === 1 && m.left[0].code === "loose" && m.left[0].why === smileGate(e[1].smile).why && m.left[0].expiry === "2027-01-15");
+    const lo = m.knots[0], hi = m.knots[1], k = 0.05, L = (18 - 8) / (41 - 8), v = (1 - L) * sviAt(lo.p, k) + L * sviAt(hi.p, k), h = 1e-5;
+    const F = Math.exp(m.lnF[18]), price = (K) => { const x = Math.log(K / F), w = (1 - L) * sviAt(lo.p, x) + L * sviAt(hi.p, x), s = Math.sqrt(w); return F * normCdf(-x / s + s / 2) - K * normCdf(-x / s - s / 2); };
+    const K = F * Math.exp(k);
+    rule("AND THE FIELD RUNS STRAIGHT ACROSS IT BETWEEN ITS SOUND NEIGHBOURS", v > 0 && Math.abs(M.above(m, 18, K) + (price(K * (1 + h)) - price(K * (1 - h))) / (2 * h * K)) < 1e-7);
+    e[2].smile.method = "flat";
+    m = model(c);
+    rule("NOTHING IS DRAWN PAST THE LAST SOUND EXPIRY", m.last === 8 && M.above(m, 9, 140) === null && M.drawn(m, 9) === false);
+    e[0].smile.n = 1;
+    m = model(c);
+    rule("WITH NO SOUND CURVE THERE IS NO FIELD, AND IT SAYS WHY", m.ok === false && m.why === "none" && m.left.length === 3 && M.reasons(m).why.length > 10 && M.above(m, 1, 140) === null && M.horizonOf(m, null) === null);
+    const x = world("skew");
+    x.engine.expiries[1].smile.method = "mixture";
+    rule("A TWO-STATE REPORT FIT IS LEFT OUT AND NAMED", model(x).left[0].code === "mixture" && model(x).knots.length === 2);
+    const y = world("skew");
+    y.engine.expiries[1].sessions = 19;
+    rule("AN EXPIRY WHOSE SESSION COUNT IS NOT THE CALENDAR'S IS LEFT OUT", model(y).left.map((q) => q.code).join() === "clock");
+    const z = world("skew");
+    delete z.engine.expiries[1].smile.params.rho;
+    rule("A CURVE THAT CANNOT BE READ IS LEFT OUT", model(z).left[0].code === "shape");
+    const past = world("skew");
+    past.engine.expiries.unshift(curve("2026-12-18", 0, 140, LEVEL));
+    rule("AN EXPIRY ON THE CARD'S OWN SESSION IS NOT AHEAD", model(past).knots.length === 3);
+  }
+
+  {
+    const h = FIX.withheld;
+    let m = model(copy(h.between.card));
+    rule("TWO SOUND CURVES CAN IMPLY A NEGATIVE DENSITY BETWEEN THEM (THE ORACLE SAYS SO), AND THAT STRETCH IS WITHHELD", h.between.why.density < 0 && m.ok && m.held[1] === "density" && M.above(m, 20, h.between.why.K) === null && M.quantile(m, 20, 0.5) === null && M.drawn(m, 20) === false && Number.isNaN(M.column(m, 20, Float64Array.of(100), new Float64Array(1))[0]) && M.quoted(m, 20) === null);
+    rule("THE EXPIRIES AT ITS ENDS ARE STILL DRAWN", [12, 13, 27].every((t) => { const p = M.above(m, t, 100); return p > 0.1 && p < 0.9 && M.drawn(m, t); }));
+    rule("A WITHHELD STRETCH NAMES ITS TWO EXPIRIES AND THE REASON", JSON.stringify(M.reasons(m).held.map((q) => [q.from, q.to, q.code])) === JSON.stringify([["2027-01-08", "2027-01-29", "density"]]));
+    m = model(copy(h.crossed.card));
+    rule("A STRETCH WHOSE CURVES CROSS IS WITHHELD", h.crossed.why.far < h.crossed.why.near && m.held[1] === "cross" && M.above(m, 20, 100) === null && M.above(m, 27, 100) > 0);
+    m = model(copy(h.bent.card));
+    rule("A GATE-SOUND CURVE WITH A NEGATIVE DENSITY OF ITS OWN IS LEFT OUT", h.bent.why.density < 0 && m.left.length === 1 && m.left[0].code === "density" && m.left[0].expiry === "2027-01-08" && m.knots.length === 1);
+    const notch = { engine: { asOf: "2026-12-18", spot: 100, expiries: [curve("2027-01-08", 13, 100.2, { a: -0.003431, b: 0.183797, rho: 0.429837, m: 0.128406, sigma: 0.018791 })] } };
+    rule("A CURVE WHOSE VARIANCE DIPS BELOW ZERO IN A NARROW NOTCH IS LEFT OUT", model(notch).ok === false && model(notch).left[0].code === "density");
+  }
+
+  {
+    const c = world("skew"), m = model(c), edge = (s, k) => Math.exp(m.lnF[s] + k);
+    const at = M.quoted(m, 18), mid = M.quoted(m, 13), first = M.quoted(m, 3);
+    rule("AT AN EXPIRY THE QUOTED RANGE IS ITS OWN", near(at[0], edge(18, -0.52), 1e-12) && near(at[1], edge(18, 0.33), 1e-12));
+    rule("BETWEEN TWO EXPIRIES IT IS WHAT BOTH QUOTE", near(mid[0], edge(13, -0.31), 1e-12) && near(mid[1], edge(13, 0.24), 1e-12));
+    rule("BEFORE THE FIRST EXPIRY IT IS THE FIRST EXPIRY'S", near(first[0], edge(3, -0.31), 1e-12) && near(first[1], edge(3, 0.24), 1e-12));
+    c.engine.expiries[1].smile.method = "essvi-interp";
+    c.engine.expiries[1].smile.kq = [-0.01, 0.01];
+    c.engine.expiries[1].smile.n = 2;
+    const j = M.quoted(model(c), 18);
+    rule("AN EXPIRY JOINED FROM ITS NEIGHBOURS TAKES WHAT BOTH NEIGHBOURS QUOTE", near(j[0], edge(18, -0.31), 1e-12) && near(j[1], edge(18, 0.24), 1e-12));
+    delete c.engine.expiries[0].smile.kq;
+    rule("A CURVE THAT STATES NO QUOTED RANGE IS EXTRAPOLATED EVERYWHERE", M.quoted(model(c), 5) === null);
+  }
+
+  {
+    const c = { engine: { asOf: "2026-12-18", spot: 100, expiries: [curve("2026-12-28", 5, 100, scaled(LEVEL, 0.2)), curve("2027-01-15", 18, 100, scaled(LEVEL, 0.7)), curve("2027-01-29", 27, 100, LEVEL), curve("2027-02-19", 41, 100, scaled(LEVEL, 1.6))] } }, m = model(c);
+    const h = (x) => { const q = M.horizonOf(m, x); return q && q.expiry; };
+    rule("THE HORIZON IS THE CHOSEN EXPIRY WHEN IT IS FIFTEEN SESSIONS AWAY OR MORE", h("2027-01-15") === "2027-01-15" && h("2027-02-19") === "2027-02-19");
+    rule("A NEARER CHOICE, OR NONE, OPENS ON THE SOUND EXPIRY NEAREST THIRTY SESSIONS", h("2026-12-28") === "2027-01-29" && h(null) === "2027-01-29" && h("2030-01-01") === "2027-01-29");
+    const single = model(world("single"));
+    rule("A NAME WITH ONE SOUND EXPIRY DRAWS UP TO IT", single.last === 18 && M.horizonOf(single, null).expiry === "2027-01-15" && M.quantile(single, 9, 0.5) > 0);
+    const r = M.reasons(model(world("report")));
+    rule("THE REASONS NAME THE EXPIRIES USED AND THE REPORT", JSON.stringify(r.used) === JSON.stringify(["2027-01-08", "2027-01-22", "2027-01-29"]) && r.report.step === true && r.report.date === "2027-01-27" && r.report.why === null && r.left.length === 0 && r.why === null);
+  }
+
+  {
+    const m = model(world("flat"));
+    rule("A PRICE AT OR BELOW ZERO IS CERTAIN TO BE PASSED", M.above(m, 4, 0) === 1 && M.above(m, 4, -3) === 1);
+    rule("NO ANSWER OUTSIDE THE FIELD", [0, -1, 28, 1.5, NaN, null].every((s) => M.above(m, s, 100) === null && M.quantile(m, s, 0.5) === null) && M.above(m, 4, NaN) === null && M.quantile(m, 4, 0) === null && M.quantile(m, 4, 1) === null);
+    rule("A CARD WITHOUT CURVES IS REFUSED BY NAME", M.oddsModel(null, SOUND).why === "engine" && M.oddsModel({}, SOUND).why === "engine" && M.oddsModel(world("flat"), {}).why === "gate");
+    const c = world("flat");
+    c.engine.spot = null;
+    rule("A CARD WITHOUT A PRICE FOR ITS CURVES IS REFUSED BY NAME", model(c).why === "spot" && Object.keys(M.ODDS_WHY).includes("spot"));
+    rule("EVERY REASON IS A SHORT SENTENCE", Object.values(M.ODDS_WHY).every((s) => s.split(/\s+/).length <= 14 && !/\b(will|should|expect|likely|forecast)\b/i.test(s)));
+  }
+  return bad;
+}
+
+const leaf = await loadMutated(LEAF);
+const base = battery(leaf);
+ok(base.length === 0, "the leaf passes its own battery: " + base.join("; "));
+
+{
+  const card = world("report"), m = leaf.oddsModel(card, SOUND), rows = 360, sessions = 45;
+  const prices = Float64Array.from({ length: rows }, (_, i) => 280 + (240 * i) / rows), out = new Float64Array(rows);
+  const field = () => { for (let s = 0; s < sessions; s++) leaf.column(m, 1 + (s % m.last), prices, out); };
+  const r = compare(field);
+  assertBudget(r, { median: 1.4, worst: 2.8 }, "a field of 45 sessions by 360 rows");
+  checks++;
+  console.log(`  a field of 45 sessions by 360 rows: ${r.subject.median.toFixed(2)} ms of CPU at the median, ${r.ratio.median.toFixed(2)} times the reference kernel`);
+}
+
+const PLANTS = [
+  ["the skew term dropped", [["return normCdf(z) - (normPdf(z) * d) / (2 * s);", "return normCdf(z);"]]],
+  ["the skew term's sign flipped", [["return normCdf(z) - (normPdf(z) * d) / (2 * s);", "return normCdf(z) + (normPdf(z) * d) / (2 * s);"]]],
+  ["d1 for d2", [["const s = Math.sqrt(w), z = -k / s - s / 2;\n  return normCdf(z)", "const s = Math.sqrt(w), z = -k / s + s / 2;\n  return normCdf(z)"]]],
+  ["the skew term dropped from a column", [["u = normCdf(z) - (normPdf(z) * d) / (2 * s);", "u = normCdf(z);"]]],
+  ["the skew term dropped from the quantiles", [["miss: 1 - p - normCdf(z) + (n * d) / (2 * s)", "miss: 1 - p - normCdf(z)"]]],
+  ["the quantile of the other tail", [["miss: 1 - p - normCdf(z)", "miss: p - normCdf(z)"]]],
+  ["the far curve's slope alone in a column", [["d += M * gb * (gr + y / q);", ""]]],
+  ["calendar days for sessions", [["(i - after) / (n - 1)) * (1 - report.share) : i / n;", "(i - after) / (n - 1)) * (1 - report.share) : (calendarDays(asOf, dates[t]) - d0) / (hi.days - d0);"]]],
+  ["weekends counted as sessions", [["if (isSession(d)) out.push(d);", "out.push(d);"]]],
+  ["the spot for the forward", [["f0 + ((calendarDays(asOf, dates[t]) - d0) / (hi.days - d0)) * (hi.lnF - f0);", "lnF[0];"]]],
+  ["the forward by sessions instead of days", [["f0 + ((calendarDays(asOf, dates[t]) - d0) / (hi.days - d0)) * (hi.lnF - f0);", "f0 + (i / n) * (hi.lnF - f0);"]]],
+  ["the step a session early", [["report.session <= hi.s ? report.session - s0 : 0;", "report.session <= hi.s ? report.session - s0 - 1 : 0;"]]],
+  ["the step a session late", [["const session = sessionsBetween(asOf, date) + (isSession(date) ? 0 : 1)", "const session = sessionsBetween(asOf, date) + (isSession(date) ? 1 : 1)"]]],
+  ["the report's variance added on top of the rest", [["((i - after) / (n - 1)) * (1 - report.share)", "((i - after) / (n - 1))"]]],
+  ["the move itself for its square", [["const share = (move * move) /", "const share = move /"]]],
+  ["a withheld move drawn from another block", [["if (read && sd === null) {", "if (false) {"]]],
+  ["another report's term block believed", [[" && (!term.earnings || dayOf(term.earnings.eventDay) === date)", ""]]],
+  ["a move larger than its expiries allow drawn", [["if (!(share > 0 && share < 1)) return { ...base, move, code: \"exceeds\" };", ""]]],
+  ["an unsound curve used", [["if (!verdict || verdict.sound !== true) {", "if (!verdict) {"]]],
+  ["the gate's reason replaced", [["verdict && verdict.why); continue; }", "null); continue; }"]]],
+  ["a two-state fit joined as a curve", [["if (e.smile.method === \"mixture\") { out(\"mixture\"); continue; }", ""]]],
+  ["a crossing stretch drawn", [["if (lo && crosses(lo.p, hi.p, probes)) held[j] = \"cross\";", "if (false) held[j] = \"cross\";"]]],
+  ["a negative density between two curves drawn", [["else if (lo) for (let i = 1; i < n && !held[j]; i++) held[j] = sliceFault(lo.p, hi.p, L[s0 + i], probes);", ""]]],
+  ["a curve with a negative density accepted", [["if (!(leastVariance(p) > 0) || sliceFault(null, p, 1, probesOf(null, p)))", "if (!(leastVariance(p) > 0))"]]],
+  ["a withheld stretch drawn all the same", [["if (session !== hi.s && model.held[j]) return null;", ""]]],
+  ["extrapolation unmarked between expiries", [["const a = lo ? Math.max(lo.kq[0], hi.kq[0]) : hi.kq[0], b = lo ? Math.min(lo.kq[1], hi.kq[1]) : hi.kq[1];", "const a = lo ? Math.min(lo.kq[0], hi.kq[0]) : hi.kq[0], b = lo ? Math.max(lo.kq[1], hi.kq[1]) : hi.kq[1];"]]],
+  ["a joined expiry's own two quotes taken as its range", [["if (!q.joined) return;", "return;"]]],
+  ["a near expiry accepted as the horizon", [["if (pick && pick.s >= ODDS.NEAR) return pick;", "if (pick) return pick;"]]],
+  ["the farthest expiry for the horizon", [["Math.abs(q.s - ODDS.TARGET) < Math.abs(best.s - ODDS.TARGET)", "Math.abs(q.s - ODDS.TARGET) > Math.abs(best.s - ODDS.TARGET)"]]],
+  ["a session count off the calendar accepted", [[" || (fin(e.sessions) && e.sessions !== s)", ""]]],
+  ["a failed gate read as sound", [["if (typeof readers.smileGate !== \"function\") return refuse(\"gate\");", ""]]],
+];
+for (const [name, transforms] of PLANTS) {
+  let bad;
+  try { bad = battery(await loadMutated(LEAF, transforms, { salt: ++planted })); } catch (e) { bad = ["crashed: " + String(e.message).slice(0, 100)]; }
+  if (process.env.ODDS_SHOW) console.log(`  ${name}: ${bad.slice(0, 3).join(" | ").slice(0, 200)}`);
+  ok(bad.length > 0, "planted wrong build survived: " + name);
+}
+
+console.log(`✓ flows-odds: ${checks} assertions, ${PLANTS.length} planted wrong builds each failed`);
