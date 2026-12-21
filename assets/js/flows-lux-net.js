@@ -124,10 +124,11 @@
     function say() {
       const n = byId(hot || sel);
       meta.toggleAttribute("data-rest", !n);
-      if (!n) { meta.textContent = money(M.total) + " sided of " + money(M.flagged) + " flagged"; return; }
+      const parts = (...list) => meta.replaceChildren(...list.filter(Boolean).map((t) => h("span", null, t + " ")));
+      if (!n) { parts(money(M.total) + " sided", "of " + money(M.flagged) + " flagged"); return; }
       const flow = M.edges[n.layer ? n.layer - 1 : 0].filter((e) => (n.layer ? e.b : e.a) === n.id).sort((a, b) => b.v - a.v)[0];
       const other = flow ? byId(n.layer ? flow.a : flow.b) : null;
-      meta.textContent = nameOf(n) + " " + money(n.v) + ", " + share(n.share) + (other ? ", most " + (n.layer ? "from " : "to ") + nameOf(other) : "");
+      parts(nameOf(n) + " " + money(n.v), share(n.share), other && "most " + (n.layer ? "from " : "to ") + nameOf(other));
     }
 
     function linked(id) {
