@@ -197,6 +197,20 @@ export function createSearch(law, strikes) {
     return m;
   }
 
+  function stakes(m) {
+    if (!(m.share > 0) || !hold(m.shape, m.a, m.b)) return null;
+    fill(ls, live, pc, R);
+    const at = [], g = [];
+    for (let j = 0; j <= VIEW.STAKE_TO; j++) {
+      const u = m.share * j / VIEW.STAKE_AT;
+      if (u > VIEW.SHARE_MAX) break;
+      let v = 0;
+      for (let i = 0; i < live; i++) v += pc[i] * Math.log(1 + u * R[i]);
+      at.push(u); g.push(v);
+    }
+    return { at, growth: g };
+  }
+
   function scan() {
     const tops = SHAPES.map(() => []);
     const offer = (shape, C, gain, low, a, b) => {
@@ -425,5 +439,5 @@ export function createSearch(law, strikes) {
     };
   }
 
-  return { law, book: bk, grid, prob, tried, describe, read, measure, grow, rough, legsOf, marks, fromMarks, means: () => ({ mean, callM, putM }), picks: () => picks.slice() };
+  return { law, book: bk, grid, prob, tried, describe, read, measure, grow, stakes, rough, legsOf, marks, fromMarks, means: () => ({ mean, callM, putM }), picks: () => picks.slice() };
 }

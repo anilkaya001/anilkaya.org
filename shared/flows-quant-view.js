@@ -21,6 +21,8 @@ export const VIEW = Object.freeze({
   RUNNERS: 2,
   SHARE_CAP: 0.25,
   SHARE_MAX: 1 - 1e-9,
+  STAKE_AT: 24,
+  STAKE_TO: 54,
   SAME_KL: 1e-6,
   HOLD: 1e4,
   MASS_TOL: 1e-4,
