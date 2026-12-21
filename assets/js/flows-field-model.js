@@ -164,9 +164,10 @@
   const LIVE_LENS = Object.freeze({ move: true, flow: true });
   const heldFor = (lens, m, i) => m.fresh && LIVE_LENS[lens.id] === true && !m.on[i];
 
+  const WINDOWS_HELD = 180;
   function windowsOf(field, payload) {
     const day = payload && typeof payload.sessionDate === "string" ? payload.sessionDate : payload && typeof payload.session === "string" ? payload.session : null;
-    const out = { day, rows: [], seen: payload && real(payload.seen) ? payload.seen : null, readAt: payload && payload.readAt ? payload.readAt : null, floor: null, off: [], dropped: 0 };
+    const out = { day, rows: [], seen: payload && real(payload.seen) ? payload.seen : null, readAt: payload && payload.readAt ? payload.readAt : null, cap: payload && payload.cap > 0 ? payload.cap : WINDOWS_HELD, floor: null, full: false, off: [], dropped: 0 };
     if (!day || !payload || !Array.isArray(payload.rows)) return out;
     const kept = new Map();
     for (const r of payload.rows) {
@@ -180,10 +181,19 @@
         up: call ? split.ask : split.bid, dn: call ? split.bid : split.ask, cp: call ? "C" : "P", k: real(r.k) ? r.k : null, exp: typeof r.exp === "string" ? r.exp : null,
       });
     }
-    out.rows = [...kept.values()].sort((a, b) => a.m - b.m || (a.key < b.key ? -1 : 1));
+    out.full = kept.size >= out.cap || payload.shed > 0;
+    out.rows = [...kept.values()].sort((a, b) => b.p - a.p || (a.key < b.key ? -1 : 1)).slice(0, out.cap).sort((a, b) => a.m - b.m || (a.key < b.key ? -1 : 1));
     out.floor = out.rows.length ? out.rows.reduce((a, r) => Math.min(a, r.p), Infinity) : null;
     out.off = [...new Set(out.rows.filter((r) => r.i < 0 && !r.hub).map((r) => r.t))].sort();
     return out;
+  }
+
+  function withSent(lead, sent, day) {
+    const own = sent.filter((r) => r && typeof r.spanStart === "string"), last = own.reduce((a, r) => { const d = F.etDay(r.spanStart); return d && d > a ? d : a; }, ""), stored = lead && typeof lead === "object" ? lead.sessionDate || lead.session || null : null;
+    if (!own.length || !last) return lead;
+    const at = stored && stored >= last ? stored : last, rows = own.filter((r) => F.etDay(r.spanStart) === at);
+    if (day && at < day) return lead;
+    return stored === at ? { ...lead, rows: list(lead.rows).concat(rows) } : { sessionDate: at, rows, readAt: null };
   }
 
   const LEAN = 0.65;
@@ -391,7 +401,7 @@
         const r = { x: it.at[q][0], y: it.at[q][1], w: it.w, h: it.h };
         if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;
         const cost = over ? hidden(r, it) : 0;
-        if (cost < least) { least = cost; best = { ...it, ...r, side: q }; }
+        if (cost < least) { least = cost; best = { ...it, ...r, side: q, hid: cost }; }
         if (least === 0) break;
       }
       if (!best) return false;
@@ -476,9 +486,9 @@
     return signed ? [pick(own.filter((i) => values[i] > 0), 1), pick(own.filter((i) => values[i] < 0), -1)] : [pick(own, by)];
   }
 
-  function within(view, spot, box) {
+  function within(view, spot, box, radii = null) {
     const out = [];
-    for (let i = 0; i < spot.x.length; i++) { const x = view.toX(spot.x[i]), y = view.toY(spot.y[i]); if (x >= box.x && y >= box.y && x <= box.x + box.w && y <= box.y + box.h) out.push(i); }
+    for (let i = 0; i < spot.x.length; i++) { const x = view.toX(spot.x[i]), y = view.toY(spot.y[i]), r = radii ? radii[i] * view.k : 0; if (x + r >= box.x && y + r >= box.y && x - r <= box.x + box.w && y - r <= box.y + box.h) out.push(i); }
     return out;
   }
 
@@ -520,7 +530,7 @@
   window.FlowsUI = Object.freeze(Object.assign({}, UI, {
     fieldModel: Object.freeze({
       LENSES, LEAN, FLARE_MIN, EMBER_MIN, ZOOM_MAX, ZOOM_MIN, HUB_NAMES, HUB_FUNDS, lensOf, signedKind, strengthOf, glowOf, decode, unpackInts, unpackPairs, columns, liveRows, measures,
-      ranked, middle, heldFor, windowsOf, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, embersAt, flowRadii, nudge, rare, hush, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots, linkInk, frameOf, standouts, within,
+      ranked, middle, heldFor, windowsOf, withSent, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, embersAt, flowRadii, nudge, rare, hush, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots, linkInk, frameOf, standouts, within,
       readHash, writeHash, find, clamp, mix, soft, real,
     }),
   }));

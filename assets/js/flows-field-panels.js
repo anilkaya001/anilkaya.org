@@ -146,9 +146,9 @@
         now.hidden = o.minute === null;
         play.toggleAttribute("data-on", o.playing);
         play.setAttribute("aria-label", o.playing ? "Pause" : "Replay the session");
-        const money = F.money(t.all, false, 1), lean = t.lean === null ? "no side stated" : F.pct(t.lean, 0) + " bullish";
-        input.setAttribute("aria-valuetext", F.tick(m) + " TRT, " + money + " flagged, " + lean);
-        sum.replaceChildren(h("b", null, money + " flagged"), t.n ? lean + " of sided premium" : "No window yet");
+        const money = F.money(t.all, false, 1), lean = t.lean === null ? "no side stated" : F.pct(t.lean, 0) + " bullish", count = t.n === 1 ? "one" : F.int(t.n), noun = t.n === 1 ? " window" : " windows";
+        input.setAttribute("aria-valuetext", F.tick(m) + " TRT, " + (t.n ? money + " in " + count + " flagged" + noun + ", " + lean : "no window yet"));
+        sum.replaceChildren(h("b", null, t.n ? [money + " in " + count, h("span", null, " flagged"), noun] : "No window yet"), t.n ? lean + " of sided premium" : "");
       },
     };
   }
@@ -204,7 +204,7 @@
           h("td", { class: "w" }, real(o.px[i]) ? F.px(o.px[i]) : DASH),
           h("td", { "data-tone": o.chg[i] > 0 ? "up" : o.chg[i] < 0 ? "down" : null }, real(o.chg[i]) ? F.pct(o.chg[i], 2, true) : DASH),
           h("td", { class: "w" }, o.cap[i] > 0 ? F.money(o.cap[i], false, 1) : DASH),
-          h("td", { class: "w" + (o.flagged[i] > 0 ? "" : " q") }, o.flagged[i] > 0 ? F.money(o.flagged[i], false, 1) : DASH));
+          h("td", { class: "w" + (o.flagged[i] > 0 ? "" : " q"), title: o.flagged[i] > 0 ? null : "None among the day's largest windows" }, o.flagged[i] > 0 ? F.money(o.flagged[i], false, 1) : DASH));
       };
       const cut = split ? rows.findIndex((i) => o.held[i] === 1) : -1, part = (n, words) => h("tr", { class: "sub" }, h("th", { scope: "rowgroup", colspan: COLUMNS.length }, F.int(n) + words));
       const body = h("tbody", null, rows.flatMap((i, k) => (k === cut && cut > 0 ? [part(rows.length - cut, " names at the close of " + o.night), line(i)] : [line(i)])));

@@ -54,10 +54,10 @@
       const r = R(i), near = L.near > 0.5 || i === S.sel || i === S.hover, full = near && (!kin || kin.has(i) || i === S.hover), value = S.values[i], shown = S.shown(i);
       const fs = near ? (big ? 14 : 13) : small ? 11 : big ? 13 : 12, head = S.font(600, fs), line = S.font(500, fs - (near ? 1 : 0.5)), t = f.t[i], first = near ? "" : shown;
       const second = full ? [real(S.px[i]) ? F.px(S.px[i]) : "", real(S.chg[i]) ? F.pct(S.chg[i], 2, true) : ""].filter(Boolean).join("  ") : "";
-      const w0 = width(c, head, t), w1 = first ? width(c, line, first) + 5 : 0, w2 = second ? width(c, line, second) : 0, w = Math.max(w0 + w1, w2), hgt = second ? fs * 2 + 5 : fs + 3, x = X(i), y = Y(i), card = i === S.figure && L.near > 0.02, g = card ? ringOf(r) + 46 : r + (i === S.sel || i === S.hover ? 11 : 4), gy = card ? ringOf(r) + 22 : g;
+      const w0 = width(c, head, t), w1 = first ? width(c, line, first) + 5 : 0, w2 = second ? width(c, line, second) : 0, w = Math.max(w0 + w1, w2), hgt = second ? fs * 2 + 5 : fs + 3, x = X(i), y = Y(i), card = i === S.figure && L.near > 0.02, g = r + (i === S.sel || i === S.hover ? 11 : 4);
       return {
-        key: "t" + i, kind: "name", i, prio, w, h: hgt, near, must: (r > (small ? 9 : 12) || S.tops.has(i)) && !(kin && !kin.has(i)),
-        at: [...(card ? [[x - w / 2, y - ringOf(r) - 13 - hgt]] : []), [x + g, y - hgt / 2], [x - g - w, y - hgt / 2], [x - w / 2, y + gy], [x - w / 2, y - gy - hgt], [x + g * 0.75, y + g * 0.5], [x + g * 0.75, y - g * 0.5 - hgt], [x - g * 0.75 - w, y + g * 0.5], [x - g * 0.75 - w, y - g * 0.5 - hgt]],
+        key: "t" + i, kind: "name", i, prio, w, h: hgt, near, must: card || ((r > (small ? 9 : 12) || S.tops.has(i)) && !(kin && !kin.has(i))),
+        at: card ? [[x - w / 2, y - ringOf(r) - 13 - hgt], [x - w / 2, y + ringOf(r) + 14]] : [[x + g, y - hgt / 2], [x - g - w, y - hgt / 2], [x - w / 2, y + g], [x - w / 2, y - g - hgt], [x + g * 0.75, y + g * 0.5], [x + g * 0.75, y - g * 0.5 - hgt], [x - g * 0.75 - w, y + g * 0.5], [x - g * 0.75 - w, y - g * 0.5 - hgt]],
         paint: (o) => {
           const own = card || i === S.sel || i === S.hover, old = S.held[i] === 1 && !own, dim = (kin && !kin.has(i) ? 0.35 : 1) * (old ? 0.72 : 1), strong = own || (!old && (near || look.glow[i] > 0.2));
           say(o.x, o.y + fs - 1, t, head, strong ? S.ink.l1 : S.ink.l2, dim);
@@ -163,7 +163,7 @@
     }
     if (S.figure >= 0 && L.near > 0.02) figure(c, S, L.near, X(S.figure), Y(S.figure), R(S.figure));
     for (const o of placed) o.paint(o);
-    return placed.map(({ key, kind, i, x, y, w, h: hh }) => ({ key, kind, i: i === undefined ? -1 : i, x, y, w, h: hh }));
+    return placed.map(({ key, kind, i, x, y, w, h: hh, hid }) => ({ key, kind, i: i === undefined ? -1 : i, x, y, w, h: hh, hid }));
   }
 
   const NAMES = Object.freeze({ move: "Move", flow: "Flow", vol: "Vol", premium: "Prem", dealers: "Gamma", reports: "Report" });

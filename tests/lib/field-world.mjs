@@ -164,6 +164,7 @@ export async function openField(browser, { world, over = {}, width = 1440, heigh
   });
   await page.goto("https://example.test/flows/field/" + hash, { waitUntil: "load" });
   if (wait) await page.waitForFunction(() => document.getElementById("fld").dataset.state === "ok" && window.FlowsUI.field && window.FlowsUI.field.view(), null, { timeout: 30000 });
-  if (wait) await page.waitForTimeout(500);
+  if (wait) await page.waitForTimeout(400);
+  if (wait) await page.waitForFunction(() => window.FlowsUI.field.state().moving === 0, null, { timeout: 15000 }).catch(() => {});
   return { page, context, errors, asked };
 }

@@ -117,8 +117,20 @@ function inspect(UI) {
     say(M.windowsOf(f, null).rows.length === 0 && M.windowsOf(f, { rows: [a] }).rows.length === 0, "windows: none without a session");
     const over = M.windowsOf(f, { ...AL, rows: [{ ...a, cp: "P", prem: 100, askPrem: 150, bidPrem: 50 }] }).rows[0];
     say(near(over.up, 25) && near(over.dn, 75), "windows: sides past the premium are scaled to it, and a put bought is bearish: " + over.up + " " + over.dn);
+    const many = Array.from({ length: 230 }, (_, k) => ({ ...a, oc: "C" + k, prem: 1e6 + ((k * 7919) % 230) * 1000, askPrem: 0, bidPrem: 0, spanStart: DAY + "T" + String(15 + (k % 5)).padStart(2, "0") + ":" + String((k * 13) % 60).padStart(2, "0") + ":00Z" })), held = M.windowsOf(f, { ...AL, cap: 180, rows: many }), cut = many.map((r) => r.prem).sort((x, y) => y - x)[179];
+    say(held.rows.length === 180 && held.floor === cut && held.full === true && held.rows.every((r, k) => r.p >= cut && (k === 0 || r.m >= held.rows[k - 1].m)), "windows: the largest are held when there are more than the record's own number, still in order of time: " + held.rows.length + " " + held.floor);
+    say(M.windowsOf(f, { ...AL, cap: undefined, rows: many }).rows.length === 180 && M.windowsOf(f, { ...AL, shed: 0, cap: 180, rows: many.slice(0, 40) }).full === false && M.windowsOf(f, { ...AL, shed: 9, cap: 180, rows: many.slice(0, 40) }).full === true, "windows: and a record says whether it is whole");
     const lean = [[65, 35, 100, 1], [64.9, 35.1, 100, 0], [35, 65, 100, -1], [50, 0, 100, 1], [49, 0, 100, 0], [0, 0, 100, 0], [30, 30, 60, 0]];
     say(lean.every(([up, dn, p, want]) => M.leanOf({ up, dn, p }) === want), "windows: a lean needs half the premium sided and 65% of it on one side");
+  });
+
+  attempt("sent windows", () => {
+    const [a, b, c] = AL.rows, next = { ...c, spanStart: "2026-12-22T15:10:00Z" }, stale = { ...b, spanStart: NIGHT + "T15:10:00Z" }, lead = { ...AL, rows: [a, b] }, all = M.withSent(lead, [c, stale, { t: "SYA101" }, null], NIGHT);
+    say(all.sessionDate === AL.sessionDate && all.cap === AL.cap && all.readAt === AL.readAt && JSON.stringify(all.rows) === JSON.stringify([a, b, c]) && lead.rows.length === 2, "sent windows: those of the stored session join it, the record itself untouched: " + all.rows.length);
+    const over = M.withSent(lead, [c, next], NIGHT);
+    say(over.sessionDate === "2026-12-22" && JSON.stringify(over.rows) === JSON.stringify([next]), "sent windows: the first of a new session begins it, alone");
+    say(M.withSent(lead, [], NIGHT) === lead && M.withSent(null, [], NIGHT) === null && M.withSent(null, [c], NIGHT).sessionDate === DAY, "sent windows: none leaves the record as it is, and they stand without one");
+    say(M.withSent(lead, [stale], NIGHT).rows.length === 2 && M.withSent(null, [stale], DAY) === null, "sent windows: one of an earlier session is not today's");
   });
 
   const S = M.sessionOf(DAY, W, SE, AL.readAt);
@@ -220,6 +232,25 @@ function inspect(UI) {
     say(back === 0, "picking: never the other way");
   });
 
+  attempt("standing out", () => {
+    let bad = 0;
+    for (const l of M.LENSES) for (const count of [2, 5]) {
+      const v = m[l.id], use = (i) => m.on[i] === 1 || i % 3 === 0, signed = l.id !== "vol" && l.id !== "reports", own = f.t.map((_, i) => i).filter((i) => use(i) && !Number.isNaN(v[i])), size = (i, j) => f.r[j] - f.r[i] || i - j;
+      const up = own.filter((i) => !signed || v[i] > 0).sort((i, j) => (l.id === "reports" ? v[i] - v[j] : v[j] - v[i]) || size(i, j)).slice(0, count), down = own.filter((i) => v[i] < 0).sort((i, j) => v[i] - v[j] || size(i, j)).slice(0, count);
+      if (JSON.stringify(M.standouts(l, v, use, f.r, count)) !== JSON.stringify(signed ? [up, down] : [up])) bad++;
+    }
+    say(bad === 0, "standing out: the furthest up and down of a signed lens, the highest or the soonest of the others, the larger name first when level: " + bad);
+    const none = M.standouts(M.lensOf("move"), [0, NaN, 1], () => true, [1, 1, 1], 5);
+    say(JSON.stringify(none) === "[[2],[]]", "standing out: a flat or absent figure stands out in nothing");
+    const one = { x: [-100, -90, 0, 10, 300], y: [-40, 0, 5, 20, 60], A: 632, B: 395 }, all = M.frameOf(one, [0, 1, 2, 3, 4], 0, 1, 9), mid = M.frameOf(one, [0, 1, 2, 3, 4], 0.25, 1, 20);
+    say(near(all.x, 100) && near(all.y, 10) && near(all.z, Math.min(0.72 * 1264 / 400, 0.72 * 790 / 100)) && near(mid.x, -40) && near(mid.y, 10) && near(mid.z, Math.min(0.72 * 1264 / 100, 0.72 * 790 / 20)), "standing out: a frame centres its names and leaves them air: " + JSON.stringify([all, mid]));
+    say(M.frameOf(one, [2], 0, 3, 7).z === 7 && M.frameOf(one, [0, 1, 2, 3, 4], 0, 3, 7).z === 3 && M.frameOf(one, [], 0, 1, 2) === null, "standing out: within the zooms asked for");
+    const fit = M.fitView(f.wide, 1440, 900, { l: 20, r: 20, t: 60, b: 100 }), v = M.viewOf(fit, { x: 60, y: -40, z: 2.4 }), box = { x: 100, y: 90, w: 1000, h: 640 }, want = f.t.map((_, i) => i).filter((i) => { const x = fit.ox + (f.wide.x[i] - 60) * fit.s0 * 2.4, y = fit.oy + (f.wide.y[i] + 40) * fit.s0 * 2.4; return x >= 100 && x <= 1100 && y >= 90 && y <= 730; });
+    say(want.length > 20 && want.length < f.n && JSON.stringify(M.within(v, f.wide, box)) === JSON.stringify(want), "standing out: the names in view are the ones inside the window: " + want.length);
+    const ink = [[0, 0], [1, 0], [0.5, 60], [0.5, 150], [0.9, 600]].map(([r, d]) => M.linkInk(r, d));
+    say(near(ink[0], 0.1) && near(ink[1], 0.4) && near(ink[3], 0.175 * (0.15 + 0.425)) && ink[2] > ink[3] && ink[4] < 0.34 * 0.21, "standing out: a line is stronger with its correlation and fades with its length: " + ink.map((x) => x.toFixed(3)));
+  });
+
   attempt("labels", () => {
     let over = 0, out = 0, order = 0, kept = 0;
     const cross = (a, b, g = 0) => a.x < b.x + b.w + g && b.x < a.x + a.w + g && a.y < b.y + b.h + g && b.y < a.y + a.h + g;
@@ -237,6 +268,10 @@ function inspect(UI) {
     const must = (over) => M.declutter([{ key: "s1", must: over, w: 40, h: 20, at: [[100, 100], [110, 100]] }], [{ x: 90, y: 90, w: 90, h: 60, of: "t1" }], 900, 560), gone = M.declutter([{ key: "s1", must: true, w: 40, h: 20, at: [[100, 100]] }], [{ x: 90, y: 90, w: 90, h: 60 }], 900, 560);
     say(must(true).length === 1 && must(false).length === 0 && gone.length === 0, "labels: a sector's name stands over a light when it has nowhere else, never over a control");
     say(top.length === 1 && none.length === 0, "labels: the centre may stand over a light and never over a control");
+    const least = M.declutter([{ key: "t9", must: true, w: 40, h: 20, at: [[100, 100], [200, 100], [300, 100]] }], [{ x: 90, y: 90, w: 60, h: 60, of: "t1" }, { x: 234, y: 90, w: 60, h: 60, of: "t2" }, { x: 290, y: 90, w: 60, h: 60, of: "t3" }], 900, 560)[0];
+    say(least.x === 200 && least.side === 1, "labels: where every place covers a light, the one that covers least is taken: " + least.x);
+    const row = (n, soft) => Array.from({ length: n }, (_, k) => ({ key: (soft ? "t" : "h") + k, soft, w: 30, h: 12, at: [[10 + (k % 12) * 60, (soft ? 200 : 20) + Math.floor(k / 12) * 30]] })), capped = M.declutter([...row(30, true), ...row(9, false)], [{ x: 0, y: 195, w: 200, h: 20 }], 900, 560, 3, 7);
+    say(capped.filter((o) => o.soft).length === 7 && capped.filter((o) => !o.soft).length === 9 && capped[0].key === "t4", "labels: the count of names is of those that found a place, and holds nothing else back: " + capped.length);
     for (const [w, h, spot, small] of [[1440, 900, f.wide, false], [2560, 1440, f.wide, false], [390, 844, f.tall, true]]) {
       const fit = M.fitView(spot, w, h, { l: 16, r: 16, t: small ? 116 : 104, b: small ? 190 : 96 }), v = M.viewOf(fit, { x: 0, y: 0, z: 1 }), blocked = [{ x: 0, y: 0, w, h: 58 }, { x: w - 300, y: h - 90, w: 290, h: 80 }], got = M.sectorSpots(f, spot, v, f.sectors.map(() => ({ w: small ? 84 : 150, h: small ? 29 : 37 })), blocked, null, small), box = got.map((q) => ({ s: q.s, x: v.toX(q.x) - q.w / 2, y: v.toY(q.y) - q.h / 2, w: q.w, h: q.h }));
       const has = f.sectors.map((_, s) => f.sec.some((q) => q === s)).filter(Boolean).length;
@@ -316,7 +351,18 @@ const wrong = [
   ["labels allowed to touch", [["r.x < o.x + o.w + gap && o.x < r.x + r.w + gap", "r.x < o.x + o.w - 9 && o.x < r.x + r.w - 9"]], /labels/],
   ["labels off the edge", [["if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;", "if (hits(r, it, over)) continue;"]], /labels/],
   ["a name over a control", [["(o.of === undefined || (o.of !== it.key && !over))", "(o.of !== undefined && o.of !== it.key && !over)"]], /labels/],
-  ["a sector's name lost behind a light", [["if (!seat(it, it.over === true) && it.must) seat(it, true);", "seat(it, it.over === true);"]], /nowhere else/],
+  ["a sector's name lost behind a light", [["|| (it.must && seat(it, true))", ""]], /nowhere else/],
+  ["a name over the brightest neighbour", [["const cost = over ? hidden(r, it) : 0;", "const cost = over ? -hidden(r, it) : 0;"]], /covers least/],
+  ["the count of names spent on those that found no place", [["(seat(it, it.over === true) || (it.must && seat(it, true))) && it.soft) soft++;", "((it.soft && ++soft), seat(it, it.over === true) || (it.must && seat(it, true)))) ;"]], /found a place/],
+  ["every window sent, however small", [[".slice(0, out.cap)", ""]], /largest are held/],
+  ["a record that never says it is cut", [["out.full = kept.size >= out.cap || payload.shed > 0;", "out.full = false;"]], /largest are held|whole/],
+  ["yesterday's windows joined to today's", [["rows = own.filter((r) => F.etDay(r.spanStart) === at)", "rows = own"]], /sent windows/],
+  ["a new session's windows added to the last", [["stored === at ? { ...lead", "stored ? { ...lead"]], /sent windows/],
+  ["the lowest shown as the highest", [["const pick = (list, way) => list.sort((a, b) => (values[b] - values[a]) * way", "const pick = (list, way) => list.sort((a, b) => (values[a] - values[b]) * way"]], /standing out/],
+  ["the last to report shown as the next", [["by = lens.hi > lens.lo ? 1 : -1", "by = 1"]], /standing out/],
+  ["a frame around every stray", [["k = Math.floor((s.length - 1) * trim)", "k = 0"]], /leaves them air/],
+  ["names out of view counted in it", [["x <= box.x + box.w && y <= box.y + box.h", "true"]], /in view/],
+  ["long lines as strong as short ones", [["* (0.15 + 0.85 / (1 + (len / 150) * (len / 150)))", ""]], /fades with its length/],
   ["sector names put anywhere clear", [["return c + (near > 0 ? 190 * (1 - own / near) : 110);", "return c;"], ["price = far * (small ? 1.9 : 1.1)", "price = -far * 4"]], /own names/],
   ["the address forgets the minute", [["if (real(o.m)) out.push(\"m=\" + short(o.m, 0));", ""]], /address/],
   ["a filter upside down accepted", [["f && Number(f[1]) < Number(f[2])", "f"]], /address/],

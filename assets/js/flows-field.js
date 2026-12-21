@@ -200,10 +200,10 @@
   }
 
   const far = () => root.dataset.level === undefined || root.dataset.level === "far";
-  function boxes(top = true) {
+  function boxes(ink = true) {
     const p = plane.getBoundingClientRect(), out = [], bar = document.querySelector(".fx-bar"), add = (el, pad = 0, side = pad) => { if (!el || !el.checkVisibility || !el.checkVisibility()) return; const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return; out.push({ x: r.left - p.left - side, y: r.top - p.top - pad, w: r.width + side * 2, h: r.height + pad * 2 }); };
     if (bar) { const r = bar.getBoundingClientRect(); out.push({ x: 0, y: r.top - p.top, w: p.width, h: Math.min(r.height, 58) }); }
-    add(root.querySelector(".fld-head h1"), 4); add($("fldStamp")); add($("fldTools"), 4); add($("fldInfoBtn")); add($("fldSaid"), 6); add($("fldFind"), 6); add($("fldKey"), 6, COARSE.matches ? 23 : 13); add(root.querySelector(".fld-zoom"), 4); add(root.querySelector(".fld-strip")); add($("fldTime"), 4); add($("fldSum"), 2); if (!far()) add(root.querySelector(".fld-say"), 8, 10); else if (top) add($("fldTop"), 4); add($("fldPeek"), 6);
+    add(root.querySelector(".fld-head h1"), 4); add($("fldStamp")); add($("fldTools"), 4); add($("fldInfoBtn")); add($("fldSaid"), 6); add($("fldFind"), 6); add($("fldKey"), 6, COARSE.matches ? 23 : 13); add(root.querySelector(".fld-zoom"), 4); add(root.querySelector(".fld-strip")); add($("fldTime"), 4); add($("fldSum"), 2); if (ink) { if (far()) add($("fldTop"), 4, 10); else add(root.querySelector(".fld-say"), 8, 10); } add($("fldPeek"), 6);
     if (S.W < 768) out.push({ x: 0, y: S.H - 50, w: S.W, h: 50 });
     return out;
   }
@@ -220,25 +220,29 @@
     return ok || M.fitView(S.spot, S.W, S.H, { l: side, r: side, t: S.small ? 116 : 104, b: S.small ? 190 : 96 });
   }
 
-  function column(fit) {
-    const el = $("fldTop");
+  function column(fit, rects) {
+    const el = $("fldTop"), rad = byFlow() ? flowSpot().rad : S.field.r, free = (at, own) => { const v = M.viewOf(at, { x: 0, y: 0, z: 1 }); return own.every((q) => M.within(v, S.spot, q, rad).length === 0); };
+    let to = null;
     el.hidden = S.small || S.view !== "map" || S.sel >= 0 || !S.m;
-    if (el.hidden) return;
-    const p = plane.getBoundingClientRect(), r = el.getBoundingClientRect(), box = { x: r.left - p.left - 10, y: r.top - p.top - 4, w: r.width + 20, h: r.height + 8 }, v = M.viewOf(fit, { x: 0, y: 0, z: 1 });
-    el.hidden = r.height < 40 || box.y + box.h > S.H - 116 || M.within(v, S.spot, box).length > 0;
-    if (!el.hidden) S.rects.push(box);
+    if (el.hidden) return fit;
+    const p = plane.getBoundingClientRect(), r = el.getBoundingClientRect(), box = { x: r.left - p.left - 10, y: r.top - p.top - 4, w: r.width + 20, h: r.height + 8 };
+    if (r.height > 40 && box.y + box.h < S.H - 116) {
+      if (free(fit, [box])) to = fit;
+      for (let by = 12; !to && by <= S.W * 0.1; by += 12) { const at = { ...fit, ox: fit.ox - by }; if (free(at, [...rects, box])) to = at; }
+    }
+    el.hidden = to === null;
+    if (to) rects.push(box);
+    return to || fit;
   }
 
   function refit(ms) {
     if (!S.spot) return;
-    S.rects = boxes(false);
-    const peek = $("fldPeek"), open = !peek.hidden && !S.small, all = open ? S.rects.slice(0, -1) : S.rects;
-    const full = bestFit(all.filter((r) => r.w > 0)), beside = open ? bestFit(S.rects) : full, to = beside.s0 >= full.s0 * 0.78 ? beside : full, from = S.fit;
+    const rects = boxes(false), open = !$("fldPeek").hidden && !S.small, full = bestFit(open ? rects.slice(0, -1) : rects), beside = open ? bestFit(rects) : full, to = column(beside.s0 >= full.s0 * 0.78 ? beside : full, rects), from = S.fit;
     S.goal = to;
-    column(to);
+    S.rects = boxes();
     const settle = () => {
       const sizes = N.sectorSizes(S.inkX, S, S.small), v = M.viewOf({ ...to }, { x: 0, y: 0, z: 1 }), lit = S.sure ? S.sure.glow : null, hx = S.field.hub * S.spot.A * v.s, hy = S.field.hub * S.spot.B * v.s;
-      S.sectorAt = M.sectorSpots(S.field, S.spot, v, sizes, [...S.rects, { x: v.toX(0) - hx, y: v.toY(0) - hy, w: hx * 2, h: hy * 2 }], lit, S.small);
+      S.sectorAt = M.sectorSpots(S.field, S.spot, v, sizes, [...rects, { x: v.toX(0) - hx, y: v.toY(0) - hy, w: hx * 2, h: hy * 2 }], lit, S.small);
     };
     if (!from || !(ms > 0) || from.W !== to.W || from.H !== to.H) { S.fit = to; S.v = M.viewOf(S.fit, S.cam); settle(); wake(); return; }
     settle();
@@ -474,6 +478,7 @@
     if (list) list.reset();
     restyle(480);
     legend();
+    if (S.goal && S.view === "map" && far() && !S.small && S.sel < 0) { if (column(S.goal, boxes(false)) !== S.goal) refit(420); else S.rects = boxes(); }
     if (S.sel >= 0) { peek(); label(S.sel); } else resting();
     if (S.view === "list") table();
     keep();
@@ -820,6 +825,7 @@
         ["Premium", "Implied volatility less the last 20 sessions' realised."], ["Dealers", "Dealer gamma per 1% move, over daily dollar volume."], ["Reports", "Trading sessions to the next earnings report."],
       ].map(([a, b]) => [h("dt", null, a), h("dd", null, b)])),
       h("p", null, "A ring holds an older reading. In the replay, a flare is a flagged window, its area the premium. Index and index-fund windows flare at the centre."),
+      S.windows && S.windows.rows.length ? h("p", null, S.windows.full ? "The replay holds the day's " + F.int(S.windows.rows.length) + " largest flagged windows, each " + F.money(S.windows.floor, false, 1) + " or more." : "The replay holds every flagged window read so far, " + F.int(S.windows.rows.length) + ".") : null,
       h("p", null, "Drag to pan, scroll or pinch to zoom, double-click to dive. Type a ticker to fly to it. Space plays the session."),
     ].filter(Boolean));
   }
@@ -840,15 +846,23 @@
     S.m = M.measures(S.cols, S.live);
     S.flow = null;
     for (const l of M.LENSES) S.rank[l.id] = M.ranked(S.m.fresh && (l.id === "move" || l.id === "flow") ? S.m[l.id].filter((_, i) => S.m.on[i]) : S.m[l.id]);
-    const series = body("strips:series"), alerts = body("alerts"), lead = alerts && Array.isArray(alerts.rows) && alerts.rows.length ? alerts : S.night, windows = M.windowsOf(S.field, lead);
-    S.series = series;
+    const alerts = body("alerts");
+    S.series = body("strips:series");
+    S.lead = alerts && Array.isArray(alerts.rows) && alerts.rows.length ? alerts : S.night;
+    S.readAt = strips && strips.fresh ? strips.fresh.readAt : null;
+    record();
+  }
+
+  function record() {
+    const sent = UI.rt && typeof UI.rt.alerts === "function" && UI.rt.feeds("fl") ? UI.rt.alerts().rows || [] : [], windows = M.windowsOf(S.field, M.withSent(S.lead, sent, S.m.day)), day = windows.day || S.m.day, readAt = windows.readAt && S.readAt > windows.readAt ? S.readAt : windows.readAt || (sent.length ? S.readAt : null);
     S.windows = windows;
-    const day = windows.day || S.m.day, readAt = windows.readAt && strips && strips.fresh && strips.fresh.readAt > windows.readAt ? strips.fresh.readAt : windows.readAt;
-    S.session = day && windows.rows.length ? M.sessionOf(day, windows, series, readAt) : null;
+    S.session = day && windows.rows.length ? M.sessionOf(day, windows, S.series, readAt) : null;
     const sorted = windows.rows.map((r) => r.p).sort((a, b) => b - a);
     S.loud = sorted.length ? sorted[Math.min(sorted.length - 1, S.small ? 14 : 34)] : Infinity;
     bar.load(S.session);
   }
+
+  const clock = () => { if (S.session) bar.paint({ minute: S.minute, playing: S.playing, tally: M.tally(S.session, S.minute === null ? S.session.end : S.minute) }); };
 
   function show(first) {
     if (!S.m || !S.painter) return;
@@ -859,7 +873,7 @@
     restyle(first ? 0 : 420);
     legend();
     resting();
-    if (S.session) bar.paint({ minute: S.minute, playing: S.playing, tally: M.tally(S.session, S.minute === null ? S.session.end : S.minute) });
+    clock();
     fog();
     wait(null);
     const room = boxes(false).map((r) => [r.x, r.y, r.w, r.h].map(Math.round).join()).join("|");
@@ -906,10 +920,14 @@
       UI.rt.connect({ topics: ["px", "fl"], primary: ["px"] });
       let due = 0;
       UI.rt.on("px", () => { clearTimeout(due); due = setTimeout(() => { if (!UI.rt.feeds("px")) return; S.streamed = UI.rt.strips(); if (S.streamed && S.minute === null) { join(); show(false); } }, 900); });
-      const seen = new Set(S.windows ? S.windows.rows.map((r) => r.key) : []);
       UI.rt.on("fl", () => {
-        const got = UI.rt.alerts(), day = S.session ? S.session.day : S.m.day, more = M.windowsOf(S.field, { sessionDate: day, rows: got.rows || [] }).rows.filter((r) => !seen.has(r.key));
-        for (const r of more) seen.add(r.key);
+        const had = new Set(S.windows ? S.windows.rows.map((r) => r.key) : []);
+        record();
+        const more = S.windows.rows.filter((r) => !had.has(r.key));
+        clock();
+        if (!more.length) return;
+        fog();
+        if (S.view === "list") table(); else wake();
         arrive(more);
       });
     }
@@ -941,7 +959,7 @@
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
     field: Object.freeze({
-      state: () => ({ lens: S.lens, view: S.view, sel: S.sel >= 0 ? S.field.t[S.sel] : null, minute: S.minute, playing: S.playing, cam: { ...S.cam }, filter: S.filter, paints: S.paints, moving: jobs.size, painter: S.painter ? S.painter.kind : null, shape: S.shape, faults: { ...S.faults } }),
+      state: () => ({ lens: S.lens, view: S.view, sel: S.sel >= 0 ? S.field.t[S.sel] : null, figure: S.figure >= 0 ? S.field.t[S.figure] : null, minute: S.minute, playing: S.playing, cam: { ...S.cam }, filter: S.filter, paints: S.paints, moving: jobs.size, painter: S.painter ? S.painter.kind : null, shape: S.shape, faults: { ...S.faults } }),
       view: () => (S.v ? { s: S.v.s, k: S.v.k, x: S.v.x, y: S.v.y, z: S.v.z, ox: S.v.ox, oy: S.v.oy, W: S.W, H: S.H, s0: S.fit.s0 } : null),
       light: (t) => { const i = S.field ? S.field.at.get(t) : undefined; return i === undefined || !S.v ? null : { i, x: S.v.toX(S.spot.x[i]), y: S.v.toY(S.spot.y[i]), r: Math.max(S.min, S.look.rad[i] * S.v.k), rgb: Array.from(S.look.rgb.slice(i * 3, i * 3 + 3)), glow: S.look.glow[i], alpha: S.look.alpha[i], ring: S.look.ring[i], value: S.values[i] }; },
       labels: () => S.placed.slice(), boxes: () => boxes(), read: (x, y) => S.painter.read(x, y, S.dpr), repaint: (kind) => { painterFor(kind); measure(); refit(0); paint(performance.now()); return S.painter.kind; }, frame: () => paint(performance.now()),
