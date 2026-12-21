@@ -17,6 +17,7 @@ import { applyTransforms } from "./truth/mutants.mjs";
 import { dropKeeper } from "./lib/inert-keeper.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PART = (() => { const m = /^--part=(\d)\/(\d)$/.exec(process.argv[2] || ""); return m ? [Number(m[1]) - 1, Number(m[2])] : [0, 1]; })(), mine = (_, i) => i % PART[1] === PART[0];
 let checks = 0, planted = 0;
 const ODDS_JS = "/assets/js/flows-ticker-odds.js", ODDS_CSS = "/assets/css/flows-ticker-odds.css", ODDS_BUNDLE = "/assets/js/flows-quant-odds.bundle.js", BARS_JS = "/assets/js/flows-bars.js", BARS_CSS = "/assets/css/flows-bars.css";
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json", ".txt": "text/plain" };
@@ -334,6 +335,11 @@ const SECTIONS = {
     await settle(w.page);
     await rule("pressed there, it answers in words", async () => (await w.page.evaluate(() => { const p = document.getElementById("fxPop"); return p && p.matches(":popover-open") ? p.innerText : ""; })).includes("Daily and weekly sizes only."));
     await w.close();
+    w = await open({ mutate, hash: "#l=A:t=NVDA;pin=250" });
+    f = await facts(w.page);
+    const linked = await w.page.evaluate(() => new Promise((done) => { window.FlowsUI.link.join("a test", { channel: "A", kinds: ["ticker"], clocks: [], on: (s) => done(s.value) }); setTimeout(() => done(null), 4000); }));
+    await rule("a pin and a shared selection live in one address, and each is read", () => f.strip && f.strip.target === "250.00" && linked === "NVDA");
+    await w.close();
     w = await open({ mutate, cookie: "1d|0||0" });
     f = await facts(w.page);
     await rule("a reader who turned it off finds it off", () => f.on === "false" && !f.light && f.off === null);
@@ -490,7 +496,7 @@ async function battery(mutate = {}, only = Object.keys(SECTIONS)) {
   return bad;
 }
 
-const pickOnly = process.env.ODDS_SECTION ? process.env.ODDS_SECTION.split(",") : Object.keys(SECTIONS);
+const pickOnly = process.env.ODDS_SECTION ? process.env.ODDS_SECTION.split(",") : Object.keys(SECTIONS).filter(mine);
 if (process.env.ODDS_SECTION !== "none") {
   const base = await battery({}, pickOnly);
   assert.ok(base.length === 0, "the page passes its own battery: " + base.join("; "));
@@ -542,7 +548,7 @@ const PLANTS = [
   ["an opening that fades", "motion", { [ODDS_JS]: [["{ clipPath: \"inset(0 0 0 0)\" }]", "{ clipPath: \"inset(0 0 0 0)\", opacity: 1 }]"]] }],
 ];
 const only = process.env.ODDS_PLANT ? new RegExp(process.env.ODDS_PLANT) : null;
-for (const [name, section, mutate] of PLANTS) {
+for (const [name, section, mutate] of PLANTS.filter(mine)) {
   if (only && !only.test(name) && !only.test(section)) continue;
   for (const [rel, transforms] of Object.entries(mutate)) assert.notEqual(applyTransforms(fs.readFileSync(path.join(ROOT, rel), "utf8"), transforms, rel), fs.readFileSync(path.join(ROOT, rel), "utf8"), `the planted build changes ${rel}: ${name}`);
   const bad = await battery(mutate, [section]);
@@ -552,4 +558,4 @@ for (const [name, section, mutate] of PLANTS) {
 }
 
 await browser.close();
-console.log(`✓ flows-odds-render: ${checks} assertions, ${planted} planted wrong builds each failed`);
+console.log(`✓ flows-odds-render${PART[1] > 1 ? ` part ${PART[0] + 1} of ${PART[1]}` : ""}: ${checks} assertions, ${planted} planted wrong builds each failed`);

@@ -93,14 +93,13 @@
   }
 
   function pinIn(hash) {
-    const part = String(hash || "").replace(/^#/, "").split("&").find((x) => x.startsWith("pin="));
+    const part = String(hash || "").replace(/^#/, "").split(/[&;]/).find((x) => x.startsWith("pin="));
     const v = part && /^pin=\d{1,7}(\.\d{1,4})?$/.test(part) ? Number(part.slice(4)) : NaN;
     return v > 0 ? v : null;
   }
   function pinTo(hash, v) {
-    const rest = String(hash || "").replace(/^#/, "").split("&").filter((x) => x && !x.startsWith("pin="));
-    if (v !== null) rest.push("pin=" + String(v));
-    return rest.length ? "#" + rest.join("&") : "";
+    const rest = String(hash || "").replace(/^#/, "").replace(/(^|[&;])pin=[^&;]*/g, "").replace(/^[&;]/, "");
+    return !rest && v === null ? "" : "#" + rest + (v === null ? "" : (rest && (/^l=/.test(rest) ? ";" : "&")) + "pin=" + v);
   }
 
   function words(pct) {

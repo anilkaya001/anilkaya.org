@@ -388,7 +388,8 @@ function pageBattery(P, C) {
   rule("OR ON THE LEVEL IT IS OVER", () => P.snap(151.6, 0.5, [{ px: 150.25 }, { px: 129.03 }]) === 150.25 && P.snap(153, 0.5, [{ px: 150.25 }]) === 153);
   rule("THE ADDRESS HOLDS THE PIN", () => P.pinIn("#pin=150") === 150 && P.pinIn("#pin=150.25") === 150.25 && P.pinIn("#a=1&pin=12.5") === 12.5);
   rule("AND ANYTHING ELSE IN IT IS NO PRICE", () => ["", "#pin=", "#pin=-5", "#pin=0", "#pin=1e9", "#pin=abc", "#pin=150<b>", "#ftGrid", "#spin=4", null].every((x) => P.pinIn(x) === null));
-  rule("A PIN LEAVES THE REST OF THE ADDRESS ALONE", () => P.pinTo("#l=A:t=NVDA", 150) === "#l=A:t=NVDA&pin=150" && P.pinTo("#l=A:t=NVDA&pin=150", 160.5) === "#l=A:t=NVDA&pin=160.5" && P.pinTo("#pin=150", null) === "" && P.pinTo("#x&pin=150", null) === "#x");
+  rule("A PIN LEAVES THE REST OF THE ADDRESS ALONE", () => P.pinTo("#x=1", 150) === "#x=1&pin=150" && P.pinTo("#x=1&pin=150&y=2", 160.5) === "#x=1&y=2&pin=160.5" && P.pinTo("", 150) === "#pin=150" && P.pinTo("#pin=150", null) === "" && P.pinTo("#x&pin=150", null) === "#x" && P.pinTo("#pin=150&x", null) === "#x" && P.pinTo("#spin=4", null) === "#spin=4");
+  rule("BESIDE A SHARED SELECTION IT IS ONE MORE OF THE SELECTION'S OWN PARTS, WHICH THAT PARSER PASSES OVER", () => P.pinTo("#l=A:t=NVDA;B:s=XLK", 150) === "#l=A:t=NVDA;B:s=XLK;pin=150" && P.pinIn("#l=A:t=NVDA;pin=150") === 150 && P.pinTo("#l=A:t=NVDA;pin=150;B:s=XLK", 160.5) === "#l=A:t=NVDA;B:s=XLK;pin=160.5" && P.pinTo("#l=A:t=NVDA;pin=150", null) === "#l=A:t=NVDA");
   rule("ABOVE AND BELOW ADD TO A HUNDRED", () => { for (let i = 0; i <= 2000; i++) { const p = i / 2000, a = W.share(p), b = W.rest(p); if (/^\d+%$/.test(a) ? parseInt(a, 10) + parseInt(b, 10) !== 100 : !same([a, b].sort(), ["<1%", ">99%"])) return false; } return true; });
   rule("NEITHER IS EVER CERTAIN", () => W.share(0.997) === ">99%" && W.share(0.0004) === "<1%" && W.rest(0.0004) === ">99%" && W.share(0.99) === "99%" && W.share(0.01) === "1%");
   rule("A SHARE IS THE SITE'S OWN ROUNDING", () => { for (let i = 10; i <= 990; i++) if (W.share(i / 1000) !== PCT(i / 1000, 0)) return false; return W.share(0.305) === "31%" && W.rest(0.305) === "69%"; });
@@ -429,7 +430,8 @@ const WORN = [
   ["a tap that ignores the level under it", PAGE, [["if (near) return near.px;", ""]]],
   ["a pin finer than a pixel", PAGE, [["const step = nice(per);", "const step = 0.0001;"]]],
   ["any text after pin= believed", PAGE, [["part && /^pin=\\d{1,7}(\\.\\d{1,4})?$/.test(part) ? Number(part.slice(4)) : NaN", "part ? parseFloat(part.slice(4)) : NaN"]]],
-  ["the address rewritten whole", PAGE, [['.split("&").filter((x) => x && !x.startsWith("pin="));', '.split("&").filter(() => false);']]],
+  ["the address rewritten whole", PAGE, [['.replace(/(^|[&;])pin=[^&;]*/g, "").replace(/^[&;]/, "");', '.replace(/.*/g, "");']]],
+  ["a pin that runs into the shared selection", PAGE, [['(/^l=/.test(rest) ? ";" : "&")', '"&"']]],
   ["above and below rounded apart", PAGE, [["pct(1 - parseInt(share(p), 10) / 100, 0)", "pct(1 - p, 0)"]]],
   ["a certainty printed", PAGE, [['p > 0.99 ? ">99%" : pct(p, 0)', "pct(p, 0)"]]],
   ["the profile drawn from the chance itself", PAGE, [["W[r] = Math.max(0, P[r + 1] - P[r]);", "W[r] = P[r];"]]],
