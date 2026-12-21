@@ -97,11 +97,9 @@
   function timeTicks(rk, view, px, room) {
     const a = Math.max(0, Math.floor(view.from)), z = Math.min(rk.length, Math.ceil(view.to));
     let level = 0;
-    for (let L = 4; L >= 0; L--) {
-      let n = 0;
-      for (let i = a; i < z; i++) if (rk[i].r <= L) n++;
-      if (n <= room) { level = L; break; }
-    }
+    const count = (L) => { let n = 0; for (let i = a; i < z; i++) if (rk[i].r <= L) n++; return n; };
+    for (let L = 4; L >= 0; L--) if (count(L) <= room) { level = L; break; }
+    while (level < 4 && count(level) < 2) level++;
     const out = [];
     const far = (x) => out.every((t) => Math.abs(t.x - x) >= GEO.GAP);
     for (let r = 0; r <= level; r++) {

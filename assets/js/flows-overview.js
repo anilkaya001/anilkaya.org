@@ -259,7 +259,8 @@
     trk.replaceChildren();
     if (kept) trk.dataset.kept = d.t; else delete trk.dataset.kept;
     if (kept) {
-      C.sparkline(trk, kept, { height: 24, color: kept[kept.length - 1] >= kept[0] ? "--up" : "--down", label: d.t + ", daily close over the last " + kept.length + " sessions, shape only" });
+      const near = trk.clientWidth < 90 ? kept.slice(-21) : kept;
+      C.sparkline(trk, near, { height: 24, color: near[near.length - 1] >= near[0] ? "--up" : "--down", label: d.t + ", daily close over the last " + near.length + " sessions, shape only" });
       return;
     }
     if (!got) {
@@ -303,7 +304,7 @@
       const sub = h("span", { class: "hm-sub" },
         h("span", { class: "hm-prem", "data-tone": toneOf(row.netPrem) }, usdS(row.netPrem)),
         h("span", { class: "hm-conv", title: "Conviction measures agreement in the published inputs, not a probability of profit." },
-          "conv " + (conv === null ? DASH : String(Math.round(conv)))));
+          word("conv "), conv === null ? DASH : String(Math.round(conv))));
 
       const trk = h("span", { class: "hm-trk cc-trk", "aria-busy": "true" });
       const c = namesChg(t, row);
@@ -323,8 +324,10 @@
       drawn.push({ t, row, name, trk, chg, node, card });
       list.push(node);
     }
+    if (LUX) into.append(h("div", { class: "ui-row hm-lrow hm-lhead", "aria-hidden": "true" }, h("span", { class: "hm-rk" }), ["Name", "Net premium", "Conviction", "Closes", "Score", "Day"].map((x) => h("span", null, x))));
     into.append(UI.list(list, { visible: SHOW, label }));
   }
+  const word = (x) => (LUX ? h("i", { class: "lx-wd" }, x) : x);
 
   const nameSaid = (t, row, c, card) => t + ", score " + fmtSigned(row.s) + ", conviction " + (isNum(row.cnv) === null ? DASH : Math.round(row.cnv)) +
     ", price " + pct(c.v) + (c.live ? " today" : "") + ", net premium " + usd(row.netPrem) + (card ? ". Open the reader." : "");
@@ -1386,7 +1389,7 @@
       const prem = a.classList.contains("hm-mrow") ? a.querySelector(".hm-prem") : null;
       if (prem) prem.replaceWith(premOf(v));
       if (flow) flow.replaceChildren(...mflow(v));
-      if (iv) iv.textContent = F.pct(v.iv30, 1);
+      if (iv) iv.replaceChildren(...iv.querySelectorAll(".lx-wd"), F.pct(v.iv30, 1));
       a.dataset.src = v.src || "";
       a.setAttribute("aria-label", said(v, a.dataset.label || null));
     }
@@ -1509,13 +1512,13 @@
     const body = h("div", { class: "hm-qlist", role: "group" });
     into.append(body);
     const head = (two) => h("div", { class: "ui-row hm-qrow hm-qhead" + (two ? " is-2" : ""), "aria-hidden": "true" },
-      ["", "", "Price", "Day", "Net premium", "IV 30d", "IV-days"].map((x) => h("span", x === "IV-days" ? { title: IV_GRADE } : null, x)));
+      [LUX ? "Name" : "", "", "Price", "Day", "Net premium", "IV 30d", "IV-days"].map((x) => h("span", x === "IV-days" ? { title: IV_GRADE } : null, x)));
     const draw = () => {
       const g = groups[at];
       const rows = focusRows(g.tickers);
       const n = Math.ceil(rows.length / 2);
       const row = (v) => link(v, "ui-row hm-qrow", null, ASSET ? h("span", { class: "hm-tk", title: ASSET.name(v.t) || null, "data-t": v.t }, markOf(v.t), tick(v), coOf(v.t)) : tick(v), h("span", { class: "hm-qsp" }), h("span", { class: "hm-qpx" }, F.px(v.px)),
-        chgOf(v), netCell(v, "hm-qnet"), h("span", { class: "hm-qiv" }, F.pct(v.iv30, 1)), ivdOf(v));
+        chgOf(v), netCell(v, "hm-qnet"), h("span", { class: "hm-qiv" }, LUX ? word("IV ") : null, F.pct(v.iv30, 1)), ivdOf(v));
       body.setAttribute("aria-label", g.label || g.id);
       body.style.setProperty("--rows", String(n + 1));
       body.replaceChildren(head(), ...rows.slice(0, n).map(row), head(true), ...rows.slice(n).map(row));

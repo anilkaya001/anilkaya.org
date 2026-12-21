@@ -581,8 +581,8 @@
 
     function paintChips() {
       chipsEl.replaceChildren(...sm.rows.map((r) => {
-        const b = h("button", { class: "ftsf-chip", type: "button", "aria-pressed": String(r.expiry === sel), "data-expiry": r.expiry, "data-state": r.state, title: r.dte + " days" + (r.atm !== null ? ", at the money " + F.pct(r.atm, 1) : "") },
-          h("b", null, F.day(r.expiry)), h("span", { class: "ftsf-fit" }, r.label));
+        const b = h("button", { class: "ftsf-chip", type: "button", "aria-pressed": String(r.expiry === sel), "data-expiry": r.expiry, "data-state": r.state, title: r.dte + " days" + (r.atm !== null ? ", at the money " + F.pct(r.atm, 1) : "") + (lux ? ", " + r.label.toLowerCase() : "") },
+          h("b", null, F.day(r.expiry)), h("span", { class: "ftsf-fit" }, lux && r.state !== "none" && r.atm !== null ? r.dte + "d" + MID + F.pct(r.atm, 0) : r.label));
         b.addEventListener("click", () => select(r.expiry, false));
         b.addEventListener("keydown", (e) => {
           const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -597,10 +597,16 @@
     }
 
     const gName = (xp) => (xp.basis === "traded" ? "traded gamma, no dollar unit" : "$ per 1% move");
+    const lux = document.body.dataset.lux === "1";
     function paintKey() {
       const loc = M.mode === "lv" ? sm.local() : null;
       const lo = loc ? loc.lo : sm.ivLo, hi = loc ? loc.hi : sm.ivHi;
       const grad = "linear-gradient(90deg," + VOL.map((n) => "var(" + n + ")").join(",") + ")";
+      if (lux && lo !== null && tm) {
+        keyEl.replaceChildren(h("span", { title: "Across the " + (loc ? "drawn surface" : "fitted body") }, (loc ? "Local" : "Implied") + " volatility " + volPt(lo) + "% to " + volPt(hi) + "%"), h("i", { class: "ftsf-ramp", "aria-hidden": "true", style: { background: grad } }),
+          h("span", { title: "Height scale: the 98th percentile of cells" }, "Gamma height \u00b1" + gWord(sm.xp, tm.cap)));
+        return;
+      }
       const bits = [h("span", { class: "ftsf-k" }, loc ? "local vol" : "implied vol"), h("i", { class: "ftsf-ramp", "aria-hidden": "true", style: { background: grad } })];
       bits.push(h("span", null, lo === null ? "no fitted expiry, so no volatility scale" : volPt(lo) + "% to " + volPt(hi) + "% across the " + (loc ? "drawn surface" : "fitted body")));
       bits.push(h("span", { class: "ftsf-sep" }, MID.trim()));
@@ -701,9 +707,9 @@
       const xTicks = [];
       for (let K = Math.ceil(sm.K0 / step) * step; K <= sm.K1 + 1e-9; K += step) xTicks.push({ p: X(K), t: "$" + F.px(K, 0) });
       const zTicks = sm.rows.map((r) => ({ p: Z(r), t: F.day(r.expiry), on: r.expiry === sel }));
-      const yTicks = [{ p: 0, t: "0" }];
-      if (hMax > 0) yTicks.push({ p: gk, t: gWord(sm.xp, tm.cap) });
-      if (hMin < 0) yTicks.push({ p: -gk, t: MINUS + gWord(sm.xp, tm.cap) });
+      const yTicks = [{ p: 0, t: "0" }], cap = lux ? gWord(sm.xp, tm.cap).replace("$", "") : gWord(sm.xp, tm.cap);
+      if (hMax > 0) yTicks.push({ p: gk, t: cap });
+      if (hMin < 0) yTicks.push({ p: -gk, t: MINUS + cap });
       const g = { w, h: hh, phone, xr, zr, y0: Y0, y1: Y1, xTicks, zTicks, yTicks, titles: { x: "Strike", z: "Expiry", y: sm.xp.basis === "traded" ? "Gamma traded" : "Gamma, $ per 1%" } };
       const fr = frame(ctx, cam, g);
       levelLines(ctx, fr, cam, g, sm, X, lab);

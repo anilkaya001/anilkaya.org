@@ -211,8 +211,8 @@
           const X = xs[i], Y = ys[i], str = usd(pts[i].v);
           g.fillStyle = css("--lx-ink"); g.beginPath(); g.arc(X, Y, 1.8, 0, 7); g.fill();
           g.font = font(px); const w = g.measureText(str).width;
-          const under = below && Y + 14 <= base - 5;
-          text(g, str, clamp(X, left + w / 2 + 4, right - w / 2 - 4), under ? Y + 14 : Y - 9, { a: "center", px, c: "--label-2", deep: below && !under });
+          const cx = clamp(X, left + w / 2 + 4, right - w / 2 - 4), near = ys.filter((v, k) => Math.abs(xs[k] - cx) <= w / 2 + 8), low = Math.max(Y, ...near) + 14, under = below && low <= base - 5;
+          text(g, str, cx, under ? low : Math.min(Y, ...near) - 8, { a: "center", px, c: "--label-2", deep: below && !under });
         };
         if (li !== ends && Math.abs(xs[li] - xs[ends]) > 54 && pts[li].v < 0) mark(li, true);
         if (hI !== ends && Math.abs(xs[hI] - xs[ends]) > 54 && pts[hI].v > 0 && xs[hI] > left + 20) mark(hI, false);

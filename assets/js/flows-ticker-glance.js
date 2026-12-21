@@ -9,7 +9,7 @@
   const LIVE_GAMMA = Object.freeze({ cover: 0.8, minCells: 3, ratioLo: 0.5, ratioHi: 2 });
   const RANGES = { "1M": 20, "3M": 63, "6M": 126, "1Y": 252 };
   const CARD_W = 184, CARD_H = 66, CARD_TALL = 170, CHART_TALL = 1100, TALL_CARDS = ["volatility", "flow", "positioning", "earnings"];
-  const TRAIL_MIN = 58, YEAR_MIN = 92;
+  const TRAIL_MIN = 58;
   const WIDE = typeof document !== "undefined" && Boolean(document.body) && document.body.dataset.design === "2";
   const LUX = typeof document !== "undefined" && Boolean(document.body) && document.body.dataset.lux === "1";
   const roomy = () => LUX && matchMedia("(min-width: 2000px) and (min-height: 1100px)").matches;
@@ -587,6 +587,7 @@
     out.push({ id: "volatility", title: "Volatility", sub: "1y IV rank " + (rk === null ? DASH : Math.round(rk * 100)),
       fig: iv30 === null ? fig(DASH) : fig(F.pct(iv30, 1)), unit: iv30 === null ? "" : "IV, 30 days", term: rows, iv30,
       foot: iv30 === null ? "No 30-day implied volatility on the card." : "Over realised " + (num(prem) === null ? DASH : volPts(prem) + " pts") + MID + "skew " + (num(rr) === null ? DASH : volPts(rr)) + MID + (dir || "term " + DASH), missing: iv30 === null,
+      line: iv30 === null ? null : "Over realised " + (num(prem) === null ? DASH : volPts(prem) + " pts") + MID + "skew " + (num(rr) === null ? DASH : volPts(rr)),
       parts: { prem: num(prem), skew: num(rr), dir } });
 
     const fs = flowSeries(card, x);
@@ -602,6 +603,7 @@
     const ratio = svv ? num(svv.ratio) : null;
     out.push({ id: "positioning", title: "Positioning", sub: "short volume", fig: ratio === null ? fig(DASH) : fig(F.pct(ratio, 0)), unit: ratio === null ? "" : num(svv.z) === null ? "" : "z " + F.signed(svv.z, 1), path: svPath, mean: svv ? num(svv.mean60) : null,
       foot: ratio === null ? "No short-volume history on this name." : "Float " + (si ? F.pct(si.si, 1) : DASH) + MID + "borrow " + (bo ? F.pct(bo.fee, 2) : DASH) + MID + "insiders " + (insV === null ? DASH : F.money(insV, true)), missing: ratio === null,
+      line: ratio === null ? null : "Float " + (si ? F.pct(si.si, 1) : DASH) + MID + "insiders " + (insV === null ? DASH : F.money(insV, true)),
       parts: { float: si ? num(si.si) : null, borrow: bo ? num(bo.fee) : null, insiders: insV } });
 
     const E = X.earnings && (X.earnings.status === "ok" || X.earnings.status === "thin") ? X.earnings : null;
@@ -619,6 +621,7 @@
     out.push({ id: "earnings", title: "Earnings", sub: /post|after|amc|close/i.test(w) ? "after close" : /pre|before|bmo|open/i.test(w) ? "before open" : nx ? (nx.confirmed ? "confirmed" : "estimated") : "",
       fig: nx ? fig(F.day(nx.d), "warn") : rp ? fig(rp.d ? F.day(rp.d) : rp.sessions + "d", "warn") : fig(DASH), unit: nx ? (num(nx.sessions) === null ? "" : "in " + plural(nx.sessions, "session")) : rp && rp.sessions !== null ? "in " + plural(rp.sessions, "session") : "", events: evs, next: em, bars: evs,
       foot: !nx ? (rp ? "Report " + (rp.d ? "date" : "timing") + " from the nightly screen; no report history on the card." : E ? "No upcoming report on the calendar." : card && (card.depth === "fund" || card.depth === "index") ? "Not applicable to " + (card.depth === "index" ? "an index" : "a fund") + ": it has no earnings." : "Not on the card: no report history for this name.") : "Priced " + (em === null ? DASH + (emWhy ? " " + emWhy : "") : "±" + F.pct(em, 1)) + MID + "realised " + (realised !== null ? "±" + F.pct(realised, 1) : DASH) + MID + (both ? beat + " of " + both + " beat it" : DASH + " beat it"),
+      line: !nx ? null : em === null ? "Next " + DASH + (emWhy ? " " + emWhy : "") : "Next \u00b1" + F.pct(em, 1) + MID + "realised " + (realised !== null ? "\u00b1" + F.pct(realised, 1) : DASH),
       missing: !nx && !rp, parts: { priced: em, realised, beat, of: both } });
 
     const ctx = okOf(P.context) || {};
@@ -630,7 +633,7 @@
     const cg = okOf(P.congress);
     out.push({ id: "range", title: "Range", sub: "52 weeks", fig: pos === null ? fig(DASH) : fig(F.pct(pos, 0)), unit: pos === null ? "" : "of the way to the high", lo, hi, pos, year: LUX && pos !== null ? candles(card).slice(-252).map((r) => r.c).filter((v) => num(v) !== null) : null,
       chips: [["1W", num(ctx.r5)], ["1M", num(ctx.r21)], ["3M", r63]].map(([l, v]) => ({ k: l, v, text: v === null ? DASH : F.pct(v, 1, true), tone: tone(v) })),
-      foot: pos === null ? "No 52-week range on the card." : "Congress " + (cg ? plural(cg.buys || 0, "buy") + MID + plural(cg.sells || 0, "sell") : card && (card.depth === "fund" || card.depth === "index") ? "n/a for funds" : "not on card") + (card.sector ? MID + card.sector : ""), missing: pos === null, parts: { congress: cg ? [cg.buys || 0, cg.sells || 0] : null } });
+      foot: pos === null ? "No 52-week range on the card." : "Congress " + (cg ? plural(cg.buys || 0, "buy") + MID + plural(cg.sells || 0, "sell") : card && (card.depth === "fund" || card.depth === "index") ? "n/a for funds" : "not on card") + (card.sector ? MID + card.sector : ""), missing: pos === null, line: pos !== null && cg ? "Congress " + plural(cg.buys || 0, "buy") + MID + plural(cg.sells || 0, "sell") : null, parts: { congress: cg ? [cg.buys || 0, cg.sells || 0] : null } });
     return out;
   }
 
@@ -1125,23 +1128,115 @@
     s("text", { x: W, y: H - 1, "text-anchor": "end", class: "ftg-ct", text: "Score, " + n + " sessions" }, svg);
     return svg;
   }
-  function yearChart(c, W, H) {
-    const v = c.year, n = v.length, lo = Math.min(c.lo, ...v), hi = Math.max(c.hi, ...v), span = Math.max(hi - lo, 1e-9), top = 8, foot = H - 8, right = W - 52;
-    const x = (i) => i * right / (n - 1), y = (q) => foot - (q - lo) / span * (foot - top), id = "ftgy" + ++uid;
-    const svg = cardSvg("Closes over " + n + " sessions, " + Math.round(c.pos * 100) + " percent of the way from the 52-week low of " + F.px(c.lo) + " to the high of " + F.px(c.hi), W, H);
-    const grad = s("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, s("defs", null, svg));
-    s("stop", { offset: 0, class: "ftg-st-px", "stop-opacity": 0.2 }, grad);
-    s("stop", { offset: 1, class: "ftg-st-px", "stop-opacity": 0 }, grad);
-    const pts = v.map((q, i) => [x(i), y(q)]);
-    for (const q of [c.hi, c.lo]) {
-      s("line", { x1: 0, x2: right, y1: f1(y(q)), y2: f1(y(q)), class: "ftg-mean" }, svg);
-      s("text", { x: W, y: f1(y(q) + 3.5), "text-anchor": "end", class: "ftg-ct", text: F.px(q) }, svg);
-    }
-    s("path", { d: path(pts) + "L" + f1(right) + "," + foot + "L0," + foot + "Z", fill: "url(#" + id + ")" }, svg);
-    s("polyline", { points: poly(pts), class: "ftg-term" }, svg);
-    s("circle", { cx: f1(right), cy: f1(y(v[n - 1])), r: 3.4, class: "ftg-term-d is-atm" }, svg);
+  const curveOf = (pts) => {
+    const n = pts.length;
+    if (n < 3) return path(pts);
+    const dx = [], m = [], t = [];
+    for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0] || 1e-6; m[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
+    t[0] = m[0]; t[n - 1] = m[n - 2];
+    for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : 3 * (dx[i - 1] + dx[i]) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]);
+    let d = "M" + f1(pts[0][0]) + "," + f1(pts[0][1]);
+    for (let i = 0; i < n - 1; i++) { const k = dx[i] / 3; d += "C" + [pts[i][0] + k, pts[i][1] + t[i] * k, pts[i + 1][0] - k, pts[i + 1][1] - t[i + 1] * k, pts[i + 1][0], pts[i + 1][1]].map(f1).join(","); }
+    return d;
+  };
+  function wash(svg, hue, y0, y1, a0, a1) {
+    const id = "ftgw" + ++uid, g = s("linearGradient", { id, gradientUnits: "userSpaceOnUse", x1: 0, y1: f1(y0), x2: 0, y2: f1(y1) }, svg.querySelector("defs") || s("defs", null, svg));
+    s("stop", { offset: 0, class: "ftl-" + hue, "stop-opacity": a0 }, g);
+    s("stop", { offset: 1, class: "ftl-" + hue, "stop-opacity": a1 }, g);
+    return "url(#" + id + ")";
+  }
+  function lit(svg, d, hue, clip) {
+    const more = clip ? { "clip-path": clip } : {};
+    s("path", { d, class: "ftl-glow ftl-" + hue, ...more }, svg);
+    s("path", { d, class: "ftl-line", ...more }, svg);
+  }
+  function spot(svg, x, y, hue) {
+    s("circle", { cx: f1(x), cy: f1(y), r: 7, class: "ftl-halo ftl-" + hue }, svg);
+    s("circle", { cx: f1(x), cy: f1(y), r: 2.8, class: "ftl-dot" }, svg);
+  }
+  const say = (svg, x, y, text, end, cls) => s("text", { x: f1(x), y: f1(y), "text-anchor": end || "start", class: "ftg-ct" + (cls ? " " + cls : ""), text }, svg);
+
+  function luxTerm(c, W, H) {
+    const rows = c.term.filter((r, i, l) => !i || r.d > l[i - 1].d);
+    if (rows.length < 2) return null;
+    const svg = cardSvg(termLabel(rows), W, H), l0 = Math.log(rows[0].d), l1 = Math.log(rows[rows.length - 1].d), vs = rows.map((r) => r.v), lo = Math.min(...vs), span = Math.max(Math.max(...vs) - lo, 0.01), foot = H - 16;
+    const x = (d) => 3 + (Math.log(d) - l0) / (l1 - l0) * (W - 10), y = (v) => foot - 5 - (v - lo) / span * (foot - 23), pts = rows.map((r) => [x(r.d), y(r.v)]), d = curveOf(pts);
+    let at = rows[0];
+    for (const r of rows) if (Math.abs(r.d - 30) < Math.abs(at.d - 30)) at = r;
+    s("path", { d: d + "L" + f1(pts[pts.length - 1][0]) + "," + foot + "L" + f1(pts[0][0]) + "," + foot + "Z", fill: wash(svg, "ice", 14, foot, 0.34, 0.02) }, svg);
+    s("line", { x1: f1(x(at.d)), x2: f1(x(at.d)), y1: f1(y(at.v)), y2: foot, class: "ftl-hair" }, svg);
+    lit(svg, d, "ice");
+    spot(svg, x(at.d), y(at.v), "ice");
+    say(svg, clamp(x(at.d), 16, W - 18), y(at.v) - 8, F.pct(at.v, 1), "middle", "ftg-ct-b");
+    say(svg, 0, H - 2, rows[0].d + "d");
+    if (x(at.d) > 34 && x(at.d) < W - 44) say(svg, x(at.d), H - 2, at.d + "d", "middle");
+    say(svg, W, H - 2, rows[rows.length - 1].d + "d", "end");
     return svg;
   }
+  function luxFlow(c, W, H) {
+    const ps = c.series ? c.series.p.map((v, i) => [v, i]).filter((r) => r[0] !== null) : [];
+    if (ps.length < 2) return null;
+    const svg = cardSvg("Cumulative net premium through the session, ending at " + F.money(c.series.net, true), W, H), n = c.series.p.length - 1, vs = ps.map((r) => r[0]), hi = Math.max(0, ...vs), lo = Math.min(0, ...vs), span = Math.max(hi - lo, 1e-9), foot = H - 16;
+    const x = (i) => i * (W - 7) / n, y = (v) => 6 + (hi - v) / span * (foot - 10), line = ps.map((r) => [x(r[1]), y(r[0])]), zero = y(0), id = "ftgf" + ++uid, defs = s("defs", null, svg), d = path(line), area = d + "L" + f1(line[line.length - 1][0]) + "," + f1(zero) + "L" + f1(line[0][0]) + "," + f1(zero) + "Z";
+    s("rect", { x: -8, y: -8, width: W + 16, height: f1(zero + 8) }, s("clipPath", { id: id + "a" }, defs));
+    s("rect", { x: -8, y: f1(zero), width: W + 16, height: f1(H - zero + 8) }, s("clipPath", { id: id + "b" }, defs));
+    for (const [k, hue, end] of [["a", "jade", y(hi)], ["b", "ember", y(lo)]]) {
+      if (Math.abs(end - zero) < 1) continue;
+      s("path", { d: area, fill: wash(svg, hue, zero, end, 0.05, 0.56), "clip-path": "url(#" + id + k + ")" }, svg);
+      lit(svg, d, hue, "url(#" + id + k + ")");
+    }
+    s("line", { x1: 0, x2: W, y1: f1(zero), y2: f1(zero), class: "ftl-zero" }, svg);
+    spot(svg, line[line.length - 1][0], line[line.length - 1][1], c.series.net < 0 ? "ember" : "jade");
+    if (c.series.t0) say(svg, 0, H - 2, c.series.t0);
+    if (c.series.t1) say(svg, W, H - 2, c.series.t1, "end");
+    return svg;
+  }
+  function luxShort(c, W, H) {
+    const vals = c.path.map((r) => r[1]);
+    if (vals.length < 2) return null;
+    const svg = cardSvg("Short volume over " + vals.length + " sessions, ending at " + F.pct(vals[vals.length - 1], 0) + (c.mean !== null ? " against a 60-day mean of " + F.pct(c.mean, 0) : ""), W, H), all = vals.concat(c.mean === null ? [] : [c.mean]), lo = Math.min(...all), hi = Math.max(...all), span = Math.max(hi - lo, 0.01), foot = H - 16;
+    const slot = W / vals.length, bw = clamp(slot * 0.54, 3, 16), y = (v) => 5 + (hi - v) / span * (foot - 9), base = y(c.mean === null ? lo : c.mean);
+    vals.forEach((v, i) => {
+      const last = i === vals.length - 1, Y = y(v), top = Math.min(Y, base), tall = Math.max(1, Math.abs(base - Y)), X = i * slot + (slot - bw) / 2;
+      s("rect", { x: f1(X), y: f1(top), width: f1(bw), height: f1(tall), fill: wash(svg, "ice", Y, base, last ? 0.95 : 0.5, 0.06) }, svg);
+      s("rect", { x: f1(X), y: f1(Y - 0.6), width: f1(bw), height: 1.2, class: last ? "ftl-cap" : "ftl-cap is-dim" }, svg);
+    });
+    s("line", { x1: 0, x2: W, y1: f1(base), y2: f1(base), class: "ftl-zero" }, svg);
+    say(svg, 0, H - 2, c.mean === null ? "From the lowest" : "60-day mean " + F.pct(c.mean, 0));
+    if (W > 170) say(svg, W, H - 2, vals.length + " days", "end");
+    return svg;
+  }
+  function luxReports(c, W, H) {
+    const rows = c.bars;
+    if (!rows.length) return null;
+    const svg = cardSvg("The last " + rows.length + " report moves against what options priced" + (c.next !== null ? "; options price plus or minus " + F.pct(c.next, 1) + " for the next" : ""), W, H), mx = Math.max(0.005, ...rows.map((r) => Math.abs(r.mv || 0)), ...rows.map((r) => r.em || 0), c.next || 0), foot = H - 16, n = rows.length + (c.next === null ? 0 : 1), slot = W / n, bw = clamp(slot * 0.5, 6, 30), y = (v) => foot - v / mx * (foot - 6);
+    s("line", { x1: 0, x2: W, y1: foot, y2: foot, class: "ftl-hair" }, svg);
+    rows.forEach((r, i) => {
+      const X = i * slot + (slot - bw) / 2;
+      if (r.mv !== null) {
+        const hue = r.mv < 0 ? "ember" : "jade", Y = Math.min(foot - 1.5, y(Math.abs(r.mv)));
+        s("rect", { x: f1(X), y: f1(Y), width: f1(bw), height: f1(foot - Y), fill: wash(svg, hue, Y, foot, 0.9, 0.08) }, svg);
+        s("rect", { x: f1(X), y: f1(Y - 0.6), width: f1(bw), height: 1.2, class: "ftl-cap" }, svg);
+      }
+      if (r.em !== null) s("rect", { x: f1(X - 3), y: f1(y(r.em) - 0.7), width: f1(bw + 6), height: 1.4, class: "ftl-priced" }, svg);
+    });
+    if (c.next !== null) s("rect", { x: f1(rows.length * slot + (slot - bw) / 2), y: f1(y(c.next)), width: f1(bw), height: f1(foot - y(c.next)), class: "ftl-next" }, svg);
+    say(svg, 0, H - 2, c.parts.of ? c.parts.beat + " of " + c.parts.of + " beat it" : "Last " + rows.length + " reports");
+    if (c.next !== null) say(svg, W, H - 2, "next", "end");
+    else if (rows.some((r) => r.em !== null) && W > 150) { say(svg, W, H - 2, "priced", "end"); s("rect", { x: f1(W - 50), y: f1(H - 6), width: 11, height: 1.4, class: "ftl-priced" }, svg); }
+    return svg;
+  }
+  function luxYear(c, W, H) {
+    const v = c.year, n = v.length, lo = Math.min(c.lo, ...v), hi = Math.max(c.hi, ...v), span = Math.max(hi - lo, 1e-9), top = 7, foot = H - 6, right = W - 48, x = (i) => i * right / (n - 1), y = (q) => foot - (q - lo) / span * (foot - top), pts = v.map((q, i) => [x(i), y(q)]), d = path(pts);
+    const svg = cardSvg("Closes over " + n + " sessions, " + Math.round(c.pos * 100) + " percent of the way from the 52-week low of " + F.px(c.lo) + " to the high of " + F.px(c.hi), W, H);
+    for (const q of [c.hi, c.lo]) { s("line", { x1: 0, x2: right, y1: f1(y(q)), y2: f1(y(q)), class: "ftl-zero" }, svg); say(svg, W, y(q) + 3.8, F.px(q), "end"); }
+    s("path", { d: d + "L" + f1(right) + "," + foot + "L0," + foot + "Z", fill: wash(svg, "ice", top, foot, 0.34, 0.02) }, svg);
+    lit(svg, d, "ice");
+    spot(svg, right, y(v[n - 1]), "ice");
+    return svg;
+  }
+  const PICTURES = { volatility: luxTerm, flow: luxFlow, positioning: luxShort, earnings: luxReports };
+
   function cardChart(c, W = CARD_W, H = CARD_H) {
     if (c.id === "signal") {
       const box = h("div", { class: "ftg-fams" });
@@ -1154,6 +1249,8 @@
       if (c.trail && c.trail.filter((r) => r.v !== null).length > 5 && free >= TRAIL_MIN) box.append(scoreTrail(c.trail, W, free));
       return box;
     }
+    if (LUX && PICTURES[c.id]) return PICTURES[c.id](c, W, H);
+    if (LUX && c.id === "range" && c.pos !== null && c.year && c.year.length > 40) return luxYear(c, W, H);
     if (c.id === "volatility") {
       const rows = c.term;
       if (rows.length < 2) return null;
@@ -1224,7 +1321,6 @@
       return svg;
     }
     if (c.pos === null) return null;
-    if (c.year && c.year.length > 40 && H >= YEAR_MIN) return yearChart(c, W, H);
     const svg = s("svg", { class: "ftg-csvg", viewBox: "0 0 " + W + " 40", width: "100%", height: 40, role: "img", "aria-label": "Price is " + Math.round(c.pos * 100) + " percent of the way from the 52-week low of " + F.px(c.lo) + " to the high of " + F.px(c.hi) });
     const p = clamp(c.pos, 0, 1);
     s("rect", { x: 4, y: 8, width: W - 8, height: 6, rx: 3, class: "ftg-rail" }, svg);
@@ -1267,9 +1363,9 @@
     const el = h("section", { class: "ftg-card", id, "data-card": c.id, tabindex: 0, "aria-labelledby": id + "-t", "aria-describedby": id + "-d", "data-missing": c.missing ? "1" : null },
       h("div", { class: "ftg-ch" }, h("h3", { id: id + "-t" }, c.title), h("span", { class: "ftg-sub" }, c.sub), h("span", { class: "ftg-badges" })),
       h("div", { class: "ftg-fig" }, h("span", { class: "ftg-f", "data-tone": c.fig.tone }, c.fig.text), h("span", { class: "ftg-u", title: c.unit || null }, c.unit)),
-      body ? h("div", { class: "ftg-cb", "data-tall": WIDE && (roomy() || TALL_CARDS.includes(c.id)) ? "" : null }, body) : null,
+      body ? h("div", { class: "ftg-cb", "data-tall": WIDE && (roomy() || TALL_CARDS.includes(c.id) || (LUX && c.id === "range")) ? "" : null }, body) : null,
       c.chips ? h("div", { class: "ftg-chips" }, c.chips.map((k) => h("span", { class: "ftg-chip", "data-tone": k.tone }, h("span", { class: "ftg-ck" }, k.k), " " + k.text))) : null,
-      h("p", { class: "ftg-foot", title: typeof footParts === "string" ? footParts : null }, footParts),
+      h("p", { class: "ftg-foot", title: typeof footParts === "string" ? footParts : null }, LUX && c.line ? c.line.replace(/\u2212\$/g, "\u2212\u2060$") : footParts),
       h("span", { class: "visually-hidden", id: id + "-d" }, c.title + ", " + c.sub + ". " + c.fig.text + " " + c.unit + ". " + footParts));
     const on = () => { const ids = (el.getAttribute("data-claims") || "").split(" ").filter(Boolean); if (ids.length) emit(ids[0], "card"); };
     const off = () => { if ((el.getAttribute("data-claims") || "").trim()) emit(null, "card"); };
