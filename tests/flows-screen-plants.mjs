@@ -77,7 +77,7 @@ const PLANTS = [
   ["a handle is too thin for a thumb", "sheet", [["  .sc-th { width: 44px; margin-left: -22px;", "  .sc-th { width: 16px; margin-left: -8px;"]], "phone"],
   ["one screen takes every tap", "sheet", [["  .sc-hold { position: relative;", "  .sc-hold {"]], "phone"],
   ["the scatter's menus do not say which way they run", "sheet", [["  .sc-sl small { display: block;", "  .sc-sl small { display: none;"]], "phone"],
-  ["focus cannot be seen", "sheet", [["focus-visible { outline: var(--focus-ring); outline-offset: 2px; }\n\n.sc-top", "focus-visible { outline: none; }\n\n.sc-top"]], "access", { pick: ["keys"] }],
+  ["focus cannot be seen", "sheet", [["\n.sc-top { display: grid;", "\n.flows-body .sc :focus-visible { outline: none; }\n.sc-top { display: grid;"]], "access", { pick: ["keys"] }],
   ["forced colours lose the bars", "sheet", [["  .sc { --sc-all: GrayText; --sc-on: CanvasText; --sc-pick: Highlight;", "  .sc { --sc-all: Canvas; --sc-on: Canvas; --sc-pick: Canvas;"]], "access", { pick: ["forced"] }],
 ];
 

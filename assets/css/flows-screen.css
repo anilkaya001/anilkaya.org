@@ -35,7 +35,6 @@
 }
 :where(.sc, .sc-pk, .sc-menu) button { font: inherit; color: inherit; text-align: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :where(.sc) :is(h2, h3, p) { margin: 0; }
-.sc button:focus-visible, .sc a:focus-visible, .sc-th:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 
 .sc-top { display: grid; grid-template-columns: var(--sc-rail) minmax(0, 1fr) auto; align-items: center; gap: var(--sc-gap); height: 48px; min-height: 0; margin: 0; padding: 0; }
 .sc-id { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
@@ -50,7 +49,7 @@
 .sc-box input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--label-1); font: var(--t-headline); font-weight: 400; letter-spacing: var(--t-headline-track); }
 .flows-body .sc-box input:focus-visible { outline: none; }
 .sc-box input::placeholder { color: var(--label-3); opacity: 0.75; }
-.sc-box:focus-within { outline: 2px solid var(--accent); outline-offset: 0; }
+.sc-box:focus-within { outline: 2px solid var(--accent); }
 .sc-box:focus-within > .ui-g { color: var(--accent-ink); }
 .sc-box kbd { flex: none; padding: 1px 7px; color: var(--label-3); font: var(--t-caption); box-shadow: inset 0 0 0 1px var(--sep-strong); }
 .sc-box:focus-within kbd, .sc-box:has(.sc-x-b:not([hidden])) kbd { display: none; }
@@ -192,7 +191,6 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 .sc-mh { display: flex; align-items: center; gap: 8px; flex: none; height: 44px; padding: 0 14px; color: var(--label-3); font: var(--t-footnote); }
 .sc-sl.ui-tag { position: relative; min-width: 0; height: 28px; padding: 0; background: var(--fill-3); color: var(--label-1); }
 .sc-sl select { appearance: none; min-width: 0; width: 100%; height: 100%; padding: 0 26px 0 12px; border: 0; background: none; color: inherit; font: var(--t-footnote); font-weight: 500; text-overflow: ellipsis; cursor: pointer; }
-.sc-sl select:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .sc-sl option, .sc-sl optgroup { background: var(--glass-solid); color: var(--label-1); }
 .sc-sl small { display: none; }
 .sc-sl svg { position: absolute; right: 10px; top: calc(50% - 4px); width: 8px; height: 8px; fill: var(--label-3); pointer-events: none; }

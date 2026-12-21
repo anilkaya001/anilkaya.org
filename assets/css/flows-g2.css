@@ -1238,9 +1238,6 @@
       .rt-seg3 { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
       .rt-seg3 button { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     }
-    .sc button:focus-visible, .sc a:focus-visible, .sc-th:focus-visible { --g2-o: 2px; }
-    .sc-box:focus-within { --g2-o: 0px; }
-    .sc-sl select:focus-visible { --g2-o: 2px; }
     @media (forced-colors: active) {
       .sc-t tbody tr[aria-selected="true"] { --g2-o: -2px; }
     }
