@@ -98,15 +98,17 @@
     return rest.length ? "#" + rest.join("&") : "";
   }
 
-  const share = (p) => (p < 0.01 ? "<1%" : p > 0.99 ? ">99%" : Math.floor(100 * p + 0.5) + "%");
-  const rest = (p) => (p < 0.01 ? ">99%" : p > 0.99 ? "<1%" : 100 - Math.floor(100 * p + 0.5) + "%");
+  function words(pct) {
+    const share = (p) => (p < 0.01 ? "<1%" : p > 0.99 ? ">99%" : pct(p, 0));
+    return { share, rest: (p) => (p < 0.01 ? ">99%" : p > 0.99 ? "<1%" : pct(1 - parseInt(share(p), 10) / 100, 0)) };
+  }
 
-  const pure = Object.freeze({ LINES, LOOK, slotsOf, slotAt, homeOf, glow, light, place, profile, ladder, nice, snap, pinIn, pinTo, share, rest, weekOf });
+  const pure = Object.freeze({ LINES, LOOK, slotsOf, slotAt, homeOf, glow, light, place, profile, ladder, nice, snap, pinIn, pinTo, words, weekOf });
   if (typeof document === "undefined") { globalThis.__FlowsOddsTest = pure; return; }
 
   const UI = window.FlowsUI, FQ = window.FlowsQuant;
   if (!UI || !FQ || !FQ.odds) return;
-  const { h, F } = UI, Q = FQ.odds;
+  const { h, F } = UI, Q = FQ.odds, { share, rest } = words(F.pct);
   const holder = document.querySelector('i[data-defer="odds"][data-css]');
   const href = holder ? holder.getAttribute("data-css") : null;
   const styled = new Promise((done) => {
@@ -311,7 +313,7 @@
         g.beginPath(); g.moveTo(x, L.price.y0); g.lineTo(x, L.foot.y0); g.stroke(); g.setLineDash([]);
         g.globalAlpha = 1; g.fillStyle = UI.cssVar("--s-orange"); g.textAlign = right ? "left" : "right";
         g.fillText(text, x + (right ? 6 : -6), L.vol.y1 - 8);
-        if (!r.step) { g.fillStyle = soft; g.fillText("no separate move", x + (right ? 6 : -6), L.vol.y1 - 21); }
+        if (!r.step) { g.fillStyle = soft; g.fillText("no separate move", x + (right ? 6 : -6), L.vol.y1 - 22); }
       }
       for (const lv of S.levels) {
         const y = Math.round(Y(lv.px)) + 0.5;

@@ -244,8 +244,7 @@
     const cache = new Map();
     const pts = new Map();
     let drag = null, timer = null, told = null, axis = null, lay = null;
-    const count = () => S.t.length;
-    const reach = (span) => count() + (S.far ? S.far.gap(span) - GEO.RIGHT : 0);
+    const reach = (span) => S.t.length + (S.far ? S.far.gap(span) - GEO.RIGHT : 0);
     const zoomView = (v, n, f, at) => pure.zoomView(v, reach((v.to - v.from) * f), f, at);
     const openView = (n) => (S.home = S.far ? S.far.home() : pure.openView(n));
     function tell(a) {
@@ -334,10 +333,9 @@
     function rebuild(reset) {
       S.b = shown(S.raw, S.ext);
       if (!S.b.n) { showState("quiet", WHY.hours); chrome(); return; }
-      S.t = S.b.t;
-      S.far = lay ? lay.ahead() : null;
-      if (S.far) S.t = S.t.concat(S.far.t);
-      S.rk = ranks({ unit: S.b.unit, n: count(), t: S.t }, S.tf === "1w");
+      S.far = lay && lay.ahead();
+      S.t = S.far ? S.b.t.concat(S.far.t) : S.b.t;
+      S.rk = ranks({ unit: S.b.unit, n: S.t.length, t: S.t }, S.tf === "1w");
       const day = sessionKeys(S.b);
       S.inds = S.list.map((it, k) => {
         const spec = IND.byId(it.id), skip = !!spec.intraday && S.b.unit !== "bar";
@@ -439,7 +437,7 @@
       ctx.globalAlpha = 0.05; ctx.fillStyle = C.ink;
       for (const [a, z] of fr.ext) ctx.fillRect(a, 0, z - a, L.vol.y1);
       ctx.globalAlpha = 1;
-      for (const t of fr.yTicks) line(L.x0, Math.round(t.y) + 0.5, upTo(count()), Math.round(t.y) + 0.5, C.sep);
+      for (const t of fr.yTicks) line(L.x0, Math.round(t.y) + 0.5, upTo(S.t.length), Math.round(t.y) + 0.5, C.sep);
       for (const t of fr.xTicks) line(Math.round(t.x) + 0.5, 0, Math.round(t.x) + 0.5, bottom, C.sep);
       for (const x of fr.sessions) line(Math.round(x) + 0.5, 0, Math.round(x) + 0.5, bottom, C.strong, [2, 3]);
       const vw = Math.max(1, fr.w);
@@ -484,7 +482,7 @@
       for (const t of fr.yTicks) ctx.fillText(F.px(t.v, fr.dp), L.x1 + 6, t.y + 0.5);
       ctx.textAlign = "center";
       for (const t of fr.xTicks) { ctx.fillStyle = t.strong ? C.ink : C.soft; ctx.fillText(t.label, Math.min(L.x1 - 14, Math.max(14, t.x)), bottom + GEO.FOOT / 2 + 1); }
-      const at = S.cross && S.cross.i >= fr.i0 && S.cross.i < Math.min(count(), S.view.to) ? S.cross.i : null;
+      const at = S.cross && S.cross.i >= fr.i0 && S.cross.i < Math.min(S.t.length, S.view.to) ? S.cross.i : null;
       const shownAt = at === null ? b.n - 1 : at;
       for (const P of fr.panes) {
         const it = S.inds.find((x) => x.key === P.key);
@@ -582,7 +580,7 @@
     }
     function onMove(e) {
       if (!S.b || !S.view || !S.L) return;
-      const p = local(e), n = reach(), per = (S.L.x1 - S.L.x0) / (S.view.to - S.view.from), cross = () => { S.cross = p.x <= S.L.x1 ? { i: barAt(S.view, S.L, count(), p.x), y: p.y } : null; S.keyed = false; paint(); };
+      const p = local(e), n = reach(), per = (S.L.x1 - S.L.x0) / (S.view.to - S.view.from), cross = () => { S.cross = p.x <= S.L.x1 ? { i: barAt(S.view, S.L, S.t.length, p.x), y: p.y } : null; S.keyed = false; paint(); };
       if (pts.has(e.pointerId) && drag) {
         pts.set(e.pointerId, p);
         const all = [...pts.values()];
@@ -616,7 +614,7 @@
       const had = pts.get(e.pointerId);
       pts.delete(e.pointerId);
       const tapped = drag && !drag.moved && had && S.b && S.L;
-      if (tapped && e.pointerType !== "mouse") { S.cross = { i: barAt(S.view, S.L, count(), had.x), y: had.y }; S.keyed = false; paint(); }
+      if (tapped && e.pointerType !== "mouse") { S.cross = { i: barAt(S.view, S.L, S.t.length, had.x), y: had.y }; S.keyed = false; paint(); }
       if (tapped && S.far && lay.holds(had)) lay.tap(had);
       if (!pts.size) { if (drag && drag.mouse) cursor("crosshair"); drag = null; }
       else { const all = [...pts.values()]; drag = { view: S.view, x: all[0].x, moved: true, gap: 0, mid: all[0].x }; }

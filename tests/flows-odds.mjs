@@ -8,6 +8,7 @@ import { smileGate } from "../shared/flows-gate.js";
 import { riskNeutralCdf } from "../shared/flows-quant-density.js";
 import { sliceFromSummary } from "../shared/flows-quant-card.js";
 import { normCdf } from "../shared/flows-quant-bs.js";
+import { bootUI } from "./lib/ui-boot.mjs";
 
 const LEAF = "shared/flows-quant-odds.js", PAGE = "assets/js/flows-ticker-odds.js", CHART = "assets/js/flows-bars.js";
 const FIX = JSON.parse(readFileSync(new URL("./fixtures-odds.json", import.meta.url), "utf8"));
@@ -245,7 +246,7 @@ const PLANTS = [
   ["a near expiry accepted as the horizon", [["if (pick && pick.s >= ODDS.NEAR) return pick;", "if (pick) return pick;"]]],
   ["the farthest expiry for the horizon", [["Math.abs(q.s - ODDS.TARGET) < Math.abs(best.s - ODDS.TARGET)", "Math.abs(q.s - ODDS.TARGET) > Math.abs(best.s - ODDS.TARGET)"]]],
   ["a session count off the calendar accepted", [[" || (fin(e.sessions) && e.sessions !== s)", ""]]],
-  ["a failed gate read as sound", [["if (typeof readers.smileGate !== \"function\") return refuse(\"gate\");", ""]]],
+  ["a missing gate read as sound", [["if (typeof readers.smileGate !== \"function\") return refuse(\"gate\");", "if (typeof readers.smileGate !== \"function\") readers = { ...readers, smileGate: () => ({ state: \"sound\" }) };"]]],
 ];
 for (const [name, transforms] of PLANTS) {
   let bad;
@@ -261,10 +262,11 @@ const script = (rel, name, transforms = []) => {
 };
 const monday = (iso) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
 
+const PCT = bootUI().F.pct;
 function pageBattery(P, C) {
   const bad = [];
   const rule = (name, pass) => { checks++; let good = false; try { good = pass(); } catch (e) { good = false; } if (!good) bad.push(name); };
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), W = P.words(PCT);
   const m = leaf.oddsModel(world("flat"), SOUND), all = m.dates;
   const byWeek = (from, end) => { const last = new Map(); all.forEach((d, s) => { if (s >= 1 && s <= end && monday(d) > from) last.set(monday(d), s); }); return [...last.values()]; };
   rule("ON DAILY BARS EVERY SESSION AFTER THE LAST BAR HAS ONE SLOT", () => same(P.slotsOf(all, 27, "2026-12-18", false), Array.from({ length: 27 }, (_, i) => i + 1)));
@@ -330,8 +332,9 @@ function pageBattery(P, C) {
   rule("THE ADDRESS HOLDS THE PIN", () => P.pinIn("#pin=150") === 150 && P.pinIn("#pin=150.25") === 150.25 && P.pinIn("#a=1&pin=12.5") === 12.5);
   rule("AND ANYTHING ELSE IN IT IS NO PRICE", () => ["", "#pin=", "#pin=-5", "#pin=0", "#pin=1e9", "#pin=abc", "#pin=150<b>", "#ftGrid", "#spin=4", null].every((x) => P.pinIn(x) === null));
   rule("A PIN LEAVES THE REST OF THE ADDRESS ALONE", () => P.pinTo("#l=A:t=NVDA", 150) === "#l=A:t=NVDA&pin=150" && P.pinTo("#l=A:t=NVDA&pin=150", 160.5) === "#l=A:t=NVDA&pin=160.5" && P.pinTo("#pin=150", null) === "" && P.pinTo("#x&pin=150", null) === "#x");
-  rule("ABOVE AND BELOW ADD TO A HUNDRED", () => { for (let i = 0; i <= 2000; i++) { const p = i / 2000, a = P.share(p), b = P.rest(p); if (/^\d+%$/.test(a) ? parseInt(a, 10) + parseInt(b, 10) !== 100 : !same([a, b].sort(), ["<1%", ">99%"])) return false; } return true; });
-  rule("NEITHER IS EVER CERTAIN", () => P.share(0.997) === ">99%" && P.share(0.0004) === "<1%" && P.rest(0.0004) === ">99%" && P.share(0.99) === "99%" && P.share(0.01) === "1%");
+  rule("ABOVE AND BELOW ADD TO A HUNDRED", () => { for (let i = 0; i <= 2000; i++) { const p = i / 2000, a = W.share(p), b = W.rest(p); if (/^\d+%$/.test(a) ? parseInt(a, 10) + parseInt(b, 10) !== 100 : !same([a, b].sort(), ["<1%", ">99%"])) return false; } return true; });
+  rule("NEITHER IS EVER CERTAIN", () => W.share(0.997) === ">99%" && W.share(0.0004) === "<1%" && W.rest(0.0004) === ">99%" && W.share(0.99) === "99%" && W.share(0.01) === "1%");
+  rule("A SHARE IS THE SITE'S OWN ROUNDING", () => { for (let i = 10; i <= 990; i++) if (W.share(i / 1000) !== PCT(i / 1000, 0)) return false; return W.share(0.305) === "31%" && W.rest(0.305) === "69%"; });
   rule("THE PROFILE UNDER THE CROSSHAIR IS THE DENSITY OF THE SAME COLUMN", () => {
     const K = Float64Array.from({ length: 201 }, (_, i) => 140 - i * 0.4), at = leaf.column(m, 18, K, new Float64Array(201)), W = P.profile(at), d = Array.from({ length: 200 }, (_, i) => leaf.density(m, 18, 140 - (i + 0.5) * 0.4)), top = Math.max(...d);
     return W.length === 200 && Math.max(...W) === 1 && W.every((w, i) => Math.abs(w - d[i] / top) < 2e-3) && P.profile(new Float64Array(9).fill(0.4)) === null;
@@ -368,8 +371,8 @@ const WORN = [
   ["a pin finer than a pixel", PAGE, [["const step = nice(per);", "const step = 0.0001;"]]],
   ["any text after pin= believed", PAGE, [["part && /^pin=\\d{1,7}(\\.\\d{1,4})?$/.test(part) ? Number(part.slice(4)) : NaN", "part ? parseFloat(part.slice(4)) : NaN"]]],
   ["the address rewritten whole", PAGE, [['.split("&").filter((x) => x && !x.startsWith("pin="));', '.split("&").filter(() => false);']]],
-  ["above and below rounded apart", PAGE, [['100 - Math.floor(100 * p + 0.5) + "%");\n\n  const pure', 'Math.floor(100 * (1 - p) + 0.5) + "%");\n\n  const pure']]],
-  ["a certainty printed", PAGE, [['p > 0.99 ? ">99%" : Math.floor(100 * p + 0.5) + "%");\n  const rest', 'Math.floor(100 * p + 0.5) + "%");\n  const rest']]],
+  ["above and below rounded apart", PAGE, [["pct(1 - parseInt(share(p), 10) / 100, 0)", "pct(1 - p, 0)"]]],
+  ["a certainty printed", PAGE, [['p > 0.99 ? ">99%" : pct(p, 0)', "pct(p, 0)"]]],
   ["the profile drawn from the chance itself", PAGE, [["W[r] = Math.max(0, P[r + 1] - P[r]);", "W[r] = P[r];"]]],
   ["the layer's range thrown away", CHART, [["fit ? fit(domain(b, i0, i1, [])) : domain(", "fit ? domain(b, i0, i1, []) : domain("]]],
   ["the lines' range handed to the layer", CHART, [["fit ? fit(domain(b, i0, i1, []))", "fit ? fit(domain(b, i0, i1, over.flatMap((it) => Object.values(it.data.lines))))"]]],
