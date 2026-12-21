@@ -119,13 +119,14 @@
     size: "Daily and weekly sizes only.",
     late: (n) => "The option curves are " + n + " sessions behind the price.",
     week: "No sound expiry falls after this week.",
+    fail: "The field could not be drawn.",
   });
   const TINT = Object.freeze({ call_wall: "--lvl-call", put_wall: "--lvl-put", max_pain: "--lvl-pain", gamma_flip: "--lvl-flip" });
 
   async function attach(chart) {
     const { S, plot, canvas, slot, note, opts, redo, paint, keep } = chart;
     const page = opts.state || {};
-    let model = null, why = null, H = null, slots = [], fan = [], chosen = null, pin = pinIn(location.hash), pen = "", ramp = null, opened = false, base = null, late = null, dead = false, cols = null, rep = -1, rungs = [];
+    let model = null, why = null, H = null, slots = [], fan = [], chosen = null, pin = pinIn(location.hash), pen = "", ramp = null, opened = false, base = null, late = null, dead = false, cols = null, rep = -1, rungs = [], broken = false;
 
     const waiting = () => !!(page.cardX && page.cardX.loading);
     await Promise.all([styled, new Promise((done) => {
@@ -168,6 +169,7 @@
     }
 
     function reason() {
+      if (broken) return SAY.fail;
       if (!S.b || S.b.unit !== "day" || (S.tf !== "1d" && S.tf !== "1w")) return SAY.size;
       if (!model.ok) return Q.reasons(model).why;
       const lastBar = isoOf(S.b.t[S.b.n - 1]), behind = S.tf === "1d" ? Q.sessionDays(model.asOf, lastBar).length : 0;
@@ -175,13 +177,13 @@
     }
 
     function ahead() {
-      if (!model || base !== page.card) build();
+      if (!broken && (!model || base !== page.card)) build();
       why = reason();
       H = why ? null : Q.horizonOf(model, chosen && chosen.own ? null : chosen && chosen.expiry);
       if (!why && chosen && chosen.own) H = model.knots.find((q) => q.expiry === chosen.expiry) || H;
-      const lastBar = isoOf(S.b.t[S.b.n - 1]), r = model.report;
+      const lastBar = isoOf(S.b.t[S.b.n - 1]), r = H && model.report;
       slots = H ? slotsOf(model.dates, H.s, lastBar, S.tf === "1w") : [];
-      rep = H && r && r.inside ? slotAt(slots, model.dates, r.session, lastBar, S.tf === "1w") : -1;
+      rep = r && r.inside ? slotAt(slots, model.dates, r.session, lastBar, S.tf === "1w") : -1;
       if (H && !slots.length) why = SAY.week;
       const on = !why && !S.dark;
       fan = LINES.map((p) => slots.map((s) => Q.quantile(model, s, 1 - p)));
@@ -264,11 +266,11 @@
       }
     }
 
+    const cell = document.createElement("canvas"), k = cell.getContext("2d");
     function glowing(fr, G, dpr) {
       const { L, n, X, Y } = G, rows = Math.max(1, Math.round((L.price.y1 - L.price.y0) * dpr)), prices = new Float64Array(rows), P = new Float64Array(rows);
       for (let r = 0; r < rows; r++) prices[r] = G.V(L.price.y0 + (r + 0.5) / dpr);
-      const cell = document.createElement("canvas"), k = cell.getContext("2d");
-      cell.width = slots.length; cell.height = rows;
+      if (cell.width !== slots.length || cell.height !== rows) { cell.width = slots.length; cell.height = rows; }
       const img = k.createImageData(1, rows), shade = tint(), gapPx = fr.px >= 5 ? Math.max(1, Math.round(fr.px * 0.16)) : 0;
       const outside = [];
       slots.forEach((s, j) => {
@@ -555,8 +557,17 @@
     document.addEventListener("ft:expiry", onExpiry);
     window.addEventListener("hashchange", onHash);
 
+    const safe = (f, none) => (...a) => {
+      if (broken && f !== ahead) return none;
+      try { return f(...a); } catch (e) {
+        console.error("flows-ticker-odds: the field failed", e);
+        if (!broken) setTimeout(redo, 0);
+        broken = sheet.hidden = head.hidden = true;
+      }
+      return none;
+    };
     return Object.freeze({
-      ahead, under, over, read, say, table, holds, tap, key,
+      ahead: safe(ahead, null), under: safe(under), over: safe(over), read: safe(read, []), say: safe(say, ""), table: safe(table, null), holds: safe(holds, false), tap: safe(tap), key: safe(key, false),
       state: () => ({ on: !!S.far, why, horizon: H && H.expiry, slots: slots.slice(), pin, model, fan }),
       destroy: () => {
         dead = true;

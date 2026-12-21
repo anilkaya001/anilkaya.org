@@ -339,6 +339,12 @@ const SECTIONS = {
     f = await facts(w.page);
     await rule("without the field's script the chart opens as it always did", () => f.light === false && near(f.view.from, f.n - 130, 1e-9) && f.texts.chart.length > 5);
     await w.close();
+    for (const [what, at] of [["reading the curves", "      base = card;\n"], ["drawing the light", "    function glowing(fr, G, dpr) {\n"]]) {
+      w = await open({ mutate: { ...mutate, [ODDS_JS]: (mutate[ODDS_JS] || []).concat([[at, at + '      throw new Error("a planted fault");\n']]) } });
+      f = await facts(w.page);
+      await rule(`a fault in ${what} leaves the chart as it was, and the control says so`, () => !f.light && f.pick === null && f.off === "true" && f.title === "The field could not be drawn." && near(f.view.from, f.n - 130, 1e-9) && f.texts.chart.some((t) => /^Call /.test(t.t)) && !w.errors.length);
+      await w.close();
+    }
   },
 
   async weekly(rule, mutate) {
@@ -437,6 +443,7 @@ const PLANTS = [
   ["the field on intraday bars", "kept", { [ODDS_JS]: [["if (!S.b || S.b.unit !== \"day\" || (S.tf !== \"1d\" && S.tf !== \"1w\")) return SAY.size;", ""]] }],
   ["a pin in the address ignored", "kept", { [ODDS_JS]: [["pin = pinIn(location.hash), pen", "pin = null, pen"]] }],
   ["old curves drawn over newer prices", "states", { [ODDS_JS]: [["return behind >= LOOK.LAG ? SAY.late(behind) : null;", "return null;"]] }],
+  ["a fault in the field that takes the chart with it", "states", { [ODDS_JS]: [["      if (broken && f !== ahead) return none;\n", "      if (broken || f !== none) return f(...a);\n"]] }],
   ["a chart that waits for the field for ever", "states", { [BARS_JS]: [["met && Promise.race([met, new Promise((done) => setTimeout(done, 1500))])", "met"]] }],
   ["a withheld move drawn as a step's line", "weekly", { [ODDS_JS]: [["if (!r.step) put(", "if (false) put("]] }],
   ["the page's record of the report never read", "weekly", { [ODDS_JS]: [["term: x.term || null });", "term: null });"]] }],
