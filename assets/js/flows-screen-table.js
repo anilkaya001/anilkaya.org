@@ -5,19 +5,22 @@
 
   const { h } = UI;
   const CONTEXT = ["mcap", "iv30", "ivp", "vrp", "gexAdv", "tilt", "zd", "ed", "si", "rvol", "rv20", "dIv1w", "ts", "im30", "erq", "rsi", "secDiv", "ins3m"];
-  const WIDE = { name: 88, nm: 132, some: 56, sec: 92, px: 72, chg: 68, live: 112, m: 78, least: 68 };
+  const WIDE = { name: 88, nm: 132, some: 56, sec: 92, px: 72, chg: 68, live: 120, m: 78, least: 68 };
   const OVER = 5, PAD = 22;
 
   K.parts.table = (ctx) => {
     const table = ctx.$("scT"), head = ctx.$("scHead"), body = ctx.$("scRows"), bar = head.parentElement;
     const pool = [], marks = new Map();
-    let cols = [], sig = "", rows = new Uint16Array(0), tall = 32, version = 0, still = 0, wide = 0, high = 0, phone = false;
+    let cols = [], sig = "", rows = new Uint16Array(0), tall = 32, version = 0, still = 0, wide = 0, high = 0, seen = 0, tail = -1, phone = false;
+    const under = () => (phone ? 72 : 0);
 
     const markOf = (t) => {
       let m = marks.get(t);
-      if (!m) { m = UI.asset ? UI.asset.mark(t, { size: phone ? 32 : 20 }) : h("span", { class: "ui-logo" }); marks.set(t, m); }
+      if (!m) { m = UI.asset ? UI.asset.mark(t, { size: phone ? 32 : 20 }) : h("span"); marks.set(t, m); }
       return m;
     };
+    table.toggleAttribute("data-bare", !UI.asset);
+    const unnamed = () => !UI.asset || ["pending", "unavailable"].includes(UI.asset.status());
 
     function choose() {
       const play = ctx.inPlay(), W = wide, live = ctx.liveCount() > 0;
@@ -26,15 +29,15 @@
         return [{ id: "name", w: 0, grow: true }, { id: "m", k: lead, w: 88, play: true }, { id: "m", k: "chg", w: 70 }];
       }
       const measured = play.filter((k) => k !== "px" && k !== "chg"), base = W - PAD - WIDE.name - WIDE.px - WIDE.chg;
-      const m = base - measured.length * WIDE.m > WIDE.nm ? WIDE.m : WIDE.least, room = base - measured.length * m, whole = room > WIDE.nm, some = room > WIDE.some;
+      const m = base - measured.length * WIDE.m > WIDE.nm ? WIDE.m : WIDE.least, room = base - measured.length * m, whole = room > WIDE.nm, some = room > WIDE.some && !unnamed();
       const list = [{ id: "name", w: WIDE.name, grow: !some }];
       let left = room;
       if (some) { list.push({ id: "nm", w: Math.min(WIDE.nm, room), grow: true }); left -= WIDE.nm; }
-      if (whole && left > WIDE.sec && !ctx.oneSector()) { list.push({ id: "sec", w: WIDE.sec }); left -= WIDE.sec; }
+      if (left > WIDE.sec && !ctx.oneSector()) { list.push({ id: "sec", w: WIDE.sec }); left -= WIDE.sec; }
       list.push({ id: "m", k: "px", w: WIDE.px, play: play.includes("px") }, { id: "m", k: "chg", w: WIDE.chg, play: play.includes("chg") });
-      if (live && whole && left > WIDE.live) { list.push({ id: "live", w: WIDE.live }); left -= WIDE.live; }
+      if (live && left > WIDE.live) { list.push({ id: "live", w: WIDE.live }); left -= WIDE.live; }
       for (const k of measured) list.push({ id: "m", k, w: m, play: true });
-      let more = whole ? Math.floor((left - (W > 1200 ? 90 : W > 900 ? 40 : 0)) / m) : 0;
+      let more = whole || unnamed() ? Math.floor((left - (W > 1200 ? 90 : W > 900 ? 40 : 0)) / m) : 0;
       for (const k of CONTEXT) {
         if (more <= 0) break;
         const c = K.columnOf(ctx.S, k);
@@ -81,95 +84,123 @@
       const stops = [...head.querySelectorAll(".sc-hb[data-k]")], first = stops.find((b) => b.dataset.k === had) || stops[0];
       if (first) { first.tabIndex = 0; if (had) first.focus({ preventScroll: true }); }
       table.setAttribute("aria-colcount", String(cols.length));
-      for (const tr of pool) { tr.replaceChildren(...cols.map(cell)); tr._i = -1; }
+      for (const tr of pool) { tr.replaceChildren(...cols.map(cell)); tr._v = -1; }
     }
 
+    const text = () => document.createTextNode("");
     const cell = (c) => {
-      const td = h("td", { role: "gridcell", class: "c-" + c.id, "data-k": c.k || null, "data-play": c.play ? "" : null });
-      if (c.id === "name") td.append(h("span", { class: "sc-mk" }), h("a", { class: "sc-tk", tabindex: "-1", href: "#" }), phone ? h("span", { class: "sc-co" }) : "");
-      if (c.id === "live") td.append(h("span"), h("em"));
+      const td = h("td", { role: "gridcell", class: "c-" + c.id, "data-k": c.k || null, "data-play": c.play ? "" : null, "data-book": c.k && K.measureOf(c.k).tone === "ls" ? "" : null });
+      td._x = text();
+      if (c.id === "name") {
+        td.append(h("span", { class: "sc-mk" }), h("a", { class: "sc-tk", tabindex: "-1", href: "#" }, td._x));
+        if (phone) td.append(h("span", { class: "sc-co" }, td._y = text()));
+      } else if (c.id === "live") td.append(h("span", null, td._x), h("em", { "data-tone": "up" }, td._y = text()), h("em", { "data-tone": "down" }, td._z = text()), h("i", null, td._n = text()));
+      else td.append(td._x);
+      td._p = td._tone = "";
       return td;
     };
+    const put = (node, said) => { if (node.data !== said) node.data = said; };
 
-    function fill(tr, i, at) {
+    function fill(tr, i) {
       const { S } = ctx, t = S.t[i];
-      if (tr._at !== at) { tr._at = at; tr.style.transform = `translateY(${at * tall}px)`; tr.setAttribute("aria-rowindex", String(at + 2)); }
-      if (tr._i === i && tr._v === version) return;
       tr._i = i;
       tr._v = version;
-      tr.id = "scR-" + i;
       for (let q = 0; q < cols.length; q++) {
         const c = cols[q], td = tr.children[q];
+        if (td._tip) { td._tip = false; td.removeAttribute("title"); }
         if (c.id === "m") {
-          const col = S.cols[K.MEASURE_AT[c.k]], v = col.cells[i], gone = v !== v;
-          td.textContent = gone ? "\u2014" : ctx.bare(c.k, i);
+          const col = S.cols[K.MEASURE_AT[c.k]], v = col.cells[i], gone = v !== v, p = gone ? "0" : col.rank[i].toFixed(2);
+          put(td._x, gone ? "\u2014" : ctx.bare(c.k, i));
           const tone = gone || !col.m.tone || !(c.play || c.k === "chg") ? "" : v > 0 ? "up" : v < 0 ? "down" : "";
-          if (td.dataset.tone !== tone) td.dataset.tone = tone;
-          if (col.m.tone === "ls") td.dataset.book = "";
-          td.title = gone ? ctx.why(c.k, i) : "";
-          td.style.setProperty("--p", gone ? "0" : col.rank[i].toFixed(3));
+          if (td._tone !== tone) { td._tone = tone; td.dataset.tone = tone; }
+          if (td._p !== p) { td._p = p; td.style.setProperty("--p", p); }
+          if (gone !== (td._gone === true)) { td._gone = gone; if (gone) td.setAttribute("aria-label", "no value: " + ctx.why(c.k, i)); else td.removeAttribute("aria-label"); }
         } else if (c.id === "name") {
-          const a = td.children[1], hold = td.children[0], ready = marks.has(t) || !ctx.busy();
-          a.textContent = t;
-          a.href = "/flows/ticker/?t=" + encodeURIComponent(t);
-          if (ready) { const m = markOf(t); if (hold.firstChild !== m) hold.replaceChildren(m); } else { hold.replaceChildren(); tr._late = true; }
-          if (phone) td.children[2].textContent = ctx.company(i) || ctx.sector(i) || "";
-        } else if (c.id === "nm") { const name = ctx.company(i) || ""; td.textContent = name; td.title = name; } else if (c.id === "sec") td.textContent = ctx.sector(i) || "\u2014";
+          const hold = td.firstChild;
+          put(td._x, t);
+          td.children[1].href = "/flows/ticker/?t=" + encodeURIComponent(t);
+          if (marks.has(t) || !ctx.busy()) { const m = markOf(t); if (hold.firstChild !== m) hold.replaceChildren(m); tr._late = false; } else { hold.replaceChildren(); tr._late = true; }
+          if (phone) put(td._y, ctx.company(i) || ctx.sector(i) || "");
+        } else if (c.id === "nm") put(td._x, ctx.company(i) || ""); else if (c.id === "sec") put(td._x, ctx.sector(i) || "\u2014");
         else {
-          const q2 = ctx.liveOf(t), [px, chg] = td.children;
-          td.toggleAttribute("data-gone", !q2);
-          td.title = q2 ? "" : "not on the live roster";
-          px.textContent = q2 ? UI.F.px(q2.px) : "\u2014";
-          chg.textContent = q2 && q2.chg !== null ? UI.F.pct(q2.chg, 2, true) : "";
-          chg.dataset.tone = q2 && q2.chg > 0 ? "up" : q2 && q2.chg < 0 ? "down" : "";
+          const now = ctx.liveOf(t), moved = now && now.chg !== null ? UI.F.pct(now.chg, 2, true) : "";
+          put(td._x, now ? UI.F.px(now.px) : "");
+          put(td._y, now && now.chg >= 0 ? moved : "");
+          put(td._z, now && now.chg < 0 ? moved : "");
+          put(td._n, now ? "" : "\u2014");
         }
       }
     }
 
+    const end = h("tr", { class: "sc-end", role: "presentation", "aria-hidden": "true" });
+    const wanted = new Map(), free = [];
+    function seat(tr, at) {
+      if (tr._at !== at) { tr._at = at; tr.style.transform = `translateY(${at * tall}px)`; tr.setAttribute("aria-rowindex", String(at + 2)); }
+      if (tr._v !== version) fill(tr, tr._i);
+      const on = tr._i === ctx.state.focus;
+      if (tr._on === on) return;
+      tr._on = on;
+      tr.setAttribute("aria-selected", String(on));
+      if (on) { tr.id = "scR-" + tr._i; table.setAttribute("aria-activedescendant", tr.id); } else tr.removeAttribute("id");
+    }
     function paint() {
       if (!ctx.S) return;
-      const need = Math.min(rows.length, Math.ceil(high / tall) + OVER * 2);
-      while (pool.length < need) { const tr = h("tr", { role: "row" }, ...cols.map(cell)); tr._i = -1; tr._at = -1; pool.push(tr); body.append(tr); }
-      const size = pool.length, from = Math.max(0, Math.min(rows.length - need, Math.floor(body.scrollTop / tall) - OVER));
-      for (let q = 0; q < size; q++) {
-        const at = from + ((((q - from) % size) + size) % size), tr = pool[q], on = at < rows.length && at < from + need;
-        if (tr.hidden === on) tr.hidden = !on;
-        if (!on) { tr._i = -1; tr._at = -1; tr._on = null; tr.removeAttribute("id"); tr.removeAttribute("aria-selected"); continue; }
-        fill(tr, rows[at], at);
-        const picked = rows[at] === ctx.state.focus;
-        if (tr._on !== picked) { tr._on = picked; tr.setAttribute("aria-selected", String(picked)); }
+      const need = Math.min(rows.length, Math.ceil(high / tall) + OVER * 2), from = Math.max(0, Math.min(rows.length - need, Math.floor(seen / tall) - OVER));
+      wanted.clear();
+      free.length = 0;
+      for (let q = from; q < from + need; q++) wanted.set(rows[q], q);
+      if (!wanted.has(ctx.state.focus)) table.removeAttribute("aria-activedescendant");
+      for (const tr of pool) {
+        const at = tr._i >= 0 ? wanted.get(tr._i) : undefined;
+        if (at === undefined) { free.push(tr); continue; }
+        wanted.delete(tr._i);
+        seat(tr, at);
       }
-      const active = ctx.state.focus >= 0 && ctx.$("scR-" + ctx.state.focus);
-      if (active) table.setAttribute("aria-activedescendant", active.id); else table.removeAttribute("aria-activedescendant");
+      for (const [i, at] of wanted) {
+        let tr = free.pop();
+        if (!tr) { tr = h("tr", { role: "row" }, ...cols.map(cell)); tr._at = -1; pool.push(tr); body.insertBefore(tr, end); }
+        fill(tr, i);
+        seat(tr, at);
+        if (tr._off) { tr._off = false; tr.style.visibility = ""; }
+      }
+      for (const tr of free) {
+        tr._i = -1;
+        if (!tr._off) { tr._off = true; tr._at = -1; tr.style.visibility = "hidden"; tr.style.transform = ""; }
+        if (tr._on) { tr._on = false; tr.setAttribute("aria-selected", "false"); tr.removeAttribute("id"); }
+      }
     }
 
     function settle() {
+      if (ctx.busy()) { rest(); return; }
       for (const tr of pool) {
-        if (!tr._late || tr._i < 0) continue;
-        tr._late = false;
-        tr.children[0].children[0].replaceChildren(markOf(ctx.S.t[tr._i]));
+        if (tr._i < 0) continue;
+        if (tr._late) { tr._late = false; tr.firstChild.firstChild.replaceChildren(markOf(ctx.S.t[tr._i])); }
       }
+      if (body.contains(document.activeElement)) return;
+      pool.sort((a, b) => (a._i < 0) - (b._i < 0) || a._at - b._at);
+      let next = body.firstElementChild;
+      for (const tr of pool) if (tr === next) next = next.nextElementSibling; else body.insertBefore(tr, next);
     }
+    const rest = () => { clearTimeout(still); still = setTimeout(settle, 160); };
 
     function show(list, keep) {
-      const top = keep ? body.scrollTop : 0;
       rows = list;
       layout();
-      body.style.setProperty("--h", rows.length * tall + "px");
-      table.setAttribute("aria-rowcount", String(rows.length + 1));
-      if (body.scrollTop !== top) body.scrollTop = top;
+      const deep = rows.length * tall, last = Math.max(0, deep + under() - high);
+      if (deep !== tail) { tail = deep; end.style.transform = `translateY(${deep + under() - 1}px)`; table.setAttribute("aria-rowcount", String(rows.length + 1)); }
+      if (!keep && seen) { seen = 0; body.scrollTop = 0; } else if (seen > last) seen = last;
       paint();
-      clearTimeout(still);
-      still = setTimeout(settle, 140);
+      rest();
     }
 
     const reveal = (at) => {
-      const top = at * tall;
-      if (top < body.scrollTop) body.scrollTop = top; else if (top + tall > body.scrollTop + high) body.scrollTop = top + tall - high;
+      const top = at * tall, deep = top + tall + under() - high;
+      if (top < seen) seen = top; else if (deep > seen) seen = deep; else return;
+      body.scrollTop = seen;
     };
     const move = (at) => { if (!rows.length) return; const to = Math.max(0, Math.min(rows.length - 1, at)); ctx.focus(rows[to]); reveal(to); paint(); };
 
-    body.addEventListener("scroll", () => { if (bar.scrollLeft !== body.scrollLeft) bar.scrollLeft = body.scrollLeft; paint(); clearTimeout(still); still = setTimeout(settle, 140); }, { passive: true });
+    body.addEventListener("scroll", () => { seen = body.scrollTop; if (bar.scrollLeft !== body.scrollLeft) bar.scrollLeft = body.scrollLeft; paint(); rest(); }, { passive: true });
     bar.addEventListener("scroll", () => { if (body.scrollLeft !== bar.scrollLeft) body.scrollLeft = bar.scrollLeft; }, { passive: true });
     table.addEventListener("keydown", (e) => {
       if (e.target !== table) {
@@ -200,14 +231,24 @@
       const tr = e.target.closest("tr");
       if (tr && tr._i >= 0 && !phone) location.href = "/flows/ticker/?t=" + encodeURIComponent(ctx.S.t[tr._i]);
     });
+    body.addEventListener("pointerover", (e) => {
+      const td = e.target.closest("td"), tr = td && td.parentElement;
+      if (!tr || !(tr._i >= 0)) return;
+      const c = cols[[...tr.children].indexOf(td)], i = tr._i;
+      const said = c.id === "nm" ? ctx.company(i) : c.id === "live" ? (ctx.liveOf(ctx.S.t[i]) ? "" : "not on the live roster") : td._gone ? ctx.why(c.k, i) : "";
+      if (said) { td._tip = true; td.title = said; }
+    });
+    body.append(end);
     new ResizeObserver(() => {
       const w = body.clientWidth, hh = body.clientHeight, small = ctx.phone();
       if (!w || (w === wide && hh === high && small === phone)) return;
       wide = w;
       high = hh;
       table.style.setProperty("--bar", body.offsetWidth - w + "px");
-      if (small !== phone) { phone = small; marks.clear(); for (const tr of pool) tr._i = -1; sig = ""; }
+      if (small !== phone) { phone = small; marks.clear(); sig = ""; }
       tall = phone ? 56 : 32;
+      tail = -1;
+      for (const tr of pool) tr._at = -1;
       if (ctx.S) show(rows, true);
     }).observe(body);
 

@@ -36,6 +36,7 @@
     liveOf: (t) => (live && live.rows.get(t)) || null,
     liveCount: () => { if (!live) return 0; let n = 0; for (const i of live.at) if (K.holds(ctx.run.pass, i)) n++; return n; },
     liveSaid: () => live || QUIET,
+    alone: (f) => K.runScreen(ctx.S, [f], undefined, ctx.links).n,
     oneSector: () => shown.some((f) => f.kind === "sector" && f.in && f.in.length === 1),
   };
   let shown = [], waits = [];
@@ -115,14 +116,15 @@
   }
   const ask = (keep) => { if (frame) return; frame = requestAnimationFrame(() => { frame = 0; paint(keep); }); };
 
+  const put = (el, text) => { if (el.firstChild.data !== text) el.firstChild.data = text; };
   function count() {
     const n = ctx.run.n, all = ctx.S.n, [b, s] = $("scCount").children, text = F.int(n);
-    if (b.textContent !== text) b.textContent = text;
+    put(b, text);
     const rest = n === all && !shown.length ? "names" : `of ${F.int(all)} names`;
-    if (s.textContent !== rest) s.textContent = rest;
+    put(s, rest);
     if (sheet) $("scSheetC").textContent = `${text} ${rest}`;
     const none = $("scNone");
-    none.hidden = n > 0;
+    if (none.hidden !== n > 0) none.hidden = n > 0;
     if (!n) empty(none);
     clearTimeout(late);
     late = setTimeout(() => { $("scStatus").textContent = `${text} ${rest}${shown.length ? " pass" : ""}.`; }, 700);
@@ -133,20 +135,27 @@
     none.replaceChildren(h("p", null, h("b", null, "No name passes every filter.")), best && best[1] ? h("button", { type: "button", class: "fm-act", onclick: () => remove(K.filterId(best[0])) }, `Without \u201c${K.printFilter(best[0])}\u201d, ${F.int(best[1])} ${best[1] === 1 ? "does" : "do"}`) : h("button", { type: "button", class: "fm-act", onclick: clear }, "Clear every filter"));
   }
 
-  let chipped = "";
+  let chipped = "", laid = "";
+  const more = (j) => (ctx.run.applied[j] && ctx.run.without[j] > ctx.run.n ? "+" + F.int(ctx.run.without[j] - ctx.run.n) : "");
   function chips() {
-    const box = $("scChips"), draft = new Set(state.draft.map(K.filterId));
-    const key = JSON.stringify([shown, [...draft], [...ctx.run.without.subarray(0, shown.length)], ctx.run.n, ctx.run.applied]);
+    const box = $("scChips"), draft = new Set(state.draft.map(K.filterId)), ids = shown.map(K.filterId);
+    const key = JSON.stringify([shown, [...draft], shown.map((f, j) => more(j)), ctx.run.applied]);
     if (key === chipped) return;
     chipped = key;
+    const lay = JSON.stringify([ids, [...draft], ctx.run.applied]);
+    if (lay === laid && shown.length) {
+      shown.forEach((f, j) => { const el = box.children[j], text = K.printFilter(f); put(el.firstChild, text); put(el.firstChild.lastChild, more(j)); el.lastChild.setAttribute("aria-label", `Remove ${text}`); });
+      return;
+    }
+    laid = lay;
     const had = box.contains(document.activeElement) ? document.activeElement.closest(".sc-chip") : null, id = had && had.dataset.id;
     if (!shown.length) { box.dataset.kind = "named"; box.replaceChildren(h("p", { class: "sc-hint" }, "Drag across any histogram, or type the question above."), ...K.NAMED_SCREENS.map(pill)); return; }
     box.dataset.kind = "chips";
     box.replaceChildren(...shown.map((f, j) => {
-      const key2 = K.filterId(f), text = K.printFilter(f), more = ctx.run.without[j] - ctx.run.n, on = ctx.run.applied[j];
-      const say = h("button", { type: "button", class: "sc-ct", title: on ? "Change this filter in words" : off(f), onclick: () => edit(f) }, text, on && more > 0 ? h("small", { title: `${F.int(more)} more without this filter` }, "+" + F.int(more)) : null);
-      const x = h("button", { type: "button", class: "sc-cx", "aria-label": `Remove ${text}`, onclick: () => remove(key2) }, UI.glyph("x"));
-      return h("span", { class: "ui-tag sc-chip", "data-id": key2, "data-draft": draft.has(key2) ? "" : null, "data-off": on ? null : "" }, say, x);
+      const text = K.printFilter(f), on = ctx.run.applied[j], now = () => shown.find((x) => K.filterId(x) === ids[j]) || f;
+      const say = h("button", { type: "button", class: "sc-ct", title: on ? "Change this filter in words" : off(f), onclick: () => edit(now()) }, text, h("small", { title: "More names pass without this filter" }, document.createTextNode(more(j))));
+      const x = h("button", { type: "button", class: "sc-cx", "aria-label": `Remove ${text}`, onclick: () => remove(ids[j]) }, UI.glyph("x"));
+      return h("span", { class: "ui-tag sc-chip", "data-id": ids[j], "data-draft": draft.has(ids[j]) ? "" : null, "data-off": on ? null : "" }, say, x);
     }), h("button", { type: "button", class: "sc-link sc-clear", onclick: clear }, "Clear"));
     if (id) { const same = [...box.children].find((c) => c.dataset.id === id); (same ? same.querySelector(".sc-ct") : $("scQ")).focus(); }
   }
@@ -467,7 +476,8 @@
   function wait(text, again) {
     root.dataset.state = again ? "failed" : "pending";
     $("scNone").hidden = false;
-    $("scNone").replaceChildren(h("p", null, h("b", null, text)), again ? h("button", { type: "button", class: "fm-act", onclick: () => { $("scNone").replaceChildren(h("p", null, "Loading the nightly universe\u2026")); root.dataset.state = "loading"; load(); } }, "Retry") : null);
+    $("scNone").replaceChildren(h("p", null, h("b", null, text)));
+    if (again) $("scNone").append(h("button", { type: "button", class: "fm-act", onclick: () => { $("scNone").replaceChildren(h("p", null, "Loading the nightly universe\u2026")); root.dataset.state = "loading"; load(); } }, "Retry"));
     $("scStatus").textContent = text;
   }
 
@@ -508,7 +518,7 @@
     paint(false);
     if (state.map) toggleMap(true, true);
     if (UI.freshness) UI.freshness({ sessionDate: u.sessionDate, generatedAt: u.generatedAt, source: "universe", primary: true });
-    if (UI.asset) UI.asset.load().then(() => { ctx.nameMark++; sortTexts = K.withNames(ctx.S, ctx.S.t.map((t) => UI.asset.name(t))); table.refresh(); ask(true); });
+    if (UI.asset) UI.asset.load().then(() => { ctx.nameMark++; sortTexts = K.withNames(ctx.S, ctx.S.t.map((t) => UI.asset.name(t))); table.refresh(); table.layout(); ask(true); });
     const later = window.requestIdleCallback || ((f) => setTimeout(f, 300));
     later(() => { related(); watch(); });
   }
@@ -519,7 +529,7 @@
     fetch("/api/flows/relations", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((rel) => {
       ctx.links = K.linkScreen(ctx.S, rel);
       ctx.linkState = ctx.links ? "ok" : "failed";
-      chipped = "";
+      chipped = laid = "";
       ask(true);
     });
   }

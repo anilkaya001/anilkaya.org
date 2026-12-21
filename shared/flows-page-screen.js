@@ -29,9 +29,14 @@ const sectors = `
       <div class="sc-secs" id="scSecs">${SECTORS.map(([name, short]) =>
     `<button type="button" class="sc-sec" data-s="${esc(name)}" aria-pressed="false" tabindex="-1"><span class="n">${esc(short)}</span><span class="c"></span></button>`).join("")}</div></div>`;
 
-const group = ([g, name]) => `
-      <div class="sc-g" id="scG-${g}" data-g="${g}"><h3 class="sc-gt">${esc(name)}</h3>${MEASURES.filter((m) => m.g === g).map(row).join("")}
+const group = ([g, name], list, first = true) => `
+      <div class="sc-g"${first ? ` id="scG-${g}"` : ""} data-g="${g}">${first ? `<h3 class="sc-gt">${esc(name)}</h3>` : ""}${list.map(row).join("")}
       </div>`;
+
+const FOLD = "dIv1d";
+const at = MEASURES.findIndex((m) => m.k === FOLD);
+const column = (list, open) => SCREEN_GROUPS.map((g) => [g, list.filter((m) => m.g === g[0])]).filter(([, has]) => has.length).map(([g, has]) => group(g, has, g[0] !== open)).join("");
+const columns = [sectors + column(MEASURES.slice(0, at)), column(MEASURES.slice(at), MEASURES[at].g)];
 
 const index = [["sector", "Sector"], ...SCREEN_GROUPS].map(([g, name], i) =>
   `<button type="button" class="sc-gi" data-g="${g}"${i ? "" : ' aria-current="true"'}>${esc(name)}</button>`).join("");
@@ -61,8 +66,8 @@ export function screenBody(glyph, version = (path) => path) {
     <div class="sc-body">
       <section class="ui-card sc-rail" id="scRail" aria-label="Measures">
         <div class="sc-idx" id="scIdx" role="group" aria-label="Jump to a group">${index}</div>
-        <div class="sc-ms" id="scMs"><div class="sc-mc">${sectors}${SCREEN_GROUPS.map(group).join("")}
-        </div></div>
+        <div class="sc-ms" id="scMs"><div class="sc-mc">${columns.map((c) => `<div>${c}
+        </div>`).join("")}</div></div>
       </section>
       <section class="ui-card sc-main" id="scMain" aria-label="Names">
         <div class="sc-map" id="scMapP" hidden></div>

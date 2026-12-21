@@ -5,26 +5,38 @@
 
   const { h } = UI;
   const nth = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
-  const spot = (pc) => Math.min(1, Math.max(0, (pc - 5) / 90));
+  const spot = (pc) => Math.min(1, Math.max(0, (pc - 5) / 90)).toFixed(3);
+  const text = () => document.createTextNode("");
+  const put = (node, said) => { if (node.data !== said) node.data = said; };
+  const hide = (el, off) => { if (el.hidden !== off) el.hidden = off; };
+  const place = (el, name, v) => { if (el[name] !== v) { el[name] = v; el.style.setProperty(name, v); } };
 
   K.parts.peek = (ctx) => {
     const lines = new Map();
     const top = h("div", { class: "sc-ph" }), more = h("div", { class: "sc-pm" }), list = h("div", { class: "sc-pl", tabindex: "0", role: "group", "aria-label": "Every measure" });
     const rest = h("div", { class: "sc-pl sc-rest", hidden: "" });
     const node = h("div", { class: "sc-pk" }, top, more, list, rest);
-    let drawn = "";
+    let drawn = "", was = "";
+    const set = { h: h("h2", { id: "scPkT" }, " "), p: h("p", null, " "), key: null };
+    set.el = h("div", { class: "sc-pt" }, set.h, set.p);
 
     function build() {
       list.replaceChildren(...K.SCREEN_GROUPS.map(([g, name]) => {
         const items = K.MEASURES.filter((m) => m.g === g && K.columnOf(ctx.S, m.k).open).map((m) => {
-          const line = { m, col: K.columnOf(ctx.S, m.k), set: h("i", { class: "md" }), dot: h("i", { class: "dt" }), span: h("i", { class: "rg", hidden: "" }), v: h("span", { class: "v" }), said: h("span", { class: "visually-hidden" }), w: "" };
-          line.el = h("div", { class: "sc-p", role: "listitem", title: m.def }, h("span", { class: "n" }, m.label), h("span", { class: "tr", "aria-hidden": "true" }, line.span, line.set, line.dot), line.v, line.said);
+          const line = { m, col: K.columnOf(ctx.S, m.k), set: h("i", { class: "md" }), dot: h("i", { class: "dt" }), span: h("i", { class: "rg", hidden: "" }), v: text(), said: text(), tip: m.def };
+          line.el = h("div", { class: "sc-p", role: "listitem", title: m.def }, h("span", { class: "n" }, m.label), h("span", { class: "tr", "aria-hidden": "true" }, line.span, line.set, line.dot), h("span", { class: "v" }, line.v), h("span", { class: "visually-hidden" }, line.said));
           lines.set(m.k, line);
           return line.el;
         });
         return h("section", { class: "sc-pg" }, h("h3", { class: "sc-gt" }, name), h("div", { role: "list" }, ...items));
       }));
     }
+
+    new ResizeObserver(() => {
+      if (!lines.size || !list.clientHeight) return;
+      const open = [...lines.values()].length, tall = ctx.phone() ? 28 : Math.max(19, Math.min(26, Math.floor((list.clientHeight - 210) / open)));
+      if (list._tall !== tall) { list._tall = tall; list.style.setProperty("--lh", tall + "px"); }
+    }).observe(list);
 
     const near = (i) => {
       if (ctx.links === null) return ctx.linkState === "loading" ? h("p", { class: "sc-pn" }, "Loading related names\u2026") : null;
@@ -43,7 +55,7 @@
       const { S } = ctx, t = S.t[i], day = K.columnOf(S, "chg").cells[i], live = ctx.liveOf(t), lost = K.failing(S, ctx.run, i).map((j) => K.printFilter(ctx.filters()[j]));
       const tone = (v) => (v > 0 ? "up" : v < 0 ? "down" : null);
       top.replaceChildren(
-        UI.asset ? UI.asset.mark(t, { size: 36 }) : h("span", { class: "ui-logo" }),
+        UI.asset ? UI.asset.mark(t, { size: 36 }) : "",
         h("div", { class: "sc-pt" }, h("h2", { id: "scPkT" }, t), h("p", null, ctx.company(i) || ctx.sector(i) || "")),
         h("div", { class: "sc-pp" }, h("b", null, "$" + ctx.text("px", i)), h("span", { "data-tone": tone(day) }, ctx.text("chg", i))),
       );
@@ -56,6 +68,11 @@
       ].filter(Boolean));
     }
 
+    function none() {
+      top.replaceChildren(h("div", { class: "sc-pt" }, h("h2", { id: "scPkT" }, "0 names"), h("p", null, "What each filter leaves on its own:")));
+      more.replaceChildren(h("div", { class: "sc-same" }, ...ctx.filters().map((f) => h("p", { class: "sc-sm" }, h("span", null, K.printFilter(f)), h("b", null, UI.F.int(ctx.alone(f)))))));
+    }
+
     const WAY = (m, up) => (m.signed || m.shape !== "sym" ? (up ? "high" : "low") : up ? "high" : "low");
     function group(shape) {
       const { S, run } = ctx, held = new Set(ctx.filters().flatMap((f) => (f.k ? [f.k, ...(ctx.kin[f.k] || [])] : [])));
@@ -63,8 +80,12 @@
       const seen = new Set(), pick = [];
       for (const x of common) { if (seen.has(x.m.k)) continue; pick.push(x); for (const k of [x.m.k, ...(ctx.kin[x.m.k] || [])]) seen.add(k); if (pick.length === 4) break; }
       const screen = ctx.namedNow();
-      top.replaceChildren(h("div", { class: "sc-pt" }, h("h2", { id: "scPkT" }, screen ? screen.name : UI.F.int(run.n) + (run.n === 1 ? " name" : " names")),
-        h("p", null, screen ? screen.why : `Where they sit among all ${UI.F.int(S.n)} names.`)));
+      if (!top.contains(set.h)) top.replaceChildren(set.el);
+      put(set.h.firstChild, screen ? screen.name : UI.F.int(run.n) + (run.n === 1 ? " name" : " names"));
+      put(set.p.firstChild, screen ? screen.why : `Where they sit among all ${UI.F.int(S.n)} names.`);
+      const key = pick.map(({ p, m }) => m.k + ":" + p.median).join();
+      if (key === set.key && (more.firstChild || !key)) return;
+      set.key = key;
       more.replaceChildren(...(pick.length ? [h("div", { class: "sc-same" }, h("h3", { class: "sc-gt" }, "Also true of them"), ...pick.map(({ p, m }) => {
         const b = h("button", { type: "button", class: "sc-sm", title: m.def }, h("span", null, m.label), h("b", null, WAY(m, p.median > 50)), h("em", null, `median ${nth(p.median)}`));
         b.addEventListener("click", () => { ctx.pin(m.k); ctx.reveal(m.k); });
@@ -88,31 +109,32 @@
       const i = ctx.state.focus, shape = ctx.shape(), key = ctx.stamp + ":" + i + ":" + ctx.liveMark + ":" + ctx.nameMark + ":" + ctx.linkState;
       if (key === drawn) return;
       drawn = key;
-      const of = i >= 0 ? "name" : ctx.filters().length ? "set" : "rest";
-      node.dataset.of = of;
-      list.hidden = of === "rest";
-      rest.hidden = of !== "rest";
+      const of = i >= 0 ? "name" : !ctx.filters().length ? "rest" : ctx.run.n ? "set" : "none";
+      if (of !== was) { was = node.dataset.of = of; set.key = null; }
+      hide(list, of === "rest" || of === "none");
+      hide(rest, of !== "rest");
       if (of === "rest") { screens(); return; }
+      if (of === "none") { none(); return; }
       if (i >= 0) name(i); else group(shape);
       const whole = ctx.run.n === ctx.S.n;
-      for (const { m, col, set, dot, span, v, said, el } of lines.values()) {
-        const p = shape[col.at], bound = ctx.boundOf(m.k), pc = i >= 0 ? col.pc[i] : 255, has = pc <= 100;
-        set.hidden = whole || !p || p.median === null;
-        if (!set.hidden) set.style.setProperty("--p", spot(p.median).toFixed(3));
-        dot.hidden = !has;
-        if (has) { dot.style.setProperty("--p", spot(pc).toFixed(3)); dot.toggleAttribute("data-far", pc <= 10 || pc >= 90); }
-        span.hidden = !bound;
+      for (const line of lines.values()) {
+        const { m, col, el } = line, p = shape[col.at], bound = ctx.boundOf(m.k), pc = i >= 0 ? col.pc[i] : 255, has = pc <= 100, some = !whole && p && p.median !== null;
+        hide(line.set, !some);
+        if (some) place(line.set, "--p", spot(p.median));
+        hide(line.dot, !has);
+        if (has) place(line.dot, "--p", spot(pc));
+        hide(line.span, !bound);
         if (bound) {
           let below = 0, upto = 0;
           for (const x of col.sorted) { if (x < bound.lo) below++; if (x <= bound.hi) upto++; }
-          span.style.setProperty("--a", spot((100 * below) / col.n).toFixed(3));
-          span.style.setProperty("--z", spot((100 * upto) / col.n).toFixed(3));
+          place(line.span, "--a", spot((100 * below) / col.n));
+          place(line.span, "--z", spot((100 * upto) / col.n));
         }
-        const text = i >= 0 ? (has ? ctx.text(m.k, i) : "\u2014") : p && p.median !== null ? nth(p.median) : "\u2014";
-        if (v.textContent !== text) v.textContent = text;
-        el.toggleAttribute("data-gone", i >= 0 && !has);
-        el.title = i >= 0 && !has ? ctx.why(m.k, i) : m.def;
-        said.textContent = i >= 0 ? (has ? `, ${nth(pc)} percentile` : ", " + ctx.why(m.k, i)) : " percentile, the median of the set";
+        const gone = i >= 0 && !has, tip = gone ? ctx.why(m.k, i) : m.def;
+        put(line.v, i >= 0 ? (has ? ctx.text(m.k, i) : "\u2014") : p && p.median !== null ? nth(p.median) : "\u2014");
+        el.toggleAttribute("data-gone", gone);
+        if (line.tip !== tip) el.title = line.tip = tip;
+        put(line.said, i >= 0 ? (has ? `, ${nth(pc)} percentile` : ", " + tip) : " percentile, the median of the set");
       }
     }
 

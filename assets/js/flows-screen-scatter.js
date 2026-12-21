@@ -37,7 +37,7 @@
       return p;
     }
     const px = (p) => LEFT + p * (w - LEFT - RIGHT), py = (p) => TOP + (1 - p) * (high - TOP - FOOT);
-    const inks = () => { const s = getComputedStyle(ctx.root), of = (n) => s.getPropertyValue(n).trim(); return { all: of("--sc-all"), on: of("--sc-on"), pick: of("--sc-pick"), out: of("--sc-out"), mid: of("--sep"), text: of("--label-1"), dim: of("--label-3"), soft: of("--accent-soft"), wash: of("--accent-fill"), halo: of("--glass-solid"), font: getComputedStyle(host).fontFamily }; };
+    const inks = () => { const s = getComputedStyle(ctx.root), of = (n) => s.getPropertyValue(n).trim(); return { on: of("--sc-on"), pick: of("--sc-pick"), out: of("--sc-out"), mid: of("--sc-line"), text: of("--sc-text"), dim: of("--sc-dim"), soft: of("--sc-soft"), wash: of("--sc-wash"), halo: of("--sc-halo"), font: getComputedStyle(host).fontFamily }; };
 
     function rankLink(rows, a, b) {
       const both = [...rows].filter((i) => a[i] === a[i] && b[i] === b[i]), n = both.length;

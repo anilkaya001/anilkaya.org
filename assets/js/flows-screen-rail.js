@@ -122,13 +122,13 @@
       const { S, run } = ctx, f = ctx.filters().find((x) => x.kind === "sector"), top = Math.max(1, ...S.sectorAll);
       for (const b of secs) {
         const at = S.sectors.indexOf(b.dataset.s), n = at < 0 ? 0 : run.sectors[at], on = Boolean(f) && (f.in ? f.in.includes(b.dataset.s) : !f.out.includes(b.dataset.s));
-        b.hidden = at < 0;
-        b.setAttribute("aria-pressed", String(on));
+        if (b.hidden !== at < 0) b.hidden = at < 0;
+        if (b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
         b.toggleAttribute("data-off", Boolean(f) && !on);
-        const c = b.lastElementChild, text = UI.F.int(n);
-        if (c.textContent !== text) c.textContent = text;
-        b.style.setProperty("--p", (n / top).toFixed(3));
-        b.style.setProperty("--q", (at < 0 ? 0 : S.sectorAll[at] / top).toFixed(3));
+        const c = b.lastElementChild, text = UI.F.int(n), p = (n / top).toFixed(3), q = (at < 0 ? 0 : S.sectorAll[at] / top).toFixed(3);
+        if (!c.firstChild) c.append(text); else if (c.firstChild.data !== text) c.firstChild.data = text;
+        if (b._p !== p) { b._p = p; b.style.setProperty("--p", p); }
+        if (b._q !== q) { b._q = q; b.style.setProperty("--q", q); }
       }
     }
     box.addEventListener("click", (e) => {
@@ -270,7 +270,8 @@
         }
         for (const b of secs) b.tabIndex = 0;
         const list = open();
-        ctx.root.style.setProperty("--n", String(list.length));
+        const most = Math.max(...[...box.firstElementChild.children].map((c) => list.filter((r) => c.contains(r.el)).length));
+        if (most !== 17) box.style.setProperty("--rows", String(most));
         if (list.length) rove(list[0]);
       },
       recolor() { ink = null; for (const r of rows.values()) r.drawn = ""; for (const r of near) draw(r); },
