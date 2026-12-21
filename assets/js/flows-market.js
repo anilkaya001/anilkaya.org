@@ -550,7 +550,7 @@
       node: bt ? h("span", { class: "mk-hc-b", role: "img", "aria-label": bull + " names net bought, " + flat + " level, " + bear + " net sold" },
         h("i", { class: "is-pos", style: { width: (bull / bt * 100) + "%" } }), h("i", { class: "is-flat", style: { width: (flat / bt * 100) + "%" } }), h("i", { class: "is-neg", style: { width: (bear / bt * 100) + "%" } })) : null }));
     const pp = isNum(pcr.premium), pv = isNum(pcr.volume);
-    cells.push(cell({ k: "P/C premium", dial: pp === null ? null : ["parity", { v: pp, label: "Put to call premium of the screened names " + pp.toFixed(2) + ", parity at 1.0" }], v: pp === null ? DASH : pp.toFixed(2), s: pv === null ? "screened names" : "contracts " + pv.toFixed(2), info: disclose("P/C premium", "Put premium per $1 of call premium, screened names. Above 1.0, puts lead."),
+    cells.push(cell({ k: "P/C premium", dial: pp === null ? null : ["parity", { v: pp, label: "Put to call premium of the screened names " + F.num(pp, false, 2) + ", parity at 1.0" }], v: pp === null ? DASH : pp.toFixed(2), s: pv === null ? "screened names" : "contracts " + pv.toFixed(2), info: disclose("P/C premium", "Put premium per $1 of call premium, screened names. Above 1.0, puts lead."),
       node: pp === null ? null : h("span", { class: "mk-mt", role: "img", "aria-label": "Put to call premium of the screened names " + pp.toFixed(2) + ", parity at 1.0", title: "Parity at 1.0, scale 0 to 2" },
         h("i", { class: "mk-mt-f", style: { width: (Math.min(pp / 2, 1) * 100) + "%" } }), h("i", { class: "mk-mt-m", style: { left: "50%" } })) }));
     for (const T of ["SPY", "QQQ", "IWM"]) {

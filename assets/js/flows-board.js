@@ -467,7 +467,7 @@
   ];
 
   const LB = !WATCH && UI.luxBoard ? UI.luxBoard : null;
-  const COLS = WATCH ? WATCH_COLS : LB ? LB.columns(SIDE_COLS, { rows: () => st.rows, horizon: () => st.horizon, convictionTitle }) : SIDE_COLS;
+  const COLS = WATCH ? WATCH_COLS : LB ? LB.columns(SIDE_COLS, { rows: () => st.rows, horizon: () => st.horizon, soon: EARNINGS_SOON_DAYS, convictionTitle }) : SIDE_COLS;
   const shownCols = () => COLS.filter((c) => !c.optional || st.hasIdea);
 
   const EXTRA_SORTS = WATCH ? [] : [

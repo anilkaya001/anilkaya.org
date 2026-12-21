@@ -4,7 +4,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxMacro) return;
   const { h, s, F, isNum, DASH } = UI;
-  const { stage, svgIn, beam, point, pathOf, smooth, fade, nextId, fig, rule, spark, toneOf, hue, f1 } = L;
+  const { stage, svgIn, beam, point, pathOf, smooth, fade, nextId, fig, rule, spark, toneOf, hue, f1, f3 } = L;
   const pct = (v, dp = 2) => (isNum(v) === null ? DASH : F.pct(v, dp, true));
   const plot = (cls, tag = "div") => h(tag, { class: "lx-plot " + cls });
   const TONES = { white: "--white", ice: "--ice", violet: "--s-purple", grey: "--s-gray" };
@@ -140,7 +140,7 @@
         const v = isNum(r.dollar), w = v === null ? 0 : Math.max(1, Math.abs(v) / top * 50), sp = plot("mx-s", "span");
         if (r.vals && r.vals.length > 1) jobs.push(() => spark(sp, r.vals, { tone: "white", w: 1.2, k: 0.3, endTone: toneOf(r.chg), r: 1.8, top: 5, bottom: 5 }));
         return h("div", { class: "mx-r", role: "listitem", title: r.title || null }, h("b", null, r.k), h("span", { class: "mx-v" }, r.v), h("span", { class: "mx-d", "data-tone": toneOf(r.chg) }, r.c),
-          h("span", { class: "mx-b", "aria-hidden": "true" }, v === null ? null : h("i", { style: { left: f1(v < 0 ? 50 - w : 50) + "%", width: f1(w) + "%", "--k": (0.35 + 0.65 * Math.abs(v) / top).toFixed(2) } })), sp);
+          h("span", { class: "mx-b", "aria-hidden": "true" }, v === null ? null : h("i", { style: { left: f1(v < 0 ? 50 - w : 50) + "%", width: f1(w) + "%", "--k": f3(0.35 + 0.65 * Math.abs(v) / top) } })), sp);
       })));
     for (const j of jobs) j();
   }
@@ -241,7 +241,7 @@
         label: "Crypto, change",
         cells: rows.map((r) => {
           if (live(r.b)) return { k: r.name, tone: r.tone, v: k.px(r.b.close, r.dp), c: pct(r.b.chg24), t: toneOf(r.b.chg24), n: "24 h", title: r.name + ", read " + F.time(r.b.at) + "." };
-          return live(r.x) ? { k: r.name, tone: r.tone, v: k.px(r.x.last[1], r.dp), c: pct(r.x.chg1), t: toneOf(r.x.chg1), title: r.name + ", " + F.day(r.x.last[0]) + (isNum(r.x.rv21) === null ? "." : ". Realised volatility " + F.pct(r.x.rv21, 0) + ", 21 sessions.") } : lost(k, r.name, r.x, r.tone);
+          return live(r.x) ? { k: r.name, tone: r.tone, v: k.px(r.x.last[1], r.dp), c: pct(r.x.chg1), t: toneOf(r.x.chg1), title: r.name + ", " + F.day(r.x.last[0]) + (isNum(r.x.rv21) === null ? "." : ". Realised volatility over a month " + F.pct(r.x.rv21, 0) + ".") } : lost(k, r.name, r.x, r.tone);
         }),
       });
       const n = rows.find((r) => live(r.x));

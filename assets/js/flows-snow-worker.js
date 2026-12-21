@@ -18,7 +18,7 @@
     SPARK: 20, SPARK_RATE: 2.6, SPARK_LIFE_MIN: 0.5, SPARK_LIFE_SPAN: 0.5, SPARK_SIZE: 10, SPARK_A: 0.9, SPARK_SPRITE: 32, SPARK_MIN_H: 1.5,
     GRID: 12, LEDGES: 96,
     SLOW_MS: 45, PAUSE_MS: 250, WINDOW: 90, STRIKES: 2, SPRITE: 48,
-    FAR_AREA: 9000, FAR_SIZE: 0.72, FAR_SPEED: 0.55, FAR_ALPHA: 0.5,
+    FAR_AREA: 5600, FAR_SIZE: 0.86, FAR_SPEED: 0.6, FAR_ALPHA: 0.78,
   });
   const TAU = Math.PI * 2;
   const x = new Float32Array(L.MAX), y = new Float32Array(L.MAX), d = new Float32Array(L.MAX), vy = new Float32Array(L.MAX);
@@ -62,7 +62,8 @@
   const raf = typeof self.requestAnimationFrame === "function"
     ? (f) => self.requestAnimationFrame(f)
     : (f) => setTimeout(() => f(performance.now()), 16);
-  const countFor = (w, h) => Math.max(L.MIN, Math.min(L.MAX, Math.round((w * h) / (ground ? L.FAR_AREA : L.AREA_PER_FLAKE))));
+  const countFor = (w, h) => Math.max(L.MIN, Math.min(L.MAX, Math.round((w * h) / L.AREA_PER_FLAKE)));
+  const sparse = (w, h) => Math.max(L.MIN, Math.min(L.MAX, Math.round((w * h) / L.FAR_AREA)));
   const heroesFor = (w, h) => Math.max(L.HERO_MIN, Math.min(L.HERO_MAX, Math.round((w * h) / L.HERO_AREA)));
   const tint = (c, a) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")";
   const mix = (a, b, k) => [Math.round(a[0] + (b[0] - a[0]) * k), Math.round(a[1] + (b[1] - a[1]) * k), Math.round(a[2] + (b[2] - a[2]) * k)];
@@ -75,8 +76,9 @@
       const z = Math.pow((i + rand()) / n, L.DEPTH_POWER);
       x[i] = rand() * W;
       y[i] = rand() * (H + L.MARGIN) - L.MARGIN;
-      d[i] = 2 * (L.R_FAR + (L.R_NEAR - L.R_FAR) * z) * (ground ? L.FAR_SIZE : 1);
-      vy[i] = (L.V_FAR + (L.V_NEAR - L.V_FAR) * z) * (0.85 + 0.3 * rand()) * (ground ? L.FAR_SPEED : 1);
+      d[i] = 2 * (L.R_FAR + (L.R_NEAR - L.R_FAR) * z);
+      vy[i] = (L.V_FAR + (L.V_NEAR - L.V_FAR) * z) * (0.85 + 0.3 * rand());
+      if (ground) { d[i] *= L.FAR_SIZE; vy[i] *= L.FAR_SPEED; }
       sw[i] = L.SWAY_FAR + (L.SWAY_NEAR - L.SWAY_FAR) * z;
       fr[i] = (L.SWAY_HZ_MIN + L.SWAY_HZ_SPAN * rand()) * TAU;
       ph[i] = rand() * TAU;
@@ -85,11 +87,13 @@
     }
     for (let b = 0; b < per; b++) {
       start[b] = Math.round((n * b) / per);
-      level[b] = (L.A_FAR + (L.A_NEAR - L.A_FAR) * Math.pow((b + 0.5) / per, L.DEPTH_POWER)) * (ground ? L.FAR_ALPHA : 1);
+      level[b] = L.A_FAR + (L.A_NEAR - L.A_FAR) * Math.pow((b + 0.5) / per, L.DEPTH_POWER);
+      if (ground) level[b] *= L.FAR_ALPHA;
     }
     start[per] = n;
     near = n - far;
-    heroes = ground ? 0 : heroesFor(W, H);
+    heroes = heroesFor(W, H);
+    if (ground) heroes = 0;
     for (let i = 0; i < heroes; i++) {
       hx[i] = rand() * W;
       hy[i] = rand() * H;
@@ -342,7 +346,7 @@
     canvas.width = Math.max(1, Math.round(W * K));
     canvas.height = Math.max(1, Math.round(H * K));
     ctx.setTransform(K, 0, 0, K, 0, 0);
-    const want = countFor(W, H);
+    const want = ground ? sparse(W, H) : countFor(W, H);
     if (n === 0 || Math.abs(want - n) > n * 0.25) scatter(want);
     index();
   }

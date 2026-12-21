@@ -609,7 +609,7 @@
       if (!M.fundsOn) return "";
       if (M.basis === "flagged") return "Flagged windows";
       if (!M.funds) return "";
-      const read = M.funds.readAt && F.when(M.funds.readAt, Date.now()) ? MID + "read " + F.when(M.funds.readAt, Date.now()) : "";
+      const near = LF && M.funds.session ? Date.parse(M.funds.session + "T12:00:00Z") : Date.now(), read = M.funds.readAt && F.when(M.funds.readAt, near) ? MID + "read " + F.when(M.funds.readAt, near) : "";
       return (M.funds.previous ? "Previous session" : "Session") + MID + (LF ? F.day(M.funds.session) : M.funds.session) + read;
     };
     const srcText = (x) => x.src.map((k) => SRC_WORD[k] || k).join(" and ");
@@ -731,7 +731,14 @@
       tables.replaceChildren(classes, nameT);
     }
 
-    const barOf = (v, top) => (isNum(v) && isNum(top) && top !== 0 ? { "--w": Math.min(1, Math.abs(v / top)).toFixed(4) } : null);
+    const barOf = (v, top) => (isNum(v) && isNum(top) && top !== 0 ? { "--w": String(Math.min(1, Math.abs(v / top))) } : null);
+    const tall = () => Boolean(LF) && W < 640;
+    const under = (t) => {
+      if (!tall()) return null;
+      const list = (t.sess && Array.isArray(t.sess.tickers) ? t.sess.tickers.filter((x) => x.r && isNum(x.prem)) : t.nameList || []).slice().sort((a, b) => b.prem - a.prem).slice(0, 4).map((x) => x.t);
+      const net = valueOf(t, "lean");
+      return [h("span", { class: "mk-fl-u" }, list.length > 1 ? list.join("  ") : groupOf(t).label), h("span", { class: "mk-fl-n" }, isNum(net) ? "net " + moneyS(net) : "")];
+    };
 
     function paintSessionSide(rowsFit) {
       const rowsN = Math.max(3, rowsFit);
@@ -768,7 +775,7 @@
       const list = h("ol", { class: "mk-fl-list" });
       ordered.slice(0, rowsR).forEach((t) => {
         const v = valueOf(t, measure);
-        list.append(h("li", { "data-lean": t.lean ? t.lean.cat : "none", style: barOf(v, rank.length ? valueOf(rank[0], measure) : null) }, h("button", { type: "button", class: "mk-fl-pick", "data-id": t.id, onclick: () => select(t) }, nameOf(t)), h("span", { class: "mk-fl-v", title: isNum(v) ? null : whyNull(t, measure) }, !isNum(v) ? DASH : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, isNum(t.share) ? F.pct(t.share, 0) : DASH)));
+        list.append(h("li", { "data-lean": t.lean ? t.lean.cat : "none", style: barOf(v, rank.length ? valueOf(rank[0], measure) : null) }, h("button", { type: "button", class: "mk-fl-pick", "data-id": t.id, onclick: () => select(t) }, nameOf(t)), h("span", { class: "mk-fl-v", title: isNum(v) ? null : whyNull(t, measure) }, !isNum(v) ? DASH : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, isNum(t.share) ? F.pct(t.share, 0) : DASH), under(t)));
       });
       side.append(list);
       const left = M.tiles.length - Math.min(rowsR, ordered.length);
@@ -799,7 +806,7 @@
       const list = h("ol", { class: "mk-fl-list" });
       rows.slice(0, rowsR).forEach((t) => {
         const v = valueOf(t, measure);
-        list.append(h("li", { "data-lean": t.lean ? t.lean.cat : "none", style: barOf(v, rank.length ? valueOf(rank[0], measure) : null) }, h("button", { type: "button", class: "mk-fl-pick", "data-id": t.id, onclick: () => select(t) }, nameOf(t)), h("span", { class: "mk-fl-v", title: isNum(v) ? null : whyNull(t, measure) }, !isNum(v) ? (t.n ? DASH : "none flagged") : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, isNum(t.share) ? F.pct(t.share, 0) : DASH)));
+        list.append(h("li", { "data-lean": t.lean ? t.lean.cat : "none", style: barOf(v, rank.length ? valueOf(rank[0], measure) : null) }, h("button", { type: "button", class: "mk-fl-pick", "data-id": t.id, onclick: () => select(t) }, nameOf(t)), h("span", { class: "mk-fl-v", title: isNum(v) ? null : whyNull(t, measure) }, !isNum(v) ? (t.n ? DASH : "none flagged") : measure === "volume" ? F.num(v) : measure === "lean" ? moneyS(v) : money(v)), h("span", { class: "mk-fl-p" }, isNum(t.share) ? F.pct(t.share, 0) : DASH), under(t)));
       });
       side.append(list);
       const left = rows.length - Math.min(rowsR, rows.length);
@@ -1105,7 +1112,7 @@
       });
     }
 
-    const sideRows = () => (LF ? Math.floor(((side.clientHeight || main.clientHeight) - (W < 640 ? 22 : 46)) / 27) : Math.floor((stage.clientHeight - 74) / 31));
+    const sideRows = () => (LF ? Math.floor(((side.clientHeight || main.clientHeight) - (W < 640 ? 0 : 46)) / (W < 640 ? 44 : 27)) : Math.floor((stage.clientHeight - 74) / 31));
     function relayout() {
       if (!M) return;
       size();

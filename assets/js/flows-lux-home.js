@@ -4,7 +4,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxHome) return;
   const { h, s, F, isNum, DASH, fmtSigned } = UI;
-  const { stage, svgIn, beam, point, smooth, fig, rule, spark, spectrum, toneOf, hue, hot, clamp, f1, fade, nextId } = L;
+  const { stage, svgIn, beam, point, smooth, fig, rule, spark, spectrum, toneOf, hue, hot, clamp, f1, f3, fade, nextId } = L;
   const pct1 = (v) => F.pct(v, 1, true);
   const roomy = () => window.innerWidth >= 2000 && window.innerHeight >= 1100;
 
@@ -50,7 +50,7 @@
 
   const track = (host, values, up, label) => spark(host, values, { tone: "white", w: 1.15, k: 0.3, endTone: up ? "up" : "down", r: 1.8, right: 4, top: 4, bottom: 4, label });
 
-  function sectors(mod, rows, peakSaid) {
+  function sectors(mod, rows) {
     const f = face(mod, "lean");
     f.replaceChildren();
     const host = h("div", { class: "lx-plot hm-emit" });
@@ -74,14 +74,13 @@
           const id = nextId("s"), defs = svg.querySelector("defs") || s("defs", null, svg);
           const lg = s("linearGradient", { id, x1: 0, x2: 0, y1: up ? 1 : 0, y2: up ? 0 : 1 }, defs);
           s("stop", { offset: 0, "stop-color": hue(tone), "stop-opacity": 0.03 }, lg);
-          s("stop", { offset: 1, "stop-color": hue(tone), "stop-opacity": (0.16 + 0.34 * k).toFixed(3) }, lg);
+          s("stop", { offset: 1, "stop-color": hue(tone), "stop-opacity": f3(0.16 + 0.34 * k) }, lg);
           s("rect", { x: f1(cx - bw / 2), y: f1(Math.min(y, zero)), width: f1(bw), height: f1(Math.abs(y - zero)), fill: `url(#${id})` }, g);
         }
         beam(g, `M${f1(cx - bw / 2)} ${f1(y)}H${f1(cx + bw / 2)}`, { tone, w: 1.6, k: 0.25 + 0.75 * k, cap: "butt" });
         s("text", { class: "lx-tx-" + (tone === "flat" ? "2" : tone), x: f1(cx), y: f1(up ? y - 6 : y + 13), "text-anchor": "middle", text: r.short }, g);
       });
     });
-    void peakSaid;
   }
 
   const TENORS = [["v1", 1], ["v5", 5], ["v7", 7], ["v14", 14], ["v30", 30], ["v60", 60], ["v90", 90], ["v180", 180], ["v365", 365]];
@@ -165,7 +164,7 @@
       const w = clamp(r.im / top, 0.04, 1) * 100;
       list.append(h("a", { class: "hm-ap-r", role: "listitem", href: "/flows/ticker/?t=" + encodeURIComponent(r.t), "aria-label": r.t + " reports " + said + ", options imply " + F.pct(r.im, 1) + " either way" },
         h("span", { class: "hm-ap-d" }, first ? said : ""), h("b", { class: "hm-ap-t" }, r.t),
-        h("span", { class: "hm-ap-b", "aria-hidden": "true" }, h("i", { style: { width: f1(w) + "%", "--k": (0.25 + 0.75 * r.im / top).toFixed(2) } })),
+        h("span", { class: "hm-ap-b", "aria-hidden": "true" }, h("i", { style: { width: f1(w) + "%", "--k": f3(0.25 + 0.75 * r.im / top) } })),
         h("span", { class: "hm-ap-v" }, "\u00b1" + F.pct(r.im, 1))));
     });
   }
@@ -230,11 +229,40 @@
       point(svg, e[0], e[1], { tone: "white", r: 2.4, k: 1 });
       const close = shown.filter((q) => q.close !== null).pop().close, end = !wide;
       const near = pts.filter((q) => q[0] > W - 86).map((q) => q[1]), over = Math.min(...near) - 8, under = Math.max(...near) + 15;
-      s("text", { class: "lx-tx-1", x: end ? W - 14 : e[0] + 9, y: f1(!end ? e[1] + 4 : over > 28 ? over : under), "text-anchor": end ? "end" : "start", text: m.index.label.split(" ")[0] + " " + F.px(close, 2) }, svg);
+      const name = m.index.label.split(" ")[0] + " close";
+      if (end) {
+        const g = s("text", { class: "lx-tx-1", x: W - 14, y: f1(over > 28 ? over : under), "text-anchor": "end" }, svg);
+        s("tspan", { class: "lx-tx-2", text: name + " " }, g);
+        s("tspan", { text: F.px(close, 2) }, g);
+      } else {
+        s("text", { class: "lx-tx-3", x: f1(e[0] + 9), y: f1(e[1] - 3), text: name }, svg);
+        s("text", { class: "lx-tx-1", x: f1(e[0] + 9), y: f1(e[1] + 11), text: F.px(close, 2) }, svg);
+      }
     }
     const at = cur - off;
     if (at >= 0 && at < n) s("path", { class: "lx-rule-r", d: `M${x(at) + bw / 2} ${top - 6}V${bottom}` }, svg);
     return { n: m.days.length, at: (px) => clamp(off + Math.floor((px - x0) / pitch), off, m.days.length - 1) };
+  }
+
+  function split(mod, rows, floor) {
+    if (!mod) return;
+    const sum = { up: 0, down: 0, flat: 0 };
+    for (const r of Array.isArray(rows) ? rows : []) {
+      const x = r && (r.cp === "C" || r.cp === "P") ? F.askSplit(r) : null;
+      if (!x) continue;
+      sum.up += r.cp === "C" ? x.ask : x.bid;
+      sum.down += r.cp === "C" ? x.bid : x.ask;
+      sum.flat += x.none;
+    }
+    const all = sum.up + sum.down + sum.flat;
+    if (!(all > 0)) { plain(mod); return; }
+    const top = Math.max(sum.up, sum.down, sum.flat);
+    face(mod, "net").replaceChildren(
+      h("div", { class: "lx-lead" }, fig((floor ? "\u2265" : "") + F.money(all), { size: "m" }), h("span", { class: "lx-lead-k" }, "flagged premium")),
+      h("div", { class: "lx-fam is-split", role: "list", "aria-label": "Flagged premium by lean" }, [["Bullish", "up"], ["Bearish", "down"], ["No side", "flat"]].map(([k, tone]) => h("span", { class: "lx-fam-r", role: "listitem" },
+        h("span", { class: "lx-fam-k" }, k),
+        h("span", { class: "lx-fam-b", "aria-hidden": "true" }, h("i", { "data-tone": tone, style: { left: "0", width: f1(Math.max(1, 100 * sum[tone] / top)) + "%", "--k": tone === "flat" ? "0.4" : f3(0.4 + 0.6 * sum[tone] / top) } })),
+        h("span", { class: "lx-fam-v" }, F.money(sum[tone]))))));
   }
 
   const LINE = ["SPY", "QQQ", "IWM", "GLD", "SLV"];
@@ -265,5 +293,19 @@
     }
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxHome: Object.freeze({ daily, kpis, sectors, vol, changed, reporting, near, line, track, headRow, fig, plain, roomy }) }));
+  const ISO = /\b20\d\d-\d\d-\d\d\b/g;
+  function dated(box) {
+    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const t = n.data.replace(ISO, (d) => F.day(d));
+      if (t !== n.data) n.data = t;
+    }
+  }
+  const verdict = document.getElementById("hmVerdict");
+  if (verdict) {
+    dated(verdict);
+    new MutationObserver(() => dated(verdict)).observe(verdict, { childList: true, characterData: true, subtree: true });
+  }
+
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxHome: Object.freeze({ daily, kpis, sectors, vol, changed, reporting, near, split, line, track, headRow, fig, plain, roomy }) }));
 })();

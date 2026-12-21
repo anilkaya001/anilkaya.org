@@ -102,6 +102,8 @@
       for (let i = a; i < z; i++) if (rk[i].r <= L) n++;
       if (n <= room) { level = L; break; }
     }
+    const marks = (L) => { let n = 0; for (let i = a; i < z; i++) if (rk[i].r <= L) n++; return n; };
+    while (level < 4 && marks(level) < 2) level++;
     const out = [];
     const far = (x) => out.every((t) => Math.abs(t.x - x) >= GEO.GAP);
     for (let r = 0; r <= level; r++) {

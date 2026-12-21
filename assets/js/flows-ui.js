@@ -341,7 +341,12 @@
     stamp: (v) => { const d = trt(v); return d ? ymd(d) + " " + hhmm(d) + " TRT" : null; },
     trtDay: (v) => { const d = trt(v); return d ? ymd(d) : null; },
     etDay: (v) => { const t = instant(v); return t === null ? null : nyClock(new Date(t)).date; },
-    when: (v, now) => { const d = trt(v), n = trt(now); return d ? (n && ymd(n) === ymd(d) ? "" : ymd(d) + " ") + hhmm(d) + " TRT" : null; },
+    when: (v, now) => {
+      const d = trt(v), n = trt(now);
+      if (!d) return null;
+      const a = ymd(d), b = n ? ymd(n) : "", short = typeof document === "object" && document.body?.dataset?.lux && a.slice(0, 4) === b.slice(0, 4);
+      return (a === b ? "" : (short ? F.day(a) : a) + " ") + hhmm(d) + " TRT";
+    },
     axis: (v, day) => { const t = instant(v), b = dayAt(day); return t === null || b === null ? null : Math.floor((t + TRT_MS - b) / 6e4); },
     tick: (m) => { if (typeof m !== "number" || !Number.isFinite(m)) return null; const n = ((Math.floor(m) % 1440) + 1440) % 1440; return two(Math.floor(n / 60)) + ":" + two(n % 60); },
     open: (day) => (dayAt(day) === null ? null : 1470 - nyClock(new Date(day + "T12:00:00Z")).mins),

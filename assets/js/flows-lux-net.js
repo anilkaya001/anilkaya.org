@@ -10,7 +10,7 @@
   const CAPS = { lean: ["Sector", "Side", "Name", "Lean"], dte: ["Sector", "Side", "Name", "Expiry"] };
   const SHORT = { "Consumer Discretionary": "Discretionary", "Communication Services": "Comms", "Information Technology": "Technology", "Consumer Staples": "Staples", "Basic Materials": "Materials", "Financial Services": "Financials", "Consumer Cyclical": "Cyclical", "Consumer Defensive": "Defensive" };
   const money = (v) => F.money(v);
-  const share = (v) => (v > 0 && v < 0.005 ? "<1%" : Math.round(v * 100) + "%");
+  const share = (v) => F.pct(v, 0);
   const nameOf = (n, tight) => (tight && n.layer === 1 ? n.short : tight && n.id === "n:~" ? "Other" : n.layer === 0 ? SHORT[n.full || n.label] || n.label : n.layer === 1 ? n.label.replace(" \u00b7 ", ", ") : n.label);
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -123,6 +123,7 @@
     const byId = (id) => (G && G.nodes.get(id) ? G.nodes.get(id).n : null);
     function say() {
       const n = byId(hot || sel);
+      meta.toggleAttribute("data-rest", !n);
       if (!n) { meta.textContent = money(M.total) + " sided of " + money(M.flagged) + " flagged"; return; }
       const flow = M.edges[n.layer ? n.layer - 1 : 0].filter((e) => (n.layer ? e.b : e.a) === n.id).sort((a, b) => b.v - a.v)[0];
       const other = flow ? byId(n.layer ? flow.a : flow.b) : null;
@@ -143,6 +144,7 @@
       }));
       const focus = tags.contains(document.activeElement) ? document.activeElement.dataset.id : null;
       tags.dataset.vert = vert ? "" : "no";
+      tags.toggleAttribute("data-tight", !vert && W < 530);
       tags.replaceChildren(...[...G.nodes.values()].map((q) => {
         const { n, i } = q, mid = (q.c0 + q.c1) / 2, tone = n.lean === "bull" ? "up" : n.lean === "bear" ? "down" : null;
         const style = vert
