@@ -517,6 +517,11 @@ async function scatter(browser, o) {
   await page.selectOption("#scAxX", "si");
   await quiet(page);
   b.must((await about()).label.includes("Short interest along the foot"), "an axis can be changed");
+  await page.selectOption("#scAxY", "si");
+  await quiet(page);
+  b.must((await about()).label.includes("IV percentile along the foot and Short interest up the side"), "naming the other axis's measure turns the picture round, never a measure against itself");
+  await page.selectOption("#scAxY", "ivp");
+  await quiet(page);
   await page.selectOption("#scAxX", "vrp");
   await page.mouse.dblclick(L + 52 + (W - 66) * 0.5, T + 8 + (H - 34) * 0.12);
   await quiet(page);
@@ -678,7 +683,7 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
     const small = size[0] < 768, s = await openScreen(browser, { ...o, world: WORLD, size, hash, design, touch: small }), { page } = s, name = `${size.join("x")}${design ? ", design 2" : ""}${hash ? ", filtered" : ""}`;
     await page.waitForTimeout(250);
     if (!hash) { await page.evaluate(() => { document.getElementById("scT").focus(); }); await page.keyboard.press("ArrowDown"); await quiet(page); }
-    const got = await page.evaluate(([ok, wide]) => {
+    const look = () => page.evaluate(([ok, wide]) => {
       const out = [], doc = document.documentElement, sc = document.getElementById("sc").getBoundingClientRect(), vis = (e) => e.offsetWidth && e.offsetHeight && getComputedStyle(e).visibility !== "hidden";
       if (doc.scrollHeight > innerHeight + 1) out.push(`the page scrolls: ${doc.scrollHeight} of ${innerHeight}`);
       if (doc.scrollWidth > innerWidth + 1) out.push(`the page is ${doc.scrollWidth} wide`);
@@ -687,7 +692,12 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
         if (!vis(e) || !(e instanceof HTMLElement) || e.closest("dialog:not([open])") || e.closest(".visually-hidden")) continue;
         const c = getComputedStyle(e), leaf = [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
         if (leaf && !e.matches(ok) && c.overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1) out.push(`cut: ${e.className || e.tagName} "${e.textContent.slice(0, 26)}" ${e.scrollWidth} in ${e.clientWidth}`);
+        if (leaf && c.overflowY === "hidden" && e.clientHeight > 1 && e.scrollHeight > e.clientHeight) out.push(`cut below: ${e.className || e.tagName} "${e.textContent.slice(0, 26)}" ${e.scrollHeight} in ${e.clientHeight}`);
         if (leaf && c.textOverflow === "ellipsis" && e.matches(".sc-mn, .sc-mu") && e.scrollWidth > e.clientWidth) out.push(`cut name: ${e.textContent}`);
+      }
+      for (const x of document.querySelectorAll(".sc-x")) {
+        const l = [...x.children].map((t) => [t.textContent, t.getBoundingClientRect()]).filter(([, r]) => r.width);
+        l.forEach(([t, r], i) => { if (i && r.left < l[i - 1][1].right + 2) out.push(`${x.closest(".sc-m").dataset.k}: ${l[i - 1][0]} touches ${t}`); });
       }
       const pane = (id) => { const e = document.getElementById(id); return vis(e) ? e.getBoundingClientRect() : null; }, R = pane("scRail"), M = pane("scMain"), P = pane("scPeek");
       if (R && M && R.right > M.left) out.push("the rail runs over the table");
@@ -700,8 +710,23 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
       for (let i = 0; i < line.length; i++) for (let j = i + 1; j < line.length; j++) { const [p, x] = line[i], [q, y] = line[j]; if (x.width && y.width && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1 && innerWidth >= 768) out.push(`${p} runs over ${q}`); }
       return [...new Set(out)].slice(0, 8);
     }, [CLIP_OK, Boolean(hash)]);
-    b.same(got, [], name);
-    b.must(await page.evaluate((w) => (w >= 1360) === Boolean(document.getElementById("scPeek").offsetWidth), size[0]), `${name}: the peek stands beside the table only on a wide screen`);
+    b.same(await look(), [], name);
+    const beside = () => page.evaluate(() => { const m = document.querySelector(".flows-main"), c = getComputedStyle(m), room = m.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), on = Boolean(document.getElementById("scPeek").offsetWidth); return [on, innerWidth >= 1360 && room >= 1040, Math.round(room)]; });
+    const [on, due, room] = await beside();
+    b.must(on === due, `${name}: the peek stands beside the table only where there is room, ${room} px`);
+    if (hash && size[0] >= 1200) {
+      await page.evaluate(() => document.body.classList.add("has-dock-open"));
+      await page.waitForTimeout(250);
+      b.same(await look(), [], `${name}, with the dock open`);
+      const [on2, due2, left] = await beside();
+      b.must(on2 === due2 && left < room, `${name}: with the dock open the page keeps to the ${left} px it has`);
+      await page.evaluate(() => { location.hash = "q=IV+percentile+under+50"; });
+      await counted(page, namesOf("IV percentile under 50").length, b.bad, `${name}: a changed address`);
+      await quiet(page);
+      const slim = await page.evaluate(() => { const r = document.getElementById("scRows"); return [r.scrollWidth <= r.clientWidth, [...document.querySelectorAll("#scHead [data-k]")].map((h) => h.dataset.k)]; });
+      b.must(slim[0] && ["t", "ivp", "mcap"].every((k) => slim[1].includes(k)), `${name}: the filtered and the sorted measure stand whole beside the dock, not ${slim}`);
+      if (!due2) { await page.focus("#scT"); await page.keyboard.press("ArrowDown"); await page.keyboard.press(" "); await quiet(page); b.must((await stateOf(page)).sheet, `${name}: Space then peeks in a sheet`); }
+    }
     b.same(s.errors, [], `${name}: no page error`);
     await s.ctx.close();
   }

@@ -3,7 +3,7 @@
   const UI = window.FlowsUI, K = UI && UI.screenKit;
   if (!K) return;
 
-  const GONE = 10, HEAD = 2, EDGE = 2.5;
+  const GONE = 10, HEAD = 2, EDGE = 2.5, APART = 36;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   K.parts.rail = (ctx) => {
@@ -80,7 +80,7 @@
     }
 
     function ticks(r) {
-      const list = K.ticksOf(r.col.axis, r.m, r.w < 150 ? 0.32 : 0.24);
+      const list = K.ticksOf(r.col.axis, r.m, APART / Math.max(APART, r.w - GONE));
       r.ticks.replaceChildren(...list.map((t) => {
         const s = UI.h("span", { "data-end": t.p < 0.06 ? "l" : t.p > 0.94 ? "r" : null }, ctx.tick(r.k, t.c));
         s.style.setProperty("--p", t.p.toPrecision(4));

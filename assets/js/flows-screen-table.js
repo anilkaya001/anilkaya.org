@@ -28,13 +28,15 @@
         const own = (k) => K.measureOf(k) && k !== "px" && k !== "chg", lead = [ctx.state.sort[0].k, ...play].find(own) || "mcap";
         return [{ id: "name", w: 0, grow: true }, { id: "m", k: lead, w: 88, play: true }, { id: "m", k: "chg", w: 70 }];
       }
-      const measured = play.filter((k) => k !== "px" && k !== "chg"), base = W - PAD - WIDE.name - WIDE.px - WIDE.chg;
+      const measured = play.filter((k) => k !== "px" && k !== "chg"), bare = W - PAD - WIDE.name, tight = (w) => w < measured.length * WIDE.least;
+      const px = play.includes("px") || !tight(bare - WIDE.px - WIDE.chg), chg = px || play.includes("chg") || !tight(bare - WIDE.chg), base = bare - (px ? WIDE.px : 0) - (chg ? WIDE.chg : 0);
       const m = base - measured.length * WIDE.m > WIDE.nm ? WIDE.m : WIDE.least, room = base - measured.length * m, whole = room > WIDE.nm, some = room > WIDE.some && !unnamed();
       const list = [{ id: "name", w: WIDE.name, grow: !some }];
       let left = room;
       if (some) { list.push({ id: "nm", w: Math.min(WIDE.nm, room), grow: true }); left -= WIDE.nm; }
       if (left > WIDE.sec && !ctx.oneSector()) { list.push({ id: "sec", w: WIDE.sec }); left -= WIDE.sec; }
-      list.push({ id: "m", k: "px", w: WIDE.px, play: play.includes("px") }, { id: "m", k: "chg", w: WIDE.chg, play: play.includes("chg") });
+      if (px) list.push({ id: "m", k: "px", w: WIDE.px, play: play.includes("px") });
+      if (chg) list.push({ id: "m", k: "chg", w: WIDE.chg, play: play.includes("chg") });
       if (live && left > WIDE.live) { list.push({ id: "live", w: WIDE.live }); left -= WIDE.live; }
       for (const k of measured) list.push({ id: "m", k, w: m, play: true });
       let more = whole || unnamed() ? Math.floor((left - (W > 1200 ? 90 : W > 900 ? 40 : 0)) / m) : 0;

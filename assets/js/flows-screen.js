@@ -5,7 +5,7 @@
 
   const $ = (id) => document.getElementById(id);
   const { h, F } = UI;
-  const COOKIE = "fx_screen", KEEP = 900, SMALL = window.matchMedia("(max-width: 767.98px)"), PEEK = window.matchMedia("(min-width: 1360px)");
+  const COOKIE = "fx_screen", KEEP = 900, SMALL = window.matchMedia("(max-width: 767.98px)");
   const UNIT = { usd: "$", cap: "$", pct: "%", vol: "% a year", pts: "vol pts", tpts: "points", bp: "bp", adv: "% of volume", advx: "\u00d7 volume", x: "\u00d7", rx: "\u00d7", pctl: "of 100", idx: "of 100", sess: "sessions", days: "days", tday: "typical days" };
   const FIRST = [{ k: "mcap", d: -1 }];
   const FIELDS = { t: "Ticker", nm: "Company", sec: "Sector" };
@@ -13,12 +13,12 @@
 
   const state = { filters: [], draft: [], sort: FIRST.slice(), pins: [], focus: -1, x: "vrp", y: "ivp", map: false, screen: null };
   const texts = new Map(), plain = new Map();
-  let held = null, dragging = false, late = 0, frame = 0, order = null, ordered = "", live = null, universe = null, sheet = null, tickers = null, shaped = null, shapedAt = -1;
+  let held = null, dragging = false, late = 0, frame = 0, order = null, ordered = "", live = null, universe = null, sheet = null, tickers = null, shaped = null, shapedAt = -1, beside = $("scPeek").offsetWidth > 0;
 
   const ctx = {
     $, root, state, S: null, run: null, links: null, linkState: "idle", stamp: 0, nameMark: 0, liveMark: 0, kin: K.KIN,
     phone: () => SMALL.matches,
-    peekShown: () => PEEK.matches,
+    peekShown: () => beside,
     busy: () => dragging,
     filters: () => shown,
     boundOf(k) { const at = shown.findIndex((f) => f.k === k); return at < 0 || !ctx.run.applied[at] ? null : ctx.run.bounds[at]; },
@@ -311,7 +311,7 @@
     typed();
     if (!o.more) shut();
   }
-  function show(i) { ask(true); waits.push(() => { focus(i); table.reveal(i); if (!PEEK.matches) peek(true); }); }
+  function show(i) { ask(true); waits.push(() => { focus(i); table.reveal(i); if (!beside) peek(true); }); }
 
   $("scQ").addEventListener("input", typed);
   $("scQ").addEventListener("focus", () => { if ($("scQ").value) typed(); });
@@ -440,11 +440,17 @@
   $("scSheet").addEventListener("click", (e) => { if (e.target === $("scSheet")) $("scSheet").close(); });
   $("scMeas").addEventListener("click", () => openSheet("rail", "Measures"));
   function peek(force) {
-    if (!force || PEEK.matches || !ctx.S) return;
+    if (!force || beside || !ctx.S) return;
     openSheet("peek", "");
   }
-  function seat() { if (PEEK.matches && !sheet) { const a = $("scPeek"); if (!a.contains(pane.node)) a.replaceChildren(pane.node); if (ctx.S) pane.paint(); } }
-  PEEK.addEventListener("change", () => { if (PEEK.matches && sheet === "peek") $("scSheet").close(); seat(); });
+  function seat() { if (beside && !sheet) { const a = $("scPeek"); if (!a.contains(pane.node)) a.replaceChildren(pane.node); if (ctx.S) pane.paint(); } }
+  new ResizeObserver(() => {
+    const on = $("scPeek").offsetWidth > 0;
+    if (on === beside) return;
+    beside = on;
+    if (on && sheet === "peek") $("scSheet").close();
+    seat();
+  }).observe($("scPeek"));
 
   const row = (title, sub, end, on) => { const b = h("button", { type: "button", class: "ui-exp-i sc-row" }, h("span", null, h("b", null, title), sub ? h("small", null, sub) : null), end === null ? null : h("em", null, end)); b.addEventListener("click", () => { UI.closeInfo(); on(); }); return b; };
   $("scNamed").addEventListener("click", (e) => {

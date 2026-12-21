@@ -17,11 +17,15 @@
         const list = K.MEASURES.filter((m) => m.g === g && K.columnOf(ctx.S, m.k).open);
         if (list.length) el.append(h("optgroup", { label }, ...list.map((m) => h("option", { value: m.k }, m.label))));
       }
-      el.addEventListener("change", () => { hover = -1; ctx.axes(side === "X" ? el.value : ctx.state.x, side === "Y" ? el.value : ctx.state.y); });
+      el.addEventListener("change", () => {
+        const { x, y } = ctx.state, k = el.value;
+        hover = -1;
+        if (side === "X") ctx.axes(k, k === y ? x : y); else ctx.axes(k === x ? y : x, k);
+      });
       return el;
     };
     const sy = axisSelect("Y", "Measure up the side"), sx = axisSelect("X", "Measure along the foot");
-    const swap = h("button", { type: "button", class: "sc-link", onclick: () => ctx.axes(ctx.state.y, ctx.state.x) }, "Swap");
+    const swap = h("button", { type: "button", class: "sc-link sc-swap", onclick: () => ctx.axes(ctx.state.y, ctx.state.x) }, "Swap");
     const said = h("p", { class: "sc-ms-n", title: "Rank correlation of the names that pass every filter" }), canvas = h("canvas", { role: "img", id: "scMapC" }), plot = h("div", { class: "sc-plot" }, canvas);
     const held = (el) => { const v = UI.s("svg", { viewBox: "0 0 8 8", "aria-hidden": "true" }); v.append(UI.s("path", { d: "M1 2.5h6L4 6.5z" })); return h("span", { class: "ui-tag sc-sl" }, el, v); };
     host.replaceChildren(h("div", { class: "sc-mh" }, held(sy), h("span", { class: "sc-vs" }, "against"), held(sx), swap, said), plot);
@@ -37,7 +41,7 @@
       return p;
     }
     const px = (p) => LEFT + p * (w - LEFT - RIGHT), py = (p) => TOP + (1 - p) * (high - TOP - FOOT);
-    const inks = () => { const s = getComputedStyle(ctx.root), of = (n) => s.getPropertyValue(n).trim(); return { on: of("--sc-on"), pick: of("--sc-pick"), out: of("--sc-out"), mid: of("--sc-line"), text: of("--sc-text"), dim: of("--sc-dim"), soft: of("--sc-soft"), wash: of("--sc-wash"), halo: of("--sc-halo"), font: getComputedStyle(host).fontFamily }; };
+    const inks = () => { const s = getComputedStyle(ctx.root), of = (n) => s.getPropertyValue(n).trim(); return { on: of("--sc-on"), pick: of("--sc-pick"), out: of("--sc-out"), mid: of("--sc-line"), text: of("--sc-text"), dim: of("--sc-dim"), soft: of("--sc-soft"), wash: of("--sc-wash"), halo: of("--sc-halo"), font: `${of("--fs-micro")} ${getComputedStyle(host).fontFamily}` }; };
 
     function rankLink(rows, a, b) {
       const both = [...rows].filter((i) => a[i] === a[i] && b[i] === b[i]), n = both.length;
@@ -62,7 +66,7 @@
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, w, high);
-      g.font = `400 10.5px ${ink.font}`;
+      g.font = `400 ${ink.font}`;
       g.lineWidth = 1;
       g.strokeStyle = ink.mid;
       g.fillStyle = ink.dim;
@@ -103,7 +107,7 @@
 
     function labels(g, X, Y, seen) {
       const { S, run, state } = ctx, taken = [], most = Math.round(clamp((w * high) / 16000, 6, 34));
-      g.font = `600 10.5px ${ink.font}`;
+      g.font = `600 ${ink.font}`;
       g.textBaseline = "middle";
       g.textAlign = "left";
       const put = (i, sure) => {
