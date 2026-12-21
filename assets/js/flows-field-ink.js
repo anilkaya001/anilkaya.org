@@ -34,7 +34,7 @@
   }
 
   function draw(c, S) {
-    const v = S.v, { W, H } = v, small = S.small, big = W >= 2000, lens = S.lensNow, L = levels(v.z), items = [], blocked = S.rects.map((r) => ({ ...r })), f = S.field, spot = S.spot, look = S.look;
+    const v = S.v, { W, H } = v, small = S.small, big = W >= 2000, lens = S.lensNow, L = levels(v.z), items = [], blocked = S.rects.map((r) => ({ ...r })), f = S.field, spot = S.spot, look = S.sure, rad = S.look.rad;
     c.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
     c.clearRect(0, 0, W, H);
     c.textBaseline = "alphabetic";
@@ -47,19 +47,19 @@
       c.fillText(text, x, y);
       c.globalAlpha = 1;
     };
-    const X = (i) => v.toX(spot.x[i]), Y = (i) => v.toY(spot.y[i]), R = (i) => Math.max(S.min, look.rad[i] * v.k), inside = (i, pad) => { const x = X(i), y = Y(i); return x > -pad && y > -pad && x < W + pad && y < H + pad; };
+    const X = (i) => v.toX(spot.x[i]), Y = (i) => v.toY(spot.y[i]), R = (i) => Math.max(S.min, rad[i] * v.k), inside = (i, pad) => { const x = X(i), y = Y(i); return x > -pad && y > -pad && x < W + pad && y < H + pad; };
     const kin = S.sel >= 0 ? new Set([S.sel, ...f.partners[S.sel].map(([j]) => j)]) : null;
 
     const tickerItem = (i, prio) => {
-      const r = R(i), near = L.near > 0.5 || i === S.sel || i === S.hover, value = S.values[i], shown = S.shown(i);
+      const r = R(i), near = L.near > 0.5 || i === S.sel || i === S.hover, full = near && (!kin || kin.has(i) || i === S.hover), value = S.values[i], shown = S.shown(i);
       const fs = near ? (big ? 14 : 13) : small ? 11 : big ? 13 : 12, head = S.font(600, fs), line = S.font(500, fs - (near ? 1 : 0.5)), t = f.t[i], first = near ? "" : shown;
-      const second = near ? [real(S.px[i]) ? F.px(S.px[i]) : "", real(S.chg[i]) ? F.pct(S.chg[i], 2, true) : ""].filter(Boolean).join("  ") : "";
+      const second = full ? [real(S.px[i]) ? F.px(S.px[i]) : "", real(S.chg[i]) ? F.pct(S.chg[i], 2, true) : ""].filter(Boolean).join("  ") : "";
       const w0 = width(c, head, t), w1 = first ? width(c, line, first) + 5 : 0, w2 = second ? width(c, line, second) : 0, w = Math.max(w0 + w1, w2), hgt = second ? fs * 2 + 5 : fs + 3, x = X(i), y = Y(i), card = i === S.figure && L.near > 0.02, g = card ? ringOf(r) + 46 : r + (i === S.sel || i === S.hover ? 11 : 4), gy = card ? ringOf(r) + 22 : g;
       return {
-        key: "t" + i, kind: "name", i, prio, w, h: hgt, near,
-        at: [...(card ? [[x - w / 2, y - gy - hgt]] : []), [x + g, y - hgt / 2], [x - g - w, y - hgt / 2], [x - w / 2, y + gy], [x - w / 2, y - gy - hgt], [x + g * 0.75, y + g * 0.5], [x + g * 0.75, y - g * 0.5 - hgt], [x - g * 0.75 - w, y + g * 0.5], [x - g * 0.75 - w, y - g * 0.5 - hgt]],
+        key: "t" + i, kind: "name", i, prio, w, h: hgt, near, must: (r > (small ? 9 : 12) || S.tops.has(i)) && !(kin && !kin.has(i)),
+        at: [...(card ? [[x - w / 2, y - ringOf(r) - 13 - hgt]] : []), [x + g, y - hgt / 2], [x - g - w, y - hgt / 2], [x - w / 2, y + gy], [x - w / 2, y - gy - hgt], [x + g * 0.75, y + g * 0.5], [x + g * 0.75, y - g * 0.5 - hgt], [x - g * 0.75 - w, y + g * 0.5], [x - g * 0.75 - w, y - g * 0.5 - hgt]],
         paint: (o) => {
-          const old = S.held[i] === 1 && i !== S.sel && i !== S.hover, dim = (kin && !kin.has(i) ? 0.35 : 1) * (old ? 0.72 : 1), strong = i === S.sel || i === S.hover || (!old && (near || look.glow[i] > 0.2));
+          const own = card || i === S.sel || i === S.hover, old = S.held[i] === 1 && !own, dim = (kin && !kin.has(i) ? 0.35 : 1) * (old ? 0.72 : 1), strong = own || (!old && (near || look.glow[i] > 0.2));
           say(o.x, o.y + fs - 1, t, head, strong ? S.ink.l1 : S.ink.l2, dim);
           if (first) say(o.x + w0 + 5, o.y + fs - 1, first, line, toneInk(S, lens, value), dim);
           if (second) { const p = second.split("  "), a = p.length > 1 ? width(c, line, p[0]) + 6 : 0; if (a) say(o.x, o.y + fs * 2 + 2, p[0], line, S.ink.l2, dim); say(o.x + a, o.y + fs * 2 + 2, p[p.length - 1], line, p.length > 1 || !real(S.px[i]) ? (S.chg[i] > 0 ? S.ink.upInk : S.chg[i] < 0 ? S.ink.downInk : S.ink.l2) : S.ink.l2, dim); }
@@ -92,7 +92,7 @@
     for (const e of S.flares) {
       if (e.age > 0.75 || !e.said) continue;
       const head = S.font(600, small ? 11 : 12), w = width(c, head, e.said), x = v.toX(e.x), y = v.toY(e.y), g = e.r + 4;
-      items.push({ key: "f" + e.key, kind: "flare", w, h: 14, at: [[x + g, y - 7], [x - g - w, y - 7], [x - w / 2, y - g - 14], [x - w / 2, y + g]], paint: (o) => say(o.x, o.y + 11.5, e.said, head, e.lean > 0 ? S.ink.upInk : e.lean < 0 ? S.ink.downInk : S.ink.l1, 1 - soft(0.45, 0.75, e.age)) });
+      items.push({ key: "f" + e.key, kind: "flare", i: e.i, w, h: 14, at: [[x + g, y - 7], [x - g - w, y - 7], [x - w / 2, y - g - 14], [x - w / 2, y + g]], paint: (o) => say(o.x, o.y + 11.5, e.said, head, e.lean > 0 ? S.ink.upInk : e.lean < 0 ? S.ink.downInk : S.ink.l1, 1 - soft(0.45, 0.75, e.age)) });
     }
 
     if (L.far > 0.02) for (const q of S.sectorAt) {
@@ -133,16 +133,16 @@
       blocked.push({ x: X(i) - q, y: Y(i) - q, w: q * 2, h: q * 2, of: "t" + i });
     }
 
-    const room = clamp((W * (H - 120)) / (small ? 21000 : 46000), 8, 70), want = Math.round(Math.min(260, room * Math.pow(v.z, 1.45))), queue = [];
+    const room = clamp((W * (H - 120)) / (small ? 21000 : 40000), 8, 90), want = Math.round(Math.min(260, room * Math.pow(v.z, 1.45))), queue = [];
     if (!kin || v.z > 3) for (let i = 0; i < f.n; i++) {
       if (i === S.sel || i === S.hover || (i === S.figure && L.near > 0.02) || (kin && kin.has(i)) || !inside(i, 0) || look.alpha[i] < 0.2) continue;
       const lit = look.glow[i] * look.alpha[i], r = R(i);
-      queue.push([lit * 2.4 + Math.log(1 + r) * 0.42 + (S.held[i] ? -0.5 : 0) + (S.stay.has(i) ? 0.12 : 0), i]);
+      queue.push([lit * 2.4 + Math.log(1 + r) * 0.42 + soft(8, 17, r) * 2.2 + (S.tops.has(i) ? 3 : 0) + (S.held[i] ? -0.5 : 0) + (S.stay.has(i) ? 0.12 : 0), i]);
     }
     queue.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-    for (const [prio, i] of queue.slice(0, want)) items.push(tickerItem(i, prio));
+    for (const [prio, i] of queue.slice(0, want * 3)) items.push({ ...tickerItem(i, prio), soft: true });
 
-    const placed = M.declutter(items, blocked, W, H);
+    const placed = M.declutter(items, blocked, W, H, 3, want);
     S.stay = new Set(placed.filter((o) => o.kind === "name").map((o) => o.i));
     if (L.near > 0.02 && S.coin) for (let i = 0; i < f.n; i++) {
       const r = R(i);
@@ -150,6 +150,7 @@
       const coin = S.coin(i);
       if (!coin) continue;
       const q = r * 0.54, x = X(i), y = Y(i), pad = coin.full ? 1.12 : 0.78;
+      if (S.rects.some((o) => x > o.x - q && x < o.x + o.w + q && y > o.y - q && y < o.y + o.h + q)) continue;
       c.save();
       c.globalAlpha = L.near * (kin && !kin.has(i) ? 0.22 : S.held[i] ? 0.72 : 0.95);
       c.beginPath();

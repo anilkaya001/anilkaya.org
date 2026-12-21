@@ -41,6 +41,7 @@ export function fieldBody(glyph) {
       <button type="button" id="fldOut" aria-label="Zoom out"><span aria-hidden="true">\u2212</span></button>
       <button type="button" id="fldAll" aria-label="Show the whole field"><svg class="ui-g" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
     </div>
+    <div class="fld-top" id="fldTop" role="group" aria-label="What stands out" hidden></div>
     <aside class="fld-peek ui-card" id="fldPeek" aria-label="Selected name" hidden></aside>
     <div class="fld-time ui-card" id="fldTime" role="group" aria-label="The session" hidden>
       <button type="button" class="fld-play" id="fldPlay" aria-label="Replay the session">${PLAY}</button>

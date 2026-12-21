@@ -153,6 +153,26 @@
     };
   }
 
+  const ENDS = Object.freeze({ move: ["Up most", "Down most"], flow: ["Most bullish", "Most bearish"], vol: ["Highest"], premium: ["Implied above", "Implied below"], dealers: ["Long gamma", "Short gamma"], reports: ["Next to report"] });
+  function topPanel(host, on) {
+    let shown = "";
+    const row = (o, i) => {
+      const v = o.values[i], said = o.lens.say(v), t = o.field.t[i];
+      return h("li", null, h("button", {
+        type: "button", class: "fld-tp", "data-i": i, "aria-label": t + ", " + said + " " + o.lens.unit,
+        onclick: () => on.pick(i), onpointerenter: () => on.point(i), onpointerleave: () => on.point(-1), onfocus: () => on.point(i), onblur: () => on.point(-1),
+      }, mark(t, 22), h("b", null, t), h("span", null, nameOf(t) || ""), h("i", { "data-tone": o.lens.kind === "sign" ? (said.startsWith(MINUS) ? "down" : "up") : null }, said)));
+    };
+    return {
+      paint(o) {
+        const sets = M.standouts(o.lens, o.values, o.use, o.field.r, M.signedKind(o.lens) ? 5 : 10), key = o.lens.id + sets.map((own) => own.map((i) => i + o.lens.say(o.values[i])).join()).join("|") + (UI.asset ? UI.asset.status() : "");
+        if (key === shown) return;
+        shown = key;
+        host.replaceChildren(...sets.flatMap((own, k) => (own.length ? [h("p", { class: "fld-tp-h" }, ENDS[o.lens.id][k]), h("ul", null, own.map((i) => row(o, i)))] : [])));
+      },
+    };
+  }
+
   const COLUMNS = [
     { id: "t", label: "Name", cls: "" }, { id: "sector", label: "Sector", cls: "l w" }, { id: "lens", label: null, cls: "" }, { id: "rank", label: "Among all names", cls: "w" },
     { id: "px", label: "Price", cls: "w" }, { id: "chg", label: "Change", cls: "" }, { id: "cap", label: "Market value", cls: "w" }, { id: "flag", label: "Flagged today", cls: "w" },
@@ -194,5 +214,5 @@
     return { show, reset() { sort = { id: "lens", down: true }; } };
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, UI, { fieldPanels: Object.freeze({ keyPanel, peekPanel, timePanel, listPanel, placeOf, plural }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, UI, { fieldPanels: Object.freeze({ keyPanel, peekPanel, timePanel, topPanel, listPanel, placeOf, plural }) }));
 })();

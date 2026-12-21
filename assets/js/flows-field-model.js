@@ -369,7 +369,7 @@
     return best;
   }
 
-  function declutter(items, blocked, W, H, gap = 3) {
+  function declutter(items, blocked, W, H, gap = 3, cap = Infinity) {
     const cell = 72, cols = Math.ceil(W / cell) + 2, grid = new Map(), out = [];
     const each = (r, fn) => {
       const x0 = Math.floor(r.x / cell), x1 = Math.floor((r.x + r.w) / cell), y0 = Math.floor(r.y / cell), y1 = Math.floor((r.y + r.h) / cell);
@@ -377,19 +377,30 @@
       return false;
     };
     const put = (r) => each(r, (c) => { const own = grid.get(c); if (own) own.push(r); else grid.set(c, [r]); return false; });
-    const hits = (r, it, over) => each({ x: r.x - gap, y: r.y - gap, w: r.w + gap * 2, h: r.h + gap * 2 }, (c) => (grid.get(c) || []).some((o) => (o.of === undefined || (o.of !== it.key && !over)) && r.x < o.x + o.w + gap && o.x < r.x + r.w + gap && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap));
+    const near = (r) => ({ x: r.x - gap, y: r.y - gap, w: r.w + gap * 2, h: r.h + gap * 2 }), touch = (r, o) => r.x < o.x + o.w + gap && o.x < r.x + r.w + gap && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap;
+    const hits = (r, it, over) => each(near(r), (c) => (grid.get(c) || []).some((o) => (o.of === undefined || (o.of !== it.key && !over)) && touch(r, o)));
+    const hidden = (r, it) => {
+      const met = new Set();
+      each(near(r), (c) => { for (const o of grid.get(c) || []) if (o.of !== undefined && o.of !== it.key && touch(r, o)) met.add(o); return false; });
+      return [...met].reduce((a, o) => a + (Math.min(r.x + r.w, o.x + o.w) - Math.max(r.x, o.x) + gap) * (Math.min(r.y + r.h, o.y + o.h) - Math.max(r.y, o.y) + gap), 0);
+    };
     for (const b of blocked) put(b);
     const seat = (it, over) => {
+      let best = null, least = Infinity;
       for (let q = 0; q < it.at.length; q++) {
         const r = { x: it.at[q][0], y: it.at[q][1], w: it.w, h: it.h };
         if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;
-        put(r);
-        out.push({ ...it, ...r, side: q });
-        return true;
+        const cost = over ? hidden(r, it) : 0;
+        if (cost < least) { least = cost; best = { ...it, ...r, side: q }; }
+        if (least === 0) break;
       }
-      return false;
+      if (!best) return false;
+      put({ x: best.x, y: best.y, w: best.w, h: best.h });
+      out.push(best);
+      return true;
     };
-    for (const it of items) if (!seat(it, it.over === true) && it.must) seat(it, true);
+    let soft = 0;
+    for (const it of items) if (!(it.soft && soft >= cap) && (seat(it, it.over === true) || (it.must && seat(it, true))) && it.soft) soft++;
     return out;
   }
 
@@ -449,6 +460,28 @@
     return kept.map(([s, b]) => ({ s, x: view.planeX(b.x + b.w / 2), y: view.planeY(b.y + b.h / 2), w: b.w, h: b.h }));
   }
 
+  const linkInk = (r, len) => (0.1 + 0.3 * r * r) * (0.15 + 0.85 / (1 + (len / 150) * (len / 150)));
+
+  function frameOf(spot, own, trim, lo, hi) {
+    const cut = (from) => { const s = own.map((i) => from[i]).sort((a, b) => a - b), k = Math.floor((s.length - 1) * trim); return [s[k], s[s.length - 1 - k]]; };
+    if (!own.length) return null;
+    const [x0, x1] = cut(spot.x), [y0, y1] = cut(spot.y), room = 1.44;
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(Math.min(spot.A * room / Math.max(x1 - x0, 1), spot.B * room / Math.max(y1 - y0, 1)), lo, hi) };
+  }
+
+  function standouts(lens, values, use, size, count) {
+    const own = [], by = lens.hi > lens.lo ? 1 : -1, signed = signedKind(lens);
+    for (let i = 0; i < values.length; i++) if (real(values[i]) && use(i) && (!signed || values[i] !== 0)) own.push(i);
+    const pick = (list, way) => list.sort((a, b) => (values[b] - values[a]) * way || size[b] - size[a] || a - b).slice(0, count);
+    return signed ? [pick(own.filter((i) => values[i] > 0), 1), pick(own.filter((i) => values[i] < 0), -1)] : [pick(own, by)];
+  }
+
+  function within(view, spot, box) {
+    const out = [];
+    for (let i = 0; i < spot.x.length; i++) { const x = view.toX(spot.x[i]), y = view.toY(spot.y[i]); if (x >= box.x && y >= box.y && x <= box.x + box.w && y <= box.y + box.h) out.push(i); }
+    return out;
+  }
+
   const RECORD = /^[A-Z][A-Z0-9.-]{0,9}$/;
   function readHash(text) {
     const p = new URLSearchParams(String(text || "").replace(/^#/, "")), num = (k) => { const v = p.get(k); return v !== null && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : null; };
@@ -487,7 +520,7 @@
   window.FlowsUI = Object.freeze(Object.assign({}, UI, {
     fieldModel: Object.freeze({
       LENSES, LEAN, FLARE_MIN, EMBER_MIN, ZOOM_MAX, ZOOM_MIN, HUB_NAMES, HUB_FUNDS, lensOf, signedKind, strengthOf, glowOf, decode, unpackInts, unpackPairs, columns, liveRows, measures,
-      ranked, middle, heldFor, windowsOf, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, embersAt, flowRadii, nudge, rare, hush, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots,
+      ranked, middle, heldFor, windowsOf, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, embersAt, flowRadii, nudge, rare, hush, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots, linkInk, frameOf, standouts, within,
       readHash, writeHash, find, clamp, mix, soft, real,
     }),
   }));

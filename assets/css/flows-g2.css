@@ -175,7 +175,7 @@
     .fd-tabs { corner-shape: superellipse(1.6); border-radius: 15.6px; }
     .fd-tabs button { corner-shape: superellipse(1.6); border-radius: 11.7px; }
     .fd-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .fld-hit, .fld-m, .fld-p, .fld-track:has(input:focus-visible), .fld-key button:not(.fld-th), .fld-clock button, .fld-dlg .link { corner-shape: superellipse(1.6); border-radius: 7.8px; }
+    .fld-hit, .fld-m, .fld-p, .fld-tp, .fld-track:has(input:focus-visible), .fld-key button:not(.fld-th), .fld-clock button, .fld-dlg .link { corner-shape: superellipse(1.6); border-radius: 7.8px; }
     .fld-ib, .fld-find, .fld-zoom, .fld-zoom button, .fld-open, .fld-wait button { corner-shape: superellipse(1.6); border-radius: 13px; }
     .fld-time, .fld-peek, .fld-hits, .fld-list, .fld-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
     .fld-cur, .fld .fld-cur:focus-visible, .fld-play, .fld-pk-x { corner-shape: round; border-radius: 50%; }
@@ -997,7 +997,7 @@
     #evWeek :focus-visible { --g2-o: -2px; }
     .fd-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
     .fld button:focus-visible, .fld input:focus-visible, .fld a:focus-visible, .fld-dlg button:focus-visible { --g2-o: 2px; }
-    .fld-hit, .fld-m, .fld-p, .fld-track:has(input:focus-visible), .fld-key button:not(.fld-th), .fld-clock button, .fld-dlg .link { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
+    .fld-hit, .fld-m, .fld-p, .fld-tp, .fld-track:has(input:focus-visible), .fld-key button:not(.fld-th), .fld-clock button, .fld-dlg .link { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
     .fld-ib, .fld-find, .fld-zoom, .fld-zoom button, .fld-open, .fld-wait button { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .fld-time, .fld-peek, .fld-hits, .fld-list, .fld-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
     .fld-cur, .fld .fld-cur:focus-visible, .fld-play, .fld-pk-x { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
@@ -1881,7 +1881,8 @@
     .pl-lag { --g2-k: initial !important; --g2-f: initial !important; }
     .fd-dlg { --g2-k: initial !important; --g2-f: initial !important; }
     .fd-stage > .fd-mod[data-free] > .fn-host > .fn-lede, .fd-stage > .fd-mod[data-free] > .fn-host > .fn-legend, .fd-stage > .fd-mod[data-free] > .fn-host > .fn-paths { clip-path: inset(50%) !important; }
-    .fld-say, .fld-key { --g2-k: initial !important; --g2-f: initial !important; }
+    .fld-say { --g2-k: initial !important; --g2-f: initial !important; }
+    .fld-key { --g2-k: initial !important; --g2-f: initial !important; }
     .fld-hits { --g2-k: initial !important; --g2-f: initial !important; }
     .fld-th { --g2-k: initial !important; --g2-f: initial !important; }
     .fld-bars .on { clip-path: inset(0 calc(100% - var(--at, 100%)) 0 0) !important; }

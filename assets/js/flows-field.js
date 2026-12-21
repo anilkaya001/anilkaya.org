@@ -6,7 +6,7 @@
   if (!UI || !M || !P || !N || !B || !root || UI.field) return;
   const { h, F } = UI, { real, clamp, mix, soft } = M;
   const DASH = "\u2014", COLS = "t,px,chg,mcap,sig,ivp,vrp,tilt,gexAdv,ed,rd,iv30", LIVE = "strips,strips:series,alerts", PLAY_S = 25, STEP_MS = 700;
-  const plane = $("fldPlane"), cursor = $("fldCur"), status = $("fldStatus"), inkC = h("canvas", { class: "fld-c", "aria-hidden": "true" });
+  const plane = $("fldPlane"), cursor = $("fldCur"), status = $("fldStatus"), inkC = h("canvas", { class: "fld-c fld-ink", "aria-hidden": "true" });
   plane.insertBefore(inkC, cursor);
   const FORCED = matchMedia("(forced-colors: active)"), COARSE = matchMedia("(pointer: coarse)");
   const still = () => UI.reduced();
@@ -16,8 +16,8 @@
     field: null, cols: null, live: null, m: null, windows: null, session: null, series: null, uni: null,
     lens: "move", since: "read", view: "map", filter: null, sel: -1, hover: -1, figure: -1, goal: null, zGoal: 1, minute: null, playing: false,
     cam: { x: 0, y: 0, z: 1 }, fit: null, v: null, spot: null, shape: "", W: 0, H: 0, dpr: 1, min: 1.2, small: false, rects: [],
-    look: null, seq: 0, values: [], held: null, px: [], chg: [], rank: {}, links: [], ties: null, cloud: null, flares: [], embers: [], arrivals: [],
-    sectorAt: [], sectorValue: [], groupBox: [], groupValue: [], hubSaid: null, stay: new Set(), placed: [], paints: 0, ink: null, painter: null, faults: {},
+    look: null, sure: null, tops: new Set(), seq: 0, values: [], held: null, px: [], chg: [], rank: {}, links: [], ties: null, cloud: null, flares: [], embers: [], arrivals: [],
+    sectorAt: [], sectorValue: [], groupBox: [], groupValue: [], hubSaid: null, stay: new Set(), placed: [], trace: -1, scope: null, scopeKey: "", paints: 0, ink: null, painter: null, faults: {},
   };
 
   const jobs = new Map();
@@ -141,7 +141,7 @@
     if (!S.m) return;
     stand();
     gather();
-    const to = target();
+    const to = S.sure = target();
     if (!S.look || !(ms > 0) || still()) { S.look = to; S.seq++; jobs.delete("look"); wake(); return; }
     const from = Object.fromEntries(Object.entries(S.look).map(([k, v]) => [k, v.slice()])), keys = Object.keys(to);
     glide("look", ms, (k) => { for (const key of keys) { const a = from[key], b = to[key], c = S.look[key]; for (let q = 0; q < b.length; q++) c[q] = a[q] + (b[q] - a[q]) * k; } S.seq++; });
@@ -151,7 +151,7 @@
     const f = S.field, bands = [[0.7, 1.01], [0.5, 0.7], [0, 0.5]];
     S.links = bands.map(([lo, hi]) => {
       const own = f.pairs.filter(([, , r]) => r >= lo && r < hi), seg = new Float32Array(own.length * 4), a = new Float32Array(own.length);
-      own.forEach(([i, j, r], k) => { seg.set([S.spot.x[i], S.spot.y[i], S.spot.x[j], S.spot.y[j]], k * 4); a[k] = 0.1 + 0.3 * r * r; });
+      own.forEach(([i, j, r], k) => { const x = S.spot.x[i], y = S.spot.y[i], u = S.spot.x[j], w = S.spot.y[j]; seg.set([x, y, u, w], k * 4); a[k] = M.linkInk(r, Math.hypot(u - x, w - y)); });
       return { n: own.length, seg, a, rgb: S.ink.line, w: 1, gain: 0 };
     });
     S.groupBox = f.groups.map((g) => {
@@ -160,16 +160,36 @@
       for (const i of g.m) { x += S.spot.x[i]; y0 = Math.min(y0, S.spot.y[i]); y1 = Math.max(y1, S.spot.y[i]); r = Math.max(r, f.r[i]); }
       return { x: x / g.m.length, y0, y1, r };
     });
-    tie();
+    tie(0);
     fog();
   }
 
-  function tie() {
-    const f = S.field;
-    if (S.sel < 0) { S.ties = null; return; }
-    const own = f.partners[S.sel], seg = new Float32Array(own.length * 4), a = new Float32Array(own.length);
-    own.forEach(([j, r], k) => { seg.set([S.spot.x[S.sel], S.spot.y[S.sel], S.spot.x[j], S.spot.y[j]], k * 4); a[k] = 0.35 + 0.6 * r; });
-    S.ties = { n: own.length, seg, a, rgb: S.ink.line, w: 1.6, gain: 1 };
+  function tie(ms) {
+    const at = S.sel >= 0 ? S.sel : S.trace, firm = S.sel >= 0;
+    jobs.delete("ties");
+    if (at < 0) { S.ties = null; return; }
+    const own = S.field.partners[at], a = Float32Array.from(own, ([, r]) => 0.35 + 0.6 * r), x = S.spot.x[at], y = S.spot.y[at];
+    glide("ties", ms, (k) => {
+      const seg = new Float32Array(own.length * 4);
+      own.forEach(([j], q) => seg.set([x, y, mix(x, S.spot.x[j], k), mix(y, S.spot.y[j], k)], q * 4));
+      S.ties = { n: own.length, seg, a, rgb: S.ink.line, w: firm ? 1.6 : 1.2, gain: firm ? 1 : 0.6 };
+    });
+  }
+
+  let tracer = 0;
+  function trace() {
+    clearTimeout(tracer);
+    if (S.trace >= 0 && S.trace !== S.hover) { S.trace = -1; if (S.sel < 0) tie(0); }
+    if (S.hover >= 0 && S.sel < 0 && S.trace < 0) tracer = setTimeout(() => { if (S.hover < 0 || S.sel >= 0) return; S.trace = S.hover; tie(200); }, 120);
+  }
+  const point = (i) => { if (i !== S.hover) { S.hover = i; trace(); wake(); } };
+
+  function dawn() {
+    root.toggleAttribute("data-lit", true);
+    if (still() || S.view !== "map") return;
+    const to = S.sure, n = S.field.n, own = { ...to, alpha: new Float32Array(n), glow: new Float32Array(n) }, far = Float32Array.from(S.spot.x, (x, i) => 0.5 * Math.min(1, Math.hypot(x / S.spot.A, S.spot.y[i] / S.spot.B)));
+    S.look = own;
+    glide("look", 900, (k) => { for (let i = 0; i < n; i++) { const t = soft(far[i], far[i] + 0.5, k); own.alpha[i] = to.alpha[i] * t; own.glow[i] = to.glow[i] * t; } S.seq++; }, () => { S.look = to; S.seq++; });
   }
 
   function fog() {
@@ -179,10 +199,11 @@
     S.cloud = w.some((v) => v > 0) ? { ...P.cloudOf(S.spot, w.map((v) => Math.sqrt(v)), S.ink.cloud, S.shape === "tall" ? 120 : 180, S.shape === "tall" ? 180 : 120, 30), a: 0.34, fresh: ++S.seq } : null;
   }
 
-  function boxes() {
+  const far = () => root.dataset.level === undefined || root.dataset.level === "far";
+  function boxes(top = true) {
     const p = plane.getBoundingClientRect(), out = [], bar = document.querySelector(".fx-bar"), add = (el, pad = 0, side = pad) => { if (!el || !el.checkVisibility || !el.checkVisibility()) return; const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return; out.push({ x: r.left - p.left - side, y: r.top - p.top - pad, w: r.width + side * 2, h: r.height + pad * 2 }); };
     if (bar) { const r = bar.getBoundingClientRect(); out.push({ x: 0, y: r.top - p.top, w: p.width, h: Math.min(r.height, 58) }); }
-    add(root.querySelector(".fld-head h1"), 4); add($("fldStamp")); add($("fldTools"), 4); add($("fldInfoBtn")); add($("fldSaid"), 6); add($("fldFind"), 6); add($("fldKey"), 6, COARSE.matches ? 23 : 13); add(root.querySelector(".fld-zoom"), 4); add(root.querySelector(".fld-strip")); add($("fldTime"), 4); add($("fldSum"), 2); add($("fldPeek"), 6);
+    add(root.querySelector(".fld-head h1"), 4); add($("fldStamp")); add($("fldTools"), 4); add($("fldInfoBtn")); add($("fldSaid"), 6); add($("fldFind"), 6); add($("fldKey"), 6, COARSE.matches ? 23 : 13); add(root.querySelector(".fld-zoom"), 4); add(root.querySelector(".fld-strip")); add($("fldTime"), 4); add($("fldSum"), 2); if (!far()) add(root.querySelector(".fld-say"), 8, 10); else if (top) add($("fldTop"), 4); add($("fldPeek"), 6);
     if (S.W < 768) out.push({ x: 0, y: S.H - 50, w: S.W, h: 50 });
     return out;
   }
@@ -199,14 +220,24 @@
     return ok || M.fitView(S.spot, S.W, S.H, { l: side, r: side, t: S.small ? 116 : 104, b: S.small ? 190 : 96 });
   }
 
+  function column(fit) {
+    const el = $("fldTop");
+    el.hidden = S.small || S.view !== "map" || S.sel >= 0 || !S.m;
+    if (el.hidden) return;
+    const p = plane.getBoundingClientRect(), r = el.getBoundingClientRect(), box = { x: r.left - p.left - 10, y: r.top - p.top - 4, w: r.width + 20, h: r.height + 8 }, v = M.viewOf(fit, { x: 0, y: 0, z: 1 });
+    el.hidden = r.height < 40 || box.y + box.h > S.H - 116 || M.within(v, S.spot, box).length > 0;
+    if (!el.hidden) S.rects.push(box);
+  }
+
   function refit(ms) {
     if (!S.spot) return;
-    S.rects = boxes();
+    S.rects = boxes(false);
     const peek = $("fldPeek"), open = !peek.hidden && !S.small, all = open ? S.rects.slice(0, -1) : S.rects;
     const full = bestFit(all.filter((r) => r.w > 0)), beside = open ? bestFit(S.rects) : full, to = beside.s0 >= full.s0 * 0.78 ? beside : full, from = S.fit;
     S.goal = to;
+    column(to);
     const settle = () => {
-      const sizes = N.sectorSizes(S.inkX, S, S.small), v = M.viewOf({ ...to }, { x: 0, y: 0, z: 1 }), lit = S.look ? Float64Array.from(S.look.glow) : null, hx = S.field.hub * S.spot.A * v.s, hy = S.field.hub * S.spot.B * v.s;
+      const sizes = N.sectorSizes(S.inkX, S, S.small), v = M.viewOf({ ...to }, { x: 0, y: 0, z: 1 }), lit = S.sure ? S.sure.glow : null, hx = S.field.hub * S.spot.A * v.s, hy = S.field.hub * S.spot.B * v.s;
       S.sectorAt = M.sectorSpots(S.field, S.spot, v, sizes, [...S.rects, { x: v.toX(0) - hx, y: v.toY(0) - hy, w: hx * 2, h: hy * 2 }], lit, S.small);
     };
     if (!from || !(ms > 0) || from.W !== to.W || from.H !== to.H) { S.fit = to; S.v = M.viewOf(S.fit, S.cam); settle(); wake(); return; }
@@ -342,7 +373,8 @@
     const was = S.sel;
     S.sel = i;
     S.hover = -1;
-    tie();
+    S.trace = -1;
+    tie(280);
     if (o.dive) S.zGoal = Math.max(S.cam.z, 5.5);
     restyle(260);
     peek();
@@ -380,7 +412,8 @@
   }
 
   function headline() {
-    const f = S.field, lens = lensNow(), vals = S.values, live = (S.lens === "move" || S.lens === "flow") && S.m.fresh, use = [];
+    const f = S.field, lens = lensNow(), vals = S.values, live = (S.lens === "move" || S.lens === "flow") && S.m.fresh;
+    let use = [];
     for (let i = 0; i < f.n; i++) if (real(vals[i]) && !(live && S.held[i])) use.push(i);
     if (S.filter) {
       const own = []; for (let i = 0; i < f.n; i++) if (inside(i)) own.push(i);
@@ -388,18 +421,20 @@
       return [F.int(own.length) + (own.length === 1 ? " name sits" : " names sit") + " from " + ends[0] + " to " + ends[1] + ".", own.length > 1 ? by.name + " holds the most, " + F.int(by.n) + "." : ""];
     }
     if (!use.length) return ["No " + lens.label.toLowerCase() + " figure is stored yet.", ""];
-    const n = use.length, who = live ? " live names" : " names", up = use.filter((i) => vals[i] > 0).length, dn = use.filter((i) => vals[i] < 0).length;
+    const seen = S.scope ? use.filter((i) => S.scope.has(i)) : [], near = seen.length >= 3;
+    if (near) use = seen;
+    const n = use.length, who = (live ? " live names" : " names") + (near ? " in view" : ""), up = use.filter((i) => vals[i] > 0).length, dn = use.filter((i) => vals[i] < 0).length;
     let best = null;
-    f.groups.forEach((g, k) => { const own = g.m.filter((i) => real(vals[i]) && !(live && S.held[i])); if (own.length < 3) return; const v = M.middle(own.map((i) => vals[i])); if (v !== null && (!best || Math.abs(M.strengthOf(lens, v)) > Math.abs(M.strengthOf(lens, best.v)))) best = { k, v, g }; });
+    f.groups.forEach((g, k) => { const own = g.m.filter((i) => real(vals[i]) && !(live && S.held[i]) && (!near || S.scope.has(i))); if (own.length < 3) return; const v = M.middle(own.map((i) => vals[i])); if (v !== null && (!best || Math.abs(M.strengthOf(lens, v)) > Math.abs(M.strengthOf(lens, best.v)))) best = { k, v, g }; });
     const pack = best ? best.g.a + ", " + best.g.b + " and peers" : "";
     if (S.minute !== null && S.session && !S.replay.on.some((q) => q === 1)) { const t = M.tally(S.session, S.minute); return ["By " + F.tick(S.minute) + ", " + F.int(t.n) + (t.n === 1 ? " flagged window" : " flagged windows") + " carried " + F.money(t.all, false, 1) + ".", ""]; }
     if (S.lens === "move") return [(S.minute !== null ? "By " + F.tick(S.minute) + ", " : "") + F.int(up) + " of " + F.int(n) + who + (up === 1 ? " is up." : " are up."), best ? pack + " moved most: " + lens.say(best.v) + " typical days." : ""];
     if (S.lens === "flow") return ["Premium leans bullish in " + F.int(up) + " of " + F.int(n) + who + ".", best ? pack + " lean most: " + lens.say(best.v) + "." : ""];
-    if (S.lens === "vol") return ["Half of all names sit below percentile " + F.int(M.middle(use.map((i) => vals[i]))) + ".", best ? pack + " are highest, at " + lens.say(best.v) + "." : ""];
-    if (S.lens === "premium") return ["Options price less than recent swings in " + F.int(dn) + " of " + F.int(n) + " names.", best ? pack + " stand furthest apart: " + lens.say(best.v) + " points." : ""];
-    if (S.lens === "dealers") return ["Dealers are short gamma in " + F.int(dn) + " of " + F.int(n) + " names.", best ? pack + " stand out: " + lens.say(best.v) + "." : ""];
+    if (S.lens === "vol") return [(near ? "Half the names in view" : "Half of all names") + " sit below percentile " + F.int(M.middle(use.map((i) => vals[i]))) + ".", best ? pack + " are highest, at " + lens.say(best.v) + "." : ""];
+    if (S.lens === "premium") return ["Implied sits below realised in " + F.int(dn) + " of " + F.int(n) + who + ".", best ? pack + " stand furthest apart: " + lens.say(best.v) + " points." : ""];
+    if (S.lens === "dealers") return ["Dealers are short gamma in " + F.int(dn) + " of " + F.int(n) + who + ".", best ? pack + " stand out: " + lens.say(best.v) + "." : ""];
     const hz = S.m.hz, soon = hz ? use.filter((i) => vals[i] <= hz) : [], next = use.slice().sort((a, b) => vals[a] - vals[b] || f.r[b] - f.r[a])[0];
-    return [hz ? F.int(soon.length) + " names report within " + hz + " sessions." : F.int(n) + " names have a dated report.", f.t[next] + " is next, in " + (vals[next] === 1 ? "one session." : F.int(vals[next]) + " sessions.")];
+    return [hz ? F.int(soon.length) + (soon.length === 1 ? who.replace("names", "name") + " reports" : who + " report") + " within " + hz + " sessions." : F.int(n) + who + " have a dated report.", f.t[next] + " is next, in " + (vals[next] === 1 ? "one session." : F.int(vals[next]) + " sessions.")];
   }
 
   function words() {
@@ -413,10 +448,13 @@
     return S.lens === "move" ? [h("button", { type: "button", onclick: () => { S.since = S.since === "close" ? "read" : "close"; restyle(420); legend(); if (S.sel >= 0) peek(); keep(); const b = $("fldKeyN").querySelector("button"); if (b) b.focus({ preventScroll: true }); } }, S.since === "close" ? "Since the last close" : "Since the first read"), " " + old] : ["Net so far, over the day's premium. " + old];
   }
 
-  let key = null, bar = null, list = null, seg = null, sides = null, strip = null;
+  let key = null, bar = null, list = null, seg = null, sides = null, strip = null, crown = null;
   function legend() {
     const note = words();
-    key.paint({ lens: lensNow(), values: S.values, filter: S.filter, css: cssOf, dpr: S.dpr, note, small: S.small });
+    const lens = lensNow(), use = (i) => S.held[i] !== 1 && inside(i);
+    S.tops = new Set(M.standouts(lens, S.values, use, S.field.r, (M.signedKind(lens) ? 2 : 4) / (S.small ? 2 : 1)).flat());
+    crown.paint({ field: S.field, lens, values: S.values, use });
+    key.paint({ lens, values: S.values, filter: S.filter, css: cssOf, dpr: S.dpr, note, small: S.small });
   }
 
   function table() {
@@ -501,10 +539,19 @@
     keep();
   }
 
+  function scope() {
+    const own = S.view === "map" && S.v && S.m && S.cam.z >= 1.8 ? M.within(S.v, S.spot, { x: 0, y: 90, w: S.W, h: S.H - 190 }) : null, mark = own ? own.join() : "";
+    if (mark === S.scopeKey) return;
+    S.scopeKey = mark;
+    S.scope = own ? new Set(own) : null;
+    words();
+  }
+
   let kept = 0;
   function keep() {
     clearTimeout(kept);
     kept = setTimeout(() => {
+      scope();
       const z = S.cam.z, text = M.writeHash({ lens: S.lens, v: S.view, z, c: [S.cam.x, S.cam.y], s: S.sel >= 0 ? S.field.t[S.sel] : S.want || null, m: S.minute, f: S.filter ? S.filter.map((q) => Math.round(q * 1000) / 10) : null, since: S.since });
       const url = location.pathname + location.search + text;
       if (url !== location.pathname + location.search + location.hash) history.replaceState(null, "", url);
@@ -524,13 +571,24 @@
     if (o.z !== null) { const cam = M.held({ x: o.c ? o.c[0] : 0, y: o.c ? o.c[1] : 0, z: o.z }, S.spot); if (first) S.cam = cam; else fly(cam); } else if (!first) whole(); else if (i !== undefined && !o.c && S.small) reveal(i, 2.4);
     if (S.session && (o.m !== null || S.minute !== null)) setMinute(o.m, { ms: first ? 0 : 260 });
     setView(o.v === "list" ? "list" : "map");
+    keep();
   }
 
   function pointers() {
     const down = new Map();
-    let last = null, moved = 0, trail = [], tap = null;
+    let last = null, moved = 0, trail = [], tap = null, stay = null, deaf = 0;
     const spot = (e) => { const r = plane.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    const pickAt = (x, y) => M.pick(S.v, S.spot, S.look.rad, S.min, x, y, COARSE.matches ? 22 : 9);
+    const over = (o, x, y) => x > o.x - 3 && y > o.y - 3 && x < o.x + o.w + 3 && y < o.y + o.h + 3;
+    const aim = (x, y) => {
+      const on = M.pick(S.v, S.spot, S.look.rad, S.min, x, y, 0.5);
+      if (on >= 0) { stay = null; return { i: on, to: null }; }
+      if (!stay || stay.cam !== S.cam || !over(stay, x, y)) { const o = S.placed.find((q) => (q.i >= 0 || q.kind === "sector" || q.kind === "group") && over(q, x, y)); stay = o ? { ...o, cam: S.cam } : null; }
+      return stay ? { i: stay.i, to: stay.i < 0 ? stay : null } : { i: M.pick(S.v, S.spot, S.look.rad, S.min, x, y, COARSE.matches ? 22 : 9), to: null };
+    };
+    const enter = (o) => {
+      const k = Number(o.key.slice(1)), f = S.field, group = o.kind === "group", own = group ? f.groups[k].m : f.sec.flatMap((q, i) => (q === k ? [i] : [])), to = M.frameOf(S.spot, own, group ? 0 : 0.1, group ? 3 : 1.9, group ? 7 : 4);
+      if (to) fly(to);
+    };
     const zoomAt = (x, y, k) => {
       const z = clamp(S.cam.z * k, M.ZOOM_MIN, M.ZOOM_MAX), px = S.v.planeX(x), py = S.v.planeY(y), s = S.fit.s0 * z;
       S.cam = M.held({ x: px - (x - S.fit.ox) / s, y: py - (y - S.fit.oy) / s, z }, S.spot);
@@ -575,9 +633,9 @@
       const p = spot(e);
       if (!down.has(e.pointerId)) {
         if (e.pointerType !== "mouse") return;
-        const i = pickAt(p[0], p[1]);
-        plane.toggleAttribute("data-over", i >= 0);
-        if (i !== S.hover) { S.hover = i; wake(); }
+        const a = aim(p[0], p[1]);
+        plane.toggleAttribute("data-over", a.i >= 0 || a.to !== null);
+        point(a.i);
         return;
       }
       if (down.size === 2) {
@@ -599,7 +657,7 @@
       if (trail.length > 6) trail.shift();
       S.cam = M.held({ x: S.cam.x - dx / S.v.s, y: S.cam.y - dy / S.v.s, z: S.cam.z }, S.spot);
       S.v = M.viewOf(S.fit, S.cam);
-      if (S.hover >= 0) S.hover = -1;
+      point(-1);
       wake();
     });
     const up = (e) => {
@@ -612,8 +670,8 @@
         keep();
         return;
       }
-      if (e.type === "pointercancel") return;
-      const p = spot(e), i = pickAt(p[0], p[1]), again = tap && e.timeStamp - tap.at < 320 && Math.hypot(p[0] - tap.p[0], p[1] - tap.p[1]) < 26;
+      if (e.type === "pointercancel" || e.timeStamp < deaf) return;
+      const p = spot(e), { i, to } = aim(p[0], p[1]), again = tap && e.timeStamp - tap.at < 320 && Math.hypot(p[0] - tap.p[0], p[1] - tap.p[1]) < 26;
       tap = again ? null : { at: e.timeStamp, p };
       if (again) {
         if (i >= 0) { select(i, { dive: true }); return; }
@@ -621,11 +679,11 @@
         fly({ x: S.v.planeX(p[0]) - (p[0] - S.fit.ox) / s, y: S.v.planeY(p[1]) - (p[1] - S.fit.oy) / s, z });
         return;
       }
-      if (i >= 0) { select(i); cursor.focus({ preventScroll: true }); } else if (S.sel >= 0) select(-1);
+      if (i >= 0) { select(i); cursor.focus({ preventScroll: true }); } else if (to) { deaf = e.timeStamp + 360; tap = null; enter(to); } else if (S.sel >= 0) select(-1);
     };
     plane.addEventListener("pointerup", up);
     plane.addEventListener("pointercancel", up);
-    plane.addEventListener("pointerleave", () => { if (S.hover >= 0 && !down.size) { S.hover = -1; plane.removeAttribute("data-over"); wake(); } });
+    plane.addEventListener("pointerleave", () => { if (down.size) return; stay = null; plane.removeAttribute("data-over"); point(-1); });
     const coast = (vx, vy) => {
       let at = null;
       run("coast", (now) => {
@@ -744,6 +802,7 @@
     key = B.keyPanel($("fldKey"), (range) => { S.filter = range; restyle(120); legend(); if (S.view === "list") table(); keep(); });
     bar = B.timePanel({ play: () => play(!S.playing), now: () => { play(false); setMinute(null); $("fldPlay").focus({ preventScroll: true }); }, seek: (m) => { if (S.playing) play(false); setMinute(m, { ms: 160 }); } });
     list = B.listPanel($("fldList"), { pick: (i) => select(i === S.sel ? -1 : i) });
+    crown = B.topPanel($("fldTop"), { pick: (i) => { select(i); cursor.focus({ preventScroll: true }); }, point });
     const dlg = $("fldInfoDlg");
     $("fldInfoBtn").addEventListener("click", () => { about(); dlg.showModal(); });
     $("fldInfoX").addEventListener("click", () => dlg.close());
@@ -753,7 +812,7 @@
   function about() {
     const f = S.field, t = f && f.truth, say = t ? t[S.shape || "wide"] : null;
     $("fldInfoB").replaceChildren(...[
-      h("p", null, "Each light is a name. Names whose daily moves track each other, beyond the market, sit close together."),
+      h("p", null, "Each light is a name. Names whose daily moves track each other, beyond the market, sit close together. A line joins two such names."),
       say && real(say.near) ? h("p", null, F.pct(say.near, 0) + " of a name's closest partners are among its " + t.k + " nearest lights. By chance it would be " + F.pct(t.chance, 1) + ".") : null,
       h("p", null, "Area is market value. In Flow it is the session's option premium, for the names read live."),
       h("dl", null, [
@@ -803,7 +862,7 @@
     if (S.session) bar.paint({ minute: S.minute, playing: S.playing, tally: M.tally(S.session, S.minute === null ? S.session.end : S.minute) });
     fog();
     wait(null);
-    const room = boxes().map((r) => [r.x, r.y, r.w, r.h].map(Math.round).join()).join("|");
+    const room = boxes(false).map((r) => [r.x, r.y, r.w, r.h].map(Math.round).join()).join("|");
     if (first || !S.fit || room !== S.room) { S.room = room; refit(0); }
     if (S.sel >= 0) peek();
     if (S.view === "list") table();
@@ -817,7 +876,7 @@
     const fail = (name) => (e) => { S.faults[name] = String(e && e.message || e); return null; };
     const nightly = Promise.all([get("/api/flows/field").catch(fail("field")), get("/api/flows/universe?cols=" + COLS).catch(fail("universe"))]);
     const live = Promise.all([get("/api/flows/lk?k=" + LIVE).catch(fail("live")), get("/api/flows/flowalerts").catch(fail("night"))]);
-    if (UI.asset) UI.asset.load().then(() => { wake(); if (S.sel >= 0) { peek(); label(S.sel); } if (S.view === "list" && S.m) table(); });
+    if (UI.asset) UI.asset.load().then(() => { wake(); if (S.m) legend(); if (S.sel >= 0) { peek(); label(S.sel); } if (S.view === "list" && S.m) table(); });
     nightly.then(([field, uni]) => {
       const f = M.decode(field);
       if (!f) {
@@ -832,7 +891,7 @@
       if (!S.painter) painterFor(plane.dataset.paint || "auto");
       if (!S.painter) { root.dataset.state = "failed"; wait("This browser cannot draw the field.", false); return; }
       let done = false;
-      const begin = () => { join(); show(true); if (!done) { done = true; obey(true); } wake(); };
+      const begin = () => { join(); show(true); if (!done) { done = true; obey(true); dawn(); } wake(); };
       let first = true;
       const soon = setTimeout(() => { first = false; begin(); }, 350);
       live.then(([env, night]) => { S.env = env; S.night = night; clearTimeout(soon); if (first) begin(); else { join(); show(false); if (M.readHash(location.hash).m !== null && S.minute === null) setMinute(M.readHash(location.hash).m, { ms: 0 }); } follow(); });
