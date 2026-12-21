@@ -521,21 +521,37 @@
     const im = num(pm.impliedMove);
     const cx = STATE.cardX && okOf(STATE.cardX.gex);
     const gate = score === null && card.gate && isoOk(card.gate.earnings) ? card.gate : null;
+    const tell = {
+      score: () => ({ title: "Options score", lead: score === null ? "No score was published on this card." : card.ticker + " scores " + F.signed(score) + " of ±100 this session, with agreement " + (num(card.conviction) === null ? DASH : card.conviction) + " of 100.",
+        facts: famFacts(card), notes: ["Flow and Path are blended, then scaled by the Quality gate.", "Sector and size are then taken out of the result.", "So the rows do not add up to the score.", "Volatility is context, not part of the score.", "Agreement is a separate number."] }),
+      agreement: () => ({ title: "Agreement", lead: "How far the families agree, how much of the card was measured, and how long the flow persisted.", facts: convFacts(card), notes: [convMath(card)] }),
+      gamma: () => ({ title: "Dealer gamma", lead: gl ? "Dealers are " + gl + " gamma " + DEALER_CLAUSE + ": their hedging " + (gl === "short" ? "buys rallies and sells dips, which amplifies moves." : "sells rallies and buys dips, which dampens moves.") : "No regime reading on this card.",
+        facts: [["Book γ per 1%", F.money(reg.bookGamma, true)], ["Added today per 1%", F.money(numOr(reg.flowGamma, reg.netGamma), true)], ["Read from", reg.labelFrom || null], ["Zero crossings", num(reg.crossings) === null ? null : String(reg.crossings)], ["Zero-gamma level", card.panels.levels && card.panels.levels.zeroGamma && num(card.panels.levels.zeroGamma.px) !== null ? F.px(card.panels.levels.zeroGamma.px) + flipCount(card.panels.levels) : null],
+          ["1Y z", cx && num(cx.z) !== null ? F.signed(cx.z, 2) : null], ["Same sign for", cx && num(cx.persist) !== null ? SESSIONS(cx.persist) : null], ["Long share of the year", cx ? F.pct(cx.longShare, 0) : null]],
+        notes: ["The zero-gamma level is open-interest dealer gamma re-priced at each hypothetical spot, each contract at its own volatility and expiry, assuming dealers long calls and short puts."] }),
+      iv: () => ({ title: "IV rank", state: ivr.st.state === "ok" ? null : ivr.st.state, lead: ivr.st.state === "ok" ? "IV rank, " + Math.round(ivr.v * 100) + " of 100: where today sits between its 1-year low and high. The feed does not document which tenor of implied volatility it ranks." : ivr.st.reason,
+        facts: [["IV 30d", F.pct(numOr((okOf((STATE.cardX || {}).cone) || {}).iv30, pm.iv30))], ["Momentum", num(pm.ivMomentum) === null ? null : F.pts(pm.ivMomentum) + " pts"]] }),
+    };
+    if (UI.luxName) {
+      const spare = card.panels.levels && card.panels.levels.zeroGamma ? num(card.panels.levels.zeroGamma.atSpot) : null;
+      UI.luxName.strip($("ftChips"), card, STATE.cardX, STATE.hist, {
+        score: () => { const a = tell.score(), b = tell.agreement(); return { ...a, facts: a.facts.concat(b.facts), notes: a.notes.concat(b.notes) }; },
+        iv: () => { const a = tell.iv(); return { title: "Implied volatility, 30 days", facts: [["IV rank", ivr.v === null ? null : Math.round(ivr.v * 100) + " of 100"], ["Change on the day", a.facts[1][1]]] }; },
+        gex: () => { const a = tell.gamma(); return { ...a, facts: [["Whole chain, the feed's figure", cx ? F.money(cx.usd1pct, true) : null], ["Strikes on this card", F.money(reg.bookGamma, true)], ["Chain re-priced at spot", spare === null ? null : F.money(spare, true)]].concat(a.facts.slice(1)) }; },
+        flip: () => { const a = tell.gamma(); return { ...a, facts: [["Strikes on this card, per 1%", F.money(reg.bookGamma, true)], ["Chain re-priced at spot", spare === null ? null : F.money(spare, true)]].concat(a.facts.slice(1)) }; },
+      });
+      return;
+    }
     const chipList = [
       gate ? UI.gaugeChip({ icon: "cal", color: "--lvl-flip", value: day(gate.earnings), label: "Earnings", info: () => ({ title: "Earnings gate", lead: card.ticker + " reports " + gate.earnings + ", inside the earnings gate, so this session carries no score." }) }) :
       isIndex(card) && score === null ? null : UI.gaugeChip({ diverging: score, value: score === null ? chipDash("unavailable") : F.signed(score), label: "Score", tone: tone(score),
-        info: () => ({ title: "Options score", lead: score === null ? "No score was published on this card." : card.ticker + " scores " + F.signed(score) + " of ±100 this session, with agreement " + (num(card.conviction) === null ? DASH : card.conviction) + " of 100.",
-          facts: famFacts(card), notes: ["Flow and Path are blended, then scaled by the Quality gate.", "Sector and size are then taken out of the result.", "So the rows do not add up to the score.", "Volatility is context, not part of the score.", "Agreement is a separate number."] }) }),
+        info: tell.score }),
       isIndex(card) && num(card.conviction) === null ? null : UI.gaugeChip({ ring: num(card.conviction) === null ? null : card.conviction / 100, color: "--label-1", value: num(card.conviction) === null ? chipDash("unavailable") : String(card.conviction), label: "Agreement",
-        info: () => ({ title: "Agreement", lead: "How far the families agree, how much of the card was measured, and how long the flow persisted.", facts: convFacts(card), notes: [convMath(card)] }) }),
+        info: tell.agreement }),
       UI.gaugeChip({ icon: "gamma", color: gl === "short" ? "--g-short-ink" : "--g-long-ink", value: gl ? (gl === "short" ? MINUS : "+") + "γ" : chipDash("unavailable"), label: "Dealer γ", tone: gl,
-        info: () => ({ title: "Dealer gamma", lead: gl ? "Dealers are " + gl + " gamma " + DEALER_CLAUSE + ": their hedging " + (gl === "short" ? "buys rallies and sells dips, which amplifies moves." : "sells rallies and buys dips, which dampens moves.") : "No regime reading on this card.",
-          facts: [["Book γ per 1%", F.money(reg.bookGamma, true)], ["Added today per 1%", F.money(numOr(reg.flowGamma, reg.netGamma), true)], ["Read from", reg.labelFrom || null], ["Zero crossings", num(reg.crossings) === null ? null : String(reg.crossings)], ["Zero-gamma level", card.panels.levels && card.panels.levels.zeroGamma && num(card.panels.levels.zeroGamma.px) !== null ? F.px(card.panels.levels.zeroGamma.px) + flipCount(card.panels.levels) : null],
-            ["1Y z", cx && num(cx.z) !== null ? F.signed(cx.z, 2) : null], ["Same sign for", cx && num(cx.persist) !== null ? SESSIONS(cx.persist) : null], ["Long share of the year", cx ? F.pct(cx.longShare, 0) : null]],
-          notes: ["The zero-gamma level is open-interest dealer gamma re-priced at each hypothetical spot, each contract at its own volatility and expiry, assuming dealers long calls and short puts."] }) }),
+        info: tell.gamma }),
       UI.gaugeChip({ ring: ivr.v, color: "--s-blue", value: ivr.v === null ? chipDash(ivr.st.state) : String(Math.round(ivr.v * 100)), label: "IV rank",
-        info: () => ({ title: "IV rank", state: ivr.st.state === "ok" ? null : ivr.st.state, lead: ivr.st.state === "ok" ? "IV rank, " + Math.round(ivr.v * 100) + " of 100: where today sits between its 1-year low and high. The feed does not document which tenor of implied volatility it ranks." : ivr.st.reason,
-          facts: [["IV 30d", F.pct(numOr((okOf((STATE.cardX || {}).cone) || {}).iv30, pm.iv30))], ["Momentum", num(pm.ivMomentum) === null ? null : F.pts(pm.ivMomentum) + " pts"]] }) }),
+        info: tell.iv }),
       UI.gaugeChip({ icon: "levels", color: "--accent-soft", value: im === null ? chipDash(stOf(card.panels.pricedMove, "priced move").state) : "±" + F.pct(im), label: (num(pm.sessions) || 10) + "d move",
         info: () => ({ title: "Priced move", state: stOf(card.panels.pricedMove, "priced move").state === "ok" ? null : stOf(card.panels.pricedMove, "priced move").state,
           lead: leadOf(card.panels.pricedMove) || reasonOf(stOf(card.panels.pricedMove, "priced move")),
@@ -543,7 +559,6 @@
           notes: [pm.bandNote, num(pm.movePerc) === null ? null : "The feed's end-of-week figure is about 0.85 of the at-the-money straddle to " + (pm.horizonRule || "the nearest end-of-week expiry") + ": a band the market prices to hold about half the time, not a forecast and not a one-day move."] }) }),
     ];
     $("ftChips").replaceChildren(UI.chips(chipList.filter(Boolean), "Signal"));
-    if (UI.luxName) UI.luxName.readings($("ftChips"), { score, conviction: num(card.conviction), ivRank: ivr.v === null ? null : ivr.v * 100 });
   }
 
   function breaksOf(ctx) {
@@ -947,6 +962,7 @@
       h("div", { class: "ft-strip-m" }, h("span", { class: "ft-strip-k" }, "Neuron" + conf),
         h("p", { class: "ft-strip-line" + (body ? "" : " is-empty"), title: body || null }, body || (n.loading ? LOADING_READ : "No read"))),
       engineChip(engineWord(card, n)));
+    if (UI.luxName) UI.luxName.say(body);
   }
 
   function closePop(focus) {
@@ -1034,6 +1050,7 @@
   function fitClaims() {
     const ol = railEl && railEl.querySelector(".ft-claims");
     if (!ol || railEl.hidden || !railEl.clientHeight) return;
+    if (UI.luxName) { UI.luxName.fitReading(railEl); return; }
     const ts = [...ol.querySelectorAll(".ft-claim-t")];
     const set = (el, n) => el.style.setProperty("--claim-lines", String(n));
     const over = () => railEl.scrollHeight > railEl.clientHeight + 1;
@@ -1124,7 +1141,8 @@
       if (window.matchMedia && matchMedia("(max-width: 599.98px)").matches) { ol.setAttribute("role", "region"); ol.setAttribute("aria-label", "What the reading rests on, swipe for more"); ol.tabIndex = 0; }
       for (const c of claims) {
         const b = h("button", { class: "ft-claim", type: "button", "data-claim": c.id, "data-list": c.list, style: { "--c": "var(" + CLAIM_TONES[Number(c.id) - 1] + ")" } },
-          h("span", { class: "ft-claim-n", "aria-hidden": "true" }, c.id), h("span", { class: "ft-claim-t" }, typo(String(c.it.text)), sup(nums(c.it, idx))));
+          h("span", { class: "ft-claim-n", "aria-hidden": "true" }, c.id), h("span", { class: "ft-claim-t" }, UI.luxName ? UI.luxName.spans(typo(String(c.it.text))) : typo(String(c.it.text)), sup(nums(c.it, idx))));
+        if (UI.luxName) b.addEventListener("click", () => { if (!b.hasAttribute("aria-expanded")) return; if (b.dataset.open) delete b.dataset.open; else b.dataset.open = "1"; fitClaims(); });
         b.addEventListener("mouseenter", () => emitFocus(c.id, "claim"));
         b.addEventListener("mouseleave", () => emitFocus(null, "claim"));
         b.addEventListener("focus", () => emitFocus(c.id, "claim"));
@@ -1133,9 +1151,8 @@
       }
       railEl.append(ol);
     }
-    const dis = disagreeBlock(read, idx, claims);
+    const dis = UI.luxName ? UI.luxName.cited(idx.list) : disagreeBlock(read, idx, claims);
     if (dis) railEl.append(dis);
-    if (UI.luxName && idx.list.length) railEl.append(UI.luxName.cited(idx.list));
     railEl.append(h("div", { class: "ft-foot" }));
     if (STATE.ticker && window.FlowsUI.oracle) window.FlowsUI.oracle.glance(railEl, STATE.ticker);
     paintFoot();
@@ -3602,6 +3619,7 @@
     const s = GLANCE.sheet, back = s && s.cur ? { id: s.cur, opener: s.opener } : null;
     const f = document.activeElement, dm = f && dockEl && dockEl.contains(f) ? f.dataset.mod : null;
     closeSheet(true);
+    if (UI.luxName) renderChips(card, okOf((card.panels || {}).pricedMove) || {});
     renderModules(card);
     paintDock();
     glanceUpdate();

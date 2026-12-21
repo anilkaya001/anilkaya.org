@@ -1225,9 +1225,9 @@
     for (const el of grid.querySelectorAll(".ftg-card")) fitCard(el);
   }
 
-  function cardEl(c) {
+  function cardEl(c, own) {
     const id = "ftgc-" + c.id + "-" + ++uid;
-    const LX = UI.luxName && UI.luxName.card(c);
+    const LX = UI.luxName && UI.luxName.card(c, own);
     const body = LX ? LX.body : cardChart(c);
     const footParts = c.foot;
     const el = h("section", { class: "ftg-card", id, "data-card": c.id, tabindex: 0, "aria-labelledby": id + "-t", "aria-describedby": id + "-d", "data-missing": c.missing ? "1" : null },
@@ -1428,9 +1428,10 @@
     };
     const paintCards = () => {
       if (st.dead || !cardsHost) return;
-      const list = cards(st.card, st.x);
-      grid.replaceChildren(...list.map((c) => cardEl(c)));
-      if (WIDE) grid.querySelectorAll(".ftg-card").forEach((el, i) => {
+      const LN = UI.luxName, own = { card: st.card, x: st.x }, list = LN ? LN.deck(cards(st.card, st.x), st.card, st.x, matchMedia("(min-width: 2000px) and (min-height: 1100px)").matches ? 8 : 6) : cards(st.card, st.x);
+      if (LN) grid.style.setProperty("--n", String(list.length));
+      grid.replaceChildren(...list.map((c) => cardEl(c, own)));
+      if (WIDE && !LN) grid.querySelectorAll(".ftg-card").forEach((el, i) => {
         const box = el.querySelector(".ftg-cb"), svg = box && box.querySelector("svg");
         if (!svg) return;
         const w = Math.max(CARD_W, Math.floor(box.clientWidth)), t = box.hasAttribute("data-tall") ? Math.min(CARD_TALL, Math.max(CARD_H, Math.floor(box.clientHeight) - 2)) : CARD_H;
