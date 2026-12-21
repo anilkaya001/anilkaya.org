@@ -42,7 +42,7 @@ const ROWS = [
   row("today", "HOME", "Home", "home today start summary brief overview", "/flows/", null, { glyph: "home" }),
   row("today", "FALL", "Waterfall of flow", "waterfall fall live unusual flagged alerts sweeps rain sound", "/flows/waterfall/", null, { glyph: "unusual" }),
   row("today", "WATCH", "Watchlist", "watchlist watch my list names saved stars", "/flows/watch/", null, { glyph: "star" }),
-  row("today", "NOW", "Flagged now", "now flagged live window popout", "/flows/now/", null, { glyph: "live" }),
+  row("today", "FLAG", "Flagged now", "now flagged live window popout", "/flows/now/", null, { glyph: "live" }),
 
   row("market", "FLOOR", "Flagged premium", "floor flagged premium class index funds sector funds stocks", MARKET + "floor", null, { glyph: "market" }),
   row("market", "SESS", "The session by sector", "session river minute sectors windows timeline", MARKET + "session", null, { glyph: "clock" }),
@@ -126,7 +126,7 @@ const SAYS = Object.freeze({
   HOME: "The market on one screen: tide, boards, leaders and what changed.",
   FALL: "Flagged windows falling as they arrive, sized by premium.",
   WATCH: "Your names, with what each did since you last looked.",
-  NOW: "The newest flagged windows in a small window of their own.",
+  FLAG: "The newest flagged windows in a small window of their own.",
   FLOOR: "Flagged premium by class: index funds, sectors and stocks.",
   SESS: "The day by sector and minute, each flagged window a light.",
   TIDE: "Net premium through the session, in dollars and by market value.",
