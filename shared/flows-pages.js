@@ -1882,8 +1882,7 @@ export function viewPage({ username = "", name = "" } = {}) {
   });
 }
 
-export function strategyPage({ username = "", view = "draw", name = "" } = {}) {
-  if (view !== "lab") return viewPage({ username, name });
+export function strategyPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Strategy",
     description: "Price any listed option structure on the smile, with the same engine as the server.",
@@ -2222,6 +2221,6 @@ export const FLOWS_PAGES = {
   atlasPage,
   loginPage, aboutPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
   politicalPage, positioningPage,
-  tickerPage, unusualPage, movesPage, rotationPage, flows2Page, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
+  tickerPage, unusualPage, movesPage, rotationPage, flows2Page, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, viewPage, waterfallPage, ASSET_VERSION,
 };
 

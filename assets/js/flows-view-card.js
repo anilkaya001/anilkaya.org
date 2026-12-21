@@ -4,6 +4,7 @@
   if (!UI || !UI.viewKit || UI.viewCard) return;
   const { F, h, s, DASH, MINUS } = UI, K = UI.viewKit, $ = (id) => document.getElementById(id);
   const usd = (v, signed) => F.unit("money", v, { signed: !!signed });
+  const whole = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "") + "$" + F.int(Math.abs(v));
   const put = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
   const same = (el, key) => { if (el.dataset.key === key) return true; el.dataset.key = key; return false; };
 
@@ -63,7 +64,7 @@
     const box = $("vwStake"), [W, H] = room;
     if (!held || W < 120 || H < 48) { delete box.dataset.key; box.replaceChildren(); return; }
     const { data, card, kl, cap } = held, us = data.at, to = us[us.length - 1], vs = data.growth.map((v) => v / kl), low = Math.max(-0.45, Math.min(0, ...vs));
-    if (same(box, [W, H, kl.toFixed(7), card.share.toFixed(5), card.fit.toFixed(5), low.toFixed(3)].join())) return;
+    if (same(box, [W, H, ...[kl * 1e7, card.share * 1e5, card.fit * 1e5, low * 1e3].map(Math.round)].join())) return;
     const r = (v) => Math.round(v * 10) / 10, x = (u) => r(u / to * W), y = (v) => r(17 + (1 - v) / (1 - low) * (H - 35)), at = Math.min(card.share, cap), tall = y(low);
     const svg = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Growth peaks at " + F.pct(card.fit, 0) + " of what your view is worth, with " + F.pct(card.share, 0) + " of wealth at risk." });
     const points = [];
@@ -111,5 +112,5 @@
     if (lab.getAttribute("href") !== href) lab.setAttribute("href", href);
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { viewCard: Object.freeze({ paint, blank, strip, table, usd, put, legWords, legsSaid, costSaid }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { viewCard: Object.freeze({ paint, blank, strip, table, usd, whole, put, legWords, legsSaid, costSaid }) }));
 })();

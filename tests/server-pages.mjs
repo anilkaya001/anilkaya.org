@@ -149,7 +149,10 @@ function oldChain(path, rc, d) {
       "/flows/network/": (u) => FLOWS_PAGES.networkPage({ username: u }),
       "/flows/now/": (u) => FLOWS_PAGES.nowPage({ username: u }),
       "/flows/desk/": (u) => FLOWS_PAGES.deskPage({ username: u }),
-      "/flows/strategy/": (u) => FLOWS_PAGES.strategyPage({ username: u }),
+      "/flows/strategy/": (u) => {
+        const q = url.searchParams, t = String(q.get("t") || "").trim().toUpperCase(), lab = q.get("view") === "lab" || q.has("s") || q.has("legs") || q.has("basis") || q.has("expiry");
+        return lab ? FLOWS_PAGES.strategyPage({ username: u }) : FLOWS_PAGES.viewPage({ username: u, name: /^[A-Z][A-Z0-9.-]{0,9}$/.test(t) ? t : "" });
+      },
       "/flows/ticker/": (u, summary, owner, e) => {
         const mode = word(e.FLOWS_RESEARCH ?? "owner");
         return FLOWS_PAGES.tickerPage({ username: u, research: mode === "on" || (mode === "owner" && owner) });
@@ -232,7 +235,7 @@ function scenario(user) {
 
 const PATHS = [...new Set([...expectedPaths.filter((path) => path !== "/flows/atlas" && path !== "/flows/atlas/"), "/flows/zz/", "/flows/zz", "/flows/login", "/flows/logout", "/flows/long//", "/flows/LONG/", "/flows/", "/flows//",
   "/flows/fire/", "/flows/fire", "/flows/inbox/", "/flows/inbox", "/flows/digest/", "/flows/digest", "/flows/wires/", "/flows/wires"])];
-const QUERIES = ["", "?t=NVDA", "?t=", "?t=%20", "?t=%20nvda%20", "?t=a%26b", "?x=1", "?t=NVDA&t=AAPL", "?t=BRK.B&refresh=1", "?T=NVDA"];
+const QUERIES = ["", "?t=NVDA", "?t=", "?t=%20", "?t=%20nvda%20", "?t=a%26b", "?x=1", "?t=NVDA&t=AAPL", "?t=BRK.B&refresh=1", "?T=NVDA", "?view=lab&t=NVDA", "?t=NVDA&legs=X@1"];
 const METHODS = ["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"];
 const USERS = [null, { username: "anilkaya" }, { username: "member<x>" }];
 const ENVS = [{ tag: "env" }, { tag: "env", FLOWS_FRONT_DOOR: "off" }, { tag: "env", FLOWS_FRONT_DOOR: " OFF " }, { tag: "env", FLOWS_FRONT_DOOR: "maybe" }, { tag: "env", FLOWS_FRONT_DOOR: "" }, { tag: "env", FLOWS_LEDGER: "on" }, { tag: "env", FLOWS_LEDGER: " OFF " }, { tag: "env", FLOWS_LEDGER: "maybe" },
@@ -452,6 +455,14 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     ok(!Object.hasOwn(FLOWS_PAGES, slug + "Page"), slug + ": and no page function draws it");
   }
   ok(!/^FF_[A-Z_]+ = /m.test(wrangler) && !/name = "FF_/.test(wrangler), "wrangler.toml names no switch and no limiter of the retired wires product, so no variable can bring a page back");
+  const strategy = async (search, cookie) => {
+    const url = new URL("https://anilkaya.org/flows/strategy/" + search), row = createRouter(flowsPageRows(scenario(member).deps)).find("/flows/strategy/");
+    const html = await (await row.handler({ request: new Request(url, { headers: cookie ? { Cookie: cookie } : {} }), env: {}, url, ctx: {} })).text();
+    return [/<h1[^>]*>(?:<[^>]+>)*([^<]*)/.exec(html)[1], (/id="vwName"[^>]*value="([^"]*)"/.exec(html) || [])[1] ?? null];
+  };
+  eq([await strategy(""), await strategy("", "a=1; fx_name=SPY"), await strategy("?t=qqq", "fx_name=SPY"), await strategy("?t=<b>", "fx_name=SPY"), await strategy("", "fx_name=<b>")],
+    [["Draw your view", ""], ["Draw your view", "SPY"], ["Draw your view", "QQQ"], ["Draw your view", ""], ["Draw your view", ""]], "STRATEGY opens on Draw: the asked name, else the last one read, else none");
+  eq((await Promise.all(["?view=lab", "?view=lab&t=SPY", "?t=SPY&expiry=2027-01-15", "?s=custom"].map((q) => strategy(q)))), Array(4).fill(["Strategy", null]), "and on the lab for its own addresses");
   const bare = await router.find("/flows/political").handler(rc("/flows/political"));
   eq([bare.status, bare.headers.get("Location")], [308, "https://anilkaya.org/flows/political/"], "a bare page path is a 308 to its slash form");
 }

@@ -110,7 +110,8 @@ const SUITE = [
   { id: "unusual", fn: "unusualPage", url: "/flows/unusual/", ms: 20000 },
   { id: "ledger", fn: "ledgerPage", url: "/flows/ledger/", ms: 20000 },
   { id: "desk", fn: "deskPage", url: "/flows/desk/?t=NVDA", ms: 45000 },
-  { id: "strategy", fn: "strategyPage", url: "/flows/strategy/?t=NVDA", ms: 45000 },
+  { id: "strategy", fn: "strategyPage", url: "/flows/strategy/?view=lab&t=NVDA", ms: 45000 },
+  { id: "view", fn: "viewPage", url: "/flows/strategy/?t=NVDA", ms: 20000 },
 ];
 
 const browser = await chromium.launch();

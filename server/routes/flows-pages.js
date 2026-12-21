@@ -89,7 +89,7 @@ const PAGES = Object.freeze([
   { slug: "network", render: (username) => FLOWS_PAGES.networkPage({ username }) },
   { slug: "now", render: (username) => FLOWS_PAGES.nowPage({ username }) },
   { slug: "desk", render: (username) => FLOWS_PAGES.deskPage({ username }) },
-  { slug: "strategy", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.strategyPage({ username, view: strategyView(gates.params), name: viewName(gates.params, gates.cookie) }) },
+  { slug: "strategy", render: (username, summary, owner, scenes, env, voldesk, gates) => (strategyView(gates.params) === "lab" ? FLOWS_PAGES.strategyPage({ username }) : FLOWS_PAGES.viewPage({ username, name: viewName(gates.params, gates.cookie) })) },
   { slug: "ticker", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.tickerPage({ username, scenes, privateLens: gates.macroOn(env, owner), research: researchOn(env, owner), design: designOn(env, owner), bars: barsMode(env, owner) === "on" }) },
   { slug: "moves", gate: "FLOWS_MOVES", render: (username) => FLOWS_PAGES.movesPage({ username }) },
   { slug: "rotation", gate: "FLOWS_ROTATION", render: (username) => FLOWS_PAGES.rotationPage({ username }) },

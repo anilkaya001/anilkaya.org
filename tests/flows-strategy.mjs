@@ -239,7 +239,7 @@ try {
   page.on("pageerror", (e) => pageErrors.push(String(e)));
 
   const go = async (q) => {
-    await page.goto(server.baseURL + "/flows/strategy/" + q, { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/strategy/" + (q ? q + "&" : "?") + "view=lab", { waitUntil: "domcontentloaded" });
     await ready();
   };
   const ready = () => page.waitForFunction(() => {
@@ -272,7 +272,7 @@ try {
   };
 
   {
-    await page.goto(server.baseURL + "/flows/strategy/", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/strategy/?view=lab", { waitUntil: "domcontentloaded" });
     eq(await page.locator("#sgRefusePanel").count(), 1,
        "the refusals are in the DOCUMENT rather than in the renderer — they are true before any fetch and true if every fetch fails");
     ok(await page.locator("#sgRefusePanel").isHidden(), "and they are off the surface: the page paints nouns and numbers, the prose waits one tap away");

@@ -7,7 +7,7 @@
 .vw-find:hover { background: var(--fill-2); }
 .vw-find:focus-within { outline: var(--focus-ring); outline-offset: 1px; }
 .vw-logo { display: grid; place-items: center; width: 24px; height: 24px; color: var(--label-2); }
-.vw-find input { width: 6.5ch; min-width: 0; padding: 0; border: 0; background: none; color: var(--label-1); font: 600 17px/1 var(--font-text); letter-spacing: 0; text-transform: uppercase; outline: none; }
+.vw-find input { align-self: stretch; width: 6.5ch; min-width: 0; padding: 0; border: 0; background: none; color: var(--label-1); font: 600 17px/1 var(--font-text); letter-spacing: 0; text-transform: uppercase; outline: none; }
 .vw-find input::placeholder { color: var(--label-3); font-weight: 500; text-transform: none; }
 .vw-find input::-webkit-calendar-picker-indicator { display: none !important; }
 .vw-px { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0; color: var(--label-3); font: var(--t-caption); white-space: nowrap; }

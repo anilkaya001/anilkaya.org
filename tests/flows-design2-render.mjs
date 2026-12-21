@@ -32,7 +32,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
 const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, net: true, design: true };
-const WORLD = { strategy: { mount: "/flows/strategy/?t=" + STRATEGY_TICKER, api: strategyWorld(NOW) }, desk: { mount: "/flows/desk/" + DESK_QUERY, api: deskWorld() } };
+const WORLD = { strategy: { mount: "/flows/strategy/?view=lab&t=" + STRATEGY_TICKER, api: strategyWorld(NOW) }, desk: { mount: "/flows/desk/" + DESK_QUERY, api: deskWorld() } };
 const REFUSED = "Those credentials were not recognised.";
 const RETIRED = Object.freeze(["unusual"]);
 const ALL = [

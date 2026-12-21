@@ -77,7 +77,7 @@ try {
       }
       return route.fulfill({ contentType: "text/html; charset=utf-8", body: pages.strategyPage({ username: "tester" }) });
     });
-    await page.goto("https://x.test/flows/strategy/", { waitUntil: "domcontentloaded" });
+    await page.goto("https://x.test/flows/strategy/?view=lab", { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(1500);
     const before = asked.length;
     const button = await page.$(".dk-suggest");

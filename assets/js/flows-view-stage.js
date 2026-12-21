@@ -26,7 +26,7 @@
   }
 
   const SYSTEM = { light: "Highlight", ice: "Highlight", amber: "CanvasText", up: "CanvasText", down: "CanvasText", one: "CanvasText", two: "CanvasText", three: "CanvasText", ground: "Canvas" };
-  const forced = matchMedia("(forced-colors: active)");
+  const forced = window.matchMedia("(forced-colors: active)");
 
   function palette() {
     const c = document.createElement("canvas").getContext("2d"), css = getComputedStyle(document.body), probe = document.createElement("i"), out = { flat: forced.matches };

@@ -2,7 +2,7 @@
   "use strict";
   const UI = window.FlowsUI, V = window.FlowsQuant && window.FlowsQuant.view, $ = (id) => document.getElementById(id), root = $("vwMain");
   if (!UI || !UI.viewKit || !UI.viewStage || !UI.viewCard || !V || !root) return;
-  const { F, h, clamp, DASH } = UI, K = UI.viewKit, C = UI.viewCard, { usd, put } = C;
+  const { F, h, clamp, DASH } = UI, K = UI.viewKit, C = UI.viewCard, { usd, whole, put } = C;
   const FUNDS = Object.freeze(["SPY", "QQQ", "IWM", "GLD", "SLV", "GDX"]);
   const HOLD = 0.01, SLOW = 12;
   const MS = Object.freeze({ RISE: 460, GLIDE: 640, WAIT: 240, SOFT: 85, QUICK: 55 });
@@ -340,7 +340,7 @@
     if (el.hidden === on) el.hidden = !on;
     if (!on) return;
     const p = st.hover, x = Math.log(p / st.law.F), c = card(), v = c ? K.payAt(c, p) : null;
-    el.replaceChildren(h("b", null, F.px(p)), h("span", null, "Below it: market-implied " + F.pct(st.law.cdf(x), 0) + ", yours " + F.pct(V.viewCdf(st.law, st.view, x), 0)), v === null ? "" : h("span", { "data-tone": v > 0.5 ? "up" : v < -0.5 ? "down" : null }, usd(Math.round(v), true)));
+    el.replaceChildren(h("b", null, F.px(p)), h("span", null, "Below it: market-implied " + F.pct(st.law.cdf(x), 0) + ", yours " + F.pct(V.viewCdf(st.law, st.view, x), 0)), v === null ? "" : h("span", { "data-tone": v > 0.5 ? "up" : v < -0.5 ? "down" : null }, whole(Math.round(v))));
   }
 
   const WHY = Object.freeze({
@@ -361,7 +361,7 @@
     const law = st.law, c = card(), [a, b] = st.goal, step = UI.viewStage.niceStep(b - a, count), rows = [];
     for (let p = Math.ceil(a / step) * step; p <= b + 1e-9; p += step) {
       const x = Math.log(p / law.F);
-      rows.push([F.px(p), F.pct(law.cdf(x), 0), F.pct(V.viewCdf(law, st.view, x), 0), F.px(V.ratioAt(law, st.view, x)) + "\u00d7", c ? usd(Math.round(K.payAt(c, p)), true) : DASH]);
+      rows.push([F.px(p), F.pct(law.cdf(x), 0), F.pct(V.viewCdf(law, st.view, x), 0), F.px(V.ratioAt(law, st.view, x)) + "\u00d7", c ? whole(Math.round(K.payAt(c, p))) : DASH]);
     }
     return [["Price", "Market below", "Yours below", "Ideal pays", "Structure"], rows];
   }

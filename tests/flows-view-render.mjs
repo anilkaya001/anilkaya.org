@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { ROOT, NAME, DAYS, GONE, card, quotes, truth, world, settled, after, state, expiryRow } from "./lib/view-world.mjs";
-import { VIEW, marketLaw, marketView, pricesOf, presetView, viewPdf, viewCdf, ratioAt } from "../shared/flows-quant-view.js";
-import { sliceFromSummary } from "../shared/flows-quant-card.js";
+import { ROOT, NAME, DAYS, GONE, card, quotes, truth, world, settled, after, state } from "./lib/view-world.mjs";
+import { VIEW, presetView, viewPdf, viewCdf, ratioAt } from "../shared/flows-quant-view.js";
 import { audit, focusAudit } from "./lib/design2-audit.mjs";
 
 const AXE = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
-const part = (/--part=(\w+)/.exec(process.argv.join(" ")) || [])[1] || "all";
+const NAMES = [["open", "hand"], ["sad", "fit"], ["plants-a"], ["plants-b"]], argv = process.argv.join(" "), one = /--part=(\d)\/(\d)(?=\s|$)/.exec(argv), some = /--only=([\w,-]+)/.exec(argv);
+if (one) assert.ok(Number(one[2]) === NAMES.length && one[1] >= 1 && one[1] <= NAMES.length, `the parts are 1/${NAMES.length} to ${NAMES.length}/${NAMES.length}`);
+const RUNS = some ? some[1].split(",") : one ? NAMES[one[1] - 1] : NAMES.flat(), runs = (name) => RUNS.includes(name);
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
@@ -31,6 +32,7 @@ const texts = (page) => page.evaluate(() => {
   };
 });
 const pay = (legs, cost, S) => legs.reduce((v, l) => v + l.qty * (l.type === "C" ? Math.max(S - l.K, 0) : Math.max(l.K - S, 0)), 0) * 100 - cost;
+const whole = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "") + "$" + Math.abs(v).toLocaleString("en-US");
 const usd = (v, signed) => { const a = Math.abs(v), s = a < 1000 ? a.toFixed(2) : Math.round(a).toLocaleString("en-US"); return (v < 0 ? MINUS : signed && v > 0 ? "+" : "") + "$" + s; };
 const cdfAt = (law, S) => law.cdf(Math.log(S / law.F));
 
@@ -171,7 +173,7 @@ const W = await world();
 const served = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const swap = (file, pairs) => { let s = served(file); for (const [a, b] of pairs) { const n = s.split(a).length - 1; assert.equal(n, 1, `PLANT: ${JSON.stringify(a.slice(0, 70))} is in ${file} ${n} times`); s = s.replace(a, () => b); } return { ["/" + file]: s }; };
 
-if (part === "all" || part === "open") {
+if (runs("open")) {
   const m = await W.open({ search: "" });
   clean(m.errors, "OPENING: no page error");
   eq(m.asked.filter((a) => !/^names/.test(a)), ["ideas", "board?side=long", "board?side=short", "card?t=" + NAME, "quotes?t=" + NAME + "&exp=" + DAYS.month], "with no name it opens on the strongest idea of the night, reading its card once and one expiry's quotes");
@@ -211,7 +213,7 @@ if (part === "all" || part === "open") {
   await m.ctx.close();
 }
 
-if (part === "all" || part === "hand") {
+if (runs("hand")) {
   const m = await W.open({ motion: "no-preference" });
   clean(await dragFaults(m.page), "POINTER: the middle moves the curve, an end moves alone, the curve can be taken anywhere, and the address follows");
   const s = await state(m.page);
@@ -224,16 +226,18 @@ if (part === "all" || part === "hand") {
   await n.ctx.close();
   await after(m.page, () => m.page.goBack());
   eq((await state(m.page)).expiry, DAYS.month, "BACK returns to the expiry before");
+  await after(m.page, () => m.page.click('#vwPresets [data-p="higher"]'));
+  const flat = (await state(m.page)).view;
   await after(m.page, async () => { const b = await m.page.locator("#vwPlot").boundingBox(); await m.page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.4); await m.page.mouse.wheel(0, 60); });
-  const w = await state(m.page);
-  ok(w.view.sL > 1.1 && near(w.view.sL, Math.exp(60 * 0.0022) * (await state(m.page)).view.sR / w.view.sR, 1), "WHEEL: widens the view on a page that does not scroll");
+  const w = (await state(m.page)).view;
+  ok(near(w.sL / flat.sL, 1.1411, 1e-3) && near(w.sR / flat.sR, 1.1411, 1e-3) && near(w.c, flat.c, 1e-12), `WHEEL: 60 px widens both ends alike by 14% and leaves the middle (${w.sL / flat.sL}, ${w.sR / flat.sR})`);
   await m.page.mouse.move(5, 5);
-  const idle = await m.page.evaluate(async () => { let n = 0; const raf = window.requestAnimationFrame; window.requestAnimationFrame = (f) => { if (/frame|busy/.test(String(f.name))) n++; return raf(f); }; await new Promise((r) => setTimeout(r, 600)); window.requestAnimationFrame = raf; return [n, window.FlowsUI.view.state().busy]; });
-  eq(idle[1], false, "AT REST: the page draws no frame");
+  const idle = await m.page.evaluate(async () => { let n = 0; const on = CanvasRenderingContext2D.prototype, was = on.clearRect; on.clearRect = function (...a) { n++; return was.apply(this, a); }; await new Promise((r) => setTimeout(r, 700)); on.clearRect = was; return [n, window.FlowsUI.view.state().busy]; });
+  eq(idle, [0, false], "AT REST: nothing is drawn");
   const box = await m.page.locator("#vwPlot").boundingBox();
   await m.page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.8);
   const h = await m.page.evaluate(() => [document.getElementById("vwRead").textContent, window.FlowsUI.view.state().hover]), v = await state(m.page), lawM = truth(DAYS.month).law, x = Math.log(h[1] / lawM.F);
-  eq(h[0], px(h[1]) + "Below it: market-implied " + pct(lawM.cdf(x)) + ", yours " + pct(viewCdf(lawM, v.view, x)) + usd(Math.round(pay(v.cards[0].legs, v.cards[0].cost, h[1])), true), "HOVER: the price, both chances below it and the structure's result, in the title's place");
+  eq(h[0], px(h[1]) + "Below it: market-implied " + pct(lawM.cdf(x)) + ", yours " + pct(viewCdf(lawM, v.view, x)) + whole(Math.round(pay(v.cards[0].legs, v.cards[0].cost, h[1]))), "HOVER: the price, both chances below it and the structure's result, in the title's place");
   clean(m.errors, "no page error through all of it");
   await m.ctx.close();
   const k = await W.open();
@@ -241,7 +245,7 @@ if (part === "all" || part === "hand") {
   clean((await k.page.evaluate(focusAudit, 40)).bad, "every control shows its focus");
   await k.page.click("#vwTable");
   const rows = await k.page.evaluate(() => [...document.querySelectorAll("#vwRows tbody tr")].map((r) => [...r.children].map((c) => c.textContent))), c = await state(k.page), lawK = truth(DAYS.month).law;
-  ok(rows.length >= 8 && rows.every(([p, a, b, r, z]) => { const S = Number(p), y = Math.log(S / lawK.F); return a === pct(lawK.cdf(y)) && b === pct(viewCdf(lawK, c.view, y)) && r === px(ratioAt(lawK, c.view, y)) + "\u00d7" && z === usd(Math.round(pay(c.cards[0].legs, c.cards[0].cost, S)), true); }), "TABLE: the canvas has a twin in figures, each worked again here");
+  ok(rows.length >= 8 && rows.every(([p, a, b, r, z]) => { const S = Number(p), y = Math.log(S / lawK.F); return a === pct(lawK.cdf(y)) && b === pct(viewCdf(lawK, c.view, y)) && r === px(ratioAt(lawK, c.view, y)) + "\u00d7" && z === whole(Math.round(pay(c.cards[0].legs, c.cards[0].cost, S))); }), "TABLE: the canvas has a twin in figures, each worked again here");
   await k.page.keyboard.press("Escape");
   await k.page.click("#vwShare");
   await k.page.waitForFunction(() => document.getElementById("vwShare").textContent === "Copied");
@@ -250,7 +254,7 @@ if (part === "all" || part === "hand") {
   await k.ctx.close();
 }
 
-if (part === "all" || part === "sad") {
+if (runs("sad")) {
   const none = { quotes: (u) => ({ status: "absent", ticker: NAME, expiry: u.searchParams.get("exp"), rows: [], expiries: [] }) };
   const m = await W.open({ api: none }), want = truth(DAYS.month, "site", { sketch: true });
   clean(await readsAs(m.page, want, "no quotes"), "NO QUOTES: the structure is found on the curve itself");
@@ -286,7 +290,7 @@ if (part === "all" || part === "sad") {
   await bare.ctx.close();
 }
 
-if (part === "all" || part === "fit") {
+if (runs("fit")) {
   for (const [w, h] of [[2560, 1440], [1920, 1080], [1440, 900], [1024, 768]]) {
     const m = await W.open({ width: w, height: h });
     clean(await fits(m.page, `${w}x${h}`), `${w}x${h}: one screen, nothing clipped, no small target, the card shows all of itself`);
@@ -326,7 +330,7 @@ if (part === "all" || part === "fit") {
   await plain.ctx.close();
 }
 
-if (part === "all" || part === "plants") {
+if (runs("plants-a") || runs("plants-b")) {
   const VIEWJS = "assets/js/flows-view.js", KIT = "assets/js/flows-view-kit.js", STAGE = "assets/js/flows-view-stage.js", CARD = "assets/js/flows-view-card.js", CSS = "assets/css/flows-view.css";
   const opened = async (page) => [...await readsAs(page, truth(DAYS.month), "plant"), ...await labelsClear(page, "plant")], picture = (page) => drawnAs(page, truth(DAYS.month), "plant");
   const chips = async (page) => { const c = (await texts(page)).chips.map((x) => x[0]); return c.filter((x) => GONE.includes(x)).map((x) => x + " is offered"); };
@@ -359,20 +363,20 @@ if (part === "all" || part === "plants") {
     ["the card is cut at 1024 by 768", CSS, [["@media (min-width: 900px) and (max-height: 859px) {", "@media (min-width: 9000px) {"]], (page) => fits(page, "plant"), { width: 1024, height: 768 }],
     ["the phone row runs off the side", CSS, [[".vw-presets { justify-content: flex-start; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }", ".vw-stage { overflow: visible; } .vw-presets { justify-content: flex-start; padding: 0 8px; }"]], (page) => fits(page, "plant", { scrolls: true }), { width: 390, height: 844, touch: true }],
   ];
-  for (const [name, file, pairs, judge, o = {}] of PLANTS) {
+  const half = Math.ceil(PLANTS.length / 2), mine = [...(runs("plants-a") ? PLANTS.slice(0, half) : []), ...(runs("plants-b") ? PLANTS.slice(half) : [])];
+  for (const [name, file, pairs, judge, o = {}] of mine) {
     const m = await W.open({ ...o, files: swap(file, pairs), settle: false });
     let faults;
     try { await settled(m.page); faults = await judge(m.page); } catch (e) { faults = [String(e.message).split("\n")[0]]; }
     ok(faults.length > 0, `PLANTED WRONG BUILD "${name}" must fail its check`);
     await m.ctx.close();
   }
-  for (const [name, judge, o = {}] of [["opened", opened], ["picture", picture], ["chips", chips], ["higher", preset("higher")], ["share", share], ["drag", dragFaults], ["keys", keyFaults], ["1024", (page) => fits(page, "sound"), { width: 1024, height: 768 }], ["phone", (page) => fits(page, "sound", { scrolls: true }), { width: 390, height: 844, touch: true }]]) {
-    const m = await W.open(o);
-    clean(await judge(m.page), `and the page as it is passes the "${name}" check they are judged by`);
+  if (runs("plants-a")) {
+    const m = await W.open();
+    clean([...await opened(m.page), ...await picture(m.page), ...await chips(m.page), ...await share(m.page)], "and the page as it is passes the checks they are judged by; the drag, key and size checks are proved on it by the other parts");
     await m.ctx.close();
   }
 }
 
 await W.browser.close();
-void expiryRow; void marketLaw; void marketView; void pricesOf; void sliceFromSummary;
-console.log(`flows-view-render${part === "all" ? "" : " " + part}: ${checks} checks passed`);
+console.log(`flows-view-render ${RUNS.join(", ")}: ${checks} checks passed`);

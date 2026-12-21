@@ -68,7 +68,7 @@ export function truth(expiry, view = "site", { rows = quoteRows(expiry), sketch 
 }
 
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png" };
-export const pageHTML = (o = {}) => assetShell(designShell(FLOWS_PAGES.strategyPage({ username: "test", view: "draw", ...o }), true), true);
+export const pageHTML = (o = {}) => assetShell(designShell(FLOWS_PAGES.viewPage({ username: "test", ...o }), true), true);
 export const NAMES = Object.freeze({ v: 1, t: [NAME, "SYB202"], nm: ["<img src=x onerror=alert(1)> Ayla Works", "Birch Tools"], lg: [0, 0], fr: [0, 0], d: ["2026-12-01", "2026-12-01"] });
 
 export async function world() {
