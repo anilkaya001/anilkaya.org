@@ -5,6 +5,7 @@ import { screenReading, SCREEN_LINES } from "./flows-neuron-screen.js";
 import { earningsHistory } from "./flows-catalysts.js";
 import { UNIVERSE_COLUMNS, UNIVERSE_PERCENTILES, sessionsBetween } from "./flows-cross.js";
 import { SECTOR_TIDES } from "./flows-live.js";
+import { newsSource } from "./flows-news.js";
 import { batchWithClock, ondemandAllowed, memoizedClock } from "./flows-live-worker.js";
 import { expectedNightlySession, freshHeaders } from "./flows-freshness.js";
 import { opById, pathFor } from "./flows-vendor-ops.js";
@@ -222,7 +223,7 @@ function newsRowsFrom(rows, ticker) {
     const at = typeof r.createdAt === "string" ? isoOf(tms(r.createdAt)) : null;
     const headline = typeof r.headline === "string" ? r.headline.slice(0, 260) : null;
     if (!at || !headline) continue;
-    out.push({ at, h: headline, src: cleanLabel(r.source, 28), sent: ["positive", "negative", "neutral"].includes(r.sentiment) ? r.sentiment : null, major: typeof r.major === "boolean" ? r.major : null });
+    out.push({ at, h: headline, src: cleanLabel(newsSource(r.source), 28), sent: ["positive", "negative", "neutral"].includes(r.sentiment) ? r.sentiment : null, major: typeof r.major === "boolean" ? r.major : null });
   }
   return out;
 }
