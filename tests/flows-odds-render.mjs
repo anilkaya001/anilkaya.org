@@ -92,8 +92,9 @@ async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mu
     now: { serverNow: NOW, phase: { phase: "closed", session: AS_OF, trading: false, endsAt: null }, keys: {} },
   };
   await page.addInitScript(() => {
-    window.__ink = { texts: new Map(), clears: 0, anims: [] };
-    const P = CanvasRenderingContext2D.prototype, text = P.fillText, clear = P.clearRect, animate = Element.prototype.animate;
+    window.__ink = { texts: new Map(), clears: 0, puts: 0, anims: [] };
+    const P = CanvasRenderingContext2D.prototype, text = P.fillText, clear = P.clearRect, put = P.putImageData, animate = Element.prototype.animate;
+    P.putImageData = function () { window.__ink.puts++; return put.apply(this, arguments); };
     const of = (c) => (c && c.classList && c.classList.contains("fo-light") ? "light" : c && c.classList && c.classList.contains("fb-canvas") ? "chart" : null);
     P.fillText = function (t, x, y) { const k = of(this.canvas); if (k) { const w = this.measureText(t).width, l = this.textAlign === "right" ? x - w : this.textAlign === "center" ? x - w / 2 : x; if (!window.__ink.texts.has(k)) window.__ink.texts.set(k, []); window.__ink.texts.get(k).push({ t, l, r: l + w, y, fill: this.fillStyle }); } return text.apply(this, arguments); };
     P.clearRect = function () { const k = of(this.canvas); if (k) { window.__ink.texts.set(k, []); window.__ink.clears++; } return clear.apply(this, arguments); };
@@ -137,7 +138,7 @@ const facts = (page) => page.evaluate(() => {
     read: [...document.querySelectorAll(".fb-read > *")].map((s) => s.textContent.trim()), rail: (document.querySelector(".ftg-readout") || {}).textContent || "", railLeft: rail ? rail.getBoundingClientRect().left - r.left : null,
     strip: shown(strip) ? { target: strip.querySelector(".fo-target b").textContent, cells: [...strip.querySelectorAll("li")].map((li) => [li.querySelector("b").textContent, li.querySelector("span").textContent, li.hasAttribute("data-on")]), box: strip.getBoundingClientRect().toJSON() } : null, note: shown(document.querySelector(".fb-note")),
     pick: shown(pick) ? { value: pick.value, options: [...pick.options].map((o) => [o.value, o.textContent]), name: pick.getAttribute("aria-label") } : null, hash: location.hash, cookie: m ? decodeURIComponent(m[1]) : null, live: (document.getElementById("fxLive") || {}).textContent || "", label: c.getAttribute("aria-label"),
-    hint: (document.getElementById(c.getAttribute("aria-describedby")) || {}).innerText || "", overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, texts: { light: window.__ink.texts.get("light") || [], chart: window.__ink.texts.get("chart") || [] }, clears: window.__ink.clears, anims: window.__ink.anims, focus: document.activeElement ? document.activeElement.className : "",
+    hint: (document.getElementById(c.getAttribute("aria-describedby")) || {}).innerText || "", overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, texts: { light: window.__ink.texts.get("light") || [], chart: window.__ink.texts.get("chart") || [] }, clears: window.__ink.clears, puts: window.__ink.puts, anims: window.__ink.anims, focus: document.activeElement ? document.activeElement.className : "",
     tall: document.documentElement.scrollHeight,
     over: (() => { const o = document.querySelector(".fb-over").getBoundingClientRect(), q = document.querySelector(".fo-head"), h = q ? q.getBoundingClientRect() : { width: 0 }; return h.width > 0 ? o.right <= h.left + 0.5 : null; })(),
   };
@@ -157,18 +158,22 @@ const SECTIONS = {
     await rule("the horizon is the sound expiry nearest thirty sessions and one slot is one session on both sides", () => H.expiry === "2026-10-16" && H.s === 38 && f.pick.value === H.expiry && f.light && f.on === "true" && near(end, f.L.x1 - (f.view.to - n - H.s) * f.px, 0.01));
     await rule("candles take about three fifths of the opening view and the field two", () => { const past = n - f.view.from; return near(past / (past + H.s), 0.6, 0.02) && near(f.px * (past + f.view.to - n), f.L.x1 - f.L.x0, 0.01); });
     await rule("the price scale holds the visible candles and the 5 to 95 per cent range", () => { const low = Math.min(...DAILY.l.slice(Math.floor(f.view.from))), high = Math.max(...DAILY.h.slice(Math.floor(f.view.from))); return f.dom[0] <= Math.min(low, fan[4][37]) && f.dom[1] >= Math.max(high, fan[0][37]) && f.dom[1] - f.dom[0] < 1.3 * (Math.max(high, fan[0][37]) - Math.min(low, fan[4][37])); });
-    const spots = [], dark = [];
-    const lines = f.levels.map((l) => G.Y(l.px));
-    for (const j of [1, 6, 13, 19, 24, 30, 36]) {
-      const q = quoted(m, j + 1), marks = fan.map((l) => [G.Y(l[j]), 2.5 + Math.abs(G.Y(l[j + 1]) - G.Y(l[Math.max(0, j - 1)])) / f.px]).concat(lines.map((y) => [y, 2.5]));
-      for (let y = Math.ceil(f.L.price.y0) + 0.5; y < f.L.price.y1; y += 3) {
-        const v = G.V(y), p = above(m, j + 1, v), out = v > q[1] || v < q[0];
-        if (marks.some(([k, d]) => Math.abs(k - y) < d) || Math.abs(G.Y(q[1]) - y) < 2 || Math.abs(G.Y(q[0]) - y) < 2) continue;
-        (out && p > 0.05 && p < 0.95 ? dark : spots).push([mid(j), y, Math.round(255 * PURE.LOOK.LIGHT * PURE.glow(p))]);
+    const grid = (g, js) => {
+      const K = geometry(g), spots = [], dark = [], lines = g.levels.map((l) => K.Y(l.px));
+      for (const j of js) {
+        const x = K.X(n + j + 0.5), q = quoted(m, j + 1), marks = fan.map((l) => [K.Y(l[j]), 2.5 + Math.abs(K.Y(l[j + 1]) - K.Y(l[Math.max(0, j - 1)])) / g.px]).concat(lines.map((y) => [y, 2.5]));
+        if (x > g.L.x1 - 3) continue;
+        for (let y = Math.ceil(g.L.price.y0) + 0.5; y < g.L.price.y1; y += 3) {
+          const v = K.V(y), p = above(m, j + 1, v), out = v > q[1] || v < q[0];
+          if (marks.some(([k, d]) => Math.abs(k - y) < d) || Math.abs(K.Y(q[1]) - y) < 2 || Math.abs(K.Y(q[0]) - y) < 2) continue;
+          (out && p > 0.05 && p < 0.95 ? dark : spots).push([x, y, Math.round(255 * PURE.LOOK.LIGHT * PURE.glow(p))]);
+        }
       }
-    }
-    const seen = await pixels(page, ".fo-light", spots), faint = await pixels(page, ".fo-light", dark);
-    await rule("every sampled pixel carries the light of its own session and price", () => spots.length > 200 && spots.filter((s) => s[2] > 40).length > 60 && spots.every((s, i) => Math.abs(seen[i][3] - s[2]) <= 4));
+      return { spots, dark };
+    };
+    const { spots, dark } = grid(f, [1, 6, 13, 19, 24, 30, 36]);
+    const seen = await pixels(page, ".fo-light", spots), faint = await pixels(page, ".fo-light", dark), own = (list, got) => list.length > 200 && list.filter((s) => s[2] > 40).length > 60 && list.every((s, i) => Math.abs(got[i][3] - s[2]) <= 4);
+    await rule("every sampled pixel carries the light of its own session and price", () => own(spots, seen));
     await rule("the light is blue ice, whitest at its core", () => { const lit = spots.map((s, i) => [s[2], seen[i]]).filter(([a]) => a > 90); return lit.length > 10 && lit.every(([, c]) => c[2] > c[0] + 8 && c[2] >= c[1]); });
     await rule("beyond the quoted strikes it is fainter and hatched", () => { const calm = dark.filter((d, i) => faint[i][3] <= d[2] * 0.62 + 5).length, struck = dark.filter((d, i) => faint[i][3] > d[2] * 0.62 + 5).length; return dark.length >= 8 && calm >= dark.length * 0.4 && struck >= 1; });
     const strokes = await pixels(page, ".fo-light", [8, 20, 33].flatMap((j) => fan.map((l) => [mid(j), G.Y(l[j])])).flatMap(([x, y]) => [[x, y - 1], [x, y], [x, y + 1]]));
@@ -216,6 +221,23 @@ const SECTIONS = {
     const c0 = (await facts(page)).clears;
     await page.waitForTimeout(900);
     await rule("nothing is drawn at rest", async () => (await facts(page)).clears === c0);
+
+    const still = (await facts(page)).puts;
+    await page.mouse.move(f.box.x + 60, f.box.y + 90);
+    for (let i = 0; i < 4; i++) { await page.mouse.wheel(-3 * f.px, 0); await settle(page); }
+    g = await facts(page);
+    const slid = grid(g, [1, 4, 8, 13, 18, 22]), under1 = await pixels(page, ".fo-light", slid.spots);
+    await rule("a pan slides the light it has: nothing is worked out again, and every pixel is still its own", () => near(g.view.from, f.view.from - 12, 0.01) && g.puts === still && own(slid.spots, under1));
+    await page.mouse.move(f.box.x + f.L.x1 + 30, f.box.y + 120);
+    await page.mouse.down();
+    await page.mouse.move(f.box.x + f.L.x1 + 30, f.box.y + 20, { steps: 4 });
+    await page.mouse.up();
+    await settle(page);
+    const near1 = await facts(page), close = grid(near1, [1, 4, 8, 13, 18, 22]), under2 = await pixels(page, ".fo-light", close.spots);
+    await rule("a stretched price scale has it worked out again, at that scale's own grain", () => (near1.dom[1] - near1.dom[0]) / (g.dom[1] - g.dom[0]) < 0.7 && near1.puts > still && own(close.spots, under2));
+    await page.mouse.dblclick(f.box.x + 60, f.box.y + 90);
+    await page.mouse.move(5, 5);
+    await settle(page);
 
     await page.click("#ftGBarsCtl button:text-is(\"Data\")");
     await settle(page);
@@ -503,7 +525,9 @@ if (process.env.ODDS_SECTION !== "none") {
 }
 
 const PLANTS = [
-  ["the light drawn upside down", "field", { [ODDS_JS]: [["prices[r] = G.V(L.price.y0 + (r + 0.5) / dpr);", "prices[r] = G.V(L.price.y1 - (r + 0.5) / dpr);"]] }],
+  ["the light drawn upside down", "field", { [ODDS_JS]: [["(_, r) => top - ((r + 0.5) * (top - low)) / rows)", "(_, r) => low + ((r + 0.5) * (top - low)) / rows)"]] }],
+  ["the light worked out again for every frame", "field", { [ODDS_JS]: [["if (b > a && !(film.a <= a && film.b >= b && film.rows >= (film.b - film.a) * per)) {", "if (b > a) {"]] }],
+  ["the light kept at its first scale", "field", { [ODDS_JS]: [["if (b > a && !(film.a <= a && film.b >= b && film.rows >= (film.b - film.a) * per)) {", "if (b > a && !film.rows) {"]] }],
   ["the light a session late", "field", { [ODDS_JS]: [["light(Q.column(model, s, prices, P), shade, img.data);", "light(Q.column(model, Math.max(1, s - 4), prices, P), shade, img.data);"]] }],
   ["extrapolation drawn like the rest", "field", { [ODDS_JS]: [["if (!fin(fan[0][j])) continue;", "continue;"]] }],
   ["chances at or below on the lines", "field", { [ODDS_JS]: [["Q.quantile(model, s, 1 - p)", "Q.quantile(model, s, p)"]] }],

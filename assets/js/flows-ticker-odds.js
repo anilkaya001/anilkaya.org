@@ -2,7 +2,7 @@
   "use strict";
 
   const LINES = Object.freeze([0.05, 0.25, 0.5, 0.75, 0.95]);
-  const LOOK = Object.freeze({ ROOMY: 420, PITCH: 14, WIDEST: 9, LEAST: 26, WEEKS: 14, HEAD: 34, LAG: 2, LIGHT: 0.68, EASE: 0.92, FAINT: 0.55, HATCH: 5, PAD: 0.05, SNAP: 4, OPEN: 420, WAIT: 1100 });
+  const LOOK = Object.freeze({ ROOMY: 420, PITCH: 14, WIDEST: 9, LEAST: 26, WEEKS: 14, HEAD: 34, LAG: 2, LIGHT: 0.68, EASE: 0.92, FAINT: 0.55, HATCH: 5, PAD: 0.05, SNAP: 4, OPEN: 420, WAIT: 1100, DARK: 0.0005 });
   const DAY = 86400;
   const fin = (v) => typeof v === "number" && Number.isFinite(v);
   const secs = (iso) => Date.parse(iso + "T00:00:00Z") / 1000;
@@ -130,7 +130,7 @@
   async function attach(chart) {
     const { S, plot, canvas, slot, note, opts, redo, paint, keep } = chart;
     const page = opts.state || {};
-    let model = null, why = null, H = null, slots = [], fan = [], chosen = null, pin = pinIn(location.hash), pen = "", ramp = null, opened = false, base = null, late = null, dead = false, cols = null, rep = -1, rungs = [], broken = false, bars = null, behind = 0;
+    let model = null, why = null, H = null, slots = [], fan = [], chosen = null, pin = pinIn(location.hash), pen = "", ramp = null, opened = false, base = null, late = null, dead = false, cols = null, rep = -1, rungs = [], broken = false, bars = null, behind = 0, film = null;
 
     const waiting = () => !!(page.cardX && page.cardX.loading);
     await Promise.all([styled, new Promise((done) => {
@@ -200,6 +200,7 @@
       if (H && !slots.length) why = SAY.week;
       const on = !why && !S.dark;
       fan = LINES.map((p) => slots.map((s) => Q.quantile(model, s, 1 - p)));
+      film = null;
       btn.setAttribute("aria-pressed", String(on));
       if (why) { btn.setAttribute("aria-disabled", "true"); btn.title = why; }
       else { btn.removeAttribute("aria-disabled"); btn.title = on ? "Hide the market-implied field" : "Show the market-implied field"; }
@@ -280,23 +281,33 @@
     }
 
     const cell = document.createElement("canvas"), k = cell.getContext("2d");
+    function expose(dom, px) {
+      if (!film) {
+        const ends = slots.flatMap((s) => [Q.quantile(model, s, LOOK.DARK), Q.quantile(model, s, 1 - LOOK.DARK)]).filter(fin);
+        film = { lo: Math.min(...ends), hi: Math.max(...ends), a: 0, b: 0, rows: 0, quoted: slots.map((s) => Q.quoted(model, s)) };
+      }
+      const a = Math.max(film.lo, dom[0]), b = Math.min(film.hi, dom[1]), per = px / (dom[1] - dom[0]);
+      if (b > a && !(film.a <= a && film.b >= b && film.rows >= (film.b - film.a) * per)) {
+        const low = Math.max(film.lo, a - (b - a) / 4), top = Math.min(film.hi, b + (b - a) / 4), rows = Math.ceil(1.25 * (top - low) * per);
+        const prices = Float64Array.from({ length: rows }, (_, r) => top - ((r + 0.5) * (top - low)) / rows), P = new Float64Array(rows), img = k.createImageData(1, rows), shade = tint();
+        cell.width = slots.length; cell.height = rows;
+        slots.forEach((s, j) => { light(Q.column(model, s, prices, P), shade, img.data); k.putImageData(img, j, 0); });
+        Object.assign(film, { a: low, b: top, rows });
+      }
+      return film;
+    }
+
     function glowing(fr, G, dpr) {
-      const { L, n, X, Y } = G, rows = Math.max(1, Math.round((L.price.y1 - L.price.y0) * dpr)), prices = new Float64Array(rows), P = new Float64Array(rows);
-      for (let r = 0; r < rows; r++) prices[r] = G.V(L.price.y0 + (r + 0.5) / dpr);
-      if (cell.width !== slots.length || cell.height !== rows) { cell.width = slots.length; cell.height = rows; }
-      const img = k.createImageData(1, rows), shade = tint(), gapPx = fr.px >= 5 ? Math.max(1, Math.round(fr.px * 0.16)) : 0;
-      const outside = [];
-      slots.forEach((s, j) => {
-        light(Q.column(model, s, prices, P), shade, img.data);
-        k.putImageData(img, j, 0);
-        const q = Q.quoted(model, s), a = q ? G.Y(q[1]) : L.price.y1, b = q ? G.Y(q[0]) : L.price.y0;
-        outside.push([j, Math.min(L.price.y1, Math.max(L.price.y0, a)), Math.max(L.price.y0, Math.min(L.price.y1, b))]);
+      const { L, n, X, Y } = G, { a: low, b: top, rows, quoted } = expose(fr.dom, dpr * (L.price.y1 - L.price.y0)), gapPx = fr.px >= 5 ? Math.max(1, Math.round(fr.px * 0.16)) : 0;
+      const outside = quoted.map((q, j) => {
+        const a = q ? Y(q[1]) : L.price.y1, b = q ? Y(q[0]) : L.price.y0;
+        return [j, Math.min(L.price.y1, Math.max(L.price.y0, a)), Math.max(L.price.y0, Math.min(L.price.y1, b))];
       });
       g.save();
       g.beginPath(); g.rect(L.x0, L.price.y0, L.x1 - L.x0, L.price.y1 - L.price.y0); g.clip();
       g.imageSmoothingEnabled = false;
       const box = (j) => { const a = Math.round(X(n + j) * dpr) / dpr, b = Math.round(X(n + j + 1) * dpr) / dpr; return [a, Math.max(1 / dpr, b - a - gapPx)]; };
-      slots.forEach((_, j) => { const [x, w] = box(j); if (x < L.x1 && x + w > L.x0) g.drawImage(cell, j, 0, 1, rows, x, L.price.y0, w, L.price.y1 - L.price.y0); });
+      slots.forEach((_, j) => { const [x, w] = box(j); if (x < L.x1 && x + w > L.x0) g.drawImage(cell, j, 0, 1, rows, x, Y(top), w, Y(low) - Y(top)); });
       g.beginPath();
       for (const [j, a, b] of outside) {
         if (!fin(fan[0][j])) continue;
