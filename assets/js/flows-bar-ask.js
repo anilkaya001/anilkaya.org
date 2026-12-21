@@ -112,6 +112,7 @@
     speak([lead, model || lines.join(" ") || (lead ? "" : b.matched ? "No instrument reads that yet; these stored readings come nearest." : "Nothing the site stores answers that.")].filter(Boolean).join(" "));
     by.textContent = model ? "Worded by " + modelSaid(b.model) + "; figures by the site." : refused ? "The model\u2019s wording was refused. " + OWN : UNHEARD[b.llmFailure] ? OWN + " " + UNHEARD[b.llmFailure] : OWN;
     by.title = model ? "" : typeof b.note === "string" ? b.note : "";
+    return model !== "";
   }
 
   function nearest(b) {
@@ -133,10 +134,10 @@
     S.state = "done";
     add(b.views);
     if (!S.cards.length) { bare(true); grid.dataset.n = "0"; grid.removeAttribute("data-wait"); grid.replaceChildren(...[nearest(b)].filter(Boolean)); }
-    voice(b);
+    const heard = voice(b);
     sources(b);
     follow(b);
-    nn(b.llm === true ? "spoke" : "idle");
+    nn(heard ? "spoke" : "idle");
     bar.status((S.cards.length ? S.cards.length + (S.cards.length === 1 ? " instrument. " : " instruments. ") : "") + said.textContent);
   }
 

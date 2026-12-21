@@ -23,11 +23,11 @@ const REASONS = {
   glyph: "a coordinate of an icon path",
   sql: "a number in the Worker's SQL",
   age: "an age or a filing window in calendar days (the failures-to-deliver window, a stored part's maximum age), not a count of sessions",
+  place: "a place in the bar's ranking of what a reader typed, not a count of sessions",
   bits: "a bit rotation of a seeded generator: a count of bits, not of sessions",
 };
 
 const ALLOWED = [
-  ["assets/js/flows-ask.js", 1, "month"],
   ["assets/js/flows-board.js", 1, "pace"],
   ["assets/js/flows-macro.js", 1, "month"],
   ["assets/js/flows-moves.js", 4, "chart"],
@@ -49,7 +49,11 @@ const ALLOWED = [
   ["scripts/flows-nightly/rank.mjs", 2, "month"],
   ["scripts/flows-nightly/sections/record.mjs", 1, "record"],
   ["scripts/flows-quant-pipeline.mjs", 2, "month"],
+  ["shared/flows-ask-kit.js", 1, "chart"],
+  ["shared/flows-ask-names.js", 2, "month"],
+  ["shared/flows-bar-rank.js", 2, "place"],
   ["shared/flows-card.js", 3, "month"],
+  ["shared/flows-define.js", 1, "month"],
   ["shared/flows-catalysts.js", 1, "clock"],
   ["shared/flows-dispersion.js", 1, "month"],
   ["shared/flows-dossier.js", 2, "month"],

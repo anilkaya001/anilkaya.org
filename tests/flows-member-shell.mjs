@@ -129,7 +129,7 @@ const PRIVACY_TOKENS = [
   [/\bdata-member\b/, "a data-member selector"], [/#fxMember\b/, "the member root"], [/\bfm-[a-z-]+\b/, "a member class"], [/\bflowsWatchlist\b/, "the stored list"],
   [/\/api\/me\//, "a member route"], [/\bIEWTStorage\b/, "the storage module"], [/\bhtml2canvas\b|\btoDataURL\b|\bcaptureStream\b/, "a page capture"],
 ];
-const MODEL_FACING = ["assets/js/flows-ask.js", "assets/js/flows-oracle.js", "assets/js/flows-oracle-core.js", "assets/js/flows-oracle-boot.js", "assets/js/flows-nn-orb.js"];
+const MODEL_FACING = ["assets/js/flows-bar.js", "assets/js/flows-bar-ask.js", "assets/js/flows-bar-define.js", "assets/js/flows-oracle.js", "assets/js/flows-oracle-core.js", "assets/js/flows-oracle-boot.js", "assets/js/flows-nn-orb.js"];
 
 function privacyScan(files) {
   const hits = [];
@@ -148,7 +148,7 @@ function privacyBattery() {
     };
     ok(privacyScan([["probe.js", probes[name]]]).length > 0, "the scan catches " + name);
   }
-  eq(privacyScan([["probe.js", 'status.textContent = "x"; el.innerHTML = "<b>"; q("#askDock")']]), [], "and writes to its own nodes are not flagged");
+  eq(privacyScan([["probe.js", 'status.textContent = "x"; el.innerHTML = "<b>"; q("#fxPal")']]), [], "and writes to its own nodes are not flagged");
 }
 
 function styleBattery(member, shared) {
@@ -245,7 +245,7 @@ for (const [label, transforms] of ROUTE_MUTANTS) {
 }
 for (const [name, probe] of [["innerText", "x.innerText"], ["a member route", 'fetch("/api/me/since")'], ["a selection read", "getSelection().toString()"]]) {
   const real = MODEL_FACING.map((rel) => [rel, read(rel)]);
-  ok(await killed(() => eq(privacyScan([...real, ["flows-ask.js", read("assets/js/flows-ask.js") + "\n" + probe]]), [], "x")), "PLANTED " + name + " in the Ask client fails the privacy scan");
+  ok(await killed(() => eq(privacyScan([...real, ["flows-bar-ask.js", read("assets/js/flows-bar-ask.js") + "\n" + probe]]), [], "x")), "PLANTED " + name + " in the Ask client fails the privacy scan");
 }
 
 console.log("flows-member-shell: " + T.checks + " checks");

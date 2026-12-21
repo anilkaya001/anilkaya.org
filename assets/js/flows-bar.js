@@ -19,7 +19,7 @@
 
   const S = {
     rows: [], sel: 0, opening: true, question: false, moved: false, mode: "find", asked: false,
-    index: kit.indexNames({ t: [], nm: [] }), names: "idle", q: new Map(), session: null, ahead: [], live: null, reads: null,
+    index: kit.indexNames({ t: [], nm: [] }), names: "idle", q: new Map(), session: null, ahead: [], hz: null, live: null, reads: null,
     codes: kit.openCodes(decl.dataset.open), recent: kit.readRecent(document.cookie), closes: new Map(), styled: false, cost: 0, peek: null, peekTimer: 0,
   };
 
@@ -77,6 +77,7 @@
       S.q = got;
       S.session = typeof b.sessionDate === "string" ? b.sessionDate.slice(0, 10) : null;
       S.ahead = Array.isArray(b.ahead) ? b.ahead : [];
+      S.hz = num(b.hz);
       reindex();
       again();
       return get("/api/flows/lk?k=strips");
@@ -190,7 +191,7 @@
     if (days !== null) figs.push(figure("Move in typical days", F.signed(days, 1), null, null));
     if (q && q.mcap) figs.push(figure("Market value", F.money(q.mcap), null, q.sec));
     const gone = S.live ? F.elapsed(S.session, S.ahead, S.live.session) : 0, due = q && num(q.ed) !== null && gone !== null ? q.ed - gone : null;
-    if (due !== null && due >= 0 && due <= 21) figs.push(figure("Next report", due === 0 ? "this session" : "in " + F.int(due) + (due === 1 ? " session" : " sessions"), null, null));
+    if (due !== null && due >= 0 && S.hz !== null && due <= S.hz) figs.push(figure("Next report", due === 0 ? "this session" : "in " + F.int(due) + (due === 1 ? " session" : " sessions"), null, null));
     return [h("header", { class: "qb-ph" }, markOf(t, 40), h("div", null, h("b", null, t), h("span", null, nm || ""))),
       px === null ? null : h("p", { class: "qb-pp" }, h("b", null, F.px(px)), h("span", { "data-tone": tone(chg) }, chg === null ? "" : F.pct(chg, 2, true))),
       h("div", { class: "qb-ps" }, c && c.c ? spark(c.c) : c && c.why ? h("p", null, c.why) : null, c && c.c ? h("small", null, c.c.length + " closes to " + F.day(c.d)) : null),

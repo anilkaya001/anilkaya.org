@@ -4,6 +4,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
+import { takeRoom } from "./lib/beside.mjs";
 import * as PAGES from "../shared/flows-pages.js";
 import * as L from "../shared/flows-political.js";
 import { buildNames, epochDay } from "../shared/flows-identity.js";
@@ -424,7 +425,6 @@ const layoutOf = (page) => page.evaluate(() => {
   return {
     orb: !!o, under, wide, plW: pl.getBoundingClientRect().width,
     switch: vis(document.getElementById("plSeg5")),
-    dock: document.body.classList.contains("has-dock-open"),
     fnote: fn && vis(fn) ? { text: fn.textContent, cut: fn.scrollHeight > fn.clientHeight + 1 } : null,
     tiles: document.querySelectorAll("#plMap .pl-tile").length,
   };
@@ -434,19 +434,18 @@ async function layoutProblems(browser, o = {}) {
   const bad = [];
   const chk = (c, m) => { checks++; if (!c) bad.push(m); };
   const scenes = [
-    { w: 1440, h: 820, dock: false, ctx: {} },
-    { w: 1440, h: 820, dock: true, ctx: {} },
-    { w: 1180, h: 820, dock: false, ctx: {} },
-    { w: 1920, h: 1080, dock: true, ctx: {} },
-    { w: 390, h: 844, dock: false, ctx: { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
+    { w: 1440, h: 820, beside: false, ctx: {} },
+    { w: 1440, h: 820, beside: true, ctx: {} },
+    { w: 1180, h: 820, beside: false, ctx: {} },
+    { w: 1920, h: 1080, beside: true, ctx: {} },
+    { w: 390, h: 844, beside: false, ctx: { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
   ];
   for (const sc of scenes) {
-    const tag = sc.w + "x" + sc.h + (sc.dock ? " with the Ask dock open" : "");
+    const tag = sc.w + "x" + sc.h + (sc.beside ? " with room taken beside the page" : "");
     const { ctx, page, errors } = await mount(browser, sc.w, sc.h, { context: sc.ctx, html: ORACLE_HTML, js: o.js, css: o.css });
     await page.waitForFunction(() => document.querySelector(".orc-orb"), null, { timeout: 10000 }).catch(() => bad.push(tag + ": the orb never mounted"));
-    if (sc.dock) {
-      await page.click("#askDockTab");
-      await page.waitForFunction(() => document.body.classList.contains("has-dock-open"), null, { timeout: 5000 }).catch(() => bad.push(tag + ": the dock did not open"));
+    if (sc.beside) {
+      await takeRoom(page);
       await page.waitForTimeout(300);
     }
     let L0 = await layoutOf(page);
@@ -522,7 +521,7 @@ const browser = await launch();
   ok(!COLOUR_LITERAL.test(CSS) && !COLOUR_FN.test(JS.replace(/&#39;/g, "")), "neither the sheet nor the script holds a colour literal: tokens only");
   ok(COLOUR_LITERAL.test(CSS + "\n.x { color: #fff; }") && COLOUR_LITERAL.test(CSS + "\n.x { background: rgba(0, 0, 0, 0.5); }"), "and the scan catches a planted literal");
   ok(!/(^|[^-\w])transition\b/.test(CSS.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/, "")), "every transition sits inside no-preference");
-  ok(!forbidden(HTML.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<aside class="ak-dock"[\s\S]*?<\/aside>/, "").replace(/<aside class="fx-side"[\s\S]*?<\/aside>/, "")), "no forbidden word in the page's own text");
+  ok(!forbidden(HTML.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<dialog class="ui-pal qb"[\s\S]*?<\/dialog>/, "").replace(/<aside class="fx-side"[\s\S]*?<\/aside>/, "")), "no forbidden word in the page's own text");
   ok(forbidden("an unusual screen") && forbidden("a NOW badge") && forbidden("at the ask") && !forbidden("now that it is open"), "and the lint catches planted words and lets the ordinary word through");
   ok(/\/assets\/js\/flows-political\.js\?v=\d+/.test(HTML) && /\/assets\/css\/flows-political\.css\?v=\d+/.test(HTML), "script and sheet are versioned");
   ok(/data-fx-hero/.test(HTML) && (HTML.match(/<h1[ >]/g) || []).length === 1, "one h1");

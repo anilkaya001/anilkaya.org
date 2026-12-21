@@ -334,30 +334,37 @@ async function sessionStep(page, i, n, ctx) {
   }
 }
 
-async function dockSetup(page) {
+const ASKED = 'What is unusual today?';
+
+async function barSetup(page) {
   const base = await homeSetup(page);
   const mod = await loadHelper('home-fixtures.mjs');
-  if (!mod || typeof mod.openDock !== 'function') throw new Error('openDock is not available in home-fixtures.mjs');
-  return { ...base, openDock: mod.openDock, dockAt: 30, dockPromise: null, dockError: null };
+  if (!mod || typeof mod.openBar !== 'function') throw new Error('openBar is not available in home-fixtures.mjs');
+  return { ...base, openBar: mod.openBar, barAt: 30, opened: null, barError: null, typed: 0 };
 }
 
-async function dockStep(page, i, n, ctx) {
-  if (i === ctx.dockAt && !ctx.dockPromise) {
-    ctx.dockPromise = Promise.resolve()
-      .then(() => ctx.openDock(page))
+async function barStep(page, i, n, ctx) {
+  if (i === ctx.barAt && !ctx.opened) {
+    ctx.opened = Promise.resolve()
+      .then(() => ctx.openBar(page))
       .catch((e) => {
-        ctx.dockError = e;
+        ctx.barError = e;
       });
   }
-  if (!ctx.dockPromise) {
-    await followTo(page, ctx, WIDTH * 0.78, HEIGHT * 0.82, 0.12);
+  if (!ctx.opened) {
+    await followTo(page, ctx, WIDTH * 0.72, HEIGHT * 0.05, 0.12);
+    return;
+  }
+  if (i > ctx.barAt + 10 && i % 2 === 0 && ctx.typed < ASKED.length) {
+    ctx.typed += 1;
+    await page.fill('#fxPalQ', ASKED.slice(0, ctx.typed));
   }
 }
 
-async function dockFinish(page, ctx) {
-  if (ctx.dockPromise) await ctx.dockPromise;
-  if (!ctx.dockPromise) throw new Error('Ask dock was never opened');
-  if (ctx.dockError) throw new Error(`openDock failed: ${ctx.dockError.message || ctx.dockError}`);
+async function barFinish(page, ctx) {
+  if (ctx.opened) await ctx.opened;
+  if (!ctx.opened) throw new Error('The bar was never opened');
+  if (ctx.barError) throw new Error(`openBar failed: ${ctx.barError.message || ctx.barError}`);
 }
 
 function sceneDefs() {
@@ -442,15 +449,15 @@ function sceneDefs() {
     },
     {
       scene: 8,
-      name: 'ask-dock',
+      name: 'the-bar',
       seconds: 8,
       open: async (browser) => {
         const h = await requireHelper([['home-fixtures.mjs', 'openHome']], 'Home page');
         return h.fn(browser, { viewport: VIEWPORT, rich: true, reduced: false });
       },
-      setup: dockSetup,
-      step: dockStep,
-      finish: dockFinish
+      setup: barSetup,
+      step: barStep,
+      finish: barFinish
     }
   ];
 }

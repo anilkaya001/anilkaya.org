@@ -11,6 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CSS = fs.readFileSync(path.join(ROOT, "assets/css/flows.css"), "utf8");
 
 let checks = 0;
+let lensed = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
@@ -98,17 +99,18 @@ async function open(kind, viewport, extra = {}) {
       const chrome = await page.evaluate(() => {
         const read = (sel) => { const e = document.querySelector(sel); if (!e) return null; const c = getComputedStyle(e); return { bg: c.backgroundColor, blur: c.backdropFilter, shadow: c.boxShadow }; };
         const root = getComputedStyle(document.documentElement);
-        return { search: read(".fx-search"), ask: read(".ak-dock-tab"), fresh: read("#fxFresh"), seg: read(".ui-seg"), knob: read(".ui-seg-knob"), site: read(".fx-site"), siteNow: read(".fx-site a[aria-current]"), ctl: root.getPropertyValue("--glass-ctl").trim(), knobTok: root.getPropertyValue("--glass-knob").trim(), track: root.getPropertyValue("--glass-track").trim() };
+        return { search: read(".fx-search"), fresh: read("#fxFresh"), seg: read(".ui-seg"), knob: read(".ui-seg-knob"), site: read(".fx-site"), siteNow: read(".fx-site a[aria-current]"), ctl: root.getPropertyValue("--glass-ctl").trim(), knobTok: root.getPropertyValue("--glass-knob").trim(), track: root.getPropertyValue("--glass-track").trim() };
       });
       const rgbaOf = (s) => s.replace(/\s+/g, "");
-      for (const [name, c] of [["search", chrome.search], ["ask", chrome.ask], ["fresh", chrome.fresh]]) {
+      for (const [name, c] of [["search", chrome.search], ["fresh", chrome.fresh]]) {
         if (!c) continue;
         ok(rgbaOf(c.bg) === rgbaOf(chrome.ctl) && /blur\(12px\)/.test(c.blur) && /inset/.test(c.shadow), `${tag}: the bar's ${name} control is a glass control (${c.bg}, ${c.blur})`);
       }
-      const lens = await page.evaluate(() => ({ gate: document.documentElement.dataset.refract === "1", token: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), surfaces: [document.querySelector(".ak-dock-head"), ...document.querySelectorAll(".ui-seg-knob")].map((e) => getComputedStyle(e).backdropFilter), filters: document.querySelectorAll("#fx-lens").length }));
+      const lens = await page.evaluate(() => ({ gate: document.documentElement.dataset.refract === "1", token: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), surfaces: [...document.querySelectorAll(".ui-seg-knob")].map((e) => getComputedStyle(e).backdropFilter), filters: document.querySelectorAll("#fx-lens").length }));
       eq(lens.filters, 1, `${tag}: the page carries exactly one #fx-lens filter`);
       ok(lens.gate, `${tag}: the shell script marked the root data-refract="1", this engine being Chromium by its brands`);
-      ok(lens.surfaces.length >= 1 && lens.surfaces.every((v) => /^url\("#fx-lens"\) blur\(12px\) saturate\((1\.6|160%)\)$/.test(v)), `${tag}: the dock head and every segmented knob (${lens.surfaces.length}) carry --glass-lens: the lens, then blur 12 and saturate 160% (${[...new Set(lens.surfaces)].join(" | ")})`);
+      lensed += lens.surfaces.length;
+      ok(lens.surfaces.every((v) => /^url\("#fx-lens"\) blur\(12px\) saturate\((1\.6|160%)\)$/.test(v)), `${tag}: every segmented knob (${lens.surfaces.length}) carries --glass-lens: the lens, then blur 12 and saturate 160% (${[...new Set(lens.surfaces)].join(" | ")})`);
       ok(chrome.site && chrome.siteNow, `${tag}: the sidebar has its site switcher with a current link`);
       ok(rgbaOf(chrome.site.bg) === rgbaOf(chrome.track) && /inset/.test(chrome.site.shadow), `${tag}: the sidebar's site switcher is the glass well of the segmented control (${chrome.site.bg})`);
       ok(rgbaOf(chrome.siteNow.bg) === rgbaOf(chrome.knobTok) && /inset/.test(chrome.siteNow.shadow), `${tag}: and its current link is the glass knob (${chrome.siteNow.bg})`);
@@ -120,6 +122,7 @@ async function open(kind, viewport, extra = {}) {
     eq(errors, [], `${tag}: no page error`);
     await context.close();
   }
+  ok(lensed >= 2, `the lens was read from ${lensed} segmented knobs on the real pages`);
 }
 
 {
@@ -148,7 +151,7 @@ async function open(kind, viewport, extra = {}) {
           const root = getComputedStyle(document.documentElement);
           const card = document.querySelector(".ui-card, .ft-strip, .ft-gchart");
           const rim = card && getComputedStyle(card, "::before");
-          return { matches: matchMedia(m === "reduced-transparency" ? "(prefers-reduced-transparency: reduce)" : "(prefers-contrast: more)").matches, aur: root.getPropertyValue("--aur-1").trim(), sheen: root.getPropertyValue("--glass-sheen").trim(), ctl: root.getPropertyValue("--glass-ctl").trim(), fill3: root.getPropertyValue("--fill-3").trim(), knob: root.getPropertyValue("--glass-knob").trim(), fill1: root.getPropertyValue("--fill-1").trim(), caustic: root.getPropertyValue("--glass-caustic").trim(), rimBg: rim ? rim.backgroundImage : null, blur: card ? getComputedStyle(card).backdropFilter : null, ground: root.getPropertyValue("--ground").trim(), lensToken: root.getPropertyValue("--glass-lens").trim(), lens: [document.querySelector(".ak-dock-head"), ...document.querySelectorAll(".ui-seg-knob")].map((e) => getComputedStyle(e).backdropFilter) };
+          return { matches: matchMedia(m === "reduced-transparency" ? "(prefers-reduced-transparency: reduce)" : "(prefers-contrast: more)").matches, aur: root.getPropertyValue("--aur-1").trim(), sheen: root.getPropertyValue("--glass-sheen").trim(), ctl: root.getPropertyValue("--glass-ctl").trim(), fill3: root.getPropertyValue("--fill-3").trim(), knob: root.getPropertyValue("--glass-knob").trim(), fill1: root.getPropertyValue("--fill-1").trim(), caustic: root.getPropertyValue("--glass-caustic").trim(), rimBg: rim ? rim.backgroundImage : null, blur: card ? getComputedStyle(card).backdropFilter : null, ground: root.getPropertyValue("--ground").trim(), lensToken: root.getPropertyValue("--glass-lens").trim(), lens: [...document.querySelectorAll(".ui-seg-knob")].map((e) => getComputedStyle(e).backdropFilter) };
         }, mode);
         ok(t.matches, `${tag}: the media feature is emulated`);
         eq(t.aur, "transparent", `${tag}: the aurora pools are transparent`);
@@ -158,7 +161,7 @@ async function open(kind, viewport, extra = {}) {
         eq(t.caustic, "0 0 0 transparent", `${tag}: the caustic is off`);
         ok(t.rimBg && /^linear-gradient\(rgba\(255, 255, 255, 0\.24\), rgba\(255, 255, 255, 0\.24\)\)$/.test(t.rimBg), `${tag}: the rim is a solid --sep-strong line (${t.rimBg})`);
         eq(t.blur, "none", `${tag}: no backdrop blur`);
-        eq([t.lensToken, ...new Set(t.lens)], ["none", "none"], `${tag}: the lens drops with the blur (the token and every refracting surface compute none)`);
+        eq([...new Set([t.lensToken, ...t.lens])], ["none"], `${tag}: the lens drops with the blur (the token and every refracting surface compute none)`);
         ok(!/radial-gradient/.test(t.ground), `${tag}: the ground is flat`);
         if (kind === "home") {
           const material = await measureMaterial(page);
@@ -192,13 +195,13 @@ async function open(kind, viewport, extra = {}) {
           const rims = [...document.querySelectorAll(".ui-card, .ft-strip, .ft-rail, .ft-gchart")].map((c) => getComputedStyle(c, "::before").display);
           const knob = document.querySelector(".ui-seg-knob");
           const num = document.querySelector(".ui-num");
-          return { matches: matchMedia("(forced-colors: active)").matches, canvasText, highlight, cards: cards.length, borders: cards.map((c) => { const s = getComputedStyle(c); return s.borderTopStyle + " " + s.borderTopWidth + " " + s.borderTopColor; }), rims, knob: knob ? getComputedStyle(knob).backgroundColor : null, numFill: num ? getComputedStyle(num).webkitTextFillColor : null, numBg: num ? getComputedStyle(num).backgroundImage : null, lensToken: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), lens: [document.querySelector(".ak-dock-head"), ...document.querySelectorAll(".ui-seg-knob")].map((e) => getComputedStyle(e).backdropFilter) };
+          return { matches: matchMedia("(forced-colors: active)").matches, canvasText, highlight, cards: cards.length, borders: cards.map((c) => { const s = getComputedStyle(c); return s.borderTopStyle + " " + s.borderTopWidth + " " + s.borderTopColor; }), rims, knob: knob ? getComputedStyle(knob).backgroundColor : null, numFill: num ? getComputedStyle(num).webkitTextFillColor : null, numBg: num ? getComputedStyle(num).backgroundImage : null, lensToken: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), lens: [...document.querySelectorAll(".ui-seg-knob")].map((e) => getComputedStyle(e).backdropFilter) };
         });
         ok(t.matches, `${tag}: forced colours are emulated`);
         ok(t.cards > 0, `${tag}: the page has tiles to check (${t.cards})`);
         eq([...new Set(t.borders)], [`solid 1px ${t.canvasText}`], `${tag}: every glass tile has a 1 px CanvasText border`);
         eq([...new Set(t.rims)], ["none"], `${tag}: every rim computes display: none`);
-        eq([t.lensToken, ...new Set(t.lens)], ["none", "none"], `${tag}: the lens is dropped (the token and every refracting surface compute none)`);
+        eq([...new Set([t.lensToken, ...t.lens])], ["none"], `${tag}: the lens is dropped (the token and every refracting surface compute none)`);
         if (t.knob !== null) eq(t.knob, t.highlight, `${tag}: the selected segment is Highlight`);
         if (t.numFill !== null) ok(t.numFill === t.canvasText && t.numBg === "none", `${tag}: .ui-num paints CanvasText with no gradient`);
       }
@@ -216,7 +219,7 @@ async function open(kind, viewport, extra = {}) {
     const seg = document.querySelector(".ui-seg-i:not([aria-selected='true'])");
     if (seg) { seg.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); seg.click(); }
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const sel = ".ui-card, .ft-strip, .ft-rail, .ft-gchart, .ui-seg, .ui-seg-knob, .fx-side, .fx-search, .ak-dock-tab, #fxFresh";
+    const sel = ".ui-card, .ft-strip, .ft-rail, .ft-gchart, .ui-seg, .ui-seg-knob, .fx-side, .fx-search, #fxFresh";
     const targets = new Set(document.querySelectorAll(sel));
     const alive = document.getAnimations().filter((a) => a.effect && targets.has(a.effect.target));
     return { total: alive.length, names: alive.map((a) => (a.animationName || a.transitionProperty || "") + (a.effect.pseudoElement || "")), seg: !!seg };
@@ -232,12 +235,12 @@ const trial = async (name, run) => {
   console.log(`    ${name}: ${failed ? "caught (" + failed + ")" : "NOT CAUGHT"}`);
 };
 
-const LENS_SURFACES = [".ui-seg-knob", ".ak-dock-head", ".hm-pager button[aria-current]", ".hm-ask"];
+const LENS_SURFACES = [".ui-seg-knob", ".hm-pager button[aria-current]", ".hm-ask"];
 
 async function lensChecks(page, tag) {
-  const state = await page.evaluate(() => ({ gate: document.documentElement.dataset.refract === "1", knob: getComputedStyle(document.querySelector(".ui-seg-knob")).backdropFilter, head: getComputedStyle(document.querySelector(".ak-dock-head")).backdropFilter }));
+  const state = await page.evaluate(() => ({ gate: document.documentElement.dataset.refract === "1", knob: getComputedStyle(document.querySelector(".ui-seg-knob")).backdropFilter }));
   const want = state.gate ? /^url\("#fx-lens"\) blur\(12px\) saturate\((1\.6|160%)\)$/ : /^blur\(12px\) saturate\((1\.6|160%)\)$/;
-  for (const [name, v] of [["knob", state.knob], ["dock head", state.head]]) {
+  for (const [name, v] of [["knob", state.knob]]) {
     ok(want.test(v), `${tag}: the ${name} computes ${state.gate ? "the lens, then blur 12 and saturate 160%" : "plain blur 12 and saturate 160%, the root carrying no data-refract"} (${v})`);
   }
   if (!state.gate) {
@@ -262,12 +265,12 @@ async function lensChecks(page, tag) {
   return { bends: true, rim, mid };
 }
 
-const lensOff = (page) => page.evaluate(() => ({ gate: document.documentElement.getAttribute("data-refract"), token: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), surfaces: [document.querySelector(".ui-seg-knob"), document.querySelector(".ak-dock-head")].map((e) => getComputedStyle(e).backdropFilter), parses: CSS.supports("backdrop-filter", 'url("#fx-lens")') }));
+const lensOff = (page) => page.evaluate(() => ({ gate: document.documentElement.getAttribute("data-refract"), token: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), surfaces: [document.querySelector(".ui-seg-knob")].map((e) => getComputedStyle(e).backdropFilter), parses: CSS.supports("backdrop-filter", 'url("#fx-lens")') }));
 
 let engineBends = null;
 
 {
-  console.log("  refraction on four surfaces:");
+  console.log("  refraction on three surfaces:");
   const SHELL = /<body class="flows-body has-rail"/;
   const shells = [];
   for (const [name, fn] of Object.entries(PAGES.FLOWS_PAGES)) {
@@ -321,10 +324,10 @@ let engineBends = null;
     for (const m of text.matchAll(/([^{}]+)\{[^{}]*backdrop-filter: var\(--glass-lens\)[^{}]*\}/g)) users.push(...m[1].split(",").map((x) => x.trim()).filter(Boolean));
     if (f !== "flows.css") ok(!/#fx-lens/.test(text), `${f} names no lens filter`);
   }
-  eq(users.filter((x) => !LENS_SURFACES.includes(x)), [], "only the four named surfaces take the lens (the knob, the dock head, the pager's selected button and the Neuron tile's pill)");
-  ok(users.includes(".ui-seg-knob") && users.includes(".ak-dock-head"), "the knob and the dock head, the two that exist in this lane, take it");
+  eq(users.filter((x) => !LENS_SURFACES.includes(x)), [], "only the three named surfaces take the lens (the knob, the pager's selected button and the Neuron tile's pill)");
+  ok(users.includes(".ui-seg-knob"), "the knob, the one in the shared sheet, takes it");
   const writes = [...first.matchAll(/(?<=[;{]\s*)(-webkit-)?backdrop-filter: var\(--glass-lens\)/g)].length;
-  eq(writes, 4, "each of the two surfaces writes the -webkit- pair and the standard property, and nothing else");
+  eq(writes, 2, "it writes the -webkit- pair and the standard property, and nothing else in the shared sheet does");
 
   {
     const { context, page } = await openLensRig(browser);
@@ -337,8 +340,8 @@ let engineBends = null;
   for (const mode of ["reduced-transparency", "contrast-more", "forced"]) {
     const { context, page } = await openLensRig(browser);
     await applyMode(page, mode);
-    const v = await page.evaluate(() => ({ gate: document.documentElement.dataset.refract, token: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), knob: getComputedStyle(document.querySelector(".ui-seg-knob")).backdropFilter, head: getComputedStyle(document.querySelector(".ak-dock-head")).backdropFilter }));
-    eq([v.gate, v.token, v.knob, v.head], ["1", "none", "none", "none"], `lens rig ${mode}: the root still carries data-refract and the token, the knob and the dock head compute none`);
+    const v = await page.evaluate(() => ({ gate: document.documentElement.dataset.refract, token: getComputedStyle(document.documentElement).getPropertyValue("--glass-lens").trim(), knob: getComputedStyle(document.querySelector(".ui-seg-knob")).backdropFilter }));
+    eq([v.gate, v.token, v.knob], ["1", "none", "none"], `lens rig ${mode}: the root still carries data-refract and the token and the knob compute none`);
     await context.close();
   }
   for (const engine of Object.keys(LENS_ENGINES).filter((e) => e !== "chromium")) {
@@ -346,7 +349,7 @@ let engineBends = null;
     const v = await lensOff(page);
     eq(v.gate, null, `lens rig ${engine}: an engine whose navigator.userAgentData does not list Chromium gets no data-refract`);
     eq(v.token, "blur(12px) saturate(160%)", `lens rig ${engine}: the token stays the plain blur 12 and saturate 160%`);
-    ok(v.surfaces.length === 2 && v.surfaces.every((x) => /^blur\(12px\) saturate\((1\.6|160%)\)$/.test(x)), `lens rig ${engine}: the knob and the dock head keep blur and saturation and name no url() filter (${v.surfaces.join(" | ")})`);
+    ok(v.surfaces.length === 1 && v.surfaces.every((x) => /^blur\(12px\) saturate\((1\.6|160%)\)$/.test(x)), `lens rig ${engine}: the knob keeps blur and saturation and name no url() filter (${v.surfaces.join(" | ")})`);
     ok(v.parses, `lens rig ${engine}: and this engine does parse backdrop-filter: url(), which is why the query could not be the gate`);
     await context.close();
   }
@@ -425,7 +428,7 @@ const paletteOk = (r) => r.rows.length >= 3 && r.rows.filter((x) => x.sel).lengt
     } finally { await context.close(); }
   });
   await trial("the active search row marked by a fill alone in forced colours", async () => {
-    const { context, page } = await open("long", L, { patch: { "/assets/css/flows.css": [['  .ui-pal-opt[aria-selected="true"] { outline: 2px solid Highlight; }\n', ""]] } });
+    const { context, page } = await open("long", L, { patch: { "/assets/css/flows-bar.css": [['  .qb .qb-row[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }\n', ""]] } });
     try { assert.ok(paletteOk(await paletteMarks(page)), "the active row carries its outline"); } finally { await context.close(); }
   });
   const lensM = lensMutants(PAGES.lensMap);

@@ -3,7 +3,7 @@ import { formatFixed } from "./flows-display-round.js";
 import { addSessions } from "./flows-calendar.js";
 import { boundaries } from "./flows-time.js";
 import { cleanLabel } from "./flows-dossier.js";
-import { laterCandidate } from "./flows-horizon.js";
+import { HORIZON_SESSIONS, laterCandidate } from "./flows-horizon.js";
 import { askShareRead, askSplit } from "./flows-tape-stats.js";
 
 const session = (u) => dayOf(u && u.sessionDate);
@@ -126,7 +126,7 @@ export function reportsView(universe, { days = 5 } = {}, { events = null } = {})
     cols.push({ d, n: names.length, rows: names.slice(0, VIEW.perDay).map((x) => [x.t, x.m === null ? null : Math.round(x.m), kept(x.mv), x.w]) });
   }
   if (!cols.length) return null;
-  const reach = Number.isInteger(universe.hz) ? universe.hz : 21, later = [];
+  const reach = Number.isInteger(universe.hz) ? universe.hz : HORIZON_SESSIONS, later = [];
   if (total < 12) for (let i = 0; i < universe.t.length; i++) if (ed[i] > ahead.length && ed[i] <= reach && mcap && fin(mcap[i]) !== null) later.push({ t: universe.t[i], m: mcap[i], n: ed[i], mv: im5 ? fin(im5[i]) : null });
   const next = later.sort((a, b) => b.m - a.m).slice(0, 12).sort((a, b) => (a.n - b.n) || (b.m - a.m)).map((x) => [x.t, addSessions(base, x.n), Math.round(x.m), kept(x.mv)]).filter((x) => x[1]);
   return envelope("reports", "Earnings reaction sessions ahead", { at: str(universe.generatedAt), session: base, sub: count(total, "name") + ", largest first", open: [["EARN", null]],

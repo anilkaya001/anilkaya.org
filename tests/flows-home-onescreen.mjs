@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
-import { openHome, openDock, FITS, PAGES } from "./lib/home-fixtures.mjs";
+import { openHome, FITS, PAGES } from "./lib/home-fixtures.mjs";
+import { takeRoom } from "./lib/beside.mjs";
 import { richAnswer } from "./lib/market-fixtures.mjs";
 import { nightlyEmit, emitRead } from "./lib/nightly-emit.mjs";
 
@@ -28,7 +29,7 @@ const eq = (a, b, msg) => {
 };
 const want = (name) => !ONLY || ONLY.test(name);
 const VP = process.env.ONESCREEN_VP ? new Set(process.env.ONESCREEN_VP.split(",")) : null;
-const wantVp = (w, h, extra) => !VP || VP.has(w + "x" + h + (extra && extra.dock ? "+dock" : ""));
+const wantVp = (w, h, extra) => !VP || VP.has(w + "x" + h + (extra && extra.beside ? "+beside" : ""));
 
 const JS = "/assets/js/flows-overview.js";
 const CSS = "/assets/css/flows-home.css";
@@ -36,15 +37,15 @@ const NET_CSS = "/assets/css/flows-net-map.css";
 
 const TABLE = [
   [1920, 1080, "xl"], [1920, 969, "xl"], [1920, 937, "xl"], [1920, 929, "xl"], [1920, 900, "xl"], [2560, 1440, "xl"],
-  [1920, 1080, "l", { dock: true }],
+  [1920, 1080, "l", { beside: true }],
   [1680, 1050, "l"], [1600, 900, "l"], [1440, 900, "l"], [1440, 820, "l"], [1366, 768, "l"],
   [1280, 800, "m"], [1024, 768, "m"], [1280, 720, "m"],
-  [1440, 820, "s", { dock: true }],
+  [1440, 820, "s", { beside: true }],
   [768, 1024, "s"], [390, 844, "s"], [375, 667, "s"], [320, 568, "s"],
 ];
 
 for (const [fit, list] of Object.entries(FITS)) {
-  for (const [w, h] of list) ok(TABLE.some(([tw, th, tf, o]) => tw === w && th === h && tf === fit && !(o && o.dock)), `the fixture's ${fit} viewport ${w}x${h} is in the suite's table`);
+  for (const [w, h] of list) ok(TABLE.some(([tw, th, tf, o]) => tw === w && th === h && tf === fit && !(o && o.beside)), `the fixture's ${fit} viewport ${w}x${h} is in the suite's table`);
 }
 eq(PAGES, ["now", "flow", "names", "glance"], "the pager has the four pages the plan names");
 
@@ -262,11 +263,11 @@ function geometry(f, fit, net, label) {
 
 function content(c, spec, label, { rich, net }) {
   const bad = [];
-  const { w, h, fit, dock } = spec;
+  const { w, h, fit, beside } = spec;
   const leanShown = fit !== "s" || (!net && spec.page === "flow");
   if (rich && leanShown && c.cells !== 11) bad.push(`${label}: Sectors shows ${c.cells} cells, not 11`);
   if (rich && fit !== "s") {
-    const want = dock ? [2, 2, 2, 2] : w === 1920 && h === 1080 ? [5, 5, 5, 6] : w === 1920 && h === 969 ? [4, 4, 4, 5] : [2, 2, 2, 2];
+    const want = beside ? [2, 2, 2, 2] : w === 1920 && h === 1080 ? [5, 5, 5, 6] : w === 1920 && h === 969 ? [4, 4, 4, 5] : [2, 2, 2, 2];
     const got = [c.flag, c.bull, c.bear, c.lead];
     ["Alerts", "Bullish", "Bearish", "Leaders"].forEach((n, i) => { if (got[i] < want[i]) bad.push(`${label}: ${n} shows ${got[i]} rows, at least ${want[i]}`); });
   }
@@ -308,8 +309,8 @@ async function visit(spec, opts) {
   const [w, h, fit, extra] = spec;
   const coarse = Boolean(opts.coarse);
   const net = opts.net !== false;
-  const label = `${w}x${h}${extra && extra.dock ? "+dock" : ""}${net ? "" : " no-net"}${coarse ? " coarse" : ""}${opts.rich ? "" : " pending"}`;
-  const { context, page, errors } = await openHome(browser, { viewport: { width: w, height: h }, rich: Boolean(opts.rich), net, coarse, reduced: Boolean(opts.reduced), dock: Boolean(extra && extra.dock), alerts: opts.alerts || null, overrides: opts.overrides || {} });
+  const label = `${w}x${h}${extra && extra.beside ? "+beside" : ""}${net ? "" : " no-net"}${coarse ? " coarse" : ""}${opts.rich ? "" : " pending"}`;
+  const { context, page, errors } = await openHome(browser, { viewport: { width: w, height: h }, rich: Boolean(opts.rich), net, coarse, reduced: Boolean(opts.reduced), beside: Boolean(extra && extra.beside), alerts: opts.alerts || null, overrides: opts.overrides || {} });
   await settle(page, { net, fit });
   const bad = [];
   let f, c;
@@ -322,7 +323,7 @@ async function visit(spec, opts) {
     const at = pg ? `${label} ${pg}` : label;
     bad.push(...geometry(f, fit, net, at));
     c = await page.evaluate(CONTENT);
-    bad.push(...content(c, { w, h, fit, dock: Boolean(extra && extra.dock), page: pg }, at, { rich: Boolean(opts.rich), net }));
+    bad.push(...content(c, { w, h, fit, beside: Boolean(extra && extra.beside), page: pg }, at, { rich: Boolean(opts.rich), net }));
     bad.push(...targets(c, coarse, at));
   }
   if (errors.length) bad.push(`${label}: page error ${errors[0]}`);
@@ -487,7 +488,7 @@ async function planted(name, edits, specs, extra = {}) {
     for (const [file, from, to] of edits) (patch[file] = patch[file] || []).push([from, to]);
     let chunkSeen = false;
     const onRoute = async (route, u) => { if (u.pathname === "/assets/js/flows-overview-below.js") chunkSeen = true; return false; };
-    const { context, page, errors } = await openHome(browser, { viewport: { width: w, height: h }, rich: !extra.pending, coarse: w < 500, dock: Boolean(o && o.dock), patch, overrides: extra.pending ? PENDING : {}, onRoute });
+    const { context, page, errors } = await openHome(browser, { viewport: { width: w, height: h }, rich: !extra.pending, coarse: w < 500, beside: Boolean(o && o.beside), patch, overrides: extra.pending ? PENDING : {}, onRoute });
     try {
       await settle(page, { net: true, fit });
       if (extra.page) {
@@ -497,7 +498,7 @@ async function planted(name, edits, specs, extra = {}) {
       const f = await measure(page);
       bad.push(...geometry(f, fit, true, `${w}x${h}`));
       const c = await page.evaluate(CONTENT);
-      bad.push(...content(c, { w, h, fit, dock: Boolean(o && o.dock) }, `${w}x${h}`, { rich: !extra.pending, net: true }));
+      bad.push(...content(c, { w, h, fit, beside: Boolean(o && o.beside) }, `${w}x${h}`, { rich: !extra.pending, net: true }));
       if (extra.pending) {
         const zero = await page.evaluate(() => [...document.querySelectorAll(".hm-big-v")].filter((e) => e.textContent.trim() === "0").map((e) => e.closest("section").id));
         if (zero.length) bad.push("an unpublished feed is painted 0 in " + zero.join(", "));
@@ -521,8 +522,8 @@ async function planted(name, edits, specs, extra = {}) {
 
 
 const MUTANTS = [
-  ["the .hm is no size container, so the dock cannot re-flow it", [[CSS, "container: hm / size; --hm-head: 44px;", "--hm-head: 44px;"]], [[1920, 1080, "l", { dock: true }], [1440, 820, "l"]]],
-  ["a viewport media query stands in for the container query", [[CSS, "@container hm (", "@media ("], [CSS, "@container hm not (", "@media not all and ("]], [[1920, 1080, "l", { dock: true }], [1440, 820, "s", { dock: true }]]],
+  ["the .hm is no size container, so a panel beside it cannot re-flow it", [[CSS, "container: hm / size; --hm-head: 44px;", "--hm-head: 44px;"]], [[1920, 1080, "l", { beside: true }], [1440, 820, "l"]]],
+  ["a viewport media query stands in for the container query", [[CSS, "@container hm (", "@media ("], [CSS, "@container hm not (", "@media not all and ("]], [[1920, 1080, "l", { beside: true }], [1440, 820, "s", { beside: true }]]],
   ["a tile lets its content overflow", [[CSS, ".hm-stage > * { min-width: 0; min-height: 0; overflow: hidden; }", ".hm-stage > * { min-width: 0; min-height: 0; overflow: visible; }"]], [[1440, 820, "l"]]],
   ["the fitter trims the heat map", [[JS, ", [data-nofit]\"))", "\"))"]], [[1440, 820, "l"]], { nofit: true }],
   ["the sheet holds a clone", [[JS, "sheet.replaceChildren(close, mod);", "sheet.replaceChildren(close, mod.cloneNode(true));"]], [[1440, 820, "l"]], { sheet: "#hmAlerts .hm-all, #hmBull .hm-all, #hmLeaders .hm-all" }],
@@ -784,19 +785,19 @@ if (want("shell")) {
   ]) ok((await shellFacts(size, patch)).out.length > 0, `PLANTED WRONG BUILD IS CAUGHT BY THE PRODUCTION-SHAPED SWEEP: ${name}`);
 }
 
-if (want("dock")) {
+if (want("beside")) {
   const { page, context, errors } = await openHome(browser, { viewport: { width: 1920, height: 1080 }, rich: true });
   await page.waitForTimeout(3500);
-  eq(await page.evaluate(() => document.getElementById("hmStage").dataset.fit), "xl", "before the dock the Home is at xl");
-  await openDock(page);
+  eq(await page.evaluate(() => document.getElementById("hmStage").dataset.fit), "xl", "with the whole width the Home is at xl");
+  await takeRoom(page);
   const t0 = Date.now();
   await page.waitForFunction(() => document.getElementById("hmStage").dataset.fit === "l", null, { timeout: 5000 });
   const took = Date.now() - t0;
-  ok(took <= 400, `OPENING THE ASK DOCK AT 1920 RE-FLOWS THE HOME TO L WITHIN 400 MS OF THE TRANSITION (${took} ms)`);
+  ok(took <= 400, `ROOM TAKEN BESIDE THE STAGE AT 1920 RE-FLOWS THE HOME TO L WITHIN 400 MS (${took} ms)`);
   await page.waitForTimeout(1500);
   const g = await page.evaluate(FACTS);
-  eq(geometry(g, "l", true, "dock"), [], "and the L grid is exact under the dock");
-  eq(errors, [], "no page error across the dock");
+  eq(geometry(g, "l", true, "beside"), [], "and the L grid is exact in the room that is left");
+  eq(errors, [], "no page error across the change");
   await context.close();
 }
 
@@ -947,4 +948,4 @@ if (want("cap")) {
 
 await browser.close();
 if (soft) console.log(`flows-home-onescreen: ${soft} soft failures`);
-console.log(`flows-home-onescreen: ${checks} checks, ${TABLE.length} viewports, the pager, the sheet, the dock, the cap-weighted line in ${CAP_WORLDS.length} worlds and ${MUTANTS.length + CAP_MUTANTS.length} planted wrong builds`);
+console.log(`flows-home-onescreen: ${checks} checks, ${TABLE.length} viewports, the pager, the sheet, a narrower stage, the cap-weighted line in ${CAP_WORLDS.length} worlds and ${MUTANTS.length + CAP_MUTANTS.length} planted wrong builds`);

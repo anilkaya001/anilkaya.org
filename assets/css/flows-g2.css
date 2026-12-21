@@ -89,7 +89,9 @@
     .ui-pop-x { corner-shape: round; border-radius: 50%; }
     .ui-pill { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .ui-pal { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .ui-pal-opt { corner-shape: superellipse(1.6); border-radius: 13px; }
+    @media (max-width: 767.98px) {
+      &.flows-body dialog.ui-pal.qb { corner-shape: round; border-radius: 0px; }
+    }
     .flows-tablewrap { corner-shape: superellipse(1.6); border-radius: 5.2px; }
     .ds-mod { corner-shape: superellipse(1.6); border-radius: 18.2px; }
     .ds-sk { corner-shape: superellipse(1.6); border-radius: 7.8px; }
@@ -576,7 +578,6 @@
     .qb .qb-g .qb-row { corner-shape: superellipse(1.6); border-radius: 10.4px; }
     .qb-g.is-chips .qb-a > .ui-logo, .qb-g.is-chips .qb-a > .qb-tile, .qb-g.is-chips .qb-a > .nn-app { corner-shape: superellipse(1.6); border-radius: 7.8px; }
     @media (max-width: 767.98px) {
-      &.flows-body dialog.qb, &.flows-body dialog.qb[data-mode="answer"] { corner-shape: round; border-radius: 0px; }
       .qb-send { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     }
     .qd-o button { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
@@ -904,7 +905,9 @@
     .ui-pop-x { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .ui-pill { border-radius: 12.3429px / 9.4945px; --g2-k: initial; --g2-f: initial; }
     .ui-pal { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .ui-pal-opt { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
+    @media (max-width: 767.98px) {
+      &.flows-body dialog.ui-pal.qb { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
+    }
     .flows-tablewrap { border-radius: 3.6288px; --g2-k: initial; --g2-f: initial; }
     .flows-tablewrap { --g2-o: 2px; }
     .ds-mod { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
@@ -1551,7 +1554,6 @@
     .qb .qb-g .qb-row { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     .qb-g.is-chips .qb-a > .ui-logo, .qb-g.is-chips .qb-a > .qb-tile, .qb-g.is-chips .qb-a > .nn-app { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
     @media (max-width: 767.98px) {
-      &.flows-body dialog.qb, &.flows-body dialog.qb[data-mode="answer"] { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
       .qb-send { border-radius: min(22.4416px, 43.1569%) / min(17.2628px, 43.1569%); --g2-k: var(--g2-p4000); --g2-f: -2px; }
     }
     @media (forced-colors: active) {
