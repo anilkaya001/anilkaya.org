@@ -651,6 +651,7 @@ const HOME_LEAD = `
   <div class="fx-bar-lead hm-head" id="hmHead">
     <h1 id="fxTitle">Session</h1>
     <p class="hm-meta"><time id="ccMetaDate"></time><span id="hmStale"></span><span id="ccMetaScreened" hidden></span></p>
+    <button type="button" class="hm-play" data-minute aria-haspopup="dialog"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3 1.8v8.4L10 6z" fill="currentColor"/></svg><span>Play the day</span></button>
   </div>`;
 
 const KPI_GLYPHS = {
@@ -744,11 +745,16 @@ ${homeModule("hmWatch", "Nearly in", "ccWatch", { page: "glance", big: true, sub
 
   <i hidden data-defer="home-below" data-src="${v("/assets/js/flows-overview-below.js")}"></i>
   <i hidden data-defer="home-tide" data-src="${v("/assets/js/flows-overview-tide.js")}"></i>
+  <i hidden data-defer="minute" data-src="${v("/assets/js/flows-light.js")}" data-css="${v("/assets/css/flows-minute.css")}" id="mnGroup"></i>
+  <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute-model.js")}"></i>
+  <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute-art.js")}"></i>
+  <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute.js")}"></i>
 `, { chrome: false, bar: HOME_LEAD })}
 ${UI_CHART_SCRIPTS}
 <script src="${v("/assets/js/flows-fresh.js")}" defer></script>
 <script src="${v("/assets/js/flows-rt.js")}" defer></script>
 <script src="${v("/assets/js/flows-overview.js")}" defer></script>
+<script src="${v("/assets/js/flows-minute-boot.js")}" defer></script>
 </body>
 </html>`;
 }
