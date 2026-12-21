@@ -7,15 +7,15 @@
   const D = cv.dataset, body = document.body, root = document.documentElement;
   const read = (k, d) => (D[k] !== undefined && Number.isFinite(Number(D[k])) ? Number(D[k]) : d);
   const S = { vol: read("vol", 0.24), rho: read("rho", -0.55), day: read("day", 45), move: read("move", 0.07) };
+  const GAUSS = [[0.1834346424956498, 0.362683783378362], [0.525532409916329, 0.3137066458778873], [0.7966664774136267, 0.2223810344533745], [0.9602898564975363, 0.1012285362903763]];
   const ETA = 1.05, GAMMA = 0.45, FROM = 3 / 365, STEP = 0.0025, SPAN = 0.816, NARROW = 0.16, WIDE = 1.55, HIGH = 0.6, RIDGES = 74, ROOT2PI = Math.sqrt(2 * Math.PI);
   const REST_MS = 32, WAVE_MS = 2400, OPEN_MS = 1700, LEAVE_MS = 900, NX = 200, NZ = 280;
   const STILL = matchMedia("(prefers-reduced-motion: reduce)"), PLAIN = ["(prefers-contrast: more)", "(forced-colors: active)"].map((q) => matchMedia(q));
 
   const phi = (x) => Math.exp(-0.5 * x * x) / ROOT2PI;
   const cnd = (x) => {
-    const z = Math.abs(x), t = 1 / (1 + 0.2316419 * z);
-    const p = phi(z) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
-    return x >= 0 ? 1 - p : p;
+    const h = 0.5 * Math.max(-6, Math.min(6, x));
+    return 0.5 + h * GAUSS.reduce((a, [n, w]) => a + w * (phi(h * (1 + n)) + phi(h * (1 - n))), 0);
   };
   const step = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const theta = (t) => S.vol * S.vol * t + S.move * S.move * step(S.day / 365 - STEP, S.day / 365 + STEP, t);
@@ -79,9 +79,9 @@ out float vK; out float vQ; out float vR; out float vC; out vec2 vZ;
 const float R2 = 2.5066282746;
 float phi(float x) { return exp(-0.5 * x * x) / R2; }
 float cnd(float x) {
-  float z = abs(x), t = 1.0 / (1.0 + 0.2316419 * z);
-  float p = phi(z) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
-  return x >= 0.0 ? 1.0 - p : p;
+  float h = 0.5 * clamp(x, -6.0, 6.0), a = 0.0;
+  ${GAUSS.map(([n, w]) => `a += ${w} * (phi(h * ${1 + n}) + phi(h * ${1 - n}));`).join(" ")}
+  return 0.5 + h * a;
 }
 void main() {
   float t = uE.z + (1.0 - uE.z) * a.y;
@@ -300,12 +300,12 @@ void main() {
     busy = performance.now() + WAVE_MS;
   }
 
-  const F = { pct: (v) => (v < 0 ? "\u2212" : "+") + Math.round(Math.abs(v) * 100) + "%" };
+  const whole = (v) => Math.trunc(100 * Math.abs(v) + 0.5) + "%", signed = (v) => (v < 0 ? "\u2212" : "+") + whole(v);
   function say() {
     const out = document.getElementById("fxDoorSaid");
     if (!out) return;
     const sl = slice(1), lo = Math.expm1(quantile(sl, 0.95)), hi = Math.expm1(quantile(sl, 0.05)), up = at(sl, 0).up;
-    out.textContent = `In this model, a year from now: ${Math.round(up * 100)}% above today's forward, and 90% between ${F.pct(lo)} and ${F.pct(hi)}.`;
+    out.textContent = `In this model, a year from now: ${whole(up)} above today's forward, and 90% between ${signed(lo)} and ${signed(hi)}.`;
   }
   function explore() {
     for (const el of document.querySelectorAll("input[data-door]")) {

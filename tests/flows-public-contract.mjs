@@ -77,13 +77,12 @@ for (const [route, name] of [["/flows/about/", "about"]]) {
   const leads = (h) => { const d = h.indexOf('class="fx-doc-lede"'), r = h.indexOf('id="fxRelease"'); return d > 0 && r > 0 && d < r; };
   const looks = (c) => /\.fx-doc \.fx-doc-release\s*\{[^}]*font:\s*var\(--t-footnote\)/.test(c);
   ok(leads(html), "the about page says what Flows is before it names the release");
-  ok(/Release \d+\.\d+\.\d+/.test(html) && /<p class="fx-doc-release" id="fxRelease"><strong>Release \d+\.\d+\.\d+\.<\/strong>/.test(html), "and still prints the literal release number the deploy check reads");
+  ok(/Release \d+\.\d+\.\d+/.test(html) && /id="fxRelease">(?:(?!<\/p>)[\s\S])*<strong>Release \d+\.\d+\.\d+\.<\/strong>/.test(html), "and still prints the literal release number the deploy check reads");
   ok(html.indexOf("<h1>Flows</h1>") < html.indexOf('class="fx-doc-lede"') && html.indexOf('class="fx-doc-lede"') < html.indexOf('<section aria-labelledby="aFilm">'), "the description sits in the header, after the title");
   const lede = /<p class="fx-doc-lede">[^<]*<\/p>/.exec(html);
   const rel = /<p class="fx-doc-release" id="fxRelease">[\s\S]*?<\/p>/.exec(html);
   ok(lede !== null && rel !== null, "the description and the release line are each one paragraph");
-  const act = '<p class="fx-doc-actions"><a class="flows-submit" href="/flows/login/">Sign in</a></p>';
-  const swapped = html.replace(lede[0] + "\n    " + act + "\n    " + rel[0], rel[0] + "\n    " + lede[0] + "\n    " + act);
+  const swapped = html.replace(rel[0], "").replace(lede[0], rel[0] + lede[0]);
   ok(swapped !== html && !leads(swapped), "PLANTED WRONG BUILD caught: the release line put back above the description");
   ok(looks(css), "the release line has a footnote look in the current design");
   ok(!looks(css.replace(/\.fx-doc \.fx-doc-release\s*\{[^}]*\}\n?/, "")), "PLANTED WRONG BUILD caught: the release line with no style of its own");
