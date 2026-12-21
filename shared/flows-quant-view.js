@@ -16,6 +16,7 @@ export const VIEW = Object.freeze({
   CHASE: 0.85,
   CLIMB: 12,
   EARN: 0.005,
+  TIE: 1e-6,
   NEAR: 0.5,
   ALIKE: 0.985,
   RUNNERS: 2,

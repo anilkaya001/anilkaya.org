@@ -371,6 +371,13 @@ export function createSearch(law, strikes) {
     return own;
   }
 
+  function outward(m) {
+    const units = unitsOf(m.shape, m.a, m.b), C = units.find((u) => u[0] === "C" && u[2] > 0), P = units.find((u) => u[0] === "P" && u[2] > 0);
+    if (!C || !P || P[1] <= C[1]) return m;
+    const id = shapeOf(units.map((u) => (u === C ? ["P", C[1], 1] : u === P ? ["C", P[1], 1] : u))), t = id && measure(id[0], id[1], id[2]);
+    return t && t.mu > 0 && grow(t).growth >= m.growth * (1 - VIEW.TIE) ? t : m;
+  }
+
   function read(view, depth = VIEW) {
     const { kl } = weigh(law, grid, view, prob);
     coarse = depth.coarse || VIEW.COARSE; starts = depth.starts || VIEW.STARTS;
@@ -397,10 +404,10 @@ export function createSearch(law, strikes) {
     if (!found.length) return { ...base, exact, rated, why: VIEW_WHY.costs };
     found.sort((x, y) => y.growth - x.growth);
     const line = found[0].growth * VIEW.CHASE, all = found.map((m) => (m.growth >= line ? climb(m) : m)).sort((x, y) => y.growth - x.growth);
-    const best = trim(all[0], kl), others = [];
+    const best = outward(trim(all[0], kl)), others = [];
     for (const m of all) {
       if (others.length >= VIEW.RUNNERS || m.growth < best.growth * VIEW.NEAR) break;
-      const plain = trim(m, kl), t = plain !== m && alike(plain, m) >= VIEW.ALIKE ? plain : m;
+      const plain = trim(m, kl), t = outward(plain !== m && alike(plain, m) >= VIEW.ALIKE ? plain : m);
       if (t.shape === best.shape || t.growth < best.growth * VIEW.NEAR || alike(t, best) >= VIEW.ALIKE || others.some((o) => o.shape === t.shape || alike(t, o) >= VIEW.ALIKE)) continue;
       others.push(t);
     }

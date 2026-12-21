@@ -224,6 +224,53 @@ const BATTERY = {
     ok(Q.createSearch(lawsOf(V)[0], V.quoteStrikes(lawsOf(V)[0], fx.worlds[0].quotes).slice(0, 3)).read({ c: 0.03, sL: 1, sR: 1 }).why === "strikes", "three strikes are too few");
   },
 
+  stakes({ V, Q }) {
+    fx.worlds.forEach((w, i) => {
+      const law = lawsOf(V)[i], search = Q.createSearch(law, V.quoteStrikes(law, w.quotes));
+      for (const v of w.views) {
+        const o = search.read(viewOf(law, v)), legs = search.legsOf(o.best.shape, o.best.a, o.best.b), c = search.stakes(o.best), at = V.VIEW.STAKE_AT;
+        near(c.at[0], 0, 0, "the curve starts at no stake");
+        near(c.growth[0], 0, 0, "and grows by nothing there");
+        rel(c.at[at], o.best.share, 1e-12, "one point stands on the best share");
+        rel(c.growth[at], o.best.growth, 1e-9, "where it grows by the figure on the card");
+        ok(c.growth.every((g) => g <= c.growth[at] + 1e-12), "and by more than anywhere else");
+        ok(c.growth.every((g, k) => k < 2 || g - 2 * c.growth[k - 1] + c.growth[k - 2] < 1e-12), "the curve bends down all the way");
+        ok(c.at.length > at && (c.at.length === V.VIEW.STAKE_TO + 1 || c.at[c.at.length - 1] + o.best.share / at > V.VIEW.SHARE_MAX), "it runs past the peak");
+        const k = 9, floor = Math.min(...[0, ...legs.map((l) => l.K), 9 * w.F].map((S) => pay(legs, S))), wealth = (S) => 1 + c.at[k] * ((pay(legs, S) - floor) / o.best.L - 1);
+        let g = 0;
+        for (let j = 0; j < search.grid.n; j++) g += search.prob[j] * Math.log(wealth(search.grid.S[j]));
+        rel(c.growth[k], g, 1e-6, "a stake grows wealth by the mean log of what it leaves");
+      }
+      ok(search.stakes({ shape: 0, a: 0, b: -1, share: 0 }) === null, "no share, no curve");
+    });
+  },
+
+  ties({ V, Q }) {
+    let doubles = 0;
+    fx.worlds.forEach((w, i) => {
+      const law = lawsOf(V)[i], sketch = V.sketchStrikes(law), search = Q.createSearch(law, sketch), quoted = Q.createSearch(law, V.quoteStrikes(law, w.quotes));
+      const views = [];
+      for (const shift of [-0.9, -0.4, 0, 0.3, 0.8]) for (const [sL, sR] of [[1.4, 1.4], [1.7, 0.8], [0.8, 1.7], [0.6, 0.7]]) views.push({ c: law.m + shift * law.sd, sL, sR });
+      const say = (s2, o) => [o.best, ...o.others].map((m) => legKey(s2.legsOf(m.shape, m.a, m.b)) + " " + m.growth.toPrecision(9)).join(" | ");
+      const first = views.map((v) => { const o = search.read(v); return o.why || say(search, o); });
+      views.forEach((v, k) => {
+        const o = search.read(v);
+        if (o.why) return;
+        for (const m of [o.best, ...o.others]) {
+          const longs = search.legsOf(m.shape, m.a, m.b).filter((l) => l.qty > 0), P = longs.filter((l) => l.type === "P").map((l) => l.K), C = longs.filter((l) => l.type === "C").map((l) => l.K);
+          if (P.length && C.length) { doubles++; ok(Math.max(...P) <= Math.min(...C), `of two that pay alike the one out of the money is shown: ${say(search, o)}`); }
+        }
+        ok(first[k] === say(search, o), "a view reads the same whatever was read before it");
+      });
+      for (const v of w.views.slice(0, 3)) {
+        const view = viewOf(law, v), fresh = Q.createSearch(law, V.quoteStrikes(law, w.quotes)).read(view), used = quoted.read(view);
+        ok(say(quoted, fresh) === say(quoted, used), "a fresh search agrees with a used one");
+        quoted.read(viewOf(law, w.views[5]), V.VIEW.REST);
+      }
+    });
+    ok(doubles > 20, `the tie comes up: ${doubles}`);
+  },
+
   describe({ V, Q }) {
     const names = new Set();
     fx.worlds.forEach((w, i) => {
@@ -304,7 +351,7 @@ ok(code === readFileSync(path.join(ROOT, VIEW_BUNDLE_OUT), "utf8"), "the bundle 
   ok(law.ok, "the bundle reads a law");
   const o = search.read(viewOf(law, w.views[0]), B.VIEW.REST);
   rel(o.peak.growth, w.views[0].winner.growth, 6e-6, "the bundle finds the same structure");
-  ok(typeof B.smileGate === "function" && typeof B.sliceFromSummary === "function" && typeof B.lawAtSessions === "function" && typeof B.closeUtcMs === "function", "the bundle carries what the page reads a card with");
+  ok(typeof B.smileGate === "function" && typeof B.sliceFromSummary === "function" && typeof B.lawAtSessions === "function" && typeof B.isMonthly === "function" && typeof B.optionSymbol === "function", "the bundle carries what the page reads a card with");
 }
 
 {
@@ -346,6 +393,10 @@ const WRONG = [
   ["the walk stands still", ["search"], { law: [["  CLIMB: 12,", "  CLIMB: 0,"], ["  STARTS: 4,", "  STARTS: 1,"]] }],
   ["useless legs stay", ["properties"], { law: [["  EARN: 0.005,", "  EARN: 0.2,"]] }],
   ["the alternatives repeat the answer", ["properties"], { search: [["if (t.shape === best.shape || t.growth < best.growth * VIEW.NEAR || alike(t, best) >= VIEW.ALIKE || others.some((o) => o.shape === t.shape || alike(t, o) >= VIEW.ALIKE)) continue;", "t.shape = best.shape;"]] }],
+  ["a stake grows wealth by its mean", ["stakes"], { search: [["for (let i = 0; i < live; i++) v += pc[i] * Math.log(1 + u * R[i]);", "for (let i = 0; i < live; i++) v += pc[i] * u * R[i];"]] }],
+  ["the stake curve is another structure's", ["stakes"], { search: [["    if (!(m.share > 0) || !hold(m.shape, m.a, m.b)) return null;\n    fill(ls, live, pc, R);\n", "    if (!(m.share > 0)) return null;\n"]] }],
+  ["the twin in the money is shown", ["ties"], { search: [["if (!C || !P || P[1] <= C[1]) return m;", "if (m) return m;"]] }],
+  ["one read leaks into the next", ["ties", "search"], { search: [["T0.fill(0); T1.fill(0); A0.fill(0); A1.fill(0);", "T0.fill(0); T1.fill(0); A0.fill(0);"]] }],
   ["one contract is one share", ["describe"], { search: [["cost: cost * CONTRACT_SHARES,", "cost,"]] }],
   ["your chance is the market's", ["describe"], { search: [["view: chance((x) => viewCdf(law, view, x))", "view: chance(law.cdf)"]] }],
   ["a credit is called a debit", ["describe"], { search: [["if (shape === BULL) return buyPut[a] ? \"Put credit spread\" : \"Call debit spread\";", "if (shape === BULL) return \"Call debit spread\";"]] }],

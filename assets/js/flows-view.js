@@ -22,11 +22,10 @@
   const q = encodeURIComponent, quotesPath = (t, e) => "/api/flows/quotes?t=" + q(t) + "&exp=" + e;
 
   function curves(card, now) {
-    const e = card && card.engine, out = [];
+    const e = card && card.engine, today = Date.parse(F.etDay(now)), out = [];
     for (const row of (e && Array.isArray(e.expiries) && e.expiries) || []) {
-      if (!K.DAY.test(String(row.expiry))) continue;
-      const days = Math.round((V.closeUtcMs(row.expiry) - now) / 864e5);
-      if (days < 1 || !V.smileGate(row.smile).sound || V.lawFault(V.sliceFromSummary(row), row.smile.kq) !== null) continue;
+      const days = K.DAY.test(String(row.expiry)) ? Math.round((Date.parse(row.expiry) - today) / 864e5) : NaN;
+      if (!(days >= 1) || !V.smileGate(row.smile).sound || V.lawFault(V.sliceFromSummary(row), row.smile.kq) !== null) continue;
       out.push({ row, expiry: row.expiry, days });
     }
     return out;

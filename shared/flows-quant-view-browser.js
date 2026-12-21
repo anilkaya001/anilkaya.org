@@ -4,5 +4,5 @@ export {
 export { createSearch } from "./flows-quant-view-search.js";
 export { sliceFromSummary, lawAtSessions, parseSymbol } from "./flows-quant-card.js";
 export { smileGate } from "./flows-gate.js";
-export { closeUtcMs, isMonthly } from "./flows-quant-time.js";
+export { isMonthly } from "./flows-quant-time.js";
 export { optionSymbol } from "./flows-quotes.js";
