@@ -99,6 +99,8 @@ function inspect(F, worlds = WORLDS) {
       say(home >= 0.93, shape + ": home " + home.toFixed(3));
       const lone = own.map((l, i) => (l.length ? -1 : i)).filter((i) => i >= 0 && P.s[i] >= 0);
       say(lone.length >= 8 && lone.every((i) => Math.hypot(spots[i][0] / A, spots[i][1] / B) > 0.84 && inArc(P.s[i], spots[i][0] / A, spots[i][1] / B)), shape + ": a name with no relation sits at its sector's edge");
+      const depth = lone.map((i) => Math.hypot(spots[i][0] / A, spots[i][1] / B)).sort((a, b) => a - b);
+      say(depth[depth.length - 1] - depth[0] > 0.04, shape + ": lone names stand at depths of their own, never on a ruled line: " + (depth[depth.length - 1] - depth[0]).toFixed(3));
     }
     const lead = rel.groups.slice(0, 6).every((g) => { const own2 = g.m.map((i) => rel.t[i]).sort((a, b) => (cap.get(b) || 0) - (cap.get(a) || 0) || (a < b ? -1 : 1)), mine = P.groups.find((q) => q.n === g.m.length && q.a === own2[0] && q.b === own2[1]); return Boolean(mine) && g.m.every((i) => P.groups[P.g[P.t.indexOf(rel.t[i])]] === mine); });
     say(lead, "a group is named by its two largest members by market value");
@@ -216,7 +218,8 @@ console.log("  850 names: " + P.truth.pairs + " pairs, wide near " + P.truth.wid
     ["the truth counted by chance", [["near: all ? hits / all : null", "near: all ? Math.min(1, hits / all + 0.1) : null"]], /published truth/],
     ["the distance ranked against the correlation itself", [["wanted[e] = Math.sqrt(2 * (1 - er[e]));", "wanted[e] = er[e];"]], /published truth/],
     ["groups named by the first two members", [["g.m.slice().sort((a, b) => cap[b] - cap[a] || a - b)", "g.m.slice()"]], /two largest/],
-    ["lone names left in the middle", [["r = deg[i] ? Math.sqrt(0.2 + 0.65 * v) : limits.EDGE;", "r = 0.3;"], ["0.3 * (EDGE - q) / q", "0"]], /edge/],
+    ["lone names left in the middle", [["r = deg[i] ? Math.sqrt(0.2 + 0.65 * v) : edge[i];", "r = 0.3;"], ["0.3 * (edge[i] - q) / q", "0"]], /edge/],
+    ["lone names on a ruled line", [["limits.EDGE_DEPTH * v", "limits.EDGE_DEPTH * 0"]], /ruled line/],
     ["a pair packed under the wrong name", [["kept.map(([j, r]) => j * 101 + r)", "kept.map(([j, r]) => (j ? j - 1 : j) * 101 + r)"]], /packed pairs/],
   ];
   for (const [name, change, expect] of wrong) {

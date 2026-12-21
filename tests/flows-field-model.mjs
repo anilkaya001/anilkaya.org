@@ -247,6 +247,8 @@ function inspect(UI) {
     say(M.frameOf(one, [2], 0, 3, 7).z === 7 && M.frameOf(one, [0, 1, 2, 3, 4], 0, 3, 7).z === 3 && M.frameOf(one, [], 0, 1, 2) === null, "standing out: within the zooms asked for");
     const fit = M.fitView(f.wide, 1440, 900, { l: 20, r: 20, t: 60, b: 100 }), v = M.viewOf(fit, { x: 60, y: -40, z: 2.4 }), box = { x: 100, y: 90, w: 1000, h: 640 }, want = f.t.map((_, i) => i).filter((i) => { const x = fit.ox + (f.wide.x[i] - 60) * fit.s0 * 2.4, y = fit.oy + (f.wide.y[i] + 40) * fit.s0 * 2.4; return x >= 100 && x <= 1100 && y >= 90 && y <= 730; });
     say(want.length > 20 && want.length < f.n && JSON.stringify(M.within(v, f.wide, box)) === JSON.stringify(want), "standing out: the names in view are the ones inside the window: " + want.length);
+    const wide2 = f.t.map((_, i) => i).filter((i) => { const x = v.toX(f.wide.x[i]), y = v.toY(f.wide.y[i]), r = f.r[i] * v.k; return x + r >= box.x && x - r <= box.x + box.w && y + r >= box.y && y - r <= box.y + box.h; });
+    say(wide2.length > want.length && JSON.stringify(M.within(v, f.wide, box, f.r)) === JSON.stringify(wide2), "standing out: with their sizes given, a light that reaches into the box is in it: " + wide2.length);
     const ink = [[0, 0], [1, 0], [0.5, 60], [0.5, 150], [0.9, 600]].map(([r, d]) => M.linkInk(r, d));
     say(near(ink[0], 0.1) && near(ink[1], 0.4) && near(ink[3], 0.175 * (0.15 + 0.425)) && ink[2] > ink[3] && ink[4] < 0.34 * 0.21, "standing out: a line is stronger with its correlation and fades with its length: " + ink.map((x) => x.toFixed(3)));
   });
@@ -264,6 +266,8 @@ function inspect(UI) {
       if (first === items[0] && got[0].key !== "k0") order++;
     }
     say(over === 0 && out === 0 && order === 0 && kept > 400, "labels: none meets another, a control or the edge, the first come first: " + [over, out, order, kept]);
+    const line = (x) => M.declutter([{ key: "a", w: 40, h: 14, at: [[100, 100]] }, { key: "b", w: 40, h: 14, at: [[x, 100]] }, { key: "c", w: 40, h: 14, at: [[100, 118]] }], [{ x: 40, y: 100, w: 56, h: 14 }], 900, 560).map((o) => o.key).join("");
+    say(line(149) === "ac" && line(151.5) === "abc" && line(144) === "ac", "labels: two on one line stand a word's room apart, and one above another or beside a control stands as close as before: " + [line(149), line(151.5), line(144)]);
     const top = M.declutter([{ key: "hub", over: true, w: 40, h: 40, at: [[100, 100]] }], [{ x: 90, y: 90, w: 60, h: 60, of: "t1" }, { x: 300, y: 0, w: 9, h: 9 }], 900, 560), none = M.declutter([{ key: "hub", over: true, w: 40, h: 40, at: [[100, 100]] }], [{ x: 90, y: 90, w: 60, h: 60 }], 900, 560);
     const must = (over) => M.declutter([{ key: "s1", must: over, w: 40, h: 20, at: [[100, 100], [110, 100]] }], [{ x: 90, y: 90, w: 90, h: 60, of: "t1" }], 900, 560), gone = M.declutter([{ key: "s1", must: true, w: 40, h: 20, at: [[100, 100]] }], [{ x: 90, y: 90, w: 90, h: 60 }], 900, 560);
     say(must(true).length === 1 && must(false).length === 0 && gone.length === 0, "labels: a sector's name stands over a light when it has nowhere else, never over a control");
@@ -348,7 +352,8 @@ const wrong = [
   ["a flight that never pulls back", [["const rho = 1.42", "const rho = 0.05"]], /flight/],
   ["picking by centre and not by edge", [["d = Math.sqrt(dx * dx + dy * dy) - r;", "d = Math.sqrt(dx * dx + dy * dy);"]], /picking/],
   ["an arrow that goes up for down", [["ArrowUp: [0, -1], ArrowDown: [0, 1]", "ArrowUp: [0, 1], ArrowDown: [0, -1]"]], /arrow|other way/],
-  ["labels allowed to touch", [["r.x < o.x + o.w + gap && o.x < r.x + r.w + gap", "r.x < o.x + o.w - 9 && o.x < r.x + r.w - 9"]], /labels/],
+  ["labels allowed to touch", [["r.x < o.x + o.w + g && o.x < r.x + r.w + g", "r.x < o.x + o.w - 9 && o.x < r.x + r.w - 9"]], /labels/],
+  ["two labels read as one string", [["const g = o.word ? WORD_GAP : gap;", "const g = gap;"]], /labels: two on one line/],
   ["labels off the edge", [["if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;", "if (hits(r, it, over)) continue;"]], /labels/],
   ["a name over a control", [["(o.of === undefined || (o.of !== it.key && !over))", "(o.of !== undefined && o.of !== it.key && !over)"]], /labels/],
   ["a sector's name lost behind a light", [["|| (it.must && seat(it, true))", ""]], /nowhere else/],
@@ -361,7 +366,8 @@ const wrong = [
   ["the lowest shown as the highest", [["const pick = (list, way) => list.sort((a, b) => (values[b] - values[a]) * way", "const pick = (list, way) => list.sort((a, b) => (values[a] - values[b]) * way"]], /standing out/],
   ["the last to report shown as the next", [["by = lens.hi > lens.lo ? 1 : -1", "by = 1"]], /standing out/],
   ["a frame around every stray", [["k = Math.floor((s.length - 1) * trim)", "k = 0"]], /leaves them air/],
-  ["names out of view counted in it", [["x <= box.x + box.w && y <= box.y + box.h", "true"]], /in view/],
+  ["names out of view counted in it", [["x - r <= box.x + box.w && y - r <= box.y + box.h", "true"]], /in view/],
+  ["a light's size left out of the box", [["r = radii ? radii[i] * view.k : 0", "r = 0"]], /reaches into the box/],
   ["long lines as strong as short ones", [["* (0.15 + 0.85 / (1 + (len / 150) * (len / 150)))", ""]], /fades with its length/],
   ["sector names put anywhere clear", [["return c + (near > 0 ? 190 * (1 - own / near) : 110);", "return c;"], ["price = far * (small ? 1.9 : 1.1)", "price = -far * 4"]], /own names/],
   ["the address forgets the minute", [["if (real(o.m)) out.push(\"m=\" + short(o.m, 0));", ""]], /address/],

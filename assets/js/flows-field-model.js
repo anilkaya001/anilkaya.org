@@ -379,6 +379,7 @@
     return best;
   }
 
+  const WORD_GAP = 11;
   function declutter(items, blocked, W, H, gap = 3, cap = Infinity) {
     const cell = 72, cols = Math.ceil(W / cell) + 2, grid = new Map(), out = [];
     const each = (r, fn) => {
@@ -387,7 +388,7 @@
       return false;
     };
     const put = (r) => each(r, (c) => { const own = grid.get(c); if (own) own.push(r); else grid.set(c, [r]); return false; });
-    const near = (r) => ({ x: r.x - gap, y: r.y - gap, w: r.w + gap * 2, h: r.h + gap * 2 }), touch = (r, o) => r.x < o.x + o.w + gap && o.x < r.x + r.w + gap && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap;
+    const near = (r) => ({ x: r.x - WORD_GAP, y: r.y - gap, w: r.w + WORD_GAP * 2, h: r.h + gap * 2 }), touch = (r, o) => { const g = o.word ? WORD_GAP : gap; return r.x < o.x + o.w + g && o.x < r.x + r.w + g && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap; };
     const hits = (r, it, over) => each(near(r), (c) => (grid.get(c) || []).some((o) => (o.of === undefined || (o.of !== it.key && !over)) && touch(r, o)));
     const hidden = (r, it) => {
       const met = new Set();
@@ -405,7 +406,7 @@
         if (least === 0) break;
       }
       if (!best) return false;
-      put({ x: best.x, y: best.y, w: best.w, h: best.h });
+      put({ x: best.x, y: best.y, w: best.w, h: best.h, word: true });
       out.push(best);
       return true;
     };

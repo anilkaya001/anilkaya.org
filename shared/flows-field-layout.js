@@ -16,7 +16,7 @@ export const FIELD_SHAPES = Object.freeze({ wide: Object.freeze([632, 395]), tal
 
 export const FIELD = Object.freeze({
   NEAR: 12, PARTNERS: 5, NAMES: 1600, PER_NAME: 63, UNIT: 2,
-  HUB: 0.16, RIM: 0.985, EDGE: 0.98, FILL_TO: 0.94, RING: 0.64,
+  HUB: 0.16, RIM: 0.985, EDGE: 0.98, EDGE_DEPTH: 0.1, FILL_TO: 0.94, RING: 0.64,
   R_MAX: 30, R_MIN: 2.4, GAP: 1.8, ROOM: 3.4,
   SHARED: 80, OWN: 44, EVERY: 8, SKIN: 1.18,
   REACH: 48, PUSH: 54, SOFT: 44, PULL: 1.9, REST: 7.8, EASE: 8.5, HOLD: 0.08,
@@ -157,16 +157,17 @@ export function fieldRadii(cap, limits = FIELD) {
 
 function seedField(graph, limits) {
   const { n, t, sec, deg, groups } = graph;
-  const x = new Float64Array(n), y = new Float64Array(n);
+  const x = new Float64Array(n), y = new Float64Array(n), edge = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const next = splitmix32(fnv1a32(t[i])), u = next() / 4294967296, v = next() / 4294967296, s = sec[i];
+    edge[i] = limits.EDGE - limits.EDGE_DEPTH * v;
     let ux, uy, r;
     if (s < 0) { ux = u - 0.5; uy = v - 0.5; r = limits.HUB * 1.25; }
     else {
       const a = FIELD_ARC[s], b = FIELD_ARC[(s + 1) % FIELD_ARC.length], f = 0.12 + 0.76 * u;
       ux = a[0] * (1 - f) + b[0] * f;
       uy = a[1] * (1 - f) + b[1] * f;
-      r = deg[i] ? Math.sqrt(0.2 + 0.65 * v) : limits.EDGE;
+      r = deg[i] ? Math.sqrt(0.2 + 0.65 * v) : edge[i];
     }
     const q = Math.sqrt(ux * ux + uy * uy) + 1e-9;
     x[i] = ux / q * r;
@@ -179,7 +180,7 @@ function seedField(graph, limits) {
     my /= g.m.length;
     for (const i of g.m) { x[i] += (mx - x[i]) * limits.SEED; y[i] += (my - y[i]) * limits.SEED; }
   }
-  return { x, y };
+  return { x, y, edge };
 }
 
 function springsOf(graph, limits) {
@@ -257,10 +258,10 @@ function wantedRadii(state, bySector, want, limits) {
 }
 
 function relax(graph, state, plan, limits) {
-  const { n, m, ea, eb, sec, deg } = graph, { x, y, A, B, rad, rest, pull, members, starts } = state, { steps, from, to, part, partFrom } = plan;
+  const { n, m, ea, eb, sec, deg } = graph, { x, y, edge, A, B, rad, rest, pull, members, starts } = state, { steps, from, to, part, partFrom } = plan;
   const vx = new Float64Array(n), vy = new Float64Array(n), fx = new Float64Array(n), fy = new Float64Array(n), want = new Float64Array(n);
   const near = { a: new Int32Array(n * 24 + 8), b: new Int32Array(n * 24 + 8), n: 0 }, grid = gridFor(A, B, limits.REACH * limits.SKIN, n);
-  const { REACH, PUSH, SOFT, EASE, HOLD, HOME, WEDGE, FILL, FRICTION, HUB, RIM, EDGE, RING, ROOM, EVERY } = limits;
+  const { REACH, PUSH, SOFT, EASE, HOLD, HOME, WEDGE, FILL, FRICTION, HUB, RIM, RING, ROOM, EVERY } = limits;
   const R2 = REACH * REACH, iA = 1 / A, iB = 1 / B, kA = WEDGE * A, kB = WEDGE * B, sectors = FIELD_ARC.length;
   const ax = new Float64Array(sectors), ay = new Float64Array(sectors), bx = new Float64Array(sectors), by = new Float64Array(sectors), hx = new Float64Array(sectors), hy = new Float64Array(sectors);
   for (let s = 0; s < sectors; s++) {
@@ -316,7 +317,7 @@ function relax(graph, state, plan, limits) {
         if (p2 < 0) { gx -= p2 * by[s] * kA; gy += p2 * bx[s] * kB; }
         gx += (hx[s] - xi) * HOME;
         gy += (hy[s] - yi) * HOME;
-        const k = deg[i] ? FILL * (want[i] - q) / q : 0.3 * (EDGE - q) / q;
+        const k = deg[i] ? FILL * (want[i] - q) / q : 0.3 * (edge[i] - q) / q;
         gx += xi * k;
         gy += yi * k;
       } else { gx -= xi * HOME * 4; gy -= yi * HOME * 4; }
@@ -367,7 +368,7 @@ export function fieldPlace(graph, limits = FIELD) {
   const { n, groups } = graph, { rad, max } = fieldRadii(graph.cap, limits), seed = seedField(graph, limits), { rest, pull } = springsOf(graph, limits);
   const members = Int32Array.from(groups.flatMap((g) => g.m)), starts = [0];
   for (const g of groups) starts.push(starts[starts.length - 1] + g.m.length);
-  const C = Math.sqrt(FIELD_SHAPES.wide[0] * FIELD_SHAPES.wide[1]), base = { x: seed.x.map((v) => v * C), y: seed.y.map((v) => v * C), A: C, B: C, rad, rest, pull, members, starts };
+  const C = Math.sqrt(FIELD_SHAPES.wide[0] * FIELD_SHAPES.wide[1]), base = { x: seed.x.map((v) => v * C), y: seed.y.map((v) => v * C), edge: seed.edge, A: C, B: C, rad, rest, pull, members, starts };
   if (n) relax(graph, base, { steps: limits.SHARED, from: limits.HOT, to: limits.WARM, part: limits.PART * 0.5, partFrom: limits.PART_FROM }, limits);
   const out = { rad, max };
   for (const [name, [A, B]] of Object.entries(FIELD_SHAPES)) {
@@ -376,8 +377,8 @@ export function fieldPlace(graph, limits = FIELD) {
       relax(graph, own, { steps: limits.OWN, from: limits.WARM, to: limits.COLD, part: limits.PART, partFrom: 0 }, limits);
       settle(own, n, limits);
     }
-    const edge = (v, half) => Math.max(-half * 1.05, Math.min(half * 1.05, Math.round(v * limits.UNIT) / limits.UNIT));
-    out[name] = { x: own.x.map((v) => edge(v, A)), y: own.y.map((v) => edge(v, B)), A, B };
+    const on = (v, half) => Math.max(-half * 1.05, Math.min(half * 1.05, Math.round(v * limits.UNIT) / limits.UNIT));
+    out[name] = { x: own.x.map((v) => on(v, A)), y: own.y.map((v) => on(v, B)), A, B };
   }
   return out;
 }
