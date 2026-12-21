@@ -913,6 +913,7 @@
       const yu = clamp(y(up), top, plotB), yd = clamp(y(dn), top, plotB);
       s("rect", { x: R.g0 - 4, y: yu, width: R.s1 - R.g0 + 4, height: Math.max(0, yd - yu), class: "ftg-sig" }, G.rail);
       for (const yy of [yu, yd]) s("line", { x1: L.cdl ? R.g0 - 4 : cx, x2: R.s1, y1: yy, y2: yy, class: "ftg-sig-l" }, G.cur);
+      if (UI.lux && L.cdl) for (const [yy, lab, off] of [[yu, "+1 SD", -5], [yd, MINUS + "1 SD", 13]]) if (yy > top + 14 && yy < plotB - 14) s("text", { x: R.g0 - 3, y: yy + off, class: "ftg-tx", text: lab }, G.cur);
       if (!L.cdl) for (const [v, yy, lab] of [[up, yu, "+1 SD " + F.px(up)], [dn, yd, MINUS + "1 SD " + F.px(dn)]]) {
         s("circle", { cx, cy: yy, r: 3.4, class: "ftg-xd" }, G.cur);
         s("text", { x: cx - 7, y: v === up ? yy + 12 : yy - 5, "text-anchor": "end", class: "ftg-tx ftg-sig-t", text: lab }, G.cur);
@@ -927,7 +928,7 @@
     for (const i of vis) { const g = row.gamma ? row.gamma[i] : null; if (g !== null && g !== undefined) mx = Math.max(mx, Math.abs(g)); }
     let pitch = Infinity;
     for (let a = 1; a < vis.length; a++) pitch = Math.min(pitch, Math.abs(y(xp.strikes[vis[a]]) - y(xp.strikes[vis[a - 1]])));
-    const LX = UI.lux, th = clamp(pitch * 0.78, 1.5, LX ? 3 : 7), half = R.gW / 2 - 6;
+    const LX = UI.lux, th = LX ? clamp(pitch * 0.5, 2, 7) : clamp(pitch * 0.78, 1.5, 7), half = R.gW / 2 - 6;
     let gEdge = R.g1;
     if (!row.gamma || !vis.length || mx === 0) textLines(G.rail, cxg, (top + plotB) / 2, row.gamma ? "No gamma here" : DASH + " no gamma", R.gW - 4, "ftg-tx ftg-cap");
     else {

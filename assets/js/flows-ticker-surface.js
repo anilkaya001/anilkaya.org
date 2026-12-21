@@ -216,14 +216,14 @@
     return { x0, x1, y0, y1 };
   }
 
-  function restWidth(s, w, hh, box, mx, my, dist) {
+  function restWidth(s, w, hh, box, mx, my, dist, at) {
     const key = w + "x" + hh;
     if (s.rest && s.rest.key === key) return s.rest.xr;
     const want = (w - 2 * mx) / (hh - 2 * my);
     let a = 1.4, b = 12;
     for (let i = 0; i < 14; i++) {
       const mid = (a + b) / 2;
-      const q = bounds(REST_YAW, REST_PITCH, box(mid), dist);
+      const q = bounds(at.yaw, at.pitch, box(mid), dist);
       if ((q.x1 - q.x0) / (q.y1 - q.y0) < want) a = mid; else b = mid;
     }
     s.rest = { key, xr: (a + b) / 2 };
@@ -245,7 +245,7 @@
         const kept = (reserved || []).map((box) => ({ box, q: null }));
         queue.sort((a, b) => b.prio - a.prio || a.n - b.n);
         for (const q of queue) {
-          ctx.font = (q.bold ? "600 " : "") + font;
+          ctx.font = (q.bold ? (UI.lux ? "500 " : "600 ") : "") + font;
           const tw = ctx.measureText(q.text).width;
           let x0 = q.align === "center" ? q.x - tw / 2 : q.align === "right" ? q.x - tw : q.x;
           x0 = clamp(x0, 2, Math.max(2, w - tw - 2));
@@ -255,9 +255,11 @@
           kept.push({ box, q });
           ctx.textAlign = "left";
           ctx.lineJoin = "round";
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = cssVar("--surface-1");
+          ctx.lineWidth = UI.lux ? 2.5 : 3;
+          ctx.strokeStyle = cssVar(UI.lux ? "--lx-void" : "--surface-1");
+          ctx.globalAlpha = UI.lux ? 0.7 : 1;
           ctx.strokeText(q.text, x0, y0 + 10);
+          ctx.globalAlpha = 1;
           ctx.fillStyle = q.color;
           ctx.fillText(q.text, x0, y0 + 10);
           out.labels.push(q.text);
@@ -491,7 +493,8 @@
         h("p", { class: "ftsf-cap" }, "This card holds neither a fitted smile nor gamma by strike and expiry, so there is no surface or terrain to draw."));
       return { destroy() {}, reset() {}, setExpiry() {}, expiry: () => null, model: { surface: sm, terrain: tm }, repaint() {}, update: () => false, motion: () => ({ moving: false, paints: 0 }) };
     }
-    const view = { yaw: REST_YAW, pitch: REST_PITCH, zoom: 1 };
+    const REST = input.wide ? { yaw: -36 * DEG, pitch: 30 * DEG, zoom: 1 } : PRESETS.reset, LIFT = input.wide ? 2.1 : 1, SETS = { ...PRESETS, reset: REST };
+    const view = { ...REST };
     const mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
     const M = {
       reduced: !!(mq && mq.matches), grow: 1, growT0: 0, cam: null, vy: 0, vp: 0, zt: 1, auto: false, dir: 1, userAt: -1e9, down: false, visible: document.visibilityState !== "hidden", inView: true,
@@ -552,7 +555,7 @@
         wake();
       },
       go(name) {
-        const to = typeof name === "string" ? PRESETS[name] : name;
+        const to = typeof name === "string" ? SETS[name] : name;
         M.vy = M.vp = 0;
         touched();
         if (M.reduced) cutTo(to);
@@ -601,6 +604,7 @@
       const loc = M.mode === "lv" ? sm.local() : null;
       const lo = loc ? loc.lo : sm.ivLo, hi = loc ? loc.hi : sm.ivHi;
       const grad = "linear-gradient(90deg," + VOL.map((n) => "var(" + n + ")").join(",") + ")";
+      if (UI.lux) { keyEl.replaceChildren(...(lo === null ? [] : [h("span", null, volPt(lo) + "%"), h("i", { class: "ftsf-ramp", role: "img", "aria-label": (loc ? "Local" : "Implied") + " volatility from " + volPt(lo) + "% to " + volPt(hi) + "%", style: { background: grad } }), h("span", null, volPt(hi) + "%")])); return; }
       const bits = [h("span", { class: "ftsf-k" }, loc ? "local vol" : "implied vol"), h("i", { class: "ftsf-ramp", "aria-hidden": "true", style: { background: grad } })];
       bits.push(h("span", null, lo === null ? "no fitted expiry, so no volatility scale" : volPt(lo) + "% to " + volPt(hi) + "% across the " + (loc ? "drawn surface" : "fitted body")));
       bits.push(h("span", { class: "ftsf-sep" }, MID.trim()));
@@ -689,10 +693,10 @@
       if (tm.hMax === undefined) { let mx1 = 0, mn1 = 0; for (const c of tm.cells) if (c.h !== null) { if (c.h > mx1) mx1 = c.h; if (c.h < mn1) mn1 = c.h; } tm.hMax = mx1; tm.hMin = mn1; }
       const hMax = tm.hMax, hMin = tm.hMin;
       const deep = (r) => clamp(r * 0.62, 2.4, 4.6);
-      const sy = (r) => clamp(r * 0.36, 0.9, 1.6);
+      const sy = (r) => clamp(r * 0.36, 0.9, 1.6) * LIFT;
       const y0 = (r) => hMin * sy(r) - (hMin < 0 ? 0.1 : 0), y1 = (r) => hMax * sy(r) + 0.15;
       const box = (r) => [-r, r].flatMap((x) => [-deep(r), deep(r)].flatMap((z) => [[x, y0(r), z], [x, y1(r), z]]));
-      const xr = restWidth(s, w, hh, box, mx, my, 24);
+      const xr = restWidth(s, w, hh, box, mx, my, 24, REST);
       const zr = deep(xr), gk = sy(xr), Y0 = y0(xr), Y1 = y1(xr);
       const cam = fitCam(view, w, hh, box(xr), mx, my, 24);
       const X = (K) => ((K - sm.K0) / (sm.K1 - sm.K0) - 0.5) * 2 * xr;
@@ -865,9 +869,9 @@
       const pv = !loc && M.prev && M.tw < 1 ? M.prev : null;
       const lo = loc ? loc.lo : pv && pv.ivLo !== null ? lerp(pv.ivLo, sm.ivLo, eT) : sm.ivLo, hi = loc ? loc.hi : pv && pv.ivHi !== null ? lerp(pv.ivHi, sm.ivHi, eT) : sm.ivHi;
       const deep = (r) => clamp(r * 0.62, 2.4, 4.6);
-      const tall = (r) => clamp(r * 0.5, 1.1, 2.2);
+      const tall = (r) => clamp(r * 0.5, 1.1, 2.2) * LIFT;
       const box = (r) => [-r, r].flatMap((x) => [-deep(r), deep(r)].flatMap((z) => [[x, 0, z], [x, tall(r), z]]));
-      const xr = restWidth(s, w, hh, box, mx, my, 24);
+      const xr = restWidth(s, w, hh, box, mx, my, 24, REST);
       const zr = deep(xr), yr = tall(xr);
       const cam = fitCam(view, w, hh, box(xr), mx, my, 24);
       const X = (K) => ((K - sm.K0) / (sm.K1 - sm.K0) - 0.5) * 2 * xr;
@@ -1172,7 +1176,7 @@
     bar.append(zoomOut, zoomIn, autoBtn);
     function syncBar() {
       for (const [k, b] of Object.entries(barBtns)) {
-        const p = PRESETS[k];
+        const p = SETS[k];
         const on = !M.cam && Math.abs(view.yaw - p.yaw) < 0.2 * DEG && Math.abs(view.pitch - p.pitch) < 0.2 * DEG && Math.abs(view.zoom - p.zoom) < 0.01;
         if (b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
       }

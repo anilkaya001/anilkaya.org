@@ -928,7 +928,7 @@
 
   const citeText = (c) => c.label + " " + (c.untrusted === true ? "“" + c.display + "”" : c.display);
   const nums = (it, idx) => citesOf(it).map((c) => idx.at.get(c.id));
-  const sup = (list) => (list.length ? h("sup", { "aria-label": "sources " + list.join(", ") }, list.join(" ")) : null);
+  const sup = (list) => (list.length ? h("sup", { "aria-label": "sources " + list.join(", ") }, UI.luxName ? UI.luxName.runs(list) : list.join(" ")) : null);
 
   function engineWord(card, neuron) {
     const eng = engineOf(card);
@@ -1206,7 +1206,7 @@
   }
 
   function surfaceInput() {
-    return { card: STATE.card, cardX: STATE.cardX, ticker: STATE.card.ticker, expiry: GLANCE.mount && GLANCE.mount.expiry ? GLANCE.mount.expiry() : GLANCE.expiry };
+    return { card: STATE.card, cardX: STATE.cardX, ticker: STATE.card.ticker, wide: SURF.pair && !!UI.luxName, expiry: GLANCE.mount && GLANCE.mount.expiry ? GLANCE.mount.expiry() : GLANCE.expiry };
   }
 
   function dropSurface() {
@@ -1264,7 +1264,8 @@
         const gl = window.FlowsUI.tickerGlance;
         let levels = [];
         try { levels = gl ? gl.model(STATE.card, "1M", {}).levels : []; } catch (e) { levels = []; }
-        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
+        const held = window.FlowsUI.luxName ? window.FlowsUI.luxName.held(STATE.card) : null;
+        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
       } catch (e) {
         console.error("flows-ticker: chart mount failed", e);
         host.replaceChildren(UI.silent(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));

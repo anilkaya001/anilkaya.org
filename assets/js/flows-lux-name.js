@@ -3,7 +3,7 @@
 
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const ok = (p) => (p && p.status === "ok" ? p : null);
-  const held = (p) => (p && p.status !== "pending" && !p.loading ? p : null);
+  const settled = (p) => (p && p.status !== "pending" && !p.loading ? p : null);
   const known = (xs) => (Array.isArray(xs) ? xs.filter((v) => num(v) !== null) : []);
   const last = (xs) => { const v = known(xs); return v.length ? v[v.length - 1] : null; };
   const bound = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -15,6 +15,8 @@
   });
   const LABEL = Object.freeze({ day: ["Day"], iv: ["Implied", "30d"], rv: ["Realised", "21d"], np: ["Net premium"], gex: ["Dealer \u03b3", "1%"], vol: ["Volume", "lots"], pc: ["Put/call", "lots"], oi: ["Open interest"], score: ["Score"],
     vrp: ["IV \u2212 RV", "pts"], skew: ["Skew", "25\u0394"], flow: ["Net premium"], flip: ["Gamma flip"], corr: ["Spot\u2013vol"], range: ["In its year"] });
+
+  const SHORT = Object.freeze({ np: ["Premium", "Prem."], flow: ["Premium", "Prem."], gex: ["Gamma"], pc: ["P/C"], oi: ["Open int.", "OI"], flip: ["Flip"], corr: ["Corr."], range: ["Year"], rv: ["Real."] });
 
   function quant(xs, p) {
     const v = known(xs).sort((a, b) => a - b);
@@ -64,6 +66,17 @@
     return { day: rows.map((r) => r[d]), px: rows.map((r) => num(r[c])) };
   }
 
+  function held(card) {
+    const ctx = ok(card && card.panels && card.panels.context), keys = ctx && Array.isArray(ctx.candleKeys) ? ctx.candleKeys : [], at = ["date", "open", "high", "low", "close", "volume"].map((k) => keys.indexOf(k)), out = { v: 1, tf: "1d", unit: "day", status: "ok", stored: true, asOf: card && card.generatedAt, n: 0, t: [], o: [], h: [], l: [], c: [], vol: [], m: null, counts: {} };
+    if (at.slice(0, 5).some((i) => i < 0) || !Array.isArray(ctx.candles)) return null;
+    for (const row of ctx.candles) {
+      const [d, o, hi, lo, c, v] = at.map((i) => (i < 0 ? null : row[i])), t = /^\d{4}-\d\d-\d\d$/.test(d) ? Date.parse(d + "T00:00:00Z") / 1000 : NaN;
+      if (!Number.isFinite(t) || [o, hi, lo, c].some((x) => num(x) === null || x <= 0) || hi < Math.max(o, c) || lo > Math.min(o, c) || (out.n && t <= out.t[out.n - 1])) continue;
+      out.t.push(t); out.o.push(o); out.h.push(hi); out.l.push(lo); out.c.push(c); out.vol.push(num(v)); out.n++;
+    }
+    return out.n ? out : null;
+  }
+
   const vols = (card) => {
     const vc = ok(card && card.panels && card.panels.volContext), rk = vc && ok(vc.ivRank);
     return rk && Array.isArray(rk.rows) ? rk.rows.filter((r) => r && typeof r.date === "string" && num(r.vol) !== null).sort((a, b) => (a.date < b.date ? 1 : -1)) : [];
@@ -78,7 +91,7 @@
   }
 
   function strip(card, cardX, hist, F) {
-    const P = (card && card.panels) || {}, X = held(cardX) || {}, H = held(hist), wait = !held(cardX) || !held(hist);
+    const P = (card && card.panels) || {}, X = settled(cardX) || {}, H = settled(hist), wait = !settled(cardX) || !settled(hist);
     const fund = card.depth === "index" || card.depth === "fund";
     const { day, px } = bars(card), cells = new Map(), tone = (v) => (v > 0 ? "up" : v < 0 ? "down" : "flat");
     const add = (id, c) => cells.set(id, { id, label: LABEL[id][0], unit: LABEL[id][1] || "", tone: "white", k: 0.6, note: "", ...c });
@@ -159,6 +172,15 @@
     return out;
   }
 
+  function runs(list) {
+    const out = [];
+    for (let i = 0, j; i < list.length; i = j + 1) {
+      for (j = i; j + 1 < list.length && list[j + 1] === list[j] + 1;) j++;
+      out.push(j - i > 1 ? list[i] + "\u2013" + list[j] : list.slice(i, j + 1).join(" "));
+    }
+    return out.join(" ");
+  }
+
   function sentences(text) {
     const t = String(text || "").trim(), out = [];
     let a = 0;
@@ -180,7 +202,7 @@
     return null;
   }
 
-  const model = Object.freeze({ strip, place, placed, quant, realised, unpack, premium, daysOf, bars, sentences, stems, whole, CELLS });
+  const model = Object.freeze({ strip, place, placed, quant, realised, unpack, premium, daysOf, bars, held, sentences, stems, whole, runs, CELLS });
   if (typeof document === "undefined") { globalThis.__NameTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -198,7 +220,8 @@
     n.lnv = h("b", { class: "ln-v" });
     n.lnr = h("span", { class: "lx-plot ln-r", "aria-hidden": "true" });
     n.lnn = h("span", { class: "ln-n" });
-    n.append(h("span", { class: "ln-l" }, n.lnk, n.lnu), n.lnv, n.lnr, n.lnn);
+    n.lnl = h("span", { class: "ln-l" }, n.lnk, n.lnu);
+    n.append(n.lnl, n.lnv, n.lnr, n.lnn);
     n.dataset.info = UI.info(() => {
       const c = n.lnc || {}, info = n.parentNode && n.parentNode.lnInfo, own = info && typeof info[id] === "function" ? info[id]() || {} : {};
       return { title: own.title || c.label + (c.unit ? " " + c.unit : ""), lead: own.lead || c.lead || null, facts: (own.facts || []).concat(c.facts || []), notes: (own.notes || []).concat(own.lead && c.lead ? [c.lead] : []) };
@@ -206,10 +229,22 @@
     return n;
   }
 
+  function fitLabels(row) {
+    let open = [...row.children].filter((n) => n.lnc && n.lnl);
+    for (const n of open) { put(n.lnk, n.lnc.label); put(n.lnu, n.lnc.unit); }
+    for (let k = -1; open.length && k < 2; k++) {
+      open = open.filter((n) => n.lnl.scrollWidth > n.lnl.clientWidth);
+      for (const n of open) { const alt = SHORT[n.lnc.id] || []; put(n.lnu, ""); if (k >= 0) put(n.lnk, alt[Math.min(k, alt.length - 1)] || n.lnc.label); }
+    }
+  }
+
   function paintStrip(host, card, cardX, hist, info) {
     const cells = strip(card, cardX, hist, F);
     let row = host.querySelector(":scope > .ln-strip");
     if (!row) { row = h("div", { class: "ln-strip", role: "group", "aria-label": "Today inside its own year" }); host.replaceChildren(row); }
+    if (!row.lnSeen && window.ResizeObserver) { row.lnSeen = new ResizeObserver(() => fitLabels(row)); row.lnSeen.observe(row); }
+    const fresh = !row.lnDone, left = fresh ? 0 : row.scrollLeft;
+    row.lnDone = true;
     const by = new Map([...row.children].filter((n) => n.dataset.cell).map((n) => [n.dataset.cell, n]));
     row.style.setProperty("--n", String(cells.length || 1));
     row.lnInfo = info || null;
@@ -218,7 +253,8 @@
       by.delete(c.id);
       n.lnc = c;
       if (row.children[i] !== n) row.insertBefore(n, row.children[i] || null);
-      put(n.lnk, c.label); put(n.lnu, c.unit); put(n.lnv, c.fig || ""); put(n.lnn, c.note || "");
+      put(n.lnv, c.fig || ""); put(n.lnn, c.note || "");
+      n.setAttribute("aria-label", [c.label + (c.unit ? " " + c.unit : ""), c.fig || "loading", c.note].filter(Boolean).join(", "));
       n.toggleAttribute("data-wait", !!c.wait && !c.fig);
       n.lnv.dataset.tone = c.fig && c.tone !== "white" ? c.tone : "";
       const key = c.v === undefined ? "" : [c.v, c.lo, c.hi, (c.rug || []).length].join();
@@ -226,6 +262,8 @@
       c.key = key;
     });
     for (const n of [...row.children]) if (!cells.some((c) => c.id === n.dataset.cell)) n.remove();
+    fitLabels(row);
+    if (row.scrollLeft !== left) row.scrollLeft = left;
   }
 
   const cell = (k, text, tone) => h("span", { class: "lx-cell", "data-tone": tone || null }, h("span", null, k), h("b", null, text));
@@ -252,6 +290,23 @@
     for (let i = list.length - 1, lim = bot; i >= 0; i--) { list[i].y = Math.max(top, Math.min(list[i].y, lim)); lim = list[i].y - gap; }
     return list;
   };
+
+  function berth(pts, y, w, W, H) {
+    let best = null;
+    for (const off of [-15, 4, 18, -29, 32]) for (const x of [IN, (W - w) / 2, W - IN - w]) {
+      const y0 = y + off, y1 = y0 + 11;
+      if (y0 < 0 || y1 > H) continue;
+      let gap = 99;
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+        if (bx < x - 3 || ax > x + w + 3) continue;
+        const lo = Math.min(ay, by), hi = Math.max(ay, by), room = lo > y1 ? lo - y1 : hi < y0 ? y0 - hi : -1;
+        gap = room < 0 ? Math.min(gap, 0) - 1 : Math.min(gap, room);
+      }
+      if (!best || gap > best.gap + 0.5) best = { x, y: y1 - 2, gap };
+    }
+    return best;
+  }
 
   function term(c, card, X) {
     const rows = (c.term || []).filter((r) => num(r.v) !== null && r.d > 0);
@@ -304,8 +359,8 @@
       point(svg, e[0], e[1], { tone, r: 2.2, k: 1 });
       for (const [v, y0] of [[hi, -5], [lo, 13]]) {
         if (Math.abs(v) < 0.12 * (hi - lo)) continue;
-        const at = ps.find((r) => r[1] === v), x = bound(X(at[0]), IN + 26, W - IN - 26);
-        text(svg, x, Y(v) + y0, F.money(v, true), "lx-tx-2", "middle");
+        const at = ps.find((r) => r[1] === v), t = F.money(v, true), hw = t.length * 3.1, y = Y(v) + y0, low = y > H - FOOT - 6;
+        text(svg, bound(X(at[0]), IN + hw + (low && c.series.t0 ? 36 : 0), W - IN - hw - (low && c.series.t1 ? 36 : 0)), y, t, "lx-tx-2", "middle");
       }
       if (c.series.t0) text(svg, IN, H - 4, c.series.t0);
       if (c.series.t1) text(svg, W - IN, H - 4, c.series.t1, null, "end");
@@ -321,7 +376,7 @@
       const pts = values.map((v, i) => [X(i), v]).filter((p) => num(p[1]) !== null).map((p) => [p[0], Y(p[1])]), d = o.smooth === false ? pathOf(pts) : smooth(pts), e = pts[pts.length - 1];
       for (const r of refs) {
         s("path", { class: r.v === 0 ? "lx-rule-l" : "lx-ref", d: `M0 ${Math.round(Y(r.v)) + 0.5}H${W}` }, svg);
-        if (r.t) { const y = Y(r.v), near = pts.filter((p) => p[0] < 84).map((p) => p[1]), up = near.length ? near.reduce((a, b) => a + b, 0) / near.length > y : true; text(svg, IN, up ? y - 5 : y + 13, r.t); }
+        if (r.t) { const b = berth(pts, Y(r.v), r.t.length * 5.8, W, H - FOOT); if (b) text(svg, b.x, b.y, r.t, b.gap < 0 ? "lx-tx-2 ln-over" : null); }
       }
       if (o.area) s("path", { d: d + `L${f1(e[0])} ${f1(Y(0))}L${f1(pts[0][0])} ${f1(Y(0))}Z`, fill: hue(o.tone || "white"), "fill-opacity": 0.07 }, svg);
       beam(svg, d, { tone: o.tone || "white", w: 1.4, k: 0.45 });
@@ -434,12 +489,12 @@
 
   function card(c, own) {
     if (c.missing) return { body: null, parts: null };
-    const cd = (own && own.card) || {}, X = held(own && own.x && own.x.cardX) || {}, body = BODY[c.id] ? BODY[c.id](c, cd, X) : null, cells = parts(c);
+    const cd = (own && own.card) || {}, X = settled(own && own.x && own.x.cardX) || {}, body = BODY[c.id] ? BODY[c.id](c, cd, X) : null, cells = parts(c);
     return { body, parts: cells.length ? h("div", { class: "lx-cells", "aria-hidden": "true" }, cells.map((x) => cell(...x))) : null };
   }
 
   function others(cd, cardX) {
-    const X = held(cardX) || {}, out = [], vr = ok(X.vrp), ex = vr && vr.exAnte ? vr.exAnte : null, pr = premium(cd, X);
+    const X = settled(cardX) || {}, out = [], vr = ok(X.vrp), ex = vr && vr.exAnte ? vr.exAnte : null, pr = premium(cd, X);
     if (ex && num(ex.vrp) !== null && known(pr.x).length >= LEAST) out.push({ id: "premium", title: "Premium", sub: "implied less realised", fig: { text: signedPts(ex.vrp), tone: "flat" }, unit: "points", values: pr.x.slice(-252), mid: quant(pr.x, 0.5), from: F.day(pr.d[0]), to: F.day(pr.d[pr.d.length - 1]),
       said: "30-day implied less 21-session realised volatility over " + pr.x.length + " sessions, now " + signedPts(ex.vrp) + " points", cells: [["Sellers won", num(vr.hitRate) === null ? DASH : F.pct(vr.hitRate, 0)], ["z", num(ex.z) === null ? DASH : F.signed(ex.z, 1)]], foot: "Implied less realised " + signedPts(ex.vrp) + " points" });
     const zg = ok(cd.panels && cd.panels.levels) ? cd.panels.levels.zeroGamma : null, pf = zg && zg.profile, spot = num(cd.spot) !== null ? cd.spot : last(bars(cd).px);
@@ -464,34 +519,36 @@
     return h("ol", { class: "ln-cited", "aria-label": "Figures the reading cites" }, rows.map(({ c, n }) => h("li", { value: n, title: c.label + " " + c.display + (c.asOf ? ", as of " + F.time(c.asOf) : "") }, h("i", null, String(n)), h("span", null, String(c.label).replace(/\s*\([^)]*\)$/, "")), h("b", null, /^20\d\d-\d\d-\d\d$/.test(c.display) ? F.day(c.display) : c.display))));
   }
 
+  let watched = null;
   function fitReading(rail) {
+    if (watched !== rail && window.MutationObserver) { watched = rail; new MutationObserver(() => fitReading(rail)).observe(rail, { childList: true }); }
     const ol = rail.querySelector(".ft-claims"), table = rail.querySelector(".ln-cited"), desk = matchMedia("(min-width: 900px)").matches;
     if (!ol || !rail.clientHeight) return;
-    const items = [...ol.children], rows = table ? [...table.children] : [], says = items.map((li) => [...li.querySelectorAll(".ln-s")]);
+    const items = [...ol.children], rows = table ? [...table.children] : [], says = items.map((li) => [...li.querySelectorAll(".ln-s")]), open = items.map((li) => !!li.firstElementChild.dataset.open);
     for (const n of items.concat(rows, says.flat())) n.hidden = false;
     if (table) table.hidden = false;
-    const mark = () => items.forEach((li, i) => { const b = li.firstElementChild, cut = says[i].some((n) => n.hidden); if (cut || b.dataset.open) b.setAttribute("aria-expanded", b.dataset.open ? "true" : "false"); else b.removeAttribute("aria-expanded"); });
+    const over = () => rail.scrollHeight > rail.clientHeight + 1, seen = (list) => list.filter((n) => !n.hidden);
+    const dress = () => items.forEach((li, i) => { const b = li.firstElementChild, cut = says[i].some((n) => n.hidden); if (cut || open[i]) b.setAttribute("aria-expanded", open[i] ? "true" : "false"); else b.removeAttribute("aria-expanded"); });
     if (!desk) {
-      items.forEach((li, i) => { if (!li.firstElementChild.dataset.open) says[i].slice(2).forEach((n) => { n.hidden = true; }); });
+      items.forEach((_, i) => { if (!open[i]) says[i].slice(2).forEach((n) => { n.hidden = true; }); });
       rows.slice(8).forEach((n) => { n.hidden = true; });
-      mark();
+      dress();
       return;
     }
-    const over = () => rail.scrollHeight > rail.clientHeight + 1, keep = Math.min(rows.length, 5);
-    rows.slice(keep).forEach((n) => { n.hidden = true; });
-    for (let guard = 0; over() && guard < 60; guard++) {
-      let at = -1, most = 1;
-      says.forEach((list, i) => { const n = list.filter((x) => !x.hidden).length; if (!items[i].firstElementChild.dataset.open && n > most) { most = n; at = i; } });
-      if (at >= 0) { says[at].filter((x) => !x.hidden).pop().hidden = true; continue; }
-      const shown = rows.filter((n) => !n.hidden);
-      if (shown.length > 3) { shown.pop().hidden = true; continue; }
-      if (table && !table.hidden) { table.hidden = true; continue; }
-      const left = items.filter((n) => !n.hidden);
-      if (left.length > 2) { left.pop().hidden = true; continue; }
-      break;
+    if (over()) {
+      says.forEach((list, i) => { if (!open[i]) list.slice(1).forEach((n) => { n.hidden = true; }); });
+      rows.slice(5).forEach((n) => { n.hidden = true; });
+      while (over() && seen(rows).length > 3) seen(rows).pop().hidden = true;
+      if (over() && table) table.hidden = true;
+      while (over() && seen(items).length > 2) seen(items).pop().hidden = true;
+      const back = (n) => { n.hidden = false; if (over()) { n.hidden = true; return false; } return true; };
+      for (let k = 1, more = true; more; k++) {
+        more = false;
+        says.forEach((list, i) => { if (!items[i].hidden && !open[i] && k < list.length && !list[k - 1].hidden) { more = true; back(list[k]); } });
+      }
+      if (table && !table.hidden) for (const n of rows) if (n.hidden && !back(n)) break;
     }
-    if (table && !table.hidden) for (const n of rows) if (n.hidden) { n.hidden = false; if (over()) { n.hidden = true; break; } }
-    mark();
+    dress();
   }
 
   const strapEl = document.getElementById("ftChips"), inner = strapEl && strapEl.closest(".ft-hero-in"), idEl = inner && inner.querySelector(".ft-id"), sayEl = document.getElementById("ftStrip"), gap = document.querySelector("#fxBar .fx-bar-sp");
@@ -528,5 +585,5 @@
   addEventListener("resize", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ card, deck, strip: paintStrip, cited, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ card, deck, strip: paintStrip, held, cited, runs, spans, fitReading, say, model }) }));
 })();
