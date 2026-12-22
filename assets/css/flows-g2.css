@@ -317,7 +317,7 @@
     .orc-restore { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .lv-b i { corner-shape: round; border-radius: 50%; }
     .dy-k i { corner-shape: round; border-radius: 50%; }
-    .dy-k.is-year i { corner-shape: superellipse(1.6); border-radius: 2.6px; }
+    .dy-k.is-year i { corner-shape: round; border-radius: 0px; }
     .dy-k.is-jaw i { corner-shape: round; border-radius: 0px; }
     .dy-track .dy-chance { corner-shape: superellipse(1.6); border-radius: 3.9px; }
     .dy-track .dy-at { corner-shape: round; border-radius: 50%; }
@@ -1137,7 +1137,7 @@
     }
     .lv-b i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .dy-k i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .dy-k.is-year i { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
+    .dy-k.is-year i { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
     .dy-k.is-jaw i { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
     .dy-near:focus-visible { --g2-o: 2px; }
     .dy-track .dy-chance { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
