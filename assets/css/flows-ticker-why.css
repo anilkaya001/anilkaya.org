@@ -10,10 +10,11 @@ button.wy-line:focus-visible, .wy-pop a:focus-visible { outline: var(--focus-rin
 .wy-bar { fill: var(--label-3); }
 .wy-bar[data-tone="up"], .wy-track i[data-tone="up"] { fill: var(--up-mark); background: var(--up-mark); }
 .wy-bar[data-tone="down"], .wy-track i[data-tone="down"] { fill: var(--down-mark); background: var(--down-mark); }
-.ui-pop .wy-pop .wy-fall { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0 0 12px; }
-.wy-row { display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr); align-items: center; gap: 10px; }
+.ui-pop .wy-pop .wy-fall { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 12px; }
+.wy-row { display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr); align-items: center; gap: 1px 10px; }
 .wy-row dt { overflow-wrap: anywhere; }
 .wy-row dd { display: grid; grid-template-columns: minmax(0, 1fr) 62px; align-items: center; gap: 10px; }
+.wy-row .wy-how { display: block; grid-column: 1 / -1; color: var(--label-3); font: var(--t-caption); }
 .wy-row.is-total { padding-top: 7px; border-top: 1px solid var(--sep); }
 .wy-row.is-total dt { color: var(--label-1); font-weight: 600; }
 .wy-track { position: relative; display: block; height: 14px; }

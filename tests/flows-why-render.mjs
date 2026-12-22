@@ -93,7 +93,7 @@ function copyBattery(T) {
   rule("THE STEPS JOIN: each part starts where the one before it ended", w.steps.every((s, i) => Math.abs(s[0] - want[i][0]) < 1e-9 && Math.abs(s[1] - want[i][1]) < 1e-9) && Math.abs(w.zero - 7 / 19) < 1e-9 && Math.abs(w.total[0] - 7 / 19) < 1e-9 && Math.abs(w.total[1] - 1) < 1e-9);
 
   const said = (split, v) => T.told(split, v, "AAPL", F).join(" ");
-  rule("the own part is told in its usual days", said({ times: -2.34, missing: null }, view) === "Its own part is 2.3 times its usual day.");
+  rule("EACH PART SAYS HOW IT IS MADE: the beta and the market, the loading and the others, the usual day", same(T.made({ parts: three.parts, beta: 1.2, market: 0.0113, loading: 0.8, mean: Math.log(0.9869), times: -2.34 }, "SPY", F), ["Beta 1.20, SPY +1.13%", "Loading 0.80, others beyond the market \u22121.31%", "2.3 times its usual day"]) && same(T.made({ parts: two.parts, beta: 1, market: -0.01, times: null }, "SPY", F), ["Beta 1.00, SPY \u22121.00%", null]));
   rule("what stands in for a group is named", said({ times: null, missing: null }, { by: "industry", label: "Semiconductors" }) === "It belongs to no group, so its line of business, semiconductors, stands in." && said({ times: null, missing: null }, { by: "sector", label: "Technology" }) === "It belongs to no group, so its sector, technology, stands in.");
   rule("a missing group part says why", said({ times: null, missing: "few", priced: 2, of: 6 }, view) === "Only 2 of its 6 group names are priced now." && said({ times: null, missing: "unfitted" }, { beta: 1 }) === "The group's part appears after the next nightly run." && said({ times: null, missing: null }, { by: null }) === "AAPL follows no group closely enough to split further.");
   return bad;
@@ -118,6 +118,8 @@ for (const [name, from, to] of [
   ["the group's name dropped from the line", '(p.id === "group" ? group : NAMES[p.id])', '(p.id === "group" ? "group" : NAMES[p.id])'],
   ["every step drawn from zero", "const from = at; at += p.v; return [from, at];", "const from = at; at += p.v; return [0, p.v + 0 * from];"],
   ["a negative own part told with its sign", "F.px(Math.abs(split.times), 1)", "F.px(split.times, 1)"],
+  ["the others' move told in logs", "Math.expm1(split.mean)", "split.mean"],
+  ["the group's loading told as the market's beta", '"Beta " + F.px(split.beta, 2)', '"Beta " + F.px(split.loading, 2)'],
 ]) {
   const bad = copyBattery(load(once(PURE, from, to)));
   assert.ok(bad.length > 0, `PLANTED, ${name}: no rule caught it`);
@@ -233,8 +235,8 @@ const popover = (page) => page.evaluate(() => {
   const q = (s) => [...p.querySelectorAll(s)], flat = (n) => n.textContent.replace(/\s+/g, " ").trim(), r = p.getBoundingClientRect();
   return {
     title: p.querySelector("h3").textContent, day: q(".ui-pill").map(flat).join(), modal: p.getAttribute("role"),
-    rows: q(".wy-row").map((n) => { const t = n.querySelector(".wy-track").getBoundingClientRect(), i = n.querySelector(".wy-track i"), b = i.getBoundingClientRect(); return { name: n.querySelector("dt").textContent, note: n.querySelector("dt").title, said: n.querySelector("dd b").textContent, tone: i.dataset.tone, a: (b.left - t.left) / t.width, b: (b.right - t.left) / t.width, total: n.classList.contains("is-total") }; }),
-    says: flat(p.querySelector(".wy-pop > p")), heads: q("h4").map(flat), keys: q(".wy-keys li").map(flat), shares: q(".wy-share i").map((n) => n.getBoundingClientRect().width),
+    rows: q(".wy-row").map((n) => { const t = n.querySelector(".wy-track").getBoundingClientRect(), i = n.querySelector(".wy-track i"), b = i.getBoundingClientRect(); return { name: n.querySelector("dt").textContent, note: n.querySelector(".wy-how") ? flat(n.querySelector(".wy-how")) : null, said: n.querySelector("dd b").textContent, tone: i.dataset.tone, a: (b.left - t.left) / t.width, b: (b.right - t.left) / t.width, total: n.classList.contains("is-total") }; }),
+    says: p.querySelector(".wy-pop > p:not([class])") ? flat(p.querySelector(".wy-pop > p:not([class])")) : null, heads: q("h4").map(flat), keys: q(".wy-keys li").map(flat), shares: q(".wy-share i").map((n) => n.getBoundingClientRect().width),
     names: q(".wy-names a").map((a) => [a.querySelector("span").textContent, a.querySelector("b").textContent, a.getAttribute("href"), a.querySelector("b").dataset.tone, a.getBoundingClientRect().height]), more: q(".wy-more").map(flat), go: q(".wy-go a").map((a) => [flat(a), a.getAttribute("href")]),
     inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, sideways: p.scrollWidth - p.clientWidth, html: p.querySelectorAll("img, script").length,
   };
@@ -277,9 +279,9 @@ const WORLDS = {
       const steps = wants(NIGHT), cum = steps.reduce((a, v) => a.concat(a[a.length - 1] + v), [0]), lo = Math.min(...cum), span = Math.max(...cum) - lo, at = (v) => (v - lo) / span;
       rule("the split is titled with the name and its day", p.title === "Why " + T + " moved" && p.day === dayOf(DAY0) && p.modal === "dialog");
       rule("THE POPOVER ADDS TO THE HEADER'S OWN FIGURE at two decimals", p.rows.length === 4 && p.rows[3].total && p.rows[3].said === f.change && p.rows.slice(0, 3).reduce((a, r) => a + unitsIn(r.said), 0) === unitsIn(f.change) && p.rows.slice(0, 3).every((r, i) => Math.abs(unitsIn(r.said) - steps[i] * 1e4) <= 1 + 1e-6));
-      rule("each row names its part", p.rows.map((r) => r.name).join() === "Market,Semiconductors,Its own," + T && /^Beta 1\.30 to SPY, which moved \+1\.13%$/.test(p.rows[0].note) && /^Loading 0\.90 on the other names' mean move of /.test(p.rows[1].note));
+      rule("each row names its part", p.rows.map((r) => r.name).join() === "Market,Semiconductors,Its own," + T && p.rows[0].note === "Beta 1.30, SPY +1.13%" && p.rows[1].note === "Loading 0.90, others beyond the market " + pct(Math.exp(NIGHT.group * Math.log(1 + MOVE) / MOVE / VIEW.loading) - 1, 2, true) && p.rows[3].note === null);
       rule("the steps are drawn where they fall", p.rows.slice(0, 3).every((r, i) => Math.abs(r.a - at(Math.min(cum[i], cum[i + 1]))) < 0.02 && Math.abs(r.b - at(Math.max(cum[i], cum[i + 1]))) < 0.02) && Math.abs(p.rows[3].a - at(Math.min(0, cum[3]))) < 0.02 && Math.abs(p.rows[3].b - at(Math.max(0, cum[3]))) < 0.02);
-      rule("the own part stands beside its usual day", p.says === "Its own part is " + formatFixed(Math.abs(NIGHT.raw) / VIEW.typical, { dp: 1 }) + " times its usual day.");
+      rule("the own part stands beside its usual day, and nothing else needs saying", p.rows[2].note === formatFixed(Math.abs(NIGHT.raw) / VIEW.typical, { dp: 1 }) + " times its usual day" && p.says === null);
       rule("what usually moves it adds to the whole", p.heads[0] === "What usually moves it" && p.keys.join() === "market42%,semiconductors31%,its own27%" && Math.abs(p.shares[0] / p.shares[2] - 42 / 27) < 0.03 && Math.abs(p.shares[1] / p.shares[2] - 31 / 27) < 0.03);
       rule("the names counted are listed by the size of their move, each a link", p.heads[1] === "Semiconductors: 5 of 5 others read" && JSON.stringify(p.names.map((n) => n.slice(0, 4))) === JSON.stringify([["SYA104", "\u22123.1%", "/flows/ticker/?t=SYA104", "down"], ["SYA101", "+2.1%", "/flows/ticker/?t=SYA101", "up"], ["SYA103", "+1.8%", "/flows/ticker/?t=SYA103", "up"], ["SYA105", "+0.7%", "/flows/ticker/?t=SYA105", "up"], ["SYA102", "\u22120.4%", "/flows/ticker/?t=SYA102", "down"]]) && p.names.every((n) => n[4] >= 24));
       rule("it leads on to every group and to the move lab", JSON.stringify(p.go) === JSON.stringify([["All groups", "/flows/market/#view=relations"], ["Move lab", "#m-movelab"]]) && p.inside && p.sideways <= 0);

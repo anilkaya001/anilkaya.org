@@ -85,9 +85,12 @@
     return { zero: place(0), steps: steps.map(([a, b]) => [place(Math.min(a, b)), place(Math.max(a, b))]), total: [place(Math.min(0, at)), place(Math.max(0, at))] };
   }
 
+  const made = (split, fund, F) => split.parts.map((p) => (p.id === "market" ? "Beta " + F.px(split.beta, 2) + ", " + fund + " " + F.pct(split.market, 2, true)
+    : p.id === "group" ? "Loading " + F.px(split.loading, 2) + ", others beyond the market " + F.pct(Math.expm1(split.mean), 2, true)
+      : split.times === null ? null : F.px(Math.abs(split.times), 1) + " times its usual day"));
+
   function told(split, view, ticker, F) {
     const out = [], label = soft(view.label);
-    if (split.times !== null) out.push("Its own part is " + F.px(Math.abs(split.times), 1) + " times its usual day.");
     if (split.missing === "few") out.push("Only " + split.priced + " of its " + split.of + " group names are priced now.");
     if (split.missing === "unfitted") out.push("The group's part appears after the next nightly run.");
     if (split.missing === null && !view.by) out.push(ticker + " follows no group closely enough to split further.");
@@ -96,7 +99,7 @@
   }
 
   if (typeof document === "undefined") {
-    globalThis.__WhyTest = Object.freeze({ WHY, reliability, splitMove, unitsOf, footed, changeOf, choose, wordings, waterfall, told, soft });
+    globalThis.__WhyTest = Object.freeze({ WHY, reliability, splitMove, unitsOf, footed, changeOf, choose, wordings, waterfall, made, told, soft });
     return;
   }
 
@@ -131,11 +134,10 @@
   function panel(state, ticker) {
     const { split, view } = state, dp = 2, cut = footed(split.parts.map((p) => p.v), split.move, dp, F), fall = waterfall(split.parts), label = view.label || (view.by ? "Its group" : null);
     const name = (id) => (id === "market" ? "Market" : id === "group" ? label : id === "own" ? "Its own" : "The rest");
-    const row = (text, note, [a, b], v, cls) => h("div", { class: "wy-row" + (cls || "") }, h("dt", { title: note }, text), h("dd", null,
-      h("span", { class: "wy-track", "aria-hidden": "true", style: "--z:" + fall.zero }, h("i", { "data-tone": tone(v), style: "--a:" + a + ";--b:" + b })), h("b", { class: "ui-tnum" }, F.pct(v, dp, true))));
-    const list = h("dl", { class: "wy-fall" }, split.parts.map((p, i) => row(name(p.id), p.id === "market" ? "Beta " + F.px(split.beta, 2) + " to " + state.fund + ", which moved " + F.pct(split.market, 2, true) : p.id === "group" ? "Loading " + F.px(split.loading, 2) + " on the other names' mean move of " + F.pct(Math.expm1(split.mean), 2, true) : null, fall.steps[i], cut[i])),
-      row(ticker, null, fall.total, split.move, " is-total"));
-    const node = h("div", { class: "wy-pop" }, list, h("p", null, told(split, view, ticker, F).join(" ")));
+    const row = (text, note, [a, b], v, cls) => h("div", { class: "wy-row" + (cls || "") }, h("dt", null, text), h("dd", null,
+      h("span", { class: "wy-track", "aria-hidden": "true", style: "--z:" + fall.zero }, h("i", { "data-tone": tone(v), style: "--a:" + a + ";--b:" + b })), h("b", { class: "ui-tnum" }, F.pct(v, dp, true))), note ? h("dd", { class: "wy-how ui-tnum" }, note) : null);
+    const how = made(split, state.fund, F), list = h("dl", { class: "wy-fall" }, split.parts.map((p, i) => row(name(p.id), how[i], fall.steps[i], cut[i])), row(ticker, null, fall.total, split.move, " is-total"));
+    const says = told(split, view, ticker, F).join(" "), node = h("div", { class: "wy-pop" }, list, says ? h("p", null, says) : null);
 
     if (view.share) {
       const shares = [["market", "market", view.share.market], ["group", soft(label), view.share.group], ["own", "its own", view.share.own]].filter((x) => x[0] !== "group" || view.by);
