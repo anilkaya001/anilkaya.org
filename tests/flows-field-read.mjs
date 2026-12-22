@@ -33,6 +33,8 @@ function truth(world, field, lens, minute) {
   });
 }
 
+const worth = (world, t) => { const U = world.universe, v = U.cols.mcap[U.t.indexOf(t)]; return v === null || v === undefined ? 0 : v; };
+
 function setting(UI, world, payload, alerts = world.alerts) {
   const M = UI.fieldModel, f = M.decode(payload), cols = M.columns(f, world.universe), m = M.measures(cols, M.liveRows(f, world.strips)), w = M.windowsOf(f, alerts);
   return { f, m, w, s: M.sessionOf(m.day, w, world.series, alerts.readAt, 390, m.same) };
@@ -53,7 +55,7 @@ function inspect(UI) {
       const same = (got, own) => { const w = sums(own); return got.read === w.read && got.of === w.of && got.ok === w.ok && (w.v === null ? got.v === null : near(got.v, w.v)); };
       say(R.sectors.every((g, k) => same(g, f.t.map((_, i) => i).filter((i) => f.sec[i] === k))), "one reading: " + at + ": a sector's figure is of the names read, five or half of them");
       say(R.groups.every((g, k) => same(g, f.groups[k].m)), "one reading: " + at + ": and so is a group's");
-      say(Q.standing(R, 999).every((g) => { const lead = f.groups[g.k].m.filter((i) => !Number.isNaN(want[i].now)).sort((i, j) => f.r[j] - f.r[i] || i - j).slice(0, 2).map((i) => f.t[i]); return Q.pack(R, g).startsWith(lead.join(", ") + " and peers") && Q.leads(R, g).join() === lead.join(); }), "one reading: " + at + ": a group is named by names that were read");
+      say(Q.standing(R, 999).every((g) => { const lead = f.groups[g.k].m.filter((i) => !Number.isNaN(want[i].now)).sort((i, j) => worth(world, f.t[j]) - worth(world, f.t[i]) || i - j).slice(0, 2).map((i) => f.t[i]); return Q.pack(R, g).startsWith(lead.join(", ") + " and peers") && Q.leads(R, g).join() === lead.join(); }), "one reading: " + at + ": a group is named by names that were read");
       const v = want.map((w) => w.now).filter((x) => !Number.isNaN(x)), band = lens.id === "flow" ? 0.05 : 0, signed = !["vol", "reports"].includes(lens.id);
       say(R.count.read === v.length && R.count.held === want.filter((w) => Number.isNaN(w.now) && !Number.isNaN(w.old)).length && R.count.read + R.count.held + R.count.none === f.n && (!signed || (R.count.up === v.filter((x) => x > band).length && R.count.dn === v.filter((x) => x < -band).length && R.count.near === v.filter((x) => Math.abs(x) <= band).length)), "one reading: " + at + ": the counts are of the names read: " + JSON.stringify(R.count));
       say(R.today === (["move", "flow"].includes(lens.id) && (name === "live" || minute !== null)), "one reading: " + at + ": and it says whether it is about a session in progress");
@@ -98,7 +100,7 @@ function inspect(UI) {
       const far = f.groups.map((g, k) => { const m = g.m.filter((i) => !Number.isNaN(want[i].now)); return { k, m, of: g.m.length, v: median(m.map((i) => want[i].now)) }; }).filter((g) => g.m.length >= 3 && (g.m.length >= 5 || g.m.length * 2 >= g.of)).sort((p, q) => Math.abs(q.v) - Math.abs(p.v) || q.m.length - p.m.length || p.k - q.k)[0];
       if (lens.id === "reports") { const low = Math.min(...own.map((x) => x.v)), ties = own.filter((x) => x.v === low), when = low === 1 ? "in one session." : low === 0 ? "this session." : "in " + low + " sessions."; say(b.endsWith(when) && (ties.length > 2 ? b.startsWith(ties.length + " names are next") : ties.every((x) => b.includes(f.t[x.i]))), "headlines: " + at + ": the next to report, ties told: " + b); continue; }
       if (!far) { say(b === "", "headlines: " + at + ": no group has enough names read, so none is named: " + b); continue; }
-      const lead = far.m.slice().sort((i, j) => f.r[j] - f.r[i] || i - j).slice(0, 2).map((i) => f.t[i]), said = { move: sign(far.v, 1) + " typical days", flow: sign(far.v * 100, 0) + "%", vol: "at " + Math.round(far.v), premium: sign(far.v, 0) + " points", dealers: sign(far.v * 100, 1) + "%" }[lens.id];
+      const lead = far.m.slice().sort((i, j) => worth(world, f.t[j]) - worth(world, f.t[i]) || i - j).slice(0, 2).map((i) => f.t[i]), said = { move: sign(far.v, 1) + " typical days", flow: sign(far.v * 100, 0) + "%", vol: "at " + Math.round(far.v), premium: sign(far.v, 0) + " points", dealers: sign(far.v * 100, 1) + "%" }[lens.id];
       say(b.startsWith(lead.join(", ") + " and peers ") && b.includes(said) && (far.m.length < far.of ? b.includes(far.m.length + " of " + far.of + " read") : !/read/.test(b)) && lead.every((t) => !Number.isNaN(want[f.at.get(t)].now)), "headlines: " + at + ": the group furthest out, named by names that were read: " + b + " | " + lead + " " + said + " " + far.m.length + "/" + far.of);
     }
   });
@@ -185,6 +187,7 @@ const wrong = [
   ["a group from three names of fifteen", { [READ]: [["read > 0 && (read >= ENOUGH || read * 2 >= of)", "read >= 3"]] }, /five or half|and so is/],
   ["a group named by names that were not read", { [READ]: [["g.at.slice().sort(", "R.field.groups[g.k].m.slice().sort("]] }, /named by names that were read/],
   ["the furthest judged after the clamp", { [READ]: [["(M.signedKind(lens) ? Math.abs(b.v) - Math.abs(a.v) :", "(M.signedKind(lens) ? Math.abs(M.strengthOf(lens, b.v)) - Math.abs(M.strengthOf(lens, a.v)) :"]] }, /past the scale's end|furthest out/],
+  ["a group named by the size of its dots", { [READ]: [["g.at.slice().sort((a, b) => (R.cap[b] || 0) - (R.cap[a] || 0) || a - b)", "g.at.slice().sort((a, b) => R.field.r[b] - R.field.r[a] || a - b)"]] }, /so is|standing|named|largest|one reading/],
   ["how many were read left out", { [READ]: [['(g.read < g.of ? F.int(g.read) + " of " + F.int(g.of) + " read" : "")', '""']] }, /named by names that were read/],
   ["the bar ending at the close", { [MODEL]: [["stop = Math.max(close, window)", "stop = close"]] }, /holds every window kept/],
   ["changes counted from the first read", { [MODEL]: [["from = lastClose(m.now.px[i], m.now.chg[i])", "from = s && s.base[t]"]] }, /set apart|rounding/],

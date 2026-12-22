@@ -27,12 +27,12 @@
       if (M.signedKind(lens)) count[Math.abs(values[i]) <= lens.near ? "near" : values[i] > 0 ? "up" : "dn"]++;
     }
     const at = rep ? rep.at : null, late = rep !== null && live && at !== null && minute - at > GAP_MIN;
-    return { field, lens, live, rep, minute: rep ? minute : null, at, late, today: live && (m.fresh || rep !== null), day: live ? m.day : m.night, night: m.night, values, past, state, px, chg, priced, count, sectors: members.map(figure), groups: field.groups.map((g) => figure(g.m)), hub: rep ? rep.hub : m.hub };
+    return { field, lens, live, rep, minute: rep ? minute : null, at, late, today: live && (m.fresh || rep !== null), day: live ? m.day : m.night, night: m.night, values, past, state, px, chg, priced, cap: m.cap, count, sectors: members.map(figure), groups: field.groups.map((g) => figure(g.m)), hub: rep ? rep.hub : m.hub };
   }
 
   const order = (lens) => (a, b) => (M.signedKind(lens) ? Math.abs(b.v) - Math.abs(a.v) : M.rising(lens) ? b.v - a.v : a.v - b.v) || b.read - a.read || a.k - b.k;
   const standing = (R, count) => R.groups.map((g, k) => ({ ...g, k })).filter((g) => g.ok && g.read >= PACK && (!M.signedKind(R.lens) || Math.abs(g.v) >= R.lens.flat)).sort(order(R.lens)).slice(0, count);
-  const leads = (R, g, count = 2) => g.at.slice().sort((a, b) => R.field.r[b] - R.field.r[a] || a - b).slice(0, count).map((i) => R.field.t[i]);
+  const leads = (R, g, count = 2) => g.at.slice().sort((a, b) => (R.cap[b] || 0) - (R.cap[a] || 0) || a - b).slice(0, count).map((i) => R.field.t[i]);
   const part = (g) => (g.read < g.of ? F.int(g.read) + " of " + F.int(g.of) + " read" : "");
   const pack = (R, g) => { const own = leads(R, g); return own.join(g.of > 2 ? ", " : " and ") + (g.of > own.length ? " and peers" : ""); };
 
@@ -66,7 +66,7 @@
     let first = Infinity, soon = 0;
     const next = [];
     for (let i = 0; i < field.n; i++) { if (R.state[i] !== READ) continue; const v = values[i]; if (hz && v <= hz) soon++; if (v < first) { first = v; next.length = 0; } if (v === first) next.push(i); }
-    next.sort((a, b) => field.r[b] - field.r[a] || a - b);
+    next.sort((a, b) => (R.cap[b] || 0) - (R.cap[a] || 0) || a - b);
     const when = first === 0 ? "this session." : first === 1 ? "in one session." : "in " + F.int(first) + " sessions.";
     return [hz ? names(soon) + (soon === 1 ? " reports" : " report") + " within " + hz + " sessions." : names(c.read) + " have a dated report.", next.length === 1 ? field.t[next[0]] + " is next, " + when : next.length === 2 ? next.map((i) => field.t[i]).join(" and ") + " are next, " + when : F.int(next.length) + " names are next, " + when];
   }
