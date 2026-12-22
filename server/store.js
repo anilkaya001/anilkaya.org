@@ -1,6 +1,7 @@
 import { nightlyFreshMeta, TICKER_RE } from "../shared/flows-live.js";
 import { NIGHTLY_ROW_SQL, nightlyLedger, batchWithLedger } from "../shared/flows-live-worker.js";
 import { DOOR_LIMITS } from "../shared/flows-door.js";
+import { quotesPrevKey } from "../shared/flows-preclose.js";
 import { errorText } from "../shared/flows-log.js";
 
 export const DATED_ARCHIVE_KEY_RE = /^(board:(long|short)|scores|odds-log):\d{4}-\d{2}-\d{2}$/;
@@ -30,6 +31,15 @@ const UPSERT_SQL =
   "chash = NULL, session = NULL, quality = 0, epoch = 0, asof = 0, rev = flows_payload.rev + 1";
 
 const DELETE_SQL = "DELETE FROM flows_payload WHERE id = ?";
+
+const DELETE_QUOTES_SQL = "DELETE FROM flows_payload WHERE id IN (?, ?)";
+
+export const KEEP_PREVIOUS_SQL =
+  "INSERT INTO flows_payload (id, payload, updated_at, chash, session, quality, epoch, asof, rev) " +
+  "SELECT ?2, payload, updated_at, chash, session, quality, epoch, asof, 1 FROM flows_payload " +
+  "WHERE id = ?1 AND json_valid(payload) AND json_extract(payload, '$.sessionDate') < ?3 " +
+  "ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at, chash = excluded.chash, " +
+  "session = excluded.session, quality = excluded.quality, epoch = excluded.epoch, asof = excluded.asof, rev = flows_payload.rev + 1";
 
 const DOOR_UPSERT_SQL =
   "INSERT INTO flows_payload (id, payload, updated_at, chash, session, quality, epoch, asof, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1) " +
@@ -79,6 +89,25 @@ const RING_CLEAR_SQL =
 const TRANSIENT_RE = /quota|exceeded|overload|time[ds]? ?out|temporar|unavailable|network|connection|reset|locked|busy|internal error|\b7500\b|too many requests/i;
 
 const marks = (n) => Array.from({ length: n }, () => "?").join(", ");
+
+const quotesTicker = (key) => { const m = /^quotes:(.+)$/.exec(key); return m ? m[1] : null; };
+
+function keepPrevious(env, key, payload) {
+  const ticker = quotesTicker(key), session = ticker ? /"sessionDate":"(\d{4}-\d{2}-\d{2})"/.exec(payload.slice(0, 400)) : null;
+  return session ? env.DB.prepare(KEEP_PREVIOUS_SQL).bind(key, quotesPrevKey(ticker), session[1]) : null;
+}
+
+const batches = (prepared, most) => {
+  const out = [];
+  let held = most;
+  for (const g of prepared) {
+    const n = g.kept ? 2 : 1;
+    if (held + n > most) { out.push([]); held = 0; }
+    out[out.length - 1].push(g);
+    held += n;
+  }
+  return out;
+};
 
 const chunks = (list, size) => {
   const out = [];
@@ -215,7 +244,8 @@ export function createFlowsStore({ ensureFlowsTables }) {
     },
 
     async remove(env, key) {
-      const result = await env.DB.prepare(DELETE_SQL).bind(key).run();
+      const ticker = quotesTicker(key);
+      const result = await (ticker ? env.DB.prepare(DELETE_QUOTES_SQL).bind(key, quotesPrevKey(ticker)) : env.DB.prepare(DELETE_SQL).bind(key)).run();
       return result && result.meta ? Number(result.meta.changes) || 0 : 0;
     },
 
@@ -226,8 +256,9 @@ export function createFlowsStore({ ensureFlowsTables }) {
 
     async write(env, key, payload, at) {
       const upsert = env.DB.prepare(UPSERT_SQL).bind(key, payload, at);
-      const landing = key === "meta" ? nightlyLedger(env.DB, JSON.parse(payload), at) : null;
+      const landing = key === "meta" ? nightlyLedger(env.DB, JSON.parse(payload), at) : null, kept = keepPrevious(env, key, payload);
       if (landing) await batchWithLedger(env.DB, [upsert], landing);
+      else if (kept) await env.DB.batch([kept, upsert]);
       else await upsert.run();
     },
 
@@ -251,9 +282,9 @@ export function createFlowsStore({ ensureFlowsTables }) {
     async doorWrite(env, key, payload, at, m, { enforce = false } = {}) {
       const upsert = env.DB.prepare(DOOR_UPSERT_SQL + (enforce ? DOOR_CAS_SQL : ""))
         .bind(key, payload, at, m.chash, m.session, m.quality, m.epoch, m.asof);
-      const landing = key === "meta" ? nightlyLedger(env.DB, JSON.parse(payload), at) : null;
-      const done = landing ? await batchWithLedger(env.DB, [upsert], landing) : await upsert.run();
-      const first = Array.isArray(done) ? done[0] : done;
+      const landing = key === "meta" ? nightlyLedger(env.DB, JSON.parse(payload), at) : null, kept = keepPrevious(env, key, payload);
+      const done = landing ? await batchWithLedger(env.DB, [upsert], landing) : kept ? await env.DB.batch([kept, upsert]) : await upsert.run();
+      const first = Array.isArray(done) ? done[kept && !landing ? 1 : 0] : done;
       return first && first.meta ? Number(first.meta.changes) || 0 : 0;
     },
 
@@ -261,6 +292,7 @@ export function createFlowsStore({ ensureFlowsTables }) {
       const out = new Array(items.length);
       const prepared = items.map((it, index) => ({
         index,
+        kept: keepPrevious(env, it.key, it.payload),
         stmt: env.DB.prepare(DOOR_UPSERT_SQL + (enforce ? DOOR_CAS_SQL : ""))
           .bind(it.key, it.payload, at, it.m.chash, it.m.session, it.m.quality, it.m.epoch, it.m.asof),
       }));
@@ -269,8 +301,9 @@ export function createFlowsStore({ ensureFlowsTables }) {
       const commit = async (group) => {
         trips++;
         try {
-          const done = await env.DB.batch(group.map((g) => g.stmt));
-          group.forEach((g, i) => { out[g.index] = { ok: true, changed: done && done[i] && done[i].meta ? Number(done[i].meta.changes) || 0 : 0 }; });
+          const done = await env.DB.batch(group.flatMap((g) => (g.kept ? [g.kept, g.stmt] : [g.stmt])));
+          let i = 0;
+          for (const g of group) { if (g.kept) i++; const own = done && done[i++]; out[g.index] = { ok: true, changed: own && own.meta ? Number(own.meta.changes) || 0 : 0 }; }
         } catch (error) {
           const message = errorText(error);
           failed++;
@@ -281,7 +314,7 @@ export function createFlowsStore({ ensureFlowsTables }) {
           await commit(group.slice(mid));
         }
       };
-      for (const group of chunks(prepared, DOOR_LIMITS.statementsPerBatch)) await commit(group);
+      for (const group of batches(prepared, DOOR_LIMITS.statementsPerBatch)) await commit(group);
       return { results: out, trips };
     },
 

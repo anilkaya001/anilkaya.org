@@ -10,6 +10,7 @@ import { STORAGE_TEXT, STORAGE_MUTANTS, mutateText, storageBattery } from "./lib
 import { nullGuardBattery, nullAppends } from "./lib/member-null-guard.mjs";
 import * as SN from "./lib/member-since-batteries.mjs";
 import { sinceModel } from "../shared/flows-since.js";
+import { ALONE } from "./lib/alone-pages.mjs";
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const count = (text, needle) => text.split(needle).length - 1;
@@ -19,12 +20,12 @@ const PAGE_OF = {
   overview: PAGES.overviewPage, long: (o) => PAGES.sidePage({ ...o, side: "long" }), short: (o) => PAGES.sidePage({ ...o, side: "short" }), watch: PAGES.watchPage,
   market: PAGES.marketPage, network: PAGES.networkPage, now: PAGES.nowPage, desk: PAGES.deskPage, strategy: PAGES.strategyPage, ticker: PAGES.tickerPage,
   moves: PAGES.movesPage, unusual: PAGES.unusualPage, ledger: PAGES.ledgerPage, events: PAGES.eventsPage, political: PAGES.politicalPage,
-  screen: PAGES.screenPage,
+  ...Object.fromEntries(ALONE.filter((p) => p.member).map((p) => [p.key, PAGES[p.page]])),
 };
 const htmlOf = (slug) => String(PAGE_OF[slug]({ username: "tester" }));
 
 function shellBattery(S) {
-  eq([...S.MEMBER_SLUGS].sort(), Object.keys(PAGE_OF).sort(), "the allowlist is exactly the sixteen member pages");
+  eq([...S.MEMBER_SLUGS].sort(), Object.keys(PAGE_OF).sort(), "the allowlist is exactly the member pages");
   for (const slug of S.MEMBER_SLUGS) {
     const raw = htmlOf(slug);
     eq(S.memberShell(raw, { slug, on: false }), raw, slug + ": with the switch off the page is the same string");

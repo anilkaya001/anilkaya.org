@@ -1,5 +1,6 @@
 import { normCdf, normPdf } from "./flows-quant-bs.js";
-import { sviW, sviW1, sviW2, gatheralG, ssviToSvi, isRawSvi, mixtureComponents } from "./flows-quant-smile.js";
+import { sviW, sviW1, sviW2, gatheralG, ssviToSvi, isRawSvi, mixtureComponents, curveSpline } from "./flows-quant-smile.js";
+import { splineAt } from "./flows-quant-curve.js";
 import { parseDay, isSession, shiftDay, sessionsBetween, calendarDays, sessionFractionLeft, openUtcMs, etDayOf } from "./flows-quant-time.js";
 
 export const ODDS = Object.freeze({
@@ -59,6 +60,17 @@ export function sessionDays(from, to) {
   return out;
 }
 
+const AT = new Float64Array(3), BLEND = new Float64Array(3);
+const varAt = (p, k) => (p.sp ? p.c * splineAt(p.sp, k, AT)[0] : sviW(p, k));
+const slopeAt = (p, k) => (p.sp ? p.c * splineAt(p.sp, k, AT)[1] : sviW1(p, k));
+const bendAt = (p, k) => (p.sp ? p.c * splineAt(p.sp, k, AT)[2] : sviW2(p, k));
+const scaledBy = (p, c) => (p.sp ? { sp: p.sp, c: p.c * c } : { ...p, a: p.a * c, b: p.b * c });
+
+function curveParams({ smile, T }) {
+  const { base, knots, params } = smile, sp = curveSpline({ method: "curve", base, knots, params, T, F: 1, D: 1 });
+  return sp ? { sp, c: 1 } : rawParams({ method: base, params });
+}
+
 function rawParams(smile) {
   const p = smile && smile.params;
   if (!p || typeof p !== "object") return null;
@@ -75,29 +87,32 @@ function survival(k, w, d) {
   return normCdf(z) - (normPdf(z) * d) / (2 * s);
 }
 
-const leastVariance = (p) => p.a + p.b * p.sigma * Math.sqrt(1 - p.rho * p.rho);
+const leastVariance = (p) => (p.sp ? p.c * Math.min(...p.sp.y) : p.a + p.b * p.sigma * Math.sqrt(1 - p.rho * p.rho));
 
 function probesOf(lo, hi) {
-  const s = Math.sqrt(sviW(hi, 0)), out = [];
+  const s = Math.sqrt(varAt(hi, 0)), out = [];
   for (let i = 0; i < ODDS.PROBES; i++) out.push(s * ODDS.REACH * ((2 * i) / (ODDS.PROBES - 1) - 1));
-  for (const p of lo ? [lo, hi] : [hi]) for (let i = 0; i <= ODDS.VERTEX; i++) out.push(p.m + p.sigma * Math.sinh(3 * ((2 * i) / ODDS.VERTEX - 1)));
+  for (const p of lo ? [lo, hi] : [hi]) {
+    if (p.sp) p.sp.x.forEach((x, i, xs) => { out.push(x); if (i) out.push((x + xs[i - 1]) / 2); });
+    else for (let i = 0; i <= ODDS.VERTEX; i++) out.push(p.m + p.sigma * Math.sinh(3 * ((2 * i) / ODDS.VERTEX - 1)));
+  }
   return out;
 }
 
 function sliceFault(lo, hi, L, probes) {
   for (const k of probes) {
-    const w = mix(lo, hi, L, sviW, k), d = mix(lo, hi, L, sviW1, k);
+    const w = mix(lo, hi, L, varAt, k), d = mix(lo, hi, L, slopeAt, k);
     if (!(w > 0)) return "density";
     const p = survival(k, w, d);
     if (p < ODDS.TAIL || p > 1 - ODDS.TAIL) continue;
-    if (gatheralG(k, w, d, mix(lo, hi, L, sviW2, k)) < -ODDS.G_TOL) return "density";
+    if (gatheralG(k, w, d, mix(lo, hi, L, bendAt, k)) < -ODDS.G_TOL) return "density";
   }
   return null;
 }
 
 function crosses(lo, hi, probes) {
   for (const k of probes) {
-    const a = sviW(lo, k), b = sviW(hi, k), p = survival(k, b, sviW1(hi, k));
+    const a = varAt(lo, k), b = varAt(hi, k), p = survival(k, b, slopeAt(hi, k));
     if (p >= ODDS.TAIL && p <= 1 - ODDS.TAIL && b - a < -ODDS.W_TOL) return true;
   }
   return false;
@@ -109,7 +124,7 @@ export function strikeNear(px) {
 }
 
 const missed = (m) => fin(m.rmseIvPts) && fin(m.atmIv) && m.atmIv > 0 && fin(m.fitInTwoSided) && m.fitInTwoSided < ODDS.INSIDE && m.rmseIvPts / (100 * m.atmIv) > ODDS.MISS;
-const reaches = (q) => !!q.kq && survival(q.kq[0], sviW(q.p, q.kq[0]), sviW1(q.p, q.kq[0])) >= 1 - ODDS.BODY && survival(q.kq[1], sviW(q.p, q.kq[1]), sviW1(q.p, q.kq[1])) <= ODDS.BODY;
+const reaches = (q) => !!q.kq && survival(q.kq[0], varAt(q.p, q.kq[0]), slopeAt(q.p, q.kq[0])) >= 1 - ODDS.BODY && survival(q.kq[1], varAt(q.p, q.kq[1]), slopeAt(q.p, q.kq[1])) <= ODDS.BODY;
 
 function twoOf(e, base) {
   const { params } = e.smile, sd = params && params.sigmaD * Math.sqrt(e.T);
@@ -134,8 +149,8 @@ function knotsOf(engine, asOf, gate) {
     if (e.smile.method === "mixture") { const two = early || !(F > 0) ? null : twoOf(e, base); if (two) twos.push(two); out("mixture"); continue; }
     if (early) { out("clock"); continue; }
     if (missed(e.smile)) { out("misses"); continue; }
-    const p = rawParams(e.smile);
-    if (!p || !fin(F) || !(F > 0) || !(sviW(p, 0) > 0)) { out("shape"); continue; }
+    const p = e.smile.method === "curve" ? curveParams(e) : rawParams(e.smile);
+    if (!p || !fin(F) || !(F > 0) || !(varAt(p, 0) > 0)) { out("shape"); continue; }
     if (!(leastVariance(p) > 0) || sliceFault(null, p, 1, probesOf(null, p))) { out("density"); continue; }
     knots.push({ ...base, p, method: e.smile.method, joined: e.smile.method === "essvi-interp" });
   }
@@ -172,13 +187,13 @@ function reportOf(engine, term, asOf, knots, usual) {
     const code = term.silent && term.silent.eventMove;
     return { ...base, code: Object.prototype.hasOwnProperty.call(ODDS_WHY, code) ? code : "unpublished" };
   }
-  const whole = sviW(hi.p, 0) - (lo ? sviW(lo.p, 0) : 0), shareOf = (m) => (m * m) / whole;
+  const whole = varAt(hi.p, 0) - (lo ? varAt(lo.p, 0) : 0), shareOf = (m) => (m * m) / whole;
   const why = (m) => { const x = shareOf(m); return x > 0 && x < 1 ? (x * n > 1 ? null : "small") : "exceeds"; };
   const code = why(sd), move = code === "exceeds" && fin(ev.jq) && ev.jq > 0 && why(ev.jq) === null ? ev.jq : sd;
   return why(move) ? { ...base, move, code } : { ...base, step: true, move, share: shareOf(move) };
 }
 
-const atm = (m, t) => (t > 0 ? mix(m.seg[t] ? m.knots[m.seg[t] - 1].p : null, m.knots[m.seg[t]].p, m.L[t], sviW, 0) : 0);
+const atm = (m, t) => (t > 0 ? mix(m.seg[t] ? m.knots[m.seg[t] - 1].p : null, m.knots[m.seg[t]].p, m.L[t], varAt, 0) : 0);
 
 function faults(knots, L) {
   return knots.map((hi, j) => {
@@ -208,10 +223,10 @@ function carry(base, now) {
   const gone = calendarDays(base.asOf, base.dates[s0]), whole = atm(base, base.knots[j0].s) - spent, was = atm(base, base.knots[j0].s) - (j0 ? atm(base, base.knots[j0 - 1].s) : 0);
   const near = (kq) => kq && [kq[0] + Math.max(0, -move), kq[1] + Math.min(0, -move)], open = s0 && fin(now.at) ? sessionFractionLeft(now.at, base.dates[s0]) : 0;
   const knots = base.knots.slice(j0).map((q) => {
-    const c = 1 - spent / sviW(q.p, 0);
-    return { ...q, s: q.s - s0, days: q.days - gone, F: q.F * Math.exp(move), lnF: q.lnF + move, p: { ...q.p, a: q.p.a * c, b: q.p.b * c }, kq: near(q.kq) };
+    const c = 1 - spent / varAt(q.p, 0);
+    return { ...q, s: q.s - s0, days: q.days - gone, F: q.F * Math.exp(move), lnF: q.lnF + move, p: scaledBy(q.p, c), kq: near(q.kq) };
   });
-  if (knots.some((q) => !(sviW(q.p, 0) > 0))) return refuse("cross", base.left);
+  if (knots.some((q) => !(varAt(q.p, 0) > 0))) return refuse("cross", base.left);
   const seg = new Int32Array(last + 1), L = new Float64Array(last + 1), lnF = new Float64Array(last + 1), r = base.report;
   lnF[0] = Math.log(now.px);
   for (let t = 1; t <= last; t++) {
@@ -296,7 +311,7 @@ export function above(model, session, K) {
   if (!c || !fin(K)) return null;
   if (!(K > 0)) return 1;
   const k = Math.log(K) - c.lnF;
-  return Math.min(1, Math.max(0, q ? pairAbove(q, k) : survival(k, mix(c.lo, c.hi, c.L, sviW, k), mix(c.lo, c.hi, c.L, sviW1, k))));
+  return Math.min(1, Math.max(0, q ? pairAbove(q, k) : survival(k, mix(c.lo, c.hi, c.L, varAt, k), mix(c.lo, c.hi, c.L, slopeAt, k))));
 }
 
 export function density(model, session, K) {
@@ -304,8 +319,8 @@ export function density(model, session, K) {
   if (!c || !fin(K) || !(K > 0)) return null;
   const k = Math.log(K) - c.lnF;
   if (q) return pairDensity(q, k) / K;
-  const w = mix(c.lo, c.hi, c.L, sviW, k), s = Math.sqrt(w);
-  return (gatheralG(k, w, mix(c.lo, c.hi, c.L, sviW1, k), mix(c.lo, c.hi, c.L, sviW2, k)) * normPdf(-k / s - s / 2)) / (s * K);
+  const w = mix(c.lo, c.hi, c.L, varAt, k), s = Math.sqrt(w);
+  return (gatheralG(k, w, mix(c.lo, c.hi, c.L, slopeAt, k), mix(c.lo, c.hi, c.L, bendAt, k)) * normPdf(-k / s - s / 2)) / (s * K);
 }
 
 function rootOf(at, step) {
@@ -331,15 +346,36 @@ export function quantile(model, session, p) {
   if (!c || !(p > 0 && p < 1)) return null;
   if (q) return Math.exp(rootOf((k) => ({ miss: 1 - p - pairAbove(q, k), slope: pairDensity(q, k) }), q.sd) + q.lnF);
   return Math.exp(rootOf((k) => {
-    const w = mix(c.lo, c.hi, c.L, sviW, k), d = mix(c.lo, c.hi, c.L, sviW1, k), s = Math.sqrt(w), z = -k / s - s / 2, n = normPdf(z);
-    return { miss: 1 - p - normCdf(z) + (n * d) / (2 * s), slope: (gatheralG(k, w, d, mix(c.lo, c.hi, c.L, sviW2, k)) * n) / s };
-  }, Math.sqrt(mix(c.lo, c.hi, c.L, sviW, 0))) + c.lnF);
+    const w = mix(c.lo, c.hi, c.L, varAt, k), d = mix(c.lo, c.hi, c.L, slopeAt, k), s = Math.sqrt(w), z = -k / s - s / 2, n = normPdf(z);
+    return { miss: 1 - p - normCdf(z) + (n * d) / (2 * s), slope: (gatheralG(k, w, d, mix(c.lo, c.hi, c.L, bendAt, k)) * n) / s };
+  }, Math.sqrt(mix(c.lo, c.hi, c.L, varAt, 0))) + c.lnF);
 }
+
+const curved = (c) => !!(c.hi.sp || (c.lo && c.lo.sp));
+
+function blendAt(c, k) {
+  BLEND.fill(0);
+  for (const [p, m] of [[c.hi, c.L], [c.lo, c.lo ? 1 - c.L : 0]]) {
+    if (!(m > 0)) continue;
+    if (p.sp) { splineAt(p.sp, k, AT); for (let i = 0; i < 3; i++) BLEND[i] += m * p.c * AT[i]; continue; }
+    const x = k - p.m, v = p.sigma * p.sigma, r = Math.sqrt(x * x + v);
+    BLEND[0] += m * (p.a + p.b * (p.rho * x + r));
+    BLEND[1] += m * p.b * (p.rho + x / r);
+    BLEND[2] += (m * p.b * v) / (r * r * r);
+  }
+  return BLEND;
+}
+
+const lightOf = (k, w, d, e) => { const s = Math.sqrt(w), z = k / s + s / 2, h = 1 - (k * d) / (2 * w); return Math.max(0, ((h * h - d * d * (0.25 / w + 0.0625) + 0.5 * e) * normPdf(z)) / s); };
 
 export function column(model, session, prices, out) {
   const q = twoAt(model, session), c = sliceAt(model, session), n = prices.length;
   if (q) { for (let i = 0; i < n; i++) out[i] = above(model, session, prices[i]); return out; }
   if (!c) { for (let i = 0; i < n; i++) out[i] = NaN; return out; }
+  if (curved(c)) {
+    for (let i = 0; i < n; i++) { const k = Math.log(prices[i]) - c.lnF, B = prices[i] > 0 ? blendAt(c, k) : null; out[i] = B ? Math.min(1, Math.max(0, survival(k, B[0], B[1]))) : 1; }
+    return out;
+  }
   const { a, b, rho, m, sigma } = c.hi, L = c.L, M = c.lo ? 1 - L : 0, lnF = c.lnF, v = sigma * sigma;
   const g = c.lo || c.hi, ga = g.a, gb = g.b, gr = g.rho, gm = g.m, gv = g.sigma * g.sigma;
   for (let i = 0; i < n; i++) {
@@ -365,6 +401,10 @@ export function glow(model, t, prices, out) {
 
 function shine(c, prices, out) {
   const n = prices.length;
+  if (curved(c)) {
+    for (let i = 0; i < n; i++) { const k = Math.log(prices[i]) - c.lnF, B = prices[i] > 0 ? blendAt(c, k) : null; out[i] = B ? lightOf(k, B[0], B[1], B[2]) : 0; }
+    return;
+  }
   const { a, b, rho, m, sigma } = c.hi, L = c.L, M = c.lo ? 1 - L : 0, lnF = c.lnF, v = sigma * sigma;
   const g = c.lo || c.hi, ga = g.a, gb = g.b, gr = g.rho, gm = g.m, gv = g.sigma * g.sigma, root = normPdf(0);
   for (let i = 0; i < n; i++) {
@@ -378,7 +418,7 @@ function shine(c, prices, out) {
   }
 }
 
-export const spreadAt = (model, session) => { const c = sliceAt(model, session); return c ? Math.sqrt(mix(c.lo, c.hi, c.L, sviW, 0)) : null; };
+export const spreadAt = (model, session) => { const c = sliceAt(model, session); return c ? Math.sqrt(mix(c.lo, c.hi, c.L, varAt, 0)) : null; };
 
 export function quoted(model, session) {
   const q = twoAt(model, session);

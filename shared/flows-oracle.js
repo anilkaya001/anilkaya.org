@@ -1,4 +1,5 @@
 import { impliedVolB76 } from "./flows-quant-bs.js";
+import { ownFit } from "./flows-gate.js";
 import { factEntry } from "./flows-fact-ids.js";
 import { sessionsBetween } from "./flows-cross.js";
 import { HORIZON_SESSIONS } from "./flows-horizon.js";
@@ -87,7 +88,7 @@ function callFrom(s, block, ctx) {
   if (!isObj(l) || (l.type !== "C" && l.type !== "P") || !fin(l.k)) return { skip: "shape" };
   const ex = Array.isArray(block.expiries) ? block.expiries.find((e) => e && e.expiry === s.expiry) : null;
   if (!ex || !isObj(ex.smile) || !isObj(ex.forward)) return { skip: "no-slice" };
-  if (ex.smile.method !== "svi") return { skip: "fit" };
+  if (!ownFit(ex.smile)) return { skip: "fit" };
   if (ex.smile.checks && ex.smile.checks.ok === false) return { skip: "fit" };
   if (!fin(s.dte) || s.dte < T.minDte) return { skip: "dte" };
   const edge = isObj(s.ev) ? s.ev.edge : null;
@@ -101,7 +102,7 @@ function callFrom(s, block, ctx) {
   const verdict = VERDICT_OF_SIDE[sideKey];
   const action = ACTION_OF_SIDE[sideKey];
   if (!verdict || !(edge > 0)) return { skip: "no-edge" };
-  const fairPrice = l.model + l.side * edge / LOT;
+  const fairPrice = l.model - (l.eep > 0 ? l.eep : 0) + l.side * edge / LOT;
   const fairIv = impliedVolB76(ex.forward.F, ex.forward.D, l.k, ex.T, fairPrice, l.type, l.iv);
   if (!fin(fairIv)) return { skip: "fair-iv" };
   const edgeVol = l.iv - fairIv;
