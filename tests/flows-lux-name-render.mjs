@@ -229,6 +229,24 @@ async function expiry(size, o = {}) {
   } finally { await p.close(); }
 }
 
+async function gammaView(size, o = {}) {
+  const p = await open(size, o);
+  try {
+    await settle(p.page, "#ftTabResponse");
+    await p.page.locator("#ftTabResponse").click();
+    await settle(p.page, "#ftGResponse .ls-gvs tbody tr");
+    await shot(p.page, "gamma-" + size);
+    const got = await p.page.evaluate(() => {
+      const rows = [...document.querySelectorAll("#ftGResponse .ls-gvs tbody tr")].filter((r) => r.getClientRects().length), dock = document.querySelector("#ftDock").getBoundingClientRect();
+      return { run: Math.max(document.scrollingElement.scrollHeight, Math.round(dock.bottom)), H: innerHeight, spot: rows.some((r) => r.dataset.on === "1"), rows: rows.length };
+    });
+    const bad = [];
+    if (got.run > got.H + 1) bad.push("the Gamma view runs past its window: " + got.run + " of " + got.H);
+    if (!got.spot || got.rows < 3) bad.push("the Gamma view keeps the spot and its levels, not " + got.rows + " rows");
+    return bad.concat(p.errors);
+  } finally { await p.close(); }
+}
+
 let checks = 0;
 const clean = async (name, run) => { if (ONLY && !ONLY.test(name)) return; assert.deepEqual(await run(), [], name); checks++; console.log("  ok " + name); };
 await clean("first screen, desk", () => first("desk"));
@@ -237,6 +255,8 @@ await clean("first screen, tablet", () => first("tablet"));
 await clean("first screen, narrow", () => first("narrow"));
 await clean("first screen, upright", () => first("upright"));
 await clean("first screen, phone", () => first("phone"));
+await clean("the Gamma view, desk", () => gammaView("desk"));
+await clean("the Gamma view, tablet", () => gammaView("tablet"));
 await clean("every sheet, desk", () => dock("desk", { keys: true }));
 await clean("every sheet, tablet", () => dock("tablet"));
 await clean("every sheet, phone", () => dock("phone"));
@@ -251,7 +271,7 @@ await clean("an expiry on a phone", () => expiry("phone"));
 
 const NAME = "flows-lux-name.js", SHEETS = "flows-lux-sheets.js", WALLJS = "flows-lux-wall.js", TICKER = "flows-ticker.js", GLANCE = "flows-ticker-glance.js", CSS = "flows-lux-name.css";
 const WRONG = [
-  ["labels of the strip are never shortened", /word of the strip is cut/, NAME, "for (let k = -1; open.length && k < 2; k++) {", "for (let k = 2; open.length && k < 2; k++) {", (o) => first("tablet", o)],
+  ["labels of the strip are never shortened", /word of the strip is cut/, NAME, "for (let k = -1; open.length && k < 3; k++) {", "for (let k = 3; open.length && k < 3; k++) {", (o) => first("tablet", o)],
   ["the name's line is not fitted to its bar", /under the toolbar/, NAME, "for (const k of [\"1\", \"2\", \"3\"]) {", "for (const k of []) {", (o) => first("narrow", o)],
   ["the strip is squeezed into an upright tablet", /word of the strip is cut/, CSS, "grid-auto-columns: 118px;", "grid-auto-columns: 88px;", (o) => first("upright", o)],
   ["the rail says its date twice whatever its room", /headings of the strike rail meet/, GLANCE, "meet ? \"Gamma\" : gHead", "gHead", (o) => first("narrow", o)],
@@ -267,6 +287,7 @@ const WRONG = [
   ["Escape loses the reader's place", /returns to the button/, TICKER, "if (o) o.focus({ preventScroll: true });\n  }\n\n  function openSheet", "}\n\n  function openSheet", (o) => dock("desk", { ...o, most: 1 })],
   ["the page behind a sheet can still be reached", /out of reach/, TICKER, "for (const n of behind) n.inert = true;", "", (o) => dock("desk", { ...o, most: 1 })],
   ["a sheet's sentence ends in dots", /sentence is cut/, SHEETS, "phone.matches ? [said] : shorter(said)", "[said]", (o) => dock("tablet", { ...o, only: "m-network" })],
+  ["the Gamma table keeps every step on a short window", /Gamma view runs past/, "flows-lux-sheets.css", ".ls-gvs tr[data-step] { display: none; }", ".ls-gvs tr[data-step] { display: table-row; }", (o) => gammaView("tablet", o)],
   ["the wall hides names and does not say so", /count beside them/, WALLJS, "cut.more ? h(\"button\", { class: \"lw-more\"", "cut.more < 0 ? h(\"button\", { class: \"lw-more\"", (o) => wall("desk", o)],
   ["the wall leaves room under itself", /wall fits its window/, "flows-lux-wall.css", "{ padding-bottom: 8px; }", "{ padding-bottom: 80px; }", (o) => wall("desk", o)],
   ["the chosen expiry opens out of sight", /outside its row/, GLANCE, "row.scrollLeft = left === null ? a - (room - on.offsetWidth) / 2 : clamp(left, a + on.offsetWidth - room, a);", "", (o) => first("phone", o)],

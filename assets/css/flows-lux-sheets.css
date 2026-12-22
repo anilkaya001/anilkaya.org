@@ -324,6 +324,9 @@
   .flows-body[data-lux="1"] .ls-tb { font-size: 13px; }
   .flows-body[data-lux="1"] .ls-tb th, .flows-body[data-lux="1"] .ls-tb td { height: 28px; }
 }
+@media (min-width: 900px) and (max-height: 859px) {
+  .flows-body[data-lux="1"] .ls-gvs tr[data-step] { display: none; }
+}
 @media (max-width: 899.98px) {
   .flows-body[data-lux="1"] .ft-response:has(.ls-gv:not([hidden])) { display: flex; flex-direction: column; }
   .flows-body[data-lux="1"] .ft-response .ft-r-source-row:has(~ .ls-gv:not([hidden])) { position: static; order: 9; justify-content: flex-start; }

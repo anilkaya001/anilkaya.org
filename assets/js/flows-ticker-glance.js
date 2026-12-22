@@ -941,7 +941,7 @@
         if (LX && wd > 3) UI.lux.point(G.rail, g >= 0 ? cxg + wd : cxg - wd, y(K), { tone: g >= 0 ? "ice" : "amber", r: 1.5, k: wd / half });
       }
       const gw = gammaWord(xp, mx);
-      if (2 * textW("+" + gw) + 6 <= R.gW) {
+      if (2 * textW("+" + gw) + 16 <= R.gW) {
         s("text", { x: R.g0, y: xty, class: "ftg-tx ftg-xt-t", text: MINUS + gw }, G.rail);
         s("text", { x: R.g1, y: xty, "text-anchor": "end", class: "ftg-tx ftg-xt-t", text: "+" + gw }, G.rail);
       } else {

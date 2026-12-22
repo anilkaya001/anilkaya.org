@@ -756,7 +756,7 @@
       h("div", null, h("span", null, "Of a day\u2019s volume"), h("b", null, adv ? F.pct(Math.abs(here) / adv, 2) : DASH), h("i", null, adv ? F.money(adv) + " a day" : "no volume held")),
       h("div", null, h("span", null, "Flip"), h("b", null, pr.flip === null ? DASH : F.px(pr.flip)), h("i", null, pr.flip === null ? "no sign change held" : gone(pr.flip) + " from spot"))),
     h("section", { class: "ls-p" }, h("header", { class: "ls-ph" }, h("h3", null, "At each level"), h("span", null, "dealer gamma per 1%")),
-      h("table", { class: "ls-tb" }, h("thead", null, h("tr", null, ["Level", "Price", "From spot", "Gamma"].map((t) => h("th", { scope: "col" }, t)))), h("tbody", null, rows.map(([t, v]) => { const g = at(v); return h("tr", { "data-on": t === "Spot" ? "1" : null }, h("th", { scope: "row" }, t), h("td", null, F.px(v)), h("td", { class: "ls-dim" }, t === "Spot" ? "" : gone(v)), h("td", { class: g < 0 ? "ls-amb" : "ls-ice" }, bar(g, top, g < 0 ? "amber" : "ice"), F.money(g, true))); })))),
+      h("table", { class: "ls-tb" }, h("thead", null, h("tr", null, ["Level", "Price", "From spot", "Gamma"].map((t) => h("th", { scope: "col" }, t)))), h("tbody", null, rows.map(([t, v]) => { const g = at(v); return h("tr", { "data-on": t === "Spot" ? "1" : null, "data-step": t.endsWith("%") ? "1" : null }, h("th", { scope: "row" }, t), h("td", null, F.px(v)), h("td", { class: "ls-dim" }, t === "Spot" ? "" : gone(v)), h("td", { class: g < 0 ? "ls-amb" : "ls-ice" }, bar(g, top, g < 0 ? "amber" : "ice"), F.money(g, true))); })))),
     h("p", { class: "ls-key" }, "Dealers long calls and short puts, the feed\u2019s convention."));
     tell(null);
     stage(pic, (host, W, H) => {

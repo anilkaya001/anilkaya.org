@@ -16,7 +16,7 @@
   const LABEL = Object.freeze({ day: ["Day"], iv: ["Implied", "30d"], rv: ["Realised", "21d"], np: ["Net premium"], gex: ["Dealer \u03b3", "1%"], vol: ["Volume", "lots"], pc: ["Put/call", "lots"], oi: ["Open interest"], score: ["Score"],
     vrp: ["IV \u2212 RV", "pts"], skew: ["Skew", "25\u0394"], flow: ["Net premium"], flip: ["Gamma flip"], corr: ["Spot\u2013vol"], range: ["In its year"] });
 
-  const SHORT = Object.freeze({ np: ["Premium", "Prem."], flow: ["Premium", "Prem."], gex: ["Gamma", "\u03b3"], ts: ["Term"], rvol: ["Vol."], si: ["Short"], pc: ["P/C"], oi: ["Open int.", "OI"], flip: ["Flip"], corr: ["Corr."], range: ["Year"], rv: ["Real."] });
+  const SHORT = Object.freeze({ np: ["Premium", "Prem.", "Net"], flow: ["Premium", "Prem.", "Net"], gex: ["Gamma", "\u03b3"], ts: ["Term"], rvol: ["Vol."], si: ["Short"], pc: ["P/C"], oi: ["Open int.", "OI"], flip: ["Flip"], corr: ["Corr."], range: ["Year"], rv: ["Real."] });
 
   function quant(xs, p) {
     const v = known(xs).sort((a, b) => a - b);
@@ -308,7 +308,7 @@
   function fitLabels(row) {
     let open = [...row.children].filter((n) => n.lnc && n.lnl);
     for (const n of open) { put(n.lnk, n.lnc.label); put(n.lnu, n.lnc.unit); }
-    for (let k = -1; open.length && k < 2; k++) {
+    for (let k = -1; open.length && k < 3; k++) {
       open = open.filter((n) => n.lnl.scrollWidth > n.lnl.clientWidth);
       for (const n of open) { const alt = SHORT[n.lnc.id] || []; put(n.lnu, ""); if (k >= 0) put(n.lnk, alt[Math.min(k, alt.length - 1)] || n.lnc.label); }
     }
