@@ -186,6 +186,7 @@ try {
       ok(bad.some((q) => want.test(q)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.slice(0, 2).join(" | ") || "nothing found"})`);
     }
   }
+  const idle = (page) => page.evaluate(() => [...document.querySelectorAll("#hmStage > .hx")].filter((e) => e.id !== "hmNet" && e.querySelector(".hx-none") && [...e.querySelectorAll(".ui-seg")].some((q) => q.checkVisibility())).map((e) => e.id));
   if (on("states")) {
     const WORDS = /could not be read|not published yet|is empty this session|not on this payload/;
     const panes = (page) => page.evaluate(() => [...document.querySelectorAll("#hmStage > .hx")].filter((e) => e.id !== "hmNet").map((e) => [e.id, e.innerText.replace(/\s+/g, " ")]));
@@ -198,6 +199,7 @@ try {
       await w.page.waitForFunction((x) => [...document.querySelectorAll("#hmStage > .hx")].every((e) => e.id === "hmNet" || e.innerText.includes(x)), word, { timeout: 20000 }).catch(() => null);
       const list = await panes(w.page), quiet = list.filter(([, x]) => !x.includes(word)).map(([id]) => id);
       eq(quiet, [], `${mode}: every pane says in words that it ${word}`);
+      eq(await idle(w.page), [], `${mode}: and offers nothing to switch between`);
       ok(await w.page.evaluate(() => [...document.querySelectorAll("#hmStage .hx-none")].every((n) => n.textContent.startsWith("\u2014 ") && n.textContent.split(/\s+/).length <= 9 && n.getAttribute("role") === "note")), `${mode}: a dash and its reason in eight words`);
       ok(await w.page.evaluate((m) => (m === "fail") === Boolean(document.querySelector("#hmHead .hx-again")), mode), `${mode}: ${mode === "fail" ? "a failed page offers to read again" : "an unwritten one does not"}`);
       eq(w.errors, [], `${mode}: no page error`);
@@ -256,6 +258,10 @@ try {
       ok(bad.some((q) => want.test(q)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.slice(0, 2).join(" | ") || "nothing found"})`);
       await w.context.close();
     }
+    const none = await openLuxHome(browser, WORLD, { ...DESK, mode: "fail", patch: { [PAINT]: [['    $("hmLeanS").hidden = !live && !night.length;\n', ""]] } });
+    await none.page.waitForFunction(() => document.querySelector("#hmLean .hx-none"), null, { timeout: 20000 });
+    eq(await idle(none.page), ["hmLean"], "PLANTED WRONG BUILD FAILS: a switch over a pane that could not be read");
+    await none.context.close();
     for (const [title, row, patch, want] of [
       ["a ticker column that does not measure its names", AUDITED[0], { [PAINT]: [["const widen = (cols, px) => cols.map((c) => { const need = c.own ? ", "const widen = (cols, px) => cols.map((c) => { const need = false ? "]] }, /CUT/],
       ["rows of a desk under a finger", AUDITED.find((r) => r[0] === "390 names"), { [SHEET]: [[`  ${B} .hm-stage[data-bento], ${B} .hm-sheet[open] { --hx-row: 44px; }\n`, ""], ["--hm-fit: s; --hx-row: 44px;", "--hm-fit: s; --hx-row: 26px;"]] }, /UNDER A FINGER|TEXT OVER|UNDER 24px/],
@@ -268,4 +274,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, ten sizes under the design's audit and twenty-two planted wrong builds`);
+console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, ten sizes under the design's audit and twenty-three planted wrong builds`);

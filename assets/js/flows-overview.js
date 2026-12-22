@@ -618,7 +618,8 @@
       delete el.dataset.empty;
     } else if (LX) {
       el.removeAttribute("datetime");
-      el.append(quiet && quiet[0] === "pending" ? "Not published yet" : "Could not be read");
+      const slim = matchMedia("(max-width: 599px)").matches;
+      el.append(h("span", { class: "hx-said" }, quiet && quiet[0] === "pending" ? (slim ? "Not published" : "Not published yet") : slim ? "Not read" : "Could not be read"));
       if (!quiet || quiet[0] !== "pending") el.append(h("button", { type: "button", class: "hx-again", onclick: () => location.reload() }, "Retry"));
     } else {
       el.removeAttribute("datetime");

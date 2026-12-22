@@ -608,6 +608,7 @@
     const b = K.ans(K.S.liveBreadth), live = b && b.sectors && b.sectors.rows && typeof b.sectors.rows === "object" ? b.sectors.rows : null, p = K.ans(K.R.lean), night = list(p && p.sectors);
     if (!SE.seg) $("hmLeanS").append(SE.seg = UI.segmented("Sector measure", SECT.map(([label]) => ({ label })), (i) => { SE.own = true; SE.by = i; sectors(); }, live ? 0 : 1));
     if (SE.by === null || (!SE.own && !live !== (SE.by === 1))) { SE.by = live ? 0 : 1; SE.seg.pick(SE.by); }
+    $("hmLeanS").hidden = !live && !night.length;
     define("hmLean", () => ({ title: "Sectors", lead: "Net call less net put premium, by sector.",
       facts: [["Today", "whole sectors, in millions of dollars, live"], ["Ratio", "bullish less bearish over both, on the sector's fund"], ["Contracts", "calls less puts on the fund, in thousands"]] }));
     const rows = (SE.by === 0 ? Object.entries(live || {}).map(([k, r]) => ({ name: SHORT[k] || k, full: k, etf: r && r.etf, v: r && r.status === "ok" ? lastOf(list(r.net)) : null }))
