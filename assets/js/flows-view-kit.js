@@ -106,6 +106,11 @@
     return { W, H, phone, top, base: foot - (pay + gap) * split, payTop: foot - pay, payBot: foot - (short ? 12 : 18), foot };
   }
 
+  function pricesAt(ticks, a, b, count, mid) {
+    let n = count, ps = ticks(a, b, n);
+    while (ps.length < Math.min(count, 3) && n < count + 12) ps = ticks(a, b, ++n);
+    return ps.length <= count ? ps : ps.slice().sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid)).slice(0, count).sort((x, y) => x - y);
+  }
   function rollOf(u) {
     const col = (k) => { const scale = u && u.units && Array.isArray(u.units[k]) ? u.units[k][1] : 0, own = u && u.cols && u.cols[k]; return (i) => (scale > 0 && Array.isArray(own) && typeof own[i] === "number" ? own[i] / scale : null); };
     const names = u && Array.isArray(u.t) ? u.t : [], chg = col("chg"), cap = col("mcap");
@@ -114,6 +119,6 @@
 
   const RANKS = Object.freeze(["Nearest structure", "Second nearest", "Third nearest"]);
   const times = (v) => (v > 0 ? F.strike(v) : "0") + "\u00d7";
-  const viewKit = Object.freeze({ TICKER, DAY, LOT, RANKS, times, COUNTS, PITCH, countFor, layout, readAddress, writeAddress, cents, odds, strategyHref, openingOf, strongestOf, blend, glide, compare, sentence, reachSaid, belowSaid, aboveSaid, middleSaid, payAt, payPoints, level, liveOf, lattice, rollOf });
+  const viewKit = Object.freeze({ TICKER, DAY, LOT, RANKS, times, COUNTS, PITCH, countFor, layout, readAddress, writeAddress, cents, odds, strategyHref, openingOf, strongestOf, blend, glide, compare, sentence, reachSaid, belowSaid, aboveSaid, middleSaid, payAt, payPoints, level, liveOf, lattice, rollOf, pricesAt });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { viewKit }));
 })();

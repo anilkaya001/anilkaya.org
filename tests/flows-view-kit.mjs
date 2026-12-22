@@ -125,6 +125,19 @@ const BATTERY = {
     eq([K.rollOf(null), K.rollOf({}), K.rollOf({ t: ["SYA101"] })], [[], [], [{ t: "SYA101", chg: null, cap: 0 }]], "no night, no names; a night without figures still names them");
   },
 
+  prices({ K }) {
+    const r = rng(31), steps = [-1, 0, 1, 2, 3].flatMap((e) => [1, 2, 5].map((m) => m * 10 ** e));
+    const every = (a, b, step) => Array.from({ length: Math.floor(b / step + 1e-9) - Math.ceil(a / step - 1e-9) + 1 }, (_, i) => Math.round((Math.ceil(a / step - 1e-9) + i) * step * 1e6) / 1e6), ticks = (a, b, n) => every(a, b, steps.find((s) => (b - a) / s <= n));
+    eq([K.pricesAt(ticks, 77, 213, 3, 139.9), K.pricesAt(ticks, 62, 148, 2, 100.4), K.pricesAt(ticks, 62, 148, 3, 100.4), K.pricesAt(ticks, 62, 148, 12, 100.4)], [[100, 150, 200], [100, 120], [80, 100, 120], [70, 80, 90, 100, 110, 120, 130, 140]], "a short table shows the round prices nearest the quotes, a long one every round price of the picture");
+    for (let t = 0; t < 400; t++) {
+      const mid = 20 + r() * 700, a = mid * (0.4 + 0.4 * r()), b = mid * (1.15 + r()), n = 2 + Math.floor(r() * 10), got = K.pricesAt(ticks, a, b, n, mid), gap = got[1] - got[0];
+      ok(got.length <= n && got.length >= Math.min(n, 3), `${n} rows are wanted between ${a.toFixed(1)} and ${b.toFixed(1)} and ${got.length} come`);
+      ok(got.every((p, i) => p >= a - 1e-9 && p <= b + 1e-9 && (!i || Math.abs(p - got[i - 1] - gap) < 1e-6)), `the rows run up in one step inside the picture: ${got}`);
+      const left = every(a, b, gap).filter((p) => !got.some((q) => Math.abs(p - q) < 1e-6)), far = Math.max(...got.map((p) => Math.abs(p - mid)));
+      ok(left.every((p) => Math.abs(p - mid) >= far - 1e-6), `a nearer price is left out: ${got} about ${mid.toFixed(1)}, without ${left}`);
+    }
+  },
+
   lights({ K }) {
     const r = rng(23), Phi = (z) => 1 / (1 + Math.exp(-1.7 * z));
     for (let t = 0; t < 120; t++) {
@@ -218,6 +231,8 @@ const WRONG = [
   ["a missing price is nought", ["live"], [["!(r[i] > 0)", "!(r[i] >= 0)"]]],
   ["the smallest names stand first", ["roll"], [["b.cap - a.cap ||", "a.cap - b.cap ||"]]],
   ["a change that is not known reads as nought", ["roll"], [['typeof own[i] === "number" ? own[i] / scale : null', "true ? (own[i] || 0) / scale : null"]]],
+  ["a short table keeps a single price", ["prices"], [["ps.length < Math.min(count, 3) && n < count + 12", "false"]]],
+  ["a short table keeps the lowest prices", ["prices"], [["Math.abs(x - mid) - Math.abs(y - mid)", "x - y"]]],
   ["the outcomes beyond the edge are dropped", ["lights"], [["below: count * a[0], above: count * (1 - a[n + 1])", "below: 0, above: 0"]]],
   ["the lights crowd", ["lights"], [["(Math.sqrt(area / n) >= PITCH ? n : best)", "(Math.sqrt(area / n) >= PITCH / 2 ? n : best)"]]],
   ["the payoff has the larger share", ["layout"], [["(phone ? 0.32 : 0.31)", "(phone ? 0.6 : 0.6)"]]],

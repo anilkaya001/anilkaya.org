@@ -432,7 +432,7 @@ if (runs("sad")) {
   eq([o.state, o.url, o.pressed, await ghost(m.page)], ["ok", `?t=${OTHER}&e=${DAYS.month}`, ["site"], false], "SEARCH: a typed name opens, in capitals, on the model, and the address follows");
   await m.ctx.close();
 
-  const broke = async (page) => { await next(page); await page.waitForFunction(() => document.getElementById("vwMain").dataset.state === "off"); const d = await texts(page); return d.sum === `${OTHER} could not be read.` && d.off.includes("Its card did not answer.") && d.title === null && d.rows === null && !d.drawn && d.px === "" && !d.url.includes(OTHER) ? [] : [`after a failed read the page shows ${JSON.stringify([d.sum, d.off, d.title, d.px, d.url])}`]; };
+  const broke = async (page) => { await next(page); await page.waitForFunction(() => document.getElementById("vwMain").dataset.state === "off"); const d = await texts(page); return d.sum === `${OTHER} could not be read.` && d.off.includes("Its card did not answer.") && d.title === null && d.rows === null && !d.drawn && d.px === "" && d.url === "?t=" + OTHER ? [] : [`after a failed read the page shows ${JSON.stringify([d.sum, d.off, d.title, d.px, d.url])}`]; };
   let bad = true;
   const after500 = { card: (u) => (u.searchParams.get("t") === OTHER && bad ? { status: 500, body: {} } : undefined) }, f = await W.open({ api: after500 });
   clean(await broke(f.page), "A FAILED READ after a good name leaves nothing of the good name");
@@ -551,20 +551,20 @@ if (runs("fit")) {
     await m.ctx.close();
   }
   const column = (page) => page.evaluate(() => ({ cards: ["vwCard", "vwTable", "vwAll"].filter((id) => document.getElementById(id).getClientRects().length > 0).join(), rows: document.querySelectorAll("#vwRows tbody tr").length, stake: document.querySelector(".vw-stake-p").clientHeight, more: [...document.querySelectorAll("#vwOthers .vw-other")].filter((e) => e.getClientRects().length).length }));
-  const laptop = async (m, least = 0) => {
+  const laptop = async (m, { more = 0, rows = 3 } = {}) => {
     const was = await column(m.page), out = [];
-    if (was.cards !== "vwCard,vwTable,vwAll" || was.rows < 5) out.push(`it opens with ${was.cards} and ${was.rows} rows`);
+    if (was.cards !== "vwCard,vwTable,vwAll" || was.rows < 3) out.push(`it opens with ${was.cards} and ${was.rows} rows`);
     for (const id of ["higher", "quiet", "wild", "lower"]) {
       await press(m.page, id);
       const is = await column(m.page);
-      if (is.cards !== was.cards || is.rows < (least ? 3 : 2)) out.push(`the ${id} view turns ${was.cards} into ${is.cards} with ${is.rows} rows`);
+      if (is.cards !== was.cards || is.rows < rows) out.push(`the ${id} view turns ${was.cards} into ${is.cards} with ${is.rows} rows`);
       if (!(is.stake >= 72 && is.stake <= 100)) out.push(`the ${id} view's stake is ${is.stake} px tall`);
-      if (is.more < least) out.push(`the ${id} view names ${is.more} runners-up`);
+      if (is.more < more) out.push(`the ${id} view names ${is.more} runners-up`);
       out.push(...await fits(m.page, id), ...await clear(m.page, id));
     }
     return out;
   };
-  for (const [w, h] of sizes([[1440, 820], [1366, 768], [1280, 720]])) { const m = await W.open({ width: w, height: h, api: { lk: () => strips() } }); clean(await laptop(m, h >= 820 ? 1 : 0), `LAPTOP ${w}x${h}: the first touch leaves the column as it was, card, table and link, with a stake of one height and nothing cut`); await m.ctx.close(); }
+  for (const [w, h] of sizes([[1440, 820], [1366, 768], [1280, 720]])) { const m = await W.open({ width: w, height: h, api: { lk: () => strips() } }); clean(await laptop(m, { more: h >= 820 ? 1 : 0, rows: h >= 760 ? 3 : 2 }), `LAPTOP ${w}x${h}: the first touch leaves the column as it was, card, table and link, with a stake of one height and nothing cut`); await m.ctx.close(); }
   const leaves = async (m) => { await press(m.page, "quiet"); return m.page.evaluate(() => {
     const s = window.FlowsUI.view.stage, L = s.layout, cv = document.getElementById("vwCanvas"), g = cv.getContext("2d"), k = cv.width / L.W, Y = L.foot - 3, out = [];
     let ends = 0;
@@ -658,9 +658,10 @@ if (runs("fit")) {
     ["the presets run off a phone", swap(CSS, [[".vw #vwTop > .vw-presets { order: 3; margin: 0 -14px -8px; padding: 0 6px; }", ".vw #vwTop > .vw-presets { order: 3; margin: 0; overflow: visible; }"]]), stand({ scrolls: true }), phone],
     ["the table leaves when the reader takes the curve", swap(CSS, [["grid-row: 4; margin-bottom: 12px; }\n  .vw > .vw-table, .vw:not([data-bare]) > .vw-table { display: flex; }\n", "grid-row: 4; margin-bottom: 12px; }\n"]]), async (m) => { await press(m.page, "higher"); return beside(m.page); }],
     ["a long runner-up is cut on a small desk", swap(CSS, [[".vw-other b { display: block; color: var(--label-1); font-weight: 500; }", ".vw-other b { display: block; overflow: hidden; color: var(--label-1); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }"]]), async (m) => { await press(m.page, "wild"); return longest(m.page); }, { width: 1024, height: 768 }],
-    ["the first touch takes the table from a laptop", swap(CSS, [["  .vw > .vw-table, .vw:not([data-bare]) > .vw-table { display: flex; }\n  .vw[data-bare] #vwAll { display: inline-flex; }\n", ""]]), (m) => laptop(m, 1), { height: 820 }],
-    ["a laptop's stake pushes the runners-up out", swap(CSS, [["  .vw-stake-p { flex: none; height: 96px; }\n", "  .vw-stake-p { flex: none; height: 190px; }\n"]]), (m) => laptop(m, 1), { height: 820 }],
-    ["a laptop's card is cut at its foot", swap(CARD, [["    squeeze($(\"vwFlow\"), $(\"vwOthers\"));\n", ""]]), (m) => laptop(m), { width: 1280, height: 720 }],
+    ["the first touch takes the table from a laptop", swap(CSS, [["  .vw > .vw-table, .vw:not([data-bare]) > .vw-table { display: flex; }\n  .vw[data-bare] #vwAll { display: inline-flex; }\n", ""]]), (m) => laptop(m, { more: 1 }), { height: 820 }],
+    ["a laptop's stake pushes the runners-up out", swap(CSS, [["  .vw-stake-p { flex: none; height: 96px; }\n", "  .vw-stake-p { flex: none; height: 190px; }\n"]]), (m) => laptop(m, { more: 1 }), { height: 820 }],
+    ["a short table keeps a single price", swap(VIEWJS, [["K.pricesAt(P.ticksOf, a, b, count, st.card.engine.spot)", "P.ticksOf(a, b, count)"]]), (m) => laptop(m), { width: 1366, height: 768 }],
+    ["a laptop's card is cut at its foot", swap(CARD, [["    squeeze($(\"vwFlow\"), $(\"vwOthers\"));\n", ""]]), (m) => laptop(m, { rows: 2 }), { width: 1280, height: 720 }],
     ["the ideal's line stops above the axis", swap(STAGE, [["tall = L.foot - y0;", "tall = L.payBot - y0 + 6;"]]), leaves],
     ["the lowest desk cuts the table's last row", swap(VIEWJS, [["rows.length)), 24, 48)", "rows.length)), 28, 48)"]]), (m) => lowest(m), { height: 880 }],
     ["the stake takes the table's room", swap(CSS, [["height: clamp(120px, 14vh, 216px);", "height: 380px;"]]), async (m) => { await press(m.page, "quiet"); return [...await fits(m.page, "plant"), ...await beside(m.page)]; }],

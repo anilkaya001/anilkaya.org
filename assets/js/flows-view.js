@@ -434,7 +434,7 @@
     return out;
   }
   function outcomes(count) {
-    const law = st.law, c = card(), [a, b] = st.goal, ps = P.ticksOf(a, b, count), rows = ps.map((p) => {
+    const law = st.law, c = card(), [a, b] = st.goal, ps = K.pricesAt(P.ticksOf, a, b, count, st.card.engine.spot), rows = ps.map((p) => {
       const x = Math.log(p / law.F), v = c ? K.payAt(c, p) : null;
       return [F.strike(p), K.belowSaid(law, x), K.odds(V.viewCdf(law, st.view, x)), F.px(V.ratioAt(law, st.view, x)) + "\u00d7", v === null ? DASH : [P.whole(v), UI.lux.toneOf(v)]];
     });
