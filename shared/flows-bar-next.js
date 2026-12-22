@@ -56,7 +56,7 @@ export function followUps(views, question = "") {
     if (!has("flagged", one) && !named) add(SAY.flagged(one));
     if (!has("vol", one)) add(SAY.vol(one));
     if (named && !has("gamma", one)) add(SAY.gamma(one));
-    if (named && !has("odds", one) && up) add(SAY.odds(one, up));
+    if (named && !has("odds", one) && !has("contract", one) && up) add(SAY.odds(one, up));
     if (!has("partners", one)) add(SAY.partners(one));
     if (named && !has("flagged", one)) add(SAY.flagged(one));
     if (!has("smile", one)) add(SAY.smile(one));

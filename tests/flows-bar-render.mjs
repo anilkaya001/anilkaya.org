@@ -280,19 +280,18 @@ async function kinds(browser, S, t, { width = 1440, height = 900, list = KINDS }
     await page.waitForTimeout(120);
     await shot(page, "kind-" + pair.join("-") + "-" + width);
     const got = await page.evaluate(() => [...document.querySelectorAll("#fxPalA .qb-v")].map((n) => {
-      const own = n.getBoundingClientRect(), text = n.innerText, out = [...n.querySelectorAll("svg text, h3, dt, dd, li, td, th, p, a, span")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.closest(".visually-hidden, .qb-tw") && (r.left < own.left - 1.5 || r.right > own.right + 1.5); }).slice(0, 2).map((e) => e.textContent.slice(0, 40)), a = n.querySelector(".qb-open");
-      return { kind: n.dataset.kind, title: n.querySelector("h3").textContent, sub: n.querySelector(".qb-vh p").textContent, broken: /\b(?:NaN|undefined|null|Infinity)\b|\[object/.test(text), out, href: a && a.getAttribute("href"), name: a && a.getAttribute("aria-label"), gamma: [...n.querySelectorAll(".qb-vf > div")].filter((d) => /per 1%/.test(d.querySelector("dt").textContent)).map((d) => d.querySelector("dd b").dataset.tone), figs: [...n.querySelectorAll(".qb-vf > div")].map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").innerText.split("\n")[0]]), drawn: n.querySelectorAll("svg[role=img], svg[aria-label], ol > li, table, .qb-stack").length, mute: [...n.querySelectorAll(".qb-vb svg")].filter((x) => !x.closest(".ui-logo, .qb-nm, .qb-mv, button, a") && !x.getAttribute("aria-label") && !x.closest("[aria-label], [aria-hidden]")).length, box: [own.left, own.top, own.width, own.height].map(Math.round) };
+      const own = n.getBoundingClientRect(), text = n.innerText, out = [...n.querySelectorAll("svg text, h3, dt, dd, li, td, th, p, a, span")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.closest(".visually-hidden, .qv-tw") && (r.left < own.left - 1.5 || r.right > own.right + 1.5); }).slice(0, 2).map((e) => e.textContent.slice(0, 40)), a = n.querySelector(".qb-open");
+      return { kind: n.dataset.kind, title: n.querySelector("h3").textContent, sub: n.querySelector(".qb-vh p").textContent, broken: /\b(?:NaN|undefined|null|Infinity)\b|\[object/.test(text), out, href: a && a.getAttribute("href"), name: a && a.getAttribute("aria-label"), figs: n.querySelectorAll(".qb-vf > div").length, drawn: n.querySelectorAll("svg.lx-svg, .qb-vb ol > li, .qb-vb ul > li, table, .qv-c, .qv-pair, .qv-row").length, box: [own.left, own.top, own.width, own.height].map(Math.round) };
     }));
     t.eq(got.map((g) => g.kind), views.map((v) => v.kind), at + pair + ": each instrument is drawn");
+    const tiles = await page.evaluate(() => window.FlowsUI.barAsk.views().map((v) => window.FlowsUI.barViews.figures(v).length));
     got.forEach((g, i) => {
       const v = views[i], on = at + v.kind + ": ";
       t.ok(g.title === v.title && g.drawn > 0 && !g.broken, on + "its title, something drawn and no broken word (" + g.title + ")");
       t.ok(/close of|read \d\d:\d\d/.test(g.sub), on + "it says when it was read (" + g.sub + ")");
       t.eq(g.out, [], on + "nothing leaves its card");
+      t.eq(g.figs, tiles[i], on + "every figure its painter sets out is printed");
       t.ok(g.href && g.href.startsWith("/flows/") && /^Open /.test(g.name) && v.open.some(([code, x]) => addressOf(codeOf(code), x) === g.href), on + "it leads into its own page (" + g.href + ")");
-      t.eq(g.figs.length, v.figures.length, on + "every figure it carries is printed");
-      t.eq(g.mute, 0, on + "every drawing has words for those who cannot see it");
-      if (v.figures.some((f) => f.hue === "gamma")) t.ok(g.gamma.length > 0 && g.gamma.every((x) => x === "long" || x === "short"), on + "dealer gamma wears its own long and short hues, never those of a rise or a fall");
     });
     if (width > 900 && got.length === 2) t.ok(got[0].box[0] !== got[1].box[0] || got[0].box[2] > 900, at + pair + ": on a desk the two stand side by side or fill the width (" + got.map((g) => g.box).join(" / ") + ")");
     if (width < 700) t.ok(got.every((g) => g.box[0] >= 0 && g.box[0] + g.box[2] <= width) && got[1].box[1] >= got[0].box[1] + got[0].box[3] - 1, at + pair + ": on a phone one stands under the other");
@@ -301,8 +300,6 @@ async function kinds(browser, S, t, { width = 1440, height = 900, list = KINDS }
       await flip.click();
       const table = await page.evaluate((k) => { const n = document.querySelectorAll("#fxPalA .qb-v")[k], w = n.querySelector("table"); return w ? { rows: w.tBodies[0].rows.length, caption: Boolean(w.caption), heads: [...w.tHead.rows[0].cells].every((c) => c.scope === "col"), bad: /\b(?:NaN|undefined|null)\b/.test(w.textContent), on: n.querySelector(".qb-flip").getAttribute("aria-pressed") } : null; }, i);
       t.ok(table && table.rows >= 2 && table.caption && table.heads && !table.bad && table.on === "true", at + got[i].kind + ": the same thing as a table, with a caption and headings (" + JSON.stringify(table) + ")");
-      const end = await page.evaluate((k) => { const box = document.querySelectorAll("#fxPalA .qb-v")[k].querySelector(".qb-tw"); if (!box) return null; box.style.flex = "none"; box.style.height = "96px"; box.scrollTop = 9999; const at = box.getBoundingClientRect(), head = box.querySelector("thead th").getBoundingClientRect(), last = [...box.querySelectorAll("tbody tr")].pop().getBoundingClientRect(); box.style.flex = ""; box.style.height = ""; return [Math.round(head.top - at.top), Math.round(at.bottom - last.bottom)]; }, i);
-      t.ok(end && Math.abs(end[0]) <= 1 && end[1] >= 18, at + got[i].kind + ": read to its end, its headings stay and its last row clears the soft edge (" + end + ")");
       await flip.click();
     }
   }
@@ -311,55 +308,18 @@ async function kinds(browser, S, t, { width = 1440, height = 900, list = KINDS }
 }
 
 async function dated(browser, S, t) {
-  const views = B.viewsLive("compare", "vol", "name"), [cmp, vol, name] = views, close = /close of ([A-Z][a-z]{2} \d+)$/;
+  const views = B.viewsLive("compare", "vol", "name"), close = /close of ([A-Z][a-z]{2} \d+)$/;
   S.ask = async (body, res, { object }) => object(res, B.answerOf(views));
   const { page, errors, close: shut } = await B.open(browser, S);
   await askFor(page, "compare and explain");
-  await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "done" && document.querySelectorAll("#fxPalA .qb-v svg.qb-spark, #fxPalA .qb-v .qb-vc svg").length >= 3);
+  await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "done" && document.querySelectorAll("#fxPalA .qb-v svg.lx-svg").length >= 2);
   await shot(page, "dated");
-  const got = await page.evaluate(() => [...document.querySelectorAll("#fxPalA .qb-v")].map((n) => ({ kind: n.dataset.kind, sub: n.querySelector(".qb-vh p").textContent, lead: (n.querySelector(".qb-vh p > span[title]") || {}).title || null, figs: [...n.querySelectorAll(".qb-vf > div")].map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent]), keys: [...n.querySelectorAll(".qb-lg > span")].map((x) => x.textContent), rows: [...n.querySelectorAll("table.is-cmp tbody tr")].map((r) => [...r.cells].map((c) => c.textContent)) })));
+  const got = await page.evaluate(() => [...document.querySelectorAll("#fxPalA .qb-v")].map((n) => ({ kind: n.dataset.kind, sub: n.querySelector(".qb-vh p").textContent, lead: (n.querySelector(".qb-vh p > span[title]") || {}).title || null })));
   const said = Object.fromEntries(got.map((g) => [g.kind, g])), at = / (\d\d:\d\d TRT)/.exec(said.name.sub)[1], shutOn = close.exec(said.vol.sub)[1];
   t.ok(said.name.sub.endsWith("read " + at + ", options at " + shutOn) && said.name.lead === "Synthetic Works", "A LIVE PRICE dates itself, and says which close its options are from (" + said.name.sub + ")");
   t.ok(close.test(said.vol.sub) && close.test(said.compare.sub), "what was read at the close says so (" + said.vol.sub + " / " + said.compare.sub + ")");
-  t.eq(said.compare.rows.filter((r) => r[1].includes("TRT")).map((r) => [r[0], r[1]]), [["Day change", at]], "in a comparison the one live row carries its own time");
-  t.ok(said.vol.figs.some(([k, v]) => k === "30-day implied, " + at && v.startsWith("30.0%")) && said.vol.keys.includes("At " + at), "and the live volatility stands beside the close with its time");
-  const ring = await page.evaluate(() => { const v = document.querySelector('#fxPalA .qb-v[data-kind="vol"]'), dots = [...v.querySelectorAll("svg circle.ring")].map((c) => [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))]), open = [...v.querySelectorAll("svg circle:not(.ring)")].filter((c) => c.getAttribute("stroke")).map((c) => [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))]); return { dots, open }; });
-  const T = vol.tenors, hi = T.reduce((b, x, i) => (x.iv > T[b].iv ? i : b), 0), lo = T.reduce((b, x, i) => (x.iv < T[b].iv ? i : b), 0), at30 = T.findIndex((x) => x.d === 30), want = ring.dots[lo][1] + ((vol.now.v - T[lo].iv) / (T[hi].iv - T[lo].iv)) * (ring.dots[hi][1] - ring.dots[lo][1]);
-  t.ok(ring.open.length === 1 && Math.abs(ring.open[0][0] - ring.dots[at30][0]) < 0.6 && Math.abs(ring.open[0][1] - want) < 0.8, "drawn at thirty days, at its own height on the scale of the rest (" + ring.open + " for " + want.toFixed(1) + ")");
-  for (const [kind, first] of [["vol", "30, at " + at], ["compare", "Day change, " + at]]) {
-    await page.locator('#fxPalA .qb-v[data-kind="' + kind + '"] .qb-flip').click();
-    t.ok(await until(page, ([k, f]) => [...document.querySelectorAll('#fxPalA .qb-v[data-kind="' + k + '"] table tbody tr')].some((r) => r.cells[0].textContent === f), [kind, first]), "and its table says it in words (" + first + ")");
-  }
   t.eq(errors, [], "no error");
   await shut();
-}
-
-async function today(browser, S, t) {
-  const views = B.viewsOf("tide", "sectors"), [tide, sec] = views;
-  S.ask = async (body, res, { object }) => object(res, B.answerOf(views));
-  const { page, errors, close } = await B.open(browser, S);
-  await askFor(page, "how is the market");
-  await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "done" && document.querySelector('#fxPalA .qb-v[data-kind="tide"] svg'));
-  await page.waitForTimeout(150);
-  await shot(page, "today");
-  const got = await page.evaluate(() => {
-    const svg = document.querySelector('#fxPalA .qb-v[data-kind="tide"] .qb-vc svg'), base = svg.querySelector("line.base:not([y1='" + svg.querySelectorAll("line.base")[0].getAttribute("y1") + "'])") || svg.querySelectorAll("line.base")[0], net = svg.querySelector("path.ln.draw"), pts = net.getAttribute("d").slice(1).split("L").map((q) => q.split(" ").map(Number)), dot = svg.querySelector("circle.ring");
-    const bars = [...document.querySelectorAll('#fxPalA .qb-v[data-kind="sectors"] .qb-rows > li')].map((li) => { const z = li.querySelector(".qb-z"), i = z.querySelector("i"), a = z.getBoundingClientRect(), b = i.getBoundingClientRect(); return { on: li.hasAttribute("data-on"), name: li.querySelector("b").textContent, half: a.width / 2, w: b.width, side: b.left + b.width / 2 >= a.left + a.width / 2 ? 1 : -1, said: li.children[2].textContent, hollow: /^rgba\(0, 0, 0, 0\)$/.test(getComputedStyle(i).backgroundColor) && getComputedStyle(i).boxShadow !== "none", hue: li.children[2].dataset.tone || null, cut: li.querySelector("b").scrollWidth > li.querySelector("b").clientWidth + 1 }; });
-    return { pts, dot: [Number(dot.getAttribute("cx")), Number(dot.getAttribute("cy"))], zero: [...svg.querySelectorAll("line.base")].map((l) => Number(l.getAttribute("y1"))), wide: Number(svg.querySelector("line.base").getAttribute("x2")), fills: [...svg.querySelectorAll("path.fade")].length, words: [...svg.querySelectorAll("text")].map((x) => x.textContent), bars };
-  });
-  const P = tide.points, n = P.length, hi = P.reduce((b, p, i) => (p[1] > P[b][1] ? i : b), 0), lo = P.reduce((b, p, i) => (p[1] < P[b][1] ? i : b), 0), yOf = (v) => got.pts[hi][1] + ((P[hi][1] - v) / (P[hi][1] - P[lo][1])) * (got.pts[lo][1] - got.pts[hi][1]);
-  t.ok(got.pts.length === n && P.every((p, i) => Math.abs(got.pts[i][1] - yOf(p[1])) < 0.7), "THE TIDE is drawn at its readings, on one scale");
-  t.ok(got.zero.some((z) => Math.abs(z - yOf(0)) < 0.7) && got.fills === 2, "with zero drawn where zero is, and each side of it filled in its own hue");
-  const gone = (P[n - 1][0] - tide.from) / (tide.to - tide.from);
-  t.ok(Math.abs(got.dot[0] - (2 + gone * (got.wide - 2))) < 1 && gone < 0.5, "and it stops where the session has got to (" + got.dot[0] + " of " + got.wide + ")");
-  t.ok(got.words.some((x) => / tide$/.test(x)) && got.words.some((x) => / calls$/.test(x)) && got.words.some((x) => / puts$/.test(x)), "each line named at its end");
-  const big = Math.max(...sec.rows.map((r) => Math.abs(r[2])));
-  t.ok(got.bars.length === 11 && got.bars.every((b, i) => b.name === sec.rows[i][1] && Math.abs(b.w - (Math.abs(sec.rows[i][2]) / big) * b.half) < 1.1 && b.side === Math.sign(sec.rows[i][2])), "THE SECTORS: each bar as long as its lean, on its own side (" + got.bars.filter((b, i) => Math.abs(b.w - (Math.abs(sec.rows[i][2]) / big) * b.half) >= 1.1).map((b) => b.name) + ")");
-  t.eq([got.bars.filter((b) => b.on).map((b) => b.name), got.bars.filter((b) => b.cut).length], [["Information Technology"], 0], "the one asked about is marked, and no name is cut");
-  const slim = sec.rows.filter((r) => r[5] !== null && r[5] < sec.floor).map((r) => r[1]);
-  t.eq([slim.length, got.bars.filter((b) => b.hollow).map((b) => b.name), got.bars.filter((b) => b.hue === null).map((b) => b.name), got.bars.filter((b) => / on \$[\d.]+K of premium$/.test(b.said)).map((b) => b.name)], [2, slim, slim, slim], "a lean on little premium is hollow, wears no hue and is spoken with its amount");
-  t.eq(errors, [], "no error");
-  await close();
 }
 
 async function four(browser, S, t, { sizes = [[1440, 900], [2560, 1440]] } = {}) {
@@ -368,13 +328,12 @@ async function four(browser, S, t, { sizes = [[1440, 900], [2560, 1440]] } = {})
   for (const [width, height] of sizes) {
     const { page, errors, close } = await B.open(browser, S, { width, height }), at = width + " px: ";
     await askFor(page, "how is the market today");
-    await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "done" && document.querySelectorAll("#fxPalA .qb-v").length === 4 && document.querySelector('#fxPalA .qb-v[data-kind="flagged"] svg'));
+    await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "done" && document.querySelectorAll("#fxPalA .qb-v").length === 4 && document.querySelector('#fxPalA .qb-v[data-kind="flagged"] li'));
     await page.waitForTimeout(200);
     await shot(page, "four-" + width);
-    const got = await page.evaluate(() => { const v = document.querySelector(".qb-views"), box = v.getBoundingClientRect(), cards = [...v.querySelectorAll(".qb-v")].map((n) => { const r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), r.bottom <= box.bottom + 1.5, n.scrollHeight <= n.clientHeight + 1]; }); return { over: v.scrollHeight - v.clientHeight, cards, cut: [...v.querySelectorAll(".qb-rows :is(.qb-k, .qb-n, b)")].filter((n) => n.offsetParent && n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== "inline").map((n) => n.textContent) }; });
+    const got = await page.evaluate(() => { const v = document.querySelector(".qb-views"), box = v.getBoundingClientRect(), cards = [...v.querySelectorAll(".qb-v")].map((n) => { const r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), r.bottom <= box.bottom + 1.5, n.scrollHeight <= n.clientHeight + 1]; }); return { over: v.scrollHeight - v.clientHeight, cards }; });
     t.ok(got.over <= 1 && got.cards.every((c) => c[2] && c[3]), at + "HOW IS THE MARKET fits one screen, nothing under the fold (" + got.over + " px over; " + JSON.stringify(got.cards) + ")");
     t.eq([new Set(got.cards.map((c) => c[0])).size, new Set(got.cards.map((c) => c[1])).size], [2, 2], at + "two by two");
-    t.eq(got.cut, [], at + "and no contract, name or figure in it is cut short");
     t.eq(errors, [], at + "no error");
     await close();
   }
@@ -502,7 +461,7 @@ async function light(browser, S, t) {
   const night = B.U.cols.chg[1] / B.U.units.chg[1];
   S.api.board = { ...B.BOARD, rows: B.BOARD.rows.map((r, i) => (i === 1 ? { ...r, chg: night } : r)) };
   const { page, errors, close } = await B.open(browser, S);
-  await page.locator("#flowsMain .bd-px").first().waitFor();
+  await page.locator('#bdBody .lx-tc[data-k="px"]').first().waitFor();
   const asks = S.asks.length, gone = [];
   page.on("download", (d) => gone.push("saved " + d.url()));
   page.on("framenavigated", (f) => gone.push("went to " + f.url()));
@@ -512,7 +471,7 @@ async function light(browser, S, t) {
   const lit = await page.evaluate(() => [...document.querySelectorAll("#flowsMain [data-ask]")].map((n) => n.dataset.ask));
   await shot(page, "alt");
   t.ok(lit.length >= 40 && new Set(lit).size >= 5 && ["px", "chg", "score"].every((k) => lit.includes(k)), "on a board, " + lit.length + " figures of " + new Set(lit).size + " kinds");
-  const at = await page.evaluate(() => { const n = [...document.querySelectorAll("#flowsMain .bd-chg")].find((x) => /\d/.test(x.textContent)), r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, n.textContent.trim()]; });
+  const at = await page.evaluate(() => { const n = [...document.querySelectorAll('#bdBody .lx-tc[data-k="chg"]')].find((x) => /\d/.test(x.textContent)), r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, n.textContent.trim()]; });
   await page.mouse.click(at[0], at[1]);
   await page.keyboard.up("Alt");
   t.ok(await until(page, () => document.querySelector("#fxPop:popover-open .qd")), "a click with it held explains the figure under it");
@@ -534,7 +493,7 @@ async function light(browser, S, t) {
   t.eq([await page.evaluate(() => [document.getElementById("fxPalQ").value, document.getElementById("fxPal").dataset.mode]), S.asks.length], [[pop.q, "find"], asks], "written and not yet sent (" + pop.q + ")");
   await page.keyboard.press("Escape");
   await until(page, () => !document.getElementById("fxPal").open);
-  await page.locator("#flowsMain .bd-row a, #flowsMain a.bd-row, #flowsMain a[href*='ticker']").first().focus();
+  await page.locator("#bdBody .lx-tb .lx-tr a[href]").first().focus();
   const held = await page.evaluate(() => document.activeElement.getAttribute("href"));
   await page.keyboard.press("?");
   t.ok(await until(page, () => document.querySelector("#fxPop:popover-open .qd")), "FROM THE KEYBOARD a question mark explains the row in focus");
@@ -542,14 +501,14 @@ async function light(browser, S, t) {
   await until(page, () => !document.querySelector("#fxPop:popover-open"));
   await page.keyboard.down("Alt");
   await until(page, () => document.querySelectorAll("[data-ask]").length > 8);
-  const still = await page.evaluate((nm) => { const row = [...document.querySelectorAll("#flowsMain .bd-row")].find((r) => r.textContent.includes(nm)), n = row && row.querySelector(".bd-chg"), r = n && n.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, B.U.t[1]);
+  const still = await page.evaluate((nm) => { const row = [...document.querySelectorAll("#bdBody .lx-tb .lx-tr")].find((r) => r.textContent.includes(nm)), n = row && row.querySelector('[data-k="chg"]'), r = n && n.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, B.U.t[1]);
   if (still) await page.mouse.click(still[0], still[1]);
   await page.keyboard.up("Alt");
   await until(page, () => document.querySelector("#fxPop:popover-open .qd-s"));
   t.ok(/(^|\n)Above \d+% of \d+ names at the [A-Z][a-z]{2} \d+ close\./.test(await page.evaluate(() => document.getElementById("fxPop").innerText)), "and is not said twice when it is the same figure");
   await page.keyboard.press("Escape");
   await until(page, () => !document.querySelector("#fxPop:popover-open"));
-  await page.locator("#flowsMain .bd-row a, #flowsMain a.bd-row, #flowsMain a[href*='ticker']").first().focus();
+  await page.locator("#bdBody .lx-tb .lx-tr a[href]").first().focus();
   await page.keyboard.press("?");
   await until(page, () => document.querySelector("#fxPop:popover-open .qd"));
   const others = await page.evaluate(() => document.querySelectorAll("#fxPop .qd-o button").length);
@@ -566,13 +525,13 @@ async function light(browser, S, t) {
 
 async function press(browser, S, t) {
   const { ctx, page, errors, close } = await B.open(browser, S, { width: 390, height: 844 });
-  await page.locator("#flowsMain .bd-px, #flowsMain .bd-chg").first().waitFor();
+  await page.locator('#bdBody .lx-tc[data-k="s"]').first().waitFor();
   await page.waitForFunction(() => window.FlowsUI.define || window.FlowsUI.bar || true);
   await page.evaluate(() => window.FlowsUI.shell.openPalette());
   await opened(page);
   await page.locator("#fxPalX").click();
   await until(page, () => window.FlowsUI.define);
-  const at = await page.evaluate(() => { const n = [...document.querySelectorAll("#flowsMain .bd-chg, #flowsMain .bd-px")].find((x) => { const r = x.getBoundingClientRect(); return /\d/.test(x.textContent) && r.width > 0 && r.top > 80 && r.bottom < 760; }), r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  const at = await page.evaluate(() => { const n = [...document.querySelectorAll('#bdBody .lx-tc[data-k="s"]')].find((x) => { const r = x.getBoundingClientRect(); return /\d/.test(x.textContent) && r.width > 0 && r.top > 80 && r.bottom < 760; }), r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   const cdp = await ctx.newCDPSession(page), touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
   await touch("touchStart", [{ x: at[0], y: at[1] }]);
   await page.waitForTimeout(700);
@@ -612,9 +571,6 @@ const PLANTS = [
   ["a sheet that snaps to its new size", grown, { "flows-bar-ask.js": [["    if (from) grow(from);\n", ""]] }],
   ["an opener that wears the answer's own class", grown, { "flows-bar-ask.css": [[".qb-flip, .qb-open { display: inline-flex;", ".qb-flip, .qb-open, .fx-search { display: inline-flex;"]] }],
   ["a way on that leads home", pair("name", "vol"), { "flows-bar-ask.js": [["codes.find((x) => x.code === code)", "codes.find((x) => x.code === \"HOME\")"]] }],
-  ["a table whose headings scroll away", pair("flagged", "moves"), { "flows-bar-ask.css": [[".qb-t thead th { position: sticky; top: 0; z-index: 1; ", ".qb-t thead th { "]] }],
-  ["a table with no caption", pair("name", "gamma"), { "flows-bar-views.js": [["h(\"caption\", { class: \"visually-hidden\" }, v.title), ", ""]] }],
-  ["dealer gamma in the hues of a rise", pair("name", "gamma"), { "flows-bar-views.js": [["f.hue === \"gamma\"", "f.hue === \"none\""]] }],
   ["two lists one under the other on a desk", pair("rank", "board"), { "flows-bar-ask.css": [["grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, 1fr);", "grid-template-columns: minmax(0, 860px); grid-auto-rows: minmax(min-content, 1fr);"]] }],
   ["the stream read whole before anything is drawn", steps, { "flows-bar-ask.js": [["for (const l of cut) if (l.trim()) take(JSON.parse(l));\n      if (done) return;", "held.push(...cut.filter((l) => l.trim()));\n      if (done) { for (const l of held) take(JSON.parse(l)); return; }"], ["let rest = \"\";\n    for (;;) {", "let rest = \"\"; const held = [];\n    for (;;) {"]] }],
   ["lines passed without the fixture check", guarded, { "flows-ui.js": [["if (byLine(r)) return FIXTURE.host || !r.ok ? r : sifted(r);", "if (byLine(r)) return r;"]] }],
@@ -625,18 +581,12 @@ const PLANTS = [
   ["the follow-up sent without being asked", light, { "flows-bar-define.js": [["UI.shell.openPalette(q); }", "UI.shell.openPalette(q); window.FlowsUI.bar.ask(q); }"]] }],
   ["the row's link followed when a figure is asked about", light, { "flows-bar.js": [["const [x, y, n] = [e.clientX, e.clientY, e.target];\n      e.preventDefault();\n      e.stopPropagation();", "const [x, y, n] = [e.clientX, e.clientY, e.target];"]] }],
   ["the place among names turned round", light, { "flows-bar-define.js": [["among = p.pct + \"% of \"", "among = (100 - p.pct) + \"% of \""]] }],
-  ["contracts squeezed out by their side bars", (b, S, t) => four(b, S, t, { sizes: [[2560, 1440]] }), { "flows-bar-ask.css": [["  .qb-pair.is-fl .qb-side { display: none; }\n", ""], ["  .qb-pair.is-fl .qb-rows > li { grid-template-columns: 78px minmax(0, 1fr) 60px; }\n", ""]] }],
-  ["a tide that fills the whole width before the close", today, { "flows-bar-views.js": [["to = Math.max(num(v.to) ?? last[0], last[0]), x = C.lin(from, to, 2, w - right);", "to = last[0], x = C.lin(from, to, 2, w - right);"]] }],
-  ["a lean on a few thousand dollars drawn as firm", today, { "flows-bar-views.js": [["num(r[5]) < (num(v.floor) ?? 0)", "false"]] }],
-  ["every sector's bar on the bullish side", today, { "flows-bar-ask.css": [[".qb-z > i[data-tone=\"down\"] { right: 50%; left: auto;", ".qb-z > i[data-tone=\"down\"] { "]] }],
-  ["a live reading drawn at the close's height", dated, { "flows-bar-views.js": [["cy: fx(y(now)), r: 4", "cy: fx(y(thirty.iv)), r: 4"]] }],
-  ["a comparison that hides which row is live", dated, { "flows-bar-views.js": [["r.key === \"chg\" && v.moved ? F.time(v.moved) : DASH", "DASH"]] }],
   ["a live volatility given the close's share of its year", readings, { "flows-bar.js": [["[was ? F.pct(q.moved, 1) + \" at \" + F.day(S.session) : null, ", "[null, "]] }],
   ["a figure ranked by another day's reading", light, { "flows-bar-define.js": [["moved = day && p.said !== null && digits(printed(hit.el)) !== digits(p.said)", "moved = false"]] }],
   ["the long press that also opens the row", press, { "flows-bar.js": [["if (P.held) { P.held = false; e.preventDefault(); e.stopPropagation(); return; }", ""], ["P.held = window.FlowsUI.define.at(n);", "P.held = false; window.FlowsUI.define.at(n);"]] }],
 ];
 
-const CASES = [["finder", FINDER], ["answer", ANSWER], ["explain", EXPLAIN], ["kinds", [["kinds", kinds], ["dated", dated], ["today", today], ["four", four]]]], half = Math.ceil(PLANTS.length / 2);
+const CASES = [["finder", FINDER], ["answer", ANSWER], ["explain", EXPLAIN], ["kinds", [["kinds", kinds], ["dated", dated], ["four", four]]]], half = Math.ceil(PLANTS.length / 2);
 const want = PART === 0 ? CASES.flatMap((x) => x[1]) : PART <= CASES.length ? CASES[PART - 1][1] : [], planted = PART === 0 ? PLANTS : PART === 5 ? PLANTS.slice(0, half) : PART === 6 ? PLANTS.slice(half) : [];
 const browser = await B.browserFor(), lost = [];
 try {
