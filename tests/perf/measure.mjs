@@ -5,7 +5,7 @@ export const PROFILES = Object.freeze({
   phone: Object.freeze({ label: "phone on 4G", latencyMs: 60, downKbps: 12000, upKbps: 3000, cpu: 4, viewport: Object.freeze({ width: 390, height: 844 }), coarse: true }),
 });
 
-export const SETTLE = Object.freeze({ quietMs: 600, pollMs: 100, capMs: 20000 });
+export const SETTLE = Object.freeze({ quietMs: 600, pollMs: 100, capMs: 20000, answeredMs: 1500 });
 export const LONG_TASK_MS = 50;
 
 export const kindOf = (pathname, type = "") => {
@@ -75,7 +75,13 @@ async function throttle(cdp, profile) {
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.cpu });
 }
 
-async function settle(page, inflight) {
+export const openOf = (requests, now) => {
+  let n = 0;
+  for (const r of requests.values()) if (r.end === null && !(r.answered && now - r.answered >= SETTLE.answeredMs)) n++;
+  return n;
+};
+
+async function settle(page, requests) {
   const started = Date.now();
   let quietSince = null;
   let last = -1;
@@ -83,7 +89,7 @@ async function settle(page, inflight) {
     await page.waitForTimeout(SETTLE.pollMs);
     let muts = last;
     try { muts = await page.evaluate(() => window.__lab.muts); } catch {}
-    const quiet = inflight.n === 0 && muts === last;
+    const quiet = openOf(requests, Date.now()) === 0 && muts === last;
     last = muts;
     if (!quiet) { quietSince = null; continue; }
     quietSince ??= Date.now();
@@ -97,20 +103,19 @@ async function visit(context, origin, url, profile, { measure, onMark }) {
   const cdp = await context.newCDPSession(page);
   await throttle(cdp, profile);
   const requests = new Map();
-  const inflight = { n: 0 };
   let navStart = null;
   cdp.on("Network.requestWillBeSent", (e) => {
     if (!e.request.url.startsWith(origin)) return;
     const u = new URL(e.request.url);
     if (navStart === null && e.type === "Document") navStart = e.timestamp;
-    requests.set(e.requestId, { path: u.pathname + u.search, kind: kindOf(u.pathname, e.type), start: e.timestamp, end: null, bytes: 0, cached: false, failed: false, status: null });
-    inflight.n++;
+    requests.set(e.requestId, { path: u.pathname + u.search, kind: kindOf(u.pathname, e.type), start: e.timestamp, end: null, bytes: 0, cached: false, failed: false, status: null, answered: null });
   });
   cdp.on("Network.requestServedFromCache", (e) => { const r = requests.get(e.requestId); if (r) r.cached = true; });
   cdp.on("Network.responseReceived", (e) => {
     const r = requests.get(e.requestId);
     if (!r) return;
     r.status = e.response.status;
+    r.answered = Date.now();
     if (e.response.fromDiskCache || e.response.fromPrefetchCache) r.cached = true;
   });
   const done = (e, failed) => {
@@ -119,7 +124,6 @@ async function visit(context, origin, url, profile, { measure, onMark }) {
     r.end = e.timestamp;
     r.bytes = failed ? 0 : e.encodedDataLength || 0;
     r.failed = failed && !r.cached;
-    inflight.n = Math.max(0, inflight.n - 1);
   };
   cdp.on("Network.loadingFinished", (e) => done(e, false));
   cdp.on("Network.loadingFailed", (e) => done(e, true));
@@ -127,7 +131,7 @@ async function visit(context, origin, url, profile, { measure, onMark }) {
   page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 160)));
   const mark = onMark ? onMark() : null;
   const response = await page.goto(origin + url, { waitUntil: "load", timeout: 60000 });
-  const settled = await settle(page, inflight);
+  const settled = await settle(page, requests);
   if (!measure) { await page.close(); return null; }
   const inPage = await page.evaluate(() => {
     const nav = performance.getEntriesByType("navigation")[0];

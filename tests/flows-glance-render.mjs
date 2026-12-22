@@ -305,7 +305,7 @@ const CARD_IDS = ["signal", "volatility", "flow", "positioning", "earnings", "ra
   const by = Object.fromEntries(got.map((g) => [g.id, g]));
   eq(by.signal.f, fmt.score, `Signal prints the card's score (${by.signal.f})`);
   ok(by.signal.f.startsWith("−") && by.signal.tone === "down", "a negative score uses the U+2212 minus and the down tone");
-  ok(by.signal.sub === "conviction " + card.conviction, `and the card's conviction (${by.signal.sub})`);
+  ok(by.signal.sub === "agreement " + card.conviction, `and the card's agreement (${by.signal.sub})`);
   eq(by.signal.rows, 5, "five components");
   eq(by.volatility.f, fmt.iv, "Volatility prints the 30-day implied volatility");
   ok(by.volatility.sub === "1y IV rank " + Math.round(pm.ivRank * 100), `and the card's IV rank, with its one-year window named (${by.volatility.sub})`);
@@ -706,7 +706,7 @@ const MUTANTS = [
   ["a report step claimed for both bands whichever is drawn", "\" steps \" + (m.event.q === null ? (m.event.p === null ? \"no band\" : \"the real-world band\") : m.event.p === null ? \"the options band\" : \"both bands\") + (m.event.q", "\" steps both bands\" + (m.event.q"],
   ["a withheld report move blamed on a term read for another date", "term.earnings.date !== nx.d", "false"],
   ["a withheld report move said to be too far out", 'far: "expiries far apart"', 'far: "too far out"'],
-  ["the realised median taken over every stored report", "parts: { priced: em, realised, beat, of: both } });", "parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both } });"],
+  ["the realised median taken over every stored report", "parts: { priced: em, realised, beat, of: both,", "parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both,"],
 ];
 async function phoneClearFailures(src) {
   const bad = [];

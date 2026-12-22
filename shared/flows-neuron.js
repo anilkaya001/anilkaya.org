@@ -429,8 +429,8 @@ function directionVotes(card) {
     if (s !== null && conviction !== null) {
       const decisive = Math.abs(s) > T.SCORE_DEAD_BAND && conviction >= T.CONVICTION_FAIR;
       add("standing", decisive ? Math.sign(s) : 0, 1,
-        "the card scores " + (s < 0 ? "\u2212" : "+") + Math.abs(s) + " with conviction " + conviction + " of 100, a tie-breaker of weight 1" +
-        (decisive ? "" : " (conviction under " + T.CONVICTION_FAIR + " or inside the dead band, so no vote)"));
+        "the card scores " + (s < 0 ? "\u2212" : "+") + Math.abs(s) + " with agreement " + conviction + " of 100, a tie-breaker of weight 1" +
+        (decisive ? "" : " (agreement under " + T.CONVICTION_FAIR + " or inside the dead band, so no vote)"));
     }
   }
   const primary = votes.filter((v) => v.vote !== 0 && v.weight > 0 && v.key !== "standing");
@@ -945,24 +945,24 @@ export function buildContext(card, extras) {
 
   {
     const gate = num(conv.gate), cover = num(conv.coverage);
-    let r = 1, why = "conviction below 50 of 100";
+    let r = 1, why = "agreement below 50 of 100";
     if (conviction === null) {
-      why = "conviction unpublished";
+      why = "agreement unpublished";
     } else if (conviction >= 75 && gate !== null && gate >= 1 && cover !== null && cover >= 0.8) {
-      r = 3; why = "conviction at or above 75 with the quality gate cleared and coverage above 0.8";
+      r = 3; why = "agreement at or above 75 with the quality gate cleared and coverage above 0.8";
     } else if (conviction >= 75) {
-      r = 2; why = gate === null || gate < 1 ? "conviction at or above 75 but the quality gate is below one"
-        : "conviction at or above 75 but coverage is below 0.8";
+      r = 2; why = gate === null || gate < 1 ? "agreement at or above 75 but the quality gate is below one"
+        : "agreement at or above 75 but coverage is below 0.8";
     } else if (conviction >= 50) {
-      r = 2; why = "conviction between 50 and 75";
+      r = 2; why = "agreement between 50 and 75";
     }
     if (score === null) { r = 0; why = "no score was published"; }
     const fam = c.fam && typeof c.fam === "object" ? c.fam : {};
     push({
-      key: "standing", title: "Score and conviction", group: "signal",
+      key: "standing", title: "Score and agreement", group: "signal",
       status: score === null ? "unavailable" : "ok", robustness: r, why,
       say: score === null ? null
-        : (tk || "this name") + " scored " + score + " this session with conviction " +
+        : (tk || "this name") + " scored " + score + " this session with agreement " +
           (conviction === null ? "unpublished" : conviction + " of 100") +
           (standingGamma.label ? (standingGamma.from === "book" ? "; dealer gamma across the open-interest book is "
             : standingGamma.from === "flow" ? "; the gamma dealers added today is " : "; dealer gamma is labelled ") + standingGamma.label : "") +

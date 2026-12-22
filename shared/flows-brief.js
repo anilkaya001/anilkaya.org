@@ -114,7 +114,7 @@ export function briefToday(store) {
     facts.push(fact("top:" + side,
       "The " + side + " side is led by " + top.t +
       (sc === null ? "" : " at " + (sc < 0 ? "−" + Math.abs(sc) : (sc > 0 ? "+" : "") + sc)) +
-      (cnv === null ? "" : ", conviction " + cnv) + ".",
+      (cnv === null ? "" : ", agreement " + cnv) + ".",
       { ticker: String(top.t), score: sc, magnitude: sc === null ? null : Math.abs(sc),
         conviction: cnv, side }));
   }
@@ -168,11 +168,11 @@ export function briefAlertsFact(payload) {
   const day = record && typeof record.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(record.date)
     ? record.date : null;
   const across = reads !== null && reads > 1;
-  const seen = num(al.seen);
+  const ever = across ? num(record.everEntered) : null, seen = ever === null ? num(al.seen) : ever;
   const more = seen !== null && Number.isInteger(seen) && seen > ar.length ? seen : null;
-  const lead = more === null ? ar.length : more;
+  const lead = more === null ? ar.length : more, said = String(lead).replace(/\B(?=(\d{3})+$)/g, ",");
   return fact("alerts",
-    lead + " flagged " + plural(lead, "window", "windows") + " in today's prints" +
+    said + " flagged " + plural(lead, "window", "windows") + " in today's prints" +
     (across ? " across " + reads + " reads" + (day ? " on " + day : "") : "") +
     (more === null ? "" : ", " + ar.length + " of them held on the page") +
     (readAt ? (across ? ", the latest " : ", read ") + stampSaid(readAt) : "") + ".",

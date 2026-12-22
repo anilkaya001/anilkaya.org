@@ -14,6 +14,10 @@ export function launchOptions(opts = {}, env = process.env) {
   return out;
 }
 
+const OFF = Object.freeze(["AvoidUnnecessaryBeforeUnloadCheckSync", "BoundaryEventDispatchTracksNodeRemoval", "DestroyProfileOnBrowserClose", "DialMediaRouteProvider", "GlobalMediaControls", "HttpsUpgrades", "LensOverlay", "MediaRouter", "PaintHolding", "ThirdPartyStoragePartitioning", "Translate", "AutoDeElevate", "OptimizationHints"]);
+
+export const walking = (opts = {}) => ({ ...opts, args: [...(opts.args || []), "--disable-features=" + OFF.join(",")] });
+
 export function launch(opts = {}, env = process.env) {
   return chromium.launch(launchOptions(opts, env));
 }
