@@ -212,7 +212,7 @@
         const w = 7 * p.r.t.length + 2, up = p.dir >= 0, y0 = tip(p), box = (x, y) => [x - w / 2 - 2, y - 9, x + w / 2 + 2, y + 2], over = clamp(p.x, w / 2 + 2, W - w / 2 - 2);
         const ways = [0, 1, 2, 3].map((i) => [over, up ? y0 - 5 - 12 * i : y0 + 13 + 12 * i, i]);
         const way = (y) => (up ? [p.x - 1.5, y + 3, p.x + 1.5, y0 - 4] : [p.x - 1.5, y0 + 4, p.x + 1.5, y - 10]), clear = (b) => !boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
-        const free = (list, loose) => list.find(([x, y, step]) => { const b = box(x, y); return !hit(b) && !covers(b) && (!step || clear(way(y))) && (loose || !cuts(b, p)); }), at = free(ways) || (mine ? free([0, 1, 2].map((i) => [over, up ? mid + 13 + 12 * i : mid - 5 - 12 * i, 0])) || free(ways, true) : null);
+        const free = (list, loose) => list.find(([x, y, step]) => { const b = box(x, y); return !hit(b) && !covers(b) && (!step || clear(way(y))) && (loose || !cuts(b, p)); }), at = free(ways) || (mine ? free([0, 1, 2].flatMap((i) => [0, 8, -8].map((dx) => [clamp(over + dx, w / 2 + 2, W - w / 2 - 2), up ? mid + 13 + 12 * i : mid - 5 - 12 * i, 0]))) || free(ways, true) : null);
         if (!at) continue;
         const [x, y, step] = at;
         boxes.push(box(x, y));
