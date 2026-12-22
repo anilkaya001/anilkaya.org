@@ -422,7 +422,8 @@
       const bottom = L.foot.y0;
       const line = (x0, y0, x1, y1, color, dash) => { ctx.beginPath(); ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]); };
       const path = (segs, color, width) => { ctx.beginPath(); ctx.lineWidth = width || 1.4; ctx.strokeStyle = color; ctx.lineJoin = "round"; for (const s of segs) s.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.lineWidth = 1; };
-      const tag = (text, y, fill, ink) => { ctx.font = font; ctx.fillStyle = fill; ctx.fillRect(L.x1 + 1, y - 8, GEO.AXIS - 2, 16); ctx.fillStyle = ink; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(text, L.x1 + 6, y + 0.5); };
+      const slab = (x, y, w, tall) => { if (!LUX) { ctx.fillRect(x, y, w, tall); return; } ctx.beginPath(); ctx.roundRect(x, y, w, tall, 4); ctx.fill(); };
+      const tag = (text, y, fill, ink) => { ctx.font = font; ctx.fillStyle = fill; if (LUX) slab(L.x1 + 1, y - 9, Math.min(GEO.AXIS - 2, ctx.measureText(text).width + 14), 18); else ctx.fillRect(L.x1 + 1, y - 8, GEO.AXIS - 2, 16); ctx.fillStyle = ink; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(text, L.x1 + 6, y + 0.5); };
       ctx.save();
       ctx.beginPath(); ctx.rect(L.x0, 0, L.x1 - L.x0, bottom); ctx.clip();
       ctx.lineWidth = 1;
@@ -493,8 +494,9 @@
       if (!LUX) line(L.x1 + 0.5, 0, L.x1 + 0.5, bottom, C.sep);
       if (!LUX) line(0, bottom + 0.5, L.W, bottom + 0.5, C.sep);
       ctx.font = font; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillStyle = C.soft;
-      const held = LUX ? (S.held || []).concat(fr.last ? [{ lv: null, y: fr.last.y }] : []) : [];
-      for (const { lv, y } of S.held && LUX ? S.held : []) if (lv) { ctx.fillStyle = UI.cssVar(LEVELS[lv.kind]); ctx.fillRect(L.x1 + 2, y - 5, 2.5, 10); ctx.fillStyle = C.ink; ctx.fillText(lv.label + " " + F.px(lv.px, 0), L.x1 + 8, y + 0.5); }
+      const over = LUX && !S.keyed && S.cross && S.cross.i >= fr.i0 && S.cross.i < fr.i1 && S.cross.y !== null && S.cross.y >= L.price.y0 && S.cross.y <= L.price.y1 ? S.cross.y : null, under = (y) => over !== null && Math.abs(y - over) < 15;
+      const held = LUX ? (S.held || []).concat(fr.last ? [{ lv: null, y: fr.last.y }] : [], over === null ? [] : [{ lv: null, y: over }]) : [];
+      for (const { lv, y } of S.held && LUX ? S.held : []) if (lv && !under(y)) { ctx.fillStyle = UI.cssVar(LEVELS[lv.kind]); ctx.fillRect(L.x1 + 2, y - 5, 2.5, 10); ctx.fillStyle = C.ink; ctx.fillText(lv.label + " " + F.px(lv.px, 0), L.x1 + 8, y + 0.5); }
       ctx.fillStyle = C.soft;
       for (const t of fr.yTicks) if (!held.some((q) => Math.abs(t.y - q.y) < 14)) ctx.fillText(F.px(t.v, LUX && t.v >= 10 && Number.isInteger(t.v) ? 0 : fr.dp), L.x1 + 6, t.y + 0.5);
       ctx.textAlign = "center";
@@ -513,7 +515,7 @@
       let cp = null;
       if (at !== null) {
         const x = Math.round(L.x0 + (at + 0.5 - S.view.from) * fr.px) + 0.5, card = LUX ? UI.cssVar("--lx-ink") : C.soft, on = LUX ? UI.cssVar("--lx-solid") : C.ground;
-        line(x, 0, x, bottom, C.soft, [4, 4]);
+        line(x, LUX ? L.price.y0 : 0, x, bottom, C.soft, [4, 4]);
         if (!S.keyed && S.cross.y !== null && S.cross.y >= L.price.y0 && S.cross.y <= L.price.y1) {
           const v = fr.dom[1] - ((S.cross.y - L.price.y0) / (L.price.y1 - L.price.y0)) * (fr.dom[1] - fr.dom[0]);
           cp = v;
@@ -523,7 +525,7 @@
         const text = b.unit === "day" ? dayText(b.t[at]) : F.time(b.t[at] * 1000, false) || "";
         ctx.font = font;
         const tw = ctx.measureText(text).width + 12, tx = Math.min(L.x1 - tw / 2, Math.max(tw / 2, x));
-        ctx.fillStyle = card; ctx.fillRect(tx - tw / 2, bottom + 2, tw, GEO.FOOT - 4);
+        ctx.fillStyle = card; slab(tx - tw / 2, bottom + 2, tw, GEO.FOOT - 4);
         ctx.fillStyle = on; ctx.textAlign = "center"; ctx.fillText(text, tx, bottom + GEO.FOOT / 2 + 1);
       }
       readout(shownAt);
