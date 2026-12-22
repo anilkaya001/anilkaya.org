@@ -125,6 +125,10 @@ async function markets(o, p = PAY, pick = "ES") {
   bad.that(head.includes(pick) && /\b[A-Z][a-z]{2} 20\d{2}\b/.test(head) && head.endsWith("close of " + day(x.last[0])), "the pane names the contract with its full year and its close: " + head);
   bad.is([facts["Typical day"], facts["Today against it"], facts["21 sessions"], facts["63 sessions"], facts["Below its high"], facts.Volatility, facts["Contracts traded"]],
     ["\u00b1" + pct(x.rv21 / Math.sqrt(252), 2), px(Math.abs(x.chg1 / (x.rv21 / Math.sqrt(252))), 1) + "\u00d7", pct(last / c[c.length - 22] - 1, 1, true), pct(last / c[0] - 1, 1, true), pct(1 - last / hi, 1), pct(x.rv21, 1), num(x.volume)], "the picked instrument's facts are the payload's");
+  const ends = wanted(p).flatMap((g) => g[1]).filter((q) => q[2].status === "ok").map(([k, , q]) => ({ k, v: q.last[1] / q.spark[0][1] - 1 })).sort((a, b) => a.v - b.v), did = (q) => (q.v < 0 ? " lost " : " gained ") + pct(Math.abs(q.v), 1), said = await o.page.textContent("#mcSay .bx-say-t");
+  const against = { USDJPY: "yen", USDCHF: "franc", USDCAD: "Canadian dollar", USDCNY: "yuan", USDTRY: "lira" }, full = (q) => "the dollar" + did(q) + " on the " + against[q.k], worded = said.slice("Over 63 sessions ".length, -1).split("; ");
+  bad.that(said.startsWith("Over 63 sessions ") && worded.length === 2, "the sentence names both ends of 63 sessions: " + said);
+  [ends[0], ends[ends.length - 1]].forEach((q, i) => bad.that(q.k.startsWith("USD") ? [full(q), q.k + did(q)].includes(worded[i]) : String(worded[i]).endsWith(did(q)) && String(worded[i]).toLowerCase().replace(/^the /, "").startsWith(NAME[q.k].toLowerCase()), `${i ? "the largest gain" : "the largest loss"} is told as the reader would say it: ${worded[i]} for ${q.k} ${q.v.toFixed(4)}`));
   const contracts = await svgText(o.page, "#mcCtrB"), pts = p.futures.curves.ES.points;
   bad.that(contracts.includes(pct(pts[pts.length - 1][2] / pts[0][2] - 1, 1, true)), "the contract curve ends at the last contract against the first");
   bad.that(contracts.filter((t) => /^[A-Z][a-z]{2} /.test(t)).every((t) => /^[A-Z][a-z]{2} \u2019\d{2}$/.test(t)) && contracts.some((t) => /\u2019/.test(t)), "a contract's month and year cannot be read as a day: " + contracts.filter((t) => /^[A-Z][a-z]{2} /.test(t)).join(" | "));
@@ -248,6 +252,13 @@ eq(await judged(HOLD.economy, {}, { payload: old }), [], "a series last read yea
 eq(await judged(HOLD.economy, {}, { payload: points }), [], "a rate changes in points");
 eq(await judged(HOLD.markets, {}, { payload: cut }), [], "a contract stored with a two-digit year is written in full");
 eq(await judged(HOLD.seasons, {}, { payload: few }), [], "a fund with too few years shows no share");
+async function told(o) {
+  const bad = new Bad(), rows = (await tableOf(o.page, "#mcSeaB")).map((r) => r.t.parts.filter(Boolean));
+  bad.that(rows.length > 9 && rows.every((r) => r.length === 2 && r[1] !== r[0]), "each fund's name stands under its ticker: " + JSON.stringify(rows.filter((r) => r.length !== 2).slice(0, 3)));
+  bad.is(await o.page.evaluate(() => [...document.querySelectorAll("#mcSeaB .lx-tb .lx-tr")].every((r) => { const a = r.querySelector(".lx-tk").getBoundingClientRect(), b = r.querySelector(".lx-tf").getBoundingClientRect(), q = r.getBoundingClientRect(); return b.top >= a.bottom - 1 && b.bottom <= q.bottom && Math.abs(a.left - b.left) < 1; })), true, "in the row, on one edge with it");
+  return bad.list;
+}
+eq(await judged([{ size: "m" }, "odds", told]), [], "a phone names each fund");
 
 async function tabsHold(o) {
   const bad = new Bad(), { page } = o, at = () => page.evaluate(() => ({ on: document.querySelector('#mcTabs [aria-selected="true"]').dataset.v, focus: document.activeElement.dataset.v || null, hash: location.hash }));
@@ -398,6 +409,9 @@ const PLANTS = [
   ["the zone named Eastern", HOLD.calendar, { [UI]: [['(zone === false ? "" : " TRT")', '(zone === false ? "" : " ET")']] }],
   ["a release an hour off", HOLD.calendar, { [PAGE]: [['f: (n, r) => put(n, F.time(r.at, false)) },', 'f: (n, r) => put(n, F.time(Date.parse(r.at) - 36e5, false)) },']] }],
   ["two readings of one release on two rows", HOLD.calendar, { [HELP]: [['name = tidy(String(r.event).replace(RATE, ""))', "name = tidy(String(r.event))"]] }],
+  ["a phone's funds by ticker alone", [{ size: "m" }, "odds", told], { [HELP]: [["n.classList.add(\"is-over\"); T.cell.name(o).f(n, r, c);", "T.cell.name({ ...o, firm: false }).f(n, r, c);"]] }],
+  ["the dollar's gain told as the other currency's", HOLD.markets, { [PAGE]: [["\"the dollar\" + went(r) + \" on \" + SAID[r.k].replace(\"Swiss \", \"\")", "SAID[r.k] + went(r)"]] }],
+  ["a loss told as a gain", HOLD.markets, { [PAGE]: [["(r.q1 < 0 ? \" lost \" : \" gained \")", "(r.q1 < 1 ? \" gained \" : \" lost \")"]] }],
   ["a sentence about the yen when the euro moved most", HOLD.answer, { [PAGE]: [["Math.abs(y.z) - Math.abs(x.z))[0]", "Math.abs(x.z) - Math.abs(y.z))[0]"]] }],
   ["a rate change printed as a relative percent", HOLD.economy, { [PAGE]: [['pt = /percent/i.test(x.unit || "")', "pt = false"]] }, { payload: points }],
   ["an old reading shown as current", HOLD.economy, { [PAGE]: [["OLD_DAYS = 400", "OLD_DAYS = 4000"]] }, { payload: old }],

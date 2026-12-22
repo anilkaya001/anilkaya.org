@@ -69,12 +69,12 @@
     field.setAttribute("aria-label", "Fails against volume: the " + rows.length + " names with the largest share of a day. " + failSaid(rows[0]) + ". Arrow keys go through them.");
     L.stage(field, drawField);
     kin.set(bySector());
-    B.rest($("poFtM"), B.flow() ? "dollars across, share of a day up" : "across: dollars failed; up: share of an average day; the " + rows.length + " largest of " + F.int(S.P.shorts.ftd.names));
+    B.rest($("poFtM"), !B.roomy() ? "dollars across, share of a day up" : "across: dollars failed; up: share of an average day; the " + rows.length + " largest of " + F.int(S.P.shorts.ftd.names));
   }
 
   const failCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    cell.name({ min: 96, firm: false }),
-    { k: "q", t: "Shares", min: 64, f: B.stacked((r) => ({ a: F.num(r.q), b: F.day(r.date) })) },
+    B.under({ min: 96 }),
+    { k: "q", t: "Shares", min: 60, f: B.stacked((r) => ({ a: F.num(r.q), b: F.day(r.date) })) },
     { k: "v", t: "Value", min: 58, f: (n, r) => put(n, known(r.notional) ? F.money(r.notional) : null) },
     { k: "p", t: "Of a day", min: 52, f: (n, r) => put(n, F.pct(r.share, 1)) },
   ] : [
@@ -86,8 +86,8 @@
     cell.share((r) => ({ v: r.share / Math.max(...tops().fails.map((q) => q.share)), text: F.pct(r.share, 1), said: "Shares failed over the shares traded on an average day" }), { k: "p", t: "Of a day", said: "Shares failed over an average day's volume", min: 112, w: "minmax(112px, 0.6fr)", by: (r) => r.share, room: 52 }),
   ]);
   const soldCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    cell.name({ min: 96, firm: false }),
-    cell.share((r) => ({ v: r.ratio, mark: 0.5, said: "Sold short over volume; the tick is half" }), { k: "p", t: "Last day", min: 108, w: "minmax(108px, 1fr)", room: 52 }),
+    B.under({ min: 110 }),
+    cell.share((r) => ({ v: r.ratio, mark: 0.5, said: "Sold short over volume; the tick is half" }), { k: "p", t: "Last day", min: 108, w: "minmax(108px, 0.8fr)", room: 52 }),
     { k: "a", t: "Ten days", min: 56, f: (n, r) => put(n, known(r.ratio10) ? F.pct(r.ratio10, 0) : null) },
   ] : [
     cell.name({ min: 128, fr: 1 }),

@@ -67,7 +67,7 @@
   const grouped = (rows, brief) => GROUPS.flatMap(([g, title]) => { const own = rows.filter((r) => r.g === g); return own.length ? [{ band: title, note: noteOf(g, own, brief), g }, ...own] : []; });
 
   function nameCell(n, r, c) {
-    const code = r.name === r.k ? "" : c.w >= 170 && r.sub ? r.k + MID + r.sub : r.name.length * 5.8 + 10 + r.k.length * 7.6 <= c.w ? r.k : "", key = r.name + "|" + code;
+    const code = r.name === r.k ? "" : c.w >= 170 && r.sub ? r.k + MID + r.sub : (r.name.length * 5.8 + r.k.length * 7.6) * (B.flow() ? 1.04 : 1) + 10 <= c.w ? r.k : "", key = r.name + "|" + code;
     if (n.bxK === key) return;
     n.bxK = key;
     n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk" }, r.name), code ? h("small", { class: "lx-tf" }, code) : null].filter(Boolean));
@@ -385,8 +385,9 @@
     if (S.view === "markets") {
       const got = S.rows.filter((r) => known(r.q1)).sort((a, b) => a.q1 - b.q1);
       if (got.length < 2) return "Too few series were read tonight.";
-      const a = got[0], b = got[got.length - 1], one = (r) => (r.g === "fx" ? r.k : SAID[r.k]);
-      return "Over 63 sessions " + one(a) + " moved " + F.pct(a.q1, 1, true) + " and " + one(b) + " " + F.pct(b.q1, 1, true) + ".";
+      const a = got[0], b = got[got.length - 1], went = (r) => (r.q1 < 0 ? " lost " : " gained ") + F.pct(Math.abs(r.q1), 1), told = (r) => (/^USD/.test(r.k) ? "the dollar" + went(r) + " on " + SAID[r.k].replace("Swiss ", "") : SAID[r.k] + went(r)), brief = (r) => (r.g === "fx" ? r.k : SAID[r.k]) + went(r);
+      const line = (say) => "Over 63 sessions " + say(a) + "; " + say(b) + ".", full = line(told);
+      return full.split(" ").length > 14 || (B.flow() && full.length > 72) ? line(brief) : full;
     }
     if (S.view === "odds") {
       const m = S.macro.seasonality, rows = m && m.funds && Array.isArray(m.funds.this) ? m.funds.this.filter((r) => known(r[2])) : [], mo = String(S.macro.sessionDate || S.macro.session || "").slice(0, 10);
