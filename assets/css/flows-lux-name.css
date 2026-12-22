@@ -70,7 +70,7 @@
 .flows-body[data-lux="1"] .ln-cited { display: block; flex: none; margin: 0; padding: 4px 0 0; border-top: 1px solid var(--sep); list-style: none; }
 .flows-body[data-lux="1"] .ln-cited li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 8px; height: 22px; color: var(--label-2); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .ln-cited li[hidden], .flows-body[data-lux="1"] .ln-cited[hidden], .flows-body[data-lux="1"] .ln-s[hidden], .flows-body[data-lux="1"] .ft-claims > li[hidden] { display: none; }
-.flows-body[data-lux="1"] .ft-conv { font: var(--lx-f-micro); }
+.flows-body[data-lux="1"] .ft-rail-cv { font: var(--lx-f-micro); }
 .flows-body[data-lux="1"] .ln-cited i { color: var(--label-3); font: var(--lx-f-micro); }
 .flows-body[data-lux="1"] .ln-cited li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flows-body[data-lux="1"] .ln-cited b { color: var(--label-1); font: 500 12px / 1 var(--font-text); font-variant-numeric: tabular-nums; }

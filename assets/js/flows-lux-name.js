@@ -645,7 +645,8 @@
   let watched = null;
   function fitReading(rail) {
     if (watched !== rail && window.MutationObserver) { watched = rail; new MutationObserver(() => fitReading(rail)).observe(rail, { childList: true }); }
-    const ol = rail.querySelector(".ft-claims"), table = rail.querySelector(".ln-cited"), desk = matchMedia("(min-width: 900px)").matches;
+    const ol = rail.querySelector(".ft-claims"), table = rail.querySelector(".ln-cited"), desk = matchMedia("(min-width: 900px)").matches, by = rail.querySelector(".ft-rail-cv:not([title])");
+    if (by && /dealers long calls, short puts/i.test(by.textContent)) { by.title = by.textContent; by.textContent = "Dealers long calls, short puts, by the feed\u2019s convention."; }
     if (!ol || !rail.clientHeight) return;
     const items = [...ol.children], rows = table ? [...table.children] : [], says = items.map((li) => [...li.querySelectorAll(".ln-s")]), open = items.map((li) => !!li.firstElementChild.dataset.open);
     for (const n of items.concat(rows, says.flat())) n.hidden = false;

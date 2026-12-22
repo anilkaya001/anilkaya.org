@@ -104,7 +104,7 @@
 
   function impliedOf(input) {
     const m = input.implied;
-    if (!m || pos(m.move) === null) return { why: (m && m.why) || "The card carries no implied move for the nearest expiry." };
+    if (!m || pos(m.move) === null) return { why: (m && m.why) || "The card carries no implied move." };
     return { move: Number(m.move), low: num(m.low), high: num(m.high), rule: typeof m.rule === "string" ? m.rule : null, asOf: m.asOf || null };
   }
 
@@ -229,12 +229,12 @@
       h("div", { class: "ft-ml-h" }, h("h3", { id: "ftMlImplied" }, "The options market's own number"),
         info("the options market's number", () => ({
           title: "The options market's own number",
-          lead: "What the nearest expiry's options charge for a move, as the feed quotes it. It is a price set by traders, not a forecast made here.",
-          facts: [["Move", im.move === undefined ? null : "±" + pctText(im.move)], ["Expiry", im.rule || null], ["Read", im.asOf ? F.day(im.asOf) : null]],
+          lead: "What the options charge for a move over the span named, as the feed quotes it. It is a price set by traders, not a forecast made here.",
+          facts: [["Move", im.move === undefined ? null : "±" + pctText(im.move)], ["Span", im.rule || null], ["Read", im.asOf ? F.day(im.asOf) : null]],
         }))));
     if (im.move === undefined) { box.append(why(im.why)); return box; }
     box.append(
-      h("p", { class: "ft-ml-big" }, "±" + pctText(im.move), h("span", { class: "ft-ml-cap" }, " to " + (im.rule || "the nearest expiry"))),
+      h("p", { class: "ft-ml-big" }, "±" + pctText(im.move), h("span", { class: "ft-ml-cap" }, " over " + (im.rule || "a span the feed does not state"))),
       im.low !== null && im.high !== null ? h("p", { class: "ft-ml-cap" }, "That prices " + usd(im.low) + " to " + usd(im.high) + (m.spot === null ? "" : " around " + usd(m.spot)) + ". It is the market's number, not a forecast of where the price goes.") : h("p", { class: "ft-ml-cap" }, "It is the market's number, not a forecast of where the price goes."));
     return box;
   }
@@ -345,8 +345,8 @@
     return {
       ticker: card.ticker, spot: raw.spot, asOf: card.sessionDate || null, closes: raw.closes,
       breaks: ctx && Array.isArray(ctx.breaks) ? ctx.breaks.map((b) => b && b.date).filter(isoDay) : [],
-      implied: pm && num(pm.movePerc) !== null ? { move: pm.movePerc, low: pm.low, high: pm.high, rule: pm.horizonRule, asOf: pm.asOf || card.sessionDate }
-        : { why: pm ? "The feed quoted no implied move for the nearest end-of-week expiry on this card." : "The card carries no priced move." },
+      implied: pm && num(pm.movePerc) !== null ? { move: pm.movePerc, low: pm.low, high: pm.high, rule: pm.horizonDays === undefined ? "the next 30 days" : pm.horizonRule, asOf: pm.asOf || card.sessionDate }
+        : { why: pm ? "The feed quoted no implied move on this card." : "The card carries no priced move." },
       report: nx ? { d: nx.d, sessions: nx.sessions, when: nx.when, confirmed: nx.confirmed, em: E.impliedNext ? E.impliedNext.em : null } : gate ? { d: gate, sessions: null, gate: true } : null,
       reportWhy: E ? "No upcoming report on the calendar." : "The card carries no earnings record for this name.",
     };

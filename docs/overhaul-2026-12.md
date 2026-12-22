@@ -70,7 +70,8 @@ The daily ceiling of 30,000 neurons stands. No reader's list, question or positi
 
 | Part | Branch | State |
 |---|---|---|
-| Design, reading, live note, plain names | `claude/ov-lux` | Joined, on release 2.74.2. |
+| Reading, live note, plain names | `claude/flows-plain-neuron` | Release 2.75.0. |
+| Design | `claude/ov-lux` | Joined with the above, on release 2.74.2. |
 | Every page in the new design | `claude/ov-p-home`, `-name`, `-market`, `-macro`, `-tools`, `-shell` | Being built, each then reviewed. |
 | Pressure field | `claude/ov-press` | Built, under review. |
 | Why it moved, days like this one | `claude/ov-days` | Being built. |
@@ -80,4 +81,4 @@ The daily ceiling of 30,000 neurons stands. No reader's list, question or positi
 | Day in a minute, standing questions | `claude/ov-min`, `claude/ov-stand` | Built. They join once Home and the Screener are final. |
 | Workspace: panes a reader arranges | none yet | Specified. |
 
-Order of release: 2.75.0 is the design for every member with the reading, the live note and plain names. The instruments follow in groups: the name page, finding, the bar, the reader's own view and Book, then the workspace. A performance release then gives each page only the styles it uses.
+Order of release: 2.75.0 is the reading, the live note and plain names, which do not depend on the design. The design for every member is next. The instruments follow in groups: the name page, finding, the bar, the reader's own view and Book, then the workspace. A performance release then gives each page only the styles it uses.
