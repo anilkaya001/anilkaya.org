@@ -13,7 +13,7 @@ from scipy import stats
 from scipy.spatial.distance import cdist
 from sklearn.covariance import ledoit_wolf
 
-CASES, BAR, NEAR, GAP, HORIZONS, BLOCK, FDR = 12, 0.75, 3, 6, (1, 5, 10), 36, 0.1
+CASES, BAR, NEAR, GAP, HORIZONS, BLOCK, FDR = 12, 0.75, 3, 6, (1, 5, 10), 30, 0.1
 YEAR, WARM, WARM_FLOW, WEEK, MONTH, HIGH, CLIP = 252, 63, 42, 5, 21, 63, 4.0
 MIN_WORTH, MIN_SESSIONS, MIN_SHARE, LEVEL = 5, 100, 0.8, 0.05
 MEASURES = ("r1", "r5", "r21", "vol", "high", "gamma", "premium", "putcall")
@@ -211,7 +211,7 @@ def reference(w):
         "cases": [{"day": w["days"][el[e]], "weight": float(weight[k]), "state": [number(v) for v in X[:, el[e]]],
                    "ahead": [float(ways[e, MONTH + h]) for h in HORIZONS],
                    "change": [w["closes"][el[e] + h] / w["closes"][el[e]] - 1 for h in HORIZONS]} for k, e in enumerate(picks)],
-        "near": [{"day": w["days"][el[e]], "far": float(math.sqrt(d2[e] / (2 * p))), "counted": e in picks, "change": [w["closes"][el[e] + h] / w["closes"][el[e]] - 1 for h in HORIZONS]} for e in closest],
+        "near": [{"day": w["days"][el[e]], "far": float(math.sqrt(d2[e] / (2 * p))), "counted": e in picks, "why": None if e in picks else "far" if d2[e] >= bar else "beside" if min(abs(el[e] - el[c]) for c in picks) < GAP else "missed", "change": [w["closes"][el[e] + h] / w["closes"][el[e]] - 1 for h in HORIZONS]} for e in closest],
         "year": [[float(ways[e, MONTH + h]) for e in range(len(el))] for h in HORIZONS],
         "worth": [worth(where[picks], weight, h) if picks else 0.0 for h in HORIZONS],
         "usual": [float(np.median(ways[:, MONTH + h])) for h in HORIZONS],

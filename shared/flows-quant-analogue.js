@@ -6,7 +6,7 @@ export const ANALOGUE = Object.freeze({
   NEAR: 3,
   GAP: 6,
   HORIZONS: Object.freeze([1, 5, 10]),
-  BLOCK: 36,
+  BLOCK: 30,
   LEVEL: 0.05,
   FDR: 0.1,
   YEAR: 252,
@@ -217,29 +217,58 @@ export function orders(n) {
   return out;
 }
 
-export function blockTest(R, picks, w, { block = ANALOGUE.BLOCK } = {}) {
-  const m = R[0].length, J = R.length, nb = Math.max(2, Math.round(m / block)), all = orders(nb);
-  const cut = Array.from({ length: nb + 1 }, (_, i) => Math.round((i * m) / nb)), of = new Int32Array(m);
-  for (let b = 0; b < nb; b++) of.fill(b, cut[b], cut[b + 1]);
-  const total = w.reduce((a, b) => a + b, 0), N = all.length * m, D = new Float64Array(J * N), start = new Int32Array(nb), mean = new Float64Array(J), sd = new Float64Array(J);
-  let q = 0;
-  for (const order of all) {
-    for (let i = 0, c = 0; i < nb; i++) { const b = order[i]; start[b] = c; c += cut[b + 1] - cut[b]; }
-    for (let shift = 0; shift < m; shift++, q++) {
-      for (let i = 0; i < picks.length; i++) {
-        const x = (picks[i] + shift) % m, b = of[x], y = start[b] + x - cut[b];
-        for (let j = 0; j < J; j++) D[q * J + j] += (w[i] * R[j][y]) / total;
-      }
-      for (let j = 0; j < J; j++) mean[j] += D[q * J + j] / N;
+export function nth(values, k) {
+  const v = values.slice();
+  let a = 0, b = v.length - 1;
+  while (a < b) {
+    const x = v[(a + b) >> 1];
+    let i = a, j = b;
+    while (i <= j) {
+      while (v[i] < x) i++;
+      while (v[j] > x) j--;
+      if (i <= j) { const t = v[i]; v[i] = v[j]; v[j] = t; i++; j--; }
     }
+    if (k <= j) b = j; else if (k >= i) a = i; else break;
   }
-  for (q = 0; q < N; q++) for (let j = 0; j < J; j++) sd[j] += (D[q * J + j] - mean[j]) ** 2 / N;
-  const top = new Float64Array(N);
-  for (let j = 0; j < J; j++) sd[j] = Math.sqrt(sd[j]);
-  for (q = 0; q < N; q++) for (let j = 0; j < J; j++) if (sd[j] > 0) top[q] = Math.max(top[q], Math.abs(D[q * J + j] - mean[j]) / sd[j]);
-  const share = (z) => { let c = 0; for (const v of top) if (v >= z - 1e-12) c++; return c / N; };
-  const stat = Array.from({ length: J }, (_, j) => D[j]), z = stat.map((v, j) => (sd[j] > 0 ? (v - mean[j]) / sd[j] : 0));
-  const p = share(top[0]), edge = top.slice().sort()[N - 1 - Math.floor(ANALOGUE.LEVEL * N)];
+  return v[k];
+}
+
+export function blockTest(R, picks, w, { block = ANALOGUE.BLOCK } = {}) {
+  const m = R[0].length, J = R.length, nb = Math.max(2, Math.round(m / block)), all = orders(nb), N = all.length * m, total = w.reduce((a, b) => a + b, 0);
+  const cut = Array.from({ length: nb + 1 }, (_, i) => Math.round((i * m) / nb)), of = new Int32Array(m), held = Array.from({ length: nb }, () => new Map()), D = R.map(() => new Float64Array(N));
+  for (let b = 0; b < nb; b++) of.fill(b, cut[b], cut[b + 1]);
+  const laid = (b, start) => {
+    const out = R.map(() => new Float64Array(m));
+    for (let shift = 0; shift < m; shift++) for (let i = 0; i < picks.length; i++) {
+      const x = (picks[i] + shift) % m;
+      if (of[x] === b) for (let j = 0; j < J; j++) out[j][shift] += (w[i] * R[j][start + x - cut[b]]) / total;
+    }
+    return out;
+  };
+  all.forEach((order, k) => {
+    let start = 0;
+    for (const b of order) {
+      if (!held[b].has(start)) held[b].set(start, laid(b, start));
+      const add = held[b].get(start);
+      for (let j = 0; j < J; j++) { const to = D[j], from = add[j]; for (let shift = 0, q = k * m; shift < m; shift++, q++) to[q] += from[shift]; }
+      start += cut[b + 1] - cut[b];
+    }
+  });
+  const mean = new Float64Array(J), sd = new Float64Array(J), top = new Float64Array(N);
+  for (let j = 0; j < J; j++) {
+    const v = D[j];
+    let c = 0, s = 0;
+    for (let q = 0; q < N; q++) c += v[q];
+    c /= N;
+    for (let q = 0; q < N; q++) s += (v[q] - c) * (v[q] - c);
+    s = Math.sqrt(s / N);
+    mean[j] = c;
+    sd[j] = s;
+    if (s > 0) for (let q = 0; q < N; q++) { const z = Math.abs(v[q] - c) / s; if (z > top[q]) top[q] = z; }
+  }
+  const share = (z) => { let c = 0; for (let q = 0; q < N; q++) if (top[q] >= z - 1e-12) c++; return c / N; };
+  const stat = D.map((v) => v[0]), z = stat.map((v, j) => (sd[j] > 0 ? (v - mean[j]) / sd[j] : 0));
+  const p = share(top[0]), edge = nth(top, N - 1 - Math.floor(ANALOGUE.LEVEL * N));
   return { stat, z, arrangements: N, each: z.map((v) => share(Math.abs(v))), p, band: stat.map((_, j) => [mean[j] - edge * sd[j], mean[j] + edge * sd[j]]) };
 }
 
@@ -272,6 +301,7 @@ export function analogue(input, { at = input.days.length - 1 } = {}) {
   const path = (i, from, to) => { const out = []; for (let k = from; k <= to; k++) out.push((S.L[i + k] - S.L[i]) / day[i]); return out; };
   const state = (i) => X.map((c) => c[i]), scaled = (i) => MEASURES.map((_, j) => (used.includes(j) ? cols[used.indexOf(j)][i] : null));
   const Y = A.HORIZONS.map((h) => Float64Array.from(el, (i) => (S.L[i + h] - S.L[i]) / day[i])), worth = A.HORIZONS.map((h) => worthOf(when, w, h));
+  const beside = (e) => when.some((i) => Math.abs(i - el[e]) < A.GAP);
   const told = (e) => ({
     i: el[e], day: S.days[el[e]], far: Math.sqrt(d2[e] / (2 * p)), state: state(el[e]), scaled: scaled(el[e]), typical: day[el[e]],
     path: path(el[e], -A.MONTH, HMAX), ahead: A.HORIZONS.map((h, j) => Y[j][e]),
@@ -283,7 +313,7 @@ export function analogue(input, { at = input.days.length - 1 } = {}) {
     today: { day: S.days[T], state: state(T), scaled: scaled(T), path: path(T, -A.MONTH, 0) },
     fan: BANDS.map((q) => step.map((s) => quantileSorted(s, q))),
     cases: picks.map((e, k) => ({ ...told(e), weight: w[k] })),
-    near: Array.from(d2, (_, e) => e).sort((a, b) => d2[a] - d2[b] || el[b] - el[a]).slice(0, A.NEAR).map((e) => ({ ...told(e), counted: picks.includes(e) })),
+    near: Array.from(d2, (_, e) => e).sort((a, b) => d2[a] - d2[b] || el[b] - el[a]).slice(0, A.NEAR).map((e) => { const counted = picks.includes(e); return { ...told(e), counted, why: counted ? null : d2[e] < bar && beside(e) ? "beside" : "far" }; }),
     year: Y.map((v) => Array.from(v)),
     worth,
     usual: A.HORIZONS.map((h) => quantileSorted(step[A.MONTH + h], 0.5)),
@@ -323,17 +353,25 @@ export function sessionsOf(card, hist = null) {
   return out;
 }
 
-export function reactionDays(days, events) {
-  const out = new Set(), first = (d) => { const i = days.findIndex((x) => x >= d); return i < 0 ? null : i; };
+export function reactionsOf(days, events) {
+  const out = new Map(), first = (d) => { const i = days.findIndex((x) => x >= d); return i < 0 ? null : i; };
   for (const e of Array.isArray(events) ? events : []) {
     if (!Array.isArray(e) || !isDay(e[0]) || !days.length || e[0] < days[0]) continue;
     const i = first(e[0]), late = /^(postmarket|amc)$/i.test(String(e[1])), early = /^(premarket|bmo)$/i.test(String(e[1]));
     if (i === null) continue;
     const next = days[i] === e[0] ? i + 1 : i;
-    if (!late) out.add(days[i]);
-    if (!early && next < days.length) out.add(days[next]);
+    if (!late) out.set(days[i], e[0]);
+    if (!early && next < days.length) out.set(days[next], e[0]);
   }
-  return [...out].sort();
+  return [...out].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([on, said]) => ({ on, said }));
+}
+
+export const reactionDays = (days, events) => reactionsOf(days, events).map((r) => r.on);
+
+export function reportAhead(days, i, reactions, most = HMAX) {
+  const at = new Map((Array.isArray(reactions) ? reactions : []).map((r) => [r.on, r.said]));
+  for (let k = 1; k <= most && i + k < days.length; k++) if (at.has(days[i + k])) return { after: k, on: days[i + k], said: at.get(days[i + k]) };
+  return null;
 }
 
 export function windowsOf({ days, closes, breaks = [], reports = [] }, sessions) {

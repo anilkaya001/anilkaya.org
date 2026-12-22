@@ -1,1 +1,1 @@
-export { ANALOGUE, MEASURES, analogue, reactionDays, sessionsOf, windowsInside, windowsOf } from "./flows-quant-analogue.js";
+export { ANALOGUE, MEASURES, analogue, reactionsOf, reportAhead, sessionsOf, windowsInside, windowsOf } from "./flows-quant-analogue.js";

@@ -142,6 +142,8 @@
 .flows-body[data-lux="1"] .ls-kin i { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--white) calc(var(--w) * 100%), var(--fill-1) 0); }
 .flows-body[data-lux="1"] .ls-kin b { color: var(--label-2); font: var(--lx-f-label); text-align: right; font-variant-numeric: tabular-nums; }
 .flows-body[data-lux="1"] .ls-none .ui-btn { margin-left: 10px; }
+.flows-body[data-lux="1"] .ls-load { min-height: 200px; }
+.flows-body[data-lux="1"] .ls-load .ui-defer ~ .ls-none { display: none; }
 
 .flows-body[data-lux="1"] .ls-net { position: relative; height: calc(var(--sr) - 262px); min-height: 280px; }
 .flows-body[data-lux="1"] .ls-net[data-list] { display: grid; gap: 14px; height: auto; min-height: 0; }

@@ -3,7 +3,7 @@ import { businessDays, hansen, w1Garch } from "../truth/worlds.mjs";
 
 export const SESSIONS = 251;
 export const TYPICAL = 0.018;
-export const AMONG = 0.1 / 76;
+export const AMONG = 0.1 / 800;
 
 const t5 = hansen(5, 0);
 

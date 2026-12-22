@@ -799,13 +799,18 @@
   }
 
   const skin = (m) => { m.classList.add("ls", "is-skin"); return true; };
-  const LAZY = { "m-movelab": "movelab", "m-network": "network", "m-days": "days" };
+  const LAZY = { "m-movelab": ["movelab", "Move lab"], "m-network": ["network", "Flow network"], "m-days": ["days", "Days like this"] };
   const days = (m, x) => window.FlowsUI.daysLike.sheet(m, x, { frame });
   const PAINT = { "m-volmap": skin, "m-fin": skin, "m-private": skin, "m-movelab": movelab, "m-days": days, "m-network": network, "m-ideas": ideas, "m-worlds": worlds, "m-hedge": hedging, "m-tape": tape };
   function paint(id, m, x) {
-    const fn = PAINT[id];
+    const fn = PAINT[id], lazy = LAZY[id];
     if (!fn || !m || !x.card || !x.card.panels) return Promise.resolve(false);
-    return Promise.all([styled, LAZY[id] ? UI.defer(LAZY[id]) : null]).then(() => { if (!m.isConnected && !m.parentNode) return false; try { return fn(m, x) !== false; } catch (e) { console.error("flows-lux-sheets: " + id + " failed", e); return false; } });
+    const slot = lazy ? h("div", { class: "ls-load" }, h("p", { class: "ls-none" }, "Loading this view.")) : null, group = lazy ? UI.defer(lazy[0], { when: "now", el: slot, label: lazy[1] }) : null;
+    if (group) {
+      const late = setTimeout(() => styled.then(() => { if (!m.hasAttribute("data-dressing")) return; frame(m, { title: lazy[1], say: "", tools: null, body: [slot] }); m.removeAttribute("data-dressing"); }), 240);
+      group.then(() => clearTimeout(late));
+    }
+    return Promise.all([styled, group]).then(() => { if (!m.isConnected && !m.parentNode) return false; try { return fn(m, x) !== false; } catch (e) { console.error("flows-lux-sheets: " + id + " failed", e); return false; } });
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxSheets: Object.freeze({ gamma, paint, has: (id) => Object.prototype.hasOwnProperty.call(PAINT, id), model }) }));

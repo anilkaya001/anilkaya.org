@@ -2,7 +2,7 @@
   "use strict";
 
   const HORIZONS = Object.freeze([1, 5, 10]), GRID = 56, NEAR = 3, WANT = 5, LEAST = 3;
-  const GEO = Object.freeze({ TOP: 34, BOTTOM: 10, LEFT: 44, RIGHT: 6, DOT: 3.4, DOT_MOST: 5, HALF: 230, FOOT: 17, MONTH: 34 });
+  const GEO = Object.freeze({ TOP: 50, BOTTOM: 10, LEFT: 44, RIGHT: 6, DOT: 3.4, DOT_MOST: 5, HALF: 230, FOOT: 17, MONTH: 34, ROOM: 84 });
   const MEASURES = Object.freeze([
     ["r1", "1-session move", "its last session"], ["r5", "5-session move", "its last five sessions"], ["r21", "21-session move", "its last 21 sessions"], ["high", "From its 63-session high", "its distance from the high"],
     ["vol", "21-session volatility", "its volatility"], ["gamma", "Dealer gamma, place in its year", "dealer gamma"], ["premium", "Net premium", "net premium"], ["putcall", "Put to call volume", "put to call volume"],
@@ -45,14 +45,15 @@
     if (q.status === "unread" || !q.today) return { head: "This session cannot be compared.", lines: ["Its last 63 sessions hold a gap or a split."] };
     const day = F.day(q.today.day);
     if (q.status === "none") { const m = furthest(q); return { head: "No session since " + F.day(q.from) + " is close enough.", lines: [m ? "What sets " + day + " apart: " + m[2] + "." : null].filter(Boolean) }; }
-    return { head: "The " + many(q.cases.length, "nearest session") + " since " + F.day(q.from) + ".", lines: ["They count as " + many(Math.floor(Math.min(...q.worth) + 1e-9), "separate case") + "."] };
+    return { head: "The " + many(q.cases.length, "nearest session") + " since " + F.day(q.from) + ".", lines: ["Six or more apart; moves at today\u2019s typical day, " + F.pct(Math.expm1(q.typical), 1) + "."] };
   }
 
-  function finding(q, tonight, F) {
+  function finding(q, night, F) {
     if (q.status !== "ok") return null;
-    const mine = tonight && Array.isArray(tonight.mine) ? tonight.mine : null, count = !tonight ? null : tonight.named === 0 ? "None of tonight\u2019s " + tonight.read + " names carries one." : tonight.named + " of tonight\u2019s " + tonight.read + " names carr" + (tonight.named === 1 ? "ies" : "y") + " one" + (mine ? ", this one among them." : ".");
+    const read = night && night.day === q.today.day && night.read > 0 ? night : null, mine = read && Array.isArray(read.mine) ? read.mine : null;
+    const count = !read ? null : read.named === 0 ? "None of tonight\u2019s " + F.int(read.read) + " names carries one." : F.int(read.named) + " of tonight\u2019s " + F.int(read.read) + " names carr" + (read.named === 1 ? "ies" : "y") + " one" + (mine ? ", this one among them." : ".");
     if (mine) return { named: true, up: mine[1] === 1, horizon: mine[0], head: (mine[0] === 1 ? "The session" : "The " + mine[0] + " sessions") + " after ran " + (mine[1] === 1 ? "stronger" : "weaker") + " than an ordinary one.", count, p: "Chance alone does this " + F.pct(mine[2], 2) + " of the time." };
-    if (q.finding && tonight) return { named: false, head: "Not once " + tonight.read + " names are read together.", count, p: "By itself it would be: " + F.pct(q.p, 1) + " by chance." };
+    if (q.finding) return { named: false, head: read ? "A difference by itself, not once " + F.int(read.read) + " names are read together." : "A difference by itself, not yet read against tonight\u2019s other names.", count, p: "Chance alone does this " + F.pct(q.p, 1) + " of the time." };
     return { named: false, head: "No difference this year can show.", count, p: null };
   }
 
@@ -90,7 +91,7 @@
       const x = x0 + (j + 0.5) * wide, own = years[j], a = Math.min(...own), b = Math.max(...own), d = density(own, a, b), top = Math.max(...d.map((p) => p[1])), sorted = own.slice().sort((p, r) => p - r), m = sorted.length;
       return {
         n, x, half, implied: jaws[j], year: d.map(([v, w]) => [x + (w / top) * half, y(v)]), usual: m % 2 ? sorted[m >> 1] : (sorted[(m >> 1) - 1] + sorted[m >> 1]) / 2, middle: q.middle ? move(q.middle[n]) : null,
-        dots: swarm(near.map((v, i) => ({ y: y(v[j]), v: v[j], k: i, counted: shown[i].counted })), dot).map((p) => ({ ...p, x: x - 4.6 - dot - p.off })),
+        dots: swarm(near.map((v, i) => ({ y: y(v[j]), v: v[j], k: i, counted: shown[i].counted, weight: shown[i].counted ? shown[i].weight : null, report: Boolean(shown[i].report && shown[i].report.after <= n) })), dot).map((p) => ({ ...p, x: x - 4.6 - dot - p.off })),
       };
     });
     return { width, height, x0, x1, y0, y1, lo, hi, step, y, ticks, cols, shown, dot };
@@ -112,13 +113,16 @@
   }
 
   const place = (z) => clamp(0.5 + z / 8, 0, 1);
-  const spoken = (c, F) => F.day(c.day) + ": " + c.change.map((v, j) => F.pct(v, 1, true) + " after " + many(HORIZONS[j], "session").replace(/^1 session$/, "one session")).join(", ").replace(/, ([^,]*)$/, " and $1") + ".";
+  const spoken = (c, F) => F.day(c.day) + ": " + c.change.map((v, j) => F.pct(v, 1, true) + " after " + many(HORIZONS[j], "session").replace(/^1 session$/, "one session")).join(", ").replace(/, ([^,]*)$/, " and $1") + "." + (c.report ? " It crosses the " + F.day(c.report.said) + " report." : "");
   function berth(G, w, wide, from, to) {
     const x = G.x(w.at), y = G.y(w.move) + (w.move > 0 ? 9 : 1), hit = (a) => G.runs.some((r) => r.some((p, i) => { if (!i) return false; const q = r[i - 1], x0 = G.x(q.at), x1 = G.x(p.at), y0 = G.y(q.move), y1 = G.y(p.move); return x1 > a - 2 && x0 < a + wide + 2 && Math.max(y0, y1) > y - 10 && Math.min(y0, y1) < y + 3; }));
     return [[x + 7, "start", x + 7], [x - 7, "end", x - 7 - wide]].filter((s) => s[2] >= from && s[2] + wide <= to && !hit(s[2])).map((s) => ({ x: s[0], y, anchor: s[1] }))[0] || null;
   }
 
-  const aside = (c, F) => F.px(c.far, 2) + " \u00d7 the usual distance" + (c.counted ? "" : ", too far to count");
+  const LEFT = Object.freeze({ far: ", too far to count", beside: ", beside a counted one" });
+  const BELL = 0.6827;
+  const aside = (c, F) => F.px(c.far, 2) + " \u00d7 the usual distance" + (c.counted ? "" : LEFT[c.why] || ", not counted");
+  const marked = (list, days, reactions, ahead) => list.map((c) => ({ ...c, report: ahead(days, c.i, reactions) }));
   const window1 = (w, sd, F) => F.day(w.from) + " to " + F.day(w.to) + ": " + F.pct(w.move, 1, true) + ", " + (Math.abs(w.move) <= sd ? "inside" : "beyond") + (w.report ? ", with a report." : ".");
 
   function lack(q, hist, F) {
@@ -130,7 +134,7 @@
   }
 
   if (typeof document === "undefined") {
-    globalThis.__DaysTest = Object.freeze({ GEO, MEASURES, ORDER, HORIZONS, figure, impliedAt, opening, verdict, finding, density, swarm, halves, furthest, place, spoken, aside, lack, niceStep, sessionsShown, yearLine, window1, berth });
+    globalThis.__DaysTest = Object.freeze({ GEO, MEASURES, ORDER, HORIZONS, figure, impliedAt, opening, verdict, finding, density, swarm, halves, furthest, place, spoken, aside, marked, lack, niceStep, sessionsShown, yearLine, window1, berth });
     return;
   }
 
@@ -147,13 +151,14 @@
   const getJSON = (path) => fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => { if (!r.ok) throw new Error("status " + r.status); return r.json(); });
   const tonightOf = (t) => UI.defer("why").then(() => window.FlowsUI.tickerWhy.relations(t)).then((b) => (b && b.days) || null, () => null);
 
-  function readOf(x) {
+  function readOf(x, whole) {
     const Q = window.FlowsQuant && window.FlowsQuant.analogue;
     if (!Q || !x.card) return null;
-    const input = Q.sessionsOf(x.card, x.hist && !x.hist.failed ? x.hist : null), world = window.FlowsUI.luxSheets && window.FlowsUI.luxSheets.model.world, FQ = window.FlowsQuant;
+    const input = Q.sessionsOf(x.card, whole && x.hist && !x.hist.failed ? x.hist : null), world = window.FlowsUI.luxSheets && window.FlowsUI.luxSheets.model.world, FQ = window.FlowsQuant;
     const priced = !world || !x.eng ? [] : (x.eng.expiries || []).map((e) => { const w = world(x.eng, e, FQ); return w && fin(w.sdQ) && e.sessions >= LEAST ? { expiry: e.expiry, sessions: e.sessions, sd: w.sdQ } : null; }).filter(Boolean);
-    const E = x.cardX && x.cardX.earnings, reports = Q.reactionDays(input.days, E && E.events), next = E && E.next && fin(E.next.sessions) ? E.next.sessions : null;
-    return { Q, input, q: Q.analogue(input), priced, reports, next };
+    const E = x.cardX && x.cardX.earnings, moved = Q.reactionsOf(input.days, E && E.events), next = E && E.next && fin(E.next.sessions) ? E.next.sessions : null, q = whole ? Q.analogue(input) : null;
+    if (q && q.near) { q.near = marked(q.near, input.days, moved, Q.reportAhead); q.cases = marked(q.cases, input.days, moved, Q.reportAhead); }
+    return { Q, input, q, priced, reports: moved.map((r) => r.on), next };
   }
 
   const inside = (R, e) => R.Q.windowsInside({ ...R.input, reports: R.reports }, { sessions: e.sessions, move: e.sd });
@@ -172,15 +177,18 @@
       s("path", { class: "dy-year", d: smooth(c.year) + "L" + f1(c.x) + " " + f1(end[1]) + "L" + f1(c.x) + " " + f1(first[1]) + "Z", fill: grey }, svg);
       s("path", { class: "dy-axis", d: "M" + f1(c.x) + " " + f1(G.y0 - 6) + "V" + G.y1 }, svg);
       txt(c.x, 13, "+" + many(c.n, "session"), "lx-tx-1", "middle");
+      if (c.middle !== null) txt(c.x - 9, 31, F.pct(c.middle, 1, true), "lx-tx-1", "end");
+      txt(c.x + 9, 31, F.pct(c.usual, 1, true), "lx-tx-3");
       if (c.implied !== null) {
         const a = G.y(c.implied), b = G.y(-c.implied), x = c.x + c.half + 8;
+        if (c.half >= GEO.ROOM) txt(x + 1, 31, "\u00b1" + F.pct(c.implied, 1), "dy-tx-ice", "end");
         s("path", { class: "dy-jaw", d: "M" + f1(x - 6) + " " + f1(a) + "h6V" + f1(b) + "h-6" }, svg);
       }
       s("path", { class: "dy-usual", d: "M" + f1(c.x) + " " + f1(G.y(c.usual)) + "h" + f1(c.half * 0.92) }, svg);
       if (c.middle !== null) beam(svg, "M" + f1(c.x - c.half * 0.92) + " " + f1(G.y(c.middle)) + "H" + f1(c.x), { w: 1.8, k: 0.8, cap: "butt" });
     }
     const dots = s("g", { class: "dy-dots" }, svg), light = s("g", { class: "dy-lit", "aria-hidden": "true" }, svg);
-    for (const c of G.cols) for (const p of c.dots) s("circle", { class: "dy-dot", "data-counted": p.counted ? "1" : "0", "data-k": p.k, cx: f1(p.x), cy: f1(p.y), r: f1(G.dot - 0.4) }, dots);
+    for (const c of G.cols) for (const p of c.dots) s("circle", { class: "dy-dot", "data-counted": p.counted ? "1" : "0", "data-report": p.report ? "1" : null, "data-k": p.k, "fill-opacity": p.weight === null ? null : f1(0.3 + 0.7 * p.weight), cx: f1(p.x), cy: f1(p.y), r: f1(G.dot - 0.4) }, dots);
     api.light = () => {
       light.replaceChildren();
       const k = api.hover !== null ? api.hover : api.sel;
@@ -248,7 +256,7 @@
   }
 
   function sheet(m, x, K) {
-    const ticker = x.card.ticker, R = readOf(x), prev = VIEWS.get(m), title = "Days like this";
+    const ticker = x.card.ticker, R = readOf(x, true), prev = VIEWS.get(m), title = "Days like this";
     if (!R) return false;
     if (x.hist && x.hist.loading) { K.frame(m, { title, say: "Reading this name\u2019s year of sessions.", tools: null, body: [] }); return true; }
     const q = R.q, api = { read: R, sel: prev && prev.ticker === ticker ? prev.sel : null, hover: null, geo: null, light: () => {}, ticker, label: "" };
@@ -257,12 +265,12 @@
     let i = keep >= 0 ? keep : opening(list), tonight = null;
     const windows = () => (i < 0 ? null : inside(R, list[i])), headline = () => { const w = windows(); return w && w.share !== null ? sayPriced(list[i], w) : told.head; };
     const seg = list.length > 1 ? UI.segmented("Expiry", list.slice(0, 8).map((e) => ({ label: F.day(e.expiry), title: many(e.sessions, "session") })), (k) => { i = k; KEPT.set(key, list[k].expiry); figs(); f.say(null); }, i) : null;
-    const top = h("div", { class: "dy-top" }), pic = h("div", { class: "lx-plot dy-pic" }), row = h("div", { class: "dy-three" }), out = h("section", { class: "ls-p dy-what" }), state = h("section", { class: "ls-p dy-state" }), wh = h("header", { class: "ls-ph" }), wpic = h("div", { class: "lx-plot dy-wpic" }), win = h("section", { class: "dy-win", hidden: "" }, h("div", { class: "ls-p dy-win-in" }, wh, wpic));
-    const f = K.frame(m, { title, say: headline(), tools: seg, body: q.year ? [h("div", { class: "ls-c dy-l" }, h("section", { class: "ls-p dy-fill" }, h("header", { class: "ls-ph" }, h("h3", null, told.head.replace(/\.$/, "")), h("span", null, told.lines.join(" "))), pic, h("p", { class: "ls-key dy-keys" }, key3())), row), h("div", { class: "ls-c dy-r" }, top, win, out, state)]
+    const top = h("div", { class: "dy-top" }), pic = h("div", { class: "lx-plot dy-pic" }), sizes = h("table", { class: "visually-hidden" }), row = h("div", { class: "dy-three" }), out = h("section", { class: "ls-p dy-what" }), state = h("section", { class: "ls-p dy-state" }), wh = h("header", { class: "ls-ph" }), wpic = h("div", { class: "lx-plot dy-wpic" }), win = h("section", { class: "dy-win", hidden: "" }, h("div", { class: "ls-p dy-win-in" }, wh, wpic));
+    const f = K.frame(m, { title, say: headline(), tools: seg, body: q.year ? [h("div", { class: "ls-c dy-l" }, h("section", { class: "ls-p dy-fill" }, h("header", { class: "ls-ph" }, h("h3", null, told.head.replace(/\.$/, "")), h("span", null, told.lines.join(" "))), pic, sizes, h("p", { class: "ls-key dy-keys" }, key3())), row), h("div", { class: "ls-c dy-r" }, top, win, out, state)]
       : [h("div", { class: "ls-c dy-l is-bare" }, top, win, h("p", { class: "ls-none" }, [told.head].concat(told.lines).join(" ")))] });
 
     function key3() {
-      return [q.cases.length ? h("span", { class: "dy-k is-near" }, h("i", null), many(q.cases.length, "nearest session")) : null, h("span", { class: "dy-k is-year" }, h("i", null), "all " + q.eligible + " since " + F.day(q.from)), list.length ? h("span", { class: "dy-k is-jaw" }, h("i", null), "options, one standard deviation") : null, (q.near || []).some((c) => !c.counted) ? h("span", { class: "dy-k is-far" }, h("i", null), "too far to count") : null];
+      return [q.cases.length ? h("span", { class: "dy-k is-near" }, h("i", null), many(q.cases.length, "nearest session") + ", brighter when nearer") : null, h("span", { class: "dy-k is-year" }, h("i", null), "all " + q.eligible + " since " + F.day(q.from)), list.length ? h("span", { class: "dy-k is-jaw" }, h("i", null), "options, one standard deviation") : null, sessionsShown(q).some((c) => !c.counted) ? h("span", { class: "dy-k is-far" }, h("i", null), "near, not counted") : null, sessionsShown(q).some((c) => c.report) ? h("span", { class: "dy-k is-rep" }, h("i", null), "a report fell inside") : null];
     }
 
     function figs() {
@@ -270,34 +278,39 @@
       win.hidden = !e || !w || w.share === null;
       if (win.hidden) { top.replaceChildren(h("p", { class: "ls-none" }, e ? "Fewer closes than this expiry has sessions." : "No fitted expiry on this card, so nothing is priced against its year.")); return; }
       const soon = R.next !== null && R.next <= e.sessions, all = windowsAt(R, e);
-      wh.replaceChildren(h("h3", null, "Every " + e.sessions + "-session window"), h("span", null, "lit beyond \u00b1" + F.pct(e.sd, 1)));
+      wh.replaceChildren(h("h3", null, "Every " + e.sessions + "-session window"), h("span", null, "lit beyond \u00b1" + F.pct(e.sd, 1), w.held ? ", " : null, w.held ? h("i", { class: "dy-rep", "aria-hidden": "true" }) : null, w.held ? "a report inside" : null));
       stage(wpic, (el, W, H) => drawYear(el, W, H, all, e.sd, { label: "Every " + e.sessions + "-session move of the year against \u00b1" + F.pct(e.sd, 1) + ": " + w.inside + " of " + w.windows + " inside", tell: (v) => f.say(v ? window1(v, e.sd, F) : null) }));
       top.replaceChildren(h("div", { class: "ls-figs" },
-        h("div", null, h("span", null, "Options price"), h("b", { "data-tone": "ice" }, "\u00b1" + F.pct(e.sd, 1)), h("i", null, "to " + F.day(e.expiry) + ", " + many(e.sessions, "session"))),
-        h("div", null, h("span", null, "The year stayed inside"), h("b", null, F.pct(w.share, 0)), h("i", null, w.inside + " of " + w.windows + " windows")),
-        h("div", null, h("span", null, "Separate windows"), h("b", null, String(w.separate)), h("i", null, "the rest overlap"))),
-      h("p", { class: "ls-key" }, soon ? h("b", { class: "dy-soon" }, "A report falls before " + F.day(e.expiry) + ". ") : null, "One standard deviation should hold about 68%. ", w.held ? h("i", { class: "dy-rep", "aria-hidden": "true" }) : null, w.held ? many(w.held, "window") + " held a report; " + w.heldInside + " of them stayed inside." : "No window of the year held a report."));
+        h("div", null, h("span", null, "Windows inside"), h("b", null, w.inside + " of " + w.windows), h("i", null, F.int(w.separate) + " separate at most")),
+        h("div", null, h("span", null, "A bell would hold"), h("b", { "data-tone": "ice" }, F.pct(BELL, 0)), h("i", null, "the year held " + F.pct(w.share, 0))),
+        h("div", null, h("span", null, "With a report"), h("b", null, w.held ? w.heldInside + " of " + w.held : DASH), h("i", soon ? { class: "dy-soon" } : null, soon ? "one before " + F.day(e.expiry) : w.held ? "stayed inside" : "none in the year"))));
     }
 
     function table() {
       if (q.status !== "ok") { out.replaceChildren(); return; }
-      const g = finding(q, tonight, F), pct = (v) => F.pct(Math.expm1(v * q.typical), 1, true);
-      out.replaceChildren(h("header", { class: "ls-ph" }, h("h3", null, "What followed"), h("span", null, "at today\u2019s typical day, " + F.pct(Math.expm1(q.typical), 1))),
-        h("table", { class: "ls-tb dy-out" }, h("caption", { class: "visually-hidden" }, "What followed the nearest sessions, against every session"),
-          h("thead", null, h("tr", null, [["Sessions"], ["Beat an ordinary session", "Half is no better and no worse. The grey band is what chance alone fills."], ["Nearest", "The middle of the nearest sessions"], ["Every", "The middle of every session"], ["Options", "One standard deviation"]].map(([t, d]) => h("th", { scope: "col", title: d || null }, t)))),
+      const g = finding(q, tonight, F);
+      out.replaceChildren(h("header", { class: "ls-ph" }, h("h3", null, "Against an ordinary session"), h("span", null, "how often the nearest did better")),
+        h("table", { class: "ls-tb dy-out" }, h("caption", { class: "visually-hidden" }, "How often the nearest sessions beat an ordinary one, and how often chance alone does"),
+          h("thead", null, h("tr", null, [["Sessions on"], ["Did better", "Half is no better and no worse. The grey band is what chance alone fills."], ["Chance alone", "Where nineteen in twenty orders of the same year fall"], ["Separate cases", "What they are worth once shared sessions are counted once"]].map(([t, d]) => h("th", { scope: "col", title: d || null }, t)))),
           h("tbody", null, HORIZONS.map((n, j) => {
-            const [a, b] = q.band[j], on = Boolean(g && g.named && g.horizon === n), im = impliedAt(list, n);
-            return h("tr", { title: "Worth " + F.px(q.worth[j], 1) + " separate cases. Chance alone stays between " + F.pct(a, 0) + " and " + F.pct(b, 0) + "." }, h("th", { scope: "row" }, "+" + n),
+            const [a, b] = q.band[j], on = Boolean(g && g.named && g.horizon === n);
+            return h("tr", null, h("th", { scope: "row" }, "+" + n),
               h("td", null, h("span", { class: "dy-track", "aria-hidden": "true" }, h("i", { class: "dy-chance", style: { "--a": String(Math.max(0, a)), "--b": String(Math.min(1, b)) } }), h("i", { class: "dy-at", "data-tone": on ? (g.up ? "up" : "down") : null, style: { "--a": String(q.beat[j]) } })), h("b", { "data-tone": on ? (g.up ? "up" : "down") : null }, F.pct(q.beat[j], 0))),
-              h("td", null, pct(q.middle[n])), h("td", { class: "ls-dim" }, pct(q.usual[j])), h("td", { class: "ls-ice" }, im === null ? DASH : "\u00b1" + F.pct(im, 1)));
+              h("td", { class: "ls-dim" }, F.pct(Math.max(0, a), 0) + " to " + F.pct(Math.min(1, b), 0)), h("td", { class: "ls-dim" }, F.px(q.worth[j], 1)));
           }))),
         h("p", { class: "dy-find", "data-named": g.named ? "1" : null }, h("b", null, g.head), [g.p, g.count].filter(Boolean).map((t) => " " + t).join("")));
+    }
+
+    function twin() {
+      const pct = (v) => F.pct(Math.expm1(v * q.typical), 1, true);
+      sizes.replaceChildren(h("caption", null, "What followed, at today\u2019s typical day"), h("thead", null, h("tr", null, ["Sessions on", "Middle of the nearest", "Middle of every session", "Options, one standard deviation"].map((t) => h("th", { scope: "col" }, t)))),
+        h("tbody", null, HORIZONS.map((n, j) => { const im = impliedAt(list, n); return h("tr", null, h("th", { scope: "row" }, "+" + n), h("td", null, q.middle ? pct(q.middle[n]) : DASH), h("td", null, pct(q.usual[j])), h("td", null, im === null ? DASH : "\u00b1" + F.pct(im, 1))); })));
     }
 
     function three() {
       const near = (q.near || []).slice(0, NEAR), shown = sessionsShown(q);
       row.replaceChildren(...near.map((c) => {
-        const k = shown.findIndex((d) => d.day === c.day), b = h("button", { type: "button", class: "dy-near", "aria-pressed": String(api.sel === k), "data-counted": c.counted ? "1" : "0" }, h("b", null, F.day(c.day)), h("span", null, aside(c, F)), h("i", null, figure("r1", c, R.input, F) + " that day"));
+        const k = shown.findIndex((d) => d.day === c.day), b = h("button", { type: "button", class: "dy-near", "aria-pressed": String(api.sel === k), "data-counted": c.counted ? "1" : "0" }, h("b", null, F.day(c.day), c.report ? h("em", { title: "The sessions after it cross the " + F.day(c.report.said) + " report" }, "report " + F.day(c.report.said)) : null), h("span", null, aside(c, F)), h("i", null, figure("r1", c, R.input, F) + " that day"));
         b.addEventListener("click", () => api.pick(api.sel === k ? null : k));
         b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") api.set(k); });
         b.addEventListener("pointerleave", () => api.set(null));
@@ -327,6 +340,7 @@
     api.show = () => { api.light(); known(); const k = api.hover !== null ? api.hover : api.sel, shown = sessionsShown(q); f.say(k === null ? null : spoken(shown[k], F)); [...row.children].forEach((b, n) => b.setAttribute("aria-pressed", String(api.sel !== null && shown[api.sel].day === q.near[n].day))); };
     figs();
     if (q.year) {
+      twin();
       api.label = "What followed the " + q.cases.length + " nearest sessions and every session of the year, one, five and ten sessions on";
       table(); three(); known();
       stage(pic, (el, W, H) => draw(el, W, H, R, api));
@@ -345,7 +359,8 @@
 
   const info = () => ({ title: "Days like this", lead: "The sessions of the past year most like the last one, and what followed them.", sections: [
     { title: "What counts as alike", lines: ["Eight measures, each known at that session\u2019s own close.", "Moves are in typical days: 1.48 times the middle distance from the middle day.", "Distance allows for measures that rise and fall together.", "At most 12 count, at least six sessions apart, none far off."] },
-    { title: "How it is judged", lines: ["Every session\u2019s next 1, 5 and 10 are ranked together.", "The year is cut in five and laid out in every order.", "A name is called different only when all names are read together.", "What it can miss is large: in invented years, a drift of 0.6 typical days a day was found in one name of six, one of 1.4 in four of ten.", "False finds lean against the last month\u2019s trend."] },
+    { title: "Priced against the year", lines: ["The priced move is one standard deviation, from that expiry\u2019s own smile.", "A window is the same number of sessions, close to close.", "A normal law, a bell, holds 68% of moves inside one deviation."] },
+    { title: "How it is judged", lines: ["Every session\u2019s next 1, 5 and 10 are ranked together.", "The year is cut into 30-session blocks and laid out in every order.", "A name is called different only when all names are read together.", "In invented years a drift of 0.6 typical days a day was found in one name of six.", "One of 1.4 was found in four of ten; read among a night\u2019s names, in almost none.", "False finds lean against the last month\u2019s trend."] },
     { title: "What it leaves out", lines: ["News and reports, unless a window says it held one.", "It describes the past year and says nothing of the next session."] }] });
 
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { daysLike: Object.freeze({ ready: styled, sheet, card, info, readOf, of: (m) => VIEWS.get(m) || null, halves, finding, verdict, impliedAt }) }));

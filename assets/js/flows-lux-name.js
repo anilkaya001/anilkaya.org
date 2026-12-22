@@ -697,7 +697,7 @@
   const yearly = (cd) => cd && cd.engine && Array.isArray(cd.engine.structures) && (cd.engine.expiries || []).some((e) => e.sessions >= 3) && bars(cd).px.length > 2 * LEAST && Boolean(document.querySelector('i[data-defer="days"]') && document.querySelector('i[data-defer="sheets"]'));
   function days(c, cd, X) {
     const el = h("div", { class: "lx-plot lx-bleed lx-cardplot" }, h("p", { class: "ln-wait" }, "Reading the year."));
-    Promise.all([UI.defer("sheets"), UI.defer("days")]).then(() => window.FlowsUI.daysLike && window.FlowsUI.daysLike.ready).then(() => {
+    Promise.all([UI.defer("sheets"), UI.defer("days", { el, label: "The year of windows" })]).then(() => window.FlowsUI.daysLike && window.FlowsUI.daysLike.ready).then(() => {
       const box = el.closest(".ftg-card"), D = window.FlowsUI.daysLike, v = box && D ? D.card(el, { card: cd, cardX: X, eng: cd.engine, hist: null }) : null;
       if (!box) return;
       const put1 = (q, t) => { const n = box.querySelector(q); if (n) n.textContent = t; };

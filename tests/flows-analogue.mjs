@@ -37,7 +37,7 @@ function battery(M) {
     rule(`${key}: the sessions matched against run from the same first day to the same last day`, q.from === e.from && q.to === e.to);
     rule(`${key}: the cases are the same sessions`, q.cases.map((c) => c.day).join() === e.cases.map((c) => c.day).join());
     rule(`${key}: each case's nearness, state and what followed`, q.cases.length === e.cases.length && q.cases.every((c, k) => near(c.weight, e.cases[k].weight, 1e-8) && same(c.state, e.cases[k].state) && same(c.ahead, e.cases[k].ahead) && same(c.change, e.cases[k].change)));
-    rule(`${key}: THE THREE NEAREST SESSIONS ARE THE NEAREST OF ALL BY SCIPY'S MAHALANOBIS DISTANCE, and each says whether it was counted`, near(q.near[0].far, Math.min(...e.far), 1e-8) && q.near.length === 3 && q.near.every((c, k) => c.day === e.near[k].day && near(c.far, e.near[k].far, 1e-8) && c.counted === e.near[k].counted && same(c.change, e.near[k].change)));
+    rule(`${key}: THE THREE NEAREST SESSIONS ARE THE NEAREST OF ALL BY SCIPY'S MAHALANOBIS DISTANCE, and each says whether it was counted and, if not, whether it stood beside a counted one or too far`, near(q.near[0].far, Math.min(...e.far), 1e-8) && q.near.length === 3 && q.near.every((c, k) => c.day === e.near[k].day && near(c.far, e.near[k].far, 1e-8) && c.counted === e.near[k].counted && c.why === e.near[k].why && same(c.change, e.near[k].change)));
     rule(`${key}: what followed every session of the year is numpy's, one figure a session`, same(q.year, e.year));
     rule(`${key}: the fan of every session's path is numpy's quantiles`, same(q.fan, e.fan) && same(q.usual, e.usual));
     rule(`${key}: how many separate cases they are worth`, same(q.worth, e.worth, 1e-8));
@@ -66,6 +66,8 @@ function battery(M) {
     rule(`${key}: at most twelve cases, each nearer than three quarters of the squared distance between two ordinary sessions`, q.cases.length <= 12 && q.cases.every((c) => c.far * c.far < 0.75 && c.weight > 0));
     rule(`${key}: they are worth no more than their number`, q.worth.every((v, j) => v <= q.cases.length + 1e-9 && (!j || v <= q.worth[j - 1] + 1e-9)));
   }
+  const blocks = [2, 3, 4, 5, 6, 7].find((k) => [2, 6, 24, 120, 720, 5040][k - 2] === read.followed.arrangements / read.followed.eligible);
+  rule("ONE NAME ALONE CAN BE NAMED ON A NIGHT OF 900: what was seen recurs once a block among the arrangements, and that share is under a tenth of one in 900", Boolean(blocks) && blocks / read.followed.arrangements <= 0.1 / 900);
   const b = FIX.worlds.split.breaks[0], bi = FIX.worlds.split.days.indexOf(b);
   rule("NO CASE READS ACROSS A SPLIT", Boolean(read.split.cases) && read.split.cases.every((c) => c.i > bi + 60));
   rule("THE SAME PAGE GIVES THE SAME ANSWER EVERY TIME", JSON.stringify(M.analogue(input(w))) === JSON.stringify(read.followed));
@@ -88,6 +90,10 @@ function battery(M) {
   const c0 = FIX.inside[0];
   rule("no window is counted without a horizon and a priced move", M.windowsInside(c0, { sessions: 0, move: 0.05 }) === null && M.windowsInside(c0, { sessions: 5, move: null }) === null && M.windowsInside(c0, { sessions: 5, move: 0 }) === null);
   rule("a record shorter than the horizon has no windows and no share, not a share of zero", (() => { const q = M.windowsInside({ days: c0.days.slice(0, 4), closes: c0.closes.slice(0, 4) }, { sessions: 5, move: 0.05 }); return q.windows === 0 && q.share === null && q.separate === 0; })());
+  const week = ["2026-08-20", "2026-08-21", "2026-08-24", "2026-08-25", "2026-08-26", "2026-08-27", "2026-08-28"], on = (e) => JSON.stringify(M.reactionsOf(week, [e]));
+  rule("A REPORT MOVES THE SESSION IT CAN MOVE: before the open its own day, after the close the next session, with no stated time both, on a day without a session the next one, and it keeps its own date", on(["2026-08-24", "premarket", 0.05]) === JSON.stringify([{ on: "2026-08-24", said: "2026-08-24" }]) && on(["2026-08-24", "postmarket", 0.05]) === JSON.stringify([{ on: "2026-08-25", said: "2026-08-24" }]) && on(["2026-08-21", "postmarket", 0.05]) === JSON.stringify([{ on: "2026-08-24", said: "2026-08-21" }]) && on(["2026-08-24", "unknown", null]) === JSON.stringify([{ on: "2026-08-24", said: "2026-08-24" }, { on: "2026-08-25", said: "2026-08-24" }]) && on(["2026-08-22", "premarket", null]) === JSON.stringify([{ on: "2026-08-24", said: "2026-08-22" }]) && on(["2026-08-28", "postmarket", null]) === "[]" && on(["2026-08-19", "premarket", null]) === "[]" && M.reactionDays(week, [["2026-08-24", "postmarket", 0.05]]).join() === "2026-08-25");
+  const crosses = (i, most) => { const r = M.reportAhead(week, i, [{ on: "2026-08-26", said: "2026-08-25" }], most); return r ? r.after + r.said : null; };
+  rule("A CASE CROSSES A REPORT WHEN THE REPORT MOVED ONE OF THE SESSIONS THAT FOLLOWED IT, never its own", crosses(3) === "12026-08-25" && crosses(0) === "42026-08-25" && crosses(4) === null && crosses(5) === null && crosses(0, 3) === null && M.reportAhead(week, 0, null) === null);
   rule("THE OPEN INTEREST COLUMN IS NOT READ: its weekday jump cannot choose a case", JSON.stringify(M.analogue({ ...input(w), hist: { ...w.hist, oi: w.hist.days.map((_, i) => (i % 5 ? 1e6 : 2e6)) } })) === JSON.stringify(read.followed));
   return bad;
 }
@@ -134,9 +140,10 @@ const bare = flagRate(LEAF.analogue, "ordinary", 500, { flows: false }), young =
 ok(bare.rate <= 0.08 && young.rate <= 0.08 && calm.rate <= 0.08, `the same with prices alone (${(100 * bare.rate).toFixed(1)}%), on a short history (${(100 * young.rate).toFixed(1)}%) and after a shock that nothing follows (${(100 * calm.rate).toFixed(1)}%)`);
 const pooled = [...nulls.map((r) => r[1]), bare, young, calm], all = pooled.reduce((a, r) => a + r.flagged, 0) / pooled.reduce((a, r) => a + r.read, 0);
 ok(all <= 0.06, `over the six null worlds together ${(100 * all).toFixed(2)}% are flagged`);
+const WORLD = 800;
 const rows = [0.2, 0.6, 1.4].map((d) => { const up = flagRate(LEAF.analogue, "planted", 400, { drift: d }), down = flagRate(LEAF.analogue, "planted", 400, { drift: -d }); return { d, up, down, rate: (up.flagged + down.flagged) / (up.read + down.read), among: (up.among + down.among) / (up.read + down.read) }; });
 ok(rows[0].rate < 0.1 && rows[1].rate > 0.12 && rows[1].rate < 0.26 && rows[2].rate > 0.36 && rows[2].rate < 0.56, `THE POWER THE PAGE STATES: a drift of 0.2, 0.6 and 1.4 typical days on each of the five days after is found in ${rows.map((r) => (100 * r.rate).toFixed(0)).join(", ")} names of 100 by themselves`);
-ok(rows[2].among > 0.05 && rows[2].among < 0.18, `ONE NAME ALONE CAN STILL BE NAMED AMONG 76: the largest drift in ${(100 * rows[2].among).toFixed(0)} of 100`);
+ok(rows[2].among > 0 && rows[2].among < 0.05, `ONE NAME ALONE CAN STILL BE NAMED AMONG ${WORLD}: the largest drift in ${(100 * rows[2].among).toFixed(1)} of 100`);
 ok(rows[2].up.up / rows[2].up.flagged > 0.97 && rows[2].down.up / rows[2].down.flagged < 0.03, `and the right way: ${rows[2].up.up} of ${rows[2].up.flagged} up, ${rows[2].down.flagged - rows[2].down.up} of ${rows[2].down.flagged} down`);
 const monday = weekdayShare(LEAF.analogue, 200);
 ok(monday.today === 1 && monday.share < 0.27, `TODAY'S WEEKDAY DOES NOT CHOOSE THE CASES: matched on a Monday, ${(100 * monday.share).toFixed(0)}% of ${monday.cases} cases are Mondays, where a fifth would be chance`);
@@ -156,23 +163,30 @@ const PLANTS = [
   ["cases stand five apart, not more", [["GAP: 6,", "GAP: 5,"]]],
   ["today's own run is counted among what followed", [["i + HMAX <= T && S.run[i + HMAX] >= HMAX", "i < T"], ["out.push((S.L[i + k] - S.L[i]) / day[i])", "out.push((S.L[Math.min(T, i + k)] - S.L[i]) / day[i])"], ["Float64Array.from(el, (i) => (S.L[i + h] - S.L[i]) / day[i])", "Float64Array.from(el, (i) => (S.L[Math.min(T, i + h)] - S.L[i]) / day[i])"]]],
   ["the last ten sessions are matched on half a window", [["i + HMAX <= T && S.run[i + HMAX] >= HMAX", "i + 5 <= T"], ["out.push((S.L[i + k] - S.L[i]) / day[i])", "out.push((S.L[Math.min(T, i + k)] - S.L[i]) / day[i])"], ["Float64Array.from(el, (i) => (S.L[i + h] - S.L[i]) / day[i])", "Float64Array.from(el, (i) => (S.L[Math.min(T, i + h)] - S.L[i]) / day[i])"]]],
-  ["the test looks one way only", [["Math.max(top[q], Math.abs(D[q * J + j] - mean[j]) / sd[j])", "Math.max(top[q], (D[q * J + j] - mean[j]) / sd[j])"]]],
-  ["the best of three horizons is judged as if it were the only one", [["const p = share(top[0])", "const lone = (j) => { let c = 0; for (let q = 0; q < N; q++) if (Math.abs(D[q * J + j] - mean[j]) / sd[j] >= Math.abs(z[j]) - 1e-12) c++; return c / N; }, p = Math.min(...z.map((_, j) => lone(j)))"]]],
-  ["the blocks are so long that no count can name one name among 76", [["BLOCK: 36,", "BLOCK: 42,"]]],
-  ["the arrangements are a sample, not all of them", [["all = orders(nb);", "all = orders(nb).filter((_, i) => i % 3 === 0);"]]],
-  ["the order the blocks are laid in never changes", [["all = orders(nb);", "all = orders(nb).slice(0, 1);"]]],
+  ["the test looks one way only", [["const z = Math.abs(v[q] - c) / s;", "const z = (v[q] - c) / s;"]]],
+  ["the best of three horizons is judged as if it were the only one", [["const p = share(top[0])", "const lone = (j) => { let c = 0; for (let q = 0; q < N; q++) if (Math.abs(D[j][q] - mean[j]) / sd[j] >= Math.abs(z[j]) - 1e-12) c++; return c / N; }, p = Math.min(...z.map((_, j) => lone(j)))"]]],
+  ["the blocks are so long that no count can name one name on a night of 900", [["BLOCK: 30,", "BLOCK: 36,"]]],
+  ["the arrangements are a sample, not all of them", [["all = orders(nb),", "all = orders(nb).filter((_, i) => i % 3 === 0),"]]],
+  ["the order the blocks are laid in never changes", [["all = orders(nb),", "all = orders(nb).slice(0, 1),"]]],
   ["the bar is as wide as two ordinary sessions", [["BAR: 0.75,", "BAR: 1,"]]],
   ["twenty cases are asked for", [["CASES: 12,", "CASES: 20,"]]],
-  ["the nearest named are the nearest that were counted", [[".slice(0, A.NEAR).map((e) => ({ ...told(e), counted", ".filter((e) => picks.includes(e)).slice(0, A.NEAR).map((e) => ({ ...told(e), counted"]]],
-  ["every session named as near is said to be counted", [["counted: picks.includes(e)", "counted: true"]]],
+  ["the nearest named are the nearest that were counted", [[".slice(0, A.NEAR).map((e) => { const counted", ".filter((e) => picks.includes(e)).slice(0, A.NEAR).map((e) => { const counted"]]],
+  ["every session named as near is said to be counted", [["const counted = picks.includes(e);", "const counted = true;"]]],
+  ["a session left out for standing beside another is said to be too far", [["d2[e] < bar && beside(e) ? \"beside\" : \"far\"", "\"far\""]]],
+  ["a session too far to count is said to stand beside another", [["d2[e] < bar && beside(e) ? \"beside\" : \"far\"", "\"beside\""]]],
+  ["a report after the close moves its own day", [["if (!late) out.set(days[i], e[0]);", "out.set(days[i], e[0]);"], ["if (!early && next < days.length)", "if (!late && !early && next < days.length)"]]],
+  ["a case crosses the report of its own day", [["for (let k = 1; k <= most && i + k < days.length; k++)", "for (let k = 0; k <= most && i + k < days.length; k++)"]]],
+  ["a report keeps the day it moved, not its own date", [["out.set(days[next], e[0])", "out.set(days[next], days[next])"]]],
+  ["one block lands a session late when the year is laid out again", [["R[j][start + x - cut[b]]", "R[j][(start + x - cut[b] + (b === 2 ? 1 : 0)) % m]"]]],
+  ["the edge of chance is read one place too low", [["edge = nth(top, N - 1 - Math.floor(ANALOGUE.LEVEL * N))", "edge = nth(top, N - 1 - Math.floor(2 * ANALOGUE.LEVEL * N))"]]],
   ["a name is named by its own five in a hundred", [["named = read.filter((_, i) => bh.reject[i] === true)", "named = read.filter((r) => r.p <= ANALOGUE.LEVEL)"]]],
   ["the names are held together at one in five", [["FDR: 0.1,", "FDR: 0.2,"]]],
   ["the name is read off the wrong place in the list", [["named = read.filter((_, i) => bh.reject[i] === true)", "named = read.filter((_, i) => bh.reject[read.length - 1 - i] === true)"]]],
   ["a window across a split is counted", [["|| cut.has(days[k])) whole = false", ") whole = false"], ["let whole = !cut.has(days[i])", "let whole = true"]]],
   ["a window that starts on its report counts it", [["if (k > i && told.has(days[k])) report = true;", "if (told.has(days[k])) report = true;"]]],
-  ["only rises are asked to stay inside", [["Math.abs(closes[i + sessions] / closes[i] - 1) <= move", "closes[i + sessions] / closes[i] - 1 <= move"]]],
+  ["only rises are asked to stay inside", [["const within = Math.abs(w.move) <= move;", "const within = w.move <= move;"]]],
   ["overlapping windows are said to be separate", [["Math.max(1, Math.floor(out.windows / sessions))", "out.windows"]]],
-  ["the window is a session short", [["const within = Math.abs(closes[i + sessions] / closes[i] - 1) <= move;", "const within = Math.abs(closes[i + sessions - 1] / closes[i] - 1) <= move;"]]],
+  ["the window is a session short", [["move: closes[i + sessions] / closes[i] - 1", "move: closes[i + sessions - 1] / closes[i] - 1"]]],
   ["the observed answer is left out of its own share", [["return c / N; };", "return (c - 1) / (N - 1); };"]]],
   ["distance ignores how the measures move together", [["i === j ? shrink * m : 0", "0"], ["(1 - shrink) * S[i * p + j] +", "(i === j ? S[i * p + j] : 0) +"]]],
   ["the covariance is not shrunk", [["shrink = d2 > 0 ? b2 / d2 : 0;", "shrink = 0;"]]],
@@ -207,8 +221,8 @@ ok(crashed.length === 0, `EVERY PLANTED BUILD FAILS A RULE, NONE BY CRASHING: ${
 const convicted = [];
 {
   const M = await loadMutated(PATH, PLANTS.find((x) => x[0].startsWith("the blocks are so long"))[1]), r = flagRate(M.analogue, "planted", 300, { drift: 1.4 });
-  convicted.push(`blocks of 42: ${(100 * r.among / r.read).toFixed(1)}% named among 76`);
-  ok(r.among / r.read < 0.04, `THE POWER ROW CONVICTS THE LONGER BLOCKS: ${(100 * r.among / r.read).toFixed(1)}% could be named among 76`);
+  convicted.push(`blocks of 36: ${(100 * r.among / r.read).toFixed(1)}% named among ${WORLD}`);
+  ok(r.among === 0, `THE POWER ROW CONVICTS THE LONGER BLOCKS: ${(100 * r.among / r.read).toFixed(1)}% could be named among ${WORLD}`);
 }
 {
   const M = await loadMutated(PATH, [
@@ -229,6 +243,6 @@ const q = LEAF.analogue(sessionsWorld("ordinary", 5));
 ok(q.status === "ok" && q.cases.length > 5, "a world's name reads");
 
 console.log(nulls.map(([k, r]) => `${k} ${(100 * r.rate).toFixed(2)}% of ${r.read} (${r.cases.toFixed(1)} cases worth ${r.worth.toFixed(1)}, ${r.apart} with no close match)`).join("; "));
-console.log(`prices alone ${(100 * bare.rate).toFixed(2)}%, short history ${(100 * young.rate).toFixed(2)}%, a shock nothing follows ${(100 * calm.rate).toFixed(2)}%, all null worlds ${(100 * all).toFixed(2)}%; ${rows.map((r) => `drift ${r.d}: ${(100 * r.up.rate).toFixed(1)}% up, ${(100 * r.down.rate).toFixed(1)}% down, ${(100 * r.among).toFixed(1)}% among 76`).join("; ")}`);
+console.log(`prices alone ${(100 * bare.rate).toFixed(2)}%, short history ${(100 * young.rate).toFixed(2)}%, a shock nothing follows ${(100 * calm.rate).toFixed(2)}%, all null worlds ${(100 * all).toFixed(2)}%; ${rows.map((r) => `drift ${r.d}: ${(100 * r.up.rate).toFixed(1)}% up, ${(100 * r.down.rate).toFixed(1)}% down, ${(100 * r.among).toFixed(1)}% alone among ${WORLD}`).join("; ")}`);
 console.log(`flagged in the null world by a wrong build: ${convicted.join("; ")}`);
 console.log(`✓ flows-analogue: ${checks} assertions, ${planted} planted wrong builds caught`);

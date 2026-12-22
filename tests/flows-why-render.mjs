@@ -35,7 +35,7 @@ function battery(W) {
     if (offset) against++; else if (half) mostly++; else both++;
     if (words.some((w, i) => i && w.length > words[i - 1].length)) rule("the wordings run from the longest to the shortest", false);
     if (!words.every((w) => names(w, top.id))) rule("EVERY WORDING NAMES THE LARGEST PART", false);
-    if (/ against | v /.test(first) !== offset) rule("against is said only when a part of the other sign takes back more than half", false);
+    if (/ against | vs /.test(first) !== offset) rule("against is said only when a part of the other sign takes back more than half", false);
     if (/^mostly/.test(first) !== (!offset && half)) rule("mostly is said only of a part that is half of them all", false);
     if ((offset || !half) && !names(first, next.id)) rule("the second part is named when the first is not most of it", false);
   }
@@ -43,6 +43,9 @@ function battery(W) {
   const row = (v, sure) => ({ id: "own", v, sure });
   rule("a day with nothing in it is called that", plain(W.wordings({ parts: [{ id: "market", v: 0 }, row(0)], move: 0, label: null }))[0] === "no move to split");
   rule("WHEN NO SIGN IS DECIDED no part is named", plain(W.wordings({ parts: [{ id: "market", v: 12, sure: false }, row(-30, false)], move: -18, label: null })).join() === "no part decided,undecided");
+  const told2 = (v, id = "own") => plain(W.wordings({ reacted: true, parts: [{ id: "market", v: 40, sure: true }, { id, v, sure: true }], move: 40 + v, label: null }));
+  rule("ON A REPORT'S SESSION every wording of the name's own part names the report, and mostly only when it is half of the day", told2(-520).every((w) => /report/.test(w)) && told2(-520)[0] === "mostly its own, after its report" && told2(-520, "rest").every((w) => /report/.test(w)) && !told2(-12).some((w) => /report/.test(w)));
+  rule("what options priced for a report stands beside when it came, and neither is guessed", W.priced({ d: "2026-08-21", when: "after the close", move: 0.059 }, F) === "Reported after the close; options priced \u00b15.9%." && W.priced({ d: "2026-08-21", when: null, move: 0.059 }, F) === "Options priced \u00b15.9%." && W.priced({ d: "2026-08-21", when: "before the open", move: null }, F) === "Reported before the open." && W.priced({ d: "2026-08-21", when: null, move: null }, F) === null && W.priced(null, F) === null);
   rule("a rest whose group is unread is never called its own", plain(W.wordings({ parts: [{ id: "market", v: 5, sure: true }, { id: "rest", v: -90, sure: true }], move: -85, label: "Gold" })).every((w) => w === "beyond the market"));
 
   for (const s of [FRESH.split, NIGHT.split]) {
@@ -55,6 +58,7 @@ function battery(W) {
 
   const now = OPEN, live = (min) => ({ live: true, day: DAY, readAt: at(min) }), saying = { now, open: true, day: DAY, clock, short: dayOf }, split = { ...FRESH.split };
   rule("rows six minutes old carry their own time after the words, which may drop", (() => { const l = plain(W.lines(split, saying)); return l[0].endsWith(" \u00b7 " + clock(at(6))) && l.some((x) => !/\d\d:\d\d/.test(x)); })());
+  rule("THE TIME OF THE ROWS OUTRANKS LONGER WORDS: no wording without it comes before one with it", (() => { const l = plain(W.lines(split, saying)), bare = l.findIndex((x) => !/\d\d:\d\d/.test(x)); return bare > 0 && l.slice(bare).every((x) => !/\d\d:\d\d/.test(x)); })());
   rule("OLD ROWS SAY THEIR TIME FIRST, and it never drops", plain(W.lines({ ...split, readAt: at(17) }, saying)).every((x) => x.startsWith(clock(at(17)) + ": ")));
   rule("a split of another day says the day first, and it never drops", plain(W.lines({ ...NIGHT.split }, saying)).every((x) => x.startsWith(dayOf(DAY0) + ": ")));
   rule("after the close the night's own split needs no time", plain(W.lines({ ...NIGHT.split }, { ...saying, day: DAY0, open: false })).every((x) => !/\d\d:\d\d|:/.test(x)));
@@ -76,7 +80,7 @@ function battery(W) {
 {
   const bad = battery(load(PURE));
   assert.deepEqual(bad, [], "the page's own reading breaks a rule: " + bad.join(" | "));
-  checks += 24;
+  checks += 27;
 }
 for (const [name, from, to] of [
   ["the first part named, not the largest", "const ps = s.parts.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))", "const ps = s.parts.slice()"],
@@ -87,6 +91,9 @@ for (const [name, from, to] of [
   ["ranges drawn round the start of their step", "steps.flatMap(([a, b, e]) => [a, b, b - e, b + e])", "steps.flatMap(([a, b, e]) => [a, b, a - e, a + e])"],
   ["the beta printed to one place", 'F.px(s.beta, 2) + " \\u00d7 "', 'F.px(s.beta, 1) + " \\u00d7 "'],
   ["the others' own moves printed for their mean beyond the market", "bp(F, s.mean)", "bp(F, s.members.reduce((a, m) => a + m.move, 0) / s.members.length)"],
+  ["a report's session told like any other in the strip", 'if (s.reacted && (top.id === "own" || top.id === "rest"))', "if (false)"],
+  ["a priced move that is not on record printed as nothing", "report.move === null ? null :", ""],
+  ["longer words before the time of the rows", 'words.map((w) => w + " \\u00b7 " + o.clock(s.readAt)).concat(words) : words', 'words.map((w) => w + " \\u00b7 " + o.clock(s.readAt)).concat(words).sort((a, b) => b.length - a.length) : words'],
   ["OLD ROWS TOLD WITHOUT THEIR TIME", 'if (late) return words.map((w) => o.clock(s.readAt) + ": " + w);', ""],
   ["another day's split told as today's", 'if (day) return words.map((w) => day + ": " + w);', ""],
   ["ROWS NEVER ASKED FOR AGAIN", "return Number.isFinite(at) ? Math.max(", "return Number.isFinite(at) ? null && Math.max("],
@@ -223,7 +230,16 @@ const WORLDS = {
     const s = answerFor("SYA104"), card = emitted("card-x-" + T), w = await open({ api: (r, q) => (r === "relations" ? { body: s } : r === "card-x" ? { body: { ...card, earnings: { ...(card.earnings || {}), events: [["2026-08-21", "postmarket", 0.059, null, null]], next: null } } } : null) });
     if (!(await drawn(w))) { rule("the split is drawn", false); return w; }
     const p = await press(w), own = p && p.rows.find((r) => /^Its own/.test(r.name));
-    rule("ON THE DAY A NAME ANSWERS ITS REPORT the own part says so, with the date and the move options priced", s.split.reacted === true && Boolean(own) && own.name === "Its own, after the report" && own.how.startsWith("Reported Aug 21, after the close. Options had priced \u00b15.9%."));
+    rule("ON THE DAY A NAME ANSWERS ITS REPORT the own part says so, with the date and the move options priced", s.split.reacted === true && Boolean(own) && own.name === "Its own, after the report of Aug 21" && own.how.startsWith("Reported after the close; options priced \u00b15.9%."));
+    const c = await cell(w.page), top = s.split.parts.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0].id;
+    rule("and so do the cell's own words, whole", c !== null && c.whole && (top !== "own" || /report$/.test(c.words)));
+    return w;
+  },
+  async silent(open, rule) {
+    const s = answerFor("SYA104"), w = await open({ api: (r) => (r === "relations" ? { body: s } : r === "card-x" ? { body: { status: "absent" } } : null) });
+    if (!(await drawn(w))) { rule("the split is drawn", false); return w; }
+    const p = await press(w), own = p && p.rows.find((r) => /^Its own/.test(r.name));
+    rule("WITH NO COMPANION RECORD the report is still named, with no date and no priced move guessed", s.split.reacted === true && Boolean(own) && own.name === "Its own, after its report" && !/[Rr]eported|priced/.test(own.how));
     return w;
   },
   async few(open, rule) {
@@ -316,10 +332,11 @@ const PLANTS = [
   ["THE HEADER'S NEWER PRICE CHARGED TO THE NAME", ["fallen"], { [SCRIPT]: (s) => once(s, "      api.state = s;\n", "      const hq = s && window.FlowsUI.luxName.now(raw.card);\n      if (hq && hq.prev) { const d = Math.round((hq.px / hq.prev - 1) * 1e4) - s.move; s.parts[s.parts.length - 1].v += d; s.move += d; }\n      api.state = s;\n") }],
   ["rows never read again", ["fallen"], { [SCRIPT]: (s) => once(s, "if (wait !== null && (failed || !api.lack || api.lack === \"unpriced\")) timer = setTimeout(() => load(true), wait);", "") }],
   ["the night's split told as today's", ["never"], { [SCRIPT]: (s) => once(s, "const n = raw.card.lite ? null :", "const n = null; void 0; const m1 = raw.card.lite ? null :") }],
-  ["a report day told like any other", ["report"], { [SCRIPT]: (s) => once(s, 's.reacted && ctx.report ? "Its own, after the report"', 'false ? "Its own, after the report"') }],
+  ["a report day told like any other", ["report"], { [SCRIPT]: (s) => once(s, 'after = !s.reacted ? "" :', 'after = s.reacted ? "" :') }],
+  ["a report with no record told as an ordinary day", ["silent"], { [SCRIPT]: (s) => once(s, ': ", after its report", own', ': "", own') }],
   ["the others listed by their whole move", ["night"], { [SCRIPT]: (s) => once(s, "sort((a, b) => Math.abs(b.beyond) - Math.abs(a.beyond)", "sort((a, b) => Math.abs(b.move) - Math.abs(a.move)") }],
   ["who was left out of the mean is not said", ["night"], { [SCRIPT]: (s) => once(s, "s.left.length ? h(\"p\", { class: \"wy-say\" }", "false ? h(\"p\", { class: \"wy-say\" }") }],
-  ["an unread group called its own on the page", ["few"], { [SCRIPT]: (s) => once(s, 'id === "own" ? own : "Beyond the market"', "own") }],
+  ["an unread group called its own on the page", ["few"], { [SCRIPT]: (s) => once(s, 'id === "own" ? own : "Beyond the market" + after', "own") }],
   ["a failed read with no way back", ["failed"], { [SCRIPT]: (s) => once(s, 'retry: lack === "failed" ? () => load(true) : null', "retry: null") }],
   ["a popover that stays as it was opened", ["early"], { [NAME]: (s) => once(s, "if (open && (!v.marks || !was || was.say !== v.say)) UI.openInfo(open);", "") }],
   ["steps drawn from the left edge", ["night"], { [SHEET]: (s) => once(s, "top: 1px; bottom: 1px; left: calc(var(--a) * 100%);", "top: 1px; bottom: 1px; left: 0;") }],
