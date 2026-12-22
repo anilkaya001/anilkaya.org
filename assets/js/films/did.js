@@ -27,7 +27,11 @@
       const p = A.map(change), q = B.map(change), est = mean(p) - mean(q), se = Math.sqrt(variance(p) / p.length + variance(q) / q.length);
       return { est, se, lo: est - crit * se, hi: est + crit * se };
     };
-    const dates = [null, 1, 2, 3, 4, 5, 6].map((d) => { if (!d) return null; const end = d === LAW ? T : LAW; return twice((s) => over(s.y, d, end) - over(s.y, 0, d)); });
+    const dates = [null, 1, 2, 3, 4, 5, 6].map((d) => {
+      if (!d) return null;
+      const end = d === LAW ? T : LAW;
+      return twice((s) => over(s.y, d, end) - over(s.y, 0, d));
+    });
     const path = (bend) => b.map((v, t) => v + gap + (t >= LAW ? bend * (t - LAW + 1) / (T - LAW) : 0));
     const effect = (bend) => { const p = path(bend); return mean(a.slice(LAW).map((v, i) => v - p[LAW + i])); };
     const quarters = COMMON.map((_, t) => (t === LAW - 1 ? { est: 0, se: 0, lo: 0, hi: 0 } : twice((s) => s.y[t] - s.y[LAW - 1])));
@@ -90,7 +94,9 @@
   const inStep = {
     id: "step", hold: 9500, after: 300,
     start: { lift: 0 },
-    drive: { walk: [[500, 0], [2500, 5, "line"]], crowd: [[2300, 0], [3400, 1]], join: [[2700, 0], [3700, 1]], other: [[3500, 0], [4700, 1]], rung: [[4700, 0], [5900, 1]] },
+    drive: {
+      walk: [[500, 0], [2500, 5, "line"]], crowd: [[2300, 0], [3400, 1]], join: [[2700, 0], [3700, 1]], other: [[3500, 0], [4700, 1]], rung: [[4700, 0], [5900, 1]],
+    },
     kind: (s) => (s.rung > 0 ? "Region A less region B" : "One shop"),
     figure: (s) => { if (!s.rung) return fixed(s.shops[0].y[Math.round(s.walk)], 1); const v = s.q.gap - s.lift; return s.held ? fixed(v, 1) : fixed(s.q.gap, 1); },
     say(s) {
@@ -114,7 +120,8 @@
         }
       }
       if (s.other > 0.5) {
-        const side = !small(box), ya = c.Y(q.a[LAW - 1]), yb = c.Y(q.b[LAW - 1] + up), over = yb < ya ? -1 : 1, push = side ? Math.max(0, 11 * p.z - Math.abs(yb - ya) / 2) : 13,
+        const side = !small(box), ya = c.Y(q.a[LAW - 1]), yb = c.Y(q.b[LAW - 1] + up), over = yb < ya ? -1 : 1,
+          push = side ? Math.max(0, 11 * p.z - Math.abs(yb - ya) / 2) : 13,
           tag = (id, y, way, x, name, hot) => p.label(id, x, y + way * push, name, { align: side ? "l" : "r", mid: side, up: !side && way < 0, hot });
         tag("a", ya, -over, c.X(LAW - 1) + (side ? 26 : 0), "region A", true);
         tag("b", yb, over, c.X(LAW - 1) + (side ? 26 : -26), "region B", false);
@@ -199,7 +206,10 @@
     },
     touch: {
       key: "bend", min: -6, max: 7, step: 0.1, after: 2200, label: "Bend the path nobody saw", hint: "Bend the path nobody saw",
-      text: (s) => "drift " + signed(s.bend, 1) + ", effect " + signed(s.e, 1), at: (s, box) => { const c = plane(box, T, 1); return [c.X(T - 1), c.Y(s.q.path(s.bend)[T - 1])]; },
+      text: (s) => "drift " + signed(s.bend, 1) + ", effect " + signed(s.e, 1), at: (s, box) => {
+        const c = plane(box, T, 1);
+        return [c.X(T - 1), c.Y(s.q.path(s.bend)[T - 1])];
+      },
       of: (x, y, s, box) => plane(box, T, 1).V(y) - s.q.path(0)[T - 1],
     },
   };
@@ -249,7 +259,10 @@
 
   const thePlacebo = {
     id: "placebo", kind: (s) => (s.d === LAW ? "The true date" : "A false date, before quarter " + (s.d + 1)), hold: 10500,
-    drive: { name: [[900, 0], [1200, 1]], go: [[1000, 1], [1900, 1], [2200, 2], [3000, 2], [3300, 3], [4100, 3], [4400, 4], [5200, 4], [5500, 5], [6500, 5], [7200, 6]], pour: [[0, 1], [6500, 1], [6800, 0], [7500, 0], [8900, 1]] },
+    drive: {
+      name: [[900, 0], [1200, 1]], go: [[1000, 1], [1900, 1], [2200, 2], [3000, 2], [3300, 3], [4100, 3], [4400, 4], [5200, 4], [5500, 5], [6500, 5], [7200, 6]],
+      pour: [[0, 1], [6500, 1], [6800, 0], [7500, 0], [8900, 1]],
+    },
     at(s) { if (s.when === undefined) s.when = s.go; else s.pour = 1; s.d = Math.round(clamp(s.when, 1, LAW)); s.e = s.q.dates[s.d]; },
     figure: (s) => ({ text: signed(s.e.est, 1), tone: s.e.lo > 0 ? "up" : s.e.hi < 0 ? "down" : "" }),
     say: (s) => (s.d === LAW ? "Only at the true date does the gap open." : s.e.lo <= 0 && s.e.hi >= 0 ? "Pretend the law came here, and nothing is found." : "Pretend the law came here, and something is found."),
@@ -275,7 +288,9 @@
         p.beam(Math.max(xs(d), c.X(t - 0.5)), level(t), one ? xe : Math.min(xe, c.X(t + 0.5)), level(t), { w: small(box) ? 1.4 : 2, tone, k: on ? 0.85 : 0 });
       }
       p.as("dotA");
-      for (let t = 0; t < T; t++) p.point(c.X(t), c.D(v(t)), { r: c.r, k: t < LAW ? 0.6 : mix(0.1, 0.6, lit), tone: t >= d && t < end && tone === "up" ? "up" : "white" });
+      for (let t = 0; t < T; t++) p.point(c.X(t), c.D(v(t)), {
+        r: c.r, k: t < LAW ? 0.6 : mix(0.1, 0.6, lit), tone: t >= d && t < end && tone === "up" ? "up" : "white",
+      });
       p.me((xs(d) + xe) / 2, h);
     },
     touch: {

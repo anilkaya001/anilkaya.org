@@ -112,12 +112,12 @@
 @media (prefers-reduced-motion: no-preference) {
   .flows-body[data-lux="1"] .topbar__brand:is(:hover, :focus-visible, :active)::before { animation: lx-eps 920ms cubic-bezier(0.4, 0, 0.2, 1) 1; }
   .flows-body[data-lux="1"] .topbar { view-transition-name: lx-bar; }
-  .flows-body[data-lux="1"] .topbar::before { background: color-mix(in srgb, var(--mat-chrome) 25%, var(--lx-void)); }
+  .flows-body[data-lux="1"] .topbar::before { background: var(--lx-void); }
   .flows-body[data-lux="1"] .pill__here { view-transition-name: site-here; }
   ::view-transition-group(site-here) { animation-duration: 520ms; }
 }
 @media (prefers-reduced-motion: no-preference) and (max-width: 767.98px) {
-  .flows-body[data-lux="1"] .pill { view-transition-name: lx-tabs; background: color-mix(in srgb, var(--mat-side) 40%, var(--lx-void)); }
+  .flows-body[data-lux="1"] .pill { view-transition-name: lx-tabs; background: var(--lx-void); }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .flows-body[data-lux="1"] .pill, .flows-body[data-lux="1"] .topbar::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
